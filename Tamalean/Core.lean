@@ -79,6 +79,7 @@ public import Tamalean.Core.Search.Invariant.Pieces
 public import Tamalean.Core.Search.Invariant.Decompositions
 public import Tamalean.Core.Search.Invariant.Shape
 public import Tamalean.Core.Search.Invariant.NoNormalForm
+public import Tamalean.Core.Search.Invariant.NoLast
 public import Tamalean.Core.Search.Invariant.NodesOfRegistry
 public import Tamalean.Core.Search.Invariant.SidesRecorded
 public import Tamalean.Core.Search.Invariant.GuardSim
@@ -202,6 +203,7 @@ public import Tamalean.Core.Proof.Checker.GroupMovesSound
 public import Tamalean.Core.Proof.Checker.NodeBindingSound
 public import Tamalean.Core.Proof.Constraints.AtomDistinctSound
 public import Tamalean.Core.Proof.Constraints.SlotClassesSound
+public import Tamalean.Core.Proof.Constraints.LastSound
 public import Tamalean.Core.Proof.Constraints.AtomPartitionSound
 public import Tamalean.Core.Proof.Leaves.ACOp
 public import Tamalean.Core.Proof.Leaves.Theory

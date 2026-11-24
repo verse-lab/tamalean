@@ -621,6 +621,7 @@ def constraintText (pr : Printer Sig) : Constraint Sig → String
   | .chain s k t l => s!"the chain from conclusion {k} at #{s.val} to premise {l} at #{t.val}"
   | .irreducible p => s!"{pr.pat p} is irreducible"
   | .irreducibleAC p => s!"{pr.pat p} is irreducible modulo AC"
+  | .last s => s!"#{s.val} is the last position"
 
 /-- **What fails** at a leaf that is not solved: the condition, by name, and the constraint that
 fails it.  `pr` prints a pattern after the leaf's definitions and `raw` as it stands (for an

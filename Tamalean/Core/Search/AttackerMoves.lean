@@ -1564,7 +1564,7 @@ theorem isNode_eq_false_of_mem_readCtx {ctx : Ctx Sig} {c : Constraint Sig}
         simp only [Constraint.expandOne, List.mem_cons, List.not_mem_nil, or_false] at hd
         rcases hd with rfl | rfl <;> rfl
     | formula _ | termCondition _
-    | irreducible _ | irreducibleAC _ =>
+    | irreducible _ | irreducibleAC _ | last _ =>
         rw [List.mem_singleton.mp hd]; rfl
   · rename_i hn
     cases hcn : c.isNode
@@ -1639,7 +1639,7 @@ theorem rule_unique_of_leafCloses {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
     n'.rule = n.rule := by
   unfold leafCloses at h
   simp only [Bool.or_eq_false_iff] at h
-  have hc := h.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1
+  have hc := h.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1
   simp only [checkCloserF, Bool.or_eq_false_iff] at hc
   have h3 := hc.1.1.1.1.2
   rw [List.any_eq_false] at h3

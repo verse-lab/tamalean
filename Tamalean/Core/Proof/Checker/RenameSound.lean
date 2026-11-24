@@ -94,6 +94,7 @@ theorem Constraint.rename_holds (registry : GRuleRegistry Sig) (dt : GDetailedTr
       rw [Node.ofSubst_σ (lr := n.rule) hx, GTermPattern.eval_subst]
   | edge s k t l => exact Iff.rfl
   | chain s k t l => exact Iff.rfl
+  | last s => exact Iff.rfl
   | irreducible p =>
       simp only [Constraint.renameSafe, List.all_eq_true, Bool.or_eq_true,
         List.contains_iff_mem] at hsafe

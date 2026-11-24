@@ -30,7 +30,7 @@ theorem clashEqConstraint_sound (registry : GRuleRegistry Sig)
   cases c with
   | termCondition _
       | node _ _
-      | edge _ _ _ _ | chain _ _ _ _ | irreducible _ | irreducibleAC _ =>
+      | edge _ _ _ _ | chain _ _ _ _ | irreducible _ | irreducibleAC _ | last _ =>
       simp [clashEqConstraint] at hchk
   | formula phi =>
       cases phi with

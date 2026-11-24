@@ -3,6 +3,7 @@ module
 public import Tamalean.Engine.Proof.Checker.RedundancyChecker
 public import Tamalean.Engine.Proof.Constraints.FreshTwice
 public import Tamalean.Engine.Proof.Constraints.GroupConflict
+public import Tamalean.Engine.Proof.Constraints.Last
 
 /-!
 # The plan checker: plans with an explicit leaf for every case
@@ -92,6 +93,7 @@ def _root_.Tamalean.Core.Refutation.NamedCloser.check (registry : GRuleRegistry 
   | .irreducible => irreducibleClash registry ctx.expand
   | .groupConflict => groupConflict registry ctx.expand
   | .atomConflict => atomConflict registry ctx.expand
+  | .last => lastClash ctx.sourceView
 
 /-- **The constraints of `ctx` at the positions `keep`**, in the order of `keep`; a position
 past the end of `ctx` gives none.  What a leaf hinted to a reflected closer gives the closer

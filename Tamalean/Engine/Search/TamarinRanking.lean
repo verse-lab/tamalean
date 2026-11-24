@@ -3,6 +3,7 @@ module
 public import Tamalean.Engine.Search.Driver
 public import Tamalean.Engine.Search.SourceUnfold
 public import Tamalean.Engine.Proof.Constraints.TimeGuard
+public import Tamalean.Engine.Proof.Constraints.Last
 
 /-!
 # Tamarin's smart ranking, as a heuristic
@@ -47,8 +48,8 @@ usefulness of a goal and which goals are open, each read as Tamarin reads it:
 * **every `KU` is useful** where a formula Tamarin keeps (a universal) has a quantifier guarded
   by `KU`, a universal's or an existential's, with `K(t)` read as `KU(t)` (`hasKUGuards`);
 * **a message counts as sent** where a step that is not after the goal (nor the goal's own) has
-  it among its outputs' or deconstructions' top-level terms (`extractible`, `Goals.hs`); no step
-  is last, since the formulas have no `last` atom;
+  it among its outputs' or deconstructions' top-level terms (`extractible`, `Goals.hs`), and is
+  not the last step (`Constraint.last`), from which Tamarin deduces no message;
 * **a split's size** is its cases as the checker computes them, before it prunes the closed ones
   (`Candidate.rawCases`), as Tamarin's equation store holds them (`splitSize`);
 * the premise `Out` of the attacker's receiving step counts as a chain goal, as Tamarin solves it
@@ -456,11 +457,15 @@ def Heuristic.tamarinSmart (registry : GRuleRegistry Sig) : Heuristic Sig :=
       let kuGuards := rc.any fun c => match c with
         | .formula φ => storedGuardsKU φ
         | _ => false
-      -- every sending step, with the top-level terms of its outputs and deconstructions
+      -- every sending step but the last one (`Constraint.last`), from which Tamarin deduces no
+      -- message, with the top-level terms of its outputs and deconstructions
+      let lasts := lastSlots rc
       let sent := info.ctx.filterMap fun c => match c with
-        | .node s nd => some (s, nd.conclusions.flatMap fun F => match F with
-          | .Out t | .KD t => topParts V (res t)
-          | _ => [])
+        | .node s nd =>
+          if lasts.any (sameSlot rc s ·) then none
+          else some (s, nd.conclusions.flatMap fun F => match F with
+            | .Out t | .KD t => topParts V (res t)
+            | _ => [])
         | _ => none
       cs.map fun (c : Candidate Sig) =>
         let ku := (kuGoal? info.ctx c.move).map fun (p, s, logged) => (res p, s, logged)

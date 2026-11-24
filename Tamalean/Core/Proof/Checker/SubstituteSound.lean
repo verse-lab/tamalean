@@ -196,6 +196,7 @@ theorem Constraint.substitute_holds (registry : GRuleRegistry Sig) (dt : GDetail
   | node s n => exact node_subst_holds registry dt h iv s n
   | edge s k u l => exact Iff.rfl
   | chain s k u l => exact Iff.rfl
+  | last s => exact Iff.rfl
   | irreducible p =>
       simp only [Constraint.substitute]
       split
@@ -330,7 +331,7 @@ theorem Constraint.substitute_of_not_mentions (T : GTheory Sig) {x : TermMetaId}
       congr 1
       exact (List.map_congr_left fun p hp => GTermPattern.subst_eq_self_of p
         (hs (by simpa using h p hp))).trans (List.map_id _)
-  | edge _ _ _ _ | chain _ _ _ _ => rfl
+  | edge _ _ _ _ | chain _ _ _ _ | last _ => rfl
   | irreducible p | irreducibleAC p =>
       simp only [Constraint.mentions] at h
       simp only [Constraint.substitute, GTermPattern.subst_eq_self_of p (hs h), ite_self]
@@ -728,7 +729,8 @@ theorem Constraint.mem_termMetas_substitute (T : GTheory Sig) {x : TermMetaId}
           rw [h] at hmp
           refine (key (GTermPattern.mem_metas_subst_of _ q (by simpa using hmp))).imp_left
             fun hq => ⟨p, hp, by simpa [h] using hq⟩
-  | edge s k u l | chain s k u l => simp [Constraint.substitute, Constraint.termMetas] at hm
+  | edge s k u l | chain s k u l | last s =>
+      simp [Constraint.substitute, Constraint.termMetas] at hm
   | irreducible p | irreducibleAC p =>
       simp only [Constraint.substitute] at hm
       split at hm
@@ -751,7 +753,7 @@ theorem Constraint.mem_timeMetas_substitute (T : GTheory Sig) {x : TermMetaId}
       simp only [Constraint.substitute] at hy
       split at hy <;> exact hy
   | termCondition _
-  | node _ _ | edge _ _ _ _ | chain _ _ _ _ => exact hy
+  | node _ _ | edge _ _ _ _ | chain _ _ _ _ | last _ => exact hy
 
 /-- A metavariable of a constraint with `?x` replaced, as the checker writes it, is one of the
 constraint or of `t`. -/

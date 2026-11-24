@@ -9,6 +9,7 @@ public import Tamalean.Engine.Search.MatchModulo
 public import Tamalean.Engine.Syntax.Shape
 public import Tamalean.Engine.Proof.Constraints.FreshTwice
 public import Tamalean.Engine.Proof.Constraints.GroupConflict
+public import Tamalean.Engine.Proof.Constraints.Last
 
 /-!
 # Refutation search (Phase A) — the untrusted plan synthesizer
@@ -144,13 +145,15 @@ term meets (`sortConflict`), a group term no term it is equated with or sorted a
 (`groupConflict`), and an equation whose sides count an atom differently (`atomConflict`), all
 four on the context's expansion (`readCtx`), the syntactic closer with the context's nodes too
 (`Ctx.sourceView`), whose rules it compares; and a fresh name taken twice, by one step or by two
-steps of different rules (`freshTwiceClash`), on the context itself, whose nodes it reads.
+steps of different rules (`freshTwiceClash`), on the context itself, whose nodes it reads; and
+a step after the last position (`lastClash`), with the nodes, on a context that has one.
 Each disjunct is a reflected closer (`NamedCloser`).  A caller gives it the context, not its
 expansion, which has no nodes. -/
 @[inline] def leafCloses (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Bool :=
   let whole := ctx
+  let view := whole.sourceView
   let ctx := readCtx ctx
-  Checker.checkCloserF registry.theory.freshSafe whole.sourceView .contra
+  Checker.checkCloserF registry.theory.freshSafe view .contra
       registry.theory.constructorStructural
     || Checker.clashEquation registry ctx
     || Checker.openContra registry ctx
@@ -168,6 +171,7 @@ expansion, which has no nodes. -/
     || groupConflict registry ctx
     || Checker.atomConflict registry ctx
     || Checker.freshTwiceClash registry whole
+    || Checker.lastClash view
 
 /-- **A forbidden pattern of the criteria matches the leaf**: no trace they keep realizes it
 (`ForbiddenPattern`), so the checker over those traces closes it (`checkCloserR`).  Over every
@@ -3090,7 +3094,7 @@ def constraintAnyMeta (p : TermMetaId → Bool) : Constraint Sig → Bool
   | .termCondition (.isFresh a) | .termCondition (.isConst a)
   | .irreducible a | .irreducibleAC a => patAnyMeta p a
   | .node _ n => patAnyMetaList p n.inst
-  | .edge _ _ _ _ | .chain _ _ _ _ => false
+  | .edge _ _ _ _ | .chain _ _ _ _ | .last _ => false
 
 /-- The pattern is an application of a function symbol. -/
 def appliesSymbol : Sig.GTermPattern → Bool

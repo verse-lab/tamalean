@@ -204,6 +204,10 @@ theorem Constraint.holds_of_holdsB {registry : GRuleRegistry Sig} {w : List (Ste
   | irreducibleAC p =>
       simp only [Constraint.holdsB, decide_eq_true_eq] at h
       exact h
+  | last s =>
+      simp only [Constraint.holdsB, decide_eq_true_eq] at h
+      simp only [Constraint.holds]
+      rw [h, ← labelsOf_traceOfD, length_labelsOf]
 
 end Tamalean.Core.Refutation.Checker
 

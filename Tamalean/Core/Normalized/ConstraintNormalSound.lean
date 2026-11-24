@@ -338,6 +338,7 @@ theorem Constraint.holds_toNormal (registry : GRuleRegistry Sig) (dt : GDetailed
     | chain s k u l => exact Iff.rfl
     | irreducible p => exact Iff.rfl
     | irreducibleAC p => exact Iff.rfl
+    | last s => exact Iff.rfl
 
 /-- **A context is realized exactly when its normal form is.** -/
 theorem CtxRealized.toNormal_iff {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
@@ -615,6 +616,7 @@ theorem Constraint.mem_termMetas_toNormal (T : GTheory Sig) {c : Constraint Sig}
     | chain s k u l => exact h
     | irreducible p => exact h
     | irreducibleAC p => exact h
+    | last s => exact h
 
 /-- **The slots of a constraint in normal form are the constraint's.** -/
 theorem Constraint.timeMetas_toNormal (T : GTheory Sig) (c : Constraint Sig) :
@@ -753,7 +755,7 @@ theorem Constraint.toNormal_idem (T : GTheory Sig) (c : Constraint Sig) :
         rw [hc]
         refine again _ fun _ => ?_
         simp [Constraint.toNormal, Node.toNormal, Function.comp_def, normNodeTerm_idem]
-    | edge _ _ _ _ | chain _ _ _ _ | irreducible _ | irreducibleAC _ =>
+    | edge _ _ _ _ | chain _ _ _ _ | irreducible _ | irreducibleAC _ | last _ =>
         simp only [Constraint.toNormal, ite_self]
 
 /-! ## Normal contexts -/

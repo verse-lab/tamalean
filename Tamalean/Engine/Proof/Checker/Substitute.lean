@@ -78,7 +78,7 @@ def substFormula (x : TermMetaId) (t : Sig.GTermPattern) (φ : NNFFormula Sig) :
 condition's, a chain's two terms, a node's instance, and a formula's (`substFormula`, which
 leaves the defining equation and a capturing formula as they are).  A normal-form condition has
 `?x` replaced only when the instance of `t` under normal forms is a normal form (`evalNormal`).
-An edge, a chain by positions and a step's rule name no term. -/
+An edge, a chain by positions, a step's rule and a last position name no term. -/
 def Constraint.substitute (T : GTheory Sig) (x : TermMetaId) (t : Sig.GTermPattern) :
     Constraint Sig → Constraint Sig
   | .formula φ => .formula (substFormula x t φ)
@@ -86,6 +86,7 @@ def Constraint.substitute (T : GTheory Sig) (x : TermMetaId) (t : Sig.GTermPatte
   | .node s n => .node s (n.subst (substAt x t))
   | .edge s k u l => .edge s k u l
   | .chain s k u l => .chain s k u l
+  | .last s => .last s
   | .irreducible p =>
       if evalNormal T t then .irreducible (p.subst (substAt x t)) else .irreducible p
   | .irreducibleAC p =>
@@ -101,13 +102,13 @@ def substFormula? (x : TermMetaId) (t : Sig.GTermPattern) (φ : NNFFormula Sig) 
 /-- **A constraint with `?x` replaced by `t`, or `none` where `Constraint.substitute` leaves it as
 it is**: the defining equation, a formula in which the replacement would be captured, a
 normal-form condition where the instance of `t` need not be a normal form, and an edge and a
-chain, which name no term. -/
+chain and a last position, which name no term. -/
 def Constraint.substitute? (T : GTheory Sig) (x : TermMetaId) (t : Sig.GTermPattern) :
     Constraint Sig → Option (Constraint Sig)
   | .formula φ => (substFormula? x t φ).map .formula
   | .termCondition c => some (.termCondition (c.subst (substAt x t)))
   | .node s n => some (.node s (n.subst (substAt x t)))
-  | .edge _ _ _ _ | .chain _ _ _ _ => none
+  | .edge _ _ _ _ | .chain _ _ _ _ | .last _ => none
   | .irreducible p =>
       if evalNormal T t then some (.irreducible (p.subst (substAt x t))) else none
   | .irreducibleAC p =>
@@ -119,7 +120,7 @@ def Constraint.mentions (x : TermMetaId) : Constraint Sig → Bool
   | .formula φ => φ.termMetas.contains x
   | .termCondition c => c.metas.contains x
   | .node _ n => n.inst.any (·.metas.contains x)
-  | .edge _ _ _ _ | .chain _ _ _ _ => false
+  | .edge _ _ _ _ | .chain _ _ _ _ | .last _ => false
   | .irreducible p | .irreducibleAC p => p.metas.contains x
 
 /-- **A constraint with `?x` replaced by `t`, as the checker writes it**: `Constraint.substitute`,

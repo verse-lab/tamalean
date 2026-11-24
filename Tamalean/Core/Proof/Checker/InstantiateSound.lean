@@ -5,6 +5,7 @@ public import Tamalean.Core.Normalized.FormulaInstSound
 import Tamalean.Core.Proof.Constraints.ConstraintSound
 import Tamalean.Core.Proof.Constraints.OpenEqualitySound
 import Tamalean.Core.Proof.Constraints.TimeGuardSound
+import Tamalean.Core.Proof.Constraints.LastSound
 import Tamalean.Core.Proof.Constraints.ClashCloserSound
 public import Tamalean.Core.Proof.Constraints.Extending
 import Tamalean.Core.Proof.Constraints.AtomDistinctSound
@@ -494,9 +495,11 @@ theorem refutedIn_sound (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
       rcases h with h | ⟨c, hc, hca⟩
       · cases b <;> cases a <;> simp only [Bool.false_eq_true] at h
         · rename_i i j
-          have := before_sound registry henv h
+          simp only [Bool.or_eq_true] at h
           simp only [NNFFormula.evalT, FormulaAtom.evalT, Classical.not_not]
-          exact this
+          rcases h with h | h
+          · exact before_sound registry henv h
+          · exact lastBefore_sound registry henv h
         · rename_i i j
           simp only [NNFFormula.evalT, FormulaAtom.evalT, Classical.not_not]
           exact sameSlot_sound registry henv h
@@ -513,9 +516,10 @@ theorem refutedIn_sound (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
         · rename_i i j
           simp only [Bool.or_eq_true, decide_eq_true_eq] at h
           simp only [NNFFormula.evalT, FormulaAtom.evalT]
-          rcases h with rfl | h
+          rcases h with (rfl | h) | h
           · exact Nat.lt_irrefl _
           · have := before_sound registry henv h; omega
+          · exact lastNotBefore_sound registry henv h
         · rename_i i j
           simp only [Bool.or_eq_true] at h
           simp only [NNFFormula.evalT, FormulaAtom.evalT]

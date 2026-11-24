@@ -48,16 +48,16 @@ variable {Sig : GProtocolSignature}
 /-! ## Categories -/
 
 /-- **A kind of constraint**: equations, negated or not; actions, observed or negated; orderings and
-equalities of time points; every other formula; sort conditions; nodes; edges; chains; and
-normal-form conditions.  Atoms are apart from
+equalities of time points; every other formula; sort conditions; nodes; edges; chains;
+normal-form conditions; and the last position.  Atoms are apart from
 the other formulas: no binder and no universal is an atom. -/
 inductive Category where
-  | equation | action | time | formula | sort | node | edge | chain | normal
+  | equation | action | time | formula | sort | node | edge | chain | normal | last
   deriving DecidableEq, Repr
 
 /-- Every category. -/
 def Category.all : List Category :=
-  [.equation, .action, .time, .formula, .sort, .node, .edge, .chain, .normal]
+  [.equation, .action, .time, .formula, .sort, .node, .edge, .chain, .normal, .last]
 
 theorem Category.mem_all (k : Category) : k ∈ Category.all := by
   cases k <;> simp [Category.all]
@@ -73,6 +73,7 @@ def _root_.Tamalean.Core.Refutation.Checker.Constraint.cat : Constraint Sig → 
   | .edge _ _ _ _ => .edge
   | .chain _ _ _ _ => .chain
   | .irreducible _ | .irreducibleAC _ => .normal
+  | .last _ => .last
 
 theorem cat_formula (φ : NNFFormula Sig) :
     (Constraint.formula φ).cat = .equation ∨ (Constraint.formula φ).cat = .action ∨

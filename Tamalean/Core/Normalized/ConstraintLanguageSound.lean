@@ -17,7 +17,8 @@ The normal-form condition on a pattern (`Constraint.irreducible`) means that its
 the normal forms of the valuation's values is a normal form (`Irreducible`); the condition up to
 the arrangement of AC factors (`Constraint.irreducibleAC`), that the normal form of that instance
 is its canonical arrangement, with the factors of the theory's AC symbols flattened and sorted
-(`IrreducibleAC`).  The code they are about is in `ConstraintLanguage.lean`.
+(`IrreducibleAC`).  The last position (`Constraint.last`) means that its slot is the trace's last
+position.  The code they are about is in `ConstraintLanguage.lean`.
 
 A constraint's meaning takes the trace's provider assignment `π` (`Providers`, in
 `Providers.lean`), which says which earlier conclusion supplies each premise.  A realization picks
@@ -113,6 +114,7 @@ def holds (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
   | .chain s k t l => DeconPath dt π (iv s) k (iv t) l
   | .irreducible p => Irreducible registry.theory p tv
   | .irreducibleAC p => IrreducibleAC registry.theory p tv
+  | .last slot => iv slot + 1 = dt.length
 
 theorem holds_congr_iv (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
     (tv : Sig.TermValuation) {iv₁ iv₂ : TimeValuation} {π : Nat → Nat → Option (Nat × Nat)}
@@ -129,6 +131,7 @@ theorem holds_congr_iv (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
       simp only [holds]
       rw [h s (by simp [timeMetas]), h t (by simp [timeMetas])]
   | irreducible _ | irreducibleAC _ => simp [holds]
+  | last s => simp only [holds]; rw [h s (by simp [timeMetas])]
 
 theorem holds_congr (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
     (iv : TimeValuation) {tv₁ tv₂ : Sig.TermValuation} {π : Nat → Nat → Option (Nat × Nat)}
@@ -144,6 +147,7 @@ theorem holds_congr (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
         h id (by simp only [termMetas, Node.metas, List.mem_flatMap]; exact ⟨x, hx, hid⟩)]
   | edge _ _ _ _ => simp [holds]
   | chain _ _ _ _ => simp [holds]
+  | last _ => simp [holds]
   | irreducible p =>
       exact Irreducible.congr_norm registry.theory p fun id hid => by
         rw [h id (by simpa [termMetas] using hid)]

@@ -87,6 +87,14 @@ inductive Constraint (Sig : GProtocolSignature) where
   (`Checker.irreducibleHead`).  An irreducible pattern meets it, and over a carrier without AC
   symbols, whose canonicalization is the identity, it says what `irreducible` says. -/
   | irreducibleAC (p : Sig.GTermPattern)
+  /-- **The last position**: the step at `slot` is the trace's last one, so every step of the
+  trace is at or before it, and none after it.  Tamarin's `last` atom of a constraint system
+  (`sLastAtom`), which its induction puts into the step case (`ginduct`): the trace is the
+  shortest prefix that violates the lemma, and the induction hypothesis is the lemma on the
+  positions before `slot`.  No reduction adds one; a renaming moves its slot.  The ordering
+  reasoning reads it as `#s ≤ #slot` for every slot of the trace (`lastEdges`), and the closer
+  `lastClash` refutes a step after it. -/
+  | last (slot : TimeMetaId)
   deriving DecidableEq
 
 namespace Constraint
@@ -134,6 +142,7 @@ def termMetas : Constraint Sig → List TermMetaId
   | .chain _ _ _ _ => []
   | .irreducible p => p.metas
   | .irreducibleAC p => p.metas
+  | .last _ => []
 
 def timeMetas : Constraint Sig → List TimeMetaId
   | .formula phi => phi.timeMetas
@@ -143,6 +152,7 @@ def timeMetas : Constraint Sig → List TimeMetaId
   | .chain s _ t _ => [s, t]
   | .irreducible _ => []
   | .irreducibleAC _ => []
+  | .last s => [s]
 
 end Constraint
 
@@ -257,7 +267,7 @@ def Constraint.constructorOnly : Constraint Sig → Bool
   | .formula φ => φ.constructorOnly
   | .termCondition c => c.constructorOnly
   | .node _ n => n.constructorOnly
-  | .edge .. | .chain .. => true
+  | .edge .. | .chain .. | .last _ => true
   | .irreducible p | .irreducibleAC p => p.constructorOnly
 
 /-- **The context applies no destructor symbol** (`Constraint.constructorOnly`).  The check the
@@ -284,7 +294,7 @@ def Constraint.wellFormed : Constraint Sig → Bool
   | .formula φ => φ.wellFormed
   | .termCondition c => c.wellFormed
   | .node _ n => n.wellFormed
-  | .edge .. | .chain .. => true
+  | .edge .. | .chain .. | .last _ => true
   | .irreducible p | .irreducibleAC p => p.wellFormed
 
 /-- **Every application of the context is at its symbol's arity** (`Constraint.wellFormed`).  The
@@ -309,7 +319,7 @@ def Constraint.passes (P : ShapeTest Sig) : Constraint Sig → Bool
   | .formula φ => φ.passes P
   | .termCondition c => c.passes P
   | .node _ n => n.passes P
-  | .edge .. | .chain .. => true
+  | .edge .. | .chain .. | .last _ => true
   | .irreducible p | .irreducibleAC p => p.passes P
 
 /-- **Every constraint of `X` passes the test.** -/
@@ -330,7 +340,7 @@ theorem Constraint.passes_noDestructor (c : Constraint Sig) :
   | irreducible n | irreducibleAC n => exact GTermPattern.passes_noDestructor n
   | termCondition c => exact GTermCondition.passes_noDestructor c
   | node _ n => exact Node.passes_noDestructor n
-  | edge _ _ _ _ | chain _ _ _ _ => rfl
+  | edge _ _ _ _ | chain _ _ _ _ | last _ => rfl
 
 /-- **A node passes the test of arities** when the patterns of its instance do
 (`Node.wellFormed`): its rule does by its validity. -/
@@ -347,7 +357,7 @@ theorem Constraint.passes_wellFormed (c : Constraint Sig) :
   | irreducible n | irreducibleAC n => exact GTermPattern.passes_wellFormed n
   | termCondition c => exact GTermCondition.passes_wellFormed c
   | node _ n => exact Node.passes_wellFormed n
-  | edge _ _ _ _ | chain _ _ _ _ => rfl
+  | edge _ _ _ _ | chain _ _ _ _ | last _ => rfl
 
 theorem Node.passes_inf {P Q : ShapeTest Sig} (n : Node Sig) :
     n.passes (P.inf Q) = (n.passes P && n.passes Q) := by
@@ -362,6 +372,6 @@ theorem Constraint.passes_inf {P Q : ShapeTest Sig} (c : Constraint Sig) :
   | irreducible n | irreducibleAC n => exact GTermPattern.passes_inf n
   | termCondition c => exact GTermCondition.passes_inf c
   | node _ n => exact Node.passes_inf n
-  | edge _ _ _ _ | chain _ _ _ _ => rfl
+  | edge _ _ _ _ | chain _ _ _ _ | last _ => rfl
 
 end Tamalean.Core.Refutation.Checker

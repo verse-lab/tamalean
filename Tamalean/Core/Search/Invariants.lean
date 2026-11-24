@@ -11,6 +11,7 @@ public import Tamalean.Core.Search.Invariant.Unified
 public import Tamalean.Core.Search.Invariant.GuardedUniversals
 public import Tamalean.Core.Search.Invariant.SidesRecorded
 public import Tamalean.Core.Search.Invariant.NoNormalForm
+public import Tamalean.Core.Search.Invariant.NoLast
 public import Tamalean.Core.Search.Invariant.NodesOfRegistry
 import Tamalean.Core.Normalized.ConstraintEvalSound
 import Tamalean.Core.Proof.Constraints.TimeGuardSound
@@ -209,6 +210,13 @@ structure Invariant (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Prop where
   (`binders_keeps`, `binders_rewrites`).  Rests on the seed's binders (`SeedScope.bindersOccur`)
   and those of a source table's goals (`TableScope.binders`). -/
   bindersOccur : BindersIn ctx
+  /-- **No last position** (`Constraint.last`): only the step case of Tamarin's induction has
+  one, which its own entry builds, so the ordering with the last position and its closer are
+  inert.  Last positions; no piece writes one, a case of a graph source renames a leaf without
+  one, both rewrites keep a constraint's kind, and a replacement adds none (`noLast_keeps`,
+  `noLast_rewrites`, `noLast_replaces`).  Rests on the seed having none, as a seed of formulas,
+  and the cases of the graph sources. -/
+  noLast : NoLast ctx
 
 namespace Invariant
 
@@ -221,7 +229,7 @@ def conjunction (registry : GRuleRegistry Sig) : LocalInv Sig :=
     (unifiedInv registry.theory).and <| (kuLoggedInv registry.theory).and <|
     (noNormalFormInv.onlyIf (registry.theory.variants = [] ∧ registry.theory.groups = [])).and <|
     chainStartsInv.and <| chainsAtKDInv.and <| guardedInv.and <|
-    (decidedInv registry.theory false).and <| bindersInv.and followedInv
+    (decidedInv registry.theory false).and <| bindersInv.and <| followedInv.and noLastInv
 
 theorem holds_conjunction {registry : GRuleRegistry Sig} {ctx : Ctx Sig} :
     (conjunction registry).Holds ctx ↔ Passes ShapeTest.scope ctx ∧
@@ -230,12 +238,13 @@ theorem holds_conjunction {registry : GRuleRegistry Sig} {ctx : Ctx Sig} :
       UnifiedIn registry.theory ctx ctx ∧ KUPremisesLogged registry.theory ctx ∧
       (registry.theory.variants = [] ∧ registry.theory.groups = [] → NoNormalFormCondition ctx) ∧
       ChainStarts ctx ∧ ChainsAtKD ctx ∧
-      GuardedIn ctx ∧ DecidedIn registry.theory false ctx ∧ BindersIn ctx ∧ Followed ctx := by
+      GuardedIn ctx ∧ DecidedIn registry.theory false ctx ∧ BindersIn ctx ∧ Followed ctx ∧
+      NoLast ctx := by
   simp only [conjunction, LocalInv.holds_and, LocalInv.holds_onlyIf, holds_nodesOfRegistryInv,
     holds_takersCoverInv,
     holds_sidesRecordedInv, holds_unifiedInv, holds_kuLoggedInv, holds_noNormalFormInv,
     holds_chainStartsInv, holds_chainsAtKDInv, holds_guardedInv, holds_decidedInv, holds_bindersInv,
-    holds_followedInv]
+    holds_followedInv, holds_noLastInv]
   exact Iff.rfl
 
 theorem toConjunction {registry : GRuleRegistry Sig} {ctx : Ctx Sig} (h : Invariant registry ctx) :
@@ -244,17 +253,17 @@ theorem toConjunction {registry : GRuleRegistry Sig} {ctx : Ctx Sig} (h : Invari
     ⟨h.edgesUnified, h.actionsUnified⟩, h.kuPremisesLogged, h.noNormalForm, h.chainStarts,
     h.chainsAtKD, guardedIn_iff.mpr h.guardedUniversals,
     decidedIn_false_of_adjEdges h.decidedFormulas h.noAdjacency, h.bindersOccur,
-    h.followed⟩
+    h.followed, h.noLast⟩
 
 theorem ofConjunction {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
     (h : (conjunction registry).Holds ctx) : Invariant registry ctx :=
-  have ⟨hs, hn, hc, hsr, hu, hku, hnf, hcs, hck, hg, hd, hb, hfo⟩ := holds_conjunction.mp h
+  have ⟨hs, hn, hc, hsr, hu, hku, hnf, hcs, hck, hg, hd, hb, hfo, hl⟩ := holds_conjunction.mp h
   { shape := hs, nodesOfRegistry := hn, takersCover := hc, sidesRecorded := hsr,
     actionsUnified := hu.2, edgesUnified := hu.1, kuPremisesLogged := hku, noNormalForm := hnf,
     chainStarts := hcs,
     chainsAtKD := hck, followed := hfo, guardedUniversals := guardedIn_iff.mp hg,
     decidedFormulas := hd.weaken, noAdjacency := adjEdges_eq_nil_of_decided hd,
-    bindersOccur := hb }
+    bindersOccur := hb, noLast := hl }
 
 /-- **Every piece keeps the conjunction**: each conjunct's obligations, on a registry whose rules
 pass the shape tests, with the attacker's rules, and whose side conditions are sort conditions on
@@ -284,8 +293,9 @@ theorem keeps (registry : GRuleRegistry Sig) [E : RegistryEvidence registry]
     Piece.Keeps.and (chainsAtKD_keeps registry h₄.right.left p) <|
     Piece.Keeps.and (guarded_keeps registry h₅.left p) <|
     Piece.Keeps.and (decided_keeps registry h₆.left p) <|
-    Piece.Keeps.and (binders_keeps registry h₆.right.left p)
-      (followed_keeps registry h₆.right.right p)
+    Piece.Keeps.and (binders_keeps registry h₆.right.left p) <|
+    Piece.Keeps.and (followed_keeps registry h₆.right.right.left p)
+      (noLast_keeps registry h₆.right.right.right p)
 
 /-- **The substitution keeps the conjunction**, for every carrier: the shape tests by themselves,
 the invariants of the graph for free, the edges, the actions, the logged `KU` premises and the side
@@ -304,7 +314,8 @@ theorem rewrites (registry : GRuleRegistry Sig) : (conjunction registry).Rewrite
     (guarded_rewrites registry).and <|
     (decided_rewrites registry).and <|
     (binders_rewrites registry).and
-      (LocalInv.Rewrites.of_shape followedInv_keptByShape rfl).rewritesWhere
+      ((LocalInv.Rewrites.of_shape followedInv_keptByShape rfl).rewritesWhere.and
+        (noLast_rewrites registry).rewritesWhere)
 
 /-- **Every replacement keeps the conjunction**, for every carrier: the shape tests where the
 context passes them, the invariants of the graph and of formulas for free, the edges, the
@@ -318,7 +329,8 @@ theorem replaces (registry : GRuleRegistry Sig) : (conjunction registry).Replace
     .and (noNormalForm_replaces registry) <| .and (chainStarts_replaces registry) <|
     .and (chainsAtKD_replaces registry) <| .and (LocalInv.ofFormulas_replaces registry) <|
     .and (LocalInv.ofFormulas_replaces registry) <|
-    .and (LocalInv.ofFormulas_replaces registry) (followed_replaces registry)
+    .and (LocalInv.ofFormulas_replaces registry) <|
+    .and (followed_replaces registry) (noLast_replaces registry)
 
 /-- **Two contexts that keep the invariant keep it together**: goodness only grows with the
 context. -/
@@ -355,6 +367,7 @@ theorem of_checks {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
   decidedFormulas := decidedIn_of_seed he hd
   noAdjacency := adjEdges_eq_nil_of_decided (decidedIn_of_seed he hd)
   bindersOccur := bindersIn_iff.mpr hb
+  noLast := noLast_of_formulasAndSortsB hf
 
 end Invariant
 

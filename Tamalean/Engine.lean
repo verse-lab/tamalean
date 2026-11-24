@@ -45,6 +45,7 @@ public import Tamalean.Engine.Proof.Constraints.OpenEquality
 public import Tamalean.Engine.Proof.Constraints.SlotClasses
 public import Tamalean.Engine.Proof.Constraints.SortedClash
 public import Tamalean.Engine.Proof.Constraints.TimeGuard
+public import Tamalean.Engine.Proof.Constraints.Last
 public import Tamalean.Engine.Proof.Invariants.ExposureCover
 public import Tamalean.Engine.Proof.Invariants.InvariantCover
 public import Tamalean.Engine.Proof.Invariants.KeyedOrigin
