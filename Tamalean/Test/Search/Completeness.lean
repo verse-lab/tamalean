@@ -2184,7 +2184,7 @@ meta def documentedFields (n : Name) : MetaM (Nat × Nat) := do
 #guard_msgs in
 #eval documentedFields ``InvariantFacts
 
-/-- info: (3, 3) -/
+/-- info: (1, 1) -/
 #guard_msgs in
 #eval documentedFields ``NoTheoryCases
 

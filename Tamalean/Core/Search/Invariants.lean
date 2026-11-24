@@ -361,12 +361,12 @@ end Invariant
 /-- **What the invariant reads of the carrier**: the facts the run of the generic theorem takes
 instead of the carrier itself.  That every piece, the substitution and the replacements keep the
 conjunction is proved for every carrier (`Invariant.keeps`, `Invariant.rewrites`,
-`Invariant.replaces`).  Over a carrier without a table of variants and without a group, both facts
-hold (`InvariantFacts.of_nil`). -/
+`Invariant.replaces`).  Over a carrier whose constructors have no equations and without a table of
+variants, both facts hold, with a group or without (`InvariantFacts.of_nil`). -/
 structure InvariantFacts (registry : GRuleRegistry Sig) : Prop where
-  /-- The moves of a group outside the framework have no case, so every case of a reduction is
-  pieces in front of its context, a rewrite of it or a replacement.  Read by `Reached.holds`
-  (through `checkReductionFrom_decomposition`) and `Reached.holds_seed`. -/
+  /-- Constraints are written as they are, so every case of a reduction, the moves of a group
+  included, is pieces in front of its context, a rewrite of it or a replacement.  Read by
+  `Reached.holds` (through `checkReductionFrom_decomposition`) and `Reached.holds_seed`. -/
   noTheoryCases : NoTheoryCases registry
   /-- The carrier's tables of variants say what an application is, with patterns that pass the
   shape tests, so that a variant's case passes them and a replacement by one implies what it
@@ -374,14 +374,13 @@ structure InvariantFacts (registry : GRuleRegistry Sig) : Prop where
   `Invariant.keeps`) and `Reached.holds_seed`. -/
   tables : TableLaws registry
 
-/-- **Over a carrier whose constructors have no equations, without a table of variants and
-without a group, the invariant reads what it needs of the carrier**: no move of a group has a
-case, constraints are written as they are (`NoTheoryCases.of_nil`), and there is no table
-(`TableLaws.of_nil`). -/
+/-- **Over a carrier whose constructors have no equations and without a table of variants, the
+invariant reads what it needs of the carrier**, with a group or without: constraints are written
+as they are (`NoTheoryCases.of_structural`), and there is no table (`TableLaws.of_nil`). -/
 theorem InvariantFacts.of_nil {registry : GRuleRegistry Sig}
-    (hs : registry.theory.constructorStructural = true) (hv : registry.theory.variants = [])
-    (hg : registry.theory.groups = []) : InvariantFacts registry where
-  noTheoryCases := .of_nil hs hg
+    (hs : registry.theory.constructorStructural = true) (hv : registry.theory.variants = []) :
+    InvariantFacts registry where
+  noTheoryCases := .of_structural hs
   tables := .of_nil hv
 
 /-- **The cases of a graph source keep the invariant**: it is an action source each of whose

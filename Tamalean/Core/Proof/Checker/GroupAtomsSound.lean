@@ -15,8 +15,9 @@ carrier's `argwise_sound`), or they have two, and the negated equation of the se
 Both cases add constraints to the context and keep its valuations, so they are in the form that
 extends the valuation.
 
-Over a carrier without groups the checker refuses the reduction
-(`Search.Invariant.splitGroupAtoms_eq_none`).
+Over a carrier without groups the checker refuses the reduction: no group has atoms
+(`groupAtomsOf`).  Its cases are pieces of the invariant framework, equations whose pairs come
+from the context (`Search.splitGroupAtoms_decomposition`).
 
 The code they are about is in `GroupAtoms.lean`.
 -/

@@ -1169,9 +1169,8 @@ facts the invariant of reached contexts reads (`InvariantFacts`), those the sear
 its terms (`TermFacts`).  On a model of the scope they hold (`ModelScope.carrierFacts`), and
 the proofs below read the scope's carrier only through them. -/
 structure CarrierFacts (registry : GRuleRegistry Sig) : Prop where
-  /-- What the invariant reads: the moves of a group outside the framework have no case, and the
-  tables of variants say what an application is.  Read by `Reached.invariant` and
-  `BuiltFromSolved.violates`. -/
+  /-- What the invariant reads: constraints are written as they are, and the tables of variants
+  say what an application is.  Read by `Reached.invariant` and `BuiltFromSolved.violates`. -/
   invariant : InvariantFacts registry
   /-- What the search reads: the carrier's shape law, so that its moves supply data that pass the
   shape tests.  Read by `SearchNamesUnprimed.of_scope`. -/
@@ -1188,7 +1187,7 @@ is structural, without a table of variants or a group (`ModelScope.theory`), and
 every constructor (`ModelScope.argwise`). -/
 theorem ModelScope.carrierFacts {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
     (M : ModelScope registry D) : CarrierFacts registry where
-  invariant := .of_nil M.theory.1 M.theory.2.1 M.theory.2.2.1
+  invariant := .of_nil M.theory.1 M.theory.2.1
   search := .of_structural M.theory.1 M.theory.2.2.1
   terms := .of_structural M.theory.1 M.argwise
 

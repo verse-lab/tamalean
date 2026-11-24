@@ -16,9 +16,11 @@ import Tamalean.Core.Proof.Checker.SubstituteSound
 One lemma per checker, its **decomposition**: every case it returns is pieces in front of the
 context, each fitting (`Decomposed`), or for the substitution of a definition a rewrite of the
 whole context (`Rewritten`).  The split of an equation by the variants of a table puts a variant's
-equations and normal-form conditions in front (`variants_decomposition`), and the marking of a
-construction node one normal-form condition (`constructionNormal_decomposition`).  The three
-reductions of an equational theory that replace a constraint are replacements (`Replaced`,
+equations and normal-form conditions in front (`variants_decomposition`), the marking of a
+construction node one normal-form condition (`constructionNormal_decomposition`), and the split
+of two atoms of a group equation their equations or their negated equation
+(`splitGroupAtoms_decomposition`).  The four reductions of an equational theory that replace a
+constraint are replacements (`Replaced`,
 `Invariant/Replacements.lean`), which also gathers the decompositions into one for every
 reduction (`checkReductionFromR_decomposition`).  An invariant that every
 piece, the substitution and the replacements keep is then kept by every reduction the checker
@@ -217,6 +219,53 @@ theorem splitAtoms_decomposition {l r : Sig.GTermPattern}
         obtain ⟨x, -, he⟩ := List.mem_flatMap.mp he
         obtain ⟨y, -, rfl⟩ := List.mem_map.mp he
         exact ⟨⟨x, rfl⟩, y, rfl⟩
+  · cases h
+
+/-- **The equations of two atoms identified are pairs of patterns**: the atoms' own equation,
+or those of their arguments where both are applications of one symbol (`atomEquations`). -/
+theorem atomEquations_pairs (T : GTheory Sig) (u v : Sig.GTermPattern) :
+    ∃ E : List (Sig.GTermPattern × Sig.GTermPattern),
+      atomEquations T u v = E.map (fun e => Constraint.eqTerm e.1 e.2) ∧
+      (E = [(u, v)] ∨ ∃ f as bs, u = .func f as ∧ v = .func f bs ∧ E = as.zip bs) := by
+  unfold atomEquations
+  split
+  · rename_i f as g bs
+    split
+    · rename_i hc
+      simp only [Bool.and_eq_true, decide_eq_true_eq] at hc
+      obtain ⟨⟨-, rfl⟩, -⟩ := hc
+      exact ⟨as.zip bs, rfl, .inr ⟨f, as, bs, rfl, rfl, rfl⟩⟩
+    · exact ⟨[(_, _)], rfl, .inl rfl⟩
+  · exact ⟨[(u, v)], rfl, .inl rfl⟩
+
+/-- **`splitGroupAtoms`**: two atoms of an equation in a group, identified or apart.  The equal
+case puts their equation in front, or the equations of their arguments where both are
+applications of one symbol the carrier normalizes argument-wise (`atomEquations`); the apart case
+their negated equation.  Both are equations whose pairs come from the context's equation and its
+group (`EqsFrom.groupAtoms`). -/
+theorem splitGroupAtoms_decomposition {l r u v : Sig.GTermPattern}
+    (h : checkSplitGroupAtomsReduction registry next ctx l r u v = some cases) :
+    ∀ c ∈ cases, Decomposed registry sources next ctx c := by
+  unfold checkSplitGroupAtomsReduction at h
+  dsimp only at h
+  split at h
+  · rename_i hc
+    cases h
+    simp only [Bool.and_eq_true, List.any_eq_true] at hc
+    obtain ⟨⟨-, d, hd, hde⟩, hat⟩ := hc
+    have hin : Constraint.eqTerm l r ∈ ctx ∨ Constraint.eqTerm r l ∈ ctx := by
+      simp only [isEquationOf, Bool.or_eq_true, beq_iff_eq] at hde
+      rcases hde with rfl | rfl
+      · exact .inl hd
+      · exact .inr hd
+    intro c hc
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at hc
+    rcases hc with rfl | rfl
+    · obtain ⟨E, hE, hshape⟩ := atomEquations_pairs registry.theory u v
+      rw [hE]
+      exact Decomposed.one (.eqs true E) rfl (.groupAtoms hin hat hshape) _ List.mem_cons_self
+    · exact Decomposed.one (.eqs false [(u, v)]) rfl (.groupAtoms hin hat (.inl rfl)) _
+        List.mem_cons_self
   · cases h
 
 /-- The instance of a universal adds its residual, in normal form. -/
