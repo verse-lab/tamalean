@@ -77,7 +77,7 @@ import Tamalean.Core.Search.Invariant.NodesOfRegistry
 import Tamalean.Core.FullAttacker.Bridge
 import Tamalean.Core.FullAttacker.Simulation
 import Tamalean.Core.Search.SeedSound
-import Tamalean.Core.Search.TraceInductionSound
+import Tamalean.Core.Search.ConjunctsSound
 import Tamalean.Core.Search.InductionStepSound
 import Tamalean.Core.NonRedundant.Prefixes
 import Tamalean.Core.Proof.Checker.DefVariantsSound
@@ -129,7 +129,7 @@ meta import Tamalean.Core.Search.Invariant.NodesOfRegistry
 meta import Tamalean.Core.FullAttacker.Bridge
 meta import Tamalean.Core.FullAttacker.Simulation
 meta import Tamalean.Core.Search.SeedSound
-meta import Tamalean.Core.Search.TraceInductionSound
+meta import Tamalean.Core.Search.ConjunctsSound
 import Tamalean.Core.Search.InductionStepSound
 import Tamalean.Core.NonRedundant.Prefixes
 meta import Tamalean.Core.Proof.Checker.DefVariantsSound
@@ -305,7 +305,6 @@ def named : List (Name × Kind) := [
     (`Tamalean.Core.Refutation.Induction.holdsUnder_of_implies, .theorem),
     (`Tamalean.Core.Refutation.Induction.holds_of_implies, .theorem),
     (`Tamalean.Core.Refutation.Induction.implies_conjuncts, .theorem),
-    (`Tamalean.Core.Refutation.Induction.implies_steps, .theorem),
     (`Tamalean.Core.Refutation.Induction.holdsNonRedundant_of_stepCases, .theorem),
     (`Tamalean.Core.Refutation.Induction.holds_of_stepCases, .theorem),
     (`Tamalean.Core.Refutation.Induction.moduloHoldsUnder_of_implies, .theorem),

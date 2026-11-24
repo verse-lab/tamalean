@@ -57,7 +57,7 @@ public import Tamalean.Core.Normalized.ProvidersReplay
 public import Tamalean.Core.Search.SolvedFormSound
 public import Tamalean.Core.Search.GoalReader
 public import Tamalean.Core.Search.SeedSound
-public import Tamalean.Core.Search.TraceInductionSound
+public import Tamalean.Core.Search.ConjunctsSound
 public import Tamalean.Core.Search.InductionStepSound
 public import Tamalean.Core.Search.LayoutSound
 public import Tamalean.Core.Search.CaseSupply

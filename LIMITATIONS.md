@@ -1942,7 +1942,8 @@ Where the search cannot compute the context a piece starts from, the plan is
 checked whole (trace class `tamalean.kernelPieces`). A case with a leaf in
 Lean's context (only a plan by hand has one) is not cut out. The bound counts nodes, which is
 only a proxy for what a piece costs: on WireGuard's second step lemma of
-`sources` under an induction on its latest time point (1370 nodes) a node near the top of one of its seven branches costs
+`sources` under an earlier induction on its latest time point (1370 nodes), a
+node near the top of one of its seven branches costs
 the kernel some 300 ms, one further down 30 to 100 ms, so pieces of at most
 100 nodes left the goal's declaration with the tops of the seven branches, 91
 nodes that took 28 s and 7.9 GB, where pieces of at most 200 nodes, a branch
@@ -2851,24 +2852,14 @@ of them prove `φ` under `Rs` over the traces `R` keeps, and that the search for
 each gives such a plan, an attack whose trace violates `φ` under `Rs`, or a
 failure only where the fuel ran out. It asks that `R` keep the prefixes of the
 traces it keeps (`RedundancyCriteria.PrefixClosed`), as the induction does:
-every package of criteria the tactics build does, and criteria that do not are
-outside it. The trace read off a solved leaf realizes the leaf but its last
+every package of criteria the tactics build does. Criteria with the built-in
+data that do not keep prefixes are outside it, and so outside every statement
+about `certify by_induction`; the repository has none that an induction uses.
+The trace read off a solved leaf realizes the leaf but its last
 position: it need not end there, and it violates the lemma whatever its length
 (`BuiltFromSolved.realized`, `EvaluatorGap.of_stepCase`). The manual's
 `AlwaysStarts`, with and without the restriction `startsOnce`, and `BothStart`
-are instances (`Tamalean/Test/Tactics/TraceInduction.lean`). The step lemmas of
-an induction on the latest time point of a lemma, which no tactic enters any
-more, are ordinary lemmas, so the statements apply to each step lemma of the
-scope as they are: `certify_never_stuck_induction`
-(`Tamalean/Core/Search/CompletenessInduction.lean`) states that plans for all of
-them prove the lemma over the traces `R` keeps, and that the search for each gives
-such a plan, an attack on the step lemma whose trace violates the lemma (a step
-lemma only adds hypotheses to the antecedent of a conjunct,
-`Induction.evalT_of_mem_steps`), or a failure only where the fuel ran out. It asks
-`LemmaScope` of each step lemma, which the kernel decides as for any lemma (the
-step lemma of the manual's `AlwaysStarts` is an instance,
-`Tamalean/Test/Tactics/TraceInduction.lean`); that the step lemmas of a lemma of
-the scope are of the scope is not proved. No gap is left for the
+are instances (`Tamalean/Test/Tactics/TraceInduction.lean`). No gap is left for the
 scope: the statements take no hypothesis on the moves, the construction or the trace read
 off a leaf (below). A gap found later would be a hypothesis of the statements, a
 field marked `TODO (completeness gap)` with the smallest model where it fails
