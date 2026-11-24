@@ -814,7 +814,7 @@ variable (registry : GRuleRegistry Sig) (heads : List (TransparentHead registry)
 
 /-- **Pairing on top of earlier criteria `Pre`** that its elimination keeps (`hpre`): pairing's
 criterion, its elimination and the pattern `illegalCoerce`.  The built-in criteria put it after
-normal construction (`Builtin.inserting`). -/
+normal construction and normal deduction (`Builtin.deductionCriteria`). -/
 def pairingStep (Pre : GDetailedTrace Sig → Prop)
     (hpre : ∀ dt, registry.ValidTrace dt → Pre dt → Pre (pairingEliminate registry heads dt)) :
     RedundancyStep registry Pre where

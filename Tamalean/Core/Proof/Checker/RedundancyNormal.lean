@@ -62,8 +62,8 @@ normalized to a term that is no longer an application of a symbol of the theory 
 
 The criterion asks of a construction's conclusion only that its root stays on the theory's
 layer, which is all eager splitting reads; Tamarin's ↓-normality of the whole instance is
-stronger.  It comes first among the built-in criteria, before pairing (`Builtin.criteria`), so
-its elimination has no earlier criterion to keep.
+stronger.  It comes first among the built-in criteria, before normal deduction and pairing
+(`Builtin.deductionCriteria`), so its elimination has no earlier criterion to keep.
 -/
 
 @[expose] public section

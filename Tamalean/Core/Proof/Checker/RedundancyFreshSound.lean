@@ -10,8 +10,10 @@ public import Tamalean.Core.Normalized.Constructible
 The fresh-names criterion (`freshNamesCriterion`), what it needs of a registry
 (`FreshNames.Requirements`), its redundancy elimination (`freshEliminate`) and the proofs that it
 keeps traces valid, establishes the criterion and keeps the labels without `KU` actions and
-pairing's criterion, the forbidden pattern `kdFresh`, and the package (`freshNamesStep`).  The code
-they are about is in `RedundancyFresh.lean`.
+pairing's criterion, and the forbidden pattern `kdFresh`.  The built-in set takes fresh names
+together with deconstruction before construction (`DeductionOrder.freshStep`), and the criteria of
+a model over multiset union take them on top of union elements (`Builtin.unionCriteria`).  The
+code they are about is in `RedundancyFresh.lean`.
 -/
 
 public section
@@ -181,8 +183,8 @@ which a structural normalizer has (`GTheory.ConstructionLaws.of_structural`), an
 layer over one (`RTheory.withGround_constructionLaws`) and a carrier over multiset union
 (`GTheory.ConstructionLaws.of_union`), and, for a carrier with a union that the check reads
 element by element (`union`), the union's law (`GTheory.UnionGate`).  A structure in `Type`
-holding the proofs, so that the built-in criteria can take it as an option
-(`Builtin.criteria`). -/
+holding the proofs, which the criteria of a model over multiset union take
+(`Builtin.unionCriteria`, with `FreshNames.Requirements.ofUnion`). -/
 structure Requirements (registry : GRuleRegistry Sig) : Type where
   union : Option Sig.FunSym
   ok : okB registry union = true
@@ -955,42 +957,6 @@ theorem StepLocal.freshEliminate {Good : GStep Sig → Prop} {dt : GDetailedTrac
         List.mem_singleton] at hst'
       exact .inl hst'
 
-/-- **The elimination keeps every step-local criterion that holds on `pub` and on the
-construction of a normal, well-formed application**, on a trace of a registry that passes the
-requirements: it emits its input steps, and the constructions of terms in reachable states, which
-are normal forms (`coerceTerm`), destructor-free and well-formed (`Requirements.reachable`), as
-their subterms are. -/
-theorem stepLocal_freshEliminate_of_normal (hr : Requirements registry) {Good : GStep Sig → Prop}
-    {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (h : StepLocal Good dt)
-    (hpub : ∀ c, Good (pubStep registry c))
-    (hku : ∀ f hf args, registry.theory.normTerm (.func f args) = .func f args →
-      args.length = Sig.funArity f → Good (kuStep registry f hf args)) :
-    StepLocal Good (freshEliminate registry dt) := by
-  obtain ⟨_, hs⟩ := htr
-  refine StepLocal.rewrite h fun pre st hp st' hst' => ?_
-  by_cases hk : coercesFreshFree st = true
-  · right
-    simp only [freshBlock, hk, ↓reduceIte] at hst'
-    simp only [coercesFreshFree, Bool.and_eq_true, decide_eq_true_eq] at hk
-    obtain ⟨s₁, s₂, hpre, htrans⟩ := hs.step_of_prefix hp
-    have hth := htrans.theory_eq
-    have hKD : GFact.KD (coerceTerm st) ∈ s₁ := htrans.premise_avail _ (coerce_mem_premise hk.1)
-    obtain ⟨-, hwf⟩ := hr.reachable hpre _ hKD (coerceTerm st) (by simp [GFact.terms])
-    have hnorm : registry.theory.normTerm (coerceTerm st) = coerceTerm st := by
-      simp only [coerceTerm, hth, registry.theory.normTerm_idempotent]
-    rcases constructKU_steps registry _ st' hst' with ⟨c, rfl⟩ | ⟨f, hf, args, rfl, hsub⟩
-    · exact hpub c
-    · refine hku f hf args (registry.theory.subtermNormal _ _ hnorm hsub) ?_
-      have := GTerm.wellFormed_of_subterm hsub hwf
-      rw [GTerm.wellFormed_func, Bool.and_eq_true, beq_iff_eq] at this
-      exact this.1
-  · left
-    simp only [Bool.not_eq_true] at hk
-    by_cases ht : touchesFreshFreeKD st = true
-    · simp [freshBlock, hk, ht] at hst'
-    · simp only [Bool.not_eq_true] at ht
-      simpa [freshBlock, hk, ht] using hst'
-
 /-- **The elimination keeps the pairing criterion**: it inserts no `coerce`. -/
 theorem pairingCriterion_freshEliminate (heads : List (TransparentHead registry))
     {dt : GDetailedTrace Sig} (h : pairingCriterion registry heads dt) :
@@ -1039,27 +1005,5 @@ laws, `laws`). -/
       | In _ | Out _ | Fr _ | KU _ | ProtoFact _ _ => simp [kdFreshShape] at hbad
 
 end Pattern
-
-/-! ## The package -/
-
-section Package
-
-variable (registry : GRuleRegistry Sig)
-
-/-- **Fresh names as a redundancy criterion**, on top of earlier criteria `Pre` that its
-elimination keeps (`hpre`): Tamarin's forbidden-`KD` condition, its redundancy elimination, and
-the forbidden pattern `kdFresh`. -/
-@[expose] def freshNamesStep (hr : Requirements registry) (Pre : GDetailedTrace Sig → Prop)
-    (hpre : ∀ dt, registry.ValidTrace dt → Pre dt → Pre (freshEliminate registry dt)) :
-    RedundancyStep registry Pre where
-  criterion := freshNamesCriterion
-  eliminate := freshEliminate registry
-  valid _ hv _ := freshEliminate_valid hr hv
-  establishes dt _ _ := freshEliminate_criterion dt
-  preserves := hpre
-  labels _ hv _ := kuFreeLabels_freshEliminate hr hv.1
-  patterns := [kdFresh hr.laws]
-
-end Package
 
 end Tamalean.Core

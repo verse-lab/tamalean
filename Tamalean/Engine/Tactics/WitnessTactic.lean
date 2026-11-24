@@ -163,26 +163,22 @@ private def rflPremises : Nat → Expr → MetaM (Option (Array Expr))
 
 /-- **The proof that the criteria `R` keep the trace of a witness**, as a function of the witness
 `w`: a proof of `R.NonRedundant (traceOfD registry w)`.  There is one when `R` are the built-in
-criteria without normal construction (`Builtin.criteria registry heads fresh order`) and the
-checker's evidence for them is the built-in one: `Builtin.nonRedundant_of_nonRedundantB`, whose
-premise `Witness.nonRedundantB registry D w = true`, for the data `D` the search runs with, is
-`Eq.refl true`, which the kernel evaluates.  The theorem's other premises say that `D` is the
-data of those criteria; they hold by `rfl`, and are checked here, before any search.  These are
-the criteria `Witness.nonRedundantB` decides entirely.  So does it decide the criteria with normal
-deduction on a model without theory symbols (`Builtin.deductionOrderFreshCriteria` with the
-theory that has none, `DeductionOrder.Requirements.ofEmpty`):
-`Builtin.deductionOrderFresh_nonRedundant_of_nonRedundantB`, whose premises on the theory hold by
-`rfl` there.
+criteria on a model without theory symbols (`Builtin.deductionOrderFreshCriteria` with the theory
+that has none, `DeductionOrder.Requirements.ofEmpty`) and the checker's evidence for them is the
+built-in one: `Builtin.deductionOrderFresh_nonRedundant_of_nonRedundantB`, whose premise
+`Witness.nonRedundantB registry D w = true`, for the data `D` the search runs with, is
+`Eq.refl true`, which the kernel evaluates.  The theorem's other premises say that the theory has
+no symbols and that `D` is the data of those criteria; they hold by `rfl`, and are checked here,
+before any search.  These are the criteria `Witness.nonRedundantB` decides entirely.
 
 For other criteria this is why there is none: a model over Diffie-Hellman or xor, whose
-criteria include normal construction (with deconstruction at the first argument of a commutative
-symbol on top, `Builtin.withCommutative`, or with normal deduction too,
-`Builtin.deductionCriteria`, `Builtin.deductionOrderCriteria` and
+criteria include normal construction and normal deduction at the theory's symbols
+(`Builtin.deductionCriteria`, `Builtin.deductionOrderCriteria` and
 `Builtin.deductionOrderFreshCriteria`), a model over multiset union, whose criteria include union
 elements (`Builtin.unionCriteria`: `Witness.nonRedundantB` does not decide that criterion), and
 criteria of a model's own. -/
 def builtinKeeps? (sig registry R : Expr) : MetaM (Except String (Expr → Expr)) := do
-  -- the model's criteria are its instance's: unfold instances, and not `Builtin.criteria`
+  -- the model's criteria are its instance's: unfold instances, and not the criteria's definitions
   let R' ← whnfI R
   if R'.isAppOf `Tamalean.Core.Builtin.unionCriteria then
     return .error "these criteria include union elements (a model over multiset union), which \
@@ -202,50 +198,11 @@ def builtinKeeps? (sig registry R : Expr) : MetaM (Except String (Expr → Expr)
     -- the data are the criteria's own, so a premise fails because the theory has symbols
     return .error "these criteria include normal construction and normal deduction at the \
       symbols of a theory (a model over Diffie-Hellman or xor), which that check does not decide"
-  if R'.isAppOf `Tamalean.Core.Builtin.withCommutative ||
-      R'.isAppOf `Tamalean.Core.Builtin.deductionCriteria ||
-      R'.isAppOf `Tamalean.Core.Builtin.deductionOrderCriteria ||
-      R'.isAppOf `Tamalean.Core.Builtin.deductionOrderFreshCriteria then
+  if R'.isAppOf `Tamalean.Core.Builtin.deductionCriteria ||
+      R'.isAppOf `Tamalean.Core.Builtin.deductionOrderCriteria then
     return .error "these criteria include normal construction (a model over Diffie-Hellman or \
       xor)"
-  unless R'.isAppOfArity `Tamalean.Core.Builtin.criteria 6 do
-    return .error "these criteria are not the built-in ones"
-  let args := R'.getAppArgs
-  let (heads, fresh, order) := (args[2]!, args[3]!, args[4]!)
-  unless (← whnfR args[5]!).isAppOf ``Option.none do
-    return .error "these criteria include normal construction (a model over Diffie-Hellman or \
-      xor)"
-  let D ← Refutation.Checker.criteriaData R
-  let thm := mkAppN (mkConst `Tamalean.Core.Builtin.nonRedundant_of_nonRedundantB)
-    #[sig, registry, heads, fresh, order, D]
-  -- past the witness, the premises that say `D` is the data of the built-in criteria: three
-  -- equations, by `rfl`, and two implications between equal conditions, by `id`
-  let .forallE _ _ premises _ ← inferType thm
-    | throwError "certify: unexpected shape of `Builtin.nonRedundant_of_nonRedundantB`"
-  let mut ty := premises
-  let mut side : Array Expr := #[]
-  for k in [0:5] do
-    let .forallE _ dom body _ := ty
-      | throwError "certify: unexpected shape of `Builtin.nonRedundant_of_nonRedundantB`"
-    if dom.hasLooseBVars then
-      throwError "certify: unexpected shape of `Builtin.nonRedundant_of_nonRedundantB`"
-    let (lhs, rhs, pf) ← if k < 3 then do
-        let some (_, lhs, rhs) := dom.eq?
-          | throwError "certify: unexpected shape of `Builtin.nonRedundant_of_nonRedundantB`"
-        pure (lhs, rhs, ← mkEqRefl rhs)
-      else do
-        let .forallE _ a b _ := dom
-          | throwError "certify: unexpected shape of `Builtin.nonRedundant_of_nonRedundantB`"
-        let (some (_, lhs, _), some (_, rhs, _)) := (a.eq?, b.eq?)
-          | throwError "certify: unexpected shape of `Builtin.nonRedundant_of_nonRedundantB`"
-        pure (lhs, rhs, Expr.lam `h a (.bvar 0) .default)
-    unless ← isDefEq lhs rhs do
-      return .error "the checker's evidence for these criteria is not the built-in one \
-        (`Builtin.evidence`)"
-    side := side.push pf
-    ty := body
-  let hchk := mkApp2 (mkConst ``Eq.refl [Level.one]) (mkConst ``Bool) (mkConst ``Bool.true)
-  return .ok fun w => mkAppN (mkApp thm w) (side.push hchk)
+  return .error "these criteria are not the built-in ones"
 
 /-- How a trace proves a goal over the traces the criteria `R` keep. -/
 inductive KeptBy where
@@ -270,8 +227,8 @@ def keptBy (sig registry R φ : Expr) : MetaM KeptBy := do
       | .ok hb => return .bridge hb
       | .error whyBridge => throwError "certify: a trace proves a statement over non-redundant \
           traces only with a proof that the criteria keep it, and `certify` has one for the \
-          built-in criteria without normal construction alone \
-          (`Builtin.nonRedundant_of_nonRedundantB`): {why}.  Nor does the bridge to the traces \
+          built-in criteria on a model without theory symbols alone \
+          (`Builtin.deductionOrderFresh_nonRedundant_of_nonRedundantB`): {why}.  Nor does the bridge to the traces \
           any criteria keep apply, which needs no such proof: {whyBridge}.\n\
           Over every trace a trace suffices (`ModuloTheory.Sat registry φ`, \
           `¬ ModuloTheory.Holds registry φ`); or prove in Lean that the criteria keep the trace \

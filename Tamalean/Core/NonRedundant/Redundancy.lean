@@ -171,10 +171,11 @@ end RedundancyCriteria
 registry with an instance over its non-redundant traces, and a statement over non-redundant traces
 of the model (`ModuloTheory.HoldsNonRedundant`) refers to the instance's criteria.
 
-The `tamarin_theory` frontend registers the built-in criteria for every model it generates
-(`Builtin.criteria`, `RedundancyBuiltin.lean`; with union elements on top for a model over
-multiset union, `Builtin.unionCriteria`, `RedundancyUnion.lean`); a hand-built registry declares
-its own.  There is no default instance: which criteria a statement refers to is always the
+The `tamarin_theory` frontend registers the one set of built-in criteria for every model it
+generates that passes its requirements (`Builtin.deductionOrderFreshCriteria`,
+`RedundancyDeductionOrder.lean`; for a model over multiset union, union elements with pairing,
+the merges and fresh names, `Builtin.unionCriteria`, `RedundancyUnion.lean`), and none for a model
+that fails them; a hand-built registry declares its own.  There is no default instance: which criteria a statement refers to is always the
 model's explicit declaration. -/
 class HasRedundancyCriteria (registry : GRuleRegistry Sig) where
   criteria : RedundancyCriteria registry

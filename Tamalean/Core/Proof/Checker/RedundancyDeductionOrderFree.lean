@@ -23,8 +23,9 @@ the bundle to such a model:
   and what building a term from public names needs (`FreshNames.Construction`); and the carrier's
   law that keeps the other constructors' roots off the theory's layer, which without theory
   symbols is the law that keeps argument-wise roots (`GTheory.offLayerRoots_empty_iff`), as a
-  free carrier and a ground layer over one have.  They ask less than the requirements of the
-  built-in criteria with options (`FreshNames.Requirements`, `DeconstructionFirst.Requirements`);
+  free carrier and a ground layer over one have.  They ask less than the requirements of fresh
+  names and of deconstruction before construction on their own (`FreshNames.Requirements`,
+  `DeconstructionFirst.Requirements`);
 * **the traces it keeps** (`Builtin.nonRedundant_iff_deductionOrderFresh_empty`): on such a model
   the conditions about a theory hold of every trace, so the bundle keeps exactly the traces that
   meet the criteria that apply without theory symbols: pairing, the two merges, deconstruction
@@ -153,10 +154,11 @@ vacuously a normal application. -/
   construction := construction
   canonical _ _ hg := absurd hg (by simp)
 
-/-! ## From the checks of the criteria with options
+/-! ## From the checks the completeness scope asked before the bundle
 
-What the requirements above take follows from what the requirements of fresh names and of
-deconstruction before construction among the option-taking criteria took, on a carrier that is
+What the requirements above take follows from the checks of fresh names and of deconstruction
+before construction that the completeness scope asked before the bundle (`FreshNames.Construction`,
+`DeconstructionFirst.okB` with the carrier's roots law), on a carrier that is
 argument-wise wherever it is known to be (as a structural carrier is at every constructor), on a
 registry that is the default attacker followed by protocol rules, and on a carrier without
 commutative symbols.  The completeness statements read this (`CriteriaScope.of_checks`). -/
@@ -248,8 +250,8 @@ theorem NormalDeduction.readerOkB_empty_of_ruleOkB {registry : GRuleRegistry Sig
         · exact .inr (.inr (NormalDeduction.walkOk_empty_of_walkClosed hgate DeconstructionFirst.walkFuel c keys hcρ h
             hwalk))
 
-/-- **The requirements without theory symbols, from the checks of the option-taking criteria**:
-deconstruction before construction's check (`DeconstructionFirst.okB`) and the carrier's roots
+/-- **The requirements without theory symbols, from the checks the completeness scope asked
+before the bundle**: deconstruction before construction's check (`DeconstructionFirst.okB`) and the carrier's roots
 law, on a registry that is the default attacker followed by protocol rules, on a carrier
 argument-wise at every symbol of its gate and without commutative symbols. -/
 @[expose] def DeductionOrder.Requirements.ofChecks {registry : GRuleRegistry Sig}

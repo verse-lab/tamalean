@@ -34,8 +34,9 @@ deconstruction rule at all), and a chain step in Tamalean had a case for each.
   argument has that node, so the checker over non-redundant traces closes it, and the search
   closes it with its leaf test.
 
-The criterion comes last among the built-in criteria (`Builtin.withCommutative`): normal
-construction's elimination inserts deconstruction steps at any argument (`kdRoute`).
+The criterion comes after normal construction, normal deduction, pairing and the merges among
+the built-in criteria (`Builtin.deductionCriteria`): normal construction's elimination inserts
+deconstruction steps at any argument (`kdRoute`).
 
 The proofs about these definitions are in `RedundancyCommutativeSound.lean`.
 -/
