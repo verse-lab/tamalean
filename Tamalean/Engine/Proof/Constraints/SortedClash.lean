@@ -142,6 +142,38 @@ def tableMayHead (T : GTheory Sig) (atoms : List TermMetaId) (f g : Sig.FunSym)
   | some V => V.cases.any fun c => !caseExcluded T atoms args c && caseMayHead T atoms g args c
   | none => true
 
+/-- **The normal form of an instance of `p` may be a fresh name**, by the shape of `p`: a constant's
+normal form is the constant, and an application at a symbol where the carrier normalizes
+argument-wise is an application; a name, a metavariable or another application may. -/
+def shapeMayFresh (T : GTheory Sig) : Sig.GTermPattern → Bool
+  | .const _ => false
+  | .func f _ => !T.argwise f
+  | .fresh _ | .metaVar _ => true
+
+/-- **The result of a case may be a fresh name**, at the arguments `args`: not where the result is
+one of the case's argument patterns and the shape of that argument says its normal form is no
+fresh name (`shapeMayFresh`), nor where the result surely has a head (`variantArgHead`).  The
+result `?0` of the case of `exp(?0, one)` is the base: `'g'^x` normalizes to `'g'` there, a
+constant. -/
+def caseMayFresh (T : GTheory Sig) (args : List Sig.GTermPattern)
+    (c : Variant Sig.toGTermSignature) : Bool :=
+  (match (c.args.zip args).find? (fun pa => decide (pa.1 = c.result)) with
+    | some pa => shapeMayFresh T pa.2
+    | none => true) &&
+  (variantArgHead T c c.result).isNone
+
+/-- **The table of `f` allows a fresh name for `f(args)`**: `f` has no table of variants at the
+number of `args` (`variantsOf`), or a case of it that `f(args)` may take (`caseExcluded`) has a
+result that may be a fresh name (`caseMayFresh`).  By the table's law an application normalizes
+as the result of a case does, so where the table does not allow it, no instance of `f(args)` is a
+fresh name: `'g'^(~x * y)` normalizes to `'g'` or to an exponentiation, never to a name, as
+Tamarin's sorted unification modulo Diffie–Hellman finds no unifier of a fresh name with it. -/
+def tableMayFresh (T : GTheory Sig) (atoms : List TermMetaId) (f : Sig.FunSym)
+    (args : List Sig.GTermPattern) : Bool :=
+  match variantsOf T f args.length with
+  | some V => V.cases.any fun c => !caseExcluded T atoms args c && caseMayFresh T args c
+  | none => true
+
 /-- Whether the normal form of `p` may be `g`-headed, given that the metavariables in `atoms`
 denote atoms.  At a symbol of the theory, the alien-head law reduces the question to the
 arguments; at a symbol with a table of variants, the table bounds the answer (`tableMayHead`),

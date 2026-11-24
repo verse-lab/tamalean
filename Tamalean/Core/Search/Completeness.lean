@@ -1085,6 +1085,24 @@ theorem ModelScope.graphScope {registry : GRuleRegistry Sig}
     GraphScope registry D M.table :=
   (Classical.choose_spec M.graphSources).2
 
+/-- **The carrier's part of the model's scope, as one test** (`ModelScope.theory`): the carrier
+is structural, without a table of variants, a group or a commutative symbol.  `source_table` asks
+the kernel this of a registry to decide which entries the registry's own table keeps: where it
+fails, the model is outside the scope (`ModelScope.scopeCarrierB`), no completeness statement is
+about it, and its table keeps the entries outside the scope too; where it holds, the table leaves
+those out, so that it is a table of the scope. -/
+@[expose] def _root_.Tamalean.Core.GTheory.scopeCarrierB (T : GTheory Sig) : Bool :=
+  T.constructorStructural && T.variants.isEmpty && T.groups.isEmpty && T.commutative.isEmpty
+
+/-- **A model of the scope passes the carrier's test** (`GTheory.scopeCarrierB`).  So a registry
+whose carrier fails it has no `ModelScope`, and the entries outside the scope that its own table
+keeps take no model out of a completeness statement.  Where the scope admits more carriers, this
+proof stops building, and the table's rule is to be revisited with it. -/
+theorem ModelScope.scopeCarrierB {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+    (M : ModelScope registry D) : registry.theory.scopeCarrierB = true := by
+  obtain ⟨h₁, h₂, h₃, h₄⟩ := M.theory
+  simp [GTheory.scopeCarrierB, h₁, h₂, h₃, h₄]
+
 /-- **The seed's part of the scope**: the context the search starts from, the lemma's negation
 with the lemmas seeded into it, as the tactic builds it (`Seed.certifySeed`, `enterSeed`), over the
 registry `registry`, whose theory the witness evaluator reads.  Each field is decided on the seed

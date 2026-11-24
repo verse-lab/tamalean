@@ -35,8 +35,10 @@ criteria have normal deduction, so that the chains of an entry end:
 * **The certificate** cites `types`' theorem (`ReusableLemma.seeded_holds`), and the table as graph
   sources is certified over the traces the criteria keep.  The entry has a seed, so it is outside
   the completeness statements' scope, as the model over Diffie–Hellman is.
+* **The model's table**, over every goal, which the frontend computes and registers
+  (`DH.baseRegistry_sourceTable`), has the raw entry of `KU(sign(?0, ?1))` among its entries.
 * **Where the command declines**: over every trace, where normal deduction is not among the
-  criteria, and without the goals asked for.
+  criteria.
 -/
 
 @[expose] public section
@@ -152,10 +154,12 @@ error: source_table: no table for this registry: its theory is no destructor lay
 #guard_msgs in
 source_table_all_traces everyTrace for baseRegistry
 
-/--
-error: source_table: the theory of this registry has deconstruction rules of its own, and its table is computed only for the goals asked for (`source_table T for registry goals [q₁, …]`, each goal the `KU` of a pattern)
--/
-#guard_msgs in
-source_table whole for baseRegistry
+/-! ## The model's table
+
+The frontend computes the model's table over every goal with its criteria
+(`DH.baseRegistry_sourceTable`); its entry of `KU(sign(?0, ?1))` is the raw entry above. -/
+
+#guard (DH.baseRegistry_sourceTable.filter (·.goal == raw.entry0.goal)).map (·.leaves) ==
+  raw.map (·.leaves)
 
 end Tamalean.Test.Sources.RefinedEntry

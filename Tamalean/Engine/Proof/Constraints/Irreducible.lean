@@ -358,21 +358,32 @@ def checkVariantsReduction (registry : GRuleRegistry Sig) (next : Supply) (ctx :
 
 /-! ## The reflected closer on a sorted application with a table -/
 
-/-- **A sort condition on an application every variant of which has a head**
+/-- **A sort condition on an application of a symbol with a table that no variant meets**
 (`NamedCloser.variantSort`): after the context's definitions, the condition is on an application
-`f(args)` of a symbol with a table of variants in the carrier, and the result of every case has a
-head its normal form surely has (`variantArgHead`).  By the table's law the normal form of the
-application is that of a case's result, an application: no name.  The head of a ground equation
-is such a symbol: `verify(?s, ?m, pk(?k))` normalizes to `true()` or to itself, which the case
-marks irreducible (`GroundRules.ruleVariants`).  It normalizes closed results only, so the
-kernel evaluates it cheaply (`variantSortClash_sound`). -/
+`f(args)` of a symbol with a table of variants in the carrier, and
+
+* the result of every case has a head its normal form surely has (`variantArgHead`): by the
+  table's law the normal form of the application is that of a case's result, an application, no
+  name.  The head of a ground equation is such a symbol: `verify(?s, ?m, pk(?k))` normalizes to
+  `true()` or to itself, which the case marks irreducible (`GroundRules.ruleVariants`);
+* or the condition sorts it fresh, and the table allows no fresh name for `f(args)`
+  (`tableMayFresh`): every case the arguments do not exclude has a result that is an
+  application or, where it is an argument, a constant.  `'g'^(~x * ?y)` sorted fresh, where a
+  chain from Alice's `'g'^~x` ends at the goal of a fresh name's source, normalizes to `'g'` or
+  to an exponentiation; Tamarin's sorted unification modulo Diffie–Hellman finds no unifier
+  there.
+
+It normalizes closed patterns only, so the kernel evaluates it cheaply
+(`variantSortClash_sound`). -/
 def variantSortClash (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Bool :=
   let T := registry.theory
   let defs := ctxDefs T ctx
+  let atoms := closeUnderDefs defs (defs.length + 1) (atomMetas ctx)
   (sortConds ctx).any fun c => match resolveN defs (defs.length + 1) (condPattern c) with
     | .func f args =>
         match variantsOf T f args.length with
-        | some V => V.cases.all fun v => (variantArgHead T v v.result).isSome
+        | some V => V.cases.all (fun v => (variantArgHead T v v.result).isSome) ||
+            (c matches .isFresh _) && !tableMayFresh T atoms f args
         | none => false
     | _ => false
 

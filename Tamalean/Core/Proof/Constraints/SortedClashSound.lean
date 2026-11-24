@@ -213,6 +213,77 @@ theorem tableMayHead_sound {f g : Sig.FunSym} (h : tableMayHead T atoms f g args
       (by simp [Function.comp_def, T.normTerm_idempotent])]
     exact heq
 
+omit hat in
+/-- **What the shape says of a fresh name is so** (`shapeMayFresh`): where it says that the normal
+form of an instance of `p` is no fresh name, it is none. -/
+theorem shapeMayFresh_sound {p : Sig.GTermPattern} (h : shapeMayFresh T p = false) (n : Nat) :
+    T.normTerm (p.eval tv) ≠ .fresh n := by
+  cases p with
+  | const c => rw [GTermPattern.eval_const, T.atomsFixed.2]; exact fun h => by cases h
+  | func f as =>
+      simp only [shapeMayFresh, Bool.not_eq_false'] at h
+      rw [GTermPattern.eval_func, T.argwise_sound f h]
+      exact fun h => by cases h
+  | fresh _ | metaVar _ => simp [shapeMayFresh] at h
+
+omit hat in
+/-- **The result of the case the table's law gives is no fresh name where the case does not allow
+one** (`caseMayFresh`): where the result is one of the case's argument patterns, its normal form
+is the argument's, which the argument's shape says is no fresh name; and a head
+`variantArgHead` reads off the result is its normal form's. -/
+theorem caseMayFresh_sound (hn : ∀ p ∈ c.normal, T.normTerm (p.eval σ) = p.eval σ)
+    (hmatch : c.args.map (fun p => T.normTerm (p.eval σ)) =
+      args.map (fun a => T.normTerm (a.eval tv)))
+    (h : caseMayFresh T args c = false) (n : Nat) :
+    T.normTerm (c.result.eval σ) ≠ .fresh n := by
+  intro heq
+  unfold caseMayFresh at h
+  rcases Bool.and_eq_false_iff.mp h with h | h
+  · split at h
+    · rename_i pa hpa
+      have hpa1 := List.find?_some hpa
+      simp only [decide_eq_true_eq] at hpa1
+      have hval := eq_of_mem_zip_of_map_eq₂ _ _ hmatch (List.mem_of_find?_eq_some hpa)
+      rw [hpa1, heq] at hval
+      exact shapeMayFresh_sound T h n hval.symm
+    · cases h
+  · cases hh : variantArgHead T c c.result with
+    | none => rw [hh] at h; cases h
+    | some g =>
+        obtain ⟨bs, hbs⟩ := variantArgHead_sound T hn hh
+        rw [hbs] at heq
+        cases heq
+
+/-- **Where the table of `f` allows no fresh name for `f(args)`, no instance of `f(args)`
+normalizes to a fresh name** (`tableMayFresh`): the table's law gives a case, which the arguments
+do not exclude (`caseExcluded_false`), whose result normalizes as the application does, and that
+normal form is no fresh name (`caseMayFresh_sound`). -/
+theorem tableMayFresh_sound {f : Sig.FunSym} (h : tableMayFresh T atoms f args = false)
+    (n : Nat) : T.normTerm (.func f (args.map (·.eval tv))) ≠ .fresh n := by
+  intro heq
+  unfold tableMayFresh at h
+  split at h
+  case h_2 => cases h
+  rename_i V hV
+  have hVf := List.find?_some hV
+  simp only [Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq] at hVf
+  obtain ⟨hsym, hlen⟩ := hVf
+  -- the law at the arguments' normal forms
+  obtain ⟨v, hv, σ, -, hmatch, -, hn, hresult⟩ :=
+    (T.variants_sound V (List.mem_of_find?_eq_some hV)).1
+      (args.map fun a => T.normTerm (a.eval tv)) (by rw [List.length_map, hlen]) (fun t ht => by
+        obtain ⟨a, -, rfl⟩ := List.mem_map.mp ht
+        exact T.normTerm_idempotent _)
+  have hv' := List.any_eq_false.mp h v hv
+  rw [Bool.not_eq_true, Bool.and_eq_false_iff] at hv'
+  rcases hv' with hx | hm
+  · rw [caseExcluded_false T hat hn hmatch] at hx
+    cases hx
+  · apply caseMayFresh_sound T hn hmatch hm n
+    rw [← hresult, hsym, ← T.normFunc_congr f (args.map (·.eval tv)) _
+      (by simp [Function.comp_def, T.normTerm_idempotent])]
+    exact heq
+
 theorem mayContain_sound (g : Sig.FunSym) :
     ∀ p : Sig.GTermPattern, mayContain T atoms g p = false →
       ∀ bs, ¬ (GTerm.func g bs).IsSubterm (T.normTerm (p.eval tv)) := by

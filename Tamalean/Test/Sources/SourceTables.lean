@@ -31,9 +31,11 @@ leaf the search judges closed, and from these the entry's certificate (`SourceEn
   (`SourceEntry.covers_realized`, `tableCasesAt?_covers`, `SourceEntry.covers_all`).
 * **`chain_wrapped.spthy`, `chain_aenc.spthy`, `deep.spthy`**: their tables, with the criteria
   and over every trace.
-* **Where the command declines**: a model over Diffie–Hellman, whose theory brings
-  deconstruction rules of its own, has a table only of the goals it asks for
-  (`Test/Sources/RefinedEntry.lean`).
+* **`dh_exponent.spthy`**, a model over Diffie–Hellman: the table over every goal, computed with
+  the criteria, whose normal deduction ends the chains of `d_exp`, and registered by the frontend;
+  the model is outside the completeness statements' scope by its carrier, so the table keeps the
+  entry of `KU(exp(?0, ?1))`, outside the scope and marked so.  Over every trace the command
+  refuses the table.
 -/
 
 @[expose] public section
@@ -369,15 +371,51 @@ KU(~?0): 3 cases
 
 end Deep
 
-/-! ## Where the command declines -/
+/-! ## A model over Diffie–Hellman
+
+Normal deduction is among the criteria of a model over Diffie–Hellman, and its forbidden patterns
+end the chains of `d_exp`, so the command computes the table over every goal, and the frontend
+registers it.  The model is outside the completeness statements' scope by its carrier (a group, a
+table of variants: `GTheory.scopeCarrierB` is false), so its table keeps the entry of
+`KU(exp(?0, ?1))`, whose goal says that the application is irreducible and so is outside the
+scope; the entry is marked in its documentation.  Over every trace the command refuses the table:
+no criterion ends the chains there. -/
 
 namespace DHExponent
 
+#guard registry.theory.scopeCarrierB == false
+
 /--
-error: source_table: the theory of this registry has deconstruction rules of its own, and its table is computed only for the goals asked for (`source_table T for registry goals [q₁, …]`, each goal the `KU` of a pattern)
+info: KU(exp(?0, ?1)): 3 cases
+  KU(exp(?0, ?1)) by coerce | Register sends Out(exp($g, ~?3)) | open KU: —
+  KU(exp(?0, ?1)) by coerce | Register sends Out(exp($g, ~?3)) | chain d_exp_0 | open KU: — | KU that is no goal: ?6
+  KU(exp(?0, ?1)) by ku_exp | open KU: — | KU that is no goal: ?3, ?2
+KU(~?0): 1 case
+  KU(~?0) by gen_fresh | open KU: —
 -/
 #guard_msgs in
-source_table sources for registry
+#eval printTable registry registry_sourceTable
+
+-- The entry of `exp` is outside the scope, the fresh name's in it.
+#guard registry_sourceTable.map (·.scopeB registry.theory) == [false, true]
+
+/-- The frontend registers the table as the model's sources for its criteria. -/
+example : DefaultGraphSourcesUnderCriteria.sources (registry := registry) =
+    SourceEntry.graphSources registry_sourceTable := rfl
+
+-- The entry outside the scope is marked in its documentation.
+open Lean Elab Command in
+run_cmd do
+  let some doc ← findDocString? (← getEnv) ``registry_sourceTable.entry0
+    | throwError "the entry outside the scope has no mark"
+  unless (doc.splitOn "outside the completeness").length > 1 do
+    throwError "unexpected mark: {doc}"
+
+/--
+error: source_table: no table for this registry: its theory is no destructor layer over free constructors (`GTheory.constructorStructural` is false), as with an equational builtin, nor a ground layer over one (`GroundBase`), and normal deduction is not among the criteria the table is computed with.  The deconstruction rules such a theory brings apply to every term it does not tell apart, so the chains of an entry multiply up to the search's bound on their steps, and the table is too large to use; normal deduction ends them.
+-/
+#guard_msgs in
+source_table_all_traces sourcesAll for registry
 
 end DHExponent
 
