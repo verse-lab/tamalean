@@ -81,18 +81,19 @@ arguments read, an atom as it stands. -/
 
 /-- **The reading of a term**: its open normal form where that is taken, else `belowArgs`. -/
 theorem normBelow_eq (T : GTheory Sig) (t : Sig.GTermPattern) :
-    normBelow T t = normOr T t (belowArgs T t) := by
+    normBelow T t = if normAccepts (Search.normPat T t) t then Search.normPat T t
+      else belowArgs T t := by
   cases t with
   | func f args => rw [normBelow, normBelowList_eq_map]; rfl
   | _ => rfl
 
 theorem normBelow_of_accepts {T : GTheory Sig} {t : Sig.GTermPattern}
     (h : normAccepts (Search.normPat T t) t = true) : normBelow T t = Search.normPat T t := by
-  rw [normBelow_eq, normOr, ite_eq_left h]
+  rw [normBelow_eq, ite_eq_left h]
 
 theorem normBelow_of_not_accepts {T : GTheory Sig} {t : Sig.GTermPattern}
     (h : normAccepts (Search.normPat T t) t = false) : normBelow T t = belowArgs T t := by
-  rw [normBelow_eq, normOr, h]; rfl
+  rw [normBelow_eq, h]; rfl
 
 /-- **The reading of a term evaluates like the term**: the open normal form does
 (`normTerm_eval_normPat`), and the normalizer is a congruence (`GTheory.normFunc_congr`). -/
@@ -108,7 +109,7 @@ theorem normTerm_eval_normBelow (T : GTheory Sig) (tv : Sig.TermValuation) :
         exact List.map_congr_left fun q hq => ih q hq
       · rw [normBelow_of_accepts h, normTerm_eval_normPat]
   | metaVar _ | fresh _ | const _ =>
-      rw [normBelow_eq, normOr]
+      rw [normBelow_eq]
       split
       · exact normTerm_eval_normPat T _ tv
       · rfl
@@ -130,7 +131,7 @@ theorem mem_metas_normBelow (T : GTheory Sig) {m : TermMetaId} :
         exact h.1.2 m hm
   | metaVar _ | fresh _ | const _ =>
       intro hm
-      rw [normBelow_eq, normOr] at hm
+      rw [normBelow_eq] at hm
       split at hm
       · rename_i h
         simp only [normAccepts, Bool.and_eq_true, List.all_eq_true, List.contains_iff_mem] at h
@@ -154,7 +155,7 @@ theorem mem_leaves_normBelow (T : GTheory Sig) {x : Sig.GTerm} :
         exact h.2 x hx
   | metaVar _ | fresh _ | const _ =>
       intro hx
-      rw [normBelow_eq, normOr] at hx
+      rw [normBelow_eq] at hx
       split at hx
       · rename_i h
         simp only [normAccepts, Bool.and_eq_true, List.all_eq_true, List.contains_iff_mem] at h
@@ -176,7 +177,7 @@ theorem normTerm_encode_normBelow (T : GTheory Sig) :
       · rw [normBelow_of_accepts h, Search.normPat, GTermPattern.encode_decode,
           T.normTerm_idempotent]
   | metaVar _ | fresh _ | const _ =>
-      rw [normBelow_eq, normOr]
+      rw [normBelow_eq]
       split
       · rw [Search.normPat, GTermPattern.encode_decode, T.normTerm_idempotent]
       · rfl
@@ -251,7 +252,7 @@ theorem normBelow_of_constructorOnly {T : GTheory Sig} (hT : T.NormArgwiseOnCons
   induction t using GTermPattern.inductionOn with
   | func f args ih =>
       intro ht
-      rw [normBelow_eq, normOr, normPat_of_constructorOnly hT ht]
+      rw [normBelow_eq, normPat_of_constructorOnly hT ht]
       split
       · rfl
       · rw [GTermPattern.constructorOnly_func, Bool.and_eq_true, List.all_eq_true] at ht
@@ -260,7 +261,7 @@ theorem normBelow_of_constructorOnly {T : GTheory Sig} (hT : T.NormArgwiseOnCons
         exact (List.map_congr_left fun q hq => ih q hq (ht.2 q hq)).trans (List.map_id _)
   | metaVar _ | fresh _ | const _ =>
       intro ht
-      rw [normBelow_eq, normOr, normPat_of_constructorOnly hT ht]
+      rw [normBelow_eq, normPat_of_constructorOnly hT ht]
       split <;> rfl
 
 /-- **A term of a node's fact as the engine reads it evaluates like the term.** -/

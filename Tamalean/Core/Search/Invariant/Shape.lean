@@ -1189,7 +1189,7 @@ theorem DataPass.normNodeTerm (hdata : DataPass P) (T : GTheory Sig) {t : Sig.GT
           simp only [normAccepts, Bool.and_eq_true, List.all_eq_true, List.contains_iff_mem] at ha
           exact passes_of_parts hdata h _ ha.1.1 ha.2
     | metaVar _ | fresh _ | const _ =>
-        rw [normBelow_eq, normOr]
+        rw [normBelow_eq]
         split
         · rename_i ha
           simp only [normAccepts, Bool.and_eq_true, List.all_eq_true, List.contains_iff_mem] at ha

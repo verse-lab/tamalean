@@ -252,7 +252,7 @@ theorem sizeOf_normBelow_subst (B : RTheory Sig.toGTermSignature)
         exact sizeOf_normPat_subst B G hB hG hop hrhs θ ht
   | metaVar _ | fresh _ | const _ =>
       intro ht
-      rw [normBelow_eq, normOr]
+      rw [normBelow_eq]
       split
       · exact sizeOf_normPat_subst B G hB hG hop hrhs θ ht
       · exact Nat.le_refl _
@@ -275,7 +275,7 @@ theorem mem_metas_normBelow_subst (B : RTheory Sig.toGTermSignature)
         exact mem_metas_decode_norm B G hB hG hθ _ hpc hj
       simp only [GTermPattern.metas_metaVar, List.mem_singleton] at hj
       subst hj
-      rw [normBelow_eq, normOr]
+      rw [normBelow_eq]
       split
       · exact hn
       · rw [GTermPattern.subst_metaVar, hθ]

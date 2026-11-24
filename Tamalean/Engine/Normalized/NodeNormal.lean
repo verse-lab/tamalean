@@ -77,9 +77,11 @@ def normAccepts (q t : Sig.GTermPattern) : Bool :=
   q.passes (ShapeTest.noDestructor.inf ShapeTest.wellFormed) && q.metas.all t.metas.contains
     && q.leaves.all t.leaves.contains
 
-/-- The open normal form of `t` where it is taken for it (`normAccepts`), else `d`. -/
+/-- The open normal form of `t` where it is taken for it (`normAccepts`), else `d`.  The normal
+form is computed once. -/
 def normOr (T : GTheory Sig) (t d : Sig.GTermPattern) : Sig.GTermPattern :=
-  if normAccepts (Search.normPat T t) t then Search.normPat T t else d
+  let q := Search.normPat T t
+  if normAccepts q t then q else d
 
 mutual
 /-- **A term read in normal form where the reading takes it**: its open normal form
