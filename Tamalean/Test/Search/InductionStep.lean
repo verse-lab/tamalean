@@ -9,9 +9,10 @@ meta import Tamalean.Test.Tactics.TraceInduction
 The step cases of Tamarin's induction (`Tamalean/Engine/Search/InductionStep.lean`) on the
 manual's `InductionExample` (`spthy/induction_example.spthy`), each fact decided by the kernel:
 
-* **what the induction takes** (`casesReady`): `AlwaysStarts`; not a lemma whose antecedent
-  observes no action (it may fail on the empty trace), nor one with an existential time point no
-  action guards (a witness on a prefix may lie past it);
+* **what the induction takes** (`casesReady`): `AlwaysStarts`, and a conjunction with `⊤`, whose
+  conjunct has no action but holds on the empty trace; not a lemma that fails on the empty trace,
+  where the induction starts (the base case), nor one with an existential time point no action
+  guards (a witness on a prefix may lie past it);
 * **the step case** of `AlwaysStarts`: its seed, the hypothesis, `∀x #i. ¬(#i < L) ∨ ¬Loop(x) @ #i ∨
   ∃#j. #j < L ∧ Start(x) @ #j`, and `last L`, with `L` above the seed's slots; under a
   restriction that does not hold on every prefix ("every loop is followed by an end"), the
@@ -31,13 +32,23 @@ open Tamalean.Test.Tactics.TraceInduction.InductionExample
 
 example : casesReady [] alwaysStartsFormula = true := by decide +kernel
 
+/-- A conjunct without an action, `⊤`, holds on the empty trace: the base case takes it. -/
+example : casesReady [] (.and alwaysStartsFormula .tt) = true := by decide +kernel
+
 /-- No action in the antecedent, `∀x. x = x ⇒ ∃#j. Start(x) @ #j`: on the empty trace the lemma
-fails.  (The frontend refuses it as unguarded; it is written out here.) -/
-abbrev noObservation : TraceFormula protocolSig :=
+fails, and the base case refuses it.  (The frontend refuses it as unguarded; it is written out
+here.) -/
+abbrev failsOnEmpty : TraceFormula protocolSig :=
   .allM .msg ⟨0⟩ (.imp (.mEq (.metaVar ⟨0⟩) (.metaVar ⟨0⟩))
     (.exT ⟨1⟩ (.action (.ProtoAction .Start [.metaVar ⟨0⟩]) ⟨1⟩)))
 
-example : casesReady [] noObservation = false := by decide +kernel
+example : casesReady [] failsOnEmpty = false := by decide +kernel
+
+/-- The base case is a sufficient check: `∀#i. ∃#j. #i < #j` holds on the empty trace, time points
+ranging over the naturals, but no atom of it is true at every valuation (Tamarin refuses it as
+unguarded). -/
+example : holdsOnEmpty ((TraceFormula.allT (Sig := protocolSig) ⟨0⟩
+    (.exT ⟨1⟩ (.tLt ⟨0⟩ ⟨1⟩))).toNNF true) = false := by decide +kernel
 
 /-- An existential time point no action guards: the witness of a prefix may lie past its end. -/
 abbrev unguardedWitness : TraceFormula protocolSig :=

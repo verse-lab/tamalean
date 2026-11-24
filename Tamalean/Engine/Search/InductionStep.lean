@@ -28,9 +28,9 @@ formula of the step case; any other is also part of the hypothesis, `others ⇒ 
 The step case of the conjunct `ψ` (`stepCase`) is the seed of `ψ` (`Seed.seedOf`), the
 restrictions, the hypotheses, and `last L`, with `L` above every slot of the seed and the
 restrictions and each hypothesis's variables moved above them.  `casesReady` decides what the
-induction asks of the lemma: closed, with an observation in each conjunct's antecedent (the
-lemma holds on the empty trace), and with every existential time point of a hypothesis guarded
-(`NNFFormula.exGuardedIn`), so that a witness on a prefix is a position of the prefix.  The proofs
+induction asks of the lemma: closed, holding on the empty trace (`holdsOnEmpty`, Tamarin's base
+case), and with every existential time point of a hypothesis guarded (`NNFFormula.exGuardedIn`),
+so that a witness on a prefix is a position of the prefix.  The proofs
 are in `InductionStepSound.lean`.
 -/
 
@@ -124,20 +124,42 @@ def stepCase (Rs : List (TraceFormula Sig)) (φs : List (TraceFormula Sig)) (ψ 
 def stepCases (Rs : List (TraceFormula Sig)) (φ : TraceFormula Sig) : List (Ctx Sig) :=
   (conjuncts φ).map (stepCase Rs (conjuncts φ))
 
-/-- **An observation among the conjuncts of the conjunct's antecedent**: on the empty trace the
-antecedent is false, so the conjunct holds there. -/
-def hasObservation (ψ : TraceFormula Sig) : Bool :=
-  match antecedent? (peelPrefix ψ).2 with
-  | some (hyp, _) => (conjuncts hyp).any fun c => (observation? c).isSome
-  | none => false
+/-- **The formula holds on the empty trace, at every valuation**, as its atoms tell: an action is
+false there and a negated one true; an ordering or an equation counts only where it is true at
+every valuation (`#i = #i`, `¬(#i < #i)`, `t = t`).  The base case of the induction: a lemma
+each of whose universal blocks has an action in its guard has a negated action among the
+disjuncts of each, and passes.  It is a sufficient check: `∀#i. ∃#j. #i < #j` holds on the empty
+trace, time points ranging over the naturals, and does not pass (Tamarin refuses it as
+unguarded); `∀x. x = x ⇒ ∃#j. Start(x) @ #j` and `∀x. x = 'c' ⇒ ∃#i. A(x) @ #i`, which Tamarin
+takes as guarded, fail on the empty trace, and do not pass. -/
+def holdsOnEmpty : NNFFormula Sig → Bool
+  | .tt => true
+  | .ff => false
+  | .atom true (.action _ _) => false
+  | .atom false (.action _ _) => true
+  | .atom true (.tEq i j) => decide (i = j)
+  | .atom false (.tLt i j) => decide (i = j)
+  | .atom true (.mEq p q) => decide (p = q)
+  | .atom _ _ => false
+  | .and a b => holdsOnEmpty a && holdsOnEmpty b
+  | .or a b => holdsOnEmpty a || holdsOnEmpty b
+  | .allM _ _ b | .allT _ b | .exT _ b => holdsOnEmpty b
+  | .exM _ _ _ => false
 
 /-- **What the induction asks of the lemma `φ` under the restrictions `Rs`**: `φ` and the
-restrictions are closed; each conjunct of `φ` has an observation in its antecedent; and in every
+restrictions are closed; each conjunct of `φ`, under the restrictions that are not safe, holds on
+the empty trace (`holdsOnEmpty`), Tamarin's base case, where the induction starts; and in every
 step case, every existential time point of every hypothesis is guarded
-(`NNFFormula.exGuardedIn`). -/
+(`NNFFormula.exGuardedIn`).  Tamarin asks a lemma and its restrictions to be guarded
+(`TraceFormula.guardedB`, which `LemmaScope` asks too): the actions and time equalities among the
+conjuncts of every block of existentials guard its time points, and those of the antecedent of
+every block of universals guard its, which are the existentials of its negation.  So the
+hypotheses of a guarded lemma under guarded restrictions have guarded existentials, and the last
+condition refuses no lemma Tamarin takes; every lemma of the repository that Tamarin's
+guardedness takes passes it (this is checked there, not proved). -/
 def casesReady (Rs : List (TraceFormula Sig)) (φ : TraceFormula Sig) : Bool :=
   (φ.toNNF true).closed && Rs.all (fun r => (r.toNNF true).closed) &&
-    (conjuncts φ).all fun ψ => hasObservation ψ &&
+    (conjuncts φ).all fun ψ => holdsOnEmpty ((underOthers Rs ψ).toNNF true) &&
       (conjuncts φ).all fun χ =>
         (hypothesisBody (ctxTermCeil (caseSeed Rs ψ)) ((lastSlot Rs ψ).val + 1) Rs χ).exGuardedIn []
 

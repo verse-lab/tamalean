@@ -15,8 +15,8 @@ import Tamalean.Core.Proof.Checker.InstantiateSound
 # Tamarin's induction: the proofs
 
 A trace that violates a lemma `φ` under restrictions `Rs` has a shortest prefix that violates it
-(`shortest_violating`), non-empty because `φ` holds on the empty trace
-(`evalT_nil_of_hasObservation`).  What the prefix keeps is in `NonRedundant/Prefixes.lean`: it is
+(`shortest_violating`), non-empty because `φ` holds on the empty trace where the restrictions that
+are not safe do (`evalT_nil_of_holdsOnEmpty`, the base case).  What the prefix keeps is in `NonRedundant/Prefixes.lean`: it is
 a valid trace, generates each fresh name once, meets the safe restrictions, and is kept by
 criteria that keep prefixes.  It meets the other restrictions by the choice of the prefix.  It
 violates a conjunct `ψ` of `φ`, so it realizes `ψ`'s seed (`Seed.seedOf_spec`); its last position is
@@ -271,21 +271,32 @@ end Relativize
 
 /-! ## The lemma on the empty trace, and under restrictions -/
 
-/-- **A conjunct with an observation in its antecedent holds on the empty trace.** -/
-theorem evalT_nil_of_hasObservation {ψ : TraceFormula Sig} (h : hasObservation ψ = true)
-    (T : GTheory Sig) (tv : Sig.TermValuation) (iv : TimeValuation) : ψ.evalT T [] tv iv := by
-  unfold hasObservation at h
-  split at h
-  · rename_i hyp conseq hant
-    rw [← peelPrefix_spec ψ, closeAll_evalT]
-    intro vm vt
-    refine ((antecedent?_spec hant).1 T [] _ _).mpr fun hh => ?_
-    obtain ⟨c, hc, hobs⟩ := List.any_eq_true.mp h
-    have := (conjuncts_evalT T [] hyp _ _).mp hh c hc
-    cases c with
-    | action A i => obtain ⟨hi, -⟩ := this; simp at hi
-    | _ => simp [observation?] at hobs
-  · simp at h
+/-- **The base case**: a formula that passes `holdsOnEmpty` holds on the empty trace at every
+valuation: no action occurs there, and the orderings and equations it reads are true at every
+valuation; a time existential takes the first position, as any. -/
+theorem evalT_nil_of_holdsOnEmpty (T : GTheory Sig) :
+    ∀ {φ : NNFFormula Sig}, holdsOnEmpty φ = true →
+      ∀ (tv : Sig.TermValuation) (iv : TimeValuation), φ.evalT T [] tv iv
+  | .tt, _, _, _ => trivial
+  | .ff, h, _, _ => by simp [holdsOnEmpty] at h
+  | .atom b a, h, tv, iv => by
+      cases b <;> cases a <;> simp [holdsOnEmpty] at h
+      · rename_i A i
+        simp [NNFFormula.evalT, FormulaAtom.evalT, GDetailedTrace.actionAtIdx]
+      · subst h; simp [NNFFormula.evalT, FormulaAtom.evalT]
+      · subst h; simp [NNFFormula.evalT, FormulaAtom.evalT]
+      · subst h; simp [NNFFormula.evalT, FormulaAtom.evalT, GTheory.TermEq]
+  | .and a b, h, tv, iv => by
+      simp only [holdsOnEmpty, Bool.and_eq_true] at h
+      exact ⟨evalT_nil_of_holdsOnEmpty T h.1 tv iv, evalT_nil_of_holdsOnEmpty T h.2 tv iv⟩
+  | .or a b, h, tv, iv => by
+      simp only [holdsOnEmpty, Bool.or_eq_true] at h
+      exact h.elim (fun h => .inl (evalT_nil_of_holdsOnEmpty T h tv iv))
+        (fun h => .inr (evalT_nil_of_holdsOnEmpty T h tv iv))
+  | .allM _ _ b, h, tv, iv => fun _ _ => evalT_nil_of_holdsOnEmpty T (φ := b) h _ _
+  | .allT _ b, h, tv, iv => fun _ => evalT_nil_of_holdsOnEmpty T (φ := b) h _ _
+  | .exT _ b, h, tv, iv => ⟨0, evalT_nil_of_holdsOnEmpty T (φ := b) h _ _⟩
+  | .exM _ _ _, h, _, _ => by simp [holdsOnEmpty] at h
 
 /-- The implications of the restrictions: each holds, or the formula does. -/
 theorem impAll_evalT (T : GTheory Sig) (dt : GDetailedTrace Sig) (tv : Sig.TermValuation)
@@ -434,9 +445,11 @@ theorem exists_stepCase_realized {registry : GRuleRegistry Sig} {Rs : List (Trac
     (∀ r ∈ others, r.evalT registry.theory (dt.take k) (TraceFormula.dummyTV Sig)
       TraceFormula.dummyIV) →
     φ.evalT registry.theory (dt.take k) (TraceFormula.dummyTV Sig) TraceFormula.dummyIV
-  have h0 : P 0 := fun _ => (conjuncts_evalT _ _ φ _ _).mpr fun ψ hψ => by
-    simpa using evalT_nil_of_hasObservation (hconj ψ hψ).1 registry.theory
+  have h0 : P 0 := fun hothers => (conjuncts_evalT _ _ φ _ _).mpr fun ψ hψ => by
+    have h := evalT_nil_of_holdsOnEmpty registry.theory (hconj ψ hψ).1
       (TraceFormula.dummyTV Sig) TraceFormula.dummyIV
+    rw [toNNF_true_evalT, underOthers, impAll_evalT] at h
+    simpa using h fun r hr => by simpa using hothers r hr
   have hN : ¬ P dt.length := fun hP => hviol (by
     have := hP fun r hr => by
       simpa [List.take_of_length_le (Nat.le_refl _)] using hRs r (List.mem_filter.mp hr).1
