@@ -2783,7 +2783,7 @@ kernel's check accepts, or runs out of fuel, with nothing proved in Lean's conte
 (`certifyData_plan_refutes` for the seed); MinimalPSK's nonce secrecy is an
 instance (`Tamalean/Test/Search/Completeness.lean`). On the data `certify`
 builds for a model without theory symbols, the bundle's own data with the model's
-source table as graph sources (`bundleData`), these premises are the scope's: the
+source table as graph sources (`builtinData`), these premises are the scope's: the
 scope's table condition asks that each entry be checked with the criteria's own
 data and have no leaf closed in Lean's context, which is the entry's certificate
 (`TableScope.checkedOn`), and it asks every other graph source to be certified
@@ -4497,10 +4497,12 @@ traces). Tamarin applies the condition under xor too (below).
 The criteria with normal deduction, deconstruction before construction and fresh names are
 generic in the theory, so a model without theory symbols has them too, with the theory that has
 none (`TheoryDeduction.empty`, `RedundancyDeductionOrderFree.lean`). Their requirements are then
-checks the kernel decides once per model (the registry's shape, the rules that read `KD`, no
-commutative symbol) and the requirements of deconstruction before construction and of fresh names
-that the model already has (`DeductionOrder.Requirements.ofEmpty`,
-`DeductionOrder.FreshRequirements.ofFreshNames`). There they keep exactly the traces that meet
+the checks their proofs read, which the kernel decides once per model: the registry's shape,
+`coerce` and fresh names from `fr` alone, the rules that read `KD`, no commutative symbol, the
+carrier's law that keeps argument-wise roots, and what building a term from public names needs
+(`DeductionOrder.Requirements.ofEmpty`, `DeductionOrder.FreshRequirements.ofConstruction`). That
+is less than the requirements of fresh names and of deconstruction before construction among
+the built-in criteria. There they keep exactly the traces that meet
 pairing, the two merges, deconstruction before construction and fresh names
 (`Builtin.nonRedundant_iff_deductionOrderFresh_empty`), the traces of the built-in criteria
 with fresh names and deconstruction before construction: MinimalPSK and a model with `signing` in

@@ -187,9 +187,9 @@ decides its conditions as for any lemma.  So `certify by_induction` proves `Alwa
 reports an attack on it, or runs out of fuel, whatever the fuel
 (`certify_never_stuck_induction`). -/
 
-/-- The data `certify` runs with on the model (`bundleData`). -/
-abbrev D := bundleData registry [registryPairingHead] registry_mergeFacts registryBundle
-  (.ofFreshNames registryFreshNames) registry_sourceTable
+/-- The data `certify` runs with on the model (`builtinData`). -/
+abbrev D := builtinData registry [registryPairingHead] registry_mergeFacts registryBundle
+  (.ofConstruction registryFreshConstruction) registry_sourceTable
 
 private theorem evidence_eq : registryEvidence = RegistryEvidence.ofChecks registry :=
   RegistryEvidence.eq_ofChecks _ (by decide +kernel) (by decide +kernel) (by decide +kernel)

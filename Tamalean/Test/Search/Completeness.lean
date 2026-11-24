@@ -1376,10 +1376,10 @@ section MinimalPSK
 
 open Tamalean.Examples.Minimal.MinimalPSK
 
-/-- The data `certify` runs with on MinimalPSK (`bundleData`): its criteria's, the bundle's, with
+/-- The data `certify` runs with on MinimalPSK (`builtinData`): its criteria's, the bundle's, with
 the model's table, computed with them, as graph sources. -/
-abbrev D := bundleData registry [registryPairingHead] registry_mergeFacts registryBundle
-  (.ofFreshNames registryFreshNames) registry_sourceTable
+abbrev D := builtinData registry [registryPairingHead] registry_mergeFacts registryBundle
+  (.ofConstruction registryFreshConstruction) registry_sourceTable
 
 /-- They are the data of the model's criteria, as the frontend registers them
 (`HasRedundancyCriteria`), with the table as graph sources. -/

@@ -104,7 +104,7 @@ from them, and a fourth, of what `certify` gets, from the third:
   the lemma, over the traces the criteria keep, reports an attack, or runs out of fuel
   (`certify_proves`), with nothing assumed of `omega` or `grind`.
 * **`certify` proves a `.spthy` lemma** (`certify_proves_lemma`).  On the data `certify` builds
-  for a model without theory symbols (`bundleData`: the bundle's own data, with the model's
+  for a model without theory symbols (`builtinData`: the bundle's own data, with the model's
   source table as graph sources), the plan checker's soundness premises are the scope's: the scope asks that each
   entry of the table be checked with the criteria's own data and have no leaf closed in Lean's
   context, which is the entry's certificate (`TableScope.checkedOn`), and that every other graph
@@ -5834,7 +5834,7 @@ theorem certify_proves {registry : GRuleRegistry Sig}
 (`Builtin.deductionOrderFreshCriteria` with their evidence `Builtin.deductionOrderFreshEvidence`,
 `RedundancyCriteria.checkerData`), with the model's source table `table` as graph sources
 (`SourceEntry.graphSources`), as the frontend registers it. -/
-abbrev bundleData (registry : GRuleRegistry Sig) (heads : List (TransparentHead registry))
+abbrev builtinData (registry : GRuleRegistry Sig) (heads : List (TransparentHead registry))
     (hm : MergeFacts registry) (R : DeductionOrder.Requirements registry heads)
     (F : DeductionOrder.FreshRequirements registry R.deduction.deduction)
     (table : List (SourceEntry Sig)) : CriteriaData Sig :=
@@ -5845,7 +5845,7 @@ abbrev bundleData (registry : GRuleRegistry Sig) (heads : List (TransparentHead 
 
 /-- **`certify` proves a `.spthy` lemma of the scope, reports an attack on it, or runs out of
 fuel.**  For a model and a lemma `φ` of the scope (`LemmaScope`), where the search runs with the
-data `certify` builds for the model (`bundleData`: the bundle's own data with the model's source
+data `certify` builds for the model (`builtinData`: the bundle's own data with the model's source
 table as graph sources), on a model without theory symbols, for a lemma whose bridges to the
 registry's attacker the kernel decides (`TraceFormula.stuckInvariantB`), with reused lemmas that
 hold, and with any fuel, what the search from the seed of `φ` answers `certify` is
@@ -5876,26 +5876,26 @@ theorem certify_proves_lemma {registry : GRuleRegistry Sig} [ModuloTheory regist
     {order : Option (DeconstructionFirst.Requirements registry)}
     (hm : MergeFacts registry) {table : List (SourceEntry Sig)}
     {φ : TraceFormula Sig} {lemmas : List (ReusableLemma registry)}
-    (S : LemmaScope registry (bundleData registry heads hm R F table) φ lemmas heads fresh order)
+    (S : LemmaScope registry (builtinData registry heads hm R F table) φ lemmas heads fresh order)
     (hT : ∀ g, R.deduction.deduction.inT g = false) (hs : R.deduction.deduction.single = [])
     (hφ : φ.stuckInvariantB = true) (hL : ∀ L ∈ lemmas, L.Holds)
     (fuel : Nat) (raise : String) (builtinCriteria : Bool) (noun : String)
     (probablyFalse : List String) :
-    (∃ d, certifyData registry (bundleData registry heads hm R F table) lemmas fuel
+    (∃ d, certifyData registry (builtinData registry heads hm R F table) lemmas fuel
         (Seed.certifySeed φ lemmas) raise (some ⟨φ.neg, builtinCriteria, noun⟩) probablyFalse =
           .plan d ∧ d.leaves = [] ∧
         ModuloTheory.Holds registry.withDestructorConstructions φ) ∨
       (∃ w d text, encodeWitness w = some d ∧
-        Wanted.accepts registry (bundleData registry heads hm R F table)
+        Wanted.accepts registry (builtinData registry heads hm R F table)
           ⟨φ.neg, builtinCriteria, noun⟩ w = true ∧
-        certifyData registry (bundleData registry heads hm R F table) lemmas fuel
+        certifyData registry (builtinData registry heads hm R F table) lemmas fuel
           (Seed.certifySeed φ lemmas) raise (some ⟨φ.neg, builtinCriteria, noun⟩) probablyFalse =
             .trace d text) ∨
-      (∃ ls msg, synthPlanE registry (bundleData registry heads hm R F table) fuel
+      (∃ ls msg, synthPlanE registry (builtinData registry heads hm R F table) fuel
           (Seed.certifySeed φ lemmas) = .error ls ∧
         ls ≠ [] ∧
-        (∀ l ∈ ls, OutOfFuel registry (bundleData registry heads hm R F table) l) ∧
-        certifyData registry (bundleData registry heads hm R F table) lemmas fuel
+        (∀ l ∈ ls, OutOfFuel registry (builtinData registry heads hm R F table) l) ∧
+        certifyData registry (builtinData registry heads hm R F table) lemmas fuel
           (Seed.certifySeed φ lemmas) raise (some ⟨φ.neg, builtinCriteria, noun⟩) probablyFalse =
             .failure msg) := by
   let := Builtin.deductionOrderFreshEvidence registry heads hm R F
