@@ -115,8 +115,9 @@ theorem certify_never_stuck_induction {registry : GRuleRegistry Sig}
 `φ` under the restrictions `Rs`, with reused lemmas `lemmas`, each condition a Boolean the kernel
 evaluates:
 * the induction takes the lemma (`Induction.casesReady`): the lemma and its restrictions are
-  closed, each conjunct has an action in its antecedent, and every existential time point of a
-  hypothesis is guarded;
+  closed, each conjunct holds on the empty trace under the restrictions that may fail on a prefix
+  (the base case, `Induction.holdsOnEmpty`), and every existential time point of a hypothesis is
+  guarded;
 * the context `certify` searches from for each step case (`Induction.certifyCase`: the step case,
   with the reused lemmas seeded) passes the checks of the seed's part of the scope
   (`Ctx.seedScopeB`, `SeedScope`), a last position next to its formulas;
