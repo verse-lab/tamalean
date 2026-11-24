@@ -21,9 +21,8 @@ matcher then finds the matcher that maps each variable to what the subject has a
   (`instVars`), extending the bindings with exactly those values (`ExtendsAt`).  A pattern without
   the variables matches itself (`mem_matchModAC_self`), its AC applications element by element.
 * **`matchActModE_complete`**: so does a guard against an observation in normal form, where the
-  observation's normal form is the instance of the guard's at its unbound variables.  The two are
-  normalized at one offset (`normPatAt`), at which two terms equal modulo the theory have one
-  normal form (`normPatAt_eq_of_openEq`, with the other facts about that offset).
+  observation's normal form is the instance of the guard's at its unbound variables.  Two terms
+  equal modulo the theory have one open normal form (`normPat_eq_of_openEq`).
 * **`matchEqGuard_complete`**: the same at an equation guard, up to a syntactic matcher that is the
   same modulo the theory (`sameBindingsModE`), which the matcher takes instead.
 * **`findGuardMatch_eq_none_of_modRun`**: where the guards' matcher finds no instance, it finds
@@ -461,16 +460,15 @@ theorem agrees_unboundIn (xs : List TermMetaId) (τ : TermMetaId → Sig.GTermPa
 (`matchActModE`): where the observation's normal form is the instance at `τ` of the guard's
 normal form `P`, at its unbound variables, and `P` has its variables at congruent positions only,
 with AC applications of two arguments, the matcher extends `σ` by `τ` at `P`'s unbound variables.
-Both normal forms are taken at the offset `off`; that two terms equal modulo the theory have one
-normal form there is `normPatAt_eq_of_openEq`. -/
+That two terms equal modulo the theory have one normal form is `normPat_eq_of_openEq`. -/
 theorem matchActModE_complete {T : GTheory Sig} {acs : List Sig.FunSym}
-    {defs : List (TermMetaId × Sig.GTermPattern)} {n off : Nat} {xs : List TermMetaId}
+    {defs : List (TermMetaId × Sig.GTermPattern)} {n : Nat} {xs : List TermMetaId}
     {G P : GActionPattern Sig} {σ : Bindings Sig} {capped : Bool}
     {τ : TermMetaId → Sig.GTermPattern}
-    (hP : normActPat T off (resolveAct defs n (G.subst σ.toSubst)) = P)
+    (hP : normActPat T (resolveAct defs n (G.subst σ.toSubst)) = P)
     (hb : ∀ p ∈ P.termArgs, acBinary acs p = true)
     (hc : ∀ p ∈ P.termArgs, varsCongruent acs (unboundIn xs σ) p = true) :
-    ∃ σ' ∈ matchActModE T acs defs n off xs G (P.subst (instVars (unboundIn xs σ) τ)) σ capped,
+    ∃ σ' ∈ matchActModE T acs defs n xs G (P.subst (instVars (unboundIn xs σ) τ)) σ capped,
       ExtendsAt τ (fun v => (unboundIn xs σ).contains v && P.metas.contains v) σ σ' := by
   have heq : ∀ t : Sig.GTermPattern, (decide (t = t) || openEq T t t) = true := by simp
   unfold matchActModE
@@ -503,7 +501,7 @@ equation guards' matcher asks (`matchEqGuard`). -/
 /-- **An equation guard matched modulo the theory finds the instance of its normal form**
 (`matchEqGuard`): at a guard `pat = fixed` or `fixed = pat` whose side `fixed` has no unbound
 binder and whose side `pat` has one, where both sides, the bindings applied and the definitions
-substituted, are normalized at the offset `off` above both, the normal form of `fixed` is the
+substituted, are normalized, the normal form of `fixed` is the
 instance at `τ` of the normal form `P` of `pat`, at its unbound variables, and `P` has its
 variables at congruent positions only, with AC applications of two arguments, the matcher modulo
 the theory reads the guard, and among its extensions is the extension of `σ` by `τ` at `P`'s
@@ -513,13 +511,11 @@ theorem matchEqGuard_complete {T : GTheory Sig} {acs : Thunk (List Sig.FunSym)}
     {defs : List (TermMetaId × Sig.GTermPattern)} {n : Nat} {xs : List TermMetaId}
     {is : List TimeMetaId} {capped : Bool} {σ : Bindings Sig}
     {ρ : List (TimeMetaId × TimeMetaId)} {pat fixed : Sig.GTermPattern} {e : FormulaAtom Sig}
-    {off : Nat} {P : Sig.GTermPattern} {τ : TermMetaId → Sig.GTermPattern}
+    {P : Sig.GTermPattern} {τ : TermMetaId → Sig.GTermPattern}
     (he : e = .mEq pat fixed ∨ e = .mEq fixed pat)
     (hpat : unfixedIn xs σ pat = true) (hfixed : unfixedIn xs σ fixed = false)
-    (hoff : max (resolveN defs n (pat.subst σ.toSubst)).freshCeil
-      (resolveN defs n (fixed.subst σ.toSubst)).freshCeil = off)
-    (hP : normPatAt T off (resolveN defs n (pat.subst σ.toSubst)) = P)
-    (hQ : normPatAt T off (resolveN defs n (fixed.subst σ.toSubst))
+    (hP : normPat T (resolveN defs n (pat.subst σ.toSubst)) = P)
+    (hQ : normPat T (resolveN defs n (fixed.subst σ.toSubst))
       = P.subst (instVars (unboundIn xs σ) τ))
     (hb : acBinary acs.get P = true) (hc : varsCongruent acs.get (unboundIn xs σ) P = true) :
     ∃ bs, matchEqGuard T acs true defs n xs is capped σ ρ e = some bs ∧
@@ -547,11 +543,11 @@ theorem matchEqGuard_complete {T : GTheory Sig} {acs : Thunk (List Sig.FunSym)}
   rcases he with rfl | rfl
   · simp only [matchEqGuard, hpat, hfixed, Bool.not_true, Bool.false_and, Bool.and_false,
       Bool.false_eq_true, ↓reduceIte, Bool.not_false]
-    rw [hoff, hP, hQ]
+    rw [hP, hQ]
     exact ⟨_, rfl, σ', hext, key _⟩
   · simp only [matchEqGuard, hpat, hfixed, Bool.not_true, Bool.not_false, Bool.false_and,
       Bool.and_false, Bool.false_eq_true, ↓reduceIte]
-    rw [hoff, hP, hQ]
+    rw [hP, hQ]
     exact ⟨_, rfl, σ', hext, key _⟩
 
 /-! ## A run of the guards' matcher modulo the theory -/
@@ -718,14 +714,14 @@ theorem mem_matchModAC_uncapped {acs : List Sig.FunSym} {vars : List TermMetaId}
 
 /-- **A guard matched modulo the theory with the cap gets no matcher it misses without.** -/
 theorem mem_matchActModE_uncapped {T : GTheory Sig} {acs : List Sig.FunSym}
-    {defs : List (TermMetaId × Sig.GTermPattern)} {n off : Nat} {xs : List TermMetaId}
+    {defs : List (TermMetaId × Sig.GTermPattern)} {n : Nat} {xs : List TermMetaId}
     {G An : GActionPattern Sig} {σ : Bindings Sig} {capped : Bool} :
-    ∀ σ' ∈ matchActModE T acs defs n off xs G An σ capped,
-      σ' ∈ matchActModE T acs defs n off xs G An σ false := by
+    ∀ σ' ∈ matchActModE T acs defs n xs G An σ capped,
+      σ' ∈ matchActModE T acs defs n xs G An σ false := by
   intro σ' h
   unfold matchActModE at h ⊢
   dsimp only at h ⊢
-  generalize normActPat T off (resolveAct defs n (G.subst σ.toSubst)) = P at h ⊢
+  generalize normActPat T (resolveAct defs n (G.subst σ.toSubst)) = P at h ⊢
   cases P <;> cases An <;> (try dsimp only at h ⊢)
   all_goals try first
     | exact mem_matchModAC_uncapped _ _ _ _ _ h

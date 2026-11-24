@@ -10,9 +10,9 @@ import Tamalean.Core.Theory.FreshSubstSound
 
 The open normal form of a pattern evaluates like the pattern, up to the carrier's normalizer, at
 every valuation (`normTerm_eval_normPat`): its encoding normalizes as the pattern's does, since
-reading a normalized encoding back and encoding it again gives it back
-(`encodeMetas_decodeMetas`), and by the carrier's open-comparison law the two normal forms stay
-equal with the valuation put in for the encoding atoms.  So a fact read in normal form
+encoding a normal form read back gives it back (`GTermPattern.encode_decode`), and by the
+carrier's open-comparison law the two normal forms stay equal with the values of the atoms put in
+for the normalizer's atoms.  So a fact read in normal form
 (`GFactPattern.normNode`) has the normalized evaluation of the fact itself
 (`GFactPattern.evalT_normNode`), and a node's facts so read are its step's
 (`Node.premiseN?_eq`).  The code they are about is in `NodeNormal.lean`.
@@ -26,71 +26,21 @@ open Tamalean.Core
 
 variable {Sig : GProtocolSignature}
 
-/-- **Encoding a read-back encoding gives it back**, at one offset. -/
-theorem encodeMetas_decodeMetas (off : Nat) :
-    ∀ u : Sig.GTerm, (GTermPattern.decodeMetas off u).encodeMetas off = u := by
-  intro u
-  induction u using GTerm.inductionOn with
-  | fresh k =>
-      by_cases h : off ≤ k
-      · simp only [GTermPattern.decodeMetas, h, ↓reduceIte, GTermPattern.encodeMetas]
-        congr 1
-        omega
-      · simp [GTermPattern.decodeMetas, h, GTermPattern.encodeMetas]
-  | const c => rfl
-  | func f args ih =>
-      have key : ∀ xs : List Sig.GTerm, (∀ x ∈ xs, x ∈ args) →
-          (GTermPattern.decodeMetasList off xs).map (GTermPattern.encodeMetas off) = xs := by
-        intro xs
-        induction xs with
-        | nil => intro _; rfl
-        | cons x xs ihx =>
-            intro hxs
-            simp only [GTermPattern.decodeMetasList, List.map_cons]
-            rw [ih x (hxs x List.mem_cons_self),
-              ihx fun y hy => hxs y (List.mem_cons_of_mem _ hy)]
-      simp only [GTermPattern.decodeMetas, GTermPattern.encodeMetas_func]
-      rw [key args fun _ h => h]
-
-/-- **A read-back encoding has its fresh names below the offset.** -/
-theorem freshCeil_decodeMetas (off : Nat) :
-    ∀ u : Sig.GTerm, (GTermPattern.decodeMetas off u).freshCeil ≤ off := by
-  intro u
-  induction u using GTerm.inductionOn with
-  | fresh k =>
-      by_cases h : off ≤ k
-      · simp [GTermPattern.decodeMetas, h, GTermPattern.freshCeil]
-      · simp only [GTermPattern.decodeMetas, h, ↓reduceIte, GTermPattern.freshCeil]
-        omega
-  | const c => simp [GTermPattern.decodeMetas, GTermPattern.freshCeil]
-  | func f args ih =>
-      have key : ∀ xs : List Sig.GTerm, (∀ x ∈ xs, x ∈ args) →
-          GTermPattern.freshCeilList (GTermPattern.decodeMetasList off xs) ≤ off := by
-        intro xs
-        induction xs with
-        | nil => intro _; exact Nat.zero_le _
-        | cons x xs ihx =>
-            intro hxs
-            simp only [GTermPattern.decodeMetasList, GTermPattern.freshCeilList]
-            exact Nat.max_le.mpr ⟨ih x (hxs x List.mem_cons_self),
-              ihx fun y hy => hxs y (List.mem_cons_of_mem _ hy)⟩
-      exact key args fun _ h => h
-
 /-- **The open normal form of a pattern evaluates like the pattern**, up to the carrier's
-normalizer, at every valuation. -/
+normalizer, at every valuation: its encoding normalizes as the pattern's does (encoding a term
+read back gives the term), and by the open-comparison law the two normal forms stay equal with
+the values of the atoms put in for the normalizer's atoms. -/
 theorem normTerm_eval_normPat (T : GTheory Sig) (t : Sig.GTermPattern) (tv : Sig.TermValuation) :
     T.normTerm ((Search.normPat T t).eval tv) = T.normTerm (t.eval tv) := by
-  have henc : T.normTerm ((Search.normPat T t).encodeMetas t.freshCeil) =
-      T.normTerm (t.encodeMetas t.freshCeil) := by
-    simp only [Search.normPat, Search.normPatAt, encodeMetas_decodeMetas, T.normTerm_idempotent]
-  have := T.freshSubstStable
-    (fun n => if t.freshCeil ≤ n then tv ⟨n - t.freshCeil⟩ else .fresh n) _ _ henc
-  have hfb : (Search.normPat T t).freshBelow t.freshCeil = true :=
-    GTermPattern.freshBelow_of_freshCeil_le _
-      (freshCeil_decodeMetas t.freshCeil (T.normTerm (t.encodeMetas t.freshCeil)))
-  rwa [GTermPattern.encodeMetas_substFresh _ tv (Search.normPat T t) hfb,
-    GTermPattern.encodeMetas_substFresh _ tv t
-      (GTermPattern.freshBelow_of_freshCeil_le _ (Nat.le_refl _))] at this
+  have henc : T.normTerm (Search.normPat T t).encode = T.normTerm t.encode := by
+    simp only [Search.normPat, GTermPattern.encode_decode, T.normTerm_idempotent]
+  have := T.freshSubstStable (fun a => (OpenAtom.ofNat a).value tv) _ _ henc
+  rwa [GTermPattern.encode_substFresh, GTermPattern.encode_substFresh] at this
+
+/-- **The open normal form is its own open normal form.** -/
+theorem normPat_idem (T : GTheory Sig) (t : Sig.GTermPattern) :
+    Search.normPat T (Search.normPat T t) = Search.normPat T t := by
+  simp only [Search.normPat, GTermPattern.encode_decode, T.normTerm_idempotent]
 
 /-- **A term of a node's fact as the engine reads it evaluates like the term.** -/
 theorem normTerm_eval_normNodeTerm (T : GTheory Sig) (t : Sig.GTermPattern)
@@ -103,21 +53,19 @@ theorem normTerm_eval_normNodeTerm (T : GTheory Sig) (t : Sig.GTermPattern)
   · exact normTerm_eval_normPat T t tv
   · rfl
 
-/-- A pattern without destructors at fresh atoms is a normal form, over a carrier that normalizes
-an application of a constructor argument by argument. -/
-theorem normTerm_eval_fresh_of_constructorOnly {T : GTheory Sig}
-    (hT : T.NormArgwiseOnConstructors) (off : Nat) :
-    ∀ p : Sig.GTermPattern, p.constructorOnly = true →
-      T.normTerm (p.eval fun m => .fresh (off + m.val)) = p.eval fun m => .fresh (off + m.val) := by
+/-- The encoding of a pattern without destructors is a normal form, over a carrier that
+normalizes an application of a constructor argument by argument. -/
+theorem normTerm_encode_of_constructorOnly {T : GTheory Sig} (hT : T.NormArgwiseOnConstructors) :
+    ∀ p : Sig.GTermPattern, p.constructorOnly = true → T.normTerm p.encode = p.encode := by
   intro p
   induction p using GTermPattern.inductionOn with
   | metaVar m => intro _; exact T.atomsFixed.1 _
-  | fresh n => intro _; exact T.atomsFixed.1 n
+  | fresh n => intro _; exact T.atomsFixed.1 _
   | const c => intro _; exact T.atomsFixed.2 c
   | func f args ih =>
       intro h
       rw [GTermPattern.constructorOnly_func, Bool.and_eq_true, List.all_eq_true] at h
-      rw [GTermPattern.eval_func, hT f (by simpa using h.1), List.map_map]
+      rw [GTermPattern.encode_func, hT f (by simpa using h.1), List.map_map]
       congr 1
       exact List.map_congr_left fun a ha => ih a ha (h.2 a ha)
 
@@ -126,11 +74,8 @@ application of a constructor argument by argument: it is its own open normal for
 theorem normNodeTerm_of_constructorOnly {T : GTheory Sig} (hT : T.NormArgwiseOnConstructors)
     {t : Sig.GTermPattern} (ht : t.constructorOnly = true) : normNodeTerm T t = t := by
   have hq : Search.normPat T t = t := by
-    unfold Search.normPat Search.normPatAt
-    rw [GTermPattern.encodeMetas_eq_eval, normTerm_eval_fresh_of_constructorOnly hT _ t ht,
-      ← GTermPattern.encodeMetas_eq_eval]
-    exact GTermPattern.decodeMetas_encodeMetas _ t
-      (GTermPattern.freshBelow_of_freshCeil_le t (Nat.le_refl _))
+    unfold Search.normPat
+    rw [normTerm_encode_of_constructorOnly hT t ht, GTermPattern.decode_encode]
   unfold normNodeTerm
   split
   · rfl
@@ -204,20 +149,8 @@ theorem mem_metas_normNodeTerm (T : GTheory Sig) {t : Sig.GTermPattern} {m : Ter
   split at h
   · rename_i hc
     simp only [Bool.and_eq_true, List.all_eq_true, List.contains_iff_mem] at hc
-    exact hc.1.1.2 m h
+    exact hc.1.2 m h
   · exact h
-
-/-- **The open normal form read again at the same offset is itself**: where the normal form keeps
-the term's fresh ceiling, its own encoding is the normalized encoding, a normal form. -/
-theorem normPat_normPat_of_freshCeil (T : GTheory Sig) {t : Sig.GTermPattern}
-    (h : (Search.normPat T t).freshCeil = t.freshCeil) :
-    Search.normPat T (Search.normPat T t) = Search.normPat T t := by
-  show Search.normPatAt T (Search.normPat T t).freshCeil (Search.normPat T t) = _
-  rw [h]
-  show GTermPattern.decodeMetas t.freshCeil (T.normTerm ((GTermPattern.decodeMetas t.freshCeil
-      (T.normTerm (t.encodeMetas t.freshCeil))).encodeMetas t.freshCeil)) =
-    GTermPattern.decodeMetas t.freshCeil (T.normTerm (t.encodeMetas t.freshCeil))
-  rw [encodeMetas_decodeMetas, T.normTerm_idempotent]
 
 /-- **A term as the engine reads it is read as itself**: the reading is idempotent. -/
 theorem normNodeTerm_idem (T : GTheory Sig) (t : Sig.GTermPattern) :
@@ -227,18 +160,12 @@ theorem normNodeTerm_idem (T : GTheory Sig) (t : Sig.GTermPattern) :
   have hs' : T.constructorStructural = false := by simpa using hs
   by_cases hc : ((Search.normPat T t).passes (ShapeTest.noDestructor.inf ShapeTest.wellFormed) &&
       (Search.normPat T t).metas.all t.metas.contains &&
-      (Search.normPat T t).leaves.all t.leaves.contains &&
-      ((Search.normPat T t).freshCeil == t.freshCeil ||
-        Search.normPat T (Search.normPat T t) == Search.normPat T t)) = true
+      (Search.normPat T t).leaves.all t.leaves.contains) = true
   · have ht : normNodeTerm T t = Search.normPat T t := by
       simp only [normNodeTerm, hs', Bool.false_eq_true, ↓reduceIte, hc]
     rw [ht]
-    have hc' := hc
-    simp only [Bool.and_eq_true, Bool.or_eq_true, beq_iff_eq] at hc'
-    have hq : Search.normPat T (Search.normPat T t) = Search.normPat T t :=
-      hc'.2.elim (normPat_normPat_of_freshCeil T) id
     unfold normNodeTerm
-    simp only [hs', Bool.false_eq_true, ↓reduceIte, hq, ite_self]
+    simp only [hs', Bool.false_eq_true, ↓reduceIte, normPat_idem, ite_self]
   · have ht : normNodeTerm T t = t := by
       simp only [normNodeTerm, hs', Bool.false_eq_true, ↓reduceIte]
       simp only [Bool.not_eq_true] at hc

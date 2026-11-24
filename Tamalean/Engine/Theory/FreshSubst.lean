@@ -157,18 +157,74 @@ def freshCeilList : List (GTermPattern TSig) → Nat
 
 end
 
+end GTermPattern
+
+/-! ## The atoms of an open term
+
+A pattern has two kinds of atoms: its fresh names and its metavariables.  The normalizer knows one
+kind, the fresh atoms `~n` of a ground term.  So the open normal form of a pattern (`normPat`)
+encodes both kinds into the normalizer's atoms by one injective map, and reads its normal form back
+by the inverse (`GTermPattern.encode`, `GTermPattern.decode`).  The map does not depend on the
+pattern: a subterm is encoded as it is inside the whole term. -/
+
+/-- **An atom of an open term**: a fresh name `~k` or a metavariable `?n`. -/
+inductive OpenAtom where
+  | name (k : Nat)
+  | metaVar (n : Nat)
+  deriving DecidableEq, Repr
+
+namespace OpenAtom
+
+/-- **The normalizer's atom of an atom**: names and metavariables interleaved. -/
+def toNat : OpenAtom → Nat
+  | .name k => 2 * k
+  | .metaVar n => 2 * n + 1
+
+/-- The atom of a normalizer's atom, the inverse of `toNat`. -/
+def ofNat (a : Nat) : OpenAtom :=
+  if a % 2 = 0 then .name (a / 2) else .metaVar (a / 2)
+
+/-- The value of an atom under a valuation: a name is itself, a metavariable its value. -/
+def value (tv : TermValuation TSig) : OpenAtom → GTerm TSig
+  | .name k => .fresh k
+  | .metaVar n => tv ⟨n⟩
+
+end OpenAtom
+
+namespace GTermPattern
+
 mutual
 
-/-- Read a normalized encoding back as a pattern: a fresh atom at or above `off` is the
-metavariable it encodes (`encodeMetas`). -/
-def decodeMetas (off : Nat) : GTerm TSig → GTermPattern TSig
-  | .fresh k => if off ≤ k then .metaVar ⟨k - off⟩ else .fresh k
-  | .const c => .const c
-  | .func f args => .func f (decodeMetasList off args)
+/-- **The encoding of a pattern into a ground term**: each atom becomes the normalizer's atom
+`~(OpenAtom.toNat a)`. -/
+def encode : GTermPattern TSig → GTerm TSig
+  | .metaVar id => .fresh (OpenAtom.metaVar id.val).toNat
+  | .fresh k => .fresh (OpenAtom.name k).toNat
+  | .const s => .const s
+  | .func f args => .func f (encodeList args)
 
-def decodeMetasList (off : Nat) : List (GTerm TSig) → List (GTermPattern TSig)
+def encodeList : List (GTermPattern TSig) → List (GTerm TSig)
   | [] => []
-  | t :: ts => decodeMetas off t :: decodeMetasList off ts
+  | p :: ps => encode p :: encodeList ps
+
+end
+
+/-- A normalizer's atom read back as the atom of a pattern it encodes. -/
+def decodeAtom : OpenAtom → GTermPattern TSig
+  | .name k => .fresh k
+  | .metaVar n => .metaVar ⟨n⟩
+
+mutual
+
+/-- **A ground term read back as a pattern**: the inverse of `encode`. -/
+def decode : GTerm TSig → GTermPattern TSig
+  | .fresh a => decodeAtom (OpenAtom.ofNat a)
+  | .const c => .const c
+  | .func f args => .func f (decodeList args)
+
+def decodeList : List (GTerm TSig) → List (GTermPattern TSig)
+  | [] => []
+  | t :: ts => decode t :: decodeList ts
 
 end
 

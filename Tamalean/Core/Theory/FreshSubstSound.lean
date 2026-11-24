@@ -197,53 +197,129 @@ theorem encodeMetas_eq_eval (off : Nat) :
       congr 1
       exact List.map_congr_left fun q hq => ih q hq
 
-@[simp] theorem decodeMetasList_eq (off : Nat) (ts : List (GTerm TSig)) :
-    decodeMetasList off ts = ts.map (decodeMetas off) := by
+end GTermPattern
+
+/-! ## The atoms of an open term -/
+
+namespace OpenAtom
+
+@[simp] theorem ofNat_toNat (a : OpenAtom) : ofNat a.toNat = a := by
+  cases a with
+  | name k =>
+      simp only [toNat, ofNat, Nat.mul_mod_right, ↓reduceIte]
+      congr 1; omega
+  | metaVar n =>
+      have h : ¬(2 * n + 1) % 2 = 0 := by omega
+      simp only [toNat, ofNat, h, ↓reduceIte]
+      congr 1; omega
+
+@[simp] theorem toNat_ofNat (a : Nat) : (ofNat a).toNat = a := by
+  unfold ofNat
+  split <;> simp only [toNat] <;> omega
+
+/-- **Two atoms with one normalizer's atom are one.** -/
+theorem toNat_injective {a b : OpenAtom} (h : a.toNat = b.toNat) : a = b := by
+  rw [← ofNat_toNat a, h, ofNat_toNat]
+
+end OpenAtom
+
+namespace GTermPattern
+
+@[simp] theorem encodeList_eq (ps : List (GTermPattern TSig)) :
+    encodeList ps = ps.map encode := by
+  induction ps with
+  | nil => rfl
+  | cons p ps ih => simp [encodeList, ih]
+
+@[simp] theorem encode_func (f : TSig.FunSym) (args : List (GTermPattern TSig)) :
+    (GTermPattern.func f args).encode = .func f (args.map encode) := by
+  rw [show (GTermPattern.func f args).encode = .func f (encodeList args) from rfl, encodeList_eq]
+
+@[simp] theorem decodeList_eq (ts : List (GTerm TSig)) : decodeList ts = ts.map decode := by
   induction ts with
   | nil => rfl
-  | cons t ts ih => simp [decodeMetasList, ih]
+  | cons t ts ih => simp [decodeList, ih]
 
-@[simp] theorem decodeMetas_func (off : Nat) (f : TSig.FunSym) (args : List (GTerm TSig)) :
-    decodeMetas off (.func f args) = .func f (args.map (decodeMetas off)) := by
-  rw [show decodeMetas off (.func f args) = .func f (decodeMetasList off args) from rfl,
-    decodeMetasList_eq]
+@[simp] theorem decode_func (f : TSig.FunSym) (args : List (GTerm TSig)) :
+    decode (.func f args) = .func f (args.map decode) := by
+  rw [show decode (.func f args) = .func f (decodeList args) from rfl, decodeList_eq]
 
-/-- **Reading a term back and putting the valuation in is putting the valuation in for the
-encoding atoms**: an atom at or above `off` stands for the metavariable it encodes, any other for
-itself. -/
-theorem decodeMetas_eval (off : Nat) (tv : TermValuation TSig) :
-    ∀ t : GTerm TSig, (decodeMetas off t).eval tv =
-      t.substFresh (fun n => if off ≤ n then tv ⟨n - off⟩ else .fresh n) := by
-  intro t
-  induction t using GTerm.inductionOn with
-  | fresh k =>
-      simp only [decodeMetas, GTerm.substFresh_fresh]
-      split <;> rfl
+/-- An atom read back is encoded as the normalizer's atom it was read from. -/
+theorem encode_decodeAtom (a : OpenAtom) :
+    (decodeAtom a : GTermPattern TSig).encode = .fresh a.toNat := by
+  cases a <;> rfl
+
+/-- **Reading a pattern's encoding back gives the pattern.** -/
+@[simp] theorem decode_encode : ∀ p : GTermPattern TSig, decode p.encode = p := by
+  intro p
+  induction p using GTermPattern.inductionOn with
+  | metaVar id => simp [encode, decode, decodeAtom]
+  | fresh k => simp [encode, decode, decodeAtom]
   | const c => rfl
   | func f args ih =>
-      simp only [decodeMetas_func, eval_func, GTerm.substFresh_func, List.map_map]
+      rw [encode_func, decode_func, List.map_map]
+      congr 1
+      exact (List.map_congr_left fun a ha => ih a ha).trans (List.map_id _)
+
+/-- **Encoding a term read back gives the term**: every normalizer's atom encodes an atom. -/
+@[simp] theorem encode_decode : ∀ t : GTerm TSig, (decode t).encode = t := by
+  intro t
+  induction t using GTerm.inductionOn with
+  | fresh a => rw [decode, encode_decodeAtom, OpenAtom.toNat_ofNat]
+  | const c => rfl
+  | func f args ih =>
+      rw [decode_func, encode_func, List.map_map]
+      congr 1
+      exact (List.map_congr_left fun a ha => ih a ha).trans (List.map_id _)
+
+/-- **Putting the values of the atoms in for the normalizer's atoms of an encoding is the
+evaluation**: a name is itself, a metavariable its value. -/
+theorem encode_substFresh (tv : TermValuation TSig) :
+    ∀ p : GTermPattern TSig,
+      p.encode.substFresh (fun a => (OpenAtom.ofNat a).value tv) = p.eval tv := by
+  intro p
+  induction p using GTermPattern.inductionOn with
+  | metaVar id => simp [encode, OpenAtom.value]
+  | fresh k => simp [encode, OpenAtom.value]
+  | const c => rfl
+  | func f args ih =>
+      simp only [encode_func, GTerm.substFresh_func, eval_func, List.map_map]
       congr 1
       exact List.map_congr_left fun a ha => ih a ha
 
-/-- **Reading an encoding back gives the pattern**, whose fresh atoms are below the offset. -/
-theorem decodeMetas_encodeMetas (off : Nat) :
-    ∀ p : GTermPattern TSig, p.freshBelow off = true → decodeMetas off (p.encodeMetas off) = p := by
+/-- **Reading a term back and evaluating it is putting the values of the atoms in for the
+normalizer's atoms.** -/
+theorem decode_eval (tv : TermValuation TSig) :
+    ∀ t : GTerm TSig,
+      (decode t).eval tv = t.substFresh (fun a => (OpenAtom.ofNat a).value tv) := by
+  intro t
+  rw [← encode_substFresh tv (decode t), encode_decode]
+
+/-- **The offset encoding renamed into the normalizer's atoms of the atoms is the encoding**:
+below the offset an atom is a name, at or above it the metavariable it encodes. -/
+theorem encodeMetas_substFresh_encode (off : Nat) :
+    ∀ p : GTermPattern TSig, p.freshBelow off = true →
+      (p.encodeMetas off).substFresh (fun a =>
+        .fresh (if off ≤ a then OpenAtom.metaVar (a - off) else OpenAtom.name a).toNat) =
+        p.encode := by
   intro p
   induction p using GTermPattern.inductionOn with
   | metaVar id =>
       intro _
-      simp only [encodeMetas, decodeMetas, Nat.le_add_right, ↓reduceIte, Nat.add_sub_cancel_left]
+      simp only [encodeMetas, GTerm.substFresh_fresh, Nat.le_add_right, ↓reduceIte,
+        Nat.add_sub_cancel_left, encode]
   | fresh n =>
       intro h
       simp only [freshBelow, decide_eq_true_eq] at h
-      simp only [encodeMetas, decodeMetas, show ¬off ≤ n by omega, ↓reduceIte]
+      simp only [encodeMetas, GTerm.substFresh_fresh, show ¬off ≤ n by omega, ↓reduceIte,
+        encode]
   | const c => intro _; rfl
   | func f args ih =>
       intro h
       rw [freshBelow_func, List.all_eq_true] at h
-      simp only [encodeMetas_func, decodeMetas_func, List.map_map]
+      simp only [encodeMetas_func, GTerm.substFresh_func, encode_func, List.map_map]
       congr 1
-      exact (List.map_congr_left fun a ha => ih a ha (h a ha)).trans (List.map_id' _)
+      exact List.map_congr_left (fun a ha => ih a ha (h a ha))
 
 end GTermPattern
 

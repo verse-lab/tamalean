@@ -133,10 +133,10 @@ theorem sizeOf_decode_norm (B : RTheory Sig.toGTermSignature)
     (G : GroundRules Sig.toGTermSignature) (hB : B.AlienSubterm) (hG : G.DisjointFrom B)
     (hop : ∀ f, Sig.isDestructor f = false → B.isOpaque f = true)
     (hrhs : ∀ r ∈ G.rules, ∃ c, r.rhs = .func c [] ∧ Sig.funArity c = 0)
-    (off : Nat) (θ : TermMetaId → Sig.GTermPattern) :
+    (θ : TermMetaId → Sig.GTermPattern) :
     ∀ u : Sig.GTerm, u.constructorOnly = true →
-      sizeOf ((GTermPattern.decodeMetas off (norm (groundTop B G) u)).subst θ) ≤
-        sizeOf ((GTermPattern.decodeMetas off u).subst θ) := by
+      sizeOf ((GTermPattern.decode (norm (groundTop B G) u)).subst θ) ≤
+        sizeOf ((GTermPattern.decode u).subst θ) := by
   intro u
   induction u using GTerm.inductionOn with
   | fresh n => intro _; exact Nat.le_refl _
@@ -148,18 +148,18 @@ theorem sizeOf_decode_norm (B : RTheory Sig.toGTermSignature)
       have hargs : ∀ a ∈ args, a.constructorOnly = true := fun a ha =>
         (List.all_eq_true.mp (by simpa using hco.2)) a ha
       rcases norm_groundTop_func B G hB hG hrhs (hop f hf) args with h | ⟨c, h⟩ <;> rw [h]
-      · rw [GTermPattern.decodeMetas_func, GTermPattern.decodeMetas_func,
+      · rw [GTermPattern.decode_func, GTermPattern.decode_func,
           GTermPattern.subst_func, GTermPattern.subst_func, GTermPattern.func.sizeOf_spec,
           GTermPattern.func.sizeOf_spec, List.map_map, List.map_map, List.map_map]
         have := sizeOf_map_le (l := args)
-          (g := fun a => (GTermPattern.decodeMetas off (norm (groundTop B G) a)).subst θ)
-          (h := fun a => (GTermPattern.decodeMetas off a).subst θ)
+          (g := fun a => (GTermPattern.decode (norm (groundTop B G) a)).subst θ)
+          (h := fun a => (GTermPattern.decode a).subst θ)
           fun a ha => ih a ha (hargs a ha)
         exact Nat.add_le_add_left this _
-      · rw [GTermPattern.decodeMetas_func, GTermPattern.decodeMetas_func,
+      · rw [GTermPattern.decode_func, GTermPattern.decode_func,
           GTermPattern.subst_func, GTermPattern.subst_func, GTermPattern.func.sizeOf_spec,
           GTermPattern.func.sizeOf_spec]
-        have hl := one_le_sizeOf_list ((args.map (GTermPattern.decodeMetas off)).map
+        have hl := one_le_sizeOf_list ((args.map GTermPattern.decode).map
           (GTermPattern.subst θ))
         have hc : sizeOf c = 0 := rfl
         have hf0 : sizeOf f = 0 := rfl
@@ -171,10 +171,9 @@ gives one of the pattern's metavariables**: the pattern's symbols are foreign to
 no ground rule, so the normalizer keeps their applications. -/
 theorem mem_metas_decode_norm (B : RTheory Sig.toGTermSignature)
     (G : GroundRules Sig.toGTermSignature) (hB : B.AlienSubterm) (hG : G.DisjointFrom B)
-    {j m : TermMetaId} {θ : TermMetaId → Sig.GTermPattern} (hθ : θ j = .metaVar m) (off : Nat) :
+    {j m : TermMetaId} {θ : TermMetaId → Sig.GTermPattern} (hθ : θ j = .metaVar m) :
     ∀ a : Sig.GTermPattern, patConstructor B.isOpaque G.hasRule a = true → j ∈ a.metas →
-      m ∈ (GTermPattern.decodeMetas off
-        (norm (groundTop B G) ((a.subst θ).encodeMetas off))).metas := by
+      m ∈ (GTermPattern.decode (norm (groundTop B G) (a.subst θ).encode)).metas := by
   intro a
   induction a using GTermPattern.inductionOn with
   | metaVar j' =>
@@ -182,7 +181,7 @@ theorem mem_metas_decode_norm (B : RTheory Sig.toGTermSignature)
       simp only [GTermPattern.metas_metaVar, List.mem_singleton] at hj
       subst hj
       rw [GTermPattern.subst_metaVar, hθ]
-      simp [GTermPattern.encodeMetas, GTermPattern.decodeMetas]
+      simp [GTermPattern.encode, GTermPattern.decode, GTermPattern.decodeAtom]
   | fresh _ | const _ => intro _ hj; simp at hj
   | func f args ih =>
       intro hpc hj
@@ -191,18 +190,18 @@ theorem mem_metas_decode_norm (B : RTheory Sig.toGTermSignature)
       have hl' := patConstructorList_iff.mp hl
       simp only [GTermPattern.metas_func, List.mem_flatMap] at hj
       obtain ⟨a, ha, hja⟩ := hj
-      have hcanon : ∀ v ∈ (args.map (fun p => (p.subst θ).encodeMetas off)).map
+      have hcanon : ∀ v ∈ (args.map (fun p => (p.subst θ).encode)).map
           (norm (groundTop B G)), Canon B.top v := by
         intro v hv
         obtain ⟨w, -, rfl⟩ := List.mem_map.mp hv
         exact canon_g_to_b B G hG (canon_norm (groundTop_topCanon B G hB hG) w)
-      have hkeep : norm (groundTop B G) ((GTermPattern.func f args).subst θ |>.encodeMetas off) =
-          .func f ((args.map (fun p => (p.subst θ).encodeMetas off)).map
+      have hkeep : norm (groundTop B G) ((GTermPattern.func f args).subst θ |>.encode) =
+          .func f ((args.map (fun p => (p.subst θ).encode)).map
             (norm (groundTop B G))) := by
-        rw [GTermPattern.subst_func, GTermPattern.encodeMetas_func, List.map_map, norm_func,
+        rw [GTermPattern.subst_func, GTermPattern.encode_func, List.map_map, norm_func,
           groundTop_of_none B G (G.hasRule_eq_false.mp hnr)]
         exact B.top_eq_of_opaque hfo hcanon
-      rw [hkeep, GTermPattern.decodeMetas_func, GTermPattern.metas_func, List.mem_flatMap]
+      rw [hkeep, GTermPattern.decode_func, GTermPattern.metas_func, List.mem_flatMap]
       refine ⟨_, List.mem_map.mpr ⟨_, List.mem_map.mpr ⟨_, List.mem_map.mpr ⟨a, ha, rfl⟩, rfl⟩,
         rfl⟩, ?_⟩
       exact ih a ha (hl' a ha) hja
@@ -272,8 +271,8 @@ theorem GroundHeads.of_withGround (B : RTheory Sig.toGTermSignature)
         · dsimp only
           split
           · show m ∈ (normPat _ (a.subst θ)).metas
-            unfold normPat normPatAt
-            exact mem_metas_decode_norm B G hB hG hθ _ a hpc hja
+            unfold normPat
+            exact mem_metas_decode_norm B G hB hG hθ a hpc hja
           · exact hin
       size := fun θ t ht => by
         unfold normNodeTerm
@@ -281,12 +280,11 @@ theorem GroundHeads.of_withGround (B : RTheory Sig.toGTermSignature)
         · exact Nat.le_refl _
         · dsimp only
           split
-          · have h := sizeOf_decode_norm B G hB hG hop hrhs t.freshCeil θ
-              (t.encodeMetas t.freshCeil) (encodeMetas_constructorOnly _ t ht)
-            rw [GTermPattern.decodeMetas_encodeMetas _ t
-              (GTermPattern.freshBelow_of_freshCeil_le t (Nat.le_refl _))] at h
+          · have h := sizeOf_decode_norm B G hB hG hop hrhs θ t.encode
+              (encode_constructorOnly t ht)
+            rw [GTermPattern.decode_encode] at h
             show sizeOf ((normPat _ t).subst θ) ≤ _
-            unfold normPat normPatAt
+            unfold normPat
             exact h
           · exact Nat.le_refl _
       reduces := fun r hr vs hvs hne => by

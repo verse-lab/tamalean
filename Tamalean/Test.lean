@@ -18,6 +18,7 @@ public import Tamalean.Test.Checker.Nodes
 public import Tamalean.Test.Checker.Normalize
 public import Tamalean.Test.Checker.OccursCheck
 public import Tamalean.Test.Checker.OpenEquality
+public import Tamalean.Test.Checker.OpenNormalForm
 public import Tamalean.Test.Checker.RefutationChecker
 public import Tamalean.Test.Checker.RegistryEvidence
 public import Tamalean.Test.Checker.SlotClasses

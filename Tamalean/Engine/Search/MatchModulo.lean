@@ -30,14 +30,11 @@ unbound variables share the rest, each taking at least one.  A second occurrence
 is compared with its value modulo the theory (`openEq`), where Tamarin compares AC-normal
 forms.
 
-Open terms are normalized as the checker compares them (`openEq`): each metavariable becomes a
-fresh atom above every atom the terms compared mention, and is read back afterwards
-(`normPatAt`).  The two terms matched are normalized at one offset, so two terms equal modulo
-the theory (`openEq`) have one normal form whatever the normalizer (its law `freshSubstStable`);
-at two offsets they would have one only where the normalizer commutes with shifting its atoms.
-The saturation normalizes each observation once, at an offset above every fresh atom of the
-context's formulas (`formulaFreshCeil`), and each guard instance at the same offset; an equation
-guard's two sides are normalized at the offset above both.  The AC
+Open terms are normalized by their open normal form (`normPat`): every name and every
+metavariable becomes the normalizer's atom that encodes it, one map for every term, and the normal
+form is read back.  So two terms equal modulo the theory (`openEq`) have one normal form whatever
+the normalizer (its law `freshSubstStable`).  The saturation normalizes each observation once, and
+each guard instance after its bindings.  The AC
 symbols are the theory's own, found by probing its normalizer on three distinct atoms
 (`acSymbols`): the binary symbols whose applications to atoms it identifies up to argument
 order and grouping, `mult` for the DH group and `⊕` for xor.  The probe assumes that a symbol
@@ -73,26 +70,12 @@ open Tamalean.Core Tamalean.Core.Refutation.Checker
 
 variable {Sig : GProtocolSignature}
 
-/-- `normPatAt` at every argument of an action. -/
-def normActPat (T : GTheory Sig) (off : Nat) : GActionPattern Sig → GActionPattern Sig
-  | .Fresh t => .Fresh (normPatAt T off t)
-  | .K t => .K (normPatAt T off t)
-  | .KU t => .KU (normPatAt T off t)
-  | .ProtoAction a args => .ProtoAction a (args.map (normPatAt T off))
-
-/-- The offset above every fresh atom of an action pattern. -/
-def actFreshCeil : GActionPattern Sig → Nat
-  | .Fresh t | .K t | .KU t => t.freshCeil
-  | .ProtoAction _ args => GTermPattern.freshCeilList args
-
-/-- The offset above every fresh atom of a formula: of its actions and of its equations. -/
-def formulaFreshCeil : NNFFormula Sig → Nat
-  | .tt | .ff => 0
-  | .atom _ (.action A _) => actFreshCeil A
-  | .atom _ (.mEq a b) => max a.freshCeil b.freshCeil
-  | .atom _ _ => 0
-  | .and a b | .or a b => max (formulaFreshCeil a) (formulaFreshCeil b)
-  | .allM _ _ a | .exM _ _ a | .allT _ a | .exT _ a => formulaFreshCeil a
+/-- `normPat` at every argument of an action. -/
+def normActPat (T : GTheory Sig) : GActionPattern Sig → GActionPattern Sig
+  | .Fresh t => .Fresh (normPat T t)
+  | .K t => .K (normPat T t)
+  | .KU t => .KU (normPat T t)
+  | .ProtoAction a args => .ProtoAction a (args.map (normPat T))
 
 /-- The binary symbols the theory treats as associative and commutative, probed on three
 distinct atoms: `mult` of the DH group, `⊕` of xor, none for a free or destructor theory. -/
@@ -222,18 +205,18 @@ def matchModAC (acs : List Sig.FunSym) (vars : List TermMetaId)
 
 /-- **A guard matched modulo the theory.**  The matchers extending `σ` of the guard `G`, whose
 variables are `xs`, against an observation in normal form `An` (definitions substituted,
-normalized at the offset `off`): the bindings so far are applied to the guard, the definitions
-`defs` substituted (`n` rounds), the result normalized at the same offset, and its unbound
+normalized): the bindings so far are applied to the guard, the definitions `defs` substituted
+(`n` rounds), the result normalized, and its unbound
 variables matched modulo AC.  Two occurrences of a variable are compared modulo the theory
 (`openEq`).  The flag `capped` is passed to `matchElems`. -/
 def matchActModE (T : GTheory Sig) (acs : List Sig.FunSym)
-    (defs : List (TermMetaId × Sig.GTermPattern)) (n off : Nat) (xs : List TermMetaId)
+    (defs : List (TermMetaId × Sig.GTermPattern)) (n : Nat) (xs : List TermMetaId)
     (G An : GActionPattern Sig) (σ : Bindings Sig) (capped : Bool := true) :
     List (Bindings Sig) :=
   let vars := xs.filter fun x => (σ.lookup x).isNone
   let m := fun p =>
     matchModAC acs vars (fun p q => decide (p = q) || openEq T p q) capped (patSize p) p
-  match normActPat T off (resolveAct defs n (G.subst σ.toSubst)), An with
+  match normActPat T (resolveAct defs n (G.subst σ.toSubst)), An with
   | .Fresh p, .Fresh s | .K p, .K s | .KU p, .KU s => m p s σ
   | .ProtoAction a ps, .ProtoAction b ss =>
       if a ≠ b || ps.length != ss.length then []
