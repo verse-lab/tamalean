@@ -2840,7 +2840,7 @@ of them. Two searches are outside it, future work:
   criterion's split does not log (it logs the union's elements). The model's
   carrier has no union today (`ModelScope.theory`); the condition is revisited
   when the statements cover the builtin equational theories. The model (`ModelScope`): a carrier without an equational builtin (structural,
-argument-wise at every constructor, no table of variants, no group), rules that apply no destructor, in their patterns and
+argument-wise at every constructor, no table of variants, no group, no commutative symbol), rules that apply no destructor, in their patterns and
 their side conditions (`GRuleRegistry.constructorOnlyB`,
 `sidesConstructorOnlyB`), whose side conditions are sort conditions on
 variables (`sidesOnVariablesB`), Tamarin's intruder: the attacker's rules the
@@ -2979,9 +2979,14 @@ registry is the default attacker followed by protocol rules (`ProtocolSplit`):
 every registry of the frontend is, and a registry built by hand with another
 attacker rule is not, such as `withLeak` in `Tamalean/Test/Checker/Chains.lean`
 (an attacker rule `[KU x] --> [KD x]`), which is in the model's part of the
-scope and passed both old checks, and now leaves the statements. And the carrier
-records no commutative symbol: a structural carrier cannot record a constructor
-as commutative, and no carrier in the repository records a destructor. A rule
+scope and passed both old checks, and now leaves the statements. And the
+model's part asks that the carrier record no commutative symbol
+(`ModelScope.theory`), a condition every model the frontend builds over a
+structural carrier meets: a structural carrier cannot record a constructor as
+commutative, and no carrier in the repository records a destructor as
+commutative. So the commutative criterion's
+elimination never applies in the scope, and the statements leave it out; no
+operator is known for which a commutative destructor would be useful. A rule
 that destructs its own `KD` premise (`[KD x, KU k] --> [KD x]`) stays in: normal
 deduction's check of the rules that read `KD` takes it (`NormalDeduction.readerOkB`).
 

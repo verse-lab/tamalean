@@ -1401,8 +1401,8 @@ private theorem tableScope : TableScope registry (D.withGraphSources []) registr
     (fun e he => (registry_sourceTable.checked e he).checks) (by decide +kernel)
     (by decide +kernel) (by decide +kernel)
 
-/-- **MinimalPSK's model is in the scope**: a structural carrier without tables of variants or
-groups, argument-wise at every constructor, rules without destructors whose side conditions are on
+/-- **MinimalPSK's model is in the scope**: a structural carrier without tables of variants,
+groups or commutative symbols, argument-wise at every constructor, rules without destructors whose side conditions are on
 variables, Tamarin's intruder (the attacker's rules, `pub` and `gen_fresh`, the construction rule
 of every constructor, each rule concluding a `KU` logging it and each logging a `KU` concluding
 it, `fr` the only rule concluding `Fr`), its table as its graph sources, every entry of it in the
@@ -1442,13 +1442,13 @@ example : NoTheorySymbols registryBundle := ⟨rfl, rfl⟩
 
 /-- **The same, from the checks the scope asked before the bundle** (`CriteriaScope.of_checks`):
 deconstruction before construction's check with the carrier's roots law, and fresh names'
-construction check, with the registry's shape and no commutative symbol.  The requirements it
+construction check, with the registry's shape.  The requirements it
 builds keep the traces of the ones the frontend declares. -/
 example :=
   CriteriaScope.of_checks (heads := [registryPairingHead]) modelScope registry_mergeFacts
     ⟨axioms, [registerPsk, revealPsk, initA, initB, i1Send, r1Receive, b2Send, a2Receive], [],
       ⟨rfl, by decide +kernel⟩⟩
-    (by decide +kernel) registryDeconstructionFirst.roots rfl registryFreshConstruction (by simp)
+    (by decide +kernel) registryDeconstructionFirst.roots registryFreshConstruction (by simp)
 
 /-- The same data with the search's substitution of definitions off
 (`tamalean.certifySubstitution false`, for measurements) are outside the criteria's part of the
