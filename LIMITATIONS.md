@@ -4058,8 +4058,8 @@ argument-wise, and the registry has the deconstruction rule of every level); the
 decides each but the carrier's laws, and `dh_exponent.spthy` and the signed Diffie-Hellman
 example pass. For an equation whose right-hand side sits deeper in its carrier
 (`dec(enc(g(x), k), k) = x`) a destruction of a term the new run has only as `KU` is moved
-onto the rule one or more levels down (`rebaseOnto`, as deconstruction before construction's
-`rebaseWalk`, under a normalizer that is argument-wise on the path only). A model that
+onto the rule one or more levels down (`rebaseOnto`, under a normalizer that is argument-wise
+on the path only). A model that
 publishes a product of two names fails the requirements by the restriction, and there the
 criterion would lose traces: after `Out(~a*~b)` and `Out(~b)` the attacker knows `~a` only by a
 deconstruction of the product (`Tamalean/Test/Redundancy/NormalDeduction.lean`, where the
@@ -4394,34 +4394,28 @@ Deconstruction before construction is Tamarin's normal-form condition N6
 (`Tamalean/Test/Redundancy/DeconstructionFirst.lean`): no step concludes `KD(t)` after a step concluding
 `KU(t)`, and a step concluding `KU(t)` after a step concluding `KD(t)` is a `coerce`
 unless `t` is a pair. It comes after the merges, which it needs. Its redundancy
-elimination has two passes. The first drops every step that concludes `KD(t)` for a
-`KU(t)` concluded before it, and every equality check on such a `KD`; a destruction
-that reads such a dropped `KD(u)` is *rebased*: `KU(u)` came first, by a construction
-(a `coerce` would have needed an earlier `KD(u)`, which is kept), whose arguments are
-known, and the pass walks down the destruction's equation along the path to its
-right-hand side to the first argument the attacker has by deconstruction, and fires
-Tamarin's deconstruction rule of that level (the one `kdRulesOf` generates there, or a
-rule that covers it), with the same conclusion. For an equation whose right-hand side
-sits directly below its carrier's root (every builtin's) the walk stops at once: the
-conclusion is known. The second pass turns a construction of a `KU(t)` after a
-`KD(t)` into `coerce t`. Both keep the conclusions and labels of the steps they keep,
-in order, and the steps they drop log nothing, so they keep the earlier criteria (the
-new `coerce`s are of terms that are not pairs) and every label of the trace. The
-rebasing rests on one law of the normalizer: no construction concludes an application
-of another symbol at which normalization is argument-wise (`GTheory.KeepsArgwiseRoots`).
-A structural normalizer has it, and a layer of ground equations keeps it
-(`RTheory.withGround_keepsArgwiseRoots`: `verify(…)` normalizes to itself or to
-`true`). The frontend proves the law for the model's carrier, decides the rest of the
-requirements once per model in the kernel (`DeconstructionFirst.okB`: fresh names from
-`fr` alone, the merges' requirements, `coerce`, only the attacker's `coerce`, `pub`,
-`gen_fresh` and construction rules concluding `KU`, rules concluding `KD` that log
-nothing, and every rule reading `KD` the equality check, `coerce`, or a destruction
+elimination is the built-in criteria's, with normal deduction's first pass (below), which
+on a model without theory symbols drops every step that concludes `KD(t)` for a `KU(t)`
+concluded before it, with the equality checks and `coerce`s that read it, and moves a
+destruction that read it down its equation (`rebaseOnto`) to the first argument the
+attacker has by deconstruction; the second pass turns a construction of a `KU(t)` after
+a `KD(t)` into `coerce t` (`coerceKnown`). An earlier first pass for models without
+theory symbols alone, a removal with the same rebasing, is deleted: the built-in
+criteria's first pass covers those models too. The frontend proves the carrier's law
+that no construction concludes an application of another symbol at which normalization
+is argument-wise (`GTheory.KeepsArgwiseRoots`; a structural normalizer has it, and a
+layer of ground equations keeps it, `RTheory.withGround_keepsArgwiseRoots`), decides a
+check of the registry once per model in the kernel (`DeconstructionFirst.okB`: fresh
+names from `fr` alone, the merges' requirements, `coerce`, only the attacker's `coerce`,
+`pub`, `gen_fresh` and construction rules concluding `KU`, rules concluding `KD` that
+log nothing, and every rule reading `KD` the equality check, `coerce`, or a destruction
 whose walk down its equation is closed under the registry's rules, `walkClosed`, and
-goes through argument-wise symbols only, `walkArgwise`), and declares the package for
-exactly the models that pass: those without an equational builtin, with or without
-ground equations. A theory-deconstruction
-rule (`d_exp`, `d_xor`) has a `KD` premise that does not carry its conclusion: a model
-with normal deduction has the package with another first pass (below). Multiset union's
+goes through argument-wise symbols only, `walkArgwise`), and declares both
+(`DeconstructionFirst.Requirements`) for exactly the models that pass: those without an
+equational builtin, with or without ground equations. A theory-deconstruction
+rule (`d_exp`, `d_xor`) has a `KD` premise that does not carry its conclusion, so a model
+over Diffie-Hellman or xor fails the check; there the first pass answers such a rule with
+the theory's block (below). Multiset union's
 version is still to come: `d_union` reads `KD(N)` of a union `N` and concludes
 `KD` of a part `x` with `(x ++ y)↓ = N`, which need not be an argument of the construction
 that built `N` first (`N = a ++ b ++ c` built from `a ++ b` and `c`, `x = a ++ c`), so the walk
@@ -4436,14 +4430,9 @@ step is there). For a model
 without an equational builtin, the four packages are Tamarin's attacker-general
 normal-form conditions N2, forbidden-`KD`, N5 and N6 (N1 holds by construction:
 traces consist of normal forms). Unlike the other three, deconstruction before
-construction tells no two lemmas apart: its elimination (the structural one; with
-normal deduction it keeps the labels apart from `KU` actions) keeps the label of every
-step it keeps, `KU` actions included, in order, and drops only steps that log
-nothing, so a guarded formula has the same truth value on a trace and on its
-elimination (Tamarin's Lemma 19; stated in Lean only for formulas without `KU`,
-below). A lemma holds over the traces the four packages keep exactly when it holds
-over those the first three keep; the package changes how lemmas are proved, not
-which ones hold.
+construction tells no two lemmas without `KU` apart: its elimination keeps the labels
+apart from `KU` actions, in order, so such a formula has the same truth value on a
+trace and on its elimination (Tamarin's Lemma 19, below).
 
 Under Diffie-Hellman with normal deduction the package is the last of the model's
 criteria, after the commutative criterion (`Builtin.deductionOrderCriteria`,

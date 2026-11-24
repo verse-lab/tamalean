@@ -595,12 +595,11 @@ example : (Search.kdBeforeKuMoves registry criteria.checkerData varCtx).isEmpty 
 
 /-! ## A lemma on `KU`, in Tamarin's reading
 
-No guarded lemma tells the traces the package keeps from the traces the earlier criteria keep:
-its elimination keeps the label of every step it keeps, `KU` actions included, in order
-(`mem_eliminate`, `eliminate_map_sublist`), and the steps it drops log nothing, so a guarded
-formula has the same truth value on a trace and on its elimination (Tamarin's Lemma 19, on
-removing empty steps; not stated here for formulas with `KU`).  What the package gives is the
-checker's ordering, which the context above uses.  The lemma below is one this model's criteria
+No guarded lemma without `KU` tells the traces the criterion keeps from the traces the earlier
+criteria keep: its elimination keeps the labels that are no `KU` actions, in order
+(`DeductionOrder.Requirements.kuFreeLabels_eliminate`), so such a formula has the same truth value
+on a trace and on its elimination (Tamarin's Lemma 19, on removing empty steps).  What the
+criterion gives is the checker's ordering, which the context above uses.  The lemma below is one this model's criteria
 make true and every trace does not, through the merges: the attacker's one `KU` of a ciphertext
 comes before the echo of it, as Tamarin proves it in its simplifier, where the `KU` of `isend`'s
 premise is merged with the lemma's (N5↑). -/
@@ -714,7 +713,7 @@ example : DeconstructionFirst (transparentTerm registry [registryPairingHead])
 
 end Deep
 
-/-! ## Which models get the package -/
+/-! ## Which models pass the check -/
 
 /-- MinimalPSK does. -/
 example : DeconstructionFirst.okB MinimalPSK.registry = true := by decide +kernel
@@ -760,16 +759,13 @@ run_meta do
       ``Tamalean.Core.Refutation.Checker.kdBeforeKu_key,
       ``Tamalean.Core.Refutation.Checker.kdBeforeKu_concluded,
       ``Tamalean.Core.Refutation.Checker.kdBeforeKu_inState,
-      ``Tamalean.Core.DeconstructionFirst.eliminate_valid,
-      ``Tamalean.Core.DeconstructionFirst.eliminate_criterion,
-      ``Tamalean.Core.DeconstructionFirst.kuFreeLabels_eliminate,
-      ``Tamalean.Core.DeconstructionFirst.eliminate_map_sublist,
-      ``Tamalean.Core.DeconstructionFirst.mem_eliminate,
-      ``Tamalean.Core.DeconstructionFirst.args_known,
-      ``Tamalean.Core.DeconstructionFirst.rebaseWalk_spec,
-      ``Tamalean.Core.DeconstructionFirst.dropKDAfterKU_valid,
-      ``Tamalean.Core.DeconstructionFirst.kdBeforeKu_of_deconstructionFirst,
-      ``Tamalean.Core.GSteps.rewrite_withPrefix,
+      ``Tamalean.Core.DeductionOrder.Requirements.eliminate_traces,
+      ``Tamalean.Core.DeductionOrder.Requirements.eliminate_criterion,
+      ``Tamalean.Core.DeductionOrder.Requirements.kuFreeLabels_eliminate,
+      ``Tamalean.Core.DeductionOrder.Requirements.eliminate_map,
+      ``Tamalean.Core.DeductionOrder.Requirements.mem_eliminate,
+      ``Tamalean.Core.DeconstructionFirst.coerceKnown_map,
+      ``Tamalean.Core.DeconstructionFirst.kdBeforeKu_of_criterion,
       ``Tamalean.Core.Builtin.deductionOrderFreshEvidence_sound,
       ``Tamalean.Core.Builtin.nonRedundant_iff_deductionOrderFresh_empty,
       ``Tamalean.Core.Refutation.Checker.checkKdBeforeKuReduction_sound,
@@ -780,8 +776,7 @@ run_meta do
         throwError "{thm} depends on the axiom {ax}"
 
 #print axioms Build.ku_before_echo
-#print axioms Tamalean.Core.DeconstructionFirst.eliminate_valid
-#print axioms Tamalean.Core.DeconstructionFirst.rebaseWalk_spec
+#print axioms Tamalean.Core.DeductionOrder.Requirements.eliminate_criterion
 #print axioms Tamalean.Core.Refutation.Checker.checkKdBeforeKuReduction_sound
 
 end Tamalean.Test.Redundancy.DeconstructionFirst
