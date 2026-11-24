@@ -1448,14 +1448,19 @@ private meta partial def proofConstants (thm : Name) : MetaM NameSet := do
     return acc
   go thm {}
 
--- The two proofs of `secret` go through the soundness of the checker over non-redundant traces,
--- with the model's graph sources, and the proof of `got_origin` through the one over every trace
--- alone.
+-- The two proofs of `secret` by `certify` go through the soundness of the checker over
+-- non-redundant traces, with the model's graph sources; the two by `check_open` without the
+-- table, an empty list of graph sources, through the one without graph sources; and the proof of
+-- `got_origin` through the one over every trace alone.
 run_meta do
-  for thm in [``ChainWrapped.secret, ``ChainAenc.secret] do
+  for thm in [``ChainWrapped.secret_certified, ``ChainAenc.secret_certified] do
     let consts ← proofConstants thm
     unless consts.contains ``checkLeafPlan_sound_graph do
       throwError "the proof of {thm} does not mention checkLeafPlan_sound_graph"
+  for thm in [``ChainWrapped.secret, ``ChainAenc.secret] do
+    let consts ← proofConstants thm
+    unless consts.contains ``checkLeafPlan_sound do
+      throwError "the proof of {thm} does not mention checkLeafPlan_sound"
   let consts ← proofConstants ``ChainOrigin.got_origin
   unless consts.contains ``checkLeafPlan_sound_all do
     throwError "the proof of got_origin does not mention checkLeafPlan_sound_all"
