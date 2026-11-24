@@ -607,10 +607,14 @@ theorem unifiedIn_caseAt (registry : GRuleRegistry Sig) [RegistryEvidence regist
 
 /-- A context without constraints but formulas and sort conditions has no node and no edge: it
 keeps both conjuncts. -/
-theorem unifiedIn_of_formulasAndSortsB {ctx : Ctx Sig} (h : ctx.formulasAndSortsB = true) :
-    UnifiedIn T ctx ctx :=
-  ⟨fun _ _ _ _ he => by simpa [Constraint.isFormulaOrSort] using List.all_eq_true.mp h _ he,
-    fun _ _ hn => by simpa [Constraint.isFormulaOrSort] using List.all_eq_true.mp h _ hn⟩
+theorem unifiedIn_of_formulasSortsAndLastB {ctx : Ctx Sig}
+    (h : ctx.formulasSortsAndLastB = true) : UnifiedIn T ctx ctx :=
+  ⟨fun _ _ _ _ he => by
+    simpa [Constraint.isFormulaSortOrLast, Constraint.isFormulaOrSort, Constraint.isLast] using
+      List.all_eq_true.mp h _ he,
+    fun _ _ hn => by
+      simpa [Constraint.isFormulaSortOrLast, Constraint.isFormulaOrSort, Constraint.isLast] using
+        List.all_eq_true.mp h _ hn⟩
 
 /-! ## The invariant on the framework -/
 

@@ -76,10 +76,11 @@ def ChainStarts (ctx : Ctx Sig) : Prop :=
   ∀ s k t l, Constraint.chain s k t l ∈ ctx → ∃ n, Constraint.node s n ∈ ctx ∧ ChainStartRule n.rule
 
 /-- A context without constraints but formulas and sort conditions keeps the invariant. -/
-theorem chainStarts_of_formulasAndSortsB {ctx : Ctx Sig} (h : ctx.formulasAndSortsB = true) :
+theorem chainStarts_of_formulasSortsAndLastB {ctx : Ctx Sig}
+    (h : ctx.formulasSortsAndLastB = true) :
     ChainStarts ctx := fun s k t l hc => by
   have := List.all_eq_true.mp h _ hc
-  simp [Constraint.isFormulaOrSort] at this
+  simp [Constraint.isFormulaSortOrLast, Constraint.isFormulaOrSort, Constraint.isLast] at this
 
 /-- **The invariant**: a chain is good where a node of a rule a chain starts at is at its start.
 It constrains chains. -/

@@ -127,9 +127,9 @@ theorem cat_nodeBody {n : Node Sig} {s : TimeMetaId} {c : Constraint Sig} (h : c
   rcases h with rfl | ⟨_, -, rfl⟩ | ⟨_, -, rfl⟩ <;>
     simp [Constraint.cat, Constraint.observed]
 
-/-- **A part writes no formula but atoms, no normal-form condition and no last position.** -/
+/-- **A part writes no formula but atoms, and no normal-form condition.** -/
 theorem CasePart.cat_of_mem {p : CasePart Sig} {c : Constraint Sig}
-    (h : c ∈ p.denote registry) : c.cat ≠ .formula ∧ c.cat ≠ .normal ∧ c.cat ≠ .last := by
+    (h : c ∈ p.denote registry) : c.cat ≠ .formula ∧ c.cat ≠ .normal := by
   have key : c.cat = .node ∨ c.cat = .sort ∨ c.cat = .action ∨ c.cat = .time ∨
       c.cat = .edge ∨ c.cat = .chain ∨ c.cat = .equation := by
     cases p with
@@ -270,8 +270,7 @@ theorem Invariant.ofParts (registry : GRuleRegistry Sig) [E : RegistryEvidence r
     obtain ⟨R, θ, t, base, rfl, ⟨rfl, rfl⟩ | h⟩ := CasePart.node_mem hn
     · exact .inl ⟨R, θ, base, hp, rfl⟩
     · exact .inr ⟨_, hp, h, hsub _ hp⟩
-  have hcat : ∀ c ∈ CasePart.ctx registry ps, c.cat ≠ .formula ∧ c.cat ≠ .normal ∧ c.cat ≠ .last :=
-    fun c hc => by
+  have hcat : ∀ c ∈ CasePart.ctx registry ps, c.cat ≠ .formula ∧ c.cat ≠ .normal := fun c hc => by
     obtain ⟨p, -, hc⟩ := hmem hc
     exact CasePart.cat_of_mem hc
   have hoff : ∀ c ∈ CasePart.ctx registry ps, (c.cat == .formula) = false := fun c hc => by
@@ -286,7 +285,7 @@ theorem Invariant.ofParts (registry : GRuleRegistry Sig) [E : RegistryEvidence r
       actionsUnified := ?_
       edgesUnified := ?_
       kuPremisesLogged := fun s n hn => ?_
-      noNormalForm := fun _ q => ⟨fun h => (hcat _ h).2.1 rfl, fun h => (hcat _ h).2.1 rfl⟩
+      noNormalForm := fun _ q => ⟨fun h => (hcat _ h).2 rfl, fun h => (hcat _ h).2 rfl⟩
       chainStarts := fun s k t l hc => ?_
       chainsAtKD := fun s k t l hc => ?_
       followed := fun s n hn => ?_
@@ -294,8 +293,7 @@ theorem Invariant.ofParts (registry : GRuleRegistry Sig) [E : RegistryEvidence r
         (hoff c hc))
       decidedFormulas := hdec.weaken
       noAdjacency := adjEdges_eq_nil_of_decided hdec
-      bindersOccur := holds_bindersInv.mp fun c hc => bindersInv.off (hoff c hc)
-      noLast := fun _ h => (hcat _ h).2.2 rfl }
+      bindersOccur := holds_bindersInv.mp fun c hc => bindersInv.off (hoff c hc) }
   · obtain ⟨p, hp, hc⟩ := hmem hc
     exact CasePart.passes hrules (hfit p hp) c hc
   · rcases hnode hn with ⟨R, θ, base, hp, rfl⟩ | ⟨p, -, h, -⟩

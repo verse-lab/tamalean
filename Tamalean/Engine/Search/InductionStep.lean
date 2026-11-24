@@ -163,6 +163,13 @@ def casesReady (Rs : List (TraceFormula Sig)) (φ : TraceFormula Sig) : Bool :=
       (conjuncts φ).all fun χ =>
         (hypothesisBody (ctxTermCeil (caseSeed Rs ψ)) ((lastSlot Rs ψ).val + 1) Rs χ).exGuardedIn []
 
+/-- **The context `certify` searches from for a step case**: the step case with the reused lemmas
+seeded in front of it (`Seed.seedLemmas`), as `certify by_induction` seeds them before its search
+(`seedWithClause`), and as `certify` seeds them into the seed of a lemma (`Seed.certifySeed`). -/
+def certifyCase {registry : GRuleRegistry Sig} (ctx : Ctx Sig)
+    (lemmas : List (ReusableLemma registry)) : Ctx Sig :=
+  seedLemmas lemmas ctx
+
 /-! ## The hypotheses the search marks -/
 
 /-- **The induction hypotheses in a context the search starts from for a step case**, of a lemma

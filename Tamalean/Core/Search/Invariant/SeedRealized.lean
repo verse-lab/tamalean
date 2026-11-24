@@ -18,6 +18,12 @@ drops (`ReplaceFits.realizes`).  So the valuations and the provider assignment u
 realizes a context the checker reaches from a seed realize the seed (`Reached.holds_seed`): a leaf
 of the search forgets nothing of the lemma's negation.
 
+All of this holds with the last positions (`Constraint.last`) aside on both sides
+(`Reached.holds_seed_withoutLast`): a case keeps its context's last positions
+(`Reached.last_mem`), and no reduction reads one to say what it drops.  The trace read off a
+solved leaf realizes the leaf so: only the step case of an induction has a last position, and that
+trace need not end there.
+
 This is a relation between a context and its cases, not a property of a context, so it is no
 invariant of the framework (`LocalInv`): every piece keeps it for free, since a case built of
 pieces contains its context, and only the substitution and the replacements have an obligation,
@@ -32,16 +38,27 @@ open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
 
 variable {Sig : GProtocolSignature}
 
+/-- Substituting a definition makes no constraint a last position, and keeps one. -/
+@[simp] theorem _root_.Tamalean.Core.Refutation.Checker.Constraint.isLast_substitute
+    (T : GTheory Sig) (x : TermMetaId) (t : Sig.GTermPattern) (c : Constraint Sig) :
+    (c.substitute T x t).isLast = c.isLast := by
+  cases c with
+  | irreducible p => simp only [Constraint.substitute]; split <;> rfl
+  | irreducibleAC p => simp only [Constraint.substitute]; split <;> rfl
+  | _ => rfl
+
 /-- **A realization of a case of a reduction in the scope realizes its context**, under the same
-valuations and provider assignment: pieces in front of the context keep it; the substitution of a
-definition keeps the defining equation, or puts it in front, and under a valuation of it every
-constraint means what its substitute means; a replacement keeps every constraint of the context it does not
-drop, and implies those it drops (`ReplaceFits.realizes`). -/
+valuations and provider assignment, last positions aside on both sides: pieces in front of the
+context keep it; the substitution of a definition keeps the defining equation, or puts it in
+front, and under a valuation of it every constraint means what its substitute means; a replacement
+keeps every constraint of the context it does not drop, and implies those it drops, which are
+equations and sort conditions (`ReplaceFits.realizes`). -/
 theorem ReductionCase.realizes {registry : GRuleRegistry Sig} [RegistryEvidence registry]
     {sources : List (GraphSource Sig)} {next : Supply} {ctx : Ctx Sig} {c : Supply × Ctx Sig}
     (h : ReductionCase registry sources next ctx c) {dt : GDetailedTrace Sig}
     {tv : Sig.TermValuation} {iv : TimeValuation} {π : Nat → Nat → Option (Nat × Nat)}
-    (hall : ∀ d ∈ c.2, d.holds registry dt tv iv π) : ∀ d ∈ ctx, d.holds registry dt tv iv π := by
+    (hall : ∀ d ∈ c.2, d.isLast = false → d.holds registry dt tv iv π) :
+    ∀ d ∈ ctx, d.isLast = false → d.holds registry dt tv iv π := by
   rcases h with ⟨ps, rfl, -⟩ | h | ⟨X, keep, hC, hf⟩
   · exact fun d hd => hall d (List.mem_append_right _ hd)
   · obtain ⟨n, C⟩ := c
@@ -51,25 +68,78 @@ theorem ReductionCase.realizes {registry : GRuleRegistry Sig} [RegistryEvidence 
         have hdef : registry.theory.normTerm (t.eval tv) = registry.theory.normTerm (tv x) := by
           rcases hf.2 with ⟨hm | hm, rfl⟩ | ⟨-, rfl⟩
           · have := hall _ (List.mem_append_right _ (List.mem_map_of_mem hm))
+              (by rw [Constraint.isLast_substitute]; rfl)
             rw [hself.1] at this
             exact ((eqTerm_holds_iff registry dt tv iv _ _).mp this).symm
           · have := hall _ (List.mem_append_right _ (List.mem_map_of_mem hm))
+              (by rw [Constraint.isLast_substitute]; rfl)
             rw [hself.2] at this
             exact (eqTerm_holds_iff registry dt tv iv _ _).mp this
-          · exact ((eqTerm_holds_iff registry dt tv iv _ _).mp (hall _ List.mem_cons_self)).symm
-        exact fun d hd => (Constraint.substitute_holds registry dt hdef iv d).mp
-          (hall _ (List.mem_append_right _ (List.mem_map_of_mem hd)))
+          · exact ((eqTerm_holds_iff registry dt tv iv _ _).mp
+              (hall _ List.mem_cons_self rfl)).symm
+        exact fun d hd hl => (Constraint.substitute_holds registry dt hdef iv d).mp
+          (hall _ (List.mem_append_right _ (List.mem_map_of_mem hd))
+            ((Constraint.isLast_substitute _ _ _ d).trans hl))
   · rw [hC] at hall
-    intro d hd
+    intro d hd hl
     cases hk : keep d
     · exact hf.realizes hall d hd hk
-    · exact hall d (List.mem_append_right _ (List.mem_filter.mpr ⟨hd, hk⟩))
+    · exact hall d (List.mem_append_right _ (List.mem_filter.mpr ⟨hd, hk⟩)) hl
+
+/-- **A case of a reduction in the scope keeps its context's last positions**: pieces go in front
+of the context, the substitution leaves a last position as it is, and a replacement drops only
+equations and sort conditions (`ReplaceFits.dropped`). -/
+theorem ReductionCase.last_mem {registry : GRuleRegistry Sig} [RegistryEvidence registry]
+    {sources : List (GraphSource Sig)} {next : Supply} {ctx : Ctx Sig} {c : Supply × Ctx Sig}
+    (h : ReductionCase registry sources next ctx c) {s : TimeMetaId}
+    (hs : Constraint.last s ∈ ctx) : Constraint.last s ∈ c.2 := by
+  rcases h with ⟨ps, rfl, -⟩ | h | ⟨X, keep, hC, hf⟩
+  · exact List.mem_append_right _ hs
+  · obtain ⟨n, C⟩ := c
+    cases h with
+    | substitute _ => exact List.mem_append_right _ (List.mem_map_of_mem (f :=
+        Constraint.substitute registry.theory _ _) hs)
+  · rw [hC]
+    cases hk : keep (Constraint.last s)
+    · rcases hf.dropped _ hs hk with h | h <;> cases h
+    · exact List.mem_append_right _ (List.mem_filter.mpr ⟨hs, hk⟩)
+
+/-- **A realization of a context the checker reaches, its last positions aside, realizes the
+seed but its last positions**, under the same valuations and provider assignment: every case of
+a reduction realizes its context so (`ReductionCase.realizes`), where constraints are written as
+they are (`NoTheoryCases`), the tables of variants have their laws (`TableLaws`), and the data's
+graph sources are action sources.  The trace read off a solved leaf
+realizes the leaf so: it need not end at the leaf's last position, which only the step case of an
+induction has. -/
+theorem Reached.holds_seed_withoutLast {registry : GRuleRegistry Sig} [RegistryEvidence registry]
+    {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig}
+    (hn : NoTheoryCases registry) (ht : TableLaws registry)
+    (hD : ∀ g ∈ D.graphSources, g.premise = none) (h : Reached registry D ctx₀ ctx)
+    {dt : GDetailedTrace Sig}
+    {tv : Sig.TermValuation} {iv : TimeValuation} {π : Nat → Nat → Option (Nat × Nat)}
+    (hall : ∀ c ∈ ctx, c.isLast = false → c.holds registry dt tv iv π) :
+    ∀ c ∈ ctx₀, c.isLast = false → c.holds registry dt tv iv π := by
+  revert hall
+  induction h with
+  | seed => exact id
+  | step _ hd _ hcs hc ih =>
+      exact fun hall => ih
+        ((checkReductionFromG_decomposition registry hn ht hD hd hcs _ hc).realizes hall)
+
+/-- **A context the checker reaches keeps the seed's last positions** (`ReductionCase.last_mem`). -/
+theorem Reached.last_mem {registry : GRuleRegistry Sig} [RegistryEvidence registry]
+    {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig}
+    (hn : NoTheoryCases registry) (ht : TableLaws registry)
+    (hD : ∀ g ∈ D.graphSources, g.premise = none) (h : Reached registry D ctx₀ ctx)
+    {s : TimeMetaId} (hs : Constraint.last s ∈ ctx₀) : Constraint.last s ∈ ctx := by
+  induction h with
+  | seed => exact hs
+  | step _ hd _ hcs hc ih =>
+      exact (checkReductionFromG_decomposition registry hn ht hD hd hcs _ hc).last_mem ih
 
 /-- **A realization of a context the checker reaches realizes the seed**, under the same
-valuations and provider assignment: every case of a reduction realizes its context
-(`ReductionCase.realizes`), where constraints are written as they are (`NoTheoryCases`), the
-tables of variants have their laws (`TableLaws`), and the data's graph sources are action
-sources. -/
+valuations and provider assignment: its last positions aside by `Reached.holds_seed_withoutLast`,
+and the seed's last positions are the context's (`Reached.last_mem`). -/
 theorem Reached.holds_seed {registry : GRuleRegistry Sig} [RegistryEvidence registry]
     {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig}
     (hn : NoTheoryCases registry) (ht : TableLaws registry)
@@ -78,11 +148,11 @@ theorem Reached.holds_seed {registry : GRuleRegistry Sig} [RegistryEvidence regi
     {tv : Sig.TermValuation} {iv : TimeValuation} {π : Nat → Nat → Option (Nat × Nat)}
     (hall : ∀ c ∈ ctx, c.holds registry dt tv iv π) :
     ∀ c ∈ ctx₀, c.holds registry dt tv iv π := by
-  revert hall
-  induction h with
-  | seed => exact id
-  | step _ hd _ hcs hc ih =>
-      exact fun hall => ih
-        ((checkReductionFromG_decomposition registry hn ht hD hd hcs _ hc).realizes hall)
+  intro c hc
+  cases hl : c.isLast
+  · exact Reached.holds_seed_withoutLast hn ht hD h (fun d hd _ => hall d hd) c hc hl
+  · cases c with
+    | last s => exact hall _ (Reached.last_mem hn ht hD h hc)
+    | _ => cases hl
 
 end Tamalean.Core.Refutation.Search

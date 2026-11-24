@@ -162,6 +162,14 @@ constraint's, and it holds where the constraint does (`Constraint.holds_toNormal
 replacement that fits with what it adds as given fits with it in normal form
 (`ReplaceFits.map_toNormal`). -/
 
+/-- A constraint in normal form is a last position where the constraint is one. -/
+theorem _root_.Tamalean.Core.Refutation.Checker.Constraint.isLast_toNormal (T : GTheory Sig)
+    (c : Constraint Sig) : (c.toNormal T).isLast = c.isLast := by
+  unfold Constraint.toNormal
+  split
+  · rfl
+  · cases c <;> rfl
+
 /-- A constraint in normal form has the constraint's category. -/
 theorem _root_.Tamalean.Core.Refutation.Checker.Constraint.cat_toNormal (T : GTheory Sig)
     (c : Constraint Sig) : (c.toNormal T).cat = c.cat := by
@@ -322,21 +330,23 @@ theorem ReplaceFits.map_toNormal {registry : GRuleRegistry Sig} {ctx X : Ctx Sig
       obtain ⟨d, hd, rfl⟩ := List.mem_map.mp hc
       rw [Constraint.cat_toNormal]
       exact h.normal hv d hd
-    realizes := fun hall => h.realizes fun d hd => by
+    realizes := fun hall => h.realizes fun d hd hl => by
       rcases List.mem_append.mp hd with hd | hd
       · exact (Constraint.holds_toNormal registry _ _ _ d).mp
-          (hall _ (List.mem_append_left _ (List.mem_map_of_mem hd)))
-      · exact hall d (List.mem_append_right _ hd) }
+          (hall _ (List.mem_append_left _ (List.mem_map_of_mem hd))
+            ((Constraint.isLast_toNormal _ d).trans hl))
+      · exact hall d (List.mem_append_right _ hd) hl }
 
 /-! ## The four replacements -/
 
-/-- The equations of a context that a realization of it realizes hold modulo the theory. -/
+/-- The equations of a context that a realization of it, its last positions aside, realizes hold
+modulo the theory. -/
 theorem eqs_of_holds {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
     {tv : Sig.TermValuation} {iv : TimeValuation} {π : Nat → Nat → Option (Nat × Nat)}
-    {C : Ctx Sig} (h : ∀ d ∈ C, d.holds registry dt tv iv π) :
+    {C : Ctx Sig} (h : ∀ d ∈ C, d.isLast = false → d.holds registry dt tv iv π) :
     ∀ a b, Constraint.formula (.atom true (.mEq a b)) ∈ C →
       registry.theory.normTerm (a.eval tv) = registry.theory.normTerm (b.eval tv) :=
-  fun a b hab => (eqTerm_holds_iff registry dt tv iv a b).mp (h _ hab)
+  fun a b hab => (eqTerm_holds_iff registry dt tv iv a b).mp (h _ hab rfl)
 
 /-- A constraint that is the equation `l = r`, in either orientation. -/
 theorem isEquationOf_cases {l r : Sig.GTermPattern} {c : Constraint Sig}
@@ -603,7 +613,7 @@ theorem sortVariants_replaced (registry : GRuleRegistry Sig) (hT : TableLaws reg
         (fun d hd => List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ hd)))
         heqs
       have hlast := hall _ (List.mem_append_left _ (List.mem_append_right _
-        (List.mem_singleton_self _)))
+        (List.mem_singleton_self _))) rfl
       exact (sortOn_evalT registry.theory cond (hvar.symm.trans hres)).mp hlast }
 
 /-- **`nameTerm` replaces a sort condition on a group term by the same condition on a new
@@ -667,9 +677,9 @@ theorem nameTerm_replaced (registry : GRuleRegistry Sig) {next : Supply} {ctx : 
       rcases hd with rfl | rfl <;> cases hn
     realizes := fun hall d _ hk => by
       rw [hkeep d hk]
-      have hk' := (eqTerm_holds_iff registry _ _ _ _ _).mp (hall _ hnew)
+      have hk' := (eqTerm_holds_iff registry _ _ _ _ _).mp (hall _ hnew rfl)
       exact (sortOn_evalT registry.theory cond hk'.symm).mp
-        (hall _ (List.mem_append_left _ List.mem_cons_self)) }
+        (hall _ (List.mem_append_left _ List.mem_cons_self) rfl) }
 
 /-! ## Every reduction -/
 

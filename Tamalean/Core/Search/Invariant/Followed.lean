@@ -71,9 +71,10 @@ def Followed (ctx : Ctx Sig) : Prop :=
   ∀ s n, Constraint.node s n ∈ ctx → FollowedIn ctx s n
 
 /-- A context without constraints but formulas and sort conditions has no node. -/
-theorem followed_of_formulasAndSortsB {ctx : Ctx Sig} (h : ctx.formulasAndSortsB = true) :
+theorem followed_of_formulasSortsAndLastB {ctx : Ctx Sig} (h : ctx.formulasSortsAndLastB = true) :
     Followed ctx := fun _ _ hn => by
-  simpa [Constraint.isFormulaOrSort] using List.all_eq_true.mp h _ hn
+  simpa [Constraint.isFormulaSortOrLast, Constraint.isFormulaOrSort, Constraint.isLast] using
+    List.all_eq_true.mp h _ hn
 
 /-- **The invariant**: a node is good where it is followed.  It constrains nodes. -/
 def followedInv : LocalInv Sig := .ofNodes FollowedIn fun h hC => h.mono hC

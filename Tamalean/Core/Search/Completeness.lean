@@ -23,6 +23,7 @@ public import Tamalean.Core.Search.Invariant.SidesRecorded
 import Tamalean.Core.Search.Invariant.GuardedUniversals
 import Tamalean.Core.Search.Invariant.DecidedFormulas
 import Tamalean.Core.Search.Invariant.SeedRealized
+public import Tamalean.Core.Search.Invariant.NoLast
 public import Tamalean.Core.Search.Invariant.ChainStarts
 public import Tamalean.Core.Search.Invariant.ChainsAtKD
 public import Tamalean.Core.Search.FormulasHold
@@ -68,7 +69,8 @@ from them, and a fourth, of what `certify` gets, from the third:
   check (`SolvedForm.leafFailure` is `.ok none`), the construction builds a trace.  The general
   form, whatever the criteria the search runs with (`SearchReachable.attack_of_solved_anyCriteria`,
   on `AnyCriteriaScope`): the trace passes the witness check against the lemma's negation
-  (`Witness.check`), and it is a valid trace that realizes the leaf; so the lemma is false over
+  (`Witness.check`), and it is a valid trace that realizes the leaf, but its last position, which
+  only the step case of an induction has and the trace need not end at; so the lemma is false over
   every trace, and, where the bridge applies, over the traces any criteria keep
   (`SearchReachable.not_holds_of_solved_anyCriteria`).  Where the search runs with the built-in criteria
   (`SearchReachable.attack_of_solved`, on `Scope`), the trace also passes the checks of the
@@ -82,8 +84,11 @@ from them, and a fourth, of what `certify` gets, from the third:
   check, `acceptedMoves` offers a move, which the search takes (`HasMove`).
 * **The search is never stuck** (`synthPlanE_never_stuck`).  With any fuel, `certify`'s search
   finds a plan, or fails at leaves, at least one, each of which it stopped at for want of fuel
-  (`OutOfFuel`: it has a move there, which costs fuel) or gives an attack (`AttackAt`): every leaf
-  it stopped at for want of a move does (`synthPlanE_stuck_attack`).
+  (`OutOfFuel`: it has a move there, which costs fuel) or gives an attack, its last position
+  aside (`AttackAtButLast`): every leaf it stopped at for want of a move does
+  (`synthPlanE_stuck_attack`).  From a seed without a last position, as `certify`'s seed of a
+  lemma is, and with graph sources whose cases have none, the attack realizes the whole leaf
+  (`AttackAt`, `synthPlanE_stuck_attackAt`).
 * **`certify` is never stuck** (`certifyData_never_stuck`).  With any fuel, what the search answers
   `certify` (`certifyData`) is the plan it found, converted with a hinted leaf for every case
   (`leafPlanData`), which hands no leaf to Lean's context (`leafPlanOf_leanLeaves_nil`: every
@@ -817,7 +822,8 @@ theorem TableScope.reached (ht : TableScope registry D table)
 (`Invariant.of_checks`). -/
 theorem TableScope.goalInvariant (ht : TableScope registry D table) {e : SourceEntry Sig}
     (he : e ∈ table) : Invariant registry e.goal :=
-  Invariant.of_checks (ht.goal_formulasAndSortsB he) (ht.goal_constructorOnlyB he)
+  Invariant.of_checks (formulasSortsAndLastB_of_formulasAndSortsB (ht.goal_formulasAndSortsB he))
+    (ht.goal_constructorOnlyB he)
     (ht.goal_wellFormedB he) (ht.goal_unprimedNamesB he) (ht.goal_guardedUniversalsB he)
     (ht.decided e he).1 (ht.decided e he).2 (ht.binders e he)
 
@@ -1084,9 +1090,9 @@ with the lemmas seeded into it, as the tactic builds it (`Seed.certifySeed`, `en
 registry `registry`, whose theory the witness evaluator reads.  Each field is decided on the seed
 (`Ctx.seedScopeB`). -/
 structure SeedScope (registry : GRuleRegistry Sig) (ctx₀ : Ctx Sig) : Prop where
-  /-- It has no constraint but formulas (`Ctx.formulasOnlyB`), as `enterSeed` builds it: no
-  node and no normal-form condition. -/
-  formulas : ctx₀.formulasOnlyB = true
+  /-- It has no constraint but formulas, as `enterSeed` builds it, and last positions, as the step
+  case of an induction has one (`Ctx.formulasAndLastB`): no node and no normal-form condition. -/
+  formulas : ctx₀.formulasAndLastB = true
   /-- It applies no destructor (`Ctx.constructorOnlyB`): a lemma such as
   `All x a b #i. A(fst(x)) @ #i & B(a) @ #i & x = <a, b> ==> not (a = a)` is outside. -/
   noDestructor : ctx₀.constructorOnlyB = true
@@ -1263,7 +1269,7 @@ theorem Reached.invariant {registry : GRuleRegistry Sig} [E : RegistryEvidence r
     Invariant registry ctx :=
   have M := S.model
   h.invariantOn M.carrierFacts.invariant M.rulesPass M.attacker M.sides hku M.keepsInvariant
-    (Invariant.of_checks (formulasAndSortsB_of_formulasOnlyB S.seed.formulas)
+    (Invariant.of_checks (formulasSortsAndLastB_of_formulasAndLastB S.seed.formulas)
       S.seed.noDestructor S.seed.wellFormed S.seed.names S.seed.guarded
       S.seed.guardedExistentials S.seed.decidedUniversals S.seed.bindersOccur)
 
@@ -1655,18 +1661,20 @@ and the statement about the lemma does not take it (`certify_never_stuck`). -/
 structure EvaluatorGap (registry : GRuleRegistry Sig)
     (D : CriteriaData Sig) (lemmas : List (NNFFormula Sig)) (ctx₀ : Ctx Sig)
     (φ : TraceFormula Sig) : Prop where
-  /-- **A trace that realizes the seed satisfies the lemma's negation, as the witness evaluator
-  finds** (`Witness.satisfiesB`), the last part of the witness check `certify` has the kernel run.
-  The built trace realizes the leaf (the gaps of the construction), and so the seed: every case of
-  a reduction keeps its context, under the same valuations (proved: `Reached.holds_seed`, so the
-  built trace passes the check, `BuiltFromSolved.violates`).  The seed `ctx₀` of the statements
+  /-- **A trace that realizes the seed, its last positions aside, satisfies the lemma's negation,
+  as the witness evaluator finds** (`Witness.satisfiesB`), the last part of the witness check
+  `certify` has the kernel run.  The built trace realizes the leaf but its last position (the gaps
+  of the construction), and so the seed but its last position: every case of a reduction keeps its
+  context, under the same valuations (proved: `Reached.holds_seed_withoutLast`, so the built trace
+  passes the check, `BuiltFromSolved.violates`).  Only the step case of an induction has a last
+  position; the seed of a lemma has none.  The seed `ctx₀` of the statements
   from a seed is any context, so they take this as a hypothesis.  For the context `certify`
   searches from (`Seed.certifySeed`: the seed of the lemma, `Seed.seedOf φ`, with the reused
   lemmas seeded into it), it is proved where the lemma is closed and the witness evaluator decides
   its negation (`EvaluatorGap.of_certifySeed`): a trace that realizes the seed of a closed lemma
   violates it (`Seed.violates_of_seedOf`), and the evaluator finds a negation it decides true
   where it holds (`TraceEval.evalG_of_evalT`). -/
-  seedNegation : ∀ dt, registry.ValidTrace dt → CtxRealized registry dt ctx₀ →
+  seedNegation : ∀ dt, registry.ValidTrace dt → CtxRealized registry dt ctx₀.withoutLast →
     satisfiesB registry.theory (TraceEval.labelsOf dt) φ.neg = true
 
 /-- **A provider assignment that names the providers of the leaf's edges**, at the time points
@@ -2286,11 +2294,11 @@ theorem BuiltFromSolved.edgeProviders {registry : GRuleRegistry Sig}
   exact ⟨_, h.toSolvedLaid.providers hu hunsup hshared hinv.kuPremisesLogged hkc hKD hSL,
     fun s k t i he _ _ => h.toSolvedLaid.edgesProvided hu hshared he⟩
 
-/-- **The trace built from a solved leaf realizes the leaf** under the realization the
-construction records (`Witness.realizesB`), with the provider assignment the construction reads
-off the leaf, which names the providers of the leaf's edges (`BuiltFromSolved.edgeProviders`): its
-steps, the facts it records next to them, observed actions and sort conditions are proved
-(`BuiltFromSolved.holdsB`), so are its edges, and its chains, every one of which has ended or was
+/-- **The trace built from a solved leaf realizes the leaf, but its last position,** under the
+realization the construction records (`Witness.realizesB`), with the provider assignment the
+construction reads off the leaf, which names the providers of the leaf's edges
+(`BuiltFromSolved.edgeProviders`): its steps, the facts it records next to them, observed actions
+and sort conditions are proved (`BuiltFromSolved.holdsB`), so are its edges, and its chains, every one of which has ended or was
 unfolded (`BuiltFromSolved.holdsB_edge`, `BuiltFromSolved.holdsB_chain`), and that its formulas
 are found true where they hold (`BuiltFromSolved.formulas`); the seeded lemmas hold on the built
 trace, a valid trace (`LemmasHold`, `BuiltFromSolved.validTrace`), and the leaf has no
@@ -2302,7 +2310,8 @@ theorem BuiltFromSolved.realizesB {registry : GRuleRegistry Sig}
     {rz : Realization Sig} (S : AnyCriteriaScope registry D ctx₀)
     (hlem : LemmasHold registry lemmas)
     (hB : BuiltFromSolved registry D lemmas ctx₀ l w rz) :
-    ∃ π, Providers (traceOfD registry w) π ∧ realizesB registry w rz.tv rz.iv π l.ctx = true := by
+    ∃ π, Providers (traceOfD registry w) π ∧
+      realizesB registry w rz.tv rz.iv π l.ctx.withoutLast = true := by
   have hfacts := S.model.carrierFacts.terms
   have hinv := hB.1.invariant
   have hfaith : OpenNamesFaithful registry l.ctx :=
@@ -2310,7 +2319,8 @@ theorem BuiltFromSolved.realizesB {registry : GRuleRegistry Sig}
   obtain ⟨π, hπ, hfix⟩ := hB.edgeProviders S
   have hedges : EdgesProvided l.ctx rz π := fun s k t i hc =>
     hfix s k t i hc (hB.edge_placed hc).1 (hB.edge_placed hc).2
-  refine ⟨π, hπ, List.all_eq_true.mpr fun c hc => ?_⟩
+  refine ⟨π, hπ, List.all_eq_true.mpr fun c hcl => ?_⟩
+  obtain ⟨hc, hl⟩ := Ctx.mem_withoutLast.mp hcl
   cases c with
   | formula ψ =>
       exact hB.formulas S hc (hB.evalT_formulas hfacts S.model.names S.model.actionsAlone
@@ -2323,27 +2333,29 @@ theorem BuiltFromSolved.realizesB {registry : GRuleRegistry Sig}
       exact absurd hc (hinv.noNormalForm ⟨S.model.theory.2.1, S.model.theory.2.2.1⟩ p).1
   | irreducibleAC p =>
       exact absurd hc (hinv.noNormalForm ⟨S.model.theory.2.1, S.model.theory.2.2.1⟩ p).2
-  | last s => exact absurd hc (hinv.noLast s)
+  | last s => cases hl
   | termCondition cond => exact hB.holdsB hfacts hc (.inr ⟨cond, rfl⟩) π
   | _ => exact hB.holdsB hfacts hc (.inl rfl) π
 
-/-- **The trace built from a solved leaf is a valid trace that realizes the leaf**
-(`BuiltFromSolved.realizesB`, `BuiltFromSolved.validTrace`). -/
+/-- **The trace built from a solved leaf is a valid trace that realizes the leaf, but its last
+position** (`BuiltFromSolved.realizesB`, `BuiltFromSolved.validTrace`).  Only the step case of an
+induction has a last position, and the trace need not end there. -/
 theorem BuiltFromSolved.realized {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig} {l : OpenLeaf Sig} {w : List (StepD Sig)}
     {rz : Realization Sig} (S : AnyCriteriaScope registry D ctx₀)
     (hlem : LemmasHold registry lemmas)
     (hB : BuiltFromSolved registry D lemmas ctx₀ l w rz) :
-    CtxRealized registry (traceOfD registry w) l.ctx := by
+    CtxRealized registry (traceOfD registry w) l.ctx.withoutLast := by
   obtain ⟨π, hπ, hreal⟩ := hB.realizesB S hlem
   exact ⟨rz.tv, rz.iv, π, hπ,
     fun c hc => Constraint.holds_of_holdsB (List.all_eq_true.mp hreal c hc)⟩
 
 /-- **The built trace satisfies the lemma's negation, as the witness evaluator finds**, where a
-trace that realizes the seed does (`EvaluatorGap.seedNegation`): the built trace realizes the
-leaf (`BuiltFromSolved.realized`, from the gaps of the construction), so it realizes the seed
-(`Reached.holds_seed`), and it is a valid trace (`BuiltFromSolved.validTrace`). -/
+trace that realizes the seed, its last positions aside, does (`EvaluatorGap.seedNegation`): the
+built trace realizes the leaf but its last position (`BuiltFromSolved.realized`, from the gaps of
+the construction), so it realizes the seed but its last position
+(`Reached.holds_seed_withoutLast`), and it is a valid trace (`BuiltFromSolved.validTrace`). -/
 theorem BuiltFromSolved.violates {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig} {φ : TraceFormula Sig} {l : OpenLeaf Sig}
@@ -2353,11 +2365,12 @@ theorem BuiltFromSolved.violates {registry : GRuleRegistry Sig}
     (hB : BuiltFromSolved registry D lemmas ctx₀ l w rz) :
     satisfiesB registry.theory (labelsD registry w) φ.neg = true := by
   obtain ⟨tv, iv, π, hπ, hreal⟩ := hB.realized S hlem
-  have hseed := (hB.1.reachable.reached (SearchNamesUnprimed.of_scope S)).holds_seed
+  have hseed := (hB.1.reachable.reached (SearchNamesUnprimed.of_scope S)).holds_seed_withoutLast
       S.model.carrierFacts.invariant.noTheoryCases S.model.carrierFacts.invariant.tables
-      S.model.actionSources hreal
+      S.model.actionSources fun c hc hl => hreal c (Ctx.mem_withoutLast.mpr ⟨hc, hl⟩)
   rw [← labelsOf_traceOfD]
-  exact eval.seedNegation _ (hB.validTrace S.model.carrierFacts.terms) ⟨tv, iv, π, hπ, hseed⟩
+  exact eval.seedNegation _ (hB.validTrace S.model.carrierFacts.terms)
+    ⟨tv, iv, π, hπ, fun c hc => have h := Ctx.mem_withoutLast.mp hc; hseed c h.1 h.2⟩
 
 /-- **A solved leaf yields an attack, whatever the criteria on top of the built-in ones.**  At a leaf the search reaches
 from `ctx₀`, the seed of the negation of the lemma `φ`, and leaves open, and that passes the
@@ -2385,7 +2398,7 @@ theorem SearchReachable.attack_of_solved_anyCriteria {registry : GRuleRegistry S
     (hsolved : leafFailure registry D lemmas l = .ok none) :
     ∃ w rz, build registry l = .ok w ∧ buildRealized registry l = .ok (w, rz) ∧
       check registry φ.neg w = true ∧
-      ∃ dt, registry.ValidTrace dt ∧ CtxRealized registry dt l.ctx := by
+      ∃ dt, registry.ValidTrace dt ∧ CtxRealized registry dt l.ctx.withoutLast := by
   obtain ⟨hb, hbr⟩ := built_of_leaf (registry := registry) l
   have hB : BuiltFromSolved registry D lemmas ctx₀ l _ _ :=
     ⟨OpenReachable.of_search S hl hopen, hsolved, hbr⟩
@@ -2441,7 +2454,7 @@ theorem SearchReachable.attack_of_solved {registry : GRuleRegistry Sig}
       ∃ dt, registry.ValidTrace dt ∧
         (NoTheorySymbols R →
           (Builtin.criteria registry heads R F).NonRedundant dt) ∧
-        CtxRealized registry dt l.ctx := by
+        CtxRealized registry dt l.ctx.withoutLast := by
   obtain ⟨hb, hbr⟩ := built_of_leaf (registry := registry) l
   have hB : BuiltFromSolved registry D lemmas ctx₀ l _ _ :=
     ⟨OpenReachable.of_search S.toAnyCriteriaScope hl hopen, hsolved, hbr⟩
@@ -5341,10 +5354,45 @@ def AttackAt (registry : GRuleRegistry Sig)
         (Builtin.criteria registry heads R F).NonRedundant dt) ∧
       CtxRealized registry dt l.ctx
 
+/-- **An attack from the leaf, its last position aside**: as `AttackAt`, but the trace realizes
+the leaf without its last position (`Ctx.withoutLast`), which only the step case of an induction
+has, and which the trace read off the leaf need not end at.  On a leaf without one it is
+`AttackAt` (`AttackAtButLast.attackAt`). -/
+def AttackAtButLast (registry : GRuleRegistry Sig)
+    (D : CriteriaData Sig) (φ : TraceFormula Sig) (heads : List (TransparentHead registry))
+    (R : DeductionOrder.Requirements registry heads)
+    (F : DeductionOrder.FreshRequirements registry R.deduction.deduction) (l : OpenLeaf Sig) :
+    Prop :=
+  ∃ w rz, build registry l = .ok w ∧ buildRealized registry l = .ok (w, rz) ∧
+    (check registry φ.neg w && nonRedundantB registry D w) = true ∧
+    ∃ dt, registry.ValidTrace dt ∧
+      (NoTheorySymbols R →
+        (Builtin.criteria registry heads R F).NonRedundant dt) ∧
+      CtxRealized registry dt l.ctx.withoutLast
+
+/-- **A context without a last position is itself without its last positions.** -/
+theorem _root_.Tamalean.Core.Refutation.Checker.Ctx.withoutLast_eq_self {ctx : Ctx Sig}
+    (h : ∀ s, Constraint.last s ∉ ctx) : ctx.withoutLast = ctx :=
+  List.filter_eq_self.mpr fun c hc => by
+    cases c with
+    | last s => exact absurd hc (h s)
+    | _ => rfl
+
+/-- **On a leaf without a last position, an attack its last position aside is an attack.** -/
+theorem AttackAtButLast.attackAt {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+    {φ : TraceFormula Sig} {heads : List (TransparentHead registry)}
+    {R : DeductionOrder.Requirements registry heads}
+    {F : DeductionOrder.FreshRequirements registry R.deduction.deduction} {l : OpenLeaf Sig}
+    (h : AttackAtButLast registry D φ heads R F l)
+    (hl : ∀ s, Constraint.last s ∉ l.ctx) : AttackAt registry D φ heads R F l := by
+  obtain ⟨w, rz, hb, hbr, hc, dt, hv, hn, hr⟩ := h
+  exact ⟨w, rz, hb, hbr, hc, dt, hv, hn, Ctx.withoutLast_eq_self hl ▸ hr⟩
+
 /-- **A leaf the search stops at for want of a move gives an attack.**  On a model and a seed of
 the scope, with any fuel, every leaf the search from the seed `ctx₀` of the negation of the lemma
 `φ` (`synthPlanE`) fails with, and that it did not stop at for want of fuel (`fuelOut` is false),
-gives an attack (`AttackAt`).
+gives an attack, its last position aside (`AttackAtButLast`; an attack, `AttackAt`, on a leaf
+without one, `AttackAtButLast.attackAt`).
 
 Proved from the leaves the search fails with, which are leaves of its model at which it has no
 move, where `fuelOut` is false, or a move that costs fuel, where it is true
@@ -5361,7 +5409,7 @@ theorem synthPlanE_stuck_attack {registry : GRuleRegistry Sig}
     (eval : EvaluatorGap registry D lemmas ctx₀ φ)
     {fuel : Nat} {ls : List (OpenLeaf Sig)} (h : synthPlanE registry D fuel ctx₀ = .error ls)
     {l : OpenLeaf Sig} (hl : l ∈ ls) (hf : l.fuelOut = false) :
-    AttackAt registry D φ heads R F l := by
+    AttackAtButLast registry D φ heads R F l := by
   obtain ⟨hreach, ⟨hstuck, -⟩ | ⟨-, hout⟩⟩ := (synthPlanE_leaves h).2 l hl
   · obtain ⟨hopen, hnone⟩ := searchStep_eq_stuck hstuck
     cases hfl : leafFailure registry D lemmas l.reset with
@@ -5376,11 +5424,35 @@ theorem synthPlanE_stuck_attack {registry : GRuleRegistry Sig}
   · rw [hf] at hout
     cases hout
 
+/-- **A leaf the search from a seed without a last position stops at for want of a move gives an
+attack** (`AttackAt`), where the cases of the data's graph sources have no last position either:
+the leaf has none (`Reached.noLast`), so the attack its last position aside
+(`synthPlanE_stuck_attack`) is one (`AttackAtButLast.attackAt`).  The seed `certify` searches
+from for a lemma has none (`Seed.isLast_of_mem_seedOf`); only the step case of an induction has
+one. -/
+theorem synthPlanE_stuck_attackAt {registry : GRuleRegistry Sig}
+    {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig} {φ : TraceFormula Sig}
+    {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
+    {F : DeductionOrder.FreshRequirements registry R.deduction.deduction}
+    (S : Scope registry D ctx₀ heads R F)
+    (hlem : LemmasHold registry lemmas)
+    (eval : EvaluatorGap registry D lemmas ctx₀ φ)
+    (h₀ : NoLast ctx₀) (hsrc : noLastInv.OnSources D.graphSources)
+    {fuel : Nat} {ls : List (OpenLeaf Sig)} (h : synthPlanE registry D fuel ctx₀ = .error ls)
+    {l : OpenLeaf Sig} (hl : l ∈ ls) (hf : l.fuelOut = false) :
+    AttackAt registry D φ heads R F l := by
+  obtain ⟨hreach, -⟩ := (synthPlanE_leaves h).2 l hl
+  have hr := hreach.reached (SearchNamesUnprimed.of_scope S.toAnyCriteriaScope)
+  exact (synthPlanE_stuck_attack S hlem eval h hl hf).attackAt
+    (Reached.noLast S.model.carrierFacts.invariant.noTheoryCases
+      S.model.carrierFacts.invariant.tables S.model.actionSources hsrc h₀ hr)
+
 /-- **The search `certify` runs is never stuck.**  On a model and a seed of the scope, with any
 fuel, the search from the seed `ctx₀` of the negation of the lemma `φ` (`synthPlanE`) finds a
 plan, which the kernel checks; or it fails, at a leaf at least, and at every leaf it fails with
 it has a move that costs fuel (`OutOfFuel`: it stopped there for want of fuel), or the leaf
-gives an attack (`AttackAt`).  Never at a leaf with no move that gives none.
+gives an attack, its last position aside (`AttackAtButLast`; `AttackAt` on a leaf without one).
+Never at a leaf with no move that gives none.
 
 Proved from the leaves the search fails with, which are leaves of its model at which it has no
 move or a move that costs fuel (`synthPlanE_leaves`), and a leaf without a move gives an attack
@@ -5395,7 +5467,7 @@ theorem synthPlanE_never_stuck {registry : GRuleRegistry Sig}
     (fuel : Nat) :
     (∃ p, synthPlanE registry D fuel ctx₀ = .ok p) ∨
       ∃ ls, synthPlanE registry D fuel ctx₀ = .error ls ∧ ls ≠ [] ∧
-        ∀ l ∈ ls, OutOfFuel registry D l ∨ AttackAt registry D φ heads R F l := by
+        ∀ l ∈ ls, OutOfFuel registry D l ∨ AttackAtButLast registry D φ heads R F l := by
   cases h : synthPlanE registry D fuel ctx₀ with
   | ok p => exact .inl ⟨p, rfl⟩
   | error ls =>
@@ -5620,7 +5692,7 @@ names the construction gives open public variables are none of the lemma's, and 
 application of it is at its symbol's arity (`Ctx.wellFormedB`). -/
 @[expose] def _root_.Tamalean.Core.Refutation.Checker.Ctx.seedScopeB (T : GTheory Sig) (ctx : Ctx Sig) :
     Bool :=
-  ctx.formulasOnlyB && ctx.constructorOnlyB && ctx.guardedUniversalsB &&
+  ctx.formulasAndLastB && ctx.constructorOnlyB && ctx.guardedUniversalsB &&
     ctx.guardedExistentialsB T && ctx.decidedUniversalsB T && ctx.bindersOccurB &&
     ctx.unprimedNamesB && ctx.wellFormedB
 
@@ -5678,6 +5750,18 @@ theorem mem_seedLemmas {registry : GRuleRegistry Sig} {c : Constraint Sig} :
       · exact h
       · exact List.mem_cons_of_mem _ h
 
+/-- **The seed of a lemma has no last position**: it is the antecedent's observations and other
+conjuncts and the negated consequent (`Seed.seedOfParts`), or the lemma's negation as one formula.
+Only the step case of an induction has one. -/
+theorem _root_.Tamalean.Core.Refutation.Seed.isLast_of_mem_seedOf {φ : TraceFormula Sig}
+    {c : Constraint Sig} (h : c ∈ Seed.seedOf φ) : c.isLast = false := by
+  unfold Seed.seedOf at h
+  split at h
+  · unfold Seed.seedOfParts at h
+    simp only [List.mem_append, List.mem_map, List.mem_singleton] at h
+    rcases h with (⟨_, _, rfl⟩ | ⟨_, _, rfl⟩) | rfl <;> rfl
+  · rw [List.mem_singleton.mp h]; rfl
+
 /-- **The gap between the seed and the lemma is closed for the seed of the lemma**: a trace that
 realizes the context `certify` searches from realizes the seed of the lemma, so it violates the
 lemma, where the lemma is closed (`Seed.violates_of_seedOf`); and the witness evaluator finds the
@@ -5689,7 +5773,8 @@ theorem EvaluatorGap.of_certifySeed {registry : GRuleRegistry Sig}
     EvaluatorGap registry D lemmasF (Seed.certifySeed φ lemmas) φ := by
   refine ⟨fun dt hv hr => ?_⟩
   obtain ⟨tv, iv, π, hπ, hall⟩ := hr
-  have hn := Seed.violates_of_seedOf hc hv.1 ⟨tv, iv, π, hπ, fun c hc => hall c (mem_seedLemmas hc)⟩
+  have hn := Seed.violates_of_seedOf hc hv.1 ⟨tv, iv, π, hπ, fun c hc =>
+    hall c (Ctx.mem_withoutLast.mpr ⟨mem_seedLemmas hc, Seed.isLast_of_mem_seedOf hc⟩)⟩
   have hneg : (φ.neg.toNNF true).evalT registry.theory dt (TraceFormula.dummyTV Sig)
       TraceFormula.dummyIV := (Seed.toNNF_false_evalT registry.theory dt φ _ _).mpr hn
   have hd' : TraceEval.decidesB registry.theory (φ.neg.toNNF true) = true := hd
