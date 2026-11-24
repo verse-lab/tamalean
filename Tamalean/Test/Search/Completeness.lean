@@ -1432,9 +1432,9 @@ that pass deconstruction before construction's check of one rule, and a search t
 definitions as soon as it has them. -/
 theorem criteriaScope :
     CriteriaScope registry D [registryPairingHead] registryBundle
-      (.ofFreshNames registryFreshNames) :=
+      (.ofConstruction registryFreshConstruction) :=
   (CriteriaScope.of_bundle registry_mergeFacts _ _ (by simp)
-    fun _ h => registryDeconstructionFirst.ruleOk h).withSources _
+    fun lr h => List.all_eq_true.mp (by decide +kernel) lr h).withSources _
 
 /-- The bundle's theory has no symbols: the attacks over it are in the strong form
 (`SearchReachable.attack_of_solved`, `SearchReachable.not_holds_of_solved`). -/
@@ -1445,7 +1445,7 @@ example : NoTheorySymbols registryBundle := ⟨rfl, rfl⟩
 scope (`CriteriaScope.eagerSubstitution`), a condition on the tool's configuration, not on the
 model. -/
 example : ¬CriteriaScope registry D.withoutEagerSubstitution [registryPairingHead]
-    registryBundle (.ofFreshNames registryFreshNames) :=
+    registryBundle (.ofConstruction registryFreshConstruction) :=
   fun h => Bool.false_ne_true h.eagerSubstitution
 
 /-- MinimalPSK's nonce secrecy (`Properties.nonceSecrecyProperty`), as a formula. -/
@@ -1463,7 +1463,7 @@ the scope, the witness evaluator decides its negation, and it is guarded as Tama
 graph sources are its table's entries, which their plan checks certify: no certificate is asked
 of them (`SourcesCertified.ofTable`). -/
 private theorem nonceSecrecyScope : LemmaScope registry D nonceSecrecy [] [registryPairingHead]
-    registryBundle (.ofFreshNames registryFreshNames) where
+    registryBundle (.ofConstruction registryFreshConstruction) where
   model := modelScope
   criteria := criteriaScope
   closed := by decide +kernel
@@ -2063,10 +2063,10 @@ private def knownFirst : TraceFormula protocolSig :=
 /-- **The lemma is in the scope of the statement about a lemma** (`LemmaScope`), with no reused
 lemma. -/
 example : LemmaScope registry knownD knownFirst [] [registryPairingHead] registryBundle
-    (.ofFreshNames registryFreshNames) where
+    (.ofConstruction registryFreshConstruction) where
   model := knownLateModelScope
   criteria := CriteriaScope.of_bundle registry_mergeFacts _ _ (by simp)
-    fun _ h => registryDeconstructionFirst.ruleOk h
+    fun lr h => List.all_eq_true.mp (by decide +kernel) lr h
   closed := by decide +kernel
   seed := by decide +kernel
   negationDecided := by decide +kernel
