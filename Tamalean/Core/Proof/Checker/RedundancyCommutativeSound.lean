@@ -10,9 +10,10 @@ The criterion that no step is an instance of the deconstruction rule at the seco
 commutative symbol (`CommutativeDeconstruction.criterion`), what it needs of a registry
 (`CommutativeDeconstruction.Requirements`), its redundancy elimination
 (`CommutativeDeconstruction.eliminate`) and the proofs that it keeps traces valid, establishes
-the criterion and keeps the labels without `KU` actions and the built-in criteria
-(`Builtin.criteria_map`), the forbidden pattern `kdSecondArgument`, and the criteria with it on
-top of the built-in ones (`Builtin.withCommutative`).  The code they are about is in
+the criterion and keeps the labels without `KU` actions and each built-in criterion
+(`normalConstructionCriterion_map`, `pairingCriterion_map`, `deconstructionFirst_map`, and
+`ConclusionOnly.map` for the merges and fresh names), the forbidden pattern `kdSecondArgument`,
+and the criteria with it on top of the built-in ones (`Builtin.withCommutative`).  The code they are about is in
 `RedundancyCommutative.lean`.
 -/
 
@@ -312,15 +313,67 @@ end CommutativeDeconstruction
 /-! ## The built-in criteria survive the elimination
 
 Each built-in criterion reads, of a step that concludes no `KU` fact, only its conclusion and its
-label, and the elimination keeps both and changes no other step. -/
+label, and the elimination keeps both and changes no other step.  One lemma per criterion; the
+criteria with normal deduction use those of normal construction, pairing and the merges
+(`Builtin.deductionCriteria`). -/
 
 section Keep
 
 variable {registry : GRuleRegistry Sig} {heads : List (TransparentHead registry)}
-  {fresh : Option (FreshNames.Requirements registry)}
+  {dt : GDetailedTrace Sig} {m : GStep Sig → GStep Sig}
+
+/-- **A map that keeps conclusions, and changes only steps without a `KU` conclusion, keeps every
+step with a `KU` conclusion.** -/
+theorem keepsKU_of_map
+    (hfacts : ∀ st ∈ dt, (m st).conclusion = st.conclusion ∧ (m st).label = st.label)
+    (hsame : ∀ st ∈ dt, m st = st ∨ ∀ t, GFact.KU t ∉ st.conclusion) :
+    ∀ st ∈ dt, ∀ t, GFact.KU t ∈ (m st).conclusion → m st = st := by
+  intro st hst t ht
+  rcases hsame st hst with heq | hno
+  · exact heq
+  · exact absurd ((hfacts st hst).1 ▸ ht) (hno t)
+
+/-- **Such a map keeps normal construction**: it reads construction steps only, which conclude
+a `KU`, and those the map keeps. -/
+theorem normalConstructionCriterion_map {inT : Sig.FunSym → Bool}
+    (hku : ∀ st ∈ dt, ∀ t, GFact.KU t ∈ (m st).conclusion → m st = st)
+    (h : normalConstructionCriterion inT dt) : normalConstructionCriterion inT (dt.map m) := by
+  intro b hb g hg hrule t ht
+  obtain ⟨st, hst, rfl⟩ := List.mem_map.mp hb
+  have heq := hku st hst t ht
+  rw [heq] at hrule ht
+  exact h st hst g hg hrule t ht
+
+/-- **Such a map keeps pairing**: it reads `coerce` steps that conclude a `KU` only. -/
+theorem pairingCriterion_map
+    (hku : ∀ st ∈ dt, ∀ t, GFact.KU t ∈ (m st).conclusion → m st = st)
+    (h : pairingCriterion registry heads dt) : pairingCriterion registry heads (dt.map m) := by
+  intro b hb hco hh hhm args hlen hk
+  obtain ⟨st, hst, rfl⟩ := List.mem_map.mp hb
+  have heq := hku st hst _ hk
+  rw [heq] at hco hk
+  exact h st hst hco hh hhm args hlen hk
+
+/-- **Such a map keeps deconstruction before construction**: it reads conclusions, and of a
+step that concludes a `KU`, its rule, which the map keeps. -/
+theorem deconstructionFirst_map
+    (hfacts : ∀ st ∈ dt, (m st).conclusion = st.conclusion ∧ (m st).label = st.label)
+    (hku : ∀ st ∈ dt, ∀ t, GFact.KU t ∈ (m st).conclusion → m st = st)
+    (h : DeconstructionFirst (transparentTerm registry heads) dt) :
+    DeconstructionFirst (transparentTerm registry heads) (dt.map m) := by
+  have hd : dt.Pairwise (DeconstructionFirstPair (transparentTerm registry heads)) := h
+  show (dt.map m).Pairwise (DeconstructionFirstPair (transparentTerm registry heads))
+  rw [List.pairwise_map]
+  refine hd.imp_of_mem fun {a b} ha hb hab => ⟨fun t ht => ?_, fun t ht hk => ?_⟩
+  · rw [(hfacts b hb).1]
+    exact hab.1 t ((hfacts a ha).1 ▸ ht)
+  · have heq := hku b hb t hk
+    rw [heq] at hk ⊢
+    exact hab.2 t ((hfacts a ha).1 ▸ ht) hk
+
+variable {fresh : Option (FreshNames.Requirements registry)}
   {order : Option (DeconstructionFirst.Requirements registry)}
   {normal : Option (NormalConstruction.Requirements registry)}
-  {dt : GDetailedTrace Sig} {m : GStep Sig → GStep Sig}
 
 /-- **A map that keeps conclusions and labels and changes only steps without a `KU`
 conclusion** keeps the built-in criteria. -/
@@ -329,28 +382,12 @@ theorem Builtin.criteria_map
     (hsame : ∀ st ∈ dt, m st = st ∨ ∀ t, GFact.KU t ∉ st.conclusion)
     (h : (Builtin.criteria registry heads fresh order normal).NonRedundant dt) :
     (Builtin.criteria registry heads fresh order normal).NonRedundant (dt.map m) := by
-  have hku : ∀ st ∈ dt, ∀ t, GFact.KU t ∈ (m st).conclusion → m st = st := by
-    intro st hst t ht
-    rcases hsame st hst with heq | hno
-    · exact heq
-    · exact absurd ((hfacts st hst).1 ▸ ht) (hno t)
+  have hku := keepsKU_of_map hfacts hsame
   have hth : (Builtin.theory registry normal).NonRedundant dt →
       (Builtin.theory registry normal).NonRedundant (dt.map m) := by
     cases normal with
     | none => exact fun _ => trivial
-    | some _ =>
-        intro h'
-        refine ⟨trivial, fun b hb g hg hrule t ht => ?_⟩
-        obtain ⟨st, hst, rfl⟩ := List.mem_map.mp hb
-        have heq := hku st hst t ht
-        rw [heq] at hrule ht
-        exact h'.2 st hst g hg hrule t ht
-  have hpair : pairingCriterion registry heads dt → pairingCriterion registry heads (dt.map m) := by
-    intro hp b hb hco hh hhm args hlen hk
-    obtain ⟨st, hst, rfl⟩ := List.mem_map.mp hb
-    have heq := hku st hst _ hk
-    rw [heq] at hco hk
-    exact hp st hst hco hh hhm args hlen hk
+    | some _ => exact fun h' => ⟨trivial, normalConstructionCriterion_map hku h'.2⟩
   have hfresh : freshNamesCriterion dt → freshNamesCriterion (dt.map m) :=
     ConclusionOnly.map freshNamesCriterion_conclusionOnly hfacts
   have hmku : MergedBy GFact.isKU dt → MergedBy GFact.isKU (dt.map m) :=
@@ -360,24 +397,14 @@ theorem Builtin.criteria_map
   have hins : (Builtin.inserting registry heads fresh normal).NonRedundant dt →
       (Builtin.inserting registry heads fresh normal).NonRedundant (dt.map m) := by
     cases fresh with
-    | none => exact fun h' => ⟨hth h'.1, hpair h'.2⟩
-    | some _ => exact fun h' => ⟨⟨hth h'.1.1, hpair h'.1.2⟩, hfresh h'.2⟩
+    | none => exact fun h' => ⟨hth h'.1, pairingCriterion_map hku h'.2⟩
+    | some _ => exact fun h' => ⟨⟨hth h'.1.1, pairingCriterion_map hku h'.1.2⟩, hfresh h'.2⟩
   have hmerge : (Builtin.withMerges registry heads fresh normal).NonRedundant dt →
       (Builtin.withMerges registry heads fresh normal).NonRedundant (dt.map m) :=
     fun h' => ⟨⟨hins h'.1.1, hmku h'.1.2⟩, hmkd h'.2⟩
   cases order with
   | none => exact hmerge h
-  | some _ =>
-      refine ⟨hmerge h.1, ?_⟩
-      have hd : (dt.Pairwise (DeconstructionFirstPair (transparentTerm registry heads))) := h.2
-      show ((dt.map m).Pairwise (DeconstructionFirstPair (transparentTerm registry heads)))
-      rw [List.pairwise_map]
-      refine hd.imp_of_mem fun {a b} ha hb hab => ⟨fun t ht => ?_, fun t ht hk => ?_⟩
-      · rw [(hfacts b hb).1]
-        exact hab.1 t ((hfacts a ha).1 ▸ ht)
-      · have heq := hku b hb t hk
-        rw [heq] at hk ⊢
-        exact hab.2 t ((hfacts a ha).1 ▸ ht) hk
+  | some _ => exact ⟨hmerge h.1, deconstructionFirst_map hfacts hku h.2⟩
 
 end Keep
 

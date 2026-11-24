@@ -342,7 +342,8 @@ on top of normal construction for the theory's symbols, which its elimination ke
 elimination's result meets the criterion, which implies normal construction's.  Its forbidden
 patterns are `kdUnadmittedRule`, `kdUnadmittedPremise`, `kdTwice` and `kuCancels`. -/
 def step (hr : Requirements registry) :
-    RedundancyStep registry (Builtin.theory registry (some hr.normal)).NonRedundant where
+    RedundancyStep registry
+      (RedundancyCriteria.none.extend (normalConstruction registry hr.normal)).NonRedundant where
   criterion := normalDeduction hr.deduction
   eliminate := eliminate hr
   valid _ hv _ := eliminate_valid hr hv
@@ -371,22 +372,24 @@ construction comes on top of these criteria, with another elimination
 def Builtin.deductionCriteria (registry : GRuleRegistry Sig)
     (heads : List (TransparentHead registry)) (hr : NormalDeduction.Requirements registry)
     (hc : CommutativeDeconstruction.Requirements registry) : RedundancyCriteria registry :=
-  (((((Builtin.theory registry (some hr.normal)).extend (NormalDeduction.step hr)).extend
+  (((((RedundancyCriteria.none.extend (normalConstruction registry hr.normal)).extend
+      (NormalDeduction.step hr)).extend
       (pairingStep registry heads _ fun _ hv h =>
-        ⟨Builtin.theory_pairing heads hv h.1,
+        ⟨⟨trivial, normalConstructionCriterion_pairingEliminate hr.normal.inT heads hv.1 h.1.2⟩,
           normalDeduction_pairingEliminate hr heads hv.1 h.2⟩)).extend
       (kuMerges registry fun hs h =>
-        ⟨⟨Builtin.theory_sublist hs h.1.1, h.1.2.sublist hs⟩, StepLocal.sublist h.2 hs⟩)).extend
+        ⟨⟨⟨trivial, StepLocal.sublist h.1.1.2 hs⟩, h.1.2.sublist hs⟩, StepLocal.sublist h.2 hs⟩)).extend
       (kdMerges registry fun hs h =>
-        ⟨⟨⟨Builtin.theory_sublist hs h.1.1.1, h.1.1.2.sublist hs⟩, StepLocal.sublist h.1.2 hs⟩,
-          MergedBy.sublist h.2 hs⟩)).extend
+        ⟨⟨⟨⟨trivial, StepLocal.sublist h.1.1.1.2 hs⟩, h.1.1.2.sublist hs⟩,
+          StepLocal.sublist h.1.2 hs⟩, MergedBy.sublist h.2 hs⟩)).extend
     (CommutativeDeconstruction.step hc _ fun _ hv h =>
-      have hb := Builtin.criteria_map (heads := heads) (fresh := none) (order := none)
-        (normal := some hr.normal) (CommutativeDeconstruction.eliminate_facts hc hv.1)
-        (fun st _ => CommutativeDeconstruction.commuteStep_eq_or st)
-        ⟨⟨⟨h.1.1.1.1, h.1.1.2⟩, h.1.2⟩, h.2⟩
-      ⟨⟨⟨⟨hb.1.1.1, normalDeduction_commutativeEliminate hr hc h.1.1.1.2⟩, hb.1.1.2⟩, hb.1.2⟩,
-        hb.2⟩)
+      have hf := CommutativeDeconstruction.eliminate_facts hc hv.1
+      have hku := keepsKU_of_map hf fun st _ => CommutativeDeconstruction.commuteStep_eq_or st
+      ⟨⟨⟨⟨⟨trivial, normalConstructionCriterion_map hku h.1.1.1.1.2⟩,
+            normalDeduction_commutativeEliminate hr hc h.1.1.1.2⟩,
+          pairingCriterion_map hku h.1.1.2⟩,
+        ConclusionOnly.map (MergedBy.conclusionOnly _) hf h.1.2⟩,
+        ConclusionOnly.map (MergedBy.conclusionOnly _) hf h.2⟩)
 
 section Deduction
 
