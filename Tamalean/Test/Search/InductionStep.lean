@@ -1,0 +1,103 @@
+module
+
+public import Tamalean.Test.Tactics.TraceInduction
+meta import Tamalean.Test.Tactics.TraceInduction
+
+/-!
+# Tamarin's induction: the step cases
+
+The step cases of Tamarin's induction (`Tamalean/Engine/Search/InductionStep.lean`) on the
+manual's `InductionExample` (`spthy/induction_example.spthy`), each fact decided by the kernel:
+
+* **what the induction takes** (`casesReady`): `AlwaysStarts`; not a lemma whose antecedent
+  observes no action (it may fail on the empty trace), nor one with an existential time point no
+  action guards (a witness on a prefix may lie past it);
+* **the step case** of `AlwaysStarts`: its seed, the hypothesis, `∀x #i. ¬(#i < L) ∨ ¬Loop(x) @ #i ∨
+  ∃#j. #j < L ∧ Start(x) @ #j`, and `last L`, with `L` above the seed's slots; under a
+  restriction that does not hold on every prefix ("every loop is followed by an end"), the
+  hypothesis is the lemma under it, and under one that does ("a value starts once"), the lemma;
+* the entry theorems rest on the standard axioms only.
+-/
+
+@[expose] public section
+
+namespace Tamalean.Test.Search.InductionStep
+
+open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
+open Tamalean.Core.Refutation.Induction
+open Tamalean.Test.Tactics.TraceInduction.InductionExample
+
+/-! ## What the induction takes -/
+
+example : casesReady [] alwaysStartsFormula = true := by decide +kernel
+
+/-- No action in the antecedent, `∀x. x = x ⇒ ∃#j. Start(x) @ #j`: on the empty trace the lemma
+fails.  (The frontend refuses it as unguarded; it is written out here.) -/
+abbrev noObservation : TraceFormula protocolSig :=
+  .allM .msg ⟨0⟩ (.imp (.mEq (.metaVar ⟨0⟩) (.metaVar ⟨0⟩))
+    (.exT ⟨1⟩ (.action (.ProtoAction .Start [.metaVar ⟨0⟩]) ⟨1⟩)))
+
+example : casesReady [] noObservation = false := by decide +kernel
+
+/-- An existential time point no action guards: the witness of a prefix may lie past its end. -/
+abbrev unguardedWitness : TraceFormula protocolSig :=
+  tamarinFormula All x #i. Loop(x) @ #i ==> Ex #j. #i < #j
+
+example : casesReady [] unguardedWitness = false := by decide +kernel
+
+/-- Every loop is followed by an end: a restriction that does not hold on every prefix
+(`Test/Redundancy/Prefixes.lean`). -/
+abbrev endsAfter : TraceFormula protocolSig :=
+  tamarinFormula All x #i. Loop(x) @ #i ==> Ex #j. End(x) @ #j & #i < #j
+
+/-! ## The step case -/
+
+/-- One conjunct, one step case. -/
+example : (stepCases [] alwaysStartsFormula).length = 1 := by decide +kernel
+
+/-- The step case ends with the last position, at the slot above its seed's. -/
+example : (stepCases [] alwaysStartsFormula).map (·.getLast?) =
+    [some (.last (lastSlot [] alwaysStartsFormula))] := by decide +kernel
+
+/-- The hypothesis: the lemma on the positions before `L`, one block of universals with its
+guard atom in front, and an existential block with its own. -/
+example : hypothesisIn [] alwaysStartsFormula alwaysStartsFormula =
+    relativize (lastSlot [] alwaysStartsFormula)
+      (hypothesisBody (ctxTermCeil (caseSeed [] alwaysStartsFormula))
+        ((lastSlot [] alwaysStartsFormula).val + 1) [] alwaysStartsFormula) := rfl
+
+/-- The shape of `AlwaysStarts`' hypothesis: `∀x #i. ¬(#i < L) ∨ ¬Loop(x) @ #i ∨
+∃#j. #j < L ∧ Start(x) @ #j`. -/
+def hypothesisShape (L : TimeMetaId) : NNFFormula protocolSig → Bool
+  | .allM .msg x (.allT i (.or (.atom false (.tLt i' L'))
+      (.or (.atom false (.action (.ProtoAction .Loop [.metaVar x']) i''))
+        (.exT j (.and (.atom true (.tLt j' L''))
+          (.atom true (.action (.ProtoAction .Start [.metaVar x'']) j''))))))) =>
+      i == i' && i == i'' && L == L' && L == L'' && x == x' && x == x'' && j == j' && j == j''
+  | _ => false
+
+example : hypothesisShape (lastSlot [] alwaysStartsFormula)
+    (hypothesisIn [] alwaysStartsFormula alwaysStartsFormula) = true := by decide +kernel
+
+/-- A restriction that is not safe is part of the hypothesis, and a formula of the step case. -/
+example : casesReady [endsAfter] alwaysStartsFormula = true := by decide +kernel
+example : underOthers [endsAfter] alwaysStartsFormula = .imp endsAfter alwaysStartsFormula := rfl
+example : underOthers [startsOnce] alwaysStartsFormula = alwaysStartsFormula := by decide +kernel
+
+/-! ## Axioms -/
+
+/--
+info: 'Tamalean.Core.Refutation.Induction.holdsNonRedundant_of_stepCases' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in
+#print axioms holdsNonRedundant_of_stepCases
+
+/--
+info: 'Tamalean.Core.Refutation.Induction.holds_of_stepCases' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms holds_of_stepCases
+
+end Tamalean.Test.Search.InductionStep
