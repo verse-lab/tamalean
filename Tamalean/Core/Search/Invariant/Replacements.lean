@@ -14,7 +14,7 @@ import Tamalean.Core.Normalized.ConstraintNormalSound
 /-!
 # The reductions of an equational theory that replace a constraint
 
-Three reductions of an equational theory drop a constraint of their context and put in front what
+Four reductions of an equational theory drop a constraint of their context and put in front what
 implies it (`Replaced`, `ReplaceFits`):
 
 * `solveFor l r x t` replaces the equation `l = r` of a group by the definition `?x = t`, which
@@ -24,7 +24,10 @@ implies it (`Replaced`, `ReplaceFits`):
   (`defVariants_replaced`);
 * `sortVariants c` replaces the sort condition `c` on a term by the case of a variant of the
   application the term resolves to, with the condition on the variant's result
-  (`sortVariants_replaced`).
+  (`sortVariants_replaced`);
+* `nameTerm c` replaces the sort condition `c` on a group term by the same condition on a new
+  metavariable `?k`, with the equation of the term with `?k`, which give `?k` the term's normal
+  form (`nameTerm_replaced`).
 
 A variant's case implies what it replaces where the table says what the application is
 (`TableLaws.sound`): its equations of the arguments and its side equations give the application
@@ -32,11 +35,12 @@ the normal form of the variant's result (`variant_result`), which the case equat
 replaced definition's metavariable, or gives the replaced sort.  Its patterns pass the shape tests
 of the scope where the table's do (`TableLaws.shaped`) and the context's do.
 
-With them, every case of every reduction but the moves of a group outside the framework, which
-have none (`NoTheoryCases`), is pieces in front of its context, a rewrite of it or a replacement
-of some of its constraints (`checkReductionFrom_decomposition`), and an invariant that
-every piece, the substitution and the replacements keep holds of every context the checker reaches
-from a seed it holds of (`Reached.holds`).
+With them, every case of every reduction is pieces in front of its context, a rewrite of it or a
+replacement of some of its constraints (`checkReductionFrom_decomposition`), the moves of a group
+included (the split of two atoms of a group equation is pieces, `splitGroupAtoms_decomposition`),
+and an invariant that every piece, the substitution and the replacements keep holds of every
+context the checker reaches from a seed it holds of (`Reached.holds`), where constraints are
+written as they are (`NoTheoryCases`).
 -/
 
 public section
@@ -324,7 +328,7 @@ theorem ReplaceFits.map_toNormal {registry : GRuleRegistry Sig} {ctx X : Ctx Sig
           (hall _ (List.mem_append_left _ (List.mem_map_of_mem hd)))
       · exact hall d (List.mem_append_right _ hd) }
 
-/-! ## The three replacements -/
+/-! ## The four replacements -/
 
 /-- The equations of a context that a realization of it realizes hold modulo the theory. -/
 theorem eqs_of_holds {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
@@ -602,11 +606,78 @@ theorem sortVariants_replaced (registry : GRuleRegistry Sig) (hT : TableLaws reg
         (List.mem_singleton_self _)))
       exact (sortOn_evalT registry.theory cond (hvar.symm.trans hres)).mp hlast }
 
+/-- **`nameTerm` replaces a sort condition on a group term by the same condition on a new
+metavariable, with the equation of the term with it**: every solution of that equation gives the
+metavariable the normal form of the term, so the condition on it says what the dropped one says
+(`sortOn_evalT`).  The case keeps every other constraint of the context, and what it adds passes
+the shape tests where the context does: the term is the dropped condition's, and the other side a
+metavariable. -/
+theorem nameTerm_replaced (registry : GRuleRegistry Sig) {next : Supply} {ctx : Ctx Sig}
+    {cond : GTermCondition Sig.toGTermSignature} {cases : List (Supply × Ctx Sig)}
+    (h : checkNameTermReduction registry next ctx cond = some cases) :
+    ∀ c ∈ cases, Replaced registry ctx c.2 := by
+  simp only [checkNameTermReduction] at h
+  split_ifs at h with hmem
+  simp only [Option.some.injEq] at h
+  subst h
+  simp only [Bool.and_eq_true] at hmem
+  have hcond : Constraint.termCondition cond ∈ ctx := List.contains_iff_mem.mp hmem.1
+  intro c hc
+  rw [List.mem_singleton.mp hc]
+  refine ⟨[Constraint.termCondition (sortOn cond (.metaVar ⟨next.term⟩)),
+      Constraint.eqTerm (condPattern cond) (.metaVar ⟨next.term⟩)].map
+      (Constraint.toNormal registry.theory),
+    fun d => !(d == Constraint.termCondition cond), rfl, ReplaceFits.map_toNormal ?_⟩
+  have hkeep : ∀ d, (!(d == Constraint.termCondition cond)) = false →
+      d = Constraint.termCondition cond := by simp
+  -- the case keeps every equation of the context, and adds the one of the term with `?k`
+  have heqk : ∀ a b, Constraint.formula (.atom true (.mEq a b)) ∈ ctx →
+      Constraint.formula (.atom true (.mEq a b)) ∈
+        ctx.filter (fun d => !(d == Constraint.termCondition cond)) :=
+    fun a b hab => List.mem_filter.mpr ⟨hab, by simp⟩
+  have hnew : Constraint.formula (.atom true (.mEq (condPattern cond) (.metaVar ⟨next.term⟩))) ∈
+      [Constraint.termCondition (sortOn cond (.metaVar ⟨next.term⟩)),
+        Constraint.eqTerm (condPattern cond) (.metaVar ⟨next.term⟩)] ++
+        ctx.filter (fun d => !(d == Constraint.termCondition cond)) :=
+    List.mem_append_left _ (List.mem_cons_of_mem _ List.mem_cons_self)
+  exact {
+    dropped := fun d _ hk => by rw [hkeep d hk]; exact .inr rfl
+    added := fun d hd => by
+      simp only [List.mem_cons, List.not_mem_nil, or_false] at hd
+      rcases hd with rfl | rfl
+      · exact .inr (.inl rfl)
+      · exact .inl rfl
+    shape := fun hsh d hd => by
+      have hq : (condPattern cond).passes ShapeTest.scope = true := by
+        have := hsh _ hcond
+        cases cond <;> exact this
+      simp only [List.mem_cons, List.not_mem_nil, or_false] at hd
+      rcases hd with rfl | rfl
+      · cases cond <;> rfl
+      · rw [Constraint.passes_eqTerm, hq]
+        rfl
+    solves := fun θ hθ a b hab => hθ a b (List.mem_append_right _ (heqk a b hab))
+    sortsKept := fun d _ hk => by
+      have hd := hkeep _ hk
+      simp only [Constraint.termCondition.injEq] at hd
+      subst hd
+      exact ⟨_, List.mem_append_left _ List.mem_cons_self, fun θ hθ => hθ _ _ hnew⟩
+    normal := fun _ d hd hn => by
+      simp only [List.mem_cons, List.not_mem_nil, or_false] at hd
+      rcases hd with rfl | rfl <;> cases hn
+    realizes := fun hall d _ hk => by
+      rw [hkeep d hk]
+      have hk' := (eqTerm_holds_iff registry _ _ _ _ _).mp (hall _ hnew)
+      exact (sortOn_evalT registry.theory cond hk'.symm).mp
+        (hall _ (List.mem_append_left _ List.mem_cons_self)) }
+
 /-! ## Every reduction -/
 
 /-- **Every case of a reduction is pieces in front of the context, a rewrite of it, or a
-replacement of some of its constraints**, where the moves of a group outside the framework have
-no case (`NoTheoryCases`) and the tables of variants have their laws (`TableLaws`). -/
+replacement of some of its constraints**, where constraints are written as they are
+(`NoTheoryCases`) and the tables of variants have their laws (`TableLaws`).  The moves of a group
+are among them: the split of two atoms of a group equation is pieces, the naming of a sorted group
+term and the solution of a group equation are replacements. -/
 theorem checkReductionFrom_decomposition (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (hn : NoTheoryCases registry) (ht : TableLaws registry)
     {sources : List (GraphSource Sig)} {next : Supply} {ctx : Ctx Sig} {r : Reduction Sig}
@@ -631,12 +702,10 @@ theorem checkReductionFrom_decomposition (registry : GRuleRegistry Sig) [Registr
       exact d (variants_decomposition registry hr h')
   | splitGroupAtoms l r u v =>
       have h' : checkSplitGroupAtomsReduction registry next ctx l r u v = some cases := h
-      rw [hn.splitGroupAtoms] at h'
-      cases h'
+      exact d (splitGroupAtoms_decomposition registry h')
   | nameTerm c =>
       have h' : checkNameTermReduction registry next ctx c = some cases := h
-      rw [hn.nameTerm] at h'
-      cases h'
+      exact fun c' hc => .inr (.inr (nameTerm_replaced registry h' c' hc))
   | kuImplicit _ _ | kuUnique _ _ _ | kdUnique _ _ _ | kdBeforeKu _ _ _
   | constructionNormal _ => cases h
   | freshUnique n => exact d (freshUnique_decomposition registry h)
@@ -720,9 +789,9 @@ theorem checkReductionFromG_holds (registry : GRuleRegistry Sig) [RegistryEviden
     hp
 
 /-- **An invariant that every piece, the substitution and the replacements keep holds of every
-context the checker reaches from a seed it holds of**, where the moves of a group outside the
-framework have no case (`NoTheoryCases`), the tables of variants have their laws (`TableLaws`),
-and the data's graph sources are action sources. -/
+context the checker reaches from a seed it holds of**, where constraints are written as they are
+(`NoTheoryCases`), the tables of variants have their laws (`TableLaws`), and the data's graph
+sources are action sources. -/
 theorem Reached.holds {registry : GRuleRegistry Sig} [RegistryEvidence registry]
     {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig}
     (hn : NoTheoryCases registry) (ht : TableLaws registry)

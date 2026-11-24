@@ -1302,11 +1302,55 @@ theorem NormalFrom.passes (hctx : Passes P ctx) (hdata : DataPass P)
           (Variant.mem_patterns_of_normal hp))
   | construction _ h => exact constructionNormalAt?_passes hctx h
 
+/-- **An atom of a pattern in a group passes every test the pattern passes**: it is a subterm of
+the pattern (`SymbolGroup.atomsP`). -/
+theorem atomsP_passes (G : SymbolGroup Sig.toGTermSignature) :
+    ∀ p : Sig.GTermPattern, p.passes P = true → ∀ q ∈ G.atomsP p, q.passes P = true := by
+  intro p
+  induction p using GTermPattern.inductionOn with
+  | func f args ih =>
+      intro hp q hq
+      match args, ih, hp, hq with
+      | [a, b], ih, hp, hq =>
+          by_cases hf : f = G.op
+          · subst hf
+            simp only [SymbolGroup.atomsP, ↓reduceIte, List.mem_append] at hq
+            rcases hq with hq | hq
+            · exact ih a (by simp) (GTermPattern.args_passes hp a (by simp)) q hq
+            · exact ih b (by simp) (GTermPattern.args_passes hp b (by simp)) q hq
+          · simp only [SymbolGroup.atomsP, hf, ↓reduceIte, List.mem_singleton] at hq
+            rw [hq]
+            exact hp
+      | [a], ih, hp, hq =>
+          by_cases hi : G.inv = some f
+          · simp only [SymbolGroup.atomsP, hi, ↓reduceIte] at hq
+            exact ih a (by simp) (GTermPattern.args_passes hp a (by simp)) q hq
+          · simp only [SymbolGroup.atomsP, hi, ↓reduceIte, List.mem_singleton] at hq
+            rw [hq]
+            exact hp
+      | [], _, hp, hq =>
+          by_cases hu : f = G.unit
+          · subst hu
+            simp [SymbolGroup.atomsP] at hq
+          · simp only [SymbolGroup.atomsP, hu, ↓reduceIte, List.mem_singleton] at hq
+            rw [hq]
+            exact hp
+      | _ :: _ :: _ :: _, _, hp, hq =>
+          simp only [SymbolGroup.atomsP, List.mem_singleton] at hq
+          rw [hq]
+          exact hp
+  | metaVar _ | fresh _ | const _ =>
+      intro hp q hq
+      simp only [SymbolGroup.atomsP, List.mem_singleton] at hq
+      rw [hq]
+      exact hp
+
 omit [RegistryEvidence registry] in
 /-- **Equations whose pairs come from the context pass the test**: arguments of the two sides of
 an equation, of two actions, of two normal-form conditions, parameters of two nodes, parts of the
-two ends of a chain, after the definitions too, and the equations of a variant's case, where the
-split's data and the tables pass it. -/
+two ends of a chain, after the definitions too, the equations of a variant's case, where the
+split's data and the tables pass it, and two atoms of an equation in a group, or their
+arguments. -/
 theorem EqsFrom.passes (hdata : DataPass P) (hctx : Passes P ctx) (htab : TablesPass P registry)
     {b : Bool} {E : List (Sig.GTermPattern × Sig.GTermPattern)} (h : EqsFrom registry ctx b E) :
     ∀ e ∈ E, e.1.passes P = true ∧ e.2.passes P = true := by
@@ -1379,6 +1423,24 @@ theorem EqsFrom.passes (hdata : DataPass P) (hctx : Passes P ctx) (htab : Tables
       exact ⟨GTermPattern.passes_subst (variantSubst_passes hargs) _
         (htab _ (List.mem_of_find?_eq_some hsplit.2.2.2) _ hc _ (Variant.result_mem_patterns _)),
         hr⟩
+  | @groupAtoms l r _ _ _ _ hm hat hE =>
+      have hb := eqTerm_passes hctx hm
+      obtain ⟨G, -, hG⟩ := List.any_eq_true.mp hat
+      simp only [Bool.and_eq_true, List.contains_iff_mem, List.mem_append] at hG
+      have hatom : ∀ w, w ∈ G.atomsP (afterDefs registry.theory ctx l) ∨
+          w ∈ G.atomsP (afterDefs registry.theory ctx r) → w.passes P = true := by
+        rintro w (hw | hw)
+        · exact atomsP_passes G _ (hctx.afterDefs registry.theory hb.1) w hw
+        · exact atomsP_passes G _ (hctx.afterDefs registry.theory hb.2) w hw
+      have hu := hatom _ hG.1
+      have hv := hatom _ hG.2
+      rcases hE with rfl | ⟨f, as, bs, rfl, rfl, rfl⟩
+      · intro e he
+        rw [List.mem_singleton.mp he]
+        exact ⟨hu, hv⟩
+      · intro e he
+        exact ⟨GTermPattern.args_passes hu _ (List.of_mem_zip he).1,
+          GTermPattern.args_passes hv _ (List.of_mem_zip he).2⟩
 
 omit [RegistryEvidence registry] in
 /-- **The unification a step of a rule that passes the test makes with its goal finds patterns
