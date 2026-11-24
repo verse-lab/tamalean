@@ -331,17 +331,16 @@ example : criteria.patterns.map (·.name) = ["kuOffLayer", "kdUnadmittedRule",
     "kdUnadmittedPremise", "kdTwice", "kuCancels", "illegalCoerce", "kdSecondArgument",
     "kdFresh"] := rfl
 
-/-- The traces they keep: those of the built-in criteria
-(`Builtin.nonRedundant_iff_deductionOrderFresh_empty`), without a coerced pair, without a step
-that concludes `KD` of a term without a fresh name, with the merges, and with deconstruction
-before construction. -/
+/-- The traces they keep (`Builtin.nonRedundant_iff_deductionOrderFresh_empty`): without a coerced
+pair, with the merges, with deconstruction before construction, and without a step that
+concludes `KD` of a term without a fresh name. -/
 example (dt : GDetailedTrace S) :
     criteria.NonRedundant dt ↔
-      pairingCriterion registry [registryPairingHead] dt ∧ freshNamesCriterion dt ∧
-        MergedBy GFact.isKU dt ∧ MergedBy GFact.isKD dt ∧
-        DeconstructionFirst (transparentTerm registry [registryPairingHead]) dt :=
-  (Builtin.nonRedundant_iff_deductionOrderFresh_empty (fresh := registryFreshNames)
-    (order := registryDeconstructionFirst) (fun _ => rfl) rfl).trans Builtin.nonRedundant_iff_order
+      pairingCriterion registry [registryPairingHead] dt ∧ MergedBy GFact.isKU dt ∧
+        MergedBy GFact.isKD dt ∧
+        DeconstructionFirst (transparentTerm registry [registryPairingHead]) dt ∧
+        freshNamesCriterion dt :=
+  Builtin.nonRedundant_iff_deductionOrderFresh_empty (fun _ => rfl) rfl
 
 /-- MinimalPSK passes them too. -/
 example : (HasRedundancyCriteria.criteria (registry := MinimalPSK.registry)).patterns.map

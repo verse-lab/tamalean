@@ -70,12 +70,11 @@ example : DeconstructionFirst.okB GrPair.registry = true := GrPair.registryDecon
 deconstruction before construction, as those of the model without its ground equation. -/
 example (dt : GDetailedTrace GrPair.protocolSig) :
     (HasRedundancyCriteria.criteria (registry := GrPair.registry)).NonRedundant dt ↔
-      pairingCriterion GrPair.registry [GrPair.registryPairingHead] dt ∧ freshNamesCriterion dt ∧
-        MergedBy GFact.isKU dt ∧ MergedBy GFact.isKD dt ∧
-        DeconstructionFirst (transparentTerm GrPair.registry [GrPair.registryPairingHead]) dt :=
-  (Builtin.nonRedundant_iff_deductionOrderFresh_empty (fresh := GrPair.registryFreshNames)
-    (order := GrPair.registryDeconstructionFirst) (fun _ => rfl) rfl).trans
-    Builtin.nonRedundant_iff_order
+      pairingCriterion GrPair.registry [GrPair.registryPairingHead] dt ∧ MergedBy GFact.isKU dt ∧
+        MergedBy GFact.isKD dt ∧
+        DeconstructionFirst (transparentTerm GrPair.registry [GrPair.registryPairingHead]) dt ∧
+        freshNamesCriterion dt :=
+  Builtin.nonRedundant_iff_deductionOrderFresh_empty (fun _ => rfl) rfl
 
 example : (HasRedundancyCriteria.criteria (registry := GrPair.registry)).patterns.map (·.name) =
     ["kuOffLayer", "kdUnadmittedRule", "kdUnadmittedPremise", "kdTwice", "kuCancels",

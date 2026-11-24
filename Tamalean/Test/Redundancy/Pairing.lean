@@ -334,17 +334,16 @@ example : criteria.patterns.map (·.name) = ["kuOffLayer", "kdUnadmittedRule",
     "kdUnadmittedPremise", "kdTwice", "kuCancels", "illegalCoerce", "kdSecondArgument",
     "kdFresh"] := rfl
 
-/-- The traces they keep: those of the built-in criteria
-(`Builtin.nonRedundant_iff_deductionOrderFresh_empty`), without a coerced pair, without a
-deconstructed message without a fresh name, with the merges (`Merges`), and with deconstruction
-before construction (`DeconstructionFirst`). -/
+/-- The traces they keep (`Builtin.nonRedundant_iff_deductionOrderFresh_empty`): without a coerced
+pair, with the merges (`Merges`), with deconstruction before construction
+(`DeconstructionFirst`), and without a deconstructed message without a fresh name. -/
 example (dt : GDetailedTrace S) :
     criteria.NonRedundant dt ↔
-      ((((True ∧ StepLocal (NoTransparentCoerce registry [registryPairingHead]) dt) ∧
-        freshNamesCriterion dt) ∧ MergedBy GFact.isKU dt) ∧ MergedBy GFact.isKD dt) ∧
-        DeconstructionFirst (transparentTerm registry [registryPairingHead]) dt :=
-  Builtin.nonRedundant_iff_deductionOrderFresh_empty (fresh := registryFreshNames)
-    (order := registryDeconstructionFirst) (fun _ => rfl) rfl
+      StepLocal (NoTransparentCoerce registry [registryPairingHead]) dt ∧
+        MergedBy GFact.isKU dt ∧ MergedBy GFact.isKD dt ∧
+        DeconstructionFirst (transparentTerm registry [registryPairingHead]) dt ∧
+        freshNamesCriterion dt :=
+  Builtin.nonRedundant_iff_deductionOrderFresh_empty (fun _ => rfl) rfl
 
 /-! ## Which models split eagerly -/
 

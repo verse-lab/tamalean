@@ -297,22 +297,24 @@ def noIEquality (registry : GRuleRegistry Sig) (Pre : GDetailedTrace Sig → Pro
 
 end Criterion
 
-/-- MinimalPSK's criteria keep the traces of the built-in ones (pairing, fresh names, the merges
-and deconstruction before construction), as a model without theory symbols
-(`Builtin.nonRedundant_iff_deductionOrderFresh_empty`). -/
-theorem declared_iff (dt : GDetailedTrace protocolSig) :
-    (HasRedundancyCriteria.criteria (registry := registry)).NonRedundant dt ↔
-      (Builtin.criteria registry [registryPairingHead] (some registryFreshNames)
-        (some registryDeconstructionFirst)).NonRedundant dt :=
-  Builtin.nonRedundant_iff_deductionOrderFresh_empty (fun _ => rfl) rfl
+/-- MinimalPSK's criteria survive dropping steps: as a model without theory symbols, they keep
+the traces with pairing, the merges, deconstruction before construction and fresh names
+(`Builtin.nonRedundant_iff_deductionOrderFresh_empty`), each a condition on single steps or on
+ordered pairs of steps. -/
+theorem declared_sublist {dt dt' : GDetailedTrace protocolSig} (hs : dt'.Sublist dt)
+    (h : (HasRedundancyCriteria.criteria (registry := registry)).NonRedundant dt) :
+    (HasRedundancyCriteria.criteria (registry := registry)).NonRedundant dt' := by
+  obtain ⟨hp, hku, hkd, hdf, hf⟩ :=
+    (Builtin.nonRedundant_iff_deductionOrderFresh_empty (fun _ => rfl) rfl).mp h
+  exact (Builtin.nonRedundant_iff_deductionOrderFresh_empty (fun _ => rfl) rfl).mpr
+    ⟨StepLocal.sublist hp hs, MergedBy.sublist hku hs, MergedBy.sublist hkd hs,
+      PairwiseOrdered.sublist hdf hs, StepLocal.sublist hf hs⟩
 
 /-- MinimalPSK's criteria with the template: those the model declares, then no equality checks,
-on top of them.  They survive dropping steps, as the built-in criteria do
-(`Builtin.nonRedundant_sublist`). -/
+on top of them (`declared_sublist`). -/
 def criteria : RedundancyCriteria registry :=
   (HasRedundancyCriteria.criteria (registry := registry)).extend
-    (noIEquality registry _ fun _ _ hs h =>
-      (declared_iff _).mpr (Builtin.nonRedundant_sublist hs ((declared_iff _).mp h)))
+    (noIEquality registry _ fun _ _ hs h => declared_sublist hs h)
 
 /-- The traces they keep: those the built-in criteria keep, without an equality check. -/
 example (dt : GDetailedTrace protocolSig) :

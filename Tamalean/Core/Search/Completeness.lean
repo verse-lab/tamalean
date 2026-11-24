@@ -5906,7 +5906,9 @@ theorem certify_proves_lemma {registry : GRuleRegistry Sig} [ModuloTheory regist
   -- the bundle keeps the traces the built-in criteria keep
   have hNR : (Builtin.criteria registry heads (some f) (some o)).NonRedundant =
       (Builtin.deductionOrderFreshCriteria registry heads R F).NonRedundant :=
-    funext fun _ => propext (Builtin.nonRedundant_iff_deductionOrderFresh_empty hT hs).symm
+    funext fun _ => propext <| by
+      rw [Builtin.nonRedundant_iff_order, Builtin.nonRedundant_iff_deductionOrderFresh_empty hT hs]
+      tauto
   -- each graph source is certified: an entry of the scope's table by its plan check, with the
   -- criteria's own data, and every other source by its own certificate
   have hsrc : ∀ g ∈ SourceEntry.graphSources table,
