@@ -4818,12 +4818,16 @@ more) is a formula of the step case; any other is also part of the hypothesis, a
 Tamarin conjoins it to the counterexample. Also:
 
 - the induction asks of a lemma what its proof needs (`Induction.casesReady`): the
-  lemma and its restrictions are closed; each conjunct has an action among the
-  conjuncts of its antecedent, so that the lemma holds on the empty trace, where
-  Tamarin evaluates the lemma on the empty trace instead; and every existential
-  time point of a hypothesis is guarded by an action at it, so that a witness on
-  the prefix is one of its positions. A lemma that fails one, and criteria
-  without `RedundancyCriteria.PrefixClosed`, are refused with the reason;
+  lemma and its restrictions are closed; each conjunct, under the restrictions
+  that may fail on a prefix, holds on the empty trace, Tamarin's base case
+  (`holdsOnEmpty`, a sufficient check: an action is false there and a negated
+  one true, an ordering or an equation counts only where it holds at every
+  valuation; a lemma each of whose universal blocks has an action in its guard
+  passes); and every existential time point of a hypothesis is guarded by
+  an action or an equality, so that a witness on the prefix is one of its
+  positions, which a lemma and restrictions Tamarin takes as guarded meet. A
+  lemma that fails one, and criteria without `RedundancyCriteria.PrefixClosed`,
+  are refused with the reason;
 - two nodes at `#t` and at `L` are known to be different positions only where
   they are of different rules (Tamarin also compares their instances);
 - the search marks the hypotheses (`CriteriaData.hypotheses`), and a heuristic sees

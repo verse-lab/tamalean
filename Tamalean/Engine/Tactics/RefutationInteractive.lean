@@ -2775,8 +2775,9 @@ structure StepCasesInput where
   conjuncts : Nat
 
 /-- **Why the induction does not take the lemma `φ` under the restrictions `Rs`**
-(`Induction.casesReady` is false): a formula is not closed, a conjunct has no action in its
-antecedent, or a hypothesis has an existential time point that no action at it guards. -/
+(`Induction.casesReady` is false): a formula is not closed, a conjunct is not seen to hold on the
+empty trace (the base case), or a hypothesis has an existential time point that no action at it
+guards. -/
 private def notCasesReady (sig Rs φ : Expr) : MetaM String := do
   let isTrue := fun (e : Expr) => do return (← kernelWhnf e).isConstOf ``Bool.true
   let closed := fun (ψ : Expr) => do
@@ -2789,10 +2790,12 @@ private def notCasesReady (sig Rs φ : Expr) : MetaM String := do
   let which := fun (k : Nat) =>
     if ψs.size == 1 then "the lemma" else s!"its conjunct {k + 1} (of {ψs.size})"
   for ψ in ψs, k in [0:ψs.size] do
-    unless ← isTrue (mkApp2 (mkConst ``Induction.hasObservation) sig ψ) do
-      return s!"{which k} has no action among the conjuncts of its antecedent, after its \
-        universal prefix: such an action makes the lemma hold on the empty trace, where the \
-        induction starts"
+    let base ← mkAppM ``TraceFormula.toNNF
+      #[mkConst ``Bool.true, ← mkAppM ``Induction.underOthers #[Rs, ψ]]
+    unless ← isTrue (mkApp2 (mkConst ``Induction.holdsOnEmpty) sig base) do
+      return s!"{which k} is not seen to hold on the empty trace, where the induction starts: \
+        the base case reads an action there as false and a negated one as true, and an ordering \
+        or an equation only where it holds at every valuation"
   -- the hypothesis of `χ` in the step case of `ψ`, before its relativization, under the
   -- restrictions `Rs'` that are not safe among `Rs`
   let guarded := fun (Rs' ψ χ : Expr) => do
@@ -3225,7 +3228,7 @@ over every trace, over non-redundant traces, under restrictions or against the f
 entered as `certify` enters it, then by its step cases; a restriction that may fail on a prefix of
 a trace it holds on is part of the hypotheses, as Tamarin conjoins it to the counterexample.  A
 goal the induction does not take (an exists-trace lemma, the negation of a lemma, a conjunct
-with no action in its antecedent, a hypothesis with an existential time point no action at it
+not seen to hold on the empty trace, a hypothesis with an existential time point no action at it
 guards, criteria not known to keep prefixes) is refused with the reason (`LIMITATIONS.md` §9). -/
 syntax (name := certifyStx)
   "certify" (&" by_induction")? (ppSpace num)? (" using " term)? (" with " term)?

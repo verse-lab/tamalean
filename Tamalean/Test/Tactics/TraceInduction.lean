@@ -157,21 +157,19 @@ error: certify by_induction: the induction proves an all-traces lemma, and this 
 example : ¬ ModuloTheory.Holds registry.withDestructorConstructions alwaysStartsFormula := by
   certify by_induction
 
-/--
-error: certify by_induction: its conjunct 2 (of 2) has no action among the conjuncts of its antecedent, after its universal prefix: such an action makes the lemma hold on the empty trace, where the induction starts
--/
-#guard_msgs in
+-- a conjunct without an action that holds on the empty trace: the base case takes it
 example : ModuloTheory.Holds registry.withDestructorConstructions
     (.and alwaysStartsFormula .tt) := by
   certify by_induction
 
+-- a lemma that fails on the empty trace, where the induction starts
 /--
-error: certify by_induction: the lemma has no action among the conjuncts of its antecedent, after its universal prefix: such an action makes the lemma hold on the empty trace, where the induction starts
+error: certify by_induction: the lemma is not seen to hold on the empty trace, where the induction starts: the base case reads an action there as false and a negated one as true, and an ordering or an equation only where it holds at every valuation
 -/
 #guard_msgs in
 example : ModuloTheory.Holds registry.withDestructorConstructions
-    (.allM .msg ⟨0⟩
-      (.imp (.exT ⟨0⟩ (.action (.ProtoAction .Loop [.metaVar ⟨0⟩]) ⟨0⟩)) .tt)) := by
+    (.allM .msg ⟨0⟩ (.imp (.mEq (.metaVar ⟨0⟩) (.metaVar ⟨0⟩))
+      (.exT ⟨1⟩ (.action (.ProtoAction .Start [.metaVar ⟨0⟩]) ⟨1⟩)))) := by
   certify by_induction
 
 -- an existential time point no action guards: on the trace before the last position, a witness
