@@ -77,21 +77,24 @@ def normAccepts (q t : Sig.GTermPattern) : Bool :=
   q.passes (ShapeTest.noDestructor.inf ShapeTest.wellFormed) && q.metas.all t.metas.contains
     && q.leaves.all t.leaves.contains
 
-/-- The open normal form of `t` where it is taken for it (`normAccepts`), else `d`.  The normal
-form is computed once. -/
-def normOr (T : GTheory Sig) (t d : Sig.GTermPattern) : Sig.GTermPattern :=
+/-- The open normal form of an atom `t` where it is taken for it (`normAccepts`), else `t`. -/
+def normAtom (T : GTheory Sig) (t : Sig.GTermPattern) : Sig.GTermPattern :=
   let q := Search.normPat T t
-  if normAccepts q t then q else d
+  if normAccepts q t then q else t
 
 mutual
 /-- **A term read in normal form where the reading takes it**: its open normal form
 (`Search.normPat`) where that is taken for it (`normAccepts`), else, at an application, the
-application of its head to its arguments read so in turn, and an atom as it stands. -/
+application of its head to its arguments read so in turn, and an atom as it stands.  The normal
+form is computed once, and the arguments are read only where it is not taken: the branch is
+written out, since an argument of a function is computed before the call. -/
 def normBelow (T : GTheory Sig) : Sig.GTermPattern → Sig.GTermPattern
-  | .func f args => normOr T (.func f args) (.func f (normBelowList T args))
-  | .metaVar m => normOr T (.metaVar m) (.metaVar m)
-  | .fresh n => normOr T (.fresh n) (.fresh n)
-  | .const c => normOr T (.const c) (.const c)
+  | .func f args =>
+      let q := Search.normPat T (.func f args)
+      if normAccepts q (.func f args) then q else .func f (normBelowList T args)
+  | .metaVar m => normAtom T (.metaVar m)
+  | .fresh n => normAtom T (.fresh n)
+  | .const c => normAtom T (.const c)
 
 /-- `normBelow` of every term of the list. -/
 def normBelowList (T : GTheory Sig) : List Sig.GTermPattern → List Sig.GTermPattern
