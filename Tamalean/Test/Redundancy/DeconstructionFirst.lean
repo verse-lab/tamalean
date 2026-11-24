@@ -351,11 +351,11 @@ example : DeconstructionFirst.okB registry = true := registryDeconstructionFirst
 deconstruction before construction (`Builtin.nonRedundant_iff_deductionOrderFresh_empty`). -/
 example (dt : GDetailedTrace S) :
     criteria.NonRedundant dt ↔
-      pairingCriterion registry [registryPairingHead] dt ∧ freshNamesCriterion dt ∧
-        MergedBy GFact.isKU dt ∧ MergedBy GFact.isKD dt ∧
-        DeconstructionFirst (transparentTerm registry [registryPairingHead]) dt :=
-  (Builtin.nonRedundant_iff_deductionOrderFresh_empty (fresh := registryFreshNames)
-    (order := registryDeconstructionFirst) (fun _ => rfl) rfl).trans Builtin.nonRedundant_iff_order
+      pairingCriterion registry [registryPairingHead] dt ∧ MergedBy GFact.isKU dt ∧
+        MergedBy GFact.isKD dt ∧
+        DeconstructionFirst (transparentTerm registry [registryPairingHead]) dt ∧
+        freshNamesCriterion dt :=
+  Builtin.nonRedundant_iff_deductionOrderFresh_empty (fun _ => rfl) rfl
 
 /-- The checker's evidence enables the ordering. -/
 example : ReductionEvidence.kdBeforeKu (R := criteria) = true := by decide
@@ -424,6 +424,16 @@ theorem eliminate_dt : registry.ValidTrace (builtin.eliminate dt) ∧
     builtin.NonRedundant (builtin.eliminate dt) :=
   let ⟨hv, hn, _⟩ := builtin.eliminate_spec dt dt_valid
   ⟨hv, hn⟩
+
+/-- **The model's own criteria, the bundle, do the same with their elimination**: the result
+replays, has the same labels once `KU` actions and silent steps are dropped, and meets the
+criterion. -/
+example : (registry.replayFrom initialState (criteria.eliminate dt)).isSome = true := by decide
+
+example : (criteria.eliminate dt).kuFreeLabels = dt.kuFreeLabels := by decide
+
+example : DeconstructionFirst (transparentTerm registry [registryPairingHead])
+    (criteria.eliminate dt) := by decide
 
 /-! ## The ordering in the checker -/
 
@@ -719,6 +729,17 @@ example : (builtin.eliminate dt).kuFreeLabels = dt.kuFreeLabels := by decide
 
 example : DeconstructionFirst (transparentTerm registry [registryPairingHead])
     (builtin.eliminate dt) := by decide
+
+/-- The model's own criteria, the bundle, with their elimination: the result replays, keeps the
+labels, and meets the criterion. -/
+abbrev criteria : RedundancyCriteria registry := HasRedundancyCriteria.criteria
+
+example : (registry.replayFrom initialState (criteria.eliminate dt)).isSome = true := by decide
+
+example : (criteria.eliminate dt).kuFreeLabels = dt.kuFreeLabels := by decide
+
+example : DeconstructionFirst (transparentTerm registry [registryPairingHead])
+    (criteria.eliminate dt) := by decide
 
 end Deep
 
