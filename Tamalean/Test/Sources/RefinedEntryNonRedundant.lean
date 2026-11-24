@@ -36,7 +36,10 @@ gives no verdict in 30 minutes.  With the refined entries `certify` finds a plan
 150 leaves, 117 of them closed by the closer for a fresh name taken twice, in about 4 s and 161,000
 heartbeats, under the default `maxHeartbeats` of 200,000.  The kernel checks that plan in pieces
 of at most 200 nodes (`tamalean.kernelPieceNodes`), each in a declaration of its own: in one
-declaration the Lean process peaked at 6.8 GB.  It is stated at the end of this file.
+declaration the Lean process peaked at 6.8 GB.  It is stated at the end of this file, with
+`Elab.async false`: the kernel then checks the piece's theorem on the tactic's thread, and its
+heartbeats are not charged to the goal's (`Leaf.mkAuxTheoremOwnBudget`); when they were, the
+command stopped at the default `maxHeartbeats`.
 -/
 
 @[expose] public section
@@ -189,6 +192,7 @@ instance : CertifiedGraphSourcesOn registry criteria.NonRedundant
 
 /-! ## `nonce_secrecy` -/
 
+set_option Elab.async false in
 set_option tamalean.certifyStats true in
 /--
 info: certify: the kernel checks the plan of 396 nodes in 2 pieces: 197 nodes in the goal's declaration, [200] in auxiliary theorems
@@ -199,7 +203,7 @@ info: certify: census: substitute 68, solveAction 40, nodeEq 39, freshUnique 38,
 -/
 #guard_msgs in
 /-- **NSLPK3's `nonce_secrecy`** (Tamarin: 54 steps), by `certify` over the refined entries, under
-the default `maxHeartbeats`; the kernel checks its plan in pieces. -/
+the default `maxHeartbeats` and with `Elab.async false`; the kernel checks its plan in pieces. -/
 theorem nonce_secrecy : Lemmas.nonce_secrecy := by
   certify
 

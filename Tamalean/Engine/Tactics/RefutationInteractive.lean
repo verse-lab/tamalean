@@ -164,9 +164,11 @@ with the plan.  A plan of more nodes than this is cut into pieces of at most thi
 it can be (`pieceCuts`): each piece is checked in an auxiliary theorem of its own, and the plan
 above it closes the context the piece starts from by that theorem (`checkLeafPlanPiece_sound`),
 so what the kernel keeps for each declaration's check grows with that declaration's piece only.
-A plan of at most this many nodes is checked whole, in the declaration of the goal, as it is with
-`0`, and so is a plan whose pieces' contexts the search cannot compute
-(trace class `tamalean.kernelPieces`). -/
+The kernel checks each piece within `maxHeartbeats` counted from the start of that check, and
+that check is not charged to the goal's heartbeats, with `Elab.async` or without it
+(`Leaf.mkAuxTheoremOwnBudget`).  A plan of at most this many nodes is checked whole, in the
+declaration of the goal, as it is with `0`, and so is a plan whose pieces' contexts the search
+cannot compute (trace class `tamalean.kernelPieces`). -/
 register_option tamalean.kernelPieceNodes : Nat := {
   defValue := 200
   descr := "the kernel checks a plan the tactics close a goal with in pieces of at most this many \
@@ -1299,7 +1301,7 @@ private def pieceTheorem (sig registry : Expr) (A : CheckerArgs) (next ctx plan 
   let inst ← synthInstance (mkApp (mkConst ``Decidable) bounds)
   let hbounds := mkApp3 (mkConst ``of_decide_eq_true) bounds inst (← mkEqRefl (mkConst ``true))
   let value := mkApp4 (mkConst ``And.intro) bounds checks hbounds (← mkEqRefl rhs)
-  mkAuxTheorem (mkAnd bounds checks) value (zetaDelta := true) (kind? := `_kernel_piece)
+  Leaf.mkAuxTheoremOwnBudget (mkAnd bounds checks) value (kind? := `_kernel_piece)
 
 /-- The proof of `CtxRealized registry dt ctx → False` by the plan of `data` whose leaves in
 Lean's context are `obs`, through `checkLeafPlan_sound` (over the traces of

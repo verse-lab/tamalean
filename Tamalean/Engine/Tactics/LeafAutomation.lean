@@ -832,6 +832,22 @@ inductive Outcome where
   failure of `grind`. -/
   | failed (realized : MVarId) (failure : MessageData)
 
+/-- **An auxiliary theorem a tactic adds, whose kernel check is not charged to the goal**: `type`
+proved by `value`, closed over the local context with its let-variables unfolded (`zetaDelta`), as
+`mkAuxTheorem` does.  The kernel checks the theorem when it is added, within `maxHeartbeats`
+counted from the start of that check, as it checks a declaration of its own.  Lean counts
+heartbeats per thread, and with `Elab.async false` the check runs on the tactic's thread, so the
+check's heartbeats would otherwise count against the goal's `maxHeartbeats` too; with the default
+`Elab.async` it runs on a thread of its own, and they do not.  The heartbeat counter is put back
+to where it was before the theorem was added, as Lean does for the work of a constant it realizes
+(`Environment.realizeValue`), so that a proof does not succeed or fail with the elaboration mode. -/
+def mkAuxTheoremOwnBudget (type value : Expr) (kind? : Option Name := none) : MetaM Expr := do
+  let result ← Closure.mkValueTypeClosure type value (zetaDelta := true)
+  let heartbeats ← IO.getNumHeartbeats
+  let name ← try mkAuxLemma (kind? := kind?) result.levelParams.toList result.type result.value
+    finally IO.setNumHeartbeats heartbeats
+  return mkAppN (mkConst name result.levelArgs.toList) result.exprArgs
+
 /-- **Close one leaf** `g : CtxRealized registry dt ctx → False`: clear what a leaf does not use,
 realize it (`realizeLeaf`), and run the closer (`closeRealized`), at the recursion depth
 `leafRecDepth`.  A closed leaf's proof is one auxiliary theorem, which the kernel checks when it
@@ -859,7 +875,7 @@ def closeLeaf (cache : Cache) (g : MVarId) (group : Bool := false) : TacticM Out
     match ← closeRealized realized (← closerAttrs cache group) with
     | .ok _ =>
         let pf ← instantiateMVars m
-        g.assign (← mkAuxTheorem ty pf (zetaDelta := true))
+        g.assign (← mkAuxTheoremOwnBudget ty pf)
         return .closed
     | .error failure =>
         g.assign m
