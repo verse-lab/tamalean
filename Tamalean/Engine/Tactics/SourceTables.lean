@@ -27,8 +27,13 @@ declarations.
   (`protoGoals`, `Theory/Constraint/Solver/Sources.hs`).  Each entry's goal is the rule's node,
   and its plan solves the premise and then the producers' premises (`Search.unfoldPremiseEntry`).
   The table reaches the checker as premise sources (`SourceEntry.graphSourcesWithPremises`).
+* `source_table T for registry with [L₁, …] with_nonredundant [M₁, …]`, without `goals`, computes
+  the whole table with the criteria, each entry refined by the lemmas
+  (`Search.unfoldRefinedTableData`), as Tamarin refines every precomputed source by the model's
+  sources lemmas.
 
-**What runs where.**  The unfolding (`Search.unfoldTableData`, `Search.unfoldGoalsData`) runs
+**What runs where.**  The unfolding (`Search.unfoldTableData`, `Search.unfoldGoalsData`,
+`Search.unfoldRefinedTableData`) runs
 compiled, in the elaborator, with the fuel and the premise depth of the options
 `tamalean.sourceTableFuel` (default `0`, unless the command gives one) and
 `tamalean.sourceTableDepth` (default `4`), and hands over signature-independent data, as the search hands over a plan to `certify`.  The
@@ -66,8 +71,9 @@ keeps depends on the model:
   them: no completeness statement is about it (`ModelScope.scopeCarrierB`), and the entries are
   certified sources, so soundness does not depend on the scope.  Each such entry is marked, in
   its documentation (`T.entry<k>`) and in the measurements;
-* a table of goals asked for keeps every entry, marked so too: an entry refined by lemmas, which
-  has seeds, is outside the scope, as is the goal of a symbol with a table of variants;
+* a table of goals asked for, or refined by lemmas, keeps every entry, marked so too: an entry
+  refined by lemmas, which has seeds, is outside the scope, as is the goal of a symbol with a table
+  of variants;
 * a table of premise goals keeps every entry too, and none is in the scope: its goal is a node,
   and the statements admit action sources only (`GraphScope`).
 
@@ -94,8 +100,9 @@ no table over such a theory.  A model over multiset union has criteria without n
 (union elements), and no table of `KU` goals.  A table of premise goals is made over any
 registry: its entries follow protocol facts, and have no chain.
 
-**Seeds.**  A model's table is computed from bare goals: it seeds no lemma.  The entries of goals
-asked for are computed with the lemmas of `with` seeded in front of each goal (`Search.goalSeeds`),
+**Seeds.**  A model's raw table is computed from bare goals: it seeds no lemma.  The entries of a
+refined table, of goals asked for or of every goal, are computed with the lemmas of `with` seeded
+in front of each goal (`Search.goalSeeds`),
 so that the unfolding refines a partial deconstruction by their instances, as Tamarin refines its
 raw sources with its sources lemmas.  The kernel checks such an entry's plan from the seeds and
 the goal, and its certificate cites each lemma's theorem.  A sources lemma about `KU`, which holds
@@ -453,9 +460,12 @@ def sourceTableCore (name : Name) (registryStx : Syntax) (overEveryTrace : Bool)
             traces the criteria keep, and this table is over every trace"
     -- the unfolding runs compiled, here in the elaborator
     let D ← withSearchOptions A.D
+    let refined := lemmas?.isSome || nrLemmas?.isSome
     let tableE ← match goals? with
       | none =>
           if premises then mkAppM ``Search.unfoldPremiseTableData #[registry, D, fuel, depth]
+          else if refined then
+            mkAppM ``Search.unfoldRefinedTableData #[registry, D, lemmasE, fuel, depth]
           else mkAppM ``Search.unfoldTableData #[registry, D, fuel, depth]
       | some stx => do
           let patTy := mkApp (mkConst ``GProtocolSignature.GTermPattern) sig
@@ -480,7 +490,7 @@ def sourceTableCore (name : Name) (registryStx : Syntax) (overEveryTrace : Bool)
     let scopeB := "Tamalean.Core.Refutation.Checker.SourceEntry.scopeB".toName
     let checkScope := (← getEnv).contains scopeB
     let carrierB := "Tamalean.Core.GTheory.scopeCarrierB".toName
-    let keepOutside ← if goals?.isSome || premises then pure true
+    let keepOutside ← if goals?.isSome || premises || refined then pure true
       else if (← getEnv).contains carrierB then do
         let v ← kernelWhnf (mkAppN (mkConst carrierB) #[sig, theory])
         pure (v.isConstOf ``Bool.false)
@@ -506,8 +516,9 @@ def sourceTableCore (name : Name) (registryStx : Syntax) (overEveryTrace : Bool)
       -- the mark of an entry the table keeps outside the scope
       unless inScope || !keepOutside do
         addDocStringCore entryName s!"An entry of the table `{name}` outside the completeness \
-          statements' scope (`SourceEntry.scopeB` is false): {if goals?.isSome || premises then
-            "a table of goals asked for, or of premise goals, keeps every entry" else
+          statements' scope (`SourceEntry.scopeB` is false): {if goals?.isSome || premises || refined
+            then "a table of goals asked for, of premise goals, or refined by lemmas, keeps every \
+              entry" else
             "the model's carrier is outside the scope (`GTheory.scopeCarrierB` is false), and \
             its own table keeps such entries"}."
       stats := stats.push { st with inScope, kept := inScope || keepOutside }
@@ -569,7 +580,11 @@ sources lemma about `KU`, say), with the fuel `n` for the search that drops a br
 starts from its goal with the lemmas seeded in front (`SourceEntry.seeds`), its partial
 deconstructions refined by their instances (`Search.refineMove?`), and its certificate cites each
 lemma's (`ReusableLemma.seeded_holds`, `ReusableLemma.seeded_holdsOn`).  Such a table has an entry for every goal asked for, in the
-completeness statements' scope or not.  Over a theory with deconstruction rules of its own (an
+completeness statements' scope or not.
+
+`source_table T for registry with [L₁, …] with_nonredundant [M₁, …] fuel n` — without `goals`, the
+whole table (`Search.tableGoals`), each entry refined so (`Search.unfoldRefinedTableData`), with an
+entry for every goal: Tamarin's refined sources.  Over a theory with deconstruction rules of its own (an
 equational builtin) the command makes a table only where normal deduction is among the criteria
 (`normalDeductionAmong`), which ends the chains; the model's table then keeps its entries outside
 the scope, since the model is outside it by its carrier (see the header).
@@ -580,7 +595,7 @@ none in the completeness statements' scope.  Registered as premise sources with
 `SourceEntry.graphSourcesWithPremises`, certified by `SourceEntry.graphSourcesWithPremisesExtendOn`.
 -/
 syntax (name := sourceTableStx) "source_table " ident " for " term:max
-  (&" goals " term:max (" with " term:max)? (&" with_nonredundant " term:max)?)? (&" premises")?
+  (&" goals " term:max)? (" with " term:max)? (&" with_nonredundant " term:max)? (&" premises")?
     (&" fuel " num)? : command
 
 /-- `source_table_all_traces T for registry` — `source_table` with the data of no criteria: the
@@ -592,13 +607,17 @@ syntax (name := sourceTableAllTracesStx) "source_table_all_traces " ident " for 
 
 elab_rules : command
   | `(command| source_table $T:ident for $registry
-        $[goals $goals? $[with $lemmas?]? $[with_nonredundant $nrLemmas?]?]? $[premises%$p]?
+        $[goals $goals?]? $[with $lemmas?]? $[with_nonredundant $nrLemmas?]? $[premises%$p]?
         $[fuel $fuel?]?) => do
       if goals?.isSome && p.isSome then
         throwError "source_table: a table is of the goals asked for (`goals`) or of the \
           premise goals (`premises`), not both"
-      sourceTableCore ((← getCurrNamespace) ++ T.getId) registry false goals? lemmas?.join
-        (fuel?.map (·.getNat)) nrLemmas?.join (premises := p.isSome)
+      if p.isSome && (lemmas?.isSome || nrLemmas?.isSome) then
+        throwError "source_table: a table of premise goals is refined by no lemma (`with`, \
+          `with_nonredundant`): its entries follow protocol facts, and have no partial \
+          deconstruction to refine"
+      sourceTableCore ((← getCurrNamespace) ++ T.getId) registry false goals? lemmas?
+        (fuel?.map (·.getNat)) nrLemmas? (premises := p.isSome)
   | `(command| source_table_all_traces $T:ident for $registry:term $[premises%$p]?) => do
       sourceTableCore ((← getCurrNamespace) ++ T.getId) registry true (premises := p.isSome)
 

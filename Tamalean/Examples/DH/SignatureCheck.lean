@@ -17,7 +17,7 @@ signed messages: without it, every lemma loops on "the signature came out of a m
 that contains it".
 
 For the traces the model's criteria keep, `types` plays that role here too: the table entry of
-`KU(sign(?0, ?1))` refined by it is Tamarin's refined source (`PossibilityLaw.signatureTable`).
+`KU(sign(?0, ?1))` refined by it is Tamarin's refined source (in `PossibilityLaw.typesTable`).
 Over every trace there is no such entry, as the table needs the criteria; there the search uses
 the corresponding refinement for signatures:
 

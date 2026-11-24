@@ -31,17 +31,10 @@ closes `KU` of an honest DH key with no case, where Tamarin splits `KU('g'^(~x*~
 cases per role and closes each.
 
 The file registers the model's graph sources.  For the traces its criteria keep, which `certify`
-reads, the sources of a signature and of a fresh name are Tamarin's refined sources: the table
-entries of `KU(sign(?0, ?1))` and of `KU(?0)` for a fresh name, refined by the sources lemma
-`types` (`signatureTable`, `freshTable`); then the possibility analysis; then the model's raw
-table, which the frontend computes and which answers the other goals (`DH.baseRegistry_sourceTable`).
-The two refined entries stay here: the raw entries of a signature and of a fresh name have a
-partial deconstruction, Alice's echoed `Y` read out of her signed output, which a use follows into
-another signature of Alice's, and so on without end (the search gives no verdict on
-`ni_agreement_init` in five minutes with them); `types` closes it, as Tamarin's refinement by
-`types [sources]` does.  Over every trace, which `certify_all_traces` reads, the tables have no
-entry (they need the criteria), and the signature source of `SignatureCheck.lean` answers
-instead; no source there answers `KU` of a fresh name.
+reads: the possibility analysis, then the model's table refined by its sources lemma `types`
+(`typesTable`), Tamarin's refined sources.  Over every trace, which `certify_all_traces` reads,
+the model has no table (they need the criteria), and the signature source of `SignatureCheck.lean`
+answers instead; no source there answers `KU` of a fresh name.
 -/
 
 public section
@@ -138,55 +131,45 @@ instance : CertifiedGraphSources baseRegistry graphSources :=
 (`Types.types_checker`), ready to be seeded. -/
 def types : ReusableLemma baseRegistry := ReusableLemma.ofHolds Types.types_checker
 
-/-! **The source of a signature**, Tamarin's refined source of `KU(sign(t.1, t.2))`: the table
-`signatureTable` with the entry of `KU(sign(?0, ?1))`, computed with the model's criteria and
-refined by `types` (`Test/Sources/RefinedEntry.lean`).  Its cases are the construction and the
-receipt of Alice's or Bob's signed output, each with the sender's session solved back to
-`Register_key`. -/
-
-source_table signatureTable for baseRegistry goals [.func .sign [.metaVar ⟨0⟩, .metaVar ⟨1⟩]]
-  with [types]
-
-/-! **The source of a fresh name**, Tamarin's refined source of `KU(~t.1)`: the table `freshTable`
-with the entry of `KU(?0)` for a fresh name `?0`, refined by `types`, which applies where an
-honest step of the using context takes the name (`honestFreshGuard`).  Its cases are
-`Corrupt_Ltk`'s output received, and the attacker's generation of the name (`gen_fresh`).  The
+/-! **The model's table refined by its sources lemma**, Tamarin's refined sources: the table
+`typesTable`, every goal's entry computed with the model's criteria and refined by `types`
+(`Test/Sources/RefinedEntry.lean`).  The raw table the frontend computes
+(`DH.baseRegistry_sourceTable`) has, in each entry, a partial deconstruction: Alice's echoed `Y`
+read out of her signed output, which a use follows into another of Alice's signatures without end
+(the search gives no verdict on `ni_agreement_init` in five minutes with it); `types` closes it,
+as Tamarin's refinement by `types [sources]` does.  The entry of `KU(sign(?0, ?1))` has three
+cases: the construction, and the receipt of Alice's or Bob's signed output, each with the
+sender's session solved back to `Register_key`.  The entry of a fresh name applies where an
+honest step of the using context takes the name (`honestFreshGuard`); its cases are
+`Corrupt_Ltk`'s output received, and the attacker's generation of the name (`gen_fresh`); the
 branches in which a chain from Alice's `'g'^~x` takes `d_exp` and ends at `'g'^(~x * ?y)`, which
-the goal sorts fresh, are closed at once: the variants of the exponentiation show that it is
-`'g'` or an exponentiation, never a fresh name (`variantSortClash`). -/
+the goal sorts fresh, are closed at once (`variantSortClash`). -/
 
-source_table freshTable for baseRegistry goals [.metaVar ⟨0⟩] with [types]
+source_table typesTable for baseRegistry with [types]
 
 open Tamalean.Core.Refutation.Checker in
 /-- **The graph sources for the traces the model's criteria keep**, which the other tactics
-read: the source of a signature (`signatureTable`) and of a fresh name (`freshTable`), Tamarin's
-refined sources; the possibility analysis of the DH keys; and the model's raw table, which the
-frontend computes (`DH.baseRegistry_sourceTable`), for the other goals.  A tactic reads the first
-source that applies, so the refined entries and the possibility analysis come first. -/
+read: the possibility analysis of the DH keys, and the model's table refined by `types`
+(`typesTable`), Tamarin's refined sources.  A tactic reads the first source that applies, so the
+possibility analysis comes first: it answers the `KU` of an honest DH key with no case, before the
+table's entry of `KU(exp(?0, ?1))`. -/
 @[expose] def graphSourcesUnderCriteria : List (GraphSource protocolSig) :=
-  SourceEntry.graphSources signatureTable ++ SourceEntry.graphSources freshTable ++
-  [keyGraphSource baseRegistry view.S names] ++
-  SourceEntry.graphSources DH.baseRegistry_sourceTable
+  keyGraphSource baseRegistry view.S names :: SourceEntry.graphSources typesTable
 
 open Tamalean.Core.Refutation.Checker in
 instance : DefaultGraphSourcesUnderCriteria baseRegistry := ⟨graphSourcesUnderCriteria⟩
 
 open Tamalean.Core.Refutation.Checker in
-/-- **Their certificate over the traces the criteria keep**: the tables' (`signatureTable.checked`,
-`freshTable.checked`, which cite `types`' theorem, and `DH.baseRegistry_sourceTable.checked`), and
-the possibility analysis's. -/
+/-- **Their certificate over the traces the criteria keep**: the possibility analysis's, and the
+table's (`typesTable.checked`, which cites `types`' theorem). -/
 instance : CertifiedGraphSourcesOn baseRegistry
     (HasRedundancyCriteria.criteria (registry := baseRegistry)).NonRedundant
     graphSourcesUnderCriteria :=
   ⟨by
-    simp only [graphSourcesUnderCriteria, List.mem_append, List.mem_cons, List.not_mem_nil,
-      or_false]
-    rintro g (((hg | hg) | rfl) | hg)
-    · exact SourceEntry.graphSourcesExtendOn baseRegistry _ signatureTable.checked g hg
-    · exact SourceEntry.graphSourcesExtendOn baseRegistry _ freshTable.checked g hg
+    simp only [graphSourcesUnderCriteria, List.mem_cons]
+    rintro g (rfl | hg)
     · exact fun hv hn => keyGraphSource_extendsOn baseRegistry view carrier rfl names table
         table_valid payload SignatureCheck.frFromFresh _ hv hn
-    · exact SourceEntry.graphSourcesExtendOn baseRegistry _ DH.baseRegistry_sourceTable.checked
-        g hg⟩
+    · exact SourceEntry.graphSourcesExtendOn baseRegistry _ typesTable.checked g hg⟩
 
 end Tamalean.Examples.DH.PossibilityLaw

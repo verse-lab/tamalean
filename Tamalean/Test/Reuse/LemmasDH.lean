@@ -103,19 +103,23 @@ section NoPossibility
 open Tamalean.Core.Refutation.Checker Tamalean.Examples.DH.PossibilityLaw
 
 /-- The model's graph sources for the traces its criteria keep without the DH-key possibility
-analysis (`keyGraphSource`): the sources of a signature and of a fresh name (the table entries
-refined by `types`, `signatureTable` and `freshTable`). -/
+analysis (`keyGraphSource`), as the model had them before its whole table was refined: the entries
+of a signature and of a fresh name of the table refined by `types` (`typesTable`).  With every
+entry of that table the search below, which is to fail, reaches the heartbeat limit before its
+fuel runs out. -/
 def noPossibility : List (GraphSource DH.protocolSig) :=
-  SourceEntry.graphSources signatureTable ++ SourceEntry.graphSources freshTable
+  SourceEntry.graphSources [typesTable.entry1, typesTable.entry5]
 
-/-- Their certificate, from the certificate of all the model's graph sources for those traces. -/
+-- They are the entries of `KU(sign(?0, ?1))` and of a fresh name.
+#guard [typesTable.entry1, typesTable.entry5].map (fun e => Refutation.Search.goalText
+  DH.baseRegistry e.goal) == ["KU(sign(?0, ?1))", "KU(~?0)"]
+
+/-- Their certificate, the table's. -/
 instance : CertifiedGraphSourcesOn DH.baseRegistry
     (HasRedundancyCriteria.criteria (registry := DH.baseRegistry)).NonRedundant noPossibility :=
-  ⟨fun g hg => CertifiedGraphSourcesOn.extendsOn (sources := graphSourcesUnderCriteria) g
-    (by simp only [noPossibility, List.mem_append] at hg
-        simp only [graphSourcesUnderCriteria, List.mem_append, List.mem_cons, List.not_mem_nil,
-          or_false]
-        tauto)⟩
+  ⟨SourceEntry.graphSourcesExtendOn DH.baseRegistry _ fun e he => typesTable.checked e (by
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at he
+    rcases he with rfl | rfl <;> simp [typesTable])⟩
 
 /-- `certify` reads these in place of the model's. -/
 local instance (priority := high) : DefaultGraphSourcesUnderCriteria DH.baseRegistry :=

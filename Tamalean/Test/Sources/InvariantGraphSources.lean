@@ -233,11 +233,9 @@ example : DefaultGraphSources.sources (registry := baseRegistry) = PossibilityLa
 
 example : CertifiedGraphSources baseRegistry PossibilityLaw.graphSources := inferInstance
 
-/-- For its criteria the model registers the table entries of `KU(sign(?0, ?1))` and of `KU` of a
-fresh name refined by `types`, the first in place of the keyed origin
-(`PossibilityLaw.signatureTable`, `PossibilityLaw.freshTable`), the possibility analysis, and the
-raw table the frontend computes for the other goals (`DH.baseRegistry_sourceTable`), with their
-certificate over the traces the criteria keep. -/
+/-- For its criteria the model registers the possibility analysis and its table refined by
+`types` (`PossibilityLaw.typesTable`), whose entry of `KU(sign(?0, ?1))` is in place of the keyed
+origin, with their certificate over the traces the criteria keep. -/
 example : DefaultGraphSourcesUnderCriteria.sources (registry := baseRegistry) =
     PossibilityLaw.graphSourcesUnderCriteria := rfl
 
@@ -294,12 +292,12 @@ theorem keyGraphSource_keepsInvariant {S : GProtocolSignature} (registry : GRule
     · cases h
 
 open Tamalean.Theories.DHGroup.PossCover in
-/-- The possibility analysis on `dh.spthy`'s base model, in the form `certify` reads: the third of
+/-- The possibility analysis on `dh.spthy`'s base model, in the form `certify` reads: the first of
 the model's graph sources for its criteria (`PossibilityLaw.graphSourcesUnderCriteria`). -/
 private abbrev possibility : GraphSource protocolSig :=
   keyGraphSource baseRegistry PossibilityLaw.view.S PossibilityLaw.names
 
-example : PossibilityLaw.graphSourcesUnderCriteria[2]? = some possibility := rfl
+example : PossibilityLaw.graphSourcesUnderCriteria[0]? = some possibility := rfl
 
 /-- The data of the model's criteria, with the possibility analysis as their graph source. -/
 private abbrev possibilityData : CriteriaData protocolSig :=
