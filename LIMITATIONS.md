@@ -2737,8 +2737,9 @@ suffices, not what the statements say. The first comes in two forms. The general
 one, whatever the criteria the search runs with on top of the built-in ones
 (`SearchReachable.attack_of_solved_anyCriteria`, on `AnyCriteriaScope`): the
 trace built from the leaf passes the witness check against the lemma's
-negation and is a valid trace that realizes the leaf, so that the lemma is
-false over every trace and, where the bridge of §8 applies, over the traces
+negation and is a valid trace that realizes the leaf (but its last position,
+which only the step case of an induction has, and which the trace need not end
+at), so that the lemma is false over every trace and, where the bridge of §8 applies, over the traces
 any criteria keep (`SearchReachable.not_holds_of_solved_anyCriteria`); it is
 the statement for the criteria `Witness.nonRedundantB` does not decide (normal
 deduction and normal construction, commutative deconstruction), once their
@@ -2839,11 +2840,26 @@ declarations: its facts about its rules (`MergeFacts`), the requirements of the
 built-in criteria, of fresh names and of deconstruction before construction, and those
 of the bridge to the full attacker (`FullAttackerRequirements`), which the
 frontend declares for every model it reads that meets them. MinimalPSK's nonce
-secrecy is an instance. No statement here is about `certify by_induction`, which
-refutes Tamarin's step cases of a lemma (§9). The step lemmas of an induction on
-the latest time point of a lemma, which no tactic enters, are ordinary lemmas, so
-the statements apply to each step lemma of the scope as they are:
-`certify_never_stuck_induction`
+secrecy is an instance. `certify by_induction` refutes Tamarin's step cases of a
+lemma (§9), each a context like the seed of a lemma with a last position, which
+the scope admits (`SeedScope.formulas`), so the statements from a seed apply to
+each step case as they are: `certify_never_stuck_cases`
+(`Tamalean/Core/Search/CompletenessInduction.lean`) states, for a lemma `φ` under
+restrictions `Rs` whose step cases, with the reused lemmas seeded, are of the
+scope (`CasesScope`, which the kernel decides on the lemma), that plans for all
+of them prove `φ` under `Rs` over the traces `R` keeps, and that the search for
+each gives such a plan, an attack whose trace violates `φ` under `Rs`, or a
+failure only where the fuel ran out. It asks that `R` keep the prefixes of the
+traces it keeps (`RedundancyCriteria.PrefixClosed`), as the induction does:
+every package of criteria the tactics build does, and criteria that do not are
+outside it. The trace read off a solved leaf realizes the leaf but its last
+position: it need not end there, and it violates the lemma whatever its length
+(`BuiltFromSolved.realized`, `EvaluatorGap.of_stepCase`). The manual's
+`AlwaysStarts`, with and without the restriction `startsOnce`, and `BothStart`
+are instances (`Tamalean/Test/Tactics/TraceInduction.lean`). The step lemmas of
+an induction on the latest time point of a lemma, which no tactic enters any
+more, are ordinary lemmas, so the statements apply to each step lemma of the
+scope as they are: `certify_never_stuck_induction`
 (`Tamalean/Core/Search/CompletenessInduction.lean`) states that plans for all of
 them prove the lemma over the traces `R` keeps, and that the search for each gives
 such a plan, an attack on the step lemma whose trace violates the lemma (a step
@@ -2957,8 +2973,9 @@ case per rule that concludes it, as on any premise. So a registry with a rule
 such as `[KU x] --> [KD x]` is in the model's part, and passes the checks of the
 requirements of fresh names and of deconstruction before construction
 (`Test/Checker/Chains.lean`). The seed
-(`SeedScope`): it has no constraint but formulas (`Ctx.formulasOnlyB`, as
-`enterSeed` builds it), so it records every step as a node, applies no destructor
+(`SeedScope`): it has no constraint but formulas, as `enterSeed` builds it, and
+the last position the step case of an induction has (`Ctx.formulasAndLastB`), so
+it records every step as a node, applies no destructor
 (`Ctx.constructorOnlyB`), its universals are guarded by actions other than `KU`
 and `Fresh` (`Ctx.guardedUniversalsB`),
 and its existentials and universals are guarded as the witness evaluator decides
@@ -4848,6 +4865,9 @@ Tamarin conjoins it to the counterexample. Also:
   are refused with the reason;
 - two nodes at `#t` and at `L` are known to be different positions only where
   they are of different rules (Tamarin also compares their instances);
+- `certify_never_stuck_cases` (§6.1) states that `certify by_induction` proves
+  a lemma whose step cases are of the scope, reports an attack on it, or runs
+  out of fuel, over criteria that keep prefixes;
 - the search marks the hypotheses (`CriteriaData.hypotheses`), and a heuristic sees
   which moves work on their instances (`Candidate.hypothesis`). By default `certify
   by_induction` ranks them as Tamarin does (`Heuristic.induction`): it splits an

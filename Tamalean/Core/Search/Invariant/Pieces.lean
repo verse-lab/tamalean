@@ -1107,10 +1107,12 @@ structure ReplaceFits (registry : GRuleRegistry Sig) (ctx X : Ctx Sig)
         (condPattern d).evalT registry.theory θ = q.evalT registry.theory θ
   /-- Over a carrier without a table of variants it adds no normal-form condition. -/
   normal : registry.theory.variants = [] → ∀ c ∈ X, c.cat ≠ .normal
-  /-- On every trace, a realization of it realizes what it drops. -/
+  /-- On every trace, a realization of it, its last positions aside, realizes what it drops: the
+  trace read off a solved leaf realizes the leaf but its last position
+  (`Reached.holds_seed_withoutLast`). -/
   realizes : ∀ {dt : GDetailedTrace Sig} {tv : Sig.TermValuation} {iv : TimeValuation}
     {π : Nat → Nat → Option (Nat × Nat)},
-    (∀ d ∈ X ++ ctx.filter keep, d.holds registry dt tv iv π) →
+    (∀ d ∈ X ++ ctx.filter keep, d.isLast = false → d.holds registry dt tv iv π) →
       ∀ d ∈ ctx, keep d = false → d.holds registry dt tv iv π
 
 /-- **A case that replaces constraints of its context** (`ReplaceFits`). -/

@@ -56,18 +56,8 @@ example : (unguardedWitness.toNNF true).exGuardedIn [] = false := by decide +ker
 
 /-! ## The criteria the frontend declares keep prefixes -/
 
-open Lean Meta Elab Tactic in
-/-- Close `PrefixClosed R`, `R` a model's criteria, by instance search on the package the model's
-`HasRedundancyCriteria` instance names, with its arguments at the types the package's binders
-state (`findCertificate`). -/
-elab "prefix_closed" : tactic => do
-  let g ← getMainGoal
-  let ty ← instantiateMVars (← g.getType)
-  let some R ← unfoldProjInst? ty.appArg! | throwError "not the criteria of a model"
-  let some inst ← Tamalean.Core.Refutation.Checker.findCertificate
-      ``RedundancyCriteria.PrefixClosed R (fuel := 0)
-    | throwError "no instance of `RedundancyCriteria.PrefixClosed` for{indentExpr R}"
-  g.assign inst
+-- `prefix_closed` (`Test/Tactics/TraceInduction.lean`) finds the instance by instance search on
+-- the package the model's `HasRedundancyCriteria` instance names, as the tactics do
 
 example : (HasRedundancyCriteria.criteria
     (registry := Tamalean.Test.Tactics.TraceInduction.InductionExample.registry)).PrefixClosed := by

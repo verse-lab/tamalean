@@ -54,11 +54,13 @@ theorem AttackerRulesIn.of_attackerRulesB {registry : GRuleRegistry Sig}
 def NodesOfRegistry (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Prop :=
   ∀ s n, Constraint.node s n ∈ ctx → n.rule ∈ registry.rules
 
-/-- A context without constraints but formulas and sort conditions (`Ctx.formulasAndSortsB`)
+/-- A context without constraints but formulas, sort conditions and last positions
+(`Ctx.formulasSortsAndLastB`)
 has no node. -/
-theorem nodesOfRegistry_of_formulasAndSortsB {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
-    (h : ctx.formulasAndSortsB = true) : NodesOfRegistry registry ctx := fun _ _ hn => by
-  simpa [Constraint.isFormulaOrSort] using List.all_eq_true.mp h _ hn
+theorem nodesOfRegistry_of_formulasSortsAndLastB {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+    (h : ctx.formulasSortsAndLastB = true) : NodesOfRegistry registry ctx := fun _ _ hn => by
+  simpa [Constraint.isFormulaSortOrLast, Constraint.isFormulaOrSort, Constraint.isLast] using
+    List.all_eq_true.mp h _ hn
 
 /-- **The invariant**: a node is good where it is of a rule of the registry.  It constrains
 nodes. -/

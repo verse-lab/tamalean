@@ -15,7 +15,9 @@ relativized to the positions before the last one, and the constraint `last`, and
 theorem gives the lemma (`Induction.holdsNonRedundant_of_stepCases`).  A lemma that is a
 conjunction at the top has one step case per conjunct, each with the hypotheses of all of them
 (mutual induction).  Without the keyword, a lemma that is a conjunction at the top is proved
-conjunct by conjunct.
+conjunct by conjunct.  The completeness statement of the step cases
+(`certify_never_stuck_cases`) applies to `AlwaysStarts`, with and without a restriction, and to
+`BothStart`: the kernel decides its conditions on the lemma.
 
 * The manual's example (`spthy/induction_example.spthy`, Tamarin's
   `manual/code/InductionExample.spthy` with its rule `repeat` named `again`, a Lean keyword the
@@ -41,6 +43,19 @@ namespace Tamalean.Test.Tactics.TraceInduction
 tamarin_theory_file "../Spthy/spthy/induction_example.spthy"
 tamarin_theory_file "../Spthy/spthy/induction_mutual.spthy"
 tamarin_theory_file "../Spthy/spthy/nslpk3.spthy"
+
+open Lean Meta Elab Tactic in
+/-- Close `PrefixClosed R`, `R` a model's criteria, by instance search on the package the model's
+`HasRedundancyCriteria` instance names, with its arguments at the types the package's binders
+state, as `certify by_induction` finds it (`findCertificate`). -/
+elab "prefix_closed" : tactic => do
+  let g ← getMainGoal
+  let ty ← instantiateMVars (← g.getType)
+  let some R ← unfoldProjInst? ty.appArg! | throwError "not the criteria of a model"
+  let some inst ← Tamalean.Core.Refutation.Checker.findCertificate
+      ``Tamalean.Core.RedundancyCriteria.PrefixClosed R (fuel := 0)
+    | throwError "no instance of `RedundancyCriteria.PrefixClosed` for{indentExpr R}"
+  g.assign inst
 
 /-- A formula constraint that is a universal. -/
 def isUniversal {Sig : Tamalean.Core.GProtocolSignature} :
@@ -270,11 +285,56 @@ example (fuel : Nat) := certify_never_stuck_induction (by decide +kernel) stepSc
   (evidence_eq ▸ Tamalean.Core.Refutation.Checker.SourceEntry.graphSourcesExtendOn registry _
     registry_sourceTable.checked) rfl fuel "" true "attack" []
 
+/-! ## The completeness statement of the step cases
+
+`certify by_induction` searches from the step case of `AlwaysStarts`, with no lemma seeded
+(`Induction.certifyCase`), and the kernel decides the conditions of the scope on the lemma
+(`CasesScope`), under the restriction `startsOnce` too.  The model's criteria keep prefixes
+(`prefix_closed`).  So `certify by_induction` proves `AlwaysStarts`, reports an attack on it, or
+runs out of fuel, whatever the fuel (`certify_never_stuck_cases`). -/
+
+/-- **The step case of `AlwaysStarts` is in the scope**, without restrictions and under
+`startsOnce`. -/
+private theorem casesScope (Rs : List (TraceFormula protocolSig))
+    (hready : Induction.casesReady Rs alwaysStartsFormula = true)
+    (hcases : (Induction.stepCases Rs alwaysStartsFormula).all (fun ctx =>
+      (Induction.certifyCase ctx ([] : List (ReusableLemma registry))).seedScopeB
+        registry.theory) = true)
+    (hneg : TraceEval.decidesB registry.theory
+      ((alwaysStartsFormula.restricted Rs).toNNF false) = true) :
+    CasesScope registry D Rs alwaysStartsFormula [] [registryPairingHead] registryDeductionOrder
+      (.ofConstruction registryFreshConstruction) where
+  model := modelScope
+  criteria := criteriaScope
+  ready := hready
+  cases := List.all_eq_true.mp hcases
+  negationDecided := hneg
+
+example (fuel : Nat) := certify_never_stuck_cases
+  (casesScope [] (by decide +kernel) (by decide +kernel) (by decide +kernel)) (by simp)
+  HasRedundancyCriteria.criteria (hR := by prefix_closed)
+  (G := Tamalean.Core.Refutation.Checker.SourceEntry.graphSources registry_sourceTable)
+  (evidence_eq ▸ Tamalean.Core.Refutation.Checker.SourceEntry.graphSourcesExtendOn registry _
+    registry_sourceTable.checked) rfl fuel "" true "attack" []
+
+/--
+info: 'Tamalean.Core.Refutation.Search.certify_never_stuck_cases' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms certify_never_stuck_cases
+
+example (fuel : Nat) := certify_never_stuck_cases
+  (casesScope [startsOnce] (by decide +kernel) (by decide +kernel) (by decide +kernel)) (by simp)
+  HasRedundancyCriteria.criteria (hR := by prefix_closed)
+  (G := Tamalean.Core.Refutation.Checker.SourceEntry.graphSources registry_sourceTable)
+  (evidence_eq ▸ Tamalean.Core.Refutation.Checker.SourceEntry.graphSourcesExtendOn registry _
+    registry_sourceTable.checked) rfl fuel "" true "attack" []
+
 end InductionExample
 
 namespace InductionMutual
 
-open Tamalean.Core Tamalean.Core.Refutation
+open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Search
 
 /-! ## Mutual induction, and conjunctions without induction -/
 
@@ -346,11 +406,70 @@ info: certify: witness of 7 steps
 example : Lemmas.Runs := by
   certify
 
+/-! ## The completeness statement of the step cases, for mutual induction
+
+The model is in the scope as the manual's example is, and so are both step cases of `BothStart`,
+each with the hypotheses of both halves (`certify_never_stuck_cases`). -/
+
+/-- `BothStart` as a formula. -/
+abbrev bothStartFormula : TraceFormula protocolSig :=
+  .and (tamarinFormula All x #i. LoopA(x) @ #i ==> Ex #j. Start(x) @ #j)
+    (tamarinFormula All x #i. LoopB(x) @ #i ==> Ex #j. Start(x) @ #j)
+
+/-- The data `certify` runs with on the model (`builtinData`). -/
+abbrev D := builtinData registry [registryPairingHead] registry_mergeFacts registryDeductionOrder
+  (.ofConstruction registryFreshConstruction) registry_sourceTable
+
+private theorem evidence_eq : registryEvidence = RegistryEvidence.ofChecks registry :=
+  RegistryEvidence.eq_ofChecks _ (by decide +kernel) (by decide +kernel) (by decide +kernel)
+    (by decide +kernel) (by decide +kernel) (by decide +kernel)
+
+private theorem tableScope : TableScope registry (D.withGraphSources []) registry_sourceTable :=
+  TableScope.of_scopeB evidence_eq rfl
+    (fun e he => (registry_sourceTable.checked e he).checks) (by decide +kernel)
+    (by decide +kernel) (by decide +kernel)
+
+private theorem modelScope : ModelScope registry D where
+  theory := by decide +kernel
+  rules := by decide +kernel
+  attacker := by decide +kernel
+  inFromSend := by decide +kernel
+  frFromFresh := by decide +kernel
+  nameRules := by decide +kernel
+  kuLogged := by decide +kernel
+  kuConcluded := by decide +kernel
+  frOnlyFromFr := by decide +kernel
+  sides := by decide +kernel
+  argwise := fun f => by cases f <;> decide +kernel
+  graphSources := ⟨registry_sourceTable, tableScope, .ofTable rfl⟩
+  tables := ⟨fun s => by cases s <;> decide +kernel, fun a => by cases a <;> decide +kernel⟩
+  names := by decide +kernel
+  actionsAlone := by decide +kernel
+
+/-- **Both step cases of `BothStart` are in the scope** (`CasesScope`). -/
+private theorem casesScope :
+    CasesScope registry D [] bothStartFormula [] [registryPairingHead] registryDeductionOrder
+      (.ofConstruction registryFreshConstruction) where
+  model := modelScope
+  criteria := (CriteriaScope.of_builtin registry_mergeFacts _ _ (by simp)
+    fun lr h => List.all_eq_true.mp (by decide +kernel) lr h).withSources _
+  ready := by decide +kernel
+  cases := List.all_eq_true.mp (show (Induction.stepCases [] bothStartFormula).all (fun ctx =>
+    (Induction.certifyCase ctx ([] : List (ReusableLemma registry))).seedScopeB
+      registry.theory) = true by decide +kernel)
+  negationDecided := by decide +kernel
+
+example (fuel : Nat) := certify_never_stuck_cases casesScope (by simp)
+  HasRedundancyCriteria.criteria (hR := by prefix_closed)
+  (G := Tamalean.Core.Refutation.Checker.SourceEntry.graphSources registry_sourceTable)
+  (evidence_eq ▸ Tamalean.Core.Refutation.Checker.SourceEntry.graphSourcesExtendOn registry _
+    registry_sourceTable.checked) rfl fuel "" true "attack" []
+
 end InductionMutual
 
 namespace NSLPK3
 
-open Tamalean.Core Tamalean.Core.Refutation
+open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Search
 
 /-! ## NSLPK3's `types`, restated over the non-redundant traces -/
 

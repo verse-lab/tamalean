@@ -137,11 +137,13 @@ theorem nodeSidesWritten_of_nil {X : Ctx Sig} {n : Node Sig}
   rw [h] at hc
   cases hc
 
-/-- A context without constraints but formulas and sort conditions (`Ctx.formulasAndSortsB`)
+/-- A context without constraints but formulas, sort conditions and last positions
+(`Ctx.formulasSortsAndLastB`)
 has no node. -/
-theorem selfSided_of_formulasAndSortsB {T : GTheory Sig} {ctx : Ctx Sig}
-    (h : ctx.formulasAndSortsB = true) : SelfSided T ctx := fun _ _ hn => by
-  simpa [Constraint.isFormulaOrSort] using List.all_eq_true.mp h _ hn
+theorem selfSided_of_formulasSortsAndLastB {T : GTheory Sig} {ctx : Ctx Sig}
+    (h : ctx.formulasSortsAndLastB = true) : SelfSided T ctx := fun _ _ hn => by
+  simpa [Constraint.isFormulaSortOrLast, Constraint.isFormulaOrSort, Constraint.isLast] using
+    List.all_eq_true.mp h _ hn
 
 /-! ## At a solved leaf -/
 

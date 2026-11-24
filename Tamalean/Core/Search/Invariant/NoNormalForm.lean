@@ -63,12 +63,18 @@ node, which a carrier with such a table admits. -/
 def NoNormalFormCondition (ctx : Ctx Sig) : Prop :=
   ∀ p, Constraint.irreducible p ∉ ctx ∧ Constraint.irreducibleAC p ∉ ctx
 
-/-- A context without constraints but formulas and sort conditions (`Ctx.formulasAndSortsB`)
+/-- A context without constraints but formulas, sort conditions and last positions
+(`Ctx.formulasSortsAndLastB`)
 has no normal-form condition. -/
-theorem noNormalForm_of_formulasAndSortsB {ctx : Ctx Sig} (h : ctx.formulasAndSortsB = true) :
+theorem noNormalForm_of_formulasSortsAndLastB {ctx : Ctx Sig}
+    (h : ctx.formulasSortsAndLastB = true) :
     NoNormalFormCondition ctx := fun _ =>
-  ⟨fun hp => by simpa [Constraint.isFormulaOrSort] using List.all_eq_true.mp h _ hp,
-    fun hp => by simpa [Constraint.isFormulaOrSort] using List.all_eq_true.mp h _ hp⟩
+  ⟨fun hp => by
+    simpa [Constraint.isFormulaSortOrLast, Constraint.isFormulaOrSort, Constraint.isLast] using
+      List.all_eq_true.mp h _ hp,
+    fun hp => by
+      simpa [Constraint.isFormulaSortOrLast, Constraint.isFormulaOrSort, Constraint.isLast] using
+        List.all_eq_true.mp h _ hp⟩
 
 /-- **The invariant**: a constraint is good where it is no normal-form condition.  It constrains
 normal-form conditions. -/

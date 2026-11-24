@@ -81,11 +81,14 @@ theorem ExploitNode.covers {X : Ctx Sig} {s : TimeMetaId} {n : Node Sig} (h : Ex
   · exact nodeCovers_isend t
   · exact nodeCovers_fr t
 
-/-- A context without constraints but formulas and sort conditions (`Ctx.formulasAndSortsB`)
+/-- A context without constraints but formulas, sort conditions and last positions
+(`Ctx.formulasSortsAndLastB`)
 has no node. -/
-theorem takersCover_of_formulasAndSortsB {ctx : Ctx Sig} (h : ctx.formulasAndSortsB = true) :
+theorem takersCover_of_formulasSortsAndLastB {ctx : Ctx Sig}
+    (h : ctx.formulasSortsAndLastB = true) :
     TakersCover ctx := fun _ _ hn => by
-  simpa [Constraint.isFormulaOrSort] using List.all_eq_true.mp h _ hn
+  simpa [Constraint.isFormulaSortOrLast, Constraint.isFormulaOrSort, Constraint.isLast] using
+    List.all_eq_true.mp h _ hn
 
 /-! ## The invariant on the framework -/
 

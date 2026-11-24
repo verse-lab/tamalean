@@ -1,21 +1,21 @@
 module
 
-public import Tamalean.Core.Search.Invariant.Pieces
-public import Tamalean.Engine.Proof.Constraints.Last
+public import Tamalean.Core.Search.Invariant.Replacements
+public import Tamalean.Core.Search.Invariant.SeedRealized
 
 /-!
-# No context the checker reaches from a seed of formulas has a last position
+# A search from a seed without a last position reaches none
 
 A last position (`Constraint.last`) comes only with the step case of Tamarin's induction, whose
-context the induction's entry builds; no reduction of the checker adds one.  So every context
-the checker reaches from a seed without one has none (`Invariant.noLast`), where the cases of the
-graph sources have none, and the ordering with the last position, the closer of the last
-position and what an instance drops by them are inert there (`lastSlots_eq_nil`).
+context its entry builds; no reduction of the checker writes one.  So every context the checker
+reaches from a seed without one has none (`Reached.noLast`), where the cases of the graph sources
+have none: no piece writes a constraint of that category, a case of a graph source renames a leaf
+without one, both rewrites keep a constraint's kind, and a replacement adds only equations, sort
+conditions and normal-form conditions.  On such a leaf, an attack its last position aside is an
+attack (`AttackAtButLast.attackAt`).
 
-The invariant is one of the framework's (`noLastInv`, in the category of last positions): no
-piece writes a constraint of that category, a case of a graph source renames a leaf that has
-none, the two rewrites keep a constraint's kind, and a replacement adds only equations, sort
-conditions and normal-form conditions.
+This is a fact about a run from a seed, not a field of the invariant (`Invariant`): the step case of
+an induction is a seed of the scope with a last position.
 -/
 
 @[expose] public section
@@ -23,20 +23,6 @@ conditions and normal-form conditions.
 namespace Tamalean.Core.Refutation.Checker
 
 variable {Sig : GProtocolSignature}
-
-/-- The constraint is a last position. -/
-def Constraint.isLast : Constraint Sig → Bool
-  | .last _ => true
-  | _ => false
-
-/-- Substituting a definition makes no constraint a last position, and keeps one. -/
-@[simp] theorem Constraint.isLast_substitute (T : GTheory Sig) (x : TermMetaId)
-    (t : Sig.GTermPattern) (c : Constraint Sig) :
-    (c.substitute T x t).isLast = c.isLast := by
-  cases c with
-  | irreducible p => simp only [Constraint.substitute]; split <;> rfl
-  | irreducibleAC p => simp only [Constraint.substitute]; split <;> rfl
-  | _ => rfl
 
 /-- Renaming makes no constraint a last position, and keeps one. -/
 @[simp] theorem Constraint.isLast_rename (σ : TermMetaId → Sig.GTermPattern)
@@ -55,14 +41,8 @@ variable {Sig : GProtocolSignature}
 /-- **No last position** (`Constraint.last`). -/
 def NoLast (ctx : Ctx Sig) : Prop := ∀ s, Constraint.last s ∉ ctx
 
-/-- A context without constraints but formulas and sort conditions (`Ctx.formulasAndSortsB`)
-has no last position. -/
-theorem noLast_of_formulasAndSortsB {ctx : Ctx Sig} (h : ctx.formulasAndSortsB = true) :
-    NoLast ctx := fun _ hs => by
-  simpa [Constraint.isFormulaOrSort] using List.all_eq_true.mp h _ hs
-
-/-- **The invariant**: a constraint is good where it is no last position.  It constrains last
-positions. -/
+/-- **The invariant of the run**: a constraint is good where it is no last position.  It
+constrains last positions. -/
 def noLastInv : LocalInv Sig where
   Good _ c := c.isLast = false
   mono h _ := h
@@ -115,36 +95,16 @@ theorem noLast_replaces (registry : GRuleRegistry Sig) :
       | _ => rfl
     · exact h c (List.mem_filter.mp hc).1⟩
 
-/-- **Without a last position there is no last slot.** -/
-theorem lastSlots_eq_nil {ctx : Ctx Sig} (h : NoLast ctx) : lastSlots ctx = [] := by
-  refine List.eq_nil_iff_forall_not_mem.mpr fun s hs => ?_
-  simp only [lastSlots, List.mem_filterMap] at hs
-  obtain ⟨c, hc, hcs⟩ := hs
-  cases c with
-  | last s' => cases hcs; exact h _ hc
-  | _ => simp at hcs
-
-/-- **The expansion has no last position where the context has none.** -/
-theorem NoLast.expand {ctx : Ctx Sig} (h : NoLast ctx) : NoLast ctx.expand := fun s hs => by
-  unfold Ctx.expand at hs
-  split at hs
-  · obtain ⟨c, hc, hsc⟩ := List.mem_flatMap.mp hs
-    cases c with
-    | node _ _ => simp [Constraint.expandOne] at hsc
-    | edge _ _ _ _ | chain _ _ _ _ => simp [Constraint.expandOne, Constraint.ltIdx] at hsc
-    | last s' =>
-        simp only [Constraint.expandOne, List.mem_singleton, Constraint.last.injEq] at hsc
-        subst hsc; exact h _ hc
-    | _ => simp [Constraint.expandOne] at hsc
-  · exact h s hs
-
-/-- **The source view has no last position where the context has none.** -/
-theorem NoLast.sourceView {ctx : Ctx Sig} (h : NoLast ctx) : NoLast ctx.sourceView := fun s hs => by
-  unfold Ctx.sourceView at hs
-  split at hs
-  · rcases List.mem_append.mp hs with hs | hs
-    · exact h.expand s hs
-    · exact h s (List.mem_filter.mp hs).1
-  · exact h s hs
+/-- **A context the checker reaches from a seed without a last position has none**, where the
+cases of the data's graph sources have none (`noLastInv.OnSources`), constraints are written as
+they are (`NoTheoryCases`), the tables of variants have their laws (`TableLaws`), and the graph
+sources are action sources: one run of the generic theorem (`Reached.holds`). -/
+theorem Reached.noLast {registry : GRuleRegistry Sig} [RegistryEvidence registry]
+    {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig}
+    (hn : NoTheoryCases registry) (ht : TableLaws registry)
+    (hD : ∀ g ∈ D.graphSources, g.premise = none) (hsrc : noLastInv.OnSources D.graphSources)
+    (h₀ : NoLast ctx₀) (h : Reached registry D ctx₀ ctx) : NoLast ctx :=
+  holds_noLastInv.mp (h.holds hn ht hD (noLast_keeps registry hsrc) (noLast_rewrites registry)
+    (noLast_replaces registry) (holds_noLastInv.mpr h₀))
 
 end Tamalean.Core.Refutation.Search

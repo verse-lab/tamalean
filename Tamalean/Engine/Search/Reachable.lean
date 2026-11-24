@@ -29,7 +29,8 @@ no graph source.  The invariant the solved check rests on is stated over these c
 it covers every leaf the check is asked of.
 
 The second half of the module has the checks of the scope the statements are for, most of
-which a report reads (`Search.scopeNotes`): a seed has no constraint but formulas (`Ctx.formulasOnlyB`), their universals are guarded by
+which a report reads (`Search.scopeNotes`): a seed has no constraint but formulas, and the last
+position of an induction's step case (`Ctx.formulasAndLastB`), their universals are guarded by
 actions other than `KU` and `Fresh` (`Ctx.guardedUniversalsB`), their existentials and universals
 are guarded as the witness evaluator reads them (`Ctx.guardedExistentialsB`,
 `Ctx.decidedUniversalsB`), no public name of a context or of a registry's rules has a prime
@@ -154,6 +155,60 @@ theorem formulasAndSortsB_of_formulasOnlyB {ctx : Ctx Sig} (h : ctx.formulasOnly
   List.all_eq_true.mpr fun c hc => by
     have := List.all_eq_true.mp h c hc
     cases c <;> simp_all [Constraint.isFormula, Constraint.isFormulaOrSort]
+
+/-- The constraint is a last position (`Constraint.last`), which only the step case of an
+induction has. -/
+def _root_.Tamalean.Core.Refutation.Checker.Constraint.isLast : Constraint Sig → Bool
+  | .last _ => true
+  | _ => false
+
+/-- **The context has no constraint but formulas and last positions**: the seed of a lemma, as
+`enterSeed` builds it, or the step case of an induction (`Induction.stepCases`), which has its
+last position next to its formulas.  So it has no node, no edge and no normal-form condition. -/
+def _root_.Tamalean.Core.Refutation.Checker.Ctx.formulasAndLastB (ctx : Ctx Sig) : Bool :=
+  ctx.all fun c => c.isFormula || c.isLast
+
+/-- The constraint is a formula, a sort condition or a last position. -/
+def _root_.Tamalean.Core.Refutation.Checker.Constraint.isFormulaSortOrLast (c : Constraint Sig) :
+    Bool :=
+  c.isFormulaOrSort || c.isLast
+
+/-- **The context has no constraint but formulas, sort conditions and last positions**: a seed
+(`Ctx.formulasAndLastB`), or the goal of a source table's entry (`Ctx.formulasAndSortsB`).  It has
+no node, no edge, no chain and no normal-form condition. -/
+def _root_.Tamalean.Core.Refutation.Checker.Ctx.formulasSortsAndLastB (ctx : Ctx Sig) : Bool :=
+  ctx.all Constraint.isFormulaSortOrLast
+
+/-- A context of formulas only has no constraint but formulas and last positions. -/
+theorem formulasAndLastB_of_formulasOnlyB {ctx : Ctx Sig} (h : ctx.formulasOnlyB = true) :
+    ctx.formulasAndLastB = true :=
+  List.all_eq_true.mpr fun c hc => by simp [List.all_eq_true.mp h c hc]
+
+/-- A context of formulas and sort conditions has no constraint but formulas, sort conditions and
+last positions. -/
+theorem formulasSortsAndLastB_of_formulasAndSortsB {ctx : Ctx Sig}
+    (h : ctx.formulasAndSortsB = true) : ctx.formulasSortsAndLastB = true :=
+  List.all_eq_true.mpr fun c hc => by
+    simp [Constraint.isFormulaSortOrLast, List.all_eq_true.mp h c hc]
+
+/-- A context of formulas and last positions has no constraint but formulas, sort conditions and
+last positions. -/
+theorem formulasSortsAndLastB_of_formulasAndLastB {ctx : Ctx Sig}
+    (h : ctx.formulasAndLastB = true) : ctx.formulasSortsAndLastB = true :=
+  List.all_eq_true.mpr fun c hc => by
+    have := List.all_eq_true.mp h c hc
+    cases c <;> simp_all [Constraint.isFormula, Constraint.isLast, Constraint.isFormulaSortOrLast,
+      Constraint.isFormulaOrSort]
+
+/-- **The context without its last positions** (`Constraint.last`): what the trace read off a
+solved leaf realizes.  That trace need not end at the leaf's last position, and violates the
+lemma whatever its length. -/
+def _root_.Tamalean.Core.Refutation.Checker.Ctx.withoutLast (ctx : Ctx Sig) : Ctx Sig :=
+  ctx.filter fun c => !c.isLast
+
+theorem _root_.Tamalean.Core.Refutation.Checker.Ctx.mem_withoutLast {ctx : Ctx Sig}
+    {c : Constraint Sig} : c ∈ ctx.withoutLast ↔ c ∈ ctx ∧ c.isLast = false := by
+  simp [Ctx.withoutLast]
 
 /-- **An action source each of whose cases records a step at its goal's slot**: it solves no
 premise, its goal has no constraint but formulas and sort conditions, so that a case leaves out

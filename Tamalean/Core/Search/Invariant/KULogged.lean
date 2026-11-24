@@ -123,9 +123,11 @@ theorem holds_kuLoggedInv {ctx : Ctx Sig} :
   ⟨fun h s n hn => h _ hn s n rfl, fun h _ hc s n he => h s n (he ▸ hc)⟩
 
 /-- A context without constraints but formulas and sort conditions has no node. -/
-theorem kuPremisesLogged_of_formulasAndSortsB {ctx : Ctx Sig} (h : ctx.formulasAndSortsB = true) :
+theorem kuPremisesLogged_of_formulasSortsAndLastB {ctx : Ctx Sig}
+    (h : ctx.formulasSortsAndLastB = true) :
     KUPremisesLogged T ctx := fun _ _ hn => by
-  simpa [Constraint.isFormulaOrSort] using List.all_eq_true.mp h _ hn
+  simpa [Constraint.isFormulaSortOrLast, Constraint.isFormulaOrSort, Constraint.isLast] using
+    List.all_eq_true.mp h _ hn
 
 /-- **The nodes of the part `X` of `C` have their `KU` premises logged before them in `C`.** -/
 def KULoggedIn (T : GTheory Sig) (C X : Ctx Sig) : Prop :=

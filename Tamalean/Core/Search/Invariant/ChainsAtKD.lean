@@ -56,10 +56,10 @@ def ChainsAtKD (ctx : Ctx Sig) : Prop :=
       ∃ n, Constraint.node t n ∈ ctx ∧ KDPremiseAt n l
 
 /-- A context without constraints but formulas and sort conditions keeps the invariant. -/
-theorem chainsAtKD_of_formulasAndSortsB {ctx : Ctx Sig} (h : ctx.formulasAndSortsB = true) :
+theorem chainsAtKD_of_formulasSortsAndLastB {ctx : Ctx Sig} (h : ctx.formulasSortsAndLastB = true) :
     ChainsAtKD ctx := fun s k t l hc => by
   have := List.all_eq_true.mp h _ hc
-  simp [Constraint.isFormulaOrSort] at this
+  simp [Constraint.isFormulaSortOrLast, Constraint.isFormulaOrSort, Constraint.isLast] at this
 
 /-- A node whose premise at `l` is a `KD` has a rule with a `KD` premise there. -/
 theorem kdPremiseAt_of_premise? {n : Node Sig} {l : Nat} {u : Sig.GTermPattern}
