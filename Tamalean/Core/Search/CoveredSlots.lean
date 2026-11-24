@@ -1906,10 +1906,10 @@ theorem Guards.subst_id {ok : TimeMetaId → Prop} {φ : NNFFormula Sig} {s : Ti
     Guards ok (φ.subst σ id) s :=
   (h.subst hc).mono fun _ ⟨_, ha, _, hab⟩ => hab ▸ ha
 
-theorem substitute_covered {x : TermMetaId} {t : Sig.GTermPattern} {next : Supply}
+theorem substitute_covered {x : TermMetaId} {t : Sig.GTermPattern} {pos : Nat} {next : Supply}
     {ctx : Ctx Sig} {cases : List (Supply × Ctx Sig)} (hctx : SlotsCovered ctx)
     (registry : GRuleRegistry Sig) (hs : registry.theory.constructorStructural = true)
-    (h : checkSubstituteReduction registry next ctx x t = some cases) : CasesCovered cases := by
+    (h : checkSubstituteReduction registry next ctx x t pos = some cases) : CasesCovered cases := by
   have hsf : ∀ ψ, substFormula x t ψ = ψ ∨
       (substFormula x t ψ = ψ.subst (substAt x t) id ∧ ψ.captureFree (substAt x t) id = true) := by
     intro ψ
@@ -1949,15 +1949,16 @@ theorem substitute_covered {x : TermMetaId} {t : Sig.GTermPattern} {next : Suppl
   have hmap : ctx.map (Constraint.substituteNormal registry.theory x t) =
       ctx.map (Constraint.substitute registry.theory x t) :=
     List.map_congr_left fun c _ => Constraint.substituteNormal_of_structural hs x t c
-  unfold checkSubstituteReduction at h
-  simp only [Supply.case_of_structural hs, hmap] at h
-  repeat' split at h
-  all_goals (try cases h)
+  rcases checkSubstituteReduction_cases h with ⟨rfl, -⟩ | ⟨rfl, -⟩
   · intro c hc
     rw [List.mem_singleton.mp hc]
+    dsimp only
+    rw [hmap]
     exact hY
   · intro c hc
-    rw [List.mem_singleton.mp hc]
+    rw [List.mem_singleton.mp hc, Supply.case_of_structural hs]
+    dsimp only
+    rw [hmap]
     exact hY.append_plain (by simp)
 
 theorem FfReach.replace {p q : Sig.GTermPattern} {φ : NNFFormula Sig} (h : FfReach φ) :
@@ -2047,7 +2048,7 @@ theorem checkReductionFromR_covered (registry : GRuleRegistry Sig) [RegistryEvid
       checkReductionFrom registry next ctx r = some cases → CasesCovered cases := by
     intro r hi h
     cases r with
-    | substitute x t => exact substitute_covered hctx registry hs h
+    | substitute x t pos => exact substitute_covered hctx registry hs h
     | solveFor l r x t =>
         have h' : checkSolveForReduction registry next ctx l r x t = some cases := h
         simp [checkSolveForReduction, hg] at h'

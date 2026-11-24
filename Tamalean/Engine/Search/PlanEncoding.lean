@@ -135,7 +135,7 @@ inductive RedD where
   | solveAction (s : Nat) (A : ActD)
   | variants (l r : PatD)
   | irreducibleEq (l r p q : PatD)
-  | substitute (x : Nat) (t : PatD)
+  | substitute (x : Nat) (t : PatD) (pos : Nat)
   | solveFor (l r : PatD) (x : Nat) (t : PatD)
   | splitGroupAtoms (l r u v : PatD)
   | defVariants (x : Nat) (t : PatD)
@@ -288,7 +288,7 @@ def encAtom (registry : GRuleRegistry Sig) : FormulaAtom Sig → Option AtomD
   | .irreducibleEq l r p q => do
       let x ← encPat Sig l; let y ← encPat Sig r; let u ← encPat Sig p; let v ← encPat Sig q
       some (.irreducibleEq x y u v)
-  | .substitute x t => (encPat Sig t).map (.substitute x.val ·)
+  | .substitute x t pos => (encPat Sig t).map (.substitute x.val · pos)
   | .solveFor l r x t => do
       let a ← encPat Sig l; let b ← encPat Sig r; let u ← encPat Sig t
       some (.solveFor a b x.val u)

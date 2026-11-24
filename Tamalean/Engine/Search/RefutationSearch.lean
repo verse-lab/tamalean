@@ -550,7 +550,7 @@ def Memo.updateBase (registry : GRuleRegistry Sig) (next : Supply) (ctx : Ctx Si
         chainCount := if derived then memo.chainCount + 1 else memo.chainCount }
   | .variants l r => { memo with variantSplit := (l, r) :: memo.variantSplit }
   | .splitGroupAtoms _ _ u v => { memo with atomSplit := (u, v) :: memo.atomSplit }
-  | .substitute x t => memo.substitute registry.theory x t
+  | .substitute x t _ => memo.substitute registry.theory x t
   | .normalize p q => memo.replaceP p q
   | _ => memo
 
@@ -627,7 +627,7 @@ def Memo.update (registry : GRuleRegistry Sig)
     | _ => false
   -- a step that rewrote the context may have left a term to rewrite into its normal form
   let memo' := { memo' with rewritten := match r with
-    | .substitute _ _ | .solveFor _ _ _ _ | .normalize _ _ => true
+    | .substitute _ _ _ | .solveFor _ _ _ _ | .normalize _ _ => true
     | _ => false }
   let memo' := if instanceStep || memo.derivedTarget ctx r then
     let kids := caseCtxs ((checkReductionFrom registry next ctx r).getD [])
@@ -3125,6 +3125,16 @@ def definesIn (x : TermMetaId) (t : Sig.GTermPattern) : Constraint Sig → Bool
   | .formula φ => definesAt x t φ
   | _ => false
 
+/-- **Where the context has the equation of `?x` with `t`**, for the plan to name it
+(`Reduction.substitute`), read as the checker reads it: the first constraint that is the equation,
+in either orientation (`isSubstEquation`); else the first that has it below symbols at which the
+carrier normalizes argument-wise (`hasSubstEquationBelow`); else `0`. -/
+def substitutePos (T : GTheory Sig) (ctx : Ctx Sig) (x : TermMetaId) (t : Sig.GTermPattern) :
+    Nat :=
+  match ctx.findIdx? (isSubstEquation x t) with
+  | some i => i
+  | none => (ctx.findIdx? (hasSubstEquationBelow T x t)).getD 0
+
 /-- **The substitution move**, with its cases, when the criteria's data asks for eager
 substitution (`CriteriaData.eagerSubstitution`): `substitute x t` for the oldest definition
 `?x = t` of the context (`substitutable`) whose metavariable the context mentions outside the
@@ -3148,10 +3158,11 @@ def substitutionMove? (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx
       if !ctx.any (fun c => constraintAnyMeta (pending c) c) then none else
       defs.reverse.findSome? fun (x, t) =>
         if !ctx.any (fun c => !definesIn x t c && constraintAnyMeta (· == x) c) then none else
-        match checkSubstituteReduction registry next ctx x t with
+        let pos := substitutePos registry.theory ctx x t
+        match checkSubstituteReduction registry next ctx x t pos with
         | some [c] =>
             if c.2 == ctx then none
-            else some (.substitute x t, if prunedCase registry c.2 then [] else [c])
+            else some (.substitute x t pos, if prunedCase registry c.2 then [] else [c])
         | _ => none
 
 /-! ## Rewriting what a substitution leaves into its normal form

@@ -616,7 +616,7 @@ theorem checkReductionFrom_decomposition (registry : GRuleRegistry Sig) [Registr
   have d : (∀ c ∈ cases, Decomposed registry sources next ctx c) →
       ∀ c ∈ cases, ReductionCase registry sources next ctx c := fun hd c hc => .inl (hd c hc)
   cases r with
-  | substitute x t =>
+  | substitute x t pos =>
       exact fun c hc => .inr (.inl (substitute_decomposition registry hn.structural h c hc))
   | normalize p q => exact fun c hc => .inr (.inl (normalize_decomposition registry hn.structural hr hb h c hc))
   | solveFor l r x t =>

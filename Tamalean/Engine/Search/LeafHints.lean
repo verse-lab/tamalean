@@ -180,7 +180,7 @@ structure LeafAcc (Sig : GProtocolSignature) where
 
 /-- The `substitute` steps at the head of a plan, one after another. -/
 def substituteRun : Plan Sig → Nat
-  | .reduce (.substitute _ _) [p] => substituteRun p + 1
+  | .reduce (.substitute _ _ _) [p] => substituteRun p + 1
   | _ => 0
 
 /-- **The reduction takes a source case** at `ctx`, whose supply is `next`: a `solveAction` or a

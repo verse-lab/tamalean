@@ -620,7 +620,7 @@ def checkReductionFrom (registry : GRuleRegistry Sig) [E : RegistryEvidence regi
   | .variants l r => checkVariantsReduction registry next ctx l r
   | .irreducibleEq l r p q => checkIrreducibleEqReduction registry next ctx l r p q
   -- a definition of the context, substituted (`Substitute.lean`)
-  | .substitute x t => checkSubstituteReduction registry next ctx x t
+  | .substitute x t pos => checkSubstituteReduction registry next ctx x t pos
   -- an equation in a group, solved for a metavariable (`SolveFor.lean`)
   | .solveFor l r x t => checkSolveForReduction registry next ctx l r x t
   -- two atoms of an equation in a group, equal or apart (`GroupAtoms.lean`)

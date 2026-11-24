@@ -447,7 +447,7 @@ theorem checkReductionFrom_bounds (registry : GRuleRegistry Sig) [RegistryEviden
     {cases : List (Supply × Ctx Sig)} (hnext : next.Bounds ctx)
     (h : checkReductionFrom registry next ctx r = some cases) : CasesBounded cases := by
   cases r with
-  | substitute x t => exact fun c hc => (substitute_bounds hnext h c hc).2.2
+  | substitute x t pos => exact fun c hc => (substitute_bounds hnext h c hc).2.2
   | solveFor l r x t => exact solveFor_bounded registry hnext h
   | splitGroupAtoms l r u v => exact (splitGroupAtoms_cases registry h).bounded hnext
   | defVariants x t => exact defVariants_bounded registry hnext h

@@ -91,18 +91,60 @@ def Constraint.substitute (T : GTheory Sig) (x : TermMetaId) (t : Sig.GTermPatte
   | .irreducibleAC p =>
       if evalNormal T t then .irreducibleAC (p.subst (substAt x t)) else .irreducibleAC p
 
+/-- **A formula with `?x` replaced by `t`, or `none` where `substFormula` leaves it as it is**: the
+defining equation, and a formula in which the replacement would be captured. -/
+def substFormula? (x : TermMetaId) (t : Sig.GTermPattern) (φ : NNFFormula Sig) :
+    Option (NNFFormula Sig) :=
+  if definesAt x t φ then none
+  else if φ.captureFree (substAt x t) id then some (φ.subst (substAt x t) id) else none
+
+/-- **A constraint with `?x` replaced by `t`, or `none` where `Constraint.substitute` leaves it as
+it is**: the defining equation, a formula in which the replacement would be captured, a
+normal-form condition where the instance of `t` need not be a normal form, and an edge and a
+chain, which name no term. -/
+def Constraint.substitute? (T : GTheory Sig) (x : TermMetaId) (t : Sig.GTermPattern) :
+    Constraint Sig → Option (Constraint Sig)
+  | .formula φ => (substFormula? x t φ).map .formula
+  | .termCondition c => some (.termCondition (c.subst (substAt x t)))
+  | .node s n => some (.node s (n.subst (substAt x t)))
+  | .edge _ _ _ _ | .chain _ _ _ _ => none
+  | .irreducible p =>
+      if evalNormal T t then some (.irreducible (p.subst (substAt x t))) else none
+  | .irreducibleAC p =>
+      if evalNormal T t then some (.irreducibleAC (p.subst (substAt x t))) else none
+
+/-- **`?x` occurs in a pattern the substitution rewrites**: a formula's, a sort condition's, one
+of a node's instance, a normal-form condition's. -/
+def Constraint.mentions (x : TermMetaId) : Constraint Sig → Bool
+  | .formula φ => φ.termMetas.contains x
+  | .termCondition c => c.metas.contains x
+  | .node _ n => n.inst.any (·.metas.contains x)
+  | .edge _ _ _ _ | .chain _ _ _ _ => false
+  | .irreducible p | .irreducibleAC p => p.metas.contains x
+
 /-- **A constraint with `?x` replaced by `t`, as the checker writes it**: `Constraint.substitute`,
 in normal form (`Constraint.toNormal`) where that changes the constraint, as Tamarin keeps the terms
-of its constraint systems normal after it applies a substitution.  A constraint without `?x` stays
-as written, and so does one the substitution leaves as it is.  Over a carrier whose constructors
-have no equations, the substitution as it is. -/
+of its constraint systems normal after it applies a substitution.  A constraint that does not
+mention `?x` (`Constraint.mentions`) stays as written, over every carrier, before anything else is
+looked at; so does one the substitution leaves as it is, which it reports
+(`Constraint.substitute?`) rather than the checker comparing the result with the constraint.  Over
+a carrier whose constructors have no equations, the substitution as it is. -/
 def Constraint.substituteNormal (T : GTheory Sig) (x : TermMetaId) (t : Sig.GTermPattern)
     (c : Constraint Sig) : Constraint Sig :=
-  if T.constructorStructural then c.substitute T x t
-  else if !c.termMetas.contains x then c
-  else
-    let c' := c.substitute T x t
-    if c' = c then c else c'.toNormal T
+  if !c.mentions x then c
+  else match c.substitute? T x t with
+    | none => c
+    | some c' => if T.constructorStructural then c' else c'.toNormal T
+
+/-- **The constraint is the equation of `?x` with `t`**, in either orientation. -/
+def isSubstEquation (x : TermMetaId) (t : Sig.GTermPattern) (c : Constraint Sig) : Bool :=
+  decide (c = Constraint.eqTerm (.metaVar x) t) || decide (c = Constraint.eqTerm t (.metaVar x))
+
+/-- **The constraint has the equation of `?x` with `t` below symbols at which the carrier
+normalizes argument-wise**, in either orientation (`ctxEqPairs`). -/
+def hasSubstEquationBelow (T : GTheory Sig) (x : TermMetaId) (t : Sig.GTermPattern)
+    (c : Constraint Sig) : Bool :=
+  (ctxEqPairs T [c]).any fun e => decide (e = (.metaVar x, t)) || decide (e = (t, .metaVar x))
 
 /-- **The `substitute x t` reduction**: `?x` does not occur in `t`, and the context has the
 equation of `?x` with `t`, in either orientation.  One case: the context with `?x` replaced by
@@ -111,15 +153,21 @@ The equation is one the context records, which stays where it is; or one it has 
 which the carrier normalizes argument-wise (`ctxEqPairs`), which the case then states in
 front.  The case has no name the
 context lacks, but those of `t` where the case states the equation, so its supply is the
-context's, raised above the equation's names there. -/
+context's, raised above the equation's names there.
+
+Each of the two is looked for first at the position `pos` the plan names, and through the context
+only where that position does not hold it: a plan the search writes names the position, and one
+written by hand need not.  So the position changes how long the check takes, never its result
+(`checkSubstituteReduction_pos`). -/
 def checkSubstituteReduction (registry : GRuleRegistry Sig) (next : Supply) (ctx : Ctx Sig)
-    (x : TermMetaId) (t : Sig.GTermPattern) : Option (List (Supply × Ctx Sig)) :=
+    (x : TermMetaId) (t : Sig.GTermPattern) (pos : Nat := 0) : Option (List (Supply × Ctx Sig)) :=
   if t.metas.contains x then none
-  else if ctx.contains (Constraint.eqTerm (.metaVar x) t)
-      || ctx.contains (Constraint.eqTerm t (.metaVar x)) then
+  -- the equation itself: where the plan says it is, else anywhere in the context
+  else if (ctx[pos]?.any (isSubstEquation x t) || ctx.any (isSubstEquation x t)) then
     some [(next, ctx.map (Constraint.substituteNormal registry.theory x t))]
-  else if (ctxEqPairs registry.theory ctx).any fun e =>
-      decide (e = (.metaVar x, t)) || decide (e = (t, .metaVar x)) then
+  -- the equation below argument-wise symbols: where the plan says it is, else anywhere
+  else if (ctx[pos]?.any (hasSubstEquationBelow registry.theory x t)
+      || ctx.any (hasSubstEquationBelow registry.theory x t)) then
     some [next.case registry.theory [Constraint.eqTerm (.metaVar x) t]
       (ctx.map (Constraint.substituteNormal registry.theory x t))]
   else none

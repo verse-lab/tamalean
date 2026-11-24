@@ -291,7 +291,7 @@ theorem dropStep_kept {registry : GRuleRegistry Sig}
     planKept registry D next ctx (dropStep registry D next ctx p) = true := by
   unfold dropStep
   split
-  · rename_i x t sub
+  · rename_i x t _ sub
     cases hr : (respell registry D x t next ctx sub).filter
         (planKept registry D next ctx) with
     | none => simpa using h

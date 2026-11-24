@@ -4598,19 +4598,18 @@ theorem substitutionMove?_isSome {registry : GRuleRegistry Sig} {D : CriteriaDat
       · exact (List.mem_filter.mp hu).1
     exact eq_of_mem_ctxDefs hu' hd
   -- the checker substitutes `t` for `?x`, and the case changes the context
-  have hcs : ∃ c', checkSubstituteReduction registry next ctx x t = some [c'] ∧ c'.2 ≠ ctx := by
-    unfold checkSubstituteReduction
+  have hcs : ∃ c', checkSubstituteReduction registry next ctx x t
+      (substitutePos registry.theory ctx x t) = some [c'] ∧ c'.2 ≠ ctx := by
     have hxt' : t.metas.contains x = false := by simpa using hxt
-    simp only [hxt', Bool.false_eq_true, ↓reduceIte]
-    split
-    · exact ⟨_, rfl, map_ne_self_of_mem hc hch⟩
-    · have hpair : ((ctxEqPairs registry.theory ctx).any fun e =>
-          decide (e = (.metaVar x, t)) || decide (e = (t, .metaVar x))) = true := by
-        rcases mem_ctxEqPairs_of_mem_ctxDefs hd with h | h
-        · exact List.any_eq_true.mpr ⟨_, h, by simp⟩
-        · exact List.any_eq_true.mpr ⟨_, h, by simp⟩
-      simp only [hpair, ↓reduceIte]
-      refine ⟨_, rfl, fun h => ?_⟩
+    have hdef : (GTermPattern.metaVar x, t) ∈ ctxEqPairs registry.theory ctx ∨
+        (t, GTermPattern.metaVar x) ∈ ctxEqPairs registry.theory ctx :=
+      mem_ctxEqPairs_of_mem_ctxDefs hd
+    obtain ⟨cs, hcs⟩ := Option.isSome_iff_exists.mp
+      (checkSubstituteReduction_isSome (next := next) (pos := substitutePos registry.theory ctx x t)
+        hxt' (.inr (.inr hdef)))
+    rcases checkSubstituteReduction_cases hcs with ⟨rfl, -⟩ | ⟨rfl, -⟩
+    · exact ⟨_, hcs, map_ne_self_of_mem hc hch⟩
+    · refine ⟨_, hcs, fun h => ?_⟩
       have := congrArg List.length h
       simp [Supply.case] at this
   obtain ⟨c', hc', hc'ne⟩ := hcs
