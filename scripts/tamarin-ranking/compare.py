@@ -15,13 +15,15 @@ that answers a goal Tamarin's ranking sees, and the move's kind in brackets for 
 simplifier makes, which is left out here.
 
 The walk follows Tamarin's steps in order.  At each, the plan's next step is compared with it, the
-goals' variables erased (`shape`); where they differ and the plan's step has one case, that step is
+goals' variables erased (`shape`), where a variable of sort fresh or public stands for a name of
+its sort only (`agree`: `KU(~n)` is not `KU(senc(…))`); where they differ and the plan's step has one case, that step is
 one the plan has and Tamarin does not (`+`), and the walk goes on below it; a step of Tamarin's the
 plan lacks is `-`; two steps with different goals where neither can be passed are `≠`, and the walk
 stops there.  Where the goals agree (`=`), the cases are paired by the rules they add (Tamarin's
 `c_f` is the construction `ku_f`), the others by position, and each pair is walked.  A goal the
-plan has as `+` and Tamarin solves later on the same path is an order that differs, `↕`.  The
-last line counts the kinds.
+plan has as `+` and Tamarin solves later on the same path is an order that differs, `↕`, and so
+is a goal of Tamarin's that the plan does not take at that point but takes below the step it takes
+instead (the walk stops there).  The last line counts the kinds.
 
 What the kinds say about the ranking.  `=` and `≈` are the same choice.  `+` and `-` are steps one
 tool has and the other does not, where the two constraint systems differ (a premise Tamarin's
@@ -30,7 +32,8 @@ cases); they say nothing about the order.  `≠` and `↕` are the ranking's: fr
 tools have, the two take different ones first.
 
 With `--check`, the comparison also fails (exit status 1) where it has a `≠` or a `↕`, and names
-the lemma and the step on standard error, with the steps and cases on the way down to it.
+the lemma and the step on standard error, with the steps and cases on the way down to it.  A run
+of `certify` that printed no plan (out of fuel, say) fails with or without `--check`.
 `compare-all.sh --check` runs it on every lemma and also fails where its output is not
 `comparison.txt`, so that a new `+` or `-` shows in review.  CI runs that check on the plans
 `Tamalean/Test/Search/TamarinRanking.lean` pins, which `lake test` keeps current.
@@ -58,6 +61,8 @@ def tokenize(s):
             i = j + 1
         elif c in "~$?" or c.isalnum() or c == "_":
             j = i + 1
+            if c in "~$" and s[j:j + 1] == "?":  # the plan's `~?8`, a metavariable of a sort
+                j += 1
             while j < len(s) and (s[j].isalnum() or s[j] in "_."):
                 j += 1
             toks.append(("name", s[i:j]))
@@ -164,17 +169,21 @@ def shape(goal):
     return render(shape_tree(goal))
 
 
-def term_tree(t):
+def term_tree(t, sorts=False):
+    """The term with its variables erased: `_`, or with `sorts`, `_~` for one of sort fresh and
+    `_$` for one of sort public, which stand for a name of their sort only."""
     kind, v = t
     if kind == "var":
+        if sorts and v[:1] in ("~", "$"):
+            return "_" + v[0]
         return "_"
     if kind == "pub":
         return v
     if kind == "pair":
-        return ("<>", [term_tree(a) for a in flatten_pair(t)])
+        return ("<>", [term_tree(a, sorts) for a in flatten_pair(t)])
     if kind in ("mult", "xor", "union"):
-        return (kind, sorted((term_tree(a) for a in flatten_ac(t, kind)), key=render))
-    return (kind, [term_tree(a) for a in v])
+        return (kind, sorted((term_tree(a, sorts) for a in flatten_ac(t, kind)), key=render))
+    return (kind, [term_tree(a, sorts) for a in v])
 
 
 def render(x):
@@ -186,9 +195,9 @@ def render(x):
     return head + "(" + ", ".join(render(a) for a in args) + ")"
 
 
-def shape_tree(goal):
+def shape_tree(goal, sorts=False):
     """The goal as a tree: its kind and, for a fact, its name, its premise position and its
-    terms with the variables erased (`_`)."""
+    terms with the variables erased (`term_tree`)."""
     g = goal.translate(SUBSCRIPT).strip()
     if "~~>" in g:
         return "chain"
@@ -201,18 +210,22 @@ def shape_tree(goal):
         return g
     bang, fact, args, pos = m.groups()
     try:
-        terms = [term_tree(t) for t in parse_terms(args)]
+        terms = [term_tree(t, sorts) for t in parse_terms(args)]
     except (IndexError, ValueError):
         return g
     return (f"{bang}{fact}" + (f" ▶{pos}" if pos is not None else ""), terms)
 
 
 def agree(a, b):
-    """The two trees agree where a variable (`_`) on either side stands for any term: one goal is
-    an instance of the other, as where one tool's system has a variable the other has
-    instantiated."""
+    """The two trees agree where a variable (`_`) on either side stands for any term, and one of
+    sort fresh or public (`_~`, `_$`) for a variable or a name of its sort: one goal is an
+    instance of the other, as where one tool's system has a variable the other has
+    instantiated.  A fresh name never agrees with an application: `KU(~n)` is not `KU(senc(…))`."""
     if a == "_" or b == "_":
         return True
+    for x, y in ((a, b), (b, a)):
+        if x in ("_~", "_$"):
+            return y == x or (x == "_$" and isinstance(y, str) and y.startswith("'"))
     if isinstance(a, str) or isinstance(b, str):
         return a == b
     return a[0] == b[0] and len(a[1]) == len(b[1]) and all(agree(x, y) for x, y in zip(a[1], b[1]))
@@ -296,10 +309,28 @@ def parse_tamarin(text, lemma):
     return steps(0)
 
 
-def parse_ours(text, index=0):
-    """The plan the `index`-th trace prints, as a list of steps (simplifier steps left out)."""
-    blocks = re.split(r"the plan in Tamarin's proof syntax:\n", text)[1:]
-    block = blocks[index]
+def runs(text):
+    """The messages of each `certify` run: in a test file, the docstring of each `#guard_msgs`
+    that pins a run of `certify`, so that a run that printed no plan keeps its place; in other
+    output, each message that prints a plan."""
+    if "#guard_msgs" in text:
+        pins = re.findall(r"^/--\n(.*?)^-/\n#guard_msgs\b", text, re.S | re.M)
+        return [p for p in pins if "certify" in p]
+    return ["the plan in Tamarin's proof syntax:\n" + b
+            for b in re.split(r"the plan in Tamarin's proof syntax:\n", text)[1:]]
+
+
+def parse_ours(text, index=0, lemma="plan"):
+    """The plan the `index`-th run of `certify` prints, as a list of steps (simplifier steps left
+    out); exits with a message where that run printed none."""
+    rs = runs(text)
+    if index >= len(rs):
+        sys.exit(f"{lemma}: there is no run {index} of certify: the output has {len(rs)}")
+    parts = re.split(r"the plan in Tamarin's proof syntax:\n", rs[index], maxsplit=1)
+    if len(parts) < 2:
+        first = next((l for l in rs[index].splitlines() if l.strip()), "")
+        sys.exit(f"{lemma}: run {index} of certify printed no plan: {first}")
+    block = parts[1]
     toks = []
     for l in block.splitlines():
         if not l.strip() or re.match(r"^(\S*(info|warning|error)\b|---|-/)", l):
@@ -376,6 +407,22 @@ def earlier(goal, passed):
     return s not in ("disjunction", "split", "chain") and s in passed
 
 
+def later(goal, os_):
+    """The plan solves this goal of Tamarin's later on the path: a step of `os_` or below one has
+    a goal that agrees with it, not one of the kinds whose shape names no fact."""
+    if shape(goal) in ("disjunction", "split", "chain"):
+        return None
+    g = shape_tree(goal, True)
+    for o in os_:
+        if agree(g, shape_tree(o.goal, True)):
+            return o
+        for _, sub in o.cases:
+            hit = later(goal, sub)
+            if hit is not None:
+                return hit
+    return None
+
+
 def walk(ts, os_, depth, report, passed):
     pad = "  " * depth
     while ts or os_:
@@ -391,7 +438,7 @@ def walk(ts, os_, depth, report, passed):
             return
         t, o = ts[0], os_[0]
         st, so = shape_tree(t.goal), shape_tree(o.goal)
-        if agree(st, so):
+        if agree(shape_tree(t.goal, True), shape_tree(o.goal, True)):
             mark = "=" if st == so else "≈"
             report.append((mark, f"{pad}{mark} {t.goal}"))
             if mark == "≈":
@@ -413,6 +460,13 @@ def walk(ts, os_, depth, report, passed):
             report.append(("↕", f"{pad}↕ solved earlier by the plan: {t.goal}"))
             ts = t.cases[0][1] if len(t.cases) == 1 else []
             continue
+        hit = later(t.goal, os_)
+        if hit is not None:
+            # the plan has the goal, and takes another one first: the walk stops here
+            report.append(("↕", f"{pad}↕ solved later by the plan: {t.goal}"))
+            report.append((None, f"{pad}  plan first:  {o.goal}"))
+            report.append((None, f"{pad}  plan later:  {hit.goal}"))
+            return
         if len(t.cases) == 1:
             report.append(("-", f"{pad}- Tamarin only: {t.goal}"))
             ts = t.cases[0][1]
@@ -433,7 +487,7 @@ def walk(ts, os_, depth, report, passed):
 def where(report, k):
     """The lines of the report above its `k`-th on the way down to it: each nearest earlier line
     with less indentation (the steps and cases the walk went through), then the line itself and
-    the plan's goal that follows a `≠`."""
+    the plan's goals that follow it."""
     def indent(line):
         return len(line) - len(line.lstrip())
     path, ind = [], indent(report[k][1])
@@ -442,8 +496,10 @@ def where(report, k):
             path.insert(0, line)
             ind = indent(line)
     path.append(report[k][1])
-    if report[k][0] == "≠" and k + 1 < len(report):
-        path.append(report[k + 1][1])
+    for m, line in report[k + 1:]:
+        if m is not None or not line.lstrip().startswith("plan"):
+            break
+        path.append(line)
     return path
 
 
@@ -456,7 +512,7 @@ def main():
     ours = open(args[2]).read()
     index = int(args[3]) if len(args) > 3 else 0
     report = []
-    walk(parse_tamarin(tam, lemma), parse_ours(ours, index), 0, report, [])
+    walk(parse_tamarin(tam, lemma), parse_ours(ours, index, lemma), 0, report, [])
     for _, line in report:
         print(line)
     n = {k: sum(1 for m, _ in report if m == k) for k in ("=", "≈", "≠", "+", "-", "↕")}
@@ -465,8 +521,8 @@ def main():
     if check:
         bad = [k for k, (m, _) in enumerate(report) if m in ("≠", "↕")]
         for k in bad:
-            kind = ("the two pick different goals" if report[k][0] == "≠"
-                    else "the plan solves Tamarin's goal earlier on the path")
+            kind = ("the two take different goals" if report[k][0] == "≠"
+                    else "the plan solves Tamarin's goal in another order")
             print(f"{lemma}: the plan leaves Tamarin's proof: {kind}, at", file=sys.stderr)
             for line in where(report, k):
                 print(f"    {line}", file=sys.stderr)
