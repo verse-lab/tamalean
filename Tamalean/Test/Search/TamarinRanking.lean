@@ -289,9 +289,6 @@ info: certify: the plan in Tamarin's proof syntax:
 [decomposeFormula]
 solve( Commit( 'I', 'R', <?0, <?1, ?2>> ) @ #0 )
 solve( St_Alice_1( ?3, ?0, ?1, ?6, ?7, ?8 ) ▶0 #0 )
-solve( Setup_Alice( ?3, ?0, ?1, ?6, ?7 ) ▶0 #6 )
-solve( !Sk( ?0, ?6 ) ▶1 #10 )
-solve( !Pubk( ?1, pk(?7) ) ▶2 #10 )
 solve( !KU( sign(format('0', ?1, ?0, exp('g', ?8), ?9), ?7) ) @ #5 )
   case 1/3 Register_key+fr+Alice_init+Alice_send+Alice_recvAndSend+isend+irecv+coerce
     by contradiction
@@ -317,9 +314,6 @@ info: certify: the plan in Tamarin's proof syntax:
 [decomposeFormula]
 solve( Commit( 'R', 'I', <?0, <?1, ?2>> ) @ #0 )
 solve( St_Bob_1( ?3, ?1, ?0, ?6, ?7, ?8, ?9 ) ▶0 #0 )
-solve( Setup_Bob( ?3, ?1, ?0, ?6, ?7 ) ▶0 #6 )
-solve( !Sk( ?1, ?6 ) ▶1 #13 )
-solve( !Pubk( ?0, pk(?7) ) ▶2 #13 )
 solve( !KU( sign(format('1', ?0, ?1, exp('g', ?8), ?9), ?7) ) @ #5 )
   case 1/3 Register_key+fr+Alice_init+Alice_send+Alice_recvAndSend+isend+irecv+coerce
     by contradiction
@@ -349,9 +343,6 @@ solve( Secret( ?0, ?1, ?2 ) @ #0 )
   case 1/2 Alice_recvAndSend+isend
     [substitute]
     solve( St_Alice_1( ?3, ?0, ?1, ?6, ?7, ?8 ) ▶0 #0 )
-    solve( Setup_Alice( ?3, ?0, ?1, ?6, ?7 ) ▶0 #8 )
-    solve( !Sk( ?0, ?6 ) ▶1 #12 )
-    solve( !Pubk( ?1, pk(?7) ) ▶2 #12 )
     solve( !KU( sign(format('0', ?1, ?0, exp('g', ?8), ?9), ?7) ) @ #7 )
       case 1/3 Register_key+fr+Alice_init+Alice_send+Alice_recvAndSend+isend+irecv+coerce
         by contradiction
@@ -370,9 +361,6 @@ solve( Secret( ?0, ?1, ?2 ) @ #0 )
   case 2/2 Bob_recv+isend
     [substitute]
     solve( St_Bob_1( ?3, ?1, ?0, ?6, ?7, ?8, ?9 ) ▶0 #0 )
-    solve( Setup_Bob( ?3, ?1, ?0, ?6, ?7 ) ▶0 #8 )
-    solve( !Sk( ?1, ?6 ) ▶1 #15 )
-    solve( !Pubk( ?0, pk(?7) ) ▶2 #15 )
     solve( !KU( sign(format('1', ?0, ?1, exp('g', ?8), ?9), ?7) ) @ #7 )
       case 1/3 Register_key+fr+Alice_init+Alice_send+Alice_recvAndSend+isend+irecv+coerce
         [substitute]

@@ -41,9 +41,9 @@ total: 4 leaves; 0 in Lean's context, all closed; 4 by a reflected closer, of wh
 
 set_option tamalean.certifyStats true in
 /--
-info: certify: plan of 15 nodes, 4 leaves, all by a reflected closer: clashEquation ×1, openContra ×2, freshTwiceClash ×1, 0 eager splits, 0 merges, checked over non-redundant traces
+info: certify: plan of 12 nodes, 4 leaves, all by a reflected closer: clashEquation ×1, openContra ×2, freshTwiceClash ×1, 0 eager splits, 0 merges, checked over non-redundant traces
 ---
-info: certify: census: solvePremise 4, solveAction 3, decomposeFormula 2, freshUnique 1, nodeEq 1; 0 substitute steps right after a source case or table entry; 4 nodes below a fresh name's source, 3 of them below a freshUnique at its case
+info: certify: census: solveAction 3, decomposeFormula 2, freshUnique 1, nodeEq 1, solvePremise 1; 0 substitute steps right after a source case or table entry; 4 nodes below a fresh name's source, 3 of them below a freshUnique at its case
 -/
 #guard_msgs in
 /-- `ni_agreement_init` over the base model, by `certify`, with the lemma set that states

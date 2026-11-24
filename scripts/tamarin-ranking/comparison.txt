@@ -89,9 +89,6 @@ injective_agreement_A: 5 steps agree, 0 agree up to an instance, 0 in another or
 ## dh_ni_agreement_init
 = Commit( 'I', 'R', <A, B, x> ) @ #i
     = St_Alice_1( ridA, A, B, skA, skB, x ) ▶₀ #i
-        + plan only:    Setup_Alice( ?3, ?0, ?1, ?6, ?7 ) ▶0 #6
-        + plan only:    !Sk( ?0, ?6 ) ▶1 #10
-        + plan only:    !Pubk( ?1, pk(?7) ) ▶2 #10
         = !KU( sign(format('0', $A.1, $A, 'g'^~x, Y), ~skA.1) ) @ #vk
           case Bob_recvAndSend / Register_key+fr+Bob_init+Bob_recvAndSend+isend+irecv+coerce
           case c_sign / ku_sign
@@ -99,14 +96,11 @@ injective_agreement_A: 5 steps agree, 0 agree up to an instance, 0 in another or
               case Corrupt_Ltk / Register_key+fr+Corrupt_Ltk+irecv+coerce
               case — / gen_fresh+fr
           case — / Register_key+fr+Alice_init+Alice_send+Alice_recvAndSend+isend+irecv+coerce
-ni_agreement_init: 4 steps agree, 0 agree up to an instance, 0 in another order, 3 plan only, 0 Tamarin only, 0 differ
+ni_agreement_init: 4 steps agree, 0 agree up to an instance, 0 in another order, 0 plan only, 0 Tamarin only, 0 differ
 
 ## dh_ni_agreement_resp
 = Commit( 'R', 'I', <A, B, x> ) @ #i
     = St_Bob_1( ridB, B, A, skB, skA, y, X ) ▶₀ #i
-        + plan only:    Setup_Bob( ?3, ?1, ?0, ?6, ?7 ) ▶0 #6
-        + plan only:    !Sk( ?1, ?6 ) ▶1 #13
-        + plan only:    !Pubk( ?0, pk(?7) ) ▶2 #13
         - Tamarin only: splitEqs(1)
           case split_case_1 / (the plan, from here)
             = !KU( sign(format('1', $A.1, $A, 'g'^~y, X), ~skA.1) ) @ #vk
@@ -133,16 +127,13 @@ ni_agreement_init: 4 steps agree, 0 agree up to an instance, 0 in another order,
                   case — / gen_fresh+fr
               case — / Register_key+fr+Alice_init+Alice_send+Alice_recvAndSend+isend+irecv+coerce
               case — / Register_key+fr+Bob_init+Bob_recvAndSend+isend+irecv+coerce
-ni_agreement_resp: 7 steps agree, 1 agree up to an instance, 0 in another order, 3 plan only, 1 Tamarin only, 0 differ
+ni_agreement_resp: 7 steps agree, 1 agree up to an instance, 0 in another order, 0 plan only, 1 Tamarin only, 0 differ
 
 ## dh_forward_secrecy
 + plan only:    K( ?2 ) @ #2
 = Secret( A, B, m ) @ #i
   case Alice_recvAndSend / Alice_recvAndSend+isend
     = St_Alice_1( ridA, A, B, skA, skB, x ) ▶₀ #i
-        + plan only:    Setup_Alice( ?3, ?0, ?1, ?6, ?7 ) ▶0 #8
-        + plan only:    !Sk( ?0, ?6 ) ▶1 #12
-        + plan only:    !Pubk( ?1, pk(?7) ) ▶2 #12
         = !KU( sign(format('0', $A.1, $A, 'g'^~x, Y), ~skA.1) ) @ #vk.1
           case Bob_recvAndSend / Register_key+fr+Bob_init+Bob_recvAndSend+isend+irecv+coerce
             = !KU( 'g'^(~x*~y) ) @ #vk.1
@@ -215,9 +206,6 @@ ni_agreement_resp: 7 steps agree, 1 agree up to an instance, 0 in another order,
           case — / Register_key+fr+Alice_init+Alice_send+Alice_recvAndSend+isend+irecv+coerce
   case Bob_recv / Bob_recv+isend
     = St_Bob_1( ridB, B, A, skB, skA, y, X ) ▶₀ #i
-        + plan only:    Setup_Bob( ?3, ?1, ?0, ?6, ?7 ) ▶0 #8
-        + plan only:    !Sk( ?1, ?6 ) ▶1 #15
-        + plan only:    !Pubk( ?0, pk(?7) ) ▶2 #15
         - Tamarin only: splitEqs(1)
           case split_case_1 / (the plan, from here)
             = !KU( sign(format('1', $A.1, $A, 'g'^~y, X), ~skA.1) ) @ #vk.1
@@ -248,7 +236,7 @@ ni_agreement_resp: 7 steps agree, 1 agree up to an instance, 0 in another order,
               case — / Register_key+fr+Alice_init+Alice_send+Alice_recvAndSend+isend+irecv+coerce
                 + plan only:    !KU( exp('g', mult(?8, ?18)) ) @ #3
               case — / Register_key+fr+Bob_init+Bob_recvAndSend+isend+irecv+coerce
-forward_secrecy: 11 steps agree, 1 agree up to an instance, 0 in another order, 10 plan only, 29 Tamarin only, 0 differ
+forward_secrecy: 11 steps agree, 1 agree up to an instance, 0 in another order, 4 plan only, 29 Tamarin only, 0 differ
 
 ## LAK06_helpingSecrecy
 + plan only:    Create( ?0 ) @ #0

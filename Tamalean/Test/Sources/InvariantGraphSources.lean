@@ -142,14 +142,17 @@ info: (some [[setup, fr, initiatereader, fr, irecv, coerce], [kd_fst, setup, fr,
     nodeRules (c.2.take (c.2.length - ctxFresh.length)))
 
 /-- For its criteria the frontend registers the model's source table
-(`LAK06.registry_sourceTable`: the entries of `KU(h(?0))` and of `KU` of a fresh name), with its
-certificate over the traces the criteria keep. -/
+(`LAK06.registry_sourceTable`: the entries of `KU(h(?0))` and of `KU` of a fresh name) and, the
+model being outside the completeness scope by its carrier, the table of its premise goals
+(`LAK06.registry_premiseTable`), with their certificate over the traces the criteria keep. -/
 example : DefaultGraphSourcesUnderCriteria.sources (registry := registry) =
-    SourceEntry.graphSources registry_sourceTable := rfl
+    SourceEntry.graphSources registry_sourceTable ++
+      SourceEntry.graphSourcesWithPremises registry_premiseTable := rfl
 
 example : CertifiedGraphSourcesOn registry
     (HasRedundancyCriteria.criteria (registry := registry)).NonRedundant
-    (SourceEntry.graphSources registry_sourceTable) :=
+    (SourceEntry.graphSources registry_sourceTable ++
+      SourceEntry.graphSourcesWithPremises registry_premiseTable) :=
   inferInstance
 
 -- The table has the entries of `KU(h(?0))` and of a fresh name, both in the scope.

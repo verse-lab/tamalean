@@ -204,9 +204,9 @@ theorem no_hash : Lemmas.no_hash := by
 
 /--
 info: no_name: 1 leaf; 1 by a reflected closer (groupConflict ×1), all closed by the leaf tactics too
-no_pair: 1 leaf; 1 by a reflected closer (groupConflict ×1), all closed by the leaf tactics too
-no_hash: 1 leaf; 1 by a reflected closer (groupConflict ×1), all closed by the leaf tactics too
-total: 3 leaves; 0 in Lean's context, all closed; 3 by a reflected closer, of which the leaf tactics close 3; axioms: propext, Classical.choice, Quot.sound
+no_pair: 0 leaves, all in Lean's context and closed
+no_hash: 0 leaves, all in Lean's context and closed
+total: 1 leaves; 0 in Lean's context, all closed; 1 by a reflected closer, of which the leaf tactics close 1; axioms: propext, Classical.choice, Quot.sound
 -/
 #guard_msgs in
 #grind_leaves certify [no_name, no_pair, no_hash]
