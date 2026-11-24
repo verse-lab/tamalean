@@ -275,8 +275,8 @@ Tamarin's normal dependency graphs order the attacker's knowledge of one message
 concluding `K↓(m)` comes before a node concluding `K↑(m)`, which is a `coerce` or the
 construction of a pair (CSF'12, §V-C, N6); its simplifier adds the ordering
 (`exploitUniqueMsgOrder`, `Theory/Constraint/Solver/Simplify.hs`).  Every generated model that
-passes the package's requirements declares it among its built-in criteria, after the merges:
-no step concludes `KD t` after a step concluding `KU t`, and a step concluding `KU t` after a
+passes the requirements of the built-in criteria declares it among them, after the merges and
+with fresh names (`Builtin.deductionOrderFreshCriteria`): no step concludes `KD t` after a step concluding `KU t`, and a step concluding `KU t` after a
 step concluding `KD t` is a `coerce` unless `t` is a pair.
 
 What is checked here:
@@ -360,12 +360,6 @@ example (dt : GDetailedTrace S) :
 /-- The checker's evidence enables the ordering. -/
 example : ReductionEvidence.kdBeforeKu (R := criteria) = true := by decide
 
-/-- The built-in criteria with the package, which a model that fails the bundle's checks keeps:
-the elimination below is the package's own (`DeconstructionFirst.eliminate`). -/
-abbrev builtin : RedundancyCriteria registry :=
-  Builtin.criteria registry [registryPairingHead] (some registryFreshNames)
-    (some registryDeconstructionFirst)
-
 /-! ## The attacker builds a ciphertext and later receives it -/
 
 def k : Term := .fresh 0
@@ -400,40 +394,30 @@ after building it. -/
 example : MergedBy GFact.isKU dt ∧ MergedBy GFact.isKD dt := by decide
 example : ¬ DeconstructionFirst (transparentTerm registry [registryPairingHead]) dt := by decide
 
-/-- **The elimination drops the reception and the decryption** of the ciphertext the attacker
-built… -/
-example : (builtin.eliminate dt).map (·.lawfulRule.rule.name) =
-    ["fr", "Leak", "irecv", "coerce", "fr", "gen_fresh", "ku_senc", "isend", "Echo"] := by
+/-- **The model's criteria, the bundle, drop the reception and the decryption** of the ciphertext
+the attacker built with their elimination… -/
+example : (criteria.eliminate dt).map (·.lawfulRule.rule.name) =
+    ["fr", "Leak", "irecv", "fr", "gen_fresh", "coerce", "ku_senc", "isend", "Echo"] := by
   decide
 
 /-- …which still replay… -/
-example : (registry.replayFrom initialState (builtin.eliminate dt)).isSome = true := by decide
+example : (registry.replayFrom initialState (criteria.eliminate dt)).isSome = true := by decide
 
 /-- …with the same labels once `KU` actions and silent steps are dropped… -/
-example : (builtin.eliminate dt).kuFreeLabels = dt.kuFreeLabels := by decide
+example : (criteria.eliminate dt).kuFreeLabels = dt.kuFreeLabels := by decide
 
 /-- …and meet the criterion. -/
 example : DeconstructionFirst (transparentTerm registry [registryPairingHead])
-    (builtin.eliminate dt) := by decide
+    (criteria.eliminate dt) := by decide
 
 private theorem dt_valid : registry.ValidTrace dt :=
   ⟨GRuleRegistry.replay_traces (by decide), GDetailedTrace.freshUnique_of_occ (by decide)⟩
 
 /-- The same from the elimination's specification: a valid, non-redundant trace. -/
-theorem eliminate_dt : registry.ValidTrace (builtin.eliminate dt) ∧
-    builtin.NonRedundant (builtin.eliminate dt) :=
-  let ⟨hv, hn, _⟩ := builtin.eliminate_spec dt dt_valid
+theorem eliminate_dt : registry.ValidTrace (criteria.eliminate dt) ∧
+    criteria.NonRedundant (criteria.eliminate dt) :=
+  let ⟨hv, hn, _⟩ := criteria.eliminate_spec dt dt_valid
   ⟨hv, hn⟩
-
-/-- **The model's own criteria, the bundle, do the same with their elimination**: the result
-replays, has the same labels once `KU` actions and silent steps are dropped, and meets the
-criterion. -/
-example : (registry.replayFrom initialState (criteria.eliminate dt)).isSome = true := by decide
-
-example : (criteria.eliminate dt).kuFreeLabels = dt.kuFreeLabels := by decide
-
-example : DeconstructionFirst (transparentTerm registry [registryPairingHead])
-    (criteria.eliminate dt) := by decide
 
 /-! ## The ordering in the checker -/
 
@@ -671,11 +655,7 @@ open DeepEcho
 
 abbrev S := protocolSig
 abbrev Term := S.GTerm
-/-- The built-in criteria with the package, which a model that fails the bundle's checks keeps:
-the elimination below is the package's own (`DeconstructionFirst.eliminate`). -/
-abbrev builtin : RedundancyCriteria registry :=
-  Builtin.criteria registry [registryPairingHead] (some registryFreshNames)
-    (some registryDeconstructionFirst)
+abbrev criteria : RedundancyCriteria registry := HasRedundancyCriteria.criteria
 
 /-- The model passes the requirements: the walk down `dec`'s equation reaches Tamarin's rule
 below the root, `kd_0_0_dec_enc`. -/
@@ -716,23 +696,14 @@ def dt : GDetailedTrace S := registry.traceOf deep
 
 example : (registry.replay deep).isSome = true := by decide
 
-/-- **The decryption of the copy is rebased onto `kd_0_0_dec_enc`**, from the `KD(g(~s))` the
-attacker received before he built the ciphertext; the reception of the copy is dropped. -/
-example : (builtin.eliminate dt).map (·.lawfulRule.rule.name) =
-    ["fr", "Setup", "irecv", "coerce", "pub", "ku_enc", "isend", "Echo", "kd_0_0_dec_enc",
+/-- **The model's criteria, the bundle, rebase the decryption of the copy onto
+`kd_0_0_dec_enc`** with their elimination, from the `KD(g(~s))` the attacker received before he
+built the ciphertext; the reception of the copy is dropped.  The result replays, keeps the labels,
+and meets the criterion. -/
+example : (criteria.eliminate dt).map (·.lawfulRule.rule.name) =
+    ["fr", "Setup", "irecv", "pub", "coerce", "ku_enc", "isend", "Echo", "kd_0_0_dec_enc",
       "coerce", "isend"] := by
   decide
-
-example : (registry.replayFrom initialState (builtin.eliminate dt)).isSome = true := by decide
-
-example : (builtin.eliminate dt).kuFreeLabels = dt.kuFreeLabels := by decide
-
-example : DeconstructionFirst (transparentTerm registry [registryPairingHead])
-    (builtin.eliminate dt) := by decide
-
-/-- The model's own criteria, the bundle, with their elimination: the result replays, keeps the
-labels, and meets the criterion. -/
-abbrev criteria : RedundancyCriteria registry := HasRedundancyCriteria.criteria
 
 example : (registry.replayFrom initialState (criteria.eliminate dt)).isSome = true := by decide
 
@@ -799,8 +770,8 @@ run_meta do
       ``Tamalean.Core.DeconstructionFirst.dropKDAfterKU_valid,
       ``Tamalean.Core.DeconstructionFirst.kdBeforeKu_of_deconstructionFirst,
       ``Tamalean.Core.GSteps.rewrite_withPrefix,
-      ``Tamalean.Core.Builtin.kdBeforeKu, ``Tamalean.Core.Builtin.evidence_sound,
-      ``Tamalean.Core.Builtin.nonRedundant_iff_order,
+      ``Tamalean.Core.Builtin.deductionOrderFreshEvidence_sound,
+      ``Tamalean.Core.Builtin.nonRedundant_iff_deductionOrderFresh_empty,
       ``Tamalean.Core.Refutation.Checker.checkKdBeforeKuReduction_sound,
       ``Tamalean.Core.Refutation.Checker.checkReductionR_sound,
       ``Tamalean.Core.Refutation.Checker.checkReductionR_step] do

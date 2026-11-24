@@ -272,9 +272,9 @@ import all Tamalean.Theories.Xor.Theory
 
 Tamarin rejects every node that concludes `KD(t)` for a message `t` without a fresh name
 (`hasForbiddenKD`, `Theory/Constraint/Solver/Contradictions.hs`): the attacker can build such a
-message from public names.  Every generated model that passes the package's requirements
-declares it among its built-in criteria (`Builtin.criteria`): no step concludes `KD` of a term
-without a fresh name.
+message from public names.  Every generated model that passes the requirements of the built-in
+criteria declares it among them (`Builtin.deductionOrderFreshCriteria`, with deconstruction before
+construction): no step concludes `KD` of a term without a fresh name.
 
 What is checked here, in a model whose one rule sends `h('c')`:
 
@@ -636,7 +636,7 @@ run_meta do
       ``Tamalean.Core.freshBlock_spec, ``Tamalean.Core.dropped_spec,
       ``Tamalean.Core.pairingCriterion_freshEliminate,
       ``Tamalean.Core.freshNamesCriterion_conclusionOnly,
-      ``Tamalean.Core.Builtin.nonRedundant_iff_order, ``Tamalean.Core.Builtin.nonRedundant_sublist,
+      ``Tamalean.Core.Builtin.nonRedundant_iff_deductionOrderFresh_empty,
       ``Tamalean.Core.reachable_constructible,
       ``Tamalean.Core.reachable_wellFormed_of_structural,
       ``Tamalean.Core.trace_wellFormed_of_structural] do

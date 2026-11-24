@@ -279,17 +279,17 @@ theorem ku_pair_component_fails : ¬ ModuloTheory.Holds registry kuPair := by
 /-!
 A goal over this model's non-redundant traces that a trace would prove, with a formula that
 mentions `KU`, is refused by `certify`: the proof that the criteria keep a witness's trace covers
-the built-in criteria without normal construction, and this model's start with it; and the
-bridge, which needs no such proof, does not take a formula that mentions `KU`.
+the built-in criteria on a model without theory symbols, and this model's theory has some; and
+the bridge, which needs no such proof, does not take a formula that mentions `KU`.
 -/
 
 /--
 error: certify: a trace proves a statement over non-redundant traces only with a proof that the
-criteria keep it, and `certify` has one for the built-in criteria without normal construction
-alone (`Builtin.nonRedundant_of_nonRedundantB`): these criteria include normal construction and
-normal deduction at the symbols of a theory (a model over Diffie-Hellman or xor), which that check
-does not decide.  Nor does the bridge to the traces any criteria keep apply, which needs no such
-proof: its formula mentions `KU`.
+criteria keep it, and `certify` has one for the built-in criteria on a model without theory symbols
+alone (`Builtin.deductionOrderFresh_nonRedundant_of_nonRedundantB`): these criteria include normal
+construction and normal deduction at the symbols of a theory (a model over Diffie-Hellman or xor),
+which that check does not decide.  Nor does the bridge to the traces any criteria keep apply, which
+needs no such proof: its formula mentions `KU`.
 Over every trace a trace suffices (`ModuloTheory.Sat registry φ`, `¬ ModuloTheory.Holds registry
 φ`); or prove in Lean that the criteria keep the trace (`Witness.satNonRedundant_of_check`,
 `Witness.not_holdsNonRedundant_of_check`).
@@ -606,8 +606,7 @@ run_meta do
       ``Tamalean.Core.GTheory.offLayerRoots_of_argwise,
       ``Tamalean.Core.normalConstructionCriterion_pairingEliminate,
       ``Tamalean.Core.transparentSplit_normal, ``Tamalean.Core.transparentSplit_of,
-      ``Tamalean.Core.Builtin.normalEvidence_sound, ``Tamalean.Core.Builtin.evidence_sound,
-      ``Tamalean.Core.Builtin.nonRedundant_iff_normal, ``Tamalean.Core.kuOffLayer,
+      ``Tamalean.Core.Builtin.deductionOrderFreshEvidence_sound, ``Tamalean.Core.kuOffLayer,
       ``Tamalean.Core.offLayerPattern_sound, ``Tamalean.Core.ForbiddenPattern.ofLoggedResolved,
       ``DhCase.freshByExp_unrealized, ``XorCase.freshByXor_unrealized, ``dh_secret,
       ``xor_secret] do
