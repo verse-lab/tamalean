@@ -3036,12 +3036,15 @@ obligation per kind of piece that writes a kind of constraint it constrains
 (its category), and every other piece keeps it for free
 (`Core/Search/Invariant/Pieces.lean`): the split of an equation by the variants of
 a table puts a variant's equations and normal-form conditions in front, and the
-normal-form condition of a construction one condition (`Piece.normal`); the
+normal-form condition of a construction one condition (`Piece.normal`), and the
+split of two atoms of a group equation their equations or their negated
+equation (`splitGroupAtoms_decomposition`); the
 substitution of a definition, which rewrites the whole context, has one
 obligation, free for an invariant that reads only the context's graph; and the
 reductions of an equational theory that drop a constraint and put in front what
 implies it
-(`solveFor`, `defVariants`, `sortVariants`) are replacements (`Replaced`,
+(`solveFor`, `defVariants`, `sortVariants`, and the naming of a sorted group
+term, `nameTerm`) are replacements (`Replaced`,
 `Core/Search/Invariant/Replacements.lean`), with one obligation, free for an
 invariant that reads no equation and no sort condition of its context
 (`LocalInv.replaces_of_frame`). A replacement drops only equations and sort
@@ -3050,8 +3053,9 @@ that pass the shape tests where the context does, gives a sort condition it
 drops the normal form of one it keeps or adds under every solution of its
 equations, and implies what it drops under every solution of its equations and
 on every trace: `solveFor` by the
-group's law, and a variant's case where the table says what the application is
-(`TableLaws`). These fourteen run as
+group's law, `nameTerm` by the equation of the term with its new metavariable,
+and a variant's case where the table says what the application is
+(`TableLaws`). So no move of a group is outside the framework. These fourteen run as
 one conjunction, in one run of the generic theorem (`Reached.invariantOn`): the
 shape tests first, since the rewrite obligation of a conjunct may read them
 (`LocalInv.RewritesWhere`). The substitution and the replacements keep every
@@ -3155,8 +3159,8 @@ proofs read the scope's carrier (`ModelScope.theory`, `ModelScope.argwise`) in o
 the theorem that gives these facts on a model of the scope (`ModelScope.carrierFacts`); every
 other proof takes the facts it uses. Each fact is a field of a structure of the place that
 reads it, documented with its readers: the invariant's (`InvariantFacts`, in
-`Core/Search/Invariants.lean`, with the moves of a group outside the framework in
-`NoTheoryCases` and the laws of the tables of variants in `TableLaws`,
+`Core/Search/Invariants.lean`, with what the framework reads of the carrier's
+constraints in `NoTheoryCases` and the laws of the tables of variants in `TableLaws`,
 `Core/Search/Invariant/Pieces.lean`), the search's
 (`SearchFacts`,
 `Core/Search/SearchConcrete.lean`), and those of terms that the construction of the trace read
@@ -3169,7 +3173,6 @@ trace (`condB_of_sortMet`) and the closer of a sort condition (`leafCloses_of_so
 
 | Fact | Meaning | Read by | On a model of the scope |
 |---|---|---|---|
-| `NoTheoryCases.splitGroupAtoms`, `.nameTerm` | the checker refuses each move of a group outside the framework, the split of two atoms of a group equation and the naming of a sorted group term: `NoTheoryCases` holds only the moves of a group, which a carrier without a group dismisses, so none of their cases occurs in a context it reaches | every case of a reduction is pieces in front of its context, a rewrite of it or a replacement (`checkReductionFrom_decomposition`), so the invariant (`Reached.holds`) and the seed's realization (`Reached.holds_seed`) | no group |
 | `NoTheoryCases.structural` | the carrier's constructors have no equations, so the checker writes a constraint as it is (`Constraint.toNormal_of_structural`) | a case adds its pieces as they are and a substitution writes what `Constraint.substitute` gives (`checkReductionFrom_decomposition`, `ReductionCase.holds`) | a structural carrier |
 | `TableLaws.sound` | every case of a table of variants says what the application is: at values that satisfy its side equations, the application of the symbol to its arguments has the normal form of its result (`SymbolVariants.Sound`) | a replacement by a variant's case implies the definition or the sort condition it replaces (`defVariants_replaced`, `sortVariants_replaced`) | no table; Diffie–Hellman's table of exponentiation has it (`Theories.DHGroup.expVariants_sound`) |
 | `TableLaws.shaped` | every case of a table has the symbol's number of arguments, and patterns that pass the shape tests of the scope | what a split by variants and a replacement by a variant's case put in front passes the shape tests where the context does | no table |
