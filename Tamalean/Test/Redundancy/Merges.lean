@@ -271,7 +271,7 @@ import all Tamalean.Theories.Xor.Theory
 # The merges end to end
 
 Every generated model declares, after pairing, the merges among its built-in redundancy criteria
-(`Builtin.deductionOrderFreshCriteria`): Tamarin's normal-form conditions N5↑ and N5↓, no step
+(`Builtin.criteria`): Tamarin's normal-form conditions N5↑ and N5↓, no step
 derives a `KU` or a `KD` fact that an earlier step concluded.  A second derivation of known
 knowledge adds nothing, since knowledge is persistent; their redundancy elimination drops it.
 Every model also registers the checker's evidence for them, so that the checker over its
@@ -316,7 +316,7 @@ abbrev S := protocolSig
 /-- MinimalPSK's criteria, as the frontend declares them. -/
 abbrev criteria : RedundancyCriteria registry := HasRedundancyCriteria.criteria
 
-/-- The traces they keep (`Builtin.nonRedundant_iff_deductionOrderFresh_empty`): no coerced pair,
+/-- The traces they keep (`Builtin.nonRedundant_iff_empty`): no coerced pair,
 no step deriving a `KU` or a `KD` fact an earlier step concluded, deconstruction before
 construction (`DeconstructionFirst`), and no step concluding `KD` of a term without a fresh name
 (`FreshNames`). -/
@@ -325,7 +325,7 @@ example (dt : GDetailedTrace S) :
       MergedBy GFact.isKU dt ∧ MergedBy GFact.isKD dt ∧
         DeconstructionFirst (transparentTerm registry [registryPairingHead]) dt ∧
         freshNamesCriterion dt :=
-  Builtin.nonRedundant_iff_deductionOrderFresh_empty (fun _ => rfl) rfl
+  Builtin.nonRedundant_iff_empty (fun _ => rfl) rfl
 
 /-- The model's rules derive the knowledge they conclude alone, so on its traces the merges say
 what Tamarin's N5↑ and N5↓ say: no two steps conclude one `KU` fact, nor one `KD` fact. -/
@@ -701,8 +701,8 @@ run_meta do
       ``Tamalean.Core.kdConcluded_unique, ``Tamalean.Core.mergedBy_iff_unique,
       ``Tamalean.Core.kuMerged_iff, ``Tamalean.Core.kdMerged_iff,
       ``Tamalean.Core.GStep.derives_of_concluded,
-      ``Tamalean.Core.Builtin.deductionOrderFreshEvidence_sound,
-      ``Tamalean.Core.Builtin.nonRedundant_iff_deductionOrderFresh_empty,
+      ``Tamalean.Core.Builtin.evidence_sound,
+      ``Tamalean.Core.Builtin.nonRedundant_iff_empty,
       ``Tamalean.Core.Refutation.Checker.Constraint.eqIdx_holds,
       ``Tamalean.Core.Refutation.Checker.checkKuUniqueReduction_sound,
       ``Tamalean.Core.Refutation.Checker.checkKdUniqueReduction_sound,

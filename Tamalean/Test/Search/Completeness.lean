@@ -1376,9 +1376,9 @@ section MinimalPSK
 
 open Tamalean.Examples.Minimal.MinimalPSK
 
-/-- The data `certify` runs with on MinimalPSK (`builtinData`): its criteria's, the bundle's, with
+/-- The data `certify` runs with on MinimalPSK (`builtinData`): its criteria's, the built-in ones', with
 the model's table, computed with them, as graph sources. -/
-abbrev D := builtinData registry [registryPairingHead] registry_mergeFacts registryBundle
+abbrev D := builtinData registry [registryPairingHead] registry_mergeFacts registryDeductionOrder
   (.ofConstruction registryFreshConstruction) registry_sourceTable
 
 /-- They are the data of the model's criteria, as the frontend registers them
@@ -1427,20 +1427,20 @@ theorem modelScope : ModelScope registry D where
   names := by decide +kernel
   actionsAlone := by decide +kernel
 
-/-- **MinimalPSK's criteria are in the scope**: the bundle, with its forbidden patterns, rules
+/-- **MinimalPSK's criteria are in the scope**: the built-in criteria, with their forbidden patterns, rules
 that pass deconstruction before construction's check of one rule, and a search that substitutes
 definitions as soon as it has them. -/
 theorem criteriaScope :
-    CriteriaScope registry D [registryPairingHead] registryBundle
+    CriteriaScope registry D [registryPairingHead] registryDeductionOrder
       (.ofConstruction registryFreshConstruction) :=
-  (CriteriaScope.of_bundle registry_mergeFacts _ _ (by simp)
+  (CriteriaScope.of_builtin registry_mergeFacts _ _ (by simp)
     fun lr h => List.all_eq_true.mp (by decide +kernel) lr h).withSources _
 
-/-- The bundle's theory has no symbols: the attacks over it are in the strong form
+/-- The built-in criteria's theory has no symbols: the attacks over them are in the strong form
 (`SearchReachable.attack_of_solved`, `SearchReachable.not_holds_of_solved`). -/
-example : NoTheorySymbols registryBundle := ⟨rfl, rfl⟩
+example : NoTheorySymbols registryDeductionOrder := ⟨rfl, rfl⟩
 
-/-- **The same, from the checks the scope asked before the bundle** (`CriteriaScope.of_checks`):
+/-- **The same, from the checks the earlier scope asked** (`CriteriaScope.of_checks`):
 deconstruction before construction's check with the carrier's roots law, and fresh names'
 construction check, with the registry's shape.  The requirements it
 builds keep the traces of the ones the frontend declares. -/
@@ -1455,7 +1455,7 @@ example :=
 scope (`CriteriaScope.eagerSubstitution`), a condition on the tool's configuration, not on the
 model. -/
 example : ¬CriteriaScope registry D.withoutEagerSubstitution [registryPairingHead]
-    registryBundle (.ofConstruction registryFreshConstruction) :=
+    registryDeductionOrder (.ofConstruction registryFreshConstruction) :=
   fun h => Bool.false_ne_true h.eagerSubstitution
 
 /-- MinimalPSK's nonce secrecy (`Properties.nonceSecrecyProperty`), as a formula. -/
@@ -1473,7 +1473,7 @@ the scope, the witness evaluator decides its negation, and it is guarded as Tama
 graph sources are its table's entries, which their plan checks certify: no certificate is asked
 of them (`SourcesCertified.ofTable`). -/
 private theorem nonceSecrecyScope : LemmaScope registry D nonceSecrecy [] [registryPairingHead]
-    registryBundle (.ofConstruction registryFreshConstruction) where
+    registryDeductionOrder (.ofConstruction registryFreshConstruction) where
   model := modelScope
   criteria := criteriaScope
   closed := by decide +kernel
@@ -2045,7 +2045,7 @@ end
 open KnownLate Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
   Tamalean.Core.Refutation.SolvedForm
 
-/-- The data `certify` runs with on the model: its criteria's, the bundle's. -/
+/-- The data `certify` runs with on the model: its criteria's, the built-in ones'. -/
 abbrev knownD := (HasRedundancyCriteria.criteria (registry := registry)).checkerData
 
 /-- **The model is in the scope**, with the empty source table. -/
@@ -2072,10 +2072,10 @@ private def knownFirst : TraceFormula protocolSig :=
 
 /-- **The lemma is in the scope of the statement about a lemma** (`LemmaScope`), with no reused
 lemma. -/
-example : LemmaScope registry knownD knownFirst [] [registryPairingHead] registryBundle
+example : LemmaScope registry knownD knownFirst [] [registryPairingHead] registryDeductionOrder
     (.ofConstruction registryFreshConstruction) where
   model := knownLateModelScope
-  criteria := CriteriaScope.of_bundle registry_mergeFacts _ _ (by simp)
+  criteria := CriteriaScope.of_builtin registry_mergeFacts _ _ (by simp)
     fun lr h => List.all_eq_true.mp (by decide +kernel) lr h
   closed := by decide +kernel
   seed := by decide +kernel

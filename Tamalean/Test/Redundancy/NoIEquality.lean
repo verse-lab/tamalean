@@ -299,14 +299,14 @@ end Criterion
 
 /-- MinimalPSK's criteria survive dropping steps: as a model without theory symbols, they keep
 the traces with pairing, the merges, deconstruction before construction and fresh names
-(`Builtin.nonRedundant_iff_deductionOrderFresh_empty`), each a condition on single steps or on
+(`Builtin.nonRedundant_iff_empty`), each a condition on single steps or on
 ordered pairs of steps. -/
 theorem declared_sublist {dt dt' : GDetailedTrace protocolSig} (hs : dt'.Sublist dt)
     (h : (HasRedundancyCriteria.criteria (registry := registry)).NonRedundant dt) :
     (HasRedundancyCriteria.criteria (registry := registry)).NonRedundant dt' := by
   obtain ⟨hp, hku, hkd, hdf, hf⟩ :=
-    (Builtin.nonRedundant_iff_deductionOrderFresh_empty (fun _ => rfl) rfl).mp h
-  exact (Builtin.nonRedundant_iff_deductionOrderFresh_empty (fun _ => rfl) rfl).mpr
+    (Builtin.nonRedundant_iff_empty (fun _ => rfl) rfl).mp h
+  exact (Builtin.nonRedundant_iff_empty (fun _ => rfl) rfl).mpr
     ⟨StepLocal.sublist hp hs, MergedBy.sublist hku hs, MergedBy.sublist hkd hs,
       PairwiseOrdered.sublist hdf hs, StepLocal.sublist hf hs⟩
 

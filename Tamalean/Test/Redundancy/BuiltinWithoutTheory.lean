@@ -8,7 +8,7 @@ meta import Tamalean.Test.Redundancy.GroundCriteria
 /-!
 # The criteria with normal deduction on models without theory symbols
 
-`Builtin.deductionOrderFreshCriteria` (normal construction, normal deduction, pairing, the
+`Builtin.criteria` (normal construction, normal deduction, pairing, the
 merges, the commutative criterion, deconstruction before construction with fresh names) on two
 models without theory symbols, with the theory that has none
 (`RedundancyDeductionOrderFree.lean`): MinimalPSK, over free constructors, and `GroundSend`, a
@@ -17,16 +17,16 @@ model with `signing`, whose carrier is a ground layer over its destructors.  For
 * the requirements, from checks the kernel decides once per model: the registry's shape, normal
   construction's check, the rules that read `KD`, no commutative symbol, the carrier's roots law,
   and what building a term from public names needs (`FreshNames.Construction`);
-* the bundle keeps exactly the traces that meet pairing, the two merges, deconstruction before
-  construction and fresh names (`Builtin.nonRedundant_iff_deductionOrderFresh_empty`);
-* the bundle is the criteria the model declares (`{registry}Bundle`).
+* the built-in criteria keep exactly the traces that meet pairing, the two merges, deconstruction before
+  construction and fresh names (`Builtin.nonRedundant_iff_empty`);
+* the built-in criteria are the criteria the model declares (`{registry}DeductionOrder`).
 -/
 
 public section
 
 open Tamalean.Core
 
-namespace Tamalean.Test.Redundancy.BundleFree
+namespace Tamalean.Test.Redundancy.BuiltinWithoutTheory
 
 /-! ## MinimalPSK -/
 
@@ -45,22 +45,22 @@ def order : DeductionOrder.Requirements registry [registryPairingHead] :=
     (by decide +kernel) registryDeconstructionFirst.roots (by decide +kernel) (by decide +kernel)
 
 /-- The criteria with normal deduction for MinimalPSK. -/
-def bundle : RedundancyCriteria registry :=
-  Builtin.deductionOrderFreshCriteria registry [registryPairingHead] order
+def builtin : RedundancyCriteria registry :=
+  Builtin.criteria registry [registryPairingHead] order
     (.ofConstruction registryFreshConstruction)
 
 /-- They keep exactly the traces that meet pairing, the merges, deconstruction before
 construction and fresh names. -/
 example (dt : GDetailedTrace protocolSig) :
-    bundle.NonRedundant dt ↔
+    builtin.NonRedundant dt ↔
       pairingCriterion registry [registryPairingHead] dt ∧ MergedBy GFact.isKU dt ∧
         MergedBy GFact.isKD dt ∧
         DeconstructionFirst (transparentTerm registry [registryPairingHead]) dt ∧
         freshNamesCriterion dt :=
-  Builtin.nonRedundant_iff_deductionOrderFresh_empty (fun _ => rfl) rfl
+  Builtin.nonRedundant_iff_empty (fun _ => rfl) rfl
 
-/-- The bundle is what MinimalPSK declares. -/
-example : HasRedundancyCriteria.criteria (registry := registry) = bundle := rfl
+/-- The built-in criteria are what MinimalPSK declares. -/
+example : HasRedundancyCriteria.criteria (registry := registry) = builtin := rfl
 
 end Minimal
 
@@ -78,22 +78,22 @@ def order : DeductionOrder.Requirements registry [registryPairingHead] :=
     (by decide +kernel) registryDeconstructionFirst.roots (by decide +kernel) (by decide +kernel)
 
 /-- The criteria with normal deduction for `GroundSend`. -/
-def bundle : RedundancyCriteria registry :=
-  Builtin.deductionOrderFreshCriteria registry [registryPairingHead] order
+def builtin : RedundancyCriteria registry :=
+  Builtin.criteria registry [registryPairingHead] order
     (.ofConstruction registryFreshConstruction)
 
 /-- They keep exactly the traces that meet pairing, the merges, deconstruction before
 construction and fresh names, and are what `GroundSend` declares. -/
 example (dt : GDetailedTrace protocolSig) :
-    bundle.NonRedundant dt ↔
+    builtin.NonRedundant dt ↔
       pairingCriterion registry [registryPairingHead] dt ∧ MergedBy GFact.isKU dt ∧
         MergedBy GFact.isKD dt ∧
         DeconstructionFirst (transparentTerm registry [registryPairingHead]) dt ∧
         freshNamesCriterion dt :=
-  Builtin.nonRedundant_iff_deductionOrderFresh_empty (fun _ => rfl) rfl
+  Builtin.nonRedundant_iff_empty (fun _ => rfl) rfl
 
-example : HasRedundancyCriteria.criteria (registry := registry) = bundle := rfl
+example : HasRedundancyCriteria.criteria (registry := registry) = builtin := rfl
 
 end Signing
 
-end Tamalean.Test.Redundancy.BundleFree
+end Tamalean.Test.Redundancy.BuiltinWithoutTheory

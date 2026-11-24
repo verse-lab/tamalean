@@ -262,7 +262,7 @@ is taken there through the bridge, and refused where the bridge does not apply. 
 over every trace as it stands is `certify_all_traces`'s
 (`Tamalean/Test/Tactics/CertifyAllTraces.lean`).
 Every generated model that passes their requirements has the one set of built-in criteria
-(`Builtin.deductionOrderFreshCriteria`): pairing and the merges, whose eliminations change traces
+(`Builtin.criteria`): pairing and the merges, whose eliminations change traces
 (`Tamalean.Test.Redundancy.Pairing`, `Tamalean.Test.Redundancy.Merges`), fresh names and
 deconstruction before construction (`Tamalean.Test.Redundancy.FreshNames`,
 `Tamalean.Test.Redundancy.DeconstructionFirst`), and, at the symbols of a theory, normal
@@ -533,7 +533,7 @@ example : noFresh.HoldsNonRedundant registry userCriteria := by
 /--
 error: certify: a trace proves a statement over non-redundant traces only with a proof that the
 criteria keep it, and `certify` has one for the built-in criteria on a model without theory symbols
-alone (`Builtin.deductionOrderFresh_nonRedundant_of_nonRedundantB`): these criteria are not the
+alone (`Builtin.nonRedundant_of_nonRedundantB`): these criteria are not the
 built-in ones.  Nor does the bridge to the traces any criteria keep apply, which needs no such
 proof: its formula mentions `KU`.
 Over every trace a trace suffices (`ModuloTheory.Sat registry φ`, `¬ ModuloTheory.Holds registry

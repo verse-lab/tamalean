@@ -139,7 +139,7 @@ example (dt : GDetailedTrace S) :
         CommutativeDeconstruction.criterion registry dt ∧
         DeconstructionFirst (transparentTerm registry [registryPairingHead]) dt ∧
         freshNamesCriterion dt :=
-  Builtin.nonRedundant_iff_deductionOrderFresh
+  Builtin.nonRedundant_iff
 
 /-- The patterns are normal construction's, normal deduction's four, pairing's, the second
 argument's and fresh names'. -/
@@ -286,7 +286,7 @@ the bridge, which needs no such proof, does not take a formula that mentions `KU
 /--
 error: certify: a trace proves a statement over non-redundant traces only with a proof that the
 criteria keep it, and `certify` has one for the built-in criteria on a model without theory symbols
-alone (`Builtin.deductionOrderFresh_nonRedundant_of_nonRedundantB`): these criteria include normal
+alone (`Builtin.nonRedundant_of_nonRedundantB`): these criteria include normal
 construction and normal deduction at the symbols of a theory (a model over Diffie-Hellman or xor),
 which that check does not decide.  Nor does the bridge to the traces any criteria keep apply, which
 needs no such proof: its formula mentions `KU`.
@@ -406,7 +406,7 @@ example (dt : GDetailedTrace S) :
         CommutativeDeconstruction.criterion registry dt ∧
         DeconstructionFirst (transparentTerm registry [registryPairingHead]) dt ∧
         freshNamesCriterion dt :=
-  Builtin.nonRedundant_iff_deductionOrderFresh
+  Builtin.nonRedundant_iff
 
 example : ReductionEvidence.transparent (R := criteria) = [(.pair, 2)] := by decide
 
@@ -606,7 +606,7 @@ run_meta do
       ``Tamalean.Core.GTheory.offLayerRoots_of_argwise,
       ``Tamalean.Core.normalConstructionCriterion_pairingEliminate,
       ``Tamalean.Core.transparentSplit_normal, ``Tamalean.Core.transparentSplit_of,
-      ``Tamalean.Core.Builtin.deductionOrderFreshEvidence_sound, ``Tamalean.Core.kuOffLayer,
+      ``Tamalean.Core.Builtin.evidence_sound, ``Tamalean.Core.kuOffLayer,
       ``Tamalean.Core.offLayerPattern_sound, ``Tamalean.Core.ForbiddenPattern.ofLoggedResolved,
       ``DhCase.freshByExp_unrealized, ``XorCase.freshByXor_unrealized, ``dh_secret,
       ``xor_secret] do

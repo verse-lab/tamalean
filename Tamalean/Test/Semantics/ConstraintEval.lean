@@ -120,7 +120,7 @@ example : ∃ dt, registry.ValidTrace dt ∧
     CtxRealized registry dt ctx :=
   Witness.realized_of_realizesB (tv := r.tv) (iv := r.iv) (π := r.π) (w := happyRun)
     (by decide +kernel) (by decide +kernel)
-    (Builtin.deductionOrderFresh_nonRedundant_of_nonRedundantB
+    (Builtin.nonRedundant_of_nonRedundantB
       (D := (HasRedundancyCriteria.criteria (registry := registry)).checkerData) rfl rfl rfl rfl rfl
       rfl rfl (by decide +kernel))
     (by decide +kernel) (by decide +kernel)

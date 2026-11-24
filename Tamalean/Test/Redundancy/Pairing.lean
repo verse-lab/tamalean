@@ -274,7 +274,7 @@ import all Tamalean.Theories.Xor.Theory
 # The pairing criterion end to end
 
 Every generated model declares the built-in redundancy criteria
-(`Builtin.deductionOrderFreshCriteria`): pairing,
+(`Builtin.criteria`): pairing,
 Tamarin's normal-form condition N2, for implicit pairing's `pair` — no `coerce` step concludes
 `KU(<a, b>)`, since the attacker can take the pair apart and rebuild it.  MinimalPSK has no
 equational builtin, so its criteria also let the checker split a logged `KU(<a, b>)` into
@@ -335,7 +335,7 @@ example : criteria.patterns.map (·.name) = ["kuOffLayer", "kdUnadmittedRule",
     "kdUnadmittedPremise", "kdTwice", "kuCancels", "illegalCoerce", "kdSecondArgument",
     "kdFresh"] := rfl
 
-/-- The traces they keep (`Builtin.nonRedundant_iff_deductionOrderFresh_empty`): without a coerced
+/-- The traces they keep (`Builtin.nonRedundant_iff_empty`): without a coerced
 pair, with the merges (`Merges`), with deconstruction before construction
 (`DeconstructionFirst`), and without a deconstructed message without a fresh name. -/
 example (dt : GDetailedTrace S) :
@@ -344,7 +344,7 @@ example (dt : GDetailedTrace S) :
         MergedBy GFact.isKU dt ∧ MergedBy GFact.isKD dt ∧
         DeconstructionFirst (transparentTerm registry [registryPairingHead]) dt ∧
         freshNamesCriterion dt :=
-  Builtin.nonRedundant_iff_deductionOrderFresh_empty (fun _ => rfl) rfl
+  Builtin.nonRedundant_iff_empty (fun _ => rfl) rfl
 
 /-! ## Which models split eagerly -/
 
@@ -741,7 +741,7 @@ run_meta do
       ``Tamalean.Core.pairingEliminate_valid, ``Tamalean.Core.pairingEliminate_criterion,
       ``Tamalean.Core.kuFreeLabels_pairingEliminate, ``Tamalean.Core.deriveKU_runs,
       ``Tamalean.Core.transparentSplit,
-      ``Tamalean.Core.Builtin.nonRedundant_iff_deductionOrderFresh_empty,
+      ``Tamalean.Core.Builtin.nonRedundant_iff_empty,
       ``Tamalean.Core.Refutation.Checker.checkKuImplicitReduction_sound,
       ``Tamalean.Core.Refutation.Checker.checkReductionR_sound,
       ``Tamalean.Core.Refutation.Checker.checkLeafPlan_sound] do

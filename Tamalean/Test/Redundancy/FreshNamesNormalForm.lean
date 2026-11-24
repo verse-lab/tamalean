@@ -114,7 +114,7 @@ open FreshNamesStructural
 abbrev S := protocolSig
 abbrev criteria : RedundancyCriteria registry := HasRedundancyCriteria.criteria
 
-/-- The carrier is structural at constructors, and the model's criteria, the bundle, have the
+/-- The carrier is structural at constructors, and the model's criteria, the built-in ones, have the
 pattern `kdFresh` (with those of the theory's criteria, which a model without theory symbols never
 meets). -/
 example : registry.theory.constructorStructural = true ∧

@@ -13,7 +13,7 @@ meta import Tamalean.Theories
 A model over xor with deconstruction before construction also has Tamarin's forbidden-`KD`
 condition (`hasForbiddenKD`): no step concludes `KD t` for a `t` without a fresh name.  As under
 Diffie–Hellman the two are one criterion, with one elimination (`DeductionOrder.freshStep`,
-`Builtin.deductionOrderFreshCriteria`, `DeductionOrderXor.lean`).  Fresh names' own elimination
+`Builtin.criteria`, `DeductionOrderXor.lean`).  Fresh names' own elimination
 would remove every step that reads such a `KD`, and `d_xor_0(~n ⊕ 'c', ~n)` reads one with a fresh
 name and concludes `KD('c')`; the first pass builds `KU t` from public names instead, where a step
 would conclude such a `KD t`.  What is checked here, by the kernel:
@@ -95,7 +95,7 @@ example (dt : GDetailedTrace S) :
         MergedBy GFact.isKD dt ∧ CommutativeDeconstruction.criterion registry dt ∧
         DeconstructionFirst (transparentTerm registry [registryPairingHead]) dt ∧
         freshNamesCriterion dt :=
-  Builtin.nonRedundant_iff_deductionOrderFresh
+  Builtin.nonRedundant_iff
 
 /-- The checker's evidence: eager splitting of `pair`, the merges, the ordering, and fresh
 names. -/
@@ -309,8 +309,8 @@ run_meta do
       ``Tamalean.Core.DeductionOrder.Requirements.simulate_spec,
       ``Tamalean.Core.DeductionOrder.Requirements.eliminate_freshNames,
       ``Tamalean.Core.DeductionOrder.freshStep,
-      ``Tamalean.Core.Builtin.deductionOrderFreshCriteria,
-      ``Tamalean.Core.Builtin.deductionOrderFreshEvidence_sound,
+      ``Tamalean.Core.Builtin.criteria,
+      ``Tamalean.Core.Builtin.evidence_sound,
       ``Tamalean.Theories.Xor.DeductionRequirements.kuOf_grows,
       ``Tamalean.Theories.Xor.DeductionRequirements.sumBlockKU_spec,
       ``Tamalean.Theories.Xor.DeductionRequirements.orderClosure,

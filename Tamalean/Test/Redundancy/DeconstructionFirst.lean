@@ -276,7 +276,7 @@ concluding `K↓(m)` comes before a node concluding `K↑(m)`, which is a `coerc
 construction of a pair (CSF'12, §V-C, N6); its simplifier adds the ordering
 (`exploitUniqueMsgOrder`, `Theory/Constraint/Solver/Simplify.hs`).  Every generated model that
 passes the requirements of the built-in criteria declares it among them, after the merges and
-with fresh names (`Builtin.deductionOrderFreshCriteria`): no step concludes `KD t` after a step concluding `KU t`, and a step concluding `KU t` after a
+with fresh names (`Builtin.criteria`): no step concludes `KD t` after a step concluding `KU t`, and a step concluding `KU t` after a
 step concluding `KD t` is a `coerce` unless `t` is a pair.
 
 What is checked here:
@@ -347,15 +347,15 @@ carrier is argument-wise, and the law of its structural carrier that no construc
 an application of another argument-wise symbol). -/
 example : DeconstructionFirst.okB registry = true := registryDeconstructionFirst.ok
 
-/-- So its criteria, the bundle, keep the traces of pairing, fresh names, the merges, and
-deconstruction before construction (`Builtin.nonRedundant_iff_deductionOrderFresh_empty`). -/
+/-- So its criteria, the built-in ones, keep the traces of pairing, fresh names, the merges, and
+deconstruction before construction (`Builtin.nonRedundant_iff_empty`). -/
 example (dt : GDetailedTrace S) :
     criteria.NonRedundant dt ↔
       pairingCriterion registry [registryPairingHead] dt ∧ MergedBy GFact.isKU dt ∧
         MergedBy GFact.isKD dt ∧
         DeconstructionFirst (transparentTerm registry [registryPairingHead]) dt ∧
         freshNamesCriterion dt :=
-  Builtin.nonRedundant_iff_deductionOrderFresh_empty (fun _ => rfl) rfl
+  Builtin.nonRedundant_iff_empty (fun _ => rfl) rfl
 
 /-- The checker's evidence enables the ordering. -/
 example : ReductionEvidence.kdBeforeKu (R := criteria) = true := by decide
@@ -394,7 +394,7 @@ after building it. -/
 example : MergedBy GFact.isKU dt ∧ MergedBy GFact.isKD dt := by decide
 example : ¬ DeconstructionFirst (transparentTerm registry [registryPairingHead]) dt := by decide
 
-/-- **The model's criteria, the bundle, drop the reception and the decryption** of the ciphertext
+/-- **The model's criteria, the built-in ones, drop the reception and the decryption** of the ciphertext
 the attacker built with their elimination… -/
 example : (criteria.eliminate dt).map (·.lawfulRule.rule.name) =
     ["fr", "Leak", "irecv", "fr", "gen_fresh", "coerce", "ku_senc", "isend", "Echo"] := by
@@ -695,7 +695,7 @@ def dt : GDetailedTrace S := registry.traceOf deep
 
 example : (registry.replay deep).isSome = true := by decide
 
-/-- **The model's criteria, the bundle, rebase the decryption of the copy onto
+/-- **The model's criteria, the built-in ones, rebase the decryption of the copy onto
 `kd_0_0_dec_enc`** with their elimination, from the `KD(g(~s))` the attacker received before he
 built the ciphertext; the reception of the copy is dropped.  The result replays, keeps the labels,
 and meets the criterion. -/
@@ -766,8 +766,8 @@ run_meta do
       ``Tamalean.Core.DeductionOrder.Requirements.mem_eliminate,
       ``Tamalean.Core.DeconstructionFirst.coerceKnown_map,
       ``Tamalean.Core.DeconstructionFirst.kdBeforeKu_of_criterion,
-      ``Tamalean.Core.Builtin.deductionOrderFreshEvidence_sound,
-      ``Tamalean.Core.Builtin.nonRedundant_iff_deductionOrderFresh_empty,
+      ``Tamalean.Core.Builtin.evidence_sound,
+      ``Tamalean.Core.Builtin.nonRedundant_iff_empty,
       ``Tamalean.Core.Refutation.Checker.checkKdBeforeKuReduction_sound,
       ``Tamalean.Core.Refutation.Checker.checkReductionR_sound,
       ``Tamalean.Core.Refutation.Checker.checkReductionR_step] do
