@@ -101,7 +101,7 @@ the checker has the evidence for the criteria, `ReductionEvidence`, `Reduction.k
 evidence's certificate, `ReductionEvidenceSound`). The bridge is proved for all criteria
 (`RedundancyCriteria.holds_iff`, from Lemma 19 in `GuardedInvariance.lean`), and
 the tactics cross it for every model's criteria. Every generated model registers
-one set of built-in criteria (`Builtin.deductionOrderFreshCriteria`): normal construction,
+one set of built-in criteria (`Builtin.criteria`): normal construction,
 normal deduction, pairing, with eager splitting, the merges, deconstruction at the first
 argument of a commutative symbol (no step of the rule at the second argument of `mult` or
 `⊕`, which does what the rule at the first does, so a chain step has no case for it), and

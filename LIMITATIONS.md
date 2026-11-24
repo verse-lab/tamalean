@@ -2268,7 +2268,7 @@ Limitations:
     (its most telling blocked goal, or "nothing left to do", with a note that
     the leaf is not checked);
   - the scope it is designed for (§6.1) is a model without an equational
-    builtin whose rules apply no destructor, with the bundle of criteria,
+    builtin whose rules apply no destructor, with the built-in criteria,
     and a seed that records every step
     as a node, applies no destructor, has no universal guarded by `KU`, and
     no existential without a guard the witness evaluator reads.
@@ -2704,12 +2704,12 @@ any criteria keep (`SearchReachable.not_holds_of_solved_anyCriteria`); it is
 the statement for the criteria `Witness.nonRedundantB` does not decide (normal
 deduction and normal construction, commutative deconstruction), once their
 carriers are in the scope. The strong one, where the
-search runs with the bundle (`SearchReachable.attack_of_solved`, on `Scope`)
-and its theory has no symbols (`NoTheorySymbols`): the trace also passes the
-checks of the criteria's data, and the bundle keeps it, so that the lemma is
-false over the traces it keeps whatever its formula
-(`SearchReachable.not_holds_of_solved`). Over Diffie-Hellman and xor the bundle
-is the criteria too, and the attack is in the general form. From them it
+search runs with the built-in criteria (`SearchReachable.attack_of_solved`, on `Scope`)
+and their theory has no symbols (`NoTheorySymbols`): the trace also passes the
+checks of the criteria's data, and the built-in criteria keep it, so that the lemma is
+false over the traces they keep whatever its formula
+(`SearchReachable.not_holds_of_solved`). Over Diffie-Hellman and xor the built-in criteria
+are the criteria too, and the attack is in the general form. From them it
 states that the search `certify` runs is never stuck
 (`synthPlanE_never_stuck`): with any fuel it finds a plan, or fails at one
 leaf at least, and at each it has a move that costs fuel, or the leaf gives
@@ -2784,12 +2784,12 @@ sources and no table besides), as `certify` runs, `certify_proves` states that
 kernel's check accepts, or runs out of fuel, with nothing proved in Lean's context
 (`certifyData_plan_refutes` for the seed); MinimalPSK's nonce secrecy is an
 instance (`Tamalean/Test/Search/Completeness.lean`). On the data `certify`
-builds for a model, the bundle's own data with the model's source table as graph
+builds for a model, the built-in criteria's own data with the model's source table as graph
 sources (`builtinData`), these premises are the scope's: the scope's table
 condition asks that each entry be checked with the criteria's own data and have
 no leaf closed in Lean's context, which is the entry's certificate
 (`TableScope.checkedOn`), and it asks every other graph source to be certified
-over the traces the bundle keeps (`LemmaScope.sourcesCertified`), as `certify`
+over the traces the built-in criteria keep (`LemmaScope.sourcesCertified`), as `certify`
 reads a model's sources for its criteria. So `certify_proves_lemma` states that `certify` proves
 a lemma of the scope as the `.spthy` file states it, over every trace against
 the full attacker (`ModuloTheory.Holds` over
@@ -2797,7 +2797,7 @@ the full attacker (`ModuloTheory.Holds` over
 fuel, assuming only conditions the kernel decides on the model and the lemma
 (the scope, and `TraceFormula.stuckInvariantB` for the bridges) and the model's
 declarations: its facts about its rules (`MergeFacts`), the requirements of the
-bundle, of fresh names and of deconstruction before construction, and those
+built-in criteria, of fresh names and of deconstruction before construction, and those
 of the bridge to the full attacker (`FullAttackerRequirements`), which the
 frontend declares for every model it reads that meets them. MinimalPSK's nonce
 secrecy is an instance. A lemma proved by `certify by_induction` is proved by its
@@ -2956,7 +2956,7 @@ of the tests and the examples, the one `certify` is given that is not guarded,
 `All a #i. Act(a)@#i ==> not (Ex y. not (Other(y)@#i))`
 (`Test/Semantics/GuardedEqualities.lean`), was outside already: the evaluator
 does not decide its negation. The criteria
-(`CriteriaScope`): the bundle (`Builtin.deductionOrderFreshCriteria`, §8) with
+(`CriteriaScope`): the built-in criteria (`Builtin.criteria`, §8) with
 its forbidden patterns, as the data the search runs with, rules that pass
 deconstruction before construction's check of one rule (`DeconstructionFirst.ruleOkB`,
 which the walk behind a `KD` of a message variable reads and a rule of
@@ -2970,10 +2970,10 @@ instances the frontend registers for its derived default sources; the seed of
 its nonce secrecy is in it, and in the scope of the statement about the
 lemma.
 
-Before the bundle, the criteria's part named the built-in criteria of that time,
+Before, the criteria's part named the built-in criteria of that time,
 which took fresh names and deconstruction before construction as options (since
 deleted). Every model of that
-scope is in this one (`CriteriaScope.of_checks`: the bundle's requirements follow
+scope is in this one (`CriteriaScope.of_checks`: the built-in criteria's requirements follow
 from the checks those criteria took, `DeconstructionFirst.okB` with the carrier's
 roots law and fresh names' construction check), with two conditions added. The
 registry is the default attacker followed by protocol rules (`ProtocolSplit`):
@@ -3776,13 +3776,13 @@ Limits of this split:
   non-redundant traces (§6); `certify_all_traces` refuses it.
 
 **Every model gets one set of built-in criteria**, as Tamarin has one fixed set of
-normal-form conditions for every theory (`Builtin.deductionOrderFreshCriteria`,
+normal-form conditions for every theory (`Builtin.criteria`,
 `RedundancyDeductionOrder.lean`): *normal construction*, *normal deduction*, *pairing*,
 the *merges*, *deconstruction at the first argument of a commutative symbol*, and
 *deconstruction before construction* with *fresh names* in the same criterion. A criterion
 about a theory restricts only steps at its symbols, so on a model without them it holds of
 every trace: there the set keeps exactly the traces of pairing, the merges, deconstruction
-before construction and fresh names (`Builtin.nonRedundant_iff_deductionOrderFresh_empty`,
+before construction and fresh names (`Builtin.nonRedundant_iff_empty`,
 `RedundancyDeductionOrderFree.lean`). The frontend decides the set's requirements once per
 model, in the kernel. A model that fails one gets an error naming the requirement and the
 rules that fail it, and is declared without criteria: `certify` refuses its lemmas, and
@@ -3879,7 +3879,7 @@ among them.
 On the non-redundant traces of a model with the package only `ku_pair` concludes a
 pair (`transparentSplit_normal`), so the evidence of the built-in criteria enables
 eager splitting for it too, with that proof in its certificate
-(`Builtin.deductionOrderFreshEvidence_sound`). Tamarin 1.10.0 verifies
+(`Builtin.evidence_sound`). Tamarin 1.10.0 verifies
 `KU(<'1', x>) @ i ⇒ ∃ j. KU(x) @ j` on a model that leaks `<'1', ~n>^~k` and `~k`,
 and on its xor analogue, in two steps and without a warning; `certify` proves it over
 those models' non-redundant traces, in one split, and it is false over every trace
@@ -4382,7 +4382,7 @@ equations included. They come after normal construction, normal deduction and
 pairing, whose eliminations insert steps; theirs only removes steps, so it keeps the
 criteria before it. The
 frontend also registers the checker's evidence for them for every model with criteria
-(`Builtin.deductionOrderFreshEvidence`, `Builtin.unionEvidence`), after deciding in the kernel that the
+(`Builtin.evidence`, `Builtin.unionEvidence`), after deciding in the kernel that the
 registry's rules derive the knowledge they log or conclude (`MergeFacts`): on a
 non-redundant trace two steps logging one `KU`, or concluding one `KD`, are one
 step.
@@ -4455,7 +4455,7 @@ case of a chain from a message the attacker sent, at the chain's end
 (`Tamalean/Test/Redundancy/DeductionOrder.lean`).
 
 With fresh names the same first pass is Tamarin's forbidden-`KD` condition too, and the two are
-one criterion (`DeductionOrder.freshStep`, `Builtin.deductionOrderFreshCriteria`), with the
+one criterion (`DeductionOrder.freshStep`, `Builtin.criteria`), with the
 pattern `kdFresh` and the evidence's flag `freshNames`. Fresh names' own elimination removes every
 step that reads `KD` of a term without a fresh name, which needs each such step to conclude a
 subterm of what it reads; `d_exp_0('g'^~x, inv(~x))` reads a `KD` with a fresh name and concludes
@@ -4515,14 +4515,14 @@ carrier's law that keeps argument-wise roots, and what building a term from publ
 is less than the requirements of fresh names and of deconstruction before construction among
 the built-in criteria. There they keep exactly the traces that meet
 pairing, the two merges, deconstruction before construction and fresh names
-(`Builtin.nonRedundant_iff_deductionOrderFresh_empty`), the traces of the built-in criteria
+(`Builtin.nonRedundant_iff_empty`), the traces of the built-in criteria
 with fresh names and deconstruction before construction: MinimalPSK and a model with `signing` in
-`Tamalean/Test/Redundancy/BundleFree.lean`. Every model without theory symbols and without a
+`Tamalean/Test/Redundancy/BuiltinWithoutTheory.lean`. Every model without theory symbols and without a
 union whose rules pass these checks declares them; a model that fails one keeps the built-in
 criteria. Their data list eight forbidden patterns where those of the built-in criteria list two,
 so a leaf the pattern of fresh names closes is reported as closed by `forbidden pattern 7`, where
 it was `forbidden pattern 1`. `Witness.nonRedundantB` decides them on such a model
-(`Builtin.deductionOrderFresh_nonRedundant_of_nonRedundantB`), so `certify` reports an attack
+(`Builtin.nonRedundant_of_nonRedundantB`), so `certify` reports an attack
 over them in the strong form, as over the built-in criteria, and reports a trace that passes
 that check as it is built: their elimination orders deconstruction before construction in one
 pass, which could move a deconstruction before a `coerce` of another term
@@ -4539,7 +4539,7 @@ non-redundant traces, as in Tamarin: under a model over Diffie-Hellman that send
 coerces it violates, and which `certify` proves with the `coerce` case closed by `kdFresh`.
 
 Under xor the ordering and the condition are one criterion too, as under Diffie-Hellman
-(`DeductionOrder.freshStep`, `Builtin.deductionOrderFreshCriteria`), for every model over xor
+(`DeductionOrder.freshStep`, `Builtin.criteria`), for every model over xor
 with normal deduction,
 with the pattern `kdFresh` and the evidence's flags `freshNames` and `kdBeforeKu`.
 `d_xor_0(~n ⊕ 'c', ~n)` concludes `KD('c')`, which the first pass answers by `pub('c')`. Xor's block for a `d_xor_0` whose
@@ -4632,9 +4632,9 @@ also keeps, for criteria, the
 the criteria themselves know no checker), as data, with its certificate apart
 (`ReductionEvidenceSound R`). Every criteria have evidence that enables
 nothing (`ReductionEvidence.none`), and the frontend registers the built-in criteria's
-for every model with criteria (`Builtin.deductionOrderFreshEvidence`, or
+for every model with criteria (`Builtin.evidence`, or
 `Builtin.unionEvidence` for a model over multiset union, each with its certificate,
-`Builtin.deductionOrderFreshEvidence_sound`, `Builtin.unionEvidence_sound`). There are four such reductions, and the checker over
+`Builtin.evidence_sound`, `Builtin.unionEvidence_sound`). There are four such reductions, and the checker over
 every trace rejects them: eager splitting (`Reduction.kuImplicit`), Tamarin's
 `insertAction`, which adds to a logged `KU(f(a₁, …, aₙ))` the logged `KU aₖ` at earlier
 slots, for a head `f` the evidence names, sound by the certificate's `TransparentSplit`,
