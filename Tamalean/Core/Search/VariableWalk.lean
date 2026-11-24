@@ -1575,7 +1575,7 @@ reads of it (`TermFacts`), whose rules are grounded and log every `KU` they conc
 that merge two loggings of one `KU`, order deconstruction before construction and have no unions,
 at a leaf that keeps the invariant of reached contexts, with a certificate without instances of
 its own.  It reads nothing of the rules that read `KD`, so the criteria with normal deduction
-(`Builtin.deductionOrderFreshCriteria`) meet its hypotheses on the criteria as the built-in ones
+(`Builtin.criteria`) meet its hypotheses on the criteria as the built-in ones
 do. -/
 theorem cyclicOrder_of_kdOfVariable {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {X : Ctx Sig} {cert : Certificate Sig} {next : Supply}

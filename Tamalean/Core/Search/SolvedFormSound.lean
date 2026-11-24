@@ -17,9 +17,9 @@ import Tamalean.Core.Normalized.NodeNormalSound
 
 `Witness.nonRedundantB` (`SolvedForm.lean`) decides the built-in redundancy criteria on a witness.
 This file proves it sound: a witness that passes it, with the data the built-in criteria give
-(`Builtin.deductionOrderFreshCriteria` on a model without theory symbols, that is, without
+(`Builtin.criteria` on a model without theory symbols, that is, without
 Diffie-Hellman or xor), has a trace those criteria keep
-(`Builtin.deductionOrderFresh_nonRedundant_of_nonRedundantB`, and
+(`Builtin.nonRedundant_of_nonRedundantB`, and
 `Builtin.nonRedundant_of_checkerData` for the data read off the criteria with their evidence).
 The criteria of a model over multiset union are not among them: they have union elements on top
 (`Builtin.unionCriteria`), which `nonRedundantB` does not decide.
@@ -190,11 +190,11 @@ variable {Sig : GProtocolSignature}
 
 /-- **`nonRedundantB` is sound for the criteria with normal deduction on a model without theory
 symbols**: there normal construction, normal deduction and the commutative criterion hold of every
-trace (`Builtin.nonRedundant_iff_deductionOrderFresh_empty`), and the check decides the rest, with
+trace (`Builtin.nonRedundant_iff_empty`), and the check decides the rest, with
 data that name the transparent heads and have both merges, fresh names and the ordering on.  The
 theory's symbols and its declared symbols are stated as equations, which `rfl` proves where the
 requirements are those of the theory without symbols (`DeductionOrder.Requirements.ofEmpty`). -/
-theorem Builtin.deductionOrderFresh_nonRedundant_of_nonRedundantB {registry : GRuleRegistry Sig}
+theorem Builtin.nonRedundant_of_nonRedundantB {registry : GRuleRegistry Sig}
     {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
     {F : DeductionOrder.FreshRequirements registry R.deduction.deduction}
     {D : CriteriaData Sig} {w : List (StepD Sig)}
@@ -202,13 +202,13 @@ theorem Builtin.deductionOrderFresh_nonRedundant_of_nonRedundantB {registry : GR
     (hT : D.transparent = heads.map fun h => (h.f, h.arity))
     (hku : D.kuUnique = true) (hkd : D.kdUnique = true) (hF : D.freshNames = true)
     (hO : D.kdBeforeKu = true) (h : nonRedundantB registry D w = true) :
-    (Builtin.deductionOrderFreshCriteria registry heads R F).NonRedundant (traceOfD registry w) := by
+    (Builtin.criteria registry heads R F).NonRedundant (traceOfD registry w) := by
   have hT' : ∀ g, R.deduction.deduction.inT g = false := fun g => by rw [hTh]
   simp only [nonRedundantB, views_eq, hT, hku, hkd, hF, hO, Bool.not_true, Bool.false_or,
     Bool.and_eq_true, List.all_eq_true, List.mem_map, forall_exists_index, and_imp,
     forall_apply_eq_imp_iff₂] at h
   obtain ⟨⟨⟨⟨hpair, hfresh⟩, hmku⟩, hmkd⟩, hord⟩ := h
-  exact Builtin.nonRedundant_iff_deductionOrderFresh.mpr
+  exact Builtin.nonRedundant_iff.mpr
     ⟨normalConstructionCriterion_of_inT hT' _, normalDeduction_of_inT hT' hs _,
       fun st hst => noTransparentCoerce_of_B (hpair st hst),
       pairwise_of_B (fun _ _ => mergedPair_of_B isKUFact_eq) _ hmku,
@@ -218,7 +218,7 @@ theorem Builtin.deductionOrderFresh_nonRedundant_of_nonRedundantB {registry : GR
       fun st hst => kdHasFreshName_of_B (hfresh st hst)⟩
 
 /-- **`nonRedundantB` with the data read off the built-in criteria** and their evidence
-(`Builtin.deductionOrderFreshEvidence`), which is the data the search and `certify` run with, on a
+(`Builtin.evidence`), which is the data the search and `certify` run with, on a
 model without theory symbols. -/
 theorem Builtin.nonRedundant_of_checkerData {registry : GRuleRegistry Sig}
     {heads : List (TransparentHead registry)} (hm : MergeFacts registry)
@@ -227,10 +227,10 @@ theorem Builtin.nonRedundant_of_checkerData {registry : GRuleRegistry Sig}
     (hTh : R.deduction.deduction.inT = fun _ => false) (hs : R.deduction.deduction.single = [])
     (h : nonRedundantB registry
       (@RedundancyCriteria.checkerData Sig registry
-        (Builtin.deductionOrderFreshCriteria registry heads R F)
-        (Builtin.deductionOrderFreshEvidence registry heads hm R F)) w = true) :
-    (Builtin.deductionOrderFreshCriteria registry heads R F).NonRedundant (traceOfD registry w) :=
-  Builtin.deductionOrderFresh_nonRedundant_of_nonRedundantB hTh hs rfl rfl rfl rfl rfl h
+        (Builtin.criteria registry heads R F)
+        (Builtin.evidence registry heads hm R F)) w = true) :
+    (Builtin.criteria registry heads R F).NonRedundant (traceOfD registry w) :=
+  Builtin.nonRedundant_of_nonRedundantB hTh hs rfl rfl rfl rfl rfl h
 
 /-! ## Statements over non-redundant traces -/
 
@@ -310,7 +310,7 @@ built-in criteria keep and that realizes it, when a witness `w`, valuations `tv`
 provider assignment `π` pass five checks, each a Boolean the kernel evaluates: `w` replays
 (`Witness.replayD`), it generates each fresh name once (`Witness.freshUniqueB`), it passes the
 criteria (`Witness.nonRedundantB`, with data `D` as
-`Builtin.deductionOrderFresh_nonRedundant_of_nonRedundantB` asks of it, on a model without theory
+`Builtin.nonRedundant_of_nonRedundantB` asks of it, on a model without theory
 symbols), `π` is a provider assignment of its trace (`providersB`), and it realizes `ctx` under
 `tv`, `iv` and `π` (`Witness.realizesB`).
 
@@ -333,10 +333,10 @@ theorem Builtin.realized_of_realizesB {heads : List (TransparentHead registry)}
     (hπ : providersB (traceOfD registry w) π = true)
     (hreal : realizesB registry w tv iv π ctx = true) :
     ∃ dt, registry.ValidTrace dt ∧
-      (Builtin.deductionOrderFreshCriteria registry heads R F).NonRedundant dt ∧
+      (Builtin.criteria registry heads R F).NonRedundant dt ∧
       CtxRealized registry dt ctx :=
   Witness.realized_of_realizesB hreplay hfresh
-    (Builtin.deductionOrderFresh_nonRedundant_of_nonRedundantB hTh hs hT hku hkd hF hO hn) hπ
+    (Builtin.nonRedundant_of_nonRedundantB hTh hs hT hku hkd hF hO hn) hπ
     hreal
 
 end Realized

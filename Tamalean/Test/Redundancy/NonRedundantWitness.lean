@@ -49,7 +49,7 @@ private def m1 : Term := sencT payload psk
 example : nonRedundantB registry D happyRun = true := by decide +kernel
 
 example : criteria.NonRedundant (traceOfD registry happyRun) :=
-  Builtin.deductionOrderFresh_nonRedundant_of_nonRedundantB (D := D) rfl rfl rfl rfl rfl rfl rfl
+  Builtin.nonRedundant_of_nonRedundantB (D := D) rfl rfl rfl rfl rfl rfl rfl
     (by decide +kernel)
 
 /-! ## Witnesses that are rejected -/

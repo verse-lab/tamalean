@@ -1479,7 +1479,7 @@ run_meta do
       ``Tamalean.Core.Refutation.Checker.checkReductionR_sound,
       ``Tamalean.Core.Refutation.Checker.checkLeafPlan_sound,
       ``Tamalean.Core.Refutation.Checker.checkLeafPlan_sound_all,
-      ``Tamalean.Core.Builtin.deductionOrderFreshEvidence_sound] do
+      ``Tamalean.Core.Builtin.evidence_sound] do
     for ax in ← Lean.collectAxioms thm do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
         throwError "{thm} depends on the axiom {ax}"

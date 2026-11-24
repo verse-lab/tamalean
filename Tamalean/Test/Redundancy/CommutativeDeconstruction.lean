@@ -97,7 +97,7 @@ example (dt : GDetailedTrace S) :
         CommutativeDeconstruction.criterion registry dt ∧
         DeconstructionFirst (transparentTerm registry [registryPairingHead]) dt ∧
         freshNamesCriterion dt :=
-  Builtin.nonRedundant_iff_deductionOrderFresh
+  Builtin.nonRedundant_iff
 
 /-- …with its pattern after normal construction's, normal deduction's and pairing's, and before
 fresh names'. -/

@@ -163,9 +163,9 @@ private def rflPremises : Nat → Expr → MetaM (Option (Array Expr))
 
 /-- **The proof that the criteria `R` keep the trace of a witness**, as a function of the witness
 `w`: a proof of `R.NonRedundant (traceOfD registry w)`.  There is one when `R` are the built-in
-criteria on a model without theory symbols (`Builtin.deductionOrderFreshCriteria` with the theory
+criteria on a model without theory symbols (`Builtin.criteria` with the theory
 that has none, `DeductionOrder.Requirements.ofEmpty`) and the checker's evidence for them is the
-built-in one: `Builtin.deductionOrderFresh_nonRedundant_of_nonRedundantB`, whose premise
+built-in one: `Builtin.nonRedundant_of_nonRedundantB`, whose premise
 `Witness.nonRedundantB registry D w = true`, for the data `D` the search runs with, is
 `Eq.refl true`, which the kernel evaluates.  The theorem's other premises say that the theory has
 no symbols and that `D` is the data of those criteria; they hold by `rfl`, and are checked here,
@@ -174,7 +174,7 @@ before any search.  These are the criteria `Witness.nonRedundantB` decides entir
 For other criteria this is why there is none: a model over Diffie-Hellman or xor, whose
 criteria include normal construction and normal deduction at the theory's symbols
 (`Builtin.deductionCriteria`, `Builtin.deductionOrderCriteria` and
-`Builtin.deductionOrderFreshCriteria`), a model over multiset union, whose criteria include union
+`Builtin.criteria`), a model over multiset union, whose criteria include union
 elements (`Builtin.unionCriteria`: `Witness.nonRedundantB` does not decide that criterion), and
 criteria of a model's own. -/
 def builtinKeeps? (sig registry R : Expr) : MetaM (Except String (Expr → Expr)) := do
@@ -185,11 +185,11 @@ def builtinKeeps? (sig registry R : Expr) : MetaM (Except String (Expr → Expr)
       that check does not decide"
   -- the criteria with normal deduction on a model without theory symbols: the check decides
   -- them, where the theory's symbols and its declared symbols are none
-  if R'.isAppOfArity `Tamalean.Core.Builtin.deductionOrderFreshCriteria 5 then
+  if R'.isAppOfArity `Tamalean.Core.Builtin.criteria 5 then
     let args := R'.getAppArgs
     let D ← Refutation.Checker.criteriaData R
     let thm := mkAppN
-      (mkConst `Tamalean.Core.Builtin.deductionOrderFresh_nonRedundant_of_nonRedundantB)
+      (mkConst `Tamalean.Core.Builtin.nonRedundant_of_nonRedundantB)
       #[sig, registry, args[2]!, args[3]!, args[4]!, D]
     if let .forallE _ _ premises _ ← inferType thm then
       if let some side ← rflPremises 7 premises then
@@ -228,7 +228,7 @@ def keptBy (sig registry R φ : Expr) : MetaM KeptBy := do
       | .error whyBridge => throwError "certify: a trace proves a statement over non-redundant \
           traces only with a proof that the criteria keep it, and `certify` has one for the \
           built-in criteria on a model without theory symbols alone \
-          (`Builtin.deductionOrderFresh_nonRedundant_of_nonRedundantB`): {why}.  Nor does the bridge to the traces \
+          (`Builtin.nonRedundant_of_nonRedundantB`): {why}.  Nor does the bridge to the traces \
           any criteria keep apply, which needs no such proof: {whyBridge}.\n\
           Over every trace a trace suffices (`ModuloTheory.Sat registry φ`, \
           `¬ ModuloTheory.Holds registry φ`); or prove in Lean that the criteria keep the trace \

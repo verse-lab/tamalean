@@ -273,7 +273,7 @@ import all Tamalean.Theories.Xor.Theory
 Tamarin rejects every node that concludes `KD(t)` for a message `t` without a fresh name
 (`hasForbiddenKD`, `Theory/Constraint/Solver/Contradictions.hs`): the attacker can build such a
 message from public names.  Every generated model that passes the requirements of the built-in
-criteria declares it among them (`Builtin.deductionOrderFreshCriteria`, with deconstruction before
+criteria declares it among them (`Builtin.criteria`, with deconstruction before
 construction): no step concludes `KD` of a term without a fresh name.
 
 What is checked here, in a model whose one rule sends `h('c')`:
@@ -324,14 +324,14 @@ origination through the premise positions its carrier keeps, `pub` and every con
 and the closure of its rules, with the construction laws of its structural carrier)… -/
 example : FreshNames.okB registry = true := registryFreshNames.ok
 
-/-- …so its criteria are the bundle: normal construction and normal deduction, which a model
+/-- …so its criteria are the built-in ones: normal construction and normal deduction, which a model
 without theory symbols never meets, pairing, the merges, and deconstruction before construction
 with fresh names, with their forbidden patterns. -/
 example : criteria.patterns.map (·.name) = ["kuOffLayer", "kdUnadmittedRule",
     "kdUnadmittedPremise", "kdTwice", "kuCancels", "illegalCoerce", "kdSecondArgument",
     "kdFresh"] := rfl
 
-/-- The traces they keep (`Builtin.nonRedundant_iff_deductionOrderFresh_empty`): without a coerced
+/-- The traces they keep (`Builtin.nonRedundant_iff_empty`): without a coerced
 pair, with the merges, with deconstruction before construction, and without a step that
 concludes `KD` of a term without a fresh name. -/
 example (dt : GDetailedTrace S) :
@@ -340,7 +340,7 @@ example (dt : GDetailedTrace S) :
         MergedBy GFact.isKD dt ∧
         DeconstructionFirst (transparentTerm registry [registryPairingHead]) dt ∧
         freshNamesCriterion dt :=
-  Builtin.nonRedundant_iff_deductionOrderFresh_empty (fun _ => rfl) rfl
+  Builtin.nonRedundant_iff_empty (fun _ => rfl) rfl
 
 /-- MinimalPSK passes them too. -/
 example : (HasRedundancyCriteria.criteria (registry := MinimalPSK.registry)).patterns.map
@@ -636,7 +636,7 @@ run_meta do
       ``Tamalean.Core.freshBlock_spec, ``Tamalean.Core.dropped_spec,
       ``Tamalean.Core.pairingCriterion_freshEliminate,
       ``Tamalean.Core.freshNamesCriterion_conclusionOnly,
-      ``Tamalean.Core.Builtin.nonRedundant_iff_deductionOrderFresh_empty,
+      ``Tamalean.Core.Builtin.nonRedundant_iff_empty,
       ``Tamalean.Core.reachable_constructible,
       ``Tamalean.Core.reachable_wellFormed_of_structural,
       ``Tamalean.Core.trace_wellFormed_of_structural] do

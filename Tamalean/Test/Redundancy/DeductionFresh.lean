@@ -15,7 +15,7 @@ meta import Tamalean.Theories
 A model over Diffie–Hellman with deconstruction before construction also has Tamarin's
 forbidden-`KD` condition (`hasForbiddenKD`): no step concludes `KD t` for a `t` without a fresh
 name.  The two are one criterion, with one elimination (`DeductionOrder.freshStep`,
-`Builtin.deductionOrderFreshCriteria`): where a step would conclude such a `KD t` that the run
+`Builtin.criteria`): where a step would conclude such a `KD t` that the run
 does not know, the first pass builds `KU t` from public names instead, and a later step that reads
 `KD t` is answered as one whose `KD` premise the run has only as `KU`.  What is checked here, by
 the kernel:
@@ -98,7 +98,7 @@ example (dt : GDetailedTrace S) :
         pairingCriterion registry [registryPairingHead] dt ∧ MergedBy GFact.isKU dt ∧
         MergedBy GFact.isKD dt ∧ CommutativeDeconstruction.criterion registry dt ∧
         DeconstructionFirst transparent dt ∧ freshNamesCriterion dt :=
-  Builtin.nonRedundant_iff_deductionOrderFresh
+  Builtin.nonRedundant_iff
 
 /-- The checker's evidence: eager splitting of `pair`, the merges, the ordering, and fresh names. -/
 example : ReductionEvidence.transparent (R := criteria) = [(.pair, 2)] ∧
@@ -369,8 +369,8 @@ run_meta do
       ``Tamalean.Core.DeductionOrder.Requirements.simulate_spec,
       ``Tamalean.Core.DeductionOrder.Requirements.eliminate_freshNames,
       ``Tamalean.Core.DeductionOrder.freshStep,
-      ``Tamalean.Core.Builtin.deductionOrderFreshCriteria,
-      ``Tamalean.Core.Builtin.deductionOrderFreshEvidence_sound,
+      ``Tamalean.Core.Builtin.criteria,
+      ``Tamalean.Core.Builtin.evidence_sound,
       ``Tamalean.Core.FreshNames.Construction.reachable,
       ``Tamalean.Core.FreshNames.Requirements.reachable,
       ``Tamalean.Core.DeductionOrder.kdHasFreshName_iff,
@@ -379,7 +379,7 @@ run_meta do
       ``Tamalean.Core.DeductionOrder.Kept.kd_freshFree,
       ``Tamalean.Core.DeductionOrder.FreshRequirements.facts,
       ``Tamalean.Core.DeductionOrder.Requirements.eliminate_kept,
-      ``Tamalean.Core.Builtin.nonRedundant_iff_deductionOrderFresh,
+      ``Tamalean.Core.Builtin.nonRedundant_iff,
       ``Tamalean.Core.constructKU_runs, ``Tamalean.Core.kdFresh,
       ``Tamalean.Theories.DHGroup.DHCarrier.normalApp_of_normal,
       ``Tamalean.Theories.DHGroup.DHCarrier.den_of_normal,

@@ -66,7 +66,7 @@ for the ground layer. -/
 example : FreshNames.okB GrPair.registry = true := GrPair.registryFreshNames.ok
 example : DeconstructionFirst.okB GrPair.registry = true := GrPair.registryDeconstructionFirst.ok
 
-/-- So its criteria are the bundle, which keeps the traces of pairing, fresh names, the merges and
+/-- So its criteria are the built-in ones, which keep the traces of pairing, fresh names, the merges and
 deconstruction before construction, as those of the model without its ground equation. -/
 example (dt : GDetailedTrace GrPair.protocolSig) :
     (HasRedundancyCriteria.criteria (registry := GrPair.registry)).NonRedundant dt ↔
@@ -74,7 +74,7 @@ example (dt : GDetailedTrace GrPair.protocolSig) :
         MergedBy GFact.isKD dt ∧
         DeconstructionFirst (transparentTerm GrPair.registry [GrPair.registryPairingHead]) dt ∧
         freshNamesCriterion dt :=
-  Builtin.nonRedundant_iff_deductionOrderFresh_empty (fun _ => rfl) rfl
+  Builtin.nonRedundant_iff_empty (fun _ => rfl) rfl
 
 example : (HasRedundancyCriteria.criteria (registry := GrPair.registry)).patterns.map (·.name) =
     ["kuOffLayer", "kdUnadmittedRule", "kdUnadmittedPremise", "kdTwice", "kuCancels",

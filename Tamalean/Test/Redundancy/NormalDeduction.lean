@@ -255,7 +255,7 @@ example (dt : GDetailedTrace S) :
         MergedBy GFact.isKD dt ∧ CommutativeDeconstruction.criterion registry dt ∧
         DeconstructionFirst (transparentTerm registry [registryPairingHead]) dt ∧
         freshNamesCriterion dt :=
-  Builtin.nonRedundant_iff_deductionOrderFresh
+  Builtin.nonRedundant_iff
 
 /-- The checker's evidence for them: eager splitting of `pair`, and the merges (and the ordering
 of deconstruction before construction). -/

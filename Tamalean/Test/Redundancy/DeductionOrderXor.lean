@@ -14,7 +14,7 @@ meta import Tamalean.Theories
 
 A model over xor with normal deduction has deconstruction before construction (Tamarin's N6) on
 top of its criteria, with fresh names in the same criterion, as a model over Diffie–Hellman has
-(`Builtin.deductionOrderFreshCriteria`): no step concludes `KD t` after a step concluding `KU t`,
+(`Builtin.criteria`): no step concludes `KD t` after a step concluding `KU t`,
 and a step concluding `KU t` after a step concluding `KD t` is a `coerce` unless `t` is a pair.
 Its first pass answers a `d_xor_0` that reads a sum the attacker built first by xor's block
 (`Xor.DeductionRequirements.orderClosure`, `FreshNamesXor.lean`); its second turns a construction
@@ -79,7 +79,7 @@ example (dt : GDetailedTrace S) :
         pairingCriterion registry [registryPairingHead] dt ∧ MergedBy GFact.isKU dt ∧
         MergedBy GFact.isKD dt ∧ CommutativeDeconstruction.criterion registry dt ∧
         DeconstructionFirst transparent dt ∧ freshNamesCriterion dt :=
-  Builtin.nonRedundant_iff_deductionOrderFresh
+  Builtin.nonRedundant_iff
 
 /-- The checker's evidence: eager splitting of `pair`, the merges, the ordering, and fresh
 names. -/
@@ -187,8 +187,8 @@ run_meta do
       ``Tamalean.Core.DeductionOrder.Requirements.eliminate_criterion,
       ``Tamalean.Core.DeductionOrder.Requirements.eliminate_kept,
       ``Tamalean.Core.DeductionOrder.freshStep,
-      ``Tamalean.Core.Builtin.deductionOrderFreshCriteria,
-      ``Tamalean.Core.Builtin.deductionOrderFreshEvidence_sound,
+      ``Tamalean.Core.Builtin.criteria,
+      ``Tamalean.Core.Builtin.evidence_sound,
       ``Tamalean.Theories.Xor.DeductionRequirements.orderClosure,
       ``Tamalean.Theories.Xor.DeductionRequirements.order,
       ``XorOrder.registryDeductionOrder, ``XorOrder.registryDeductionFresh,

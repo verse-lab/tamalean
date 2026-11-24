@@ -386,7 +386,7 @@ theorem hc_constructed {dt : GDetailedTrace S} (htr : registry.DetailedTraces dt
     (dt[p]'hp).lawfulRule.rule = AttackerRules.kuApplyRule S .h := by
   obtain ⟨axs, ps, thys, _unions, hs⟩ := registry_splitFacts.split
   have hfresh : freshNamesCriterion dt :=
-    ((Builtin.nonRedundant_iff_deductionOrderFresh_empty (fun _ => rfl) rfl).mp hn).2.2.2.2
+    ((Builtin.nonRedundant_iff_empty (fun _ => rfl) rfl).mp hn).2.2.2.2
   obtain ⟨_final, hsteps⟩ := htr
   obtain ⟨s₀, _s₁, hpre₀, htrans⟩ := hsteps.decompose hp
   have hth : (dt[p]'hp).theory = registry.theory := registry.step_theory ⟨_, hsteps⟩ hp

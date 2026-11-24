@@ -12,8 +12,8 @@ Every model the frontend generates declares one set of built-in redundancy crite
 (`HasRedundancyCriteria`), and a hand-written model can declare it too: Tamarin's normal-form
 conditions, as far as their redundancy eliminations are proved, assembled in the canonical order,
 a criterion whose elimination inserts steps before those that only remove steps, so that each
-elimination keeps the criteria before it.  The set is `Builtin.deductionOrderFreshCriteria`
-(`RedundancyDeductionOrder.lean`), with its evidence `Builtin.deductionOrderFreshEvidence`:
+elimination keeps the criteria before it.  The set is `Builtin.criteria`
+(`RedundancyDeductionOrder.lean`), with its evidence `Builtin.evidence`:
 
 * **normal construction** (`normalConstruction`, the root of Tamarin's N1 for construction steps)
   and **normal deduction** (Tamarin's restriction of the attacker's steps at a theory's symbols),

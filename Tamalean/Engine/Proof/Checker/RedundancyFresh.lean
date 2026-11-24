@@ -71,7 +71,7 @@ concludes `KD t` for a term `t` without a fresh name.
   the criterion keeps no trace with, as Tamarin's test reads the conclusions of its nodes.
 
 The built-in criteria take the criterion together with deconstruction before construction, as
-their last step (`DeductionOrder.freshStep`, `Builtin.deductionOrderFreshCriteria`).  Over
+their last step (`DeductionOrder.freshStep`, `Builtin.criteria`).  Over
 multiset union it comes on top of union elements, followed by the merges again
 (`unionFreshStep`, `Builtin.unionCriteria`): its elimination inserts only `pub` and `ku_f` steps,
 so it keeps pairing's criterion (no `coerce` is inserted).

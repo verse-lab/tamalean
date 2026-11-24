@@ -19,7 +19,7 @@ solved check (`SolvedCheck.lean`) share:
 * **The criteria on a witness.**  `Witness.nonRedundantB` decides the built-in redundancy criteria
   on a witness: pairing, fresh names, the merges, and deconstruction before construction, each
   when the criteria's data (`CriteriaData`) says the criteria include it.  Its soundness is
-  `Builtin.deductionOrderFresh_nonRedundant_of_nonRedundantB` (`SolvedFormSound.lean`), for the
+  `Builtin.nonRedundant_of_nonRedundantB` (`SolvedFormSound.lean`), for the
   built-in criteria on a model without theory symbols.  A statement over every trace
   needs none of it; a statement over non-redundant traces does.  It decides no criterion that
   belongs to an equational builtin, normal construction or union elements (it does not read the
