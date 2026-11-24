@@ -2381,6 +2381,16 @@ Limitations:
     can still be reducible: `fst(<fst(?x), ?y>)` is `fst(?x)`, whose normal
     form applies a destructor, and so does that of the pair below the head,
     so the term is kept as written (`Test/Checker/OpenNormalForm.lean`);
+  - **nothing rewrites such a head into its normal form later.** A
+    substitution makes one too: `fst(?z)` with `?z` defined as
+    `<fst(?x), ?y>` is written `fst(<fst(?x), ?y>)`. Tamarin has no such
+    term: a node with a term that is not in normal form makes the constraint
+    system contradictory (`hasNonNormalTerms`, in
+    `Theory/Constraint/Solver/Contradictions.hs`). Inside the completeness
+    statements' scope no rule and no datum applies a destructor, so no such
+    term arises. Outside it, the step that rewrote a subterm into its normal
+    form (`normalize`) was taken by no plan of the tests and the examples,
+    and is gone;
   - **the readers still compare patterns modulo the theory where they did**,
     though every context the checker reaches from the goal's is in normal
     form (`Reached.normal`: each constraint is its own normal form, but what
