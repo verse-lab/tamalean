@@ -646,7 +646,10 @@ and 316 with the constructions at the goal; no verdict changes. Not there yet:
   instance and the parts of it the refinement opened, which Tamarin removes
   from its refined sources (none of the tested entries has one);
 - the entries of protocol-fact premises (Tamarin's `protoGoals`) are a table of
-  their own, which no model registers yet: `source_table T for registry premises`
+  their own, which the frontend registers, with the model's criteria, for a model
+  outside the completeness statements' scope by its carrier (Diffie–Hellman, xor,
+  ground equations); a model in the scope (MinimalPSK, NSLPK3) gets none and
+  solves its premises by the rules: `source_table T for registry premises`
   computes one entry per premise of a rule that is a protocol fact
   (`Search.unfoldPremiseEntry`), whose goal is the rule's node and whose plan
   solves the premise and then the producers' premises with one producer, as a
@@ -786,7 +789,8 @@ there yet:
 - a model's own table has entries for `KU` goals only, of a constructor
   application or of a fresh name, and none for a destructor. The entries of
   protocol-fact premises are a table of their own (`source_table … premises`,
-  §1.4), which no model registers yet. Inside an entry of either kind a premise
+  §1.4), which the frontend registers for a model outside the completeness
+  scope by its carrier only. Inside an entry of either kind a premise
   with one producer is solved through a bounded number of edges; a premise with
   several producers stays open, where Tamarin splits every premise that is no
   loop breaker (in the WireGuard model the only such premises are its two loop
