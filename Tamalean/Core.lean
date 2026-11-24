@@ -120,6 +120,8 @@ public import Tamalean.Core.NonRedundant.DeconstructionFirst
 public import Tamalean.Core.NonRedundant.Known
 public import Tamalean.Core.Proof.Checker.KdChainsSound
 public import Tamalean.Core.Proof.Checker.RedundancyBuiltin
+public import Tamalean.Core.Proof.Checker.RedundancyPrefixClosed
+public import Tamalean.Core.NonRedundant.Prefixes
 public import Tamalean.Core.Proof.Checker.RedundancyCheckerSound
 public import Tamalean.Core.Proof.Checker.LeafPlanCheckerSound
 public import Tamalean.Core.Proof.Checker.RedundancyCommutativeSound
