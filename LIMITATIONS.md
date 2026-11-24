@@ -2271,7 +2271,7 @@ Limitations:
     (its most telling blocked goal, or "nothing left to do", with a note that
     the leaf is not checked);
   - the scope it is designed for (§6.1) is a model without an equational
-    builtin whose rules apply no destructor, with the four built-in criteria,
+    builtin whose rules apply no destructor, with the bundle of criteria,
     and a seed that records every step
     as a node, applies no destructor, has no universal guarded by `KU`, and
     no existential without a guard the witness evaluator reads.
@@ -2707,10 +2707,12 @@ any criteria keep (`SearchReachable.not_holds_of_solved_anyCriteria`); it is
 the statement for the criteria `Witness.nonRedundantB` does not decide (normal
 deduction and normal construction, commutative deconstruction), once their
 carriers are in the scope. The strong one, where the
-search runs with the built-in criteria (`SearchReachable.attack_of_solved`, on
-`Scope`): the trace also passes those criteria and they keep it, so that the
-lemma is false over the traces they keep whatever its formula
-(`SearchReachable.not_holds_of_solved`). From them it
+search runs with the bundle (`SearchReachable.attack_of_solved`, on `Scope`)
+and its theory has no symbols (`NoTheorySymbols`): the trace also passes the
+checks of the criteria's data, and the bundle keeps it, so that the lemma is
+false over the traces it keeps whatever its formula
+(`SearchReachable.not_holds_of_solved`). Over Diffie-Hellman and xor the bundle
+is the criteria too, and the attack is in the general form. From them it
 states that the search `certify` runs is never stuck
 (`synthPlanE_never_stuck`): with any fuel it finds a plan, or fails at one
 leaf at least, and at each it has a move that costs fuel, or the leaf gives
@@ -2785,14 +2787,13 @@ sources and no table besides), as `certify` runs, `certify_proves` states that
 kernel's check accepts, or runs out of fuel, with nothing proved in Lean's context
 (`certifyData_plan_refutes` for the seed); MinimalPSK's nonce secrecy is an
 instance (`Tamalean/Test/Search/Completeness.lean`). On the data `certify`
-builds for a model without theory symbols, the bundle's own data with the model's
-source table as graph sources (`builtinData`), these premises are the scope's: the
-scope's table condition asks that each entry be checked with the criteria's own
-data and have no leaf closed in Lean's context, which is the entry's certificate
+builds for a model, the bundle's own data with the model's source table as graph
+sources (`builtinData`), these premises are the scope's: the scope's table
+condition asks that each entry be checked with the criteria's own data and have
+no leaf closed in Lean's context, which is the entry's certificate
 (`TableScope.checkedOn`), and it asks every other graph source to be certified
-over the traces the built-in criteria keep (`LemmaScope.sourcesCertified`), which
-are the bundle's on such a model, as `certify` reads a model's sources for its
-criteria. So `certify_proves_lemma` states that `certify` proves
+over the traces the bundle keeps (`LemmaScope.sourcesCertified`), as `certify`
+reads a model's sources for its criteria. So `certify_proves_lemma` states that `certify` proves
 a lemma of the scope as the `.spthy` file states it, over every trace against
 the full attacker (`ModuloTheory.Holds` over
 `GRuleRegistry.withDestructorConstructions`), reports an attack, or runs out of
@@ -2842,7 +2843,7 @@ of them. Two searches are outside it, future work:
   criterion's split does not log (it logs the union's elements). The model's
   carrier has no union today (`ModelScope.theory`); the condition is revisited
   when the statements cover the builtin equational theories. The model (`ModelScope`): a carrier without an equational builtin (structural,
-argument-wise at every constructor, no table of variants, no group), rules that apply no destructor, in their patterns and
+argument-wise at every constructor, no table of variants, no group, no commutative symbol), rules that apply no destructor, in their patterns and
 their side conditions (`GRuleRegistry.constructorOnlyB`,
 `sidesConstructorOnlyB`), whose side conditions are sort conditions on
 variables (`sidesOnVariablesB`), Tamarin's intruder: the attacker's rules the
@@ -2958,9 +2959,11 @@ of the tests and the examples, the one `certify` is given that is not guarded,
 `All a #i. Act(a)@#i ==> not (Ex y. not (Other(y)@#i))`
 (`Test/Semantics/GuardedEqualities.lean`), was outside already: the evaluator
 does not decide its negation. The criteria
-(`CriteriaScope`): the four
-built-in ones with their forbidden patterns, as the data the search runs with,
-and a search that substitutes a context's definitions as soon as it has them
+(`CriteriaScope`): the bundle (`Builtin.deductionOrderFreshCriteria`, §8) with
+its forbidden patterns, as the data the search runs with, rules that pass
+deconstruction before construction's check of one rule (`DeconstructionFirst.ruleOkB`,
+which the walk behind a `KD` of a message variable reads and a rule of
+Diffie-Hellman fails), and a search that substitutes a context's definitions as soon as it has them
 (`CriteriaData.eagerSubstitution`), as `certify` does by default for every
 model. This last condition is on the tool's configuration, not on a model: it
 excludes only the search with `set_option tamalean.certifySubstitution false`,
@@ -2969,6 +2972,26 @@ MinimalPSK's model and criteria are in it, with the
 instances the frontend registers for its derived default sources; the seed of
 its nonce secrecy is in it, and in the scope of the statement about the
 lemma.
+
+Before the bundle, the criteria's part named the option-taking built-in criteria
+with fresh names and deconstruction before construction. Every model of that
+scope is in this one (`CriteriaScope.of_checks`: the bundle's requirements follow
+from the checks those criteria took, `DeconstructionFirst.okB` with the carrier's
+roots law and fresh names' construction check), with two conditions added. The
+registry is the default attacker followed by protocol rules (`ProtocolSplit`):
+every registry of the frontend is, and a registry built by hand with another
+attacker rule is not, such as `withLeak` in `Tamalean/Test/Checker/Chains.lean`
+(an attacker rule `[KU x] --> [KD x]`), which is in the model's part of the
+scope and passed both old checks, and now leaves the statements. And the
+model's part asks that the carrier record no commutative symbol
+(`ModelScope.theory`), a condition every model the frontend builds over a
+structural carrier meets: a structural carrier cannot record a constructor as
+commutative, and no carrier in the repository records a destructor as
+commutative. So the commutative criterion's
+elimination never applies in the scope, and the statements leave it out; no
+operator is known for which a commutative destructor would be useful. A rule
+that destructs its own `KD` premise (`[KD x, KU k] --> [KD x]`) stays in: normal
+deduction's check of the rules that read `KD` takes it (`NormalDeduction.readerOkB`).
 
 **The invariant** (`Invariant`), over every context the checker reaches from
 the seed by reductions it accepts, in any plan, written by hand or not, whose

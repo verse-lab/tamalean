@@ -153,6 +153,121 @@ vacuously a normal application. -/
   construction := construction
   canonical _ _ hg := absurd hg (by simp)
 
+/-! ## From the checks of the criteria with options
+
+What the requirements above take follows from what the requirements of fresh names and of
+deconstruction before construction among the option-taking criteria took, on a carrier that is
+argument-wise wherever it is known to be (as a structural carrier is at every constructor), on a
+registry that is the default attacker followed by protocol rules, and on a carrier without
+commutative symbols.  The completeness statements read this (`CriteriaScope.of_checks`). -/
+
+/-- **Normal construction's check of the registry, without theory symbols**: `coerce` and fresh
+names from `fr` alone; no symbol is a theory symbol. -/
+theorem NormalConstruction.okB_empty {registry : GRuleRegistry Sig}
+    (hc : AttackerRules.coerce Sig ∈ registry.rules) (hp : registry.freshPayloadCheck = true) :
+    NormalConstruction.okB registry (fun _ => false) = true := by
+  simp only [NormalConstruction.okB, Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true]
+  refine ⟨⟨hc, hp⟩, fun g _ => ?_⟩
+  unfold NormalConstruction.symbolOkB
+  split <;> simp
+
+/-- Without theory symbols no rule is a theory's deconstruction rule. -/
+theorem theoryDeconstruction?_empty (r : GProtocolRule Sig) :
+    theoryDeconstruction? (fun _ : Sig.FunSym => false) r = none := by
+  unfold theoryDeconstruction?
+  split <;> simp
+
+/-- **The walk of the readers' check, from the ordering's**: where the carrier is argument-wise at
+every symbol of its gate (`hgate`), a destruction's walk that is closed under the registry's rules
+(`DeconstructionFirst.walkClosed`) through symbols of the gate (`DeconstructionFirst.walkArgwise`)
+is closed for normal deduction without theory symbols (`NormalDeduction.walkOk`). -/
+theorem NormalDeduction.walkOk_empty_of_walkClosed {registry : GRuleRegistry Sig}
+    (hgate : ∀ f, registry.theory.argwiseAt f = true → registry.theory.argwise f = true)
+    {ρ : Sig.GTermPattern} :
+    ∀ (n : Nat) (p : Sig.GTermPattern) (keys : List Sig.GTermPattern), p ≠ ρ →
+      DeconstructionFirst.walkClosed registry.rules ρ n p keys = true →
+      DeconstructionFirst.walkArgwise registry.theory.argwiseAt ρ n p = true →
+      NormalDeduction.walkOk registry (fun _ => false) ρ n p keys = true := by
+  intro n
+  induction n with
+  | zero => intro p keys _ h; simp [DeconstructionFirst.walkClosed] at h
+  | succ n ih =>
+    intro p keys hne hc hw
+    have hpρ : decide (p = ρ) = false := decide_eq_false hne
+    cases p with
+    | func f cs =>
+        rw [DeconstructionFirst.walkClosed, hpρ, Bool.false_or] at hc
+        rw [DeconstructionFirst.walkArgwise, hpρ, Bool.false_or, Bool.and_eq_true] at hw
+        obtain ⟨hf, hw⟩ := hw
+        rw [NormalDeduction.walkOk, hgate f hf, Bool.true_and]
+        cases hfi : cs.findIdx? (ρ.occursIn ·) with
+        | none => simp only [hfi] at hc; cases hc
+        | some i =>
+          simp only [hfi] at hc hw ⊢
+          cases hq : cs[i]? with
+          | none => simp only [hq] at hc; cases hc
+          | some q =>
+            simp only [hq] at hc hw ⊢
+            by_cases hqρ : q = ρ
+            · simp [hqρ]
+            simp only [Bool.or_eq_true, decide_eq_true_eq, hqρ, false_or, Bool.and_eq_true]
+              at hc ⊢
+            rcases hc with hk | ⟨hcov, hcl⟩
+            · exact .inl hk
+            · obtain ⟨lr, hlr⟩ := Option.isSome_iff_exists.mp hcov
+              rw [hlr]
+              simp only [theoryDeconstruction?_empty, Option.isNone_none, Bool.true_and]
+              exact .inr (ih q _ hqρ hcl hw)
+    | metaVar _ | fresh _ | const _ => simp [DeconstructionFirst.walkClosed, hpρ] at hc
+
+/-- **The readers' check, from the ordering's**: where the carrier is argument-wise at every
+symbol of its gate, a rule that passes deconstruction before construction's check of one rule
+(`DeconstructionFirst.ruleOkB`) and its gate check (`DeconstructionFirst.walkArgwiseB`) passes
+normal deduction's check of a rule that reads `KD`, for the theory without symbols. -/
+theorem NormalDeduction.readerOkB_empty_of_ruleOkB {registry : GRuleRegistry Sig}
+    (hgate : ∀ f, registry.theory.argwiseAt f = true → registry.theory.argwise f = true)
+    {lr : GLawfulProtocolRule Sig} (hok : DeconstructionFirst.ruleOkB registry.rules lr = true)
+    (hwalk : DeconstructionFirst.walkArgwiseB registry.theory.argwiseAt lr = true) :
+    NormalDeduction.readerOkB registry (fun _ => false) lr = true := by
+  simp only [DeconstructionFirst.ruleOkB, Bool.and_eq_true] at hok
+  obtain ⟨-, hrd⟩ := hok
+  unfold NormalDeduction.readerOkB
+  unfold DeconstructionFirst.walkArgwiseB at hwalk
+  cases hd : DeconstructionFirst.destruction? lr.rule with
+  | none =>
+      simp only [hd, Bool.or_false] at hrd ⊢
+      exact hrd
+  | some cρ =>
+      obtain ⟨c, keys, ρ⟩ := cρ
+      simp only [hd] at hrd hwalk ⊢
+      by_cases hcρ : c = ρ
+      · simp [hcρ]
+      · simp only [Bool.or_eq_true] at hrd ⊢
+        rcases hrd with h | h
+        · exact .inl h
+        · exact .inr (.inr (NormalDeduction.walkOk_empty_of_walkClosed hgate DeconstructionFirst.walkFuel c keys hcρ h
+            hwalk))
+
+/-- **The requirements without theory symbols, from the checks of the option-taking criteria**:
+deconstruction before construction's check (`DeconstructionFirst.okB`) and the carrier's roots
+law, on a registry that is the default attacker followed by protocol rules, on a carrier
+argument-wise at every symbol of its gate and without commutative symbols. -/
+@[expose] def DeductionOrder.Requirements.ofChecks {registry : GRuleRegistry Sig}
+    (heads : List (TransparentHead registry))
+    (split : ∃ axioms ps thys, ProtocolSplit registry axioms ps thys)
+    (ho : DeconstructionFirst.okB registry = true) (hroots : registry.theory.KeepsArgwiseRoots)
+    (hgate : ∀ f, registry.theory.argwiseAt f = true → registry.theory.argwise f = true)
+    (hcomm : registry.theory.commutative = []) :
+    DeductionOrder.Requirements registry heads :=
+  let o : DeconstructionFirst.Requirements registry := ⟨ho, hroots⟩
+  .ofEmpty heads split (NormalConstruction.okB_empty o.coerce_mem o.freshPayload) hroots
+    (List.all_eq_true.mpr fun _ h => NormalDeduction.readerOkB_empty_of_ruleOkB hgate
+      (o.ruleOk h) (by
+        have hw := ho
+        simp only [DeconstructionFirst.okB, Bool.and_eq_true, List.all_eq_true] at hw
+        exact hw.2 _ h))
+    hcomm
+
 /-! ## The traces it keeps -/
 
 /-- **Without theory symbols the carrier records no commutative symbol**: each would be a theory
