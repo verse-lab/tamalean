@@ -90,6 +90,11 @@ unfolding gives the test with it (`Unfolded.reasons`).
 An entry is computed with a model's criteria data, or with the data of no criteria, where its
 plan is one over every trace.
 
+**Premise goals.**  A premise of a rule that is a protocol fact has an entry of its own
+(`unfoldPremiseEntry`), Tamarin's source of a protocol fact (`protoGoals`): its goal is the rule's
+node, its plan solves the premise first, and the unfolding then goes on as above, from the goal's
+step as from a receiving step (`premiseGoalSlot`).
+
 **Seeds.**  The unfolding may start from the goal with proved lemmas in front (`unfoldEntry` with
 `seeds`, `SourceEntry.start`): the refinement takes their instances, and the bounded search that
 ends a branch may take them too, as `certify`'s search takes those of the lemmas it seeds.  The
@@ -237,17 +242,27 @@ def pathRules (ctx : Ctx Sig) (t : TimeMetaId) : List (GLawfulProtocolRule Sig) 
     [t]
   reach.flatMap fun s => (nodesAt ctx s).map (·.rule)
 
-/-- **A protocol-fact premise with at most one producer**, of a step that feeds a receiving step
-through at most `depth` edges (`feedingSteps`), at a position no edge ends at: `solvePremise` on
-it, with its cases, when at most one of them is not closed at once (`leafHint`), and the rule of
-that one is no rule already on the path from the premise's step to the receiving step
-(`pathRules`).  The first such premise of the context.  A premise a rule on the path produces is a
-loop breaker: Tamarin does not solve it when it precomputes its sources (`safeGoal`,
-`Theory/Constraint/System/Sources.hs`), and it stays a goal of the case, as it would stay with
-`depth` reached, but at the first turn of the loop. -/
+/-- **The step of a premise goal**, as a root of the premise following: the entry's slot, where
+the context's node there is of a protocol rule, the goal of a premise entry
+(`unfoldPremiseEntry`).  A `KU` goal's step at that slot is the attacker's (a construction,
+`coerce`, the generation of a fresh name), and none is a root: a protocol rule logs no `KU`
+(`GProtocolRule.actionsProtocolOnly`). -/
+def premiseGoalSlot (ctx : Ctx Sig) : List TimeMetaId :=
+  if (nodesAt ctx entrySlot).any (·.rule.role == .protocol) then [entrySlot] else []
+
+/-- **A protocol-fact premise with at most one producer**, of a step that feeds a receiving step,
+or the step of a premise goal (`premiseGoalSlot`), through at most `depth` edges
+(`feedingSteps`), at a position no edge ends at: `solvePremise` on it, with its cases, when at
+most one of them is not closed at once (`leafHint`), and the rule of that one is no rule already
+on the path from the premise's step to the receiving step or to the step of the premise goal
+(`pathRules`).  The first such premise of the context.  The step of a premise goal feeds no
+root, so its own premises, but the one its goal names, stay open.  A premise a rule on the path
+produces is a loop breaker: Tamarin does not solve it when it precomputes its sources
+(`safeGoal`, `Theory/Constraint/System/Sources.hs`), and it stays a goal of the case, as it would
+stay with `depth` reached, but at the first turn of the loop. -/
 def singleProducerMove? (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (depth : Nat)
     (next : Supply) (ctx : Ctx Sig) : Option (Reduction Sig × List (Supply × Ctx Sig)) :=
-  let steps := feedingSteps ctx depth (receivingSteps ctx)
+  let steps := feedingSteps ctx depth (receivingSteps ctx ++ premiseGoalSlot ctx)
   if steps.isEmpty then none else
   let cls := slotClasses ctx
   let solved := edgeTargets ctx cls
@@ -452,6 +467,69 @@ of the atomic source (`goalGuard`). -/
     (depth : Nat := 4) : List (Unfolded Sig) :=
   (tableGoals registry.theory D).map fun goal => unfoldEntry registry D goal fuel depth
 
+/-! ## Premise goals
+
+Tamarin precomputes a source for every protocol fact as well as for `KU` goals: the goal
+`F(t.1, …, t.n) ▶₀ #i`, a premise of some step, for every fact tag and arity in the rules but `KU`,
+`KD`, `Out`, `In` and `Fr` (`protoGoals`, `absProtoFacts`,
+`Theory/Constraint/Solver/Sources.hs`).  Its raw cases are the rules that conclude the fact
+(`initialSource`), and each case is saturated: every premise of a producer that is no `KU` and no
+loop breaker is solved too (`solveAllSafeGoals`), so that the source of a session's state brings
+the session's earlier steps and their set-up premises.
+
+Here a **premise goal** is a premise of a rule: the rule's node at the entry's slot, a
+metavariable for each of its parameters (`premiseGoal`), and the position of the premise.  Its
+entry's plan starts by solving that premise (`solvePremise`), and the unfolding goes on as for a
+`KU` goal, the goal's step a root of the premise following (`premiseGoalSlot`), so the premises
+of the producers are solved where they have one producer, through `depth` edges, but at a loop.
+An entry is for one rule's premise, where Tamarin's source is for a fact: a use matches the goal's
+node against the node at the premise (`GraphSource.useAtPremise?`), as the constraint language
+names a step's rule.  So there is an entry per premise position of a protocol fact in a rule
+(`premiseGoals`), and the consumer's pattern is unified with the producers' conclusions when the
+entry is computed, where Tamarin unifies it at a use. -/
+
+/-- **The goal of a premise of the rule `lr`**: its node at the entry's slot, its parameters
+metavariables (`Node.ofSubst` with `.metaVar`), and nothing else.  The position of the premise is
+the entry's plan's (`SourceEntry.premise?`). -/
+@[expose] def premiseGoal (lr : GLawfulProtocolRule Sig) : Ctx Sig :=
+  [.node entrySlot (Node.ofSubst lr .metaVar)]
+
+/-- **The premise goals of a registry**: for every rule and every position of a premise that is a
+protocol fact (no `In`, `Out`, `Fr`, `KU` or `KD`), the rule's goal (`premiseGoal`) and the
+position, in the registry's order.  Only protocol rules have such premises
+(`GProtocolRule.premisesProtocolOnly`). -/
+@[expose] def premiseGoals (registry : GRuleRegistry Sig) : List (Ctx Sig × Nat) :=
+  registry.rules.flatMap fun lr =>
+    lr.rule.premises.zipIdx.filterMap fun (P, l) => match P with
+      | .ProtoFact _ _ => some (premiseGoal lr, l)
+      | _ => none
+
+/-- **The entry of the premise `l` of the goal's step**, with the criteria's data `D`: the plan
+solves that premise first (`solvePremise` at the entry's slot), one case per rule conclusion
+that unifies with it, Tamarin's `initialSource`, and each case is unfolded as an entry's
+(`unfoldFrom`), the goal's step a root of the premise following (`premiseGoalSlot`).  No seeds,
+and no guard. -/
+@[expose] def unfoldPremiseEntry (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
+    (goal : Ctx Sig) (l : Nat) (fuel : Nat := 0) (depth : Nat := 4) : Unfolded Sig :=
+  let r : Reduction Sig := .solvePremise entrySlot l
+  let (plan, acc) : LeafPlan Sig × UnfoldAcc Sig :=
+    match checkReductionFromR registry D (Supply.ofCtx goal) goal r with
+    | some cases =>
+        let (subs, acc) := cases.foldl (fun (subs, acc) c =>
+          let (p, acc) := unfoldFrom registry D fuel depth acc c.1 c.2
+          (subs.push p, acc)) ((#[] : Array (LeafPlan Sig)), ({} : UnfoldAcc Sig))
+        (.reduce r subs.toList, acc)
+    | none => (.leaf .lean, ({} : UnfoldAcc Sig).keep goal)
+  let leaves := acc.leaves.toList
+  { entry := { goal, plan, leaves := leaves.map fun l => (l.1, l.2.isSome) }
+    reasons := leaves.map (·.2), closed := acc.closed, dropped := acc.dropped }
+
+/-- **A model's table of premise goals**: the entry of each of its premise goals
+(`premiseGoals`). -/
+@[expose] def unfoldPremiseTable (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
+    (fuel : Nat := 0) (depth : Nat := 4) : List (Unfolded Sig) :=
+  (premiseGoals registry).map fun (goal, l) => unfoldPremiseEntry registry D goal l fuel depth
+
 /-- **The lemmas seeded in front of a goal**, as `certify` seeds them (`Seed.seedLemmas`): each in
 its turn above the names of the context so far, the last in front.  Each seed with the position
 of its lemma in `lemmas` and the offsets it is seeded at (`ReusableLemma.seeded`), in the order of
@@ -519,27 +597,42 @@ def caseView (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : CaseView :=
     | _ => none
   let cls := slotClasses ctx
   let solved := edgeTargets ctx cls
+  -- a premise goal's step, and the step and position of the edge into it
+  let goalStep := (nodesAt ctx entrySlot).head?.filter (·.rule.role == .protocol)
+  let into := ctx.findSome? fun c => match c with
+    | .edge p _ t l => if t == entrySlot then some (p, l) else none
+    | _ => none
+  let premiseCase : Option (Node Sig × TimeMetaId × Nat) := match goalStep, into with
+    | some n, some (p, l) => some (n, p, l)
+    | _, _ => none
   let logged := (observedList rc).filterMap fun (A, s) => match A with
     | .KU t => if (nodesAt ctx s).isEmpty then some t else none
     | _ => none
   let isGoal := fun (t : Sig.GTermPattern) =>
     !(unconstrainedMeta defs n fresh t || publicName defs n t)
-  { goal := (ctx.reverse.findSome? fun c => match c with
+  { goal := match premiseCase with
+      | some (n, _, l) => ((n.premise? l).map pr.fact).getD ""
+      | none => (ctx.reverse.findSome? fun c => match c with
         | .formula (.atom true (.action (.KU q) s)) =>
             if s == entrySlot then some (pr.act (.KU q)) else none
         | _ => none).getD ""
-    rule := ((nodesAt ctx entrySlot).head?.map (·.rule.rule.name)).getD ""
+    rule := match premiseCase with
+      | some (_, p, _) => ((nodesAt ctx p).head?.map (·.rule.rule.name)).getD ""
+      | none => ((nodesAt ctx entrySlot).head?.map (·.rule.rule.name)).getD ""
     sent := sent.reverse
     producers := (nodes.filterMap fun (s, nd) =>
       if nd.rule.role matches .attacker then none
-      else if senders.contains s then none else some nd.rule.rule.name).reverse
+      else if senders.contains s then none
+      else if premiseCase.isSome && (s == entrySlot || premiseCase.any (·.2.1 == s)) then none
+      else some nd.rule.rule.name).reverse
     deconstructions := (nodes.filterMap fun (_, nd) =>
       if nd.rule.rule.isDeconstruction then some nd.rule.rule.name else none).reverse
     keys := ((logged.filter isGoal).map pr.pat).reverse
     trivial := ((logged.filter (!isGoal ·)).map pr.pat).reverse
     premises := ((nodePremisePositions ctx).filterMap fun (t, l, P) => match P with
       | .ProtoFact _ _ =>
-          if solved.contains (classRep cls t.val, l) then none else some (pr.fact P)
+          if solved.contains (classRep cls t.val, l) || (premiseCase.isSome && t == entrySlot)
+          then none else some (pr.fact P)
       | _ => none).reverse
     chains := (openChains ctx).map fun (s, k, t, l) =>
       let ends := s!"(#{s.val}, {k}) ~~> (#{t.val}, {l})"
@@ -549,7 +642,8 @@ def caseView (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : CaseView :=
 
 /-- **The name Tamarin gives such a case** when it prints a precomputed source: `c_f` for the
 construction at `f` (here `ku_f`), `fresh` for the generation of a fresh name (`gen_fresh`), and
-else the rule of the step that sent the message the case receives (`Alice_recvAndSend`). -/
+else the rule of the step that sent the message the case receives (`Alice_recvAndSend`), or, for
+a premise goal, the rule of the step that produced the premise (`Send_First_Init`). -/
 def CaseView.tamarinName (v : CaseView) : String :=
   if v.rule == "gen_fresh" then "fresh"
   else if v.rule.startsWith "ku_" then "c_" ++ (v.rule.drop 3).toString
@@ -576,11 +670,26 @@ def CaseView.render (v : CaseView) : String :=
     | .formula (.atom true (.action A _)) => some ((leafPrinter registry goal).act A)
     | _ => none).head?).getD ""
 
+/-- A number as subscript digits, as Tamarin prints a premise's position (`▶₀`). -/
+def subscript (n : Nat) : String :=
+  String.ofList ((toString n).toList.map fun c =>
+    Char.ofNat (c.toNat - '0'.toNat + '₀'.toNat))
+
+/-- **The goal of an entry, printed**: for a premise goal (`SourceEntry.premise?`), the premise
+with its position and its rule, as Tamarin prints a premise goal (`St_I_1(…) ▶₀ I_2`); else its
+action (`goalText`). -/
+@[expose] def entryText (registry : GRuleRegistry Sig) (e : SourceEntry Sig) : String :=
+  match e.premise?, e.goal with
+  | some l, .node _ n :: _ =>
+      let P := ((n.premise? l).map (leafPrinter registry e.goal).fact).getD "?"
+      s!"{P} ▶{subscript l} {n.rule.rule.name}"
+  | _, _ => goalText registry e.goal
+
 /-- **An entry in the comparison form**: its goal, what the unfolding closed and dropped, and one
 line per case. -/
 def Unfolded.render (registry : GRuleRegistry Sig) (u : Unfolded Sig) : List String :=
   let e := u.entry
-  s!"{goalText registry e.goal}: {plural e.cases.length "case" "cases"}, {u.closed} closed at \
+  s!"{entryText registry e}: {plural e.cases.length "case" "cases"}, {u.closed} closed at \
       once, {u.dropped} dropped by the search, plan of {leafPlanSize e.plan} nodes" ::
     e.cases.map fun c => s!"  {(caseView registry c).render}"
 
@@ -623,13 +732,21 @@ structure EntryData where
     | none => some none
   some { goal, seeds, plan, leaves, reasons := u.reasons
          keep := (e.leafCtxs.zip u.reasons).map fun (l, r) => leafKeepWide registry D r l
-         fresh, text := goalText registry e.goal, closed := u.closed, dropped := u.dropped
+         fresh, text := entryText registry e, closed := u.closed, dropped := u.dropped
          nodes := leafPlanSize e.plan }
 
 /-- **A model's table for the elaborator** (`unfoldTable`, encoded), or why there is none. -/
 @[expose] def unfoldTableData (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (fuel : Nat := 0)
     (depth : Nat := 4) : Except String (List EntryData) :=
   match (unfoldTable registry D fuel depth).mapM (·.data? registry D) with
+  | some t => .ok t
+  | none => .error "an entry of the table could not be encoded"
+
+/-- **A model's table of premise goals for the elaborator** (`unfoldPremiseTable`, encoded), or
+why there is none. -/
+@[expose] def unfoldPremiseTableData (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
+    (fuel : Nat := 0) (depth : Nat := 4) : Except String (List EntryData) :=
+  match (unfoldPremiseTable registry D fuel depth).mapM (·.data? registry D) with
   | some t => .ok t
   | none => .error "an entry of the table could not be encoded"
 

@@ -52,7 +52,10 @@ applies at the premise (`graphPremiseCases?`); `none` leaves the goal to the rul
 as the premise goal of the node it starts with, and its cases (its open leaves, without its
 seeds) where its guard holds.  Its certificate as a graph source follows from its own
 (`SourceEntry.graphExtendsOn`).  A model's source table reaches the checker so, as graph sources
-(`SourceEntry.graphSources`), and only so.
+(`SourceEntry.graphSources`), and only so.  An entry of a premise goal, a premise of a rule, is a
+premise source at the position its plan solves first (`SourceEntry.premise?`): a table of them
+reaches the checker as graph sources of their goals' kinds (`SourceEntry.graphSourcesWithPremises`),
+the counterpart of Tamarin's sources of protocol facts.
 
 The certificate of a graph source (`GraphSource.ExtendsOn`) and the covering of its goal by the
 cases the checker reads are in `GraphSourcesSound.lean`; a table entry's certificate as a graph
@@ -240,6 +243,30 @@ the table's order.  What the frontend registers for a model's tables
 (`DefaultGraphSourcesUnderCriteria`, `DefaultGraphSources`). -/
 def SourceEntry.graphSources (table : List (SourceEntry Sig)) : List (GraphSource Sig) :=
   table.map fun e => e.toGraphSource
+
+/-- **The premise an entry solves**, for an entry of a premise goal: where its goal starts with a
+node at a slot and its plan starts by solving premise `l` of the step at that slot
+(`solvePremise`), `l`.  `none` for every other entry, an entry of a `KU` goal among them, whose
+goal starts with an action.  The unfolding of a premise goal starts so
+(`Search.unfoldPremiseEntry`), so the position is read off the entry, which records none of its
+own. -/
+def SourceEntry.premise? (e : SourceEntry Sig) : Option Nat :=
+  match e.goal with
+  | .node s _ :: _ =>
+      match e.plan with
+      | .reduce (.solvePremise t l) _ => if s = t then some l else none
+      | _ => none
+  | _ => none
+
+/-- **A table as graph sources of their goals' kinds**: each entry as the source of its goal
+(`SourceEntry.toGraphSource` at `SourceEntry.premise?`): a premise source for an entry of a
+premise goal, the counterpart of Tamarin's source of a protocol fact (`protoGoals`,
+`Theory/Constraint/Solver/Sources.hs`), and an action source for every other entry.  Where no
+entry is of a premise goal it is `SourceEntry.graphSources`
+(`SourceEntry.graphSourcesWithPremises_eq`). -/
+def SourceEntry.graphSourcesWithPremises (table : List (SourceEntry Sig)) :
+    List (GraphSource Sig) :=
+  table.map fun e => e.toGraphSource e.premise?
 
 /-! ## A model's graph sources -/
 
