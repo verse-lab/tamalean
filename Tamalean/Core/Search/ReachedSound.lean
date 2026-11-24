@@ -695,10 +695,9 @@ theorem SearchReachable.reached {registry : GRuleRegistry Sig}
         (List.mem_filter.mp (List.mem_of_getElem? hk)).1
 
 /-- **The cases of a step tactic's reduction are reached**, where its data pass the shape tests
-of the scope, the carrier's open equality is equality on the patterns that pass them, and the data
-has no graph source, which the step tactics do not read: it checks `checkReductionR`, the checker
-from the context's ceilings, which bound it, which is the plan checker's where there is no graph
-source (`checkReductionFromG_of_nil`). -/
+of the scope, and the data has no graph source, which the step tactics do not read: it checks
+`checkReductionR`, the checker from the context's ceilings, which bound it, which is the plan
+checker's where there is no graph source (`checkReductionFromG_of_nil`). -/
 theorem Reached.of_checkReductionR {registry : GRuleRegistry Sig} [RegistryEvidence registry]
     {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig}
     {r : Reduction Sig} {ctxs : List (Ctx Sig)} (hS : D.graphSources = [])
@@ -840,7 +839,7 @@ end
 
 /-- **The leaves of a plan the checker accepts at the seed are reached** (`checkLeafPlan`, from
 the seed's ceilings, which bound it), where the data of its reductions pass the shape tests of
-the scope and the carrier's open equality is equality on the patterns that pass them. -/
+the scope. -/
 theorem checkLeafPlan_reached {registry : GRuleRegistry Sig} [RegistryEvidence registry]
     {D : CriteriaData Sig} {ctx₀ : Ctx Sig} {p : LeafPlan Sig} {leaves : List (Ctx Sig)}
     (hd : p.dataPasses ShapeTest.scope = true) (h : checkLeafPlan registry D ctx₀ p = some leaves) :

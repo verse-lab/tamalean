@@ -15,12 +15,12 @@ import Tamalean.Core.Search.ReachedSound
 The contexts the checker reaches (`Reached`) follow only the reductions whose data pass the shape
 tests of the scope (`Reduction.dataPasses`, `ShapeTest.scope`), among them that no public name
 has a prime: a test of the leaves (`ShapeTest.concrete GTerm.unprimed`).  The search's filter asks
-the other two of the bindings of an instance, the target of a rewriting, the term an equation
-of a group is solved for and the sides of a split by variants (`acceptedMoves`), not this one.
-This module shows that every move the search takes passes it at a context that passes the scope's
-tests, over a carrier with the shape law (`GTheory.ShapeLaw`, `dac_of_mem_acceptedMoves`), so
-that the leaves the search reaches are contexts the checker reaches (`SearchReachable.reached`,
-which takes this as `SearchNamesUnprimed`, proved in `Completeness.lean` from the scope).
+the other two of the bindings of an instance, the term an equation of a group is solved for and
+the sides of a split by variants (`acceptedMoves`), not this one.  This module shows that every
+move the search takes passes it at a context that passes the scope's tests, over a carrier with
+the shape law (`GTheory.ShapeLaw`, `dac_of_mem_acceptedMoves`), so that the leaves the search
+reaches are contexts the checker reaches (`SearchReachable.reached`, which takes this as
+`SearchNamesUnprimed`, proved in `Completeness.lean` from the scope).
 
 The search builds its data from the context, and from normal forms of its patterns, which the
 shape law says have no such name where the patterns have none:
@@ -1063,8 +1063,8 @@ group it holds (`SearchFacts.of_structural`). -/
 structure SearchFacts (registry : GRuleRegistry Sig) : Prop where
   /-- **The carrier's shape law** (`GTheory.ShapeLaw`): normalizing a term without a destructor
   and a public name with a prime gives one, and the operations of its groups are no destructors.
-  So the data the search computes with the normalizer, the target of a rewriting, the solution of
-  an equation in a group and the instances matched modulo the theory, have no public name with a
+  So the data the search computes with the normalizer, the solution of an equation in a group and
+  the instances matched modulo the theory, have no public name with a
   prime where the context has none (`SearchFacts.dataPass`).  Read by
   `SearchNamesUnprimed.of_scope`. -/
   shapes : registry.theory.ShapeLaw
@@ -1072,8 +1072,8 @@ structure SearchFacts (registry : GRuleRegistry Sig) : Prop where
 /-- **The search's moves supply data without a public name with a prime** at a context that
 passes the scope's tests, over a carrier with the shape law
 (`SearchNames.dac_of_mem_acceptedMoves`):
-the saturation binds parts of the context or of normal forms of its patterns, the rewriting and
-the solution of an equation in a group are normal forms of such patterns, and a split by variants
+the saturation binds parts of the context or of normal forms of its patterns, the solution of an
+equation in a group is a normal form of such patterns, and a split by variants
 splits terms of the context. -/
 theorem SearchFacts.dataPass {registry : GRuleRegistry Sig} (F : SearchFacts registry)
     {D : CriteriaData Sig} {ctx : Ctx Sig} {memo : Memo Sig} {next : Supply}

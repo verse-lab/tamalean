@@ -35,7 +35,7 @@ normal form (`Ctx.normal_of_structural`): the statement says nothing there.
 
 One lemma per kind of case, as `CaseSupply.lean` has them for the supply: a case that puts
 constraints in front of its context (`CasesOf.normal`), one that drops some constraints first
-(`dropCase_normal`), a substitution (`substitute_normal`) and a rewriting (`normalize_normal`).
+(`dropCase_normal`), and a substitution (`substitute_normal`).
 -/
 
 public section

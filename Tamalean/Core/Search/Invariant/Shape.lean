@@ -23,10 +23,10 @@ the values it puts in pass; a part of a pattern that passes passes; matching, un
 definitions of a context bind and define parts of the patterns they read; a rule's instance
 passes where the rule and the values pass.  This module proves each of these once, for a test
 `P` the proofs never look into, and from them that every piece a case is built of keeps the
-invariant "every constraint passes `P`" (`shapeInv`, `shape_keeps`), as both rewrites of the
-whole context do (`shape_rewrites`), on a registry whose rules pass `P` and with graph sources
-whose cases do, where the data the reductions supply pass `P` wherever they pass the scope's tests
-(`Reached`'s condition on a step).
+invariant "every constraint passes `P`" (`shapeInv`, `shape_keeps`), as the substitution, which
+rewrites the whole context, does (`shape_rewrites`), on a registry whose rules pass `P` and with
+graph sources whose cases do, where the data the reductions supply pass `P` wherever they pass the
+scope's tests (`Reached`'s condition on a step).
 
 The central list runs it at the conjunction of the three tests in use (`ShapeTest.scope`,
 `Invariant.shape`): no destructor, every symbol at its arity, no public name with a prime.  The

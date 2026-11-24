@@ -1181,7 +1181,7 @@ theorem ia_of_mem_laterTierMoves {registry : GRuleRegistry Sig} {D : CriteriaDat
 
 /-- **Every instance that `rankedMoves` offers binds slots of observations of the context or
 of the formula** (`InstanceOK`), over a carrier without a group or a table of variants: the
-tiers that rewrite the context offer a substitution or a rewriting, no instance, the saturation
+tiers that rewrite the context offer a substitution, no instance, the saturation
 binds such slots (`ia_of_saturationStep?`), the instance of `⊥` binds none, and every other
 generator proposes no instance. -/
 theorem instanceOK_of_mem_rankedMoves {registry : GRuleRegistry Sig}

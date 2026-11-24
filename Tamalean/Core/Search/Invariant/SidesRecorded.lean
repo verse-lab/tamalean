@@ -202,7 +202,7 @@ theorem σ_map_inst {n : Node Sig} {g : Sig.GTermPattern → Sig.GTermPattern} {
 /-- **A map of the constraints that rewrites every instance and every sort condition by one
 rewriting of patterns, with equations `Y` in front,** keeps the nodes' side conditions recorded,
 where every solution of the case solves the context's equations and the rewriting keeps every
-normal form under it: a substitution, a rewriting of a term. -/
+normal form under it, as a substitution does. -/
 theorem SelfSided.map {T : GTheory Sig} {X Y : Ctx Sig} {f : Constraint Sig → Constraint Sig}
     {g : Sig.GTermPattern → Sig.GTermPattern}
     (hnode : ∀ c s n', f c = .node s n' →

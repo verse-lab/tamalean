@@ -20,10 +20,10 @@ of the context (`Piece`): a part of a formula, equations, time atoms, a step of 
 premises exploited, an edge, a chain, a case of a graph source, and a few more.  Each piece is
 its construction data, the arguments of the function the checker builds it with (`Piece.denote`),
 and what the checker read them off (`Piece.Fits`): the formula of the context it is a part of, the
-premise or action a rule's pattern was unified with, the chain it continues.  The two reductions
-that rewrite the whole context are an exception (`Rewritten`), and the three reductions of an
-equational theory that drop a constraint and put in front what implies it are the other
-(`Replaced`).
+premise or action a rule's pattern was unified with, the chain it continues.  The reduction that
+rewrites the whole context, the substitution of a definition, is an exception (`Rewritten`), and
+the three reductions of an equational theory that drop a constraint and put in front what implies
+it are the other (`Replaced`).
 
 So an invariant is kept by every reduction once it is kept by every piece (`Piece.Keeps`), by
 the substitution of a definition (`LocalInv.Rewrites`) and by the replacements (`LocalInv.Replaces`):
@@ -33,7 +33,8 @@ lemma per reduction that each of its cases is so (the reduction's decomposition)
 constrains keeps it for free (`Piece.keeps_of_framed`, the frame rule): the kinds are the
 categories (`Category`), and a piece writes the categories `Piece.cats` lists
 (`Piece.cats_spec`).  An invariant that reads only the graph of a context, its nodes' slots and
-rules, its edges and chains, is kept by both rewrites for free too (`LocalInv.Rewrites.of_shape`).
+rules, its edges and chains, is kept by the substitution for free too
+(`LocalInv.Rewrites.of_shape`).
 -/
 
 @[expose] public section
@@ -822,7 +823,7 @@ theorem Decomposed.holds {registry : GRuleRegistry Sig} [RegistryEvidence regist
   exact hk p (hfit p hp) h (fun e he => List.mem_append_right _ he)
     (fun e he => List.mem_append_left _ (List.mem_flatMap.mpr ⟨p, hp, he⟩)) d hdp
 
-/-! ## The rewrites of the whole context -/
+/-! ## The rewrite of the whole context -/
 
 /-- **A definition the checker substitutes**: `?x` does not occur in `t`, and the context records
 the equation of `?x` with `t`, in either orientation, and nothing is put in front; or the context
@@ -877,14 +878,14 @@ theorem LocalInv.RewritesWhere.and {registry : GRuleRegistry Sig} {I J K : Local
     ⟨hJ.substitute hf hI (LocalInv.holds_and.mp h).1,
       hK.substitute hf hI (LocalInv.holds_and.mp h).2⟩
 
-/-- **An invariant and one that the rewrites keep where it holds are kept as one conjunction.** -/
+/-- **An invariant and one that the rewrite keeps where it holds are kept as one conjunction.** -/
 theorem LocalInv.Rewrites.andWhere {registry : GRuleRegistry Sig} {I J : LocalInv Sig}
     (hI : I.Rewrites registry) (hJ : J.RewritesWhere registry I) : (I.and J).Rewrites registry where
   substitute hf h := LocalInv.holds_and.mpr
     ⟨hI.substitute hf (LocalInv.holds_and.mp h).1,
       hJ.substitute hf (LocalInv.holds_and.mp h).1 (LocalInv.holds_and.mp h).2⟩
 
-/-! ### The frame rule for the rewrites -/
+/-! ### The frame rule for the rewrite -/
 
 /-- **A map of constraints that keeps the graph**: it keeps every edge and chain and makes no
 other constraint one, and it keeps the slot and the rule of every node and makes no other
@@ -944,8 +945,8 @@ theorem shapeKept_substitute (T : GTheory Sig) (x : TermMetaId) (t : Sig.GTermPa
     obtain ⟨n, rfl, rfl⟩ := Constraint.substitute_eq_node h
     exact ⟨n, rfl, rfl⟩
 
-/-- **The frame rule for the rewrites**: an invariant that reads only the graph and constrains no
-equation is kept by both rewrites. -/
+/-- **The frame rule for the rewrite**: an invariant that reads only the graph and constrains no
+equation is kept by the substitution. -/
 theorem LocalInv.Rewrites.of_shape {registry : GRuleRegistry Sig} {I : LocalInv Sig}
     (hI : I.KeptByShape) (heq : I.cats .equation = false) : I.Rewrites registry where
   substitute {ctx x t X} hf h := by
@@ -1160,7 +1161,7 @@ def ReductionCase (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     Prop :=
   Decomposed registry sources next ctx c ∨ Rewritten registry ctx c.2 ∨ Replaced registry ctx c.2
 
-/-- **A case of a reduction keeps every invariant that its pieces, the rewrites and the
+/-- **A case of a reduction keeps every invariant that its pieces, the substitution and the
 replacements keep.** -/
 theorem ReductionCase.holds {registry : GRuleRegistry Sig} [RegistryEvidence registry]
     {sources : List (GraphSource Sig)} {I : LocalInv Sig}

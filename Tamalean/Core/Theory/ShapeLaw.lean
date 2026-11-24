@@ -8,8 +8,8 @@ import Tamalean.Core.Normalized.DestructorFreeSound
 /-!
 # The shape law: normalization keeps the shape tests
 
-The search computes some of the data of its moves with the normalizer: the target of a rewriting
-and the term an equation in a group is solved for are normal forms (`normPat`), and the
+The search computes some of the data of its moves with the normalizer: the term an equation in a
+group is solved for is a normal form (`normPat`), and the
 saturation matches a guard modulo the theory against the normal form of an observation.  The
 completeness statements follow only the moves whose data pass the shape tests of the scope
 (`Reduction.dataPasses`, `ShapeTest.scope`).  The search's filter tests two of them, that the data

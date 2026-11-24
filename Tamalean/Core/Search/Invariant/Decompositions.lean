@@ -14,14 +14,14 @@ import Tamalean.Core.Proof.Checker.SubstituteSound
 # Every case of a reduction, as pieces
 
 One lemma per checker, its **decomposition**: every case it returns is pieces in front of the
-context, each fitting (`Decomposed`), or for the two global rewrites a rewrite of the whole
-context (`Rewritten`).  The split of an equation by the variants of a table puts a variant's
+context, each fitting (`Decomposed`), or for the substitution of a definition a rewrite of the
+whole context (`Rewritten`).  The split of an equation by the variants of a table puts a variant's
 equations and normal-form conditions in front (`variants_decomposition`), and the marking of a
 construction node one normal-form condition (`constructionNormal_decomposition`).  The three
 reductions of an equational theory that replace a constraint are replacements (`Replaced`,
 `Invariant/Replacements.lean`), which also gathers the decompositions into one for every
 reduction (`checkReductionFromR_decomposition`).  An invariant that every
-piece, both rewrites and the replacements keep is then kept by every reduction the checker
+piece, the substitution and the replacements keep is then kept by every reduction the checker
 accepts (`checkReductionFromG_holds`) and holds of every context it reaches from a seed it holds
 of (`Reached.holds`).
 

@@ -35,7 +35,7 @@ of the scope where the table's do (`TableLaws.shaped`) and the context's do.
 With them, every case of every reduction but the moves of a group outside the framework, which
 have none (`NoTheoryCases`), is pieces in front of its context, a rewrite of it or a replacement
 of some of its constraints (`checkReductionFrom_decomposition`), and an invariant that
-every piece, both rewrites and the replacements keep holds of every context the checker reaches
+every piece, the substitution and the replacements keep holds of every context the checker reaches
 from a seed it holds of (`Reached.holds`).
 -/
 
@@ -705,7 +705,7 @@ theorem checkReductionFromG_decomposition (registry : GRuleRegistry Sig)
   · exact fun c hc => .inl (graphActionCases?_decomposition registry hg c hc)
   · exact checkReductionFromR_decomposition registry hn ht hr h
 
-/-- **Every case of a reduction of a plan keeps an invariant that every piece, both rewrites and
+/-- **Every case of a reduction of a plan keeps an invariant that every piece, the substitution and
 the replacements keep**, with the conditions of `checkReductionFromG_decomposition`. -/
 theorem checkReductionFromG_holds (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (hn : NoTheoryCases registry) (ht : TableLaws registry)
@@ -719,7 +719,7 @@ theorem checkReductionFromG_holds (registry : GRuleRegistry Sig) [RegistryEviden
   (checkReductionFromG_decomposition registry hn ht hD hd h c hc).holds hn.structural hk hr
     hp
 
-/-- **An invariant that every piece, both rewrites and the replacements keep holds of every
+/-- **An invariant that every piece, the substitution and the replacements keep holds of every
 context the checker reaches from a seed it holds of**, where the moves of a group outside the
 framework have no case (`NoTheoryCases`), the tables of variants have their laws (`TableLaws`),
 and the data's graph sources are action sources. -/

@@ -452,7 +452,7 @@ theorem _root_.Tamalean.Core.GActionPattern.evalT_subst {T : GTheory Sig}
     (A.subst σ).evalT T θ = A.evalT T fun m => (σ m).eval θ := by
   simp only [GActionPattern.evalT, GActionPattern.eval_subst]
 
-/-! ## The nodes of an instance, of a substitution and of a rewriting -/
+/-! ## The nodes of an instance and of a substitution -/
 
 /-- A pattern of a rule, under the node of an instance of the rule, is the pattern under the
 instance. -/

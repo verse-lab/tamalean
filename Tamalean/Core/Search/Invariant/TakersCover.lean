@@ -19,8 +19,8 @@ definitions change, the substitution of the definition changes the node that rec
 A reduction that adds a step adds the node of an instance of its rule (`Node.ofSubst`), whose
 instance covers the rule's parameters, or a node of `fr` or `isend` with one pattern for the
 rule's one parameter (`exploitAt`).  A renaming rebuilds a node from its instance
-(`Constraint.rename`), as a case of a graph source does; a substitution and a rewriting change
-the patterns of a node's instance, not their number.  So every node of a context the checker
+(`Constraint.rename`), as a case of a graph source does; a substitution changes the patterns of
+a node's instance, not their number.  So every node of a context the checker
 reaches covers its rule's parameters (`Invariant.takersCover`), from a seed whose nodes do.  The
 invariant is one of the framework's (`takersCoverInv`, in the category of nodes).
 
