@@ -1926,6 +1926,14 @@ at most 100 nodes 13.9 s and 1.9 GB; WireGuard's step lemmas 1 and 2 of
 200 nodes 42.5 s and 2.4 GB, and 111 s and 5.3 GB.
 Source tables are not cut: the plan of each entry is still checked in one
 declaration (WireGuard's raw constructor table: 423 to 597 nodes, 2.7 GB).
+The kernel checks each piece, as each leaf proved in Lean's context, within
+`maxHeartbeats` counted from the start of that check, as a declaration of its
+own, and that check is not charged to the goal's heartbeats
+(`Leaf.mkAuxTheoremOwnBudget`): with `Elab.async false` it runs on the tactic's
+thread, whose heartbeat counter is put back after it, and with the default
+`Elab.async` on a thread of its own. Before, with `Elab.async false`, NSLPK3's
+`nonce_secrecy` over the refined entries stopped at the default 200,000
+heartbeats, which the tactic's own work (161,000) fits.
 
 On the constraints the search names a closer costs little: of 1 to 8
 constraints of leaves of up to some two hundred, where the syntactic closer
