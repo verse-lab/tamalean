@@ -250,7 +250,7 @@ def constraintArgs : Constraint Sig → List Sig.GTermPattern
   | .formula φ => formulaArgs φ
   | .termCondition (.isFresh t) | .termCondition (.isConst t) => [t]
   | .node _ n => n.rule.rule.params.map n.σ
-  | .edge _ _ _ _ | .chain _ _ _ _ => []
+  | .edge _ _ _ _ | .chain _ _ _ _ | .last _ => []
   | .irreducible p | .irreducibleAC p => [p]
 
 /-- The term patterns of a rule. -/

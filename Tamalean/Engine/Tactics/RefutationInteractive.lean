@@ -713,6 +713,7 @@ private def namedCloserE : NamedCloser → Expr
   | .irreducible => mkConst ``NamedCloser.irreducible
   | .groupConflict => mkConst ``NamedCloser.groupConflict
   | .atomConflict => mkConst ``NamedCloser.atomConflict
+  | .last => mkConst ``NamedCloser.last
 
 /-- The positions a leaf hinted to a reflected closer names, as a literal list. -/
 private def positionsE (keep : List Nat) : Expr :=
@@ -788,6 +789,7 @@ def constraintE (sc : SymCtx) (registry : Expr) : Checker.ConstraintD → MetaM 
       return mkAppN (mkConst ``Constraint.irreducible) #[sc.sig, ← patE sc p]
   | .irreducibleAC p => do
       return mkAppN (mkConst ``Constraint.irreducibleAC) #[sc.sig, ← patE sc p]
+  | .last s => return mkAppN (mkConst ``Constraint.last) #[sc.sig, timeE s]
 
 /-- A context the search returns, rebuilt as a literal term for the kernel to evaluate on;
 `tacticName` names the tactic in errors. -/

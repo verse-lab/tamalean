@@ -54,6 +54,7 @@ def NamedCloser.name : NamedCloser → String
   | .irreducible => "irreducibleClash"
   | .groupConflict => "groupConflict"
   | .atomConflict => "atomConflict"
+  | .last => "lastClash"
 
 end Tamalean.Core.Refutation
 
@@ -71,7 +72,7 @@ beyond heads (`irreducible`), the group conflict (`groupConflict`) and the atom 
 (`atomConflict`), which the cheaper closers before them leave fewer leaves to. -/
 @[expose] def closerOrder (D : CriteriaData Sig) : List NamedCloser :=
   [.syntactic, .clashEquation, .openContra, .sortedClash, .atomDistinct, .timeGuard, .order,
-    .cyclic, .slotEq, .adjacent, .occurs, .sortConflict, .freshTwice, .irreducibleHead,
+    .cyclic, .slotEq, .adjacent, .last, .occurs, .sortConflict, .freshTwice, .irreducibleHead,
     .variantSort] ++
     (List.range D.patterns.length).map NamedCloser.pattern ++
       [.irreducible, .groupConflict, .atomConflict]

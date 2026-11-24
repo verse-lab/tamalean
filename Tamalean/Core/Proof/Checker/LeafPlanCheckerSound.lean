@@ -16,6 +16,8 @@ import Tamalean.Core.Normalized.NodeSound
 import Tamalean.Core.Search.SeedSound
 import Tamalean.Core.Proof.Constraints.IrreducibleSound
 import Tamalean.Core.Proof.Constraints.GroupConflictSound
+import Tamalean.Core.Proof.Constraints.LastSound
+import Tamalean.Core.Proof.Constraints.ExpandSound
 
 /-!
 # The plan checker: the proofs
@@ -30,7 +32,8 @@ and a sort condition no term meets on the context's expansion, which a realized 
 `slotEqClash_sound`, `adjacentClash_sound`, `occursClash_sound`, `sortConflict_sound`,
 `irreducibleHead_sound`, `variantSortClash_sound`, and, from the laws of the carrier's tables and
 groups, `irreducibleClash_sound`, `groupConflict_sound` and `atomConflict_sound`; a fresh name
-taken twice on the context, by `freshTwiceClash_sound`; a forbidden pattern on the
+taken twice on the context, by `freshTwiceClash_sound`; a step after the last position on the
+context's expansion and its nodes, by `lastClash_sound`; a forbidden pattern on the
 context, by its own certificate.  A leaf
 gives its closer the constraints at the positions its hint names (`Ctx.atPositions`), which are
 constraints of the leaf, so a realization of the leaf realizes them (`CtxRealized.atPositions`);
@@ -131,6 +134,9 @@ theorem _root_.Tamalean.Core.Refutation.NamedCloser.check_sound {registry : GRul
       exact groupConflict_sound registry ctx.expand h (CtxRealized.expand hreal)
   | atomConflict =>
       exact atomConflict_sound registry ctx.expand h (CtxRealized.expand hreal)
+  | last =>
+      obtain ⟨tv, iv, π, hπ, henv⟩ := hreal
+      exact lastClash_sound registry ctx.sourceView h ⟨tv, iv, π, hπ, Ctx.sourceView_holds henv⟩
 
 /-- Every constraint at a position of `ctx` is a constraint of `ctx`. -/
 theorem Ctx.mem_of_mem_atPositions {ctx : Ctx Sig} {keep : List Nat} {c : Constraint Sig}

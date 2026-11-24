@@ -37,7 +37,9 @@ and belongs to the attribute `tamalean_leaf` only; the leaf tactics call
 * **Time points**: orderings and equations of time points are `Nat` facts as they stand; an
   adjacency (no step strictly between two slots, `Constraint.adjacent`) is arithmetic
   (`adjacent_le`, which the prelude applies: `grind` instantiates no hypothesis over every
-  time point by itself).
+  time point by itself).  A last position (`Constraint.last`) is `#L + 1 = dt.length`, and a
+  node's or an observed action's time point is a position of the trace (`nodeAt_lt`,
+  `actionAtIdx_lt`), so a step after the last position is arithmetic too.
 * **Fresh names**: two steps that consume one `Fr t`, or log one built-in `Fresh t`, are one step
   (`linPrem_fr_unique`, `fresh_act_unique`); the first needs `registry.frFromFresh`, which the
   prelude states when the registry passes the decidable check.
@@ -205,6 +207,22 @@ end Sorts
 as arithmetic.  The prelude applies it to every adjacency of a leaf. -/
 theorem adjacent_le {a b : Nat} (h : ∀ k, ¬ a < k ∨ ¬ k < b) : b ≤ a + 1 := by
   rcases h (a + 1) with h | h <;> omega
+
+/-- **A node's time point is a position of the trace**, which a leaf with a last position
+(`Constraint.last`, `#L + 1 = dt.length`) compares it with. -/
+theorem nodeAt_lt {T : GTheory Sig} {dt : GDetailedTrace Sig} {r : GLawfulProtocolRule Sig}
+    {vals : List (TermMetaId × Sig.GTerm)} {i : Nat} (h : NodeAt T dt r vals i) :
+    i < dt.length :=
+  h.1
+
+grind_pattern [tamalean_leaf] nodeAt_lt => NodeAt T dt r vals i
+
+/-- **An observed action's time point is a position of the trace.** -/
+theorem actionAtIdx_lt {dt : GDetailedTrace Sig} {a : GAction Sig} {i : Nat}
+    (h : dt.actionAtIdx a i) : i < dt.length :=
+  h.1
+
+grind_pattern [tamalean_leaf] actionAtIdx_lt => dt.actionAtIdx a i
 
 /-! ## Fresh names -/
 

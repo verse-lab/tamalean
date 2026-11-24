@@ -1452,7 +1452,7 @@ theorem BuiltFromSolved.holdsB {registry : GRuleRegistry Sig}
       | _ => rcases hk with hk | ⟨_, hk⟩ <;> cases hk
   | termCondition cond => exact h.holdsB_termCondition hc htv _ _
   | node t n => exact h.holdsB_node hc htv _
-  | edge | chain | irreducible | irreducibleAC => rcases hk with hk | ⟨_, hk⟩ <;> cases hk
+  | edge | chain | irreducible | irreducibleAC | last => rcases hk with hk | ⟨_, hk⟩ <;> cases hk
 
 /-- **An edge of a solved leaf joins two facts of one value on the built trace**: conclusion `k`
 of the step at its source's time point is premise `l` of the step at its target's
@@ -2323,6 +2323,7 @@ theorem BuiltFromSolved.realizesB {registry : GRuleRegistry Sig}
       exact absurd hc (hinv.noNormalForm ⟨S.model.theory.2.1, S.model.theory.2.2.1⟩ p).1
   | irreducibleAC p =>
       exact absurd hc (hinv.noNormalForm ⟨S.model.theory.2.1, S.model.theory.2.2.1⟩ p).2
+  | last s => exact absurd hc (hinv.noLast s)
   | termCondition cond => exact hB.holdsB hfacts hc (.inr ⟨cond, rfl⟩) π
   | _ => exact hB.holdsB hfacts hc (.inl rfl) π
 
@@ -4609,7 +4610,7 @@ theorem constraintAnyMeta_mono {p q : TermMetaId → Bool} (hpq : ∀ m, p m = t
   | irreducible a => exact patAnyMeta_mono hpq a h
   | irreducibleAC a => exact patAnyMeta_mono hpq a h
   | node _ n => exact patAnyMetaList_mono hpq _ h
-  | edge _ _ _ _ | chain _ _ _ _ => exact h
+  | edge _ _ _ _ | chain _ _ _ _ | last _ => exact h
 
 /-- **A context's definitions define each metavariable once**: `addDef` adds a definition only of
 a metavariable without one. -/

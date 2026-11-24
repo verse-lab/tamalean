@@ -1729,6 +1729,14 @@ Currently supported:
   then ordered before itself by `before` (`adjacentClash`). The orderings must
   name the two slots as they stand: an adjacency whose slots the orderings
   reach only through an `=` atom is not refuted;
+- on a context with a last position (`Constraint.last L`, Tamarin's `last`):
+  a slot of the trace (a node's, an observed action's, an edge's or a chain's
+  end) that the ordering puts after `L`, read with `#s ≤ L` for every slot of
+  the trace (Tamarin's `NodeAfterLast`); a negated ordering that this ordering
+  refutes; and `¬(#t < L')`, `L'` of `L`'s class, where nodes of two rules
+  stand at `#t` and at `L'` (`lastClash`, Tamarin's `nonUnifiableNodes` read
+  by rules only). Only a context built with a last position has one: no
+  reduction adds it;
 - a negated `#a = #b` whose slots the context's `=` atoms identify, in either
   orientation and transitively (`slotEqClash`). The "exact complementary
   signed atoms" above are compared as they stand, so they give `¬(#a = #b)`
@@ -1760,7 +1768,9 @@ modulo an equational theory (`atomDistinctClash`, `openContra`,
 and the criteria's forbidden patterns (§8), at a leaf a plan hints to them. A leaf any other closer judges closed is closed in Lean's
 context (§4.1); the reductions read some of the closers' tests (`instantiate`
 drops the disjuncts that `before`, the classes of the slots and the theory's
-clashes refute), whose soundness stays proved. Every closer in this list but the
+clashes refute, and, with a last position `L`, `L < #s` for `#s` a slot of
+the trace and `¬(#t < L)` where a slot of the trace lies after `#t`), whose
+soundness stays proved. Every closer in this list but the
 irreducibility test has its soundness proved (`checkCloserF_contra_sound`,
 `sortConflict_sound`, `occursClash_sound`, `timeGuardClash_sound`, …), the
 syntactic closer on a context's expansion with its nodes, as the search runs it;
@@ -1871,8 +1881,8 @@ closer for each test the search judges a leaf closed by: the syntactic closer
 (`syntactic`, `checkCloserF` on the leaf's
 expansion and its nodes), the comparisons modulo the theory (`clashEquation`,
 `openContra`, `atomDistinct`), the clashes of sorts and heads (`sortedClash`),
-the five tests on time points (`timeGuard`, `order`, `cyclic`, `slotEq`,
-`adjacent`), the occurs check (`occurs`), a sort condition no term meets
+the six tests on time points (`timeGuard`, `order`, `cyclic`, `slotEq`,
+`adjacent`, `last`), the occurs check (`occurs`), a sort condition no term meets
 (`sortConflict`), a fresh name taken twice, by one step or by two steps of
 different rules (`freshTwice`), the comparison of an irreducible application's head
 (`irreducibleHead`), each forbidden pattern of the criteria, the
@@ -1884,7 +1894,7 @@ that test's theorem
 `clashEquation_sound`, `openContra_sound`, `atomDistinctClash_sound`,
 `sortedClash_sound`, `timeGuardClash_sound`, `orderClash_sound`,
 `cyclicOrder_sound`, `slotEqClash_sound`, `adjacentClash_sound`,
-`occursClash_sound`, `sortConflict_sound`, `freshTwiceClash_sound`,
+`lastClash_sound`, `occursClash_sound`, `sortConflict_sound`, `freshTwiceClash_sound`,
 `irreducibleHead_sound`, each pattern's certificate, and, by the carrier's
 rewriting law of its tables and degree law of its groups,
 `irreducibleClash_sound`, `groupConflict_sound` and `atomConflict_sound`). A

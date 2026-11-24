@@ -313,6 +313,7 @@ def realC (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
   | .chain s k t l => iv s < iv t ∧ DeconPath dt π (iv s) k (iv t) l
   | .irreducible p => registry.theory.normTerm (p.eval nv) = p.eval nv
   | .irreducibleAC p => registry.theory.normTerm (p.eval nv) = registry.theory.acCanon (p.eval nv)
+  | .last slot => iv slot + 1 = dt.length
 
 theorem realC_iff (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
     (tv : Sig.TermValuation) (iv : TimeValuation) (π : Nat → Nat → Option (Nat × Nat))
@@ -332,6 +333,7 @@ theorem realC_iff (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
       exact ⟨fun ⟨_, h⟩ => h, fun h => ⟨h.lt, h⟩⟩
   | irreducible p => rfl
   | irreducibleAC p => rfl
+  | last s => rfl
 
 /-- `realC c₁ → … → realC cₙ → goal`, for the context `[c₁, …, cₙ]`. -/
 def RealImp (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
@@ -534,7 +536,7 @@ theorem itemsRealized_elim {registry : GRuleRegistry Sig} {dt : GDetailedTrace S
         rcases hx with rfl | rfl
         · exact hcon _ hc
         · exact (realC_iff registry dt tv iv π _).mpr (chain_lt (henv _ hc))
-    | formula _ | termCondition _ | irreducible _ | irreducibleAC _ =>
+    | formula _ | termCondition _ | irreducible _ | irreducibleAC _ | last _ =>
         rw [List.mem_singleton.mp hx]
         exact hcon _ hc
   · obtain ⟨c, hc, rfl⟩ := List.mem_map.mp hx

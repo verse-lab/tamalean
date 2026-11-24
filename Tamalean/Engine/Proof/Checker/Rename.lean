@@ -42,6 +42,7 @@ def Constraint.rename (σ : TermMetaId → Sig.GTermPattern) (ρ : TimeMetaId �
   | .chain s k t l => .chain (ρ s) k (ρ t) l
   | .irreducible p => .irreducible (p.subst σ)
   | .irreducibleAC p => .irreducibleAC (p.subst σ)
+  | .last s => .last (ρ s)
 
 /-- **The renaming means what it says** for the constraint: no binder of a formula captures a
 variable of what is substituted under it (`NNFFormula.captureFree`), and the substitute of every

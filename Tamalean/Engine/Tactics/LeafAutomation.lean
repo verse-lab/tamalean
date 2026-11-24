@@ -445,6 +445,10 @@ private def bConstraint (b : Builder) (c : Expr) : MetaM Expr := do
       -- the normal form of the instance is its canonical arrangement
       let t ← bEval b p
       mkEq (b.normTerm t) (b.acCanon t)
+  | Constraint.last _ s =>
+      -- the slot is the trace's last position
+      let s ← bTime b env s
+      mkEq (← mkAppM ``HAdd.hAdd #[s, mkNatLit 1]) (← mkAppM ``List.length #[b.dt])
   | _ => throwError "realize: expected a literal constraint{indentExpr c}"
 
 /-- `Leaf.Loose.real registry dt nv iv l`, unfolded: a fact of a node's step, stated as the

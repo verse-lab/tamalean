@@ -5,6 +5,7 @@ public import Tamalean.Engine.Proof.Constraints.Constraint
 import Tamalean.Engine.Proof.Matching.MatchSound
 public import Tamalean.Engine.Proof.Constraints.OpenEquality
 public import Tamalean.Engine.Proof.Constraints.TimeGuard
+public import Tamalean.Engine.Proof.Constraints.Last
 public import Tamalean.Engine.Proof.Constraints.ClashCloser
 public import Tamalean.Engine.Proof.Constraints.AtomDistinct
 
@@ -120,7 +121,9 @@ def theoryClash (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Bool :=
 between equal terms, or an equation the checker's closers refute modulo the theory
 (`theoryClash`); `¬(#i = #j)` where `#i` and `#j` are one slot or two of one class of the
 context's time equalities (`sameSlot`), which Tamarin substitutes into one; an ordering atom the
-context's `before` relation decides; or an atom whose complement the context holds. -/
+context's `before` relation decides, or, where the context has a last position
+(`Constraint.last`), the ordering with it (`lastBefore`, `lastNotBefore`: Tamarin's evaluation
+of `last` atoms); or an atom whose complement the context holds. -/
 def refutedIn (registry : GRuleRegistry Sig) (defs : List (TermMetaId × Sig.GTermPattern))
     (n : Nat) (ctx : Ctx Sig) : NNFFormula Sig → Bool
   | .ff => true
@@ -129,8 +132,8 @@ def refutedIn (registry : GRuleRegistry Sig) (defs : List (TermMetaId × Sig.GTe
         | false, .mEq p q =>
             decide (p = q) || decide (resolveN defs n p = resolveN defs n q) ||
               openEq registry.theory (resolveN defs n p) (resolveN defs n q)
-        | false, .tLt i j => before ctx i j
-        | true, .tLt i j => decide (i = j) || before ctx j i
+        | false, .tLt i j => before ctx i j || lastBefore ctx i j
+        | true, .tLt i j => decide (i = j) || before ctx j i || lastNotBefore ctx i j
         | true, .tEq i j => before ctx i j || before ctx j i
         | false, .tEq i j => sameSlot ctx i j
         | true, .mEq p q => theoryClash registry (.formula (.atom true (.mEq p q)) :: ctx)

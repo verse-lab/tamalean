@@ -398,7 +398,10 @@ closed by (`Search.leafCloses`, `Search.patternCloses`):
   (`irreducible`, for `irreducibleClash`), a group term whose degree no term it is equated with or
   sorted as has (`groupConflict`), and an equation whose sides count an atom differently where its
   atoms are pairwise apart (`atomConflict`), sound by the carrier's laws of its tables and
-  groups. -/
+  groups;
+* the test that fires only where the context has a last position (`Constraint.last`): a step of
+  the trace after it, or a negated ordering that the ordering with it refutes (`last`, for
+  `lastClash`, with the context's nodes). -/
 inductive NamedCloser where
   | syntactic
   | clashEquation
@@ -419,6 +422,7 @@ inductive NamedCloser where
   | irreducible
   | groupConflict
   | atomConflict
+  | last
   deriving @[expose] DecidableEq, Inhabited, Repr
 
 /-- How a leaf of a `LeafPlan` is closed: **in Lean's context** (`lean`), where the leaf is an

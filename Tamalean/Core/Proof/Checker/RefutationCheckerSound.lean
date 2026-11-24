@@ -1616,7 +1616,7 @@ theorem mem_freshGenerations {ctx : Ctx Sig} {t : Sig.GTermPattern} {s : TimeMet
       exact ⟨n, hc, ht'⟩
   | formula _ | termCondition _
   | edge _ _ _ _ | chain _ _ _ _ | irreducible _
-  | irreducibleAC _ => cases hcs
+  | irreducibleAC _ | last _ => cases hcs
 
 /-- **A slot of `generatingSlots` is that of a node that generates the name**, after the
 context's definitions. -/
@@ -1716,7 +1716,7 @@ private theorem observed_scan_mem {ctx : Ctx Sig} {A : GActionPattern Sig} {u : 
   cases c0 with
   | termCondition _
   | node _ _ | edge _ _ _ _ | chain _ _ _ _
-  | irreducible _ | irreducibleAC _ => simp at hc0eq
+  | irreducible _ | irreducibleAC _ | last _ => simp at hc0eq
   | formula phi =>
     cases phi with
     | atom pol a =>

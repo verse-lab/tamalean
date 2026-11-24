@@ -472,6 +472,7 @@ theorem Constraint.passes_substitute (T : GTheory Sig) {x : TermMetaId} {t : Sig
   | node s n => exact Node.passes_subst hc hθ
   | edge => exact hc
   | chain => exact hc
+  | last => exact hc
   | irreducible p | irreducibleAC p =>
       simp only [Constraint.substitute]
       split
@@ -490,6 +491,7 @@ theorem Constraint.passes_rename {σ : TermMetaId → Sig.GTermPattern} (hσ : S
         GTermPattern.passes_subst hσ _ (Node.σ_passes hc m)
   | edge => exact hc
   | chain => exact hc
+  | last => exact hc
   | irreducible p | irreducibleAC p => exact GTermPattern.passes_subst hσ p hc
 
 theorem Passes.observed {X : Ctx Sig} (h : Passes P X) {A : GActionPattern Sig} {s : TimeMetaId}
@@ -1751,7 +1753,7 @@ theorem constraintArgs_passes_concrete {c : Constraint Sig}
   | irreducible q | irreducibleAC q =>
       simp only [SolvedForm.constraintArgs, List.mem_singleton] at hp
       subst hp; exact h
-  | edge _ _ _ _ | chain _ _ _ _ => simp [SolvedForm.constraintArgs] at hp
+  | edge _ _ _ _ | chain _ _ _ _ | last _ => simp [SolvedForm.constraintArgs] at hp
 
 /-- **No public name of a context that passes the scope's tests has a prime**: it passes the
 scope's check of names (`Ctx.unprimedNamesB`). -/
