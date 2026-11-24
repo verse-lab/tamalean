@@ -89,6 +89,10 @@ end
 
 /-! Parse shape, as in Tamarin 1.10: `^` is LEFT-associative and binds tighter than `*`. -/
 
+/--
+error: tamarin_theory: the built-in redundancy criteria do not apply to `registry`: normal deduction's requirements: these of its rules fail the multiplication restriction: `P2`
+-/
+#guard_msgs (substring := true) in
 tamarin_theory FbPrec
 builtins: diffie-hellman
 rule P1: [Fr(~x), Fr(~y)] --> [Out('g'^~x^~y)]

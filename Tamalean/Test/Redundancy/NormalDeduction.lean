@@ -686,13 +686,9 @@ end Deep
 /-! ## Why the rules must not multiply -/
 
 /--
-info: tamarin_theory: no normal deduction for `registry`, since these of its rules fail the
-multiplication restriction: `Leak` (outside the exponents of a conclusion, a product or a
-variable that no premise exposes and that is no product of terms the attacker knows). Its
-redundancy criteria are those without it.
+error: tamarin_theory: the built-in redundancy criteria do not apply to `registry`: normal deduction's requirements: these of its rules fail the multiplication restriction: `Leak`
 -/
-#guard_msgs in
-set_option tamalean.criteriaInfo true in
+#guard_msgs (substring := true) in
 tamarin_theory DhProduct
 builtins: diffie-hellman
 rule Leak: [Fr(~a), Fr(~b), Fr(~h)] --[Secret(~a)]-> [Out(~a * ~b), Out(~b), Out(~h)]
@@ -715,12 +711,8 @@ private def hab : Term := nf (.func .exp [h, ab])
 private def ha : Term := nf (.func .exp [h, a])
 
 /-- The rule publishes a product: the model fails the multiplication restriction, so it has no
-`DeductionRequirements`, as the frontend says above, and its criteria are those without normal
-deduction. -/
+`DeductionRequirements`, and, as the frontend says above, no criteria. -/
 example : unrestrictedRules theorySymbols registry = ["Leak"] := by decide +kernel
-
-example : (HasRedundancyCriteria.criteria (registry := registry)).patterns.map (·.name) =
-    ["kuOffLayer", "illegalCoerce", "kdSecondArgument"] := rfl
 
 /-- The attacker receives `~a*~b`, `~b` and `~h`, and takes `d_exp_0(~h, ~a*~b)` and
 `d_exp_0(~h^(~a*~b), inv(~b))`, which conclude `~h^~a`. -/
@@ -752,6 +744,10 @@ example : (registry.replayFrom initialState regress).isSome = true ∧
 
 end Product
 
+/--
+error: tamarin_theory: the built-in redundancy criteria do not apply to `registry`: normal deduction's requirements: these of its rules fail the multiplication restriction: `Leak`
+-/
+#guard_msgs (substring := true) in
 tamarin_theory DhProductBase
 builtins: diffie-hellman
 rule Leak: [Fr(~a), Fr(~b), Fr(~h), Fr(~k), Fr(~l)] --[Secret(~a)]->

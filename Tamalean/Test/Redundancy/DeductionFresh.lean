@@ -269,6 +269,16 @@ end Publish
 
 /-! ## A rule that takes a variable from below `exp` alone -/
 
+/-! **It gets no criteria**: its rule fails fresh names' check, since `x` is at no premise
+position below argument-wise symbols, and an instance of it, at `x := 'h'^fst('c')` and
+`e := inv(fst('c'))`, receives `'h'` and sends a term with a stuck destructor.  Fresh names are
+part of the one set of built-in criteria, so the frontend reports an error and declares the model
+without criteria. -/
+
+/--
+error: tamarin_theory: the built-in redundancy criteria do not apply to `registry`: fresh names' requirements: these of its rules have a variable of a conclusion in no subterm that a premise has below argument-wise symbols, nor from a side condition: `Strip`.
+-/
+#guard_msgs (substring := true) in
 tamarin_theory DhBase
 builtins: diffie-hellman
 rule Strip: [In(x^e)] --> [Out(x)]
@@ -277,15 +287,6 @@ end
 namespace Base
 
 open DhBase
-
-/-- **It keeps deconstruction before construction without fresh names**: its rule fails the check,
-since `x` is at no premise position below argument-wise symbols, and an instance of it, at
-`x := 'h'^fst('c')` and `e := inv(fst('c'))`, receives `'h'` and sends a term with a stuck
-destructor. -/
-example : ReductionEvidence.kdBeforeKu
-      (R := HasRedundancyCriteria.criteria (registry := registry)) = true ∧
-    ReductionEvidence.freshNames (R := HasRedundancyCriteria.criteria (registry := registry))
-      = false := by decide
 
 example : FreshNames.constructOkB registry = false := by decide +kernel
 

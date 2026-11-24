@@ -57,6 +57,10 @@ rule Init:
 
 end
 
+/--
+error: tamarin_theory: the built-in redundancy criteria do not apply to `registry`: normal deduction's requirements: the laws of a carrier over xor with ground equations are not proved.
+-/
+#guard_msgs (substring := true) in
 tamarin_theory Signed
 
 builtins: xor, signing
