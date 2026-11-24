@@ -442,10 +442,8 @@ run_meta do
       ``Tamalean.Core.constructKU_runs, ``Tamalean.Core.dropped_spec,
       ``Tamalean.Core.freshBlock_spec, ``Tamalean.Core.freshEliminate_valid,
       ``Tamalean.Core.kdFresh,
-      ``Tamalean.Core.DeconstructionFirst.args_known,
-      ``Tamalean.Core.DeconstructionFirst.rebaseWalk_spec,
-      ``Tamalean.Core.DeconstructionFirst.eliminate_valid,
-      ``Tamalean.Core.DeconstructionFirst.eliminate_stepLocal,
+      ``Tamalean.Core.DeductionOrder.Requirements.eliminate_traces,
+      ``Tamalean.Core.DeductionOrder.Requirements.eliminate_criterion,
       ``GroundRepeat.registryFreshNames] do
     for ax in ← Lean.collectAxioms thm do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
