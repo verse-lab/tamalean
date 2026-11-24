@@ -925,8 +925,9 @@ latter only.  With them, the sources' certificate over the traces the criteria k
 for `none`), a proof of `∀ g ∈ S, g.ExtendsOn registry NR` (`graphCertificate?`).  The sources for
 the criteria are taken only where they are certified over `R`'s traces: a file that declares
 criteria of its own for the model reads its sources over every trace.  A list without a
-certificate is an error.  `none` where there are no graph sources: the plan is checked as before
-them. -/
+certificate is an error.  `none` where there are no graph sources, or the registry's list is
+empty (a file that leaves a model's table out registers `⟨[]⟩`), without a `using` clause: the
+plan is checked as without graph sources. -/
 def graphSources? (tactic : String) (registry : Expr) (criteria? : Option Expr)
     (using? : Option Expr := none) : MetaM (Option GraphData) := do
   let NR ← tracesOf registry criteria?
@@ -954,6 +955,13 @@ def graphSources? (tactic : String) (registry : Expr) (criteria? : Option Expr)
               the model's criteria."
         found := some { sources := S, NR := NR, cert := h }
     pure found
+  -- a registry's empty list is no graph source
+  let model? ← match model? with
+    | some G =>
+        if (← withReducibleAndInstances (whnf G.sources)).isAppOfArity ``List.nil 1 then
+          pure none
+        else pure (some G)
+    | none => pure none
   -- the handwritten ones in front
   let some U := using? | return model?
   let hU ← usingCertificate tactic registry NR U criteria?.isSome
