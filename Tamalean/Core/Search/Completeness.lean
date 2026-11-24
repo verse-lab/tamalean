@@ -1188,6 +1188,42 @@ theorem ModelScope.carrierFacts {registry : GRuleRegistry Sig} {D : CriteriaData
   search := .of_structural M.theory.1 M.theory.2.2
   terms := .of_structural M.theory.1 M.argwise
 
+/-- **A model of the scope is argument-wise wherever its carrier's gate says so**: at a
+constructor by `ModelScope.argwise`, and at a destructor the gate is the carrier's own. -/
+theorem ModelScope.argwise_of_argwiseAt {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+    (M : ModelScope registry D) :
+    ∀ f, registry.theory.argwiseAt f = true → registry.theory.argwise f = true := by
+  intro f hf
+  cases hd : Sig.isDestructor f with
+  | false => exact M.argwise f hd
+  | true => simpa [GTheory.argwiseAt, hd] using hf
+
+/-- **The criteria's part of the scope, from the checks the scope asked before the bundle**: a
+model of the model's part of the scope that passes the checks of the option-taking criteria with
+fresh names and deconstruction before construction (`FreshNames.Construction`, which their fresh
+names' requirements carried, `DeconstructionFirst.okB` and the carrier's roots law) has the
+bundle's requirements (`DeductionOrder.Requirements.ofChecks`,
+`DeductionOrder.FreshRequirements.ofConstruction`), and the bundle's data are in the scope.  Two
+conditions come with it that the scope before the bundle did not ask: the registry is the default
+attacker followed by protocol rules (`ProtocolSplit`, which every registry of the frontend is),
+and the carrier records no commutative symbol.  So every model of the scope before the bundle
+that meets these two is in the scope over it. -/
+theorem CriteriaScope.of_checks {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+    {heads : List (TransparentHead registry)} (M : ModelScope registry D) (hm : MergeFacts registry)
+    (split : ∃ axioms ps thys, KnowledgeInvariant.ProtocolSplit registry axioms ps thys)
+    (ho : DeconstructionFirst.okB registry = true) (hroots : registry.theory.KeepsArgwiseRoots)
+    (hcomm : registry.theory.commutative = []) (c : FreshNames.Construction registry)
+    (hh : heads ≠ []) :
+    CriteriaScope registry
+      (@RedundancyCriteria.checkerData Sig registry
+        (Builtin.deductionOrderFreshCriteria registry heads
+          (.ofChecks heads split ho hroots M.argwise_of_argwiseAt hcomm) (.ofConstruction c))
+        (Builtin.deductionOrderFreshEvidence registry heads hm
+          (.ofChecks heads split ho hroots M.argwise_of_argwiseAt hcomm) (.ofConstruction c)))
+      heads (.ofChecks heads split ho hroots M.argwise_of_argwiseAt hcomm) (.ofConstruction c) :=
+  CriteriaScope.of_bundle hm _ _ hh fun _ h =>
+    (show DeconstructionFirst.Requirements registry from ⟨ho, hroots⟩).ruleOk h
+
 /-- **Every graph source of a model of the scope keeps the invariant**
 (`GraphSource.KeepsInvariant`): an entry of its source table, whose leaves are contexts the
 checker reaches from their goals (`TableScope.keepsInvariant`), or a source the scope admits as

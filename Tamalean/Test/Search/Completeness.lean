@@ -1440,6 +1440,16 @@ theorem criteriaScope :
 (`SearchReachable.attack_of_solved`, `SearchReachable.not_holds_of_solved`). -/
 example : NoTheorySymbols registryBundle := ⟨rfl, rfl⟩
 
+/-- **The same, from the checks the scope asked before the bundle** (`CriteriaScope.of_checks`):
+deconstruction before construction's check with the carrier's roots law, and fresh names'
+construction check, with the registry's shape and no commutative symbol.  The requirements it
+builds keep the traces of the ones the frontend declares. -/
+example :=
+  CriteriaScope.of_checks (heads := [registryPairingHead]) modelScope registry_mergeFacts
+    ⟨axioms, [registerPsk, revealPsk, initA, initB, i1Send, r1Receive, b2Send, a2Receive], [],
+      ⟨rfl, by decide +kernel⟩⟩
+    (by decide +kernel) registryDeconstructionFirst.roots rfl registryFreshConstruction (by simp)
+
 /-- The same data with the search's substitution of definitions off
 (`tamalean.certifySubstitution false`, for measurements) are outside the criteria's part of the
 scope (`CriteriaScope.eagerSubstitution`), a condition on the tool's configuration, not on the
