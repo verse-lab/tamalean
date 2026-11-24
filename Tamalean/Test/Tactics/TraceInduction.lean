@@ -8,18 +8,20 @@ meta import Tamalean.Engine.Tactics.RefutationInteractive
 /-!
 # Trace induction, and a lemma conjunct by conjunct
 
-`certify by_induction` proves a lemma by induction on the position of the latest of its time
-points: `certify` proves its step lemma (`Induction.steps`), the lemma with the induction
-hypothesis, the lemma itself for every earlier instance, in its antecedent, and the soundness
-theorem gives the lemma (`Induction.implies_steps`).  A lemma that is a conjunction at the top has
-one step lemma per conjunct, each with the hypotheses of all of them (mutual induction).
-Without the keyword, a lemma that is a conjunction at the top is proved conjunct by conjunct.
+`certify by_induction` proves a lemma by Tamarin's induction: a trace that violates the lemma has
+a shortest prefix that violates it, on which the lemma holds before the last position.  `certify`
+refutes the step case (`Induction.stepCases`): the seed of the lemma, the hypothesis, the lemma
+relativized to the positions before the last one, and the constraint `last`, and the soundness
+theorem gives the lemma (`Induction.holdsNonRedundant_of_stepCases`).  A lemma that is a
+conjunction at the top has one step case per conjunct, each with the hypotheses of all of them
+(mutual induction).  Without the keyword, a lemma that is a conjunction at the top is proved
+conjunct by conjunct.
 
 * The manual's example (`spthy/induction_example.spthy`, Tamarin's
   `manual/code/InductionExample.spthy` with its rule `repeat` named `again`, a Lean keyword the
-  reader does not take as a name): `AlwaysStarts` is proved by induction in a plan of 6 nodes,
-  where Tamarin 1.12.0 takes 7 steps, and without it the search follows `A(x)` back until the fuel
-  runs out, as Tamarin loops without `[use_induction]`.  `AlwaysStartsWhenEnds` is out of fuel
+  reader does not take as a name): `AlwaysStarts` is proved by induction in a plan of 10 nodes,
+  where Tamarin 1.12.0 takes 7 steps of the same proof, and without it the search follows `A(x)`
+  back until the fuel runs out, as Tamarin loops without `[use_induction]`.  `AlwaysStartsWhenEnds` is out of fuel
   with the induction too: its guard `End(x)` occurs once in a trace, at its last step, so the
   hypothesis never applies, as the manual says of Tamarin's induction.
 * Mutual induction (`spthy/induction_mutual.spthy`): each half of `BothStart` follows, at the
@@ -29,7 +31,7 @@ Without the keyword, a lemma that is a conjunction at the top is proved conjunct
 * NSLPK3's sources lemma `types` (`spthy/nslpk3.spthy`, the manual's `NSLPK3.spthy` with its
   `types` restored): two conjuncts, about `KU`, so restated by hand over the model's non-redundant
   traces, Tamarin's reading of it, and proved by mutual induction, the search ranking what the
-  hypothesis brings as Tamarin does (`Heuristic.induction`).
+  hypotheses bring as Tamarin does (`Heuristic.induction`).
 -/
 
 @[expose] public section
@@ -52,9 +54,11 @@ open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Search
 
 /-! ## The manual's example -/
 
-/-- **`AlwaysStarts`, by induction**: the step lemma's plan solves `Loop(x)` at the counterexample
-(`again`), its premise `A(x)` from `start`, which the negated consequent refutes, or from an
-earlier `again`, whose `Loop(x)` the hypothesis takes, the ordering already decided. -/
+/-- **`AlwaysStarts`, by induction**: the step case's plan takes the hypothesis at the
+counterexample `Loop(x) @ #i`, as Tamarin does: `#i` is not before the last position, or `Start(x)`
+occurs before it, which the negated consequent refutes.  In the first case it solves the premise
+`A(x)` of `again` at `#i`: from `start`, which the negated consequent refutes, or from an earlier
+`again`, whose `Loop(x)` the hypothesis takes before the last position. -/
 theorem alwaysStarts : Lemmas.AlwaysStarts := by
   certify by_induction
 
@@ -68,9 +72,9 @@ info: 'Tamalean.Test.Tactics.TraceInduction.InductionExample.alwaysStarts' depen
 
 set_option tamalean.certifyStats true in
 /--
-info: certify: plan of 6 nodes, 2 leaves, all by a reflected closer: syntactic ×2, 0 eager splits, 0 merges, checked over non-redundant traces
+info: certify: plan of 10 nodes, 3 leaves, all by a reflected closer: syntactic ×3, 0 eager splits, 0 merges, checked over non-redundant traces
 ---
-info: certify: census: instantiate 1, openExistsAction 1, solveAction 1, solvePremise 1; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
+info: certify: census: instantiate 2, openExistsFormula 2, decomposeFormula 1, solveAction 1, solvePremise 1; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 -/
 #guard_msgs in
 example : Lemmas.AlwaysStarts := by
@@ -86,7 +90,7 @@ example : Lemmas.AlwaysStarts := by
 
 -- the hypothesis of `AlwaysStartsWhenEnds` never applies: the search is out of fuel as without it
 /--
-error: certify by_induction: the step lemma:
+error: certify by_induction: the step case:
 certify: out of fuel
 -/
 #guard_msgs (substring := true) in
@@ -97,9 +101,9 @@ example : Lemmas.AlwaysStartsWhenEnds := by
 
 set_option tamalean.certifyStats true in
 /--
-info: certify_all_traces: plan of 6 nodes, 2 leaves, all by a reflected closer: syntactic ×2, 0 eager splits, 0 merges, checked over every trace
+info: certify_all_traces: plan of 10 nodes, 3 leaves, all by a reflected closer: syntactic ×3, 0 eager splits, 0 merges, checked over every trace
 ---
-info: certify_all_traces: census: instantiate 1, openExistsAction 1, solveAction 1, solvePremise 1; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
+info: certify_all_traces: census: instantiate 2, openExistsFormula 2, decomposeFormula 1, solveAction 1, solvePremise 1; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 -/
 #guard_msgs in
 example : Lemmas.AlwaysStarts := by
@@ -117,12 +121,13 @@ abbrev alwaysStartsFormula : TraceFormula protocolSig :=
 abbrev startsOnce : TraceFormula protocolSig :=
   tamarinFormula All x #i #j. Start(x) @ #i & Start(x) @ #j ==> #i = #j
 
--- under restrictions: the step lemma under the same restrictions, as one formula
+-- under restrictions: `startsOnce` holds on every prefix of a trace it holds on, so it is a formula
+-- of the step case, and not part of the hypothesis; the plan is the one without it
 set_option tamalean.certifyStats true in
 /--
-info: certify: plan of 10 nodes, 2 leaves, all by a reflected closer: syntactic ×2, 0 eager splits, 0 merges, checked over non-redundant traces
+info: certify: plan of 10 nodes, 3 leaves, all by a reflected closer: syntactic ×3, 0 eager splits, 0 merges, checked over non-redundant traces
 ---
-info: certify: census: decomposeFormula 2, instantiate 1, openExistsAction 1, openExistsFormula 1, openExistsMsg 1, solveAction 1, solvePremise 1; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
+info: certify: census: instantiate 2, openExistsFormula 2, decomposeFormula 1, solveAction 1, solvePremise 1; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 -/
 #guard_msgs in
 example : ModuloTheory.HoldsUnder registry.withDestructorConstructions [startsOnce]
@@ -152,40 +157,65 @@ error: certify by_induction: the induction proves an all-traces lemma, and this 
 example : ¬ ModuloTheory.Holds registry.withDestructorConstructions alwaysStartsFormula := by
   certify by_induction
 
-/--
-error: certify by_induction: the induction takes a closed lemma `∀x̄ #ī. A ⇒ C` (or `∀x̄ #ī. ¬A`) with a time point among `#ī`, or a conjunction of such lemmas, and its conjunct 2 (of 2) has no implication after its universal prefix of messages and time points
--/
-#guard_msgs in
+-- a conjunct without an action that holds on the empty trace: the base case takes it
 example : ModuloTheory.Holds registry.withDestructorConstructions
     (.and alwaysStartsFormula .tt) := by
   certify by_induction
 
+-- a lemma that fails on the empty trace, where the induction starts
 /--
-error: certify by_induction: the induction takes a closed lemma `∀x̄ #ī. A ⇒ C` (or `∀x̄ #ī. ¬A`) with a time point among `#ī`, or a conjunction of such lemmas, and it has no time point in its universal prefix: there is no position to induct on
+error: certify by_induction: the lemma is not seen to hold on the empty trace, where the induction starts: the base case reads an action there as false and a negated one as true, and an ordering or an equation only where it holds at every valuation
 -/
 #guard_msgs in
 example : ModuloTheory.Holds registry.withDestructorConstructions
-    (.allM .msg ⟨0⟩
-      (.imp (.exT ⟨0⟩ (.action (.ProtoAction .Loop [.metaVar ⟨0⟩]) ⟨0⟩)) .tt)) := by
+    (.allM .msg ⟨0⟩ (.imp (.mEq (.metaVar ⟨0⟩) (.metaVar ⟨0⟩))
+      (.exT ⟨1⟩ (.action (.ProtoAction .Start [.metaVar ⟨0⟩]) ⟨1⟩)))) := by
   certify by_induction
 
-/-! ## Where the hypothesis is in the step lemma's seed
+-- an existential time point no action guards: on the trace before the last position, a witness
+-- of the hypothesis need not be a position of that trace (Tamarin takes no such formula)
+/--
+error: certify by_induction: the hypothesis of the lemma has an existential time point that no action at it guards: on the trace before the last position, a witness need not be a position of that trace
+-/
+#guard_msgs in
+example : ModuloTheory.Holds registry.withDestructorConstructions
+    (.allM .msg ⟨0⟩ (.allT ⟨0⟩
+      (.imp (.action (.ProtoAction .Loop [.metaVar ⟨0⟩]) ⟨0⟩) (.exT ⟨1⟩ (.tLt ⟨1⟩ ⟨0⟩))))) := by
+  certify by_induction
 
-The search starts from the step lemma's seed, whose hypotheses, one per conjunct of the lemma,
-are the constraints before the negated consequent (`Induction.hypothesesIn`): here one, a
-universal. -/
+/-- Criteria the tactics know nothing about: they keep every trace, under a name of their own,
+with no proof that they keep the prefixes of the traces they keep. -/
+def ownCriteria : RedundancyCriteria registry where
+  NonRedundant _ := True
+  eliminate := id
+  eliminate_spec _ hv := ⟨hv, trivial, rfl⟩
+
+-- a step case is a prefix of a trace the criteria keep, which they must keep too
+/--
+error: certify by_induction: a step case is the shortest prefix of a trace that violates the lemma, and these criteria are not known to keep the prefixes of the traces they keep (no instance of `RedundancyCriteria.PrefixClosed` for them)
+  ownCriteria
+-/
+#guard_msgs in
+example : alwaysStartsFormula.HoldsNonRedundant registry ownCriteria := by
+  certify by_induction
+
+/-! ## Where the hypotheses are in the step case
+
+The step case is the seed of the lemma, the restrictions, the hypotheses, one per conjunct of the
+lemma, and the constraint `last`: the hypotheses are the constraints before the last one
+(`Induction.hypothesesIn`), which the search marks; here one, a universal. -/
 
 example : (Induction.hypothesesIn 1
-    (Seed.seedOf ((Induction.steps alwaysStartsFormula).headD .tt))).map isUniversal = [true] := by
+    ((Induction.stepCases [] alwaysStartsFormula).headD [])).map isUniversal = [true] := by
   decide +kernel
 
-/-! ## The completeness statement applies
+/-! ## The completeness statement of the step lemmas
 
+`certify_never_stuck_induction` is about the step lemmas of an induction on the position of the
+latest time point of a lemma (`Induction.steps`), which `certify by_induction` no longer enters.
 The model is in the scope of the statements about `certify`, as MinimalPSK is
 (`Tamalean/Test/Search/Completeness.lean`), and so is the step lemma of `AlwaysStarts`: the kernel
-decides its conditions as for any lemma.  So `certify by_induction` proves `AlwaysStarts`,
-reports an attack on it, or runs out of fuel, whatever the fuel
-(`certify_never_stuck_induction`). -/
+decides its conditions as for any lemma. -/
 
 /-- The data `certify` runs with on the model (`builtinData`). -/
 abbrev D := builtinData registry [registryPairingHead] registry_mergeFacts registryDeductionOrder
@@ -248,7 +278,7 @@ open Tamalean.Core Tamalean.Core.Refutation
 
 /-! ## Mutual induction, and conjunctions without induction -/
 
-/-- **`BothStart`, by mutual induction**: one step lemma per half, each with the hypotheses of
+/-- **`BothStart`, by mutual induction**: one step case per half, each with the hypotheses of
 both, the other half's taken at the hand-over before its own. -/
 theorem bothStart : Lemmas.BothStart := by
   certify by_induction
@@ -263,13 +293,13 @@ info: 'Tamalean.Test.Tactics.TraceInduction.InductionMutual.bothStart' depends o
 
 set_option tamalean.certifyStats true in
 /--
-info: certify: plan of 6 nodes, 2 leaves, all by a reflected closer: syntactic ×2, 0 eager splits, 0 merges, checked over non-redundant traces
+info: certify: plan of 10 nodes, 3 leaves, all by a reflected closer: syntactic ×3, 0 eager splits, 0 merges, checked over non-redundant traces
 ---
-info: certify: census: instantiate 1, openExistsAction 1, solveAction 1, solvePremise 1; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
+info: certify: census: instantiate 2, openExistsFormula 2, decomposeFormula 1, solveAction 1, solvePremise 1; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 ---
-info: certify: plan of 5 nodes, 1 leaf, by a reflected closer: syntactic ×1, 0 eager splits, 0 merges, checked over non-redundant traces
+info: certify: plan of 9 nodes, 2 leaves, all by a reflected closer: syntactic ×2, 0 eager splits, 0 merges, checked over non-redundant traces
 ---
-info: certify: census: instantiate 1, openExistsAction 1, solveAction 1, solvePremise 1; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
+info: certify: census: instantiate 2, openExistsFormula 2, decomposeFormula 1, solveAction 1, solvePremise 1; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 -/
 #guard_msgs in
 example : Lemmas.BothStart := by
@@ -333,10 +363,9 @@ abbrev types : TraceFormula protocolSig :=
     (tamarinFormula All nr m2 #i. IN_I_2_nr(nr, m2) @ #i
       ==> (Ex #j. KU(nr) @ #j & #j < #i) | (Ex #j. OUT_R_1(m2) @ #j & #j < #i))
 
-/-- Each step lemma's seed has both hypotheses, before its negated consequent. -/
-example : (Induction.steps types).map (fun ψ =>
-    (Induction.hypothesesIn 2 (Seed.seedOf ψ)).map isUniversal) =
-      [[true, true], [true, true]] := by
+/-- Each step case has both hypotheses, before the constraint `last`. -/
+example : (Induction.stepCases [] types).map (fun ctx =>
+    (Induction.hypothesesIn 2 ctx).map isUniversal) = [[true, true], [true, true]] := by
   decide +kernel
 
 /-- **`types`, by mutual induction**, over the model's non-redundant traces.  The search ranks what
@@ -356,13 +385,13 @@ info: 'Tamalean.Test.Tactics.TraceInduction.NSLPK3.typesNR' depends on axioms: [
 
 set_option tamalean.certifyStats true in
 /--
-info: certify: plan of 35 nodes, 14 leaves, all by a reflected closer: timeGuardClash ×2, clashEquation ×2, cyclicOrder ×2, syntactic ×8, 2 eager splits, 0 merges, checked over non-redundant traces
+info: certify: plan of 42 nodes, 16 leaves, all by a reflected closer: timeGuardClash ×4, clashEquation ×2, cyclicOrder ×2, syntactic ×8, 2 eager splits, 0 merges, checked over non-redundant traces
 ---
-info: certify: census: openExistsFormula 4, solveAction 4, decomposeFormula 3, chainStep 2, instantiate 2, kdBeforeKu 2, kuImplicit 2, solvePremise 2; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
+info: certify: census: openExistsFormula 6, decomposeFormula 5, solveAction 4, instantiate 3, chainStep 2, kdBeforeKu 2, kuImplicit 2, solvePremise 2; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 ---
-info: certify: plan of 38 nodes, 14 leaves, all by a reflected closer: clashEquation ×2, timeGuardClash ×2, cyclicOrder ×2, syntactic ×8, 3 eager splits, 0 merges, checked over non-redundant traces
+info: certify: plan of 45 nodes, 16 leaves, all by a reflected closer: clashEquation ×2, timeGuardClash ×4, cyclicOrder ×2, syntactic ×8, 3 eager splits, 0 merges, checked over non-redundant traces
 ---
-info: certify: census: openExistsFormula 4, solveAction 4, solvePremise 4, decomposeFormula 3, kuImplicit 3, chainStep 2, instantiate 2, kdBeforeKu 2; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
+info: certify: census: openExistsFormula 6, decomposeFormula 5, solveAction 4, solvePremise 4, instantiate 3, kuImplicit 3, chainStep 2, kdBeforeKu 2; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 -/
 #guard_msgs in
 example : ModuloTheory.HoldsNonRedundant registry types := by

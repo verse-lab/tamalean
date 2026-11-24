@@ -600,7 +600,7 @@ def Memo.update (registry : GRuleRegistry Sig)
       derived := Ctx.sourceView (kids.flatMap (fun c => c.take (c.length - ctx.length)))
         ++ memo'.derived }
   else memo'
-  -- the same, apart, for the instances of the induction hypothesis of a step lemma
+  -- the same, apart, for the instances of the induction hypotheses of a step case
   let hypStep := match r with
     | .instantiate φ _ _ => D.hypotheses.contains φ
     | .decomposeFormula φ | .openExistsAction φ | .openExistsFormula φ | .openExistsMsg φ =>
@@ -1345,19 +1345,25 @@ def matchEqGuards (T : GTheory Sig) (acs : Thunk (List Sig.FunSym)) (modE : Bool
   matchEqGuardsFrom T acs modE defs n xs is capped (es.length + 1) es σ ρ
 
 /-- A disjunct the context already makes true (the dual of `refutedIn`, for the search only):
-an instance with one says nothing new. -/
+an instance with one says nothing new.  As `refutedIn` reads an atom whose complement the context
+holds, every atom the context holds is true, an ordering among them: in the step case of an
+induction, the hypothesis's instance at the counterexample's step has the disjunct `¬(#i < L)`,
+which the context holds once that case is split, as Tamarin's `last(#i)` is true there. -/
 def validIn (registry : GRuleRegistry Sig) (defs : List (TermMetaId × Sig.GTermPattern))
     (n : Nat) (ctx : Ctx Sig) : NNFFormula Sig → Bool
   | .tt => true
-  | .atom true (.tEq i j) => decide (i = j)
-  | .atom true (.mEq p q) =>
-      decide (p = q) || decide (resolveN defs n p = resolveN defs n q) ||
-        openEq registry.theory (resolveN defs n p) (resolveN defs n q)
-  | .atom true (.tLt i j) => before ctx i j
-  | .atom false (.tLt i j) => decide (i = j) || before ctx j i
-  | .atom b a => ctx.any fun c => match c with
-      | .formula (.atom b' a') => (b' == b) && atomEquiv registry.theory defs n a a'
-      | _ => false
+  | .atom b a =>
+      (match b, a with
+        | true, .tEq i j => decide (i = j)
+        | true, .mEq p q =>
+            decide (p = q) || decide (resolveN defs n p = resolveN defs n q) ||
+              openEq registry.theory (resolveN defs n p) (resolveN defs n q)
+        | true, .tLt i j => before ctx i j
+        | false, .tLt i j => decide (i = j) || before ctx j i
+        | _, _ => false)
+      || ctx.any fun c => match c with
+        | .formula (.atom b' a') => (b' == b) && atomEquiv registry.theory defs n a a'
+        | _ => false
   | _ => false
 
 /-- An instance is useful when the checker accepts it, every guard is refuted (its residual is
@@ -2399,9 +2405,9 @@ With Tamarin's order for the premises, the action goals and the `KU` goals at on
 fails, and the plans are those of the first item's Tamarin position, except DH's two injective
 agreements, one step larger each.
 
-For the step lemma of a proof by induction, the default heuristic undoes the last two departures
+For the step case of a proof by induction, the default heuristic undoes the last two departures
 for the instances of the induction hypothesis (`Heuristic.induction`): with them, the search of a
-step lemma follows the earlier sessions' `KU` goals instead of the actions the hypothesis's branch
+step case follows the earlier sessions' `KU` goals instead of the actions the hypothesis's branch
 adds, and regresses through them, which the hypothesis is there to stop (NSLPK3's `types`,
 `Tamalean/Test/Tactics/TraceInduction.lean`). -/
 def chaseMoves (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig)

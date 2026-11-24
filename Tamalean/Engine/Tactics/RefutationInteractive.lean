@@ -10,6 +10,7 @@ public import Tamalean.Engine.Search.Elimination
 public import Tamalean.Engine.Search.SolvedForm
 public import Tamalean.Engine.Proof.Checker.LemmaReuse
 public import Tamalean.Engine.Search.TraceInduction
+public import Tamalean.Engine.Search.InductionStep
 public import Lean.Meta.Native
 public meta import Tamalean.Engine.Tactics.LeafAutomation
 public meta import Tamalean.Engine.Tactics.RegistryRecord
@@ -20,6 +21,7 @@ public meta import Tamalean.Engine.Search.Elimination
 public meta import Tamalean.Engine.Search.SolvedForm
 public meta import Tamalean.Engine.Proof.Checker.LemmaReuse
 public meta import Tamalean.Engine.Search.TraceInduction
+public meta import Tamalean.Engine.Search.InductionStep
 
 /-!
 # Interactive refutation tactics — the plan as a tactic language
@@ -78,12 +80,13 @@ context are closed there (`closeWithLeafPlan`).
 ## Trace induction, and conjunctions
 
 * `certify by_induction`, `certify_all_traces by_induction`, `refute_enter by_induction` — prove
-  an all-traces lemma by induction on the position of the latest of its time points: the goal is
-  replaced by the lemma's step lemmas (`Induction.steps`, one per conjunct, each with the
-  hypotheses of all of them), through the theorem that they imply it
-  (`Induction.implies_steps`), and the tactic enters each (`byParts`).  `certify` and
-  `certify_all_traces` mark the hypothesis in the search's data (`CriteriaData.hypotheses`), and
-  rank what it brings as Tamarin does (`Heuristic.induction`), unless `ranked_by` says otherwise.
+  an all-traces lemma by Tamarin's induction: the goal is entered by the lemma's step cases
+  (`Induction.stepCases`, one per conjunct, each with the hypotheses of all of them and the
+  constraint `last`), through the theorem that refuting them proves the lemma
+  (`Induction.holdsNonRedundant_of_stepCases`, `Induction.holds_of_stepCases`;
+  `enterStepCases`).  `certify` and `certify_all_traces` mark the hypotheses in the search's data
+  (`CriteriaData.hypotheses`), and rank what they bring as Tamarin does (`Heuristic.induction`),
+  unless `ranked_by` says otherwise.
 * Without `by_induction`, the three tactics enter an all-traces lemma that is a conjunction at the
   top conjunct by conjunct (`conjunctGoals?`).
 
@@ -996,7 +999,7 @@ def defaultHeuristic? (registry : Expr) : MetaM (Option Expr) := do
 
 /-- **The heuristic `certify` runs with**: the one of its `ranked_by` clause, elaborated at the
 signature `sig`, or else the registry's (`defaultHeuristic?`), for the lemma being proved, the
-last component of the declaration's name.  For a step lemma (`induction`, `certify by_induction`)
+last component of the declaration's name.  For a step case (`induction`, `certify by_induction`)
 Tamarin's treatment of the hypothesis comes first (`Heuristic.induction`), the registry's among the
 moves it ranks alike.  `none` for the search's own order. -/
 def certifyHeuristic? (sig registry : Expr) (rankedStx? : Option Syntax)
@@ -2264,7 +2267,7 @@ private def certifyCurrentLeafCore (tacticName failureHint : String)
     -- the search reads as the kernel will
     let ⟨D, graph?⟩ ← leafData tacticName registry criteria? (← elabUsing sig usingStx?)
       (← certifyHeuristic? sig registry rankedStx? (induction := hypotheses != 0))
-    -- the induction hypothesis of a step lemma, the formulas before its negated consequent, one
+    -- the induction hypotheses of a step case, the formulas before its constraint `last`, one
     -- per conjunct of the lemma (`Induction.hypothesesIn`), which the search marks
     let D ← if hypotheses == 0 then pure D else
       mkAppM ``CriteriaData.withHypotheses
@@ -2654,16 +2657,25 @@ def certifyWitnessCore (goal : Witness.Tactic.WitnessGoal) (usingStx? : Option S
 
 /-! ## Trace induction, and a lemma conjunct by conjunct
 
-`certify by_induction`, `certify_all_traces by_induction` and `refute_enter by_induction` replace an
-all-traces lemma by its step lemmas (`Induction.steps`, one per conjunct), through the theorem that
-they imply it (`Induction.implies_steps`), and enter each (`inductionGoals`).  Without the keyword,
-a lemma that is a conjunction at the top is replaced by its conjuncts (`Seed.conjuncts`, through
-`Induction.implies_conjuncts`), each entered on its own (`conjunctGoals?`).  Both act on the
-statement as it is written, before its restrictions and its attacker are entered: every statement
-of an all-traces lemma reads its formula on each trace of a set, whatever the registry, the
-criteria and the restrictions (`allTracesStatements`), so it transfers from formulas that imply its
-formula on every trace (`Induction.Implies`).  An exists-trace lemma and the negation of a lemma,
-which a trace proves, are entered as they are; the induction refuses them. -/
+`certify by_induction`, `certify_all_traces by_induction` and `refute_enter by_induction` prove an
+all-traces lemma by Tamarin's induction (`ginduct`): a trace that violates the lemma has a
+shortest prefix that violates it, and on that prefix the lemma holds before its last position.
+The tactic reads the lemma and its restrictions from the statement as it is written
+(`readStepCases`), and enters the checker's statement of the goal by its step cases
+(`Induction.stepCases`, one per conjunct): each is the seed of its conjunct, the restrictions,
+the hypothesis of every conjunct, and the constraint `last L`.  The theorem that refuting them
+proves the lemma (`Induction.holdsNonRedundant_of_stepCases`, `Induction.holds_of_stepCases`)
+closes the statement, with `Induction.casesReady` decided by the kernel, and the step cases are
+the goals (`enterStepCases`).
+
+Without the keyword, a lemma that is a conjunction at the top is replaced by its conjuncts
+(`Seed.conjuncts`, through `Induction.implies_conjuncts`), each entered on its own
+(`conjunctGoals?`).  That acts on the statement as it is written, before its restrictions and its
+attacker are entered: every statement of an all-traces lemma reads its formula on each trace of a
+set, whatever the registry, the criteria and the restrictions (`allTracesStatements`), so it
+transfers from formulas that imply its formula on every trace (`Induction.Implies`).  An
+exists-trace lemma and the negation of a lemma, which a trace proves, are entered as they are;
+the induction refuses them. -/
 
 /-- The statements of an all-traces lemma, each with its number of arguments, the formula last,
 and the theorem that proves it from the statements of formulas that imply its formula
@@ -2747,32 +2759,69 @@ private def provedByTrace (t : Expr) : MetaM Bool := do
     catch _ => pure t
   return (← Witness.Tactic.witnessGoal? t).isSome || (← Witness.Tactic.nonRedundantGoal? t).isSome
 
-/-- **Why the induction does not take the lemma `φ`** (`Induction.ready` is false): its formula is
-not closed, or a conjunct has no implication after its universal prefix, or no time point in it. -/
-private def notReady (sig φ : Expr) : MetaM String := do
+/-- The statements under restrictions among `allTracesStatements`: their restrictions are the
+argument before the formula. -/
+private def underRestrictions : List Name :=
+  [`Tamalean.Core.ModuloTheory.HoldsUnder, `Tamalean.Core.TraceFormula.HoldsUnder,
+    `Tamalean.Core.TraceFormula.HoldsNonRedundantUnder]
+
+/-- **What the induction reads of a lemma** (`readStepCases`): the signature, the restrictions
+(the empty list for a statement without them), the formula, and the number of its conjuncts, which
+is the number of hypotheses of each step case. -/
+structure StepCasesInput where
+  sig : Expr
+  restrictions : Expr
+  formula : Expr
+  conjuncts : Nat
+
+/-- **Why the induction does not take the lemma `φ` under the restrictions `Rs`**
+(`Induction.casesReady` is false): a formula is not closed, a conjunct is not seen to hold on the
+empty trace (the base case), or a hypothesis has an existential time point that no action at it
+guards. -/
+private def notCasesReady (sig Rs φ : Expr) : MetaM String := do
   let isTrue := fun (e : Expr) => do return (← kernelWhnf e).isConstOf ``Bool.true
-  unless ← isTrue (← mkAppM ``NNFFormula.closed
-      #[← mkAppM ``TraceFormula.toNNF #[mkConst ``Bool.true, φ]]) do
-    return "its formula is not closed"
+  let closed := fun (ψ : Expr) => do
+    isTrue (← mkAppM ``NNFFormula.closed #[← mkAppM ``TraceFormula.toNNF #[mkConst ``Bool.true, ψ]])
+  unless ← closed φ do return "the lemma's formula is not closed"
+  let rs ← peelList Rs
+  for r in rs, k in [0:rs.size] do
+    unless ← closed r do return s!"its restriction {k + 1} (of {rs.size}) is not closed"
   let ψs ← peelList (mkApp2 (mkConst ``Seed.conjuncts) sig φ)
   let which := fun (k : Nat) =>
-    if ψs.size == 1 then "it" else s!"its conjunct {k + 1} (of {ψs.size})"
+    if ψs.size == 1 then "the lemma" else s!"its conjunct {k + 1} (of {ψs.size})"
   for ψ in ψs, k in [0:ψs.size] do
-    unless ← isTrue (mkApp2 (mkConst ``Induction.hasAntecedent) sig ψ) do
-      return s!"{which k} has no implication after its universal prefix of messages and time \
-        points"
-    unless ← isTrue (mkApp2 (mkConst ``Induction.hasTimePoint) sig ψ) do
-      return s!"{which k} has no time point in its universal prefix: there is no position to \
-        induct on"
+    let base ← mkAppM ``TraceFormula.toNNF
+      #[mkConst ``Bool.true, ← mkAppM ``Induction.underOthers #[Rs, ψ]]
+    unless ← isTrue (mkApp2 (mkConst ``Induction.holdsOnEmpty) sig base) do
+      return s!"{which k} is not seen to hold on the empty trace, where the induction starts: \
+        the base case reads an action there as false and a negated one as true, and an ordering \
+        or an equation only where it holds at every valuation"
+  -- the hypothesis of `χ` in the step case of `ψ`, before its relativization, under the
+  -- restrictions `Rs'` that are not safe among `Rs`
+  let guarded := fun (Rs' ψ χ : Expr) => do
+    let L := mkApp3 (mkConst ``Induction.lastSlot) sig Rs ψ
+    let offM ← mkAppM ``ctxTermCeil #[mkApp3 (mkConst ``Induction.caseSeed) sig Rs ψ]
+    let offT := mkNatAdd (← mkAppM ``TimeMetaId.val #[L]) (mkNatLit 1)
+    let body ← mkAppM ``Induction.hypothesisBody #[offM, offT, Rs', χ]
+    isTrue (← mkAppM ``NNFFormula.exGuardedIn #[← mkListLit (mkConst ``TimeMetaId) [], body])
+  for ψ in ψs do
+    for χ in ψs, l in [0:ψs.size] do
+      unless ← guarded Rs ψ χ do
+        if ← guarded (← mkListLit (← inferType φ) []) ψ χ then
+          return s!"a restriction that may fail on a prefix of a trace it holds on is part of \
+            the hypothesis of {which l}, and has a universal time point that no action at it \
+            guards: on the trace before the last position, a witness of its negation need not \
+            be a position of that trace"
+        return s!"the hypothesis of {which l} has an existential time point that no action at \
+          it guards: on the trace before the last position, a witness need not be a position of \
+          that trace"
   return "it is of another shape"
 
-/-- **Enter a lemma by trace induction**: replace the goal by the step lemmas of its formula
-(`Induction.steps`), one per conjunct, in order, each the literal formula the kernel evaluates it
-to, through the theorem that they imply the lemma (`Induction.implies_steps`, with
-`Induction.ready` decided by the kernel).  A goal that is no all-traces lemma, or whose formula the
+/-- **Read the lemma of the goal `g` for the induction**: its all-traces statement as it is
+written (`allTracesStatement?`), the statement's restrictions and formula, and the kernel's
+decision of `Induction.casesReady` on them.  A goal that is no all-traces lemma, or whose lemma the
 induction does not take, is refused with the reason. -/
-def inductionGoals (tactic : String) (g : MVarId) : MetaM (List MVarId) := do
-  let thm := `Tamalean.Core.Refutation.Induction.implies_steps
+def readStepCases (tactic : String) (g : MVarId) : MetaM StepCasesInput := do
   let t ← instantiateMVars (← g.getType)
   let head := m!"{tactic} by_induction: "
   let some s ← allTracesStatement? t | do
@@ -2783,20 +2832,75 @@ def inductionGoals (tactic : String) (g : MVarId) : MetaM (List MVarId) := do
     throwError m!"{head}this goal is not an all-traces lemma the tactics read \
       (`ModuloTheory.Holds registry φ`, `ModuloTheory.HoldsNonRedundant registry φ`, under \
       restrictions or not, or the checker's statements)"
-  unless (← getEnv).contains thm do
+  unless (← getEnv).contains `Tamalean.Core.Refutation.Induction.holds_of_stepCases do
     throwError m!"{head}the induction's theorems are not in scope (`Tamalean.Core` has them)"
   let φ := s.formula
-  if φ.hasFVar || φ.hasExprMVar then
-    throwError m!"{head}the lemma's formula has free variables{indentExpr φ}"
+  let Rs ← if underRestrictions.any (s.fn.isConstOf ·) then instantiateMVars s.args.back!
+    else mkListLit (← inferType φ) []
+  if φ.hasFVar || φ.hasExprMVar || Rs.hasFVar || Rs.hasExprMVar then
+    throwError m!"{head}the lemma's formula or its restrictions have free variables{indentExpr φ}"
   let sig ← formulaSig φ
-  let ready := mkApp2 (mkConst ``Induction.ready) sig φ
-  unless (← kernelWhnf ready).isConstOf ``Bool.true do
-    throwError m!"{head}the induction takes a closed lemma `∀x̄ #ī. A ⇒ C` (or `∀x̄ #ī. ¬A`) \
-      with a time point among `#ī`, or a conjunction of such lemmas, and {← notReady sig φ}"
+  unless (← kernelWhnf (mkApp3 (mkConst ``Induction.casesReady) sig Rs φ)).isConstOf
+      ``Bool.true do
+    throwError m!"{head}{← notCasesReady sig Rs φ}"
+  let n := (← peelList (mkApp2 (mkConst ``Seed.conjuncts) sig φ)).size
+  return { sig, restrictions := Rs, formula := φ, conjuncts := n }
+
+/-- **Enter the goal by the step cases of its lemma** (`readStepCases`), for `tactic`: the
+checker's statement of the goal (`checkerGoal`), `(φ.restricted Rs).HoldsNonRedundant registry R`,
+or `(φ.restricted Rs).Holds registry` over every trace (`overEveryTrace`), is closed by
+`Induction.holdsNonRedundant_of_stepCases` or `Induction.holds_of_stepCases`, and the goals are
+the step cases, in order: `CtxRealized registry dt ctx → False`, for the literal `ctx` the kernel
+evaluates the step case to, with the trace's hypotheses in scope, and `hnonredundant` over
+non-redundant traces.  There a step case is a prefix of a trace the criteria keep, so they must
+keep it too: the criteria need an instance of `RedundancyCriteria.PrefixClosed`, for them or for
+what they unfold to (`findCertificate`), and criteria without one are refused. -/
+def enterStepCases (tactic : String) (inp : StepCasesInput) (overEveryTrace : Bool := false) :
+    TacticM (List MVarId) := do
+  let head := m!"{tactic} by_induction: "
+  let gc ← checkerGoal tactic overEveryTrace (← getMainGoal)
+  let t ← instantiateMVars (← gc.getType)
+  let (registry, R?) ←
+    if !overEveryTrace && t.isAppOfArity `Tamalean.Core.TraceFormula.HoldsNonRedundant 4 then
+      pure (t.getArg! 1, some (t.getArg! 2))
+    else if overEveryTrace && t.isAppOfArity `Tamalean.Core.TraceFormula.Holds 3 then
+      pure (t.getArg! 1, none)
+    else throwError m!"{head}the checker's statement is not one the induction reads{indentExpr t}"
+  let { sig, restrictions := Rs, formula := φ, .. } := inp
+  let ready := mkApp3 (mkConst ``Induction.casesReady) sig Rs φ
   let hready ← mkExpectedTypeHint (← mkEqRefl (mkConst ``Bool.true))
     (← mkEq ready (mkConst ``Bool.true))
-  let steps ← peelList (← kernelNormalize (mkApp2 (mkConst ``Induction.steps) sig φ))
-  replaceByImplying g s steps (mkApp3 (mkConst thm) sig φ hready)
+  let pre ← match R? with
+    | some R =>
+        let some inst ← findCertificate `Tamalean.Core.RedundancyCriteria.PrefixClosed R
+          | throwError m!"{head}a step case is the shortest prefix of a trace that violates the \
+              lemma, and these criteria are not known to keep the prefixes of the traces they \
+              keep (no instance of `RedundancyCriteria.PrefixClosed` for them){indentExpr R}"
+        let thm ← mkConstWithFreshMVarLevels
+          `Tamalean.Core.Refutation.Induction.holdsNonRedundant_of_stepCases
+        pure (mkAppN thm #[sig, registry, R, inst, Rs, φ, hready])
+    | none =>
+        let thm ← mkConstWithFreshMVarLevels
+          `Tamalean.Core.Refutation.Induction.holds_of_stepCases
+        pure (mkAppN thm #[sig, registry, Rs, φ, hready])
+  let .forallE _ hTy _ _ ← whnf (← inferType pre)
+    | throwError m!"{head}unexpected shape of the induction's theorem{indentExpr pre}"
+  -- the step cases' goals, `P ctx` for each step case `ctx`
+  let P ← forallBoundedTelescope hTy (some 2) fun xs body => mkLambdaFVars #[xs[0]!] body
+  let cases ← peelList (mkApp3 (mkConst ``Induction.stepCases) sig Rs φ)
+  let lits ← cases.mapM fun c => (literalCtx sig c : MetaM Expr)
+  let tag ← gc.getTag
+  let goals ← lits.mapM fun c => mkFreshExprSyntheticOpaqueMVar (P.beta #[c]) tag
+  let pf := mkApp pre (← mkMemForallOf (← mkAppM ``Ctx #[sig]) P lits goals)
+  unless ← isDefEq (← inferType pf) t do
+    throwError m!"{head}the induction's theorem does not prove the checker's statement\
+      {indentExpr t}"
+  gc.assign pf
+  -- exactly the trace binders: `dt`, `htr`, `hfu`, and, over non-redundant traces,
+  -- `hnonredundant`
+  goals.toList.mapM fun g => do
+    let (_, g) ← g.mvarId!.introN 3
+    if overEveryTrace then pure g else pure (← g.intro `hnonredundant).2
 
 /-- Run `k` on each goal of `gs` in turn, the goals it leaves collected, in order; an error of `k`
 is reported as that of the part `part i n` (the `i`-th of `n`). -/
@@ -2813,22 +2917,34 @@ def onEachPart (gs : List MVarId) (part : Nat → Nat → String) (k : TacticM U
     left := left ++ (← getGoals)
   setGoals left
 
-/-- **Enter the goal by `k`, part by part**: with `byInduction`, each step lemma of its lemma
-(`inductionGoals`), `k` given the number of its hypotheses, one per step lemma, which the search
-marks (`CriteriaData.hypotheses`); otherwise each conjunct of a lemma that is a conjunction at the
-top (`conjunctGoals?`), or the goal itself, `k` given none. -/
-def byParts (tactic : String) (byInduction : Bool) (k : Nat → TacticM Unit) :
-    TacticM Unit := do
-  let g ← getMainGoal
-  if byInduction then
-    let gs ← inductionGoals tactic g
-    onEachPart gs (fun i n => if n == 1
-      then s!"{tactic} by_induction: the step lemma"
-      else s!"{tactic} by_induction: step lemma {i} of {n}") (k gs.length)
-    return
-  match ← conjunctGoals? g with
-  | some gs => onEachPart gs (fun i n => s!"{tactic}: conjunct {i} of {n}") (k 0)
-  | none => k 0
+/-- Run `k` on each step case of `gs` (`onEachPart`), an error reported as that of its step
+case. -/
+def onEachStepCase (tactic : String) (gs : List MVarId) (k : TacticM Unit) : TacticM Unit :=
+  onEachPart gs (fun i n => if n == 1 then s!"{tactic} by_induction: the step case"
+    else s!"{tactic} by_induction: step case {i} of {n}") k
+
+/-- **`refute_enter by_induction`**: enter the goal by the step cases of its lemma
+(`enterStepCases`), over non-redundant traces, a goal each; a step case the search judges closed is
+closed at once (`rcloseCore`), as `refute_enter` closes a seed. -/
+def refuteEnterInductionCore (usingStx? : Option Syntax) : TacticM Unit := do
+  let inp ← readStepCases "refute_enter" (← getMainGoal)
+  let gs ← enterStepCases "refute_enter" inp
+  let mut left : Array MVarId := #[]
+  for g in gs do
+    setGoals [g]
+    let saved ← saveState
+    try rcloseCore usingStx?
+    catch _ =>
+      saved.restore
+      left := left.push g
+  setGoals left.toList
+
+/-- **Enter the goal by `k`, part by part**: each conjunct of a lemma that is a conjunction at the
+top (`conjunctGoals?`), or the goal itself. -/
+def byParts (tactic : String) (k : TacticM Unit) : TacticM Unit := do
+  match ← conjunctGoals? (← getMainGoal) with
+  | some gs => onEachPart gs (fun i n => s!"{tactic}: conjunct {i} of {n}") k
+  | none => k
 
 /-- `certify [fuel] [using S] [with lemmas]` — seed the lemmas (the registry's
 `DefaultLemmas` without a `with` clause), synthesize compiled, verify in the kernel.
@@ -2855,10 +2971,18 @@ takes that check and the criteria, which `Witness.nonRedundantB` decides
 statement over other criteria (normal construction for Diffie–Hellman and xor, union elements
 for multiset, a model's own) takes the witness check alone, and the lemma is false over them by
 the bridge, where its formula is bridgeable.  Where it is not, no trace is built, and the report
-says why. -/
+says why.
+
+With `byInduction`, the lemma is read for the induction first (`readStepCases`), and the goal is
+entered by its step cases (`enterStepCases`), each refuted by its own search, which marks the
+hypotheses (`CriteriaData.hypotheses`); the attack such a search reports is a trace that
+violates the lemma, which the kernel checks as above. -/
 def certifyCore (usingStx? : Option Syntax) (fuel : Nat := 26)
     (lemmasStx? : Option Syntax := none) (rankedStx? : Option Syntax := none)
-    (hypotheses : Nat := 0) (nrLemmasStx? : Option Syntax := none) : TacticM Unit := do
+    (byInduction : Bool := false) (nrLemmasStx? : Option Syntax := none) : TacticM Unit := do
+  -- by induction: the lemma and its restrictions, read from the statement as it is written
+  let cases? ← if byInduction then some <$> readStepCases "certify" (← getMainGoal)
+    else pure none
   replaceMainGoal [← enterRestrictions (← getMainGoal)]
   let t ← (← getMainGoal).getType
   -- a goal proved by a trace: the trace is built from the search for the opposite lemma
@@ -2899,15 +3023,23 @@ def certifyCore (usingStx? : Option Syntax) (fuel : Nat := 26)
                       ({whyBridge})"]
                     pure none
     | _ => pure none
+  let search := fun (hypotheses : Nat) =>
+    certifyCurrentLeafCore "certify"
+      "(continue by hand from `refute_enter` with \
+`steps?`, then `chase <fact>`/`origin <action>`/`collide <n>`/`close_suffix`, or `refute`.)"
+      usingStx? fuel lemmasStx? (attack? := attack?) (noAttackNote := noAttackNote)
+      (rankedStx? := rankedStx?) (hypotheses := hypotheses) (nrLemmasStx? := nrLemmasStx?)
+  if let some inp := cases? then
+    -- a lemma the bridge does not take to non-redundant traces is refused here
+    onEachStepCase "certify" (← enterStepCases "certify" inp) do
+      seedWithClause lemmasStx? nrLemmasStx?
+      search inp.conjuncts
+    return
   -- a lemma the bridge does not take to non-redundant traces is refused here
   enterSeed "certify"
   if (← getGoals).isEmpty then return
   seedWithClause lemmasStx? nrLemmasStx?
-  certifyCurrentLeafCore "certify"
-    "(continue by hand from `refute_enter` with \
-`steps?`, then `chase <fact>`/`origin <action>`/`collide <n>`/`close_suffix`, or `refute`.)"
-    usingStx? fuel lemmasStx? (attack? := attack?) (noAttackNote := noAttackNote)
-    (rankedStx? := rankedStx?) (hypotheses := hypotheses) (nrLemmasStx? := nrLemmasStx?)
+  search 0
 
 /-- `certify_all_traces [fuel] [using S] [with lemmas]` — prove an all-traces lemma **over
 every trace**: `ModuloTheory.Holds registry φ`, or `TraceFormula.Holds registry φ` over
@@ -2928,7 +3060,10 @@ trace (`DefaultGraphSources`) and not those under its criteria; handwritten grap
 `using` clause that are certified only under the model's criteria are refused, by name, before
 the search (`usingCertificate`). -/
 def certifyAllTracesCore (usingStx? : Option Syntax) (fuel : Nat := 26)
-    (lemmasStx? : Option Syntax := none) (hypotheses : Nat := 0) : TacticM Unit := do
+    (lemmasStx? : Option Syntax := none) (byInduction : Bool := false) : TacticM Unit := do
+  -- by induction: the lemma and its restrictions, read from the statement as it is written
+  let cases? ← if byInduction then some <$> readStepCases "certify_all_traces" (← getMainGoal)
+    else pure none
   replaceMainGoal [← enterRestrictions (← getMainGoal)]
   let t ← (← getMainGoal).getType
   let refuse : String → TacticM Unit := fun what => throwError "certify_all_traces: this \
@@ -2943,16 +3078,24 @@ def certifyAllTracesCore (usingStx? : Option Syntax) (fuel : Nat := 26)
   | .holds (some _) _ | .holdsNormalized .. => pure ()
   | .holdsNonRedundant .. => refuse "stated over non-redundant traces: use `certify`"
   | _ => refuse "neither"
+  let search := fun (hypotheses : Nat) =>
+    certifyCurrentLeafCore "certify_all_traces"
+      "(there are no step tactics over every trace: to continue by hand, state the lemma over \
+non-redundant traces and enter it with `refute_enter`.)"
+      usingStx? fuel lemmasStx? (overEveryTrace := true) (hypotheses := hypotheses)
+  if let some inp := cases? then
+    onEachStepCase "certify_all_traces"
+        (← enterStepCases "certify_all_traces" inp (overEveryTrace := true)) do
+      seedWithClause lemmasStx?
+      search inp.conjuncts
+    return
   enterSeedOverEveryTrace
   seedWithClause lemmasStx?
-  certifyCurrentLeafCore "certify_all_traces"
-    "(there are no step tactics over every trace: to continue by hand, state the lemma over \
-non-redundant traces and enter it with `refute_enter`.)"
-    usingStx? fuel lemmasStx? (overEveryTrace := true) (hypotheses := hypotheses)
+  search 0
 
 /-! ## Tactic surface
 
-One syntax per tactic.  The optional clauses come in this order: `by_induction` (`byParts`), a
+One syntax per tactic.  The optional clauses come in this order: `by_induction` (`readStepCases`), a
 fuel bound (default 26),
 `using S` (handwritten graph sources, a `List (GraphSource sig)`, read in front of the registry's
 graph sources, its source tables' entries among them, which every tactic reads; `elabUsing`) and
@@ -2972,7 +3115,8 @@ over non-redundant traces, into its seed constraint context, leaving the goal
 `CtxRealized registry dt ctx → False` for the step tactics, over non-redundant traces
 (`hnonredundant` is in scope).  A lemma over every trace that the bridge does not take there is
 refused.  An all-traces lemma that is a conjunction at the top is entered conjunct by conjunct, a
-goal each; with `by_induction`, its step lemmas are entered, a goal each (`certify`). -/
+goal each; with `by_induction`, its step cases are the goals, as `certify` enters them, a step
+case the search judges closed closed at once. -/
 syntax (name := refuteEnterStx) "refute_enter" (&" by_induction")? (" using " term)? : tactic
 
 /-- `check plan [using S]` — prove a `tamarinProperty` goal, or a statement over non-redundant
@@ -3071,19 +3215,21 @@ is sound because `certify` refutes over those traces whatever the statement, a l
 trace through the bridge; `with` refuses such a lemma, and `certify_all_traces` takes none.
 
 `certify by_induction [fuel] [using S] [with lemmas] [ranked_by h]` proves an all-traces lemma
-`∀x̄ #ī. A ⇒ C`, with a time point among `#ī`, by induction on one trace, on the position of the
-latest of `#ī`: it proves the **step lemma** `∀x̄ #ī. A ∧ IH ⇒ C` instead, by `certify`, where the
-hypothesis `IH` is the lemma itself, its variables renamed, for every instance all of whose time
-points are before the latest of `#ī`; the step lemma implies the lemma on every trace
-(`Induction.implies_steps`, a strong induction on that position).  A conjunction of such lemmas at
-the top is proved by mutual induction: one step lemma per conjunct, each with the hypotheses of
-all of them, each proved by its own search, which ranks what the hypothesis brings as Tamarin
-does (`Heuristic.induction`) unless a `ranked_by` clause says otherwise.  A statement over every
-trace, over non-redundant traces, under restrictions or against the full attacker is replaced by
-the same statement of the step lemmas.  A goal of another shape (an exists-trace lemma, the
-negation of a lemma, a conjunct with no implication or no time point after its universal prefix)
-is refused with the reason.  This is not Tamarin's induction, whose hypothesis relativizes the
-lemma to the positions before the last one (`LIMITATIONS.md` §9). -/
+`∀x̄ #ī. A ⇒ C` by Tamarin's induction: a trace that violates it has a shortest prefix that
+violates it, whose last position `L` the constraint `last L` names, and on which the lemma holds
+before `L`.  `certify` refutes that **step case** (`Induction.stepCases`): the seed of the lemma,
+its restrictions, the **hypothesis**, the lemma relativized to the positions before `L` (Tamarin's
+`last(#t)` written `¬(#t < L)`, `¬last(#t)` written `#t < L`), and `last L`; the theorem
+`Induction.holdsNonRedundant_of_stepCases` gives the lemma from the refutation.  A conjunction of
+such lemmas at the top is proved by mutual induction: one step case per conjunct, each with the
+hypotheses of all of them, each refuted by its own search, which ranks what the hypotheses bring
+as Tamarin does (`Heuristic.induction`) unless a `ranked_by` clause says otherwise.  A statement
+over every trace, over non-redundant traces, under restrictions or against the full attacker is
+entered as `certify` enters it, then by its step cases; a restriction that may fail on a prefix of
+a trace it holds on is part of the hypotheses, as Tamarin conjoins it to the counterexample.  A
+goal the induction does not take (an exists-trace lemma, the negation of a lemma, a conjunct
+not seen to hold on the empty trace, a hypothesis with an existential time point no action at it
+guards, criteria not known to keep prefixes) is refused with the reason (`LIMITATIONS.md` §9). -/
 syntax (name := certifyStx)
   "certify" (&" by_induction")? (ppSpace num)? (" using " term)? (" with " term)?
     (" with_nonredundant " term)? (" ranked_by " term)? : tactic
@@ -3104,14 +3250,15 @@ builds no trace, and a failure whose leaf is solved, or one the search is stuck 
 handwritten graph sources of a `using` clause in front of them, which need a certificate over
 every trace (`CertifiedGraphSources`): sources certified only under the model's criteria are
 refused.  A lemma that is a conjunction at the top is proved conjunct by conjunct; with
-`by_induction`, by its step lemmas, as `certify` does. -/
+`by_induction`, by its step cases, as `certify` does. -/
 syntax (name := certifyAllTracesStx)
   "certify_all_traces" (&" by_induction")? (ppSpace num)? (" using " term)? (" with " term)? :
     tactic
 
 elab_rules : tactic
   | `(tactic| refute_enter $[by_induction%$ind]? $[using $srcs]?) =>
-      byParts "refute_enter" ind.isSome fun _ => refuteEnterCore (rawOf srcs)
+      if ind.isSome then refuteEnterInductionCore (rawOf srcs)
+      else byParts "refute_enter" (refuteEnterCore (rawOf srcs))
   | `(tactic| check $plan $[using $srcs]?) =>
       handPlanCheckCore .check "check" (rawOf srcs) plan.raw
   | `(tactic| check_open $plan $[using $srcs]?) =>
@@ -3131,13 +3278,16 @@ elab_rules : tactic
   | `(tactic| refute $[$fuel]? $[using $srcs]?) => refuteCore (rawOf srcs) (fuelOf fuel)
   | `(tactic| certify $[by_induction%$ind]? $[$fuel]? $[using $srcs]? $[with $ls]?
       $[with_nonredundant $nr]? $[ranked_by $h]?) =>
-      byParts "certify" ind.isSome fun n =>
-        certifyCore (rawOf srcs) (fuelOf fuel) (rawOf ls) (rawOf h) (hypotheses := n)
+      if ind.isSome then
+        certifyCore (rawOf srcs) (fuelOf fuel) (rawOf ls) (rawOf h) (byInduction := true)
           (nrLemmasStx? := rawOf nr)
+      else byParts "certify" <|
+        certifyCore (rawOf srcs) (fuelOf fuel) (rawOf ls) (rawOf h) (nrLemmasStx? := rawOf nr)
   | `(tactic| certify_leaf $[$fuel]? $[using $srcs]? $[with $ls]? $[with_nonredundant $nr]?) =>
       certifyLeafCore (rawOf srcs) (fuelOf fuel) (rawOf ls) (rawOf nr)
   | `(tactic| certify_all_traces $[by_induction%$ind]? $[$fuel]? $[using $srcs]? $[with $ls]?) =>
-      byParts "certify_all_traces" ind.isSome fun n =>
-        certifyAllTracesCore (rawOf srcs) (fuelOf fuel) (rawOf ls) (hypotheses := n)
+      if ind.isSome then
+        certifyAllTracesCore (rawOf srcs) (fuelOf fuel) (rawOf ls) (byInduction := true)
+      else byParts "certify_all_traces" (certifyAllTracesCore (rawOf srcs) (fuelOf fuel) (rawOf ls))
 
 end Tamalean.Core.Refutation.Interactive

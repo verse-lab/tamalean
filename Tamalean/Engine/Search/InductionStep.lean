@@ -163,4 +163,21 @@ def casesReady (Rs : List (TraceFormula Sig)) (φ : TraceFormula Sig) : Bool :=
       (conjuncts φ).all fun χ =>
         (hypothesisBody (ctxTermCeil (caseSeed Rs ψ)) ((lastSlot Rs ψ).val + 1) Rs χ).exGuardedIn []
 
+/-! ## The hypotheses the search marks -/
+
+/-- **The induction hypotheses in a context the search starts from for a step case**, of a lemma
+of `n` conjuncts: the `n` constraints before the last one.  A step case (`stepCase`) has the
+hypotheses, one per conjunct of the lemma and in their order, right before its constraint `last`;
+the lemmas `certify` seeds go in front of it (`Seed.seedLemmas`), and its normal form keeps the
+order (`Constraint.toNormal`, constraint by constraint). -/
+def hypothesesIn (n : Nat) (ctx : Ctx Sig) : List (Constraint Sig) :=
+  (ctx.dropLast.reverse.take n).reverse
+
+/-- The formulas among `hypothesesIn n ctx`: what the search for a step case marks as the
+hypotheses (`CriteriaData.hypotheses`). -/
+def hypothesisFormulas (n : Nat) (ctx : Ctx Sig) : List (NNFFormula Sig) :=
+  (hypothesesIn n ctx).filterMap fun c => match c with
+    | .formula φ => some φ
+    | _ => none
+
 end Tamalean.Core.Refutation.Induction

@@ -5,12 +5,13 @@ public import Tamalean.Core.Search.TraceInductionSound
 public import Tamalean.Core.Normalized.WitnessSound
 
 /-!
-# The completeness statement for a lemma proved by induction
+# The completeness statement for a lemma proved by induction on its latest time point
 
-`certify by_induction` proves a lemma `φ` by its step lemmas (`Induction.steps`): it runs `certify`
-on each, an ordinary lemma.  So the statements about `certify` apply to each step lemma of the
-scope as they are (`certify_proves`), and their answers transfer to `φ`
-(`certify_never_stuck_induction`): plans for all the step lemmas prove `φ`
+An induction on the position of the latest time point of a lemma `φ` proves it by its step lemmas
+(`Induction.steps`), running `certify` on each, an ordinary lemma.  `certify by_induction` no
+longer enters them: it takes Tamarin's step cases (`Induction.stepCases`), which the statement here
+does not cover.  The statements about `certify` apply to each step lemma of the scope as they are
+(`certify_proves`), and their answers transfer to `φ` (`certify_never_stuck_induction`): plans for all the step lemmas prove `φ`
 (`Induction.implies_steps`), and the trace of an attack on a step lemma violates `φ`, at the same
 instance (`Induction.evalT_of_mem_steps`: a step lemma only adds hypotheses to the antecedent of
 a conjunct of `φ`).  The scope is asked of each step lemma (`LemmaScope`), whose conditions the
@@ -27,8 +28,8 @@ open Tamalean.Core.Witness
 
 variable {Sig : GProtocolSignature}
 
-/-- **`certify by_induction` proves a lemma, reports an attack on it, or runs out of fuel.**  For a
-model and a lemma `φ` the induction takes (`Induction.ready`), each of whose step lemmas is of the
+/-- **The step lemmas prove a lemma, or give an attack on it, or the search runs out of fuel.**
+For a model and a lemma `φ` the induction on its latest time point takes (`Induction.ready`), each of whose step lemmas is of the
 scope (`LemmaScope`), whose searches run with the data of criteria `R` with graph sources `G`,
 certified as the plan checker's soundness theorem asks, with reused lemmas that hold on every valid
 trace, and with any fuel:

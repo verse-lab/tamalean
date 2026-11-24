@@ -163,8 +163,8 @@ structure CriteriaData (Sig : GProtocolSignature) where
   default.  No checker reads it, and the completeness statements hold whatever it is
   (`Search.SearchReachable`). -/
   heuristic : Heuristic Sig := .searchOrder
-  /-- The formulas of the context the search starts from that are the induction hypothesis of a
-  step lemma (`certify by_induction`, `Induction.hypothesesIn`), none otherwise.  The search
+  /-- The formulas of the context the search starts from that are the induction hypotheses of a
+  step case (`certify by_induction`, `Induction.hypothesesIn`), none otherwise.  The search
   records what their instances add, and a heuristic sees which moves work on it
   (`Candidate.hypothesis`).  No checker reads it. -/
   hypotheses : List (NNFFormula Sig) := []
@@ -184,7 +184,7 @@ or a model's `DefaultHeuristic`. -/
 def CriteriaData.withHeuristic (D : CriteriaData Sig) (h : Heuristic Sig) : CriteriaData Sig :=
   { D with heuristic := h }
 
-/-- The same data with the induction hypothesis `H`: what the search for a step lemma runs with. -/
+/-- The same data with the induction hypotheses `H`: what the search for a step case runs with. -/
 def CriteriaData.withHypotheses (D : CriteriaData Sig) (H : List (NNFFormula Sig)) :
     CriteriaData Sig :=
   { D with hypotheses := H }

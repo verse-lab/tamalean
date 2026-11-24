@@ -585,32 +585,31 @@ theorem validIn_evalT {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
   cases d with
   | tt => trivial
   | atom b a =>
-      cases b <;> cases a <;> simp only [validIn] at h
+      simp only [validIn, Bool.or_eq_true] at h
+      rcases h with h | h
+      · cases b <;> cases a <;> simp only [Bool.false_eq_true] at h
+        · rename_i i j
+          simp only [Bool.or_eq_true, decide_eq_true_eq] at h
+          simp only [NNFFormula.evalT, FormulaAtom.evalT]
+          rcases h with rfl | h
+          · exact Nat.lt_irrefl _
+          · have := lt_of_before hlt heq hadj h; omega
+        · rename_i i j
+          exact lt_of_before hlt heq hadj h
+        · rename_i i j
+          simp only [decide_eq_true_eq] at h
+          subst h; rfl
+        · rename_i p q
+          simp only [Bool.or_eq_true, decide_eq_true_eq] at h
+          simp only [NNFFormula.evalT, FormulaAtom.evalT, GTheory.TermEq]
+          rcases h with (rfl | hpq) | hpq
+          · rfl
+          · have := congrArg (fun r => registry.theory.normTerm (r.eval tv)) hpq
+            simpa only [resolveN_sound registry.theory tv hdefs] using this
+          · have := openEq_sound registry.theory hpq tv
+            rwa [resolveN_sound registry.theory tv hdefs,
+              resolveN_sound registry.theory tv hdefs] at this
       · exact hany h
-      · rename_i i j
-        simp only [Bool.or_eq_true, decide_eq_true_eq] at h
-        simp only [NNFFormula.evalT, FormulaAtom.evalT]
-        rcases h with rfl | h
-        · exact Nat.lt_irrefl _
-        · have := lt_of_before hlt heq hadj h; omega
-      · exact hany h
-      · exact hany h
-      · exact hany h
-      · rename_i i j
-        exact lt_of_before hlt heq hadj h
-      · rename_i i j
-        simp only [decide_eq_true_eq] at h
-        subst h; rfl
-      · rename_i p q
-        simp only [Bool.or_eq_true, decide_eq_true_eq] at h
-        simp only [NNFFormula.evalT, FormulaAtom.evalT, GTheory.TermEq]
-        rcases h with (rfl | hpq) | hpq
-        · rfl
-        · have := congrArg (fun r => registry.theory.normTerm (r.eval tv)) hpq
-          simpa only [resolveN_sound registry.theory tv hdefs] using this
-        · have := openEq_sound registry.theory hpq tv
-          rwa [resolveN_sound registry.theory tv hdefs,
-            resolveN_sound registry.theory tv hdefs] at this
   | _ => simp [validIn] at h
 
 /-- The equations of a context that are mEq atoms are the ones its definitions read. -/
