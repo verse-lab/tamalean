@@ -2,7 +2,6 @@ module
 
 public import Tamalean.Core.Search.SearchInstances
 import Tamalean.Core.Proof.Checker.SubstituteSound
-import Tamalean.Core.Proof.Checker.NormalizeSound
 import Tamalean.Core.Normalized.ConstraintNormalSound
 import Tamalean.Core.Search.GuardsMatch
 public import Tamalean.Core.Search.Invariant.DecidedFormulas
@@ -48,7 +47,7 @@ has it, and every move of the search keeps it:
   check's saturation does;
 * every other reduction adds formulas without an action, or observed actions, which anchor their
   slots (`Constraint.plain`), and constraints in front of the context, which keep every class
-  (`sameSlot_append`); a substitution or a rewriting changes no slot.
+  (`sameSlot_append`); a substitution changes no slot.
 
 The checker instantiates a universal at any slot, so the invariant does not hold of every
 context it reaches: `Reached` is the wrong induction.  Nor does it hold on a path through a case of
@@ -239,7 +238,6 @@ theorem slotClasses_map {f : Constraint Sig → Constraint Sig}
           rw [classStep_of_not_tEq hc', classStep_of_not_tEq fun a b h => hc' a b (hg c a b h)]
       rw [this]
       exact slotClasses_map hf hg L _
-
 
 /-! ## Formulas that guard a slot -/
 
@@ -701,7 +699,6 @@ theorem Covered.of_guards {ctx : Ctx Sig} {ψ : NNFFormula Sig} {s : TimeMetaId}
     (hψ : Constraint.formula ψ ∈ ctx) (h : Guards (Covered ctx) ψ s) : Covered ctx s := by
   obtain ⟨n, hn⟩ := h.uniform (P := CoveredN ctx) (fun _ _ _ hnm h => h.mono hnm) fun _ hb => hb
   exact ⟨n + 1, .inr ⟨ψ, hψ, hn⟩⟩
-
 
 /-! ## A covered slot of a leaf that has opened its formulas is anchored -/
 
@@ -1324,8 +1321,6 @@ theorem splitAtoms_plain {l r : Sig.GTermPattern}
     exact ⟨by simp, plainIn_flatMap fun _ _ => by simp⟩
   · cases h
 
-
-
 theorem openExistsAction_plain {φ : NNFFormula Sig}
     (h : checkOpenExistsAction registry.theory next ctx φ = some cases) :
     AddsPlain registry.theory ctx cases := by
@@ -1333,7 +1328,6 @@ theorem openExistsAction_plain {φ : NNFFormula Sig}
   repeat' (first | split at h | dsimp only at h)
   all_goals (try cases h)
   all_goals exact AddsPlain.case (by simp)
-
 
 theorem rewriteObserved_plain {A : GActionPattern Sig} {src dst : Sig.GTermPattern}
     (h : checkRewriteObservedReduction registry.theory next ctx A src dst = some cases) :
@@ -1350,7 +1344,6 @@ theorem decomposeTermEq_plain {l r : Sig.GTermPattern}
   repeat' (first | split at h | dsimp only at h)
   all_goals (try cases h)
   all_goals exact AddsPlain.case (by simp)
-
 
 theorem chainUnique_plain [RegistryEvidence registry] {A : GActionPattern Sig}
     {n : Sig.GTermPattern}
@@ -1486,9 +1479,6 @@ theorem kdBeforeKu_plain {enabled : Bool} {heads : List (Sig.FunSym × Nat)}
   all_goals first
     | exact AddsPlain.case (plainIn_cons.mpr ⟨by simp, plainIn_coerceAtSlot _ _ _ _⟩)
     | exact AddsPlain.case (plainIn_coerceAtSlot _ _ _ _)
-
-
-
 
 end Checkers
 
@@ -1848,7 +1838,7 @@ theorem instantiate_covered (hctx : SlotsCovered ctx) {φ : NNFFormula Sig} {σ 
 
 end Checkers
 
-/-! ### The rewritings -/
+/-! ### The substitution -/
 
 /-- **A map of the constraints that keeps every slot keeps the invariant**: it keeps every
 equality of slots and makes none, keeps every node and observed action at its slot, and maps
@@ -1961,77 +1951,6 @@ theorem substitute_covered {x : TermMetaId} {t : Sig.GTermPattern} {pos : Nat} {
     rw [hmap]
     exact hY.append_plain (by simp)
 
-theorem FfReach.replace {p q : Sig.GTermPattern} {φ : NNFFormula Sig} (h : FfReach φ) :
-    FfReach (replaceFormula p q φ) := by
-  induction h with
-  | ff => exact .ff
-  | andL _ ih => exact .andL ih
-  | andR _ ih => exact .andR ih
-  | or _ _ ihl ihr => exact .or ihl ihr
-  | exM _ ih => exact .exM ih
-  | exT _ ih => exact .exT ih
-
-/-- A rewriting keeps a guard: it changes no slot. -/
-theorem Guards.replace {p q : Sig.GTermPattern} {ok : TimeMetaId → Prop} {φ : NNFFormula Sig}
-    {s : TimeMetaId} (h : Guards ok φ s) : Guards ok (replaceFormula p q φ) s := by
-  induction h with
-  | action A s => exact .action _ _
-  | eqL hb => exact .eqL hb
-  | eqR hb => exact .eqR hb
-  | ff s hf => exact .ff s hf.replace
-  | andL _ ih => exact .andL ih
-  | andR _ ih => exact .andR ih
-  | or _ _ ihl ihr => exact .or ihl ihr
-  | exM _ ih => exact .exM ih
-  | exT hj _ ih => exact .exT hj ih
-  | exTVia hj _ _ ih₁ ih₂ => exact .exTVia hj ih₁ ih₂
-
-theorem replaceFormula_slots (p q : Sig.GTermPattern) : ∀ φ : NNFFormula Sig,
-    (replaceFormula p q φ).hasAction = φ.hasAction ∧
-      (replaceFormula p q φ).freeTimeMetas = φ.freeTimeMetas
-  | .tt | .ff => ⟨rfl, rfl⟩
-  | .atom b a => by cases a <;> exact ⟨rfl, rfl⟩
-  | .and l r | .or l r => by
-      simp only [replaceFormula, NNFFormula.hasAction, NNFFormula.freeTimeMetas,
-        (replaceFormula_slots p q l).1, (replaceFormula_slots p q l).2,
-        (replaceFormula_slots p q r).1, (replaceFormula_slots p q r).2, and_self]
-  | .allM _ _ b | .exM _ _ b | .allT _ b | .exT _ b => by
-      simp only [replaceFormula, NNFFormula.hasAction, NNFFormula.freeTimeMetas,
-        (replaceFormula_slots p q b).1, (replaceFormula_slots p q b).2, and_self]
-
-theorem normalize_covered {p q : Sig.GTermPattern} {next : Supply} {ctx : Ctx Sig}
-    {cases : List (Supply × Ctx Sig)} (hctx : SlotsCovered ctx) (registry : GRuleRegistry Sig)
-    (hs : registry.theory.constructorStructural = true)
-    (h : checkNormalizeReduction registry next ctx p q = some cases) : CasesCovered cases := by
-  have hY : SlotsCovered (ctx.map (Constraint.replaceP p q)) := by
-    refine hctx.map (fun a b => rfl) (fun c a b hc => ?_) (fun s N => ⟨_, rfl⟩)
-      (fun B s => ⟨B.replaceP p q, rfl⟩) (fun ψ => ⟨_, rfl, fun _ _ h => h.replace,
-        (replaceFormula_slots p q ψ).1, fun y hy => (replaceFormula_slots p q ψ).2 ▸ hy⟩)
-      (fun c hc ψ' => ?_)
-    · cases c with
-      | formula ψ =>
-          simp only [Constraint.replaceP, Constraint.formula.injEq] at hc ⊢
-          cases ψ with
-          | atom b' a' => cases a' <;> simp_all [replaceFormula]
-          | _ => simp [replaceFormula] at hc
-      | termCondition c => cases c <;> simp [Constraint.replaceP] at hc
-      | _ => simp [Constraint.replaceP] at hc
-    · cases c with
-      | formula ψ => exact absurd rfl (hc ψ)
-      | termCondition c => cases c <;> simp [Constraint.replaceP]
-      | _ => simp [Constraint.replaceP]
-  unfold checkNormalizeReduction at h
-  dsimp only at h
-  split at h
-  · cases h
-    intro c hc
-    rw [List.mem_singleton.mp hc]
-    dsimp only
-    rw [List.map_congr_left fun c _ => Constraint.replaceNormal_of_structural hs p q c]
-    exact hY
-  · cases h
-
-
 /-! ### Every reduction the search takes -/
 
 /-- **Every case of a reduction keeps the invariant**, over a carrier without a group or a table
@@ -2059,7 +1978,6 @@ theorem checkReductionFromR_covered (registry : GRuleRegistry Sig) [RegistryEvid
         have h' : checkNameTermReduction registry next ctx c = some cases := h
         rw [nameTerm_eq_none registry hg] at h'
         cases h'
-    | normalize p q => exact normalize_covered hctx registry hs h
     | defVariants x t =>
         have h' : checkDefVariantsReduction registry next ctx x t = some cases := h
         rw [defVariants_eq_none registry hv] at h'
@@ -2127,7 +2045,7 @@ theorem SearchReachable.slotsCovered {registry : GRuleRegistry Sig}
     (hg : registry.theory.groups = []) (hv : registry.theory.variants = [])
     (hS : D.graphSources = [])
     (hdec : ∀ ctx, Reached registry D ctx₀ ctx → DecidedIn registry.theory true ctx)
-    (hsn : SearchNamesUnprimed registry D ctx₀) (hT : OpenEqSyntactic registry.theory)
+    (hsn : SearchNamesUnprimed registry D ctx₀)
     (hseed : SlotsCovered ctx₀)
     {l : OpenLeaf Sig} (hl : SearchReachable registry D ctx₀ l) : SlotsCovered l.ctx := by
   induction hl with
@@ -2141,8 +2059,7 @@ theorem SearchReachable.slotsCovered {registry : GRuleRegistry Sig}
       rw [checkReductionFromG_of_nil hS] at hcs
       have hc : c ∈ cs := (List.mem_filter.mp (List.mem_of_getElem? hk)).1
       exact checkReductionFromR_covered registry hs hg hv D ih
-        (hdec _ (hl'.reached hsn hT))
+        (hdec _ (hl'.reached hsn))
         (SearchInstances.instanceOK_of_mem_rankedMoves hg hv hmr) hcs c hc
-
 
 end Tamalean.Core.Refutation.Search

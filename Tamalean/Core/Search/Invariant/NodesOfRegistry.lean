@@ -10,13 +10,13 @@ A reduction that adds a step adds a node of a rule of the registry (`matchedRule
 `stepRecord`), or of an attacker's rule the checker names: `fr` and `isend` for the premises it
 exploits (`exploitAt`), `irecv` for the first step of a chain (`kdPremiseBranch`), `coerce`
 (`coerceAtSlot`); the scope asks the registry to have all of these
-(`GRuleRegistry.attackerRulesB`).  A substitution, a rewriting or a renaming keeps a node's
+(`GRuleRegistry.attackerRulesB`).  A substitution or a renaming keeps a node's
 rule.  So every node of a context the checker reaches is of a rule of the registry
 (`Invariant.nodesOfRegistry`), from a seed whose nodes are and graph sources whose cases' nodes
 are.
 
 The invariant is one of the framework's (`nodesOfRegistryInv`, in the category of nodes): the
-pieces that add a node record its rule (`Piece.Fits`), and the two rewrites keep a node's rule
+pieces that add a node record its rule (`Piece.Fits`), and the substitution keeps a node's rule
 (`LocalInv.Rewrites.of_shape`).
 -/
 

@@ -22,7 +22,6 @@ public import Tamalean.Core.Proof.Invariants.ExposureCoverSound
 public import Tamalean.Core.Proof.Constraints.IrreducibleSound
 public import Tamalean.Core.Proof.Checker.EdgesSound
 public import Tamalean.Core.Proof.Uniqueness.LinearCollisionSound
-public import Tamalean.Core.Proof.Checker.NormalizeSound
 public import Tamalean.Core.Proof.Checker.SolveForSound
 public import Tamalean.Core.Proof.Checker.NodeEqSound
 public import Tamalean.Core.Proof.Checker.NodeBindingSound

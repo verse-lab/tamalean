@@ -574,27 +574,6 @@ theorem dataChecked_of_substitutionMove? {registry : GRuleRegistry Sig}
       rfl
   · cases hx
 
-/-- A rewriting into a normal form the search proposes has data that apply no destructor and are
-well formed. -/
-theorem dataChecked_of_normalizationMove? {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
-    {memo : Memo Sig} {next : Supply} {m : Reduction Sig × List (Supply × Ctx Sig)}
-    (h : normalizationMove? registry ctx memo next = some m) : m.1.dataChecked = true := by
-  unfold normalizationMove? at h
-  dsimp only at h
-  split at h
-  · cases h
-  obtain ⟨p, -, hp⟩ := List.exists_of_findSome?_eq_some h
-  split at hp
-  · cases hp
-  rename_i hcond
-  split at hp
-  · split at hp
-    · cases hp
-    · cases hp
-      simp only [Bool.or_eq_true, Bool.not_eq_true', not_or] at hcond
-      simpa using hcond.2
-  · cases hp
-
 /-- The solution of an equation in a group the search proposes has data that apply no destructor
 and are well formed. -/
 theorem dataChecked_of_groupSolveMove? {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
@@ -633,7 +612,7 @@ theorem mem_of_mem_dedupFirstAux {α β : Type} [BEq α] {x : α × β} :
         · exact List.mem_cons_self
         · exact List.mem_cons_of_mem _ (mem_of_mem_dedupFirstAux h)
 
-/-- **The collision moves supply no data**: none is an instance or a rewriting. -/
+/-- **The collision moves supply no data**: none is an instance. -/
 theorem dataChecked_of_mem_collisionMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
     {next : Supply} {b : Bool} {r : Reduction Sig} (h : r ∈ collisionMoves registry ctx next b) :
     r.dataChecked = true := by
@@ -694,8 +673,7 @@ theorem dataChecked_of_mem_collisionMoves {registry : GRuleRegistry Sig} {ctx : 
     rfl
 
 /-- **A collision move the search takes is a move**: `acceptedMoves` takes the first collision
-move it accepts, alone, where no substitution and no rewriting into a normal form comes first, and
-none of these supplies data. -/
+move it accepts, alone, where no substitution comes first, and none of these supplies data. -/
 theorem acceptedMoves_ne_nil_of_collision {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply} {r : Reduction Sig} {cases : List (Supply × Ctx Sig)}
@@ -706,9 +684,6 @@ theorem acceptedMoves_ne_nil_of_collision {registry : GRuleRegistry Sig}
   split
   · rename_i m hm
     simp [dataChecked_of_substitutionMove? hm]
-  split
-  · rename_i m hm
-    simp [dataChecked_of_normalizationMove? hm]
   split
   · rename_i m hm
     simp [dataChecked_of_groupSolveMove? hm]

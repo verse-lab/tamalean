@@ -19,8 +19,8 @@ definitions change, the substitution of the definition changes the node that rec
 A reduction that adds a step adds the node of an instance of its rule (`Node.ofSubst`), whose
 instance covers the rule's parameters, or a node of `fr` or `isend` with one pattern for the
 rule's one parameter (`exploitAt`).  A renaming rebuilds a node from its instance
-(`Constraint.rename`), as a case of a graph source does; a substitution and a rewriting change
-the patterns of a node's instance, not their number.  So every node of a context the checker
+(`Constraint.rename`), as a case of a graph source does; a substitution changes the patterns of
+a node's instance, not their number.  So every node of a context the checker
 reaches covers its rule's parameters (`Invariant.takersCover`), from a seed whose nodes do.  The
 invariant is one of the framework's (`takersCoverInv`, in the category of nodes).
 
@@ -59,11 +59,6 @@ theorem nodeCovers_ofSubst (lr : GLawfulProtocolRule Sig) (θ : TermMetaId → S
 theorem NodeCovers.subst {n : Node Sig} (h : NodeCovers n) (θ : TermMetaId → Sig.GTermPattern) :
     NodeCovers (n.subst θ) := fun m hm => by
   simpa [Node.subst] using h m hm
-
-/-- Rewriting the instance keeps its length. -/
-theorem NodeCovers.replaceP {n : Node Sig} (h : NodeCovers n) (p q : Sig.GTermPattern) :
-    NodeCovers (n.replaceP p q) := fun m hm => by
-  simpa [Node.replaceP] using h m hm
 
 /-- The node of `isend` that `exploitAt` adds covers its one parameter. -/
 theorem nodeCovers_isend (t : Sig.GTermPattern) :
@@ -132,8 +127,8 @@ theorem takersCover_keeps (registry : GRuleRegistry Sig) [RegistryEvidence regis
     exact nodeCovers_ofSubst _ _
   all_goals exact Piece.keeps_of_framed registry sources rfl
 
-/-- **Both rewrites keep the invariant**: a substitution and a rewriting change the patterns of a
-node's instance, not their number. -/
+/-- **The substitution keeps the invariant**: it changes the patterns of a node's instance, not
+their number. -/
 theorem takersCover_rewrites (registry : GRuleRegistry Sig) :
     (takersCoverInv (Sig := Sig)).Rewrites registry where
   substitute hf h := by
@@ -145,10 +140,6 @@ theorem takersCover_rewrites (registry : GRuleRegistry Sig) :
       · cases hd
       · rw [List.mem_singleton.mp hd] at hn
         cases hn
-  normalize _ h c hc s n hn := by
-    obtain ⟨c₀, hc₀, rfl⟩ := List.mem_map.mp hc
-    obtain ⟨n₀, rfl, rfl⟩ := Constraint.replaceP_eq_node hn
-    exact (h _ hc₀ s n₀ rfl).replaceP _ _
 
 /-- **Every replacement keeps the invariant**: it adds and drops no node. -/
 theorem takersCover_replaces (registry : GRuleRegistry Sig) :

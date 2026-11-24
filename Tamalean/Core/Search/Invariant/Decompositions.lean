@@ -9,20 +9,19 @@ import Tamalean.Core.Proof.Constraints.IrreducibleSound
 import Tamalean.Core.Search.CaseSupply
 import Tamalean.Core.Search.ReachedSound
 import Tamalean.Core.Proof.Checker.SubstituteSound
-import Tamalean.Core.Proof.Checker.NormalizeSound
 
 /-!
 # Every case of a reduction, as pieces
 
 One lemma per checker, its **decomposition**: every case it returns is pieces in front of the
-context, each fitting (`Decomposed`), or for the two global rewrites a rewrite of the whole
-context (`Rewritten`).  The split of an equation by the variants of a table puts a variant's
+context, each fitting (`Decomposed`), or for the substitution of a definition a rewrite of the
+whole context (`Rewritten`).  The split of an equation by the variants of a table puts a variant's
 equations and normal-form conditions in front (`variants_decomposition`), and the marking of a
 construction node one normal-form condition (`constructionNormal_decomposition`).  The three
 reductions of an equational theory that replace a constraint are replacements (`Replaced`,
 `Invariant/Replacements.lean`), which also gathers the decompositions into one for every
 reduction (`checkReductionFromR_decomposition`).  An invariant that every
-piece, both rewrites and the replacements keep is then kept by every reduction the checker
+piece, the substitution and the replacements keep is then kept by every reduction the checker
 accepts (`checkReductionFromG_holds`) and holds of every context it reaches from a seed it holds
 of (`Reached.holds`).
 
@@ -792,33 +791,6 @@ theorem substitute_decomposition (hs : registry.theory.constructorStructural = t
     dsimp only
     rw [hmap]
     exact .substitute ⟨hx, .inr ⟨hin, rfl⟩⟩
-
-omit [RegistryEvidence registry] in
-/-- **`normalize`**: the context with a term rewritten into one of its value. -/
-theorem normalize_decomposition (hs : registry.theory.constructorStructural = true)
-    {p q : Sig.GTermPattern}
-    (hr : (Reduction.normalize p q).dataPasses ShapeTest.scope = true)
-    (hb : (Reduction.normalize p q).fitsBinders ctx = true)
-    (h : checkNormalizeReduction registry next ctx p q = some cases) :
-    ∀ c ∈ cases, Rewritten registry ctx c.2 := by
-  unfold checkNormalizeReduction at h
-  dsimp only at h
-  split at h
-  · rename_i hpq
-    cases h
-    intro c hc
-    rw [List.mem_singleton.mp hc]
-    simp only [Bool.and_eq_true, List.all_eq_true, List.contains_iff_mem] at hpq
-    dsimp only
-    rw [List.map_congr_left fun c _ => Constraint.replaceNormal_of_structural hs p q c]
-    refine .normalize ⟨hpq.1, hpq.2, hr, ?_⟩
-    simp only [Reduction.fitsBinders, Bool.or_eq_true, beq_iff_eq, Bool.not_eq_eq_eq_not,
-      Bool.not_true, List.any_eq_false, List.contains_iff_mem] at hb
-    rcases hb with (hb | hb) | hb
-    · exact .inl hb
-    · exact .inr (.inl hb)
-    · exact .inr (.inr fun m hm hmb => hb m hm (by simpa using hmb))
-  · cases h
 
 /-- **`variants`**: each case of a variant is the variant's equations (`variantEqs`), its
 normal-form conditions, and the equation of its result with the other side, in front of the

@@ -31,10 +31,10 @@ of a constraint in a context (`LocalInv`) and one obligation per kind of piece t
 category it constrains; the frame rule keeps every other piece (`Piece.keeps_of_framed`).  They run
 as one conjunction (`Invariant.conjunction`), in one run of the generic theorem (`Reached.holds`, in
 `Reached.invariantOn`).  The shape tests come first, as `LocalInv.RewritesWhere` lets a conjunct's
-rewrite obligation read them; the rewrites keep every conjunct for every carrier
+rewrite obligation read them; the substitution keeps every conjunct for every carrier
 (`Invariant.rewrites`): normal forms of the edges, actions and logged `KU` premises, which are
-stated modulo the carrier's theory, and the bound variables of formulas, which a rewriting the
-scope admits does not mention (`Reduction.fitsBinders`).  So do the replacements
+stated modulo the carrier's theory, and the bound variables of formulas, which a substitution
+captures nowhere.  So do the replacements
 (`Invariant.replaces`): they keep every node, edge, chain and observation, and every solution of
 their equations solves those of the context; the side conditions recorded as written and the
 absence of normal-form conditions are fields over the carriers without the tables that drop or
@@ -120,20 +120,20 @@ structure Invariant (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Prop where
   shape : Passes ShapeTest.scope ctx
   /-- **Nodes of the registry**: every node is of a rule of the registry.  Nodes; obligations for
   a step, a recorded step, a `coerce` and a case of a graph source (`nodesOfRegistry_keeps`);
-  the rewrites keep a node's rule.  Rests on the registry having the attacker's rules the checker
-  builds nodes of (`ModelScope.attacker`). -/
+  the substitution keeps a node's rule.  Rests on the registry having the attacker's rules the
+  checker builds nodes of (`ModelScope.attacker`). -/
   nodesOfRegistry : NodesOfRegistry registry ctx
   /-- **Instances cover their rules' parameters**: every node has an instance that covers its
   rule's parameters, so that its premises mention only metavariables of its instance.  Nodes; a
   step, a recorded step, a `coerce` and a case of a graph source (`takersCover_keeps`); the
-  rewrites keep an instance's length. -/
+  substitution keeps an instance's length. -/
   takersCover : TakersCover ctx
   /-- **Side conditions recorded**: every node's side conditions are recorded as sort conditions,
   each on a pattern to which every solution of the context's equations, modulo the carrier's
   theory (`Unifies`), gives the normal form of the parameter's pattern (`SelfSided`, which gives at
   a leaf that passes the condition on equations `SidesRecorded`, the form the progress lemmas read:
   `SelfSided.sidesRecorded`).  Nodes; a step, a recorded step, a `coerce` and a case of a graph
-  source (`sidesRecorded_keeps`); both rewrites, which keep every normal form
+  source (`sidesRecorded_keeps`); the substitution, which keeps every normal form
   (`sidesRecorded_rewrites`); a replacement, which drops a sort condition only for one that every
   solution of its equations gives the same normal form, as `sortVariants` does with the condition on
   a variant's result (`sidesRecorded_replaces`).  Rests on every side condition of a rule being a
@@ -144,7 +144,7 @@ structure Invariant (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Prop where
   which every solution of the context's equations, modulo the carrier's theory (`Unifies`), gives
   the node's action's normal form.  Nodes; one invariant with the edges below (`unifiedInv`): a
   step, a recorded step, a `coerce`, an edge and a case of a graph source (`unified_keeps`), and
-  both rewrites, which keep every normal form, for every carrier (`unified_rewrites`). -/
+  the substitution, which keeps every normal form, for every carrier (`unified_rewrites`). -/
   actionsUnified : ActionsUnified registry.theory ctx
   /-- **Edges joined**: every edge joins a conclusion and a premise to which every solution of the
   context's equations gives one normal form.  Edges; one invariant with the actions above. -/
@@ -155,7 +155,7 @@ structure Invariant (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Prop where
   (`KUPremisesLogged`), so that the trace read off a leaf supplies the premise from the step at
   that slot.  Nodes; a step and a recorded step, which log their node's `KU` premises and those of
   the `isend` exploiting an `In` premise (`exploitAt`), a `coerce`, which has none, and a case of
-  a graph source (`kuLogged_keeps`); both rewrites, for every carrier (`kuLogged_rewrites`).
+  a graph source (`kuLogged_keeps`); the substitution, for every carrier (`kuLogged_rewrites`).
   Rests on the registry's evidence saying that every rule concluding `KU p` logs it
   (`RegistryEvidence.kuLogged`, which the search's evidence decides by
   `GRuleRegistry.kuLoggedB`: `ModelScope.kuLogged`), and so on a source table's evidence
@@ -181,16 +181,14 @@ structure Invariant (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Prop where
   the readers look only at a `KD` a step reads or concludes; a protocol rule does neither, so a
   source may add the step of one that logs nothing with nothing after it.  Nodes; a step and a
   recorded step, which say what their case adds with them (`Piece.Fits`), a `coerce`, which logs
-  an action, and a case of a graph source (`followed_keeps`); the rewrites keep a node's rule,
+  an action, and a case of a graph source (`followed_keeps`); the substitution keeps a node's rule,
   its edges and its chains. -/
   followed : Followed ctx
   /-- **Universals decided**: every universal is guarded by actions other than `KU` and `Fresh`,
   or states that no step lies between two slots, as the check decides it (`universalDecided`).
   Formulas; an invariant of formulas (`guardedInv`): a part, an opened existential, the residual
-  of an instance and a case of a graph source (`guarded_keeps`), and a rewriting, which leaves the
-  variables a formula binds alone (`guarded_rewrites`).  Rests on the seed's universals
-  (`SeedScope.guarded`), and on a rewriting's source mentioning no bound variable
-  (`Reduction.fitsBinders`, which `Reached` asks). -/
+  of an instance and a case of a graph source (`guarded_keeps`), and a substitution, which
+  captures nowhere (`guarded_rewrites`).  Rests on the seed's universals (`SeedScope.guarded`). -/
   guardedUniversals : GuardedUniversals ctx
   /-- **Formulas decided**: every formula is one the witness evaluator decides, or a statement
   that no step lies between two slots.  Formulas; the same pieces (`decided_keeps`,
@@ -289,12 +287,12 @@ theorem keeps (registry : GRuleRegistry Sig) [E : RegistryEvidence registry]
     Piece.Keeps.and (binders_keeps registry h₆.right.left p)
       (followed_keeps registry h₆.right.right p)
 
-/-- **Both rewrites keep the conjunction**, for every carrier: the shape tests by themselves, the
-invariants of the graph for free, the edges, the actions, the logged `KU` premises and the side
-conditions because both rewrites keep every normal form, and the invariants of formulas because a
-rewriting leaves the variables a formula binds alone. -/
+/-- **The substitution keeps the conjunction**, for every carrier: the shape tests by themselves,
+the invariants of the graph for free, the edges, the actions, the logged `KU` premises and the side
+conditions because it keeps every normal form, and the invariants of formulas because it captures
+nowhere. -/
 theorem rewrites (registry : GRuleRegistry Sig) : (conjunction registry).Rewrites registry :=
-  (shape_rewrites registry .scope).andWhere <|
+  (shape_rewrites registry).andWhere <|
     (LocalInv.Rewrites.of_shape (nodesOfRegistryInv_keptByShape registry) rfl).rewritesWhere.and <|
     (takersCover_rewrites registry).rewritesWhere.and <|
     (sidesRecorded_rewrites registry).rewritesWhere.and <|
@@ -361,7 +359,7 @@ theorem of_checks {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
 end Invariant
 
 /-- **What the invariant reads of the carrier**: the facts the run of the generic theorem takes
-instead of the carrier itself.  That every piece, both rewrites and the replacements keep the
+instead of the carrier itself.  That every piece, the substitution and the replacements keep the
 conjunction is proved for every carrier (`Invariant.keeps`, `Invariant.rewrites`,
 `Invariant.replaces`).  Over a carrier without a table of variants and without a group, both facts
 hold (`InvariantFacts.of_nil`). -/

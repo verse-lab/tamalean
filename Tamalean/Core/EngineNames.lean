@@ -84,7 +84,6 @@ import Tamalean.Core.Proof.Checker.SubstituteSound
 import Tamalean.Core.Proof.Constraints.IrreducibleSound
 import Tamalean.Core.Proof.Checker.EdgesSound
 import Tamalean.Core.Proof.Uniqueness.LinearCollisionSound
-import Tamalean.Core.Proof.Checker.NormalizeSound
 import Tamalean.Core.Proof.Checker.SolveForSound
 import Tamalean.Core.Normalized.ConstraintEvalSound
 import Tamalean.Core.Proof.Checker.NodeEqSound
@@ -135,7 +134,6 @@ meta import Tamalean.Core.Proof.Checker.SubstituteSound
 meta import Tamalean.Core.Proof.Constraints.IrreducibleSound
 meta import Tamalean.Core.Proof.Checker.EdgesSound
 meta import Tamalean.Core.Proof.Uniqueness.LinearCollisionSound
-meta import Tamalean.Core.Proof.Checker.NormalizeSound
 meta import Tamalean.Core.Proof.Checker.SolveForSound
 meta import Tamalean.Core.Normalized.ConstraintEvalSound
 meta import Tamalean.Core.Proof.Checker.NodeEqSound

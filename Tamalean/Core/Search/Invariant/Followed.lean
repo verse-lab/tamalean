@@ -32,7 +32,7 @@ whose `KU` of it the merges identify with the `KU` the attacker sent it in
 The invariant is one of the framework's (`followedInv`, in the category of nodes).  A step and a
 recorded step say what their case adds with them (`Piece.Fits`); a `coerce` and the exploitations
 log an action; a case of a graph source renames a leaf that keeps it with its goal behind it; and
-both rewrites keep a node's slot and rule, its edges and its chains
+the substitution keeps a node's slot and rule, its edges and its chains
 (`LocalInv.Rewrites.of_shape`).
 -/
 

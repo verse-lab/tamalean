@@ -4,7 +4,6 @@ import Tamalean.Core.Search.Invariant.GuardedUniversals
 public import Tamalean.Core.Normalized.DestructorFreeSound
 public import Tamalean.Core.Proof.Checker.InstantiateSound
 public import Tamalean.Engine.Proof.Checker.KdChains
-public import Tamalean.Engine.Proof.Checker.Normalize
 public import Tamalean.Engine.Proof.Matching.MatchSound
 import Tamalean.Core.Proof.Constraints.OpenEqualitySound
 import Tamalean.Core.Normalized.NodeSound
@@ -53,9 +52,9 @@ Three facts connect it to the definitions and to the unifications the checker ru
   under every valuation are one pattern (`GTermPattern.eq_of_evalT_eq`), which is how the
   construction of a trace reads a leaf of free constructors.
 
-Normal forms of values, and not patterns, are compared: a rewriting into a term of the same normal
-form (`Reduction.normalize`) changes a pattern and keeps its normal form, and so does Tamarin's
-normalization of a constraint system.
+Normal forms of values, and not patterns, are compared: a substitution of a definition, written
+in normal form, changes a pattern and keeps its normal form, and so does Tamarin's normalization
+of a constraint system.
 -/
 
 public section
@@ -140,7 +139,6 @@ theorem subst_congr {σ τ : TermMetaId → Sig.GTermPattern} (A : GActionPatter
         h m (by simp only [metas_ProtoAction, List.mem_flatMap]; exact ⟨q, hq, hm⟩)
 
 end GActionPattern
-
 
 /-! ## Patterns with one value under every valuation -/
 
@@ -454,7 +452,7 @@ theorem _root_.Tamalean.Core.GActionPattern.evalT_subst {T : GTheory Sig}
     (A.subst σ).evalT T θ = A.evalT T fun m => (σ m).eval θ := by
   simp only [GActionPattern.evalT, GActionPattern.eval_subst]
 
-/-! ## The nodes of an instance, of a substitution and of a rewriting -/
+/-! ## The nodes of an instance and of a substitution -/
 
 /-- A pattern of a rule, under the node of an instance of the rule, is the pattern under the
 instance. -/
@@ -511,16 +509,6 @@ theorem Node.evalT_subst_σ {T : GTheory Sig} {θ : Sig.TermValuation}
   | none => rfl
   | some p => exact GTermPattern.evalT_subst_of hρ p
 
-/-- **A parameter of a node whose instance is rewritten keeps its normal form**, where the
-rewriting keeps the normal form of every pattern of the instance. -/
-theorem Node.evalT_replaceP_σ {T : GTheory Sig} {θ : Sig.TermValuation} {p q : Sig.GTermPattern}
-    (n : Node Sig) (h : ∀ P ∈ n.inst, (P.replaceP p q).evalT T θ = P.evalT T θ) (m : TermMetaId) :
-    ((n.replaceP p q).σ m).evalT T θ = (n.σ m).evalT T θ := by
-  simp only [Node.σ, Node.replaceP, List.getD_eq_getElem?_getD, List.getElem?_map]
-  cases hm : n.inst[m.val]? with
-  | none => rfl
-  | some P => exact h P (List.mem_of_getElem? hm)
-
 /-- A fact of a node whose instance is substituted by `ρ` has, under a valuation whose normal
 forms `ρ` keeps, the normal form it has of the node itself. -/
 theorem Node.evalT_fact_subst {T : GTheory Sig} {θ : Sig.TermValuation}
@@ -538,24 +526,6 @@ theorem Node.evalT_action_subst {T : GTheory Sig} {θ : Sig.TermValuation}
     (A.subst (n.subst ρ).σ).evalT T θ = (A.subst n.σ).evalT T θ := by
   rw [GActionPattern.evalT_subst, GActionPattern.evalT_subst]
   exact GActionPattern.evalT_congr_normal T A fun m _ => Node.evalT_subst_σ hρ n m
-
-/-- A fact of a node whose instance is rewritten keeps its normal form, where the rewriting keeps
-the normal form of every pattern of the instance. -/
-theorem Node.evalT_fact_replaceP {T : GTheory Sig} {θ : Sig.TermValuation}
-    {p q : Sig.GTermPattern} (n : Node Sig)
-    (h : ∀ P ∈ n.inst, (P.replaceP p q).evalT T θ = P.evalT T θ) (F : GFactPattern Sig) :
-    (F.subst (n.replaceP p q).σ).evalT T θ = (F.subst n.σ).evalT T θ := by
-  rw [GFactPattern.evalT_subst, GFactPattern.evalT_subst]
-  exact GFactPattern.evalT_congr_normal T F fun m _ => Node.evalT_replaceP_σ n h m
-
-/-- An action of a node whose instance is rewritten keeps its normal form, where the rewriting
-keeps the normal form of every pattern of the instance. -/
-theorem Node.evalT_action_replaceP {T : GTheory Sig} {θ : Sig.TermValuation}
-    {p q : Sig.GTermPattern} (n : Node Sig)
-    (h : ∀ P ∈ n.inst, (P.replaceP p q).evalT T θ = P.evalT T θ) (A : GActionPattern Sig) :
-    (A.subst (n.replaceP p q).σ).evalT T θ = (A.subst n.σ).evalT T θ := by
-  rw [GActionPattern.evalT_subst, GActionPattern.evalT_subst]
-  exact GActionPattern.evalT_congr_normal T A fun m _ => Node.evalT_replaceP_σ n h m
 
 /-- **The conclusion of a renamed node is the node's, renamed** (`Constraint.rename`). -/
 theorem Node.conclusion?_rename (n : Node Sig) (σ : TermMetaId → Sig.GTermPattern) (k : Nat) :
@@ -599,11 +569,10 @@ for every metavariable, that gives the two sides of every positive equation of t
 normal form (`GTermPattern.evalT`), as a solution of a Tamarin constraint system makes its
 equations hold modulo the theory's equations.  Every definition below is stated through this one.
 
-Normal forms of values, and not patterns, are compared because a rewriting into a term of the
-same normal form (`Reduction.normalize`) changes a pattern and keeps its normal form, as does a
-substitution of a definition: the free values of a context of a theory need not survive either
-(`verify(sign(?m, ?k), ?m, pk(?k))` rewritten into `true` in an observation and not in the action
-a node's rule builds over its instance). -/
+Normal forms of values, and not patterns, are compared because a substitution of a definition,
+written in normal form, changes a pattern and keeps its normal form: the free values of a context
+of a theory need not survive it (`verify(sign(?m, ?k), ?m, pk(?k))` written `true` in an
+observation and not in the action a node's rule builds over its instance). -/
 @[expose] def Unifies (T : GTheory Sig) (θ : Sig.TermValuation) (ctx : Ctx Sig) : Prop :=
   ∀ a b, Constraint.formula (.atom true (.mEq a b)) ∈ ctx → a.evalT T θ = b.evalT T θ
 

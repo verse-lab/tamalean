@@ -690,8 +690,6 @@ private def redE (sc : SymCtx) : Checker.RedD → MetaM Expr
       let cond := if fresh then ``GTermCondition.isFresh else ``GTermCondition.isConst
       return mkAppN (mkConst ``Reduction.sortVariants)
         #[sc.sig, mkAppN (mkConst cond) #[sc.tsig, ← patE sc t]]
-  | .normalize p q => do
-      return mkAppN (mkConst ``Reduction.normalize) #[sc.sig, ← patE sc p, ← patE sc q]
 
 private def namedCloserE : NamedCloser → Expr
   | .syntactic => mkConst ``NamedCloser.syntactic

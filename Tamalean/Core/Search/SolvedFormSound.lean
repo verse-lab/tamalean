@@ -462,17 +462,6 @@ theorem TermFacts.of_structural {registry : GRuleRegistry Sig}
   argwise := hargwise
   generic := GTheory.generic_of_normArgwise (registry.theory.constructorStructural_sound hT).2.2
 
-/-- **Over the carrier of the facts, open equality is equality on the patterns that pass the shape
-tests** (`OpenEqSyntactic`): two such patterns apply no destructor, and the carrier commutes with
-every constructor (`TermFacts.constructorsNormal`), so two of one normal form under every
-valuation are one (`GTermPattern.eq_of_evalT_eq`), as two the theory equates as open terms are
-(`openEq_sound`).  So every reduction the checker accepts whose data pass the tests fits the
-binders of its context (`Reduction.fitsBinders_of_check`). -/
-theorem TermFacts.openEqSyntactic {registry : GRuleRegistry Sig} (F : TermFacts registry) :
-    Search.OpenEqSyntactic registry.theory := fun _ _ hp hq h =>
-  GTermPattern.eq_of_evalT_eq F.constructorsNormal (GTermPattern.constructorOnly_of_scope hp)
-    (GTermPattern.constructorOnly_of_scope hq) fun θ => openEq_sound _ h θ
-
 /-- The view of a context reads terms under the registry's carrier. -/
 @[simp] theorem View.of_theory (registry : GRuleRegistry Sig) (ctx : Ctx Sig)
     (cert : Certificate Sig) : (View.of registry ctx cert).theory = registry.theory := rfl

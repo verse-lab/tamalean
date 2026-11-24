@@ -226,9 +226,9 @@ theorem leafFailure_ne_unrecordedGuard {registry : GRuleRegistry Sig}
 
 `acceptedMoves` keeps the moves of `rankedMoves` whose data apply no destructor and have every
 application at its symbol's arity (`Reduction.dataChecked`).  The tiers before the chases each
-offer one move alone: a substitution, a rewriting, a collision, an eager move, a move on the
-goal's equations, an instance.  Each proposes only moves whose data pass the two tests (the
-rewriting and the instance test them, the others supply no data of their own), so where one of
+offer one move alone: a substitution, a collision, an eager move, a move on the goal's equations,
+an instance.  Each proposes only moves whose data pass the two tests (the instance tests them, the
+others supply no data of their own), so where one of
 them offers its move, the search has it.  From the chases on, the search takes every move the tier
 accepts (`searchAccept`). -/
 
@@ -274,27 +274,6 @@ theorem dck_of_substitutionMove? {registry : GRuleRegistry Sig} {D : CriteriaDat
     · cases hx
     · cases hx; rfl
   · cases hx
-
-/-- The rewriting the search takes supplies no data that apply a destructor or a symbol at
-another arity: it tests them. -/
-theorem dck_of_normalizationMove? {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
-    {memo : Memo Sig} {next : Supply} {m : Reduction Sig × List (Supply × Ctx Sig)}
-    (h : normalizationMove? registry ctx memo next = some m) : m.1.dataChecked = true := by
-  unfold normalizationMove? at h
-  simp only at h
-  split at h
-  · cases h
-  obtain ⟨p, -, hp⟩ := List.exists_of_findSome?_eq_some h
-  split at hp
-  · cases hp
-  rename_i hgate
-  split at hp
-  · split at hp
-    · cases hp
-    · cases hp
-      simp only [Bool.or_eq_true, Bool.not_eq_true', not_or] at hgate
-      simpa using hgate.2
-  · cases hp
 
 /-- The collisions supply no data of their own. -/
 theorem dck_of_mem_collisionMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
@@ -569,9 +548,6 @@ theorem acceptedMoves_eq_nil {registry : GRuleRegistry Sig}
   split at hall
   · rename_i m hm
     exact absurd (dck_of_substitutionMove? hm) (hall m (List.mem_singleton_self _))
-  split at hall
-  · rename_i m hm
-    exact absurd (dck_of_normalizationMove? hm) (hall m (List.mem_singleton_self _))
   split at hall
   · rename_i m hm
     exact absurd (dck_of_groupSolveMove? hm) (hall m (List.mem_singleton_self _))

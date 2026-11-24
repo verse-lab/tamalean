@@ -19,9 +19,8 @@ formulas, their bodies with a bound variable renamed, through a substitution the
 be capture-free, which keeps what the evaluator reads of a quantifier (`decidesB_subst`,
 `EvalGuardSim.lean`), the residuals of instances of their universals, and the cases of graph
 sources renamed, capture-free; a substitution of a definition is capture-checked too
-(`Checker.substFormula`); and a rewriting leaves the variables a formula binds alone
-(`Reduction.fitsBinders`, which `Reached` asks of a rewriting), so it keeps the paths to them and
-which of them an atom mentions (`decided_rewrites`), for every carrier.
+(`Checker.substFormula`), so it keeps the paths to the bound variables and which of them an atom
+mentions (`decided_rewrites`), for every carrier.
 
 The seed's part is the scope's (`Ctx.guardedExistentialsB`, `Ctx.decidedUniversalsB`): every
 existential and every universal of every formula has the guards the evaluator reads
@@ -195,14 +194,6 @@ theorem adjacentSlots?_subst_isSome {φ : NNFFormula Sig} {σ : TermMetaId → S
   have hrb : ρ b ≠ k := (hc b (.inr (.inr rfl))).resolve_left hb
   simp [NNFFormula.subst, FormulaAtom.subst, shadowI, ha, hb, Witness.adjacentSlots?, hra, hrb]
 
-/-- A rewriting keeps a statement that no step lies between two slots as it is. -/
-theorem adjacentSlots?_replaceFormula_isSome {φ : NNFFormula Sig} {p q : Sig.GTermPattern}
-    (h : (Witness.adjacentSlots? φ).isSome = true) :
-    (Witness.adjacentSlots? (replaceFormula p q φ)).isSome = true := by
-  obtain ⟨⟨a, b⟩, hab⟩ := Option.isSome_iff_exists.mp h
-  obtain ⟨k, rfl, ha, hb⟩ := Witness.adjacentSlots?_eq_some hab
-  simp [replaceFormula, Witness.adjacentSlots?, ha, hb]
-
 /-! ## The invariant -/
 
 /-- A formula the evaluators decide, admitting statements that no step lies between two slots
@@ -247,32 +238,10 @@ theorem decided_keeps (registry : GRuleRegistry Sig) [RegistryEvidence registry]
       simp [decidedOK, h.2])
     decidedOK_subst (fun hψ h => by simp [decidedOK, instantiateE_decided hψ h]) ht
 
-/-- **Both rewrites keep the invariant**, for every carrier: a rewriting rewrites nothing, or
-rewrites a pattern that fails the shape tests, which occurs in no formula of a context that passes
-them (`replaceFormula_of_passes`), or its source and its target mention no variable a formula of
-the context binds, and so have no path to one (`argwisePath?_isSome_of_not_mem`), so the formula's
-atoms keep their paths to the bound variables (`esim_replaceFormula_of`). -/
+/-- **The substitution of a definition keeps the invariant**, for every carrier: it substitutes
+into a formula only where that is capture-free (`decidedOK_subst`). -/
 theorem decided_rewrites (registry : GRuleRegistry Sig) :
     (decidedInv registry.theory adj).RewritesWhere registry (shapeInv ShapeTest.scope) :=
-  LocalInv.ofFormulas_rewritesWhere registry decidedOK_subst fun {_ p q φ} hf hI hφ h => by
-    cases hps : p.passes ShapeTest.scope
-    · rw [replaceFormula_of_passes hps φ (hI _ hφ)]
-      exact h
-    have hagree : ∀ x, x ∈ ([] : List TermMetaId) ∨ x ∈ formulaBinders φ →
-        (x ∈ p.metas ↔ x ∈ q.metas) ∧ (argwisePath? registry.theory.argwise x p).isSome =
-          (argwisePath? registry.theory.argwise x q).isSome := by
-      intro x hx
-      rcases hf.bound hφ with rfl | hp' | hb
-      · exact ⟨Iff.rfl, rfl⟩
-      · rw [hps] at hp'
-        cases hp'
-      · obtain ⟨hp, hq⟩ := hb x (by simpa using hx)
-        exact ⟨iff_of_false hp hq, by
-          rw [argwisePath?_isSome_of_not_mem _ p hp, argwisePath?_isSome_of_not_mem _ q hq]⟩
-    have hE := esim_replaceFormula_of registry.theory.argwise [] [] φ hagree
-    simp only [decidedOK, Bool.or_eq_true, Bool.and_eq_true] at h ⊢
-    rcases h with h | h
-    · exact .inl (by rw [← hE.decidesB_eq]; exact h)
-    · exact .inr ⟨h.1, adjacentSlots?_replaceFormula_isSome h.2⟩
+  LocalInv.ofFormulas_rewritesWhere registry decidedOK_subst
 
 end Tamalean.Core.Refutation.Search

@@ -12,8 +12,8 @@ A field of the invariant of reached contexts (`Invariant.kuPremisesLogged`): for
 premise of a node, the context observes an action at a slot ordered before the node's
 (`OrderedIn`) that every solution of the context's equations, modulo the carrier's theory, gives
 the normal form of the premise's `KU` (`KUPremisesLogged`).  It is stated over every solution of
-the equations for the reasons the actions observed are (`Invariant/Unified.lean`): a rewriting
-changes the patterns and keeps their normal forms.  The trace read off a solved leaf supplies a
+the equations for the reasons the actions observed are (`Invariant/Unified.lean`): a substitution,
+written in normal form, changes the patterns and keeps their normal forms.  The trace read off a solved leaf supplies a
 node's `KU` premise from the step at the slot of that logging, so the replay of the trace reads
 it.
 
@@ -31,7 +31,6 @@ The invariant is one of the framework's (`kuLoggedInv`, in the category of nodes
 * a `coerce` has a `KD` premise only;
 * a substitution keeps the defining equation, so a solution of the case does not see it, and it
   keeps every ordering, edge and chain;
-* a rewriting keeps every normal form, for every carrier, and every ordering, edge and chain;
 * a case of a graph source renames a leaf that keeps it with its goal behind it: an ordering of
   the leaf or of the goal that the case leaves out as the goal's, the using context has in its
   expansion (`GraphSource.goalAt`).
@@ -425,33 +424,12 @@ theorem kuPremisesLogged_substitute (registry : GRuleRegistry Sig) {ctx : Ctx Si
     rw [GActionPattern.evalT_subst_of hρ, ← hu θ (unifies_of_substitute _ hθ (hf.solves θ hθ))]
     exact actKU_evalT_eq (Node.evalT_fact_subst hρ n (.KU t₀))
 
-/-- **A rewriting keeps the invariant**, for every carrier: every pattern of the context keeps its
-normal form under every valuation (`GTermPattern.evalT_replaceP`), and so do the facts a node's rule
-builds over its instance, and the orderings, edges and chains are the context's. -/
-theorem kuPremisesLogged_replaceP {ctx : Ctx Sig} {p q : Sig.GTermPattern}
-    (hpq : ∀ θ, p.evalT T θ = q.evalT T θ) (hk : KUPremisesLogged T ctx) :
-    KUPremisesLogged T (ctx.map (Constraint.replaceP p q)) := by
-  intro s n' hn'
-  obtain ⟨d, hd, hde⟩ := List.mem_map.mp hn'
-  obtain ⟨n, rfl, rfl⟩ := Constraint.replaceP_eq_node hde
-  intro l t' hl
-  obtain ⟨t₀, hP, rfl⟩ := premise?_KU_of_rule (n := n) hl rfl
-  obtain ⟨B, j, hB, hu, ho⟩ := hk s n hd l _ hP
-  refine ⟨B.replaceP p q, j, List.mem_map_of_mem hB, fun θ hθ => ?_,
-    ho.map rfl (fun _ _ => rfl) fun _ _ => rfl⟩
-  rw [GActionPattern.evalT_replaceP _ (hpq θ) B, ← hu θ (unifies_of_replaceP (hpq θ) hθ)]
-  exact actKU_evalT_eq (Node.evalT_fact_replaceP n
-    (fun P _ => GTermPattern.evalT_replaceP _ (hpq θ) P) (.KU t₀))
-
-/-- **Both rewrites keep the invariant**, for every carrier: a substitution keeps the defining
-equation, which every solution of the case solves (`kuPremisesLogged_substitute`); a rewriting
-keeps every normal form (`kuPremisesLogged_replaceP`). -/
+/-- **The substitution of a definition keeps the invariant**, for every carrier: it keeps the
+defining equation, which every solution of the case solves (`kuPremisesLogged_substitute`). -/
 theorem kuLogged_rewrites (registry : GRuleRegistry Sig) :
     (kuLoggedInv registry.theory).Rewrites registry where
   substitute hf hk := holds_kuLoggedInv.mpr
     (kuPremisesLogged_substitute registry hf (holds_kuLoggedInv.mp hk))
-  normalize hf hk := holds_kuLoggedInv.mpr
-    (kuPremisesLogged_replaceP hf.evalT (holds_kuLoggedInv.mp hk))
 
 /-- **Every replacement keeps the invariant**: it keeps every node, observation, ordering, edge
 and chain, and every solution of its equations solves those of its context

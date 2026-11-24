@@ -19,7 +19,7 @@ which the checker opens by a substitution it asks to be capture-free.  Two facts
 
 * **The search reads a formula as the check does** (`formulaMove?`): a formula counts as solved
   only where the check reads it as opened (`openedIn`), whatever the path's bookkeeping says.  So
-  a formula whose instance a substitution or a rewriting changed, as the search's eager
+  a formula whose instance a substitution changed, as the search's eager
   substitution of definitions does (`CriteriaData.eagerSubstitution`), is opened again.
 * **The binders occur in their bodies** (`Invariant.bindersOccur`), on a seed and a source table
   whose binders occur.  A binder of the formula is then below the supply, so the checker's
@@ -285,7 +285,7 @@ move**: its opening, an existential of a message or of a time point over another
 
 * The search proposes the opening (`formulaMove?`), among the chases: it reads the formula as the
   check does (`openedIn`), whatever the path's bookkeeping says, so that a formula whose
-  instance a substitution or a rewriting changed is opened again.
+  instance a substitution changed is opened again.
 * The checker accepts it: the formula's binders occur in their bodies (`Invariant.bindersOccur`),
   so they are below the supply, and the substitution is capture-free (`captureFree_of_lt`).
 * Its case progresses: the bound variable occurs in the body, so the instance mentions the
@@ -297,7 +297,7 @@ theorem acceptedMoves_ne_nil_of_not_openedIn_msg {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig} {ctx₀ : Ctx Sig} {l : OpenLeaf Sig} {φ : NNFFormula Sig}
     (hsh : Passes ShapeTest.scope l.ctx)
     (hb : ∀ ctx, Reached registry D ctx₀ ctx → BindersIn ctx)
-    (hsn : SearchNamesUnprimed registry D ctx₀) (hT : OpenEqSyntactic registry.theory)
+    (hsn : SearchNamesUnprimed registry D ctx₀)
     (hl : SearchReachable registry D ctx₀ l)
     (hmem : Constraint.formula φ ∈ readCtx l.ctx)
     (hop : openedIn (readCtx l.ctx) ((readCtx l.ctx).flatMap Constraint.timeMetas).eraseDups φ =
@@ -309,7 +309,7 @@ theorem acceptedMoves_ne_nil_of_not_openedIn_msg {registry : GRuleRegistry Sig}
     rcases formula_mem_of_mem_readCtx hmem with h | ⟨s, t, rfl⟩
     · exact h
     · simp [openedIn] at hop
-  have hφb : φ.bindersOccur = true := hb _ (hl.reached hsn hT) _ hin
+  have hφb : φ.bindersOccur = true := hb _ (hl.reached hsn) _ hin
   -- the search reads the formula as the check does: not opened, whatever the bookkeeping says
   have hsolved' : ∀ c : Bool, (c && openedIn (readCtx (readCtx l.ctx))
       ((readCtx (readCtx l.ctx)).flatMap Constraint.timeMetas).eraseDups φ) = false := by
@@ -414,14 +414,14 @@ theorem acceptedMoves_ne_nil_of_unopened_msg {registry : GRuleRegistry Sig}
     {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig} {l : OpenLeaf Sig} {φ : NNFFormula Sig}
     (hsh : Passes ShapeTest.scope l.ctx)
     (hb : ∀ ctx, Reached registry D ctx₀ ctx → BindersIn ctx)
-    (hsn : SearchNamesUnprimed registry D ctx₀) (hT : OpenEqSyntactic registry.theory)
+    (hsn : SearchNamesUnprimed registry D ctx₀)
     (hl : SearchReachable registry D ctx₀ l)
     (hf : leafFailure registry D lemmas l = .ok (some (.goal (.formula (.unopened φ)))))
     (hff : φ ≠ .ff) (hp : opensWithProgress φ = false) :
     acceptedMoves registry D l.ctx l.memo l.next ≠ [] := by
   obtain ⟨hmem, hop⟩ :=
     FormulaMoves.formulaFailure_unopened (leafFailure_eq_formula hf)
-  exact acceptedMoves_ne_nil_of_not_openedIn_msg hcn hsh hb hsn hT hl hmem hop hff hp
+  exact acceptedMoves_ne_nil_of_not_openedIn_msg hcn hsh hb hsn hl hmem hop hff hp
 
 /-- **A leaf with a formula it has not opened has a move**, the formula's opening: the instance
 of `⊥` (`FormulaMoves.acceptedMoves_ne_nil_of_mem_falsum`), the opening of a formula whose
@@ -433,7 +433,7 @@ theorem acceptedMoves_ne_nil_of_not_openedIn_any {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig} {ctx₀ : Ctx Sig} {l : OpenLeaf Sig} {φ : NNFFormula Sig}
     (hsh : Passes ShapeTest.scope l.ctx) (hnf : Ctx.Normal registry.theory l.ctx)
     (hb : ∀ ctx, Reached registry D ctx₀ ctx → BindersIn ctx)
-    (hsn : SearchNamesUnprimed registry D ctx₀) (hT : OpenEqSyntactic registry.theory)
+    (hsn : SearchNamesUnprimed registry D ctx₀)
     (hl : SearchReachable registry D ctx₀ l)
     (hmem : Constraint.formula φ ∈ readCtx l.ctx)
     (hop : openedIn (readCtx l.ctx) ((readCtx l.ctx).flatMap Constraint.timeMetas).eraseDups φ =
@@ -445,7 +445,7 @@ theorem acceptedMoves_ne_nil_of_not_openedIn_any {registry : GRuleRegistry Sig}
     · exact FormulaMoves.acceptedMoves_ne_nil_of_mem_falsum h
     · cases h
   · cases hp : opensWithProgress φ
-    · exact acceptedMoves_ne_nil_of_not_openedIn_msg hcn hsh hb hsn hT hl hmem hop hff hp
+    · exact acceptedMoves_ne_nil_of_not_openedIn_msg hcn hsh hb hsn hl hmem hop hff hp
     · exact FormulaMoves.acceptedMoves_ne_nil_of_not_openedIn hl.bounds hnf hmem hop hp
 
 end Tamalean.Core.Refutation.Search

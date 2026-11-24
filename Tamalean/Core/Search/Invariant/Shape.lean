@@ -23,10 +23,10 @@ the values it puts in pass; a part of a pattern that passes passes; matching, un
 definitions of a context bind and define parts of the patterns they read; a rule's instance
 passes where the rule and the values pass.  This module proves each of these once, for a test
 `P` the proofs never look into, and from them that every piece a case is built of keeps the
-invariant "every constraint passes `P`" (`shapeInv`, `shape_keeps`), as both rewrites of the
-whole context do (`shape_rewrites`), on a registry whose rules pass `P` and with graph sources
-whose cases do, where the data the reductions supply pass `P` wherever they pass the scope's tests
-(`Reached`'s condition on a step).
+invariant "every constraint passes `P`" (`shapeInv`, `shape_keeps`), as the substitution, which
+rewrites the whole context, does (`shape_rewrites`), on a registry whose rules pass `P` and with
+graph sources whose cases do, where the data the reductions supply pass `P` wherever they pass the
+scope's tests (`Reached`'s condition on a step).
 
 The central list runs it at the conjunction of the three tests in use (`ShapeTest.scope`,
 `Invariant.shape`): no destructor, every symbol at its arity, no public name with a prime.  The
@@ -392,13 +392,6 @@ theorem Node.passes_subst {n : Node Sig} {θ : TermMetaId → Sig.GTermPattern}
   obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
   exact GTermPattern.passes_subst hθ q ((Node.passes_iff.mp hn).2 q hq)
 
-theorem Node.passes_replaceP {n : Node Sig} {p q : Sig.GTermPattern}
-    (hn : n.passes P = true) (h : p.passes P = true → q.passes P = true) :
-    (n.replaceP p q).passes P = true := by
-  refine Node.passes_iff.mpr ⟨(Node.passes_iff.mp hn).1, fun r hr => ?_⟩
-  obtain ⟨r₀, hr₀, rfl⟩ := List.mem_map.mp hr
-  exact GTermPattern.passes_replaceP h r₀ ((Node.passes_iff.mp hn).2 r₀ hr₀)
-
 /-! ## Constraints and contexts -/
 
 theorem Constraint.passes_eqTerm {a b : Sig.GTermPattern} :
@@ -484,51 +477,6 @@ theorem Constraint.passes_substitute (T : GTheory Sig) {x : TermMetaId} {t : Sig
       split
       · exact GTermPattern.passes_subst hθ p hc
       · exact hc
-
-theorem replaceFormula_passes {p q : Sig.GTermPattern}
-    (h : p.passes P = true → q.passes P = true) :
-    ∀ φ : NNFFormula Sig, φ.passes P = true → (replaceFormula p q φ).passes P = true
-  | .tt, _ | .ff, _ | .atom _ (.tLt _ _), _ | .atom _ (.tEq _ _), _ => rfl
-  | .atom b (.action A i), hφ => GActionPattern.passes_replaceP h A hφ
-  | .atom b (.mEq l r), hφ => by
-      simp only [replaceFormula, NNFFormula.passes, FormulaAtom.toTrace, TraceFormula.passes,
-        Bool.and_eq_true] at hφ ⊢
-      exact ⟨GTermPattern.passes_replaceP h l hφ.1, GTermPattern.passes_replaceP h r hφ.2⟩
-  | .and l r, hφ | .or l r, hφ => by
-      simp only [replaceFormula, NNFFormula.passes, Bool.and_eq_true] at hφ ⊢
-      exact ⟨replaceFormula_passes h l hφ.1, replaceFormula_passes h r hφ.2⟩
-  | .allM s x b, hφ | .exM s x b, hφ | .allT _ b, hφ | .exT _ b, hφ =>
-      replaceFormula_passes h b hφ
-
-theorem Constraint.passes_replaceP {p q : Sig.GTermPattern}
-    (h : p.passes P = true → q.passes P = true) :
-    ∀ c : Constraint Sig, c.passes P = true → (c.replaceP p q).passes P = true := by
-  intro c hc
-  cases c with
-  | formula φ => exact replaceFormula_passes h φ hc
-  | termCondition c => cases c <;> exact GTermPattern.passes_replaceP h _ hc
-  | node s n => exact Node.passes_replaceP hc h
-  | edge => exact hc
-  | chain => exact hc
-  | irreducible p₀ | irreducibleAC p₀ => exact hc
-
-/-- **A pattern that fails the test occurs in no formula that passes it.** -/
-theorem replaceFormula_of_passes {p q : Sig.GTermPattern} (hp : p.passes P = false) :
-    ∀ φ : NNFFormula Sig, φ.passes P = true → replaceFormula p q φ = φ
-  | .tt, _ | .ff, _ | .atom _ (.tLt _ _), _ | .atom _ (.tEq _ _), _ => rfl
-  | .atom b (.action A i), h => by
-      simp only [replaceFormula, GActionPattern.replaceP_of_passes hp A h]
-  | .atom b (.mEq l r), h => by
-      simp only [NNFFormula.passes, FormulaAtom.toTrace, TraceFormula.passes,
-        Bool.and_eq_true] at h
-      simp only [replaceFormula, GTermPattern.replaceP_of_passes hp l h.1,
-        GTermPattern.replaceP_of_passes hp r h.2]
-  | .and l r, h | .or l r, h => by
-      simp only [NNFFormula.passes, Bool.and_eq_true] at h
-      simp only [replaceFormula, replaceFormula_of_passes hp l h.1,
-        replaceFormula_of_passes hp r h.2]
-  | .allM _ _ b, h | .exM _ _ b, h | .allT _ b, h | .exT _ b, h => by
-      simp only [replaceFormula, replaceFormula_of_passes hp b h]
 
 theorem Constraint.passes_rename {σ : TermMetaId → Sig.GTermPattern} (hσ : SubstPasses P σ)
     (ρ : TimeMetaId → TimeMetaId) :
@@ -1584,9 +1532,9 @@ theorem shape_keeps (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     ∀ p : Piece Sig, p.Keeps registry sources (shapeInv P) :=
   fun _ _ _ _ hf hctx _ _ => Piece.passes_denote hrules hdata htab ht hf hctx
 
-/-- **Both rewrites of the whole context keep the invariant**: a definition of the context passes
-the test, and the target of a rewriting passes it where its source does. -/
-theorem shape_rewrites (registry : GRuleRegistry Sig) (hdata : DataPass P) :
+/-- **The rewrite of the whole context keeps the invariant**: a definition of the context passes
+the test. -/
+theorem shape_rewrites (registry : GRuleRegistry Sig) :
     (shapeInv P).Rewrites registry where
   substitute {ctx x t X} hf h := by
     have ht : t.passes P = true := by
@@ -1601,14 +1549,6 @@ theorem shape_rewrites (registry : GRuleRegistry Sig) (hdata : DataPass P) :
     · exact passes_nil
     · exact passes_cons.mpr ⟨by
         simp only [Constraint.passes_eqTerm, Bool.and_eq_true]; exact ⟨rfl, ht⟩, passes_nil⟩
-  normalize {ctx p q} hf h := by
-    have hpq := hdata _ hf.2.2.1
-    simp only [Reduction.dataPasses, Bool.or_eq_true, Bool.not_eq_true'] at hpq
-    have hpq' : p.passes P = true → q.passes P = true := fun hp => by
-      rcases hpq with hpq | hpq
-      · rw [hp] at hpq; cases hpq
-      · exact hpq
-    exact passes_map fun d hd => Constraint.passes_replaceP hpq' d (h d hd)
 
 /-! ## The tests of the scope
 
@@ -1655,13 +1595,6 @@ theorem _root_.Tamalean.Core.Refutation.Checker.Constraint.wellFormed_of_scope
 theorem _root_.Tamalean.Core.Refutation.Checker.Passes.wellFormed {X : Ctx Sig}
     (h : Passes ShapeTest.scope X) : ∀ c ∈ X, c.wellFormed = true :=
   fun c hc => Constraint.wellFormed_of_scope (h c hc)
-
-/-- **A rewriting whose data pass the scope's tests rewrites a pattern that passes them into
-one that does.** -/
-theorem _root_.Tamalean.Core.Refutation.Reduction.normalize_scope {p q : Sig.GTermPattern}
-    (hpq : (Reduction.normalize p q).dataPasses ShapeTest.scope = true)
-    (hp : p.passes ShapeTest.scope = true) : q.passes ShapeTest.scope = true := by
-  simpa [Reduction.dataPasses, hp] using hpq
 
 /-- **A context that passes the scope's tests passes the test of destructors.** -/
 theorem _root_.Tamalean.Core.Refutation.Checker.Passes.noDestructor {X : Ctx Sig}

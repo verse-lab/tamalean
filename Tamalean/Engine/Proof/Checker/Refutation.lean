@@ -337,15 +337,6 @@ inductive Reduction (Sig : GProtocolSignature) where
   (`SymbolVariants.Cover`).  Sound on every trace, for every carrier and every table it records
   with its law. -/
   | sortVariants (c : GTermCondition Sig.toGTermSignature)
-  /-- **Rewrite a term into its normal form**: the open patterns `p` and `q` are equal modulo
-  the theory (`openEq`), and every metavariable of `q` is one of `p`.  One case: the context
-  with every occurrence of `p` replaced by `q`, in every constraint but a normal-form condition,
-  which is about its pattern as written (`Checker.Constraint.replaceP`).  The search gives the
-  normal form of `p` for `q` (`Search.normalizationMove?`); the check asks only that the two are
-  equal.  Tamarin keeps every term of a constraint system in normal form, and has none to
-  rewrite (`hasNonNormalTerms`, `Theory/Constraint/Solver/Contradictions.hs`).  Sound on every
-  trace, for every carrier. -/
-  | normalize (p q : Sig.GTermPattern)
   /-- **One link of a chain, by positions**: the context's chain from the `KD` conclusion `k` of
   the node at `s` to the `KD` premise `l` of the node at `t` (`Constraint.chain`) ends there, an
   edge between the two, with the equations of their terms; or its first link goes into the `KD`

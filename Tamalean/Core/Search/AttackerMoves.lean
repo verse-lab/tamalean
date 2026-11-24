@@ -18,8 +18,8 @@ withhold the move, and names what withholds it.
 
 **The search's tiers.**  `acceptedMoves` keeps the moves of `rankedMoves` whose data apply no
 destructor and have every application at its symbol's arity (`Reduction.dataChecked`), and every
-generator proposes only such moves (the saturation and the rewriting of a term test them, the
-others supply no data of their own): so the two are one list
+generator proposes only such moves (the saturation tests them, the others supply no data of
+their own): so the two are one list
 (`acceptedMoves_eq_rankedMoves`).  `rankedMoves` returns the first tier that offers a move, each
 tier before the chases offering one alone; so where it offers none, no tier offers one
 (`tiers_eq_nil`), and a move that a tier proposes and the search accepts
@@ -72,13 +72,13 @@ variable {Sig : GProtocolSignature}
 namespace AttackerMoves
 
 open FormulaMoves (dck_of_mem_filterMap mem_of_mem_dedupFirstAux dck_of_substitutionMove?
-  dck_of_normalizationMove? dck_of_groupSolveMove? dck_of_mem_collisionMoves
+  dck_of_groupSolveMove? dck_of_mem_collisionMoves
   dck_of_mem_eagerMoves dck_of_mem_equationMoves dck_of_saturationStep? searchAccept
   searchAccept_fst progresses_case progresses_filter)
 
 /-- Splits a hypothesis `h : (match … with …) = some r` down to its cases, and closes each:
-`none = some r` is absurd, and `some r' = some r` names a reduction other than an instance and a
-rewriting, which supplies no data. -/
+`none = some r` is absurd, and `some r' = some r` names a reduction other than an instance, which
+supplies no data. -/
 macro "dco_cases " h:ident : tactic =>
   `(tactic| (repeat' (first
     | (cases $h:ident; done)
@@ -673,10 +673,6 @@ theorem dck_of_mem_rankedMoves {registry : GRuleRegistry Sig}
   split at h
   · rename_i m' hm'
     rw [List.mem_singleton.mp h]
-    exact dck_of_normalizationMove? hm'
-  split at h
-  · rename_i m' hm'
-    rw [List.mem_singleton.mp h]
     exact dck_of_groupSolveMove? hm'
   dsimp only at h
   split at h
@@ -822,8 +818,6 @@ theorem tiers_eq_nil {registry : GRuleRegistry Sig}
       deferredMoves registry D ctx memo next
         (searchAccept registry D next ctx) = [] := by
   unfold rankedMoves at h
-  split at h
-  · cases h
   split at h
   · cases h
   split at h

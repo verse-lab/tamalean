@@ -20,20 +20,21 @@ of the context (`Piece`): a part of a formula, equations, time atoms, a step of 
 premises exploited, an edge, a chain, a case of a graph source, and a few more.  Each piece is
 its construction data, the arguments of the function the checker builds it with (`Piece.denote`),
 and what the checker read them off (`Piece.Fits`): the formula of the context it is a part of, the
-premise or action a rule's pattern was unified with, the chain it continues.  The two reductions
-that rewrite the whole context are an exception (`Rewritten`), and the three reductions of an
-equational theory that drop a constraint and put in front what implies it are the other
-(`Replaced`).
+premise or action a rule's pattern was unified with, the chain it continues.  The reduction that
+rewrites the whole context, the substitution of a definition, is an exception (`Rewritten`), and
+the three reductions of an equational theory that drop a constraint and put in front what implies
+it are the other (`Replaced`).
 
 So an invariant is kept by every reduction once it is kept by every piece (`Piece.Keeps`), by
-the two rewrites (`LocalInv.Rewrites`) and by the replacements (`LocalInv.Replaces`):
+the substitution of a definition (`LocalInv.Rewrites`) and by the replacements (`LocalInv.Replaces`):
 `ReductionCase.holds`, and `Reached.holds` in `Replacements.lean`; `Decompositions.lean` has the
 lemma per reduction that each of its cases is so (the reduction's decomposition), and
 `Replacements.lean` those of the replacements.  A piece that writes no constraint of the kinds an invariant
 constrains keeps it for free (`Piece.keeps_of_framed`, the frame rule): the kinds are the
 categories (`Category`), and a piece writes the categories `Piece.cats` lists
 (`Piece.cats_spec`).  An invariant that reads only the graph of a context, its nodes' slots and
-rules, its edges and chains, is kept by both rewrites for free too (`LocalInv.Rewrites.of_shape`).
+rules, its edges and chains, is kept by the substitution for free too
+(`LocalInv.Rewrites.of_shape`).
 -/
 
 @[expose] public section
@@ -822,7 +823,7 @@ theorem Decomposed.holds {registry : GRuleRegistry Sig} [RegistryEvidence regist
   exact hk p (hfit p hp) h (fun e he => List.mem_append_right _ he)
     (fun e he => List.mem_append_left _ (List.mem_flatMap.mpr ⟨p, hp, he⟩)) d hdp
 
-/-! ## The rewrites of the whole context -/
+/-! ## The rewrite of the whole context -/
 
 /-- **A definition the checker substitutes**: `?x` does not occur in `t`, and the context records
 the equation of `?x` with `t`, in either orientation, and nothing is put in front; or the context
@@ -836,90 +837,39 @@ def SubstituteFits (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (x : TermMetaI
         (t, .metaVar x) ∈ ctxEqPairs registry.theory ctx) ∧
         X = [Constraint.eqTerm (.metaVar x) t])
 
-/-- **A rewriting the checker accepts at the context `ctx`**: every metavariable of `q` is one of
-`p`, and the two are equal modulo the theory (`openEq`); `q` passes the tests of the scope where
-`p` does, as `Reached` asks of a rewriting's data; and `p` is `q`, or fails the tests, or mentions
-no variable a formula of `ctx` binds (`ctxBinders`), as `Reached` asks too
-(`Reduction.fitsBinders`). -/
-def NormalizeFits (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (p q : Sig.GTermPattern) : Prop :=
-  (∀ m ∈ q.metas, m ∈ p.metas) ∧ openEq registry.theory p q = true ∧
-    (Reduction.normalize p q).dataPasses ShapeTest.scope = true ∧
-    (p = q ∨ p.passes ShapeTest.scope = false ∨ ∀ m ∈ p.metas, m ∉ ctxBinders ctx)
-
-/-- **A rewriting the checker accepts leaves the variables a formula of the context binds
-alone**: it rewrites nothing, or rewrites a pattern that fails the shape tests, or its source and
-its target mention none of them. -/
-theorem NormalizeFits.bound {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {p q : Sig.GTermPattern}
-    (hf : NormalizeFits registry ctx p q) {φ : NNFFormula Sig} (hφ : Constraint.formula φ ∈ ctx) :
-    p = q ∨ p.passes ShapeTest.scope = false ∨
-      ∀ x ∈ formulaBinders φ, x ∉ p.metas ∧ x ∉ q.metas := by
-  rcases hf.2.2.2 with h | h | h
-  · exact .inl h
-  · exact .inr (.inl h)
-  · refine .inr (.inr fun x hx => ?_)
-    have hxc : x ∈ ctxBinders ctx := List.mem_flatMap.mpr ⟨_, hφ, hx⟩
-    exact ⟨fun hp => h x hp hxc, fun hq => h x (hf.1 x hq) hxc⟩
-
-/-- **A rewriting the checker accepts of a pattern that passes the shape tests mentions each
-variable a formula of the context binds in its source exactly where in its target.** -/
-theorem NormalizeFits.metas_agree {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
-    {p q : Sig.GTermPattern} (hf : NormalizeFits registry ctx p q)
-    (hp : p.passes ShapeTest.scope = true) {φ : NNFFormula Sig}
-    (hφ : Constraint.formula φ ∈ ctx) :
-    ∀ x, x ∈ ([] : List TermMetaId) ∨ x ∈ formulaBinders φ → (x ∈ p.metas ↔ x ∈ q.metas) := by
-  intro x hx
-  rcases hf.bound hφ with rfl | hp' | hb
-  · exact Iff.rfl
-  · rw [hp] at hp'
-    cases hp'
-  · have := hb x (by simpa using hx)
-    exact iff_of_false this.1 this.2
-
 /-- **A case that rewrites the whole context `ctx`**: a definition of the context substituted
 into every constraint (`Constraint.substitute`), with the definition in front where the context
-has it only below symbols; or a term rewritten into one of its value (`Constraint.replaceP`). -/
+has it only below symbols. -/
 inductive Rewritten (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Ctx Sig → Prop
   | substitute {x : TermMetaId} {t : Sig.GTermPattern} {X : Ctx Sig} :
       SubstituteFits registry ctx x t X →
       Rewritten registry ctx (X ++ ctx.map (Constraint.substitute registry.theory x t))
-  | normalize {p q : Sig.GTermPattern} :
-      NormalizeFits registry ctx p q →
-        Rewritten registry ctx (ctx.map (Constraint.replaceP p q))
 
-/-- **The obligations of an invariant for the two rewrites of the whole context.** -/
+/-- **The obligations of an invariant for the rewrite of the whole context.** -/
 structure LocalInv.Rewrites (registry : GRuleRegistry Sig) (I : LocalInv Sig) : Prop where
   /-- A definition substituted, with the definition in front or not. -/
   substitute : ∀ {ctx : Ctx Sig} {x : TermMetaId} {t : Sig.GTermPattern} {X : Ctx Sig},
     SubstituteFits registry ctx x t X → I.Holds ctx →
       I.Holds (X ++ ctx.map (Constraint.substitute registry.theory x t))
-  /-- A term rewritten. -/
-  normalize : ∀ {ctx : Ctx Sig} {p q : Sig.GTermPattern}, NormalizeFits registry ctx p q →
-    I.Holds ctx → I.Holds (ctx.map (Constraint.replaceP p q))
 
 theorem Rewritten.holds {registry : GRuleRegistry Sig} {I : LocalInv Sig}
     (hr : I.Rewrites registry) {ctx C : Ctx Sig} (h : Rewritten registry ctx C)
     (hI : I.Holds ctx) : I.Holds C := by
   cases h with
   | substitute hf => exact hr.substitute hf hI
-  | normalize hf => exact hr.normalize hf hI
 
-/-- **The obligations of `J` for the two rewrites, in a context that `I` holds of too**: for an
-invariant that a rewrite keeps only where another holds, as a rewriting keeps a value only in a
-context that passes the shape tests.  `I` and `J` then run as one conjunction
+/-- **The obligations of `J` for the rewrite, in a context that `I` holds of too**: for an
+invariant that the rewrite keeps only where another holds.  `I` and `J` then run as one conjunction
 (`LocalInv.Rewrites.andWhere`). -/
 structure LocalInv.RewritesWhere (registry : GRuleRegistry Sig) (J I : LocalInv Sig) : Prop where
   /-- A definition substituted, with the definition in front or not. -/
   substitute : ∀ {ctx : Ctx Sig} {x : TermMetaId} {t : Sig.GTermPattern} {X : Ctx Sig},
     SubstituteFits registry ctx x t X → I.Holds ctx → J.Holds ctx →
       J.Holds (X ++ ctx.map (Constraint.substitute registry.theory x t))
-  /-- A term rewritten. -/
-  normalize : ∀ {ctx : Ctx Sig} {p q : Sig.GTermPattern}, NormalizeFits registry ctx p q →
-    I.Holds ctx → J.Holds ctx → J.Holds (ctx.map (Constraint.replaceP p q))
 
 theorem LocalInv.Rewrites.rewritesWhere {registry : GRuleRegistry Sig} {I J : LocalInv Sig}
     (hJ : J.Rewrites registry) : J.RewritesWhere registry I where
   substitute hf _ h := hJ.substitute hf h
-  normalize hf _ h := hJ.normalize hf h
 
 theorem LocalInv.RewritesWhere.and {registry : GRuleRegistry Sig} {I J K : LocalInv Sig}
     (hJ : J.RewritesWhere registry I) (hK : K.RewritesWhere registry I) :
@@ -927,24 +877,19 @@ theorem LocalInv.RewritesWhere.and {registry : GRuleRegistry Sig} {I J K : Local
   substitute hf hI h := LocalInv.holds_and.mpr
     ⟨hJ.substitute hf hI (LocalInv.holds_and.mp h).1,
       hK.substitute hf hI (LocalInv.holds_and.mp h).2⟩
-  normalize hf hI h := LocalInv.holds_and.mpr
-    ⟨hJ.normalize hf hI (LocalInv.holds_and.mp h).1, hK.normalize hf hI (LocalInv.holds_and.mp h).2⟩
 
-/-- **An invariant and one that the rewrites keep where it holds are kept as one conjunction.** -/
+/-- **An invariant and one that the rewrite keeps where it holds are kept as one conjunction.** -/
 theorem LocalInv.Rewrites.andWhere {registry : GRuleRegistry Sig} {I J : LocalInv Sig}
     (hI : I.Rewrites registry) (hJ : J.RewritesWhere registry I) : (I.and J).Rewrites registry where
   substitute hf h := LocalInv.holds_and.mpr
     ⟨hI.substitute hf (LocalInv.holds_and.mp h).1,
       hJ.substitute hf (LocalInv.holds_and.mp h).1 (LocalInv.holds_and.mp h).2⟩
-  normalize hf h := LocalInv.holds_and.mpr
-    ⟨hI.normalize hf (LocalInv.holds_and.mp h).1,
-      hJ.normalize hf (LocalInv.holds_and.mp h).1 (LocalInv.holds_and.mp h).2⟩
 
-/-! ### The frame rule for the rewrites -/
+/-! ### The frame rule for the rewrite -/
 
 /-- **A map of constraints that keeps the graph**: it keeps every edge and chain and makes no
 other constraint one, and it keeps the slot and the rule of every node and makes no other
-constraint a node.  Both rewrites are such maps (`shapeKept_substitute`, `shapeKept_replaceP`). -/
+constraint a node.  The substitution is such a map (`shapeKept_substitute`). -/
 structure ShapeKept (f : Constraint Sig → Constraint Sig) : Prop where
   edge : ∀ c s k t l, f c = .edge s k t l ↔ c = .edge s k t l
   chain : ∀ c s k t l, f c = .chain s k t l ↔ c = .chain s k t l
@@ -971,15 +916,6 @@ theorem _root_.Tamalean.Core.Refutation.Checker.Constraint.substitute_eq_chain {
   · split at h <;> cases h
   · split at h <;> cases h
 
-/-- Rewriting a term makes no other constraint a chain. -/
-theorem _root_.Tamalean.Core.Refutation.Checker.Constraint.replaceP_eq_chain
-    {p q : Sig.GTermPattern} {c : Constraint Sig} {s : TimeMetaId} {k : Nat} {u : TimeMetaId}
-    {l : Nat} (h : c.replaceP p q = .chain s k u l) : c = .chain s k u l := by
-  cases c with
-  | termCondition c => cases c <;> simp [Constraint.replaceP] at h
-  | chain s' k' u' l' => simpa [Constraint.replaceP] using h
-  | _ => simp [Constraint.replaceP] at h
-
 /-- Substituting a definition makes no other constraint an edge. -/
 theorem _root_.Tamalean.Core.Refutation.Checker.Constraint.substitute_eq_edge {T : GTheory Sig}
     {x : TermMetaId} {t : Sig.GTermPattern} {c : Constraint Sig} {s : TimeMetaId} {k : Nat}
@@ -988,15 +924,6 @@ theorem _root_.Tamalean.Core.Refutation.Checker.Constraint.substitute_eq_edge {T
   · exact h ▸ rfl
   · split at h <;> cases h
   · split at h <;> cases h
-
-/-- Rewriting a term makes no other constraint an edge. -/
-theorem _root_.Tamalean.Core.Refutation.Checker.Constraint.replaceP_eq_edge
-    {p q : Sig.GTermPattern} {c : Constraint Sig} {s : TimeMetaId} {k : Nat} {u : TimeMetaId}
-    {l : Nat} (h : c.replaceP p q = .edge s k u l) : c = .edge s k u l := by
-  cases c with
-  | termCondition c => cases c <;> simp [Constraint.replaceP] at h
-  | edge s' k' u' l' => simpa [Constraint.replaceP] using h
-  | _ => simp [Constraint.replaceP] at h
 
 /-- Substituting a definition makes a node of a node, at its slot, with its instance substituted,
 and no other constraint one. -/
@@ -1009,19 +936,6 @@ theorem _root_.Tamalean.Core.Refutation.Checker.Constraint.substitute_eq_node {T
   · split at h <;> cases h
   · split at h <;> cases h
 
-/-- Rewriting a term makes a node of a node, at its slot, with its instance rewritten, and no
-other constraint one. -/
-theorem _root_.Tamalean.Core.Refutation.Checker.Constraint.replaceP_eq_node
-    {p q : Sig.GTermPattern} {c : Constraint Sig} {s : TimeMetaId} {n' : Node Sig}
-    (h : c.replaceP p q = .node s n') : ∃ n, c = .node s n ∧ n' = n.replaceP p q := by
-  cases c with
-  | termCondition c => cases c <;> simp [Constraint.replaceP] at h
-  | node s₀ n₀ =>
-      simp only [Constraint.replaceP, Constraint.node.injEq] at h
-      obtain ⟨rfl, rfl⟩ := h
-      exact ⟨_, rfl, rfl⟩
-  | _ => simp [Constraint.replaceP] at h
-
 theorem shapeKept_substitute (T : GTheory Sig) (x : TermMetaId) (t : Sig.GTermPattern) :
     ShapeKept (Constraint.substitute T x t) where
   edge _ _ _ _ _ := ⟨Constraint.substitute_eq_edge, by rintro rfl; rfl⟩
@@ -1031,16 +945,8 @@ theorem shapeKept_substitute (T : GTheory Sig) (x : TermMetaId) (t : Sig.GTermPa
     obtain ⟨n, rfl, rfl⟩ := Constraint.substitute_eq_node h
     exact ⟨n, rfl, rfl⟩
 
-theorem shapeKept_replaceP (p q : Sig.GTermPattern) : ShapeKept (Constraint.replaceP p q) where
-  edge _ _ _ _ _ := ⟨Constraint.replaceP_eq_edge, by rintro rfl; rfl⟩
-  chain _ _ _ _ _ := ⟨Constraint.replaceP_eq_chain, by rintro rfl; rfl⟩
-  node _ _ := ⟨_, rfl, rfl⟩
-  node_of _ _ _ h := by
-    obtain ⟨n, rfl, rfl⟩ := Constraint.replaceP_eq_node h
-    exact ⟨n, rfl, rfl⟩
-
-/-- **The frame rule for the rewrites**: an invariant that reads only the graph and constrains no
-equation is kept by both rewrites. -/
+/-- **The frame rule for the rewrite**: an invariant that reads only the graph and constrains no
+equation is kept by the substitution. -/
 theorem LocalInv.Rewrites.of_shape {registry : GRuleRegistry Sig} {I : LocalInv Sig}
     (hI : I.KeptByShape) (heq : I.cats .equation = false) : I.Rewrites registry where
   substitute {ctx x t X} hf h := by
@@ -1049,7 +955,6 @@ theorem LocalInv.Rewrites.of_shape {registry : GRuleRegistry Sig} {I : LocalInv 
     · cases hd
     · rw [List.mem_singleton.mp hd]
       exact heq
-  normalize _ h := I.holds_map hI (shapeKept_replaceP _ _) h
 
 /-! ## Invariants of formulas -/
 
@@ -1113,18 +1018,14 @@ theorem LocalInv.ofFormulas_keeps (registry : GRuleRegistry Sig) [RegistryEviden
     | _ => simp [GraphSource.renameAt, Constraint.rename] at hχ
   all_goals exact Piece.keeps_of_framed registry sources rfl
 
-/-- **Both rewrites keep an invariant of formulas, where `I` holds**, whose test passes through a
-capture-free substitution, and through the rewriting of a formula of a context `I` holds of: the
-substitution of a definition substitutes into a formula only where it is capture-free
-(`Checker.substFormula`), and adds an equation. -/
+/-- **The substitution keeps an invariant of formulas, where `I` holds**, whose test passes
+through a capture-free substitution: the substitution of a definition substitutes into a formula
+only where it is capture-free (`Checker.substFormula`), and adds an equation. -/
 theorem LocalInv.ofFormulas_rewritesWhere (registry : GRuleRegistry Sig) {I : LocalInv Sig}
     {ok : NNFFormula Sig → Bool} {hatom : ∀ b a, ok (.atom b a) = true}
     (hsubst : ∀ {φ : NNFFormula Sig} {σ : TermMetaId → Sig.GTermPattern}
       {ρ : TimeMetaId → TimeMetaId}, φ.captureFree σ ρ = true → ok φ = true →
-        ok (φ.subst σ ρ) = true)
-    (hreplace : ∀ {ctx : Ctx Sig} {p q : Sig.GTermPattern} {φ : NNFFormula Sig},
-      NormalizeFits registry ctx p q → I.Holds ctx → Constraint.formula φ ∈ ctx → ok φ = true →
-        ok (replaceFormula p q φ) = true) :
+        ok (φ.subst σ ρ) = true) :
     (LocalInv.ofFormulas ok hatom).RewritesWhere registry I where
   substitute {ctx x t X} hf _ h := by
     refine LocalInv.holds_append _ (fun c hc χ hχ => ?_) fun d hd χ hχ => ?_
@@ -1149,15 +1050,6 @@ theorem LocalInv.ofFormulas_rewritesWhere (registry : GRuleRegistry Sig) {I : Lo
       · rw [List.mem_singleton.mp hd] at hχ
         cases hχ
         exact hatom _ _
-  normalize hf hI h c hc χ hχ := by
-    obtain ⟨c₀, hc₀, rfl⟩ := List.mem_map.mp hc
-    cases c₀ with
-    | formula φ =>
-        simp only [Constraint.replaceP, Constraint.formula.injEq] at hχ
-        subst hχ
-        exact hreplace hf hI hc₀ (h _ hc₀ φ rfl)
-    | termCondition c => cases c <;> simp [Constraint.replaceP] at hχ
-    | _ => simp [Constraint.replaceP] at hχ
 
 /-! ## The replacements
 
@@ -1269,7 +1161,7 @@ def ReductionCase (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     Prop :=
   Decomposed registry sources next ctx c ∨ Rewritten registry ctx c.2 ∨ Replaced registry ctx c.2
 
-/-- **A case of a reduction keeps every invariant that its pieces, the rewrites and the
+/-- **A case of a reduction keeps every invariant that its pieces, the substitution and the
 replacements keep.** -/
 theorem ReductionCase.holds {registry : GRuleRegistry Sig} [RegistryEvidence registry]
     {sources : List (GraphSource Sig)} {I : LocalInv Sig}
@@ -1312,8 +1204,6 @@ theorem LocalInv.Rewrites.onlyIf {registry : GRuleRegistry Sig} {I : LocalInv Si
     (h : p → I.Rewrites registry) : (I.onlyIf p).Rewrites registry where
   substitute hf hI := LocalInv.holds_onlyIf.mpr fun hp =>
     (h hp).substitute hf (LocalInv.holds_onlyIf.mp hI hp)
-  normalize hf hI := LocalInv.holds_onlyIf.mpr fun hp =>
-    (h hp).normalize hf (LocalInv.holds_onlyIf.mp hI hp)
 
 /-! ## The reductions without a case in the scope -/
 

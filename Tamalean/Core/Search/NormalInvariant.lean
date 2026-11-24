@@ -4,14 +4,13 @@ public import Tamalean.Core.Search.CaseSupply
 public import Tamalean.Engine.Search.Reachable
 public import Tamalean.Core.Normalized.ConstraintNormalSound
 import Tamalean.Core.Proof.Checker.SubstituteSound
-import Tamalean.Core.Proof.Checker.NormalizeSound
 
 /-!
 # Every context the checker reaches is in normal form
 
 The checker writes every constraint in normal form: what a reduction adds (`Supply.case`), what a
-substitution or a rewriting changes (`Constraint.substituteNormal`, `Constraint.replaceNormal`),
-and the goal's context the search starts from.  A normal form is its own normal form
+substitution changes (`Constraint.substituteNormal`), and the goal's context the search starts
+from.  A normal form is its own normal form
 (`Constraint.toNormal_idem`), so a context in normal form (`Ctx.Normal`: each constraint is its own
 normal form) has every case of every reduction in normal form (`checkReductionFromG_normal`), and
 every context the checker reaches from one in normal form is in normal form (`Reached.normal`).
@@ -36,7 +35,7 @@ normal form (`Ctx.normal_of_structural`): the statement says nothing there.
 
 One lemma per kind of case, as `CaseSupply.lean` has them for the supply: a case that puts
 constraints in front of its context (`CasesOf.normal`), one that drops some constraints first
-(`dropCase_normal`), a substitution (`substitute_normal`) and a rewriting (`normalize_normal`).
+(`dropCase_normal`), and a substitution (`substitute_normal`).
 -/
 
 public section
@@ -86,17 +85,6 @@ theorem Constraint.substituteNormal_normal {T : GTheory Sig} {c : Constraint Sig
     · exact Constraint.toNormal_of_structural ‹_› _
     · exact Constraint.toNormal_idem T _
 
-/-- **A constraint in normal form with `p` replaced, as the checker writes it, is in normal
-form.** -/
-theorem Constraint.replaceNormal_normal {T : GTheory Sig} {c : Constraint Sig}
-    (hc : c.toNormal T = c) (p q : Sig.GTermPattern) :
-    (c.replaceNormal T p q).toNormal T = c.replaceNormal T p q := by
-  unfold Constraint.replaceNormal
-  dsimp only
-  split
-  · exact hc
-  · exact Constraint.toNormal_idem T _
-
 section Checkers
 
 variable (registry : GRuleRegistry Sig) {next : Supply} {ctx : Ctx Sig}
@@ -120,17 +108,6 @@ theorem substitute_normal {x : TermMetaId} {t : Sig.GTermPattern} {pos : Nat}
   · intro c hc
     rw [List.mem_singleton.mp hc]
     exact hmap.case next _
-
-/-- **`normalize`**: the context with every constraint rewritten, as the checker writes it. -/
-theorem normalize_normal {p q : Sig.GTermPattern} (hctx : Ctx.Normal registry.theory ctx)
-    (h : checkNormalizeReduction registry next ctx p q = some cases) :
-    CasesNormal registry.theory cases := by
-  obtain ⟨rfl, -, -⟩ := checkNormalizeReduction_cases h
-  intro c hc
-  rw [List.mem_singleton.mp hc]
-  intro d hd
-  obtain ⟨e, he, rfl⟩ := List.mem_map.mp hd
-  exact Constraint.replaceNormal_normal (hctx e he) p q
 
 /-- **`solveFor`**: the context without the equation, the definition in front. -/
 theorem solveFor_normal {l r : Sig.GTermPattern} {x : TermMetaId} {t : Sig.GTermPattern}
@@ -202,7 +179,6 @@ theorem checkReductionFrom_normal (registry : GRuleRegistry Sig) [RegistryEviden
   | nameTerm c => exact nameTerm_normal registry hctx h
   | defVariants x t => exact defVariants_normal registry hctx h
   | sortVariants c => exact sortVariants_normal registry hctx h
-  | normalize p q => exact normalize_normal registry hctx h
   | kuImplicit _ _ | kuUnique _ _ _ | kdUnique _ _ _ | kdBeforeKu _ _ _
   | constructionNormal _ => cases h
   | freshUnique n => exact (freshUnique_cases registry h).normal hctx
@@ -300,6 +276,6 @@ theorem Reached.normal {registry : GRuleRegistry Sig} [RegistryEvidence registry
     (h : Reached registry D ctx₀ ctx) : Ctx.Normal registry.theory ctx := by
   induction h with
   | seed => exact h₀
-  | step _ _ _ _ hcs hc ih => exact checkReductionFromG_normal registry D ih hcs _ hc
+  | step _ _ _ hcs hc ih => exact checkReductionFromG_normal registry D ih hcs _ hc
 
 end Tamalean.Core.Refutation.Search
