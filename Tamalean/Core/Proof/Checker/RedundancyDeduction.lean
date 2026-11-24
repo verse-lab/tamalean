@@ -1028,6 +1028,8 @@ theorem walkOk_succ {registry : GRuleRegistry Sig} {inT : Sig.FunSym → Bool}
   · cases h
 
 /-- **What the criterion needs of a rule that reads `KD`**: it is `coerce`, the equality check,
+a destruction that concludes its own `KD` premise (which the criterion's elimination keeps where
+the run has the premise as `KD`, and skips where it has it as `KU`: the conclusion is then known),
 a deconstruction rule of a theory symbol, or a destruction whose walk is closed. -/
 def readerOkB (registry : GRuleRegistry Sig) (inT : Sig.FunSym → Bool)
     (lr : GLawfulProtocolRule Sig) : Bool :=
@@ -1035,7 +1037,8 @@ def readerOkB (registry : GRuleRegistry Sig) (inT : Sig.FunSym → Bool)
     decide (lr = AttackerRules.iequality Sig) ||
     match destruction? lr.rule with
     | some (c, keys, ρ) =>
-        (theoryDeconstruction? inT lr.rule).isSome || walkOk registry inT ρ walkFuel c keys
+        decide (c = ρ) || (theoryDeconstruction? inT lr.rule).isSome ||
+          walkOk registry inT ρ walkFuel c keys
     | none => false
 
 /-- **A theory's tests on the patterns of a context**, which the forbidden patterns of its
@@ -1151,13 +1154,14 @@ theorem single_spec {g : Sig.FunSym} (hg : g ∈ hr.deduction.single) :
     hr.deduction.inT g = true ∧ 0 < Sig.funArity g := by
   simpa using List.all_eq_true.mp hr.single g hg
 
-/-- **A rule that reads `KD`** is `coerce`, the equality check, a deconstruction rule of a
-theory symbol, or a destruction whose walk is closed. -/
+/-- **A rule that reads `KD`** is `coerce`, the equality check, a destruction that concludes its
+own `KD` premise, a deconstruction rule of a theory symbol, or a destruction whose walk is
+closed. -/
 theorem reader {lr : GLawfulProtocolRule Sig} (hmem : lr ∈ registry.rules)
     (hrd : readsKD lr.rule = true) :
     lr = AttackerRules.coerce Sig ∨ lr = AttackerRules.iequality Sig ∨
       ∃ c keys ρ, destruction? lr.rule = some (c, keys, ρ) ∧
-        ((theoryDeconstruction? hr.deduction.inT lr.rule).isSome = true ∨
+        (c = ρ ∨ (theoryDeconstruction? hr.deduction.inT lr.rule).isSome = true ∨
           walkOk registry hr.deduction.inT ρ walkFuel c keys = true) := by
   have h := List.all_eq_true.mp hr.readers lr hmem
   simp only [readerOkB, Bool.or_eq_true, Bool.not_eq_true', decide_eq_true_eq] at h
@@ -1168,7 +1172,7 @@ theorem reader {lr : GLawfulProtocolRule Sig} (hmem : lr ∈ registry.rules)
   · refine .inr (.inr ?_)
     split at h
     · rename_i c keys ρ hd
-      exact ⟨c, keys, ρ, hd, by simpa using h⟩
+      exact ⟨c, keys, ρ, hd, by simpa [or_assoc] using h⟩
     · cases h
 
 /-- **The criterion implies normal construction's**: a normal application at a theory symbol

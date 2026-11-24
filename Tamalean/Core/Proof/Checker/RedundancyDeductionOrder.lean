@@ -1326,7 +1326,10 @@ theorem answer_spec {fresh : Bool} (hF : fresh = true → FreshFacts registry hr
             · rw [hie] at hd; simp [destruction?, AttackerRules.iequality] at hd
             · rw [hd] at hd'
               obtain ⟨rfl, rfl, rfl⟩ : c = c' ∧ keys = keys' ∧ ρ = ρ' := by simpa using hd'
-              rcases hwalk with hdec | hwalk
+              rcases hwalk with rfl | hdec | hwalk
+              · -- it concludes its own premise, which the run has as `KU`: the conclusion would be
+                -- known
+                exact absurd (.inl hKU) (hkdNew _ hconcMem)
               · rw [htd] at hdec; cases hdec
               · obtain ⟨hnone, hsome⟩ := NormalDeduction.rebaseOnto_spec_with hr hacc hk.deduction
                   (fun u => GFact.KU u ∈ t.persistent) (fun _ h => h) walkFuel c keys hwalk hKU

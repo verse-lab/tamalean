@@ -179,6 +179,45 @@ term no step of `acc` concluded `KU` of. -/
     if kuConcludedIn acc (registry.theory.normTerm (p.eval st.valuation)) then none
     else some (coerceStep registry (registry.theory.normTerm (p.eval st.valuation)))
 
+/-- **A pattern is at least as large as each pattern that occurs in it.** -/
+theorem GTermPattern.sizeOf_le_of_occursIn {TSig : GTermSignature} {sub : GTermPattern TSig} :
+    ∀ p : GTermPattern TSig, sub.occursIn p = true → sizeOf sub ≤ sizeOf p := by
+  intro p
+  induction p using GTermPattern.inductionOn with
+  | metaVar i =>
+      intro h
+      obtain rfl : sub = .metaVar i := by simpa [GTermPattern.occursIn] using h
+      exact Nat.le_refl _
+  | fresh n =>
+      intro h
+      obtain rfl : sub = .fresh n := by simpa [GTermPattern.occursIn] using h
+      exact Nat.le_refl _
+  | const c =>
+      intro h
+      obtain rfl : sub = .const c := by simpa [GTermPattern.occursIn] using h
+      exact Nat.le_refl _
+  | func f args ih =>
+      intro h
+      rw [GTermPattern.occursIn, Bool.or_eq_true, decide_eq_true_eq] at h
+      rcases h with rfl | h
+      · exact Nat.le_refl _
+      · suffices hl : ∀ ps : List (GTermPattern TSig), (∀ q ∈ ps, q ∈ args) →
+            GTermPattern.occursInList sub ps = true → sizeOf sub ≤ sizeOf (GTermPattern.func f args) from
+          hl args (fun _ h => h) h
+        intro ps
+        induction ps with
+        | nil => intro _ h; simp [GTermPattern.occursInList] at h
+        | cons q ps ihps =>
+            intro hsub h
+            rw [GTermPattern.occursInList, Bool.or_eq_true] at h
+            rcases h with h | h
+            · have hq := hsub q (by simp)
+              have h1 := ih q hq h
+              have h2 := List.sizeOf_lt_of_mem hq
+              rw [GTermPattern.func.sizeOf_spec]
+              omega
+            · exact ihps (fun r hr => hsub r (by simp [hr])) h
+
 /-- **The rule a destruction is moved onto**, when the new run has its carrier only as `KU`:
 the walk down the carrier (`walkOk`), from the `KD` premise `p` with the `KU` premises `keys`,
 for the conclusion `KD ρ` at the valuation `v`.  The rule that covers the destruction one level
@@ -206,6 +245,28 @@ a `KU` premise one level down. -/
               | none => none
           | none => none
       | _ => none
+
+/-- **The walk from a destruction's conclusion to itself returns no rule**: the conclusion occurs
+in none of its own arguments. -/
+theorem rebaseOnto_self (acc : GDetailedTrace Sig) (v : Sig.TermValuation)
+    (ρ : Sig.GTermPattern) : ∀ (n : Nat) (keys : List Sig.GTermPattern),
+      rebaseOnto registry acc v ρ n ρ keys = none
+  | 0, _ => rfl
+  | n + 1, keys => by
+      cases ρ with
+      | func f cs =>
+          have hnone : cs.findIdx? ((GTermPattern.func f cs).occursIn ·) = none := by
+            rw [List.findIdx?_eq_none_iff]
+            intro c hc
+            cases hocc : (GTermPattern.func f cs).occursIn c with
+            | false => rfl
+            | true =>
+                have h1 := GTermPattern.sizeOf_le_of_occursIn c hocc
+                have h2 := List.sizeOf_lt_of_mem hc
+                rw [GTermPattern.func.sizeOf_spec] at h1
+                omega
+          simp only [rebaseOnto, hnone]
+      | metaVar _ | fresh _ | const _ => rfl
 
 variable {registry}
 
@@ -585,7 +646,10 @@ theorem answer_spec (hacc : GSteps registry initialState acc t)
             · rw [hie] at hd; simp [destruction?, AttackerRules.iequality] at hd
             · rw [hd] at hd'
               obtain ⟨rfl, rfl, rfl⟩ : c = c' ∧ keys = keys' ∧ ρ = ρ' := by simpa using hd'
-              rcases hwalk with hdec | hwalk
+              rcases hwalk with rfl | hdec | hwalk
+              · -- it concludes its own premise, which the run has as `KU`: the conclusion is known
+                rw [rebaseOnto_self]
+                exact skip hlab fun f hf => ⟨_, .inr (hconc f hf), .inl hku⟩
               · obtain ⟨⟨g, i⟩, hgi⟩ := Option.isSome_iff_exists.mp hdec
                 obtain ⟨hg, hi, hrule⟩ := theoryDeconstruction?_eq_some hgi
                 exact absurd hrule (hout.2 g i hg hi)
