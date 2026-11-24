@@ -747,8 +747,9 @@ there yet:
   verify equation), about 5 s of kernel each; LAK06, 2 entries and 6 cases,
   0.5 s. Over Diffie–Hellman with ground equations (`dh.spthy`), the model
   without them reads the possibility analysis of §3 and then its whole table
-  refined by its sources lemma `types` (`source_table … with [types]` without
-  `goals`, `PossibilityLaw.typesTable`), whose entries have Tamarin's refined
+  refined by its sources lemma `types` (`source_table … with_nonredundant
+  [typesProved]` without `goals`, `PossibilityLaw.typesTable`, with `types`
+  proved by `certify by_induction`), whose entries have Tamarin's refined
   cases (three for a signature, `c_sign`, `Alice_recvAndSend`,
   `Bob_recvAndSend`; two for `pk`; one for `verify`; three for `format`; two
   for a fresh name, `Corrupt_Ltk` and `fresh`; nine for `exp`, where Tamarin
@@ -842,8 +843,11 @@ What each model still needs, besides goals in normal form (above):
   `DHReceivedKey.lean`: entries for the other goals, under normal deduction (the
   frontend registers the table over every goal, and the model file refines
   the whole table by `types`), the refined table registered from the `.spthy`
-  file's `[sources]`, `types` proved by induction rather than by hand, and the
-  table read before the generic `KU` source;
+  file's `[sources]`, and the table read before the generic `KU` source;
+  `types` is proved by `certify by_induction` over the traces the criteria
+  keep, with the raw table (a plan of 78 nodes; 290 with the rules alone), and
+  that proof seeds the refined table; its statement over every trace, which
+  mentions `KU`, stays the hand proof (`Types.lean`);
 - [ ] **xor, LAK06** (`Examples/Xor`: the `ExposureLaw` table, `Secrecy.lean`,
   `Lemmas.lean`; `Test/Reuse/LemmasXor.lean`, `Test/Attacker/XorGap.lean`,
   `Test/Search/DeadEndsXor.lean`): for its criteria the frontend registers
