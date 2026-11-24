@@ -653,13 +653,30 @@ example : tamarinProperty All n #i #j. Act(n) @ #i & Act(n) @ #j ==> not (#i = #
 end Tamalean.Test.Search.LeafMoves.Quiet
 
 /-! `Tamalean/Test/Search/DeadEnds.lean` and `DeadEndsXor.lean`: two models over xor, outside
-the fragment the check is designed for.  The frontend computes no source table for them, and each
-states its own: the pair gap's is named in a `using` clause, LAK06's are graph sources it
-registers. -/
+the fragment the check is designed for.  The frontend registers each one's source table under its
+criteria; the sweeps here read the pair gap without it (its own source is named in a `using`
+clause), and LAK06 with its table's entry of a fresh name alone, as before the tables were
+registered: with the entry of `KU(h(?0))` too, the failing search on LAK06 reaches the heartbeat
+limit (`DeadEndsXor.lean`). -/
 
 namespace Tamalean.Test.Search.SolvedCheck.Xor
 
 open Tamalean.Core Tamalean.Test.Attacker Tamalean.Examples.Xor
+
+local instance (priority := high) :
+    Refutation.Checker.DefaultGraphSourcesUnderCriteria XorPairGap.registry := ⟨[]⟩
+
+open Refutation.Checker LAK06 in
+local instance (priority := high) : DefaultGraphSourcesUnderCriteria registry :=
+  ⟨SourceEntry.graphSources [registry_sourceTable.entry1]⟩
+
+open Refutation.Checker LAK06 in
+local instance (priority := high) : CertifiedGraphSourcesOn registry
+    (HasRedundancyCriteria.criteria (registry := registry)).NonRedundant
+    (SourceEntry.graphSources [registry_sourceTable.entry1]) :=
+  ⟨SourceEntry.graphSourcesExtendOn registry _ fun e he => registry_sourceTable.checked e (by
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at he
+    subst he; simp [registry_sourceTable])⟩
 
 /-! The pair gap without its source: nothing solves the attacker's knowledge of the secret. -/
 

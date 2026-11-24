@@ -33,9 +33,9 @@ over the model without it.  What is checked here:
 * **the heads an application of `verify` may have, and its goal in normal form**: over a model
   that sends an application of `verify` that does not reduce, the table has no case by
   `ku_verify` at a signature or a key, and its goal at `verify` says that the application is
-  irreducible, which leaves the entry out of the model's table; with a table of the goals asked
-  for as the model's sources, `certify` splits a `KU` of `verify` on its variants before it uses
-  the entry.  Proved;
+  irreducible, which puts the entry outside the completeness statements' scope; the model is
+  outside the scope by its carrier, so its table keeps the entry, and `certify` splits a `KU` of
+  `verify` on its variants before it uses the entry.  Proved;
 * **a message accepted as its own check**: `Accepted(z, z)` leaves `z = verify(s, z, pk(k))`;
   its irreducible case is closed by the occurs check, which looks inside the application the
   case says is irreducible.  Proved;
@@ -46,7 +46,7 @@ over the model without it.  What is checked here:
   `true`.  Over the model with the equation, the search finds the attack in which the attacker
   injects a fresh name as the signature.  `certify` searches the model without the equation
   (`GroundBase`) only where that model's theory has equations of its own (`dh.spthy`), whose
-  model with them has no source table.
+  model with them has no source table over every trace.
 -/
 
 open Tamalean.Core Tamalean.Core.Refutation

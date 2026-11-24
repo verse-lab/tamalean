@@ -508,6 +508,13 @@ namespace Chains
 
 open DhHash
 
+/-! The search with the rules alone: the model's source table, which the frontend registers and
+the tactics read, has the entry of a fresh name, computed with the same criteria, whose patterns
+close these cases inside it; with it, the plan reads the entry and has five nodes. -/
+
+local instance (priority := high) :
+    Refutation.Checker.DefaultGraphSourcesUnderCriteria registry := ⟨[]⟩
+
 set_option tamalean.certifyStats true in
 /--
 info: certify: plan of 22 nodes, 15 leaves, all by a reflected closer: sortedClash ×3, forbidden pattern 2 ×2, forbidden pattern 1 ×3, sortConflict ×1, freshTwiceClash ×1, forbidden pattern 0 ×3, atomDistinctClash ×2, 0 eager splits, 0 merges, checked over non-redundant traces
@@ -516,7 +523,7 @@ info: certify: census: solveAction 3, solvePremise 2, chainStep 1, openExistsAct
 -/
 #guard_msgs in
 /-- **The secrecy of a name the attacker sees only under a hash**, in a model over
-Diffie–Hellman.  The attacker's `KU(~x)` has no source, so the search solves it by the rules:
+Diffie–Hellman.  Without the model's table, the search solves the attacker's `KU(~x)` by the rules:
 the constructions at `exp`, `mult` and `inv` conclude no fresh name (`kuOffLayer`), and the
 `coerce` reads a `KD` that a chain from the received `h(~x)` supplies.  The chain's first link
 is the end, which equates `h(~x)` with a fresh name, or a deconstruction: `d_exp_1`, `d_mult_0`

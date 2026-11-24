@@ -18,9 +18,12 @@ context the checker reaches it with, and closed in the plan above it by that the
 (`checkLeafPlanPiece_sound` and its forms).  The MinimalPSK plans below have some 20 to 70 nodes,
 so a bound of 8 cuts each into several pieces, nested ones among them, all read with the model's
 graph sources: over non-redundant traces (`certify`) and over every trace (`certify_all_traces`).
-The one-time pad of `Test/Spthy/XorPad.lean`, a model over xor, has no graph source at all, so its
-plans exercise the other two forms, over non-redundant traces and over every trace, in pieces of
-at most 3 nodes.  Each proof mentions the theorem of its form that closes a piece's leaf and at
+The one-time pad of `Test/Spthy/XorPad.lean`, a model over xor, has its source table under its
+criteria, which the frontend registers, and no graph source over every trace, so its plans
+exercise the form with graph sources over non-redundant traces and the form without them over
+every trace, in pieces of at most 3 nodes.  The form without graph sources over non-redundant
+traces is read by a model with criteria and no graph source, which no model the frontend builds
+is.  Each proof mentions the theorem of its form that closes a piece's leaf and at
 least one piece, and depends on Lean's axioms alone.
 -/
 
@@ -56,8 +59,8 @@ theorem first_message_payload :
   certify_all_traces
 
 set_option tamalean.kernelPieceNodes 3 in
-/-- A message is decrypted for one agent only, on a model with no graph source, over non-redundant
-traces, in pieces of at most 3 nodes. -/
+/-- A message is decrypted for one agent only, with the model's table, over non-redundant traces,
+in pieces of at most 3 nodes. -/
 theorem one_recipient : Tamalean.Test.Spthy.XorPad.Lemmas.one_recipient := by
   certify
 
@@ -79,14 +82,14 @@ private meta partial def proofConstants (thm : Lean.Name) : Lean.MetaM Lean.Name
     return acc
   go thm {}
 
--- Each proof has its pieces, closed by the theorems for a piece, all four forms: with graph
--- sources over non-redundant traces and over every trace, and without graph sources over
--- non-redundant traces and over every trace.
+-- Each proof has its pieces, closed by the theorems for a piece, in three forms: with graph
+-- sources over non-redundant traces and over every trace, and without graph sources over every
+-- trace.
 run_meta do
   for (thm, closer) in [(``nonce_secrecy, ``Refutation.Checker.checkLeafPlanPiece_sound_graph),
       (``injective_agreement_A, ``Refutation.Checker.checkLeafPlanPiece_sound_graph),
       (``first_message_payload, ``Refutation.Checker.checkLeafPlanPiece_sound_all_graph),
-      (``one_recipient, ``Refutation.Checker.checkLeafPlanPiece_sound),
+      (``one_recipient, ``Refutation.Checker.checkLeafPlanPiece_sound_graph),
       (``one_recipient_every_trace, ``Refutation.Checker.checkLeafPlanPiece_sound_all)] do
     let consts ← proofConstants thm
     unless consts.contains closer do
