@@ -1345,19 +1345,25 @@ def matchEqGuards (T : GTheory Sig) (acs : Thunk (List Sig.FunSym)) (modE : Bool
   matchEqGuardsFrom T acs modE defs n xs is capped (es.length + 1) es σ ρ
 
 /-- A disjunct the context already makes true (the dual of `refutedIn`, for the search only):
-an instance with one says nothing new. -/
+an instance with one says nothing new.  As `refutedIn` reads an atom whose complement the context
+holds, every atom the context holds is true, an ordering among them: in the step case of an
+induction, the hypothesis's instance at the counterexample's step has the disjunct `¬(#i < L)`,
+which the context holds once that case is split, as Tamarin's `last(#i)` is true there. -/
 def validIn (registry : GRuleRegistry Sig) (defs : List (TermMetaId × Sig.GTermPattern))
     (n : Nat) (ctx : Ctx Sig) : NNFFormula Sig → Bool
   | .tt => true
-  | .atom true (.tEq i j) => decide (i = j)
-  | .atom true (.mEq p q) =>
-      decide (p = q) || decide (resolveN defs n p = resolveN defs n q) ||
-        openEq registry.theory (resolveN defs n p) (resolveN defs n q)
-  | .atom true (.tLt i j) => before ctx i j
-  | .atom false (.tLt i j) => decide (i = j) || before ctx j i
-  | .atom b a => ctx.any fun c => match c with
-      | .formula (.atom b' a') => (b' == b) && atomEquiv registry.theory defs n a a'
-      | _ => false
+  | .atom b a =>
+      (match b, a with
+        | true, .tEq i j => decide (i = j)
+        | true, .mEq p q =>
+            decide (p = q) || decide (resolveN defs n p = resolveN defs n q) ||
+              openEq registry.theory (resolveN defs n p) (resolveN defs n q)
+        | true, .tLt i j => before ctx i j
+        | false, .tLt i j => decide (i = j) || before ctx j i
+        | _, _ => false)
+      || ctx.any fun c => match c with
+        | .formula (.atom b' a') => (b' == b) && atomEquiv registry.theory defs n a a'
+        | _ => false
   | _ => false
 
 /-- An instance is useful when the checker accepts it, every guard is refuted (its residual is
