@@ -46,16 +46,16 @@ metavariable.  The messages below are pinned.  The full report of `certify`, and
   under the key, the responder takes it, and the attacker has the key revealed and decrypts the
   nonce.  The key is registered for the responder, for the initiator and for the reveal, and the
   search identifies each `registerPsk` step with the first when it appears, and in the same step
-  the `fr` steps that generate the key (steps 25 and 26 of the path, and 31 and 32): the leaf
-  has one of each.  The report is that of `certify_all_traces`, which builds no
+  the `fr` steps that generate the key (steps 11 and 12 of the path, 24, and 29 and 30): the
+  leaf has one of each.  The report is that of `certify_all_traces`, which builds no
   trace and says so, and whose search runs without redundancy criteria, which the report says
   too; `certify` builds the attack from its leaf and prints it (`AttackExtraction`).  The search
-  reads the model's source table over every trace, of the depth-0 unfolding
-  (`tamalean.sourceTableDepth 0`).  Each use of a table case brings its own reception of an
-  output, and over every trace the search identifies no two receptions, so on some leaves the
-  attacker receives the revealed key two or three times.  The trace read off such a leaf has a
-  step for each reception's class (`SolvedForm.laidTrace`), so the check decides it with no
-  search: the report names the first solved leaf and lists three more among the other leaves;
+  reads the model's source table over every trace: the cases of its entries for the attacker's
+  knowledge of the ciphertext, of the nonce and of the key (steps 7, 15 and 27) bring the steps
+  that send them, back to the key's registration, and the search identifies these with the
+  steps it has, the two receptions of the ciphertext as one (step 26).  The trace read off the
+  leaf has a step for each class of its nodes (`SolvedForm.laidTrace`), so the check decides it
+  with no search;
 * **stuck** — `KU(<'1', x>) ⇒ KU(x)` is false in Tamalean's traces (see `Pairing`); the search
   follows the pair back to an initiator's first message and has no move left.  The leaf is not
   solved: the negated lemma has a universal guarded by `KU`, which the check does not decide,
@@ -320,100 +320,98 @@ error: certify_all_traces: this leaf is solved: it passes the solved check, so t
   outside the scope the solved check is designed for: the search runs without redundancy criteria
 the search stopped here, at the first leaf with no move left: no plan closes the goal then, and the search does not explore the cases after this leaf
 note: `certify_all_traces` only proves, and builds no trace.  `certify` builds one, from a search over non-redundant traces, and has the kernel check it: run it on the negated goal (`¬ ModuloTheory.Holds registry φ`), or on the lemma stated over non-redundant traces (`ModuloTheory.HoldsNonRedundant registry φ`), where it may hold although it fails over every trace.
-path from the goal (34 steps):
+path from the goal (32 steps):
   1. open the witness of (∃#1. K(~?2) @ #1) → K(~?2) @ #2
   2. `origin K` — the step that emitted K(~?2) → isend at #2
   3. `origin Secret` — the step that emitted Secret($?0, $?1, ~?2) → case 1 of 2: b2Send at #0
   4. `chase St_R_1` — case-split the sources of St_R_1($?0, ~?4, $?1, ~?6, ~?2) → r1Receive at #4
   5. `chase Setup_R` — case-split the sources of Setup_R($?0, ~?4, $?1, ~?6) → initB at #9
   6. `chase Psk` — case-split the sources of Psk($?1, $?0, ~?6) → registerPsk at #11
-  7. `origin KU 1` — the step that emitted KU(senc(pair($1, ~?2), ~?6)) → case 2 of 4: i1Send at #14
+  7. `origin KU 1` — the step that emitted KU(senc(pair($1, ~?2), ~?6)) → case 1 of 3: registerPsk at #20
   8. substitute senc(pair($1, ~?2), ~?6) for ?7, which the context defines so
   9. substitute ~?6 for ?11, which the context defines so
   10. substitute ~?2 for ?12, which the context defines so → ~?2 = ~?2
-  11. `origin KU 2` — the step that emitted KU(~?2) → case 2 of 3: kd_snd at #27
-  12. substitute senc(pair($1, ~?2), ~?6) for ?13, which the context defines so
-  13. substitute ~?2 for ?18, which the context defines so
-  14. `collide 2` — the steps that take Fr(~?2) coincide, and so do those that generate it
-  15. #14 and #19 are one step: its nodes have one rule, and equal parameters
-  16. substitute ~?6 for ?17, which the context defines so
-  17. substitute $?0 for ?16, which the context defines so
-  18. substitute ~?9 for ?15, which the context defines so
-  19. substitute $?1 for ?14, which the context defines so
-  20. the edges #19.1 → #18.0 and #14.1 → #13.0 are one edge: one provider for a premise, one consumer for a linear conclusion → #13 = #18
-  21. `origin KU 1` — the step that emitted KU(~?6) → case 1 of 3: revealPsk at #29
-  22. `chase Psk 1` — case-split the sources of Psk($?1, $?0, ~?6) → registerPsk at #30
-  23. the chain (#28, 0) ~~> (#26, 0) ends there, or takes a deconstruction step
-  24. substitute ~?6 for ?19, which the context defines so
-  25. `collide 6` — the steps that take Fr(~?6) coincide, and so do those that generate it
-  26. #11 and #30 are one step: its nodes have one rule, and equal parameters
-  27. substitute $?0 for ?21, which the context defines so
-  28. substitute $?1 for ?20, which the context defines so
-  29. `chase Setup_I 1` — case-split the sources of Setup_I($?1, ~?9, $?0, ~?6) → initA at #32
-  30. `chase Psk 1` — case-split the sources of Psk($?1, $?0, ~?6) → registerPsk at #34
-  31. `collide 6` — the steps that take Fr(~?6) coincide, and so do those that generate it
-  32. #30 and #34 are one step: its nodes have one rule, and equal parameters
-  33. substitute $?0 for ?10, which the context defines so
-  34. substitute $?1 for ?8, which the context defines so
+  11. `collide 6` — the steps that take Fr(~?6) coincide, and so do those that generate it
+  12. #11 and #20 are one step: its nodes have one rule, and equal parameters
+  13. substitute $?0 for ?10, which the context defines so
+  14. substitute $?1 for ?8, which the context defines so
+  15. `origin KU 2` — the step that emitted KU(~?2) → case 2 of 3: kd_snd at #35
+  16. substitute senc(pair($1, ~?2), ~?6) for ?13, which the context defines so
+  17. substitute ~?2 for ?18, which the context defines so
+  18. `collide 2` — the steps that take Fr(~?2) coincide, and so do those that generate it
+  19. #14 and #23 are one step: its nodes have one rule, and equal parameters
+  20. substitute ~?6 for ?17, which the context defines so
+  21. substitute $?0 for ?16, which the context defines so
+  22. substitute ~?9 for ?15, which the context defines so
+  23. substitute $?1 for ?14, which the context defines so
+  24. `collide 6` — the steps that take Fr(~?6) coincide, and so do those that generate it
+  25. `collide 9` — the steps that take Fr(~?9) coincide, and so do those that generate it
+  26. the edges #23.1 → #22.0 and #14.1 → #13.0 are one edge: one provider for a premise, one consumer for a linear conclusion → #13 = #22
+  27. `origin KU 1` — the step that emitted KU(~?6) → case 1 of 3: registerPsk at #38
+  28. substitute ~?6 for ?19, which the context defines so
+  29. `collide 6` — the steps that take Fr(~?6) coincide, and so do those that generate it
+  30. #29 and #38 are one step: its nodes have one rule, and equal parameters
+  31. substitute $?0 for ?21, which the context defines so
+  32. substitute $?1 for ?20, which the context defines so
 leaf (~?n is fresh, $?n public; definitions substituted):
 ── constraint graph (happens-before order) ──
 ■ #10  fr
     actions:  FreshBuiltin(~?4)
     ⤷ before #9  [Fr(~?4)]
-■ #12 = #31 = #35  fr
+■ #12 = #21 = #30 = #39  fr
     actions:  FreshBuiltin(~?6)
     ⤷ before #11  [Fr(~?6)]
-■ #17 = #22  fr
+■ #17 = #26  fr
     actions:  FreshBuiltin(~?2)
     ⤷ before #14  [Fr(~?2)]
-■ #33  fr
+■ #19 = #28  fr
     actions:  FreshBuiltin(~?9)
-    ⤷ before #32  [Fr(~?9)]
-■ #11 = #30 = #34  registerPsk
+    ⤷ before #18  [Fr(~?9)]
+■ #11 = #20 = #29 = #38  registerPsk
     consumes: Fr(~?6)
     actions:  Register($?1, $?0, ~?6)
-    ⤷ before #32  [Psk($?1, $?0, ~?6)]
-    ⤷ before #29  [Psk($?1, $?0, ~?6)]
+    ⤷ before #37  [Psk($?1, $?0, ~?6)]
+    ⤷ before #18  [Psk($?1, $?0, ~?6)]
     ⤷ before #9  [Psk($?1, $?0, ~?6)]
 ■ #9  initB
     consumes: Fr(~?4), Psk($?1, $?0, ~?6)
     ⤷ before #4  [Setup_R($?0, ~?4, $?1, ~?6)]
-■ #29  revealPsk
-    consumes: Psk($?1, $?0, ~?6)
-    actions:  Reveal($?1), Reveal($?0)
-    ⤷ before #28  [Out(~?6)]
-■ #32  initA
+■ #18 = #27  initA
     consumes: Fr(~?9), Psk($?1, $?0, ~?6)
     ⤷ before #14  [Setup_I($?1, ~?9, $?0, ~?6)]
-■ #14 = #19  i1Send
+■ #37  revealPsk
+    consumes: Psk($?1, $?0, ~?6)
+    actions:  Reveal($?1), Reveal($?0)
+    ⤷ before #36  [Out(~?6)]
+■ #14 = #23  i1Send
     consumes: Setup_I($?1, ~?9, $?0, ~?6), Fr(~?2)
     actions:  Running($R, $I, pair(pair($?1, $?0), ~?2)), Fresh(~?2)
     ⤷ before #13  [Out(senc(pair($1, ~?2), ~?6))]
-■ #28  irecv
+■ #36  irecv
     consumes: Out(~?6)
-    ⤷ before #26  [KD(~?6)]
-■ #13 = #18  irecv
+    ⤷ before #34  [KD(~?6)]
+■ #13 = #22  irecv
     consumes: Out(senc(pair($1, ~?2), ~?6))
-    ⤷ before #23  [KD(senc(pair($1, ~?2), ~?6))]
+    ⤷ before #31  [KD(senc(pair($1, ~?2), ~?6))]
     ⤷ before #3  [KD(~?2) ?]
     ⤷ before #8  [KD(senc(pair($1, ~?2), ~?6))]
-■ #26  coerce
+■ #34  coerce
     consumes: KD(~?6)
     actions:  KU(~?6)
-    ⤷ before #23  [KU(~?6)]
+    ⤷ before #31  [KU(~?6)]
 ■ #8  coerce
     consumes: KD(senc(pair($1, ~?2), ~?6))
     actions:  KU(senc(pair($1, ~?2), ~?6))
     ⤷ before #7  [KU(senc(pair($1, ~?2), ~?6))]
-■ #23  kd_sdec
+■ #31  kd_sdec
     consumes: KD(senc(pair($1, ~?2), ~?6)), KU(~?6)
-    ⤷ before #27  [KD(pair($1, ~?2))]
+    ⤷ before #35  [KD(pair($1, ~?2))]
     ⤷ before #3  [KD(~?2) ?]
 ■ #7  isend
     consumes: KU(senc(pair($1, ~?2), ~?6))
     actions:  K(senc(pair($1, ~?2), ~?6))
     ⤷ before #4  [In(senc(pair($1, ~?2), ~?6))]
-■ #27  kd_snd
+■ #35  kd_snd
     consumes: KD(pair($1, ~?2))
     ⤷ before #3  [KD(~?2) ?]
 ■ #3  coerce
@@ -429,9 +427,9 @@ leaf (~?n is fresh, $?n public; definitions substituted):
 ■ #2  isend
     consumes: KU(~?2)
     actions:  K(~?2)
-constraints: (#28, 0) ~~> (#26, 0); (#27, 0) ~~> (#3, 0); (#23, 0) ~~> (#3, 0); (#18, 0) ~~> (#3, 0); (#13, 0) ~~> (#8, 0); (∃#1. K(~?2) @ #1)
+constraints: (#36, 0) ~~> (#34, 0); (#35, 0) ~~> (#3, 0); (#31, 0) ~~> (#3, 0); (#22, 0) ~~> (#3, 0); (#13, 0) ~~> (#8, 0); (∃#1. K(~?2) @ #1)
 other goals of this leaf that are not solved:
-  KU(~?6) at #23: no source
+  KU(~?6) at #31: no source
   KU(senc(pair($1, ~?2), ~?6)) at #7: no source
   KU(~?2) at #2: no source
 (there are no step tactics over every trace: to continue by hand, state the lemma over non-redundant traces and enter it with `refute_enter`.)
@@ -448,37 +446,33 @@ error: certify_all_traces: stuck: the leaf is not solved, and the search has no 
   outside the scope the solved check is designed for: the leaf has a universal guarded by `KU` (or the built-in `Fresh`), or without a guard; the search runs without redundancy criteria
 the search stopped here, at the first leaf with no move left: no plan closes the goal then, and the search does not explore the cases after this leaf
 note: `certify_all_traces` only proves, and builds no trace.  `certify` builds one, from a search over non-redundant traces, and has the kernel check it: run it on the negated goal (`¬ ModuloTheory.Holds registry φ`), or on the lemma stated over non-redundant traces (`ModuloTheory.HoldsNonRedundant registry φ`), where it may hold although it fails over every trace.
-path from the goal (13 steps):
-  1. `origin KU` — the step that emitted KU(pair($1, ~?0)) → case 2 of 3: kd_sdec at #7
+path from the goal (9 steps):
+  1. `origin KU` — the step that emitted KU(pair($1, ~?0)) → case 1 of 2: kd_sdec at #11
   2. substitute senc(pair($1, ~?0), ~?5) for ?1, which the context defines so
   3. substitute ~?0 for ?6, which the context defines so
-  4. `chase Setup_I` — case-split the sources of Setup_I($?2, ~?3, $?4, ~?5) → initA at #11
-  5. `chase Psk` — case-split the sources of Psk($?2, $?4, ~?5) → registerPsk at #13
-  6. `origin KU 1` — the step that emitted KU(~?5) → case 1 of 3: revealPsk at #16
-  7. `chase Psk 1` — case-split the sources of Psk($?2, $?4, ~?5) → registerPsk at #17
-  8. the chain (#15, 0) ~~> (#10, 0) ends there, or takes a deconstruction step
-  9. substitute ~?5 for ?7, which the context defines so
-  10. `collide 5` — the steps that take Fr(~?5) coincide, and so do those that generate it
-  11. #13 and #17 are one step: its nodes have one rule, and equal parameters
-  12. substitute $?4 for ?9, which the context defines so
-  13. substitute $?2 for ?8, which the context defines so
+  4. `origin KU 1` — the step that emitted KU(~?5) → case 1 of 3: registerPsk at #17
+  5. substitute ~?5 for ?7, which the context defines so
+  6. `collide 5` — the steps that take Fr(~?5) coincide, and so do those that generate it
+  7. #9 and #17 are one step: its nodes have one rule, and equal parameters
+  8. substitute $?4 for ?9, which the context defines so
+  9. substitute $?2 for ?8, which the context defines so
 leaf (~?n is fresh, $?n public; definitions substituted):
 ── constraint graph (happens-before order) ──
 ■ #6  fr
     actions:  FreshBuiltin(~?0)
     ⤷ before #3  [Fr(~?0)]
-■ #12  fr
+■ #8  fr
     actions:  FreshBuiltin(~?3)
-    ⤷ before #11  [Fr(~?3)]
-■ #14 = #18  fr
+    ⤷ before #7  [Fr(~?3)]
+■ #10 = #18  fr
     actions:  FreshBuiltin(~?5)
-    ⤷ before #13  [Fr(~?5)]
-■ #13 = #17  registerPsk
+    ⤷ before #9  [Fr(~?5)]
+■ #9 = #17  registerPsk
     consumes: Fr(~?5)
     actions:  Register($?2, $?4, ~?5)
     ⤷ before #16  [Psk($?2, $?4, ~?5)]
-    ⤷ before #11  [Psk($?2, $?4, ~?5)]
-■ #11  initA
+    ⤷ before #7  [Psk($?2, $?4, ~?5)]
+■ #7  initA
     consumes: Fr(~?3), Psk($?2, $?4, ~?5)
     ⤷ before #3  [Setup_I($?2, ~?3, $?4, ~?5)]
 ■ #16  revealPsk
@@ -491,24 +485,24 @@ leaf (~?n is fresh, $?n public; definitions substituted):
     ⤷ before #2  [Out(senc(pair($1, ~?0), ~?5))]
 ■ #15  irecv
     consumes: Out(~?5)
-    ⤷ before #10  [KD(~?5)]
+    ⤷ before #14  [KD(~?5)]
 ■ #2  irecv
     consumes: Out(senc(pair($1, ~?0), ~?5))
-    ⤷ before #7  [KD(senc(pair($1, ~?0), ~?5))]
+    ⤷ before #11  [KD(senc(pair($1, ~?0), ~?5))]
     ⤷ before #0  [KD(pair($1, ~?0)) ?]
-■ #10  coerce
+■ #14  coerce
     consumes: KD(~?5)
     actions:  KU(~?5)
-    ⤷ before #7  [KU(~?5)]
-■ #7  kd_sdec
+    ⤷ before #11  [KU(~?5)]
+■ #11  kd_sdec
     consumes: KD(senc(pair($1, ~?0), ~?5)), KU(~?5)
     ⤷ before #0  [KD(pair($1, ~?0)) ?]
 ■ #0  coerce
     consumes: KD(pair($1, ~?0))
     actions:  KU(pair($1, ~?0))
-constraints: (#15, 0) ~~> (#10, 0); (#7, 0) ~~> (#0, 0); (#2, 0) ~~> (#0, 0); (∀#1. ¬KU(~?0) @ #1)
+constraints: (#15, 0) ~~> (#14, 0); (#11, 0) ~~> (#0, 0); (#2, 0) ~~> (#0, 0); (∀#1. ¬KU(~?0) @ #1)
 other goals of this leaf that are not solved:
-  KU(~?5) at #7: no source
+  KU(~?5) at #11: no source
 (there are no step tactics over every trace: to continue by hand, state the lemma over non-redundant traces and enter it with `refute_enter`.)
 -/
 #guard_msgs in

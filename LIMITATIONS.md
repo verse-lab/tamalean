@@ -705,15 +705,11 @@ there yet:
 - the frontend registers every structural model's table with its criteria as
   its graph sources (`emitSourceTables`: `DefaultGraphSourcesUnderCriteria`,
   with its certificate, `SourceEntry.graphSources`), and its table over every
-  trace (`DefaultGraphSources`) computed with the depth-0 unfolding
-  (`tamalean.sourceTableDepth 0`: the sending step solved, no premise of a
-  single producer): over every trace, where no criterion closes a case, the
-  deeper table's cases multiply the branches of a search that fails
-  (`MinimalPSK`'s nonce secrecy over every trace, in `Test/Search/DeadEnds.lean`:
-  over twenty minutes with the deep table, about a minute with this one). `certify_all_traces` runs its search
-  with no heartbeat limit, on a thread of its own (its fuel bounds it); the
-  kernel's checks keep their limits. Which entries a model's own table keeps
-  depends on the model: where its carrier is in the completeness statements'
+  trace (`DefaultGraphSources`), both computed by the same unfolding (below).
+  `certify_all_traces` runs its search with no heartbeat limit, on a thread of
+  its own (its fuel bounds it); the kernel's checks keep their limits. Which
+  entries a model's own table keeps depends on the model: where its carrier is
+  in the completeness statements'
   scope (`GTheory.scopeCarrierB`: structural, without a table of variants, a
   group or a commutative symbol), only those the kernel decides are in the
   scope (`SourceEntry.scopeB`, `TableScope.of_scopeB`), and the search solves a
@@ -2035,7 +2031,7 @@ theory went to Lean's context until these had closers
 (95 files) did before any test had one.
 
 **The lemma sets.** The leaf tactics close the leaves of `certify`'s plans too,
-made Lean goals: all 77 of MinimalPSK's
+made Lean goals: all 61 of MinimalPSK's
 (`Tamalean/Test/Tactics/GrindLeavesMinimal.lean`) and all 108 of the plans
 `certify` finds for the five Diffie–Hellman lemmas of
 `Tamalean/Examples/DH/Certified.lean`, among them the 22 `openContra` closes

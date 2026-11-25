@@ -18,9 +18,9 @@ realization of its constraints as hypotheses, then `omega`, then `grind` with th
 lemmas `tamalean_leaf`.  The kernel checks every one, and none depends on an axiom but `propext`,
 `Classical.choice` and `Quot.sound`.
 
-The oracle sends all 77 leaves to the reflected closer of the test that closes them, which
+The oracle sends all 61 leaves to the reflected closer of the test that closes them, which
 `certify` has the kernel evaluate: the syntactic closer, `clashEquation`, `openContra`,
-`orderClash` and `freshTwiceClash`.  The leaf tactics close all 77 too (MinimalPSK's carrier is a destructor layer over
+`orderClash` and `freshTwiceClash`.  The leaf tactics close all 61 too (MinimalPSK's carrier is a destructor layer over
 a free base, so no leaf needs the normalizer).  The log is pinned: a change of the lemma set, of
 the realization, of `grind` or of the oracle that loses a leaf, or that sends one elsewhere,
 fails here.
@@ -43,10 +43,10 @@ commit_injective_forall: 1 leaf; 1 by a reflected closer (syntactic ×1), all cl
 running_before_commit: 1 leaf; 1 by a reflected closer (orderClash ×1), all closed by the leaf tactics too
 nonce_secrecy: 14 leaves; 14 by a reflected closer (freshTwiceClash ×10, syntactic ×3, clashEquation ×1), all closed by the leaf tactics too
 nonce_secrecy_wo_honesty: 14 leaves; 14 by a reflected closer (syntactic ×5, freshTwiceClash ×8, clashEquation ×1), all closed by the leaf tactics too
-first_message_payload: 11 leaves; 11 by a reflected closer (syntactic ×9, clashEquation ×2), all closed by the leaf tactics too
-first_payload_pair: 6 leaves; 6 by a reflected closer (syntactic ×5, clashEquation ×1), all closed by the leaf tactics too
-reply_payload_pair: 6 leaves; 6 by a reflected closer (syntactic ×6), all closed by the leaf tactics too
-total: 77 leaves; 0 in Lean's context, all closed; 77 by a reflected closer, of which the leaf tactics close 77; axioms: propext, Classical.choice, Quot.sound
+first_message_payload: 3 leaves; 3 by a reflected closer (clashEquation ×2, syntactic ×1), all closed by the leaf tactics too
+first_payload_pair: 2 leaves; 2 by a reflected closer (clashEquation ×1, syntactic ×1), all closed by the leaf tactics too
+reply_payload_pair: 2 leaves; 2 by a reflected closer (syntactic ×2), all closed by the leaf tactics too
+total: 61 leaves; 0 in Lean's context, all closed; 61 by a reflected closer, of which the leaf tactics close 61; axioms: propext, Classical.choice, Quot.sound
 -/
 #guard_msgs in
 #grind_leaves
