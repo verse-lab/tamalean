@@ -52,10 +52,11 @@ search found:
   want of a move is accepted (`certifyData_failure_rejected`).  On a model and a seed of the
   scope of `Completeness.lean` that leaf's trace is accepted (`certifyData_first_stuck`, there).
   A goal a trace proves is asked the same way, from the seed of the opposite lemma.
-* **`certify_all_traces` loses no plan.**  It builds no trace, and its search stops at the first
-  leaf with no move (`allTracesData`), where the plan search fails too: its answer is the plan
-  search's plan wherever that finds one (`allTracesData_of_plan`, `allTracesData_plan`), and else
-  the report of that first leaf (`allTracesData_first_stuck`).
+* **A search that builds no trace loses no plan.**  `certify_all_traces`, and `certify` where it
+  asks for no attack, build no trace, and their search stops at the first leaf with no move
+  (`allTracesData`), where the plan search fails too: its answer is the plan search's plan
+  wherever that finds one (`allTracesData_of_plan`, `allTracesData_plan`), and else the report of
+  that first leaf (`allTracesData_first_stuck`).
 
 * **No leaf goes to Lean's context.**  The conversion records every leaf with the oracle's hint
   (`leafPlanOf_hinted`), and the oracle hints every leaf it judges closed to a reflected closer,
@@ -1258,11 +1259,11 @@ theorem certifyData_trace_accepts {registry : GRuleRegistry Sig}
     repeat' split at h
     all_goals cases h
 
-/-! ## `certify_all_traces` stops at the first stuck leaf -/
+/-! ## A search that builds no trace stops at the first stuck leaf -/
 
 /-- **A plan `synthPlanE` finds is `allTracesData`'s answer**, converted and encoded, where
-`leafPlanData` converts it: the stop of `certify_all_traces` at the first leaf with no move loses
-no plan. -/
+`leafPlanData` converts it: the stop at the first leaf with no move, where no trace is built,
+loses no plan. -/
 theorem allTracesData_of_plan {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig}
     {lemmas : List (ReusableLemma registry)} {fuel : Nat} {ctx₀ : Ctx Sig} {raise : String}
@@ -1292,7 +1293,7 @@ theorem allTracesData_plan {registry : GRuleRegistry Sig}
   · cases h
 
 /-- **Where the plan search fails at a leaf with no move, `allTracesData` reports the first such
-leaf**, alone, with the note that the search stopped there: the search `certify_all_traces` runs
+leaf**, alone, with the note that the search stopped there: the search that builds no trace
 stops at it (`synthPlanUntil_firstLeafStop`). -/
 theorem allTracesData_first_stuck {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig}

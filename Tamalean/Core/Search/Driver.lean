@@ -9,8 +9,9 @@ The search is one driver (`goUntilBudget`), which stops at the first leaf with n
 stop takes; the plan search is the driver with a stop that never fires (`goGreedyBudget`,
 `synthPlanE`), and the statements here are about it.  Where the stop fires nowhere, the driver
 answers what the plan search answers (`goUntilBudget_eq`, `synthPlanUntil_eq`), so they are about
-the search `certify` runs (`synthPlanUntil`) too, and about the one `certify_all_traces` runs,
-which stops at the first leaf with no move (`synthPlanUntil_firstLeafStop`).
+the search `certify` runs (`synthPlanUntil`) too, and about the one a tactic that builds no trace
+runs on a lemma (`certify_all_traces`, and `certify` where it asks for no attack), which stops at
+the first leaf with no move (`synthPlanUntil_firstLeafStop`).
 
 `certify`'s search (`synthPlanE`, `goGreedyMin`) is a total function: each step goes down in its
 fuel, and else in its run of steps that cost none (`goGreedyBudget`, `Memo.step_lt`).  At each
@@ -1055,7 +1056,7 @@ theorem firstTaken_firstLeafStop (ls : List (OpenLeaf Sig)) :
         List.find?_cons] at ih ⊢
       cases hx : x.fuelOut <;> simp [ih]
 
-/-- **The search `certify_all_traces` runs stops at the first leaf with no move**, among the
+/-- **The search that builds no trace stops at the first leaf with no move**, among the
 leaves the plan search fails with, and else answers what the plan search answers: its plan, so
 that the stop loses none, or its leaves, every one of which ran out of fuel. -/
 theorem synthPlanUntil_firstLeafStop (registry : GRuleRegistry Sig) (D : CriteriaData Sig)

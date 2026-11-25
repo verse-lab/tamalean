@@ -551,12 +551,14 @@ theorem part_before_union_nonRedundant :
 `x` and `y` have no sort, so the split adds nothing.  The `KU` of a union is no goal of its own,
 as in Tamarin, so nothing is left to do.  The report says that the search is stuck: the negated
 lemma's universal is guarded by `KU`, which the solved check does not decide, and the search has
-no move for it.
+no move for it.  No attack is built (these criteria include union elements, and the formula
+mentions `KU`), so the search stops at that leaf, the first with no move.
 -/
 
 /--
 error: certify: stuck: the leaf is not solved, and the search has no move for the condition it fails (formulas: (∀#1. (¬KU(?0) @ #1 ∨ #1 ≮ #0)) is guarded by `KU` or the built-in `Fresh`: the steps the trace's construction adds log such actions, and the leaf does not record them)
   outside the scope the solved check is designed for: the leaf has a universal guarded by `KU` (or the built-in `Fresh`), or without a guard; the model has an equational builtin; the criteria are not the four built-in ones
+the search stopped here, at the first leaf with no move left: no plan closes the goal then, and the search does not explore the cases after this leaf
 -/
 #guard_msgs (substring := true) in
 example :

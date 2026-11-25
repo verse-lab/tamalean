@@ -2588,10 +2588,11 @@ Limitations:
   leaf it was built from. When the trace read off a leaf is none, the report names the step that
   cannot fire, the fresh name generated twice, or the redundant step, and the
   leaf stays a candidate.
-  `certify_all_traces` builds no trace (§8): its search stops at the first
-  leaf with no move, where no plan closes the goal any more, and its report
-  is about that leaf; at a solved leaf, or one its search is stuck at, the
-  report points to `certify`.
+  `certify_all_traces` builds no trace (§8), nor does `certify` where it asks
+  for no attack (below): their search stops at the first leaf with no move,
+  where no plan closes the goal any more, and the report is about that leaf;
+  at a solved leaf, or one its search is stuck at, the report of
+  `certify_all_traces` points to `certify`.
   A leaf in which a persistent fact is used through two patterns has two steps
   that take one fresh name, which the search identifies (above): nonce secrecy
   without its escape (the key is registered for the responder, the initiator
@@ -2735,7 +2736,9 @@ Limitations:
   (`Witness.satNonRedundant_of_check_of_bridgeable`,
   `Witness.not_holdsNonRedundant_of_check_of_bridgeable`); where it is not
   (it mentions `KU`, say), `certify` refuses the goal, and for a lemma so
-  stated it builds no attack when its search fails. `witness` takes none of
+  stated it builds no attack when its search fails: its search then stops at
+  the first leaf with no move, as `certify_all_traces`'s does, and reports
+  that leaf. `witness` takes none of
   these goals. There such a statement is proved in Lean, with the criterion
   decided on the trace by evaluation (`Witness.not_holdsNonRedundant_of_check`,
   as in `Tamalean/Test/Redundancy/UnionElements.lean`).

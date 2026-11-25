@@ -434,6 +434,12 @@ info: 'Tamalean.Core.Refutation.Search.certifyData_plan_refutes' depends on axio
 #print axioms certifyData_plan_refutes
 
 /--
+info: 'Tamalean.Core.Refutation.Search.allTracesData_plan_refutes' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms allTracesData_plan_refutes
+
+/--
 info: 'Tamalean.Core.Refutation.Search.EvaluatorGap.of_certifySeed' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in

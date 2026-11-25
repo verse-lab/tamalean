@@ -77,8 +77,9 @@ as it is: two instances whose parameters are equal, or equal modulo the theory, 
 
 When several leaves fail, the report names the most telling: a solved leaf first, then a leaf
 the search is stuck at, a missing source, a chain that waits at a variable, a move the checker refuses or the search does not propose, and the fuel
-last (`reportVerdicts`).  `certify_all_traces` builds no trace, and its search stops at the first
-leaf with no move, which its report names (`allTracesData`).  Everything here is untrusted and
+last (`reportVerdicts`).  Where no trace is built from a lemma's seed (`certify_all_traces`, and
+`certify` where it asks for no attack), the search stops at the first leaf with no move, which
+the report names (`allTracesData`).  Everything here is untrusted and
 display only: it decides no move, so the search's choices, and the plans it emits, are what they
 were.
 -/
@@ -928,7 +929,8 @@ def renderPath (pr raw : Printer Sig) (path : List (PathStep Sig)) (leaf : Ctx S
 /-- A failure's report: its dead end, the path to its leaf, the leaf, the leaf's other open
 goals, and the other leaves that fail.  `fuel` is the search's fuel bound and how to raise it,
 when a whole search ran; `notes` are printed after the dead end's details (why the leaf gives
-no trace, and the notes of `certify_all_traces`, `stoppedNote` and `noTraceNote`). -/
+no trace, that the search stopped there, `stoppedNote`, and the note of `certify_all_traces`,
+`noTraceNote`). -/
 def Failure.render (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (f : Failure Sig)
     (fuel : Option (Nat × String) := none) (notes : List String := []) : String :=
   let (pr, raw) := leafPrinters registry f.leaf
@@ -985,7 +987,7 @@ search over non-redundant traces, and has the kernel check it: run it on the neg
 (`ModuloTheory.HoldsNonRedundant registry φ`), where it may hold although it fails over every \
 trace."
 
-/-- **The note of a report about the leaf `certify_all_traces`'s search stopped at**: the first
+/-- **The note of a report about the leaf a search that builds no trace stopped at**: the first
 leaf with no move, where the search stops (`allTracesData`), so that the report names no other
 leaf. -/
 @[no_expose] def stoppedNote : String :=
@@ -1263,8 +1265,10 @@ def certifyData (registry : GRuleRegistry Sig)
         | _ => ([], pickFailure registry D seeded leaves)
       .failure (failureReport registry D fuel raise probablyFalse extra reported)
 
-/-- **What the search answers `certify_all_traces`**, which only proves and builds no trace: the
-one search (`synthPlanUntil`), with the stop that takes the first leaf it reaches for want of a
+/-- **What the search answers a tactic that builds no trace on a lemma**: `certify_all_traces`,
+which only proves, and `certify` where it asks for no attack (a formula with a free variable, or
+criteria the kernel's check of a trace does not decide and a formula the bridge does not take).
+The one search (`synthPlanUntil`), with the stop that takes the first leaf it reaches for want of a
 move, not of fuel (`firstLeafStop`), as `certify`'s search stops at the first leaf whose trace is
 accepted, and Tamarin's at its first solved constraint system.  No plan is lost there: the
 search answers the plan search's plan wherever that finds one, and stops only where the plan
