@@ -2,9 +2,11 @@ module
 
 public import Tamalean.Core
 public import Tamalean.Examples.DH.Types
+public import Tamalean.Examples.DH.PossibilityLaw
 public import Tamalean.Engine.Tactics.SourceTables
 meta import Tamalean.Core
 meta import Tamalean.Examples.DH.Types
+meta import Tamalean.Examples.DH.PossibilityLaw
 meta import Tamalean.Engine.Tactics.SourceTables
 import Tamalean.Theories
 meta import Tamalean.Theories
@@ -36,7 +38,8 @@ criteria have normal deduction, so that the chains of an entry end:
   sources is certified over the traces the criteria keep.  The entry has a seed, so it is outside
   the completeness statements' scope, as the model over Diffie–Hellman is.
 * **The model's table**, over every goal, which the frontend computes and registers
-  (`DH.baseRegistry_sourceTable`), has the raw entry of `KU(sign(?0, ?1))` among its entries.
+  (`DH.baseRegistry_sourceTable`), has the raw entry of `KU(sign(?0, ?1))` among its entries, and
+  the whole table refined by `types` (`PossibilityLaw.typesTable`) the refined one.
 * **Where the command declines**: over every trace, where normal deduction is not among the
   criteria.
 -/
@@ -154,12 +157,23 @@ error: source_table: no table for this registry: its theory is no destructor lay
 #guard_msgs in
 source_table_all_traces everyTrace for baseRegistry
 
-/-! ## The model's table
+/-! ## The model's table, raw and refined
 
 The frontend computes the model's table over every goal with its criteria
-(`DH.baseRegistry_sourceTable`); its entry of `KU(sign(?0, ?1))` is the raw entry above. -/
+(`DH.baseRegistry_sourceTable`); its entry of `KU(sign(?0, ?1))` is the raw entry above.  The
+model's file refines the whole table by `types` (`PossibilityLaw.typesTable`, `source_table … with
+[types]` without `goals`), as Tamarin refines every precomputed source by the model's sources
+lemmas: its entry of `KU(sign(?0, ?1))` is the refined entry above, and every entry has Tamarin's
+refined cases (three for a signature, two for `pk`, one for `verify`, three for `format`, two for
+a fresh name; nine for `exp`, where Tamarin has 166, its variants unfolded). -/
 
 #guard (DH.baseRegistry_sourceTable.filter (·.goal == raw.entry0.goal)).map (·.leaves) ==
   raw.map (·.leaves)
+
+#guard (Tamalean.Examples.DH.PossibilityLaw.typesTable.filter (·.goal == refined.entry0.goal)).map (·.leaves) ==
+  refined.map (·.leaves)
+
+#guard Tamalean.Examples.DH.PossibilityLaw.typesTable.map (·.cases.length) == [9, 3, 2, 1, 3, 2]
+#guard DH.baseRegistry_sourceTable.map (·.cases.length) == [8, 4, 3, 2, 4, 3]
 
 end Tamalean.Test.Sources.RefinedEntry

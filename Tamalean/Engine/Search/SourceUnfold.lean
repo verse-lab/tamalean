@@ -750,20 +750,35 @@ why there is none. -/
   | some t => .ok t
   | none => .error "an entry of the table could not be encoded"
 
-/-- **The entries of the goals `goals`, refined by the lemmas `lemmas`, for the elaborator**: for
-each pattern `q`, the entry of `KU(q)` (`patternGoal`) unfolded with the lemmas seeded in front
-(`goalSeeds`), so that its partial deconstructions are refined by them (`refineMove?`), encoded,
-with the lemma and the offsets of each seed; or why there is none. -/
-@[expose] def unfoldGoalsData (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
-    (goals : List Sig.GTermPattern) (lemmas : List (ReusableLemma registry)) (fuel : Nat := 0)
+/-- **The entries of the bare goals `goals`, refined by the lemmas `lemmas`, for the elaborator**:
+for each goal, its entry unfolded with the lemmas seeded in front (`goalSeeds`), so that its partial
+deconstructions are refined by them (`refineMove?`), encoded, with the lemma and the offsets of
+each seed; or why there is none. -/
+@[expose] def unfoldSeededData (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
+    (goals : List (Ctx Sig)) (lemmas : List (ReusableLemma registry)) (fuel : Nat := 0)
     (depth : Nat := 4) : Except String (List EntryData) :=
-  let entry := fun (q : Sig.GTermPattern) => do
-    let goal := patternGoal registry.theory q
+  let entry := fun (goal : Ctx Sig) => do
     let seeds := goalSeeds lemmas goal
     let d ← (unfoldEntry registry D goal fuel depth (seeds.map (·.1))).data? registry D
     some { d with seedLemmas := seeds.map (·.2) }
   match goals.mapM entry with
   | some t => .ok t
   | none => .error "an entry of the table could not be encoded"
+
+/-- **The entries of the goals `goals`, refined by the lemmas `lemmas`, for the elaborator**: for
+each pattern `q`, the entry of `KU(q)` (`patternGoal`), refined by the lemmas
+(`unfoldSeededData`). -/
+@[expose] def unfoldGoalsData (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
+    (goals : List Sig.GTermPattern) (lemmas : List (ReusableLemma registry)) (fuel : Nat := 0)
+    (depth : Nat := 4) : Except String (List EntryData) :=
+  unfoldSeededData registry D (goals.map (patternGoal registry.theory)) lemmas fuel depth
+
+/-- **A model's table refined by the lemmas `lemmas`, for the elaborator**: the entry of each of
+its goals (`tableGoals`), refined by the lemmas (`unfoldSeededData`), as Tamarin refines every
+precomputed source by the model's sources lemmas. -/
+@[expose] def unfoldRefinedTableData (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
+    (lemmas : List (ReusableLemma registry)) (fuel : Nat := 0) (depth : Nat := 4) :
+    Except String (List EntryData) :=
+  unfoldSeededData registry D (tableGoals registry.theory D) lemmas fuel depth
 
 end Tamalean.Core.Refutation.Search

@@ -72,7 +72,7 @@ with a key it knew.  So in front of those cases is the one where the receipt of 
 a node of `irecv` whose `Out` premise the search solves (`irecvWitness`), supplies that premise,
 by an edge (`directCase`): it says no more than the sender's cases, which cover it, and it is the
 case an honest run takes.  Under a model's criteria, a table entry refined by the model's
-sources lemma takes its place (`dh.spthy`'s `PossibilityLaw.signatureTable`).
+sources lemma takes its place (`dh.spthy`'s `PossibilityLaw.typesTable`).
 
 The proofs about these definitions are in `KeyedOriginSound.lean`, and the graph source's
 certificate in `KeyedOriginGraphSound.lean`.

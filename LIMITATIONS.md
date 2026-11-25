@@ -639,7 +639,8 @@ and 316 with the constructions at the goal; no verdict changes. Not there yet:
   (`SourceEntry.seeds`); its certificate cites each lemma's theorem
   (`SourceEntry.CheckedOn.seedsHold`). `source_table … goals [q] with [L]`
   computes such entries (`with_nonredundant [L]` for a lemma proved over the
-  traces the criteria keep), and the unfolding refines a partial deconstruction
+  traces the criteria keep; without `goals`, every entry of the model's table),
+  and the unfolding refines a partial deconstruction
   with the seeds' instances, as Tamarin's refined sources do (§2); such an
   entry is outside the scope. A refined case that stays open keeps the
   instance and the parts of it the refinement opened, which Tamarin removes
@@ -745,19 +746,23 @@ there yet:
   entries and 24 cases for each of its two registries (with and without the
   verify equation), about 5 s of kernel each; LAK06, 2 entries and 6 cases,
   0.5 s. Over Diffie–Hellman with ground equations (`dh.spthy`), the model
-  without them reads first the entries of `KU(sign(?0, ?1))` and of `KU` of a
-  fresh name, refined by its sources lemma `types`, which have Tamarin's
-  refined cases (`c_sign`, `Alice_recvAndSend`, `Bob_recvAndSend`;
-  `Corrupt_Ltk`, `fresh`: `PossibilityLaw.signatureTable`,
-  `PossibilityLaw.freshTable`, `Test/Sources/RefinedEntry.lean`), then the
-  possibility analysis of §3, then the frontend's raw table for the other
-  goals; over every trace the keyed origin stays. The two refined entries are
-  named in the model file because the raw ones have a partial deconstruction
-  (Alice's echoed `Y`, read out of her signed output), which a use follows into
-  another of Alice's signatures without end: `ni_agreement_init` gets no
-  verdict in five minutes with the raw table alone, as Tamarin needs `types
-  [sources]` for this model. Refining the whole table by the model's sources
-  lemma, as Tamarin does, is not done yet. A chain that ends at
+  without them reads the possibility analysis of §3 and then its whole table
+  refined by its sources lemma `types` (`source_table … with_nonredundant
+  [typesProved]` without `goals`, `PossibilityLaw.typesTable`, with `types`
+  proved by `certify by_induction`), whose entries have Tamarin's refined
+  cases (three for a signature, `c_sign`, `Alice_recvAndSend`,
+  `Bob_recvAndSend`; two for `pk`; one for `verify`; three for `format`; two
+  for a fresh name, `Corrupt_Ltk` and `fresh`; nine for `exp`, where Tamarin
+  has 166, its variants unfolded: `Test/Sources/RefinedEntry.lean`); over
+  every trace the keyed origin stays. The raw table is not enough there: each
+  of its entries has a partial deconstruction (Alice's echoed `Y`, read out of
+  her signed output), which a use follows into another of Alice's signatures
+  without end (`ni_agreement_init` gets no verdict in five minutes with the
+  raw table alone), as Tamarin needs `types [sources]` for this model. The
+  model file names the lemma: the reader drops the attribute `[sources]`, so
+  nothing registers the refined table from the `.spthy` file yet. A refined
+  case keeps open the premises of the steps the refinement adds (Bob's
+  `Setup_Bob` in two cases of `exp`), which Tamarin solves. A chain that ends at
   `'g'^(~x * ?y)` where the goal sorts a fresh name is closed at fuel 0
   (`variantSortClash` with `tableMayFresh`: no variant of the exponentiation
   makes it a name), so no entry needs more fuel. Reading a table can make a
@@ -823,9 +828,8 @@ there yet:
 their sources from analyses checked over every rule (`ExposureCover`,
 `InvariantCover`, `KeyedOrigin`, §3). For `certify`, the plan is to retire them model by model, once the model's lemmas
 prove with its table of checked plans computed modulo the theory instead.
-Under their criteria both read the table the frontend computes; `dh.spthy` reads
-in front of it the entries of a fresh name and of a signature refined by
-`types`. Over every trace, which
+Under their criteria LAK06 reads the table the frontend computes, and `dh.spthy`
+its whole table refined by `types`. Over every trace, which
 no proof of either model needs, LAK06 registers no source, and `dh.spthy` the
 keyed origin and the possibility analysis. The exposure analysis remains the
 source of the models over multiset union, and the invariant of the hand proof
@@ -837,10 +841,13 @@ What each model still needs, besides goals in normal form (above):
   `Certified.lean` and `Lemmas.lean`; `Test/Reuse/LemmasDH.lean`), and the
   `.spthy` tests `Test/Spthy/DHExponent.lean`, `DHExponentProduct.lean`,
   `DHReceivedKey.lean`: entries for the other goals, under normal deduction (the
-  frontend registers the table over every goal, and the entries for `sign`
-  and fresh names, refined by `types`, are read in front of it), the whole
-  table refined by the sources lemma, `types` proved by induction rather than
-  by hand, and the table read before the generic `KU` source;
+  frontend registers the table over every goal, and the model file refines
+  the whole table by `types`), the refined table registered from the `.spthy`
+  file's `[sources]`, and the table read before the generic `KU` source;
+  `types` is proved by `certify by_induction` over the traces the criteria
+  keep, with the raw table (a plan of 78 nodes; 290 with the rules alone), and
+  that proof seeds the refined table; its statement over every trace, which
+  mentions `KU`, stays the hand proof (`Types.lean`);
 - [ ] **xor, LAK06** (`Examples/Xor`: the `ExposureLaw` table, `Secrecy.lean`,
   `Lemmas.lean`; `Test/Reuse/LemmasXor.lean`, `Test/Attacker/XorGap.lean`,
   `Test/Search/DeadEndsXor.lean`): for its criteria the frontend registers
