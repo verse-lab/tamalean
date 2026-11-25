@@ -2237,8 +2237,10 @@ checked with `checkLeafPlan` and the data of no criteria, through `checkLeafPlan
 
 **Its sources.**  The search reads the handwritten sources of a `using` clause first, then the
 registry's graph sources, its source table's entries among them (`leafData`), then the rules.
-No trace is built there, and when the leaf a report is about is solved, or one the search is
-stuck at, the report adds the note that says so and points to `certify` (`Search.noTraceNote`).
+No trace is built there, so the search stops at the first leaf it reaches for want of a move,
+not of fuel, where no plan closes the goal any more (`Search.allTracesData`), and the report is
+about that leaf; when it is solved, or one the search is stuck at, the report adds the note that
+says so and points to `certify` (`Search.noTraceNote`).
 
 **An attack.**  `attack?` is the negation of the lemma's formula, and what the statement is over
 (`AttackOver`), when the leaf is the seed of a lemma (`certify`, not `certify_leaf`).
@@ -2285,9 +2287,13 @@ private def certifyCurrentLeafCore (tacticName failureHint : String)
     let want ← wantedE sig (attack?.map fun (ψ, over) => (ψ, over.builtinCriteria?, "attack"))
     let probablyFalse := if overEveryTrace then [Search.noTraceNote] else noAttackNote
     -- the plan comes with an explicit leaf for every case, hinted; over every trace the search
-    -- runs with no heartbeat limit, since its fuel bounds it (`evalCertifyUnlimited`)
-    let search := fun (fuelE : Expr) => mkAppM ``Search.certifyData
-      #[registry, D, lemmasExpr, fuelE, ctx, raise, want, toExpr probablyFalse]
+    -- runs with no heartbeat limit, since its fuel bounds it (`evalCertifyUnlimited`), and,
+    -- building no trace, stops at the first leaf with no move (`Search.allTracesData`)
+    let search := fun (fuelE : Expr) =>
+      if overEveryTrace then mkAppM ``Search.allTracesData
+        #[registry, D, lemmasExpr, fuelE, ctx, raise, toExpr probablyFalse]
+      else mkAppM ``Search.certifyData
+        #[registry, D, lemmasExpr, fuelE, ctx, raise, want, toExpr probablyFalse]
     let answer ← profileitM Exception "tamalean search" (← getOptions) <|
       if overEveryTrace then do
         let f ← withLocalDeclD `fuel (mkConst ``Nat) fun x => do mkLambdaFVars #[x] (← search x)

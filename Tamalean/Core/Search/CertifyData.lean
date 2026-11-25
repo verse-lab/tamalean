@@ -52,6 +52,10 @@ search found:
   want of a move is accepted (`certifyData_failure_rejected`).  On a model and a seed of the
   scope of `Completeness.lean` that leaf's trace is accepted (`certifyData_first_stuck`, there).
   A goal a trace proves is asked the same way, from the seed of the opposite lemma.
+* **`certify_all_traces` loses no plan.**  It builds no trace, and its search stops at the first
+  leaf with no move (`allTracesData`), where the plan search fails too: its answer is the plan
+  search's plan wherever that finds one (`allTracesData_of_plan`, `allTracesData_plan`), and else
+  the report of that first leaf (`allTracesData_first_stuck`).
 
 * **No leaf goes to Lean's context.**  The conversion records every leaf with the oracle's hint
   (`leafPlanOf_hinted`), and the oracle hints every leaf it judges closed to a reflected closer,
@@ -1253,5 +1257,53 @@ theorem certifyData_trace_accepts {registry : GRuleRegistry Sig}
   · dsimp only at h
     repeat' split at h
     all_goals cases h
+
+/-! ## `certify_all_traces` stops at the first stuck leaf -/
+
+/-- **A plan `synthPlanE` finds is `allTracesData`'s answer**, converted and encoded, where
+`leafPlanData` converts it: the stop of `certify_all_traces` at the first leaf with no move loses
+no plan. -/
+theorem allTracesData_of_plan {registry : GRuleRegistry Sig}
+    {D : CriteriaData Sig}
+    {lemmas : List (ReusableLemma registry)} {fuel : Nat} {ctx₀ : Ctx Sig} {raise : String}
+    {probablyFalse : List String} {p : Plan Sig} {d : LeafPlanData}
+    (h : synthPlanE registry D fuel ctx₀ = .ok p) (hd : leafPlanData registry D ctx₀ p = .ok d) :
+    allTracesData registry D lemmas fuel ctx₀ raise probablyFalse = .plan d := by
+  unfold allTracesData
+  rw [synthPlanUntil_of_plan h]
+  simp [hd]
+
+/-- **A plan `allTracesData` returns is `leafPlanData`'s of the plan the search found.** -/
+theorem allTracesData_plan {registry : GRuleRegistry Sig}
+    {D : CriteriaData Sig}
+    {lemmas : List (ReusableLemma registry)} {fuel : Nat} {ctx₀ : Ctx Sig} {raise : String}
+    {probablyFalse : List String} {d : LeafPlanData}
+    (h : allTracesData registry D lemmas fuel ctx₀ raise probablyFalse = .plan d) :
+    ∃ p, synthPlanE registry D fuel ctx₀ = .ok p ∧ leafPlanData registry D ctx₀ p = .ok d := by
+  unfold allTracesData at h
+  split at h
+  · cases h
+  · rename_i p hp
+    split at h
+    · rename_i d' hd
+      cases h
+      exact ⟨p, synthPlanE_of_until hp, hd⟩
+    · cases h
+  · cases h
+
+/-- **Where the plan search fails at a leaf with no move, `allTracesData` reports the first such
+leaf**, alone, with the note that the search stopped there: the search `certify_all_traces` runs
+stops at it (`synthPlanUntil_firstLeafStop`). -/
+theorem allTracesData_first_stuck {registry : GRuleRegistry Sig}
+    {D : CriteriaData Sig}
+    {lemmas : List (ReusableLemma registry)} {fuel : Nat} {ctx₀ : Ctx Sig} {raise : String}
+    {probablyFalse : List String} {ls : List (OpenLeaf Sig)} {l : OpenLeaf Sig}
+    (h : synthPlanE registry D fuel ctx₀ = .error ls) (hl : ls.find? (!·.fuelOut) = some l) :
+    allTracesData registry D lemmas fuel ctx₀ raise probablyFalse =
+      .failure (failureReport registry D fuel raise probablyFalse [stoppedNote]
+        (pickFailure registry D (ReusableLemma.seededFormulas lemmas ctx₀) [l])) := by
+  unfold allTracesData
+  rw [synthPlanUntil_firstLeafStop, h]
+  simp only [hl]
 
 end Tamalean.Core.Refutation.Search
