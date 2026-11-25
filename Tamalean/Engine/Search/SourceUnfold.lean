@@ -173,6 +173,26 @@ is solved by the rules. -/
     else some (patternGoal T (.func f ((List.range n).map fun k => .metaVar ⟨k⟩)))
   apps ++ [patternGoal T (.metaVar ⟨0⟩)]
 
+/-- **The theory is a destructor layer over free constructors, or a ground layer over one**, read
+off the theory itself: it is structural (`GTheory.constructorStructural`), or every symbol that is
+no destructor and has an argument is argument-wise (`GTheory.argwise`) or has a table of variants
+for equations only (`SymbolVariants.equationsOnly`), the table a ground layer records for the head
+of each of its equations (`GroundRules.ruleVariants`).  The ground layer's other symbols that are
+not argument-wise are the constants its equations return, which have no argument.  The carrier of
+`builtins: signing` passes: `verify` has its table, `true` is a constant, and every other symbol
+is argument-wise.  Diffie–Hellman's, xor's and multiset union's fail, at `exp`, `⊕` and `+`.
+
+A ground equation brings no deconstruction rule (`c_verify` and `c_true` are constructions, as in
+Tamarin), so over such a theory the chains of a table end as over a destructor layer.  The
+source-table commands read it to decide whether a table is worth making
+(`Interactive.structuralOrGroundLayer`, the frontend's `emitSourceTables`); no certificate reads
+it. -/
+@[expose] def _root_.Tamalean.Core.GTheory.structuralOrGroundLayerB (T : GTheory Sig) : Bool :=
+  T.constructorStructural || Sig.toGTermSignature.funSymbols.all fun f =>
+    let n := Sig.toGTermSignature.funArity f
+    Sig.toGTermSignature.isDestructor f || n == 0 || T.argwise f
+      || (variantsOf T f n).any (·.equationsOnly)
+
 /-- The fresh name of a bare goal: the term its condition sorts fresh (`bareGoal` with `fresh`). -/
 @[expose] def goalFreshName? (goal : Ctx Sig) : Option Sig.GTermPattern :=
   goal.findSome? fun c => match c with
