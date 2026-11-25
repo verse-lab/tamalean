@@ -264,7 +264,9 @@ structures of hypotheses, one for each known gap.  This file checks
 * that the statements, the reachability they rest on, the conjuncts of the invariant proved over
   it, the decomposition of every reduction into pieces and the preservation it gives
   (`checkReductionFromG_decomposition`, `Reached.holds`), the search's steps as its model's
-  (`synthPlanE_leaves`, `synthPlanE_more_fuel`), and the plan checker's acceptance of the
+  (`synthPlanE_leaves`, `synthPlanE_more_fuel`), the search `certify` runs, which stops at the
+  first leaf whose trace is accepted, as the plan search where it stops nowhere
+  (`synthPlanUntil_eq`), and the plan checker's acceptance of the
   converted plan with no leaf in Lean's context (`checkLeafPlan_leafPlanOf`,
   `leafPlanOf_leanLeaves_nil`), use the standard axioms only: the gaps are hypotheses, and
   nothing else is assumed;
@@ -488,6 +490,12 @@ info: 'Tamalean.Core.Refutation.Search.certifyData_trace' depends on axioms: [pr
 -/
 #guard_msgs in
 #print axioms certifyData_trace
+
+/--
+info: 'Tamalean.Core.Refutation.Search.synthPlanUntil_eq' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms synthPlanUntil_eq
 
 /--
 info: 'Tamalean.Core.Refutation.Search.acceptedMoves_ne_nil_of_eager' depends on axioms: [propext,

@@ -64,7 +64,8 @@ The solver contributes only *choice*:
   module): the tiers that rank the moves, and one greedy search (Tamarin-style — commit to the
   first applicable candidate, only the checker's case splits branch; nothing is undone), run
   once: a failure is reported, never retried with another configuration.  The tactics run it
-  compiled, in the elaborator, emitting a minimal plan (`goGreedyMin`) that the kernel checks;
+  compiled, in the elaborator, emitting a minimal plan (`goGreedyMin`) that the kernel checks, and
+  `certify` stops it at the first leaf with no move whose trace is accepted (`synthPlanUntil`);
   the step tactics ask it for one step (`nodeStep`) or for a refutation with open leaves
   (`outline`).
 
@@ -113,7 +114,7 @@ from the ceilings of the plan's root (`Checker.Supply`, `checkLeafPlanFrom`), an
 search down a path: every function that asks the checker for the cases of a reduction, or that
 names something above the names of its context, is given the supply `next` of the context, and a
 case comes with its own.  Nothing here scans a context for the next free name but where a search
-starts: `synthPlanE`, and a step tactic's question about one context.  The functions a test calls
+starts: `synthPlanE` and `synthPlanUntil`, and a step tactic's question about one context.  The functions a test calls
 on one context (`acceptedMoves`, `saturationMove?`, `chaseMoves`, `producerMoves`, `Memo.update`,
 `groupSolveMove?`, `substitutionMove?`) take the supply last, with the context's ceilings as its
 default; the search passes it. -/

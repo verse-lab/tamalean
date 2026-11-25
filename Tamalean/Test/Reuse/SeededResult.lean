@@ -29,8 +29,9 @@ the step of `R` says `not('a' = 'b')`: `distinct`, seeded.
   it fails (formulas: a guarded universal has an instance the leaf lacks …)".
 * `solved_table` with `distinct` finds the leaf solved, with a trace that realizes it.  It used to
   find it not solved, with a trace although the check rejected it.
-* `certify` with `distinct` reports the attack, as it did before: it builds a trace from every
-  open leaf, whatever the check says of it (`Search.certifyData`).
+* `certify` with `distinct` reports the attack, as it did before: it builds a trace from each
+  leaf the search stops at for want of a move, whatever the check says of it, and stops at the
+  first whose trace is accepted (`Search.certifyData`).
 
 A reused lemma with quantifiers did not reach the case in the two variants tried, before or after:
 `All y #k. Q(y) @ #k ==> not(y = 'b')` reused for a lemma whose negation's instance says it up to
