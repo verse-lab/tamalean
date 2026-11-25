@@ -1533,11 +1533,8 @@ registered as graph sources with its certificate (`SourceEntry.graphSources`:
 `DefaultGraphSourcesUnderCriteria` with `CertifiedGraphSourcesOn`, `DefaultGraphSources` with
 `CertifiedGraphSources`, from the entries' certificates by `SourceEntry.graphSourcesExtendOn`).
 Every tactic reads them, before the rules: `certify`, the step tactics, the plans by hand and the
-search for a trace the first, `certify_all_traces` the second.  The table over every trace is the
-depth-0 unfolding's (`tamalean.sourceTableDepth 0`: the sending step solved, no premise of a single
-producer): over every trace, where no criterion closes a case, the deeper table's cases multiply
-the branches of a search that fails (a dead end of `MinimalPSK` over every trace did not end in
-twenty minutes with it, and takes about one with this one).
+search for a trace the first, `certify_all_traces` the second.  The unfolding computes both alike,
+with the premise depth of `tamalean.sourceTableDepth` (default 4).
 
 **Which models get which table.**  Both tables where the model's theory is a destructor layer over
 free constructors; a model with ground equations gets them where `base`, the model without them,
@@ -1608,7 +1605,7 @@ def emitSourceTables (registry : String) (base := registry) (underCriteria := tr
         s!"{T}.checked⟩")
   -- the table over every trace, over a destructor layer only
   unless structural do return
-  emitCmd s!"set_option tamalean.sourceTableDepth 0 in\nsource_table_all_traces {TAll} for {registry}"
+  emitCmd s!"source_table_all_traces {TAll} for {registry}"
   emitCmd (s!"instance (priority := mid) : {ns}.DefaultGraphSources {registry} :=\n" ++
     s!"  ⟨{ns}.SourceEntry.graphSources {TAll}⟩")
   emitCmd (s!"instance : {ns}.CertifiedGraphSources {registry}\n" ++

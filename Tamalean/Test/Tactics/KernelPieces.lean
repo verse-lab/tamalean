@@ -15,8 +15,9 @@ grows with the plan it checks in one declaration.  A plan of more nodes than
 `tamalean.kernelPieceNodes` (default 200) is checked in pieces: whole cases of its reductions are
 cut out, each checked in an auxiliary theorem `…_kernel_piece_<k>` from the supply and the
 context the checker reaches it with, and closed in the plan above it by that theorem
-(`checkLeafPlanPiece_sound` and its forms).  The MinimalPSK plans below have some 20 to 70 nodes,
-so a bound of 8 cuts each into several pieces, nested ones among them, all read with the model's
+(`checkLeafPlanPiece_sound` and its forms).  The MinimalPSK plans over non-redundant traces below
+have some 20 to 60 nodes, so a bound of 8 cuts each into several pieces, nested ones among them;
+the one over every trace has 8, and a bound of 3 cuts it.  All three are read with the model's
 graph sources: over non-redundant traces (`certify`) and over every trace (`certify_all_traces`).
 The one-time pad of `Test/Spthy/XorPad.lean`, a model over xor, has its source table under its
 criteria, which the frontend registers, and no graph source over every trace.  Read with its table
@@ -50,7 +51,8 @@ theorem injective_agreement_A :
             | (Ex C #r. Reveal(C) @ #r & Honest(C) @ #i) := by
   certify
 
-/-- A first-message payload, over every trace, in pieces of at most 8 nodes. -/
+set_option tamalean.kernelPieceNodes 3 in
+/-- A first-message payload, over every trace, in pieces of at most 3 nodes. -/
 theorem first_message_payload :
     ModuloTheory.Holds registry (tamarinFormula
       All x k #i. KU(senc(⟨"1", x⟩, k)) @ #i
