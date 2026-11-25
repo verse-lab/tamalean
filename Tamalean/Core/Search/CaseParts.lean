@@ -7,8 +7,8 @@ import Tamalean.Core.Search.Invariant.Decompositions
 /-!
 # The cases of a graph source built of parts keep the invariant
 
-The graph sources an invariant of the model's rules proves (the exposure analysis, the keyed
-origin) build each case of a few **parts** (`CasePart`): the step of a rule at a slot under an
+The graph sources an invariant of the model's rules proves (the exposure analysis) build each
+case of a few **parts** (`CasePart`): the step of a rule at a slot under an
 instance the source writes out, with its side conditions and actions (`nodeBody`) and its
 premises exploited (`withExploit`); an ordering of two slots; an equation; an observed action; an
 edge or a chain.  The step at the goal and the witness of the shared builders are such parts

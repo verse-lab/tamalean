@@ -105,8 +105,6 @@ import all Tamalean.Core.Proof.Invariants.ExposureCoverSound
 import all Tamalean.Core.Proof.Invariants.ExposureGraphSound
 import all Tamalean.Core.Proof.Invariants.FreshOrigin
 import all Tamalean.Core.Proof.Invariants.InvariantCoverSound
-import all Tamalean.Core.Proof.Invariants.KeyedOriginGraphSound
-import all Tamalean.Core.Proof.Invariants.KeyedOriginSound
 import all Tamalean.Core.Proof.Invariants.KnowledgeAtom
 import all Tamalean.Core.Proof.Invariants.KnowledgeInvariantSound
 import all Tamalean.Core.Proof.Invariants.TheoryExposureSound

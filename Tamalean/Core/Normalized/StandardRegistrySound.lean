@@ -9,8 +9,7 @@ public import Tamalean.Core.Normalized.Semantics
 
 In a standard registry (`GRuleRegistry.StandardWith`, `StandardRegistry.lean`) a step that
 concludes a `KU` fact fired `coerce`, `pub`, `genFresh` or a construction rule `ku_f`
-(`ku_producer_classification`), and the rule of a construction step is the attacker's `ku_f`
-(`kuApply_lawful`): the protocol rules conclude no attacker fact.
+(`ku_producer_classification`): the protocol rules conclude no attacker fact.
 -/
 
 public section
@@ -85,25 +84,5 @@ theorem ku_producer_classification {registry : GRuleRegistry Sig}
     · obtain ⟨u, -, -, -, hr, -⟩ := AttackerRules.mem_kdUnionRules Sig hKdU
       exact absurd (hr ▸ hfpmem) (by simp [AttackerRules.kdUnionRule])
   · exact absurd hfpmem (hnoKU _ hPs p)
-
-/-- **The rule of a construction step in a standard registry is the attacker's `ku_f`**
-(`AttackerRules.kuApplyLawful`): a protocol rule concludes no `KU`, and every rule of the default
-attacker is the attacker's. -/
-theorem kuApply_lawful {registry : GRuleRegistry Sig} {thys unions : List Sig.FunSym}
-    (hstd : registry.StandardWith thys unions) {lr : GLawfulProtocolRule Sig}
-    (hmem : lr ∈ registry.rules) {f : Sig.FunSym}
-    (hku : lr.rule = AttackerRules.kuApplyRule Sig f) : lr = AttackerRules.kuApplyLawful Sig f := by
-  obtain ⟨_, axioms, ps, hrules, hnoKUKD, _⟩ := hstd
-  rw [hrules, List.mem_append] at hmem
-  rcases hmem with hmem | hmem
-  · have hrole := AttackerRules.defaultAttackerRules_role Sig axioms thys unions lr hmem
-    cases lr
-    simp only at hku hrole
-    subst hku hrole
-    rfl
-  · have h := List.all_eq_true.mp hnoKUKD lr hmem
-    simp only [protoConcludesNoAttacker, Bool.and_eq_true, List.all_eq_true, hku,
-      AttackerRules.kuApplyRule] at h
-    exact absurd (h.2 _ List.mem_cons_self) (by simp)
 
 end Tamalean.Core.StandardRegistry

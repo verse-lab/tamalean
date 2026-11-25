@@ -1,11 +1,11 @@
 module
 
-public import Tamalean.Examples.DH.SignatureCheck
+public import Tamalean.Examples.DH.SourcesGroup
+public import Tamalean.Core.Proof.Invariants.KnowledgeInvariantSound
 public import Tamalean.Theories.DHGroup.PossCover
-public import Tamalean.Core.Proof.Invariants.KeyedOriginGraphSound
-meta import Tamalean.Examples.DH.SignatureCheck
+meta import Tamalean.Examples.DH.SourcesGroup
+meta import Tamalean.Core.Proof.Invariants.KnowledgeInvariantSound
 meta import Tamalean.Theories.DHGroup.PossCover
-meta import Tamalean.Core.Proof.Invariants.KeyedOriginGraphSound
 import Tamalean.Theories
 meta import Tamalean.Theories
 
@@ -30,9 +30,10 @@ cases per role and closes each.
 
 The file registers the model's graph sources.  For the traces its criteria keep, which `certify`
 reads: the possibility analysis, then the model's table refined by its sources lemma `types`
-(`typesTable`), Tamarin's refined sources.  Over every trace, which `certify_all_traces` reads,
-the model has no table (they need the criteria), and the signature source of `SignatureCheck.lean`
-answers instead; no source there answers `KU` of a fresh name.
+(`typesTable`), Tamarin's refined sources, whose entry of `KU(sign(?0, ?1))` is Tamarin's refined
+source of a signature.  Over every trace, which `certify_all_traces` reads, the model has no
+table (they need the criteria): the possibility analysis is its one source there, and no source
+there answers `KU` of a signature or of a fresh name.
 -/
 
 public section
@@ -96,34 +97,30 @@ theorem table_valid : coverCheck (domain view) names table baseRegistry.rules = 
 name. -/
 theorem payload : baseRegistry.freshPayloadCheck = true := by decide
 
+/-- The registry produces `Fr` facts only through `fr`. -/
+theorem frFromFresh : baseRegistry.frFromFresh := GRuleRegistry.frFromFresh_of_B (by decide)
+
 /-- The carrier: Tamarin's DH theory with the model's destructor equations. -/
 theorem carrier : DHCarrier baseRegistry.theory view.S :=
   DHCarrier.ofWithDestructors theorySymbols _ _ _
 
 open Tamalean.Core.Refutation.Checker in
-/-- **The graph sources for `DH.baseRegistry` over every trace**, of `KU` actions: the signature
-source (`SignatureCheck`) and the possibility analysis.  No proof runs `certify_all_traces` on
-this model, so nothing reads this list today.  The keyed origin stays in it all the same: it is
-the model's only source of a signature over every trace, and no other model registers that
-kind of source, so taking it out of this list retires the kind, which is a step of its own. -/
+/-- **The graph sources for `DH.baseRegistry` over every trace**, of `KU` actions: the possibility
+analysis.  No proof runs `certify_all_traces` on this model, so nothing reads this list today. -/
 @[expose] def graphSources : List (GraphSource protocolSig) :=
-  [KeyedOrigin.graphSource baseRegistry SignatureCheck.view,
-   keyGraphSource baseRegistry view.S names]
+  [keyGraphSource baseRegistry view.S names]
 
 open Tamalean.Core.Refutation.Checker in
 /-- The graph sources over every trace, which `certify_all_traces` reads. -/
 instance : DefaultGraphSources baseRegistry := ⟨graphSources⟩
 
 open Tamalean.Core.Refutation.Checker in
-/-- **The graph sources' certificate**: each is an invariant of the model's rules. -/
+/-- **The graph sources' certificate**: the analysis is an invariant of the model's rules. -/
 instance : CertifiedGraphSources baseRegistry graphSources :=
   ⟨by
-    simp only [graphSources, List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp,
-      forall_eq]
-    refine ⟨fun hv hn => ?_, fun hv hn => ?_⟩
-    · exact KeyedOrigin.graphSource_extendsOn SignatureCheck.checked (fun _ => True) hv hn
-    · exact keyGraphSource_extendsOn baseRegistry view carrier rfl names table table_valid
-        payload SignatureCheck.frFromFresh (fun _ => True) hv hn⟩
+    simp only [graphSources, List.mem_singleton, forall_eq]
+    exact fun hv hn => keyGraphSource_extendsOn baseRegistry view carrier rfl names table
+      table_valid payload frFromFresh (fun _ => True) hv hn⟩
 
 /-- **`lemma types [sources]` of `dh.spthy` over the traces the model's criteria keep, by
 Tamarin's induction** (`certify by_induction`), with the model's raw table and the table of its
@@ -181,7 +178,7 @@ instance : CertifiedGraphSourcesOn baseRegistry
     simp only [graphSourcesUnderCriteria, List.cons_append, List.mem_cons, List.mem_append]
     rintro g (rfl | hg | hg)
     · exact fun hv hn => keyGraphSource_extendsOn baseRegistry view carrier rfl names table
-        table_valid payload SignatureCheck.frFromFresh _ hv hn
+        table_valid payload frFromFresh _ hv hn
     · exact SourceEntry.graphSourcesExtendOn baseRegistry _ typesTable.checked g hg
     · exact SourceEntry.graphSourcesWithPremisesExtendOn baseRegistry _
         DH.baseRegistry_premiseTable.checked g hg⟩

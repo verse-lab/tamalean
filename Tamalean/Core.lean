@@ -178,8 +178,6 @@ public import Tamalean.Core.Proof.Invariants.InvariantCoverSound
 public import Tamalean.Core.Theory.LayerAtomsSound
 public import Tamalean.Core.Proof.Invariants.TheoryExposureSound
 public import Tamalean.Core.Proof.Invariants.ACLayerAtoms
-public import Tamalean.Core.Proof.Invariants.KeyedOriginSound
-public import Tamalean.Core.Proof.Invariants.KeyedOriginGraphSound
 public import Tamalean.Core.Normalized.TraceReplay
 public import Tamalean.Core.Normalized.UnionDeconstruction
 public import Tamalean.Core.Normalized.TraceEvalSound

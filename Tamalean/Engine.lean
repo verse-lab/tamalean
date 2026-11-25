@@ -48,7 +48,6 @@ public import Tamalean.Engine.Proof.Constraints.TimeGuard
 public import Tamalean.Engine.Proof.Constraints.Last
 public import Tamalean.Engine.Proof.Invariants.ExposureCover
 public import Tamalean.Engine.Proof.Invariants.InvariantCover
-public import Tamalean.Engine.Proof.Invariants.KeyedOrigin
 public import Tamalean.Engine.Proof.Invariants.KnowledgeInvariant
 public import Tamalean.Engine.Proof.Invariants.TheoryExposure
 public import Tamalean.Engine.Proof.Matching.CertCheck
