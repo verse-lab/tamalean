@@ -26,7 +26,7 @@ The criterion is about normal forms, and this file is what it reads of the multi
 * `unionAt`: `mun` is a union of the theory's rewrite theory, `RTheory.ofAC (AC.acSpec₁ mun)`: it
   is declared associative-commutative, and the normalizer at `mun` flattens both arguments and
   sorts.  A model's destructor equations and ground equations are layered on that theory, and
-  keep it (`RTheory.withDestructors_unionAt`, `RTheory.withGround_unionAt`);
+  keep it (`RTheory.withDestructors_unionAt`);
 * `unionCarrier`: so `mun` is a union of the theory's carrier (`GTheory.UnionCarrier`): the
   normal form of `x ++ y` is a union whose elements (`AC.bag mun`) are the elements of the
   normal forms of `x` and of `y`, the two parts of a union in normal form are in normal form,

@@ -167,7 +167,6 @@ public import Tamalean.Core.Proof.Matching.ValuationsBridge
 public import Tamalean.Core.Proof.Invariants.KnowledgeInvariantSound
 public import Tamalean.Core.Proof.Invariants.KnowledgeAtom
 public import Tamalean.Core.Proof.Invariants.FreshOrigin
-public import Tamalean.Core.Theory.GroundLayerSound
 public import Tamalean.Core.Theory.ShapeLaw
 public import Tamalean.Core.Theory.RootHeads
 public import Tamalean.Core.Theory.UnionNormalForm

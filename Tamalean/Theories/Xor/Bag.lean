@@ -47,7 +47,7 @@ include hd in
 theorem canon_Nm (t : GTerm TSig) : Canon xr zr (Nm xr zr D t) := by
   have h := Normalization.canon_norm (destrTop_topCanon (xorTheory xr zr) D (xorTheory_composable xr zr) hd) t
   exact (canon_iff xr zr _).mpr
-    (canon_c_to_r (xorTheory xr zr) D h)
+    (canon_c_to_r (xorTheory xr zr) D hd h)
 
 include hd in
 /-- At `xr` the combined normalizer is `xorTop` on the normalized arguments. -/

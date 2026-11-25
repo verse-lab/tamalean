@@ -1,6 +1,6 @@
 module
 
-public import Tamalean.Core.Theory.GroundLayerSound
+public import Tamalean.Core.Theory.DestructorLayerSound
 public import Tamalean.Core.Normalized.ConstructorLaws
 public import Tamalean.Engine.Syntax.Names
 import Tamalean.Core.Normalized.DestructorFreeSound
@@ -33,10 +33,9 @@ lies in the normal form of an argument, or is new and passes both tests at its h
   headed by a foreign symbol lies in an argument (`Composable.alien_subterm`), and at a foreign
   symbol normalization is argument-wise.  Diffie–Hellman, xor and multiset union are such
   theories, and so is the free one.
-* The destructor layer keeps it (`destrTop_normShapeStep`): at a symbol that is no destructor, no
-  destructor equation applies.
-* A ground layer keeps it where every right-hand side is a public name without a prime or a
-  nullary constructor (`groundTop_normShapeStep`, `GroundRules.rhsKeptB`): an application that
+* The layer of a model's equations keeps it (`destrTop_normShapeStep`) where every equation's
+  head is a destructor or its right-hand side a public name without a prime or a nullary
+  constructor (`GTermPattern.rhsKept`): at a symbol that is no destructor, an application that
   matches a ground equation normalizes to its right-hand side.
 
 `GTheory.ShapeLaw.ofRTheory` turns the step into the law of the carrier.
@@ -146,97 +145,59 @@ theorem RTheory.Composable.normShapeStep {R : RTheory TSig} (hc : R.Composable)
         obtain ⟨a, ha, rfl⟩ := List.mem_map.mp hcm
         exact .inl ⟨a, ha, hsub⟩
 
-/-! ## The destructor layer -/
+/-! ## The layer of the model's equations -/
+
+/-- **A ground right-hand side passes both tests**: a public name without a prime, or a nullary
+constructor (Tamarin's `true`).  Decidable. -/
+@[expose] def GTermPattern.rhsKept {TSig : GTermSignature} : GTermPattern TSig → Bool
+  | .const c => unprimedName c
+  | .func c [] => !TSig.isDestructor c
+  | _ => false
 
 section Destructors
 
 variable (R : RTheory TSig) (D : DestructorRules TSig) (hc : R.Composable) (hd : D.DisjointFrom R)
 
 include hc hd in
-/-- **The destructor layer keeps the law**, where every destructor equation's head is a
-destructor: at a symbol that is no destructor, no destructor equation applies, and the layer is
-the theory's own constructor on arguments in its normal form. -/
+/-- **The layer keeps the law**, where every rule's head is a destructor or its right-hand side
+passes both tests (`GTermPattern.rhsKept`): at a symbol that is no destructor, an application
+that matches a ground equation normalizes to its right-hand side, whose only subterm is itself,
+and every other is the theory's own constructor on arguments in its normal form. -/
 theorem destrTop_normShapeStep (hR : NormShapeStep R.rNorm)
-    (hD : ∀ r ∈ D.rules, TSig.isDestructor r.head = true) :
+    (hD : ∀ r ∈ D.rules, TSig.isDestructor r.head = true ∨ r.rhs.rhsKept = true) :
     NormShapeStep (norm (destrTop R D)) := by
   intro f args hf u hu
   rw [norm_func] at hu
   have hcsR : ∀ c ∈ args.map (norm (destrTop R D)), Canon R.top c := by
     intro c hc'
     obtain ⟨a, _, rfl⟩ := List.mem_map.mp hc'
-    exact canon_c_to_r R D (canon_norm (destrTop_topCanon R D hc hd) a)
-  have hnone : D.ruleFor f = none := by
-    cases hr : D.ruleFor f with
-    | none => rfl
-    | some r =>
-        obtain ⟨hr', rfl⟩ := D.ruleFor_some hr
-        rw [hD r hr'] at hf
-        cases hf
-  rw [destrTop_of_none R D hnone] at hu
-  have hmap : (args.map (norm (destrTop R D))).map (norm R.top) =
-      args.map (norm (destrTop R D)) :=
-    (List.map_congr_left fun c h' => canon_norm_eq (hcsR c h')).trans (List.map_id _)
-  rcases hR f _ hf u (by
-      change u.IsSubterm (norm R.top (.func f _))
-      rw [norm_func, hmap]
-      exact hu) with ⟨c, hcm, hsub⟩ | hk
-  · obtain ⟨a, ha, rfl⟩ := List.mem_map.mp hcm
-    change u.IsSubterm (norm R.top _) at hsub
-    rw [canon_norm_eq (hcsR _ (List.mem_map_of_mem ha))] at hsub
-    exact .inl ⟨a, ha, hsub⟩
-  · exact .inr hk
-
-end Destructors
-
-/-! ## The ground layer -/
-
-namespace GroundRules
-
-/-- **Every right-hand side passes both tests**: a public name without a prime, or a nullary
-constructor (Tamarin's `true`).  Decidable. -/
-@[expose] def rhsKeptB (G : GroundRules TSig) : Bool :=
-  G.rules.all fun r => match r.rhs with
-    | .const c => unprimedName c
-    | .func c [] => !TSig.isDestructor c
-    | _ => false
-
-end GroundRules
-
-section Ground
-
-variable (B : RTheory TSig) (G : GroundRules TSig) (hB : B.AlienSubterm) (hG : G.DisjointFrom B)
-
-include hB hG in
-/-- **A ground layer keeps the law**, where every right-hand side passes both tests
-(`GroundRules.rhsKeptB`): an application that matches a ground equation normalizes to its
-right-hand side, whose only subterm is itself, and every other is the base's constructor on
-arguments in its normal form. -/
-theorem groundTop_normShapeStep (hBs : NormShapeStep B.rNorm) (hrhs : G.rhsKeptB = true) :
-    NormShapeStep (norm (groundTop B G)) := by
-  intro f args hf u hu
-  rw [norm_func] at hu
-  have hcsB := canon_b_of_norm B G hB hG args
-  have base : u.IsSubterm (B.top f (args.map (norm (groundTop B G)))) →
-      (∃ a ∈ args, u.IsSubterm (norm (groundTop B G) a)) ∨ u.headKept = true := by
+    exact canon_c_to_r R D hd (canon_norm (destrTop_topCanon R D hc hd) a)
+  have base : u.IsSubterm (R.top f (args.map (norm (destrTop R D)))) →
+      (∃ a ∈ args, u.IsSubterm (norm (destrTop R D) a)) ∨ u.headKept = true := by
     intro hu
-    rcases hBs f _ hf u (by
-        change u.IsSubterm (norm B.top (.func f _))
-        rw [norm_func, map_norm_of_canon B hcsB]
+    have hmap : (args.map (norm (destrTop R D))).map (norm R.top) =
+        args.map (norm (destrTop R D)) :=
+      (List.map_congr_left fun c h' => canon_norm_eq (hcsR c h')).trans (List.map_id _)
+    rcases hR f _ hf u (by
+        change u.IsSubterm (norm R.top (.func f _))
+        rw [norm_func, hmap]
         exact hu) with ⟨c, hcm, hsub⟩ | hk
     · obtain ⟨a, ha, rfl⟩ := List.mem_map.mp hcm
-      change u.IsSubterm (norm B.top _) at hsub
-      rw [canon_norm_eq (hcsB _ (List.mem_map_of_mem ha))] at hsub
+      change u.IsSubterm (norm R.top _) at hsub
+      rw [canon_norm_eq (hcsR _ (List.mem_map_of_mem ha))] at hsub
       exact .inl ⟨a, ha, hsub⟩
     · exact .inr hk
-  cases hr : G.ruleFor f with
-  | none => rw [groundTop_of_none B G hr] at hu; exact base hu
+  cases hr : D.ruleFor f with
+  | none => rw [destrTop_of_none R D hr] at hu; exact base hu
   | some r =>
-      cases hm : dmatchList r.args (args.map (norm (groundTop B G))) [] with
-      | none => rw [groundTop_of_nomatch B G hr hm] at hu; exact base hu
+      cases hm : dmatchList r.args (args.map (norm (destrTop R D))) [] with
+      | none => rw [destrTop_of_nomatch R D hr hm] at hu; exact base hu
       | some σ =>
-          rw [groundTop_of_match B G hr hm] at hu
+          rw [destrTop_of_match R D hr hm] at hu
+          obtain ⟨hrm, rfl⟩ := D.ruleFor_some hr
           right
-          have hrr := List.all_eq_true.mp hrhs r (G.ruleFor_some hr).1
+          have hrr := (hD r hrm).resolve_left (by rw [hf]; simp)
+          unfold GTermPattern.rhsKept at hrr
           split at hrr
           · rename_i c hc'
             rw [hc'] at hu
@@ -249,7 +210,7 @@ theorem groundTop_normShapeStep (hBs : NormShapeStep B.rNorm) (hrhs : G.rhsKeptB
             | func ha _ => cases ha
           · cases hrr
 
-end Ground
+end Destructors
 
 /-! ## The law of a carrier -/
 
@@ -294,29 +255,13 @@ theorem GTheory.ShapeLaw.ofRTheoryCS {R : RTheory Sig.toGTermSignature}
   ⟨h.norm, h.groups⟩
 
 /-- **A model's carrier has the shape law**: a composable builtin whose own symbols are no
-destructors, the model's destructor equations, whose heads are destructors, and its ground
-equations, whose right-hand sides pass both tests (`GroundRules.rhsKeptB`), where the builtin's
-groups apply no destructor. -/
-theorem RTheory.withGround_shapeLaw (R : RTheory Sig.toGTermSignature)
-    (D : DestructorRules Sig.toGTermSignature) (hc : R.Composable) (hd : D.DisjointFrom R)
-    (hth : ∀ f, R.isOpaque f = false → Sig.isDestructor f = false)
-    (hD : ∀ r ∈ D.rules, Sig.isDestructor r.head = true)
-    (hg : ∀ G ∈ R.groups, Sig.isDestructor G.op = false ∧
-      G.inv.all (fun i => !Sig.isDestructor i) = true)
-    (G : GroundRules Sig.toGTermSignature)
-    (hG : G.DisjointFrom (RTheory.withDestructors R D hc hd)) (hrhs : G.rhsKeptB = true) :
-    (GTheory.ofRTheory (RTheory.withGround (RTheory.withDestructors R D hc hd) G
-      (withDestructors_alienSubterm R D hc hd) hG)).ShapeLaw :=
-  .ofRTheory (groundTop_normShapeStep _ G (withDestructors_alienSubterm R D hc hd) hG
-    (destrTop_normShapeStep R D hc hd (hc.normShapeStep hth) hD) hrhs) hg
-
-/-- **A model's carrier without ground equations has the shape law**: a composable builtin whose
-own symbols are no destructors, and the model's destructor equations, whose heads are
-destructors, where the builtin's groups apply no destructor. -/
+destructors, and the model's equations, whose heads are destructors or whose right-hand sides pass
+both tests (`GTermPattern.rhsKept`: a name without a prime, or a nullary constructor such as
+`true`), where the builtin's groups apply no destructor. -/
 theorem RTheory.withDestructors_shapeLaw (R : RTheory Sig.toGTermSignature)
     (D : DestructorRules Sig.toGTermSignature) (hc : R.Composable) (hd : D.DisjointFrom R)
     (hth : ∀ f, R.isOpaque f = false → Sig.isDestructor f = false)
-    (hD : ∀ r ∈ D.rules, Sig.isDestructor r.head = true)
+    (hD : ∀ r ∈ D.rules, Sig.isDestructor r.head = true ∨ r.rhs.rhsKept = true)
     (hg : ∀ G ∈ R.groups, Sig.isDestructor G.op = false ∧
       G.inv.all (fun i => !Sig.isDestructor i) = true) :
     (GTheory.ofRTheory (RTheory.withDestructors R D hc hd)).ShapeLaw :=

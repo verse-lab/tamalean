@@ -30,7 +30,7 @@ What a theory has to supply beyond `NormalizerCert`:
   test reads too;
 * `subtermNormal` — a subterm of a normal form is a normal form, which every theory proves
   from its constructor's `TopCanon` (`Normalization.isNormalized_of_subterm`), and which the
-  destructor and ground layers keep.
+  layer of a model's equations keeps.
 
 The carrier of a rewrite theory (`GTheory.ofRTheory`) takes the AC engine at `ac` for its AC
 canonicalization (`GTheory.acCanon`), with its law (`ACCanonical`) from `acNormal` and the AC
@@ -102,8 +102,9 @@ structure RTheory (TSig : GTermSignature) where
     intro V h
     cases h
   /-- the tables of variants the theory has the two laws for at its own normalizer only
-  (`GTheory.variants`): a layer of further equations need not keep them.  A ground layer's tables
-  of its equations' heads (`GroundRules.variants`), whose cases mention the base's constructors -/
+  (`GTheory.variants`): a layer of further equations need not keep them.  The tables of the
+  ground equations' heads (`DestructorRules.groundVariants`), whose cases mention the base's
+  constructors -/
   topVariants : List (SymbolVariants TSig) := []
   topVariants_sound : ∀ V ∈ topVariants, V.Cover (norm top) ∧ V.Rewrites (norm top) := by
     intro V h

@@ -711,8 +711,8 @@ deconstruction rules conclude `KD` and log nothing), a reachable `Fr` holds a fr
 the normalizer brings no argument-wise head to the root (`GTheory.KeepsArgwiseRoots`), so that
 no construction but `ku_f` builds an `f`-application.  Decided once per model: a structural
 normalizer has the law (`GTheory.keepsArgwiseRoots_of_constructorStructural`), and so do
-multiset union and a ground layer over it (`RTheory.keepsArgwiseRoots`,
-`RTheory.withGround_keepsArgwiseRoots`).  Diffie-Hellman and xor do not: there a construction can
+multiset union and the layer of a model's equations with ground ones
+(`RTheory.keepsArgwiseRoots`, `RTheory.withDestructors_keepsArgwiseRoots`).  Diffie-Hellman and xor do not: there a construction can
 cancel to a pair (`(<a, b>^x)^(x⁻¹)`, `<a, b> ⊕ c ⊕ c`), which Tamarin's normal-form conditions
 for those theories rule out.  A union deconstruction can conclude `KD(<a, b>)`, from
 `KD(<a, b> ++ c)`; that is deconstruction knowledge, and the `coerce` that would log

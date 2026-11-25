@@ -152,8 +152,8 @@ theorem GTheory.ofRTheory_normFreshSubterm (R : RTheory Sig.toGTermSignature)
 
 /-! ## 4. The destructor layer
 
-`destrTop R D` given the law for `R.top`: a destructor *projects* to a subterm of an
-argument (`match_result_subterm`), an unmatched destructor head is inert on canonical
+`destrTop R D` given the law for `R.top`: a rule *projects* to a subterm of an argument or
+returns a ground right-hand side, which has no fresh atom (`match_result_cases`), an unmatched destructor head is inert on canonical
 arguments (`top_opaque_id`), and everywhere else it is `R.top` on `R`-canonical arguments,
 where `R`'s own law applies.  Same spine as `destrTop_fresh_occurs`. -/
 
@@ -175,7 +175,7 @@ theorem destrTop_normFreshSubterm (hR : NormFreshSubterm R.rNorm) :
     intro c hc'
     obtain ⟨a, _, rfl⟩ := List.mem_map.mp hc'
     exact canon_norm (destrTop_topCanon R D hc hd) a
-  have hcsR : ∀ c ∈ cs, Canon R.top c := fun c h' => canon_c_to_r R D (hcsC c h')
+  have hcsR : ∀ c ∈ cs, Canon R.top c := fun c h' => canon_c_to_r R D hd (hcsC c h')
   suffices ∃ c ∈ cs, (GTerm.fresh n).IsSubterm c by
     obtain ⟨c, hcmem, hsub⟩ := this
     obtain ⟨a, ha, rfl⟩ := List.mem_map.mp hcmem
@@ -186,8 +186,9 @@ theorem destrTop_normFreshSubterm (hR : NormFreshSubterm R.rNorm) :
       cases hm : dmatchList r.args cs [] with
       | some σ =>
           rw [destrTop_of_match R D hf hm] at h
-          obtain ⟨c, hcmem, hsub⟩ := match_result_subterm D hr hm
-          exact ⟨c, hcmem, h.trans hsub⟩
+          rcases match_result_cases D hr hm with ⟨c, hcmem, hsub⟩ | hg
+          · exact ⟨c, hcmem, h.trans hsub⟩
+          · exact (ground_no_fresh R D hd hr hg _ n h).elim
       | none =>
           rw [destrTop_of_nomatch R D hf hm,
             top_opaque_id R (hd.head_opaque r hr) hcsR] at h

@@ -97,7 +97,7 @@ registry, unless its theory is a ground layer over a destructor layer, as with `
 signing`, a test on the registry's own theory (`GTheory.structuralOrGroundLayerB`: every symbol
 that is no destructor and has an argument is argument-wise, or the head of a ground equation):
 the ground equations bring no deconstruction rule (`c_verify` and `c_true` are constructions),
-so the chains are the destructor layer's; or unless normal deduction is among
+so the chains are those of the destructor equations; or unless normal deduction is among
 the criteria (`normalDeductionAmong`: Diffie–Hellman and xor, with or without ground equations),
 whose forbidden patterns close a deconstruction at a theory symbol that Tamarin has no variant
 for and a `d_exp` step after another, so the chains end.  Over every trace there are no
@@ -355,9 +355,9 @@ private def emitEntry (T : TableArgs) (sc : SymCtx) (cache : Leaf.Cache) (name :
            kernelMs := t₃ - t₂, leavesMs := t₁ - t₀ }
 
 /-- Whether the commands make a table for `registry`: its theory is a destructor layer over free
-constructors, or a ground layer over one (`GTheory.structuralOrGroundLayerB`, evaluated by the
-kernel on the registry's own theory).  A ground layer adds no deconstruction rule, so its chains
-are the destructor layer's.  The certificate of a table needs nothing of the carrier. -/
+constructors, or one with ground equations (`GTheory.structuralOrGroundLayerB`, evaluated by the
+kernel on the registry's own theory).  Ground equations add no deconstruction rule, so the chains
+are those of the destructor equations.  The certificate of a table needs nothing of the carrier. -/
 def structuralOrGroundLayer (sig registry : Expr) : MetaM Bool := do
   let theory := mkApp2 (mkConst ``GRuleRegistry.theory) sig registry
   return (← kernelWhnf (mkApp2 (mkConst ``GTheory.structuralOrGroundLayerB) sig theory)).isConstOf

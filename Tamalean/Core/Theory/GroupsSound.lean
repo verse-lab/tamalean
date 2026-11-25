@@ -13,8 +13,8 @@ congruence: an equation `a = b` makes `a · b⁻¹` the unit (`Law.div_eq_unit`)
 identifies what the one below identifies (`Law.of_coarser`), which a faithful normalizer of a
 larger list of equations does (`Law.of_isNormalizingFor`).  It keeps the degree law where its normal
 forms are normal forms below and it normalizes an application of a symbol of the group as the one
-below does on its own normal forms (`DegreeLaw.of_layer`): a destructor or a ground layer, whose
-equations do not mention the group's symbols, which are the theory's (`SymbolGroup.inTheory`).
+below does on its own normal forms (`DegreeLaw.of_layer`): the layer of a model's equations, which
+do not mention the group's symbols, which are the theory's (`SymbolGroup.inTheory`).
 -/
 
 @[expose] public section

@@ -297,8 +297,7 @@ theorem DHCarrier.ofWithDestructors (S : Symbols Sig.toGTermSignature)
   argw_not_dh := by
     intro f hf
     have : destrOpaque (rtheory S) D f = true := hf
-    simp only [destrOpaque, Bool.and_eq_true] at this
-    simpa [dhLayer, rtheory] using this.1
+    simpa [dhLayer, rtheory] using ((destrOpaque_iff (rtheory S) D).mp this).1
   fresh := fun _ => rfl
   const := fun _ => rfl
 

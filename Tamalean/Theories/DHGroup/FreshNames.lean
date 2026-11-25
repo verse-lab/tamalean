@@ -21,11 +21,10 @@ a term without a fresh name from public names instead of concluding its `KD`:
   (`DHCarrier.inv_numerator_nil`); and a product's factors are not `one`, nothing cancels
   between them, and at most one has a denominator, since the comb of a normal form has the
   inverse of its denominator as one element (`DHCarrier.den_of_normal`);
-* **the construction laws of the frontend's carriers** (`constructionLaws_withDestructors`,
-  `constructionLaws_withGround`): normalizing a destructor-free, well-formed term gives one,
-  without a fresh name when the term has none.  At a constructor the destructor layer is the
-  group's normalizer, and the ground layer that or a right-hand side that is a public constant
-  or a nullary constructor; the group's normalizer builds applications of its five symbols, at
+* **the construction laws of the frontend's carriers** (`constructionLaws_withDestructors`):
+  normalizing a destructor-free, well-formed term gives one, without a fresh name when the term
+  has none.  At a constructor the layer of the model's equations is the group's normalizer or
+  gives a ground right-hand side, a public constant or a nullary constructor; the group's normalizer builds applications of its five symbols, at
   their arities, over the atoms of its arguments' bags, which are their subterms
   (`top_closed`).
 
@@ -386,29 +385,29 @@ theorem top_freshFree (f : Sig.FunSym) (args : List Sig.GTerm)
     f args h (freshFree_func h)
 
 omit hS in
-/-- At a constructor, the destructor layer over the group is the group's normalizing
-constructor: the destructor equations' heads are destructors. -/
-theorem destrTop_of_constructor (D : DestructorRules Sig.toGTermSignature)
-    (hDd : (D.rules.all fun r => Sig.isDestructor r.head) = true) {f : Sig.FunSym}
-    (hf : Sig.isDestructor f = false) (args : List Sig.GTerm) :
-    destrTop (rtheory S) D f args = top S f args := by
-  have hDc : D.ruleFor f = none := by
-    cases h : D.ruleFor f with
-    | none => rfl
-    | some r =>
-        obtain ⟨hr, rfl⟩ := D.ruleFor_some h
-        rw [(List.all_eq_true.mp hDd) r hr] at hf
-        cases hf
-  exact destrTop_of_none (rtheory S) D hDc args
+/-- **The layer over the group is the group's normalizing constructor, or gives the right-hand side
+of a rule at the head.** -/
+theorem destrTop_of_constructor (D : DestructorRules Sig.toGTermSignature) (f : Sig.FunSym)
+    (args : List Sig.GTerm) :
+    destrTop (rtheory S) D f args = top S f args ∨
+      ∃ r ∈ D.rules, r.head = f ∧ ∃ τ, destrTop (rtheory S) D f args = r.rhs.eval τ := by
+  cases hr : D.ruleFor f with
+  | none => exact .inl (destrTop_of_none (rtheory S) D hr args)
+  | some r =>
+      cases hm : dmatchList r.args args [] with
+      | none => exact .inl (destrTop_of_nomatch (rtheory S) D hr hm)
+      | some σ =>
+          obtain ⟨hrm, hh⟩ := D.ruleFor_some hr
+          exact .inr ⟨r, hrm, hh, _, destrTop_of_match (rtheory S) D hr hm⟩
 
 /-- **The carrier of a model over Diffie–Hellman has the construction laws**
-(`GTheory.ConstructionLaws`): the group with the model's destructor equations layered on it,
-whose heads are destructors (`hDd`), over the five symbols as constructors at their arities
-(`hS`).  A destructor-free term normalizes, one application at a time, by the group's
-normalizing constructor, which keeps terms constructible and without fresh names. -/
+(`GTheory.ConstructionLaws`): the group with the model's equations layered on it, whose right-hand
+sides at constructors are public constants or nullary constructors (`hrhs`), over the five symbols
+as constructors at their arities (`hS`).  A destructor-free term normalizes, one application at a
+time, by the group's normalizing constructor, which keeps terms constructible and without fresh
+names, or to a ground right-hand side. -/
 theorem constructionLaws_withDestructors (D : DestructorRules Sig.toGTermSignature)
-    (hd : D.DisjointFrom (rtheory S))
-    (hDd : (D.rules.all fun r => Sig.isDestructor r.head) = true) :
+    (hd : D.DisjointFrom (rtheory S)) (hrhs : D.rhsConstructorB = true) :
     (GTheory.ofRTheory (Sig := Sig)
       (RTheory.withDestructors (rtheory S) D (rtheory_composable S) hd)).ConstructionLaws := by
   refine ⟨fun t => ?_, fun t => ?_⟩
@@ -422,10 +421,15 @@ theorem constructionLaws_withDestructors (D : DestructorRules Sig.toGTermSignatu
         rw [GTerm.constructorOnly_func, Bool.and_eq_true, List.all_eq_true] at hco
         rw [GTerm.wellFormed_func, Bool.and_eq_true, List.all_eq_true, beq_iff_eq] at hwf
         have hf : Sig.isDestructor f = false := by simpa using hco.1
-        rw [norm_func, destrTop_of_constructor S D hDd hf]
-        refine top_constructible S hS f _ hf (by simpa using hwf.1) fun a ha => ?_
-        obtain ⟨b, hb, rfl⟩ := List.mem_map.mp ha
-        exact ih b hb (hco.2 b hb) (hwf.2 b hb)
+        rw [norm_func]
+        rcases destrTop_of_constructor S D f (args.map _) with h | ⟨r, hr, rfl, τ, h⟩
+        · rw [h]
+          refine top_constructible S hS _ _ hf (by simpa using hwf.1) fun a ha => ?_
+          obtain ⟨b, hb, rfl⟩ := List.mem_map.mp ha
+          exact ih b hb (hco.2 b hb) (hwf.2 b hb)
+        · rw [h]
+          obtain ⟨h1, h2, -⟩ := DestructorRules.rhsConstructorB_spec hrhs hr hf τ
+          exact ⟨h1, h2⟩
   · change t.constructorOnly = true → t.freshFree = true →
       (norm (destrTop (rtheory S) D) t).freshFree = true
     induction t using GTerm.inductionOn with
@@ -435,75 +439,14 @@ theorem constructionLaws_withDestructors (D : DestructorRules Sig.toGTermSignatu
         rw [GTerm.constructorOnly_func, Bool.and_eq_true, List.all_eq_true] at hco
         rw [GTerm.freshFree_func, List.all_eq_true] at hff
         have hf : Sig.isDestructor f = false := by simpa using hco.1
-        rw [norm_func, destrTop_of_constructor S D hDd hf]
-        refine top_freshFree S f _ fun a ha => ?_
-        obtain ⟨b, hb, rfl⟩ := List.mem_map.mp ha
-        exact ih b hb (hco.2 b hb) (hff b hb)
-
-/-- **The carrier of a model over Diffie–Hellman with ground equations has the construction
-laws**: the ground layer over the destructor layer over the group, whose right-hand sides are
-public constants or nullary constructors (`hrhs`).  At a constructor the ground layer gives such
-a right-hand side, or the destructor layer's, which is the group's. -/
-theorem constructionLaws_withGround (D : DestructorRules Sig.toGTermSignature)
-    (hd : D.DisjointFrom (rtheory S))
-    (hDd : (D.rules.all fun r => Sig.isDestructor r.head) = true)
-    (G : GroundRules Sig.toGTermSignature)
-    (hB : (RTheory.withDestructors (rtheory S) D (rtheory_composable S) hd).AlienSubterm)
-    (hG : G.DisjointFrom (RTheory.withDestructors (rtheory S) D (rtheory_composable S) hd))
-    (hrhs : G.rhsConstructorB = true) :
-    (GTheory.ofRTheory (Sig := Sig) (RTheory.withGround
-      (RTheory.withDestructors (rtheory S) D (rtheory_composable S) hd) G hB hG)).ConstructionLaws := by
-  -- at a constructor: a ground right-hand side, or the group's normalizing constructor
-  have hnode : ∀ (f : Sig.FunSym) (args : List Sig.GTerm), Sig.isDestructor f = false →
-      (∃ r ∈ G.rules, groundTop (RTheory.withDestructors (rtheory S) D (rtheory_composable S) hd)
-          G f args = r.rhs.eval (fun _ => .const "")) ∨
-        groundTop (RTheory.withDestructors (rtheory S) D (rtheory_composable S) hd) G f args =
-          top S f args := by
-    intro f args hf
-    have hB' : (RTheory.withDestructors (rtheory S) D (rtheory_composable S) hd).top f args =
-        top S f args := destrTop_of_constructor S D hDd hf args
-    cases hr : G.ruleFor f with
-    | none => exact .inr ((groundTop_of_none _ G hr args).trans hB')
-    | some r =>
-        cases hm : dmatchList r.args args [] with
-        | none => exact .inr ((groundTop_of_nomatch _ G hr hm).trans hB')
-        | some σ => exact .inl ⟨r, (G.ruleFor_some hr).1, groundTop_of_match _ G hr hm⟩
-  refine ⟨fun t => ?_, fun t => ?_⟩
-  · change t.constructorOnly = true → t.wellFormed = true →
-      (norm (groundTop _ G) t).constructorOnly = true ∧ (norm (groundTop _ G) t).wellFormed = true
-    induction t using GTerm.inductionOn with
-    | fresh _ | const _ => intro hco hwf; exact ⟨hco, hwf⟩
-    | func f args ih =>
-        intro hco hwf
-        rw [GTerm.constructorOnly_func, Bool.and_eq_true, List.all_eq_true] at hco
-        rw [GTerm.wellFormed_func, Bool.and_eq_true, List.all_eq_true, beq_iff_eq] at hwf
-        have hf : Sig.isDestructor f = false := by simpa using hco.1
         rw [norm_func]
-        rcases hnode f (args.map (norm (groundTop _ G))) hf with ⟨r, hr, h⟩ | h
+        rcases destrTop_of_constructor S D f (args.map _) with h | ⟨r, hr, rfl, τ, h⟩
         · rw [h]
-          obtain ⟨h1, h2, -⟩ := GroundRules.rhsConstructorB_spec hrhs hr
-          exact ⟨h1, h2⟩
-        · rw [h]
-          refine top_constructible S hS f _ hf (by simpa using hwf.1) fun a ha => ?_
-          obtain ⟨b, hb, rfl⟩ := List.mem_map.mp ha
-          exact ih b hb (hco.2 b hb) (hwf.2 b hb)
-  · change t.constructorOnly = true → t.freshFree = true →
-      (norm (groundTop _ G) t).freshFree = true
-    induction t using GTerm.inductionOn with
-    | fresh _ | const _ => intro _ hff; exact hff
-    | func f args ih =>
-        intro hco hff
-        rw [GTerm.constructorOnly_func, Bool.and_eq_true, List.all_eq_true] at hco
-        rw [GTerm.freshFree_func, List.all_eq_true] at hff
-        have hf : Sig.isDestructor f = false := by simpa using hco.1
-        rw [norm_func]
-        rcases hnode f (args.map (norm (groundTop _ G))) hf with ⟨r, hr, h⟩ | h
-        · rw [h]
-          exact (GroundRules.rhsConstructorB_spec hrhs hr).2.2
-        · rw [h]
-          refine top_freshFree S f _ fun a ha => ?_
+          refine top_freshFree S _ _ fun a ha => ?_
           obtain ⟨b, hb, rfl⟩ := List.mem_map.mp ha
           exact ih b hb (hco.2 b hb) (hff b hb)
+        · rw [h]
+          exact (DestructorRules.rhsConstructorB_spec hrhs hr hf τ).2.2
 
 end Laws
 
@@ -523,7 +466,7 @@ theorem canonical : ∀ (g : Sig.FunSym) (args : List Sig.GTerm), C.tests.inT g 
 /-- **The requirements of deconstruction before construction with fresh names for a registry
 over the DH group**: what building a term without a fresh name from public names needs
 (`FreshNames.Construction`: the check of the rules, which the kernel decides, and the carrier's
-construction laws, `constructionLaws_withDestructors` or `constructionLaws_withGround`), and the
+construction laws, `constructionLaws_withDestructors`), and the
 group's law that its normal forms are normal applications (`canonical`). -/
 def freshOrder (F : FreshNames.Construction registry) :
     DeductionOrder.FreshRequirements registry C.tests :=

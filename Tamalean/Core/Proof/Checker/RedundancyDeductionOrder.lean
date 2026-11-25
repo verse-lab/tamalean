@@ -6,8 +6,8 @@ public import Tamalean.Core.Proof.Checker.RedundancyDeductionCriteria
 # Deconstruction before construction with normal deduction: the elimination
 
 Deconstruction before construction (`DeconstructionFirst`, Tamarin's N6) is proved in
-`DeconstructionFirst.lean` for a carrier without cancellation (a structural normalizer, or a
-ground layer over one), by an elimination that only removes and
+`DeconstructionFirst.lean` for a carrier without cancellation (a structural normalizer, or one
+with ground equations), by an elimination that only removes and
 rebases steps.  Under an equational theory with normal deduction (`normalDeduction`) that is not
 enough: a step `d_exp_0(q^w, x)` whose premise `KD(q^w)` the elimination drops, since the
 attacker built `q^w` first, concludes `KD(q^((w*x)↓))`, and normal deduction admits no other

@@ -25,9 +25,9 @@ map of terms that commutes with the theory's symbols (`GTheory.SwapLaw.theory`).
 
 * **The carrier reads its destructor equations** (`Xor.Swap.destructorNormal`), and its only
   equations at constructors are xor's: `GTheory.DestructorNormal`, the normalizer's part of the
-  bridge's requirements.  With ground equations (`builtins: xor, signing`) the ground layer over
-  it does too, with its ground equations as well (`Xor.Swap.destructorNormal_withGround`): the law
-  is stated for every normalizer that is xor's at `⊕` and `0`.
+  bridge's requirements.  With ground equations in the layer (`builtins: xor, signing`) it does
+  too, with its ground equations as well (`Xor.Swap.destructorNormal_addGround`): the law is
+  stated for every normalizer that is xor's at `⊕` and `0`.
 
 xor cancels (`x ⊕ x = 0`), so the carrier has no `GTheory.TheoryRoots`: the attacker can know a term
 without knowing its arguments or having received it.  Where his knowledge comes from then is the
@@ -90,7 +90,7 @@ theorem map_encode {β : GTerm TSig → GTerm TSig}
 
 The law holds for every normalizer `N` whose normal forms are canonical for xor, which is
 idempotent, and which, at `⊕` and `0`, is xor's normalizing step on the normalized arguments: the
-destructor layer over xor (`Bag.Nm`), and a ground layer over that. -/
+layer of a model's equations over xor (`Bag.Nm`), with ground equations or without. -/
 
 variable {N : GTerm TSig → GTerm TSig} (hN : ∀ t, Canon xr zr (N t))
   (hT : ∀ f, (f = xr ∨ f = zr) → ∀ args, N (.func f args) = xorTop xr zr f (args.map N))
@@ -255,7 +255,7 @@ theorem Swap.swapLaw (hxd : Sig.isDestructor xr = false) (hzd : Sig.isDestructor
     show norm (destrTop (xorTheory xr zr) D) (.func f args) = _
     rw [norm_func, hmap, destrTop_of_none (xorTheory xr zr) D hDc]
     exact top_opaque_id (xorTheory xr zr) hop fun a ha =>
-      canon_c_to_r (xorTheory xr zr) D ((hargs a ha : norm (destrTop (xorTheory xr zr) D) a = a) ▸
+      canon_c_to_r (xorTheory xr zr) D hd ((hargs a ha : norm (destrTop (xorTheory xr zr) D) a = a) ▸
         Normalization.canon_norm (destrTop_topCanon _ D (xorTheory_composable xr zr) hd) a)
   complete := by simp
   theory f hf β hβ args hargs := by
@@ -294,53 +294,28 @@ theorem Swap.destructorNormal (hxd : Sig.isDestructor xr = false)
     (fun _ hf => Swap.opaque_of_destructor xr zr hxd hzd hf)
     ⟨_, _, Swap.swapLaw xr zr D hd hxd hzd hDd⟩
 
-/-- **The ground layer over the destructor layer over xor is xor's normalizer at `⊕` and `0`**,
-on normalized arguments: neither is a ground head, nor a destructor. -/
-theorem Swap.groundNorm_theory (G : GroundRules Sig.toGTermSignature)
-    (hG : G.DisjointFrom (RTheory.withDestructors (xorTheory xr zr) D (xorTheory_composable xr zr)
-      hd))
-    {f : Sig.FunSym} (hf : f = xr ∨ f = zr) (args : List Sig.GTerm) :
-    norm (groundTop (RTheory.withDestructors (xorTheory xr zr) D (xorTheory_composable xr zr) hd)
-        G) (.func f args) =
-      xorTop xr zr f (args.map (norm (groundTop
-        (RTheory.withDestructors (xorTheory xr zr) D (xorTheory_composable xr zr) hd) G))) := by
-  have hop : (xorTheory xr zr).isOpaque f = false := by
-    rcases hf with rfl | rfl <;> simp [xorTheory]
-  have hBop : (RTheory.withDestructors (xorTheory xr zr) D (xorTheory_composable xr zr)
-      hd).isOpaque f = false := by
-    show destrOpaque (xorTheory xr zr) D f = false
-    simp [destrOpaque, hop]
-  rw [norm_func, groundTop_of_none _ G (ruleFor_of_not_opaque _ G hG hBop)]
-  exact destrTop_of_none (xorTheory xr zr) D (ruleFor_of_inTheory (xorTheory xr zr) D hd hop) _
-
-/-- **The frontend's carrier for a model over xor with ground equations** (the ground layer over
-the destructor layer over xor, as for `builtins: xor, signing`) reads its destructor equations,
-and its only equations at constructors are its ground ones and xor's
-(`GTheory.swapLaw_withGround`, with xor's law at the ground layer, `Swap.swap_theory`). -/
-theorem Swap.destructorNormal_withGround (hxd : Sig.isDestructor xr = false)
+/-- **The frontend's carrier for a model over xor with ground equations** (the layer of its
+destructor equations `D` and its ground equations `G` over xor, as for `builtins: xor, signing`)
+reads its destructor equations, and its only equations at constructors are its ground ones and
+xor's (`GTheory.swapLaw_addGround`, with xor's law at the layer, `Swap.swap_theory`). -/
+theorem Swap.destructorNormal_addGround (hxd : Sig.isDestructor xr = false)
     (hzd : Sig.isDestructor zr = false)
     (hDd : (D.rules.all fun r => Sig.isDestructor r.head) = true)
     (G : GroundRules Sig.toGTermSignature)
-    (hB : (RTheory.withDestructors (xorTheory xr zr) D (xorTheory_composable xr zr) hd).AlienSubterm)
-    (hG : G.DisjointFrom (RTheory.withDestructors (xorTheory xr zr) D (xorTheory_composable xr zr)
-      hd))
+    (hnd : (D.rules ++ G.rules).Pairwise (fun a b => a.head ≠ b.head))
+    (hdE : (D.addGround G hnd).DisjointFrom (xorTheory xr zr))
     (hshape : G.rules.all GRewriteRule.groundShapeB = true) :
-    (GTheory.ofRTheory (RTheory.withGround (RTheory.withDestructors (xorTheory xr zr) D
-      (xorTheory_composable xr zr) hd) G hB hG)).DestructorNormal D :=
-  have hN : ∀ t, Canon xr zr (norm (groundTop
-      (RTheory.withDestructors (xorTheory xr zr) D (xorTheory_composable xr zr) hd) G) t) :=
-    fun t => (canon_iff xr zr _).mpr (canon_c_to_r (xorTheory xr zr) D (canon_g_to_b _ G hG
-      (Normalization.canon_norm (groundTop_topCanon _ G hB hG) t)))
+    (GTheory.ofRTheory (RTheory.withDestructors (xorTheory xr zr) (D.addGround G hnd)
+      (xorTheory_composable xr zr) hdE)).DestructorNormal D :=
   have hTh : ∀ g, (!(xorTheory xr zr).isOpaque g) = true → (g = xr ∨ g = zr) := fun g hg => by
     simpa [xorTheory] using hg
   have hTh' : ∀ g, (g = xr ∨ g = zr) → (!(xorTheory xr zr).isOpaque g) = true := by
     rintro g (rfl | rfl) <;> simp [xorTheory]
-  have h := GTheory.swapLaw_withGround (xorTheory xr zr) D (xorTheory_composable xr zr) hd G hB
-    hG hDd hshape (fun _ hf => Swap.opaque_of_destructor xr zr hxd hzd hf)
+  have h := GTheory.swapLaw_addGround (xorTheory xr zr) D G hnd (xorTheory_composable xr zr) hdE
+    hDd hshape (fun _ hf => Swap.opaque_of_destructor xr zr hxd hzd hf)
     (fun f hf β hβ args hargs =>
-      Swap.swap_theory xr zr hN (fun _ hg => Swap.groundNorm_theory xr zr D hd G hG hg)
-        (norm_idempotent_of_topCanon (groundTop_topCanon _ G hB hG))
-        (fun g hg => hβ g (hTh' g hg)) f (hTh f hf) args hargs)
+      Swap.swap_theory xr zr (Bag.canon_Nm xr zr _ hdE) (fun _ hg => Swap.Nm_theory xr zr _ hdE hg)
+        (Swap.Nm_idem xr zr _ hdE) (fun g hg => hβ g (hTh' g hg)) f (hTh f hf) args hargs)
   ⟨h.1, _, _, h.2⟩
 
 end Tamalean.Theories.Xor

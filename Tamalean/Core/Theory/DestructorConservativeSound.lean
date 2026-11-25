@@ -102,15 +102,18 @@ theorem freeBase_composable : (freeBase TSig).Composable :=
   AC.ofAC_composable (AC.ACSpec.empty TSig)
 
 /-- Over the free base every head is opaque, so `DisjointFrom` is only a condition on the
-rules' argument patterns — a `decide` for a concrete model. -/
+rules' argument patterns and right-hand sides — a `decide` for a concrete model. -/
 @[simp] theorem freeBase_isOpaque (f : TSig.FunSym) : (freeBase TSig).isOpaque f = true := rfl
 
 theorem freeBase_disjointFrom (D : DestructorRules TSig)
     (hargs : ∀ r ∈ D.rules,
-      patConstructorList (freeBase TSig).isOpaque (fun g => (D.ruleFor g).isSome) r.args = true) :
+      patConstructorList (freeBase TSig).isOpaque (fun g => (D.ruleFor g).isSome) r.args = true)
+    (hrhs : ∀ r ∈ D.rules,
+      patConstructor (freeBase TSig).isOpaque (fun g => (D.ruleFor g).isSome) r.rhs = true) :
     D.DisjointFrom (freeBase TSig) where
   head_opaque := fun _ _ => rfl
   args_constructor := hargs
+  rhs_constructor := hrhs
 
 /-- …and then its `rNorm` is the identity on destructor-free terms. -/
 theorem withDestructors_free_rNorm_id (D : DestructorRules TSig)

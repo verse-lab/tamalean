@@ -39,7 +39,7 @@ by reading a rewriting case's arguments off it needs the rewriting law.
 A rewrite theory records them with a law that a layer of further equations keeps
 (`SymbolVariants.CoverIn`): the values may be taken in any set of normal forms that is closed
 under subterms and under the theory's own symbols (`NormalClosed`), such as the normal forms of
-a destructor or a ground layer over the theory.  It asks that the table mentions symbols of the
+the layer of a model's equations over the theory.  It asks that the table mentions symbols of the
 theory only (`SymbolVariants.inTheory`).
 
 Only a normalizer is mentioned: no definition of a theory is needed to state the law, so it sits
@@ -127,8 +127,8 @@ structure SymbolVariants (TSig : GTermSignature) where
   arity : Nat
   cases : List (Variant TSig)
   /-- The search splits on the table equations only (`Search.variantEquationMoves`): no
-  definition, sort condition or `KU` of an application of the symbol.  A ground layer's tables
-  are such (`GroundRules.variants`).  The checker reads every table alike. -/
+  definition, sort condition or `KU` of an application of the symbol.  The tables of ground
+  rules' heads are such (`GroundRules.ruleVariants`).  The checker reads every table alike. -/
   equationsOnly : Bool := false
 
 /-- A set `P` of normal forms of `nrm` that is closed under subterms and under the normalized

@@ -4,7 +4,6 @@ public import Tamalean.Theories.DHGroup.Theory
 import Tamalean.Theories.DHGroup.LeafAttr
 public import Tamalean.Core.Proof.Leaves.Lemmas
 public import Tamalean.Core.Theory.DestructorLayerSound
-public import Tamalean.Core.Theory.GroundLayerSound
 public import Tamalean.Core.Proof.Leaves.ACOp
 public import Tamalean.Core.Proof.Leaves.Theory
 import Tamalean.Theories.DHMonoid.NormalizeSpec
@@ -122,7 +121,7 @@ theorem rtheory_overDH (S : Symbols TSig) : OverDH (rtheory S) S where
   consts f hf := by rcases hf with rfl | rfl <;> exact ⟨rfl, by simp [rtheory, opaqueGate]⟩
   ac := rfl
 
-/-- A layer of destructor equations keeps the DH group. -/
+/-- The layer of a model's equations keeps the DH group. -/
 theorem OverDH.withDestructors {R : RTheory TSig} {S : Symbols TSig} (h : OverDH R S)
     (D : DestructorRules TSig) (hc : R.Composable) (hd : D.DisjointFrom R) :
     OverDH (RTheory.withDestructors R D hc hd) S where
@@ -138,25 +137,6 @@ theorem OverDH.withDestructors {R : RTheory TSig} {S : Symbols TSig} (h : OverDH
     refine ⟨?_, by simp [RTheory.withDestructors, destrOpaque, (h.consts f hf).2]⟩
     show destrTop R D f [] = _
     rw [destrTop_of_none R D (ruleFor_of_inTheory R D hd (h.consts f hf).2)]
-    exact (h.consts f hf).1
-  ac := h.ac
-
-/-- A layer of ground equations keeps the DH group. -/
-theorem OverDH.withGround {B : RTheory TSig} {S : Symbols TSig} (h : OverDH B S)
-    (G : GroundRules TSig) (hB : B.AlienSubterm) (hG : G.DisjointFrom B) :
-    OverDH (RTheory.withGround B G hB hG) S where
-  equations := by
-    rw [withGround_equations]
-    exact fun _ hx => List.mem_append_left _ (h.equations hx)
-  top f args hf := by
-    show groundTop B G f args = _
-    rw [groundTop_of_none B G (ruleFor_of_not_opaque B G hG (h.inTheory f hf))]
-    exact h.top f args hf
-  inTheory f hf := by simp [RTheory.withGround, groundOpaque, h.inTheory f hf]
-  consts f hf := by
-    refine ⟨?_, by simp [RTheory.withGround, groundOpaque, (h.consts f hf).2]⟩
-    show groundTop B G f [] = _
-    rw [groundTop_of_none B G (ruleFor_of_not_opaque B G hG (h.consts f hf).2)]
     exact (h.consts f hf).1
   ac := h.ac
 

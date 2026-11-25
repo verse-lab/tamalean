@@ -6,9 +6,8 @@ public import Tamalean.Core.Theory.Canon
 /-!
 # The variants of a symbol through a layer
 
-A carrier is rarely a theory alone: the frontend layers the model's destructor equations, and its
-ground equations, on top of the builtin's theory (`RTheory.withDestructors`,
-`RTheory.withGround`).  A layer keeps a table of variants of the theory below it
+A carrier is rarely a theory alone: the frontend layers the model's equations, its destructor
+equations and its ground ones, on top of the builtin's theory (`RTheory.withDestructors`).  A layer keeps a table of variants of the theory below it
 (`SymbolVariants.CoverIn.layer`): the layer's normal forms are normal forms of the theory, they
 are closed under subterms and under the theory's symbols, and the layer normalizes a pattern over
 the theory's symbols as the theory does.  That is why a rewrite theory states the law in every

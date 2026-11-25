@@ -20,8 +20,8 @@ symbols (`GTheory.SwapLaw.theory`).  For multiset union:
   A union's normal form is again a union (`RTheory.UnionAt.roots`): the union does not cancel.
 * **The carriers** the frontend builds for a model over multiset union: the destructor layer over
   the union's theory (`GTheory.destructorNormal_withDestructors_theory`,
-  `GTheory.noCancel_withDestructors_theory`) and a ground layer over that
-  (`GTheory.destructorNormal_withGround_theory`, `GTheory.noCancel_withGround_theory`).  Since the
+  `GTheory.noCancel_withDestructors_theory`), and the same layer with ground equations too
+  (`GTheory.destructorNormal_addGround_theory`, `GTheory.noCancel_addGround_theory`).  Since the
   union does not cancel, the attacker's knowledge comes from his constructions
   (`DestructorConstructions.KUOrigin.of_roots`).
 -/
@@ -160,20 +160,20 @@ theorem RTheory.swapLaw_theory_of_unionAt (R : RTheory Sig.toGTermSignature)
       exact hf⟩
 
 
-/-- **The laws of the carrier the frontend builds for a model with ground equations** (the ground
-layer `RTheory.withGround` over the destructor layer over a base): it reads its destructor
+/-- **The laws of the carrier the frontend builds for a model with ground equations** (the layer
+of its destructor equations `D` and its ground equations `G` over a base): it reads its destructor
 equations, and its equations at constructors are its ground ones and the base's theory, every
 symbol of which is a union (as in the multiset theory, or none at all, as in the empty one); a
 union does not cancel, and is not argument-wise. -/
-theorem GTheory.laws_withGround_theory (R : RTheory Sig.toGTermSignature)
-    (D : DestructorRules Sig.toGTermSignature) (hc : R.Composable) (hd : D.DisjointFrom R)
-    (G : GroundRules Sig.toGTermSignature) (hB : (RTheory.withDestructors R D hc hd).AlienSubterm)
-    (hG : G.DisjointFrom (RTheory.withDestructors R D hc hd))
+theorem GTheory.laws_addGround_theory (R : RTheory Sig.toGTermSignature)
+    (D : DestructorRules Sig.toGTermSignature) (G : GroundRules Sig.toGTermSignature)
+    (h : (D.rules ++ G.rules).Pairwise (fun a b => a.head ≠ b.head)) (hc : R.Composable)
+    (hd : (D.addGround G h).DisjointFrom R)
     (hDd : (D.rules.all fun r => Sig.isDestructor r.head) = true)
     (hshape : G.rules.all GRewriteRule.groundShapeB = true)
     (hRd : ∀ f, Sig.isDestructor f = true → R.isOpaque f = true)
     (hU : ∀ f, R.isOpaque f = false → R.UnionAt f) :
-    let T := GTheory.ofRTheory (RTheory.withGround (RTheory.withDestructors R D hc hd) G hB hG)
+    let T := GTheory.ofRTheory (RTheory.withDestructors R (D.addGround G h) hc hd)
     (∀ d, Sig.isDestructor d = true → ∀ args : List Sig.GTerm,
       (∀ a ∈ args, T.normTerm a = a) →
         T.normTerm (.func d args) = .func d args ∨
@@ -182,49 +182,45 @@ theorem GTheory.laws_withGround_theory (R : RTheory Sig.toGTermSignature)
     T.SwapLaw (fun f => !R.isOpaque f) G.rules ∧ T.TheoryRoots (fun f => !R.isOpaque f) ∧
       ∀ f, (!R.isOpaque f) = true → T.argwise f = false := by
   intro T
-  set B := RTheory.withDestructors R D hc hd with hBdef
-  set Rc := RTheory.withGround B G hB hG with hRc
-  -- the theory's symbols are unions of the combined theory
+  set Rc := RTheory.withDestructors R (D.addGround G h) hc hd with hRc
+  -- the theory's symbols are unions of the layer
   have hUc : ∀ f, (!R.isOpaque f) = true → Rc.UnionAt f := fun f hf =>
-    RTheory.withGround_unionAt B G hB hG
-      (RTheory.withDestructors_unionAt R D hc hd (hU f (by simpa using hf)))
+    RTheory.withDestructors_unionAt R _ hc hd (hU f (by simpa using hf))
   obtain ⟨htheory, hroots⟩ := RTheory.swapLaw_theory_of_unionAt Rc hUc
-  obtain ⟨hdest, hlaw⟩ :=
-    GTheory.swapLaw_withGround R D hc hd G hB hG hDd hshape hRd htheory
+  obtain ⟨hdest, hlaw⟩ := GTheory.swapLaw_addGround R D G h hc hd hDd hshape hRd htheory
   refine ⟨hdest, hlaw, hroots, fun f hf => ?_⟩
   -- a symbol of the theory is not argument-wise
   have h1 : R.isOpaque f = false := by simpa using hf
-  show groundOpaque B G f = false
-  simp [groundOpaque, hBdef, RTheory.withDestructors, destrOpaque, h1]
+  show destrOpaque R (D.addGround G h) f = false
+  simp [destrOpaque, h1]
 
 /-- **The carrier the frontend builds for a model with ground equations** reads its destructor
 equations, and its equations at constructors are its ground ones and the base's theory, every
-symbol of which is a union (`GTheory.laws_withGround_theory`). -/
-theorem GTheory.destructorNormal_withGround_theory (R : RTheory Sig.toGTermSignature)
-    (D : DestructorRules Sig.toGTermSignature) (hc : R.Composable) (hd : D.DisjointFrom R)
-    (G : GroundRules Sig.toGTermSignature) (hB : (RTheory.withDestructors R D hc hd).AlienSubterm)
-    (hG : G.DisjointFrom (RTheory.withDestructors R D hc hd))
+symbol of which is a union (`GTheory.laws_addGround_theory`). -/
+theorem GTheory.destructorNormal_addGround_theory (R : RTheory Sig.toGTermSignature)
+    (D : DestructorRules Sig.toGTermSignature) (G : GroundRules Sig.toGTermSignature)
+    (h : (D.rules ++ G.rules).Pairwise (fun a b => a.head ≠ b.head)) (hc : R.Composable)
+    (hd : (D.addGround G h).DisjointFrom R)
     (hDd : (D.rules.all fun r => Sig.isDestructor r.head) = true)
     (hshape : G.rules.all GRewriteRule.groundShapeB = true)
     (hRd : ∀ f, Sig.isDestructor f = true → R.isOpaque f = true)
     (hU : ∀ f, R.isOpaque f = false → R.UnionAt f) :
-    (GTheory.ofRTheory (RTheory.withGround (RTheory.withDestructors R D hc hd) G hB hG)).DestructorNormal
-      D :=
-  have h := GTheory.laws_withGround_theory R D hc hd G hB hG hDd hshape hRd hU
-  ⟨h.1, _, _, h.2.1⟩
+    (GTheory.ofRTheory (RTheory.withDestructors R (D.addGround G h) hc hd)).DestructorNormal D :=
+  have h' := GTheory.laws_addGround_theory R D G h hc hd hDd hshape hRd hU
+  ⟨h'.1, _, _, h'.2.1⟩
 
 /-- **…and its theory does not cancel.** -/
-theorem GTheory.noCancel_withGround_theory (R : RTheory Sig.toGTermSignature)
-    (D : DestructorRules Sig.toGTermSignature) (hc : R.Composable) (hd : D.DisjointFrom R)
-    (G : GroundRules Sig.toGTermSignature) (hB : (RTheory.withDestructors R D hc hd).AlienSubterm)
-    (hG : G.DisjointFrom (RTheory.withDestructors R D hc hd))
+theorem GTheory.noCancel_addGround_theory (R : RTheory Sig.toGTermSignature)
+    (D : DestructorRules Sig.toGTermSignature) (G : GroundRules Sig.toGTermSignature)
+    (h : (D.rules ++ G.rules).Pairwise (fun a b => a.head ≠ b.head)) (hc : R.Composable)
+    (hd : (D.addGround G h).DisjointFrom R)
     (hDd : (D.rules.all fun r => Sig.isDestructor r.head) = true)
     (hshape : G.rules.all GRewriteRule.groundShapeB = true)
     (hRd : ∀ f, Sig.isDestructor f = true → R.isOpaque f = true)
     (hU : ∀ f, R.isOpaque f = false → R.UnionAt f) :
-    (GTheory.ofRTheory (RTheory.withGround (RTheory.withDestructors R D hc hd) G hB hG)).NoCancel :=
-  have h := GTheory.laws_withGround_theory R D hc hd G hB hG hDd hshape hRd hU
-  ⟨_, _, h.2.1, h.2.2.1, h.2.2.2⟩
+    (GTheory.ofRTheory (RTheory.withDestructors R (D.addGround G h) hc hd)).NoCancel :=
+  have h' := GTheory.laws_addGround_theory R D G h hc hd hDd hshape hRd hU
+  ⟨_, _, h'.2.1, h'.2.2.1, h'.2.2.2⟩
 
 
 /-- **The laws of the carrier the frontend builds for a model with an equational builtin whose
@@ -256,7 +252,7 @@ theorem GTheory.laws_withDestructors_theory (R : RTheory Sig.toGTermSignature)
     rw [norm_func, hmap]
   have hcanon : ∀ (args : List Sig.GTerm), (∀ a ∈ args, T.normTerm a = a) →
       ∀ a ∈ args, Canon R.top a := fun args hargs a ha =>
-    canon_c_to_r R D ((hargs a ha : norm (destrTop R D) a = a) ▸
+    canon_c_to_r R D hd ((hargs a ha : norm (destrTop R D) a = a) ▸
       canon_norm (destrTop_topCanon R D hc hd) a)
   have hDc : ∀ f, Sig.isDestructor f = false → D.ruleFor f = none := by
     intro f hf
