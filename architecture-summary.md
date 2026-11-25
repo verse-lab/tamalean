@@ -133,7 +133,8 @@ point guards, or is not closed), these tactics refuse the goal before any search
 and name the reason and two ways forward: state the lemma over the model's non-redundant traces, Tamalean's
 counterpart of Tamarin's reading of it, or prove it over every trace with `certify_all_traces`.
 That tactic runs the same search without criteria and has the kernel check its
-plan with `checkLeafPlan` and no criteria (`checkLeafPlan_sound_all`); it only proves, and builds no trace. A lemma stated against
+plan with `checkLeafPlan` and no criteria (`checkLeafPlan_sound_all`); it only proves, and builds no trace, and its
+search stops at the first leaf with no move, which its report names. A lemma stated against
 the full attacker (`registry.withDestructorConstructions`) is taken to the
 registry's attacker before any of this, by every tactic, through the bridge to it,
 or refused with the part of its side condition or of the model's requirements that

@@ -77,8 +77,11 @@ as it is: two instances whose parameters are equal, or equal modulo the theory, 
 
 When several leaves fail, the report names the most telling: a solved leaf first, then a leaf
 the search is stuck at, a missing source, a chain that waits at a variable, a move the checker refuses or the search does not propose, and the fuel
-last (`reportVerdicts`).  Everything here is untrusted and display only: it decides no move, so
-the search's choices, and the plans it emits, are what they were.
+last (`reportVerdicts`).  Where no trace is built from a lemma's seed (`certify_all_traces`, and
+`certify` where it asks for no attack), the search stops at the first leaf with no move, which
+the report names (`allTracesData`).  Everything here is untrusted and
+display only: it decides no move, so the search's choices, and the plans it emits, are what they
+were.
 -/
 
 @[expose] public section
@@ -926,7 +929,8 @@ def renderPath (pr raw : Printer Sig) (path : List (PathStep Sig)) (leaf : Ctx S
 /-- A failure's report: its dead end, the path to its leaf, the leaf, the leaf's other open
 goals, and the other leaves that fail.  `fuel` is the search's fuel bound and how to raise it,
 when a whole search ran; `notes` are printed after the dead end's details (why the leaf gives
-no trace, and the note of `certify_all_traces`, `noTraceNote`). -/
+no trace, that the search stopped there, `stoppedNote`, and the note of `certify_all_traces`,
+`noTraceNote`). -/
 def Failure.render (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (f : Failure Sig)
     (fuel : Option (Nat × String) := none) (notes : List String := []) : String :=
   let (pr, raw) := leafPrinters registry f.leaf
@@ -982,6 +986,13 @@ search over non-redundant traces, and has the kernel check it: run it on the neg
 (`¬ ModuloTheory.Holds registry φ`), or on the lemma stated over non-redundant traces \
 (`ModuloTheory.HoldsNonRedundant registry φ`), where it may hold although it fails over every \
 trace."
+
+/-- **The note of a report about the leaf a search that builds no trace stopped at**: the first
+leaf with no move, where the search stops (`allTracesData`), so that the report names no other
+leaf. -/
+@[no_expose] def stoppedNote : String :=
+  "the search stopped here, at the first leaf with no move left: no plan closes the goal then, \
+and the search does not explore the cases after this leaf"
 
 /-- One node action of the greedy search, encoded. -/
 inductive NodeStep where
@@ -1192,7 +1203,20 @@ def leafTake (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (want : Optio
     (l : OpenLeaf Sig) : Option (List (StepD Sig)) :=
   want.bind fun want => (leafTrace registry D want l).toOption
 
-/-- What the search answers `certify`, encoded. -/
+/-- **The report of a failure the search answers**, at the failure `f` (`Failure.render`), with
+the search's fuel bound and how to raise it (`raise`), and after its dead end's details the notes
+`notes`, then `probablyFalse` where its leaf is solved, so that the lemma is probably false, or
+one the search is stuck at. -/
+def failureReport (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (fuel : Nat)
+    (raise : String) (probablyFalse notes : List String) : Option (Failure Sig) → String
+  | some f =>
+      let solved := match f.deadEnd with
+        | .solved | .stuck => probablyFalse
+        | _ => []
+      f.render registry D (some (fuel, raise)) (notes ++ solved)
+  | none => "the search failed without an open leaf"
+
+/-- What the search answers `certify` and `certify_all_traces`, encoded. -/
 inductive CertifyD where
   /-- A plan with explicit, hinted leaves, for `checkLeafPlan` (`leafPlanData`). -/
   | plan (d : LeafPlanData)
@@ -1216,7 +1240,7 @@ after its dead end's details why, and else at the most telling leaf (`pickFailur
 says how to run the search again with more fuel.  `lemmas` are the lemmas the tactic seeded into
 `ctx`, which the solved check exempts (`ReusableLemma.seededFormulas`).  `probablyFalse` is what a
 report adds when the leaf it reports is solved, so that the lemma is probably false, or one the
-search is stuck at: the note of a tactic that builds no trace (`noTraceNote`). -/
+search is stuck at (`failureReport`): why no trace was asked for, where none was. -/
 def certifyData (registry : GRuleRegistry Sig)
     (D : CriteriaData Sig) (lemmas : List (ReusableLemma registry)) (fuel : Nat) (ctx : Ctx Sig)
     (raise : String) (want : Option (Wanted Sig)) (probablyFalse : List String) : CertifyD :=
@@ -1239,12 +1263,35 @@ def certifyData (registry : GRuleRegistry Sig)
         | some (want, .error e) =>
             ([s!"{want.noun} extraction: {e}", gapNote], stuckFailure registry D seeded leaves)
         | _ => ([], pickFailure registry D seeded leaves)
-      match reported with
-      | some f =>
-          let solved := match f.deadEnd with
-            | .solved | .stuck => probablyFalse
-            | _ => []
-          .failure (f.render registry D (some (fuel, raise)) (extra ++ solved))
-      | none => .failure "the search failed without an open leaf"
+      .failure (failureReport registry D fuel raise probablyFalse extra reported)
+
+/-- **What the search answers a tactic that builds no trace on a lemma**: `certify_all_traces`,
+which only proves, and `certify` where it asks for no attack (a formula with a free variable, or
+criteria the kernel's check of a trace does not decide and a formula the bridge does not take).
+The one search (`synthPlanUntil`), with the stop that takes the first leaf it reaches for want of a
+move, not of fuel (`firstLeafStop`), as `certify`'s search stops at the first leaf whose trace is
+accepted, and Tamarin's at its first solved constraint system.  No plan is lost there: the
+search answers the plan search's plan wherever that finds one, and stops only where the plan
+search fails, at a leaf where it fails too, since it takes one move at a leaf and fails where a
+case of it fails (`synthPlanUntil_firstLeafStop`, in `Core/Search/Driver.lean`).  The answer is
+that plan, encoded as `certifyData` encodes it; or the report of the leaf the search stopped at,
+whatever its dead end, which says that the search stopped there (`stoppedNote`) and adds
+`probablyFalse` where that leaf is solved, or one the search is stuck at (`noTraceNote`); or,
+where every leaf it failed with ran out of fuel, the report at the first of them
+(`pickFailure`). -/
+def allTracesData (registry : GRuleRegistry Sig)
+    (D : CriteriaData Sig) (lemmas : List (ReusableLemma registry)) (fuel : Nat) (ctx : Ctx Sig)
+    (raise : String) (probablyFalse : List String) : CertifyD :=
+  match synthPlanUntil registry D firstLeafStop fuel ctx with
+  | .error (l, ()) =>
+      .failure (failureReport registry D fuel raise probablyFalse [stoppedNote]
+        (pickFailure registry D (ReusableLemma.seededFormulas lemmas ctx) [l]))
+  | .ok (.ok plan) =>
+      match leafPlanData registry D ctx plan with
+      | .ok d => .plan d
+      | .error e => .failure s!"the synthesized plan: {e}"
+  | .ok (.error leaves) =>
+      .failure (failureReport registry D fuel raise probablyFalse []
+        (pickFailure registry D (ReusableLemma.seededFormulas lemmas ctx) leaves))
 
 end Tamalean.Core.Refutation.Search

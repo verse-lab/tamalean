@@ -5698,6 +5698,30 @@ theorem certifyData_plan_refutes {registry : GRuleRegistry Sig}
   exact checkLeafPlan_sound_graph registry R G hsources hv hn lp ctx₀ [] hchk
     (fun _ h => nomatch h)
 
+/-- **A plan `certify` gets where it asks for no attack refutes the seed**, as
+`certifyData_plan_refutes` says of the plans `certifyData` returns: there the search stops at the
+first leaf with no move (`allTracesData`), and a plan it returns is the plan search's
+(`allTracesData_plan`). -/
+theorem allTracesData_plan_refutes {registry : GRuleRegistry Sig}
+    {D : CriteriaData Sig} {ctx₀ : Ctx Sig}
+    {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
+    {F : DeductionOrder.FreshRequirements registry R.deduction.deduction}
+    (S : Scope registry D ctx₀ heads R F)
+    (R : RedundancyCriteria registry) [ReductionEvidence R] [ReductionEvidenceSound R]
+    {G : List (GraphSource Sig)} (hsources : ∀ g ∈ G, g.ExtendsOn registry R.NonRedundant)
+    (hD : D = R.checkerData.withGraphSources G)
+    {seeded : List (ReusableLemma registry)} {fuel : Nat} {raise : String}
+    {probablyFalse : List String} {d : LeafPlanData}
+    (h : allTracesData registry D seeded fuel ctx₀ raise probablyFalse = .plan d)
+    {dt : GDetailedTrace Sig} (hv : registry.ValidTrace dt) (hn : R.NonRedundant dt) :
+    ¬ CtxRealized registry dt ctx₀ := by
+  obtain ⟨p, hp, hd⟩ := allTracesData_plan h
+  obtain ⟨lp, acc, hlp, -, -, hchk⟩ := leafPlanData_accepted hd
+  rw [leafPlanOf_leanLeaves_nil hlp] at hchk
+  subst hD
+  exact checkLeafPlan_sound_graph registry R G hsources hv hn lp ctx₀ [] hchk
+    (fun _ h => nomatch h)
+
 /-! ## The statement about the lemma
 
 `certify` searches from the seed of the lemma `φ` it is given, with the reused lemmas seeded into

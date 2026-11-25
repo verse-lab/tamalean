@@ -1305,7 +1305,9 @@ trace exists (`toSystemTraceQuantifier`, `lib/theory/src/Lemma.hs:58`), stops at
 constraint system (`cutOnSolvedDFS`, `lib/theory/src/Theory/Proof.hs:893`), and reads the answer
 by the lemma's kind (`src/Web/Theory.hs:2278`).  So the driver takes a stop, `take`, which it asks
 at each leaf with no move, and stops at the first leaf `take` takes: `certify` asks whether the
-leaf's trace is accepted (`SearchGoals.leafTake`).  The plan search is the driver with a stop that
+leaf's trace is accepted (`SearchGoals.leafTake`), and a tactic that builds no trace on a lemma
+(`certify_all_traces`, and `certify` where it asks for no attack) takes the first leaf
+(`firstLeafStop`).  The plan search is the driver with a stop that
 never fires (`goGreedyBudget`, `noStop`).  Where the driver stops nowhere, its answer is the plan
 search's, plan or leaves (`goUntilBudget_eq`, in `Core/Search/Driver.lean`): a leaf it passes over,
 where the fuel ran out or one `take` declines, is one of the plan search's leaves, in the same
@@ -1396,6 +1398,11 @@ end
 /-- **The stop that never fires**: the plan search's. -/
 @[expose] def noStop : OpenLeaf Sig → Option Empty := fun _ => none
 
+/-- **The stop that takes every leaf it is asked at**, so that the driver stops at the first leaf
+with no move: the stop of a tactic that builds no trace on a lemma
+(`SearchGoals.allTracesData`). -/
+@[expose] def firstLeafStop : OpenLeaf Sig → Option Unit := fun _ => some ()
+
 /-- **The plan search** (`goUntilBudget` with `noStop`): the plan, or the leaves it fails with,
 and what is left of the budget. -/
 @[expose] def goGreedyBudget (registry : GRuleRegistry Sig)
@@ -1421,10 +1428,12 @@ opens below an attacker move by the rules or a chain. -/
     (ctx : Ctx Sig) (memo : Memo Sig) : Except (List (OpenLeaf Sig)) (Plan Sig) :=
   (goGreedyBudget registry D none fuel next ctx memo).1
 
-/-- The plan `certify` and `certify_leaf` hand to the kernel: the one greedy search, from the empty
-memo and the context's ceilings, the supply the plan checker starts from (`checkLeafPlan`),
-emitting a minimal plan (`goGreedyMin`); the tactics run it as `synthPlanUntil`, which stops at
-the first leaf with no move whose trace is accepted, where a trace is asked for, and else answers
+/-- The plan `certify`, `certify_leaf` and `certify_all_traces` hand to the kernel: the one greedy
+search, from the empty memo and the context's ceilings, the supply the plan checker starts from
+(`checkLeafPlan`), emitting a minimal plan (`goGreedyMin`); the tactics run it as
+`synthPlanUntil`, which stops at the first leaf with no move whose trace is accepted, where a
+trace is asked for, or at the first leaf with no move, where none is built from a lemma's seed
+(`certify_all_traces`, and `certify` without an attack), and else answers
 the same.  Every guarded universal of the context is
 instantiated as soon as its guard matches, the negated goal's and the seeded lemmas' alike, as
 Tamarin's simplifier does.  The search runs once: when it fails, it returns the leaves it could
@@ -1440,9 +1449,10 @@ def synthPlan? (registry : GRuleRegistry Sig)
     (D : CriteriaData Sig) (fuel : Nat) (ctx : Ctx Sig) : Option (Plan Sig) :=
   (synthPlanE registry D fuel ctx).toOption
 
-/-- **The search `certify` runs** (`goUntilBudget`), from the empty memo and the context's
-ceilings, as `synthPlanE` starts: the first leaf with no move that `take` takes, with what it
-gives; else `synthPlanE`'s answer (`synthPlanUntil_eq`, in `Core/Search/Driver.lean`). -/
+/-- **The search `certify` and `certify_all_traces` run** (`goUntilBudget`), from the empty memo
+and the context's ceilings, as `synthPlanE` starts: the first leaf with no move that `take`
+takes, with what it gives; else `synthPlanE`'s answer (`synthPlanUntil_eq`, in
+`Core/Search/Driver.lean`). -/
 @[expose] def synthPlanUntil {α : Type} (registry : GRuleRegistry Sig)
     (D : CriteriaData Sig) (take : OpenLeaf Sig → Option α) (fuel : Nat) (ctx : Ctx Sig) :
     Except (OpenLeaf Sig × α) (Except (List (OpenLeaf Sig)) (Plan Sig)) :=

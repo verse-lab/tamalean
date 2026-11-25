@@ -318,6 +318,7 @@ example : XorPairGap.secret_s := by
 /--
 error: certify_all_traces: this leaf is solved: it passes the solved check, so the lemma is probably false (a candidate attack)
   outside the scope the solved check is designed for: the search runs without redundancy criteria
+the search stopped here, at the first leaf with no move left: no plan closes the goal then, and the search does not explore the cases after this leaf
 note: `certify_all_traces` only proves, and builds no trace.  `certify` builds one, from a search over non-redundant traces, and has the kernel check it: run it on the negated goal (`¬ ModuloTheory.Holds registry φ`), or on the lemma stated over non-redundant traces (`ModuloTheory.HoldsNonRedundant registry φ`), where it may hold although it fails over every trace.
 path from the goal (34 steps):
   1. open the witness of (∃#1. K(~?2) @ #1) → K(~?2) @ #2
@@ -433,20 +434,6 @@ other goals of this leaf that are not solved:
   KU(~?6) at #23: no source
   KU(senc(pair($1, ~?2), ~?6)) at #7: no source
   KU(~?2) at #2: no source
-17 other open leaves, in the search's order:
-  - out of fuel: this path used up its fuel; the search's next move there: `chase Out 1` — case-split the sources of Out(?34)
-  - out of fuel: this path used up its fuel; the search's next move there: `chase Psk 3` — case-split the sources of Psk(?26, ?27, ?25)
-  - out of fuel: this path used up its fuel; the search's next move there: the chain (#47, 0) ~~> (#28, 0) ends there, or takes a deconstruction step
-  - this leaf is solved: it passes the solved check, so the lemma is probably false (a candidate attack)
-  - stuck: the leaf is not solved, and the search has no move for the condition it fails (merges: one message is derived at two slots (KU(?2) logged at #3 and #22: one step, #3 = #22))
-  - out of fuel: this path used up its fuel; the search's next move there: the chain (#30, 0) ~~> (#7, 0) ends there, or takes a deconstruction step
-  - out of fuel: this path used up its fuel; the search's next move there: `chase Psk 4` — case-split the sources of Psk(?17, ?18, ?16)
-  - this leaf is solved: it passes the solved check, so the lemma is probably false (a candidate attack)
-  - this leaf is solved: it passes the solved check, so the lemma is probably false (a candidate attack)
-  - this leaf is solved: it passes the solved check, so the lemma is probably false (a candidate attack)
-  - out of fuel: this path used up its fuel; the search's next move there: `chase Psk 2` — case-split the sources of Psk(?29, ?30, ?28)
-  - out of fuel: this path used up its fuel; the search's next move there: `origin KU 5` — the step that emitted KU(~?26)
-  … and 5 more
 (there are no step tactics over every trace: to continue by hand, state the lemma over non-redundant traces and enter it with `refute_enter`.)
 -/
 #guard_msgs in
@@ -459,6 +446,7 @@ example : tamarinProperty All A B s #i. Secret(A, B, s) @ #i ==> not (Ex #j. K(s
 /--
 error: certify_all_traces: stuck: the leaf is not solved, and the search has no move for the condition it fails (formulas: (∀#1. ¬KU(~?0) @ #1) is guarded by `KU` or the built-in `Fresh`: the steps the trace's construction adds log such actions, and the leaf does not record them)
   outside the scope the solved check is designed for: the leaf has a universal guarded by `KU` (or the built-in `Fresh`), or without a guard; the search runs without redundancy criteria
+the search stopped here, at the first leaf with no move left: no plan closes the goal then, and the search does not explore the cases after this leaf
 note: `certify_all_traces` only proves, and builds no trace.  `certify` builds one, from a search over non-redundant traces, and has the kernel check it: run it on the negated goal (`¬ ModuloTheory.Holds registry φ`), or on the lemma stated over non-redundant traces (`ModuloTheory.HoldsNonRedundant registry φ`), where it may hold although it fails over every trace.
 path from the goal (13 steps):
   1. `origin KU` — the step that emitted KU(pair($1, ~?0)) → case 2 of 3: kd_sdec at #7

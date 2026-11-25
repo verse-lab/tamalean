@@ -634,6 +634,8 @@ step, #0 = #1))
 derive the message twice, a name of the attacker's own from its one `Fr`
   outside the scope the solved check is designed for: the search runs without redundancy
 criteria
+the search stopped here, at the first leaf with no move left: no plan closes the goal then, and
+the search does not explore the cases after this leaf
 note: `certify_all_traces` only proves, and builds no trace.  `certify` builds one, from a search
 over non-redundant traces, and has the kernel check it: run it on the negated goal (`¬
 ModuloTheory.Holds registry φ`), or on the lemma stated over non-redundant traces

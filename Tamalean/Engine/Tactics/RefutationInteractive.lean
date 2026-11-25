@@ -2240,6 +2240,12 @@ registry's graph sources, its source table's entries among them (`leafData`), th
 No trace is built there, and when the leaf a report is about is solved, or one the search is
 stuck at, the report adds the note that says so and points to `certify` (`Search.noTraceNote`).
 
+**A lemma, and no trace.**  `onLemma` says that the leaf is the seed of a lemma, or a step case of
+one (`certify`, `certify_all_traces`), not a leaf of a hand proof (`certify_leaf`).  On a lemma,
+where no trace is asked for (`certify_all_traces`, and `certify` without `attack?`), the search
+stops at the first leaf it reaches for want of a move, not of fuel, where no plan closes the
+lemma any more (`Search.allTracesData`), and the report is about that leaf.
+
 **An attack.**  `attack?` is the negation of the lemma's formula, and what the statement is over
 (`AttackOver`), when the leaf is the seed of a lemma (`certify`, not `certify_leaf`).
 With `attack?`, the search stops at the first leaf it reaches for want of a move, not of fuel, on
@@ -2258,7 +2264,8 @@ private def certifyCurrentLeafCore (tacticName failureHint : String)
     (usingStx? : Option Syntax) (fuel : Nat) (lemmasStx? : Option Syntax)
     (attack? : Option (Expr × AttackOver) := none) (overEveryTrace : Bool := false)
     (noAttackNote : List String := []) (rankedStx? : Option Syntax := none)
-    (hypotheses : Nat := 0) (nrLemmasStx? : Option Syntax := none) : TacticM Unit := do
+    (hypotheses : Nat := 0) (nrLemmasStx? : Option Syntax := none) (onLemma : Bool := false) :
+    TacticM Unit := do
   -- the search starts from the leaf in normal form
   let g ← normalizeLeafGoal (← getMainGoal)
   replaceMainGoal [g]
@@ -2285,9 +2292,14 @@ private def certifyCurrentLeafCore (tacticName failureHint : String)
     let want ← wantedE sig (attack?.map fun (ψ, over) => (ψ, over.builtinCriteria?, "attack"))
     let probablyFalse := if overEveryTrace then [Search.noTraceNote] else noAttackNote
     -- the plan comes with an explicit leaf for every case, hinted; over every trace the search
-    -- runs with no heartbeat limit, since its fuel bounds it (`evalCertifyUnlimited`)
-    let search := fun (fuelE : Expr) => mkAppM ``Search.certifyData
-      #[registry, D, lemmasExpr, fuelE, ctx, raise, want, toExpr probablyFalse]
+    -- runs with no heartbeat limit, since its fuel bounds it (`evalCertifyUnlimited`); on a
+    -- lemma, where it builds no trace, it stops at the first leaf with no move
+    -- (`Search.allTracesData`)
+    let search := fun (fuelE : Expr) =>
+      if onLemma && attack?.isNone then mkAppM ``Search.allTracesData
+        #[registry, D, lemmasExpr, fuelE, ctx, raise, toExpr probablyFalse]
+      else mkAppM ``Search.certifyData
+        #[registry, D, lemmasExpr, fuelE, ctx, raise, want, toExpr probablyFalse]
     let answer ← profileitM Exception "tamalean search" (← getOptions) <|
       if overEveryTrace then do
         let f ← withLocalDeclD `fuel (mkConst ``Nat) fun x => do mkLambdaFVars #[x] (← search x)
@@ -2981,7 +2993,9 @@ takes that check and the criteria, which `Witness.nonRedundantB` decides
 statement over other criteria (normal construction for Diffie–Hellman and xor, union elements
 for multiset, a model's own) takes the witness check alone, and the lemma is false over them by
 the bridge, where its formula is bridgeable.  Where it is not, no trace is built, and the report
-says why.
+says why.  Where no trace is built (there, and for a formula with a free variable), the search
+stops at the first leaf it reaches for want of a move, where no plan closes the lemma any more,
+and the report is about that leaf (`Search.allTracesData`), as `certify_all_traces`'s is.
 
 With `byInduction`, the lemma is read for the induction first (`readStepCases`), and the goal is
 entered by its step cases (`enterStepCases`), each refuted by its own search, which marks the
@@ -3039,6 +3053,7 @@ def certifyCore (usingStx? : Option Syntax) (fuel : Nat := 26)
 `steps?`, then `chase <fact>`/`origin <action>`/`collide <n>`/`close_suffix`, or `refute`.)"
       usingStx? fuel lemmasStx? (attack? := attack?) (noAttackNote := noAttackNote)
       (rankedStx? := rankedStx?) (hypotheses := hypotheses) (nrLemmasStx? := nrLemmasStx?)
+      (onLemma := true)
   if let some inp := cases? then
     -- a lemma the bridge does not take to non-redundant traces is refused here
     onEachStepCase "certify" (← enterStepCases "certify" inp) do
@@ -3093,6 +3108,7 @@ def certifyAllTracesCore (usingStx? : Option Syntax) (fuel : Nat := 26)
       "(there are no step tactics over every trace: to continue by hand, state the lemma over \
 non-redundant traces and enter it with `refute_enter`.)"
       usingStx? fuel lemmasStx? (overEveryTrace := true) (hypotheses := hypotheses)
+      (onLemma := true)
   if let some inp := cases? then
     onEachStepCase "certify_all_traces"
         (← enterStepCases "certify_all_traces" inp (overEveryTrace := true)) do
