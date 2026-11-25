@@ -132,9 +132,10 @@ instance : CertifiedGraphSources baseRegistry graphSources :=
 def types : ReusableLemma baseRegistry := ReusableLemma.ofHolds Types.types_checker
 
 /-- **`lemma types [sources]` of `dh.spthy` over the traces the model's criteria keep, by
-Tamarin's induction** (`certify by_induction`), with the model's raw table, which the frontend
-registers (`DH.baseRegistry_sourceTable`), as Tamarin proves a sources lemma with its raw sources:
-a plan of 78 nodes.  The statement over every trace stays the hand proof `Types.types_checker`
+Tamarin's induction** (`certify by_induction`), with the model's raw table and the table of its
+premise goals, which the frontend registers (`DH.baseRegistry_sourceTable`,
+`DH.baseRegistry_premiseTable`), as Tamarin proves a sources lemma with its raw sources: a plan of
+75 nodes.  The statement over every trace stays the hand proof `Types.types_checker`
 (`Lemmas.lean`): the lemma mentions `KU`, which the bridge from the non-redundant traces does not
 take. -/
 theorem types_nonRedundant :
@@ -164,27 +165,32 @@ source_table typesTable for baseRegistry with_nonredundant [typesProved]
 
 open Tamalean.Core.Refutation.Checker in
 /-- **The graph sources for the traces the model's criteria keep**, which the other tactics
-read: the possibility analysis of the DH keys, and the model's table refined by `types`
-(`typesTable`), Tamarin's refined sources.  A tactic reads the first source that applies, so the
-possibility analysis comes first: it answers the `KU` of an honest DH key with no case, before the
-table's entry of `KU(exp(?0, ?1))`. -/
+read: the possibility analysis of the DH keys; the model's table refined by `types`
+(`typesTable`), Tamarin's refined sources; and the table of its premise goals, which the frontend
+computes (`DH.baseRegistry_premiseTable`), Tamarin's sources of protocol facts.  A tactic reads
+the first source that applies, so the possibility analysis comes first: it answers the `KU` of an
+honest DH key with no case, before the table's entry of `KU(exp(?0, ?1))`. -/
 @[expose] def graphSourcesUnderCriteria : List (GraphSource protocolSig) :=
-  keyGraphSource baseRegistry view.S names :: SourceEntry.graphSources typesTable
+  keyGraphSource baseRegistry view.S names :: SourceEntry.graphSources typesTable ++
+    SourceEntry.graphSourcesWithPremises DH.baseRegistry_premiseTable
 
 open Tamalean.Core.Refutation.Checker in
 instance : DefaultGraphSourcesUnderCriteria baseRegistry := ⟨graphSourcesUnderCriteria⟩
 
 open Tamalean.Core.Refutation.Checker in
-/-- **Their certificate over the traces the criteria keep**: the possibility analysis's, and the
-table's (`typesTable.checked`, which cites the theorem of `types` over those traces). -/
+/-- **Their certificate over the traces the criteria keep**: the possibility analysis's, the
+table's (`typesTable.checked`, which cites the theorem of `types` over those traces), and the
+premise table's (`DH.baseRegistry_premiseTable.checked`). -/
 instance : CertifiedGraphSourcesOn baseRegistry
     (HasRedundancyCriteria.criteria (registry := baseRegistry)).NonRedundant
     graphSourcesUnderCriteria :=
   ⟨by
-    simp only [graphSourcesUnderCriteria, List.mem_cons]
-    rintro g (rfl | hg)
+    simp only [graphSourcesUnderCriteria, List.cons_append, List.mem_cons, List.mem_append]
+    rintro g (rfl | hg | hg)
     · exact fun hv hn => keyGraphSource_extendsOn baseRegistry view carrier rfl names table
         table_valid payload SignatureCheck.frFromFresh _ hv hn
-    · exact SourceEntry.graphSourcesExtendOn baseRegistry _ typesTable.checked g hg⟩
+    · exact SourceEntry.graphSourcesExtendOn baseRegistry _ typesTable.checked g hg
+    · exact SourceEntry.graphSourcesWithPremisesExtendOn baseRegistry _
+        DH.baseRegistry_premiseTable.checked g hg⟩
 
 end Tamalean.Examples.DH.PossibilityLaw

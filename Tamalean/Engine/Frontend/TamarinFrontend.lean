@@ -1554,7 +1554,11 @@ the proof library, which states the certificates, is not loaded for.
 scope (`GTheory.scopeCarrierB`) has none in its tables, the search solves those goals by the rules,
 and its tables are of the scope; a model outside it by its carrier (every model over an equational
 builtin or with ground equations) keeps them, each marked in its documentation, since no
-completeness statement is about such a model (`ModelScope.scopeCarrierB`).
+completeness statement is about such a model (`ModelScope.scopeCarrierB`).  Such a model also gets
+the table of its premise goals with its criteria (`source_table … premises`, Tamarin's sources of
+protocol facts), registered with the other as graph sources of their goals' kinds
+(`SourceEntry.graphSourcesWithPremises`): no premise entry is in the scope, whose statements admit
+action sources only, so a model in the scope gets none, and solves its premises by the rules.
 
 The instances have priority `mid`: a model file that registers graph sources of its own overrides
 them. -/
@@ -1571,15 +1575,37 @@ def emitSourceTables (registry : String) (base := registry) (underCriteria := tr
   let T := s!"{registry}_sourceTable"
   let TAll := s!"{registry}_sourceTableAll"
   let R := s!"(Tamalean.Core.HasRedundancyCriteria.criteria (registry := {registry}))"
-  -- the table under the model's criteria, where it has criteria
+  -- the table under the model's criteria, where it has criteria; for a model outside the
+  -- completeness statements' scope by its carrier, with the table of its premise goals
   if underCriteria then
     emitCmd s!"source_table {T} for {registry}"
-    emitCmd (s!"instance (priority := mid) : {ns}.DefaultGraphSourcesUnderCriteria {registry} :=\n" ++
-      s!"  ⟨{ns}.SourceEntry.graphSources {T}⟩")
-    emitCmd (s!"instance : {ns}.CertifiedGraphSourcesOn {registry} {R}.NonRedundant\n" ++
-      s!"    ({ns}.SourceEntry.graphSources {T}) :=\n" ++
-      s!"  ⟨{ns}.SourceEntry.graphSourcesExtendOn {registry} {R} " ++
-      s!"{T}.checked⟩")
+    -- `some true`: the carrier is in the scope; `some false`: it is not; `none`: undecided
+    let inScope? ← try liftTermElabM do
+        kernelBool? (← elabGenerated s!"Tamalean.Core.GTheory.scopeCarrierB {registry}.theory")
+      catch _ => pure none
+    if inScope?.isNone then
+      -- sound (fewer sources), but it should not go unnoticed
+      logInfo m!"the frontend could not decide whether the carrier of `{registry}` is in the \
+        completeness scope (`GTheory.scopeCarrierB`), so it registers no table of premise goals"
+    if inScope? == some false then
+      let TP := s!"{registry}_premiseTable"
+      emitCmd s!"source_table {TP} for {registry} premises"
+      let S := s!"({ns}.SourceEntry.graphSources {T} ++ " ++
+        s!"{ns}.SourceEntry.graphSourcesWithPremises {TP})"
+      emitCmd (s!"instance (priority := mid) : {ns}.DefaultGraphSourcesUnderCriteria {registry} :=\n" ++
+        s!"  ⟨{S}⟩")
+      emitCmd (s!"instance : {ns}.CertifiedGraphSourcesOn {registry} {R}.NonRedundant\n" ++
+        s!"    {S} :=\n" ++
+        s!"  ⟨{ns}.GraphSource.extendsOn_append\n" ++
+        s!"    ({ns}.SourceEntry.graphSourcesExtendOn {registry} {R} {T}.checked)\n" ++
+        s!"    ({ns}.SourceEntry.graphSourcesWithPremisesExtendOn {registry} {R} {TP}.checked)⟩")
+    else
+      emitCmd (s!"instance (priority := mid) : {ns}.DefaultGraphSourcesUnderCriteria {registry} :=\n" ++
+        s!"  ⟨{ns}.SourceEntry.graphSources {T}⟩")
+      emitCmd (s!"instance : {ns}.CertifiedGraphSourcesOn {registry} {R}.NonRedundant\n" ++
+        s!"    ({ns}.SourceEntry.graphSources {T}) :=\n" ++
+        s!"  ⟨{ns}.SourceEntry.graphSourcesExtendOn {registry} {R} " ++
+        s!"{T}.checked⟩")
   -- the table over every trace, over a destructor layer only
   unless structural do return
   emitCmd s!"set_option tamalean.sourceTableDepth 0 in\nsource_table_all_traces {TAll} for {registry}"

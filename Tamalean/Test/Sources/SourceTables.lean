@@ -399,9 +399,11 @@ KU(~?0): 1 case
 -- The entry of `exp` is outside the scope, the fresh name's in it.
 #guard registry_sourceTable.map (·.scopeB registry.theory) == [false, true]
 
-/-- The frontend registers the table as the model's sources for its criteria. -/
+/-- The frontend registers the table as the model's sources for its criteria, with the table of
+its premise goals, the model being outside the completeness scope by its carrier. -/
 example : DefaultGraphSourcesUnderCriteria.sources (registry := registry) =
-    SourceEntry.graphSources registry_sourceTable := rfl
+    SourceEntry.graphSources registry_sourceTable ++
+      SourceEntry.graphSourcesWithPremises registry_premiseTable := rfl
 
 -- The entry outside the scope is marked in its documentation.
 open Lean Elab Command in

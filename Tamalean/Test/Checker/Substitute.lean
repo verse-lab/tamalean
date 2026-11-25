@@ -423,7 +423,7 @@ reads the key after the context's definitions, so the two plans below take the s
 With substitution, a rule builds keys as towers over a substituted share,
 `exp(exp($g, ~x), ~y)`, which the substitution writes in normal form, `exp($g, mult(~x, ~y))`
 (`Constraint.substituteNormal`), as the checker reads the nodes' facts; the steps below read that
-spelling, so the substitutions above them stay in the plan: 33 nodes against 29. -/
+spelling, so the substitutions above them stay in the plan: 27 nodes against 23. -/
 
 section EndToEnd
 
@@ -437,9 +437,9 @@ example : ModuloTheory.Holds DH.baseRegistry Properties.forwardSecrecyFormula :=
 
 set_option tamalean.certifyStats true in
 /--
-info: certify: plan of 33 nodes, 6 leaves, all by a reflected closer: clashEquation ×2, timeGuardClash ×2, freshTwiceClash ×2, 0 eager splits, 0 merges, checked over non-redundant traces
+info: certify: plan of 27 nodes, 6 leaves, all by a reflected closer: clashEquation ×2, timeGuardClash ×2, freshTwiceClash ×2, 0 eager splits, 0 merges, checked over non-redundant traces
 ---
-info: certify: census: solveAction 8, solvePremise 8, substitute 4, decomposeFormula 2, freshUnique 2, nodeEq 2, openExistsAction 1; 2 substitute steps right after a source case or table entry; 8 nodes below a fresh name's source, 6 of them below a freshUnique at its case
+info: certify: census: solveAction 8, substitute 4, decomposeFormula 2, freshUnique 2, nodeEq 2, solvePremise 2, openExistsAction 1; 2 substitute steps right after a source case or table entry; 8 nodes below a fresh name's source, 6 of them below a freshUnique at its case
 -/
 #guard_msgs in
 example : ModuloTheory.Holds DH.baseRegistry Properties.forwardSecrecyFormula := by
@@ -448,9 +448,9 @@ example : ModuloTheory.Holds DH.baseRegistry Properties.forwardSecrecyFormula :=
 set_option tamalean.certifyStats true in
 set_option tamalean.certifySubstitution false in
 /--
-info: certify: plan of 29 nodes, 6 leaves, all by a reflected closer: clashEquation ×2, timeGuardClash ×2, freshTwiceClash ×2, 0 eager splits, 0 merges, checked over non-redundant traces
+info: certify: plan of 23 nodes, 6 leaves, all by a reflected closer: clashEquation ×2, timeGuardClash ×2, freshTwiceClash ×2, 0 eager splits, 0 merges, checked over non-redundant traces
 ---
-info: certify: census: solveAction 8, solvePremise 8, decomposeFormula 2, freshUnique 2, nodeEq 2, openExistsAction 1; 0 substitute steps right after a source case or table entry; 8 nodes below a fresh name's source, 6 of them below a freshUnique at its case
+info: certify: census: solveAction 8, decomposeFormula 2, freshUnique 2, nodeEq 2, solvePremise 2, openExistsAction 1; 0 substitute steps right after a source case or table entry; 8 nodes below a fresh name's source, 6 of them below a freshUnique at its case
 -/
 #guard_msgs in
 example : ModuloTheory.Holds DH.baseRegistry Properties.forwardSecrecyFormula := by
