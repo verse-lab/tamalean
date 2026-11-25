@@ -107,8 +107,12 @@ open Tamalean.Core Tamalean.Examples.Minimal Tamalean.Test.Attacker
 /-! ## An equation between sums, modulo xor
 
 The xor gap's model states a source of its own (`certify using Sources.graphSources`).  The
-reports here are those of the search without it, as without a `using` clause: the attacker's
-knowledge is solved by the rules and by chains. -/
+reports here are those of the search without it, as without a `using` clause, and without the
+model's table, which the frontend registers (here left out): the attacker's knowledge is solved by
+the rules and by chains. -/
+
+local instance (priority := high) :
+    Refutation.Checker.DefaultGraphSourcesUnderCriteria XorPairGap.registry := ⟨[]⟩
 
 /--
 error: certify: out of fuel: this path used up the fuel bound of 26 proof steps; the search's next move there: the chain (#53, 0) ~~> (#52, 0) ends there, or takes a deconstruction step

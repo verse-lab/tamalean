@@ -550,7 +550,15 @@ a `coerce` of a received message, of which there is none; `pub` and `gen_fresh`,
 make a name a rule generated; and a construction at a symbol of the theory that cancels to `~n`,
 whose arguments' `KU` are goals of the same kind without end.  The criteria keep no trace with
 such a construction, and the pattern closes those cases: three under Diffie-Hellman (`ku_exp`,
-`ku_mult`, `ku_inv`), one under xor (`ku_xor`). -/
+`ku_mult`, `ku_inv`), one under xor (`ku_xor`).  This is the search with the rules alone: the
+model's source table, which the frontend registers and the tactics read, has the entry of a fresh
+name, computed with the same criteria, whose patterns close these cases inside it; with it, the
+plan reads the entry and has five nodes. -/
+
+section RulesOnly
+
+local instance (priority := high) : DefaultGraphSourcesUnderCriteria DhSecret.registry := ⟨[]⟩
+local instance (priority := high) : DefaultGraphSourcesUnderCriteria XorSecret.registry := ⟨[]⟩
 
 set_option tamalean.certifyStats true in
 /--
@@ -573,6 +581,8 @@ info: certify: census: solveAction 3, solvePremise 2, openExistsAction 1; 0 subs
 theorem xor_secret : ModuloTheory.Holds XorSecret.registry
     (tamarinFormula All n #i. Secret(n) @ #i ==> not (Ex #j. K(n) @ #j)) := by
   certify
+
+end RulesOnly
 
 /-! ## Which models get the criterion -/
 

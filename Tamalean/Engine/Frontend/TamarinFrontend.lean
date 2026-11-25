@@ -36,7 +36,8 @@ the `GProtocolSignature`, one `GProtocolRule`/`GLawfulProtocolRule` per rule, an
 the facts about its rules that the checkers read, decided once (`emitRegistryEvidence`), its
 redundancy criteria and its graph sources: where the registry's theory is a destructor layer over
 free constructors, the model's two source tables, with its criteria and over every trace, which
-every tactic reads (`emitSourceTables`); for a model over multiset union, the graph source of the
+every tactic reads (`emitSourceTables`); over Diffie–Hellman or xor, the table with its criteria,
+whose normal deduction ends the chains; for a model over multiset union, the graph source of the
 exposure analysis (`emitExposureSources`).  Every model that meets them also
 gets the requirements of the bridge to its full attacker, which also applies destructors, decided
 by the kernel, as the instance the tactics find (`emitFullAttacker`); any other gets the reason as
@@ -1527,9 +1528,8 @@ def emitLeafTheory (theory : Option String) (registry : String) (ground : Bool :
   | _ => pure ()
 
 /-- **The model's source tables, as its graph sources**: the table computed with its redundancy
-criteria and the table over every trace (`source_table`, `source_table_all_traces`), each with
-the entries the kernel decides are in the completeness statements' scope only (decision A), and
-each registered as graph sources with its certificate (`SourceEntry.graphSources`:
+criteria and the table over every trace (`source_table`, `source_table_all_traces`), each
+registered as graph sources with its certificate (`SourceEntry.graphSources`:
 `DefaultGraphSourcesUnderCriteria` with `CertifiedGraphSourcesOn`, `DefaultGraphSources` with
 `CertifiedGraphSources`, from the entries' certificates by `SourceEntry.graphSourcesExtendOn`).
 Every tactic reads them, before the rules: `certify`, the step tactics, the plans by hand and the
@@ -1537,21 +1537,36 @@ search for a trace the first, `certify_all_traces` the second.  The table over e
 depth-0 unfolding's (`tamalean.sourceTableDepth 0`: the sending step solved, no premise of a single
 producer): over every trace, where no criterion closes a case, the deeper table's cases multiply
 the branches of a search that fails (a dead end of `MinimalPSK` over every trace did not end in
-twenty minutes with it, and takes about one with this one).  None over a theory that is no
-destructor layer over free constructors (an equational builtin), which the command refuses, and
-none where the proof library, which states the certificates, is not loaded.  A model with ground
-equations gets them where `base`, the model without them, is such a layer: the ground equations
-bring no deconstruction rule, and the command makes the table (`structuralOrGroundLayer`).
+twenty minutes with it, and takes about one with this one).
+
+**Which models get which table.**  Both tables where the model's theory is a destructor layer over
+free constructors; a model with ground equations gets them where `base`, the model without them,
+is such a layer: the ground equations bring no deconstruction rule, and the command makes the
+table (`structuralOrGroundLayer`).  Over an equational builtin with normal deduction among the
+model's criteria (`deduction`: Diffie–Hellman and xor, with or without ground equations), the
+table with the criteria only: normal deduction's forbidden patterns end the chains of the theory's
+own deconstruction rules, and over every trace no criterion ends them, so the command refuses that
+table.  A model over multiset union, whose criteria are union elements without normal deduction,
+gets neither (its graph source is the exposure analysis, `emitExposureSources`); nor does a model
+the proof library, which states the certificates, is not loaded for.
+
+**Entries outside the completeness scope** (`SourceEntry.scopeB`): a model whose carrier is in the
+scope (`GTheory.scopeCarrierB`) has none in its tables, the search solves those goals by the rules,
+and its tables are of the scope; a model outside it by its carrier (every model over an equational
+builtin or with ground equations) keeps them, each marked in its documentation, since no
+completeness statement is about such a model (`ModelScope.scopeCarrierB`).
+
 The instances have priority `mid`: a model file that registers graph sources of its own overrides
 them. -/
-def emitSourceTables (registry : String) (base := registry) (underCriteria := true) :
-    CommandElabM Unit := do
+def emitSourceTables (registry : String) (base := registry) (underCriteria := true)
+    (deduction := false) : CommandElabM Unit := do
   let env ← getEnv
   unless env.contains `Tamalean.Core.Refutation.Checker.SourceEntry.graphSourcesExtendOn &&
       env.contains `Tamalean.Core.Refutation.Interactive.sourceTableStx do return
   let structural ← liftTermElabM do
     kernelBool? (← elabGenerated s!"{base}.theory.constructorStructural")
-  unless structural == some true do return
+  let structural := structural == some true
+  unless structural || (underCriteria && deduction) do return
   let ns := "Tamalean.Core.Refutation.Checker"
   let T := s!"{registry}_sourceTable"
   let TAll := s!"{registry}_sourceTableAll"
@@ -1565,6 +1580,8 @@ def emitSourceTables (registry : String) (base := registry) (underCriteria := tr
       s!"    ({ns}.SourceEntry.graphSources {T}) :=\n" ++
       s!"  ⟨{ns}.SourceEntry.graphSourcesExtendOn {registry} {R} " ++
       s!"{T}.checked⟩")
+  -- the table over every trace, over a destructor layer only
+  unless structural do return
   emitCmd s!"set_option tamalean.sourceTableDepth 0 in\nsource_table_all_traces {TAll} for {registry}"
   emitCmd (s!"instance (priority := mid) : {ns}.DefaultGraphSources {registry} :=\n" ++
     s!"  ⟨{ns}.SourceEntry.graphSources {TAll}⟩")
@@ -1905,11 +1922,14 @@ def emitGroundModel (tables : Tables) (groundDefs : Array (String × String))
     (emitNormalDeduction "registry" tables.theory (ground := true)) groundLaws (ground := true)
   -- Graph sources: the source tables of both registries, for a model without an equational
   -- builtin, whose base carrier is structural (the ground equations bring no deconstruction
-  -- rule, so `registry`'s chains are the base's); over multiset union, the exposure analysis,
-  -- whose carrier laws are stated for the builtin with destructor equations, which is
-  -- `baseRegistry`'s carrier.
-  emitSourceTables "baseRegistry" (underCriteria := baseCriteria)
+  -- rule, so `registry`'s chains are the base's), and the tables with the criteria over
+  -- Diffie–Hellman or xor, where normal deduction ends the chains; over multiset union, the
+  -- exposure analysis, whose carrier laws are stated for the builtin with destructor equations,
+  -- which is `baseRegistry`'s carrier.
+  let deduction := (normalProofs tables.theory).isSome
+  emitSourceTables "baseRegistry" (underCriteria := baseCriteria) (deduction := deduction)
   emitSourceTables "registry" (base := "baseRegistry") (underCriteria := criteria)
+    (deduction := deduction)
   if let (some proofs, some (_, carrier)) :=
       (exposureProofs tables.theory, unionProofs tables.theory "baseRtheory") then
     emitExposureSources "baseRegistry" unions proofs carrier
@@ -2102,8 +2122,10 @@ def elabTheory (nm : Name) (items : Array Syntax)
       unionSymbolsName tables, rootsProof tables.theory "rtheory") (normalProofs tables.theory)
     (unionProofs tables.theory "rtheory") (emitNormalDeduction "registry" tables.theory)
   -- Its graph sources: its source tables, where its theory is a destructor layer over free
-  -- constructors; the exposure analysis's, for a model over multiset union.
+  -- constructors; the table with its criteria over Diffie–Hellman or xor, where normal deduction
+  -- ends the chains; the exposure analysis's, for a model over multiset union.
   emitSourceTables "registry" (underCriteria := criteria)
+    (deduction := (normalProofs tables.theory).isSome)
   if let (some proofs, some (_, carrier)) :=
       (exposureProofs tables.theory, unionProofs tables.theory "rtheory") then
     emitExposureSources "registry" (unionSymbolsName tables) proofs carrier

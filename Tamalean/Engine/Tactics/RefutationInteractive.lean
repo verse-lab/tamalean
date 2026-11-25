@@ -925,8 +925,9 @@ latter only.  With them, the sources' certificate over the traces the criteria k
 for `none`), a proof of `∀ g ∈ S, g.ExtendsOn registry NR` (`graphCertificate?`).  The sources for
 the criteria are taken only where they are certified over `R`'s traces: a file that declares
 criteria of its own for the model reads its sources over every trace.  A list without a
-certificate is an error.  `none` where there are no graph sources: the plan is checked as before
-them. -/
+certificate is an error.  `none` where there are no graph sources, or the registry's list is
+empty (a file that leaves a model's table out registers `⟨[]⟩`), without a `using` clause: the
+plan is checked as without graph sources. -/
 def graphSources? (tactic : String) (registry : Expr) (criteria? : Option Expr)
     (using? : Option Expr := none) : MetaM (Option GraphData) := do
   let NR ← tracesOf registry criteria?
@@ -954,6 +955,13 @@ def graphSources? (tactic : String) (registry : Expr) (criteria? : Option Expr)
               the model's criteria."
         found := some { sources := S, NR := NR, cert := h }
     pure found
+  -- a registry's empty list is no graph source
+  let model? ← match model? with
+    | some G =>
+        if (← withReducibleAndInstances (whnf G.sources)).isAppOfArity ``List.nil 1 then
+          pure none
+        else pure (some G)
+    | none => pure none
   -- the handwritten ones in front
   let some U := using? | return model?
   let hU ← usingCertificate tactic registry NR U criteria?.isSome
@@ -2399,7 +2407,8 @@ def liftFullAttackerWitness (goal : Witness.Tactic.WitnessGoal) :
     return ({ goal with registry := base, inst? }, some base)
 
 /-- **The model without its ground equations** that `registry` declares (`GroundBase`), where
-it declares one whose theory is no destructor layer (`dh.spthy`'s, over Diffie–Hellman).  Over a
+it declares one whose theory is no destructor layer (`dh.spthy`'s, over Diffie–Hellman), where
+`registry` has no source table over every trace (its table is computed with its criteria).  Over a
 destructor layer, `registry` has a source table of its own (`source_table`), and the search runs
 over it. -/
 def groundBase? (registry : Expr) : MetaM (Option Expr) := do
@@ -2462,8 +2471,9 @@ model without them (`GroundBase registry base`, which `tamarin_theory` declares)
 layer: the model then has a source table of its own (`source_table`), and a trace of `base` may be
 none of the model's (an honest signature's check is `true` in the model, and not in `base`).
 Where `base`'s theory has equations of its own (`dh.spthy`: signing over Diffie–Hellman), the
-model has no source table yet, and a goal over every trace is searched for over `base`, whose
-sources the search has (`groundBase?`); the kernel checks the trace over `registry` itself, as
+model has no source table over every trace (its table is computed with its criteria, whose normal
+deduction ends the chains), and a goal over every trace is searched for over `base`, whose sources
+the search has (`groundBase?`); the kernel checks the trace over `registry` itself, as
 `witness` does.  Where the search over `base` proves the opposite lemma, that says nothing about
 `registry`, and the report says so. -/
 def certifyWitnessCore (goal : Witness.Tactic.WitnessGoal) (usingStx? : Option Syntax)

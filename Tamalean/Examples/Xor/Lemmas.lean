@@ -38,7 +38,8 @@ statement against the same attacker and modulo the same equations; its trace, an
 **Attacker fidelity.**  The attacker is Tamarin's: construction steps log `KU`, as Tamarin's
 `c_f` rules do, and the xor symbols have KD-side deconstruction rules, as Tamarin's `d_xor`
 (`LAK06.registry_rules`).  `helpingSecrecy` is found by the plan search: its source, the table
-entry of a fresh name (`LAK06.ExposureLaw.freshTable`), is computed and checked over every rule
+entry of a fresh name in the model's source table (`LAK06.registry_sourceTable`, which the frontend
+computes), is computed and checked over every rule
 of the registry, those included, for the traces the model's criteria keep.  The invariant proof
 of `noninjectiveagreementTAG` handles them in its theory-deconstruction case, by the same xor
 layer-atom law as construction at `xor` (`Tamalean.Theories.Xor.theory_head_closure`).

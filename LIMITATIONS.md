@@ -708,10 +708,19 @@ there yet:
   (`MinimalPSK`'s nonce secrecy over every trace, in `Test/Search/DeadEnds.lean`:
   over twenty minutes with the deep table, about a minute with this one). `certify_all_traces` runs its search
   with no heartbeat limit, on a thread of its own (its fuel bounds it); the
-  kernel's checks keep their limits. The frontend keeps an entry only where the
-  kernel decides it is in the completeness statements' scope
-  (`SourceEntry.scopeB`, `TableScope.of_scopeB`); the search solves a goal an
-  entry left out by the rules. Every tactic reads the tables, and the search
+  kernel's checks keep their limits. Which entries a model's own table keeps
+  depends on the model: where its carrier is in the completeness statements'
+  scope (`GTheory.scopeCarrierB`: structural, without a table of variants, a
+  group or a commutative symbol), only those the kernel decides are in the
+  scope (`SourceEntry.scopeB`, `TableScope.of_scopeB`), and the search solves a
+  goal an entry left out by the rules, so no model of the scope loses a
+  completeness statement; where its carrier is outside the scope (an equational
+  builtin, or ground equations), every entry, each one outside the scope marked
+  in its documentation (`T.entry<k>`): no completeness statement is about such
+  a model (`ModelScope.scopeCarrierB`), and every entry is certified. When the
+  scope admits more carriers (Diffie–Hellman), the proof of
+  `ModelScope.scopeCarrierB` stops building, and such a model's entries are to
+  be brought into the scope with it. Every tactic reads the tables, and the search
   solves a `KU` goal an entry applies to by `solveAction` (`originMove?`);
 - the unfolding solves a premise with one producer through at most 4 edges
   (`tamalean.sourceTableDepth`), and not one whose producer is a rule already on
@@ -723,28 +732,49 @@ there yet:
   (`SourceEntry.CheckedOn`): its leaves in Lean's context are its cases;
 - over a theory that is no destructor layer over free constructors
   (Diffie–Hellman, xor, multiset union), whose own deconstruction rules
-  multiply the chains up to the search's bound on their steps, a table only of
-  the goals a model asks for (`source_table T for registry goals [q₁, …]`), and
-  only where normal deduction is among the criteria, which ends the chains;
-  none over every trace. A ground layer over a destructor layer (`builtins:
+  multiply the chains up to the search's bound on their steps, a table only
+  where normal deduction is among the criteria, which ends the chains
+  (Diffie–Hellman and xor, with or without ground equations): the frontend
+  registers it, the table over every goal with the criteria; none over every
+  trace, where no criterion ends the chains, and none over multiset union,
+  whose criteria are union elements without normal deduction (the exposure
+  analysis is its source). A ground layer over a destructor layer (`builtins:
   signing`) has its whole table: its equations bring no deconstruction rule,
   and the command reads the model without them (`GroundBase`) to see that its
-  base is such a layer (`structuralOrGroundLayer`). Over Diffie–Hellman with
-  ground equations (`dh.spthy`), the model without them registers the entries
-  of `KU(sign(?0, ?1))` and of `KU` of a fresh name, refined by its sources
-  lemma `types`, which have Tamarin's refined cases (`c_sign`,
-  `Alice_recvAndSend`, `Bob_recvAndSend`; `Corrupt_Ltk`, `fresh`:
-  `PossibilityLaw.signatureTable`, `PossibilityLaw.freshTable`,
-  `Test/Sources/RefinedEntry.lean`), in front of the possibility analysis of
-  §3; over every trace the keyed origin stays. The
-  fresh name's entry needs fuel 4: at fuel 0 four branches stay, chains that end
-  at `'g'^(~x * ?y)` sorted fresh, which the variants show to be no name. A
-  partial deconstruction stays a case of an entry unless a lemma it is refined
-  by closes it; the unfolding splits a seed's instance only where a chain
-  waits at a message variable. A composed theory (Diffie–Hellman with signing,
-  …) is to get its sources generically, from generated tables, not from
-  certificates per combination; until then `certify` searches a trace goal
-  over the model without the ground equations (below);
+  base is such a layer (`structuralOrGroundLayer`). Sizes: `dh.spthy`, 6
+  entries and 24 cases for each of its two registries (with and without the
+  verify equation), about 5 s of kernel each; LAK06, 2 entries and 6 cases,
+  0.5 s. Over Diffie–Hellman with ground equations (`dh.spthy`), the model
+  without them reads first the entries of `KU(sign(?0, ?1))` and of `KU` of a
+  fresh name, refined by its sources lemma `types`, which have Tamarin's
+  refined cases (`c_sign`, `Alice_recvAndSend`, `Bob_recvAndSend`;
+  `Corrupt_Ltk`, `fresh`: `PossibilityLaw.signatureTable`,
+  `PossibilityLaw.freshTable`, `Test/Sources/RefinedEntry.lean`), then the
+  possibility analysis of §3, then the frontend's raw table for the other
+  goals; over every trace the keyed origin stays. The two refined entries are
+  named in the model file because the raw ones have a partial deconstruction
+  (Alice's echoed `Y`, read out of her signed output), which a use follows into
+  another of Alice's signatures without end: `ni_agreement_init` gets no
+  verdict in five minutes with the raw table alone, as Tamarin needs `types
+  [sources]` for this model. Refining the whole table by the model's sources
+  lemma, as Tamarin does, is not done yet. A chain that ends at
+  `'g'^(~x * ?y)` where the goal sorts a fresh name is closed at fuel 0
+  (`variantSortClash` with `tableMayFresh`: no variant of the exponentiation
+  makes it a name), so no entry needs more fuel. Reading a table can make a
+  failing search dearer: on `dh_received_key.spthy` `certify` finds the same
+  attack with the table, but allocates about four times as much on the way
+  and exceeds the default heartbeat limit; on LAK06's
+  `noninjectiveagreementREADER`, which `certify` does not falsify, the failing
+  search with the entry of `KU(h(?0))` reaches the heartbeat limit before its
+  report (`Test/Spthy/DHReceivedKey.lean` and `Test/Search/DeadEndsXor.lean`
+  pin the reports with the rules alone and with the fresh name's entry alone).
+  A partial deconstruction
+  stays a case of an entry unless a lemma it is refined by closes it; the
+  unfolding splits a seed's instance only where a chain waits at a message
+  variable. A composed theory (Diffie–Hellman with signing, …) is to get its
+  sources generically, from generated tables, not from certificates per
+  combination; `certify` searches a trace goal over every trace over the model
+  without the ground equations (below);
 - a model's own table has entries for `KU` goals only, of a constructor
   application or of a fresh name, and none for a destructor. The entries of
   protocol-fact premises are a table of their own (`source_table … premises`,
@@ -771,10 +801,11 @@ there yet:
   must have normal-form instances by its shape to keep it), and the search
   then solves the `KU` by the rules. A goal with the condition is not one of
   formulas and sort conditions only, so its entry is outside the completeness
-  statements' scope (`SourceEntry.inScopeB`): a model's own table leaves it
-  out, and a table of the goals asked for keeps it. A signing model's own
-  table has no entry for `verify`, and the search solves such a `KU` by the
-  rules after the split (`Tamalean/Test/Search/GroundTables.lean`);
+  statements' scope (`SourceEntry.inScopeB`); a model with such a symbol is
+  outside the scope by its carrier, so its own table keeps the entry, marked,
+  as a table of the goals asked for does. A signing model's own table has the
+  entry for `verify`, which applies after the variant split
+  (`Tamalean/Test/Search/GroundTables.lean`);
 - **no entries for the symbols of a recorded group** (`mult`, `inv`, xor's `⊕`)
   **or for union symbols** (`Search.groupSymbols`): no use could establish
   their normal-form condition, and Tamarin has no sources for its implicit
@@ -792,8 +823,9 @@ there yet:
 their sources from analyses checked over every rule (`ExposureCover`,
 `InvariantCover`, `KeyedOrigin`, §3). For `certify`, the plan is to retire them model by model, once the model's lemmas
 prove with its table of checked plans computed modulo the theory instead.
-Under their criteria `dh.spthy` and LAK06 read the table entry of a fresh name,
-and `dh.spthy` that of a signature, refined by `types`. Over every trace, which
+Under their criteria both read the table the frontend computes; `dh.spthy` reads
+in front of it the entries of a fresh name and of a signature refined by
+`types`. Over every trace, which
 no proof of either model needs, LAK06 registers no source, and `dh.spthy` the
 keyed origin and the possibility analysis. The exposure analysis remains the
 source of the models over multiset union, and the invariant of the hand proof
@@ -805,22 +837,21 @@ What each model still needs, besides goals in normal form (above):
   `Certified.lean` and `Lemmas.lean`; `Test/Reuse/LemmasDH.lean`), and the
   `.spthy` tests `Test/Spthy/DHExponent.lean`, `DHExponentProduct.lean`,
   `DHReceivedKey.lean`: entries for the other goals, under normal deduction (the
-  command's refusal is lifted for goals asked for, and the entries for `sign`
-  and fresh names, refined by `types`, are registered), a closer for a chain
-  whose end its start cannot reach, `types` proved by induction rather than by hand, and the table
-  read before the generic `KU` source;
+  frontend registers the table over every goal, and the entries for `sign`
+  and fresh names, refined by `types`, are read in front of it), the whole
+  table refined by the sources lemma, `types` proved by induction rather than
+  by hand, and the table read before the generic `KU` source;
 - [ ] **xor, LAK06** (`Examples/Xor`: the `ExposureLaw` table, `Secrecy.lean`,
   `Lemmas.lean`; `Test/Reuse/LemmasXor.lean`, `Test/Attacker/XorGap.lean`,
-  `Test/Search/DeadEndsXor.lean`): for its criteria LAK06 registers the table
-  entry of `KU` of a fresh name (normal deduction is among its criteria), which
-  has three cases and no partial deconstruction, since LAK06 outputs no sum at
-  the root; over every trace it registers no source. The exposure analysis
+  `Test/Search/DeadEndsXor.lean`): for its criteria the frontend registers
+  LAK06's table (normal deduction is among its criteria), the entries of
+  `KU(h(?0))` and of `KU` of a fresh name, which has three cases and no partial
+  deconstruction, since LAK06 outputs no sum at the root; over every trace it
+  has no source. The exposure analysis
   stays as the invariant of the hand proof of `noninjectiveagreementTAG`
   (`secrecy_invariant`), which `certify by_induction` does not prove yet: it
   stops at a leaf whose contradiction is an occurs check through the xor
-  group. The entry of
-  `KU(h(?0))`, which Tamarin precomputes too, is not registered: no lemma's
-  proof reads it (`helpingSecrecy`'s plan is the same with it). A model that
+  group. A model that
   outputs a sum (the pair-gap test) gets cases where a `d_xor` step leaves its
   key open and a projection follows (§3.2): a split of the step on the variants
   of the sum would end them;
@@ -2589,7 +2620,8 @@ Limitations:
     attack with a junk signature of `Tamalean/Test/Search/GroundTables.lean`
     is found. **Where the redirection remains:** over a model whose theory
     without the ground equations has equations of its own (`dh.spthy`, whose
-    `exec` this is), the model has no source table (§2), and such a goal is
+    `exec` this is), the model has no source table over every trace (§2: its
+    table is computed with its criteria, which end the chains), and such a goal is
     searched for over the model without them (`GroundBase`, which
     `tamarin_theory` declares), whose sources the search has; the kernel
     checks the trace over the model with them, so an attack can be missed
@@ -2930,9 +2962,11 @@ their goals, at which the invariant below holds, as a case of the table needs.
 An entry's goal may sort its name fresh (`Ctx.formulasAndSortsB`): the using
 context has that sort condition as it is, from the `fr` node of the step that
 takes `Fr` of the name, so a case may leave it out (`termCondition_mem_caseAt`),
-and `source_table` keeps in a model's table only the entries the kernel decides
-are in the scope (`SourceEntry.scopeB`); a table of goals a model asks for keeps
-every entry, and is then outside the scope where one is. The model's table
+and `source_table` keeps in the table of a model whose carrier is in the scope
+only the entries the kernel decides are in the scope (`SourceEntry.scopeB`); the
+table of a model outside the scope by its carrier (`GTheory.scopeCarrierB`), and a
+table of goals a model asks for, keep every entry, and are then outside the scope
+where one is. The model's table
 reaches the search as its graph
 sources, next to other sources the scope admits: action sources each of whose
 cases keeps the invariant below with the goal behind it and contains a node at

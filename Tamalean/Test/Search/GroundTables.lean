@@ -33,9 +33,9 @@ over the model without it.  What is checked here:
 * **the heads an application of `verify` may have, and its goal in normal form**: over a model
   that sends an application of `verify` that does not reduce, the table has no case by
   `ku_verify` at a signature or a key, and its goal at `verify` says that the application is
-  irreducible, which leaves the entry out of the model's table; with a table of the goals asked
-  for as the model's sources, `certify` splits a `KU` of `verify` on its variants before it uses
-  the entry.  Proved;
+  irreducible, which puts the entry outside the completeness statements' scope; the model is
+  outside the scope by its carrier, so its table keeps the entry, and `certify` splits a `KU` of
+  `verify` on its variants before it uses the entry.  Proved;
 * **a message accepted as its own check**: `Accepted(z, z)` leaves `z = verify(s, z, pk(k))`;
   its irreducible case is closed by the occurs check, which looks inside the application the
   case says is irreducible.  Proved;
@@ -46,7 +46,7 @@ over the model without it.  What is checked here:
   `true`.  Over the model with the equation, the search finds the attack in which the attacker
   injects a fresh name as the signature.  `certify` searches the model without the equation
   (`GroundBase`) only where that model's theory has equations of its own (`dh.spthy`), whose
-  model with them has no source table.
+  model with them has no source table over every trace.
 -/
 
 open Tamalean.Core Tamalean.Core.Refutation
@@ -147,11 +147,11 @@ pair out of `Check`'s output; before, the entries of `sign`, `pk` and a fresh na
 and three cases.  The goal at `verify` says that the application is irreducible, as Tamarin's goal
 is a term in normal form (`Search.patternGoal`): its entry has two cases, `Check`'s output and the
 construction, where it had nine.  The condition puts the entry out of the completeness statements'
-scope (`SourceEntry.inScopeB`), so the model's table has no entry for `verify`, and the search
-solves such a `KU` by the rules after the split.  A table of the goals asked for keeps the entry:
-with it as the model's sources, `certify` splits a `KU` of `verify` on its variants first, and
-the entry applies in the case that keeps the application, which the split marks irreducible
-(`Search.kuSplit?`). -/
+scope (`SourceEntry.inScopeB`); the model is outside the scope by its carrier (a table of
+variants, `GTheory.scopeCarrierB`), so its own table keeps the entry, marked.  With it as the
+model's sources, `certify` splits a `KU` of `verify` on its variants first, and the entry applies
+in the case that keeps the application, which the split marks irreducible (`Search.kuSplit?`).
+A table of the goals asked for has the same entries. -/
 
 tamarin_theory SigVerify
 builtins: signing
@@ -178,10 +178,14 @@ def pkBare : protocolSig.GTermPattern := .func .pk [.metaVar ⟨0⟩]
 
 abbrev criteria : RedundancyCriteria registry := HasRedundancyCriteria.criteria
 
--- The model's table: no entry for `verify`, and no case by `ku_verify`.
+-- The model's table: the entry of `verify`, outside the completeness statements' scope, and kept,
+-- since the model is outside the scope by its carrier; no other entry has a case by `ku_verify`.
 /--
 info: KU(sign(?0, ?1)): 1 case
   KU(sign(?0, ?1)) by ku_sign | open KU: — | KU that is no goal: ?1, ?0
+KU(verify(?0, ?1, ?2)): 2 cases
+  KU(verify(?0, ?1, ?2)) by coerce | Check sends Out(verify(~?5, ~?5, pk(~?4))) | premises from Key | open KU: —
+  KU(verify(?0, ?1, ?2)) by ku_verify | open KU: — | KU that is no goal: ?5, ?4, ?3
 KU(pk(?0)): 2 cases
   KU(pk(~?0)) by coerce | Key sends Out(pk(~?0)) | open KU: —
   KU(pk(?0)) by ku_pk | open KU: — | KU that is no goal: ?0
@@ -191,7 +195,10 @@ KU(~?0): 1 case
 #guard_msgs in
 #eval printTable registry registry_sourceTable
 
-#guard registry_sourceTable.all fun e =>
+#guard registry.theory.scopeCarrierB == false
+#guard registry_sourceTable.map SourceEntry.inScopeB == [true, false, true, true]
+
+#guard (registry_sourceTable.filter (·.inScopeB)).all fun e =>
   e.cases.all fun c => (caseView registry c).rule != "ku_verify"
 
 /-- The goal at `verify` of the model's table says that the application is irreducible. -/
@@ -199,8 +206,8 @@ example : (tableGoals registry.theory criteria.checkerData).contains
     [Constraint.observed (.KU verifyBare) entrySlot, .irreducible verifyBare] = true := by
   decide
 
--- So does the goal a table of the goals asked for has at `verify`, which takes the entry out of
--- the completeness statements' scope.
+-- So does the goal a table of the goals asked for has at `verify`; such a table has the model's
+-- entries.
 source_table verifySources for registry goals [verifyBare, signBare, pkBare, .metaVar ⟨0⟩]
 
 example : verifySources.entry0.goal =
@@ -209,28 +216,8 @@ example : verifySources.entry0.goal =
 
 #guard verifySources.map SourceEntry.inScopeB == [false, true, true, true]
 
-/--
-info: KU(verify(?0, ?1, ?2)): 2 cases
-  KU(verify(?0, ?1, ?2)) by coerce | Check sends Out(verify(~?5, ~?5, pk(~?4))) | premises from Key | open KU: —
-  KU(verify(?0, ?1, ?2)) by ku_verify | open KU: — | KU that is no goal: ?5, ?4, ?3
-KU(sign(?0, ?1)): 1 case
-  KU(sign(?0, ?1)) by ku_sign | open KU: — | KU that is no goal: ?1, ?0
-KU(pk(?0)): 2 cases
-  KU(pk(~?0)) by coerce | Key sends Out(pk(~?0)) | open KU: —
-  KU(pk(?0)) by ku_pk | open KU: — | KU that is no goal: ?0
-KU(~?0): 1 case
-  KU(~?0) by gen_fresh | open KU: —
--/
-#guard_msgs in
-#eval printTable registry verifySources
-
--- The table of the goals asked for, as the model's sources, certified.
-instance (priority := high) : DefaultGraphSourcesUnderCriteria registry :=
-  ⟨SourceEntry.graphSources verifySources⟩
-
-instance (priority := high) : CertifiedGraphSourcesOn registry criteria.NonRedundant
-    (SourceEntry.graphSources verifySources) :=
-  ⟨SourceEntry.graphSourcesExtendOn registry criteria verifySources.checked⟩
+#guard verifySources.length == registry_sourceTable.length &&
+  verifySources.all fun e => registry_sourceTable.any (·.leaves == e.leaves)
 
 -- The attacker knows an application of `verify` that does not reduce only from its arguments or
 -- from `Check`.  The plan splits the `KU` on `verify`'s variants (`variants`), and in the case

@@ -18,6 +18,21 @@ namespace Tamalean.Test.Search.DeadEndsXor
 
 open Tamalean.Core Tamalean.Examples.Xor
 
+open Refutation.Checker LAK06 in
+/-- The model's sources the report below is about: its table's entry of a fresh name alone
+(`LAK06.registry_sourceTable.entry1`).  With the whole table, the entry of `KU(h(?0))` too, the
+failing search below reaches the heartbeat limit before it is done. -/
+local instance (priority := high) : DefaultGraphSourcesUnderCriteria registry :=
+  ⟨SourceEntry.graphSources [registry_sourceTable.entry1]⟩
+
+open Refutation.Checker LAK06 in
+local instance (priority := high) : CertifiedGraphSourcesOn registry
+    (HasRedundancyCriteria.criteria (registry := registry)).NonRedundant
+    (SourceEntry.graphSources [registry_sourceTable.entry1]) :=
+  ⟨SourceEntry.graphSourcesExtendOn registry _ fun e he => registry_sourceTable.checked e (by
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at he
+    subst he; simp [registry_sourceTable])⟩
+
 /-! ## What `certify` says on `noninjectiveagreementREADER`
 
 The search does not find the attack.  It substitutes the lemma's `t` by the triple the reader's

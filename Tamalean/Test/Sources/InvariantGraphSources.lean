@@ -21,8 +21,9 @@ meta import Tamalean.Theories
   each with the witness, a step of `initiatereader` before it with the name at the site the rule
   pins fresh.  A term the context pins as no honest name, and a slot with a node, get none.
   LAK06 registers no graph source over every trace, where `certify_all_traces` proves a lemma
-  without one; for its criteria it registers the table entry of `KU` of a fresh name
-  (`ExposureLaw.freshTable`), whose cases receive the outputs and unfold the chains.
+  without one; for its criteria the frontend registers its source table
+  (`LAK06.registry_sourceTable`), whose entry of `KU` of a fresh name receives the outputs and
+  unfolds the chains.
 * **The keyed origin** on `dh.spthy`'s base model (`Examples/DH`): `KU(sign(?0, ?1))` has the
   construction of `sign` at the goal, and for each other step that can log it (a `coerce`, a
   construction of `exp`, `mult` or `inv`) the step of each rule that sends a signature
@@ -127,8 +128,8 @@ private def ctxFresh : Ctx S := ctx ++ [.termCondition (.isFresh (mv 1))]
 
 /-- The cases for the criteria's traces at the same goal: the table entry's. -/
 private def casesUnder? : Option (List (Supply × Ctx S)) :=
-  graphActionCases? registry ExposureLaw.graphSourcesUnderCriteria (Supply.ofCtx ctxFresh)
-    ctxFresh ⟨1⟩ (.KU (mv 1))
+  graphActionCases? registry (SourceEntry.graphSources registry_sourceTable)
+    (Supply.ofCtx ctxFresh) ctxFresh ⟨1⟩ (.KU (mv 1))
 
 -- For the criteria's traces, the table entry's cases at the same goal, each with the steps it
 -- adds: the receipt of an output of `initiatereader` or of `tag1`, with the chain from it, and the
@@ -140,15 +141,19 @@ info: (some [[setup, fr, initiatereader, fr, irecv, coerce], [kd_fst, setup, fr,
 #eval IO.println (casesUnder?.map fun cs => cs.map fun c =>
     nodeRules (c.2.take (c.2.length - ctxFresh.length)))
 
-/-- For its criteria the model registers the table entry of `KU` of a fresh name
-(`ExposureLaw.freshTable`), with its certificate over the traces the criteria keep. -/
+/-- For its criteria the frontend registers the model's source table
+(`LAK06.registry_sourceTable`: the entries of `KU(h(?0))` and of `KU` of a fresh name), with its
+certificate over the traces the criteria keep. -/
 example : DefaultGraphSourcesUnderCriteria.sources (registry := registry) =
-    ExposureLaw.graphSourcesUnderCriteria := rfl
+    SourceEntry.graphSources registry_sourceTable := rfl
 
 example : CertifiedGraphSourcesOn registry
     (HasRedundancyCriteria.criteria (registry := registry)).NonRedundant
-    ExposureLaw.graphSourcesUnderCriteria :=
+    (SourceEntry.graphSources registry_sourceTable) :=
   inferInstance
+
+-- The table has the entries of `KU(h(?0))` and of a fresh name, both in the scope.
+#guard registry_sourceTable.length == 2 && registry_sourceTable.all SourceEntry.inScopeB
 
 /-! ### The exposure analysis keeps the invariant -/
 
@@ -181,12 +186,12 @@ example :
 /-- The data of LAK06's criteria, with its graph sources for the criteria's traces. -/
 private abbrev lak06Data : CriteriaData S :=
   (HasRedundancyCriteria.criteria (registry := registry)).checkerData.withGraphSources
-    ExposureLaw.graphSourcesUnderCriteria
+    (SourceEntry.graphSources registry_sourceTable)
 
 /-- **The completeness statements' scope admits LAK06's graph sources in the form `certify`
 reads**: they are the entries of its table (`GraphScope.ofTable`, `SourcesCertified.ofTable`). -/
-example : Search.GraphScope registry lak06Data ExposureLaw.freshTable ∧
-    Search.SourcesCertified registry lak06Data ExposureLaw.freshTable
+example : Search.GraphScope registry lak06Data registry_sourceTable ∧
+    Search.SourcesCertified registry lak06Data registry_sourceTable
       (HasRedundancyCriteria.criteria (registry := registry)).NonRedundant :=
   ⟨Search.GraphScope.ofTable rfl, Search.SourcesCertified.ofTable rfl⟩
 
@@ -230,8 +235,9 @@ example : CertifiedGraphSources baseRegistry PossibilityLaw.graphSources := infe
 
 /-- For its criteria the model registers the table entries of `KU(sign(?0, ?1))` and of `KU` of a
 fresh name refined by `types`, the first in place of the keyed origin
-(`PossibilityLaw.signatureTable`, `PossibilityLaw.freshTable`), and the possibility analysis,
-with their certificate over the traces the criteria keep. -/
+(`PossibilityLaw.signatureTable`, `PossibilityLaw.freshTable`), the possibility analysis, and the
+raw table the frontend computes for the other goals (`DH.baseRegistry_sourceTable`), with their
+certificate over the traces the criteria keep. -/
 example : DefaultGraphSourcesUnderCriteria.sources (registry := baseRegistry) =
     PossibilityLaw.graphSourcesUnderCriteria := rfl
 

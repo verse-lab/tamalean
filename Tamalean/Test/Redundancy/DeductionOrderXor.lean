@@ -151,6 +151,13 @@ namespace Chains
 
 open XorWrapped
 
+/-! The search with the rules alone: the model's source table, which the frontend registers and
+the tactics read, has the entry of a fresh name, computed with the same criteria, whose ordering
+closes the chain's case inside it; with it, the plan reads the entry and has six nodes. -/
+
+local instance (priority := high) :
+    Refutation.Checker.DefaultGraphSourcesUnderCriteria registry := ⟨[]⟩
+
 set_option tamalean.certifyStats true in
 /--
 info: certify: plan of 25 nodes, 16 leaves, all by a reflected closer: freshTwiceClash ×2, sortedClash ×6, forbidden pattern 2 ×2, forbidden pattern 1 ×2, cyclicOrder ×1, sortConflict ×1, forbidden pattern 0 ×1, atomDistinctClash ×1, 0 eager splits, 0 merges, checked over non-redundant traces

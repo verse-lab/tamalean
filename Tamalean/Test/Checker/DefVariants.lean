@@ -354,13 +354,24 @@ end Sorts
 
 /-! ## 6. End to end
 
-The secrecy of a registered exponent (`spthy/dh_exponent.spthy`): the plan `certify` finds
-evaluates the definition of the fresh name as a tower. -/
+The secrecy of a registered exponent (`spthy/dh_exponent.spthy`).  The plan `certify` finds used
+to evaluate the definition of the fresh name as a tower (`defVariants`).  Now the fresh name the
+chain from `'g'^~x` ends at, an exponentiation sorted fresh, is closed at once: no variant of the
+exponentiation makes it a name (`variantSortClash` with `tableMayFresh`), with the model's source
+table, which the frontend registers, and with the rules alone. -/
+
+section RulesOnly
+
+local instance (priority := high) :
+    Refutation.Checker.DefaultGraphSourcesUnderCriteria registry := ⟨[]⟩
 
 example : Lemmas.exponent_secret := by
-  refute_enter
-  guard_plan_steps "defVariants"
-  certify_leaf
+  certify
+
+end RulesOnly
+
+example : Lemmas.exponent_secret := by
+  certify
 
 /-! ## The axioms -/
 

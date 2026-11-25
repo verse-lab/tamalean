@@ -52,16 +52,27 @@ command rebuilds each entry as a literal term and emits:
 * `T`, the table, the list of its entries, and `T.checked`, the certificate of each of them: the
   hypothesis of `SourceEntry.graphSourcesExtendOn`.
 
-**Only entries in the scope.**  The table has an entry only where the kernel decides that it is in
-the completeness statements' scope (`SourceEntry.scopeB`: its goal of formulas and sort
-conditions, its plan's data, a node at the goal's slot in every case, …).  An entry that is not
-is emitted with its certificate but left out of `T`, and the search solves its goal by the rules;
-so every model's table the command emits is in the scope (`TableScope.of_scopeB`), where the
-model's evidence says that every rule concluding a `KU` logs it.  A table of goals asked for has
-an entry for each of them, in the scope or not: an entry refined by lemmas, which has seeds, is
-not, nor is a model over a theory with deconstruction rules of its own (`ModelScope.theory`).  A
-table of premise goals keeps every entry too, and none is in the scope: its goal is a node, and
-the statements admit action sources only (`GraphScope`).
+**Entries outside the scope.**  The kernel decides of every entry whether it is in the
+completeness statements' scope (`SourceEntry.scopeB`: its goal of formulas and sort conditions,
+its plan's data, a node at the goal's slot in every case, …).  Which of those that are not a table
+keeps depends on the model:
+
+* a model whose carrier is in the scope (`GTheory.scopeCarrierB`: structural, without a table of
+  variants, a group or a commutative symbol) has a table without them: such an entry is emitted
+  with its certificate but left out of `T`, and the search solves its goal by the rules; so the
+  table is of the scope (`TableScope.of_scopeB`), where the model's evidence says that every rule
+  concluding a `KU` logs it, and no model of the scope loses a completeness statement;
+* a model outside the scope by its carrier (an equational builtin, or ground equations) keeps
+  them: no completeness statement is about it (`ModelScope.scopeCarrierB`), and the entries are
+  certified sources, so soundness does not depend on the scope.  Each such entry is marked, in
+  its documentation (`T.entry<k>`) and in the measurements;
+* a table of goals asked for keeps every entry, marked so too: an entry refined by lemmas, which
+  has seeds, is outside the scope, as is the goal of a symbol with a table of variants;
+* a table of premise goals keeps every entry too, and none is in the scope: its goal is a node,
+  and the statements admit action sources only (`GraphScope`).
+
+When the scope admits more carriers (Diffie–Hellman, say), `ModelScope.scopeCarrierB` stops
+building, and such a model's entries are to be brought into the scope with it.
 
 **A leaf Lean's automation does not close.**  A leaf a test of a theory judges closed, which has
 no reflected closer, and that `omega` and `grind` do not close is emitted **open**: it is a case
@@ -76,11 +87,12 @@ use.  The commands refuse such a registry, unless it is a ground layer over a de
 (`GroundBase`, with a structural base: `structuralOrGroundLayer`), as with `builtins: signing`:
 the ground equations bring no deconstruction rule (`c_verify` and `c_true` are constructions), so
 the chains are the base's; or unless normal deduction is among the criteria
-(`normalDeductionAmong`), whose forbidden patterns close a deconstruction at a theory symbol that
-Tamarin has no variant for and a `d_exp` step after another, so the chains end, and the table is
-of the goals asked for (`goals`).  Over every trace there are no criteria, and no table.  A table
-of premise goals is made over any registry: its entries follow protocol facts, and have no
-chain.
+(`normalDeductionAmong`: Diffie–Hellman and xor, with or without ground equations), whose
+forbidden patterns close a deconstruction at a theory symbol that Tamarin has no variant for and
+a `d_exp` step after another, so the chains end.  Over every trace there are no criteria, and
+no table over such a theory.  A model over multiset union has criteria without normal deduction
+(union elements), and no table of `KU` goals.  A table of premise goals is made over any
+registry: its entries follow protocol facts, and have no chain.
 
 **Seeds.**  A model's table is computed from bare goals: it seeds no lemma.  The entries of goals
 asked for are computed with the lemmas of `with` seeded in front of each goal (`Search.goalSeeds`),
@@ -211,9 +223,10 @@ private structure EntryStats where
   opened : List (Nat × String)
   kernelMs : Nat
   leavesMs : Nat
-  /-- Whether the kernel decided the entry is in the scope (`SourceEntry.scopeB`), and the table
-  has it. -/
+  /-- Whether the kernel decided the entry is in the scope (`SourceEntry.scopeB`). -/
   inScope : Bool := true
+  /-- Whether the table has the entry. -/
+  kept : Bool := true
 
 /-- **Emit one entry** `d` of a table as `name` (`T.entry<k>`), with its certificate
 `name_checked`: the closed leaves first, each a theorem `name_closed<j>` or, where Lean's
@@ -390,7 +403,7 @@ def sourceTableCore (name : Name) (registryStx : Syntax) (overEveryTrace : Bool)
       throwError "source_table: the certificate of a table entry (`SourceEntry.CheckedOn`) is \
         not imported (`import Tamalean.Core`)"
     -- over a theory with deconstruction rules of its own, a table only where the criteria end
-    -- the chains, and only of the goals asked for; a table of premise goals has no chain
+    -- the chains; a table of premise goals has no chain
     let theory := mkApp2 (mkConst ``GRuleRegistry.theory) sig registry
     unless premises || (← structuralOrGroundLayer sig registry) do
       unless !overEveryTrace && (← normalDeductionAmong registry) do
@@ -401,10 +414,6 @@ def sourceTableCore (name : Name) (registryStx : Syntax) (overEveryTrace : Bool)
           a theory brings apply to every term it does not tell apart, so the chains of an entry \
           multiply up to the search's bound on their steps, and the table is too large to use; \
           normal deduction ends them."
-      if goals?.isNone then
-        throwError "source_table: the theory of this registry has deconstruction rules of its \
-          own, and its table is computed only for the goals asked for (`source_table T for \
-          registry goals [q₁, …]`, each goal the `KU` of a pattern)"
     let criteria? ← if overEveryTrace then pure none else do
       let R ← try
           mkAppOptM `Tamalean.Core.HasRedundancyCriteria.criteria #[none, some registry, none]
@@ -463,11 +472,19 @@ def sourceTableCore (name : Name) (registryStx : Syntax) (overEveryTrace : Bool)
     let cache ← Leaf.Cache.new
     let mut stats : Array EntryStats := #[]
     let mut kept : Array Nat := #[]
-    -- decision A: the kernel decides that an entry is in the completeness statements' scope
-    -- (`SourceEntry.scopeB`, in the proof library); an entry of a model's table that is not is
-    -- left out of the table, and an entry of a goal asked for stays in it
+    -- the kernel decides whether an entry is in the completeness statements' scope
+    -- (`SourceEntry.scopeB`, in the proof library); an entry that is not stays in a table of goals
+    -- asked for, and in the table of a model outside the scope by its carrier
+    -- (`GTheory.scopeCarrierB` false); it is left out of the table of a model whose carrier is in
+    -- the scope, so that that table is of the scope
     let scopeB := "Tamalean.Core.Refutation.Checker.SourceEntry.scopeB".toName
     let checkScope := (← getEnv).contains scopeB
+    let carrierB := "Tamalean.Core.GTheory.scopeCarrierB".toName
+    let keepOutside ← if goals?.isSome || premises then pure true
+      else if (← getEnv).contains carrierB then do
+        let v ← kernelWhnf (mkAppN (mkConst carrierB) #[sig, theory])
+        pure (v.isConstOf ``Bool.false)
+      else pure false
     for d in table, k in [0:table.length] do
       let entryName := name ++ Name.mkSimple s!"entry{k}"
       -- each seed holds: the seeded lemma's certificate (`ReusableLemma.seeded_holds`, or
@@ -485,8 +502,15 @@ def sourceTableCore (name : Name) (registryStx : Syntax) (overEveryTrace : Bool)
           let v ← kernelWhnf (mkAppN (mkConst scopeB) #[sig, theory, mkConst entryName])
           pure (v.isConstOf ``Bool.true)
         else pure true
-      if inScope || goals?.isSome || premises then kept := kept.push k
-      stats := stats.push { st with inScope }
+      if inScope || keepOutside then kept := kept.push k
+      -- the mark of an entry the table keeps outside the scope
+      unless inScope || !keepOutside do
+        addDocStringCore entryName s!"An entry of the table `{name}` outside the completeness \
+          statements' scope (`SourceEntry.scopeB` is false): {if goals?.isSome || premises then
+            "a table of goals asked for, or of premise goals, keeps every entry" else
+            "the model's carrier is outside the scope (`GTheory.scopeCarrierB` is false), and \
+            its own table keeps such entries"}."
+      stats := stats.push { st with inScope, kept := inScope || keepOutside }
     -- the table, and the certificate of each of its entries
     let entryTy := mkApp (mkConst ``SourceEntry) sig
     let entries := kept.map fun k => mkConst (name ++ Name.mkSimple s!"entry{k}")
@@ -519,7 +543,7 @@ def sourceTableCore (name : Name) (registryStx : Syntax) (overEveryTrace : Bool)
       s!"  {s.text}: plan of {s.nodes} nodes, {Search.plural s.cases "case" "cases"}, \
         {s.proved} closed leaves proved in {s.leavesMs} ms, {s.opened.length} emitted open, \
         plan checked by the kernel in {s.kernelMs} ms" ++
-        (if s.inScope then "" else if goals?.isSome || premises then ", outside the scope"
+        (if s.inScope then "" else if s.kept then ", outside the scope"
           else ", left out: not in the scope")
     let sum := fun (f : EntryStats → Nat) => stats.foldl (fun n s => n + f s) 0
     logInfo m!"source_table: {Search.plural stats.size "entry" "entries"}, \
@@ -546,8 +570,9 @@ starts from its goal with the lemmas seeded in front (`SourceEntry.seeds`), its 
 deconstructions refined by their instances (`Search.refineMove?`), and its certificate cites each
 lemma's (`ReusableLemma.seeded_holds`, `ReusableLemma.seeded_holdsOn`).  Such a table has an entry for every goal asked for, in the
 completeness statements' scope or not.  Over a theory with deconstruction rules of its own (an
-equational builtin) the command makes a table only of goals asked for, and only where normal
-deduction is among the criteria (`normalDeductionAmong`), which ends the chains.
+equational builtin) the command makes a table only where normal deduction is among the criteria
+(`normalDeductionAmong`), which ends the chains; the model's table then keeps its entries outside
+the scope, since the model is outside it by its carrier (see the header).
 
 `source_table T for registry premises` — the table of the registry's premise goals
 (`Search.premiseGoals`): the entry of every premise of a rule that is a protocol fact, each kept,
