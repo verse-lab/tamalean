@@ -1579,10 +1579,15 @@ def emitSourceTables (registry : String) (base := registry) (underCriteria := tr
   -- completeness statements' scope by its carrier, with the table of its premise goals
   if underCriteria then
     emitCmd s!"source_table {T} for {registry}"
-    let outside ← try liftTermElabM do
+    -- `some true`: the carrier is in the scope; `some false`: it is not; `none`: undecided
+    let inScope? ← try liftTermElabM do
         kernelBool? (← elabGenerated s!"Tamalean.Core.GTheory.scopeCarrierB {registry}.theory")
       catch _ => pure none
-    if outside == some false then
+    if inScope?.isNone then
+      -- sound (fewer sources), but it should not go unnoticed
+      logInfo m!"the frontend could not decide whether the carrier of `{registry}` is in the \
+        completeness scope (`GTheory.scopeCarrierB`), so it registers no table of premise goals"
+    if inScope? == some false then
       let TP := s!"{registry}_premiseTable"
       emitCmd s!"source_table {TP} for {registry} premises"
       let S := s!"({ns}.SourceEntry.graphSources {T} ++ " ++
