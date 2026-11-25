@@ -38,7 +38,7 @@ attacker**, which applies every function symbol, destructors included, as Tamari
 **modulo the equations**.  They are over equivalence classes and consult no normalizer
 (`ModuloTheory.Holds`).  Each is proved in the checker's normalized reading over the base model
 `DH.baseRegistry`, which has the same rules and every equation except the verify equation.  The
-proof is then transferred by `Modulo.holds_full_of_base`: the conservativity of the ground layer
+proof is then transferred by `Modulo.holds_full_of_base`: the conservativity of the ground equation
 (`GroundExtension.holds`), the faithfulness of `DH.registry`'s carrier
 (`Modulo.registry_faithful`), and the bridge from the registry's attacker to the full one
 (`ModuloTheory.holds_withDestructorConstructions_of_holds`).  `types`, the sources lemma, is about

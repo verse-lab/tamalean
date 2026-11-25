@@ -56,7 +56,7 @@ abbrev nrm : Term → Term := registry.theory.normTerm
 abbrev xorR : RTheory protocolSig.toGTermSignature :=
   Tamalean.Theories.Xor.xorTheory Fun.xor Fun.zero
 
-theorem xor_disjoint : destructors.DisjointFrom xorR := ⟨by decide, by decide⟩
+theorem xor_disjoint : destructors.DisjointFrom xorR := ⟨by decide, by decide, by decide⟩
 
 theorem xorR_composable : xorR.Composable := _root_.Tamalean.Theories.Xor.xorTheory_composable _ _
 

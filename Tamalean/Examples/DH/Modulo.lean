@@ -81,8 +81,8 @@ open Tamalean.Core Tamalean.Examples.DH.DH
 /-- **The equational theory the statements below mention**: all of `dh.spthy`'s.  That is
 Tamarin's `diffie-hellman` (AC multiplication of exponents together with Lankford's thirteen
 rules), the model's six destructor equations, and the ground equation
-`verify(sign(m, k), pk(k)) = true`.  The layers are combined by `RTheory.withDestructors` and
-`RTheory.withGround`, and one certificate covers their union. -/
+`verify(sign(m, k), pk(k)) = true`.  The model's equations are one layer over the group
+(`RTheory.withDestructors`), and one certificate covers their union. -/
 abbrev dhE : Normalization.Equations protocolSig.toGTermSignature :=
   rtheory.equations
 
@@ -92,7 +92,8 @@ theorem dhE_eq :
     dhE = Tamalean.Theories.DHGroup.eqs dhSyms ++ destructors.equations ++
       groundRules.equations := by
   show rtheory.equations = _
-  erw [rtheory, withGround_equations]
+  rw [List.append_assoc]
+  erw [rtheory, withDestructors_equations, equationRules, DestructorRules.addGround_equations]
   rfl
 
 /-- The upstream ground equation, as a pattern pair. -/
@@ -108,7 +109,7 @@ theorem verifyEq_mem_moduloTheory : verifyEq ∈ ModuloTheory.equations registry
 
 /-- **Faithfulness of the registry's carrier to all of `dh.spthy`'s equations**: two terms
 have the same normal form exactly when they are equal modulo `dhE`.  This rests on the
-certificate of the ground layer (`groundTop_cert`) over the destructor layer and
+certificate of the layer of the model's equations (`destrTop_cert`) over the group and
 `DHGroup.top_cert`. -/
 theorem registry_faithful :
     Normalization.IsNormalizingFor dhE registry.theory.normTerm :=
@@ -125,14 +126,18 @@ theorem baseRegistry_faithful :
   fun s t => (GTheory.ofRTheory_termEq_iff baseRtheory s t).symm
 
 /-- **The conservativity setup.**  `DH.registry` is `DH.baseRegistry` with the ground verify
-equation added: same rules, and the ground layer on top of the base carrier.  Every rule
+equation added: same rules, and the verify equation in the layer of the model's equations.  Every
+rule
 avoids `verify`, except the attacker's construction rule `c_verify`.  The construction rule
 `c_true` of the right-hand side is registered.  Both checks are by `decide`. -/
 def groundExtension : GroundExtension baseRegistry registry where
-  base := baseRtheory
+  base := _
+  destructors := destructors
   ground := groundRules
-  alien := withDestructors_alienSubterm _ _ _ _
-  disjoint := ⟨by decide, by decide, by decide, by decide⟩
+  composable := _
+  nodup := by decide
+  disjointB := ⟨by decide, by decide, by decide⟩
+  disjointV := ⟨by decide, by decide, by decide⟩
   rules_eq := rfl
   normB := rfl
   normV := rfl
@@ -246,7 +251,7 @@ theorem free_not_faithful :
   exact absurd heq (by decide)
 
 /-- **The base carrier is not faithful to `dhE` either**: it keeps the verify redex
-`verify(sign(~0, ~1), pk(~1))` apart from `true`.  So the model needs the ground layer, and
+`verify(sign(~0, ~1), pk(~1))` apart from `true`.  So the model needs the ground equation, and
 statements over `baseRegistry` alone would not be statements modulo `dhE`. -/
 theorem base_not_faithful :
     ¬ Normalization.IsNormalizingFor dhE baseRegistry.theory.normTerm := by
