@@ -11,8 +11,11 @@ of a leaf, which the solved check reports, in `Goals.lean`.  This module is abov
 the generators' moves in tiers (`rankedMoves`, `acceptedMoves`), from the eager moves to the
 moves a leaf that is not yet a trace still needs (`completionMoves`), the chases the bounds
 deferred (`deferredMoves`) and the moves the loop backstops deferred (`backstopMoves`); it counts
-the fuel (`Memo.freeStep`, `Memo.step`); and it runs the greedy search (`goGreedyBudget`,
-`synthPlanE`), which emits a minimal plan, and the step tactics' outline (`outline`).
+the fuel (`Memo.freeStep`, `Memo.step`); and it runs the greedy search (`goUntilBudget`), which
+emits a minimal plan and stops at the first leaf with no move that its stop takes: the plan
+search is the search with a stop that never fires (`goGreedyBudget`, `synthPlanE`), and `certify`
+stops at the first leaf whose trace is accepted (`synthPlanUntil`).  It also runs the step
+tactics' outline (`outline`).
 -/
 
 public section
@@ -1294,74 +1297,125 @@ each with the step on its path (`combineBranches`); or none, where a case was no
       if subs.length == n then .ok (dropStep registry D next ctx (.reduce r subs))
       else .error []
 
+/-! ## The search
+
+One driver runs the search, for every tactic (`goUntilBudget`).  Tamarin runs one proof search for
+an all-traces lemma and for an exists-trace lemma: it turns either into the question whether a
+trace exists (`toSystemTraceQuantifier`, `lib/theory/src/Lemma.hs:58`), stops at the first solved
+constraint system (`cutOnSolvedDFS`, `lib/theory/src/Theory/Proof.hs:893`), and reads the answer
+by the lemma's kind (`src/Web/Theory.hs:2278`).  So the driver takes a stop, `take`, which it asks
+at each leaf with no move, and stops at the first leaf `take` takes: `certify` asks whether the
+leaf's trace is accepted (`SearchGoals.leafTake`).  The plan search is the driver with a stop that
+never fires (`goGreedyBudget`, `noStop`).  Where the driver stops nowhere, its answer is the plan
+search's, plan or leaves (`goUntilBudget_eq`, in `Core/Search/Driver.lean`): a leaf it passes over,
+where the fuel ran out or one `take` declines, is one of the plan search's leaves, in the same
+order. -/
+
 mutual
-/-- **The greedy search**, emitting a minimal plan: steps its own continuation does not need are
-dropped as the node returns.  At a context with its supply and its path's bookkeeping it takes
-the search's step (`searchStep`): a leaf it closes at once is closed; at one where it has no move
-it fails with the leaf; else it takes the move, with the fuel the move leaves (`fuelAfter`: a
-step that costs none, `Memo.freeStep`, is taken with none left too, and one that costs some,
-without any, is not: the search fails with the leaf, out of fuel), records it (`Memo.step`), and
-goes to each case of the move with the case's supply, as the plan checker will.
+/-- **The search**, emitting a minimal plan: steps its own continuation does not need are dropped
+as the node returns.  At a context with its supply and its path's bookkeeping it takes the
+search's step (`searchStep`): a leaf it closes at once is closed; at one where it has no move it
+asks the stop `take`, and stops there with the leaf and what `take` gives (`.error`), or else
+fails with the leaf; else it takes the move, with the fuel the move leaves (`fuelAfter`: a step
+that costs none, `Memo.freeStep`, is taken with none left too, and one that costs some, without
+any, is not: the search fails with the leaf, out of fuel), records it (`Memo.step`), and goes to
+each case of the move with the case's supply, as the plan checker will.  Where it stops in a case,
+it stops, and records the step on the leaf's path, as it records the leaves of a failure
+(`combineBranches`); so `take` sees the leaf without its path, as a step tactic's leaf is, whose
+certificate is read off its nodes (`SolvedForm.certificate`).
 
 **A budget of open leaves.**  Below an attacker move by the rules or a chain (`rawMove`) the
 cases share a budget of `rawLeafBound` open leaves, which `budget` is (`none` outside such a
 subtree): they are explored in turn, each with what the earlier ones left of it; once it is
 spent, the search still explores the later cases, but by the steps that cost no fuel only
-(`goGreedyCases`).  The search drops no case.  Each later case ends in one of three ways: the
+(`goUntilCases`).  The search drops no case.  Each later case ends in one of three ways: the
 search closes it; it reaches a leaf with no move; or it reaches a leaf whose move costs fuel, and
 the search fails there, out of fuel, and marks the leaf as not explored (`OpenLeaf.unexplored`).
-Returns what is left of the budget.
+Returns what is left of the budget, where it stops nowhere.
 
 The search is a total function: each step goes down in its fuel, and else in what is left of its
 run of steps that cost none (`Memo.step_lt`). -/
-@[expose] def goGreedyBudget (registry : GRuleRegistry Sig)
-    (D : CriteriaData Sig) (budget : Option Nat)
+@[expose] def goUntilBudget {α : Type} (registry : GRuleRegistry Sig)
+    (D : CriteriaData Sig) (take : OpenLeaf Sig → Option α) (budget : Option Nat)
     (fuel : Nat) (next : Supply) (ctx : Ctx Sig) (memo : Memo Sig) :
-    Except (List (OpenLeaf Sig)) (Plan Sig) × Option Nat :=
+    Except (OpenLeaf Sig × α) (Except (List (OpenLeaf Sig)) (Plan Sig) × Option Nat) :=
   match searchStep registry D next ctx memo with
-  | .closes plan => (.ok plan, budget)
-  | .stuck => (.error [{ next, ctx, memo, fuelOut := false }], budget.map (· - 1))
+  | .closes plan => .ok (.ok plan, budget)
+  | .stuck =>
+      let l : OpenLeaf Sig := { next, ctx, memo, fuelOut := false }
+      match take l with
+      | some a => .error (l, a)
+      | none => .ok (.error [l], budget.map (· - 1))
   | .move r cases =>
       -- a simplification is not a proof step and costs no fuel (`Memo.freeStep`), so it is
       -- taken without any left too
       match h : fuelAfter (memo.freeStep ctx r) fuel with
       | none =>
           -- past the budget, the search explores a case with no fuel and does not take its move
-          (.error [{ next, ctx, memo, fuelOut := true, unexplored := budget == some 0 }],
+          .ok (.error [{ next, ctx, memo, fuelOut := true, unexplored := budget == some 0 }],
             budget.map (· - 1))
       | some fuel' =>
           -- below an attacker move by the rules or a chain, the cases share a budget of open
           -- leaves, unless they share one already
-          let inner := if budget.isNone && rawMove registry D ctx next r
-            then some rawLeafBound
+          let inner := if budget.isNone && rawMove registry D ctx next r then some rawLeafBound
             else budget
-          let res := goGreedyCases registry D inner fuel'
-            (Memo.step registry D ctx memo r next) cases
-          (stepResult registry D next ctx r cases.length res.1,
-            -- a budget this step opened is its cases' alone
-            if budget.isNone then none else res.2)
+          match goUntilCases registry D take inner fuel' (Memo.step registry D ctx memo r next)
+              cases with
+          | .error (k, l, a) =>
+              .error ({ l with path := ⟨next, ctx, r, k, cases.length⟩ :: l.path }, a)
+          | .ok res =>
+              .ok (stepResult registry D next ctx r cases.length res.1,
+                -- a budget this step opened is its cases' alone
+                if budget.isNone then none else res.2)
 termination_by (fuel, freeRunBound - memo.freeRun, 0, 0)
 decreasing_by exact Memo.step_lt h _ _ _ _
 
 /-- The search explores the cases of a step, each with its supply, in turn, under the budget of
-`goGreedyBudget`.  Once the budget is spent, it explores a case with no fuel (`caseFuel`), that is,
-by the steps that cost none.  Each case gets the step's bookkeeping `memo`. -/
-@[expose] def goGreedyCases (registry : GRuleRegistry Sig)
-    (D : CriteriaData Sig) (budget : Option Nat) (fuel : Nat) (memo : Memo Sig) :
-    List (Supply × Ctx Sig) → List (Except (List (OpenLeaf Sig)) (Plan Sig)) × Option Nat
-  | [] => ([], budget)
+`goUntilBudget`.  Once the budget is spent, it explores a case with no fuel (`caseFuel`), that is,
+by the steps that cost none.  Each case gets the step's bookkeeping `memo`.  It stops in the first
+case that stops, and says which (`.error`, with the case's index). -/
+@[expose] def goUntilCases {α : Type} (registry : GRuleRegistry Sig)
+    (D : CriteriaData Sig) (take : OpenLeaf Sig → Option α) (budget : Option Nat) (fuel : Nat)
+    (memo : Memo Sig) :
+    List (Supply × Ctx Sig) →
+      Except (Nat × OpenLeaf Sig × α) (List (Except (List (OpenLeaf Sig)) (Plan Sig)) × Option Nat)
+  | [] => .ok ([], budget)
   | c :: cs =>
-      let res := goGreedyBudget registry D budget (caseFuel budget fuel) c.1 c.2 memo
-      let rest := goGreedyCases registry D res.2 fuel memo cs
-      (res.1 :: rest.1, rest.2)
+      match goUntilBudget registry D take budget (caseFuel budget fuel) c.1 c.2 memo with
+      | .error (l, a) => .error (0, l, a)
+      | .ok res =>
+          match goUntilCases registry D take res.2 fuel memo cs with
+          | .error (k, l, a) => .error (k + 1, l, a)
+          | .ok rest => .ok (res.1 :: rest.1, rest.2)
 termination_by cs => (fuel, freeRunBound - memo.freeRun, 1, cs.length)
 decreasing_by
   · exact caseFuel_lex budget fuel _ _
   · exact Prod.Lex.right _ (Prod.Lex.right _ (Prod.Lex.right _ (Nat.lt_succ_self _)))
 end
 
-/-- **The greedy search `certify` runs** (`synthPlanE`): `goGreedyBudget` with no budget, which
-it opens below an attacker move by the rules or a chain. -/
+/-- **The stop that never fires**: the plan search's. -/
+@[expose] def noStop : OpenLeaf Sig → Option Empty := fun _ => none
+
+/-- **The plan search** (`goUntilBudget` with `noStop`): the plan, or the leaves it fails with,
+and what is left of the budget. -/
+@[expose] def goGreedyBudget (registry : GRuleRegistry Sig)
+    (D : CriteriaData Sig) (budget : Option Nat)
+    (fuel : Nat) (next : Supply) (ctx : Ctx Sig) (memo : Memo Sig) :
+    Except (List (OpenLeaf Sig)) (Plan Sig) × Option Nat :=
+  match goUntilBudget registry D noStop budget fuel next ctx memo with
+  | .ok res => res
+  | .error (_, e) => e.elim
+
+/-- The plan search through the cases of a step (`goUntilCases` with `noStop`). -/
+@[expose] def goGreedyCases (registry : GRuleRegistry Sig)
+    (D : CriteriaData Sig) (budget : Option Nat) (fuel : Nat) (memo : Memo Sig)
+    (cs : List (Supply × Ctx Sig)) : List (Except (List (OpenLeaf Sig)) (Plan Sig)) × Option Nat :=
+  match goUntilCases registry D noStop budget fuel memo cs with
+  | .ok res => res
+  | .error (_, _, e) => e.elim
+
+/-- **The plan search from a context** (`synthPlanE`): `goGreedyBudget` with no budget, which it
+opens below an attacker move by the rules or a chain. -/
 @[expose] def goGreedyMin (registry : GRuleRegistry Sig)
     (D : CriteriaData Sig) (fuel : Nat) (next : Supply)
     (ctx : Ctx Sig) (memo : Memo Sig) : Except (List (OpenLeaf Sig)) (Plan Sig) :=
@@ -1369,7 +1423,9 @@ it opens below an attacker move by the rules or a chain. -/
 
 /-- The plan `certify` and `certify_leaf` hand to the kernel: the one greedy search, from the empty
 memo and the context's ceilings, the supply the plan checker starts from (`checkLeafPlan`),
-emitting a minimal plan (`goGreedyMin`).  Every guarded universal of the context is
+emitting a minimal plan (`goGreedyMin`); the tactics run it as `synthPlanUntil`, which stops at
+the first leaf with no move whose trace is accepted, where a trace is asked for, and else answers
+the same.  Every guarded universal of the context is
 instantiated as soon as its guard matches, the negated goal's and the seeded lemmas' alike, as
 Tamarin's simplifier does.  The search runs once: when it fails, it returns the leaves it could
 not close, the report names the most telling (`SearchGoals.pickFailure`), and no other search
@@ -1383,6 +1439,14 @@ out not to need stays in the plan when later steps open what it added. -/
 def synthPlan? (registry : GRuleRegistry Sig)
     (D : CriteriaData Sig) (fuel : Nat) (ctx : Ctx Sig) : Option (Plan Sig) :=
   (synthPlanE registry D fuel ctx).toOption
+
+/-- **The search `certify` runs** (`goUntilBudget`), from the empty memo and the context's
+ceilings, as `synthPlanE` starts: the first leaf with no move that `take` takes, with what it
+gives; else `synthPlanE`'s answer (`synthPlanUntil_eq`, in `Core/Search/Driver.lean`). -/
+@[expose] def synthPlanUntil {α : Type} (registry : GRuleRegistry Sig)
+    (D : CriteriaData Sig) (take : OpenLeaf Sig → Option α) (fuel : Nat) (ctx : Ctx Sig) :
+    Except (OpenLeaf Sig × α) (Except (List (OpenLeaf Sig)) (Plan Sig)) :=
+  (goUntilBudget registry D take none fuel (Supply.ofCtx ctx) ctx {}).map (·.1)
 
 /-! ## What the step tactics ask
 

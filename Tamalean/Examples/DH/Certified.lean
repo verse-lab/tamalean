@@ -23,7 +23,7 @@ collects all seven lemmas.
 
 The exists-trace lemma `exec` is proved by a trace that `certify` builds, with no trace written
 out: the search for a proof of the formula's negation stops at the first leaf whose trace
-satisfies the formula (`Search.witnessData`).  It runs over `DH.baseRegistry`, whose sources
+satisfies the formula (`Search.certifyData`).  It runs over `DH.baseRegistry`, whose sources
 it has (`GroundBase`, which the frontend declares), and the kernel checks the trace over
 `DH.registry` itself, so no transfer is needed: a trace of the registry's attacker is one of the
 full attacker's (the inclusion).  The trace has 23 steps: the honest run, with each message

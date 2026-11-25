@@ -766,13 +766,16 @@ there yet:
   `'g'^(~x * ?y)` where the goal sorts a fresh name is closed at fuel 0
   (`variantSortClash` with `tableMayFresh`: no variant of the exponentiation
   makes it a name), so no entry needs more fuel. Reading a table can make a
-  failing search dearer: on `dh_received_key.spthy` `certify` finds the same
-  attack with the table, but allocates about four times as much on the way
-  and exceeds the default heartbeat limit; on LAK06's
-  `noninjectiveagreementREADER`, which `certify` does not falsify, the failing
-  search with the entry of `KU(h(?0))` reaches the heartbeat limit before its
-  report (`Test/Spthy/DHReceivedKey.lean` and `Test/Search/DeadEndsXor.lean`
-  pin the reports with the rules alone and with the fresh name's entry alone).
+  failing search dearer: on LAK06's `noninjectiveagreementREADER`, which
+  `certify` does not falsify, the search with the entry of `KU(h(?0))`
+  reaches the heartbeat limit before its report, since no leaf it stops at
+  for want of a move gives an attack (`Test/Search/DeadEndsXor.lean` pins the
+  report with the fresh name's entry alone). Where a leaf gives one, the
+  search stops there, as Tamarin stops at its first solved constraint system:
+  on `dh_received_key.spthy` `certify` finds the attack with the table in
+  about the time it takes to read the model (2 s of user time for the whole
+  file, `Test/Spthy/DHReceivedKey.lean`; 85 s when the search explored every
+  branch before it built a trace).
   A partial deconstruction
   stays a case of an entry unless a lemma it is refined by closes it; the
   unfolding splits a seed's instance only where a chain waits at a message
@@ -2600,13 +2603,12 @@ Limitations:
     `<~s, ~t> ⊕ ~m` and `~m`, cancels and projects, 11 steps): it runs out of
     fuel, on a `KU` of an xor sum that grows by one output of the rule each
     round; the attack is expected back once the search handles xor as Tamarin
-    does. For an attack on an all-traces lemma the search explores every branch
-    before a trace is built. For an exists-trace lemma, and the negation of a lemma,
-    the search instead stops at the first leaf it reaches for want of a move,
-    not of fuel (`Search.hunt`), as Tamarin stops at its first solved
-    constraint system, and takes that leaf's trace where the kernel's Boolean
-    accepts it; where it does not, or the search reaches no such leaf, the
-    plan search runs again and gives its report. It
+    does. For every goal, an all-traces lemma, an exists-trace lemma and the
+    negation of a lemma alike, one search runs: it stops at the first leaf it
+    reaches for want of a move, not of fuel, whose trace the kernel's Boolean
+    accepts (`Search.synthPlanUntil`), as Tamarin stops at its first solved
+    constraint system; where it reaches none, its plan or its report is the
+    answer. It
     builds the witness of an exists-trace lemma of a one-time pad over xor
     (`Tamalean/Test/Spthy/XorPad.lean`, five steps), whose steps exchange
     protocol facts only, once the equation between the ciphertext and the
@@ -2635,7 +2637,7 @@ Limitations:
     where the first trace found there is none of the model's. Over the model
     with them, `exec` runs out of fuel at 52 (124 open leaves). `exec` needs
     fuel 29: at the default fuel the first branch runs out before it solves
-    the chain to Alice's share, and the plan search then explores the rest. The other
+    the chain to Alice's share, and the search then explores the rest. The other
     traces over a builtin remain witnesses
     written out by hand, those of a model over multiset union among them: its
     source is the exposure analysis's (§3), and no cases are extracted through a
@@ -2647,11 +2649,13 @@ Limitations:
     `KU(h(…))`, by the rules, and finds the reader's received value as a sum of
     names, as Tamarin does, but runs out of fuel
     (`Tamalean/Test/Search/DeadEndsXor.lean`; §8);
-  - a trace is built from one leaf only, the first the search stopped at for
-    want of a move: on the models the completeness statements cover, its trace
-    is accepted (`certifyData_first_stuck`), and where it is not, the report
-    is about that leaf and says why. A leaf where the fuel ran out is not
-    tried, so an attack such a leaf would give needs more fuel;
+  - a trace is built from each leaf the search stops at for want of a move,
+    in its order, and the search stops at the first whose trace is accepted:
+    on the models the completeness statements cover, every such trace is
+    accepted, so that is the first such leaf (`certifyData_first_stuck`);
+    where none is, the report is about the first and says why. A leaf where
+    the fuel ran out is not tried, so an attack such a leaf would give needs
+    more fuel;
   - the trace is checked against the lemma by the witness evaluator, in the
     fragment described below;
 - **a contradiction no closer recognizes.** A branch is closed where the
@@ -2832,11 +2836,13 @@ the hint names (`leafHint_closer_check`); the oracle hints no leaf to Lean's
 context (`leafHint_ne_lean`), every test of the search being a reflected
 closer, so that the plan hands none there and the checker accepts it with no
 obligation (`leafPlanOf_leanLeaves_nil`; the statement says so: `d.leaves = []`
-and `checkLeafPlan … = some []`); the first leaf the search stopped at for
-want of a move, not of fuel, is the one tried for a trace, a trace is taken
-exactly when the kernel's Boolean is true on it (`leafTrace_eq_ok`), and a
-trace always encodes (`encodeWitness_isSome`), so that where that leaf gives
-an attack `certifyData` returns it (`certifyData_trace`); on a model and a
+and `checkLeafPlan … = some []`); the search `certify` runs stops at the
+first leaf it reaches for want of a move, not of fuel, whose trace is
+accepted, and else answers what `synthPlanE` answers (`synthPlanUntil_eq`), a
+trace is taken exactly when the kernel's Boolean is true on it
+(`leafTrace_eq_ok`), and a trace always encodes (`encodeWitness_isSome`), so
+that where the first leaf `synthPlanE` stopped at for want of a move gives an
+attack `certifyData` returns it (`certifyData_trace`); on a model and a
 seed of the scope it does (`certifyData_first_stuck`), every leaf without a
 move giving an attack (`synthPlanE_stuck_attack`). These statements start from
 any seed `ctx₀`. From the last one, `certify_never_stuck` states the same of

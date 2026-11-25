@@ -2242,9 +2242,10 @@ stuck at, the report adds the note that says so and points to `certify` (`Search
 
 **An attack.**  `attack?` is the negation of the lemma's formula, and what the statement is over
 (`AttackOver`), when the leaf is the seed of a lemma (`certify`, not `certify_leaf`).
-When the search fails, it builds a trace from the first open leaf it stopped at for want of a
-move, not of fuel, and from no other (`Search.certifyData`), and returns it where the Boolean
-below, compiled, is true on it (`Search.Wanted.accepts`).  That trace is run through the redundancy elimination of the criteria
+With `attack?`, the search stops at the first leaf it reaches for want of a move, not of fuel, on
+whose trace the Boolean below, compiled, is true (`Search.Wanted.accepts`), and returns that trace
+(`Search.certifyData`), as Tamarin stops at its first solved constraint system; it passes over a
+leaf whose trace is rejected.  That trace is run through the redundancy elimination of the criteria
 the leaf was entered over (`eliminatedTrace`): where the elimination changes it and the same
 Boolean is true on the result, the result is the trace reported, and the report says so.  The
 kernel then evaluates the same Boolean on the trace reported, rebuilt as a
@@ -2430,11 +2431,11 @@ for an exists-trace lemma) **over non-redundant traces**: the traces the goal's 
 or, for a goal over every trace, the model's, which keep every trace when it declares none.  That
 lemma is stated over them on a goal of its own, which is entered as it is, with no bridge, and
 then discarded: only the trace is used, and a non-redundant trace is a trace.  So the goal's
-formula may mention `KU`.  The search takes the steps it takes for `certify` on that lemma, and
-stops at the first leaf it reaches for want of a move, not of fuel, whose trace is taken where it
-passes the witness check, compiled (`Search.Wanted.accepts`), as Tamarin stops at its first
-solved constraint system (`Search.witnessData`).  Where that leaf gives no trace, or the search
-reaches none, the plan search runs as for `certify`, and its answer is taken.  The goal is closed as `witness` closes it (`closeWithWitness`), so the
+formula may mention `KU`.  The search is the one `certify` runs on that lemma
+(`Search.certifyData`): it stops at the first leaf it reaches for want of a move, not of fuel,
+whose trace passes the witness check, compiled (`Search.Wanted.accepts`), as Tamarin stops at its
+first solved constraint system; where it stops at none, its answer is the plan or the report of
+its failure.  The goal is closed as `witness` closes it (`closeWithWitness`), so the
 kernel evaluates the check, and the search leaves nothing in the proof.
 
 The trace is first run through the redundancy elimination of those criteria (`eliminatedTrace`):
@@ -2533,15 +2534,16 @@ def certifyWitnessCore (goal : Witness.Tactic.WitnessGoal) (usingStx? : Option S
           let raise := toExpr s!"`certify {fuel * 2}`"
           let want := mkAppN (mkConst ``Search.Wanted.mk)
             #[sig, goal.formula, toExpr builtinCriteria, mkStrLit noun]
-          -- the search stops at the first leaf with no move (`Search.witnessData`); only
-          -- whether it finds a plan matters: none is checked
+          -- the search stops at the first leaf with no move whose trace is accepted, as for
+          -- `certify` on a lemma (`Search.certifyData`); only whether it finds a plan matters:
+          -- none is checked
           match ← profileitM Exception "tamalean search" (← getOptions) <| evalCertify
-              (← mkAppM ``Search.witnessData
+              (← mkAppM ``Search.certifyData
                 #[registry, D, lemmasExpr, mkNatLit fuel,
                   -- from the seed in normal form, as the checker writes every constraint
                   ← mkAppM ``List.map #[← mkAppM ``Constraint.toNormal
                     #[← mkAppM ``GRuleRegistry.theory #[registry]], ctx],
-                  raise, want, toExpr ([] : List String)]) with
+                  raise, ← mkAppM ``Option.some #[want], toExpr ([] : List String)]) with
           | .plan _ => pure none
           | .trace w₀ text₀ =>
               -- the trace reported: its redundancy elimination under `R`, where that changes it

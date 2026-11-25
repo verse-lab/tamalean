@@ -85,19 +85,12 @@ private def normalExpEntry : SourceEntry protocolSig :=
   | some (.variants l r) => l == expP (.const "g") (mv 1) && r == l
   | _ => false
 
-/-! The search with the rules alone: the model's source table, which the frontend registers, is
-left out.  With it `certify` finds the same attack, but the search allocates about four times as
-much on the way (its interpretation 9.6 s against 2.2 s) and exceeds the default heartbeat limit
-(`LIMITATIONS.md`, source tables). -/
-
-local instance (priority := high) :
-    Refutation.Checker.DefaultGraphSourcesUnderCriteria registry := ⟨[]⟩
-
 -- The key is not secret: the attacker sends `'g'` for the share, and the key is `'g'^~x`, which
 -- he receives; or he sends `DH-neutral`, and the key is `DH-neutral`, which he constructs.  The
--- leaves of the search include the leaves of both attacks, and `certify` builds the trace from the
--- first leaf the search stopped at for want of a move (`Search.certifyData`), the leaf where he
--- sends `DH-neutral`.
+-- search, with the model's source table, which the frontend registers, stops at the first leaf it
+-- reaches for want of a move whose trace is accepted (`Search.certifyData`), the leaf where he
+-- sends `DH-neutral`, and explores no branch after it, as Tamarin stops at its first solved
+-- constraint system.
 /--
 error: certify: the lemma is false: the search found an attack, and the kernel checked that it is a trace of the model that violates the lemma
 attack trace (6 steps; ~n is a fresh name, $c a public name):

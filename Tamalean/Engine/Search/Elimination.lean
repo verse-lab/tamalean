@@ -5,9 +5,9 @@ public import Tamalean.Engine.Search.SearchGoals
 /-!
 # The trace `certify` reports: its redundancy elimination
 
-When the search of `certify` fails, a trace is built from one of its open leaves
-(`SolvedForm.build`) and returned if the Boolean the kernel then evaluates is true on it
-(`certifyData`, `Wanted.accepts`).  The statement's criteria may be the built-in ones, which the
+When the search of `certify` reaches a leaf with no move, a trace is built from it
+(`SolvedForm.build`), and the search stops there and returns it if the Boolean the kernel then
+evaluates is true on it (`certifyData`, `Wanted.accepts`).  The statement's criteria may be the built-in ones, which the
 kernel evaluates on the trace, or others, a theory's (normal construction for Diffie–Hellman and
 xor, commutative deconstruction, union elements) or a model's own, and their
 redundancy elimination (`RedundancyCriteria.eliminate`, proved for every criteria) may change the

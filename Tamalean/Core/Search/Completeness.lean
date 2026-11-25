@@ -97,8 +97,8 @@ from them, and a fourth, of what `certify` gets, from the third:
   seed over the traces the criteria keep, with nothing proved in Lean's context
   (`certifyData_plan_refutes`); or a trace on which the Boolean the kernel evaluates before
   an attack is reported is true (`Wanted.accepts`), the trace of the first leaf the search stopped
-  at for want of a move, the only leaf tried (`certifyData_first_stuck`); or a failure only where
-  every leaf it failed with ran out of fuel.  What `certifyData` takes of the search is proved (`CertifyData.lean`),
+  at for want of a move, where it stops (`certifyData_first_stuck`), as Tamarin stops at its first
+  solved constraint system; or a failure only where every leaf it failed with ran out of fuel.  What `certifyData` takes of the search is proved (`CertifyData.lean`),
   with no gap more.
 * **`certify` is never stuck on a lemma** (`certify_never_stuck`).  The four statements above start
   from any seed `ctx₀`.  `certify` searches from the seed of the lemma `φ` it is given
@@ -5539,10 +5539,11 @@ theorem synthPlanE_leafPlanData {registry : GRuleRegistry Sig}
 /-- **The first leaf `certify`'s search stops at for want of a move gives the attack `certify`
 reports.**  On a model and a seed of the scope, with any fuel, where the search from the seed
 `ctx₀` of the negation of the lemma `φ` fails, the trace of the first leaf it stopped at for want
-of a move, not of fuel, the only leaf `certifyData` tries for a trace, is accepted: the Boolean
-the kernel evaluates before it reports an attack (`Wanted.accepts`: the witness check against
-`φ`'s negation, and the built-in criteria where `builtinCriteria`) is true on it, and
-`certifyData` returns it, encoded.
+of a move, not of fuel, is accepted: the Boolean the kernel evaluates before it reports an
+attack (`Wanted.accepts`: the witness check against `φ`'s negation, and the built-in criteria
+where `builtinCriteria`) is true on it, and `certifyData` returns it, encoded.  The search
+`certify` runs stops at the first leaf with no move whose trace is accepted, and so at this one:
+it does not explore the branches after it.
 
 Proved from the attack such a leaf gives (`synthPlanE_stuck_attack`) and from what `certifyData`
 takes of that leaf (`certifyData_trace`). -/
@@ -5646,7 +5647,8 @@ theorem certifyData_never_stuck {registry : GRuleRegistry Sig}
       | ok p =>
           -- a plan the search finds is converted and encoded: the answer is a plan
           obtain ⟨d, hd⟩ := synthPlanE_leafPlanData S hs
-          simp [certifyData, hs, hd] at hc
+          rw [certifyData_of_plan hs hd] at hc
+          cases hc
       | error ls =>
           obtain ⟨hne, hleaves⟩ := synthPlanE_leaves hs
           refine ⟨ls, msg, rfl, hne, fun l hl => ?_, rfl⟩
