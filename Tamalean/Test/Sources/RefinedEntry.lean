@@ -2,11 +2,9 @@ module
 
 public import Tamalean.Core
 public import Tamalean.Examples.DH.Types
-public import Tamalean.Examples.DH.PossibilityLaw
 public import Tamalean.Engine.Tactics.SourceTables
 meta import Tamalean.Core
 meta import Tamalean.Examples.DH.Types
-meta import Tamalean.Examples.DH.PossibilityLaw
 meta import Tamalean.Engine.Tactics.SourceTables
 import Tamalean.Theories
 meta import Tamalean.Theories
@@ -21,7 +19,7 @@ the `Y` she received and echoes, one per variant of her rule, each with the chai
 Its refined source, with the sources lemma `types` (`IN_ALICE(y, m) ⇒ KU(y) before ∨ OUT_BOB(m)`),
 has three cases: `c_sign`, `Alice_recvAndSend` and `Bob_recvAndSend`.
 
-Here, over the model's base registry (`DH.baseRegistry`, without the verify equation), whose
+Here, over the model's registry (`DH.registry`, with every equation of `dh.spthy`), whose
 criteria have normal deduction, so that the chains of an entry end:
 
 * **the raw entry** (`source_table … goals [sign(?0, ?1)]`) has four cases: the construction,
@@ -29,17 +27,18 @@ criteria have normal deduction, so that the chains of an entry end:
   Alice's echoed `Y` as one partial deconstruction, where Tamarin has one per variant.  Bob's
   echoed `X` is no case: he received it in clear, so `KU(X)` comes before his step, and the
   chain's `KD(X)` after it, which deconstruction before construction orders into a cycle.
-* **the refined entry** (`… with [types]`) starts from its goal with `types` seeded in front.  In
-  the partial case the unfolding takes the lemma's instance at Alice's step and splits it:
+* **the refined entry** (`… with_nonredundant [types]`) starts from its goal with `types`, which
+  holds on the traces the criteria keep, seeded in front.  In the partial case the unfolding
+  takes the lemma's instance at Alice's step and splits it:
   `KU(Y)` before her step, while the chain's `KD(Y)` is after it, a cycle again; or
   `OUT_BOB(m)`, solved by Bob's step, so that `Y` is his `'g'^~y`, and the chain from there
   reaches no signature.  Three cases remain, with Tamarin's names, and none has the seed.
-* **The certificate** cites `types`' theorem (`ReusableLemma.seeded_holds`), and the table as graph
-  sources is certified over the traces the criteria keep.  The entry has a seed, so it is outside
-  the completeness statements' scope, as the model over Diffie–Hellman is.
+* **The certificate** cites `types`' theorem (`ReusableLemma.seeded_holdsOn`), and the table as
+  graph sources is certified over the traces the criteria keep.  The entry has a seed, so it is
+  outside the completeness statements' scope, as the model over Diffie–Hellman is.
 * **The model's table**, over every goal, which the frontend computes and registers
-  (`DH.baseRegistry_sourceTable`), has the raw entry of `KU(sign(?0, ?1))` among its entries, and
-  the whole table refined by `types` (`PossibilityLaw.typesTable`) the refined one.
+  (`DH.registry_sourceTable`), has the raw entry of `KU(sign(?0, ?1))` among its entries, and
+  the whole table refined by `types` (`Types.typesTable`) the refined one.
 * **Where the command declines**: over every trace, where normal deduction is not among the
   criteria.
 -/
@@ -53,15 +52,15 @@ open Tamalean.Examples.DH Tamalean.Examples.DH.DH
 namespace Tamalean.Test.Sources.RefinedEntry
 
 abbrev S := protocolSig
-abbrev criteria : RedundancyCriteria baseRegistry := HasRedundancyCriteria.criteria
+abbrev criteria : RedundancyCriteria registry := HasRedundancyCriteria.criteria
 abbrev D : CriteriaData S := criteria.checkerData
 
 /-- The goal's pattern: `sign(?0, ?1)`. -/
 def signP : S.GTermPattern := .func .sign [.metaVar ⟨0⟩, .metaVar ⟨1⟩]
 
-/-- `lemma types [sources]` of `dh.spthy`, proved by hand over the base model
-(`Types.types_checker`), ready to be seeded. -/
-def types : ReusableLemma baseRegistry := ReusableLemma.ofHolds Types.types_checker
+/-- `lemma types [sources]` of `dh.spthy`, proved by `certify by_induction` over the traces the
+criteria keep (`Types.types_proved`), ready to be seeded over them. -/
+def types : ReusableLemma registry := Types.typesProved
 
 /-- Print an emitted table: per entry its goal and one line per case in the comparison form
 (`Search.caseView`), with the name Tamarin gives the case (`CaseView.tamarinName`). -/
@@ -80,7 +79,7 @@ private partial def instances : LeafPlan S → Nat
 
 /-! ## The raw entry -/
 
-source_table raw for baseRegistry goals [signP] fuel 0
+source_table raw for registry goals [signP] fuel 0
 
 /--
 info: KU(sign(?0, ?1)): 4 cases
@@ -90,11 +89,11 @@ info: KU(sign(?0, ?1)): 4 cases
   [c_sign] KU(sign(?0, ?1)) by ku_sign | open KU: — | KU that is no goal: ?1, ?0
 -/
 #guard_msgs in
-#eval printTable baseRegistry raw
+#eval printTable registry raw
 
 /-! ## The entry refined by `types` -/
 
-source_table refined for baseRegistry goals [signP] with [types]
+source_table refined for registry goals [signP] with_nonredundant [types]
 
 /--
 info: KU(sign(?0, ?1)): 3 cases
@@ -103,10 +102,10 @@ info: KU(sign(?0, ?1)): 3 cases
   [c_sign] KU(sign(?0, ?1)) by ku_sign | open KU: — | KU that is no goal: ?1, ?0
 -/
 #guard_msgs in
-#eval printTable baseRegistry refined
+#eval printTable registry refined
 
 -- **Tamarin's refined source**: the names of its three cases.
-#guard ((refined.flatMap (·.cases)).map fun c => (caseView baseRegistry c).tamarinName).mergeSort
+#guard ((refined.flatMap (·.cases)).map fun c => (caseView registry c).tamarinName).mergeSort
     (· ≤ ·) == ["Alice_recvAndSend", "Bob_recvAndSend", "c_sign"]
 
 -- The entry starts from `types` seeded in front of its goal, and its cases leave the seed out;
@@ -125,19 +124,19 @@ info: KU(sign(?0, ?1)): 3 cases
 
 -- The emitted entries are the unfolding's.
 #guard refined.map (·.leaves) ==
-  [(unfoldEntry baseRegistry D (patternGoal baseRegistry.theory signP)
-    (seeds := (goalSeeds [types] (patternGoal baseRegistry.theory signP)).map (·.1))).entry.leaves]
+  [(unfoldEntry registry D (patternGoal registry.theory signP)
+    (seeds := (goalSeeds [types] (patternGoal registry.theory signP)).map (·.1))).entry.leaves]
 
 /-! ## The certificate -/
 
 /-- **The entry's certificate** over the traces the criteria keep: the kernel's plan check from the
 seed and the goal, and the seed by `types`' theorem. -/
-example : refined.entry0.CheckedOn baseRegistry D criteria.NonRedundant := refined.entry0_checked
+example : refined.entry0.CheckedOn registry D criteria.NonRedundant := refined.entry0_checked
 
 /-- **The table as graph sources, certified**, as a model registers it. -/
-example : CertifiedGraphSourcesOn baseRegistry criteria.NonRedundant
+example : CertifiedGraphSourcesOn registry criteria.NonRedundant
     (SourceEntry.graphSources refined) :=
-  ⟨SourceEntry.graphSourcesExtendOn baseRegistry criteria refined.checked⟩
+  ⟨SourceEntry.graphSourcesExtendOn registry criteria refined.checked⟩
 
 -- The entry has a seed, so it is outside the completeness statements' scope; the raw one is in
 -- it.
@@ -155,25 +154,26 @@ info: 'Tamalean.Test.Sources.RefinedEntry.refined.checked' depends on axioms: [p
 error: source_table: no table for this registry: its theory is no destructor layer over free constructors, as with an equational builtin, nor a ground layer over one (`GTheory.structuralOrGroundLayerB` is false), and normal deduction is not among the criteria the table is computed with.  The deconstruction rules such a theory brings apply to every term it does not tell apart, so the chains of an entry multiply up to the search's bound on their steps, and the table is too large to use; normal deduction ends them.
 -/
 #guard_msgs in
-source_table_all_traces everyTrace for baseRegistry
+source_table_all_traces everyTrace for registry
 
 /-! ## The model's table, raw and refined
 
 The frontend computes the model's table over every goal with its criteria
-(`DH.baseRegistry_sourceTable`); its entry of `KU(sign(?0, ?1))` is the raw entry above.  The
-model's file refines the whole table by `types` (`PossibilityLaw.typesTable`, `source_table … with
-[types]` without `goals`), as Tamarin refines every precomputed source by the model's sources
-lemmas: its entry of `KU(sign(?0, ?1))` is the refined entry above, and every entry has Tamarin's
-refined cases (three for a signature, two for `pk`, one for `verify`, three for `format`, two for
-a fresh name; nine for `exp`, where Tamarin has 166, its variants unfolded). -/
+(`DH.registry_sourceTable`); its entry of `KU(sign(?0, ?1))` is the raw entry above.  The
+model's file refines the whole table by `types` (`Types.typesTable`, `source_table …
+with_nonredundant [typesProved]` without `goals`), as Tamarin refines every precomputed source by
+the model's sources lemmas: its entry of `KU(sign(?0, ?1))` is the refined entry above, and every
+entry has Tamarin's refined cases (three for a signature, two for `pk`, one for `verify`, three
+for `format`, two for a fresh name; nine for `exp`, where Tamarin has 166, its variants
+unfolded). -/
 
-#guard (DH.baseRegistry_sourceTable.filter (·.goal == raw.entry0.goal)).map (·.leaves) ==
+#guard (DH.registry_sourceTable.filter (·.goal == raw.entry0.goal)).map (·.leaves) ==
   raw.map (·.leaves)
 
-#guard (Tamalean.Examples.DH.PossibilityLaw.typesTable.filter (·.goal == refined.entry0.goal)).map (·.leaves) ==
-  refined.map (·.leaves)
+#guard (Tamalean.Examples.DH.Types.typesTable.filter (·.goal == refined.entry0.goal)).map
+    (·.leaves) == refined.map (·.leaves)
 
-#guard Tamalean.Examples.DH.PossibilityLaw.typesTable.map (·.cases.length) == [9, 3, 2, 1, 3, 2]
-#guard DH.baseRegistry_sourceTable.map (·.cases.length) == [8, 4, 3, 2, 4, 3]
+#guard Tamalean.Examples.DH.Types.typesTable.map (·.cases.length) == [9, 3, 2, 1, 3, 2]
+#guard DH.registry_sourceTable.map (·.cases.length) == [8, 4, 3, 2, 4, 3]
 
 end Tamalean.Test.Sources.RefinedEntry

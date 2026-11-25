@@ -61,8 +61,8 @@ The lemmas are stated against the **full attacker**, which applies every functio
 destructors included, as Tamarin's does (`registry.withDestructorConstructions`: the registry's
 rules followed by a construction rule for every destructor symbol).  The one exception is
 `types`, the upstream `[sources]` lemma: it is about `KU`, the action of the steps that conclude
-the attacker's knowledge fact, and is stated against the registry's attacker, whose steps its
-proof inducts over (see `types`).
+the attacker's knowledge fact, and is stated over the registry's non-redundant traces, where it
+refines the model's source table (see `types`).
 -/
 
 @[expose] public section
@@ -76,7 +76,7 @@ open Tamalean.Core Tamalean.Examples.DH.DH
 Each formula and `def` below is one `lemma` of `dh.spthy`, in source order.  A trace lemma's
 statement is `ModuloTheory.Holds registry.withDestructorConstructions φ` for its formula `φ`,
 which is what `tamarinProperty` abbreviates; the proofs run on the formula over the base model
-(`Certified.lean`, `Types.lean`), against the registry's attacker, and are carried over
+(`Certified.lean`), against the registry's attacker, and are carried over
 (`Modulo.holds_full_of_base`). -/
 
 /-- The formula of `lemma types [sources]`. -/
@@ -91,17 +91,19 @@ accepts was either already attacker-derivable, or the whole signed message came
 from the responder.
 
 Upstream this is annotated `[sources]`, which in Tamarin means it is used to
-refine the precomputed sources rather than being a property of interest.  The
-framework's corresponding device is a graph source (see `GraphSources.lean`);
-stating it *also* as a trace property, as here, is what lets it be proved and
-read like the other lemmas.
+refine the precomputed sources rather than being a property of interest.  Here
+too it refines the model's source table (`Types.typesTable`).
 
-**Against the registry's attacker**, over every trace, unlike the other lemmas: it mentions
-`KU`, which the bridge to the full attacker does not take (the two attackers do not log it
-alike).  Stated over `K` instead it would be another lemma, and false: Alice receives the share
+**Over the registry's non-redundant traces**, restated so by hand, unlike the other lemmas:
+a helper lemma that prunes the search is needed on the traces the search refutes over, the
+traces the model's criteria keep, and only there.  That is Tamarin's reading of a lemma about
+`KU`, which it proves over its normal dependency graphs (`LIMITATIONS.md` §8); over every trace
+a lemma about `KU` may say more.  It mentions `KU`, which the bridge to the full attacker does
+not take (the two attackers do not log it alike), so it is against the registry's attacker.
+Stated over `K` instead it would be another lemma, and false: Alice receives the share
 `y` inside a signed message, so the attacker who forges that message sends it, and never `y`
 alone (`types_over_K_false`, `Tamalean/Test/FullAttacker/Frontend.lean`). -/
-def types : Prop := ModuloTheory.Holds registry typesFormula
+def types : Prop := ModuloTheory.HoldsNonRedundant registry typesFormula
 
 /-- The formula of `lemma ni_agreement_init`. -/
 abbrev niAgreementInitFormula : TraceFormula protocolSig :=

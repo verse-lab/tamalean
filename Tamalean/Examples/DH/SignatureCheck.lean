@@ -1,9 +1,9 @@
 module
 
-public import Tamalean.Examples.DH.Types
 public import Tamalean.Examples.DH.SourcesGroup
-meta import Tamalean.Examples.DH.Types
+public import Tamalean.Core.Proof.Invariants.KnowledgeInvariantSound
 meta import Tamalean.Examples.DH.SourcesGroup
+meta import Tamalean.Core.Proof.Invariants.KnowledgeInvariantSound
 import Tamalean.Theories
 meta import Tamalean.Theories
 
@@ -35,7 +35,8 @@ model supplies only data, checked by `decide`:
 The check (`checked`) walks every protocol output: `sign` occurs only at an output's root, and
 a signature can sit elsewhere only inside parts the sender received (Alice's echoed `Y`, Bob's
 `X`) or that hold no signature (the registered keys, the ephemerals, the agents' names).
-`types` itself is proved by hand, by induction over the trace (`Types.lean`).
+`types` itself is proved by `certify by_induction` over the traces the criteria keep
+(`Types.lean`).
 
 The source is a graph source of `KU(sign(m, k))` (`KeyedOrigin.graphSource`, which
 `PossibilityLaw.lean` registers over every trace): its cases are the step of `Alice_recvAndSend` or
@@ -77,6 +78,11 @@ def table : PosTable protocolSig KeyedOrigin.SF :=
    ((Fact.St_Bob_2, 2), .free), ((Fact.St_Bob_2, 3), .free),
    ((Fact.St_Bob_2, 5), .free)]
 
+/-- The base model's rules are the attacker's rules followed by the protocol's. -/
+theorem registry_split :
+    KnowledgeInvariant.ProtocolSplit baseRegistry axioms protocolRules builtinSymbols :=
+  ⟨rfl, by decide⟩
+
 /-- The registry produces `Fr` facts only through `fr`. -/
 theorem frFromFresh : baseRegistry.frFromFresh := GRuleRegistry.frFromFresh_of_B (by decide)
 
@@ -84,7 +90,7 @@ theorem frFromFresh : baseRegistry.frFromFresh := GRuleRegistry.frFromFresh_of_B
 theorem checked :
     KeyedOrigin.Checked view baseRegistry builtinSymbols axioms protocolRules table where
   std := SourcesGroup.registry_standard
-  split := Types.registry_split
+  split := registry_split
   carrier := KeyedOrigin.Carrier.ofWithDestructors _ destructors
     (Tamalean.Theories.DHGroup.rtheory_composable theorySymbols) ⟨by decide, by decide⟩ Fun.sign
     (by decide)

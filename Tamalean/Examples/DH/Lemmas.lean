@@ -23,13 +23,14 @@ of the upstream ones** (`Modulo.dhE`):
 * the model's six destructor equations;
 * the ground equation `verify(sign(m, k), pk(k)) = true` (`Modulo.verifyEq_mem`, by `decide`).
 
-**How each is proved.**  Six lemmas are proved by `certify`, with no protocol-specific proof
-(`Certified.lean`).  The five security lemmas are found by the plan search and checked by the
-kernel.  Where Tamarin needs `types`, the search uses a signature source derived from the rules
-by a generic analysis (`SignatureCheck.lean`, `Tamalean.Core.KeyedOrigin`).  `exec`, an
-exists-trace lemma, is proved by a trace that `certify` builds from a leaf of its search and the
-kernel checks; no trace is written out.  The search does not do `types`: it is a sources lemma,
-proved by hand by induction over the trace (Tamarin proves it by induction too).
+**How each is proved.**  All seven lemmas are proved by `certify`, with no protocol-specific
+proof (`Certified.lean`, `Types.lean`).  The five security lemmas are found by the plan search
+and checked by the kernel.  Where Tamarin needs `types`, the search uses a signature source
+derived from the rules by a generic analysis (`SignatureCheck.lean`, `Tamalean.Core.KeyedOrigin`).
+`exec`, an exists-trace lemma, is proved by a trace that `certify` builds from a leaf of its
+search and the kernel checks; no trace is written out.  `types`, the sources lemma, is proved by
+Tamarin's induction (`certify by_induction`), as Tamarin proves it, and refines the model's source
+table.
 
 The five security lemmas are `ModuloTheory.Holds DH.registry.withDestructorConstructions φ` for
 their formulas `φ` (what `tamarinProperty` abbreviates), i.e. statements **against the full
@@ -41,12 +42,12 @@ proof is then transferred by `Modulo.holds_full_of_base`: the conservativity of 
 (`GroundExtension.holds`), the faithfulness of `DH.registry`'s carrier
 (`Modulo.registry_faithful`), and the bridge from the registry's attacker to the full one
 (`ModuloTheory.holds_withDestructorConstructions_of_holds`).  `types`, the sources lemma, is about
-`KU`, which that bridge does not take: it is `ModuloTheory.Holds DH.registry φ`, against the
-registry's attacker (`Properties.types` says why).  `exec` is an exists-trace lemma, and
-`Properties.exec` is its statement against the full attacker, modulo the same equations
-(`ModuloTheory.Sat`).  `certify` searches for its trace over `DH.baseRegistry`, and the kernel
-checks the trace over `DH.registry` itself; a trace of the registry's attacker is one of the full
-attacker's by the inclusion (`Certified.exec`).
+`KU`, which that bridge does not take: it is `ModuloTheory.HoldsNonRedundant DH.registry φ`,
+over the registry's non-redundant traces (`Properties.types` says why).  `exec` is an
+exists-trace lemma, and `Properties.exec` is its statement against the full attacker, modulo the
+same equations (`ModuloTheory.Sat`).  `certify` searches for its trace over `DH.baseRegistry`, and
+the kernel checks the trace over `DH.registry` itself; a trace of the registry's attacker is one of
+the full attacker's by the inclusion (`Certified.exec`).
 
 **Model fidelity.**  Every rule and every equation of `dh.spthy` is registered, and so is
 Tamarin's implicit pairing with its two projection equations.  The verify
