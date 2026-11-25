@@ -740,8 +740,9 @@ there yet:
   whose criteria are union elements without normal deduction (the exposure
   analysis is its source). A ground layer over a destructor layer (`builtins:
   signing`) has its whole table: its equations bring no deconstruction rule,
-  and the command reads the model without them (`GroundBase`) to see that its
-  base is such a layer (`structuralOrGroundLayer`). Sizes: `dh.spthy`, 6
+  and the command reads this off the model's own theory: every symbol that is
+  no destructor and has an argument is argument-wise or the head of a ground
+  equation (`GTheory.structuralOrGroundLayerB`). Sizes: `dh.spthy`, 6
   entries and 24 cases for each of its two registries (with and without the
   verify equation), about 5 s of kernel each; LAK06, 2 entries and 6 cases,
   0.5 s. Over Diffie–Hellman with ground equations (`dh.spthy`), the model

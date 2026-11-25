@@ -35,10 +35,11 @@ the `GProtocolSignature`, one `GProtocolRule`/`GLawfulProtocolRule` per rule, an
 `GRuleRegistry` (`defaultAttackerRules … ++ protocolRules`), with its `ModuloTheory` instance,
 the facts about its rules that the checkers read, decided once (`emitRegistryEvidence`), its
 redundancy criteria and its graph sources: where the registry's theory is a destructor layer over
-free constructors, the model's two source tables, with its criteria and over every trace, which
-every tactic reads (`emitSourceTables`); over Diffie–Hellman or xor, the table with its criteria,
-whose normal deduction ends the chains; for a model over multiset union, the graph source of the
-exposure analysis (`emitExposureSources`).  Every model that meets them also
+free constructors, or a ground layer over one, the model's two source tables, with its criteria
+and over every trace, which every tactic reads (`emitSourceTables`); over Diffie–Hellman or xor,
+the table with its criteria, whose normal deduction ends the chains; for a model over multiset
+union, the graph source of the exposure analysis (`emitExposureSources`).  Every model that
+meets them also
 gets the requirements of the bridge to its full attacker, which also applies destructors, decided
 by the kernel, as the instance the tactics find (`emitFullAttacker`); any other gets the reason as
 a `FullAttackerDiagnostic` instance.  Last, it records the symbol tables of each registry and the
@@ -1537,9 +1538,9 @@ search for a trace the first, `certify_all_traces` the second.  The unfolding co
 with the premise depth of `tamalean.sourceTableDepth` (default 4).
 
 **Which models get which table.**  Both tables where the model's theory is a destructor layer over
-free constructors; a model with ground equations gets them where `base`, the model without them,
-is such a layer: the ground equations bring no deconstruction rule, and the command makes the
-table (`structuralOrGroundLayer`).  Over an equational builtin with normal deduction among the
+free constructors, or a ground layer over one (`builtins: signing`), whose ground equations bring
+no deconstruction rule; the test is the command's, on the model's own theory
+(`GTheory.structuralOrGroundLayerB`).  Over an equational builtin with normal deduction among the
 model's criteria (`deduction`: Diffie–Hellman and xor, with or without ground equations), the
 table with the criteria only: normal deduction's forbidden patterns end the chains of the theory's
 own deconstruction rules, and over every trace no criterion ends them, so the command refuses that
@@ -1559,15 +1560,16 @@ action sources only, so a model in the scope gets none, and solves its premises 
 
 The instances have priority `mid`: a model file that registers graph sources of its own overrides
 them. -/
-def emitSourceTables (registry : String) (base := registry) (underCriteria := true)
+def emitSourceTables (registry : String) (underCriteria := true)
     (deduction := false) : CommandElabM Unit := do
   let env ← getEnv
   unless env.contains `Tamalean.Core.Refutation.Checker.SourceEntry.graphSourcesExtendOn &&
       env.contains `Tamalean.Core.Refutation.Interactive.sourceTableStx do return
-  let structural ← liftTermElabM do
-    kernelBool? (← elabGenerated s!"{base}.theory.constructorStructural")
-  let structural := structural == some true
-  unless structural || (underCriteria && deduction) do return
+  let layer ← liftTermElabM do
+    kernelBool? (← elabGenerated
+      s!"Tamalean.Core.GTheory.structuralOrGroundLayerB {registry}.theory")
+  let layer := layer == some true
+  unless layer || (underCriteria && deduction) do return
   let ns := "Tamalean.Core.Refutation.Checker"
   let T := s!"{registry}_sourceTable"
   let TAll := s!"{registry}_sourceTableAll"
@@ -1603,8 +1605,8 @@ def emitSourceTables (registry : String) (base := registry) (underCriteria := tr
         s!"    ({ns}.SourceEntry.graphSources {T}) :=\n" ++
         s!"  ⟨{ns}.SourceEntry.graphSourcesExtendOn {registry} {R} " ++
         s!"{T}.checked⟩")
-  -- the table over every trace, over a destructor layer only
-  unless structural do return
+  -- the table over every trace, over a destructor layer or a ground layer over one only
+  unless layer do return
   emitCmd s!"source_table_all_traces {TAll} for {registry}"
   emitCmd (s!"instance (priority := mid) : {ns}.DefaultGraphSources {registry} :=\n" ++
     s!"  ⟨{ns}.SourceEntry.graphSources {TAll}⟩")
@@ -1923,8 +1925,7 @@ def emitGroundModel (tables : Tables) (groundDefs : Array (String × String))
     Tamalean.Core.ModuloTheory.ofCarrier registry rtheory.equations _ rfl \
     (fun s t => (GTheory.ofRTheory_termEq_iff rtheory s t).symm) \
     (fun _ => rfl) (fun _ => rfl)")
-  -- the model without the ground equations: where the source table generator reads that
-  -- `registry` is a ground layer over a destructor layer, and, where it is not (a builtin with
+  -- the model without the ground equations: where it is no destructor layer (a builtin with
   -- equations below), where `certify` searches for the trace of a goal over `registry`
   emitCmd "instance : Tamalean.Core.GroundBase registry baseRegistry := ⟨rfl⟩"
   let thys := theorySymbolsName tables
@@ -1944,15 +1945,14 @@ def emitGroundModel (tables : Tables) (groundDefs : Array (String × String))
     (unionProofs tables.theory "rtheory" (ground := true))
     (emitNormalDeduction "registry" tables.theory (ground := true)) groundLaws (ground := true)
   -- Graph sources: the source tables of both registries, for a model without an equational
-  -- builtin, whose base carrier is structural (the ground equations bring no deconstruction
-  -- rule, so `registry`'s chains are the base's), and the tables with the criteria over
-  -- Diffie–Hellman or xor, where normal deduction ends the chains; over multiset union, the
-  -- exposure analysis, whose carrier laws are stated for the builtin with destructor equations,
-  -- which is `baseRegistry`'s carrier.
+  -- builtin, whose carrier is a ground layer over a destructor layer (the ground equations bring
+  -- no deconstruction rule, so `registry`'s chains are the destructor layer's), and the tables
+  -- with the criteria over Diffie–Hellman or xor, where normal deduction ends the chains; over
+  -- multiset union, the exposure analysis, whose carrier laws are stated for the builtin with
+  -- destructor equations, which is `baseRegistry`'s carrier.
   let deduction := (normalProofs tables.theory).isSome
   emitSourceTables "baseRegistry" (underCriteria := baseCriteria) (deduction := deduction)
-  emitSourceTables "registry" (base := "baseRegistry") (underCriteria := criteria)
-    (deduction := deduction)
+  emitSourceTables "registry" (underCriteria := criteria) (deduction := deduction)
   if let (some proofs, some (_, carrier)) :=
       (exposureProofs tables.theory, unionProofs tables.theory "baseRtheory") then
     emitExposureSources "baseRegistry" unions proofs carrier

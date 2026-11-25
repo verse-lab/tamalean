@@ -2,6 +2,12 @@ module
 
 import Tamalean.Core
 import Tamalean.Engine.Tactics.RefutationInteractive
+import Tamalean.Test.Checker.BoundAtomsNormal
+import Tamalean.Test.Frontend.GroundEquations
+import Tamalean.Test.Frontend.Signature
+import Tamalean.Test.FullAttacker.Bridge
+import Tamalean.Test.Redundancy.GroundCriteria
+import Tamalean.Test.Spthy.SpthyReader
 meta import Tamalean.Core
 meta import Tamalean.Engine.Tactics.RefutationInteractive
 
@@ -46,7 +52,9 @@ over the model without it.  What is checked here:
   `true`.  Over the model with the equation, the search finds the attack in which the attacker
   injects a fresh name as the signature.  `certify` searches the model without the equation
   (`GroundBase`) only where that model's theory has equations of its own (`dh.spthy`), whose
-  model with them has no source table over every trace.
+  model with them has no source table over every trace;
+* **every such model has both tables**: each model of the tests with ground equations over no
+  equational builtin has its table with its criteria and its table over every trace.
 -/
 
 open Tamalean.Core Tamalean.Core.Refutation
@@ -302,5 +310,37 @@ open SigInject in
 example : ¬ ModuloTheory.Holds registry
     (tamarinFormula All m x #i. Accepted(m, x) @ #i ==> x = true()) := by
   certify
+
+/-! ## Every model with ground equations over no equational builtin has both tables
+
+The source-table commands make a table where the model's own theory is a destructor layer over
+free constructors or a ground layer over one (`GTheory.structuralOrGroundLayerB`).  So each model
+of the tests whose ground equations are over no equational builtin (`builtins: signing`, or an
+equation `… = true` of its own) has both of its tables: the table with its criteria
+(`registry_sourceTable`) and the table over every trace (`registry_sourceTableAll`).  The one
+exception has no criteria, and so only the second: `GroundPremise`, whose rule takes a message
+from below `verify` alone, for which the frontend declares the registry without criteria. -/
+
+example := (SigAccept.registry_sourceTable, SigAccept.registry_sourceTableAll)
+example := (SendSig.registry_sourceTable, SendSig.registry_sourceTableAll)
+example := (SigVerify.registry_sourceTable, SigVerify.registry_sourceTableAll)
+example := (SigInject.registry_sourceTable, SigInject.registry_sourceTableAll)
+example := (Tamalean.Test.Redundancy.GroundCriteria.GroundSend.registry_sourceTable,
+  Tamalean.Test.Redundancy.GroundCriteria.GroundSend.registry_sourceTableAll)
+example := Tamalean.Test.Redundancy.GroundCriteria.GroundPremise.registry_sourceTableAll
+example := (Tamalean.Test.Redundancy.GroundCriteria.GroundRepeat.registry_sourceTable,
+  Tamalean.Test.Redundancy.GroundCriteria.GroundRepeat.registry_sourceTableAll)
+example := (Tamalean.Test.Checker.BoundAtomsNormal.Signing.BoundAtomsSign.registry_sourceTable,
+  Tamalean.Test.Checker.BoundAtomsNormal.Signing.BoundAtomsSign.registry_sourceTableAll)
+example := (Tamalean.Test.FullAttacker.Bridge.SigModel.registry_sourceTable,
+  Tamalean.Test.FullAttacker.Bridge.SigModel.registry_sourceTableAll)
+example := (Tamalean.Test.Frontend.Signature.FsAll.registry_sourceTable,
+  Tamalean.Test.Frontend.Signature.FsAll.registry_sourceTableAll)
+example := (Tamalean.Test.Frontend.GroundEquations.GrPair.registry_sourceTable,
+  Tamalean.Test.Frontend.GroundEquations.GrPair.registry_sourceTableAll)
+example := (Tamalean.Test.Frontend.GroundEquations.GrDestr.registry_sourceTable,
+  Tamalean.Test.Frontend.GroundEquations.GrDestr.registry_sourceTableAll)
+example := (Tamalean.Test.Spthy.SpthyReader.SpthyBuiltins.registry_sourceTable,
+  Tamalean.Test.Spthy.SpthyReader.SpthyBuiltins.registry_sourceTableAll)
 
 end Tamalean.Test.Search.GroundTables
