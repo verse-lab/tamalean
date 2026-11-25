@@ -993,29 +993,6 @@ theorem defaultAttackerRules_constructorOnly
   · obtain ⟨f, -, hf, -, hr, -⟩ := mem_kdUnionRules Sig hlr
     rw [hr]; exact kdUnionRule_constructorOnly Sig f hf
 
-/-- **Every rule of the default attacker is the attacker's**, whatever its axioms, theory symbols
-and union symbols. -/
-theorem defaultAttackerRules_role
-    (axioms : List (GLawfulRewriteRule Sig.toGTermSignature))
-    (thys unions : List Sig.FunSym) :
-    ∀ lr ∈ defaultAttackerRules Sig axioms thys unions, lr.role = .attacker := by
-  intro lr hlr
-  simp only [defaultAttackerRules, List.mem_append, List.mem_cons, List.not_mem_nil,
-    or_false] at hlr
-  rcases hlr with (((hlr | hlr) | hlr) | hlr) | hlr
-  · rcases hlr with h | h | h | h | h | h | h <;> subst h <;> rfl
-  · rw [kuApplyRules, List.mem_map] at hlr
-    obtain ⟨⟨f, hf⟩, -, rfl⟩ := hlr
-    rfl
-  · obtain ⟨ax, -, h⟩ := mem_kdApplyRules Sig hlr
-    rcases mem_kdRulesOf Sig h with ⟨-, rfl⟩ | ⟨d, -, -, hr⟩
-    · rfl
-    · exact hr
-  · obtain ⟨f, -, -, i, -, -, hr⟩ := mem_kdTheoryRules Sig hlr
-    exact hr
-  · obtain ⟨f, -, -, -, -, hr⟩ := mem_kdUnionRules Sig hlr
-    exact hr
-
 end AttackerRules
 
 end Tamalean.Core

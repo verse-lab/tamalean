@@ -1041,9 +1041,8 @@ structure ModelScope (registry : GRuleRegistry Sig)
   analysis of Diffie–Hellman keys and the exposure analysis (`Exposure.graphSource_keepsInvariant`),
   whose certificate the statement about a `.spthy` lemma asks over the traces the criteria keep
   (`LemmaScope.sourcesCertified`).  A model
-  without tables has the empty one.  The models that register the keyed origin (Diffie–Hellman)
-  are outside the scope until its cases are proved to keep the invariant, and every model over
-  Diffie–Hellman, xor or multiset union is outside it by its carrier. -/
+  without tables has the empty one.  Every model over Diffie–Hellman, xor or multiset union is
+  outside the scope by its carrier. -/
   graphSources : ∃ table, TableScope registry (D.withGraphSources []) table ∧
     GraphScope registry D table
   /-- The registry's tables have every fact and action symbol of the signature

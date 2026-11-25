@@ -566,30 +566,22 @@ source's certificate (`Test/Sources/GraphSources.lean`).
 
 The sources an invariant proves are graph sources too, with their steps as
 nodes (`Test/Sources/InvariantGraphSources.lean`): the exposure analysis
-(`Exposure.graphSource`), the keyed origin (`KeyedOrigin.graphSource`) and the
-possibility analysis of Diffie–Hellman keys (`PossCover.keyGraphSource`). Each
-answers `KU(t)` logged at a slot without a node. A case names the step that logs
-it: a `coerce`, whose `KD` premise stays open, or a construction whose
-application can normalize to `t` (`CollapseLaw`: `exp`, `mult` and `inv` under
-Diffie–Hellman, `⊕` under xor), and before it the witness the invariant finds, a
-node with its premises exploited: the step of the rule that output the name at
-a terminal site, for the exposure analysis; for the keyed origin, the step of a
-rule that sent an honest output of the keyed term, one case per output that can
-be it (`Alice_recvAndSend` and `Bob_recvAndSend` in `dh.spthy`), or its
-construction. The witness need not supply the `coerce`'s `KD` premise: the
-attacker can extract the term from another output that carries it (Alice's
-signed message in `dh.spthy` carries the `Y` she received), or take it apart
-with a key it knew, and the invariant says only that the witness comes before
-the goal. So the keyed origin puts in front the case in which the receipt of an
-honest output supplies that premise by an edge (`KeyedOrigin.directCase`),
-which the sender's cases cover, and which an honest run takes. An honest Diffie–Hellman key has no case. Each certificate is the invariant's proof,
-which finds the witness in the trace (`exposure_origin`,
-`KeyedOrigin.source_steps`, `keyGuard_secret`), with the renaming lemma
+(`Exposure.graphSource`) and the possibility analysis of Diffie–Hellman keys
+(`PossCover.keyGraphSource`). Each answers `KU(t)` logged at a slot without a
+node. A case of the exposure analysis names the step that logs it: a `coerce`,
+whose `KD` premise stays open, or a construction whose application can
+normalize to `t` (`CollapseLaw`: `exp`, `mult` and `inv` under Diffie–Hellman,
+`⊕` under xor), and before it the witness the invariant finds, a node with its
+premises exploited: the step of the rule that output the name at a terminal
+site. An honest Diffie–Hellman key has no case. Each certificate is the
+invariant's proof, which finds the witness in the trace (`exposure_origin`,
+`keyGuard_secret`), with the renaming lemma
 (`GraphSource.extendsOn_of_goalCoversOn`, `GraphSourceCasesSound.lean`).
 
 For their criteria `dh.spthy`'s base model and LAK06 register table entries
-(refined by `types` on `dh.spthy`); over every trace `dh.spthy`'s base model
-registers the keyed origin and the possibility analysis, and LAK06 no source.
+(refined by `types` on `dh.spthy`, whose entry of `KU(sign(?0, ?1))` is
+Tamarin's refined source of a signature); over every trace `dh.spthy`'s base
+model registers the possibility analysis, and LAK06 no source.
 A model over multiset union whose carrier collapses no constructor to a name
 registers the exposure analysis (`emitExposureSources`,
 `FreshSafeOnConstructors`), which both tactics read: it has no construction at
@@ -627,11 +619,10 @@ and 316 with the constructions at the goal; no verdict changes. Not there yet:
   action or reads no `KD` (`Exposure.witnessesFollowedB`, decided per model).
   The test admits the possibility analysis on `dh.spthy`, LAK06's table entry
   with its table, and the exposure analysis the frontend registers for
-  `multiset_secrecy.spthy`, each with its certificate. The keyed origin is not
-  proved yet, so the models that register it (Diffie–Hellman, over every trace)
-  are outside the scope, as is a table with an entry refined by lemmas (its
-  sources for the criteria's traces), and every model over Diffie–Hellman, xor
-  or multiset union is outside it by its carrier; an entry is computed and
+  `multiset_secrecy.spthy`, each with its certificate. A table with an entry
+  refined by lemmas (its sources for the criteria's traces) is outside the
+  scope, and every model over Diffie–Hellman, xor or multiset union is outside
+  it by its carrier; an entry is computed and
   checked with data that has no graph source (`TableScope.checked`), and from
   its goal alone, without seeds (`SourceEntry.inScopeB`);
 - an entry may start from its goal with proved lemmas in front, its seeds,
@@ -754,8 +745,8 @@ there yet:
   Tamarin's refined cases (three for a signature, `c_sign`, `Alice_recvAndSend`,
   `Bob_recvAndSend`; two for `pk`; one for `verify`; three for `format`; two
   for a fresh name, `Corrupt_Ltk` and `fresh`; nine for `exp`, where Tamarin
-  has 166, its variants unfolded: `Test/Sources/RefinedEntry.lean`); over
-  every trace the keyed origin stays. The raw table is not enough there: each
+  has 166, its variants unfolded: `Test/Sources/RefinedEntry.lean`). The raw
+  table is not enough there: each
   of its entries has a partial deconstruction (Alice's echoed `Y`, read out of
   her signed output), which a use follows into another of Alice's signatures
   without end (`ni_agreement_init` gets no verdict in five minutes with the
@@ -831,18 +822,20 @@ there yet:
 
 **Open: retiring the analyses.** The models over an equational builtin get
 their sources from analyses checked over every rule (`ExposureCover`,
-`InvariantCover`, `KeyedOrigin`, §3). For `certify`, the plan is to retire them model by model, once the model's lemmas
+`InvariantCover`, §3). For `certify`, the plan is to retire them model by model, once the model's lemmas
 prove with its table of checked plans computed modulo the theory instead.
 Under their criteria LAK06 reads the table the frontend computes, and `dh.spthy`
 its whole table refined by `types`. Over every trace, which
 no proof of either model needs, LAK06 registers no source, and `dh.spthy` the
-keyed origin and the possibility analysis. The exposure analysis remains the
+possibility analysis. The keyed origin, the source of a signature `dh.spthy`
+registered over every trace, is retired: its entry in the table refined by
+`types` is Tamarin's refined source of a signature. The exposure analysis remains the
 source of the models over multiset union, and the invariant of the hand proof
 of LAK06's `noninjectiveagreementTAG` (`Examples/Xor/Secrecy.lean`).
 What each model still needs, besides goals in normal form (above):
 
 - [ ] **Diffie–Hellman**: the signed example (`Examples/DH`: the hand-written
-  `PossibilityLaw` and `SignatureCheck` sources, read by
+  `PossibilityLaw` source, read by
   `Certified.lean` and `Lemmas.lean`; `Test/Reuse/LemmasDH.lean`), and the
   `.spthy` tests `Test/Spthy/DHExponent.lean`, `DHExponentProduct.lean`,
   `DHReceivedKey.lean`: entries for the other goals, under normal deduction (the
@@ -1220,9 +1213,9 @@ produced from `KD(pair(t,x))`, which may itself come from a still larger carrier
 No fixed finite plan tree uniformly unfolds all such traces. What bounds the
 chase in a proof is a source: the model's table of checked plans (§2), and, for a
 model over an equational builtin, graph sources from analyses checked over every
-rule (`ExposureCover`, `InvariantCover`, `KeyedOrigin`). `dh.spthy`'s base model
-registers the keyed origin and the possibility analysis in its own file; a
-model over multiset union gets the exposure analysis's from the frontend.
+rule (`ExposureCover`, `InvariantCover`). `dh.spthy`'s base model registers the
+possibility analysis in its own file; a model over multiset union gets the
+exposure analysis's from the frontend.
 
 **The sources of a model over multiset union.** The frontend registers the
 exposure analysis as the graph source of every model under `builtins: multiset`
@@ -1287,9 +1280,9 @@ none), and what each needs at the rule:
   which rules conclude `KU`, which the classification gives for every list of
   union symbols; they would generalize as they stand. For a multiset model the
   exposure source answers the query of a fresh name;
-- fresh origin and keyed origin are inductions over attacker knowledge
+- fresh origin is an induction over attacker knowledge
   (`knowledge_induction`, which has a case for the union deconstruction).
-  Their case there needs that a subterm of the normal form of a sub-multiset,
+  Its case there needs that a subterm of the normal form of a sub-multiset,
   other than a union, is a subterm of the multiset's, which follows from the
   elements of a normal form (`GTheory.UnionCarrier.mem_bag`) and is not
   stated;

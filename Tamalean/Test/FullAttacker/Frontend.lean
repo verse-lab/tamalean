@@ -107,8 +107,6 @@ import all Tamalean.Core.Proof.Invariants.ExposureCoverSound
 import all Tamalean.Core.Proof.Invariants.ExposureGraphSound
 import all Tamalean.Core.Proof.Invariants.FreshOrigin
 import all Tamalean.Core.Proof.Invariants.InvariantCoverSound
-import all Tamalean.Core.Proof.Invariants.KeyedOriginGraphSound
-import all Tamalean.Core.Proof.Invariants.KeyedOriginSound
 import all Tamalean.Core.Proof.Invariants.KnowledgeAtom
 import all Tamalean.Core.Proof.Invariants.KnowledgeInvariantSound
 import all Tamalean.Core.Proof.Invariants.TheoryExposureSound
@@ -227,7 +225,6 @@ import all Tamalean.Examples.DH.Model
 import all Tamalean.Examples.DH.Modulo
 import all Tamalean.Examples.DH.PossibilityLaw
 import all Tamalean.Examples.DH.Properties
-import all Tamalean.Examples.DH.SignatureCheck
 import all Tamalean.Examples.DH.SourcesGroup
 import all Tamalean.Examples.DH.Types
 import all Tamalean.Examples.Minimal.CertifiedProofs

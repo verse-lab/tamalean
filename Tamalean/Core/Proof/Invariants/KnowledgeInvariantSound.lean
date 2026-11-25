@@ -489,9 +489,8 @@ The cases, one per attacker rule that concludes `KU` or `KD` (the step is `q < p
 
 `knowledge_induction_steps` is the same induction, with more of the steps given to two cases:
 `hctor` also gets the rule of the construction step and its instance, and `hout` gets the step of
-`irecv` that received the output.  An instance needs them when its goal names a step: the
-signature source (`KeyedOrigin.origin`) records the construction of the keyed term and the
-receipt of the honest output. -/
+`irecv` that received the output.  An instance needs them when its goal names a step, such as
+the construction of a term or the receipt of an honest output. -/
 theorem knowledge_induction_steps {registry : GRuleRegistry Sig} {thys unions : List Sig.FunSym}
     (hstd : registry.StandardWith thys unions)
     {axioms : List (GLawfulRewriteRule Sig.toGTermSignature)} {ps : List (GLawfulProtocolRule Sig)}

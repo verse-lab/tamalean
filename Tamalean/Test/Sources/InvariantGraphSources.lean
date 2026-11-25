@@ -24,19 +24,16 @@ meta import Tamalean.Theories
   without one; for its criteria the frontend registers its source table
   (`LAK06.registry_sourceTable`), whose entry of `KU` of a fresh name receives the outputs and
   unfolds the chains.
-* **The keyed origin** on `dh.spthy`'s base model (`Examples/DH`): `KU(sign(?0, ?1))` has the
-  construction of `sign` at the goal, and for each other step that can log it (a `coerce`, a
-  construction of `exp`, `mult` or `inv`) the step of each rule that sends a signature
-  (`Alice_recvAndSend`, `Bob_recvAndSend`) and a construction before it.
+* **`dh.spthy`'s base model** (`Examples/DH`) registers the possibility analysis as its source over
+  every trace, and for its criteria the possibility analysis, its table refined by `types` and the
+  table of its premise goals, each with its certificate.
 * **The possibility analysis** of Diffie–Hellman keys keeps the invariant of the completeness
   statements, whatever the model, since it gives no case (`keyGraphSource_keepsInvariant`); on
   `dh.spthy`'s base model, in the form `certify` reads, the scope admits it as a graph source
   (`GraphScope`) with its certificate over the traces the model's criteria keep
   (`SourcesCertified`).
-* **A step without actions**: no case of the keyed origin has a step that logs no action, reads
-  or concludes a `KD`, and has no edge or chain from its slot; a step of `dh.spthy`'s
-  `Alice_send`, which logs no action and neither reads nor concludes a `KD`, is followed in every
-  context (`Invariant.followed`).
+* **A step without actions**: a step of `dh.spthy`'s `Alice_send`, which logs no action and
+  neither reads nor concludes a `KD`, is followed in every context (`Invariant.followed`).
 * **The exposure analysis keeps the invariant of the completeness statements**
   (`Exposure.graphSource_keepsInvariant`), on LAK06's table, with collapsing symbols and without,
   and on a model over multiset union that the frontend reads (`multiset_secrecy.spthy`): each
@@ -200,45 +197,23 @@ example : Search.GraphScope registry lak06Data registry_sourceTable ∧
 
 end Xor
 
-/-! ## The keyed origin on `dh.spthy`'s base model -/
+/-! ## `dh.spthy`'s base model -/
 
 section DH
 
 open Tamalean.Examples.DH Tamalean.Examples.DH.DH
 
-/-- The rules of the nodes of each case of the signature source, in order. -/
-private def keyedRules : List (List String) :=
-  (KeyedOrigin.keyedGraphCases baseRegistry SignatureCheck.view).map fun c =>
-    c.filterMap fun d => match d with
-      | .node _ n => some n.rule.rule.name
-      | _ => none
-
--- For each step that can log `KU(sign(m, k))` at the goal, the step of each rule that sends a
--- signature, its premises exploited, and the construction of the signature before it; and the
--- construction at the goal.  In front, for the `coerce`, the receipt of an honest output that
--- supplies its `KD` premise by an edge.
-#guard keyedRules ==
-  [["coerce", "irecv"],
-   ["coerce", "Alice_recvAndSend", "isend"], ["coerce", "Bob_recvAndSend", "fr", "isend"],
-   ["coerce", "ku_sign"],
-   ["ku_exp", "Alice_recvAndSend", "isend"], ["ku_exp", "Bob_recvAndSend", "fr", "isend"],
-   ["ku_exp", "ku_sign"],
-   ["ku_mult", "Alice_recvAndSend", "isend"], ["ku_mult", "Bob_recvAndSend", "fr", "isend"],
-   ["ku_mult", "ku_sign"],
-   ["ku_inv", "Alice_recvAndSend", "isend"], ["ku_inv", "Bob_recvAndSend", "fr", "isend"],
-   ["ku_inv", "ku_sign"],
-   ["ku_sign"]]
-
-/-- The model registers its two sources over every trace as graph sources, the signature source
-and the possibility analysis, with their certificate. -/
+/-- The model registers its source over every trace as a graph source, the possibility analysis,
+with its certificate. -/
 example : DefaultGraphSources.sources (registry := baseRegistry) = PossibilityLaw.graphSources :=
   rfl
 
 example : CertifiedGraphSources baseRegistry PossibilityLaw.graphSources := inferInstance
 
-/-- For its criteria the model registers the possibility analysis and its table refined by
-`types` (`PossibilityLaw.typesTable`), whose entry of `KU(sign(?0, ?1))` is in place of the keyed
-origin, with their certificate over the traces the criteria keep. -/
+/-- For its criteria the model registers the possibility analysis, its table refined by `types`
+(`PossibilityLaw.typesTable`), whose entry of `KU(sign(?0, ?1))` is Tamarin's refined source of a
+signature, and the table of its premise goals, with their certificate over the traces the criteria
+keep. -/
 example : DefaultGraphSourcesUnderCriteria.sources (registry := baseRegistry) =
     PossibilityLaw.graphSourcesUnderCriteria := rfl
 
@@ -247,28 +222,7 @@ example : CertifiedGraphSourcesOn baseRegistry
     PossibilityLaw.graphSourcesUnderCriteria :=
   inferInstance
 
-/-! ### A step without actions, with nothing after it -/
-
-/-- The rules of the nodes of `c` that log no action, and, where `kd`, read or conclude a `KD`,
-with no edge and no chain from their slot. -/
-private def unfollowed (kd : Bool) (c : Ctx protocolSig) : List String :=
-  c.filterMap fun d => match d with
-    | .node s n =>
-        if n.rule.rule.actions.isEmpty &&
-            (!kd || DeconstructionFirst.readsKD n.rule.rule ||
-              DeconstructionFirst.concludesKD n.rule.rule) &&
-            !(c.any fun d => match d with
-              | .edge s' .. | .chain s' .. => s' == s
-              | _ => false) then
-          some n.rule.rule.name
-        else none
-    | _ => none
-
--- No case of the keyed origin has such a step: the sender of a signed output is a protocol step,
--- which neither reads nor concludes a `KD`, and the receipt in front supplies the `coerce`'s `KD`
--- premise by an edge.
-#guard ((KeyedOrigin.keyedGraphCases baseRegistry SignatureCheck.view).map
-  (unfollowed true)).all (·.isEmpty)
+/-! ### A step without actions -/
 
 /-- A step of `Alice_send`, which logs no action and neither reads nor concludes a `KD`, is
 followed in every context. -/
@@ -323,7 +277,7 @@ example : Search.GraphScope baseRegistry possibilityData [] ∧
       rw [List.mem_singleton.mp hg]
       exact keyGraphSource_extendsOn baseRegistry PossibilityLaw.view PossibilityLaw.carrier rfl
         PossibilityLaw.names PossibilityLaw.table PossibilityLaw.table_valid PossibilityLaw.payload
-        SignatureCheck.frFromFresh _)⟩⟩
+        PossibilityLaw.frFromFresh _)⟩⟩
 
 end DH
 
@@ -388,12 +342,6 @@ info: 'Tamalean.Core.Exposure.graphSource_extendsOn' depends on axioms: [propext
 -/
 #guard_msgs in
 #print axioms Exposure.graphSource_extendsOn
-
-/--
-info: 'Tamalean.Core.KeyedOrigin.graphSource_extendsOn' depends on axioms: [propext, Classical.choice, Quot.sound]
--/
-#guard_msgs in
-#print axioms KeyedOrigin.graphSource_extendsOn
 
 /--
 info: 'Tamalean.Theories.DHGroup.PossCover.keyGraphSource_extendsOn' depends on axioms: [propext,

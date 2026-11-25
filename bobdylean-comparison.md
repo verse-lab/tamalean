@@ -70,8 +70,8 @@ data verified by `checkLeafPlan` / `checkLeafPlan_sound` (`LeafPlanCheckerSound.
   every carrier allows (a parameter is bound to the part it faces; an equation of two
   applications is decomposed only where the carrier normalizes argument-wise), and keeps
   the other equations (`Tamalean/Test/Theories/DHObstacles.lean`, "How the checker handles
-  this"). A signature source derived from the rules (`Tamalean/Examples/DH/SignatureCheck.lean`,
-  by `KeyedOrigin`) plays the role of `types`, and all seven `dh.spthy` lemmas are proved.
+  this"). The model's source table refined by `types` (`Tamalean/Examples/DH/PossibilityLaw.lean`,
+  `typesTable`) plays the role it plays for Tamarin, and all seven `dh.spthy` lemmas are proved.
 * **The source-inversion stack is ours alone.** `DerivedSources` + `Anchoring` +
   `KeyedExtraction` + `AtomicSources` ≈ 4,600 lines, 155 theorems (2,690 and 53 when this
   was written). DyLean has no analogue and needs none. But its correctness rests on
@@ -82,7 +82,7 @@ data verified by `checkLeafPlan` / `checkLeafPlan_sound` (`LeafPlanCheckerSound.
   `AtomicSources` also holds over an equational builtin's rules (`StandardWith`). Models
   over a builtin get their other sources from table entries for their criteria and from
   analyses checked over every rule (`ExposureCover.lean`, which builds on `AtomicSources`;
-  `InvariantCover.lean`; `KeyedOrigin.lean`). A model over multiset union gets the first from the frontend: its
+  `InvariantCover.lean`). A model over multiset union gets the first from the frontend: its
   attacker takes a union apart (Tamarin's `d_union`, `AttackerRules.kdUnionRule`), and the
   exposure analysis follows that rule by the converse of the carrier's exposure law at a
   union (`Exposure.UnionExposure`). Its attacker rules are Tamarin's, and its redundancy

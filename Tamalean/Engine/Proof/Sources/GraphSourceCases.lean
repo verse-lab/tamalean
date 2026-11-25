@@ -8,9 +8,8 @@ public import Tamalean.Engine.Proof.Checker.Exploit
 
 Some sources of the attacker's knowledge rest on an invariant of the model's rules, proved by an
 induction over the trace, and not on a checked plan: the exposure analysis says through which
-honest output a fresh name reaches the attacker, the keyed origin that a signature was sent by an
-honest role or built by the attacker.  Each such proof finds **a step before the goal**, in every
-trace where the goal holds: the output's step, the signature's sender, its construction.
+honest output a fresh name reaches the attacker.  Such a proof finds **a step before the goal**,
+in every trace where the goal holds: the output's step.
 
 As a graph source (`GraphSource`) the goal is an action, `KU(q)` logged at `#0` (`kuGoal`), and
 each case is a part of a constraint graph with two nodes:
@@ -28,7 +27,7 @@ The local names of a case are above the goal's (`?1`, … and `#1`, …), so the
 the using context's supply at a use (`GraphSource.caseAt`).
 
 The proofs about these definitions are in `GraphSourceCasesSound.lean`; the sources that use them
-are in `ExposureCover.lean`, `KeyedOrigin.lean` and the theories' packages.
+are in `ExposureCover.lean` and the theories' packages.
 -/
 
 @[expose] public section
