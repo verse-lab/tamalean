@@ -663,9 +663,10 @@ example : DH.Properties.exec =
     ModuloTheory.Sat DH.DH.registry.withDestructorConstructions DH.Properties.execFormula := rfl
 
 /-- Its sources lemma `types` is about `KU`, and is stated against the registry's attacker: the
-bridge does not take its formula, for that reason alone. -/
+bridge does not take its formula, for that reason alone.  It is a helper lemma that prunes the
+search, stated over the registry's non-redundant traces, Tamarin's reading of a lemma about `KU`. -/
 example : DH.Properties.types =
-    ModuloTheory.Holds DH.DH.registry DH.Properties.typesFormula := rfl
+    ModuloTheory.HoldsNonRedundant DH.DH.registry DH.Properties.typesFormula := rfl
 example : DH.Properties.typesFormula.stuckInvariantB = false ∧
     DH.Properties.typesFormula.mentionsKU = true ∧
     ((DH.Properties.typesFormula.toNNF true).timeGuarded &&
@@ -812,6 +813,12 @@ info: 'Tamalean.Examples.DH.Lemmas.exec' depends on axioms: [propext, Classical.
 -/
 #guard_msgs in
 #print axioms Tamalean.Examples.DH.Lemmas.exec
+
+/--
+info: 'Tamalean.Examples.DH.Lemmas.types' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Tamalean.Examples.DH.Lemmas.types
 
 /--
 info: 'Tamalean.Examples.DH.Certified.exec' depends on axioms: [propext, Classical.choice, Quot.sound]

@@ -746,11 +746,12 @@ there yet:
   entries and 24 cases for each of its two registries (with and without the
   verify equation), about 5 s of kernel each; LAK06, 2 entries and 6 cases,
   0.5 s. Over Diffie–Hellman with ground equations (`dh.spthy`), the model
-  without them reads the possibility analysis of §3 and then its whole table
-  refined by its sources lemma `types` (`source_table … with_nonredundant
-  [typesProved]` without `goals`, `PossibilityLaw.typesTable`, with `types`
-  proved by `certify by_induction`), whose entries have Tamarin's refined
-  cases (three for a signature, `c_sign`, `Alice_recvAndSend`,
+  reads its whole table refined by its sources lemma `types`
+  (`source_table … with_nonredundant [typesProved]` without `goals`,
+  `Types.typesTable`, with `types` proved by `certify by_induction`), and the
+  model without them the possibility analysis of §3 and then its own table
+  refined the same way (`PossibilityLaw.typesTable`); the entries have
+  Tamarin's refined cases (three for a signature, `c_sign`, `Alice_recvAndSend`,
   `Bob_recvAndSend`; two for `pk`; one for `verify`; three for `format`; two
   for a fresh name, `Corrupt_Ltk` and `fresh`; nine for `exp`, where Tamarin
   has 166, its variants unfolded: `Test/Sources/RefinedEntry.lean`); over
@@ -849,10 +850,12 @@ What each model still needs, besides goals in normal form (above):
   the whole table by `types`), the refined table registered from the `.spthy`
   file's `[sources]`, and the table read before the generic `KU` source;
   `types` is proved by `certify by_induction` over the traces the criteria
-  keep, with the raw table and the premise table (a plan of 75 nodes; 78
-  without the premise table, 290 with the rules alone), and
-  that proof seeds the refined table; its statement over every trace, which
-  mentions `KU`, stays the hand proof (`Types.lean`);
+  keep, with the raw table and the premise table, and that is its statement
+  (`Properties.types`, restated by hand there, Tamarin's reading of a lemma
+  about `KU`): over the model itself (`Types.lean`, a plan of 75 nodes) and
+  over the model without the verify equation (`PossibilityLaw.lean`, 75
+  nodes; 78 without the premise table, 290 with the rules alone); each proof
+  seeds its model's refined table;
 - [ ] **xor, LAK06** (`Examples/Xor`: the `ExposureLaw` table, `Secrecy.lean`,
   `Lemmas.lean`; `Test/Reuse/LemmasXor.lean`, `Test/Attacker/XorGap.lean`,
   `Test/Search/DeadEndsXor.lean`): for its criteria the frontend registers
@@ -2753,9 +2756,10 @@ Limitations:
   or with one guarded in turn, as Tamarin's guarded fragment allows
   (`Act(a) @ #i & #j = #i`, in either order of `#i` and `#j`, and
   `Act(y) @ #i & x = y`, in either order of `x` and `y`). Outside that fragment
-  `witness` names the quantifier it does not decide. Sources lemmas and
-  invariant proofs (`dh.spthy`'s `types`, LAK06's `noninjectiveagreementTAG`) are
-  proved by hand;
+  `witness` names the quantifier it does not decide. Invariant proofs (LAK06's
+  `noninjectiveagreementTAG`) are proved by hand; sources lemmas about `KU`
+  (`dh.spthy`'s `types`, NSLPK3's) are restated by hand over the model's
+  non-redundant traces and proved there by `certify by_induction` (§9);
 - the completeness statements of §6.1 hold for their scope only (a structural
   carrier, Tamarin's intruder, the built-in criteria, a guarded lemma); there the
   plan the kernel checks has no obligation, so they state that `certify` proves
@@ -4924,8 +4928,10 @@ Tamarin conjoins it to the counterexample. Also:
   other `KU` origins (`chaseMoves`). A `ranked_by` clause replaces it, and a model's
   `DefaultHeuristic` ranks the moves it ranks alike. NSLPK3's `types`, restated over
   its non-redundant traces, is proved so, by plans of 42 and 45 nodes; in the
-  search's own order it gives no verdict within 10 minutes. The step tactics after
-  `refute_enter by_induction` do not mark the hypotheses;
+  search's own order it gives no verdict within 10 minutes. `dh.spthy`'s `types`,
+  restated so too (`Properties.types`), is proved by a plan of 75 nodes
+  (`Examples/DH/Types.lean`). The step tactics after `refute_enter by_induction`
+  do not mark the hypotheses;
 - the `.spthy` reader reads `[use_induction]` and `[sources]` and drops them: a
   lemma is proved by induction where its proof says `certify by_induction`.
 

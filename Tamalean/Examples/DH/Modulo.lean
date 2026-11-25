@@ -29,9 +29,9 @@ is among them.
 
 ## Where the proofs run
 
-The checker-level proofs of the all-traces lemmas (the plan search's in `Certified`, and
-`Types` by hand) run over `DH.baseRegistry`.  It has the same rules and the carrier without
-the verify equation (`baseE`).  `groundExtension` is the setup `GroundConservative.lean`
+The checker-level proofs of the five security lemmas (the plan search's in `Certified`) run
+over `DH.baseRegistry`.  It has the same rules and the carrier without the verify equation
+(`baseE`).  `groundExtension` is the setup `GroundConservative.lean`
 needs, with every side condition checked by `decide`.  `holds_of_base` carries the results to
 `DH.registry`.  The formula must be a universal message prefix over a body without message
 quantifiers, avoiding `verify`.  This is checked by `decide`, and every trace lemma of
@@ -44,7 +44,8 @@ full one (`ModuloTheory.holds_withDestructorConstructions_of_holds`), with the r
 frontend declared for the model and the formula's side condition, checked by `decide` (no `KU`,
 every time point guarded by an action, closed, no destructor in a term, no quantifier over
 public names).  The five security lemmas meet it; `types`, which is about `KU`, does not, and
-stays against the registry's attacker.
+is stated over the non-redundant traces of `DH.registry` itself (`Types.lean`), which need no
+transfer.
 
 The one exists-trace lemma, `exec`, needs no transfer: `certify` builds its trace from a search
 over `DH.baseRegistry`, and the kernel checks the trace over `DH.registry` itself, against whose

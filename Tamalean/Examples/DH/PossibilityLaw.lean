@@ -1,11 +1,9 @@
 module
 
 public import Tamalean.Examples.DH.SignatureCheck
-public import Tamalean.Examples.DH.Types
 public import Tamalean.Theories.DHGroup.PossCover
 public import Tamalean.Core.Proof.Invariants.KeyedOriginGraphSound
 meta import Tamalean.Examples.DH.SignatureCheck
-meta import Tamalean.Examples.DH.Types
 meta import Tamalean.Theories.DHGroup.PossCover
 meta import Tamalean.Core.Proof.Invariants.KeyedOriginGraphSound
 import Tamalean.Theories
@@ -127,17 +125,12 @@ instance : CertifiedGraphSources baseRegistry graphSources :=
     · exact keyGraphSource_extendsOn baseRegistry view carrier rfl names table table_valid
         payload SignatureCheck.frFromFresh (fun _ => True) hv hn⟩
 
-/-- `lemma types [sources]` of `dh.spthy`, proved by hand over the base model
-(`Types.types_checker`), ready to be seeded. -/
-def types : ReusableLemma baseRegistry := ReusableLemma.ofHolds Types.types_checker
-
 /-- **`lemma types [sources]` of `dh.spthy` over the traces the model's criteria keep, by
 Tamarin's induction** (`certify by_induction`), with the model's raw table and the table of its
 premise goals, which the frontend registers (`DH.baseRegistry_sourceTable`,
 `DH.baseRegistry_premiseTable`), as Tamarin proves a sources lemma with its raw sources: a plan of
-75 nodes.  The statement over every trace stays the hand proof `Types.types_checker`
-(`Lemmas.lean`): the lemma mentions `KU`, which the bridge from the non-redundant traces does not
-take. -/
+75 nodes.  The model's own statement, over `DH.registry`, is `Types.types_proved`; this one, over
+the base model, refines the base's table until the five security lemmas move to the model. -/
 theorem types_nonRedundant :
     ModuloTheory.HoldsNonRedundant baseRegistry Properties.typesFormula := by
   certify by_induction
