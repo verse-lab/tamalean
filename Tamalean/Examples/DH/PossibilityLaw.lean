@@ -132,9 +132,10 @@ instance : CertifiedGraphSources baseRegistry graphSources :=
 def types : ReusableLemma baseRegistry := ReusableLemma.ofHolds Types.types_checker
 
 /-- **`lemma types [sources]` of `dh.spthy` over the traces the model's criteria keep, by
-Tamarin's induction** (`certify by_induction`), with the model's raw table, which the frontend
-registers (`DH.baseRegistry_sourceTable`), as Tamarin proves a sources lemma with its raw sources:
-a plan of 78 nodes.  The statement over every trace stays the hand proof `Types.types_checker`
+Tamarin's induction** (`certify by_induction`), with the model's raw table and the table of its
+premise goals, which the frontend registers (`DH.baseRegistry_sourceTable`,
+`DH.baseRegistry_premiseTable`), as Tamarin proves a sources lemma with its raw sources: a plan of
+75 nodes.  The statement over every trace stays the hand proof `Types.types_checker`
 (`Lemmas.lean`): the lemma mentions `KU`, which the bridge from the non-redundant traces does not
 take. -/
 theorem types_nonRedundant :

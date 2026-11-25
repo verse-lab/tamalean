@@ -423,7 +423,7 @@ reads the key after the context's definitions, so the two plans below take the s
 With substitution, a rule builds keys as towers over a substituted share,
 `exp(exp($g, ~x), ~y)`, which the substitution writes in normal form, `exp($g, mult(~x, ~y))`
 (`Constraint.substituteNormal`), as the checker reads the nodes' facts; the steps below read that
-spelling, so the substitutions above them stay in the plan: 33 nodes against 29. -/
+spelling, so the substitutions above them stay in the plan: 27 nodes against 23. -/
 
 section EndToEnd
 

@@ -852,7 +852,8 @@ What each model still needs, besides goals in normal form (above):
   the whole table by `types`), the refined table registered from the `.spthy`
   file's `[sources]`, and the table read before the generic `KU` source;
   `types` is proved by `certify by_induction` over the traces the criteria
-  keep, with the raw table (a plan of 78 nodes; 290 with the rules alone), and
+  keep, with the raw table and the premise table (a plan of 75 nodes; 78
+  without the premise table, 290 with the rules alone), and
   that proof seeds the refined table; its statement over every trace, which
   mentions `KU`, stays the hand proof (`Types.lean`);
 - [ ] **xor, LAK06** (`Examples/Xor`: the `ExposureLaw` table, `Secrecy.lean`,
