@@ -5,6 +5,7 @@ public import Tamalean.Core.Theory.LayerAtomsSound
 import Tamalean.Core.Proof.Invariants.InvariantCoverSound
 import Tamalean.Core.Proof.Invariants.ExposureCoverSound
 import Tamalean.Core.Theory.DestructorMatchSound
+import Tamalean.Core.Theory.GroundLayerSound
 public import Mathlib.Data.Finset.Basic
 public import Mathlib.Data.List.GetD
 
@@ -214,5 +215,133 @@ theorem exposureLaw_theoryOpen (hR : LayerAtomsClosed (fun f => !R.isOpaque f) R
     (fun e he => by simp [theoryOpen, he])
 
 end Law
+
+/-! ## Through a ground layer
+
+A model with ground equations (`builtins: signing`'s `verify(sign(m, k), m, pk(k)) = true`) has the
+carrier `RTheory.withGround B G` over the carrier `B` without them.  At the head of a ground
+equation whose arguments match, its normal form is the equation's right-hand side, a public
+constant or a nullary application, which exposes no name; everywhere else it is `B`'s on
+arguments canonical for `B`.  So the exposure law of `B` lifts, for every table, with no
+condition on the ground equations (`exposureLaw_withGround`).
+
+The carrier is not argument-wise at a ground equation's head, so the analysis would open every
+position there (`sites`).  Where the table closes every position of the head, its normal form
+exposes no name, whether the equation fires or not, and the analysis may read it as argument-wise
+with its positions closed (`argwiseExposure_withGround`, `groundArgwise`). -/
+
+section Ground
+
+variable (B : RTheory Sig.toGTermSignature) (G : GroundRules Sig.toGTermSignature)
+  (hB : B.AlienSubterm) (hG : G.DisjointFrom B)
+
+/-- An application whose head the table closes at every position exposes no name. -/
+theorem exposes_func_closed {opn : OpenTable Sig} {f : Sig.FunSym}
+    (h : ∀ i k, opn f i k = false) (n : Nat) (args : List Sig.GTerm) :
+    exposes opn n (.func f args) = false := by
+  cases he : exposes opn n (.func f args) with
+  | false => rfl
+  | true =>
+      obtain ⟨j, a, -, hopn, -⟩ := exposes_func_iff.mp he
+      rw [h] at hopn
+      cases hopn
+
+/-- The right-hand side of a ground equation exposes no name. -/
+theorem exposes_ground_rhs (opn : OpenTable Sig) {r : GRewriteRule Sig.toGTermSignature}
+    (hr : r ∈ G.rules) (n : Nat) : exposes opn n (r.rhs.eval (fun _ => .const "")) = false := by
+  rcases GRewriteRule.publicGround_cases (G.rhs_ground r hr) with ⟨s, hs⟩ | ⟨c, hc⟩
+  · rw [hs]; rfl
+  · rw [hc]; rfl
+
+include hB hG in
+/-- **The exposure law through a ground layer**, for any table: an application of normalized
+arguments exposes a name only through one of them, at the base's heads by the base's law and at
+a ground equation that fires not at all. -/
+theorem exposureLaw_withGround {opn : OpenTable Sig}
+    (hbase : ExposureLaw (GTheory.ofRTheory B) opn) :
+    ExposureLaw (GTheory.ofRTheory (RTheory.withGround B G hB hG)) opn := by
+  intro n f ts h
+  change exposes opn n (norm (groundTop B G) (.func f ts)) = true at h
+  rw [norm_func] at h
+  suffices hs : ∃ c ∈ ts.map (norm (groundTop B G)), exposes opn n c = true by
+    obtain ⟨c, hc, he⟩ := hs
+    obtain ⟨t, ht, rfl⟩ := List.mem_map.mp hc
+    exact ⟨t, ht, he⟩
+  have hcsB := canon_b_of_norm B G hB hG ts
+  -- the base's law, on arguments canonical for the base
+  have below : exposes opn n (B.top f (ts.map (norm (groundTop B G)))) = true →
+      ∃ c ∈ ts.map (norm (groundTop B G)), exposes opn n c = true := by
+    intro hb
+    have hn : exposes opn n ((GTheory.ofRTheory B).normTerm
+        (.func f (ts.map (norm (groundTop B G))))) = true := by
+      change exposes opn n (norm B.top (.func f _)) = true
+      rw [norm_func, map_norm_of_canon B hcsB]
+      exact hb
+    obtain ⟨c, hc, he⟩ := hbase n f _ hn
+    refine ⟨c, hc, ?_⟩
+    have hfix : (GTheory.ofRTheory B).normTerm c = c := canon_norm_eq (hcsB c hc)
+    rwa [hfix] at he
+  cases hfr : G.ruleFor f with
+  | none =>
+      rw [groundTop_of_none B G hfr] at h
+      exact below h
+  | some r =>
+      cases hm : dmatchList r.args (ts.map (norm (groundTop B G))) [] with
+      | none =>
+          rw [groundTop_of_nomatch B G hfr hm] at h
+          exact below h
+      | some σ =>
+          rw [groundTop_of_match B G hfr hm, exposes_ground_rhs G opn (G.ruleFor_some hfr).1] at h
+          cases h
+
+include hB hG in
+/-- **A ground equation's head, read as argument-wise with its positions closed**: where the
+table closes every position of a head with a ground equation, the head's normal form exposes no
+name, nor does the application of the normalized arguments, so the analysis may read the head as
+argument-wise (`ArgwiseExposure`), together with every head at which the carrier is. -/
+theorem argwiseExposure_withGround {opn : OpenTable Sig} {closed : Sig.FunSym → Bool}
+    (hclosed : ∀ f, closed f = true → ∀ i k, opn f i k = false) :
+    ArgwiseExposure (GTheory.ofRTheory (RTheory.withGround B G hB hG))
+      (fun f => (GTheory.ofRTheory (RTheory.withGround B G hB hG)).argwise f ||
+        (G.hasRule f && closed f)) opn := by
+  intro f hf n args
+  rcases Bool.or_eq_true _ _ ▸ hf with ha | hg
+  · exact argwiseExposure_argwise _ opn f ha n args
+  · obtain ⟨hrule, hcl⟩ := Bool.and_eq_true _ _ ▸ hg
+    have hc := hclosed f hcl
+    rw [exposes_func_closed hc]
+    change exposes opn n (norm (groundTop B G) (.func f args)) = false
+    rw [norm_func]
+    obtain ⟨r, hfr⟩ := G.hasRule_iff.mp hrule
+    obtain ⟨hr, rfl⟩ := G.ruleFor_some hfr
+    cases hm : dmatchList r.args (args.map (norm (groundTop B G))) [] with
+    | none =>
+        rw [groundTop_of_nomatch B G hfr hm,
+          B.top_eq_of_opaque (hG.head_opaque r hr) (canon_b_of_norm B G hB hG args)]
+        exact exposes_func_closed hc n _
+    | some σ =>
+        rw [groundTop_of_match B G hfr hm]
+        exact exposes_ground_rhs G opn hr n
+
+/-- `theoryOpen R D` closes every position of a head `theoryClosed R D` names. -/
+theorem theoryOpen_of_theoryClosed (R : RTheory Sig.toGTermSignature)
+    (D : DestructorRules Sig.toGTermSignature) {f : Sig.FunSym} (h : theoryClosed R D f = true)
+    (i k : Nat) : theoryOpen R D f i k = false := by
+  simp only [theoryClosed, Bool.and_eq_true, List.all_eq_true, decide_eq_true_eq] at h
+  simp only [theoryOpen, h.1, Bool.not_true, Bool.false_or]
+  cases hc : D.openPositions.contains (f, i, k) with
+  | false => rfl
+  | true => exact absurd rfl (h.2 _ (List.contains_iff_mem.mp hc))
+
+include hB hG in
+/-- **The reading of `groundArgwise`**, for the table `theoryOpen R D`. -/
+theorem argwiseExposure_groundArgwise (R : RTheory Sig.toGTermSignature)
+    (D : DestructorRules Sig.toGTermSignature) :
+    ArgwiseExposure (GTheory.ofRTheory (RTheory.withGround B G hB hG))
+      (groundArgwise R D (GTheory.ofRTheory (RTheory.withGround B G hB hG)).argwise G)
+      (theoryOpen R D) :=
+  argwiseExposure_withGround B G hB hG fun _ hf => theoryOpen_of_theoryClosed R D hf
+
+end Ground
 
 end Tamalean.Core.Exposure
