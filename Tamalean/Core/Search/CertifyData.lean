@@ -514,9 +514,9 @@ theorem goGreedyCases_kept (registry : GRuleRegistry Sig)
       ∃ c : Supply × Ctx Sig, cs[i]? = some c ∧ planKept registry D c.1 c.2 p = true := by
   intro i p hi
   match cs with
-  | [] => simp [goGreedyCases] at hi
+  | [] => simp [goGreedyCases_nil] at hi
   | c :: cs =>
-      rw [goGreedyCases] at hi
+      rw [goGreedyCases_cons] at hi
       dsimp only at hi
       match i with
       | 0 =>
@@ -1139,6 +1139,13 @@ theorem leafTake_eq_some {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
       simp only [Option.bind_some, Option.some.injEq, exists_eq_left']
       cases leafTrace registry D want' l <;> simp [Except.toOption]
 
+/-- **A leaf's trace does not read its path**: the construction reads the leaf's context, and the
+certificate of a leaf is read off its nodes (`SolvedForm.certificate`). -/
+theorem leafTrace_path {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {want : Wanted Sig}
+    (l : OpenLeaf Sig) (p : List (PathStep Sig)) :
+    leafTrace registry D want { l with path := p } = leafTrace registry D want l :=
+  rfl
+
 /-- **Where the search fails and the first leaf it stopped at for want of a move gives a trace the
 kernel's Boolean accepts, `certifyData` returns that trace**, encoded: the search `certify` runs
 stops at that leaf (`synthPlanUntil_first`), the leaves before it having run out of fuel, and the
@@ -1154,8 +1161,8 @@ theorem certifyData_trace {registry : GRuleRegistry Sig}
       certifyData registry D lemmas fuel ctx₀ raise (some want) probablyFalse =
         .trace d (String.intercalate "\n" (renderTrace registry w)) := by
   obtain ⟨d, hd⟩ := Option.isSome_iff_exists.mp (encodeWitness_isSome w)
-  have ht : leafTake registry D (some want) l = some w :=
-    leafTake_eq_some.mpr ⟨want, rfl, leafTrace_eq_ok.mpr ⟨hb, ha⟩⟩
+  have ht : leafTake registry D (some want) { l with path := [] } = some w :=
+    leafTake_eq_some.mpr ⟨want, rfl, (leafTrace_path l []).trans (leafTrace_eq_ok.mpr ⟨hb, ha⟩)⟩
   have hu := synthPlanUntil_first h hl ht
   exact ⟨d, hd, by unfold certifyData; rw [hu]; simp [hd]⟩
 
@@ -1171,12 +1178,14 @@ theorem certifyData_failure_rejected {registry : GRuleRegistry Sig}
     (hs : synthPlanE registry D fuel ctx₀ = .error ls) :
     ∀ l ∈ ls, l.fuelOut = false → ∀ w, leafTrace registry D want l ≠ .ok w := by
   intro l hl hf w hw
-  have ht : leafTake registry D (some want) l = some w := leafTake_eq_some.mpr ⟨want, rfl, hw⟩
-  have hfirst : firstTaken (leafTake registry D (some want)) [] ls ≠ none := by
-    rw [firstTaken_nil, ne_eq, List.findSome?_eq_none_iff]
+  have ht : leafTake registry D (some want) { l with path := [] } = some w :=
+    leafTake_eq_some.mpr ⟨want, rfl, (leafTrace_path l []).trans hw⟩
+  have hfirst : firstTaken (leafTake registry D (some want)) ls ≠ none := by
+    rw [firstTaken, ne_eq, List.findSome?_eq_none_iff]
     intro hall
     have := hall l hl
-    simp [hf, ht] at this
+    rw [ite_eq_right_of_eq_false _ _ (by simp [hf]), ht] at this
+    cases this
   obtain ⟨⟨l', w'⟩, hsome⟩ := Option.ne_none_iff_exists'.mp hfirst
   have hu : synthPlanUntil registry D (leafTake registry D (some want)) fuel ctx₀ =
       .error (l', w') := by

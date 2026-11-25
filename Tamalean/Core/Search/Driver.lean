@@ -5,6 +5,12 @@ public import Tamalean.Engine.Search.Reachable
 /-!
 # The search takes the steps of its model
 
+The search is one driver (`goUntilBudget`), which stops at the first leaf with no move that its
+stop takes; the plan search is the driver with a stop that never fires (`goGreedyBudget`,
+`synthPlanE`), and the statements here are about it.  Where the stop fires nowhere, the driver
+answers what the plan search answers (`goUntilBudget_eq`, `synthPlanUntil_eq`), so they are about
+the search `certify` runs (`synthPlanUntil`) too.
+
 `certify`'s search (`synthPlanE`, `goGreedyMin`) is a total function: each step goes down in its
 fuel, and else in its run of steps that cost none (`goGreedyBudget`, `Memo.step_lt`).  At each
 context it takes the search's step (`searchStep`), which is the step `SearchReachable` takes
@@ -268,33 +274,40 @@ theorem fuelAfter_mono {free : Bool} {fuel fuel' f : Nat} (h : fuelAfter free fu
 
 section Steps
 
-variable {registry : GRuleRegistry Sig}
+variable {α : Type} {take : OpenLeaf Sig → Option α} {registry : GRuleRegistry Sig}
   {D : CriteriaData Sig} {budget : Option Nat} {fuel : Nat} {next : Supply} {ctx : Ctx Sig}
   {memo : Memo Sig}
 
 /-- **A leaf the search closes at once** gives the plan that closes it. -/
-theorem goGreedyBudget_closes {p : Plan Sig}
+theorem goUntilBudget_closes {p : Plan Sig}
     (hs : searchStep registry D next ctx memo = .closes p) :
-    goGreedyBudget registry D budget fuel next ctx memo = (.ok p, budget) := by
-  rw [goGreedyBudget]
+    goUntilBudget registry D take budget fuel next ctx memo = .ok (.ok p, budget) := by
+  rw [goUntilBudget]
   split <;> simp_all
 
-/-- **A leaf where the search has no move** is the failure's one leaf. -/
-theorem goGreedyBudget_stuck (hs : searchStep registry D next ctx memo = .stuck) :
-    goGreedyBudget registry D budget fuel next ctx memo =
-      (.error [{ next, ctx, memo, fuelOut := false }], budget.map (· - 1)) := by
-  rw [goGreedyBudget]
-  split <;> simp_all
+/-- **A leaf where the search has no move**: it stops there where `take` takes the leaf, and
+else fails with it. -/
+theorem goUntilBudget_stuck (hs : searchStep registry D next ctx memo = .stuck) :
+    goUntilBudget registry D take budget fuel next ctx memo =
+      (take { next, ctx, memo, fuelOut := false }).elim
+        (.ok (.error [{ next, ctx, memo, fuelOut := false }], budget.map (· - 1)))
+        fun a => .error ({ next, ctx, memo, fuelOut := false }, a) := by
+  rw [goUntilBudget]
+  split
+  · simp_all
+  · dsimp only
+    cases take { next, ctx, memo, fuelOut := false } <;> rfl
+  · simp_all
 
 /-- **A leaf where the search's move costs fuel and none is left** is the failure's one leaf; the
 search marks it as not explored where the budget is spent. -/
-theorem goGreedyBudget_outOfFuel {r : Reduction Sig} {cases : List (Supply × Ctx Sig)}
+theorem goUntilBudget_outOfFuel {r : Reduction Sig} {cases : List (Supply × Ctx Sig)}
     (hs : searchStep registry D next ctx memo = .move r cases)
     (hf : fuelAfter (memo.freeStep ctx r) fuel = none) :
-    goGreedyBudget registry D budget fuel next ctx memo =
-      (.error [{ next, ctx, memo, fuelOut := true, unexplored := budget == some 0 }],
+    goUntilBudget registry D take budget fuel next ctx memo =
+      .ok (.error [{ next, ctx, memo, fuelOut := true, unexplored := budget == some 0 }],
         budget.map (· - 1)) := by
-  rw [goGreedyBudget]
+  rw [goUntilBudget]
   split
   · simp_all
   · simp_all
@@ -306,7 +319,84 @@ theorem goGreedyBudget_outOfFuel {r : Reduction Sig} {cases : List (Supply × Ct
     · simp_all
 
 /-- **A move the search takes**: its cases, with the fuel the move leaves and the bookkeeping it
-records (`Memo.step`), under the budget they share, give the step's result
+records (`Memo.step`), under the budget they share, give the step's result (`stepResult`), but
+where they stop: the search then stops, with the step on the leaf's path. -/
+theorem goUntilBudget_move {r : Reduction Sig} {cases : List (Supply × Ctx Sig)} {fuel' : Nat}
+    (hs : searchStep registry D next ctx memo = .move r cases)
+    (hf : fuelAfter (memo.freeStep ctx r) fuel = some fuel') :
+    goUntilBudget registry D take budget fuel next ctx memo =
+      ((goUntilCases registry D take
+          (if budget.isNone && rawMove registry D ctx next r then some rawLeafBound else budget)
+          fuel' (Memo.step registry D ctx memo r next) cases).mapError fun x =>
+            ({ x.2.1 with path := ⟨next, ctx, r, x.1, cases.length⟩ :: x.2.1.path }, x.2.2)).bind
+        fun res => .ok (stepResult registry D next ctx r cases.length res.1,
+          if budget.isNone then none else res.2) := by
+  rw [goUntilBudget]
+  split
+  · simp_all
+  · simp_all
+  · rename_i r' cases' hs'
+    rw [hs] at hs'
+    cases hs'
+    split
+    · simp_all
+    · rename_i f hf'
+      rw [hf] at hf'
+      cases hf'
+      dsimp only
+      split <;> (rename_i heq; rw [heq]; rfl)
+
+/-- **The plan search's cases**: none. -/
+theorem goGreedyCases_nil :
+    goGreedyCases registry D budget fuel memo [] = ([], budget) := by
+  unfold goGreedyCases
+  rw [goUntilCases]
+
+/-- **The plan search's cases**, in turn: the first with the budget given, the others with what it
+left. -/
+theorem goGreedyCases_cons {c : Supply × Ctx Sig} {cs : List (Supply × Ctx Sig)} :
+    goGreedyCases registry D budget fuel memo (c :: cs) =
+      let res := goGreedyBudget registry D budget (caseFuel budget fuel) c.1 c.2 memo
+      let rest := goGreedyCases registry D res.2 fuel memo cs
+      (res.1 :: rest.1, rest.2) := by
+  simp only [goGreedyCases, goGreedyBudget]
+  rw [goUntilCases]
+  cases goUntilBudget registry D noStop budget (caseFuel budget fuel) c.1 c.2 memo with
+  | error x => exact x.2.elim
+  | ok res =>
+      dsimp only
+      cases goUntilCases registry D noStop res.2 fuel memo cs with
+      | error x => exact x.2.2.elim
+      | ok rest => rfl
+
+/-- **A leaf the plan search closes at once** gives the plan that closes it. -/
+theorem goGreedyBudget_closes {p : Plan Sig}
+    (hs : searchStep registry D next ctx memo = .closes p) :
+    goGreedyBudget registry D budget fuel next ctx memo = (.ok p, budget) := by
+  unfold goGreedyBudget
+  rw [goUntilBudget_closes hs]
+
+/-- **A leaf where the plan search has no move** is the failure's one leaf. -/
+theorem goGreedyBudget_stuck (hs : searchStep registry D next ctx memo = .stuck) :
+    goGreedyBudget registry D budget fuel next ctx memo =
+      (.error [{ next, ctx, memo, fuelOut := false }], budget.map (· - 1)) := by
+  unfold goGreedyBudget
+  rw [goUntilBudget_stuck hs]
+  rfl
+
+/-- **A leaf where the plan search's move costs fuel and none is left** is the failure's one leaf;
+the search marks it as not explored where the budget is spent. -/
+theorem goGreedyBudget_outOfFuel {r : Reduction Sig} {cases : List (Supply × Ctx Sig)}
+    (hs : searchStep registry D next ctx memo = .move r cases)
+    (hf : fuelAfter (memo.freeStep ctx r) fuel = none) :
+    goGreedyBudget registry D budget fuel next ctx memo =
+      (.error [{ next, ctx, memo, fuelOut := true, unexplored := budget == some 0 }],
+        budget.map (· - 1)) := by
+  unfold goGreedyBudget
+  rw [goUntilBudget_outOfFuel hs hf]
+
+/-- **A move the plan search takes**: its cases, with the fuel the move leaves and the bookkeeping
+it records (`Memo.step`), under the budget they share, give the step's result
 (`stepResult`). -/
 theorem goGreedyBudget_move {r : Reduction Sig} {cases : List (Supply × Ctx Sig)} {fuel' : Nat}
     (hs : searchStep registry D next ctx memo = .move r cases)
@@ -323,19 +413,13 @@ theorem goGreedyBudget_move {r : Reduction Sig} {cases : List (Supply × Ctx Sig
               else budget)
             fuel' (Memo.step registry D ctx memo r next)
             cases).2) := by
-  rw [goGreedyBudget]
-  split
-  · simp_all
-  · simp_all
-  · rename_i r' cases' hs'
-    rw [hs] at hs'
-    cases hs'
-    split
-    · simp_all
-    · rename_i f hf'
-      rw [hf] at hf'
-      cases hf'
-      rfl
+  unfold goGreedyBudget goGreedyCases
+  rw [goUntilBudget_move hs hf]
+  cases goUntilCases registry D noStop
+      (if budget.isNone && rawMove registry D ctx next r then some rawLeafBound else budget)
+      fuel' (Memo.step registry D ctx memo r next) cases with
+  | error x => exact x.2.2.elim
+  | ok res => rfl
 
 end Steps
 
@@ -382,9 +466,9 @@ theorem goGreedyCases_length (registry : GRuleRegistry Sig)
     (D : CriteriaData Sig) (budget : Option Nat) (fuel : Nat) (memo : Memo Sig) :
     ∀ (cs : List (Supply × Ctx Sig)),
       (goGreedyCases registry D budget fuel memo cs).1.length = cs.length
-  | [] => by simp [goGreedyCases]
+  | [] => by simp [goGreedyCases_nil]
   | c :: cs => by
-      rw [goGreedyCases]
+      rw [goGreedyCases_cons]
       simp only [List.length_cons]
       rw [goGreedyCases_length registry D _ fuel memo cs]
 
@@ -467,9 +551,9 @@ theorem goGreedyCases_leaves (registry : GRuleRegistry Sig)
           ls ≠ [] ∧ ∀ l ∈ ls, DriverLeaf registry D ctx₀ { l with path := pre ++ l.path } := by
   intro i res hi
   match cs with
-  | [] => simp [goGreedyCases] at hi
+  | [] => simp [goGreedyCases_nil] at hi
   | c :: cs =>
-      rw [goGreedyCases] at hi
+      rw [goGreedyCases_cons] at hi
       dsimp only at hi
       match i with
       | 0 =>
@@ -612,10 +696,10 @@ theorem goGreedyCases_fuel_le (registry : GRuleRegistry Sig)
     goGreedyCases registry D budget fuel' memo cs =
       goGreedyCases registry D budget fuel memo cs := by
   match cs with
-  | [] => simp [goGreedyCases]
+  | [] => simp [goGreedyCases_nil]
   | c :: cs =>
-      rw [goGreedyCases] at h ⊢
-      rw [goGreedyCases]
+      rw [goGreedyCases_cons] at h ⊢
+      rw [goGreedyCases_cons]
       dsimp only at h ⊢
       -- with more fuel the case gets more: the step's fuel, or none past the budget
       have hcase : caseFuel budget fuel ≤ caseFuel budget fuel' := by
@@ -653,42 +737,38 @@ theorem synthPlanE_fuel_le {registry : GRuleRegistry Sig}
 
 /-! ## The search that stops at a leaf
 
-`certify` runs `goUntilBudget` (`synthPlanUntil`), which takes the steps of `goGreedyBudget` and
-stops at the first leaf with no move that `take` takes.  Where it stops, it stops at the first
-leaf with no move that `take` takes among the leaves `goGreedyBudget` fails with, in their order
-(`firstTaken`); where it does not, it answers what `goGreedyBudget` answers (`goUntilBudget_eq`,
-`synthPlanUntil_eq`).  So the statements about `synthPlanE` are about the search `certify`
-runs. -/
+`certify` runs the search with a stop (`synthPlanUntil`), the plan search with one that never
+fires (`synthPlanE`).  Where the search stops, it stops at the first leaf with no move that the
+stop takes among the leaves the plan search fails with, in their order (`firstTaken`); where it
+does not, it answers what the plan search answers (`goUntilBudget_eq`, `synthPlanUntil_eq`).  So
+the statements about `synthPlanE` are about the search `certify` runs.  The stop is asked at a leaf
+without its path, as the search records a leaf's path on the way back up (`combineBranches`). -/
 
-/-- **The first leaf with no move that `take` takes**, among the leaves `ls` of a failure, each
-with the path `pre` in front of its own, as the steps above it record it (`combineBranches`),
-with what `take` gives there.  A leaf where the fuel ran out is passed over. -/
-@[expose] def firstTaken {α : Type} (take : OpenLeaf Sig → Option α) (pre : List (PathStep Sig))
-    (ls : List (OpenLeaf Sig)) : Option (OpenLeaf Sig × α) :=
-  ls.findSome? fun l => if l.fuelOut then none else
-    (take { l with path := pre ++ l.path }).map ({ l with path := pre ++ l.path }, ·)
+/-- **The first leaf with no move that `take` takes**, among the leaves `ls` of a failure, asked
+as the search asks it, without its path, with what `take` gives there.  A leaf where the fuel ran
+out is passed over. -/
+@[expose] def firstTaken {α : Type} (take : OpenLeaf Sig → Option α) (ls : List (OpenLeaf Sig)) :
+    Option (OpenLeaf Sig × α) :=
+  ls.findSome? fun l => if l.fuelOut then none else (take { l with path := [] }).map (l, ·)
 
-/-- **The first leaf with no move that `take` takes among the results of a step's cases**, from
-the `k`-th case of the move `r` at `ctx`, whose supply is `next` and which has `n` cases: in the
-first case whose failure has one, with the step on its path, as `combineBranches` records it. -/
-@[expose] def firstTakenCases {α : Type} (take : OpenLeaf Sig → Option α)
-    (pre : List (PathStep Sig)) (next : Supply) (ctx : Ctx Sig) (r : Reduction Sig) (n : Nat) :
-    Nat → List (Except (List (OpenLeaf Sig)) (Plan Sig)) → Option (OpenLeaf Sig × α)
-  | _, [] => none
-  | k, .ok _ :: rs => firstTakenCases take pre next ctx r n (k + 1) rs
-  | k, .error ls :: rs =>
-      (firstTaken take (pre ++ [⟨next, ctx, r, k, n⟩]) ls).or
-        (firstTakenCases take pre next ctx r n (k + 1) rs)
+/-- **The first leaf with no move that `take` takes among the results of a step's cases**, with
+the index of its case, in the first case whose failure has one. -/
+@[expose] def firstTakenCases {α : Type} (take : OpenLeaf Sig → Option α) :
+    List (Except (List (OpenLeaf Sig)) (Plan Sig)) → Option (Nat × OpenLeaf Sig × α)
+  | [] => none
+  | .ok _ :: rs => (firstTakenCases take rs).map fun x => (x.1 + 1, x.2)
+  | .error ls :: rs =>
+      ((firstTaken take ls).map ((0, ·))).or
+        ((firstTakenCases take rs).map fun x => (x.1 + 1, x.2))
 
-/-- **What the search that stops at a leaf answers** where `goGreedyBudget` answers `res`, with
-what is left of the budget `b`, from a context whose path is `pre`: the first leaf `take` takes,
-else the same. -/
-@[expose] def untilOf {α : Type} (take : OpenLeaf Sig → Option α) (pre : List (PathStep Sig)) :
+/-- **What the search with the stop `take` answers** where the plan search answers `res`, with
+what is left of the budget `b`: the first leaf `take` takes, else the same. -/
+@[expose] def untilOf {α : Type} (take : OpenLeaf Sig → Option α) :
     Except (List (OpenLeaf Sig)) (Plan Sig) × Option Nat →
       Except (OpenLeaf Sig × α) (Except (List (OpenLeaf Sig)) (Plan Sig) × Option Nat)
   | (.ok p, b) => .ok (.ok p, b)
   | (.error ls, b) =>
-      match firstTaken take pre ls with
+      match firstTaken take ls with
       | some s => .error s
       | none => .ok (.error ls, b)
 
@@ -696,28 +776,38 @@ section Until
 
 variable {α : Type} {take : OpenLeaf Sig → Option α}
 
-/-- The leaves of a step's failure, the step on their paths, are the case's with the step after
-`pre`. -/
-theorem firstTaken_map_path (pre : List (PathStep Sig)) (s : PathStep Sig)
-    (ls : List (OpenLeaf Sig)) :
-    firstTaken take pre (ls.map fun l => { l with path := s :: l.path }) =
-      firstTaken take (pre ++ [s]) ls := by
+/-- A function into options, then a map: the map of the first value. -/
+private theorem findSome?_map_option {β γ δ : Type} (f : β → Option γ) (h : γ → δ) :
+    ∀ ls : List β, ls.findSome? (fun x => (f x).map h) = (ls.findSome? f).map h
+  | [] => rfl
+  | x :: xs => by
+      simp only [List.findSome?_cons]
+      cases f x <;> simp [findSome?_map_option f h xs]
+
+/-- **The leaves of a step's failure, the step on their paths**: the first taken is the case's,
+with the step on its path; the stop sees neither. -/
+theorem firstTaken_map_path (s : PathStep Sig) (ls : List (OpenLeaf Sig)) :
+    firstTaken take (ls.map fun l => { l with path := s :: l.path }) =
+      (firstTaken take ls).map fun x => ({ x.1 with path := s :: x.1.path }, x.2) := by
   unfold firstTaken
-  rw [List.findSome?_map]
+  rw [List.findSome?_map, ← findSome?_map_option]
   congr 1
   funext l
-  simp [List.append_assoc]
+  simp only [Function.comp_def]
+  split
+  · rfl
+  · rw [Option.map_map]
+    rfl
 
 /-- The leaves of two failures, in turn. -/
-theorem firstTaken_append (pre : List (PathStep Sig)) (ls ls' : List (OpenLeaf Sig)) :
-    firstTaken take pre (ls ++ ls') =
-      (firstTaken take pre ls).or (firstTaken take pre ls') := by
+theorem firstTaken_append (ls ls' : List (OpenLeaf Sig)) :
+    firstTaken take (ls ++ ls') = (firstTaken take ls).or (firstTaken take ls') := by
   unfold firstTaken
   rw [List.findSome?_append]
 
-/-- A leaf `take` takes is one where it gives what `firstTaken` says. -/
-theorem take_of_firstTaken {pre : List (PathStep Sig)} {ls : List (OpenLeaf Sig)}
-    {l : OpenLeaf Sig} {a : α} (h : firstTaken take pre ls = some (l, a)) : take l = some a := by
+/-- A leaf `firstTaken` gives is one `take` takes, without its path. -/
+theorem take_of_firstTaken {ls : List (OpenLeaf Sig)} {l : OpenLeaf Sig} {a : α}
+    (h : firstTaken take ls = some (l, a)) : take { l with path := [] } = some a := by
   unfold firstTaken at h
   obtain ⟨x, -, hx⟩ := List.exists_of_findSome?_eq_some h
   split at hx
@@ -726,59 +816,55 @@ theorem take_of_firstTaken {pre : List (PathStep Sig)} {ls : List (OpenLeaf Sig)
     cases he
     exact hb
 
-/-- From the root, a leaf's path is its own. -/
-theorem firstTaken_nil (ls : List (OpenLeaf Sig)) :
-    firstTaken take [] ls = ls.findSome? fun l => if l.fuelOut then none else
-      (take l).map (l, ·) :=
-  rfl
-
 /-- **The first leaf with no move is the one taken**, where `take` takes it: the leaves before it
 ran out of fuel. -/
 theorem firstTaken_of_find? :
     ∀ {ls : List (OpenLeaf Sig)} {l : OpenLeaf Sig} {a : α},
-      ls.find? (!·.fuelOut) = some l → take l = some a → firstTaken take [] ls = some (l, a)
+      ls.find? (!·.fuelOut) = some l → take { l with path := [] } = some a →
+        firstTaken take ls = some (l, a)
   | [], _, _, h, _ => by simp at h
   | x :: xs, l, a, h, ht => by
       rw [List.find?_cons] at h
-      rw [firstTaken_nil, List.findSome?_cons]
+      unfold firstTaken
+      rw [List.findSome?_cons]
       cases hx : x.fuelOut with
       | true =>
           simp only [hx, Bool.not_true] at h
           simp only [ite_true]
-          rw [← firstTaken_nil]
           exact firstTaken_of_find? h ht
       | false =>
           simp only [hx, Bool.not_false, Option.some.injEq] at h
           subst h
+          rw [hx] at ht
           simp [ht]
 
 /-- Cases that give plans have no leaf to take. -/
-theorem firstTakenCases_of_ok (pre : List (PathStep Sig)) (next : Supply) (ctx : Ctx Sig)
-    (r : Reduction Sig) (n : Nat) :
-    ∀ {k : Nat} {results : List (Except (List (OpenLeaf Sig)) (Plan Sig))},
-      (∀ res ∈ results, ∃ p, res = .ok p) →
-      firstTakenCases take pre next ctx r n k results = none
-  | _, [], _ => rfl
-  | k, res :: rest, h => by
+theorem firstTakenCases_of_ok :
+    ∀ {results : List (Except (List (OpenLeaf Sig)) (Plan Sig))},
+      (∀ res ∈ results, ∃ p, res = .ok p) → firstTakenCases take results = none
+  | [], _ => rfl
+  | res :: rest, h => by
       obtain ⟨p, rfl⟩ := h res List.mem_cons_self
       simp only [firstTakenCases]
-      exact firstTakenCases_of_ok pre next ctx r n fun res hres =>
-        h res (List.mem_cons_of_mem _ hres)
+      rw [firstTakenCases_of_ok fun res hres => h res (List.mem_cons_of_mem _ hres)]
+      rfl
 
-/-- **The first leaf of a step's failure that `take` takes** is the first in its cases, in
-turn. -/
-theorem combineBranches_firstTaken (pre : List (PathStep Sig)) {next : Supply} {ctx : Ctx Sig}
-    {r : Reduction Sig} {n : Nat} :
+/-- **The first leaf of a step's failure that `take` takes** is the first in its cases, in turn,
+with the step on its path. -/
+theorem combineBranches_firstTaken {next : Supply} {ctx : Ctx Sig} {r : Reduction Sig}
+    {n : Nat} :
     ∀ {k : Nat} {results : List (Except (List (OpenLeaf Sig)) (Plan Sig))}
       {ls : List (OpenLeaf Sig)},
       combineBranches next ctx r n k results = .error ls →
-      firstTaken take pre ls = firstTakenCases take pre next ctx r n k results
+      firstTaken take ls = (firstTakenCases take results).map fun x =>
+        ({ x.2.1 with path := ⟨next, ctx, r, k + x.1, n⟩ :: x.2.1.path }, x.2.2)
   | _, [], _, h => by simp [combineBranches] at h
   | k, res :: rest, ls, h => by
       have ih : ∀ {ls : List (OpenLeaf Sig)},
           combineBranches next ctx r n (k + 1) rest = .error ls →
-          firstTaken take pre ls = firstTakenCases take pre next ctx r n (k + 1) rest :=
-        fun h => combineBranches_firstTaken pre h
+          firstTaken take ls = (firstTakenCases take rest).map fun x =>
+            ({ x.2.1 with path := ⟨next, ctx, r, k + 1 + x.1, n⟩ :: x.2.1.path }, x.2.2) :=
+        fun h => combineBranches_firstTaken h
       cases res with
       | ok p =>
           cases hr : combineBranches next ctx r n (k + 1) rest with
@@ -786,105 +872,50 @@ theorem combineBranches_firstTaken (pre : List (PathStep Sig)) {next : Supply} {
           | error ls'' =>
               simp only [combineBranches, hr, Except.error.injEq] at h
               subst h
-              simp only [firstTakenCases]
-              exact ih hr
+              rw [ih hr]
+              simp only [firstTakenCases, Option.map_map]
+              congr 1
+              funext x
+              simp [Nat.add_assoc, Nat.add_comm 1]
       | error ls0 =>
           cases hr : combineBranches next ctx r n (k + 1) rest with
           | ok ps =>
               simp only [combineBranches, hr, Except.error.injEq] at h
               subst h
-              rw [firstTakenCases, firstTaken_map_path,
-                firstTakenCases_of_ok pre next ctx r n (combineBranches_ok hr).1, Option.or_none]
+              rw [firstTaken_map_path]
+              simp only [firstTakenCases, firstTakenCases_of_ok (combineBranches_ok hr).1]
+              cases firstTaken take ls0 <;> simp
           | error ls'' =>
               simp only [combineBranches, hr, Except.error.injEq] at h
               subst h
-              rw [firstTakenCases, firstTaken_append, firstTaken_map_path, ih hr]
-
-variable {registry : GRuleRegistry Sig}
-  {D : CriteriaData Sig} {budget : Option Nat} {fuel : Nat} {next : Supply} {ctx : Ctx Sig}
-  {memo : Memo Sig} {path : List (PathStep Sig)}
-
-/-- **A leaf the search closes at once** gives the plan that closes it. -/
-theorem goUntilBudget_closes {p : Plan Sig}
-    (hs : searchStep registry D next ctx memo = .closes p) :
-    goUntilBudget registry D take budget fuel next ctx memo path = .ok (.ok p, budget) := by
-  rw [goUntilBudget]
-  split <;> simp_all
-
-/-- **A leaf where the search has no move**: it stops there where `take` takes it, and else
-fails with it. -/
-theorem goUntilBudget_stuck (hs : searchStep registry D next ctx memo = .stuck) :
-    goUntilBudget registry D take budget fuel next ctx memo path =
-      untilOf take path.reverse (.error [{ next, ctx, memo, fuelOut := false }],
-        budget.map (· - 1)) := by
-  rw [goUntilBudget]
-  split
-  · simp_all
-  · simp only [untilOf, firstTaken, List.findSome?_cons, List.findSome?_nil, Bool.false_eq_true,
-      ite_false, List.append_nil]
-    cases take { next, ctx, memo, fuelOut := false, path := path.reverse } <;> rfl
-  · simp_all
-
-/-- **A leaf where the search's move costs fuel and none is left** is the failure's one leaf. -/
-theorem goUntilBudget_outOfFuel {r : Reduction Sig} {cases : List (Supply × Ctx Sig)}
-    (hs : searchStep registry D next ctx memo = .move r cases)
-    (hf : fuelAfter (memo.freeStep ctx r) fuel = none) :
-    goUntilBudget registry D take budget fuel next ctx memo path =
-      .ok (.error [{ next, ctx, memo, fuelOut := true, unexplored := budget == some 0 }],
-        budget.map (· - 1)) := by
-  rw [goUntilBudget]
-  split
-  · simp_all
-  · simp_all
-  · rename_i r' cases' hs'
-    rw [hs] at hs'
-    cases hs'
-    split
-    · rfl
-    · simp_all
-
-/-- **A move the search takes**: it stops in its cases where they stop, and else gives the
-step's result (`stepResult`). -/
-theorem goUntilBudget_move {r : Reduction Sig} {cases : List (Supply × Ctx Sig)} {fuel' : Nat}
-    (hs : searchStep registry D next ctx memo = .move r cases)
-    (hf : fuelAfter (memo.freeStep ctx r) fuel = some fuel') :
-    goUntilBudget registry D take budget fuel next ctx memo path =
-      (goUntilCases registry D take
-          (if budget.isNone && rawMove registry D ctx next r then some rawLeafBound else budget)
-          fuel' (Memo.step registry D ctx memo r next) next ctx r cases.length path 0
-          cases).bind fun res =>
-        .ok (stepResult registry D next ctx r cases.length res.1,
-          if budget.isNone then none else res.2) := by
-  rw [goUntilBudget]
-  split
-  · simp_all
-  · simp_all
-  · rename_i r' cases' hs'
-    rw [hs] at hs'
-    cases hs'
-    split
-    · simp_all
-    · rename_i f hf'
-      rw [hf] at hf'
-      cases hf'
-      dsimp only
-      split <;> (rename_i _ heq; rw [heq]; rfl)
+              rw [firstTaken_append, firstTaken_map_path, ih hr]
+              simp only [firstTakenCases]
+              cases firstTaken take ls0 with
+              | some s => simp
+              | none =>
+                  simp only [Option.map_none, Option.none_or, Option.map_map]
+                  congr 1
+                  funext x
+                  simp [Nat.add_assoc, Nat.add_comm 1]
 
 end Until
 
 mutual
-/-- **The search that stops at a leaf answers what `goGreedyBudget` answers**, from a context
-whose path is `path` (the latest step first), but where a leaf with no move that `take` takes is
-among the leaves `goGreedyBudget` fails with: then it stops at the first such leaf, its path from
-the root recorded (`untilOf`, `firstTaken`). -/
+/-- **The search with the stop `take` answers what the plan search answers**, but where a leaf
+with no move that `take` takes is among the leaves the plan search fails with: then it stops at
+the first such leaf, with its path from this context (`untilOf`, `firstTaken`). -/
 theorem goUntilBudget_eq {α : Type} (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
     (take : OpenLeaf Sig → Option α) (budget : Option Nat) (fuel : Nat) (next : Supply)
-    (ctx : Ctx Sig) (memo : Memo Sig) (path : List (PathStep Sig)) :
-    goUntilBudget registry D take budget fuel next ctx memo path =
-      untilOf take path.reverse (goGreedyBudget registry D budget fuel next ctx memo) := by
+    (ctx : Ctx Sig) (memo : Memo Sig) :
+    goUntilBudget registry D take budget fuel next ctx memo =
+      untilOf take (goGreedyBudget registry D budget fuel next ctx memo) := by
   cases hs : searchStep registry D next ctx memo with
   | closes q => rw [goUntilBudget_closes hs, goGreedyBudget_closes hs]; rfl
-  | stuck => rw [goUntilBudget_stuck hs, goGreedyBudget_stuck hs]
+  | stuck =>
+      rw [goUntilBudget_stuck hs, goGreedyBudget_stuck hs]
+      simp only [untilOf, firstTaken, List.findSome?_cons, List.findSome?_nil, Bool.false_eq_true,
+        ite_false]
+      cases take { next, ctx, memo, fuelOut := false } <;> rfl
   | move r cases =>
       cases hf : fuelAfter (memo.freeStep ctx r) fuel with
       | none =>
@@ -892,7 +923,7 @@ theorem goUntilBudget_eq {α : Type} (registry : GRuleRegistry Sig) (D : Criteri
           simp [untilOf, firstTaken]
       | some fuel' =>
           rw [goUntilBudget_move hs hf, goGreedyBudget_move hs hf,
-            goUntilCases_eq registry D take _ fuel' _ next ctx r cases.length path 0 cases]
+            goUntilCases_eq registry D take _ fuel' _ cases]
           have hlen := goGreedyCases_length registry D
             (if budget.isNone && rawMove registry D ctx next r then some rawLeafBound
               else budget) fuel' (Memo.step registry D ctx memo r next) cases
@@ -901,53 +932,46 @@ theorem goUntilBudget_eq {α : Type} (registry : GRuleRegistry Sig) (D : Criteri
               else budget) fuel' (Memo.step registry D ctx memo r next) cases = gc at hlen ⊢
           cases hsr : stepResult registry D next ctx r cases.length gc.1 with
           | ok p =>
-              rw [firstTakenCases_of_ok _ next ctx r _ (stepResult_ok hsr).1]
-              simp [Except.bind, hsr, untilOf]
+              rw [firstTakenCases_of_ok (stepResult_ok hsr).1]
+              simp [Except.bind, Except.mapError, hsr, untilOf]
           | error ls =>
               rcases stepResult_error hsr with hc | ⟨-, hlen'⟩
-              · rw [← combineBranches_firstTaken (take := take) _ hc]
-                simp only [untilOf]
-                cases firstTaken take path.reverse ls <;> simp [Except.bind, hsr]
+              · simp only [untilOf, combineBranches_firstTaken (take := take) hc, Nat.zero_add]
+                cases firstTakenCases take gc.1 <;> simp [Except.bind, Except.mapError, hsr]
               · exact absurd hlen hlen'
 termination_by (fuel, freeRunBound - memo.freeRun, 0, 0)
 decreasing_by exact Memo.step_lt hf _ _ _ _
 
-/-- **The search that stops at a leaf through a step's cases** answers what `goGreedyCases`
+/-- **The search with the stop `take` through a step's cases** answers what the plan search
 answers, but where a case's failure has a leaf with no move that `take` takes: then it stops at
-the first such leaf (`firstTakenCases`). -/
+the first such leaf, with the index of its case (`firstTakenCases`). -/
 theorem goUntilCases_eq {α : Type} (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
     (take : OpenLeaf Sig → Option α) (budget : Option Nat) (fuel : Nat) (memo : Memo Sig)
-    (next : Supply) (ctx : Ctx Sig) (r : Reduction Sig) (n : Nat) (path : List (PathStep Sig))
-    (k : Nat) (cs : List (Supply × Ctx Sig)) :
-    goUntilCases registry D take budget fuel memo next ctx r n path k cs =
-      match firstTakenCases take path.reverse next ctx r n k
-          (goGreedyCases registry D budget fuel memo cs).1 with
-      | some s => .error s
+    (cs : List (Supply × Ctx Sig)) :
+    goUntilCases registry D take budget fuel memo cs =
+      match firstTakenCases take (goGreedyCases registry D budget fuel memo cs).1 with
+      | some x => .error x
       | none => .ok (goGreedyCases registry D budget fuel memo cs) := by
   match cs with
-  | [] => simp [goUntilCases, goGreedyCases, firstTakenCases]
+  | [] => rw [goUntilCases, goGreedyCases_nil]; rfl
   | c :: cs =>
-      rw [goUntilCases, goGreedyCases,
-        goUntilBudget_eq registry D take budget (caseFuel budget fuel) c.1 c.2 memo
-          (⟨next, ctx, r, k, n⟩ :: path)]
-      simp only [List.reverse_cons]
+      rw [goUntilCases, goGreedyCases_cons,
+        goUntilBudget_eq registry D take budget (caseFuel budget fuel) c.1 c.2 memo]
       generalize goGreedyBudget registry D budget (caseFuel budget fuel) c.1 c.2 memo = g
       obtain ⟨res, b⟩ := g
       cases res with
       | ok p =>
           simp only [untilOf, firstTakenCases]
-          rw [goUntilCases_eq registry D take b fuel memo next ctx r n path (k + 1) cs]
-          cases firstTakenCases take path.reverse next ctx r n (k + 1)
-            (goGreedyCases registry D b fuel memo cs).1 <;> rfl
+          rw [goUntilCases_eq registry D take b fuel memo cs]
+          cases firstTakenCases take (goGreedyCases registry D b fuel memo cs).1 <;> rfl
       | error ls =>
           simp only [untilOf, firstTakenCases]
-          cases firstTaken take (path.reverse ++ [⟨next, ctx, r, k, n⟩]) ls with
+          cases firstTaken take ls with
           | some s => rfl
           | none =>
-              simp only [Option.none_or]
-              rw [goUntilCases_eq registry D take b fuel memo next ctx r n path (k + 1) cs]
-              cases firstTakenCases take path.reverse next ctx r n (k + 1)
-                (goGreedyCases registry D b fuel memo cs).1 <;> rfl
+              simp only [Option.map_none, Option.none_or]
+              rw [goUntilCases_eq registry D take b fuel memo cs]
+              cases firstTakenCases take (goGreedyCases registry D b fuel memo cs).1 <;> rfl
 termination_by (fuel, freeRunBound - memo.freeRun, 1, cs.length)
 decreasing_by
   all_goals first
@@ -964,18 +988,17 @@ theorem synthPlanUntil_eq {α : Type} (registry : GRuleRegistry Sig) (D : Criter
       match synthPlanE registry D fuel ctx with
       | .ok p => .ok (.ok p)
       | .error ls =>
-          match firstTaken take [] ls with
+          match firstTaken take ls with
           | some s => .error s
           | none => .ok (.error ls) := by
   unfold synthPlanUntil synthPlanE goGreedyMin
   rw [goUntilBudget_eq]
-  simp only [List.reverse_nil]
   obtain ⟨res, b⟩ := goGreedyBudget registry D none fuel (Supply.ofCtx ctx) ctx {}
   cases res with
   | ok p => rfl
   | error ls =>
       simp only [untilOf]
-      cases firstTaken take [] ls <;> rfl
+      cases firstTaken take ls <;> rfl
 
 section UntilCorollaries
 
@@ -996,9 +1019,10 @@ theorem synthPlanUntil_of_plan {p : Plan Sig} (h : synthPlanE registry D fuel ct
     synthPlanUntil registry D take fuel ctx = .ok (.ok p) := by
   rw [synthPlanUntil_eq, h]
 
-/-- **A leaf the search `certify` runs stops at is one `take` takes.** -/
+/-- **A leaf the search `certify` runs stops at is one `take` takes**, asked without its path. -/
 theorem take_of_synthPlanUntil {l : OpenLeaf Sig} {a : α}
-    (h : synthPlanUntil registry D take fuel ctx = .error (l, a)) : take l = some a := by
+    (h : synthPlanUntil registry D take fuel ctx = .error (l, a)) :
+    take { l with path := [] } = some a := by
   rw [synthPlanUntil_eq] at h
   split at h
   · cases h
@@ -1008,26 +1032,12 @@ theorem take_of_synthPlanUntil {l : OpenLeaf Sig} {a : α}
       exact take_of_firstTaken hs
     · cases h
 
-/-- **Where the search `certify` runs stops nowhere and fails, `synthPlanE` fails with the same
-leaves.** -/
-theorem synthPlanE_of_until_error {ls : List (OpenLeaf Sig)}
-    (h : synthPlanUntil registry D take fuel ctx = .ok (.error ls)) :
-    synthPlanE registry D fuel ctx = .error ls ∧ firstTaken take [] ls = none := by
-  rw [synthPlanUntil_eq] at h
-  split at h
-  · cases h
-  · rename_i ls' hls
-    split at h
-    · cases h
-    · rename_i hnone
-      cases h
-      exact ⟨hls, hnone⟩
-
 /-- **The search `certify` runs stops at the first leaf `synthPlanE` stopped at for want of a
 move**, where `take` takes it. -/
 theorem synthPlanUntil_first {ls : List (OpenLeaf Sig)} {l : OpenLeaf Sig} {a : α}
     (h : synthPlanE registry D fuel ctx = .error ls) (hl : ls.find? (!·.fuelOut) = some l)
-    (ht : take l = some a) : synthPlanUntil registry D take fuel ctx = .error (l, a) := by
+    (ht : take { l with path := [] } = some a) :
+    synthPlanUntil registry D take fuel ctx = .error (l, a) := by
   rw [synthPlanUntil_eq, h]
   simp only [firstTaken_of_find? hl ht]
 
