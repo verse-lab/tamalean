@@ -196,7 +196,6 @@ import all Tamalean.Core.Theory.DestructorLayerSound
 import all Tamalean.Core.Theory.DestructorMatchSound
 import all Tamalean.Core.Theory.FreshSubstSound
 import all Tamalean.Core.Theory.FreshSubtermSound
-import all Tamalean.Core.Theory.GroundLayerSound
 import all Tamalean.Core.Theory.GroupsSound
 import all Tamalean.Core.Theory.LayerAtomsSound
 import all Tamalean.Core.Theory.NormalizationSpecSound

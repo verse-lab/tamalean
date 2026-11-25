@@ -839,7 +839,7 @@ open Tamalean.Examples.DH in
 rule has no `KD` premise.  Both of its registries have them: the model without the ground
 equation, and the model. -/
 example : DH.registryNormalDeduction =
-      ⟨DH.registryNormalConstruction, ⟨FactorCarrier.withGround _ _ _ _ _ _ _, by decide +kernel⟩,
+      ⟨DH.registryNormalConstruction, ⟨FactorCarrier.withDestructors _ _ _ _, by decide +kernel⟩,
         by decide +kernel, by decide +kernel⟩ ∧
     DH.baseRegistryNormalDeduction =
       ⟨DH.baseRegistryNormalConstruction,

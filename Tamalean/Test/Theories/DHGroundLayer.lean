@@ -2,29 +2,28 @@ module
 
 public import Tamalean.Examples.DH.Model
 public import Tamalean.Examples.DH.Modulo
-public import Tamalean.Core.Theory.GroundLayerSound
+public import Tamalean.Core.Theory.DestructorLayerSound
 meta import Tamalean.Examples.DH.Model
 meta import Tamalean.Examples.DH.Modulo
-meta import Tamalean.Core.Theory.GroundLayerSound
+meta import Tamalean.Core.Theory.DestructorLayerSound
 import Tamalean.Theories
 meta import Tamalean.Theories
 
 /-!
-# The ground layer at the DH model: `verify(sign(m, k), pk(k)) = true`
+# A ground equation at the DH model: `verify(sign(m, k), pk(k)) = true`
 
 The upstream `dh.spthy` declares
 
     equations: verify(sign(m, k), pk(k)) = true
 
-and `Model.lean` registers it verbatim.  The frontend emits it as a ground layer
-(`GroundRules`, `RTheory.withGround`) on top of the rest of the theory.  The rest is
-`DH.baseRtheory`: Tamarin's DH group ⊎ the model's six destructor equations.  This module is
-the acceptance test of that layer, as the frontend emitted it:
+and `Model.lean` registers it verbatim.  The frontend emits it with the model's six destructor
+equations in the one layer of the model's equations (`DestructorRules.addGround`,
+`RTheory.withDestructors`) over Tamarin's DH group.  `DH.baseRtheory` is the same layer without
+it.  This module is the acceptance test of that layer, as the frontend emitted it:
 
-* `DH.rtheory` is `DH.baseRtheory.withGround DH.groundRules …` and holds exactly the upstream
-  equation (`rtheory_eq`, `groundRules_rules`).  Every side condition was discharged by
-  `decide` at generation time.  The base's alien-subterm law is the generic
-  `withDestructors_alienSubterm`.
+* `DH.rtheory` is the group with `DH.equationRules`, the destructor equations and the ground one
+  (`rtheory_eq`, `groundRules_rules`).  Every side condition was discharged by `decide` at
+  generation time.
 * Its equations are the base's **plus the upstream verify equation** (`rtheory_equations`),
   and its normalizer is certified for them (`cert`, `faithful`).
 * The redex `verify(sign(~0, ~1), pk(~1))` normalizes to `true`.  A wrong key stays stuck, and
@@ -49,18 +48,18 @@ theorem verifyGroundAxiom_eq :
 /-- The model's ground rules: just the verify equation. -/
 theorem groundRules_rules : groundRules.rules = [verifyGroundAxiom] := rfl
 
-/-- The base carrier (builtin ⊎ destructors) has the alien-subterm law — generically. -/
-theorem baseRtheory_alienSubterm : baseRtheory.AlienSubterm :=
-  withDestructors_alienSubterm _ _ _ _
+/-- The model's equations are foreign to the group: their heads are opaque to it, and their
+argument patterns and right-hand sides are constructor patterns.  All three checks by
+`decide`. -/
+theorem equationRules_disjoint :
+    equationRules.DisjointFrom (Tamalean.Theories.DHGroup.rtheory theorySymbols) :=
+  ⟨by decide, by decide, by decide⟩
 
-/-- The verify rule is foreign to the base carrier, and the base's equations never mention
-`verify`.  All four checks by `decide`. -/
-theorem groundRules_disjoint : groundRules.DisjointFrom baseRtheory :=
-  ⟨by decide, by decide, by decide, by decide⟩
-
-/-- **The model's theory** is the base with the ground layer on top. -/
+/-- **The model's theory** is the group with the layer of all the model's equations. -/
 theorem rtheory_eq :
-    rtheory = baseRtheory.withGround groundRules baseRtheory_alienSubterm groundRules_disjoint :=
+    rtheory = RTheory.withDestructors (Tamalean.Theories.DHGroup.rtheory theorySymbols)
+      equationRules (Tamalean.Theories.DHGroup.rtheory_composable theorySymbols)
+      equationRules_disjoint :=
   rfl
 
 /-- Its equations: exactly the base's (Tamarin's DH group and the six destructor equations)
@@ -71,12 +70,14 @@ theorem rtheory_equations :
         [Modulo.verifyEq] :=
   Modulo.dhE_eq
 
-/-- **The certificate** of the combined constructor, for the base's equations together with
-the verify equation. -/
+/-- **The certificate** of the combined constructor, for the group's equations together with the
+destructor equations and the verify equation. -/
 theorem cert :
-    NormalizerCert (baseRtheory.equations ++ groundRules.equations)
-      (groundTop baseRtheory groundRules) :=
-  groundTop_cert baseRtheory groundRules baseRtheory_alienSubterm groundRules_disjoint
+    NormalizerCert ((Tamalean.Theories.DHGroup.rtheory theorySymbols).equations ++
+        equationRules.equations)
+      (destrTop (Tamalean.Theories.DHGroup.rtheory theorySymbols) equationRules) :=
+  destrTop_cert _ _ (Tamalean.Theories.DHGroup.rtheory_composable theorySymbols)
+    equationRules_disjoint
 
 /-- **Faithfulness**: equal normal forms is equality modulo the full upstream theory. -/
 theorem faithful :

@@ -588,8 +588,8 @@ end RulesOnly
 
 /-- A model with a ground equation over Diffie-Hellman, `verify(sign(m, k), pk(k)) = true`, has the
 criterion too: its ground head `verify` normalizes to itself or to `true`, both off the theory's
-layer (`RTheory.withGround_offLayerRoots`), and the ground layer normalizes the theory's symbols
-as the theory does (`RTheory.withGround_layerAtomsLaw`).  So does its base registry, without the
+layer (`RTheory.withDestructors_offLayerRoots`), and the layer normalizes the theory's symbols
+as the theory does (`RTheory.withDestructors_layerAtomsLaw`).  So does its base registry, without the
 ground equation. -/
 example : (Tamalean.Test.Frontend.GroundEquations.GrDH.registryNormalConstruction.inT Tamalean.Test.Frontend.GroundEquations.GrDH.Fun.exp,
     Tamalean.Test.Frontend.GroundEquations.GrDH.registryNormalConstruction.inT Tamalean.Test.Frontend.GroundEquations.GrDH.Fun.verify) =
@@ -612,7 +612,7 @@ run_meta do
       ``Tamalean.Core.kuFreeLabels_normalEliminate, ``Tamalean.Core.kdRoute_runs,
       ``Tamalean.Core.kdRoute_none, ``Tamalean.Core.normalBlock_spec,
       ``Tamalean.Core.RTheory.withDestructors_layerAtomsLaw,
-      ``Tamalean.Core.RTheory.withGround_layerAtomsLaw, ``Tamalean.Core.RTheory.withGround_offLayerRoots,
+      ``Tamalean.Core.RTheory.withDestructors_offLayerRoots,
       ``Tamalean.Core.GTheory.offLayerRoots_of_argwise,
       ``Tamalean.Core.normalConstructionCriterion_pairingEliminate,
       ``Tamalean.Core.transparentSplit_normal, ``Tamalean.Core.transparentSplit_of,

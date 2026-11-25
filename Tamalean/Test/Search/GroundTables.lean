@@ -15,7 +15,7 @@ meta import Tamalean.Engine.Tactics.RefutationInteractive
 # The search at the heads of ground equations
 
 A model with `builtins: signing` normalizes with the ground equation
-`verify(sign(m, k), m, pk(k)) = true` over its destructor equations (`RTheory.withGround`).
+`verify(sign(m, k), m, pk(k)) = true` with its destructor equations, in one layer (`RTheory.withDestructors`).
 `verify` is a constructor of the attacker, which the carrier does not normalize argument-wise,
 and `true` is the equation's right-hand side.  A proof searches the model with the equation, whose
 carrier records a table of two variants for `verify` (`GroundRules.ruleVariants`): the
@@ -117,15 +117,17 @@ end ByHand
 
 /-! ### What the progress cases read of the carrier
 
-The model's carrier is a ground layer over its destructor layer over free constructors, and has
-what the progress cases at `verify` and `true` read (`GroundHeads.of_withGroundB`): its base is
-argument-wise at every symbol but the destructors and has no table, and the rules pass the test
+The model's carrier is the layer of its destructor and ground equations over free constructors,
+and has what the progress cases at `verify` and `true` read (`GroundHeads.of_addGroundB`): the free
+constructors are argument-wise at every symbol and have no table, the destructor equations are at
+destructors with variable right-hand sides, and the ground rules pass the test
 `GroundHeads.rulesB`: `verify`'s rule is at `verify`'s arity, returns the nullary `true`, and
 names `k` only inside its argument patterns. -/
 
 open SigAccept Search in
 example : GroundHeads registry.theory groundRules :=
-  GroundHeads.of_withGroundB _ _ _ _ (fun f => by cases f <;> decide) rfl (by decide)
+  GroundHeads.of_addGroundB _ _ _ _ _ _ (fun f => by cases f <;> decide) (by decide) rfl rfl
+    (by decide)
 
 /-! ## A `KU` of a signature -/
 

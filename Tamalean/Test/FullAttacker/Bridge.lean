@@ -37,7 +37,7 @@ here:
   the stated lemma gives by the inclusion, taken back through the bridge;
 * **so does a model with a ground equation** (`builtins: signing`, whose normalizer collapses
   `verify(sign(m, k), m, pk(k))` to `true`): it meets the requirements
-  (`GTheory.destructorNormal_withGround`), and two of its lemmas, proved by `certify`, hold
+  (`GTheory.destructorNormal_addGround`), and two of its lemmas, proved by `certify`, hold
   against the full attacker;
 * **models over xor and Diffie-Hellman pass the check**: it reads only the rules that conclude
   `KU`, so the theories' deconstruction rules do not fail it;
@@ -151,7 +151,7 @@ end Spthy
 
 `builtins: signing` brings the ground equation `verify(sign(m, k), m, pk(k)) = true`: the
 normalizer collapses a valid signature check to `true`, so it is not structural at `verify`, and
-the frontend builds the ground layer over the destructor layer (`RTheory.withGround`).  The model
+the frontend puts its ground equation in the layer of its equations (`RTheory.withDestructors`).  The model
 signs fresh messages, and accepts a message with the outcome of its signature check. -/
 
 tamarin_theory SigModel
@@ -171,15 +171,15 @@ example : groundRules.rules.map (·.head) = [Fun.verify] := rfl
 
 /-- **The model with a ground equation meets the bridge's requirements**: the check is decided by
 the kernel, and the frontend's carrier reads the destructor equations and has only the ground
-equation at constructors (`GTheory.destructorNormal_withGround`, its two shape conditions by
+equation at constructors (`GTheory.destructorNormal_addGround`, its two shape conditions by
 `decide`). -/
 def sigRequirements : DestructorConstructions.Requirements registry where
   destructors := destructors
   ok := by decide +kernel
-  normal := GTheory.destructorNormal_withGround _ _ _ _ _ _ _ (by decide) (by decide)
+  normal := GTheory.destructorNormal_addGround _ _ _ _ _ _ (by decide) (by decide)
     (fun _ => rfl)
   origin hok := DestructorConstructions.KUOrigin.of_roots hok
-    (GTheory.noCancel_withGround _ _ _ _ _ _ _ (by decide) (by decide) (fun _ => rfl))
+    (GTheory.noCancel_addGround _ _ _ _ _ _ (by decide) (by decide) (fun _ => rfl))
 
 /-- Each key is generated once, stated explicitly over the registry's attacker, for the bridge
 to be applied by hand below. -/
@@ -209,10 +209,10 @@ theorem signed_after_key_full :
 example : DestructorConstructions.Requirements Tamalean.Test.Frontend.GroundEquations.GrDestr.registry where
   destructors := Tamalean.Test.Frontend.GroundEquations.GrDestr.destructors
   ok := by decide +kernel
-  normal := GTheory.destructorNormal_withGround _ _ _ _ _ _ _ (by decide) (by decide)
+  normal := GTheory.destructorNormal_addGround _ _ _ _ _ _ (by decide) (by decide)
     (fun _ => rfl)
   origin hok := DestructorConstructions.KUOrigin.of_roots hok
-    (GTheory.noCancel_withGround _ _ _ _ _ _ _ (by decide) (by decide) (fun _ => rfl))
+    (GTheory.noCancel_addGround _ _ _ _ _ _ (by decide) (by decide) (fun _ => rfl))
 
 end Ground
 

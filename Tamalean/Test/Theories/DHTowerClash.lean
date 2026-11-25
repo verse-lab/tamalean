@@ -11,7 +11,7 @@ meta import Tamalean.Theories
 `exp(b, e)` with `b` a name or a constant normalizes to `b` (where `e` is `one`) or to an
 exponentiation of `b`, and so does a tower `(b^e₁)^e₂` (`DHGroup.top_towerTop`): never a
 signature, a `format`, a pair or another name.  The rewrite theory records `exp` as a tower head
-(`RTheory.towerHead`), the model's destructor and ground layers keep it, and the clash test of
+(`RTheory.towerHead`), the layer of the model's destructor and ground equations keeps it, and the clash test of
 its carrier separates such a tower from those terms (`GTermPattern.towerApart`), with a proof.
 Tamarin's unification modulo the theory has no unifier there either.
 

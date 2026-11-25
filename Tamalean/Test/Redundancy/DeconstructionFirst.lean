@@ -190,7 +190,6 @@ import all Tamalean.Core.Theory.DestructorLayerSound
 import all Tamalean.Core.Theory.DestructorMatchSound
 import all Tamalean.Core.Theory.FreshSubstSound
 import all Tamalean.Core.Theory.FreshSubtermSound
-import all Tamalean.Core.Theory.GroundLayerSound
 import all Tamalean.Core.Theory.GroupsSound
 import all Tamalean.Core.Theory.LayerAtomsSound
 import all Tamalean.Core.Theory.NormalizationSpecSound
@@ -722,7 +721,7 @@ its `KD` premise.  With normal deduction it has the criterion with another elimi
 example : DeconstructionFirst.okB Tamalean.Test.Frontend.Builtins.FbDHG.registry = false := by decide +kernel
 
 /-- A model with a ground equation does, on its registry as on its `baseRegistry`: the ground
-layer brings no argument-wise head to the root (`RTheory.withGround_keepsArgwiseRoots`), and its
+layer brings no argument-wise head to the root (`RTheory.withDestructors_keepsArgwiseRoots`), and its
 walks descend through argument-wise symbols only. -/
 example : DeconstructionFirst.okB Tamalean.Test.Frontend.GroundEquations.GrPair.registry = true := by decide +kernel
 example : DeconstructionFirst.okB Tamalean.Test.Frontend.GroundEquations.GrPair.baseRegistry = true := by decide +kernel

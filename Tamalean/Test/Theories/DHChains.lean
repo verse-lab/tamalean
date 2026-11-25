@@ -223,7 +223,7 @@ open Tamalean.Examples.DH in
 equation, has the table's law, and its destructions pass the check. -/
 example : (heads DH.theorySymbols).Law DH.registry.theory ∧
     chainReadersB DH.theorySymbols DH.registry DH.registryNormalDeduction.normal.inT = true :=
-  ⟨headsLaw_withGround _ _ _ _ _ _ _, by decide +kernel⟩
+  ⟨headsLaw_withDestructors _ _ _ _, by decide +kernel⟩
 
 /-! ## Open and accessible positions -/
 
@@ -262,7 +262,6 @@ run_meta do
       ``Tamalean.Theories.DHGroup.top_headsClosed,
       ``Tamalean.Theories.DHGroup.theory_headsLaw,
       ``Tamalean.Theories.DHGroup.headsLaw_withDestructors,
-      ``Tamalean.Theories.DHGroup.headsLaw_withGround,
       ``Tamalean.Theories.DHGroup.open_iff_accessible,
       ``Tamalean.Theories.DHGroup.openSubB_spec,
       ``Tamalean.Theories.DHGroup.DHCarrier.ginv_inv_normal,
@@ -273,7 +272,6 @@ run_meta do
       ``Tamalean.Core.HeadTable.law_free,
       ``Tamalean.Core.HeadTable.Closed.law,
       ``Tamalean.Core.HeadTable.Closed.withDestructors,
-      ``Tamalean.Core.HeadTable.Closed.withGround,
       ``Chains.headsLaw, ``Chains.chainEnd, ``Chains.no_product] do
     for ax in ← Lean.collectAxioms thm do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do

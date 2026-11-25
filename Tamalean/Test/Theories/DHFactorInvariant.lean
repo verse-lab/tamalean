@@ -25,7 +25,7 @@ more than the proof of that needs.  What is checked here:
   modulo the group laws;
 * **the check on the repository's models**, by the kernel: `dh_exponent.spthy`,
   `dh_exponent_product.spthy`, whose rule `Gen` publishes `'g'^(~x*~y)`, and the signed
-  Diffie–Hellman example pass, with their ground layer and with the full attacker's destructor
+  Diffie–Hellman example pass, with their ground equations and with the full attacker's destructor
   constructions;
 * **the requirement** `FactorRestricted`, for a carrier with destructor equations and for one
   with ground equations on top, and for a model whose rules divide what they received
@@ -246,12 +246,12 @@ theorem dhExponentProduct_restricted :
 open Tamalean.Examples.DH in
 /-- …and for one with ground equations on top. -/
 theorem dh_restricted : FactorRestricted DH.registry DH.theorySymbols :=
-  ⟨FactorCarrier.withGround _ _ _ _ _ _ _, by decide +kernel⟩
+  ⟨FactorCarrier.withDestructors _ _ _ _, by decide +kernel⟩
 
 open Tamalean.Examples.DH in
 theorem dhFull_restricted :
     FactorRestricted DH.registry.withDestructorConstructions DH.theorySymbols :=
-  ⟨FactorCarrier.withGround _ _ _ _ _ _ _, by decide +kernel⟩
+  ⟨FactorCarrier.withDestructors _ _ _ _, by decide +kernel⟩
 
 end Models
 
@@ -759,7 +759,6 @@ run_meta do
       ``Tamalean.Theories.DHGroup.FactorCarrier.sameProduct_sound,
       ``Tamalean.Theories.DHGroup.FactorCarrier.rooted_atoms,
       ``Tamalean.Theories.DHGroup.FactorCarrier.withDestructors,
-      ``Tamalean.Theories.DHGroup.FactorCarrier.withGround,
       ``Tamalean.Theories.DHGroup.top_afactorsClosed,
       ``Tamalean.Theories.DHGroup.DHCarrier.factor_cases,
       ``dhExponent_restricted, ``dhExponentProduct_restricted, ``dh_restricted,
