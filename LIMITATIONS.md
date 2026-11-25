@@ -628,10 +628,17 @@ and 316 with the constructions at the goal; no verdict changes. Not there yet:
 - an entry may start from its goal with proved lemmas in front, its seeds,
   whose instances its plan may take and which its cases leave out
   (`SourceEntry.seeds`); its certificate cites each lemma's theorem
-  (`SourceEntry.CheckedOn.seedsHold`). `source_table … goals [q] with [L]`
-  computes such entries (`with_nonredundant [L]` for a lemma proved over the
-  traces the criteria keep; without `goals`, every entry of the model's table),
-  and the unfolding refines a partial deconstruction
+  (`SourceEntry.CheckedOn.seedsHold`). `source_table with [thm]`, placed after
+  the theorems, computes every entry of the model's table so and registers the
+  table as the model's sources, followed by the frontend's premise table where
+  it made one (`source_table … goals [q] with [thm]`, the entries of the goals
+  asked for only); it takes the theorems themselves and reads off their
+  statements whether each holds over every trace or over the traces the
+  criteria keep. A lemma stated under restrictions
+  (`ModuloTheory.HoldsUnder`, `HoldsNonRedundantUnder`) and an exists-trace
+  lemma refine no table: no lemma ready to be seeded is made of them. A second
+  line for one model needs a name of its own (`source_table T with [...]`). The
+  unfolding refines a partial deconstruction
   with the seeds' instances, as Tamarin's refined sources do (§2); such an
   entry is outside the scope. A refined case that stays open keeps the
   instance and the parts of it the refinement opened, which Tamarin removes
@@ -738,15 +745,15 @@ there yet:
   verify equation), about 5 s of kernel each; LAK06, 2 entries and 6 cases,
   0.5 s. Over Diffie–Hellman with ground equations (`dh.spthy`), the model
   reads its whole table refined by its sources lemma `types`
-  (`source_table … with_nonredundant [typesProved]` without `goals`,
-  `Types.typesTable`, with `types` proved by `certify by_induction`), and the
-  model without them the possibility analysis of §3 and then its own table
-  refined the same way (`PossibilityLaw.typesTable`); the entries have
-  Tamarin's refined cases (three for a signature, `c_sign`, `Alice_recvAndSend`,
-  `Bob_recvAndSend`; two for `pk`; one for `verify`; three for `format`; two
-  for a fresh name, `Corrupt_Ltk` and `fresh`; nine for `exp`, where Tamarin
-  has 166, its variants unfolded: `Test/Sources/RefinedEntry.lean`). The raw
-  table is not enough there: each
+  (`source_table with [types_proved]`, `DH.registry_refinedTable`, with `types`
+  proved by `certify by_induction`), and the model without them the
+  possibility analysis of §3 and then its own table refined the same way
+  (`source_table with [types_nonRedundant]`, `DH.baseRegistry_refinedTable`);
+  the entries have Tamarin's refined cases (three for a signature, `c_sign`,
+  `Alice_recvAndSend`, `Bob_recvAndSend`; two for `pk`; one for `verify`;
+  three for `format`; two for a fresh name, `Corrupt_Ltk` and `fresh`; nine
+  for `exp`, where Tamarin has 166, its variants unfolded:
+  `Test/Sources/RefinedEntry.lean`). The raw table is not enough there: each
   of its entries has a partial deconstruction (Alice's echoed `Y`, read out of
   her signed output), which a use follows into another of Alice's signatures
   without end (`ni_agreement_init` gets no verdict in five minutes with the
@@ -3869,9 +3876,9 @@ Limits of this split:
   counterexample it refutes is on such a trace; `certify_all_traces` refutes over
   every trace and takes no lemma of the first kind (its goal has no
   `R.NonRedundant`). A source table's entry may seed such a lemma too
-  (`source_table … with_nonredundant [L]`), its certificate over the same traces
-  citing `ReusableLemma.seeded_holdsOn`. A lemma
-  proved over every trace, through the bridge or by `certify_all_traces`, or
+  (`source_table with [thm]`, which reads the kind off the theorem's statement),
+  its certificate over the same traces citing `ReusableLemma.seeded_holdsOn`. A
+  lemma proved over every trace, through the bridge or by `certify_all_traces`, or
   against the full attacker (`ReusableLemma.ofFullAttacker`, §3), is reused with
   `with`. The completeness statements take reused lemmas that hold on every trace
   (`LemmasHold.of_reused`); the other kind is outside them;

@@ -33,7 +33,7 @@ NSLPK3 (`spthy/nslpk3.spthy`):
   (`SourceEntry.scopeB`): its goal is a node, and the statements admit action sources only.  A
   table of premise goals keeps every entry, as a table of goals asked for does; the frontend
   registers none.
-* **`nonce_secrecy`** with the refined entries of `RefinedEntryNonRedundant` and the premise
+* **`nonce_secrecy`** with the refined table of `RefinedEntryNonRedundant` and the premise
   entries: the plan solves one premise where it solved eleven (396 → 392 nodes, 150 leaves
   either way); the premise entry of `Secret` brings the role's steps and set-up with it.
 -/
@@ -46,7 +46,7 @@ open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
 namespace Tamalean.Test.Sources.PremiseEntries
 
 open Tamalean.Test.Tactics.TraceInduction.NSLPK3
-open Tamalean.Test.Sources.RefinedEntryNonRedundant (refined criteria D)
+open Tamalean.Test.Sources.RefinedEntryNonRedundant (criteria D)
 
 abbrev S := protocolSig
 
@@ -150,14 +150,16 @@ source_table both for registry goals [] premises
 /-! ## `nonce_secrecy` with the premise entries -/
 
 /-- **The refined entries and the premise entries as the model's graph sources** over the traces
-the criteria keep, in front of the refined entries' instance of `RefinedEntryNonRedundant`. -/
+the criteria keep, in front of the refined table that `RefinedEntryNonRedundant` registers
+(`source_table with [typesNR]`: `registry_refinedTable`). -/
 instance (priority := high) : DefaultGraphSourcesUnderCriteria registry :=
-  ⟨SourceEntry.graphSources refined ++ SourceEntry.graphSourcesWithPremises premises⟩
+  ⟨SourceEntry.graphSources registry_refinedTable ++ SourceEntry.graphSourcesWithPremises premises⟩
 
 instance (priority := high) : CertifiedGraphSourcesOn registry criteria.NonRedundant
-    (SourceEntry.graphSources refined ++ SourceEntry.graphSourcesWithPremises premises) :=
+    (SourceEntry.graphSources registry_refinedTable ++
+      SourceEntry.graphSourcesWithPremises premises) :=
   ⟨GraphSource.extendsOn_append
-    (SourceEntry.graphSourcesExtendOn registry criteria refined.checked)
+    (SourceEntry.graphSourcesExtendOn registry criteria registry_refinedTable.checked)
     (SourceEntry.graphSourcesWithPremisesExtendOn registry criteria premises.checked)⟩
 
 set_option Elab.async false in

@@ -35,7 +35,8 @@ leaf the search judges closed, and from these the entry's certificate (`SourceEn
   the criteria, whose normal deduction ends the chains of `d_exp`, and registered by the frontend;
   the model is outside the completeness statements' scope by its carrier, so the table keeps the
   entry of `KU(exp(?0, ?1))`, outside the scope and marked so.  Over every trace the command
-  refuses the table.
+  refuses the table.  Refined by its lemma `no_other_base` (`source_table with`), the table is
+  registered in place of the frontend's, still followed by the frontend's table of premise goals.
 -/
 
 @[expose] public section
@@ -418,6 +419,27 @@ error: source_table: no table for this registry: its theory is no destructor lay
 -/
 #guard_msgs in
 source_table_all_traces sourcesAll for registry
+
+/-- `no_other_base`, as the reader states it, against the full attacker. -/
+theorem no_other_base : Lemmas.no_other_base := by
+  certify
+
+source_table with [no_other_base]
+
+/-- The line registers the refined table in place of the frontend's, followed by the frontend's
+table of premise goals, with their certificate over the traces the criteria keep. -/
+example : DefaultGraphSourcesUnderCriteria.sources (registry := registry) =
+    SourceEntry.graphSources registry_refinedTable ++
+      SourceEntry.graphSourcesWithPremises registry_premiseTable := rfl
+
+example : CertifiedGraphSourcesOn registry
+    (HasRedundancyCriteria.criteria (registry := registry)).NonRedundant
+    (SourceEntry.graphSources registry_refinedTable ++
+      SourceEntry.graphSourcesWithPremises registry_premiseTable) :=
+  inferInstance
+
+-- Every entry of the refined table has the lemma seeded in front.
+#guard registry_refinedTable.all (·.seeds.length == 1)
 
 end DHExponent
 
