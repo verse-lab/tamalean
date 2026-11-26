@@ -5,7 +5,7 @@ public import Tamalean.Core.Proof.Checker.RedundancyBuiltin
 public import Tamalean.Core.Proof.Checker.RedundancyCommutativeSound
 public import Tamalean.Core.Proof.Checker.RedundancyUnion
 public import Tamalean.Core.Proof.Checker.RedundancyDeductionCriteria
-public import Tamalean.Core.Proof.Checker.RedundancyDeductionOrder
+public import Tamalean.Core.Proof.Checker.RedundancyProductSplit
 
 /-!
 # The built-in criteria keep the prefixes of the traces they keep
@@ -14,11 +14,12 @@ Every built-in criterion is a condition on single steps (`StepLocal`: normal con
 pairing, fresh names, deconstruction at the first argument of a commutative symbol, one element
 out), on ordered pairs of steps (`PairwiseOrdered`: the merges, deconstruction before
 construction), on both (normal deduction), or on the steps before a step (union elements,
-`ElementsFirst`).  The first three kinds hold of every sublist of a trace, so of every prefix;
-the last holds of every prefix (`elementsFirst_take`).  So the built-in criteria
-(`Builtin.criteria`), each of their parts, and the criteria of a model over multiset union
-(`Builtin.unionCriteria`) are prefix-closed (`RedundancyCriteria.PrefixClosed`), which Tamarin's
-induction over the traces they keep reads.
+`ElementsFirst`; the product split, `GroupSplit.criterion`).  The first three kinds hold of every
+sublist of a trace, so of every prefix; the last holds of every prefix (`elementsFirst_take`,
+`GroupSplit.criterion_take`).  So the built-in criteria (`Builtin.criteria`), each of their
+parts, and the criteria of a model over multiset union (`Builtin.unionCriteria`) are
+prefix-closed (`RedundancyCriteria.PrefixClosed`), which Tamarin's induction over the traces they
+keep reads.
 -/
 
 @[expose] public section
@@ -83,12 +84,18 @@ instance {heads : List (TransparentHead registry)} {R : DeductionOrder.Requireme
 
 instance {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
     {F : DeductionOrder.FreshRequirements registry R.deduction.deduction} :
-    (Builtin.criteria registry heads R F).PrefixClosed :=
+    (Builtin.freshOrderCriteria registry heads R F).PrefixClosed :=
   ⟨fun dt _ h n => by
     have hs := List.take_sublist n dt
-    obtain ⟨h₁, h₂, h₃, h₄, h₅, h₆, h₇, h₈⟩ := Builtin.nonRedundant_iff.mp h
-    exact Builtin.nonRedundant_iff.mpr ⟨StepLocal.sublist h₁ hs,
+    obtain ⟨h₁, h₂, h₃, h₄, h₅, h₆, h₇, h₈⟩ := Builtin.nonRedundant_iff_freshOrder.mp h
+    exact Builtin.nonRedundant_iff_freshOrder.mpr ⟨StepLocal.sublist h₁ hs,
       h₂.sublist hs, StepLocal.sublist h₃ hs, h₄.sublist hs, h₅.sublist hs,
       StepLocal.sublist h₆ hs, PairwiseOrdered.sublist h₇ hs, StepLocal.sublist h₈ hs⟩⟩
+
+/-- **The product split refers only to earlier steps**: the built-in criteria keep prefixes. -/
+instance {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
+    {F : DeductionOrder.FreshRequirements registry R.deduction.deduction} :
+    (Builtin.criteria registry heads R F).PrefixClosed :=
+  RedundancyCriteria.PrefixClosed.extend fun _ _ _ h n => GroupSplit.criterion_take h n
 
 end Tamalean.Core
