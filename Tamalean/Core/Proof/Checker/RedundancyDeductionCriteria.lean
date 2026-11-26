@@ -496,7 +496,7 @@ theorem Builtin.deductionEvidence_sound (registry : GRuleRegistry Sig)
     (Builtin.deductionEvidence registry heads hm hr hc) (fun p hp => ?_)
     (fun _ _ hv hn _ _ hi hj _ hli hlj => kuLogged_unique hm.ku hv.1 hn.1.1.2 hi hj hli hlj)
     (fun _ _ hv hn _ _ hi hj _ hci hcj => kdConcluded_unique hm.kd hv.1 hn.1.2 hi hj hci hcj)
-    (fun hk => absurd hk Bool.false_ne_true) (fun _ hu => nomatch hu)
+    (fun hk => absurd hk Bool.false_ne_true) (fun _ hu => nomatch hu) (fun _ hG => nomatch hG)
     (fun _ hg => hr.constructionIrreducible
       (fun _ _ hn => (Builtin.nonRedundant_iff_deduction.mp hn).2.1) hg)
     (fun _ hg => hr.constructionIrreducibleAC

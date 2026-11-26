@@ -716,7 +716,9 @@ theorem Builtin.nonRedundant_iff {registry : GRuleRegistry Sig}
     exact ⟨Builtin.nonRedundant_iff_freshOrder.mpr ⟨h₁, h₂, h₃, h₄, h₅, h₆, h₇, h₈⟩, h₉⟩
 
 /-- **The checker's evidence for the built-in criteria**: that of the criteria below the split
-(`Builtin.freshOrderEvidence`).  Its certificate is `Builtin.evidence_sound`. -/
+(`Builtin.freshOrderEvidence`), and eager splitting of a product's or an inverse's `KU` in the
+split's groups (`Reduction.kuImplicit`, `checkKuGroupReduction`).  Its certificate is
+`Builtin.evidence_sound`. -/
 @[expose, instance_reducible]
 def Builtin.evidence (registry : GRuleRegistry Sig)
     (heads : List (TransparentHead registry)) (_hm : MergeFacts registry)
@@ -729,11 +731,13 @@ def Builtin.evidence (registry : GRuleRegistry Sig)
   kdUnique := true
   kdBeforeKu := true
   freshNames := true
+  splitGroups := R.split.groups
   constructionNormal := R.deduction.irreducibleAt
   constructionNormalAC := R.deduction.irreducibleACAt
 
-/-- **The certificate of `Builtin.evidence`**, as that of `Builtin.freshOrderEvidence`: the
-criteria with the split keep fewer traces. -/
+/-- **The certificate of `Builtin.evidence`**, as that of `Builtin.freshOrderEvidence`, the
+criteria with the split keeping fewer traces; and the split's groups split, with the coefficient
+law and the inverse the theory proves of each (`GroupSplit.Group`). -/
 theorem Builtin.evidence_sound (registry : GRuleRegistry Sig)
     (heads : List (TransparentHead registry)) (hm : MergeFacts registry)
     (R : DeductionOrder.Requirements registry heads)
@@ -750,6 +754,8 @@ theorem Builtin.evidence_sound (registry : GRuleRegistry Sig)
     (fun p hp => (h.transparent_sound p hp).weaken hn)
     (fun hk => (h.kuUnique_sound hk).weaken hn) (fun hk => (h.kdUnique_sound hk).weaken hn)
     (fun hk => (h.kdBeforeKu_sound hk).weaken hn) (fun _ hu => nomatch hu)
+    (fun G hG => ⟨(R.split.group G hG).law, let ⟨i, hi, _⟩ := (R.split.group G hG).inv; ⟨i, hi⟩,
+      fun _ _ hn => hn.2 G hG⟩)
     (fun g hg => (h.constructionNormal_sound g hg).weaken hn)
     (fun g hg => (h.constructionNormalAC_sound g hg).weaken hn)
 
