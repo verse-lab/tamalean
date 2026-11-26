@@ -283,7 +283,21 @@ produces is a loop breaker: Tamarin does not solve it when it precomputes its so
 stay with `depth` reached, but at the first turn of the loop. -/
 def singleProducerMove? (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (depth : Nat)
     (next : Supply) (ctx : Ctx Sig) : Option (Reduction Sig × List (Supply × Ctx Sig)) :=
-  let steps := feedingSteps ctx depth (receivingSteps ctx ++ premiseGoalSlot ctx)
+  let roots := receivingSteps ctx ++ premiseGoalSlot ctx
+  -- SCRATCH (wg-security study): the protocol steps no edge connects to a root and that feed no
+  -- other step, the steps a seed's instance brings (`actionGoalMove?`), are roots too, with
+  -- their own premises, as Tamarin solves every protocol premise of a source's case when it
+  -- saturates it after the refinement (`solveAllSafeGoals`, `refineWithSourceAsms`)
+  let connected := feedingSteps ctx (ctx.length + 1) roots ++ roots
+  let feeds := ctx.filterMap fun c => match c with
+    | .edge p _ _ _ => some p
+    | _ => none
+  let extra := (ctx.filterMap fun c => match c with
+    | .node s n =>
+        if n.rule.role == .protocol && !connected.contains s && !feeds.contains s && s != entrySlot
+        then some s else none
+    | _ => none).eraseDups
+  let steps := feedingSteps ctx depth roots ++ extra ++ feedingSteps ctx depth extra
   if steps.isEmpty then none else
   let cls := slotClasses ctx
   let solved := edgeTargets ctx cls
