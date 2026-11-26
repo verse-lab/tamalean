@@ -66,10 +66,15 @@ the constraint systems differ:
 **Loop breakers.**  Tamarin 1.12.0 prints none for the three models, and `loopBreakers` computes
 none (below); `Test/Search/Heuristics.lean` has a model with three, Tamarin's.
 
-**A premise Tamarin has solved** (the last section): the chase of a premise that an edge or a
+**A premise Tamarin has solved** (a section below): the chase of a premise that an edge or a
 chain already ends at, or of a `KU` premise whose logging has its step, is no goal in Tamarin and
 comes after every open one.  Under this ranking `dh.spthy`'s `exec` needs it (end of the
 `dh.spthy` section).
+
+**An equation Tamarin unifies as it inserts it** (the last section): the identification of the
+nonces of an equation, and the other steps of its unification, come before every goal, as
+Tamarin unifies an equation inside the step that inserts it.  None of the eight plans above has
+such a step.
 -/
 
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
@@ -477,5 +482,66 @@ private def chaseKey (ctx : Ctx S) : List Int :=
 #guard chaseKey (.edge ⟨2⟩ 0 ⟨3⟩ 0 :: coerceAt3) == [-1, 0, 0, -6, 0, 0]
 
 end Solved
+
+/-! ## An equation Tamarin unifies as it inserts it
+
+Tamarin unifies an equation where it inserts it, with a case for each unifier, before it ranks
+any goal (`solveTermEqs SplitNow`): the two facts of an edge, a chain's end, a precomputed
+source's case, an action with an action of its node, a formula's equation.  The moves of that
+unification come first, with the moves Tamarin's simplifier makes
+(`TamarinRanking.unifiesOnInsertion`); a split on the variants of a symbol is Tamarin's split of
+a rule's variants, a goal it ranks by its size.  On a context of a model over Diffie–Hellman: the
+nonces `~?0` and `~?1` with `'g'^~?0 = 'g'^~?1`, and a disjunction added after the equation. -/
+
+namespace Unify
+
+tamarin_theory EdgeKeys
+builtins: diffie-hellman
+rule Init:
+  [ Fr(~x), In(Y) ] --[ Key(Y^~x) ]-> [ Out('g'^~x) ]
+end
+
+open EdgeKeys
+
+private abbrev S := protocolSig
+private def mv (k : Nat) : S.GTermPattern := .metaVar ⟨k⟩
+private def gExp (a : S.GTermPattern) : S.GTermPattern := .func .exp [.const "g", a]
+
+/-- `#0 < #1 ∨ #1 < #0`. -/
+private def either : NNFFormula S := .or (.atom true (.tLt ⟨0⟩ ⟨1⟩)) (.atom true (.tLt ⟨1⟩ ⟨0⟩))
+
+/-- The nonces `~?0` and `~?1` with `'g'^~?0 = 'g'^~?1`, and the disjunction `either`, newer. -/
+private def keys : Ctx S :=
+  [.formula either, Constraint.eqTerm (gExp (mv 0)) (gExp (mv 1)),
+    .termCondition (.isFresh (mv 0)), .termCondition (.isFresh (mv 1))]
+
+/-- The criteria's data with Tamarin's ranking. -/
+private def smart : CriteriaData S := { heuristic := Heuristic.tamarinSmart registry }
+
+/-- The tags of the moves the search offers at `keys`, in Tamarin's ranking's order. -/
+private def ordered : List String :=
+  (Search.pickedMoves registry smart keys {}).map (Search.reductionTag ·.1)
+
+/-- Tamarin's ranking's key of the move `r` at `keys`. -/
+private def key (r : Reduction S) : List Int :=
+  let c := Search.candidateOf registry smart {} keys (Supply.ofCtx keys) r 1 0
+  match smart.heuristic.keys with
+  | some keys' => (keys' { «lemma» := "", depth := 0, ctx := keys } [c]).headD []
+  | none => []
+
+-- the search offers the identification of the two nonces (one case, `~?0 = ~?1`), the split of
+-- the disjunction, and the variants of either side; the identification comes first
+#guard (Search.acceptedMoves registry smart keys {}).map
+    (fun m => (Search.reductionTag m.1, m.2.length)) ==
+  [("splitAtoms", 1), ("decomposeFormula", 2), ("variants", 1), ("variants", 1)]
+#guard ordered == ["splitAtoms", "decomposeFormula", "variants", "variants"]
+-- the identification has class `0`, with the moves Tamarin's simplifier makes, before the
+-- disjunction (`2`); the variants keep the class of a split of at most three cases (`9`), which
+-- the identification had too before it was ranked as a step of the unification
+#guard key (.splitAtoms (gExp (mv 0)) (gExp (mv 1))) == [0, 0, 0, 0, -2, 0]
+#guard key (.decomposeFormula either) == [0, 0, 0, -2, -3, 0]
+#guard key (.variants (gExp (mv 0)) (gExp (mv 1))) == [0, 0, 0, -9, -2, 0]
+
+end Unify
 
 end Tamalean.Test.Search.TamarinRanking
