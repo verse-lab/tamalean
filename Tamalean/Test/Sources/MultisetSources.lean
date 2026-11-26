@@ -45,7 +45,10 @@ What is checked here:
   through which every name can reach the attacker;
 * that the analysis still rejects what it must: without the union symbol the check fails at the
   union deconstruction, and xor has no such law, so its symbol is no union symbol;
-* a multiset model with a ground equation: the model without it has the sources;
+* a multiset model with a ground equation: both the model and the model without the equation
+  have the sources, with the same table, since the analysis reads the head of a ground equation
+  whose positions are closed as argument-wise; two secrecy lemmas over the model, by bare
+  `certify`;
 * the proofs' axioms.
 -/
 
@@ -98,13 +101,25 @@ example : registry_exposureTable =
         .metaVar ⟨1⟩], ⟨0⟩)]⟩,
      ⟨Hash, []⟩] := rfl
 
-/-- It is the analysis's, which the kernel checked when the model was read… -/
+/-- The heads the analysis reads as argument-wise: the carrier's, and the head of a ground
+equation the open table closes, of which this model has none… -/
+example : registry_exposureArgwise =
+    groundArgwise (RTheory.ofAC (AC.acSpec₁ Fun.mun)) destructors registry.theory.argwise := rfl
+
+example : ∀ f, registry_exposureArgwise f = registry.theory.argwise f := by
+  intro f; cases f <;> decide
+
+/-- …with the law the analysis takes at them. -/
+example : ArgwiseExposure registry.theory registry_exposureArgwise registry_exposureOpen :=
+  registry_argwiseExposure
+
+/-- The table is the analysis's, which the kernel checked when the model was read… -/
 example : registry_exposureTable.all
-    (entryValid registry.theory.argwise registry_exposureOpen unionSymbols registry.rules) =
+    (entryValid registry_exposureArgwise registry_exposureOpen unionSymbols registry.rules) =
       true := registry_exposureTable_valid
 
 /-- …and the analysis's own computation gives it. -/
-example : (exposureTable registry.theory.argwise registry_exposureOpen unionSymbols
+example : (exposureTable registry_exposureArgwise registry_exposureOpen unionSymbols
       registry.rules).map (fun e => (e.rule, e.sites)) =
     registry_exposureTable.map (fun e => (e.rule, e.sites)) := by decide +kernel
 
@@ -225,9 +240,17 @@ end XorNoUnion
 /-! ## With a ground equation
 
 A multiset model with a ground equation (`signing`'s `verify(sign(m, k), m, pk(k)) = true`) has
-two registries with the same rules.  The carrier's laws are stated for the builtin with
-destructor equations, which is the carrier of the model without its ground equations: that
-registry has the sources, and the other records why it has none. -/
+two registries with the same rules: the model, whose carrier is the multiset theory with its
+destructor and ground equations in one layer (`equationRules`), and the model without its ground
+equation.  Each gets the exposure source over its own carrier.
+
+The model's carrier is not argument-wise at `verify`, which the ground equation rewrites, so the
+analysis would open every position of `verify`.  But no position of `verify` is open, and the
+normal form of a `verify` application exposes no name whether the equation applies (`true`) or
+not (the application itself).  So the analysis reads `verify` as argument-wise with its positions
+closed (`Exposure.groundArgwise`, `Exposure.argwiseExposure_groundArgwise`), as it reads it over
+the model without the ground equation, where `verify` is a constructor, and the two tables are
+the same. -/
 
 open Tamalean.Core.Frontend in
 tamarin_theory GroundUnion
@@ -236,19 +259,76 @@ rule S:
   [ Fr(~k), Fr(~m) ]
   --[ Signed(~k) ]->
   [ Out(sign(~m, ~k) ++ pk(~k)) ]
+
+rule V:
+  [ Fr(~n) ]
+  --[ Checked(~n) ]->
+  [ Out(verify(~n, 'a', pk('b'))) ]
 end
 
 namespace GroundUnion
 
-open Tamalean.Core Tamalean.Core.Exposure
+open Tamalean.Core Tamalean.Core.Exposure Tamalean.Core.Refutation.Interactive
 
+/-- Both registries have the source, each with its certificate. -/
 example : Refutation.Checker.CertifiedGraphSources baseRegistry
     [baseRegistry_exposureGraphSource] := inferInstance
 
-/-- `S` draws two names, and neither reaches the attacker through an output: a signature hides
-its message (`signing` has no equation that extracts it) and `pk` its key. -/
+example : Refutation.Checker.CertifiedGraphSources registry [registry_exposureGraphSource] :=
+  inferInstance
+
+/-- The model's open table is that of its layer with the ground equation, which opens what the
+layer without it opens: a ground equation projects nothing. -/
+example : registry_exposureOpen =
+    theoryOpen (RTheory.ofAC (AC.acSpec₁ Fun.mun)) equationRules := rfl
+
+example : [registry_exposureOpen Fun.verify 0 3, registry_exposureOpen Fun.verify 1 3,
+    registry_exposureOpen Fun.verify 2 3] = [false, false, false] := by decide
+
+/-- `verify` is no argument-wise head of the model's carrier, but the analysis reads it as one,
+as the carrier of the model without the ground equation is… -/
+example : [registry.theory.argwise Fun.verify, registry_exposureArgwise Fun.verify,
+    baseRegistry.theory.argwise Fun.verify] = [false, true, true] := by decide
+
+/-- …by the law of the reading, which the model's carrier has. -/
+example : ArgwiseExposure registry.theory registry_exposureArgwise registry_exposureOpen :=
+  registry_argwiseExposure
+
+/-- `S` and `V` draw names, and none reaches the attacker through an output: a signature hides
+its message (`signing` has no equation that extracts it), `pk` its key, and `verify` all its
+arguments. -/
 example : baseRegistry_exposureTable.map (fun e => (e.rule.name, e.sites.map (·.2.2))) =
-    [("S", [])] := by decide
+    [("S", []), ("V", [])] := by decide
+
+/-- **The model's table is the same.** -/
+example : registry_exposureTable = baseRegistry_exposureTable := rfl
+
+/-- Reading the carrier's argument-wise heads alone, the analysis would open `verify`'s positions,
+and `V`'s output would be one through which `~n` reaches the attacker. -/
+example : (exposureTable registry.theory.argwise registry_exposureOpen unionSymbols
+      registry.rules).map (fun e => (e.rule.name, e.sites.map (·.2.2))) =
+    [("S", []), ("V", [⟨0⟩])] := by decide +kernel
+
+/-- **The signing key is secret**, over the model, by bare `certify`: the model's source has no
+output for it, so its `KU` has no case. -/
+theorem key_secret :
+    tamarinProperty All k #i. Signed(k) @ #i ==> not (Ex #j. K(k) @ #j) := by
+  certify
+
+/-- **A name sent only under `verify` is secret**, over the model, the same way. -/
+theorem n_secret :
+    tamarinProperty All n #i. Checked(n) @ #i ==> not (Ex #j. K(n) @ #j) := by
+  certify
+
+/--
+info: certify: plan of 4 nodes, no leaf, 0 eager splits, 0 merges, checked over non-redundant traces
+---
+info: certify: census: solveAction 3, openExistsAction 1; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
+-/
+#guard_msgs in
+set_option tamalean.certifyStats true in
+example : tamarinProperty All n #i. Checked(n) @ #i ==> not (Ex #j. K(n) @ #j) := by
+  certify
 
 end GroundUnion
 
@@ -277,6 +357,24 @@ info: 'Tamalean.Test.Sources.MultisetForward.key_secret' depends on axioms: [pro
 -/
 #guard_msgs in
 #print axioms MultisetForward.key_secret
+
+/--
+info: 'Tamalean.Test.Sources.GroundUnion.key_secret' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms GroundUnion.key_secret
+
+/--
+info: 'Tamalean.Test.Sources.GroundUnion.n_secret' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms GroundUnion.n_secret
+
+/--
+info: 'Tamalean.Core.Exposure.argwiseExposure_groundArgwise' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Tamalean.Core.Exposure.argwiseExposure_groundArgwise
 
 /--
 info: 'Tamalean.Core.Exposure.strictSites_sound' depends on axioms: [propext, Quot.sound]

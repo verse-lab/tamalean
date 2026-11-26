@@ -53,6 +53,13 @@ theorem exposes_func_iff {opn : OpenTable Sig} {n : Nat} {f : Sig.FunSym}
   rw [exposes, exposesArgs_iff]
   simp
 
+/-- **A carrier has the law of `ArgwiseExposure` at its argument-wise heads**, for every table:
+there the normal form of an application is the application of the normalized arguments. -/
+theorem argwiseExposure_argwise (T : GTheory Sig) (opn : OpenTable Sig) :
+    ArgwiseExposure T T.argwise opn := by
+  intro f hf n args
+  rw [T.argwise_sound f hf]
+
 /-! ## Sites of a pattern -/
 
 theorem mem_sitesArgs {argw : Sig.FunSym → Bool} {opn : OpenTable Sig} {f : Sig.FunSym}
@@ -119,10 +126,11 @@ theorem concretesConstList_iff {ps : List Sig.GTermPattern} :
 /-- **Sites are complete.**  If the normalized value of `p` exposes `~n`, so does the
 normalized value of one of its sites. -/
 theorem sites_sound (T : GTheory Sig) (opn : OpenTable Sig) (hlaw : ExposureLaw T opn)
+    {argw : Sig.FunSym → Bool} (hargw : ArgwiseExposure T argw opn)
     (hconst : ConstsFixed T) (ρ : Sig.TermValuation) (n : Nat) :
     ∀ p : Sig.GTermPattern, concretesConst p = true →
       exposes opn n (T.normTerm (p.eval ρ)) = true →
-        ∃ m ∈ sites T.argwise opn p, exposes opn n (T.normTerm (ρ m)) = true := by
+        ∃ m ∈ sites argw opn p, exposes opn n (T.normTerm (ρ m)) = true := by
   intro p
   induction p using GTermPattern.inductionOn with
   | metaVar m => intro _ h; exact ⟨m, by simp [sites], h⟩
@@ -134,9 +142,9 @@ theorem sites_sound (T : GTheory Sig) (opn : OpenTable Sig) (hlaw : ExposureLaw 
         rw [concretesConst] at hc
         exact concretesConstList_iff.mp hc
       rw [GTermPattern.eval_func] at h
-      cases hf : T.argwise f with
+      cases hf : argw f with
       | true =>
-          rw [T.argwise_sound f hf, exposes_func_iff] at h
+          rw [hargw f hf, exposes_func_iff] at h
           obtain ⟨j, a, ha, hopn, hexp⟩ := h
           simp only [List.map_map, List.getElem?_map, Option.map_eq_some_iff,
             Function.comp_apply] at ha
@@ -162,11 +170,13 @@ theorem unionExposure_nil (T : GTheory Sig) (opn : OpenTable Sig) : UnionExposur
   intro u hu
   simp at hu
 
-/-- **Strict sites pass exposure up.**  A strict site's exposure is the pattern's: through an
-argument-wise head by the normalizer's shape there, through a union by the converse law. -/
-theorem strictSites_sound (T : GTheory Sig) (opn : OpenTable Sig) {unions : List Sig.FunSym}
+/-- **Strict sites pass exposure up.**  A strict site's exposure is the pattern's: through a
+head read as argument-wise by the law there (`ArgwiseExposure`), through a union by the converse
+law. -/
+theorem strictSites_sound (T : GTheory Sig) (opn : OpenTable Sig) {argw : Sig.FunSym → Bool}
+    {unions : List Sig.FunSym} (hargw : ArgwiseExposure T argw opn)
     (hunion : UnionExposure T opn unions) (ρ : Sig.TermValuation) (n : Nat) :
-    ∀ p : Sig.GTermPattern, ∀ m ∈ strictSites T.argwise opn unions p,
+    ∀ p : Sig.GTermPattern, ∀ m ∈ strictSites argw opn unions p,
       exposes opn n (T.normTerm (ρ m)) = true →
         exposes opn n (T.normTerm (p.eval ρ)) = true := by
   intro p
@@ -182,7 +192,7 @@ theorem strictSites_sound (T : GTheory Sig) (opn : OpenTable Sig) {unions : List
         obtain ⟨j, q, hq, hopn, hmq⟩ := hm
         have hqmem := List.mem_of_getElem? hq
         have hexp := ih q hqmem m hmq h
-        rw [GTermPattern.eval_func, T.argwise_sound f hf, exposes_func_iff]
+        rw [GTermPattern.eval_func, hargw f hf, exposes_func_iff]
         refine ⟨j, T.normTerm (q.eval ρ), ?_, by simpa using hopn, hexp⟩
         simp [List.getElem?_map, hq]
       · split at hm
@@ -261,14 +271,15 @@ def TerminalStep (T : GTheory Sig) (argw : Sig.FunSym → Bool) (opn : OpenTable
 /-- **One backward step.**  A step of the registry concluding a followed exposing fact is
 terminal, or had a followed exposing premise. -/
 theorem step_covers (registry : GRuleRegistry Sig) (opn : OpenTable Sig)
-    {unions : List Sig.FunSym} (hlaw : ExposureLaw registry.theory opn)
+    {argw : Sig.FunSym → Bool} {unions : List Sig.FunSym} (hlaw : ExposureLaw registry.theory opn)
+    (hargw : ArgwiseExposure registry.theory argw opn)
     (hunion : UnionExposure registry.theory opn unions) (hconst : ConstsFixed registry.theory)
     (P : List (Sig.FactSym × Nat)) (Rs : GLawfulProtocolRule Sig)
-    (hcheck : coverCheck registry.theory.argwise opn unions P Rs registry.rules = true) (n : Nat)
+    (hcheck : coverCheck argw opn unions P Rs registry.rules = true) (n : Nat)
     (step : GStep Sig) (hrule : step.lawfulRule ∈ registry.rules)
     (hside : step.sideConditionsHold) (hthy : step.theory = registry.theory)
     {f : GFact Sig} (hf : f ∈ step.conclusion) (hfocus : Focused opn P n f) :
-    TerminalStep registry.theory registry.theory.argwise opn unions P Rs registry.rules n step
+    TerminalStep registry.theory argw opn unions P Rs registry.rules n step
       ∨ ∃ g ∈ step.premise, Focused opn P n g := by
   set T := registry.theory
   set R := step.lawfulRule
@@ -282,9 +293,9 @@ theorem step_covers (registry : GRuleRegistry Sig) (opn : OpenTable Sig)
   have hRq := List.all_eq_true.mp hRF q hq
   simp only [Bool.and_eq_true, List.all_eq_true] at hRq
   obtain ⟨hcc, hsites⟩ := hRq
-  obtain ⟨m, hm, hme⟩ := sites_sound T opn hlaw hconst ρ n q hcc hexp
+  obtain ⟨m, hm, hme⟩ := sites_sound T opn hlaw hargw hconst ρ n q hcc hexp
   have hkind := hsites m hm
-  cases hk : classify T.argwise opn unions P Rs R m with
+  cases hk : classify argw opn unions P Rs R m with
   | pub =>
       exfalso
       simp only [classify] at hk
@@ -304,7 +315,7 @@ theorem step_covers (registry : GRuleRegistry Sig) (opn : OpenTable Sig)
       simp only [List.any_eq_true, decide_eq_true_eq] at hb
       obtain ⟨G, hG, q', hq', hmq'⟩ := hb
       refine ⟨G.evalT step.theory ρ, GStep.mem_premise.mpr ⟨G, hG, rfl⟩, ?_⟩
-      refine ⟨T.normTerm (q'.eval ρ), ?_, strictSites_sound T opn hunion ρ n q' m hmq' hme⟩
+      refine ⟨T.normTerm (q'.eval ρ), ?_, strictSites_sound T opn hargw hunion ρ n q' m hmq' hme⟩
       rw [hthy]
       exact (mem_focusTerms_evalT T P G ρ).mpr ⟨q', hq', rfl⟩
   | freshOther =>
@@ -333,16 +344,17 @@ theorem step_covers (registry : GRuleRegistry Sig) (opn : OpenTable Sig)
 followed fact exposing `~n` has a terminal step strictly before, and — unless that step
 concluded the fact itself — at least two positions before. -/
 theorem exposure_origin (registry : GRuleRegistry Sig) (opn : OpenTable Sig)
-    {unions : List Sig.FunSym} (hlaw : ExposureLaw registry.theory opn)
+    {argw : Sig.FunSym → Bool} {unions : List Sig.FunSym} (hlaw : ExposureLaw registry.theory opn)
+    (hargw : ArgwiseExposure registry.theory argw opn)
     (hunion : UnionExposure registry.theory opn unions) (hconst : ConstsFixed registry.theory)
     (P : List (Sig.FactSym × Nat)) (Rs : GLawfulProtocolRule Sig)
-    (hcheck : coverCheck registry.theory.argwise opn unions P Rs registry.rules = true) (n : Nat)
+    (hcheck : coverCheck argw opn unions P Rs registry.rules = true) (n : Nat)
     {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) :
     ∀ (i : Nat) {s : GState Sig},
       GSteps registry initialState (dt.take i) s →
       ∀ {f : GFact Sig}, f ∈ s → Focused opn P n f →
         ∃ p, ∃ hp : p < dt.length, p < i ∧
-          TerminalStep registry.theory registry.theory.argwise opn unions P Rs registry.rules n
+          TerminalStep registry.theory argw opn unions P Rs registry.rules n
             (dt[p]'hp) ∧ (p + 1 < i ∨ f ∈ (dt[p]'hp).conclusion) := by
   intro i
   induction i using Nat.strongRecOn with
@@ -350,7 +362,7 @@ theorem exposure_origin (registry : GRuleRegistry Sig) (opn : OpenTable Sig)
     intro s hpre f hf hfocus
     obtain ⟨p, hp, hpi, hconcl, hrule, hside⟩ := fact_origin hpre hf
     have hthy := registry.step_theory htr hp
-    rcases step_covers registry opn hlaw hunion hconst P Rs hcheck n (dt[p]'hp) hrule hside
+    rcases step_covers registry opn hlaw hargw hunion hconst P Rs hcheck n (dt[p]'hp) hrule hside
         hthy hconcl hfocus with hterminal | hfollow
     · exact ⟨p, hp, hpi, hterminal, .inr hconcl⟩
     · obtain ⟨g, hgPremise, hgFocus⟩ := hfollow
@@ -403,12 +415,13 @@ attacker's rules; here it is read off a table entry with no sites. -/
 terminal site, a name consumed by an `Rs` step is exposed in no followed fact of any reachable
 state. -/
 theorem exposure_secret (registry : GRuleRegistry Sig) (opn : OpenTable Sig)
-    {unions : List Sig.FunSym} (hlaw : ExposureLaw registry.theory opn)
+    {argw : Sig.FunSym → Bool} {unions : List Sig.FunSym} (hlaw : ExposureLaw registry.theory opn)
+    (hargw : ArgwiseExposure registry.theory argw opn)
     (hunion : UnionExposure registry.theory opn unions) (hconst : ConstsFixed registry.theory)
     (hpayload : registry.freshPayloadCheck = true) (hwf : registry.frFromFresh)
     {P : List (Sig.FactSym × Nat)} {Rs : GLawfulProtocolRule Sig}
-    (hcheck : coverCheck registry.theory.argwise opn unions P Rs registry.rules = true)
-    (hnone : terminalSites registry.theory.argwise opn unions P Rs registry.rules = [])
+    (hcheck : coverCheck argw opn unions P Rs registry.rules = true)
+    (hnone : terminalSites argw opn unions P Rs registry.rules = [])
     {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (hfu : dt.FreshUnique)
     {j n : Nat} (hj : j < dt.length) (hrule : (dt[j]'hj).lawfulRule = Rs)
     (hfr : GFact.Fr (.fresh n) ∈ (dt[j]'hj).premise)
@@ -416,7 +429,7 @@ theorem exposure_secret (registry : GRuleRegistry Sig) (opn : OpenTable Sig)
     {f : GFact Sig} (hf : f ∈ s) : ¬ Focused opn P n f := by
   intro hfocus
   obtain ⟨p, hp, -, hterm, -⟩ :=
-    exposure_origin registry opn hlaw hunion hconst P Rs hcheck n htr i hpre hf hfocus
+    exposure_origin registry opn hlaw hargw hunion hconst P Rs hcheck n htr i hpre hf hfocus
   rcases hterm with ⟨m, hmFr, hne, hme⟩ | ⟨site, hsite, -⟩
   · -- another rule consumed the name: fresh-name uniqueness
     have hthy := registry.step_theory htr hp
@@ -442,11 +455,12 @@ theorem exposure_secret (registry : GRuleRegistry Sig) (opn : OpenTable Sig)
 /-- **A table entry with no sites is a secrecy invariant**: the attacker never knows, by
 construction or deconstruction, a term exposing a name that the entry's rule consumed. -/
 theorem entry_secret (registry : GRuleRegistry Sig) (opn : OpenTable Sig)
-    {unions : List Sig.FunSym} (hlaw : ExposureLaw registry.theory opn)
+    {argw : Sig.FunSym → Bool} {unions : List Sig.FunSym} (hlaw : ExposureLaw registry.theory opn)
+    (hargw : ArgwiseExposure registry.theory argw opn)
     (hunion : UnionExposure registry.theory opn unions) (hconst : ConstsFixed registry.theory)
     (hpayload : registry.freshPayloadCheck = true) (hwf : registry.frFromFresh)
     {table : List (ExposureEntry Sig)}
-    (htable : table.all (entryValid registry.theory.argwise opn unions registry.rules) = true)
+    (htable : table.all (entryValid argw opn unions registry.rules) = true)
     {e : ExposureEntry Sig} (he : e ∈ table) (hnone : e.sites = [])
     {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (hfu : dt.FreshUnique)
     {j n : Nat} (hj : j < dt.length) (hrule : (dt[j]'hj).lawfulRule = e.rule)
@@ -459,7 +473,7 @@ theorem entry_secret (registry : GRuleRegistry Sig) (opn : OpenTable Sig)
   obtain ⟨hcheck, hsites⟩ := hvalid
   rw [hnone] at hsites
   have key := fun {f : GFact Sig} (hf : f ∈ s) =>
-    exposure_secret registry opn hlaw hunion hconst hpayload hwf hcheck hsites.symm htr hfu
+    exposure_secret registry opn hlaw hargw hunion hconst hpayload hwf hcheck hsites.symm htr hfu
       hj hrule hfr i hpre hf
   exact ⟨fun hK => key hK ⟨t, by simp [focusTerms], ht⟩,
     fun hK => key hK ⟨t, by simp [focusTerms], ht⟩⟩

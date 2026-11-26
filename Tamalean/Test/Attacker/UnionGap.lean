@@ -64,7 +64,8 @@ What is checked here:
   stated for;
 * the exposure analysis, which follows the union deconstruction with the model's union symbol
   and names `R`'s output as the place where `~s` reaches the attacker, and rejects the model
-  without it; its sources are the model's default sources, which the frontend registers;
+  without it; its sources are the model's default sources, which the frontend registers, with a
+  ground equation too;
 * the proofs' axioms.
 -/
 
@@ -473,7 +474,8 @@ end UnionGap
 
 A multiset model with a ground equation (`signing`'s `verify(sign(m, k), m, pk(k)) = true`) has
 two registries with the same rules, the model and the model without its ground equations.  Both
-have the union deconstruction, and both split a logged pair, and a logged union, eagerly. -/
+have the union deconstruction, both split a logged pair, and a logged union, eagerly, and both
+have the exposure analysis's source, with the same table. -/
 
 open Tamalean.Core.Frontend in
 tamarin_theory UnionGround
@@ -505,6 +507,14 @@ example : Refutation.Checker.ReductionEvidence.unions
 
 example : Refutation.Checker.ReductionEvidence.unions
     (R := HasRedundancyCriteria.criteria (registry := baseRegistry)) = [.mun] := by decide
+
+example : Refutation.Checker.CertifiedGraphSources registry [registry_exposureGraphSource] :=
+  inferInstance
+
+example : Refutation.Checker.CertifiedGraphSources baseRegistry
+    [baseRegistry_exposureGraphSource] := inferInstance
+
+example : registry_exposureTable = baseRegistry_exposureTable := rfl
 
 end UnionGround
 

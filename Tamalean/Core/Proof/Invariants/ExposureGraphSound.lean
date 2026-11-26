@@ -138,12 +138,13 @@ theorem mem_goalSteps_name {registry : GRuleRegistry Sig} {collapse : Sig.FunSym
 /-- **The exposure analysis as a graph source covers its goal on the goal's names**, over every
 trace.  See the module's introduction for the argument. -/
 theorem graphSource_goalCoversOn (registry : GRuleRegistry Sig) [E : RegistryEvidence registry]
-    (opn : OpenTable Sig) {unions : List Sig.FunSym} (hlaw : ExposureLaw registry.theory opn)
+    (opn : OpenTable Sig) {argw : Sig.FunSym → Bool} {unions : List Sig.FunSym}
+    (hlaw : ExposureLaw registry.theory opn) (hargw : ArgwiseExposure registry.theory argw opn)
     (hunion : UnionExposure registry.theory opn unions) (hconst : ConstsFixed registry.theory)
     (hpayload : registry.freshPayloadCheck = true) (hwf : registry.frFromFresh)
     {collapse : Sig.FunSym → Bool} (hcol : CollapseLaw registry.theory collapse)
     {table : List (ExposureEntry Sig)}
-    (htable : table.all (entryValid registry.theory.argwise opn unions registry.rules) = true)
+    (htable : table.all (entryValid argw opn unions registry.rules) = true)
     (NR : GDetailedTrace Sig → Prop) :
     (graphSource registry collapse table).GoalCoversOn registry NR := by
   intro dt hv _ π hπ ctx u cs hcs tv iv henv hgoal
@@ -210,10 +211,11 @@ theorem graphSource_goalCoversOn (registry : GRuleRegistry Sig) [E : RegistryEvi
     rw [hT₀, evalT_KU, hv₀]
   obtain ⟨sAfter, hpre, hmem⟩ := avail_after htr hi₀ hconcl
   -- the backward analysis: a terminal site's step before the step at the goal
-  have hfocus : Focused opn (cleanPositions registry.theory.argwise opn unions Rs registry.rules)
+  have hfocus : Focused opn (cleanPositions argw opn unions Rs registry.rules)
       n (GFact.KU (.fresh n)) := ⟨.fresh n, by simp [focusTerms], exposes_fresh_self opn n⟩
   obtain ⟨pt, hpt, hptlt, hterm, hstrict⟩ :=
-    exposure_origin registry opn hlaw hunion hconst _ Rs hcheck n htr (i₀ + 1) hpre hmem hfocus
+    exposure_origin registry opn hlaw hargw hunion hconst _ Rs hcheck n htr (i₀ + 1) hpre hmem
+      hfocus
   have hthy := registry.step_theory htr hpt
   have hsidept : (dt[pt]'hpt).sideConditionsHold := by
     obtain ⟨_, hsteps⟩ := htr
@@ -386,15 +388,16 @@ theorem graphSource_goalCoversOn (registry : GRuleRegistry Sig) [E : RegistryEvi
 /-- **The certificate of the exposure analysis as a graph source**, over every trace
 (`GraphSource.ExtendsOn`), from its covering on the goal's names. -/
 theorem graphSource_extendsOn (registry : GRuleRegistry Sig) [RegistryEvidence registry]
-    (opn : OpenTable Sig) {unions : List Sig.FunSym} (hlaw : ExposureLaw registry.theory opn)
+    (opn : OpenTable Sig) {argw : Sig.FunSym → Bool} {unions : List Sig.FunSym}
+    (hlaw : ExposureLaw registry.theory opn) (hargw : ArgwiseExposure registry.theory argw opn)
     (hunion : UnionExposure registry.theory opn unions) (hconst : ConstsFixed registry.theory)
     (hpayload : registry.freshPayloadCheck = true) (hwf : registry.frFromFresh)
     {collapse : Sig.FunSym → Bool} (hcol : CollapseLaw registry.theory collapse)
     {table : List (ExposureEntry Sig)}
-    (htable : table.all (entryValid registry.theory.argwise opn unions registry.rules) = true)
+    (htable : table.all (entryValid argw opn unions registry.rules) = true)
     (NR : GDetailedTrace Sig → Prop) :
     (graphSource registry collapse table).ExtendsOn registry NR :=
   GraphSource.extendsOn_of_goalCoversOn
-    (graphSource_goalCoversOn registry opn hlaw hunion hconst hpayload hwf hcol htable NR)
+    (graphSource_goalCoversOn registry opn hlaw hargw hunion hconst hpayload hwf hcol htable NR)
 
 end Tamalean.Core.Exposure
