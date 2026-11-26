@@ -108,10 +108,11 @@ example : ReductionEvidence.transparent (R := criteria) = [(.pair, 2)] ∧
     ReductionEvidence.freshNames (R := criteria) = true := by decide
 
 /-- The forbidden patterns: normal construction's, normal deduction's, pairing's, the commutative
-criterion's, and fresh names' last. -/
+criterion's, fresh names', and the impossible-chain closer last, with the Diffie–Hellman table
+the frontend gives the model (`ImpossibleChain`). -/
 example : criteria.patterns.map (·.name) =
     ["kuOffLayer", "kdUnadmittedRule", "kdUnadmittedPremise", "kdTwice", "kuCancels",
-      "illegalCoerce", "kdSecondArgument", "kdFresh"] := by decide +kernel
+      "illegalCoerce", "kdSecondArgument", "kdFresh", "impossibleChain"] := by decide +kernel
 
 def nf (t : Term) : Term := registry.theory.normTerm t
 private def c : Term := .const "c"
@@ -212,10 +213,10 @@ abbrev D : CriteriaData S := criteria.checkerData
 def recvConst : Ctx S :=
   stepRecord (AttackerRules.irecv S) (fun _ => .const "c") ⟨0⟩
 
-/-- **A step that concludes `KD` of a public name** is forbidden: `kdFresh`, the last pattern,
+/-- **A step that concludes `KD` of a public name** is forbidden: `kdFresh`, the eighth pattern,
 reads the conclusion `KD('c')`, and no other closer closes the context. -/
 example : D.patterns.map (· recvConst) =
-    [false, false, false, false, false, false, false, true] := by decide +kernel
+    [false, false, false, false, false, false, false, true, false] := by decide +kernel
 example : checkCloserR registry { D with patterns := [] } recvConst = false := by decide +kernel
 
 /-- No valid non-redundant trace realizes it. -/

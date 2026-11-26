@@ -119,7 +119,7 @@ pattern `kdFresh` (with those of the theory's criteria, which a model without th
 meets). -/
 example : registry.theory.constructorStructural = true ∧
     criteria.patterns.map (·.name) = ["kuOffLayer", "kdUnadmittedRule", "kdUnadmittedPremise",
-      "kdTwice", "kuCancels", "illegalCoerce", "kdSecondArgument", "kdFresh"] := by
+      "kdTwice", "kuCancels", "illegalCoerce", "kdSecondArgument", "kdFresh", "impossibleChain"] := by
   decide
 
 /-- `sdec(senc('c', ?0), ?0)`, whose normal form is `'c'` whatever `?0` is. -/

@@ -38,11 +38,14 @@ open Tamalean.Examples.Minimal.MinimalPSK
 without symbols: MinimalPSK's registry is the default attacker followed by its rules, it has
 `coerce` and fresh names from `fr` alone, its carrier keeps argument-wise roots, its rules that
 read `KD` are `coerce`, the equality check and destructions whose walks are closed, and its
-carrier records no commutative symbol. -/
+carrier records no commutative symbol; with the table of heads that opens every position, since
+every deconstruction rule concludes an open subterm (`chainSubtermsB`), as the frontend gives it. -/
 def order : DeductionOrder.Requirements registry [registryPairingHead] :=
-  .ofEmpty _ ⟨axioms, [registerPsk, revealPsk, initA, initB, i1Send, r1Receive, b2Send, a2Receive],
-      [], ⟨rfl, by decide +kernel⟩⟩
-    (by decide +kernel) registryDeconstructionFirst.roots (by decide +kernel) (by decide +kernel)
+  (DeductionOrder.Requirements.ofEmpty _
+      ⟨axioms, [registerPsk, revealPsk, initA, initB, i1Send, r1Receive, b2Send, a2Receive],
+        [], ⟨rfl, by decide +kernel⟩⟩
+      (by decide +kernel) registryDeconstructionFirst.roots (by decide +kernel)
+      (by decide +kernel)).withChains (.ofSubterms (by decide +kernel))
 
 /-- The criteria with normal deduction for MinimalPSK. -/
 def builtin : RedundancyCriteria registry :=
@@ -74,8 +77,9 @@ open Tamalean.Test.Redundancy.GroundCriteria.GroundSend
 (`verify(sign(m, k), m, pk(k)) = true`) in the layer of its destructors: the layer keeps argument-wise
 roots, which deconstruction before construction already takes of the model. -/
 def order : DeductionOrder.Requirements registry [registryPairingHead] :=
-  .ofEmpty _ ⟨axioms, [Publish], [], ⟨rfl, by decide +kernel⟩⟩
-    (by decide +kernel) registryDeconstructionFirst.roots (by decide +kernel) (by decide +kernel)
+  (DeductionOrder.Requirements.ofEmpty _ ⟨axioms, [Publish], [], ⟨rfl, by decide +kernel⟩⟩
+      (by decide +kernel) registryDeconstructionFirst.roots (by decide +kernel)
+      (by decide +kernel)).withChains (.ofSubterms (by decide +kernel))
 
 /-- The criteria with normal deduction for `GroundSend`. -/
 def builtin : RedundancyCriteria registry :=

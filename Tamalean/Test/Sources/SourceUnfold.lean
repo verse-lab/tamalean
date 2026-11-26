@@ -121,11 +121,11 @@ private def tableAll : List (Unfolded protocolSig) := unfoldTable registry {}
 `fresh`. -/
 
 /--
-info: KU(senc(?0, ?1)): 3 cases, 12 closed at once, 0 dropped by the search, plan of 31 nodes
+info: KU(senc(?0, ?1)): 3 cases, 5 closed at once, 0 dropped by the search, plan of 21 nodes
   KU(senc(pair($1, ~?7), ~?1)) by coerce | I_1_send sends Out(senc(pair($1, ~?7), ~?1)) | premises from Init_A, Register_psk | open KU: —
   KU(senc(pair($2, h(?7)), ~?1)) by coerce | B_2_send sends Out(senc(pair($2, h(?7)), ~?1)) | premises from R_1_receive, Init_B, Register_psk | open KU: senc(pair($1, ?7), ~?1)
   KU(senc(?0, ?1)) by ku_senc | open KU: — | KU that is no goal: ?1, ?0
-KU(h(?0)): 2 cases, 12 closed at once, 0 dropped by the search, plan of 30 nodes
+KU(h(?0)): 2 cases, 5 closed at once, 0 dropped by the search, plan of 19 nodes
   KU(h(?0)) by coerce | B_2_send sends Out(senc(pair($2, h(?0)), ~?5)) | premises from R_1_receive, Init_B, Register_psk | chain kd_sdec, kd_snd | open KU: senc(pair($1, ?0), ~?5), ~?5
   KU(h(?0)) by ku_h | open KU: — | KU that is no goal: ?0
 KU(~?0): 3 cases, 17 closed at once, 0 dropped by the search, plan of 36 nodes
@@ -141,7 +141,7 @@ closed: each is closed by that test's reflected closer, which the kernel evaluat
 the entry's plan, and none is an obligation in Lean's context. -/
 
 /--
-info: [("syntactic", 32), ("forbidden pattern 7", 6), ("sortedClash", 2), ("sortConflict", 1)]
+info: [("forbidden pattern 8", 4), ("forbidden pattern 7", 4), ("sortedClash", 2), ("syntactic", 16), ("sortConflict", 1)]
 -/
 #guard_msgs in
 #eval IO.println (repr (closedLeaves table))
@@ -171,12 +171,12 @@ KU(~?0): 3 cases, 17 closed at once, 0 dropped by the search, plan of 38 nodes
 /-! **Without the premises solved**, `Reveal_psk`'s case waits at its output. -/
 
 /--
-info: KU(senc(?0, ?1)): 4 cases, 8 closed at once, 0 dropped by the search, plan of 21 nodes
+info: KU(senc(?0, ?1)): 4 cases, 4 closed at once, 0 dropped by the search, plan of 15 nodes
   KU(senc(?0, ?1)) by coerce | Reveal_psk sends Out(?2) | open KU: — | open premises: Psk(?3, ?4, ?2) | chain left: (#1, 0) ~~> (#0, 0) waits at ?2
   KU(senc(pair($1, ~?7), ?1)) by coerce | I_1_send sends Out(senc(pair($1, ~?7), ?1)) | open KU: — | open premises: Setup_I(?3, ~?4, ?5, ?1)
   KU(senc(pair($2, h(?7)), ?1)) by coerce | B_2_send sends Out(senc(pair($2, h(?7)), ?1)) | open KU: — | open premises: St_R_1(?3, ~?4, ?5, ?1, ?7)
   KU(senc(?0, ?1)) by ku_senc | open KU: — | KU that is no goal: ?1, ?0
-KU(h(?0)): 3 cases, 8 closed at once, 0 dropped by the search, plan of 20 nodes
+KU(h(?0)): 3 cases, 4 closed at once, 0 dropped by the search, plan of 14 nodes
   KU(h(?0)) by coerce | Reveal_psk sends Out(?1) | open KU: — | open premises: Psk(?2, ?3, ?1) | chain left: (#1, 0) ~~> (#0, 0) waits at ?1
   KU(h(?0)) by coerce | B_2_send sends Out(senc(pair($2, h(?0)), ?5)) | chain kd_sdec, kd_snd | open KU: — | KU that is no goal: ?5 | open premises: St_R_1(?2, ~?3, ?4, ?5, ?0)
   KU(h(?0)) by ku_h | open KU: — | KU that is no goal: ?0
@@ -208,7 +208,7 @@ abbrev D : CriteriaData protocolSig :=
 /-! **With the criteria**: Tamarin's `KU(~t)` has the cases `Setup` and `fresh`. -/
 
 /--
-info: KU(senc(?0, ?1)): 2 cases, 7 closed at once, 0 dropped by the search, plan of 16 nodes
+info: KU(senc(?0, ?1)): 2 cases, 4 closed at once, 0 dropped by the search, plan of 12 nodes
   KU(senc(?0, ~?1)) by coerce | Wrap sends Out(senc(?0, ~?1)) | premises from Setup | open KU: — | KU that is no goal: ?0
   KU(senc(?0, ?1)) by ku_senc | open KU: — | KU that is no goal: ?1, ?0
 KU(~?0): 2 cases, 8 closed at once, 0 dropped by the search, plan of 17 nodes

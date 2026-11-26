@@ -45,7 +45,7 @@ open Tamalean.Core Tamalean.Core.Refutation.Checker Tamalean.Examples.DH Tamalea
 /-- **`lemma types [sources]` of `dh.spthy`**, over the model's non-redundant traces, modulo all
 of its equations: exactly `Properties.types`.  Proved by Tamarin's induction (`certify
 by_induction`) with the model's raw table and premise table, which the frontend registers: a plan
-of 75 nodes, the plan the same tactic finds over the model without the verify equation
+of 55 nodes, the plan the same tactic finds over the model without the verify equation
 (`PossibilityLaw.types_nonRedundant`). -/
 theorem types_proved : Properties.types := by
   certify by_induction

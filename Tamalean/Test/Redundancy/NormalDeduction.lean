@@ -297,7 +297,7 @@ def g : S.GTermPattern := .const "g"
 second argument's and fresh names'. -/
 example : criteria.patterns.map (·.name) =
     ["kuOffLayer", "kdUnadmittedRule", "kdUnadmittedPremise", "kdTwice", "kuCancels",
-      "illegalCoerce", "kdSecondArgument", "kdFresh"] := rfl
+      "illegalCoerce", "kdSecondArgument", "kdFresh", "impossibleChain"] := rfl
 
 /-- The patterns that close a context, by name. -/
 private def closing (ctx : Ctx S) : List String :=
@@ -852,12 +852,12 @@ fresh names on top. -/
 example : (HasRedundancyCriteria.criteria (registry := DHExponent.registry)).patterns.map
       (·.name) =
     ["kuOffLayer", "kdUnadmittedRule", "kdUnadmittedPremise", "kdTwice", "kuCancels",
-      "illegalCoerce", "kdSecondArgument", "kdFresh"] := rfl
+      "illegalCoerce", "kdSecondArgument", "kdFresh", "impossibleChain"] := rfl
 
 open Tamalean.Examples.DH in
 example : (HasRedundancyCriteria.criteria (registry := DH.registry)).patterns.map (·.name) =
     ["kuOffLayer", "kdUnadmittedRule", "kdUnadmittedPremise", "kdTwice", "kuCancels",
-      "illegalCoerce", "kdSecondArgument", "kdFresh"] := rfl
+      "illegalCoerce", "kdSecondArgument", "kdFresh", "impossibleChain"] := rfl
 
 end Models
 

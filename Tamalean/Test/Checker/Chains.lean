@@ -739,10 +739,10 @@ example : ∀ ctx ∈ [constStep, constStepDefined],
 
 /-- So does the plan checker, on the plan that takes the step and stops there: the case in which
 the chain ends is an obligation, and the case of `kd_sdec` is closed by the pattern (the
-fresh-names criterion's, the last of the model's). -/
+fresh-names criterion's, the eighth of the model's; the impossible-chain closer comes last). -/
 example : criteria.patterns.map (·.name) = ["kuOffLayer", "kdUnadmittedRule",
     "kdUnadmittedPremise", "kdTwice", "kuCancels", "illegalCoerce", "kdSecondArgument",
-    "kdFresh"] := rfl
+    "kdFresh", "impossibleChain"] := rfl
 
 example : (checkLeafPlan registry D (chainOf (sencP cP (mv 0)) (mv 1) 0 1)
     (.reduce (.chainStep ⟨0⟩ 0 ⟨1⟩ 0)

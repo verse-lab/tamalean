@@ -97,15 +97,15 @@ example : checkReductionR registry D coercePair (.kuImplicit (pairP (mv 0) (mv 1
 /-! ## The forbidden patterns -/
 
 /-- The criteria's patterns: those of normal construction and normal deduction, which this model
-without theory symbols never meets, pairing's and fresh names'. -/
+without theory symbols never meets, pairing's and fresh names', and the impossible-chain closer. -/
 example : criteria.patterns.map (·.name) = ["kuOffLayer", "kdUnadmittedRule",
     "kdUnadmittedPremise", "kdTwice", "kuCancels", "illegalCoerce", "kdSecondArgument",
-    "kdFresh"] := by decide +kernel
+    "kdFresh", "impossibleChain"] := by decide +kernel
 
 /-- **A `coerce` of a pair** is forbidden (pairing, Tamarin's N2): the pattern reads the node's
 rule and its premise `KD(<?0, ?1>)`. -/
 example : D.patterns.map (· coercePair) =
-    [false, false, false, false, false, true, false, false] := by decide +kernel
+    [false, false, false, false, false, true, false, false, false] := by decide +kernel
 example : checkCloserR registry { D with patterns := [] } coercePair = false := by decide +kernel
 
 /-- **A step that concludes `KD` of a public constant** is forbidden (fresh names, Tamarin's
@@ -113,11 +113,11 @@ forbidden `KD`): the pattern reads the step's conclusion `KD('c')`. -/
 private def recvConst : Ctx S := recvAt (.const "c") ⟨0⟩
 
 example : D.patterns.map (· recvConst) =
-    [false, false, false, false, false, false, false, true] := by decide +kernel
+    [false, false, false, false, false, false, false, true, false] := by decide +kernel
 example : checkCloserR registry { D with patterns := [] } recvConst = false := by decide +kernel
 
 /-- A step that receives a message variable concludes nothing forbidden. -/
-example : D.patterns.map (· (recvAt (mv 0) ⟨0⟩)) = List.replicate 8 false := by decide +kernel
+example : D.patterns.map (· (recvAt (mv 0) ⟨0⟩)) = List.replicate 9 false := by decide +kernel
 
 /-! ## Soundness, through the expansion -/
 

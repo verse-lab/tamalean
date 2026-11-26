@@ -853,10 +853,11 @@ What each model still needs, besides goals in normal form (above):
   `types` is proved by `certify by_induction` over the traces the criteria
   keep, with the raw table and the premise table, and that is its statement
   (`Properties.types`, restated by hand there, Tamarin's reading of a lemma
-  about `KU`): over the model itself (`Types.lean`, a plan of 75 nodes) and
-  over the model without the verify equation (`PossibilityLaw.lean`, 75
-  nodes; 78 without the premise table, 290 with the rules alone); each proof
-  seeds its model's refined table;
+  about `KU`): over the model itself (`Types.lean`, a plan of 55 nodes) and
+  over the model without the verify equation (`PossibilityLaw.lean`, 55
+  nodes, where two chains from an exponentiation close at once by the
+  impossible-chain closer; before it, 75, and 78 without the premise table, 290
+  with the rules alone); each proof seeds its model's refined table;
 - [ ] **xor, LAK06** (`Examples/Xor`: the `ExposureLaw` table, `Secrecy.lean`,
   `Lemmas.lean`; `Test/Reuse/LemmasXor.lean`, `Test/Attacker/XorGap.lean`,
   `Test/Search/DeadEndsXor.lean`): for its criteria the frontend registers
@@ -1618,17 +1619,29 @@ What does not exist:
 - of Tamarin's normal-form conditions on chains, the clause of `forbiddenEdge` for two
   exponentiations is a forbidden pattern of the models with normal deduction (`kdTwice`, §8),
   and so is its clause for xor's rules under xor; the `illegalCoerce` end case is one of every
-  model. Its clause for the computed rules of a chain from a union is not there. Its test of the root symbols a chain's
-  end can have (`hasImpossibleChain`) is proved under Diffie–Hellman but read by no closer:
-  on a trace with normal deduction a chain from `KD(o)` ends at a term at an accessible
-  position of `o`, or at an exponentiation of the base of one (`DHGroup.chainEnd_of_deconPath`,
-  for a registry whose destructions pass `DHGroup.chainReadersB`), and the Boolean
-  `chainMayReach` (Tamarin's `possibleRootSyms`, decided by heads and positions) is sound by
-  it (`DHGroup.chainMayReach_sound`). A chain that ends after one exponentiation leaves a leaf
-  that equates `('g'^~x)^?k` with a term of another root. No closer closes it; the search
-  decides it by the variants of the tower (§1.2): against `h(…)` by the split of the
-  equation, and against a fresh or a public name, which the equation defines, by the split
-  that replaces the definition (`defVariants`), or the sort condition where a source case
+  model. Its clause for the computed rules of a chain from a union is not there. Its test of
+  the root symbols a chain's end can have (`hasImpossibleChain`) is the forbidden pattern
+  `impossibleChain` of the built-in criteria, the last of their patterns
+  (`ChainHeads.pattern`), where the model's requirements have a table of heads with its chain
+  law (`DeductionOrder.Requirements.chains`): a leaf with a chain whose end, after the
+  context's definitions, is an application of an argument-wise symbol `g` that no chain from
+  its start reaches (`chainMayReach`, Tamarin's `possibleRootSyms`, decided by heads and
+  positions) is closed. The frontend gives the table that opens every position to a model whose
+  deconstruction rules each conclude an open subterm of what they read (`chainSubtermsB`: the
+  free carrier, with destructor and ground layers), sound on every trace
+  (`chainLaw_of_subterms`), and the table that closes the exponent to a model over
+  Diffie–Hellman whose destructions pass `DHGroup.chainReadersB`, sound on the traces that meet
+  normal deduction (`DHGroup.DeductionRequirements.chainLaw`): there a chain from `KD(o)` ends
+  at a term at an accessible position of `o`, or at an exponentiation of the base of one
+  (`DHGroup.chainEnd_of_deconPath`). A model over xor or multiset union gets no table, and the
+  closer declines there. Two differences from Tamarin's test: a chain from a term without fresh
+  names, for which Tamarin's set of roots is empty, is closed by `kdFresh` instead, which reads
+  the conclusion at the chain's start; and the closer reads an end whose root is a function
+  symbol only, where Tamarin compares the sort of a name at the end too (a chain from `'g'^~x`
+  to `KD(~x)`). So a chain from `'g'^~x` to `h(…)` is closed before its first step, and one that
+  ends after one exponentiation at a fresh or a public name still leaves a leaf that equates
+  `('g'^~x)^?k` with the name. The search decides it by the variants of the tower (§1.2): by the
+  split that replaces the definition (`defVariants`), or the sort condition where a source case
   put the tower in a rule's fresh parameter (`sortVariants`). The secrecy of `~x` after
   `Out('g'^~x)` is proved so (`Tamalean/Test/Spthy/DHExponent.lean`);
 - no reflected closer for the case of the rule `pub` in a plan that traces the attacker's
@@ -4937,9 +4950,9 @@ Tamarin conjoins it to the counterexample. Also:
   every instance, defers a split that branches and takes those moves after the
   other `KU` origins (`chaseMoves`). A `ranked_by` clause replaces it, and a model's
   `DefaultHeuristic` ranks the moves it ranks alike. NSLPK3's `types`, restated over
-  its non-redundant traces, is proved so, by plans of 42 and 45 nodes; in the
+  its non-redundant traces, is proved so, by plans of 34 and 37 nodes; in the
   search's own order it gives no verdict within 10 minutes. `dh.spthy`'s `types`,
-  restated so too (`Properties.types`), is proved by a plan of 75 nodes
+  restated so too (`Properties.types`), is proved by a plan of 55 nodes
   (`Examples/DH/Types.lean`). The step tactics after `refute_enter by_induction`
   do not mark the hypotheses;
 - the `.spthy` reader reads `[use_induction]` and `[sources]` and drops them: a

@@ -1,0 +1,18 @@
+/*
+  A test model for the impossible-chain closer (Tamalean/Test/Checker/ImpossibleChain.lean).
+  The attacker learns `g(~a)` and nothing else of `~a`.  A branch in which it deconstructs
+  `h(~a)` out of an output has a chain from `KD(g(~a))` to `KD(h(~a))`, which no deconstruction
+  can take: Tamarin closes it as an impossible chain.  Tamarin 1.12.0 verifies `no_h`.
+*/
+theory ChainFree
+begin
+
+functions: g/1, h/1
+
+rule Send:
+  [ Fr(~a) ] --[ Sent(~a) ]-> [ Out(g(~a)) ]
+
+lemma no_h:
+  "All a #i. Sent(a) @ i ==> not (Ex #j. K(h(a)) @ j)"
+
+end

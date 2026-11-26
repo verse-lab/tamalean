@@ -45,7 +45,14 @@ From the table, three Booleans, each sound under every valuation that gives the 
   position of its start, or at an exponentiation of the base of one
   (`DHGroup.chainEnd_of_deconPath`).
 
-The proofs are in `Core/Proof/Constraints/HeadsSound.lean`.
+And the check of a rule that a chain reads (`openSubB`): the term it concludes is a proper
+sub-pattern of the term it reads as `KD`, reached through argument-wise symbols and open
+positions of the table.  The impossible-chain closer reads it for every deconstruction rule of a
+registry (`chainSubtermsB`, `ImpossibleChain.lean`), and Diffie–Hellman's check of a registry
+for every destruction of the model (`DHGroup.chainReadersB`).
+
+The proofs are in `Core/Proof/Constraints/HeadsSound.lean`, and those about `openSubB` in
+`Core/Proof/Constraints/ImpossibleChainSound.lean`.
 -/
 
 @[expose] public section
@@ -140,8 +147,32 @@ def mayHead (atoms : List TermMetaId) (g : Sig.FunSym) : Sig.GTermPattern → Bo
 /-- **A chain of deconstruction steps from `KD` of an instance of `o` may end at an application
 of `g`**: Tamarin's `possibleRootSyms`.  An application at an open position of the start, which
 under Diffie–Hellman's table holds every exponentiation a chain may conclude
-(`DHGroup.chainMayReach_sound`). -/
+(`DHGroup.chainMayReach_sound`), and over a registry whose deconstructions conclude open
+subterms every term a chain concludes (`chainLaw_of_subterms`). -/
 def chainMayReach (atoms : List TermMetaId) (o : Sig.GTermPattern) (g : Sig.FunSym) : Bool :=
   mayOpen T H atoms g o
+
+/-! ## Rules that conclude an open subterm -/
+
+variable (argwise : Sig.FunSym → Bool)
+
+mutual
+
+/-- `ρ` is a proper sub-pattern of the pattern, reached through argument-wise symbols and open
+positions of the table. -/
+def openSubB (ρ : Sig.GTermPattern) : Sig.GTermPattern → Bool
+  | .metaVar _ => false
+  | .fresh _ | .const _ => false
+  | .func f cs => argwise f && openSubArgsB ρ f cs.length 0 cs
+
+/-- `openSubB` at an open argument of an application of `f` to `n` arguments, the first of the
+list being argument `i`. -/
+def openSubArgsB (ρ : Sig.GTermPattern) (f : Sig.FunSym) (n : Nat) :
+    Nat → List Sig.GTermPattern → Bool
+  | _, [] => false
+  | i, c :: cs =>
+      (H.opn f i n && (decide (c = ρ) || openSubB ρ c)) || openSubArgsB ρ f n (i + 1) cs
+
+end
 
 end Tamalean.Core.Refutation.Checker
