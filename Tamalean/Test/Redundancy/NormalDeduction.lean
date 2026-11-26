@@ -254,7 +254,8 @@ example (dt : GDetailedTrace S) :
         pairingCriterion registry [registryPairingHead] dt ∧ MergedBy GFact.isKU dt ∧
         MergedBy GFact.isKD dt ∧ CommutativeDeconstruction.criterion registry dt ∧
         DeconstructionFirst (transparentTerm registry [registryPairingHead]) dt ∧
-        freshNamesCriterion dt :=
+        freshNamesCriterion dt ∧
+        GroupSplit.criterion (Tamalean.Theories.DHGroup.splitGroups registry theorySymbols) dt :=
   Builtin.nonRedundant_iff
 
 /-- The checker's evidence for them: eager splitting of `pair`, and the merges (and the ordering

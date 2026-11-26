@@ -96,7 +96,8 @@ example (dt : GDetailedTrace S) :
         MergedBy GFact.isKU dt ∧ MergedBy GFact.isKD dt ∧
         CommutativeDeconstruction.criterion registry dt ∧
         DeconstructionFirst (transparentTerm registry [registryPairingHead]) dt ∧
-        freshNamesCriterion dt :=
+        freshNamesCriterion dt ∧
+        GroupSplit.criterion [] dt :=
   Builtin.nonRedundant_iff
 
 /-- …with its pattern after normal construction's, normal deduction's and pairing's, and before

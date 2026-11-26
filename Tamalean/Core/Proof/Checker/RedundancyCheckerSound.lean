@@ -11,6 +11,8 @@ import Tamalean.Core.Proof.Constraints.OpenEqualitySound
 import Tamalean.Core.Normalized.NodeNormalSound
 import Tamalean.Core.Proof.Invariants.KnowledgeInvariantSound
 public import Mathlib.Data.List.GetD
+public import Tamalean.Core.NonRedundant.GroupSplit
+import Tamalean.Core.Proof.Constraints.GroupSplitSound
 
 /-!
 # The plan checker over non-redundant traces: the proofs
@@ -94,6 +96,21 @@ theorem UnionSplit.weaken {registry : GRuleRegistry Sig} {NR NR' : GDetailedTrac
     {u : Sig.FunSym} (h : UnionSplit registry NR u) (hw : ∀ dt, NR' dt → NR dt) :
     UnionSplit registry NR' u :=
   ⟨h.carrier, fun dt hv hn => h.elementsFirst dt hv (hw dt hn)⟩
+
+/-- **What eager splitting of a product or an inverse in the group `G` needs**: the carrier's
+coefficient law for `G`, an inverse, and, on every valid trace meeting `NR`, the atoms of a product
+or an inverse known before it (`GroupSplit.need`, the product split). -/
+structure ProductSplitSound (registry : GRuleRegistry Sig) (NR : GDetailedTrace Sig → Prop)
+    (G : SymbolGroup Sig.toGTermSignature) : Prop where
+  law : G.CoeffLaw registry.theory.normTerm
+  inv : ∃ i, G.inv = some i
+  atomsFirst : ∀ dt, registry.ValidTrace dt → NR dt → KUBefore (GroupSplit.need G) dt
+
+theorem ProductSplitSound.weaken {registry : GRuleRegistry Sig}
+    {NR NR' : GDetailedTrace Sig → Prop} {G : SymbolGroup Sig.toGTermSignature}
+    (h : ProductSplitSound registry NR G) (hw : ∀ dt, NR' dt → NR dt) :
+    ProductSplitSound registry NR' G :=
+  ⟨h.law, h.inv, fun dt hv hn => h.atomsFirst dt hv (hw dt hn)⟩
 
 /-- **What merging two logged `KU` needs**: on every valid trace meeting `NR`, two steps that log
 the same `KU u` are one step.  It holds on the traces where the attacker derives each `KU` fact
@@ -207,6 +224,9 @@ class ReductionEvidence {registry : GRuleRegistry Sig} (R : RedundancyCriteria r
   freshNames : Bool := false
   /-- The union symbols whose logged `KU` the checker splits into the elements'. -/
   unions : List Sig.FunSym := []
+  /-- The groups whose products' and inverses' logged `KU` the checker splits into the `KU` of
+  their atoms. -/
+  splitGroups : List (SymbolGroup Sig.toGTermSignature) := []
   /-- The symbols whose construction nodes the checker marks irreducible. -/
   constructionNormal : List Sig.FunSym := []
   /-- The symbols whose construction nodes the checker marks irreducible up to the arrangement
@@ -230,6 +250,7 @@ class ReductionEvidenceSound {registry : GRuleRegistry Sig} (R : RedundancyCrite
   kdUnique_sound : e.kdUnique = true → KDUnique registry R.NonRedundant
   kdBeforeKu_sound : e.kdBeforeKu = true → KDBeforeKU registry R.NonRedundant e.transparent
   unions_sound : ∀ u ∈ e.unions, UnionSplit registry R.NonRedundant u
+  splitGroups_sound : ∀ G ∈ e.splitGroups, ProductSplitSound registry R.NonRedundant G
   constructionNormal_sound : ∀ g ∈ e.constructionNormal,
       ConstructionIrreducible registry R.NonRedundant g
   constructionNormalAC_sound : ∀ g ∈ e.constructionNormalAC,
@@ -243,7 +264,8 @@ instance (priority := low) ReductionEvidence.none_sound {registry : GRuleRegistr
     (R : RedundancyCriteria registry) :
     @ReductionEvidenceSound Sig registry R (ReductionEvidence.none R) :=
   ⟨fun _ hp => (nomatch hp), fun h => (nomatch h), fun h => (nomatch h), fun h => (nomatch h),
-    fun _ hu => (nomatch hu), fun _ hg => (nomatch hg), fun _ hg => (nomatch hg)⟩
+    fun _ hu => (nomatch hu), fun _ hg => (nomatch hg), fun _ hg => (nomatch hg),
+    fun _ hg => (nomatch hg)⟩
 
 /-- The evidence of criteria is evidence of the criteria that extend them. -/
 instance ReductionEvidence.extend {registry : GRuleRegistry Sig} {R : RedundancyCriteria registry}
@@ -255,6 +277,7 @@ instance ReductionEvidence.extend {registry : GRuleRegistry Sig} {R : Redundancy
   kdBeforeKu := e.kdBeforeKu
   freshNames := e.freshNames
   unions := e.unions
+  splitGroups := e.splitGroups
   constructionNormal := e.constructionNormal
   constructionNormalAC := e.constructionNormalAC
 
@@ -267,6 +290,7 @@ instance ReductionEvidence.extend_sound {registry : GRuleRegistry Sig}
     fun hk => (h.kdUnique_sound hk).weaken fun _ h => h.1,
     fun hk => (h.kdBeforeKu_sound hk).weaken fun _ h => h.1,
     fun u hu => (h.unions_sound u hu).weaken fun _ h => h.1,
+    fun G hG => (h.splitGroups_sound G hG).weaken fun _ h => h.1,
     fun g hg => (h.constructionNormal_sound g hg).weaken fun _ h => h.1,
     fun g hg => (h.constructionNormalAC_sound g hg).weaken fun _ h => h.1⟩
 
@@ -285,6 +309,7 @@ def _root_.Tamalean.Core.RedundancyCriteria.checkerData {registry : GRuleRegistr
   kdBeforeKu := e.kdBeforeKu
   freshNames := e.freshNames
   unions := e.unions
+  splitGroups := e.splitGroups
   constructionNormal := e.constructionNormal
   constructionNormalAC := e.constructionNormalAC
 
@@ -698,6 +723,81 @@ theorem checkKuUnionReduction_sound (registry : GRuleRegistry Sig) (unions : Lis
     ∃ c ∈ cases, CtxRealized registry dt c.2 :=
   let ⟨_, _, _, hπ, henv⟩ := hreal
   realized_of_caseExtends hπ (kuUnion_extends registry unions hev hv hn hnext hred henv)
+
+/-! ## Eager splitting of a product or an inverse -/
+
+/-- **Eager splitting of a product or an inverse, extending the valuation**, on the traces the
+evidence covers: the case of a context that holds on a valid trace meeting `NR` holds with the
+logged `KU` of the atoms of the product that survive in every instance (`splitPatternAtoms`) at the
+new slots, when every group of `groups` splits on those traces (`ProductSplitSound`). -/
+theorem kuGroup_extends (registry : GRuleRegistry Sig)
+    (groups : List (SymbolGroup Sig.toGTermSignature))
+    {NR : GDetailedTrace Sig → Prop} (hev : ∀ G ∈ groups, ProductSplitSound registry NR G)
+    {dt : GDetailedTrace Sig} (hv : registry.ValidTrace dt) (hn : NR dt)
+    {next : Supply} {ctx : Ctx Sig} {t : Sig.GTermPattern} {j : TimeMetaId}
+    {cases : List (Supply × Ctx Sig)}
+    (hnext : next.Bounds ctx)
+    (hred : checkKuGroupReduction registry groups next ctx t j = some cases)
+    {tv : Sig.TermValuation} {iv : TimeValuation}
+    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) :
+    ∃ c ∈ cases, CaseExtends registry dt π next tv iv c := by
+  unfold checkKuGroupReduction at hred
+  split at hred
+  · cases hred
+  split at hred
+  · cases hred
+  rename_i G hG
+  split at hred
+  case isFalse => cases hred
+  case isTrue hobs =>
+  have hGm := List.mem_of_find?_eq_some hG
+  obtain ⟨hlaw, ⟨i, hi⟩, hsplit⟩ := hev G hGm
+  have hex := Ctx.expand_holds henv
+  simp only [Bool.or_eq_true, List.contains_iff_mem] at hobs
+  have hobs' : ∃ hj : iv j < dt.length,
+      GAction.KU (registry.theory.normTerm (t.eval tv)) ∈ (dt[iv j]'hj).label := by
+    rcases hobs with hobs | hobs
+    · have ho := hex _ hobs
+      simp only [Constraint.observed, Constraint.holds, NNFFormula.evalT, FormulaAtom.evalT,
+        evalT_actKU] at ho
+      exact ho
+    · exact logsKUAfter_sound hex (resolveN_ctxDefs_sound hex _) hobs
+  have hslot : ∃ x ∈ ctx, j ∈ x.timeMetas := by
+    rcases hobs with hobs | hobs
+    · exact Ctx.slot_of_mem_expand hobs (mem_timeMetas_observed _ j)
+    · obtain ⟨x, hx, hjx⟩ := logsKUAfter_slot hobs
+      exact Ctx.slot_of_mem_expand hx hjx
+  obtain ⟨hj, hlab⟩ := hobs'
+  have hfirst := KUBefore.iff_index.mp (hsplit dt hv hn) (iv j) hj
+  obtain ⟨x, hx, hjx⟩ := hslot
+  generalize hA : splitPatternAtoms registry G ctx t = atoms at hred
+  cases atoms with
+  | nil => cases hred
+  | cons a as =>
+  simp only [Option.some.injEq] at hred
+  subst hred
+  refine ⟨_, List.mem_singleton_self _, kuImplicitAdded_extends hnext henv hx hjx _ fun m hm =>
+    ?_⟩
+  have hmem : (a :: as)[m] ∈ splitPatternAtoms registry G ctx t := by
+    rw [hA]; exact List.getElem_mem hm
+  obtain ⟨k, hk, hkj, hl⟩ := hfirst _ ⟨_, hlab, splitPatternAtoms_sound registry henv hlaw hi
+    hmem⟩
+  exact ⟨k, hk, hkj, hl⟩
+
+/-- **Eager splitting of a product or an inverse is sound on the traces the evidence covers**: a
+realized context has a realized case (`kuGroup_extends`). -/
+theorem checkKuGroupReduction_sound (registry : GRuleRegistry Sig)
+    (groups : List (SymbolGroup Sig.toGTermSignature))
+    {NR : GDetailedTrace Sig → Prop} (hev : ∀ G ∈ groups, ProductSplitSound registry NR G)
+    {dt : GDetailedTrace Sig} (hv : registry.ValidTrace dt) (hn : NR dt)
+    {next : Supply} (ctx : Ctx Sig) (t : Sig.GTermPattern) (j : TimeMetaId)
+    (cases : List (Supply × Ctx Sig))
+    (hnext : next.Bounds ctx)
+    (hred : checkKuGroupReduction registry groups next ctx t j = some cases)
+    (hreal : CtxRealized registry dt ctx) :
+    ∃ c ∈ cases, CtxRealized registry dt c.2 :=
+  let ⟨_, _, _, hπ, henv⟩ := hreal
+  realized_of_caseExtends hπ (kuGroup_extends registry groups hev hv hn hnext hred henv)
 
 /-! ## The merges of repeated knowledge -/
 
@@ -1199,11 +1299,19 @@ theorem checkReductionFromR_caseExtends_of_needs {dt : GDetailedTrace Sig}
           exact kuImplicit_extends registry (ReductionEvidence.transparent (R := R))
             ReductionEvidenceSound.transparent_sound hv hn hnext (hki.trans hred') henv
       | none =>
-          have hred' : checkKuUnionReduction registry (ReductionEvidence.unions (R := R)) next ctx
-              t j = some cases := by
-            simpa [checkReductionFromR, RedundancyCriteria.checkerData, hki] using hred
-          exact kuUnion_extends registry (ReductionEvidence.unions (R := R))
-            ReductionEvidenceSound.unions_sound hv hn hnext hred' henv
+          cases hku : checkKuUnionReduction registry (ReductionEvidence.unions (R := R)) next ctx
+              t j with
+          | some cs =>
+              have hred' : (some cs : Option (List (Supply × Ctx Sig))) = some cases := by
+                simpa [checkReductionFromR, RedundancyCriteria.checkerData, hki, hku] using hred
+              exact kuUnion_extends registry (ReductionEvidence.unions (R := R))
+                ReductionEvidenceSound.unions_sound hv hn hnext (hku.trans hred') henv
+          | none =>
+              have hred' : checkKuGroupReduction registry (ReductionEvidence.splitGroups (R := R))
+                  next ctx t j = some cases := by
+                simpa [checkReductionFromR, RedundancyCriteria.checkerData, hki, hku] using hred
+              exact kuGroup_extends registry (ReductionEvidence.splitGroups (R := R))
+                ReductionEvidenceSound.splitGroups_sound hv hn hnext hred' henv
   | kuUnique t i j =>
       exact kuUnique_extends registry ReductionEvidenceSound.kuUnique_sound hv hn hnext hred henv
   | kdUnique t i j =>

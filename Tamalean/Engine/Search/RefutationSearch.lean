@@ -716,8 +716,28 @@ def unionApp (D : CriteriaData Sig) : Sig.GTermPattern → Bool
   | .func f as => D.unions.contains f && as.length == 2
   | _ => false
 
+/-- **The product split the criteria take at `p`**, read off the context `ctx`: the atoms of `p`
+that survive in every instance, where `p` is a product or an inverse in a group the data names
+(`CriteriaData.splitGroups`) and the carrier records groups (`splitPatternAtoms`, the checker's
+reading); none otherwise, and then the `KU` of `p` is left to the rules. -/
+def groupSplitAtoms (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig)
+    (p : Sig.GTermPattern) : List Sig.GTermPattern :=
+  if registry.theory.groups.isEmpty then [] else
+  match D.splitGroups.find? (groupHeadedP · p) with
+  | some G => splitPatternAtoms registry G ctx p
+  | none => []
+
+/-- The split of a product or an inverse has atoms at `p`, read after the context's
+definitions. -/
+def groupSplits (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig)
+    (p : Sig.GTermPattern) : Bool :=
+  if D.splitGroups.isEmpty then false else
+  let defs := ctxDefs registry.theory ctx
+  !(groupSplitAtoms registry D ctx (resolveN defs (defs.length + 1) p)).isEmpty
+
 /-- The criteria split the logged `KU p`: `p` is a transparent application (`transparentApp`) or
-a union (`unionApp`) after the context's definitions.  They keep the head of an application, so
+a union (`unionApp`) after the context's definitions, or a product or an inverse whose split has
+atoms (`groupSplitAtoms`).  They keep the head of an application, so
 they are read only for a metavariable, and only for one that an equation of the context
 mentions: no other has a definition. -/
 def splitsKU (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig)
@@ -729,8 +749,8 @@ def splitsKU (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Si
         ((eqTermList ctx).any fun (a, b) => a.metas.contains m || b.metas.contains m) &&
         let defs := ctxDefs registry.theory ctx
         let r := resolveN defs (defs.length + 1) p
-        transparentApp registry D r || unionApp D r
-  | p => transparentApp registry D p || unionApp D p
+        transparentApp registry D r || unionApp D r || groupSplits registry D ctx r
+  | p => transparentApp registry D p || unionApp D p || groupSplits registry D ctx p
 
 /-- The logged `KU t` at `#j` is split: the `KU` of each of its arguments is logged, under a
 pattern that resolves to what the argument resolves to, at a slot the context orders before
@@ -867,6 +887,21 @@ def eagerSplitMoves (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx :
       else none
     else none
 
+/-- **The eager splits of products and inverses**: `kuImplicit` on every logged `KU` of a product
+or an inverse, read after the context's definitions, whose split has atoms (`groupSplitAtoms`)
+of which one has no `KU` logged before it, and that is not merged into an older one.  Tamarin's
+`insertAction` at a product and at an inverse. -/
+def eagerGroupSplitMoves (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig)
+    (v : Resolved Sig := .of registry ctx) : List (Reduction Sig) :=
+  let ctx := readCtx ctx
+  if D.splitGroups.isEmpty || registry.theory.groups.isEmpty then [] else
+  v.logged.filterMap fun (r, t, j) =>
+    let atoms := groupSplitAtoms registry D ctx r
+    if !atoms.isEmpty && !atoms.all (fun a => kuLoggedBefore ctx v.logged (v.res a) j) &&
+        !kuMergedAway registry D ctx t j then
+      some (.kuImplicit r j)
+    else none
+
 /-- **The `KD` the ordering moves read**, each with what it resolves to under `v` read in normal
 form (`Resolved.norm`), its pattern, its slot, and whether it is in a state (a premise of a node)
 or a conclusion of a node, whatever its rule, in the context's order. -/
@@ -969,7 +1004,7 @@ def eagerMoves (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx 
   then [] else
   let v := Resolved.of registry ctx
   mergeMoves registry D whole v ++ kdBeforeKuMoves registry D whole v ++
-    eagerSplitMoves registry D ctx v
+    eagerSplitMoves registry D ctx v ++ eagerGroupSplitMoves registry D ctx v
 
 /-! ## The data a move supplies
 
@@ -2287,7 +2322,9 @@ the carrier records whose metavariables are all fresh names, `~a·~b·~c⁻¹` o
 `~a ⊕ <~b, ~c> ⊕ <~d, ~e>` sorted fresh: it is a name only where some of them are one, and where
 they are pairwise distinct the closers refute it (`atomDistinctClash`).  Skipped for
 constructor-structural carriers (free, or destructor equations only), where equations decompose
-instead. -/
+instead.  So does a logged `KU` of a product or an inverse over fresh names with two atoms
+counted with opposite signs: the product split reads an atom only where those that may cancel
+it are known apart (`splitPatternAtoms`). -/
 def splitEqMoves (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : List (Reduction Sig) :=
   let ctx := readCtx ctx
   if registry.theory.constructorStructural then [] else
@@ -2313,7 +2350,23 @@ def splitEqMoves (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : List (Reductio
     if !registry.theory.groups.any (groupShaped · p) || !(ms.all (fresh.contains ·))
         || p.freshCeil != 0 then []
     else pairsOf ms
-  (pairs ++ sorted).eraseDups.map fun (a, b) => .splitEq a b
+  -- a logged `KU` of a product or an inverse of fresh names, in a group with an inverse: two of
+  -- its atoms counted with opposite signs, which may cancel, so that the product split can not
+  -- read either (`splitPatternAtoms`); Tamarin's unification identifies them or keeps them apart
+  let products := (observedList ctx).flatMap fun (A, _) => match A with
+    | .KU t =>
+        let p := resolveN defs n t
+        registry.theory.groups.flatMap fun G =>
+          let us := (G.atomsP p).eraseDups
+          let ms := us.filterMap fun u => match u with
+            | .metaVar m => some m
+            | _ => none
+          if G.inv.isNone || !groupHeadedP G p || ms.length != us.length ||
+              !(ms.all (fresh.contains ·)) then []
+          else ms.flatMap fun a => (ms.filter fun b => a.val < b.val && !decided a b &&
+            decide (patCoeff G (.metaVar a) p * patCoeff G (.metaVar b) p < 0)).map fun b => (a, b)
+    | _ => []
+  (pairs ++ sorted ++ products).eraseDups.map fun (a, b) => .splitEq a b
 
 /-- The most nonces `splitAtoms` splits an equation on (its cases grow as the Bell numbers;
 beyond this the binary `splitEq` takes over). -/

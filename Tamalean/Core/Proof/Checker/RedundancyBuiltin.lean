@@ -30,7 +30,8 @@ elimination keeps the criteria before it.  The set is `Builtin.criteria`
   deconstruction before a construction of one term, as Tamarin's `exploitUniqueMsgOrder` does.
 
 A model over multiset union is the one exception: its criteria are pairing and the merges with
-union elements and fresh names on top (`Builtin.unionCriteria`, `RedundancyUnion.lean`), until
+one element out, union elements and fresh names on top (`Builtin.unionCriteria`,
+`RedundancyOneElementOut.lean`, `RedundancyUnion.lean`), until
 deconstruction before construction is proved under a union.  A model that fails a requirement of
 the set gets an error from the frontend and no criteria.
 

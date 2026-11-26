@@ -118,6 +118,8 @@ public import Tamalean.Core.Normalized.QuotientTransfer
 public import Tamalean.Core.NonRedundant.Redundancy
 public import Tamalean.Core.NonRedundant.Restrictions
 public import Tamalean.Core.NonRedundant.Merges
+public import Tamalean.Core.NonRedundant.KUBefore
+public import Tamalean.Core.NonRedundant.GroupSplit
 public import Tamalean.Core.NonRedundant.DeconstructionFirst
 public import Tamalean.Core.NonRedundant.Known
 public import Tamalean.Core.Proof.Checker.KdChainsSound
@@ -129,11 +131,14 @@ public import Tamalean.Core.Proof.Checker.LeafPlanCheckerSound
 public import Tamalean.Core.Proof.Checker.RedundancyCommutativeSound
 public import Tamalean.Core.Proof.Checker.RedundancyDeduction
 public import Tamalean.Core.Proof.Checker.RedundancyDeductionCriteria
+public import Tamalean.Core.Proof.Checker.ProductSplit
 public import Tamalean.Core.Proof.Checker.RedundancyDeductionOrder
+public import Tamalean.Core.Proof.Checker.RedundancyProductSplit
 public import Tamalean.Core.Proof.Checker.RedundancyDeductionOrderFree
 public import Tamalean.Core.Proof.Checker.RedundancyDeductionSimulation
 public import Tamalean.Core.Proof.Checker.RedundancyFreshSound
 public import Tamalean.Core.Proof.Checker.RedundancyNormal
+public import Tamalean.Core.Proof.Checker.RedundancyOneElementOut
 public import Tamalean.Core.Proof.Checker.RedundancyPairingSound
 public import Tamalean.Core.Proof.Checker.RedundancyPatternsSound
 public import Tamalean.Core.Proof.Checker.RedundancyUnion

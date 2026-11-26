@@ -678,11 +678,13 @@ theorem CriteriaScope.of_builtin {registry : GRuleRegistry Sig}
   kdBeforeKu := rfl
   unions := rfl
   illegalCoerce := by
+    dsimp only [RedundancyCriteria.checkerData, Builtin.criteria]
     refine mem_patterns_extend_left (mem_patterns_extend_left (mem_patterns_extend_left
-      (mem_patterns_extend_left (mem_patterns_extend_right ?_))))
+      (mem_patterns_extend_left (mem_patterns_extend_left (mem_patterns_extend_right ?_)))))
     simp [pairingStep, ForbiddenPattern.weaken, Core.illegalCoerce, ForbiddenPattern.ofStepResolved]
   kdFresh := by
-    refine mem_patterns_extend_right ?_
+    dsimp only [RedundancyCriteria.checkerData, Builtin.criteria]
+    refine mem_patterns_extend_left (mem_patterns_extend_right ?_)
     simp [DeductionOrder.freshStep, ForbiddenPattern.weaken, Core.kdFresh,
       ForbiddenPattern.ofFactResolved]
   ruleOk := hr
@@ -960,6 +962,16 @@ structure SourcesCertified (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
     (table : List (SourceEntry Sig)) (NR : GDetailedTrace Sig → Prop) : Prop where
   /-- Every graph source is an entry of the table, or certified over the traces `NR` keeps. -/
   sources : ∀ g ∈ D.graphSources, (∃ e ∈ table, g = e.toGraphSource) ∨ g.ExtendsOn registry NR
+
+/-- Replacing the graph sources twice is replacing them once. -/
+theorem _root_.Tamalean.Core.Refutation.Checker.CriteriaData.withGraphSources_twice
+    (D : CriteriaData Sig) (G G' : List (GraphSource Sig)) :
+    (D.withGraphSources G).withGraphSources G' = D.withGraphSources G' := rfl
+
+/-- The criteria's own data have no graph source. -/
+theorem _root_.Tamalean.Core.RedundancyCriteria.checkerData_withGraphSources_nil
+    {registry : GRuleRegistry Sig} (R : RedundancyCriteria registry) [ReductionEvidence R] :
+    R.checkerData.withGraphSources [] = R.checkerData := rfl
 
 /-- **Data whose graph sources are a table's entries are certified beside the table.** -/
 theorem SourcesCertified.ofTable {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
@@ -6076,10 +6088,17 @@ theorem certify_proves_lemma {registry : GRuleRegistry Sig} [ModuloTheory regist
   obtain ⟨T, hT, hG⟩ := S.sourcesCertified
   -- each graph source is certified: an entry of the scope's table by its plan check, with the
   -- criteria's own data, and every other source by its own certificate
+  -- the table is checked with the criteria's own data
+  have hdata : (builtinData registry heads hm R F table).withGraphSources [] =
+      (Builtin.criteria registry heads R F).checkerData := by
+    rw [builtinData, CriteriaData.withGraphSources_twice,
+      RedundancyCriteria.checkerData_withGraphSources_nil]
   have hsrc : ∀ g ∈ SourceEntry.graphSources table,
       g.ExtendsOn registry (Builtin.criteria registry heads R F).NonRedundant :=
     fun g hg => match hG.sources g hg with
-      | .inl ⟨_, he, h⟩ => h ▸ SourceEntry.graphExtendsOn registry _ (hT.checkedOn _ he)
+      | .inl ⟨_, he, h⟩ => h ▸ SourceEntry.graphExtendsOn registry
+          (Builtin.criteria registry heads R F)
+          (hdata ▸ hT.checkedOn (Builtin.criteria registry heads R F).NonRedundant he)
       | .inr h => h
   rcases certify_proves S hL (Builtin.criteria registry heads R F)
       (G := SourceEntry.graphSources table) hsrc rfl fuel raise builtinCriteria

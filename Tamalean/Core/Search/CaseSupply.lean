@@ -360,6 +360,14 @@ theorem kuUnion_cases {unions : List Sig.FunSym} {t : Sig.GTermPattern} {j : Tim
   all_goals (try cases h)
   all_goals exact CasesOf.case
 
+theorem kuGroup_cases {groups : List (SymbolGroup Sig.toGTermSignature)} {t : Sig.GTermPattern}
+    {j : TimeMetaId} (h : checkKuGroupReduction registry groups next ctx t j = some cases) :
+    CasesOf registry.theory next ctx cases := by
+  unfold checkKuGroupReduction at h
+  repeat' split at h
+  all_goals (try cases h)
+  all_goals exact CasesOf.case
+
 theorem kuUnique_cases {enabled : Bool} {t : Sig.GTermPattern} {i j : TimeMetaId}
     (h : checkKuUniqueReduction registry enabled next ctx t i j = some cases) :
     CasesOf registry.theory next ctx cases := by
@@ -499,7 +507,14 @@ theorem checkReductionFromR_bounds (registry : GRuleRegistry Sig) [RegistryEvide
       cases hi : checkKuImplicitReduction registry D.transparent next ctx t j with
       | none =>
           rw [hi] at h
-          exact (kuUnion_cases registry h).bounded hnext
+          cases hu : checkKuUnionReduction registry D.unions next ctx t j with
+          | some y =>
+              rw [hu] at h
+              cases h
+              exact (kuUnion_cases registry hu).bounded hnext
+          | none =>
+              rw [hu] at h
+              exact (kuGroup_cases registry h).bounded hnext
       | some x =>
           rw [hi] at h
           cases h

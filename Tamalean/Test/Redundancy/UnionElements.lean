@@ -13,9 +13,10 @@ meta import Tamalean.Theories
 # Union elements end to end
 
 A model under `builtins: multiset` declares, on top of pairing and the merges, the redundancy
-criterion of its builtin: **union elements** (`Builtin.unionCriteria`, `RedundancyUnion.lean`),
-and on top of it fresh names, Tamarin's forbidden `KD`, which Tamarin applies under every
-builtin (`unionFreshStep`).
+criteria of its builtin: **one element out**, Tamarin's chain step at a union
+(`oneElementOutStep`, `RedundancyOneElementOut.lean`), and **union elements**
+(`Builtin.unionCriteria`, `RedundancyUnion.lean`), and on top of them fresh names, Tamarin's
+forbidden `KD`, which Tamarin applies under every builtin (`unionFreshStep`).
 It is Tamarin's reading of the attacker's knowledge of a union.  Tamarin's solver never solves
 the `KU` action of a union by a rule instance; `insertAction` adds the `KU` action of every
 argument of the flattened union at an earlier node, and nothing else is asked of a union
@@ -55,6 +56,8 @@ What is checked here:
   over every trace and over the non-redundant ones, as its instance is;
 * the elimination on the trace that coerces the union first, and the criterion decided on
   concrete traces;
+* one element out: the elimination on a trace that takes a union of two elements out of the
+  union received, and on one that takes an element out of that;
 * what `certify` does with a trace on this model: it refuses a statement over the non-redundant
   traces that a trace would prove, since its check of a trace's criteria does not decide union
   elements;
@@ -88,17 +91,20 @@ abbrev criteria : RedundancyCriteria registry := HasRedundancyCriteria.criteria
 example : criteria = Builtin.unionCriteria registry [registryPairingHead] Fun.mun
     registryUnionElements (some registryFreshNames) := rfl
 
-/-- The traces they keep: those without a coerced pair, with the merges, in which the elements of
-a union are known before it, and in which no step concludes `KD` of a term without a fresh
-name. -/
+/-- The traces they keep: those without a coerced pair, with the merges, in which the union
+deconstruction concludes elements only, in which the elements of a union are known before it, and
+in which no step concludes `KD` of a term without a fresh name. -/
 example (dt : GDetailedTrace S) :
     criteria.NonRedundant dt ↔
       pairingCriterion registry [registryPairingHead] dt ∧ MergedBy GFact.isKU dt ∧
-        MergedBy GFact.isKD dt ∧ ElementsFirst Fun.mun dt ∧ freshNamesCriterion dt :=
+        MergedBy GFact.isKD dt ∧ OneElementOut Fun.mun dt ∧ ElementsFirst Fun.mun dt ∧
+          freshNamesCriterion dt :=
   Builtin.nonRedundant_iff_unionFresh
 
 /-- The requirements, decided once by the kernel when the model was read: the default attacker
-with `coerce` and the union deconstruction, and the carrier's law for the union. -/
+with `coerce`, the union deconstruction and the construction rule at the union, the carrier's law
+for the union, and the check that only `coerce`, `iequality` and the union deconstruction read
+`KD` of a union. -/
 example : UnionElements.Requirements registry [registryPairingHead] Fun.mun :=
   registryUnionElements
 
@@ -410,7 +416,7 @@ criterion asks for its elements, not for its construction, as Tamarin does. -/
 theorem elementsFirst_nonRedundant : criteria.NonRedundant dtFirst :=
   Builtin.nonRedundant_iff_unionFresh.mpr
     ⟨pairing_of_all (by decide +kernel), by decide +kernel, by decide +kernel, by decide +kernel,
-      by decide +kernel⟩
+      by decide +kernel, by decide +kernel⟩
 
 /-- The trace that takes `'c'` out of the union is none of them: it concludes `KD('c')`. -/
 example : ¬ criteria.NonRedundant (Witness.traceOfD registry (Witness.ofNamed registry
@@ -421,7 +427,7 @@ example : ¬ criteria.NonRedundant (Witness.traceOfD registry (Witness.ofNamed r
     [("fr", [a]), ("fr", [b]), ("R", [a, b]), ("irecv", [U]),
      ("d_mun", [a, un b c]), ("coerce", [a]), ("d_mun", [b, un a c]), ("coerce", [b]),
      ("d_mun", [c, un a b]), ("coerce", [c]), ("coerce", [U])])))
-    (Builtin.nonRedundant_iff_unionFresh.mp h).2.2.2.2
+    (Builtin.nonRedundant_iff_unionFresh.mp h).2.2.2.2.2
 
 /-- **Tamarin's exists-trace lemma, as the reader states it**: the union is known, and no union
 of two of its elements is. -/
@@ -445,7 +451,7 @@ theorem no_two_element_union_nonRedundant :
 theorem coerced_redundant :
     ¬ criteria.NonRedundant (Witness.traceOfD registry Traces.coerced) := fun h =>
   (by decide +kernel : ¬ ElementsFirst Fun.mun (Witness.traceOfD registry Traces.coerced))
-    (Builtin.nonRedundant_iff_unionFresh.mp h).2.2.2.1
+    (Builtin.nonRedundant_iff_unionFresh.mp h).2.2.2.2.1
 
 /-! ## What `certify` does with a trace
 
@@ -517,7 +523,7 @@ def dtBuilt : GDetailedTrace S := Witness.traceOfD registry Traces.built
 theorem built_nonRedundant : criteria.NonRedundant dtBuilt :=
   Builtin.nonRedundant_iff_unionFresh.mpr
     ⟨pairing_of_all (by decide +kernel), by decide +kernel, by decide +kernel, by decide +kernel,
-      by decide +kernel⟩
+      by decide +kernel, by decide +kernel⟩
 
 /-- So the instance is false over the non-redundant traces too. -/
 theorem part_before_union_instance_nonRedundant :
@@ -573,13 +579,12 @@ def dt : GDetailedTrace S := Witness.traceOfD registry Traces.coerced
 example : dt.map (·.lawfulRule.rule.name) = ["fr", "fr", "R", "irecv", "coerce"] := by
   decide +kernel
 
-/-- **The elimination makes the elements known before the union is coerced**: it takes the
-union's two parts out, derives each (the first is a union itself), and then coerces the union.
-Fresh names then replace the deconstruction and the `coerce` of `'c'`, which has no fresh name,
-by `pub`… -/
+/-- **The elimination makes the elements known before the union is coerced**: it takes each of
+the union's three elements out of the union itself, one at a time, derives each, and then coerces
+the union.  Fresh names then replace the deconstruction and the `coerce` of `'c'`, which has no
+fresh name, by `pub`.  The result is the trace Tamarin finds for `no_two_element_union`… -/
 example : (criteria.eliminate dt).map (·.lawfulRule.rule.name) =
-    ["fr", "fr", "R", "irecv", "d_mun", "d_mun", "coerce", "d_mun", "coerce", "coerce", "pub",
-      "coerce"] := by
+    ["fr", "fr", "R", "irecv", "d_mun", "coerce", "d_mun", "coerce", "pub", "coerce"] := by
   decide +kernel
 
 /-- …the result replays… -/
@@ -601,6 +606,77 @@ theorem eliminate_dt : registry.ValidTrace (criteria.eliminate dt) ∧
     criteria.NonRedundant (criteria.eliminate dt) :=
   let ⟨hv, hn, _⟩ := criteria.eliminate_spec dt dt_valid
   ⟨hv, hn⟩
+
+/-! ## One element out
+
+Tamarin's chain step at a union takes one element out at a time (`mkDUnionRule args`, in
+`solveChain`, `lib/theory/src/Theory/Constraint/Solver/Goals.hs`): the union deconstruction
+concludes an element of the union it reads.  Tamalean's union deconstruction concludes any part
+of a union, so a trace may take `~a ++ ~b` out of `~a ++ ~b ++ 'c'` and coerce it.  The
+elimination of one element out (`oneElementOutStep`) takes `~a` and `~b` out of the union
+received instead, and builds `~a ++ ~b` from them.
+-/
+
+namespace Traces
+
+/-- The attacker takes `~a ++ ~b` out of the union he received, and coerces it. -/
+def twoOut : List (Witness.StepD S) := Witness.ofNamed registry
+  [("fr", [a]), ("fr", [b]), ("R", [a, b]),
+   ("irecv", [U]),
+   ("d_mun", [un a b, c]),
+   ("coerce", [un a b])]
+
+/-- The attacker takes `~a ++ ~b` out of the union he received, then `~a` out of that, and
+coerces `~a`. -/
+def chained : List (Witness.StepD S) := Witness.ofNamed registry
+  [("fr", [a]), ("fr", [b]), ("R", [a, b]),
+   ("irecv", [U]),
+   ("d_mun", [un a b, c]),
+   ("d_mun", [a, b]),
+   ("coerce", [a])]
+
+end Traces
+
+def dtTwo : GDetailedTrace S := Witness.traceOfD registry Traces.twoOut
+def dtChained : GDetailedTrace S := Witness.traceOfD registry Traces.chained
+
+/-- Both are traces of the model… -/
+example : (registry.replayFrom initialState dtTwo).isSome = true := by decide +kernel
+example : (registry.replayFrom initialState dtChained).isSome = true := by decide +kernel
+
+/-- …in which the union deconstruction concludes a union. -/
+example : ¬ OneElementOut Fun.mun dtTwo := by decide +kernel
+example : ¬ OneElementOut Fun.mun dtChained := by decide +kernel
+
+/-- **The elimination takes the elements out one at a time**: `~a` and `~b` out of the union
+received, and the coerced `~a ++ ~b` is built from them, the `KU` of each derived from its `KD`
+by `coerce`… -/
+example : (criteria.eliminate dtTwo).map (·.lawfulRule.rule.name) =
+    ["fr", "fr", "R", "irecv", "d_mun", "d_mun", "coerce", "coerce", "ku_mun"] := by
+  decide +kernel
+
+/-- …the result replays, with the same labels once `KU` actions and silent steps are dropped… -/
+example : (registry.replayFrom initialState (criteria.eliminate dtTwo)).isSome = true := by
+  decide +kernel
+
+example : (criteria.eliminate dtTwo).kuFreeLabels = dtTwo.kuFreeLabels := by decide +kernel
+
+/-- …and the criteria keep it. -/
+example : criteria.NonRedundant (criteria.eliminate dtTwo) :=
+  Builtin.nonRedundant_iff_unionFresh.mpr
+    ⟨pairing_of_all (by decide +kernel), by decide +kernel, by decide +kernel, by decide +kernel,
+      by decide +kernel, by decide +kernel⟩
+
+/-- **A deconstruction of a union the elimination drops goes**: `~a` is taken out of the union
+received.  The step that takes `~b` out of it stays: no step before it concludes `KD(~b)`. -/
+example : (criteria.eliminate dtChained).map (·.lawfulRule.rule.name) =
+    ["fr", "fr", "R", "irecv", "d_mun", "d_mun", "coerce"] := by
+  decide +kernel
+
+example : (registry.replayFrom initialState (criteria.eliminate dtChained)).isSome = true ∧
+    (criteria.eliminate dtChained).kuFreeLabels = dtChained.kuFreeLabels ∧
+    OneElementOut Fun.mun (criteria.eliminate dtChained) := by
+  decide +kernel
 
 /-! ## Axioms -/
 
@@ -690,7 +766,10 @@ run_meta do
       ``Tamalean.Core.GTermPattern.argwiseSubterms_transfer,
       ``Tamalean.Core.GTermPattern.argwiseMetas_transfer,
       ``Tamalean.Core.GTheory.UnionGate.transfer, ``Tamalean.Core.AC.of_bag,
-      ``Tamalean.Core.reachable_constructible, ``Tamalean.Core.dropped_spec] do
+      ``Tamalean.Core.reachable_constructible, ``Tamalean.Core.dropped_spec,
+      ``Tamalean.Core.oneElementOutStep, ``Tamalean.Core.oneElementOut_unionInsert,
+      ``Tamalean.Core.oneElementOut_freshEliminate, ``Tamalean.Core.RTheory.UnionAt.takeOut,
+      ``Tamalean.Core.RTheory.UnionAt.elem] do
     for ax in ← Lean.collectAxioms thm do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
         throwError "{thm} depends on the axiom {ax}"

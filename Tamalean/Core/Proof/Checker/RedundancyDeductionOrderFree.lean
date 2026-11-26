@@ -1,6 +1,6 @@
 module
 
-public import Tamalean.Core.Proof.Checker.RedundancyDeductionOrder
+public import Tamalean.Core.Proof.Checker.RedundancyProductSplit
 
 /-!
 # The criteria with normal deduction on a model without theory symbols
@@ -27,7 +27,8 @@ the built-in criteria to such a model:
   names and of deconstruction before construction on their own (`FreshNames.Requirements`,
   `DeconstructionFirst.Requirements`);
 * **the traces it keeps** (`Builtin.nonRedundant_iff_empty`): on such a model
-  the conditions about a theory hold of every trace, so the built-in criteria keep exactly the traces that
+  the conditions about a theory hold of every trace (the product split reads no group there,
+  `DeductionOrder.SplitClosure.groups_nil`), so the built-in criteria keep exactly the traces that
   meet the criteria that apply without theory symbols: pairing, the two merges, deconstruction
   before construction and fresh names.
 -/
@@ -294,12 +295,13 @@ theorem Builtin.nonRedundant_iff_empty {registry : GRuleRegistry Sig}
       pairingCriterion registry heads dt ∧ MergedBy GFact.isKU dt ∧ MergedBy GFact.isKD dt ∧
         DeconstructionFirst (transparentTerm registry heads) dt ∧ freshNamesCriterion dt := by
   have hcomm := R.commutative_nil hT
-  rw [Builtin.nonRedundant_iff]
+  have hgroups := R.split.groups_nil hT
+  rw [Builtin.nonRedundant_iff, hgroups]
   constructor
-  · rintro ⟨-, -, hp, hku, hkd, -, hdf, hf⟩
+  · rintro ⟨-, -, hp, hku, hkd, -, hdf, hf, -⟩
     exact ⟨hp, hku, hkd, hdf, hf⟩
   · rintro ⟨hp, hku, hkd, hdf, hf⟩
     exact ⟨normalConstructionCriterion_of_inT hT dt, normalDeduction_of_inT hT hs dt, hp, hku, hkd,
-      CommutativeDeconstruction.criterion_of_nil hcomm dt, hdf, hf⟩
+      CommutativeDeconstruction.criterion_of_nil hcomm dt, hdf, hf, GroupSplit.criterion_nil dt⟩
 
 end Tamalean.Core

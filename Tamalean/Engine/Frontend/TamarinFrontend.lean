@@ -1109,9 +1109,12 @@ Returns whether the model has criteria.
   kernel confirms that every deconstruction rule concludes an open subterm of what it reads
   (`chainSubtermsB`), the requirements carry the table of heads that opens every position, for
   the impossible-chain closer (`DeductionOrder.Requirements.withChains`, `ChainHeads.ofSubterms`).
-* **Over multiset union, the one exception**: union elements (`{registry}UnionElements`, from
-  `union?`), Tamarin's condition on the `KU` of a union, on pairing and the merges
-  (`Builtin.unionCriteria`), with fresh names on top where the model passes their requirements
+* **Over multiset union, the one exception**: one element out and union elements
+  (`{registry}UnionElements`, from `union?`), Tamarin's chain step at a union and its condition on
+  the `KU` of a union, on pairing and the merges (`Builtin.unionCriteria`; the requirements include
+  the check that only `coerce`, `iequality` and the union deconstruction read `KD` of a union, and
+  the construction rule at the union), with fresh names on top where the model passes their
+  requirements
   with the check reading the union element by element (`{registry}FreshNames`,
   `FreshNames.Requirements.ofUnion`, the union's law `{registry}UnionGate` and `unionLaws`).
   Deconstruction before construction is not proved under a union, so such a model does not get
@@ -1173,7 +1176,8 @@ def emitRedundancyCriteria (registry : String) (split : String × String × Stri
     s!"theorem {facts} : Tamalean.Core.SplitFacts {registry} :=\n" ++
     s!"  ⟨⟨axioms, [{ps}], {thys}, {unions}, ⟨rfl, by decide +kernel⟩⟩, by decide +kernel,\n" ++
     s!"    {roots}⟩")
-  -- Union elements sit on pairing and the merges alone, which is what a model over a union has.
+  -- One element out and union elements sit on pairing and the merges alone, which is what a model
+  -- over a union has.
   let unionName := s!"{registry}UnionElements"
   let union ← match union? with
     | some (u, carrier) =>
@@ -1182,7 +1186,7 @@ def emitRedundancyCriteria (registry : String) (split : String × String × Stri
             s!"theorem {unionName} :\n" ++
             s!"    Tamalean.Core.UnionElements.Requirements {registry} [{head}] {u} :=\n" ++
             s!"  ⟨{facts}, by decide, by decide, by decide +kernel, by decide +kernel, " ++
-            s!"by decide,\n    {carrier}⟩")
+            s!"by decide,\n    {carrier}, by decide +kernel, by decide +kernel⟩")
         else pure false
     | none => pure false
   -- Fresh names on top of union elements, with the check of the rules reading the union element by
@@ -1250,18 +1254,20 @@ def emitRedundancyCriteria (registry : String) (split : String × String × Stri
       else pure false
     else pure false
   -- The model's criteria, their evidence and its certificate: the built-in criteria, or, for a
-  -- model over multiset union, the one exception, union elements; or why the model gets none.
+  -- model over multiset union, the one exception, one element out and union elements; or why the
+  -- model gets none.
   let chosen : Except String (String × String × String) ← do
     if union?.isSome then
       if union then
         logInfo m!"tamarin_theory: `{registry}` is over multiset union: its redundancy criteria \
-          are union elements{if unionFresh then " with fresh names" else ""}, pairing and the \
-          merges, not the built-in ones, until deconstruction before construction is proved \
-          under a union"
+          are one element out and union elements{if unionFresh then " with fresh names" else ""}, \
+          pairing and the merges, not the built-in ones, until deconstruction before construction \
+          is proved under a union"
         pure (.ok (s!"Tamalean.Core.Builtin.unionCriteria {unionArgs}{unionFreshOpt}",
           s!"Tamalean.Core.Builtin.unionEvidence {unionArgs} {merges}{unionFreshOpt}",
           s!"Tamalean.Core.Builtin.unionEvidence_sound {unionArgs} {merges}{unionFreshOpt}"))
-      else pure (.error "union elements' requirements, which the frontend could not prove")
+      else pure (.error "the requirements of one element out and union elements, which the \
+        frontend could not prove")
     else if normal?.isSome then
       if !normal then
         pure (.error "normal construction's requirements, which the frontend could not prove")
