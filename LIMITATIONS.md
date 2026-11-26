@@ -4498,8 +4498,23 @@ the context says `~c` is apart from `~a` and `~b`; where it can not tell, it add
 the search leaves the `KU` to the rules. The solved check still asks a product's `KU` an origin
 of its own.
 
+Tamarin's forbidden exponentiation (N7, `hasForbiddenExp`, `Contradictions.hs:359-379`, checked
+on every system and while sources are precomputed, `Sources.hs:183`) is the last built-in
+criterion (`RedundancyForbidden.lean`, `DHGroup/ForbiddenExp.lean`): no `d_exp_0` step reads
+`KU(e)` and concludes `KD(g^c)` with `g` without a fresh name and every atom of `c` an atom of
+`e` (`forbiddenExp`). Tamarin asks the factors of `c` to be factors of `e` with their
+multiplicities; the construction that replaces the step needs each atom once, so the criterion
+asks each atom once. Its elimination is that of deconstruction before construction, whose first
+pass hands such a step to the theory's block (the base from public names, the exponent from the
+atoms of `e`, which the factor invariant makes known, then `ku_exp`), followed by the product
+split's. The forbidden pattern `forbiddenExp` reads it off a `d_exp_0` node, with the product
+split's reading of the exponent: an atom counts only where the context tells it apart from the
+atoms that could cancel it, as the collision splits of the product split do; the closer acts
+in the search and while a table of sources is computed. The base must be a public name as
+written.
+
 Not done: Tamarin's
-other conditions on these rules (N7; the chain that starts at a variable the attacker
+other conditions on these rules (the chain that starts at a variable the attacker
 already knows); and
 recording that the conclusion of a construction node and the `KD` premise of `d_exp_0` are
 irreducible, which the criterion justifies. The search's bounds are as they were.

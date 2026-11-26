@@ -695,9 +695,10 @@ without a group. -/
     RedundancyCriteria registry :=
   (Builtin.freshOrderCriteria registry heads R F).extend (DeductionOrder.splitStep R F)
 
-/-- The traces the built-in criteria up to the split keep: those of the criteria with deconstruction before
-construction and fresh names (`Builtin.nonRedundant_iff_freshOrder`) on which a product's or an
-inverse's `KU` comes after the `KU` of its atoms, in the theory's groups. -/
+/-- The traces the built-in criteria up to the split keep: those of the criteria with
+deconstruction before construction and fresh names (`Builtin.nonRedundant_iff_freshOrder`) on
+which a product's or an inverse's `KU` comes after the `KU` of its atoms, in the theory's
+groups. -/
 theorem Builtin.nonRedundant_iff_split {registry : GRuleRegistry Sig}
     {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
     {F : DeductionOrder.FreshRequirements registry R.deduction.deduction}
@@ -716,7 +717,7 @@ theorem Builtin.nonRedundant_iff_split {registry : GRuleRegistry Sig}
   · rintro ⟨h₁, h₂, h₃, h₄, h₅, h₆, h₇, h₈, h₉⟩
     exact ⟨Builtin.nonRedundant_iff_freshOrder.mpr ⟨h₁, h₂, h₃, h₄, h₅, h₆, h₇, h₈⟩, h₉⟩
 
-/-- **The checker's evidence for the criteria up to the split**: that of the criteria below the split
+/-- **The checker's evidence for the criteria up to the split**: that of the criteria below it
 (`Builtin.freshOrderEvidence`), and eager splitting of a product's or an inverse's `KU` in the
 split's groups (`Reduction.kuImplicit`, `checkKuGroupReduction`).  Its certificate is
 `Builtin.splitEvidence_sound`. -/
