@@ -1233,8 +1233,9 @@ exposure analysis's from the frontend.
 exposure analysis as the graph source of every model under `builtins: multiset`
 whose carrier collapses no constructor to a name (`FreshSafeOnConstructors`),
 with its certificate (`emitExposureSources`; for a model with ground equations,
-of `baseRegistry`, the model without them, since the carrier's laws are stated
-for the builtin with destructor equations); elsewhere the model has no source.
+of both registries, each over its own carrier: the carrier's laws are stated
+for the builtin with any layer of equations, ground ones included); elsewhere
+the model has no source.
 It answers one query: the `KU` of a fresh name that a protocol rule drew has one
 case per output through which the name can reach the attacker, and none when
 there is no such output.
@@ -1251,6 +1252,13 @@ there is no such output.
   analysis rejects a multiset model at its union deconstruction, and a symbol
   with cancellation has no such law
   (`Tamalean/Test/Sources/MultisetSources.lean` pins both).
+- The heads it reads as argument-wise are the carrier's, and the head of a
+  ground equation (`verify`) whose every position the analysis keeps closed
+  (`Exposure.groundArgwise`): the carrier is not argument-wise there, but the
+  normal form of such an application exposes no name whether the equation
+  applies or not (`Exposure.argwiseExposure_groundArgwise`). So a model with
+  ground equations gets the table of the model without them
+  (`GroundUnion`, `MultisetSources.lean`).
 - The table of the analysis is computed by the compiled code when the model
   is read, emitted as data, and re-checked by the kernel
   (`<registry>_exposureTable_valid`).
@@ -3941,7 +3949,7 @@ eagerly (below), and which default sources the frontend registers for them (§3)
 |---|---|---|---|
 | no equational builtin, with or without ground equations | the set, unless a rule takes a variable from below a ground equation's head alone (an error) | ✓ | derived from the registry (with ground equations: for the model without them) |
 | Diffie-Hellman or xor, with or without ground equations | the set, unless a rule fails the multiplication restriction, or the model is over xor with ground equations, or a rule takes a variable from below a symbol of the theory, a destructor or a ground equation's head alone (an error) | ✓ | none: the model's file registers its analyses |
-| multiset union, with or without ground equations | union elements, pairing, the merges, fresh names unless a rule takes a variable from below a ground equation's head alone | ✓, of pairs and of unions | the exposure analysis's (with ground equations: for the model without them) |
+| multiset union, with or without ground equations | union elements, pairing, the merges, fresh names unless a rule takes a variable from below a ground equation's head alone | ✓, of pairs and of unions | the exposure analysis's (with ground equations: for both registries, with the same table) |
 
 Pairing is Tamarin's
 normal-form condition N2 for implicit pairing's `pair` (`RedundancyPairing.lean`).

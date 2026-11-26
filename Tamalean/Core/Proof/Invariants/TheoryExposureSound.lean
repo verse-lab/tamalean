@@ -14,10 +14,11 @@ public import Mathlib.Data.List.GetD
 The exposure analysis (`ExposureCover`) consumes one law of the carrier, `ExposureLaw T opn`:
 normalizing an application exposes a fresh name only if some normalized argument does.  This
 file proves it for **every** carrier made of a certified rewrite theory `R` and a model's
-destructor equations `D` (`GTheory.ofRTheory (RTheory.withDestructors R D hc hd)`: a builtin
-with or without the model's `equations:`; for a model with ground equations, its base
-registry, which `groundExtension` relates to the full one), from one fact about `R` alone:
-its layer-atom law (`LayerAtomsClosed`, with the layer `!R.isOpaque`).
+equations `D` (`GTheory.ofRTheory (RTheory.withDestructors R D hc hd)`: a builtin with or
+without the model's `equations:`, ground equations included), from one fact about `R` alone:
+its layer-atom law (`LayerAtomsClosed`, with the layer `!R.isOpaque`).  At the head of a ground
+equation that the table closes, the carrier also has the law the analysis takes at an
+argument-wise head (`argwiseExposure_groundArgwise`).
 
 ## The open table
 
@@ -221,5 +222,83 @@ theorem exposureLaw_theoryOpen (hR : LayerAtomsClosed (fun f => !R.isOpaque f) R
     (fun e he => by simp [theoryOpen, he])
 
 end Law
+
+/-! ## The heads of ground equations
+
+A model's ground equations (`builtins: signing`'s `verify(sign(m, k), m, pk(k)) = true`) are in
+its layer `D`, so the carrier is not argument-wise at their heads, and the analysis would open
+every position there (`sites`).  Where the table closes every position of such a head, its
+normal form exposes no name, whether the equation applies (a public constant or a nullary
+application) or not (the application itself, at closed positions only), and the analysis may
+read the head as argument-wise with its positions closed (`argwiseExposure_groundArgwise`). -/
+
+section Ground
+
+variable (R : RTheory Sig.toGTermSignature) (D : DestructorRules Sig.toGTermSignature)
+  (hc : R.Composable) (hd : D.DisjointFrom R)
+
+/-- An application whose head the table closes at every position exposes no name. -/
+theorem exposes_func_closed {opn : OpenTable Sig} {f : Sig.FunSym}
+    (h : ∀ i k, opn f i k = false) (n : Nat) (args : List Sig.GTerm) :
+    exposes opn n (.func f args) = false := by
+  cases he : exposes opn n (.func f args) with
+  | false => rfl
+  | true =>
+      obtain ⟨j, a, -, hopn, -⟩ := exposes_func_iff.mp he
+      rw [h] at hopn
+      cases hopn
+
+/-- `theoryOpen R D` closes every position of a head `theoryClosed R D` names. -/
+theorem theoryOpen_of_theoryClosed {f : Sig.FunSym} (h : theoryClosed R D f = true)
+    (i k : Nat) : theoryOpen R D f i k = false := by
+  simp only [theoryClosed, Bool.and_eq_true, List.all_eq_true, decide_eq_true_eq] at h
+  simp only [theoryOpen, h.1, Bool.not_true, Bool.false_or]
+  cases hpos : D.openPositions.contains (f, i, k) with
+  | false => rfl
+  | true => exact absurd rfl (h.2 _ (List.contains_iff_mem.mp hpos))
+
+include hc hd in
+/-- **The reading of `groundArgwise`**: the carrier of `R` with the layer `D` has the law of
+`ArgwiseExposure` for the table `theoryOpen R D` at every head `groundArgwise` names, at its own
+argument-wise heads by its normalizer's shape, and at the head of a ground equation that the
+table closes because neither the normal form nor the application exposes a name. -/
+theorem argwiseExposure_groundArgwise :
+    ArgwiseExposure (GTheory.ofRTheory (RTheory.withDestructors R D hc hd))
+      (groundArgwise R D (GTheory.ofRTheory (RTheory.withDestructors R D hc hd)).argwise)
+      (theoryOpen R D) := by
+  intro f hf n args
+  simp only [groundArgwise, Bool.or_eq_true, Bool.and_eq_true] at hf
+  rcases hf with ha | ⟨hg, hcl⟩
+  · exact argwiseExposure_argwise _ _ f ha n args
+  have hclosed := theoryOpen_of_theoryClosed R D hcl
+  rw [exposes_func_closed hclosed]
+  have hop : R.isOpaque f = true := by
+    simp only [theoryClosed, Bool.and_eq_true] at hcl
+    exact hcl.1
+  obtain ⟨r, hr, hground⟩ : ∃ r, D.ruleFor f = some r ∧ GRewriteRule.publicGround r.rhs = true := by
+    cases h : D.ruleFor f with
+    | none => rw [h] at hg; simp at hg
+    | some r => rw [h] at hg; exact ⟨r, rfl, by simpa using hg⟩
+  -- the carrier's normalizer, on the normalized arguments
+  change exposes (theoryOpen R D) n (norm (destrTop R D) (.func f args)) = false
+  rw [norm_func]
+  have hcsR : ∀ c ∈ args.map (norm (destrTop R D)), Canon R.top c := by
+    intro c hc'
+    obtain ⟨a, _, rfl⟩ := List.mem_map.mp hc'
+    exact canon_c_to_r R D hd (canon_norm (destrTop_topCanon R D hc hd) a)
+  cases hm : dmatchList r.args (args.map (norm (destrTop R D))) [] with
+  | none =>
+      -- the equation does not apply: the application itself
+      rw [destrTop_of_nomatch R D hr hm, top_opaque_id R hop hcsR]
+      exact exposes_func_closed hclosed n _
+  | some σ =>
+      -- it applies: a public constant or a nullary application
+      rw [destrTop_of_match R D hr hm]
+      rcases ground_result_cases R D hd (D.ruleFor_some hr).1 hground (DBind.toVal σ) with
+        ⟨s, hs⟩ | ⟨c, -, hv, -, -, -⟩
+      · rw [hs]; rfl
+      · rw [hv]; rfl
+
+end Ground
 
 end Tamalean.Core.Exposure

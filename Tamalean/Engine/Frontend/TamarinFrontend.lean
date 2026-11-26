@@ -1665,14 +1665,18 @@ def entrySrc {Sig : GProtocolSignature} (e : Exposure.ExposureEntry Sig) : Strin
 the builtin's rewrite theory, whose symbols' positions the open table opens, and, given the proof
 that the union symbol is a union of the registry's carrier (`unionProofs`), the proofs of the
 carrier's two laws (`Exposure.ExposureLaw`, `Exposure.UnionExposure`), which the theory's package
-states for the builtin with any destructor equations.  Only `multiset` has them. -/
-def exposureProofs : Option String → Option (String × String × (String → String))
+states for the builtin with any layer of equations, `layer`: the model's destructor equations
+(`destructors`), or with its ground equations too (`equationRules`, `layerRules`).  Only
+`multiset` has them. -/
+def exposureProofs (theory : Option String) (layer : String) :
+    Option (String × String × (String → String)) :=
+  match theory with
   | some "multiset" =>
       some ("RTheory.ofAC (AC.acSpec₁ Fun.mun)",
-        "Tamalean.Theories.Multiset.exposureLaw_withDestructors (Sig := protocolSig) Fun.mun\n    \
-          destructors _ _",
+        s!"Tamalean.Theories.Multiset.exposureLaw_withDestructors (Sig := protocolSig) Fun.mun\n    \
+          {layer} _ _",
         fun carrier =>
-          s!"Tamalean.Theories.Multiset.unionExposure\n    ({carrier})\n    destructors")
+          s!"Tamalean.Theories.Multiset.unionExposure\n    ({carrier})\n    {layer}")
   | _ => none
 
 /-- **The graph source of a model over multiset union** (`DefaultGraphSources`): the exposure
@@ -1683,7 +1687,9 @@ model's union symbols).
 
 What the sources rest on is stated in named theorems, each elaborated here: the carrier's two
 laws for the open table `<registry>_exposureOpen` (`proofs`, from the theory's package and the
-proof `carrier` that the union symbol is a union of the carrier), that the carrier fixes
+proof `carrier` that the union symbol is a union of the carrier), the law at the heads the
+analysis reads as argument-wise, `<registry>_exposureArgwise` (`Exposure.groundArgwise`: the
+carrier's, and the head of a ground equation that the table closes), that the carrier fixes
 constants, and the two checks of the registry's fresh names.  The table is the analysis's result
 (`Exposure.exposureTable`), computed with the compiled code and emitted as data,
 `<registry>_exposureTable`; the kernel re-checks it against the analysis in
@@ -1692,17 +1698,26 @@ theorem, that the carrier collapses no constructor to a name (`GTheory.FreshSafe
 so that the step that logs a name's `KU` is a `coerce`; its instance has priority `mid`, and its
 certificate is the `CertifiedGraphSources` instance, by `Exposure.graphSource_extendsOn`.
 
+`layer` names the carrier's layer of equations: `destructors`, or `equationRules` for the model
+with ground equations, whose ground equations the open table and the reading take from it.
+
 When a theorem does not elaborate, or the analysis checks for no rule that draws a fresh name,
 the registry gets no source. -/
 def emitExposureSources (registry unions : String)
-    (proofs : String × String × (String → String)) (carrier : String) : CommandElabM Unit := do
+    (proofs : String × String × (String → String)) (carrier : String)
+    (layer : String := layerRules false) : CommandElabM Unit := do
   let (base, law, unionLaw) := proofs
   let ns := "Tamalean.Core.Exposure"
   let opn := s!"{registry}_exposureOpen"
+  let argw := s!"{registry}_exposureArgwise"
   emitCmd (s!"def {opn} : {ns}.OpenTable protocolSig :=\n" ++
-    s!"  {ns}.theoryOpen ({base}) destructors")
+    s!"  {ns}.theoryOpen ({base}) {layer}")
+  emitCmd (s!"def {argw} : protocolSig.FunSym → Bool :=\n" ++
+    s!"  {ns}.groundArgwise ({base}) {layer} {registry}.theory.argwise")
   let stated : List (String × String × String) :=
     [("exposureLaw", s!"{ns}.ExposureLaw {registry}.theory {opn}", law),
+     ("argwiseExposure", s!"{ns}.ArgwiseExposure {registry}.theory {argw} {opn}",
+        s!"{ns}.argwiseExposure_groundArgwise _ {layer} _ _"),
      ("unionExposure", s!"{ns}.UnionExposure {registry}.theory {opn} {unions}", unionLaw carrier),
      ("constsFixed", s!"{ns}.ConstsFixed {registry}.theory",
         s!"fun c => {registry}.theory.atomsFixed.2 c"),
@@ -1714,7 +1729,7 @@ def emitExposureSources (registry unions : String)
         s!"theorem {registry}_{name} : {statement} :=\n  {proof}") do
       return
   -- Untrusted data: an entry that is not the analysis's makes the kernel check below fail.
-  let analysis := s!"{registry}.theory.argwise {opn} {unions} {registry}.rules"
+  let analysis := s!"{argw} {opn} {unions} {registry}.rules"
   let entries : List String ← do
     try
       liftTermElabM do
@@ -1746,6 +1761,7 @@ def emitExposureSources (registry unions : String)
       s!"theorem {graph}_extendsOn : {graph}.ExtendsOn {registry} fun _ => True := by\n" ++
       s!"  intro _ hv hn\n" ++
       s!"  exact {ns}.graphSource_extendsOn {registry} {opn} {registry}_exposureLaw " ++
+      s!"{registry}_argwiseExposure " ++
       s!"{registry}_unionExposure {registry}_constsFixed {registry}_freshPayload " ++
       s!"{registry}_frFromFresh ({ns}.collapseLaw_of_freshSafeOnConstructors {fresh}) " ++
       s!"{table}_valid (fun _ => True) hv hn") do
@@ -1974,14 +1990,17 @@ def emitGroundModel (tables : Tables) (groundDefs : Array (String × String))
   -- builtin, whose carrier is a destructor layer with ground equations (the ground equations bring
   -- no deconstruction rule, so `registry`'s chains are its destructor equations'), and the tables
   -- with the criteria over Diffie–Hellman or xor, where normal deduction ends the chains; over
-  -- multiset union, the exposure analysis, whose carrier laws are stated for the builtin with
-  -- destructor equations, which is `baseRegistry`'s carrier.
+  -- multiset union, the exposure analysis of each registry, over its own layer of equations.
   let deduction := (normalProofs tables.theory).isSome
   emitSourceTables "baseRegistry" (underCriteria := baseCriteria) (deduction := deduction)
   emitSourceTables "registry" (underCriteria := criteria) (deduction := deduction)
   if let (some proofs, some (_, carrier)) :=
-      (exposureProofs tables.theory, unionProofs tables.theory "baseRtheory") then
+      (exposureProofs tables.theory (layerRules false), unionProofs tables.theory "baseRtheory") then
     emitExposureSources "baseRegistry" unions proofs carrier
+  if let (some proofs, some (_, carrier)) :=
+      (exposureProofs tables.theory (layerRules true),
+        unionProofs tables.theory "rtheory" (ground := true)) then
+    emitExposureSources "registry" unions proofs carrier (layer := layerRules true)
   -- The requirements of the bridge to the full attacker: the model's, over the carrier with the
   -- ground equations, and `baseRegistry`'s.
   let baseOk ← emitFullAttacker "baseRegistry" tables.theory
@@ -2176,7 +2195,7 @@ def elabTheory (nm : Name) (items : Array Syntax)
   emitSourceTables "registry" (underCriteria := criteria)
     (deduction := (normalProofs tables.theory).isSome)
   if let (some proofs, some (_, carrier)) :=
-      (exposureProofs tables.theory, unionProofs tables.theory "rtheory") then
+      (exposureProofs tables.theory (layerRules false), unionProofs tables.theory "rtheory") then
     emitExposureSources "registry" (unionSymbolsName tables) proofs carrier
   -- The requirements of the bridge to its full attacker, for the tactics.
   discard <| emitFullAttacker "registry" tables.theory

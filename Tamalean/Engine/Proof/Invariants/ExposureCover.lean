@@ -22,7 +22,11 @@ A fresh name `~n` is **exposed** in a term when it is reachable from the root th
 theory's collapse can bring to the root, such as a signature's message or every argument of
 a DH symbol, but not the argument of `pk` or a signature's key.  One law of the carrier is
 assumed (`ExposureLaw`): normalizing an application never exposes what no normalized
-argument exposes.
+argument exposes.  At the heads the analysis reads as argument-wise (`argw`) it assumes more,
+that exposure passes through exactly the open positions (`ArgwiseExposure`): the carrier's
+argument-wise heads, and the head of a ground equation (`verify`) that the table closes at every
+position, whose normal form exposes no name whether the equation applies or not
+(`groundArgwise`).
 
 ## The analysis
 
@@ -121,6 +125,16 @@ def UnionExposure (T : GTheory Sig) (opn : OpenTable Sig) (unions : List Sig.Fun
 /-- The carrier fixes constants. -/
 def ConstsFixed (T : GTheory Sig) : Prop := ∀ c, T.normTerm (.const c) = .const c
 
+/-- **The carrier's law at the heads the analysis reads as argument-wise** (`argw`): the normal
+form of an application exposes a name exactly when the application of the normalized arguments
+does, through the open positions.  A head at which the carrier is argument-wise has it
+(`argwiseExposure_argwise`).  So does the head of a ground equation (`verify`) that the table
+closes at every position: its normal form is the equation's right-hand side or the application
+itself, and neither exposes a name (`argwiseExposure_groundArgwise`). -/
+def ArgwiseExposure (T : GTheory Sig) (argw : Sig.FunSym → Bool) (opn : OpenTable Sig) : Prop :=
+  ∀ f, argw f = true → ∀ n args,
+    exposes opn n (T.normTerm (.func f args)) = exposes opn n (.func f (args.map T.normTerm))
+
 /-! ## Sites of a pattern -/
 
 section Sites
@@ -129,8 +143,9 @@ variable (argw : Sig.FunSym → Bool) (opn : OpenTable Sig)
 
 mutual
 
-/-- The metavariables through which `p`'s normalized value can expose a name: at an
-argument-wise head the open positions, elsewhere every position (`ExposureLaw`). -/
+/-- The metavariables through which `p`'s normalized value can expose a name: at a head `argw`
+reads as argument-wise the open positions (`ArgwiseExposure`), elsewhere every position
+(`ExposureLaw`). -/
 def sites : Sig.GTermPattern → List TermMetaId
   | .metaVar m => [m]
   | .fresh _ | .const _ => []
@@ -145,9 +160,9 @@ end
 
 mutual
 
-/-- The metavariables whose exposure `p`'s normalized value certainly inherits: along
-argument-wise heads, at open positions, and along a union symbol (`unions`) applied to two
-arguments, at both (`UnionExposure`). -/
+/-- The metavariables whose exposure `p`'s normalized value certainly inherits: along the heads
+`argw` reads as argument-wise, at open positions (`ArgwiseExposure`), and along a union symbol
+(`unions`) applied to two arguments, at both (`UnionExposure`). -/
 def strictSites (unions : List Sig.FunSym) : Sig.GTermPattern → List TermMetaId
   | .metaVar m => [m]
   | .fresh _ | .const _ => []

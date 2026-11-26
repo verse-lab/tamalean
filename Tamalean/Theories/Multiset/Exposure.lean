@@ -18,11 +18,11 @@ open Tamalean.Core
 
 The exposure analysis (`Tamalean.Engine.Proof.Invariants.ExposureCover`) derives where an honest
 fresh name can reach the attacker from the rules, given which argument positions expose and two
-laws of the carrier.  For the multiset theory with a model's destructor equations, the carrier
-`GTheory.ofRTheory (RTheory.withDestructors (RTheory.ofAC (AC.acSpec₁ mun)) D …)` (the base
-registry, for a model with ground equations), both hold for the table
-`theoryOpen (RTheory.ofAC (AC.acSpec₁ mun)) D`: both arguments of the union, and the positions
-the destructor equations project through.
+laws of the carrier.  For the multiset theory with a model's equations, the carrier
+`GTheory.ofRTheory (RTheory.withDestructors (RTheory.ofAC (AC.acSpec₁ mun)) D …)` (the layer `D`
+of its destructor equations, and of its ground equations for a model with them), both hold for
+the table `theoryOpen (RTheory.ofAC (AC.acSpec₁ mun)) D`: both arguments of the union, and the
+positions the destructor equations project through.
 
 * `exposureLaw_withDestructors`: normalizing an application exposes a name only if a normalized
   argument does (`ExposureLaw`).  The AC engine only rearranges the elements of its arguments
@@ -34,7 +34,9 @@ the destructor equations project through.
   union has and a symbol with cancellation has not: `x ⊕ y` need not expose what `x` exposes.
 
 The frontend registers the analysis's result as the default sources of a model under
-`builtins: multiset` from these two.
+`builtins: multiset` from these two, and from the law at the heads the analysis reads as
+argument-wise, which holds for every theory with a layer of equations
+(`Exposure.argwiseExposure_groundArgwise`).
 -/
 
 namespace Tamalean.Theories.Multiset
@@ -43,7 +45,7 @@ open Exposure
 
 variable {Sig : GProtocolSignature} (mun : Sig.FunSym)
 
-/-- **The exposure law of the multiset theory with destructors `D`**, for the table
+/-- **The exposure law of the multiset theory with the equations `D`**, for the table
 `theoryOpen (RTheory.ofAC (AC.acSpec₁ mun)) D`. -/
 theorem exposureLaw_withDestructors (D : DestructorRules Sig.toGTermSignature)
     (hc : (RTheory.ofAC (AC.acSpec₁ mun)).Composable)
