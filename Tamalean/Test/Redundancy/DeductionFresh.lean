@@ -97,7 +97,8 @@ example (dt : GDetailedTrace S) :
         normalDeduction registryNormalDeduction.tests dt ∧
         pairingCriterion registry [registryPairingHead] dt ∧ MergedBy GFact.isKU dt ∧
         MergedBy GFact.isKD dt ∧ CommutativeDeconstruction.criterion registry dt ∧
-        DeconstructionFirst transparent dt ∧ freshNamesCriterion dt :=
+        DeconstructionFirst transparent dt ∧ freshNamesCriterion dt ∧
+        GroupSplit.criterion (Tamalean.Theories.DHGroup.splitGroups registry theorySymbols) dt :=
   Builtin.nonRedundant_iff
 
 /-- The checker's evidence: eager splitting of `pair`, the merges, the ordering, and fresh names. -/
@@ -181,9 +182,15 @@ example : (registry.replayFrom initialState dexp).isSome = true ∧
     DeconstructionFirst transparent dexp ∧ ¬ freshNamesCriterion dexp := by decide +kernel
 
 /-- **The deconstruction becomes `pub('g')`**, and the `coerce` of `'g'` is left out.  Without
-fresh names the deconstruction stays (`registryDeductionOrder.eliminate`). -/
+fresh names the deconstruction stays (`registryDeductionOrder.eliminate`).  The product split
+puts `KU(~x)` before the `coerce` of `inv(~x)`: `d_inv_0` takes `~x` out of the received
+inverse, and a `coerce` makes it known (Tamarin's `insertAction` on an inverse). -/
 example : names (criteria.eliminate dexp) =
-    ["fr", "Gen", "irecv", "irecv", "coerce", "pub", "isend"] := by decide +kernel
+    ["fr", "Gen", "irecv", "irecv", "d_inv_0", "coerce", "coerce", "pub", "isend"] := by
+  decide +kernel
+
+/-- The trace itself coerces `inv(~x)` before any `KU(~x)`: the split does not keep it. -/
+example : ¬ GroupSplit.criterion (splitGroups registry theorySymbols) dexp := by decide +kernel
 
 example : names (registryDeductionOrder.eliminate dexp) =
     ["fr", "Gen", "irecv", "irecv", "coerce", "d_exp_0", "coerce", "isend"] := by decide +kernel
@@ -192,7 +199,9 @@ example : (registry.replayFrom initialState (criteria.eliminate dexp)).isSome = 
     (criteria.eliminate dexp).kuFreeLabels = dexp.kuFreeLabels ∧
     freshNamesCriterion (criteria.eliminate dexp) ∧
     normalDeduction registryNormalDeduction.tests (criteria.eliminate dexp) ∧
-    DeconstructionFirst transparent (criteria.eliminate dexp) := by decide +kernel
+    DeconstructionFirst transparent (criteria.eliminate dexp) ∧
+    GroupSplit.criterion (splitGroups registry theorySymbols) (criteria.eliminate dexp) := by
+  decide +kernel
 
 private theorem dexp_valid : registry.ValidTrace dexp :=
   ⟨GRuleRegistry.replay_traces (by decide +kernel),
