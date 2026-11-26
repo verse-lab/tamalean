@@ -1000,7 +1000,8 @@ def defaultHeuristic? (registry : Expr) : MetaM (Option Expr) := do
   | "oldestFirst" => return some (← mkAppOptM ``Heuristic.oldestFirst #[sig])
   | "fewestCases" => return some (← mkAppOptM ``Heuristic.fewestCases #[sig])
   | "reverse" => return some (← mkAppOptM ``Heuristic.reverse #[sig])
-  | "tamarinSmart" => return some (← mkAppOptM ``Heuristic.tamarinSmart #[sig, registry])
+  | "tamarinSmart" => return some (← mkAppOptM ``Heuristic.tamarinSmart
+      #[sig, registry, ← mkAppOptM ``TamarinRanking.neverReleased #[sig]])
   | "" => pure ()
   | other => throwError "tamalean.heuristic: no built-in heuristic {other}"
   let some inst ← synthInstance? (← mkAppM ``DefaultHeuristic #[registry]) | return none
