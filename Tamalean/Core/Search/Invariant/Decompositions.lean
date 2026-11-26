@@ -101,7 +101,8 @@ theorem kuImplicitAdded_eq (registry : GRuleRegistry Sig) [RegistryEvidence regi
 
 theorem fits_logged {c : Nat} {j : TimeMetaId} {as : List Sig.GTermPattern} {w : Sig.GTermPattern}
     {C : Ctx Sig} (hc : next.slot ≤ c) (hw : KULoggedAt registry ctx w j)
-    (has : ∀ a ∈ as, (∃ f bs, w = .func f bs ∧ a ∈ bs) ∨ ∃ u, a ∈ unionPatternParts u w) :
+    (has : ∀ a ∈ as, (∃ f bs, w = .func f bs ∧ a ∈ bs) ∨ (∃ u, a ∈ unionPatternParts u w) ∨
+      ∃ G : SymbolGroup Sig.toGTermSignature, a ∈ G.atomsP w) :
     ∀ p ∈ (as.zipIdx 0).map (fun ai => Piece.logged ai.1 ⟨c + ai.2⟩ j),
       p.Fits registry sources next ctx C := by
   intro p hp
@@ -774,8 +775,42 @@ theorem kuUnion_decomposition {unions : List Sig.FunSym} {t : Sig.GTermPattern} 
       cases h
       simp only [Bool.and_eq_true, Bool.or_eq_true, List.contains_iff_mem] at hlog
       exact .single _ (kuImplicitAdded_eq registry next.slot j 0 _).symm
-        (fits_logged (Nat.le_refl _) hlog.2 fun _ ha => .inr ⟨u, (List.mem_filter.mp ha).1⟩)
+        (fits_logged (Nat.le_refl _) hlog.2 fun _ ha => .inr (.inl ⟨u, (List.mem_filter.mp ha).1⟩))
     · cases h
+  · cases h
+
+/-- An atom the split reads off a pattern is an atom of it. -/
+theorem mem_atomsP_of_splitPatternAtoms {G : SymbolGroup Sig.toGTermSignature}
+    {t u : Sig.GTermPattern} (h : u ∈ splitPatternAtoms registry G ctx t) : u ∈ G.atomsP t := by
+  unfold splitPatternAtoms at h
+  dsimp only at h
+  split at h
+  · cases h
+  split at h
+  · exact List.mem_eraseDups.mp (List.mem_filter.mp h).1
+  · cases h
+
+theorem kuGroup_decomposition {groups : List (SymbolGroup Sig.toGTermSignature)}
+    {t : Sig.GTermPattern} {j : TimeMetaId}
+    (h : checkKuGroupReduction registry groups next ctx t j = some cases) :
+    ∀ c ∈ cases, Decomposed registry sources next ctx c := by
+  unfold checkKuGroupReduction at h
+  split at h
+  · cases h
+  split at h
+  · cases h
+  rename_i G _
+  split at h
+  · rename_i hlog
+    generalize hA : splitPatternAtoms registry G ctx t = atoms at h
+    cases atoms with
+    | nil => cases h
+    | cons a as =>
+      cases h
+      simp only [Bool.or_eq_true, List.contains_iff_mem] at hlog
+      exact .single _ (kuImplicitAdded_eq registry next.slot j 0 _).symm
+        (fits_logged (Nat.le_refl _) hlog fun x hx => .inr (.inr ⟨G,
+          mem_atomsP_of_splitPatternAtoms registry (by rw [hA]; exact hx)⟩))
   · cases h
 
 theorem kuUnique_decomposition {enabled : Bool} {t : Sig.GTermPattern} {i j : TimeMetaId}

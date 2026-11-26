@@ -217,7 +217,14 @@ theorem checkReductionFromR_normal (registry : GRuleRegistry Sig) [RegistryEvide
       cases hi : checkKuImplicitReduction registry D.transparent next ctx t j with
       | none =>
           rw [hi] at h
-          exact (kuUnion_cases registry h).normal hctx
+          cases hu : checkKuUnionReduction registry D.unions next ctx t j with
+          | some y =>
+              rw [hu] at h
+              cases h
+              exact (kuUnion_cases registry hu).normal hctx
+          | none =>
+              rw [hu] at h
+              exact (kuGroup_cases registry h).normal hctx
       | some x =>
           rw [hi] at h
           cases h

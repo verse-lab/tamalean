@@ -1876,7 +1876,7 @@ theorem Builtin.deductionOrderEvidence_sound (registry : GRuleRegistry Sig)
     (Builtin.deductionOrderEvidence registry heads hm R) (fun p hp => ?_)
     (fun _ _ hv hn _ _ hi hj _ hli hlj => kuLogged_unique hm.ku hv.1 hn.1.1.1.2 hi hj hli hlj)
     (fun _ _ hv hn _ _ hi hj _ hci hcj => kdConcluded_unique hm.kd hv.1 hn.1.1.2 hi hj hci hcj)
-    (fun _ dt hv hn i j hi hj u hkd hku => ?_) (fun _ hu => nomatch hu)
+    (fun _ dt hv hn i j hi hj u hkd hku => ?_) (fun _ hu => nomatch hu) (fun _ hG => nomatch hG)
     (fun _ hg => R.deduction.constructionIrreducible
       (fun _ _ hn => (Builtin.nonRedundant_iff_deductionOrder.mp hn).2.1) hg)
     (fun _ hg => R.deduction.constructionIrreducibleAC
@@ -1968,6 +1968,7 @@ theorem Builtin.freshOrderEvidence_sound (registry : GRuleRegistry Sig)
     (fun p hp => (h.transparent_sound p hp).weaken hn)
     (fun hk => (h.kuUnique_sound hk).weaken hn) (fun hk => (h.kdUnique_sound hk).weaken hn)
     (fun hk => (h.kdBeforeKu_sound hk).weaken hn) (fun _ hu => nomatch hu)
+    (fun _ hG => nomatch hG)
     (fun g hg => (h.constructionNormal_sound g hg).weaken hn)
     (fun g hg => (h.constructionNormalAC_sound g hg).weaken hn)
 
