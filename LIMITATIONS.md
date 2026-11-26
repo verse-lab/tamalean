@@ -878,9 +878,10 @@ What each model still needs, besides goals in normal form (above):
   `union_gap.spthy`, read by `Test/Sources/MultisetSources.lean`,
   `Test/Attacker/UnionGap.lean`, `Test/Attacker/UnionGapBefore.lean`,
   `Test/FullAttacker/Multiset.lean`, `Test/Redundancy/UnionElements.lean` and
-  `Test/Tactics/GrindLeavesMultiset.lean`: a chain step through `d_union` to one
-  element of a known bag, and the lemma that such a chain ends at a
-  sub-multiset.
+  `Test/Tactics/GrindLeavesMultiset.lean`: the chain step through `d_union` to one
+  element of a known bag is there over the non-redundant traces (§3.2); the
+  completeness statements do not admit the models yet (`BuiltinIncluded.unions`,
+  `ModelScope.theory`).
 
 ## 3. Attacker deduction
 
@@ -984,19 +985,20 @@ model, none of them in a lemma stated over every trace that does not mention
   no union), and the lemma with the variables is false over the model's
   non-redundant traces, as its instance is (`part_before_union_nonRedundant`,
   `UnionElements.lean`).
-- **The search does not read what the union deconstruction concludes.**
+- **The chain step at a union takes one element out.**
   Tamarin's solver extends a deconstruction chain from the `KD` of a union by
   one element at a time (`solveChain`, `mkDUnionRule args`,
-  `Goals.hs`:307-318); Tamalean's `d_mun` concludes every sub-multiset, as the
+  `Goals.hs`:306-318); Tamalean's `d_mun` concludes every sub-multiset, as the
   rule does modulo AC. The criteria of a model over multiset union state
   Tamarin's step as *one element out* (§8): on the non-redundant traces `d_mun`
-  concludes an element of the union it reads. The checker and the search do
-  not use it yet: their chain step at `d_mun` has one case for every split of
-  the union (§3.2), not one case per element. No lemma's verdict depends on it
-  (the rule logs nothing, and a `KD` fact is in no lemma). A search can chase
-  a `KD` through a union: it solves the `KD` premise of a `coerce` by a chain
-  from a received output, which can take `d_mun`, and such a chain has no
-  bound (below; §3.2).
+  concludes an element of the union it reads. The checker over those traces
+  and the search read it: their chain step at `d_mun` has one case per part of
+  the union (§3.2), each a step that reads the union and concludes the part,
+  where over every trace it has one case for every split. A message variable
+  among the parts, which may be a union, has two cases: the variable is the
+  element, or an element of it is (Tamarin counts it an element). `certify`
+  finds Tamarin's attack on `secret_s` of `union_gap.spthy` so
+  (`Tamalean/Test/Attacker/UnionGap.lean`).
 
 Tamarin also gives the attacker a construction rule for every public function
 symbol, destructors included (`c_sdec`, `c_fst`, …). So its attacker can build
@@ -1277,14 +1279,14 @@ there is no such output.
   as `senc(~s ++ 'a', k)` under a secret key, which Tamarin verifies
   (`secret_s`, `MultisetSources.lean`).
 
+- The chain from a received output takes one element out of a union at each
+  step through the union deconstruction (§3.2), so a name that only a union
+  deconstruction brings out is reached: `certify` finds the attack on
+  `secret_s` of `union_gap.spthy`, which Tamarin falsifies
+  (`Tamalean/Test/Attacker/UnionGap.lean`).
+
 What a multiset model's sources do not do, each of which stops `certify`:
 
-- **A chain through a union has no bound.** The graph source's `coerce` has
-  its `KD` premise solved by a chain from a received output; a chain step
-  through the union deconstruction leaves the `KD` of a union of unknown
-  elements, which is again an output of some step, and the search chases
-  such outputs until its fuel runs out (`secret_s` of `union_gap.spthy`,
-  false: `Tamalean/Test/Attacker/UnionGap.lean`).
 - **No source for the `KU` or `KD` of anything else.** The `KU` of a pair or
   of a union is split, and needs none. The `KU` of another application
   (`senc(…)`, `h(…)`) and every `KD` have none, as in a model over
@@ -1292,10 +1294,8 @@ What a multiset model's sources do not do, each of which stops `certify`:
   (`rawAttackerMoves`), until its bounds or its fuel stop it.
 - **No extraction through a union.** No case of a multiset model's source
   lays out how a name comes out of an output through a union: its source is the
-  exposure analysis's, and it has no table (§2). `certify` reports no attack on
-  a false secrecy lemma of a multiset model whose name only a union
-  deconstruction brings out (`Tamalean/Test/Attacker/UnionGap.lean`, above,
-  and the attack by `witness`).
+  exposure analysis's, and it has no table (§2). The search unfolds the chain
+  from the output instead, one element at a time (above).
 
 The analyses and source theorems that are still stated for a registry without
 union deconstruction (`StandardWith thys`, whose union symbols default to
@@ -1685,20 +1685,33 @@ Where the cases of `chainStep` differ from Tamarin's:
 - Tamarin drops the case in which a chain ends at a `coerce` of a pair (N2). Here the
   case exists, and the forbidden pattern `illegalCoerce` closes it;
 - Tamarin excludes some pairs of consecutive rules (two exponentiations, two steps of
-  an xor rule), and computes the rules of a chain that starts at a multiset union
-  from the term. The reduction does neither: over an equational builtin it has one
+  an xor rule). The reduction does not: over an equational builtin it has one
   case per rule of the shape, which is sound, and more than Tamarin has. The criteria's
   patterns then close cases Tamarin does not have: the rule at the second argument of a
   commutative symbol (`d_xor_1`, `d_mult_1`, by `kdSecondArgument`, §8), and, for a
   model over Diffie-Hellman with normal deduction, the rules without a variant in
   Tamarin, a `KD` premise that is no exponentiation or no inverse, and an
   exponentiation directly after another (`kdUnadmittedRule`, `kdUnadmittedPremise`,
-  `kdTwice`). Two steps of an xor rule in a row are not excluded. At a union
-  that is one case for `d_mun`, whose `KD` premise `x ++ y` is equated with the chain's
-  start as a whole (the union is not argument-wise), so that it stands for every split
-  of the union modulo AC; no plan of the tests takes it. The criteria's one element out
-  (§8) would allow one case per element of the start, as Tamarin has; the reduction
-  does not take them yet.
+  `kdTwice`). Two steps of an xor rule in a row are not excluded.
+- Tamarin computes the rules of a chain that starts at a multiset union from the term:
+  one instance of `d_union` per flattened argument, `[KD(a₁ ++ … ++ aₙ)] --> [KD(aₖ)]`
+  (`solveChain`, `mkDUnionRule args`, `Goals.hs`:306-318). Over every trace the
+  reduction has one case for `d_mun`, whose `KD` premise `x ++ y` is equated with the
+  chain's start as a whole (the union is not argument-wise), so that it stands for every
+  split of the union modulo AC. Over the traces the criteria of a multiset model keep,
+  where `d_mun` concludes an element (one element out, §8), it has Tamarin's cases
+  instead (`checkChainStepR`, `takeOutUnifiers`): for each part of the start under its
+  nested unions, a step of `d_mun` that concludes the part and whose second argument is
+  the union of the other parts, so that its premise is the start again, modulo AC.
+  Where the part is a message variable without a sort, which may be a union, a second
+  case takes an element `x₀` of it out, with the variable equated with `x₀ ++ x₂`;
+  Tamarin counts such a variable as an element (§3). A start with one part, an
+  element, has no case: the union deconstruction reads a union. The soundness of these
+  cases rests on one element out and on the carrier's laws for the union, among them
+  that a union cancels (`GTheory.UnionCarrier.cancel`, from `bag_perm` and
+  `eq_of_perm`: a normal form is the multiset of its elements). The search reads them
+  through the checker, and the step at the union still counts toward the chain's depth
+  bound (`chainDepthBound`).
 
 ## 4. Formula reductions and contradiction checking
 
@@ -2685,11 +2698,11 @@ Limitations:
     fuel 29: at the default fuel the first branch runs out before it solves
     the chain to Alice's share, and the search then explores the rest. The other
     traces over a builtin remain witnesses
-    written out by hand, those of a model over multiset union among them: its
-    source is the exposure analysis's (§3), and no cases are extracted through a
-    union as they are through xor
-    (`Tamalean/Test/Attacker/UnionGap.lean` has the report on the four-line
-    model, and its attack by `witness`). LAK06's `executable` is a trace written
+    written out by hand, but for a model over multiset union whose name a
+    union deconstruction brings out: the chain step at a union takes one
+    element out (§3.2), and `certify` finds the attack on the four-line model
+    of `Tamalean/Test/Attacker/UnionGap.lean`, which also has it by `witness`.
+    LAK06's `executable` is a trace written
     out by hand, and `certify` does not find the attack on its
     `noninjectiveagreementREADER`: it solves the attacker's knowledge of a hash,
     `KU(h(…))`, by the rules, and finds the reader's received value as a sum of
@@ -4464,8 +4477,9 @@ logs only `KU` actions in place of what it removes, so the labels are kept, and
 the merges run again after it. The criterion sits on pairing and the merges,
 under union elements, whose elimination takes elements out one at a time too,
 and fresh names, whose elimination puts in constructions only; it is a condition
-on single steps, so every prefix of a trace keeps it. No checker reduction reads
-it yet (§3.2).
+on single steps, so every prefix of a trace keeps it. The chain step over the
+non-redundant traces reads it (§3.2): its evidence is the union's (`UnionSplit`),
+which includes one element out.
 
 Fresh names are Tamarin's forbidden-`KD` condition (`hasForbiddenKD` in
 `Theory/Constraint/Solver/Contradictions.hs`, a condition of the implementation that

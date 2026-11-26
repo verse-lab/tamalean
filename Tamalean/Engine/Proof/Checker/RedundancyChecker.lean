@@ -32,7 +32,8 @@ for criteria that have the evidence its soundness needs.  The evidence is the ch
 criteria's (which know no checker): `ReductionEvidence R`, a class indexed by the criteria, which
 every criteria have (`ReductionEvidence.none`, enabling nothing) and a model registers for its
 own (the frontend does, `Builtin.evidence`, `Builtin.unionEvidence`).  There are five such
-reductions, and with the data of no criteria the checker rejects them:
+reductions, and with the data of no criteria the checker rejects them, and one more whose cases
+change with the evidence (the chain step, below):
 
 * eager splitting of a transparent constructor application (`Reduction.kuImplicit`,
   `checkKuImplicitReduction`), Tamarin's `insertAction`, for the heads the evidence names
@@ -57,6 +58,13 @@ reductions, and with the data of no criteria the checker rejects them:
   `ReductionEvidence.constructionNormal`, up to the arrangement of AC factors (`irreducibleAC`) at
   those of `ReductionEvidence.constructionNormalAC`; its soundness is the certificate's
   `ConstructionIrreducible` and `ConstructionIrreducibleAC` (`constructionNormal_extends`).
+
+The chain step (`Reduction.chainStep`, `checkChainStepR`) has the plain checker's cases, but at
+the union deconstruction of a union symbol the evidence names (`ReductionEvidence.unions`): there
+it takes one element out of the union, one case per element, as Tamarin's chain step at a union
+does (`chainStepAtBranchesR`); its soundness is the certificate's `UnionSplit`, which includes
+one element out (`checkChainStepR_extends`).  With no union symbol it is the plain chain step
+(`checkChainStepR_nil`).
 
 The reductions take the registry's evidence (`RegistryEvidence`): the facts about the registry's
 rules that a model decides once, and that reductions sound on every trace need.  Among those
@@ -87,13 +95,15 @@ namespace Tamalean.Core.Refutation
 
 variable {Sig : GProtocolSignature}
 
-/-- The reduction is one the plain checker rejects and the checker over non-redundant traces
-(`checkPlanR`) handles: eager splitting (`kuImplicit`), the merges (`kuUnique`, `kdUnique`),
+/-- The reduction is one whose cases over non-redundant traces (`checkPlanR`) are not those of the
+plain checker: eager splitting (`kuImplicit`), the merges (`kuUnique`, `kdUnique`),
 deconstruction before construction (`kdBeforeKu`) and construction nodes in normal form
-(`constructionNormal`), which are sound only on non-redundant traces. -/
+(`constructionNormal`), which the plain checker rejects, and the chain step (`chainStep`), whose
+step at a union takes one element out there (`checkChainStepR`).  They are sound only on
+non-redundant traces. -/
 def Reduction.needsNonRedundant : Reduction Sig → Bool
   | .kuImplicit _ _ | .kuUnique _ _ _ | .kdUnique _ _ _ | .kdBeforeKu _ _ _
-  | .constructionNormal _ => true
+  | .constructionNormal _ | .chainStep _ _ _ _ => true
   | _ => false
 
 end Tamalean.Core.Refutation
@@ -138,7 +148,8 @@ structure CriteriaData (Sig : GProtocolSignature) where
   criterion).  No reduction reads it: what checks a concrete trace does (the check of the trace
   read off a leaf, `SolvedForm.traceFailure`). -/
   freshNames : Bool := false
-  /-- The union symbols whose logged `KU` the checker splits into the elements'. -/
+  /-- The union symbols whose logged `KU` the checker splits into the elements', and whose
+  union deconstruction takes one element out in a chain step (`checkChainStepR`). -/
   unions : List Sig.FunSym := []
   /-- The search substitutes a definition of the context as soon as it has one
   (`Reduction.substitute`, `Search.substitutionMove?`), as Tamarin applies the substitution of
@@ -338,6 +349,252 @@ def checkKuUnionReduction (registry : GRuleRegistry Sig) (unions : List Sig.FunS
       else none
   | _ => none
 
+/-! ## The chain step at a union: one element out
+
+Tamarin extends a chain from the `KD` of a union `a₁ ++ … ++ aₙ` by one instance of the union
+deconstruction per flattened argument, `[KD(a₁ ++ … ++ aₙ)] --> [KD(aₖ)]` (`solveChain`,
+`mkDUnionRule args`, `lib/theory/src/Theory/Constraint/Solver/Goals.hs`:306-318).  Tamalean's
+union deconstruction (`AttackerRules.kdUnionRule`) concludes any part of a union, and the chain
+step over every trace (`chainStepAtBranches`) has one case for it, whose premise `x₀ ++ x₁` is
+equated with the chain's start as a whole: it stands for every split of the union.  On the traces
+where the union deconstruction concludes an element (*one element out*, `OneElementOut`, which the
+evidence of a union symbol certifies), the step at the union deconstruction of a union symbol the
+evidence names has one case per part `p` of the start under its nested unions
+(`unionPatternParts`):
+
+* where `p` denotes an element (`elementPattern`), the step concludes `p`;
+* where `p` may be a union (a message variable without a sort), two cases: the step concludes
+  `p`, an element then, or an element `x₀` of it, `p = x₀ ++ x₂`.
+
+In each case the step's second part `x₁` is the rest of the start, the union of its other parts,
+so that the step reads the start, as Tamarin's `[KD(a₁ ++ … ++ aₙ)] --> [KD(aₖ)]` does.  Tamarin
+counts a message variable among the flattened arguments as an element (`LIMITATIONS.md`, §3); the
+second case is the variable made explicit.  A part is concluded whole only where the
+start has two parts at least: the premise of the union deconstruction is a union, and an element
+is none.  Each case is a unification of the rule's premise `x₀ ++ x₁` with the start
+(`takeOutUnifiers`), so it has the form of every case of a chain step that goes into a step
+(`chainLinkCase`): the edge into the step, its node, the equations, and the chain from its
+conclusion. -/
+
+/-- **The union symbol of `unions` whose union deconstruction the rule is**, if any. -/
+def unionDeconstructionOf? (unions : List Sig.FunSym) (lr : GLawfulProtocolRule Sig) :
+    Option Sig.FunSym :=
+  unions.find? fun u => decide (lr.rule = AttackerRules.kdUnionRule Sig u)
+
+/-- **The union of the patterns `ps`**, `p₁ ++ (p₂ ++ (… ++ pₙ))`, and the one pattern of a list
+of one. -/
+def unionOfParts (u : Sig.FunSym) : List Sig.GTermPattern → Sig.GTermPattern
+  | [] => .func u []
+  | [p] => p
+  | p :: q :: ps => .func u [p, unionOfParts u (q :: ps)]
+
+/-- **The ways the union deconstruction at `u` takes one element out of the start `w`**, as
+unifications of its premise `x₀ ++ x₁` with `w`, each with `x₁` the rest of the start, so that the
+premise is the start's union of parts again, and with the premise's equation with `w` kept; for
+each part `p` of `w` (`unionPatternParts`):
+
+* `x₀` bound to `p`, where `w` has two parts at least;
+* where `p` may be a union (no `elementPattern`): `x₀` new, with `p = x₀ ++ x₂` for a new `x₂`,
+  and `x₁` the union of `x₂` and the other parts.  Where `p` is `w` itself, the premise's equation
+  with `w` says it already.  A part with a metavariable at or above `bound` (the supply's, above
+  every metavariable of a context it bounds) is not equated with `x₀ ++ x₂`, whose `x₂` would not
+  be new to it.
+
+The rest of the start is in the context's names (a binding is not renamed): `x₂` is the
+metavariable `bound + 2`, as the case's renaming of the rule's parameters above the supply names
+it (`Bindings.toSubstOffset`). -/
+def takeOutUnifiers (registry : GRuleRegistry Sig) (u : Sig.FunSym) (ctx : Ctx Sig) (bound : Nat)
+    (w : Sig.GTermPattern) : List (Unified Sig) :=
+  let premise : Sig.GTermPattern := .func u [.metaVar ⟨0⟩, .metaVar ⟨1⟩]
+  let parts := unionPatternParts u w
+  parts.flatMap fun p =>
+    (if 2 ≤ parts.length then
+      [([(⟨0⟩, p), (⟨1⟩, unionOfParts u (parts.erase p))], [(premise, w)])] else []) ++
+    (if elementPattern registry u ctx p then []
+      else if p ≠ w ∧ p.metas.all (·.val < bound) then
+        [([(⟨1⟩, unionOfParts u (.metaVar ⟨bound + 2⟩ :: parts.erase p))],
+          [(.func u [.metaVar ⟨0⟩, .metaVar ⟨2⟩], p), (premise, w)])]
+      else [([], [(premise, w)])])
+
+/-- **The cases of a chain's first link into a step of the rule `lr`**, from the chain's start
+`w` after the context's definitions, over the traces the criteria keep: at the union
+deconstruction of a union symbol of `unions`, one case per way it takes an element out of `w`
+(`takeOutUnifiers`); at any other deconstruction rule, the cases of `chainStepAtBranches`, one per
+`KD` premise whose unification with `w` the theory does not rule out. -/
+def chainLinkCasesR (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+    (unions : List Sig.FunSym) (next : Supply) (ctx : Ctx Sig) (s : TimeMetaId) (k : Nat)
+    (t : TimeMetaId) (l : Nat) (w : Sig.GTermPattern) (lr : GLawfulProtocolRule Sig) :
+    List (Supply × Ctx Sig) :=
+  match unionDeconstructionOf? unions lr with
+  | some u =>
+      if registry.theory.clashTerm (.func u [.metaVar ⟨0⟩, .metaVar ⟨1⟩]) w then []
+      else (takeOutUnifiers registry u ctx.expand next.term w).map
+        (chainLinkCase registry next ctx s k t l lr 0)
+  | none =>
+      if lr.rule.isDeconstruction then
+        lr.rule.premises.zipIdx.filterMap fun (P, kd) =>
+          match P with
+          | .KD carrier =>
+              if registry.theory.clashTerm carrier w then none
+              else (unifyTerm registry.theory (sortedParams lr) carrier w ([], [])).map
+                (chainLinkCase registry next ctx s k t l lr kd)
+          | _ => none
+      else []
+
+/-- **The cases of one link of a chain over the traces the criteria keep**: those of
+`chainStepAtBranches`, the chain's end and a step of each deconstruction rule, but at the union
+deconstruction of a union symbol of `unions`, whose cases take one element out of the start
+(`chainLinkCasesR`).  With no union symbol they are `chainStepAtBranches`' cases
+(`chainStepAtBranchesR_nil`). -/
+def chainStepAtBranchesR (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+    (unions : List Sig.FunSym) (next : Supply) (ctx : Ctx Sig) (s : TimeMetaId) (k : Nat)
+    (t : TimeMetaId) (l : Nat) (a b : Sig.GTermPattern) : List (Supply × Ctx Sig) :=
+  let defs := ctxDefs registry.theory ctx
+  let res := resolveN defs (defs.length + 1)
+  (match unifyParts registry.theory (res a) (res b) with
+    | some eqs =>
+        [next.case registry.theory
+          (Constraint.edge s k t l :: eqs.map (fun e => Constraint.eqTerm e.1 e.2)) ctx]
+    | none => []) ++
+  registry.rules.flatMap (chainLinkCasesR registry unions next ctx s k t l (res a))
+
+/-- **The `chainStep s k t l` reduction over the traces the criteria keep**, for the union symbols
+`unions` of their evidence: `checkChainStepAtReduction` with the cases `chainStepAtBranchesR`, in
+which the step at a union takes one element out, as Tamarin's chain step at a union does. -/
+def checkChainStepR (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+    (unions : List Sig.FunSym) (next : Supply) (ctx : Ctx Sig) (s : TimeMetaId) (k : Nat)
+    (t : TimeMetaId) (l : Nat) : Option (List (Supply × Ctx Sig)) :=
+  if ctx.contains (.chain s k t l) then
+    match ((nodesAt ctx s).head?).bind (·.conclusionN? registry.theory k),
+        ((nodesAt ctx t).head?).bind (·.premiseN? registry.theory l) with
+    | some (.KD a), some (.KD b) =>
+        some (chainStepAtBranchesR registry unions next ctx s k t l a b)
+    | _, _ => none
+  else none
+
+/-- **With no union symbol the chain step is the plain one.** -/
+theorem chainStepAtBranchesR_nil (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+    (next : Supply) (ctx : Ctx Sig) (s : TimeMetaId) (k : Nat) (t : TimeMetaId) (l : Nat)
+    (a b : Sig.GTermPattern) :
+    chainStepAtBranchesR registry [] next ctx s k t l a b =
+      chainStepAtBranches registry next ctx s k t l a b := rfl
+
+theorem checkChainStepR_nil (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+    (next : Supply) (ctx : Ctx Sig) (s : TimeMetaId) (k : Nat) (t : TimeMetaId) (l : Nat) :
+    checkChainStepR registry [] next ctx s k t l =
+      checkChainStepAtReduction registry next ctx s k t l := rfl
+
+/-- **The ways one element comes out**: for a part `p` of the start, `x₀` bound to `p` and `x₁` to
+the other parts; or `x₁` bound to `x₂` and the other parts, with `p = x₀ ++ x₂`; or nothing but
+the premise's equation with the start, which every way keeps. -/
+theorem mem_takeOutUnifiers {registry : GRuleRegistry Sig} {u : Sig.FunSym} {ctx : Ctx Sig}
+    {bound : Nat} {w : Sig.GTermPattern} {f : Unified Sig}
+    (h : f ∈ takeOutUnifiers registry u ctx bound w) :
+    ∃ p ∈ unionPatternParts u w,
+      (2 ≤ (unionPatternParts u w).length ∧
+        f = ([(⟨0⟩, p), (⟨1⟩, unionOfParts u ((unionPatternParts u w).erase p))],
+          [(.func u [.metaVar ⟨0⟩, .metaVar ⟨1⟩], w)])) ∨
+      f = ([(⟨1⟩, unionOfParts u (.metaVar ⟨bound + 2⟩ :: (unionPatternParts u w).erase p))],
+        [(.func u [.metaVar ⟨0⟩, .metaVar ⟨2⟩], p), (.func u [.metaVar ⟨0⟩, .metaVar ⟨1⟩], w)]) ∨
+      f = ([], [(.func u [.metaVar ⟨0⟩, .metaVar ⟨1⟩], w)]) := by
+  unfold takeOutUnifiers at h
+  obtain ⟨p, hp, h⟩ := List.mem_flatMap.mp h
+  refine ⟨p, hp, ?_⟩
+  rcases List.mem_append.mp h with h | h
+  · split at h
+    · rename_i h2
+      exact .inl ⟨h2, List.mem_singleton.mp h⟩
+    · cases h
+  · split at h
+    · cases h
+    · split at h
+      · exact .inr (.inl (List.mem_singleton.mp h))
+      · exact .inr (.inr (List.mem_singleton.mp h))
+
+/-- Every way keeps the equation of the union deconstruction's premise with the start. -/
+theorem premise_mem_of_mem_takeOutUnifiers {registry : GRuleRegistry Sig} {u : Sig.FunSym}
+    {ctx : Ctx Sig} {bound : Nat} {w : Sig.GTermPattern} {f : Unified Sig}
+    (h : f ∈ takeOutUnifiers registry u ctx bound w) :
+    (.func u [.metaVar ⟨0⟩, .metaVar ⟨1⟩], w) ∈ f.2 := by
+  obtain ⟨p, -, ⟨-, rfl⟩ | rfl | rfl⟩ := mem_takeOutUnifiers h <;> simp
+
+/-- The union deconstruction is a deconstruction rule. -/
+theorem kdUnionRule_isDeconstruction (u : Sig.FunSym) :
+    (AttackerRules.kdUnionRule Sig u).isDeconstruction = true := by
+  simp [GProtocolRule.isDeconstruction, DeconstructionFirst.destruction?,
+    AttackerRules.kdUnionRule, DeconstructionFirst.kdArg?, DeconstructionFirst.kuArg?]
+
+theorem unionDeconstructionOf?_some {unions : List Sig.FunSym} {lr : GLawfulProtocolRule Sig}
+    {u : Sig.FunSym} (h : unionDeconstructionOf? unions lr = some u) :
+    u ∈ unions ∧ lr.rule = AttackerRules.kdUnionRule Sig u := by
+  unfold unionDeconstructionOf? at h
+  have hf := List.find?_some h
+  exact ⟨List.mem_of_find?_eq_some h, of_decide_eq_true hf⟩
+
+/-- **What a case of the chain step over non-redundant traces is**: the chain's end, with the
+equations between the parts of its two `KD`s, or a case into a step of a deconstruction rule of
+the registry at a `KD` premise of it (`chainLinkCase`), whose premise the theory does not tell apart
+from the chain's start after the context's definitions, and whose unification with it is the plain
+checker's (`unifyTerm`) or, at the union deconstruction of a union symbol of `unions`, one that
+takes an element out (`takeOutUnifiers`). -/
+theorem mem_chainStepAtBranchesR {registry : GRuleRegistry Sig} [RegistryEvidence registry]
+    {unions : List Sig.FunSym} {next : Supply} {ctx : Ctx Sig} {s : TimeMetaId} {k : Nat}
+    {t : TimeMetaId} {l : Nat} {a b : Sig.GTermPattern} {c : Supply × Ctx Sig}
+    (hc : c ∈ chainStepAtBranchesR registry unions next ctx s k t l a b) :
+    (∃ eqs, unifyParts registry.theory
+        (resolveN (ctxDefs registry.theory ctx) ((ctxDefs registry.theory ctx).length + 1) a)
+        (resolveN (ctxDefs registry.theory ctx) ((ctxDefs registry.theory ctx).length + 1) b) =
+          some eqs ∧
+        c = next.case registry.theory
+          (Constraint.edge s k t l :: eqs.map (fun e => Constraint.eqTerm e.1 e.2)) ctx) ∨
+    ∃ lr ∈ registry.rules, ∃ (kd : Nat) (carrier : Sig.GTermPattern) (found : Unified Sig),
+      lr.rule.isDeconstruction = true ∧ lr.rule.premises[kd]? = some (.KD carrier) ∧
+      registry.theory.clashTerm carrier
+        (resolveN (ctxDefs registry.theory ctx) ((ctxDefs registry.theory ctx).length + 1) a) =
+          false ∧
+      (unifyTerm registry.theory (sortedParams lr) carrier
+          (resolveN (ctxDefs registry.theory ctx) ((ctxDefs registry.theory ctx).length + 1) a)
+          ([], []) = some found ∨
+        ∃ u, lr.rule = AttackerRules.kdUnionRule Sig u ∧
+          carrier = .func u [.metaVar ⟨0⟩, .metaVar ⟨1⟩] ∧
+          found ∈ takeOutUnifiers registry u ctx.expand next.term
+            (resolveN (ctxDefs registry.theory ctx) ((ctxDefs registry.theory ctx).length + 1)
+              a)) ∧
+      c = chainLinkCase registry next ctx s k t l lr kd found := by
+  unfold chainStepAtBranchesR at hc
+  rcases List.mem_append.mp hc with hc | hc
+  · left
+    split at hc
+    · rename_i eqs heqs
+      exact ⟨eqs, heqs, List.mem_singleton.mp hc⟩
+    · cases hc
+  · right
+    obtain ⟨lr, hlr, hc⟩ := List.mem_flatMap.mp hc
+    unfold chainLinkCasesR at hc
+    split at hc
+    · rename_i u hU
+      have hrule := (unionDeconstructionOf?_some hU).2
+      split at hc
+      · cases hc
+      · rename_i hno
+        obtain ⟨found, hf, rfl⟩ := List.mem_map.mp hc
+        refine ⟨lr, hlr, 0, _, found, by rw [hrule]; exact kdUnionRule_isDeconstruction u,
+          by rw [hrule]; rfl, by simpa using hno, .inr ⟨u, hrule, rfl, hf⟩, rfl⟩
+    · split at hc
+      · rename_i hdec
+        obtain ⟨⟨P, kd⟩, hPkd, hP⟩ := List.mem_filterMap.mp hc
+        dsimp only at hP
+        split at hP
+        · rename_i carrier
+          split at hP
+          · cases hP
+          · rename_i hno
+            obtain ⟨found, hfound, rfl⟩ := Option.map_eq_some_iff.mp hP
+            exact ⟨lr, hlr, kd, carrier, found, hdec, List.mk_mem_zipIdx_iff_getElem?.mp hPkd,
+              by simpa using hno, .inl hfound, rfl⟩
+        · cases hP
+      · cases hc
+
 /-! ## The merges of repeated knowledge
 
 Tamarin's simplifier identifies two nodes with a `KU` action of one term, and two nodes with a
@@ -515,7 +772,8 @@ def checkConstructionNormalReduction (registry : GRuleRegistry Sig)
 /-- One reduction over the traces the criteria keep, with their data `D` and the supply `next`
 of the context: eager splitting for the heads and the union symbols it names, the merges and the
 ordering it enables, the normal-form condition on the construction nodes of the symbols it names,
-every other reduction by `checkReductionFrom`, with the registry's evidence.
+the chain step with one element out at the union symbols it names, every other reduction by
+`checkReductionFrom`, with the registry's evidence.
 
 **The hook for reductions that need non-redundant traces.**  Such a reduction gets an arm here,
 before the fallback.  Its evidence is the criteria's `ReductionEvidence`, which the data carries:
@@ -534,6 +792,7 @@ def checkReductionFromR (registry : GRuleRegistry Sig) [RegistryEvidence registr
   | .constructionNormal s =>
       checkConstructionNormalReduction registry D.constructionNormal D.constructionNormalAC next
         ctx s
+  | .chainStep s k t l => checkChainStepR registry D.unions next ctx s k t l
   | r => checkReductionFrom registry next ctx r
 
 /-- **One reduction of a plan over the traces the criteria keep, with graph sources first**:

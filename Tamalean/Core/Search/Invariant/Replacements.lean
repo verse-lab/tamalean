@@ -766,6 +766,7 @@ theorem checkReductionFromR_decomposition (registry : GRuleRegistry Sig)
   | constructionNormal s =>
       have h' : checkConstructionNormalReduction registry _ _ next ctx s = some cases := h
       exact d (constructionNormal_decomposition registry h')
+  | chainStep s k t l => exact d (chainStepR_decomposition registry h)
   | _ =>
       simp only [checkReductionFromR] at h
       exact checkReductionFrom_decomposition registry hn ht hr h

@@ -1108,6 +1108,15 @@ theorem unifiedEquates_of_equations {T : GTheory Sig} {u : Unified Sig} {off : N
     simp only [Unified.equations, List.mem_filterMap, List.mem_reverse]
     exact ⟨e, he, by simp [hs]⟩
 
+/-- **Each equation a unification keeps is solved** by a solution of the equations it leaves,
+its parameters replaced as in the unification's substitution. -/
+theorem equates_of_mem_equations {T : GTheory Sig} {u : Unified Sig} {off : Nat}
+    {θ : Sig.TermValuation}
+    (hθ : ∀ a b, Constraint.eqTerm a b ∈ u.equations off → a.evalT T θ = b.evalT T θ)
+    {e : Sig.GTermPattern × Sig.GTermPattern} (he : e ∈ u.2) :
+    (e.1.subst (u.1.toSubstOffset off)).evalT T θ = e.2.evalT T θ :=
+  (unifiedEquates_of_equations hθ).2 e he
+
 /-- **What `unifyTerm` keeps makes its two patterns one**, modulo the theory: the converse of
 `unifyTerm_sound`, for the substitution the unification found (its unbound parameters renamed
 above `off`) and a solution of the equations it leaves. -/

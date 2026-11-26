@@ -152,6 +152,21 @@ def chainStepAtBranches (registry : GRuleRegistry Sig) [RegistryEvidence registr
         | _ => none
     else []
 
+/-- **A case of a chain's first link into a step of the rule `lr`**, at the `KD` premise `kd` of
+its node at the fresh slot `#d`, from the unification `found` of that premise with the chain's
+start: the edge from conclusion `k` of `#s` into it, the step's node with its `KU` premises logged
+before it (`withExploit`), the equations the unification kept, and the chain from the step's
+conclusion to premise `l` of `#t`.  The cases of `chainStepAtBranches` that go into a step have
+this form, and so do those of the chain step over non-redundant traces (`chainStepAtBranchesR`),
+whose step at a union takes one element out. -/
+def chainLinkCase (registry : GRuleRegistry Sig) [RegistryEvidence registry] (next : Supply)
+    (ctx : Ctx Sig) (s : TimeMetaId) (k : Nat) (t : TimeMetaId) (l : Nat)
+    (lr : GLawfulProtocolRule Sig) (kd : Nat) (found : Unified Sig) : Supply × Ctx Sig :=
+  next.case registry.theory (Constraint.edge s k ⟨next.slot⟩ kd ::
+    (withExploit registry (stepRecord lr (found.1.toSubstOffset next.term) ⟨next.slot⟩)
+        (next.slot + 1)
+      ++ found.equations next.term ++ [.chain ⟨next.slot⟩ 0 t l])) ctx
+
 /-- **The `chainStep s k t l` reduction**: the context has the chain from conclusion `k` of `#s`
 to premise `l` of `#t`, the first node it records at `#s` has the conclusion `KD a` there, and
 the first node at `#t` the premise `KD u`; its cases are `chainStepAtBranches`.  It needs no

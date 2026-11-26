@@ -1426,6 +1426,21 @@ theorem chainStep_plain [RegistryEvidence registry] {s : TimeMetaId} {k : Nat} {
       · cases hP
     · cases hlr
 
+theorem chainStepR_plain [RegistryEvidence registry] {unions : List Sig.FunSym} {s : TimeMetaId}
+    {k : Nat} {t : TimeMetaId} {l : Nat}
+    (h : checkChainStepR registry unions next ctx s k t l = some cases) :
+    AddsPlain registry.theory ctx cases := by
+  unfold checkChainStepR at h
+  repeat' split at h
+  all_goals (try cases h)
+  intro c hc
+  rcases mem_chainStepAtBranchesR hc with ⟨eqs, -, rfl⟩ |
+      ⟨lr, -, kd, carrier, found, -, -, -, -, rfl⟩
+  · exact AddsPlain.case (by simp) _ (List.mem_singleton_self _)
+  · exact ⟨_, rfl, plainIn_cons.mpr ⟨rfl, plainIn_append.mpr ⟨plainIn_append.mpr
+      ⟨plainIn_withExploit _ (plainIn_stepRecord _ _ _) _, plainIn_unifiedEquations _ _⟩,
+      by simp⟩⟩⟩
+
 theorem irreducibleEq_plain {l r p q : Sig.GTermPattern}
     (h : checkIrreducibleEqReduction registry next ctx l r p q = some cases) :
     AddsPlain registry.theory ctx cases := by
@@ -2026,6 +2041,7 @@ theorem checkReductionFromR_covered (registry : GRuleRegistry Sig) [RegistryEvid
   | kdUnique t i j => exact (kdUnique_plain registry h).cases hctx
   | kdBeforeKu t i j => exact (kdBeforeKu_plain registry h).cases hctx
   | constructionNormal s => exact absurd ⟨hv, hg⟩ (checkConstructionNormalReduction_eq_some h).1
+  | chainStep s k t l => exact (chainStepR_plain registry h).cases hctx
   | _ =>
       simp only [checkReductionFromR] at h
       exact from_ hi h

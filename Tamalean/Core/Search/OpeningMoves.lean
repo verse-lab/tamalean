@@ -351,7 +351,7 @@ theorem acceptedMoves_ne_nil_of_not_openedIn_msg {registry : GRuleRegistry Sig}
               sortConditions s ⟨l.next.term⟩) l.ctx] := by
         simp [checkReductionFrom, checkOpenExistsMsg, hin, hcf]
       refine FormulaMoves.searchAccept_of_progress (r := .openExistsMsg (.exM s x body))
-        (fun _ _ => nofun) (fun _ _ => nofun) hc fun c hc' => ?_
+        (fun _ _ => nofun) (fun _ _ => nofun) (fun _ _ _ _ => nofun) hc fun c hc' => ?_
       rw [List.mem_singleton.mp hc']
       refine FormulaMoves.progresses_case List.mem_cons_self rfl fun hm => ?_
       -- the instance has no destructor, so the checker writes it as it is
@@ -396,7 +396,7 @@ theorem acceptedMoves_ne_nil_of_not_openedIn_msg {registry : GRuleRegistry Sig}
               (fun j => if j = bound then ⟨l.next.slot⟩ else j))] l.ctx] := by
           simp [checkReductionFrom, checkOpenExistsFormula, hin, ha, openExistsGeneral, hcf]
         refine FormulaMoves.searchAccept_of_progress (r := .openExistsFormula (.exT bound body))
-          (fun _ _ => nofun) (fun _ _ => nofun) hc fun c hc' => ?_
+          (fun _ _ => nofun) (fun _ _ => nofun) (fun _ _ _ _ => nofun) hc fun c hc' => ?_
         rw [List.mem_singleton.mp hc']
         refine FormulaMoves.progresses_case (List.mem_singleton_self _) rfl
           (FormulaMoves.not_mem_readCtx_of_slot hbounds ?_)

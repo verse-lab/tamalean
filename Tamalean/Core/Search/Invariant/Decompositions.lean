@@ -678,19 +678,71 @@ theorem chainStep_decomposition {s : TimeMetaId} {k : Nat} {t : TimeMetaId} {l :
                 (found.1.toSubstOffset next.term) ⟨next.slot⟩ (next.slot + 1)
               simp only [List.mem_cons, List.not_mem_nil, or_false]
               rintro p (rfl | rfl | rfl)
-              · refine EdgeFrom.unfolds (off := next.term) hch ha hPkd hfound ?_ ?_
+              · refine EdgeFrom.unfolds (off := next.term) hch ha hPkd (.inl hfound) ?_ ?_
                 · exact List.mem_append_left _ (List.mem_cons_of_mem _
                     (List.mem_append_left _ (List.mem_append_left _ hnode)))
                 · intro e he
                   exact List.mem_append_left _ (List.mem_cons_of_mem _
                     (List.mem_append_left _ (List.mem_append_right _ he)))
               · exact ⟨rfl, rfl, rfl, .inr ⟨hlr, hdec, s, k, t, l, a, kd, carrier, hch, ha,
-                  hPkd, hfound⟩, t, l, by simp⟩
+                  hPkd, .inl hfound⟩, t, l, by simp⟩
               · exact ⟨⟨lr, _, List.mem_append_left _ (List.mem_cons_of_mem _
                   (List.mem_append_left _ (List.mem_append_left _ hnode))), .inr hdec⟩,
                   m, w, hm, hmw⟩
           · cases hP
         · cases hc
+    · cases h
+  · cases h
+
+/-- **`chainStep` over non-redundant traces**: as `chainStep_decomposition`; at the union
+deconstruction of a union symbol of `unions`, the step's unification takes an element out of the
+chain's start (`ChainUnifies`). -/
+theorem chainStepR_decomposition {unions : List Sig.FunSym} {s : TimeMetaId} {k : Nat}
+    {t : TimeMetaId} {l : Nat}
+    (h : checkChainStepR registry unions next ctx s k t l = some cases) :
+    ∀ c ∈ cases, Decomposed registry sources next ctx c := by
+  unfold checkChainStepR at h
+  split at h
+  · rename_i hch₀
+    have hch := List.contains_iff_mem.mp hch₀
+    split at h
+    · rename_i a w ha hw
+      cases h
+      obtain ⟨m, hm, hmw⟩ := Option.bind_eq_some_iff.mp hw
+      intro c hc
+      rcases mem_chainStepAtBranchesR hc with ⟨E, hE, rfl⟩ |
+          ⟨lr, hlr, kd, carrier, found, hdec, hPkd, -, hfound, rfl⟩
+      · refine Decomposed.single [.edge s k t l, .eqs true E]
+          (by simp [Piece.denote, Constraint.eqTerm]) ?_ _ (List.mem_singleton_self _)
+        simp only [List.mem_cons, List.not_mem_nil, or_false]
+        rintro p (rfl | rfl)
+        · refine EdgeFrom.ends hch ha hw hE fun e he => ?_
+          exact List.mem_append_left _ (List.mem_cons_of_mem _ he)
+        · exact EqsFrom.ends hch ha hw hE
+      · have hfound' : ChainUnifies registry ctx next.term lr carrier
+            (afterDefs registry.theory ctx a) found := by
+          rcases hfound with hf | ⟨un, -, hc, hm⟩
+          · exact .inl hf
+          · exact .inr ⟨un, hc, hm⟩
+        unfold chainLinkCase
+        refine Decomposed.single [.edge s k ⟨next.slot⟩ kd,
+          .recorded lr found next.term ⟨next.slot⟩ (next.slot + 1), .chain ⟨next.slot⟩ t l]
+          (by simp [Piece.denote]) ?_ _ (List.mem_singleton_self _)
+        have hnode := node_mem_withExploit_stepRecord registry lr
+          (found.1.toSubstOffset next.term) ⟨next.slot⟩ (next.slot + 1)
+        simp only [List.mem_cons, List.not_mem_nil, or_false]
+        rintro p (rfl | rfl | rfl)
+        · refine EdgeFrom.unfolds (off := next.term) hch ha hPkd hfound' ?_ ?_
+          · exact List.mem_append_left _ (List.mem_cons_of_mem _
+              (List.mem_append_left _ (List.mem_append_left _ hnode)))
+          · intro e he
+            exact List.mem_append_left _ (List.mem_cons_of_mem _
+              (List.mem_append_left _ (List.mem_append_right _ he)))
+        · exact ⟨rfl, rfl, rfl, .inr ⟨hlr, hdec, s, k, t, l, a, kd, carrier, hch, ha,
+            hPkd, hfound'⟩, t, l, by simp⟩
+        · exact ⟨⟨lr, _, List.mem_append_left _ (List.mem_cons_of_mem _
+            (List.mem_append_left _ (List.mem_append_left _ hnode))), .inr hdec⟩,
+            m, w, hm, hmw⟩
     · cases h
   · cases h
 

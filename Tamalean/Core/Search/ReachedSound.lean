@@ -43,27 +43,52 @@ variable {Sig : GProtocolSignature}
 /-! ## The two checkers agree but on `solveAction` -/
 
 /-- **The checker over every trace and the checker over the traces the criteria keep accept a
-reduction other than `solveAction` and `solvePremise` alike**: the second sends every other
-reduction to the first, or, for those sound only on non-redundant traces, has an arm of its own
-where the first accepts none.  (At `solveAction` the second reads the source table first, and at
+reduction other than `solveAction`, `solvePremise` and `chainStep` alike**: the second sends every
+other reduction to the first, or, for those sound only on non-redundant traces, has an arm of its
+own where the first accepts none.  (At `chainStep` the second takes one element out of a union, at
+the union symbols of its data.)  (At `solveAction` the second reads the source table first, and at
 both the plan checker's reduction, which the search's pruning reads, reads the data's graph
 sources first, `checkReductionFromG`.) -/
 theorem prunedCasesR_of_prunedCases {registry : GRuleRegistry Sig} [RegistryEvidence registry]
     {D : CriteriaData Sig} {next : Supply}
     {ctx : Ctx Sig} {r : Reduction Sig} {cs : List (Supply × Ctx Sig)}
     (hr : ∀ s A, r ≠ .solveAction s A) (hr' : ∀ t l, r ≠ .solvePremise t l)
+    (hc : ∀ s k t l, r ≠ .chainStep s k t l)
     (h : prunedCases registry next ctx r = some cs) :
     prunedCasesR registry D next ctx r = some cs := by
   cases r <;> first
     | exact h
     | exact absurd rfl (hr _ _)
     | exact absurd rfl (hr' _ _)
+    | exact absurd rfl (hc _ _ _ _)
     | simp [prunedCases, checkReductionFrom] at h
 
 /-- The moves on the goal's equations are no `solveAction`: decompositions and rewritings. -/
 theorem ne_solveAction_of_mem_equationMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
     {r : Reduction Sig} (h : r ∈ equationMoves registry ctx) : ∀ s A, r ≠ .solveAction s A := by
   intro s A hr
+  subst hr
+  unfold equationMoves at h
+  dsimp only at h
+  split at h
+  · cases h
+  split at h
+  · cases h
+  rcases List.mem_append.mp h with h | h
+  · unfold decomposeTermEqMoves at h
+    obtain ⟨_, -, h⟩ := List.mem_filterMap.mp h
+    repeat' split at h
+    all_goals cases h
+  · obtain ⟨_, -, h⟩ := List.mem_flatMap.mp h
+    obtain ⟨_, -, h⟩ := List.mem_filterMap.mp h
+    repeat' split at h
+    all_goals cases h
+
+/-- The moves on the goal's equations are no `chainStep`: decompositions and rewritings. -/
+theorem ne_chainStep_of_mem_equationMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+    {r : Reduction Sig} (h : r ∈ equationMoves registry ctx) :
+    ∀ s k t l, r ≠ .chainStep s k t l := by
+  intro s k t l hr
   subst hr
   unfold equationMoves at h
   dsimp only at h
@@ -107,6 +132,23 @@ sorted term. -/
 theorem ne_solveAction_of_mem_evaluationMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
     {r : Reduction Sig} (h : r ∈ evaluationMoves registry ctx) : ∀ s A, r ≠ .solveAction s A := by
   intro s A hr
+  subst hr
+  unfold evaluationMoves at h
+  dsimp only at h
+  split at h
+  · cases h
+  · rcases List.mem_append.mp h with h | h
+    · obtain ⟨_, -, h⟩ := List.mem_filterMap.mp h
+      simp at h
+    · obtain ⟨_, -, h⟩ := List.mem_map.mp h
+      cases h
+
+/-- The moves that evaluate a term are no `chainStep`: the variants of a definition or of a
+sorted term. -/
+theorem ne_chainStep_of_mem_evaluationMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+    {r : Reduction Sig} (h : r ∈ evaluationMoves registry ctx) :
+    ∀ s k t l, r ≠ .chainStep s k t l := by
+  intro s k t l hr
   subst hr
   unfold evaluationMoves at h
   dsimp only at h
@@ -177,6 +219,23 @@ theorem ne_solveAction_of_saturationMove? {registry : GRuleRegistry Sig} {ctx : 
   repeat' split at h
   all_goals cases h
 
+/-- The saturation move is no `chainStep`: an instance of a universal. -/
+theorem ne_chainStep_of_saturationMove? {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+    {memo : Memo Sig} {chainBound : Bool} {next : Supply} {capped : Bool} {r : Reduction Sig}
+    (h : saturationMove? registry ctx memo chainBound next capped = some r) :
+    ∀ s k t l, r ≠ .chainStep s k t l := by
+  intro s k t l hr
+  subst hr
+  unfold saturationMove? at h
+  dsimp only at h
+  split at h
+  · cases h
+  obtain ⟨_, -, h⟩ := List.exists_of_findSome?_eq_some h
+  obtain ⟨_, _, h⟩ := findGuardMatch_eq_some _ _ _ h
+  obtain ⟨_, -, h⟩ := List.exists_of_findSome?_eq_some h
+  repeat' split at h
+  all_goals cases h
+
 /-- The saturation step is no `solveAction`: one of the two calls of the saturation move. -/
 theorem ne_solveAction_of_saturationStep? {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply} {chainBound : Bool} {r : Reduction Sig}
@@ -191,6 +250,21 @@ theorem ne_solveAction_of_saturationStep? {registry : GRuleRegistry Sig} {ctx : 
   | none =>
       rw [h₁] at h
       exact ne_solveAction_of_saturationMove? h
+
+/-- The saturation step is no `chainStep`: one of the two calls of the saturation move. -/
+theorem ne_chainStep_of_saturationStep? {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+    {memo : Memo Sig} {next : Supply} {chainBound : Bool} {r : Reduction Sig}
+    (h : saturationStep? registry ctx memo next chainBound = some r) :
+    ∀ s k t l, r ≠ .chainStep s k t l := by
+  unfold saturationStep? at h
+  cases h₁ : saturationMove? registry ctx memo chainBound next chainBound with
+  | some r' =>
+      rw [h₁] at h
+      cases h
+      exact ne_chainStep_of_saturationMove? h₁
+  | none =>
+      rw [h₁] at h
+      exact ne_chainStep_of_saturationMove? h
 
 /-- The saturation move is no `solvePremise`: an instance of a universal. -/
 theorem ne_solvePremise_of_saturationMove? {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
@@ -309,7 +383,8 @@ theorem evaluationMove?_pruned {registry : GRuleRegistry Sig}
     prunedCasesR registry D next ctx m.1 = some m.2 := by
   unfold evaluationMove? at h
   have key : ∀ (rs : List (Reduction Sig)),
-      (∀ r ∈ rs, (∀ s A, r ≠ .solveAction s A) ∧ ∀ t l, r ≠ .solvePremise t l) →
+      (∀ r ∈ rs, (∀ s A, r ≠ .solveAction s A) ∧ (∀ t l, r ≠ .solvePremise t l) ∧
+        ∀ s k t l, r ≠ .chainStep s k t l) →
       ∀ (best : Option (Reduction Sig × List (Supply × Ctx Sig))),
       (∀ b, best = some b → prunedCasesR registry D next ctx b.1 = some b.2) →
       ∀ b, rs.foldl (fun best r =>
@@ -332,13 +407,14 @@ theorem evaluationMove?_pruned {registry : GRuleRegistry Sig}
           split at hb'
           · split at hb'
             · cases hb'
-              exact prunedCasesR_of_prunedCases hr.1 hr.2 hc
+              exact prunedCasesR_of_prunedCases hr.1 hr.2.1 hr.2.2 hc
             · exact hb b hb'
           · cases hb'
-            exact prunedCasesR_of_prunedCases hr.1 hr.2 hc
+            exact prunedCasesR_of_prunedCases hr.1 hr.2.1 hr.2.2 hc
         · exact hb b hb'
   exact key _ (fun _ hr => ⟨ne_solveAction_of_mem_evaluationMoves hr,
-    ne_solvePremise_of_mem_evaluationMoves hr⟩) none (fun _ h => by cases h) m h
+    ne_solvePremise_of_mem_evaluationMoves hr, ne_chainStep_of_mem_evaluationMoves hr⟩) none
+    (fun _ h => by cases h) m h
 
 /-- A move of a list that `filterMap` keeps with the search's acceptance (`prunedCasesR`, the
 cases kept where they progress or where there are none) is checked, with those cases. -/
@@ -380,7 +456,7 @@ theorem mem_backstopMoves_accept {registry : GRuleRegistry Sig}
     obtain ⟨cs, hcs, rfl⟩ := Option.map_eq_some_iff.mp hr'
     rw [List.mem_singleton.mp h]
     exact prunedCasesR_of_prunedCases (ne_solveAction_of_saturationStep? hr)
-      (ne_solvePremise_of_saturationStep? hr) hcs
+      (ne_solvePremise_of_saturationStep? hr) (ne_chainStep_of_saturationStep? hr) hcs
   repeat' split at h
   all_goals exact mem_filterMap_accept h
 
@@ -536,15 +612,16 @@ theorem mem_acceptedMoves_pruned {registry : GRuleRegistry Sig}
     obtain ⟨r, hmem, hr⟩ := List.exists_of_findSome?_eq_some hms
     have hne := ne_solveAction_of_mem_equationMoves hmem
     have hne' := ne_solvePremise_of_mem_equationMoves hmem
+    have hne'' := ne_chainStep_of_mem_equationMoves hmem
     split at hr
     · rename_i hp
       cases hr
       rw [List.mem_singleton.mp h]
-      exact prunedCasesR_of_prunedCases hne hne' hp
+      exact prunedCasesR_of_prunedCases hne hne' hne'' hp
     · split at hr
       · cases hr
         rw [List.mem_singleton.mp h]
-        exact prunedCasesR_of_prunedCases hne hne' (by assumption)
+        exact prunedCasesR_of_prunedCases hne hne' hne'' (by assumption)
       · cases hr
     · cases hr
   split at h
@@ -553,7 +630,7 @@ theorem mem_acceptedMoves_pruned {registry : GRuleRegistry Sig}
     obtain ⟨cs, hcs, rfl⟩ := Option.map_eq_some_iff.mp hr'
     rw [List.mem_singleton.mp h]
     exact prunedCasesR_of_prunedCases (ne_solveAction_of_saturationStep? hr)
-      (ne_solvePremise_of_saturationStep? hr) hcs
+      (ne_solvePremise_of_saturationStep? hr) (ne_chainStep_of_saturationStep? hr) hcs
   split at h
   · -- the moves of every tier at once
     refine of_mem_acrossTierMoves
@@ -564,7 +641,7 @@ theorem mem_acceptedMoves_pruned {registry : GRuleRegistry Sig}
     · exact fun _ hm => nameTermMove?_pruned hm
     · exact fun _ hm => evaluationMove?_pruned hm
     · exact fun _ _ hr hcs => prunedCasesR_of_prunedCases (ne_solveAction_of_saturationStep? hr)
-        (ne_solvePremise_of_saturationStep? hr) hcs
+        (ne_solvePremise_of_saturationStep? hr) (ne_chainStep_of_saturationStep? hr) hcs
   split at h
   · rcases List.mem_append.mp h with h | h
     · exact mem_filterMap_accept ((List.mem_filter.mp h).1)

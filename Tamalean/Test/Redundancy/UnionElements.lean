@@ -678,6 +678,79 @@ example : (registry.replayFrom initialState (criteria.eliminate dtChained)).isSo
     OneElementOut Fun.mun (criteria.eliminate dtChained) := by
   decide +kernel
 
+/-! ## The chain step at a union: one element out
+
+On the traces the criteria keep, the union deconstruction concludes an element, so the chain step
+at it takes one element out of the chain's start, one case per element, as Tamarin's does
+(`mkDUnionRule args`, `solveChain`, `lib/theory/src/Theory/Constraint/Solver/Goals.hs`:306-318).
+Each case's step reads the start itself: `x₀` is the element, `x₁` the union of the other parts
+(`takeOutUnifiers`).  Over every trace the step has one case at the union deconstruction, whose
+premise `x₀ ++ x₁` is equated with the start as a whole, for every split of it.  A message
+variable may be a union, which Tamarin counts as an element: its part has two cases, the variable
+as the element, or an element `x₀` of it, `?1 = x₀ ++ x₂`.
+-/
+
+/-- A chain from the `KD` of `?0 ++ ?1 ++ 'c'`, received at `#0`, to the `KD` premise of a
+`coerce` at `#1`; `?0` is a fresh name, and so is `?1` where `sorted`. -/
+private def chainCtx (sorted : Bool) : Ctx S :=
+  [.chain ⟨0⟩ 0 ⟨1⟩ 0, .node ⟨0⟩ ⟨AttackerRules.irecv S, [unionPat]⟩,
+    .node ⟨1⟩ ⟨AttackerRules.coerce S, [.metaVar ⟨5⟩]⟩,
+    .termCondition (.isFresh (.metaVar ⟨0⟩))] ++
+  (if sorted then [.termCondition (.isFresh (.metaVar ⟨1⟩))] else [])
+
+/-- The instance of the union deconstruction each case puts at the new slot `#2`: its conclusion
+`x₀`, and the rest `x₁`. -/
+private def takenOut (cases : Option (List (Ctx S))) : Option (List (List S.GTermPattern)) :=
+  cases.map fun cs => cs.filterMap fun c => c.findSome? fun x => match x with
+    | .node ⟨2⟩ n => if n.rule.rule.name == "d_mun" then some n.inst else none
+    | _ => none
+
+private def mv (n : Nat) : S.GTermPattern := .metaVar ⟨n⟩
+private def unP (x y : S.GTermPattern) : S.GTermPattern := .func .mun [x, y]
+
+/-- **One case per element**: over the non-redundant traces the step takes `?0`, `?1` or `'c'`
+out of the union, and reads the union, the element with the other two… -/
+example : takenOut (checkReductionR registry criteria.checkerData (chainCtx true)
+      (.chainStep ⟨0⟩ 0 ⟨1⟩ 0)) =
+    some [[mv 0, unP (mv 1) c.toPattern], [mv 1, unP (mv 0) c.toPattern],
+      [c.toPattern, unP (mv 0) (mv 1)]] := by
+  decide +kernel
+
+/-- …where over every trace it has one case, which concludes a new `?6` whatever part of the union
+it is. -/
+example : takenOut (checkReduction registry (chainCtx true) (.chainStep ⟨0⟩ 0 ⟨1⟩ 0)) =
+    some [[mv 6, mv 7]] := by
+  decide +kernel
+
+/-- So does the checker over the traces of criteria without the evidence. -/
+example : takenOut (checkReductionR registry
+      (RedundancyCriteria.none (registry := registry)).checkerData (chainCtx true)
+      (.chainStep ⟨0⟩ 0 ⟨1⟩ 0)) = some [[mv 6, mv 7]] := by
+  decide +kernel
+
+/-- **A message variable may be a union**: unsorted, `?1` has two cases, `?1` the element, or an
+element `?6` of it, with `?1 = ?6 ++ ?8` and the rest `?0 ++ ?8 ++ 'c'` (a node's instance is
+written in normal form). -/
+example : takenOut (checkReductionR registry criteria.checkerData (chainCtx false)
+      (.chainStep ⟨0⟩ 0 ⟨1⟩ 0)) =
+    some [[mv 0, unP (mv 1) c.toPattern], [mv 1, unP (mv 0) c.toPattern],
+      [mv 6, unP (unP (mv 0) (mv 8)) c.toPattern], [c.toPattern, unP (mv 0) (mv 1)]] := by
+  decide +kernel
+
+example : ((checkReductionR registry criteria.checkerData (chainCtx false)
+      (.chainStep ⟨0⟩ 0 ⟨1⟩ 0)).map fun cs =>
+        cs.any fun c => c.contains (Constraint.eqTerm (unP (mv 6) (mv 8)) (mv 1))) =
+    some true := by
+  decide +kernel
+
+/-- Without a union in the start, a fresh name, the union deconstruction has no case: an element
+is no union. -/
+example : takenOut (checkReductionR registry criteria.checkerData
+      [.chain ⟨0⟩ 0 ⟨1⟩ 0, .node ⟨0⟩ ⟨AttackerRules.irecv S, [mv 0]⟩,
+        .node ⟨1⟩ ⟨AttackerRules.coerce S, [mv 5]⟩, .termCondition (.isFresh (mv 0))]
+      (.chainStep ⟨0⟩ 0 ⟨1⟩ 0)) = some [] := by
+  decide +kernel
+
 /-! ## Axioms -/
 
 /--
@@ -733,6 +806,12 @@ info: 'Tamalean.Core.Refutation.Checker.checkKuUnionReduction_sound' depends on 
 -/
 #guard_msgs in
 #print axioms checkKuUnionReduction_sound
+
+/--
+info: 'Tamalean.Core.Refutation.Checker.checkChainStepR_extends' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms checkChainStepR_extends
 
 /--
 info: 'Tamalean.Core.RTheory.UnionAt.carrier' depends on axioms: [propext, Classical.choice, Quot.sound]

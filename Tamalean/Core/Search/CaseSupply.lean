@@ -325,6 +325,19 @@ theorem chainStep_cases [RegistryEvidence registry] {s : TimeMetaId} {k : Nat} {
       · cases hP
     · cases hlr
 
+theorem chainStepR_cases [RegistryEvidence registry] {unions : List Sig.FunSym} {s : TimeMetaId}
+    {k : Nat} {t : TimeMetaId} {l : Nat}
+    (h : checkChainStepR registry unions next ctx s k t l = some cases) :
+    CasesOf registry.theory next ctx cases := by
+  unfold checkChainStepR at h
+  repeat' split at h
+  all_goals (try cases h)
+  intro c hc
+  rcases mem_chainStepAtBranchesR hc with ⟨eqs, -, rfl⟩ |
+      ⟨lr, -, kd, carrier, found, -, -, -, -, rfl⟩
+  · exact ⟨_, rfl⟩
+  · exact ⟨_, rfl⟩
+
 theorem variants_cases {l r : Sig.GTermPattern}
     (h : checkVariantsReduction registry next ctx l r = some cases) :
     CasesOf registry.theory next ctx cases := by
@@ -508,6 +521,7 @@ theorem checkReductionFromR_bounds (registry : GRuleRegistry Sig) [RegistryEvide
   | kdUnique t i j => exact (kdUnique_cases registry h).bounded hnext
   | kdBeforeKu t i j => exact (kdBeforeKu_cases registry h).bounded hnext
   | constructionNormal s => exact (constructionNormal_cases registry h).bounded hnext
+  | chainStep s k t l => exact (chainStepR_cases registry h).bounded hnext
   | _ =>
       simp only [checkReductionFromR] at h
       exact checkReductionFrom_bounds registry hnext h

@@ -815,31 +815,21 @@ fragment the check is designed for.  They have an equational builtin, and their 
 union elements, which is no condition of the check; "non-redundant" is the verdict of the
 built-in criteria on the trace (`Witness.nonRedundantB`), which does not decide union elements
 either.  Their sources are the exposure analysis's graph source, which the frontend registers
-where the carrier collapses no constructor to a name.  No leaf is solved, also on the searches
-cut short. -/
+where the carrier collapses no constructor to a name.  Only the union gap's leaf is solved: the
+attack Tamarin finds. -/
 
 namespace Tamalean.Test.Search.SolvedCheck.Multiset
 
 open Tamalean.Core
 
-/-! `secret_s` of the union gap, which Tamarin falsifies: the search identifies the two steps of
-`R` that take the name, and with them the `fr` steps that generate it (one provider for one
-premise).  The search runs out of fuel chasing the outputs of `R` through the union
-deconstruction, as in `Tamalean/Test/Attacker/UnionGap.lean`, and no leaf is solved. -/
+/-! `secret_s` of the union gap, which Tamarin falsifies: the search's chain step at the union
+`~s ++ 'a'` takes one element out, as Tamarin's does, and the case that takes `~s` out ends at
+the attacker's `coerce`: one leaf, solved, whose trace is the attack, as in
+`Tamalean/Test/Attacker/UnionGap.lean`.  From fuel 8 on the search reaches it. -/
 
 /--
-error: 11 open leaves
-  1. not solved (equations and sorts: the equation mun(~?2, $a) = mun(?3, ?4) does not hold once the leaf's definitions are substituted: mun(~?2, $a) ≠ mun(?3, ?4)), out of fuel: builds yes, checks no, non-redundant yes, realizes no (the providers the construction recorded are no provider assignment of the trace)
-  2. not solved (equations and sorts: the equation mun(?17, ?18) = mun(~?16, $a) does not hold once the leaf's definitions are substituted: mun(?17, ?18) ≠ mun(~?16, $a)), out of fuel: builds yes, checks no, non-redundant yes, realizes no (the providers the construction recorded are no provider assignment of the trace)
-  3. not solved (equations and sorts: the equation mun(~?14, $a) = mun(?15, ?16) does not hold once the leaf's definitions are substituted: mun(~?14, $a) ≠ mun(?15, ?16)), out of fuel: builds yes, checks no, non-redundant yes, realizes no (the providers the construction recorded are no provider assignment of the trace)
-  4. not solved (equations and sorts: the equation mun(?19, ?20) = mun(~?18, $a) does not hold once the leaf's definitions are substituted: mun(?19, ?20) ≠ mun(~?18, $a)), out of fuel: builds yes, checks no, non-redundant yes, realizes no (the providers the construction recorded are no provider assignment of the trace)
-  5. not solved (equations and sorts: the equation mun(~?12, $a) = mun(?13, ?14) does not hold once the leaf's definitions are substituted: mun(~?12, $a) ≠ mun(?13, ?14)), out of fuel: builds yes, checks no, non-redundant yes, realizes no (the providers the construction recorded are no provider assignment of the trace)
-  6. not solved (equations and sorts: the equation mun(?19, ?20) = mun(~?18, $a) does not hold once the leaf's definitions are substituted: mun(?19, ?20) ≠ mun(~?18, $a)), out of fuel: builds yes, checks no, non-redundant yes, realizes no (the providers the construction recorded are no provider assignment of the trace)
-  7. not solved (equations and sorts: the equation mun(~?16, $a) = mun(?17, ?18) does not hold once the leaf's definitions are substituted: mun(~?16, $a) ≠ mun(?17, ?18)), out of fuel: builds yes, checks no, non-redundant yes, realizes no (the providers the construction recorded are no provider assignment of the trace)
-  8. not solved (equations and sorts: the equation mun(?21, ?22) = mun(~?20, $a) does not hold once the leaf's definitions are substituted: mun(?21, ?22) ≠ mun(~?20, $a)), out of fuel: builds yes, checks no, non-redundant yes, realizes no (the providers the construction recorded are no provider assignment of the trace)
-  9. not solved (equations and sorts: the equation mun(?11, ?12) = mun(~?10, $a) does not hold once the leaf's definitions are substituted: mun(?11, ?12) ≠ mun(~?10, $a)), out of fuel: builds yes, checks no, non-redundant yes, realizes no (the providers the construction recorded are no provider assignment of the trace)
-  10. not solved (equations and sorts: the equation mun(?9, ?10) = mun(~?8, $a) does not hold once the leaf's definitions are substituted: mun(?9, ?10) ≠ mun(~?8, $a)), out of fuel: builds yes, checks no, non-redundant yes, realizes no (the providers the construction recorded are no provider assignment of the trace)
-  11. not solved (equations and sorts: the equation mun(?7, ?8) = mun(~?6, $a) does not hold once the leaf's definitions are substituted: mun(?7, ?8) ≠ mun(~?6, $a)), out of fuel: builds yes, checks no, non-redundant yes, realizes no (the providers the construction recorded are no provider assignment of the trace)
+error: 1 open leaf
+  1. solved: builds yes, checks yes, non-redundant yes, realizes yes
 every solved leaf builds, checks, is non-redundant and realizes its leaf: yes; leaves that do so although the check rejects them: 0
 -/
 #guard_msgs in
@@ -848,14 +838,9 @@ example : Tamalean.Test.Attacker.UnionGap.Lemmas.secret_s := by
   solved_table
 
 /--
-error:   fuel 0 to 9: 1 open, 0 solved, 0 with a trace, 0 of them rejected
-  fuel 10 to 12: 2 open, 0 solved, 0 with a trace, 0 of them rejected
-  fuel 13 to 15: 4 open, 0 solved, 0 with a trace, 0 of them rejected
-  fuel 16 to 18: 8 open, 0 solved, 0 with a trace, 0 of them rejected
-  fuel 19 to 21: 9 open, 0 solved, 0 with a trace, 0 of them rejected
-  fuel 22 to 24: 10 open, 0 solved, 0 with a trace, 0 of them rejected
-  fuel 25 to 26: 11 open, 0 solved, 0 with a trace, 0 of them rejected
-in all: 131 open leaves, 0 solved, 0 with a trace, 0 of them rejected by the check
+error:   fuel 0 to 7: 1 open, 0 solved, 0 with a trace, 0 of them rejected
+  fuel 8 to 26: 1 open, 1 solved, 1 with a trace, 0 of them rejected
+in all: 27 open leaves, 19 solved, 19 with a trace, 0 of them rejected by the check
 every solved leaf builds, checks, is non-redundant and realizes its leaf: yes
 -/
 #guard_msgs in

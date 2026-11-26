@@ -682,7 +682,12 @@ theorem EdgeFrom.joins {registry : GRuleRegistry Sig} {ctx C : Ctx Sig} {s : Tim
       · rw [Node.premise?_ofSubst, hkd]
         rfl
       · rw [← GFactPattern.evalT_normNode registry.theory C₀, ← hC₀]
-        have hcar := unifyTerm_equates hu (θ := θ) fun a b hm => hθ a b (heqs hm)
+        have hcar : (carrier.subst (u.1.toSubstOffset off)).evalT registry.theory θ =
+            (afterDefs registry.theory ctx a).evalT registry.theory θ := by
+          rcases hu with hu | ⟨un, rfl, hm⟩
+          · exact unifyTerm_equates hu (θ := θ) fun a b hm => hθ a b (heqs hm)
+          · exact equates_of_mem_equations (fun a b hm => hθ a b (heqs hm))
+              (premise_mem_of_mem_takeOutUnifiers hm)
         rw [afterDefs, eval_resolveN_of_unifies _ (hθ.mono fun _ hd => hctx hd)] at hcar
         simp only [GFactPattern.evalT, registry.theory.normFact_eq, GFactPattern.eval,
           GFact.mapTerms]
