@@ -727,13 +727,12 @@ theorem lak_helpingSecrecy_full :
 
 open Tamalean.Test.FullAttacker.Xor.XorSig in
 /-- **Over xor with a ground equation**: in the model of `Xor.lean` that signs a sum, a message
-is signed under a key generated before, against the full attacker.  The model has no criteria
-(normal deduction's carrier laws are not proved for xor with ground equations), so the lemma is
-proved over every trace. -/
+is signed under a key generated before, against the full attacker, through the model's criteria,
+normal deduction over xor among them, and its source table. -/
 theorem xs_signed_after_key_full :
     ModuloTheory.Holds registry.withDestructorConstructions
       (tamarinFormula All m k #i. Signed(m, k) @ #i ==> Ex #j. Key(k) @ #j & #j < #i) := by
-  certify_all_traces
+  certify
 
 open Tamalean.Examples.DH in
 /-- **Over Diffie-Hellman**: `dh.spthy`'s `ni_agreement_init` against the full attacker, on the
@@ -751,14 +750,14 @@ theorem dh_forwardSecrecy_full :
       Properties.forwardSecrecyFormula := by
   certify
 
--- The bridge, and the checker over non-redundant traces: with the graph sources of the model
--- where it has them (multiset union, LAK06, `dh.spthy`), `checkLeafPlan_sound_graph`; over every
--- trace for the model without criteria, `checkLeafPlan_sound_all`.
+-- The bridge, and the checker over non-redundant traces with the graph sources of the model
+-- (multiset union, LAK06, the model over xor with a ground equation, `dh.spthy`),
+-- `checkLeafPlan_sound_graph`.
 open Lean Meta in
 run_meta do
   for (thm, checker) in [(``ms_key_secret_full, ``checkLeafPlan_sound_graph),
       (``lak_helpingSecrecy_full, ``checkLeafPlan_sound_graph),
-      (``xs_signed_after_key_full, ``checkLeafPlan_sound_all),
+      (``xs_signed_after_key_full, ``checkLeafPlan_sound_graph),
       (``dh_niAgreementInit_full, ``checkLeafPlan_sound_graph),
       (``dh_forwardSecrecy_full, ``checkLeafPlan_sound_graph)] do
     let consts ← proofConstants thm

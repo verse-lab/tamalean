@@ -22,8 +22,9 @@ nowhere else, has one solution: the sum of the others.  `Test/Checker/SolveFor.l
 under Diffie–Hellman.  On `Pads` below, a model over Tamarin's xor theory:
 
 1. **the carrier's record**: the group of xor, through the destructor layer of implicit pairing,
-   and through the layer with the ground equation of a model with `signing`; a carrier over multiset union, which
-   has neither inverses nor a unit, records no group;
+   and through the layer with the ground equation of a model with `signing`, which has the
+   built-in criteria, its source table and xor's lemma set too; a carrier over multiset union,
+   which has neither inverses nor a unit, records no group;
 2. **the reduction**, by the kernel: a summand, with either orientation of the equation (a sum
    is its own inverse, so the sign of Diffie–Hellman's coefficient is gone), `zero`, a
    cancellation, a metavariable three times, the end of a chain through `d_xor_0` at a hash; and
@@ -39,6 +40,7 @@ under Diffie–Hellman.  On `Pads` below, a model over Tamarin's xor theory:
    without a solution, closed in Lean's context by the summands' multiplicities of xor's lemma
    set: a fresh name equal to the sum of two names, or to `zero`, two distinct names that sum to
    `zero`, `~x ⊕ ~y = ~x ⊕ ~z` for distinct `~y`, `~z`, and a sum of two names equal to a hash;
+   and a fresh name equal to the sum of two names over the model with the ground equation;
 5. the axioms of the group's law.
 -/
 
@@ -57,10 +59,6 @@ rule Init:
 
 end
 
-/--
-error: tamarin_theory: the built-in redundancy criteria do not apply to `registry`: normal deduction's requirements: the laws of a carrier over xor with ground equations are not proved.
--/
-#guard_msgs (substring := true) in
 tamarin_theory Signed
 
 builtins: xor, signing
@@ -103,6 +101,54 @@ example : registry.theory.groups.map (fun G => (G.op, G.inv, G.unit)) =
 /-- …and through the layer of a model with a ground equation. -/
 example : Signed.registry.theory.groups.map (fun G => (G.op, G.inv, G.unit)) =
     [(.xor, none, .zero)] := by decide +kernel
+
+/-! The model with the ground equation has, over its own carrier, what the model without it has:
+the built-in criteria, normal deduction over xor among them, whose carrier laws hold for xor with
+any layer of equations (`Xor.deductionCarrier_withDestructors`,
+`Xor.constructionLaws_withDestructors`); its source table under them, registered as its graph
+sources; and xor's lemma set for Lean's context (`Xor.xorCarrier_withDestructors`, §4). -/
+
+/-- The built-in criteria, with normal deduction over xor. -/
+example : HasRedundancyCriteria.criteria (registry := Signed.registry) =
+    Builtin.criteria Signed.registry [Signed.registryPairingHead] Signed.registryDeductionOrder
+      Signed.registryDeductionFresh := rfl
+
+example : Tamalean.Theories.Xor.DeductionRequirements Signed.registry .xor .zero :=
+  Signed.registryNormalDeduction
+
+/-- Print a table: per entry its goal and one line per case. -/
+private meta def printTable {Sig : GProtocolSignature} (registry : GRuleRegistry Sig)
+    (table : List (SourceEntry Sig)) : IO Unit := do
+  for e in table do
+    IO.println s!"{Search.goalText registry e.goal}: {Search.plural e.cases.length "case" "cases"}"
+    for c in e.cases do IO.println s!"  {(Search.caseView registry c).render}"
+
+-- The source table: a signature is sent by `Sign`, over a sum, or built by the attacker; the
+-- entry of `verify` has the case of its construction alone, and its goal says that the
+-- application is irreducible, so it is outside the completeness statements' scope, as the model
+-- is by its carrier.
+/--
+info: KU(sign(?0, ?1)): 2 cases
+  KU(sign(xor(~?1, ~?4), ~?1)) by coerce | Sign sends Out(sign(xor(~?4, ~?1), ~?1)) | open KU: —
+  KU(sign(?0, ?1)) by ku_sign | open KU: — | KU that is no goal: ?1, ?0
+KU(verify(?0, ?1, ?2)): 1 case
+  KU(verify(?0, ?1, ?2)) by ku_verify | open KU: — | KU that is no goal: ?5, ?4, ?3
+KU(pk(?0)): 1 case
+  KU(pk(?0)) by ku_pk | open KU: — | KU that is no goal: ?0
+KU(~?0): 1 case
+  KU(~?0) by gen_fresh | open KU: —
+-/
+#guard_msgs in
+#eval printTable Signed.registry Signed.registry_sourceTable
+
+#guard Signed.registry_sourceTable.map (·.scopeB Signed.registry.theory) ==
+  [true, false, true, true]
+
+/-- The frontend registers it as the model's sources for its criteria, with the table of its
+premise goals. -/
+example : DefaultGraphSourcesUnderCriteria.sources (registry := Signed.registry) =
+    SourceEntry.graphSources Signed.registry_sourceTable ++
+      SourceEntry.graphSourcesWithPremises Signed.registry_premiseTable := rfl
 
 /-- A carrier over multiset union records no group: a union has neither inverses nor a unit. -/
 example : Bags.registry.theory.groups.length = 0 := by decide +kernel
@@ -360,6 +406,16 @@ example (dt : GDetailedTrace S) :
 example (dt : GDetailedTrace S) :
     CtxRealized registry dt
       [isFresh (mv 0), isFresh (mv 1), eq (xorP (mv 0) (mv 1)) (hP (mv 2))] → False := by
+  grind_leaf
+
+/-- **A fresh name is no sum of two names** over the model with a ground equation too: its carrier,
+the layer of all its equations over xor, has xor's lemma set. -/
+example (dt : GDetailedTrace Signed.protocolSig) :
+    CtxRealized Signed.registry dt
+      [.termCondition (.isFresh (.metaVar ⟨0⟩)), .termCondition (.isFresh (.metaVar ⟨1⟩)),
+        .termCondition (.isFresh (.metaVar ⟨2⟩)),
+        Constraint.eqTerm (.metaVar ⟨0⟩) (.func .xor [.metaVar ⟨1⟩, .metaVar ⟨2⟩])] →
+      False := by
   grind_leaf
 
 end Proofs

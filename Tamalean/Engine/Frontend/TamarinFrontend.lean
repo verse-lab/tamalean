@@ -1389,18 +1389,18 @@ model over Diffie-Hellman.  It returns the model's criteria, the built-in ones
 (`Builtin.criteria`: normal construction, normal deduction, pairing, the
 merges, the commutative criterion, deconstruction before construction with fresh names), the
 checker's evidence for them and its certificate, as terms; or the requirement that fails, and the
-rules that fail it.  The carrier's laws are proved for xor with the model's destructor equations:
-the full registry of a model with ground equations gets none. -/
+rules that fail it.  The carrier's laws are proved for xor with any layer of equations, so for the
+layer of the model's destructor equations, and with `ground`, for the full registry of a model
+with ground equations (`builtins: xor, signing`), for the layer of all its equations
+(`layerRules`); the construction laws ask that a ground equation's right-hand side be a public
+constant or a nullary constructor (`DestructorRules.rhsConstructorB`), which the kernel checks. -/
 def emitXorNormalDeduction (registry : String) (ground : Bool) (head merges normalName commName :
     String) : CommandElabM (Except String (String × String × String)) := do
-  if ground then
-    return .error "normal deduction's requirements: the laws of a carrier over xor with ground \
-      equations are not proved"
   let name := s!"{registry}NormalDeduction"
   let ok ← tryEmitCmd (s!"set_option Elab.async false in\n" ++
     s!"def {name} : Tamalean.Theories.Xor.DeductionRequirements {registry} .xor .zero :=\n" ++
-    s!"  ⟨{normalName}, Tamalean.Theories.Xor.deductionCarrier_withDestructors _ _ destructors " ++
-    "_ _,\n    by decide +kernel, by decide +kernel⟩")
+    s!"  ⟨{normalName}, Tamalean.Theories.Xor.deductionCarrier_withDestructors _ _ " ++
+    s!"{layerRules ground} _ _,\n    by decide +kernel, by decide +kernel⟩")
   if ok then
     let args := s!"{registry} [{head}]"
     -- deconstruction before construction on top, whose one check, that the carrier's
@@ -1529,9 +1529,8 @@ with a lemma set for Lean's context, so a leaf in Lean's context gets the theory
   equations, with `ground` its ground ones among them); `DHGroup.leafTheory`;
 * `multiset`: the carrier has the union (`Multiset.MsetCarrier`), since the union is a union of
   its rewrite theory (`RTheory.UnionAt`, through the same layer); `Multiset.leafTheory`;
-* `xor`: the carrier has xor (`Xor.XorCarrier`), through the layer of the destructor equations;
-  `Xor.leafTheory`.  A registry with ground equations over xor gets no lemma set, as before the
-  ground equations joined the layer.
+* `xor`: the carrier has xor (`Xor.XorCarrier`), through the same layer
+  (`Xor.xorCarrier_withDestructors`); `Xor.leafTheory`.
 
 Other builtins have none yet. -/
 def emitLeafTheory (theory : Option String) (registry : String) (ground : Bool := false) :
@@ -1550,10 +1549,9 @@ def emitLeafTheory (theory : Option String) (registry : String) (ground : Bool :
         s!"  Tamalean.Theories.Multiset.leafTheory {registry} .mun\n" ++
         s!"    (Tamalean.Theories.Multiset.msetCarrier {unionAt})")
   | some "xor" =>
-      unless ground do
-        emitCmd (s!"instance : Tamalean.Core.Refutation.Leaf.LeafTheory {registry} :=\n" ++
-          s!"  Tamalean.Theories.Xor.leafTheory {registry} .xor .zero\n" ++
-          "    (Tamalean.Theories.Xor.xorCarrier_withDestructors _ _ destructors _ _)")
+      emitCmd (s!"instance : Tamalean.Core.Refutation.Leaf.LeafTheory {registry} :=\n" ++
+        s!"  Tamalean.Theories.Xor.leafTheory {registry} .xor .zero\n" ++
+        s!"    (Tamalean.Theories.Xor.xorCarrier_withDestructors _ _ {layerRules ground} _ _)")
   | _ => pure ()
 
 /-- **The model's source tables, as its graph sources**: the table computed with its redundancy

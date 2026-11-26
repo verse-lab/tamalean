@@ -18,8 +18,10 @@ term without a fresh name from public names instead of concluding its `KD`:
   one application at a time, meets normal deduction;
 * **the construction laws of the frontend's carrier** (`constructionLaws_withDestructors`):
   normalizing a destructor-free, well-formed term gives one, without a fresh name when the term
-  has none.  At a constructor the destructor layer is xor's normalizing constructor, which builds
-  a comb of `⊕` over summands of its arguments, which are their subterms, or `zero`.
+  has none.  At a constructor the layer of the model's equations is xor's normalizing
+  constructor, which builds a comb of `⊕` over summands of its arguments, which are their
+  subterms, or `zero`; or, at the head of a ground equation (`builtins: xor, signing`), it gives
+  the equation's right-hand side, a public constant or a nullary constructor.
 
 `DeductionRequirements.freshOrder` assembles the requirements from these, the check of the rules
 and the carrier's laws (`FreshNames.Construction`).
@@ -189,29 +191,31 @@ theorem xorTop_freshFree (f : Sig.FunSym) (args : List Sig.GTerm)
     exact h
 
 omit hS in
-/-- At a constructor, the destructor layer over xor is xor's normalizing constructor: the
-destructor equations' heads are destructors. -/
-theorem destrTop_of_constructor (D : DestructorRules Sig.toGTermSignature)
-    (hDd : (D.rules.all fun r => Sig.isDestructor r.head) = true) {f : Sig.FunSym}
-    (hf : Sig.isDestructor f = false) (args : List Sig.GTerm) :
-    destrTop (xorTheory xr zr) D f args = xorTop xr zr f args := by
-  have hDc : D.ruleFor f = none := by
-    cases h : D.ruleFor f with
-    | none => rfl
-    | some r =>
-        obtain ⟨hr, rfl⟩ := D.ruleFor_some h
-        rw [(List.all_eq_true.mp hDd) r hr] at hf
-        cases hf
-  exact destrTop_of_none (xorTheory xr zr) D hDc args
+/-- **The layer over xor is xor's normalizing constructor, or gives the right-hand side of a rule
+at the head.** -/
+theorem destrTop_of_constructor (D : DestructorRules Sig.toGTermSignature) (f : Sig.FunSym)
+    (args : List Sig.GTerm) :
+    destrTop (xorTheory xr zr) D f args = xorTop xr zr f args ∨
+      ∃ r ∈ D.rules, r.head = f ∧ ∃ τ, destrTop (xorTheory xr zr) D f args = r.rhs.eval τ := by
+  cases hr : D.ruleFor f with
+  | none => exact .inl (destrTop_of_none (xorTheory xr zr) D hr args)
+  | some r =>
+      cases hm : dmatchList r.args args [] with
+      | none => exact .inl (destrTop_of_nomatch (xorTheory xr zr) D hr hm)
+      | some σ =>
+          obtain ⟨hrm, hh⟩ := D.ruleFor_some hr
+          exact .inr ⟨r, hrm, hh, _, destrTop_of_match (xorTheory xr zr) D hr hm⟩
 
 /-- **The carrier of a model over xor has the construction laws** (`GTheory.ConstructionLaws`):
-xor with the model's destructor equations layered on it, whose heads are destructors (`hDd`),
-over `⊕` and `zero` as constructors at their arities (`hS`).  A destructor-free term normalizes,
-one application at a time, by xor's normalizing constructor, which keeps terms constructible and
-without fresh names. -/
+xor with the model's equations layered on it, its ground ones among them, whose right-hand sides
+at constructors are public constants or nullary constructors (`hrhs`; a model whose equations are
+all at destructors passes, `DestructorRules.rhsConstructorB_of_heads`), over `⊕` and `zero` as
+constructors at their arities (`hS`).  A destructor-free term normalizes, one application at a
+time, by xor's normalizing constructor, which keeps terms constructible and without fresh names,
+or to a ground right-hand side. -/
 theorem constructionLaws_withDestructors (D : DestructorRules Sig.toGTermSignature)
     (hc : (xorTheory xr zr).Composable) (hd : D.DisjointFrom (xorTheory xr zr))
-    (hDd : (D.rules.all fun r => Sig.isDestructor r.head) = true) :
+    (hrhs : D.rhsConstructorB = true) :
     (GTheory.ofRTheory (Sig := Sig)
       (RTheory.withDestructors (xorTheory xr zr) D hc hd)).ConstructionLaws := by
   refine ⟨fun t => ?_, fun t => ?_⟩
@@ -225,10 +229,16 @@ theorem constructionLaws_withDestructors (D : DestructorRules Sig.toGTermSignatu
         rw [GTerm.constructorOnly_func, Bool.and_eq_true, List.all_eq_true] at hco
         rw [GTerm.wellFormed_func, Bool.and_eq_true, List.all_eq_true, beq_iff_eq] at hwf
         have hf : Sig.isDestructor f = false := by simpa using hco.1
-        rw [norm_func, destrTop_of_constructor D hDd hf]
-        refine xorTop_constructible hS f _ hf (by simpa using hwf.1) fun a ha => ?_
-        obtain ⟨b, hb, rfl⟩ := List.mem_map.mp ha
-        exact ih b hb (hco.2 b hb) (hwf.2 b hb)
+        rw [norm_func]
+        rcases destrTop_of_constructor (xr := xr) (zr := zr) D f (args.map _) with
+          h | ⟨r, hr, rfl, τ, h⟩
+        · rw [h]
+          refine xorTop_constructible hS _ _ hf (by simpa using hwf.1) fun a ha => ?_
+          obtain ⟨b, hb, rfl⟩ := List.mem_map.mp ha
+          exact ih b hb (hco.2 b hb) (hwf.2 b hb)
+        · rw [h]
+          obtain ⟨h1, h2, -⟩ := DestructorRules.rhsConstructorB_spec hrhs hr hf τ
+          exact ⟨h1, h2⟩
   · change t.constructorOnly = true → t.freshFree = true →
       (norm (destrTop (xorTheory xr zr) D) t).freshFree = true
     induction t using GTerm.inductionOn with
@@ -238,10 +248,15 @@ theorem constructionLaws_withDestructors (D : DestructorRules Sig.toGTermSignatu
         rw [GTerm.constructorOnly_func, Bool.and_eq_true, List.all_eq_true] at hco
         rw [GTerm.freshFree_func, List.all_eq_true] at hff
         have hf : Sig.isDestructor f = false := by simpa using hco.1
-        rw [norm_func, destrTop_of_constructor D hDd hf]
-        refine xorTop_freshFree f _ fun a ha => ?_
-        obtain ⟨b, hb, rfl⟩ := List.mem_map.mp ha
-        exact ih b hb (hco.2 b hb) (hff b hb)
+        rw [norm_func]
+        rcases destrTop_of_constructor (xr := xr) (zr := zr) D f (args.map _) with
+          h | ⟨r, hr, rfl, τ, h⟩
+        · rw [h]
+          refine xorTop_freshFree _ _ fun a ha => ?_
+          obtain ⟨b, hb, rfl⟩ := List.mem_map.mp ha
+          exact ih b hb (hco.2 b hb) (hff b hb)
+        · rw [h]
+          exact (DestructorRules.rhsConstructorB_spec hrhs hr hf τ).2.2
 
 end Laws
 

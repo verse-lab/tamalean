@@ -1579,7 +1579,7 @@ before, and the fuel ends a path that keeps taking such moves:
   derivation it has goes through new deconstruction steps (normal construction's route), which
   can form the same shape again. For Diffie-Hellman they are one criterion, normal deduction,
   proved for the models that pass the multiplication restriction, which have it among their
-  criteria (§8); for xor too, for the models without ground equations (§8), whose patterns
+  criteria (§8); for xor too, with ground equations or without (§8), whose patterns
   close `d_xor_1`, a `d_xor_0` on a term with one summand and a `d_xor_0` directly after
   another. Under Diffie-Hellman its forbidden patterns close the case of a rule Tamarin does not have
   (`d_exp_1`, `d_mult_0`, `d_mult_1`), of `d_exp_0` on a term that is no exponentiation and of
@@ -3938,9 +3938,8 @@ before construction and fresh names (`Builtin.nonRedundant_iff_empty`,
 `RedundancyDeductionOrderFree.lean`). The frontend decides the set's requirements once per
 model, in the kernel. A model that fails one gets an error naming the requirement and the
 rules that fail it, and is declared without criteria: `certify` refuses its lemmas, and
-`certify_all_traces` proves them over every trace. Of the test and example models, 18 fail
-(12 over Diffie-Hellman fail the multiplication restriction, 2 over xor have ground equations,
-for which normal deduction's carrier laws are not proved, and 4 take a variable of a
+`certify_all_traces` proves them over every trace. Of the test and example models, 16 fail
+(12 over Diffie-Hellman fail the multiplication restriction, and 4 take a variable of a
 conclusion from no subterm a premise keeps, where fresh names would be unsound); of the 254
 corpus models the reader accepts, one (`tamarin/experiments/Partial_Eval_RoleScript`, for fresh
 names).
@@ -3959,7 +3958,7 @@ eagerly (below), and which default sources the frontend registers for them (§3)
 | Model | criteria | eager splitting | default sources |
 |---|---|---|---|
 | no equational builtin, with or without ground equations | the set, unless a rule takes a variable from below a ground equation's head alone (an error) | ✓ | derived from the registry (with ground equations: for the model without them) |
-| Diffie-Hellman or xor, with or without ground equations | the set, unless a rule fails the multiplication restriction, or the model is over xor with ground equations, or a rule takes a variable from below a symbol of the theory, a destructor or a ground equation's head alone (an error) | ✓ | none: the model's file registers its analyses |
+| Diffie-Hellman or xor, with or without ground equations | the set, unless a rule fails the multiplication restriction, or a rule takes a variable from below a symbol of the theory, a destructor or a ground equation's head alone (an error) | ✓ | none: the model's file registers its analyses |
 | multiset union, with or without ground equations | one element out, union elements, pairing, the merges, fresh names unless a rule takes a variable from below a ground equation's head alone | ✓, of pairs and of unions | the exposure analysis's (with ground equations: for both registries, with the same table) |
 
 Pairing is Tamarin's
@@ -4327,11 +4326,14 @@ below the head of a ground equation, has it for its registry without the equatio
 
 For a model over `xor` the frontend emits xor's requirements (`emitXorNormalDeduction`), whose
 two checks, the symbols and the rules that read `KD`, the kernel decides once per registry.
-The carrier's laws are proved for xor with the model's destructor equations, not with ground
-equations: a model with ground equations has the criterion for its registry without them
-(the one the search runs on) and not for its full registry. Of the repository's registries
-over xor, 16 have it, LAK06's and XorGap's among them, and the full registries of the two
-models with ground equations do not; those two get an error and no criteria.
+The carrier's laws are proved for xor with any layer of equations
+(`Xor.deductionCarrier_withDestructors`, `Xor.constructionLaws_withDestructors`), so with the
+model's destructor equations and with its ground ones (`builtins: xor, signing`): a model with
+ground equations has the criterion for its full registry, as for its registry without them.
+The construction laws ask that the right-hand side of an equation at a constructor's head be a
+public constant or a nullary constructor (`DestructorRules.rhsConstructorB`), as for the other
+builtins. Of the repository's registries over xor, all 25 have it, LAK06's and XorGap's
+among them, and the full registries of the two models with ground equations.
 
 What it changes in a search, under xor. No plan of the 97 files whose `certify` statistics are
 compared changes (158 plans, attacks and witnesses, among them those of LAK06 and of the other

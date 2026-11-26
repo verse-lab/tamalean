@@ -514,14 +514,19 @@ end GTheory
 
 namespace DestructorRules
 
-/-- **Every right-hand side at a constructor's head is a public constant, or a nullary
-constructor declared nullary** (Tamarin's `true`); a variable right-hand side is at a
-destructor's head.  Decidable. -/
+/-- **Every rule at a constructor's head has a public constant for its right-hand side, or a
+nullary constructor declared nullary** (Tamarin's `true`); a rule at a destructor's head may have
+any right-hand side.  Decidable. -/
 def rhsConstructorB (D : DestructorRules Sig.toGTermSignature) : Bool :=
-  D.rules.all fun r => match r.rhs with
+  D.rules.all fun r => Sig.isDestructor r.head || match r.rhs with
     | .const _ => true
     | .func c [] => !Sig.isDestructor c && decide (Sig.funArity c = 0)
-    | _ => Sig.isDestructor r.head
+    | _ => false
+
+/-- **Rules whose heads are all destructors pass the check**, whatever their right-hand sides. -/
+theorem rhsConstructorB_of_heads {D : DestructorRules Sig.toGTermSignature}
+    (h : (D.rules.all fun r => Sig.isDestructor r.head) = true) : D.rhsConstructorB = true :=
+  List.all_eq_true.mpr fun r hr => by rw [List.all_eq_true.mp h r hr, Bool.true_or]
 
 theorem rhsConstructorB_spec {D : DestructorRules Sig.toGTermSignature}
     (h : D.rhsConstructorB = true) {r : GRewriteRule Sig.toGTermSignature} (hr : r ∈ D.rules)
@@ -529,6 +534,7 @@ theorem rhsConstructorB_spec {D : DestructorRules Sig.toGTermSignature}
     (r.rhs.eval τ).constructorOnly = true ∧ (r.rhs.eval τ).wellFormed = true ∧
       (r.rhs.eval τ).freshFree = true := by
   have hrr := List.all_eq_true.mp h r hr
+  rw [hf, Bool.false_or] at hrr
   split at hrr
   · rename_i c hc
     rw [hc]
@@ -539,7 +545,7 @@ theorem rhsConstructorB_spec {D : DestructorRules Sig.toGTermSignature}
     refine ⟨?_, ?_, rfl⟩
     · simp [GTermPattern.eval_func, hrr.1]
     · simp [GTermPattern.eval_func, GTerm.wellFormed_func, hrr.2]
-  · rw [hf] at hrr; cases hrr
+  · cases hrr
 
 end DestructorRules
 

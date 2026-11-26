@@ -167,8 +167,8 @@ structure DeductionCarrier (T : GTheory Sig) (xr zr : Sig.FunSym) : Prop where
   canon : ∀ t, Canon xr zr (T.normTerm t)
   acCanon : ∀ t, T.acCanon t = AC.acNorm (AC.acSpec₁ xr) t
 
-/-- **The carrier of an xor model** (xor with the model's destructor equations layered on) is
-one. -/
+/-- **The carrier of an xor model** (xor with the model's equations layered on, its ground ones
+among them for `builtins: xor, signing`) is one. -/
 theorem deductionCarrier_withDestructors (xr zr : Sig.FunSym)
     (D : DestructorRules Sig.toGTermSignature) (hc : (xorTheory xr zr).Composable)
     (hd : D.DisjointFrom (xorTheory xr zr)) :
