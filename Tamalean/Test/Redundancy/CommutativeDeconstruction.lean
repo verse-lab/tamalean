@@ -97,7 +97,7 @@ example (dt : GDetailedTrace S) :
         CommutativeDeconstruction.criterion registry dt ∧
         DeconstructionFirst (transparentTerm registry [registryPairingHead]) dt ∧
         freshNamesCriterion dt ∧
-        GroupSplit.criterion [] dt :=
+        GroupSplit.criterion [] dt ∧ ForbiddenDeconstruction.criterion (fun _ => false) dt :=
   Builtin.nonRedundant_iff
 
 /-- …with its pattern after normal construction's, normal deduction's and pairing's, and before
@@ -271,7 +271,8 @@ patterns; the criterion on the second argument and its pattern come after pairin
 deconstruction before construction with fresh names (`kdFresh`) last. -/
 example : criteria.patterns.map (·.name) =
     ["kuOffLayer", "kdUnadmittedRule", "kdUnadmittedPremise", "kdTwice", "kuCancels",
-      "illegalCoerce", "kdSecondArgument", "kdFresh", "impossibleChain"] :=
+      "illegalCoerce", "kdSecondArgument", "kdFresh", "impossibleChain",
+      "forbiddenExp"] :=
   rfl
 
 def n : Term := .fresh 0
@@ -313,13 +314,13 @@ closed by the first. -/
 example : criteria.patterns.map (·.check
     [.node ⟨0⟩ (Node.ofSubst (AttackerRules.kdTheory S .mult 1 (by decide))
       fun m => .metaVar m)]) =
-    [false, true, false, false, false, false, true, false, false] := by
+    [false, true, false, false, false, false, true, false, false, false] := by
   decide +kernel
 
 example : criteria.patterns.map (·.check
     [.node ⟨0⟩ (Node.ofSubst (AttackerRules.kdTheory S .exp 1 (by decide))
       fun m => .metaVar m)]) =
-    [false, true, false, false, false, false, false, false, false] := by
+    [false, true, false, false, false, false, false, false, false, false] := by
   decide +kernel
 
 end DhNormalCase

@@ -255,7 +255,9 @@ example (dt : GDetailedTrace S) :
         MergedBy GFact.isKD dt ∧ CommutativeDeconstruction.criterion registry dt ∧
         DeconstructionFirst (transparentTerm registry [registryPairingHead]) dt ∧
         freshNamesCriterion dt ∧
-        GroupSplit.criterion (Tamalean.Theories.DHGroup.splitGroups registry theorySymbols) dt :=
+        GroupSplit.criterion (Tamalean.Theories.DHGroup.splitGroups registry theorySymbols) dt ∧
+        ForbiddenDeconstruction.criterion
+          (Tamalean.Theories.DHGroup.forbiddenExp theorySymbols requirements.tests.inT) dt :=
   Builtin.nonRedundant_iff
 
 /-- The checker's evidence for them: eager splitting of `pair`, and the merges (and the ordering
@@ -298,7 +300,7 @@ def g : S.GTermPattern := .const "g"
 second argument's and fresh names'. -/
 example : criteria.patterns.map (·.name) =
     ["kuOffLayer", "kdUnadmittedRule", "kdUnadmittedPremise", "kdTwice", "kuCancels",
-      "illegalCoerce", "kdSecondArgument", "kdFresh", "impossibleChain"] := rfl
+      "illegalCoerce", "kdSecondArgument", "kdFresh", "impossibleChain", "forbiddenExp"] := rfl
 
 /-- The patterns that close a context, by name. -/
 private def closing (ctx : Ctx S) : List String :=
@@ -853,12 +855,12 @@ fresh names on top. -/
 example : (HasRedundancyCriteria.criteria (registry := DHExponent.registry)).patterns.map
       (·.name) =
     ["kuOffLayer", "kdUnadmittedRule", "kdUnadmittedPremise", "kdTwice", "kuCancels",
-      "illegalCoerce", "kdSecondArgument", "kdFresh", "impossibleChain"] := rfl
+      "illegalCoerce", "kdSecondArgument", "kdFresh", "impossibleChain", "forbiddenExp"] := rfl
 
 open Tamalean.Examples.DH in
 example : (HasRedundancyCriteria.criteria (registry := DH.registry)).patterns.map (·.name) =
     ["kuOffLayer", "kdUnadmittedRule", "kdUnadmittedPremise", "kdTwice", "kuCancels",
-      "illegalCoerce", "kdSecondArgument", "kdFresh", "impossibleChain"] := rfl
+      "illegalCoerce", "kdSecondArgument", "kdFresh", "impossibleChain", "forbiddenExp"] := rfl
 
 end Models
 
