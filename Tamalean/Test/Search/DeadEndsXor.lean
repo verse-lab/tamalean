@@ -21,7 +21,8 @@ open Tamalean.Core Tamalean.Examples.Xor
 open Refutation.Checker LAK06 in
 /-- The model's sources the report below is about: its table's entry of a fresh name alone
 (`LAK06.registry_sourceTable.entry1`).  With the whole table, the entry of `KU(h(?0))` too, the
-failing search below reaches the heartbeat limit before it is done. -/
+failing search below takes about three minutes before its report: out of fuel, with 1,024 other
+open leaves. -/
 local instance (priority := high) : DefaultGraphSourcesUnderCriteria registry :=
   ⟨SourceEntry.graphSources [registry_sourceTable.entry1]⟩
 
