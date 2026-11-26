@@ -60,7 +60,8 @@ structure XorCarrier (T : GTheory Sig) (xr zr : Sig.FunSym) : Prop where
   fresh : ∀ k, T.normTerm (.fresh k) = .fresh k
   const : ∀ c, T.normTerm (.const c) = .const c
 
-/-- **The carrier of an xor model** (xor with the model's destructor equations layered on). -/
+/-- **The carrier of an xor model** (xor with the model's equations layered on, its ground ones
+among them for `builtins: xor, signing`). -/
 theorem xorCarrier_withDestructors (xr zr : Sig.FunSym) (D : DestructorRules Sig.toGTermSignature)
     (hc : (xorTheory xr zr).Composable) (hd : D.DisjointFrom (xorTheory xr zr)) :
     XorCarrier (GTheory.ofRTheory (Sig := Sig) (RTheory.withDestructors (xorTheory xr zr) D hc hd))

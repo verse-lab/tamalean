@@ -104,14 +104,14 @@ end Xor
 `builtins: xor, signing`: the carrier is the layer of its destructor and ground equations over xor, and
 xor's law holds there too, since it is stated for every normalizer that is xor's at `⊕` and `0`
 (`Tamalean.Theories.Xor.Swap.destructorNormal_addGround`).  The model signs a sum, and accepts a
-message with the outcome of its signature check.  Normal deduction's carrier laws are not proved
-for xor with ground equations, so the frontend reports an error and declares the model without
-criteria; its lemma is proved over every trace (`certify_all_traces`). -/
+message with the outcome of its signature check.  Normal deduction's carrier laws hold for xor
+with any layer of equations, the ground one among them (`Xor.deductionCarrier_withDestructors`,
+`Xor.constructionLaws_withDestructors`), so the model has the built-in criteria, its source table
+and xor's lemma set for Lean's context.  One lemma is proved over every trace
+(`certify_all_traces`) and lifted to the full attacker by hand; one by `certify` over the model's
+non-redundant traces, with its criteria (`xs_accepted_signed`); `Tactics.lean` proves a third by
+`certify` against the full attacker. -/
 
-/--
-error: tamarin_theory: the built-in redundancy criteria do not apply to `registry`: normal deduction's requirements: the laws of a carrier over xor with ground equations are not proved.
--/
-#guard_msgs (substring := true) in
 tamarin_theory XorSig
 builtins: xor, signing
 rule Key: [ Fr(~k) ] --[ Key(~k) ]-> [ !Ltk(~k), Out(pk(~k)) ]
@@ -146,6 +146,24 @@ theorem xs_key_unique_full :
     ModuloTheory.Holds registry.withDestructorConstructions (formula_of% xs_key_unique) :=
   ModuloTheory.holds_withDestructorConstructions_of_holds xorSigRequirements (by decide)
     xs_key_unique
+
+/--
+info: certify: plan of 18 nodes, 3 leaves, all by a reflected closer: freshTwiceClash ×2, irreducibleHead ×1, 1 eager splits, 0 merges, checked over non-redundant traces
+---
+info: certify: census: instantiate 7, solveAction 3, substitute 2, kuImplicit 1, solvePremise 1, variants 1; 0 substitute steps right after a source case or table entry; 5 nodes below a fresh name's source, 0 of them below a freshUnique at its case
+-/
+#guard_msgs in
+set_option tamalean.certifyStats true in
+/-- **A message accepted with a valid signature check was signed before**, by `certify` over the
+model with its criteria.  `verify(s, m, pk(k))` is `true()` exactly when `s` is `sign(m, k)`: the
+search splits the action's equation on `verify`'s two variants, the application that reduces and
+the one that does not, which the constant `true()` is not.  Without the ground equation the check
+never reduces, and the lemma would say nothing. -/
+theorem xs_accepted_signed :
+    ModuloTheory.Holds registry
+      (tamarinFormula All m #i. Accepted(m, true()) @ #i ==>
+        Ex m2 k #j. Signed(m2, k) @ #j & #j < #i) := by
+  certify
 
 end XorGround
 

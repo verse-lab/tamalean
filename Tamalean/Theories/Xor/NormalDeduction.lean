@@ -30,8 +30,8 @@ The requirements, and how each is decided for a model:
 * `normal`: normal construction's requirements (`NormalConstruction.Requirements`), which every
   model over xor has;
 * `carrier`: the carrier's bag law, its normal forms are xor-canonical, and its AC
-  canonicalization is the AC engine at `⊕` (`DeductionCarrier`), proved for xor with the model's
-  destructor equations (`deductionCarrier_withDestructors`);
+  canonicalization is the AC engine at `⊕` (`DeductionCarrier`), proved for xor with any layer of
+  the model's equations, its ground ones among them (`deductionCarrier_withDestructors`);
 * `symbols`: the theory symbols are `⊕` and `zero`, with their arities (the kernel);
 * `readers`: every rule that reads `KD` is `coerce`, the equality check, a deconstruction rule
   of a theory symbol, or a destruction whose walk down its carrier is closed
