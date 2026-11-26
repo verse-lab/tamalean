@@ -139,14 +139,18 @@ example (dt : GDetailedTrace S) :
         CommutativeDeconstruction.criterion registry dt ∧
         DeconstructionFirst (transparentTerm registry [registryPairingHead]) dt ∧
         freshNamesCriterion dt ∧
-        GroupSplit.criterion (Tamalean.Theories.DHGroup.splitGroups registry theorySymbols) dt :=
+        GroupSplit.criterion (Tamalean.Theories.DHGroup.splitGroups registry theorySymbols) dt ∧
+        ForbiddenDeconstruction.criterion
+          (Tamalean.Theories.DHGroup.forbiddenExp theorySymbols registryNormalDeduction.tests.inT)
+          dt :=
   Builtin.nonRedundant_iff
 
 /-- The patterns are normal construction's, normal deduction's four, pairing's, the second
 argument's and fresh names'. -/
 example : criteria.patterns.map (·.name) =
     ["kuOffLayer", "kdUnadmittedRule", "kdUnadmittedPremise", "kdTwice", "kuCancels",
-      "illegalCoerce", "kdSecondArgument", "kdFresh", "impossibleChain"] :=
+      "illegalCoerce", "kdSecondArgument", "kdFresh", "impossibleChain",
+      "forbiddenExp"] :=
   rfl
 
 /-- **The checker's evidence the model registers splits `pair` eagerly**, as for a model without
@@ -318,11 +322,11 @@ def freshByExp : Ctx S :=
   Constraint.eqTerm (expP (mv 1) (mv 2)) (mv 0) :: .termCondition (.isFresh (mv 0)) ::
     expAt (mv 1) (mv 2) ⟨1⟩
 
-/-- The pattern closes it, the first of the model's nine, and normal deduction's `kuCancels`,
+/-- The pattern closes it, the first of the model's ten, and normal deduction's `kuCancels`,
 the fifth, which asks more of a construction; no closer does: over every trace
 `(~x^~k)^inv(~k)` is such a construction. -/
 example : D.patterns.map (· freshByExp) =
-    [true, false, false, false, true, false, false, false, false] := by
+    [true, false, false, false, true, false, false, false, false, false] := by
   decide +kernel
 example : checkCloserR registry { D with patterns := [] } freshByExp = false := by decide +kernel
 
@@ -349,7 +353,7 @@ example : ∀ ctx ∈ [
       expAt (mv 1) (mv 2) ⟨1⟩,
     Constraint.observed (.KU (mv 0)) ⟨1⟩ :: .termCondition (.isFresh (mv 0)) ::
       expAt (mv 1) (mv 2) ⟨1⟩],
-    D.patterns.map (· ctx) = [true, false, false, false, true, false, false, false, false] := by
+    D.patterns.map (· ctx) = [true, false, false, false, true, false, false, false, false, false] := by
   decide +kernel
 
 /-- **A construction whose conclusion is an application of a symbol of the theory to open terms
@@ -407,7 +411,7 @@ example (dt : GDetailedTrace S) :
         CommutativeDeconstruction.criterion registry dt ∧
         DeconstructionFirst (transparentTerm registry [registryPairingHead]) dt ∧
         freshNamesCriterion dt ∧
-        GroupSplit.criterion [] dt :=
+        GroupSplit.criterion [] dt ∧ ForbiddenDeconstruction.criterion (fun _ => false) dt :=
   Builtin.nonRedundant_iff
 
 example : ReductionEvidence.transparent (R := criteria) = [(.pair, 2)] := by decide

@@ -56,7 +56,8 @@ before construction with fresh names comes on top (`kdFresh`), and the impossibl
 last, with the Diffie–Hellman table of heads. -/
 example : (HasRedundancyCriteria.criteria (registry := registry)).patterns.map (·.name) =
     ["kuOffLayer", "kdUnadmittedRule", "kdUnadmittedPremise", "kdTwice", "kuCancels",
-      "illegalCoerce", "kdSecondArgument", "kdFresh", "impossibleChain"] := rfl
+      "illegalCoerce", "kdSecondArgument", "kdFresh", "impossibleChain",
+      "forbiddenExp"] := rfl
 
 /-- **The exponent a blinded key is read with is the registered one.** -/
 theorem unblinded_registered : Lemmas.unblinded_registered := by

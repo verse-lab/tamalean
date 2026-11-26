@@ -22,9 +22,9 @@ a deconstruction at a symbol of the group whose `KD` premise the new run has onl
 * **`d_inv_0(inv(a))`**: `inv(a)` was built by `ku_inv(a)` (`inv_built`), so the run knows
   `a = inv(inv(a))↓`, what the step concludes: the step was left out, and the block is empty.
 
-`DeductionRequirements.order` (`ProductSplit.lean`, with the product split's group) assembles the
-requirements of the criterion from those of normal
-deduction, of the commutative criterion and the check that the carrier's commutative symbols are
+`DeductionRequirements.order` (`ForbiddenExp.lean`, with the product split's group and the
+forbidden exponentiation's pattern) assembles the requirements of the criterion from those of
+normal deduction, of the commutative criterion and the check that the carrier's commutative symbols are
 the group's (`mult`), which the kernel decides.
 
 The blocks take the flag of fresh names (`DeductionOrder.OrderClosure`): with it, the derivation
