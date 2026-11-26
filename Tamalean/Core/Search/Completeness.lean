@@ -682,13 +682,14 @@ theorem CriteriaScope.of_builtin {registry : GRuleRegistry Sig}
   kdBeforeKu := rfl
   unions := rfl
   illegalCoerce := by
-    dsimp only [RedundancyCriteria.checkerData, Builtin.criteria]
+    dsimp only [RedundancyCriteria.checkerData, Builtin.criteria, Builtin.splitCriteria]
     refine mem_patterns_extend_left (mem_patterns_extend_left (mem_patterns_extend_left
-      (mem_patterns_extend_left (mem_patterns_extend_left (mem_patterns_extend_right ?_)))))
+      (mem_patterns_extend_left (mem_patterns_extend_left (mem_patterns_extend_left
+        (mem_patterns_extend_right ?_))))))
     simp [pairingStep, ForbiddenPattern.weaken, Core.illegalCoerce, ForbiddenPattern.ofStepResolved]
   kdFresh := by
-    dsimp only [RedundancyCriteria.checkerData, Builtin.criteria]
-    refine mem_patterns_extend_left (mem_patterns_extend_right ?_)
+    dsimp only [RedundancyCriteria.checkerData, Builtin.criteria, Builtin.splitCriteria]
+    refine mem_patterns_extend_left (mem_patterns_extend_left (mem_patterns_extend_right ?_))
     simp [DeductionOrder.freshStep, ForbiddenPattern.weaken, Core.kdFresh,
       ForbiddenPattern.ofFactResolved]
   eagerSubstitution := rfl

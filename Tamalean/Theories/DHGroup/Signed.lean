@@ -610,6 +610,13 @@ theorem degree_gNF (q : GTerm TSig → Bool) {X : SBag TSig}
     (SymbolGroup.mk mult (some inv) one).degree q (gNF mult inv one X) = gdeg q X := by
   rw [degree_eq_gdeg, gflat_gNF hX, gdeg_nfPair]
 
+/-- **The coefficient of a term in a group expression is its count in the signed bag.** -/
+theorem coeff_eq_gcoef (u t : GTerm TSig) :
+    (SymbolGroup.mk mult (some inv) one).coeff u t = gcoef u (gflat mult inv one t) := by
+  rw [SymbolGroup.coeff, degree_eq_gdeg]
+  simp only [gdeg, gcoef, List.count]
+  congr 2
+
 /-- **The degree of a product** is the sum of its factors' degrees. -/
 theorem degree_gmul (q : GTerm TSig → Bool) (a b : GTerm TSig) :
     (SymbolGroup.mk mult (some inv) one).degree q (gmul mult inv one a b) =

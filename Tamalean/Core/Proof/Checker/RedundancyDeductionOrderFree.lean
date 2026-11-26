@@ -1,6 +1,6 @@
 module
 
-public import Tamalean.Core.Proof.Checker.RedundancyProductSplit
+public import Tamalean.Core.Proof.Checker.RedundancyForbidden
 
 /-!
 # The criteria with normal deduction on a model without theory symbols
@@ -28,7 +28,8 @@ the built-in criteria to such a model:
   `DeconstructionFirst.Requirements`);
 * **the traces it keeps** (`Builtin.nonRedundant_iff_empty`): on such a model
   the conditions about a theory hold of every trace (the product split reads no group there,
-  `DeductionOrder.SplitClosure.groups_nil`), so the built-in criteria keep exactly the traces that
+  `DeductionOrder.SplitClosure.groups_nil`, and no deconstruction is forbidden), so the built-in
+  criteria keep exactly the traces that
   meet the criteria that apply without theory symbols: pairing, the two merges, deconstruction
   before construction and fresh names.
 -/
@@ -296,12 +297,14 @@ theorem Builtin.nonRedundant_iff_empty {registry : GRuleRegistry Sig}
         DeconstructionFirst (transparentTerm registry heads) dt ∧ freshNamesCriterion dt := by
   have hcomm := R.commutative_nil hT
   have hgroups := R.split.groups_nil hT
+  have hforb := R.closure.forbidden_of_single_nil hs
   rw [Builtin.nonRedundant_iff, hgroups]
   constructor
-  · rintro ⟨-, -, hp, hku, hkd, -, hdf, hf, -⟩
+  · rintro ⟨-, -, hp, hku, hkd, -, hdf, hf, -, -⟩
     exact ⟨hp, hku, hkd, hdf, hf⟩
   · rintro ⟨hp, hku, hkd, hdf, hf⟩
     exact ⟨normalConstructionCriterion_of_inT hT dt, normalDeduction_of_inT hT hs dt, hp, hku, hkd,
-      CommutativeDeconstruction.criterion_of_nil hcomm dt, hdf, hf, GroupSplit.criterion_nil dt⟩
+      CommutativeDeconstruction.criterion_of_nil hcomm dt, hdf, hf, GroupSplit.criterion_nil dt,
+      ForbiddenDeconstruction.criterion_of_false hforb dt⟩
 
 end Tamalean.Core

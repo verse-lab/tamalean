@@ -297,4 +297,43 @@ theorem splitPatternAtoms_sound (registry : GRuleRegistry Sig) {dt : GDetailedTr
       rw [hcast] at hge
       rcases hself with h | h <;> rw [h] at hge <;> omega
 
+/-- A sum of zeros is zero. -/
+theorem sum_eq_zero_of_all : ∀ l : List Int, (∀ y ∈ l, y = 0) → l.sum = 0
+  | [], _ => rfl
+  | y :: l, h => by
+      rw [List.sum_cons, h y List.mem_cons_self,
+        sum_eq_zero_of_all l fun z hz => h z (List.mem_cons_of_mem _ hz)]
+      rfl
+
+/-- **Every atom of an instance comes from a written atom**: where every atom written in `t` is
+an atom (`patternAtomsOk`), a term with a non-zero coefficient in the normal form of an instance
+that realizes the context is the normal form of an atom written in `t` with a non-zero count. -/
+theorem patternAtoms_cover (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
+    {ctx : Ctx Sig} {tv : Sig.TermValuation} {iv : TimeValuation}
+    {π : Nat → Nat → Option (Nat × Nat)} (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π)
+    {G : SymbolGroup Sig.toGTermSignature} (hlaw : G.CoeffLaw registry.theory.normTerm)
+    {i : Sig.FunSym} (hi : G.inv = some i) {t : Sig.GTermPattern}
+    (hok : patternAtomsOk registry G ctx t = true) {U : Sig.GTerm}
+    (hU : G.coeff U (registry.theory.normTerm (t.eval tv)) ≠ 0) :
+    ∃ q ∈ G.atomsP t, patCoeff G q t ≠ 0 ∧ registry.theory.normTerm (q.eval tv) = U := by
+  unfold patternAtomsOk at hok
+  dsimp only at hok
+  simp only [List.all_eq_true] at hok
+  generalize hus : (G.atomsP t).eraseDups = us at hok
+  have hnd : us.Nodup := hus ▸ nodup_eraseDups _
+  have hF : ∀ x ∈ G.atomsP t, x ∈ us := fun x hx => hus ▸ List.mem_eraseDups.mpr hx
+  have hatom : ∀ x ∈ us, DegreeAtom registry.theory G tv x :=
+    fun x hx => groupAtom_degreeAtom registry henv G x (hok x hx)
+  rw [coeff_eq_sum registry.theory hlaw hi tv t us hnd hF hatom U] at hU
+  by_contra hno
+  apply hU
+  refine sum_eq_zero_of_all _ fun y hy => ?_
+  obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hy
+  have hq' : q ∈ G.atomsP t := List.mem_eraseDups.mp (hus ▸ hq)
+  by_cases hc : patCoeff G q t = 0
+  · simp [hc]
+  · by_cases he : registry.theory.normTerm (q.eval tv) = U
+    · exact absurd ⟨q, hq', hc, he⟩ hno
+    · simp [he]
+
 end Tamalean.Core.Refutation.Checker
