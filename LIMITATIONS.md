@@ -2245,10 +2245,13 @@ Limitations:
   without Tamarin's exclusion of `[no_precomp]` premises; a one-case source is
   an entry of this tool's source table, whose cases can differ from
   Tamarin's precomputed source; a move that replaces a constraint makes the
-  goal on it the newest; the equations of an edge are constraints that later
-  moves solve, ranked as Tamarin ranks a split of its equation store, where
-  Tamarin solves them as it inserts the edge (`insertEdges`). Where the
-  constraint systems differ, the two tools
+  goal on it the newest; the unification of an equation, which Tamarin makes
+  inside the step that inserts the equation (`SplitNow`: an edge, a chain's
+  end, a source's case, an action, a formula), is a move of its own here,
+  ranked first, and so it is for the equations of two rule instances at one
+  step, which Tamarin unifies later (`setNodes`, `SplitLater`) and, where
+  they have more than one unifier, ranks as a split of its equation store.
+  Where the constraint systems differ, the two tools
   solve different goals: `Tamalean/Test/Search/TamarinRanking.lean` compares
   the plans with Tamarin's proofs step by step, and CI fails where, from the
   goals both tools have, a pinned plan picks a different goal, or where the

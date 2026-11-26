@@ -55,6 +55,16 @@ usefulness of a goal and which goals are open, each read as Tamarin reads it:
   with no goal in Tamarin (a conjunction, an existential, an instance, a fresh premise, and the
   naming of a sorted group term: Tamarin answers a sort condition on a product inside its
   unification);
+* **a step of Tamarin's unification of an equation** comes first too (`unifiesOnInsertion`): the
+  identification of the nonces of an equation, or of two atoms of an equation in a group, the
+  decomposition of two irreducible applications of one symbol, and the solution of an equation in
+  a group.  Tamarin unifies an equation where it inserts it, with a case for each unifier
+  (`SplitNow`), before it ranks any goal: the two facts of an edge (`insertEdges`, which also
+  ends a chain, `solveChain`), the substitution of a precomputed source's case
+  (`solveSubstEqs`, `Sources.hs`), an action with an action of its node (`solveAction`), and the
+  equation of a formula (`insertAtom`).  Here those equations are constraints, and these moves
+  solve them.  A split on the variants of a symbol is no such step: it is Tamarin's split of the
+  variants of a rule, which is a goal (`solveRuleConstraints`, `SplitG`), ranked by its size;
 * **every `KU` is useful** where a formula Tamarin keeps (a universal) has a quantifier guarded
   by `KU`, a universal's or an existential's, with `K(t)` read as `KU(t)` (`hasKUGuards`);
 * **a message counts as sent** where a step that is not after the goal (nor the goal's own) has
@@ -88,10 +98,12 @@ usefulness of a goal and which goals are open, each read as Tamarin reads it:
   as moves of their own, and the search's splits of equations and its chains are its own.  The
   comparison with Tamarin's proofs, step by step, is in `Test/Search/TamarinRanking.lean` and
   `scripts/tamarin-ranking/`.
-* **The equations of an edge** are solved when Tamarin inserts the edge, with a case for each
-  unifier (`insertEdges`, `SplitNow`), before any goal is ranked.  Here they are constraints, and
-  the moves that solve them are ranked as Tamarin ranks a split of its equation store
-  (`splitEqs`, by its size), after the open premises and actions.
+* **The unification of an equation** is a step of its own here, ranked first, by age among the
+  moves with no goal in Tamarin; Tamarin makes it inside the step that inserts the equation.
+  The search takes it where it applies: the nonces of an equation are identified once its sides
+  are resolved to nonces.  It comes first for the equations of two rule instances at one step
+  too (`nodeEq`), which Tamarin unifies later (`setNodes`, `SplitLater`) and, where they have
+  more than one unifier, ranks as a split of its equation store, by its size.
 -/
 
 @[expose] public section
@@ -402,9 +414,26 @@ def premiseSolved (ctx rc : Ctx Sig) (cls : List (Nat × Nat))
         | _ => false
   | _ => false
 
+/-- **The move is a step of Tamarin's unification of an equation**, which Tamarin makes where it
+inserts the equation, with a case for each unifier (`solveTermEqs SplitNow`, `Reduction.hs`),
+and which is no goal of its: the identification of the nonces of an equation (`splitAtoms`, and
+`splitEq`, its binary counterpart, also for a sort condition on a group term over nonces), of
+two atoms of an equation in a group (`splitGroupAtoms`), the decomposition of two irreducible
+applications of one symbol (`irreducibleEq`), and the solution of an equation in a group
+(`solveFor`).  Tamarin unifies so the two facts of an edge (`insertEdges`), which also ends a
+chain (`solveChain`), the substitution of a precomputed source's case (`solveSubstEqs`,
+`Sources.hs`), an action with an action of its node (`solveAction`, `Goals.hs`), and a formula's
+equation (`insertAtom`).  A split on the variants of a symbol (`variants`, `defVariants`,
+`sortVariants`) is not such a step: Tamarin splits the variants of a rule as a goal
+(`solveRuleConstraints`, `SplitG`), which it ranks by its size. -/
+def unifiesOnInsertion : Reduction Sig → Bool
+  | .splitAtoms .. | .splitEq .. | .splitGroupAtoms .. | .irreducibleEq .. | .solveFor .. => true
+  | _ => false
+
 /-- **The class of the goal a candidate answers** in Tamarin's decision tree (`solveFirst`),
 `0` for a move Tamarin's simplifier or its unification takes (the naming of a sorted group term,
-`moveGoalView`); `ku` is the term of its `KU` goal, if it answers one,
+`moveGoalView`, and a step of the unification of an equation, `unifiesOnInsertion`); `ku` is the
+term of its `KU` goal, if it answers one,
 `fresh` tells a fresh value, `oneCase` a symbol whose source has one case, `unique` an action
 Tamarin's simplifier solves (`solveUniqueActions`: only one rule has it, and no argument of it is
 a union), and `breaker` a loop breaker. -/
@@ -436,7 +465,7 @@ def goalClass (V : Views Sig) (fresh : Sig.GTermPattern → Bool) (oneCase : Sig
     | _, .solveAction _ A => if unique A then 0
         else if (actionKey A).1.startsWith "F_" then 3 else 5
     | .kd _, _ => 6
-    | .split, _ => if c.rawCases.get ≤ 3 then 9 else 14
+    | .split, r => if unifiesOnInsertion r then 0 else if c.rawCases.get ≤ 3 then 9 else 14
     | _, _ => 0
 
 /-- `1` for a goal on a fact named `L_…`, which Tamarin solves last. -/
