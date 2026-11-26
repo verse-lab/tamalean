@@ -2322,7 +2322,9 @@ the carrier records whose metavariables are all fresh names, `~a·~b·~c⁻¹` o
 `~a ⊕ <~b, ~c> ⊕ <~d, ~e>` sorted fresh: it is a name only where some of them are one, and where
 they are pairwise distinct the closers refute it (`atomDistinctClash`).  Skipped for
 constructor-structural carriers (free, or destructor equations only), where equations decompose
-instead. -/
+instead.  So does a logged `KU` of a product or an inverse over fresh names with two atoms
+counted with opposite signs: the product split reads an atom only where those that may cancel
+it are known apart (`splitPatternAtoms`). -/
 def splitEqMoves (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : List (Reduction Sig) :=
   let ctx := readCtx ctx
   if registry.theory.constructorStructural then [] else
@@ -2348,7 +2350,23 @@ def splitEqMoves (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : List (Reductio
     if !registry.theory.groups.any (groupShaped · p) || !(ms.all (fresh.contains ·))
         || p.freshCeil != 0 then []
     else pairsOf ms
-  (pairs ++ sorted).eraseDups.map fun (a, b) => .splitEq a b
+  -- a logged `KU` of a product or an inverse of fresh names, in a group with an inverse: two of
+  -- its atoms counted with opposite signs, which may cancel, so that the product split can not
+  -- read either (`splitPatternAtoms`); Tamarin's unification identifies them or keeps them apart
+  let products := (observedList ctx).flatMap fun (A, _) => match A with
+    | .KU t =>
+        let p := resolveN defs n t
+        registry.theory.groups.flatMap fun G =>
+          let us := (G.atomsP p).eraseDups
+          let ms := us.filterMap fun u => match u with
+            | .metaVar m => some m
+            | _ => none
+          if G.inv.isNone || !groupHeadedP G p || ms.length != us.length ||
+              !(ms.all (fresh.contains ·)) then []
+          else ms.flatMap fun a => (ms.filter fun b => a.val < b.val && !decided a b &&
+            decide (patCoeff G (.metaVar a) p * patCoeff G (.metaVar b) p < 0)).map fun b => (a, b)
+    | _ => []
+  (pairs ++ sorted ++ products).eraseDups.map fun (a, b) => .splitEq a b
 
 /-- The most nonces `splitAtoms` splits an equation on (its cases grow as the Bell numbers;
 beyond this the binary `splitEq` takes over). -/
