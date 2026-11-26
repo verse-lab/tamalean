@@ -316,11 +316,11 @@ example : ¬ ModuloTheory.Holds registry
 /-! ## Every model with ground equations over no equational builtin has both tables
 
 The source-table commands make a table where the model's own theory is a destructor layer over
-free constructors or a ground layer over one (`GTheory.structuralOrGroundLayerB`).  So each model
-of the tests whose ground equations are over no equational builtin (`builtins: signing`, or an
-equation `… = true` of its own) has both of its tables: the table with its criteria
-(`registry_sourceTable`) and the table over every trace (`registry_sourceTableAll`).  The one
-exception has no criteria, and so only the second: `GroundPremise`, whose rule takes a message
+free constructors, with ground equations or without (`GTheory.structuralOrGroundLayerB`).  So
+each model of the tests whose ground equations are over no equational builtin (`builtins:
+signing`, or an equation `… = true` of its own) has both of its tables: the table with its
+criteria (`registry_sourceTable`) and the table over every trace (`registry_sourceTableAll`).  The
+one exception has no criteria, and so only the second: `GroundPremise`, whose rule takes a message
 from below `verify` alone, for which the frontend declares the registry without criteria. -/
 
 example := (SigAccept.registry_sourceTable, SigAccept.registry_sourceTableAll)

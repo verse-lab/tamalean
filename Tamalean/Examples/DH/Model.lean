@@ -25,8 +25,8 @@ Every upstream equation is registered, including the ground one
 The frontend handles it as Tamarin does.  `verify` and `true` stay attacker constructors
 (`c_verify`, `c_true`), and a ground public right-hand side gives no deconstruction rule.
 The equation joins the six destructor equations in the one layer of the model's equations
-over the DH group (`DestructorRules.addGround`, `RTheory.withDestructors`).  The block therefore emits two registries with the **same
-rules**:
+over the DH group (`DestructorRules.addGround`, `RTheory.withDestructors`).  The block therefore
+emits two registries with the **same rules**:
 
 * `registry` over `rtheory`, the whole upstream theory.  This is the model, and every
   statement in `Properties.lean` is about it.

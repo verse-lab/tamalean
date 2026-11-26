@@ -30,7 +30,7 @@ have different traces.
    `GroundExtension.moduloHolds`).  Every `regV` trace is simulated by a `regB` trace with the
    *same action labels* (`traces_V_to_B`).  A `regV` step `(r, σ)` becomes the `regB` step
    `(r, nV ∘ σ)`, where `nV` is the faithful normalizer.  The facts are equal because the rule's
-   patterns avoid the ground-rule heads (`norm_b_eval_norm_g`).  The only rule that mentions a
+   patterns avoid the ground-rule heads (`norm_b_eval_norm_v`).  The only rule that mentions a
    ground-rule head is the attacker's construction rule there (`kuApply verify`).  If its result
    collapses (the redex `verify(sign(m, k), pk(k))`), the step becomes the construction of the
    constant (`kuApply true`).  `KU` is persistent, so the state and label are the same.  The

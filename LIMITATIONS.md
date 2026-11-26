@@ -201,11 +201,12 @@ What this is, and is not:
 
 - the kernel checks that the cases of a split **cover** every solution (the
   law of the carrier's table, `SymbolVariants.Cover`, proved for `exp` under
-  Tamarin's Diffie-Hellman theory and kept by the frontend's destructor and
-  ground layers). The carrier records a second law of a table, that a case
-  that does not keep the application rewrites it (`SymbolVariants.Rewrites`,
-  proved for `exp` and kept by the same layers, and for the table of each ground
-  equation's head, `groundTop_ruleVariants_rewrites`), which `Cover` does not give:
+  Tamarin's Diffie-Hellman theory and kept by the layer of the model's
+  equations, destructor and ground ones). The carrier records a second law of a
+  table, that a case that does not keep the application rewrites it
+  (`SymbolVariants.Rewrites`, proved for `exp` and kept by the same layer, and for
+  the table of each ground equation's head, `destrTop_ruleVariants_rewrites`),
+  which `Cover` does not give:
   a case that keeps every application covers them whatever the other cases
   say. It never checks that a case is a unifier: a case that is
   none is unsatisfiable, and stays in the plan until a leaf closes it. The
@@ -238,8 +239,8 @@ What this is, and is not:
   divisibility test (below). The carrier records which of its groups are
   torsion-free, where `z^g = d^g` has the one solution `z = d`
   (`GTheory.torsionFree`, `SymbolGroup.TorsionFree`: Diffie-Hellman's
-  exponents, by their coefficients, kept by the frontend's destructor and
-  ground layers for a group whose operation and unit have no rule of theirs; a
+  exponents, by their coefficients, kept by the layer of the model's
+  equations for a group whose operation and unit have no rule of theirs; a
   carrier with other further equations records none); no move reads that
   record yet. The search never solves for a variable with a sort (`~x`,
   `$A`), nor one the definitions identify with such a variable: a fresh name
@@ -736,9 +737,9 @@ there yet:
   registers it, the table over every goal with the criteria; none over every
   trace, where no criterion ends the chains, and none over multiset union,
   whose criteria are union elements without normal deduction (the exposure
-  analysis is its source). A ground layer over a destructor layer (`builtins:
-  signing`) has its whole table: its equations bring no deconstruction rule,
-  and the command reads this off the model's own theory: every symbol that is
+  analysis is its source). A destructor layer with ground equations (`builtins:
+  signing`) has its whole table: its ground equations bring no deconstruction
+  rule, and the command reads this off the model's own theory: every symbol that is
   no destructor and has an argument is argument-wise or the head of a ground
   equation (`GTheory.structuralOrGroundLayerB`). Sizes: `dh.spthy`, 6
   entries and 24 cases for each of its two registries (with and without the
@@ -1064,7 +1065,8 @@ unreduced check. Under a builtin theory the swapped normal form is renormalized
 (`GTerm.swapNorm`): the swap followed by normalization is a renaming of normal
 forms when normalizing at the theory's symbols commutes, up to normalization, with
 every map that commutes with them (`GTheory.SwapLaw.theory`), which each builtin
-proves for its carriers, with ground equations through `GTheory.swapLaw_withGround`.
+proves for its carriers, with ground equations among the model's equations through
+`GTheory.swapLaw_addGround`.
 Over multiset union the union's normal form depends only on the multiset of its
 elements, so normalizing before or after the swap gives the same result
 (`RTheory.UnionAt.swap_theory`, `Union.lean`), and the union never cancels, so the
@@ -1075,7 +1077,8 @@ and its two lemmas hold against the full attacker
 Over xor a sum's normal form depends only on the parities of its summands'
 counts, so normalizing before or after the swap gives the same result
 (`Tamalean.Theories.Xor.Swap.swap_theory`, for every normalizer that is xor's at
-`⊕` and `0`, so for the ground layer over it too); xor cancels, and the walk takes
+`⊕` and `0`, so for the layer of a model's equations over it, with ground equations or
+without); xor cancels, and the walk takes
 the deconstruction steps of `KUOrigin.of_normalConstruction` before the covering
 rule. The LAK06 case study and three other models over xor (one with
 `builtins: xor, signing`) meet the requirements, and LAK06's
@@ -1085,7 +1088,8 @@ Over Diffie-Hellman a canonical group expression is determined by the
 coefficients of its atoms, the normalized image of a product has the sums of the
 factors' coefficients, and the exponent layer follows by the tower rule
 (`Tamalean.Theories.DHGroup.Swap.swap_theory`, for every normalizer that is the
-group's at its symbols, so for the ground layer over it too); the group cancels,
+group's at its symbols, so for the layer of a model's equations over it, with ground
+equations or without); the group cancels,
 and the walk takes the deconstruction steps of `KUOrigin.of_normalConstruction`.
 The Diffie-Hellman case study (with its signature check as a ground equation) and
 two other models over Diffie-Hellman meet the requirements, and `dh.spthy`'s
@@ -3210,9 +3214,10 @@ structural carrier without groups has it (`GTheory.ShapeLaw.of_structural`), and
 so has the carrier the frontend builds over a rewrite theory, one application at
 a time (`NormShapeStep`, `Core/Theory/ShapeLaw.lean`): a composable builtin whose
 own symbols are no destructors (Diffie–Hellman, xor, multiset union, or none),
-the model's destructor equations, whose heads are destructors, and its ground
-equations, whose right-hand sides are public names without a prime or nullary
-constructors (`RTheory.withDestructors_shapeLaw`, `RTheory.withGround_shapeLaw`).
+and the layer of the model's equations: its destructor equations, whose heads are
+destructors, and its ground equations, whose right-hand sides are public names
+without a prime or nullary constructors (`RTheory.withDestructors_shapeLaw`, whose
+test on a ground right-hand side is `GTermPattern.rhsKept`).
 The invariants of formulas give
 one test per formula (`LocalInv.ofFormulas`), and four facts of it: a conjunct
 and a disjunct pass it, so does the body of an existential, a capture-free
@@ -3529,15 +3534,15 @@ equations and normal-form conditions are stated from what such a carrier gives
 them yet: the completeness theorem still excludes carriers with ground equations
 (`ModelScope.theory` asks for no table of variants, `ModelScope.argwise` for the
 argument-wise gate at every constructor), and `move_of_unsolved` does not call
-these lemmas. Every ground layer over a carrier without tables that is
-argument-wise at every constructor but the destructors has `GroundHeads`, given
-that each rule's head is at its rule's arity, its right-hand side a nullary
-application and it names a metavariable only inside its argument patterns
-(`GroundHeads.of_withGround`; one test decides the rules' part,
+these lemmas. Every layer of a model's equations over a carrier without tables
+that is argument-wise at every constructor but the destructors has `GroundHeads`,
+given that each ground equation's head is at its rule's arity, its right-hand
+side a nullary application and it names a metavariable only inside its argument
+patterns (`GroundHeads.of_addGround`; one test decides the rules' part,
 `GroundHeads.rulesB`, as the signing model of `Test/Search/GroundTables.lean`
-shows); its tables say what the application is (`withGround_tables_sound`, the
-law `TableLaws.sound`). A ground layer over a base with tables, as for a model
-with signing and Diffie–Hellman, xor or multiset union, is not covered, and no
+shows); its tables say what the application is (`GroundHeads.sound`, the law
+`TableLaws.sound`). Such a layer over a base with tables, as for a model with
+signing and Diffie–Hellman, xor or multiset union, is not covered, and no
 signing model is in the completeness theorem's scope yet. A sort condition
 on an application of a ground head is closed, by `variantSortClash` at a rule
 head and by `atomDistinctClash` at a right-hand side's constant
@@ -3715,9 +3720,9 @@ through the registry's `ModuloTheory` instance, which names `E` and proves the
 normalizer faithful to it (`ModuloTheory.lean`), typically from a
 `NormalizerCert` (`NormalizationSpec.lean`). A frontend model's theory is the
 certified theory of its equational builtin, if any (Diffie-Hellman, xor,
-multiset: `Tamalean.Theories`), with the model's destructor axioms layered on it
-(`RTheory.withDestructors`) and ground equations above those
-(`RTheory.withGround`), and the frontend registers the instance. Every step's
+multiset: `Tamalean.Theories`), with the model's equations layered on it, its
+destructor axioms and its ground equations in one layer (`RTheory.withDestructors`,
+`DestructorRules.addGround`), and the frontend registers the instance. Every step's
 premises, actions, and conclusions are the normalized instances of its
 patterns, and `tamarinProperty` states a property over `E`-classes
 (`ModuloTheory.Holds`).
@@ -3764,9 +3769,10 @@ an equational builtin or ground equations), every such term is also proved
 well-formed (`reachable_wellFormed_of_structural`, `trace_wellFormed_of_structural`,
 `WellFormed.lean`): normalized, the value of a step's metavariable is a subterm of a
 term of one of its premises, or an atom. A carrier with the construction laws, which a
-layer of ground equations over such a normalizer has, and so have the frontend's carriers
-over Diffie-Hellman, with or without ground equations (`constructionLaws_withDestructors`,
-`constructionLaws_withGround`, `Theories/DHGroup/FreshNames.lean`), gives both for every
+model's carrier with ground equations and no equational builtin has
+(`RTheory.withDestructors_constructionLaws`), and so have the frontend's carriers over
+Diffie-Hellman, with or without ground equations (`constructionLaws_withDestructors`,
+`Theories/DHGroup/FreshNames.lean`), gives both for every
 term of every reachable state (`reachable_constructible`, `Constructible.lean`), for a
 registry whose rules bind every variable of a conclusion at a premise position below
 symbols at which the normalizer is argument-wise. For any other registry arity
@@ -3945,9 +3951,10 @@ argument-wise or keeps its head (`RTheory.rootsKeptB`: multiset union, whose AC
 normal forms keep the root; the union deconstruction of such a model concludes
 `KD` and logs nothing, so it is none of the steps that log `KU`: it can conclude
 `KD(<a, b>)` from `KD(<a, b> ++ c)`, and the `coerce` of that pair is what the
-criterion rules out), and a ground
-layer keeps the law of the theory below it, since a ground equation's right-hand
-side is a constant (`RTheory.withGround_keepsArgwiseRoots`). Under Diffie-Hellman or
+criterion rules out), and the layer of a model's equations keeps the law of the
+theory below it, since a ground equation's right-hand side is a constant
+(`RTheory.withDestructors_keepsArgwiseRoots`, with the check
+`RTheory.layerRootsKeptB`). Under Diffie-Hellman or
 xor it fails: a construction can cancel to a pair (`(<a, b>^x)^(x⁻¹)` under
 Diffie-Hellman, `<a, b> ⊕ c ⊕ c` under xor). There normal construction rules such
 constructions out, and gives the same evidence.
@@ -3980,11 +3987,11 @@ shape, fresh names from `fr` alone, `coerce`, the theory's symbols constructors 
 are not argument-wise and have their deconstruction rule at every argument
 position), with the theory's layer-atom law proved once per theory
 (`Tamalean.Theories.DHGroup.rtheory_layerAtomsClosed`, `Tamalean.Theories.Xor.xorTheory_layerAtomsClosed`)
-and lifted through the model's destructors and ground equations
-(`RTheory.withDestructors_layerAtomsLaw`, `RTheory.withGround_layerAtomsLaw`), and
+and lifted through the layer of the model's destructor and ground equations
+(`RTheory.withDestructors_layerAtomsLaw`), and
 with the carrier's law that every other constructor keeps its root off the theory's
 layer (`GTheory.OffLayerRoots`: it is argument-wise there, or a ground head, which
-normalizes to itself or to a constant, `RTheory.withGround_offLayerRoots`). It
+normalizes to itself or to a constant, `RTheory.withDestructors_offLayerRoots`). It
 declares the package for every model over Diffie-Hellman or xor, the Diffie-Hellman
 case study, whose signing equation is a ground equation, and the xor case study
 among them.
@@ -4110,7 +4117,7 @@ premises, and the rules Tamarin's attacker has not (`d_exp_1`, the deconstructio
 `d_inv_0` of any term, constructions that cancel, the full attacker's destructor
 constructions) are among them. The carrier's part is proved once and lifted through a
 model's destructor and ground equations (`AFactorsClosed`, `FactorCarrier.withDestructors`,
-`FactorCarrier.withGround`); the kernel evaluates the check. `dh_exponent.spthy`,
+one lemma for both kinds); the kernel evaluates the check. `dh_exponent.spthy`,
 `dh_exponent_product.spthy`, whose rule `Gen` publishes `'g'^(~x*~y)`, and the signed
 Diffie-Hellman example pass; and the 24 of Tamarin's CSF'12 examples that are over
 Diffie-Hellman pass as the reader represents them. The frontend emits the requirement
@@ -4383,8 +4390,8 @@ The frontend decides the package's requirements once per model, in the kernel
 (`UnionElements.Requirements`: what eager splitting of pairs asks, the union
 symbol a binary constructor with its union deconstruction, `coerce`, and the
 carrier's law for the union, `GTheory.UnionCarrier`, proved once for the multiset
-theory and kept by a layer of destructor equations and by a layer of ground
-equations, `Tamalean/Core/Theory/UnionNormalForm.lean`), and declares it for
+theory and kept by the layer of the model's equations, destructor and ground
+ones, `Tamalean/Core/Theory/UnionNormalForm.lean`), and declares it for
 every model over multiset union, with or without ground equations. The package
 has no forbidden pattern. Its evidence for the checker is eager splitting of a
 union (below), whose certificate is the criterion itself.
@@ -4401,11 +4408,11 @@ a message, an equality check on one, and every destruction with such a `KD`
 premise, whose conclusion has no fresh name either. It rests on every reachable
 term being destructor-free and well-formed (§7.1), so that it can be built, and on
 normalization inventing no fresh name in a destructor-free term. A structural
-normalizer has both laws, and so has a layer of ground equations
-(`verify(sign(m, k), m, pk(k)) = true`) over the model's destructor equations: a
+normalizer has both laws, and so has the layer of a model's equations with ground
+equations among them (`verify(sign(m, k), m, pk(k)) = true`): a
 ground equation's head normalizes to itself or to its right-hand side, a public
 constant or a nullary constructor (`GTheory.ConstructionLaws`,
-`RTheory.withGround_constructionLaws`, `Tamalean/Core/Normalized/Constructible.lean`).
+`RTheory.withDestructors_constructionLaws`, `Tamalean/Core/Normalized/Constructible.lean`).
 The frontend proves these laws for the model's carrier, decides the rest of the
 requirements once per model in the kernel (`FreshNames.okB`: variable origination,
 with every variable of a conclusion in a subterm of the conclusion that a premise
@@ -4441,10 +4448,10 @@ normal form and is closed under unions holds of each part's normal form
 (`GTheory.UnionGate`, `GTheory.keptAt`, `GTermPattern.argwiseSubterms_transfer`). So
 `[In(x ++ y)] --> [Out(x)]` passes, and the union deconstruction `d_union` passes the closure
 of the rules that read `KD`. The carrier's construction laws hold because the normal form of a
-union is the comb of its elements (`GTheory.ConstructionLaws.of_union`, with a ground layer
-`RTheory.withGround_constructionLaws_union`). The package sits on top of union elements: its
-elimination puts in constructions only, removes steps that log nothing and keeps every `coerce` of
-a term with a fresh name, so the elements of a union stay known before it
+union is the comb of its elements (`GTheory.ConstructionLaws.of_union`, with ground equations
+in the layer `RTheory.withDestructors_constructionLaws_union`). The package sits on top of union
+elements: its elimination puts in constructions only, removes steps that log nothing and keeps
+every `coerce` of a term with a fresh name, so the elements of a union stay known before it
 (`elementsFirst_freshEliminate`), and the merges run again after it (`unionFreshStep`). A trace
 that takes a public element out of a received union now builds it with `pub`
 (`Tamalean/Test/Redundancy/UnionElements.lean`). All ten registries of the repository's eight models over
@@ -4512,8 +4519,8 @@ a `KD(t)` into `coerce t` (`coerceKnown`). An earlier first pass for models with
 theory symbols alone, a removal with the same rebasing, is deleted: the built-in
 criteria's first pass covers those models too. The frontend proves the carrier's law
 that no construction concludes an application of another symbol at which normalization
-is argument-wise (`GTheory.KeepsArgwiseRoots`; a structural normalizer has it, and a
-layer of ground equations keeps it, `RTheory.withGround_keepsArgwiseRoots`), decides a
+is argument-wise (`GTheory.KeepsArgwiseRoots`; a structural normalizer has it, and the
+layer of a model's equations keeps it, `RTheory.withDestructors_keepsArgwiseRoots`), decides a
 check of the registry once per model in the kernel (`DeconstructionFirst.okB`: fresh
 names from `fr` alone, the merges' requirements, `coerce`, only the attacker's `coerce`,
 `pub`, `gen_fresh` and construction rules concluding `KU`, rules concluding `KD` that
@@ -4595,7 +4602,7 @@ requirements (`DeductionOrder.FreshRequirements`) are:
   that a premise has below argument-wise symbols only, which the symbols of the group are not,
   `pub` and the construction rules), which the kernel decides once per model;
 - the carrier's construction laws, proved once for the frontend's carriers over Diffie-Hellman
-  (`constructionLaws_withDestructors`, `constructionLaws_withGround`);
+  (`constructionLaws_withDestructors`, with ground equations or without);
 - the group's law above.
 
 A model that fails the check gets an error that names its rules that fail, and is declared

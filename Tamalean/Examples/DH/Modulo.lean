@@ -127,8 +127,7 @@ theorem baseRegistry_faithful :
 
 /-- **The conservativity setup.**  `DH.registry` is `DH.baseRegistry` with the ground verify
 equation added: same rules, and the verify equation in the layer of the model's equations.  Every
-rule
-avoids `verify`, except the attacker's construction rule `c_verify`.  The construction rule
+rule avoids `verify`, except the attacker's construction rule `c_verify`.  The construction rule
 `c_true` of the right-hand side is registered.  Both checks are by `decide`. -/
 def groundExtension : GroundExtension baseRegistry registry where
   base := _
