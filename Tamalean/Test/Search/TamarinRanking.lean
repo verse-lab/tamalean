@@ -65,6 +65,11 @@ the constraint systems differ:
 
 **Loop breakers.**  Tamarin 1.12.0 prints none for the three models, and `loopBreakers` computes
 none (below); `Test/Search/Heuristics.lean` has a model with three, Tamarin's.
+
+**A premise Tamarin has solved** (the last section): the chase of a premise that an edge or a
+chain already ends at, or of a `KU` premise whose logging has its step, is no goal in Tamarin and
+comes after every open one.  Under this ranking `dh.spthy`'s `exec` needs it (end of the
+`dh.spthy` section).
 -/
 
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
@@ -382,6 +387,15 @@ set_option tamalean.certifyTrace true in
 example : ModuloTheory.Holds DH.baseRegistry Properties.forwardSecrecyFormula := by
   certify ranked_by (.tamarinSmart DH.baseRegistry)
 
+/-! `exec`, the exists-trace lemma, at the fuel `Certified.lean` gives it: `certify` builds the
+honest run's trace, 23 steps, as it does in the search's own order.  This needs the chase of a
+premise Tamarin has solved to come after the open goals (the last section).  Ranked as an open
+goal, the `KD` premise of the attacker's `coerce` of a share `'g'^x`, whose chain had ended, was
+chased again before the equation of its edge was split, and the search gave no verdict in fifteen
+minutes. -/
+example : Properties.exec := by
+  certify 52 ranked_by (.tamarinSmart DH.baseRegistry)
+
 end DH
 
 /-! ## LAK06 -/
@@ -409,5 +423,59 @@ example : Properties.helpingSecrecy := by
   certify ranked_by (.tamarinSmart LAK06.registry)
 
 end LAK06
+
+/-! ## A premise Tamarin has solved
+
+Tamarin solves a premise goal by inserting the edge into it, or the chain of a `KD` premise, and
+turns a `KU` premise into the `KU` action just before its step, which a step at that slot solves.
+The chase of such a premise is no goal in Tamarin, and the ranking puts it after every open goal
+(`TamarinRanking.premiseSolved`).  On small contexts of `minimal.spthy`'s attacker: a `coerce`
+step at `#3`, whose premise is `KD(?0)`, and an `isend` step at `#0`, whose premise `KU(?0)` is
+logged at `#1`. -/
+
+namespace Solved
+open Tamalean.Test.Spthy.MinimalExample
+
+private abbrev S := protocolSig
+private def mv (n : Nat) : S.GTermPattern := .metaVar ⟨n⟩
+
+/-- `premiseSolved` at `ctx`, with no definitions. -/
+private def solved (ctx : Ctx S) (r : Reduction S) : Bool :=
+  let rc := Search.readCtx ctx
+  TamarinRanking.premiseSolved ctx rc (slotClasses rc) id r
+
+private def coerceAt3 : Ctx S := [.node ⟨3⟩ ⟨AttackerRules.coerce S, [mv 0]⟩]
+
+-- no edge and no chain ends at the premise: an open goal
+#guard !solved coerceAt3 (.solvePremise ⟨3⟩ 0)
+-- an edge ends at it, at its step or at a step of the same class
+#guard solved (.edge ⟨2⟩ 0 ⟨3⟩ 0 :: coerceAt3) (.solvePremise ⟨3⟩ 0)
+#guard solved (.edge ⟨2⟩ 0 ⟨4⟩ 0 :: Constraint.eqIdx ⟨3⟩ ⟨4⟩ :: coerceAt3) (.solvePremise ⟨3⟩ 0)
+#guard !solved (.edge ⟨2⟩ 0 ⟨4⟩ 0 :: coerceAt3) (.solvePremise ⟨3⟩ 0)
+-- a chain ends at it
+#guard solved (.chain ⟨1⟩ 0 ⟨3⟩ 0 :: coerceAt3) (.solvePremise ⟨3⟩ 0)
+
+private def isendAt0 : Ctx S :=
+  [.observed (.KU (mv 0)) ⟨1⟩, Constraint.ltIdx ⟨1⟩ ⟨0⟩, .node ⟨0⟩ ⟨AttackerRules.isend S, [mv 0]⟩]
+
+-- the `KU` premise's logging at `#1` has no step: an open goal (Tamarin's `KU` goal at `#1`)
+#guard !solved isendAt0 (.solvePremise ⟨0⟩ 0)
+-- a step at `#1` solves it
+#guard solved (.node ⟨1⟩ ⟨AttackerRules.coerce S, [mv 0]⟩ :: isendAt0) (.solvePremise ⟨0⟩ 0)
+
+/-- Tamarin's ranking's key of the chase of `coerce`'s premise at `ctx`. -/
+private def chaseKey (ctx : Ctx S) : List Int :=
+  let D : Checker.CriteriaData S := { heuristic := Heuristic.tamarinSmart registry }
+  let c := Search.candidateOf registry D {} ctx (Supply.ofCtx ctx) (.solvePremise ⟨3⟩ 0) 1 0
+  match D.heuristic.keys with
+  | some keys => (keys { «lemma» := "", depth := 0, ctx } [c]).headD []
+  | none => []
+
+-- the chase of an open `KD` premise has the class of a `KD` premise (`6`); once an edge ends at
+-- the premise it is no open goal (the first component)
+#guard chaseKey coerceAt3 == [0, 0, 0, -6, 0, 0]
+#guard chaseKey (.edge ⟨2⟩ 0 ⟨3⟩ 0 :: coerceAt3) == [-1, 0, 0, -6, 0, 0]
+
+end Solved
 
 end Tamalean.Test.Search.TamarinRanking
