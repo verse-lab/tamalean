@@ -105,13 +105,6 @@ usefulness of a goal and which goals are open, each read as Tamarin reads it:
   too (`nodeEq`), which Tamarin unifies later (`setNodes`, `SplitLater`) and, where they have
   more than one unifier, ranks as a split of its equation store, by its size.
 
-**A model's own release of loop breakers.**  `Heuristic.tamarinSmart registry (release := r)`
-ranks a loop breaker that the rule `r` releases at a leaf (`BreakerRelease`) as a protocol premise
-that is none, where Tamarin's `s` delays every loop breaker behind the useful goals.  A Tamarin
-model ships such guidance as its oracle; here a model can state it as such a rule, next to the
-model (WireGuard's, `Tamalean/Examples/WireGuard/Heuristic.lean`).  Without `release` the ranking
-is Tamarin's `s`, as above.
-
 **A model's oracle.**  `Heuristic.tamarinSmart registry (oracle := o)` is Tamarin's `O` with the
 oracle `o` (`GoalOracle`): the open goals `o` gives a priority come first, the larger first, each
 priority's goals in the smart order, and the other goals after them in the smart order, as
@@ -516,21 +509,6 @@ structure SmartGoal (Sig : GProtocolSignature) where
   breaker : Bool
   isOpen : Bool
 
-/-- **When the smart ranking stops delaying a loop breaker**: at the leaf `info`, with `res`
-resolving a term by the leaf's definitions and `goals` every move of the leaf as the ranking reads
-it, whether the loop breaker `g` is ranked as a premise that is none: useful, and of the class of
-the protocol premises.  Tamarin's `s`, its default, never does so (`neverReleased`): it delays a
-loop breaker behind every useful goal (`tagUsefulness LoopBreaker = 1`,
-`Theory/Constraint/Solver/ProofMethod.hs:1073`); its `S` always does
-(`unmark | allowPremiseGLoopBreakers`, `ProofMethod.hs:1076`).  A model's own ranking can decide
-in between, as a Tamarin model's oracle can rank a loop breaker before other goals. -/
-abbrev BreakerRelease (Sig : GProtocolSignature) :=
-  LeafInfo Sig → (Sig.GTermPattern → Sig.GTermPattern) → List (SmartGoal Sig) → SmartGoal Sig →
-    Bool
-
-/-- **No loop breaker is released**: Tamarin's `s`. -/
-def neverReleased : BreakerRelease Sig := fun _ _ _ _ => false
-
 /-- **A model's oracle**: at the leaf `info`, the priority of the goal `g`, as the ranking reads
 it, the larger first, or `none` for a goal it does not rank.  Tamarin's ranking `O`
 (`OracleSmartRanking`, `Theory/Constraint/Solver/ProofMethod.hs:487`) hands a model's oracle the
@@ -547,14 +525,11 @@ end TamarinRanking
 open TamarinRanking in
 /-- **Tamarin's smart ranking** (`--heuristic=s`, its default): each move keyed by whether its
 goal is open to Tamarin, and by the usefulness, the last-ness, the class and the age of the goal
-it answers, across the search's tiers.  A loop breaker that `release` releases is ranked as a
-protocol premise that is no loop breaker; by default none is, as in Tamarin's `s`.  With an
-`oracle`, Tamarin's `O`: the open goals the oracle ranks come first, by its priority, after the
+it answers, across the search's tiers.  With an `oracle`, Tamarin's `O`: the open goals the oracle ranks come first, by its priority, after the
 moves that are no goal in Tamarin, which its simplifier and its unification take before it ranks
 any goal (class `0`); by default there is none, and the keys are the smart ones. -/
 def Heuristic.tamarinSmart (registry : GRuleRegistry Sig)
-    (release : BreakerRelease Sig := neverReleased) (oracle : Option (GoalOracle Sig) := none) :
-    Heuristic Sig :=
+    (oracle : Option (GoalOracle Sig) := none) : Heuristic Sig :=
   let breakers := loopBreakers registry
   let unique := uniqueActions registry
   { name := "Tamarin's smart ranking"
@@ -615,13 +590,10 @@ def Heuristic.tamarinSmart (registry : GRuleRegistry Sig)
           | none => 0
         (({ candidate := c, ku := ku.map (·.1), breaker, isOpen := opened == 0 } : SmartGoal Sig),
           ku, opened)
-      let goals := read.map (·.1)
       read.map fun (g, ku, opened) =>
         let c := g.candidate
-        -- a loop breaker that `release` releases is ranked as a premise that is none
-        let released := g.breaker && release info res goals g
-        let breaker := g.breaker && !released
-        let useful : Nat := if breaker then 1 else if released then 0 else match ku with
+        let breaker := g.breaker
+        let useful : Nat := if breaker then 1 else match ku with
           | some (p, s, _) =>
               if kuGuards then 0
               else if allLeaves pubLeaf p then 2
