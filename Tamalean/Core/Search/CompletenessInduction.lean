@@ -340,11 +340,18 @@ theorem certify_proves_lemma_cases {registry : GRuleRegistry Sig} [ModuloTheory 
   obtain ⟨T, hT, hG⟩ := hsources
   -- each graph source is certified: an entry of the scope's table by its plan check, with the
   -- criteria's own data, and every other source by its own certificate
+  -- the table is checked with the criteria's own data
+  have hdata : (builtinData registry heads hm B F table premiseTable).withGraphSources [] =
+      (Builtin.criteria registry heads B F).checkerData := by
+    rw [builtinData, CriteriaData.withGraphSources_twice,
+      RedundancyCriteria.checkerData_withGraphSources_nil]
   have hsrc : ∀ g ∈ SourceEntry.graphSources table ++
       SourceEntry.graphSourcesWithPremises premiseTable,
       g.ExtendsOn registry (Builtin.criteria registry heads B F).NonRedundant :=
     fun g hg => match hG.sources g hg with
-      | .inl ⟨_, he, h, hs⟩ => h ▸ SourceEntry.graphExtendsOn registry _ (hT.checkedOn _ he hs)
+      | .inl ⟨_, he, h, hs⟩ => h ▸ SourceEntry.graphExtendsOn registry
+          (Builtin.criteria registry heads B F)
+          (hdata ▸ hT.checkedOn (Builtin.criteria registry heads B F).NonRedundant he hs)
       | .inr h => h
   obtain ⟨hplans, hcases⟩ := certify_never_stuck_cases S hL (Builtin.criteria registry heads B F)
     (G := SourceEntry.graphSources table ++ SourceEntry.graphSourcesWithPremises premiseTable)

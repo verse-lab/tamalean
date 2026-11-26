@@ -189,8 +189,8 @@ variable {Sig : GProtocolSignature}
 /-! ## The built-in criteria -/
 
 /-- **`nonRedundantB` is sound for the criteria with normal deduction on a model without theory
-symbols**: there normal construction, normal deduction and the commutative criterion hold of every
-trace (`Builtin.nonRedundant_iff_empty`), and the check decides the rest, with
+symbols**: there normal construction, normal deduction, the commutative criterion and the product
+split hold of every trace (`Builtin.nonRedundant_iff_empty`), and the check decides the rest, with
 data that name the transparent heads and have both merges, fresh names and the ordering on.  The
 theory's symbols and its declared symbols are stated as equations, which `rfl` proves where the
 requirements are those of the theory without symbols (`DeductionOrder.Requirements.ofEmpty`). -/
@@ -215,7 +215,8 @@ theorem Builtin.nonRedundant_of_nonRedundantB {registry : GRuleRegistry Sig}
       pairwise_of_B (fun _ _ => mergedPair_of_B isKDFact_eq) _ hmkd,
       CommutativeDeconstruction.criterion_of_nil (R.commutative_nil hT') _,
       pairwise_of_B (fun _ _ => deconstructionFirstPair_of_B) _ hord,
-      fun st hst => kdHasFreshName_of_B (hfresh st hst)⟩
+      fun st hst => kdHasFreshName_of_B (hfresh st hst),
+      by rw [R.split.groups_nil hT']; exact GroupSplit.criterion_nil _⟩
 
 /-- **`nonRedundantB` with the data read off the built-in criteria** and their evidence
 (`Builtin.evidence`), which is the data the search and `certify` run with, on a

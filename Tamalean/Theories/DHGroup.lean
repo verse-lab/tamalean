@@ -20,6 +20,7 @@ public import Tamalean.Theories.DHGroup.DeductionClosure
 public import Tamalean.Theories.DHGroup.DeductionPatterns
 public import Tamalean.Theories.DHGroup.NormalDeduction
 public import Tamalean.Theories.DHGroup.DeductionOrder
+public import Tamalean.Theories.DHGroup.ProductSplit
 public import Tamalean.Theories.DHGroup.FreshNames
 public import Tamalean.Theories.DHGroup.Heads
 public import Tamalean.Theories.DHGroup.Chains
