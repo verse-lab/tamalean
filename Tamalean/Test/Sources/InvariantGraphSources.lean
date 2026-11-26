@@ -211,9 +211,9 @@ example : DefaultGraphSources.sources (registry := baseRegistry) = PossibilityLa
 example : CertifiedGraphSources baseRegistry PossibilityLaw.graphSources := inferInstance
 
 /-- For its criteria the model registers the possibility analysis, its table refined by `types`
-(`PossibilityLaw.typesTable`), whose entry of `KU(sign(?0, ?1))` is Tamarin's refined source of a
-signature, and the table of its premise goals, with their certificate over the traces the criteria
-keep. -/
+(`DH.baseRegistry_refinedTable`), whose entry of `KU(sign(?0, ?1))` is Tamarin's refined source of
+a signature, and the table of its premise goals, with their certificate over the traces the
+criteria keep. -/
 example : DefaultGraphSourcesUnderCriteria.sources (registry := baseRegistry) =
     PossibilityLaw.graphSourcesUnderCriteria := rfl
 

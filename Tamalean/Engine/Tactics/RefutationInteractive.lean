@@ -312,10 +312,10 @@ def lemmaCertificate (L : Expr) : MetaM Expr := do
     if (← lemmaCertificateOn? NR L 8).isSome then
       throwError "reuse: the lemma{indentExpr L}\nholds only on the traces some redundancy \
         criteria keep (`ReusableLemma.HoldsOn`), and `with` seeds lemmas that hold on every \
-        trace.  Seed it with `with_nonredundant` in `certify`, `certify_leaf` or \
-        `source_table`, or with `reuse_nonredundant`, which refute, or compute a table, over \
-        the traces the criteria keep; `certify_all_traces`, which refutes over every trace, \
-        cannot use it."
+        trace.  Seed it with `with_nonredundant` in `certify` or `certify_leaf`, or with \
+        `reuse_nonredundant`, which refute over the traces the criteria keep, or refine a table \
+        by its theorem (`source_table with [thm]`); `certify_all_traces`, which refutes over \
+        every trace, cannot use it."
     throwError "reuse: no certificate for the lemma{indentExpr L}\n\
       Make it with `ReusableLemma.ofFullAttacker` from its proof against the full attacker \
       (`ofModuloHolds` or `ofHolds` from one against the registry's), or register \

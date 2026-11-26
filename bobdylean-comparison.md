@@ -71,7 +71,8 @@ data verified by `checkLeafPlan` / `checkLeafPlan_sound` (`LeafPlanCheckerSound.
   applications is decomposed only where the carrier normalizes argument-wise), and keeps
   the other equations (`Tamalean/Test/Theories/DHObstacles.lean`, "How the checker handles
   this"). The model's source table refined by `types` (`Tamalean/Examples/DH/PossibilityLaw.lean`,
-  `typesTable`) plays the role it plays for Tamarin, and all seven `dh.spthy` lemmas are proved.
+  `DH.baseRegistry_refinedTable`) plays the role it plays for Tamarin, and all seven `dh.spthy`
+  lemmas are proved.
 * **The source-inversion stack is ours alone.** `DerivedSources` + `Anchoring` +
   `KeyedExtraction` + `AtomicSources` ≈ 4,600 lines, 155 theorems (2,690 and 53 when this
   was written). DyLean has no analogue and needs none. But its correctness rests on

@@ -46,7 +46,7 @@ dropped by the checker), each closed by nonce uniqueness and the linear session 
 
 All five lemmas use only the model's graph sources (`PossibilityLaw.lean`): the model's table
 refined by `dh.spthy`'s sources lemma `types`, Tamarin's refined sources
-(`PossibilityLaw.typesTable`): for a signature, the construction, and the receipt of Alice's or
+(`DH.baseRegistry_refinedTable`): for a signature, the construction, and the receipt of Alice's or
 Bob's signed output with the sender's session solved; for a fresh name, `Corrupt_Ltk`'s output
 received, or the attacker's own name.
 For an honest DH key `('g'^~y)^~x`, the

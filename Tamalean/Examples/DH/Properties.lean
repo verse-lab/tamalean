@@ -92,7 +92,8 @@ from the responder.
 
 Upstream this is annotated `[sources]`, which in Tamarin means it is used to
 refine the precomputed sources rather than being a property of interest.  Here
-too it refines the model's source table (`Types.typesTable`).
+too it refines the model's source table (`DH.registry_refinedTable`, by `source_table with
+[types_proved]` in `Types.lean`).
 
 **Over the registry's non-redundant traces**, restated so by hand, unlike the other lemmas:
 a helper lemma that prunes the search is needed on the traces the search refutes over, the

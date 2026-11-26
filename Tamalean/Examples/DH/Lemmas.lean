@@ -26,7 +26,7 @@ of the upstream ones** (`Modulo.dhE`):
 **How each is proved.**  All seven lemmas are proved by `certify`, with no protocol-specific
 proof (`Certified.lean`, `Types.lean`).  The five security lemmas are found by the plan search
 and checked by the kernel.  Where Tamarin needs `types`, the search reads the model's table
-refined by it (`PossibilityLaw.typesTable`), as Tamarin refines its sources by a sources lemma.
+refined by it (`DH.baseRegistry_refinedTable`), as Tamarin refines its sources by a sources lemma.
 `exec`, an exists-trace lemma, is proved by a trace that `certify` builds from a leaf of its
 search and the kernel checks; no trace is written out.  `types`, the sources lemma, is proved by
 Tamarin's induction (`certify by_induction`), as Tamarin proves it, and refines the model's source
