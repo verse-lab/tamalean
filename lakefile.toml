@@ -41,6 +41,17 @@ name = "Tamalean.Theories"
 [[lean_lib]]
 name = "Tamalean.Examples.Xor"
 
+# WireGuard, read from its `.spthy` file (`Tamalean/Examples/WireGuard/Model.lean`).  Lake does not
+# see a file a command reads, so the library declares it: a change to it rebuilds the library.
+[[input_file]]
+name = "wireguard_spthy"
+path = "Tamalean/Examples/WireGuard/wireguard.spthy"
+text = true
+
+[[lean_lib]]
+name = "Tamalean.Examples.WireGuard"
+needs = ["wireguard_spthy"]
+
 # The tests: every module under `Tamalean/Test/`, which nothing outside it imports.  `lake test`
 # builds them (`testDriver`, as in Mathlib and Batteries); `lake build` does not.
 # Among them are the readers of the `.spthy` files that `tamarin_theory_file` reads.  Lake does
