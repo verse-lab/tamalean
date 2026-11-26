@@ -134,6 +134,7 @@ public import Tamalean.Core.Proof.Checker.RedundancyDeductionOrderFree
 public import Tamalean.Core.Proof.Checker.RedundancyDeductionSimulation
 public import Tamalean.Core.Proof.Checker.RedundancyFreshSound
 public import Tamalean.Core.Proof.Checker.RedundancyNormal
+public import Tamalean.Core.Proof.Checker.RedundancyOneElementOut
 public import Tamalean.Core.Proof.Checker.RedundancyPairingSound
 public import Tamalean.Core.Proof.Checker.RedundancyPatternsSound
 public import Tamalean.Core.Proof.Checker.RedundancyUnion

@@ -11,13 +11,14 @@ public import Tamalean.Core.Proof.Checker.RedundancyDeductionOrder
 # The built-in criteria keep the prefixes of the traces they keep
 
 Every built-in criterion is a condition on single steps (`StepLocal`: normal construction,
-pairing, fresh names, deconstruction at the first argument of a commutative symbol), on ordered
-pairs of steps (`PairwiseOrdered`: the merges, deconstruction before construction), on both
-(normal deduction), or on the steps before a step (union elements, `ElementsFirst`).  The first
-three kinds hold of every sublist of a trace, so of every prefix; the last holds of every prefix
-(`elementsFirst_take`).  So the built-in criteria (`Builtin.criteria`), each of their parts, and
-the criteria of a model over multiset union (`Builtin.unionCriteria`) are prefix-closed
-(`RedundancyCriteria.PrefixClosed`), which Tamarin's induction over the traces they keep reads.
+pairing, fresh names, deconstruction at the first argument of a commutative symbol, one element
+out), on ordered pairs of steps (`PairwiseOrdered`: the merges, deconstruction before
+construction), on both (normal deduction), or on the steps before a step (union elements,
+`ElementsFirst`).  The first three kinds hold of every sublist of a trace, so of every prefix;
+the last holds of every prefix (`elementsFirst_take`).  So the built-in criteria
+(`Builtin.criteria`), each of their parts, and the criteria of a model over multiset union
+(`Builtin.unionCriteria`) are prefix-closed (`RedundancyCriteria.PrefixClosed`), which Tamarin's
+induction over the traces they keep reads.
 -/
 
 @[expose] public section
@@ -50,7 +51,10 @@ instance {heads : List (TransparentHead registry)} {u : Sig.FunSym}
     {req : UnionElements.Requirements registry heads u}
     {fresh : Option (FreshNames.Requirements registry)} :
     (Builtin.unionCriteria registry heads u req fresh).PrefixClosed := by
-  have base : ((UnionElements.below registry heads).extend
+  have one : (UnionElements.belowOne registry heads u req).PrefixClosed :=
+    RedundancyCriteria.PrefixClosed.extend fun dt _ _ h n =>
+      StepLocal.sublist h (List.take_sublist n dt)
+  have base : ((UnionElements.belowOne registry heads u req).extend
       (unionElementsStep registry heads u req)).PrefixClosed :=
     RedundancyCriteria.PrefixClosed.extend fun _ _ _ h n => elementsFirst_take h n
   cases fresh with

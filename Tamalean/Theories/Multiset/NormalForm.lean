@@ -19,7 +19,9 @@ node (`insertAction`, `lib/theory/src/Theory/Constraint/Solver/Reduction.hs`), a
 own `KU` is never solved by a rule instance.  The redundancy criterion that states it,
 `ElementsFirst mun` with its elimination (`unionElementsStep`, `Builtin.unionCriteria`, in
 `Tamalean/Core/Proof/Checker/RedundancyUnion.lean`), is the multiset builtin's own: the frontend
-declares it for a model under `builtins: multiset`, on top of pairing and the merges.
+declares it for a model under `builtins: multiset`, on top of pairing, the merges and one element
+out, Tamarin's chain step at a union (`oneElementOutStep`, in
+`Tamalean/Core/Proof/Checker/RedundancyOneElementOut.lean`).
 
 The criterion is about normal forms, and this file is what it reads of the multiset theory's:
 
@@ -29,8 +31,10 @@ The criterion is about normal forms, and this file is what it reads of the multi
   keep it (`RTheory.withDestructors_unionAt`);
 * `unionCarrier`: so `mun` is a union of the theory's carrier (`GTheory.UnionCarrier`): the
   normal form of `x ++ y` is a union whose elements (`AC.bag mun`) are the elements of the
-  normal forms of `x` and of `y`, the two parts of a union in normal form are in normal form,
-  the union is commutative, and no other constructor's application normalizes to a union.
+  normal forms of `x` and of `y`, each element can be taken out of a union in normal form, the
+  elements of a normal form are normal forms and none is a union, the two parts of a union in
+  normal form are in normal form, the union is commutative, and no other constructor's
+  application normalizes to a union.
 -/
 
 namespace Tamalean.Theories.Multiset

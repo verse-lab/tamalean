@@ -1,6 +1,8 @@
 module
 
 import Tamalean.Core.Theory.ACComposable
+import Tamalean.Core.ModuloE.EquationsSound
+import Tamalean.Core.Theory.NormalizationSpecSound
 public import Tamalean.Core.Theory.RootHeads
 
 /-!
@@ -16,8 +18,10 @@ eager splitting of a logged `KU` of a union read exactly this, as one law of the
 
 * `GTheory.UnionCarrier T u`: the normal form of `u(x, y)` is an application of `u`, its elements
   are the elements of the normal forms of `x` and of `y`, the two parts of a union in normal form
-  are in normal form, `u` is commutative, and no other constructor's application normalizes to an
-  application of `u`.
+  are in normal form, `u` is commutative, no other constructor's application normalizes to an
+  application of `u`, the elements of a union in normal form are in normal form and none is a
+  union, and each element can be taken out of a union in normal form: the union of the element
+  with the union of the others is the union again (`takeOut`).
 
 The law is proved once for every rewrite theory in which `u` is such a symbol:
 
@@ -68,6 +72,14 @@ structure GTheory.UnionCarrier (T : GTheory Sig) (u : Sig.FunSym) : Prop where
   comm : ∀ x y : Sig.GTerm, T.normTerm (.func u [x, y]) = T.normTerm (.func u [y, x])
   /-- No other constructor's application normalizes to a union. -/
   roots : T.UnionRoots u
+  /-- The elements of a term in normal form are in normal form, and none is a union. -/
+  elem : ∀ t e : Sig.GTerm, T.normTerm t = t → e ∈ AC.bag u t →
+    T.normTerm e = e ∧ ¬ Spine.IsApp u e
+  /-- **Each element can be taken out of a union in normal form**: the union of the element with
+  the union of the other elements is the union.  So the union deconstruction concludes every
+  element of a union from the union itself, in one step. -/
+  takeOut : ∀ t e : Sig.GTerm, T.normTerm t = t → Spine.IsApp u t → e ∈ AC.bag u t →
+    T.normTerm (.func u [e, AC.comb u ((AC.bag u t).erase e)]) = t
 
 /-- The law reads the term normalizer alone. -/
 theorem GTheory.UnionCarrier.of_normTerm_eq {T T' : GTheory Sig} {u : Sig.FunSym}
@@ -77,6 +89,8 @@ theorem GTheory.UnionCarrier.of_normTerm_eq {T T' : GTheory Sig} {u : Sig.FunSym
   args_normal := by rw [h]; exact hc.args_normal
   comm := by rw [h]; exact hc.comm
   roots := by rw [GTheory.UnionRoots, h]; exact hc.roots
+  elem := by rw [h]; exact hc.elem
+  takeOut := by rw [h]; exact hc.takeOut
 
 end Carrier
 
@@ -161,6 +175,51 @@ theorem comm (h : R.UnionAt u) (x y : GTerm TSig) :
     (fun id => if id.val = 0 then x else y)
   simpa using this
 
+/-- The elements of a term in normal form are in normal form, and none is a union: they are
+subterms of a normal form, and the normal form is canonical for the AC engine. -/
+theorem elem (h : R.UnionAt u) {t e : GTerm TSig} (hn : norm R.top t = t)
+    (he : e ∈ AC.bag u t) : norm R.top e = e ∧ ¬ Spine.IsApp u e := by
+  obtain ⟨d, hd⟩ := h.decl
+  have hc : AC.Canon R.ac t := by rw [← hn]; exact canon R t
+  exact ⟨R.subtermNormal t e hn (AC.bag_subterm u t e he),
+    ((AC.canon_bag_ac R.ac hd t hc).2 e he).2⟩
+
+/-- **An element can be taken out of a union in normal form**: the union of the element with the
+union of the others is equal to the union modulo the AC equations, so it has the union's normal
+form. -/
+theorem takeOut (h : R.UnionAt u) {t e : GTerm TSig} (hn : norm R.top t = t)
+    (happ : Spine.IsApp u t) (he : e ∈ AC.bag u t) :
+    norm R.top (.func u [e, AC.comb u ((AC.bag u t).erase e)]) = t := by
+  obtain ⟨d, hd⟩ := h.decl
+  have hdm := AC.declFor_mem R.ac hd
+  have hhead : d.head = u := AC.declFor_head R.ac hd
+  -- the union is the comb over its elements
+  have hcomb : AC.comb u (AC.bag u t) = t := Spine.rebuild_spineOf u t
+  -- there is another element: a union has two at least
+  obtain ⟨a, b, rfl⟩ := happ
+  have hbag : AC.bag u (.func u [a, b]) = AC.bag u a ++ [b] := by
+    simp [AC.bag, Spine.spineOf_exp]
+  obtain ⟨r, rs, hrest⟩ : ∃ r rs, (AC.bag u (.func u [a, b])).erase e = r :: rs := by
+    cases hl : (AC.bag u (GTerm.func u [a, b])).erase e with
+    | nil =>
+        have hlen := List.length_erase_of_mem he
+        rw [hl, hbag] at hlen
+        simp [AC.bag] at hlen
+    | cons r rs => exact ⟨r, rs, rfl⟩
+  have hperm := List.perm_cons_erase he
+  rw [hrest] at hperm ⊢
+  rw [← hhead] at hcomb hperm ⊢
+  -- the union, its elements in another order, and the element with the union of the others
+  have heq : EquationalEq (R.ac.equations ++ R.rules) (.func d.head [e, AC.comb d.head (r :: rs)])
+      (.func d.head [a, b]) := by
+    refine EquationalEq.mono (List.subset_append_left _ _) ?_
+    have h₁ := AC.eq_comb_perm R.ac hdm hperm
+    rw [hcomb] at h₁
+    exact (AC.eq_flatten_right R.ac hdm e r rs).trans h₁.symm
+  rw [Normalization.norm_eq_of_eq R.cert heq]
+  rw [← hhead] at hn
+  exact hn
+
 end RTheory.UnionAt
 
 end RTheory
@@ -235,6 +294,8 @@ theorem RTheory.UnionAt.carrier {R : RTheory Sig.toGTermSignature} {u : Sig.FunS
   args_normal _ _ hn := h.args_normal hn
   comm := h.comm
   roots := hroots
+  elem _ _ hn he := h.elem hn he
+  takeOut _ _ hn happ he := h.takeOut hn happ he
 
 end Lift
 

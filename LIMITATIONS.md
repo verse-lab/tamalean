@@ -984,14 +984,19 @@ model, none of them in a lemma stated over every trace that does not mention
   no union), and the lemma with the variables is false over the model's
   non-redundant traces, as its instance is (`part_before_union_nonRedundant`,
   `UnionElements.lean`).
-- **Nothing restricts what the union deconstruction concludes.** Tamarin's
-  solver extends a deconstruction chain from the `KD` of a union by one
-  element at a time (`solveChain`); Tamalean's `d_mun` concludes every
-  sub-multiset, as the rule does modulo AC. No lemma's verdict depends on it
-  (the rule logs nothing, and a `KD` fact is in no lemma). A search can
-  chase a `KD` through a union: it solves the `KD` premise of a `coerce` by a
-  chain from a received output, which can take `d_mun`, and such a chain has
-  no bound (below; §3.2).
+- **The search does not read what the union deconstruction concludes.**
+  Tamarin's solver extends a deconstruction chain from the `KD` of a union by
+  one element at a time (`solveChain`, `mkDUnionRule args`,
+  `Goals.hs`:307-318); Tamalean's `d_mun` concludes every sub-multiset, as the
+  rule does modulo AC. The criteria of a model over multiset union state
+  Tamarin's step as *one element out* (§8): on the non-redundant traces `d_mun`
+  concludes an element of the union it reads. The checker and the search do
+  not use it yet: their chain step at `d_mun` has one case for every split of
+  the union (§3.2), not one case per element. No lemma's verdict depends on it
+  (the rule logs nothing, and a `KD` fact is in no lemma). A search can chase
+  a `KD` through a union: it solves the `KD` premise of a `coerce` by a chain
+  from a received output, which can take `d_mun`, and such a chain has no
+  bound (below; §3.2).
 
 Tamarin also gives the attacker a construction rule for every public function
 symbol, destructors included (`c_sdec`, `c_fst`, …). So its attacker can build
@@ -1691,7 +1696,9 @@ Where the cases of `chainStep` differ from Tamarin's:
   `kdTwice`). Two steps of an xor rule in a row are not excluded. At a union
   that is one case for `d_mun`, whose `KD` premise `x ++ y` is equated with the chain's
   start as a whole (the union is not argument-wise), so that it stands for every split
-  of the union modulo AC; no plan of the tests takes it.
+  of the union modulo AC; no plan of the tests takes it. The criteria's one element out
+  (§8) would allow one case per element of the start, as Tamarin has; the reduction
+  does not take them yet.
 
 ## 4. Formula reductions and contradiction checking
 
@@ -3939,11 +3946,12 @@ corpus models the reader accepts, one (`tamarin/experiments/Partial_Eval_RoleScr
 names).
 
 **The one exception is a model over multiset union**: deconstruction before construction is not
-proved under a union (below), so such a model keeps its own criteria, *union elements* on
-pairing and the merges, with fresh names on top where it passes their requirements
-(`Builtin.unionCriteria`, `RedundancyUnion.lean`, on `UnionElements.below`). The frontend says so
-in an info. These criteria, and the base they sit on, go once deconstruction before construction
-is proved under a union and union elements joins the set.
+proved under a union (below), so such a model keeps its own criteria, *one element out* and
+*union elements* on pairing and the merges, with fresh names on top where it passes their
+requirements (`Builtin.unionCriteria`, `RedundancyOneElementOut.lean`, `RedundancyUnion.lean`, on
+`UnionElements.below`). The frontend says so in an info. These criteria, and the base they sit
+on, go once deconstruction before construction is proved under a union and one element out and
+union elements join the set.
 
 Which models get which criteria, whether the checker's evidence lets them split a logged pair
 eagerly (below), and which default sources the frontend registers for them (§3):
@@ -3952,7 +3960,7 @@ eagerly (below), and which default sources the frontend registers for them (§3)
 |---|---|---|---|
 | no equational builtin, with or without ground equations | the set, unless a rule takes a variable from below a ground equation's head alone (an error) | ✓ | derived from the registry (with ground equations: for the model without them) |
 | Diffie-Hellman or xor, with or without ground equations | the set, unless a rule fails the multiplication restriction, or the model is over xor with ground equations, or a rule takes a variable from below a symbol of the theory, a destructor or a ground equation's head alone (an error) | ✓ | none: the model's file registers its analyses |
-| multiset union, with or without ground equations | union elements, pairing, the merges, fresh names unless a rule takes a variable from below a ground equation's head alone | ✓, of pairs and of unions | the exposure analysis's (with ground equations: for both registries, with the same table) |
+| multiset union, with or without ground equations | one element out, union elements, pairing, the merges, fresh names unless a rule takes a variable from below a ground equation's head alone | ✓, of pairs and of unions | the exposure analysis's (with ground equations: for both registries, with the same table) |
 
 Pairing is Tamarin's
 normal-form condition N2 for implicit pairing's `pair` (`RedundancyPairing.lean`).
@@ -4396,18 +4404,20 @@ that log the `KU` of each of its elements, where the elements of a normal form
 a union. It does not forbid the `coerce` of a union whose elements are known;
 Tamarin has no such condition, and with it a known union of three sent elements
 would need a known union of two, which Tamarin's trace above does not have.
-The criterion sits on top of pairing and the merges, with fresh names on top of it
-(below). Deconstruction before construction is not among the criteria: its requirements
+The criterion sits on top of pairing, the merges and one element out (below), with fresh
+names on top of it (below). Deconstruction before construction is not among the criteria: its requirements
 read the union's deconstruction `d_union`, whose premise is a union, at which the
 normalizer is not argument-wise (below). The construction rule at the union reads the `KU` of two terms whose
 elements are the union's, each logged before with its own elements before it, so
 only a `coerce` of a union can log it before its elements
 (`elementsFirst_of_coerce`). The redundancy elimination (`unionEliminate`)
-replaces each `coerce` of a union `u(b, e)` by a derivation that makes the
-elements known first (`unionDeriveKU`): the union deconstruction takes `b` out,
-`b` is derived the same way, then `e`, and then the union is coerced; a pair met
-on the way is projected, derived from its components and rebuilt, as pairing's
-elimination does, so the result still coerces no pair. The derivation concludes
+replaces each `coerce` of a union by a derivation that makes the elements known
+first (`unionDeriveKU`): the union deconstruction takes each element out of the
+union itself, one at a time, the element is derived the same way, and then the
+union is coerced; a pair met on the way is projected, derived from its
+components and rebuilt, as pairing's elimination does, so the result still
+coerces no pair, and no union deconstruction in it concludes a union, so it
+keeps one element out. The derivation concludes
 what the `coerce` concluded from facts it had and logs only `KU` actions, so the
 trace stays valid with the same labels. It can derive a fact the trace derives
 elsewhere, so the eliminations of the two merges run again after it; a merge
@@ -4415,13 +4425,45 @@ drops a step only when an earlier step concluded what it derives, and that step
 logged it, so the merges keep the criterion (`elementsFirst_mergeEliminate`).
 The frontend decides the package's requirements once per model, in the kernel
 (`UnionElements.Requirements`: what eager splitting of pairs asks, the union
-symbol a binary constructor with its union deconstruction, `coerce`, and the
-carrier's law for the union, `GTheory.UnionCarrier`, proved once for the multiset
-theory and kept by the layer of the model's equations, destructor and ground
-ones, `Tamalean/Core/Theory/UnionNormalForm.lean`), and declares it for
-every model over multiset union, with or without ground equations. The package
-has no forbidden pattern. Its evidence for the checker is eager splitting of a
-union (below), whose certificate is the criterion itself.
+symbol a binary constructor with its union deconstruction and its construction
+rule, `coerce`, the check that only `coerce`, `iequality` and the union
+deconstruction read `KD` of a union, and the carrier's law for the union,
+`GTheory.UnionCarrier`, proved once for the multiset theory and kept by the layer
+of the model's equations, destructor and ground ones,
+`Tamalean/Core/Theory/UnionNormalForm.lean`), and declares it for every model
+over multiset union, with or without ground equations. The package has no
+forbidden pattern. Its evidence for the checker is eager splitting of a union
+(below), whose certificate is the criterion itself.
+
+One element out is Tamarin's chain step at a union
+(`RedundancyOneElementOut.lean`). From `KD(a₁ ++ … ++ aₙ)` Tamarin's solver
+extends a chain by one rule instance per flattened argument,
+`[KD(a₁ ++ … ++ aₙ)] --> [KD(aₖ)]` (`solveChain`, `mkDUnionRule args`,
+`Goals.hs`:307-318), so each step of its chains at a union concludes one
+flattened argument (a message variable among them counts as an element there,
+§3). The criterion (`OneElementOut`) says so of a trace: every step of the union
+deconstruction concludes an element of the union it reads, a term that is no
+union. Its redundancy
+elimination (`oneOutEliminate`) replaces a step that concludes a union `z` from
+a union `w` by the steps that take each element of `z` out of `w` itself
+(`takeOutStep`: the carrier's law says that the union of an element with the
+union of the others is the union, `GTheory.UnionCarrier.takeOut`). The steps
+that read the dropped `KD(z)` are answered by what they read it for: a union
+deconstruction of `z` concludes an element of `z`, or a union of such elements,
+all known already, and goes; a `coerce` of `z` becomes the construction of `z`
+from its elements (`unionBuild`: each element's `KU` derived from its `KD`
+without coercing a pair, then the construction rule at the union along the
+normal form of `z`); an equality check on `z` goes. No other rule reads `KD` of a
+union, which the frontend checks (`unionReaderOkB`). Example
+(`Test/Redundancy/UnionElements.lean`): from `~a ++ ~b ++ 'c'`, a trace takes
+`~a ++ ~b` out and coerces it; the elimination takes `~a` and `~b` out of the
+received union, coerces each, and builds `~a ++ ~b` with `ku_mun`. The result
+logs only `KU` actions in place of what it removes, so the labels are kept, and
+the merges run again after it. The criterion sits on pairing and the merges,
+under union elements, whose elimination takes elements out one at a time too,
+and fresh names, whose elimination puts in constructions only; it is a condition
+on single steps, so every prefix of a trace keeps it. No checker reduction reads
+it yet (§3.2).
 
 Fresh names are Tamarin's forbidden-`KD` condition (`hasForbiddenKD` in
 `Theory/Constraint/Solver/Contradictions.hs`, a condition of the implementation that
@@ -4560,9 +4602,9 @@ rule (`d_exp`, `d_xor`) has a `KD` premise that does not carry its conclusion, s
 over Diffie-Hellman or xor fails the check; there the first pass answers such a rule with
 the theory's block (below). Multiset union's
 version is still to come: `d_union` reads `KD(N)` of a union `N` and concludes
-`KD` of a part `x` with `(x ++ y)↓ = N`, which need not be an argument of the construction
-that built `N` first (`N = a ++ b ++ c` built from `a ++ b` and `c`, `x = a ++ c`), so the walk
-cannot descend. A later `coerce` of such a part needs its `KU`, which only a construction from
+`KD` of an element `x` of `N` (one element out, above), which need not be an argument of the
+construction that built `N` first (`N = a ++ b ++ c` built from `a ++ b` and `c`, `x = a`), so
+the walk cannot descend. A later `coerce` of such a part needs its `KU`, which only a construction from
 the part's elements gives (union elements has them known); the inserted constructions then
 make the order of `KD` after `KU` a property of the new run, as in the first pass with normal
 deduction, which is about `d_exp` and not `d_union`. Tamarin's chain condition N6′

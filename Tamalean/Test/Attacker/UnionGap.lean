@@ -322,18 +322,18 @@ example : Lemmas.secret_s := by
 
 /-- The model's redundancy criteria: pairing and the merges (no deconstruction before
 construction: the union deconstruction reads a union, at which the normalizer is not argument-wise),
-then union elements, Tamarin's condition on the `KU` of a union
-(`Tamalean.Test.Redundancy.UnionElements`), then fresh names, Tamarin's forbidden `KD`.  The
-forbidden patterns are pairing's `illegalCoerce` and fresh names' `kdFresh`: Tamarin has none for a
-union… -/
+then one element out, Tamarin's chain step at a union, and union elements, Tamarin's condition on
+the `KU` of a union (`Tamalean.Test.Redundancy.UnionElements`), then fresh names, Tamarin's
+forbidden `KD`.  The forbidden patterns are pairing's `illegalCoerce` and fresh names' `kdFresh`:
+Tamarin has none for a union… -/
 example : (HasRedundancyCriteria.criteria (registry := registry)).patterns.map (·.name) =
     ["illegalCoerce", "kdFresh"] := rfl
 
 example (dt : GDetailedTrace protocolSig) :
     (HasRedundancyCriteria.criteria (registry := registry)).NonRedundant dt ↔
       pairingCriterion registry [registryPairingHead] dt ∧ MergedBy GFact.isKU dt ∧
-        MergedBy GFact.isKD dt ∧ Refutation.Checker.ElementsFirst Fun.mun dt ∧
-          freshNamesCriterion dt :=
+        MergedBy GFact.isKD dt ∧ OneElementOut Fun.mun dt ∧
+          Refutation.Checker.ElementsFirst Fun.mun dt ∧ freshNamesCriterion dt :=
   Builtin.nonRedundant_iff_unionFresh
 
 /-- …and the checker's evidence splits a logged pair eagerly, as before (the union
