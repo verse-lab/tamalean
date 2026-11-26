@@ -22,7 +22,8 @@ a deconstruction at a symbol of the group whose `KD` premise the new run has onl
 * **`d_inv_0(inv(a))`**: `inv(a)` was built by `ku_inv(a)` (`inv_built`), so the run knows
   `a = inv(inv(a))↓`, what the step concludes: the step was left out, and the block is empty.
 
-`DeductionRequirements.order` assembles the requirements of the criterion from those of normal
+`DeductionRequirements.order` (`ProductSplit.lean`, with the product split's group) assembles the
+requirements of the criterion from those of normal
 deduction, of the commutative criterion and the check that the carrier's commutative symbols are
 the group's (`mult`), which the kernel decides.
 
@@ -328,18 +329,6 @@ def orderClosure (heads : List (TransparentHead registry)) :
       simp only [List.map_cons, List.map_nil, hc] at hnk
       rw [C.inv_inv_normal (Known.normal hacc (.inl hKa)) (Known.normal hacc (.inl hKU))] at hnk
       exact hnk (.inl hKa)
-
-/-- **The requirements of deconstruction before construction for a registry over the DH
-group**: those of normal deduction, those of the commutative criterion, the check that the
-carrier's commutative symbols are the group's, which the kernel decides, and the group's block
-(`orderClosure`), for the transparent heads `heads`. -/
-def order (hc : CommutativeDeconstruction.Requirements registry)
-    (hcomm : registry.theory.commutative.all C.normal.inT = true)
-    (heads : List (TransparentHead registry)) : DeductionOrder.Requirements registry heads where
-  deduction := C.requirements
-  commutative := hc
-  commutativeTheory := hcomm
-  closure := C.orderClosure heads
 
 end DeductionRequirements
 
