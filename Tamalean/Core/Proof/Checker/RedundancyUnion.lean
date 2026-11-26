@@ -1368,11 +1368,21 @@ theorem Builtin.unionCriteria_base {fresh : Option (FreshNames.Requirements regi
   | none => exact ⟨h.1.1, h.2⟩
   | some _ => exact ⟨h.1.1.1, h.1.2⟩
 
+/-- The criteria of a model over a union include one element out. -/
+theorem Builtin.unionCriteria_oneOut {fresh : Option (FreshNames.Requirements registry)}
+    {dt : GDetailedTrace Sig}
+    (h : (Builtin.unionCriteria registry heads u req fresh).NonRedundant dt) :
+    OneElementOut u dt := by
+  cases fresh with
+  | none => exact (unionElements_iff.mp h).2.2.2.1
+  | some _ => exact (unionElements_iff.mp h.1).2.2.2.1
+
 variable (registry heads u req)
 
 /-- **The checker's evidence for the criteria of a model over a union**, with `MergeFacts`: eager
 splitting of every transparent head and of the union into its elements
-(`Reduction.kuImplicit`), and the merges (`Reduction.kuUnique`, `Reduction.kdUnique`), and whether
+(`Reduction.kuImplicit`), the chain step that takes one element out of the union
+(`Reduction.chainStep`), and the merges (`Reduction.kuUnique`, `Reduction.kdUnique`), and whether
 the criteria include fresh names.  Its certificate is `Builtin.unionEvidence_sound`. -/
 @[expose, instance_reducible]
 def Builtin.unionEvidence (_hm : MergeFacts registry)
@@ -1386,8 +1396,9 @@ def Builtin.unionEvidence (_hm : MergeFacts registry)
 
 /-- **The certificate of `Builtin.unionEvidence`**: on the traces the criteria keep, eager
 splitting of a transparent head is sound (`transparentSplit`), the merges hold
-(`kuLogged_unique`, `kdConcluded_unique`), and the elements of a union are logged before it: that
-is the criterion (`ElementsFirst`), with the carrier's law for the union. -/
+(`kuLogged_unique`, `kdConcluded_unique`), the elements of a union are logged before it, and the
+union deconstruction concludes an element: those are the criteria (`ElementsFirst`,
+`OneElementOut`), with the carrier's law for the union. -/
 theorem Builtin.unionEvidence_sound (hm : MergeFacts registry)
     (fresh : Option (FreshNames.Requirements registry) := none) :
     @Refutation.Checker.ReductionEvidenceSound Sig registry
@@ -1405,7 +1416,12 @@ theorem Builtin.unionEvidence_sound (hm : MergeFacts registry)
     exact (transparentSplit registry heads req.facts hh).weaken fun _ h =>
       ⟨trivial, (Builtin.unionCriteria_base h).1.1.1.2⟩
   · obtain rfl : v = u := List.mem_singleton.mp hv
-    exact ⟨req.carrier, fun _ _ hn => (Builtin.unionCriteria_base hn).2⟩
+    refine ⟨req.carrier, fun _ _ hn => (Builtin.unionCriteria_base hn).2,
+      fun _ _ hn st hst hrule => ?_⟩
+    have h1 : concludesUnion v st = false := Builtin.unionCriteria_oneOut hn st hst
+    simp only [concludesUnion, hrule, decide_true, Bool.true_and] at h1
+    exact fun happ => absurd (Refutation.Checker.isUnion_iff.mpr happ)
+      (by simpa [coerceTerm] using h1)
 
 end Package
 

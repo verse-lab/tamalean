@@ -411,6 +411,16 @@ inductive StepGoal (registry : GRuleRegistry Sig) (next : Supply) (ctx : Ctx Sig
       off = max (metaCeil A.metas) next.term → base = next.slot →
       StepGoal registry next ctx lr u off p base
 
+/-- **How a chain step unified a `KD` premise `carrier` of its rule `lr` with the chain's start
+`w`**: as the plain checker does (`unifyTerm`), or, in the chain step over non-redundant traces at
+a union deconstruction, whose premise is `x₀ ++ x₁`, in one of the ways that take an element out
+of the start (`takeOutUnifiers`, whose metavariables are below `bound`, the supply's). -/
+def ChainUnifies (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (bound : Nat)
+    (lr : GLawfulProtocolRule Sig) (carrier w : Sig.GTermPattern) (u : Unified Sig) : Prop :=
+  unifyTerm registry.theory (sortedParams lr) carrier w ([], []) = some u ∨
+    ∃ un, carrier = .func un [.metaVar ⟨0⟩, .metaVar ⟨1⟩] ∧
+      u ∈ takeOutUnifiers registry un ctx.expand bound w
+
 /-- **Where an edge comes from**, in the context `ctx`, as part of the case `C`. -/
 inductive EdgeFrom (registry : GRuleRegistry Sig) (ctx C : Ctx Sig) :
     TimeMetaId → Nat → TimeMetaId → Nat → Prop
@@ -437,16 +447,15 @@ inductive EdgeFrom (registry : GRuleRegistry Sig) (ctx C : Ctx Sig) :
       EdgeFrom registry ctx C s k t l
   /-- The context's chain from conclusion `k` of `#s` goes on into the `KD` premise `kd` of the
   new step of the deconstruction rule `lr` at `#d`, by the unification `u` of that premise with
-  the chain's `KD` after the context's definitions; the step and the unification's equations are
-  in the case (`chainStep`). -/
+  the chain's `KD` after the context's definitions (`ChainUnifies`); the step and the
+  unification's equations are in the case (`chainStep`). -/
   | unfolds {s : TimeMetaId} {k : Nat} {t : TimeMetaId} {l : Nat} {a : Sig.GTermPattern}
       {lr : GLawfulProtocolRule Sig} {u : Unified Sig} {off : Nat} {d : TimeMetaId} {kd : Nat}
       {carrier : Sig.GTermPattern} :
       Constraint.chain s k t l ∈ ctx →
       ((nodesAt ctx s).head?).bind (·.conclusionN? registry.theory k) = some (.KD a) →
       lr.rule.premises[kd]? = some (.KD carrier) →
-      unifyTerm registry.theory (sortedParams lr) carrier (afterDefs registry.theory ctx a)
-        ([], []) = some u →
+      ChainUnifies registry ctx off lr carrier (afterDefs registry.theory ctx a) u →
       Constraint.node d (Node.ofSubst lr (u.1.toSubstOffset off)) ∈ C →
       u.equations off ⊆ C →
       EdgeFrom registry ctx C s k d kd
@@ -488,8 +497,7 @@ def Piece.Fits (registry : GRuleRegistry Sig) [RegistryEvidence registry]
               (carrier : Sig.GTermPattern), Constraint.chain s k t l ∈ ctx ∧
             ((nodesAt ctx s).head?).bind (·.conclusionN? registry.theory k) = some (.KD a) ∧
             lr.rule.premises[kd]? = some (GFactPattern.KD carrier) ∧
-            unifyTerm registry.theory (sortedParams lr) carrier
-              (afterDefs registry.theory ctx a) ([], []) = some u) ∧
+            ChainUnifies registry ctx off lr carrier (afterDefs registry.theory ctx a) u) ∧
       ∃ t l, Constraint.chain d 0 t l ∈ C
   | .coerce t j => KULoggedAt registry ctx t j
   | .edge s k t l => EdgeFrom registry ctx C s k t l

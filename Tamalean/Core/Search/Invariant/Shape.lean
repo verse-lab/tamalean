@@ -919,6 +919,62 @@ theorem unionPatternParts_passes (u : Sig.FunSym) :
   | .func _ [_], hp, q, hq | .func _ (_ :: _ :: _ :: _), hp, q, hq => by
       simp only [unionPatternParts, List.mem_singleton] at hq; subst hq; exact hp
 
+/-- **The ways one element comes out of a start that passes the test pass it**, where the union
+deconstruction's premise does: they bind `x₀` to a part of the start, and keep equations of
+applications of the union to metavariables with the start or a part of it. -/
+theorem takeOutUnifiers_passes {registry : GRuleRegistry Sig} {un : Sig.FunSym} {ctx : Ctx Sig}
+    {bound : Nat} {w : Sig.GTermPattern} {f : Unified Sig}
+    (hcar : (GTermPattern.func un [.metaVar ⟨0⟩, .metaVar ⟨1⟩]).passes P = true)
+    (hw : w.passes P = true) (h : f ∈ takeOutUnifiers registry un ctx bound w) :
+    UnifiedPasses P f := by
+  have hrest : (GTermPattern.func un [.metaVar ⟨0⟩, .metaVar ⟨2⟩]).passes P = true := hcar
+  have happ : P.app un 2 = true := by
+    simpa [GTermPattern.passes] using hcar
+  -- the union of patterns that pass, two at least, passes
+  have hunion : ∀ ps : List Sig.GTermPattern, ps ≠ [] → (∀ q ∈ ps, q.passes P = true) →
+      (unionOfParts un ps).passes P = true := by
+    intro ps
+    induction ps with
+    | nil => exact fun h => absurd rfl h
+    | cons q qs ih =>
+        intro _ hq
+        cases qs with
+        | nil => exact hq q (by simp)
+        | cons q' qs' =>
+            have h1 := hq q (by simp)
+            have h2 := ih (by simp) fun x hx => hq x (by simp [hx])
+            show (GTermPattern.func un [q, unionOfParts un (q' :: qs')]).passes P = true
+            simp [GTermPattern.passes, happ, h1, h2]
+  have hparts := unionPatternParts_passes un w hw
+  have herase : ∀ p, ∀ q ∈ (unionPatternParts un w).erase p, q.passes P = true :=
+    fun p q hq => hparts q (List.mem_of_mem_erase hq)
+  obtain ⟨p, hp, ⟨h2, rfl⟩ | rfl | rfl⟩ := mem_takeOutUnifiers h
+  · refine ⟨fun b hb => ?_, fun e he => ?_⟩
+    · simp only [List.mem_cons, List.not_mem_nil, or_false] at hb
+      rcases hb with rfl | rfl
+      · exact hparts p hp
+      · refine hunion _ ?_ (herase p)
+        intro hnil
+        have := List.length_erase_of_mem hp
+        rw [hnil] at this
+        simp at this
+        omega
+    · rw [List.mem_singleton.mp he]
+      exact ⟨hcar, hw⟩
+  · refine ⟨fun b hb => ?_, fun e he => ?_⟩
+    · rw [List.mem_singleton.mp hb]
+      exact hunion _ (by simp) fun q hq => by
+        rcases List.mem_cons.mp hq with rfl | hq
+        · rfl
+        · exact herase p q hq
+    · simp only [List.mem_cons, List.not_mem_nil, or_false] at he
+      rcases he with rfl | rfl
+      · exact ⟨hrest, hparts p hp⟩
+      · exact ⟨hcar, hw⟩
+  · refine ⟨nofun, fun e he => ?_⟩
+    rw [List.mem_singleton.mp he]
+    exact ⟨hcar, hw⟩
+
 /-! ## Instances of a formula -/
 
 theorem passes_peelAllAux (φ : NNFFormula Sig) :
@@ -1561,10 +1617,14 @@ theorem Piece.passes_denote (hrules : RulesPass P registry) (hdata : DataPass P)
         · exact ⟨irecv_passes, .nil⟩
         · have hlp := hrules lr hlr
           obtain ⟨n, hn, hk⟩ := Option.bind_eq_some_iff.mp ha
-          refine ⟨hlp, unifyTerm_passes _ _ _ _ _ _ hu ?_
-            (hctx.afterDefs _ (Node.conclusionN?_passes hdata (head_nodesAt_passes hctx hn) hk))
-            .nil⟩
-          exact (GProtocolRule.passes_iff.mp hlp).1 _ (List.mem_of_getElem? hkd)
+          have hcp : carrier.passes P = true :=
+            (GProtocolRule.passes_iff.mp hlp).1 _ (List.mem_of_getElem? hkd)
+          have hwp := hctx.afterDefs registry.theory
+            (Node.conclusionN?_passes hdata (head_nodesAt_passes hctx hn) hk)
+          refine ⟨hlp, ?_⟩
+          rcases hu with hu | ⟨un, rfl, hm⟩
+          · exact unifyTerm_passes _ _ _ _ _ _ hu hcp hwp .nil
+          · exact takeOutUnifiers_passes hcp hwp hm
       exact passes_append.mpr ⟨withExploit_passes registry
         (stepRecord_passes hu.1 (hu.2.1.toSubstOffset off) d) base,
         Unified.equations_passes hu.2 off⟩

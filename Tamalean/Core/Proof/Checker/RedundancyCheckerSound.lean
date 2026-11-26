@@ -10,6 +10,11 @@ import Tamalean.Core.Proof.Constraints.IrreducibleSound
 import Tamalean.Core.Proof.Constraints.OpenEqualitySound
 import Tamalean.Core.Normalized.NodeNormalSound
 import Tamalean.Core.Proof.Invariants.KnowledgeInvariantSound
+import Tamalean.Core.Proof.Checker.KdChainsSound
+import Tamalean.Core.Normalized.DeconChain
+import Tamalean.Core.Proof.Matching.UnifySound
+public import Tamalean.Core.Proof.Checker.NodeBindingSound
+import Tamalean.Core.Proof.Checker.NodeEqSound
 public import Mathlib.Data.List.GetD
 
 /-!
@@ -25,7 +30,10 @@ The reductions that need non-redundant traces are proved in the form that extend
 (`Extending.lean`), as every reduction is: eager splitting (`kuImplicit`, of a transparent
 application or of a union) logs the arguments' `KU` at new slots from the context's supply; the
 merges (`kuUnique`, `kdUnique`) and the ordering (`kdBeforeKu`) add what holds under the
-context's valuations.  So one reduction over non-redundant traces has a case in that form
+context's valuations; the chain step takes, at a union, one element out of the chain's start: the
+step of the trace concludes an element (one element out), which is one of its parts, and the
+union cancels, so the step's second part is the rest of the start (`takeOutUnifiers_holds`,
+`checkChainStepR_extends`).  So one reduction over non-redundant traces has a case in that form
 (`checkReductionFromR_caseExtends`), under the hypothesis of
 `checkReductionFrom_caseExtendsOn` for the sources; that a realized context has a realized case
 (`checkReductionFromR_sound`, `checkReductionR_sound`) does not need it.
@@ -81,19 +89,26 @@ def ElementsFirst (u : Sig.FunSym) (dt : GDetailedTrace Sig) : Prop :=
   ∀ (j : Nat) (hj : j < dt.length) (t : Sig.GTerm), GAction.KU t ∈ (dt[j]'hj).label →
     ∀ e ∈ unionElements u t, ∃ k, ∃ hk : k < dt.length, k < j ∧ GAction.KU e ∈ (dt[k]'hk).label
 
-/-- **What eager splitting of a union at `u` needs**: `u` is a union of the registry's carrier
-(`GTheory.UnionCarrier`: the elements of an instance are those of its parts' normal forms), and
-on every valid trace meeting `NR` the elements of a union are known before it
-(`ElementsFirst`). -/
+/-- **What the reductions at a union `u` need**, eager splitting of a logged union and the chain
+step at its union deconstruction: `u` is a union of the registry's carrier
+(`GTheory.UnionCarrier`: the elements of an instance are those of its parts' normal forms), on
+every valid trace meeting `NR` the elements of a union are known before it (`ElementsFirst`), and
+every step of the union deconstruction at `u` concludes an element of the union it reads, no union
+(the redundancy criterion *one element out*, `OneElementOut`, stated on the step's valuation:
+the rule concludes its first part). -/
 structure UnionSplit (registry : GRuleRegistry Sig) (NR : GDetailedTrace Sig → Prop)
     (u : Sig.FunSym) : Prop where
   carrier : registry.theory.UnionCarrier u
   elementsFirst : ∀ dt, registry.ValidTrace dt → NR dt → ElementsFirst u dt
+  oneOut : ∀ dt, registry.ValidTrace dt → NR dt → ∀ st ∈ dt,
+    st.lawfulRule.rule = AttackerRules.kdUnionRule Sig u →
+      ¬ Spine.IsApp u (st.theory.normTerm (st.valuation ⟨0⟩))
 
 theorem UnionSplit.weaken {registry : GRuleRegistry Sig} {NR NR' : GDetailedTrace Sig → Prop}
     {u : Sig.FunSym} (h : UnionSplit registry NR u) (hw : ∀ dt, NR' dt → NR dt) :
     UnionSplit registry NR' u :=
-  ⟨h.carrier, fun dt hv hn => h.elementsFirst dt hv (hw dt hn)⟩
+  ⟨h.carrier, fun dt hv hn => h.elementsFirst dt hv (hw dt hn),
+    fun dt hv hn => h.oneOut dt hv (hw dt hn)⟩
 
 /-- **What merging two logged `KU` needs**: on every valid trace meeting `NR`, two steps that log
 the same `KU u` are one step.  It holds on the traces where the attacker derives each `KU` fact
@@ -205,7 +220,8 @@ class ReductionEvidence {registry : GRuleRegistry Sig} (R : RedundancyCriteria r
   fresh name.  It enables no reduction, and has no certificate: only what builds or checks a
   concrete trace reads it (`CriteriaData.freshNames`). -/
   freshNames : Bool := false
-  /-- The union symbols whose logged `KU` the checker splits into the elements'. -/
+  /-- The union symbols whose logged `KU` the checker splits into the elements', and whose
+  union deconstruction takes one element out in a chain step. -/
   unions : List Sig.FunSym := []
   /-- The symbols whose construction nodes the checker marks irreducible. -/
   constructionNormal : List Sig.FunSym := []
@@ -216,7 +232,8 @@ class ReductionEvidence {registry : GRuleRegistry Sig} (R : RedundancyCriteria r
 /-- **The certificate of the evidence**: on the traces the criteria keep, every head it names
 splits (`TransparentSplit`), the merges and the ordering it enables hold (`KUUnique`,
 `KDUnique`, and `KDBeforeKU` with the evidence's transparent heads), every union symbol it
-names splits into its elements (`UnionSplit`), every construction at a symbol it names for the
+names splits into its elements and has its union deconstruction take one element out
+(`UnionSplit`), every construction at a symbol it names for the
 normal-form condition is irreducible (`ConstructionIrreducible`), and every one at a symbol it
 names for the condition up to the arrangement of AC factors is so (`ConstructionIrreducibleAC`).
 The
@@ -698,6 +715,447 @@ theorem checkKuUnionReduction_sound (registry : GRuleRegistry Sig) (unions : Lis
     ∃ c ∈ cases, CtxRealized registry dt c.2 :=
   let ⟨_, _, _, hπ, henv⟩ := hreal
   realized_of_caseExtends hπ (kuUnion_extends registry unions hev hv hn hnext hred henv)
+
+/-! ## The chain step at a union: one element out -/
+
+/-- A pattern has one part at least. -/
+theorem unionPatternParts_ne_nil (u : Sig.FunSym) :
+    ∀ q : Sig.GTermPattern, unionPatternParts u q ≠ [] := by
+  intro q
+  induction q using GTermPattern.inductionOn with
+  | metaVar _ => simp [unionPatternParts]
+  | fresh _ => simp [unionPatternParts]
+  | const _ => simp [unionPatternParts]
+  | func f args ih =>
+      rcases args with _ | ⟨a, _ | ⟨b, _ | ⟨c, rest⟩⟩⟩
+      · simp [unionPatternParts]
+      · simp [unionPatternParts]
+      · by_cases hf : f = u
+        · subst hf
+          simp only [unionPatternParts, ↓reduceIte, ne_eq, List.append_eq_nil_iff, not_and]
+          exact fun h => absurd h (ih a (by simp))
+        · simp [unionPatternParts, hf]
+      · simp [unionPatternParts]
+
+/-- A pattern with fewer than two parts is its own one part. -/
+theorem unionPatternParts_of_length_lt (u : Sig.FunSym) {q : Sig.GTermPattern}
+    (h : (unionPatternParts u q).length < 2) : unionPatternParts u q = [q] := by
+  cases q with
+  | metaVar _ => simp [unionPatternParts]
+  | fresh _ => simp [unionPatternParts]
+  | const _ => simp [unionPatternParts]
+  | func f args =>
+      rcases args with _ | ⟨a, _ | ⟨b, _ | ⟨c, rest⟩⟩⟩
+      · simp [unionPatternParts]
+      · simp [unionPatternParts]
+      · by_cases hf : f = u
+        · subst hf
+          simp only [unionPatternParts, ↓reduceIte, List.length_append] at h
+          have ha := List.length_pos_of_ne_nil (unionPatternParts_ne_nil f a)
+          have hb := List.length_pos_of_ne_nil (unionPatternParts_ne_nil f b)
+          omega
+        · simp [unionPatternParts, hf]
+      · simp [unionPatternParts]
+
+/-- **An element of the whole is an element of a part**: under a carrier with the union `u`, an
+element of the normal form of a pattern is an element of the normal form of one of its parts
+(`unionPatternParts`), at every valuation; the converse of `mem_bag_of_unionPatternParts`. -/
+theorem exists_part_of_mem_bag {T : GTheory Sig} {u : Sig.FunSym} (hc : T.UnionCarrier u)
+    (tv : Sig.TermValuation) :
+    ∀ (q : Sig.GTermPattern) (e : Sig.GTerm), e ∈ AC.bag u (T.normTerm (q.eval tv)) →
+      ∃ p ∈ unionPatternParts u q, e ∈ AC.bag u (T.normTerm (p.eval tv)) := by
+  intro q
+  induction q using GTermPattern.inductionOn with
+  | metaVar _ => exact fun e he => ⟨_, by simp [unionPatternParts], he⟩
+  | fresh _ => exact fun e he => ⟨_, by simp [unionPatternParts], he⟩
+  | const _ => exact fun e he => ⟨_, by simp [unionPatternParts], he⟩
+  | func f args ih =>
+      intro e he
+      rcases args with _ | ⟨a, _ | ⟨b, _ | ⟨c, rest⟩⟩⟩
+      · exact ⟨_, by simp [unionPatternParts], he⟩
+      · exact ⟨_, by simp [unionPatternParts], he⟩
+      · by_cases hf : f = u
+        · subst hf
+          rw [GTermPattern.eval_func] at he
+          rcases (hc.mem_bag _ _ e).mp he with h | h
+          · obtain ⟨p, hp, hep⟩ := ih a (by simp) e h
+            refine ⟨p, ?_, hep⟩
+            simp only [unionPatternParts, ↓reduceIte]
+            exact List.mem_append_left _ hp
+          · obtain ⟨p, hp, hep⟩ := ih b (by simp) e h
+            refine ⟨p, ?_, hep⟩
+            simp only [unionPatternParts, ↓reduceIte]
+            exact List.mem_append_right _ hp
+        · exact ⟨_, by simp [unionPatternParts, hf], he⟩
+      · exact ⟨_, by simp [unionPatternParts], he⟩
+
+/-- **The elements of a pattern's normal form, with their multiplicities, are those of its
+parts'** (`unionPatternParts`), at every valuation. -/
+theorem bag_perm_parts {T : GTheory Sig} {u : Sig.FunSym} (hc : T.UnionCarrier u)
+    (tv : Sig.TermValuation) :
+    ∀ q : Sig.GTermPattern, (AC.bag u (T.normTerm (q.eval tv))).Perm
+      ((unionPatternParts u q).flatMap fun p => AC.bag u (T.normTerm (p.eval tv))) := by
+  intro q
+  induction q using GTermPattern.inductionOn with
+  | metaVar _ => simp [unionPatternParts]
+  | fresh _ => simp [unionPatternParts]
+  | const _ => simp [unionPatternParts]
+  | func f args ih =>
+      rcases args with _ | ⟨a, _ | ⟨b, _ | ⟨c, rest⟩⟩⟩
+      · simp [unionPatternParts]
+      · simp [unionPatternParts]
+      · by_cases hf : f = u
+        · subst hf
+          simp only [unionPatternParts, ↓reduceIte, List.flatMap_append]
+          rw [GTermPattern.eval_func]
+          exact (hc.bag_perm _ _).trans ((ih a (by simp)).append (ih b (by simp)))
+        · simp [unionPatternParts, hf]
+      · simp [unionPatternParts]
+
+/-- **The elements of the union of patterns, with their multiplicities, are theirs.** -/
+theorem bag_perm_unionOfParts {T : GTheory Sig} {u : Sig.FunSym} (hc : T.UnionCarrier u)
+    (tv : Sig.TermValuation) :
+    ∀ ps : List Sig.GTermPattern, ps ≠ [] →
+      (AC.bag u (T.normTerm ((unionOfParts u ps).eval tv))).Perm
+        (ps.flatMap fun p => AC.bag u (T.normTerm (p.eval tv)))
+  | [], h => absurd rfl h
+  | [p], _ => by simp [unionOfParts]
+  | p :: q :: ps, _ => by
+      simp only [unionOfParts, List.flatMap_cons]
+      rw [GTermPattern.eval_func]
+      refine (hc.bag_perm _ _).trans (List.Perm.append_left _ ?_)
+      simpa [List.flatMap_cons] using bag_perm_unionOfParts hc tv (q :: ps) (by simp)
+
+/-- **A step of the union deconstruction that concludes an element takes it out of the chain's
+start in one of the ways `takeOutUnifiers` lists.**  The step reads the union of its two
+parts `val ⟨0⟩ ++ val ⟨1⟩`, which `w` is under the valuations that extend `tv` above `off`
+(`hw`), and concludes the first part, an element (`hone`).  The element is an element of a part
+`p` of `w` (`exists_part_of_mem_bag`): `p` is the element, where `p` is no union (and then `w` has
+two parts at least, since an element is no union), or `p` is a union, which no pattern that
+denotes an element is, and the element with the rest of `p` is `p` (`GTheory.UnionCarrier.takeOut`).
+The second part is the rest of the start: the union cancels (`GTheory.UnionCarrier.cancel`).  The
+unification holds of the step's valuation, with the rest of `p` as the value of `x₂`. -/
+theorem takeOutUnifiers_holds {registry : GRuleRegistry Sig} {u : Sig.FunSym}
+    (hc : registry.theory.UnionCarrier u) {ctx : Ctx Sig} {w : Sig.GTermPattern} {off : Nat}
+    {dt : GDetailedTrace Sig} {tv val : Sig.TermValuation} {iv : TimeValuation}
+    (henv : ∀ c ∈ ctx, c.holds registry dt (freshVal off tv val) iv π)
+    (hw : ∀ ρ : Sig.TermValuation, registry.theory.normTerm (w.eval (freshVal off tv ρ)) =
+      registry.theory.normTerm (.func u [val ⟨0⟩, val ⟨1⟩]))
+    (hone : ¬ Spine.IsApp u (registry.theory.normTerm (val ⟨0⟩))) :
+    ∃ found ∈ takeOutUnifiers registry u ctx off w, ∃ ρ : Sig.TermValuation,
+      (∀ x : TermMetaId, x ≠ ⟨2⟩ → ρ x = val x) ∧
+        Unified.Holds registry.theory ρ (freshVal off tv ρ) found := by
+  -- the premise `x₀ ++ x₁` is `w` under a valuation that agrees with the step's at `x₀`, `x₁`
+  have hprem : ∀ ρ : Sig.TermValuation, ρ ⟨0⟩ = val ⟨0⟩ → ρ ⟨1⟩ = val ⟨1⟩ →
+      registry.theory.normTerm ((GTermPattern.func u [.metaVar ⟨0⟩, .metaVar ⟨1⟩]).eval ρ) =
+        registry.theory.normTerm (w.eval (freshVal off tv ρ)) := by
+    intro ρ h0 h1
+    rw [hw ρ]
+    simp [GTermPattern.eval_func, h0, h1]
+  -- the step's second part is a pattern `R` where the first part with `R` has the start's elements
+  have hrest : ∀ (ρ : Sig.TermValuation) (R : Sig.GTermPattern),
+      (AC.bag u (registry.theory.normTerm (val ⟨0⟩)) ++
+          AC.bag u (registry.theory.normTerm (R.eval (freshVal off tv ρ)))).Perm
+        (AC.bag u (registry.theory.normTerm (w.eval (freshVal off tv ρ)))) →
+      registry.theory.normTerm (val ⟨1⟩) =
+        registry.theory.normTerm (R.eval (freshVal off tv ρ)) := by
+    intro ρ R hR
+    refine hc.cancel ((hw ρ).symm.trans ?_)
+    exact hc.eq_of_perm _ _ (registry.theory.normTerm_idempotent _)
+      (registry.theory.normTerm_idempotent _) (hR.symm.trans (hc.bag_perm _ _).symm)
+  -- the element the step concludes is an element of the union it reads, so of a part of `w`
+  have heA : registry.theory.normTerm (val ⟨0⟩) ∈
+      AC.bag u (registry.theory.normTerm (.func u [val ⟨0⟩, val ⟨1⟩])) := by
+    refine (hc.mem_bag _ _ _).mpr (.inl ?_)
+    rw [AC.bag_of_not_app u hone]
+    exact List.mem_singleton_self _
+  rw [← hw val] at heA
+  obtain ⟨p, hp, hep⟩ := exists_part_of_mem_bag hc _ w _ heA
+  by_cases hpu : Spine.IsApp u (registry.theory.normTerm (p.eval (freshVal off tv val)))
+  · -- the part is a union: the step takes an element of it out
+    have hel : elementPattern registry u ctx p = false := by
+      cases h : elementPattern registry u ctx p
+      · rfl
+      · exact absurd hpu (not_isApp_of_elementPattern h henv)
+    by_cases hg : p ≠ w ∧ (p.metas.all fun m => decide (m.val < off)) = true
+    · -- `p = x₀ ++ x₂`, with the rest of the part as `x₂`, and `x₁` the rest of the start
+      obtain ⟨P, hP⟩ : ∃ P, P = registry.theory.normTerm (p.eval (freshVal off tv val)) :=
+        ⟨_, rfl⟩
+      rw [← hP] at hpu hep
+      obtain ⟨r, hr⟩ : ∃ r, r = AC.comb u ((AC.bag u P).erase
+          (registry.theory.normTerm (val ⟨0⟩))) := ⟨_, rfl⟩
+      obtain ⟨ρ, hρ⟩ : ∃ ρ : Sig.TermValuation, ρ = fun x => if x = ⟨2⟩ then r else val x :=
+        ⟨_, rfl⟩
+      have hρ0 : ρ ⟨0⟩ = val ⟨0⟩ := by rw [hρ]; rfl
+      have hρ1 : ρ ⟨1⟩ = val ⟨1⟩ := by rw [hρ]; rfl
+      have hρ2 : freshVal off tv ρ ⟨off + 2⟩ = r := by
+        simp [freshVal, hρ]
+      -- the part has its value under the new valuation
+      have hpv : p.eval (freshVal off tv ρ) = p.eval (freshVal off tv val) := by
+        refine GTermPattern.eval_congr p fun id hid => ?_
+        have := of_decide_eq_true (List.all_eq_true.mp hg.2 id hid)
+        rw [freshVal_lt this, freshVal_lt this]
+      -- the element with the rest of the part is the part
+      have htake : registry.theory.normTerm
+          (.func u [registry.theory.normTerm (val ⟨0⟩), r]) = P := by
+        rw [hr]
+        exact hc.takeOut _ _ (by rw [hP]; exact registry.theory.normTerm_idempotent _) hpu hep
+      have he : registry.theory.normTerm (registry.theory.normTerm (val ⟨0⟩)) =
+          registry.theory.normTerm (val ⟨0⟩) := registry.theory.normTerm_idempotent _
+      -- the rest of the part has the part's other elements
+      have hbr : (AC.bag u (registry.theory.normTerm r)).Perm
+          ((AC.bag u P).erase (registry.theory.normTerm (val ⟨0⟩))) := by
+        have h1 := hc.bag_perm (registry.theory.normTerm (val ⟨0⟩)) r
+        rw [htake, he, AC.bag_of_not_app u hone] at h1
+        exact (List.Perm.cons_inv (h1.symm.trans (List.perm_cons_erase hep))
+          : (AC.bag u (registry.theory.normTerm r)).Perm _)
+      refine ⟨([(⟨1⟩, unionOfParts u (.metaVar ⟨off + 2⟩ :: (unionPatternParts u w).erase p))],
+          [(.func u [.metaVar ⟨0⟩, .metaVar ⟨2⟩], p),
+            (.func u [.metaVar ⟨0⟩, .metaVar ⟨1⟩], w)]), ?_, ρ, fun x hx => by simp [hρ, hx],
+        fun x q hq => ?_, ?_⟩
+      · refine List.mem_flatMap.mpr ⟨p, hp, List.mem_append_right _ ?_⟩
+        simp [hel, hg]
+      · -- `x₁`: the rest of the part, and the start's other parts
+        have hx : x = ⟨1⟩ ∧ q = unionOfParts u
+            (.metaVar ⟨off + 2⟩ :: (unionPatternParts u w).erase p) := by
+          unfold Bindings.lookup at hq
+          by_cases h : (⟨1⟩ : TermMetaId) = x
+          · simp only [List.find?_cons, h, decide_true, Option.map_some,
+              Option.some.injEq] at hq
+            exact ⟨h.symm, hq.symm⟩
+          · simp [h] at hq
+        obtain ⟨rfl, rfl⟩ := hx
+        rw [hρ1]
+        refine hrest ρ _ ?_
+        refine (List.Perm.append_left _ (bag_perm_unionOfParts hc _ _ (by simp))).trans ?_
+        refine List.Perm.trans ?_ (bag_perm_parts hc _ w).symm
+        simp only [List.flatMap_cons, GTermPattern.eval_metaVar, hρ2]
+        rw [AC.bag_of_not_app u hone]
+        refine (List.Perm.append_left _ (hbr.append_right _)).trans ?_
+        refine List.Perm.trans ?_ ((List.perm_cons_erase hp).flatMap_right _).symm
+        rw [List.flatMap_cons, hpv, ← hP]
+        exact ((List.perm_cons_erase hep).symm.append_right _)
+      · intro e he'
+        simp only [List.mem_cons, List.not_mem_nil, or_false] at he'
+        rcases he' with rfl | rfl
+        · -- the element with the rest of the part is the part
+          dsimp only
+          rw [hpv, ← hP, ← htake]
+          have hρ2' : ρ ⟨2⟩ = r := by rw [hρ]; simp
+          simp only [GTermPattern.eval_func, List.map_cons, List.map_nil,
+            GTermPattern.eval_metaVar, hρ0, hρ2']
+          exact registry.theory.normFunc_congr u _ _ (by simp [he])
+        · exact hprem _ hρ0 hρ1
+    · -- `p` is `w`, or has a metavariable at or above `off`: the premise's equation alone
+      refine ⟨([], [(.func u [.metaVar ⟨0⟩, .metaVar ⟨1⟩], w)]), ?_, val, fun _ _ => rfl,
+        fun x q hq => by simp [Bindings.lookup] at hq, fun e he => ?_⟩
+      · refine List.mem_flatMap.mpr ⟨p, hp, List.mem_append_right _ ?_⟩
+        simp only [hel, Bool.false_eq_true, ↓reduceIte]
+        simp only [hg, ↓reduceIte, List.mem_singleton]
+      · rw [List.mem_singleton] at he
+        subst he
+        exact hprem val rfl rfl
+  · -- the part is no union: it is the element, and `w` has two parts at least
+    rw [AC.bag_of_not_app u hpu, List.mem_singleton] at hep
+    have h2 : 2 ≤ (unionPatternParts u w).length := by
+      by_contra hlt
+      have h1 := unionPatternParts_of_length_lt u (q := w) (by omega)
+      rw [h1, List.mem_singleton] at hp
+      subst hp
+      rw [hw val] at hep
+      exact hone (hep ▸ hc.isApp _ _)
+    refine ⟨([(⟨0⟩, p), (⟨1⟩, unionOfParts u ((unionPatternParts u w).erase p))],
+        [(.func u [.metaVar ⟨0⟩, .metaVar ⟨1⟩], w)]), ?_, val, fun _ _ => rfl,
+      fun x q hq => ?_, fun e he => ?_⟩
+    · refine List.mem_flatMap.mpr ⟨p, hp, List.mem_append_left _ ?_⟩
+      simp [h2]
+    · unfold Bindings.lookup at hq
+      by_cases h0 : (⟨0⟩ : TermMetaId) = x
+      · -- `x₀`: the part, the element
+        simp only [List.find?_cons, h0, decide_true, Option.map_some,
+          Option.some.injEq] at hq
+        subst h0 hq
+        exact hep
+      · by_cases h1 : (⟨1⟩ : TermMetaId) = x
+        · -- `x₁`: the start's other parts
+          simp only [List.find?_cons, h0, h1, decide_false, decide_true, Option.map_some,
+            Option.some.injEq] at hq
+          subst h1 hq
+          refine hrest val _ ?_
+          have hne : (unionPatternParts u w).erase p ≠ [] := by
+            intro hnil
+            have := List.length_erase_of_mem hp
+            rw [hnil] at this
+            simp at this
+            omega
+          refine (List.Perm.append_left _ (bag_perm_unionOfParts hc _ _ hne)).trans ?_
+          refine List.Perm.trans ?_ (bag_perm_parts hc _ w).symm
+          refine List.Perm.trans ?_ ((List.perm_cons_erase hp).flatMap_right _).symm
+          rw [List.flatMap_cons, hep]
+        · simp [h0, h1] at hq
+    · rw [List.mem_singleton] at he
+      subst he
+      exact hprem val rfl rfl
+
+/-- **One link of a chain over the traces the criteria keep, extending the valuation**: as
+`chainStepAtBranches_extends`, on a valid trace meeting `NR`, where every union symbol of `unions`
+has the evidence `UnionSplit`.  At the union deconstruction of such a symbol, the step concludes
+an element (one element out), so it takes it out of the chain's start in one of the ways
+`takeOutUnifiers` lists (`takeOutUnifiers_holds`); at any other deconstruction rule, the step's
+case is the plain checker's (`unifyTerm_sound`).  Either way the case holds
+(`chainLinkCase_extends`). -/
+theorem chainStepAtBranchesR_extends (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+    (unions : List Sig.FunSym) {NR : GDetailedTrace Sig → Prop}
+    (hev : ∀ u ∈ unions, UnionSplit registry NR u)
+    {dt : GDetailedTrace Sig} (hv : registry.ValidTrace dt) (hn : NR dt) (hπ : Providers dt π)
+    {next : Supply} {ctx : Ctx Sig} (hnext : next.Bounds ctx)
+    {s t : TimeMetaId} {k l : Nat} {ns nt : Node Sig} {a b : Sig.GTermPattern}
+    {tv : Sig.TermValuation} {iv : TimeValuation}
+    (henv : ∀ x ∈ ctx, x.holds registry dt tv iv π) (hmem : Constraint.chain s k t l ∈ ctx)
+    (hns : Constraint.node s ns ∈ ctx) (ha : ns.conclusionN? registry.theory k = some (.KD a))
+    (hnt : Constraint.node t nt ∈ ctx) (hb : nt.premiseN? registry.theory l = some (.KD b)) :
+    ∃ c' ∈ chainStepAtBranchesR registry unions next ctx s k t l a b,
+      CaseExtends registry dt π next tv iv c' := by
+  have htr : registry.DetailedTraces dt := hv.1
+  have hpath : DeconPath dt π (iv s) k (iv t) l := henv _ hmem
+  have hca := node_conclusion_eq registry htr (henv _ hns) ha
+  have hpu := node_premise_eq registry htr (henv _ hnt) hb
+  rw [evalT_KD] at hca hpu
+  have hsl : s.val < next.slot := hnext.slot_lt hmem (by simp [Constraint.timeMetas])
+  have htl : t.val < next.slot := hnext.slot_lt hmem (by simp [Constraint.timeMetas])
+  -- the chain's start after the definitions has its value under every valuation that agrees
+  -- with `tv` below the supply
+  have hstart : ∀ tv' : Sig.TermValuation, (∀ m : TermMetaId, m.val < next.term → tv' m = tv m) →
+      registry.theory.normTerm
+          ((resolveN (ctxDefs registry.theory ctx) ((ctxDefs registry.theory ctx).length + 1)
+            a).eval tv') = registry.theory.normTerm (a.eval tv) := by
+    intro tv' htv
+    have henv' : ∀ x ∈ ctx, x.holds registry dt tv' iv π := fun x hx =>
+      (Constraint.holds_congr registry dt iv x
+        (fun id hid => htv id (hnext.term_lt hx hid))).mpr (henv x hx)
+    have hca' := node_conclusion_eq registry htr (henv' _ hns) ha
+    rw [evalT_KD, hca] at hca'
+    rw [resolveN_sound registry.theory tv' (ctxDefs_sound registry henv')]
+    exact (GFact.KD.inj (Option.some.inj hca')).symm
+  generalize hi : iv s = i at hpath hca
+  generalize hj : iv t = j at hpath hpu
+  cases hpath with
+  | here hlt hπ' hc hp =>
+      -- the chain ends: the two `KD` terms have one value
+      rw [hca] at hc
+      cases hc
+      obtain ⟨eqs, heqs, hext⟩ := chainEnd_extends registry hnext henv hi hj hlt hπ' hca hpu hp
+      exact ⟨_, by simp only [chainStepAtBranchesR, heqs, List.mem_append, List.mem_singleton,
+        true_or], hext⟩
+  | @step _ _ d kd _ _ m hlt hπ' hc hp hd hdec rest =>
+      -- its first link goes into the `KD` premise `kd` of the step at `d`, of a deconstruction rule
+      rw [hca] at hc
+      cases hc
+      obtain ⟨⟨carrier, _, _⟩, hdes⟩ := Option.isSome_iff_exists.mp hdec
+      obtain ⟨-, -, -, -, hprems, -⟩ := DeconstructionFirst.destruction?_spec hdes
+      have htheory := registry.step_theory htr hd
+      -- the premise at `kd` is the rule's `KD` premise, with the value of the chain's start
+      obtain ⟨_, hpd⟩ := GDetailedTrace.premise?_eq_some.mp hp
+      simp only [GStep.premise?, Option.map_eq_some_iff] at hpd
+      obtain ⟨P, hPkd, hPev⟩ := hpd
+      obtain ⟨p, rfl, hpv⟩ := GFactPattern.eq_KD_of_evalT hPev
+      have hpc : p = carrier := by
+        rcases hprems _ (List.mem_of_getElem? hPkd) with h | ⟨_, -, h⟩
+        · exact GFactPattern.KD.inj h
+        · cases h
+      rw [hpc] at hPkd hpv
+      rw [htheory] at hpv
+      obtain ⟨_, hsteps⟩ := id htr
+      obtain ⟨_, _, _, htrans⟩ := hsteps.decompose hd
+      -- every case of the step's rule is a case of the link
+      have hmemR : ∀ c, c ∈ chainLinkCasesR registry unions next ctx s k t l
+          (resolveN (ctxDefs registry.theory ctx) ((ctxDefs registry.theory ctx).length + 1) a)
+          (dt[d]'hd).lawfulRule → c ∈ chainStepAtBranchesR registry unions next ctx s k t l a b :=
+        fun c hc => List.mem_append_right _ (List.mem_flatMap.mpr ⟨_, htrans.rule_mem, hc⟩)
+      -- the start after the definitions has the value of the step's premise
+      have hw : ∀ ρ : Sig.TermValuation,
+          registry.theory.normTerm (carrier.eval (dt[d]'hd).valuation) =
+            registry.theory.normTerm
+              ((resolveN (ctxDefs registry.theory ctx) ((ctxDefs registry.theory ctx).length + 1)
+                a).eval (freshVal next.term tv ρ)) := fun ρ => by
+        rw [hstart _ (fun m hm => freshVal_lt hm), hpv]
+      have hno : registry.theory.clashTerm carrier
+          (resolveN (ctxDefs registry.theory ctx) ((ctxDefs registry.theory ctx).length + 1) a) =
+            false := by
+        by_contra hcl
+        simp only [Bool.not_eq_false] at hcl
+        exact registry.theory.clashTerm_sound hcl _ _ (hw (dt[d]'hd).valuation)
+      cases hU : unionDeconstructionOf? unions (dt[d]'hd).lawfulRule with
+      | none =>
+          -- the plain checker's case: the unification of the premise with the start
+          obtain ⟨found, hfound, hholds⟩ := unifyTerm_sound registry.theory
+            (sortedParams (dt[d]'hd).lawfulRule) (dt[d]'hd).valuation
+            (freshVal next.term tv (dt[d]'hd).valuation)
+            carrier _ ([], []) (Unified.holds_nil _ _ _) (hw (dt[d]'hd).valuation)
+          refine ⟨_, hmemR _ ?_, chainLinkCase_extends registry htr hπ hnext henv hsl htl hi hj hd
+            hlt hπ' hca hp rest _ (fun _ _ => rfl) hholds⟩
+          simp only [chainLinkCasesR, hU, hdec, ↓reduceIte]
+          refine List.mem_filterMap.mpr ⟨(.KD carrier, kd),
+            List.mk_mem_zipIdx_iff_getElem?.mpr hPkd, ?_⟩
+          simp only [hno, hfound, Bool.false_eq_true, ↓reduceIte, Option.map_some]
+      | some u =>
+          -- the union deconstruction at a union symbol of the evidence: one element out
+          obtain ⟨hu, hrule⟩ := unionDeconstructionOf?_some hU
+          obtain ⟨hcar, -, hone⟩ := hev u hu
+          -- its premise is `x₀ ++ x₁`, at position `0`
+          have hkd : kd = 0 ∧ carrier = .func u [.metaVar ⟨0⟩, .metaVar ⟨1⟩] := by
+            rw [hrule] at hPkd
+            simp only [AttackerRules.kdUnionRule] at hPkd
+            match kd, hPkd with
+            | 0, h => exact ⟨rfl, (GFactPattern.KD.inj (Option.some.inj h)).symm⟩
+            | _ + 1, h => simp at h
+          obtain ⟨rfl, rfl⟩ := hkd
+          -- the step concludes an element
+          have hel : ¬ Spine.IsApp u (registry.theory.normTerm ((dt[d]'hd).valuation ⟨0⟩)) := by
+            have := hone dt hv hn (dt[d]'hd) (List.getElem_mem hd) hrule
+            rwa [htheory] at this
+          have henvX : ∀ c ∈ ctx.expand, c.holds registry dt
+              (freshVal next.term tv (dt[d]'hd).valuation) iv π :=
+            Ctx.expand_holds fun x hx =>
+              (Constraint.holds_congr registry dt iv x
+                (fun id hid => freshVal_lt (hnext.term_lt hx hid))).mpr (henv x hx)
+          obtain ⟨found, hfm, ρ, hρ, hholds⟩ := takeOutUnifiers_holds hcar henvX
+            (fun ρ => by rw [← hw ρ]; simp [GTermPattern.eval_func]) hel
+          refine ⟨_, hmemR _ ?_, chainLinkCase_extends registry htr hπ hnext henv hsl htl hi hj
+            hd hlt hπ' hca hp rest ρ (fun x hx => hρ x ?_) hholds⟩
+          · simp only [chainLinkCasesR, hU, hno, Bool.false_eq_true, ↓reduceIte]
+            exact List.mem_map_of_mem hfm
+          · rw [hrule] at hx
+            simp only [AttackerRules.kdUnionRule, List.mem_cons, List.not_mem_nil, or_false] at hx
+            rcases hx with rfl | rfl <;> decide
+
+/-- **The chain step over non-redundant traces, extending the valuation, with its supply**: one of
+its cases (`chainStepAtBranchesR_extends`), on a valid trace meeting `NR`, where every union symbol
+of `unions` has the evidence `UnionSplit`. -/
+theorem checkChainStepR_extends (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+    (unions : List Sig.FunSym) {NR : GDetailedTrace Sig → Prop}
+    (hev : ∀ u ∈ unions, UnionSplit registry NR u)
+    {dt : GDetailedTrace Sig} (hv : registry.ValidTrace dt) (hn : NR dt) (hπ : Providers dt π)
+    {next : Supply} {ctx : Ctx Sig} (hnext : next.Bounds ctx)
+    {s : TimeMetaId} {k : Nat} {t : TimeMetaId} {l : Nat} {cases : List (Supply × Ctx Sig)}
+    (hred : checkChainStepR registry unions next ctx s k t l = some cases)
+    {tv : Sig.TermValuation} {iv : TimeValuation}
+    (henv : ∀ x ∈ ctx, x.holds registry dt tv iv π) :
+    ∃ c ∈ cases, CaseExtends registry dt π next tv iv c := by
+  simp only [checkChainStepR] at hred
+  split at hred
+  case isFalse => simp at hred
+  case isTrue hg =>
+  simp only [List.contains_iff_mem] at hg
+  split at hred
+  · rename_i a b ha hb
+    simp only [Option.some.injEq] at hred
+    subst hred
+    obtain ⟨ns, hns, ha'⟩ := Option.bind_eq_some_iff.mp ha
+    obtain ⟨nt, hnt, hb'⟩ := Option.bind_eq_some_iff.mp hb
+    exact chainStepAtBranchesR_extends registry unions hev hv hn hπ hnext henv hg
+      (mem_nodesAt (List.mem_of_mem_head? hns)) ha' (mem_nodesAt (List.mem_of_mem_head? hnt)) hb'
+  · simp at hred
 
 /-! ## The merges of repeated knowledge -/
 
@@ -1181,7 +1639,8 @@ variable (registry : GRuleRegistry Sig) [RegistryEvidence registry]
 /-- **A reduction that needs non-redundant traces has a case in the extending form**, on a valid
 trace the criteria keep, by the criteria's evidence for it. -/
 theorem checkReductionFromR_caseExtends_of_needs {dt : GDetailedTrace Sig}
-    (hv : registry.ValidTrace dt) (hn : R.NonRedundant dt) {next : Supply} {ctx : Ctx Sig}
+    (hv : registry.ValidTrace dt) (hn : R.NonRedundant dt) (hπ : Providers dt π) {next : Supply}
+    {ctx : Ctx Sig}
     {r : Reduction Sig} {cases : List (Supply × Ctx Sig)} (hnext : next.Bounds ctx)
     (hk : r.needsNonRedundant = true)
     (hred : checkReductionFromR registry R.checkerData next ctx r = some cases)
@@ -1214,6 +1673,9 @@ theorem checkReductionFromR_caseExtends_of_needs {dt : GDetailedTrace Sig}
   | constructionNormal s =>
       exact constructionNormal_extends registry ReductionEvidenceSound.constructionNormal_sound
         ReductionEvidenceSound.constructionNormalAC_sound hv hn hnext hred henv
+  | chainStep s k t l =>
+      exact checkChainStepR_extends registry (ReductionEvidence.unions (R := R))
+        ReductionEvidenceSound.unions_sound hv hn hπ hnext hred henv
   | _ => simp [Reduction.needsNonRedundant] at hk
 
 /-- **A reduction over non-redundant traces has a case in the extending form**: on a valid trace
@@ -1231,7 +1693,7 @@ theorem checkReductionFromR_caseExtends
     (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) :
     ∃ c ∈ cases, CaseExtends registry dt π next tv iv c := by
   by_cases hk : r.needsNonRedundant = true
-  · exact checkReductionFromR_caseExtends_of_needs registry R hv hn hnext hk hred henv
+  · exact checkReductionFromR_caseExtends_of_needs registry R hv hn hπ hnext hk hred henv
   · rw [checkReductionFromR_eq registry R.checkerData (by simpa using hk)] at hred
     exact checkReductionFrom_caseExtendsOn registry hv.1 hv.2 hn hπ hnext hred
       henv
@@ -1249,7 +1711,7 @@ theorem checkReductionFromR_sound {dt : GDetailedTrace Sig}
   by_cases hk : r.needsNonRedundant = true
   · obtain ⟨tv, iv, π, hπ, henv⟩ := hreal
     obtain ⟨c, hmem, h⟩ :=
-      checkReductionFromR_caseExtends_of_needs registry R hv hn hnext hk hred henv
+      checkReductionFromR_caseExtends_of_needs registry R hv hn hπ hnext hk hred henv
     exact ⟨c, hmem, h.bounds_realized hπ⟩
   · rw [checkReductionFromR_eq registry R.checkerData (by simpa using hk)] at hred
     exact checkReductionFrom_soundOn registry hv.1 hv.2 hn hnext hred hreal

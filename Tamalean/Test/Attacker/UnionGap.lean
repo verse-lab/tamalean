@@ -56,8 +56,8 @@ What is checked here:
 * that the one rule takes every non-empty proper sub-multiset out of a union, as Tamarin's rule
   does modulo AC: the six of a three-element union, by evaluation, and the general statement
   (`Tamalean.Theories.Multiset.kdUnionStep_submultiset`) at this model's equations;
-* the attack, and that `certify` does not prove the lemma: its search ends with no move left, at
-  a leaf that is not solved and from which it builds no trace;
+* the attack, by hand and by `certify`, whose chain step at the union takes one element out, as
+  Tamarin's does;
 * what a multiset model declares besides: its redundancy criteria, pairing, the merges and union
   elements, and the checker's evidence for them (with a ground equation too), and its registry
   has the shape the producer classifications and the induction over attacker knowledge are
@@ -301,21 +301,34 @@ example : ¬ Lemmas.secret_s := by
 example (h : Lemmas.secret_s) : False := secret_s_attack h
 
 /-!
-`certify` does not prove it either, nor does it find the attack.  The model's graph source is
-the exposure analysis's (below), whose one case for the attacker's `KU(~s)` is a `coerce` of
-`~s` whose `KD` premise is open, with the step of `R` that sent `~s ++ 'a'` before it.  The
-search solves the premise by a chain from a received output, which takes the union
-deconstruction `d_mun`: its `KD` premise, of a union of two unknown elements, is again an
-output of `R`, and the search chases such outputs until its fuel runs out, as it does for a
-chain through a union that nothing bounds (`LIMITATIONS.md` §2).  The attack above is supplied
-by hand.
+**`certify` finds the attack.**  The model's graph source is the exposure analysis's (below),
+whose one case for the attacker's `KU(~s)` is a `coerce` of `~s` whose `KD` premise is open, with
+the step of `R` that sent `~s ++ 'a'` before it.  The search solves the premise by a chain from a
+received output, `~s ++ 'a'`, whose step at the union takes one element out, as Tamarin's chain
+step at a union does (`solveChain`, `mkDUnionRule args`,
+`lib/theory/src/Theory/Constraint/Solver/Goals.hs`:306-318): one case per element, `~s` and
+`'a'`, each a `d_mun` step whose premise is the received union and whose conclusion is the
+element.  The case that takes `~s` out ends at the `coerce`, and the leaf is the attack above,
+which the kernel checks.  The chain step has these cases over the model's non-redundant traces,
+where the union deconstruction concludes an element (one element out).
 -/
 
 /--
-error: certify: out of fuel: this path used up the fuel bound of 26 proof steps; the search's next move there: `chase Out 1` — case-split the sources of Out(?17)
+error: certify: the lemma is false: the search found an attack, and the kernel checked that it is a trace of the model that violates the lemma
+attack trace (6 steps; ~n is a fresh name, $c a public name):
+  0. fr: [] --[FreshBuiltin(~0)]-> [Fr(~0)]
+  1. R: [Fr(~0)] --[Secret(~0)]-> [Out(mun(~0, $a))]
+  2. irecv: [Out(mun(~0, $a))] --[]-> [KD(mun(~0, $a))]
+  3. d_mun: [KD(mun(~0, $a))] --[]-> [KD(~0)]
+  4. coerce: [KD(~0)] --[KU(~0)]-> [KU(~0)]
+  5. isend: [KU(~0)] --[K(~0)]-> [In(~0)]
 -/
-#guard_msgs (substring := true) in
+#guard_msgs in
 example : Lemmas.secret_s := by
+  certify
+
+/-- **`certify` proves `secret_s` false**, by that trace. -/
+theorem secret_s_false : ¬ Lemmas.secret_s := by
   certify
 
 /-! ## What else a multiset model declares -/
@@ -443,6 +456,12 @@ info: 'Tamalean.Test.Attacker.UnionGap.secret_s_attack' depends on axioms: [prop
 -/
 #guard_msgs in
 #print axioms secret_s_attack
+
+/--
+info: 'Tamalean.Test.Attacker.UnionGap.secret_s_false' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms secret_s_false
 
 /--
 info: 'Tamalean.Core.AttackerRules.kdUnionStep_instance' depends on axioms: [propext, Quot.sound]

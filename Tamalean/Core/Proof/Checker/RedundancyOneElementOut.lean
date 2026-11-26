@@ -39,9 +39,10 @@ The criteria of a union share their requirements (`UnionElements.Requirements`);
 the check of the rules that read `KD` (`unionReaderOkB`) and the construction rule at `u`.  It is
 a condition on single steps, so every prefix of a trace that meets it meets it.
 
-No checker reduction reads it yet: Tamarin's chain cases per element are the search's to take.
-The search's chain step at a union still equates the union's normal form with the start of the
-chain as a whole (`LIMITATIONS.md`, §3.2).
+The chain step over the traces the criteria keep reads it: at the union deconstruction it takes
+one element out of the chain's start, one case per element, as Tamarin's does
+(`checkChainStepR`, `checkChainStepR_extends`; `LIMITATIONS.md`, §3.2).  The criteria's evidence
+for the checker carries it (`UnionSplit.oneOut`, `Builtin.unionEvidence_sound`).
 -/
 
 public section

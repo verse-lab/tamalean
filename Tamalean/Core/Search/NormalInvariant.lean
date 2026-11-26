@@ -224,6 +224,7 @@ theorem checkReductionFromR_normal (registry : GRuleRegistry Sig) [RegistryEvide
   | kdUnique t i j => exact (kdUnique_cases registry h).normal hctx
   | kdBeforeKu t i j => exact (kdBeforeKu_cases registry h).normal hctx
   | constructionNormal s => exact (constructionNormal_cases registry h).normal hctx
+  | chainStep s k t l => exact (chainStepR_cases registry h).normal hctx
   | _ =>
       simp only [checkReductionFromR] at h
       exact checkReductionFrom_normal registry hctx h

@@ -1470,45 +1470,31 @@ theorem accept_chainStep {registry : GRuleRegistry Sig}
   unfold chainUnfolded at hunf
   simp only [Bool.or_eq_false_iff, List.any_eq_false] at hunf
   obtain ⟨hnoend, hnolink⟩ := hunf
-  refine accept_of_progress (cases := chainStepAtBranches registry next ctx s k t l
+  refine accept_of_progress (cases := chainStepAtBranchesR registry D.unions next ctx s k t l
     (normNodeTerm registry.theory a) (normNodeTerm registry.theory u)) ?_ ?_
-  · show checkChainStepAtReduction registry next ctx s k t l = _
-    unfold checkChainStepAtReduction
+  · show checkChainStepR registry D.unions next ctx s k t l = _
+    unfold checkChainStepR
     simp only [show ctx.contains (Constraint.chain s k t l) = true from
       List.contains_iff_mem.mpr hc, ↓reduceIte, ha', hu']
     rfl
   · intro c hc'
-    unfold chainStepAtBranches at hc'
-    dsimp only at hc'
-    rcases List.mem_append.mp hc' with h1 | h2
-    · split at h1
-      · rw [List.mem_singleton.mp h1]
-        refine progresses_cons rfl ?_
-        rw [Constraint.toNormal_edge]
-        exact fun he => by
-          have h1 := List.contains_iff_mem.mpr (edge_mem_readCtx.mp he)
-          rw [h1] at hnoend
-          cases hnoend
-      · cases h1
-    · obtain ⟨lr, -, h2⟩ := List.mem_flatMap.mp h2
-      split at h2
-      · obtain ⟨⟨P, kd⟩, -, h2⟩ := List.mem_filterMap.mp h2
-        dsimp only at h2
-        split at h2
-        · split at h2
-          · cases h2
-          · obtain ⟨found, -, rfl⟩ := Option.map_eq_some_iff.mp h2
-            by_cases he : Constraint.edge s k ⟨next.slot⟩ kd ∈ ctx
-            · refine progresses_case (k := .chain ⟨next.slot⟩ 0 t l) (by simp) rfl ?_
-              rw [Constraint.toNormal_chain]
-              intro hch
-              have := hnolink _ he
-              simp at this
-              exact this (chain_mem_readCtx.mp hch)
-            · exact progresses_cons rfl (by
-                rw [Constraint.toNormal_edge]; exact fun he' => he (edge_mem_readCtx.mp he'))
-        · cases h2
-      · cases h2
+    rcases mem_chainStepAtBranchesR hc' with ⟨eqs, -, rfl⟩ | ⟨lr, -, kd, -, found, -, -, -, -, rfl⟩
+    · refine progresses_cons rfl ?_
+      rw [Constraint.toNormal_edge]
+      exact fun he => by
+        have h1 := List.contains_iff_mem.mpr (edge_mem_readCtx.mp he)
+        rw [h1] at hnoend
+        cases hnoend
+    · unfold chainLinkCase
+      by_cases he : Constraint.edge s k ⟨next.slot⟩ kd ∈ ctx
+      · refine progresses_case (k := .chain ⟨next.slot⟩ 0 t l) (by simp) rfl ?_
+        rw [Constraint.toNormal_chain]
+        intro hch
+        have := hnolink _ he
+        simp at this
+        exact this (chain_mem_readCtx.mp hch)
+      · exact progresses_cons rfl (by
+          rw [Constraint.toNormal_edge]; exact fun he' => he (edge_mem_readCtx.mp he'))
 
 /-- **An open chain the search does not read as waiting has a move**, where the first nodes at its
 slots carry `KD` at its positions (`ChainAtKD`): the solution of its receiving step's `Out`

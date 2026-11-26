@@ -1978,8 +1978,10 @@ one premise: a loop backstop.  Such a step (`AttackerRules.kdTheoryRule`: `d_exp
 reads any term `x` and concludes the application of its symbol to it, so a chain through such
 rules goes on from a term no smaller than its start, `x^?y`, `(x^?y)^?z`, …, and need not end;
 the union deconstruction (`AttackerRules.kdUnionRule`), whose `KD` premise is equated with the
-chain's start as a whole, is counted with them.  Tamarin excludes such steps by its normal-form
-conditions (`forbiddenEdge`, and rule instances in normal form).  A model with normal deduction
+chain's start as a whole over every trace, is counted with them (over the criteria of a union
+its step takes one element out, a proper part of the start, and is counted all the same).
+Tamarin excludes such steps by its normal-form conditions (`forbiddenEdge`, and rule instances in
+normal form).  A model with normal deduction
 among its criteria has them as forbidden patterns, which close such a step; for any other model
 over a theory with deconstruction rules, the search defers the next step of a chain that has taken
 this many of them: it takes the step in its last tier (`backstopMoves`), which it consults only

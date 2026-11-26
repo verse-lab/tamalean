@@ -20,8 +20,11 @@ eager splitting of a logged `KU` of a union read exactly this, as one law of the
   are the elements of the normal forms of `x` and of `y`, the two parts of a union in normal form
   are in normal form, `u` is commutative, no other constructor's application normalizes to an
   application of `u`, the elements of a union in normal form are in normal form and none is a
-  union, and each element can be taken out of a union in normal form: the union of the element
-  with the union of the others is the union again (`takeOut`).
+  union, each element can be taken out of a union in normal form: the union of the element
+  with the union of the others is the union again (`takeOut`), the elements of a union with
+  their multiplicities are those of its parts (`bag_perm`), and a normal form is the multiset of
+  its elements (`eq_of_perm`).  So a union cancels (`GTheory.UnionCarrier.cancel`), which the
+  chain step at a union reads: the rest of the union is the step's second part.
 
 The law is proved once for every rewrite theory in which `u` is such a symbol:
 
@@ -80,6 +83,14 @@ structure GTheory.UnionCarrier (T : GTheory Sig) (u : Sig.FunSym) : Prop where
   element of a union from the union itself, in one step. -/
   takeOut : ∀ t e : Sig.GTerm, T.normTerm t = t → Spine.IsApp u t → e ∈ AC.bag u t →
     T.normTerm (.func u [e, AC.comb u ((AC.bag u t).erase e)]) = t
+  /-- **The elements of a union, with their multiplicities**: those of the normal forms of its
+  two parts, in some order. -/
+  bag_perm : ∀ x y : Sig.GTerm, (AC.bag u (T.normTerm (.func u [x, y]))).Perm
+    (AC.bag u (T.normTerm x) ++ AC.bag u (T.normTerm y))
+  /-- **A normal form is the multiset of its elements**: two normal forms with the same elements,
+  with their multiplicities, are one. -/
+  eq_of_perm : ∀ t t' : Sig.GTerm, T.normTerm t = t → T.normTerm t' = t' →
+    (AC.bag u t).Perm (AC.bag u t') → t = t'
 
 /-- The law reads the term normalizer alone. -/
 theorem GTheory.UnionCarrier.of_normTerm_eq {T T' : GTheory Sig} {u : Sig.FunSym}
@@ -91,6 +102,33 @@ theorem GTheory.UnionCarrier.of_normTerm_eq {T T' : GTheory Sig} {u : Sig.FunSym
   roots := by rw [GTheory.UnionRoots, h]; exact hc.roots
   elem := by rw [h]; exact hc.elem
   takeOut := by rw [h]; exact hc.takeOut
+  bag_perm := by rw [h]; exact hc.bag_perm
+  eq_of_perm := by rw [h]; exact hc.eq_of_perm
+
+namespace GTheory.UnionCarrier
+
+variable {T : GTheory Sig} {u : Sig.FunSym}
+
+/-- **Two unions with the same elements, with their multiplicities, have one normal form.** -/
+theorem union_eq_of_perm (hc : T.UnionCarrier u) {x y x' y' : Sig.GTerm}
+    (h : (AC.bag u (T.normTerm x) ++ AC.bag u (T.normTerm y)).Perm
+      (AC.bag u (T.normTerm x') ++ AC.bag u (T.normTerm y'))) :
+    T.normTerm (.func u [x, y]) = T.normTerm (.func u [x', y']) :=
+  hc.eq_of_perm _ _ (T.normTerm_idempotent _) (T.normTerm_idempotent _)
+    (((hc.bag_perm x y).trans h).trans (hc.bag_perm x' y').symm)
+
+/-- **A union cancels**: an element joined with two terms gives one union only where the two have
+one normal form. -/
+theorem cancel (hc : T.UnionCarrier u) {e y y' : Sig.GTerm}
+    (h : T.normTerm (.func u [e, y]) = T.normTerm (.func u [e, y'])) :
+    T.normTerm y = T.normTerm y' := by
+  have hp : (AC.bag u (T.normTerm e) ++ AC.bag u (T.normTerm y)).Perm
+      (AC.bag u (T.normTerm e) ++ AC.bag u (T.normTerm y')) :=
+    ((hc.bag_perm e y).symm.trans (by rw [h])).trans (hc.bag_perm e y')
+  exact hc.eq_of_perm _ _ (T.normTerm_idempotent _) (T.normTerm_idempotent _)
+    (List.perm_append_left_iff _ |>.mp hp)
+
+end GTheory.UnionCarrier
 
 end Carrier
 
@@ -220,6 +258,28 @@ theorem takeOut (h : R.UnionAt u) {t e : GTerm TSig} (hn : norm R.top t = t)
   rw [← hhead] at hn
   exact hn
 
+/-- The elements of a union's normal form, with their multiplicities, are those of the normal
+forms of its two parts: the AC engine merges the two sorted lists. -/
+theorem bag_perm (h : R.UnionAt u) (x y : GTerm TSig) :
+    (AC.bag u (norm R.top (.func u [x, y]))).Perm
+      (AC.bag u (norm R.top x) ++ AC.bag u (norm R.top y)) := by
+  obtain ⟨d, hd⟩ := h.decl
+  rw [h.norm_eq, AC.bag_acTop_ac R.ac hd (canon R x) (canon R y)]
+  simpa using Sorted.insertAll_perm (AC.bag u (norm R.top x) ++ AC.bag u (norm R.top y)) []
+
+/-- A normal form is the union of its elements, sorted: two normal forms with the same elements,
+with their multiplicities, are one. -/
+theorem eq_of_perm (h : R.UnionAt u) {t t' : GTerm TSig} (hn : norm R.top t = t)
+    (hn' : norm R.top t' = t') (hp : (AC.bag u t).Perm (AC.bag u t')) : t = t' := by
+  obtain ⟨d, hd⟩ := h.decl
+  have hc : AC.Canon R.ac t := by rw [← hn]; exact canon R t
+  have hc' : AC.Canon R.ac t' := by rw [← hn']; exact canon R t'
+  have hbag : AC.bag u t = AC.bag u t' :=
+    Sorted.sorted_eq_of_perm (AC.canon_bag_ac R.ac hd t hc).1 (AC.canon_bag_ac R.ac hd t' hc').1 hp
+  have h₁ : AC.comb u (AC.bag u t) = t := Spine.rebuild_spineOf u t
+  have h₂ : AC.comb u (AC.bag u t') = t' := Spine.rebuild_spineOf u t'
+  rw [← h₁, ← h₂, hbag]
+
 end RTheory.UnionAt
 
 end RTheory
@@ -296,6 +356,8 @@ theorem RTheory.UnionAt.carrier {R : RTheory Sig.toGTermSignature} {u : Sig.FunS
   roots := hroots
   elem _ _ hn he := h.elem hn he
   takeOut _ _ hn happ he := h.takeOut hn happ he
+  bag_perm := h.bag_perm
+  eq_of_perm _ _ hn hn' hp := h.eq_of_perm hn hn' hp
 
 end Lift
 
