@@ -818,7 +818,9 @@ there yet:
 - **no entries for the symbols of a recorded group** (`mult`, `inv`, xor's `⊕`)
   **or for union symbols** (`Search.groupSymbols`): no use could establish
   their normal-form condition, and Tamarin has no sources for its implicit
-  symbols either. A `KU` of a product is solved by the rules;
+  symbols either. A `KU` of a product is split into the `KU` of its atoms
+  (the product split), where the context tells which atoms survive, and solved
+  by the rules otherwise;
 - a case keeps its equations as constraints, where Tamarin applies the case's
   substitution;
 - an entry applies where its goal's constraints occur in the context as they
@@ -4377,9 +4379,22 @@ the 44 reports list, 101 were of the first kind and 50 of the second, and now 4 
 NAXOS examples, where the exponent of the irreducible pattern is `one` by the group's law
 and not as written.
 
+Tamarin's conditions on products and inverses on the `KU` side are the product split
+(`ProductSplit.lean`, `RedundancyProductSplit.lean`), a built-in criterion: a step that logs
+`KU` of a product or an inverse comes after steps that log `KU` of each of its atoms, as
+`insertAction` (`Reduction.hs`) adds them and no `coerce` concludes a product (`illegalCoerce`,
+`Goals.hs`). Its elimination reads the factor invariant: before a `coerce` of a product, the
+block of the theory (`DHGroup/ProductSplit.lean`) makes each atom known, by `d_inv_0` where the
+attacker has its inverse, and derives the product's `KU`. The checker splits a logged `KU` of a
+product into the `KU` of the atoms that survive in every instance (`splitPatternAtoms`): a
+pattern stands for the normal forms of its instances, so `~a*~b*inv(~c)` gives `~c` only where
+the context says `~c` is apart from `~a` and `~b`; where it can not tell, it adds nothing and
+the search leaves the `KU` to the rules. The solved check still asks a product's `KU` an origin
+of its own.
+
 Not done: Tamarin's
 other conditions on these rules (N7; the chain that starts at a variable the attacker
-already knows; the conditions on products and inverses on the `KU` side); and
+already knows); and
 recording that the conclusion of a construction node and the `KD` premise of `d_exp_0` are
 irreducible, which the criterion justifies. The search's bounds are as they were.
 
