@@ -66,7 +66,7 @@ def splitPatternAtoms (registry : GRuleRegistry Sig) (G : SymbolGroup Sig.toGTer
   let us := (G.atomsP rt).eraseDups
   if !us.all (groupAtom T G sorted rirrs) then [] else
   let c := fun v => patCoeff G v rt
-  let surv := us.filter fun u => c u != 0 && us.all fun q =>
+  let surv := us.filter fun u => decide (c u ≠ 0) && us.all fun q =>
     decide (q = u) || decide (0 ≤ c q * c u) || atomsApart T neqs irrs sortedPats sorts q u
   if decide (2 ≤ (surv.map fun u => (c u).natAbs).sum) || surv.any (fun u => decide (c u < 0))
   then surv else []
