@@ -206,7 +206,7 @@ theorem splitPatternAtoms_sound (registry : GRuleRegistry Sig) {dt : GDetailedTr
     intro v hv
     rw [← hsurvdef] at hv
     obtain ⟨hvu, hc⟩ := List.mem_filter.mp hv
-    simp only [Bool.and_eq_true, bne_iff_ne, ne_eq, List.all_eq_true, Bool.or_eq_true,
+    simp only [Bool.and_eq_true, ne_eq, List.all_eq_true, Bool.or_eq_true,
       decide_eq_true_eq] at hc
     refine ⟨hvu, hc.1, fun q hq => ?_⟩
     rcases hc.2 q hq with (rfl | h) | h

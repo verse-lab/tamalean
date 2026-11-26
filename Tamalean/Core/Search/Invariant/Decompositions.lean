@@ -778,6 +778,7 @@ theorem kuUnion_decomposition {unions : List Sig.FunSym} {t : Sig.GTermPattern} 
     · cases h
   · cases h
 
+omit [RegistryEvidence registry] in
 /-- An atom the split reads off a pattern is an atom of it. -/
 theorem mem_atomsP_of_splitPatternAtoms {G : SymbolGroup Sig.toGTermSignature}
     {t u : Sig.GTermPattern} (h : u ∈ splitPatternAtoms registry G ctx t) : u ∈ G.atomsP t := by
