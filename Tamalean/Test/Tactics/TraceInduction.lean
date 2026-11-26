@@ -481,13 +481,13 @@ info: 'Tamalean.Test.Tactics.TraceInduction.NSLPK3.typesNR' depends on axioms: [
 
 set_option tamalean.certifyStats true in
 /--
-info: certify: plan of 42 nodes, 16 leaves, all by a reflected closer: timeGuardClash ×4, clashEquation ×2, cyclicOrder ×2, syntactic ×8, 2 eager splits, 0 merges, checked over non-redundant traces
+info: certify: plan of 34 nodes, 10 leaves, all by a reflected closer: timeGuardClash ×4, clashEquation ×2, cyclicOrder ×2, forbidden pattern 8 ×2, 2 eager splits, 0 merges, checked over non-redundant traces
 ---
-info: certify: census: openExistsFormula 6, decomposeFormula 5, solveAction 4, instantiate 3, chainStep 2, kdBeforeKu 2, kuImplicit 2, solvePremise 2; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
+info: certify: census: openExistsFormula 6, decomposeFormula 5, solveAction 4, instantiate 3, kdBeforeKu 2, kuImplicit 2, solvePremise 2; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 ---
-info: certify: plan of 45 nodes, 16 leaves, all by a reflected closer: clashEquation ×2, timeGuardClash ×4, cyclicOrder ×2, syntactic ×8, 3 eager splits, 0 merges, checked over non-redundant traces
+info: certify: plan of 37 nodes, 10 leaves, all by a reflected closer: clashEquation ×2, timeGuardClash ×4, cyclicOrder ×2, forbidden pattern 8 ×2, 3 eager splits, 0 merges, checked over non-redundant traces
 ---
-info: certify: census: openExistsFormula 6, decomposeFormula 5, solveAction 4, solvePremise 4, instantiate 3, kuImplicit 3, chainStep 2, kdBeforeKu 2; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
+info: certify: census: openExistsFormula 6, decomposeFormula 5, solveAction 4, solvePremise 4, instantiate 3, kuImplicit 3, kdBeforeKu 2; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 -/
 #guard_msgs in
 example : ModuloTheory.HoldsNonRedundant registry types := by

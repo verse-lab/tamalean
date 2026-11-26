@@ -263,7 +263,7 @@ run_meta do
       ``Tamalean.Theories.DHGroup.theory_headsLaw,
       ``Tamalean.Theories.DHGroup.headsLaw_withDestructors,
       ``Tamalean.Theories.DHGroup.open_iff_accessible,
-      ``Tamalean.Theories.DHGroup.openSubB_spec,
+      ``Tamalean.Core.Refutation.Checker.openSubB_spec,
       ``Tamalean.Theories.DHGroup.DHCarrier.ginv_inv_normal,
       ``Tamalean.Core.Refutation.Checker.mayHead_sound,
       ``Tamalean.Core.Refutation.Checker.mayOpen_sound,

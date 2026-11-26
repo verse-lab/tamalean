@@ -974,10 +974,9 @@ error:   fuel 0 to 2: 1 open, 0 solved, 0 with a trace, 0 of them rejected
   fuel 7: 4 open, 0 solved, 1 with a trace, 1 of them rejected
   fuel 8: 5 open, 2 solved, 2 with a trace, 0 of them rejected
   fuel 9: 7 open, 3 solved, 3 with a trace, 0 of them rejected
-  fuel 10: 8 open, 5 solved, 5 with a trace, 0 of them rejected
-  fuel 11: 7 open, 5 solved, 5 with a trace, 0 of them rejected
+  fuel 10 to 11: 6 open, 5 solved, 5 with a trace, 0 of them rejected
   fuel 12 to 26: 5 open, 5 solved, 5 with a trace, 0 of them rejected
-in all: 117 open leaves, 90 solved, 91 with a trace, 1 of them rejected by the check
+in all: 114 open leaves, 90 solved, 91 with a trace, 1 of them rejected by the check
 every solved leaf builds, checks, is non-redundant and realizes its leaf: yes
 -/
 #guard_msgs in

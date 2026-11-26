@@ -326,7 +326,7 @@ without theory symbols never meets, pairing, the merges, and deconstruction befo
 with fresh names, with their forbidden patterns. -/
 example : criteria.patterns.map (·.name) = ["kuOffLayer", "kdUnadmittedRule",
     "kdUnadmittedPremise", "kdTwice", "kuCancels", "illegalCoerce", "kdSecondArgument",
-    "kdFresh"] := rfl
+    "kdFresh", "impossibleChain"] := rfl
 
 /-- The traces they keep (`Builtin.nonRedundant_iff_empty`): without a coerced
 pair, with the merges, with deconstruction before construction, and without a step that
@@ -343,7 +343,7 @@ example (dt : GDetailedTrace S) :
 example : (HasRedundancyCriteria.criteria (registry := MinimalPSK.registry)).patterns.map
     (·.name) = ["kuOffLayer", "kdUnadmittedRule",
     "kdUnadmittedPremise", "kdTwice", "kuCancels", "illegalCoerce", "kdSecondArgument",
-    "kdFresh"] := rfl
+    "kdFresh", "impossibleChain"] := rfl
 
 /-- A Diffie-Hellman model does not: its theory-deconstruction rules (`d_exp`) conclude no
 subterm of their `KD` premise.  It has fresh names in deconstruction before construction instead
@@ -359,7 +359,7 @@ example : FreshNames.constructOkB Tamalean.Test.Frontend.Builtins.FbDHG.registry
 
 example : (HasRedundancyCriteria.criteria (registry := Tamalean.Test.Frontend.Builtins.FbDHG.registry)).patterns.map
     (·.name) = ["kuOffLayer", "kdUnadmittedRule", "kdUnadmittedPremise", "kdTwice", "kuCancels",
-      "illegalCoerce", "kdSecondArgument", "kdFresh"] := rfl
+      "illegalCoerce", "kdSecondArgument", "kdFresh", "impossibleChain"] := rfl
 
 /-- A model with a ground equation (`verify(sign(m, k), pk(k)) = true`) passes them too: its
 normalizer is not structural, but the layer of its destructor and ground equations has the construction
@@ -370,13 +370,13 @@ example : FreshNames.okB Tamalean.Test.Frontend.GroundEquations.GrPair.registry 
 example : (HasRedundancyCriteria.criteria
     (registry := Tamalean.Test.Frontend.GroundEquations.GrPair.registry)).patterns.map (·.name) =
       ["kuOffLayer", "kdUnadmittedRule", "kdUnadmittedPremise", "kdTwice", "kuCancels",
-        "illegalCoerce", "kdSecondArgument", "kdFresh"] :=
+        "illegalCoerce", "kdSecondArgument", "kdFresh", "impossibleChain"] :=
   rfl
 
 example : (HasRedundancyCriteria.criteria
     (registry := Tamalean.Test.Frontend.GroundEquations.GrPair.baseRegistry)).patterns.map (·.name) =
       ["kuOffLayer", "kdUnadmittedRule", "kdUnadmittedPremise", "kdTwice", "kuCancels",
-        "illegalCoerce", "kdSecondArgument", "kdFresh"] :=
+        "illegalCoerce", "kdSecondArgument", "kdFresh", "impossibleChain"] :=
   rfl
 
 /-! ## The elimination on a concrete trace -/
@@ -485,7 +485,7 @@ example : (criteria.patterns.filter fun p => p.check coerceCtx).map (·.name) = 
 /-- The plan checker closes it by `kdFresh`, the last pattern of the criteria. -/
 example : criteria.patterns.map (·.name) = ["kuOffLayer", "kdUnadmittedRule",
     "kdUnadmittedPremise", "kdTwice", "kuCancels", "illegalCoerce", "kdSecondArgument",
-    "kdFresh"] := rfl
+    "kdFresh", "impossibleChain"] := rfl
 
 theorem coerceCtx_not_realized {dt : GDetailedTrace S} (hv : registry.ValidTrace dt)
     (hn : criteria.NonRedundant dt) : ¬ CtxRealized registry dt coerceCtx :=

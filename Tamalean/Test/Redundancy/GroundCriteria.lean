@@ -78,7 +78,7 @@ example (dt : GDetailedTrace GrPair.protocolSig) :
 
 example : (HasRedundancyCriteria.criteria (registry := GrPair.registry)).patterns.map (·.name) =
     ["kuOffLayer", "kdUnadmittedRule", "kdUnadmittedPremise", "kdTwice", "kuCancels",
-      "illegalCoerce", "kdSecondArgument", "kdFresh"] := rfl
+      "illegalCoerce", "kdSecondArgument", "kdFresh", "impossibleChain"] := rfl
 
 /-- The checker's evidence orders a deconstruction before a construction, and reads fresh
 names. -/
@@ -90,7 +90,7 @@ example : ReductionEvidence.freshNames
 /-- So does a model with a destructor equation of its own, `extract(sign(m, k)) = m`… -/
 example : (HasRedundancyCriteria.criteria (registry := GrDestr.registry)).patterns.map
     (·.name) = ["kuOffLayer", "kdUnadmittedRule", "kdUnadmittedPremise", "kdTwice", "kuCancels",
-      "illegalCoerce", "kdSecondArgument", "kdFresh"] := rfl
+      "illegalCoerce", "kdSecondArgument", "kdFresh", "impossibleChain"] := rfl
 example : ReductionEvidence.kdBeforeKu
     (R := HasRedundancyCriteria.criteria (registry := GrDestr.registry)) = true := by decide
 
@@ -99,7 +99,7 @@ of `signing` and `revealing-signing`. -/
 example : (HasRedundancyCriteria.criteria
     (registry := Tamalean.Test.Frontend.Signature.FsAll.registry)).patterns.map (·.name) =
       ["kuOffLayer", "kdUnadmittedRule", "kdUnadmittedPremise", "kdTwice", "kuCancels",
-      "illegalCoerce", "kdSecondArgument", "kdFresh"] := rfl
+      "illegalCoerce", "kdSecondArgument", "kdFresh", "impossibleChain"] := rfl
 example : ReductionEvidence.kdBeforeKu (R := HasRedundancyCriteria.criteria
     (registry := Tamalean.Test.Frontend.Signature.FsAll.registry)) = true := by decide
 
@@ -127,7 +127,7 @@ abbrev criteria : RedundancyCriteria registry := HasRedundancyCriteria.criteria
 
 example : (HasRedundancyCriteria.criteria (registry := registry)).patterns.map (·.name) =
     ["kuOffLayer", "kdUnadmittedRule", "kdUnadmittedPremise", "kdTwice", "kuCancels",
-      "illegalCoerce", "kdSecondArgument", "kdFresh"] := rfl
+      "illegalCoerce", "kdSecondArgument", "kdFresh", "impossibleChain"] := rfl
 
 def m : S.GTerm := .const "m"
 def k : S.GTerm := .const "k"
@@ -425,7 +425,7 @@ example : FreshNames.okB registry = true := by decide +kernel
 /-- So its criteria have fresh names. -/
 example : (HasRedundancyCriteria.criteria (registry := registry)).patterns.map (·.name) =
     ["kuOffLayer", "kdUnadmittedRule", "kdUnadmittedPremise", "kdTwice", "kuCancels",
-      "illegalCoerce", "kdSecondArgument", "kdFresh"] := rfl
+      "illegalCoerce", "kdSecondArgument", "kdFresh", "impossibleChain"] := rfl
 example : ReductionEvidence.freshNames
     (R := HasRedundancyCriteria.criteria (registry := registry)) = true := by decide
 

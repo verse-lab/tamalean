@@ -1105,7 +1105,10 @@ Returns whether the model has criteria.
   rules, normal construction's check of it, the carrier keeps argument-wise roots (`split`'s
   proof), its rules that read `KD` are ones the elimination covers, it has no commutative symbol
   (`{registry}DeductionOrder`, `DeductionOrder.Requirements.ofEmpty`), and fresh names' construction
-  check with the carrier's construction laws (`{registry}FreshConstruction`, `laws`).
+  check with the carrier's construction laws (`{registry}FreshConstruction`, `laws`).  Where the
+  kernel confirms that every deconstruction rule concludes an open subterm of what it reads
+  (`chainSubtermsB`), the requirements carry the table of heads that opens every position, for
+  the impossible-chain closer (`DeductionOrder.Requirements.withChains`, `ChainHeads.ofSubterms`).
 * **Over multiset union, the one exception**: union elements (`{registry}UnionElements`, from
   `union?`), Tamarin's condition on the `KU` of a union, on pairing and the merges
   (`Builtin.unionCriteria`), with fresh names on top where the model passes their requirements
@@ -1226,11 +1229,21 @@ def emitRedundancyCriteria (registry : String) (split : String × String × Stri
   -- and fresh names' construction check, once the carrier's construction laws elaborate.
   let requirementsName := s!"{registry}DeductionOrder"
   let constructName := s!"{registry}FreshConstruction"
+  -- With the table that opens every position and its chain law where the kernel confirms that
+  -- every deconstruction rule concludes an open subterm (`chainSubtermsB`), for the
+  -- impossible-chain closer; without, where it does not.
+  let emptyCmd (chains : Bool) : String :=
+    s!"set_option Elab.async false in\n" ++
+      s!"def {requirementsName} : Tamalean.Core.DeductionOrder.Requirements {registry} [{head}] :=\n" ++
+      s!"  (Tamalean.Core.DeductionOrder.Requirements.ofEmpty _ ⟨axioms, [{ps}], {thys}, " ++
+      s!"⟨rfl, by decide +kernel⟩⟩\n    (by decide +kernel) ({roots}) (by decide +kernel) " ++
+      s!"(by decide +kernel))" ++
+      (if chains then "\n    |>.withChains (.ofSubterms (by decide +kernel))" else "")
   let builtin ← if !normal && union?.isNone then
-      if ← lawThen roots "KeepsArgwiseRoots" (s!"set_option Elab.async false in\n" ++
-          s!"def {requirementsName} : Tamalean.Core.DeductionOrder.Requirements {registry} [{head}] :=\n" ++
-          s!"  .ofEmpty _ ⟨axioms, [{ps}], {thys}, ⟨rfl, by decide +kernel⟩⟩ (by decide +kernel)\n" ++
-          s!"    ({roots}) (by decide +kernel) (by decide +kernel)") then
+      let reqs ← do
+        if ← lawThen roots "KeepsArgwiseRoots" (emptyCmd true) then pure true
+        else lawThen roots "KeepsArgwiseRoots" (emptyCmd false)
+      if reqs then
         lawThen laws "ConstructionLaws" (s!"set_option Elab.async false in\n" ++
           s!"def {constructName} : Tamalean.Core.FreshNames.Construction {registry} :=\n" ++
           s!"  .ofCheck (by decide +kernel) ({laws})")
@@ -1314,6 +1327,13 @@ def deductionCarrier (theory : Option String) : Option String :=
   match theory with
   | some "diffie-hellman" => some "Tamalean.Theories.DHGroup.FactorCarrier.withDestructors _ _ _ _"
   | _ => none
+
+/-- The proof that the carrier of a model over Diffie-Hellman has the law of the DH table of
+heads (`HeadTable.Law`), which the impossible-chain closer takes
+(`DHGroup.DeductionRequirements.chainHeads`): for the builtin's rewrite theory with the model's
+destructor equations, its ground equations among them (`DHGroup.headsLaw_withDestructors`). -/
+def deductionHeadsLaw (_ground : Bool) : String :=
+  "Tamalean.Theories.DHGroup.headsLaw_withDestructors _ _ _ _"
 
 /-- The proof of the construction laws (`GTheory.ConstructionLaws`) of the carrier of a model over
 Diffie-Hellman, which fresh names under deconstruction before construction take: the group with
@@ -1424,7 +1444,10 @@ covers (`NormalDeduction.readerOkB`).  Elaborated synchronously, so that a failu
 
 When the kernel confirms them, it emits the requirements of deconstruction before construction
 on top (`{registry}DeductionOrder`, `DHGroup.DeductionRequirements.order`), whose one check, that
-the carrier's commutative symbols are the group's, the kernel decides here.  With it, it emits
+the carrier's commutative symbols are the group's, the kernel decides here; with the DH table of
+heads for the impossible-chain closer where the kernel confirms its check of the destructions
+(`DHGroup.chainReadersB`) and the carrier's law of the table elaborates
+(`DHGroup.DeductionRequirements.chainHeads`, `deductionHeadsLaw`), and without it otherwise.  With it, it emits
 the requirements of fresh names in the same criterion (`{registry}DeductionFresh`,
 `DHGroup.DeductionRequirements.freshOrder`): fresh names' check of the rules without the part on
 the rules that read `KD` (`FreshNames.constructOkB`, which the kernel decides here), and the
@@ -1447,9 +1470,16 @@ def emitNormalDeduction (registry : String) (theory : Option String) (ground : B
   if ok then
     let args := s!"{registry} [{head}]"
     let orderName := s!"{registry}DeductionOrder"
-    let order ← tryEmitCmd (s!"set_option Elab.async false in\n" ++
-      s!"def {orderName} : Tamalean.Core.DeductionOrder.Requirements {args} :=\n" ++
-      s!"  {name}.order {commName} (by decide +kernel) [{head}]")
+    -- with the table of heads and its chain law where the kernel confirms the destructions'
+    -- check, for the impossible-chain closer; without, where it does not
+    let orderCmd (chains : Bool) : String :=
+      s!"set_option Elab.async false in\n" ++
+        s!"def {orderName} : Tamalean.Core.DeductionOrder.Requirements {args} :=\n" ++
+        s!"  ({name}.order {commName} (by decide +kernel) [{head}])" ++
+        (if chains then s!".withChains\n    ({name}.chainHeads (by decide +kernel) " ++
+          s!"({deductionHeadsLaw ground}))" else "")
+    let order ← do
+      if ← tryEmitCmd (orderCmd true) then pure true else tryEmitCmd (orderCmd false)
     unless order do
       return .error "deconstruction before construction's requirements: the carrier's \
         commutative symbols are not the group's"

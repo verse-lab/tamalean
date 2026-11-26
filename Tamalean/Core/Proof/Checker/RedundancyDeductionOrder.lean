@@ -1,6 +1,7 @@
 module
 
 public import Tamalean.Core.Proof.Checker.RedundancyDeductionCriteria
+public import Tamalean.Core.Proof.Constraints.ImpossibleChainSound
 
 /-!
 # Deconstruction before construction with normal deduction: the elimination
@@ -1433,17 +1434,27 @@ the transparent heads `heads`:
 * those of deconstruction at the first argument of a commutative symbol (`commutative`), whose
   symbols are the theory's (`commutativeTheory`, decided by the kernel);
 * the theory's block for a deconstruction whose `KD` premise the run has only as `KU`
-  (`closure`). -/
+  (`closure`);
+* where the theory has one, its table of heads with the chain law on the traces that meet
+  normal deduction (`chains`), which gives the criteria the impossible-chain closer
+  (`ChainHeads.pattern`); none by default, and then the closer declines. -/
 structure Requirements (registry : GRuleRegistry Sig) (heads : List (TransparentHead registry)) :
     Type where
   deduction : NormalDeduction.Requirements registry
   commutative : CommutativeDeconstruction.Requirements registry
   commutativeTheory : registry.theory.commutative.all deduction.deduction.inT = true
   closure : OrderClosure registry deduction.deduction heads
+  chains : Option (ChainHeads registry (normalDeduction deduction.deduction)) := none
 
 namespace Requirements
 
 variable (R : Requirements registry heads)
+
+/-- **The requirements with the theory's table of heads and its chain law** (`chains`), which
+the frontend adds where the kernel confirms them. -/
+@[expose] def withChains (c : ChainHeads registry (normalDeduction R.deduction.deduction)) :
+    Requirements registry heads :=
+  { R with chains := some c }
 
 /-- **The first pass**: no step concludes `KD t` after a step concluding `KU t`, and, with
 `fresh`, no step concludes `KD` of a term without a fresh name. -/
@@ -1697,12 +1708,27 @@ theorem FreshRequirements.facts {D : TheoryDeduction Sig} (F : FreshRequirements
   ⟨F.construction.pub_mem, F.construction.kuApply_mem, F.construction.reachable, F.canonical,
     F.construction.laws⟩
 
+/-- **The impossible-chain closer of the requirements' table of heads** (`Requirements.chains`),
+as a pattern of the traces the built-in criteria with normal deduction keep, whatever the
+criterion on top: the chain law holds on the traces that meet normal deduction.  None where the
+theory has no table. -/
+@[expose] def chainPatterns {heads : List (TransparentHead registry)}
+    (R : Requirements registry heads) {C : GDetailedTrace Sig → Prop} :
+    List (ForbiddenPattern registry fun dt =>
+      (Builtin.deductionCriteria registry heads R.deduction R.commutative).NonRedundant dt ∧
+        C dt) :=
+  match R.chains with
+  | some c => [c.pattern.weaken fun _ h => (Builtin.nonRedundant_iff_deduction.mp h.1).2.1]
+  | none => []
+
 /-- **Deconstruction before construction with fresh names, as one redundancy criterion** on top
 of the built-in criteria with normal deduction: no step concludes `KD t` after a step concluding
 `KU t`, a step concluding `KU t` after a step concluding `KD t` is a `coerce` unless `t` is
 transparent, and no step concludes `KD` of a term without a fresh name (Tamarin's forbidden-`KD`
 condition).  One elimination establishes both (`Requirements.eliminateAt true`), and the
-criterion contributes the forbidden pattern `kdFresh`. -/
+criterion contributes the forbidden pattern `kdFresh`, and the impossible-chain closer where the
+requirements have a table of heads (`chainPatterns`): Tamarin's `hasImpossibleChain` reads its
+forbidden-`KD` condition too, for a chain from a term without fresh names. -/
 @[expose] def freshStep {heads : List (TransparentHead registry)} (R : Requirements registry heads)
     (F : FreshRequirements registry R.deduction.deduction) :
     RedundancyStep registry
@@ -1727,7 +1753,7 @@ criterion contributes the forbidden pattern `kdFresh`. -/
   labels dt hv h :=
     have h' := Builtin.nonRedundant_iff_deduction.mp h
     R.kuFreeLabels_eliminate (fun _ => F.facts) hv.1 h'.2.1 h'.2.2.1 h'.2.2.2.2.2
-  patterns := [(kdFresh F.construction.laws).weaken fun _ h => ⟨h.1, h.2.2⟩]
+  patterns := [(kdFresh F.construction.laws).weaken fun _ h => ⟨h.1, h.2.2⟩] ++ chainPatterns R
 
 end DeductionOrder
 

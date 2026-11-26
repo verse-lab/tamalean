@@ -327,10 +327,11 @@ its arity… -/
 example : ReductionEvidence.transparent (R := criteria) = [(.pair, 2)] := by decide
 
 /-- …and the forbidden patterns: those of normal construction and normal deduction, which a model
-without theory symbols never meets, `illegalCoerce`, and fresh names' `kdFresh` (`FreshNames`). -/
+without theory symbols never meets, `illegalCoerce`, fresh names' `kdFresh` (`FreshNames`), and
+the impossible-chain closer, whose table the frontend gives the model (`ImpossibleChain`). -/
 example : criteria.patterns.map (·.name) = ["kuOffLayer", "kdUnadmittedRule",
     "kdUnadmittedPremise", "kdTwice", "kuCancels", "illegalCoerce", "kdSecondArgument",
-    "kdFresh"] := rfl
+    "kdFresh", "impossibleChain"] := rfl
 
 /-- The traces they keep (`Builtin.nonRedundant_iff_empty`): without a coerced
 pair, with the merges (`Merges`), with deconstruction before construction
@@ -505,7 +506,7 @@ example : checkPlanR registry criteria.checkerData coerceCtx (.close .contra) = 
 /-- The plan checker closes it by that pattern, the sixth of the criteria. -/
 example : criteria.patterns.map (·.name) = ["kuOffLayer", "kdUnadmittedRule",
     "kdUnadmittedPremise", "kdTwice", "kuCancels", "illegalCoerce", "kdSecondArgument",
-    "kdFresh"] := rfl
+    "kdFresh", "impossibleChain"] := rfl
 
 theorem coerceCtx_not_realized {dt : GDetailedTrace S} (hv : registry.ValidTrace dt)
     (hn : criteria.NonRedundant dt) : ¬ CtxRealized registry dt coerceCtx :=

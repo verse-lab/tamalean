@@ -69,9 +69,13 @@ abbrev transparent := transparentTerm registry [registryPairingHead]
 
 /-- **The requirements**, as the frontend emits them: normal deduction's, the commutative
 criterion's, and that the carrier's commutative symbols are the group's, which the kernel
-decides. -/
+decides; with the Diffie–Hellman table of heads, whose check of the destructions the kernel
+decides too, for the impossible-chain closer (`ImpossibleChain`). -/
 example : registryDeductionOrder =
-    registryNormalDeduction.order registryCommutative (by decide +kernel) [registryPairingHead] :=
+    (registryNormalDeduction.order registryCommutative (by decide +kernel)
+      [registryPairingHead]).withChains
+      (registryNormalDeduction.chainHeads (by decide +kernel)
+        (Tamalean.Theories.DHGroup.headsLaw_withDestructors _ _ _ _)) :=
   rfl
 
 /-- **The traces the model's criteria keep**: those with normal deduction, and deconstruction

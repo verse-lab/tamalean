@@ -127,7 +127,7 @@ instance : CertifiedGraphSources baseRegistry graphSources :=
 Tamarin's induction** (`certify by_induction`), with the model's raw table and the table of its
 premise goals, which the frontend registers (`DH.baseRegistry_sourceTable`,
 `DH.baseRegistry_premiseTable`), as Tamarin proves a sources lemma with its raw sources: a plan of
-75 nodes.  The model's own statement, over `DH.registry`, is `Types.types_proved`; this one, over
+55 nodes, two of whose leaves the impossible-chain closer closes.  The model's own statement, over `DH.registry`, is `Types.types_proved`; this one, over
 the base model, refines the base's table until the five security lemmas move to the model. -/
 theorem types_nonRedundant :
     ModuloTheory.HoldsNonRedundant baseRegistry Properties.typesFormula := by

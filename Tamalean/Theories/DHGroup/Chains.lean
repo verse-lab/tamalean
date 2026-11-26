@@ -3,6 +3,7 @@ module
 public import Tamalean.Theories.DHGroup.Heads
 public import Tamalean.Theories.DHGroup.DeductionClosure
 public import Tamalean.Core.Normalized.DeconChain
+public import Tamalean.Core.Proof.Constraints.ImpossibleChainSound
 import Tamalean.Theories.DHMonoid.NormalizeSpec
 
 /-!
@@ -93,26 +94,7 @@ end Positions
 
 section Check
 
-variable (S : Symbols Sig.toGTermSignature) (argwise : Sig.FunSym → Bool)
-
-mutual
-
-/-- `ρ` is a proper sub-pattern of the pattern, reached through argument-wise symbols and open
-positions of the DH table. -/
-def openSubB (ρ : Sig.GTermPattern) : Sig.GTermPattern → Bool
-  | .metaVar _ => false
-  | .fresh _ | .const _ => false
-  | .func f cs => argwise f && openSubArgsB ρ f cs.length 0 cs
-
-/-- `openSubB` at an open argument of an application of `f` to `n` arguments, the first of the
-list being argument `i`. -/
-def openSubArgsB (ρ : Sig.GTermPattern) (f : Sig.FunSym) (n : Nat) :
-    Nat → List Sig.GTermPattern → Bool
-  | _, [] => false
-  | i, c :: cs =>
-      ((heads S).opn f i n && (decide (c = ρ) || openSubB ρ c)) || openSubArgsB ρ f n (i + 1) cs
-
-end
+variable (S : Symbols Sig.toGTermSignature)
 
 /-- **What a chain needs of a rule**: a destruction is a deconstruction rule of a theory symbol,
 or the term it concludes is a proper sub-pattern of the term it reads as `KD`, reached through
@@ -121,52 +103,13 @@ def chainReaderOkB (registry : GRuleRegistry Sig) (inT : Sig.FunSym → Bool)
     (lr : GLawfulProtocolRule Sig) : Bool :=
   match destruction? lr.rule with
   | some (c, _, ρ) =>
-      (theoryDeconstruction? inT lr.rule).isSome || openSubB S registry.theory.argwise ρ c
+      (theoryDeconstruction? inT lr.rule).isSome || openSubB (heads S) registry.theory.argwise ρ c
   | none => true
 
 /-- **The check on a registry for the closedness law**: every rule passes `chainReaderOkB`.
 Decided by the kernel. -/
 def chainReadersB (registry : GRuleRegistry Sig) (inT : Sig.FunSym → Bool) : Bool :=
   registry.rules.all (chainReaderOkB S registry inT)
-
-variable {S argwise}
-
-theorem openSubArgsB_spec {ρ : Sig.GTermPattern} {f : Sig.FunSym} {n : Nat} :
-    ∀ {i : Nat} {cs : List Sig.GTermPattern}, openSubArgsB S argwise ρ f n i cs = true →
-      ∃ k c, cs[k]? = some c ∧ (heads S).opn f (i + k) n = true ∧
-        (c = ρ ∨ openSubB S argwise ρ c = true)
-  | _, [], h => by simp [openSubArgsB] at h
-  | i, c :: cs, h => by
-      simp only [openSubArgsB, Bool.or_eq_true, Bool.and_eq_true, decide_eq_true_eq] at h
-      rcases h with ⟨ho, hc⟩ | h
-      · exact ⟨0, c, rfl, ho, hc⟩
-      · obtain ⟨k, c', hk, ho, hc⟩ := openSubArgsB_spec h
-        exact ⟨k + 1, c', hk, by rwa [show i + 1 + k = i + (k + 1) by omega] at ho, hc⟩
-
-/-- **What the check gives**: the pattern is an application of an argument-wise symbol, and the
-normal form of every instance of `ρ` sits at an open position of the normal form of the
-pattern's. -/
-theorem openSubB_spec {T : GTheory Sig} {ρ : Sig.GTermPattern} (v : Sig.TermValuation) :
-    ∀ c : Sig.GTermPattern, openSubB S T.argwise ρ c = true →
-      (∃ f cs, c = .func f cs ∧ T.argwise f = true) ∧
-        (heads S).Open (T.normTerm (ρ.eval v)) (T.normTerm (c.eval v)) := by
-  intro c
-  induction c using GTermPattern.inductionOn with
-  | metaVar _ => intro h; simp [openSubB] at h
-  | fresh _ | const _ => intro h; simp [openSubB] at h
-  | func f cs ih =>
-      intro h
-      simp only [openSubB, Bool.and_eq_true] at h
-      obtain ⟨hf, h⟩ := h
-      refine ⟨⟨f, cs, rfl, hf⟩, ?_⟩
-      obtain ⟨k, c, hk, ho, hc⟩ := openSubArgsB_spec h
-      have hc' : (heads S).Open (T.normTerm (ρ.eval v)) (T.normTerm (c.eval v)) := by
-        rcases hc with rfl | hc
-        · exact .refl _
-        · exact (ih c (List.mem_of_getElem? hk) hc).2
-      rw [GTermPattern.eval_func, T.argwise_sound f hf]
-      refine .arg (i := k) ?_ (by simpa using ho) hc'
-      simp [hk]
 
 end Check
 
@@ -405,5 +348,37 @@ theorem chainMayReach_sound {atoms : List TermMetaId} {tv : Sig.TermValuation}
     exact hnot _ (open_of_accessible h)
 
 end Reach
+
+/-! ## The chain law of the table -/
+
+namespace DeductionRequirements
+
+variable {registry : GRuleRegistry Sig} {S : Symbols Sig.toGTermSignature}
+  (C : DeductionRequirements registry S)
+
+/-- **The chain law of the DH table of heads**, on the traces that meet normal deduction, for a
+registry whose destructions pass `chainReadersB`: by the closedness law, a chain from `KD(u)`
+ends at a term at an accessible position of `u`, or at an exponentiation of the base of an
+exponentiation at one (`chainEnd_of_deconPath`); either way an application of its root sits at an
+open position of `u`. -/
+theorem chainLaw (hR : chainReadersB S registry C.normal.inT = true) :
+    (heads S).ChainLaw registry (normalDeduction C.tests) := by
+  intro dt hv hn π i k j l hpath u g bs hu ht
+  rcases chainEnd_of_deconPath C hR hv.1 hn hpath hu ht with h | ⟨b, e, e', heq, h⟩
+  · exact ⟨bs, open_of_accessible h⟩
+  · injection heq with hg
+    subst hg
+    exact ⟨[b, e], open_of_accessible h⟩
+
+/-- **The DH table of heads with its law and its chain law**, on the traces that meet normal
+deduction: what the impossible-chain closer of the built-in criteria needs
+(`DeductionOrder.Requirements.chains`).  The frontend gives it the check of the destructions
+(`hR`, decided by the kernel) and the carrier's law of the table (`headsLaw_withDestructors`, with
+or without ground equations). -/
+def chainHeads (hR : chainReadersB S registry C.normal.inT = true)
+    (hL : (heads S).Law registry.theory) : ChainHeads registry (normalDeduction C.tests) :=
+  ⟨heads S, hL, C.chainLaw hR⟩
+
+end DeductionRequirements
 
 end Tamalean.Theories.DHGroup
