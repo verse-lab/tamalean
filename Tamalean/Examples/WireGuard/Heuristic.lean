@@ -4,16 +4,16 @@ public import Tamalean.Examples.WireGuard.Model
 meta import Tamalean.Examples.WireGuard.Model
 
 /-!
-# WireGuard's ranking
+# A rule for WireGuard's loop breakers
 
 The model's authors run Tamarin with the model's own oracle (`wireguard.oracle`, with
-`--heuristic=O`): Tamarin puts the goals the oracle ranks first, in its order, and the others in
-the order of its smart ranking (`OracleSmartRanking`,
-`Theory/Constraint/Solver/ProofMethod.hs:487` and `:623`).  The oracle ranks goals of `sources`
-only, so the other lemmas are proved with the smart ranking.  This file gives the model its own
-ranking in the same way: Tamarin's smart ranking (`Heuristic.tamarinSmart`), with one rule of the
-model's own for its loop breakers (`afterOwnReceipts`).  `Sources.lean` proves `sources` with it
-(`certify by_induction 36 ranked_by ranking`).
+`--heuristic=O`), which this example ports (`Oracle.lean`) and proves its lemmas with.  Before the
+port it ranked the goals by this file's ranking: Tamarin's smart ranking
+(`Heuristic.tamarinSmart`), with one rule of the model's own for its loop breakers
+(`afterOwnReceipts`), which reproduces the order the oracle gives `KU(format4(…))` and the states
+from the rules.  It proves `sources` too (`certify by_induction 36 ranked_by ranking`), with plans
+of 538, 607, 1,447, 333 and 407 nodes, where the oracle's port needs the fuel 35 and plans of
+534, 603, 739, 333 and 407 nodes; no proof here uses it.
 
 A ranking is guidance for the search only: it orders the moves the search takes at a leaf, and
 cannot add or drop one.  Which plans the kernel accepts does not depend on it.
