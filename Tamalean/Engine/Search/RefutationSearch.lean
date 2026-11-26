@@ -783,8 +783,28 @@ def unionApp (D : CriteriaData Sig) : Sig.GTermPattern → Bool
   | .func f as => D.unions.contains f && as.length == 2
   | _ => false
 
+/-- **The product split the criteria take at `p`**, read off the context `ctx`: the atoms of `p`
+that survive in every instance, where `p` is a product or an inverse in a group the data names
+(`CriteriaData.splitGroups`) and the carrier records groups (`splitPatternAtoms`, the checker's
+reading); none otherwise, and then the `KU` of `p` is left to the rules. -/
+def groupSplitAtoms (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig)
+    (p : Sig.GTermPattern) : List Sig.GTermPattern :=
+  if registry.theory.groups.isEmpty then [] else
+  match D.splitGroups.find? (groupHeadedP · p) with
+  | some G => splitPatternAtoms registry G ctx p
+  | none => []
+
+/-- The split of a product or an inverse has atoms at `p`, read after the context's
+definitions. -/
+def groupSplits (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig)
+    (p : Sig.GTermPattern) : Bool :=
+  if D.splitGroups.isEmpty then false else
+  let defs := ctxDefs registry.theory ctx
+  !(groupSplitAtoms registry D ctx (resolveN defs (defs.length + 1) p)).isEmpty
+
 /-- The criteria split the logged `KU p`: `p` is a transparent application (`transparentApp`) or
-a union (`unionApp`) after the context's definitions.  They keep the head of an application, so
+a union (`unionApp`) after the context's definitions, or a product or an inverse whose split has
+atoms (`groupSplitAtoms`).  They keep the head of an application, so
 they are read only for a metavariable, and only for one that an equation of the context
 mentions: no other has a definition. -/
 def splitsKU (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig)
@@ -796,8 +816,8 @@ def splitsKU (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Si
         ((eqTermList ctx).any fun (a, b) => a.metas.contains m || b.metas.contains m) &&
         let defs := ctxDefs registry.theory ctx
         let r := resolveN defs (defs.length + 1) p
-        transparentApp registry D r || unionApp D r
-  | p => transparentApp registry D p || unionApp D p
+        transparentApp registry D r || unionApp D r || groupSplits registry D ctx r
+  | p => transparentApp registry D p || unionApp D p || groupSplits registry D ctx p
 
 /-- The logged `KU t` at `#j` is split: the `KU` of each of its arguments is logged, under a
 pattern that resolves to what the argument resolves to, at a slot the context orders before
@@ -934,6 +954,21 @@ def eagerSplitMoves (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx :
       else none
     else none
 
+/-- **The eager splits of products and inverses**: `kuImplicit` on every logged `KU` of a product
+or an inverse, read after the context's definitions, whose split has atoms (`groupSplitAtoms`)
+of which one has no `KU` logged before it, and that is not merged into an older one.  Tamarin's
+`insertAction` at a product and at an inverse. -/
+def eagerGroupSplitMoves (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig)
+    (v : Resolved Sig := .of registry ctx) : List (Reduction Sig) :=
+  let ctx := readCtx ctx
+  if D.splitGroups.isEmpty || registry.theory.groups.isEmpty then [] else
+  v.logged.filterMap fun (r, t, j) =>
+    let atoms := groupSplitAtoms registry D ctx r
+    if !atoms.isEmpty && !atoms.all (fun a => kuLoggedBefore ctx v.logged (v.res a) j) &&
+        !kuMergedAway registry D ctx t j then
+      some (.kuImplicit r j)
+    else none
+
 /-- **The `KD` the ordering moves read**, each with what it resolves to under `v` read in normal
 form (`Resolved.norm`), its pattern, its slot, and whether it is in a state (a premise of a node)
 or a conclusion of a node, whatever its rule, in the context's order. -/
@@ -1036,7 +1071,7 @@ def eagerMoves (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx 
   then [] else
   let v := Resolved.of registry ctx
   mergeMoves registry D whole v ++ kdBeforeKuMoves registry D whole v ++
-    eagerSplitMoves registry D ctx v
+    eagerSplitMoves registry D ctx v ++ eagerGroupSplitMoves registry D ctx v
 
 /-! ## The data a move supplies
 

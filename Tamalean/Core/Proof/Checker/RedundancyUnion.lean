@@ -1347,7 +1347,7 @@ theorem Builtin.unionEvidence_sound (hm : MergeFacts registry)
     (fun _ _ hv hn _ _ hi hj _ hci hcj =>
       kdConcluded_unique hm.kd hv.1 (Builtin.unionCriteria_base hn).1.2 hi hj hci hcj)
     (fun hk => absurd hk Bool.false_ne_true) (fun v hv => ?_) (fun _ hg => nomatch hg)
-    (fun _ hg => nomatch hg)
+    (fun _ hg => nomatch hg) (fun _ hg => nomatch hg)
   · obtain ⟨h, hh, rfl⟩ := List.mem_map.mp hp
     exact (transparentSplit registry heads req.facts hh).weaken fun _ h =>
       ⟨trivial, (Builtin.unionCriteria_base h).1.1.1.2⟩

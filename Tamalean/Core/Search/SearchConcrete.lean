@@ -334,7 +334,7 @@ theorem dac_of_mem_eagerMoves {registry : GRuleRegistry Sig} {D : CriteriaData S
   split at h
   · cases h
   simp only [List.mem_append] at h
-  rcases h with (h | h) | h
+  rcases h with ((h | h) | h) | h
   · unfold mergeMoves at h
     simp only [List.mem_append] at h
     rcases h with h | h <;> (split at h <;> [skip; cases h]) <;>
@@ -351,6 +351,13 @@ theorem dac_of_mem_eagerMoves {registry : GRuleRegistry Sig} {D : CriteriaData S
         all_goals (try cases h)
         all_goals rfl) h
   · unfold eagerSplitMoves at h
+    split at h
+    · cases h
+    · exact dac_of_mem_filterMap (fun _ _ h => by
+        repeat' (first | split at h | dsimp only at h)
+        all_goals (try cases h)
+        all_goals rfl) h
+  · unfold eagerGroupSplitMoves at h
     split at h
     · cases h
     · exact dac_of_mem_filterMap (fun _ _ h => by

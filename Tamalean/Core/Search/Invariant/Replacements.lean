@@ -755,7 +755,14 @@ theorem checkReductionFromR_decomposition (registry : GRuleRegistry Sig)
       cases hi : checkKuImplicitReduction registry D.transparent next ctx t j with
       | none =>
           rw [hi] at h
-          exact d (kuUnion_decomposition registry h)
+          cases hu : checkKuUnionReduction registry D.unions next ctx t j with
+          | some y =>
+              rw [hu] at h
+              cases h
+              exact d (kuUnion_decomposition registry hu)
+          | none =>
+              rw [hu] at h
+              exact d (kuGroup_decomposition registry h)
       | some x =>
           rw [hi] at h
           cases h

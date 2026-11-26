@@ -278,7 +278,7 @@ theorem ia_of_mem_eagerMoves {registry : GRuleRegistry Sig} {D : CriteriaData Si
   split at h
   · cases h
   simp only [List.mem_append] at h
-  rcases h with (h | h) | h
+  rcases h with ((h | h) | h) | h
   · unfold mergeMoves at h
     simp only [List.mem_append] at h
     rcases h with h | h <;> (split at h <;> [skip; cases h]) <;>
@@ -295,6 +295,13 @@ theorem ia_of_mem_eagerMoves {registry : GRuleRegistry Sig} {D : CriteriaData Si
         all_goals (try cases h)
         all_goals trivial) h
   · unfold eagerSplitMoves at h
+    split at h
+    · cases h
+    · exact ia_of_mem_filterMap (fun _ _ h => by
+        repeat' (first | split at h | dsimp only at h)
+        all_goals (try cases h)
+        all_goals trivial) h
+  · unfold eagerGroupSplitMoves at h
     split at h
     · cases h
     · exact ia_of_mem_filterMap (fun _ _ h => by

@@ -486,7 +486,8 @@ def Piece.Fits (registry : GRuleRegistry Sig) [RegistryEvidence registry]
   | .rewritten A src dst p => Constraint.observed A p ∈ ctx.expand ∧
       (Constraint.eqTerm src dst ∈ ctx ∨ Constraint.eqTerm dst src ∈ ctx)
   | .logged t p j => next.slot ≤ p.val ∧ ∃ w, KULoggedAt registry ctx w j ∧
-      ((∃ f as, w = .func f as ∧ t ∈ as) ∨ ∃ u, t ∈ unionPatternParts u w)
+      ((∃ f as, w = .func f as ∧ t ∈ as) ∨ (∃ u, t ∈ unionPatternParts u w) ∨
+        ∃ G : SymbolGroup Sig.toGTermSignature, t ∈ G.atomsP w)
   | .step lr u off p base => lr ∈ registry.rules ∧ StepGoal registry next ctx lr u off p base ∧
       (lr.rule.actions = [] → ∃ k t l, Constraint.edge p k t l ∈ C) ∧
       (‹RegistryEvidence registry›.kdFromOutputs = true →
