@@ -108,9 +108,21 @@ usefulness of a goal and which goals are open, each read as Tamarin reads it:
 **A model's own release of loop breakers.**  `Heuristic.tamarinSmart registry (release := r)`
 ranks a loop breaker that the rule `r` releases at a leaf (`BreakerRelease`) as a protocol premise
 that is none, where Tamarin's `s` delays every loop breaker behind the useful goals.  A Tamarin
-model ships such guidance as its oracle; here a model states it as such a rule, next to the model
-(WireGuard's, `Tamalean/Examples/WireGuard/Heuristic.lean`).  Without `release` the ranking is
-Tamarin's `s`, as above.
+model ships such guidance as its oracle; here a model can state it as such a rule, next to the
+model (WireGuard's, `Tamalean/Examples/WireGuard/Heuristic.lean`).  Without `release` the ranking
+is Tamarin's `s`, as above.
+
+**A model's oracle.**  `Heuristic.tamarinSmart registry (oracle := o)` is Tamarin's `O` with the
+oracle `o` (`GoalOracle`): the open goals `o` gives a priority come first, the larger first, each
+priority's goals in the smart order, and the other goals after them in the smart order, as
+Tamarin solves the goals its oracle returns first (`oracleRanking`,
+`Theory/Constraint/Solver/ProofMethod.hs:601-631`).  The moves that are no goal in Tamarin stay
+before them, as Tamarin's simplifier and its unification take them before it consults its
+oracle, and a goal Tamarin does not count as open stays after every open one, as Tamarin never
+hands it to the oracle.  The oracle reads each goal as the ranking does (`SmartGoal`) and the
+lemma's name (`LeafInfo.lemma`), which Tamarin passes to its oracle; the port of a model's oracle
+is the model's (WireGuard's, `Tamalean/Examples/WireGuard/Oracle.lean`).  Without `oracle` the
+keys are those of Tamarin's `s`, as above.
 -/
 
 @[expose] public section
@@ -519,15 +531,30 @@ abbrev BreakerRelease (Sig : GProtocolSignature) :=
 /-- **No loop breaker is released**: Tamarin's `s`. -/
 def neverReleased : BreakerRelease Sig := fun _ _ _ _ => false
 
+/-- **A model's oracle**: at the leaf `info`, the priority of the goal `g`, as the ranking reads
+it, the larger first, or `none` for a goal it does not rank.  Tamarin's ranking `O`
+(`OracleSmartRanking`, `Theory/Constraint/Solver/ProofMethod.hs:487`) hands a model's oracle the
+lemma's name (`LeafInfo.lemma`) and every open goal, in the order of its smart ranking `s`, and
+solves the goals the oracle returns first, in the order it returns them, then the others in the
+smart order (`oracleRanking`, `ProofMethod.hs:601-631`).  An oracle that sorts the goals it ranks
+into priorities and returns them by priority, the larger first, each priority's goals in the order
+it reads them, as the template of Tamarin's manual does, is this function: the goals of one
+priority keep the smart order. -/
+abbrev GoalOracle (Sig : GProtocolSignature) := LeafInfo Sig → SmartGoal Sig → Option Nat
+
 end TamarinRanking
 
 open TamarinRanking in
 /-- **Tamarin's smart ranking** (`--heuristic=s`, its default): each move keyed by whether its
 goal is open to Tamarin, and by the usefulness, the last-ness, the class and the age of the goal
 it answers, across the search's tiers.  A loop breaker that `release` releases is ranked as a
-protocol premise that is no loop breaker; by default none is, as in Tamarin's `s`. -/
+protocol premise that is no loop breaker; by default none is, as in Tamarin's `s`.  With an
+`oracle`, Tamarin's `O`: the open goals the oracle ranks come first, by its priority, after the
+moves that are no goal in Tamarin, which its simplifier and its unification take before it ranks
+any goal (class `0`); by default there is none, and the keys are the smart ones. -/
 def Heuristic.tamarinSmart (registry : GRuleRegistry Sig)
-    (release : BreakerRelease Sig := neverReleased) : Heuristic Sig :=
+    (release : BreakerRelease Sig := neverReleased) (oracle : Option (GoalOracle Sig) := none) :
+    Heuristic Sig :=
   let breakers := loopBreakers registry
   let unique := uniqueActions registry
   { name := "Tamarin's smart ranking"
@@ -604,10 +631,21 @@ def Heuristic.tamarinSmart (registry : GRuleRegistry Sig)
                 else if allLeaves (!fresh ·) p then 1
                 else 0
           | none => 0
-        [-(opened : Int), -(useful : Int), -(solveLast c.view : Int),
-          -(goalClass V fresh oneCase solvedUnique (ku.map (·.1)) breaker c : Int),
-          -(c.age : Int),
-          -(premisePosition c.view : Int)] }
+        let late := solveLast c.view
+        let cl := goalClass V fresh oneCase solvedUnique (ku.map (·.1)) breaker c
+        let smart : List Int :=
+          [-(useful : Int), -(late : Int), -(cl : Int), -(c.age : Int),
+            -(premisePosition c.view : Int)]
+        match oracle with
+        | none => [-(opened : Int)] ++ smart
+        | some o =>
+            -- a move that is no goal in Tamarin, which the smart order puts before every goal,
+            -- stays there; after it the open goals the oracle ranks, by its priority.  Where it
+            -- ranks none, the order is the smart one: such a move's other keys are all `0`.
+            let noGoal : Nat := if useful == 0 && late == 0 && cl == 0 then 1 else 0
+            let ranked : Nat :=
+              if opened == 0 && noGoal == 0 then ((o info g).map (· + 1)).getD 0 else 0
+            [-(opened : Int), (noGoal : Int), (ranked : Int)] ++ smart }
 
 namespace Search
 

@@ -2274,6 +2274,11 @@ Limitations:
   ranked first, and so it is for the equations of two rule instances at one
   step, which Tamarin unifies later (`setNodes`, `SplitLater`) and, where
   they have more than one unifier, ranks as a split of its equation store.
+  A model's oracle (`oracle := some o`, Tamarin's `O`, which WireGuard's port
+  uses, `Tamalean/Examples/WireGuard/Oracle.lean`) gives each open goal a
+  priority or none, one goal at a time, with the leaf and the lemma's name:
+  an oracle that orders a goal by the other goals, or the goals it ranks
+  alike in another order than the smart one, has no port.
   Where the constraint systems differ, the two tools
   solve different goals: `Tamalean/Test/Search/TamarinRanking.lean` compares
   the plans with Tamarin's proofs step by step, and CI fails where, from the
