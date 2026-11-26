@@ -69,6 +69,10 @@ the full attacker. -/
 example : Lemmas.sources =
     ModuloTheory.Holds registry.withDestructorConstructions sourcesFormula := rfl
 
+-- SCRATCH (wg-security study, never committed upstream): compiled check of the plan, and statistics.
+set_option tamalean.nativeCheck true
+set_option tamalean.certifyStats true
+
 /-- **`lemma sources [sources]` of `wireguard.spthy`**, over the model's non-redundant traces,
 modulo all of its equations.  Proved by Tamarin's induction (`certify by_induction`): one step
 case per conjunct, each with the hypotheses of all five, with the model's raw source table and the
