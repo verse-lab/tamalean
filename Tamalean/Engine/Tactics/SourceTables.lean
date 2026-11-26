@@ -518,7 +518,14 @@ def sourceTableCore (name? : Option Name) (registryStx? : Option Syntax) (overEv
   -- that the times are of the whole work
   let measured := tamalean.sourceTableStats.get (← getOptions)
   let sync := fun (o : Options) => if measured then Elab.async.set o false else o
-  let (stats, unfoldMs, name, registryName?) ← liftTermElabM <| withOptions sync do
+  -- no heartbeat limit: the fuel and the premise depth bound the unfolding, which runs compiled,
+  -- the leaves' closers have a budget each (`Leaf.leafHeartbeats`), and the kernel checks what
+  -- the unfolding gives, within no limit either (`emitEntry`), as `certify`'s search runs
+  -- (`evalCertifyUnlimited`).  `maxHeartbeats` is read into `Core.Context` when the command
+  -- starts, so it is lifted there, as `unlimited` does.  WireGuard's tables took the command past
+  -- the default limit, the unfolding and the closers' work on the thread's counter.
+  let (stats, unfoldMs, name, registryName?) ← liftTermElabM <| withOptions sync <|
+      withTheReader Core.Context (fun c => { c with maxHeartbeats := 0 }) do
     let given? ← registryStx?.mapM fun stx => do instantiateMVars (← Term.elabTerm stx none)
     -- the theorems the entries are refined by, as lemmas ready to be seeded, and the registry
     let (registry?, lemmas) ← theoremLemmas theorems given? overEveryTrace

@@ -174,11 +174,22 @@ def unlimited (act : MetaM α) : MetaM α :=
 evaluator allocates (and caches) an `Expr` per reduction step, which on
 checker-evaluation workloads costs gigabytes; the kernel runs the same
 computation in native code.  Falls back to the Meta evaluator only if the
-kernel raises (e.g. an over-deep recursion it cannot resume). -/
+kernel raises (e.g. an over-deep recursion it cannot resume).
+
+The evaluation is not charged to the elaborator's heartbeats, as the kernel's check of a
+declaration a tactic adds is not (`Leaf.mkAuxTheoremOwnBudget`): Lean counts the kernel's
+allocations on the thread's counter, which the kernel itself does not limit, so the counter is put
+back to where it was.  Otherwise a terminating evaluation made a later step of the tactic fail at
+`maxHeartbeats`: the step cases of WireGuard's `sources`, evaluated to literal contexts when
+`certify by_induction` enters them (`literalCtx`), took 204,000 heartbeats, past the default
+200,000. -/
 def kernelWhnf (e : Expr) : MetaM Expr := do
-  match Kernel.whnf (← getEnv) (← getLCtx) e with
-  | .ok e' => pure e'
-  | .error _ => unlimited <| whnf e
+  let heartbeats ← IO.getNumHeartbeats
+  try
+    match Kernel.whnf (← getEnv) (← getLCtx) e with
+    | .ok e' => pure e'
+    | .error _ => unlimited <| whnf e
+  finally IO.setNumHeartbeats heartbeats
 
 /-- Reflect a ground `GTerm` `Expr` into a `GTermPattern` `Expr`, matching
 against the recovered bindings `binds : metaId ↦ term`: a sub-term defeq to a
