@@ -2,7 +2,7 @@ module
 
 public import Tamalean.Engine.Proof.Constraints.Heads
 public import Tamalean.Core.Proof.Constraints.SortedClashSound
-public import Tamalean.Core.Theory.GroundLayerSound
+public import Tamalean.Core.Theory.DestructorLayerSound
 public import Tamalean.Core.Theory.DestructorMatchSound
 
 /-!
@@ -15,11 +15,10 @@ Booleans that read it.
   argument is one the table opens.
 * **The law at a normalizing constructor** (`HeadTable.Closed`): an application at an open
   position of `top f args` is made by `f`, or sits at an open position of an open argument.
-  It holds of a constructor that rebuilds the application (`HeadTable.closed_func`), and a layer
-  of destructor equations or of ground equations keeps it (`HeadTable.Closed.withDestructors`,
-  `HeadTable.Closed.withGround`): a destructor returns a variable of a constructor pattern,
-  which sits at an open position of an argument, and a ground equation returns a constant or a
-  nullary application.
+  It holds of a constructor that rebuilds the application (`HeadTable.closed_func`), and the
+  layer of a model's equations keeps it (`HeadTable.Closed.withDestructors`): a destructor
+  returns a variable of a constructor pattern, which sits at an open position of an argument,
+  and a ground equation returns a constant or a nullary application.
 * **The law at a carrier** (`HeadTable.Law`): the same at the symbols at which the carrier is not
   argument-wise, with the normal forms of the arguments.  The free carrier has it for every
   table (`HeadTable.law_free`), the carrier of a rewrite theory when its constructor does
@@ -126,11 +125,14 @@ theorem open_eval_of_mem_metas {isOpaque hasRule : TSig.FunSym → Bool}
       exact .arg (by rw [List.getElem?_map, hi]; rfl) (hopn f hf _ _)
         (ih q hq (patConstructorList_iff.mp hps q hq) hxq)
 
-/-- **The law survives a layer of destructor equations**, for a table that opens every
-argument of a symbol foreign to the theory below: a destructor returns a variable of a
-constructor pattern its argument matched, which sits at an open position of that argument. -/
+/-- **The law survives the layer of a model's equations**, for a table that opens every
+argument of a symbol foreign to the theory below, and by which a ground rule's head makes every
+head: a destructor returns a variable of a constructor pattern its argument matched, which sits
+at an open position of that argument, and a ground equation returns a public constant, or a
+nullary application. -/
 theorem Closed.withDestructors {R : RTheory TSig} {D : DestructorRules TSig}
     (hd : D.DisjointFrom R) (hopn : ∀ f, R.isOpaque f = true → ∀ i n, H.opn f i n = true)
+    (hmade : ∀ r ∈ D.rules, GRewriteRule.publicGround r.rhs = true → ∀ g, H.made r.head g = true)
     (h : H.Closed R.top) : H.Closed (destrTop R D) := by
   intro f args g bs hu
   cases hr : D.ruleFor f with
@@ -140,31 +142,17 @@ theorem Closed.withDestructors {R : RTheory TSig} {D : DestructorRules TSig}
       cases hm : dmatchList r.args args [] with
       | none => rw [destrTop_of_nomatch R D hr hm] at hu; exact h _ args g bs hu
       | some σ =>
-          rw [destrTop_of_match R D hr hm] at hu
-          obtain ⟨x, hrhs, p, hp, hx⟩ := D.rhs_eq hmem
-          have hargs := dmatchList_sound hm σ (DBind.Extends.refl σ)
-          rw [hrhs, GTermPattern.eval_metaVar] at hu
-          obtain ⟨i, hi⟩ := List.mem_iff_getElem?.mp hp
-          refine .inr ⟨i, p.eval (DBind.toVal σ), ?_, hopn _ (hd.head_opaque r hmem) _ _,
-            hu.trans (open_eval_of_mem_metas hopn _
-              (patConstructorList_iff.mp (hd.args_constructor r hmem) p hp) hx)⟩
-          rw [← hargs, List.getElem?_map, hi]
-          rfl
-
-/-- **The law survives a layer of ground equations**, for a table by which a symbol foreign to
-the theory below makes every head: a ground equation returns a public constant, or a nullary
-application. -/
-theorem Closed.withGround {B : RTheory TSig} {G : GroundRules TSig} (hG : G.DisjointFrom B)
-    (hmade : ∀ f, B.isOpaque f = true → ∀ g, H.made f g = true) (h : H.Closed B.top) :
-    H.Closed (groundTop B G) := by
-  intro f args g bs hu
-  cases hr : G.ruleFor f with
-  | none => rw [groundTop_of_none B G hr] at hu; exact h f args g bs hu
-  | some r =>
-      obtain ⟨hmem, rfl⟩ := G.ruleFor_some hr
-      cases hm : dmatchList r.args args [] with
-      | none => rw [groundTop_of_nomatch B G hr hm] at hu; exact h _ args g bs hu
-      | some _ => exact .inl (hmade _ (hG.head_opaque r hmem) g)
+          rcases D.rhs_cases hmem with ⟨x, hrhs, p, hp, hx⟩ | hg
+          · rw [destrTop_of_match R D hr hm] at hu
+            have hargs := dmatchList_sound hm σ (DBind.Extends.refl σ)
+            rw [hrhs, GTermPattern.eval_metaVar] at hu
+            obtain ⟨i, hi⟩ := List.mem_iff_getElem?.mp hp
+            refine .inr ⟨i, p.eval (DBind.toVal σ), ?_, hopn _ (hd.head_opaque r hmem) _ _,
+              hu.trans (open_eval_of_mem_metas hopn _
+                (patConstructorList_iff.mp (hd.args_constructor r hmem) p hp) hx)⟩
+            rw [← hargs, List.getElem?_map, hi]
+            rfl
+          · exact .inl (hmade r hmem hg g)
 
 /-! ## The law at a carrier -/
 

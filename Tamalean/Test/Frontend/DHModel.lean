@@ -26,15 +26,16 @@ example : registry.rules = defaultAttackerRules protocolSig axioms builtinSymbol
   rfl
 /- The attacker gets the theory-deconstruction rules (`d_exp`, …) of the builtin's symbols. -/
 example : builtinSymbols = [Fun.exp, Fun.mult, Fun.inv, Fun.one, Fun.DH_neutral] := rfl
-/- The carrier is Tamarin's full DH theory.  The model's destructor equations are layered on
-top of it (`baseRtheory`), and the ground verify equation on top of that (`rtheory`).  So `E`
-is the union of the three. -/
+/- The carrier is Tamarin's full DH theory with the model's equations in one layer on top of it:
+the destructor equations alone in `baseRtheory`, and with the ground verify equation in
+`rtheory`.  So `E` is the union of the three. -/
 example : registry.theory = GTheory.ofRTheory rtheory := rfl
 example : baseRtheory.equations
     = (Tamalean.Theories.DHGroup.rtheory theorySymbols).equations ++ destructors.equations := rfl
-example : rtheory.equations = baseRtheory.equations ++ groundRules.equations :=
-  withGround_equations _ _ _ _
-/- The ground layer holds exactly the upstream equation, and nothing else. -/
+example : rtheory.equations = baseRtheory.equations ++ groundRules.equations := by
+  erw [rtheory, baseRtheory, withDestructors_equations, withDestructors_equations, equationRules,
+    DestructorRules.addGround_equations, List.append_assoc]
+/- The ground rules hold exactly the upstream equation, and nothing else. -/
 example : groundRules.rules = [verifyGroundAxiom] := rfl
 example : groundRules.equations =
     [(.func Fun.verify [.func Fun.sign [.metaVar ⟨0⟩, .metaVar ⟨1⟩], .func Fun.pk [.metaVar ⟨1⟩]],
@@ -59,7 +60,7 @@ example : extractAxiom.rule.valid = true := rfl
 example : ex5Axiom.rule.valid = true := rfl
 
 /- The leaf tactics get the DH group's lemma set on both registries: the carrier is a carrier
-of the DH group through the destructor layer, and through the ground layer on top of it. -/
+of the DH group through the layer of the model's equations, with the ground one or without. -/
 example : (inferInstance : Tamalean.Core.Refutation.Leaf.LeafTheory baseRegistry).fact =
     (Tamalean.Theories.DHGroup.DHCarrier baseRegistry.theory Fun.exp Fun.mult Fun.inv Fun.one
         Fun.DH_neutral ∧ Tamalean.Core.Refutation.Leaf.ACAt baseRegistry.theory Fun.mult ∧

@@ -22,7 +22,7 @@ The group cancels (`(g^a)^(a⁻¹) = g`).  A model over Diffie-Hellman meets the
 requirements (`DestructorConstructions.Requirements`), with or without ground equations: its
 carrier reads the destructor equations and has the group's equations and the ground ones at
 constructors, whose normalization commutes with the swap
-(`Tamalean.Theories.DHGroup.Swap.destructorNormal`, `…_withGround`), and the attacker's knowledge
+(`Tamalean.Theories.DHGroup.Swap.destructorNormal`, `…_addGround`), and the attacker's knowledge
 comes from the normal-construction evidence the frontend emits
 (`DestructorConstructions.KUOrigin.of_normalConstruction`).  The Diffie-Hellman case study meets
 them, and `dh.spthy`'s `ni_agreement_init` holds against the full attacker.
@@ -40,7 +40,7 @@ The group cancels (`(g^a)^(a⁻¹) = g`), as xor does, and where the attacker's 
 is the normal-construction evidence the frontend emits for the model: `d_exp` gives him the `KD`
 of what cancelled (`DestructorConstructions.KUOrigin.of_normalConstruction`).  The carrier reads
 the destructor equations, and its only equations at constructors are the group's and the ground
-ones (`Tamalean.Theories.DHGroup.Swap.destructorNormal`, `…destructorNormal_withGround`): a
+ones (`Tamalean.Theories.DHGroup.Swap.destructorNormal`, `…destructorNormal_addGround`): a
 canonical group expression is determined by the coefficients of its atoms, so normalizing at the
 group's symbols commutes with the swap. -/
 
@@ -56,12 +56,12 @@ def dhgRequirements :
   origin _ := DestructorConstructions.KUOrigin.of_normalConstruction
     Tamalean.Test.Frontend.Builtins.FbDHG.registryNormalConstruction
 
-/-- **So does a Diffie-Hellman model with a ground equation**: the ground layer over the group. -/
+/-- **So does a Diffie-Hellman model with a ground equation**: the layer of its equations over the group. -/
 def grdhRequirements :
     DestructorConstructions.Requirements Tamalean.Test.Frontend.GroundEquations.GrDH.registry where
   destructors := Tamalean.Test.Frontend.GroundEquations.GrDH.destructors
   ok := by decide +kernel
-  normal := Tamalean.Theories.DHGroup.Swap.destructorNormal_withGround _ _ _
+  normal := Tamalean.Theories.DHGroup.Swap.destructorNormal_addGround _ _
     (by intro f hf; cases f <;> first | rfl | exact absurd hf (by decide)) (by decide) _ _ _
     (by decide)
   origin _ := DestructorConstructions.KUOrigin.of_normalConstruction
@@ -73,7 +73,7 @@ Diffie-Hellman theory, with its signature check as a ground equation. -/
 def dhRequirements : DestructorConstructions.Requirements registry where
   destructors := destructors
   ok := by decide +kernel
-  normal := Tamalean.Theories.DHGroup.Swap.destructorNormal_withGround _ _ _
+  normal := Tamalean.Theories.DHGroup.Swap.destructorNormal_addGround _ _
     (by intro f hf; cases f <;> first | rfl | exact absurd hf (by decide)) (by decide) _ _ _
     (by decide)
   origin _ := DestructorConstructions.KUOrigin.of_normalConstruction registryNormalConstruction

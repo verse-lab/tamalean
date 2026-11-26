@@ -6,19 +6,25 @@ public import Tamalean.Engine.Theory.DestructorMatch
 public import Tamalean.Engine.Syntax.Rewrite
 
 /-!
-# The destructor layer: a certified theory plus the model's own equations
+# The equation layer: a certified theory plus the model's own equations
 
 A Tamarin model declares `builtins:` and its own `functions:`/`equations:`.  Its equational
-theory is the **union**: the builtin's equations and the model's destructor equations
-`d(c(x⃗), …) = xᵢ`.  This module combines a certified rewrite theory `R` (the builtin;
-`RTheory.ofAC ACSpec.empty` when there is none) with a list of destructor rules `D` over
-symbols foreign to `R`, into one certified rewrite theory `R.withDestructors D`.
+theory is the **union**: the builtin's equations and the model's own, which Tamarin admits in one
+class, subterm-convergent (`rRuleToCtxtStRule`, `lib/term/src/Term/SubtermRule.hs`): the
+right-hand side is a subterm of the left-hand side, `d(c(x⃗), …) = xᵢ`, or a ground term,
+`verify(sign(m, k), m, pk(k)) = true`.  This module combines a certified rewrite theory `R` (the
+builtin; `RTheory.ofAC ACSpec.empty` when there is none) with a list of such rules `D` over symbols
+foreign to `R`, into one certified rewrite theory `R.withDestructors D`.  The rules' right-hand
+sides are a variable of an argument pattern or a public ground term (a quoted constant or a
+nullary application).  Only the first kind gives the attacker a deconstruction rule (the
+`frees rhs /= []` guard of `destructionRules`, `lib/theory/src/Theory/Tools/IntruderRules.hs`);
+the attacker is built from the variable rules alone.
 
-The combined constructor `destrTop` is bottom-up like everything else: at a destructor head
-it matches the rule's constructor patterns against the (already canonical) arguments and
-projects; everywhere else it is `R.top`.  Its certificate for `R.equations ++ D.equations`
-follows **generically** from `R`'s certificate and three structural facts about `R`, bundled
-as `RTheory.Composable`:
+The combined constructor `destrTop` is bottom-up like everything else: at a rule head it matches
+the rule's constructor patterns against the (already canonical) arguments and returns the
+right-hand side's instance; everywhere else it is `R.top`.  Its certificate for
+`R.equations ++ D.equations` follows **generically** from `R`'s certificate and three structural
+facts about `R`, bundled as `RTheory.Composable`:
 
 * `topCanon` — `R.top` sends canonical arguments to a canonical result (every certified
   theory proves this on the way to `output_normal`);
@@ -26,10 +32,16 @@ as `RTheory.Composable`:
   subterm of `R.top f args` that is an atom or foreign-headed is a subterm of an argument;
 * `equations_inTheory` — `R`'s equations mention only `R`'s own symbols.
 
-The proof's spine: canonical terms of the combination are canonical for `R`
-(`canon_c_to_r`), and conversely an `R`-canonical term all of whose foreign subterms are
-combination-canonical is combination-canonical (`canon_r_to_c`).  With those, every
-obligation reduces to `R`'s.
+The proof's spine: a rule's result is a subterm of an argument, or a ground right-hand side,
+which is canonical and never the application it replaced (`match_result_cases`); canonical terms
+of the combination are canonical for `R` (`canon_c_to_r`), and conversely an `R`-canonical term
+all of whose foreign subterms are combination-canonical is combination-canonical
+(`canon_r_to_c`).  With those, every obligation reduces to `R`'s.
+
+Gates.  The argument-wise gate `destrOpaque` is `R`'s minus the rule heads **and minus the
+ground right-hand sides' heads**: `verify(sign(m,k),m,pk(k))` normalizes to `true`, which lies
+in no argument, so `true` must count as "in the theory" for the alien-head law.  The shape gate
+`destrShapeSafe` drops only the rule heads: a right-hand-side head keeps its head and arity.
 
 The proofs about these definitions are in `DestructorLayerSound.lean`.
 -/
@@ -42,7 +54,7 @@ open Normalization
 
 variable {TSig : GTermSignature}
 
-/-! ## Destructor rules -/
+/-! ## The rules -/
 
 /-- `d(args) → x` with `x` a variable of some argument: checked as a `Bool`. -/
 def GRewriteRule.rhsIsArgVar (r : GRewriteRule TSig) : Bool :=
@@ -50,11 +62,32 @@ def GRewriteRule.rhsIsArgVar (r : GRewriteRule TSig) : Bool :=
   | .metaVar x => decide (x ∈ GTermPattern.metasList r.args)
   | _ => false
 
-/-- A set of destructor rules: right-hand sides are argument variables, at most one rule per
-destructor, and no fresh name in a left-hand side. -/
+/-- The right-hand sides the layer admits: a variable of an argument pattern, or a public ground
+term (`GRewriteRule.publicGround`). -/
+def GRewriteRule.rhsAdmitted (r : GRewriteRule TSig) : Bool :=
+  r.rhsIsArgVar || GRewriteRule.publicGround r.rhs
+
+/-- The head of a pattern, if it is an application. -/
+def GRewriteRule.rhsHead? : GTermPattern TSig → Option TSig.FunSym
+  | .func c _ => some c
+  | _ => none
+
+/-- The rules of the layer: right-hand sides are argument variables or public ground terms, at
+most one rule per head, and no fresh name in a left-hand side. -/
 structure DestructorRules (TSig : GTermSignature) where
   rules : List (GRewriteRule TSig)
-  rhs_var : ∀ r ∈ rules, r.rhsIsArgVar = true
+  rhs_admitted : ∀ r ∈ rules, r.rhsAdmitted = true
+  heads_nodup : rules.Pairwise (fun a b => a.head ≠ b.head)
+  /-- no left-hand side mentions a fresh name (Tamarin's equations never do) -/
+  args_freshFree : ∀ r ∈ rules, GTermPattern.freshFreeList r.args = true
+
+/-- A model's equations whose right-hand side is a public ground term, such as
+`verify(sign(m, k), m, pk(k)) = true`: at most one per head, and no fresh name in a left-hand
+side.  They join the model's destructor equations in one layer (`DestructorRules.addGround`); the
+search's progress cases and the transfer from `baseRegistry` name them as a list of their own. -/
+structure GroundRules (TSig : GTermSignature) where
+  rules : List (GRewriteRule TSig)
+  rhs_ground : ∀ r ∈ rules, GRewriteRule.publicGround r.rhs = true
   heads_nodup : rules.Pairwise (fun a b => a.head ≠ b.head)
   /-- no left-hand side mentions a fresh name (Tamarin's equations never do) -/
   args_freshFree : ∀ r ∈ rules, GTermPattern.freshFreeList r.args = true
@@ -67,11 +100,96 @@ variable (D : DestructorRules TSig)
 def ruleFor (f : TSig.FunSym) : Option (GRewriteRule TSig) :=
   D.rules.find? (fun r => r.head = f)
 
+/-- `f` is the head of a ground rule's right-hand side. -/
+def isRhsHead (f : TSig.FunSym) : Bool :=
+  D.rules.any fun r => decide (GRewriteRule.rhsHead? r.rhs = some f)
+
 /-- The rules read as equations. -/
 def equations : Equations TSig :=
   D.rules.map fun r => ((.func r.head r.args : GTermPattern TSig), r.rhs)
 
+/-- The rules whose right-hand side is a public ground term. -/
+def groundRules : List (GRewriteRule TSig) :=
+  D.rules.filter fun r => GRewriteRule.publicGround r.rhs
+
 end DestructorRules
+
+namespace GroundRules
+
+variable (G : GroundRules TSig)
+
+/-- The rule for head `f`, if any. -/
+def ruleFor (f : TSig.FunSym) : Option (GRewriteRule TSig) :=
+  G.rules.find? (fun r => r.head = f)
+
+/-- `f` is the head of a ground rule. -/
+def hasRule (f : TSig.FunSym) : Bool := (G.ruleFor f).isSome
+
+/-- `f` is the head of some rule's (ground) right-hand side. -/
+def isRhsHead (f : TSig.FunSym) : Bool :=
+  G.rules.any fun r => decide (GRewriteRule.rhsHead? r.rhs = some f)
+
+/-- The rules read as equations. -/
+def equations : Equations TSig :=
+  G.rules.map fun r => ((.func r.head r.args : GTermPattern TSig), r.rhs)
+
+end GroundRules
+
+/-- **The model's equations, in one layer**: its destructor equations followed by its ground
+ones, whose heads differ. -/
+def DestructorRules.addGround (D : DestructorRules TSig) (G : GroundRules TSig)
+    (h : (D.rules ++ G.rules).Pairwise (fun a b => a.head ≠ b.head)) : DestructorRules TSig where
+  rules := D.rules ++ G.rules
+  rhs_admitted r hr := by
+    rcases List.mem_append.mp hr with hr | hr
+    · exact D.rhs_admitted r hr
+    · simp [GRewriteRule.rhsAdmitted, G.rhs_ground r hr]
+  heads_nodup := h
+  args_freshFree r hr := by
+    rcases List.mem_append.mp hr with hr | hr
+    · exact D.args_freshFree r hr
+    · exact G.args_freshFree r hr
+
+/-! ## The tables of the ground rules' heads -/
+
+/-- The application of `f` to the metavariables `?0`, …, `?(n-1)`. -/
+def GroundRules.bareApp (f : TSig.FunSym) (n : Nat) : GTermPattern TSig :=
+  .func f ((List.range n).map fun i => .metaVar ⟨i⟩)
+
+/-- **The variants of a ground rule's head**, two cases: the application reduces by the rule (the
+rule's argument patterns, and its right-hand side for the result), or it is a normal form (the
+application to `?0`, …, its own normal form, is the result).  The search splits only equations on
+it (`SymbolVariants.equationsOnly`). -/
+def GroundRules.ruleVariants (r : GRewriteRule TSig) : SymbolVariants TSig where
+  sym := r.head
+  arity := r.args.length
+  cases := [{ args := r.args, result := r.rhs },
+    { args := (List.range r.args.length).map fun i => .metaVar ⟨i⟩,
+      normal := [bareApp r.head r.args.length], result := bareApp r.head r.args.length }]
+  equationsOnly := true
+
+/-- The tables of variants of the ground rules' heads. -/
+def GroundRules.variants (G : GroundRules TSig) : List (SymbolVariants TSig) :=
+  G.rules.map GroundRules.ruleVariants
+
+/-- The tables of variants of the layer's ground rules' heads (`RTheory.topVariants`). -/
+def DestructorRules.groundVariants (D : DestructorRules TSig) : List (SymbolVariants TSig) :=
+  D.groundRules.map GroundRules.ruleVariants
+
+/-! ## Avoiding a set of heads -/
+
+mutual
+
+/-- No application in the pattern is headed by one of `heads`. -/
+def patAvoids (heads : TSig.FunSym → Bool) : GTermPattern TSig → Bool
+  | .metaVar _ | .fresh _ | .const _ => true
+  | .func f ps => !heads f && patAvoidsList heads ps
+
+def patAvoidsList (heads : TSig.FunSym → Bool) : List (GTermPattern TSig) → Bool
+  | [] => true
+  | p :: ps => patAvoids heads p && patAvoidsList heads ps
+
+end
 
 /-! ## Symbol discipline -/
 
@@ -96,7 +214,8 @@ end
 
 /-! ## The combined constructor -/
 
-/-- At a destructor head with a matching rule, project; otherwise `R.top`. -/
+/-- At a rule head whose argument patterns match, the right-hand side's instance; otherwise
+`R.top`. -/
 def destrTop (R : RTheory TSig) (D : DestructorRules TSig) : NormConstructor TSig :=
   fun f args =>
     match D.ruleFor f with
@@ -112,9 +231,12 @@ variable (R : RTheory TSig) (D : DestructorRules TSig)
 
 /-! ## The remaining `RTheory` obligations -/
 
-/-- The combined gates: `R`'s, minus the destructor heads. -/
-def destrOpaque (f : TSig.FunSym) : Bool := R.isOpaque f && !(D.ruleFor f).isSome
+/-- The combined argument-wise gate: `R`'s, minus the rule heads and minus the ground
+right-hand sides' heads (a ground result lies in no argument). -/
+def destrOpaque (f : TSig.FunSym) : Bool :=
+  R.isOpaque f && !(D.ruleFor f).isSome && !D.isRhsHead f
 
+/-- The combined shape gate: `R`'s, minus the rule heads. -/
 def destrShapeSafe (f : TSig.FunSym) : Bool := R.shapeSafe f && !(D.ruleFor f).isSome
 
 end Layer

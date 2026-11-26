@@ -3,13 +3,14 @@ module
 public import Tamalean.Core.Normalized.WellFormed
 public import Tamalean.Core.Theory.RootHeads
 public import Tamalean.Core.Theory.UnionNormalForm
+public import Tamalean.Engine.Theory.FreshSubterm
 import Tamalean.Core.Normalized.ConstructorLaws
 import Tamalean.Core.Normalized.Origination
 import Tamalean.Core.Theory.ACComposable
 import Tamalean.Core.Theory.FreshSubtermSound
 
 /-!
-# Reachable terms are constructible, under a structural normalizer or a ground layer
+# Reachable terms are constructible, under a structural normalizer or with ground equations
 
 Two redundancy criteria rebuild what the attacker knows.  Fresh names replaces a `coerce` of a
 term without a fresh name by the construction of the term from public names, and deconstruction
@@ -36,11 +37,12 @@ a structural normalizer (`GTheory.ConstructorStructural`), which every ground eq
 * **The construction laws** (`GTheory.ConstructionLaws`): normalizing a destructor-free,
   well-formed term gives a destructor-free, well-formed term, and one without a fresh name when
   the term has none.  A structural normalizer has them (`GTheory.ConstructionLaws.of_structural`).
-  So has a ground layer over a theory that is argument-wise at every constructor
-  (`RTheory.withGround_constructionLaws`): a ground head normalizes to itself or to its
-  right-hand side, which is a public constant or a nullary constructor.  So has a carrier over
-  multiset union, with or without a ground layer (`GTheory.ConstructionLaws.of_union`): the
-  normal form of a union is the comb of its parts' elements.
+  So has the layer of a model's equations, ground ones among them, over a theory that is
+  argument-wise at every constructor (`RTheory.withDestructors_constructionLaws`): a ground head
+  normalizes to itself or to its right-hand side, which is a public constant or a nullary
+  constructor.  So has a carrier over multiset union, with or without ground equations
+  (`GTheory.ConstructionLaws.of_union`): the normal form of a union is the comb of its parts'
+  elements.
 * **Reachable terms are constructible** (`reachable_constructible`): every term of every
   reachable state is destructor-free and well-formed.  It holds for a carrier with the
   construction laws and a constructor-only registry whose rules have every metavariable of a
@@ -508,23 +510,24 @@ theorem ConstructionLaws.of_structural (T : GTheory Sig) (h : T.constructorStruc
 
 end GTheory
 
-/-! ## The construction laws of a ground layer -/
+/-! ## The construction laws of the layer of a model's equations -/
 
-namespace GroundRules
+namespace DestructorRules
 
-/-- **Every right-hand side is a public constant, or a nullary constructor declared nullary**
-(Tamarin's `true`): decidable. -/
-def rhsConstructorB (G : GroundRules Sig.toGTermSignature) : Bool :=
-  G.rules.all fun r => match r.rhs with
+/-- **Every right-hand side at a constructor's head is a public constant, or a nullary
+constructor declared nullary** (Tamarin's `true`); a variable right-hand side is at a
+destructor's head.  Decidable. -/
+def rhsConstructorB (D : DestructorRules Sig.toGTermSignature) : Bool :=
+  D.rules.all fun r => match r.rhs with
     | .const _ => true
     | .func c [] => !Sig.isDestructor c && decide (Sig.funArity c = 0)
-    | _ => false
+    | _ => Sig.isDestructor r.head
 
-theorem rhsConstructorB_spec {G : GroundRules Sig.toGTermSignature} (h : G.rhsConstructorB = true)
-    {r : GRewriteRule Sig.toGTermSignature} (hr : r ∈ G.rules) :
-    (r.rhs.eval (fun _ => .const "")).constructorOnly = true ∧
-      (r.rhs.eval (fun _ => .const "")).wellFormed = true ∧
-      (r.rhs.eval (fun _ => .const "")).freshFree = true := by
+theorem rhsConstructorB_spec {D : DestructorRules Sig.toGTermSignature}
+    (h : D.rhsConstructorB = true) {r : GRewriteRule Sig.toGTermSignature} (hr : r ∈ D.rules)
+    (hf : Sig.isDestructor r.head = false) (τ : Sig.TermValuation) :
+    (r.rhs.eval τ).constructorOnly = true ∧ (r.rhs.eval τ).wellFormed = true ∧
+      (r.rhs.eval τ).freshFree = true := by
   have hrr := List.all_eq_true.mp h r hr
   split at hrr
   · rename_i c hc
@@ -536,55 +539,63 @@ theorem rhsConstructorB_spec {G : GroundRules Sig.toGTermSignature} (h : G.rhsCo
     refine ⟨?_, ?_, rfl⟩
     · simp [GTermPattern.eval_func, hrr.1]
     · simp [GTermPattern.eval_func, GTerm.wellFormed_func, hrr.2]
-  · cases hrr
+  · rw [hf] at hrr; cases hrr
 
-end GroundRules
+end DestructorRules
 
-section Ground
+section Layer
 
-variable (B : RTheory Sig.toGTermSignature) (G : GroundRules Sig.toGTermSignature)
-  (hB : B.AlienSubterm) (hG : G.DisjointFrom B)
+variable (R : RTheory Sig.toGTermSignature) (D : DestructorRules Sig.toGTermSignature)
+  (hc : R.Composable) (hd : D.DisjointFrom R)
 
-/-- **At a symbol the base keeps, the ground layer keeps it too or gives a ground right-hand
-side**: on canonical arguments, `B.top` is the identity at a `B`-opaque head. -/
-theorem groundTop_opaque_cases {f : Sig.FunSym} (hf : B.isOpaque f = true) {cs : List Sig.GTerm}
-    (hcs : ∀ c ∈ cs, Canon B.top c) :
-    groundTop B G f cs = .func f cs ∨
-      ∃ r ∈ G.rules, groundTop B G f cs = r.rhs.eval (fun _ => .const "") := by
-  cases hr : G.ruleFor f with
+/-- **At a symbol `R` keeps, the layer keeps it too or gives the right-hand side of a rule at
+that head**: on canonical arguments, `R.top` is the identity at an `R`-opaque head. -/
+theorem destrTop_opaque_cases {f : Sig.FunSym} (hf : R.isOpaque f = true) {cs : List Sig.GTerm}
+    (hcs : ∀ c ∈ cs, Canon R.top c) :
+    destrTop R D f cs = .func f cs ∨
+      ∃ r ∈ D.rules, r.head = f ∧ ∃ τ, destrTop R D f cs = r.rhs.eval τ := by
+  cases hr : D.ruleFor f with
   | none =>
       left
-      rw [groundTop_of_none B G hr]
-      exact B.top_eq_of_opaque hf hcs
+      rw [destrTop_of_none R D hr]
+      exact top_opaque_id R hf hcs
   | some r =>
       cases hm : dmatchList r.args cs [] with
       | none =>
           left
-          rw [groundTop_of_nomatch B G hr hm]
-          exact B.top_eq_of_opaque hf hcs
+          rw [destrTop_of_nomatch R D hr hm]
+          exact top_opaque_id R hf hcs
       | some σ =>
           right
-          exact ⟨r, (G.ruleFor_some hr).1, groundTop_of_match B G hr hm⟩
+          obtain ⟨hrm, hh⟩ := D.ruleFor_some hr
+          exact ⟨r, hrm, hh, _, destrTop_of_match R D hr hm⟩
 
-include hB hG in
-/-- **A ground layer over a theory that is argument-wise at every constructor has the
-construction laws**, when its right-hand sides are public constants or nullary constructors: a
-constructor application normalizes to the application of its normalized arguments, or to a ground
-right-hand side. -/
-theorem RTheory.withGround_constructionLaws
-    (hop : ∀ f : Sig.FunSym, Sig.isDestructor f = false → B.isOpaque f = true)
-    (hrhs : G.rhsConstructorB = true) :
-    (GTheory.ofRTheory (RTheory.withGround B G hB hG)).ConstructionLaws := by
+include hc hd in
+/-- Every argument list the layer's `norm` hands to a node is canonical for `R`. -/
+theorem canon_r_of_norm (args : List Sig.GTerm) :
+    ∀ c ∈ args.map (norm (destrTop R D)), Canon R.top c := by
+  intro c hc'
+  obtain ⟨a, _, rfl⟩ := List.mem_map.mp hc'
+  exact canon_c_to_r R D hd (canon_norm (destrTop_topCanon R D hc hd) a)
+
+/-- **The layer over a theory that is argument-wise at every constructor has the construction
+laws**, when its right-hand sides at constructors' heads are public constants or nullary
+constructors (`DestructorRules.rhsConstructorB`): a constructor application normalizes to the
+application of its normalized arguments, or to a ground right-hand side. -/
+theorem RTheory.withDestructors_constructionLaws
+    (hop : ∀ f : Sig.FunSym, Sig.isDestructor f = false → R.isOpaque f = true)
+    (hrhs : D.rhsConstructorB = true) :
+    (GTheory.ofRTheory (RTheory.withDestructors R D hc hd)).ConstructionLaws := by
   -- the normal form of a constructor application, from its arguments' normal forms
   have shape : ∀ (f : Sig.FunSym) (args : List Sig.GTerm), Sig.isDestructor f = false →
-      norm (groundTop B G) (.func f args) = .func f (args.map (norm (groundTop B G))) ∨
-        ∃ r ∈ G.rules, norm (groundTop B G) (.func f args) = r.rhs.eval (fun _ => .const "") := by
+      norm (destrTop R D) (.func f args) = .func f (args.map (norm (destrTop R D))) ∨
+        ∃ r ∈ D.rules, r.head = f ∧ ∃ τ, norm (destrTop R D) (.func f args) = r.rhs.eval τ := by
     intro f args hf
     rw [norm_func]
-    exact groundTop_opaque_cases B G (hop f hf) (canon_b_of_norm B G hB hG args)
+    exact destrTop_opaque_cases R D (hop f hf) (canon_r_of_norm R D hc hd args)
   refine ⟨fun t => ?_, fun t => ?_⟩
   · change t.constructorOnly = true → t.wellFormed = true →
-      (norm (groundTop B G) t).constructorOnly = true ∧ (norm (groundTop B G) t).wellFormed = true
+      (norm (destrTop R D) t).constructorOnly = true ∧ (norm (destrTop R D) t).wellFormed = true
     induction t using GTerm.inductionOn with
     | fresh _ | const _ => intro hco hwf; exact ⟨hco, hwf⟩
     | func f args ih =>
@@ -592,17 +603,17 @@ theorem RTheory.withGround_constructionLaws
         rw [GTerm.constructorOnly_func, Bool.and_eq_true, List.all_eq_true] at hco
         rw [GTerm.wellFormed_func, Bool.and_eq_true, List.all_eq_true, beq_iff_eq] at hwf
         have hf : Sig.isDestructor f = false := by simpa using hco.1
-        rcases shape f args hf with h | ⟨r, hr, h⟩
+        rcases shape f args hf with h | ⟨r, hr, rfl, τ, h⟩
         · rw [h, GTerm.constructorOnly_func, GTerm.wellFormed_func, List.length_map, hwf.1]
           simp only [hf, Bool.not_false, Bool.true_and, beq_self_eq_true, List.all_eq_true,
             List.mem_map, forall_exists_index, and_imp, forall_apply_eq_imp_iff₂]
           exact ⟨fun a ha => (ih a ha (hco.2 a ha) (hwf.2 a ha)).1,
             fun a ha => (ih a ha (hco.2 a ha) (hwf.2 a ha)).2⟩
         · rw [h]
-          obtain ⟨h1, h2, -⟩ := GroundRules.rhsConstructorB_spec hrhs hr
+          obtain ⟨h1, h2, -⟩ := DestructorRules.rhsConstructorB_spec hrhs hr hf τ
           exact ⟨h1, h2⟩
   · change t.constructorOnly = true → t.freshFree = true →
-      (norm (groundTop B G) t).freshFree = true
+      (norm (destrTop R D) t).freshFree = true
     induction t using GTerm.inductionOn with
     | fresh _ | const _ => intro _ hff; exact hff
     | func f args ih =>
@@ -610,15 +621,15 @@ theorem RTheory.withGround_constructionLaws
         rw [GTerm.constructorOnly_func, Bool.and_eq_true, List.all_eq_true] at hco
         rw [GTerm.freshFree_func, List.all_eq_true] at hff
         have hf : Sig.isDestructor f = false := by simpa using hco.1
-        rcases shape f args hf with h | ⟨r, hr, h⟩
+        rcases shape f args hf with h | ⟨r, hr, rfl, τ, h⟩
         · rw [h, GTerm.freshFree_func, List.all_eq_true]
           intro b hb
           obtain ⟨a, ha, rfl⟩ := List.mem_map.mp hb
           exact ih a ha (hco.2 a ha) (hff a ha)
         · rw [h]
-          exact (GroundRules.rhsConstructorB_spec hrhs hr).2.2
+          exact (DestructorRules.rhsConstructorB_spec hrhs hr hf τ).2.2
 
-end Ground
+end Layer
 
 /-! ## Reachable terms are constructible -/
 
@@ -766,30 +777,31 @@ theorem GTheory.ConstructionLaws.of_union_argwise {T : GTheory Sig} {u : Sig.Fun
     congr 1
     exact (List.map_congr_left hargs).trans (List.map_id _))
 
-/-- **A ground layer over a carrier argument-wise at every constructor but its union has the
-construction laws**, when its right-hand sides are public constants or nullary constructors: the
-carrier of a model over multiset union with ground equations.  At a constructor other than the
-union the layer gives the application itself or a ground right-hand side
-(`groundTop_opaque_cases`). -/
-theorem RTheory.withGround_constructionLaws_union (B : RTheory Sig.toGTermSignature)
-    (G : GroundRules Sig.toGTermSignature) (hB : B.AlienSubterm) (hG : G.DisjointFrom B)
-    {u : Sig.FunSym} (hg : (GTheory.ofRTheory (RTheory.withGround B G hB hG)).UnionGate u)
-    (hop : ∀ f : Sig.FunSym, Sig.isDestructor f = false → f ≠ u → B.isOpaque f = true)
-    (hrhs : G.rhsConstructorB = true) :
-    (GTheory.ofRTheory (RTheory.withGround B G hB hG)).ConstructionLaws := by
-  refine .of_union hg (withGround_theory_normFreshSubterm B G hB hG) fun f hf hfu args hargs => ?_
-  change norm (groundTop B G) (.func f args) = .func f args ∨
-    (norm (groundTop B G) (.func f args)).Constructible
-  have hargs' : args.map (norm (groundTop B G)) = args :=
+/-- **The layer over a carrier argument-wise at every constructor but its union has the
+construction laws**, when its right-hand sides at constructors' heads are public constants or
+nullary constructors: the carrier of a model over multiset union with ground equations.  At a
+constructor other than the union the layer gives the application itself or a ground right-hand
+side (`destrTop_opaque_cases`). -/
+theorem RTheory.withDestructors_constructionLaws_union (R : RTheory Sig.toGTermSignature)
+    (D : DestructorRules Sig.toGTermSignature) (hc : R.Composable) (hd : D.DisjointFrom R)
+    {u : Sig.FunSym} (hg : (GTheory.ofRTheory (RTheory.withDestructors R D hc hd)).UnionGate u)
+    (hop : ∀ f : Sig.FunSym, Sig.isDestructor f = false → f ≠ u → R.isOpaque f = true)
+    (hrhs : D.rhsConstructorB = true) :
+    (GTheory.ofRTheory (RTheory.withDestructors R D hc hd)).ConstructionLaws := by
+  refine .of_union hg (withDestructors_theory_normFreshSubterm R D hc hd)
+    fun f hf hfu args hargs => ?_
+  change norm (destrTop R D) (.func f args) = .func f args ∨
+    (norm (destrTop R D) (.func f args)).Constructible
+  have hargs' : args.map (norm (destrTop R D)) = args :=
     (List.map_congr_left hargs).trans (List.map_id _)
-  have hcanon : ∀ c ∈ args, Canon B.top c := by
-    have := canon_b_of_norm B G hB hG args
+  have hcanon : ∀ c ∈ args, Canon R.top c := by
+    have := canon_r_of_norm R D hc hd args
     rwa [hargs'] at this
   rw [norm_func, hargs']
-  rcases groundTop_opaque_cases B G (hop f hf hfu) hcanon with h | ⟨r, hr, h⟩
+  rcases destrTop_opaque_cases R D (hop f hf hfu) hcanon with h | ⟨r, hr, rfl, τ, h⟩
   · exact .inl h
   · rw [h]
-    obtain ⟨h1, h2, -⟩ := GroundRules.rhsConstructorB_spec hrhs hr
+    obtain ⟨h1, h2, -⟩ := DestructorRules.rhsConstructorB_spec hrhs hr hf τ
     exact .inr ⟨h1, h2⟩
 
 /-- **A destructor-free, well-formed pattern covered by subterms with constructible normal forms

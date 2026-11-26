@@ -43,7 +43,7 @@ private def sdecRule : GRewriteRule sig :=
 
 private def D : DestructorRules sig where
   rules := [sdecRule]
-  rhs_var := by decide
+  rhs_admitted := by decide
   heads_nodup := by decide
   args_freshFree := by decide
 
@@ -57,7 +57,7 @@ example : destrFree D (.func .pair [.func .sdec [.fresh 0, .const "k"], .const "
 
 -- the rules really are disjoint from the free base, by `decide`
 private theorem D_disjoint : D.DisjointFrom (freeBase sig) :=
-  freeBase_disjointFrom D (by decide)
+  freeBase_disjointFrom D (by decide) (by decide)
 
 -- so the combined theory exists, and its normalizer is the identity on the term above
 example :

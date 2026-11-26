@@ -22,7 +22,7 @@ nowhere else, has one solution: the sum of the others.  `Test/Checker/SolveFor.l
 under Diffie–Hellman.  On `Pads` below, a model over Tamarin's xor theory:
 
 1. **the carrier's record**: the group of xor, through the destructor layer of implicit pairing,
-   and through the ground layer of a model with `signing`; a carrier over multiset union, which
+   and through the layer with the ground equation of a model with `signing`; a carrier over multiset union, which
    has neither inverses nor a unit, records no group;
 2. **the reduction**, by the kernel: a summand, with either orientation of the equation (a sum
    is its own inverse, so the sign of Diffie–Hellman's coefficient is gone), `zero`, a
@@ -100,7 +100,7 @@ destructor layer of implicit pairing. -/
 example : registry.theory.groups.map (fun G => (G.op, G.inv, G.unit)) =
     [(.xor, none, .zero)] := by decide +kernel
 
-/-- …and through the ground layer of a model with a ground equation. -/
+/-- …and through the layer of a model with a ground equation. -/
 example : Signed.registry.theory.groups.map (fun G => (G.op, G.inv, G.unit)) =
     [(.xor, none, .zero)] := by decide +kernel
 

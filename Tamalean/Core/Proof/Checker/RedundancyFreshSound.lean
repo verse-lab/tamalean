@@ -179,8 +179,8 @@ end Construction
 
 /-- **A registry's evidence that it passes the package's requirements**: the check of its rules
 (`okB`), decided by the kernel, the construction laws of its carrier (`GTheory.ConstructionLaws`),
-which a structural normalizer has (`GTheory.ConstructionLaws.of_structural`), and so have a ground
-layer over one (`RTheory.withGround_constructionLaws`) and a carrier over multiset union
+which a structural normalizer has (`GTheory.ConstructionLaws.of_structural`), and so have one with
+ground equations (`RTheory.withDestructors_constructionLaws`) and a carrier over multiset union
 (`GTheory.ConstructionLaws.of_union`), and, for a carrier with a union that the check reads
 element by element (`union`), the union's law (`GTheory.UnionGate`).  A structure in `Type`
 holding the proofs, which the criteria of a model over multiset union take

@@ -1,15 +1,16 @@
 module
 
 public import Tamalean.Engine.Normalized.GroundConservative
-public import Tamalean.Core.Theory.GroundLayerSound
+public import Tamalean.Core.Theory.DestructorLayerSound
 public import Tamalean.Core.Normalized.ModuloTheorySound
 import Tamalean.Core.Normalized.QuotientTransfer
+import Tamalean.Core.ModuloE.EquationsSound
 
 /-!
-# Conservativity of the ground layer: the proofs
+# Conservativity of the ground equations: the proofs
 
 The witness check, ground extensions (`GroundExtension`) and the simulation of a trace of the base
-registry by one of the registry with the ground layer.  The code they are about is in
+registry by one of the registry with the ground equations.  The code they are about is in
 `GroundConservative.lean`.
 -/
 
@@ -84,20 +85,170 @@ theorem rhsConstructible_mem {rules : List (GLawfulProtocolRule Sig)}
 
 end GroundRules
 
+/-! ## The layer with the ground rules, against the layer without them -/
+
+section SubLayer
+
+variable (R : RTheory Sig.toGTermSignature) (D : DestructorRules Sig.toGTermSignature)
+  (G : GroundRules Sig.toGTermSignature) (h : (D.rules ++ G.rules).Pairwise (fun a b => a.head ≠ b.head))
+
+include h in
+/-- A ground rule's head heads no rule of `D`. -/
+theorem ruleFor_none_of_ground {f : Sig.FunSym} {r : GRewriteRule Sig.toGTermSignature}
+    (hr : G.ruleFor f = some r) : D.ruleFor f = none := by
+  cases hd : D.ruleFor f with
+  | none => rfl
+  | some r' =>
+      exfalso
+      obtain ⟨hr'm, rfl⟩ := D.ruleFor_some hd
+      obtain ⟨hrm, hrh⟩ := G.ruleFor_some hr
+      exact List.pairwise_append.mp h |>.2.2 r' hr'm r hrm hrh.symm
+
+/-- Away from the ground rules' heads, the layer with them is the layer without them. -/
+theorem addGround_top_of_none {f : Sig.FunSym} (hf : G.ruleFor f = none)
+    (args : List Sig.GTerm) : destrTop R (D.addGround G h) f args = destrTop R D f args := by
+  simp only [destrTop, DestructorRules.addGround_ruleFor, hf, Option.or_none]
+
+/-- At a ground rule's head whose rule does not match, the layer with the ground rules is the
+layer without them. -/
+theorem addGround_top_of_nomatch {f : Sig.FunSym} {r : GRewriteRule Sig.toGTermSignature}
+    (hf : G.ruleFor f = some r) {args : List Sig.GTerm} (hm : dmatchList r.args args [] = none) :
+    destrTop R (D.addGround G h) f args = destrTop R D f args := by
+  have hD := ruleFor_none_of_ground D G h hf
+  simp [destrTop, DestructorRules.addGround_ruleFor, hf, hD, hm]
+
+/-- At a ground rule's head whose rule matches, the layer with the ground rules gives its
+right-hand side. -/
+theorem addGround_top_of_match {f : Sig.FunSym} {r : GRewriteRule Sig.toGTermSignature}
+    (hf : G.ruleFor f = some r) {args : List Sig.GTerm} {σ : DBind Sig.toGTermSignature}
+    (hm : dmatchList r.args args [] = some σ) :
+    destrTop R (D.addGround G h) f args = r.rhs.eval (DBind.toVal σ) := by
+  have hD := ruleFor_none_of_ground D G h hf
+  simp [destrTop, DestructorRules.addGround_ruleFor, hf, hD, hm]
+
+theorem mem_addGround_of_ground {r : GRewriteRule Sig.toGTermSignature} (hr : r ∈ G.rules) :
+    r ∈ (D.addGround G h).rules :=
+  List.mem_append_right _ hr
+
+variable (hc : R.Composable) (hdB : D.DisjointFrom R) (hdV : (D.addGround G h).DisjointFrom R)
+
+include hdV in
+/-- **Canonical for the layer with the ground rules ⇒ canonical for the layer without them.** -/
+theorem canon_v_to_b : ∀ {t : Sig.GTerm}, Canon (destrTop R (D.addGround G h)) t →
+    Canon (destrTop R D) t
+  | .fresh _, _ => trivial
+  | .const _, _ => trivial
+  | .func g bs, hcan => by
+      obtain ⟨hbs, hfix⟩ := canon_func.mp hcan
+      have hbs' : ∀ b ∈ bs, Canon (destrTop R D) b := fun b hb => canon_v_to_b (hbs b hb)
+      refine canon_func.mpr ⟨hbs', ?_⟩
+      cases hg : G.ruleFor g with
+      | none => rw [addGround_top_of_none R D G h hg] at hfix; exact hfix
+      | some r =>
+          cases hm : dmatchList r.args bs [] with
+          | none => rw [addGround_top_of_nomatch R D G h hg hm] at hfix; exact hfix
+          | some σ =>
+              obtain ⟨hr, rfl⟩ := G.ruleFor_some hg
+              rw [addGround_top_of_match R D G h hg hm] at hfix
+              exact absurd hfix (match_result_ne R _ hdV (mem_addGround_of_ground D G h hr) hm)
+
+/-- **Canonical without the ground rules, with canonical ground-rule-headed subterms ⇒
+canonical with them.** -/
+theorem canon_b_to_v : ∀ {u : Sig.GTerm}, Canon (destrTop R D) u →
+    (∀ v, v.IsSubterm u → (∀ g bs, v = .func g bs → G.hasRule g = true) →
+      Canon (destrTop R (D.addGround G h)) v) →
+    Canon (destrTop R (D.addGround G h)) u
+  | .fresh _, _, _ => trivial
+  | .const _, _, _ => trivial
+  | .func g bs, hcan, hred => by
+      cases hg : G.ruleFor g with
+      | some r =>
+          exact hred _ (.refl _) fun _ _ heq => by
+            cases heq; exact G.hasRule_iff.mpr ⟨r, hg⟩
+      | none =>
+          obtain ⟨hbs, hfix⟩ := canon_func.mp hcan
+          refine canon_func.mpr ⟨?_, ?_⟩
+          · intro b hb
+            exact canon_b_to_v (hbs b hb) fun v hv hh =>
+              hred v (hv.trans (.func hb (.refl _))) hh
+          · rw [addGround_top_of_none R D G h hg]
+            exact hfix
+
+include hdV in
+/-- **On a pattern avoiding the ground rules' heads**, evaluated at values canonical with them,
+the layer with the ground rules normalizes exactly as the layer without them. -/
+theorem norm_v_eq_norm_b {τ : Sig.TermValuation}
+    (hτ : ∀ x, Canon (destrTop R (D.addGround G h)) (τ x)) :
+    ∀ {p : Sig.GTermPattern}, patAvoids G.hasRule p = true →
+      norm (destrTop R (D.addGround G h)) (p.eval τ) = norm (destrTop R D) (p.eval τ)
+  | .metaVar x, _ => by
+      simp only [GTermPattern.eval_metaVar]
+      rw [canon_norm_eq (hτ x), canon_norm_eq (canon_v_to_b R D G h hdV (hτ x))]
+  | .fresh _, _ | .const _, _ => rfl
+  | .func f ps, hp => by
+      simp only [patAvoids, Bool.and_eq_true, Bool.not_eq_eq_eq_not, Bool.not_true] at hp
+      obtain ⟨hf, hps⟩ := hp
+      simp only [GTermPattern.eval_func, norm_func, List.map_map, Function.comp_def]
+      rw [addGround_top_of_none R D G h (G.hasRule_eq_false.mp hf)]
+      congr 1
+      exact List.map_congr_left fun p hp =>
+        norm_v_eq_norm_b hτ (patAvoidsList_iff.mp hps p hp)
+
+include hc hdB hdV in
+/-- Normalizing without the ground rules first changes nothing: the layer with them is faithful
+to more equations. -/
+theorem norm_v_norm_b (t : Sig.GTerm) :
+    norm (destrTop R (D.addGround G h)) (norm (destrTop R D) t) =
+      norm (destrTop R (D.addGround G h)) t := by
+  have hB : EquationalEq (R.equations ++ (D.addGround G h).equations) t (norm (destrTop R D) t) :=
+    (eq_norm (destrTop_cert R D hc hdB).toSoundNormalizer t).mono (by
+      rw [DestructorRules.addGround_equations]
+      intro e he
+      rcases List.mem_append.mp he with he | he
+      · exact List.mem_append_left _ he
+      · exact List.mem_append_right _ (List.mem_append_left _ he))
+  exact (norm_eq_of_eq (destrTop_cert R _ hc hdV) hB).symm
+
+include hc hdV in
+/-- The layer without the ground rules does nothing to a normal form of the layer with them. -/
+theorem norm_b_norm_v (t : Sig.GTerm) :
+    norm (destrTop R D) (norm (destrTop R (D.addGround G h)) t) =
+      norm (destrTop R (D.addGround G h)) t :=
+  canon_norm_eq (canon_v_to_b R D G h hdV (canon_norm (destrTop_topCanon R _ hc hdV) t))
+
+include hc hdV in
+/-- **Conservativity at a pattern.**  On a pattern avoiding the ground rules' heads, the normal
+form without them at the valuation normalized with them *is* the normal form with them. -/
+theorem norm_b_eval_norm_v {p : Sig.GTermPattern} (hp : patAvoids G.hasRule p = true)
+    (tv : Sig.TermValuation) :
+    norm (destrTop R D) (p.eval fun x => norm (destrTop R (D.addGround G h)) (tv x)) =
+      norm (destrTop R (D.addGround G h)) (p.eval tv) := by
+  rw [norm_eval_normTerm_valuation (destrTop_idem R _ hc hdV) tv p]
+  exact (norm_v_eq_norm_b R D G h hdV
+    (fun x => canon_norm (destrTop_topCanon R _ hc hdV) (tv x)) hp).symm
+
+end SubLayer
+
 /-! ## The setup -/
 
-/-- **A ground extension.**  `regV` has the rules of `regB`.  Its carrier is `regB`'s base
-theory `base` together with the ground equations `ground`.  Every rule is admissible, and the
-construction rule of every ground right-hand side is registered.  The last two fields are
-decidable checks on the rule list. -/
+/-- **A ground extension.**  `regV` has the rules of `regB`.  `regB`'s carrier is the layer of
+`base` with the model's destructor equations `destructors`; `regV`'s is the same layer with the
+ground equations `ground` too.  Every rule is admissible, and the construction rule of every
+ground right-hand side is registered.  The last two fields are decidable checks on the rule
+list. -/
 structure GroundExtension (regB regV : GRuleRegistry Sig) where
   base : RTheory Sig.toGTermSignature
+  destructors : DestructorRules Sig.toGTermSignature
   ground : GroundRules Sig.toGTermSignature
-  alien : base.AlienSubterm
-  disjoint : ground.DisjointFrom base
+  composable : base.Composable
+  nodup : (destructors.rules ++ ground.rules).Pairwise (fun a b => a.head ≠ b.head)
+  disjointB : destructors.DisjointFrom base
+  disjointV : (destructors.addGround ground nodup).DisjointFrom base
   rules_eq : regV.rules = regB.rules
-  normB : regB.theory.normTerm = base.rNorm
-  normV : regV.theory.normTerm = (RTheory.withGround base ground alien disjoint).rNorm
+  normB : regB.theory.normTerm =
+    (RTheory.withDestructors base destructors composable disjointB).rNorm
+  normV : regV.theory.normTerm =
+    (RTheory.withDestructors base (destructors.addGround ground nodup) composable disjointV).rNorm
   admissible : regB.rules.all ground.ruleAdmissible = true
   rhs_constructible : ground.rhsConstructible regB.rules = true
 
@@ -105,21 +256,28 @@ namespace GroundExtension
 
 variable {regB regV : GRuleRegistry Sig} (X : GroundExtension regB regV)
 
+/-- The layer without the ground rules. -/
+abbrev bTop : NormConstructor Sig.toGTermSignature := destrTop X.base X.destructors
+
+/-- The layer with them. -/
+abbrev vTop : NormConstructor Sig.toGTermSignature :=
+  destrTop X.base (X.destructors.addGround X.ground X.nodup)
+
 /-- The faithful normalizer. -/
-abbrev nV : Sig.GTerm → Sig.GTerm := norm (groundTop X.base X.ground)
+abbrev nV : Sig.GTerm → Sig.GTerm := norm X.vTop
 
 theorem normV_eq : regV.theory.normTerm = X.nV := X.normV
 
-theorem normB_eq : regB.theory.normTerm = norm X.base.top := X.normB
+theorem normB_eq : regB.theory.normTerm = norm X.bTop := X.normB
 
-theorem nV_nB (t : Sig.GTerm) : X.nV (norm X.base.top t) = X.nV t :=
-  norm_g_norm_b X.base X.ground X.alien X.disjoint t
+theorem nV_nB (t : Sig.GTerm) : X.nV (norm X.bTop t) = X.nV t :=
+  norm_v_norm_b X.base X.destructors X.ground X.nodup X.composable X.disjointB X.disjointV t
 
-theorem nB_nV (t : Sig.GTerm) : norm X.base.top (X.nV t) = X.nV t :=
-  norm_b_norm_g X.base X.ground X.alien X.disjoint t
+theorem nB_nV (t : Sig.GTerm) : norm X.bTop (X.nV t) = X.nV t :=
+  norm_b_norm_v X.base X.destructors X.ground X.nodup X.composable X.disjointV t
 
 theorem nV_idem (t : Sig.GTerm) : X.nV (X.nV t) = X.nV t :=
-  groundTop_idem X.base X.ground X.alien X.disjoint t
+  destrTop_idem X.base _ X.composable X.disjointV t
 
 /-- The pattern-level key lemma, in the registries' own normalizers. -/
 theorem key {p : Sig.GTermPattern} (hp : patAvoids X.ground.hasRule p = true)
@@ -127,7 +285,7 @@ theorem key {p : Sig.GTermPattern} (hp : patAvoids X.ground.hasRule p = true)
     regB.theory.normTerm (p.eval fun x => regV.theory.normTerm (σ x)) =
       regV.theory.normTerm (p.eval σ) := by
   rw [X.normB_eq, X.normV_eq]
-  exact norm_b_eval_norm_g X.base X.ground X.alien X.disjoint hp σ
+  exact norm_b_eval_norm_v X.base X.destructors X.ground X.nodup X.composable X.disjointV hp σ
 
 theorem key_list {ps : List Sig.GTermPattern} (hps : patAvoidsList X.ground.hasRule ps = true)
     (σ : Sig.TermValuation) :
@@ -140,9 +298,11 @@ theorem nV_fix {t : Sig.GTerm} (ht : regB.theory.normTerm t = t)
     (hav : t.avoidsHeads X.ground.hasRule = true) : regV.theory.normTerm t = t := by
   rw [X.normB_eq] at ht
   rw [X.normV_eq]
-  have hB : Canon X.base.top t := (isNormalized_iff_canon X.alien.topCanon t).mp ht
-  have hV : Canon (groundTop X.base X.ground) t :=
-    canon_b_to_g X.base X.ground hB fun v hv hh => by
+  have hB : Canon X.bTop t :=
+    (isNormalized_iff_canon (destrTop_topCanon X.base X.destructors X.composable X.disjointB)
+      t).mp ht
+  have hV : Canon X.vTop t :=
+    canon_b_to_v X.base X.destructors X.ground X.nodup hB fun v hv hh => by
       cases v with
       | fresh _ => trivial
       | const _ => trivial
@@ -250,12 +410,12 @@ theorem transition_kuApply {s s' : GState Sig} {ra : GStep Sig}
     set σ := ra.valuation with hσ
     -- the construction's arguments, normalized
     set cs : List Sig.GTerm := (List.range n).map fun i => X.nV (σ ⟨i⟩) with hcs
-    have hcsV : ∀ c ∈ cs, Canon (groundTop X.base X.ground) c := by
+    have hcsV : ∀ c ∈ cs, Canon X.vTop c := by
       intro c hc
       obtain ⟨i, -, rfl⟩ := List.mem_map.mp hc
-      exact canon_norm (groundTop_topCanon X.base X.ground X.alien X.disjoint) _
-    have hcsB : ∀ c ∈ cs, Canon X.base.top c := fun c hc =>
-      canon_g_to_b X.base X.ground X.disjoint (hcsV c hc)
+      exact canon_norm (destrTop_topCanon X.base _ X.composable X.disjointV) _
+    have hcsB : ∀ c ∈ cs, Canon X.bTop c := fun c hc =>
+      canon_v_to_b X.base X.destructors X.ground X.nodup X.disjointV (hcsV c hc)
     -- the step, computed
     have hprem : ra.premise =
         ↑((List.range n).map fun i => (GFact.KU (X.nV (σ ⟨i⟩)) : GFact Sig)) := by
@@ -266,18 +426,18 @@ theorem transition_kuApply {s s' : GState Sig} {ra : GStep Sig}
         GFactPattern.eval, GTermPattern.eval, GFact.mapTerms, X.normV_eq, ← hσ]
     have hterm : regV.theory.normTerm
         (.func f (((List.range n).map fun i => (GTermPattern.metaVar ⟨i⟩ : Sig.GTermPattern)).map
-          (·.eval σ))) = groundTop X.base X.ground f cs := by
+          (·.eval σ))) = X.vTop f cs := by
       rw [X.normV_eq]
-      show norm (groundTop X.base X.ground) _ = _
+      show norm X.vTop _ = _
       rw [norm_func, List.map_map, List.map_map]
       rfl
-    have hlabel : ra.label = ↑[(GAction.KU (groundTop X.base X.ground f cs) : GAction Sig)] := by
+    have hlabel : ra.label = ↑[(GAction.KU (X.vTop f cs) : GAction Sig)] := by
       simp only [GStep.label, hrule, htheory, AttackerRules.kuApplyRule, List.map_cons,
         List.map_nil, GActionPattern.evalT, regV.theory.normAction_eq, GActionPattern.eval,
         GAction.mapTerms, GTermPattern.eval_func, ← hσ, ← hn]
       rw [hterm]
     have hconcl : ra.conclusion =
-        ↑[(GFact.KU (groundTop X.base X.ground f cs) : GFact Sig)] := by
+        ↑[(GFact.KU (X.vTop f cs) : GFact Sig)] := by
       simp only [GStep.conclusion, hrule, htheory, AttackerRules.kuApplyRule, List.map_cons,
         List.map_nil, GFactPattern.evalT, regV.theory.normFact_eq, GFactPattern.eval,
         GFact.mapTerms, GTermPattern.eval_func, ← hσ, ← hn]
@@ -296,9 +456,11 @@ theorem transition_kuApply {s s' : GState Sig} {ra : GStep Sig}
           { lawfulRule := ra.lawfulRule
             valuation := fun x => X.nV (σ x)
             theory := regB.theory }
-        have hB : groundTop X.base X.ground f cs = X.base.top f cs :=
-          groundTop_of_nomatch X.base X.ground (X.ground.ruleFor_of_mem hr) hm
-        have hmapB : cs.map (norm X.base.top) = cs := map_norm_of_canon X.base hcsB
+        have hB : X.vTop f cs = X.bTop f cs :=
+          addGround_top_of_nomatch X.base X.destructors X.ground X.nodup
+            (X.ground.ruleFor_of_mem hr) hm
+        have hmapB : cs.map (norm X.bTop) = cs :=
+          (List.map_congr_left fun c hc => canon_norm_eq (hcsB c hc)).trans (List.map_id _)
         have hP : rb.premise = ra.premise := by
           rw [hprem]
           simp only [rb, GStep.premise, hrule, AttackerRules.kuApplyRule, List.map_map]
@@ -309,7 +471,7 @@ theorem transition_kuApply {s s' : GState Sig} {ra : GStep Sig}
         have hbterm : regB.theory.normTerm
             (.func f (((List.range n).map fun i =>
               (GTermPattern.metaVar ⟨i⟩ : Sig.GTermPattern)).map (·.eval fun x => X.nV (σ x)))) =
-            groundTop X.base X.ground f cs := by
+            X.vTop f cs := by
           rw [X.normB_eq, norm_func, hB]
           congr 1
           rw [hcs]
@@ -338,17 +500,23 @@ theorem transition_kuApply {s s' : GState Sig} {ra : GStep Sig}
         -- collapsed: the construction of the ground right-hand side `c()`
         obtain ⟨c, hrhs, harity, lr, hlr, hlrule⟩ :=
           X.ground.rhsConstructible_mem X.rhs_constructible hr
-        have hopc : X.base.isOpaque c = true := by
-          have hcons := X.disjoint.rhs_constructor r hr
-          rw [hrhs] at hcons
-          simp only [patConstructor, patConstructorList, Bool.and_true, Bool.and_eq_true] at hcons
-          exact hcons.1
-        have hV : groundTop X.base X.ground f cs = .func c [] := by
-          rw [groundTop_of_match X.base X.ground (X.ground.ruleFor_of_mem hr) hm, hrhs]
-          rfl
+        have hrV := mem_addGround_of_ground X.destructors X.ground X.nodup hr
+        have hcons := X.disjointV.rhs_constructor r hrV
+        rw [hrhs] at hcons
+        simp only [patConstructor, patConstructorList, Bool.and_true, Bool.and_eq_true,
+          Bool.not_eq_eq_eq_not, Bool.not_true, Option.isSome_eq_false_iff,
+          Option.isNone_iff_eq_none, DestructorRules.addGround_ruleFor, Option.or_eq_none_iff]
+          at hcons
+        have hV : X.vTop f cs = .func c [] := by
+          have := addGround_top_of_match X.base X.destructors X.ground X.nodup
+            (X.ground.ruleFor_of_mem hr) hm
+          rw [hrhs] at this
+          exact this
         have hcB : regB.theory.normTerm (.func c []) = .func c [] := by
-          rw [X.normB_eq, norm_func]
-          exact X.base.top_eq_of_opaque hopc fun a ha => by cases ha
+          rw [X.normB_eq]
+          show norm (destrTop X.base X.destructors) (.func c []) = _
+          rw [norm_func, List.map_nil, destrTop_of_none _ _ hcons.2.1]
+          exact top_opaque_id X.base hcons.1 fun a ha => by cases ha
         let rb : GStep Sig :=
           { lawfulRule := lr
             valuation := σ

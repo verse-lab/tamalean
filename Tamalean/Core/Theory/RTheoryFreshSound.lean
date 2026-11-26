@@ -234,8 +234,8 @@ end GTheory
 
 /-! ### Sharpness: the test rejects exactly the collapse rules it must
 
-A destructor rule's right-hand side is an argument *variable*, so a nonempty
-`DestructorRules` never passes — correctly, since `extract(sign(~n, k))` normalizes to a
+A destructor rule's right-hand side is an argument *variable*, so `DestructorRules` with such a
+rule never passes — correctly, since `extract(sign(~n, k))` normalizes to a
 fresh atom. -/
 
 namespace DestructorRules
@@ -243,8 +243,8 @@ namespace DestructorRules
 variable {TSig : GTermSignature}
 
 theorem noFreshCollapse_eq_false (D : DestructorRules TSig) {r : GRewriteRule TSig}
-    (hr : r ∈ D.rules) : D.equations.noFreshCollapse = false := by
-  obtain ⟨x, hx, _⟩ := D.rhs_eq hr
+    (hr : r ∈ D.rules) {x : TermMetaId} (hx : r.rhs = .metaVar x) :
+    D.equations.noFreshCollapse = false := by
   by_contra hcon
   rw [Bool.not_eq_false] at hcon
   obtain ⟨-, hrhs⟩ := Equations.noFreshCollapse_mem hcon (D.mem_equations hr)
@@ -270,6 +270,7 @@ theorem DestructorRules.empty_disjointFrom (R : RTheory TSig) :
     (DestructorRules.empty TSig).DisjointFrom R where
   head_opaque := by simp [DestructorRules.empty]
   args_constructor := by simp [DestructorRules.empty]
+  rhs_constructor := by simp [DestructorRules.empty]
 
 /-- The test splits over the two layers of the combination. -/
 theorem RTheory.withDestructors_noFreshCollapse (R : RTheory TSig) (D : DestructorRules TSig)

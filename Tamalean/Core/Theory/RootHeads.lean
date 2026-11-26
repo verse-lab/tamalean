@@ -1,6 +1,6 @@
 module
 
-public import Tamalean.Core.Theory.GroundLayerSound
+public import Tamalean.Core.Theory.DestructorLayerSound
 
 /-!
 # Root heads: when normalization never brings an argument-wise head to the root
@@ -25,9 +25,10 @@ holds:
   argument-wise or shape-safe, decidably, and `RTheory.keepsArgwiseRoots` is its soundness.
   Multiset union passes, with any destructors on top: AC flattening and sorting keep the
   root.
-* **A ground layer** on such a theory (`RTheory.withGround`) normalizes a ground head to itself
-  or to a right-hand side, a quoted constant or a nullary symbol that is not argument-wise
-  (`RTheory.withGround_keepsArgwiseRoots`), so it keeps the law of the theory below it.
+* **A model's ground equations** normalize a ground rule's head to itself or to a right-hand
+  side, a quoted constant or a nullary symbol that is not argument-wise; the layer of the model's
+  equations keeps the law where every other constructor is argument-wise or shape-safe
+  (`RTheory.layerRootsKeptB`, `RTheory.withDestructors_keepsArgwiseRoots`).
 
 Diffie-Hellman and xor fail it, as they should: `(<a, b>^x)^(x⁻¹) = <a, b>` and
 `(<a, b> ⊕ c) ⊕ c = <a, b>` bring a pair to the root of an exponentiation or a sum.
@@ -83,41 +84,61 @@ theorem RTheory.keepsArgwiseRoots (R : RTheory Sig.toGTermSignature) (h : R.root
   intro g hg f _ vs bs heq
   exact head_of_topShape (R.gated.shape g (R.rootsKeptB_spec h hg) vs) heq
 
-/-- **A ground layer keeps the law of the theory below it**: a ground head normalizes to itself
-(`B` keeps it, as it is `B`-opaque) or to a ground right-hand side, which is a quoted constant
-or a nullary right-hand-side head, not argument-wise in the combination; every other head is
-normalized by `B`. -/
-theorem RTheory.withGround_keepsArgwiseRoots (B : RTheory Sig.toGTermSignature)
-    (G : GroundRules Sig.toGTermSignature) (hB : B.AlienSubterm) (hG : G.DisjointFrom B)
-    (h : B.rootsKeptB = true) :
-    (GTheory.ofRTheory (RTheory.withGround B G hB hG)).KeepsArgwiseRoots := by
+/-- **Every constructor of the signature keeps its root in the layer of the model's equations**:
+it heads a ground rule, or has no rule and is argument-wise or shape-safe under `R`.  Decided once
+per model. -/
+def RTheory.layerRootsKeptB (R : RTheory Sig.toGTermSignature)
+    (D : DestructorRules Sig.toGTermSignature) : Bool :=
+  Sig.funSymbols.all fun g => Sig.isDestructor g ||
+    match D.ruleFor g with
+    | some r => GRewriteRule.publicGround r.rhs
+    | none => R.isOpaque g || R.shapeSafe g
+
+/-- **`layerRootsKeptB` is sound**: a ground rule's head normalizes to itself (`R` keeps it, as it
+is `R`-opaque) or to a ground right-hand side, a quoted constant or a nullary right-hand-side
+head, which is not argument-wise in the layer; every other constructor is shape-safe there. -/
+theorem RTheory.withDestructors_keepsArgwiseRoots (R : RTheory Sig.toGTermSignature)
+    (D : DestructorRules Sig.toGTermSignature) (hc : R.Composable) (hd : D.DisjointFrom R)
+    (h : R.layerRootsKeptB D = true) :
+    (GTheory.ofRTheory (RTheory.withDestructors R D hc hd)).KeepsArgwiseRoots := by
   intro g hg f hf vs bs heq
-  have hshape : B.shapeSafe g = true := B.rootsKeptB_spec h hg
-  change norm (groundTop B G) (.func g vs) = .func f bs at heq
-  rw [norm_func] at heq
-  -- `B` keeps the head of `g` on the combination's (canonical) arguments
-  have hB' : Spine.topShape (B.top g (vs.map (norm (groundTop B G)))) =
-      some (g, (vs.map (norm (groundTop B G))).length) := by
-    have := B.gated.shape g hshape (vs.map (norm (groundTop B G)))
-    rwa [norm_func, map_norm_of_canon B (canon_b_of_norm B G hB hG vs)] at this
-  cases hr : G.ruleFor g with
+  have hgk := List.all_eq_true.mp h g (Sig.funSymbols_complete g)
+  simp only [hg, Bool.false_or] at hgk
+  change norm (destrTop R D) (.func g vs) = .func f bs at heq
+  have hfo : destrOpaque R D f = true := hf
+  cases hr : D.ruleFor g with
   | none =>
-      rw [groundTop_of_none B G hr] at heq
-      exact head_of_topShape hB' heq
+      rw [hr] at hgk
+      have hshape : destrShapeSafe R D g = true := by
+        have hs : R.shapeSafe g = true := by
+          rcases Bool.or_eq_true_iff.mp hgk with ho | hs
+          · exact R.gated.opaque_shape g ho
+          · exact hs
+        simp [destrShapeSafe, hs, hr]
+      exact head_of_topShape ((destrTop_gated R D hc hd).shape g hshape vs) heq
   | some r =>
-      cases hm : dmatchList r.args (vs.map (norm (groundTop B G))) [] with
+      rw [hr] at hgk
+      obtain ⟨hrmem, rfl⟩ := D.ruleFor_some hr
+      rw [norm_func] at heq
+      set cs := vs.map (norm (destrTop R D)) with hcs
+      have hcsR : ∀ c ∈ cs, Canon R.top c := by
+        intro c hc'
+        obtain ⟨a, _, rfl⟩ := List.mem_map.mp hc'
+        exact canon_c_to_r R D hd (canon_norm (destrTop_topCanon R D hc hd) a)
+      cases hm : dmatchList r.args cs [] with
       | none =>
-          rw [groundTop_of_nomatch B G hr hm] at heq
-          exact head_of_topShape hB' heq
+          rw [destrTop_of_nomatch R D hr hm, top_opaque_id R (hd.head_opaque r hrmem) hcsR] at heq
+          injection heq
       | some σ =>
-          rw [groundTop_of_match B G hr hm] at heq
-          obtain ⟨hrmem, -⟩ := G.ruleFor_some hr
-          rcases ground_result_cases B G hG hrmem with ⟨s, hs⟩ | ⟨c, -, hv, -, -, hrhs⟩
+          rw [destrTop_of_match R D hr hm] at heq
+          rcases ground_result_cases R D hd hrmem hgk (DBind.toVal σ) with ⟨s, hs⟩ |
+            ⟨c, -, hv, -, -, hrhs⟩
           · rw [hs] at heq; cases heq
           · rw [hv] at heq
             injection heq with hcf _
             subst hcf
-            have : groundOpaque B G c = true := hf
-            simp [groundOpaque, hrhs] at this
+            have := ((destrOpaque_iff R D).mp hfo).2.2
+            rw [hrhs] at this
+            cases this
 
 end Tamalean.Core

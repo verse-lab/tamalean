@@ -23,7 +23,7 @@ the built-in criteria to such a model:
   and what building a term from public names needs (`FreshNames.Construction`); and the carrier's
   law that keeps the other constructors' roots off the theory's layer, which without theory
   symbols is the law that keeps argument-wise roots (`GTheory.offLayerRoots_empty_iff`), as a
-  free carrier and a ground layer over one have.  They ask less than the requirements of fresh
+  free carrier and one with ground equations have.  They ask less than the requirements of fresh
   names and of deconstruction before construction on their own (`FreshNames.Requirements`,
   `DeconstructionFirst.Requirements`);
 * **the traces it keeps** (`Builtin.nonRedundant_iff_empty`): on such a model

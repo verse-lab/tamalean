@@ -332,7 +332,18 @@ theorem simulate_destructorConstruction (hr : Requirements registry)
           rw [hconc, Multiset.mem_singleton] at hfm
           subst hfm
           exact hku
-    rcases hr.normal.dest d hdes as has with hstuck | ⟨r, hrm, hhead, σ, hσ, hred⟩
+    -- the normal form is the application itself, or a rule's result that is not it
+    have hcase : T.normTerm (.func d as) = .func d as ∨
+        ∃ r ∈ hr.destructors.rules, r.head = d ∧ ∃ σ : Sig.TermValuation,
+          as = r.args.map (·.eval σ) ∧ T.normTerm (.func d as) = r.rhs.eval σ ∧
+            GTermPattern.func r.head r.args ≠ r.rhs := by
+      rcases hr.normal.dest d hdes as has with h | ⟨r, hrm, hhead, σ, hσ, hred⟩
+      · exact .inl h
+      · by_cases hne : GTermPattern.func r.head r.args = r.rhs
+        · left
+          rw [hred, ← hne, GTermPattern.eval_func, ← hσ, hhead]
+        · exact .inr ⟨r, hrm, hhead, σ, hσ, hred, hne⟩
+    rcases hcase with hstuck | ⟨r, hrm, hhead, σ, hσ, hred, hne⟩
     · -- a stuck application: `pub` builds its stand-in
       have hmL : m ∈ L := hfit.stuck m (by rw [hconc]; simp) ⟨d, as, hm.trans hstuck, hdes⟩
       obtain ⟨κ, hκ⟩ : ∃ κ, β m = .const κ :=
@@ -364,8 +375,6 @@ theorem simulate_destructorConstruction (hr : Requirements registry)
       rfl
     · -- a reducing application: the walk down its equation
       obtain ⟨hargsco, hw⟩ := hr.topWalk hrm
-      obtain ⟨x, hrhs, -⟩ := hr.destructors.rhs_eq hrm
-      have hne : GTermPattern.func r.head r.args ≠ r.rhs := by rw [hrhs]; simp
       have hcs : ∀ c ∈ r.args,
           GFact.KU (β (T.normTerm (c.eval σ))) ∈ s₁.persistent := by
         intro c hc

@@ -190,7 +190,6 @@ import all Tamalean.Core.Theory.DestructorLayerSound
 import all Tamalean.Core.Theory.DestructorMatchSound
 import all Tamalean.Core.Theory.FreshSubstSound
 import all Tamalean.Core.Theory.FreshSubtermSound
-import all Tamalean.Core.Theory.GroundLayerSound
 import all Tamalean.Core.Theory.GroupsSound
 import all Tamalean.Core.Theory.LayerAtomsSound
 import all Tamalean.Core.Theory.NormalizationSpecSound
@@ -363,8 +362,8 @@ example : (HasRedundancyCriteria.criteria (registry := Tamalean.Test.Frontend.Bu
       "illegalCoerce", "kdSecondArgument", "kdFresh"] := rfl
 
 /-- A model with a ground equation (`verify(sign(m, k), pk(k)) = true`) passes them too: its
-normalizer is not structural, but a ground layer over a destructor layer has the construction
-laws (`RTheory.withGround_constructionLaws`).  So it has the criteria of the model without its
+normalizer is not structural, but the layer of its destructor and ground equations has the construction
+laws (`RTheory.withDestructors_constructionLaws`).  So it has the criteria of the model without its
 ground equations (`baseRegistry`). -/
 example : FreshNames.okB Tamalean.Test.Frontend.GroundEquations.GrPair.registry = true := by decide +kernel
 

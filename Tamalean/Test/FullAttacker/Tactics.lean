@@ -208,7 +208,6 @@ import all Tamalean.Core.Theory.DestructorLayerSound
 import all Tamalean.Core.Theory.DestructorMatchSound
 import all Tamalean.Core.Theory.FreshSubstSound
 import all Tamalean.Core.Theory.FreshSubtermSound
-import all Tamalean.Core.Theory.GroundLayerSound
 import all Tamalean.Core.Theory.GroupsSound
 import all Tamalean.Core.Theory.LayerAtomsSound
 import all Tamalean.Core.Theory.NormalizationSpecSound
@@ -383,7 +382,7 @@ example : (FullAttackerRequirements.requirements
 
 /-- So are `minimal.spthy`'s, the model the `.spthy` reader builds, and those of a model with a
 ground equation, with it and without it (`baseRegistry`), whose carrier the frontend builds with
-the ground equations on top (`GTheory.destructorNormal_withGround`). -/
+the ground equations on top (`GTheory.destructorNormal_addGround`). -/
 example : FullAttackerRequirements Tamalean.Test.Spthy.MinimalExample.registry := inferInstance
 example : FullAttackerRequirements Tamalean.Test.Frontend.GroundEquations.GrPair.registry :=
   inferInstance
@@ -424,7 +423,7 @@ run_meta do
       throwError "{r} does not carry the check over from `baseRegistry`"
 
 /-- So are those of a model over xor with a ground equation (`builtins: xor, signing`), with it and
-without it: the ground layer over xor (`Tamalean.Theories.Xor.Swap.destructorNormal_withGround`). -/
+without it: the layer with ground equations over xor (`Tamalean.Theories.Xor.Swap.destructorNormal_addGround`). -/
 example : FullAttackerRequirements Tamalean.Test.FullAttacker.Xor.XorSig.registry :=
   inferInstance
 example : FullAttackerRequirements Tamalean.Test.FullAttacker.Xor.XorSig.baseRegistry :=

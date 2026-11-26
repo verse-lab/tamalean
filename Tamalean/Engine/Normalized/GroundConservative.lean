@@ -1,14 +1,14 @@
 module
 
-public import Tamalean.Engine.Theory.GroundLayer
+public import Tamalean.Engine.Theory.DestructorLayer
 import Tamalean.Engine.Normalized.ModuloTheory
 public import Tamalean.Engine.Syntax.Attacker
 public import Tamalean.Engine.Syntax.Formula
 
 /-!
-# Conservativity of the ground layer
+# Conservativity of the ground equations
 
-`GroundLayer.lean` certifies a carrier for `E_B ∪ E_G`, where `E_G` holds equations whose
+`DestructorLayer.lean` certifies a carrier for `E_B ∪ E_G`, where `E_G` holds equations whose
 right-hand side is a public constant (`verify(sign(m, k), pk(k)) = true`).  Tamarin treats
 such an equation as an equation only.  The attacker keeps its construction rules `c_verify`
 and `c_true`, and gets no deconstruction rule (a ground public right-hand side yields none in
@@ -17,8 +17,10 @@ its **theory** changes.
 
 This module relates two registries set up that way (`GroundExtension regB regV`):
 
-* the base `regB`, whose carrier normalizes with `B` (`B.rNorm`);
-* the faithful `regV`, with the same rules and carrier `B.withGround G`.
+* the base `regB`, whose carrier is the layer of the destructor equations `D` over a theory `R`
+  (`R.withDestructors D`);
+* the faithful `regV`, with the same rules and the same layer with the ground equations too
+  (`R.withDestructors (D.addGround G _)`).
 
 There are two transfers, and they go in opposite directions.  Neither is an equivalence, and
 none is claimed: `E_G` identifies terms that `E_B` keeps apart, so the two registries really
@@ -28,7 +30,7 @@ have different traces.
    `GroundExtension.moduloHolds`).  Every `regV` trace is simulated by a `regB` trace with the
    *same action labels* (`traces_V_to_B`).  A `regV` step `(r, σ)` becomes the `regB` step
    `(r, nV ∘ σ)`, where `nV` is the faithful normalizer.  The facts are equal because the rule's
-   patterns avoid the ground-rule heads (`norm_b_eval_norm_g`).  The only rule that mentions a
+   patterns avoid the ground-rule heads (`norm_b_eval_norm_v`).  The only rule that mentions a
    ground-rule head is the attacker's construction rule there (`kuApply verify`).  If its result
    collapses (the redex `verify(sign(m, k), pk(k))`), the step becomes the construction of the
    constant (`kuApply true`).  `KU` is persistent, so the state and label are the same.  The

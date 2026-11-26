@@ -194,7 +194,6 @@ import all Tamalean.Core.Theory.DestructorLayerSound
 import all Tamalean.Core.Theory.DestructorMatchSound
 import all Tamalean.Core.Theory.FreshSubstSound
 import all Tamalean.Core.Theory.FreshSubtermSound
-import all Tamalean.Core.Theory.GroundLayerSound
 import all Tamalean.Core.Theory.GroupsSound
 import all Tamalean.Core.Theory.LayerAtomsSound
 import all Tamalean.Core.Theory.NormalizationSpecSound
@@ -358,7 +357,7 @@ keeps its head (`RTheory.rootsKeptB`)… -/
 example : Tamalean.Test.Frontend.Builtins.FbMset.rtheory.rootsKeptB = true := by decide +kernel
 
 /-- …and a model with a ground equation, `verify(sign(m, k), pk(k)) = true`, whose ground head
-`verify` normalizes to itself or to the constant `true` (`RTheory.withGround_keepsArgwiseRoots`). -/
+`verify` normalizes to itself or to the constant `true` (`RTheory.withDestructors_keepsArgwiseRoots`). -/
 example : ReductionEvidence.transparent
     (R := HasRedundancyCriteria.criteria (registry := Tamalean.Test.Frontend.GroundEquations.GrPair.registry)) =
       [(.pair, 2)] := by decide
@@ -734,7 +733,7 @@ run_meta do
       ``Tamalean.Core.ForbiddenPattern.ofStepResolved, ``Tamalean.Core.transparentPattern_sound,
       ``Tamalean.Core.resolvesTransparent_sound, ``Tamalean.Core.coerce_mem_premise_iff,
       ``Tamalean.Core.Refutation.Checker.logsKUAfter_slot,
-      ``Tamalean.Core.RTheory.keepsArgwiseRoots, ``Tamalean.Core.RTheory.withGround_keepsArgwiseRoots,
+      ``Tamalean.Core.RTheory.keepsArgwiseRoots, ``Tamalean.Core.RTheory.withDestructors_keepsArgwiseRoots,
       ``Tamalean.Core.GTheory.keepsArgwiseRoots_of_constructorStructural,
       ``Tamalean.Core.pairingEliminate_valid, ``Tamalean.Core.pairingEliminate_criterion,
       ``Tamalean.Core.kuFreeLabels_pairingEliminate, ``Tamalean.Core.deriveKU_runs,
@@ -751,7 +750,7 @@ run_meta do
 #print axioms Tamalean.Core.pairingEliminate_valid
 #print axioms Tamalean.Core.transparentSplit
 #print axioms Tamalean.Core.RTheory.keepsArgwiseRoots
-#print axioms Tamalean.Core.RTheory.withGround_keepsArgwiseRoots
+#print axioms Tamalean.Core.RTheory.withDestructors_keepsArgwiseRoots
 #print axioms mset_ku_pair_component
 
 end Tamalean.Test.Redundancy.Pairing

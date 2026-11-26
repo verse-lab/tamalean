@@ -15,8 +15,9 @@ meta import Tamalean.Theories
 `equations: verify(sign(m, k), pk(k)) = true` has a **ground** right-hand side, a declared
 nullary function (`true/0`).  The frontend accepts it and handles it as Tamarin does.  It is
 an equation only.  `verify` and `true` stay attacker constructors, and no deconstruction rule
-is generated: the equation is not among `axioms`, and `verify` is not a destructor.  It
-becomes a `GroundRules` layer (`RTheory.withGround`) over the rest of the theory.
+is generated: the equation is not among `axioms`, and `verify` is not a destructor.  It joins
+the destructor equations in the one layer of the model's equations
+(`DestructorRules.addGround`, `RTheory.withDestructors`).
 
 The block emits two registries with the same rules:
 
@@ -60,8 +61,9 @@ example : groundRules.rules = [verifyGroundAxiom] := rfl
 example : axioms = [fstAxiom, sndAxiom] := rfl
 example : protocolSig.isDestructor Fun.verify = false := rfl
 example : registry.rules = baseRegistry.rules := rfl
-example : rtheory.equations = baseRtheory.equations ++ groundRules.equations :=
-  withGround_equations _ _ _ _
+example : rtheory.equations = baseRtheory.equations ++ groundRules.equations := by
+  erw [rtheory, baseRtheory, withDestructors_equations, withDestructors_equations, equationRules,
+    DestructorRules.addGround_equations, List.append_assoc]
 /-- The redex collapses in the model, and stays stuck in the base. -/
 example : registry.theory.normTerm (redex (Sig := protocolSig) .verify .sign .pk) =
     .func .«true» [] := by decide
@@ -70,23 +72,25 @@ example : baseRegistry.theory.normTerm (redex (Sig := protocolSig) .verify .sign
 
 /-- The conservativity setup, every check by `decide`. -/
 def groundExtension : GroundExtension baseRegistry registry where
-  base := baseRtheory
+  base := _
+  destructors := destructors
   ground := groundRules
-  alien := withDestructors_alienSubterm _ _ _ _
-  disjoint := ⟨by decide, by decide, by decide, by decide⟩
+  composable := _
+  nodup := by decide
+  disjointB := ⟨by decide, by decide, by decide⟩
+  disjointV := ⟨by decide, by decide, by decide⟩
   rules_eq := rfl
   normB := rfl
   normV := rfl
   admissible := by decide
   rhs_constructible := by decide
 
-/-- The carrier has the shape law (`RTheory.withGround_shapeLaw`): the builtin's own symbols and
-its groups' operations are no destructors, the destructors' heads are destructors, and the
-right-hand side `true` is a nullary constructor. -/
+/-- The carrier has the shape law (`RTheory.withDestructors_shapeLaw`): the builtin's own
+symbols and its groups' operations are no destructors, and every equation's head is a destructor
+or its right-hand side, here `true`, a nullary constructor. -/
 example : registry.theory.ShapeLaw :=
-  RTheory.withGround_shapeLaw _ _ _ _
-    (fun f hf => by cases f <;> first | rfl | (revert hf; decide)) (by decide) (by decide) _ _
-    (by decide)
+  RTheory.withDestructors_shapeLaw _ _ _ _
+    (fun f hf => by cases f <;> first | rfl | (revert hf; decide)) (by decide) (by decide)
 end GrPair
 
 /-! ## No builtin, with a destructor, and the `true()` spelling -/
@@ -110,23 +114,25 @@ example : registry.theory.normTerm (.func .verify
      .func .pk [.fresh 1]]) = .func .«true» [] := by decide
 
 def groundExtension : GroundExtension baseRegistry registry where
-  base := baseRtheory
+  base := _
+  destructors := destructors
   ground := groundRules
-  alien := withDestructors_alienSubterm _ _ _ _
-  disjoint := ⟨by decide, by decide, by decide, by decide⟩
+  composable := _
+  nodup := by decide
+  disjointB := ⟨by decide, by decide, by decide⟩
+  disjointV := ⟨by decide, by decide, by decide⟩
   rules_eq := rfl
   normB := rfl
   normV := rfl
   admissible := by decide
   rhs_constructible := by decide
 
-/-- The carrier has the shape law (`RTheory.withGround_shapeLaw`): the builtin's own symbols and
-its groups' operations are no destructors, the destructors' heads are destructors, and the
-right-hand side `true` is a nullary constructor. -/
+/-- The carrier has the shape law (`RTheory.withDestructors_shapeLaw`): the builtin's own
+symbols and its groups' operations are no destructors, and every equation's head is a destructor
+or its right-hand side, here `true`, a nullary constructor. -/
 example : registry.theory.ShapeLaw :=
-  RTheory.withGround_shapeLaw _ _ _ _
-    (fun f hf => by cases f <;> first | rfl | (revert hf; decide)) (by decide) (by decide) _ _
-    (by decide)
+  RTheory.withDestructors_shapeLaw _ _ _ _
+    (fun f hf => by cases f <;> first | rfl | (revert hf; decide)) (by decide) (by decide)
 end GrDestr
 
 /-! ## `diffie-hellman`, with a destructor -/
@@ -149,23 +155,25 @@ example : registry.theory.normTerm (.func .verify [
       .func .«true» [] := by decide
 
 def groundExtension : GroundExtension baseRegistry registry where
-  base := baseRtheory
+  base := _
+  destructors := destructors
   ground := groundRules
-  alien := withDestructors_alienSubterm _ _ _ _
-  disjoint := ⟨by decide, by decide, by decide, by decide⟩
+  composable := _
+  nodup := by decide
+  disjointB := ⟨by decide, by decide, by decide⟩
+  disjointV := ⟨by decide, by decide, by decide⟩
   rules_eq := rfl
   normB := rfl
   normV := rfl
   admissible := by decide
   rhs_constructible := by decide
 
-/-- The carrier has the shape law (`RTheory.withGround_shapeLaw`): the builtin's own symbols and
-its groups' operations are no destructors, the destructors' heads are destructors, and the
-right-hand side `true` is a nullary constructor. -/
+/-- The carrier has the shape law (`RTheory.withDestructors_shapeLaw`): the builtin's own
+symbols and its groups' operations are no destructors, and every equation's head is a destructor
+or its right-hand side, here `true`, a nullary constructor. -/
 example : registry.theory.ShapeLaw :=
-  RTheory.withGround_shapeLaw _ _ _ _
-    (fun f hf => by cases f <;> first | rfl | (revert hf; decide)) (by decide) (by decide) _ _
-    (by decide)
+  RTheory.withDestructors_shapeLaw _ _ _ _
+    (fun f hf => by cases f <;> first | rfl | (revert hf; decide)) (by decide) (by decide)
 end GrDH
 
 /-! ## Rejection -/
@@ -182,7 +190,7 @@ rule R: [ Fr(~k) ] --> [ Out(f(~k)) ]
 end
 
 /--
-error: tamarin_theory: `verify` heads both a destructor equation and a ground equation; the ground layer needs its heads to be constructors
+error: tamarin_theory: `verify` heads both a destructor equation and a ground equation; a ground equation's head must be a constructor
 -/
 #guard_msgs in
 tamarin_theory GrErrBoth

@@ -9,7 +9,6 @@ public import Tamalean.Engine.Theory.Spine
 public import Tamalean.Engine.Theory.NormalizationSpec
 public import Tamalean.Engine.Normalized.DestructorFree
 public import Tamalean.Engine.Theory.DestructorConservative
-public import Tamalean.Engine.Theory.GroundLayer
 public import Tamalean.Engine.Syntax.EnumDecEq
 public import Tamalean.Engine.Proof.Invariants.TheoryExposure
 public import Tamalean.Engine.Tactics.RegistryRecord
@@ -22,7 +21,6 @@ public meta import Tamalean.Engine.Theory.Spine
 public meta import Tamalean.Engine.Theory.NormalizationSpec
 public meta import Tamalean.Engine.Normalized.DestructorFree
 public meta import Tamalean.Engine.Theory.DestructorConservative
-public meta import Tamalean.Engine.Theory.GroundLayer
 public meta import Tamalean.Engine.Proof.Invariants.TheoryExposure
 public meta import Tamalean.Engine.Tactics.RegistryRecord
 
@@ -35,7 +33,7 @@ the `GProtocolSignature`, one `GProtocolRule`/`GLawfulProtocolRule` per rule, an
 `GRuleRegistry` (`defaultAttackerRules … ++ protocolRules`), with its `ModuloTheory` instance,
 the facts about its rules that the checkers read, decided once (`emitRegistryEvidence`), its
 redundancy criteria and its graph sources: where the registry's theory is a destructor layer over
-free constructors, or a ground layer over one, the model's two source tables, with its criteria
+free constructors, even with ground equations, the model's two source tables, with its criteria
 and over every trace, which every tactic reads (`emitSourceTables`); over Diffie–Hellman or xor,
 the table with its criteria, whose normal deduction ends the chains; for a model over multiset
 union, the graph source of the exposure analysis (`emitExposureSources`).  Every model that
@@ -89,15 +87,16 @@ Surface conventions:
   (`verify(sign(m, k), pk(k)) = true`, or `true()`), is also accepted.  Tamarin
   treats such an equation as an equation only: its symbols stay attacker constructors
   (`c_verify`, `c_true`), and a ground public right-hand side gives no deconstruction rule.
-  So it is neither a destructor nor an entry of `axioms`.  It becomes a `GroundRules` layer
-  over the rest of the theory (`RTheory.withGround`, `GroundLayer.lean`).  The block then
+  So it is neither a destructor nor an entry of `axioms`.  It joins the destructor equations
+  in the one layer of the model's equations (`DestructorRules.addGround`,
+  `RTheory.withDestructors`, `DestructorLayer.lean`).  The block then
   emits two registries with the **same rules**.  `registry` is the model, with the whole
   theory, and `baseRegistry` is the same model without the ground equations.
   `GroundConservative.lean` transfers lemmas from `baseRegistry` to `registry`.
   An equation that restates one already in the theory (the same equation up to renaming of
   its variables, e.g. a builtin's) is accepted and not repeated, as Tamarin accepts it.  A
-  second, different equation for the same head is an error: the destructor and ground
-  layers take one equation per head;
+  second, different equation for the same head is an error: the layer takes one equation per
+  head;
 * **implicit pairing.**  As in Tamarin, every theory has `pair/2`, `fst/1`, `snd/1` and the
   equations `fst(<x, y>) = x`, `snd(<x, y>) = y`, without declaring them; `<a, b, c>` is
   `pair(a, pair(b, c))`.  A model may still declare them (Tamarin accepts that too): the
@@ -957,40 +956,42 @@ def normalTheory : Option String → Option (String × String)
         "_root_.Tamalean.Theories.Xor.xorTheory_layerAtomsClosed (Sig := protocolSig) .xor .zero")
   | _ => none
 
+/-- The rules of the model's layer of equations: its destructor equations (`destructors`), and with
+`ground` its ground equations too (`equationRules`). -/
+def layerRules (ground : Bool) : String := if ground then "equationRules" else "destructors"
+
 /-- What the requirements of normal construction are built from, for a model over
 Diffie-Hellman or xor: the theory symbols, the carrier's layer-atom law and the proof that it
 keeps the other constructors' roots off the layer.  `ground` is the full registry of a model with
-ground equations, whose carrier is a ground layer over `baseRtheory`. -/
+ground equations, whose carrier is the layer of all its equations (`equationRules`), where a ground
+rule's head is not argument-wise (`RTheory.withDestructors_offLayerRoots`). -/
 def normalProofs (theory : Option String) (ground : Bool := false) :
     Option (String × String × String) :=
   (normalTheory theory).map fun (base, law) =>
-    if ground then
-      (base, "Tamalean.Core.RTheory.withGround_layerAtomsLaw baseRtheory groundRules _ _\n" ++
-          s!"      (Tamalean.Core.RTheory.withDestructors_layerAtomsClosed ({base}) destructors _ _\n" ++
-          s!"        ({law})) (by decide +kernel)",
-        "Tamalean.Core.RTheory.withGround_offLayerRoots baseRtheory groundRules _ _ _ (by decide +kernel)")
-    else
-      (base, s!"Tamalean.Core.RTheory.withDestructors_layerAtomsLaw ({base}) destructors _ _ ({law})",
-        "Tamalean.Core.GTheory.offLayerRoots_of_argwise _ _ (by decide +kernel)")
+    (base, s!"Tamalean.Core.RTheory.withDestructors_layerAtomsLaw ({base}) {layerRules ground} _ _ \
+        ({law})",
+      if ground then
+        s!"Tamalean.Core.RTheory.withDestructors_offLayerRoots ({base}) equationRules _ _ _ \
+          (by decide +kernel)"
+      else "Tamalean.Core.GTheory.offLayerRoots_of_argwise _ _ (by decide +kernel)")
 
 /-- What the criterion of union elements is built from, for a model over `multiset`: its union
 symbol, and the proof that it is a union of the registry's carrier (`GTheory.UnionCarrier`),
 whose rewrite theory `rtheory` is the multiset theory with the model's destructor equations
 layered on it (`RTheory.withDestructors_unionAt`) and normalizes no other constructor's
 application to a union (`RTheory.unionRoots`).  `ground` is the full registry of a model with
-ground equations, whose carrier is a ground layer over `baseRtheory`
-(`RTheory.withGround_unionAt`, `RTheory.withGround_unionRoots`). -/
+ground equations, whose carrier is the layer of all its equations, where a ground rule's head
+normalizes to itself or to a constant (`RTheory.withDestructors_unionRoots`). -/
 def unionProofs (theory : Option String) (rtheory : String) (ground : Bool := false) :
     Option (String × String) :=
   match theory with
   | some "multiset" =>
-      let layered := "Tamalean.Core.RTheory.withDestructors_unionAt _ destructors _ _ \
+      let layered := s!"Tamalean.Core.RTheory.withDestructors_unionAt _ {layerRules ground} _ _ \
         (Tamalean.Theories.Multiset.unionAt _)"
       some ("Fun.mun",
         if ground then
-          s!"(Tamalean.Core.RTheory.withGround_unionAt baseRtheory groundRules _ _\n      \
-            ({layered})).carrier\n      \
-            (Tamalean.Core.RTheory.withGround_unionRoots baseRtheory groundRules _ _ \
+          s!"({layered}).carrier\n      \
+            (Tamalean.Core.RTheory.withDestructors_unionRoots _ equationRules _ _ \
             (by decide +kernel) _)"
         else
           s!"({layered}).carrier\n      \
@@ -1008,13 +1009,14 @@ def structuralLaws : String := "Tamalean.Core.GTheory.ConstructionLaws.of_struct
 requirements take, for the carrier of a model over multiset union, from the union's law `gate`
 (`GTheory.UnionGate`): the multiset theory with the model's destructor equations, argument-wise
 at every constructor but the union (`GTheory.ConstructionLaws.of_union_argwise`), or, for the full
-registry of a model with ground equations (`ground`), a ground layer over it whose right-hand sides
-are public constants or nullary constructors (`RTheory.withGround_constructionLaws_union`). -/
+registry of a model with ground equations (`ground`), the layer of all its equations, whose ground
+right-hand sides are public constants or nullary constructors
+(`RTheory.withDestructors_constructionLaws_union`). -/
 def unionLaws (ground : Bool) (gate : String) : String :=
   let opacity := "(by intro f hf hfu; cases f <;> first | rfl | exact absurd hf (by decide) | \
     exact absurd rfl hfu)"
   if ground then
-    s!"Tamalean.Core.RTheory.withGround_constructionLaws_union baseRtheory groundRules _ _ {gate}\n" ++
+    s!"Tamalean.Core.RTheory.withDestructors_constructionLaws_union _ equationRules _ _ {gate}\n" ++
       s!"    {opacity} (by decide)"
   else
     s!"Tamalean.Core.GTheory.ConstructionLaws.of_union_argwise {gate}\n" ++
@@ -1306,25 +1308,20 @@ def emitRegistryEvidence (registry : String) : CommandElabM Unit := do
 
 /-- The proof that the carrier of a model over Diffie-Hellman has the accessible-factor law
 (`DHGroup.FactorCarrier`), which the requirements of normal deduction take: for the builtin's
-rewrite theory with the model's destructor equations, and with its ground equations on top for
-the full registry of a model that has some (`ground`).  No other builtin has normal deduction. -/
-def deductionCarrier (theory : Option String) (ground : Bool := false) : Option String :=
+rewrite theory with the model's equations, its ground ones among them for the full registry of a
+model that has some.  No other builtin has normal deduction. -/
+def deductionCarrier (theory : Option String) : Option String :=
   match theory with
-  | some "diffie-hellman" =>
-      some (if ground then "Tamalean.Theories.DHGroup.FactorCarrier.withGround _ _ _ _ _ _ _"
-        else "Tamalean.Theories.DHGroup.FactorCarrier.withDestructors _ _ _ _")
+  | some "diffie-hellman" => some "Tamalean.Theories.DHGroup.FactorCarrier.withDestructors _ _ _ _"
   | _ => none
 
 /-- The proof of the construction laws (`GTheory.ConstructionLaws`) of the carrier of a model over
 Diffie-Hellman, which fresh names under deconstruction before construction take: the group with
-the model's destructor equations (`DHGroup.constructionLaws_withDestructors`), with its ground
-equations on top for the full registry of a model that has some (`ground`,
-`DHGroup.constructionLaws_withGround`).  The kernel checks the five symbols of the group, the
-destructor equations' heads and the ground equations' right-hand sides. -/
-def deductionFreshLaws (ground : Bool) : String :=
-  if ground then
-    "Tamalean.Theories.DHGroup.constructionLaws_withGround _ (by decide) _ _ (by decide) _ _ _       (by decide)"
-  else "Tamalean.Theories.DHGroup.constructionLaws_withDestructors _ (by decide) _ _ (by decide)"
+the model's equations (`DHGroup.constructionLaws_withDestructors`), its ground ones among them for
+the full registry of a model that has some.  The kernel checks the five symbols of the group and
+that the right-hand sides at constructors are ground (`DestructorRules.rhsConstructorB`). -/
+def deductionFreshLaws : String :=
+  "Tamalean.Theories.DHGroup.constructionLaws_withDestructors _ (by decide) _ _ (by decide)"
 
 /-- **Fresh names' requirements for a model with normal deduction**, on top of the requirements
 of deconstruction before construction `orderName`, whose first pass builds a term without a fresh
@@ -1441,7 +1438,7 @@ def emitNormalDeduction (registry : String) (theory : Option String) (ground : B
     CommandElabM (Except String (String × String × String)) := do
   if theory == some "xor" then
     return ← emitXorNormalDeduction registry ground head merges normalName commName
-  let some carrier := deductionCarrier theory ground
+  let some carrier := deductionCarrier theory
     | return .error "normal deduction's requirements: its theory has no normal deduction"
   let name := s!"{registry}NormalDeduction"
   let ok ← tryEmitCmd (s!"set_option Elab.async false in\n" ++
@@ -1457,7 +1454,7 @@ def emitNormalDeduction (registry : String) (theory : Option String) (ground : B
       return .error "deconstruction before construction's requirements: the carrier's \
         commutative symbols are not the group's"
     -- fresh names in the same criterion, once the carrier's laws elaborate
-    match ← emitDeductionFresh registry orderName (deductionFreshLaws ground)
+    match ← emitDeductionFresh registry orderName deductionFreshLaws
         s!"{name}.freshOrder" with
     | .error why => return .error why
     | .ok () =>
@@ -1492,32 +1489,27 @@ def emitNormalDeduction (registry : String) (theory : Option String) (ground : B
 with a lemma set for Lean's context, so a leaf in Lean's context gets the theory's lemmas:
 
 * `diffie-hellman`: the carrier is a carrier of the DH group (`DHGroup.DHCarrier`), since its
-  rewrite theory is over the DH group (`DHGroup.OverDH`, through the model's destructor and,
-  with `ground`, ground layers); `DHGroup.leafTheory`;
+  rewrite theory is over the DH group (`DHGroup.OverDH`, through the layer of the model's
+  equations, with `ground` its ground ones among them); `DHGroup.leafTheory`;
 * `multiset`: the carrier has the union (`Multiset.MsetCarrier`), since the union is a union of
-  its rewrite theory (`RTheory.UnionAt`, through the same layers); `Multiset.leafTheory`;
-* `xor`: the carrier has xor (`Xor.XorCarrier`), through the destructor layer; `Xor.leafTheory`.
-  (The ground layer keeps xor's bag law too, but that proof is not written: a registry with
-  ground equations over xor gets no lemma set.)
+  its rewrite theory (`RTheory.UnionAt`, through the same layer); `Multiset.leafTheory`;
+* `xor`: the carrier has xor (`Xor.XorCarrier`), through the layer of the destructor equations;
+  `Xor.leafTheory`.  A registry with ground equations over xor gets no lemma set, as before the
+  ground equations joined the layer.
 
 Other builtins have none yet. -/
 def emitLeafTheory (theory : Option String) (registry : String) (ground : Bool := false) :
     CommandElabM Unit := do
   match theory with
   | some "diffie-hellman" =>
-      let base := "(Tamalean.Theories.DHGroup.OverDH.withDestructors \
-        (Tamalean.Theories.DHGroup.rtheory_overDH theorySymbols) destructors _ _)"
-      let over := if ground
-        then s!"(Tamalean.Theories.DHGroup.OverDH.withGround {base} groundRules _ _)" else base
+      let over := s!"(Tamalean.Theories.DHGroup.OverDH.withDestructors \
+        (Tamalean.Theories.DHGroup.rtheory_overDH theorySymbols) {layerRules ground} _ _)"
       emitCmd (s!"instance : Tamalean.Core.Refutation.Leaf.LeafTheory {registry} :=\n" ++
         s!"  Tamalean.Theories.DHGroup.leafTheory {registry} .exp .mult .inv .one .DH_neutral\n" ++
         s!"    (Tamalean.Theories.DHGroup.OverDH.dhCarrier {over})")
   | some "multiset" =>
-      let base := "(Tamalean.Core.RTheory.withDestructors_unionAt _ destructors _ _ \
+      let unionAt := s!"(Tamalean.Core.RTheory.withDestructors_unionAt _ {layerRules ground} _ _ \
         (Tamalean.Theories.Multiset.unionAt _))"
-      let unionAt := if ground
-        then s!"(Tamalean.Core.RTheory.withGround_unionAt baseRtheory groundRules _ _ {base})"
-        else base
       emitCmd (s!"instance : Tamalean.Core.Refutation.Leaf.LeafTheory {registry} :=\n" ++
         s!"  Tamalean.Theories.Multiset.leafTheory {registry} .mun\n" ++
         s!"    (Tamalean.Theories.Multiset.msetCarrier {unionAt})")
@@ -1538,7 +1530,7 @@ search for a trace the first, `certify_all_traces` the second.  The unfolding co
 with the premise depth of `tamalean.sourceTableDepth` (default 4).
 
 **Which models get which table.**  Both tables where the model's theory is a destructor layer over
-free constructors, or a ground layer over one (`builtins: signing`), whose ground equations bring
+free constructors, with ground equations (`builtins: signing`) or without, as ground equations bring
 no deconstruction rule; the test is the command's, on the model's own theory
 (`GTheory.structuralOrGroundLayerB`).  Over an equational builtin with normal deduction among the
 model's criteria (`deduction`: Diffie–Hellman and xor, with or without ground equations), the
@@ -1605,7 +1597,8 @@ def emitSourceTables (registry : String) (underCriteria := true)
         s!"    ({ns}.SourceEntry.graphSources {T}) :=\n" ++
         s!"  ⟨{ns}.SourceEntry.graphSourcesExtendOn {registry} {R} " ++
         s!"{T}.checked⟩")
-  -- the table over every trace, over a destructor layer or a ground layer over one only
+  -- the table over every trace, over a destructor layer over free constructors only (with ground
+  -- equations or without)
   unless layer do return
   emitCmd s!"source_table_all_traces {TAll} for {registry}"
   emitCmd (s!"instance (priority := mid) : {ns}.DefaultGraphSources {registry} :=\n" ++
@@ -1748,17 +1741,17 @@ def opacityProof : String :=
 /-- **The proofs of the bridge's two laws for the carrier the frontend builds**: that it reads the
 destructor equations (`GTheory.DestructorNormal`) and where the attacker's knowledge comes from
 (`DestructorConstructions.KUOrigin`), for a model over the equational builtin `theory` (`none`:
-without one) and, with `ground`, with a layer of ground equations on top.
+without one) and, with `ground`, with ground equations in the layer too.
 
 * Without a builtin and over multiset union, the theory does not cancel, and the origin is the
   roots' (`KUOrigin.of_roots`), from the carrier's no-cancellation law, whose lemma takes the
   arguments of the `DestructorNormal` lemma: `GTheory.destructorNormal_ofRTheoryCS` /
-  `…_withGround`, `…_withDestructors_theory` / `…_withGround_theory`.
+  `…_addGround`, `…_withDestructors_theory` / `…_addGround_theory`.
 * Over xor or Diffie-Hellman the theory cancels, and the origin is the model's normal-construction
   evidence (`KUOrigin.of_normalConstruction`, `{registry}NormalConstruction`), which the frontend
   declares with the redundancy criteria; the laws are the theory's
   (`Tamalean.Theories.Xor.Swap.destructorNormal`, `Tamalean.Theories.DHGroup.Swap.destructorNormal`,
-  and their `…_withGround` for a ground layer on top).
+  and their `…_addGround` for a layer with ground equations too).
 * An equational builtin the bridge has no law for: the reason, as an error. -/
 def fullAttackerProofs (theory : Option String) (ground : Bool) (registry : String) :
     Except String (String × String) :=
@@ -1769,17 +1762,17 @@ def fullAttackerProofs (theory : Option String) (ground : Bool) (registry : Stri
   let cancel (normal : String) : Except String (String × String) :=
     .ok (normal, "fun _ => Tamalean.Core.DestructorConstructions.KUOrigin.of_normalConstruction " ++
       s!"{registry}NormalConstruction")
-  let groundArgs := "_ _ _ _ _ _ _ (by decide) (by decide)"
+  let groundArgs := "_ _ _ _ _ _ (by decide) (by decide)"
   match theory, ground with
   | none, false => roots "destructorNormal_ofRTheoryCS" "noCancel_ofRTheoryCS"
       s!"_ _ _\n    {opacityProof}"
-  | none, true => roots "destructorNormal_withGround" "noCancel_withGround"
+  | none, true => roots "destructorNormal_addGround" "noCancel_addGround"
       s!"{groundArgs} (fun _ => rfl)"
   | some "multiset", false =>
       roots "destructorNormal_withDestructors_theory" "noCancel_withDestructors_theory"
         s!"_ _ _ _ (by decide)\n    {opacityProof}\n    (RTheory.ofAC_unionAt_of_not_opaque _)"
   | some "multiset", true =>
-      roots "destructorNormal_withGround_theory" "noCancel_withGround_theory"
+      roots "destructorNormal_addGround_theory" "noCancel_addGround_theory"
         s!"{groundArgs}\n    {opacityProof}\n    (RTheory.ofAC_unionAt_of_not_opaque _)"
   | some "xor", false =>
       cancel "_root_.Tamalean.Theories.Xor.Swap.destructorNormal _ _ _ _ rfl rfl (by decide)"
@@ -1787,10 +1780,10 @@ def fullAttackerProofs (theory : Option String) (ground : Bool) (registry : Stri
       cancel ("Tamalean.Theories.DHGroup.Swap.destructorNormal _ _ _\n" ++
         s!"    {opacityProof} (by decide)")
   | some "diffie-hellman", true =>
-      cancel ("Tamalean.Theories.DHGroup.Swap.destructorNormal_withGround _ _ _\n" ++
+      cancel ("Tamalean.Theories.DHGroup.Swap.destructorNormal_addGround _ _\n" ++
         s!"    {opacityProof} (by decide) _ _ _ (by decide)")
   | some "xor", true =>
-      cancel ("_root_.Tamalean.Theories.Xor.Swap.destructorNormal_withGround _ _ _ _ rfl rfl " ++
+      cancel ("_root_.Tamalean.Theories.Xor.Swap.destructorNormal_addGround _ _ _ rfl rfl " ++
         "(by decide)\n    _ _ _ (by decide)")
   | some other, _ => .error s!"the bridge to the full attacker has no law for the equational \
       builtin `{other}`"
@@ -1865,18 +1858,19 @@ def constructorOnlyFields : String :=
   "    Tamalean.Core.GRuleRegistry.rules_constructorOnly_of_default_protocol (by decide)\n"
 
 /-- The proof of the construction laws (`GTheory.ConstructionLaws`) that fresh names'
-requirements take, for the carrier of a model with ground equations: a ground layer over the
-model's destructor layer, whose base is argument-wise at every constructor (`opacityProof`) and
-whose right-hand sides are public constants or nullary constructors
-(`RTheory.withGround_constructionLaws`).  Over a builtin the base is not argument-wise at the
+requirements take, for the carrier of a model with ground equations: the layer of all its
+equations over a base argument-wise at every constructor (`opacityProof`), whose right-hand sides
+at constructors are public constants or nullary constructors
+(`RTheory.withDestructors_constructionLaws`).  Over a builtin the base is not argument-wise at the
 builtin's symbols, the proof does not elaborate, and the model has no fresh names. -/
 def groundLaws : String :=
-  "Tamalean.Core.RTheory.withGround_constructionLaws baseRtheory groundRules _ _\n" ++
+  "Tamalean.Core.RTheory.withDestructors_constructionLaws _ equationRules _ _\n" ++
     s!"    {opacityProof} (by decide)"
 
-/-- **A model with ground equations.**  The theory is a stack: the builtin, the model's
-destructor equations (`RTheory.withDestructors`) on top of it, and the ground equations
-(`RTheory.withGround`) on top of that.  The block emits both ends of the last step.
+/-- **A model with ground equations.**  The theory is the builtin with all the model's equations
+in one layer (`RTheory.withDestructors`): its destructor equations (`destructors`) and its ground
+ones (`groundRules`), together `equationRules`, as Tamarin has one class of subterm-convergent
+equations.
 
 * `baseRtheory` and `baseRegistry` are the model without its ground equations: exactly the
   theory and registry the block would emit if the ground equations were deleted.
@@ -1898,20 +1892,22 @@ def emitGroundModel (tables : Tables) (groundDefs : Array (String × String))
   let (base, composable) := builtinRTheory tables.theory
   emitCmd ("def destructors : DestructorRules protocolSig.toGTermSignature where\n" ++
     "  rules := axioms.map (·.rule)\n" ++
-    "  rhs_var := by decide\n" ++
+    "  rhs_admitted := by decide\n" ++
     "  heads_nodup := by decide\n" ++
     "  args_freshFree := by decide")
   emitCmd ("def baseRtheory : RTheory protocolSig.toGTermSignature :=\n" ++
     s!"  RTheory.withDestructors ({base}) destructors ({composable}) \
-      ⟨by decide, by decide⟩")
+      ⟨by decide, by decide, by decide⟩")
+  emitCmd ("def equationRules : DestructorRules protocolSig.toGTermSignature :=\n" ++
+    "  destructors.addGround groundRules (by decide)")
   let baseTheoryField :=
     if tables.theory.isNone then
       "  theory := GTheory.ofRTheoryCS baseRtheory\n" ++
         "    (by intro f hf; cases f <;> first | rfl | exact absurd hf (by decide))\n"
     else "  theory := GTheory.ofRTheory baseRtheory\n"
   emitCmd ("def rtheory : RTheory protocolSig.toGTermSignature :=\n" ++
-    s!"  RTheory.withGround baseRtheory groundRules (withDestructors_alienSubterm _ _ _ _) \
-      ⟨by decide, by decide, by decide, by decide⟩")
+    s!"  RTheory.withDestructors ({base}) equationRules ({composable}) \
+      ⟨by decide, by decide, by decide⟩")
   emitCmd (s!"def baseRegistry : GRuleRegistry protocolSig where\n" ++
     s!"  rules := {attackerRules} ++ [{ruleNames}]\n" ++ baseTheoryField ++ constructorOnlyFields)
   emitCmd (s!"def registry : GRuleRegistry protocolSig where\n" ++
@@ -1940,13 +1936,13 @@ def emitGroundModel (tables : Tables) (groundDefs : Array (String × String))
     (ruleNames, thys, unions, rootsProof tables.theory "baseRtheory") (normalProofs tables.theory)
     (unionProofs tables.theory "baseRtheory") (emitNormalDeduction "baseRegistry" tables.theory)
   let criteria ← emitRedundancyCriteria "registry" (ruleNames, thys, unions,
-    "Tamalean.Core.RTheory.withGround_keepsArgwiseRoots baseRtheory groundRules _ _ \
+    "Tamalean.Core.RTheory.withDestructors_keepsArgwiseRoots _ equationRules _ _ \
       (by decide +kernel)") (normalProofs tables.theory (ground := true))
     (unionProofs tables.theory "rtheory" (ground := true))
     (emitNormalDeduction "registry" tables.theory (ground := true)) groundLaws (ground := true)
   -- Graph sources: the source tables of both registries, for a model without an equational
-  -- builtin, whose carrier is a ground layer over a destructor layer (the ground equations bring
-  -- no deconstruction rule, so `registry`'s chains are the destructor layer's), and the tables
+  -- builtin, whose carrier is a destructor layer with ground equations (the ground equations bring
+  -- no deconstruction rule, so `registry`'s chains are its destructor equations'), and the tables
   -- with the criteria over Diffie–Hellman or xor, where normal deduction ends the chains; over
   -- multiset union, the exposure analysis, whose carrier laws are stated for the builtin with
   -- destructor equations, which is `baseRegistry`'s carrier.
@@ -2037,7 +2033,7 @@ def elabTheory (nm : Name) (items : Array Syntax)
         -- destructor equation.  (Everything else the layer needs is re-checked by `decide`.)
         if k != kind then
           throwErrorAt eq "tamarin_theory: `{f}` heads both a destructor equation and a ground \
-            equation; the ground layer needs its heads to be constructors"
+            equation; a ground equation's head must be a constructor"
         if kind == .ground then
           throwErrorAt eq "tamarin_theory: a second ground equation for `{f}` — at most \
             one ground equation per head symbol is supported"
@@ -2109,12 +2105,12 @@ def elabTheory (nm : Name) (items : Array Syntax)
   let (base, composable) := builtinRTheory tables.theory
   emitCmd ("def destructors : DestructorRules protocolSig.toGTermSignature where\n" ++
     "  rules := axioms.map (·.rule)\n" ++
-    "  rhs_var := by decide\n" ++
+    "  rhs_admitted := by decide\n" ++
     "  heads_nodup := by decide\n" ++
     "  args_freshFree := by decide")
   emitCmd ("def rtheory : RTheory protocolSig.toGTermSignature :=\n" ++
     s!"  RTheory.withDestructors ({base}) destructors ({composable}) \
-      ⟨by decide, by decide⟩")
+      ⟨by decide, by decide, by decide⟩")
   -- With no equational builtin the combined normalizer is *structural*: it fixes the
   -- atoms and is argument-wise at every non-destructor symbol.  That is what keeps the
   -- checker's reduction gates sharp (`ConstructorLaws.lean`).  Over a builtin the base

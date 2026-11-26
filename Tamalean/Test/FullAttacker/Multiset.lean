@@ -68,15 +68,15 @@ theorem ms_hashed_secret_full :
     (ModuloTheory.holds_of_holds_withDestructorConstructions hashed_secret)
 
 /-- A model over multiset union with a ground equation meets the requirements too: the ground
-layer over the union's (`GTheory.destructorNormal_withGround_theory`). -/
+layer over the union's, with the ground equations in it (`GTheory.destructorNormal_addGround_theory`). -/
 example : DestructorConstructions.Requirements Tamalean.Test.Sources.GroundUnion.registry where
   destructors := Tamalean.Test.Sources.GroundUnion.destructors
   ok := by decide +kernel
-  normal := GTheory.destructorNormal_withGround_theory _ _ _ _ _ _ _ (by decide) (by decide)
+  normal := GTheory.destructorNormal_addGround_theory _ _ _ _ _ _ (by decide) (by decide)
     (by intro f hf; cases f <;> first | rfl | exact absurd hf (by decide))
     (RTheory.ofAC_unionAt_of_not_opaque _)
   origin hok := DestructorConstructions.KUOrigin.of_roots hok
-    (GTheory.noCancel_withGround_theory _ _ _ _ _ _ _ (by decide) (by decide)
+    (GTheory.noCancel_addGround_theory _ _ _ _ _ _ (by decide) (by decide)
       (by intro f hf; cases f <;> first | rfl | exact absurd hf (by decide))
       (RTheory.ofAC_unionAt_of_not_opaque _))
 

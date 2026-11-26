@@ -55,10 +55,10 @@ normalized to a term that is no longer an application of a symbol of the theory 
   rule at every argument position (all decided by the kernel, `okB`), the carrier's layer-atom law
   (`GTheory.LayerAtomsLaw`), proved once per theory (`Tamalean.Theories.DHGroup.rtheory_layerAtomsClosed`,
   `Tamalean.Theories.Xor.xorTheory_layerAtomsClosed`) and lifted through the model's destructors
-  (`RTheory.withDestructors_layerAtomsLaw`) and ground equations
-  (`RTheory.withGround_layerAtomsLaw`), and that the carrier keeps every other constructor's root
-  off the layer (`GTheory.OffLayerRoots`: argument-wise there, `offLayerRoots_of_argwise`, or a
-  ground head, which normalizes to itself or to a constant, `RTheory.withGround_offLayerRoots`).
+  and ground equations (`RTheory.withDestructors_layerAtomsLaw`), and that the carrier keeps every
+  other constructor's root off the layer (`GTheory.OffLayerRoots`: argument-wise there,
+  `offLayerRoots_of_argwise`, or a ground head, which normalizes to itself or to a constant,
+  `RTheory.withDestructors_offLayerRoots`).
 
 The criterion asks of a construction's conclusion only that its root stays on the theory's
 layer, which is all eager splitting reads; Tamarin's ↓-normality of the whole instance is
@@ -113,23 +113,6 @@ theorem RTheory.withDestructors_layerAtomsClosed (R : RTheory Sig.toGTermSignatu
     LayerAtomsClosed (fun f => !R.isOpaque f) (RTheory.withDestructors R D hc hd).top :=
   destrTop_layerAtomsClosed R D hd hR
 
-/-- **The layer-atom law survives a ground layer**: a theory symbol is no ground head (ground heads
-are opaque to the theory below, `hT`), so the ground layer normalizes it as the theory does. -/
-theorem RTheory.withGround_layerAtomsLaw (B : RTheory Sig.toGTermSignature)
-    (G : GroundRules Sig.toGTermSignature) (hB : B.AlienSubterm) (hG : G.DisjointFrom B)
-    {inT : Sig.FunSym → Bool} (hlaw : LayerAtomsClosed inT B.top)
-    (hT : Sig.funSymbols.all (fun g => !inT g || !B.isOpaque g) = true) :
-    (GTheory.ofRTheory (RTheory.withGround B G hB hG)).LayerAtomsLaw inT := by
-  intro g hg vs w hw
-  have hop : B.isOpaque g = false := by
-    have := List.all_eq_true.mp hT g (Sig.funSymbols_complete g)
-    simpa [hg] using this
-  change w ∈ layerAtoms inT (Normalization.norm (groundTop B G) (.func g vs)) at hw
-  rw [Normalization.norm_func, groundTop_of_none B G (ruleFor_of_not_opaque B G hG hop)] at hw
-  obtain ⟨c, hc, hwc⟩ := hlaw g hg _ w hw
-  obtain ⟨v, hv, rfl⟩ := List.mem_map.mp hc
-  exact ⟨v, hv, hwc⟩
-
 /-- **The carrier keeps the other constructors' roots off the layer**: normalizing an
 application of a constructor that is not a symbol of the theory yields a term off the layer,
 and no application of another argument-wise symbol. -/
@@ -150,52 +133,66 @@ theorem GTheory.offLayerRoots_of_argwise (T : GTheory Sig) (inT : Sig.FunSym →
   rw [T.argwise_sound g hw]
   exact ⟨hg, fun f _ bs heq => by injection heq⟩
 
-/-- **A ground layer keeps them too**, when every constructor off the theory is opaque to the
-theory below (which then keeps its head) and no symbol opaque to it is a theory symbol: a ground
-head normalizes to itself or to a ground right-hand side, a quoted constant or a nullary symbol
-opaque to the theory below, which is off the layer and not argument-wise. -/
-theorem RTheory.withGround_offLayerRoots (B : RTheory Sig.toGTermSignature)
-    (G : GroundRules Sig.toGTermSignature) (hB : B.AlienSubterm) (hG : G.DisjointFrom B)
+open Normalization in
+/-- **The layer of a model's equations keeps them too**, when every constructor off the theory is
+opaque to the theory below (which then keeps its head) and has no rule or a ground one, and no
+symbol opaque to it is a theory symbol: a ground rule's head normalizes to itself or to a ground
+right-hand side, a quoted constant or a nullary symbol opaque to the theory below, which is off
+the layer and not argument-wise. -/
+theorem RTheory.withDestructors_offLayerRoots (R : RTheory Sig.toGTermSignature)
+    (D : DestructorRules Sig.toGTermSignature) (hc : R.Composable) (hd : D.DisjointFrom R)
     (inT : Sig.FunSym → Bool)
     (h : Sig.funSymbols.all (fun g =>
-      (Sig.isDestructor g || inT g || B.isOpaque g) && (!B.isOpaque g || !inT g)) = true) :
-    (GTheory.ofRTheory (RTheory.withGround B G hB hG)).OffLayerRoots inT := by
-  have hg' : ∀ g, (Sig.isDestructor g || inT g || B.isOpaque g) = true ∧
-      (!B.isOpaque g || !inT g) = true := fun g => by
+      (Sig.isDestructor g || inT g ||
+        (R.isOpaque g && (D.ruleFor g).all fun r => GRewriteRule.publicGround r.rhs)) &&
+      (!R.isOpaque g || !inT g)) = true) :
+    (GTheory.ofRTheory (RTheory.withDestructors R D hc hd)).OffLayerRoots inT := by
+  have hg' : ∀ g, (Sig.isDestructor g || inT g ||
+        (R.isOpaque g && (D.ruleFor g).all fun r => GRewriteRule.publicGround r.rhs)) = true ∧
+      (!R.isOpaque g || !inT g) = true := fun g => by
     have := List.all_eq_true.mp h g (Sig.funSymbols_complete g)
     simpa only [Bool.and_eq_true] using this
-  intro g hd hg vs
-  have hop : B.isOpaque g = true := by simpa [hd, hg] using (hg' g).1
-  change onLayer inT (Normalization.norm (groundTop B G) (.func g vs)) = false ∧
-    ∀ f, groundOpaque B G f = true → ∀ bs,
-      Normalization.norm (groundTop B G) (.func g vs) = .func f bs → g = f
+  intro g hd' hg vs
+  have hop : R.isOpaque g = true ∧ (D.ruleFor g).all (fun r => GRewriteRule.publicGround r.rhs) =
+      true := by simpa [hd', hg] using (hg' g).1
+  change onLayer inT (Normalization.norm (destrTop R D) (.func g vs)) = false ∧
+    ∀ f, destrOpaque R D f = true → ∀ bs,
+      Normalization.norm (destrTop R D) (.func g vs) = .func f bs → g = f
   rw [Normalization.norm_func]
-  -- `B` keeps the head of `g`, on the combination's (canonical) arguments
-  have hkeep : B.top g (vs.map (Normalization.norm (groundTop B G))) =
-      .func g (vs.map (Normalization.norm (groundTop B G))) :=
-    B.top_eq_of_opaque hop (canon_b_of_norm B G hB hG vs)
-  have kept : onLayer inT (.func g (vs.map (Normalization.norm (groundTop B G)))) = false ∧
-      ∀ f, groundOpaque B G f = true → ∀ bs,
-        GTerm.func g (vs.map (Normalization.norm (groundTop B G))) = .func f bs → g = f :=
+  have hcs : ∀ c ∈ vs.map (Normalization.norm (destrTop R D)), Canon R.top c := by
+    intro c hc'
+    obtain ⟨a, _, rfl⟩ := List.mem_map.mp hc'
+    exact canon_c_to_r R D hd (canon_norm (destrTop_topCanon R D hc hd) a)
+  -- `R` keeps the head of `g`, on the layer's (canonical) arguments
+  have hkeep : R.top g (vs.map (Normalization.norm (destrTop R D))) =
+      .func g (vs.map (Normalization.norm (destrTop R D))) := top_opaque_id R hop.1 hcs
+  have kept : onLayer inT (.func g (vs.map (Normalization.norm (destrTop R D)))) = false ∧
+      ∀ f, destrOpaque R D f = true → ∀ bs,
+        GTerm.func g (vs.map (Normalization.norm (destrTop R D))) = .func f bs → g = f :=
     ⟨hg, fun f _ bs heq => by injection heq⟩
-  cases hr : G.ruleFor g with
-  | none => rw [groundTop_of_none B G hr, hkeep]; exact kept
+  cases hr : D.ruleFor g with
+  | none => rw [destrTop_of_none R D hr, hkeep]; exact kept
   | some r =>
-      cases hm : dmatchList r.args (vs.map (Normalization.norm (groundTop B G))) [] with
-      | none => rw [groundTop_of_nomatch B G hr hm, hkeep]; exact kept
+      cases hm : dmatchList r.args (vs.map (Normalization.norm (destrTop R D))) [] with
+      | none => rw [destrTop_of_nomatch R D hr hm, hkeep]; exact kept
       | some σ =>
-          rw [groundTop_of_match B G hr hm]
-          obtain ⟨hrmem, -⟩ := G.ruleFor_some hr
-          rcases ground_result_cases B G hG hrmem with ⟨s, hs⟩ | ⟨c, -, hv, hc, -, hrhs⟩
+          rw [destrTop_of_match R D hr hm]
+          obtain ⟨hrmem, -⟩ := D.ruleFor_some hr
+          have hground : GRewriteRule.publicGround r.rhs = true := by
+            simpa [hr] using hop.2
+          rcases ground_result_cases R D hd hrmem hground (DBind.toVal σ) with ⟨s, hs⟩ |
+            ⟨c, -, hv, hc', -, hrhs⟩
           · rw [hs]; exact ⟨rfl, fun f _ bs heq => by cases heq⟩
           · rw [hv]
             refine ⟨?_, fun f hf bs heq => ?_⟩
             · have := (hg' c).2
-              simp only [hc, Bool.not_true, Bool.false_or, Bool.not_eq_true'] at this
+              simp only [hc', Bool.not_true, Bool.false_or, Bool.not_eq_true'] at this
               exact this
             · injection heq with hcf _
               subst hcf
-              simp [groundOpaque, hrhs] at hf
+              have := ((destrOpaque_iff R D).mp hf).2.2
+              rw [hrhs] at this
+              cases this
 
 /-! ## Construction steps -/
 
@@ -337,7 +334,7 @@ def okB : Bool :=
 deconstruction: the criterion is for theories whose constructions cancel, and a union's do
 not), the decidable part (`okB`), the carrier's layer-atom law for `inT`, and that it keeps the
 other constructors' roots off the layer (`GTheory.OffLayerRoots`: argument-wise there, or a
-ground layer over such a carrier).  A structure in `Type` (it holds the symbol predicate), so
+ground head).  A structure in `Type` (it holds the symbol predicate), so
 that the built-in criteria can take it as an option. -/
 structure Requirements (registry : GRuleRegistry Sig) : Type where
   /-- The symbols of the theory whose constructions may cancel. -/

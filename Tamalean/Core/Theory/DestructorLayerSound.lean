@@ -56,28 +56,155 @@ theorem mem_equations {r : GRewriteRule TSig} (h : r ∈ D.rules) :
     ((.func r.head r.args : GTermPattern TSig), r.rhs) ∈ D.equations :=
   List.mem_map_of_mem h
 
-theorem rhs_eq {r : GRewriteRule TSig} (h : r ∈ D.rules) :
-    ∃ x, r.rhs = .metaVar x ∧ ∃ p ∈ r.args, x ∈ p.metas := by
-  have := D.rhs_var r h
-  unfold GRewriteRule.rhsIsArgVar at this
-  split at this
-  · next x hx =>
-      simp only [decide_eq_true_eq, GTermPattern.metasList_eq, List.mem_flatMap] at this
-      exact ⟨x, hx, this⟩
-  · cases this
+/-- **A rule's right-hand side** is a variable of an argument pattern, or a public ground term. -/
+theorem rhs_cases {r : GRewriteRule TSig} (h : r ∈ D.rules) :
+    (∃ x, r.rhs = .metaVar x ∧ ∃ p ∈ r.args, x ∈ p.metas) ∨
+      GRewriteRule.publicGround r.rhs = true := by
+  have := D.rhs_admitted r h
+  unfold GRewriteRule.rhsAdmitted at this
+  rcases Bool.or_eq_true_iff.mp this with h1 | h1
+  · left
+    unfold GRewriteRule.rhsIsArgVar at h1
+    split at h1
+    · next x hx =>
+        simp only [decide_eq_true_eq, GTermPattern.metasList_eq, List.mem_flatMap] at h1
+        exact ⟨x, hx, h1⟩
+    · cases h1
+  · exact .inr h1
+
+theorem isRhsHead_of_mem {r : GRewriteRule TSig} (hr : r ∈ D.rules) {c : TSig.FunSym}
+    {ps : List (GTermPattern TSig)} (h : r.rhs = .func c ps) : D.isRhsHead c = true := by
+  unfold isRhsHead
+  exact List.any_eq_true.mpr ⟨r, hr, by simp [h, GRewriteRule.rhsHead?]⟩
+
+theorem mem_groundRules {r : GRewriteRule TSig} :
+    r ∈ D.groundRules ↔ r ∈ D.rules ∧ GRewriteRule.publicGround r.rhs = true := by
+  simp [groundRules]
+
+end DestructorRules
+
+/-! ## Ground right-hand sides -/
+
+/-- A public ground pattern is a quoted constant or a nullary application. -/
+theorem GRewriteRule.publicGround_cases {p : GTermPattern TSig}
+    (h : GRewriteRule.publicGround p = true) :
+    (∃ s, p = .const s) ∨ ∃ c, p = .func c [] := by
+  cases p with
+  | metaVar _ | fresh _ => simp [GRewriteRule.publicGround] at h
+  | const s => exact .inl ⟨s, rfl⟩
+  | func c ps =>
+      cases ps with
+      | nil => exact .inr ⟨c, rfl⟩
+      | cons _ _ => simp [GRewriteRule.publicGround] at h
+
+/-- A public ground pattern evaluates the same under every valuation. -/
+theorem GRewriteRule.publicGround_eval_indep {p : GTermPattern TSig}
+    (h : GRewriteRule.publicGround p = true) (τ τ' : TermValuation TSig) :
+    p.eval τ = p.eval τ' := by
+  rcases GRewriteRule.publicGround_cases h with ⟨s, rfl⟩ | ⟨c, rfl⟩ <;> rfl
+
+/-- A public ground pattern mentions no fresh name. -/
+theorem GRewriteRule.freshFree_of_publicGround {p : GTermPattern TSig}
+    (h : GRewriteRule.publicGround p = true) : p.freshFree = true := by
+  rcases GRewriteRule.publicGround_cases h with ⟨s, rfl⟩ | ⟨c, rfl⟩
+  · rfl
+  · simp [GTermPattern.freshFree_func]
+
+namespace DestructorRules
+
+variable (D : DestructorRules TSig)
 
 /-- No equation of the rules mentions a fresh name: the left-hand sides by `args_freshFree`,
-the right-hand sides are metavariables. -/
+the right-hand sides are metavariables or public ground terms. -/
 theorem equations_freshFree : D.equations.freshFree = true := by
   rw [equations, Equations.freshFree, List.all_eq_true]
   intro e he
   obtain ⟨r, hr, rfl⟩ := List.mem_map.mp he
-  obtain ⟨x, hx, -⟩ := D.rhs_eq hr
   have := D.args_freshFree r hr
   rw [GTermPattern.freshFreeList_eq] at this
-  simp [hx, this, GTermPattern.freshFree]
+  rcases D.rhs_cases hr with ⟨x, hx, -⟩ | hg
+  · simp [hx, this, GTermPattern.freshFree]
+  · simp [GTermPattern.freshFree_func, this, GRewriteRule.freshFree_of_publicGround hg]
 
 end DestructorRules
+
+/-! ## Ground rules -/
+
+namespace GroundRules
+
+variable (G : GroundRules TSig)
+
+theorem ruleFor_some {f : TSig.FunSym} {r : GRewriteRule TSig} (h : G.ruleFor f = some r) :
+    r ∈ G.rules ∧ r.head = f := by
+  unfold ruleFor at h
+  exact ⟨List.mem_of_find?_eq_some h, by simpa using List.find?_some h⟩
+
+private theorem ruleFor_of_mem_aux :
+    ∀ (rs : List (GRewriteRule TSig)), rs.Pairwise (fun a b => a.head ≠ b.head) →
+      ∀ {r : GRewriteRule TSig}, r ∈ rs → rs.find? (fun r' => r'.head = r.head) = some r
+  | [], _, _, h => by simp at h
+  | r' :: rs, hp, r, h => by
+      rw [List.pairwise_cons] at hp
+      simp only [List.mem_cons] at h
+      rcases h with rfl | h
+      · simp [List.find?]
+      · have hne : r'.head ≠ r.head := hp.1 r h
+        simp only [List.find?, decide_eq_false hne]
+        exact ruleFor_of_mem_aux rs hp.2 h
+
+theorem ruleFor_of_mem {r : GRewriteRule TSig} (h : r ∈ G.rules) : G.ruleFor r.head = some r :=
+  ruleFor_of_mem_aux G.rules G.heads_nodup h
+
+theorem hasRule_iff {f : TSig.FunSym} : G.hasRule f = true ↔ ∃ r, G.ruleFor f = some r := by
+  unfold hasRule
+  exact Option.isSome_iff_exists
+
+theorem hasRule_eq_false {f : TSig.FunSym} : G.hasRule f = false ↔ G.ruleFor f = none := by
+  unfold hasRule
+  simp
+
+theorem hasRule_of_mem {r : GRewriteRule TSig} (h : r ∈ G.rules) : G.hasRule r.head = true :=
+  G.hasRule_iff.mpr ⟨r, G.ruleFor_of_mem h⟩
+
+theorem mem_equations {r : GRewriteRule TSig} (h : r ∈ G.rules) :
+    ((.func r.head r.args : GTermPattern TSig), r.rhs) ∈ G.equations :=
+  List.mem_map_of_mem h
+
+theorem isRhsHead_of_mem {r : GRewriteRule TSig} (hr : r ∈ G.rules) {c : TSig.FunSym}
+    {ps : List (GTermPattern TSig)} (h : r.rhs = .func c ps) : G.isRhsHead c = true := by
+  unfold isRhsHead
+  exact List.any_eq_true.mpr ⟨r, hr, by simp [h, GRewriteRule.rhsHead?]⟩
+
+end GroundRules
+
+/-! ## A model's equations in one layer -/
+
+section AddGround
+
+variable (D : DestructorRules TSig) (G : GroundRules TSig)
+  (h : (D.rules ++ G.rules).Pairwise (fun a b => a.head ≠ b.head))
+
+theorem DestructorRules.addGround_ruleFor (f : TSig.FunSym) :
+    (D.addGround G h).ruleFor f = (D.ruleFor f).or (G.ruleFor f) := by
+  simp [DestructorRules.ruleFor, GroundRules.ruleFor, DestructorRules.addGround]
+
+theorem DestructorRules.addGround_isRhsHead (f : TSig.FunSym) :
+    (D.addGround G h).isRhsHead f = (D.isRhsHead f || G.isRhsHead f) := by
+  simp [DestructorRules.isRhsHead, GroundRules.isRhsHead, DestructorRules.addGround]
+
+theorem DestructorRules.addGround_equations :
+    (D.addGround G h).equations = D.equations ++ G.equations := by
+  simp [DestructorRules.equations, GroundRules.equations, DestructorRules.addGround]
+
+/-- The ground rules of the layer are `G`'s, when `D`'s right-hand sides are all variables. -/
+theorem DestructorRules.addGround_groundRules (hD : D.groundRules = []) :
+    (D.addGround G h).groundRules = G.rules := by
+  have hG : G.rules.filter (fun r => GRewriteRule.publicGround r.rhs) = G.rules :=
+    List.filter_eq_self.mpr fun r hr => G.rhs_ground r hr
+  simp only [DestructorRules.groundRules, DestructorRules.addGround, List.filter_append] at hD ⊢
+  rw [hD, hG, List.nil_append]
+
+end AddGround
 
 /-! ## Symbol discipline -/
 
@@ -102,6 +229,31 @@ theorem patConstructorList_iff {isOpaque hasRule : TSig.FunSym → Bool} :
   | p :: ps => by
       simp only [patConstructorList, Bool.and_eq_true, List.mem_cons, forall_eq_or_imp]
       exact and_congr_right fun _ => patConstructorList_iff
+
+/-! ## Avoiding a set of heads -/
+
+theorem patAvoidsList_iff {heads : TSig.FunSym → Bool} :
+    ∀ {ps : List (GTermPattern TSig)},
+      patAvoidsList heads ps = true ↔ ∀ p ∈ ps, patAvoids heads p = true
+  | [] => by simp [patAvoidsList]
+  | p :: ps => by
+      simp only [patAvoidsList, Bool.and_eq_true, List.mem_cons, forall_eq_or_imp]
+      exact and_congr_right fun _ => patAvoidsList_iff
+
+/-- A pattern over the symbols of a theory avoids the heads that are none of them. -/
+theorem patAvoids_of_patInTheory {isOpaque heads : TSig.FunSym → Bool}
+    (h : ∀ f, isOpaque f = false → heads f = false) :
+    ∀ p : GTermPattern TSig, patInTheory isOpaque p = true → patAvoids heads p = true := by
+  intro p
+  induction p using GTermPattern.inductionOn with
+  | metaVar _ => intro _; rfl
+  | fresh _ | const _ => intro hp; simp [patInTheory] at hp
+  | func f args ih =>
+      intro hp
+      simp only [patInTheory, patAvoids, Bool.and_eq_true, Bool.not_eq_eq_eq_not,
+        Bool.not_true] at hp ⊢
+      exact ⟨h f hp.1, patAvoidsList_iff.mpr fun q hq =>
+        ih q hq (patInTheoryList_iff.mp hp.2 q hq)⟩
 
 /-- What the combination needs from the base theory `R`. -/
 structure RTheory.Composable (R : RTheory TSig) : Prop where
@@ -133,6 +285,10 @@ structure DestructorRules.DisjointFrom (D : DestructorRules TSig) (R : RTheory T
   head_opaque : ∀ r ∈ D.rules, R.isOpaque r.head = true
   args_constructor : ∀ r ∈ D.rules,
     patConstructorList R.isOpaque (fun g => (D.ruleFor g).isSome) r.args = true
+  /-- a right-hand side is a constructor pattern too (trivially so for a variable; for a ground
+  one, its head is foreign to `R` and has no rule) -/
+  rhs_constructor : ∀ r ∈ D.rules,
+    patConstructor R.isOpaque (fun g => (D.ruleFor g).isSome) r.rhs = true
 
 /-! ## The combined constructor -/
 
@@ -154,15 +310,18 @@ theorem destrTop_of_match {f : TSig.FunSym} {r : GRewriteRule TSig} (h : D.ruleF
     destrTop R D f args = r.rhs.eval (DBind.toVal σ) := by
   simp [destrTop, h, hm]
 
-/-- A projection is a strict subterm of an argument. -/
-theorem match_result_subterm {r : GRewriteRule TSig} (hr : r ∈ D.rules)
+/-- **What a rule returns**: a projection, a subterm of an argument, or the rule's public ground
+right-hand side. -/
+theorem match_result_cases {r : GRewriteRule TSig} (hr : r ∈ D.rules)
     {args : List (GTerm TSig)} {σ : DBind TSig} (hm : dmatchList r.args args [] = some σ) :
-    ∃ a ∈ args, (r.rhs.eval (DBind.toVal σ)).IsSubterm a := by
-  obtain ⟨x, hrhs, p, hp, hx⟩ := D.rhs_eq hr
-  have hargs := dmatchList_sound hm σ (DBind.Extends.refl σ)
-  refine ⟨p.eval (DBind.toVal σ), hargs ▸ List.mem_map_of_mem hp, ?_⟩
-  rw [hrhs, GTermPattern.eval_metaVar]
-  exact eval_subterm_of_mem_metas _ hx
+    (∃ a ∈ args, (r.rhs.eval (DBind.toVal σ)).IsSubterm a) ∨
+      GRewriteRule.publicGround r.rhs = true := by
+  rcases D.rhs_cases hr with ⟨x, hrhs, p, hp, hx⟩ | hg
+  · have hargs := dmatchList_sound hm σ (DBind.Extends.refl σ)
+    refine .inl ⟨p.eval (DBind.toVal σ), hargs ▸ List.mem_map_of_mem hp, ?_⟩
+    rw [hrhs, GTermPattern.eval_metaVar]
+    exact eval_subterm_of_mem_metas _ hx
+  · exact .inr hg
 
 /-- A subterm is no larger than the term. -/
 theorem IsSubterm.sizeOf_le {u t : GTerm TSig} (h : u.IsSubterm t) : sizeOf u ≤ sizeOf t := by
@@ -173,21 +332,57 @@ theorem IsSubterm.sizeOf_le {u t : GTerm TSig} (h : u.IsSubterm t) : sizeOf u �
       simp only [GTerm.func.sizeOf_spec]
       omega
 
-/-- …hence never the whole application. -/
-theorem match_result_ne {r : GRewriteRule TSig} (hr : r ∈ D.rules) {f : TSig.FunSym}
-    {args : List (GTerm TSig)} {σ : DBind TSig} (hm : dmatchList r.args args [] = some σ) :
-    r.rhs.eval (DBind.toVal σ) ≠ .func f args := by
-  intro heq
-  obtain ⟨a, ha, hsub⟩ := match_result_subterm D hr hm
-  have h1 := IsSubterm.sizeOf_le hsub
-  have h2 := List.sizeOf_lt_of_mem ha
-  have h3 := congrArg sizeOf heq
-  simp only [GTerm.func.sizeOf_spec] at h3
-  omega
-
 variable (hc : R.Composable) (hd : D.DisjointFrom R)
 
 include hc hd
+
+omit hc in
+/-- **What a ground rule returns**, at every valuation: a quoted constant, or a nullary
+application of a symbol foreign to `R` that has no rule and is a right-hand-side head. -/
+theorem ground_result_cases {r : GRewriteRule TSig} (hr : r ∈ D.rules)
+    (hg : GRewriteRule.publicGround r.rhs = true) (τ : TermValuation TSig) :
+    (∃ s, r.rhs.eval τ = .const s) ∨
+      ∃ c, r.rhs = .func c [] ∧ r.rhs.eval τ = .func c [] ∧
+        R.isOpaque c = true ∧ D.ruleFor c = none ∧ D.isRhsHead c = true := by
+  rcases GRewriteRule.publicGround_cases hg with ⟨s, hs⟩ | ⟨c, hc⟩
+  · exact .inl ⟨s, by rw [hs]; rfl⟩
+  · have hcons := hd.rhs_constructor r hr
+    rw [hc] at hcons
+    simp only [patConstructor, patConstructorList, Bool.and_true, Bool.and_eq_true,
+      Bool.not_eq_eq_eq_not, Bool.not_true, Option.isSome_eq_false_iff,
+      Option.isNone_iff_eq_none] at hcons
+    exact .inr ⟨c, hc, by rw [hc]; rfl, hcons.1, hcons.2, D.isRhsHead_of_mem hr hc⟩
+
+omit hc in
+/-- A ground result contains no fresh atom. -/
+theorem ground_no_fresh {r : GRewriteRule TSig} (hr : r ∈ D.rules)
+    (hg : GRewriteRule.publicGround r.rhs = true) (τ : TermValuation TSig) (n : Nat) :
+    ¬ (GTerm.fresh n).IsSubterm (r.rhs.eval τ) := by
+  intro hsub
+  rcases ground_result_cases R D hd hr hg τ with ⟨s, hs⟩ | ⟨c, -, hv, -, -, -⟩
+  · rw [hs] at hsub; cases hsub
+  · rw [hv] at hsub
+    cases hsub with
+    | func ha _ => cases ha
+
+omit hc in
+/-- …hence never the application it replaced. -/
+theorem match_result_ne {r : GRewriteRule TSig} (hr : r ∈ D.rules)
+    {args : List (GTerm TSig)} {σ : DBind TSig} (hm : dmatchList r.args args [] = some σ) :
+    r.rhs.eval (DBind.toVal σ) ≠ .func r.head args := by
+  intro heq
+  rcases match_result_cases D hr hm with ⟨a, ha, hsub⟩ | hg
+  · have h1 := IsSubterm.sizeOf_le hsub
+    have h2 := List.sizeOf_lt_of_mem ha
+    have h3 := congrArg sizeOf heq
+    simp only [GTerm.func.sizeOf_spec] at h3
+    omega
+  · rcases ground_result_cases R D hd hr hg (DBind.toVal σ) with ⟨s, hs⟩ | ⟨c, -, hv, -, hnone, -⟩
+    · rw [hs] at heq; cases heq
+    · rw [hv] at heq
+      injection heq with h1 _
+      rw [h1, D.ruleFor_of_mem hr] at hnone
+      cases hnone
 
 omit hc in
 /-- A symbol of the theory has no destructor rule. -/
@@ -209,7 +404,7 @@ theorem top_opaque_id {f : TSig.FunSym} (hf : R.isOpaque f = true) {args : List 
   rw [norm_func, hmap] at h
   exact h
 
-omit hc hd in
+omit hc in
 /-- **Canonical for the combination ⇒ canonical for `R`.** -/
 theorem canon_c_to_r : ∀ {t : GTerm TSig}, Canon (destrTop R D) t → Canon R.top t
   | .fresh _, _ => trivial
@@ -226,7 +421,7 @@ theorem canon_c_to_r : ∀ {t : GTerm TSig}, Canon (destrTop R D) t → Canon R.
           | none => rw [destrTop_of_nomatch R D hg hm] at hfix; exact hfix
           | some σ =>
               rw [destrTop_of_match R D hg hm] at hfix
-              exact absurd hfix (match_result_ne D hr hm)
+              exact absurd hfix (match_result_ne R D hd hr hm)
 
 omit hc in
 /-- **Canonical for `R`, with combination-canonical foreign subterms ⇒ canonical for the
@@ -249,19 +444,32 @@ theorem canon_r_to_c : ∀ {u : GTerm TSig}, Canon R.top u →
           · rw [destrTop_of_none R D (ruleFor_of_inTheory R D hd hg)]
             exact hfix
 
+omit hc in
+/-- A ground result is canonical for the combination. -/
+theorem ground_canon {r : GRewriteRule TSig} (hr : r ∈ D.rules)
+    (hg : GRewriteRule.publicGround r.rhs = true) (τ : TermValuation TSig) :
+    Canon (destrTop R D) (r.rhs.eval τ) := by
+  rcases ground_result_cases R D hd hr hg τ with ⟨s, hs⟩ | ⟨c, -, hv, hco, hnone, -⟩
+  · rw [hs]; trivial
+  · rw [hv]
+    refine canon_func.mpr ⟨(fun a ha => by cases ha), ?_⟩
+    rw [destrTop_of_none R D hnone]
+    exact top_opaque_id R hco fun a ha => by cases ha
+
 /-- **The combination sends canonical arguments to a canonical result.** -/
 theorem destrTop_topCanon : TopCanon (destrTop R D) := by
   intro f args hargs
   have hargs' : ∀ a ∈ args, Canon (destrTop R D) a := canonList_iff.mp hargs
-  have hargsR : ∀ a ∈ args, Canon R.top a := fun a ha => canon_c_to_r R D (hargs' a ha)
+  have hargsR : ∀ a ∈ args, Canon R.top a := fun a ha => canon_c_to_r R D hd (hargs' a ha)
   cases hf : D.ruleFor f with
   | some r =>
       obtain ⟨hr, rfl⟩ := D.ruleFor_some hf
       cases hm : dmatchList r.args args [] with
       | some σ =>
           rw [destrTop_of_match R D hf hm]
-          obtain ⟨a, ha, hsub⟩ := match_result_subterm D hr hm
-          exact canon_of_subterm hsub (hargs' a ha)
+          rcases match_result_cases D hr hm with ⟨a, ha, hsub⟩ | hg
+          · exact canon_of_subterm hsub (hargs' a ha)
+          · exact ground_canon R D hd hr hg _
       | none =>
           rw [destrTop_of_nomatch R D hf hm, top_opaque_id R (hd.head_opaque r hr) hargsR]
           refine canon_func.mpr ⟨hargs', ?_⟩
@@ -291,7 +499,7 @@ theorem norm_c_eq_norm_r {τ : TermValuation TSig} (hτ : ∀ x, Canon (destrTop
       norm (destrTop R D) (p.eval τ) = norm R.top (p.eval τ)
   | .metaVar x, _ => by
       simp only [GTermPattern.eval_metaVar]
-      rw [canon_norm_eq (hτ x), canon_norm_eq (canon_c_to_r R D (hτ x))]
+      rw [canon_norm_eq (hτ x), canon_norm_eq (canon_c_to_r R D hd (hτ x))]
   | .fresh _, h | .const _, h => by simp [patInTheory] at h
   | .func f ps, h => by
       simp only [patInTheory, Bool.and_eq_true, Bool.not_eq_eq_eq_not, Bool.not_true] at h
@@ -322,7 +530,7 @@ theorem norm_c_constructor {τ : TermValuation TSig} (hτ : ∀ x, Canon (destrT
       intro a ha
       obtain ⟨p, hp, rfl⟩ := List.mem_map.mp ha
       have := norm_c_constructor hτ (patConstructorList_iff.mp hps p hp)
-      exact canon_c_to_r R D ((isNormalized_iff_canon (destrTop_topCanon R D hc hd) _).mp this)
+      exact canon_c_to_r R D hd ((isNormalized_iff_canon (destrTop_topCanon R D hc hd) _).mp this)
 
 /-! ## The certificate -/
 
@@ -361,7 +569,6 @@ theorem destrTop_equations_agree (lhs rhs : GTermPattern TSig)
     exact R.cert.equations_agree lhs rhs h τ
   · obtain ⟨r, hr, heq⟩ := List.mem_map.mp h
     obtain ⟨rfl, rfl⟩ := Prod.mk.inj heq
-    obtain ⟨x, hrhs, p, hp, hx⟩ := D.rhs_eq hr
     have hcons := patConstructorList_iff.mp (hd.args_constructor r hr)
     -- the left-hand side: arguments normalize to themselves, then the rule fires
     have hargs : r.args.map (fun q => norm (destrTop R D) (q.eval τ)) = r.args.map (·.eval τ) :=
@@ -369,10 +576,15 @@ theorem destrTop_equations_agree (lhs rhs : GTermPattern TSig)
     obtain ⟨σ, hσ, hcons', hbind⟩ := dmatchList_complete r.args τ [] (fun _ _ h => by
       simp [DBind.lookup?] at h)
     simp only [GTermPattern.eval_func, norm_func, List.map_map, Function.comp_def]
-    rw [hargs, destrTop_of_match R D (D.ruleFor_of_mem hr) hσ, hrhs]
-    simp only [GTermPattern.eval_metaVar]
-    rw [DBind.toVal_of_lookup (hbind x p hp hx)]
-    exact (canon_norm_eq (hτ x)).symm
+    rw [hargs, destrTop_of_match R D (D.ruleFor_of_mem hr) hσ]
+    rcases D.rhs_cases hr with ⟨x, hrhs, p, hp, hx⟩ | hg
+    · rw [hrhs]
+      simp only [GTermPattern.eval_metaVar]
+      rw [DBind.toVal_of_lookup (hbind x p hp hx)]
+      exact (canon_norm_eq (hτ x)).symm
+    · -- a ground right-hand side is the same at every valuation, and canonical
+      rw [GRewriteRule.publicGround_eval_indep hg τ (DBind.toVal σ)]
+      exact (canon_norm_eq (ground_canon R D hd hr hg _)).symm
 
 theorem destrTop_cert : NormalizerCert (R.equations ++ D.equations) (destrTop R D) where
   stays_equal := destrTop_stays_equal R D
@@ -389,7 +601,7 @@ theorem destrTop_fresh_occurs : NormFreshOccurs (norm (destrTop R D)) := by
     intro c hc'
     obtain ⟨a, _, rfl⟩ := List.mem_map.mp hc'
     exact canon_norm (destrTop_topCanon R D hc hd) a
-  have hcsR : ∀ c ∈ cs, Canon R.top c := fun c h' => canon_c_to_r R D (hcsC c h')
+  have hcsR : ∀ c ∈ cs, Canon R.top c := fun c h' => canon_c_to_r R D hd (hcsC c h')
   -- reduce to a statement about `cs`
   suffices ∃ c ∈ cs, (GTerm.fresh n).IsSubterm c by
     obtain ⟨c, hcmem, hsub⟩ := this
@@ -401,8 +613,9 @@ theorem destrTop_fresh_occurs : NormFreshOccurs (norm (destrTop R D)) := by
       cases hm : dmatchList r.args cs [] with
       | some σ =>
           rw [destrTop_of_match R D hf hm] at h
-          obtain ⟨c, hcmem, hsub⟩ := match_result_subterm D hr hm
-          exact ⟨c, hcmem, h ▸ hsub⟩
+          rcases match_result_cases D hr hm with ⟨c, hcmem, hsub⟩ | hg
+          · exact ⟨c, hcmem, h ▸ hsub⟩
+          · exact (ground_no_fresh R D hd hr hg _ n (by rw [h]; exact .refl _)).elim
       | none =>
           rw [destrTop_of_nomatch R D hf hm, top_opaque_id R (hd.head_opaque r hr) hcsR] at h
           cases h
@@ -419,9 +632,17 @@ theorem destrTop_fresh_occurs : NormFreshOccurs (norm (destrTop R D)) := by
 theorem destrTop_acNormal (t : GTerm TSig) :
     norm (AC.acTop R.ac) (norm (destrTop R D) t) = norm (destrTop R D) t := by
   have hR : Canon R.top (norm (destrTop R D) t) :=
-    canon_c_to_r R D (canon_norm (destrTop_topCanon R D hc hd) t)
+    canon_c_to_r R D hd (canon_norm (destrTop_topCanon R D hc hd) t)
   have := R.acNormal (norm (destrTop R D) t)
   rwa [canon_norm_eq hR] at this
+
+omit hc hd in
+/-- Unpacking the combined gate. -/
+theorem destrOpaque_iff {f : TSig.FunSym} :
+    destrOpaque R D f = true ↔
+      R.isOpaque f = true ∧ D.ruleFor f = none ∧ D.isRhsHead f = false := by
+  simp only [destrOpaque, Bool.and_eq_true, Bool.not_eq_eq_eq_not, Bool.not_true,
+    Option.isSome_eq_false_iff, Option.isNone_iff_eq_none, and_assoc]
 
 theorem destrTop_gated :
     GTermPattern.GatedShape (norm (destrTop R D)) (destrOpaque R D) (destrShapeSafe R D) where
@@ -435,7 +656,7 @@ theorem destrTop_gated :
     have hcsR : ∀ c ∈ cs, Canon R.top c := by
       intro c hc'
       obtain ⟨a, _, rfl⟩ := List.mem_map.mp hc'
-      exact canon_c_to_r R D (canon_norm (destrTop_topCanon R D hc hd) a)
+      exact canon_c_to_r R D hd (canon_norm (destrTop_topCanon R D hc hd) a)
     have hmap : cs.map (norm R.top) = cs :=
       (List.map_congr_left fun c h' => canon_norm_eq (hcsR c h')).trans (List.map_id _)
     have := R.gated.shape f hf.1 cs
@@ -443,25 +664,17 @@ theorem destrTop_gated :
     rw [this]
     simp [hcs]
   argwise f hf args := by
-    simp only [destrOpaque, Bool.and_eq_true, Bool.not_eq_eq_eq_not, Bool.not_true,
-      Option.isSome_eq_false_iff, Option.isNone_iff_eq_none] at hf
-    rw [norm_func, destrTop_of_none R D hf.2]
+    obtain ⟨hop, hnone, -⟩ := (destrOpaque_iff R D).mp hf
+    rw [norm_func, destrTop_of_none R D hnone]
     set cs := args.map (norm (destrTop R D)) with hcs
     have hcsR : ∀ c ∈ cs, Canon R.top c := by
       intro c hc'
       obtain ⟨a, _, rfl⟩ := List.mem_map.mp hc'
-      exact canon_c_to_r R D (canon_norm (destrTop_topCanon R D hc hd) a)
-    exact top_opaque_id R hf.1 hcsR
+      exact canon_c_to_r R D hd (canon_norm (destrTop_topCanon R D hc hd) a)
+    exact top_opaque_id R hop hcsR
   opaque_shape f hf := by
     simp only [destrOpaque, destrShapeSafe, Bool.and_eq_true] at hf ⊢
-    exact ⟨R.gated.opaque_shape f hf.1, hf.2⟩
-
-omit hc hd in
-/-- Unpacking the combined gate. -/
-theorem destrOpaque_iff {f : TSig.FunSym} :
-    destrOpaque R D f = true ↔ R.isOpaque f = true ∧ D.ruleFor f = none := by
-  simp only [destrOpaque, Bool.and_eq_true, Bool.not_eq_eq_eq_not, Bool.not_true,
-    Option.isSome_eq_false_iff, Option.isNone_iff_eq_none]
+    exact ⟨R.gated.opaque_shape f hf.1.1, hf.1.2⟩
 
 /-- **The alien-head law for the combined carrier**: a theory or destructor symbol yields an
 opaque-headed result only by exposing a subterm of an argument. -/
@@ -469,13 +682,13 @@ theorem destrTop_opaque_occurs :
     NormOpaqueOccurs (norm (destrTop R D)) (fun f => !destrOpaque R D f) := by
   intro f args hf g bs h hg
   have hgd : destrOpaque R D g = true := by simpa using hg
-  obtain ⟨hgo, hgnone⟩ := (destrOpaque_iff R D).mp hgd
+  obtain ⟨hgo, hgnone, hgrhs⟩ := (destrOpaque_iff R D).mp hgd
   rw [norm_func] at h
   set cs := args.map (norm (destrTop R D)) with hcs
   have hcsR : ∀ c ∈ cs, Canon R.top c := by
     intro c hc'
     obtain ⟨a, _, rfl⟩ := List.mem_map.mp hc'
-    exact canon_c_to_r R D (canon_norm (destrTop_topCanon R D hc hd) a)
+    exact canon_c_to_r R D hd (canon_norm (destrTop_topCanon R D hc hd) a)
   suffices hsuf : ∃ c ∈ cs, (GTerm.func g bs).IsSubterm c by
     obtain ⟨c, hcmem, hsub⟩ := hsuf
     obtain ⟨a, ha, rfl⟩ := List.mem_map.mp hcmem
@@ -486,8 +699,17 @@ theorem destrTop_opaque_occurs :
       cases hm : dmatchList r.args cs [] with
       | some σ =>
           rw [destrTop_of_match R D hfr hm] at h
-          obtain ⟨c, hcmem, hsub⟩ := match_result_subterm D hr hm
-          exact ⟨c, hcmem, h ▸ hsub⟩
+          rcases match_result_cases D hr hm with ⟨c, hcmem, hsub⟩ | hg
+          · exact ⟨c, hcmem, h ▸ hsub⟩
+          · -- a ground result is a constant or a right-hand-side head, which the gate excludes
+            rcases ground_result_cases R D hd hr hg (DBind.toVal σ) with ⟨s, hs⟩ |
+              ⟨c, -, hv, -, -, hcr⟩
+            · rw [hs] at h; cases h
+            · rw [hv] at h
+              injection h with h1 _
+              subst h1
+              rw [hcr] at hgrhs
+              cases hgrhs
       | none =>
           rw [destrTop_of_nomatch R D hfr hm,
             top_opaque_id R (hd.head_opaque r hr) hcsR] at h
@@ -496,17 +718,21 @@ theorem destrTop_opaque_occurs :
           exact absurd (hfr.symm.trans hgnone) (by simp)
   | none =>
       rw [destrTop_of_none R D hfr] at h
-      have hop : R.isOpaque f = false := by
-        have hfd : destrOpaque R D f = false := by simpa using hf
-        simpa [destrOpaque, hfr] using hfd
-      refine hc.alien_subterm f hop cs (.func g bs) (by rw [h]; exact .refl _) ?_
-      intro g' bs' heq
-      cases heq
-      exact hgo
+      cases hop : R.isOpaque f with
+      | true =>
+          rw [top_opaque_id R hop hcsR] at h
+          injection h with h1 _
+          subst h1
+          simp [hgd] at hf
+      | false =>
+          refine hc.alien_subterm f hop cs (.func g bs) (by rw [h]; exact .refl _) ?_
+          intro g' bs' heq
+          cases heq
+          exact hgo
 
 /-- The combination's normal forms are normal forms of `R`. -/
 theorem destrTop_normal (t : GTerm TSig) (ht : norm (destrTop R D) t = t) : norm R.top t = t :=
-  canon_norm_eq (canon_c_to_r R D ((isNormalized_iff_canon (destrTop_topCanon R D hc hd) t).mp ht))
+  canon_norm_eq (canon_c_to_r R D hd ((isNormalized_iff_canon (destrTop_topCanon R D hc hd) t).mp ht))
 
 /-- On its own normal forms, the combination normalizes an application of a symbol of `R`'s
 theory as `R` does. -/
@@ -603,7 +829,7 @@ theorem destrTop_torsionFree {G : SymbolGroup TSig} (h : G.TorsionFree (norm R.t
     G.TorsionFree (norm (destrTop R D)) := by
   intro n a ha
   have hx : norm R.top (norm (destrTop R D) a) = norm (destrTop R D) a :=
-    canon_norm_eq (canon_c_to_r R D (canon_norm (destrTop_topCanon R D hc hd) a))
+    canon_norm_eq (canon_c_to_r R D hd (canon_norm (destrTop_topCanon R D hc hd) a))
   have hu : norm (destrTop R D) G.unitT = norm R.top G.unitT := by
     simp only [SymbolGroup.unitT, norm_func, List.map_nil, destrTop_of_none R D hunit]
   have hpow : ∀ k, norm (destrTop R D) (G.powT a k) =
@@ -618,6 +844,97 @@ theorem destrTop_torsionFree {G : SymbolGroup TSig} (h : G.TorsionFree (norm R.t
   have := h n _ ha
   rw [hx] at this
   rw [this, hu]
+
+/-- **The law of a ground rule head's table** (`GroundRules.ruleVariants`): at arguments in normal
+form the rule matches, and the application normalizes to the right-hand side; or it does not, and
+the application is its own normal form, since its head is `R`-opaque. -/
+theorem destrTop_ruleVariants {r : GRewriteRule TSig} (hr : r ∈ D.rules)
+    (hg : GRewriteRule.publicGround r.rhs = true) :
+    (GroundRules.ruleVariants r).Cover (norm (destrTop R D)) := by
+  intro args hlen hargs
+  have hidem := destrTop_idem R D hc hd
+  have hmap : args.map (norm (destrTop R D)) = args :=
+    (List.map_congr_left (g := id) hargs).trans (List.map_id _)
+  have happ : norm (destrTop R D) (.func r.head args) = destrTop R D r.head args := by
+    rw [norm_func, hmap]
+  have hrule := D.ruleFor_of_mem hr
+  cases hm : dmatchList r.args args [] with
+  | some σ =>
+      -- the rule's case, at the normal forms of the values the match gives
+      have hσ := dmatchList_sound hm σ (DBind.Extends.refl σ)
+      refine ⟨_, List.mem_cons_self .., fun m => norm (destrTop R D) (DBind.toVal σ m),
+        fun m _ => hidem _, ?_, by simp, by simp, ?_⟩
+      · change r.args.map (fun p => norm (destrTop R D)
+          (p.eval fun m => norm (destrTop R D) (DBind.toVal σ m))) = args
+        rw [← hmap, ← hσ, List.map_map]
+        exact List.map_congr_left fun p _ =>
+          (norm_eval_normTerm_valuation hidem (DBind.toVal σ) p).symm
+      · show norm (destrTop R D) (.func r.head args) = norm (destrTop R D) (r.rhs.eval _)
+        rw [happ, destrTop_of_match R D hrule hm, canon_norm_eq (ground_canon R D hd hr hg _)]
+        exact GRewriteRule.publicGround_eval_indep hg _ _
+  | none =>
+      -- the normal form: the arguments are the values of `?0`, …
+      have hlen' : args.length = r.args.length := hlen
+      have hlist : (List.range r.args.length).map (fun i => args.getD i (.const "")) = args :=
+        List.ext_getElem (by simp [hlen']) fun i h₁ h₂ => by
+          simp [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem h₂]
+      have hbare : (GroundRules.bareApp r.head r.args.length).eval
+          (fun m => args.getD m.val (.const "")) = .func r.head args := by
+        simp only [GroundRules.bareApp, GTermPattern.eval_func, List.map_map, Function.comp_def,
+          GTermPattern.eval_metaVar]
+        rw [hlist]
+      have hnormal : norm (destrTop R D) (.func r.head args) = .func r.head args := by
+        rw [happ, destrTop_of_nomatch R D hrule hm]
+        exact top_opaque_id R (hd.head_opaque r hr) fun a ha => canon_c_to_r R D hd
+          ((isNormalized_iff_canon (destrTop_topCanon R D hc hd) a).mp (hargs a ha))
+      refine ⟨_, List.mem_cons_of_mem _ (List.mem_singleton_self _),
+        fun m => args.getD m.val (.const ""), fun m _ => ?_, ?_, by simp, ?_, ?_⟩
+      · change norm (destrTop R D) (args.getD m.val (.const "")) = args.getD m.val (.const "")
+        rw [List.getD_eq_getElem?_getD]
+        cases h : args[m.val]? with
+        | some a => exact hargs a (List.mem_of_getElem? h)
+        | none => simp
+      · change ((List.range r.args.length).map fun i => GTermPattern.metaVar ⟨i⟩).map
+          (fun p => norm (destrTop R D) (p.eval fun m => args.getD m.val (.const ""))) = args
+        rw [List.map_map]
+        conv_rhs => rw [← hmap, ← hlist, List.map_map]
+        rfl
+      · simp only [List.mem_singleton, forall_eq]
+        rw [hbare, hnormal]
+      · change _ = norm (destrTop R D) ((GroundRules.bareApp r.head r.args.length).eval
+          fun m => args.getD m.val (.const ""))
+        rw [hbare]
+        rfl
+
+/-- **The rewriting law of a ground rule head's table**: its one case that does not keep the
+application is the rule's own.  Its argument patterns are constructor patterns
+(`DisjointFrom.args_constructor`), so at any values their normal forms are their instances at the
+values' normal forms (`norm_c_constructor`), which the rule matches (`dmatchList_complete`): the
+application reduces to the right-hand side, which is not it (`match_result_ne`). -/
+theorem destrTop_ruleVariants_rewrites {r : GRewriteRule TSig} (hr : r ∈ D.rules) :
+    (GroundRules.ruleVariants r).Rewrites (norm (destrTop R D)) := by
+  intro c hc' hk σ _
+  simp only [GroundRules.ruleVariants, List.mem_cons, List.not_mem_nil, or_false] at hc'
+  rcases hc' with rfl | rfl
+  · -- the rule's case: the application reduces
+    have htop := destrTop_topCanon R D hc hd
+    let τ : TermValuation TSig := fun m => norm (destrTop R D) (σ m)
+    have hτ : ∀ x, Canon (destrTop R D) (τ x) := fun x => canon_norm htop (σ x)
+    have hcons := patConstructorList_iff.mp (hd.args_constructor r hr)
+    have hargs : r.args.map (fun p => norm (destrTop R D) (p.eval σ)) = r.args.map (·.eval τ) :=
+      List.map_congr_left fun p hp => by
+        rw [norm_eval_normTerm_valuation (destrTop_idem R D hc hd) σ p]
+        exact norm_c_constructor R D hc hd hτ (hcons p hp)
+    have hnorm : (r.args.map (·.eval τ)).map (norm (destrTop R D)) = r.args.map (·.eval τ) := by
+      rw [List.map_map]
+      exact List.map_congr_left fun p hp => norm_c_constructor R D hc hd hτ (hcons p hp)
+    obtain ⟨σ', hm, -, -⟩ := dmatchList_complete r.args τ [] fun _ _ h => by cases h
+    show norm (destrTop R D) (.func r.head (r.args.map fun p => norm (destrTop R D) (p.eval σ)))
+      ≠ .func r.head (r.args.map fun p => norm (destrTop R D) (p.eval σ))
+    rw [hargs, norm_func, hnorm, destrTop_of_match R D (D.ruleFor_of_mem hr) hm]
+    exact match_result_ne R D hd hr hm
+  · -- the application to `?0`, …, a normal form, keeps the application
+    simp [Variant.keepsApplication, GroundRules.bareApp, GroundRules.ruleVariants] at hk
 
 /-- **The combined rewrite theory**: `R`'s AC part, `R`'s rules together with the destructor
 equations, and the combined constructor — certified. -/
@@ -640,10 +957,17 @@ def _root_.Tamalean.Core.RTheory.withDestructors : RTheory TSig where
   gated := destrTop_gated R D hc hd
   towerHead := R.towerHead
   towerHead_sound := destrTop_towerHead R D hd
-  alienHead := true
+  -- the law holds of every layer (`destrTop_opaque_occurs`); the carrier records it for a layer
+  -- without ground rules only, as the carriers did when the ground rules had a layer of their own
+  alienHead := D.groundRules.isEmpty
   alienHead_sound := fun _ => destrTop_opaque_occurs R D hc hd
   variants := R.variants
   variants_sound := fun _ h => destrTop_variants R D hc hd h
+  topVariants := D.groundVariants
+  topVariants_sound := fun _ h => by
+    obtain ⟨r, hr, rfl⟩ := List.mem_map.mp h
+    obtain ⟨hrm, hg⟩ := D.mem_groundRules.mp hr
+    exact ⟨destrTop_ruleVariants R D hc hd hrm hg, destrTop_ruleVariants_rewrites R D hc hd hrm⟩
   groups := R.groups
   groups_sound := fun _ h => destrTop_groups R D hc hd h
   torsionFree G := R.torsionFree G && (D.ruleFor G.op).isNone && (D.ruleFor G.unit).isNone

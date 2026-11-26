@@ -4,7 +4,6 @@ public import Tamalean.Core.FullAttacker.Swap
 import Tamalean.Core.FullAttacker.Registry
 public import Tamalean.Core.NonRedundant.DeconstructionFirst
 public import Tamalean.Core.Theory.DestructorLayerSound
-public import Tamalean.Core.Theory.GroundLayerSound
 public import Tamalean.Core.Normalized.ConstructorLaws
 import Tamalean.Core.Theory.DestructorMatchSound
 
@@ -24,8 +23,8 @@ for that it needs to know three things of the model, collected in
   true`) and the equations of its builtin theory (`GTheory.SwapLaw`), whose symbols and heads the
   destructor equations do not mention.  The carriers the frontend builds have it: without an
   equational builtin (`GTheory.destructorNormal_ofRTheoryCS`) and with ground equations
-  (`GTheory.destructorNormal_withGround`); with a builtin, from the builtin's law for the swap
-  (`GTheory.destructorNormal_withDestructors`, `GTheory.swapLaw_withGround`);
+  (`GTheory.destructorNormal_addGround`); with a builtin, from the builtin's law for the swap
+  (`GTheory.destructorNormal_withDestructors`, `GTheory.swapLaw_addGround`);
 * **where the attacker's knowledge comes from** (`DestructorConstructions.KUOrigin`): when he knows
   an application of an argument-wise constructor he has not received (no `KD`), he knows its
   arguments, or deconstruction steps give him its `KD`.  Without cancellation the first always
@@ -100,7 +99,7 @@ theorem GTermPattern.avoidsHeads_func {bad : TSig.FunSym → Bool} {f : TSig.Fun
   rw [GTermPattern.avoidsHeads_func_eq, Bool.and_eq_true, List.all_eq_true] at h
   exact ⟨by simpa using h.1, h.2⟩
 
-/-- A constructor pattern of the ground layer avoids the theory's symbols and the ground heads. -/
+/-- A constructor pattern of the layer avoids the theory's symbols and the ground heads. -/
 theorem patAvoids_of_patConstructor {isOp hasRule heads : TSig.FunSym → Bool}
     (hh : ∀ f, heads f = true → isOp f = false ∨ hasRule f = true) :
     ∀ p : GTermPattern TSig, patConstructor isOp hasRule p = true → patAvoids heads p = true := by
@@ -211,7 +210,7 @@ theorem GTheory.destructorNormal_ofRTheoryCS (D : DestructorRules Sig.toGTermSig
       exact List.map_congr_left hargs
     rw [norm_func, hmap]
     exact destrTop_cases _ D rfl fun a ha =>
-      canon_c_to_r _ D (hargs a ha ▸ canon_norm (destrTop_topCanon _ D hc hd) a)
+      canon_c_to_r _ D hd (hargs a ha ▸ canon_norm (destrTop_topCanon _ D hc hd) a)
   ground := ⟨fun _ => false, [],
     GTheory.swapLaw_of_structural (GTheory.ofRTheoryCS_structural _ hop)
       (fun f args h a ha => isNormalized_of_subterm (destrTop_topCanon _ D hc hd)
@@ -233,28 +232,26 @@ theorem GTheory.noCancel_ofRTheoryCS (D : DestructorRules Sig.toGTermSignature)
 /-! ### Carriers with ground equations -/
 
 /-- **The swap's law of the carrier the frontend builds for a model with ground equations** (the
-ground layer `RTheory.withGround` over the destructor layer over a base), given the base theory's
-law at the carrier (`htheory`): it reads its destructor equations, and its equations at
+layer of its destructor equations `D` and its ground equations `G` over a base), given the base
+theory's law at the carrier (`htheory`): it reads its destructor equations, and its equations at
 constructors are its ground ones and the base's theory. -/
-theorem GTheory.swapLaw_withGround (R : RTheory Sig.toGTermSignature)
-    (D : DestructorRules Sig.toGTermSignature) (hc : R.Composable) (hd : D.DisjointFrom R)
-    (G : GroundRules Sig.toGTermSignature) (hB : (RTheory.withDestructors R D hc hd).AlienSubterm)
-    (hG : G.DisjointFrom (RTheory.withDestructors R D hc hd))
+theorem GTheory.swapLaw_addGround (R : RTheory Sig.toGTermSignature)
+    (D : DestructorRules Sig.toGTermSignature) (G : GroundRules Sig.toGTermSignature)
+    (h : (D.rules ++ G.rules).Pairwise (fun a b => a.head ≠ b.head)) (hc : R.Composable)
+    (hd : (D.addGround G h).DisjointFrom R)
     (hDd : (D.rules.all fun r => Sig.isDestructor r.head) = true)
     (hshape : G.rules.all GRewriteRule.groundShapeB = true)
     (hRd : ∀ f, Sig.isDestructor f = true → R.isOpaque f = true)
     (htheory : ∀ f, (!R.isOpaque f) = true → ∀ β : Sig.GTerm → Sig.GTerm,
       (∀ g, (!R.isOpaque g) = true → ∀ args, β (.func g args) = .func g (args.map β)) →
       ∀ args : List Sig.GTerm, (∀ a ∈ args,
-        (GTheory.ofRTheory (RTheory.withGround (RTheory.withDestructors R D hc hd) G hB hG)).normTerm
-          a = a) →
-        (GTheory.ofRTheory (RTheory.withGround (RTheory.withDestructors R D hc hd) G hB hG)).normTerm
-            (β ((GTheory.ofRTheory
-              (RTheory.withGround (RTheory.withDestructors R D hc hd) G hB hG)).normTerm
+        (GTheory.ofRTheory (RTheory.withDestructors R (D.addGround G h) hc hd)).normTerm a = a) →
+        (GTheory.ofRTheory (RTheory.withDestructors R (D.addGround G h) hc hd)).normTerm
+            (β ((GTheory.ofRTheory (RTheory.withDestructors R (D.addGround G h) hc hd)).normTerm
                 (.func f args))) =
-          (GTheory.ofRTheory (RTheory.withGround (RTheory.withDestructors R D hc hd) G hB hG)).normTerm
+          (GTheory.ofRTheory (RTheory.withDestructors R (D.addGround G h) hc hd)).normTerm
             (.func f (args.map β))) :
-    let T := GTheory.ofRTheory (RTheory.withGround (RTheory.withDestructors R D hc hd) G hB hG)
+    let T := GTheory.ofRTheory (RTheory.withDestructors R (D.addGround G h) hc hd)
     (∀ d, Sig.isDestructor d = true → ∀ args : List Sig.GTerm,
       (∀ a ∈ args, T.normTerm a = a) →
         T.normTerm (.func d args) = .func d args ∨
@@ -262,130 +259,102 @@ theorem GTheory.swapLaw_withGround (R : RTheory Sig.toGTermSignature)
             args = r.args.map (·.eval σ) ∧ T.normTerm (.func d args) = r.rhs.eval σ) ∧
     T.SwapLaw (fun f => !R.isOpaque f) G.rules := by
   intro T
-  set B := RTheory.withDestructors R D hc hd with hBdef
-  set Rc := RTheory.withGround B G hB hG with hRc
+  set E := D.addGround G h with hE
   set Th : Sig.FunSym → Bool := fun f => !R.isOpaque f with hTh
   have hshape' : ∀ r ∈ G.rules, r.groundShapeB = true := List.all_eq_true.mp hshape
-  -- on normal arguments, normalization is the combined constructor, on `B`-canonical arguments
+  have hmemG : ∀ r ∈ G.rules, r ∈ E.rules := fun r hr => List.mem_append_right _ hr
+  -- on normal arguments, normalization is the layer's constructor, on `R`-canonical arguments
   have hnorm : ∀ f (args : List Sig.GTerm), (∀ a ∈ args, T.normTerm a = a) →
-      T.normTerm (.func f args) = groundTop B G f args := by
+      T.normTerm (.func f args) = destrTop R E f args := by
     intro f args hargs
-    have hmap : args.map (norm (groundTop B G)) = args := by
+    have hmap : args.map (norm (destrTop R E)) = args := by
       conv_rhs => rw [← List.map_id args]
       exact List.map_congr_left hargs
-    show norm (groundTop B G) (.func f args) = _
+    show norm (destrTop R E) (.func f args) = _
     rw [norm_func, hmap]
   have hcanon : ∀ (args : List Sig.GTerm), (∀ a ∈ args, T.normTerm a = a) →
-      ∀ a ∈ args, Canon B.top a := fun args hargs a ha =>
-    canon_g_to_b B G hG ((hargs a ha : norm (groundTop B G) a = a) ▸
-      canon_norm (groundTop_topCanon B G hB hG) a)
-  -- a symbol with a ground equation is no destructor
-  have hGd : ∀ d, Sig.isDestructor d = true → G.ruleFor d = none := by
-    intro d hd'
-    cases h : G.ruleFor d with
-    | none => rfl
-    | some r =>
-        obtain ⟨hr, rfl⟩ := G.ruleFor_some h
-        rw [GRewriteRule.groundShape_head (hshape' r hr)] at hd'
-        cases hd'
-  -- a constructor has no destructor equation
-  have hDc : ∀ f, Sig.isDestructor f = false → D.ruleFor f = none := by
-    intro f hf
-    cases h : D.ruleFor f with
-    | none => rfl
-    | some r =>
-        obtain ⟨hr, rfl⟩ := D.ruleFor_some h
-        rw [(List.all_eq_true.mp hDd) r hr] at hf
-        cases hf
-  have hBop : ∀ f, Sig.isDestructor f = false → Th f = false → B.isOpaque f = true := by
-    intro f hf hth
-    show destrOpaque R D f = true
-    have : R.isOpaque f = true := by simpa [hTh] using hth
-    simp [destrOpaque, this, hDc f hf]
+      ∀ a ∈ args, Canon R.top a := fun args hargs a ha =>
+    canon_c_to_r R E hd ((hargs a ha : norm (destrTop R E) a = a) ▸
+      canon_norm (destrTop_topCanon R E hc hd) a)
+  -- a rule of the layer at a destructor is a destructor equation, at a constructor a ground one
+  have hsplit : ∀ r ∈ E.rules, (Sig.isDestructor r.head = true → r ∈ D.rules) ∧
+      (Sig.isDestructor r.head = false → r ∈ G.rules) := by
+    intro r hr
+    rcases List.mem_append.mp hr with hr | hr
+    · refine ⟨fun _ => hr, fun hf => ?_⟩
+      rw [(List.all_eq_true.mp hDd) r hr] at hf
+      cases hf
+    · refine ⟨fun hf => ?_, fun _ => hr⟩
+      rw [GRewriteRule.groundShape_head (hshape' r hr)] at hf
+      cases hf
   have hThG : ∀ r ∈ G.rules, Th r.head = false := by
     intro r hr
-    have := hG.head_opaque r hr
-    show (!R.isOpaque r.head) = false
-    have h2 : destrOpaque R D r.head = true := this
-    simp only [destrOpaque, Bool.and_eq_true] at h2
-    simp [h2.1]
+    have := hd.head_opaque r (hmemG r hr)
+    simp [hTh, this]
   refine ⟨fun d hdes args hargs => ?_, ?_⟩
-  · rw [hnorm d args hargs, groundTop_of_none B G (hGd d hdes)]
-    exact destrTop_cases R D (hRd d hdes) fun a ha => canon_c_to_r R D (hcanon args hargs a ha)
+  · rw [hnorm d args hargs]
+    rcases destrTop_cases R E (hRd d hdes) (hcanon args hargs) with h' | ⟨r, hr, rfl, σ, h'⟩
+    · exact .inl h'
+    · exact .inr ⟨r, (hsplit r hr).1 hdes, rfl, σ, h'⟩
   · refine ⟨fun n => rfl, fun c => rfl,
-      fun f args h a ha => isNormalized_of_subterm (groundTop_topCanon B G hB hG)
-        (.func ha (.refl _)) h,
+      fun f args h' a ha => isNormalized_of_subterm (destrTop_topCanon R E hc hd)
+        (.func ha (.refl _)) h',
       fun r hr => ⟨hshape' r hr, hThG r hr, fun p hp => ?_⟩,
       fun f hf => by
-        cases h : Sig.isDestructor f with
+        cases h' : Sig.isDestructor f with
         | false => rfl
-        | true => have := hRd f h; simp [hTh, this] at hf,
+        | true => have := hRd f h'; simp [hTh, this] at hf,
       fun f hf hth args hargs => ?_, fun r hr σ hσ => ?_, htheory⟩
-    · -- the ground equations' argument patterns are constructor patterns of the ground layer
-      have hcons := (patConstructorList_iff.mp (hG.args_constructor r hr)) p hp
+    · -- the ground equations' argument patterns are constructor patterns of the layer
+      have hcons := (patConstructorList_iff.mp (hd.args_constructor r (hmemG r hr))) p hp
       refine patAvoids_of_patConstructor (fun f hf => ?_) p hcons
       simp only [Bool.or_eq_true] at hf
       rcases hf with hf | hf
       · left
-        show destrOpaque R D f = false
-        have : R.isOpaque f = false := by simpa [hTh] using hf
-        simp [destrOpaque, this]
+        simpa [hTh] using hf
       · right
-        rw [GroundRules.hasRule_eq_groundHead]
-        exact hf
-    · rw [hnorm f args hargs]
-      cases hrf : G.ruleFor f with
-      | none =>
-          left
-          rw [groundTop_of_none B G hrf]
-          exact B.top_eq_of_opaque (hBop f hf hth) (hcanon args hargs)
-      | some r =>
-          obtain ⟨hrm, hhead⟩ := G.ruleFor_some hrf
-          cases hm : dmatchList r.args args [] with
-          | none =>
-              left
-              rw [groundTop_of_nomatch B G hrf hm]
-              exact B.top_eq_of_opaque (hBop f hf hth) (hcanon args hargs)
-          | some σ =>
-              right
-              refine ⟨r, hrm, hhead, DBind.toVal σ,
-                (dmatchList_sound hm σ (DBind.Extends.refl σ)).symm, ?_⟩
-              rw [groundTop_of_match B G hrf hm]
-              exact GRewriteRule.publicGround_eval_indep (G.rhs_ground r hrm) _ _
+        rw [← GroundRules.hasRule_eq_groundHead] at hf
+        obtain ⟨r', hr'⟩ := G.hasRule_iff.mp hf
+        rw [hE, DestructorRules.addGround_ruleFor, hr']
+        cases D.ruleFor f <;> rfl
+    · have hop : R.isOpaque f = true := by simpa [hTh] using hth
+      rw [hnorm f args hargs]
+      rcases destrTop_cases R E hop (hcanon args hargs) with h' | ⟨r, hr, rfl, σ, h'⟩
+      · exact .inl h'
+      · exact .inr ⟨r, (hsplit r hr).2 hf, rfl, σ, h'⟩
     · rw [hnorm r.head _ (fun a ha => by
         obtain ⟨p, hp, rfl⟩ := List.mem_map.mp ha
         exact hσ p hp)]
       obtain ⟨σ', hm, -, -⟩ := dmatchList_complete r.args σ [] (fun _ _ h => by cases h)
-      rw [groundTop_of_match B G (G.ruleFor_of_mem hr) hm]
+      rw [destrTop_of_match R E (E.ruleFor_of_mem (hmemG r hr)) hm]
       exact GRewriteRule.publicGround_eval_indep (G.rhs_ground r hr) _ _
 
 /-- **The carrier the frontend builds for a model with ground equations and no equational
 builtin**: the base is the empty theory. -/
-theorem GTheory.destructorNormal_withGround (R : RTheory Sig.toGTermSignature)
-    (D : DestructorRules Sig.toGTermSignature) (hc : R.Composable) (hd : D.DisjointFrom R)
-    (G : GroundRules Sig.toGTermSignature) (hB : (RTheory.withDestructors R D hc hd).AlienSubterm)
-    (hG : G.DisjointFrom (RTheory.withDestructors R D hc hd))
+theorem GTheory.destructorNormal_addGround (R : RTheory Sig.toGTermSignature)
+    (D : DestructorRules Sig.toGTermSignature) (G : GroundRules Sig.toGTermSignature)
+    (h : (D.rules ++ G.rules).Pairwise (fun a b => a.head ≠ b.head)) (hc : R.Composable)
+    (hd : (D.addGround G h).DisjointFrom R)
     (hDd : (D.rules.all fun r => Sig.isDestructor r.head) = true)
     (hshape : G.rules.all GRewriteRule.groundShapeB = true)
     (hop : ∀ f, R.isOpaque f = true) :
-    (GTheory.ofRTheory (RTheory.withGround (RTheory.withDestructors R D hc hd) G hB hG)).DestructorNormal
-      D :=
-  have h := GTheory.swapLaw_withGround R D hc hd G hB hG hDd hshape (fun f _ => hop f)
+    (GTheory.ofRTheory (RTheory.withDestructors R (D.addGround G h) hc hd)).DestructorNormal D :=
+  have h' := GTheory.swapLaw_addGround R D G h hc hd hDd hshape (fun f _ => hop f)
     (fun f hf => absurd hf (by simp [hop f]))
-  ⟨h.1, _, _, h.2⟩
+  ⟨h'.1, _, _, h'.2⟩
 
 /-- …with no theory to cancel. -/
-theorem GTheory.noCancel_withGround (R : RTheory Sig.toGTermSignature)
-    (D : DestructorRules Sig.toGTermSignature) (hc : R.Composable) (hd : D.DisjointFrom R)
-    (G : GroundRules Sig.toGTermSignature) (hB : (RTheory.withDestructors R D hc hd).AlienSubterm)
-    (hG : G.DisjointFrom (RTheory.withDestructors R D hc hd))
+theorem GTheory.noCancel_addGround (R : RTheory Sig.toGTermSignature)
+    (D : DestructorRules Sig.toGTermSignature) (G : GroundRules Sig.toGTermSignature)
+    (h : (D.rules ++ G.rules).Pairwise (fun a b => a.head ≠ b.head)) (hc : R.Composable)
+    (hd : (D.addGround G h).DisjointFrom R)
     (hDd : (D.rules.all fun r => Sig.isDestructor r.head) = true)
     (hshape : G.rules.all GRewriteRule.groundShapeB = true)
     (hop : ∀ f, R.isOpaque f = true) :
-    (GTheory.ofRTheory (RTheory.withGround (RTheory.withDestructors R D hc hd) G hB hG)).NoCancel :=
-  have h := GTheory.swapLaw_withGround R D hc hd G hB hG hDd hshape (fun f _ => hop f)
+    (GTheory.ofRTheory (RTheory.withDestructors R (D.addGround G h) hc hd)).NoCancel :=
+  have h' := GTheory.swapLaw_addGround R D G h hc hd hDd hshape (fun f _ => hop f)
     (fun f hf => absurd hf (by simp [hop f]))
-  ⟨_, _, h.2, fun f hf => absurd hf (by simp [hop f]), fun f hf => absurd hf (by simp [hop f])⟩
+  ⟨_, _, h'.2, fun f hf => absurd hf (by simp [hop f]), fun f hf => absurd hf (by simp [hop f])⟩
 
 /-! ### Carriers with a builtin theory -/
 
@@ -412,7 +381,7 @@ theorem GTheory.dest_withDestructors (R : RTheory Sig.toGTermSignature)
     exact List.map_congr_left hargs
   rw [norm_func, hmap]
   exact destrTop_cases R D (hRd d hdes) fun a ha =>
-    canon_c_to_r R D (hargs a ha ▸ canon_norm (destrTop_topCanon R D hc hd) a)
+    canon_c_to_r R D hd (hargs a ha ▸ canon_norm (destrTop_topCanon R D hc hd) a)
 
 /-- **The carrier the frontend builds for a model over a builtin theory and no ground equations**
 (the destructor layer over the theory) reads its destructor equations; with the theory's law for
@@ -490,7 +459,7 @@ def KUOrigin (registry : GRuleRegistry Sig) : Prop :=
 equations, the decided check (`okB`), what its normalizer does (`GTheory.DestructorNormal`), and
 where the attacker's knowledge comes from (`KUOrigin`, under the check).  For a generated model:
 `GTheory.destructorNormal_ofRTheoryCS` and `KUOrigin.of_roots` with
-`GTheory.noCancel_ofRTheoryCS` without an equational builtin, the `…_withGround` lemmas with
+`GTheory.noCancel_ofRTheoryCS` without an equational builtin, the `…_addGround` lemmas with
 ground equations; over a builtin, the builtin's carrier lemmas, with `KUOrigin.of_roots` for a
 theory that does not cancel and `KUOrigin.of_normalConstruction` for one that does. -/
 structure Requirements (registry : GRuleRegistry Sig) : Type where

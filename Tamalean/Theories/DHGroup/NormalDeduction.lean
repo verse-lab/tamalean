@@ -32,7 +32,7 @@ The requirements, and how each is decided for a model:
   carrier's layer laws (theorems of the DH group, lifted through the model's destructor and
   ground equations);
 * `factors`: the multiplication restriction on every rule (`multRestrictedB`, the kernel) and
-  the carrier's accessible-factor law (`FactorCarrier.withDestructors`, `.withGround`);
+  the carrier's accessible-factor law (`FactorCarrier.withDestructors`);
 * `symbols`: the theory symbols are the five of the DH group, with their arities (the kernel);
 * `readers`: every rule that reads `KD` is `coerce`, the equality check, a deconstruction rule
   of a theory symbol, or a destruction whose walk down its carrier is closed

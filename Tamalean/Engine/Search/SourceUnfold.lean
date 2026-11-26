@@ -173,17 +173,18 @@ is solved by the rules. -/
     else some (patternGoal T (.func f ((List.range n).map fun k => .metaVar ⟨k⟩)))
   apps ++ [patternGoal T (.metaVar ⟨0⟩)]
 
-/-- **The theory is a destructor layer over free constructors, or a ground layer over one**, read
-off the theory itself: it is structural (`GTheory.constructorStructural`), or every symbol that is
-no destructor and has an argument is argument-wise (`GTheory.argwise`) or has a table of variants
-for equations only (`SymbolVariants.equationsOnly`), the table a ground layer records for the head
-of each of its equations (`GroundRules.ruleVariants`).  The ground layer's other symbols that are
-not argument-wise are the constants its equations return, which have no argument.  The carrier of
-`builtins: signing` passes: `verify` has its table, `true` is a constant, and every other symbol
-is argument-wise.  Diffie–Hellman's, xor's and multiset union's fail, at `exp`, `⊕` and `+`.
+/-- **The theory is a destructor layer over free constructors, with ground equations or
+without**, read off the theory itself: it is structural (`GTheory.constructorStructural`), or
+every symbol that is no destructor and has an argument is argument-wise (`GTheory.argwise`) or has
+a table of variants for equations only (`SymbolVariants.equationsOnly`), the table the layer
+records for the head of each of its ground equations (`GroundRules.ruleVariants`).  The layer's
+other symbols that are not argument-wise are the constants its ground equations return, which have
+no argument.  The carrier of `builtins: signing` passes: `verify` has its table, `true` is a
+constant, and every other symbol is argument-wise.  Diffie–Hellman's, xor's and multiset union's
+fail, at `exp`, `⊕` and `+`.
 
 A ground equation brings no deconstruction rule (`c_verify` and `c_true` are constructions, as in
-Tamarin), so over such a theory the chains of a table end as over a destructor layer.  The
+Tamarin), so over such a theory the chains of a table are those of the destructor equations.  The
 source-table commands read it to decide whether a table is worth making
 (`Interactive.structuralOrGroundLayer`, the frontend's `emitSourceTables`); no certificate reads
 it. -/

@@ -93,17 +93,17 @@ that judged it closed.  Nothing is assumed.
 Over a theory that is no destructor layer over free constructors (an equational builtin), the
 theory's own deconstruction rules apply to any term it does not tell apart, the chains multiply
 up to the search's bound, and the table is too large to use.  The commands refuse such a
-registry, unless its theory is a ground layer over a destructor layer, as with `builtins:
-signing`, a test on the registry's own theory (`GTheory.structuralOrGroundLayerB`: every symbol
-that is no destructor and has an argument is argument-wise, or the head of a ground equation):
+registry, by a test on the registry's own theory (`GTheory.structuralOrGroundLayerB`: every
+symbol that is no destructor and has an argument is argument-wise, or the head of a ground
+equation).  A destructor layer with ground equations, as with `builtins: signing`, passes it:
 the ground equations bring no deconstruction rule (`c_verify` and `c_true` are constructions),
-so the chains are the destructor layer's; or unless normal deduction is among
-the criteria (`normalDeductionAmong`: Diffie–Hellman and xor, with or without ground equations),
-whose forbidden patterns close a deconstruction at a theory symbol that Tamarin has no variant
-for and a `d_exp` step after another, so the chains end.  Over every trace there are no
-criteria, and no table over such a theory.  A model over multiset union has criteria without
-normal deduction (union elements), and no table of `KU` goals.  A table of premise goals is made
-over any registry: its entries follow protocol facts, and have no chain.
+so the chains are those of the destructor equations.  The commands make the table anyway where
+normal deduction is among the criteria (`normalDeductionAmong`: Diffie–Hellman and xor, with or
+without ground equations), whose forbidden patterns close a deconstruction at a theory symbol
+that Tamarin has no variant for and a `d_exp` step after another, so the chains end.  Over every
+trace there are no criteria, and no table over such a theory.  A model over multiset union has
+criteria without normal deduction (union elements), and no table of `KU` goals.  A table of
+premise goals is made over any registry: its entries follow protocol facts, and have no chain.
 
 **Seeds.**  A model's raw table is computed from bare goals: it seeds no lemma.  The entries of a
 refined table, of goals asked for or of every goal, are computed with the theorems of `with`
@@ -355,9 +355,9 @@ private def emitEntry (T : TableArgs) (sc : SymCtx) (cache : Leaf.Cache) (name :
            kernelMs := t₃ - t₂, leavesMs := t₁ - t₀ }
 
 /-- Whether the commands make a table for `registry`: its theory is a destructor layer over free
-constructors, or a ground layer over one (`GTheory.structuralOrGroundLayerB`, evaluated by the
-kernel on the registry's own theory).  A ground layer adds no deconstruction rule, so its chains
-are the destructor layer's.  The certificate of a table needs nothing of the carrier. -/
+constructors, or one with ground equations (`GTheory.structuralOrGroundLayerB`, evaluated by the
+kernel on the registry's own theory).  Ground equations add no deconstruction rule, so the chains
+are those of the destructor equations.  The certificate of a table needs nothing of the carrier. -/
 def structuralOrGroundLayer (sig registry : Expr) : MetaM Bool := do
   let theory := mkApp2 (mkConst ``GRuleRegistry.theory) sig registry
   return (← kernelWhnf (mkApp2 (mkConst ``GTheory.structuralOrGroundLayerB) sig theory)).isConstOf
@@ -555,9 +555,9 @@ def sourceTableCore (name? : Option Name) (registryStx? : Option Syntax) (overEv
     unless premises || (← structuralOrGroundLayer sig registry) do
       unless !overEveryTrace && (← normalDeductionAmong registry) do
         throwError "source_table: no table for this registry: its theory is no destructor layer \
-          over free constructors, as with an equational builtin, nor a ground layer over one \
-          (`GTheory.structuralOrGroundLayerB` is false), and normal deduction is not among the \
-          criteria the table is computed with.  The deconstruction rules such a theory brings \
+          over free constructors, with ground equations or without, as with an equational \
+          builtin (`GTheory.structuralOrGroundLayerB` is false), and normal deduction is not among \
+          the criteria the table is computed with.  The deconstruction rules such a theory brings \
           apply to every term it does not tell apart, so the chains of an entry multiply up to \
           the search's bound on their steps, and the table is too large to use; normal deduction \
           ends them."

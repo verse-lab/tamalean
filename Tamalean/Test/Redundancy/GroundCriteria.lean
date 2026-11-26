@@ -16,8 +16,8 @@ its whole normal form to their models: the forbidden-`KD` condition (`hasForbidd
 true`) make the carrier normalize an application of the constructor `verify`, so the carrier is
 not structural.  The two criteria read less of it: the construction laws
 (`GTheory.ConstructionLaws`) and that no construction concludes an application of another
-argument-wise symbol (`GTheory.KeepsArgwiseRoots`), which a ground layer over a destructor layer
-has (`RTheory.withGround_constructionLaws`, `RTheory.withGround_keepsArgwiseRoots`).  What is
+argument-wise symbol (`GTheory.KeepsArgwiseRoots`), which the layer of a model's equations
+has (`RTheory.withDestructors_constructionLaws`, `RTheory.withDestructors_keepsArgwiseRoots`).  What is
 checked here:
 
 * the models with ground equations and no equational builtin pass both requirements and get both
@@ -62,7 +62,7 @@ open Tamalean.Test.Frontend.GroundEquations
 
 /-- A model with a ground equation and implicit pairing's destructors passes both requirements:
 the check of its rules, decided by the kernel, and its carrier's laws, which the frontend proves
-for the ground layer. -/
+for the layer with the ground equation. -/
 example : FreshNames.okB GrPair.registry = true := GrPair.registryFreshNames.ok
 example : DeconstructionFirst.okB GrPair.registry = true := GrPair.registryDeconstructionFirst.ok
 
@@ -299,11 +299,6 @@ private theorem only_isend_logs_K :
       | _ => true) = true := by
   decide +kernel
 
-/-- The base of the ground layer is argument-wise at every constructor. -/
-private theorem base_opaque :
-    ∀ f : S.FunSym, S.isDestructor f = false → baseRtheory.isOpaque f = true := by
-  intro f hf; cases f <;> first | rfl | exact absurd hf (by decide)
-
 /-- **No trace that meets the fresh-names criterion concludes `KU(fst('c'))`.** -/
 theorem no_KU_c {dt : GDetailedTrace S} (hv : registry.ValidTrace dt)
     (hfn : freshNamesCriterion dt) {m : Nat} (hm : m < dt.length) :
@@ -343,19 +338,30 @@ theorem no_KU_c {dt : GDetailedTrace S} (hv : registry.ValidTrace dt)
       (htrans.premise_avail _ hfr)
   · -- a construction concludes an application of its constructor, or `true`
     rw [construction_mem_conclusion hrule, GFact.KU.injEq, hth] at hku
-    change c = Normalization.norm (groundTop baseRtheory groundRules) _ at hku
+    change c = Normalization.norm
+      (destrTop (RTheory.ofAC (AC.ACSpec.empty S.toGTermSignature)) equationRules) _ at hku
     rw [Normalization.norm_func] at hku
-    rcases groundTop_opaque_cases baseRtheory groundRules (base_opaque g hg)
-        (canon_b_of_norm baseRtheory groundRules (withDestructors_alienSubterm _ _ _ _)
-          ⟨by decide, by decide, by decide, by decide⟩ _) with h | ⟨r, hr, h⟩
+    rcases destrTop_opaque_cases (RTheory.ofAC (AC.ACSpec.empty S.toGTermSignature)) equationRules
+        (f := g) rfl
+        (canon_r_of_norm (RTheory.ofAC (AC.ACSpec.empty S.toGTermSignature)) equationRules
+          (AC.ofAC_composable _)
+          ⟨by decide, by decide, by decide⟩ _) with h | ⟨r, hr, hrg, τ, h⟩
     · rw [h, show c = .func .fst [.const "c"] from rfl] at hku
       injection hku with h1
       subst h1
       exact absurd hg (by decide)
     · rw [h] at hku
-      simp only [groundRules, List.mem_singleton] at hr
-      subst hr
-      exact absurd hku (by decide)
+      simp only [equationRules, DestructorRules.addGround, destructors, groundRules,
+        List.mem_append, List.mem_singleton, List.mem_map] at hr
+      rcases hr with ⟨a, ha, rfl⟩ | rfl
+      · -- a destructor equation's head is a destructor, and `g` is none
+        have hall : ∀ a ∈ axioms, S.isDestructor a.rule.head = true := by decide
+        rw [← hrg, hall a ha] at hg
+        cases hg
+      · -- the ground equation's result, `true`, is not `fst('c')`
+        rw [show verifyGroundAxiom.rhs.eval τ = verifyGroundAxiom.rhs.eval (fun _ => .const "")
+          from rfl] at hku
+        exact absurd hku (by decide)
 
 /-- **No trace that meets the fresh-names criterion logs `K(fst('c'))`**, which the valid trace
 `leaked` logs: no redundancy elimination of fresh names keeps its labels, so the model must not
@@ -432,7 +438,7 @@ run_meta do
   for thm in [``Send.eliminate_dt, ``Send.coerceCtx_not_realized, ``Premise.no_KU_c,
       ``Premise.no_K_c,
       ``Tamalean.Core.GTheory.ConstructionLaws.of_structural,
-      ``Tamalean.Core.RTheory.withGround_constructionLaws,
+      ``Tamalean.Core.RTheory.withDestructors_constructionLaws,
       ``Tamalean.Core.GTheory.argwiseAt_sound,
       ``Tamalean.Core.GTheory.KeepsArgwiseRoots.atGate,
       ``Tamalean.Core.GTermPattern.argwiseMetas_subterm,
@@ -451,7 +457,7 @@ run_meta do
 
 #print axioms Send.eliminate_dt
 #print axioms Premise.no_K_c
-#print axioms Tamalean.Core.RTheory.withGround_constructionLaws
+#print axioms Tamalean.Core.RTheory.withDestructors_constructionLaws
 #print axioms Tamalean.Core.reachable_constructible
 
 end Tamalean.Test.Redundancy.GroundCriteria

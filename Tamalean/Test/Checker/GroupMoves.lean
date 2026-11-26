@@ -20,7 +20,7 @@ The carrier's record of its torsion-free groups (`GTheory.torsionFree`), `Reduct
 over xor:
 
 1. **the carrier's record**: the group of exponents is torsion-free, through the destructor layer
-   of implicit pairing and through the ground layer of a model with `signing`; xor's group is
+   of implicit pairing and through the layer with the ground equation of a model with `signing`; xor's group is
    not;
 2. **the reduction**, by the kernel, and what it rejects;
 3. **the search** on the roadmap's examples, each pinned to what happens: `isFresh(?x·?y)` is
@@ -74,7 +74,7 @@ open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
 example : Keys.registry.theory.groups.map Keys.registry.theory.torsionFree = [true] := by
   decide +kernel
 
-/-- …and through the ground layer of `signing`'s equation. -/
+/-- …and through the layer with `signing`'s ground equation. -/
 example : SignedKeys.registry.theory.groups.map SignedKeys.registry.theory.torsionFree =
     [true] := by decide +kernel
 

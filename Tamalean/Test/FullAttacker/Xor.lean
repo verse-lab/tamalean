@@ -24,7 +24,7 @@ xor cancels (`x ⊕ x = 0`), so the attacker can know a term without knowing its
 received it.  A model over xor meets the bridge's requirements (`DestructorConstructions.Requirements`):
 its carrier reads the destructor equations and has xor's equations at constructors, whose
 normalization commutes with the swap (`Tamalean.Theories.Xor.Swap.destructorNormal`, and
-`…_withGround` with ground equations), and the attacker's knowledge comes from the
+`…_addGround` with ground equations), and the attacker's knowledge comes from the
 normal-construction evidence the frontend emits
 (`DestructorConstructions.KUOrigin.of_normalConstruction`).  The frontend's xor model, Tamarin's
 model of the xor deconstruction gap, the LAK06 case study and a model with
@@ -101,9 +101,9 @@ end Xor
 
 /-! ## A model over xor with a ground equation
 
-`builtins: xor, signing`: the carrier is the ground layer over the destructor layer over xor, and
+`builtins: xor, signing`: the carrier is the layer of its destructor and ground equations over xor, and
 xor's law holds there too, since it is stated for every normalizer that is xor's at `⊕` and `0`
-(`Tamalean.Theories.Xor.Swap.destructorNormal_withGround`).  The model signs a sum, and accepts a
+(`Tamalean.Theories.Xor.Swap.destructorNormal_addGround`).  The model signs a sum, and accepts a
 message with the outcome of its signature check.  Normal deduction's carrier laws are not proved
 for xor with ground equations, so the frontend reports an error and declares the model without
 criteria; its lemma is proved over every trace (`certify_all_traces`). -/
@@ -124,13 +124,13 @@ section XorGround
 
 open XorSig
 
-/-- **The model over xor with a ground equation meets the requirements**: the ground layer over
-xor reads the destructor equations and has only the ground equation and xor's at constructors,
+/-- **The model over xor with a ground equation meets the requirements**: the layer of its
+equations over xor reads the destructor equations and has only the ground equation and xor's at constructors,
 and the knowledge's origin is the model's normal-construction evidence. -/
 def xorSigRequirements : DestructorConstructions.Requirements registry where
   destructors := destructors
   ok := by decide +kernel
-  normal := Tamalean.Theories.Xor.Swap.destructorNormal_withGround _ _ _ _ rfl rfl (by decide)
+  normal := Tamalean.Theories.Xor.Swap.destructorNormal_addGround _ _ _ rfl rfl (by decide)
     _ _ _ (by decide)
   origin _ := DestructorConstructions.KUOrigin.of_normalConstruction registryNormalConstruction
 

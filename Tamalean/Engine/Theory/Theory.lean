@@ -278,7 +278,7 @@ structure GTheory (Sig : GProtocolSignature) where
   not keep torsion-freeness in general, as it keeps the law; the frontend's destructor and ground
   layers
   keep it for a group whose operation and unit have no rule of theirs
-  (`destrTop_torsionFree`, `groundTop_torsionFree`). -/
+  (`destrTop_torsionFree`). -/
   torsionFree : SymbolGroup Sig.toGTermSignature → Bool := fun _ => false
   torsionFree_sound : ∀ G ∈ groups, torsionFree G = true → G.TorsionFree normTerm := by
     intro _ _ h

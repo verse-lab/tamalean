@@ -23,10 +23,9 @@ and its law, for every carrier the frontend builds over `diffie-hellman`.
   position of its term (`open_gflat`).  An exponentiation is its base, `DH-neutral` (which is
   then its base), the base of its base, or an `exp` node over its base or its base's base: the
   exponent of the result is never open (`DHMonoid.expTop`'s cases).
-* **The carriers** (`theory_headsLaw`, `headsLaw_withDestructors`, `headsLaw_withGround`): the
-  layers of destructor and ground equations keep the law (`HeadTable.Closed.withDestructors`,
-  `HeadTable.Closed.withGround`), since every argument of a symbol foreign to the group is open
-  and such a symbol makes every head.
+* **The carriers** (`theory_headsLaw`, `headsLaw_withDestructors`): the layer of a model's
+  destructor and ground equations keeps the law (`HeadTable.Closed.withDestructors`), since every
+  argument of a symbol foreign to the group is open and such a symbol makes every head.
 -/
 
 @[expose] public section
@@ -338,27 +337,15 @@ variable {Sig : GProtocolSignature}
 theorem theory_headsLaw (S : Symbols Sig.toGTermSignature) : (heads S).Law (theory Sig S) :=
   HeadTable.Closed.law (R := rtheory S) (top_headsClosed S)
 
-/-- **Tamarin's full DH theory with a model's destructor equations** has the law: the carrier of
-a model over `diffie-hellman`. -/
+/-- **Tamarin's full DH theory with a model's equations** has the law: the carrier of a model over
+`diffie-hellman`, with or without ground equations. -/
 theorem headsLaw_withDestructors (S : Symbols Sig.toGTermSignature)
     (D : DestructorRules Sig.toGTermSignature) (hc : (rtheory S).Composable)
     (hd : D.DisjointFrom (rtheory S)) :
     (heads S).Law
       (GTheory.ofRTheory (Sig := Sig) (RTheory.withDestructors (rtheory S) D hc hd)) :=
   HeadTable.Closed.law ((top_headsClosed S).withDestructors (R := rtheory S) hd
-    fun _ hf => (rtheory_overDH S).heads_opn hf)
-
-/-- …and with the model's ground equations on top: the carrier of a model over `diffie-hellman`
-that has ground equations. -/
-theorem headsLaw_withGround (S : Symbols Sig.toGTermSignature)
-    (D : DestructorRules Sig.toGTermSignature) (hc : (rtheory S).Composable)
-    (hd : D.DisjointFrom (rtheory S)) (G : GroundRules Sig.toGTermSignature)
-    (hB : (RTheory.withDestructors (rtheory S) D hc hd).AlienSubterm)
-    (hG : G.DisjointFrom (RTheory.withDestructors (rtheory S) D hc hd)) :
-    (heads S).Law (GTheory.ofRTheory (Sig := Sig)
-      (RTheory.withGround (RTheory.withDestructors (rtheory S) D hc hd) G hB hG)) :=
-  HeadTable.Closed.law (((top_headsClosed S).withDestructors (R := rtheory S) hd
-    fun _ hf => (rtheory_overDH S).heads_opn hf).withGround hG
-      fun _ hf => ((rtheory_overDH S).withDestructors D hc hd).heads_made hf)
+    (fun _ hf => (rtheory_overDH S).heads_opn hf)
+    fun r hr _ => (rtheory_overDH S).heads_made (hd.head_opaque r hr))
 
 end Tamalean.Theories.DHGroup

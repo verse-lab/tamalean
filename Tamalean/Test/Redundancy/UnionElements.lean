@@ -686,7 +686,7 @@ run_meta do
       ``Tamalean.Core.Builtin.unionEvidence_sound,
       ``Tamalean.Core.GTheory.ConstructionLaws.of_union,
       ``Tamalean.Core.GTheory.ConstructionLaws.of_union_argwise,
-      ``Tamalean.Core.RTheory.withGround_constructionLaws_union,
+      ``Tamalean.Core.RTheory.withDestructors_constructionLaws_union,
       ``Tamalean.Core.GTermPattern.argwiseSubterms_transfer,
       ``Tamalean.Core.GTermPattern.argwiseMetas_transfer,
       ``Tamalean.Core.GTheory.UnionGate.transfer, ``Tamalean.Core.AC.of_bag,
@@ -740,8 +740,8 @@ end UnionForward
 
 /-! ## With a ground equation
 
-The model's carrier is a ground layer over the multiset theory with its destructor equations, and
-its construction laws are the ground layer's (`RTheory.withGround_constructionLaws_union`): at a
+The model's carrier is the multiset theory with its destructor and ground equations in one layer,
+and its construction laws are the layer's (`RTheory.withDestructors_constructionLaws_union`): at a
 constructor other than the union the layer gives the application or a ground right-hand side.
 Both registries have fresh names.  A rule that takes a variable from below a ground equation's
 head alone keeps union elements without fresh names on the model's registry, as over ground

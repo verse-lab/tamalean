@@ -26,7 +26,7 @@ uninterpreted function.  The union is associative and commutative and has no oth
 
 Everything reads the carrier through one fact, `MsetCarrier T u`, which every carrier the
 frontend builds over the union satisfies (`msetCarrier`, from `RTheory.UnionAt`, through the
-model's destructor and ground layers).  `leafTheory` packages it, with `ACAt` and the instances of
+layer of the model's equations).  `leafTheory` packages it, with `ACAt` and the instances of
 `opN`, as the `Leaf.LeafTheory` instance the frontend emits for a model over `multiset`.  Each
 lemma starts its pattern with the fact, so it fires only on such a leaf.
 -/

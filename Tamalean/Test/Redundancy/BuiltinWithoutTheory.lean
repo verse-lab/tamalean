@@ -12,7 +12,7 @@ meta import Tamalean.Test.Redundancy.GroundCriteria
 merges, the commutative criterion, deconstruction before construction with fresh names) on two
 models without theory symbols, with the theory that has none
 (`RedundancyDeductionOrderFree.lean`): MinimalPSK, over free constructors, and `GroundSend`, a
-model with `signing`, whose carrier is a ground layer over its destructors.  For each:
+model with `signing`, whose carrier has its ground equation in the layer of its destructors.  For each:
 
 * the requirements, from checks the kernel decides once per model: the registry's shape, normal
   construction's check, the rules that read `KD`, no commutative symbol, the carrier's roots law,
@@ -70,8 +70,8 @@ namespace Signing
 
 open Tamalean.Test.Redundancy.GroundCriteria.GroundSend
 
-/-- The same requirements for `GroundSend`, whose carrier is a ground layer
-(`verify(sign(m, k), m, pk(k)) = true`) over its destructors: the ground layer keeps argument-wise
+/-- The same requirements for `GroundSend`, whose carrier has a ground equation
+(`verify(sign(m, k), m, pk(k)) = true`) in the layer of its destructors: the layer keeps argument-wise
 roots, which deconstruction before construction already takes of the model. -/
 def order : DeductionOrder.Requirements registry [registryPairingHead] :=
   .ofEmpty _ ⟨axioms, [Publish], [], ⟨rfl, by decide +kernel⟩⟩

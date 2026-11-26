@@ -248,7 +248,7 @@ def okB (registry : GRuleRegistry Sig) : Bool :=
 /-- **A registry's evidence that it passes the check**: the check of its rules (`okB`), decided
 by the kernel, and the law of its carrier that no construction concludes an application of
 another argument-wise symbol (`GTheory.KeepsArgwiseRoots`), which a structural normalizer has and
-so has a ground layer over one.  The frontend declares it for every model that passes, and the
+so has one with ground equations.  The frontend declares it for every model that passes, and the
 completeness statements build the built-in criteria's requirements from it
 (`DeductionOrder.Requirements.ofChecks`, `CriteriaScope.of_checks`). -/
 structure Requirements (registry : GRuleRegistry Sig) : Type where

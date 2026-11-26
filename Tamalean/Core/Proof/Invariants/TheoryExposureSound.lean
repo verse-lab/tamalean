@@ -140,7 +140,8 @@ of `R`'s symbols and every destructor path, from `R`'s layer-atom law alone.
 At a symbol of `R`, an exposing layer atom of the result is a layer atom of a normalized
 argument (`hR`).  At any other head the normalizer either keeps the application (argument-wise
 on normalized arguments), so an open position exposes an argument, or projects by a destructor
-rule, whose result is reached from the matched argument through open positions. -/
+rule, whose result is reached from the matched argument through open positions, or gives a
+ground right-hand side, which exposes nothing. -/
 theorem exposureLaw_withDestructors
     (hR : LayerAtomsClosed (fun f => !R.isOpaque f) R.top) {opn : OpenTable Sig}
     (hth : ∀ f, R.isOpaque f = false → ∀ i k, opn f i k = true)
@@ -160,7 +161,7 @@ theorem exposureLaw_withDestructors
     rw [← hcs] at hc'
     obtain ⟨a, _, rfl⟩ := List.mem_map.mp hc'
     exact canon_norm (destrTop_topCanon R D hc hd) a
-  have hcsR : ∀ c ∈ cs, Canon R.top c := fun c h' => canon_c_to_r R D (hcsC c h')
+  have hcsR : ∀ c ∈ cs, Canon R.top c := fun c h' => canon_c_to_r R D hd (hcsC c h')
   -- an application kept as it is exposes through one of its arguments
   have kept : exposes opn n (.func f cs) = true → ∃ c ∈ cs, exposes opn n c = true := by
     intro he
@@ -190,7 +191,13 @@ theorem exposureLaw_withDestructors
               -- a projection: the result variable's value, under the matched argument
               rw [destrTop_of_match R D hr hm] at h
               obtain ⟨hrmem, -⟩ := D.ruleFor_some hr
-              obtain ⟨x, hrhs, p, hp, hxp⟩ := D.rhs_eq hrmem
+              obtain ⟨x, hrhs, p, hp, hxp⟩ | hg := D.rhs_cases hrmem
+              swap
+              · -- a ground right-hand side, a constant or a nullary application, exposes nothing
+                rcases ground_result_cases R D hd hrmem hg (DBind.toVal σ) with ⟨s, hs⟩ |
+                  ⟨c, -, hv, -, -, -⟩
+                · rw [hs] at h; cases h
+                · rw [hv] at h; cases h
               have hargs := dmatchList_sound hm σ (DBind.Extends.refl σ)
               rw [hrhs, GTermPattern.eval_metaVar] at h
               have hpath : ∀ e ∈ pathTo x p, opn e.1 e.2.1 e.2.2 = true := by

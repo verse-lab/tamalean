@@ -24,13 +24,13 @@ The law is proved once for every rewrite theory in which `u` is such a symbol:
 * `RTheory.UnionAt R u`: `u` is declared associative-commutative in `R`, it is a symbol of the
   theory, `R` normalizes at `u` as the AC engine does, and `R` sends canonical arguments to a
   canonical result.  The AC engine's own theory has it at each declared symbol
-  (`RTheory.ofAC_unionAt`), and a layer of destructor equations or of ground equations keeps it
-  (`RTheory.withDestructors_unionAt`, `RTheory.withGround_unionAt`): neither has a rule at a
-  symbol of the theory below.
+  (`RTheory.ofAC_unionAt`), and the layer of a model's equations keeps it
+  (`RTheory.withDestructors_unionAt`): it has no rule at a symbol of the theory below.
 * `GTheory.UnionRoots T u`: no other constructor's application normalizes to an application of
   `u`.  A rewrite theory that keeps the head of every constructor has it (`RTheory.unionRoots`,
-  from `RTheory.rootsKeptB`), and so does a ground layer over one (`RTheory.withGround_unionRoots`):
-  a ground head normalizes to itself or to a constant.
+  from `RTheory.rootsKeptB`), and so does the layer of a model's equations over one
+  (`RTheory.withDestructors_unionRoots`, from `RTheory.layerRootsKeptB`): a ground rule's head
+  normalizes to itself or to a constant.
 * `RTheory.UnionAt.carrier`: the two together are the carrier's law.
 -/
 
@@ -103,8 +103,8 @@ theorem RTheory.ofAC_unionAt (A : AC.ACSpec TSig) {u : TSig.FunSym} {d : AC.Spin
   top _ := rfl
   topCanon := AC.acTop_topCanon A
 
-/-- **A layer of destructor equations keeps a union**: a symbol of the theory below has no
-destructor rule. -/
+/-- **The layer of a model's equations keeps a union**: a symbol of the theory below has no
+rule. -/
 theorem RTheory.withDestructors_unionAt (R : RTheory TSig) (D : DestructorRules TSig)
     (hc : R.Composable) (hd : D.DisjointFrom R) {u : TSig.FunSym} (h : R.UnionAt u) :
     (RTheory.withDestructors R D hc hd).UnionAt u where
@@ -112,17 +112,6 @@ theorem RTheory.withDestructors_unionAt (R : RTheory TSig) (D : DestructorRules 
   inTheory := by simp [RTheory.withDestructors, destrOpaque, h.inTheory]
   top args := (destrTop_of_none R D (ruleFor_of_inTheory R D hd h.inTheory) args).trans (h.top args)
   topCanon := destrTop_topCanon R D hc hd
-
-/-- **A layer of ground equations keeps a union**: a symbol of the theory below has no ground
-rule. -/
-theorem RTheory.withGround_unionAt (B : RTheory TSig) (G : GroundRules TSig)
-    (hB : B.AlienSubterm) (hG : G.DisjointFrom B) {u : TSig.FunSym} (h : B.UnionAt u) :
-    (RTheory.withGround B G hB hG).UnionAt u where
-  decl := h.decl
-  inTheory := by simp [RTheory.withGround, groundOpaque, h.inTheory]
-  top args :=
-    (groundTop_of_none B G (ruleFor_of_not_opaque B G hG h.inTheory) args).trans (h.top args)
-  topCanon := groundTop_topCanon B G hB hG
 
 namespace RTheory.UnionAt
 
@@ -194,38 +183,45 @@ theorem RTheory.unionRoots (R : RTheory Sig.toGTermSignature) (h : R.rootsKeptB 
   rw [hs] at hu
   simpa using congrArg (·.map Prod.fst) hu
 
-/-- **A ground layer keeps the law of the theory below it**: a ground head normalizes to itself
-or to a ground right-hand side, a quoted constant or a nullary application. -/
-theorem RTheory.withGround_unionRoots (B : RTheory Sig.toGTermSignature)
-    (G : GroundRules Sig.toGTermSignature) (hB : B.AlienSubterm) (hG : G.DisjointFrom B)
-    (h : B.rootsKeptB = true) (u : Sig.FunSym) :
-    (GTheory.ofRTheory (RTheory.withGround B G hB hG)).UnionRoots u := by
+/-- **The layer of a model's equations keeps the law**, where every constructor heads a ground
+rule or keeps its root under `R` (`RTheory.layerRootsKeptB`): a ground rule's head normalizes to
+itself or to a ground right-hand side, a quoted constant or a nullary application. -/
+theorem RTheory.withDestructors_unionRoots (R : RTheory Sig.toGTermSignature)
+    (D : DestructorRules Sig.toGTermSignature) (hc : R.Composable) (hd : D.DisjointFrom R)
+    (h : R.layerRootsKeptB D = true) (u : Sig.FunSym) :
+    (GTheory.ofRTheory (RTheory.withDestructors R D hc hd)).UnionRoots u := by
   intro g hg vs happ
   have hu := AC.isApp_iff_topShape.mp happ
-  change Spine.topShape (norm (groundTop B G) (.func g vs)) = some (u, 2) at hu
-  rw [norm_func] at hu
-  -- `B` keeps the head of `g` on the combination's (canonical) arguments
-  have hB' : Spine.topShape (B.top g (vs.map (norm (groundTop B G)))) =
-      some (g, (vs.map (norm (groundTop B G))).length) := by
-    have := B.gated.shape g (B.rootsKeptB_spec h hg) (vs.map (norm (groundTop B G)))
-    rwa [norm_func, map_norm_of_canon B (canon_b_of_norm B G hB hG vs)] at this
-  have hkeep : Spine.topShape (B.top g (vs.map (norm (groundTop B G)))) = some (u, 2) → g = u := by
-    intro h'
-    rw [hB'] at h'
-    simpa using congrArg (·.map Prod.fst) h'
-  cases hr : G.ruleFor g with
+  change Spine.topShape (norm (destrTop R D) (.func g vs)) = some (u, 2) at hu
+  have hgk := List.all_eq_true.mp h g (Sig.funSymbols_complete g)
+  simp only [hg, Bool.false_or] at hgk
+  cases hr : D.ruleFor g with
   | none =>
-      rw [groundTop_of_none B G hr] at hu
-      exact hkeep hu
+      rw [hr] at hgk
+      have hshape : destrShapeSafe R D g = true := by
+        have hs : R.shapeSafe g = true := by
+          rcases Bool.or_eq_true_iff.mp hgk with ho | hs
+          · exact R.gated.opaque_shape g ho
+          · exact hs
+        simp [destrShapeSafe, hs, hr]
+      rw [(destrTop_gated R D hc hd).shape g hshape vs] at hu
+      simpa using congrArg (·.map Prod.fst) hu
   | some r =>
-      cases hm : dmatchList r.args (vs.map (norm (groundTop B G))) [] with
+      rw [hr] at hgk
+      obtain ⟨hrmem, rfl⟩ := D.ruleFor_some hr
+      rw [norm_func] at hu
+      have hcsR : ∀ c ∈ vs.map (norm (destrTop R D)), Canon R.top c := by
+        intro c hc'
+        obtain ⟨a, _, rfl⟩ := List.mem_map.mp hc'
+        exact canon_c_to_r R D hd (canon_norm (destrTop_topCanon R D hc hd) a)
+      cases hm : dmatchList r.args (vs.map (norm (destrTop R D))) [] with
       | none =>
-          rw [groundTop_of_nomatch B G hr hm] at hu
-          exact hkeep hu
+          rw [destrTop_of_nomatch R D hr hm, top_opaque_id R (hd.head_opaque r hrmem) hcsR] at hu
+          simpa [Spine.topShape] using congrArg (·.map Prod.fst) hu
       | some σ =>
-          rw [groundTop_of_match B G hr hm] at hu
-          obtain ⟨hrmem, -⟩ := G.ruleFor_some hr
-          rcases ground_result_cases B G hG hrmem with ⟨s, hs⟩ | ⟨c, -, hv, -, -, -⟩
+          rw [destrTop_of_match R D hr hm] at hu
+          rcases ground_result_cases R D hd hrmem hgk (DBind.toVal σ) with ⟨s, hs⟩ |
+            ⟨c, -, hv, -, -, -⟩
           · rw [hs] at hu; simp [Spine.topShape] at hu
           · rw [hv] at hu; simp [Spine.topShape] at hu
 

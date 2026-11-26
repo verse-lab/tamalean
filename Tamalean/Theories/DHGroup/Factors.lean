@@ -27,10 +27,9 @@ the DH group (`DHGroup.top`) and the layers a model puts on it.
   argument (`afactor_ginv`, `afactor_expTop`).  So away from a product the normalizing
   constructor has the **accessible-factor law** (`AFactorsClosed`, `top_afactorsClosed`): a factor
   of the result is a factor of an argument.
-* The law survives a layer of destructor equations and one of ground equations
-  (`AFactorsClosed.withDestructors`, `AFactorsClosed.withGround`): a destructor returns a subterm
-  that sits below constructors of the model, an accessible position, and a ground result has no
-  product.
+* The law survives the layer of a model's equations (`AFactorsClosed.withDestructors`): a
+  destructor returns a subterm that sits below constructors of the model, an accessible position,
+  and a ground result has no product.
 * A normal form with a signed atom is that atom, its inverse, or has it as a factor
   (`DHCarrier.factor_cases`): what makes "known up to inverse" the right reading of a factor of a
   product of two known terms.
@@ -507,8 +506,9 @@ theorem accessible_eval_of_mem_metas {isOpaque hasRule : TSig.FunSym → Bool}
       rw [accArgs_of_ne (fun h => by rw [h, hexp] at hf; cases hf)]
       exact List.mem_map_of_mem hq
 
-/-- **The law survives a layer of destructor equations**: a destructor returns a variable of a
-constructor pattern its argument matched, a term at an accessible position of that argument. -/
+/-- **The law survives the layer of a model's equations**: a destructor returns a variable of a
+constructor pattern its argument matched, a term at an accessible position of that argument, and a
+ground equation returns a public constant or a constant symbol, which has no product. -/
 theorem AFactorsClosed.withDestructors {R : RTheory TSig} {D : DestructorRules TSig}
     (hd : D.DisjointFrom R) (hexp : R.isOpaque S.exp = false) (h : AFactorsClosed S R.top) :
     AFactorsClosed S (destrTop R D) := by
@@ -521,31 +521,15 @@ theorem AFactorsClosed.withDestructors {R : RTheory TSig} {D : DestructorRules T
       | none => rw [destrTop_of_nomatch R D hr hm] at hu; exact h f args u hf hu
       | some σ =>
           rw [destrTop_of_match R D hr hm] at hu
-          obtain ⟨x, hrhs, p, hp, hx⟩ := D.rhs_eq hmem
-          have hargs := dmatchList_sound hm σ (DBind.Extends.refl σ)
-          rw [hrhs, GTermPattern.eval_metaVar] at hu
-          exact ⟨p.eval (DBind.toVal σ), hargs ▸ List.mem_map_of_mem hp,
-            hu.of_accessible (accessible_eval_of_mem_metas hexp _
-              (patConstructorList_iff.mp (hd.args_constructor r hmem) p hp) hx)⟩
-
-/-! ### Through a layer of ground equations -/
-
-/-- **The law survives a layer of ground equations**: a ground result, a public constant or a
-constant symbol, has no product. -/
-theorem AFactorsClosed.withGround {B : RTheory TSig} {G : GroundRules TSig}
-    (h : AFactorsClosed S B.top) : AFactorsClosed S (groundTop B G) := by
-  intro f args u hf hu
-  cases hr : G.ruleFor f with
-  | none => rw [groundTop_of_none B G hr] at hu; exact h f args u hf hu
-  | some r =>
-      obtain ⟨hmem, -⟩ := G.ruleFor_some hr
-      cases hm : dmatchList r.args args [] with
-      | none => rw [groundTop_of_nomatch B G hr hm] at hu; exact h f args u hf hu
-      | some σ =>
-          rw [groundTop_of_match B G hr hm] at hu
-          rcases GRewriteRule.publicGround_cases (G.rhs_ground r hmem) with ⟨s, hs⟩ | ⟨c, hc⟩
-          · rw [hs] at hu; exact absurd hu (not_afactor_const _ _)
-          · rw [hc] at hu; exact absurd hu (not_afactor_nil _ _)
+          rcases D.rhs_cases hmem with ⟨x, hrhs, p, hp, hx⟩ | hg
+          · have hargs := dmatchList_sound hm σ (DBind.Extends.refl σ)
+            rw [hrhs, GTermPattern.eval_metaVar] at hu
+            exact ⟨p.eval (DBind.toVal σ), hargs ▸ List.mem_map_of_mem hp,
+              hu.of_accessible (accessible_eval_of_mem_metas hexp _
+                (patConstructorList_iff.mp (hd.args_constructor r hmem) p hp) hx)⟩
+          · rcases GRewriteRule.publicGround_cases hg with ⟨s, hs⟩ | ⟨c, hc⟩
+            · rw [hs] at hu; exact absurd hu (not_afactor_const _ _)
+            · rw [hc] at hu; exact absurd hu (not_afactor_nil _ _)
 
 end Factors
 
@@ -582,8 +566,8 @@ theorem OverDH.factorCarrier {R : RTheory Sig.toGTermSignature}
     show AC.acNorm R.ac t = _
     rw [h.ac]
 
-/-- **Tamarin's full DH theory with a model's destructor equations** has the law: the carrier of
-a model over `diffie-hellman`. -/
+/-- **Tamarin's full DH theory with a model's equations** has the law: the carrier of a model over
+`diffie-hellman`, with or without ground equations. -/
 theorem FactorCarrier.withDestructors (S : Symbols Sig.toGTermSignature)
     (D : DestructorRules Sig.toGTermSignature) (hc : (rtheory S).Composable)
     (hd : D.DisjointFrom (rtheory S)) :
@@ -591,19 +575,6 @@ theorem FactorCarrier.withDestructors (S : Symbols Sig.toGTermSignature)
       S :=
   ((rtheory_overDH S).withDestructors D hc hd).factorCarrier
     ((rtheory_afactorsClosed S).withDestructors hd ((rtheory_overDH S).inTheory _ (.inl rfl)))
-
-/-- …and with the model's ground equations on top: the carrier of a model over `diffie-hellman`
-that has ground equations. -/
-theorem FactorCarrier.withGround (S : Symbols Sig.toGTermSignature)
-    (D : DestructorRules Sig.toGTermSignature) (hc : (rtheory S).Composable)
-    (hd : D.DisjointFrom (rtheory S)) (G : GroundRules Sig.toGTermSignature)
-    (hB : (RTheory.withDestructors (rtheory S) D hc hd).AlienSubterm)
-    (hG : G.DisjointFrom (RTheory.withDestructors (rtheory S) D hc hd)) :
-    FactorCarrier (GTheory.ofRTheory (Sig := Sig)
-      (RTheory.withGround (RTheory.withDestructors (rtheory S) D hc hd) G hB hG)) S :=
-  (((rtheory_overDH S).withDestructors D hc hd).withGround G hB hG).factorCarrier
-    (((rtheory_afactorsClosed S).withDestructors hd
-      ((rtheory_overDH S).inTheory _ (.inl rfl))).withGround)
 
 namespace DHCarrier
 

@@ -153,7 +153,7 @@ info: 'Tamalean.Test.Sources.RefinedEntry.refined.checked' depends on axioms: [p
 /-! ## Where the command declines -/
 
 /--
-error: source_table: no table for this registry: its theory is no destructor layer over free constructors, as with an equational builtin, nor a ground layer over one (`GTheory.structuralOrGroundLayerB` is false), and normal deduction is not among the criteria the table is computed with.  The deconstruction rules such a theory brings apply to every term it does not tell apart, so the chains of an entry multiply up to the search's bound on their steps, and the table is too large to use; normal deduction ends them.
+error: source_table: no table for this registry: its theory is no destructor layer over free constructors, with ground equations or without, as with an equational builtin (`GTheory.structuralOrGroundLayerB` is false), and normal deduction is not among the criteria the table is computed with.  The deconstruction rules such a theory brings apply to every term it does not tell apart, so the chains of an entry multiply up to the search's bound on their steps, and the table is too large to use; normal deduction ends them.
 -/
 #guard_msgs in
 source_table_all_traces everyTrace for registry

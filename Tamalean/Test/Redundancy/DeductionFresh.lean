@@ -391,7 +391,6 @@ run_meta do
       ``Tamalean.Theories.DHGroup.DeductionRequirements.canonical,
       ``Tamalean.Theories.DHGroup.top_closed,
       ``Tamalean.Theories.DHGroup.constructionLaws_withDestructors,
-      ``Tamalean.Theories.DHGroup.constructionLaws_withGround,
       ``Tamalean.Theories.DHGroup.DeductionRequirements.orderClosure,
       ``Tamalean.Theories.DHGroup.DeductionRequirements.freshOrder,
       ``DhFresh.registryDeductionFresh, ``DhRepeat.registryDeductionFresh,

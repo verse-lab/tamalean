@@ -102,7 +102,7 @@ abbrev Nm : GTerm TSig → GTerm TSig := norm (destrTop (rtheory S) D)
 include hd in
 /-- Every combined normal form is canonical for the group. -/
 theorem canon_Nm (t : GTerm TSig) : Canon S (Nm S D t) :=
-  (canon_iff S _).mpr (canon_c_to_r (rtheory S) D
+  (canon_iff S _).mpr (canon_c_to_r (rtheory S) D hd
     (Normalization.canon_norm (destrTop_topCanon (rtheory S) D (rtheory_composable S) hd) t))
 
 include hd in
@@ -119,7 +119,8 @@ theorem Nm_theory {f : TSig.FunSym} (hf : (rtheory S).isOpaque f = false)
 
 The law holds for every normalizer `N` whose normal forms are canonical for the group and which,
 at the group's symbols, is the group's normalizing step on the normalized arguments: the
-destructor layer over the group (`canon_Nm`, `Nm_theory`), and a ground layer over that. -/
+layer of a model's equations over the group (`canon_Nm`, `Nm_theory`), with ground equations or
+without. -/
 
 theorem exp_inT : (rtheory S).isOpaque S.exp = false := by simp [rtheory, opaqueGate]
 theorem mult_inT : (rtheory S).isOpaque S.mult = false := by simp [rtheory, opaqueGate]
@@ -299,7 +300,7 @@ theorem Swap.swapLaw
     show norm (destrTop (rtheory S) D) (.func f args) = _
     rw [norm_func, hmap, destrTop_of_none (rtheory S) D hDc]
     exact top_opaque_id (rtheory S) hop fun a ha =>
-      canon_c_to_r (rtheory S) D ((hargs a ha : norm (destrTop (rtheory S) D) a = a) ▸
+      canon_c_to_r (rtheory S) D hd ((hargs a ha : norm (destrTop (rtheory S) D) a = a) ▸
         Normalization.canon_norm (destrTop_topCanon _ D (rtheory_composable S) hd) a)
   complete := by simp
   theory f hf β hβ args hargs :=
@@ -320,47 +321,26 @@ theorem Swap.destructorNormal
       | false => rw [hTh f h] at hf; cases hf)
     ⟨_, _, Swap.swapLaw S D hd hTh hDd⟩
 
-/-- **The ground layer over the destructor layer over the group is the group's at its symbols**,
-on normalized arguments: a symbol of the group is no ground head, nor a destructor. -/
-theorem Swap.groundNorm_theory (G : GroundRules Sig.toGTermSignature)
-    (hG : G.DisjointFrom (RTheory.withDestructors (rtheory S) D (rtheory_composable S) hd))
-    {f : Sig.FunSym} (hf : (rtheory S).isOpaque f = false) (args : List Sig.GTerm) :
-    norm (groundTop (RTheory.withDestructors (rtheory S) D (rtheory_composable S) hd) G)
-        (.func f args) =
-      top S f (args.map
-        (norm (groundTop (RTheory.withDestructors (rtheory S) D (rtheory_composable S) hd) G))) := by
-  have hBop : (RTheory.withDestructors (rtheory S) D (rtheory_composable S) hd).isOpaque f =
-      false := by
-    show destrOpaque (rtheory S) D f = false
-    simp [destrOpaque, hf]
-  rw [norm_func, groundTop_of_none _ G (ruleFor_of_not_opaque _ G hG hBop)]
-  exact destrTop_of_none (rtheory S) D (ruleFor_of_inTheory (rtheory S) D hd hf) _
-
-/-- **The frontend's carrier for a model over Diffie-Hellman with ground equations** (the ground
-layer over the destructor layer over the group) reads its destructor equations, and its only
-equations at constructors are its ground ones and the group's (`GTheory.swapLaw_withGround`, with
-the group's law at the ground layer, `Swap.swap_theory`). -/
-theorem Swap.destructorNormal_withGround
+/-- **The frontend's carrier for a model over Diffie-Hellman with ground equations** (the layer of
+its destructor equations `D` and its ground equations `G` over the group) reads its destructor
+equations, and its only equations at constructors are its ground ones and the group's
+(`GTheory.swapLaw_addGround`, with the group's law at the layer, `Swap.swap_theory`). -/
+theorem Swap.destructorNormal_addGround
     (hTh : ∀ f, (rtheory S).isOpaque f = false → Sig.isDestructor f = false)
     (hDd : (D.rules.all fun r => Sig.isDestructor r.head) = true)
     (G : GroundRules Sig.toGTermSignature)
-    (hB : (RTheory.withDestructors (rtheory S) D (rtheory_composable S) hd).AlienSubterm)
-    (hG : G.DisjointFrom (RTheory.withDestructors (rtheory S) D (rtheory_composable S) hd))
+    (hnd : (D.rules ++ G.rules).Pairwise (fun a b => a.head ≠ b.head))
+    (hdE : (D.addGround G hnd).DisjointFrom (rtheory S))
     (hshape : G.rules.all GRewriteRule.groundShapeB = true) :
-    (GTheory.ofRTheory (RTheory.withGround
-      (RTheory.withDestructors (rtheory S) D (rtheory_composable S) hd) G hB hG)).DestructorNormal
-      D :=
+    (GTheory.ofRTheory (RTheory.withDestructors (rtheory S) (D.addGround G hnd)
+      (rtheory_composable S) hdE)).DestructorNormal D :=
   have hRd : ∀ f, Sig.isDestructor f = true → (rtheory S).isOpaque f = true := fun f hf => by
     cases h : (rtheory S).isOpaque f with
     | true => rfl
     | false => rw [hTh f h] at hf; cases hf
-  have hN : ∀ t, Canon S (norm (groundTop
-      (RTheory.withDestructors (rtheory S) D (rtheory_composable S) hd) G) t) := fun t =>
-    (canon_iff S _).mpr (canon_c_to_r (rtheory S) D (canon_g_to_b _ G hG
-      (Normalization.canon_norm (groundTop_topCanon _ G hB hG) t)))
-  have h := GTheory.swapLaw_withGround (rtheory S) D (rtheory_composable S) hd G hB hG hDd
+  have h := GTheory.swapLaw_addGround (rtheory S) D G hnd (rtheory_composable S) hdE hDd
     hshape hRd (fun f hf β hβ args hargs =>
-      Swap.swap_theory hN (fun _ hg => Swap.groundNorm_theory S D hd G hG hg)
+      Swap.swap_theory (Swap.canon_Nm S _ hdE) (fun _ hg => Swap.Nm_theory S _ hdE hg)
         (fun g hg => hβ g (by simpa using hg)) (by simpa using hf) args hargs)
   ⟨h.1, _, _, h.2⟩
 
