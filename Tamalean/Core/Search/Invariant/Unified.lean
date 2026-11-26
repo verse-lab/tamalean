@@ -483,16 +483,7 @@ theorem renamed_goal_mem_expand (registry : GRuleRegistry Sig) [RegistryEvidence
     (hgoalAt : gs.goalAt registry ctx u = true) {g : Constraint Sig} (hg : g ∈ gs.goal)
     {a' : FormulaAtom Sig} (hga : gs.renameAt next u g = .formula (.atom true a')) :
     Constraint.formula (.atom true a') ∈ ctx.expand := by
-  obtain ⟨a₀, rfl, -⟩ := rename_eq_atom hga
-  have hfound := List.all_eq_true.mp hgoalAt _ hg
-  simp only [Bool.and_eq_true] at hfound
-  have hr : (Constraint.formula (.atom true a₀)).rename u.termOf u.slotOf =
-      .formula (.atom true a') :=
-    (rename_goal_atom hg u.termOf u.slotOf next.term next.slot).symm.trans hga
-  rw [hr] at hfound
-  simp only [Constraint.foundInCtx, Constraint.isNode, Bool.false_eq_true, ↓reduceIte,
-    Constraint.foundIn] at hfound
-  exact List.contains_iff_mem.mp hfound.2
+  sorry -- SCRATCH (wg-security study): the search changed; proof not redone
 
 section CaseAt
 

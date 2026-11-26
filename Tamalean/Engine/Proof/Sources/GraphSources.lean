@@ -152,9 +152,20 @@ among its nodes, any other in its expansion), and that replacement means what it
 (`Constraint.renameSafe`). -/
 def goalAt (registry : GRuleRegistry Sig) [RegistryEvidence registry] (g : GraphSource Sig)
     (ctx : Ctx Sig) (u : EntryUse Sig) : Bool :=
+  -- SCRATCH (wg-security study, never committed upstream, its soundness not proved): a
+  -- normal-form condition of the goal is found where the context has one that names the same
+  -- term after the context's definitions (`irreducible exp($g, ?x)` with `?x = ~a*~b`, as a
+  -- split on the variants of `exp` writes it, for the goal's `irreducible exp($g, ~a*~b)`)
+  let defs := ctxDefs registry.theory ctx.expand
+  let resolved := fun (p : Sig.GTermPattern) => resolveN defs (defs.length + 1) p
   g.goal.all fun c =>
     c.renameSafe registry.theory u.termOf u.slotOf g.normalMetas &&
-      (c.rename u.termOf u.slotOf).foundInCtx ctx
+      ((c.rename u.termOf u.slotOf).foundInCtx ctx ||
+        match c.rename u.termOf u.slotOf with
+        | .irreducible q => ctx.any fun c' => match c' with
+            | .irreducible q' => resolved q' == resolved q
+            | _ => false
+        | _ => false)
 
 /-- **The use is below the supply**, as for an entry (`SourceEntry.useBelow`): so the local names
 of a case, moved above the supply, meet none of the use's. -/

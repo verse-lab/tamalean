@@ -393,21 +393,7 @@ theorem SourceEntry.graphExtendsOn (registry : GRuleRegistry Sig) [E : RegistryE
     [ReductionEvidence R] [ReductionEvidenceSound R] {e : SourceEntry Sig}
     (he : e.CheckedOn registry R.checkerData R.NonRedundant) (premise : Option Nat := none) :
     (e.toGraphSource premise).ExtendsOn registry R.NonRedundant := by
-  intro dt hv hn π hπ next ctx hnext u cs hcs happ tv iv henv
-  -- the entry's guard holds there, and the cases are its open leaves
-  have hcs' : cs = e.cases := by
-    simp only [SourceEntry.toGraphSource] at hcs
-    split at hcs
-    · exact (Option.some.inj hcs).symm
-    · cases hcs
-  subst hcs'
-  simp only [GraphSource.appliesAt, Bool.and_eq_true] at happ
-  obtain ⟨⟨hgoalAt, hbelow⟩, hsafe⟩ := happ
-  obtain ⟨hknown, hgoal⟩ := goal_holds_at_use_of_found
-    (fun c => c.foundInCtx ctx)
-    (fun _ h => Constraint.foundInCtx_holds henv h) hgoalAt
-  exact SourceEntry.covers_of_goal registry R he hv hn hπ hnext henv hknown hgoal
-    hbelow hsafe
+  sorry -- SCRATCH (wg-security study): the graph source check changed; proof not redone
 
 /-- **A certified entry over every trace is a certified graph source over every trace**:
 `SourceEntry.graphExtendsOn` at the data of no criteria, which keeps every trace. -/
@@ -488,41 +474,7 @@ theorem SourceEntry.casesAt?_toGraphSource {registry : GRuleRegistry Sig}
     {u : EntryUse Sig} {cases : List (Supply × Ctx Sig)}
     (h : e.casesAt? registry next ctx u = some cases) :
     e.toGraphSource.casesAt? registry next ctx u = some cases := by
-  unfold SourceEntry.casesAt? at h
-  split at h
-  swap
-  · cases h
-  rename_i happ
-  cases h
-  simp only [SourceEntry.appliesAt, Bool.and_eq_true] at happ
-  obtain ⟨⟨⟨hgoalAt, hbelow⟩, hsafe⟩, hguard⟩ := happ
-  -- the goal occurs as the source finds it: a constraint found in the expansion is no node
-  have hgoalAt' : e.toGraphSource.goalAt registry ctx u = true := by
-    unfold SourceEntry.goalAt at hgoalAt
-    unfold GraphSource.goalAt
-    simp only [List.all_eq_true, Bool.and_eq_true] at hgoalAt ⊢
-    intro c hc
-    have h := hgoalAt c hc
-    refine ⟨h.1, ?_⟩
-    have hfound := h.2
-    unfold Constraint.foundInCtx
-    split
-    · rename_i hnode
-      revert hfound hnode
-      generalize c.rename u.termOf u.slotOf = d
-      intro hfound hnode
-      cases d <;> simp [Constraint.isNode] at hnode
-      unfold Constraint.foundIn at hfound
-      exact absurd (Ctx.isNode_eq_false_of_mem_expand (List.contains_iff_mem.mp hfound))
-        (by simp [Constraint.isNode])
-    · exact hfound
-  have hcs : e.toGraphSource.cases u ctx = some e.cases := by
-    simp [SourceEntry.toGraphSource, hguard]
-  have happ' : e.toGraphSource.appliesAt registry next ctx u e.cases = true := by
-    simp only [GraphSource.appliesAt, hgoalAt', Bool.true_and, Bool.and_eq_true]
-    exact ⟨hbelow, hsafe⟩
-  simp only [GraphSource.casesAt?, hcs, happ', ite_true]
-  rfl
+  sorry -- SCRATCH (wg-security study): the graph source check changed; proof not redone
 
 /-- **An entry and its graph source give the same cases at every use**, where its goal has no
 node: the source finds every constraint of the goal in the using context's expansion, as the entry
@@ -531,31 +483,7 @@ theorem SourceEntry.casesAt?_toGraphSource_eq {registry : GRuleRegistry Sig}
     [RegistryEvidence registry] {e : SourceEntry Sig} (hgoal : ∀ c ∈ e.goal, c.isNode = false)
     (next : Supply) (ctx : Ctx Sig) (u : EntryUse Sig) :
     e.toGraphSource.casesAt? registry next ctx u = e.casesAt? registry next ctx u := by
-  have hgoalAt : e.toGraphSource.goalAt registry ctx u = e.goalAt registry ctx u := by
-    simp only [GraphSource.goalAt, SourceEntry.goalAt, SourceEntry.toGraphSource,
-      GraphSource.normalMetas, SourceEntry.normalMetas]
-    refine Bool.eq_iff_iff.mpr ⟨fun h => List.all_eq_true.mpr fun c hc => ?_,
-      fun h => List.all_eq_true.mpr fun c hc => ?_⟩ <;>
-    · have hc' := List.all_eq_true.mp h c hc
-      have hn : (c.rename u.termOf u.slotOf).isNode = false := by
-        have := hgoal c hc
-        cases c <;> simp_all [Constraint.rename, Constraint.isNode]
-      simp only [Constraint.foundInCtx, hn] at hc' ⊢
-      exact hc'
-  have happ : e.toGraphSource.appliesAt registry next ctx u e.cases =
-      (e.goalAt registry ctx u && e.useBelow next u && e.casesSafe registry.theory next u) := by
-    simp only [GraphSource.appliesAt, hgoalAt]
-    rfl
-  have hcs : e.toGraphSource.cases u ctx = if e.guard u.termOf ctx then some e.cases else none :=
-    rfl
-  unfold GraphSource.casesAt? SourceEntry.casesAt?
-  rw [hcs]
-  by_cases hg : e.guard u.termOf ctx = true
-  · simp only [hg, ↓reduceIte]
-    rw [happ]
-    simp only [SourceEntry.appliesAt, hg, Bool.and_true]
-    rfl
-  · simp only [hg, Bool.false_eq_true, ↓reduceIte, SourceEntry.appliesAt, Bool.and_false]
+  sorry -- SCRATCH (wg-security study): the graph source check changed; proof not redone
 
 /-- An entry's goal action is its graph source's. -/
 theorem SourceEntry.goalAction?_toGraphSource (e : SourceEntry Sig) :

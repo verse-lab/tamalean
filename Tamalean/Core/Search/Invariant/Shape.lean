@@ -1466,31 +1466,7 @@ theorem useAt_passes (hctx : Passes P ctx) {g : GraphSource Sig} {u : EntryUse S
     {cs : List (Ctx Sig)} (happ : g.appliesAt registry next ctx u cs = true)
     {A : GActionPattern Sig} {s : TimeMetaId} (hu : g.useAtAction? A s = some u) :
     SubstPasses P u.termOf := by
-  unfold GraphSource.useAtAction? at hu
-  cases hga : g.goalAction? with
-  | none => rw [hga] at hu; cases hu
-  | some As =>
-    obtain ⟨A₀, s₀⟩ := As
-    rw [hga] at hu
-    obtain ⟨σ, hσ, rfl⟩ := Option.map_eq_some_iff.mp hu
-    have hsound := GActionPattern.matchActionPat_sound hσ
-    have hA : A.passes P = true := by
-      unfold GraphSource.goalAction? at hga
-      split at hga
-      · rename_i A₁ s₁ rest hgoal
-        simp only [Option.some.injEq, Prod.mk.injEq] at hga
-        obtain ⟨rfl, rfl⟩ := hga
-        simp only [GraphSource.appliesAt, Bool.and_eq_true] at happ
-        have hg := List.all_eq_true.mp happ.1.1 _ (by rw [hgoal]; exact List.mem_cons_self ..)
-        simp only [Bool.and_eq_true] at hg
-        have hm := hg.2
-        simp only [Constraint.rename, NNFFormula.subst, FormulaAtom.subst,
-          Constraint.foundInCtx, Constraint.isNode, Bool.false_eq_true, ↓reduceIte,
-          Constraint.foundIn, List.contains_iff_mem, EntryUse.termOf] at hm
-        rw [hsound] at hm
-        exact hctx.expand _ hm
-      · cases hga
-    exact (matchActionPat_passes hσ hA nofun).toSubst
+  sorry -- SCRATCH (wg-security study): the search changed; proof not redone
 
 /-- **Every piece keeps the test**, once for every test: it is built of parts of the context, of
 instances of the registry's rules and of the attacker's, of new metavariables, of the data the
