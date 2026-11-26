@@ -40,6 +40,16 @@ usefulness of a goal and which goals are open, each read as Tamarin reads it:
   slot without a step, of a public name, of a pair, an inverse, a product, a union, a nullary
   function or a term of an AC symbol over message variables) comes after every open one:
   Tamarin never solves it, and the search needs it only to build a trace;
+* **a premise Tamarin has solved** comes after every open goal too (`premiseSolved`): one that
+  an edge or a chain of the context ends at, as Tamarin solves a premise goal by inserting the
+  edge, or the chain of a `KD` premise (`solvePremise`, `solveChain`, `Goals.hs`), and a `KU`
+  premise whose `KU`, logged before its step, has a step at its slot, as Tamarin turns a `KU`
+  premise into that action at once (`exploitPrems`, `Reduction.hs`) and the step solves it.  The
+  search offers the chase of such a premise again while the equations of its edge are open:
+  Tamarin unifies the two facts of an edge as it inserts it (`insertEdges`), and here those
+  equations are constraints that later moves solve.  Ranked as an open goal, the chase of a `KD`
+  premise came before the split of those equations, and added a second step, which the merges
+  folded into the first, again and again until the fuel ran out;
 * **an action Tamarin's simplifier solves** (`solveUniqueActions`: only one rule has an action
   of its name and arity, and no argument of it is a union) comes first, as do the other moves
   with no goal in Tamarin (a conjunction, an existential, an instance, a fresh premise, and the
@@ -78,6 +88,10 @@ usefulness of a goal and which goals are open, each read as Tamarin reads it:
   as moves of their own, and the search's splits of equations and its chains are its own.  The
   comparison with Tamarin's proofs, step by step, is in `Test/Search/TamarinRanking.lean` and
   `scripts/tamarin-ranking/`.
+* **The equations of an edge** are solved when Tamarin inserts the edge, with a case for each
+  unifier (`insertEdges`, `SplitNow`), before any goal is ranked.  Here they are constraints, and
+  the moves that solve them are ranked as Tamarin ranks a split of its equation store
+  (`splitEqs`, by its size), after the open premises and actions.
 -/
 
 @[expose] public section
@@ -359,6 +373,35 @@ def kuOpen (V : Views Sig) (msgVar pubTerm : Sig.GTermPattern → Bool) (stepAt 
         && !(V.ac f && args.all msgVar) && !(args.isEmpty && pubTerm (.func f args))
   | p => !(msgVar p && !stepAt) && !pubTerm p
 
+/-- **The move chases a premise that Tamarin has solved**, which is no goal in Tamarin
+(`openGoals`): it solves premise `l` of the step at `#t` (`solvePremise`), and an edge or a
+chain of the context ends at that premise, at a slot of the class of `#t` in `cls`, as Tamarin
+solves a premise goal by inserting the edge, or the chain of a `KD` premise (`solvePremise`,
+`solveChain`, `Goals.hs`); or the premise is a `KU` whose logging before the step, `KU(u) @ #p`
+with `u` the premise's term after the definitions `res`, has a step at a slot of the class of
+`#p`: Tamarin turns a `KU` premise into that action at once (`exploitPrems`, `Reduction.hs`),
+and the step solves it.  `rc` is the expansion of `ctx`, which holds the edges, the chains and
+the loggings, and `ctx` holds the nodes. -/
+def premiseSolved (ctx rc : Ctx Sig) (cls : List (Nat × Nat))
+    (res : Sig.GTermPattern → Sig.GTermPattern) : Reduction Sig → Bool
+  | .solvePremise t l =>
+      let cl := fun (s : TimeMetaId) => classRep cls s.val
+      let linked := rc.any fun c => match c with
+        | .edge _ _ t' l' | .chain _ _ t' l' => l' == l && cl t' == cl t
+        | _ => false
+      let F? : Option (GFactPattern Sig) :=
+        (nodesAt ctx t).findSome? fun (n : Checker.Node Sig) => n.premise? l
+      linked || match F? with
+        | some (.KU u) => rc.any fun c => match c with
+            | .formula (.atom true (.action (.KU u') p)) =>
+                res u' == res u && rc.contains (Constraint.ltIdx p t)
+                  && ctx.any fun c' => match c' with
+                    | .node s _ => cl s == cl p
+                    | _ => false
+            | _ => false
+        | _ => false
+  | _ => false
+
 /-- **The class of the goal a candidate answers** in Tamarin's decision tree (`solveFirst`),
 `0` for a move Tamarin's simplifier or its unification takes (the naming of a sorted group term,
 `moveGoalView`); `ku` is the term of its `KU` goal, if it answers one,
@@ -467,11 +510,15 @@ def Heuristic.tamarinSmart (registry : GRuleRegistry Sig) : Heuristic Sig :=
             | .Out t | .KD t => topParts V (res t)
             | _ => [])
         | _ => none
+      let cls := slotClasses rc
       cs.map fun (c : Candidate Sig) =>
         let ku := (kuGoal? info.ctx c.move).map fun (p, s, logged) => (res p, s, logged)
         let breaker := premiseBreaker breakers info.ctx c.move
-        -- a `KU` a premise asks for is logged at a new slot, which has no step
-        let opened : Nat := match ku with
+        -- a premise Tamarin has solved is no open goal; a `KU` a premise asks for is logged at a
+        -- new slot, which has no step
+        let opened : Nat :=
+          if premiseSolved info.ctx rc cls res c.move then 1
+          else match ku with
           | some (p, s, logged) =>
               if kuOpen V msgVar (allLeaves pubLeaf) (logged && hasRuleAt info.ctx s) p then 0
               else 1
