@@ -67,10 +67,6 @@ def productOrInv (S : Symbols Sig.toGTermSignature) : Sig.GTerm → Bool
   | .func f [_] => decide (f = S.inv)
   | _ => false
 
-/-- The atoms of a term in the group of exponents, as its signed bag has them. -/
-def leaves (S : Symbols Sig.toGTermSignature) (t : Sig.GTerm) : List Sig.GTerm :=
-  (gflat S.mult S.inv S.one t).1 ++ (gflat S.mult S.inv S.one t).2
-
 theorem headedT_eq {S : Symbols Sig.toGTermSignature} (t : Sig.GTerm) :
     (SymbolGroup.mk S.mult (some S.inv) S.one).headedT t = productOrInv S t := by
   match t with
@@ -785,21 +781,6 @@ def splitClosure (heads : List (TransparentHead registry)) :
     · rw [ite_eq_right hku]
       obtain ⟨t', s, hKU⟩ := C.kuFromKDSplit_spec hF (termSize v + 1) v acc t (by omega) hacc hk hc hv hKD
       exact ⟨t', s.grows, hKU, s.split, s.kuFrom⟩
-
-omit hF in
-/-- **The requirements of deconstruction before construction for a registry over the DH
-group**: those of normal deduction, those of the commutative criterion, the check that the
-carrier's commutative symbols are the group's, which the kernel decides, and the group's block
-(`orderClosure`), and its group for the product split (`splitClosure`), for the transparent
-heads `heads`. -/
-def order (hc : CommutativeDeconstruction.Requirements registry)
-    (hcomm : registry.theory.commutative.all C.normal.inT = true)
-    (heads : List (TransparentHead registry)) : DeductionOrder.Requirements registry heads where
-  deduction := C.requirements
-  commutative := hc
-  commutativeTheory := hcomm
-  closure := C.orderClosure heads
-  split := C.splitClosure heads
 
 end DeductionRequirements
 

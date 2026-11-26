@@ -71,4 +71,17 @@ def splitPatternAtoms (registry : GRuleRegistry Sig) (G : SymbolGroup Sig.toGTer
   if decide (2 ≤ (surv.map fun u => (c u).natAbs).sum) || surv.any (fun u => decide (c u < 0))
   then surv else []
 
+/-- **Every atom written in `t` is an atom in every instance** that realizes `ctx`, in the group
+`G` (`groupAtom`, with what the context says after its definitions): then every atom of an
+instance's normal form is the normal form of a written atom (`patternAtoms_cover`). -/
+def patternAtomsOk (registry : GRuleRegistry Sig) (G : SymbolGroup Sig.toGTermSignature)
+    (ctx : Ctx Sig) (t : Sig.GTermPattern) : Bool :=
+  let T := registry.theory
+  let defs := ctxDefs T ctx
+  let n := defs.length + 1
+  let res := resolveN defs n
+  let sorted := closeUnderDefs defs n (atomMetas ctx)
+  let rirrs := (irreducibleApps ctx).map res
+  (G.atomsP t).eraseDups.all (groupAtom T G sorted rirrs)
+
 end Tamalean.Core.Refutation.Checker

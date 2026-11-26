@@ -680,7 +680,8 @@ elimination's result meets them, and the split of the theory's groups (`Requirem
 
 end DeductionOrder
 
-/-- **The built-in redundancy criteria**: those with normal deduction (`Builtin.deductionCriteria`:
+/-- **The built-in redundancy criteria up to the product split**: those with normal deduction
+(`Builtin.deductionCriteria`:
 normal construction, normal deduction, pairing, the merges, deconstruction at the first argument
 of a commutative symbol), then deconstruction before construction with fresh names
 (`DeductionOrder.freshStep`, Tamarin's N6 and its forbidden-`KD` condition), then the product split
@@ -688,20 +689,20 @@ of a commutative symbol), then deconstruction before construction with fresh nam
 passes their requirements (`DeductionOrder.Requirements` and `DeductionOrder.FreshRequirements`).
 The split reads the groups the theory supplies (`DeductionOrder.Requirements.split`), none
 without a group. -/
-@[expose] def Builtin.criteria (registry : GRuleRegistry Sig)
+@[expose] def Builtin.splitCriteria (registry : GRuleRegistry Sig)
     (heads : List (TransparentHead registry)) (R : DeductionOrder.Requirements registry heads)
     (F : DeductionOrder.FreshRequirements registry R.deduction.deduction) :
     RedundancyCriteria registry :=
   (Builtin.freshOrderCriteria registry heads R F).extend (DeductionOrder.splitStep R F)
 
-/-- The traces the built-in criteria keep: those of the criteria with deconstruction before
+/-- The traces the built-in criteria up to the split keep: those of the criteria with deconstruction before
 construction and fresh names (`Builtin.nonRedundant_iff_freshOrder`) on which a product's or an
 inverse's `KU` comes after the `KU` of its atoms, in the theory's groups. -/
-theorem Builtin.nonRedundant_iff {registry : GRuleRegistry Sig}
+theorem Builtin.nonRedundant_iff_split {registry : GRuleRegistry Sig}
     {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
     {F : DeductionOrder.FreshRequirements registry R.deduction.deduction}
     {dt : GDetailedTrace Sig} :
-    (Builtin.criteria registry heads R F).NonRedundant dt ↔
+    (Builtin.splitCriteria registry heads R F).NonRedundant dt ↔
       normalConstructionCriterion R.deduction.normal.inT dt ∧
         normalDeduction R.deduction.deduction dt ∧ pairingCriterion registry heads dt ∧
         MergedBy GFact.isKU dt ∧ MergedBy GFact.isKD dt ∧
@@ -715,16 +716,16 @@ theorem Builtin.nonRedundant_iff {registry : GRuleRegistry Sig}
   · rintro ⟨h₁, h₂, h₃, h₄, h₅, h₆, h₇, h₈, h₉⟩
     exact ⟨Builtin.nonRedundant_iff_freshOrder.mpr ⟨h₁, h₂, h₃, h₄, h₅, h₆, h₇, h₈⟩, h₉⟩
 
-/-- **The checker's evidence for the built-in criteria**: that of the criteria below the split
+/-- **The checker's evidence for the criteria up to the split**: that of the criteria below the split
 (`Builtin.freshOrderEvidence`), and eager splitting of a product's or an inverse's `KU` in the
 split's groups (`Reduction.kuImplicit`, `checkKuGroupReduction`).  Its certificate is
-`Builtin.evidence_sound`. -/
+`Builtin.splitEvidence_sound`. -/
 @[expose, instance_reducible]
-def Builtin.evidence (registry : GRuleRegistry Sig)
+def Builtin.splitEvidence (registry : GRuleRegistry Sig)
     (heads : List (TransparentHead registry)) (_hm : MergeFacts registry)
     (R : DeductionOrder.Requirements registry heads)
     (F : DeductionOrder.FreshRequirements registry R.deduction.deduction) :
-    Refutation.Checker.ReductionEvidence (Builtin.criteria registry heads R F)
+    Refutation.Checker.ReductionEvidence (Builtin.splitCriteria registry heads R F)
     where
   transparent := heads.map fun h => (h.f, h.arity)
   kuUnique := true
@@ -735,22 +736,22 @@ def Builtin.evidence (registry : GRuleRegistry Sig)
   constructionNormal := R.deduction.irreducibleAt
   constructionNormalAC := R.deduction.irreducibleACAt
 
-/-- **The certificate of `Builtin.evidence`**, as that of `Builtin.freshOrderEvidence`, the
+/-- **The certificate of `Builtin.splitEvidence`**, as that of `Builtin.freshOrderEvidence`, the
 criteria with the split keeping fewer traces; and the split's groups split, with the coefficient
 law and the inverse the theory proves of each (`GroupSplit.Group`). -/
-theorem Builtin.evidence_sound (registry : GRuleRegistry Sig)
+theorem Builtin.splitEvidence_sound (registry : GRuleRegistry Sig)
     (heads : List (TransparentHead registry)) (hm : MergeFacts registry)
     (R : DeductionOrder.Requirements registry heads)
     (F : DeductionOrder.FreshRequirements registry R.deduction.deduction) :
     @Refutation.Checker.ReductionEvidenceSound Sig registry
-      (Builtin.criteria registry heads R F)
-      (Builtin.evidence registry heads hm R F) := by
-  have hn : ∀ dt, (Builtin.criteria registry heads R F).NonRedundant dt →
+      (Builtin.splitCriteria registry heads R F)
+      (Builtin.splitEvidence registry heads hm R F) := by
+  have hn : ∀ dt, (Builtin.splitCriteria registry heads R F).NonRedundant dt →
       (Builtin.freshOrderCriteria registry heads R F).NonRedundant dt :=
     fun _ h => h.1
   have h := Builtin.freshOrderEvidence_sound registry heads hm R F
   exact @Refutation.Checker.ReductionEvidenceSound.mk Sig registry _
-    (Builtin.evidence registry heads hm R F)
+    (Builtin.splitEvidence registry heads hm R F)
     (fun p hp => (h.transparent_sound p hp).weaken hn)
     (fun hk => (h.kuUnique_sound hk).weaken hn) (fun hk => (h.kdUnique_sound hk).weaken hn)
     (fun hk => (h.kdBeforeKu_sound hk).weaken hn) (fun _ hu => nomatch hu)

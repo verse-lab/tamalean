@@ -43,6 +43,73 @@ open Tamalean.Core.DeductionOrder (Kept Grows kuFromKD kuFromKD_spec)
 
 variable {Sig : GProtocolSignature}
 
+namespace DHCarrier
+
+variable {T : GTheory Sig} {e m i o n : Sig.FunSym}
+
+/-- **An exponentiation that is its own normal form is a normal exponentiation**: its exponent is
+not `one` and its base not `DH-neutral` (`dh_irreducible_args`), and its base is no
+exponentiation, which the tower law would merge (`dh_tower_reducible`). -/
+theorem expNormal_of_normal (h : DHCarrier T e m i o n) {b x : Sig.GTerm}
+    (ht : T.normTerm (.func e [b, x]) = .func e [b, x]) : expNormal h.syms b x = true := by
+  have hb : T.normTerm b = b := T.subtermNormal _ b ht (.func (by simp) (.refl b))
+  have hx : T.normTerm x = x := T.subtermNormal _ x ht (.func (by simp) (.refl x))
+  obtain ⟨hx1, hbn⟩ := dh_irreducible_args h hb hx ht
+  have hne : isExp h.syms b = false := by
+    cases hbe : isExp h.syms b with
+    | false => rfl
+    | true =>
+        exfalso
+        obtain ⟨q, w, rfl⟩ := isExp_iff.mp hbe
+        exact dh_tower_reducible h hb hx ht
+  simp only [expNormal, hne, Bool.not_false, Bool.true_and, Bool.and_eq_true, decide_eq_true_eq]
+  exact ⟨hbn, hx1⟩
+
+end DHCarrier
+
+/-- The atoms of a term in the group of exponents, as its signed bag has them. -/
+def leaves (S : Symbols Sig.toGTermSignature) (t : Sig.GTerm) : List Sig.GTerm :=
+  (gflat S.mult S.inv S.one t).1 ++ (gflat S.mult S.inv S.one t).2
+
+theorem inBag_iff_mem_leaves {S : Symbols Sig.toGTermSignature} {u t : Sig.GTerm} :
+    InBag u (gflat S.mult S.inv S.one t) ↔ u ∈ leaves S t := by
+  simp [InBag, leaves]
+
+/-! ## Forbidden exponentiation -/
+
+/-- **The conclusion `t` of a `d_exp_0` step that read the exponent `e` is forbidden**: it is
+`g^c`, with `g` without a fresh name and every atom of `c` an atom of `e`. -/
+def forbiddenConclusion (S : Symbols Sig.toGTermSignature) (e t : Sig.GTerm) : Bool :=
+  match t with
+  | .func f [g, c] => decide (f = S.exp) && g.freshFree &&
+      (leaves S c).all fun u => decide (u ∈ leaves S e)
+  | _ => false
+
+/-- **A forbidden exponentiation** (Tamarin's N7, `hasForbiddenExp`,
+`Theory/Constraint/Solver/Contradictions.hs:359-379`): a step of `d_exp_0` at the theory symbols
+`inT` whose conclusion is `g^c`, with `g` without a fresh name and every atom of `c` an atom of the
+exponent `e` the step reads as `KU`.  The attacker can build `g` from public names and `c` from the
+atoms of `e`, which it knows up to inverse (the factor invariant), and `g^c` from them, so the
+step is redundant (`orderClosure`).  Tamarin asks the factors of `c` to be factors of `e` with
+their multiplicities; the construction needs each atom once, so this test asks less. -/
+def forbiddenExp (S : Symbols Sig.toGTermSignature) (inT : Sig.FunSym → Bool) (st : GStep Sig) :
+    Bool :=
+  decide (theoryDeconstruction? inT st.lawfulRule.rule = some (S.exp, 0)) &&
+    forbiddenConclusion S (st.theory.normTerm (st.valuation ⟨1⟩))
+      (st.theory.normTerm (.func S.exp (constructionArgs st.valuation S.exp)))
+
+/-- What `forbiddenConclusion` says. -/
+theorem forbiddenConclusion_spec {S : Symbols Sig.toGTermSignature} {e t : Sig.GTerm}
+    (h : forbiddenConclusion S e t = true) :
+    ∃ g c, t = .func S.exp [g, c] ∧ g.freshFree = true ∧ ∀ u ∈ leaves S c, u ∈ leaves S e := by
+  unfold forbiddenConclusion at h
+  split at h
+  · next f g c =>
+      simp only [Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true] at h
+      obtain ⟨⟨rfl, hg⟩, hall⟩ := h
+      exact ⟨g, c, rfl, hg, hall⟩
+  · cases h
+
 /-! ## The blocks -/
 
 section Blocks
@@ -78,15 +145,22 @@ def groupBlockKU (fresh : Bool) (cur : GDetailedTrace Sig) (r : Sig.GTerm) :
       ((gflat S.mult S.inv S.one r).1 ++ (gflat S.mult S.inv S.one r).2) ++
     bagSteps registry K (gflat S.mult S.inv S.one r).1 (gflat S.mult S.inv S.one r).2
 
-/-- **The block for a deconstruction whose `KD` premise the run has only as `KU`**: for
-`d_exp_0(q^w, x)`, the merged exponent `(w*x)↓`, then `ku_exp(q, (w*x)↓)`; nothing for any other
-step. -/
+/-- The construction of the base `q` from public names, where the run has no `KU` of it. -/
+def baseBlock (acc : GDetailedTrace Sig) (q : Sig.GTerm) : GDetailedTrace Sig :=
+  if kuConcludedIn acc q then [] else constructKU registry q
+
+/-- **The block for a deconstruction whose `KD` premise the run has only as `KU`, or that is a
+forbidden exponentiation**: for `d_exp_0(q^w, x)`, the base `q` where the run has no `KU` of it
+(it has no fresh name in a forbidden exponentiation), the merged exponent `(w*x)↓`, then
+`ku_exp(q, (w*x)↓)`; nothing for any other step. -/
 def orderBlock (fresh : Bool) (acc : GDetailedTrace Sig) (st : GStep Sig) : GDetailedTrace Sig :=
   if st.lawfulRule.rule = AttackerRules.kdTheoryRule Sig S.exp 0 then
     match registry.theory.normTerm (st.valuation ⟨0⟩) with
     | .func _ [q, w] =>
-        groupBlockKU registry heads K fresh acc (registry.theory.normTerm
-            (.func S.mult [w, registry.theory.normTerm (st.valuation ⟨1⟩)])) ++
+        baseBlock registry acc q ++
+          groupBlockKU registry heads K fresh (acc ++ baseBlock registry acc q)
+            (registry.theory.normTerm
+              (.func S.mult [w, registry.theory.normTerm (st.valuation ⟨1⟩)])) ++
           [kuExp registry K q (registry.theory.normTerm
             (.func S.mult [w, registry.theory.normTerm (st.valuation ⟨1⟩)]))]
     | _ => []
@@ -258,15 +332,29 @@ theorem groupBlockKU_grows {fresh : Bool}
 /-! ## The closure -/
 
 /-- **What Diffie–Hellman supplies for deconstruction before construction**: the block for a
-deconstruction at a symbol of the group whose `KD` premise the run has only as `KU`
-(`orderBlock`). -/
+deconstruction at a symbol of the group whose `KD` premise the run has only as `KU`, or that is a
+forbidden exponentiation (`orderBlock`); and the forbidden exponentiations (`forbiddenExp`).  Its
+forbidden patterns are added where the frontend assembles the requirements
+(`DeductionRequirements.order`). -/
 def orderClosure (heads : List (TransparentHead registry)) :
     DeductionOrder.OrderClosure registry C.tests heads where
   block := orderBlock registry heads C.constructors
   singles := false
+  forbidden := forbiddenExp S C.tests.inT
+  forbidden_single st h := by
+    simp only [forbiddenExp, Bool.and_eq_true, decide_eq_true_eq] at h
+    obtain ⟨-, -, hr⟩ := theoryDeconstruction?_eq_some h.1
+    exact ⟨⟨S.exp, by simp [show C.tests.single = [S.exp] from rfl], hr⟩, rfl⟩
   spec := by
     intro fresh acc t st g i hF hacc hk _ hth hg hi hrule hadm hkeys hprem hnk
-    obtain ⟨hKU, hKDn⟩ := hprem.resolve_right fun h => Bool.false_ne_true h.1
+    have hprem' : (GFact.KU (registry.theory.normTerm (st.valuation ⟨i⟩)) ∈ t.persistent ∧
+          GFact.KD (registry.theory.normTerm (st.valuation ⟨i⟩)) ∉ t.persistent) ∨
+        (fresh = true ∧ forbiddenExp S C.tests.inT st = true ∧
+          GFact.KD (registry.theory.normTerm (st.valuation ⟨i⟩)) ∈ t.persistent) := by
+      rcases hprem with h | ⟨h, -⟩ | h
+      · exact .inl h
+      · cases h
+      · exact .inr h
     have hidem := registry.theory.normTerm_idempotent
     have hcongr : registry.theory.normTerm (.func g (constructionArgs st.valuation g)) =
         registry.theory.normTerm
@@ -277,22 +365,19 @@ def orderClosure (heads : List (TransparentHead registry)) :
     simp only [deduction, admits, Bool.and_eq_true, beq_iff_eq, Bool.or_eq_true,
       decide_eq_true_eq] at ha
     obtain ⟨rfl, ⟨rfl, hexp⟩ | ⟨rfl, hinv⟩⟩ := ha
-    · -- `d_exp_0(q^w, x)`: the merged exponent, then `ku_exp(q, (w*x)↓)`
+    · -- `d_exp_0(q^w, x)`
       obtain ⟨q, w, hc⟩ := isExp_iff.mp hexp
       have har := C.ok.arity_exp
       have hx := hkeys 1 (by rw [har]; exact Nat.one_lt_two) (by omega)
-      rw [hc] at hKU hKDn
-      obtain ⟨hKq, hKw, hn⟩ := C.exp_built hacc hk.deduction hKU hKDn
-      have hq : registry.theory.normTerm q = q := Known.normal hacc (.inl hKq)
-      have hw : registry.theory.normTerm w = w := Known.normal hacc (.inl hKw)
-      have hb : registry.theory.normTerm (.func S.exp [q, w]) = .func S.exp [q, w] :=
-        Known.normal hacc (.inl hKU)
       generalize hxe : registry.theory.normTerm (st.valuation ⟨1⟩) = x at hx
       have hxn : registry.theory.normTerm x = x := by rw [← hxe, hidem]
-      -- what the step concludes
-      have hr : registry.theory.normTerm (.func S.exp (constructionArgs st.valuation S.exp)) =
-          registry.theory.normTerm (.func S.exp [q, registry.theory.normTerm
-            (.func S.mult [w, x])]) := by
+      have hrule' : st.lawfulRule.rule = AttackerRules.kdTheoryRule Sig S.exp 0 := hrule
+      -- what the step concludes, from a normal premise
+      have hconcl : registry.theory.normTerm (.func S.exp [q, w]) = .func S.exp [q, w] →
+          registry.theory.normTerm (.func S.exp (constructionArgs st.valuation S.exp)) =
+            registry.theory.normTerm (.func S.exp [q, registry.theory.normTerm
+              (.func S.mult [w, x])]) := by
+        intro hb
         rw [hcongr]
         have hargs : constructionArgs st.valuation S.exp =
             [st.valuation ⟨0⟩, st.valuation ⟨1⟩] := by
@@ -300,35 +385,112 @@ def orderClosure (heads : List (TransparentHead registry)) :
         rw [hargs]
         simp only [List.map_cons, List.map_nil, hc, hxe]
         rw [← dh_tower C.dh q w x, hb]
-      rw [hr] at hnk ⊢
-      -- the merged exponent is not `one`: the conclusion would be `q`, which the run knows
-      have hk1 : registry.theory.normTerm (.func S.mult [w, x]) ≠ .func S.one [] := by
-        intro h
-        rw [h, dh_exp_one C.dh, hq] at hnk
-        exact hnk (.inl hKq)
-      have hrule' : st.lawfulRule.rule = AttackerRules.kdTheoryRule Sig S.exp 0 := hrule
-      simp only [orderBlock, hrule', ↓reduceIte, hc, hxe]
-      obtain ⟨t₁, g₁, hK₁⟩ := C.groupBlockKU_grows hF hacc hk (hidem (.func S.mult [w, x]))
-        (C.atoms_mult_known hacc hw hxn (.inl hKw) (.inl hx))
-      simp only [expNormal, Bool.and_eq_true, Bool.not_eq_true', decide_eq_true_eq] at hn
-      obtain ⟨t₂, e₂, hK₂⟩ := C.kuExp_extends g₁.kept.deduction hq (hidem _) (g₁.le.2 hKq) hK₁
-        (by simp [expNormal, hn.1.1, hn.1.2, hk1])
-      have g₂ := Grows.of_extends g₁.kept e₂ fun st' hst' => by
-        rw [List.mem_singleton.mp hst']
-        exact DeductionOrder.construction_plain (g := S.exp) rfl
-      exact ⟨t₂, (g₁.trans g₂).toBy false, hK₂⟩
-    · -- `d_inv_0(inv(a))`: `ku_inv(a)` built the premise, and the run knows `a`
+      rcases hprem' with ⟨hKU, hKDn⟩ | ⟨hf, hforb, hKD⟩
+      · -- the premise is known only by construction: the merged exponent, then
+        -- `ku_exp(q, (w*x)↓)`
+        rw [hc] at hKU hKDn
+        obtain ⟨hKq, hKw, hn⟩ := C.exp_built hacc hk.deduction hKU hKDn
+        have hq : registry.theory.normTerm q = q := Known.normal hacc (.inl hKq)
+        have hw : registry.theory.normTerm w = w := Known.normal hacc (.inl hKw)
+        have hb : registry.theory.normTerm (.func S.exp [q, w]) = .func S.exp [q, w] :=
+          Known.normal hacc (.inl hKU)
+        have hr := hconcl hb
+        rw [hr] at hnk ⊢
+        -- the merged exponent is not `one`: the conclusion would be `q`, which the run knows
+        have hk1 : registry.theory.normTerm (.func S.mult [w, x]) ≠ .func S.one [] := by
+          intro h
+          rw [h, dh_exp_one C.dh, hq] at hnk
+          exact hnk (.inl hKq)
+        have hbase : baseBlock registry acc q = [] := by
+          simp [baseBlock, (ku_mem_iff hacc).mp hKq]
+        simp only [orderBlock, hrule', ↓reduceIte, hc, hxe, hbase, List.append_nil,
+          List.nil_append]
+        obtain ⟨t₁, g₁, hK₁⟩ := C.groupBlockKU_grows hF hacc hk (hidem (.func S.mult [w, x]))
+          (C.atoms_mult_known hacc hw hxn (.inl hKw) (.inl hx))
+        simp only [expNormal, Bool.and_eq_true, Bool.not_eq_true', decide_eq_true_eq] at hn
+        obtain ⟨t₂, e₂, hK₂⟩ := C.kuExp_extends g₁.kept.deduction hq (hidem _) (g₁.le.2 hKq) hK₁
+          (by simp [expNormal, hn.1.1, hn.1.2, hk1])
+        have g₂ := Grows.of_extends g₁.kept e₂ fun st' hst' => by
+          rw [List.mem_singleton.mp hst']
+          exact DeductionOrder.construction_plain (g := S.exp) rfl
+        exact ⟨t₂, (g₁.trans g₂).toBy false, hK₂⟩
+      · -- a forbidden exponentiation: the run has `KD(q^w)`, the conclusion is `q^c` with `q`
+        -- without a fresh name and every atom of `c` one of `x`; the base from public names, `c`
+        -- from those atoms, then `ku_exp(q, c)`
+        rw [hc] at hKD
+        have hb : registry.theory.normTerm (.func S.exp [q, w]) = .func S.exp [q, w] :=
+          Known.normal hacc (.inr hKD)
+        have hqw := C.dh.expNormal_of_normal hb
+        have hq : registry.theory.normTerm q = q :=
+          registry.theory.subtermNormal _ q hb (.func (by simp) (.refl q))
+        have hr := hconcl hb
+        generalize hre : registry.theory.normTerm (.func S.mult [w, x]) = r at hr
+        have hrn : registry.theory.normTerm r = r := by rw [← hre, hidem]
+        simp only [expNormal, Bool.and_eq_true, Bool.not_eq_true', decide_eq_true_eq] at hqw
+        -- the exponent is not `one`: the conclusion would be `q`, which is no exponentiation
+        have hforb' := hforb
+        simp only [forbiddenExp, Bool.and_eq_true, hth] at hforb'
+        obtain ⟨g', c, hgc, hqff, hall⟩ := forbiddenConclusion_spec hforb'.2
+        have hr1 : r ≠ .func S.one [] := by
+          intro h
+          rw [h, dh_exp_one C.dh, hq] at hr
+          rw [hr] at hgc
+          rw [hgc] at hqw
+          simp [isExp] at hqw
+        have hrn' : registry.theory.normTerm (.func S.exp [q, r]) = .func S.exp [q, r] :=
+          C.dh.normal_exp hq hrn (by simp [expNormal, hqw.1.1, hqw.1.2, hr1])
+        rw [hr, hrn'] at hnk hgc
+        rw [hr, hrn']
+        -- what the test says: the base is `q`, the exponent `r`
+        obtain ⟨rfl, rfl⟩ : q = g' ∧ r = c := by
+          simp only [GTerm.func.injEq, List.cons.injEq, and_true, true_and] at hgc
+          exact ⟨hgc.1, hgc.2⟩
+        rw [hxe] at hall
+        have hFf := hF hf
+        -- the base, from public names
+        have hcw : (GTerm.func S.exp [q, w]).Constructible :=
+          hFf.reachable hacc _ (GState.mem_def.mpr (.inr hKD)) _ (by simp [GFact.terms])
+        have hcq : q.Constructible :=
+          hcw.of_subterm (.func (List.mem_cons_self ..) (.refl q))
+        obtain ⟨t₀, g₀, hK₀⟩ : ∃ t₀, Grows registry C.tests heads fresh acc t
+            (baseBlock registry acc q) t₀ ∧ GFact.KU q ∈ t₀.persistent := by
+          unfold baseBlock
+          by_cases hkq : kuConcludedIn acc q = true
+          · rw [ite_eq_left hkq]
+            exact ⟨t, Grows.refl hk t, (ku_mem_iff hacc).mpr hkq⟩
+          · rw [ite_eq_right hkq]
+            exact Grows.ofConstruction hFf hk hq hqff hcq
+        -- the exponent, from the atoms of `x`
+        obtain ⟨t₁, g₁, hK₁⟩ := C.groupBlockKU_grows hF (g₀.steps hacc) g₀.kept hrn
+          fun u hu => (C.factors.atoms_known hacc (.inl hx)
+            (inBag_iff_mem_leaves.mpr (hall u (inBag_iff_mem_leaves.mp hu)))).mono g₀.le.2
+        obtain ⟨t₂, e₂, hK₂⟩ := C.kuExp_extends g₁.kept.deduction hq hrn (g₁.le.2 hK₀) hK₁
+          (by simp [expNormal, hqw.1.1, hqw.1.2, hr1])
+        have g₂ := Grows.of_extends g₁.kept e₂ fun st' hst' => by
+          rw [List.mem_singleton.mp hst']
+          exact DeductionOrder.construction_plain (g := S.exp) rfl
+        simp only [orderBlock, hrule', ↓reduceIte, hc, hxe, hre]
+        refine ⟨t₂, ((g₀.trans g₁).trans ?_).toBy false, ?_⟩
+        · simpa [List.append_assoc] using g₂
+        · rw [hrn'] at hK₂; exact hK₂
+    · -- `d_inv_0(inv(a))`: `ku_inv(a)` built the premise, and the run knows `a`; no forbidden
+      -- step deconstructs at `inv`
       exfalso
-      obtain ⟨a, hc⟩ := isInv_iff.mp hinv
-      rw [hc] at hKU hKDn
-      have hKa := C.inv_built hacc hk.deduction hKU hKDn
-      have har := C.ok.arity_inv
-      have hargs : constructionArgs st.valuation S.inv = [st.valuation ⟨0⟩] := by
-        simp [constructionArgs, har, List.range_succ]
-      rw [hcongr, hargs] at hnk
-      simp only [List.map_cons, List.map_nil, hc] at hnk
-      rw [C.inv_inv_normal (Known.normal hacc (.inl hKa)) (Known.normal hacc (.inl hKU))] at hnk
-      exact hnk (.inl hKa)
+      rcases hprem' with ⟨hKU, hKDn⟩ | ⟨-, hforb, -⟩
+      · obtain ⟨a, hc⟩ := isInv_iff.mp hinv
+        rw [hc] at hKU hKDn
+        have hKa := C.inv_built hacc hk.deduction hKU hKDn
+        have har := C.ok.arity_inv
+        have hargs : constructionArgs st.valuation S.inv = [st.valuation ⟨0⟩] := by
+          simp [constructionArgs, har, List.range_succ]
+        rw [hcongr, hargs] at hnk
+        simp only [List.map_cons, List.map_nil, hc] at hnk
+        rw [C.inv_inv_normal (Known.normal hacc (.inl hKa)) (Known.normal hacc (.inl hKU))] at hnk
+        exact hnk (.inl hKa)
+      · simp only [forbiddenExp, Bool.and_eq_true, decide_eq_true_eq] at hforb
+        obtain ⟨-, -, hr⟩ := theoryDeconstruction?_eq_some hforb.1
+        have hi0 : 0 < Sig.funArity S.inv := by rw [C.ok.arity_inv]; exact Nat.one_pos
+        exact S.exp_ne_inv (kdTheoryRule_inj hi0 (hrule.symm.trans hr)).1.symm
 
 end DeductionRequirements
 

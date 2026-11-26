@@ -216,7 +216,8 @@ theorem Builtin.nonRedundant_of_nonRedundantB {registry : GRuleRegistry Sig}
       CommutativeDeconstruction.criterion_of_nil (R.commutative_nil hT') _,
       pairwise_of_B (fun _ _ => deconstructionFirstPair_of_B) _ hord,
       fun st hst => kdHasFreshName_of_B (hfresh st hst),
-      by rw [R.split.groups_nil hT']; exact GroupSplit.criterion_nil _⟩
+      by rw [R.split.groups_nil hT']; exact GroupSplit.criterion_nil _,
+      ForbiddenDeconstruction.criterion_of_false (R.closure.forbidden_of_single_nil hs) _⟩
 
 /-- **`nonRedundantB` with the data read off the built-in criteria** and their evidence
 (`Builtin.evidence`), which is the data the search and `certify` run with, on a
