@@ -128,15 +128,18 @@ example : registry.theory.scopeCarrierB = false ∧ registry_sourceTable.length 
   decide +kernel
 
 /-- The data `certify` runs with on WireGuard, with the entries of its source table in the scope as
-graph sources (`builtinData`): the built-in criteria's own data, over Diffie–Hellman. -/
+graph sources and no table of premise goals (`builtinData`): the built-in criteria's own data, over
+Diffie–Hellman.  The frontend registers WireGuard's table of premise goals too, which the
+statements here leave out. -/
 abbrev D := builtinData registry [registryPairingHead] registry_mergeFacts registryDeductionOrder
-  registryDeductionFresh scopeTable
+  registryDeductionFresh scopeTable []
 
 /-- They are the data of the model's criteria, as the frontend registers them
 (`HasRedundancyCriteria`). -/
 example : D = (HasRedundancyCriteria.criteria (registry := registry)).checkerData.withGraphSources
     (SourceEntry.graphSources scopeTable) :=
-  rfl
+  congrArg (CriteriaData.withGraphSources
+    (HasRedundancyCriteria.criteria (registry := registry)).checkerData) (List.append_nil _)
 
 /-- WireGuard's evidence is the checks' own record (`RegistryEvidence.eq_ofChecks`). -/
 theorem evidence_eq : registryEvidence = RegistryEvidence.ofChecks registry :=
@@ -173,7 +176,7 @@ theorem modelScope : ModelScope registry D where
   kuLogged := by decide +kernel
   kuConcluded := by decide +kernel
   frOnlyFromFr := by decide +kernel
-  graphSources := ⟨scopeTable, tableScope, .ofTable rfl⟩
+  graphSources := ⟨scopeTable, tableScope, .ofTable (List.append_nil _)⟩
   tables := ⟨fun s => by cases s <;> decide +kernel, fun a => by cases a <;> decide +kernel⟩
   names := by decide +kernel
   actionsAlone := by decide +kernel
@@ -215,7 +218,7 @@ theorem firstMessageExecScope (gaps : CarrierGaps registry) :
   seed := by decide +kernel
   negationDecided := by decide +kernel
   guarded := by decide +kernel
-  sourcesCertified := ⟨scopeTable, tableScope, .ofTable rfl⟩
+  sourcesCertified := ⟨scopeTable, tableScope, .ofTable (List.append_nil _)⟩
 
 /-- **`certify`, ranked by WireGuard's oracle, proves the negation of `first_message_exec` against
 the full attacker, reports a trace that violates it, or runs out of fuel**, whatever the fuel,
@@ -314,7 +317,7 @@ example (gaps : CarrierGaps registry) (H : Ctx protocolSig → List (NNFFormula 
     (fuel : Nat) :=
   certify_proves_lemma_cases registry_mergeFacts
     (casesScope gaps loopRespFormula (by decide +kernel) (by decide +kernel) (by decide +kernel))
-    ⟨scopeTable, tableScope, .ofTable rfl⟩ (by decide +kernel) (by simp)
+    ⟨scopeTable, tableScope, .ofTable (List.append_nil _)⟩ (by decide +kernel) (by simp)
     (heuristic := oracle) (hypotheses := H) fuel "" true "attack" []
 
 /-- **The same for `loop_induction_init`.** -/
@@ -322,7 +325,7 @@ example (gaps : CarrierGaps registry) (H : Ctx protocolSig → List (NNFFormula 
     (fuel : Nat) :=
   certify_proves_lemma_cases registry_mergeFacts
     (casesScope gaps loopInitFormula (by decide +kernel) (by decide +kernel) (by decide +kernel))
-    ⟨scopeTable, tableScope, .ofTable rfl⟩ (by decide +kernel) (by simp)
+    ⟨scopeTable, tableScope, .ofTable (List.append_nil _)⟩ (by decide +kernel) (by simp)
     (heuristic := oracle) (hypotheses := H) fuel "" true "attack" []
 
 /-- **`sources` is not stated against the full attacker**: it has `KU` actions, so it is not

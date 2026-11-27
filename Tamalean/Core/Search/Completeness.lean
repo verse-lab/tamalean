@@ -111,8 +111,9 @@ from them, and a fourth, of what `certify` gets, from the third:
   the lemma, over the traces the criteria keep, reports an attack, or runs out of fuel
   (`certify_proves`), with nothing assumed of `omega` or `grind`.
 * **`certify` proves a `.spthy` lemma** (`certify_proves_lemma`).  On the data `certify` builds
-  for a model without theory symbols (`builtinData`: the built-in criteria's own data, with the model's
-  source table as graph sources), the plan checker's soundness premises are the scope's: the scope asks that each
+  for a model without theory symbols (`builtinData`: the built-in criteria's own data, with the
+  graph sources the frontend registers: the model's source table, or the table refined by its
+  sources lemmas, followed by its table of premise goals where it has one), the plan checker's soundness premises are the scope's: the scope asks that each
   entry of the table be checked with the criteria's own data and have no leaf closed in Lean's
   context, which is the entry's certificate (`TableScope.checkedOn`), and that every other graph
   source be certified over the traces the criteria keep (`LemmaScope.sourcesCertified`).  For a
@@ -6473,24 +6474,29 @@ theorem certify_proves {registry : GRuleRegistry Sig}
 
 /-- **The data `certify` runs with on a model that declares the built-in criteria**: their own data
 (`Builtin.criteria` with their evidence `Builtin.evidence`,
-`RedundancyCriteria.checkerData`), with the model's source table `table` as graph sources
-(`SourceEntry.graphSources`), as the frontend registers it.  Every model of the frontend that
-passes the built-in criteria's checks declares them; a model over multiset union declares union elements
-instead, until deconstruction before construction is proved under a union, and is outside the
-scope by its carrier. -/
+`RedundancyCriteria.checkerData`), with the graph sources the frontend registers for the model
+(`DefaultGraphSourcesUnderCriteria`): the entries of its source table `table`
+(`SourceEntry.graphSources`), followed by those of its table of premise goals `premiseTable`, each
+a source of its goal's kind (`SourceEntry.graphSourcesWithPremises`).  The frontend makes a table
+of premise goals only for a model whose carrier fails the source table's carrier test
+(`GTheory.scopeCarrierB`), such as WireGuard's, and none (`[]`) for one that passes it.  `source_table … with [thm₁, …]` registers the refined table in
+place of the model's own, followed by the table of premise goals where there is one: that is
+`table` the refined table.  Every model of the frontend that passes the built-in criteria's checks
+declares them; a model over multiset union declares union elements instead, until deconstruction
+before construction is proved under a union, and is outside the scope by its carrier. -/
 abbrev builtinData (registry : GRuleRegistry Sig) (heads : List (TransparentHead registry))
     (hm : MergeFacts registry) (R : DeductionOrder.Requirements registry heads)
     (F : DeductionOrder.FreshRequirements registry R.deduction.deduction)
-    (table : List (SourceEntry Sig)) : CriteriaData Sig :=
+    (table premiseTable : List (SourceEntry Sig)) : CriteriaData Sig :=
   (@RedundancyCriteria.checkerData Sig registry
     (Builtin.criteria registry heads R F)
     (Builtin.evidence registry heads hm R F)).withGraphSources
-    (SourceEntry.graphSources table)
+    (SourceEntry.graphSources table ++ SourceEntry.graphSourcesWithPremises premiseTable)
 
 /-- **`certify` proves a `.spthy` lemma of the scope, reports an attack on it, or runs out of
 fuel.**  For a model and a lemma `φ` of the scope (`LemmaScope`), where the search runs with the
-data `certify` builds for the model (`builtinData`: the built-in criteria's own data with the model's source
-table as graph sources), in any order of the moves (`heuristic`: `certify … ranked_by h`, a
+data `certify` builds for the model (`builtinData`: the built-in criteria's own data with the graph
+sources the frontend registers), in any order of the moves (`heuristic`: `certify … ranked_by h`, a
 model's `DefaultHeuristic`, which the plan checker and the scope do not read,
 `checkLeafPlan_withSearch`, `LemmaScope.withSearch`), for a lemma whose bridges to the registry's attacker the kernel decides
 (`TraceFormula.stuckInvariantB`), with reused lemmas that hold, and with any fuel, what the
@@ -6518,51 +6524,55 @@ theorem certify_proves_lemma {registry : GRuleRegistry Sig} [ModuloTheory regist
     [FullAttackerRequirements registry]
     {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
     {F : DeductionOrder.FreshRequirements registry R.deduction.deduction}
-    (hm : MergeFacts registry) {table : List (SourceEntry Sig)}
+    (hm : MergeFacts registry) {table premiseTable : List (SourceEntry Sig)}
     {φ : TraceFormula Sig} {lemmas : List (ReusableLemma registry)}
-    (S : LemmaScope registry (builtinData registry heads hm R F table) φ lemmas heads R F)
+    (S : LemmaScope registry (builtinData registry heads hm R F table premiseTable) φ lemmas
+      heads R F)
     (hφ : φ.stuckInvariantB = true) (hL : ∀ L ∈ lemmas, L.Holds) {heuristic : Heuristic Sig}
     (fuel : Nat) (raise : String) (builtinCriteria : Bool) (noun : String)
     (probablyFalse : List String) :
     (∃ d, certifyData registry
-        ((builtinData registry heads hm R F table).withHeuristic heuristic) lemmas fuel
-        (Seed.certifySeed φ lemmas) raise (some ⟨φ.neg, builtinCriteria, noun⟩) probablyFalse =
-          .plan d ∧ d.leaves = [] ∧
+        ((builtinData registry heads hm R F table premiseTable).withHeuristic heuristic) lemmas
+        fuel (Seed.certifySeed φ lemmas) raise (some ⟨φ.neg, builtinCriteria, noun⟩)
+        probablyFalse = .plan d ∧ d.leaves = [] ∧
         ModuloTheory.Holds registry.withDestructorConstructions φ) ∨
       (∃ w d text, encodeWitness w = some d ∧
         Wanted.accepts registry
-          ((builtinData registry heads hm R F table).withHeuristic heuristic)
+          ((builtinData registry heads hm R F table premiseTable).withHeuristic heuristic)
           ⟨φ.neg, builtinCriteria, noun⟩ w = true ∧
         certifyData registry
-          ((builtinData registry heads hm R F table).withHeuristic heuristic) lemmas fuel
-          (Seed.certifySeed φ lemmas) raise (some ⟨φ.neg, builtinCriteria, noun⟩) probablyFalse =
-            .trace d text) ∨
+          ((builtinData registry heads hm R F table premiseTable).withHeuristic heuristic) lemmas
+          fuel (Seed.certifySeed φ lemmas) raise (some ⟨φ.neg, builtinCriteria, noun⟩)
+          probablyFalse = .trace d text) ∨
       (∃ ls msg, synthPlanE registry
-          ((builtinData registry heads hm R F table).withHeuristic heuristic) fuel
+          ((builtinData registry heads hm R F table premiseTable).withHeuristic heuristic) fuel
           (Seed.certifySeed φ lemmas) = .error ls ∧
         ls ≠ [] ∧
         (∀ l ∈ ls, OutOfFuel registry
-          ((builtinData registry heads hm R F table).withHeuristic heuristic) l) ∧
+          ((builtinData registry heads hm R F table premiseTable).withHeuristic heuristic) l) ∧
         certifyData registry
-          ((builtinData registry heads hm R F table).withHeuristic heuristic) lemmas fuel
-          (Seed.certifySeed φ lemmas) raise (some ⟨φ.neg, builtinCriteria, noun⟩) probablyFalse =
-            .failure msg) := by
+          ((builtinData registry heads hm R F table premiseTable).withHeuristic heuristic) lemmas
+          fuel (Seed.certifySeed φ lemmas) raise (some ⟨φ.neg, builtinCriteria, noun⟩)
+          probablyFalse = .failure msg) := by
   let := Builtin.evidence registry heads hm R F
   have := Builtin.evidence_sound registry heads hm R F
   obtain ⟨T, hT, hG⟩ := S.sourcesCertified
   -- each graph source is certified: an entry of the scope's table by its plan check, with the
   -- criteria's own data, and every other source by its own certificate
-  have hsrc : ∀ g ∈ SourceEntry.graphSources table,
+  have hsrc : ∀ g ∈ SourceEntry.graphSources table ++
+      SourceEntry.graphSourcesWithPremises premiseTable,
       g.ExtendsOn registry (Builtin.criteria registry heads R F).NonRedundant :=
     fun g hg => match hG.sources g hg with
       | .inl ⟨_, he, h⟩ => h ▸ SourceEntry.graphExtendsOn registry _ (hT.checkedOn _ he)
       | .inr h => h
   -- the scope with the heuristic: the data with their own (no) induction hypotheses
   have S' := S.withSearch (h := heuristic)
-    (H := ((builtinData registry heads hm R F table).withHeuristic heuristic).hypotheses)
+    (H := ((builtinData registry heads hm R F table premiseTable).withHeuristic
+      heuristic).hypotheses)
   rw [CriteriaData.withHypotheses_self] at S'
   rcases certify_proves S' hL (Builtin.criteria registry heads R F)
-      (G := SourceEntry.graphSources table) hsrc (CriteriaData.withHypotheses_self _).symm
+      (G := SourceEntry.graphSources table ++ SourceEntry.graphSourcesWithPremises premiseTable)
+      hsrc (CriteriaData.withHypotheses_self _).symm
       fuel raise builtinCriteria noun probablyFalse with ⟨d, hc, hl, hh⟩ | ht | hfu
   · refine .inl ⟨d, hc, hl, ?_⟩
     have hb : φ.bridgeableB = true := by

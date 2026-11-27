@@ -1409,13 +1409,20 @@ open Tamalean.Examples.Minimal.MinimalPSK
 /-- The data `certify` runs with on MinimalPSK (`builtinData`): its criteria's, the built-in ones', with
 the model's table, computed with them, as graph sources. -/
 abbrev D := builtinData registry [registryPairingHead] registry_mergeFacts registryDeductionOrder
-  (.ofConstruction registryFreshConstruction) registry_sourceTable
+  (.ofConstruction registryFreshConstruction) registry_sourceTable []
 
 /-- They are the data of the model's criteria, as the frontend registers them
-(`HasRedundancyCriteria`), with the table as graph sources. -/
+(`HasRedundancyCriteria`), with the table as graph sources: the model is in the scope by its
+carrier, so the frontend makes no table of premise goals for it. -/
 example : D = (HasRedundancyCriteria.criteria (registry := registry)).checkerData.withGraphSources
     (Tamalean.Core.Refutation.Checker.SourceEntry.graphSources registry_sourceTable) :=
-  rfl
+  congrArg (Tamalean.Core.Refutation.Checker.CriteriaData.withGraphSources
+    (HasRedundancyCriteria.criteria (registry := registry)).checkerData) (List.append_nil _)
+
+/-- They are the graph sources the frontend registers for the model, which `certify` reads. -/
+example : D.graphSources =
+    Tamalean.Core.Refutation.Checker.DefaultGraphSourcesUnderCriteria.sources registry :=
+  List.append_nil _
 
 /-- MinimalPSK's evidence, the Booleans the kernel decided for the checks, is the checks' own
 record, which the statements read (`RegistryEvidence.eq_ofChecks`). -/
@@ -1457,7 +1464,7 @@ theorem modelScope : ModelScope registry D where
   kuConcluded := by decide +kernel
   frOnlyFromFr := by decide +kernel
   sides := by decide +kernel
-  graphSources := ⟨registry_sourceTable, tableScope, .ofTable rfl⟩
+  graphSources := ⟨registry_sourceTable, tableScope, .ofTable (List.append_nil _)⟩
   tables := ⟨fun s => by cases s <;> decide +kernel, fun a => by cases a <;> decide +kernel⟩
   names := by decide +kernel
   actionsAlone := by decide +kernel
@@ -1517,7 +1524,7 @@ private theorem nonceSecrecyScope : LemmaScope registry D nonceSecrecy [] [regis
   seed := by decide +kernel
   negationDecided := by decide +kernel
   guarded := by decide +kernel
-  sourcesCertified := ⟨registry_sourceTable, tableScope, .ofTable rfl⟩
+  sourcesCertified := ⟨registry_sourceTable, tableScope, .ofTable (List.append_nil _)⟩
 
 /-- **`certify` proves MinimalPSK's nonce secrecy, reports an attack on it, or runs out of
 fuel**, whatever the fuel (`certify_proves`): the data `certify` runs with are the criteria's own
