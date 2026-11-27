@@ -3490,7 +3490,15 @@ reaches from a seed in normal form is in normal form (`Reached.normal`, through 
 framework's account of a case, `ReductionCase.normal`), the tactics write the seed in normal form
 before the search (`Ctx.toNormal`, `SeedScope.normal`), and every `Fr` takes a name or a variable
 (`ModelScope.frTakesAtom`), so the nodes of a leaf take fresh names in normal form
-(`freshTakenNormal_of_normal`), which the check and the search then compare alike.
+(`freshTakenNormal_of_normal`), which the check and the search then compare alike. Nor is a
+formula the leaf has not opened (`movesAt_unopened`): the leaf is in normal form, so the opening of
+a conjunction, a disjunction or an existential of a time point over an atom at it progresses; the
+opening of an existential of a message adds its instance in normal form, which mentions the new
+variable where the witness evaluator's guard of the bound variable is at an argument-wise path of
+an atom (`mem_termMetas_toNormal_of_argwiseIn`), since the carrier normalizes such a path
+argument by argument; and where the guards are empty, every disjunct of the body has `⊥` as a
+conjunct (`NNFFormula.falsish`), and a false formula of the leaf has a move
+(`acceptedMoves_ne_nil_of_falsish`).
 
 | Gap (`CarrierGaps`) | Conclusion | Fact its proof reads today, and WireGuard's counterexample | Gap-map row |
 |---|---|---|---|
@@ -3498,7 +3506,6 @@ before the search (`Ctx.toNormal`, `SeedScope.normal`), and every `Fr` takes a n
 | `equation` | an open leaf with an equation it does not satisfy has a move | `TermFacts.argwise` | 13, 14, 17 |
 | `sort` | … with a sort condition it does not meet | `TermFacts.constructorsNormal`, `TermFacts.argwise` | 13, 16, 17 |
 | `reducible` | … with a reducible normal-form condition that is a residual case (`ReducibleResidual`): elsewhere the closer of irreducible applications closes the leaf, or the search evaluates a definition (`reducible_residual`) | the residual cases: a condition up to the arrangement of AC factors or at a symbol without a table (`mult`, `inv`), which normal deduction's `kuCancels` judges; an argument the definitions resolve to no normal form (`?3 = mult(?1, ?2)` with `?2 = inv(?1)`); an argument defined by an unmarked application the search does not evaluate (a renaming, or a part of an equation between argument-wise applications) | 12, 13, 17 |
-| `unopened` | … with a formula it has not opened | `TermFacts.constructorsNormal`, a structural carrier (`Ctx.normal_of_structural`) | 12, 16 |
 | `trace` | no open leaf fails only the trace check | `TermFacts`, `DeconstructionFirst.ruleOkB` (`d_exp_0`, `d_exp_1`, `d_mult_0`, `d_mult_1`, `d_inv_0` fail it) | 15, 16 |
 
 **What the proofs of the certificate read of a structural carrier** (`CarrierFacts`). The proofs
@@ -3664,7 +3671,10 @@ substitution replaced by its definition, and an existential as opened at an
 instance as given or in normal form, as the checker writes it
 (`Ctx.containsNormal`); and every binder of a context the
 checker reaches occurs in its body (`Invariant.bindersOccur`), so the opening is
-capture-free and its instance mentions the supply's next name.
+capture-free and its instance mentions the supply's next name; the checker writes that instance in
+normal form, which still mentions it where the witness evaluator's guard of the variable is at an
+argument-wise path, and where the variable has no guard the body is false and a false formula of
+the leaf has a move (`acceptedMoves_ne_nil_of_falsish`).
 A guarded universal with an instance the check finds has a move
 (`saturationMove?_isSome_of_uninstantiated`, in
 `Tamalean/Core/Search/FormulaMoves.lean`): the check asks the saturation on the

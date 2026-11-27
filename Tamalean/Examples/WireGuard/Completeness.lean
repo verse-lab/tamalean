@@ -67,10 +67,10 @@ def g : protocolSig.GTerm := .const "g"
 /-- The term `exp(g, ~0)`. -/
 def gx : protocolSig.GTerm := .func .exp [g, .fresh 0]
 
-/-- The carrier is not structural (`GTheory.constructorStructural`, read by the proof of
-`CarrierGaps.unopened` through `Ctx.normal_of_structural`), and has tables of variants and a group,
-so a context the checker reaches may have normal-form conditions (`NormalConditions.noNormalForm`,
-read by `CarrierGaps.realized` and `reducible`). -/
+/-- The carrier is not structural (`GTheory.constructorStructural`, so the scope asks that every
+`Fr` takes a name or a variable, `GRuleRegistry.frTakesAtomB`), and has tables of variants and a
+group, so a context the checker reaches may have normal-form conditions
+(`NormalConditions.noNormalForm`, read by `CarrierGaps.realized` and `reducible`). -/
 example : registry.theory.constructorStructural = false ∧ registry.theory.variants ≠ [] ∧
     registry.theory.groups ≠ [] := by
   refine ⟨by decide +kernel, fun h => ?_, fun h => ?_⟩ <;> revert h <;> decide +kernel
