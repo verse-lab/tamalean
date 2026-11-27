@@ -8,7 +8,7 @@ public import Tamalean.Engine.Proof.Sources.SourceCases
 
 Tamarin precomputes *sources*: it solves a goal such as `KU(senc(t1, t2))` or `KU(~t)` once, on an
 empty constraint system, and stores the cases that leaves (`precomputeSources`,
-`lib/theory/src/Theory/Constraint/System/Sources.hs`).  Here such a table entry is a **checked
+`lib/theory/src/Theory/Constraint/Solver/Sources.hs`).  Here such a table entry is a **checked
 plan**: a plan with an explicit leaf for every case (`LeafPlan`), run on the bare goal with the
 reductions every plan uses (`Checker.SourceEntry`, `Proof/Sources/SourceCases.lean`).  The
 contexts of its open leaves, which the plan checker returns (`checkLeafPlan`), are the entry's
@@ -33,14 +33,15 @@ closed.
   it, the sending step (`chainMoves`);
 * `solvePremise` on a protocol-fact premise of the sending step that has at most one producer,
   and so on into the premises of that producer, through at most `depth` edges
-  (`singleProducerMove?`), unless that producer is a rule already on the path from the
-  sending step (a loop breaker, which Tamarin leaves a goal too, `safeGoal`): only the depth
-  would end such a loop, and pick the case.  A premise with several producers stays a goal of
-  the case, and an `In`, `Fr` or `KU` premise is never solved: it is exploited when its node is inserted
-  (`exploitPremises`).  Tamarin solves every protocol-fact premise of a source's case
-  (`solveAllSafeGoals`), with a case split where several rules conclude the fact; the purpose
-  here is the one a single producer already serves, a variable that gets its sort from the rule
-  that produces it;
+  (`singleProducerMove?`, `premiseSteps`), unless that producer is a rule already on the path
+  from the sending step (a loop breaker, which Tamarin leaves a goal too, `safeGoal`): only the
+  depth would end such a loop, and pick the case.  The same for the premises of a step that
+  solves an action a seed brings (see the refinement below), as for a sending step's.  A premise
+  with several producers stays a goal of the case, and an `In`, `Fr` or `KU` premise is never
+  solved: it is exploited when its node is inserted (`exploitPremises`).  Tamarin solves every
+  protocol-fact premise of a source's case (`solveAllSafeGoals`), with a case split where
+  several rules conclude the fact; the purpose here is the one a single producer already serves,
+  a variable that gets its sort from the rule that produces it;
 * `chainStep` on the chain, until it ends or the search would not extend it (`chainMoves`): at a
   message variable the context sorts neither fresh nor public (`chainWaitsAt?`), where the leaf
   is a case with its chain, a partial deconstruction; or at the search's bound on a chain's
@@ -78,8 +79,13 @@ seeds (`refineMove?`): where a chain waits, the instance of a seed whose guard t
 (`saturationMove?`); on a path that took one, the opening of every formula (`formulaMoves`: a
 disjunction split, an existential opened) and the action other than `KU` logged at a slot
 without a node that a disjunct brings, solved by the rules (`actionGoalMove?`); then the
-unfolding goes on as before, from each case.  An entry without seeds has no formula to refine
-with, and its partial deconstructions stay cases.
+unfolding goes on as before, from each case, and solves the premises of the step that solved
+such an action as it solves a sending step's (`premiseSteps`): Tamarin saturates a refined source
+as it saturates a raw one (`saturateSources`, called by `refineWithSourceAsms`), and solves
+every premise of that step that is no loop breaker (`safeGoal`).  So `OUT_R_1(m2)`, solved by
+`R_1`, brings `R_1` with its `!Ltk` and `!Pk` premises solved by `Register_pk`, as in Tamarin's
+refined source.  An entry without seeds has no formula to refine with, and its partial
+deconstructions stay cases.
 
 **What the plan checker returns.**  `checkLeafPlan` returns the leaves hinted to Lean's context:
 the entry's cases, and the closed leaves that no reflected closer closes, which are obligations
@@ -271,19 +277,48 @@ the context's node there is of a protocol rule, the goal of a premise entry
 def premiseGoalSlot (ctx : Ctx Sig) : List TimeMetaId :=
   if (nodesAt ctx entrySlot).any (·.rule.role == .protocol) then [entrySlot] else []
 
-/-- **A protocol-fact premise with at most one producer**, of a step that feeds a receiving step,
-or the step of a premise goal (`premiseGoalSlot`), through at most `depth` edges
-(`feedingSteps`), at a position no edge ends at: `solvePremise` on it, with its cases, when at
-most one of them is not closed at once (`leafHint`), and the rule of that one is no rule already
-on the path from the premise's step to the receiving step or to the step of the premise goal
-(`pathRules`).  The first such premise of the context.  The step of a premise goal feeds no
-root, so its own premises, but the one its goal names, stay open.  A premise a rule on the path
-produces is a loop breaker: Tamarin does not solve it when it precomputes its sources
-(`safeGoal`, `Theory/Constraint/System/Sources.hs`), and it stays a goal of the case, as it would
-stay with `depth` reached, but at the first turn of the loop. -/
+/-- **The protocol steps that feed no step**, but the step of a premise goal
+(`premiseGoalSlot`): the steps that solve an action a seed's instance brings
+(`actionGoalMove?`: `OUT_I_1(m1) @ #j`, solved by `I_1`).  Every other protocol step of a case
+feeds one: a sending step the receiving step, and the producer of a premise the step whose
+premise it solves.  So a table without seeds has none. -/
+def unfedSteps (ctx : Ctx Sig) : List TimeMetaId :=
+  let feeds := ctx.filterMap fun c => match c with
+    | .edge p _ _ _ => some p
+    | _ => none
+  let goal := premiseGoalSlot ctx
+  (ctx.filterMap fun c => match c with
+    | .node s n =>
+        if n.rule.role == .protocol && !feeds.contains s && !goal.contains s then some s
+        else none
+    | _ => none).eraseDups
+
+/-- **The steps whose premises the unfolding solves**, through at most `depth` edges: those that
+feed a receiving step or the step of a premise goal (`feedingSteps`, the sending steps first, one
+edge away), and the steps that feed no step (`unfedSteps`, one edge away too, as a sending step)
+with the steps that feed them.  Within `depth`, these are all the protocol steps of a case but
+the step of a premise goal, whose premises, but the one its goal names, are those of the step
+the entry is used at.  Tamarin solves the premises of every step of a source's case, those of the
+steps a sources lemma brings in included, when it saturates the source after the refinement
+(`safeGoal` in `solveAllSafeGoals`, called by `saturateSources` from `refineWithSourceAsms`,
+`Theory/Constraint/Solver/Sources.hs`). -/
+def premiseSteps (ctx : Ctx Sig) (depth : Nat) : List TimeMetaId :=
+  let unfed := if depth == 0 then [] else unfedSteps ctx
+  feedingSteps ctx depth (receivingSteps ctx ++ premiseGoalSlot ctx) ++ unfed ++
+    feedingSteps ctx (depth - 1) unfed
+
+/-- **A protocol-fact premise with at most one producer**, of a step whose premises the unfolding
+solves (`premiseSteps`: a step that feeds a receiving step, the step of a premise goal or a step
+that feeds none, through at most `depth` edges), at a position no edge ends at: `solvePremise` on
+it, with its cases, when at most one of them is not closed at once (`leafHint`), and the rule of
+that one is no rule already on the path from the premise's step to the receiving step, to the
+step of the premise goal or to the step that feeds none (`pathRules`).  The first such premise of
+the context.  A premise a rule on the path produces is a loop breaker: Tamarin does not solve it
+when it precomputes its sources (`safeGoal`, `Theory/Constraint/Solver/Sources.hs`), and it stays
+a goal of the case, as it would stay with `depth` reached, but at the first turn of the loop. -/
 def singleProducerMove? (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (depth : Nat)
     (next : Supply) (ctx : Ctx Sig) : Option (Reduction Sig × List (Supply × Ctx Sig)) :=
-  let steps := feedingSteps ctx depth (receivingSteps ctx ++ premiseGoalSlot ctx)
+  let steps := premiseSteps ctx depth
   if steps.isEmpty then none else
   let cls := slotClasses ctx
   let solved := edgeTargets ctx cls
@@ -342,7 +377,8 @@ def unfoldMove? (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (depth : N
 /-- **An action other than `KU` logged at a slot without a node**, the first in the context's
 order: `solveAction` on it, whose cases are the rules that log it.  A disjunct of a seed's instance
 brings such an action (`OUT_BOB(m) @ #j`), which Tamarin solves as a safe goal when it saturates
-a source (`safeGoal`, `Theory/Constraint/Solver/Sources.hs`). -/
+a source (`safeGoal`, `Theory/Constraint/Solver/Sources.hs`).  The step that solves it feeds no
+step, and the unfolding then solves its premises (`premiseSteps`). -/
 def actionGoalMove? (ctx : Ctx Sig) : Option (Reduction Sig) :=
   (observedList (readCtx ctx)).findSome? fun (A, s) => match A with
     | .KU _ => none

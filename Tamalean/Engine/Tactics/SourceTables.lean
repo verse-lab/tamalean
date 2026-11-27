@@ -148,8 +148,9 @@ register_option tamalean.sourceTableFuel : Nat := {
 }
 
 /-- **The premise depth** when a table is computed: the protocol-fact premises with at most one
-producer are solved through at most this many edges from the receiving step
-(`Search.singleProducerMove?`).  Default `4`. -/
+producer are solved through at most this many edges from the receiving step, a step that solves
+an action a seed brings counting as a sending step, one edge away (`Search.premiseSteps`,
+`Search.singleProducerMove?`).  Default `4`. -/
 register_option tamalean.sourceTableDepth : Nat := {
   defValue := 4
   descr := "how many edges from the receiving step the protocol-fact premises with at most one \

@@ -24,7 +24,10 @@ decrypted down to the nonce each received, where the chain waits; its refined so
   splits it: `KU(ni)` before the step, while the chain's `KD(ni)` is after it, a cycle; or
   `OUT_I_1(m1)` before it, solved by `I_1`, so that `ni` is the initiator's nonce (likewise
   `OUT_R_1(m2)` and `nr`).  They have Tamarin's refined cases, with Tamarin's names: four, two and
-  six.
+  six.  The premises of the step that solves such an action are solved as a sending step's: in the
+  case `R_1` of `KU(~?0)` the `!Pk` premise of `I_1`, in the case `I_2` the `!Ltk` and `!Pk`
+  premises of `R_1`, each by `Register_pk`, as Tamarin 1.12.0's refined source of `KU(~t)` solves
+  them (its `▶₁` of `I_1`, and `▶₀` and `▶₂` of `R_1`): no case leaves a premise open.
 * **The certificate** cites `types`' theorem over the traces the criteria keep
   (`ReusableLemma.seeded_holdsOn`), and the line registers the table, with it, as the model's graph
   sources for those traces, in place of the model's table.
@@ -129,9 +132,9 @@ KU(pk(?0)): 2 cases
 KU(~?0): 6 cases
   [Reveal_ltk] KU(~?0) by coerce | Reveal_ltk sends Out(~?0) | premises from Register_pk | open KU: —
   [I_1] KU(~?0) by coerce | I_1 sends Out(aenc(pair($1, pair(~?0, $?7)), pk(~?8))) | premises from Register_pk | chain kd_adec, kd_snd, kd_fst | open KU: ~?8
-  [R_1] KU(~?0) by coerce | R_1 sends Out(aenc(pair($2, pair(~?0, pair(~?9, $?4))), pk(~?10))) | premises from Register_pk, Register_pk, I_1 | chain kd_adec, kd_snd, kd_fst | open KU: aenc(pair($1, pair(~?0, $?7)), pk(~?5)), ~?10 | open premises: Pk($?12, pk(~?5))
+  [R_1] KU(~?0) by coerce | R_1 sends Out(aenc(pair($2, pair(~?0, pair(~?9, $?4))), pk(~?10))) | premises from Register_pk, Register_pk, I_1, Register_pk | chain kd_adec, kd_snd, kd_fst | open KU: aenc(pair($1, pair(~?0, $?7)), pk(~?5)), ~?10
   [R_1] KU(~?0) by coerce | R_1 sends Out(aenc(pair($2, pair(?6, pair(~?0, $?4))), pk(~?10))) | premises from Register_pk, Register_pk | chain kd_adec, kd_snd, kd_snd, kd_fst | open KU: aenc(pair($1, pair(?6, $?7)), pk(~?5)), ~?10
-  [I_2] KU(~?0) by coerce | I_2 sends Out(aenc(pair($3, ~?0), pk(~?14))) | premises from I_1, Register_pk, Register_pk, Register_pk, R_1 | chain kd_adec, kd_snd | open KU: aenc(pair($2, pair(~?6, pair(~?0, $?5))), pk(~?7)), ~?14, aenc(pair($1, pair(~?6, ?18)), pk(?16)) | open premises: Pk(?18, pk(~?7)), Ltk($?5, ?16)
+  [I_2] KU(~?0) by coerce | I_2 sends Out(aenc(pair($3, ~?0), pk(~?14))) | premises from I_1, Register_pk, Register_pk, Register_pk, R_1, Register_pk, Register_pk | chain kd_adec, kd_snd | open KU: aenc(pair($2, pair(~?6, pair(~?0, $?5))), pk(~?7)), ~?14, aenc(pair($1, pair(~?6, $?18)), pk(~?16))
   [fresh] KU(~?0) by gen_fresh | open KU: —
 -/
 #guard_msgs in
@@ -147,6 +150,14 @@ KU(~?0): 6 cases
 #guard registry_refinedTable.all fun e => e.cases.all fun c =>
   (caseView registry c).chains.isEmpty
 #guard !raw.all fun e => e.cases.all fun c => (caseView registry c).chains.isEmpty
+
+-- The steps that solve an action of `types`' instance feed no step (`I_1` in a case `R_1` of
+-- `KU(~?0)`, `R_1` in the case `I_2`); a raw entry has none.  Their premises are solved: no case
+-- leaves a premise open.
+#guard (registry_refinedTable.flatMap (·.cases)).any fun c => !(unfedSteps c).isEmpty
+#guard raw.all fun e => e.leafCtxs.all fun c => (unfedSteps c).isEmpty
+#guard registry_refinedTable.all fun e => e.cases.all fun c =>
+  (caseView registry c).premises.isEmpty
 
 -- Each entry starts from `types` seeded in front of its goal, and its cases leave the seed out.
 #guard registry_refinedTable.all fun e =>

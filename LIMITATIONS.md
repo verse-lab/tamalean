@@ -724,8 +724,10 @@ there yet:
   be brought into the scope with it. Every tactic reads the tables, and the search
   solves a `KU` goal an entry applies to by `solveAction` (`originMove?`);
 - the unfolding solves a premise with one producer through at most 4 edges
-  (`tamalean.sourceTableDepth`), and not one whose producer is a rule already on
-  the path from the sending step (a loop breaker, as in Tamarin); the bounded
+  (`tamalean.sourceTableDepth`) from the sending step, or in a refined table
+  from a step that solves an action of a sources lemma (as Tamarin saturates its
+  refined sources), and not one whose producer is a rule already on the path
+  from that step (a loop breaker, as in Tamarin); the bounded
   search that drops a branch has fuel 0 (`tamalean.sourceTableFuel`, or the
   command's `fuel` clause);
 - every contradictory leaf the search judges closed has a reflected closer, so an
