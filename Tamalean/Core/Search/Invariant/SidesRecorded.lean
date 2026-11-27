@@ -322,8 +322,7 @@ theorem termCondition_mem_caseAt (registry : GRuleRegistry Sig) [RegistryEvidenc
         have hm : ∀ m ∈ (Constraint.termCondition d₀ : Constraint Sig).termMetas,
             useSubst u.termOf (ctxTermCeil gs.goal) next.term m = u.termOf m := fun m hm => by
           simp [useSubst, le_ctxTermCeil_of_mem hg hm]
-        have hfound := List.all_eq_true.mp hgoalAt _ hg
-        simp only [Bool.and_eq_true] at hfound
+        have hfound := GraphSource.found_of_goalAt hgoalAt hg fun _ h => nomatch h
         have hr : (Constraint.termCondition d₀).rename u.termOf u.slotOf =
             Constraint.termCondition d := by
           rw [← hge]

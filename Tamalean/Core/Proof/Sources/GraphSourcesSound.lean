@@ -35,6 +35,42 @@ open Tamalean.Core
 variable {Sig : GProtocolSignature}
 variable {π : Nat → Nat → Option (Nat × Nat)}
 
+/-- Only a normal-form condition is found after the context's definitions
+(`Constraint.foundAfterDefs`). -/
+theorem Constraint.foundAfterDefs_eq_false {T : GTheory Sig} {ctx : Ctx Sig}
+    {θ : TermMetaId → Sig.GTermPattern} {c : Constraint Sig} (hc : ∀ q, c ≠ .irreducible q) :
+    c.foundAfterDefs T ctx θ = false := by
+  cases c with
+  | irreducible q => exact absurd rfl (hc q)
+  | _ => rfl
+
+/-- **A constraint of the goal that is no normal-form condition is found at a use where the goal
+occurs** (`GraphSource.goalAt`): renamed by the use, in the using context, and the renaming is
+safe. -/
+theorem GraphSource.found_of_goalAt {registry : GRuleRegistry Sig} [RegistryEvidence registry]
+    {g : GraphSource Sig} {ctx : Ctx Sig} {u : EntryUse Sig} (h : g.goalAt registry ctx u = true)
+    {c : Constraint Sig} (hc : c ∈ g.goal) (hn : ∀ q, c ≠ .irreducible q) :
+    c.renameSafe registry.theory u.termOf u.slotOf (g.knownMetas ctx u) = true ∧
+      (c.rename u.termOf u.slotOf).foundInCtx ctx = true := by
+  have h' := List.all_eq_true.mp h c hc
+  rw [Constraint.foundAfterDefs_eq_false hn, Bool.or_false, Bool.and_eq_true] at h'
+  exact h'
+
+/-- **The constraints of a leaf that a case at a use keeps are the leaf's without the goal's**,
+renamed: a constraint of the goal, renamed, is one the case leaves out (`GraphSource.caseAt`,
+`SourceEntry.caseAt`). -/
+theorem mem_map_filter_of_mem_filter_map {goal leaf : Ctx Sig}
+    {ren : Constraint Sig → Constraint Sig} {x : Constraint Sig}
+    (hx : x ∈ (leaf.map ren).filter fun c => !(goal.map ren).contains c) :
+    x ∈ (leaf.filter fun c => !goal.contains c).map ren := by
+  obtain ⟨hx, hnot⟩ := List.mem_filter.mp hx
+  obtain ⟨d, hd, rfl⟩ := List.mem_map.mp hx
+  refine List.mem_map_of_mem (List.mem_filter.mpr ⟨hd, ?_⟩)
+  cases hg : goal.contains d
+  · rfl
+  · rw [List.contains_iff_mem.mpr (List.mem_map_of_mem (List.contains_iff_mem.mp hg))] at hnot
+    cases hnot
+
 /-- **The certificate of a graph source** over the valid traces `NR` keeps: where the source gives
 the cases `cs` at the use `u` in a context that its supply `next` bounds, and the check at the use
 holds (`GraphSource.appliesAt`), from valuations under which the context holds, with a provider

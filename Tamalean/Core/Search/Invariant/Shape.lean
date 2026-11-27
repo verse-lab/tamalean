@@ -1537,8 +1537,10 @@ theorem useAt_passes (hctx : Passes P ctx) {g : GraphSource Sig} {u : EntryUse S
         simp only [Option.some.injEq, Prod.mk.injEq] at hga
         obtain ⟨rfl, rfl⟩ := hga
         simp only [GraphSource.appliesAt, Bool.and_eq_true] at happ
-        have hg := List.all_eq_true.mp happ.1.1 _ (by rw [hgoal]; exact List.mem_cons_self ..)
-        simp only [Bool.and_eq_true] at hg
+        have hall := List.all_eq_true.mp happ.1.1
+        rw [hgoal] at hall
+        have hg := hall _ List.mem_cons_self
+        simp only [Constraint.foundAfterDefs, Bool.or_false, Bool.and_eq_true] at hg
         have hm := hg.2
         simp only [Constraint.rename, NNFFormula.subst, FormulaAtom.subst,
           Constraint.foundInCtx, Constraint.isNode, Bool.false_eq_true, ↓reduceIte,

@@ -39,7 +39,10 @@ constraints that are the goal's own are left out, the using context having them.
 **The check at a use** is that of an entry (`GraphSource.appliesAt`, as `SourceEntry.appliesAt`):
 the goal occurs at the use (`GraphSource.goalAt`), the use is below the supply, and the renaming
 is safe for every case.  A node of the goal is found among the using context's nodes, every other
-constraint in the context's expansion (`Constraint.foundInCtx`), which has no node.  The source's
+constraint in the context's expansion (`Constraint.foundInCtx`), which has no node; a normal-form
+condition of the goal may be found after the context's definitions instead
+(`Constraint.foundAfterDefs`): the `KU(exp(?0, ?1))` entry's condition at `KU('g'^(~a*~b))`, where
+a split on the variants of `exp` wrote `irreducible exp('g', ?x)` with `?x = ~a*~b`.  The source's
 own test, its guard, is in its cases: it only makes the source decline.
 
 **The checker reads a list of graph sources** (`CriteriaData.graphSources`): `solveAction` at a
@@ -142,19 +145,28 @@ def caseAt (T : GTheory Sig) (g : GraphSource Sig) (next : Supply) (ctx : Ctx Si
 
 /-- **The metavariables of the goal under its normal-form conditions**, as for an entry
 (`SourceEntry.normalMetas`): the use's pattern for each of them has a normal-form instance where
-the goal occurs. -/
+the using context has the condition as written (`knownMetas`). -/
 def normalMetas (g : GraphSource Sig) : List TermMetaId :=
   (irreducibles g.goal).flatMap (·.metas)
+
+/-- **The metavariables of the goal under its normal-form conditions that the using context has
+as written** (`knownMetasAt`), renamed by the use, as for an entry (`SourceEntry.knownMetas`). -/
+def knownMetas (g : GraphSource Sig) (ctx : Ctx Sig) (u : EntryUse Sig) : List TermMetaId :=
+  knownMetasAt g.goal ctx u.termOf
 
 /-- **The goal occurs at the use**: every constraint of the goal, with the goal's metavariables
 and slots replaced by the use's, is found in the using context (`Constraint.foundInCtx`: a node
 among its nodes, any other in its expansion), and that replacement means what it says
-(`Constraint.renameSafe`). -/
+(`Constraint.renameSafe`, with the metavariables under the goal's normal-form conditions that the
+context has as written, `knownMetas`); or the constraint is a normal-form condition the context
+has after its definitions (`Constraint.foundAfterDefs`). -/
 def goalAt (registry : GRuleRegistry Sig) [RegistryEvidence registry] (g : GraphSource Sig)
     (ctx : Ctx Sig) (u : EntryUse Sig) : Bool :=
+  let known := g.knownMetas ctx u
   g.goal.all fun c =>
-    c.renameSafe registry.theory u.termOf u.slotOf g.normalMetas &&
-      (c.rename u.termOf u.slotOf).foundInCtx ctx
+    (c.renameSafe registry.theory u.termOf u.slotOf known &&
+      (c.rename u.termOf u.slotOf).foundInCtx ctx) ||
+    c.foundAfterDefs registry.theory ctx u.termOf
 
 /-- **The use is below the supply**, as for an entry (`SourceEntry.useBelow`): so the local names
 of a case, moved above the supply, meet none of the use's. -/
@@ -163,13 +175,16 @@ def useBelow (g : GraphSource Sig) (next : Supply) (u : EntryUse Sig) : Bool :=
       (u.termOf ⟨m⟩).metas.all fun y => decide (y.val < next.term))
     && (List.range (ctxSlotCeil g.goal)).all fun x => decide ((u.slotOf ⟨x⟩).val < next.slot)
 
-/-- **The renaming at the use is safe for every case `cs`** (`Constraint.renameSafe`), as for an
-entry (`SourceEntry.casesSafe`). -/
-def casesSafe (T : GTheory Sig) (g : GraphSource Sig) (next : Supply) (u : EntryUse Sig)
-    (cs : List (Ctx Sig)) : Bool :=
+/-- **The renaming at the use is safe for every case `cs`** (`Constraint.renameSafe`) in the
+context `ctx`, as for an entry (`SourceEntry.casesSafe`): a constraint of the goal itself, which
+the case leaves out (`caseAt`), is not asked. -/
+def casesSafe (T : GTheory Sig) (g : GraphSource Sig) (next : Supply) (ctx : Ctx Sig)
+    (u : EntryUse Sig) (cs : List (Ctx Sig)) : Bool :=
+  let known := knownMetasAt g.goal ctx u.termOf
   cs.all fun leaf => leaf.all fun c =>
-    c.renameSafe T (useSubst u.termOf (ctxTermCeil g.goal) next.term)
-      (useSlots u.slotOf (ctxSlotCeil g.goal) next.slot) g.normalMetas
+    g.goal.contains c ||
+      c.renameSafe T (useSubst u.termOf (ctxTermCeil g.goal) next.term)
+        (useSlots u.slotOf (ctxSlotCeil g.goal) next.slot) known
 
 /-- **The check at a use** of the source in the context `ctx`, whose supply is `next`, for the
 cases `cs` it gives there: the goal occurs, the use is below the supply, and the renaming is safe
@@ -177,7 +192,7 @@ for every case.  An entry's check (`SourceEntry.appliesAt`), but for its guard, 
 source's cases. -/
 def appliesAt (registry : GRuleRegistry Sig) [RegistryEvidence registry] (g : GraphSource Sig)
     (next : Supply) (ctx : Ctx Sig) (u : EntryUse Sig) (cs : List (Ctx Sig)) : Bool :=
-  g.goalAt registry ctx u && g.useBelow next u && g.casesSafe registry.theory next u cs
+  g.goalAt registry ctx u && g.useBelow next u && g.casesSafe registry.theory next ctx u cs
 
 /-- **The cases of the source at a use**: each case the source gives at the use (`cases`), at the
 use (`caseAt`), in the source's order, where the check at the use holds (`appliesAt`); `none`

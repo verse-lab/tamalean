@@ -80,7 +80,7 @@ theorem GraphSource.extendsOn_of_goalCoversOn {registry : GRuleRegistry Sig}
   intro dt hv hn π hπ next ctx hnext u cs hcs happ tv iv henv
   simp only [GraphSource.appliesAt, Bool.and_eq_true] at happ
   obtain ⟨⟨hgoalAt, hbelow⟩, hsafe⟩ := happ
-  obtain ⟨hknown, hgoal⟩ := goal_holds_at_use_of_found
+  obtain ⟨hknown, hgoal⟩ := goal_holds_at_use_of_found henv
     (fun c => c.foundInCtx ctx)
     (fun _ h => Constraint.foundInCtx_holds henv h) hgoalAt
   obtain ⟨c, hc, tv', iv', htv, hiv, hholds⟩ := h hv hn hπ hcs henv hgoal
@@ -91,16 +91,22 @@ theorem GraphSource.extendsOn_of_goalCoversOn {registry : GRuleRegistry Sig}
       ∀ y ∈ (u.termOf m).metas, y.val < next.term := fun m hm y hy => hbelow.1 m.val hm y hy
   have hς : ∀ x : TimeMetaId, x.val < ctxSlotCeil g.goal → (u.slotOf x).val < next.slot :=
     fun x hx => hbelow.2 x.val hx
-  have hsafe' : ∀ d ∈ c, d.renameSafe registry.theory
+  -- the case leaves out the goal's constraints, renamed; the others are safe to rename
+  have hsafe' : ∀ d ∈ c.filter (fun d => !g.goal.contains d), d.renameSafe registry.theory
       (useSubst u.termOf (ctxTermCeil g.goal) next.term)
-      (useSlots u.slotOf (ctxSlotCeil g.goal) next.slot) g.normalMetas = true :=
-    List.all_eq_true.mp (List.all_eq_true.mp hsafe c hc)
+      (useSlots u.slotOf (ctxSlotCeil g.goal) next.slot)
+      (knownMetasAt g.goal ctx u.termOf) = true := fun d hd => by
+    obtain ⟨hd, hng⟩ := List.mem_filter.mp hd
+    have h := List.all_eq_true.mp (List.all_eq_true.mp hsafe c hc) d hd
+    have hng' : d ∉ g.goal := by simpa using hng
+    simpa [hng'] using h
   -- the case, renamed, holds together with the using context
   obtain ⟨tvU, ivU, htvU, hivU, hall⟩ :=
-    leaf_rename_holds henv hnext.1 hnext.2 hθ hς htv hiv hholds hknown hsafe'
+    leaf_rename_holds henv hnext.1 hnext.2 hθ hς htv hiv
+      (fun d hd => hholds d (List.mem_filter.mp hd).1) hknown hsafe'
   refine ⟨c, hc, CaseExtends.of_agree hnext ⟨tvU, ivU, htvU, hivU, fun x hx => hall x ?_⟩⟩
   rcases List.mem_append.mp hx with hx | hx
-  · exact List.mem_append_left _ (List.mem_filter.mp hx).1
+  · exact List.mem_append_left _ (mem_map_filter_of_mem_filter_map hx)
   · exact List.mem_append_right _ hx
 
 /-! ## The slots of a node's body and of its exploitation -/
