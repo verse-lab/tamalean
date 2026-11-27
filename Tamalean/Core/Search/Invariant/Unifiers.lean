@@ -920,26 +920,6 @@ theorem unifies_expand_iff {θ : Sig.TermValuation} {ctx : Ctx Sig} :
   ⟨fun h a b hm => h a b (mem_expand_of_mem_atom hm),
     fun h a b hm => h a b (mem_of_mem_expand_atom (fun _ _ => nofun) hm)⟩
 
-/-! ## Equal as open terms, in the scope -/
-
-/-- **Two patterns without destructors that a structural carrier equates as open terms have one
-value under every valuation**: their encodings are normal forms (`normTerm_eq_of_constructorOnly`),
-so equal, and putting the valuation back in for the encoding's atoms gives each pattern's value
-(`GTermPattern.encodeMetas_substFresh`). -/
-theorem eval_eq_of_openEq {T : GTheory Sig} (hT : T.constructorStructural = true)
-    {p q : Sig.GTermPattern} (hp : p.constructorOnly = true) (hq : q.constructorOnly = true)
-    (h : openEq T p q = true) (θ : Sig.TermValuation) : p.eval θ = q.eval θ := by
-  unfold openEq at h
-  simp only [decide_eq_true_eq] at h
-  rw [normTerm_eq_of_constructorOnly (T.constructorStructural_sound hT).2.2 _
-      (encodeMetas_constructorOnly _ p hp),
-    normTerm_eq_of_constructorOnly (T.constructorStructural_sound hT).2.2 _
-      (encodeMetas_constructorOnly _ q hq)] at h
-  rw [← GTermPattern.encodeMetas_substFresh _ θ p
-      (GTermPattern.freshBelow_of_freshCeil_le p (Nat.le_max_left _ _)),
-    ← GTermPattern.encodeMetas_substFresh _ θ q
-      (GTermPattern.freshBelow_of_freshCeil_le q (Nat.le_max_right _ _)), h]
-
 /-! ## What a unification keeps makes its two patterns one -/
 
 /-- **What a unification found extends what it started from**: a parameter bound stays bound to

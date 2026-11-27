@@ -14,6 +14,7 @@ import Tamalean.Core.Search.OrderMoves
 import Tamalean.Core.Search.ReachedSound
 import Tamalean.Core.Search.Resolution
 public import Tamalean.Core.Search.SolvedFormSound
+public import Tamalean.Core.Search.VariableCarry
 import Tamalean.Core.Normalized.NodeNormalSound
 
 /-!
@@ -26,32 +27,45 @@ leaf has a cycle of orderings, so that the leaf test closes it (`cyclicOrder_of_
 is Meier's argument that a solved system has no deconstruction chain that starts at a message
 variable (Tamarin's `hasForbiddenChain`).
 
-**The walk.**  From a step that carries such a variable `x` (after the leaf's definitions), the
-walk goes back along the leaf's orderings, which have no cycle at an open leaf, so the walk ends
-(`pos`, the layout's position of a class).  The model's rules bind every variable of a conclusion
-or an action in a premise, or sort it (`GRuleRegistry.Grounded`), and the check reads a variable it
-sorts as constrained, so a premise of each step on the way carries `x`:
+**The walk.**  From a step that carries such a variable `x` after the leaf's definitions, modulo
+the theory (`x` is a metavariable of the normal form of the step's fact, `Carries`), the walk goes
+back along the leaf's orderings, which have no cycle at an open leaf, so the walk ends (`pos`, the
+layout's position of a class).  What the leaf links is one modulo the theory, not one pattern: an
+edge joins a conclusion and a premise of one value, two nodes of one class have instances of one
+value, and a logged `KU` is a step's action of one value; and a variable is carried alike by
+patterns of one value (`Carries.of_evalT`).  The model's rules keep every metavariable of a
+conclusion in a subterm a premise keeps, below the symbols at which normalization is
+argument-wise, or sort it (`GRuleRegistry.argwiseGroundedB`), and normalization invents no name
+(`GTheory.NamesKept`), so a conclusion carries `x` only through such a subterm, and the premise
+carries it too (`Carries.covered`, `Carries.of_argwiseSubterms`); the check reads a variable it
+sorts as constrained.  So a premise of each step on the way carries `x`:
 * a premise the check reads by its edge (a protocol fact, an output, a received message, a fresh
-  name): its edge, from an earlier step whose conclusion is the premise;
+  name): its edge, from an earlier step whose conclusion is the premise modulo the theory;
 * a `KD` premise: the moves that record the variable's way are done, so an edge leads into it, or
   a chain, which ends in an edge or starts at a `KD` of another such variable;
 * a `KU` premise: a `KU` logged before the step (`Invariant.kuPremisesLogged`).
 A logged `KU` of a term that carries `x` is the `KU` of `x` itself; or a step of its class logs it
-(the check's condition on actions), and the walk goes on there; or, at a class without a step, the
-check reads it as settled: concluded by a step, which the merges put in its class, or an
-application the criteria split, whose arguments' `KU` the eager splits log before it (or which the
-merges merged into an older logging of it).  So the walk ends at the `KU` of `x`, before the step.
+(the check's condition on actions), and concludes it (`GRuleRegistry.kuConcluded`), and the walk
+goes on there; or, at a class without a step, the check reads it as settled: concluded by a step,
+which the merges, comparing normal forms, put in its class; or an application the criteria split,
+whose head is argument-wise, and whose arguments' `KU` the eager splits log before it (or which
+the merges merged into an older logging of it).  So the walk ends at the `KU` of `x`, before the
+step.
 
-**The cycle.**  Where a node concludes `KD x` (as a step of a chain does, and the start of every
-chain, `Invariant.chainStarts`), no ordering move is pending, so the conclusion comes before every
-logging of the `KU` of `x` (`ltIdx_of_kdBeforeKuMoves_nil`): with the walk, a cycle.
-Where `KD x` is in a state, a premise of a step, the moves that record where `x` comes from are
-done, so an edge leads into the premise, or a chain, which ends in an edge into it or waits at a
-variable (`linked_of_provenance`, `chain_ends`): the edge comes from a node that concludes `KD x`,
-and the chain starts at one that concludes the `KD` of the variable it waits at
-(`false_of_kdPremise`).  So the argument reads nothing of the rules that read `KD`: it holds for
-the criteria with normal deduction too, whose deconstructions of a theory symbol read the `KD` of
-a variable and conclude that of an application.
+**The cycle.**  Where a node concludes `KD x` modulo the theory (as a step of a chain does, and the
+start of every chain, `Invariant.chainStarts`), no ordering move is pending, so the conclusion
+comes before every logging of the `KU` of `x` (`ltIdx_of_kdBeforeKuMoves_nil_norm`): with the walk,
+a cycle.  The move compares the two in normal form, but is proposed for a `KD` the node concludes
+as written; where a node at that slot instead reads `KD x` (`d_exp_0` reading `KD(x)` and
+concluding `KD(x^one)`), the argument goes on at that premise, at an earlier class
+(`false_of_kdPremise`).  Where `KD x` is in a state, a premise of a step, the moves that record
+where `x` comes from are done, so an edge leads into the premise, or a chain, which ends in an
+edge into it or waits at a variable (`linked_of_provenance`, `chain_ends`): the edge comes from a
+node that concludes `KD x` modulo the theory, and the chain starts at one that concludes the `KD`
+of the variable it waits at.  So the argument reads nothing of the rules that read `KD`: it holds
+for the criteria with normal deduction too, whose deconstructions of a theory symbol read the `KD`
+of a variable and conclude that of an application, and over every carrier whose normal forms
+invent no name.
 -/
 
 public section
@@ -205,17 +219,22 @@ theorem resAct_subst_congr {v : View Sig} {σ τ : TermMetaId → Sig.GTermPatte
 /-! ## What the walk reads of a leaf -/
 
 /-- **What the walk reads of a leaf** `X`, with the criteria's data `D`: the model's part of the
-scope it rests on (what the construction reads of the carrier, `TermFacts`; rules that
-bind the variables of their conclusions and actions, and that log every `KU` they conclude), the
-criteria's merges and
-order of deconstruction before construction without unions, the invariant of reached contexts,
-the conditions of the check that come before deconstruction before construction, no pending
-ordering move, the moves that record where a variable comes from done, and no cycle of
-orderings. -/
+scope it rests on (a carrier that invents no name in normal form, `GTheory.NamesKept`, and
+normalizes constructor terms into constructor terms, `GTheory.ConstructionLaws`; rules that keep
+the metavariables of their conclusions in subterms their premises keep, `argwiseGroundedB`, that
+log every `KU` they conclude and conclude every `KU` they log), the criteria's merges, transparent
+heads at which normalization is argument-wise, and order of deconstruction before construction
+without unions, the invariant of reached contexts, the conditions of the check that come before
+deconstruction before construction, no pending ordering move, the moves that record where a
+variable comes from done, and no cycle of orderings. -/
 structure Leaf (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (X : Ctx Sig) : Prop where
-  facts : TermFacts registry
-  grounded : registry.Grounded
+  names : registry.theory.NamesKept
+  laws : registry.theory.ConstructionLaws
+  kept : ∃ union : Option Sig.FunSym, (∀ u ∈ union, registry.theory.UnionGate u) ∧
+    registry.argwiseGroundedB union = true
   kuLogged : registry.kuLogged
+  kuConcluded : registry.kuConcluded
+  transparent : ∀ p ∈ D.transparent, registry.theory.argwise p.1 = true
   kuUnique : D.kuUnique = true
   kdBeforeKu : D.kdBeforeKu = true
   unions : D.unions = []
@@ -232,6 +251,27 @@ structure Leaf (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (X : Ctx Si
   provenance : provenanceMoves registry D X = []
   acyclic : cyclicOrder (readCtx X) = false
 
+/-- **A pattern after the definitions, under a valuation, is the pattern under the valuation the
+definitions give.** -/
+theorem evalT_res (registry : GRuleRegistry Sig) (X : Ctx Sig) (θ : Sig.TermValuation)
+    (p : Sig.GTermPattern) :
+    p.evalT registry.theory (fun m => ((view registry X).res (.metaVar m)).eval θ) =
+      ((view registry X).res p).evalT registry.theory θ := by
+  simp only [View.res, GTermPattern.evalT]
+  rw [resolveN_eq_subst _ _ p, GTermPattern.eval_subst]
+
+/-- A fact after the definitions is the fact with the definitions put in for its metavariables. -/
+theorem resFact_eq_subst (v : View Sig) (F : GFactPattern Sig) :
+    v.resFact F = F.subst fun m => v.res (.metaVar m) := rfl
+
+/-- The terms of a fact after the definitions are its terms after the definitions. -/
+theorem termArgs_resFact (v : View Sig) (F : GFactPattern Sig) :
+    (v.resFact F).termArgs = F.termArgs.map v.res := by
+  rw [resFact_eq_subst, GFactPattern.termArgs_subst]
+  refine List.map_congr_left fun t _ => ?_
+  simp only [View.res]
+  rw [← resolveN_eq_subst]
+
 namespace Leaf
 
 variable {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {X : Ctx Sig}
@@ -240,11 +280,25 @@ include L
 
 theorem shape : Passes ShapeTest.scope X := L.inv.shape
 
-/-- **The leaf's nodes have their side conditions recorded**, on patterns that are theirs after the
-definitions: the invariant records them over every solution of the equations, and the leaf passes
-the condition on equations (`SelfSided.sidesRecorded`). -/
-theorem sides : SidesRecorded registry.theory X :=
-  L.inv.sidesRecorded.sidesRecorded L.equations L.facts.constructorsNormal L.inv.shape
+/-- **A sorted parameter of a node is recorded sorted**, on a pattern of its value modulo the
+theory after the definitions: the invariant records each side condition over every solution of
+the equations, and the definitions give one (`unifies_resolve`). -/
+theorem sorted_of_pinned {s : TimeMetaId} {n : Checker.Node Sig} (hn : Constraint.node s n ∈ X)
+    {y : TermMetaId} (hy : y ∈ n.rule.rule.pinnedMetas) :
+    ∃ q, (Constraint.termCondition (.isFresh q) ∈ X ∨ Constraint.termCondition (.isConst q) ∈ X) ∧
+      ∀ θ, ((view registry X).res q).evalT registry.theory θ =
+        ((view registry X).res (n.σ y)).evalT registry.theory θ := by
+  have hval : ∀ q, (∀ θ, Unifies registry.theory θ X →
+      (n.σ y).evalT registry.theory θ = q.evalT registry.theory θ) →
+      ∀ θ, ((view registry X).res q).evalT registry.theory θ =
+        ((view registry X).res (n.σ y)).evalT registry.theory θ := fun q hu θ => by
+    rw [← evalT_res, ← evalT_res]
+    exact (hu _ (unifies_resolve L.equations θ)).symm
+  rcases GProtocolRule.mem_pinnedMetas hy with hc | hc
+  · obtain ⟨-, q, hq, hu⟩ := L.inv.sidesRecorded s n hn _ hc
+    exact ⟨q, .inl hq, hval q hu⟩
+  · obtain ⟨-, q, hq, hu⟩ := L.inv.sidesRecorded s n hn _ hc
+    exact ⟨q, .inr hq, hval q hu⟩
 
 omit L in
 /-- The eager moves read the leaf with the check's definitions. -/
@@ -252,96 +306,102 @@ theorem resolved_res : (Resolved.of registry (readCtx X)).res = (view registry X
   rw [Resolved.of_res]
   rfl
 
-/-- **Two patterns without destructors to which every solution of the equations gives one normal
-form are one after the definitions** (`unifies_resolve`, `GTermPattern.eq_of_evalT_eq`): the
-carrier commutes with every constructor (`TermFacts.constructorsNormal`). -/
-theorem res_eq {a b : Sig.GTermPattern} (ha : a.passes ShapeTest.scope = true)
-    (hb : b.passes ShapeTest.scope = true)
-    (h : ∀ θ, Unifies registry.theory θ X →
-      a.evalT registry.theory θ = b.evalT registry.theory θ) :
-    (view registry X).res a = (view registry X).res b := by
-  refine GTermPattern.eq_of_evalT_eq L.facts.constructorsNormal
-    (L.shape.expand.resolveN_constructorOnly registry.theory _
-      (GTermPattern.constructorOnly_of_scope ha))
-    (L.shape.expand.resolveN_constructorOnly registry.theory _
-      (GTermPattern.constructorOnly_of_scope hb)) fun θ => ?_
-  have hres : ∀ p : Sig.GTermPattern,
-      p.evalT registry.theory (fun m => ((view registry X).res (.metaVar m)).eval θ) =
-        ((view registry X).res p).evalT registry.theory θ := fun p => by
-    simp only [View.res, GTermPattern.evalT]
-    rw [resolveN_eq_subst _ _ p, GTermPattern.eval_subst]
-  rw [← hres, ← hres]
+/-- **Two facts that every solution of the equations makes one carry the same metavariables after
+the definitions**: the definitions give a solution (`unifies_resolve`). -/
+theorem carriesF_of_factsUnified {F G : GFactPattern Sig} {m : TermMetaId}
+    (h : FactsUnified registry.theory X F G)
+    (hc : CarriesF registry.theory m ((view registry X).resFact F)) :
+    CarriesF registry.theory m ((view registry X).resFact G) :=
+  CarriesF.of_evalT (fun θ => by
+    simp only [View.resFact, resolveFact, GFactPattern.evalT_subst]
+    exact h _ (unifies_resolve L.equations θ)) hc
+
+/-- **Two facts that every solution of the equations makes one have one value after the
+definitions**: the definitions give a solution (`unifies_resolve`). -/
+theorem evalT_resFact_of_factsUnified {F G : GFactPattern Sig}
+    (h : FactsUnified registry.theory X F G) (θ : Sig.TermValuation) :
+    ((view registry X).resFact F).evalT registry.theory θ =
+      ((view registry X).resFact G).evalT registry.theory θ := by
+  simp only [View.resFact, resolveFact, GFactPattern.evalT_subst]
   exact h _ (unifies_resolve L.equations θ)
 
-/-- Two facts without destructors to which every solution of the equations gives one normal form
-are one after the definitions. -/
-theorem resFact_eq {F G : GFactPattern Sig} (hF : F.passes ShapeTest.scope = true)
-    (hG : G.passes ShapeTest.scope = true) (h : FactsUnified registry.theory X F G) :
-    (view registry X).resFact F = (view registry X).resFact G :=
-  resFact_eq_of_factsUnified L.facts L.shape L.equations hF hG h
-
 /-- **An action to which every solution of the equations gives the normal form of a `KU`** is a
-`KU`, of a pattern that resolves alike, where both pass the scope's tests: the equations have a
-solution (`unifies_resolve`), and normalization keeps an action's head. -/
+`KU`, of a pattern of the same value after the definitions: the equations have a solution
+(`unifies_resolve`), and normalization keeps an action's head. -/
 theorem ku_of_actsUnified {t : Sig.GTermPattern} {B : GActionPattern Sig}
-    (ht : t.passes ShapeTest.scope = true) (hB : B.passes ShapeTest.scope = true)
     (h : ActsUnified registry.theory X (.KU t) B) :
-    ∃ b, B = .KU b ∧ (view registry X).res b = (view registry X).res t := by
+    ∃ b, B = .KU b ∧ ∀ θ, ((view registry X).res b).evalT registry.theory θ =
+      ((view registry X).res t).evalT registry.theory θ := by
   have h₀ := h _ (unifies_resolve L.equations (fun _ => .fresh 0))
   cases B with
   | KU b =>
-      refine ⟨b, rfl, L.res_eq hB ht fun θ hθ => ?_⟩
-      have := h θ hθ
+      refine ⟨b, rfl, fun θ => ?_⟩
+      have := h _ (unifies_resolve L.equations θ)
       simp only [GActionPattern.evalT, registry.theory.normAction_eq, GActionPattern.eval,
         GAction.mapTerms, GAction.KU.injEq] at this
+      rw [← evalT_res, ← evalT_res]
       exact this.symm
   | _ =>
       simp [GActionPattern.evalT, registry.theory.normAction_eq, GActionPattern.eval,
         GAction.mapTerms] at h₀
 
-/-- **Two patterns without destructors that the check equates are one after the
-definitions** (`TermFacts.equatedValues`). -/
-theorem res_eq_of_equated {a b : Sig.GTermPattern} (ha : a.passes ShapeTest.scope = true)
-    (hb : b.passes ShapeTest.scope = true)
-    (h : equated registry (view registry X).defs ((view registry X).defs.length + 1) a b = true) :
-    (view registry X).res a = (view registry X).res b :=
-  GTermPattern.eq_of_eval_eq _ _ fun θ => L.facts.equatedValues L.shape.expand ha hb h θ
+omit L in
+/-- **Two patterns that the check equates have one value after the definitions**
+(`equated_iff_eval`). -/
+theorem evalT_eq_of_equated {a b : Sig.GTermPattern}
+    (h : equated registry (view registry X).defs ((view registry X).defs.length + 1) a b = true)
+    (θ : Sig.TermValuation) :
+    ((view registry X).res a).evalT registry.theory θ =
+      ((view registry X).res b).evalT registry.theory θ :=
+  (equated_iff_eval registry _ _ a b).mp h θ
 
-/-- **Two nodes in one class are one rule instance after the definitions**: the condition on
-classes and instances (`sameInstance_of_classFailure`). -/
+/-- **Two nodes in one class are one rule instance modulo the theory after the definitions**: the
+condition on classes and instances (`sameInstance_of_classFailure`). -/
 theorem same_class {s s' : TimeMetaId} {n n' : Checker.Node Sig}
     (hn : Constraint.node s n ∈ X) (hn' : Constraint.node s' n' ∈ X) (hr : rep X s = rep X s') :
-    n'.rule = n.rule ∧ ∀ y ∈ n.rule.rule.params,
-      (view registry X).res (n.σ y) = (view registry X).res (n'.σ y) := by
+    n'.rule = n.rule ∧ ∀ y ∈ n.rule.rule.params, ∀ θ,
+      ((view registry X).res (n.σ y)).evalT registry.theory θ =
+        ((view registry X).res (n'.σ y)).evalT registry.theory θ := by
   have h₁ := View.mem_steps_of_mem_nodes (registry := registry) (ctx := readCtx X)
     (mem_withNodes_of_node (cert := {}) hn)
   have h₂ := View.mem_steps_of_mem_nodes (registry := registry) (ctx := readCtx X)
     (mem_withNodes_of_node (cert := {}) hn')
   obtain ⟨hR, hs⟩ := sameInstance_of_classFailure L.classes h₁ h₂ hr
   simp only at hR
-  refine ⟨hR.symm, fun y hy => ?_⟩
+  refine ⟨hR.symm, fun y hy θ => ?_⟩
   have hy' : y ∈ n'.rule.rule.params := hR ▸ hy
-  have hp₁ := inst_passes_of_node (t := s) (L.shape _ hn) y
-  have hp₂ := inst_passes_of_node (t := s') (L.shape _ hn') y
-  rw [inst_of_paramPatterns hy] at hp₁
-  rw [inst_of_paramPatterns hy'] at hp₂
   rcases hs with hs | hs
   · simp only [sameInstance, List.all_eq_true] at hs
     have := hs y hy
     rw [inst_of_paramPatterns hy, inst_of_paramPatterns hy'] at this
-    exact L.res_eq_of_equated hp₁ hp₂ this
+    exact evalT_eq_of_equated this θ
   · simp only [sameInstance, List.all_eq_true] at hs
     have := hs y hy'
     rw [inst_of_paramPatterns hy', inst_of_paramPatterns hy] at this
-    exact (L.res_eq_of_equated hp₂ hp₁ this).symm
+    exact (evalT_eq_of_equated this θ).symm
 
-/-- A fact of a rule, under the instances of two nodes of one class, is one after the
+/-- A fact of a rule, under the instances of two nodes of one class, has one value after the
 definitions. -/
-theorem resFact_eq_of_class {s s' : TimeMetaId} {n n' : Checker.Node Sig}
+theorem evalT_resFact_of_class {s s' : TimeMetaId} {n n' : Checker.Node Sig}
     (hn : Constraint.node s n ∈ X) (hn' : Constraint.node s' n' ∈ X) (hr : rep X s = rep X s')
-    {F : GFactPattern Sig} (hF : ∀ y ∈ F.metas, y ∈ n.rule.rule.params) :
-    (view registry X).resFact (F.subst n.σ) = (view registry X).resFact (F.subst n'.σ) :=
-  resFact_subst_congr fun y hy => (L.same_class hn hn' hr).2 y (hF y hy)
+    {F : GFactPattern Sig} (hF : ∀ y ∈ F.metas, y ∈ n.rule.rule.params) (θ : Sig.TermValuation) :
+    ((view registry X).resFact (F.subst n.σ)).evalT registry.theory θ =
+      ((view registry X).resFact (F.subst n'.σ)).evalT registry.theory θ := by
+  simp only [View.resFact, resolveFact, GFactPattern.subst_subst, GFactPattern.evalT_subst]
+  refine GFactPattern.evalT_congr_normal _ F fun y hy => ?_
+  have := (L.same_class hn hn' hr).2 y (hF y hy) θ
+  simp only [View.res, GTermPattern.evalT] at this
+  rw [resolveN_eq_subst _ _ (n.σ y), resolveN_eq_subst _ _ (n'.σ y)] at this
+  exact this
+
+/-- **A fact of one class carries what the same fact of another node of the class carries**, after
+the definitions. -/
+theorem carriesF_of_class {s s' : TimeMetaId} {n n' : Checker.Node Sig}
+    (hn : Constraint.node s n ∈ X) (hn' : Constraint.node s' n' ∈ X) (hr : rep X s = rep X s')
+    {F : GFactPattern Sig} (hF : ∀ y ∈ F.metas, y ∈ n.rule.rule.params) {m : TermMetaId}
+    (h : CarriesF registry.theory m ((view registry X).resFact (F.subst n.σ))) :
+    CarriesF registry.theory m ((view registry X).resFact (F.subst n'.σ)) :=
+  CarriesF.of_evalT (L.evalT_resFact_of_class hn hn' hr hF) h
 
 omit L in
 /-- **A step the check reads at a class is a node of the leaf in the class**, with the instance
@@ -373,6 +433,33 @@ theorem stepAt_congr {s s' : TimeMetaId} (hr : rep X s = rep X s') :
     (view registry X).stepAt s = (view registry X).stepAt s' := by
   have h : (view registry X).rep s = (view registry X).rep s' := hr
   simp only [View.stepAt, h]
+
+/-- **A pattern of the leaf after the definitions carries only its own metavariables**: it
+applies no destructor, and normalization invents no name. -/
+theorem mem_metas_of_carries {p : Sig.GTermPattern} (hp : p.passes ShapeTest.scope = true)
+    {m : TermMetaId} (h : Carries registry.theory m ((view registry X).res p)) :
+    m ∈ ((view registry X).res p).metas :=
+  Carries.mem_metas L.names (L.shape.expand.resolveN_constructorOnly registry.theory _
+    (GTermPattern.constructorOnly_of_scope hp)) h
+
+/-- **The engine reads a pattern of the leaf after the definitions as its open normal form**
+(`normNodeTerm_eq_normPat`). -/
+theorem norm_res {p : Sig.GTermPattern} (hp : p.passes ShapeTest.scope = true) :
+    normNodeTerm registry.theory ((view registry X).res p) =
+      normPat registry.theory ((view registry X).res p) :=
+  normNodeTerm_eq_normPat L.names L.laws
+    (L.shape.expand.resolveN_constructorOnly registry.theory _
+      (GTermPattern.constructorOnly_of_scope hp))
+    (GTermPattern.wellFormed_of_scope (L.shape.expand.resolveN registry.theory _ hp))
+
+/-- **A pattern of the leaf of the value of a metavariable after the definitions is read as the
+metavariable**, where it carries it. -/
+theorem norm_res_of_values {p : Sig.GTermPattern} (hp : p.passes ShapeTest.scope = true)
+    {z : TermMetaId}
+    (h : ∀ θ, ((view registry X).res p).evalT registry.theory θ =
+      (GTermPattern.metaVar z).evalT registry.theory θ) :
+    normNodeTerm registry.theory ((view registry X).res p) = .metaVar z := by
+  rw [L.norm_res hp, normPat_eq_of_openEq (SolvedForm.openEq_of_evalT_eq h), normPat_metaVar]
 
 end Leaf
 
@@ -622,26 +709,20 @@ theorem not_mem_sorted {m : TermMetaId} (hm : m ∈ goalVars registry D X) {p : 
       simp at hp
     · cases hs
 
+omit L in
 /-- **A conclusion of a step the check reads at a class is a conclusion of a node there**, after
-the definitions. -/
-theorem conclusion_of_view {u s : TimeMetaId} {N : Checker.Node Sig} {G : GFactPattern Sig}
-    (hN : Constraint.node s N ∈ X)
+the definitions, in normal form. -/
+theorem conclusion_of_view {u : TimeMetaId} {N : Checker.Node Sig} {G : GFactPattern Sig}
     (h : ((view registry X).conclusions N.rule ⟨u, N.rule, paramPatterns N.rule N.σ⟩).contains G
       = true) :
-    ∃ k C, N.conclusion? k = some C ∧ (view registry X).resFact C = G := by
+    ∃ k C, N.conclusion? k = some C ∧ (view registry X).normFact C = G := by
   obtain ⟨C₀, hC₀, rfl⟩ := List.mem_map.mp (List.contains_iff_mem.mp h)
   obtain ⟨k, hk, hkC⟩ := List.getElem_of_mem hC₀
   refine ⟨k, C₀.subst N.σ, by
     simp only [Checker.Node.conclusion?, List.getElem?_eq_getElem hk, hkC, Option.map_some], ?_⟩
-  -- the node's conclusion applies no destructor after the definitions, so it is read as it stands
-  rw [View.normFact_of_constructorOnly (v := view registry X) L.facts.constructorsNormal]
-  · congr 1
-    exact (GFactPattern.subst_congr C₀ fun m hm =>
-      inst_of_paramPatterns (Checker.Node.mem_params_of_conclusion (n := N) hC₀ m hm)).symm
-  · rw [GFactPattern.subst_congr C₀ fun m hm =>
-      inst_of_paramPatterns (Checker.Node.mem_params_of_conclusion (n := N) hC₀ m hm)]
-    exact resFact_constructorOnly L.shape (Node.conclusion_passes (L.shape _ hN)
-      (List.mem_map.mpr ⟨C₀, hC₀, rfl⟩))
+  congr 1
+  exact GFactPattern.subst_congr C₀ fun m hm =>
+    (inst_of_paramPatterns (Checker.Node.mem_params_of_conclusion (n := N) hC₀ m hm)).symm
 
 end Leaf
 
@@ -685,27 +766,39 @@ theorem KUAtOrBefore.trans {a b : Nat} (h : KUAtOrBefore registry X m a)
 end Before
 
 /-- **What the walk shows of the premises of the nodes at `#p`**, for the variable `m`: a premise
-that carries `m` after the definitions has the `KU` of `m` logged before the class of `#p`. -/
+that carries `m` after the definitions, modulo the theory (`CarriesF`), has the `KU` of `m` logged
+before the class of `#p`. -/
 def PremisesWalk (registry : GRuleRegistry Sig) (X : Ctx Sig) (m : TermMetaId) (p : TimeMetaId) :
     Prop :=
   ∀ N l F, Constraint.node p N ∈ X → N.premise? l = some F →
-    m ∈ ((view registry X).resFact F).metas → KUBefore registry X m (rep X p)
+    CarriesF registry.theory m ((view registry X).resFact F) → KUBefore registry X m (rep X p)
 
-/-- **What the walk shows of the conclusions and actions of the nodes at `#p`**: one that carries
-`m` has the `KU` of `m` logged before the class of `#p`. -/
+/-- **What the walk shows of the conclusions of the nodes at `#p`**: one that carries `m` has the
+`KU` of `m` logged before the class of `#p`. -/
 def OutputsWalk (registry : GRuleRegistry Sig) (X : Ctx Sig) (m : TermMetaId) (p : TimeMetaId) :
     Prop :=
-  (∀ N k F, Constraint.node p N ∈ X → N.conclusion? k = some F →
-    m ∈ ((view registry X).resFact F).metas → KUBefore registry X m (rep X p)) ∧
-  (∀ N A, Constraint.node p N ∈ X → A ∈ N.actions →
-    m ∈ ((view registry X).resAct A).metas → KUBefore registry X m (rep X p))
+  ∀ N k F, Constraint.node p N ∈ X → N.conclusion? k = some F →
+    CarriesF registry.theory m ((view registry X).resFact F) → KUBefore registry X m (rep X p)
 
 /-- **What the walk shows of the `KU` logged at `#p`**: one whose term carries `m` has the `KU` of
 `m` logged at the class of `#p` or before it. -/
 def LoggedWalk (registry : GRuleRegistry Sig) (X : Ctx Sig) (m : TermMetaId) (p : TimeMetaId) :
     Prop :=
-  ∀ b, Constraint.observed (.KU b) p ∈ readCtx X → m ∈ ((view registry X).res b).metas →
-    KUAtOrBefore registry X m (rep X p)
+  ∀ b, Constraint.observed (.KU b) p ∈ readCtx X →
+    Carries registry.theory m ((view registry X).res b) → KUAtOrBefore registry X m (rep X p)
+
+/-- The fact `KD t` or `KU t` after the definitions carries what `t` does. -/
+theorem carriesF_KD {T : GTheory Sig} {v : View Sig} {m : TermMetaId} {t : Sig.GTermPattern} :
+    CarriesF T m (v.resFact (.KD t)) ↔ Carries T m (v.res t) := by
+  unfold CarriesF
+  rw [termArgs_resFact]
+  simp [GFactPattern.termArgs]
+
+theorem carriesF_KU {T : GTheory Sig} {v : View Sig} {m : TermMetaId} {t : Sig.GTermPattern} :
+    CarriesF T m (v.resFact (.KU t)) ↔ Carries T m (v.res t) := by
+  unfold CarriesF
+  rw [termArgs_resFact]
+  simp [GFactPattern.termArgs]
 
 /-- A metavariable of the resolved fact `KU t` or `KD t` is one of the resolved `t`. -/
 theorem metas_resFact_KU (v : View Sig) (t : Sig.GTermPattern) :
@@ -792,6 +885,56 @@ theorem mem_metas_resAct_subst_of {v : View Sig} {σ : TermMetaId → Sig.GTermP
       obtain ⟨a, ha, hya⟩ := hy
       exact ⟨_, ⟨a, ha, rfl⟩, key a hya⟩
 
+/-- A logged `KU` the merges read is in their records, in normal form. -/
+theorem mem_loggedN_of {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {a : Sig.GTermPattern}
+    {s : TimeMetaId} (h : Constraint.observed (.KU a) s ∈ readCtx ctx) :
+    ((Resolved.of registry (readCtx ctx)).norm ((Resolved.of registry (readCtx ctx)).res a), a,
+      s) ∈ (Resolved.of registry (readCtx ctx)).loggedN :=
+  List.mem_map.mpr ⟨_, mem_logged_of h, rfl⟩
+
+/-- **A `KD` concluded at `#i` comes before a `KU` logged at `#j` of the same normal form after
+the definitions**, where no ordering move is pending and the logged term is no non-transparent
+application (`ltIdx_of_kdBeforeKuMoves_nil`, comparing in normal form as the moves do), or a node
+at `#i` reads the `KD` of the logged term after the definitions: the move then orders only a
+conclusion that is that term as written. -/
+theorem ltIdx_of_kdBeforeKuMoves_nil_norm {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+    {ctx : Ctx Sig} (hen : D.kdBeforeKu = true)
+    (h : kdBeforeKuMoves registry D ctx (Resolved.of registry (readCtx ctx)) = [])
+    {u a : Sig.GTermPattern} {i j : TimeMetaId}
+    (hc : ctx.hasConclusion (.KD u) i = true)
+    (hj : Constraint.observed (.KU a) j ∈ readCtx ctx)
+    (hua : (Resolved.of registry (readCtx ctx)).norm ((Resolved.of registry (readCtx ctx)).res a) =
+      (Resolved.of registry (readCtx ctx)).norm ((Resolved.of registry (readCtx ctx)).res u))
+    (hnt : nonTransparentHead registry D.transparent
+      ((Resolved.of registry (readCtx ctx)).res a) = false)
+    (hij : i ≠ j) :
+    Constraint.ltIdx i j ∈ readCtx ctx ∨
+      ctx.hasPremise (.KD ((Resolved.of registry (readCtx ctx)).res a)) i = true := by
+  have hk : ((Resolved.of registry (readCtx ctx)).norm ((Resolved.of registry (readCtx ctx)).res u),
+      u, i, false) ∈ kdRecords (Resolved.of registry (readCtx ctx)) ctx :=
+    kdRecords_of_conclusion hc
+  unfold kdBeforeKuMoves at h
+  simp only [hen, Bool.not_true, Bool.false_eq_true, ↓reduceIte] at h
+  split at h
+  · rename_i hemp
+    exact absurd (List.isEmpty_iff.mp hemp ▸ hk) List.not_mem_nil
+  have hl := List.flatMap_eq_nil_iff.mp h _ (mem_logged_of hj)
+  simp only [hnt, hua, Bool.not_false, ↓reduceIte] at hl
+  have hn := List.filterMap_eq_nil_iff.mp hl _ (List.mem_filter.mpr ⟨hk, rfl⟩)
+  simp only at hn
+  split at hn
+  · rename_i hcond
+    simp only [Bool.or_eq_true, bne_iff_ne, ne_eq, beq_iff_eq, not_true_eq_false,
+      false_or] at hcond
+    rcases hcond with heq | hcont
+    · exact absurd heq hij
+    · exact .inl (List.contains_iff_mem.mp hcont)
+  · split at hn
+    · rename_i hmis
+      simp only [Bool.and_eq_true] at hmis
+      exact .inr hmis.2
+    · cases hn
+
 namespace Leaf
 
 variable {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {X : Ctx Sig}
@@ -802,19 +945,19 @@ include L
 theorem not_trans_self {a : Nat} (h : Relation.TransGen (Ord X) a a) : False :=
   Nat.lt_irrefl _ (pos_lt_of_trans L.acyclic h)
 
-/-- **Two loggings of one `KU` after the definitions are in one class**: the merges are done. -/
+/-- **Two loggings of one `KU` after the definitions, in normal form, are in one class**: the
+merges are done (`Resolved.loggedN`). -/
 theorem rep_eq_of_logged {r a a' : Sig.GTermPattern} {s s' : TimeMetaId}
-    (h : (r, a, s) ∈ (Resolved.of registry (readCtx X)).logged)
-    (h' : (r, a', s') ∈ (Resolved.of registry (readCtx X)).logged) : rep X s = rep X s' := by
+    (h : (r, a, s) ∈ (Resolved.of registry (readCtx X)).loggedN)
+    (h' : (r, a', s') ∈ (Resolved.of registry (readCtx X)).loggedN) : rep X s = rep X s' := by
   have hm := L.merges
   unfold mergeMoves at hm
-  simp only [L.kuUnique, ↓reduceIte, List.append_eq_nil_iff, List.map_eq_nil_iff,
-    Resolved.of_loggedN_of_scope L.facts.constructorsNormal L.shape.expand] at hm
+  simp only [L.kuUnique, ↓reduceIte, List.append_eq_nil_iff, List.map_eq_nil_iff] at hm
   have hpairs := hm.1
   -- one of the two is the older
   have key : ∀ {a a' : Sig.GTermPattern} {s s' : TimeMetaId},
-      (r, a, s) ∈ (Resolved.of registry (readCtx X)).logged →
-      (r, a', s') ∈ (Resolved.of registry (readCtx X)).logged → s.val < s'.val →
+      (r, a, s) ∈ (Resolved.of registry (readCtx X)).loggedN →
+      (r, a', s') ∈ (Resolved.of registry (readCtx X)).loggedN → s.val < s'.val →
       rep X s = rep X s' := by
     intro a a' s s' h h' hlt
     obtain ⟨tₒ, o, hmem, hle, hmin, hcases⟩ := mergePairs_oldest (ctx := readCtx X) h h' hlt
@@ -840,20 +983,36 @@ theorem rep_eq_of_logged {r a a' : Sig.GTermPattern} {s s' : TimeMetaId}
   · exact (key h' h hgt).symm
 
 /-- **A conclusion `KD` of a variable, of a node, after a logging of its `KU` closes a cycle**:
-no ordering move is pending, so the conclusion comes before the logging
-(`ltIdx_of_kdBeforeKuMoves_nil`). -/
+the conclusion has the variable's normal form after the definitions, so where no ordering move is
+pending it comes before the logging (`ltIdx_of_kdBeforeKuMoves_nil_norm`), unless a node at its
+slot reads the `KD` of the variable, as a premise (`hprem`): there the ordering move is not
+proposed, since the conclusion is the variable only modulo the theory (`exp(?z, one)` of
+`d_exp_0` reading `KD(?z)`). -/
 theorem false_of_recorded {u b : Sig.GTermPattern} {i j : TimeMetaId} {z : TermMetaId}
     (hc : X.hasConclusion (.KD u) i = true)
-    (hu : (view registry X).res u = .metaVar z)
+    (hu : normNodeTerm registry.theory ((view registry X).res u) = .metaVar z)
     (hb : Constraint.observed (.KU b) j ∈ readCtx X) (hbz : (view registry X).res b = .metaVar z)
-    (hji : Relation.TransGen (Ord X) (rep X j) (rep X i)) : False := by
+    (hji : Relation.TransGen (Ord X) (rep X j) (rep X i))
+    (hprem : ∀ N l, Constraint.node i N ∈ X → N.premise? l = some (.KD (.metaVar z)) → False) :
+    False := by
   have hij : i ≠ j := by
     rintro rfl
     exact L.not_trans_self hji
   have hres := resolved_res (registry := registry) (X := X)
-  have hlt := ltIdx_of_kdBeforeKuMoves_nil L.kdBeforeKu L.orderings hc hb
-    (by rw [hres, hu, hbz]) (by rw [hres, hu]; rfl) hij
-  exact L.not_trans_self (Relation.TransGen.head (ord_of_ltIdx hlt) hji)
+  rcases ltIdx_of_kdBeforeKuMoves_nil_norm L.kdBeforeKu L.orderings hc hb
+      (by
+        change normNodeTerm registry.theory _ = normNodeTerm registry.theory _
+        rw [hres, hbz, hu, normNodeTerm_metaVar])
+      (by rw [hres, hbz]; rfl) hij with hlt | hp
+  · exact L.not_trans_self (Relation.TransGen.head (ord_of_ltIdx hlt) hji)
+  · rw [hres, hbz] at hp
+    unfold Ctx.hasPremise at hp
+    obtain ⟨c, hcX, hcp⟩ := List.any_eq_true.mp hp
+    cases c <;> simp only [Bool.false_eq_true, Bool.and_eq_true, decide_eq_true_eq] at hcp
+    rename_i s N
+    obtain ⟨rfl, hcont⟩ := hcp
+    obtain ⟨l, hl⟩ := List.mem_iff_getElem?.mp (List.contains_iff_mem.mp hcont)
+    exact hprem N l hcX (by rwa [← Checker.Node.premise?_eq_getElem?] at hl)
 
 omit L in
 /-- The step the check reads at a class is one of its steps there. -/
@@ -866,11 +1025,25 @@ theorem mem_stepsAt_of_stepAt {s : TimeMetaId} {x : GLawfulProtocolRule Sig × S
   simp only [View.stepsAt, List.mem_filterMap]
   exact ⟨_, hmem, by simp only at hr ⊢; rw [hr]; rfl⟩
 
+omit L in
+/-- The value of `KD a` is that of `KD b` exactly where `a`'s is `b`'s. -/
+theorem evalT_of_KD {T : GTheory Sig} {a b : Sig.GTermPattern}
+    (h : ∀ θ, (GFactPattern.KD a).evalT T θ = (GFactPattern.KD b).evalT T θ)
+    (θ : Sig.TermValuation) :
+    a.evalT T θ = b.evalT T θ := by
+  have := h θ
+  simp only [GFactPattern.evalT, T.normFact_eq, GFactPattern.eval, GFact.mapTerms,
+    GFact.KD.injEq] at this
+  exact this
+
 /-- **A chain that waits at a variable, at a leaf where the walk holds at its start, closes a
-cycle**: a node at its start concludes the `KD` of the variable (`Invariant.chainStarts`), and the
-walk gives the variable's `KU` before it. -/
+cycle**: a node at its start concludes the `KD` of the variable modulo the theory
+(`Invariant.chainStarts`), the walk gives the variable's `KU` before it, and a node at the start
+that reads the `KD` of a variable of the goals closes a cycle (`hprem`). -/
 theorem false_of_waits {s t : TimeMetaId} {k l : Nat} {u : Sig.GTermPattern}
     (hout : ∀ m ∈ goalVars registry D X, OutputsWalk registry X m s)
+    (hprem : ∀ z ∈ goalVars registry D X, ∀ N l, Constraint.node s N ∈ X →
+      N.premise? l = some (.KD (.metaVar z)) → False)
     (hc : Constraint.chain s k t l ∈ X) (hw : chainWaits (view registry X) s k = some u) :
     False := by
   have hw' := hw
@@ -891,28 +1064,36 @@ theorem false_of_waits {s t : TimeMetaId} {k l : Nat} {u : Sig.GTermPattern}
     · rename_i z hz
       have hzg : z ∈ goalVars registry D X :=
         mem_goalVars_of_waits L.kdBeforeKu (Ctx.mem_expand_of_mem hc rfl) hw hz
-      -- the start's node, which concludes the variable's `KD`
+      -- the start's node, which concludes the variable's `KD` modulo the theory
       obtain ⟨n₀, hn₀, -⟩ := L.inv.chainStarts s k t l hc
       obtain ⟨hR, -⟩ := L.same_class hN₁ hn₀ hu₁
       have hC₀' : n₀.rule.rule.conclusions[k]? = some C₀ := by rw [hR]; exact hC₀
-      have hres : (view registry X).resFact (C₀.subst n₀.σ) = .KD (.metaVar z) := by
-        rw [← L.resFact_eq_of_class hN₁ hn₀ hu₁
-          (Checker.Node.mem_params_of_conclusion (List.mem_of_getElem? hC₀))]
-        have : C₀.subst N₁.σ = GFactPattern.KD t' := by
-          rw [← hC₀e]
-          exact GFactPattern.subst_congr C₀ fun m hm => (inst_of_paramPatterns
-            (Checker.Node.mem_params_of_conclusion (n := N₁) (List.mem_of_getElem? hC₀) m hm)).symm
-        rw [this, resFact_KD, hz]
+      have hparams := Checker.Node.mem_params_of_conclusion (n := N₁) (List.mem_of_getElem? hC₀)
+      have hsub : C₀.subst N₁.σ = GFactPattern.KD t' := by
+        rw [← hC₀e]
+        exact GFactPattern.subst_congr C₀ fun m hm => (inst_of_paramPatterns (hparams m hm)).symm
+      have hval : ∀ θ, ((view registry X).resFact (C₀.subst n₀.σ)).evalT registry.theory θ =
+          (GFactPattern.KD (.metaVar z)).evalT registry.theory θ := fun θ => by
+        rw [← L.evalT_resFact_of_class hN₁ hn₀ hu₁ hparams θ, hsub, resFact_KD, hz]
       have hconc : n₀.conclusion? k = some (C₀.subst n₀.σ) := by
         simp only [Checker.Node.conclusion?, hC₀', Option.map_some]
-      obtain ⟨b, j, hb, hbz, hj⟩ := (hout z hzg).1 n₀ k _ hn₀ hconc
-        (by rw [hres]; simp [GFactPattern.metas_KD])
+      have hcarry : CarriesF registry.theory z ((view registry X).resFact (C₀.subst n₀.σ)) :=
+        CarriesF.of_evalT (fun θ => (hval θ).symm)
+          ⟨.metaVar z, by simp [GFactPattern.termArgs], carries_metaVar.mpr rfl⟩
+      obtain ⟨b, j, hb, hbz, hj⟩ := hout z hzg n₀ k _ hn₀ hconc hcarry
       cases C₀ with
       | KD c =>
-          simp only [GFactPattern.subst, resFact_KD, GFactPattern.KD.injEq] at hres
-          exact L.false_of_recorded (AttackerMoves.hasConclusion_of_conclusion? hn₀ hconc) hres
-            hb hbz hj
-      | _ => simp [GFactPattern.subst] at hC₀e
+          have hcv : ∀ θ, ((view registry X).res (c.subst n₀.σ)).evalT registry.theory θ =
+              (GTermPattern.metaVar z).evalT registry.theory θ := by
+            refine evalT_of_KD fun θ => ?_
+            have := hval θ
+            rwa [GFactPattern.subst, resFact_KD] at this
+          have hcp : (c.subst n₀.σ).passes ShapeTest.scope = true := by
+            have := Checker.Node.conclusion?_passes (L.shape _ hn₀) hconc
+            simpa [GFactPattern.subst] using this
+          exact L.false_of_recorded (AttackerMoves.hasConclusion_of_conclusion? hn₀ hconc)
+            (L.norm_res_of_values hcp hcv) hb hbz hj (hprem z hzg)
+      | _ => simp [GFactPattern.subst] at hsub
     · cases hun
   · cases hxu
 
@@ -960,6 +1141,98 @@ theorem chain_ends : ∀ (n : Nat) {s t : TimeMetaId} {k l : Nat},
         exact .inr ⟨s, k, t, l, u, hc, hu,
           .single (ord_of_ltIdx (ltIdx_of_chain L.inv.chainStarts hc))⟩
 
+omit L in
+/-- **A variable of the goals is its own value after the definitions**: the definitions resolve a
+pattern to a pattern they leave alone (`resolveN_ctxDefs_resolveN`). -/
+theorem res_metaVar_of_goal {m : TermMetaId} (hm : m ∈ goalVars registry D X) :
+    (view registry X).res (.metaVar m) = .metaVar m := by
+  obtain ⟨g, -, hgm⟩ := List.mem_filterMap.mp hm
+  cases g with
+  | kdOfVariable t _ =>
+      simp only at hgm
+      split at hgm
+      · rename_i m' hm'
+        simp only [Option.some.injEq] at hgm
+        subst hgm
+        have h := resolveN_ctxDefs_resolveN registry.theory (readCtx X) t
+        simp only [View.res, view, View.of] at hm' ⊢
+        rw [hm'] at h
+        exact h
+      · cases hgm
+  | _ => simp at hgm
+
+/-- **A `KD` of a variable of the goals in the state of a step closes a cycle**, where the walk
+holds at the earlier classes (`hw`): the moves that record where the variable comes from are
+done, so an edge or a chain leads into the premise (`linked_of_provenance`); a chain ends in an
+edge into it, or a chain into it waits at a variable (`chain_ends`, `false_of_waits`); and an edge
+into it comes from a node that concludes the `KD` of the variable modulo the theory, before which
+the walk logs the variable's `KU` (`false_of_recorded`).  Where a node at that slot reads the `KD`
+of the variable, the argument goes on there, at an earlier class.  What reads the `KD` (a
+`coerce`, the equality check, a destruction, a theory's deconstruction) does not matter. -/
+theorem false_of_kdPremise : ∀ (n : Nat) {p : TimeMetaId} {N : Checker.Node Sig} {l : Nat}
+    {w : Sig.GTermPattern} {m : TermMetaId}, pos X (rep X p) < n →
+    (∀ m' ∈ goalVars registry D X, ∀ q, pos X (rep X q) < pos X (rep X p) →
+      OutputsWalk registry X m' q) →
+    Constraint.node p N ∈ X → N.premise? l = some (.KD w) →
+    (view registry X).res w = .metaVar m → m ∈ goalVars registry D X → False := by
+  intro n
+  induction n with
+  | zero => intro p N l w m hp; exact absurd hp (Nat.not_lt_zero _)
+  | succ n ih =>
+  intro p N l w m hp hw hN hl hwm hm
+  -- an edge into the premise, from a node that concludes the `KD` of the variable
+  have viaEdge : ∀ s k t, Constraint.edge s k t l ∈ X → rep X t = rep X p → False := by
+    intro s k t he ht
+    obtain ⟨n₁, n₂, G₁, G₂, hn₁, hn₂, hG₁, hG₂, hu⟩ := L.inv.edgesUnified s k t l he
+    obtain ⟨P₀, hP₀, hP₀e⟩ := premise?_eq hl
+    obtain ⟨P₀', hP₀', rfl⟩ := premise?_eq hG₂
+    obtain ⟨hR, -⟩ := L.same_class hN hn₂ ht.symm
+    rw [hR, hP₀] at hP₀'
+    cases hP₀'
+    have hst : Ord X (rep X s) (rep X p) := by
+      rw [← ht]
+      exact ord_of_ltIdx (ltIdx_of_edge L.inv.edgesUnified he)
+    have hsp := pos_lt L.acyclic hst
+    have hval : ∀ θ, ((view registry X).resFact G₁).evalT registry.theory θ =
+        (GFactPattern.KD (.metaVar m)).evalT registry.theory θ := fun θ => by
+      rw [L.evalT_resFact_of_factsUnified hu θ, ← L.evalT_resFact_of_class hN hn₂ ht.symm
+        (Checker.Node.mem_params_of_premise (List.mem_of_getElem? hP₀)) θ, ← hP₀e, resFact_KD,
+        hwm]
+    cases G₁ with
+    | KD u =>
+        have huv : ∀ θ, ((view registry X).res u).evalT registry.theory θ =
+            (GTermPattern.metaVar m).evalT registry.theory θ := by
+          refine evalT_of_KD fun θ => ?_
+          have := hval θ
+          rwa [resFact_KD] at this
+        have hcarry : CarriesF registry.theory m ((view registry X).resFact (.KD u)) :=
+          carriesF_KD.mpr (Carries.of_evalT (fun θ => (huv θ).symm) (carries_metaVar.mpr rfl))
+        obtain ⟨b, j, hb, hbm, hj⟩ := hw m hm s hsp n₁ k _ hn₁ hG₁ hcarry
+        have hup : u.passes ShapeTest.scope = true := by
+          have := Checker.Node.conclusion?_passes (L.shape _ hn₁) hG₁
+          simpa using this
+        exact L.false_of_recorded (AttackerMoves.hasConclusion_of_conclusion? hn₁ hG₁)
+          (L.norm_res_of_values hup huv) hb hbm hj fun N' l' hN' hl' =>
+            ih (by omega) (fun m' hm' q hq => hw m' hm' q (by omega)) hN' hl'
+              (res_metaVar_of_goal hm) hm
+    | _ =>
+        have h₀ := hval (fun _ => .const "")
+        simp [GFactPattern.evalT, registry.theory.normFact_eq, GFactPattern.eval,
+          GFact.mapTerms, View.resFact, resolveFact, GFactPattern.subst] at h₀
+  obtain ⟨s, k, t, hlink, ht⟩ := L.linked_of_provenance hN hl hm
+    (by rw [metas_resFact_KD, hwm]; simp)
+  rcases hlink with he | hc
+  · exact viaEdge s k t (edge_mem_of_mem_readCtx he) ht
+  · rcases L.chain_ends _ (Nat.le_refl _) (chain_mem_of_mem_readCtx hc) with
+      ⟨s₁, k₁, he⟩ | ⟨s₂, k₂, t₂, l₂, u, hc₂, hw₂, htr⟩
+    · exact viaEdge s₁ k₁ t he ht
+    · rw [ht] at htr
+      have hlt := pos_lt_of_trans L.acyclic htr
+      exact L.false_of_waits (fun m' hm' => hw m' hm' s₂ hlt)
+        (fun z hz N' l' hN' hl' => ih (by omega) (fun m' hm' q hq => hw m' hm' q (by omega))
+          hN' hl' (res_metaVar_of_goal hz) hz) hc₂ hw₂
+
+
 end Leaf
 
 /-- An application's arguments a map fixes are fixed by it one by one. -/
@@ -993,50 +1266,79 @@ variable {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {X : Ctx Sig}
   (L : Leaf registry D X)
 include L
 
-/-- **A conclusion or an action that carries a variable of the goals has a premise that carries
-it**: the rules bind every variable of a conclusion or an action in a premise, or sort it
-(`GRuleRegistry.Grounded`), and the leaf sorts no variable of the goals (`not_mem_sorted`). -/
+omit L in
+/-- A pattern after the definitions, with a substitution put in, is the pattern with the
+substitution after the definitions put in. -/
+theorem res_subst (v : View Sig) (p : Sig.GTermPattern) (σ : TermMetaId → Sig.GTermPattern) :
+    v.res (p.subst σ) = p.subst fun y => v.res (σ y) := by
+  simp only [View.res]
+  rw [resolveN_eq_subst, GTermPattern.subst_subst]
+  refine GTermPattern.subst_congr p fun y _ => ?_
+  rw [← resolveN_eq_subst]
+
+/-- **A conclusion that carries a variable of the goals has a premise that carries it**: the
+rules keep every metavariable of a conclusion in a subterm a premise keeps, or sort it
+(`GProtocolRule.argwiseGrounded`); the conclusion carries the variable through such a subterm,
+since normalization invents no name (`Carries.covered`), and so does the premise
+(`Carries.of_argwiseSubterms`); and the leaf sorts no variable of the goals (`not_mem_sorted`). -/
 theorem outputs_of_premises {m : TermMetaId} {p : TimeMetaId} (hm : m ∈ goalVars registry D X)
     (hp : PremisesWalk registry X m p) : OutputsWalk registry X m p := by
-  have key : ∀ N y, Constraint.node p N ∈ X → y ∈ N.rule.rule.outputMetas →
-      m ∈ ((view registry X).res (N.σ y)).metas → KUBefore registry X m (rep X p) := by
-    intro N y hN hy hmy
-    rcases GProtocolRule.grounded_apply (L.grounded.rule (L.inv.nodesOfRegistry p N hN)) hy with
-      hpr | hpin
-    · obtain ⟨P₀, hP₀, hyP⟩ := List.mem_flatMap.mp hpr
-      obtain ⟨l, hl, hlP⟩ := List.getElem_of_mem hP₀
-      exact hp N l (P₀.subst N.σ) hN
-        (by simp only [Checker.Node.premise?, List.getElem?_eq_getElem hl, hlP, Option.map_some])
-        (mem_metas_resFact_subst_of hyP hmy)
-    · -- the leaf sorts a pattern that is the parameter's after the definitions
-      have hsorted : ∀ c ∈ N.rule.rule.sideConditions, condPattern c = .metaVar y →
-          ∃ q, Constraint.termCondition (sortOn (c.subst N.σ) q) ∈ X ∧
-            m ∈ ((view registry X).res q).metas := fun c hc hcy => by
-        obtain ⟨q, hq, hres⟩ := L.sides p N hN _ (List.mem_map_of_mem (f := (·.subst N.σ)) hc)
-        refine ⟨q, hq, ?_⟩
-        rw [show (view registry X).res q = (view registry X).res (N.σ y) by
-          rw [show (view registry X).res q = (view registry X).res (condPattern (c.subst N.σ))
-            from hres]
-          cases c <;> simp_all [condPattern, GTermCondition.subst]]
-        exact hmy
-      rcases GProtocolRule.mem_pinnedMetas hpin with hc | hc
-      · obtain ⟨q, hq, hmq⟩ := hsorted _ hc rfl
-        exact (L.not_mem_sorted hm (.inl (Ctx.mem_expand_of_mem hq rfl)) hmq).elim
-      · obtain ⟨q, hq, hmq⟩ := hsorted _ hc rfl
-        exact (L.not_mem_sorted hm (.inr (Ctx.mem_expand_of_mem hq rfl)) hmq).elim
-  refine ⟨fun N k F hN hk hF => ?_, fun N A hN hA hF => ?_⟩
-  · obtain ⟨C₀, hC₀, rfl⟩ := conclusion?_eq hk
-    obtain ⟨y, hy, hmy⟩ := mem_metas_resFact_subst hF
-    exact key N y hN (List.mem_append_left _
-      (List.mem_flatMap.mpr ⟨C₀, List.mem_of_getElem? hC₀, hy⟩)) hmy
-  · obtain ⟨A₀, hA₀, rfl⟩ := List.mem_map.mp hA
-    obtain ⟨y, hy, hmy⟩ := mem_metas_resAct_subst hF
-    exact key N y hN (List.mem_append_right _ (List.mem_flatMap.mpr ⟨A₀, hA₀, hy⟩)) hmy
+  intro N k F hN hk hF
+  obtain ⟨C₀, hC₀, rfl⟩ := conclusion?_eq hk
+  obtain ⟨union, hgate, hkept⟩ := L.kept
+  have hlr := L.inv.nodesOfRegistry p N hN
+  have hcov := List.all_eq_true.mp hkept _ hlr
+  unfold GProtocolRule.argwiseGrounded at hcov
+  have hCcov := List.all_eq_true.mp hcov C₀ (List.mem_of_getElem? hC₀)
+  -- the shape of the node's facts
+  have hnp := Node.passes_iff.mp (L.shape _ hN)
+  have hrule := GProtocolRule.passes_iff.mp hnp.1
+  have hσ := Node.σ_passes (L.shape _ hN)
+  set τ : TermMetaId → Sig.GTermPattern := fun y => (view registry X).res (N.σ y) with hτ
+  have hτp : SubstPasses ShapeTest.scope τ := fun y =>
+    L.shape.expand.resolveN registry.theory _ (hσ y)
+  -- a term of the conclusion carries the variable
+  obtain ⟨c', hc', hcm⟩ := hF
+  rw [termArgs_resFact, GFactPattern.termArgs_subst, List.map_map] at hc'
+  obtain ⟨c, hc, rfl⟩ := List.mem_map.mp hc'
+  simp only [Function.comp_apply] at hcm
+  rw [res_subst] at hcm
+  have hcP : c.passes ShapeTest.scope = true := by
+    have := hrule.2.2.1 C₀ (List.mem_of_getElem? hC₀)
+    exact passes_of_mem_termArgs this hc
+  obtain ⟨q, hqk, hqm⟩ := Carries.covered L.names c
+    (GTermPattern.constructorOnly_of_scope (GTermPattern.passes_subst hτp c hcP))
+    (List.all_eq_true.mp hCcov c hc) hcm
+  rcases GProtocolRule.argwiseKept_cases hqk with ⟨P, hP, a, ha, hqa⟩ | ⟨y, rfl, hy⟩
+  · -- a premise keeps it: the premise carries the variable
+    have haP : a.passes ShapeTest.scope = true :=
+      passes_of_mem_termArgs (hrule.1 P hP) ha
+    have hca := Carries.of_argwiseSubterms hgate a (GTermPattern.wellFormed_of_scope haP) hqa hqm
+    obtain ⟨l, hl⟩ := List.mem_iff_getElem?.mp hP
+    refine hp N l (P.subst N.σ) hN
+      (by simp only [Checker.Node.premise?, hl, Option.map_some])
+      ⟨(view registry X).res (a.subst N.σ), ?_, ?_⟩
+    · rw [termArgs_resFact, GFactPattern.termArgs_subst, List.map_map]
+      exact List.mem_map_of_mem ha
+    · rw [res_subst]
+      exact hca
+  · -- a side condition sorts it: the leaf sorts a pattern of its value
+    simp only [GTermPattern.subst] at hqm
+    obtain ⟨q', hq', hv⟩ := L.sorted_of_pinned hN hy
+    have hq'p : q'.passes ShapeTest.scope = true := by
+      rcases hq' with hq' | hq' <;>
+        · have := L.shape _ hq'
+          simpa [Checker.Constraint.passes, GTermCondition.passes] using this
+    have hmq := L.mem_metas_of_carries hq'p (Carries.of_evalT (fun θ => (hv θ).symm) hqm)
+    rcases hq' with hq' | hq'
+    · exact (L.not_mem_sorted hm (.inl (Ctx.mem_expand_of_mem hq' rfl)) hmq).elim
+    · exact (L.not_mem_sorted hm (.inr (Ctx.mem_expand_of_mem hq' rfl)) hmq).elim
 
 /-- **A premise that carries a variable of the goals has its `KU` logged before its step**, where
 the walk holds at the earlier classes: an edge into the premise, from a step whose conclusion is
-the premise after the definitions; for a `KD` premise, an edge or a chain, which ends in such an
-edge or waits at a variable, a cycle; for a `KU` premise, its logging before the step. -/
+the premise modulo the theory after the definitions; for a `KD` premise, an edge or a chain,
+which ends in such an edge or waits at a variable, a cycle; for a `KU` premise, its logging
+before the step. -/
 theorem premises_step {p : TimeMetaId}
     (ih : ∀ m' ∈ goalVars registry D X, ∀ q, pos X (rep X q) < pos X (rep X p) →
       OutputsWalk registry X m' q ∧ LoggedWalk registry X m' q)
@@ -1052,34 +1354,41 @@ theorem premises_step {p : TimeMetaId}
     obtain ⟨hR, -⟩ := L.same_class hN hn₂ ht.symm
     rw [hR, hP₀] at hP₀'
     cases hP₀'
-    have h₂ := L.resFact_eq_of_class hN hn₂ ht.symm
-      (Checker.Node.mem_params_of_premise (List.mem_of_getElem? hP₀))
-    have hcarry : m ∈ ((view registry X).resFact G₁).metas := by
-      rw [L.resFact_eq (Checker.Node.conclusion?_passes (L.shape _ hn₁) hG₁)
-        (Checker.Node.premise?_passes (L.shape _ hn₂) hG₂) hu, ← h₂]
-      exact hF
+    have h₂ := L.carriesF_of_class hN hn₂ ht.symm
+      (Checker.Node.mem_params_of_premise (List.mem_of_getElem? hP₀)) hF
+    have hcarry : CarriesF registry.theory m ((view registry X).resFact G₁) :=
+      L.carriesF_of_factsUnified (fun θ hθ => (hu θ hθ).symm) h₂
     have hst : Ord X (rep X s) (rep X t) := ord_of_ltIdx (ltIdx_of_edge L.inv.edgesUnified he)
     rw [ht] at hst
-    exact ((ih m hm s (pos_lt L.acyclic hst)).1.1 n₁ k G₁ hn₁ hG₁ hcarry).trans (.single hst)
+    exact ((ih m hm s (pos_lt L.acyclic hst)).1 n₁ k G₁ hn₁ hG₁ hcarry).trans (.single hst)
   cases F with
   | KU t =>
       obtain ⟨B, j, hB, hu, ho⟩ := L.inv.kuPremisesLogged p N hN l t hl
-      obtain ⟨b, rfl, hbt⟩ := L.ku_of_actsUnified
-        (Checker.Node.premise?_passes (L.shape _ hN) hl) (L.shape.observed hB) hu
+      obtain ⟨b, rfl, hbt⟩ := L.ku_of_actsUnified hu
       have hjp := ord_of_orderedIn hN ho
       have hb : Constraint.observed (.KU b) j ∈ readCtx X := Ctx.mem_expand_of_mem hB rfl
-      rw [metas_resFact_KU] at hF
-      exact ((ih m hm j (pos_lt L.acyclic hjp)).2 b hb (by rw [hbt]; exact hF)).before hjp
+      rw [carriesF_KU] at hF
+      exact ((ih m hm j (pos_lt L.acyclic hjp)).2 b hb
+        (Carries.of_evalT (fun θ => (hbt θ).symm) hF)).before hjp
   | KD w =>
-      obtain ⟨s, k, t, hlink, ht⟩ := L.linked_of_provenance hN hl hm hF
+      have hwp : w.passes ShapeTest.scope = true := by
+        have := Checker.Node.premise?_passes (L.shape _ hN) hl
+        simpa using this
+      have hFm : m ∈ ((view registry X).resFact (.KD w)).metas := by
+        rw [metas_resFact_KD]
+        exact L.mem_metas_of_carries hwp (carriesF_KD.mp hF)
+      obtain ⟨s, k, t, hlink, ht⟩ := L.linked_of_provenance hN hl hm hFm
       rcases hlink with he | hc
       · exact viaEdge s k t (edge_mem_of_mem_readCtx he) ht
       · rcases L.chain_ends _ (Nat.le_refl _) (chain_mem_of_mem_readCtx hc) with
           ⟨s₁, k₁, he⟩ | ⟨s₂, k₂, t₂, l₂, u, hc₂, hw, htr⟩
         · exact viaEdge s₁ k₁ t he ht
         · rw [ht] at htr
-          exact (L.false_of_waits (fun m' hm' => (ih m' hm' s₂ (pos_lt_of_trans L.acyclic htr)).1)
-            hc₂ hw).elim
+          have hlt := pos_lt_of_trans L.acyclic htr
+          exact (L.false_of_waits (fun m' hm' => (ih m' hm' s₂ hlt).1)
+            (fun z hz N' l' hN' hl' => L.false_of_kdPremise _ (Nat.lt_succ_self _)
+              (fun m' hm' q hq => (ih m' hm' q (by omega)).1) hN' hl'
+              (res_metaVar_of_goal hz) hz) hc₂ hw).elim
   | In t =>
       obtain ⟨s, k, t', he, ht⟩ := L.edge_of_byEdge hN hl rfl
       exact viaEdge s k t' he ht
@@ -1153,18 +1462,16 @@ theorem logged_step {m : TermMetaId} {n : Nat}
               GTermPattern.subst_congr p₀ fun y hy => inst_of_paramPatterns
                 (Checker.Node.mem_params_of_action (n := N) hP y (by simpa using hy))
             rw [hpar] at hPe
-            have hnp := Node.passes_iff.mp (L.shape _ hN)
-            have hp₀ : p₀.passes ShapeTest.scope = true := by
-              have := (GProtocolRule.passes_iff.mp hnp.1).2.1 _ hP
-              simpa using this
-            have hpsub := GTermPattern.passes_subst (Node.σ_passes (L.shape _ hN)) p₀ hp₀
-            have heq := L.res_eq_of_equated hpsub hbp hPe
-            have hA : (GActionPattern.KU p₀).subst N.σ ∈ N.actions := List.mem_map_of_mem hP
+            have heq := evalT_eq_of_equated (registry := registry) (X := X) hPe
+            -- the rule concludes the `KU` it logs, and the conclusion carries the variable
+            have hKU := L.kuConcluded _ (L.inv.nodesOfRegistry _ _ hN) p₀ hP
+            obtain ⟨k, hk⟩ := List.mem_iff_getElem?.mp hKU
+            have hconc : N.conclusion? k = some ((GFactPattern.KU p₀).subst N.σ) := by
+              simp only [Checker.Node.conclusion?, hk, Option.map_some]
             have hun : pos X (rep X u) = n := by rw [hu]; exact hjn
-            have := (hout u hun).2 N _ hN hA (by
-              simp only [GActionPattern.subst]
-              rw [resAct_KU, heq]
-              exact hbm)
+            have := hout u hun N k _ hN hconc (by
+              simp only [GFactPattern.subst]
+              exact carriesF_KU.mpr (Carries.of_evalT (fun θ => (heq θ).symm) hbm))
             rw [← hu]
             exact this.atOrBefore
         | _ => simp [GActionPattern.subst, actionArgEquations] at heqs
@@ -1174,10 +1481,7 @@ theorem logged_step {m : TermMetaId} {n : Nat}
       by_cases hcon : (view registry X).concluded (.KU ((view registry X).res b)) = true
       · -- a step concludes it: the merges put its logging in a class with a step
         exfalso
-        rw [View.of_concluded, GFactPattern.normNode_of_constructorOnly L.facts.constructorsNormal
-          (F := .KU ((view registry X).res b)) (L.shape.expand.resolveN_constructorOnly
-            registry.theory _ (GTermPattern.constructorOnly_of_scope (L.shape.expand _ hb)))]
-          at hcon
+        rw [View.of_concluded] at hcon
         obtain ⟨⟨s₁, R₁, a₁⟩, hd, hcd⟩ := List.any_eq_true.mp hcon
         simp only at hcd
         obtain ⟨r₁, hr₁⟩ := View.mem_steps_of_mem_distinctSteps hd
@@ -1186,28 +1490,39 @@ theorem logged_step {m : TermMetaId} {n : Nat}
         simp only at hR₁ haN hN₁
         subst hR₁
         rw [haN] at hcd
-        obtain ⟨k, C, hk, hC⟩ := L.conclusion_of_view hN₁ hcd
+        obtain ⟨k, C, hk, hC⟩ := conclusion_of_view hcd
         obtain ⟨C₀, hC₀, rfl⟩ := conclusion?_eq hk
+        have hconc : N₁.conclusion? k = some (C₀.subst N₁.σ) := hk
         cases C₀ with
         | KU c₀ =>
-            simp only [GFactPattern.subst] at hC
-            rw [resFact_KU] at hC
-            simp only [GFactPattern.KU.injEq] at hC
+            simp only [GFactPattern.subst, View.normFact, resFact_KU, GFactPattern.normNode,
+              GFactPattern.KU.injEq, show (view registry X).theory = registry.theory from rfl] at hC
+            have hcp : (c₀.subst N₁.σ).passes ShapeTest.scope = true := by
+              have := Checker.Node.conclusion?_passes (L.shape _ hN₁) hconc
+              simpa [GFactPattern.subst] using this
             have hlog := L.kuLogged _ (L.inv.nodesOfRegistry _ _ hN₁) c₀ (List.mem_of_getElem? hC₀)
             obtain ⟨B₁, hB₁, hu₁⟩ := L.inv.actionsUnified _ _ hN₁ _ (List.mem_map_of_mem hlog)
-            obtain ⟨b₁, rfl, hb₁⟩ := L.ku_of_actsUnified
-              (Checker.Node.action_passes (L.shape _ hN₁) (List.mem_map_of_mem hlog))
-              (L.shape.observed hB₁) hu₁
-            have hl₁ := mem_logged_of (registry := registry) (ctx := X)
+            obtain ⟨b₁, rfl, hb₁⟩ := L.ku_of_actsUnified hu₁
+            have hb₁p : b₁.passes ShapeTest.scope = true := by
+              simpa using L.shape.observed hB₁
+            -- the merges read the two loggings alike: one normal form after the definitions
+            have hl₁ := mem_loggedN_of (registry := registry) (ctx := X)
               (Ctx.mem_expand_of_mem hB₁ rfl)
-            have hl := mem_logged_of (registry := registry) (ctx := X) hb
-            rw [resolved_res] at hl₁ hl
-            rw [hb₁, hC] at hl₁
+            have hl := mem_loggedN_of (registry := registry) (ctx := X) hb
+            have hnorm : (Resolved.of registry (readCtx X)).norm
+                ((Resolved.of registry (readCtx X)).res b₁) =
+                (Resolved.of registry (readCtx X)).norm
+                  ((Resolved.of registry (readCtx X)).res b) := by
+              change normNodeTerm _ _ = normNodeTerm _ _
+              rw [resolved_res, L.norm_res hb₁p, ← hC, L.norm_res hcp,
+                normPat_eq_of_openEq (SolvedForm.openEq_of_evalT_eq hb₁)]
+            rw [hnorm] at hl₁
             have hrep := L.rep_eq_of_logged hl hl₁
             have hsome := stepAt_isSome_of_node (registry := registry) (cert := {}) hN₁
             rw [← stepAt_congr hrep, hst] at hsome
             cases hsome
-        | _ => simp [GFactPattern.subst, View.resFact, resolveFact] at hC
+        | _ => simp [GFactPattern.subst, View.normFact, View.resFact, resolveFact,
+            GFactPattern.normNode] at hC
       · have hrs : recordedStanding (view registry X) (readCtx X) (({} : Certificate Sig).withNodes X)
             (.KU ((view registry X).res b)) = .unexplained := by
           simp [recordedStanding, hcon]
@@ -1216,11 +1531,11 @@ theorem logged_step {m : TermMetaId} {n : Nat}
         split at hset
         · rename_i c hc
           rw [hc] at hbm
-          simp at hbm
+          exact absurd hbm not_carries_const
         · rename_i m' hm'
           rw [hm'] at hbm
-          simp only [GTermPattern.metas_metaVar, List.mem_singleton] at hbm
-          subst hbm
+          have := carries_metaVar.mp hbm
+          subst this
           exact absurd hm' hres
         · rename_i f args hfa
           split at hset
@@ -1231,7 +1546,8 @@ theorem logged_step {m : TermMetaId} {n : Nat}
             have viaBefore : ∀ a : Sig.GTermPattern,
                 kuLoggedBefore (readCtx X) (Resolved.of registry (readCtx X)).logged
                   ((Resolved.of registry (readCtx X)).res a) j = true →
-                m ∈ ((view registry X).res a).metas → KUAtOrBefore registry X m (rep X j) := by
+                Carries registry.theory m ((view registry X).res a) →
+                  KUAtOrBefore registry X m (rep X j) := by
               intro a hk hma
               obtain ⟨⟨r', b', q⟩, hq, hqe⟩ := List.any_eq_true.mp hk
               simp only [Bool.and_eq_true, beq_iff_eq] at hqe
@@ -1244,15 +1560,11 @@ theorem logged_step {m : TermMetaId} {n : Nat}
                 (.single hqj)
             have htr : D.transparent.contains (f, args.length) = true := by
               simpa [L.unions] using hsplit
-            have hf : Sig.isDestructor f = false := by
-              have hco : ((view registry X).res b).constructorOnly = true :=
-                GTermPattern.constructorOnly_of_scope (L.shape.expand.resolveN registry.theory _ hbp)
-              rw [hfa, GTermPattern.constructorOnly_func, Bool.and_eq_true] at hco
-              simpa using hco.1
+            have hargf : registry.theory.argwise f = true :=
+              L.transparent _ (List.contains_iff_mem.mp htr)
             have hta : transparentApp registry D (.func f args) = true := by
               simp only [transparentApp, Bool.and_eq_true, List.any_eq_true, beq_iff_eq]
-              exact ⟨⟨(f, args.length), List.contains_iff_mem.mp htr, rfl, rfl⟩,
-                L.facts.argwise f hf⟩
+              exact ⟨⟨(f, args.length), List.contains_iff_mem.mp htr, rfl, rfl⟩, hargf⟩
             obtain hsd | hmer := L.split_or_merged (mem_logged_of (registry := registry) (ctx := X) hb)
               (by rw [resolved_res, hfa]; exact hta)
             · -- split: its arguments' `KU` are logged before it
@@ -1262,8 +1574,8 @@ theorem logged_step {m : TermMetaId} {n : Nat}
                   rw [res_func] at hfa hbm
                   simp only [GTermPattern.func.injEq] at hfa
                   obtain ⟨rfl, rfl⟩ := hfa
-                  simp only [GTermPattern.metas_func, List.mem_flatMap, List.mem_map] at hbm
-                  obtain ⟨_, ⟨a₀, ha₀, rfl⟩, hma⟩ := hbm
+                  obtain ⟨_, ha', hma⟩ := (carries_func_argwise hargf).mp hbm
+                  obtain ⟨a₀, ha₀, rfl⟩ := List.mem_map.mp ha'
                   exact viaBefore a₀ (hsd a₀ ha₀) hma
               | metaVar x =>
                   simp only [splitPat] at hsd
@@ -1275,8 +1587,7 @@ theorem logged_step {m : TermMetaId} {n : Nat}
                   rw [hfa, res_func, GTermPattern.func.injEq] at hidem
                   have hfix := map_fixed_of_mem hidem.2
                   rw [hfa] at hbm
-                  simp only [GTermPattern.metas_func, List.mem_flatMap] at hbm
-                  obtain ⟨a, ha, hma⟩ := hbm
+                  obtain ⟨a, ha, hma⟩ := (carries_func_argwise hargf).mp hbm
                   have hka := hsd a ha
                   rw [← resolved_res] at hka
                   exact viaBefore a hka (by rw [hfix a ha]; exact hma)
@@ -1288,15 +1599,15 @@ theorem logged_step {m : TermMetaId} {n : Nat}
               have key : ∀ (A : GActionPattern Sig) (i : TimeMetaId) (t' : Sig.GTermPattern),
                   (A, i) ∈ observedList (readCtx X) → A = .KU t' → i.val < j.val →
                   Constraint.eqIdx i j ∈ readCtx X →
-                  (view registry X).res t' = (view registry X).res b →
+                  Carries registry.theory m ((view registry X).res t') →
                   KUAtOrBefore registry X m (rep X j) := by
-                intro A i t' hAi hA hij hcont hres'
+                intro A i t' hAi hA hij hcont hcar
                 subst hA
                 have hobs : Constraint.observed (.KU t') i ∈ readCtx X :=
                   observed_of_mem_observedList hAi
                 have hrep : rep X i = rep X j := classRep_eq_of_eqIdx hcont
                 have := ihv i.val (by omega) i (Nat.le_refl _) (by rw [hrep]; exact hjn) t'
-                  hobs (by rw [hres']; exact hbm)
+                  hobs hcar
                 rw [← hrep]
                 exact this
               unfold kuMergedAway at hmer
@@ -1310,7 +1621,7 @@ theorem logged_step {m : TermMetaId} {n : Nat}
                             (readCtx X).contains (Constraint.eqIdx x.2 j) = true then some t'
                         else none
                     | _ => none) →
-                  (view registry X).res t' = (view registry X).res b →
+                  Carries registry.theory m ((view registry X).res t') →
                   KUAtOrBefore registry X m (rep X j) := by
                 intro t' ht' hres'
                 obtain ⟨⟨A, i⟩, hAi, hAt⟩ := List.mem_filterMap.mp ht'
@@ -1325,15 +1636,8 @@ theorem logged_step {m : TermMetaId} {n : Nat}
                     · cases hAt
                 | _ => simp at hAt
               rcases hor with h | ⟨t', h, he⟩
-              · exact from_older b (List.contains_iff_mem.mp h) rfl
-              · -- the two logged terms apply no destructor, so the merges read them as they stand
-                have hn : ∀ {c : Sig.GTermPattern} {i : TimeMetaId},
-                    Constraint.observed (.KU c) i ∈ readCtx X →
-                    resolveNorm registry.theory (ctxDefs registry.theory (readCtx X)) c =
-                      (view registry X).res c := fun ho =>
-                  resolveNorm_of_constructorOnly L.facts.constructorsNormal
-                    (L.shape.expand.resolveN_constructorOnly registry.theory _
-                      (GTermPattern.constructorOnly_of_scope (L.shape.expand _ ho)))
+              · exact from_older b (List.contains_iff_mem.mp h) hbm
+              · -- the merges read the two logged terms in one normal form: they have one value
                 obtain ⟨⟨A, i⟩, hAi, hAt⟩ := List.mem_filterMap.mp h
                 have hobs : Constraint.observed (.KU t') i ∈ readCtx X := by
                   cases A with
@@ -1344,8 +1648,10 @@ theorem logged_step {m : TermMetaId} {n : Nat}
                         exact observed_of_mem_observedList hAi
                       · cases hAt
                   | _ => simp at hAt
-                rw [hn hobs, hn hb] at he
-                exact from_older t' h he
+                refine from_older t' h (Carries.of_evalT (fun θ => ?_) hbm)
+                have := congrArg (fun x => registry.theory.normTerm (x.eval θ)) he
+                simp only [resolveNorm, normTerm_eval_normNodeTerm] at this
+                exact this.symm
 
           · cases hset
         · cases hset
@@ -1431,51 +1737,6 @@ theorem pos_le (a : Nat) :
       (classEdges (readCtx X))).length :=
   List.idxOf_le_length
 
-/-- **A `KD` of a variable of the goals in the state of a step closes a cycle**: the moves that
-record where the variable comes from are done, so an edge or a chain leads into the premise
-(`linked_of_provenance`); a chain ends in an edge into it, or a chain into it waits at a variable
-(`chain_ends`, `false_of_waits`); and an edge into it comes from a node that concludes the `KD` of
-the variable, before which the walk logs the variable's `KU` (`false_of_recorded`).  What reads
-the `KD` (a `coerce`, the equality check, a destruction, a theory's deconstruction) does not
-matter. -/
-theorem false_of_kdPremise {p : TimeMetaId} {N : Checker.Node Sig} {l : Nat}
-    {w : Sig.GTermPattern} {m : TermMetaId} (hN : Constraint.node p N ∈ X)
-    (hl : N.premise? l = some (.KD w)) (hw : (view registry X).res w = .metaVar m)
-    (hm : m ∈ goalVars registry D X) : False := by
-  -- an edge into the premise, from a node that concludes the `KD` of the variable
-  have viaEdge : ∀ s k t, Constraint.edge s k t l ∈ X → rep X t = rep X p → False := by
-    intro s k t he ht
-    obtain ⟨n₁, n₂, G₁, G₂, hn₁, hn₂, hG₁, hG₂, hu⟩ :=
-      L.inv.edgesUnified s k t l he
-    obtain ⟨P₀, hP₀, hP₀e⟩ := premise?_eq hl
-    obtain ⟨P₀', hP₀', rfl⟩ := premise?_eq hG₂
-    obtain ⟨hR, -⟩ := L.same_class hN hn₂ ht.symm
-    rw [hR, hP₀] at hP₀'
-    cases hP₀'
-    have h₂ := L.resFact_eq_of_class hN hn₂ ht.symm
-      (Checker.Node.mem_params_of_premise (List.mem_of_getElem? hP₀))
-    have hG₁r : (view registry X).resFact G₁ = .KD (.metaVar m) := by
-      rw [L.resFact_eq (Checker.Node.conclusion?_passes (L.shape _ hn₁) hG₁)
-        (Checker.Node.premise?_passes (L.shape _ hn₂) hG₂) hu, ← h₂, ← hP₀e, resFact_KD,
-        hw]
-    cases G₁ with
-    | KD u =>
-        rw [resFact_KD] at hG₁r
-        simp only [GFactPattern.KD.injEq] at hG₁r
-        obtain ⟨b, j, hb, hbm, hj⟩ := (L.walk_at hm s).2.1.1 n₁ k _ hn₁ hG₁
-          (by rw [resFact_KD, hG₁r]; simp [GFactPattern.metas_KD])
-        exact L.false_of_recorded (AttackerMoves.hasConclusion_of_conclusion? hn₁ hG₁) hG₁r hb
-          hbm hj
-    | _ => simp [View.resFact, resolveFact, GFactPattern.subst] at hG₁r
-  obtain ⟨s, k, t, hlink, ht⟩ := L.linked_of_provenance hN hl hm
-    (by rw [metas_resFact_KD, hw]; simp)
-  rcases hlink with he | hc
-  · exact viaEdge s k t (edge_mem_of_mem_readCtx he) ht
-  · rcases L.chain_ends _ (Nat.le_refl _) (chain_mem_of_mem_readCtx hc) with
-      ⟨s₁, k₁, he⟩ | ⟨s₂, k₂, t₂, l₂, u, hc₂, hw₂, -⟩
-    · exact viaEdge s₁ k₁ t he ht
-    · exact L.false_of_waits (fun m' hm' => (L.walk_at hm' s₂).2.1) hc₂ hw₂
-
 /-- **A `KD` of a message variable is no failure of a leaf where the moves that record its way are
 done**: from each of the check's goals of it, the walk closes a cycle. -/
 theorem false_of_orderFailure {t : Sig.GTermPattern} {s : TimeMetaId}
@@ -1494,24 +1755,34 @@ theorem false_of_orderFailure {t : Sig.GTermPattern} {s : TimeMetaId}
     simp only [NormalFormFailure.kdOfVariable.injEq] at heq
     obtain ⟨rfl, rfl⟩ := heq
     have hm : m ∈ goalVars registry D X := mem_goalVars_of_kd L.kdBeforeKu hc hres hne
+    -- a premise that reads the `KD` of a variable of the goals closes a cycle
+    have hprem : ∀ z ∈ goalVars registry D X, ∀ (q : TimeMetaId) N l, Constraint.node q N ∈ X →
+        N.premise? l = some (.KD (.metaVar z)) → False := fun z hz q N l hN hl =>
+      L.false_of_kdPremise _ (Nat.lt_succ_self _) (fun m' hm' q' _ => (L.walk_at hm' q').2.1)
+        hN hl (res_metaVar_of_goal hz) hz
     rcases hc with ⟨n, hn, hF⟩ | hc
     · obtain ⟨l, hl⟩ := List.mem_iff_getElem?.mp hF
       rw [← Checker.Node.premise?_eq_getElem?] at hl
-      exact L.false_of_kdPremise hn hl hres hm
+      exact L.false_of_kdPremise _ (Nat.lt_succ_self _) (fun m' hm' q _ => (L.walk_at hm' q).2.1)
+        hn hl hres hm
     · obtain ⟨n, hn, hF⟩ := hc
       obtain ⟨C₀, hC₀, hC₀e⟩ := List.mem_map.mp hF
       obtain ⟨k, hk⟩ := List.mem_iff_getElem?.mp hC₀
       have hk' : n.conclusion? k = some (.KD t) := by
         simp only [Checker.Node.conclusion?, hk, Option.map_some, hC₀e]
-      obtain ⟨b, j, hb, hbm, htr⟩ := (L.walk_at hm s).2.1.1 n k _ hn hk'
-        (by rw [resFact_KD, hres]; simp [GFactPattern.metas_KD])
-      exact L.false_of_recorded (AttackerMoves.hasConclusion_of_mem hn hF) hres hb hbm htr
+      obtain ⟨b, j, hb, hbm, htr⟩ := (L.walk_at hm s).2.1 n k _ hn hk'
+        (carriesF_KD.mpr (by rw [hres]; exact carries_metaVar.mpr rfl))
+      exact L.false_of_recorded (AttackerMoves.hasConclusion_of_mem hn hF)
+        (by rw [hres, normNodeTerm_metaVar]) hb hbm htr (hprem m hm s)
   · -- a chain that waits at a variable
     obtain ⟨c, hc, hcv⟩ := List.exists_of_findSome?_eq_some hg
     cases c <;> (try simp only at hcv) <;> (try cases hcv)
     obtain ⟨u, hu, hut⟩ := Option.map_eq_some_iff.mp hcv
     cases hut
-    exact L.false_of_waits (fun m' hm' => (L.walk_at hm' _).2.1) (chain_mem_of_mem_readCtx hc) hu
+    exact L.false_of_waits (fun m' hm' => (L.walk_at hm' _).2.1)
+      (fun z hz N l hN hl => L.false_of_kdPremise _ (Nat.lt_succ_self _)
+        (fun m' hm' q _ => (L.walk_at hm' q).2.1) hN hl (res_metaVar_of_goal hz) hz)
+      (chain_mem_of_mem_readCtx hc) hu
 
 end Leaf
 
@@ -1570,18 +1841,25 @@ theorem passes_of_kdOfVariable {registry : GRuleRegistry Sig} {D : CriteriaData 
 
 /-- **A leaf where the check fails on a `KD` of a message variable, and where the moves that record
 where such variables come from are done, has a cycle of orderings**, which the leaf test closes:
-the walk (`Leaf.false_of_orderFailure`), on a model whose carrier gives what the construction
-reads of it (`TermFacts`), whose rules are grounded and log every `KU` they conclude, with criteria
-that merge two loggings of one `KU`, order deconstruction before construction and have no unions,
-at a leaf that keeps the invariant of reached contexts, with a certificate without instances of
-its own.  It reads nothing of the rules that read `KD`, so the criteria with normal deduction
-(`Builtin.criteria`) meet its hypotheses on the criteria as the built-in ones
-do. -/
+the walk (`Leaf.false_of_orderFailure`), on a model whose carrier invents no name in normal form
+(`GTheory.NamesKept`) and normalizes constructor terms into such terms
+(`GTheory.ConstructionLaws`), whose rules keep the metavariables of their conclusions in subterms
+their premises keep (`argwiseGroundedB`, through the carrier's union if it has one), log every
+`KU` they conclude and conclude every `KU` they log, with criteria that merge two loggings of one
+`KU`, split only heads at which normalization is argument-wise, order deconstruction before
+construction and have no unions, at a leaf that keeps the invariant of reached contexts, with a
+certificate without instances of its own.  It reads nothing of the rules that read `KD`, so the
+criteria with normal deduction (`Builtin.criteria`) meet its hypotheses on the criteria as the
+built-in ones do. -/
 theorem cyclicOrder_of_kdOfVariable {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {X : Ctx Sig} {cert : Certificate Sig} {next : Supply}
     {t : Sig.GTermPattern} {s : TimeMetaId}
-    (hfacts : TermFacts registry) (hgr : registry.Grounded)
-    (hku : registry.kuLogged) (hkuU : D.kuUnique = true) (hunions : D.unions = [])
+    (hnames : registry.theory.NamesKept) (hlaws : registry.theory.ConstructionLaws)
+    (hkept : ∃ union : Option Sig.FunSym, (∀ u ∈ union, registry.theory.UnionGate u) ∧
+      registry.argwiseGroundedB union = true)
+    (hku : registry.kuLogged) (hkc : registry.kuConcluded)
+    (htr : ∀ p ∈ D.transparent, registry.theory.argwise p.1 = true)
+    (hkuU : D.kuUnique = true) (hunions : D.unions = [])
     (hinv : Invariant registry X) (hcert : cert.nodes = [])
     (hf : firstFailure registry D lemmas X cert next = some (.normalForm (.kdOfVariable t s)))
     (hprov : provenanceMoves registry D X = []) :
@@ -1630,8 +1908,8 @@ theorem cyclicOrder_of_kdOfVariable {registry : GRuleRegistry Sig} {D : Criteria
     | some r => rw [h] at this; cases this
   cases hc : cyclicOrder (readCtx X)
   · exact (Leaf.false_of_orderFailure
-      { facts := hfacts, grounded := hgr,
-        kuLogged := hku, kuUnique := hkuU, kdBeforeKu := hen, unions := hunions, inv := hinv,
+      { names := hnames, laws := hlaws, kept := hkept, kuLogged := hku, kuConcluded := hkc,
+        transparent := htr, kuUnique := hkuU, kdBeforeKu := hen, unions := hunions, inv := hinv,
         equations := heq, classes := hcl, unsupplied := hunsup, actions := hactions,
         attacker := hattacker, splits := hsplits, merges := hmerges, orderings := horder,
         provenance := hprov, acyclic := hc } hord).elim
