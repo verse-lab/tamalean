@@ -711,8 +711,8 @@ there yet:
   are not charged to the elaborator's heartbeats either. Which
   entries a model's own table keeps depends on the model: where its carrier is
   in the completeness statements'
-  scope (`GTheory.scopeCarrierB`: structural, without a table of variants, a
-  group or a commutative symbol), only those the kernel decides are in the
+  scope (`GTheory.scopeCarrierB`: structural, without a table of variants or a
+  group), only those the kernel decides are in the
   scope (`SourceEntry.scopeB`, `TableScope.of_scopeB`), and the search solves a
   goal an entry left out by the rules, so no model of the scope loses a
   completeness statement; where its carrier is outside the scope (an equational
@@ -3009,7 +3009,7 @@ of them. Two searches are outside it, future work:
   criterion's split does not log (it logs the union's elements). The model's
   carrier has no union today (`ModelScope.theory`); the condition is revisited
   when the statements cover the builtin equational theories. The model (`ModelScope`): a carrier without an equational builtin (structural,
-argument-wise at every constructor, no table of variants, no group, no commutative symbol), rules that apply no destructor, in their patterns and
+argument-wise at every constructor, no table of variants, no group), rules that apply no destructor, in their patterns and
 their side conditions (`GRuleRegistry.constructorOnlyB`,
 `sidesConstructorOnlyB`), whose side conditions are sort conditions on
 variables (`sidesOnVariablesB`), Tamarin's intruder: the attacker's rules the
@@ -3153,13 +3153,15 @@ every registry of the frontend is, and a registry built by hand with another
 attacker rule is not, such as `withLeak` in `Tamalean/Test/Checker/Chains.lean`
 (an attacker rule `[KU x] --> [KD x]`), which is in the model's part of the
 scope and passed both old checks, and now leaves the statements. And the
-model's part asks that the carrier record no commutative symbol
-(`ModelScope.theory`), a condition every model the frontend builds over a
-structural carrier meets: a structural carrier cannot record a constructor as
-commutative, and no carrier in the repository records a destructor as
-commutative. So the commutative criterion's
-elimination never applies in the scope, and the statements leave it out; no
-operator is known for which a commutative destructor would be useful. A rule
+carrier records no commutative symbol, which `CriteriaScope.of_checks` takes as
+a hypothesis of its own: the requirements it builds from the checks read it.
+The model's part of the scope does not ask it (`ModelScope.theory`): no proof
+of the statements reads the carrier's commutative symbols. Every model the
+frontend builds over a structural carrier meets the hypothesis: a structural
+carrier cannot record a constructor as commutative, and no carrier in the
+repository records a destructor as commutative. So the commutative criterion's
+elimination never applies to such a model; no operator is known for which a
+commutative destructor would be useful. A rule
 that destructs its own `KD` premise (`[KD x, KU k] --> [KD x]`) stays in: normal
 deduction's check of the rules that read `KD` takes it (`NormalDeduction.readerOkB`).
 

@@ -1469,13 +1469,14 @@ example : NoTheorySymbols registryDeductionOrder := ⟨rfl, rfl⟩
 
 /-- **The same, from the checks the earlier scope asked** (`CriteriaScope.of_checks`):
 deconstruction before construction's check with the carrier's roots law, and fresh names'
-construction check, with the registry's shape.  The requirements it
+construction check, with the registry's shape and a carrier without commutative symbols.  The requirements it
 builds keep the traces of the ones the frontend declares. -/
 example :=
   CriteriaScope.of_checks (heads := [registryPairingHead]) modelScope registry_mergeFacts
     ⟨axioms, [registerPsk, revealPsk, initA, initB, i1Send, r1Receive, b2Send, a2Receive], [],
       ⟨rfl, by decide +kernel⟩⟩
     (by decide +kernel) registryDeconstructionFirst.roots registryFreshConstruction (by simp)
+    (by decide +kernel)
 
 /-- The same data with the search's substitution of definitions off
 (`tamalean.certifySubstitution false`, for measurements) are outside the criteria's part of the
