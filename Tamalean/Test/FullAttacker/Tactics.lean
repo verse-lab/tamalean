@@ -164,7 +164,7 @@ import all Tamalean.Core.Search.Invariant.GuardSim
 import all Tamalean.Core.Search.Invariant.GuardedUniversals
 import all Tamalean.Core.Search.Invariant.InstanceSim
 import all Tamalean.Core.Search.Invariant.KULogged
-import all Tamalean.Core.Search.Invariant.NoNormalForm
+import all Tamalean.Core.Search.Invariant.NormalConditions
 import all Tamalean.Core.Search.Invariant.NodesOfRegistry
 import all Tamalean.Core.Search.Invariant.Pieces
 import all Tamalean.Core.Search.Invariant.RenameSim

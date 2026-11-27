@@ -7,7 +7,7 @@ public import Tamalean.Core.Search.Invariant.TakersCover
 public import Tamalean.Core.Search.Invariant.SidesRecorded
 public import Tamalean.Core.Search.Invariant.Unified
 public import Tamalean.Core.Search.Invariant.KULogged
-public import Tamalean.Core.Search.Invariant.NoNormalForm
+public import Tamalean.Core.Search.Invariant.NormalConditions
 public import Tamalean.Core.Search.Invariant.ChainStarts
 public import Tamalean.Core.Search.Invariant.ChainsAtKD
 public import Tamalean.Core.Search.Invariant.GuardedUniversals
@@ -167,7 +167,7 @@ theorem unifiedInv_readsNoFormula : (unifiedInv T).ReadsNoFormula :=
 theorem kuLoggedInv_readsNoFormula : (kuLoggedInv T).ReadsNoFormula :=
   fun h hk s n hc => (h s n hc).keepsButFormulas hk
 
-theorem noNormalFormInv_readsNoFormula : (noNormalFormInv (Sig := Sig)).ReadsNoFormula :=
+theorem normalConditionsInv_readsNoFormula : (normalConditionsInv T).ReadsNoFormula :=
   fun h _ => h
 
 theorem chainStartsInv_readsNoFormula : (chainStartsInv (Sig := Sig)).ReadsNoFormula :=

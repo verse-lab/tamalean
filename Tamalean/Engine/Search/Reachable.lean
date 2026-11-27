@@ -156,6 +156,26 @@ theorem formulasAndSortsB_of_formulasOnlyB {ctx : Ctx Sig} (h : ctx.formulasOnly
     have := List.all_eq_true.mp h c hc
     cases c <;> simp_all [Constraint.isFormula, Constraint.isFormulaOrSort]
 
+/-- The constraint is a formula, a sort condition or a normal-form condition. -/
+def _root_.Tamalean.Core.Refutation.Checker.Constraint.isFormulaSortOrNormal :
+    Constraint Sig → Bool
+  | .formula _ | .termCondition _ | .irreducible _ | .irreducibleAC _ => true
+  | _ => false
+
+/-- **The context has no constraint but formulas, sort conditions and normal-form conditions**:
+the goal of a source table's entry, `KU(exp(?0, ?1))` with `irreducible (exp(?0, ?1))` for an
+exponentiation.  It has no node, no edge and no chain. -/
+def _root_.Tamalean.Core.Refutation.Checker.Ctx.formulasSortsAndNormalB (ctx : Ctx Sig) : Bool :=
+  ctx.all Constraint.isFormulaSortOrNormal
+
+/-- A context of formulas and sort conditions has no constraint but formulas, sort conditions and
+normal-form conditions. -/
+theorem formulasSortsAndNormalB_of_formulasAndSortsB {ctx : Ctx Sig}
+    (h : ctx.formulasAndSortsB = true) : ctx.formulasSortsAndNormalB = true :=
+  List.all_eq_true.mpr fun c hc => by
+    have := List.all_eq_true.mp h c hc
+    cases c <;> simp_all [Constraint.isFormulaOrSort, Constraint.isFormulaSortOrNormal]
+
 /-- The constraint is a last position (`Constraint.last`), which only the step case of an
 induction has. -/
 def _root_.Tamalean.Core.Refutation.Checker.Constraint.isLast : Constraint Sig → Bool
@@ -211,9 +231,10 @@ theorem _root_.Tamalean.Core.Refutation.Checker.Ctx.mem_withoutLast {ctx : Ctx S
   simp [Ctx.withoutLast]
 
 /-- **An action source each of whose cases records a step at its goal's slot**: it solves no
-premise, its goal has no constraint but formulas and sort conditions, so that a case leaves out
-none of its leaf's nodes, edges and chains, and every case it gives contains a node at the slot of
-the goal's action, as each case of a precomputed source of Tamarin does.  So a case at an action
+premise, its goal has no constraint but formulas, sort conditions and normal-form conditions, so
+that a case leaves out none of its leaf's nodes, edges and chains, and every case it gives
+contains a node at the slot of the goal's action, as each case of a precomputed source of Tamarin
+does.  So a case at an action
 goal adds the step that the goal lacks (`accept_solveAction_table`).  An entry of a source table
 of the scope is one, and so is every source whose cases keep the invariant
 (`GraphSource.KeepsInvariant`). -/
@@ -221,8 +242,8 @@ structure _root_.Tamalean.Core.Refutation.Checker.GraphSource.RecordsGoalStep
     (g : Checker.GraphSource Sig) : Prop where
   /-- It is an action source: its goal starts with an action, and it solves no premise. -/
   action : g.premise = none
-  /-- Its goal has no constraint but formulas and sort conditions. -/
-  goal : g.goal.formulasAndSortsB = true
+  /-- Its goal has no constraint but formulas, sort conditions and normal-form conditions. -/
+  goal : g.goal.formulasSortsAndNormalB = true
   /-- Every case it gives contains a node at the slot of the goal's action. -/
   step : ∀ u ctx cs, g.cases u ctx = some cs → ∀ leaf ∈ cs, ∀ A s, g.goalAction? = some (A, s) →
     ∃ n, Constraint.node s n ∈ leaf

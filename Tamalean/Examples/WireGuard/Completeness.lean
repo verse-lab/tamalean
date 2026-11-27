@@ -22,17 +22,18 @@ about `KU`, is not stated against the full attacker), each with every other hypo
 the kernel or one of the model's declarations.
 
 **The data.**  The statements are about the search with the built-in criteria and the entries of
-the model's raw source table that are in the scope (`scopeTable`: 12 of its 14 entries;
+the model's raw source table that are in the scope (`scopeTable`: all 14 of its entries, those of
+`exp` and `verify` among them, whose goals say that the application is irreducible;
 `ModelScope.graphSources`), and, for the lemmas `certify` proves after `sources`, the entries of the
-table refined by `sources` that are in the scope (`refinedScopeTable`: 12 of 14, each seeded with
+table refined by `sources` that are in the scope (`refinedScopeTable`: all 14, each seeded with
 `sources`); each followed by the model's table of premise goals, whose 27 entries the scope admits
 as premise sources (`registry_premiseTableScope`, `GraphScope.ofTables`).  `certify` runs the proofs
 of `Lemmas.lean` with the whole refined table and the table of premise goals.
 
 **`sources`.**  Its step cases negate `Ex #k. KU(x) @ #k & #k < #i`, a universal guarded by `KU`,
 which the seed's part of the scope admits (`SeedScope.guarded`); the kernel decides each of their
-checks.  The data `certify` proves `sources` with is outside by two entries of the model's raw
-table; the statements are about the others and the table of premise goals.
+checks.  The data `certify` proves `sources` with is in the scope: the model's raw table, every
+entry of which is, and the table of premise goals.
 -/
 
 @[expose] public section
@@ -64,11 +65,24 @@ def g : protocolSig.GTerm := .const "g"
 def gx : protocolSig.GTerm := .func .exp [g, .fresh 0]
 
 /-- The carrier is not structural (`GTheory.constructorStructural`, read by the proof of
-`CarrierGaps.unopened` through `Ctx.normal_of_structural`), and has tables of variants and a group
-(`Invariant.noNormalForm`, read by `CarrierGaps.realized`, `reducible`, `unopened`). -/
+`CarrierGaps.unopened` through `Ctx.normal_of_structural`), and has tables of variants and a group,
+so a context the checker reaches may have normal-form conditions (`NormalConditions.noNormalForm`,
+read by `CarrierGaps.realized` and `reducible`). -/
 example : registry.theory.constructorStructural = false ∧ registry.theory.variants ≠ [] ∧
     registry.theory.groups ≠ [] := by
   refine ⟨by decide +kernel, fun h => ?_, fun h => ?_⟩ <;> revert h <;> decide +kernel
+
+/-- Normal forms do not commute with the renaming from the check's names to the construction's
+(the normal-form part of `CarrierGaps.realized`): the check gives the leaf's open variables fresh
+names in the order of the variables, the construction a public name to one the leaf sorts public
+(`SolvedForm.openNames`), and the order of a product's factors puts every fresh name before every
+public name (`TermOrder.cmp`).  So `mult(~0, ~1)` is a normal form, and its renaming
+`mult('A'', ~5)` is not. -/
+example : registry.theory.normTerm (.func .mult [.fresh 0, .fresh 1]) =
+      .func .mult [.fresh 0, .fresh 1] ∧
+    registry.theory.normTerm (.func .mult [.const "A'", .fresh 5]) =
+      .func .mult [.fresh 5, .const "A'"] := by
+  decide +kernel
 
 /-- Normalization does not commute with `exp` (`TermFacts.constructorsNormal`):
 `exp(exp(g, ~0), one)` normalizes to `exp(g, ~0)`, not to `exp` of its arguments' normal forms. -/
@@ -159,9 +173,11 @@ the table keeps the others too, as the carrier fails the source table's carrier 
 abbrev scopeTable : List (SourceEntry protocolSig) :=
   registry_sourceTable.filter (·.scopeB registry.theory)
 
-/-- Two entries of the raw table are outside the scope. -/
+/-- Every entry of the raw table is in the scope: the goals of `exp` and `verify` say that the
+application is irreducible, `KU(exp(?0, ?1))` with `irreducible (exp(?0, ?1))`, a condition as the
+checker writes it (`Constraint.normalShapedB`). -/
 example : registry.theory.scopeCarrierB = false ∧ registry_sourceTable.length = 14 ∧
-    scopeTable.length = 12 := by
+    scopeTable.length = 14 := by
   decide +kernel
 
 /-- The data `certify` runs with on WireGuard, with the entries of its source table in the scope
@@ -361,8 +377,8 @@ criteria keep, or each step case gives a trace that violates it or runs out of f
 fuel and the induction hypotheses marked, modulo the carrier's gaps (`certify_never_stuck_cases`).
 Each of its five step cases negates `Ex #k. KU(x) @ #k & #k < #i`, a universal guarded by `KU`,
 which the seed's part of the scope admits (`SeedScope.guarded`), as Tamarin admits any action as a
-guard.  The data is the table of the entries in the scope and the table of premise goals, not the
-whole raw table that `certify` proves `sources` with. -/
+guard.  The data is the table of the entries in the scope, every entry of the raw table that
+`certify` proves `sources` with, and the table of premise goals. -/
 example (gaps : CarrierGaps registry) (H : Ctx protocolSig → List (NNFFormula protocolSig))
     (fuel : Nat) :=
   certify_never_stuck_cases
@@ -408,13 +424,13 @@ example : (sourcesFormula.restricted []).bridgeableB = false ∧
 
 `certify` proves `loop_induction_resp`, `loop_induction_init` and `first_message_exec` after the
 line `source_table with [sources]` (`Sources.lean`), with the table refined by `sources` and the
-table of premise goals as its graph sources. Twelve of the refined table's fourteen entries are in
+table of premise goals as its graph sources. All fourteen of the refined table's entries are in
 the scope (`SourceEntry.scopeB`), each seeded with `sources`, which holds on the traces the criteria
 keep by the table's certificate (`SeedsCertified.ofChecked`). The statements below are about the
 data with those entries. -/
 
-/-- **The entries of the refined table that are in the scope** (`SourceEntry.scopeB`): every one
-but those of `exp` and `verify`, whose goals have a normal-form condition. -/
+/-- **The entries of the refined table that are in the scope** (`SourceEntry.scopeB`): every one,
+those of `exp` and `verify`, whose goals have a normal-form condition, among them. -/
 abbrev refinedScopeTable : List (SourceEntry protocolSig) :=
   registry_refinedTable.filter (·.scopeB registry.theory)
 

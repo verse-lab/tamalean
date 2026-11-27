@@ -1,6 +1,6 @@
 module
 
-import Tamalean.Core.Search.Invariant.NoNormalForm
+import Tamalean.Core.Search.Invariant.NormalConditions
 public import Tamalean.Core.Search.Invariant.Pieces
 
 /-!
@@ -57,9 +57,9 @@ def NodesOfRegistry (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Prop :=
 /-- A context without constraints but formulas, sort conditions and last positions
 (`Ctx.formulasSortsAndLastB`)
 has no node. -/
-theorem nodesOfRegistry_of_formulasSortsAndLastB {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
-    (h : ctx.formulasSortsAndLastB = true) : NodesOfRegistry registry ctx := fun _ _ hn => by
-  simpa [Constraint.isFormulaSortOrLast, Constraint.isFormulaOrSort, Constraint.isLast] using
+theorem nodesOfRegistry_of_withoutGraphB {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+    (h : ctx.withoutGraphB = true) : NodesOfRegistry registry ctx := fun _ _ hn => by
+  simpa [Constraint.withoutGraph] using
     List.all_eq_true.mp h _ hn
 
 /-- **The invariant**: a node is good where it is of a rule of the registry.  It constrains

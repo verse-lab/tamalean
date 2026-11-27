@@ -326,10 +326,10 @@ theorem ReplaceFits.map_toNormal {registry : GRuleRegistry Sig} {ctx X : Ctx Sig
         rw [hv θ (heqs θ hθ)]
         exact (hq' θ).symm
       · exact ⟨q, List.mem_append_right _ hq, fun θ hθ => hv θ (heqs θ hθ)⟩
-    normal := fun hv c hc => by
+    normal := fun c hc => by
       obtain ⟨d, hd, rfl⟩ := List.mem_map.mp hc
-      rw [Constraint.cat_toNormal]
-      exact h.normal hv d hd
+      rw [Constraint.normalShapedB_toNormal]
+      exact h.normal d hd
     realizes := fun hall => h.realizes fun d hd hl => by
       rcases List.mem_append.mp hd with hd | hd
       · exact (Constraint.holds_toNormal registry _ _ _ d).mp
@@ -401,7 +401,7 @@ theorem solveFor_replaced (registry : GRuleRegistry Sig) {next : Supply} {ctx : 
       · exact eq_of_isEquationOf hk (hback θ (hθ _ _ List.mem_cons_self))
     sortsKept := fun _ _ hk => by
       rcases isEquationOf_cases (hkeep _ hk) with h | h <;> simp [Constraint.eqTerm] at h
-    normal := fun _ c hc hn => by rw [List.mem_singleton.mp hc] at hn; cases hn
+    normal := fun c hc => by rw [List.mem_singleton.mp hc]; rfl
     realizes := fun hall d _ hk => by
       have hlr := hback _ (eqs_of_holds hall _ _ List.mem_cons_self)
       rcases isEquationOf_cases (hkeep d hk) with rfl | rfl
@@ -507,7 +507,14 @@ theorem defVariants_replaced (registry : GRuleRegistry Sig) (hT : TableLaws regi
       · exact eq_of_isEquationOf hk' (hback θ hθ)
     sortsKept := fun _ _ hk' => by
       rcases isEquationOf_cases (hkeep _ hk') with h | h <;> simp [Constraint.eqTerm] at h
-    normal := fun hv0 => by simp [variantsOf, hv0] at hV
+    normal := fun d hd => by
+      simp only [defVariantAdded, List.mem_append, List.mem_singleton] at hd
+      rcases hd with ((hd | hd) | hd) | rfl
+      · obtain ⟨_, -, rfl⟩ := List.mem_map.mp hd; rfl
+      · obtain ⟨_, -, rfl⟩ := List.mem_map.mp hd; rfl
+      · obtain ⟨p, hp, rfl⟩ := List.mem_map.mp hd
+        exact variantCondition_normalShapedB hT.normalApplied hV hvV hp _ _ _
+      · rfl
     realizes := fun hall d _ hk' => by
       have htx := hback _ (eqs_of_holds hall)
       rcases isEquationOf_cases (hkeep d hk') with rfl | rfl
@@ -598,7 +605,14 @@ theorem sortVariants_replaced (registry : GRuleRegistry Sig) (hT : TableLaws reg
         (fun c hc => List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ hc)))
         hθ
       exact (hvar.symm.trans hres).symm
-    normal := fun hv0 => by simp [variantsOf, hv0] at hV
+    normal := fun d hd => by
+      simp only [sortVariantAdded, List.mem_append, List.mem_singleton] at hd
+      rcases hd with ((hd | hd) | hd) | rfl
+      · obtain ⟨_, -, rfl⟩ := List.mem_map.mp hd; rfl
+      · obtain ⟨_, -, rfl⟩ := List.mem_map.mp hd; rfl
+      · obtain ⟨p, hp, rfl⟩ := List.mem_map.mp hd
+        exact variantCondition_normalShapedB hT.normalApplied hV hvV hp _ _ _
+      · cases cond <;> rfl
     realizes := fun {dt tv iv π} hall d _ hk' => by
       rw [hkeep d hk']
       have heqs := eqs_of_holds hall
@@ -672,9 +686,9 @@ theorem nameTerm_replaced (registry : GRuleRegistry Sig) {next : Supply} {ctx : 
       simp only [Constraint.termCondition.injEq] at hd
       subst hd
       exact ⟨_, List.mem_append_left _ List.mem_cons_self, fun θ hθ => hθ _ _ hnew⟩
-    normal := fun _ d hd hn => by
+    normal := fun d hd => by
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hd
-      rcases hd with rfl | rfl <;> cases hn
+      rcases hd with rfl | rfl <;> rfl
     realizes := fun hall d _ hk => by
       rw [hkeep d hk]
       have hk' := (eqTerm_holds_iff registry _ _ _ _ _).mp (hall _ hnew rfl)

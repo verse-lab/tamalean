@@ -83,8 +83,8 @@ takes it (`Induction.casesReady`), each of its five step cases passes the checks
 (`Ctx.seedScopeB`), and the witness evaluator decides its negation.  The negated consequent of each
 step case has universals guarded by `KU`, `∀ #k. ¬ KU(x1) @ #k ∨ ¬ #k < #i`, which the scope admits,
 as Tamarin admits any action as a guard.  The model enters the scope modulo its carrier's gaps,
-with the entries of its raw table that are in the scope (`Completeness.lean`); the tables `certify`
-proves `sources` with are outside (`LIMITATIONS.md` §6.1). -/
+with the tables `certify` proves `sources` with: the entries of its raw table, every one of which
+is in the scope, and its table of premise goals, as premise sources (`Completeness.lean`). -/
 example : Refutation.Induction.casesReady [] sourcesFormula = true ∧
     (∀ ctx ∈ Refutation.Induction.stepCases [] sourcesFormula,
       (Refutation.Induction.certifyCase ctx ([] : List (ReusableLemma registry))).seedScopeB
@@ -102,16 +102,16 @@ criteria keep, in place of the frontend's raw table. -/
 source_table with [sources]
 
 /-- **Which entries of the refined table pass the test of the completeness statements' scope**,
-by the kernel's verdict (`SourceEntry.scopeB`): twelve of the fourteen, every one but those of
-`exp` and `verify`, whose goals have a normal-form condition, as their raw entries do, which the
-scope does not admit yet.  In every entry the seed, `sources`, passes: it is no atom
-(`SourceEntry.seedsNoAtomB`), and the entry's start, the seed in front of the goal, is as a seed
-of the scope is.  No entry has a leaf closed in Lean's context.  The seed holds on the traces the
+by the kernel's verdict (`SourceEntry.scopeB`): all fourteen, those of `exp` and `verify` among
+them, whose goals have a normal-form condition as the checker writes it
+(`Constraint.normalShapedB`), as their raw entries do.  In every entry the seed, `sources`,
+passes: it is no atom (`SourceEntry.seedsNoAtomB`), and the entry's start, the seed in front of
+the goal, is as a seed of the scope is.  No entry has a leaf closed in Lean's context.  The seed holds on the traces the
 criteria keep by `sources` itself, which the table's certificate cites
 (`Refutation.Search.SeedsCertified.ofChecked` on `registry_refinedTable.checked`).  The model is
 in the scope modulo its carrier's gaps (`Completeness.lean`). -/
 example : registry_refinedTable.map (·.scopeB registry.theory) =
-      [false, true, true, true, true, true, true, true, true, false, true, true, true, true] ∧
+      [true, true, true, true, true, true, true, true, true, true, true, true, true, true] ∧
     registry_refinedTable.all (·.seedsNoAtomB) = true ∧
     registry_refinedTable.all (·.closed.isEmpty) = true := by
   decide +kernel

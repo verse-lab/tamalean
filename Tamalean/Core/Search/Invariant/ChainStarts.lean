@@ -42,17 +42,18 @@ theorem _root_.Tamalean.Core.Refutation.Checker.Constraint.rename_eq_chain
   exact ⟨_, _, rfl, rfl, rfl⟩
 
 /-- **A node of a case's leaf, or of its goal, is a node of the case**, renamed: the source's goal
-has no constraint but formulas and sort conditions, so it has no node, and the case leaves out no
+has no constraint but formulas, sort conditions and normal-form conditions, so it has no node, and
+the case leaves out no
 node. -/
 theorem node_mem_import (registry : GRuleRegistry Sig) [RegistryEvidence registry]
-    {g : GraphSource Sig} (hgoal : g.goal.formulasAndSortsB = true) (next : Supply)
+    {g : GraphSource Sig} (hgoal : g.goal.formulasSortsAndNormalB = true) (next : Supply)
     (u : EntryUse Sig) {leaf : Ctx Sig} {s : TimeMetaId} {n : Node Sig}
     (hn : Constraint.node s n ∈ leaf ++ g.goal) :
     g.renameAt next u (.node s n) ∈ (Piece.imported g next u leaf).denote registry := by
   have hn' : Constraint.node s n ∈ leaf := by
     rcases List.mem_append.mp hn with hn | hn
     · exact hn
-    · simpa [Constraint.isFormulaOrSort] using List.all_eq_true.mp hgoal _ hn
+    · simpa [Constraint.isFormulaSortOrNormal] using List.all_eq_true.mp hgoal _ hn
   refine List.mem_filter.mpr ⟨List.mem_map_of_mem hn', ?_⟩
   have hno : (g.goal.map (g.renameAt next u)).contains (g.renameAt next u (.node s n)) = false := by
     rw [Bool.eq_false_iff]
@@ -60,8 +61,9 @@ theorem node_mem_import (registry : GRuleRegistry Sig) [RegistryEvidence registr
     obtain ⟨d, hd, hde⟩ := List.mem_map.mp (List.contains_iff_mem.mp hc)
     have hf := List.all_eq_true.mp hgoal d hd
     cases d with
-    | formula φ | termCondition _ => simp [GraphSource.renameAt, Constraint.rename] at hde
-    | _ => simp [Constraint.isFormulaOrSort] at hf
+    | formula φ | termCondition _ | irreducible _ | irreducibleAC _ =>
+      simp [GraphSource.renameAt, Constraint.rename] at hde
+    | _ => simp [Constraint.isFormulaSortOrNormal] at hf
   rw [hno]
   rfl
 
@@ -75,12 +77,12 @@ def ChainStartRule (lr : GLawfulProtocolRule Sig) : Prop :=
 def ChainStarts (ctx : Ctx Sig) : Prop :=
   ∀ s k t l, Constraint.chain s k t l ∈ ctx → ∃ n, Constraint.node s n ∈ ctx ∧ ChainStartRule n.rule
 
-/-- A context without constraints but formulas and sort conditions keeps the invariant. -/
-theorem chainStarts_of_formulasSortsAndLastB {ctx : Ctx Sig}
-    (h : ctx.formulasSortsAndLastB = true) :
+/-- A context without nodes, edges and chains keeps the invariant. -/
+theorem chainStarts_of_withoutGraphB {ctx : Ctx Sig}
+    (h : ctx.withoutGraphB = true) :
     ChainStarts ctx := fun s k t l hc => by
   have := List.all_eq_true.mp h _ hc
-  simp [Constraint.isFormulaSortOrLast, Constraint.isFormulaOrSort, Constraint.isLast] at this
+  simp [Constraint.withoutGraph] at this
 
 /-- **The invariant**: a chain is good where a node of a rule a chain starts at is at its start.
 It constrains chains. -/
