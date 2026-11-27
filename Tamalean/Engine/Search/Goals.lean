@@ -54,8 +54,10 @@ every goal of its kind, in the order the check finds them:
 condition, so the reader lists them with the goals, and the check keeps its order:
 * a negated action that the step of its slot's class logs, or that the class observes
   (`negatedLogged`); the closer `openContra` closes it;
-* a universal guarded by `KU` or `Fresh` (`unrecordedGuard`), which no leaf that the search
-  reaches has;
+* a universal guarded by the built-in `Fresh` (`unrecordedGuard`), which no leaf that the search
+  reaches has: the `fr` steps the construction adds in front of the leaf's steps log `Fresh`
+  actions the leaf does not observe.  A universal guarded by `KU` is read like any other guarded
+  universal: the trace read off a solved leaf logs a `KU` only where the leaf observes it;
 * a `KD` of a message variable (`kdOfVariable`), for which the search's last tier proposes only
   the moves that record where the variable comes from (`Search.provenanceMoves`); where those are
   done, no move answers it.  At the start of a chain it is Tamarin's chain from a message
@@ -344,7 +346,7 @@ inductive Goal (Sig : GProtocolSignature) where
   | unopened (φ : NNFFormula Sig)
   /-- A guarded universal has a new instance: the saturation move `r` is pending. -/
   | uninstantiated (r : Reduction Sig)
-  /-- The universal `φ` is guarded by `KU` or by the built-in `Fresh`. -/
+  /-- The universal `φ` is guarded by the built-in `Fresh`. -/
   | unrecordedGuard (φ : NNFFormula Sig)
   /-- The eager split `r` is pending. -/
   | unsplit (r : Reduction Sig)
@@ -503,8 +505,8 @@ def attackerGoals (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (v : Vie
 
 /-- **The formulas left to open, and the next instance**: the conjunctions, disjunctions and
 existentials of the context that it has not opened (`openedIn`), and `⊥`; the universals guarded
-by `KU` or `Fresh`; then the next instance of a guarded universal, which `saturationMove?` finds
-as from an empty path (`{}`), without `reuseChainBound`.  The seeded lemmas `lemmas` are exempt:
+by the built-in `Fresh`; then the next instance of a guarded universal, which `saturationMove?`
+finds as from an empty path (`{}`), without `reuseChainBound`.  The seeded lemmas `lemmas` are exempt:
 they hold on every valid trace, so the check neither opens them nor instantiates them.  They are
 still formulas of the leaf: an instance whose result is a seeded lemma, or one of whose
 disjuncts a seeded lemma makes true, adds nothing, as the search reads it (`exempt`).  `next` is
@@ -525,7 +527,7 @@ def formulaGoals (registry : GRuleRegistry Sig) (lemmas : List (NNFFormula Sig))
         match guardedOf φ with
         | some g =>
             if g.guards.any fun (G, _) => match G with
-              | .KU _ | .Fresh _ => true
+              | .Fresh _ => true
               | _ => false
             then some (.unrecordedGuard φ) else none
         | none => none

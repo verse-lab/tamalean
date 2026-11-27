@@ -670,9 +670,9 @@ def failureText (pr raw : Printer Sig) (ctx : Ctx Sig) (f : SolvedForm.Failure S
     | .goal (.formula (.unopened φ)) => s!"{pr.formula φ} is not opened"
     | .goal (.formula (.uninstantiated r)) => s!"a guarded universal has an instance the leaf \
         lacks ({(stepText pr ctx r).2})"
-    | .goal (.formula (.unrecordedGuard φ)) => s!"{pr.formula φ} is guarded by `KU` or the \
-        built-in `Fresh`: the steps the trace's construction adds log such actions, and the \
-        leaf does not record them"
+    | .goal (.formula (.unrecordedGuard φ)) => s!"{pr.formula φ} is guarded by the built-in \
+        `Fresh`: the steps the trace's construction adds log such actions, and the leaf does not \
+        record them"
     | .normalForm (.unsplit r) => s!"a `KU` of an application of a transparent constructor, or \
         of a union, is not split ({(stepText pr ctx r).2})"
     | .normalForm (.unmerged r) => s!"one message is derived at two slots \
@@ -705,8 +705,8 @@ without the attacker's rules the checker builds nodes of, or whose attacker is n
 intruder (no `pub` or `gen_fresh`, a rule that concludes a `KU` it does not log or logs one it does
 not conclude, a rule other than `fr` that concludes `Fr`); criteria other than the four built-in
 ones (pairing, fresh names, the merges, deconstruction before construction); a leaf that applies
-a destructor (a lemma's `fst(x)`, say), has a universal guarded by `KU` or without a guard, or an
-existential without a guard the witness evaluator reads; a public
+a destructor (a lemma's `fst(x)`, say), has a universal guarded by the built-in `Fresh` or
+without a guard, or an existential without a guard the witness evaluator reads; a public
 name of the leaf or of the rules with a prime, which no quoted name of Tamarin has and every name
 the construction gives an open public variable has; a rule that logs a `KU` or a `K` together
 with another action.  Each is
@@ -741,7 +741,7 @@ def scopeNotes (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx 
     else ["the criteria are not the four built-in ones"]
   let terms := if ctx.constructorOnlyB then [] else ["a pattern of the leaf applies a destructor"]
   let guards := if ctx.guardedUniversalsB then []
-    else ["the leaf has a universal guarded by `KU` (or the built-in `Fresh`), or without a guard"]
+    else ["the leaf has a universal guarded by the built-in `Fresh`, or without a guard"]
   let exGuards := if ctx.guardedExistentialsB T then []
     else ["the leaf has an existential without a guard the witness evaluator reads"]
   let primes := if ctx.unprimedNamesB && registry.unprimedNamesB then []

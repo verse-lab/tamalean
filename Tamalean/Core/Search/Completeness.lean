@@ -145,7 +145,7 @@ symbol (`TablesComplete`), no public name
 of a rule with a prime, which no quoted name of Tamarin has and every name the construction gives
 an open public variable has (`ModelScope`).  The seed, the context the search
 starts from: it has no constraint but formulas, so it records every step as a node, applies no
-destructor, its universals are guarded by actions other than `KU` and `Fresh`, its existentials
+destructor, its universals are guarded by actions other than the built-in `Fresh`, its existentials
 and universals are guarded as the witness evaluator reads them, every binder of its formulas
 occurs in its body, and no public name of it has a prime (`SeedScope`):
 with the universals, Tamarin's guardedness, read on the seed.  The model and the seed are the scope
@@ -262,7 +262,7 @@ equation whose sides the check finds `equated`, and a negated action that its sl
 or observes, are closed by `openContra`.  In `EdgeMoves.lean`,
 that two edges that edge uniqueness makes one, and the leaf does not, have a move, the eager
 `edgeUnique`.
-That no open leaf has a universal guarded by `KU` or `Fresh`, and that an instance the search's
+That no open leaf has a universal guarded by the built-in `Fresh`, and that an instance the search's
 saturation finds, the opening of a formula the leaf has not opened where it progresses, and
 the closing of a `⊥`, are moves the search takes (`FormulaMoves.lean`); and so is the opening of
 every other existential the leaf has not opened (`OpeningMoves.lean`): the search reads a
@@ -1112,8 +1112,13 @@ structure SeedScope (registry : GRuleRegistry Sig) (ctx₀ : Ctx Sig) : Prop whe
   /-- It applies no destructor (`Ctx.constructorOnlyB`): a lemma such as
   `All x a b #i. A(fst(x)) @ #i & B(a) @ #i & x = <a, b> ==> not (a = a)` is outside. -/
   noDestructor : ctx₀.constructorOnlyB = true
-  /-- Its universals are guarded by actions other than `KU` and `Fresh`
-  (`Ctx.guardedUniversalsB`): a lemma that mentions `KU` is outside. -/
+  /-- Its universals are guarded by actions other than the built-in `Fresh`
+  (`Ctx.guardedUniversalsB`), which the `fr` steps in front of a trace read off a solved leaf log
+  where the leaf does not observe them: a seed with `∀ #j. ¬ Fresh(x) @ #j` is outside.  A
+  universal guarded by `KU` is in, as Tamarin takes any action as a guard (`formulaToGuarded`,
+  `Theory/Constraint/System/Guarded.hs`): the trace read off a solved leaf logs a `KU` only where
+  the leaf observes it (`SolvedForm.SolvedBuilt.observed_of_logged`).  So is the negation
+  `∀ #j. ¬ KU(x) @ #j` of `All x #i. KU(<'1', x>) @ #i ==> Ex #j. KU(x) @ #j`. -/
   guarded : ctx₀.guardedUniversalsB = true
   /-- Its existentials are guarded as the witness evaluator decides them
   (`Ctx.guardedExistentialsB`): by an action in which the variable occurs, an equation whose
@@ -2155,9 +2160,10 @@ theorem BuiltFromSolved.holdsB_chain {registry : GRuleRegistry Sig}
 /-- **The saturation reads a match of a guarded universal of a solved leaf at every value of its
 binders at which its guards hold on the built trace** (`MatchRead`): the leaf observes each action
 guard's action at a slot of its binder's time point (`SolvedForm.SolvedBuilt.guardsObservedAt`:
-the guards are no `KU` and no `Fresh`, the invariant's `GuardedUniversals`, and a step of the
-built trace that logs another action is a node's, whose actions the leaf observes at its slot, the
-invariant's `ActionsUnified`, every rule that logs a `KU` logging nothing else), so the matcher
+the guards are no built-in `Fresh`, the invariant's `GuardedUniversals`, and a step of the built
+trace that logs another action is a node's, whose actions the leaf observes at its slot, the
+invariant's `ActionsUnified`, or the step of a class without a node, which logs the one `KU` the
+leaf observes there, every rule that logs a `KU` logging nothing else), so the matcher
 finds the match there and the checker reads the instance there
 (`SolvedForm.matchRead_of_guardsObserved`), where the leaf applies no destructor (`Invariant`),
 the construction's names are faithful, and the realization gives each variable of the leaf the
@@ -5935,9 +5941,9 @@ condition on them a Boolean the kernel evaluates:
 Tamarin's guardedness implies none of the other conditions: a lemma's closedness is another of
 Tamarin's checks; the witness evaluator reads a variable of an action at an argument-wise position
 only, as in `All x #i. A(h(x))@#i ==> B(x)@#i`, which is guarded; and the seed's part of the scope
-excludes a guard `KU`, which Tamarin admits.  That every binder of the seed's formulas occurs in its
-body (`Ctx.bindersOccurB`) follows from guardedness, through the seed's construction, which is not
-proved: the condition stays. -/
+excludes a guard of the built-in `Fresh`, which Tamarin does not have.  That every binder of the
+seed's formulas occurs in its body (`Ctx.bindersOccurB`) follows from guardedness, through the
+seed's construction, which is not proved: the condition stays. -/
 structure LemmaScope (registry : GRuleRegistry Sig)
     (D : CriteriaData Sig) (φ : TraceFormula Sig) (lemmas : List (ReusableLemma registry))
     (heads : List (TransparentHead registry))

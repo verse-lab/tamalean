@@ -1538,6 +1538,50 @@ example (h : Tamalean.Core.Refutation.Heuristic _) (fuel : Nat) :=
   certify_proves_lemma registry_mergeFacts nonceSecrecyScope (by decide +kernel) (by simp)
     (heuristic := h) fuel "" true "attack" []
 
+/-- A lemma about `KU` (`Test/Redundancy/Pairing.lean`, `ku_pair_component`): the attacker who
+knows `<'1', x>` knows `x`, over the traces the criteria keep, Tamarin's reading of it. -/
+private def kuPairComponent : TraceFormula protocolSig :=
+  tamarinFormula All x #i. KU(⟨"1", x⟩) @ #i ==> Ex #j. KU(x) @ #j
+
+/-- **A lemma about `KU` is a lemma of the scope**: its negation's universal `∀ #j. ¬ KU(x) @ #j`
+is guarded by `KU`, which the scope admits, as Tamarin admits any action as a guard
+(`formulaToGuarded`): the trace read off a solved leaf logs a `KU` only where the leaf observes it
+(`SolvedForm.SolvedBuilt.observed_of_logged`). -/
+private theorem kuPairScope : LemmaScope registry D kuPairComponent [] [registryPairingHead]
+    registryDeductionOrder (.ofConstruction registryFreshConstruction) where
+  model := modelScope
+  criteria := criteriaScope
+  closed := by decide +kernel
+  seed := by decide +kernel
+  negationDecided := by decide +kernel
+  guarded := by decide +kernel
+  sourcesCertified := ⟨registry_sourceTable, tableScope, .ofTable rfl⟩
+
+/-- **`certify` proves the lemma about `KU`, reports an attack on it, or runs out of fuel**,
+whatever the fuel (`certify_proves`), over the traces the criteria keep. -/
+example (fuel : Nat) := certify_proves kuPairScope (by simp) HasRedundancyCriteria.criteria
+  (G := Tamalean.Core.Refutation.Checker.SourceEntry.graphSources registry_sourceTable)
+  (evidence_eq ▸ Tamalean.Core.Refutation.Checker.SourceEntry.graphSourcesExtendOn registry _
+    registry_sourceTable.checked) rfl fuel "" true "attack" []
+
+/-- A lemma in the shape of a sources lemma: a nonce a step keeps as a secret is an initiator's,
+or the attacker knew it before. -/
+private def nonceSources : TraceFormula protocolSig :=
+  tamarinFormula All A B n #i. Secret(A, B, n) @ #i
+    ==> (Ex X Y #j. Running("R", "I", ⟨⟨X, Y⟩, n⟩) @ #j) | (Ex #k. KU(n) @ #k & #k < #i)
+
+/-- **It is a lemma of the scope**: its negation's universal `∀ #k. ¬ KU(n) @ #k ∨ ¬ #k < #i` is
+guarded by `KU`. -/
+private theorem nonceSourcesScope : LemmaScope registry D nonceSources [] [registryPairingHead]
+    registryDeductionOrder (.ofConstruction registryFreshConstruction) where
+  model := modelScope
+  criteria := criteriaScope
+  closed := by decide +kernel
+  seed := by decide +kernel
+  negationDecided := by decide +kernel
+  guarded := by decide +kernel
+  sourcesCertified := ⟨registry_sourceTable, tableScope, .ofTable rfl⟩
+
 end MinimalPSK
 
 /-! ## The seed's part of the scope, decided on a lemma's seed -/
@@ -1547,7 +1591,7 @@ open Lean Meta Elab Tactic Tamalean.Core.Refutation.Interactive
 /-- `seed_in_scope` reports, as an error, the checks the scope asks of the context of the
 current refutation goal (`Ctx.seedScopeB`, `SeedScope`): it has no constraint but formulas
 (`Ctx.formulasOnlyB`), applies no destructor (`Ctx.constructorOnlyB`),
-its universals are guarded by actions other than `KU` and `Fresh` (`Ctx.guardedUniversalsB`),
+its universals are guarded by actions other than the built-in `Fresh` (`Ctx.guardedUniversalsB`),
 its existentials are guarded as the witness evaluator decides them, with the registry's theory
 (`Ctx.guardedExistentialsB`), and so are its universals (`Ctx.decidedUniversalsB`); every binder
 of its formulas occurs in its body (`Ctx.bindersOccurB`); none of its public names has a prime
@@ -1631,10 +1675,12 @@ example : FstLemma.registry.unprimedNamesB = true := by decide +kernel
 /-- The model's rules that log a `KU` or a `K`, the attacker's, log nothing else. -/
 example : FstLemma.registry.attackerActionsAloneB = true := by decide +kernel
 
-/-! **A lemma whose negation has a universal guarded by `KU` is outside the scope**: the check
-does not decide such a universal. -/
+/-! **A lemma whose negation has a universal guarded by `KU` is in the scope**: the check reads
+such a universal as any other guarded universal, as Tamarin reads a guard against every action of
+a system, `KU` among them (`impliedFormulas`): the trace read off a solved leaf logs a `KU` only
+where the leaf observes it. -/
 
-/-- error: formulas: true, noDestructor: true, guarded: false, existentials: true, universals: true, binders: true, names: true, wellFormed: true -/
+/-- error: formulas: true, noDestructor: true, guarded: true, existentials: true, universals: true, binders: true, names: true, wellFormed: true -/
 #guard_msgs in
 example : ModuloTheory.HoldsNonRedundant FstLemma.registry
     (tamarinFormula All a #i. A(a) @ #i ==> Ex #j. KU(a) @ #j) := by

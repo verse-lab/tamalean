@@ -184,8 +184,9 @@ structure Invariant (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Prop where
   an action, and a case of a graph source (`followed_keeps`); the substitution keeps a node's rule,
   its edges and its chains. -/
   followed : Followed ctx
-  /-- **Universals decided**: every universal is guarded by actions other than `KU` and `Fresh`,
-  or states that no step lies between two slots, as the check decides it (`universalDecided`).
+  /-- **Universals decided**: every universal is guarded by actions other than the built-in
+  `Fresh`, or states that no step lies between two slots, as the check decides it
+  (`universalDecided`).
   Formulas; an invariant of formulas (`guardedInv`): a part, an opened existential, the residual
   of an instance and a case of a graph source (`guarded_keeps`), and a substitution, which
   captures nowhere (`guarded_rewrites`).  Rests on the seed's universals (`SeedScope.guarded`). -/
