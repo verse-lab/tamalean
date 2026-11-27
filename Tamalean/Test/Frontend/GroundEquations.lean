@@ -99,6 +99,10 @@ example : Tamalean.Core.Refutation.Search.SearchFacts registry := registry_searc
 example : Tamalean.Core.Refutation.Search.SearchFacts baseRegistry := baseRegistry_searchFacts
 example : Normalization.Generic registry.theory.normTerm := registry_generic
 example : Normalization.Generic baseRegistry.theory.normTerm := baseRegistry_generic
+/-- Over free constructors, the carrier has what the progress cases at `verify` and `true` read,
+with no heads of the base, emitted by the frontend (`emitGroundHeads`). -/
+example : Tamalean.Core.Refutation.Search.GroundHeads registry.theory groundRules fun _ => false :=
+  registry_groundHeads
 end GrPair
 
 /-! ## No builtin, with a destructor, and the `true()` spelling -/
@@ -149,6 +153,10 @@ example : Tamalean.Core.Refutation.Search.SearchFacts registry := registry_searc
 example : Tamalean.Core.Refutation.Search.SearchFacts baseRegistry := baseRegistry_searchFacts
 example : Normalization.Generic registry.theory.normTerm := registry_generic
 example : Normalization.Generic baseRegistry.theory.normTerm := baseRegistry_generic
+/-- Over free constructors, the carrier has what the progress cases at `verify` and `true` read,
+with no heads of the base, emitted by the frontend (`emitGroundHeads`). -/
+example : Tamalean.Core.Refutation.Search.GroundHeads registry.theory groundRules fun _ => false :=
+  registry_groundHeads
 end GrDestr
 
 /-! ## `diffie-hellman`, with a destructor -/
@@ -198,6 +206,12 @@ example : Tamalean.Core.Refutation.Search.SearchFacts registry := registry_searc
 example : Tamalean.Core.Refutation.Search.SearchFacts baseRegistry := baseRegistry_searchFacts
 example : Normalization.Generic registry.theory.normTerm := registry_generic
 example : Normalization.Generic baseRegistry.theory.normTerm := baseRegistry_generic
+/-- The carrier has what the progress cases at `verify` and `true` read, with the builtin's
+symbols as the base's heads, emitted by the frontend (`emitGroundHeads`): the rule names `m` only
+inside `sign(m, k)`. -/
+example : Tamalean.Core.Refutation.Search.GroundHeads registry.theory groundRules
+    fun f => !(Tamalean.Theories.DHGroup.rtheory theorySymbols).isOpaque f :=
+  registry_groundHeads
 end GrDH
 
 /-! ## Rejection -/

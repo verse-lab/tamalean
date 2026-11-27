@@ -210,6 +210,7 @@ public import Tamalean.Core.Proof.Constraints.AtomPartitionSound
 public import Tamalean.Core.Proof.Leaves.ACOp
 public import Tamalean.Core.Proof.Leaves.Theory
 public import Tamalean.Core.Theory.VariantsSound
+public import Tamalean.Core.Theory.Weight
 public import Tamalean.Core.Proof.Leaves.Attr
 
 /-! ## Mathlib's unused-tactic linter

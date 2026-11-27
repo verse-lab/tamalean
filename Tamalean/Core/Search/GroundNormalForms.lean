@@ -13,9 +13,10 @@ import Tamalean.Engine.Proof.Matching.MatchSound
 The solved check fails a leaf with a normal-form condition `irreducible p` whose instance is no
 normal form at the values it gives the variables: each the value its definition resolves to,
 normalized, with a fresh name of its own for each variable the definitions leave open
-(`normalValues`, `reducible_of_firstFailure`).  Over a carrier with ground equations
-(`GroundHeads`), such a condition is closed, or its pattern has a rule head inside an argument
-after the definitions (`groundNormal_of_failure`, `GroundNormalResidual`):
+(`normalValues`, `reducible_of_firstFailure`).  Over a carrier with ground equations over a base
+without heads of its own (`GroundHeads … fun _ => false`, as over free constructors), such a
+condition is closed, or its pattern has a rule head inside an argument after the definitions
+(`groundNormal_of_failure`, `GroundNormalResidual`):
 
 * **where the arguments mention no rule head**, the values of the condition's instance are the
   encodings of the resolved arguments, metavariables as fresh names, and those are normal forms
@@ -27,6 +28,9 @@ after the definitions (`groundNormal_of_failure`, `GroundNormalResidual`):
   is one of its instances);
 * and that match is the closer's test (`rewritingVariant`, in `irreducibleClash`): the rule's
   case of the head's table rewrites the application.
+
+Over a base with heads of its own, such as Diffie–Hellman's, the encoding of a resolved pattern
+need not be a normal form, and this file says nothing.
 
 What is left: a condition whose resolved arguments have a rule head inside, such as
 `irreducible verify(?s, ?m, ?k)` with `?s` defined as `verify(…)`, where the check normalizes the
@@ -225,7 +229,7 @@ theorem patAvoids_subst {heads : Sig.FunSym → Bool} {σ : TermMetaId → Sig.G
 carrier with ground equations: the carrier normalizes argument-wise at its other symbols but the
 right-hand sides' constants, which are their own normal forms, and fixes names. -/
 theorem normTerm_encode_of_avoids {T : GTheory Sig} {G : GroundRules Sig.toGTermSignature}
-    (hG : GroundHeads T G) (off : Nat) :
+    (hG : GroundHeads T G fun _ => false) (off : Nat) :
     ∀ q : Sig.GTermPattern, q.constructorOnly = true → q.wellFormed = true →
       patAvoids G.hasRule q = true → T.normTerm (q.encodeMetas off) = q.encodeMetas off := by
   intro q
@@ -247,7 +251,7 @@ theorem normTerm_encode_of_avoids {T : GTheory Sig} {G : GroundRules Sig.toGTerm
           subst this
           simpa using hn
       | false =>
-          rw [GTermPattern.encodeMetas_func, T.argwise_sound f (hG.argwise f hco.1 hav.1 hrh),
+          rw [GTermPattern.encodeMetas_func, T.argwise_sound f (hG.argwise f hco.1 hav.1 hrh rfl),
             List.map_map]
           congr 1
           exact List.map_congr_left fun a ha => ih a ha (hco.2 a ha) (hwf.2 a ha) (hav.2 a ha)
@@ -298,7 +302,8 @@ where no metavariable of the pattern resolves to a term with a rule head, in a c
 destructors: each value is the encoding of a resolution, a normal form already
 (`normTerm_encode_of_avoids`), at an offset above every fresh name of the resolved pattern. -/
 theorem eval_normalValues {registry : GRuleRegistry Sig} {G : GroundRules Sig.toGTermSignature}
-    (hG : GroundHeads registry.theory G) {ctx : Ctx Sig} (hsh : Passes ShapeTest.scope ctx)
+    (hG : GroundHeads registry.theory G fun _ => false)
+    {ctx : Ctx Sig} (hsh : Passes ShapeTest.scope ctx)
     {p : Sig.GTermPattern}
     (hav : ∀ m ∈ p.metas, patAvoids G.hasRule (resolvedIn registry ctx (.metaVar m)) = true) :
     ∃ off, (resolvedIn registry ctx p).freshCeil ≤ off ∧
@@ -327,7 +332,8 @@ theorem eval_normalValues {registry : GRuleRegistry Sig} {G : GroundRules Sig.to
 /-- **A rule's match on the arguments of an application of its head is a variant that rewrites
 it** (`rewritingVariant`): the rule's case of the head's table, which marks nothing irreducible. -/
 theorem rewritingVariant_of_match {T : GTheory Sig} {G : GroundRules Sig.toGTermSignature}
-    (hG : GroundHeads T G) {r₀ : GRewriteRule Sig.toGTermSignature} (hr₀ : r₀ ∈ G.rules)
+    (hG : GroundHeads T G fun _ => false)
+    {r₀ : GRewriteRule Sig.toGTermSignature} (hr₀ : r₀ ∈ G.rules)
     {irrs args : List Sig.GTermPattern} (hlen : args.length = r₀.args.length)
     (hm : (matchTermPatList r₀.args args []).isSome = true) :
     rewritingVariant T irrs r₀.head args = true := by
@@ -391,7 +397,8 @@ resolved arguments (`matchTermPatList_of_encode`), which the closer reads
 (`rewritingVariant_of_match`, `leafCloses_of_rewritingVariant`). -/
 theorem groundNormal_of_failure {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {G : GroundRules Sig.toGTermSignature}
-    (hG : GroundHeads registry.theory G) {ctx : Ctx Sig} (hsh : Passes ShapeTest.scope ctx)
+    (hG : GroundHeads registry.theory G fun _ => false)
+    {ctx : Ctx Sig} (hsh : Passes ShapeTest.scope ctx)
     (hopen : leafCloses registry ctx = false) {cert : Certificate Sig} {next : Supply}
     {p : Sig.GTermPattern}
     (hff : firstFailure registry D lemmas ctx cert next = some (.equations (.reducible p))) :
@@ -470,7 +477,7 @@ theorem groundNormal_of_failure {registry : GRuleRegistry Sig} {D : CriteriaData
               subst this
               exact hred (by simpa using hn)
           | false =>
-              rw [registry.theory.argwise_sound f (hG.argwise f hco'.1 hgr hrh), List.map_map]
+              rw [registry.theory.argwise_sound f (hG.argwise f hco'.1 hgr hrh rfl), List.map_map]
                 at hred
               exact hred (by rw [hnorm])
 

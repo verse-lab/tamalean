@@ -36,7 +36,8 @@ sides the definitions leave alone (which the search's substitution of definition
 `resolved_of_eager`, in `Completeness.lean`) (`not_equation_of_noMove`).  Over any carrier, an
 equation that fails there is at a head the carrier does not normalize argument-wise, or equates a
 metavariable with a term that has it below such a head (`equation_of_noMove`), which the moves at
-the heads of ground equations answer (`groundEquation_of_noMove`, in `GroundProgress.lean`).
+the heads of ground equations answer where no side is at a head of the base they are over
+(`groundEquation_of_noMove`, in `GroundProgress.lean`).
 
 * **Comparing open terms does not depend on the offset of the encoding** above the fresh names
   of the two sides (`openEq_iff_offset`): under the open-comparison law, renaming the encoding's
@@ -889,7 +890,8 @@ of one head with two arities or of two names (`shape_of_undecomposed`): two diff
 the leaf by `atomDistinctClash` (`leafCloses_of_names`), and two applications of one head have one
 arity in a well-formed context, each at the head's arity.  Over a carrier argument-wise at every
 constructor neither kind occurs (`not_equation_of_noMove`); over one with ground equations, the
-moves and closers at the ground heads answer them (`groundEquation_of_noMove`).  A case adds its
+moves and closers at the ground heads answer them where no side is at a head of the base
+(`groundEquation_of_noMove`).  A case adds its
 equations in normal form: the leaf has each with its sides as the engine reads terms, which fails
 where the equation does (`equated_of_toNormal_eqTerm`), and which the carrier's normalization
 makes no larger after the definitions (`hsize`), so the induction goes on with it. -/

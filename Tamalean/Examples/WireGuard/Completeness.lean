@@ -13,7 +13,8 @@ The completeness statements take what they read of the carrier as its certificat
 the gaps (`CarrierGaps`), each the conclusion that a step of the proofs draws from a fact of the
 carrier that holds on a structural carrier and is false over Diffie–Hellman.  This file states the
 certificate of WireGuard's carrier modulo the gaps (`carrierCertificate`), shows the kernel's
-counterexample to each fact the proofs of the gaps read today, and applies the statements to the
+counterexample to each fact the proofs of the gaps read today, states what the progress cases at
+the ground equation's heads read of the carrier (`groundHeads`), and applies the statements to the
 lemmas `certify` proves: `certify_proves_lemma` to `first_message_exec`,
 `certify_never_stuck_cases` to the step cases of `sources`, `loop_induction_resp` and
 `loop_induction_init`, and `certify_proves_lemma_cases` to the two loop lemmas (`sources`, a lemma
@@ -112,6 +113,41 @@ example : equated registry (ctxDefs registry.theory []) ((ctxDefs registry.theor
 (`DeconstructionFirst.ruleOkB`, read by the proof of `CarrierGaps.trace`). -/
 example : (registry.rules.filter fun lr => !DeconstructionFirst.ruleOkB registry.rules lr).map
     (·.name) = ["d_exp_0", "d_exp_1", "d_mult_0", "d_mult_1", "d_inv_0"] := by
+  decide +kernel
+
+/-! ## What the progress cases at the ground equation's heads read
+
+WireGuard's carrier is the layer of its destructor equations and its ground equation
+`verify(k, n, a, aead(k, n, p, a)) = true` over its builtin's rewrite theory.  The frontend proves
+that it has what the progress cases at `verify` and `true` read (`registry_groundHeads`,
+`GroundHeads`), as for every model with ground equations over a base whose normalizing
+constructor makes no application heavier: the base's heads are its symbols at which it is not
+argument-wise, the destructor equations are at destructors with variable right-hand sides, and
+the ground rule passes the test `GroundHeads.rulesB` (`verify` at its arity, the nullary `true`,
+and the plaintext `p` named only inside `aead(k, n, p, a)`), which the kernel decides.  So the
+progress cases at the ground heads hold over WireGuard's carrier, where the base's progress cases
+answer the equations and sort conditions at its own heads (`groundEquation_of_failure`,
+`leafCloses_of_groundSort`); those are what the gaps `CarrierGaps.equation` and
+`CarrierGaps.sort` still name. -/
+
+/-- **WireGuard's carrier has what the progress cases at the ground equation's heads read**
+(`GroundHeads.of_addGroundB`, emitted by the frontend), with the builtin's five symbols as the
+base's heads, neither of the ground equation's heads among them. -/
+theorem groundHeads : GroundHeads registry.theory groundRules
+    fun f => decide (f ∈ [Fun.exp, .mult, .inv, .one, .DH_neutral]) := by
+  have hB : (fun f => !(Theories.DHGroup.rtheory theorySymbols :
+      RTheory protocolSig.toGTermSignature).isOpaque f) =
+      fun f => decide (f ∈ [Fun.exp, .mult, .inv, .one, .DH_neutral]) :=
+    funext fun f => by cases f <;> decide +kernel
+  exact hB ▸ registry_groundHeads
+
+/-- Why the base's heads are excluded from the clash of the ground equation's constant
+(`GroundHeads.rhsClash`): `true = exp(?0, ?1)` holds at `?0 = true`, `?1 = one`, so the carrier
+does not clash the two, and the equation is the base's to answer. -/
+example : registry.theory.normTerm (.func .exp [.func .«true» [], .func .one []]) =
+      .func .«true» [] ∧
+    registry.theory.clashTerm (.func .«true» []) (.func .exp [.metaVar ⟨0⟩, .metaVar ⟨1⟩]) =
+      false := by
   decide +kernel
 
 /-! ## The model's part of the scope -/

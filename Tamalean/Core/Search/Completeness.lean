@@ -3473,7 +3473,8 @@ theorem not_sortUndecided {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
 /-- **Every sort condition of the leaf that the closers by argument-wise heads do not judge is
 closed by another closer**: over a carrier argument-wise at every constructor there is none
 (`sortsClosed_of_argwise`); over a carrier with ground equations, the closers at the ground heads
-close it (`leafCloses_of_groundSortUndecided`, in `GroundProgress.lean`). -/
+close it (`leafCloses_of_groundSortUndecided`, in `GroundProgress.lean`), and the base's at its
+own heads (`sortsClosed_of_ground`). -/
 @[expose] def SortsClosed (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Prop :=
   ∀ c, Constraint.termCondition c ∈ readCtx ctx → SortUndecided registry ctx c →
     leafCloses registry ctx = true
