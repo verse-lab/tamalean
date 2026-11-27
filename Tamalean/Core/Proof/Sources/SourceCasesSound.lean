@@ -33,10 +33,17 @@ a plan as theirs do.  The goal holds at the use under the use's patterns and slo
 plan's start does; the plan checker in the extending form gives a leaf that holds
 (`checkLeafPlan_extends`); a closed leaf would be realized; an open one without the seeds is a
 case, and the renaming lemma puts it on the using context (`leaf_rename_holds`).  A normal-form
-condition of the goal, which the using context has, gives every metavariable under it a pattern with a
-normal-form instance there (`Irreducible.of_subst_meta`, the carrier's subterm law), so a case's
-normal-form condition on such a metavariable renames whatever the use's pattern is
-(`SourceEntry.normalMetas`).
+condition of the goal that the using context has as written gives every metavariable under it a
+pattern with a normal-form instance there (`Irreducible.of_subst_meta`, the carrier's subterm
+law), so a case's normal-form condition on such a metavariable renames whatever the use's pattern
+is (`knownMetasAt`).  A normal-form condition of the goal that the context has only after its
+definitions (`Constraint.foundAfterDefs`), as a split on the variants of `exp` writes it for a
+named product, holds at the use all the same (`Constraint.foundAfterDefs_holds`): the context's
+condition is an instance of the goal's whose patterns have the values of the use's, and a
+normal-form condition reads values only through their normal forms; a case's normal-form
+conditions on its metavariables are then renamed only where the use's patterns have normal-form
+instances by their shape.  A case leaves out the goal's own constraints, so their renaming is not
+asked to be safe.
 
 It is one theorem for every entry of every model, and for both sets of traces: over every trace
 it is the theorem at the data of no criteria (`SourceEntry.covers_all`).  A table covers an
@@ -147,44 +154,88 @@ theorem Constraint.foundIn_holds {registry : GRuleRegistry Sig} {dt : GDetailedT
     (h : c.foundIn xs = true) : c.holds registry dt tv iv π :=
   hxs _ (List.contains_iff_mem.mp h)
 
-/-- **A goal at a use, from a test that finds it**: where every constraint of the goal `goal` is
-safe to rename at the use `u` and, renamed, is found by a test `found` whose findings hold, the
-use's pattern for each metavariable under the goal's normal-form conditions has a normal-form
-instance (a subterm of a normal form), and the goal holds under the use's patterns and slots.  An
-entry finds its goal in the using context's expansion (`SourceEntry.goalAt`), a graph source a
-node of it among the context's nodes too (`GraphSource.goalAt`). -/
+/-- **A normal-form condition of a goal found after the context's definitions holds at the use**
+(`Constraint.foundAfterDefs`): the context's condition `irreducible q'`, with `q'` the instance of
+the goal's pattern `q` at the patterns `τ`, holds; the instance of each of `τ`'s patterns is a part
+of a normal form, so a normal form (`Irreducible.of_subst_meta`), and the condition says that `q`
+is irreducible under `τ`'s values (`irreducible_subst_iff`); each of these has the normal form of
+the use's pattern's value, the context's definitions holding (`resolveN_ctxDefs_sound`,
+`sameValue_sound`), and the condition reads the values only through their normal forms
+(`Irreducible.congr_norm`). -/
+theorem Constraint.foundAfterDefs_holds {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
+    {ctx : Ctx Sig} {tv : Sig.TermValuation} {iv : TimeValuation}
+    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) {θ : TermMetaId → Sig.GTermPattern}
+    {c : Constraint Sig} (h : c.foundAfterDefs registry.theory ctx θ = true)
+    (iv' : TimeValuation) : c.holds registry dt (fun m => (θ m).eval tv) iv' π := by
+  cases c with
+  | irreducible q =>
+      simp only [Constraint.foundAfterDefs, List.any_eq_true] at h
+      obtain ⟨q', hq', hτ⟩ := h
+      split at hτ
+      · rename_i τ hm
+        have hq'c : Constraint.irreducible q' ∈ ctx := by
+          obtain ⟨c, hc, hcq⟩ := List.mem_filterMap.mp hq'
+          cases c <;> simp at hcq
+          subst hcq
+          exact hc
+        have hirr : Irreducible registry.theory (q.subst τ.toSubst) tv := by
+          rw [GTermPattern.matchTermPat_sound hm]
+          exact henv _ hq'c
+        have h1 := (irreducible_subst_iff registry.theory
+          fun m hm => Irreducible.of_subst_meta registry.theory hirr hm).mp hirr
+        show Irreducible registry.theory q (fun m => (θ m).eval tv)
+        refine (Irreducible.congr_norm registry.theory q fun m hm => ?_).mp h1
+        have hs := sameValue_sound registry.theory (List.all_eq_true.mp hτ m hm) tv
+        rwa [resolveN_ctxDefs_sound henv, resolveN_ctxDefs_sound henv] at hs
+      · cases hτ
+  | _ => simp [Constraint.foundAfterDefs] at h
+
+/-- **A goal at a use, from a test that finds it**: in a context that holds, where every constraint
+of the goal `goal` is safe to rename at the use `u` and, renamed, is found by a test `found` whose
+findings hold, or is a normal-form condition the context has after its definitions
+(`Constraint.foundAfterDefs`), the use's pattern for each metavariable under a normal-form
+condition of the goal that the context has as written (`knownMetasAt`) has a normal-form instance
+(a part of a normal form), and the goal holds under the use's patterns and slots.  An entry finds
+its goal in the using context's expansion (`SourceEntry.goalAt`), a graph source a node of it
+among the context's nodes too (`GraphSource.goalAt`). -/
 theorem goal_holds_at_use_of_found {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
-    {goal : Ctx Sig} {u : EntryUse Sig} {tv : Sig.TermValuation} {iv : TimeValuation}
+    {goal ctx : Ctx Sig} {u : EntryUse Sig} {tv : Sig.TermValuation} {iv : TimeValuation}
+    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π)
     (found : Constraint Sig → Bool)
     (hfound : ∀ c, found c = true → c.holds registry dt tv iv π)
     (h : (goal.all fun c =>
-      c.renameSafe registry.theory u.termOf u.slotOf ((irreducibles goal).flatMap (·.metas)) &&
-        found (c.rename u.termOf u.slotOf)) = true) :
-    (∀ m ∈ (irreducibles goal).flatMap (·.metas), m.val < ctxTermCeil goal ∧
+      (c.renameSafe registry.theory u.termOf u.slotOf (knownMetasAt goal ctx u.termOf) &&
+        found (c.rename u.termOf u.slotOf)) ||
+      c.foundAfterDefs registry.theory ctx u.termOf) = true) :
+    (∀ m ∈ knownMetasAt goal ctx u.termOf, m.val < ctxTermCeil goal ∧
       Irreducible registry.theory (u.termOf m) tv) ∧
     ∀ c ∈ goal,
       c.holds registry dt (fun m => (u.termOf m).eval tv) (fun x => iv (u.slotOf x)) π := by
-  -- the goal's normal-form conditions hold at the use, renamed: the use's pattern for each
-  -- metavariable under one has a normal-form instance, a subterm of a normal form
-  have hknown : ∀ m ∈ (irreducibles goal).flatMap (·.metas), m.val < ctxTermCeil goal ∧
+  -- the conditions the context has as written hold there, renamed: the use's pattern for each
+  -- metavariable under one has a normal-form instance, a part of a normal form
+  have hknown : ∀ m ∈ knownMetasAt goal ctx u.termOf, m.val < ctxTermCeil goal ∧
       Irreducible registry.theory (u.termOf m) tv := by
     intro m hm
     obtain ⟨q, hq, hmq⟩ := List.mem_flatMap.mp hm
-    have hqg : Constraint.irreducible q ∈ goal := by
-      obtain ⟨c, hc, hcq⟩ := List.mem_filterMap.mp hq
-      cases c <;> simp at hcq
-      subst hcq
-      exact hc
-    refine ⟨le_ctxTermCeil_of_mem hqg (by simpa [Constraint.termMetas] using hmq), ?_⟩
-    have h := List.all_eq_true.mp h _ hqg
-    rw [Bool.and_eq_true] at h
-    exact Irreducible.of_subst_meta registry.theory (hfound _ h.2) hmq
+    split at hmq
+    · rename_i hf
+      have hqg : Constraint.irreducible q ∈ goal := by
+        obtain ⟨c, hc, hcq⟩ := List.mem_filterMap.mp hq
+        cases c <;> simp at hcq
+        subst hcq
+        exact hc
+      refine ⟨le_ctxTermCeil_of_mem hqg (by simpa [Constraint.termMetas] using hmq), ?_⟩
+      exact Irreducible.of_subst_meta registry.theory
+        (Constraint.foundIn_holds (Ctx.expand_holds henv) hf) hmq
+    · cases hmq
   -- the goal holds at the use, under the use's patterns and slots
   refine ⟨hknown, fun c hc => ?_⟩
   have h := List.all_eq_true.mp h c hc
-  rw [Bool.and_eq_true] at h
-  exact (Constraint.rename_holds registry dt tv iv (fun m hm => (hknown m hm).2) h.1).mp
-    (hfound _ h.2)
+  simp only [Bool.or_eq_true, Bool.and_eq_true] at h
+  rcases h with h | h
+  · exact (Constraint.rename_holds registry dt tv iv (fun m hm => (hknown m hm).2) h.1).mp
+      (hfound _ h.2)
+  · exact Constraint.foundAfterDefs_holds henv h _
 
 /-- **The covering argument of an entry**: if the entry is certified with the criteria's data
 (`SourceEntry.CheckedOn`), for sources certified over the traces the criteria keep, in the
@@ -206,11 +257,11 @@ theorem SourceEntry.covers_of_goal (registry : GRuleRegistry Sig) [RegistryEvide
     (hπ : Providers dt π) {next : Supply} {ctx : Ctx Sig} (hnext : next.Bounds ctx)
     {u : EntryUse Sig} {tv : Sig.TermValuation} {iv : TimeValuation}
     (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π)
-    (hknown : ∀ m ∈ e.normalMetas, m.val < ctxTermCeil e.goal ∧
+    (hknown : ∀ m ∈ knownMetasAt e.goal ctx u.termOf, m.val < ctxTermCeil e.goal ∧
       Irreducible registry.theory (u.termOf m) tv)
     (hgoal : ∀ c ∈ e.goal, c.holds registry dt (fun m => (u.termOf m).eval tv)
       (fun x => iv (u.slotOf x)) π)
-    (hbelow : e.useBelow next u = true) (hsafe : e.casesSafe registry.theory next u = true) :
+    (hbelow : e.useBelow next u = true) (hsafe : e.casesSafe registry.theory next ctx u = true) :
     ∃ leaf ∈ e.cases,
       CaseExtends registry dt π next tv iv (e.caseAt registry.theory next ctx u leaf) := by
   -- a leaf of the plan holds under an extension: the seeds hold, so the plan's start does
@@ -241,16 +292,22 @@ theorem SourceEntry.covers_of_goal (registry : GRuleRegistry Sig) [RegistryEvide
       ∀ y ∈ (u.termOf m).metas, y.val < next.term := fun m hm y hy => hbelow.1 m.val hm y hy
   have hς : ∀ x : TimeMetaId, x.val < ctxSlotCeil e.goal → (u.slotOf x).val < next.slot :=
     fun x hx => hbelow.2 x.val hx
-  have hsafe' : ∀ c ∈ leaf, c.renameSafe registry.theory
+  -- the case leaves out the goal's constraints, renamed; the others are safe to rename
+  have hsafe' : ∀ c ∈ leaf.filter (fun c => !e.goal.contains c), c.renameSafe registry.theory
       (useSubst u.termOf (ctxTermCeil e.goal) next.term)
-      (useSlots u.slotOf (ctxSlotCeil e.goal) next.slot) e.normalMetas = true :=
-    List.all_eq_true.mp (List.all_eq_true.mp hsafe leaf hcase)
+      (useSlots u.slotOf (ctxSlotCeil e.goal) next.slot)
+      (knownMetasAt e.goal ctx u.termOf) = true := fun c hc => by
+    obtain ⟨hc, hng⟩ := List.mem_filter.mp hc
+    have h := List.all_eq_true.mp (List.all_eq_true.mp hsafe leaf hcase) c hc
+    have hng' : c ∉ e.goal := by simpa using hng
+    simpa [hng'] using h
   -- the case, renamed, holds together with the using context
   obtain ⟨tvU, ivU, htvU, hivU, hall⟩ :=
-    leaf_rename_holds henv hnext.1 hnext.2 hθ hς htv hiv hholds hknown hsafe'
+    leaf_rename_holds henv hnext.1 hnext.2 hθ hς htv hiv
+      (fun c hc => hholds c (List.mem_filter.mp hc).1) hknown hsafe'
   refine ⟨leaf, hcase, CaseExtends.of_agree hnext ⟨tvU, ivU, htvU, hivU, fun x hx => hall x ?_⟩⟩
   rcases List.mem_append.mp hx with hx | hx
-  · exact List.mem_append_left _ (List.mem_filter.mp hx).1
+  · exact List.mem_append_left _ (mem_map_filter_of_mem_filter_map hx)
   · exact List.mem_append_right _ hx
 
 /-- **An entry covers its goal at a use**, over the valid traces a model's criteria keep: if the
@@ -282,7 +339,7 @@ theorem SourceEntry.covers (registry : GRuleRegistry Sig) [E : RegistryEvidence 
   simp only [SourceEntry.appliesAt, Bool.and_eq_true] at happlies
   obtain ⟨⟨⟨hgoalAt, hbelow⟩, hsafe⟩, _⟩ := happlies
   have hexp := Ctx.expand_holds henv
-  obtain ⟨hknown, hgoal⟩ := goal_holds_at_use_of_found
+  obtain ⟨hknown, hgoal⟩ := goal_holds_at_use_of_found henv
     (fun c => c.foundIn ctx.expand)
     (fun _ h => Constraint.foundIn_holds hexp h) hgoalAt
   obtain ⟨leaf, hcase, h⟩ :=
@@ -403,7 +460,7 @@ theorem SourceEntry.graphExtendsOn (registry : GRuleRegistry Sig) [E : RegistryE
   subst hcs'
   simp only [GraphSource.appliesAt, Bool.and_eq_true] at happ
   obtain ⟨⟨hgoalAt, hbelow⟩, hsafe⟩ := happ
-  obtain ⟨hknown, hgoal⟩ := goal_holds_at_use_of_found
+  obtain ⟨hknown, hgoal⟩ := goal_holds_at_use_of_found henv
     (fun c => c.foundInCtx ctx)
     (fun _ h => Constraint.foundInCtx_holds henv h) hgoalAt
   exact SourceEntry.covers_of_goal registry R he hv hn hπ hnext henv hknown hgoal
@@ -500,10 +557,12 @@ theorem SourceEntry.casesAt?_toGraphSource {registry : GRuleRegistry Sig}
   have hgoalAt' : e.toGraphSource.goalAt registry ctx u = true := by
     unfold SourceEntry.goalAt at hgoalAt
     unfold GraphSource.goalAt
-    simp only [List.all_eq_true, Bool.and_eq_true] at hgoalAt ⊢
+    simp only [List.all_eq_true, Bool.or_eq_true, Bool.and_eq_true] at hgoalAt ⊢
     intro c hc
-    have h := hgoalAt c hc
-    refine ⟨h.1, ?_⟩
+    rcases hgoalAt c hc with h | h
+    swap
+    · exact .inr h
+    refine .inl ⟨h.1, ?_⟩
     have hfound := h.2
     unfold Constraint.foundInCtx
     split
@@ -533,7 +592,7 @@ theorem SourceEntry.casesAt?_toGraphSource_eq {registry : GRuleRegistry Sig}
     e.toGraphSource.casesAt? registry next ctx u = e.casesAt? registry next ctx u := by
   have hgoalAt : e.toGraphSource.goalAt registry ctx u = e.goalAt registry ctx u := by
     simp only [GraphSource.goalAt, SourceEntry.goalAt, SourceEntry.toGraphSource,
-      GraphSource.normalMetas, SourceEntry.normalMetas]
+      GraphSource.knownMetas, SourceEntry.knownMetas]
     refine Bool.eq_iff_iff.mpr ⟨fun h => List.all_eq_true.mpr fun c hc => ?_,
       fun h => List.all_eq_true.mpr fun c hc => ?_⟩ <;>
     · have hc' := List.all_eq_true.mp h c hc
@@ -543,7 +602,7 @@ theorem SourceEntry.casesAt?_toGraphSource_eq {registry : GRuleRegistry Sig}
       simp only [Constraint.foundInCtx, hn] at hc' ⊢
       exact hc'
   have happ : e.toGraphSource.appliesAt registry next ctx u e.cases =
-      (e.goalAt registry ctx u && e.useBelow next u && e.casesSafe registry.theory next u) := by
+      (e.goalAt registry ctx u && e.useBelow next u && e.casesSafe registry.theory next ctx u) := by
     simp only [GraphSource.appliesAt, hgoalAt]
     rfl
   have hcs : e.toGraphSource.cases u ctx = if e.guard u.termOf ctx then some e.cases else none :=

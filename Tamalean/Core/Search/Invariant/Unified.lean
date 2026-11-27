@@ -484,8 +484,7 @@ theorem renamed_goal_mem_expand (registry : GRuleRegistry Sig) [RegistryEvidence
     {a' : FormulaAtom Sig} (hga : gs.renameAt next u g = .formula (.atom true a')) :
     Constraint.formula (.atom true a') ∈ ctx.expand := by
   obtain ⟨a₀, rfl, -⟩ := rename_eq_atom hga
-  have hfound := List.all_eq_true.mp hgoalAt _ hg
-  simp only [Bool.and_eq_true] at hfound
+  have hfound := GraphSource.found_of_goalAt hgoalAt hg fun _ h => nomatch h
   have hr : (Constraint.formula (.atom true a₀)).rename u.termOf u.slotOf =
       .formula (.atom true a') :=
     (rename_goal_atom hg u.termOf u.slotOf next.term next.slot).symm.trans hga

@@ -26,9 +26,14 @@ context does not have yet are added in front of it, with the supply raised above
 (`SourceEntry.casesAt?`) where the goal occurs in the context, the use is below the context's
 supply, the renaming is safe for every case, and the entry's guard holds
 (`SourceEntry.appliesAt`); elsewhere it declines with `none`, as a graph source does
-(`GraphSource.cases`).  The goal of a fresh name has `isFresh ?0`, which the using
-context has as a sort condition: the side condition of the `fr` node that every step taking `Fr`
-of the name brings with it (`withExploit`), so that a case can leave it out (`Constraint.foundIn`).
+(`GraphSource.cases`).  A normal-form condition of the goal occurs in the context as written, or
+after the context's definitions (`Constraint.foundAfterDefs`): as Tamarin's terms are normal forms,
+its source of `KU(x^y)` applies to `KU('g'^(~a*~b))`, and here a split on the variants of `exp`
+writes the condition of that term over a name of the product (`irreducible exp('g', ?x)` with
+`?x = ~a*~b`), which the context's definitions read back.  The goal of a fresh name has
+`isFresh ?0`, which the using context has as a sort condition: the side condition of the `fr` node
+that every step taking `Fr` of the name brings with it (`withExploit`), so that a case can leave it
+out (`Constraint.foundIn`).
 
 **The guard** of an entry is a test of the using context that only makes the entry decline, so
 no certificate reads it.  The entry of a fresh name has the guard of today's atomic source
@@ -126,6 +131,50 @@ which leaves the goal's constraints out, relies on the context having them as th
 def Constraint.foundIn (xs : Ctx Sig) (c : Constraint Sig) : Bool :=
   xs.contains c
 
+/-- **A normal-form condition of a goal is found in a context after the context's definitions**,
+at a use whose pattern for each metavariable of the goal is `θ`'s: the goal's `irreducible q`,
+where the context has a condition `irreducible q'` whose pattern is an instance of `q`
+(`matchTermPat`), and the instance's pattern for each metavariable of `q` has, after the
+context's definitions (`ctxDefs`, `resolveN`), the value of the use's pattern for it
+(`sameValue`).  That condition says what the goal's says at the use: the two patterns have one
+value at each metavariable of `q`, and a normal-form condition reads the values of its
+metavariables only through their normal forms (`Irreducible.congr_norm`).  Any other constraint
+is not found so.
+
+A split on the variants of an exponentiation (`variantSubst`) writes such a condition: for the
+`KU` of `exp('g', ~a*~b)` it writes `irreducible exp('g', ?x)` and the definition `?x = ~a*~b`,
+a product not being a normal form under every value of its factors, and the substitution of
+the definition leaves the condition as it is (`Constraint.substitute`).  The goal of the table's
+entry `KU(exp(?0, ?1))` asks for `irreducible exp(?0, ?1)`, at the use `exp('g', ~a*~b)`, and the
+context's condition is the instance at `?0 ↦ 'g'`, `?1 ↦ ?x`, whose `?x` has the value of
+`~a*~b`.  The test compares the instance's pattern with the use's at each metavariable, not the
+two conditions after the definitions: `irreducible ?y` with `?y = exp('g', ~a*~b)` says nothing
+of `exp('g', ~a*~b)` (the instance of a metavariable under normal-form values is a normal form
+whatever the value), and is not found so. -/
+def Constraint.foundAfterDefs (T : GTheory Sig) (ctx : Ctx Sig)
+    (θ : TermMetaId → Sig.GTermPattern) : Constraint Sig → Bool
+  | .irreducible q =>
+      (irreducibles ctx).any fun q' => match matchTermPat q q' [] with
+        | some τ =>
+            let defs := ctxDefs T ctx
+            let res := resolveN defs (defs.length + 1)
+            q.metas.all fun m => sameValue T (res (τ.toSubst m)) (res (θ m))
+        | none => false
+  | _ => false
+
+/-- **The metavariables of a goal under its normal-form conditions that a context has as
+written**, renamed at a use whose pattern for each metavariable of the goal is `θ`'s: those of
+each condition `irreducible q` of the goal whose renaming, `irreducible` of `q` with `θ`'s
+patterns, is in the context's expansion.  The use's pattern for each of them is then a part of a
+normal form (`GTheory.subtermNormal`), and the renaming of a normal-form condition is safe at it
+whatever the pattern is (`Constraint.renameSafe`).  The metavariables of a condition found only
+after the context's definitions (`Constraint.foundAfterDefs`) are not among them: there the
+context's pattern has a normal-form instance, the use's need not (`~a*~b` is a normal form only
+for one order of the two names). -/
+def knownMetasAt (goal ctx : Ctx Sig) (θ : TermMetaId → Sig.GTermPattern) : List TermMetaId :=
+  (irreducibles goal).flatMap fun q =>
+    if (Constraint.irreducible (q.subst θ)).foundIn ctx.expand then q.metas else []
+
 namespace SourceEntry
 
 /-- **The renaming of a case at a use**, in a context whose supply is `next`: a metavariable or
@@ -149,23 +198,34 @@ def caseAt (T : GTheory Sig) (e : SourceEntry Sig) (next : Supply) (ctx : Ctx Si
 
 /-- **The metavariables of the goal under its normal-form conditions**: those of each pattern
 the goal says is irreducible (`KU(exp(?0, ?1))` with `irreducible (exp(?0, ?1))`: `?0` and
-`?1`).  Where the goal occurs at a use, the using context has its normal-form conditions,
-renamed (`goalAt`), so the instance of the use's pattern for each of these metavariables is a
-subterm of a normal form, and a normal form itself (`GTheory.subtermNormal`): the renaming of a
-normal-form condition is safe at them whatever the patterns are (`Constraint.renameSafe`). -/
+`?1`).  Where the using context has such a condition renamed, as written, the instance of the
+use's pattern for each of its metavariables is a subterm of a normal form, and a normal form itself
+(`GTheory.subtermNormal`): the renaming of a normal-form condition is safe at them whatever the
+patterns are (`Constraint.renameSafe`, `knownMetas`).  Where the context has it only after its
+definitions (`Constraint.foundAfterDefs`), the use's patterns need not have normal-form
+instances. -/
 def normalMetas (e : SourceEntry Sig) : List TermMetaId :=
   (irreducibles e.goal).flatMap (·.metas)
+
+/-- **The metavariables of the goal under its normal-form conditions that the using context has
+as written** (`knownMetasAt`), renamed by the use: a subset of `normalMetas`, all of them where
+each condition is found as written. -/
+def knownMetas (e : SourceEntry Sig) (ctx : Ctx Sig) (u : EntryUse Sig) : List TermMetaId :=
+  knownMetasAt e.goal ctx u.termOf
 
 /-- **The goal occurs at the use**: every constraint of the goal, with the goal's metavariables
 and slots replaced by the use's, is found in the context's expansion (`Ctx.expand`, through which
 a reduction reads its goal; `Constraint.foundIn`), and that replacement means what it says
-(`Constraint.renameSafe`, with the metavariables under the goal's normal-form conditions,
-`normalMetas`). -/
+(`Constraint.renameSafe`, with the metavariables under the goal's normal-form conditions that the
+context has as written, `knownMetas`); or the constraint is a normal-form condition the context
+has after its definitions (`Constraint.foundAfterDefs`). -/
 def goalAt (registry : GRuleRegistry Sig) [RegistryEvidence registry] (e : SourceEntry Sig)
     (ctx : Ctx Sig) (u : EntryUse Sig) : Bool :=
+  let known := e.knownMetas ctx u
   e.goal.all fun c =>
-    c.renameSafe registry.theory u.termOf u.slotOf e.normalMetas &&
-      (c.rename u.termOf u.slotOf).foundIn ctx.expand
+    (c.renameSafe registry.theory u.termOf u.slotOf known &&
+      (c.rename u.termOf u.slotOf).foundIn ctx.expand) ||
+    c.foundAfterDefs registry.theory ctx u.termOf
 
 /-- **The use is below the supply**: the use's pattern for each metavariable of the goal has its
 metavariables below `next.term`, and its slot for each slot of the goal is below `next.slot`.  So
@@ -175,22 +235,26 @@ def useBelow (e : SourceEntry Sig) (next : Supply) (u : EntryUse Sig) : Bool :=
       (u.termOf ⟨m⟩).metas.all fun y => decide (y.val < next.term))
     && (List.range (ctxSlotCeil e.goal)).all fun x => decide ((u.slotOf ⟨x⟩).val < next.slot)
 
-/-- **The renaming at the use is safe for every case** (`Constraint.renameSafe`): no binder of a
-case's formula captures a variable of a use's pattern, and the substitutes under a normal-form
-condition have normal-form instances, by their shape or because the goal's own normal-form
-conditions are on their metavariables (`normalMetas`). -/
-def casesSafe (T : GTheory Sig) (e : SourceEntry Sig) (next : Supply) (u : EntryUse Sig) :
-    Bool :=
+/-- **The renaming at the use is safe for every case** (`Constraint.renameSafe`) in the context
+`ctx`: no binder of a case's formula captures a variable of a use's pattern, and the substitutes
+under a normal-form condition have normal-form instances, by their shape or because the goal's
+own normal-form conditions, which the context has as written, are on their metavariables
+(`knownMetas`).  A constraint of the goal itself is not asked: the case leaves it out
+(`caseAt`). -/
+def casesSafe (T : GTheory Sig) (e : SourceEntry Sig) (next : Supply) (ctx : Ctx Sig)
+    (u : EntryUse Sig) : Bool :=
+  let known := knownMetasAt e.goal ctx u.termOf
   e.cases.all fun leaf => leaf.all fun c =>
-    c.renameSafe T (useSubst u.termOf (ctxTermCeil e.goal) next.term)
-      (useSlots u.slotOf (ctxSlotCeil e.goal) next.slot) e.normalMetas
+    e.goal.contains c ||
+      c.renameSafe T (useSubst u.termOf (ctxTermCeil e.goal) next.term)
+        (useSlots u.slotOf (ctxSlotCeil e.goal) next.slot) known
 
 /-- **The entry applies at the use** in the context `ctx`, whose supply is `next`: the goal
 occurs there, the use is below the supply, the renaming is safe for every case, and the entry's
 guard holds. -/
 def appliesAt (registry : GRuleRegistry Sig) [RegistryEvidence registry] (e : SourceEntry Sig)
     (next : Supply) (ctx : Ctx Sig) (u : EntryUse Sig) : Bool :=
-  e.goalAt registry ctx u && e.useBelow next u && e.casesSafe registry.theory next u &&
+  e.goalAt registry ctx u && e.useBelow next u && e.casesSafe registry.theory next ctx u &&
     e.guard u.termOf ctx
 
 /-- **The cases of the entry at a use**: each case at the use (`caseAt`), in the entry's order,

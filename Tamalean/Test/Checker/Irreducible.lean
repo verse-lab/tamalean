@@ -779,8 +779,10 @@ end Constructions
 A source table's entry for `exp` has the goal `KU(exp(?0, ?1))` with `irreducible (exp(?0, ?1))`
 (`Search.tableGoals`).  At a use, the condition on a case's pattern is renamed with the use's
 patterns.  A metavariable of the goal under the goal's own condition renames safely whatever its
-pattern is (`SourceEntry.normalMetas`): the using context has the goal's condition, and a
-subterm of a normal form is a normal form (`GTheory.subtermNormal`). -/
+pattern is where the using context has the goal's condition as written (`SourceEntry.normalMetas`,
+`knownMetasAt`): a subterm of a normal form is a normal form (`GTheory.subtermNormal`).  Where the
+context has it only after its definitions, the entry applies too
+(`Test/Sources/NormalFormAfterDefinitions.lean`), and the metavariables are not known so. -/
 
 section Renaming
 

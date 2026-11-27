@@ -1032,6 +1032,14 @@ theorem LocalInv.ofFormulas_keeps (registry : GRuleRegistry Sig) [RegistryEviden
     obtain ⟨d, hd, rfl⟩ := List.mem_map.mp (List.mem_filter.mp hc).1
     simp only [GraphSource.appliesAt, Bool.and_eq_true] at happ
     have hs := List.all_eq_true.mp (List.all_eq_true.mp happ.2 leaf hleaf) d hd
+    -- the case keeps no constraint of the goal, renamed, so `d` is none of the goal's
+    have hdg : g.goal.contains d = false := by
+      cases h' : g.goal.contains d
+      · rfl
+      · have h'' := (List.mem_filter.mp hc).2
+        rw [List.contains_iff_mem.mpr (List.mem_map_of_mem (List.contains_iff_mem.mp h'))] at h''
+        cases h''
+    rw [hdg, Bool.false_or] at hs
     cases d with
     | formula φ =>
         simp only [GraphSource.renameAt, Constraint.rename, Constraint.formula.injEq] at hχ
