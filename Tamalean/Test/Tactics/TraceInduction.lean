@@ -236,7 +236,7 @@ model's criteria keep prefixes (`prefix_closed`).  So `certify by_induction` pro
 
 /-- The data `certify` runs with on the model (`builtinData`). -/
 abbrev D := builtinData registry [registryPairingHead] registry_mergeFacts registryDeductionOrder
-  (.ofConstruction registryFreshConstruction) registry_sourceTable
+  (.ofConstruction registryFreshConstruction) registry_sourceTable []
 
 private theorem evidence_eq : registryEvidence = RegistryEvidence.ofChecks registry :=
   RegistryEvidence.eq_ofChecks _ (by decide +kernel) (by decide +kernel) (by decide +kernel)
@@ -264,7 +264,7 @@ private theorem modelScope : ModelScope registry D where
   kuConcluded := by decide +kernel
   frOnlyFromFr := by decide +kernel
   sides := by decide +kernel
-  graphSources := ⟨registry_sourceTable, tableScope, .ofTable rfl⟩
+  graphSources := ⟨registry_sourceTable, tableScope, .ofTable (List.append_nil _)⟩
   tables := ⟨fun s => by cases s; decide +kernel, fun a => by cases a <;> decide +kernel⟩
   names := by decide +kernel
   actionsAlone := by decide +kernel
@@ -446,7 +446,7 @@ abbrev bothStartFormula : TraceFormula protocolSig :=
 
 /-- The data `certify` runs with on the model (`builtinData`). -/
 abbrev D := builtinData registry [registryPairingHead] registry_mergeFacts registryDeductionOrder
-  (.ofConstruction registryFreshConstruction) registry_sourceTable
+  (.ofConstruction registryFreshConstruction) registry_sourceTable []
 
 private theorem evidence_eq : registryEvidence = RegistryEvidence.ofChecks registry :=
   RegistryEvidence.eq_ofChecks _ (by decide +kernel) (by decide +kernel) (by decide +kernel)
@@ -474,7 +474,7 @@ private theorem modelScope : ModelScope registry D where
   kuConcluded := by decide +kernel
   frOnlyFromFr := by decide +kernel
   sides := by decide +kernel
-  graphSources := ⟨registry_sourceTable, tableScope, .ofTable rfl⟩
+  graphSources := ⟨registry_sourceTable, tableScope, .ofTable (List.append_nil _)⟩
   tables := ⟨fun s => by cases s <;> decide +kernel, fun a => by cases a <;> decide +kernel⟩
   names := by decide +kernel
   actionsAlone := by decide +kernel

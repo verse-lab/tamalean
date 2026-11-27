@@ -2960,8 +2960,11 @@ reads neither (`checkLeafPlan_withSearch`), and neither does the scope
 `certify_proves`, `certify_proves_lemma` (for any heuristic) and
 `certify_never_stuck_cases` (for any heuristic, and for the hypotheses each step
 case is searched with) are stated over the data `certify` runs with. On the data `certify`
-builds for a model, the built-in criteria's own data with the model's source table as graph
-sources (`builtinData`), these premises are the scope's: the scope's table
+builds for a model, the built-in criteria's own data with the graph sources the
+frontend registers (`builtinData`: the model's source table, or the table
+refined by its sources lemmas, `source_table … with`, followed by its table of
+premise goals, which the frontend makes only for a model whose carrier fails
+the source table's carrier test, `GTheory.scopeCarrierB`), these premises are the scope's: the scope's table
 condition asks that each entry be checked with the criteria's own data and have
 no leaf closed in Lean's context, which is the entry's certificate
 (`TableScope.checkedOn`), and it asks every other graph source to be certified
