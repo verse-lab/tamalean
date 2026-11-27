@@ -644,7 +644,7 @@ theorem formulaFailure_unopened {registry : GRuleRegistry Sig} {lemmas : List (N
     {ctx : Ctx Sig} {next : Supply} {φ : NNFFormula Sig}
     (h : formulaFailure registry lemmas ctx next = some (.goal (.formula (.unopened φ)))) :
     Constraint.formula φ ∈ ctx ∧
-      openedIn ctx (ctx.flatMap Constraint.timeMetas).eraseDups φ = false := by
+      openedIn registry.theory ctx (ctx.flatMap Constraint.timeMetas).eraseDups φ = false := by
   rw [formulaFailure_eq] at h
   obtain ⟨f, hf, hfe⟩ := Option.map_eq_some_iff.mp h
   cases hfe
@@ -694,9 +694,9 @@ private theorem readCtx_readCtx' (ctx : Ctx Sig) : readCtx (readCtx ctx) = readC
   Ctx.expand_eq_self fun _ hc => isNode_of_mem_readCtx' hc
 
 /-- A move `formulaMove?` proposes for a formula of the context's expansion is a formula move. -/
-theorem mem_formulaMoves {ctx : Ctx Sig} {memo : Memo Sig} {φ : NNFFormula Sig}
-    {r : Reduction Sig} (h : Constraint.formula φ ∈ readCtx ctx)
-    (hr : formulaMove? (readCtx ctx) memo φ = some (some r)) : r ∈ formulaMoves ctx memo := by
+theorem mem_formulaMoves {T : GTheory Sig} {ctx : Ctx Sig} {memo : Memo Sig}
+    {φ : NNFFormula Sig} {r : Reduction Sig} (h : Constraint.formula φ ∈ readCtx ctx)
+    (hr : formulaMove? T (readCtx ctx) memo φ = some (some r)) : r ∈ formulaMoves T ctx memo := by
   unfold formulaMoves
   exact List.mem_filterMap.mpr ⟨φ, List.mem_filterMap.mpr ⟨_, h, rfl⟩, by simp [hr]⟩
 
@@ -704,7 +704,8 @@ theorem mem_formulaMoves {ctx : Ctx Sig} {memo : Memo Sig} {φ : NNFFormula Sig}
 puts last included. -/
 theorem mem_chaseMoves_of_mem_formulaMoves {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig} {ctx : Ctx Sig}
-    {memo : Memo Sig} {next : Supply} {r : Reduction Sig} (h : r ∈ formulaMoves ctx memo) :
+    {memo : Memo Sig} {next : Supply} {r : Reduction Sig}
+    (h : r ∈ formulaMoves registry.theory ctx memo) :
     r ∈ chaseMoves registry D ctx memo next := by
   unfold chaseMoves
   generalize kuDiscipline registry ctx _ = kd
@@ -776,8 +777,8 @@ theorem acceptedMoves_ne_nil_of_not_openedIn {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig} {l : OpenLeaf Sig} {φ : NNFFormula Sig} (hb : l.next.Bounds l.ctx)
     (hnf : Ctx.Normal registry.theory l.ctx)
     (hmem : Constraint.formula φ ∈ readCtx l.ctx)
-    (hop : openedIn (readCtx l.ctx) ((readCtx l.ctx).flatMap Constraint.timeMetas).eraseDups φ =
-      false)
+    (hop : openedIn registry.theory (readCtx l.ctx)
+      ((readCtx l.ctx).flatMap Constraint.timeMetas).eraseDups φ = false)
     (hp : opensWithProgress φ = true) :
     acceptedMoves registry D l.ctx l.memo l.next ≠ [] := by
   have hin : Constraint.formula φ ∈ l.ctx := by
@@ -786,7 +787,7 @@ theorem acceptedMoves_ne_nil_of_not_openedIn {registry : GRuleRegistry Sig}
     · simp [opensWithProgress] at hp
   have hcontains : l.ctx.contains (Constraint.formula φ) = true := List.contains_iff_mem.mpr hin
   -- the move, the chase it is, and that the search accepts it
-  suffices ∃ r, formulaMove? (readCtx l.ctx) l.memo φ = some (some r) ∧
+  suffices ∃ r, formulaMove? registry.theory (readCtx l.ctx) l.memo φ = some (some r) ∧
       (∀ s A, r ≠ .solveAction s A) ∧ r.dataChecked = true ∧
       (searchAccept registry D l.next l.ctx r).isSome = true by
     obtain ⟨r, hr, hsa, hd, ha⟩ := this
@@ -795,10 +796,10 @@ theorem acceptedMoves_ne_nil_of_not_openedIn {registry : GRuleRegistry Sig}
   have hnew : ∀ {k : Constraint Sig}, (⟨l.next.slot⟩ : TimeMetaId) ∈ k.timeMetas →
       k ∉ readCtx l.ctx := fun hk => not_mem_readCtx_of_slot hb hk
   -- the search reads the formula as the check does: not opened, whatever the bookkeeping says
-  have hsolved : ∀ c : Bool, (c && openedIn (readCtx l.ctx)
+  have hsolved : ∀ c : Bool, (c && openedIn registry.theory (readCtx l.ctx)
       ((readCtx l.ctx).flatMap Constraint.timeMetas).eraseDups φ) = false := by
     intro c; rw [hop]; simp
-  have hsolved' : ∀ c : Bool, (c && openedIn (readCtx (readCtx l.ctx))
+  have hsolved' : ∀ c : Bool, (c && openedIn registry.theory (readCtx (readCtx l.ctx))
       ((readCtx (readCtx l.ctx)).flatMap Constraint.timeMetas).eraseDups φ) = false := by
     rw [readCtx_readCtx']; exact hsolved
   cases φ with
@@ -851,7 +852,7 @@ theorem acceptedMoves_ne_nil_of_not_openedIn {registry : GRuleRegistry Sig}
                 FormulaAtom.toTrace, TraceFormula.timeMetas]⟩)
           simp only [openedIn, conjSignedAtoms, FormulaAtom.renameSlot, ite_true,
             List.all_cons, List.all_nil, Bool.and_true, List.any_eq_false] at hop
-          exact hop s hs (List.contains_iff_mem.mpr hc)
+          exact hop s hs (Ctx.containsNormal_of_mem hc)
         refine ⟨.openExistsAction (.exT i (.atom true (.action A i))), ?_, fun _ _ => nofun, rfl,
           ?_⟩
         · simp only [formulaMove?, readCtx_readCtx', hsolved]

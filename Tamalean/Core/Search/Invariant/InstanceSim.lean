@@ -32,6 +32,18 @@ theorem AtomAgree.refl (E : List TermMetaId) (T : List TimeMetaId) :
   | .tEq _ _ => .inl ⟨TAgree.refl _ _, TAgree.refl _ _⟩
   | .tLt _ _ => ⟨TAgree.refl _ _, TAgree.refl _ _⟩
 
+theorem Sim.refl :
+    ∀ (φ : NNFFormula Sig) (E : List TermMetaId) (T : List TimeMetaId), Sim E T φ φ
+  | .tt, E, T => .tt E T
+  | .ff, E, T => .ff E T
+  | .atom b a, E, T => .atom b (AtomAgree.refl E T a)
+  | .and l r, E, T => .and (Sim.refl l E T) (Sim.refl r E T)
+  | .or l r, E, T => .or (Sim.refl l E T) (Sim.refl r E T)
+  | .allM s x f, E, T => .allM s x (Sim.refl f (x :: E) T)
+  | .exM s x f, E, T => .exM s x (Sim.refl f (x :: E) T)
+  | .allT i f, E, T => .allT i (Sim.refl f E (i :: T))
+  | .exT i f, E, T => .exT i (Sim.refl f E (i :: T))
+
 /-! ## Substitution -/
 
 theorem GTermPattern.mem_metas_subst_of_mem (σ : TermMetaId → Sig.GTermPattern)

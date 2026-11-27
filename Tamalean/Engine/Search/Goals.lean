@@ -519,7 +519,8 @@ def formulaGoals (registry : GRuleRegistry Sig) (lemmas : List (NNFFormula Sig))
     | .formula φ => !lemmas.contains φ
     | _ => true
   (own.filterMap fun c => match c with
-    | .formula φ => if openedIn ctx slots φ then none else some (Goal.unopened φ)
+    | .formula φ =>
+        if openedIn registry.theory ctx slots φ then none else some (Goal.unopened φ)
     | _ => none) ++
   (own.filterMap fun c => match c with
     | .formula φ =>

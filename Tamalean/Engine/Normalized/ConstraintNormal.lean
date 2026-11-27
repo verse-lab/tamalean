@@ -169,4 +169,10 @@ is). -/
 def ctxNormalB (T : GTheory Sig) (ctx : Ctx Sig) : Bool :=
   ctx.all fun c => c.toNormal T == c
 
+/-- **The context has the constraint as given, or in normal form** (`Constraint.toNormal`), as the
+checker writes what a case adds (`Supply.case`) and what a substitution rewrites
+(`Constraint.substituteNormal`). -/
+def Ctx.containsNormal (T : GTheory Sig) (ctx : Ctx Sig) (c : Constraint Sig) : Bool :=
+  ctx.contains c || ctx.contains (c.toNormal T)
+
 end Tamalean.Core.Refutation.Checker

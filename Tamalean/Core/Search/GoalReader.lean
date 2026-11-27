@@ -324,7 +324,9 @@ theorem formulaFailure_eq (registry : GRuleRegistry Sig) (lemmas : List (NNFForm
         | .formula φ => !lemmas.contains φ
         | _ => true
       ((own.findSome? fun c => match c with
-        | .formula φ => if openedIn ctx slots φ then none else some (FormulaFailure.unopened φ)
+        | .formula φ =>
+            if openedIn registry.theory ctx slots φ then none
+            else some (FormulaFailure.unopened φ)
         | _ => none).orElse fun _ =>
       (own.findSome? fun c => match c with
         | .formula φ =>

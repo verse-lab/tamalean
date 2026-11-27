@@ -75,6 +75,7 @@ public import Tamalean.Test.Search.DeferredChases
 public import Tamalean.Test.Search.InductionStep
 public import Tamalean.Test.Search.LeafMoves
 public import Tamalean.Test.Search.NodeReaders
+public import Tamalean.Test.Search.OpenedInNormalForm
 public import Tamalean.Test.Search.ProvenanceMoves
 public import Tamalean.Test.Search.ReadOffGaps
 public import Tamalean.Test.Search.RefutationSearch

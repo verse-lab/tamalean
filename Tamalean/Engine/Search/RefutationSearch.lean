@@ -1136,32 +1136,40 @@ checker's openings ask (`checkOpenExistsMsg`, `openExistsGeneral`); an instance 
 conjunction of atoms has no binder to capture it.  An atom and a universal are other
 conditions'.
 
+**An instance in normal form.**  The checker writes what an opening adds in normal form under
+the carrier `T` (`Supply.case`, `Constraint.toNormal`), while a formula keeps the spelling of a
+term that mentions a variable it binds: the instance of `∃x. Got(exp(exp('g', x), one))` at `?1`
+is written `Got('g'^?1)`.  So an instance counts as the context has it as given or in normal form
+(`Ctx.containsNormal`).  The parts of a conjunction or a disjunction in normal form are in normal
+form themselves (`Constraint.toNormal_formula_parts`), and are read as given.
+
 **An existential of a message whose witness the context defines.**  A substitution
 (`Reduction.substitute`) replaces the witness `?k` of an instance by the term `t` that the
 context's equation `?k = t` defines it as, and leaves that equation as it is.  The instance is
 then the body at `t`, which is opened as well: for an existential of the sort `msg`, which puts no
 sort condition on its witness, an instance at a side of one of the context's equations counts
 too. -/
-def openedIn (ctx : Ctx Sig) (slots : List TimeMetaId) : NNFFormula Sig → Bool
+def openedIn (T : GTheory Sig) (ctx : Ctx Sig) (slots : List TimeMetaId) :
+    NNFFormula Sig → Bool
   | .ff => false
   | .and a b => ctx.contains (.formula a) && ctx.contains (.formula b)
   | .or a b => ctx.contains (.formula a) || ctx.contains (.formula b)
   | .exT bound body =>
       match conjSignedAtoms body with
       | some atoms => slots.any fun p => atoms.all fun sa =>
-          ctx.contains (.formula (.atom sa.1 (sa.2.renameSlot bound p)))
+          ctx.containsNormal T (.formula (.atom sa.1 (sa.2.renameSlot bound p)))
       | none => slots.any fun p =>
-          ctx.contains (.formula (body.subst (fun y => .metaVar y)
+          ctx.containsNormal T (.formula (body.subst (fun y => .metaVar y)
             fun j => if j = bound then p else j)) &&
           body.captureFree (fun y => .metaVar y) (fun j => if j = bound then p else j)
   | .exM s x body =>
       ((List.range (ctxTermCeil ctx)).any fun k =>
-        ctx.contains (.formula (body.subst (openMsgSubst x ⟨k⟩) id)) &&
+        ctx.containsNormal T (.formula (body.subst (openMsgSubst x ⟨k⟩) id)) &&
           (sortConditions s ⟨k⟩).all ctx.contains && body.captureFree (openMsgSubst x ⟨k⟩) id) ||
         match s with
         | .msg => ctx.any fun c => match c with
             | .formula (.atom true (.mEq a b)) => [a, b].any fun t =>
-                ctx.contains (.formula (body.subst (substAt x t) id)) &&
+                ctx.containsNormal T (.formula (body.subst (substAt x t) id)) &&
                   body.captureFree (substAt x t) id
             | _ => false
         | _ => false
@@ -1191,11 +1199,11 @@ solved check reads it (`openedIn`): a reduction that rewrites the context (a sub
 solution in a group, the variants of a definition) can leave the formula without the
 parts the path's opening added, or the existential's instance without its witness.  So the
 search opens again a formula the check reads as not opened, whatever its path did. -/
-def formulaMove? (ctx : Ctx Sig) (memo : Memo Sig) (phi : NNFFormula Sig) :
+def formulaMove? (T : GTheory Sig) (ctx : Ctx Sig) (memo : Memo Sig) (phi : NNFFormula Sig) :
     Option (Option (Reduction Sig)) :=
   let ctx := readCtx ctx
   let solved := memo.opened.contains phi &&
-    openedIn ctx (ctx.flatMap Constraint.timeMetas).eraseDups phi
+    openedIn T ctx (ctx.flatMap Constraint.timeMetas).eraseDups phi
   let move := fun (r : Reduction Sig) => some (if solved then none else some r)
   match phi with
   | .and _ _ | .or _ _ => move (.decomposeFormula phi)
@@ -1214,9 +1222,9 @@ def formulaMove? (ctx : Ctx Sig) (memo : Memo Sig) (phi : NNFFormula Sig) :
   | _ => none
 
 /-- `formulaMove?` on every formula of the context, in context order. -/
-def formulaMoves (ctx : Ctx Sig) (memo : Memo Sig) : List (Reduction Sig) :=
+def formulaMoves (T : GTheory Sig) (ctx : Ctx Sig) (memo : Memo Sig) : List (Reduction Sig) :=
   let ctx := readCtx ctx
-  (formulaList ctx).filterMap fun phi => (formulaMove? ctx memo phi).join
+  (formulaList ctx).filterMap fun phi => (formulaMove? T ctx memo phi).join
 
 /-- **A `⊥` of the context, closed**: its instance with no binding (`instantiate ⊥ [] []`), whose
 one disjunct the context refutes, so that the checker gives it no case.  Tamarin's solver closes
@@ -2536,7 +2544,8 @@ adds, and regresses through them, which the hypothesis is there to stop (NSLPK3'
 def chaseMoves (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig)
     (memo : Memo Sig) (next : Supply := Supply.ofCtx ctx) : List (Reduction Sig) :=
   -- a disjunction an instance left that genuinely branches waits (`deferSplit`)
-  let (late, early) := (formulaMoves ctx memo).partition (deferSplit registry next ctx memo)
+  let (late, early) :=
+    (formulaMoves registry.theory ctx memo).partition (deferSplit registry next ctx memo)
   -- origins on `KU` as Tamarin ranks them (`kuDiscipline`)
   let (origins, freshKU, kuOrigins) :=
     kuDiscipline registry ctx
