@@ -57,23 +57,6 @@ variable {Sig : GProtocolSignature} {T : GTheory Sig}
 
 /-! ## A constraint respelled -/
 
-/-- **The normal form of a constraint** is the constraint, or a formula, a sort condition or a
-node in normal form. -/
-theorem _root_.Tamalean.Core.Refutation.Checker.Constraint.toNormal_cases (T : GTheory Sig)
-    (c : Constraint Sig) :
-    c.toNormal T = c ∨ (∃ φ, c = .formula φ ∧ c.toNormal T = .formula (φ.toNormal T [])) ∨
-      (∃ d, c = .termCondition d ∧ c.toNormal T = .termCondition (d.toNormal T)) ∨
-      ∃ s n, c = .node s n ∧ c.toNormal T = .node s (n.toNormal T) := by
-  unfold Constraint.toNormal
-  by_cases h : (T.constructorStructural || c.argwiseOnly T) = true
-  · simp only [h, ↓reduceIte, true_or]
-  · simp only [h, Bool.false_eq_true, ↓reduceIte]
-    cases c with
-    | formula φ => exact .inr (.inl ⟨φ, rfl, rfl⟩)
-    | termCondition d => exact .inr (.inr (.inl ⟨d, rfl, rfl⟩))
-    | node s n => exact .inr (.inr (.inr ⟨s, n, rfl, rfl⟩))
-    | _ => exact .inl rfl
-
 /-- **A constraint without a term is written as it is**: an edge, a chain, a last position and a
 normal-form condition. -/
 theorem toNormal_eq_self_of {c : Constraint Sig} (hf : ∀ φ, c ≠ .formula φ)

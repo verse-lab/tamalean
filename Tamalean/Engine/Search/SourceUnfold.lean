@@ -401,7 +401,7 @@ def refineMove? (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (memo : Me
     (chainWaitsAt? registry ctx s k).isSome
   let refined := !memo.applied.isEmpty
   if !waiting && !refined then none else
-  match (formulaMoves ctx memo).findSome? cases with
+  match (formulaMoves registry.theory ctx memo).findSome? cases with
   | some m => some m
   | none =>
   match (if refined then actionGoalMove? ctx else none).bind cases with

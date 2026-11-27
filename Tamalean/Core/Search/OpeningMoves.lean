@@ -300,8 +300,8 @@ theorem acceptedMoves_ne_nil_of_not_openedIn_msg {registry : GRuleRegistry Sig}
     (hsn : SearchNamesUnprimed registry D ctx₀)
     (hl : SearchReachable registry D ctx₀ l)
     (hmem : Constraint.formula φ ∈ readCtx l.ctx)
-    (hop : openedIn (readCtx l.ctx) ((readCtx l.ctx).flatMap Constraint.timeMetas).eraseDups φ =
-      false)
+    (hop : openedIn registry.theory (readCtx l.ctx)
+      ((readCtx l.ctx).flatMap Constraint.timeMetas).eraseDups φ = false)
     (hff : φ ≠ .ff) (hp : opensWithProgress φ = false) :
     acceptedMoves registry D l.ctx l.memo l.next ≠ [] := by
   have hbounds : l.next.Bounds l.ctx := hl.bounds
@@ -311,11 +311,11 @@ theorem acceptedMoves_ne_nil_of_not_openedIn_msg {registry : GRuleRegistry Sig}
     · simp [openedIn] at hop
   have hφb : φ.bindersOccur = true := hb _ (hl.reached hsn) _ hin
   -- the search reads the formula as the check does: not opened, whatever the bookkeeping says
-  have hsolved' : ∀ c : Bool, (c && openedIn (readCtx (readCtx l.ctx))
+  have hsolved' : ∀ c : Bool, (c && openedIn registry.theory (readCtx (readCtx l.ctx))
       ((readCtx (readCtx l.ctx)).flatMap Constraint.timeMetas).eraseDups φ) = false := by
     rw [AttackerMoves.readCtx_idem]; intro c; rw [hop]; simp
   -- the opening, the chase it is, and that the search accepts it
-  suffices ∃ r, formulaMove? (readCtx l.ctx) l.memo φ = some (some r) ∧
+  suffices ∃ r, formulaMove? registry.theory (readCtx l.ctx) l.memo φ = some (some r) ∧
       (∀ s A, r ≠ .solveAction s A) ∧ r.dataChecked = true ∧
       (FormulaMoves.searchAccept registry D l.next l.ctx r).isSome = true by
     obtain ⟨r, hr, -, hd, ha⟩ := this
@@ -436,8 +436,8 @@ theorem acceptedMoves_ne_nil_of_not_openedIn_any {registry : GRuleRegistry Sig}
     (hsn : SearchNamesUnprimed registry D ctx₀)
     (hl : SearchReachable registry D ctx₀ l)
     (hmem : Constraint.formula φ ∈ readCtx l.ctx)
-    (hop : openedIn (readCtx l.ctx) ((readCtx l.ctx).flatMap Constraint.timeMetas).eraseDups φ =
-      false) :
+    (hop : openedIn registry.theory (readCtx l.ctx)
+      ((readCtx l.ctx).flatMap Constraint.timeMetas).eraseDups φ = false) :
     acceptedMoves registry D l.ctx l.memo l.next ≠ [] := by
   by_cases hff : φ = .ff
   · subst hff

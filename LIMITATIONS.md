@@ -3605,7 +3605,9 @@ one of which is at `#i`, which the search reads as the check does
 opened only where the check does (`openedIn`), whatever its path opened, so a
 formula whose instance its eager substitution changed is opened again; the check
 reads an existential of a message as opened also at an instance whose witness a
-substitution replaced by its definition; and every binder of a context the
+substitution replaced by its definition, and an existential as opened at an
+instance as given or in normal form, as the checker writes it
+(`Ctx.containsNormal`); and every binder of a context the
 checker reaches occurs in its body (`Invariant.bindersOccur`), so the opening is
 capture-free and its instance mentions the supply's next name.
 A guarded universal with an instance the check finds has a move

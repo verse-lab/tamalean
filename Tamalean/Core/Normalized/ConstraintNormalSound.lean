@@ -416,6 +416,22 @@ theorem Constraint.toNormal_node (T : GTheory Sig) (s : TimeMetaId) (n : Node Si
         else n.toNormal T) := by
   unfold Constraint.toNormal; split <;> simp_all
 
+/-- **The normal form of a constraint** is the constraint, or a formula, a sort condition or a
+node in normal form. -/
+theorem Constraint.toNormal_cases (T : GTheory Sig) (c : Constraint Sig) :
+    c.toNormal T = c ∨ (∃ φ, c = .formula φ ∧ c.toNormal T = .formula (φ.toNormal T [])) ∨
+      (∃ d, c = .termCondition d ∧ c.toNormal T = .termCondition (d.toNormal T)) ∨
+      ∃ s n, c = .node s n ∧ c.toNormal T = .node s (n.toNormal T) := by
+  unfold Constraint.toNormal
+  by_cases h : (T.constructorStructural || c.argwiseOnly T) = true
+  · simp only [h, ↓reduceIte, true_or]
+  · simp only [h, Bool.false_eq_true, ↓reduceIte]
+    cases c with
+    | formula φ => exact .inr (.inl ⟨φ, rfl, rfl⟩)
+    | termCondition d => exact .inr (.inr (.inl ⟨d, rfl, rfl⟩))
+    | node s n => exact .inr (.inr (.inr ⟨s, n, rfl, rfl⟩))
+    | _ => exact .inl rfl
+
 /-- A constraint in normal form is a node exactly when the constraint is. -/
 theorem Constraint.isNode_toNormal (T : GTheory Sig) (c : Constraint Sig) :
     (c.toNormal T).isNode = c.isNode := by
@@ -793,5 +809,28 @@ theorem Ctx.normal_of_structural {T : GTheory Sig} (h : T.constructorStructural 
 theorem ctxNormalB_iff (T : GTheory Sig) (ctx : Ctx Sig) :
     ctxNormalB T ctx = true ↔ Ctx.Normal T ctx := by
   simp [ctxNormalB, Ctx.Normal, List.all_eq_true]
+
+/-! ## A formula as given, or in normal form -/
+
+/-- A constraint of the context the context has, as given or in normal form. -/
+theorem Ctx.containsNormal_of_mem {T : GTheory Sig} {ctx : Ctx Sig} {c : Constraint Sig}
+    (h : c ∈ ctx) : ctx.containsNormal T c = true := by
+  simp [Ctx.containsNormal, h]
+
+/-- **A formula the context has, as given or in normal form** (`Ctx.containsNormal`): the
+context has the formula, or its normal form under no binder, which holds exactly when the formula
+does (`NNFFormula.evalT_toNormal`). -/
+theorem Ctx.mem_of_containsNormal {T : GTheory Sig} {ctx : Ctx Sig} {ψ : NNFFormula Sig}
+    (h : ctx.containsNormal T (.formula ψ) = true) :
+    ∃ ψ', Constraint.formula ψ' ∈ ctx ∧ (ψ' = ψ ∨ ψ' = ψ.toNormal T []) := by
+  simp only [Ctx.containsNormal, Bool.or_eq_true, List.contains_iff_mem] at h
+  rcases h with h | h
+  · exact ⟨ψ, h, .inl rfl⟩
+  · rcases Constraint.toNormal_cases T (.formula ψ) with
+      e | ⟨_, he, e⟩ | ⟨_, he, -⟩ | ⟨_, _, he, -⟩
+    · rw [e] at h; exact ⟨ψ, h, .inl rfl⟩
+    · cases he; rw [e] at h; exact ⟨_, h, .inr rfl⟩
+    · cases he
+    · cases he
 
 end Tamalean.Core.Refutation.Checker

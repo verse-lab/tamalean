@@ -216,7 +216,7 @@ def openGoals (registry : GRuleRegistry Sig)
     | .const _ => true
     | _ => false
   let formulas := (formulaList rc).eraseDups.filterMap fun φ =>
-    (formulaMove? rc memo φ).map fun m => match m with
+    (formulaMove? registry.theory rc memo φ).map fun m => match m with
       | none => (GoalKey.formula φ, GoalStatus.solved)
       | some r => (.formula φ, status r)
   let obs := observedList rc

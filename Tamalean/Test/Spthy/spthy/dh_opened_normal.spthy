@@ -1,0 +1,22 @@
+theory DHOpenedNormal
+begin
+
+/* The lemmas name ('g'^x)^y over variables they bind.  A formula keeps such a term as written,
+   while the checker writes the instance of an existential in normal form: once x and y are
+   opened at ?0 and ?1, the term is 'g'^(?0*?1). */
+
+builtins: diffie-hellman
+
+rule Gen:
+  [ Fr(~x) ] --[ Gen(~x) ]-> [ !Key(~x) ]
+
+rule Share:
+  [ !Key(x), Fr(~y) ] --[ Shared(x, ~y, 'g'^(x*~y)) ]-> [ ]
+
+lemma shared_exists:
+  exists-trace "Ex x y #i. Shared(x, y, ('g'^x)^y) @ i"
+
+lemma gen_before_share:
+  "All x #i. Gen(x) @ i ==> (All y #j. Shared(x, y, ('g'^x)^y) @ j ==> #i < #j)"
+
+end

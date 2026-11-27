@@ -195,8 +195,8 @@ theorem dck_of_mem_chainMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {ba
   unfold chainMoves at h
   exact dck_of_mem_filterMap (fun _ _ h => by dco_cases h) h
 
-theorem dck_of_mem_formulaMoves {ctx : Ctx Sig} {memo : Memo Sig} {r : Reduction Sig}
-    (h : r ∈ formulaMoves ctx memo) : r.dataChecked = true := by
+theorem dck_of_mem_formulaMoves {T : GTheory Sig} {ctx : Ctx Sig} {memo : Memo Sig}
+    {r : Reduction Sig} (h : r ∈ formulaMoves T ctx memo) : r.dataChecked = true := by
   unfold formulaMoves at h
   refine dck_of_mem_filterMap (fun φ r h => ?_) h
   have ho := Option.join_eq_some_iff.mp h
@@ -263,7 +263,7 @@ theorem dck_of_mem_chaseMoves {registry : GRuleRegistry Sig} {D : CriteriaData S
   unfold chaseMoves at h
   generalize hkd : kuDiscipline registry ctx _ = kd at h
   obtain ⟨origins, freshKU, kuOrigins⟩ := kd
-  generalize hfe : List.partition _ (formulaMoves ctx memo) = fe at h
+  generalize hfe : List.partition _ (formulaMoves registry.theory ctx memo) = fe at h
   obtain ⟨late, early⟩ := fe
   dsimp only at h
   generalize hdg : List.partition (memo.derivedTarget ctx) _ = dg at h
@@ -1354,7 +1354,7 @@ theorem mem_chaseMoves_of_mem_chainMoves {registry : GRuleRegistry Sig}
   unfold chaseMoves
   generalize kuDiscipline registry ctx _ = kd
   obtain ⟨origins, freshKU, kuOrigins⟩ := kd
-  generalize List.partition _ (formulaMoves ctx memo) = fe
+  generalize List.partition _ (formulaMoves registry.theory ctx memo) = fe
   obtain ⟨late, early⟩ := fe
   dsimp only
   generalize List.partition (memo.derivedTarget ctx) _ = dg
@@ -2095,7 +2095,7 @@ theorem mem_chaseMoves_of_origin {registry : GRuleRegistry Sig} {D : CriteriaDat
       | none => exact .inl (List.mem_filter.mpr ⟨hk, by simp [ho]⟩)
       | some p =>
           exact .inr (mem_filter_or (List.mem_filter.mpr ⟨hk, by simp [ho]⟩))
-  generalize List.partition _ (formulaMoves ctx memo) = fe
+  generalize List.partition _ (formulaMoves registry.theory ctx memo) = fe
   obtain ⟨late, early⟩ := fe
   dsimp only
   simp only [List.partition_eq_filter_filter, List.mem_append]

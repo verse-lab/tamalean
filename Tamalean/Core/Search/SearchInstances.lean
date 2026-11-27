@@ -921,8 +921,8 @@ theorem ia_of_mem_chainMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {bac
   unfold chainMoves at h
   exact ia_of_mem_filterMap (fun _ _ h => by ia_cases h) h
 
-theorem ia_of_mem_formulaMoves {ctx : Ctx Sig} {memo : Memo Sig} {r : Reduction Sig}
-    (h : r ∈ formulaMoves ctx memo) : InstanceOK ctx r := by
+theorem ia_of_mem_formulaMoves {T : GTheory Sig} {ctx : Ctx Sig} {memo : Memo Sig}
+    {r : Reduction Sig} (h : r ∈ formulaMoves T ctx memo) : InstanceOK ctx r := by
   unfold formulaMoves at h
   refine ia_of_mem_filterMap (fun φ r h => ?_) h
   have ho := Option.join_eq_some_iff.mp h
@@ -968,7 +968,7 @@ theorem ia_of_mem_chaseMoves {registry : GRuleRegistry Sig} {D : CriteriaData Si
   unfold chaseMoves at h
   generalize hkd : kuDiscipline registry ctx _ = kd at h
   obtain ⟨origins, freshKU, kuOrigins⟩ := kd
-  generalize hfe : List.partition _ (formulaMoves ctx memo) = fe at h
+  generalize hfe : List.partition _ (formulaMoves registry.theory ctx memo) = fe at h
   obtain ⟨late, early⟩ := fe
   dsimp only at h
   generalize hdg : List.partition (memo.derivedTarget ctx) _ = dg at h
