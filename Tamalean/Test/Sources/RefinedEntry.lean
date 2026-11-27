@@ -180,6 +180,16 @@ keep. -/
 #guard DH.registry_refinedTable.map (·.cases.length) == [9, 3, 2, 1, 3, 2]
 #guard DH.registry_sourceTable.map (·.cases.length) == [8, 4, 3, 2, 4, 3]
 
+-- In two cases of `KU(exp(?0, ?1))` the instance of `types` brings Bob's step
+-- (`OUT_BOB(m)`, logged by `Bob_recvAndSend`).  Its premise `Setup_Bob`, and the `!Sk` and
+-- `!Pubk` premises of `Bob_init` that produces it, are solved, as Tamarin 1.12.0's refined sources
+-- solve them (its `▶₀` of `Bob_recvAndSend`, `▶₁` and `▶₂` of `Bob_init`): no case leaves a
+-- premise open.
+#guard ((DH.registry_refinedTable.flatMap (·.cases)).filter fun c =>
+    !(unfedSteps c).isEmpty).length == 2
+#guard DH.registry_refinedTable.all fun e => e.cases.all fun c =>
+  (caseView registry c).premises.isEmpty
+
 /-- The sources the line registers for the traces the criteria keep: the refined table, then the
 table of the model's premise goals, with their certificate over those traces. -/
 example : DefaultGraphSourcesUnderCriteria.sources (registry := registry) =
