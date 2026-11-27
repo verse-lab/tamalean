@@ -5081,6 +5081,19 @@ Tamarin conjoins it to the counterexample. Also:
   restated so too (`Properties.types`), is proved by a plan of 55 nodes
   (`Examples/DH/Types.lean`). The step tactics after `refute_enter by_induction`
   do not mark the hypotheses;
+- `certify` and `certify_all_traces` run the searches of the step cases at once,
+  and those of the conjuncts of a lemma that is a conjunction at the top
+  (`onEachPartSearched`): each part is prepared in order, its search started as a
+  task of Lean's thread pool while fewer than `tamalean.threads` run (`0`, the
+  default: no bound but the pool's size, every hardware thread unless `lean -j`
+  says otherwise; `1`: one part after the other, as before), and the parts are
+  closed in order. Each part's search is the one it has alone, so the plans,
+  the messages and the first error are the same whatever the number. Tamarin
+  evaluates the cases of every proof step it reaches in parallel
+  (`cutOnSolvedDFS`, `lib/theory/src/Theory/Proof.hs:902-933`); here one part's
+  search runs on one thread: tasks inside the search were slower than the search
+  alone on WireGuard, all of them reading the same shared inputs and calling the
+  interpreted code of the model and the theories;
 - the `.spthy` reader reads `[use_induction]` and `[sources]` and drops them: a
   lemma is proved by induction where its proof says `certify by_induction`.
 

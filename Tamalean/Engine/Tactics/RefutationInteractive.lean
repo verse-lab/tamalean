@@ -87,6 +87,10 @@ context are closed there (`closeWithLeafPlan`).
   unless `ranked_by` says otherwise.
 * Without `by_induction`, the three tactics enter an all-traces lemma that is a conjunction at the
   top conjunct by conjunct (`conjunctGoals?`).
+* `certify` and `certify_all_traces` run the searches of these parts, step cases or conjuncts,
+  in parallel, and close the parts in order (`onEachPartSearched`, `tamalean.threads`): each
+  search is the one the part has alone, so the plans, the messages and the first error are the
+  same whatever the number of threads.
 
 All soundness rests on verified lemmas: `checkReductionR_step` for a step, `checkLeafPlan_sound`
 for a plan, `checkLeafPlan_sound_all` over every trace, and `checkLeafPlanPiece_sound` for a
@@ -179,6 +183,22 @@ register_option tamalean.kernelPieceNodes : Nat := {
 /-- Where `tamalean.kernelPieceNodes` asks for pieces but the plan is checked whole, because the
 search cannot compute the contexts its pieces start from. -/
 initialize Lean.registerTraceClass `tamalean.kernelPieces
+
+/-- **How many searches `certify` and `certify_all_traces` run at once** for the parts of a goal
+that each have a search of their own: the step cases of `by_induction`, and the conjuncts of a
+lemma that is a conjunction at the top (`onEachPartSearched`).  `0`, the default: every part's
+search at once, as tasks of Lean's thread pool, which has as many workers as `lean -j` says
+(every hardware thread unless told otherwise; a library sets it with `moreLeanArgs = ["-j",
+"N"]` in the lakefile).  `1`: one part at a time, prepared, searched and closed before the next is
+prepared, with the memory of one search.  `k`: at most `k` searches at once.  Whatever the number,
+each part's search is the one it has alone, and the parts are closed in order, so the plans, the
+messages and the first error reported are the same; a part's search does not wait for the
+kernel's checks of the parts before it. -/
+register_option tamalean.threads : Nat := {
+  defValue := 0
+  descr := "how many searches certify and certify_all_traces run at once for the step cases of \
+    an induction or the conjuncts of a lemma (0: all, on Lean's thread pool; 1: one at a time)"
+}
 
 namespace Tamalean.Core.Refutation.Interactive
 
@@ -1988,22 +2008,51 @@ Lean's context, a theorem the kernel checks too (`closeWithLeafPlan`).  Fast sea
 kernel-checked result, and the axioms of an ordinary proof.  `certify_all_traces` does the same over every trace
 (`checkLeafPlan_sound_all`). -/
 
-private unsafe def evalCertifyUnlimitedImpl (f : Expr) (fuel : Nat) : MetaM Search.CertifyD := do
+private unsafe def evalCertifyTaskImpl (f : Expr) (fuel : Nat)
+    (prio : Task.Priority := .default) : MetaM (Task Search.CertifyD) := do
   -- the search as a function of its fuel, which the compiled code runs when it is applied, on a
   -- thread of its own: Lean counts heartbeats per thread
   let f ← evalExpr (Nat → Search.CertifyD)
     (← mkArrow (mkConst ``Nat) (mkConst ``Search.CertifyD)) f
-  IO.wait (Task.spawn (prio := .dedicated) fun _ => f fuel)
+  return Task.spawn (prio := prio) fun _ => f fuel
 
-/-- **The search, with no heartbeat limit**: the search `f`, evaluated compiled at the fuel
-`fuel`, run on a thread of its own, whose heartbeats Lean does not count toward the limit of the
-tactic and of the kernel's checks of its answer, which keep their limits.  The fuel bounds the
-search.  `certify` and `certify_all_traces` run their searches so, for a plan and for a trace:
-over every trace, where no criterion closes a case, a failing search can run a minute, and a
-search of a large model, such as WireGuard's step cases, minutes. -/
-@[implemented_by evalCertifyUnlimitedImpl]
-private def evalCertifyUnlimited (_f : Expr) (_fuel : Nat) : MetaM Search.CertifyD :=
-  return .failure "not evaluated"
+/-- **The search, with no heartbeat limit, started**: the search `f`, evaluated compiled at the
+fuel `fuel`, as a task with the priority `prio` (by default one of Lean's thread pool), which is
+returned at once.  The task runs on a thread of its own, whose heartbeats Lean does not count
+toward the limit of the tactic and of the kernel's checks of its answer, which keep their limits.
+The fuel bounds the search.  `certify` and `certify_all_traces` run their searches so, for a plan
+and for a trace: over every trace, where no criterion closes a case, a failing search can run a
+minute, and a search of a large model, such as WireGuard's step cases, minutes. -/
+@[implemented_by evalCertifyTaskImpl]
+private def evalCertifyTask (_f : Expr) (_fuel : Nat) (_prio : Task.Priority := .default) :
+    MetaM (Task Search.CertifyD) :=
+  return .pure (.failure "not evaluated")
+
+/-- **The search, with no heartbeat limit** (`evalCertifyTask`), on a dedicated thread, waited
+for. -/
+private def evalCertifyUnlimited (f : Expr) (fuel : Nat) : MetaM Search.CertifyD := do
+  IO.wait (← evalCertifyTask f fuel .dedicated)
+
+/-- **A search, prepared** (`certifyCurrentLeafPrepare`): the leaf `goal` it starts from, the
+search as a closed term, a function of the fuel, the fuel, and the rest of the proof of the leaf
+once the search has answered, which runs with `goal` as the main goal. -/
+structure PreparedSearch where
+  goal : MVarId
+  search : Expr
+  fuel : Nat
+  finish : Search.CertifyD → TacticM Unit
+
+/-- The prepared search started as a task of Lean's thread pool (`evalCertifyTask`). -/
+private def PreparedSearch.start (p : PreparedSearch) : TacticM (Task Search.CertifyD) := do
+  profileitM Exception "tamalean search" (← getOptions) do
+    p.goal.withContext (evalCertifyTask p.search p.fuel)
+
+/-- The prepared search run at once, on a dedicated thread (`evalCertifyUnlimited`), and then the
+rest of the proof of its leaf, the main goal. -/
+def PreparedSearch.run (p : PreparedSearch) : TacticM Unit := do
+  let answer ← profileitM Exception "tamalean search" (← getOptions) do
+    p.goal.withContext (evalCertifyUnlimited p.search p.fuel)
+  p.finish answer
 
 /-- A witness the search returns, rebuilt as a literal term. -/
 private def witnessE (sc : SymCtx) (w : Search.WitnessD) : MetaM Expr := do
@@ -2216,10 +2265,75 @@ private def closeCurrentLeafWithLeaves (tactic : String) (data : Search.LeafPlan
   replaceMainGoal []
   return d
 
-/-- Shared back half of `certify`, `certify_leaf` and `certify_all_traces`: synthesize from the
-current interactive leaf, reify the result as a literal plan, and let the kernel check it.  A
-failed search is reported as `tacticName`'s, suggesting `tacticName` at twice the fuel, and then
-`failureHint`.
+/-- **The plan a search answered** (`certifyCurrentLeafPrepare`), on the leaf that is the main
+goal, with `sig`, `registry` and `D` the leaf's signature, registry and the criteria's data: a
+failure is reported as `tacticName`'s, with `failureHint`, and a trace as an attack, once the
+kernel accepts it, or as an error where it does not. -/
+private def answerPlan (tacticName failureHint : String) (attack? : Option (Expr × AttackOver))
+    (sig registry D : Expr) (answer : Search.CertifyD) : TacticM Search.LeafPlanData := do
+  match answer with
+  | .plan d => pure d
+  | .trace w₀ text₀ =>
+      let some (ψ, over) := attack?
+        | throwError "{tacticName}: the search returned a trace that was not asked for"
+      -- the trace reported: its redundancy elimination under the criteria the leaf was
+      -- entered over (the statement's, or the model's for a lemma over every trace), where
+      -- that changes it and the same Boolean is true on the result
+      let criteria := match over with
+        | .everyTrace => "the model's criteria"
+        | _ => "the statement's criteria"
+      let (w, text, note) ← match ← eliminatedTrace sig registry (← recoverNonRedundantHyp).1
+          D ψ over.builtinCriteria? "attack" w₀ with
+        | .eliminated w' text' =>
+            pure (w', text', s!"\nThe redundancy elimination of {criteria} changes the trace \
+              built from a leaf of the search ({w₀.length} steps) into the one below.")
+        | .rejected fails why =>
+            -- over the built-in criteria the kernel checks that they keep the trace
+            pure (w₀, text₀, if over.builtinCriteria? then "" else
+              s!"\n{(rejectedNote "attack" criteria fails why).capitalize}; the trace below \
+                is the one built from a leaf of the search.")
+        | .unchanged => pure (w₀, text₀, "")
+      let wE ← witnessE (← mkSymCtx tacticName sig registry) w
+      -- the kernel evaluates the check: only a trace it accepts is reported as an attack
+      let chk := witnessCheckE sig registry ψ wE
+      let chk := if over.builtinCriteria? then
+          mkApp2 (mkConst ``and) chk (mkAppN (mkConst ``Witness.nonRedundantB) #[sig, registry, D, wE])
+        else chk
+      let (ok, ms) ← kernelAccepts chk
+      unless ok do
+        throwError "{tacticName}: the search failed, and the kernel does not confirm the \
+          trace built from one of its open leaves, which the compiled check accepts as an \
+          attack; so no attack is reported, and the leaf stays a candidate:\n{text}"
+      if tamalean.certifyStats.get (← getOptions) then
+        logInfo s!"{tacticName}: attack of {w.length} steps, checked by the kernel in {ms} ms"
+      let trace := s!"attack trace ({w.length} steps; ~n is a fresh name, $c a public \
+        name):\n{text}"
+      match over with
+      | .everyTrace =>
+          throwError "{tacticName}: the lemma is false: the search found an attack, and the \
+            kernel checked that it is a trace of the model that violates the lemma\
+            {note}\n{trace}"
+      | .builtinCriteria =>
+          -- the strong form: the trace is one the criteria keep, which the check decides
+          throwError "{tacticName}: the lemma is false over non-redundant traces: the search \
+            found an attack, and the kernel checked that it is a trace of the model that \
+            violates the lemma's formula and passes the model's redundancy criteria, the \
+            built-in ones, which `Witness.nonRedundantB` decides{note}\n{trace}"
+      | .bridge why =>
+          -- the general form: the bridge takes the trace to the traces the criteria keep
+          throwError "{tacticName}: the lemma is false over non-redundant traces: the search \
+            found an attack, and the kernel checked that it is a trace of the model that \
+            violates the lemma's formula.  The kernel's check of a trace does not decide \
+            these criteria ({why}), and need not: the formula is bridgeable, so the \
+            trace's redundancy elimination is a trace they keep that violates it too \
+            (`Witness.not_holdsNonRedundant_of_check_of_bridgeable`){note}\n{trace}"
+  | .failure msg => throwError "{tacticName}: {msg}\n{failureHint}"
+
+/-- Shared back half of `certify`, `certify_leaf` and `certify_all_traces`, **prepared**: the
+search from the current interactive leaf, and the rest, which reifies its result as a literal
+plan and lets the kernel check it (`PreparedSearch`; `PreparedSearch.run` runs the search and the
+rest, `onEachPartSearched` the searches of several parts at once).  A failed search is reported
+as `tacticName`'s, suggesting `tacticName` at twice the fuel, and then `failureHint`.
 
 The leaf is one entered over non-redundant traces.  The search runs with the data of the criteria
 of its `hnonredundant` (`searchCriteria`): it splits pairs eagerly, merges and orders as they let
@@ -2258,18 +2372,21 @@ literal term (`Witness.check`, and `Witness.nonRedundantB` for a statement over 
 built-in criteria keep, which it decides), and only a trace the kernel accepts is reported as an
 attack: over other criteria the bridge takes it to the traces they keep.  The goal cannot be
 proved either way: the report is an error.  `noAttackNote` is what a report adds when the leaf it
-reports is solved, or one the search is stuck at, and no trace was asked for. -/
-private def certifyCurrentLeafCore (tacticName failureHint : String)
+reports is solved, or one the search is stuck at, and no trace was asked for.
+
+**Prepared, then run.**  What comes before the search (the leaf in normal form, the criteria's
+data, the seeded lemmas) is done here, and the search is returned as a closed term with the rest
+as a function of its answer, so that the searches of several parts of a goal can run at once. -/
+private def certifyCurrentLeafPrepare (tacticName failureHint : String)
     (usingStx? : Option Syntax) (fuel : Nat) (lemmasStx? : Option Syntax)
     (attack? : Option (Expr × AttackOver) := none) (overEveryTrace : Bool := false)
     (noAttackNote : List String := []) (rankedStx? : Option Syntax := none)
     (hypotheses : Nat := 0) (nrLemmasStx? : Option Syntax := none) (onLemma : Bool := false) :
-    TacticM Unit := do
+    TacticM PreparedSearch := do
   -- the search starts from the leaf in normal form
   let g ← normalizeLeafGoal (← getMainGoal)
   replaceMainGoal [g]
-  let (plan, graph?) ← g.withContext
-      (α := Search.LeafPlanData × Option GraphData) do
+  g.withContext do
     let (sig, registry, _, ctx) ← parseInteractiveGoal g
     let criteria? ← if overEveryTrace then pure none
       else pure (some (← recoverNonRedundantHyp).1)
@@ -2290,7 +2407,7 @@ private def certifyCurrentLeafCore (tacticName failureHint : String)
     let want ← wantedE sig (attack?.map fun (ψ, over) => (ψ, over.builtinCriteria?, "attack"))
     let probablyFalse := if overEveryTrace then [Search.noTraceNote] else noAttackNote
     -- the plan comes with an explicit leaf for every case, hinted; the search runs with no
-    -- heartbeat limit, since its fuel bounds it (`evalCertifyUnlimited`); over every trace, on a
+    -- heartbeat limit, since its fuel bounds it (`evalCertifyTask`); over every trace, on a
     -- lemma, where it builds no trace, it stops at the first leaf with no move
     -- (`Search.allTracesData`)
     let search := fun (fuelE : Expr) =>
@@ -2298,75 +2415,31 @@ private def certifyCurrentLeafCore (tacticName failureHint : String)
         #[registry, D, lemmasExpr, fuelE, ctx, raise, toExpr probablyFalse]
       else mkAppM ``Search.certifyData
         #[registry, D, lemmasExpr, fuelE, ctx, raise, want, toExpr probablyFalse]
-    let answer ← profileitM Exception "tamalean search" (← getOptions) do
-      let f ← withLocalDeclD `fuel (mkConst ``Nat) fun x => do mkLambdaFVars #[x] (← search x)
-      evalCertifyUnlimited f fuel
-    let d ← match answer with
-      | .plan d => pure d
-      | .trace w₀ text₀ =>
-          let some (ψ, over) := attack?
-            | throwError "{tacticName}: the search returned a trace that was not asked for"
-          -- the trace reported: its redundancy elimination under the criteria the leaf was
-          -- entered over (the statement's, or the model's for a lemma over every trace), where
-          -- that changes it and the same Boolean is true on the result
-          let criteria := match over with
-            | .everyTrace => "the model's criteria"
-            | _ => "the statement's criteria"
-          let (w, text, note) ← match ← eliminatedTrace sig registry (← recoverNonRedundantHyp).1
-              D ψ over.builtinCriteria? "attack" w₀ with
-            | .eliminated w' text' =>
-                pure (w', text', s!"\nThe redundancy elimination of {criteria} changes the trace \
-                  built from a leaf of the search ({w₀.length} steps) into the one below.")
-            | .rejected fails why =>
-                -- over the built-in criteria the kernel checks that they keep the trace
-                pure (w₀, text₀, if over.builtinCriteria? then "" else
-                  s!"\n{(rejectedNote "attack" criteria fails why).capitalize}; the trace below \
-                    is the one built from a leaf of the search.")
-            | .unchanged => pure (w₀, text₀, "")
-          let wE ← witnessE (← mkSymCtx tacticName sig registry) w
-          -- the kernel evaluates the check: only a trace it accepts is reported as an attack
-          let chk := witnessCheckE sig registry ψ wE
-          let chk := if over.builtinCriteria? then
-              mkApp2 (mkConst ``and) chk (mkAppN (mkConst ``Witness.nonRedundantB) #[sig, registry, D, wE])
-            else chk
-          let (ok, ms) ← kernelAccepts chk
-          unless ok do
-            throwError "{tacticName}: the search failed, and the kernel does not confirm the \
-              trace built from one of its open leaves, which the compiled check accepts as an \
-              attack; so no attack is reported, and the leaf stays a candidate:\n{text}"
-          if tamalean.certifyStats.get (← getOptions) then
-            logInfo s!"{tacticName}: attack of {w.length} steps, checked by the kernel in {ms} ms"
-          let trace := s!"attack trace ({w.length} steps; ~n is a fresh name, $c a public \
-            name):\n{text}"
-          match over with
-          | .everyTrace =>
-              throwError "{tacticName}: the lemma is false: the search found an attack, and the \
-                kernel checked that it is a trace of the model that violates the lemma\
-                {note}\n{trace}"
-          | .builtinCriteria =>
-              -- the strong form: the trace is one the criteria keep, which the check decides
-              throwError "{tacticName}: the lemma is false over non-redundant traces: the search \
-                found an attack, and the kernel checked that it is a trace of the model that \
-                violates the lemma's formula and passes the model's redundancy criteria, the \
-                built-in ones, which `Witness.nonRedundantB` decides{note}\n{trace}"
-          | .bridge why =>
-              -- the general form: the bridge takes the trace to the traces the criteria keep
-              throwError "{tacticName}: the lemma is false over non-redundant traces: the search \
-                found an attack, and the kernel checked that it is a trace of the model that \
-                violates the lemma's formula.  The kernel's check of a trace does not decide \
-                these criteria ({why}), and need not: the formula is bridgeable, so the \
-                trace's redundancy elimination is a trace they keep that violates it too \
-                (`Witness.not_holdsNonRedundant_of_check_of_bridgeable`){note}\n{trace}"
-      | .failure msg => throwError "{tacticName}: {msg}\n{failureHint}"
-    return (d, graph?)
-  -- the statistics of the plan as checked
-  let d ← closeCurrentLeafWithLeaves tacticName plan overEveryTrace graph?
-  if tamalean.certifyStats.get (← getOptions) then
-    logInfo (leafPlanStats tacticName
-      (if overEveryTrace then "every trace" else "non-redundant traces") d)
-    logInfo (leafPlanCensus tacticName d)
-  if tamalean.certifyTrace.get (← getOptions) then
-    logInfo m!"{tacticName}: the plan in Tamarin's proof syntax:\n{"\n".intercalate d.trace.get}"
+    let f ← withLocalDeclD `fuel (mkConst ``Nat) fun x => do mkLambdaFVars #[x] (← search x)
+    -- the rest, once the search has answered, on the leaf `g`, the main goal
+    let finish : Search.CertifyD → TacticM Unit := fun answer => do
+      let plan ← g.withContext
+        (answerPlan tacticName failureHint attack? sig registry D answer)
+      -- the statistics of the plan as checked
+      let d ← closeCurrentLeafWithLeaves tacticName plan overEveryTrace graph?
+      if tamalean.certifyStats.get (← getOptions) then
+        logInfo (leafPlanStats tacticName
+          (if overEveryTrace then "every trace" else "non-redundant traces") d)
+        logInfo (leafPlanCensus tacticName d)
+      if tamalean.certifyTrace.get (← getOptions) then
+        let lines := "\n".intercalate d.trace.get
+        logInfo m!"{tacticName}: the plan in Tamarin's proof syntax:\n{lines}"
+    return { goal := g, search := f, fuel, finish }
+
+/-- `certifyCurrentLeafPrepare`, and the search and the rest run at once. -/
+private def certifyCurrentLeafCore (tacticName failureHint : String)
+    (usingStx? : Option Syntax) (fuel : Nat) (lemmasStx? : Option Syntax)
+    (attack? : Option (Expr × AttackOver) := none) (overEveryTrace : Bool := false)
+    (noAttackNote : List String := []) (rankedStx? : Option Syntax := none)
+    (hypotheses : Nat := 0) (nrLemmasStx? : Option Syntax := none) (onLemma : Bool := false) :
+    TacticM Unit := do
+  (← certifyCurrentLeafPrepare tacticName failureHint usingStx? fuel lemmasStx? attack?
+    overEveryTrace noAttackNote rankedStx? hypotheses nrLemmasStx? onLemma).run
 
 /-- `certify_leaf [fuel] [using S] [with lemmas]` — seed the lemmas into the current
 interactive leaf (the registry's `DefaultLemmas` without a `with` clause; not those the leaf
@@ -2944,6 +3017,138 @@ def onEachStepCase (tactic : String) (gs : List MVarId) (k : TacticM Unit) : Tac
   onEachPart gs (fun i n => if n == 1 then s!"{tactic} by_induction: the step case"
     else s!"{tactic} by_induction: step case {i} of {n}") k
 
+/-- Run `k` with the messages it logs set aside: its result, or its exception, and the messages
+it logged, in order; the message log is left as it was.  An exception restores the state from
+before `k` (`TacticM`'s `try`), and with it drops the messages `k` logged, as `onEachPart` drops
+those of a part whose error it reports. -/
+private def withMessagesAside (k : TacticM α) :
+    TacticM (Except Exception α × PersistentArray Message) := do
+  let before ← Core.getMessageLog
+  Core.setMessageLog { before with unreported := {} }
+  let r ← try Except.ok <$> k catch e => pure (.error e)
+  let after ← Core.getMessageLog
+  Core.setMessageLog { after with unreported := before.unreported }
+  return (r, after.unreported)
+
+/-- Log the messages `msgs` set aside (`withMessagesAside`), after those logged so far. -/
+private def logSetAside (msgs : PersistentArray Message) : TacticM Unit :=
+  modifyThe Core.State fun s =>
+    { s with messages := { s.messages with unreported := s.messages.unreported ++ msgs } }
+
+/-- What the preparation of a part gave (`onEachPartSearched`): its search, prepared, and the task
+that runs it once it is started; or no search, the part proved or left as these goals; or the
+error it raised. -/
+private inductive PartPrepared where
+  | search (p : PreparedSearch) (task? : Option (Task Search.CertifyD))
+  | done (left : List MVarId)
+  | failed (e : Exception)
+
+private instance : Inhabited PartPrepared := ⟨.done []⟩
+
+/-- **The parts `gs` of a goal, their searches run at once, closed in order.**  `prepare` prepares
+the part that is the main goal: it does what comes before the part's search and returns that
+search (`PreparedSearch`, `certifyCurrentLeafPrepare`), or proves the part, or leaves goals, with
+no search (`none`).  With `tamalean.threads` `1`, each part is prepared, searched and closed
+before the next is prepared (`onEachPart`, `PreparedSearch.run`).  Otherwise the parts are
+prepared in order and each search started as soon as fewer than `tamalean.threads` run (`0`: no
+bound but the size of Lean's thread pool), as a task of Lean's thread pool (`evalCertifyTask`),
+and the parts are closed in order, each once its search has answered.
+
+**What does not change.**  Each part's search is a pure function of what its preparation gives,
+which depends on that part alone, so it is the search the part has when it is prepared alone, and
+each part is closed from its search's answer, in order: the proof, the plans and the messages are
+those of `onEachPart`.  The messages a part's preparation logs are set aside and logged where
+`onEachPart` logs them, before those of its closing (`withMessagesAside`).  The first error, in
+the parts' order, is reported as `onEachPart` reports it, as that of the part `part i n`: an error
+of a later part's preparation waits until the parts before it are closed, and no part after it is
+prepared.  The searches of later parts that have started run to the end of their fuel, as
+Tamarin's parallel proof search lets the threads it started run (`cutOnSolvedDFS`,
+`lib/theory/src/Theory/Proof.hs:896-898`).
+
+**What changes**: when the work is done.  The preparations of later parts come before the closing
+of earlier ones, and so do the kernel's evaluations they make, while the searches run; and the
+memory of the searches that run at once, which `tamalean.threads` bounds. -/
+def onEachPartSearched (gs : List MVarId) (part : Nat → Nat → String)
+    (prepare : TacticM (Option PreparedSearch)) : TacticM Unit := do
+  let threads := tamalean.threads.get (← getOptions)
+  let n := gs.length
+  if threads == 1 || n ≤ 1 then
+    onEachPart gs part do if let some p ← prepare then p.run
+    return
+  let limit := if threads == 0 then n else threads
+  let gs := gs.toArray
+  let wrap := fun (i : Nat) (e : Exception) => match e with
+    | .error ref msg => Exception.error ref m!"{part (i + 1) n}:\n{msg}"
+    | e => e
+  -- the parts prepared, in order, each with the messages its preparation logged
+  let mut parts : Array (PartPrepared × PersistentArray Message) := #[]
+  -- the parts before `next` have their searches started, or have none
+  let mut next := 0
+  -- the searches started whose answers are not known to be there
+  let mut running : List (Task Search.CertifyD) := []
+  -- whether a part's preparation failed: no later part is prepared
+  let mut failed := false
+  let mut left : List MVarId := []
+  for i in [0:n] do
+    -- until part `i` can be closed: start the searches the bound allows, prepare the next part,
+    -- or wait for a search to answer
+    repeat
+      while next < parts.size && running.length < limit do
+        if let (.search p none, msgs) := parts[next]! then
+          let t ← p.start
+          parts := parts.set! next (.search p (some t), msgs)
+          running := t :: running
+        next := next + 1
+      if h : i < parts.size then
+        match parts[i].1 with
+        | .search _ (some t) => if (← IO.hasFinished t) then break
+        | .search _ none => pure ()
+        | _ => break
+      if parts.size < n && !failed then
+        setGoals [gs[parts.size]!]
+        let (r, msgs) ← withMessagesAside do
+          let p? ← prepare
+          return (p?, ← getGoals)
+        let prepared := match r with
+          | .ok (some p, _) => PartPrepared.search p none
+          | .ok (none, left') => .done left'
+          | .error e => .failed e
+        if let .failed e := prepared then
+          -- an interrupt is not an error of the part
+          if e.isInterrupt then throw e
+          failed := true
+        parts := parts.push (prepared, msgs)
+        continue
+      match running with
+      | [] => break
+      | t :: ts =>
+          let _ ← IO.waitAny (t :: ts)
+          running ← running.filterM fun t => return !(← IO.hasFinished t)
+    -- close part `i`, as `onEachPart` does
+    let (prepared, msgs) := parts[i]!
+    match prepared with
+    | .failed e => throw (wrap i e)
+    | .done left' =>
+        logSetAside msgs
+        left := left ++ left'
+    | .search p t? =>
+        let answer ← profileitM Exception "tamalean search" (← getOptions) do
+          IO.wait (← match t? with | some t => pure t | none => p.start)
+        setGoals [p.goal]
+        try
+          logSetAside msgs
+          p.finish answer
+        catch e => throw (wrap i e)
+        left := left ++ (← getGoals)
+  setGoals left
+
+/-- `onEachPartSearched` on the step cases `gs`, an error reported as that of its step case
+(`onEachStepCase`). -/
+def onEachStepCaseSearched (tactic : String) (gs : List MVarId)
+    (prepare : TacticM (Option PreparedSearch)) : TacticM Unit :=
+  onEachPartSearched gs (fun i n => if n == 1 then s!"{tactic} by_induction: the step case"
+    else s!"{tactic} by_induction: step case {i} of {n}") prepare
+
 /-- **`refute_enter by_induction`**: enter the goal by the step cases of its lemma
 (`enterStepCases`), over non-redundant traces, a goal each; a step case the search judges closed is
 closed at once (`rcloseCore`), as `refute_enter` closes a seed. -/
@@ -2966,6 +3171,14 @@ def byParts (tactic : String) (k : TacticM Unit) : TacticM Unit := do
   match ← conjunctGoals? (← getMainGoal) with
   | some gs => onEachPart gs (fun i n => s!"{tactic}: conjunct {i} of {n}") k
   | none => k
+
+/-- `byParts` for a `prepare` that prepares a part's search (`onEachPartSearched`): the searches of
+the conjuncts run at once, and the conjuncts are closed in order. -/
+def byPartsSearched (tactic : String) (prepare : TacticM (Option PreparedSearch)) :
+    TacticM Unit := do
+  match ← conjunctGoals? (← getMainGoal) with
+  | some gs => onEachPartSearched gs (fun i n => s!"{tactic}: conjunct {i} of {n}") prepare
+  | none => if let some p ← prepare then p.run
 
 /-- `certify [fuel] [using S] [with lemmas]` — seed the lemmas (the registry's
 `DefaultLemmas` without a `with` clause), synthesize compiled, verify in the kernel.
@@ -2999,10 +3212,17 @@ and the report is about that leaf (`Search.allTracesData`), as `certify_all_trac
 With `byInduction`, the lemma is read for the induction first (`readStepCases`), and the goal is
 entered by its step cases (`enterStepCases`), each refuted by its own search, which marks the
 hypotheses (`CriteriaData.hypotheses`); the attack such a search reports is a trace that
-violates the lemma, which the kernel checks as above. -/
-def certifyCore (usingStx? : Option Syntax) (fuel : Nat := 26)
+violates the lemma, which the kernel checks as above.  The step cases' searches run at once, and
+the step cases are closed in order (`onEachStepCaseSearched`).
+
+**Prepared.**  The search of the goal's seed is returned, not run (`PreparedSearch`), so that
+the searches of the conjuncts of a lemma run at once too (`byPartsSearched`); `certifyCore` runs
+it.  A goal with no such search gives `none`: a goal a trace proves, a seed the entry closes, and
+step cases, which this closes. -/
+def certifyPart (usingStx? : Option Syntax) (fuel : Nat := 26)
     (lemmasStx? : Option Syntax := none) (rankedStx? : Option Syntax := none)
-    (byInduction : Bool := false) (nrLemmasStx? : Option Syntax := none) : TacticM Unit := do
+    (byInduction : Bool := false) (nrLemmasStx? : Option Syntax := none) :
+    TacticM (Option PreparedSearch) := do
   -- by induction: the lemma and its restrictions, read from the statement as it is written
   let cases? ← if byInduction then some <$> readStepCases "certify" (← getMainGoal)
     else pure none
@@ -3011,10 +3231,10 @@ def certifyCore (usingStx? : Option Syntax) (fuel : Nat := 26)
   -- a goal proved by a trace: the trace is built from the search for the opposite lemma
   if let some goal ← Witness.Tactic.witnessGoal? t then
     certifyWitnessCore goal usingStx? fuel lemmasStx? rankedStx? nrLemmasStx?
-    return
+    return none
   if let some goal ← Witness.Tactic.nonRedundantGoal? t then
     certifyWitnessCore goal usingStx? fuel lemmasStx? rankedStx? nrLemmasStx?
-    return
+    return none
   -- what an attack on the lemma must satisfy: its negation, and the criteria where the statement
   -- is over the traces the built-in criteria keep, which `Witness.nonRedundantB` decides
   let negE : Expr → Expr → MetaM (Option (Expr × Expr)) := fun registry φ => do
@@ -3047,7 +3267,7 @@ def certifyCore (usingStx? : Option Syntax) (fuel : Nat := 26)
                     pure none
     | _ => pure none
   let search := fun (hypotheses : Nat) =>
-    certifyCurrentLeafCore "certify"
+    certifyCurrentLeafPrepare "certify"
       "(continue by hand from `refute_enter` with \
 `steps?`, then `chase <fact>`/`origin <action>`/`collide <n>`/`close_suffix`, or `refute`.)"
       usingStx? fuel lemmasStx? (attack? := attack?) (noAttackNote := noAttackNote)
@@ -3055,15 +3275,22 @@ def certifyCore (usingStx? : Option Syntax) (fuel : Nat := 26)
       (onLemma := true)
   if let some inp := cases? then
     -- a lemma the bridge does not take to non-redundant traces is refused here
-    onEachStepCase "certify" (← enterStepCases "certify" inp) do
+    onEachStepCaseSearched "certify" (← enterStepCases "certify" inp) do
       seedWithClause lemmasStx? nrLemmasStx?
-      search inp.conjuncts
-    return
+      some <$> search inp.conjuncts
+    return none
   -- a lemma the bridge does not take to non-redundant traces is refused here
   enterSeed "certify"
-  if (← getGoals).isEmpty then return
+  if (← getGoals).isEmpty then return none
   seedWithClause lemmasStx? nrLemmasStx?
-  search 0
+  some <$> search 0
+
+/-- `certify`: `certifyPart`, and the search it prepares run. -/
+def certifyCore (usingStx? : Option Syntax) (fuel : Nat := 26)
+    (lemmasStx? : Option Syntax := none) (rankedStx? : Option Syntax := none)
+    (byInduction : Bool := false) (nrLemmasStx? : Option Syntax := none) : TacticM Unit := do
+  if let some p ← certifyPart usingStx? fuel lemmasStx? rankedStx? byInduction nrLemmasStx? then
+    p.run
 
 /-- `certify_all_traces [fuel] [using S] [with lemmas]` — prove an all-traces lemma **over
 every trace**: `ModuloTheory.Holds registry φ`, or `TraceFormula.Holds registry φ` over
@@ -3082,9 +3309,14 @@ statement over non-redundant traces are `certify`'s.
 **Its sources are certified over every trace.**  It reads the registry's graph sources over every
 trace (`DefaultGraphSources`) and not those under its criteria; handwritten graph sources of a
 `using` clause that are certified only under the model's criteria are refused, by name, before
-the search (`usingCertificate`). -/
-def certifyAllTracesCore (usingStx? : Option Syntax) (fuel : Nat := 26)
-    (lemmasStx? : Option Syntax := none) (byInduction : Bool := false) : TacticM Unit := do
+the search (`usingCertificate`).
+
+**Prepared**, as `certifyPart` is: the search of the goal's seed is returned, not run; with
+`byInduction` the step cases are closed here, their searches at once (`onEachStepCaseSearched`),
+and the result is `none`. -/
+def certifyAllTracesPart (usingStx? : Option Syntax) (fuel : Nat := 26)
+    (lemmasStx? : Option Syntax := none) (byInduction : Bool := false) :
+    TacticM (Option PreparedSearch) := do
   -- by induction: the lemma and its restrictions, read from the statement as it is written
   let cases? ← if byInduction then some <$> readStepCases "certify_all_traces" (← getMainGoal)
     else pure none
@@ -3103,20 +3335,25 @@ def certifyAllTracesCore (usingStx? : Option Syntax) (fuel : Nat := 26)
   | .holdsNonRedundant .. => refuse "stated over non-redundant traces: use `certify`"
   | _ => refuse "neither"
   let search := fun (hypotheses : Nat) =>
-    certifyCurrentLeafCore "certify_all_traces"
+    certifyCurrentLeafPrepare "certify_all_traces"
       "(there are no step tactics over every trace: to continue by hand, state the lemma over \
 non-redundant traces and enter it with `refute_enter`.)"
       usingStx? fuel lemmasStx? (overEveryTrace := true) (hypotheses := hypotheses)
       (onLemma := true)
   if let some inp := cases? then
-    onEachStepCase "certify_all_traces"
+    onEachStepCaseSearched "certify_all_traces"
         (← enterStepCases "certify_all_traces" inp (overEveryTrace := true)) do
       seedWithClause lemmasStx?
-      search inp.conjuncts
-    return
+      some <$> search inp.conjuncts
+    return none
   enterSeedOverEveryTrace
   seedWithClause lemmasStx?
-  search 0
+  some <$> search 0
+
+/-- `certify_all_traces`: `certifyAllTracesPart`, and the search it prepares run. -/
+def certifyAllTracesCore (usingStx? : Option Syntax) (fuel : Nat := 26)
+    (lemmasStx? : Option Syntax := none) (byInduction : Bool := false) : TacticM Unit := do
+  if let some p ← certifyAllTracesPart usingStx? fuel lemmasStx? byInduction then p.run
 
 /-! ## Tactic surface
 
@@ -3231,7 +3468,10 @@ order changes which plan the search finds and whether its fuel suffices, not wha
 completeness statements say.
 
 An all-traces lemma that is a conjunction at the top is proved conjunct by conjunct, each by its
-own search; an exists-trace lemma is not split, its conjuncts being about one trace.
+own search; an exists-trace lemma is not split, its conjuncts being about one trace.  The
+conjuncts' searches run at once, as many as `tamalean.threads` allows (by default as many as
+Lean's thread pool runs), and the conjuncts are closed in order, so the plans, the messages and
+the first error are those of one search after the other (`onEachPartSearched`).
 
 `with lemmas` seeds lemmas that hold on every trace (`ReusableLemma.Holds`); `with_nonredundant
 lemmas` seeds lemmas that hold on the traces the criteria keep only (`ReusableLemma.HoldsOn`, a
@@ -3248,7 +3488,8 @@ its restrictions, the **hypothesis**, the lemma relativized to the positions bef
 `Induction.holdsNonRedundant_of_stepCases` gives the lemma from the refutation.  A conjunction of
 such lemmas at the top is proved by mutual induction: one step case per conjunct, each with the
 hypotheses of all of them, each refuted by its own search, which ranks what the hypotheses bring
-as Tamarin does (`Heuristic.induction`) unless a `ranked_by` clause says otherwise.  A statement
+as Tamarin does (`Heuristic.induction`) unless a `ranked_by` clause says otherwise; the step
+cases' searches run at once, as the conjuncts' do.  A statement
 over every trace, over non-redundant traces, under restrictions or against the full attacker is
 entered as `certify` enters it, then by its step cases; a restriction that may fail on a prefix of
 a trace it holds on is part of the hypotheses, as Tamarin conjoins it to the counterexample.  A
@@ -3275,7 +3516,7 @@ builds no trace, and a failure whose leaf is solved, or one the search is stuck 
 handwritten graph sources of a `using` clause in front of them, which need a certificate over
 every trace (`CertifiedGraphSources`): sources certified only under the model's criteria are
 refused.  A lemma that is a conjunction at the top is proved conjunct by conjunct; with
-`by_induction`, by its step cases, as `certify` does. -/
+`by_induction`, by its step cases, as `certify` does, their searches at once. -/
 syntax (name := certifyAllTracesStx)
   "certify_all_traces" (&" by_induction")? (ppSpace num)? (" using " term)? (" with " term)? :
     tactic
@@ -3306,13 +3547,14 @@ elab_rules : tactic
       if ind.isSome then
         certifyCore (rawOf srcs) (fuelOf fuel) (rawOf ls) (rawOf h) (byInduction := true)
           (nrLemmasStx? := rawOf nr)
-      else byParts "certify" <|
-        certifyCore (rawOf srcs) (fuelOf fuel) (rawOf ls) (rawOf h) (nrLemmasStx? := rawOf nr)
+      else byPartsSearched "certify" <|
+        certifyPart (rawOf srcs) (fuelOf fuel) (rawOf ls) (rawOf h) (nrLemmasStx? := rawOf nr)
   | `(tactic| certify_leaf $[$fuel]? $[using $srcs]? $[with $ls]? $[with_nonredundant $nr]?) =>
       certifyLeafCore (rawOf srcs) (fuelOf fuel) (rawOf ls) (rawOf nr)
   | `(tactic| certify_all_traces $[by_induction%$ind]? $[$fuel]? $[using $srcs]? $[with $ls]?) =>
       if ind.isSome then
         certifyAllTracesCore (rawOf srcs) (fuelOf fuel) (rawOf ls) (byInduction := true)
-      else byParts "certify_all_traces" (certifyAllTracesCore (rawOf srcs) (fuelOf fuel) (rawOf ls))
+      else byPartsSearched "certify_all_traces"
+        (certifyAllTracesPart (rawOf srcs) (fuelOf fuel) (rawOf ls))
 
 end Tamalean.Core.Refutation.Interactive
