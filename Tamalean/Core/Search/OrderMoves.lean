@@ -46,7 +46,7 @@ theorem mem_eagerMoves_of_order {registry : GRuleRegistry Sig} {D : CriteriaData
     r ∈ eagerMoves registry D ctx := by
   unfold eagerMoves
   simp only [hD, Bool.not_true, Bool.false_and, Bool.false_eq_true, ↓reduceIte, List.mem_append]
-  exact .inl (.inr h)
+  exact .inl (.inl (.inr h))
 
 /-! ## What a node of the context records -/
 

@@ -10,6 +10,7 @@ import Tamalean.Engine.Normalized.ModuloTheory
 public import Tamalean.Engine.Normalized.ConstraintLanguage
 public import Tamalean.Engine.Theory.ACNormalize
 import Tamalean.Engine.Proof.Invariants.KnowledgeInvariant
+public import Tamalean.Engine.Proof.Constraints.GroupSplit
 
 /-!
 # The reductions over non-redundant traces
@@ -42,7 +43,10 @@ change with the evidence (the chain step, below):
   The same reduction splits a logged `KU` of a union into the `KU` of its elements
   (`checkKuUnionReduction`), as `insertAction` does, for the union symbols the evidence names
   (`ReductionEvidence.unions`), sound by the certificate's `UnionSplit`
-  (`checkKuUnionReduction_sound`);
+  (`checkKuUnionReduction_sound`); and a logged `KU` of a product or an inverse into the `KU` of
+  its atoms (`checkKuGroupReduction`), for the groups the evidence names
+  (`ReductionEvidence.splitGroups`), sound by the certificate's `ProductSplitSound`
+  (`checkKuGroupReduction_sound`);
 * the merges of two slots that log one `KU` (`Reduction.kuUnique`) or conclude one `KD`
   (`Reduction.kdUnique`), Tamarin's constraint rules N5↑ and N5↓, when the evidence enables them
   (`ReductionEvidence.kuUnique`, `ReductionEvidence.kdUnique`); their soundness is the
@@ -151,6 +155,9 @@ structure CriteriaData (Sig : GProtocolSignature) where
   /-- The union symbols whose logged `KU` the checker splits into the elements', and whose
   union deconstruction takes one element out in a chain step (`checkChainStepR`). -/
   unions : List Sig.FunSym := []
+  /-- The groups whose products' and inverses' logged `KU` the checker splits into the `KU` of
+  their atoms (the product split). -/
+  splitGroups : List (SymbolGroup Sig.toGTermSignature) := []
   /-- The search substitutes a definition of the context as soon as it has one
   (`Reduction.substitute`, `Search.substitutionMove?`), as Tamarin applies the substitution of
   its equation store, where it would otherwise restate observations along the equation.  It
@@ -595,6 +602,39 @@ theorem mem_chainStepAtBranchesR {registry : GRuleRegistry Sig} [RegistryEvidenc
         · cases hP
       · cases hc
 
+/-! ## Eager splitting of a product or an inverse
+
+Tamarin's `insertAction` splits the `KU` action of a product into the `KU` of its factors, and
+that of an inverse into the `KU` of its argument; neither is ever solved as a goal (`openGoals`),
+and no `coerce` concludes one (`illegalCoerce`).  On the traces where the atoms of a product or an
+inverse are known before it (`GroupSplit.criterion`, the product split), that is sound for every
+atom that survives in the term's normal form.  A pattern stands for the normal forms of its
+instances, in which written atoms may cancel; the reduction adds the `KU` of the atoms that
+survive in every instance that realizes the context (`splitPatternAtoms`), and none where it can
+not tell. -/
+
+/-- **The `kuImplicit t j` reduction at a product or an inverse**: the context's logged `KU t` at
+`#j`, for `t` headed by a group the evidence names (`splitGroups`), under a carrier that records
+groups, had the `KU` of each atom of `t` that survives in every instance (`splitPatternAtoms`)
+logged at a fresh slot before `#j`: one branch, which adds `[KU uₖ @ #(c+k), #(c+k) < #j]ₖ`.  The
+logging is of `t` as recorded, or of a pattern that is it after the context's definitions.
+Tamarin's `insertAction` at a product and at an inverse. -/
+def checkKuGroupReduction (registry : GRuleRegistry Sig)
+    (groups : List (SymbolGroup Sig.toGTermSignature)) (next : Supply) (ctx : Ctx Sig)
+    (t : Sig.GTermPattern) (j : TimeMetaId) : Option (List (Supply × Ctx Sig)) :=
+  if registry.theory.groups.isEmpty then none else
+  match groups.find? (groupHeadedP · t) with
+  | none => none
+  | some G =>
+      if ctx.expand.contains (Constraint.observed (.KU t) j) ||
+          (let defs := ctxDefs registry.theory ctx.expand
+            let res := resolveN defs (defs.length + 1)
+            logsKUAfter res ctx.expand (res t) j) then
+        match splitPatternAtoms registry G ctx t with
+        | [] => none
+        | atoms => some [next.case registry.theory (kuImplicitAdded next.slot j 0 atoms) ctx]
+      else none
+
 /-! ## The merges of repeated knowledge
 
 Tamarin's simplifier identifies two nodes with a `KU` action of one term, and two nodes with a
@@ -784,7 +824,8 @@ def checkReductionFromR (registry : GRuleRegistry Sig) [RegistryEvidence registr
     (ctx : Ctx Sig) : Reduction Sig → Option (List (Supply × Ctx Sig))
   | .kuImplicit t j =>
       (checkKuImplicitReduction registry D.transparent next ctx t j).orElse fun _ =>
-        checkKuUnionReduction registry D.unions next ctx t j
+        (checkKuUnionReduction registry D.unions next ctx t j).orElse fun _ =>
+          checkKuGroupReduction registry D.splitGroups next ctx t j
   | .kuUnique t i j => checkKuUniqueReduction registry D.kuUnique next ctx t i j
   | .kdUnique t i j => checkKdUniqueReduction registry D.kdUnique next ctx t i j
   | .kdBeforeKu t i j =>

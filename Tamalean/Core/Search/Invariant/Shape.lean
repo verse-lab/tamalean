@@ -1604,9 +1604,10 @@ theorem Piece.passes_denote (hrules : RulesPass P registry) (hdata : DataPass P)
       obtain ⟨-, w, hw, ht⟩ := hf
       have hwp := hw.passes hctx
       have htp : t.passes P = true := by
-        rcases ht with ⟨f, as, rfl, ht⟩ | ⟨u, ht⟩
+        rcases ht with ⟨f, as, rfl, ht⟩ | ⟨u, ht⟩ | ⟨G, ht⟩
         · exact GTermPattern.args_passes hwp t ht
         · exact unionPatternParts_passes u w hwp t ht
+        · exact atomsP_passes G w hwp t ht
       exact passes_cons.mpr ⟨htp, passes_cons.mpr ⟨rfl, passes_nil⟩⟩
   | step lr u off p base =>
       obtain ⟨hlr, hg, -⟩ := hf

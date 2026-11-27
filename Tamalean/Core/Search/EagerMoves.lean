@@ -54,8 +54,8 @@ theorem mem_eagerMoves {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {ct
   unfold eagerMoves
   simp only [hD, Bool.not_true, Bool.false_and, Bool.false_eq_true, ↓reduceIte, List.mem_append]
   rcases h with h | h
-  · exact .inl (.inl h)
-  · exact .inr h
+  · exact .inl (.inl (.inl h))
+  · exact .inl (.inr h)
 
 /-! ## The logged `KU` after the definitions -/
 

@@ -138,7 +138,8 @@ example (dt : GDetailedTrace S) :
         MergedBy GFact.isKU dt ∧ MergedBy GFact.isKD dt ∧
         CommutativeDeconstruction.criterion registry dt ∧
         DeconstructionFirst (transparentTerm registry [registryPairingHead]) dt ∧
-        freshNamesCriterion dt :=
+        freshNamesCriterion dt ∧
+        GroupSplit.criterion (Tamalean.Theories.DHGroup.splitGroups registry theorySymbols) dt :=
   Builtin.nonRedundant_iff
 
 /-- The patterns are normal construction's, normal deduction's four, pairing's, the second
@@ -405,7 +406,8 @@ example (dt : GDetailedTrace S) :
         MergedBy GFact.isKU dt ∧ MergedBy GFact.isKD dt ∧
         CommutativeDeconstruction.criterion registry dt ∧
         DeconstructionFirst (transparentTerm registry [registryPairingHead]) dt ∧
-        freshNamesCriterion dt :=
+        freshNamesCriterion dt ∧
+        GroupSplit.criterion [] dt :=
   Builtin.nonRedundant_iff
 
 example : ReductionEvidence.transparent (R := criteria) = [(.pair, 2)] := by decide

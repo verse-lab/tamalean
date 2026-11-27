@@ -1466,6 +1466,14 @@ theorem kuUnion_plain {unions : List Sig.FunSym} {t : Sig.GTermPattern} {j : Tim
   all_goals (try cases h)
   all_goals exact AddsPlain.case (plainIn_kuImplicitAdded _ _ _ _)
 
+theorem kuGroup_plain {groups : List (SymbolGroup Sig.toGTermSignature)} {t : Sig.GTermPattern}
+    {j : TimeMetaId} (h : checkKuGroupReduction registry groups next ctx t j = some cases) :
+    AddsPlain registry.theory ctx cases := by
+  unfold checkKuGroupReduction at h
+  repeat' split at h
+  all_goals (try cases h)
+  all_goals exact AddsPlain.case (plainIn_kuImplicitAdded _ _ _ _)
+
 theorem kuUnique_plain {enabled : Bool} {t : Sig.GTermPattern} {i j : TimeMetaId}
     (h : checkKuUniqueReduction registry enabled next ctx t i j = some cases) :
     AddsPlain registry.theory ctx cases := by
@@ -2032,7 +2040,14 @@ theorem checkReductionFromR_covered (registry : GRuleRegistry Sig) [RegistryEvid
       cases hk : checkKuImplicitReduction registry D.transparent next ctx t j with
       | none =>
           rw [hk] at h
-          exact (kuUnion_plain registry h).cases hctx
+          cases hu : checkKuUnionReduction registry D.unions next ctx t j with
+          | some y =>
+              rw [hu] at h
+              cases h
+              exact (kuUnion_plain registry hu).cases hctx
+          | none =>
+              rw [hu] at h
+              exact (kuGroup_plain registry h).cases hctx
       | some x =>
           rw [hk] at h
           cases h
