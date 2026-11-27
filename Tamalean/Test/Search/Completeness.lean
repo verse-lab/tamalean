@@ -568,6 +568,20 @@ info: 'Tamalean.Core.Refutation.Search.hasMove_of_unordered' depends on axioms: 
 #print axioms hasMove_of_unordered
 
 /--
+info: 'Tamalean.Core.Refutation.Search.movesAt_unordered' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms movesAt_unordered
+
+/--
+info: 'Tamalean.Core.Refutation.Search.movesAt_freshTwice_of_normal' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in
+#print axioms movesAt_freshTwice_of_normal
+
+/--
 info: 'Tamalean.Core.Refutation.Search.leafCloses_of_kuBeforeKD' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
@@ -2265,13 +2279,12 @@ the trace read off a leaf.  A row of the gap map that discharges one deletes its
 info: [`Tamalean.Core.Refutation.Search.CarrierGaps.equation, `Tamalean.Core.Refutation.Search.CarrierGaps.freshTwice,
   `Tamalean.Core.Refutation.Search.CarrierGaps.kdOfVariable, `Tamalean.Core.Refutation.Search.CarrierGaps.realized,
   `Tamalean.Core.Refutation.Search.CarrierGaps.reducible, `Tamalean.Core.Refutation.Search.CarrierGaps.sort,
-  `Tamalean.Core.Refutation.Search.CarrierGaps.trace, `Tamalean.Core.Refutation.Search.CarrierGaps.unopened,
-  `Tamalean.Core.Refutation.Search.CarrierGaps.unordered]
+  `Tamalean.Core.Refutation.Search.CarrierGaps.trace, `Tamalean.Core.Refutation.Search.CarrierGaps.unopened]
 -/
 #guard_msgs in
 #eval markedGaps
 
-/-- info: (9, 9) -/
+/-- info: (8, 8) -/
 #guard_msgs in
 #eval markedFields ``CarrierGaps
 
@@ -2302,7 +2315,7 @@ meta def documentedFields (n : Name) : MetaM (Nat × Nat) := do
 #guard_msgs in
 #eval documentedFields ``CarrierCertificate
 
-/-- info: (9, 9) -/
+/-- info: (8, 8) -/
 #guard_msgs in
 #eval documentedFields ``CarrierGaps
 
