@@ -712,20 +712,16 @@ there yet:
   `certify` and `certify_all_traces` run their search with no heartbeat limit,
   on a thread of its own (its fuel bounds it); the kernel's checks keep their
   limits, and the kernel's evaluations (`kernelWhnf`) and a table's unfolding
-  are not charged to the elaborator's heartbeats either. Which
-  entries a model's own table keeps depends on the model: where its carrier is
-  in the completeness statements'
-  scope (`GTheory.scopeCarrierB`: structural, without a table of variants or a
-  group), only those the kernel decides are in the
-  scope (`SourceEntry.scopeB`, `TableScope.of_scopeB`), and the search solves a
-  goal an entry left out by the rules, so no model of the scope loses a
-  completeness statement; where its carrier is outside the scope (an equational
-  builtin, or ground equations), every entry, each one outside the scope marked
-  in its documentation (`T.entry<k>`), and every entry is certified. A
-  completeness statement about such a model takes the table of its entries in
-  the scope (`ModelScope.graphSources`), with the carrier's certificate modulo
-  its gaps (`CarrierGaps`), as WireGuard's (`Examples/WireGuard/Completeness.lean`:
-  12 of its 14 entries). Every tactic reads the tables, and the search
+  are not charged to the elaborator's heartbeats either. Every table keeps
+  every entry, certified; the kernel decides of each whether it is in the
+  completeness statements' scope (`SourceEntry.scopeB`), and one that is not is
+  marked in its documentation (`T.entry<k>`): a certified source the search
+  uses all the same. A completeness statement about a model whose table has
+  such an entry takes the table of its entries in the scope
+  (`ModelScope.graphSources`, `TableScope.of_scopeB`), with the carrier's
+  certificate modulo its gaps (`CarrierGaps`) where the carrier is outside the
+  scope too, as WireGuard's (`Examples/WireGuard/Completeness.lean`: 12 of its
+  14 entries), until the scope admits the entry. Every tactic reads the tables, and the search
   solves a `KU` goal an entry applies to by `solveAction` (`originMove?`);
 - the unfolding solves a premise with one producer through at most 4 edges
   (`tamalean.sourceTableDepth`) from the sending step, or in a refined table
@@ -819,9 +815,8 @@ there yet:
   must have normal-form instances by its shape to keep it), and the search
   then solves the `KU` by the rules. A goal with the condition is not one of
   formulas and sort conditions only, so its entry is outside the completeness
-  statements' scope (`SourceEntry.inScopeB`); a model with such a symbol is
-  outside the scope by its carrier, so its own table keeps the entry, marked,
-  as a table of the goals asked for does. A signing model's own table has the
+  statements' scope (`SourceEntry.inScopeB`); a table keeps the entry,
+  marked, as it keeps every entry. A signing model's own table has the
   entry for `verify`, which applies after the variant split
   (`Tamalean/Test/Search/GroundTables.lean`);
 - **no entries for the symbols of a recorded group** (`mult`, `inv`, xor's `⊕`)
@@ -2968,7 +2963,7 @@ builds for a model, the built-in criteria's own data with the graph sources the
 frontend registers (`builtinData`: the model's source table, or the table
 refined by its sources lemmas, `source_table … with`, followed by its table of
 premise goals, which the frontend makes only for a model whose carrier fails
-the source table's carrier test, `GTheory.scopeCarrierB`), these premises are the scope's: the scope's table
+the completeness scope's carrier test, `GTheory.scopeCarrierB`), these premises are the scope's: the scope's table
 condition asks that each entry be checked with the criteria's own data and have
 no leaf closed in Lean's context, which is the entry's certificate
 (`TableScope.checkedOn`), and it asks every other graph source to be certified
@@ -3098,11 +3093,10 @@ theorems a refined table cites give.
 An entry's goal may sort its name fresh (`Ctx.formulasAndSortsB`): the using
 context has that sort condition as it is, from the `fr` node of the step that
 takes `Fr` of the name, so a case may leave it out (`termCondition_mem_caseAt`),
-and `source_table` keeps in the table of a model whose carrier is in the scope
-only the entries the kernel decides are in the scope (`SourceEntry.scopeB`); the
-table of a model outside the scope by its carrier (`GTheory.scopeCarrierB`), and a
-table of goals a model asks for, keep every entry, and are then outside the scope
-where one is. The model's table
+and `source_table` keeps every entry and marks the ones the kernel decides are
+outside the scope (`SourceEntry.scopeB`): a table with such an entry is outside
+the scope, and a statement about its model takes the table of its entries in
+the scope. The model's table
 reaches the search as its graph
 sources, next to other sources the scope admits: action sources each of whose
 cases keeps the invariant below with the goal behind it and contains a node at
