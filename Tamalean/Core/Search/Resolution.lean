@@ -77,6 +77,34 @@ theorem subst_eq_self {σ : TermMetaId → Sig.GTermPattern} :
       exact List.map_congr_left fun a ha => ih a ha fun m hm =>
         h m (by simp only [GTermPattern.metas_func, List.mem_flatMap]; exact ⟨a, ha, hm⟩)
 
+/-- A list a function maps to itself has each of its members fixed by it. -/
+theorem eq_of_map_eq_self {α : Type} {g : α → α} :
+    ∀ {cs : List α}, cs.map g = cs → ∀ c ∈ cs, g c = c
+  | [], _, c, hc => absurd hc List.not_mem_nil
+  | a :: cs, h, c, hc => by
+      simp only [List.map_cons, List.cons.injEq] at h
+      rcases List.mem_cons.mp hc with rfl | hc
+      · exact h.1
+      · exact eq_of_map_eq_self h.2 c hc
+
+/-- A substitution that leaves a pattern alone leaves each of its metavariables alone. -/
+theorem subst_eq_self_metaVar {σ : TermMetaId → Sig.GTermPattern} :
+    ∀ p : Sig.GTermPattern, p.subst σ = p → ∀ m ∈ p.metas, σ m = .metaVar m := by
+  intro p
+  induction p using GTermPattern.inductionOn with
+  | metaVar id =>
+      intro h m hm
+      simp only [GTermPattern.metas_metaVar, List.mem_singleton] at hm
+      subst hm
+      simpa only [GTermPattern.subst_metaVar] using h
+  | fresh _ | const _ => intro _ m hm; simp at hm
+  | func f args ih =>
+      intro h m hm
+      simp only [GTermPattern.subst_func, GTermPattern.func.injEq, true_and] at h
+      simp only [GTermPattern.metas_func, List.mem_flatMap] at hm
+      obtain ⟨a, ha, hma⟩ := hm
+      exact ih a ha (eq_of_map_eq_self h a ha) m hma
+
 /-- A substitution of definitions leaves a fresh name alone. -/
 theorem resolveN_fresh (defs : List (TermMetaId × Sig.GTermPattern)) (k : Nat) :
     ∀ n, resolveN defs n (.fresh k) = .fresh k

@@ -3386,7 +3386,12 @@ has it modulo the gaps, and the statements apply to WireGuard's lemmas
 (`Examples/WireGuard/Completeness.lean`). That the contexts the checker reaches keep the
 invariant, have no last position where the seed has none, and realize the seed is no gap: it holds
 on every carrier whose tables of variants have their laws (`CarrierCertificate.invariant`,
-`CarrierCertificate.noLast`, `CarrierCertificate.seedRealized`, from `TableLaws`).
+`CarrierCertificate.noLast`, `CarrierCertificate.seedRealized`, from `TableLaws`). Nor is a pending
+ordering of a `KD` before a `KU` (`movesAt_unordered`): the checker writes the `coerce` the move adds
+in normal form, the `coerce` of the pattern's normal form over a carrier with equations at its
+constructors (`coerce_toNormal`), and the generator reads a `coerce` there as the move's pattern,
+since where the search has no other move, eager substitution leaves the logged `KU` as the
+definitions resolve them (`logged_resolved_of_eager`).
 
 | Gap (`CarrierGaps`) | Conclusion | Fact its proof reads today, and WireGuard's counterexample | Gap-map row |
 |---|---|---|---|
@@ -3394,9 +3399,8 @@ on every carrier whose tables of variants have their laws (`CarrierCertificate.i
 | `equation` | an open leaf with an equation it does not satisfy has a move | `TermFacts.argwise` | 13, 14, 17 |
 | `sort` | … with a sort condition it does not meet | `TermFacts.constructorsNormal`, `TermFacts.argwise` | 13, 16, 17 |
 | `reducible` | … with a reducible normal-form condition | no table or group | 12 |
-| `freshTwice` | … with a fresh name nodes of two classes take | `TermFacts.constructorsNormal`, `TermFacts.argwise` | 13, 16, 17 |
+| `freshTwice` | … with a fresh name nodes of two classes take | only that the fresh names the nodes take are in normal form (`FreshTakenNormal`, `movesAt_freshTwice_of_normal`); not proved over Diffie–Hellman, where it needs every reached context in normal form and `Fr` of a variable (Tamarin's wellformedness check, which the scope does not ask: `Fr(exp(~x, one))` takes `~x`) | reached contexts in normal form |
 | `unopened` | … with a formula it has not opened | `TermFacts.constructorsNormal`, a structural carrier (`Ctx.normal_of_structural`) | 12, 16 |
-| `unordered` | … with a pending ordering of a `KD` before a `KU` | `TermFacts.constructorsNormal` | 16 |
 | `kdOfVariable` | … with a `KD` of a message variable | `TermFacts.equatedValues` (`exp(exp(g, ?0), ?1)` and `exp(exp(g, ?1), ?0)` equated, two values under `?i ↦ ~i`), `constructorsNormal`, `argwise` | 15, 16 |
 | `trace` | no open leaf fails only the trace check | `TermFacts`, `DeconstructionFirst.ruleOkB` (`d_exp_0`, `d_exp_1`, `d_mult_0`, `d_mult_1`, `d_inv_0` fail it) | 15, 16 |
 

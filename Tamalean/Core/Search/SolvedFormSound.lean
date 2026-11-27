@@ -415,9 +415,8 @@ structure TermFacts (registry : GRuleRegistry Sig) : Prop where
   sorted application of it is closed.  Read by the steps of the classes without a node
   (`SolvedLaid.steplessSupplied`), the criteria the built trace meets
   (`SolvedLaid.nonRedundantB_of`), the walk behind a `KD` of a variable
-  (`VariableWalk.cyclicOrder_of_kdOfVariable`), and the moves of an equation, of a sort condition
-  and of a fresh name two nodes take (`not_equation_of_noMove`, `resolved_of_eager`,
-  `not_sortUndecided`, `not_unrestatedFresh_of_eager`). -/
+  (`VariableWalk.cyclicOrder_of_kdOfVariable`), and the moves of an equation and of a sort
+  condition (`not_equation_of_noMove`, `resolved_of_eager`, `not_sortUndecided`). -/
   argwise : ∀ f, Sig.isDestructor f = false → registry.theory.argwise f = true
   /-- **The carrier is generic** (`Normalization.Generic`): an injective renaming of fresh atoms
   into names two terms do not mention, fresh or public, reflects equality of their normal forms.

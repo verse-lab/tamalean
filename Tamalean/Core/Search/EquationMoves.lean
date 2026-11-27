@@ -219,34 +219,6 @@ definition at the end, was refused only by that occurs check: `R` mentions `?m`
 constructor, `?m` is then in `R` below argument-wise heads only, and the occurs check closes the
 leaf (`occursPair_of_unread`). -/
 
-/-- A list a function maps to itself has each of its members fixed by it. -/
-theorem eq_of_map_eq_self {α : Type} {g : α → α} :
-    ∀ {cs : List α}, cs.map g = cs → ∀ c ∈ cs, g c = c
-  | [], _, c, hc => absurd hc List.not_mem_nil
-  | a :: cs, h, c, hc => by
-      simp only [List.map_cons, List.cons.injEq] at h
-      rcases List.mem_cons.mp hc with rfl | hc
-      · exact h.1
-      · exact eq_of_map_eq_self h.2 c hc
-
-/-- A substitution that leaves a pattern alone leaves each of its metavariables alone. -/
-theorem subst_eq_self_metaVar {σ : TermMetaId → Sig.GTermPattern} :
-    ∀ p : Sig.GTermPattern, p.subst σ = p → ∀ m ∈ p.metas, σ m = .metaVar m := by
-  intro p
-  induction p using GTermPattern.inductionOn with
-  | metaVar id =>
-      intro h m hm
-      simp only [GTermPattern.metas_metaVar, List.mem_singleton] at hm
-      subst hm
-      simpa only [GTermPattern.subst_metaVar] using h
-  | fresh _ | const _ => intro _ m hm; simp at hm
-  | func f args ih =>
-      intro h m hm
-      simp only [GTermPattern.subst_func, GTermPattern.func.injEq, true_and] at h
-      simp only [GTermPattern.metas_func, List.mem_flatMap] at hm
-      obtain ⟨a, ha, hma⟩ := hm
-      exact ih a ha (eq_of_map_eq_self h a ha) m hma
-
 /-- **No metavariable of a resolved pattern has a definition**, where the definitions have no
 cycle: resolution ends at a pattern they leave alone (`resolveN_fixed`), and no definition is its
 own metavariable. -/
@@ -874,6 +846,23 @@ theorem normNodeTerm_metaVar (T : GTheory Sig) (m : TermMetaId) :
     unfold normPat
     have hn : T.normTerm (GTermPattern.metaVar m : Sig.GTermPattern).encode =
         (GTermPattern.metaVar m : Sig.GTermPattern).encode := by
+      simp only [GTermPattern.encode]
+      exact T.atomsFixed.1 _
+    rw [hn, GTermPattern.decode_encode]
+  unfold normNodeTerm
+  split
+  · rfl
+  · rw [normBelow_eq, hq]
+    split <;> rfl
+
+/-- **A fresh name is read as it stands**, as a metavariable is (`normNodeTerm_metaVar`): the
+normalizer fixes the atom that encodes it (`GTheory.atomsFixed`). -/
+theorem normNodeTerm_fresh (T : GTheory Sig) (k : Nat) :
+    normNodeTerm T (.fresh k) = .fresh k := by
+  have hq : normPat T (.fresh k) = .fresh k := by
+    unfold normPat
+    have hn : T.normTerm (GTermPattern.fresh k : Sig.GTermPattern).encode =
+        (GTermPattern.fresh k : Sig.GTermPattern).encode := by
       simp only [GTermPattern.encode]
       exact T.atomsFixed.1 _
     rw [hn, GTermPattern.decode_encode]
