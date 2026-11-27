@@ -118,16 +118,20 @@ end ByHand
 /-! ### What the progress cases read of the carrier
 
 The model's carrier is the layer of its destructor and ground equations over free constructors,
-and has what the progress cases at `verify` and `true` read (`GroundHeads.of_addGroundB`): the free
-constructors are argument-wise at every symbol and have no table, the destructor equations are at
-destructors with variable right-hand sides, and the ground rules pass the test
-`GroundHeads.rulesB`: `verify`'s rule is at `verify`'s arity, returns the nullary `true`, and
-names `k` only inside its argument patterns. -/
+and has what the progress cases at `verify` and `true` read, with no heads of the base
+(`GroundHeads.of_addGroundB_free`): the free constructors keep every application and are
+argument-wise at every symbol, the destructor equations are at destructors with variable
+right-hand sides, and the ground rules pass the test `GroundHeads.rulesB`: `verify`'s rule is at
+`verify`'s arity, returns the nullary `true`, and names `k` only inside its argument patterns. -/
 
 open SigAccept Search in
-example : GroundHeads registry.theory groundRules :=
-  GroundHeads.of_addGroundB _ _ _ _ _ _ (fun f => by cases f <;> decide) (by decide) rfl rfl
+example : GroundHeads registry.theory groundRules fun _ => false :=
+  GroundHeads.of_addGroundB_free _ _ _ _ _ _ (fun _ _ => rfl) (fun _ => rfl) (by decide) rfl
     (by decide)
+
+open SigAccept Search in
+/-- The frontend emits it (`emitGroundHeads`). -/
+example : GroundHeads registry.theory groundRules fun _ => false := registry_groundHeads
 
 /-! ## A `KU` of a signature -/
 

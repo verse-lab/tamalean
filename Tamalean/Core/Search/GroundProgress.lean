@@ -11,31 +11,39 @@ import Tamalean.Core.Proof.Matching.UnifySound
 # Progress at the heads of ground equations
 
 A model with `builtins: signing` normalizes with a ground equation, `verify(sign(m, k), m, pk(k))
-= true`, with its destructor equations (`RTheory.withDestructors`).  Its carrier does not normalize
-argument-wise at the equation's head `verify` (a **rule head**) nor at its right-hand side's head
-`true` (a **right-hand-side head**), so the progress cases of `SearchReachable.move_of_unsolved`
-that read "the carrier is argument-wise at every constructor" (`TermFacts.argwise`) do not apply
-to equations and sort conditions at those heads.  This file states those cases for every carrier
-with ground equations, from what such a carrier gives (`GroundHeads`), one lemma per kind of
-failure.  No statement reads them yet: over a carrier with ground equations these cases are gaps
-of the carrier's certificate (`CarrierGaps`), proved only without a table of variants and with
-the argument-wise gate at every constructor, and `move_of_unsolved` does not call these lemmas.
+= true`, with its destructor equations (`RTheory.withDestructors`); WireGuard normalizes with
+`verify(k, n, a, aead(k, n, p, a)) = true` over the Diffie–Hellman group.  Such a carrier does not
+normalize argument-wise at the equation's head `verify` (a **rule head**) nor at its right-hand
+side's head `true` (a **right-hand-side head**), nor, over a base with equations of its own, at
+the base's own symbols (the **base's heads**, `exp`, `mult`, `inv`, `one`, `DH-neutral` for
+Diffie–Hellman), so the progress cases of `SearchReachable.move_of_unsolved` that read "the
+carrier is argument-wise at every constructor" (`TermFacts.argwise`) do not apply to equations
+and sort conditions at those heads.  This file states the cases at the ground heads for every
+carrier with ground equations over any base, from what such a carrier gives (`GroundHeads`), one
+lemma per kind of failure; the cases at the base's heads are hooks, which the base's own progress
+cases answer, and which are vacuous over a base without heads of its own, such as free
+constructors.  No statement reads them yet: over a carrier with ground equations these cases are
+gaps of the carrier's certificate (`CarrierGaps`), proved only without a table of variants and
+with the argument-wise gate at every constructor, and `move_of_unsolved` does not call these
+lemmas.
 
 * **a sort condition** the leaf does not meet is closed (`leafCloses_of_groundSort`): on an
   application of a rule head by `variantSortClash` (both variants of the head's table have a
   head), on a right-hand side's constant by `atomDistinctClash` (its normal form is an
-  application) (`leafCloses_of_groundSortUndecided`).  So the closers judge every sort condition
-  (`sortsClosed_of_ground`), which is what `resolved_of_eager` reads of the carrier;
-* **an equation** that fails at a leaf without a move is a residual case
-  (`groundEquation_of_failure`, `GroundResidual`): `equation_of_noMove` leaves the equations at a
-  head the carrier does not normalize argument-wise, and the metavariables equated with a term
-  that has them below such a head.  At a rule head's application the search's split by its
-  variants is a move (`ruleSplit_absurd`: every case adds what the leaf lacks), an irreducible
-  application of the leaf meets the closer by heads (`leafCloses_of_irreducibleSide`), two of one
-  rule head are decomposed (`groundSameHead`); a right-hand side's constant clashes with every
-  other head (`groundRhsSide`).  What is left: a side the path split already, whose case the proof
-  does not track; a side an irreducible pattern denotes only modulo the theory; and a metavariable
-  inside a term below a ground head that the search does not split, such as
+  application) (`leafCloses_of_groundSortUndecided`), and at a base's head by the base's closers
+  (the hook).  So the closers judge every sort condition (`sortsClosed_of_ground`), which is what
+  `resolved_of_eager` reads of the carrier;
+* **an equation** that fails at a leaf without a move is answered by the base's progress cases,
+  where a side is at one of the base's heads, or is a residual case (`groundEquation_of_failure`,
+  `GroundResidual`): `equation_of_noMove` leaves the equations at a head the carrier does not
+  normalize argument-wise, and the metavariables equated with a term that has them below such a
+  head.  At a rule head's application the search's split by its variants is a move
+  (`ruleSplit_absurd`: every case adds what the leaf lacks), an irreducible application of the
+  leaf meets the closer by heads (`leafCloses_of_irreducibleSide`), two of one rule head are
+  decomposed (`groundSameHead`); a right-hand side's constant clashes with every other head
+  outside the base (`groundRhsSide`).  What is left: a side the path split already, whose case
+  the proof does not track; a side an irreducible pattern denotes only modulo the theory; and a
+  metavariable inside a term below a ground head that the search does not split, such as
   `?z = verify(?s, <?z, ?w>, pk(?k))` with `verify(…)` irreducible.  These three cases
   (`GroundResidual.split`, `.coveredModulo`, `.occurs`) are the gaps left open on equations.  The
   last is partly a gap of this proof only: where every ground head above the metavariable is an
@@ -43,7 +51,7 @@ the argument-wise gate at every constructor, and `move_of_unsolved` does not cal
   such applications closes the leaf (`occursClash`), and the proof does not read it yet.
 
 A normal-form condition the leaf does not meet is the third kind (`groundNormal_of_failure`, in
-`GroundNormalForms.lean`).
+`GroundNormalForms.lean`, over a base without heads of its own).
 -/
 
 public section
@@ -57,16 +65,23 @@ variable {Sig : GProtocolSignature}
 
 /-! ## What a carrier with ground equations gives -/
 
-/-- **What the progress cases read of a carrier `T` with the ground equations `G`**: argument-wise
-but at the destructors and the ground heads, the rule heads' tables, and nullary right-hand sides
-that clash with every other head.  The layer of a model's equations over a carrier without tables
-that is argument-wise at every constructor, such as free constructors, has it
-(`GroundHeads.of_addGround`), as the frontend builds it for `builtins: signing`. -/
-structure GroundHeads (T : GTheory Sig) (G : GroundRules Sig.toGTermSignature) : Prop where
-  /-- The carrier normalizes argument-wise at every symbol but the destructors and the ground
-  heads. -/
+/-- **What the progress cases read of a carrier `T` with the ground equations `G` over a base whose
+own heads are `B`**: argument-wise but at the destructors, the ground heads and the base's heads,
+the rule heads' tables, tables elsewhere only at the base's heads, and nullary right-hand sides
+that clash with every other head outside the base.  The base's heads are where the base itself
+normalizes, such as Diffie–Hellman's `exp`, `mult`, `inv`, `one` and `DH-neutral`; a base of free
+constructors has none (`B = fun _ => false`).  The progress cases at the ground heads hand an
+equation or a sort condition at a base's head to the progress cases of the base (the hooks of
+`groundEquation_of_noMove`, `sortsClosed_of_ground`).  The layer of a model's equations over a
+base whose normalizing constructor makes no application heavier has it, with the base's heads its
+symbols at which it is not argument-wise (`GroundHeads.of_addGround`), as the frontend builds it
+for `builtins: signing` over free constructors and for WireGuard over Diffie–Hellman. -/
+structure GroundHeads (T : GTheory Sig) (G : GroundRules Sig.toGTermSignature)
+    (B : Sig.FunSym → Bool) : Prop where
+  /-- The carrier normalizes argument-wise at every symbol but the destructors, the ground
+  heads and the base's heads. -/
   argwise : ∀ f, Sig.isDestructor f = false → G.hasRule f = false → G.isRhsHead f = false →
-    T.argwise f = true
+    B f = false → T.argwise f = true
   /-- A rule's head is at the rule's arity, the carrier does not normalize argument-wise there,
   and its table is the rule's two variants (`GroundRules.ruleVariants`). -/
   ruleHead : ∀ r ∈ G.rules, T.argwise r.head = false ∧ Sig.funArity r.head = r.args.length ∧
@@ -84,14 +99,15 @@ structure GroundHeads (T : GTheory Sig) (G : GroundRules Sig.toGTermSignature) :
   has a case that adds only an equation between the arguments (`b = a` for `eq(a, b)`) and one
   with the right-hand side, both of which the leaf may have already; the proof would then have to
   find the move at another equation of the leaf.  The ground equations of Tamarin's signing and
-  revealing signing have such a metavariable: the key. -/
+  revealing signing have such a metavariable: the key; WireGuard's has the plaintext. -/
   hidden : ∀ r ∈ G.rules, ∃ j : TermMetaId, ∃ a ∈ r.args, j ∈ a.metas ∧
     (∀ b ∈ r.args, b ≠ .metaVar j) ∧ ∀ (θ : TermMetaId → Sig.GTermPattern) (m : TermMetaId),
       θ j = .metaVar m → m ∈ (normNodeTerm T (a.subst θ)).metas
   /-- **Normalization makes no pattern without destructors larger**, under every instance of its
-  metavariables (`normNodeTerm`): a ground rule replaces an application by a constant.  The
-  decompositions add their equations in normal form, and the induction over the size of an
-  equation's sides reads the size of these (`equation_of_noMove`). -/
+  metavariables (`normNodeTerm`): a ground rule replaces an application by a constant, and the
+  base makes no application heavier (`Normalization.NoHeavier`).  The decompositions add their
+  equations in normal form, and the induction over the size of an equation's sides reads the size
+  of these (`equation_of_noMove`). -/
   size : ∀ (θ : TermMetaId → Sig.GTermPattern) (t : Sig.GTermPattern), t.constructorOnly = true →
     sizeOf ((normNodeTerm T t).subst θ) ≤ sizeOf (t.subst θ)
   /-- A rule head's application to normal forms reduces only where the rule's argument patterns
@@ -101,13 +117,14 @@ structure GroundHeads (T : GTheory Sig) (G : GroundRules Sig.toGTermSignature) :
   /-- A rule head's table says what the application is (`SymbolVariants.Sound`): the rule's case
   normalizes to the right-hand side, the other to the application itself. -/
   sound : ∀ r ∈ G.rules, (GroundRules.ruleVariants r).Sound T.normTerm
-  /-- The carrier's tables are at rule heads only. -/
-  tables : ∀ f n V, variantsOf T f n = some V → G.hasRule f = true
+  /-- The carrier's tables are at rule heads and at the base's heads only. -/
+  tables : ∀ f n V, variantsOf T f n = some V → G.hasRule f = true ∨ B f = true
   /-- A right-hand side's constant clashes with a name and with an application of another symbol
-  that is neither a destructor nor a rule head (`GTheory.clashTerm`), either way round. -/
+  that is neither a destructor, nor a rule head, nor one of the base's heads
+  (`GTheory.clashTerm`), either way round. -/
   rhsClash : ∀ c, G.isRhsHead c = true → ∀ q : Sig.GTermPattern,
     ((∃ n, q = .fresh n) ∨ (∃ s, q = .const s) ∨ ∃ g qs, q = .func g qs ∧
-      Sig.isDestructor g = false ∧ G.hasRule g = false ∧ g ≠ c) →
+      Sig.isDestructor g = false ∧ G.hasRule g = false ∧ B g = false ∧ g ≠ c) →
     T.clashTerm (.func c []) q = true ∧ T.clashTerm q (.func c []) = true
 
 /-! ## Sort conditions at the ground heads -/
@@ -117,16 +134,33 @@ theorem mem_sortConds {ctx : Ctx Sig} {c : GTermCondition Sig.toGTermSignature}
     (hc : Constraint.termCondition c ∈ ctx) : c ∈ sortConds ctx :=
   List.mem_filterMap.mpr ⟨_, hc, rfl⟩
 
+/-- **A sort condition at a head of the base**: after the definitions, its term is an application
+of one of the base's heads `B`.  The progress cases of the base answer it. -/
+@[expose] def SortAtBase (registry : GRuleRegistry Sig) (B : Sig.FunSym → Bool) (ctx : Ctx Sig)
+    (c : GTermCondition Sig.toGTermSignature) : Prop :=
+  match resolveN (ctxDefs registry.theory (readCtx ctx))
+      ((ctxDefs registry.theory (readCtx ctx)).length + 1) (condPattern c) with
+  | .func f _ => B f = true
+  | .metaVar _ | .fresh _ | .const _ => False
+
+/-- A base without heads has no sort condition at one. -/
+theorem not_sortAtBase_nil {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+    {c : GTermCondition Sig.toGTermSignature} : ¬SortAtBase registry (fun _ => false) ctx c := by
+  unfold SortAtBase
+  split <;> simp
+
 /-- **A sort condition whose term the closers by argument-wise heads do not judge is closed**,
-over a carrier with ground equations, in a context without destructors: after the definitions
-its term is an application of a ground head.  Of a rule head, every variant of the head's table
-has a result with a head, the right-hand side's or the head's own, so `variantSortClash` closes
-it; of a right-hand-side head, it is a constant whose normal form is an application, which
-`atomDistinctClash` closes (`openSortClash`). -/
+over a carrier with ground equations, in a context without destructors, where its term is at
+none of the base's heads: after the definitions its term is an application of a ground head.  Of
+a rule head, every variant of the head's table has a result with a head, the right-hand side's
+or the head's own, so `variantSortClash` closes it; of a right-hand-side head, it is a constant
+whose normal form is an application, which `atomDistinctClash` closes (`openSortClash`). -/
 theorem leafCloses_of_groundSortUndecided {registry : GRuleRegistry Sig}
-    {G : GroundRules Sig.toGTermSignature} (hG : GroundHeads registry.theory G) {ctx : Ctx Sig}
+    {G : GroundRules Sig.toGTermSignature} {B : Sig.FunSym → Bool}
+    (hG : GroundHeads registry.theory G B) {ctx : Ctx Sig}
     (hsh : Passes ShapeTest.scope ctx) {c : GTermCondition Sig.toGTermSignature}
-    (hc : Constraint.termCondition c ∈ readCtx ctx) (hu : SortUndecided registry ctx c) :
+    (hc : Constraint.termCondition c ∈ readCtx ctx) (hu : SortUndecided registry ctx c)
+    (hB : ¬SortAtBase registry B ctx c) :
     leafCloses registry ctx = true := by
   have hco : (resolveN (ctxDefs registry.theory (readCtx ctx))
       ((ctxDefs registry.theory (readCtx ctx)).length + 1) (condPattern c)).constructorOnly =
@@ -141,19 +175,20 @@ theorem leafCloses_of_groundSortUndecided {registry : GRuleRegistry Sig}
     have := Constraint.wellFormed_of_scope (hsh.expand _ hc)
     cases c <;> exact this
   unfold SortUndecided at hu
+  unfold SortAtBase at hB
   generalize hq : resolveN (ctxDefs registry.theory (readCtx ctx))
-    ((ctxDefs registry.theory (readCtx ctx)).length + 1) (condPattern c) = q at hu hco hwf
+    ((ctxDefs registry.theory (readCtx ctx)).length + 1) (condPattern c) = q at hu hco hwf hB
   cases q with
   | metaVar _ | fresh _ | const _ => exact hu.elim
   | func f as =>
-      simp only at hu
+      simp only at hu hB
       simp only [GTermPattern.constructorOnly_func, Bool.and_eq_true, Bool.not_eq_true'] at hco
       simp only [GTermPattern.wellFormed_func, Bool.and_eq_true, beq_iff_eq] at hwf
       cases hr : G.hasRule f
       · -- a right-hand-side head: a constant, whose normal form is an application
         have hrhs : G.isRhsHead f = true := by
           cases h : G.isRhsHead f
-          · rw [hG.argwise f hco.1 hr h] at hu
+          · rw [hG.argwise f hco.1 hr h (by simpa using hB)] at hu
             cases hu
           · rfl
         obtain ⟨h0, -, hn⟩ := hG.rhsHead f hrhs
@@ -294,7 +329,8 @@ pattern that has the rule's hidden metavariable, named anew (`GroundHeads.hidden
 form's case says the application, at its arguments or at new metavariables, is irreducible, which
 the leaf does not say where no irreducible pattern of it denotes the application (`hnew`). -/
 theorem progresses_ruleSplit {registry : GRuleRegistry Sig} {next : Supply} {ctx : Ctx Sig}
-    {G : GroundRules Sig.toGTermSignature} (hG : GroundHeads registry.theory G)
+    {G : GroundRules Sig.toGTermSignature} {B : Sig.FunSym → Bool}
+    (hG : GroundHeads registry.theory G B)
     (hb : next.Bounds ctx) {r₀ : GRewriteRule Sig.toGTermSignature} (hr₀ : r₀ ∈ G.rules)
     {as : List Sig.GTermPattern} (hlen : as.length = r₀.args.length) {side r : Sig.GTermPattern}
     {k : Nat} (hk : next.term ≤ k) (has : ∀ x ∈ as.flatMap GTermPattern.metas, x.val < k)
@@ -391,7 +427,7 @@ theorem irreducible_not_mem_of_cover {registry : GRuleRegistry Sig} {ctx : Ctx S
 application is irreducible: each case adds something the leaf lacks (`progresses_ruleSplit`). -/
 theorem searchAccept_ruleSplit {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
     {next : Supply} {ctx : Ctx Sig} {G : GroundRules Sig.toGTermSignature}
-    (hG : GroundHeads registry.theory G) (hb : next.Bounds ctx)
+    {B : Sig.FunSym → Bool} (hG : GroundHeads registry.theory G B) (hb : next.Bounds ctx)
     {r₀ : GRewriteRule Sig.toGTermSignature} (hr₀ : r₀ ∈ G.rules) {l r : Sig.GTermPattern}
     {as : List Sig.GTermPattern}
     (hpair : (l, r) ∈ ctxEqPairs registry.theory ctx ∨ (r, l) ∈ ctxEqPairs registry.theory ctx)
@@ -678,7 +714,8 @@ the search proposes it (`variants_mem_variantEquationMoves`) and accepts it
 (`searchAccept_ruleSplit`). -/
 theorem ruleSplit_absurd {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
     {ctx : Ctx Sig} {memo : Memo Sig} {next : Supply} {G : GroundRules Sig.toGTermSignature}
-    (hG : GroundHeads registry.theory G) (hm : acceptedMoves registry D ctx memo next = [])
+    {B : Sig.FunSym → Bool} (hG : GroundHeads registry.theory G B)
+    (hm : acceptedMoves registry D ctx memo next = [])
     (hb : next.Bounds ctx) {a b : Sig.GTermPattern}
     (hpair : (a, b) ∈ ctxEqPairs registry.theory ctx ∨ (b, a) ∈ ctxEqPairs registry.theory ctx)
     (hne : equated registry (ctxDefs registry.theory (readCtx ctx))
@@ -730,7 +767,8 @@ their arguments, one of which fails, and is smaller (`ih`): where none fails, th
 `equated`, by congruence (`equated_func_congr`), and so are the sides. -/
 theorem groundSameHead {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply} {Res : Prop} {G : GroundRules Sig.toGTermSignature}
-    (hG : GroundHeads registry.theory G) (hsh : Passes ShapeTest.scope ctx)
+    {B : Sig.FunSym → Bool} (hG : GroundHeads registry.theory G B)
+    (hsh : Passes ShapeTest.scope ctx)
     (hm : acceptedMoves registry D ctx memo next = []) (hvar : registry.theory.variants ≠ [])
     {a b : Sig.GTermPattern} (hpair : (a, b) ∈ ctxEqPairs registry.theory ctx)
     (hne : equated registry (ctxDefs registry.theory (readCtx ctx))
@@ -790,32 +828,36 @@ theorem groundSameHead {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {ct
       cases hne
 
 /-- **An equation that fails, one side of which is an application of a rule head, has a move, is
-closed, or is a residual case** (`GroundResidual`), at a leaf the leaf test leaves open, whose
-equations that fail are between sides the definitions leave alone, the other side no
-metavariable.  The search's split by the side's variants is a move unless an irreducible pattern
-of the leaf denotes the side or the path split it (`ruleSplit_absurd`).  Where an irreducible
-application is the side, the closer by heads closes an other side that is a name, an application
-of an argument-wise symbol, a constant of a right-hand side or an irreducible application of
-another rule head (`leafCloses_of_irreducibleSide`); an other side at a rule head is split by its
-own variants; two irreducible applications of one rule head are decomposed, or a smaller equation
-of their arguments fails (`groundSameHead`, `ih`). -/
+closed, or is a residual case** (`GroundResidual`, which `hground` reads as the result `Res`), at
+a leaf the leaf test leaves open, whose equations that fail are between sides the definitions
+leave alone, the other side no metavariable and at none of the base's heads.  The search's split
+by the side's variants is a move unless an irreducible pattern of the leaf denotes the side or
+the path split it (`ruleSplit_absurd`).  Where an irreducible application is the side, the closer
+by heads closes an other side that is a name, an application of an argument-wise symbol, a
+constant of a right-hand side or an irreducible application of another rule head
+(`leafCloses_of_irreducibleSide`); an other side at a rule head is split by its own variants;
+two irreducible applications of one rule head are decomposed, or a smaller equation of their
+arguments fails (`groundSameHead`, `ih`). -/
 theorem groundRuleSide {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply} {G : GroundRules Sig.toGTermSignature}
-    (hG : GroundHeads registry.theory G) (hm : acceptedMoves registry D ctx memo next = [])
+    {B : Sig.FunSym → Bool} (hG : GroundHeads registry.theory G B) {Res : Prop}
+    (hground : GroundResidual registry ctx memo → Res)
+    (hm : acceptedMoves registry D ctx memo next = [])
     (hlc : leafCloses registry ctx = false) (hsh : Passes ShapeTest.scope ctx)
     (hb : next.Bounds ctx) {l r : Sig.GTermPattern}
     (horient : Constraint.eqTerm l r ∈ readCtx ctx ∨ Constraint.eqTerm r l ∈ readCtx ctx)
     (hne : equated registry (ctxDefs registry.theory (readCtx ctx))
       ((ctxDefs registry.theory (readCtx ctx)).length + 1) l r = false)
     (hlr : resolvedIn registry ctx l = l) (hrr : resolvedIn registry ctx r = r)
-    (hrm : ∀ m, r ≠ .metaVar m) {r₀ : GRewriteRule Sig.toGTermSignature} (hr₀ : r₀ ∈ G.rules)
+    (hrm : ∀ m, r ≠ .metaVar m) (hrB : ∀ g bs, r = .func g bs → B g = false)
+    {r₀ : GRewriteRule Sig.toGTermSignature} (hr₀ : r₀ ∈ G.rules)
     {as : List Sig.GTermPattern} (hl : l = .func r₀.head as)
     (ih : ∀ p q, Constraint.eqTerm p q ∈ readCtx ctx →
       equated registry (ctxDefs registry.theory (readCtx ctx))
         ((ctxDefs registry.theory (readCtx ctx)).length + 1) p q = false →
       sizeOf (resolvedIn registry ctx p) + sizeOf (resolvedIn registry ctx q) <
-        sizeOf l + sizeOf r → GroundResidual registry ctx memo) :
-    GroundResidual registry ctx memo := by
+        sizeOf l + sizeOf r → Res) :
+    Res := by
   have hpass := passes_of_eqTerm hsh horient
   have hres := resolveN_ctxDefs_eq_resolvedIn registry ctx
   have hpairE : (l, r) ∈ ctxEqPairs registry.theory ctx ∨ (r, l) ∈ ctxEqPairs registry.theory ctx :=
@@ -835,14 +877,14 @@ theorem groundRuleSide {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {ct
       (∃ g js, Constraint.irreducible (.func g js) ∈ ctx ∧
         resolvedIn registry ctx (.func g js) = r ∧ g ≠ r₀.head)) →
       ∀ {is}, Constraint.irreducible (.func r₀.head is) ∈ ctx →
-        resolvedIn registry ctx (.func r₀.head is) = l → GroundResidual registry ctx memo :=
+        resolvedIn registry ctx (.func r₀.head is) = l → Res :=
     fun h _ hi hil => absurd (leafCloses_of_irreducibleSide hi hil hpairR hlr hrr h)
       (by rw [hlc]; simp)
   cases hcov : irreducibleCover registry.theory (irreducibles ctx)
       (resolveN (ctxDefs registry.theory ctx) ((ctxDefs registry.theory ctx).length + 1)) l with
   | none =>
       by_cases hmemo : (l, r) ∈ memo.variantSplit
-      · exact .split l r hpairE hne hmemo
+      · exact hground (.split l r hpairE hne hmemo)
       · exact (ruleSplit_absurd hG hm hb hpairE hne hr₀ (hlr.trans hl) hlen hcov hmemo
           (dataChecked_variants hpass.1 hpass.2)).elim
   | some i =>
@@ -868,7 +910,7 @@ theorem groundRuleSide {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {ct
             | false =>
                 cases hgh : G.isRhsHead g with
                 | false =>
-                    have hga := hG.argwise g hco.1 hgr hgh
+                    have hga := hG.argwise g hco.1 hgr hgh (hrB g bs rfl)
                     have hgf : g ≠ r₀.head := fun e => by
                       rw [e, hfarg] at hga
                       cases hga
@@ -891,7 +933,7 @@ theorem groundRuleSide {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {ct
                       ((ctxDefs registry.theory ctx).length + 1)) (.func g bs) with
                 | none =>
                     by_cases hmemo : (GTermPattern.func g bs, l) ∈ memo.variantSplit
-                    · exact .split _ l hpairE.symm (by rw [equated_comm]; exact hne) hmemo
+                    · exact hground (.split _ l hpairE.symm (by rw [equated_comm]; exact hne) hmemo)
                     · exact (ruleSplit_absurd hG hm hb hpairE.symm
                         (by rw [equated_comm]; exact hne) hr₁m (by rw [hrr, hg]) hlen₁ hcovr
                         hmemo (dataChecked_variants hpass.2 hpass.1)).elim
@@ -931,34 +973,38 @@ theorem groundRuleSide {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {ct
                             hcovr hcov hir hil hl'.symm fun p q hp hq hs => ih p q hp hq ?_
                           omega
                       · exact hclose (.inr (.inr ⟨_, js, hi', hir, hgf⟩)) hi hil
-                    · exact .coveredModulo _ _ hi' hrr hsv' hir
-      · exact .coveredModulo l _ hi hlr hsv hil
+                    · exact hground (.coveredModulo _ _ hi' hrr hsv' hir)
+      · exact hground (.coveredModulo l _ hi hlr hsv hil)
 
 /-- **An equation that fails, one side of which is the constant of a right-hand side, is closed
-or is one at a rule head**: against a name, or an application of another symbol that is no rule
-head, the two sides clash (`GroundHeads.rhsClash`, `clashEquation`); against the constant itself
-it holds; against a rule head's application it is that side's case (`groundRuleSide`). -/
+or is one at a rule head**, the other side at none of the base's heads: against a name, or an
+application of another symbol that is no rule head, the two sides clash (`GroundHeads.rhsClash`,
+`clashEquation`); against the constant itself it holds; against a rule head's application it is
+that side's case (`groundRuleSide`). -/
 theorem groundRhsSide {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply} {G : GroundRules Sig.toGTermSignature}
-    (hG : GroundHeads registry.theory G) (hm : acceptedMoves registry D ctx memo next = [])
+    {B : Sig.FunSym → Bool} (hG : GroundHeads registry.theory G B) {Res : Prop}
+    (hground : GroundResidual registry ctx memo → Res)
+    (hm : acceptedMoves registry D ctx memo next = [])
     (hlc : leafCloses registry ctx = false) (hsh : Passes ShapeTest.scope ctx)
     (hb : next.Bounds ctx) {l r : Sig.GTermPattern}
     (horient : Constraint.eqTerm l r ∈ readCtx ctx ∨ Constraint.eqTerm r l ∈ readCtx ctx)
     (hne : equated registry (ctxDefs registry.theory (readCtx ctx))
       ((ctxDefs registry.theory (readCtx ctx)).length + 1) l r = false)
     (hlr : resolvedIn registry ctx l = l) (hrr : resolvedIn registry ctx r = r)
-    (hrm : ∀ m, r ≠ .metaVar m) {c : Sig.FunSym} (hc : G.isRhsHead c = true)
+    (hrm : ∀ m, r ≠ .metaVar m) (hrB : ∀ g bs, r = .func g bs → B g = false)
+    {c : Sig.FunSym} (hc : G.isRhsHead c = true) (hcB : B c = false)
     (hl : l = .func c [])
     (ih : ∀ p q, Constraint.eqTerm p q ∈ readCtx ctx →
       equated registry (ctxDefs registry.theory (readCtx ctx))
         ((ctxDefs registry.theory (readCtx ctx)).length + 1) p q = false →
       sizeOf (resolvedIn registry ctx p) + sizeOf (resolvedIn registry ctx q) <
-        sizeOf l + sizeOf r → GroundResidual registry ctx memo) :
-    GroundResidual registry ctx memo := by
+        sizeOf l + sizeOf r → Res) :
+    Res := by
   have hpass := passes_of_eqTerm hsh horient
   have hclosed : ∀ q, ((∃ n, q = .fresh n) ∨ (∃ s, q = .const s) ∨ ∃ g qs, q = .func g qs ∧
-      Sig.isDestructor g = false ∧ G.hasRule g = false ∧ g ≠ c) → r = q →
-      GroundResidual registry ctx memo := fun q hq hrq => by
+      Sig.isDestructor g = false ∧ G.hasRule g = false ∧ B g = false ∧ g ≠ c) → r = q →
+      Res := fun q hq hrq => by
     obtain ⟨h₁, h₂⟩ := hG.rhsClash c hc q hq
     subst hrq hl
     rcases horient with ho | ho
@@ -975,8 +1021,9 @@ theorem groundRhsSide {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {ctx
       | true =>
           obtain ⟨r₁, hrf⟩ := G.hasRule_iff.mp hgr
           obtain ⟨hr₁m, hg⟩ := G.ruleFor_some hrf
-          exact groundRuleSide hG hm hlc hsh hb horient.symm (by rw [equated_comm]; exact hne)
-            hrr hlr (by rw [hl]; intro m h; cases h) hr₁m (by rw [hg])
+          exact groundRuleSide hG hground hm hlc hsh hb horient.symm
+            (by rw [equated_comm]; exact hne) hrr hlr (by rw [hl]; intro m h; cases h)
+            (fun g' bs' h => by rw [hl] at h; cases h; exact hcB) hr₁m (by rw [hg])
             fun p q hp hq hs => ih p q hp hq (by omega)
       | false =>
           by_cases hgc : g = c
@@ -985,41 +1032,45 @@ theorem groundRhsSide {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {ctx
               ((GTermPattern.length_of_scope hpass.2).trans (hG.rhsHead g hc).1)
             subst hbs
             simp [equated] at hne
-          · exact hclosed _ (.inr (.inr ⟨g, bs, rfl, hco.1, hgr, hgc⟩)) rfl
+          · exact hclosed _ (.inr (.inr ⟨g, bs, rfl, hco.1, hgr, hrB g bs rfl, hgc⟩)) rfl
 
 /-- **An equation that fails, between sides the definitions leave alone and the checker does not
-decompose, one of which has a head the carrier does not normalize argument-wise, has a move, is
-closed, or is a residual case**: that head is a ground head (`GroundHeads.argwise`), a rule
-head's (`groundRuleSide`) or a right-hand side's (`groundRhsSide`).  The step of
-`equation_of_noMove` over a carrier with ground equations. -/
+decompose, one of which has a head the carrier does not normalize argument-wise, neither at one of
+the base's heads, has a move, is closed, or is a residual case**: that head is a ground head
+(`GroundHeads.argwise`), a rule head's (`groundRuleSide`) or a right-hand side's
+(`groundRhsSide`).  The step of `equation_of_noMove` over a carrier with ground equations, at the
+equations the base's progress cases do not answer. -/
 theorem groundStep {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply} {G : GroundRules Sig.toGTermSignature}
-    (hG : GroundHeads registry.theory G) (hm : acceptedMoves registry D ctx memo next = [])
+    {B : Sig.FunSym → Bool} (hG : GroundHeads registry.theory G B) {Res : Prop}
+    (hground : GroundResidual registry ctx memo → Res)
+    (hm : acceptedMoves registry D ctx memo next = [])
     (hlc : leafCloses registry ctx = false) (hsh : Passes ShapeTest.scope ctx)
     (hb : next.Bounds ctx) (n : Nat)
     (ih : ∀ k < n, ∀ p q, Constraint.eqTerm p q ∈ readCtx ctx →
       equated registry (ctxDefs registry.theory (readCtx ctx))
         ((ctxDefs registry.theory (readCtx ctx)).length + 1) p q = false →
-      sizeOf (resolvedIn registry ctx p) + sizeOf (resolvedIn registry ctx q) ≤ k →
-      GroundResidual registry ctx memo)
+      sizeOf (resolvedIn registry ctx p) + sizeOf (resolvedIn registry ctx q) ≤ k → Res)
     {p q : Sig.GTermPattern} (hp : Constraint.eqTerm p q ∈ readCtx ctx)
     (hne : equated registry (ctxDefs registry.theory (readCtx ctx))
       ((ctxDefs registry.theory (readCtx ctx)).length + 1) p q = false)
     (hpr : resolvedIn registry ctx p = p) (hqr : resolvedIn registry ctx q = q)
     (hcs : checkDecomposeTermEqReduction registry next ctx p q = none)
     (hside : ∃ f as, (p = .func f as ∨ q = .func f as) ∧ registry.theory.argwise f = false)
-    (hn : sizeOf p + sizeOf q ≤ n) : GroundResidual registry ctx memo := by
+    (hnB : ∀ f as, (p = .func f as ∨ q = .func f as) → B f = false)
+    (hn : sizeOf p + sizeOf q ≤ n) : Res := by
   obtain ⟨hpm, hqm⟩ := not_metaVar_of_undecomposed hp hpr hqr hcs
   have hpass := passes_of_eqTerm hsh (.inl hp)
   have ih' : ∀ p' q', Constraint.eqTerm p' q' ∈ readCtx ctx →
       equated registry (ctxDefs registry.theory (readCtx ctx))
         ((ctxDefs registry.theory (readCtx ctx)).length + 1) p' q' = false →
       sizeOf (resolvedIn registry ctx p') + sizeOf (resolvedIn registry ctx q') <
-        sizeOf p + sizeOf q → GroundResidual registry ctx memo :=
+        sizeOf p + sizeOf q → Res :=
     fun p' q' h₁ h₂ h₃ => ih _ (by omega) p' q' h₁ h₂ le_rfl
   obtain ⟨f, as, hside, hf⟩ := hside
+  have hfB : B f = false := hnB f as hside
   -- the side's head is a ground head: a rule's, or a right-hand side's
-  have hground : ∀ {x : Sig.GTermPattern}, x = .func f as → x.passes ShapeTest.scope = true →
+  have hground' : ∀ {x : Sig.GTermPattern}, x = .func f as → x.passes ShapeTest.scope = true →
       (∃ r₀ ∈ G.rules, r₀.head = f) ∨ (G.isRhsHead f = true ∧ as = []) := by
     intro x hx hxp
     subst hx
@@ -1032,33 +1083,42 @@ theorem groundStep {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {ctx : 
     | false =>
         cases hrh : G.isRhsHead f with
         | false =>
-            rw [hG.argwise f hco.1 hgr hrh] at hf
+            rw [hG.argwise f hco.1 hgr hrh hfB] at hf
             cases hf
         | true =>
             exact .inr ⟨rfl, List.eq_nil_of_length_eq_zero
               ((GTermPattern.length_of_scope hxp).trans (hG.rhsHead f hrh).1)⟩
   rcases hside with rfl | rfl
-  · rcases hground rfl hpass.1 with ⟨r₀, hr₀, hrf⟩ | ⟨hrh, rfl⟩
-    · exact groundRuleSide hG hm hlc hsh hb (.inl hp) hne hpr hqr hqm hr₀ (by rw [hrf]) ih'
-    · exact groundRhsSide hG hm hlc hsh hb (.inl hp) hne hpr hqr hqm hrh rfl ih'
+  · have hqB : ∀ g bs, q = .func g bs → B g = false := fun g bs h => hnB g bs (.inr h)
+    rcases hground' rfl hpass.1 with ⟨r₀, hr₀, hrf⟩ | ⟨hrh, rfl⟩
+    · exact groundRuleSide hG hground hm hlc hsh hb (.inl hp) hne hpr hqr hqm hqB hr₀
+        (by rw [hrf]) ih'
+    · exact groundRhsSide hG hground hm hlc hsh hb (.inl hp) hne hpr hqr hqm hqB hrh hfB rfl ih'
   · have hne' := (equated_comm _ _ _ _ _).symm.trans hne
+    have hpB : ∀ g bs, p = .func g bs → B g = false := fun g bs h => hnB g bs (.inl h)
     have ih'' : ∀ p' q', Constraint.eqTerm p' q' ∈ readCtx ctx →
         equated registry (ctxDefs registry.theory (readCtx ctx))
           ((ctxDefs registry.theory (readCtx ctx)).length + 1) p' q' = false →
         sizeOf (resolvedIn registry ctx p') + sizeOf (resolvedIn registry ctx q') <
-          sizeOf (GTermPattern.func f as) + sizeOf p → GroundResidual registry ctx memo :=
+          sizeOf (GTermPattern.func f as) + sizeOf p → Res :=
       fun p' q' h₁ h₂ h₃ => ih' p' q' h₁ h₂ (by omega)
-    rcases hground rfl hpass.2 with ⟨r₀, hr₀, hrf⟩ | ⟨hrh, rfl⟩
-    · exact groundRuleSide hG hm hlc hsh hb (.inr hp) hne' hqr hpr hpm hr₀ (by rw [hrf]) ih''
-    · exact groundRhsSide hG hm hlc hsh hb (.inr hp) hne' hqr hpr hpm hrh rfl ih''
+    rcases hground' rfl hpass.2 with ⟨r₀, hr₀, hrf⟩ | ⟨hrh, rfl⟩
+    · exact groundRuleSide hG hground hm hlc hsh hb (.inr hp) hne' hqr hpr hpm hpB hr₀
+        (by rw [hrf]) ih''
+    · exact groundRhsSide hG hground hm hlc hsh hb (.inr hp) hne' hqr hpr hpm hpB hrh hfB rfl
+        ih''
 
 /-- **A metavariable equated with a term that has it inside, not below argument-wise heads only,
-has a move or is a residual case**: where the term is an application with a table that no
-irreducible pattern of the leaf denotes, the search's split by its variants is a move unless the
-path split it (`ruleSplit_absurd`); else it is the residual `occurs`. -/
+and is at none of the base's heads, has a move or is a residual case**: where the term is an
+application with a table that no irreducible pattern of the leaf denotes, a rule head's (the
+base's heads having the carrier's other tables, `GroundHeads.tables`), the search's split by its
+variants is a move unless the path split it (`ruleSplit_absurd`); else it is the residual
+`occurs`. -/
 theorem groundOccurs {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply} {G : GroundRules Sig.toGTermSignature}
-    (hG : GroundHeads registry.theory G) (hm : acceptedMoves registry D ctx memo next = [])
+    {B : Sig.FunSym → Bool} (hG : GroundHeads registry.theory G B) {Res : Prop}
+    (hground : GroundResidual registry ctx memo → Res)
+    (hm : acceptedMoves registry D ctx memo next = [])
     (hsh : Passes ShapeTest.scope ctx) (hb : next.Bounds ctx) (m : TermMetaId)
     (R : Sig.GTermPattern)
     (hin : Constraint.eqTerm (.metaVar m) R ∈ readCtx ctx ∨
@@ -1066,13 +1126,15 @@ theorem groundOccurs {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {ctx 
     (heq : equated registry (ctxDefs registry.theory (readCtx ctx))
       ((ctxDefs registry.theory (readCtx ctx)).length + 1) (.metaVar m) R = false)
     (hRr : resolvedIn registry ctx R = R) (hne : R ≠ .metaVar m)
-    (ho : occursPair registry.theory.argwise (.metaVar m) R = false) :
-    GroundResidual registry ctx memo := by
+    (ho : occursPair registry.theory.argwise (.metaVar m) R = false)
+    (hRB : ∀ f as, R = .func f as → B f = false) : Res := by
   by_cases hsp : ∃ f as, R = .func f as ∧ (variantsOf registry.theory f as.length).isSome = true ∧
       irreducibleCover registry.theory (irreducibles ctx) (resolvedIn registry ctx) R = none
   · obtain ⟨f, as, rfl, htab, hcov⟩ := hsp
     obtain ⟨V, hV⟩ := Option.isSome_iff_exists.mp htab
-    obtain ⟨r₀, hrf⟩ := G.hasRule_iff.mp (hG.tables f _ V hV)
+    have hfr : G.hasRule f = true :=
+      (hG.tables f _ V hV).resolve_right (by rw [hRB f as rfl]; simp)
+    obtain ⟨r₀, hrf⟩ := G.hasRule_iff.mp hfr
     obtain ⟨hr₀, hg⟩ := G.ruleFor_some hrf
     obtain ⟨-, har, -⟩ := hG.ruleHead r₀ hr₀
     have horient := hin.symm
@@ -1085,79 +1147,168 @@ theorem groundOccurs {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {ctx 
     have hlen : as.length = r₀.args.length := by
       rw [GTermPattern.length_of_scope hpass.1, ← hg, har]
     by_cases hmemo : (GTermPattern.func f as, GTermPattern.metaVar m) ∈ memo.variantSplit
-    · exact .split _ _ hpairE (by rw [equated_comm]; exact heq) hmemo
+    · exact hground (.split _ _ hpairE (by rw [equated_comm]; exact heq) hmemo)
     · exact (ruleSplit_absurd hG hm hb hpairE (by rw [equated_comm]; exact heq) hr₀
         (by rw [hRr, hg]) hlen (by rw [resolveN_ctxDefs_eq_resolvedIn]; exact hcov) hmemo
         (dataChecked_variants hpass.1 hpass.2)).elim
-  · refine .occurs m R hin hRr hne ho fun f as hR htab => ?_
+  · refine hground (.occurs m R hin hRr hne ho fun f as hR htab => ?_)
     cases hc : irreducibleCover registry.theory (irreducibles ctx) (resolvedIn registry ctx) R
     · exact absurd ⟨f, as, hR, htab, hc⟩ hsp
     · rfl
 
-/-- **Where the search has no move, an equation of the leaf that fails is a residual case**
-(`GroundResidual`), over a carrier with ground equations (`GroundHeads`), in a well-formed context
-without destructors, from a supply that bounds it, where every equation that fails is between
-sides the definitions leave alone (`resolved_of_eager`, with the closers of sort conditions at the
-ground heads, `sortsClosed_of_ground`): `equation_of_noMove`, whose two kinds of equation the
-moves and closers at the ground heads answer (`groundStep`, `groundOccurs`). -/
+/-- **Where the search has no move, an equation of the leaf that fails is answered by the base's
+progress cases or is a residual case** (`GroundResidual`), over a carrier with ground equations
+over a base with heads `B` (`GroundHeads`), in a well-formed context without destructors, from a
+supply that bounds it, where every equation that fails is between sides the definitions leave
+alone (`resolved_of_eager`, with the closers of sort conditions at the ground heads,
+`sortsClosed_of_ground`): `equation_of_noMove`, whose two kinds of equation the moves and closers
+at the ground heads answer (`groundStep`, `groundOccurs`) where no side is at one of the base's
+heads, and the base's progress cases answer otherwise (`hbase`, `hbaseOccurs`, which read the
+same induction).  Over a base without heads of its own, every such equation is a residual case
+(`groundEquation_of_failure_free`). -/
 theorem groundEquation_of_noMove {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
     {ctx : Ctx Sig} {memo : Memo Sig} {next : Supply} {G : GroundRules Sig.toGTermSignature}
-    (hG : GroundHeads registry.theory G) (hm : acceptedMoves registry D ctx memo next = [])
+    {B : Sig.FunSym → Bool} (hG : GroundHeads registry.theory G B) {Res : Prop}
+    (hm : acceptedMoves registry D ctx memo next = [])
     (hlc : leafCloses registry ctx = false) (hsh : Passes ShapeTest.scope ctx)
     (hb : next.Bounds ctx)
     (hres : ∀ p q, Constraint.eqTerm p q ∈ readCtx ctx →
       equated registry (ctxDefs registry.theory (readCtx ctx))
         ((ctxDefs registry.theory (readCtx ctx)).length + 1) p q = false →
-      resolvedIn registry ctx p = p ∧ resolvedIn registry ctx q = q) :
+      resolvedIn registry ctx p = p ∧ resolvedIn registry ctx q = q)
+    (hbase : ∀ n, (∀ k < n, ∀ p q, Constraint.eqTerm p q ∈ readCtx ctx →
+        equated registry (ctxDefs registry.theory (readCtx ctx))
+          ((ctxDefs registry.theory (readCtx ctx)).length + 1) p q = false →
+        sizeOf (resolvedIn registry ctx p) + sizeOf (resolvedIn registry ctx q) ≤ k → Res) →
+      ∀ p q, Constraint.eqTerm p q ∈ readCtx ctx →
+        equated registry (ctxDefs registry.theory (readCtx ctx))
+          ((ctxDefs registry.theory (readCtx ctx)).length + 1) p q = false →
+        resolvedIn registry ctx p = p → resolvedIn registry ctx q = q →
+        checkDecomposeTermEqReduction registry next ctx p q = none →
+        HeadsClash registry ctx p q = false →
+        (∃ f as, (p = .func f as ∨ q = .func f as) ∧ B f = true) →
+        sizeOf p + sizeOf q ≤ n → Res)
+    (hbaseOccurs : ∀ m R, (Constraint.eqTerm (.metaVar m) R ∈ readCtx ctx ∨
+        Constraint.eqTerm R (.metaVar m) ∈ readCtx ctx) →
+      equated registry (ctxDefs registry.theory (readCtx ctx))
+        ((ctxDefs registry.theory (readCtx ctx)).length + 1) (.metaVar m) R = false →
+      resolvedIn registry ctx (.metaVar m) = .metaVar m → resolvedIn registry ctx R = R →
+      R ≠ .metaVar m → occursPair registry.theory.argwise (.metaVar m) R = false →
+      (∃ f as, R = .func f as ∧ B f = true) → Res)
+    (hground : GroundResidual registry ctx memo → Res) :
     ∀ n p q, Constraint.eqTerm p q ∈ readCtx ctx →
       equated registry (ctxDefs registry.theory (readCtx ctx))
         ((ctxDefs registry.theory (readCtx ctx)).length + 1) p q = false →
-      sizeOf (resolvedIn registry ctx p) + sizeOf (resolvedIn registry ctx q) ≤ n →
-      GroundResidual registry ctx memo :=
+      sizeOf (resolvedIn registry ctx p) + sizeOf (resolvedIn registry ctx q) ≤ n → Res :=
   equation_of_noMove hm hlc hsh hG.size hres
-    (fun n ih _ _ hp hne hpr hqr hcs _ hside hn =>
-      groundStep hG hm hlc hsh hb n ih hp hne hpr hqr hcs hside hn)
-    (fun m R hin heq _ hRr hne ho => groundOccurs hG hm hsh hb m R hin heq hRr hne ho)
+    (fun n ih p q hp hne hpr hqr hcs hc hside hn => by
+      by_cases hB : ∃ f as, (p = .func f as ∨ q = .func f as) ∧ B f = true
+      · exact hbase n ih p q hp hne hpr hqr hcs hc hB hn
+      · refine groundStep hG hground hm hlc hsh hb n ih hp hne hpr hqr hcs hside
+          (fun f as h => ?_) hn
+        cases hf : B f
+        · rfl
+        · exact absurd ⟨f, as, h, hf⟩ hB)
+    (fun m R hin heq hmr hRr hne ho => by
+      by_cases hB : ∃ f as, R = .func f as ∧ B f = true
+      · exact hbaseOccurs m R hin heq hmr hRr hne ho hB
+      · refine groundOccurs hG hground hm hsh hb m R hin heq hRr hne ho fun f as h => ?_
+        cases hf : B f
+        · rfl
+        · exact absurd ⟨f, as, h, hf⟩ hB)
 
 /-- **The sort conditions of a leaf without destructors over a carrier with ground equations are
-judged by the closers** (`leafCloses_of_groundSortUndecided`). -/
+judged by the closers**, where those at the base's heads are (`hbase`): at a ground head, by
+`leafCloses_of_groundSortUndecided`. -/
 theorem sortsClosed_of_ground {registry : GRuleRegistry Sig} {G : GroundRules Sig.toGTermSignature}
-    (hG : GroundHeads registry.theory G) {ctx : Ctx Sig} (hsh : Passes ShapeTest.scope ctx) :
-    SortsClosed registry ctx :=
-  fun _ hc hu => leafCloses_of_groundSortUndecided hG hsh hc hu
+    {B : Sig.FunSym → Bool} (hG : GroundHeads registry.theory G B) {ctx : Ctx Sig}
+    (hsh : Passes ShapeTest.scope ctx)
+    (hbase : ∀ c, Constraint.termCondition c ∈ readCtx ctx → SortUndecided registry ctx c →
+      SortAtBase registry B ctx c → leafCloses registry ctx = true) :
+    SortsClosed registry ctx := fun c hc hu => by
+  by_cases hB : SortAtBase registry B ctx c
+  · exact hbase c hc hu hB
+  · exact leafCloses_of_groundSortUndecided hG hsh hc hu hB
 
 /-! ## The failures of the solved check at the ground heads -/
 
 /-- **A sort failure is closed**, over a carrier with ground equations, at a leaf without
-destructors: a sort condition of the leaf it does not meet is closed by the closers of names and
-argument-wise heads (`leafCloses_of_sort`) or by those at the ground heads
-(`leafCloses_of_groundSortUndecided`).  The case of `sort` in `SearchReachable.move_of_unsolved`,
-after `sort_of_firstFailure`. -/
+destructors, where the sort conditions at the base's heads are (`hbase`): a sort condition of the
+leaf it does not meet is closed by the closers of names and argument-wise heads
+(`leafCloses_of_sort`) or by those at the ground heads (`leafCloses_of_groundSortUndecided`).  The
+case of `sort` in `SearchReachable.move_of_unsolved`, after `sort_of_firstFailure`. -/
 theorem leafCloses_of_groundSort {registry : GRuleRegistry Sig}
-    {G : GroundRules Sig.toGTermSignature} (hG : GroundHeads registry.theory G) {ctx : Ctx Sig}
+    {G : GroundRules Sig.toGTermSignature} {B : Sig.FunSym → Bool}
+    (hG : GroundHeads registry.theory G B) {ctx : Ctx Sig}
     (hsh : Passes ShapeTest.scope ctx) {cert : Certificate Sig}
     {c : GTermCondition Sig.toGTermSignature} (hc : Constraint.termCondition c ∈ readCtx ctx)
-    (hm : sortMet (View.of registry (readCtx ctx) cert) c = false) :
+    (hm : sortMet (View.of registry (readCtx ctx) cert) c = false)
+    (hbase : ∀ c, Constraint.termCondition c ∈ readCtx ctx → SortUndecided registry ctx c →
+      SortAtBase registry B ctx c → leafCloses registry ctx = true) :
     leafCloses registry ctx = true :=
-  leafCloses_of_sort' hc hm (sortsClosed_of_ground hG hsh)
+  leafCloses_of_sort' hc hm (sortsClosed_of_ground hG hsh hbase)
 
-/-- **An equation failure at a leaf without a move is a residual case**, over a carrier with ground
-equations, where the search substitutes definitions: the case of `equation` in
-`SearchReachable.move_of_unsolved`.  The equation's sides are left alone by the definitions
-(`resolved_of_eager`, whose sort conditions the closers at the ground heads judge), so
+/-- **An equation failure at a leaf without a move is answered by the base's progress cases or is
+a residual case**, over a carrier with ground equations over a base with heads `B`, where the
+search substitutes definitions: the case of `equation` in `SearchReachable.move_of_unsolved`.  The
+equation's sides are left alone by the definitions (`resolved_of_eager`, whose sort conditions the
+closers at the ground heads judge, and the base's at its heads, `hbaseSort`), so
 `groundEquation_of_noMove` applies. -/
 theorem groundEquation_of_failure {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {G : GroundRules Sig.toGTermSignature}
-    (hG : GroundHeads registry.theory G) (he : D.eagerSubstitution = true) {l : OpenLeaf Sig}
+    {B : Sig.FunSym → Bool} (hG : GroundHeads registry.theory G B)
+    (he : D.eagerSubstitution = true) {l : OpenLeaf Sig}
+    (hb : l.next.Bounds l.ctx) (hsh : Passes ShapeTest.scope l.ctx)
+    (hopen : leafCloses registry l.ctx = false)
+    (hm : acceptedMoves registry D l.ctx l.memo l.next = []) {cert : Certificate Sig}
+    {a b : Sig.GTermPattern}
+    (hff : firstFailure registry D lemmas l.ctx cert l.next = some (.equations (.equation a b)))
+    {Res : Prop}
+    (hbaseSort : ∀ c, Constraint.termCondition c ∈ readCtx l.ctx →
+      SortUndecided registry l.ctx c → SortAtBase registry B l.ctx c →
+      leafCloses registry l.ctx = true)
+    (hbase : ∀ n, (∀ k < n, ∀ p q, Constraint.eqTerm p q ∈ readCtx l.ctx →
+        equated registry (ctxDefs registry.theory (readCtx l.ctx))
+          ((ctxDefs registry.theory (readCtx l.ctx)).length + 1) p q = false →
+        sizeOf (resolvedIn registry l.ctx p) + sizeOf (resolvedIn registry l.ctx q) ≤ k → Res) →
+      ∀ p q, Constraint.eqTerm p q ∈ readCtx l.ctx →
+        equated registry (ctxDefs registry.theory (readCtx l.ctx))
+          ((ctxDefs registry.theory (readCtx l.ctx)).length + 1) p q = false →
+        resolvedIn registry l.ctx p = p → resolvedIn registry l.ctx q = q →
+        checkDecomposeTermEqReduction registry l.next l.ctx p q = none →
+        HeadsClash registry l.ctx p q = false →
+        (∃ f as, (p = .func f as ∨ q = .func f as) ∧ B f = true) →
+        sizeOf p + sizeOf q ≤ n → Res)
+    (hbaseOccurs : ∀ m R, (Constraint.eqTerm (.metaVar m) R ∈ readCtx l.ctx ∨
+        Constraint.eqTerm R (.metaVar m) ∈ readCtx l.ctx) →
+      equated registry (ctxDefs registry.theory (readCtx l.ctx))
+        ((ctxDefs registry.theory (readCtx l.ctx)).length + 1) (.metaVar m) R = false →
+      resolvedIn registry l.ctx (.metaVar m) = .metaVar m → resolvedIn registry l.ctx R = R →
+      R ≠ .metaVar m → occursPair registry.theory.argwise (.metaVar m) R = false →
+      (∃ f as, R = .func f as ∧ B f = true) → Res)
+    (hground : GroundResidual registry l.ctx l.memo → Res) : Res := by
+  obtain ⟨hab, hne⟩ := equation_of_firstFailure hff
+  exact groundEquation_of_noMove hG hm hopen hsh hb
+    (fun _ _ hp hne' => resolved_of_eager he (sortsClosed_of_ground hG hsh hbaseSort) hopen hm hp
+      hne')
+    hbase hbaseOccurs hground _ a b hab hne le_rfl
+
+/-- **Over a base without heads of its own, an equation failure at a leaf without a move is a
+residual case** (`groundEquation_of_failure`, whose hooks at the base's heads are vacuous), as for
+`builtins: signing` over free constructors. -/
+theorem groundEquation_of_failure_free {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+    {lemmas : List (NNFFormula Sig)} {G : GroundRules Sig.toGTermSignature}
+    (hG : GroundHeads registry.theory G fun _ => false)
+    (he : D.eagerSubstitution = true) {l : OpenLeaf Sig}
     (hb : l.next.Bounds l.ctx) (hsh : Passes ShapeTest.scope l.ctx)
     (hopen : leafCloses registry l.ctx = false)
     (hm : acceptedMoves registry D l.ctx l.memo l.next = []) {cert : Certificate Sig}
     {a b : Sig.GTermPattern}
     (hff : firstFailure registry D lemmas l.ctx cert l.next = some (.equations (.equation a b))) :
-    GroundResidual registry l.ctx l.memo := by
-  obtain ⟨hab, hne⟩ := equation_of_firstFailure hff
-  exact groundEquation_of_noMove hG hm hopen hsh hb
-    (fun _ _ hp hne' => resolved_of_eager he (sortsClosed_of_ground hG hsh) hopen hm hp hne')
-    _ a b hab hne le_rfl
+    GroundResidual registry l.ctx l.memo :=
+  groundEquation_of_failure hG he hb hsh hopen hm hff
+    (fun _ _ _ h => absurd h not_sortAtBase_nil)
+    (fun _ _ _ _ _ _ _ _ _ _ ⟨_, _, _, h⟩ _ => nomatch h)
+    (fun _ _ _ _ _ _ _ _ ⟨_, _, _, h⟩ => nomatch h) id
 
 end Tamalean.Core.Refutation.Search

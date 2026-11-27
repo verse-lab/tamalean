@@ -2,6 +2,7 @@ module
 
 public import Tamalean.Core.Search.GroundProgress
 public import Tamalean.Core.Theory.DestructorLayerSound
+public import Tamalean.Core.Theory.Weight
 import Tamalean.Core.Theory.DestructorMatchSound
 import Tamalean.Core.Theory.Canon
 import Tamalean.Core.Theory.NormalizationSpecSound
@@ -12,34 +13,37 @@ import Tamalean.Core.Theory.NormalizationSpecSound
 The progress cases at the heads of ground equations (`GroundProgress.lean`,
 `GroundNormalForms.lean`) read a carrier through `GroundHeads`.  The frontend's carrier for a
 model with ground equations is the layer of its destructor equations `D` and its ground
-equations `G` over a theory `R` (`RTheory.withDestructors R (D.addGround G _)`), for
-`builtins: signing` free constructors.  This file proves `GroundHeads` for every such layer once
-(`GroundHeads.of_addGround`), from what `R` and the rules are:
+equations `G` over a theory `R` (`RTheory.withDestructors R (D.addGround G _)`): free
+constructors for `builtins: signing`, the Diffie–Hellman group for WireGuard.  This file proves
+`GroundHeads` for every such layer once (`GroundHeads.of_addGround`), with the base's heads any
+set `B` that has every symbol at which `R` is not argument-wise, from what `R` and the rules are:
 
-* `R` is opaque at every symbol that is no destructor, and has no table of variants (both hold of
-  free constructors);
+* `R`'s normalizing constructor makes no application heavier (`Normalization.NoHeavier`): free
+  constructors' keeps it (`NoHeavier.of_id`), Diffie–Hellman's normalizes a product to a comb of
+  at most its atoms and an exponentiation of an exponentiation to one exponentiation
+  (`DHGroup.top_noHeavier`);
 * the destructor equations are at destructors and have variable right-hand sides;
 * each ground rule's head is at the rule's arity, each right-hand side is a nullary application at
   arity zero, and each rule has a metavariable that is none of its argument patterns by itself;
 
-all decidable for a model.  The rest is the layer's own: its constructor reduces an application
-of a ground rule's head exactly where the rule's argument patterns match (`destrTop`), its tables
-are the ground rules' (`DestructorRules.groundVariants`), and its gates drop the rule heads and
-the right-hand sides' heads (`destrOpaque`, `destrShapeSafe`).  At a constructor its normalizer
-keeps the application or gives a constant (`norm_addGround_func`), so it makes no term without
-destructors larger (`sizeOf_decode_norm`) and keeps the names an instance of a rule's argument
-pattern gives (`mem_metas_decode_norm`).  A model decides what this asks of its rules by one test
-(`GroundHeads.rulesB`, `GroundHeads.of_addGroundB`).
+all but the first decidable for a model.  The rest is the layer's own: its constructor reduces an
+application of a ground rule's head exactly where the rule's argument patterns match (`destrTop`),
+its tables are `R`'s, at `R`'s own symbols (`RTheory.variants_sound`), and the ground rules'
+(`DestructorRules.groundVariants`), and its gates drop the rule heads and the right-hand sides'
+heads (`destrOpaque`, `destrShapeSafe`).  The ground rules' heads and right-hand sides are
+foreign to `R` (`DestructorRules.DisjointFrom`), so they are none of `R`'s symbols.  At a
+constructor its normalizer gives `R`'s constructor of the arguments' normal forms or a constant
+(`norm_addGround_func`), so it makes no term without destructors larger (`sizeOf_decode_norm`)
+and keeps the names an instance of a rule's argument pattern gives (`mem_metas_decode_norm`).  A
+model decides what this asks of its rules by one test (`GroundHeads.rulesB`,
+`GroundHeads.of_addGroundB`).
 
-What this does not give:
-* a layer over a theory with a table of variants, such as Diffie–Hellman, xor or multiset union
-  (`R.variants = []` fails), or with an equation at a symbol that is no destructor (`R.isOpaque`
-  fails there): a model with signing and Diffie–Hellman is not covered;
-* coverage by the completeness theorem: no statement reads `GroundHeads` yet, and the theorem's
-  certificate's gaps are proved only for carriers without tables (`CarrierCertificate.of_structural`).
-
-The last precondition, a metavariable that is none of the argument patterns by itself, is what the
-proof of progress needs, not what the search needs (`GroundHeads.hidden`).
+What this does not give: coverage by the completeness theorem.  No statement reads `GroundHeads`
+yet, and the progress cases it gives hand an equation or a sort condition at one of `B`'s heads
+to the base's progress cases, which are proved for no base with heads of its own (the theorem's
+certificate's gaps, `CarrierGaps`).  The last precondition on the rules, a metavariable that is
+none of the argument patterns by itself, is what the proof of progress needs, not what the search
+needs (`GroundHeads.hidden`).
 -/
 
 public section
@@ -107,36 +111,28 @@ theorem isRhsHead_of_groundRules_nil (D : DestructorRules Sig.toGTermSignature)
     rw [hDg] at this
     cases this
 
-/-- **At a constructor, the layer's normalizer keeps the application with its arguments' normal
-forms, or, where a ground rule applies, gives its constant.** -/
+/-- **At a constructor, the layer's normalizer gives the base's constructor of its arguments'
+normal forms, or, where a ground rule applies, the rule's constant.** -/
 theorem norm_addGround_func (R : RTheory Sig.toGTermSignature)
     (D : DestructorRules Sig.toGTermSignature) (G : GroundRules Sig.toGTermSignature)
-    (hnd : (D.rules ++ G.rules).Pairwise (fun a b => a.head ≠ b.head)) (hcR : R.Composable)
-    (hdR : (D.addGround G hnd).DisjointFrom R)
+    (hnd : (D.rules ++ G.rules).Pairwise (fun a b => a.head ≠ b.head))
     (hDd : ∀ r ∈ D.rules, Sig.isDestructor r.head = true)
     (hrhs : ∀ r ∈ G.rules, ∃ c, r.rhs = .func c [] ∧ Sig.funArity c = 0)
-    {f : Sig.FunSym} (hf : R.isOpaque f = true) (hfd : Sig.isDestructor f = false)
-    (args : List Sig.GTerm) :
+    {f : Sig.FunSym} (hfd : Sig.isDestructor f = false) (args : List Sig.GTerm) :
     norm (destrTop R (D.addGround G hnd)) (.func f args) =
-        .func f (args.map (norm (destrTop R (D.addGround G hnd)))) ∨
+        R.top f (args.map (norm (destrTop R (D.addGround G hnd)))) ∨
       ∃ c, norm (destrTop R (D.addGround G hnd)) (.func f args) = .func c [] := by
-  have hcanon : ∀ v ∈ args.map (norm (destrTop R (D.addGround G hnd))), Canon R.top v := by
-    intro v hv
-    obtain ⟨a, -, rfl⟩ := List.mem_map.mp hv
-    exact canon_c_to_r R _ hdR (canon_norm (destrTop_topCanon R _ hcR hdR) a)
   have hE := addGround_ruleFor_ctor D G hnd hDd hfd
   rw [norm_func]
   cases hrf : G.ruleFor f with
   | none =>
       left
       rw [destrTop_of_none R _ (hE.trans hrf)]
-      exact top_opaque_id R hf hcanon
   | some r =>
       cases hm : dmatchList r.args (args.map (norm (destrTop R (D.addGround G hnd)))) [] with
       | none =>
           left
           rw [destrTop_of_nomatch R _ (hE.trans hrf) hm]
-          exact top_opaque_id R hf hcanon
       | some σ =>
           right
           obtain ⟨hr, -⟩ := G.ruleFor_some hrf
@@ -155,25 +151,21 @@ theorem sizeOf_map_le {α β : Type} [SizeOf β] {g h : α → β} :
       have h₂ := sizeOf_map_le (l := l) fun b hb => hle b (List.mem_cons_of_mem _ hb)
       omega
 
-/-- A list has size one at least. -/
-theorem one_le_sizeOf_list {β : Type} [SizeOf β] : ∀ l : List β, 1 ≤ sizeOf l
-  | [] => by simp
-  | b :: l => by simp only [List.cons.sizeOf_spec]; omega
-
 /-- **The layer's normalizer makes no term without destructors larger**, read back as a
-pattern, under every instance of its metavariables: it keeps an application or gives a constant
+pattern, under every instance of its metavariables: at a constructor it gives the base's
+constructor of its arguments' normal forms, no heavier (`Normalization.NoHeavier`), or a constant
 (`norm_addGround_func`). -/
 theorem sizeOf_decode_norm (R : RTheory Sig.toGTermSignature)
     (D : DestructorRules Sig.toGTermSignature) (G : GroundRules Sig.toGTermSignature)
-    (hnd : (D.rules ++ G.rules).Pairwise (fun a b => a.head ≠ b.head)) (hcR : R.Composable)
-    (hdR : (D.addGround G hnd).DisjointFrom R)
-    (hop : ∀ f, Sig.isDestructor f = false → R.isOpaque f = true)
+    (hnd : (D.rules ++ G.rules).Pairwise (fun a b => a.head ≠ b.head))
+    (hsz : NoHeavier R.top)
     (hDd : ∀ r ∈ D.rules, Sig.isDestructor r.head = true)
     (hrhs : ∀ r ∈ G.rules, ∃ c, r.rhs = .func c [] ∧ Sig.funArity c = 0)
     (θ : TermMetaId → Sig.GTermPattern) :
     ∀ u : Sig.GTerm, u.constructorOnly = true →
       sizeOf ((GTermPattern.decode (norm (destrTop R (D.addGround G hnd)) u)).subst θ) ≤
         sizeOf ((GTermPattern.decode u).subst θ) := by
+  have hw := TermWeight.decodeSubst (TSig := Sig.toGTermSignature) θ
   intro u
   induction u using GTerm.inductionOn with
   | fresh n => intro _; exact Nat.le_refl _
@@ -184,24 +176,15 @@ theorem sizeOf_decode_norm (R : RTheory Sig.toGTermSignature)
       have hf : Sig.isDestructor f = false := by simpa using hco.1
       have hargs : ∀ a ∈ args, a.constructorOnly = true := fun a ha =>
         (List.all_eq_true.mp (by simpa using hco.2)) a ha
-      rcases norm_addGround_func R D G hnd hcR hdR hDd hrhs (hop f hf) hf args with h | ⟨c, h⟩ <;> rw [h]
-      · rw [GTermPattern.decode_func, GTermPattern.decode_func,
-          GTermPattern.subst_func, GTermPattern.subst_func, GTermPattern.func.sizeOf_spec,
-          GTermPattern.func.sizeOf_spec, List.map_map, List.map_map, List.map_map]
-        have := sizeOf_map_le (l := args)
-          (g := fun a => (GTermPattern.decode (norm (destrTop R (D.addGround G hnd)) a)).subst θ)
-          (h := fun a => (GTermPattern.decode a).subst θ)
-          fun a ha => ih a ha (hargs a ha)
-        exact Nat.add_le_add_left this _
-      · rw [GTermPattern.decode_func, GTermPattern.decode_func,
-          GTermPattern.subst_func, GTermPattern.subst_func, GTermPattern.func.sizeOf_spec,
-          GTermPattern.func.sizeOf_spec]
-        have hl := one_le_sizeOf_list ((args.map GTermPattern.decode).map
-          (GTermPattern.subst θ))
-        have hc : sizeOf c = 0 := rfl
-        have hf0 : sizeOf f = 0 := rfl
-        simp only [List.map_nil, List.nil.sizeOf_spec]
-        omega
+      -- the arguments' normal forms are no heavier
+      have hle := hw.func_le f (g := norm (destrTop R (D.addGround G hnd))) (h := id)
+        (args := args) fun a ha => ih a ha (hargs a ha)
+      rw [List.map_id] at hle
+      rcases norm_addGround_func R D G hnd hDd hrhs hf args with h | ⟨c, h⟩ <;> rw [h]
+      · exact Nat.le_trans (hsz _ hw f _) hle
+      · have h2 := hw.two_le f args
+        have hc : sizeOf ((GTermPattern.decode (GTerm.func c [])).subst θ) = 2 := hw c []
+        exact hc ▸ h2
 
 /-- **The layer's normalizer keeps the name that an instance of a constructor pattern
 gives one of the pattern's metavariables**: the pattern's symbols are foreign to the base and have
@@ -251,13 +234,13 @@ theorem sizeOf_normPat_subst (R : RTheory Sig.toGTermSignature)
     (D : DestructorRules Sig.toGTermSignature) (G : GroundRules Sig.toGTermSignature)
     (hnd : (D.rules ++ G.rules).Pairwise (fun a b => a.head ≠ b.head)) (hcR : R.Composable)
     (hdR : (D.addGround G hnd).DisjointFrom R)
-    (hop : ∀ f, Sig.isDestructor f = false → R.isOpaque f = true)
+    (hsz : NoHeavier R.top)
     (hDd : ∀ r ∈ D.rules, Sig.isDestructor r.head = true)
     (hrhs : ∀ r ∈ G.rules, ∃ c, r.rhs = .func c [] ∧ Sig.funArity c = 0)
     (θ : TermMetaId → Sig.GTermPattern) {t : Sig.GTermPattern} (ht : t.constructorOnly = true) :
     sizeOf ((normPat (GTheory.ofRTheory (RTheory.withDestructors R (D.addGround G hnd) hcR hdR)) t).subst θ) ≤
       sizeOf (t.subst θ) := by
-  have h := sizeOf_decode_norm R D G hnd hcR hdR hop hDd hrhs θ t.encode (encode_constructorOnly t ht)
+  have h := sizeOf_decode_norm R D G hnd hsz hDd hrhs θ t.encode (encode_constructorOnly t ht)
   rw [GTermPattern.decode_encode] at h
   unfold normPat
   exact h
@@ -269,7 +252,7 @@ theorem sizeOf_normBelow_subst (R : RTheory Sig.toGTermSignature)
     (D : DestructorRules Sig.toGTermSignature) (G : GroundRules Sig.toGTermSignature)
     (hnd : (D.rules ++ G.rules).Pairwise (fun a b => a.head ≠ b.head)) (hcR : R.Composable)
     (hdR : (D.addGround G hnd).DisjointFrom R)
-    (hop : ∀ f, Sig.isDestructor f = false → R.isOpaque f = true)
+    (hsz : NoHeavier R.top)
     (hDd : ∀ r ∈ D.rules, Sig.isDestructor r.head = true)
     (hrhs : ∀ r ∈ G.rules, ∃ c, r.rhs = .func c [] ∧ Sig.funArity c = 0)
     (θ : TermMetaId → Sig.GTermPattern) :
@@ -294,12 +277,12 @@ theorem sizeOf_normBelow_subst (R : RTheory Sig.toGTermSignature)
           (h := fun a => a.subst θ) fun a ha => ih a ha (hargs a ha)
         exact Nat.add_le_add_left this _
       · rw [normBelow_of_accepts h]
-        exact sizeOf_normPat_subst R D G hnd hcR hdR hop hDd hrhs θ ht
+        exact sizeOf_normPat_subst R D G hnd hcR hdR hsz hDd hrhs θ ht
   | metaVar _ | fresh _ | const _ =>
       intro ht
       rw [normBelow_eq]
       split
-      · exact sizeOf_normPat_subst R D G hnd hcR hdR hop hDd hrhs θ ht
+      · exact sizeOf_normPat_subst R D G hnd hcR hdR hsz hDd hrhs θ ht
       · exact Nat.le_refl _
 
 /-- **The engine's reading over the layer keeps the name that an instance of a constructor
@@ -345,38 +328,59 @@ theorem mem_metas_normBelow_subst (R : RTheory Sig.toGTermSignature)
         unfold normPat
         exact mem_metas_decode_norm R D G hnd hcR hdR hθ _ hpc hj
 
-/-- **Every layer of a model's equations over a carrier without tables that is argument-wise at
-every symbol but the destructors has what the progress cases read**, where the destructor
-equations are at destructors and have variable right-hand sides, and given that the ground rules'
-heads are at their rules' arities, their right-hand sides nullary applications at arity zero, and
-each rule has a metavariable that is none of its argument patterns by itself.  Its normalizer makes
-no pattern without destructors larger, and keeps that metavariable's name in every instance (the
-argument patterns are constructor patterns, `DestructorRules.DisjointFrom.args_constructor`). -/
+/-- **Every layer of a model's equations has what the progress cases read**, over a base whose
+normalizing constructor makes no application heavier, with the base's heads any set `B` that has
+every symbol at which the base is not argument-wise, where the destructor equations are at
+destructors and have variable right-hand sides, and given that the ground rules' heads are at their
+rules' arities, their right-hand sides nullary applications at arity zero, and each rule has a
+metavariable that is none of its argument patterns by itself.  The base's tables are at its own
+symbols (`RTheory.variants_sound`), so in `B`, and the ground rules' heads and right-hand sides
+are none of its symbols (`DestructorRules.DisjointFrom`).  Its normalizer makes no pattern without
+destructors larger, and keeps that metavariable's name in every instance (the argument patterns
+are constructor patterns, `DestructorRules.DisjointFrom.args_constructor`). -/
 theorem GroundHeads.of_addGround (R : RTheory Sig.toGTermSignature)
     (D : DestructorRules Sig.toGTermSignature) (G : GroundRules Sig.toGTermSignature)
     (hnd : (D.rules ++ G.rules).Pairwise (fun a b => a.head ≠ b.head)) (hcR : R.Composable)
-    (hdR : (D.addGround G hnd).DisjointFrom R)
-    (hop : ∀ f, Sig.isDestructor f = false → R.isOpaque f = true)
+    (hdR : (D.addGround G hnd).DisjointFrom R) (hsz : NoHeavier R.top)
     (hDd : ∀ r ∈ D.rules, Sig.isDestructor r.head = true) (hDg : D.groundRules = [])
-    (hv : R.variants = [])
+    {B : Sig.FunSym → Bool} (hB : ∀ f, R.isOpaque f = false → B f = true)
     (har : ∀ r ∈ G.rules, Sig.funArity r.head = r.args.length)
     (hrhs : ∀ r ∈ G.rules, ∃ c, r.rhs = .func c [] ∧ Sig.funArity c = 0)
     (hhid : ∀ r ∈ G.rules, ∃ j : TermMetaId, ∃ a ∈ r.args, j ∈ a.metas ∧
       ∀ b ∈ r.args, b ≠ .metaVar j) :
-    GroundHeads (GTheory.ofRTheory (RTheory.withDestructors R (D.addGround G hnd) hcR hdR)) G := by
+    GroundHeads (GTheory.ofRTheory (RTheory.withDestructors R (D.addGround G hnd) hcR hdR)) G
+      B := by
   set E := D.addGround G hnd with hE
   have hidem := destrTop_idem R E hcR hdR
   have htop := destrTop_topCanon R E hcR hdR
   have hmemE : ∀ r ∈ G.rules, r ∈ E.rules := fun r hr => List.mem_append_right _ hr
   have hruleE : ∀ r ∈ G.rules, E.ruleFor r.head = some r := fun r hr =>
     E.ruleFor_of_mem (hmemE r hr)
-  -- the carrier's tables are the rules'
+  -- the carrier's tables are the base's, at its own symbols, and the rules'
   have hvars : ∀ f n, variantsOf (GTheory.ofRTheory (RTheory.withDestructors R E hcR hdR)) f n =
-      (G.rules.map GroundRules.ruleVariants).find?
-        (fun V => decide (V.sym = f) && V.arity == n) := by
+      (R.variants.find? (fun V => decide (V.sym = f) && V.arity == n)).or
+        ((G.rules.map GroundRules.ruleVariants).find?
+          (fun V => decide (V.sym = f) && V.arity == n)) := by
     intro f n
-    simp [variantsOf, GTheory.ofRTheory, RTheory.withDestructors, hv,
+    simp [variantsOf, GTheory.ofRTheory, RTheory.withDestructors, List.find?_append,
       DestructorRules.groundVariants, hE, DestructorRules.addGround_groundRules D G hnd hDg]
+  have hbaseSym : ∀ V ∈ R.variants, R.isOpaque V.sym = false := fun V hV => by
+    have := (R.variants_sound V hV).2.2.1
+    simp only [SymbolVariants.inTheory, Bool.and_eq_true, Bool.not_eq_true'] at this
+    exact this.1
+  have hbaseNone : ∀ r ∈ G.rules, ∀ n,
+      R.variants.find? (fun V => decide (V.sym = r.head) && V.arity == n) = none := by
+    intro r hr n
+    refine List.find?_eq_none.mpr fun V hV h => ?_
+    simp only [Bool.and_eq_true, decide_eq_true_eq] at h
+    have h₁ := hbaseSym V hV
+    rw [h.1, hdR.head_opaque r (hmemE r hr)] at h₁
+    cases h₁
+  have hopB : ∀ f, B f = false → R.isOpaque f = true := fun f hf => by
+    cases h : R.isOpaque f
+    · rw [hB f h] at hf
+      cases hf
+    · rfl
   -- what a right-hand side's head is
   have hrhsHead : ∀ c, G.isRhsHead c = true →
       Sig.funArity c = 0 ∧ E.ruleFor c = none ∧ R.isOpaque c = true := by
@@ -398,13 +402,13 @@ theorem GroundHeads.of_addGround (R : RTheory Sig.toGTermSignature)
   have hctor : ∀ f, Sig.isDestructor f = false → G.hasRule f = false → E.ruleFor f = none :=
     fun f hfd hr => (addGround_ruleFor_ctor D G hnd hDd hfd).trans (G.hasRule_eq_false.mp hr)
   refine
-    { argwise := fun f hfd hr hrh => (destrOpaque_iff R E).mpr ⟨hop f hfd, hctor f hfd hr, by
+    { argwise := fun f hfd hr hrh hfB => (destrOpaque_iff R E).mpr ⟨hopB f hfB, hctor f hfd hr, by
         rw [hE, DestructorRules.addGround_isRhsHead, isRhsHead_of_groundRules_nil D hDg, hrh]
         rfl⟩
       ruleHead := fun r hr => ⟨by
           show destrOpaque R E r.head = false
           simp [destrOpaque, hruleE r hr], har r hr,
-        by rw [hvars]; exact find?_ruleVariants G.heads_nodup hr⟩
+        by rw [hvars, hbaseNone r hr, Option.none_or]; exact find?_ruleVariants G.heads_nodup hr⟩
       rhs := fun r hr => (hrhs r hr).imp fun _ h => h.1
       rhsHead := fun c hc => by
         obtain ⟨h0, hnone, hopc⟩ := hrhsHead c hc
@@ -431,7 +435,7 @@ theorem GroundHeads.of_addGround (R : RTheory Sig.toGTermSignature)
         unfold normNodeTerm
         split
         · exact Nat.le_refl _
-        · exact sizeOf_normBelow_subst R D G hnd hcR hdR hop hDd hrhs θ t ht
+        · exact sizeOf_normBelow_subst R D G hnd hcR hdR hsz hDd hrhs θ t ht
       reduces := fun r hr vs hvs hne => by
         change norm (destrTop R E) (.func r.head vs) ≠ .func r.head vs at hne
         have hmap : vs.map (norm (destrTop R E)) = vs :=
@@ -469,7 +473,16 @@ theorem GroundHeads.of_addGround (R : RTheory Sig.toGTermSignature)
           simp [GroundRules.ruleVariants, GroundRules.bareApp, GTermPattern.eval_func]
       tables := fun f n V h => by
         rw [hvars] at h
-        exact hasRule_of_find?_ruleVariants G h
+        cases hR : R.variants.find? (fun V => decide (V.sym = f) && V.arity == n) with
+        | none =>
+            rw [hR, Option.none_or] at h
+            exact .inl (hasRule_of_find?_ruleVariants G h)
+        | some V' =>
+            have hp := List.find?_some hR
+            simp only [Bool.and_eq_true, decide_eq_true_eq] at hp
+            refine .inr (hB f ?_)
+            rw [← hp.1]
+            exact hbaseSym V' (List.mem_of_find?_eq_some hR)
       rhsClash := fun c hc q hq => by
         obtain ⟨-, hnone, hopc⟩ := hrhsHead c hc
         have hcs := hshape c hopc hnone
@@ -477,10 +490,10 @@ theorem GroundHeads.of_addGround (R : RTheory Sig.toGTermSignature)
             (.func c []) q = true ∧
           GTermPattern.clashGated _ (destrOpaque R E) (destrShapeSafe R E) R.towerHead q
             (.func c []) = true
-        rcases hq with ⟨n, rfl⟩ | ⟨s, rfl⟩ | ⟨g, qs, rfl, hgd, hgr, hgc⟩
+        rcases hq with ⟨n, rfl⟩ | ⟨s, rfl⟩ | ⟨g, qs, rfl, hgd, hgr, hgB, hgc⟩
         · simp [GTermPattern.clashGated, hcs]
         · simp [GTermPattern.clashGated, hcs]
-        · have hgs := hshape g (hop g hgd) (hctor g hgd hgr)
+        · have hgs := hshape g (hopB g hgB) (hctor g hgd hgr)
           simp [GTermPattern.clashGated, hcs, hgs, hgc, Ne.symm hgc] }
 
 /-! ## What a model decides of its rules, as one test -/
@@ -516,17 +529,33 @@ theorem GroundHeads.of_rulesB {G : GroundRules Sig.toGTermSignature}
     exact ⟨j, a, ha, hj, fun b hb => by simpa using List.all_eq_true.mp hall b hb⟩
 
 /-- **The layer of a model's equations whose ground rules pass the test (`GroundHeads.rulesB`) has
-what the progress cases read**, over a carrier without tables that is argument-wise at every symbol
-but the destructors (`GroundHeads.of_addGround`). -/
+what the progress cases read**, over a base whose normalizing constructor makes no application
+heavier, with the base's heads any set that has every symbol at which the base is not argument-wise
+(`GroundHeads.of_addGround`). -/
 theorem GroundHeads.of_addGroundB (R : RTheory Sig.toGTermSignature)
     (D : DestructorRules Sig.toGTermSignature) (G : GroundRules Sig.toGTermSignature)
     (hnd : (D.rules ++ G.rules).Pairwise (fun a b => a.head ≠ b.head)) (hcR : R.Composable)
-    (hdR : (D.addGround G hnd).DisjointFrom R)
-    (hop : ∀ f, Sig.isDestructor f = false → R.isOpaque f = true)
+    (hdR : (D.addGround G hnd).DisjointFrom R) (hsz : NoHeavier R.top)
     (hDd : ∀ r ∈ D.rules, Sig.isDestructor r.head = true) (hDg : D.groundRules = [])
-    (hv : R.variants = []) (hr : GroundHeads.rulesB G = true) :
-    GroundHeads (GTheory.ofRTheory (RTheory.withDestructors R (D.addGround G hnd) hcR hdR)) G :=
+    {B : Sig.FunSym → Bool} (hB : ∀ f, R.isOpaque f = false → B f = true)
+    (hr : GroundHeads.rulesB G = true) :
+    GroundHeads (GTheory.ofRTheory (RTheory.withDestructors R (D.addGround G hnd) hcR hdR)) G B :=
   have h := GroundHeads.of_rulesB hr
-  GroundHeads.of_addGround R D G hnd hcR hdR hop hDd hDg hv h.1 h.2.1 h.2.2
+  GroundHeads.of_addGround R D G hnd hcR hdR hsz hDd hDg hB h.1 h.2.1 h.2.2
+
+/-- **Over a base argument-wise at every symbol, the layer has what the progress cases read with no
+heads of the base**: its normalizing constructor keeps every application of normal forms, and makes
+none heavier (`GroundHeads.of_addGroundB`), as for `builtins: signing` over free constructors. -/
+theorem GroundHeads.of_addGroundB_free (R : RTheory Sig.toGTermSignature)
+    (D : DestructorRules Sig.toGTermSignature) (G : GroundRules Sig.toGTermSignature)
+    (hnd : (D.rules ++ G.rules).Pairwise (fun a b => a.head ≠ b.head)) (hcR : R.Composable)
+    (hdR : (D.addGround G hnd).DisjointFrom R) (hid : ∀ f args, R.top f args = .func f args)
+    (hop : ∀ f, R.isOpaque f = true)
+    (hDd : ∀ r ∈ D.rules, Sig.isDestructor r.head = true) (hDg : D.groundRules = [])
+    (hr : GroundHeads.rulesB G = true) :
+    GroundHeads (GTheory.ofRTheory (RTheory.withDestructors R (D.addGround G hnd) hcR hdR)) G
+      fun _ => false :=
+  GroundHeads.of_addGroundB R D G hnd hcR hdR (NoHeavier.of_id hid) hDd hDg
+    (fun f h => by rw [hop f] at h; cases h) hr
 
 end Tamalean.Core.Refutation.Search

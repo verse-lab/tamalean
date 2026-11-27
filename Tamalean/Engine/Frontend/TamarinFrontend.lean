@@ -1608,6 +1608,42 @@ def emitCarrierLaws (registry : String) (theory : Option String) (layer : String
 " ++
     s!"  Tamalean.Core.ModuloTheory.generic {registry} (by decide +kernel)")
 
+/-- **What the progress cases at the ground equations' heads read of the carrier**, emitted for the
+registry of a model with ground equations as `{registry}_groundHeads` (`GroundHeads`), where its
+proof elaborates: the layer of the model's equations over the builtin's rewrite theory has it
+for every base whose normalizing constructor makes no application heavier
+(`GroundHeads.of_addGroundB`), with the base's heads its symbols at which it is not argument-wise.
+The rest is decided by the kernel: the destructor equations are at destructors with variable
+right-hand sides, and the ground rules pass `GroundHeads.rulesB`.  The base's law is each
+builtin's own: free constructors keep every application (`GroundHeads.of_addGroundB_free`, no
+heads of the base), the Diffie–Hellman group's is `DHGroup.rtheory_noHeavier`; xor and multiset
+union have none proved yet, and their models do not get the theorem. -/
+def emitGroundHeads (theory : Option String) : CommandElabM Unit := do
+  let (base, _) := builtinRTheory theory
+  let base := s!"({base} : RTheory protocolSig.toGTermSignature)"
+  let stmt (heads : String) := s!"set_option Elab.async false in
+" ++
+    s!"theorem registry_groundHeads :
+" ++
+    s!"    Tamalean.Core.Refutation.Search.GroundHeads registry.theory groundRules {heads} :=
+"
+  match theory with
+  | none =>
+      discard <| tryEmitCmd (stmt "fun _ => false" ++
+        "  Tamalean.Core.Refutation.Search.GroundHeads.of_addGroundB_free _ destructors groundRules
+" ++
+        "    _ _ _ (fun _ _ => rfl) (fun _ => rfl) (by decide +kernel) (by decide +kernel)
+" ++
+        "    (by decide +kernel)")
+  | some "diffie-hellman" =>
+      discard <| tryEmitCmd (stmt s!"fun f => !{base}.isOpaque f" ++
+        "  Tamalean.Core.Refutation.Search.GroundHeads.of_addGroundB _ destructors groundRules
+" ++
+        "    _ _ _ (Tamalean.Theories.DHGroup.rtheory_noHeavier theorySymbols) (by decide +kernel)
+" ++
+        "    (by decide +kernel) (fun _ h => by simp [h]) (by decide +kernel)")
+  | _ => pure ()
+
 /-- **The model's source tables, as its graph sources**: the table computed with its redundancy
 criteria and the table over every trace (`source_table`, `source_table_all_traces`), each
 registered as graph sources with its certificate (`SourceEntry.graphSources`:
@@ -2040,6 +2076,8 @@ def emitGroundModel (tables : Tables) (groundDefs : Array (String × String))
   -- the laws of each registry's carrier that the completeness proofs read
   emitCarrierLaws "baseRegistry" tables.theory (layerRules false)
   emitCarrierLaws "registry" tables.theory (layerRules true)
+  -- what the progress cases at the ground equations' heads read of the carrier
+  emitGroundHeads tables.theory
   let baseCriteria ← emitRedundancyCriteria "baseRegistry"
     (ruleNames, thys, unions, rootsProof tables.theory "baseRtheory") (normalProofs tables.theory)
     (unionProofs tables.theory "baseRtheory") (emitNormalDeduction "baseRegistry" tables.theory)

@@ -23,5 +23,6 @@ public import Tamalean.Theories.DHGroup.DeductionOrder
 public import Tamalean.Theories.DHGroup.FreshNames
 public import Tamalean.Theories.DHGroup.Heads
 public import Tamalean.Theories.DHGroup.Chains
+public import Tamalean.Theories.DHGroup.Weight
 
 public section

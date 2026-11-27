@@ -3685,27 +3685,40 @@ equations and normal-form conditions are stated from what such a carrier gives
 (`GroundHeads`, `Tamalean/Core/Search/GroundProgress.lean`). No statement reads
 them yet: the completeness theorem still excludes carriers with ground equations
 (over such a carrier, their cases are gaps of the carrier's certificate, `CarrierGaps`), and `move_of_unsolved` does not call
-these lemmas. Every layer of a model's equations over a carrier without tables
-that is argument-wise at every constructor but the destructors has `GroundHeads`,
-given that each ground equation's head is at its rule's arity, its right-hand
-side a nullary application and it names a metavariable only inside its argument
-patterns (`GroundHeads.of_addGround`; one test decides the rules' part,
-`GroundHeads.rulesB`, as the signing model of `Test/Search/GroundTables.lean`
-shows); its tables say what the application is (`GroundHeads.sound`, the law
-`TableLaws.sound`). Such a layer over a base with tables, as for a model with
-signing and Diffie–Hellman, xor or multiset union, is not covered, and no
-signing model is in the completeness theorem's scope yet. A sort condition
-on an application of a ground head is closed, by `variantSortClash` at a rule
-head and by `atomDistinctClash` at a right-hand side's constant
-(`leafCloses_of_groundSort`), so every equation that fails at a leaf without a
-move is between sides the definitions leave alone (`resolved_of_eager`, with
-`SortsClosed`). It is at a ground head, or equates a metavariable with a term
-that has it below one (`equation_of_noMove`): the split by a rule head's
-variants is a move, an irreducible application meets the closer by heads, two of
-one rule head are decomposed, a right-hand side's constant clashes with every
-other head. A decomposition adds its equations in normal form, and the carrier
-makes no pattern without destructors larger (`GroundHeads.size`), so the
-induction on the size of the two sides reads them. Three cases are left, the
+these lemmas. `GroundHeads` is stated over any base: the base's own heads
+(Diffie–Hellman's `exp`, `mult`, `inv`, `one`, `DH-neutral`; none for free
+constructors) are a parameter, and the progress cases hand an equation or a sort
+condition with a side at one of them to the base's progress cases, as hooks that
+are vacuous over a base without heads of its own and proved for no other base
+yet. Every layer of a model's equations has `GroundHeads` over a base whose
+normalizing constructor makes no application heavier
+(`Normalization.NoHeavier`), with the base's heads its symbols at which it is not
+argument-wise, given that each ground equation's head is at its rule's arity,
+its right-hand side a nullary application and it names a metavariable only
+inside its argument patterns (`GroundHeads.of_addGround`; one test decides the
+rules' part, `GroundHeads.rulesB`); its tables say what the application is
+(`GroundHeads.sound`, the law `TableLaws.sound`). The base's law is the one fact
+beyond the certificate's laws: free constructors keep every application, and
+Diffie–Hellman's group normalizes a product to a comb of at most its atoms with
+at most one `inv`, and an exponentiation of an exponentiation to one
+exponentiation (`DHGroup.top_noHeavier`); xor and multiset union have no proof of
+it yet. The frontend emits the instance for every model with ground equations
+over free constructors or Diffie–Hellman (`{registry}_groundHeads`), WireGuard's
+included (`Tamalean/Examples/WireGuard/Completeness.lean`). No signing model and
+no model with ground equations over Diffie–Hellman is in the completeness
+theorem's scope yet. A sort condition on an application of a ground head is
+closed, by `variantSortClash` at a rule head and by `atomDistinctClash` at a
+right-hand side's constant (`leafCloses_of_groundSort`), so every equation that
+fails at a leaf without a move is between sides the definitions leave alone
+(`resolved_of_eager`, with `SortsClosed`). It is at a ground head or a base's
+head, or equates a metavariable with a term that has it below one
+(`equation_of_noMove`); where no side is at a base's head, the split by a rule
+head's variants is a move, an irreducible application meets the closer by heads,
+two of one rule head are decomposed, a right-hand side's constant clashes with
+every other head outside the base. A decomposition adds its equations in normal
+form, and the carrier makes no pattern without destructors larger
+(`GroundHeads.size`, from the base's law), so the induction on the size of the
+two sides reads them. Three cases are left, the
 open gaps on equations (`GroundResidual.split`, `.coveredModulo`, `.occurs`;
 `groundEquation_of_failure`): a side the path split already, whose case the
 proof does not follow along the path; a side an irreducible pattern denotes
@@ -3716,7 +3729,8 @@ at `verify(?3, ?0, pk(~?1)) = ?0` with `irreducible verify(?3, ?0, pk(~?1))`,
 where no move applies. The occurs check that looks inside applications the leaf
 says are irreducible closes it (`occursClash`), and `certify` proves the lemma
 (`Tamalean/Test/Search/GroundTables.lean`); the proof here does not read that
-closer yet, so the leaf is still a residual case. A normal-form condition the leaf does not meet is closed where
+closer yet, so the leaf is still a residual case. Over a base without heads of
+its own, a normal-form condition the leaf does not meet is closed where
 its arguments have no rule head inside after the definitions
 (`groundNormal_of_failure`, `Tamalean/Core/Search/GroundNormalForms.lean`): the
 check's instance is then the encoding of the resolved application, whose
