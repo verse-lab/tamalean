@@ -16,6 +16,7 @@ import Tamalean.Core.Normalized.ConstraintEvalSound
 import Tamalean.Core.Proof.Constraints.TimeGuardSound
 import Tamalean.Core.Search.Invariant.Decompositions
 public import Tamalean.Core.Search.Invariant.Replacements
+public import Tamalean.Core.Search.Invariant.Respelled
 
 /-!
 # The invariants of the contexts the checker reaches
@@ -321,6 +322,17 @@ theorem replaces (registry : GRuleRegistry Sig) : (conjunction registry).Replace
     .and (LocalInv.ofFormulas_replaces registry) <|
     .and (LocalInv.ofFormulas_replaces registry) <|
     (followed_replaces registry)
+
+/-- **The conjunction is kept respelled**, for every carrier: with each constraint as it is or
+in normal form, as the checker writes a case (`Respelled`), each conjunct holds where it held. -/
+theorem respells (registry : GRuleRegistry Sig) :
+    (conjunction registry).Respells registry.theory :=
+  .and (shape_respells _) <| .and (nodesOfRegistry_respells registry _) <|
+    .and (takersCover_respells _) <| .and (sidesRecorded_respells _) <|
+    .and (unified_respells _) <| .and (kuLogged_respells _) <|
+    .and (.onlyIf fun _ => noNormalForm_respells _) <| .and (chainStarts_respells _) <|
+    .and (chainsAtKD_respells _) <| .and (guarded_respells _) <|
+    .and (decided_respells _ false) <| .and (binders_respells _) (followed_respells _)
 
 /-- **Two contexts that keep the invariant keep it together**: goodness only grows with the
 context. -/

@@ -3,6 +3,7 @@ module
 public import Tamalean.Core.Search.Invariant.InstanceSim
 public import Tamalean.Core.Normalized.TraceEvalDecided
 import Tamalean.Core.Theory.FreshSubstSound
+import Tamalean.Core.Normalized.ConstraintNormalSound
 
 /-!
 # What the witness evaluator reads of a quantifier survives a capture-free substitution
@@ -13,7 +14,9 @@ of an equation (`argwisePath?`), which bound variables the other side of an equa
 (`fixedB`), and whether a slot is a bound one (`tEqGuard`).  Two formulas of one skeleton whose
 atoms agree on all of that (`ESim`) are decided alike (`ESim.decidesB_eq`).  A capture-free
 substitution (`esim_subst`) and the canonical orientation of time equalities (`esim_canonTEqAll`)
-give such formulas, as `Sim` has them for the check's reading of a universal (`GuardSim.lean`).
+give such formulas, as `Sim` has them for the check's reading of a universal (`GuardSim.lean`),
+and so does a formula's normal form, which keeps a bound variable where it stands
+(`esim_toNormal`).
 -/
 
 public section
@@ -659,5 +662,69 @@ theorem esim_canonTEqAll (arg : Sig.FunSym → Bool) (E : List TermMetaId) (T : 
   | .exM s x b => .exM s x (esim_canonTEqAll arg (x :: E) T b)
   | .allT i b => .allT i (esim_canonTEqAll arg E (i :: T) b)
   | .exT i b => .exT i (esim_canonTEqAll arg E (i :: T) b)
+
+/-! ## The normal form -/
+
+/-- **A term so read has an argument-wise path to a bound variable exactly where the term has
+one**: a subterm that mentions a bound variable keeps its head, and one that mentions none
+mentions none in normal form. -/
+theorem argwisePath?_normFree_isSome (arg : Sig.FunSym → Bool) (T : GTheory Sig)
+    (bound : List TermMetaId) {x : TermMetaId} (hx : x ∈ bound) :
+    ∀ p : Sig.GTermPattern,
+      (argwisePath? arg x (p.normFree T bound)).isSome = (argwisePath? arg x p).isSome := by
+  intro p
+  by_cases h : p.metas.any bound.contains = true
+  · induction p using GTermPattern.inductionOn with
+    | metaVar m => rw [GTermPattern.normFree_metaVar_of_bound T h]
+    | fresh _ | const _ => simp at h
+    | func f args ih =>
+        rw [GTermPattern.normFree_func_of_bound T h, argwisePath?_func_isSome,
+          argwisePath?_func_isSome, List.any_map]
+        congr 1
+        refine any_congr_mem fun a ha => ?_
+        by_cases ha' : a.metas.any bound.contains = true
+        · exact ih a ha ha'
+        · have hxa : x ∉ a.metas := fun hm =>
+            ha' (List.any_eq_true.mpr ⟨x, hm, List.contains_iff_mem.mpr hx⟩)
+          rw [Function.comp_apply, argwisePath?_isSome_of_not_mem arg _ hxa,
+            argwisePath?_isSome_of_not_mem arg _ fun hm => hxa (mem_metas_normFree T bound hm)]
+  · have hxp : x ∉ p.metas := fun hm =>
+      h (List.any_eq_true.mpr ⟨x, hm, List.contains_iff_mem.mpr hx⟩)
+    rw [argwisePath?_isSome_of_not_mem arg _ hxp,
+      argwisePath?_isSome_of_not_mem arg _ fun hm => hxp (mem_metas_normFree T bound hm)]
+
+/-- **An atom in normal form is read by the witness evaluator as the atom is.** -/
+theorem eAtomAgree_toNormal (T : GTheory Sig) (bound : List TermMetaId) (Tm : List TimeMetaId) :
+    ∀ a : FormulaAtom Sig, EAtomAgree T.argwise bound Tm a (a.toNormal T bound)
+  | .action G _ => by
+      refine ⟨fun x hx => ?_, TAgree.refl _ _⟩
+      show (actionPath? T.argwise x G).isSome = (actionPath? T.argwise x (G.normFree T bound)).isSome
+      cases G with
+      | Fresh t | K t | KU t =>
+          simp only [GActionPattern.normFree, actionPath?_isSome]
+          exact (argwisePath?_normFree_isSome _ T bound hx t).symm
+      | ProtoAction a args =>
+          simp only [GActionPattern.normFree, actionPath?_isSome, List.any_map]
+          exact any_congr_mem fun t _ => (argwisePath?_normFree_isSome _ T bound hx t).symm
+  | .mEq l r => ⟨fun _ hu => (mem_metas_normFree_iff_of_bound T hu).symm,
+      fun _ hu => (mem_metas_normFree_iff_of_bound T hu).symm,
+      fun _ hx => (argwisePath?_normFree_isSome _ T bound hx l).symm,
+      fun _ hx => (argwisePath?_normFree_isSome _ T bound hx r).symm⟩
+  | .tEq _ _ => .inl ⟨TAgree.refl _ _, TAgree.refl _ _⟩
+  | .tLt _ _ => ⟨TAgree.refl _ _, TAgree.refl _ _⟩
+
+/-- **A formula in normal form is read by the witness evaluator as the formula is.** -/
+theorem esim_toNormal (T : GTheory Sig) :
+    ∀ (φ : NNFFormula Sig) (bound : List TermMetaId) (Tm : List TimeMetaId),
+      ESim T.argwise bound Tm φ (φ.toNormal T bound)
+  | .tt, _, _ => .tt _ _
+  | .ff, _, _ => .ff _ _
+  | .atom b a, bound, Tm => .atom b (eAtomAgree_toNormal T bound Tm a)
+  | .and l r, bound, Tm => .and (esim_toNormal T l bound Tm) (esim_toNormal T r bound Tm)
+  | .or l r, bound, Tm => .or (esim_toNormal T l bound Tm) (esim_toNormal T r bound Tm)
+  | .allM s x f, bound, Tm => .allM s x (esim_toNormal T f (x :: bound) Tm)
+  | .exM s x f, bound, Tm => .exM s x (esim_toNormal T f (x :: bound) Tm)
+  | .allT i f, bound, Tm => .allT i (esim_toNormal T f bound (i :: Tm))
+  | .exT i f, bound, Tm => .exT i (esim_toNormal T f bound (i :: Tm))
 
 end Tamalean.Core.Refutation.Search

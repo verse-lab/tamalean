@@ -6,6 +6,7 @@ import Tamalean.Core.Normalized.DeconChain
 import Tamalean.Core.Proof.Checker.DefVariantsSound
 import Tamalean.Core.Proof.Checker.KdChainsSound
 import Tamalean.Core.Proof.Constraints.IrreducibleSound
+import Tamalean.Core.Proof.Checker.SubstituteSound
 public import Tamalean.Core.Normalized.ConstraintLanguageSound
 public import Tamalean.Core.Theory.VariantsSound
 public import Mathlib.Data.Finset.Basic
@@ -829,6 +830,105 @@ theorem Decomposed.case {registry : GRuleRegistry Sig} [RegistryEvidence registr
       (next.case registry.theory (ps.flatMap (·.denote registry)) ctx) :=
   ⟨ps, rfl, hps⟩
 
+/-! ## Constraints written in normal form
+
+The checker writes what a case adds in normal form (`Supply.case`), and a constraint a
+substitution changes (`Constraint.substituteNormal`), as Tamarin keeps the terms of its constraint
+systems normal (`substSystem`, `Theory/Constraint/Solver/Reduction.hs`).  So a case is the case as
+the pieces and the substitution give it, with some of its constraints respelled: each as it is or
+in its normal form (`Respelled`).  An invariant has one obligation for that (`LocalInv.Respells`),
+whatever the carrier; over a carrier whose constructors have no equations the normal form of a
+constraint is the constraint (`Constraint.toNormal_of_structural`), and the obligation says
+nothing.  No context need be in normal form: a constraint of the context the case keeps as it is
+is respelled as itself. -/
+
+/-- **`C'` is `C` respelled**: every constraint of either has a counterpart in the other that is
+it as it is or in normal form (`Constraint.toNormal`).  A case of a reduction is the case as its
+pieces or the substitution give it, so respelled (`Respelled.case`, `Respelled.substitute`). -/
+structure Respelled (T : GTheory Sig) (C C' : Ctx Sig) : Prop where
+  /-- Each constraint of `C` is in `C'`, as it is or in normal form. -/
+  fwd : ∀ c ∈ C, ∃ c' ∈ C', c' = c ∨ c' = c.toNormal T
+  /-- Each constraint of `C'` is one of `C`, as it is or in normal form. -/
+  bwd : ∀ c' ∈ C', ∃ c ∈ C, c' = c ∨ c' = c.toNormal T
+
+theorem Respelled.append {T : GTheory Sig} {A A' B B' : Ctx Sig} (hA : Respelled T A A')
+    (hB : Respelled T B B') : Respelled T (A ++ B) (A' ++ B') where
+  fwd c hc := by
+    rcases List.mem_append.mp hc with hc | hc
+    · obtain ⟨c', hc', h⟩ := hA.fwd c hc
+      exact ⟨c', List.mem_append_left _ hc', h⟩
+    · obtain ⟨c', hc', h⟩ := hB.fwd c hc
+      exact ⟨c', List.mem_append_right _ hc', h⟩
+  bwd c' hc' := by
+    rcases List.mem_append.mp hc' with hc' | hc'
+    · obtain ⟨c, hc, h⟩ := hA.bwd c' hc'
+      exact ⟨c, List.mem_append_left _ hc, h⟩
+    · obtain ⟨c, hc, h⟩ := hB.bwd c' hc'
+      exact ⟨c, List.mem_append_right _ hc, h⟩
+
+/-- **Two maps of a list, the second as the first or in normal form, respell it.** -/
+theorem Respelled.map {T : GTheory Sig} (L : Ctx Sig) {f g : Constraint Sig → Constraint Sig}
+    (h : ∀ c ∈ L, g c = f c ∨ g c = (f c).toNormal T) : Respelled T (L.map f) (L.map g) where
+  fwd c hc := by
+    obtain ⟨d, hd, rfl⟩ := List.mem_map.mp hc
+    exact ⟨g d, List.mem_map_of_mem hd, h d hd⟩
+  bwd c' hc' := by
+    obtain ⟨d, hd, rfl⟩ := List.mem_map.mp hc'
+    exact ⟨f d, List.mem_map_of_mem hd, h d hd⟩
+
+theorem Respelled.refl (T : GTheory Sig) (C : Ctx Sig) : Respelled T C C :=
+  ⟨fun c hc => ⟨c, hc, .inl rfl⟩, fun c hc => ⟨c, hc, .inl rfl⟩⟩
+
+/-- **A case that puts `X` in front of `ctx`, as the checker writes it, respells `X ++ ctx`**:
+what it adds in normal form (`Supply.case`), the context as it is. -/
+theorem Respelled.case (T : GTheory Sig) (next : Supply) (X ctx : Ctx Sig) :
+    Respelled T (X ++ ctx) (next.case T X ctx).2 := by
+  have h := (Respelled.map (T := T) X (f := id) (g := Constraint.toNormal T)
+    fun _ _ => .inr rfl).append (Respelled.refl T ctx)
+  rwa [List.map_id] at h
+
+/-- **A constraint with `?x` replaced by `t`, as the checker writes it, is the substitution as it
+is or in normal form** (`Constraint.substituteNormal`). -/
+theorem _root_.Tamalean.Core.Refutation.Checker.Constraint.substituteNormal_respells
+    (T : GTheory Sig) (x : TermMetaId) (t : Sig.GTermPattern) (c : Constraint Sig) :
+    c.substituteNormal T x t = c.substitute T x t ∨
+      c.substituteNormal T x t = (c.substitute T x t).toNormal T := by
+  unfold Constraint.substituteNormal
+  split
+  · rename_i hm
+    simp only [Bool.not_eq_true'] at hm
+    exact .inl (Constraint.substitute_of_not_mentions T hm).symm
+  split
+  · rename_i hc'
+    exact .inl (Constraint.substitute_of_substitute?_none hc').symm
+  · rename_i c' hc'
+    rw [Constraint.substitute_of_substitute?_some hc']
+    split
+    · exact .inl rfl
+    · exact .inr rfl
+
+/-- **A substitution, as the checker writes it, respells the substitution as it is**: the
+definition in front in normal form, each substituted constraint as it is or in normal form. -/
+theorem Respelled.substitute (T : GTheory Sig) (x : TermMetaId) (t : Sig.GTermPattern)
+    (X ctx : Ctx Sig) :
+    Respelled T (X ++ ctx.map (Constraint.substitute T x t))
+      (X.map (Constraint.toNormal T) ++ ctx.map (Constraint.substituteNormal T x t)) := by
+  have h := (Respelled.map (T := T) X (f := id) (g := Constraint.toNormal T)
+    fun _ _ => .inr rfl).append
+      (Respelled.map (T := T) ctx fun c _ => Constraint.substituteNormal_respells T x t c)
+  rwa [List.map_id] at h
+
+/-- **The obligation of an invariant for constraints written in normal form**: a context it holds
+of keeps it respelled. -/
+structure LocalInv.Respells (T : GTheory Sig) (I : LocalInv Sig) : Prop where
+  /-- A context that keeps the invariant keeps it respelled. -/
+  respell : ∀ {C C' : Ctx Sig}, Respelled T C C' → I.Holds C → I.Holds C'
+
+theorem LocalInv.Respells.and {T : GTheory Sig} {I J : LocalInv Sig} (hI : I.Respells T)
+    (hJ : J.Respells T) : (I.and J).Respells T :=
+  ⟨fun hC h => LocalInv.holds_and.mpr
+    ⟨hI.respell hC (LocalInv.holds_and.mp h).1, hJ.respell hC (LocalInv.holds_and.mp h).2⟩⟩
+
 /-- **A case built of pieces that keep the invariant keeps it**, over a carrier whose
 constructors have no equations, where a case adds its pieces as they are. -/
 theorem Decomposed.holds {registry : GRuleRegistry Sig} [RegistryEvidence registry]
@@ -1228,6 +1328,11 @@ theorem LocalInv.Rewrites.onlyIf {registry : GRuleRegistry Sig} {I : LocalInv Si
     (h : p → I.Rewrites registry) : (I.onlyIf p).Rewrites registry where
   substitute hf hI := LocalInv.holds_onlyIf.mpr fun hp =>
     (h hp).substitute hf (LocalInv.holds_onlyIf.mp hI hp)
+
+theorem LocalInv.Respells.onlyIf {T : GTheory Sig} {I : LocalInv Sig} {p : Prop}
+    (h : p → I.Respells T) : (I.onlyIf p).Respells T :=
+  ⟨fun hC hI => LocalInv.holds_onlyIf.mpr fun hp =>
+    (h hp).respell hC (LocalInv.holds_onlyIf.mp hI hp)⟩
 
 /-! ## The reductions without a case in the scope -/
 
