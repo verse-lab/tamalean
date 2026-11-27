@@ -101,6 +101,7 @@ public import Tamalean.Core.Search.Invariant.TakersCover
 public import Tamalean.Core.Search.Invariant.FormulasAside
 public import Tamalean.Core.Search.Invariants
 public import Tamalean.Core.Search.CaseParts
+public import Tamalean.Core.Search.PremiseSources
 public import Tamalean.Core.Search.ExposureInvariant
 public import Tamalean.Core.Search.FormulasHold
 public import Tamalean.Core.Search.UniversalsHold

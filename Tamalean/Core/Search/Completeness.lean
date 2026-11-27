@@ -16,6 +16,7 @@ import Tamalean.Core.Search.CoveredSlots
 public import Tamalean.Core.FullAttacker.Instance
 public import Tamalean.Core.Search.SearchConcrete
 public import Tamalean.Core.Search.Invariants
+public import Tamalean.Core.Search.PremiseSources
 public import Tamalean.Core.Search.Invariant.TakersCover
 public import Tamalean.Core.Search.EquationMoves
 import Tamalean.Core.Normalized.NodeNormalSound
@@ -141,8 +142,11 @@ logging it and each logging a `KU` concluding it, `fr` the only rule concluding 
 sources that are the entries of a source table of checked plans whose starts (their seeds, none
 an atom, in front of their goals) are as a seed is, but for a sort condition, and whose cases
 record a step at their goal's slot (`TableScope`), or
-sources whose cases keep the invariant and record a step at their goal's slot (`GraphScope`,
-`GraphSource.KeepsInvariant`), symbol tables with every fact and action
+action sources whose cases keep the invariant and record a step at their goal's slot, or premise
+sources, Tamarin's sources of protocol facts, whose cases keep it with their goal's body behind
+them and have a step at a slot of their own (`GraphScope`, `GraphSource.InScope`), such as the
+entries of a table of premise goals the kernel checks (`PremiseTableScope`), symbol tables with
+every fact and action
 symbol (`TablesComplete`), no public name
 of a rule with a prime, which no quoted name of Tamarin has and every name the construction gives
 an open public variable has (`ModelScope`).  The seed, the context the search
@@ -190,14 +194,19 @@ theory, not after the context's definitions, which change as the context grows; 
 (`SolvedForm.edgesJoin_of_edgesUnified`, `SolvedForm.actionsObserved_of_actionsUnified`), and one
 fact after the definitions (`SolvedForm.resFact_eq_of_factsUnified`).  Every field is proved:
 the invariant holds at every context the checker reaches (`Reached.invariant`), which follows the
-plan checker, the model's graph sources first.  Where the graph sources are action sources, a
-case of the plan checker is a case of a graph source or of the checker
-(`checkReductionFromG_cases_of_actions`), and a case of a graph source renames its leaf into the
-using context, with the goal it reads there (`Piece.imported`), so the invariant holds there
-where every case of every graph source keeps it with its goal behind it
-(`GraphSource.KeepsInvariant`).  The source table's leaves are contexts the checker reaches from
-the entries' starts (`TableScope.reached`), and its cases leave out the seeds, which no field reads
-(`Invariant.of_keepsButFormulas`), so its entries keep it (`TableScope.keepsInvariant`);
+plan checker, the model's graph sources first.  A case of the plan checker is a case of an action
+source, a case of a premise source, or a case of the checker (`checkReductionFromG_cases`), and a
+case of an action source renames its leaf into the using context, with the goal it reads there
+(`Piece.imported`), so the invariant holds there where every case of every action source keeps it
+with its goal behind it (`GraphSource.KeepsInvariant`).  A premise source's goal is a node,
+whose actions and side conditions the case reads from the using context's node: a case keeps the
+invariant in front of the using context where it keeps it with the goal's body behind it
+(`PremiseImported.invariant`, `GraphSource.PremiseKeepsInvariant`), as the entries of a table of
+premise goals the kernel checks a second time from the goal with its body do
+(`PremiseTableScope.premiseKeepsInvariant`).  The source table's leaves are contexts the
+checker reaches from the entries' starts (`TableScope.reached`), and its cases leave out the
+seeds, which no field reads (`Invariant.of_keepsButFormulas`), so its entries keep it
+(`TableScope.keepsInvariant`);
 a source that gives no case keeps it trivially (`GraphSource.KeepsInvariant.of_noCases`), and a
 source each of whose cases, with its goal behind it, is built of parts that fit keeps it field by
 field (`GraphSource.KeepsInvariant.ofParts`), as the exposure analysis does where its table is the
@@ -867,68 +876,13 @@ structure TableScope (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
   does. -/
   binders : ∀ e ∈ table, e.start.bindersOccurB = true
 
-/-! ### What the statements take of the contexts the checker reaches
-
-Three conclusions of the generic theorem on the contexts the checker reaches (`Reached.holds`),
-each stated for any carrier: the proofs give them where the tables of variants have their laws
-(`TableLaws`), which the carrier's certificate holds (`CarrierCertificate.tables`), for every
-carrier, the checker writing what it adds in normal form (`Invariant.respells`).  Every proof
-below reads them through the certificate (`CarrierCertificate.invariant`,
-`CarrierCertificate.noLast`, `CarrierCertificate.seedRealized`). -/
-
-/-- **Every context the checker reaches keeps the invariant**, from a seed that keeps it, on a
-registry whose rules pass the shape tests of the scope, with the attacker's rules, whose side
-conditions are sort conditions on variables, with evidence that every rule concluding a `KU` logs
-it, where every graph source of the data keeps the invariant: the conclusion of
-`Reached.invariantOn`, for any carrier. -/
-@[expose] def InvariantOnReached (registry : GRuleRegistry Sig) : Prop :=
-  ∀ (E : RegistryEvidence registry) {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig},
-    RulesPass ShapeTest.scope registry → registry.attackerRulesB = true →
-    registry.sidesOnVariablesB = true → E.kuLogged = true →
-    (∀ g ∈ D.graphSources, g.KeepsInvariant registry) → Invariant registry ctx₀ →
-    @Reached Sig registry E D ctx₀ ctx → Invariant registry ctx
-
-/-- **Every context the checker reaches from a seed without a last position has none**, where
-the data's graph sources are action sources whose cases have none: the conclusion of
-`Reached.noLast`, for any carrier. -/
-@[expose] def NoLastOnReached (registry : GRuleRegistry Sig) : Prop :=
-  ∀ (E : RegistryEvidence registry) {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig},
-    (∀ g ∈ D.graphSources, g.premise = none) → noLastInv.OnSources D.graphSources →
-    NoLast ctx₀ → @Reached Sig registry E D ctx₀ ctx → NoLast ctx
-
-/-- **A realization of a context the checker reaches, its last positions aside, realizes the
-seed but its last positions**, where the data's graph sources are action sources: the conclusion
-of `Reached.holds_seed_withoutLast`, for any carrier. -/
-@[expose] def SeedRealizedOnReached (registry : GRuleRegistry Sig) : Prop :=
-  ∀ (E : RegistryEvidence registry) {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig},
-    (∀ g ∈ D.graphSources, g.premise = none) → @Reached Sig registry E D ctx₀ ctx →
-    ∀ {dt : GDetailedTrace Sig} {tv : Sig.TermValuation} {iv : TimeValuation}
-      {π : Nat → Nat → Option (Nat × Nat)},
-      (∀ c ∈ ctx, c.isLast = false → c.holds registry dt tv iv π) →
-      ∀ c ∈ ctx₀, c.isLast = false → c.holds registry dt tv iv π
-
-/-- **Where the tables of variants have their laws, every context the checker reaches keeps the
-invariant** (`Reached.invariantOn`), over every carrier: Diffie–Hellman's with a layer of a
-model's equations, WireGuard's among them, whose laws the frontend proves
-(`{registry}_tableLaws`). -/
-theorem TableLaws.invariantOnReached {registry : GRuleRegistry Sig}
-    (ht : TableLaws registry) : InvariantOnReached registry :=
-  fun E _ _ _ hrules ha hsv hku hD hseed h => @Reached.invariantOn Sig registry E _ _ _ ht hrules
-    ha hsv hku hD hseed h
-
-/-- **Where the tables of variants have their laws, no context the checker reaches from a seed
-without a last position has one** (`Reached.noLast`), over every carrier. -/
-theorem TableLaws.noLastOnReached {registry : GRuleRegistry Sig}
-    (ht : TableLaws registry) : NoLastOnReached registry :=
-  fun E _ _ _ hD hsrc h₀ h => @Reached.noLast Sig registry E _ _ _ ht hD hsrc h₀ h
-
 /-- **Where the tables of variants have their laws, a realization of a context the checker
 reaches realizes the seed**, last positions aside (`Reached.holds_seed_withoutLast`), over every
-carrier. -/
+carrier, whatever the data's graph sources. -/
 theorem TableLaws.seedRealizedOnReached {registry : GRuleRegistry Sig}
     (ht : TableLaws registry) : SeedRealizedOnReached registry :=
-  fun E _ _ _ hD h _ _ _ _ hall => @Reached.holds_seed_withoutLast Sig registry E _ _ _
-    ht hD h _ _ _ _ hall
+  fun E _ _ _ h _ _ _ _ hall => @Reached.holds_seed_withoutLast Sig registry E _ _ _
+    ht h _ _ _ _ hall
 
 section TableScope
 
@@ -1118,17 +1072,22 @@ end TableScope
 
 /-- **The graph sources of the scope**, of data `D` beside a source table `table`: every graph
 source of `D` is an entry of the table, as a graph source (`SourceEntry.toGraphSource`), or a
-source whose cases keep the invariant (`GraphSource.KeepsInvariant`).  The table's entries keep
-the invariant because their leaves are contexts the checker reaches
-(`TableScope.keepsInvariant`), so that every graph source of the scope does
-(`ModelScope.keepsInvariant`).  What a source must be to be sound, its certificate, is asked by
-the statement about a `.spthy` lemma, which knows the criteria (`LemmaScope.sourcesCertified`).
-Data whose graph sources are the table's entries are in it (`GraphScope.ofTable`), and so are data
-without graph sources. -/
+source the scope admits (`GraphSource.InScope`): an action source whose cases keep the invariant
+with its goal behind them (`GraphSource.KeepsInvariant`), or a premise source, Tamarin's source of
+a protocol fact, whose cases keep it with its goal's body behind them
+(`GraphSource.PremiseKeepsInvariant`).  The table's entries keep the invariant because their
+leaves are contexts the checker reaches (`TableScope.keepsInvariant`), and so do the entries of a
+table of premise goals of the scope (`PremiseTableScope.premiseKeepsInvariant`), so that every
+graph source of the scope is one it admits (`ModelScope.inScope`).  What a source must be to be
+sound, its certificate, is asked by the statement about a `.spthy` lemma, which knows the criteria
+(`LemmaScope.sourcesCertified`).  Data whose graph sources are the table's entries are in it
+(`GraphScope.ofTable`), and so are data whose graph sources are those and the entries of a table
+of premise goals of the scope (`GraphScope.ofTables`), as the frontend registers a model's tables,
+and data without graph sources. -/
 structure GraphScope (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
     (table : List (SourceEntry Sig)) : Prop where
-  /-- Every graph source is an entry of the table, or a source whose cases keep the invariant. -/
-  sources : ∀ g ∈ D.graphSources, (∃ e ∈ table, g = e.toGraphSource) ∨ g.KeepsInvariant registry
+  /-- Every graph source is an entry of the table, or a source the scope admits. -/
+  sources : ∀ g ∈ D.graphSources, (∃ e ∈ table, g = e.toGraphSource) ∨ g.InScope registry
 
 /-- **Data whose graph sources are a table's entries are in the scope with the table**, as the
 frontend registers a model's tables (`SourceEntry.graphSources`). -/
@@ -1139,6 +1098,28 @@ theorem GraphScope.ofTable {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
     rw [h] at hg
     obtain ⟨e, he, rfl⟩ := List.mem_map.mp hg
     exact .inl ⟨e, he, rfl⟩
+
+/-- **Data whose graph sources are a table's entries and the entries of a table of premise goals
+of the scope are in the scope with the table**, as the frontend registers a model's tables
+outside the scope's carriers (`SourceEntry.graphSources`, `SourceEntry.graphSourcesWithPremises`),
+on a registry with the hypotheses of `Reached.invariantOn`, where every context the checker
+reaches keeps the invariant (`InvariantOnReached`, the carrier's certificate): each premise entry
+keeps it (`PremiseTableScope.premiseKeepsInvariant`). -/
+theorem GraphScope.ofTables {registry : GRuleRegistry Sig} {D D' : CriteriaData Sig}
+    {table premises : List (SourceEntry Sig)}
+    (h : D.graphSources =
+      SourceEntry.graphSources table ++ SourceEntry.graphSourcesWithPremises premises)
+    (hp : PremiseTableScope registry D' premises) (hinv : InvariantOnReached registry)
+    (hrules : RulesPass ShapeTest.scope registry) (ha : registry.attackerRulesB = true)
+    (hsv : registry.sidesOnVariablesB = true) :
+    GraphScope registry D table where
+  sources g hg := by
+    rw [h] at hg
+    rcases List.mem_append.mp hg with hg | hg
+    · obtain ⟨e, he, rfl⟩ := List.mem_map.mp hg
+      exact .inl ⟨e, he, rfl⟩
+    · obtain ⟨e, he, rfl⟩ := List.mem_map.mp hg
+      exact .inr (.inr (hp.premiseKeepsInvariant hinv hrules ha hsv he))
 
 /-- **The graph sources are certified over the traces `NR` keeps, beside a source table**: every
 graph source of `D` is an entry of the table whose seeds hold on those traces
@@ -1176,6 +1157,25 @@ theorem SourcesCertified.ofTable {registry : GRuleRegistry Sig} {D : CriteriaDat
     rw [h] at hg
     obtain ⟨e, he, rfl⟩ := List.mem_map.mp hg
     exact .inl ⟨e, he, rfl, hs e he⟩
+
+/-- **Data whose graph sources are a table's entries and the entries of a table of premise goals
+are certified beside the table**, as the frontend registers a model's tables
+(`SourceEntry.graphSources`, `SourceEntry.graphSourcesWithPremises`), where the entries' seeds hold
+on the traces `NR` keeps and the premise entries are certified over them
+(`SourceEntry.graphSourcesWithPremisesExtendOn`). -/
+theorem SourcesCertified.ofTables {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+    {table premises : List (SourceEntry Sig)} {NR : GDetailedTrace Sig → Prop}
+    (h : D.graphSources =
+      SourceEntry.graphSources table ++ SourceEntry.graphSourcesWithPremises premises)
+    (hs : SeedsCertified registry NR table)
+    (hp : ∀ g ∈ SourceEntry.graphSourcesWithPremises premises, g.ExtendsOn registry NR) :
+    SourcesCertified registry D table NR where
+  sources g hg := by
+    rw [h] at hg
+    rcases List.mem_append.mp hg with hg | hg
+    · obtain ⟨e, he, rfl⟩ := List.mem_map.mp hg
+      exact .inl ⟨e, he, rfl, hs e he⟩
+    · exact .inr (hp g hg)
 
 /-- **The model's part of the scope**: the registry `registry`, with the data `D` its search runs
 with, whatever criteria they are the data of (those are `CriteriaScope`,
@@ -1238,9 +1238,12 @@ structure ModelScope (registry : GRuleRegistry Sig)
   data without the graph sources (the criteria's own data, as `source_table` computes the table),
   whose leaves keep the invariant and each of whose cases records a step at the goal's slot
   (`TableScope`), as the frontend registers a model's tables (`SourceEntry.graphSources`); and
-  sources whose cases keep the invariant (`GraphSource.KeepsInvariant`), such as the possibility
-  analysis of Diffie–Hellman keys and the exposure analysis (`Exposure.graphSource_keepsInvariant`),
-  whose certificate the statement about a `.spthy` lemma asks over the traces the criteria keep
+  sources the scope admits (`GraphSource.InScope`): action sources whose cases keep the invariant
+  (`GraphSource.KeepsInvariant`), such as the possibility analysis of Diffie–Hellman keys and the
+  exposure analysis (`Exposure.graphSource_keepsInvariant`), and premise sources whose cases keep
+  it with their goal's body behind them (`GraphSource.PremiseKeepsInvariant`), such as the entries
+  of a table of premise goals of the scope (`PremiseTableScope`, `GraphScope.ofTables`), each
+  with the certificate the statement about a `.spthy` lemma asks over the traces the criteria keep
   (`LemmaScope.sourcesCertified`).  A model
   without tables has the empty one, and a model whose own table has entries outside the scope
   (as WireGuard's) has the table of its entries in the scope, or the empty one. -/
@@ -1469,48 +1472,55 @@ theorem CriteriaScope.of_checks {registry : GRuleRegistry Sig}
       (.ofConstruction c) :=
   CriteriaScope.of_builtin hm _ _ hh
 
-/-- **Every graph source of a model of the scope keeps the invariant**
-(`GraphSource.KeepsInvariant`), where every context the checker reaches keeps it
+/-- **Every graph source of a model of the scope is one the scope admits**
+(`GraphSource.InScope`), where every context the checker reaches keeps the invariant
 (`InvariantOnReached`, the carrier's certificate): an entry of its source table, whose leaves are
 contexts the checker reaches from their goals (`TableScope.keepsInvariant`), or a source the scope
-admits as one (`GraphScope`). -/
-theorem ModelScope.keepsInvariant {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+admits (`GraphScope`): an action source whose cases keep the invariant, or a premise source whose
+cases keep it with its goal's body behind them. -/
+theorem ModelScope.inScope {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
     (hinv : InvariantOnReached registry) (M : ModelScope registry D) :
-    ∀ g ∈ D.graphSources, g.KeepsInvariant registry := fun g hg =>
+    ∀ g ∈ D.graphSources, g.InScope registry := fun g hg =>
   match M.graphScope.sources g hg with
-  | .inl ⟨_, he, h⟩ => h ▸ M.tableScope.keepsInvariant hinv M.rulesPass M.attacker M.sides he
+  | .inl ⟨_, he, h⟩ => .inl (h ▸ M.tableScope.keepsInvariant hinv M.rulesPass M.attacker M.sides he)
   | .inr h => h
 
-/-- **Every graph source of a model of the scope is an action source each of whose cases records a
-step at its goal's slot** (`GraphSource.RecordsGoalStep`), as the progress lemmas read it: an
-entry of its source table (`SourceEntry.recordsGoalStep`), or a source that keeps the invariant. -/
+/-- **Every action source of a model of the scope records a step at its goal's slot in each of
+its cases** (`GraphSource.RecordsGoalStep`), as the progress lemmas read it: an entry of its source
+table (`SourceEntry.recordsGoalStep`), or an action source the scope admits. -/
 theorem ModelScope.recordsGoalStep {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
-    (M : ModelScope registry D) : ∀ g ∈ D.graphSources, g.RecordsGoalStep := fun g hg =>
-  match M.graphScope.sources g hg with
+    (M : ModelScope registry D) : ∀ g ∈ D.graphSources, g.premise = none → g.RecordsGoalStep :=
+  fun g hg hp => match M.graphScope.sources g hg with
   | .inl ⟨_, he, h⟩ => h ▸ SourceEntry.recordsGoalStep (M.tableScope.goal_formulasAndSortsB he)
       (M.tableScope.recordsGoalStepB he)
-  | .inr h => h.toRecordsGoalStep
+  | .inr h => h.recordsGoalStep hp
 
-/-- **Every graph source of a model of the scope is an action source**: it solves no premise. -/
-theorem ModelScope.actionSources {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
-    (M : ModelScope registry D) : ∀ g ∈ D.graphSources, g.premise = none := fun g hg =>
-  (M.recordsGoalStep g hg).action
+/-- **Every case of a premise source of a model of the scope has a step at a slot of its own**
+(`GraphSource.PremiseCasesFresh`), as the progress lemmas read it. -/
+theorem ModelScope.premiseCasesFresh {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+    (M : ModelScope registry D) : ∀ g ∈ D.graphSources, g.PremiseCasesFresh := fun g hg =>
+  match M.graphScope.sources g hg with
+  | .inl ⟨_, he, h⟩ => fun hp => absurd (h ▸ SourceEntry.recordsGoalStep
+      (M.tableScope.goal_formulasAndSortsB he) (M.tableScope.recordsGoalStepB he) :
+        g.RecordsGoalStep).action hp
+  | .inr h => h.premiseCasesFresh
 
 /-- **The invariant holds at every context the checker reaches**, on a model and a seed of the
 scope, whatever the criteria (`AnyCriteriaScope`), with evidence that every rule concluding a
 `KU` logs it, as the search's is on a model of the scope (`ModelScope.kuLogged`), where the
 carrier's certificate says so of contexts reached from a seed that keeps it
-(`InvariantOnReached`, `TableLaws.invariantOnReached`): the seed keeps it by the
-scope's checks (`Invariant.of_checks`), and the model's graph sources keep it
-(`ModelScope.keepsInvariant`): those of its source table because they are contexts the checker
-reaches from their goals (`TableScope.invariant`). -/
+(`InvariantOnReached`, `TableLaws.invariantOnReached`): the seed keeps it by the scope's checks
+(`Invariant.of_checks`), and the model's graph sources are ones the scope admits
+(`ModelScope.inScope`): the cases of its action sources keep it, those of its source table because
+they are contexts the checker reaches from their goals (`TableScope.invariant`), and a case of a
+premise source keeps it in front of the using context (`PremiseImported.invariant`). -/
 theorem Reached.invariant {registry : GRuleRegistry Sig} [E : RegistryEvidence registry]
     {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig} (hinv : InvariantOnReached registry)
     (S : AnyCriteriaScope registry D ctx₀)
     (hku : E.kuLogged = true) (h : Reached registry D ctx₀ ctx) :
     Invariant registry ctx :=
   have M := S.model
-  hinv E M.rulesPass M.attacker M.sides hku (M.keepsInvariant hinv)
+  hinv E M.rulesPass M.attacker M.sides hku (M.inScope hinv)
     (Invariant.of_checks (formulasSortsAndLastB_of_formulasAndLastB S.seed.formulas)
       S.seed.noDestructor S.seed.wellFormed S.seed.names S.seed.guarded
       S.seed.guardedExistentials S.seed.decidedUniversals S.seed.bindersOccur) h
@@ -2802,7 +2812,7 @@ theorem BuiltFromSolved.violates {registry : GRuleRegistry Sig}
     (hB : BuiltFromSolved registry D lemmas ctx₀ l w rz) :
     satisfiesB registry.theory (labelsD registry w) φ.neg = true := by
   obtain ⟨tv, iv, π, hπ, hreal⟩ := C.realized S hlem hB
-  have hseed := C.seedRealized _ S.model.actionSources
+  have hseed := C.seedRealized _
     (hB.1.reachable.reached (SearchNamesUnprimed.of_scope C.invariant C.search S))
     fun c hc hl => hreal c (Ctx.mem_withoutLast.mpr ⟨hc, hl⟩)
   rw [← labelsOf_traceOfD]
@@ -4267,7 +4277,7 @@ theorem acceptedMoves_ne_nil_of_knowledgeOrigin {registry : GRuleRegistry Sig}
     {next : Supply} {A : GActionPattern Sig} {s : TimeMetaId}
     (hobs : Constraint.observed A s ∈ readCtx ctx)
     (hnr : ∀ n, Constraint.node s n ∉ ctx)
-    (hD : ∀ g ∈ D.graphSources, g.RecordsGoalStep)
+    (hD : ∀ g ∈ D.graphSources, g.premise = none → g.RecordsGoalStep)
     (hmem : Reduction.solveAction s A ∈ actionMoves registry D ctx) :
     acceptedMoves registry D ctx memo next ≠ [] := by
   obtain ⟨m, hm⟩ := accept_solveAction_table (D := D) (next := next) hobs (hasRuleAt_eq_false hnr)
@@ -4289,8 +4299,8 @@ theorem actionArgEquations_normNode {T : GTheory Sig} {B A : GActionPattern Sig}
   rfl
 
 /-- **An action observed at a step, none of whose instances logs it, has a move**, where the
-criteria merge two loggings of one `KU` and every graph source of the data is an action source
-each of whose cases records a step at its goal's slot.  The move is its origin, which
+criteria merge two loggings of one `KU` and every action source of the data records a step at its
+goal's slot in each of its cases.  The move is its origin, which
 the search's last tier proposes for every such goal of the reader at a slot with a rule, and for
 a `KU` or a `K` at a slot without one (`actionMoves`), whatever the earlier tiers propose.  At a
 slot with a node, the checker reads the origin off the node, and each of its cases adds an
@@ -4301,7 +4311,7 @@ action differs from it: its slot has no rule either. -/
 theorem hasMove_of_foreignAction {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {l : OpenLeaf Sig} {cert : Certificate Sig}
     {A : GActionPattern Sig} {s : TimeMetaId}
-    (hD : ∀ g ∈ D.graphSources, g.RecordsGoalStep) (hcert : cert.nodes = [])
+    (hD : ∀ g ∈ D.graphSources, g.premise = none → g.RecordsGoalStep) (hcert : cert.nodes = [])
     (hku : D.kuUnique = true)
     (hff : firstFailure registry D lemmas l.ctx cert l.next =
       some (.goal (.action (.foreignAction A s)))) : HasMove registry D l := by
@@ -5796,7 +5806,7 @@ theorem movesAt_kdOfVariable_of_termFacts {registry : GRuleRegistry Sig}
     rw [leafCloses_eq_false hopen] at h
     cases h
   · -- a move that records where a variable comes from, where one is pending
-    exact acceptedMoves_ne_nil_of_provenanceMoves_ne_nil S.model.actionSources hl.bounds
+    exact acceptedMoves_ne_nil_of_provenanceMoves_ne_nil S.model.premiseCasesFresh hl.bounds
       (leafCloses_eq_false hopen) hp
 
 /-- **No open leaf fails only the trace check**, with the construction's facts, where every rule
@@ -5920,7 +5930,7 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
           | unsupplied F s k =>
               -- a premise position without an edge: its solution adds one
               exact AttackerMoves.acceptedMoves_ne_nil_of_unsuppliedAt hl.bounds
-                (leafCloses_eq_false hopen) hf S.model.actionSources
+                (leafCloses_eq_false hopen) hf S.model.premiseCasesFresh
           | sharedEdge e₁ e₂ =>
               -- two edges that edge uniqueness makes one: `edgeUnique`
               exact acceptedMoves_ne_nil_of_sharedEdge hf
@@ -5949,10 +5959,11 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
               | KD t =>
                   exact acceptedMoves_ne_nil_of_unexplainedKD hl.bounds (leafCloses_eq_false hopen)
                     hf (kdPlaced_of_leafFailure hf)
-                    S.model.actionSources
+                    S.model.premiseCasesFresh
               | KU t =>
                   exact acceptedMoves_ne_nil_of_unexplained hl.bounds (leafCloses_eq_false hopen)
-                    S.model.recordsGoalStep hf (kuPlaced_of_leafFailure hf)
+                    S.model.recordsGoalStep S.model.premiseCasesFresh hf
+                    (kuPlaced_of_leafFailure hf)
               | _ =>
                   rcases AttackerMoves.unexplained_KU_or_KD hf with ⟨_, h⟩ | ⟨_, h⟩ <;>
                     cases h
@@ -5962,7 +5973,7 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
               exact AttackerMoves.acceptedMoves_ne_nil_of_openChainAt hf
                 (chainWaitsAt?_eq_none S.criteria.kdBeforeKu hf)
                 (chainAtKD_of_leafCloses (leafCloses_eq_false hopen) ho.invariant.chainsAtKD hc)
-                S.model.actionSources
+                S.model.premiseCasesFresh hl.bounds
       | formula f =>
           cases f with
           | unopened φ => exact C.unopened S ho ⟨φ, rfl⟩ hf
@@ -6097,14 +6108,13 @@ theorem synthPlanE_stuck_attackAt {registry : GRuleRegistry Sig}
     (C : CarrierCertificate registry) (S : Scope registry D ctx₀ heads R F)
     (hlem : LemmasHold registry lemmas)
     (eval : EvaluatorGap registry D lemmas ctx₀ φ)
-    (h₀ : NoLast ctx₀) (hsrc : noLastInv.OnSources D.graphSources)
+    (h₀ : NoLast ctx₀) (hsrc : ∀ g ∈ D.graphSources, g.CasesNoLast)
     {fuel : Nat} {ls : List (OpenLeaf Sig)} (h : synthPlanE registry D fuel ctx₀ = .error ls)
     {l : OpenLeaf Sig} (hl : l ∈ ls) (hf : l.fuelOut = false) :
     AttackAt registry D φ heads R F l := by
   obtain ⟨hreach, -⟩ := (synthPlanE_leaves h).2 l hl
   have hr := hreach.reached (SearchNamesUnprimed.of_scope C.invariant C.search S.toAnyCriteriaScope)
-  exact (synthPlanE_stuck_attack C S hlem eval h hl hf).attackAt
-    (C.noLast _ S.model.actionSources hsrc h₀ hr)
+  exact (synthPlanE_stuck_attack C S hlem eval h hl hf).attackAt (C.noLast _ hsrc h₀ hr)
 
 /-- **The search `certify` runs is never stuck.**  On a model and a seed of the scope, with any
 fuel, the search from the seed `ctx₀` of the negation of the lemma `φ` (`synthPlanE`) finds a

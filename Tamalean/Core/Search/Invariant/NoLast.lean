@@ -9,10 +9,11 @@ public import Tamalean.Core.Search.Invariant.SeedRealized
 A last position (`Constraint.last`) comes only with the step case of Tamarin's induction, whose
 context its entry builds; no reduction of the checker writes one.  So every context the checker
 reaches from a seed without one has none (`Reached.noLast`), where the cases of the graph sources
-have none: no piece writes a constraint of that category, a case of a graph source renames a leaf
-without one, both rewrites keep a constraint's kind, and so does the normal form a case is written
-in, and a replacement adds only equations, sort conditions and normal-form conditions.  On such a leaf, an attack its last position aside is an
-attack (`AttackAtButLast.attackAt`).
+have none: no piece writes a constraint of that category, a case of a graph source, at an action or
+at a premise, renames a leaf without one, both rewrites keep a constraint's kind, and so does the
+normal form a case is written in, and a replacement adds only equations, sort conditions and
+normal-form conditions.  On such a leaf, an attack its last position aside is an attack
+(`AttackAtButLast.attackAt`).
 
 This is a fact about a run from a seed, not a field of the invariant (`Invariant`): the step case of
 an induction is a seed of the scope with a last position.
@@ -56,10 +57,22 @@ theorem holds_noLastInv {ctx : Ctx Sig} :
   | last s => exact absurd hc (h s)
   | _ => rfl
 
+/-- **The cases a graph source gives have no last position**, at every use, in every using
+context. -/
+def _root_.Tamalean.Core.Refutation.Checker.GraphSource.CasesNoLast (g : GraphSource Sig) : Prop :=
+  ∀ u ctx cs, g.cases u ctx = some cs → ∀ leaf ∈ cs, NoLast leaf
+
+/-- **The cases of graph sources that keep the invariant with their goals behind them have no last
+position.** -/
+theorem LocalInv.OnSources.casesNoLast {sources : List (GraphSource Sig)}
+    (h : noLastInv.OnSources sources) : ∀ g ∈ sources, g.CasesNoLast :=
+  fun g hg u ctx cs hcs leaf hl _ hs =>
+    nomatch (h g hg).2 u ctx cs hcs leaf hl _ (List.mem_append_left _ hs)
+
 /-- **Every piece keeps the invariant**: a case of a graph source renames a leaf without a last
-position, with its goal behind it; no other piece writes one. -/
+position; no other piece writes one. -/
 theorem noLast_keeps (registry : GRuleRegistry Sig) [RegistryEvidence registry]
-    {sources : List (GraphSource Sig)} (ht : noLastInv.OnSources sources) :
+    {sources : List (GraphSource Sig)} (ht : ∀ g ∈ sources, g.CasesNoLast) :
     ∀ p : Piece Sig, p.Keeps registry sources noLastInv := by
   intro p
   cases p
@@ -67,8 +80,10 @@ theorem noLast_keeps (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     intro _ _ _ hf _ _ _ c hc
     obtain ⟨-, hg, cs, hcs, hleaf, -⟩ := hf
     obtain ⟨d, hd, rfl⟩ := List.mem_map.mp (List.mem_filter.mp hc).1
-    exact (Constraint.isLast_rename _ _ d).trans
-      ((ht g hg).2 _ _ cs hcs leaf hleaf d (List.mem_append_left _ hd))
+    refine (Constraint.isLast_rename _ _ d).trans ?_
+    cases d with
+    | last s => exact absurd hd (ht g hg _ _ cs hcs leaf hleaf s)
+    | _ => rfl
   all_goals exact Piece.keeps_of_framed registry sources rfl
 
 /-- **The substitution keeps the invariant**: it keeps a constraint's kind. -/
@@ -103,15 +118,36 @@ theorem noLast_respells (T : GTheory Sig) : (noLastInv (Sig := Sig)).Respells T 
     · exact h c hc
     · exact (Constraint.isLast_toNormal T c).trans (h c hc)⟩
 
+/-- **A case of a premise source whose cases have no last position has none but its context's**:
+it renames a leaf without one in front of the context, and the normal form it is written in keeps
+a constraint's kind (`noLast_respells`). -/
+theorem PremiseImported.noLast {registry : GRuleRegistry Sig} [RegistryEvidence registry]
+    {sources : List (GraphSource Sig)}
+    (ht : ∀ g ∈ sources, g.CasesNoLast) {next : Supply} {ctx : Ctx Sig} {c : Supply × Ctx Sig}
+    (h : PremiseImported registry sources next ctx c) (hctx : noLastInv.Holds ctx) :
+    noLastInv.Holds c.2 := by
+  obtain ⟨g, hg, n, t, l, u, cs, leaf, -, -, hcs, hleaf, -, rfl⟩ := h
+  simp only [GraphSource.caseAt]
+  refine (noLast_respells registry.theory).respell (Respelled.case _ next _ ctx)
+    (noLastInv.holds_append hctx fun d hd => ?_)
+  obtain ⟨d₀, hd₀, rfl⟩ := List.mem_map.mp (List.mem_filter.mp hd).1
+  show (d₀.rename _ _).isLast = false
+  rw [Constraint.isLast_rename]
+  cases d₀ with
+  | last s => exact absurd hd₀ (ht g hg _ _ cs hcs leaf hleaf s)
+  | _ => rfl
+
 /-- **A context the checker reaches from a seed without a last position has none**, where the
-cases of the data's graph sources have none (`noLastInv.OnSources`), the tables of variants have
-their laws (`TableLaws`), and the graph sources are action sources, over every carrier: one run of
-the generic theorem (`Reached.holds`). -/
+cases of the data's graph sources have none (`GraphSource.CasesNoLast`) and the tables of variants
+have their laws (`TableLaws`), over every carrier: one run of the generic theorem
+(`Reached.holdsP`), a case of a premise source renaming a leaf without one
+(`PremiseImported.noLast`). -/
 theorem Reached.noLast {registry : GRuleRegistry Sig} [RegistryEvidence registry]
     {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig} (ht : TableLaws registry)
-    (hD : ∀ g ∈ D.graphSources, g.premise = none) (hsrc : noLastInv.OnSources D.graphSources)
+    (hsrc : ∀ g ∈ D.graphSources, g.CasesNoLast)
     (h₀ : NoLast ctx₀) (h : Reached registry D ctx₀ ctx) : NoLast ctx :=
-  holds_noLastInv.mp (h.holds ht hD (noLast_keeps registry hsrc) (noLast_rewrites registry)
-    (noLast_replaces registry) (noLast_respells registry.theory) (holds_noLastInv.mpr h₀))
+  holds_noLastInv.mp (h.holdsP ht (noLast_keeps registry hsrc) (noLast_rewrites registry)
+    (noLast_replaces registry) (noLast_respells registry.theory)
+    (fun hp hc => hp.noLast hsrc hc) (holds_noLastInv.mpr h₀))
 
 end Tamalean.Core.Refutation.Search

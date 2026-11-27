@@ -1,6 +1,6 @@
 module
 
-import Tamalean.Core.Search.ReachedSound
+public import Tamalean.Core.Search.ReachedSound
 public import Tamalean.Core.Search.FormulaMoves
 import Tamalean.Core.Search.GoalReader
 import Tamalean.Core.Proof.Checker.KdChainsSound
@@ -1411,12 +1411,94 @@ theorem edge_not_mem_of_openPosition {ctx : Ctx Sig} {F : GFactPattern Sig} {s :
   rw [List.contains_iff_mem.mpr hm] at hn
   cases hn
 
-/-- **The solution of an open `Out` premise of a chain's receiving step is accepted**: every case
-adds an edge into it, which the context lacks. -/
+/-! ## A case at a new slot progresses -/
+
+/-- **A case that adds a constraint at a slot from the supply on progresses**: a supply that
+bounds the context is above every slot of the context and of its expansion. -/
+theorem progresses_of_fresh {T : GTheory Sig} {next : Supply} {ctx : Ctx Sig}
+    (hb : next.Bounds ctx) {new : Ctx Sig} {k : Constraint Sig} (hk : k ∈ new) {d : TimeMetaId}
+    (hd : d ∈ k.timeMetas) (hle : next.slot ≤ d.val) :
+    progresses ctx [next.case T new ctx] (readCtx ctx) = true := by
+  rw [← Constraint.timeMetas_toNormal T] at hd
+  have h1 : k.toNormal T ∉ ctx := fun h => absurd (hb.slot_lt h hd) (by omega)
+  have h2 : k.toNormal T ∉ readCtx ctx := fun h => absurd (hb.slot_lt_expand h hd) (by omega)
+  simp only [progresses, Supply.case, List.length_append, List.length_map, Nat.add_sub_cancel,
+    List.take_left', List.any_cons, List.any_nil, Bool.or_false, List.any_eq_true]
+  exact ⟨k.toNormal T, List.mem_map_of_mem hk, by cases (k.toNormal T).isNode <;> simp [h1, h2]⟩
+
+/-- **Every case of a premise source progresses**, from a supply that bounds the context, where
+each case it gives has a node at a slot of its own (`GraphSource.PremiseCasesFresh`): the use moves
+that slot above the supply (`useSlots`), so the node, renamed, is new to the context, and the case
+does not leave it out, the goal's slots being the use's, below the supply
+(`GraphSource.useBelow`). -/
+theorem graphPremiseCases?_progress {registry : GRuleRegistry Sig} [RegistryEvidence registry]
+    {sources : List (GraphSource Sig)} (hP : ∀ g ∈ sources, g.PremiseCasesFresh)
+    {next : Supply} {ctx : Ctx Sig} {t : TimeMetaId} {l : Nat} {cases : List (Supply × Ctx Sig)}
+    (hb : next.Bounds ctx) (h : graphPremiseCases? registry sources next ctx t l = some cases) :
+    ∀ c ∈ cases, progresses ctx [c] (readCtx ctx) = true := by
+  intro c hc
+  obtain ⟨g, hg, n, t, l, u, cs, leaf, -, hu, hcs, hleaf, happ, rfl⟩ :=
+    graphPremiseCases?_imported h c hc
+  obtain ⟨s, m, hm, hle⟩ :=
+    hP g hg (GraphSource.premise_ne_none_of_useAtPremise? hu) u ctx cs hcs leaf hleaf
+  simp only [GraphSource.appliesAt, Bool.and_eq_true] at happ
+  have hbelow := happ.1.2
+  simp only [GraphSource.useBelow, Bool.and_eq_true, List.all_eq_true, List.mem_range,
+    decide_eq_true_eq] at hbelow
+  -- the node, renamed, is at a slot from the supply on
+  have hslot : next.slot ≤ (useSlots u.slotOf (ctxSlotCeil g.goal) next.slot s).val := by
+    simp only [useSlots, Nat.not_lt.mpr hle, ↓reduceIte]
+    omega
+  refine progresses_of_fresh hb (k := g.renameAt next u (.node s m))
+    (List.mem_filter.mpr ⟨List.mem_map_of_mem hm, ?_⟩)
+    (d := useSlots u.slotOf (ctxSlotCeil g.goal) next.slot s)
+    (by simp [GraphSource.renameAt, Constraint.rename, Constraint.timeMetas]) hslot
+  -- no constraint of the goal is renamed to it: the goal's slots go below the supply
+  cases hin : (g.goal.map (g.renameAt next u)).contains (g.renameAt next u (.node s m))
+  · rfl
+  · exfalso
+    obtain ⟨d, hd, hde⟩ := List.mem_map.mp (List.contains_iff_mem.mp hin)
+    have hde' : d.rename (useSubst u.termOf (ctxTermCeil g.goal) next.term)
+        (useSlots u.slotOf (ctxSlotCeil g.goal) next.slot) =
+        .node (useSlots u.slotOf (ctxSlotCeil g.goal) next.slot s)
+          (Node.ofSubst m.rule fun x => (m.σ x).subst
+            (useSubst u.termOf (ctxTermCeil g.goal) next.term)) := hde
+    obtain ⟨s₁, n₁, rfl, hs₁, -⟩ := Constraint.rename_eq_node hde'
+    have hlt : s₁.val < ctxSlotCeil g.goal :=
+      slot_lt_ctxSlotCeil hd (by simp [Constraint.timeMetas])
+    have hu' := hbelow.2 s₁.val hlt
+    have hs₂ : useSlots u.slotOf (ctxSlotCeil g.goal) next.slot s₁ = u.slotOf s₁ := by
+      simp [useSlots, hlt]
+    rw [hs₂] at hs₁
+    rw [hs₁] at hu'
+    exact absurd hu' (Nat.not_lt.mpr hslot)
+
+/-- **The search accepts a solution of a premise the plan checker gives cases of**, from a supply
+that bounds the context: those of a premise source, where one applies, which progress
+(`graphPremiseCases?_progress`), or the rules', which progress by assumption. -/
+theorem accept_solvePremise_of {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+    {next : Supply} {ctx : Ctx Sig} {s : TimeMetaId} {l : Nat}
+    (hD : ∀ g ∈ D.graphSources, g.PremiseCasesFresh) (hb : next.Bounds ctx)
+    {cases : List (Supply × Ctx Sig)}
+    (hc : checkReductionFromR registry D next ctx (.solvePremise s l) = some cases)
+    (hp : ∀ c ∈ cases, progresses ctx [c] (readCtx ctx) = true) :
+    ∃ m, searchAccept registry D next ctx (.solvePremise s l) = some m := by
+  cases hg : graphPremiseCases? registry D.graphSources next ctx s l with
+  | some cs =>
+      exact accept_of_progressG (cases := cs) (by simp only [checkReductionFromG, hg]; rfl)
+        (graphPremiseCases?_progress hD hb hg)
+  | none =>
+      exact accept_of_progressG (cases := cases)
+        (by simp only [checkReductionFromG, hg, Option.orElse_none]; exact hc) hp
+
+/-- **The solution of an open `Out` premise of a chain's receiving step is accepted**, from a
+supply that bounds the context: every case of the rules adds an edge into it, which the context
+lacks, and every case of a premise source a step at a new slot (`accept_solvePremise_of`). -/
 theorem accept_solvePremise_out {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig} {next : Supply}
     {ctx : Ctx Sig} {s : TimeMetaId} {P : GFactPattern Sig}
-    (hD : ∀ g ∈ D.graphSources, g.premise = none) (hP : chainOut? ctx s = some P) :
+    (hD : ∀ g ∈ D.graphSources, g.PremiseCasesFresh) (hb : next.Bounds ctx)
+    (hP : chainOut? ctx s = some P) :
     ∃ m, searchAccept registry D next ctx (.solvePremise s 0) = some m := by
   unfold chainOut? at hP
   obtain ⟨n, hn, hP⟩ := Option.bind_eq_some_iff.mp hP
@@ -1433,10 +1515,9 @@ theorem accept_solvePremise_out {registry : GRuleRegistry Sig}
           ⟨_, by unfold Node.premise?; rw [hirecv]; rfl⟩
         obtain ⟨o, ho⟩ := hout
         have ho' := Node.premiseN?_of (T := registry.theory) ho
-        refine accept_of_progress
+        refine accept_solvePremise_of hD hb
           (cases := solvePremiseBranches registry next ctx ((GFactPattern.Out o).normNode
             registry.theory) s 0) ?_ ?_
-          (checkReductionFromG_solvePremise_of_actions hD _ _ _ _)
         · show checkSolvePremiseReduction registry next ctx s 0 = _
           simp [checkSolvePremiseReduction, hn, ho', DeconstructionFirst.kdArg?,
             GFactPattern.normNode]
@@ -1508,7 +1589,7 @@ theorem acceptedMoves_ne_nil_of_openChainAt {registry : GRuleRegistry Sig}
     (hf : SolvedForm.leafFailure registry D lemmas l =
       .ok (some (.goal (.attacker (.openChainAt s k t i)))))
     (hwait : chainWaitsAt? registry l.ctx s k = none) (hkd : ChainAtKD l.ctx s k t i)
-    (hD : ∀ g ∈ D.graphSources, g.premise = none) :
+    (hD : ∀ g ∈ D.graphSources, g.PremiseCasesFresh) (hb : l.next.Bounds l.ctx) :
     acceptedMoves registry D l.ctx l.memo l.next ≠ [] := by
   obtain ⟨cert, he⟩ := explainedFailure_of_leafFailure hf
   obtain ⟨hraw, hns⟩ := chain_of_explainedFailure he
@@ -1520,7 +1601,7 @@ theorem acceptedMoves_ne_nil_of_openChainAt {registry : GRuleRegistry Sig}
   cases hout : chainOut? l.ctx s with
   | some P =>
       obtain ⟨m, hm⟩ := accept_solvePremise_out (registry := registry) (D := D)
-        (next := l.next) hD hout
+        (next := l.next) hD hb hout
       exact acceptedMoves_ne_nil_of_chase
         (mem_chaseMoves_of_mem_chainMoves (solvePremise_mem_chainMoves hopen (by simp [hout]))) hm
   | none =>
@@ -1561,28 +1642,14 @@ theorem isNode_eq_false_of_mem_readCtx {ctx : Ctx Sig} {c : Constraint Sig}
 theorem readCtx_idem (ctx : Ctx Sig) : readCtx (readCtx ctx) = readCtx ctx :=
   Ctx.expand_eq_self fun _ hc => isNode_eq_false_of_mem_readCtx hc
 
-/-! ## A case at a new slot progresses -/
-
-/-- **A case that adds a constraint at a slot from the supply on progresses**: a supply that
-bounds the context is above every slot of the context and of its expansion. -/
-theorem progresses_of_fresh {T : GTheory Sig} {next : Supply} {ctx : Ctx Sig}
-    (hb : next.Bounds ctx) {new : Ctx Sig} {k : Constraint Sig} (hk : k ∈ new) {d : TimeMetaId}
-    (hd : d ∈ k.timeMetas) (hle : next.slot ≤ d.val) :
-    progresses ctx [next.case T new ctx] (readCtx ctx) = true := by
-  rw [← Constraint.timeMetas_toNormal T] at hd
-  have h1 : k.toNormal T ∉ ctx := fun h => absurd (hb.slot_lt h hd) (by omega)
-  have h2 : k.toNormal T ∉ readCtx ctx := fun h => absurd (hb.slot_lt_expand h hd) (by omega)
-  simp only [progresses, Supply.case, List.length_append, List.length_map, Nat.add_sub_cancel,
-    List.take_left', List.any_cons, List.any_nil, Bool.or_false, List.any_eq_true]
-  exact ⟨k.toNormal T, List.mem_map_of_mem hk, by cases (k.toNormal T).isNode <;> simp [h1, h2]⟩
-
 /-! ## The chase of a fact is accepted -/
 
 /-- **The solution of an open position is accepted**, where it is one of the first node at its
-slot: every case adds a step or a chain at a new slot. -/
+slot: every case, of the rules or of a premise source (`accept_solvePremise_of`), adds a step or a
+chain at a new slot. -/
 theorem accept_solvePremise {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig} {next : Supply}
-    {ctx : Ctx Sig} {s : TimeMetaId} {l : Nat} (hD : ∀ g ∈ D.graphSources, g.premise = none)
+    {ctx : Ctx Sig} {s : TimeMetaId} {l : Nat} (hD : ∀ g ∈ D.graphSources, g.PremiseCasesFresh)
     (hb : next.Bounds ctx)
     (hhead : ∃ n, (nodesAt ctx s).head? = some n ∧ (n.premise? l).isSome = true) :
     ∃ m, searchAccept registry D next ctx (.solvePremise s l) = some m := by
@@ -1591,16 +1658,16 @@ theorem accept_solvePremise {registry : GRuleRegistry Sig}
   obtain ⟨P, hP⟩ := Option.isSome_iff_exists.mp hp
   by_cases hkd : (RegistryEvidence.ofChecks registry).kdFromOutputs = true ∧
       (DeconstructionFirst.kdArg? P).isSome = true
-  · refine accept_of_progress (cases := [kdPremiseBranch registry.theory next ctx s l]) ?_ ?_
-      (checkReductionFromG_solvePremise_of_actions hD _ _ _ _)
+  · refine accept_solvePremise_of hD hb (cases := [kdPremiseBranch registry.theory next ctx s l])
+      ?_ ?_
     · show checkSolvePremiseReduction registry next ctx s l = _
       simp [checkSolvePremiseReduction, hn, hP, hkd.1, hkd.2]
     · intro c hc
       rw [List.mem_singleton.mp hc]
       exact progresses_of_fresh hb (k := .chain ⟨next.slot⟩ 0 s l) (by simp)
         (d := ⟨next.slot⟩) (by simp [Constraint.timeMetas]) (Nat.le_refl _)
-  · refine accept_of_progress (cases := solvePremiseBranches registry next ctx P s l) ?_ ?_
-      (checkReductionFromG_solvePremise_of_actions hD _ _ _ _)
+  · refine accept_solvePremise_of hD hb (cases := solvePremiseBranches registry next ctx P s l)
+      ?_ ?_
     · show checkSolvePremiseReduction registry next ctx s l = _
       have : ((RegistryEvidence.ofChecks registry).kdFromOutputs &&
           (DeconstructionFirst.kdArg? P).isSome) = false := by
@@ -1789,7 +1856,7 @@ theorem acceptedMoves_ne_nil_of_unsuppliedAt {registry : GRuleRegistry Sig}
     {k : Nat} (hb : l.next.Bounds l.ctx) (hcl : leafCloses registry l.ctx = false)
     (hf : SolvedForm.leafFailure registry D lemmas l =
       .ok (some (.goal (.premise (.unsupplied F s k)))))
-    (hD : ∀ g ∈ D.graphSources, g.premise = none) :
+    (hD : ∀ g ∈ D.graphSources, g.PremiseCasesFresh) :
     acceptedMoves registry D l.ctx l.memo l.next ≠ [] := by
   have hmem := List.mem_of_head? (head_unsupplied_of_leafFailure hf)
   have hpos := of_mem_unsuppliedOccurrences hmem

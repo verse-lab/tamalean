@@ -550,17 +550,17 @@ theorem node_mem_caseAt {g : GraphSource Sig} {A : GActionPattern Sig} {s : Time
       · exact absurd (hno _ (List.contains_iff_mem.mp hin)) (by simp [Constraint.isNode])
   · cases hu
 
-/-- **The search accepts the origin of an action at a slot without a node**, where every graph
-source of the data is an action source each of whose cases records a step at its goal's slot
-(`GraphSource.RecordsGoalStep`).  Where a source applies, each of its cases adds a node at the
-slot (`node_mem_caseAt`), and the context contains no node there.  Where none applies, the
-checker takes the cases of the rules, and each of them adds a node at the slot too
-(`actionOriginBranches_progress`). -/
+/-- **The search accepts the origin of an action at a slot without a node**, where every action
+source of the data records a step at its goal's slot in each of its cases
+(`GraphSource.RecordsGoalStep`); a premise source has no use at an action.  Where a source
+applies, each of its cases adds a node at the slot (`node_mem_caseAt`), and the context contains
+no node there.  Where none applies, the checker takes the cases of the rules, and each of them
+adds a node at the slot too (`actionOriginBranches_progress`). -/
 theorem accept_solveAction_table {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig} {next : Supply}
     {ctx : Ctx Sig} {A : GActionPattern Sig} {s : TimeMetaId}
     (hobs : Constraint.observed A s ∈ readCtx ctx) (hr : hasRuleAt ctx s = false)
-    (hD : ∀ g ∈ D.graphSources, g.RecordsGoalStep) :
+    (hD : ∀ g ∈ D.graphSources, g.premise = none → g.RecordsGoalStep) :
     ∃ m, searchAccept registry D next ctx (.solveAction s A) = some m := by
   have hnodes := nodesAt_eq_nil_of_hasRuleAt hr
   have hG : checkReductionFromG registry D next ctx (.solveAction s A) =
@@ -590,8 +590,9 @@ theorem accept_solveAction_table {registry : GRuleRegistry Sig}
         split at hcs
         · cases hcs
           obtain ⟨leaf, hleaf, rfl⟩ := List.mem_map.mp hc
-          obtain ⟨N, hN⟩ := node_mem_caseAt (next := next) hu (hD g hg).goal
-            ((hD g hg).step u ctx cs' hcases leaf hleaf)
+          have hg' := hD g hg (GraphSource.premise_eq_none_of_useAtAction? hu)
+          obtain ⟨N, hN⟩ := node_mem_caseAt (next := next) hu hg'.goal
+            (hg'.step u ctx cs' hcases leaf hleaf)
           exact progresses_of_mem_node hN rfl
             (by rw [Constraint.toNormal_node]; exact node_not_mem_of_hasRuleAt hr _)
         · cases hcs
@@ -608,7 +609,7 @@ theorem acceptedMoves_ne_nil_of_actionWithoutStep {registry : GRuleRegistry Sig}
     {memo : Memo Sig} {next : Supply} {A : GActionPattern Sig} {s : TimeMetaId}
     (hobs : Constraint.observed A s ∈ readCtx ctx) (hku : ∀ t, A ≠ .KU t)
     (hnr : ∀ n, Constraint.node s n ∉ ctx)
-    (hD : ∀ g ∈ D.graphSources, g.RecordsGoalStep) :
+    (hD : ∀ g ∈ D.graphSources, g.premise = none → g.RecordsGoalStep) :
     acceptedMoves registry D ctx memo next ≠ [] := by
   have hnoRule : hasRuleAt ctx s = false := by
     cases h : hasRuleAt ctx s
@@ -759,8 +760,9 @@ theorem unexplained_mem_attackerGoals {registry : GRuleRegistry Sig}
   | _ => simp [Goal.failure] at hgf
 
 /-- **A `KU` that nothing explains has a move**, at a leaf which places the `KU` (`KUPlaced`), from
-a supply that bounds the leaf, where the leaf test leaves it open, and every graph source of the
-data is an action source each of whose cases records a step at its goal's slot.  The move is in the
+a supply that bounds the leaf, where the leaf test leaves it open, every action source of the data
+records a step at its goal's slot in each of its cases, and every case of a premise source has a
+step at a slot of its own (`GraphSource.PremiseCasesFresh`).  The move is in the
 search's last tier (`explainMoves`): the solution of the premise position of the `KU`, or of the
 `In` it is needed for, that a node of the leaf has as a premise (`positionMoves`,
 `solvePremise`), or, at a slot without a
@@ -770,7 +772,8 @@ theorem acceptedMoves_ne_nil_of_unexplained {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {l : OpenLeaf Sig} {t : Sig.GTermPattern} {s : TimeMetaId}
     (hb : l.next.Bounds l.ctx) (hcl : leafCloses registry l.ctx = false)
-    (hD : ∀ g ∈ D.graphSources, g.RecordsGoalStep)
+    (hD : ∀ g ∈ D.graphSources, g.premise = none → g.RecordsGoalStep)
+    (hP : ∀ g ∈ D.graphSources, g.PremiseCasesFresh)
     (hf : SolvedForm.leafFailure registry D lemmas l =
       .ok (some (.goal (.attacker (.unexplained (.KU t) s)))))
     (hp : KUPlaced l t s) :
@@ -788,8 +791,7 @@ theorem acceptedMoves_ne_nil_of_unexplained {registry : GRuleRegistry Sig}
         ∃ m, searchAccept registry D l.next l.ctx (.solvePremise s k) = some m := by
     intro F h
     obtain ⟨k, hk⟩ := mem_nodePremisePositions_of_hasPremise h
-    exact ⟨k, hk, accept_solvePremise (fun g hg => (hD g hg).action) hb
-      (headPosition_of_leafCloses hcl hk)⟩
+    exact ⟨k, hk, accept_solvePremise hP hb (headPosition_of_leafCloses hcl hk)⟩
   rcases hp with h | h | ⟨h, hr⟩ | ⟨h, hr⟩
   · obtain ⟨k, hk, m, hm⟩ := hpos _ h
     refine acceptedMoves_ne_nil_of_explainMoves (hmem _ ?_) hm
@@ -819,7 +821,7 @@ theorem acceptedMoves_ne_nil_of_unexplainedKD {registry : GRuleRegistry Sig}
     (hb : l.next.Bounds l.ctx) (hcl : leafCloses registry l.ctx = false)
     (hf : SolvedForm.leafFailure registry D lemmas l =
       .ok (some (.goal (.attacker (.unexplained (.KD t) s)))))
-    (hp : l.ctx.hasPremise (.KD t) s = true) (hD : ∀ g ∈ D.graphSources, g.premise = none) :
+    (hp : l.ctx.hasPremise (.KD t) s = true) (hD : ∀ g ∈ D.graphSources, g.PremiseCasesFresh) :
     acceptedMoves registry D l.ctx l.memo l.next ≠ [] := by
   obtain ⟨need, hg⟩ := unexplained_mem_attackerGoals hf
   obtain ⟨k, hk⟩ := mem_nodePremisePositions_of_hasPremise hp

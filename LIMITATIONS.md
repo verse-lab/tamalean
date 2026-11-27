@@ -601,15 +601,20 @@ and 316 with the constructions at the goal; no verdict changes. Not there yet:
 
 - the completeness statements are about data whose graph sources are the
   entries of a table of the scope, as the frontend registers a model's
-  tables, or other action sources, each of whose cases keeps the invariant with
+  tables, other action sources, each of whose cases keeps the invariant with
   the goal behind it and records a step at the goal's slot
-  (`ModelScope.graphSources`, `GraphScope`, `GraphSource.KeepsInvariant`), and,
+  (`ModelScope.graphSources`, `GraphScope`, `GraphSource.KeepsInvariant`), or
+  premise sources, each of whose cases keeps the invariant with the goal's side
+  conditions and actions behind it and has a step at a slot of its own
+  (`GraphSource.PremiseKeepsInvariant`, `GraphSource.InScope`), and,
   for the statement about a `.spthy` lemma, certified over the traces the
   criteria keep (`LemmaScope.sourcesCertified`): the contexts the checker reaches follow the
   plan checker (`Reached`, `checkReductionFromG`), whose cases are there a
-  graph source's at a slot without a node or the checker's
-  (`checkReductionFromG_cases_of_actions`), so each conjunct's arm for a case of
-  a graph source and each move lemma cover the cases any such source adds. Of
+  graph source's at a slot without a node, a premise source's at a premise, or
+  the checker's (`checkReductionFromG_cases`), so each conjunct's arm for a case
+  of an action source, the transport of a premise source's case into the using
+  context (`PremiseImported.invariant`), and each move lemma cover the cases any
+  such source adds. Of
   the invariant sources, the possibility analysis of Diffie–Hellman keys and
   the exposure analysis are proved to keep the invariant: the first gives no
   case (`keyGraphSource_keepsInvariant` in
@@ -661,10 +666,22 @@ and 316 with the constructions at the goal; no verdict changes. Not there yet:
   `SourceEntry.graphSourcesWithPremisesExtendOn`;
   `Test/Sources/PremiseEntries.lean`: NSLPK3's entries have Tamarin's sources of
   protocol facts, case for case, and `nonce_secrecy` solves one premise where it
-  solved eleven). None is in the completeness statements' scope: its goal is a
-  node, and the statements admit an entry as an action source only
-  (`SourceEntry.inScopeB`, `GraphScope`, `GraphSource.RecordsGoalStep`). A model
-  whose graph sources include them is outside `ModelScope`;
+  solved eleven). The completeness statements admit such an entry as a premise
+  source where the kernel decides it is in the scope (`SourceEntry.premiseScopeB`,
+  `PremiseTableScope`): its goal is the node of a protocol rule, every case has a
+  step at a slot of its own, and the plan checker returns the entry's leaves with
+  the goal's side conditions and actions behind them from the goal with them
+  behind it, so each case, renamed into a using context that has the goal's node,
+  keeps the invariant there (`PremiseTableScope.premiseKeepsInvariant`,
+  `GraphScope.ofTables`). NSLPK3 with its source table and its ten premise
+  entries is in `ModelScope` (`Test/Sources/PremiseEntries.lean`). An entry whose
+  plan substitutes into a metavariable of the goal's node fails the test, and
+  stays outside. The frontend still registers no premise table for a model whose
+  carrier passes the source table's carrier test (`GTheory.scopeCarrierB`); the
+  statement about a `.spthy` lemma is about the data `certify` builds with the
+  model's table and its table of premise goals (`builtinData`), as WireGuard's
+  corollaries are, modulo its carrier's gaps
+  (`Examples/WireGuard/Completeness.lean`);
 - a use of a premise goal matches the instance of the goal's node against that of
   the node at the premise's slot, so a source is for one rule's premise; Tamarin
   matches the premise's fact, for every rule with such a premise, and rewrites the
@@ -3100,7 +3117,8 @@ outside the scope (`SourceEntry.scopeB`): a table with such an entry is outside
 the scope, and a statement about its model takes the table of its entries in
 the scope. The model's table
 reaches the search as its graph
-sources, next to other sources the scope admits: action sources each of whose
+sources, next to other sources the scope admits (`GraphSource.InScope`): premise
+sources (§1, `GraphSource.PremiseKeepsInvariant`), and action sources each of whose
 cases keeps the invariant below with the goal behind it and contains a node at
 the goal's slot (`ModelScope.graphSources`, `GraphScope`,
 `GraphSource.KeepsInvariant`), which the table's entries are too
@@ -3297,6 +3315,21 @@ the seeds out, keep it too: no field reads a formula that is no atom
 (`Invariant.readsNoFormula`, `Invariant.of_keepsButFormulas`), and no seed is an
 atom (`SourceEntry.seedsNoAtomB`) (`TableScope.invariant`). The table's entries
 keep it as graph sources (`TableScope.keepsInvariant`).
+A premise source's goal is a node, which
+does not keep the invariant by itself: its actions are observed nowhere and its
+side conditions are recorded nowhere. So the run asks each case of a premise
+source to keep the invariant with the goal's side conditions and actions behind
+it (`GraphSource.PremiseKeepsInvariant`), and a case renamed into a using
+context that has the goal's node keeps it there, a part of the goal's body that
+makes a constraint good being replaced by what the using context records for the
+node it has, up to every solution of its equations, and written in normal form
+like every other case, which keeps it (`Invariant.respells`), for every carrier
+(`PremiseImported.invariant`, in one run of the generic theorem with premise
+sources, `Reached.holdsP`, `Reached.invariantInScope`).
+A premise table's leaves with that body behind them are contexts the checker
+reaches from the goal with the body (the kernel checks the entry's plan a second
+time from there, `SourceEntry.premiseScopeB`), so the same run gives them the
+invariant (`PremiseTableScope.premiseKeepsInvariant`).
 
 | Field | Meaning | Category | Pieces with an obligation | Rests on |
 |---|---|---|---|---|

@@ -54,4 +54,22 @@ example : Core.Refutation.Search.SearchFacts WireGuard.registry := WireGuard.reg
 example : Core.Normalization.Generic WireGuard.registry.theory.normTerm :=
   WireGuard.registry_generic
 
+/-! **The table of the model's premise goals is one of the completeness statements' scope**
+(`PremiseTableScope`): the kernel decides that each of its 27 entries passes the test of a premise
+entry (`SourceEntry.premiseScopeB`).  Each entry's goal is the node of a protocol rule, each case
+has a step at a slot of its own, and the plan checker returns the entry's leaves with the goal's
+side conditions and actions behind them from the goal with them behind it, so each case keeps the
+invariant in front of a context that uses it, where every context the checker reaches keeps the
+invariant, as the carrier's certificate states (`InvariantOnReached`,
+`PremiseTableScope.premiseKeepsInvariant`, `GraphScope.ofTables`).  So the table enters the
+completeness statements with the model, modulo the gaps of the certificate of its carrier,
+Diffie–Hellman with the model's destructor equations and its ground equation (`CarrierGaps`,
+`Examples/WireGuard/Completeness.lean`). -/
+
+theorem WireGuard.registry_premiseTableScope :
+    Core.Refutation.Search.PremiseTableScope WireGuard.registry
+      (Core.HasRedundancyCriteria.criteria (registry := WireGuard.registry)).checkerData
+      WireGuard.registry_premiseTable :=
+  ⟨by decide +kernel, rfl, by decide +kernel⟩
+
 end Tamalean.Examples

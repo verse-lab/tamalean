@@ -270,9 +270,9 @@ and it is certified over the traces the model's criteria keep (`SourcesCertified
 example : Search.GraphScope baseRegistry possibilityData [] ∧
     Search.SourcesCertified baseRegistry possibilityData []
       (HasRedundancyCriteria.criteria (registry := baseRegistry)).NonRedundant :=
-  ⟨⟨fun g hg => .inr (by
+  ⟨⟨fun g hg => .inr (.inl (by
       rw [List.mem_singleton.mp hg]
-      exact keyGraphSource_keepsInvariant baseRegistry _ _)⟩,
+      exact keyGraphSource_keepsInvariant baseRegistry _ _))⟩,
     ⟨fun g hg => .inr (by
       rw [List.mem_singleton.mp hg]
       exact keyGraphSource_extendsOn baseRegistry PossibilityLaw.view PossibilityLaw.carrier rfl
@@ -318,9 +318,9 @@ certificate over every trace, and so over the traces the criteria keep (`Sources
 example : Search.GraphScope registry multisetData [] ∧
     Search.SourcesCertified registry multisetData []
       (HasRedundancyCriteria.criteria (registry := registry)).NonRedundant :=
-  ⟨⟨fun g hg => .inr (by
+  ⟨⟨fun g hg => .inr (.inl (by
       rw [List.mem_singleton.mp hg]
-      exact multisetExposure_keepsInvariant)⟩,
+      exact multisetExposure_keepsInvariant))⟩,
     ⟨fun g hg => .inr (by
       rw [List.mem_singleton.mp hg]
       exact registry_exposureGraphSource_extendsOn.weaken fun _ _ => trivial)⟩⟩
