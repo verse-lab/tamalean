@@ -197,7 +197,12 @@ jobs:
   wireguard:
     name: "WireGuard example"
     needs: build
-    runs-on: codebuild-tamalean-${{ github.run_id }}-${{ github.run_attempt }}
+    # On the default instance Lean was killed while it built WireGuard's `sources` (exit code 137,
+    # most likely out of memory: the kernel's check of it took about 9 GB on a laptop).  CodeBuild's
+    # label override asks for a larger instance for this job only.
+    runs-on:
+      - codebuild-tamalean-${{ github.run_id }}-${{ github.run_attempt }}
+      - instance-size:large
     steps:
       - uses: actions/checkout@v7
       # The downloads below take under a minute each when the servers answer (30 s for the
@@ -240,6 +245,10 @@ jobs:
             | awk '{print $NF}' | sort -u)
           echo "$mods"
           if [ -n "$mods" ]; then lake exe cache get $mods; fi
+      - name: Memory and cores of the instance
+        run: |
+          nproc
+          free -h
       # `--wfail` fails the build on a warning (a `sorry` among them), also on one that Lake replays
       # from the cache for a module it does not rebuild.  A warning a test pins with
       # `#guard_msgs` is not logged, so it does not count.  (Lean's option `warningAsError` would
