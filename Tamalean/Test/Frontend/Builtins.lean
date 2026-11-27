@@ -210,4 +210,20 @@ builtins: diffie-hellman
 rule A: [Fr(~x)] --> [Out(exp('g', ~x))]
 end
 
+/-! ## The laws of the carrier the completeness proofs read
+
+The frontend emits them for every model where they elaborate (`emitCarrierLaws`): the laws of the
+tables of variants (`TableLaws`, Diffie–Hellman's table of exponentiation over the model's
+layer), the shape law (`SearchFacts`) and genericity. -/
+
+example : Refutation.Search.TableLaws FbDHG.registry := FbDHG.registry_tableLaws
+example : Refutation.Search.SearchFacts FbDHG.registry := FbDHG.registry_searchFacts
+example : Normalization.Generic FbDHG.registry.theory.normTerm := FbDHG.registry_generic
+example : Refutation.Search.TableLaws FbXor.registry := FbXor.registry_tableLaws
+example : Refutation.Search.SearchFacts FbXor.registry := FbXor.registry_searchFacts
+example : Normalization.Generic FbXor.registry.theory.normTerm := FbXor.registry_generic
+example : Refutation.Search.TableLaws FbMset.registry := FbMset.registry_tableLaws
+example : Refutation.Search.SearchFacts FbMset.registry := FbMset.registry_searchFacts
+example : Normalization.Generic FbMset.registry.theory.normTerm := FbMset.registry_generic
+
 end Tamalean.Test.Frontend.Builtins

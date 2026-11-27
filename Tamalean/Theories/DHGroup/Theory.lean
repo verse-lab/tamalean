@@ -3,6 +3,7 @@ module
 public import Tamalean.Theories.DHGroup.NormalizeSpec
 import Tamalean.Core.Normalized.ModuloTheorySound
 public import Tamalean.Core.Theory.RTheorySound
+public import Tamalean.Core.Theory.VariantsSound
 public import Tamalean.Engine.Normalized.ModuloTheory
 import Tamalean.Theories.DHMonoid.NormalizeSpec
 public import Mathlib.Data.Finset.Basic
@@ -67,15 +68,18 @@ theorem theory_not_freshSafe (syms : Symbols Sig.toGTermSignature) :
   exact h syms.exp [.fresh 0, .func syms.one []] (by rw [normTerm_exp_one]; trivial)
 
 
-/-- **The variants of exponentiation say what the application is**
-(`SymbolVariants.Sound`): each case is an instance of the DH equations, read through the
-carrier's equation closure (`theory_termEq_iff`).  The exponent `one` is rule 1, the base
-`DH-neutral` rule 2, an exponentiation of an exponentiation rule 3, followed by rule 1 where the
-side equation cancels the exponents, and an irreducible application is itself. -/
-theorem expVariants_sound (syms : Symbols Sig.toGTermSignature) :
-    (expVariants syms).Sound (theory Sig syms).normTerm := by
+/-- **The variants of exponentiation are consequences of the DH equations in every theory that
+extends them** (`SymbolVariants.SoundModulo`): each case is an instance of the DH equations.  The
+exponent `one` is rule 1, the base `DH-neutral` rule 2, an exponentiation of an exponentiation
+rule 3, followed by rule 1 where the side equation cancels the exponents, and an irreducible
+application is itself.  Each step reads the side equation modulo the extension, so the table
+stays sound under a layer of the model's own equations
+(`RTheory.withDestructors_variants_soundModulo`). -/
+theorem expVariants_soundModulo (syms : Symbols Sig.toGTermSignature) :
+    (expVariants syms).SoundModulo (eqs syms) := by
+  intro E hsub
   have rule : ∀ {lhs rhs : GTermPattern Sig.toGTermSignature}, (lhs, rhs) ∈ rules syms →
-      (lhs, rhs) ∈ eqs syms := fun h => List.mem_append_right _ h
+      (lhs, rhs) ∈ E := fun h => hsub (List.mem_append_right _ h)
   have h1 := rule (lhs := .func syms.exp [.metaVar ⟨0⟩, .func syms.one []])
     (rhs := .metaVar ⟨0⟩) (by simp [rules])
   have h2 := rule (lhs := .func syms.exp [.func syms.neutral [], .metaVar ⟨0⟩])
@@ -85,7 +89,6 @@ theorem expVariants_sound (syms : Symbols Sig.toGTermSignature) :
     (rhs := .func syms.exp [.metaVar ⟨0⟩, .func syms.mult [.metaVar ⟨1⟩, .metaVar ⟨2⟩]])
     (by simp [rules])
   intro c hc σ heqs
-  apply (theory_termEq_iff syms _ _).mpr
   simp only [expVariants, List.mem_cons, List.mem_nil_iff, or_false] at hc
   rcases hc with rfl | rfl | rfl | rfl | rfl
   · -- `exp(?0, one)` is `?0`
@@ -93,8 +96,7 @@ theorem expVariants_sound (syms : Symbols Sig.toGTermSignature) :
   · -- `exp(DH-neutral, ?1)` is `DH-neutral`
     simpa [expVariants, variantNeutralBase, mv] using EquationalEq.equation h2 fun _ => σ ⟨1⟩
   · -- `exp(exp(?0, ?1), ?2)` is `exp(?0, ?1·?2)`, which is `exp(?0, one)`, which is `?0`
-    have he := (theory_termEq_iff syms _ _).mp
-      (heqs (.func syms.mult [mv 1, mv 2], .func syms.one []) (by simp [variantCollapse]))
+    have he := heqs (.func syms.mult [mv 1, mv 2], .func syms.one []) (by simp [variantCollapse])
     have h3' := EquationalEq.equation h3 σ
     have h1' := EquationalEq.equation h1 σ
     simp only [expVariants, variantCollapse, mv, List.map_cons, List.map_nil,
@@ -102,14 +104,31 @@ theorem expVariants_sound (syms : Symbols Sig.toGTermSignature) :
     refine .trans h3' (.trans (.congr (.cons (.refl _) (.cons he .nil))) ?_)
     simpa using h1'
   · -- `exp(exp(?0, ?1), ?2)` is `exp(?0, ?1·?2)`, which is `exp(?0, ?3)`
-    have he := (theory_termEq_iff syms _ _).mp
-      (heqs (mv 3, .func syms.mult [mv 1, mv 2]) (by simp [variantTower]))
+    have he := heqs (mv 3, .func syms.mult [mv 1, mv 2]) (by simp [variantTower])
     have h3' := EquationalEq.equation h3 σ
     simp only [expVariants, variantTower, mv, List.map_cons, List.map_nil,
       GTermPattern.eval_func, GTermPattern.eval_metaVar] at he h3' ⊢
     exact .trans h3' (.congr (.cons (.refl _) (.cons (.symm he) .nil)))
   · -- an irreducible application is itself
     exact .refl _
+
+/-- **The variants of exponentiation say what the application is** (`SymbolVariants.Sound`):
+they are consequences of the DH equations (`expVariants_soundModulo`), which the carrier decides
+(`theory_isNormalizingFor`). -/
+theorem expVariants_sound (syms : Symbols Sig.toGTermSignature) :
+    (expVariants syms).Sound (theory Sig syms).normTerm :=
+  (expVariants_soundModulo syms).sound (theory_isNormalizingFor syms)
+
+/-- **Every table of the DH group's rewrite theory is a consequence of its equations in every
+theory that extends them** (`SymbolVariants.SoundModulo`): its one table, the variants of
+exponentiation (`expVariants_soundModulo`).  A model's carrier layers its own equations on it,
+and its tables stay sound (`RTheory.withDestructors_variants_soundModulo`). -/
+theorem rtheory_variants_soundModulo (syms : Symbols Sig.toGTermSignature) :
+    ∀ V ∈ (rtheory syms).variants, V.SoundModulo (rtheory syms).equations := by
+  intro V hV
+  have hV' : V = expVariants syms := List.mem_singleton.mp hV
+  subst hV'
+  exact expVariants_soundModulo syms
 
 /-- **Every table of the DH group carrier says what the application is**: its one table, the
 variants of exponentiation (`expVariants_sound`). -/

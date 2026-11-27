@@ -4,7 +4,7 @@ public import Tamalean.Engine.Theory.DestructorLayer
 public import Tamalean.Core.Theory.RTheorySound
 public import Tamalean.Core.Theory.Canon
 import Tamalean.Core.Theory.DestructorMatchSound
-import Tamalean.Core.Theory.VariantsSound
+public import Tamalean.Core.Theory.VariantsSound
 public import Tamalean.Core.Theory.GroupsSound
 public import Mathlib.Tactic.Set
 import Tamalean.Core.ModuloE.EquationsSound
@@ -291,6 +291,27 @@ structure DestructorRules.DisjointFrom (D : DestructorRules TSig) (R : RTheory T
     patConstructor R.isOpaque (fun g => (D.ruleFor g).isSome) r.rhs = true
 
 /-! ## The combined constructor -/
+
+/-- **A theory without tables has every table sound** (`SymbolVariants.SoundModulo`), as the
+rewrite theories of xor, of multiset union and without a builtin. -/
+theorem RTheory.variants_soundModulo_of_nil (R : RTheory TSig) (h : R.variants = []) :
+    ∀ V ∈ R.variants, V.SoundModulo R.equations := by
+  intro V hV
+  rw [h] at hV
+  cases hV
+
+/-- **The table of a ground rule's head is sound modulo the rule's equation**
+(`SymbolVariants.SoundModulo`): its first case is the rule, an instance of the equation, and its
+second is the application itself. -/
+theorem GroundRules.ruleVariants_soundModulo {E : Equations TSig} {r : GRewriteRule TSig}
+    (hr : ((.func r.head r.args : GTermPattern TSig), r.rhs) ∈ E) :
+    (GroundRules.ruleVariants r).SoundModulo E := by
+  intro E' hsub c hc σ _
+  simp only [GroundRules.ruleVariants, List.mem_cons, List.mem_nil_iff, or_false] at hc
+  rcases hc with rfl | rfl
+  · simpa [GroundRules.ruleVariants] using EquationalEq.equation (hsub hr) σ
+  · simp only [GroundRules.ruleVariants, GroundRules.bareApp, GTermPattern.eval_func]
+    exact .refl _
 
 section Layer
 
@@ -981,6 +1002,27 @@ theorem withDestructors_equations :
 
 theorem withDestructors_rNorm :
     (RTheory.withDestructors R D hc hd).rNorm = norm (destrTop R D) := rfl
+
+/-- **Every table of the layer is sound modulo every extension of the layer's equations**
+(`SymbolVariants.SoundModulo`), where the tables of the theory below are modulo the theory's own:
+the layer keeps the theory's tables, whose equations it extends, and the table of a ground rule's
+head is sound modulo the rule's equation, one of the layer's (`GroundRules.ruleVariants_soundModulo`).
+So the tables of a model's carrier, `GTheory.ofRTheory` or `GTheory.ofRTheoryCS` of the layer, say
+what an application is under every normalizer that decides the layer's equations. -/
+theorem _root_.Tamalean.Core.RTheory.withDestructors_variants_soundModulo
+    (hR : ∀ V ∈ R.variants, V.SoundModulo R.equations) :
+    ∀ V ∈ (RTheory.withDestructors R D hc hd).variants ++
+        (RTheory.withDestructors R D hc hd).topVariants,
+      V.SoundModulo (RTheory.withDestructors R D hc hd).equations := by
+  intro V hV
+  rw [withDestructors_equations]
+  rcases List.mem_append.mp hV with h | h
+  · exact (hR V h).mono (List.subset_append_left _ _)
+  · obtain ⟨r, hr, rfl⟩ := List.mem_map.mp h
+    obtain ⟨hrm, -⟩ := D.mem_groundRules.mp hr
+    exact GroundRules.ruleVariants_soundModulo
+      (List.mem_append_right _ (List.mem_map_of_mem (f := fun r : GRewriteRule TSig =>
+        ((.func r.head r.args : GTermPattern TSig), r.rhs)) hrm))
 
 end Layer
 

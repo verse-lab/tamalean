@@ -31,8 +31,9 @@ A command that accepts near-verbatim Tamarin rule syntax and *generates* the Lea
 protocol definition this framework expects: the `Fun`/`Fact`/`Action` symbol enums,
 the `GProtocolSignature`, one `GProtocolRule`/`GLawfulProtocolRule` per rule, and the
 `GRuleRegistry` (`defaultAttackerRules … ++ protocolRules`), with its `ModuloTheory` instance,
-the facts about its rules that the checkers read, decided once (`emitRegistryEvidence`), its
-redundancy criteria and its graph sources: where the registry's theory is a destructor layer over
+the facts about its rules that the checkers read, decided once (`emitRegistryEvidence`), the laws
+of its carrier that the completeness proofs read and that hold whatever its builtin
+(`emitCarrierLaws`), its redundancy criteria and its graph sources: where the registry's theory is a destructor layer over
 free constructors, even with ground equations, the model's two source tables, with its criteria
 and over every trace, which every tactic reads (`emitSourceTables`); over Diffie–Hellman or xor,
 the table with its criteria, whose normal deduction ends the chains; for a model over multiset
@@ -1554,6 +1555,59 @@ def emitLeafTheory (theory : Option String) (registry : String) (ground : Bool :
         s!"    (Tamalean.Theories.Xor.xorCarrier_withDestructors _ _ {layerRules ground} _ _)")
   | _ => pure ()
 
+/-- **The laws of a model's carrier that hold whatever its builtin**, as theorems the
+completeness proofs read in place of the carrier (`CarrierFacts`), for the registry over the
+rewrite theory of `theory` with the layer of equations `layer`:
+
+* `{registry}_tableLaws` (`TableLaws`): the carrier's tables of variants say what an application
+  is, as they are consequences of the equations the registry is about
+  (`TableLaws.of_soundModulo`, `RTheory.withDestructors_variants_soundModulo`): Diffie–Hellman's
+  table of exponentiation (`DHGroup.rtheory_variants_soundModulo`), the tables of the ground
+  equations' heads, and no other; and their patterns pass the shape tests, which the kernel
+  decides.
+* `{registry}_searchFacts` (`SearchFacts`): the carrier's shape law, over the layer
+  (`RTheory.withDestructors_shapeLaw`: the builtin's symbols and its groups' operations are no
+  destructors, and every equation's head is a destructor or its right-hand side is kept), or over
+  a structural carrier (`GTheory.ShapeLaw.of_structural`).
+* `{registry}_generic` (`Normalization.Generic`): the carrier is generic, since the equations
+  mention no name (`ModuloTheory.generic`).
+
+Each is emitted where it elaborates; a model whose proof fails does not get the theorem. -/
+def emitCarrierLaws (registry : String) (theory : Option String) (layer : String) :
+    CommandElabM Unit := do
+  let (base, _) := builtinRTheory theory
+  let base := s!"({base} : RTheory protocolSig.toGTermSignature)"
+  let baseTables := match theory with
+    | some "diffie-hellman" => "Tamalean.Theories.DHGroup.rtheory_variants_soundModulo theorySymbols"
+    | _ => "Tamalean.Core.RTheory.variants_soundModulo_of_nil _ rfl"
+  discard <| tryEmitCmd (s!"set_option Elab.async false in
+" ++
+    s!"theorem {registry}_tableLaws : Tamalean.Core.Refutation.Search.TableLaws {registry} :=
+" ++
+    s!"  .of_soundModulo _ (Tamalean.Core.ModuloTheory.faithful (registry := {registry}))
+" ++
+    s!"    (Tamalean.Core.RTheory.withDestructors_variants_soundModulo ({base}) {layer} _ _
+" ++
+    s!"      ({baseTables}))
+" ++
+    "    (by decide +kernel)")
+  let searchFacts := s!"set_option Elab.async false in
+" ++
+    s!"theorem {registry}_searchFacts : Tamalean.Core.Refutation.Search.SearchFacts {registry} :=
+"
+  unless ← tryEmitCmd (searchFacts ++
+      s!"  ⟨Tamalean.Core.RTheory.withDestructors_shapeLaw ({base}) {layer} _ _
+" ++
+      "    (fun f hf => by cases f <;> first | rfl | (revert hf; decide)) (by decide) (by decide)⟩") do
+    discard <| tryEmitCmd (searchFacts ++ "  .of_structural rfl rfl")
+  discard <| tryEmitCmd (s!"set_option Elab.async false in
+" ++
+    s!"theorem {registry}_generic :
+" ++
+    s!"    Tamalean.Core.Normalization.Generic ({registry}).theory.normTerm :=
+" ++
+    s!"  Tamalean.Core.ModuloTheory.generic {registry} (by decide +kernel)")
+
 /-- **The model's source tables, as its graph sources**: the table computed with its redundancy
 criteria and the table over every trace (`source_table`, `source_table_all_traces`), each
 registered as graph sources with its certificate (`SourceEntry.graphSources`:
@@ -1982,6 +2036,9 @@ def emitGroundModel (tables : Tables) (groundDefs : Array (String × String))
   -- the theory's facts for the leaf tactics
   emitLeafTheory tables.theory "baseRegistry"
   emitLeafTheory tables.theory "registry" (ground := true)
+  -- the laws of each registry's carrier that the completeness proofs read
+  emitCarrierLaws "baseRegistry" tables.theory (layerRules false)
+  emitCarrierLaws "registry" tables.theory (layerRules true)
   let baseCriteria ← emitRedundancyCriteria "baseRegistry"
     (ruleNames, thys, unions, rootsProof tables.theory "baseRtheory") (normalProofs tables.theory)
     (unionProofs tables.theory "baseRtheory") (emitNormalDeduction "baseRegistry" tables.theory)
@@ -2188,6 +2245,8 @@ def elabTheory (nm : Name) (items : Array Syntax)
   emitRegistryEvidence "registry"
   -- The theory's facts for the leaf tactics.
   emitLeafTheory tables.theory "registry"
+  -- The laws of its carrier that the completeness proofs read.
+  emitCarrierLaws "registry" tables.theory (layerRules false)
   -- Its redundancy criteria, for proof search.
   let criteria ← emitRedundancyCriteria "registry"
     (ruleNames, theorySymbolsName tables,

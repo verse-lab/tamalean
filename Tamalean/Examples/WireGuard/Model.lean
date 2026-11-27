@@ -44,4 +44,14 @@ namespace Tamalean.Examples
 
 tamarin_theory_file "wireguard.spthy"
 
+/-! The laws of the model's carrier, Diffie–Hellman with the model's destructor equations and its
+ground equation in one layer, that the completeness proofs read and that hold over it: the laws of
+its tables of variants, exponentiation's and `verify`'s (`TableLaws`), the shape law
+(`SearchFacts`) and genericity.  The frontend emits them (`emitCarrierLaws`). -/
+
+example : Core.Refutation.Search.TableLaws WireGuard.registry := WireGuard.registry_tableLaws
+example : Core.Refutation.Search.SearchFacts WireGuard.registry := WireGuard.registry_searchFacts
+example : Core.Normalization.Generic WireGuard.registry.theory.normTerm :=
+  WireGuard.registry_generic
+
 end Tamalean.Examples
