@@ -705,8 +705,10 @@ there yet:
   its graph sources (`emitSourceTables`: `DefaultGraphSourcesUnderCriteria`,
   with its certificate, `SourceEntry.graphSources`), and its table over every
   trace (`DefaultGraphSources`), both computed by the same unfolding (below).
-  `certify_all_traces` runs its search with no heartbeat limit, on a thread of
-  its own (its fuel bounds it); the kernel's checks keep their limits. Which
+  `certify` and `certify_all_traces` run their search with no heartbeat limit,
+  on a thread of its own (its fuel bounds it); the kernel's checks keep their
+  limits, and the kernel's evaluations (`kernelWhnf`) and a table's unfolding
+  are not charged to the elaborator's heartbeats either. Which
   entries a model's own table keeps depends on the model: where its carrier is
   in the completeness statements'
   scope (`GTheory.scopeCarrierB`: structural, without a table of variants, a
@@ -768,9 +770,10 @@ there yet:
   makes it a name), so no entry needs more fuel. Reading a table can make a
   failing search dearer: on LAK06's `noninjectiveagreementREADER`, which
   `certify` does not falsify, the search with the entry of `KU(h(?0))`
-  reaches the heartbeat limit before its report, since no leaf it stops at
-  for want of a move gives an attack (`Test/Search/DeadEndsXor.lean` pins the
-  report with the fresh name's entry alone). Where a leaf gives one, the
+  runs out of fuel after about three minutes, with 1,024 other open leaves,
+  since no leaf it stops at for want of a move gives an attack
+  (`Test/Search/DeadEndsXor.lean` pins the report with the fresh name's entry
+  alone). Where a leaf gives one, the
   search stops there, as Tamarin stops at its first solved constraint system:
   on `dh_received_key.spthy` `certify` finds the attack with the table in
   about the time it takes to read the model (2 s of user time for the whole
@@ -2271,6 +2274,11 @@ Limitations:
   ranked first, and so it is for the equations of two rule instances at one
   step, which Tamarin unifies later (`setNodes`, `SplitLater`) and, where
   they have more than one unifier, ranks as a split of its equation store.
+  A model's oracle (`oracle := some o`, Tamarin's `O`, which WireGuard's port
+  uses, `Tamalean/Examples/WireGuard/Oracle.lean`) gives each open goal a
+  priority or none, one goal at a time, with the leaf and the lemma's name:
+  an oracle that orders a goal by the other goals, or the goals it ranks
+  alike in another order than the smart one, has no port.
   Where the constraint systems differ, the two tools
   solve different goals: `Tamalean/Test/Search/TamarinRanking.lean` compares
   the plans with Tamarin's proofs step by step, and CI fails where, from the

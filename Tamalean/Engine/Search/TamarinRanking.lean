@@ -104,6 +104,18 @@ usefulness of a goal and which goals are open, each read as Tamarin reads it:
   are resolved to nonces.  It comes first for the equations of two rule instances at one step
   too (`nodeEq`), which Tamarin unifies later (`setNodes`, `SplitLater`) and, where they have
   more than one unifier, ranks as a split of its equation store, by its size.
+
+**A model's oracle.**  `Heuristic.tamarinSmart registry (oracle := o)` is Tamarin's `O` with the
+oracle `o` (`GoalOracle`): the open goals `o` gives a priority come first, the larger first, each
+priority's goals in the smart order, and the other goals after them in the smart order, as
+Tamarin solves the goals its oracle returns first (`oracleRanking`,
+`Theory/Constraint/Solver/ProofMethod.hs:601-631`).  The moves that are no goal in Tamarin stay
+before them, as Tamarin's simplifier and its unification take them before it consults its
+oracle, and a goal Tamarin does not count as open stays after every open one, as Tamarin never
+hands it to the oracle.  The oracle reads each goal as the ranking does (`SmartGoal`) and the
+lemma's name (`LeafInfo.lemma`), which Tamarin passes to its oracle; the port of a model's oracle
+is the model's (WireGuard's, `Tamalean/Examples/WireGuard/Oracle.lean`).  Without `oracle` the
+keys are those of Tamarin's `s`, as above.
 -/
 
 @[expose] public section
@@ -487,13 +499,37 @@ def notBefore (rc : Ctx Sig) (i : TimeMetaId) : List TimeMetaId :=
   let (le, lt) := reachN lts eqs [] (lts.length + eqs.length + 1) ([i], [])
   le ++ lt
 
+/-- **A move as the smart ranking reads it**: the candidate; the term of the `KU` goal it
+answers, after the leaf's definitions (`kuGoal?`), if it answers one; whether it solves a loop
+breaker (`premiseBreaker`); and whether Tamarin counts its goal as open (`kuOpen`,
+`premiseSolved`). -/
+structure SmartGoal (Sig : GProtocolSignature) where
+  candidate : Candidate Sig
+  ku : Option Sig.GTermPattern
+  breaker : Bool
+  isOpen : Bool
+
+/-- **A model's oracle**: at the leaf `info`, the priority of the goal `g`, as the ranking reads
+it, the larger first, or `none` for a goal it does not rank.  Tamarin's ranking `O`
+(`OracleSmartRanking`, `Theory/Constraint/Solver/ProofMethod.hs:487`) hands a model's oracle the
+lemma's name (`LeafInfo.lemma`) and every open goal, in the order of its smart ranking `s`, and
+solves the goals the oracle returns first, in the order it returns them, then the others in the
+smart order (`oracleRanking`, `ProofMethod.hs:601-631`).  An oracle that sorts the goals it ranks
+into priorities and returns them by priority, the larger first, each priority's goals in the order
+it reads them, as the template of Tamarin's manual does, is this function: the goals of one
+priority keep the smart order. -/
+abbrev GoalOracle (Sig : GProtocolSignature) := LeafInfo Sig → SmartGoal Sig → Option Nat
+
 end TamarinRanking
 
 open TamarinRanking in
 /-- **Tamarin's smart ranking** (`--heuristic=s`, its default): each move keyed by whether its
 goal is open to Tamarin, and by the usefulness, the last-ness, the class and the age of the goal
-it answers, across the search's tiers. -/
-def Heuristic.tamarinSmart (registry : GRuleRegistry Sig) : Heuristic Sig :=
+it answers, across the search's tiers.  With an `oracle`, Tamarin's `O`: the open goals the oracle ranks come first, by its priority, after the
+moves that are no goal in Tamarin, which its simplifier and its unification take before it ranks
+any goal (class `0`); by default there is none, and the keys are the smart ones. -/
+def Heuristic.tamarinSmart (registry : GRuleRegistry Sig)
+    (oracle : Option (GoalOracle Sig) := none) : Heuristic Sig :=
   let breakers := loopBreakers registry
   let unique := uniqueActions registry
   { name := "Tamarin's smart ranking"
@@ -540,7 +576,7 @@ def Heuristic.tamarinSmart (registry : GRuleRegistry Sig) : Heuristic Sig :=
             | _ => [])
         | _ => none
       let cls := slotClasses rc
-      cs.map fun (c : Candidate Sig) =>
+      let read := cs.map fun (c : Candidate Sig) =>
         let ku := (kuGoal? info.ctx c.move).map fun (p, s, logged) => (res p, s, logged)
         let breaker := premiseBreaker breakers info.ctx c.move
         -- a premise Tamarin has solved is no open goal; a `KU` a premise asks for is logged at a
@@ -552,6 +588,11 @@ def Heuristic.tamarinSmart (registry : GRuleRegistry Sig) : Heuristic Sig :=
               if kuOpen V msgVar (allLeaves pubLeaf) (logged && hasRuleAt info.ctx s) p then 0
               else 1
           | none => 0
+        (({ candidate := c, ku := ku.map (·.1), breaker, isOpen := opened == 0 } : SmartGoal Sig),
+          ku, opened)
+      read.map fun (g, ku, opened) =>
+        let c := g.candidate
+        let breaker := g.breaker
         let useful : Nat := if breaker then 1 else match ku with
           | some (p, s, _) =>
               if kuGuards then 0
@@ -562,10 +603,21 @@ def Heuristic.tamarinSmart (registry : GRuleRegistry Sig) : Heuristic Sig :=
                 else if allLeaves (!fresh ·) p then 1
                 else 0
           | none => 0
-        [-(opened : Int), -(useful : Int), -(solveLast c.view : Int),
-          -(goalClass V fresh oneCase solvedUnique (ku.map (·.1)) breaker c : Int),
-          -(c.age : Int),
-          -(premisePosition c.view : Int)] }
+        let late := solveLast c.view
+        let cl := goalClass V fresh oneCase solvedUnique (ku.map (·.1)) breaker c
+        let smart : List Int :=
+          [-(useful : Int), -(late : Int), -(cl : Int), -(c.age : Int),
+            -(premisePosition c.view : Int)]
+        match oracle with
+        | none => [-(opened : Int)] ++ smart
+        | some o =>
+            -- a move that is no goal in Tamarin, which the smart order puts before every goal,
+            -- stays there; after it the open goals the oracle ranks, by its priority.  Where it
+            -- ranks none, the order is the smart one: such a move's other keys are all `0`.
+            let noGoal : Nat := if useful == 0 && late == 0 && cl == 0 then 1 else 0
+            let ranked : Nat :=
+              if opened == 0 && noGoal == 0 then ((o info g).map (· + 1)).getD 0 else 0
+            [-(opened : Int), (noGoal : Int), (ranked : Int)] ++ smart }
 
 namespace Search
 

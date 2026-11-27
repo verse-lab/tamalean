@@ -813,9 +813,13 @@ structure LeafGoal where
 its reducer alone, with no fallback (`kernelWhnf` has one). -/
 def kernelAccepts (e : Expr) : MetaM (Bool × Nat) := do
   let t₀ ← IO.monoMsNow
-  let ok := match Kernel.whnf (← getEnv) (← getLCtx) e with
-    | .ok v => v.isConstOf ``Bool.true
-    | .error _ => false
+  -- not charged to the elaborator's heartbeats, as `kernelWhnf` is not
+  let heartbeats ← IO.getNumHeartbeats
+  let ok ← try
+      match Kernel.whnf (← getEnv) (← getLCtx) e with
+      | .ok v => pure (v.isConstOf ``Bool.true)
+      | .error _ => pure false
+    finally IO.setNumHeartbeats heartbeats
   let t₁ ← IO.monoMsNow
   return (ok, t₁ - t₀)
 
@@ -996,7 +1000,8 @@ def defaultHeuristic? (registry : Expr) : MetaM (Option Expr) := do
   | "oldestFirst" => return some (← mkAppOptM ``Heuristic.oldestFirst #[sig])
   | "fewestCases" => return some (← mkAppOptM ``Heuristic.fewestCases #[sig])
   | "reverse" => return some (← mkAppOptM ``Heuristic.reverse #[sig])
-  | "tamarinSmart" => return some (← mkAppOptM ``Heuristic.tamarinSmart #[sig, registry])
+  | "tamarinSmart" => return some (← mkAppOptM ``Heuristic.tamarinSmart
+      #[sig, registry, ← mkAppOptM ``Option.none #[← mkAppM ``TamarinRanking.GoalOracle #[sig]]])
   | "" => pure ()
   | other => throwError "tamalean.heuristic: no built-in heuristic {other}"
   let some inst ← synthInstance? (← mkAppM ``DefaultHeuristic #[registry]) | return none
@@ -1983,13 +1988,6 @@ Lean's context, a theorem the kernel checks too (`closeWithLeafPlan`).  Fast sea
 kernel-checked result, and the axioms of an ordinary proof.  `certify_all_traces` does the same over every trace
 (`checkLeafPlan_sound_all`). -/
 
-private unsafe def evalCertifyImpl (e : Expr) : MetaM Search.CertifyD :=
-  evalExpr Search.CertifyD (mkConst ``Search.CertifyD) e
-
-@[implemented_by evalCertifyImpl]
-private def evalCertify (_e : Expr) : MetaM Search.CertifyD :=
-  return .failure "not evaluated"
-
 private unsafe def evalCertifyUnlimitedImpl (f : Expr) (fuel : Nat) : MetaM Search.CertifyD := do
   -- the search as a function of its fuel, which the compiled code runs when it is applied, on a
   -- thread of its own: Lean counts heartbeats per thread
@@ -1997,11 +1995,12 @@ private unsafe def evalCertifyUnlimitedImpl (f : Expr) (fuel : Nat) : MetaM Sear
     (← mkArrow (mkConst ``Nat) (mkConst ``Search.CertifyD)) f
   IO.wait (Task.spawn (prio := .dedicated) fun _ => f fuel)
 
-/-- **The search, with no heartbeat limit**: `evalCertify` of the search `f` at the fuel `fuel`,
-run on a thread of its own, whose heartbeats Lean does not count toward the limit of the tactic
-and of the kernel's checks of its answer, which keep their limits.  The fuel bounds the search.
-`certify_all_traces` runs its search so: over every trace, where no criterion closes a case, a
-failing search can run a minute. -/
+/-- **The search, with no heartbeat limit**: the search `f`, evaluated compiled at the fuel
+`fuel`, run on a thread of its own, whose heartbeats Lean does not count toward the limit of the
+tactic and of the kernel's checks of its answer, which keep their limits.  The fuel bounds the
+search.  `certify` and `certify_all_traces` run their searches so, for a plan and for a trace:
+over every trace, where no criterion closes a case, a failing search can run a minute, and a
+search of a large model, such as WireGuard's step cases, minutes. -/
 @[implemented_by evalCertifyUnlimitedImpl]
 private def evalCertifyUnlimited (_f : Expr) (_fuel : Nat) : MetaM Search.CertifyD :=
   return .failure "not evaluated"
@@ -2276,7 +2275,6 @@ private def certifyCurrentLeafCore (tacticName failureHint : String)
       else pure (some (← recoverNonRedundantHyp).1)
     -- the lemmas seeded into the leaf, which a report's solved check exempts
     let lemmasExpr ← elabSeededLemmas registry lemmasStx? nrLemmasStx?
-    let fuelE := mkNatLit fuel
     -- the registry's graph sources, with the handwritten ones of a `using` clause in front, which
     -- the search reads as the kernel will
     let ⟨D, graph?⟩ ← leafData tacticName registry criteria? (← elabUsing sig usingStx?)
@@ -2291,8 +2289,8 @@ private def certifyCurrentLeafCore (tacticName failureHint : String)
     let raise := toExpr s!"`{tacticName} {fuel * 2}`"
     let want ← wantedE sig (attack?.map fun (ψ, over) => (ψ, over.builtinCriteria?, "attack"))
     let probablyFalse := if overEveryTrace then [Search.noTraceNote] else noAttackNote
-    -- the plan comes with an explicit leaf for every case, hinted; over every trace the search
-    -- runs with no heartbeat limit, since its fuel bounds it (`evalCertifyUnlimited`); on a
+    -- the plan comes with an explicit leaf for every case, hinted; the search runs with no
+    -- heartbeat limit, since its fuel bounds it (`evalCertifyUnlimited`); over every trace, on a
     -- lemma, where it builds no trace, it stops at the first leaf with no move
     -- (`Search.allTracesData`)
     let search := fun (fuelE : Expr) =>
@@ -2300,11 +2298,9 @@ private def certifyCurrentLeafCore (tacticName failureHint : String)
         #[registry, D, lemmasExpr, fuelE, ctx, raise, toExpr probablyFalse]
       else mkAppM ``Search.certifyData
         #[registry, D, lemmasExpr, fuelE, ctx, raise, want, toExpr probablyFalse]
-    let answer ← profileitM Exception "tamalean search" (← getOptions) <|
-      if overEveryTrace then do
-        let f ← withLocalDeclD `fuel (mkConst ``Nat) fun x => do mkLambdaFVars #[x] (← search x)
-        evalCertifyUnlimited f fuel
-      else do evalCertify (← search fuelE)
+    let answer ← profileitM Exception "tamalean search" (← getOptions) do
+      let f ← withLocalDeclD `fuel (mkConst ``Nat) fun x => do mkLambdaFVars #[x] (← search x)
+      evalCertifyUnlimited f fuel
     let d ← match answer with
       | .plan d => pure d
       | .trace w₀ text₀ =>
@@ -2549,13 +2545,16 @@ def certifyWitnessCore (goal : Witness.Tactic.WitnessGoal) (usingStx? : Option S
           -- the search stops at the first leaf with no move whose trace is accepted, as for
           -- `certify` on a lemma (`Search.certifyData`); only whether it finds a plan matters:
           -- none is checked
-          match ← profileitM Exception "tamalean search" (← getOptions) <| evalCertify
-              (← mkAppM ``Search.certifyData
-                #[registry, D, lemmasExpr, mkNatLit fuel,
-                  -- from the seed in normal form, as the checker writes every constraint
-                  ← mkAppM ``List.map #[← mkAppM ``Constraint.toNormal
-                    #[← mkAppM ``GRuleRegistry.theory #[registry]], ctx],
-                  raise, ← mkAppM ``Option.some #[want], toExpr ([] : List String)]) with
+          -- from the seed in normal form, as the checker writes every constraint
+          let seed ← mkAppM ``List.map #[← mkAppM ``Constraint.toNormal
+            #[← mkAppM ``GRuleRegistry.theory #[registry]], ctx]
+          let wanted ← mkAppM ``Option.some #[want]
+          -- with no heartbeat limit, as `certify`'s search on a lemma (`evalCertifyUnlimited`)
+          let f ← withLocalDeclD `fuel (mkConst ``Nat) fun x => do
+            mkLambdaFVars #[x] (← mkAppM ``Search.certifyData
+              #[registry, D, lemmasExpr, x, seed, raise, wanted, toExpr ([] : List String)])
+          match ← profileitM Exception "tamalean search" (← getOptions) <|
+              evalCertifyUnlimited f fuel with
           | .plan _ => pure none
           | .trace w₀ text₀ =>
               -- the trace reported: its redundancy elimination under `R`, where that changes it

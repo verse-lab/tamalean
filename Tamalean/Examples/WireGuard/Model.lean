@@ -1,0 +1,47 @@
+module
+
+public import Tamalean.Core
+public import Tamalean.Engine.Tactics.RefutationInteractive
+public import Tamalean.Engine.Tactics.SourceTables
+public import Tamalean.Theories
+meta import Tamalean.Core
+meta import Tamalean.Engine.Tactics.RefutationInteractive
+meta import Tamalean.Engine.Tactics.SourceTables
+meta import Tamalean.Theories
+
+/-!
+# WireGuard's handshake and transport phase, read from its `.spthy` file
+
+The model is the file `wireguard.spthy` next to this one, read as written by
+`tamarin_theory_file`: the Tamarin model of WireGuard from the Tamigloo case study,
+[`wireguard/model/wireguard.spthy`](https://github.com/viperproject/protocol-verification-refinement/blob/99938516dfd3612fbb6ec25d43ea88d06822453e/wireguard/model/wireguard.spthy)
+in `viperproject/protocol-verification-refinement` (main at commit
+`99938516dfd3612fbb6ec25d43ea88d06822453e`; the artifact of Arquint et al., *Sound Verification
+of Security Protocols: From Design to Interoperable Implementations*, IEEE S&P 2023).  The file is
+copied unchanged (SHA-256 `2198e84ac13d32d8b3bcdd695a4c3cd068ccaca164fc0d57b144548d3268de36`);
+like this repository, it is under the Mozilla Public License 2.0.  The model's oracle,
+`wireguard.oracle` in the same directory upstream (a Python script, SHA-256
+`098bf1ff09f9ca399f3ff512d11ef8f038fc6598cfcf32933efec64ddf023540`), is not copied: `Oracle.lean`
+ports it.
+
+The command emits the model in the namespace `WireGuard`, after the file's `theory WireGuard`:
+the signature (`builtins: diffie-hellman`, the hashes and key derivations, the AEAD with its
+three equations, the three message formats with their projections, implicit pairing), the rules
+in file order, and one statement per lemma (`WireGuard.Lemmas`), each against the full attacker
+and modulo every equation of the file, the ground one `verify(k, n, a, aead(k, n, p, a)) = true`
+included.  It registers the model's source table (the `KU` goals of its constructors) and the
+table of its premise goals (the state and set-up facts of every protocol rule) as the graph
+sources the tactics read.  Nothing is registered by hand.
+
+`Sources.lean` proves the file's sources lemma, restated over the model's non-redundant traces,
+and refines the model's table by it, as Tamarin refines its precomputed sources;
+`Lemmas.lean` proves the other lemmas the search proves over the refined table.
+-/
+
+@[expose] public section
+
+namespace Tamalean.Examples
+
+tamarin_theory_file "wireguard.spthy"
+
+end Tamalean.Examples

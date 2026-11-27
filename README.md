@@ -147,13 +147,15 @@ Tamalean/
 ├── Examples/
 │   ├── Minimal/   MinimalPSK
 │   ├── DH/        dh.spthy
-│   └── Xor/       LAK06.spthy
+│   ├── Xor/       LAK06.spthy
+│   └── WireGuard/ wireguard.spthy
 └── Test/          the tests
 ```
 
-`lakefile.toml` defines seven libraries, one per folder: `lake build` builds all but the test
-library `Tamalean.Test`, which `lake test` builds, and `lake build Tamalean.Core` builds one of
-them.
+`lakefile.toml` defines eight libraries, one per folder: `lake build` builds all but the test
+library `Tamalean.Test`, which `lake test` builds, and the WireGuard example
+`Tamalean.Examples.WireGuard`, which takes some ten minutes, and `lake build Tamalean.Core`
+builds one of them.
 
 | Folder | Contents |
 |--------|----------|
@@ -163,6 +165,7 @@ them.
 | `Tamalean/Examples/Minimal/` | The MinimalPSK protocol (`minimal.spthy`) in the `tamarin_theory` frontend (`MinimalPSK.lean`): its trace lemmas, stated against the full attacker, proved by `certify` over the source tables the frontend computes from its registry, and three lemmas on `KU`, stated against the registry's attacker, proved over every trace by `certify_all_traces` (`CertifiedProofs.lean`; all its lemmas are collected in `SpthyLemmas.lean`, with the exists-trace lemma `executable`, which `certify` proves by a trace it builds), the statements of nonce secrecy (`Properties.lean`), its happy path written out (`ExampleTraces.lean`), and a tutorial of the tactics: automatic and guided proofs, `visualize` and `steps?` (`TacticShowcase.lean`). |
 | `Tamalean/Examples/DH/` | `dh.spthy` (signed Diffie–Hellman) over Tamarin's full DH theory: all seven lemmas (`Lemmas.lean`), the five security lemmas and `exec` against the full attacker (`Certified.lean`): the five security lemmas by `certify` over the base model, transferred to the full attacker by a theorem written by hand (`Modulo.holds_full_of_base`), and `exec` by `certify`, by a trace it builds, and the sources lemma `types`, which is about `KU`, by `certify by_induction` over the registry's non-redundant traces, Tamarin's reading of it, where it refines the model's own table (`source_table with [types_proved]` in `Types.lean`); its sources are registered as graph sources: over every trace, which `certify_all_traces` reads, the possibility analysis of the keys (`PossibilityLaw.graphSources`); for the criteria's traces, which `certify` reads, the possibility analysis, and the model's table refined by `types`, Tamarin's refined sources, among them those of a signature (`source_table with [types_nonRedundant]`: `DH.baseRegistry_refinedTable`, `PossibilityLaw.graphSourcesUnderCriteria`). |
 | `Tamalean/Examples/Xor/` | `LAK06.spthy` over Tamarin's xor theory: its four lemmas, stated against the full attacker and settled as Tamarin settles them (`Lemmas.lean`); its sources for the criteria's traces, which `certify` reads, are the table the frontend computes (`LAK06.registry_sourceTable`: the entries of `KU(h(?0))` and of `KU` of a fresh name, Tamarin's precomputed sources); over every trace it has none. The exposure analysis of its rules (`ExposureLaw.table`) is the invariant of the hand proof of `noninjectiveagreementTAG` (`Secrecy.lean`). |
+| `Tamalean/Examples/WireGuard/` | WireGuard's handshake and transport phase, the Tamigloo model `wireguard.spthy`, read as written by `tamarin_theory_file` (`Model.lean`), with the model's oracle ported (`Oracle.lean`: `wireguard.oracle`'s priorities over Tamarin's smart ranking, as Tamarin's `--heuristic=O` applies them), which ranks every proof here, as Tamarin runs the model. Its sources lemma `sources`, which is about `KU`, is restated over the model's non-redundant traces and proved by `certify by_induction 35`, and refines the model's table (`source_table with [sources]` in `Sources.lean`); `Lemmas.lean` proves the other lemmas `certify` proves over the refined table, and says which it does not yet. A library of its own, which `lake build` does not build (`lake build Tamalean.Examples.WireGuard`, some ten minutes on a laptop). |
 | `Tamalean/Test/` | The tests: everything that pins Tamalean's behaviour down and that nothing else imports, one folder per thing tested (see below). `lake test` builds them; `lake build` does not. |
 
 The design of the active stack is summarised in [architecture-summary.md](architecture-summary.md).
