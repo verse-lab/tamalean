@@ -1061,9 +1061,10 @@ theorem TableScope.nil : TableScope registry D [] :=
 
 /-- **An entry is in the scope, as one test** over the carrier `T`: `SourceEntry.inScopeB`, the
 start's existentials and universals decided as the witness evaluator reads them, and every binder
-of the start occurring in its body.  What `source_table` asks the kernel of every entry before it
-emits the entry in a table (decision A): an entry that fails is left out, and the search solves
-its goal by the rules. -/
+of the start occurring in its body.  What `source_table` asks the kernel of every entry it emits:
+the table keeps an entry that fails, marked, and a completeness statement about the model takes
+the table of the entries that pass (`TableScope.of_scopeB`), with which the search solves the
+others' goals by the rules. -/
 @[expose] def _root_.Tamalean.Core.Refutation.Checker.SourceEntry.scopeB (T : GTheory Sig)
     (e : SourceEntry Sig) : Bool :=
   e.inScopeB && e.start.guardedExistentialsB T && e.start.decidedUniversalsB T &&
@@ -1229,9 +1230,8 @@ structure ModelScope (registry : GRuleRegistry Sig)
   analysis of Diffie–Hellman keys and the exposure analysis (`Exposure.graphSource_keepsInvariant`),
   whose certificate the statement about a `.spthy` lemma asks over the traces the criteria keep
   (`LemmaScope.sourcesCertified`).  A model
-  without tables has the empty one, and a model whose own table keeps entries outside the scope
-  (one whose carrier fails `GTheory.scopeCarrierB`, as WireGuard's) has the table of its entries
-  in the scope, or the empty one. -/
+  without tables has the empty one, and a model whose own table has entries outside the scope
+  (as WireGuard's) has the table of its entries in the scope, or the empty one. -/
   graphSources : ∃ table, TableScope registry (D.withGraphSources []) table ∧
     GraphScope registry D table
   /-- The registry's tables have every fact and action symbol of the signature
@@ -1273,19 +1273,17 @@ theorem ModelScope.graphScope {registry : GRuleRegistry Sig}
     GraphScope registry D M.table :=
   (Classical.choose_spec M.graphSources).2
 
-/-- **The carrier test of the source table**: the carrier is structural, without a table of
+/-- **The carrier test of the completeness scope**: the carrier is structural, without a table of
 variants or a group, as the carriers whose certificate the proofs give are
-(`CarrierCertificate.of_structural`, `GTheory.structural_of_scopeCarrierB`).  `source_table` asks
-the kernel this of a registry to decide which entries the registry's own table keeps: where it
-holds, the table leaves the entries outside the scope out, so that it is a table of the scope;
-where it fails, the table keeps them too, marked, and a completeness statement about the model
-takes the table of its entries in the scope, or none (`ModelScope.graphSources`), with the
-carrier's certificate modulo its gaps (`CarrierGaps`). -/
+(`CarrierCertificate.of_structural`, `GTheory.structural_of_scopeCarrierB`).  The frontend asks the
+kernel this of a model to decide whether it registers the table of the model's premise goals,
+none of whose entries is in the scope: it does where the test fails, for a model whose completeness
+statements take the carrier's certificate modulo its gaps (`CarrierGaps`). -/
 @[expose] def _root_.Tamalean.Core.GTheory.scopeCarrierB (T : GTheory Sig) : Bool :=
   T.constructorStructural && T.variants.isEmpty && T.groups.isEmpty
 
-/-- **A carrier that passes the source table's carrier test is structural, without a table of
-variants or a group** (`GTheory.scopeCarrierB`). -/
+/-- **A carrier that passes the completeness scope's carrier test is structural, without a table
+of variants or a group** (`GTheory.scopeCarrierB`). -/
 theorem _root_.Tamalean.Core.GTheory.structural_of_scopeCarrierB {T : GTheory Sig}
     (h : T.scopeCarrierB = true) :
     T.constructorStructural = true ∧ T.variants = [] ∧ T.groups = [] := by
@@ -6754,7 +6752,7 @@ theorem certify_proves {registry : GRuleRegistry Sig}
 (`DefaultGraphSourcesUnderCriteria`): the entries of its source table `table`
 (`SourceEntry.graphSources`), followed by those of its table of premise goals `premiseTable`, each
 a source of its goal's kind (`SourceEntry.graphSourcesWithPremises`).  The frontend makes a table
-of premise goals only for a model whose carrier fails the source table's carrier test
+of premise goals only for a model whose carrier fails the completeness scope's carrier test
 (`GTheory.scopeCarrierB`), such as WireGuard's, and none (`[]`) for one that passes it.  `source_table … with [thm₁, …]` registers the refined table in
 place of the model's own, followed by the table of premise goals where there is one: that is
 `table` the refined table.  Every model of the frontend that passes the built-in criteria's checks
