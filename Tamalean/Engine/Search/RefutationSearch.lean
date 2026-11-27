@@ -365,6 +365,12 @@ structure Memo (Sig : GProtocolSignature) where
   /-- The pairs of atoms of a group equation this path split into equal or apart
   (`groupAtomMoves`): one split per pair and path. -/
   atomSplit : List (Sig.GTermPattern × Sig.GTermPattern) := []
+  /-- **The equations and sort conditions of the source cases this path used, and of the moves
+  that unify them**: those a case of a graph source (a model's table entry among them) added where
+  the search used the source (`sourceCases?`), and those a move on one of them added
+  (`Memo.caseTarget`), each replaced as the context's are under a substitution.  Recorded only for
+  a heuristic that reads them (`Heuristic.readsSourceCases`). -/
+  caseEqs : List (Constraint Sig) := []
   /-- Substitutions of definitions taken on this path.  One costs no fuel while the path has
   taken fewer than its context has metavariables (`Memo.freeStep`). -/
   substitutions : Nat := 0
@@ -494,6 +500,7 @@ def Memo.substitute (T : GTheory Sig) (x : TermMetaId) (t : Sig.GTermPattern) (m
     derived := memo.derived.map (Constraint.substituteNormal T x t)
     hypResiduals := memo.hypResiduals.map fml
     hypDerived := memo.hypDerived.map (Constraint.substituteNormal T x t)
+    caseEqs := memo.caseEqs.map (Constraint.substituteNormal T x t)
     -- an equation split on its variants is replaced as the context's is: the defining equation
     -- stays
     variantSplit := memo.variantSplit.map fun (l, r) =>
@@ -570,12 +577,62 @@ def sourceApplies (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (t : Sig.GTermPattern) : Bool :=
   (graphActionCases? registry D.graphSources next ctx s (.KU t)).isSome
 
+/-- **The cases of the graph source the move `r` takes** at `ctx`, whose supply is `next`: for
+`solveAction`, those of the first source of the data with an action goal that applies there
+(`graphActionCases?`), and for `solvePremise`, those of the first with a premise goal that
+applies there (`graphPremiseCases?`), as the plan checker's reduction reads them
+(`checkReductionFromG`); `none` where no source applies, and for every other move. -/
+def sourceCases? (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+    (D : CriteriaData Sig) (next : Supply) (ctx : Ctx Sig) :
+    Reduction Sig → Option (List (Supply × Ctx Sig))
+  | .solveAction s A => graphActionCases? registry D.graphSources next ctx s A
+  | .solvePremise t l => graphPremiseCases? registry D.graphSources next ctx t l
+  | _ => none
+
+/-- **The equations and sort conditions of the case `c` of a move at `ctx` that `ctx` does not
+have**: those the case added, or that it put in place of one of the context's. -/
+def addedEqs (ctx c : Ctx Sig) : List (Constraint Sig) :=
+  c.filter fun k => match k with
+    | .formula (.atom true (.mEq _ _)) | .termCondition _ => !ctx.contains k
+    | _ => false
+
+/-- **`l = r` is an equation of the source cases on this path** (`Memo.caseEqs`), in either
+orientation, or one below the symbols at which the carrier `T` normalizes argument-wise, as the
+moves on equations read the context's (`ctxEqPairs`). -/
+def Memo.caseEquation (T : GTheory Sig) (memo : Memo Sig) (l r : Sig.GTermPattern) : Bool :=
+  (ctxEqPairs T memo.caseEqs).any fun p => p == (l, r) || p == (r, l)
+
+/-- **The move works on an equation or a sort condition of the source cases on this path**
+(`Memo.caseEqs`): the identification of the nonces of such an equation (`splitAtoms`, and
+`splitEq` on two of its metavariables), of two atoms of it (`splitGroupAtoms`), its decomposition
+under irreducibility (`irreducibleEq`), its solution in a group (`solveFor`), the split on the
+variants of a side of it (`variants`) or of such a definition (`defVariants`), and the split on
+the variants of such a sort condition's term (`sortVariants`) or its naming (`nameTerm`).  These
+are the steps of the unification of a case with its use, which Tamarin makes as it applies the
+source (`solveSubstEqs SplitNow`, `Theory/Constraint/Solver/Sources.hs`).  The split of an
+application where it stands (`variants t t`) works on no equation, though a recorded equation
+may have become `t = t` under a substitution. -/
+def Memo.caseTarget (T : GTheory Sig) (memo : Memo Sig) : Reduction Sig → Bool
+  | .variants l r => l != r && memo.caseEquation T l r
+  | .irreducibleEq l r _ _ | .solveFor l r _ _ | .splitGroupAtoms l r _ _
+  | .splitAtoms l r => memo.caseEquation T l r
+  | .defVariants x t => memo.caseEquation T (.metaVar x) t
+  | .splitEq a b => memo.caseEqs.any fun c => match c with
+      | .formula (.atom true (.mEq l r)) =>
+          let ms := l.metas ++ r.metas
+          ms.contains a && ms.contains b
+      | _ => false
+  | .sortVariants c | .nameTerm c => memo.caseEqs.contains (.termCondition c)
+  | _ => false
+
 /-- Record the move `r` taken at `ctx`, whose supply is `next`, with the data `D`: the per-path
 bookkeeping, and, when `r` is an instance (or the opening of its residual) or works on what one
 led to, what it adds counts as derived from instances too, and, apart, from the induction
 hypothesis where the instance is one of it (`CriteriaData.hypotheses`).  The origin of a logged
 `KU` that no source of the data solves (`sourceApplies`), at a slot without a rule, is a chase by the rules
-(`Memo.rawChases`). -/
+(`Memo.rawChases`).  For a heuristic that reads them (`Heuristic.readsSourceCases`), the
+equations and sort conditions a source's case adds, and those a move on one of them adds
+(`Memo.caseTarget`), are the source cases' (`Memo.caseEqs`). -/
 def Memo.update (registry : GRuleRegistry Sig)
     (D : CriteriaData Sig) (ctx : Ctx Sig) (memo : Memo Sig) (r : Reduction Sig)
     (next : Supply := Supply.ofCtx ctx) : Memo Sig :=
@@ -589,6 +646,16 @@ def Memo.update (registry : GRuleRegistry Sig)
         if hasRuleAt ctx s || sourceApplies registry D next ctx s t then memo'
         else { memo' with rawChases := memo'.rawChases + 1 }
     | _ => memo'
+  -- the equations and sort conditions of a source's case, and those a move on one of them adds
+  let memo' := if !D.heuristic.readsSourceCases then memo' else
+    let kids := match sourceCases? registry D next ctx r with
+      | some cs => cs
+      | none =>
+          if memo.caseTarget registry.theory r then
+            (checkReductionFromG registry D next ctx r).getD []
+          else []
+    if kids.isEmpty then memo'
+    else { memo' with caseEqs := kids.flatMap (fun c => addedEqs ctx c.2) ++ memo'.caseEqs }
   let instanceStep := match r with
     | .instantiate _ _ _ => true
     | .decomposeFormula φ | .openExistsAction φ | .openExistsFormula φ | .openExistsMsg φ =>

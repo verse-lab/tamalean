@@ -65,6 +65,18 @@ usefulness of a goal and which goals are open, each read as Tamarin reads it:
   equation of a formula (`insertAtom`).  Here those equations are constraints, and these moves
   solve them.  A split on the variants of a symbol is no such step: it is Tamarin's split of the
   variants of a rule, which is a goal (`solveRuleConstraints`, `SplitG`), ranked by its size;
+* **the unification of a source case with its use** comes first, all of it
+  (`Candidate.sourceCase`): every move on an equation or a sort condition that a case of a graph
+  source (a model's table entry among them) added where the search used the source, or that such
+  a move added, a split on the variants of a side of the equation or of the term of the sort
+  condition included.  Tamarin applies a precomputed source by matching its goal with the goal
+  and unifying the matcher with each case (`refineSubst`, `Sources.hs`), and the case's
+  substitution with the constraint system's (`conjoinSystem`, `Reduction.hs`), each with a case
+  per unifier (`solveSubstEqs SplitNow`), before it ranks any goal.  A table entry's case keeps
+  the equation of its step's term with the goal's (`exp('g', ?x·?y) = exp(?0, ?1)`, from a step
+  of `d_exp`), which the use instantiates; Tamarin's terms are normal forms and its unification
+  is modulo AC, so the split on the variants of the case's side, which says that it is a normal
+  form, belongs to that unification here;
 * **every `KU` is useful** where a formula Tamarin keeps (a universal) has a quantifier guarded
   by `KU`, a universal's or an existential's, with `K(t)` read as `KU(t)` (`hasKUGuards`);
 * **a message counts as sent** where a step that is not after the goal (nor the goal's own) has
@@ -104,6 +116,12 @@ usefulness of a goal and which goals are open, each read as Tamarin reads it:
   are resolved to nonces.  It comes first for the equations of two rule instances at one step
   too (`nodeEq`), which Tamarin unifies later (`setNodes`, `SplitLater`) and, where they have
   more than one unifier, ranks as a split of its equation store, by its size.
+* **A source case's split on variants** comes first even where the case's side is the term of
+  a protocol rule with variants: Tamarin keeps the split of that rule's variants a goal of the
+  case (`conjoinSystem` adds it as a `SplitG`), ranked by its size, where here one split on the
+  variants of the side does both, the rule's variants and the normal form of the case's term.
+  The attacker's rules have no such split in Tamarin: each variant of `d_exp` is a rule of its
+  own (`dhIntruderRules`, `variantsIntruder`).
 
 **A model's oracle.**  `Heuristic.tamarinSmart registry (oracle := o)` is Tamarin's `O` with the
 oracle `o` (`GoalOracle`): the open goals `o` gives a priority come first, the larger first, each
@@ -111,8 +129,10 @@ priority's goals in the smart order, and the other goals after them in the smart
 Tamarin solves the goals its oracle returns first (`oracleRanking`,
 `Theory/Constraint/Solver/ProofMethod.hs:601-631`).  The moves that are no goal in Tamarin stay
 before them, as Tamarin's simplifier and its unification take them before it consults its
-oracle, and a goal Tamarin does not count as open stays after every open one, as Tamarin never
-hands it to the oracle.  The oracle reads each goal as the ranking does (`SmartGoal`) and the
+oracle: the moves of the unification of a source case with its use among them (class `0`,
+`Candidate.sourceCase`), which Tamarin makes inside the step that applied the source.  A goal
+Tamarin does not count as open stays after every open one, as Tamarin never hands it to the
+oracle.  The oracle reads each goal as the ranking does (`SmartGoal`) and the
 lemma's name (`LeafInfo.lemma`), which Tamarin passes to its oracle; the port of a model's oracle
 is the model's (WireGuard's, `Tamalean/Examples/WireGuard/Oracle.lean`).  Without `oracle` the
 keys are those of Tamarin's `s`, as above.
@@ -444,7 +464,8 @@ def unifiesOnInsertion : Reduction Sig → Bool
 
 /-- **The class of the goal a candidate answers** in Tamarin's decision tree (`solveFirst`),
 `0` for a move Tamarin's simplifier or its unification takes (the naming of a sorted group term,
-`moveGoalView`, and a step of the unification of an equation, `unifiesOnInsertion`); `ku` is the
+`moveGoalView`, a step of the unification of an equation, `unifiesOnInsertion`, and every move
+of the unification of a source case with its use, `Candidate.sourceCase`); `ku` is the
 term of its `KU` goal, if it answers one,
 `fresh` tells a fresh value, `oneCase` a symbol whose source has one case, `unique` an action
 Tamarin's simplifier solves (`solveUniqueActions`: only one rule has it, and no argument of it is
@@ -477,7 +498,8 @@ def goalClass (V : Views Sig) (fresh : Sig.GTermPattern → Bool) (oneCase : Sig
     | _, .solveAction _ A => if unique A then 0
         else if (actionKey A).1.startsWith "F_" then 3 else 5
     | .kd _, _ => 6
-    | .split, r => if unifiesOnInsertion r then 0 else if c.rawCases.get ≤ 3 then 9 else 14
+    | .split, r =>
+        if unifiesOnInsertion r || c.sourceCase then 0 else if c.rawCases.get ≤ 3 then 9 else 14
     | _, _ => 0
 
 /-- `1` for a goal on a fact named `L_…`, which Tamarin solves last. -/
@@ -535,6 +557,7 @@ def Heuristic.tamarinSmart (registry : GRuleRegistry Sig)
   { name := "Tamarin's smart ranking"
     acrossTiers := true
     readsSources := true
+    readsSourceCases := true
     keys := some fun info cs =>
       let V := Views.of registry.theory info.transparent info.unions
       let rc := readCtx info.ctx

@@ -2273,7 +2273,11 @@ Limitations:
   end, a source's case, an action, a formula), is a move of its own here,
   ranked first, and so it is for the equations of two rule instances at one
   step, which Tamarin unifies later (`setNodes`, `SplitLater`) and, where
-  they have more than one unifier, ranks as a split of its equation store.
+  they have more than one unifier, ranks as a split of its equation store;
+  for a source's case all of its unification with the use comes first, the
+  split on the variants of a side of its equations included, which also
+  splits the variants of a protocol rule whose term that side is, a split
+  Tamarin keeps as a goal of the case and ranks by its size.
   A model's oracle (`oracle := some o`, Tamarin's `O`, which WireGuard's port
   uses, `Tamalean/Examples/WireGuard/Oracle.lean`) gives each open goal a
   priority or none, one goal at a time, with the leaf and the lemma's name:

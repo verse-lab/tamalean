@@ -109,6 +109,13 @@ structure Candidate (Sig : GProtocolSignature) where
   goal that a step on one added (the action its branch observes, the premises of the step that
   logs it). -/
   hypothesis : Bool := false
+  /-- **The move unifies a source case with its use**: it works on an equation or a sort
+  condition that a case of a graph source (a model's table entry among them) added where the
+  search used the source, or that such a move added (`Search.Memo.caseTarget`).  Tamarin unifies
+  a source case's substitution as it applies the source, with a case per unifier
+  (`solveSubstEqs SplitNow`).  Computed only for a heuristic that reads it
+  (`Heuristic.readsSourceCases`). -/
+  sourceCase : Bool := false
 
 /-- **The leaf as a heuristic sees it.**  It has no fuel: a heuristic that read the fuel could
 make more fuel change the search's answer (`synthPlanE_more_fuel`). -/
@@ -151,6 +158,9 @@ structure Heuristic (Sig : GProtocolSignature) where
   /-- The cases of the model's source of each symbol's `KU`, each computed where first read
   (`Search.Heuristic.withSources`); none until the search is asked for them. -/
   symbolCases : List (Sig.FunSym × Thunk (Option Nat)) := []
+  /-- It reads which moves unify a source case with its use (`Candidate.sourceCase`), which the
+  search records on a path only where it is asked to (`Search.Memo.caseEqs`). -/
+  readsSourceCases : Bool := false
 
 namespace Heuristic
 
@@ -203,6 +213,7 @@ def «then» (h₁ h₂ : Heuristic Sig) : Heuristic Sig :=
       (List.range cs.length).map fun i => k₁.getD i [0] ++ k₂.getD i []
     acrossTiers := h₁.acrossTiers || h₂.acrossTiers
     readsSources := h₁.readsSources || h₂.readsSources
+    readsSourceCases := h₁.readsSourceCases || h₂.readsSourceCases
     symbolCases := if h₁.symbolCases.isEmpty then h₂.symbolCases else h₁.symbolCases }
 
 /-- The heuristic for the lemma `name`. -/
