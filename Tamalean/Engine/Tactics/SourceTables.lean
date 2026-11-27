@@ -67,7 +67,7 @@ its plan's data, a node at the goal's slot in every case, …).  Which of those 
 keeps depends on the model:
 
 * a model whose carrier is in the scope (`GTheory.scopeCarrierB`: structural, without a table of
-  variants, a group or a commutative symbol) has a table without them: such an entry is emitted
+  variants or a group) has a table without them: such an entry is emitted
   with its certificate but left out of `T`, and the search solves its goal by the rules; so the
   table is of the scope (`TableScope.of_scopeB`), where the model's evidence says that every rule
   concluding a `KU` logs it, and no model of the scope loses a completeness statement;

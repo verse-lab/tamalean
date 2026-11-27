@@ -133,7 +133,7 @@ steps that cost none (`Memo.step_lt`), and takes the steps of `SearchReachable`
 
 **The scope** (`Scope`): conditions on a model, on its criteria and on a seed, each decided once per
 model or on the seed.  The model: a carrier without an equational builtin (structural,
-argument-wise at every constructor, no table of variants, no group, no commutative symbol), rules
+argument-wise at every constructor, no table of variants, no group), rules
 that apply no destructor and whose side conditions are sort conditions on variables, Tamarin's
 intruder (the attacker's rules the checker builds nodes of, `pub` and `gen_fresh`, each rule concluding a `KU`
 logging it and each logging a `KU` concluding it, `fr` the only rule concluding `Fr`), graph
@@ -984,13 +984,12 @@ per rule that concludes it, as on any premise.  So a registry with a rule such a
 structure ModelScope (registry : GRuleRegistry Sig)
     (D : CriteriaData Sig) : Prop where
   /-- The carrier: no equational builtin, so its constructors are structural, and it has no
-  table of variants, no group and no commutative symbol.  A structural carrier records no
-  constructor as commutative, and no carrier the frontend builds records a destructor as
-  commutative, so every model the frontend builds over a structural carrier meets the last
-  condition: the commutative criterion's elimination then never applies, and the statements
-  leave it out.  A later theory relaxes this field. -/
+  table of variants and no group.  It asks nothing of the carrier's commutative symbols: no proof
+  of the statements reads them, and the one theorem that builds the criteria from checks, where
+  the commutative criterion's requirements read them, takes their absence as its own hypothesis
+  (`CriteriaScope.of_checks`).  A later theory relaxes this field. -/
   theory : registry.theory.constructorStructural = true ∧ registry.theory.variants = [] ∧
-    registry.theory.groups = [] ∧ registry.theory.commutative = []
+    registry.theory.groups = []
   /-- No rule applies a destructor, in its facts and actions (`GRuleRegistry.constructorOnlyB`)
   and in its side conditions (`GRuleRegistry.sidesConstructorOnlyB`), which a node records as
   sort conditions. -/
@@ -1085,13 +1084,13 @@ theorem ModelScope.graphScope {registry : GRuleRegistry Sig}
   (Classical.choose_spec M.graphSources).2
 
 /-- **The carrier's part of the model's scope, as one test** (`ModelScope.theory`): the carrier
-is structural, without a table of variants, a group or a commutative symbol.  `source_table` asks
+is structural, without a table of variants or a group.  `source_table` asks
 the kernel this of a registry to decide which entries the registry's own table keeps: where it
 fails, the model is outside the scope (`ModelScope.scopeCarrierB`), no completeness statement is
 about it, and its table keeps the entries outside the scope too; where it holds, the table leaves
 those out, so that it is a table of the scope. -/
 @[expose] def _root_.Tamalean.Core.GTheory.scopeCarrierB (T : GTheory Sig) : Bool :=
-  T.constructorStructural && T.variants.isEmpty && T.groups.isEmpty && T.commutative.isEmpty
+  T.constructorStructural && T.variants.isEmpty && T.groups.isEmpty
 
 /-- **A model of the scope passes the carrier's test** (`GTheory.scopeCarrierB`).  So a registry
 whose carrier fails it has no `ModelScope`, and the entries outside the scope that its own table
@@ -1099,8 +1098,8 @@ keeps take no model out of a completeness statement.  Where the scope admits mor
 proof stops building, and the table's rule is to be revisited with it. -/
 theorem ModelScope.scopeCarrierB {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
     (M : ModelScope registry D) : registry.theory.scopeCarrierB = true := by
-  obtain ⟨h₁, h₂, h₃, h₄⟩ := M.theory
-  simp [GTheory.scopeCarrierB, h₁, h₂, h₃, h₄]
+  obtain ⟨h₁, h₂, h₃⟩ := M.theory
+  simp [GTheory.scopeCarrierB, h₁, h₂, h₃]
 
 /-- **The seed's part of the scope**: the context the search starts from, the lemma's negation
 with the lemmas seeded into it, as the tactic builds it (`Seed.certifySeed`, `enterSeed`), over the
@@ -1211,7 +1210,7 @@ every constructor (`ModelScope.argwise`). -/
 theorem ModelScope.carrierFacts {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
     (M : ModelScope registry D) : CarrierFacts registry where
   invariant := .of_nil M.theory.1 M.theory.2.1
-  search := .of_structural M.theory.1 M.theory.2.2.1
+  search := .of_structural M.theory.1 M.theory.2.2
   terms := .of_structural M.theory.1 M.argwise
 
 /-- **A model of the scope is argument-wise wherever its carrier's gate says so**: at a
@@ -1232,22 +1231,26 @@ built-in criteria's requirements (`DeductionOrder.Requirements.ofChecks`,
 `DeductionOrder.FreshRequirements.ofConstruction`), and the built-in criteria's data are in the scope.  One
 condition comes with it that the earlier scope did not ask: the registry is the default
 attacker followed by protocol rules (`ProtocolSplit`, which every registry of the frontend is).
-So every model of the earlier scope that meets it is in the scope over it (the model's
-part now asks that the carrier record no commutative symbol, `ModelScope.theory`). -/
+So every model of the earlier scope that meets it is in the scope over it.  The theorem also
+asks that the carrier record no commutative symbol (`hcomm`), which the requirements of
+deconstruction before construction read off the checks; every model the frontend builds over a
+structural carrier meets it, since a structural carrier records no constructor as commutative and
+no carrier the frontend builds records a destructor as commutative. -/
 theorem CriteriaScope.of_checks {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
     {heads : List (TransparentHead registry)} (M : ModelScope registry D) (hm : MergeFacts registry)
     (split : ∃ axioms ps thys, KnowledgeInvariant.ProtocolSplit registry axioms ps thys)
     (ho : DeconstructionFirst.okB registry = true) (hroots : registry.theory.KeepsArgwiseRoots)
-    (c : FreshNames.Construction registry) (hh : heads ≠ []) :
+    (c : FreshNames.Construction registry) (hh : heads ≠ [])
+    (hcomm : registry.theory.commutative = []) :
     CriteriaScope registry
       (@RedundancyCriteria.checkerData Sig registry
         (Builtin.criteria registry heads
-          (.ofChecks heads split ho hroots M.argwise_of_argwiseAt M.theory.2.2.2)
+          (.ofChecks heads split ho hroots M.argwise_of_argwiseAt hcomm)
           (.ofConstruction c))
         (Builtin.evidence registry heads hm
-          (.ofChecks heads split ho hroots M.argwise_of_argwiseAt M.theory.2.2.2)
+          (.ofChecks heads split ho hroots M.argwise_of_argwiseAt hcomm)
           (.ofConstruction c)))
-      heads (.ofChecks heads split ho hroots M.argwise_of_argwiseAt M.theory.2.2.2)
+      heads (.ofChecks heads split ho hroots M.argwise_of_argwiseAt hcomm)
       (.ofConstruction c) :=
   CriteriaScope.of_builtin hm _ _ hh fun _ h =>
     (show DeconstructionFirst.Requirements registry from ⟨ho, hroots⟩).ruleOk h
@@ -2347,9 +2350,9 @@ theorem BuiltFromSolved.realizesB {registry : GRuleRegistry Sig}
   | edge s k t i => exact hB.holdsB_edge hfacts hedges hc
   | chain s k t i => exact hB.holdsB_chain hfacts hinv.chainStarts hedges hc
   | irreducible p =>
-      exact absurd hc (hinv.noNormalForm ⟨S.model.theory.2.1, S.model.theory.2.2.1⟩ p).1
+      exact absurd hc (hinv.noNormalForm ⟨S.model.theory.2.1, S.model.theory.2.2⟩ p).1
   | irreducibleAC p =>
-      exact absurd hc (hinv.noNormalForm ⟨S.model.theory.2.1, S.model.theory.2.2.1⟩ p).2
+      exact absurd hc (hinv.noNormalForm ⟨S.model.theory.2.1, S.model.theory.2.2⟩ p).2
   | last s => cases hl
   | termCondition cond => exact hB.holdsB hfacts hc (.inr ⟨cond, rfl⟩) π
   | _ => exact hB.holdsB hfacts hc (.inl rfl) π
@@ -5212,7 +5215,7 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
             (not_sortUndecided S.model.carrierFacts.terms.argwise ho.invariant.shape hc'))
       | reducible p =>
           exact absurd hf
-            (leafFailure_ne_reducible ⟨S.model.theory.2.1, S.model.theory.2.2.1⟩ ho p)
+            (leafFailure_ne_reducible ⟨S.model.theory.2.1, S.model.theory.2.2⟩ ho p)
   | graph f =>
       cases f with
       | twoRules R R' s t =>
