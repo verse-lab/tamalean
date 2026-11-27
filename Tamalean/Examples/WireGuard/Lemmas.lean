@@ -25,8 +25,8 @@ case's unification with its use comes first, and the table's `exp` entry applies
 product, as Tamarin's source of `KU(x^y)` does (`Constraint.foundAfterDefs`).  Ranked by the
 oracle, every run still runs out of fuel at 26, and at 36 and 52 every run but `auth_init` at 36
 gives no verdict within 30 minutes; `forward_secrecy`'s paths end at the `KU` of a product, which
-the product split splits into its factors'.  With the forbidden exponentiation (not yet merged)
-added too, `auth_resp` proves at 36.
+the product split splits into its factors'.  With the forbidden exponentiation added too,
+`auth_resp` proves at 36; it is not in this file yet.
 
 Tamarin proves them in 89, 108 and 670 steps.
 -/
