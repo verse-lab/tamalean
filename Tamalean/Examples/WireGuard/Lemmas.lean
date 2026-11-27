@@ -13,18 +13,16 @@ Tamarin runs the model: the oracle ranks none of these lemmas' goals, so the ord
 smart ranking.  In the search's own order `first_message_exec` gives no verdict within 30
 minutes.
 
-**Not yet proved, and left out.**  `certify` gives no proof of the three security lemmas yet,
-over the refined table (2026-11-26, on a laptop, ranked by Tamarin's smart ranking in which a
-loop breaker waited only for the messages its own step receives, the order this example used
-before the oracle was ported):
-
-* `auth_resp`: no verdict within 30 minutes at the fuel 26;
-* `auth_init`: out of fuel at 26 (after 3 minutes, with 82 other open leaves) and at 36 (after
-  25 minutes, with 701);
-* `forward_secrecy`: out of fuel at 26, 36 and 52, within a minute each, and no verdict within
-  20 minutes at 104; out of fuel at 26 also with the two loop lemmas seeded
-  (`certify … with [...]`, Tamarin's `[reuse]`).  At 26 the path ends at the attacker's knowledge
-  of a product of exponents, `KU(~a * ~b * inv(~c))`, which no source explains.
+**Not yet proved, and left out.**  `certify` gives no proof of the three security lemmas yet.
+Measured on 2026-11-27 on a laptop, over the refined table, with the two loop lemmas seeded
+(`certify F with [loopResp, loopInit] ranked_by R`, Tamarin's `[reuse]`; `with` comes before
+`ranked_by`), ranked by Tamarin's smart ranking and by the loop-breaker rule this example used before
+the oracle was ported, with and without the product split and forbidden exponentiation (not yet
+merged): every run of `auth_resp`, `auth_init` and `forward_secrecy` runs out of fuel at 26, 36 and
+52, except `auth_init` at 52 under the rule with the split, which gives no verdict within 30
+minutes.  The paths take Tamarin's goals in Tamarin's order but spend more moves on them: a refined
+table case whose step still has open premises (Tamarin saturates its refined sources), the table's
+`exp` entry, which does not apply at a named product, and a source case's equation solved late.
 
 Tamarin proves them in 89, 108 and 670 steps.
 -/
