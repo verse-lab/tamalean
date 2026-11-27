@@ -91,6 +91,14 @@ or its right-hand side, here `true`, a nullary constructor. -/
 example : registry.theory.ShapeLaw :=
   RTheory.withDestructors_shapeLaw _ _ _ _
     (fun f hf => by cases f <;> first | rfl | (revert hf; decide)) (by decide) (by decide)
+/-- The laws of both carriers that the completeness proofs read, emitted by the frontend
+(`emitCarrierLaws`). -/
+example : Tamalean.Core.Refutation.Search.TableLaws registry := registry_tableLaws
+example : Tamalean.Core.Refutation.Search.TableLaws baseRegistry := baseRegistry_tableLaws
+example : Tamalean.Core.Refutation.Search.SearchFacts registry := registry_searchFacts
+example : Tamalean.Core.Refutation.Search.SearchFacts baseRegistry := baseRegistry_searchFacts
+example : Normalization.Generic registry.theory.normTerm := registry_generic
+example : Normalization.Generic baseRegistry.theory.normTerm := baseRegistry_generic
 end GrPair
 
 /-! ## No builtin, with a destructor, and the `true()` spelling -/
@@ -133,6 +141,14 @@ or its right-hand side, here `true`, a nullary constructor. -/
 example : registry.theory.ShapeLaw :=
   RTheory.withDestructors_shapeLaw _ _ _ _
     (fun f hf => by cases f <;> first | rfl | (revert hf; decide)) (by decide) (by decide)
+/-- The laws of both carriers that the completeness proofs read, emitted by the frontend
+(`emitCarrierLaws`). -/
+example : Tamalean.Core.Refutation.Search.TableLaws registry := registry_tableLaws
+example : Tamalean.Core.Refutation.Search.TableLaws baseRegistry := baseRegistry_tableLaws
+example : Tamalean.Core.Refutation.Search.SearchFacts registry := registry_searchFacts
+example : Tamalean.Core.Refutation.Search.SearchFacts baseRegistry := baseRegistry_searchFacts
+example : Normalization.Generic registry.theory.normTerm := registry_generic
+example : Normalization.Generic baseRegistry.theory.normTerm := baseRegistry_generic
 end GrDestr
 
 /-! ## `diffie-hellman`, with a destructor -/
@@ -174,6 +190,14 @@ or its right-hand side, here `true`, a nullary constructor. -/
 example : registry.theory.ShapeLaw :=
   RTheory.withDestructors_shapeLaw _ _ _ _
     (fun f hf => by cases f <;> first | rfl | (revert hf; decide)) (by decide) (by decide)
+/-- The laws of both carriers that the completeness proofs read, emitted by the frontend
+(`emitCarrierLaws`). -/
+example : Tamalean.Core.Refutation.Search.TableLaws registry := registry_tableLaws
+example : Tamalean.Core.Refutation.Search.TableLaws baseRegistry := baseRegistry_tableLaws
+example : Tamalean.Core.Refutation.Search.SearchFacts registry := registry_searchFacts
+example : Tamalean.Core.Refutation.Search.SearchFacts baseRegistry := baseRegistry_searchFacts
+example : Normalization.Generic registry.theory.normTerm := registry_generic
+example : Normalization.Generic baseRegistry.theory.normTerm := baseRegistry_generic
 end GrDH
 
 /-! ## Rejection -/

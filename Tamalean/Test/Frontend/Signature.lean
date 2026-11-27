@@ -300,4 +300,13 @@ tamarin_theory FsErrSpecial
 rule R: [ Fr(~n) ] --> [ Out(~n), Fr(~n) ]
 end
 
+/-! The laws of a structural carrier the completeness proofs read, emitted by the frontend
+(`emitCarrierLaws`): the shape law by structure (`GTheory.ShapeLaw.of_structural`). -/
+
+example : Refutation.Search.TableLaws FsPairImplicit.registry := FsPairImplicit.registry_tableLaws
+example : Refutation.Search.SearchFacts FsPairImplicit.registry :=
+  FsPairImplicit.registry_searchFacts
+example : Normalization.Generic FsPairImplicit.registry.theory.normTerm :=
+  FsPairImplicit.registry_generic
+
 end Tamalean.Test.Frontend.Signature

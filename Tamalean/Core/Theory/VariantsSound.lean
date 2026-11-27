@@ -170,6 +170,32 @@ theorem Rewrites.layer {n₁ n₂ : GTerm TSig → GTerm TSig} {isOpaque : TSig.
   · obtain ⟨p, hp, rfl⟩ := List.mem_map.mp ha
     rw [← hargs p hp, hidem]
 
+/-- **The cases of a table are consequences of the equations `E`, in every theory that extends
+them**: in the closure of any `E'` that includes `E`, at any values of a case's metavariables
+whose side equations hold modulo `E'`, the application of the symbol to the instances of its
+argument patterns is the instance of its result.  Unlike the law at one normalizer
+(`SymbolVariants.Sound`), it survives a layer of further equations (`SoundModulo.mono`): a layer
+can equate more side equations, and the proof of a case reads them modulo whatever theory it is
+in.  Diffie–Hellman's table of exponentiation has it modulo the group's equations
+(`Theories.DHGroup.expVariants_soundModulo`), and the table of a ground rule's head modulo its
+equation (`GroundRules.ruleVariants_soundModulo`). -/
+@[expose] def SoundModulo (E : Equations TSig) (V : SymbolVariants TSig) : Prop :=
+  ∀ E' : Equations TSig, E ⊆ E' → ∀ c ∈ V.cases, ∀ σ : TermValuation TSig,
+    (∀ e ∈ c.eqs, EquationalEq E' (e.1.eval σ) (e.2.eval σ)) →
+      EquationalEq E' (.func V.sym (c.args.map (·.eval σ))) (c.result.eval σ)
+
+/-- A table sound modulo `E` is sound modulo every extension of `E`. -/
+theorem SoundModulo.mono {E E' : Equations TSig} {V : SymbolVariants TSig} (h : V.SoundModulo E)
+    (hsub : E ⊆ E') : V.SoundModulo E' :=
+  fun E'' h' => h E'' (List.Subset.trans hsub h')
+
+/-- **A table sound modulo `E` says what the application is under a normalizer that decides
+`E`** (`SymbolVariants.Sound`). -/
+theorem SoundModulo.sound {E : Equations TSig} {nrm : GTerm TSig → GTerm TSig}
+    {V : SymbolVariants TSig} (h : V.SoundModulo E) (hE : IsNormalizingFor E nrm) :
+    V.Sound nrm := fun c hc σ heqs =>
+  (hE _ _).mp (h E (List.Subset.refl _) c hc σ fun e he => (hE _ _).mpr (heqs e he))
+
 end SymbolVariants
 
 end Tamalean.Core

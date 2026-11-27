@@ -7,6 +7,7 @@ import Tamalean.Core.Proof.Checker.DefVariantsSound
 import Tamalean.Core.Proof.Checker.KdChainsSound
 import Tamalean.Core.Proof.Constraints.IrreducibleSound
 public import Tamalean.Core.Normalized.ConstraintLanguageSound
+public import Tamalean.Core.Theory.VariantsSound
 public import Mathlib.Data.Finset.Basic
 public import Mathlib.Data.List.GetD
 
@@ -1301,7 +1302,9 @@ table says what the application is (`SymbolVariants.Sound`), so a case of `defVa
 `sortVariants` implies what it replaces; and has the symbol's number of arguments, with patterns
 that pass the shape tests of the scope, so the patterns it puts in front do.  A carrier without a
 table has them (`TableLaws.of_nil`); Diffie–Hellman's table says what exponentiation is
-(`Theories.DHGroup.theory_variants_sound`). -/
+(`Theories.DHGroup.theory_variants_sound`), and so do the tables of every carrier of the frontend
+over the equations it decides (`TableLaws.of_soundModulo`), which the frontend proves for each
+model (`{registry}_tableLaws`). -/
 structure TableLaws (registry : GRuleRegistry Sig) : Prop where
   /-- Every case of a table says what the application is.  Read by `defVariants_replaced` and
   `sortVariants_replaced`. -/
@@ -1325,5 +1328,29 @@ theorem TableLaws.of_nil {registry : GRuleRegistry Sig} (hv : registry.theory.va
     TableLaws registry where
   sound V h := by rw [hv] at h; cases h
   shaped V h := by rw [hv] at h; cases h
+
+/-- **The shape check of the carrier's tables of variants**, as one test: every case of every
+table has the symbol's number of arguments, and patterns that pass the shape tests of the scope
+(`TableLaws.shaped`).  The kernel decides it once per model. -/
+def _root_.Tamalean.Core.GTheory.variantsShapedB (T : GTheory Sig) : Bool :=
+  T.variants.all fun V => V.cases.all fun c =>
+    c.args.length == V.arity && c.patterns.all (·.passes ShapeTest.scope)
+
+/-- **A carrier whose tables are consequences of the equations it decides has the laws of its
+tables**: each table is sound modulo every extension of the equations `E`
+(`SymbolVariants.SoundModulo`), so it says what an application is under the normalizer that
+decides `E` (`SymbolVariants.SoundModulo.sound`), and the shape check holds
+(`GTheory.variantsShapedB`).  A model of the frontend has it with the equations it is about
+(`ModuloTheory.faithful`) and its layer's tables (`RTheory.withDestructors_variants_soundModulo`),
+over Diffie–Hellman too. -/
+theorem TableLaws.of_soundModulo {registry : GRuleRegistry Sig}
+    (E : Normalization.Equations Sig.toGTermSignature)
+    (hE : Normalization.IsNormalizingFor E registry.theory.normTerm)
+    (hV : ∀ V ∈ registry.theory.variants, V.SoundModulo E)
+    (hs : registry.theory.variantsShapedB = true) : TableLaws registry where
+  sound V h := (hV V h).sound hE
+  shaped V h c hc := by
+    simp only [GTheory.variantsShapedB, List.all_eq_true, Bool.and_eq_true, beq_iff_eq] at hs
+    exact hs V h c hc
 
 end Tamalean.Core.Refutation.Search
