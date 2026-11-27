@@ -80,7 +80,7 @@ public import Tamalean.Core.Search.SearchConcrete
 public import Tamalean.Core.Search.Invariant.Pieces
 public import Tamalean.Core.Search.Invariant.Decompositions
 public import Tamalean.Core.Search.Invariant.Shape
-public import Tamalean.Core.Search.Invariant.NoNormalForm
+public import Tamalean.Core.Search.Invariant.NormalConditions
 public import Tamalean.Core.Search.Invariant.NoLast
 public import Tamalean.Core.Search.Invariant.NodesOfRegistry
 public import Tamalean.Core.Search.Invariant.SidesRecorded

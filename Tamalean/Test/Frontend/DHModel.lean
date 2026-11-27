@@ -95,4 +95,13 @@ example : ((.func Fun.extract [.func Fun.sign [.metaVar ⟨0⟩, .metaVar ⟨1�
 /-- The equations of the base model: `dhE` without the verify equation. -/
 example : baseE = Tamalean.Theories.DHGroup.eqs dhSyms ++ destructors.equations := rfl
 
+/-- **Every entry of the model's source table is in the completeness statements' scope**
+(`SourceEntry.scopeB`), by the kernel's verdict: the two whose goals say that the application is
+irreducible too, a condition as the checker writes it (`Constraint.normalShapedB`). -/
+example : registry_sourceTable.map (·.scopeB registry.theory) =
+      [true, true, true, true, true, true] ∧
+    registry_sourceTable.map (·.goal.formulasAndSortsB) =
+      [false, true, true, false, true, true] := by
+  decide +kernel
+
 end Tamalean.Test.Frontend.DHModel

@@ -377,10 +377,10 @@ end Deep
 Normal deduction is among the criteria of a model over Diffie–Hellman, and its forbidden patterns
 end the chains of `d_exp`, so the command computes the table over every goal, and the frontend
 registers it.  The model is outside the completeness statements' scope by its carrier (a group, a
-table of variants: `GTheory.scopeCarrierB` is false), so its table keeps the entry of
-`KU(exp(?0, ?1))`, whose goal says that the application is irreducible and so is outside the
-scope; the entry is marked in its documentation.  Over every trace the command refuses the table:
-no criterion ends the chains there. -/
+table of variants: `GTheory.scopeCarrierB` is false).  The entry of `KU(exp(?0, ?1))`, whose goal
+says that the application is irreducible, is in the scope: the condition is one as the checker
+writes it (`Constraint.normalShapedB`).  Over every trace the command refuses the table: no
+criterion ends the chains there. -/
 
 namespace DHExponent
 
@@ -397,8 +397,8 @@ KU(~?0): 1 case
 #guard_msgs in
 #eval printTable registry registry_sourceTable
 
--- The entry of `exp` is outside the scope, the fresh name's in it.
-#guard registry_sourceTable.map (·.scopeB registry.theory) == [false, true]
+-- Both entries are in the scope, `exp`'s with the normal-form condition of its goal.
+#guard registry_sourceTable.map (·.scopeB registry.theory) == [true, true]
 
 /-- The frontend registers the table as the model's sources for its criteria, with the table of
 its premise goals, the model being outside the completeness scope by its carrier. -/
@@ -406,13 +406,12 @@ example : DefaultGraphSourcesUnderCriteria.sources (registry := registry) =
     SourceEntry.graphSources registry_sourceTable ++
       SourceEntry.graphSourcesWithPremises registry_premiseTable := rfl
 
--- The entry outside the scope is marked in its documentation.
+-- So the entry of `exp` is not marked outside the scope in its documentation.
 open Lean Elab Command in
 run_cmd do
-  let some doc ← findDocString? (← getEnv) ``registry_sourceTable.entry0
-    | throwError "the entry outside the scope has no mark"
-  unless (doc.splitOn "outside the completeness").length > 1 do
-    throwError "unexpected mark: {doc}"
+  if let some doc ← findDocString? (← getEnv) ``registry_sourceTable.entry0 then
+    if (doc.splitOn "outside the completeness").length > 1 then
+      throwError "unexpected mark: {doc}"
 
 /--
 error: source_table: no table for this registry: its theory is no destructor layer over free constructors, with ground equations or without, as with an equational builtin (`GTheory.structuralOrGroundLayerB` is false), and normal deduction is not among the criteria the table is computed with.  The deconstruction rules such a theory brings apply to every term it does not tell apart, so the chains of an entry multiply up to the search's bound on their steps, and the table is too large to use; normal deduction ends them.

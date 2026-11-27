@@ -481,11 +481,11 @@ entry of the table (`SourceEntry.inScopeB`). -/
       | _ => false
   | none => true
 
-/-- **An entry whose goal has no constraint but formulas and sort conditions and each of whose
-cases has a node at its goal's slot is, as a graph source, an action source each of whose cases
-records a step at its goal's slot** (`GraphSource.RecordsGoalStep`). -/
+/-- **An entry whose goal has no constraint but formulas, sort conditions and normal-form
+conditions, and each of whose cases has a node at its goal's slot, is, as a graph source, an action
+source each of whose cases records a step at its goal's slot** (`GraphSource.RecordsGoalStep`). -/
 theorem _root_.Tamalean.Core.Refutation.Checker.SourceEntry.recordsGoalStep {e : SourceEntry Sig}
-    (hgoal : e.goal.formulasAndSortsB = true) (hstep : e.recordsGoalStepB = true) :
+    (hgoal : e.goal.formulasSortsAndNormalB = true) (hstep : e.recordsGoalStepB = true) :
     e.toGraphSource.RecordsGoalStep where
   action := rfl
   goal := hgoal
@@ -507,13 +507,13 @@ theorem _root_.Tamalean.Core.Refutation.Checker.SourceEntry.recordsGoalStep {e :
 /-- **A case of a graph source at an action goal adds a node at the slot of the goal**.  Two
 assumptions are used:
 * the case contains a node at the slot of the source's goal;
-* the goal contains formulas and sort conditions only.
+* the goal contains formulas, sort conditions and normal-form conditions only.
 
 The renaming at the use moves that node to the slot of the use.  `GraphSource.caseAt` removes
 only the constraints of the goal, which are no nodes, so the case keeps the node. -/
 theorem node_mem_caseAt {g : GraphSource Sig} {A : GActionPattern Sig} {s : TimeMetaId}
     {u : EntryUse Sig} {next : Supply} {leaf : Ctx Sig} (hu : g.useAtAction? A s = some u)
-    (hgoal : g.goal.formulasAndSortsB = true)
+    (hgoal : g.goal.formulasSortsAndNormalB = true)
     (hstep : ∀ A₀ s₀, g.goalAction? = some (A₀, s₀) → ∃ n, Constraint.node s₀ n ∈ leaf) :
     ∃ N, Constraint.node s N ∈ (leaf.map (g.renameAt next u)).filter
       fun c => !(g.goal.map (g.renameAt next u)).contains c := by
@@ -541,7 +541,7 @@ theorem node_mem_caseAt {g : GraphSource Sig} {A : GActionPattern Sig} {s : Time
         intro d hd
         obtain ⟨d', hd', rfl⟩ := List.mem_map.mp hd
         have := List.all_eq_true.mp hgoal d' hd'
-        cases d' <;> simp_all [Constraint.isFormulaOrSort, GraphSource.renameAt,
+        cases d' <;> simp_all [Constraint.isFormulaSortOrNormal, GraphSource.renameAt,
           Constraint.rename, Constraint.isNode]
       cases hin : (g.goal.map (g.renameAt next ⟨σ, [(t, s)]⟩)).contains
           (Constraint.node s (Node.ofSubst N.rule fun m => (N.σ m).subst

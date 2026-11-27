@@ -726,9 +726,11 @@ entry without seeds passes the test. -/
 
 /-- **An entry of a source table of the scope**: no seed of it is an atom
 (`SourceEntry.seedsNoAtomB`), and the context its plan starts from, its seeds in front of its goal
-(`SourceEntry.start`), is as the scope asks a seed to be, with no constraint but formulas and sort
-conditions (`Ctx.formulasAndSortsB`), no destructor, its universals decided, no public name with a
-prime and every application at its arity (`SeedScope`); and the data of its plan's reductions
+(`SourceEntry.start`), is as the scope asks a seed to be, with no constraint but formulas, sort
+conditions and normal-form conditions (`Ctx.formulasSortsAndNormalB`; `SourceEntry.scopeB` asks
+the conditions to be as the checker writes them, `Constraint.normalShapedB`), no destructor, its
+universals decided, no public name with a prime and every application at its arity (`SeedScope`);
+and the data of its plan's reductions
 apply no destructor, have no name with a prime and have every application at its arity
 (`LeafPlan.dataPasses`, each test on its own), so that the completeness statements are about its
 leaves (`checkLeafPlan_reached`).  An entry without seeds starts from its goal.  Each case of the
@@ -740,7 +742,7 @@ from the lemma seeded in front of its goal, as Tamarin refines its precomputed s
 model's sources lemmas: such an entry is in the scope where it passes the test, and its seeds are
 certified where the table's entries are (`SourcesCertified`). -/
 @[expose] def _root_.Tamalean.Core.Refutation.Checker.SourceEntry.inScopeB (e : SourceEntry Sig) : Bool :=
-  e.seedsNoAtomB && e.start.formulasAndSortsB && e.start.constructorOnlyB &&
+  e.seedsNoAtomB && e.start.formulasSortsAndNormalB && e.start.constructorOnlyB &&
     e.start.guardedUniversalsB && e.plan.dataPasses .noDestructor && e.recordsGoalStepB &&
     e.start.unprimedNamesB && e.plan.dataPasses (.concrete GTerm.unprimed) && e.start.wellFormedB &&
     e.plan.dataPasses .wellFormed
@@ -750,7 +752,7 @@ admitted seeds: its start is its goal, and it has no seed to be an atom.  So the
 entry without seeds that it admitted then. -/
 theorem _root_.Tamalean.Core.Refutation.Checker.SourceEntry.inScopeB_of_seeds_nil
     {e : SourceEntry Sig} (h : e.seeds = []) :
-    e.inScopeB = (e.goal.formulasAndSortsB && e.goal.constructorOnlyB &&
+    e.inScopeB = (e.goal.formulasSortsAndNormalB && e.goal.constructorOnlyB &&
       e.goal.guardedUniversalsB && e.plan.dataPasses .noDestructor && e.recordsGoalStepB &&
       e.goal.unprimedNamesB && e.plan.dataPasses (.concrete GTerm.unprimed) &&
       e.goal.wellFormedB && e.plan.dataPasses .wellFormed) := by
@@ -844,15 +846,19 @@ of its goal (`checkLeafPlan`, the first part of the entry's certificate,
 the checks themselves as the registry's evidence (`RegistryEvidence.ofChecks`), where every rule
 concluding a `KU` logs it; no entry has a leaf closed in Lean's context (`SourceEntry.closed`), so
 that its certificate is its plan check and the proofs of its seeds (`TableScope.checkedOn`); each
-entry is in the scope (`SourceEntry.inScopeB`); and every binder of each entry's start occurs in
-its body (`Ctx.bindersOccurB`).  So an entry's leaves are contexts the checker reaches from its
-start (`TableScope.reached`), and the invariant holds there and at its cases, which leave the
-seeds out and are what a use renames into a using context (`TableScope.invariant`).  Each case
+entry is in the scope (`SourceEntry.inScopeB`); every binder of each entry's start occurs in
+its body (`Ctx.bindersOccurB`); and each entry's start says only of applications whose arguments
+have normal-form instances under normal values that they are irreducible
+(`Constraint.normalShapedB`), as the goal at an exponentiation does.  So an entry's leaves are
+contexts the checker reaches from its start (`TableScope.reached`), and the invariant holds there
+and at its cases, which leave the seeds out and are what a use renames into a using context
+(`TableScope.invariant`).  Each case
 of an entry at an action goal adds a step at the slot of the goal
 (`TableScope.recordsGoalStepB`).  A case leaves out the goal's constraints, which the using
 context has: its formulas, and its sort conditions as they are (`Constraint.foundIn`), so a node's
 side condition that is the goal's stays recorded (`termCondition_mem_caseAt`); the goal of a fresh
-name's entry, `KU(?0)` with `isFresh ?0`, is in the scope.  That the seeds hold is asked where the
+name's entry, `KU(?0)` with `isFresh ?0`, is in the scope, and so is that of an exponentiation,
+`KU(exp(?0, ?1))` with `irreducible (exp(?0, ?1))`.  That the seeds hold is asked where the
 table's entries are certified, over the traces the criteria keep (`SourcesCertified`), which this
 part does not know.  The empty table is in it. -/
 structure TableScope (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
@@ -875,6 +881,11 @@ structure TableScope (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
   /-- Every binder of each entry's start occurs in its body (`Ctx.bindersOccurB`), as a seed's
   does. -/
   binders : ∀ e ∈ table, e.start.bindersOccurB = true
+  /-- Each entry's start says only of an application whose arguments have normal-form instances
+  under normal values that it is irreducible, over a carrier with a table of variants or a group
+  (`Constraint.normalShapedB`), as the checker writes such a condition: `KU(exp(?0, ?1))` with
+  `irreducible (exp(?0, ?1))`.  A start without normal-form conditions has it. -/
+  normalConditions : ∀ e ∈ table, e.start.all (·.normalShapedB registry.theory) = true
 
 /-- **Where the tables of variants have their laws, a realization of a context the checker
 reaches realizes the seed**, last positions aside (`Reached.holds_seed_withoutLast`), over every
@@ -895,8 +906,8 @@ theorem TableScope.seedsNoAtomB (ht : TableScope registry D table) {e : SourceEn
   simp only [SourceEntry.inScopeB, Bool.and_eq_true] at this
   exact this.1.1.1.1.1.1.1.1.1
 
-theorem TableScope.start_formulasAndSortsB (ht : TableScope registry D table)
-    {e : SourceEntry Sig} (he : e ∈ table) : e.start.formulasAndSortsB = true := by
+theorem TableScope.start_formulasSortsAndNormalB (ht : TableScope registry D table)
+    {e : SourceEntry Sig} (he : e ∈ table) : e.start.formulasSortsAndNormalB = true := by
   have := ht.entries e he
   simp only [SourceEntry.inScopeB, Bool.and_eq_true] at this
   exact this.1.1.1.1.1.1.1.1.2
@@ -932,12 +943,13 @@ theorem TableScope.start_wellFormedB (ht : TableScope registry D table) {e : Sou
   simp only [SourceEntry.inScopeB, Bool.and_eq_true] at this
   exact this.1.2
 
-/-- The goal of an entry of a table of the scope has no constraint but formulas and sort
-conditions: it is a part of the entry's start. -/
-theorem TableScope.goal_formulasAndSortsB (ht : TableScope registry D table) {e : SourceEntry Sig}
-    (he : e ∈ table) : e.goal.formulasAndSortsB = true := by
-  have h := ht.start_formulasAndSortsB he
-  simp only [Ctx.formulasAndSortsB, SourceEntry.start, List.all_append, Bool.and_eq_true] at h
+/-- The goal of an entry of a table of the scope has no constraint but formulas, sort conditions
+and normal-form conditions: it is a part of the entry's start. -/
+theorem TableScope.goal_formulasSortsAndNormalB (ht : TableScope registry D table)
+    {e : SourceEntry Sig} (he : e ∈ table) : e.goal.formulasSortsAndNormalB = true := by
+  have h := ht.start_formulasSortsAndNormalB he
+  simp only [Ctx.formulasSortsAndNormalB, SourceEntry.start, List.all_append,
+    Bool.and_eq_true] at h
   exact h.2
 
 /-- **The leaves of an entry of a table of the scope are contexts the checker reaches from the
@@ -958,8 +970,9 @@ theorem TableScope.reached (ht : TableScope registry D table)
 (`Invariant.of_checks`). -/
 theorem TableScope.startInvariant (ht : TableScope registry D table) {e : SourceEntry Sig}
     (he : e ∈ table) : Invariant registry e.start :=
-  Invariant.of_checks (formulasSortsAndLastB_of_formulasAndSortsB (ht.start_formulasAndSortsB he))
-    (ht.start_constructorOnlyB he)
+  Invariant.of_checks
+    (withoutGraphB_of_formulasSortsAndNormalB (ht.start_formulasSortsAndNormalB he))
+    (ht.normalConditions e he) (ht.start_constructorOnlyB he)
     (ht.start_wellFormedB he) (ht.start_unprimedNamesB he) (ht.start_guardedUniversalsB he)
     (ht.decided e he).1 (ht.decided e he).2 (ht.binders e he)
 
@@ -1002,7 +1015,7 @@ theorem TableScope.keepsInvariant (ht : TableScope registry D table)
     (hsv : registry.sidesOnVariablesB = true) {e : SourceEntry Sig} (he : e ∈ table) :
     e.toGraphSource.KeepsInvariant registry where
   toRecordsGoalStep :=
-    SourceEntry.recordsGoalStep (ht.goal_formulasAndSortsB he) (ht.recordsGoalStepB he)
+    SourceEntry.recordsGoalStep (ht.goal_formulasSortsAndNormalB he) (ht.recordsGoalStepB he)
   keeps u ctx cs hcs leaf hl := by
     simp only [SourceEntry.toGraphSource] at hcs
     split at hcs
@@ -1013,18 +1026,34 @@ theorem TableScope.keepsInvariant (ht : TableScope registry D table)
 /-- The empty table is in the scope. -/
 theorem TableScope.nil : TableScope registry D [] :=
   ⟨fun _ h => (nomatch h), fun _ h => (nomatch h), fun _ h => (nomatch h),
-    fun _ h => (nomatch h), fun _ h => (nomatch h)⟩
+    fun _ h => (nomatch h), fun _ h => (nomatch h), fun _ h => (nomatch h)⟩
 
 /-- **An entry is in the scope, as one test** over the carrier `T`: `SourceEntry.inScopeB`, the
-start's existentials and universals decided as the witness evaluator reads them, and every binder
-of the start occurring in its body.  What `source_table` asks the kernel of every entry it emits:
+start's existentials and universals decided as the witness evaluator reads them, every binder of
+the start occurring in its body, and the start's normal-form conditions as the checker writes them
+(`Constraint.normalShapedB`).  What `source_table` asks the kernel of every entry it emits:
 the table keeps an entry that fails, marked, and a completeness statement about the model takes
 the table of the entries that pass (`TableScope.of_scopeB`), with which the search solves the
 others' goals by the rules. -/
 @[expose] def _root_.Tamalean.Core.Refutation.Checker.SourceEntry.scopeB (T : GTheory Sig)
     (e : SourceEntry Sig) : Bool :=
   e.inScopeB && e.start.guardedExistentialsB T && e.start.decidedUniversalsB T &&
-    e.start.bindersOccurB
+    e.start.bindersOccurB && e.start.all (·.normalShapedB T)
+
+/-- **The test only widens the scope**: on an entry whose start has no constraint but formulas
+and sort conditions, the test is the one the scope asked before it admitted goals with normal-form
+conditions, of a start of formulas and sort conditions only.  So every entry that passed it before
+passes it. -/
+theorem _root_.Tamalean.Core.Refutation.Checker.SourceEntry.scopeB_of_formulasAndSortsB
+    (T : GTheory Sig) {e : SourceEntry Sig} (h : e.start.formulasAndSortsB = true) :
+    e.scopeB T = (e.seedsNoAtomB && e.start.formulasAndSortsB && e.start.constructorOnlyB &&
+      e.start.guardedUniversalsB && e.plan.dataPasses .noDestructor && e.recordsGoalStepB &&
+      e.start.unprimedNamesB && e.plan.dataPasses (.concrete GTerm.unprimed) &&
+      e.start.wellFormedB && e.plan.dataPasses .wellFormed && e.start.guardedExistentialsB T &&
+      e.start.decidedUniversalsB T && e.start.bindersOccurB) := by
+  have hn := formulasSortsAndNormalB_of_formulasAndSortsB h
+  have hs := normalShapedB_of_formulasSortsAndLastB T (formulasSortsAndLastB_of_formulasAndSortsB h)
+  simp only [SourceEntry.scopeB, SourceEntry.inScopeB, hn, h, hs, Bool.and_true]
 
 /-- **A table of checked entries that pass the test is in the scope** (`SourceEntry.scopeB`):
 each entry's leaves are the plan checker's from its start (`SourceEntry.start`, the first part of
@@ -1045,12 +1074,16 @@ theorem TableScope.of_scopeB {E : RegistryEvidence registry}
   entries e he := by
     have := List.all_eq_true.mp hs e he
     simp only [SourceEntry.scopeB, Bool.and_eq_true] at this
-    exact this.1.1.1
+    exact this.1.1.1.1
   decided e he := by
     have := List.all_eq_true.mp hs e he
     simp only [SourceEntry.scopeB, Bool.and_eq_true] at this
-    exact ⟨this.1.1.2, this.1.2⟩
+    exact ⟨this.1.1.1.2, this.1.1.2⟩
   binders e he := by
+    have := List.all_eq_true.mp hs e he
+    simp only [SourceEntry.scopeB, Bool.and_eq_true] at this
+    exact this.1.2
+  normalConditions e he := by
     have := List.all_eq_true.mp hs e he
     simp only [SourceEntry.scopeB, Bool.and_eq_true] at this
     exact this.2
@@ -1491,7 +1524,8 @@ table (`SourceEntry.recordsGoalStep`), or an action source the scope admits. -/
 theorem ModelScope.recordsGoalStep {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
     (M : ModelScope registry D) : ∀ g ∈ D.graphSources, g.premise = none → g.RecordsGoalStep :=
   fun g hg hp => match M.graphScope.sources g hg with
-  | .inl ⟨_, he, h⟩ => h ▸ SourceEntry.recordsGoalStep (M.tableScope.goal_formulasAndSortsB he)
+  | .inl ⟨_, he, h⟩ => h ▸ SourceEntry.recordsGoalStep
+      (M.tableScope.goal_formulasSortsAndNormalB he)
       (M.tableScope.recordsGoalStepB he)
   | .inr h => h.recordsGoalStep hp
 
@@ -1501,7 +1535,7 @@ theorem ModelScope.premiseCasesFresh {registry : GRuleRegistry Sig} {D : Criteri
     (M : ModelScope registry D) : ∀ g ∈ D.graphSources, g.PremiseCasesFresh := fun g hg =>
   match M.graphScope.sources g hg with
   | .inl ⟨_, he, h⟩ => fun hp => absurd (h ▸ SourceEntry.recordsGoalStep
-      (M.tableScope.goal_formulasAndSortsB he) (M.tableScope.recordsGoalStepB he) :
+      (M.tableScope.goal_formulasSortsAndNormalB he) (M.tableScope.recordsGoalStepB he) :
         g.RecordsGoalStep).action hp
   | .inr h => h.premiseCasesFresh
 
@@ -1521,7 +1555,11 @@ theorem Reached.invariant {registry : GRuleRegistry Sig} [E : RegistryEvidence r
     Invariant registry ctx :=
   have M := S.model
   hinv E M.rulesPass M.attacker M.sides hku (M.inScope hinv)
-    (Invariant.of_checks (formulasSortsAndLastB_of_formulasAndLastB S.seed.formulas)
+    (Invariant.of_checks
+      (withoutGraphB_of_formulasSortsAndLastB
+        (formulasSortsAndLastB_of_formulasAndLastB S.seed.formulas))
+      (normalShapedB_of_formulasSortsAndLastB _
+        (formulasSortsAndLastB_of_formulasAndLastB S.seed.formulas))
       S.seed.noDestructor S.seed.wellFormed S.seed.names S.seed.guarded
       S.seed.guardedExistentials S.seed.decidedUniversals S.seed.bindersOccur) h
 
@@ -1642,10 +1680,19 @@ structure CarrierGaps (registry : GRuleRegistry Sig) : Prop where
   WireGuard's carrier: `exp(exp(g, ~0), one)` normalizes to `exp(g, ~0)`; that the carrier is
   argument-wise at every constructor (`TermFacts.argwise`), false at `exp`, `mult`, `verify` and
   `true`; and that the leaf has no normal-form condition, which the invariant gives only without a
-  table of variants or a group (`Invariant.noNormalForm`), and WireGuard's carrier has both.
-  Discharged by the changes that bring normal-form conditions over a carrier with tables and a
-  group (gap-map row 12), progress and the construction at Diffie–Hellman's and the ground
-  equations' heads (rows 13 and 17), and the construction's facts over a group (row 16). -/
+  table of variants or a group (`NormalConditions.noNormalForm`), and WireGuard's carrier has both.
+  Over every carrier the invariant says that each normal-form condition of the leaf is on an
+  application whose arguments have normal-form instances under the check's values
+  (`Invariant.normalConditions`), and the solved check accepts each at those values
+  (`normalValues`); the built trace gives the leaf's open variables other names
+  (`SolvedForm.openNames`), and that the normal form of the condition's instance does not depend on
+  which is the carrier's equivariance under that renaming, which genericity
+  (`Normalization.Generic`, equality of normal forms reflected) does not give: Diffie–Hellman sorts
+  the factors of a product by an order of terms in which a public name and a fresh name compare
+  apart.  Discharged by progress and the construction at Diffie–Hellman's and the ground
+  equations' heads (rows 13 and 17), the construction's facts over a group (row 16), and, for
+  the normal-form conditions, a law of the carrier that its normal forms of applications of
+  normal forms are kept by that renaming. -/
   realized : ∀ {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig}
     {l : OpenLeaf Sig} {w : List (StepD Sig)} {rz : Realization Sig},
     AnyCriteriaScope registry D ctx₀ → LemmasHold registry lemmas →
@@ -1669,9 +1716,16 @@ structure CarrierGaps (registry : GRuleRegistry Sig) : Prop where
   /-- TODO (completeness gap): **an open leaf with a reducible instance of a normal-form condition
   has a move.**  The proof (`leafFailure_ne_reducible`) reads that the carrier has no table of
   variants and no group, so that no open leaf has a normal-form condition
-  (`Invariant.noNormalForm`); WireGuard's carrier has tables (`exp`'s and `verify`'s) and a
-  group.  Discharged by normal-form conditions over a carrier with tables and a group (gap-map
-  row 12). -/
+  (`NormalConditions.noNormalForm`); WireGuard's carrier has tables (`exp`'s and `verify`'s) and
+  a group.  Over every carrier, such a condition is reducible at its root only: it is on an
+  application `f(args)` whose arguments' instances are normal forms at the check's values, and
+  only `f` applied to them is not (`OpenReachable.reducible_atRoot`).  What is left is the move:
+  the evaluation of an argument's definition by the variants of its symbol (`evaluationMove?`),
+  the closer of irreducible applications (`irreducibleClash`), or a forbidden pattern of normal
+  deduction (`patternCloses`: a construction that cancels), which reads the root through the
+  carrier's covering law of its tables (`SymbolVariants.Cover`), not among the certificate's laws.
+  Discharged by progress at Diffie–Hellman's and the ground equations' heads (gap-map rows 13 and
+  17). -/
   reducible : MovesAt registry fun f => ∃ p, f = .equations (.reducible p)
   /-- TODO (completeness gap): **an open leaf with a fresh name that nodes of two classes take has
   a move.**  The proof (`movesAt_freshTwice_of_normal`) reads one fact of the carrier: at every
@@ -2742,9 +2796,9 @@ and sort conditions are proved (`BuiltFromSolved.holdsB`), so are its edges, and
 unfolded (`BuiltFromSolved.holdsB_edge`, `BuiltFromSolved.holdsB_chain`), and that its formulas
 are found true where they hold (`BuiltFromSolved.formulas`); the seeded lemmas hold on the built
 trace, a valid trace (`LemmasHold`, `BuiltFromSolved.validTrace`), and the leaf has no
-normal-form condition (`Invariant.noNormalForm`), the carrier having no table of variants and no
-group.  On a model and a seed of the scope, over any criteria that include the built-in ones, and
-a carrier with the construction's facts (`TermFacts`): the proof of the certificate's gap
+normal-form condition (`NormalConditions.noNormalForm`), the carrier having no table of variants
+and no group.  On a model and a seed of the scope, over any criteria that include the built-in
+ones, and a carrier with the construction's facts (`TermFacts`): the proof of the certificate's gap
 `CarrierGaps.realized` on a structural carrier. -/
 theorem BuiltFromSolved.realizesB {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig}
@@ -2773,9 +2827,9 @@ theorem BuiltFromSolved.realizesB {registry : GRuleRegistry Sig}
   | edge s k t i => exact hB.holdsB_edge hfacts hedges hc
   | chain s k t i => exact hB.holdsB_chain hfacts hinv.chainStarts hedges hc
   | irreducible p =>
-      exact absurd hc (hinv.noNormalForm hnf p).1
+      exact absurd hc (hinv.normalConditions.noNormalForm hnf p).1
   | irreducibleAC p =>
-      exact absurd hc (hinv.noNormalForm hnf p).2
+      exact absurd hc (hinv.normalConditions.noNormalForm hnf p).2
   | last s => cases hl
   | termCondition cond => exact hB.holdsB hfacts hc (.inr ⟨cond, rfl⟩) π
   | _ => exact hB.holdsB hfacts hc (.inl rfl) π
@@ -3085,7 +3139,7 @@ theorem firstFailure_ne_reducible {registry : GRuleRegistry Sig} {D : CriteriaDa
 
 /-- **No open leaf of the search has a reducible instance of a normal-form condition**, over a
 carrier without a table of variants and without a group: the leaf has no normal-form condition
-(`Invariant.noNormalForm`), and the check reports the failure only at one. -/
+(`NormalConditions.noNormalForm`), and the check reports the failure only at one. -/
 theorem leafFailure_ne_reducible {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig} {l : OpenLeaf Sig}
     (hvg : registry.theory.variants = [] ∧ registry.theory.groups = [])
@@ -3098,7 +3152,44 @@ theorem leafFailure_ne_reducible {registry : GRuleRegistry Sig}
   | ok cert =>
       rw [hc] at hf
       simp only [Except.map, Except.ok.injEq] at hf
-      exact firstFailure_ne_reducible (ho.invariant.noNormalForm hvg) hf
+      exact firstFailure_ne_reducible (ho.invariant.normalConditions.noNormalForm hvg) hf
+
+/-- **A normal-form condition an open leaf fails is reducible at its root only**, over every
+carrier: the check reports it at a condition `irreducible p` of the leaf, or one up to the
+arrangement of AC factors (`reducible_of_firstFailure`); the leaf's conditions are as the checker
+writes them (`Invariant.normalConditions`), so `p` is an application `f(args)` whose arguments
+have normal-form instances under normal values; the check's values are normal forms
+(`normalValues`), so the instances of the arguments are normal forms (`evalNormal_sound`), and
+only the application of `f` to them is not.  What a move at such a leaf answers: the evaluation
+of a term by the variants of its symbol (`evaluationMove?`), or the closer of irreducible
+applications (`irreducibleClash`); the certificate's gap `CarrierGaps.reducible` states that one
+of them, or another move, is there. -/
+theorem OpenReachable.reducible_atRoot {registry : GRuleRegistry Sig}
+    {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig} {l : OpenLeaf Sig}
+    (ho : OpenReachable registry D ctx₀ l) {p : Sig.GTermPattern}
+    (hf : leafFailure registry D lemmas l = .ok (some (.equations (.reducible p)))) :
+    Constraint.irreducibleAC p ∈ l.ctx ∨ ∃ f args, p = .func f args ∧
+      Constraint.irreducible p ∈ l.ctx ∧
+      (∀ a ∈ args, registry.theory.normTerm (a.eval (normalValues registry l.ctx p)) =
+        a.eval (normalValues registry l.ctx p)) ∧
+      registry.theory.normTerm
+          (.func f (args.map (·.eval (normalValues registry l.ctx p)))) ≠
+        .func f (args.map (·.eval (normalValues registry l.ctx p))) := by
+  unfold leafFailure at hf
+  cases hc : certificate registry l with
+  | error e => rw [hc] at hf; cases hf
+  | ok cert =>
+      rw [hc] at hf
+      simp only [Except.map, Except.ok.injEq] at hf
+      rcases reducible_of_firstFailure hf with ⟨hp, hred⟩ | hac
+      · refine .inr ?_
+        obtain ⟨f, args, rfl, hargs⟩ := ho.invariant.normalConditions.applied (.inl hp)
+        have hnv : ∀ m, registry.theory.normTerm (normalValues registry l.ctx (.func f args) m) =
+            normalValues registry l.ctx (.func f args) m := fun m =>
+          registry.theory.normTerm_idempotent _
+        exact ⟨f, args, rfl, hp, fun a ha => evalNormal_sound _ hnv a (hargs a ha),
+          by simpa only [GTermPattern.eval_func] using hred⟩
+      · exact .inl hac
 
 /-! ## Which condition reports a failure -/
 
@@ -6349,6 +6440,7 @@ theorem TableScope.withSearch {table : List (SourceEntry Sig)} (ht : TableScope 
   entries := ht.entries
   decided := ht.decided
   binders := ht.binders
+  normalConditions := ht.normalConditions
 
 /-- The model's part of the scope reads neither the search's heuristic nor its induction
 hypotheses. -/

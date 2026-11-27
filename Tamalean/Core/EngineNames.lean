@@ -72,7 +72,7 @@ import Tamalean.Core.Search.Invariant.EvalGuardSim
 import Tamalean.Core.Search.Invariant.RenameSim
 import Tamalean.Core.Search.ReachedSound
 import Tamalean.Core.Search.Invariant.Decompositions
-import Tamalean.Core.Search.Invariant.NoNormalForm
+import Tamalean.Core.Search.Invariant.NormalConditions
 import Tamalean.Core.Search.Invariant.NodesOfRegistry
 import Tamalean.Core.FullAttacker.Bridge
 import Tamalean.Core.FullAttacker.Simulation
@@ -124,7 +124,7 @@ meta import Tamalean.Core.Search.Invariant.EvalGuardSim
 meta import Tamalean.Core.Search.Invariant.RenameSim
 meta import Tamalean.Core.Search.ReachedSound
 meta import Tamalean.Core.Search.Invariant.Decompositions
-meta import Tamalean.Core.Search.Invariant.NoNormalForm
+meta import Tamalean.Core.Search.Invariant.NormalConditions
 meta import Tamalean.Core.Search.Invariant.NodesOfRegistry
 meta import Tamalean.Core.FullAttacker.Bridge
 meta import Tamalean.Core.FullAttacker.Simulation

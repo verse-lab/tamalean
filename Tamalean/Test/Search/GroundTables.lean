@@ -160,9 +160,10 @@ model's table has no case of `KU(sign(…))` or `KU(pk(…))` by `ku_verify`, an
 pair out of `Check`'s output; before, the entries of `sign`, `pk` and a fresh name had five, six
 and three cases.  The goal at `verify` says that the application is irreducible, as Tamarin's goal
 is a term in normal form (`Search.patternGoal`): its entry has two cases, `Check`'s output and the
-construction, where it had nine.  The condition puts the entry out of the completeness statements'
-scope (`SourceEntry.inScopeB`); the model is outside the scope by its carrier (a table of
-variants, `GTheory.scopeCarrierB`), so its own table keeps the entry, marked.  With it as the
+construction, where it had nine.  The condition is one as the checker writes it, on an
+application of metavariables over a carrier with a table of variants, so the entry is in the
+completeness statements' scope (`SourceEntry.scopeB`); the model is outside the scope by its carrier
+(a table of variants, `GTheory.scopeCarrierB`).  With it as the
 model's sources, `certify` splits a `KU` of `verify` on its variants first, and the entry applies
 in the case that keeps the application, which the split marks irreducible (`Search.kuSplit?`).
 A table of the goals asked for has the same entries. -/
@@ -192,8 +193,8 @@ def pkBare : protocolSig.GTermPattern := .func .pk [.metaVar ⟨0⟩]
 
 abbrev criteria : RedundancyCriteria registry := HasRedundancyCriteria.criteria
 
--- The model's table: the entry of `verify`, outside the completeness statements' scope, and kept,
--- since the model is outside the scope by its carrier; no other entry has a case by `ku_verify`.
+-- The model's table: the entry of `verify`, whose goal says that the application is irreducible;
+-- no other entry has a case by `ku_verify`.
 /--
 info: KU(sign(?0, ?1)): 1 case
   KU(sign(?0, ?1)) by ku_sign | open KU: — | KU that is no goal: ?1, ?0
@@ -210,9 +211,9 @@ KU(~?0): 1 case
 #eval printTable registry registry_sourceTable
 
 #guard registry.theory.scopeCarrierB == false
-#guard registry_sourceTable.map SourceEntry.inScopeB == [true, false, true, true]
+#guard registry_sourceTable.map (·.scopeB registry.theory) == [true, true, true, true]
 
-#guard (registry_sourceTable.filter (·.inScopeB)).all fun e =>
+#guard (registry_sourceTable.filter (·.goal.formulasAndSortsB)).all fun e =>
   e.cases.all fun c => (caseView registry c).rule != "ku_verify"
 
 /-- The goal at `verify` of the model's table says that the application is irreducible. -/
@@ -228,7 +229,7 @@ example : verifySources.entry0.goal =
     [Constraint.observed (.KU verifyBare) entrySlot, .irreducible verifyBare] := by
   decide +kernel
 
-#guard verifySources.map SourceEntry.inScopeB == [false, true, true, true]
+#guard verifySources.map (·.scopeB registry.theory) == [true, true, true, true]
 
 #guard verifySources.length == registry_sourceTable.length &&
   verifySources.all fun e => registry_sourceTable.any (·.leaves == e.leaves)

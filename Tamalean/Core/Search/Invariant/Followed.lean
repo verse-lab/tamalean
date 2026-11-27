@@ -71,9 +71,9 @@ def Followed (ctx : Ctx Sig) : Prop :=
   ∀ s n, Constraint.node s n ∈ ctx → FollowedIn ctx s n
 
 /-- A context without constraints but formulas and sort conditions has no node. -/
-theorem followed_of_formulasSortsAndLastB {ctx : Ctx Sig} (h : ctx.formulasSortsAndLastB = true) :
+theorem followed_of_withoutGraphB {ctx : Ctx Sig} (h : ctx.withoutGraphB = true) :
     Followed ctx := fun _ _ hn => by
-  simpa [Constraint.isFormulaSortOrLast, Constraint.isFormulaOrSort, Constraint.isLast] using
+  simpa [Constraint.withoutGraph] using
     List.all_eq_true.mp h _ hn
 
 /-- **The invariant**: a node is good where it is followed.  It constrains nodes. -/

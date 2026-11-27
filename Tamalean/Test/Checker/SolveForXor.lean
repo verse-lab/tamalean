@@ -125,8 +125,8 @@ private meta def printTable {Sig : GProtocolSignature} (registry : GRuleRegistry
 
 -- The source table: a signature is sent by `Sign`, over a sum, or built by the attacker; the
 -- entry of `verify` has the case of its construction alone, and its goal says that the
--- application is irreducible, so it is outside the completeness statements' scope, as the model
--- is by its carrier.
+-- application is irreducible, a condition as the checker writes it, so it is in the completeness
+-- statements' scope; the model is outside it by its carrier.
 /--
 info: KU(sign(?0, ?1)): 2 cases
   KU(sign(xor(~?1, ~?4), ~?1)) by coerce | Sign sends Out(sign(xor(~?4, ~?1), ~?1)) | open KU: —
@@ -142,7 +142,7 @@ KU(~?0): 1 case
 #eval printTable Signed.registry Signed.registry_sourceTable
 
 #guard Signed.registry_sourceTable.map (·.scopeB Signed.registry.theory) ==
-  [true, false, true, true]
+  [true, true, true, true]
 
 /-- The frontend registers it as the model's sources for its criteria, with the table of its
 premise goals. -/

@@ -361,7 +361,7 @@ What this is, and is not:
   deduction `mult`, and `⊕` under xor. The checker accepts the reduction over a
   carrier with a table of variants or a recorded group (Diffie-Hellman's, xor's);
   its soundness does not read that gate, which keeps the carriers with neither
-  without normal-form conditions (`Invariant.noNormalForm`). A normal sum is a sum of
+  without normal-form conditions (`Invariant.normalConditions`, `NormalConditions.noNormalForm`). A normal sum is a sum of
   two terms that share no summand, neither `zero`, so its summands are theirs
   (`Xor.DeductionCarrier.xflat_xor_perm`) and its normal form is its canonical
   arrangement (`Xor.DeductionCarrier.normal_xor_acCanon`). A normal product is a `mult` node whose factors are those of
@@ -737,8 +737,9 @@ there yet:
   such an entry takes the table of its entries in the scope
   (`ModelScope.graphSources`, `TableScope.of_scopeB`), with the carrier's
   certificate modulo its gaps (`CarrierGaps`) where the carrier is outside the
-  scope too, as WireGuard's (`Examples/WireGuard/Completeness.lean`: 12 of its
-  14 entries), until the scope admits the entry. Every tactic reads the tables, and the search
+  scope too, until the scope admits the entry. WireGuard's carrier is outside
+  the scope, and all 14 entries of its table are in it, `exp`'s and `verify`'s
+  among them (`Examples/WireGuard/Completeness.lean`). Every tactic reads the tables, and the search
   solves a `KU` goal an entry applies to by `solveAction` (`originMove?`);
 - the unfolding solves a premise with one producer through at most 4 edges
   (`tamalean.sourceTableDepth`) from the sending step, or in a refined table
@@ -830,10 +831,13 @@ there yet:
   (`GTheory.subtermNormal`, `SourceEntry.normalMetas`). An entry declines
   where a substitution dropped the condition (the substitute of a definition
   must have normal-form instances by its shape to keep it), and the search
-  then solves the `KU` by the rules. A goal with the condition is not one of
-  formulas and sort conditions only, so its entry is outside the completeness
-  statements' scope (`SourceEntry.inScopeB`); a table keeps the entry,
-  marked, as it keeps every entry. A signing model's own table has the
+  then solves the `KU` by the rules. A goal with the condition is in the
+  completeness statements' scope where its condition is one as the checker
+  writes it, on an application whose arguments have normal-form instances under
+  normal values, over a carrier with a table of variants or a group
+  (`SourceEntry.scopeB`, `TableScope.normalConditions`): the cases of such an
+  entry keep the invariant, its conditions included (`normalConditions_keeps`).
+  A signing model's own table has the
   entry for `verify`, which applies after the variant split
   (`Tamalean/Test/Search/GroundTables.lean`);
 - **no entries for the symbols of a recorded group** (`mult`, `inv`, xor's `⊕`)
@@ -3031,10 +3035,10 @@ are instances (`Tamalean/Test/Tactics/TraceInduction.lean`), and so are WireGuar
 `sources`, `loop_induction_resp` and `loop_induction_init`, by `certify_never_stuck_cases`
 (the two loop lemmas also by `certify_proves_lemma_cases`; `sources` has `KU` actions, so it
 is stated over the traces the criteria keep), and the negation of its `first_message_exec` by
-`certify_proves_lemma`, modulo the gaps of WireGuard's carrier and with the entries of its
-raw table in the scope (`Tamalean/Examples/WireGuard/Completeness.lean`; the tables
-`certify` runs these proofs with are outside: a seeded entry of the refined table, the
-premise sources, and the raw table's entries outside the scope). The only gaps are the fields of
+`certify_proves_lemma`, modulo the gaps of WireGuard's carrier, with the tables `certify`
+runs these proofs with: every entry of its raw table and of its table refined by `sources`
+is in the scope, and its table of premise goals is admitted as premise sources
+(`Tamalean/Examples/WireGuard/Completeness.lean`). The only gaps are the fields of
 the carrier's certificate (`CarrierGaps`, below), each marked `TODO (completeness gap)` with
 the change that discharges it and WireGuard's counterexample to the fact its proof reads
 today; a structural carrier has them all from the proofs
@@ -3109,7 +3113,7 @@ invariant holds at it too, as a case of the table needs. The statement about a
 `.spthy` lemma asks, beside the table, that the seeds of its entries hold on the
 traces the criteria keep (`SourcesCertified`, `SeedsCertified`), which the
 theorems a refined table cites give.
-An entry's goal may sort its name fresh (`Ctx.formulasAndSortsB`): the using
+An entry's goal may sort its name fresh (`Ctx.formulasSortsAndNormalB`): the using
 context has that sort condition as it is, from the `fr` node of the step that
 takes `Fr` of the name, so a case may leave it out (`termCondition_mem_caseAt`),
 and `source_table` keeps every entry and marks the ones the kernel decides are
@@ -3340,7 +3344,7 @@ invariant (`PremiseTableScope.premiseKeepsInvariant`).
 | `actionsUnified` | every node's action is observed at its slot, as an action to which every solution of the equations modulo the theory gives its normal form | nodes | with the edges, one invariant: a step, a recorded step, a `coerce`, an edge, a case of a graph source; the substitution | |
 | `edgesUnified` | every edge joins two facts to which every solution of the equations modulo the theory gives one normal form | edges | with the actions | |
 | `kuPremisesLogged` | for every `KU` premise of a node, an action observed at a slot ordered before the node (by an ordering, an edge or a chain) to which every solution of the equations modulo the theory gives the normal form of the premise's `KU`, from which the trace read off a leaf supplies the premise | nodes | a step and a recorded step (their node's `KU` premises, and those of the `isend` exploiting an `In` premise), a `coerce` (it has none), a case of a graph source; the substitution | the evidence that every rule concluding a `KU` logs it, the search's on a model of the scope (`ModelScope.kuLogged`) and a source table's (`TableScope.checked`) |
-| `noNormalForm` | over a carrier without a table of variants and without a group, no normal-form condition | normal forms | a normal-form condition, which the checker builds only from a table or with a group; a case of a graph source; the substitution; a replacement, which adds none without a table | no table of variants and no group (`CarrierCertificate.of_structural`; a gap otherwise, `CarrierGaps.realized`, `reducible`, `unopened`), since the variants of an equation, a replacement by a variant's case and the normal-form condition of a construction add one |
+| `normalConditions` | every normal-form condition is on an application whose arguments have normal-form instances under normal values, over a carrier with a table of variants or a group (`Constraint.normalShapedB`); so none over a carrier with neither (`NormalConditions.noNormalForm`) | normal forms | a variant's case (the table's normal-form patterns are such applications, `TableLaws.normalApplied`, and a split instantiates them with such patterns); a construction node, marked only with a table or a group; a case of a graph source, renamed as the check at the use admits (`Constraint.renameSafe`); the substitution, which rewrites a condition only by such a pattern; a replacement, whose conditions are a variant's | the tables' law `TableLaws.normalApplied`, which the frontend decides with the shape check (`GTheory.variantsShapedB`); the conditions of a source table's goals (`TableScope.normalConditions`) |
 | `chainStarts` | every chain starts at a node of `irecv` or of a deconstruction rule | chains | a chain, a case of a graph source | |
 | `chainsAtKD` | every chain runs between positions of its nodes that carry `KD` | chains | a chain, a case of a graph source | |
 | `followed` | every node whose rule logs no action, and reads or concludes a `KD`, has an edge or a chain from its slot: the checker adds such a step for a premise, with the edge into it, or as the start of a chain. Its readers look only at a `KD` a step reads or concludes, and a protocol rule does neither, so a source may add the step of a protocol rule that logs nothing with nothing after it, as the exposure analysis does with the step that took the name (`Alice_send` in `dh.spthy`) | nodes | a step and a recorded step (which say what their case adds with them), a `coerce` (it logs an action), a case of a graph source | |
@@ -3438,10 +3442,10 @@ definitions resolve them (`logged_resolved_of_eager`).
 
 | Gap (`CarrierGaps`) | Conclusion | Fact its proof reads today, and WireGuard's counterexample | Gap-map row |
 |---|---|---|---|
-| `realized` | the trace read off a solved leaf realizes it, normal-form conditions included (that it is valid, generates each fresh name once and meets the criteria's checks is proved for every carrier, `BuiltFromSolved.traced`) | `TermFacts.constructorsNormal` (`exp(exp(g, ~0), one)` normalizes to `exp(g, ~0)`), `TermFacts.argwise` (false at `exp`, `mult`, `verify`, `true`), no table or group (`Invariant.noNormalForm`) | 12, 13, 16, 17 |
+| `realized` | the trace read off a solved leaf realizes it, normal-form conditions included (that it is valid, generates each fresh name once and meets the criteria's checks is proved for every carrier, `BuiltFromSolved.traced`) | `TermFacts.constructorsNormal` (`exp(exp(g, ~0), one)` normalizes to `exp(g, ~0)`), `TermFacts.argwise` (false at `exp`, `mult`, `verify`, `true`), no table or group (`NormalConditions.noNormalForm`); a normal-form condition the check accepts at its values is one of applications of normal forms (`Invariant.normalConditions`), and the construction renames those values, which does not keep normal forms (`mult(~0, ~1)` to `mult('A'', ~5)`) | 12, 13, 16, 17 |
 | `equation` | an open leaf with an equation it does not satisfy has a move | `TermFacts.argwise` | 13, 14, 17 |
 | `sort` | … with a sort condition it does not meet | `TermFacts.constructorsNormal`, `TermFacts.argwise` | 13, 16, 17 |
-| `reducible` | … with a reducible normal-form condition | no table or group | 12 |
+| `reducible` | … with a reducible normal-form condition, which is reducible at its root only (`OpenReachable.reducible_atRoot`) | no table or group | 12, 13, 17 |
 | `freshTwice` | … with a fresh name nodes of two classes take | only that the fresh names the nodes take are in normal form (`FreshTakenNormal`, `movesAt_freshTwice_of_normal`); not proved over Diffie–Hellman, where it needs every reached context in normal form and `Fr` of a variable (Tamarin's wellformedness check, which the scope does not ask: `Fr(exp(~x, one))` takes `~x`) | reached contexts in normal form |
 | `unopened` | … with a formula it has not opened | `TermFacts.constructorsNormal`, a structural carrier (`Ctx.normal_of_structural`) | 12, 16 |
 | `kdOfVariable` | … with a `KD` of a message variable | `TermFacts.equatedValues` (`exp(exp(g, ?0), ?1)` and `exp(exp(g, ?1), ?0)` equated, two values under `?i ↦ ~i`), `constructorsNormal`, `argwise` | 15, 16 |
@@ -3591,7 +3595,7 @@ An open leaf that fails the solved check, by the group of its failure (no group
 has a gap left): a move answers it, a closer of the search
 closes it, or no open leaf fails so ("never"). A reducible instance of a normal-form condition
 is proved never to occur in the scope (`leafFailure_ne_reducible`: no
-normal-form condition without a table of variants and a group, `Invariant.noNormalForm`), and
+normal-form condition without a table of variants and a group, `NormalConditions.noNormalForm`), and
 so is a universal guarded by the built-in `Fresh` (`leafFailure_ne_unrecordedGuard`:
 every universal of a reached context is one the check decides,
 `Invariant.guardedUniversals`), and a `⊥` has a move, its instance with no

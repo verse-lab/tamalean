@@ -797,8 +797,8 @@ names, over a carrier with a table of variants or a recorded group (Diffie–Hel
 the node of `ku_g` the context records at `s` concludes an irreducible application of `g`, or one
 up to the arrangement of AC factors (`constructionNormalAt?`): one case, which adds that
 condition.  A carrier with neither has no normal-form condition in any context
-(`Invariant.noNormalForm`), and this keeps it so.  The gate is the scope's, not soundness's: the
-case holds on the traces the evidence's certificate covers, whatever the carrier
+(`NormalConditions.noNormalForm`), and this keeps it so.  The gate is the scope's, not
+soundness's: the case holds on the traces the evidence's certificate covers, whatever the carrier
 (`constructionNormal_extends`). -/
 def checkConstructionNormalReduction (registry : GRuleRegistry Sig)
     (syms symsAC : List Sig.FunSym) (next : Supply) (ctx : Ctx Sig) (s : TimeMetaId) :

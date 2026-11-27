@@ -1829,11 +1829,10 @@ theorem _root_.Tamalean.Core.Refutation.Checker.Passes.unprimedNamesB {X : Ctx S
   rw [Constraint.passes_scope, Bool.and_eq_true, Bool.and_eq_true] at hcs
   exact constraintArgs_passes_concrete hcs.2.2 p hp
 
-/-- **A context of formulas, sort conditions and last positions that passes the scope's checks
-passes its tests**, as the scope asks of a seed and of a source table's goal
-(`Ctx.formulasSortsAndLastB`,
+/-- **A context without nodes, edges and chains that passes the scope's checks passes its
+tests**, as the scope asks of a seed and of a source table's goal (`Ctx.withoutGraphB`,
 `Ctx.constructorOnlyB`, `Ctx.wellFormedB`, `Ctx.unprimedNamesB`). -/
-theorem passes_scope_of_checks {X : Ctx Sig} (hf : X.formulasSortsAndLastB = true)
+theorem passes_scope_of_checks {X : Ctx Sig} (hf : X.withoutGraphB = true)
     (hc : X.constructorOnlyB = true) (hw : X.wellFormedB = true)
     (hn : X.unprimedNamesB = true) : Passes ShapeTest.scope X := by
   intro c hcX
@@ -1851,7 +1850,9 @@ theorem passes_scope_of_checks {X : Ctx Sig} (hf : X.formulasSortsAndLastB = tru
       cases d <;> simpa [Constraint.passes, GTermCondition.passes, SolvedForm.constraintArgs]
         using hp
   | last _ => rfl
-  | _ => simp [Constraint.isFormulaSortOrLast, Constraint.isFormulaOrSort, Constraint.isLast] at hcf
+  | irreducible p | irreducibleAC p =>
+      simpa [Constraint.passes, SolvedForm.constraintArgs] using hp
+  | _ => simp [Constraint.withoutGraph] at hcf
 
 /-- **Every rule of a registry of the scope passes its tests**: its facts, actions and side
 conditions apply no destructor (`GRuleRegistry.constructorOnlyB`,

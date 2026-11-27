@@ -412,9 +412,9 @@ theorem SubstituteFits.solves {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {x 
 
 /-! ## The cases of a graph source -/
 
-theorem rename_isFormulaOrSort (σ : TermMetaId → Sig.GTermPattern)
+theorem rename_isFormulaSortOrNormal (σ : TermMetaId → Sig.GTermPattern)
     (ρ : TimeMetaId → TimeMetaId) (c : Constraint Sig) :
-    (c.rename σ ρ).isFormulaOrSort = c.isFormulaOrSort := by
+    (c.rename σ ρ).isFormulaSortOrNormal = c.isFormulaSortOrNormal := by
   cases c <;> rfl
 
 theorem rename_eq_edge {σ : TermMetaId → Sig.GTermPattern} {ρ : TimeMetaId → TimeMetaId}
@@ -498,20 +498,21 @@ section CaseAt
 variable (registry : GRuleRegistry Sig) [RegistryEvidence registry] {g : GraphSource Sig}
   {next : Supply} {ctx : Ctx Sig} {u : EntryUse Sig} {leaf : Ctx Sig}
 
-/-- **A constraint of a leaf with its goal behind it that is no formula and no sort condition is
-the leaf's**: the goal has formulas and sort conditions only. -/
-theorem mem_leaf_of_mem_append_goal (hgoal : g.goal.formulasAndSortsB = true)
-    {c : Constraint Sig} (hc : c ∈ leaf ++ g.goal) (hf : c.isFormulaOrSort = false) :
+/-- **A constraint of a leaf with its goal behind it that is no formula, no sort condition and no
+normal-form condition is the leaf's**: the goal has only such constraints. -/
+theorem mem_leaf_of_mem_append_goal (hgoal : g.goal.formulasSortsAndNormalB = true)
+    {c : Constraint Sig} (hc : c ∈ leaf ++ g.goal) (hf : c.isFormulaSortOrNormal = false) :
     c ∈ leaf := by
   rcases List.mem_append.mp hc with hc | hc
   · exact hc
   · rw [List.all_eq_true.mp hgoal c hc] at hf
     cases hf
 
-/-- **A case keeps what is no formula and no sort condition of its leaf**, renamed: the goal it
-leaves out has formulas and sort conditions only, and so has the goal behind the leaf. -/
-theorem caseAt_keep (hgoal : g.goal.formulasAndSortsB = true) {c : Constraint Sig}
-    (hc : c ∈ leaf ++ g.goal) (hf : c.isFormulaOrSort = false) :
+/-- **A case keeps what is no formula, no sort condition and no normal-form condition of its
+leaf**, renamed: the goal it leaves out has only such constraints, and so has the goal behind the
+leaf. -/
+theorem caseAt_keep (hgoal : g.goal.formulasSortsAndNormalB = true) {c : Constraint Sig}
+    (hc : c ∈ leaf ++ g.goal) (hf : c.isFormulaSortOrNormal = false) :
     g.renameAt next u c ∈ (leaf.map (g.renameAt next u)).filter
       fun c => !(g.goal.map (g.renameAt next u)).contains c := by
   refine List.mem_filter.mpr
@@ -521,11 +522,12 @@ theorem caseAt_keep (hgoal : g.goal.formulasAndSortsB = true) {c : Constraint Si
   · exfalso
     obtain ⟨d, hd, hdc⟩ := List.mem_map.mp (List.contains_iff_mem.mp hin)
     have h1 := List.all_eq_true.mp hgoal d hd
-    have h2 : (g.renameAt next u d).isFormulaOrSort = (g.renameAt next u c).isFormulaOrSort := by
+    have h2 : (g.renameAt next u d).isFormulaSortOrNormal =
+        (g.renameAt next u c).isFormulaSortOrNormal := by
       rw [hdc]
     have hren : ∀ c, g.renameAt next u c = c.rename (useSubst u.termOf (ctxTermCeil g.goal)
         next.term) (useSlots u.slotOf (ctxSlotCeil g.goal) next.slot) := fun _ => rfl
-    rw [hren, hren, rename_isFormulaOrSort, rename_isFormulaOrSort, h1, hf] at h2
+    rw [hren, hren, rename_isFormulaSortOrNormal, rename_isFormulaSortOrNormal, h1, hf] at h2
     cases h2
 
 /-- **A positive atom of a leaf or of its goal, renamed, is the case's or the using context's**,
@@ -569,13 +571,14 @@ theorem caseAt_unifies (hgoalAt : g.goalAt registry ctx u = true) {θ : Sig.Term
 end CaseAt
 
 /-- **A case of a graph source keeps both conjuncts**, where its leaf does with the goal behind
-it and the goal has no constraint but formulas and sort conditions: the case renames the leaf's
+it and the goal has no constraint but formulas, sort conditions and normal-form conditions: the
+case renames the leaf's
 nodes, edges, equations and observations alike, keeps every node and edge, and leaves out only
 constraints of the goal, renamed, which the using context has (`GraphSource.goalAt`).  A solution
 of the case gives, through the renaming, a solution of the leaf with its goal. -/
 theorem unifiedIn_caseAt (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     {g : GraphSource Sig} {next : Supply} {ctx : Ctx Sig} {u : EntryUse Sig} {leaf : Ctx Sig}
-    (hgoal : g.goal.formulasAndSortsB = true) (hgoalAt : g.goalAt registry ctx u = true)
+    (hgoal : g.goal.formulasSortsAndNormalB = true) (hgoalAt : g.goalAt registry ctx u = true)
     (hleaf : UnifiedIn T (leaf ++ g.goal) (leaf ++ g.goal)) :
     UnifiedIn T (((leaf.map (g.renameAt next u)).filter
         fun c => !(g.goal.map (g.renameAt next u)).contains c) ++ ctx)
@@ -604,15 +607,15 @@ theorem unifiedIn_caseAt (registry : GRuleRegistry Sig) [RegistryEvidence regist
     rw [GActionPattern.evalT_subst, GActionPattern.evalT_subst]
     exact hu _ (caseAt_unifies registry hgoalAt hθ)
 
-/-- A context without constraints but formulas and sort conditions has no node and no edge: it
+/-- A context without nodes, edges and chains has no node and no edge: it
 keeps both conjuncts. -/
-theorem unifiedIn_of_formulasSortsAndLastB {ctx : Ctx Sig}
-    (h : ctx.formulasSortsAndLastB = true) : UnifiedIn T ctx ctx :=
+theorem unifiedIn_of_withoutGraphB {ctx : Ctx Sig}
+    (h : ctx.withoutGraphB = true) : UnifiedIn T ctx ctx :=
   ⟨fun _ _ _ _ he => by
-    simpa [Constraint.isFormulaSortOrLast, Constraint.isFormulaOrSort, Constraint.isLast] using
+    simpa [Constraint.withoutGraph] using
       List.all_eq_true.mp h _ he,
     fun _ _ hn => by
-      simpa [Constraint.isFormulaSortOrLast, Constraint.isFormulaOrSort, Constraint.isLast] using
+      simpa [Constraint.withoutGraph] using
         List.all_eq_true.mp h _ hn⟩
 
 /-! ## The invariant on the framework -/

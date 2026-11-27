@@ -10,7 +10,7 @@ import Tamalean.Core.Search.FormulaMoves
 public import Tamalean.Core.Search.Invariant.Unified
 public import Tamalean.Core.Search.Invariant.GuardedUniversals
 public import Tamalean.Core.Search.Invariant.SidesRecorded
-public import Tamalean.Core.Search.Invariant.NoNormalForm
+public import Tamalean.Core.Search.Invariant.NormalConditions
 public import Tamalean.Core.Search.Invariant.NodesOfRegistry
 import Tamalean.Core.Normalized.ConstraintEvalSound
 import Tamalean.Core.Proof.Constraints.TimeGuardSound
@@ -38,9 +38,9 @@ rewrite obligation read them; the substitution keeps every conjunct for every ca
 stated modulo the carrier's theory, and the bound variables of formulas, which a substitution
 captures nowhere.  So do the replacements
 (`Invariant.replaces`): they keep every node, edge, chain and observation, and every solution of
-their equations solves those of the context; the side conditions recorded as written and the
-absence of normal-form conditions are fields over the carriers without the tables that drop or
-add them.  That no formula says that no step lies
+their equations solves those of the context; the side conditions recorded as written are a field
+over the carriers without the tables that drop them, and the normal-form conditions a replacement
+adds are a variant's, written as the checker writes them.  That no formula says that no step lies
 between two slots (`noAdjacency`) has no obligations of its own: the run proves the formulas
 decided without such statements, which is the two fields `decidedFormulas` and `noAdjacency`
 (`decidedIn_false_of_adjEdges`, `adjEdges_eq_nil_of_decided`).
@@ -176,12 +176,16 @@ structure Invariant (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Prop where
   `GRuleRegistry.kuLoggedB`: `ModelScope.kuLogged`), and so on a source table's evidence
   (`TableScope.checked`). -/
   kuPremisesLogged : KUPremisesLogged registry.theory ctx
-  /-- **No normal-form condition**, over a carrier without a table of variants and without a
-  group.  Normal forms; a case of a graph source (`noNormalForm_keeps`); a replacement adds none
-  without a table (`noNormalForm_replaces`); the normal-form conditions of a variant's case and of
-  a construction node come only with a table or a group (`noNormalForm_keeps`). -/
-  noNormalForm : registry.theory.variants = [] ∧ registry.theory.groups = [] →
-    NoNormalFormCondition ctx
+  /-- **Normal-form conditions as the checker writes them**: every normal-form condition is on
+  an application whose arguments have normal-form instances under normal values, over a carrier
+  with a table of variants or a group (`Constraint.normalShapedB`), so over a carrier with neither
+  there is none (`NormalConditions.noNormalForm`).  Normal forms; a variant's case, a construction
+  node and a case of a graph source, renamed as the check at the use admits
+  (`normalConditions_keeps`); the substitution, which rewrites a condition only by a term with
+  normal-form instances (`normalConditions_rewrites`); a replacement, whose conditions are a
+  variant's (`normalConditions_replaces`).  Rests on the tables' law
+  (`TableLaws.normalApplied`). -/
+  normalConditions : NormalConditions registry.theory ctx
   /-- **Chains start at deconstructions**: every chain starts at the slot of a node of `irecv` or
   of a deconstruction rule.  Chains; a chain and a case of a graph source
   (`chainStarts_keeps`). -/
@@ -235,7 +239,7 @@ def conjunction (registry : GRuleRegistry Sig) : LocalInv Sig :=
   (shapeInv ShapeTest.scope).and <| (nodesOfRegistryInv registry).and <| takersCoverInv.and <|
     (sidesRecordedInv registry.theory).and <|
     (unifiedInv registry.theory).and <| (kuLoggedInv registry.theory).and <|
-    (noNormalFormInv.onlyIf (registry.theory.variants = [] ∧ registry.theory.groups = [])).and <|
+    (normalConditionsInv registry.theory).and <|
     chainStartsInv.and <| chainsAtKDInv.and <| guardedInv.and <|
     (decidedInv registry.theory false).and <| bindersInv.and followedInv
 
@@ -244,12 +248,12 @@ theorem holds_conjunction {registry : GRuleRegistry Sig} {ctx : Ctx Sig} :
       NodesOfRegistry registry ctx ∧ TakersCover ctx ∧
       SelfSided registry.theory ctx ∧
       UnifiedIn registry.theory ctx ctx ∧ KUPremisesLogged registry.theory ctx ∧
-      (registry.theory.variants = [] ∧ registry.theory.groups = [] → NoNormalFormCondition ctx) ∧
+      NormalConditions registry.theory ctx ∧
       ChainStarts ctx ∧ ChainsAtKD ctx ∧
       GuardedIn ctx ∧ DecidedIn registry.theory false ctx ∧ BindersIn ctx ∧ Followed ctx := by
-  simp only [conjunction, LocalInv.holds_and, LocalInv.holds_onlyIf, holds_nodesOfRegistryInv,
+  simp only [conjunction, LocalInv.holds_and, holds_nodesOfRegistryInv,
     holds_takersCoverInv,
-    holds_sidesRecordedInv, holds_unifiedInv, holds_kuLoggedInv, holds_noNormalFormInv,
+    holds_sidesRecordedInv, holds_unifiedInv, holds_kuLoggedInv, holds_normalConditionsInv,
     holds_chainStartsInv, holds_chainsAtKDInv, holds_guardedInv, holds_decidedInv, holds_bindersInv,
     holds_followedInv]
   exact Iff.rfl
@@ -257,7 +261,7 @@ theorem holds_conjunction {registry : GRuleRegistry Sig} {ctx : Ctx Sig} :
 theorem toConjunction {registry : GRuleRegistry Sig} {ctx : Ctx Sig} (h : Invariant registry ctx) :
     (conjunction registry).Holds ctx :=
   holds_conjunction.mpr ⟨h.shape, h.nodesOfRegistry, h.takersCover, h.sidesRecorded,
-    ⟨h.edgesUnified, h.actionsUnified⟩, h.kuPremisesLogged, h.noNormalForm, h.chainStarts,
+    ⟨h.edgesUnified, h.actionsUnified⟩, h.kuPremisesLogged, h.normalConditions, h.chainStarts,
     h.chainsAtKD, guardedIn_iff.mpr h.guardedUniversals,
     decidedIn_false_of_adjEdges h.decidedFormulas h.noAdjacency, h.bindersOccur,
     h.followed⟩
@@ -266,7 +270,7 @@ theorem ofConjunction {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
     (h : (conjunction registry).Holds ctx) : Invariant registry ctx :=
   have ⟨hs, hn, hc, hsr, hu, hku, hnf, hcs, hck, hg, hd, hb, hfo⟩ := holds_conjunction.mp h
   { shape := hs, nodesOfRegistry := hn, takersCover := hc, sidesRecorded := hsr,
-    actionsUnified := hu.2, edgesUnified := hu.1, kuPremisesLogged := hku, noNormalForm := hnf,
+    actionsUnified := hu.2, edgesUnified := hu.1, kuPremisesLogged := hku, normalConditions := hnf,
     chainStarts := hcs,
     chainsAtKD := hck, followed := hfo, guardedUniversals := guardedIn_iff.mp hg,
     decidedFormulas := hd.weaken, noAdjacency := adjEdges_eq_nil_of_decided hd,
@@ -280,7 +284,7 @@ theorem keeps (registry : GRuleRegistry Sig) [E : RegistryEvidence registry]
     {sources : List (GraphSource Sig)} (hrules : RulesPass ShapeTest.scope registry)
     (ha : AttackerRulesIn registry) (hsv : registry.sidesOnVariablesB = true)
     (hku : E.kuLogged = true) (htab : TablesPass ShapeTest.scope registry)
-    (ht : (conjunction registry).OnSources sources) :
+    (hN : TablesNormalApplied registry) (ht : (conjunction registry).OnSources sources) :
     ∀ p : Piece Sig, p.Keeps registry sources (conjunction registry) := fun p =>
   have h₁ := ht.right
   have h₂ := h₁.right.right
@@ -294,8 +298,7 @@ theorem keeps (registry : GRuleRegistry Sig) [E : RegistryEvidence registry]
     Piece.Keeps.and (sidesRecorded_keeps registry hsv h₂.left p) <|
     Piece.Keeps.and (unified_keeps registry h₂.right.left p) <|
     Piece.Keeps.and (kuLogged_keeps registry hku h₃.left p) <|
-    Piece.Keeps.and (Piece.Keeps.onlyIf fun hp =>
-      noNormalForm_keeps registry hp.1 hp.2 (h₃.right.left.ofOnlyIf hp) p) <|
+    Piece.Keeps.and (normalConditions_keeps registry hN h₃.right.left p) <|
     Piece.Keeps.and (chainStarts_keeps registry h₄.left p) <|
     Piece.Keeps.and (chainsAtKD_keeps registry h₄.right.left p) <|
     Piece.Keeps.and (guarded_keeps registry h₅.left p) <|
@@ -314,7 +317,7 @@ theorem rewrites (registry : GRuleRegistry Sig) : (conjunction registry).Rewrite
     (sidesRecorded_rewrites registry).rewritesWhere.and <|
     (unified_rewrites registry).rewritesWhere.and <|
     (kuLogged_rewrites registry).rewritesWhere.and <|
-    (LocalInv.Rewrites.onlyIf fun _ => noNormalForm_rewrites registry).rewritesWhere.and <|
+    (normalConditions_rewrites registry).rewritesWhere.and <|
     (LocalInv.Rewrites.of_shape chainStartsInv_keptByShape rfl).rewritesWhere.and <|
     (LocalInv.Rewrites.of_shape chainsAtKDInv_keptByShape rfl).rewritesWhere.and <|
     (guarded_rewrites registry).and <|
@@ -325,13 +328,13 @@ theorem rewrites (registry : GRuleRegistry Sig) : (conjunction registry).Rewrite
 /-- **Every replacement keeps the conjunction**, for every carrier: the shape tests where the
 context passes them, the invariants of the graph and of formulas for free, the edges, the
 actions, the logged `KU` premises and the side conditions because every solution of the
-replacement's equations solves those of its context, and the absence of normal-form conditions
-over the carriers it is stated for. -/
+replacement's equations solves those of its context, and the normal-form conditions because
+those it adds are a variant's, written as the checker writes them. -/
 theorem replaces (registry : GRuleRegistry Sig) : (conjunction registry).Replaces registry :=
   .and (shape_replaces registry) <| .and (nodesOfRegistry_replaces registry) <|
     .and (takersCover_replaces registry) <| .and (sidesRecorded_replaces registry) <|
     .and (unified_replaces registry) <| .and (kuLogged_replaces registry) <|
-    .and (noNormalForm_replaces registry) <| .and (chainStarts_replaces registry) <|
+    .and (normalConditions_replaces registry) <| .and (chainStarts_replaces registry) <|
     .and (chainsAtKD_replaces registry) <| .and (LocalInv.ofFormulas_replaces registry) <|
     .and (LocalInv.ofFormulas_replaces registry) <|
     .and (LocalInv.ofFormulas_replaces registry) <|
@@ -344,7 +347,7 @@ theorem respells (registry : GRuleRegistry Sig) :
   .and (shape_respells _) <| .and (nodesOfRegistry_respells registry _) <|
     .and (takersCover_respells _) <| .and (sidesRecorded_respells _) <|
     .and (unified_respells _) <| .and (kuLogged_respells _) <|
-    .and (.onlyIf fun _ => noNormalForm_respells _) <| .and (chainStarts_respells _) <|
+    .and (normalConditions_respells _) <| .and (chainStarts_respells _) <|
     .and (chainsAtKD_respells _) <| .and (guarded_respells _) <|
     .and (decided_respells _ false) <| .and (binders_respells _) (followed_respells _)
 
@@ -356,7 +359,7 @@ theorem readsNoFormula (registry : GRuleRegistry Sig) : (conjunction registry).R
   and (shapeInv_readsNoFormula _) <| and (nodesOfRegistryInv_readsNoFormula _) <|
     and takersCoverInv_readsNoFormula <| and sidesRecordedInv_readsNoFormula <|
     and unifiedInv_readsNoFormula <| and kuLoggedInv_readsNoFormula <|
-    and (onlyIf noNormalFormInv_readsNoFormula) <| and chainStartsInv_readsNoFormula <|
+    and normalConditionsInv_readsNoFormula <| and chainStartsInv_readsNoFormula <|
     and chainsAtKDInv_readsNoFormula <| and guardedInv_readsNoFormula <|
     and (decidedInv_readsNoFormula false) <| and bindersInv_readsNoFormula
       followedInv_readsNoFormula
@@ -378,30 +381,32 @@ theorem append {registry : GRuleRegistry Sig} {X ctx : Ctx Sig} (hX : Invariant 
   .ofConjunction <| (conjunction registry).holds_append h.toConjunction fun d hd =>
     (conjunction registry).mono (hX.toConjunction d hd) fun _ hc => List.mem_append_left _ hc
 
-/-- **A context of formulas, sort conditions and last positions that passes the scope's checks
-keeps the invariant**, as the scope asks of a seed, the step case of an induction among them, and
-of a source table's goal: it has no node, edge, chain or normal-form condition, its patterns pass
-the shape tests (`passes_scope_of_checks`), and its formulas the checks of their quantifiers and
-binders (`Ctx.guardedUniversalsB`, `Ctx.guardedExistentialsB`, `Ctx.decidedUniversalsB`,
+/-- **A context without nodes, edges and chains that passes the scope's checks keeps the
+invariant**, as the scope asks of a seed, the step case of an induction among them, and of a source
+table's goal, which may say that an application is irreducible: its patterns pass the shape tests
+(`passes_scope_of_checks`), its normal-form conditions are as the checker writes them
+(`Constraint.normalShapedB`), and its formulas pass the checks of their quantifiers and binders
+(`Ctx.guardedUniversalsB`, `Ctx.guardedExistentialsB`, `Ctx.decidedUniversalsB`,
 `Ctx.bindersOccurB`). -/
 theorem of_checks {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
-    (hf : ctx.formulasSortsAndLastB = true) (hc : ctx.constructorOnlyB = true)
+    (hf : ctx.withoutGraphB = true) (hnc : ctx.all (·.normalShapedB registry.theory) = true)
+    (hc : ctx.constructorOnlyB = true)
     (hw : ctx.wellFormedB = true) (hn : ctx.unprimedNamesB = true)
     (hg : ctx.guardedUniversalsB = true)
     (he : ctx.guardedExistentialsB registry.theory = true)
     (hd : ctx.decidedUniversalsB registry.theory = true) (hb : ctx.bindersOccurB = true) :
     Invariant registry ctx where
   shape := passes_scope_of_checks hf hc hw hn
-  nodesOfRegistry := nodesOfRegistry_of_formulasSortsAndLastB hf
-  takersCover := takersCover_of_formulasSortsAndLastB hf
-  sidesRecorded := selfSided_of_formulasSortsAndLastB hf
-  actionsUnified := (unifiedIn_of_formulasSortsAndLastB hf).2
-  edgesUnified := (unifiedIn_of_formulasSortsAndLastB hf).1
-  kuPremisesLogged := kuPremisesLogged_of_formulasSortsAndLastB hf
-  noNormalForm _ := noNormalForm_of_formulasSortsAndLastB hf
-  chainStarts := chainStarts_of_formulasSortsAndLastB hf
-  chainsAtKD := chainsAtKD_of_formulasSortsAndLastB hf
-  followed := followed_of_formulasSortsAndLastB hf
+  nodesOfRegistry := nodesOfRegistry_of_withoutGraphB hf
+  takersCover := takersCover_of_withoutGraphB hf
+  sidesRecorded := selfSided_of_withoutGraphB hf
+  actionsUnified := (unifiedIn_of_withoutGraphB hf).2
+  edgesUnified := (unifiedIn_of_withoutGraphB hf).1
+  kuPremisesLogged := kuPremisesLogged_of_withoutGraphB hf
+  normalConditions := List.all_eq_true.mp hnc
+  chainStarts := chainStarts_of_withoutGraphB hf
+  chainsAtKD := chainsAtKD_of_withoutGraphB hf
+  followed := followed_of_withoutGraphB hf
   guardedUniversals := hg
   decidedFormulas := decidedIn_of_seed he hd
   noAdjacency := adjEdges_eq_nil_of_decided (decidedIn_of_seed he hd)
@@ -411,7 +416,8 @@ end Invariant
 
 /-- **The cases of a graph source keep the invariant**: it is an action source each of whose
 cases records a step at its goal's slot (`GraphSource.RecordsGoalStep`: its goal has no constraint
-but formulas and sort conditions, and every case has a node at the slot of the goal's action),
+but formulas, sort conditions and normal-form conditions, and every case has a node at the slot of
+the goal's action),
 and every case it gives, at every use and in every using context, keeps the invariant with the
 goal behind it.  A case is a fragment of a context that may read its goal (the action the goal
 logs, say), and a use puts it in front of a context that has the goal, renamed
@@ -430,11 +436,13 @@ structure _root_.Tamalean.Core.Refutation.Checker.GraphSource.KeepsInvariant
   keeps : ∀ u ctx cs, g.cases u ctx = some cs → ∀ leaf ∈ cs, Invariant registry (leaf ++ g.goal)
 
 /-- **A source that gives no case keeps the invariant**, where it is an action source whose goal
-has no constraint but formulas and sort conditions: there is no case to keep it, and none to
+has no constraint but formulas, sort conditions and normal-form conditions: there is no case to
+keep it, and none to
 record a step. -/
 theorem _root_.Tamalean.Core.Refutation.Checker.GraphSource.KeepsInvariant.of_noCases
     {registry : GRuleRegistry Sig} {g : GraphSource Sig} (ha : g.premise = none)
-    (hg : g.goal.formulasAndSortsB = true) (hc : ∀ u ctx cs, g.cases u ctx = some cs → cs = []) :
+    (hg : g.goal.formulasSortsAndNormalB = true)
+    (hc : ∀ u ctx cs, g.cases u ctx = some cs → cs = []) :
     g.KeepsInvariant registry where
   action := ha
   goal := hg
@@ -472,7 +480,7 @@ theorem Reached.invariantOn {registry : GRuleRegistry Sig} [E : RegistryEvidence
     Invariant registry ctx :=
   .ofConjunction (h.holds ht (fun g hg => (hD g hg).action)
     (Invariant.keeps registry hrules (.of_attackerRulesB ha) hsv hku ht.tablesPass
-      (GraphSource.KeepsInvariant.onSources hD))
+      ht.normalApplied (GraphSource.KeepsInvariant.onSources hD))
     (Invariant.rewrites registry) (Invariant.replaces registry) (Invariant.respells registry)
     hseed.toConjunction)
 

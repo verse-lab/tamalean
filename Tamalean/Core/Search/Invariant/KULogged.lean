@@ -122,11 +122,11 @@ theorem holds_kuLoggedInv {ctx : Ctx Sig} :
     (kuLoggedInv T).Holds ctx ↔ KUPremisesLogged T ctx :=
   ⟨fun h s n hn => h _ hn s n rfl, fun h _ hc s n he => h s n (he ▸ hc)⟩
 
-/-- A context without constraints but formulas and sort conditions has no node. -/
-theorem kuPremisesLogged_of_formulasSortsAndLastB {ctx : Ctx Sig}
-    (h : ctx.formulasSortsAndLastB = true) :
+/-- A context without nodes, edges and chains has no node. -/
+theorem kuPremisesLogged_of_withoutGraphB {ctx : Ctx Sig}
+    (h : ctx.withoutGraphB = true) :
     KUPremisesLogged T ctx := fun _ _ hn => by
-  simpa [Constraint.isFormulaSortOrLast, Constraint.isFormulaOrSort, Constraint.isLast] using
+  simpa [Constraint.withoutGraph] using
     List.all_eq_true.mp h _ hn
 
 /-- **The nodes of the part `X` of `C` have their `KU` premises logged before them in `C`.** -/
@@ -298,13 +298,14 @@ theorem actKU_evalT_eq {t w : Sig.GTermPattern} {θ θ' : Sig.TermValuation}
   simp [GActionPattern.evalT, T.normAction_eq, GActionPattern.eval, GAction.mapTerms, h]
 
 /-- **A case of a graph source logs the `KU` premises of its nodes before them**, where its leaf
-does with the goal behind it and the goal has no constraint but formulas and sort conditions: the
+does with the goal behind it and the goal has no constraint but formulas, sort conditions and
+normal-form conditions: the
 case renames the leaf's nodes, observations, orderings, edges and chains alike, and leaves out
 only constraints of the goal, renamed, which the using context has, an ordering in its expansion
 (`GraphSource.goalAt`). -/
 theorem kuLoggedIn_caseAt (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     {g : GraphSource Sig} {next : Supply} {ctx : Ctx Sig} {u : EntryUse Sig} {leaf : Ctx Sig}
-    (hgoal : g.goal.formulasAndSortsB = true) (hgoalAt : g.goalAt registry ctx u = true)
+    (hgoal : g.goal.formulasSortsAndNormalB = true) (hgoalAt : g.goalAt registry ctx u = true)
     (hleaf : KUPremisesLogged T (leaf ++ g.goal)) :
     KULoggedIn T (((leaf.map (g.renameAt next u)).filter
         fun c => !(g.goal.map (g.renameAt next u)).contains c) ++ ctx)

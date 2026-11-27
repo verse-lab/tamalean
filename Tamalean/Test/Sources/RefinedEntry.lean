@@ -186,14 +186,14 @@ keep. -/
 #guard DH.registry_sourceTable.map (·.cases.length) == [8, 4, 3, 2, 4, 3]
 
 -- **Which refined entries pass the test of the completeness statements' scope**, the kernel's
--- verdict (`SourceEntry.scopeB`): those of `sign`, `pk`, `format` and a fresh name, as the raw
--- ones do.  The entries of `exp` and `verify` have a normal-form condition in their goal, as
--- their raw ones have, which the scope does not admit yet; their seed passes.  None has a leaf
--- closed in Lean's context.
+-- verdict (`SourceEntry.scopeB`): all of them, as the raw ones do.  The entries of `exp` and
+-- `verify` have a normal-form condition in their goal, as their raw ones have, one as the checker
+-- writes it (`Constraint.normalShapedB`); their seed passes.  None has a leaf closed in Lean's
+-- context.
 example : DH.registry_refinedTable.map (·.scopeB registry.theory) =
-      [false, true, true, false, true, true] ∧
+      [true, true, true, true, true, true] ∧
     DH.registry_sourceTable.map (·.scopeB registry.theory) =
-      [false, true, true, false, true, true] ∧
+      [true, true, true, true, true, true] ∧
     DH.registry_refinedTable.all (·.seedsNoAtomB) = true ∧
     DH.registry_refinedTable.all (·.closed.isEmpty) = true := by
   decide +kernel

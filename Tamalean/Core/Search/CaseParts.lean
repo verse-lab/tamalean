@@ -285,7 +285,7 @@ theorem Invariant.ofParts (registry : GRuleRegistry Sig) [E : RegistryEvidence r
       actionsUnified := ?_
       edgesUnified := ?_
       kuPremisesLogged := fun s n hn => ?_
-      noNormalForm := fun _ q => ⟨fun h => (hcat _ h).2 rfl, fun h => (hcat _ h).2 rfl⟩
+      normalConditions := fun c hc => Constraint.normalShapedB_of_cat _ (hcat c hc).2
       chainStarts := fun s k t l hc => ?_
       chainsAtKD := fun s k t l hc => ?_
       followed := fun s n hn => ?_
@@ -332,13 +332,14 @@ theorem Invariant.ofParts (registry : GRuleRegistry Sig) [E : RegistryEvidence r
 
 /-- **A graph source each of whose cases, with its goal behind it, is built of parts that fit, and
 has a node at the goal's slot, keeps the invariant** (`GraphSource.KeepsInvariant`), where it is an
-action source whose goal has no constraint but formulas and sort conditions, on a registry with
+action source whose goal has no constraint but formulas, sort conditions and normal-form
+conditions, on a registry with
 the hypotheses of `Invariant.ofParts`. -/
 theorem _root_.Tamalean.Core.Refutation.Checker.GraphSource.KeepsInvariant.ofParts
     {registry : GRuleRegistry Sig} [E : RegistryEvidence registry]
     (hrules : RulesPass ShapeTest.scope registry) (ha : registry.attackerRulesB = true)
     (hsv : registry.sidesOnVariablesB = true) (hku : E.kuLogged = true) {g : GraphSource Sig}
-    (hact : g.premise = none) (hgoal : g.goal.formulasAndSortsB = true)
+    (hact : g.premise = none) (hgoal : g.goal.formulasSortsAndNormalB = true)
     (hparts : ∀ u ctx cs, g.cases u ctx = some cs → ∀ leaf ∈ cs, ∃ ps : List (CasePart Sig),
       leaf ++ g.goal = CasePart.ctx registry ps ∧
         ∀ p ∈ ps, p.Fits registry (CasePart.ctx registry ps))

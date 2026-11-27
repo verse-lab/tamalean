@@ -520,28 +520,42 @@ theorem kuPremisesLogged
           exact this.trans (hu'' θ (hθ.mono fun _ hd => List.mem_append_right _ hd))
   | _ => simp [GFactPattern.subst] at hGt
 
-omit h in
-/-- **No normal-form condition**: the case renames the leaf's constraints, and a renaming makes no
-other constraint one. -/
-theorem noNormalForm
-    (hL : NoNormalFormCondition (leaf ++ premiseRest (Node.ofSubst lr .metaVar) s₀))
-    (hctx : NoNormalFormCondition ctx) :
-    NoNormalFormCondition ((Piece.imported g next u leaf).denote registry ++ ctx) := by
-  intro p
-  have key : ∀ d ∈ (Piece.imported g next u leaf).denote registry, d.isIrreducible = false :=
-    fun d hd => by
-      obtain ⟨c, hc, rfl⟩ := mem_premiseImport hd
-      show (c.rename _ _).isIrreducible = false
-      rw [Constraint.isIrreducible_rename]
-      cases c with
-      | irreducible q => exact absurd (List.mem_append_left _ hc) (hL q).1
-      | irreducibleAC q => exact absurd (List.mem_append_left _ hc) (hL q).2
-      | _ => rfl
-  refine ⟨fun hp => ?_, fun hp => ?_⟩ <;> rcases List.mem_append.mp hp with hp | hp
-  · exact absurd (key _ hp) (by simp [Constraint.isIrreducible])
-  · exact (hctx p).1 hp
-  · exact absurd (key _ hp) (by simp [Constraint.isIrreducible])
-  · exact (hctx p).2 hp
+/-- **Normal-form conditions as the checker writes them**: a condition of the case renames one of
+the leaf, which is so, and the check at the use gives each of its metavariables a pattern with
+normal-form instances under normal values (`PremiseUse.safe`, `Constraint.renameSafe`): the goal,
+a node, has no normal-form condition whose metavariables the check could take as known
+(`knownMetasAt`), and is no condition of the leaf either. -/
+theorem normalConditions
+    (hL : NormalConditions registry.theory (leaf ++ premiseRest (Node.ofSubst lr .metaVar) s₀))
+    (hctx : NormalConditions registry.theory ctx) :
+    NormalConditions registry.theory ((Piece.imported g next u leaf).denote registry ++ ctx) := by
+  intro d hd
+  rcases List.mem_append.mp hd with hd | hd
+  · obtain ⟨c, hc, rfl⟩ := mem_premiseImport hd
+    have h₀ := hL c (List.mem_append_left _ hc)
+    have hs := h.safe c hc
+    have hknown : knownMetasAt g.goal ctx u.termOf = [] := by
+      rw [h.goal]
+      simp [knownMetasAt, irreducibles]
+    cases c with
+    | irreducible q =>
+        rw [show g.goal.contains (.irreducible q) = false by rw [h.goal]; simp, Bool.false_or,
+          hknown] at hs
+        simp only [Constraint.renameSafe, List.contains_nil, Bool.false_or] at hs
+        simp only [Constraint.normalShapedB, Bool.and_eq_true] at h₀
+        show Constraint.normalShapedB _ (Constraint.irreducible (q.subst _)) = true
+        simp only [Constraint.normalShapedB, Bool.and_eq_true]
+        exact ⟨h₀.1, appliedNormalB_subst _ h₀.2 fun m hm => List.all_eq_true.mp hs m hm⟩
+    | irreducibleAC q =>
+        rw [show g.goal.contains (.irreducibleAC q) = false by rw [h.goal]; simp, Bool.false_or,
+          hknown] at hs
+        simp only [Constraint.renameSafe, List.contains_nil, Bool.false_or] at hs
+        simp only [Constraint.normalShapedB, Bool.and_eq_true] at h₀
+        show Constraint.normalShapedB _ (Constraint.irreducibleAC (q.subst _)) = true
+        simp only [Constraint.normalShapedB, Bool.and_eq_true]
+        exact ⟨h₀.1, appliedNormalB_subst _ h₀.2 fun m hm => List.all_eq_true.mp hs m hm⟩
+    | _ => rfl
+  · exact hctx d hd
 
 /-- **Chains start at deconstructions**: a chain of the case renames one of the leaf, whose start
 is a node of the leaf, renamed with its rule. -/
@@ -640,8 +654,7 @@ theorem invariant (hL : Invariant registry (leaf ++ premiseRest (Node.ofSubst lr
     edgesUnified := hU.1
     kuPremisesLogged := h.kuPremisesLogged hL.kuPremisesLogged hctx.kuPremisesLogged
       hctx.actionsUnified
-    noNormalForm := fun hp =>
-      PremiseUse.noNormalForm (hL.noNormalForm hp) (hctx.noNormalForm hp)
+    normalConditions := h.normalConditions hL.normalConditions hctx.normalConditions
     chainStarts := h.chainStarts hL.chainStarts hctx.chainStarts
     chainsAtKD := h.chainsAtKD hL.chainsAtKD hctx.chainsAtKD
     followed := h.followed hL.followed hctx.followed
@@ -720,8 +733,8 @@ theorem Reached.invariantInScope {registry : GRuleRegistry Sig} [E : RegistryEvi
       exact (hD g hg).keepsInvariant (Option.isNone_iff_eq_none.mp hp)
   .ofConjunction (h.holdsP ht
     (fun p => Piece.Keeps.ofActionSources (Invariant.keeps registry hrules
-      (.of_attackerRulesB ha) hsv hku ht.tablesPass (GraphSource.KeepsInvariant.onSources hA)
-      p))
+      (.of_attackerRulesB ha) hsv hku ht.tablesPass ht.normalApplied
+      (GraphSource.KeepsInvariant.onSources hA) p))
     (Invariant.rewrites registry) (Invariant.replaces registry) (Invariant.respells registry)
     (fun hp hc => (hp.invariant hD (.ofConjunction hc)).toConjunction)
     hseed.toConjunction)
@@ -830,7 +843,7 @@ theorem Invariant.premiseSeed {registry : GRuleRegistry Sig}
         cases P with
         | KU t' => exact absurd rfl (hku _ (List.mem_of_getElem? hP) t')
         | _ => simp [GFactPattern.subst] at hPt
-      noNormalForm := fun _ _ => ⟨fun h => (hno _ h).1 rfl, fun h => (hno _ h).1 rfl⟩
+      normalConditions := fun c hc => Constraint.normalShapedB_of_cat _ (hno c hc).1
       chainStarts := fun _ _ _ _ h => absurd rfl (hno _ h).2
       chainsAtKD := fun _ _ _ _ h => absurd rfl (hno _ h).2
       followed := fun _ _ h ha hkd => by

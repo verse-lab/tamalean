@@ -6,7 +6,7 @@ public import Tamalean.Core.Search.Invariant.TakersCover
 public import Tamalean.Core.Search.Invariant.SidesRecorded
 public import Tamalean.Core.Search.Invariant.Unified
 public import Tamalean.Core.Search.Invariant.KULogged
-public import Tamalean.Core.Search.Invariant.NoNormalForm
+public import Tamalean.Core.Search.Invariant.NormalConditions
 public import Tamalean.Core.Search.Invariant.ChainStarts
 public import Tamalean.Core.Search.Invariant.ChainsAtKD
 public import Tamalean.Core.Search.Invariant.Followed
@@ -494,13 +494,6 @@ theorem kuLogged_respells (T : GTheory Sig) : (kuLoggedInv T).Respells T :=
     simp only [GActionPattern.subst] at this
     rw [this]
     exact hu θ (hC.unifies hθ)⟩
-
-/-- **No normal-form condition**: the normal form makes no constraint one and keeps one as it
-is. -/
-theorem noNormalForm_respells (T : GTheory Sig) : (noNormalFormInv (Sig := Sig)).Respells T :=
-  ⟨fun hC h c' hc' => by
-    obtain ⟨c, hc, he⟩ := hC.bwd c' hc'
-    exact (respell_isIrreducible he).trans (h c hc)⟩
 
 /-- **Chains start at deconstructions**: a chain respelled is the chain, and a node respelled has
 the node's rule. -/

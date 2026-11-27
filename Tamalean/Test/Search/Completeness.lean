@@ -150,7 +150,7 @@ import all Tamalean.Core.Search.Invariant.GuardSim
 import all Tamalean.Core.Search.Invariant.GuardedUniversals
 import all Tamalean.Core.Search.Invariant.InstanceSim
 import all Tamalean.Core.Search.Invariant.KULogged
-import all Tamalean.Core.Search.Invariant.NoNormalForm
+import all Tamalean.Core.Search.Invariant.NormalConditions
 import all Tamalean.Core.Search.Invariant.NodesOfRegistry
 import all Tamalean.Core.Search.Invariant.Pieces
 import all Tamalean.Core.Search.Invariant.RenameSim
@@ -2320,7 +2320,7 @@ meta def documentedFields (n : Name) : MetaM (Nat × Nat) := do
 #guard_msgs in
 #eval documentedFields ``CarrierGaps
 
-/-- info: (2, 2) -/
+/-- info: (3, 3) -/
 #guard_msgs in
 #eval documentedFields ``TableLaws
 
@@ -2353,7 +2353,9 @@ run_meta do
       ``Reached.invariant, ``checkLeafPlan_reached, ``SearchReachable.reached,
       ``modelScope, ``TableScope.checkedOn, ``TableScope.invariant,
       ``Invariant.of_keepsButFormulas, ``SeedsCertified.ofChecked,
-      ``SeedsCertified.unseeded] do
+      ``SeedsCertified.unseeded, ``normalConditions_keeps,
+      ``normalConditions_rewrites, ``normalConditions_replaces, ``normalConditions_respells,
+      ``OpenReachable.reducible_atRoot, ``Invariant.of_checks] do
     for ax in ← collectAxioms thm do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
         throwError "{thm} depends on the axiom {ax}"

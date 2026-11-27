@@ -797,12 +797,13 @@ theorem Piece.Keeps.and {registry : GRuleRegistry Sig} [RegistryEvidence registr
   ⟨hI hf (LocalInv.holds_and.mp h).1 hctx hp d hd, hJ hf (LocalInv.holds_and.mp h).2 hctx hp d hd⟩
 
 /-- **The cases of graph sources keep the invariant, each with its source's goal behind it**,
-and the goals have no constraint but formulas and sort conditions, which a case leaves out
-(`Piece.imported`), so that a case leaves out none of a leaf's nodes, edges and chains.  A case
+and the goals have no constraint but formulas, sort conditions and normal-form conditions, which
+a case leaves out (`Piece.imported`), so that a case leaves out none of a leaf's nodes, edges and
+chains.  A case
 is a fragment that may read its goal: the action the goal logs, say, which its step at the
 goal's slot logs too.  The empty list is so. -/
 def LocalInv.OnSources (I : LocalInv Sig) (sources : List (GraphSource Sig)) : Prop :=
-  ∀ g ∈ sources, g.goal.formulasAndSortsB = true ∧
+  ∀ g ∈ sources, g.goal.formulasSortsAndNormalB = true ∧
     ∀ u ctx cs, g.cases u ctx = some cs → ∀ leaf ∈ cs, I.Holds (leaf ++ g.goal)
 
 theorem LocalInv.OnSources.left {I J : LocalInv Sig} {sources : List (GraphSource Sig)}
@@ -1186,6 +1187,172 @@ theorem LocalInv.ofFormulas_rewritesWhere (registry : GRuleRegistry Sig) {I : Lo
         cases hχ
         exact hatom _ _
 
+/-! ## Contexts without a graph -/
+
+/-- The constraint is no node, no edge and no chain: a formula, a sort condition, a normal-form
+condition or a last position. -/
+def _root_.Tamalean.Core.Refutation.Checker.Constraint.withoutGraph : Constraint Sig → Bool
+  | .node _ _ | .edge _ _ _ _ | .chain _ _ _ _ => false
+  | _ => true
+
+/-- **The context has no node, no edge and no chain**: a seed (`Ctx.formulasSortsAndLastB`), or
+the goal of a source table's entry (`Ctx.formulasSortsAndNormalB`), which may say that an
+application is irreducible. -/
+def _root_.Tamalean.Core.Refutation.Checker.Ctx.withoutGraphB (ctx : Ctx Sig) : Bool :=
+  ctx.all Constraint.withoutGraph
+
+theorem withoutGraphB_of_formulasSortsAndLastB {ctx : Ctx Sig}
+    (h : ctx.formulasSortsAndLastB = true) : ctx.withoutGraphB = true :=
+  List.all_eq_true.mpr fun c hc => by
+    have := List.all_eq_true.mp h c hc
+    cases c <;> simp_all [Constraint.isFormulaSortOrLast, Constraint.isFormulaOrSort,
+      Constraint.isLast, Constraint.withoutGraph]
+
+theorem withoutGraphB_of_formulasSortsAndNormalB {ctx : Ctx Sig}
+    (h : ctx.formulasSortsAndNormalB = true) : ctx.withoutGraphB = true :=
+  List.all_eq_true.mpr fun c hc => by
+    have := List.all_eq_true.mp h c hc
+    cases c <;> simp_all [Constraint.isFormulaSortOrNormal, Constraint.withoutGraph]
+
+/-! ## Normal-form conditions as the checker writes them -/
+
+/-- **The pattern is an application whose arguments have normal-form instances under normal
+values** (`evalNormal`): each a metavariable, a name, or an application at an argument-wise symbol
+of such patterns.  So is the pattern of every normal-form condition the checker writes
+(`Invariant.normalConditions`). -/
+def appliedNormalB (T : GTheory Sig) : Sig.GTermPattern → Bool
+  | .func _ args => args.all (evalNormal T)
+  | _ => false
+
+/-- **A normal-form condition as the checker writes one**, or a constraint of another kind: an
+`irreducible p` or an `irreducibleAC p` whose pattern is an application whose arguments have
+normal-form instances under normal values (`appliedNormalB`), over a carrier with a table of
+variants or a group.  The variants' cases write such conditions, the marking of a construction
+node, and the cases of graph sources, renamed as the check at the use admits
+(`Constraint.renameSafe`); the substitution keeps them so (`Invariant.normalConditions`). -/
+def _root_.Tamalean.Core.Refutation.Checker.Constraint.normalShapedB (T : GTheory Sig) :
+    Constraint Sig → Bool
+  | .irreducible p | .irreducibleAC p =>
+      (!T.variants.isEmpty || !T.groups.isEmpty) && appliedNormalB T p
+  | _ => true
+
+/-- A constraint that is no normal-form condition is written as the checker writes one. -/
+theorem _root_.Tamalean.Core.Refutation.Checker.Constraint.normalShapedB_of_cat
+    (T : GTheory Sig) {c : Constraint Sig} (h : c.cat ≠ .normal) : c.normalShapedB T = true := by
+  cases c <;> first | rfl | exact absurd rfl h
+
+/-- The normal form of a constraint leaves a normal-form condition as it is. -/
+@[simp] theorem _root_.Tamalean.Core.Refutation.Checker.Constraint.normalShapedB_toNormal
+    (T : GTheory Sig) (c : Constraint Sig) :
+    (c.toNormal T).normalShapedB T = c.normalShapedB T := by
+  unfold Constraint.toNormal
+  split
+  · rfl
+  · cases c <;> rfl
+
+/-- **A substitution keeps a pattern's instance a normal form under normal values** where it gives
+each of the pattern's metavariables such a pattern (`evalNormal`). -/
+theorem evalNormal_subst (T : GTheory Sig) {σ : TermMetaId → Sig.GTermPattern} :
+    ∀ a : Sig.GTermPattern, evalNormal T a = true →
+      (∀ m ∈ a.metas, evalNormal T (σ m) = true) → evalNormal T (a.subst σ) = true := by
+  intro a
+  induction a using GTermPattern.inductionOn with
+  | metaVar m => intro _ h; exact h m (by simp)
+  | fresh _ | const _ => intro h _; exact h
+  | func f args ih =>
+      intro h hσ
+      rw [evalNormal_func, Bool.and_eq_true, List.all_eq_true] at h
+      rw [GTermPattern.subst_func, evalNormal_func, Bool.and_eq_true, List.all_eq_true]
+      refine ⟨h.1, fun b hb => ?_⟩
+      obtain ⟨a, ha, rfl⟩ := List.mem_map.mp hb
+      exact ih a ha (h.2 a ha) fun m hm =>
+        hσ m (by simp only [GTermPattern.metas_func, List.mem_flatMap]; exact ⟨a, ha, hm⟩)
+
+/-- **What a substitution gives a metavariable of a pattern whose instance is a normal form under
+normal values has one too** (`evalNormal`): the metavariable stands below argument-wise symbols
+only. -/
+theorem evalNormal_of_subst (T : GTheory Sig) {σ : TermMetaId → Sig.GTermPattern} :
+    ∀ a : Sig.GTermPattern, evalNormal T (a.subst σ) = true →
+      ∀ m ∈ a.metas, evalNormal T (σ m) = true := by
+  intro a
+  induction a using GTermPattern.inductionOn with
+  | metaVar m =>
+      intro h m' hm
+      simp only [GTermPattern.metas_metaVar, List.mem_singleton] at hm
+      subst hm
+      exact h
+  | fresh _ | const _ => intro _ m hm; simp at hm
+  | func f args ih =>
+      intro h m hm
+      rw [GTermPattern.subst_func, evalNormal_func, Bool.and_eq_true, List.all_eq_true] at h
+      simp only [GTermPattern.metas_func, List.mem_flatMap] at hm
+      obtain ⟨a, ha, hma⟩ := hm
+      exact ih a ha (h.2 _ (List.mem_map_of_mem ha)) m hma
+
+/-- **A split instantiates a variant's metavariables with patterns whose instances are normal
+forms under normal values** (`variantSubst`): an argument that has one, or a new metavariable. -/
+theorem evalNormal_variantSubst (T : GTheory Sig) (k : Nat) (cargs args : List Sig.GTermPattern)
+    (m : TermMetaId) : evalNormal T (variantSubst T k cargs args m) = true := by
+  unfold variantSubst
+  split
+  · rename_i pa hpa
+    have := List.find?_some hpa
+    simp only [Bool.and_eq_true] at this
+    exact this.2
+  · rfl
+
+/-- **A substitution keeps an application whose arguments have normal-form instances under
+normal values one** where it gives each of its metavariables a pattern with such instances. -/
+theorem appliedNormalB_subst (T : GTheory Sig) {σ : TermMetaId → Sig.GTermPattern}
+    {p : Sig.GTermPattern} (hp : appliedNormalB T p = true)
+    (hσ : ∀ m ∈ p.metas, evalNormal T (σ m) = true) : appliedNormalB T (p.subst σ) = true := by
+  cases p with
+  | func f args =>
+      simp only [appliedNormalB, List.all_eq_true, GTermPattern.subst_func, List.mem_map,
+        forall_exists_index, and_imp, forall_apply_eq_imp_iff₂] at hp ⊢
+      exact fun a ha => evalNormal_subst T a (hp a ha) fun m hm =>
+        hσ m (by simp only [GTermPattern.metas_func, List.mem_flatMap]; exact ⟨a, ha, hm⟩)
+  | _ => simp [appliedNormalB] at hp
+
+/-- **What a substitution gives a metavariable of an application whose arguments have
+normal-form instances under normal values has one too.** -/
+theorem evalNormal_of_appliedNormalB_subst (T : GTheory Sig) {σ : TermMetaId → Sig.GTermPattern}
+    {p : Sig.GTermPattern} (hp₀ : appliedNormalB T p = true)
+    (hp : appliedNormalB T (p.subst σ) = true) :
+    ∀ m ∈ p.metas, evalNormal T (σ m) = true := by
+  cases p with
+  | func f args =>
+      intro m hm
+      simp only [appliedNormalB, List.all_eq_true, GTermPattern.subst_func, List.mem_map,
+        forall_exists_index, and_imp, forall_apply_eq_imp_iff₂] at hp
+      simp only [GTermPattern.metas_func, List.mem_flatMap] at hm
+      obtain ⟨a, ha, hma⟩ := hm
+      exact evalNormal_of_subst T a (hp a ha) m hma
+  | _ => simp [appliedNormalB] at hp₀
+
+/-- **Every normal-form pattern of the carrier's tables of variants is an application whose
+arguments have normal-form instances under normal values** (`appliedNormalB`). -/
+def TablesNormalApplied (registry : GRuleRegistry Sig) : Prop :=
+  ∀ V ∈ registry.theory.variants, ∀ c ∈ V.cases, ∀ p ∈ c.normal,
+    appliedNormalB registry.theory p = true
+
+/-- **A variant's normal-form condition, as a split writes it, is written as the checker writes
+one** (`Constraint.normalShapedB`), where the table's normal-form patterns are applications whose
+arguments have normal-form instances under normal values (`TablesNormalApplied`): the split
+instantiates the variant's metavariables with such patterns (`evalNormal_variantSubst`). -/
+theorem variantCondition_normalShapedB {registry : GRuleRegistry Sig}
+    (hN : TablesNormalApplied registry) {f : Sig.FunSym} {n : Nat}
+    {V : SymbolVariants Sig.toGTermSignature} (hV : variantsOf registry.theory f n = some V)
+    {c : Variant Sig.toGTermSignature} (hc : c ∈ V.cases) {p : Sig.GTermPattern}
+    (hp : p ∈ c.normal) (k : Nat) (cargs args : List Sig.GTermPattern) :
+    (Constraint.irreducible (p.subst (variantSubst registry.theory k cargs args))).normalShapedB
+      registry.theory = true := by
+  have hVmem := List.mem_of_find?_eq_some hV
+  have hne : registry.theory.variants.isEmpty = false :=
+    List.isEmpty_eq_false_iff.mpr (List.ne_nil_of_mem hVmem)
+  simp only [Constraint.normalShapedB, hne, Bool.not_false, Bool.true_or, Bool.true_and]
+  exact appliedNormalB_subst _ (hN V hVmem c hc p hp) fun m _ => evalNormal_variantSubst _ _ _ _ m
+
 /-! ## The replacements
 
 A reduction of an equational theory can drop a constraint of its context and put in front what
@@ -1204,7 +1371,7 @@ front**, as the checker builds it, fits its context: what it drops are equations
 conditions; what it adds are equations, sort conditions and normal-form conditions, which pass the
 shape tests of the scope where the context does; every solution of its equations modulo the
 theory solves those of the context, and gives a sort condition it drops the normal form of one it
-keeps or adds; it adds no normal-form condition over a carrier without a table of variants; and on
+keeps or adds; the normal-form conditions it adds are written as the checker writes them; and on
 every trace a realization of it realizes what it drops. -/
 structure ReplaceFits (registry : GRuleRegistry Sig) (ctx X : Ctx Sig)
     (keep : Constraint Sig → Bool) : Prop where
@@ -1228,8 +1395,10 @@ structure ReplaceFits (registry : GRuleRegistry Sig) (ctx X : Ctx Sig)
       ∀ θ : Sig.TermValuation, (∀ a b, Constraint.formula (.atom true (.mEq a b)) ∈
           X ++ ctx.filter keep → a.evalT registry.theory θ = b.evalT registry.theory θ) →
         (condPattern d).evalT registry.theory θ = q.evalT registry.theory θ
-  /-- Over a carrier without a table of variants it adds no normal-form condition. -/
-  normal : registry.theory.variants = [] → ∀ c ∈ X, c.cat ≠ .normal
+  /-- Every normal-form condition it adds is one as the checker writes it
+  (`Constraint.normalShapedB`): on an application whose arguments have normal-form instances
+  under normal values, over a carrier with a table of variants or a group. -/
+  normal : ∀ c ∈ X, c.normalShapedB registry.theory = true
   /-- On every trace, a realization of it, its last positions aside, realizes what it drops: the
   trace read off a solved leaf realizes the leaf but its last position
   (`Reached.holds_seed_withoutLast`). -/
@@ -1399,8 +1568,11 @@ end NoCase
 /-- **The laws of the carrier's tables of variants that the replacements read**: every case of a
 table says what the application is (`SymbolVariants.Sound`), so a case of `defVariants` or of
 `sortVariants` implies what it replaces; and has the symbol's number of arguments, with patterns
-that pass the shape tests of the scope, so the patterns it puts in front do.  A carrier without a
-table has them (`TableLaws.of_nil`); Diffie–Hellman's table says what exponentiation is
+that pass the shape tests of the scope, so the patterns it puts in front do; and puts normal-form
+conditions only on applications whose arguments have normal-form instances under normal values
+(`appliedNormalB`), so a case's conditions are such applications (`Invariant.normalConditions`).
+A carrier without a table has them (`TableLaws.of_nil`); Diffie–Hellman's table says what
+exponentiation is
 (`Theories.DHGroup.theory_variants_sound`), and so do the tables of every carrier of the frontend
 over the equations it decides (`TableLaws.of_soundModulo`), which the frontend proves for each
 model (`{registry}_tableLaws`). -/
@@ -1412,6 +1584,11 @@ structure TableLaws (registry : GRuleRegistry Sig) : Prop where
   shape tests of the scope.  Read by `defVariants_replaced` and `sortVariants_replaced`. -/
   shaped : ∀ V ∈ registry.theory.variants, ∀ c ∈ V.cases,
     c.args.length = V.arity ∧ ∀ p ∈ c.patterns, p.passes ShapeTest.scope = true
+  /-- Every normal-form pattern of a case is an application whose arguments have normal-form
+  instances under normal values (`appliedNormalB`): Diffie–Hellman's `exp(?0, ?1)`, a ground
+  equation's head applied to metavariables.  Read by `normalConditions_keeps` and
+  `ReplaceFits.normal`. -/
+  normalApplied : TablesNormalApplied registry
 
 /-- **The patterns of the carrier's tables of variants pass the test `P`.** -/
 def TablesPass (P : ShapeTest Sig) (registry : GRuleRegistry Sig) : Prop :=
@@ -1427,13 +1604,17 @@ theorem TableLaws.of_nil {registry : GRuleRegistry Sig} (hv : registry.theory.va
     TableLaws registry where
   sound V h := by rw [hv] at h; cases h
   shaped V h := by rw [hv] at h; cases h
+  normalApplied V h := by rw [hv] at h; cases h
 
 /-- **The shape check of the carrier's tables of variants**, as one test: every case of every
 table has the symbol's number of arguments, and patterns that pass the shape tests of the scope
-(`TableLaws.shaped`).  The kernel decides it once per model. -/
+(`TableLaws.shaped`), and its normal-form patterns are applications whose arguments have
+normal-form instances under normal values (`TableLaws.normalApplied`).  The kernel decides it
+once per model. -/
 def _root_.Tamalean.Core.GTheory.variantsShapedB (T : GTheory Sig) : Bool :=
   T.variants.all fun V => V.cases.all fun c =>
-    c.args.length == V.arity && c.patterns.all (·.passes ShapeTest.scope)
+    c.args.length == V.arity && c.patterns.all (·.passes ShapeTest.scope) &&
+      c.normal.all (appliedNormalB T)
 
 /-- **A carrier whose tables are consequences of the equations it decides has the laws of its
 tables**: each table is sound modulo every extension of the equations `E`
@@ -1450,6 +1631,9 @@ theorem TableLaws.of_soundModulo {registry : GRuleRegistry Sig}
   sound V h := (hV V h).sound hE
   shaped V h c hc := by
     simp only [GTheory.variantsShapedB, List.all_eq_true, Bool.and_eq_true, beq_iff_eq] at hs
-    exact hs V h c hc
+    exact (hs V h c hc).1
+  normalApplied V h c hc := by
+    simp only [GTheory.variantsShapedB, List.all_eq_true, Bool.and_eq_true, beq_iff_eq] at hs
+    exact (hs V h c hc).2
 
 end Tamalean.Core.Refutation.Search
