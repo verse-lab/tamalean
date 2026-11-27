@@ -17,9 +17,9 @@ argument-wise at the equation's head `verify` (a **rule head**) nor at its right
 that read "the carrier is argument-wise at every constructor" (`TermFacts.argwise`) do not apply
 to equations and sort conditions at those heads.  This file states those cases for every carrier
 with ground equations, from what such a carrier gives (`GroundHeads`), one lemma per kind of
-failure.  No statement reads them yet: the completeness theorem still excludes carriers with ground
-equations (`ModelScope.theory` asks for no table of variants, `ModelScope.argwise` for the
-argument-wise gate at every constructor), and `move_of_unsolved` does not call these lemmas.
+failure.  No statement reads them yet: over a carrier with ground equations these cases are gaps
+of the carrier's certificate (`CarrierGaps`), proved only without a table of variants and with
+the argument-wise gate at every constructor, and `move_of_unsolved` does not call these lemmas.
 
 * **a sort condition** the leaf does not meet is closed (`leafCloses_of_groundSort`): on an
   application of a rule head by `variantSortClash` (both variants of the head's table have a

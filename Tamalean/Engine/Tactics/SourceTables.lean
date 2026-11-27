@@ -72,7 +72,8 @@ keeps depends on the model:
   table is of the scope (`TableScope.of_scopeB`), where the model's evidence says that every rule
   concluding a `KU` logs it, and no model of the scope loses a completeness statement;
 * a model outside the scope by its carrier (an equational builtin, or ground equations) keeps
-  them: no completeness statement is about it (`ModelScope.scopeCarrierB`), and the entries are
+  them: a completeness statement about it takes the table of its entries in the scope, with the
+  carrier's certificate modulo its gaps (`ModelScope.graphSources`, `CarrierGaps`), and the entries are
   certified sources, so soundness does not depend on the scope.  Each such entry is marked, in
   its documentation (`T.entry<k>`) and in the measurements;
 * a table of goals asked for, or refined by lemmas, keeps every entry, marked so too: an entry
@@ -81,8 +82,8 @@ keeps depends on the model:
 * a table of premise goals keeps every entry too, and none is in the scope: its goal is a node,
   and the statements admit action sources only (`GraphScope`).
 
-When the scope admits more carriers (Diffie–Hellman, say), `ModelScope.scopeCarrierB` stops
-building, and such a model's entries are to be brought into the scope with it.
+When the scope admits such a model's entries, its table can leave the others out as a structural
+carrier's does.
 
 **A leaf Lean's automation does not close.**  A leaf a test of a theory judges closed, which has
 no reflected closer, and that `omega` and `grind` do not close is emitted **open**: it is a case

@@ -717,11 +717,11 @@ there yet:
   goal an entry left out by the rules, so no model of the scope loses a
   completeness statement; where its carrier is outside the scope (an equational
   builtin, or ground equations), every entry, each one outside the scope marked
-  in its documentation (`T.entry<k>`): no completeness statement is about such
-  a model (`ModelScope.scopeCarrierB`), and every entry is certified. When the
-  scope admits more carriers (Diffie–Hellman), the proof of
-  `ModelScope.scopeCarrierB` stops building, and such a model's entries are to
-  be brought into the scope with it. Every tactic reads the tables, and the search
+  in its documentation (`T.entry<k>`), and every entry is certified. A
+  completeness statement about such a model takes the table of its entries in
+  the scope (`ModelScope.graphSources`), with the carrier's certificate modulo
+  its gaps (`CarrierGaps`), as WireGuard's (`Examples/WireGuard/Completeness.lean`:
+  12 of its 14 entries). Every tactic reads the tables, and the search
   solves a `KU` goal an entry applies to by `solveAction` (`originMove?`);
 - the unfolding solves a premise with one producer through at most 4 edges
   (`tamalean.sourceTableDepth`) from the sending step, or in a refined table
@@ -885,8 +885,7 @@ What each model still needs, besides goals in normal form (above):
   `Test/FullAttacker/Multiset.lean`, `Test/Redundancy/UnionElements.lean` and
   `Test/Tactics/GrindLeavesMultiset.lean`: the chain step through `d_union` to one
   element of a known bag is there over the non-redundant traces (§3.2); the
-  completeness statements do not admit the models yet (`BuiltinIncluded.unions`,
-  `ModelScope.theory`).
+  completeness statements do not admit the models yet (`BuiltinIncluded.unions`).
 
 ## 3. Attacker deduction
 
@@ -3007,12 +3006,20 @@ The trace read off a solved leaf realizes the leaf but its last
 position: it need not end there, and it violates the lemma whatever its length
 (`BuiltFromSolved.realized`, `EvaluatorGap.of_stepCase`). The manual's
 `AlwaysStarts`, with and without the restriction `startsOnce`, and `BothStart`
-are instances (`Tamalean/Test/Tactics/TraceInduction.lean`). No gap is left for the
-scope: the statements take no hypothesis on the moves, the construction or the trace read
-off a leaf (below). A gap found later would be a hypothesis of the statements, a
-field marked `TODO (completeness gap)` with the smallest model where it fails
-and what would discharge it, listed here; `Tamalean/Test/Search/Completeness.lean`
-pins that none is marked.
+are instances (`Tamalean/Test/Tactics/TraceInduction.lean`), and so are WireGuard's
+`sources`, `loop_induction_resp` and `loop_induction_init`, by `certify_never_stuck_cases`
+(the two loop lemmas also by `certify_proves_lemma_cases`; `sources` has `KU` actions, so it
+is stated over the traces the criteria keep), and the negation of its `first_message_exec` by
+`certify_proves_lemma`, modulo the gaps of WireGuard's carrier and with the entries of its
+raw table in the scope (`Tamalean/Examples/WireGuard/Completeness.lean`; the tables
+`certify` runs these proofs with are outside: a seeded entry of the refined table, the
+premise sources, and the raw table's entries outside the scope). The only gaps are the fields of
+the carrier's certificate (`CarrierGaps`, below), each marked `TODO (completeness gap)` with
+the change that discharges it and WireGuard's counterexample to the fact its proof reads
+today; a structural carrier has them all from the proofs
+(`CarrierCertificate.of_structural`), and the statements take no other hypothesis on the
+moves, the construction or the trace read off a leaf. `Tamalean/Test/Search/Completeness.lean`
+pins the marked fields.
 
 **The scope** (`Scope`), decided per model and per seed: a model, a seed, and
 the criteria. The model and the seed are the scope over any criteria
@@ -3033,8 +3040,7 @@ of them. Two searches are outside it, future work:
 - a union-element criterion, that of multiset union: the trace read off a
   solved leaf derives a class without a node that observes a `KU` by the
   construction of its term (`SolvedForm.kuStep`), whose two arguments the
-  criterion's split does not log (it logs the union's elements). The model's
-  carrier has no union today (`ModelScope.theory`); the condition is revisited
+  criterion's split does not log (it logs the union's elements). The condition is revisited
   when the statements cover the builtin equational theories. The model (`ModelScope`): a carrier without an equational builtin (structural,
 argument-wise at every constructor, no table of variants, no group), rules that apply no destructor, in their patterns and
 their side conditions (`GRuleRegistry.constructorOnlyB`,
@@ -3186,7 +3192,7 @@ attacker rule is not, such as `withLeak` in `Tamalean/Test/Checker/Chains.lean`
 scope and passed both old checks, and now leaves the statements. And the
 carrier records no commutative symbol, which `CriteriaScope.of_checks` takes as
 a hypothesis of its own: the requirements it builds from the checks read it.
-The model's part of the scope does not ask it (`ModelScope.theory`): no proof
+The model's part of the scope does not ask it: no proof
 of the statements reads the carrier's commutative symbols. Every model the
 frontend builds over a structural carrier meets the hypothesis: a structural
 carrier cannot record a constructor as commutative, and no carrier in the
@@ -3275,7 +3281,7 @@ sources (`TableScope.keepsInvariant`).
 | `actionsUnified` | every node's action is observed at its slot, as an action to which every solution of the equations modulo the theory gives its normal form | nodes | with the edges, one invariant: a step, a recorded step, a `coerce`, an edge, a case of a graph source; the substitution | |
 | `edgesUnified` | every edge joins two facts to which every solution of the equations modulo the theory gives one normal form | edges | with the actions | |
 | `kuPremisesLogged` | for every `KU` premise of a node, an action observed at a slot ordered before the node (by an ordering, an edge or a chain) to which every solution of the equations modulo the theory gives the normal form of the premise's `KU`, from which the trace read off a leaf supplies the premise | nodes | a step and a recorded step (their node's `KU` premises, and those of the `isend` exploiting an `In` premise), a `coerce` (it has none), a case of a graph source; the substitution | the evidence that every rule concluding a `KU` logs it, the search's on a model of the scope (`ModelScope.kuLogged`) and a source table's (`TableScope.checked`) |
-| `noNormalForm` | over a carrier without a table of variants and without a group, no normal-form condition | normal forms | a normal-form condition, which the checker builds only from a table or with a group; a case of a graph source; the substitution; a replacement, which adds none without a table | no table of variants and no group (`ModelScope.theory`), since the variants of an equation, a replacement by a variant's case and the normal-form condition of a construction add one |
+| `noNormalForm` | over a carrier without a table of variants and without a group, no normal-form condition | normal forms | a normal-form condition, which the checker builds only from a table or with a group; a case of a graph source; the substitution; a replacement, which adds none without a table | no table of variants and no group (`CarrierCertificate.of_structural`; a gap otherwise, `CarrierGaps.realized`, `reducible`, `unopened`), since the variants of an equation, a replacement by a variant's case and the normal-form condition of a construction add one |
 | `chainStarts` | every chain starts at a node of `irecv` or of a deconstruction rule | chains | a chain, a case of a graph source | |
 | `chainsAtKD` | every chain runs between positions of its nodes that carry `KD` | chains | a chain, a case of a graph source | |
 | `followed` | every node whose rule logs no action, and reads or concludes a `KD`, has an edge or a chain from its slot: the checker adds such a step for a premise, with the edge into it, or as the start of a chain. Its readers look only at a `KD` a step reads or concludes, and a protocol rule does neither, so a source may add the step of a protocol rule that logs nothing with nothing after it, as the exposure analysis does with the step that took the name (`Alice_send` in `dh.spthy`) | nodes | a step and a recorded step (which say what their case adds with them), a `coerce` (it logs an action), a case of a graph source | |
@@ -3349,10 +3355,38 @@ its names and applications (`GTerm.toPattern`). A realization of a reached conte
 realizes the seed (`Reached.holds_seed`): every case puts pieces in front of its
 context, or says what it says. This relates two contexts, so it is no field.
 
-**What the proofs read of the carrier** (`CarrierFacts`, `Core/Search/Completeness.lean`). The
-proofs read the scope's carrier (`ModelScope.theory`, `ModelScope.argwise`) in one place only,
-the theorem that gives these facts on a model of the scope (`ModelScope.carrierFacts`); every
-other proof takes the facts it uses. Each fact is a field of a structure of the place that
+**What the statements take of the carrier: its certificate** (`CarrierCertificate`,
+`Core/Search/Completeness.lean`). The scope asks nothing of the carrier (`ModelScope`); the
+statements take its certificate beside the scope (a field of `LemmaScope` and `CasesScope`, an
+argument of the statements from a seed). It holds three laws the frontend proves for every
+model (`TableLaws`, `SearchFacts`, `Normalization.Generic`) and the gaps (`CarrierGaps`, below):
+each the conclusion that a step of the proofs draws from a fact of the carrier that holds on a
+structural carrier and is false over Diffie–Hellman, stated for any carrier. A structural carrier
+without a table of variants or a group, argument-wise at every constructor, whose rules pass
+deconstruction before construction's check of one rule (`DeconstructionFirst.ruleOkB`, which the
+criteria's part of the scope asked before), has it from the proofs
+(`CarrierCertificate.of_structural`), so no statement is weaker than before; WireGuard's carrier
+has it modulo the gaps, and the statements apply to WireGuard's lemmas
+(`Examples/WireGuard/Completeness.lean`).
+
+| Gap (`CarrierGaps`) | Conclusion | Fact its proof reads today, and WireGuard's counterexample | Gap-map row |
+|---|---|---|---|
+| `invariant` | every context the checker reaches keeps the invariant (`InvariantOnReached`) | `NoTheoryCases.structural`: the carrier is not structural | 11 |
+| `noLast` | no context reached from a seed without a last position has one (`NoLastOnReached`) | `NoTheoryCases.structural` | 11 |
+| `seedRealized` | a realization of a reached context realizes the seed, last positions aside (`SeedRealizedOnReached`) | `NoTheoryCases.structural` | 11 |
+| `realized` | the trace read off a solved leaf realizes it, normal-form conditions included (that it is valid, generates each fresh name once and meets the criteria's checks is proved for every carrier, `BuiltFromSolved.traced`) | `TermFacts.constructorsNormal` (`exp(exp(g, ~0), one)` normalizes to `exp(g, ~0)`), `TermFacts.argwise` (false at `exp`, `mult`, `verify`, `true`), no table or group (`Invariant.noNormalForm`) | 12, 13, 16, 17 |
+| `equation` | an open leaf with an equation it does not satisfy has a move | `TermFacts.argwise` | 13, 14, 17 |
+| `sort` | … with a sort condition it does not meet | `TermFacts.constructorsNormal`, `TermFacts.argwise` | 13, 16, 17 |
+| `reducible` | … with a reducible normal-form condition | no table or group | 12 |
+| `freshTwice` | … with a fresh name nodes of two classes take | `TermFacts.constructorsNormal`, `TermFacts.argwise` | 13, 16, 17 |
+| `unopened` | … with a formula it has not opened | `TermFacts.constructorsNormal`, a structural carrier (`Ctx.normal_of_structural`) | 12, 16 |
+| `unordered` | … with a pending ordering of a `KD` before a `KU` | `TermFacts.constructorsNormal` | 16 |
+| `kdOfVariable` | … with a `KD` of a message variable | `TermFacts.equatedValues` (`exp(exp(g, ?0), ?1)` and `exp(exp(g, ?1), ?0)` equated, two values under `?i ↦ ~i`), `constructorsNormal`, `argwise` | 15, 16 |
+| `trace` | no open leaf fails only the trace check | `TermFacts`, `DeconstructionFirst.ruleOkB` (`d_exp_0`, `d_exp_1`, `d_mult_0`, `d_mult_1`, `d_inv_0` fail it) | 15, 16 |
+
+**What the proofs of the certificate read of a structural carrier** (`CarrierFacts`). The proofs
+of the gaps read the carrier through these facts (`CarrierFacts.of_structural`), and through that
+it has no table of variants or group; every other proof takes the facts it uses. Each fact is a field of a structure of the place that
 reads it, documented with its readers: the invariant's (`InvariantFacts`, in
 `Core/Search/Invariants.lean`, with what the framework reads of the carrier's
 constraints in `NoTheoryCases` and the laws of the tables of variants in `TableLaws`,
@@ -3380,7 +3414,7 @@ and the argument-wise gate refuses the group's symbols.
 | `SearchFacts.shapes` | the carrier's shape law (`GTheory.ShapeLaw`): normalizing a term without a destructor and a public name with a prime gives one, and the operations of its groups are no destructors | the search's moves at a context that passes the shape tests supply data without a public name with a prime (`SearchFacts.dataPass`), so its leaves are contexts the checker reaches (`SearchNamesUnprimed.of_scope`) | a structural carrier without a group, which is the identity on terms without destructors (`GTheory.ShapeLaw.of_structural`) |
 | `TermFacts.equatedValues` | two patterns the check equates after the definitions have one value under every valuation | the walk behind a `KD` of a variable; the construction does not: the check's equated patterns have one normal form under its valuation on every carrier (`normTerm_eval_eq_of_equated`, from `openEq_sound`), which the built trace's equations, instances and actions read | over a structural carrier, two patterns without destructors equal as open terms have one value (`eval_eq_of_openEq`) |
 | `TermFacts.constructorsNormal` | normalization commutes with every constructor | the built trace's values are the construction's and the check's comparisons drop the normalizer: the criteria the built trace meets (`SolvedPre.normTerm_eval`), the saturation's matches; two observed `KU`s equal as open terms are one pattern (`SolvedPre.res_eq_of_eval`), which the criteria and the replay's syntactic merges read (`SolvedPre.classRep_eq_of_ku`), while the rest of the replay reads normal forms and the argument-wise gate at a split head (`SolvedPre.stepless_func`, `logsB_kuStep`); two facts without destructors of one normal form are one (`resFact_eq_of_factsUnified`) | a structural carrier |
-| `TermFacts.argwise` | the carrier's argument-wise gate admits every constructor | the split of a `KU`, the criteria the built trace meets, the walk behind a `KD` of a variable, and the moves of an equation, a sort condition and a fresh name two nodes take (over a carrier with ground equations, the cases of sort conditions and equations are stated without it, `GroundProgress.lean`) | `ModelScope.argwise` |
+| `TermFacts.argwise` | the carrier's argument-wise gate admits every constructor | the split of a `KU`, the criteria the built trace meets, the walk behind a `KD` of a variable, and the moves of an equation, a sort condition and a fresh name two nodes take (over a carrier with ground equations, the cases of sort conditions and equations are stated without it, `GroundProgress.lean`) | a hypothesis of `CarrierCertificate.of_structural` |
 | `TermFacts.generic` | the carrier is generic (`Normalization.Generic`): an injective renaming of fresh atoms into names two terms without destructors do not mention, fresh or public, reflects equality of their normal forms | the exactness of the check for the built trace: two patterns of a leaf the check does not equate have two values modulo the theory there (`evalT_ne_of_not_equated`), and two of one value are equal as open terms (`openEq_of_valuation_eq`, `actOpenEq_of_evalT_eq`, `SolvedPre.res_openEq_of_evalT`), so the disequations and the negated actions of the built trace hold, and the replay's fresh names are its own (`SolvedPre.not_taken`, `SolvedLaid.node_node`); on the roadmap's example, `¬(?x = ?y ⊕ ~a)` under xor holds on the trace whether `?x` and `?y` get fresh names or primed public ones | a carrier argument-wise at every constructor (`GTheory.generic_of_normArgwise`); under a theory, every rewrite theory whose equations mention no name (`ModuloTheory.generic`), which Diffie–Hellman's, xor's and multiset union's do not (`Test/Theories/Genericity.lean`) |
 
 **The construction** (`Layout.lean`) reads the trace off the leaf's graph, and
@@ -3474,7 +3508,8 @@ whose substitution would capture a variable (it now renames the binders apart,
 `NNFFormula.substApart`). `SolvedTwoSends` there, with two receipts of one
 message and a universal guarded by `K`, realizes its leaf.
 
-The trace built from a solved leaf has no gap left. Its providers, read off the
+The trace built from a solved leaf has no gap left on a structural carrier (on another, its
+realization is the certificate's gap `CarrierGaps.realized`). Its providers, read off the
 leaf's edges, are a provider assignment of it that names the providers of the
 edges (`BuiltFromSolved.edgeProviders`, from `SolvedLaid.providers` and
 `SolvedLaid.edgesProvided`): every premise with an edge has its source, every
@@ -3636,8 +3671,7 @@ nor at those of their right-hand sides, the cases of sort conditions,
 equations and normal-form conditions are stated from what such a carrier gives
 (`GroundHeads`, `Tamalean/Core/Search/GroundProgress.lean`). No statement reads
 them yet: the completeness theorem still excludes carriers with ground equations
-(`ModelScope.theory` asks for no table of variants, `ModelScope.argwise` for the
-argument-wise gate at every constructor), and `move_of_unsolved` does not call
+(over such a carrier, their cases are gaps of the carrier's certificate, `CarrierGaps`), and `move_of_unsolved` does not call
 these lemmas. Every layer of a model's equations over a carrier without tables
 that is argument-wise at every constructor but the destructors has `GroundHeads`,
 given that each ground equation's head is at its rule's arity, its right-hand

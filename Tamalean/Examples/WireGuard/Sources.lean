@@ -82,8 +82,9 @@ by_induction`** (`Refutation.Search.CasesScope`, all but its model and criteria)
 takes it (`Induction.casesReady`), each of its five step cases passes the checks of the seed's part
 (`Ctx.seedScopeB`), and the witness evaluator decides its negation.  The negated consequent of each
 step case has universals guarded by `KU`, `∀ #k. ¬ KU(x1) @ #k ∨ ¬ #k < #i`, which the scope admits,
-as Tamarin admits any action as a guard.  The model itself is outside the scope, by its carrier
-(Diffie–Hellman with a ground equation) and its tables (`LIMITATIONS.md` §6.1). -/
+as Tamarin admits any action as a guard.  The model enters the scope modulo its carrier's gaps,
+with the entries of its raw table that are in the scope (`Completeness.lean`); the tables `certify`
+proves `sources` with are outside (`LIMITATIONS.md` §6.1). -/
 example : Refutation.Induction.casesReady [] sourcesFormula = true ∧
     (∀ ctx ∈ Refutation.Induction.stepCases [] sourcesFormula,
       (Refutation.Induction.certifyCase ctx ([] : List (ReusableLemma registry))).seedScopeB

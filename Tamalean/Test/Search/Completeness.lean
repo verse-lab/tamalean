@@ -297,14 +297,17 @@ structures of hypotheses, one for each known gap.  This file checks
   class of a step that does not log it, has a move there: the origin of the `KU`, which the
   search's last tier proposes where the criteria merge two loggings of one `KU`, and whose cases
   close;
-* that no gap is left: no hypothesis of the statements is marked as one (its docstring would
-  start with `TODO (completeness gap):`), and `LIMITATIONS.md` (§6.1) lists none;
+* which gaps are left: the fields of the carrier's certificate marked as gaps (their docstrings
+  start with `TODO (completeness gap):`, `CarrierGaps`), which a structural carrier gets from the
+  proofs (`CarrierCertificate.of_structural`), and no other hypothesis of the statements;
+  `LIMITATIONS.md` (§6.1) lists them;
 * how many invariants the central list has (`Invariant`, one field per invariant the search
   maintains), and that each field is documented.  `LIMITATIONS.md` lists them (§6.1), one row
   each; an invariant added or removed changes the count here;
-* how many facts the proofs read of the carrier (`CarrierFacts`, and the structures of its
-  fields: `InvariantFacts`, `NoTheoryCases`, `TableLaws`, `SearchFacts`, `TermFacts`), and that each is
-  documented.  `LIMITATIONS.md` lists them (§6.1), one row each; a fact added or removed changes
+* how many facts the statements take of the carrier (`CarrierCertificate`, `CarrierGaps`) and
+  the proofs of the certificate read of a structural carrier (`CarrierFacts`, and the structures
+  of its fields: `InvariantFacts`, `NoTheoryCases`, `TableLaws`, `SearchFacts`, `TermFacts`), and
+  that each is documented.  `LIMITATIONS.md` lists them (§6.1), one row each; a fact added or removed changes
   the count here.
 -/
 
@@ -1428,6 +1431,13 @@ private theorem tableScope : TableScope registry (D.withGraphSources []) registr
     (fun e he => (registry_sourceTable.checked e he).checks) (by decide +kernel)
     (by decide +kernel) (by decide +kernel)
 
+/-- **MinimalPSK's carrier has the certificate** (`CarrierCertificate.of_structural`), every gap
+proved: structural, without a table of variants or a group, argument-wise at every constructor, and
+every rule passes deconstruction before construction's check of one rule. -/
+theorem carrierCertificate : CarrierCertificate registry :=
+  .of_structural (by decide +kernel) (fun f => by cases f <;> decide +kernel)
+    (fun lr h => List.all_eq_true.mp (by decide +kernel) lr h)
+
 /-- **MinimalPSK's model is in the scope**: a structural carrier without tables of variants,
 groups or commutative symbols, argument-wise at every constructor, rules without destructors whose side conditions are on
 variables, Tamarin's intruder (the attacker's rules, `pub` and `gen_fresh`, the construction rule
@@ -1438,7 +1448,6 @@ record, and with no leaf closed in Lean's context, which the kernel decides
 (`TableScope.of_scopeB`), symbol tables with every fact and action symbol, and no public name with
 a prime. -/
 theorem modelScope : ModelScope registry D where
-  theory := by decide +kernel
   rules := by decide +kernel
   attacker := by decide +kernel
   inFromSend := by decide +kernel
@@ -1448,7 +1457,6 @@ theorem modelScope : ModelScope registry D where
   kuConcluded := by decide +kernel
   frOnlyFromFr := by decide +kernel
   sides := by decide +kernel
-  argwise := fun f => by cases f <;> decide +kernel
   graphSources := ⟨registry_sourceTable, tableScope, .ofTable rfl⟩
   tables := ⟨fun s => by cases s <;> decide +kernel, fun a => by cases a <;> decide +kernel⟩
   names := by decide +kernel
@@ -1460,8 +1468,7 @@ definitions as soon as it has them. -/
 theorem criteriaScope :
     CriteriaScope registry D [registryPairingHead] registryDeductionOrder
       (.ofConstruction registryFreshConstruction) :=
-  (CriteriaScope.of_builtin registry_mergeFacts _ _ (by simp)
-    fun lr h => List.all_eq_true.mp (by decide +kernel) lr h).withSources _
+  (CriteriaScope.of_builtin registry_mergeFacts _ _ (by simp)).withSources _
 
 /-- The built-in criteria's theory has no symbols: the attacks over them are in the strong form
 (`SearchReachable.attack_of_solved`, `SearchReachable.not_holds_of_solved`). -/
@@ -1472,7 +1479,8 @@ deconstruction before construction's check with the carrier's roots law, and fre
 construction check, with the registry's shape and a carrier without commutative symbols.  The requirements it
 builds keep the traces of the ones the frontend declares. -/
 example :=
-  CriteriaScope.of_checks (heads := [registryPairingHead]) modelScope registry_mergeFacts
+  CriteriaScope.of_checks (heads := [registryPairingHead]) (fun f => by cases f <;> decide +kernel)
+    registry_mergeFacts
     ⟨axioms, [registerPsk, revealPsk, initA, initB, i1Send, r1Receive, b2Send, a2Receive], [],
       ⟨rfl, by decide +kernel⟩⟩
     (by decide +kernel) registryDeconstructionFirst.roots registryFreshConstruction (by simp)
@@ -1503,6 +1511,7 @@ of them (`SourcesCertified.ofTable`). -/
 private theorem nonceSecrecyScope : LemmaScope registry D nonceSecrecy [] [registryPairingHead]
     registryDeductionOrder (.ofConstruction registryFreshConstruction) where
   model := modelScope
+  carrier := carrierCertificate
   criteria := criteriaScope
   closed := by decide +kernel
   seed := by decide +kernel
@@ -1550,6 +1559,7 @@ is guarded by `KU`, which the scope admits, as Tamarin admits any action as a gu
 private theorem kuPairScope : LemmaScope registry D kuPairComponent [] [registryPairingHead]
     registryDeductionOrder (.ofConstruction registryFreshConstruction) where
   model := modelScope
+  carrier := carrierCertificate
   criteria := criteriaScope
   closed := by decide +kernel
   seed := by decide +kernel
@@ -1575,6 +1585,7 @@ guarded by `KU`. -/
 private theorem nonceSourcesScope : LemmaScope registry D nonceSources [] [registryPairingHead]
     registryDeductionOrder (.ofConstruction registryFreshConstruction) where
   model := modelScope
+  carrier := carrierCertificate
   criteria := criteriaScope
   closed := by decide +kernel
   seed := by decide +kernel
@@ -2129,9 +2140,13 @@ open KnownLate Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
 /-- The data `certify` runs with on the model: its criteria's, the built-in ones'. -/
 abbrev knownD := (HasRedundancyCriteria.criteria (registry := registry)).checkerData
 
+/-- **The model's carrier has the certificate** (`CarrierCertificate.of_structural`). -/
+theorem knownLateCarrier : CarrierCertificate registry :=
+  .of_structural (by decide +kernel) (fun f => by cases f <;> decide +kernel)
+    (fun lr h => List.all_eq_true.mp (by decide +kernel) lr h)
+
 /-- **The model is in the scope**, with the empty source table. -/
 theorem knownLateModelScope : ModelScope registry knownD where
-  theory := by decide +kernel
   rules := by decide +kernel
   attacker := by decide +kernel
   inFromSend := by decide +kernel
@@ -2141,7 +2156,6 @@ theorem knownLateModelScope : ModelScope registry knownD where
   kuConcluded := by decide +kernel
   frOnlyFromFr := by decide +kernel
   sides := by decide +kernel
-  argwise := fun f => by cases f <;> decide +kernel
   graphSources := ⟨[], TableScope.nil, .ofTable rfl⟩
   tables := ⟨nofun, fun a => by cases a <;> decide +kernel⟩
   names := by decide +kernel
@@ -2156,8 +2170,8 @@ lemma. -/
 example : LemmaScope registry knownD knownFirst [] [registryPairingHead] registryDeductionOrder
     (.ofConstruction registryFreshConstruction) where
   model := knownLateModelScope
+  carrier := knownLateCarrier
   criteria := CriteriaScope.of_builtin registry_mergeFacts _ _ (by simp)
-    fun lr h => List.all_eq_true.mp (by decide +kernel) lr h
   closed := by decide +kernel
   seed := by decide +kernel
   negationDecided := by decide +kernel
@@ -2233,14 +2247,31 @@ meta def markedGaps : MetaM (List Name) := do
     if (`Tamalean.Core.Refutation.Search).isPrefixOf n then
       if ((← findDocString? env n).getD "").startsWith "TODO (completeness gap):" then
         out := n :: out
-  return out
+  return (out.toArray.qsort (·.toString < ·.toString)).toList
 
-/-! No gap is left: the statements take no hypothesis on the moves, nor on the trace read off a
-leaf. -/
+/-! The gaps are the fields of the carrier's certificate that a structural carrier gets from the
+proofs (`CarrierCertificate.of_structural`) and every other carrier, WireGuard's among them,
+takes as hypotheses (`CarrierGaps`): the statements take no other hypothesis on the moves, nor on
+the trace read off a leaf.  A row of the gap map that discharges one deletes its field here. -/
 
-/-- info: [] -/
+/--
+info: [`Tamalean.Core.Refutation.Search.CarrierGaps.equation, `Tamalean.Core.Refutation.Search.CarrierGaps.freshTwice,
+  `Tamalean.Core.Refutation.Search.CarrierGaps.invariant, `Tamalean.Core.Refutation.Search.CarrierGaps.kdOfVariable,
+  `Tamalean.Core.Refutation.Search.CarrierGaps.noLast, `Tamalean.Core.Refutation.Search.CarrierGaps.realized,
+  `Tamalean.Core.Refutation.Search.CarrierGaps.reducible, `Tamalean.Core.Refutation.Search.CarrierGaps.seedRealized,
+  `Tamalean.Core.Refutation.Search.CarrierGaps.sort, `Tamalean.Core.Refutation.Search.CarrierGaps.trace,
+  `Tamalean.Core.Refutation.Search.CarrierGaps.unopened, `Tamalean.Core.Refutation.Search.CarrierGaps.unordered]
+-/
 #guard_msgs in
 #eval markedGaps
+
+/-- info: (12, 12) -/
+#guard_msgs in
+#eval markedFields ``CarrierGaps
+
+/-- info: (4, 0) -/
+#guard_msgs in
+#eval markedFields ``CarrierCertificate
 
 /-! ## The central list of invariants -/
 
@@ -2260,6 +2291,14 @@ meta def documentedFields (n : Name) : MetaM (Nat × Nat) := do
 /-- info: (3, 3) -/
 #guard_msgs in
 #eval documentedFields ``CarrierFacts
+
+/-- info: (4, 3) -/
+#guard_msgs in
+#eval documentedFields ``CarrierCertificate
+
+/-- info: (12, 12) -/
+#guard_msgs in
+#eval documentedFields ``CarrierGaps
 
 /-- info: (2, 2) -/
 #guard_msgs in
