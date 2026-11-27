@@ -210,6 +210,25 @@ builtins: diffie-hellman
 rule A: [Fr(~x)] --> [Out(exp('g', ~x))]
 end
 
+/-! ## `Fr` of a term other than a variable
+
+Tamarin's wellformedness check asks that `Fr` take a fresh or a message variable
+(`freshFactArguments`); the frontend warns.  Over Diffie–Hellman, whose constructors have
+equations, a rule whose `Fr` takes an application is outside the completeness statements: the
+model's part of the scope asks that every `Fr` take a name or a variable
+(`GRuleRegistry.frTakesAtomB`, `ModelScope.frTakesAtom`). -/
+
+/--
+warning: tamarin_theory: rule `A`: Fr facts must only use a fresh- or a msg-variable (Tamarin's wellformedness check): Fr('g'^~x). Over a theory whose constructors have equations, a model with such a rule is outside the completeness statements
+-/
+#guard_msgs in
+tamarin_theory FbFrApp
+builtins: diffie-hellman
+rule A: [Fr(~x), Fr('g'^~x)] --> [Out(~x)]
+end
+
+example : FbFrApp.registry.frTakesAtomB = false := by decide +kernel
+
 /-! ## The laws of the carrier the completeness proofs read
 
 The frontend emits them for every model where they elaborate (`emitCarrierLaws`): the laws of the

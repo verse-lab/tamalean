@@ -524,6 +524,114 @@ theorem evalNormal_of_constructorOnly {T : GTheory Sig}
       rw [hf, hl args fun a ha => ih a ha (h.2 a ha)]
       rfl
 
+/-- The arguments of an application whose instance under normal forms is a normal form by its
+shape (`evalNormal`) are so, at a symbol at which the carrier normalizes argument-wise. -/
+theorem evalNormal_func_parts {T : GTheory Sig} {f : Sig.FunSym} {args : List Sig.GTermPattern}
+    (h : evalNormal T (.func f args) = true) :
+    T.argwise f = true ∧ ∀ a ∈ args, evalNormal T a = true := by
+  have h' : (T.argwise f && evalNormalList T args) = true := h
+  rw [Bool.and_eq_true] at h'
+  refine ⟨h'.1, ?_⟩
+  have hl : ∀ ps : List Sig.GTermPattern, evalNormalList T ps = true →
+      ∀ a ∈ ps, evalNormal T a = true := by
+    intro ps hps
+    induction ps with
+    | nil => intro _ ha; cases ha
+    | cons q qs ihq =>
+        simp only [evalNormalList, Bool.and_eq_true] at hps
+        intro a ha
+        rcases List.mem_cons.mp ha with rfl | ha
+        · exact hps.1
+        · exact ihq hps.2 a ha
+  exact hl args h'.2
+
+/-- **The encoding of a pattern whose instance under normal forms is a normal form by its shape
+(`evalNormal`) is a normal form**: the carrier fixes the atoms, and normalizes an application at
+such a symbol argument by argument (`GTheory.argwise_sound`). -/
+theorem normTerm_encode_of_evalNormal (T : GTheory Sig) :
+    ∀ p : Sig.GTermPattern, evalNormal T p = true → T.normTerm p.encode = p.encode := by
+  intro p
+  induction p using GTermPattern.inductionOn with
+  | metaVar m => intro _; exact T.atomsFixed.1 _
+  | fresh n => intro _; exact T.atomsFixed.1 _
+  | const c => intro _; exact T.atomsFixed.2 c
+  | func f args ih =>
+      intro h
+      obtain ⟨hf, ha⟩ := evalNormal_func_parts h
+      rw [GTermPattern.encode_func, T.argwise_sound f hf, List.map_map]
+      congr 1
+      exact List.map_congr_left fun a hm => ih a hm (ha a hm)
+
+/-- A pattern with a normal form as its instance under normal forms by its shape (`evalNormal`)
+is its own open normal form. -/
+theorem normPat_of_evalNormal (T : GTheory Sig) {t : Sig.GTermPattern}
+    (ht : evalNormal T t = true) : Search.normPat T t = t := by
+  unfold Search.normPat
+  rw [normTerm_encode_of_evalNormal T _ ht, GTermPattern.decode_encode]
+
+/-- **A pattern with a normal form as its instance under normal forms by its shape (`evalNormal`)
+is read as it stands** (`normBelow`): it is its own open normal form, and so are its
+arguments. -/
+theorem normBelow_of_evalNormal (T : GTheory Sig) :
+    ∀ {t : Sig.GTermPattern}, evalNormal T t = true → normBelow T t = t := by
+  intro t
+  induction t using GTermPattern.inductionOn with
+  | func f args ih =>
+      intro ht
+      rw [normBelow_eq, normPat_of_evalNormal T ht]
+      split
+      · rfl
+      · obtain ⟨-, ha⟩ := evalNormal_func_parts ht
+        show GTermPattern.func f (args.map (normBelow T)) = _
+        congr 1
+        exact (List.map_congr_left fun q hq => ih q hq (ha q hq)).trans (List.map_id _)
+  | metaVar _ | fresh _ | const _ =>
+      intro ht
+      rw [normBelow_eq, normPat_of_evalNormal T ht]
+      split <;> rfl
+
+/-- **A pattern with a normal form as its instance under normal forms by its shape
+(`evalNormal`) is read as it stands** (`normNodeTerm`), over every carrier. -/
+theorem normNodeTerm_of_evalNormal (T : GTheory Sig) {t : Sig.GTermPattern}
+    (ht : evalNormal T t = true) : normNodeTerm T t = t := by
+  unfold normNodeTerm
+  split
+  · rfl
+  · exact normBelow_of_evalNormal T ht
+
+/-- **Every term of the instance of a node in normal form is read as it stands**
+(`normNodeTerm`): the node is its own normal form (`Constraint.toNormal`), written as it is where
+each term of its instance has a normal form as its instance by its shape (`evalNormal`), or with
+each term read so. -/
+theorem normNodeTerm_inst_of_normal {T : GTheory Sig} {s : TimeMetaId} {n : Node Sig}
+    (h : (Constraint.node s n).toNormal T = .node s n) {t : Sig.GTermPattern} (ht : t ∈ n.inst) :
+    normNodeTerm T t = t := by
+  by_cases hs : T.constructorStructural = true
+  · simp only [normNodeTerm, hs, ↓reduceIte]
+  by_cases ha : (Constraint.node s n).argwiseOnly T = true
+  · have hl : evalNormalList T n.inst = true := ha
+    have hall : ∀ ps : List Sig.GTermPattern, evalNormalList T ps = true →
+        ∀ a ∈ ps, evalNormal T a = true := by
+      intro ps hps
+      induction ps with
+      | nil => intro _ ha; cases ha
+      | cons q qs ihq =>
+          simp only [evalNormalList, Bool.and_eq_true] at hps
+          intro a ha
+          rcases List.mem_cons.mp ha with rfl | ha
+          · exact hps.1
+          · exact ihq hps.2 a ha
+    exact normNodeTerm_of_evalNormal T (hall _ hl t ht)
+  · rw [Constraint.toNormal_node] at h
+    simp only [hs, ha, Bool.or_self, Bool.false_eq_true, ↓reduceIte, Constraint.node.injEq,
+      true_and] at h
+    have hi : n.inst.map (normNodeTerm T) = n.inst := congrArg Node.inst h
+    obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem ht
+    have := congrArg (·[k]?) hi
+    simp only [List.getElem?_map, List.getElem?_eq_getElem hk, Option.map_some,
+      Option.some.injEq] at this
+    exact this
+
 /-- **An equation without destructors is written as it is**, over a carrier argument-wise at
 every symbol that is no destructor: every application in it is at such a symbol
 (`Constraint.toNormal_of_argwiseOnly`). -/
@@ -800,6 +908,11 @@ theorem Ctx.normal_map_toNormal (T : GTheory Sig) (X : Ctx Sig) :
   intro c hc
   obtain ⟨d, -, rfl⟩ := List.mem_map.mp hc
   exact Constraint.toNormal_idem T d
+
+/-- **A context written in normal form is in normal form** (`Ctx.toNormal`), as the tactics write
+the context a search starts from, the seed of a lemma among them. -/
+theorem Ctx.normal_toNormal (T : GTheory Sig) (ctx : Ctx Sig) : Ctx.Normal T (ctx.toNormal T) :=
+  Ctx.normal_map_toNormal T ctx
 
 /-- **Over a carrier whose constructors have no equations, every context is in normal form.** -/
 theorem Ctx.normal_of_structural {T : GTheory Sig} (h : T.constructorStructural = true)

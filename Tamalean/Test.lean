@@ -82,6 +82,7 @@ public import Tamalean.Test.Search.ReadOffGaps
 public import Tamalean.Test.Search.RefutationSearch
 public import Tamalean.Test.Search.ReportedTraces
 public import Tamalean.Test.Search.Seed
+public import Tamalean.Test.Search.SeedNormalForm
 public import Tamalean.Test.Search.SolvedCheck
 public import Tamalean.Test.Search.SolvedCheckHarness
 public import Tamalean.Test.Search.SolvedFormulas

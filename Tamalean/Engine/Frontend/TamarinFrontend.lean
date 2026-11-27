@@ -612,6 +612,55 @@ partial def genTerm (letMap : Std.HashMap String Syntax) (vars : Std.HashMap Str
       genTerm (letMap.insert stx[1].getId.toString stx[3]) vars stx[5]
   | k => throwError "tamarin_theory: unsupported term (kind {k}): {stx}"
 
+/-- What the term of an `Fr` fact is, after its `let` bindings and parentheses: a message or a
+fresh variable, which Tamarin's wellformedness check asks (`freshFactArguments`,
+`Theory/Tools/Wellformedness.hs`); a public variable or a name; or an application, a declared
+constant (`one`, `c/0`) among them. -/
+inductive FrTerm where
+  | variable
+  | atom
+  | application
+  deriving Inhabited
+
+/-- `FrTerm` of a term, `bc` the identifiers that denote constants. -/
+partial def frTerm (bc : Std.HashSet String) (letMap : Std.HashMap String Syntax)
+    (stx : Syntax) : FrTerm :=
+  match stx.getKind with
+  | ``varT =>
+      let name := stx[0].getId.toString
+      match letMap.get? name with
+      | some t => frTerm bc letMap t
+      | none => if bc.contains name then .application else .variable
+  | ``freshT => .variable
+  | `tamt.pseudo.antiquot | ``constT | `tamarinQuotedNameT => .atom
+  | ``parenT => frTerm bc letMap stx[1]
+  | ``letT => frTerm bc (letMap.insert stx[1].getId.toString stx[3]) stx[5]
+  | _ => .application
+
+/-- **Tamarin's wellformedness check on the term of an `Fr` premise**, as a warning: "Fr facts
+must only use a fresh- or a msg-variable" (`freshFactArguments`,
+`Theory/Tools/Wellformedness.hs`).  Where the term is an application, the model is outside the
+completeness statements over a theory whose constructors have equations, whose scope asks that
+every `Fr` take a name or a variable (`ModelScope.frTakesAtom`): a node in normal form then takes
+a fresh name the search and the check may read apart.  That is all the scope asks for normal form:
+it asks nothing of how a lemma writes its terms, whose seed the tactics write in normal form
+before the search (`Ctx.toNormal`). -/
+def warnFrTerm (rule : String) (letMap : Std.HashMap String Syntax) (stx : Syntax) : GenM Unit := do
+  unless stx[1].getId.toString == "Fr" do return
+  let args := factArgs stx
+  unless args.size == 1 do return
+  let shown := (stx.reprint.getD "").trimAscii.toString
+  match frTerm (← get).constIdents letMap args[0]! with
+  | .variable => pure ()
+  | .atom =>
+      logWarningAt stx m!"tamarin_theory: rule `{rule}`: Fr facts must only use a fresh- or a \
+        msg-variable (Tamarin's wellformedness check): {shown}"
+  | .application =>
+      logWarningAt stx m!"tamarin_theory: rule `{rule}`: Fr facts must only use a fresh- or a \
+        msg-variable (Tamarin's wellformedness check): {shown}. Over a theory whose \
+        constructors have equations, a model with such a rule is outside the completeness \
+        statements"
+
 /-- Generate one fact of a rule; `conclusion` says on which side of the rule it stands. -/
 def genFact (letMap : Std.HashMap String Syntax) (vars : Std.HashMap String Nat)
     (conclusion : Bool) (stx : Syntax) : GenM String := do
@@ -688,6 +737,7 @@ def genRule (stx : Syntax) : GenM (String × String × String) := do
           this); write the variable with one sort"
     else sortOf := sortOf.insert x sort
   let (order, vars, sorts) := orderVars consts letMap allTerms
+  for p in prems do warnFrTerm name letMap p
   let premStrs ← prems.mapM (genFact letMap vars false ·)
   let actStrs  ← acts.mapM (genAction letMap vars ·)
   let conclStrs ← concls.mapM (genFact letMap vars true ·)

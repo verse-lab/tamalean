@@ -18,6 +18,7 @@ public import Tamalean.Core.FullAttacker.Instance
 public import Tamalean.Core.Search.SearchConcrete
 public import Tamalean.Core.Search.Invariants
 public import Tamalean.Core.Search.PremiseSources
+public import Tamalean.Core.Search.NormalInvariant
 public import Tamalean.Core.Search.Invariant.TakersCover
 public import Tamalean.Core.Search.EquationMoves
 import Tamalean.Core.Normalized.NodeNormalSound
@@ -105,9 +106,10 @@ from them, and a fourth, of what `certify` gets, from the third:
   solved constraint system; or a failure only where every leaf it failed with ran out of fuel.  What `certifyData` takes of the search is proved (`CertifyData.lean`),
   with no gap more.
 * **`certify` is never stuck on a lemma** (`certify_never_stuck`).  The four statements above start
-  from any seed `ctx₀`.  `certify` searches from the seed of the lemma `φ` it is given
-  (`Seed.certifySeed`: `Seed.seedOf φ`, with the reused lemmas seeded into it), which a trace of
-  the model realizes exactly where it violates `φ` (`Seed.seedOf_spec`).  So the last statement
+  from any seed `ctx₀`.  `certify` searches from the seed of the lemma `φ` it is given, with the
+  reused lemmas seeded into it (`Seed.certifySeed`), in normal form (`Ctx.toNormal`), which a
+  trace of the model realizes exactly where it violates `φ` (`Seed.seedOf_spec`,
+  `CtxRealized.toNormal_iff`).  So the last statement
   holds of the lemma, the gap between the seed and the lemma closed
   (`EvaluatorGap.of_certifySeed`), for a lemma of the scope (`LemmaScope`: the seed's part of the
   scope read as checks the kernel decides on the lemma, and the lemma guarded as Tamarin asks,
@@ -349,8 +351,9 @@ under another pattern (`hasMove_of_freshTwice`, `FreshMoves.lean`); and that, wh
 substitutes definitions, as the scope asks, a leaf with no move has no such node
 (`not_unrestatedFresh_of_eager`): every node covers its rule's parameters
 (`Invariant.takersCover`), and the leaf meets every sort condition, which the check tests before
-the supplies.  On every carrier where the nodes take fresh names in normal form, the check and the
-search then compare the same names (`movesAt_freshTwice_of_normal`); a name a step of `fr`
+the supplies.  On every carrier, the nodes of a leaf take fresh names in normal form, since every
+context the checker reaches is in normal form and every `Fr` takes a name or a variable, so the
+check and the search compare the same names (`movesAt_freshTwice`); a name a step of `fr`
 generates is an atom, by its rule's side condition.  That an equation the leaf does not satisfy
 has a move, the decomposition of
 the smallest that fails, or is closed (`not_equation_of_noMove`, `EquationMoves.lean`): a
@@ -1234,6 +1237,22 @@ theorem SourcesCertified.ofTables {registry : GRuleRegistry Sig} {D : CriteriaDa
       exact .inl ⟨e, he, rfl, hs e he⟩
     · exact .inr (hp g hg)
 
+/-- The fact is no `Fr` of an application: an `Fr` that takes a name or a variable, or another
+fact. -/
+@[expose] def _root_.Tamalean.Core.GFactPattern.frTakesAtom : GFactPattern Sig → Bool
+  | .Fr (.func _ _) => false
+  | _ => true
+
+/-- **Every `Fr` premise of a rule of the registry takes a name or a variable**, over a carrier
+whose constructors have equations (`GFactPattern.frTakesAtom`).  Tamarin's wellformedness check
+asks a fresh or a message variable (`freshFactArguments`, `Theory/Tools/Wellformedness.hs`); the
+proofs need less, a term every carrier reads as it stands, and over a carrier whose constructors
+have no equations nothing. -/
+@[expose] def _root_.Tamalean.Core.GRuleRegistry.frTakesAtomB (registry : GRuleRegistry Sig) :
+    Bool :=
+  registry.theory.constructorStructural ||
+    registry.rules.all fun lr => lr.rule.premises.all GFactPattern.frTakesAtom
+
 /-- **The model's part of the scope**: the registry `registry`, with the data `D` its search runs
 with, whatever criteria they are the data of (those are `CriteriaScope`,
 which `Scope` adds).  Each field is decided once per model.  Its attacker is Tamarin's intruder:
@@ -1324,6 +1343,14 @@ structure ModelScope (registry : GRuleRegistry Sig)
   observes as a `KU` or a `K`, logs nothing else, and a negated action at the class holds.  A
   registry with an attacker rule of its own that logs `K(x)` and `Leak(x)` is outside. -/
   actionsAlone : registry.attackerActionsAloneB = true
+  /-- **Every `Fr` premise of a rule takes a name or a variable**, over a carrier whose
+  constructors have equations (`GRuleRegistry.frTakesAtomB`), as Tamarin's wellformedness check
+  asks ("Fr facts must only use a fresh- or a msg-variable", `freshFactArguments`,
+  `Theory/Tools/Wellformedness.hs`): the fresh names the nodes of a context in normal form take are
+  then in normal form (`freshTakenNormal_of_normal`), which the search and the check compare.  A
+  rule with `Fr(exp(~x, one))` over Diffie–Hellman is outside: its node takes `~x` after
+  normalization, written `exp(~x, one)`.  The frontend warns of such a rule. -/
+  frTakesAtom : registry.frTakesAtomB = true
 
 /-- The source table among whose entries are the model's graph sources
 (`ModelScope.graphSources`). -/
@@ -1362,9 +1389,11 @@ theorem _root_.Tamalean.Core.GTheory.structural_of_scopeCarrierB {T : GTheory Si
   exact ⟨h.1.1, h.1.2, h.2⟩
 
 /-- **The seed's part of the scope**: the context the search starts from, the lemma's negation
-with the lemmas seeded into it, as the tactic builds it (`Seed.certifySeed`, `enterSeed`), over the
-registry `registry`, whose theory the witness evaluator reads.  Each field is decided on the seed
-(`Ctx.seedScopeB`). -/
+with the lemmas seeded into it, in normal form, as the tactic builds it (`Seed.certifySeed`,
+`enterSeed`, `Ctx.toNormal`), over the registry `registry`, whose theory the witness evaluator
+reads.  Each field but the last is decided on the seed (`Ctx.seedScopeB`); the last holds of
+every context the tactics start a search from, which they write in normal form
+(`SeedScope.of_seedScopeB`). -/
 structure SeedScope (registry : GRuleRegistry Sig) (ctx₀ : Ctx Sig) : Prop where
   /-- It has no constraint but formulas, as `enterSeed` builds it, and last positions, as the step
   case of an induction has one (`Ctx.formulasAndLastB`): no node and no normal-form condition. -/
@@ -1409,6 +1438,15 @@ structure SeedScope (registry : GRuleRegistry Sig) (ctx₀ : Ctx Sig) : Prop whe
   checks of every lemma, so that every context the checker reaches is (`Invariant.shape`).  A
   lemma written in Lean that applies `pair` to one argument is outside. -/
   wellFormed : ctx₀.wellFormedB = true
+  /-- It is in normal form (`Ctx.Normal`): every constraint is its own normal form
+  (`Constraint.toNormal`).  No check decides it: the tactics write the context they start a search
+  from in normal form (`Ctx.toNormal`), the seed of a lemma among them, which is in normal form
+  (`Ctx.normal_toNormal`), so a lemma that writes a term another way than its normal form, such as
+  `exp(exp('g', x), one)` for `'g'^x`, is in the scope where its seed in normal form passes the
+  checks.  The checker writes what it adds in normal form, so every context it reaches is in
+  normal form too (`Reached.normal`).  Over a carrier whose constructors have no equations, every
+  context is (`Ctx.normal_of_structural`). -/
+  normal : Ctx.Normal registry.theory ctx₀
 
 /-- **The scope over any criteria**: a model (`ModelScope`) and a seed (`SeedScope`), and criteria
 whose data `D` the search runs with that include the built-in ones (`BuiltinIncluded`), with any
@@ -1820,19 +1858,6 @@ structure CarrierGaps (registry : GRuleRegistry Sig) : Prop where
     Scope registry D ctx₀ heads R F → ∀ {l : OpenLeaf Sig}, OpenReachable registry D ctx₀ l →
     ReducibleResidual registry l.ctx → ∀ {p : Sig.GTermPattern},
     leafFailure registry D lemmas l = .ok (some (.equations (.reducible p))) → HasMove registry D l
-  /-- TODO (completeness gap): **an open leaf with a fresh name that nodes of two classes take has
-  a move.**  The proof (`movesAt_freshTwice_of_normal`) reads one fact of the carrier: at every
-  leaf the search reaches and leaves open, the fresh names the nodes take are in normal form
-  (`FreshTakenNormal`), which a structural carrier has.  On WireGuard's carrier it is not proved:
-  a node's instance is in normal form where the checker wrote it (`Constraint.toNormal`), but that
-  every reached context is in normal form is not proved, and a rule may take a fresh name by a term
-  other than a variable (`Fr(exp(~x, one))`, whose instance normalizes to `~x`), which Tamarin's
-  wellformedness check refuses and the scope does not.  The rest is proved for every carrier: the
-  names a step of `fr` generates are atoms, by its side condition, and the leaf meets every sort
-  condition, so that eager substitution leaves no name taken under another pattern.  Discharged by
-  a proof that every context the checker reaches from a seed in normal form is in normal form,
-  with Tamarin's check that `Fr` takes a variable. -/
-  freshTwice : MovesAt registry fun f => ∃ n s t, f = .goal (.premise (.freshTwice n s t))
   /-- TODO (completeness gap): **an open leaf with a formula it has not opened has a move.**  The
   proof (`acceptedMoves_ne_nil_of_unopened_msg`, `FormulaMoves.acceptedMoves_ne_nil_of_unopened`)
   reads `TermFacts.constructorsNormal` (false on WireGuard's carrier: `exp(exp(g, ~0), one)`
@@ -4308,6 +4333,59 @@ has it, which reads a term as it stands. -/
 def FreshTakenNormal (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Prop :=
   ∀ p u, (p, u) ∈ freshTakenList ctx → normNodeTerm registry.theory p = p
 
+/-- **The nodes of a context in normal form take fresh names in normal form**, where every node is
+of a rule of the registry and every `Fr` premise of a rule takes a name or a variable
+(`GRuleRegistry.frTakesAtomB`): a name is read as it stands, and a variable takes a term of the
+node's instance, which is in normal form (`normNodeTerm_inst_of_normal`), or itself, beyond the
+instance.  Over a carrier whose constructors have no equations, every term is read as it
+stands. -/
+theorem freshTakenNormal_of_normal {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+    (hfr : registry.frTakesAtomB = true) (hnodes : NodesOfRegistry registry ctx)
+    (hn : Ctx.Normal registry.theory ctx) : FreshTakenNormal registry ctx := by
+  intro p u hp
+  by_cases hs : registry.theory.constructorStructural = true
+  · simp only [normNodeTerm, hs, ↓reduceIte]
+  have hrules : ∀ lr ∈ registry.rules, ∀ F ∈ lr.rule.premises, F.frTakesAtom = true := by
+    simp only [GRuleRegistry.frTakesAtomB, hs, Bool.false_or, List.all_eq_true] at hfr
+    exact hfr
+  obtain ⟨c, hc, hpc⟩ := List.mem_flatMap.mp hp
+  cases c with
+  | node s n =>
+      obtain ⟨q, hq, hqe⟩ := List.mem_map.mp hpc
+      obtain ⟨rfl, -⟩ := Prod.mk.inj hqe
+      obtain ⟨F, hF, hFq⟩ := List.mem_filterMap.mp hq
+      have hat := hrules _ (hnodes s n hc) F hF
+      cases F with
+      | Fr t =>
+          cases hFq
+          cases t with
+          | func f args => cases hat
+          | fresh k => exact normNodeTerm_of_evalNormal _ rfl
+          | const k => exact normNodeTerm_of_evalNormal _ rfl
+          | metaVar m =>
+              rw [GTermPattern.subst_metaVar]
+              show normNodeTerm _ (n.inst.getD m.val (.metaVar m)) = n.inst.getD m.val (.metaVar m)
+              by_cases hm : m.val < n.inst.length
+              · rw [List.getD_eq_getElem _ _ hm]
+                exact normNodeTerm_inst_of_normal (hn _ hc) (List.getElem_mem hm)
+              · rw [List.getD_eq_default _ _ (Nat.le_of_not_lt hm)]
+                exact normNodeTerm_of_evalNormal _ rfl
+      | _ => cases hFq
+  | _ => cases hpc
+
+/-- **Every leaf the search reaches and leaves open is in normal form**, on a model and a seed of
+the scope, where the tables of variants have their laws (`TableLaws`) and the search's moves
+supply data that pass the shape tests (`SearchFacts`), over every carrier: the leaf is a context
+the checker reaches (`SearchReachable.reached`), from a seed in normal form (`SeedScope.normal`),
+so it is in normal form (`Reached.normal`).  Over a carrier whose constructors have no equations,
+every context is (`Ctx.normal_of_structural`). -/
+theorem OpenReachable.normal {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+    {ctx₀ : Ctx Sig} {l : OpenLeaf Sig} (ht : TableLaws registry) (hsearch : SearchFacts registry)
+    (S : AnyCriteriaScope registry D ctx₀) (ho : OpenReachable registry D ctx₀ l) :
+    Ctx.Normal registry.theory l.ctx :=
+  Reached.normal ht S.seed.normal
+    (ho.reachable.reached (SearchNamesUnprimed.of_scope ht.invariantOnReached hsearch S))
+
 /-- **A leaf whose nodes take fresh names in normal form, none under a pattern the definitions
 change, reads them as they stand after its definitions**: the definitions leave such a name alone,
 or a node would take its resolution under another pattern (`UnrestatedFresh`). -/
@@ -6152,17 +6230,19 @@ theorem movesAt_reducible_of_nil {registry : GRuleRegistry Sig}
   obtain ⟨p, rfl⟩ := hP
   exact absurd hf (leafFailure_ne_reducible hvg ho p)
 
-/-- **A fresh name nodes of two classes take, or generate, has a move**, on every carrier where
-the nodes of the leaves take fresh names in normal form (`FreshTakenNormal`).  Where the search
+/-- **A fresh name nodes of two classes take, or generate, has a move**, on every carrier whose
+tables of variants have their laws (`TableLaws`) and whose search supplies data that pass the
+shape tests (`SearchFacts`): the nodes of the leaf take fresh names in normal form
+(`FreshTakenNormal`), since the leaf is in normal form (`OpenReachable.normal`) and every `Fr`
+takes a name or a variable (`ModelScope.frTakesAtom`, `freshTakenNormal_of_normal`).  Where the search
 had no move, eager substitution would leave no node taking a name under a pattern the definitions
 change, since the leaf meets every sort condition, tested first (`not_unrestatedFresh_of_eager`,
 with the invariant's `Invariant.takersCover`), so the leaf reads the names its nodes take as they
 stand (`freshTakenRead_of_unrestated`), and the check's two nodes take the name, or generate it
 (`freshTwice_takesOrGenerates`): then `freshUnique` is a move (`hasMove_of_freshTwice`,
 `hasMove_of_freshGenerated`). -/
-theorem movesAt_freshTwice_of_normal {registry : GRuleRegistry Sig}
-    (hnormal : ∀ {D : CriteriaData Sig} {ctx₀ : Ctx Sig} {l : OpenLeaf Sig},
-      OpenReachable registry D ctx₀ l → FreshTakenNormal registry l.ctx) :
+theorem movesAt_freshTwice {registry : GRuleRegistry Sig} (ht : TableLaws registry)
+    (hsearch : SearchFacts registry) :
     MovesAt registry fun f => ∃ n s t, f = .goal (.premise (.freshTwice n s t)) := by
   intro D lemmas ctx₀ heads R F S l ho f hP hf
   obtain ⟨n, s, t, rfl⟩ := hP
@@ -6173,7 +6253,10 @@ theorem movesAt_freshTwice_of_normal {registry : GRuleRegistry Sig}
     not_unrestatedFresh_of_eager S.criteria.eagerSubstitution
       (fun _ hc => sortMet_of_equationFailure (equationFailure_eq_none hff fun _ h => nomatch h)
         hc) hm ho.invariant.takersCover
-  rcases freshTwice_takesOrGenerates (freshTakenRead_of_unrestated hun (hnormal ho))
+  have hnormal : FreshTakenNormal registry l.ctx :=
+    freshTakenNormal_of_normal S.model.frTakesAtom ho.invariant.nodesOfRegistry
+      (ho.normal ht hsearch S.toAnyCriteriaScope)
+  rcases freshTwice_takesOrGenerates (freshTakenRead_of_unrestated hun hnormal)
       (certificate_nodes hc) hff with ⟨h₁, h₂⟩ | ⟨h₁, h₂⟩
   · exact hasMove_of_freshTwice S.model.frFromFresh (freshTwice_classes hff) h₁ h₂ (hun n) hm
   · exact hasMove_of_freshGenerated (freshTwice_classes hff) h₁ h₂ hm
@@ -6380,7 +6463,8 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
           | sharedEdge e₁ e₂ =>
               -- two edges that edge uniqueness makes one: `edgeUnique`
               exact acceptedMoves_ne_nil_of_sharedEdge hf
-          | freshTwice n s t => exact C.freshTwice S ho ⟨n, s, t, rfl⟩ hf
+          | freshTwice n s t =>
+              exact movesAt_freshTwice C.tables C.search S ho ⟨n, s, t, rfl⟩ hf
       | action f =>
           cases f with
           | foreignAction A s =>
@@ -6815,6 +6899,7 @@ theorem ModelScope.withSearch (M : ModelScope registry D) :
   tables := M.tables
   names := M.names
   actionsAlone := M.actionsAlone
+  frTakesAtom := M.frTakesAtom
 
 /-- The criteria's part of the scope reads neither the search's heuristic nor its induction
 hypotheses. -/
@@ -6905,34 +6990,38 @@ theorem allTracesData_plan_refutes {registry : GRuleRegistry Sig}
 /-! ## The statement about the lemma
 
 `certify` searches from the seed of the lemma `φ` it is given, with the reused lemmas seeded into
-it (`Seed.certifySeed`), and that seed means the lemma's negation (`Seed.seedOf_spec`).  So the
-statements from a seed hold of the lemma, the gap between the seed and the lemma closed
-(`EvaluatorGap.of_certifySeed`), and the seed's part of the scope a check on the lemma
-(`LemmaScope`). -/
+it (`Seed.certifySeed`), in normal form (`Ctx.toNormal`), and that seed means the lemma's negation
+(`Seed.seedOf_spec`, `CtxRealized.toNormal_iff`).  So the statements from a seed hold of the
+lemma, the gap between the seed and the lemma closed (`EvaluatorGap.of_certifySeed`), and the
+seed's part of the scope a check on the lemma (`LemmaScope`). -/
 
 /-- **The checks the scope asks of a seed** (`SeedScope`), as one Boolean the kernel evaluates:
 among them, that no public name of the seed has a prime (`Ctx.unprimedNamesB`), so that the
 names the construction gives open public variables are none of the lemma's, and that every
-application of it is at its symbol's arity (`Ctx.wellFormedB`). -/
+application of it is at its symbol's arity (`Ctx.wellFormedB`).  The statements ask them of the
+seed in normal form, which the search starts from (`SeedScope.of_seedScopeB`). -/
 @[expose] def _root_.Tamalean.Core.Refutation.Checker.Ctx.seedScopeB (T : GTheory Sig) (ctx : Ctx Sig) :
     Bool :=
   ctx.formulasAndLastB && ctx.constructorOnlyB && ctx.guardedUniversalsB &&
     ctx.guardedExistentialsB T && ctx.decidedUniversalsB T && ctx.bindersOccurB &&
     ctx.unprimedNamesB && ctx.wellFormedB
 
-/-- A seed that passes the checks is in the seed's part of the scope. -/
+/-- **A seed whose normal form passes the checks gives a seed of the scope**: its normal form
+(`Ctx.toNormal`), which the tactics search from and which is in normal form
+(`Ctx.normal_toNormal`). -/
 theorem SeedScope.of_seedScopeB {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
-    (h : ctx.seedScopeB registry.theory = true) : SeedScope registry ctx := by
+    (h : (ctx.toNormal registry.theory).seedScopeB registry.theory = true) :
+    SeedScope registry (ctx.toNormal registry.theory) := by
   simp only [Ctx.seedScopeB, Bool.and_eq_true] at h
   obtain ⟨⟨⟨⟨⟨⟨⟨h₁, h₂⟩, h₃⟩, h₄⟩, h₅⟩, h₆⟩, h₇⟩, h₈⟩ := h
-  exact ⟨h₁, h₂, h₃, h₄, h₅, h₆, h₇, h₈⟩
+  exact ⟨h₁, h₂, h₃, h₄, h₅, h₆, h₇, h₈, Ctx.normal_toNormal _ _⟩
 
 /-- **The seeded lemmas of the context `certify` searches from**, for the lemma `φ` with the reused
-lemmas `lemmas`: its formulas that are one of `lemmas`, seeded, which the solved check exempts
-(`ReusableLemma.seededFormulas`). -/
+lemmas `lemmas`, in normal form: its formulas that are one of `lemmas`, seeded, which the solved
+check exempts (`ReusableLemma.seededFormulas`). -/
 def certifyLemmas {registry : GRuleRegistry Sig} (φ : TraceFormula Sig)
     (lemmas : List (ReusableLemma registry)) : List (NNFFormula Sig) :=
-  ReusableLemma.seededFormulas lemmas (Seed.certifySeed φ lemmas)
+  ReusableLemma.seededFormulas lemmas ((Seed.certifySeed φ lemmas).toNormal registry.theory)
 
 /-- **The seeded lemmas hold on every valid trace** where the reused lemmas hold
 (`ReusableLemma.Holds`, the certificate `certify` takes for each lemma it seeds): each is a reused
@@ -6987,18 +7076,22 @@ theorem _root_.Tamalean.Core.Refutation.Seed.isLast_of_mem_seedOf {φ : TraceFor
   · rw [List.mem_singleton.mp h]; rfl
 
 /-- **The gap between the seed and the lemma is closed for the seed of the lemma**: a trace that
-realizes the context `certify` searches from realizes the seed of the lemma, so it violates the
-lemma, where the lemma is closed (`Seed.violates_of_seedOf`); and the witness evaluator finds the
-lemma's negation true there, where it decides it (`TraceEval.evalG_of_evalT`). -/
+realizes the context `certify` searches from, the seed of the lemma with the reused lemmas
+seeded into it in normal form, realizes the seed of the lemma (`Constraint.holds_toNormal`), so it
+violates the lemma, where the lemma is closed (`Seed.violates_of_seedOf`); and the witness
+evaluator finds the lemma's negation true there, where it decides it
+(`TraceEval.evalG_of_evalT`). -/
 theorem EvaluatorGap.of_certifySeed {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig} {lemmasF : List (NNFFormula Sig)} {φ : TraceFormula Sig}
     {lemmas : List (ReusableLemma registry)} (hc : (φ.toNNF true).closed = true)
     (hd : TraceEval.decidesB registry.theory (φ.toNNF false) = true) :
-    EvaluatorGap registry D lemmasF (Seed.certifySeed φ lemmas) φ := by
+    EvaluatorGap registry D lemmasF ((Seed.certifySeed φ lemmas).toNormal registry.theory) φ := by
   refine ⟨fun dt hv hr => ?_⟩
   obtain ⟨tv, iv, π, hπ, hall⟩ := hr
   have hn := Seed.violates_of_seedOf hc hv.1 ⟨tv, iv, π, hπ, fun c hc =>
-    hall c (Ctx.mem_withoutLast.mpr ⟨mem_seedLemmas hc, Seed.isLast_of_mem_seedOf hc⟩)⟩
+    (Constraint.holds_toNormal registry dt tv iv c).mp
+      (hall _ (Ctx.mem_withoutLast.mpr ⟨List.mem_map_of_mem (mem_seedLemmas hc),
+        (Constraint.isLast_toNormal _ c).trans (Seed.isLast_of_mem_seedOf hc)⟩))⟩
   have hneg : (φ.neg.toNNF true).evalT registry.theory dt (TraceFormula.dummyTV Sig)
       TraceFormula.dummyIV := (Seed.toNNF_false_evalT registry.theory dt φ _ _).mpr hn
   have hd' : TraceEval.decidesB registry.theory (φ.neg.toNNF true) = true := hd
@@ -7010,8 +7103,10 @@ the built-in criteria (`CriteriaScope`), with its carrier's certificate (`Carrie
 a lemma `φ` with reused lemmas `lemmas`, each condition on them a Boolean the kernel evaluates:
 * `φ` is closed, as a Tamarin lemma is;
 * the context `certify` searches from, the seed of `φ` with the lemmas seeded into it
-  (`Seed.certifySeed`), passes the checks of the seed's part of the scope (`Ctx.seedScopeB`,
-  `SeedScope`), among them that none of its public names has a prime (`Ctx.unprimedNamesB`);
+  (`Seed.certifySeed`) in normal form (`Ctx.toNormal`), passes the checks of the seed's part of
+  the scope (`Ctx.seedScopeB`, `SeedScope`), among them that none of its public names has a prime
+  (`Ctx.unprimedNamesB`); a lemma that writes a term another way than its normal form is in where
+  the seed in normal form passes them;
 * the witness evaluator decides `φ`'s negation (`TraceEval.decidesB`): every quantifier of it has
   the guards the evaluator reads, as the antecedent's actions guard the outer ones;
 * `φ` is guarded as Tamarin asks of a lemma (`TraceFormula.guardedB`, Tamarin's
@@ -7042,7 +7137,7 @@ structure LemmaScope (registry : GRuleRegistry Sig)
   carrier : CarrierCertificate registry
   criteria : CriteriaScope registry D heads R F
   closed : (φ.toNNF true).closed = true
-  seed : (Seed.certifySeed φ lemmas).seedScopeB registry.theory = true
+  seed : ((Seed.certifySeed φ lemmas).toNormal registry.theory).seedScopeB registry.theory = true
   negationDecided : TraceEval.decidesB registry.theory (φ.toNNF false) = true
   guarded : φ.guardedB = true
   /-- **The graph sources are certified over the traces the criteria keep**, beside a source
@@ -7068,7 +7163,7 @@ theorem LemmaScope.scope {registry : GRuleRegistry Sig}
     {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
     {F : DeductionOrder.FreshRequirements registry R.deduction.deduction}
     (S : LemmaScope registry D φ lemmas heads R F) :
-    Scope registry D (Seed.certifySeed φ lemmas) heads R F :=
+    Scope registry D ((Seed.certifySeed φ lemmas).toNormal registry.theory) heads R F :=
   { model := S.model, seed := SeedScope.of_seedScopeB S.seed, criteria := S.criteria }
 
 /-- **A lemma of the scope stays in it with the search's heuristic and induction hypotheses**,
@@ -7094,8 +7189,8 @@ theorem LemmaScope.withSearch {registry : GRuleRegistry Sig}
 /-- **`certify` is never stuck on a lemma of the scope.**  For a model and a lemma `φ` of the scope
 (`LemmaScope`), with reused lemmas that hold on every valid trace (`ReusableLemma.Holds`, the
 certificates `certify` takes; trivially where none is reused), and with any fuel, what the search
-from the seed of `φ` (`Seed.certifySeed`, which `certify` searches from) answers `certify`
-(`certifyData`) is
+from the seed of `φ` with the lemmas seeded into it (`Seed.certifySeed`), in normal form
+(`Ctx.toNormal`), which `certify` searches from, answers `certify` (`certifyData`) is
 
 * a plan, which the tactic hands the kernel's plan checker, which hands no leaf to Lean's context,
   and which the checker accepts with no obligation; so `checkLeafPlan_sound` and the meaning of
@@ -7117,21 +7212,31 @@ theorem certify_never_stuck {registry : GRuleRegistry Sig}
     (S : LemmaScope registry D φ lemmas heads R F) (hL : ∀ L ∈ lemmas, L.Holds)
     (fuel : Nat) (raise : String) (builtinCriteria : Bool) (noun : String)
     (probablyFalse : List String) :
-    (∃ p d lp acc, synthPlanE registry D fuel (Seed.certifySeed φ lemmas) = .ok p ∧
-        leafPlanData registry D (Seed.certifySeed φ lemmas) p = .ok d ∧
-        certifyData registry D lemmas fuel (Seed.certifySeed φ lemmas) raise
+    (∃ p d lp acc,
+        synthPlanE registry D fuel ((Seed.certifySeed φ lemmas).toNormal registry.theory) =
+          .ok p ∧
+        leafPlanData registry D ((Seed.certifySeed φ lemmas).toNormal registry.theory) p =
+          .ok d ∧
+        certifyData registry D lemmas fuel
+          ((Seed.certifySeed φ lemmas).toNormal registry.theory) raise
           (some ⟨φ.neg, builtinCriteria, noun⟩) probablyFalse = .plan d ∧
-        leafPlanOf registry D false {} (Supply.ofCtx (Seed.certifySeed φ lemmas))
-          (Seed.certifySeed φ lemmas) p = some (lp, acc) ∧
+        leafPlanOf registry D false {}
+          (Supply.ofCtx ((Seed.certifySeed φ lemmas).toNormal registry.theory))
+          ((Seed.certifySeed φ lemmas).toNormal registry.theory) p = some (lp, acc) ∧
         encodeLeafPlan registry lp = some d.plan ∧ d.leaves = [] ∧
-        checkLeafPlan registry D (Seed.certifySeed φ lemmas) lp = some []) ∨
+        checkLeafPlan registry D ((Seed.certifySeed φ lemmas).toNormal registry.theory) lp =
+          some []) ∨
       (∃ w d text, encodeWitness w = some d ∧
         Wanted.accepts registry D ⟨φ.neg, builtinCriteria, noun⟩ w = true ∧
-        certifyData registry D lemmas fuel (Seed.certifySeed φ lemmas) raise
+        certifyData registry D lemmas fuel
+          ((Seed.certifySeed φ lemmas).toNormal registry.theory) raise
           (some ⟨φ.neg, builtinCriteria, noun⟩) probablyFalse = .trace d text) ∨
-      (∃ ls msg, synthPlanE registry D fuel (Seed.certifySeed φ lemmas) = .error ls ∧
+      (∃ ls msg,
+        synthPlanE registry D fuel ((Seed.certifySeed φ lemmas).toNormal registry.theory) =
+          .error ls ∧
         ls ≠ [] ∧ (∀ l ∈ ls, OutOfFuel registry D l) ∧
-        certifyData registry D lemmas fuel (Seed.certifySeed φ lemmas) raise
+        certifyData registry D lemmas fuel
+          ((Seed.certifySeed φ lemmas).toNormal registry.theory) raise
           (some ⟨φ.neg, builtinCriteria, noun⟩) probablyFalse = .failure msg) :=
   certifyData_never_stuck (lemmas := certifyLemmas φ lemmas) S.carrier S.scope
     (LemmasHold.of_reused hL _)
@@ -7141,12 +7246,14 @@ theorem certify_never_stuck {registry : GRuleRegistry Sig}
 /-- **A trace that realizes the seed of a lemma realizes the context `certify` searches from**,
 where the reused lemmas hold on every valid trace: the lemmas seeded in front of the seed are
 reused lemmas with their variables moved up (`Seed.seedLemmas_eq`), which a closed lemma does not
-notice (`NNFFormula.evalT_shift_closed`). -/
+notice (`NNFFormula.evalT_shift_closed`), and a realized context realizes its normal form
+(`CtxRealized.toNormal`). -/
 theorem realized_certifySeed {registry : GRuleRegistry Sig} {φ : TraceFormula Sig}
     {lemmas : List (ReusableLemma registry)} (hL : ∀ L ∈ lemmas, L.Holds)
     {dt : GDetailedTrace Sig} (hv : registry.ValidTrace dt)
     (h : CtxRealized registry dt (Seed.seedOf φ)) :
-    CtxRealized registry dt (Seed.certifySeed φ lemmas) := by
+    CtxRealized registry dt ((Seed.certifySeed φ lemmas).toNormal registry.theory) := by
+  refine CtxRealized.toNormal ?_
   obtain ⟨tv, iv, π, hπ, hall⟩ := h
   obtain ⟨X, hX, hXm⟩ := Seed.seedLemmas_eq lemmas (Seed.seedOf φ)
   refine ⟨tv, iv, π, hπ, fun c hc => ?_⟩
@@ -7164,14 +7271,14 @@ asks (`GraphSource.ExtendsOn`: the certificates `certify` takes of a model's tab
 it as graph sources), with any order of the moves (`certify … ranked_by h`, a model's
 `DefaultHeuristic`) and any induction hypotheses marked (a step case of `certify by_induction`),
 which the plan checker does not read (`checkLeafPlan_withSearch`), with reused lemmas that hold
-on every valid trace, and with any fuel, what the search from the seed of `φ` answers `certify`
-is
+on every valid trace, and with any fuel, what the search from the seed of `φ` in normal form
+answers `certify` is
 
 * a plan, which hands no leaf to Lean's context (`LeafPlanData.leaves`), and then `φ` holds over
   the traces `R` keeps: the plan checker accepts the converted plan with no obligation
-  (`certify_never_stuck`), so its soundness theorem refutes the context `certify` searches from
-  (`certifyData_plan_refutes`), which a trace that violates `φ` realizes (`Seed.seedOf_spec`,
-  `realized_certifySeed`);
+  (`certify_never_stuck`), so its soundness theorem refutes the context `certify` searches from,
+  the seed of `φ` with the lemmas seeded into it in normal form (`certifyData_plan_refutes`), which
+  a trace that violates `φ` realizes (`Seed.seedOf_spec`, `realized_certifySeed`);
 * or a trace on which the Boolean the kernel evaluates before the tactic reports an attack is true
   (`Wanted.accepts`), so that `φ` is false;
 * or a failure, and then only where the search ran out of fuel at every leaf it failed with.
@@ -7194,16 +7301,21 @@ theorem certify_proves {registry : GRuleRegistry Sig}
       hypotheses)
     (fuel : Nat) (raise : String) (builtinCriteria : Bool) (noun : String)
     (probablyFalse : List String) :
-    (∃ d, certifyData registry D lemmas fuel (Seed.certifySeed φ lemmas) raise
+    (∃ d, certifyData registry D lemmas fuel
+        ((Seed.certifySeed φ lemmas).toNormal registry.theory) raise
         (some ⟨φ.neg, builtinCriteria, noun⟩) probablyFalse = .plan d ∧ d.leaves = [] ∧
         φ.HoldsNonRedundant registry R) ∨
       (∃ w d text, encodeWitness w = some d ∧
         Wanted.accepts registry D ⟨φ.neg, builtinCriteria, noun⟩ w = true ∧
-        certifyData registry D lemmas fuel (Seed.certifySeed φ lemmas) raise
+        certifyData registry D lemmas fuel
+          ((Seed.certifySeed φ lemmas).toNormal registry.theory) raise
           (some ⟨φ.neg, builtinCriteria, noun⟩) probablyFalse = .trace d text) ∨
-      (∃ ls msg, synthPlanE registry D fuel (Seed.certifySeed φ lemmas) = .error ls ∧
+      (∃ ls msg,
+        synthPlanE registry D fuel ((Seed.certifySeed φ lemmas).toNormal registry.theory) =
+          .error ls ∧
         ls ≠ [] ∧ (∀ l ∈ ls, OutOfFuel registry D l) ∧
-        certifyData registry D lemmas fuel (Seed.certifySeed φ lemmas) raise
+        certifyData registry D lemmas fuel
+          ((Seed.certifySeed φ lemmas).toNormal registry.theory) raise
           (some ⟨φ.neg, builtinCriteria, noun⟩) probablyFalse = .failure msg) := by
   rcases certify_never_stuck S hL fuel raise builtinCriteria noun probablyFalse with
     ⟨-, d, -, -, -, -, hc, -, -, hleaves, -⟩ | ht | hf
@@ -7243,7 +7355,7 @@ sources the frontend registers), in any order of the moves (`heuristic`: `certif
 model's `DefaultHeuristic`, which the plan checker and the scope do not read,
 `checkLeafPlan_withSearch`, `LemmaScope.withSearch`), for a lemma whose bridges to the registry's attacker the kernel decides
 (`TraceFormula.stuckInvariantB`), with reused lemmas that hold, and with any fuel, what the
-search from the seed of `φ` answers `certify` is
+search from the seed of `φ` in normal form answers `certify` is
 
 * a plan, which hands no leaf to Lean's context, and then `φ` holds against the full attacker,
   as a `.spthy` lemma states it (`ModuloTheory.Holds` over
@@ -7276,8 +7388,8 @@ theorem certify_proves_lemma {registry : GRuleRegistry Sig} [ModuloTheory regist
     (probablyFalse : List String) :
     (∃ d, certifyData registry
         ((builtinData registry heads hm R F table premiseTable).withHeuristic heuristic) lemmas
-        fuel (Seed.certifySeed φ lemmas) raise (some ⟨φ.neg, builtinCriteria, noun⟩)
-        probablyFalse = .plan d ∧ d.leaves = [] ∧
+        fuel ((Seed.certifySeed φ lemmas).toNormal registry.theory) raise
+        (some ⟨φ.neg, builtinCriteria, noun⟩) probablyFalse = .plan d ∧ d.leaves = [] ∧
         ModuloTheory.Holds registry.withDestructorConstructions φ) ∨
       (∃ w d text, encodeWitness w = some d ∧
         Wanted.accepts registry
@@ -7285,18 +7397,18 @@ theorem certify_proves_lemma {registry : GRuleRegistry Sig} [ModuloTheory regist
           ⟨φ.neg, builtinCriteria, noun⟩ w = true ∧
         certifyData registry
           ((builtinData registry heads hm R F table premiseTable).withHeuristic heuristic) lemmas
-          fuel (Seed.certifySeed φ lemmas) raise (some ⟨φ.neg, builtinCriteria, noun⟩)
-          probablyFalse = .trace d text) ∨
+          fuel ((Seed.certifySeed φ lemmas).toNormal registry.theory) raise
+          (some ⟨φ.neg, builtinCriteria, noun⟩) probablyFalse = .trace d text) ∨
       (∃ ls msg, synthPlanE registry
           ((builtinData registry heads hm R F table premiseTable).withHeuristic heuristic) fuel
-          (Seed.certifySeed φ lemmas) = .error ls ∧
+          ((Seed.certifySeed φ lemmas).toNormal registry.theory) = .error ls ∧
         ls ≠ [] ∧
         (∀ l ∈ ls, OutOfFuel registry
           ((builtinData registry heads hm R F table premiseTable).withHeuristic heuristic) l) ∧
         certifyData registry
           ((builtinData registry heads hm R F table premiseTable).withHeuristic heuristic) lemmas
-          fuel (Seed.certifySeed φ lemmas) raise (some ⟨φ.neg, builtinCriteria, noun⟩)
-          probablyFalse = .failure msg) := by
+          fuel ((Seed.certifySeed φ lemmas).toNormal registry.theory) raise
+          (some ⟨φ.neg, builtinCriteria, noun⟩) probablyFalse = .failure msg) := by
   let := Builtin.evidence registry heads hm R F
   have := Builtin.evidence_sound registry heads hm R F
   obtain ⟨T, hT, hG⟩ := S.sourcesCertified
@@ -7357,8 +7469,6 @@ theorem CarrierCertificate.of_structural {registry : GRuleRegistry Sig}
     reducible := by
       intro _ _ _ _ _ _ _ _ ho _ p hf
       exact absurd hf (leafFailure_ne_reducible hT.2 ho p)
-    freshTwice := movesAt_freshTwice_of_normal fun _ _ _ _ => by
-      simp only [normNodeTerm, hT.1, ↓reduceIte]
     unopened := movesAt_unopened_of_structural CF hT.1
     trace := movesAt_trace_of_termFacts CF.terms hrule
     tables := CF.tables

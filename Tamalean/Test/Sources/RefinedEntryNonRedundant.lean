@@ -277,6 +277,7 @@ private theorem refinedModelScope : ModelScope registry refinedD where
   tables := ⟨fun s => by cases s <;> decide +kernel, fun a => by cases a <;> decide +kernel⟩
   names := by decide +kernel
   actionsAlone := by decide +kernel
+  frTakesAtom := by decide +kernel
 
 /-- `nonce_secrecy` as a formula, `not (Ex A B s #i. Secret(A, B, s) @ i & (Ex #j. K(s) @ j) &
 not (Ex #r. RevLtk(A) @ r) & not (Ex #r. RevLtk(B) @ r))`, grouped as the file's reader groups it

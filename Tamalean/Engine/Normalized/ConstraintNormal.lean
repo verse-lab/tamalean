@@ -169,6 +169,14 @@ is). -/
 def ctxNormalB (T : GTheory Sig) (ctx : Ctx Sig) : Bool :=
   ctx.all fun c => c.toNormal T == c
 
+/-- **A context in normal form**: each of its constraints in normal form (`Constraint.toNormal`),
+in order.  The tactics start every search and every step tactic from the goal's context so, the
+seed of a lemma among them (`normalizeLeafGoal`, `normalSeed?`), as Tamarin keeps every term of a
+constraint system in normal form; over a carrier whose constructors have no equations it is the
+context as it is. -/
+abbrev Ctx.toNormal (T : GTheory Sig) (ctx : Ctx Sig) : Ctx Sig :=
+  ctx.map (Constraint.toNormal T)
+
 /-- **The context has the constraint as given, or in normal form** (`Constraint.toNormal`), as the
 checker writes what a case adds (`Supply.case`) and what a substitution rewrites
 (`Constraint.substituteNormal`). -/

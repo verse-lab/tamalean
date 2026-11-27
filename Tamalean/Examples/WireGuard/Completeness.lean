@@ -251,6 +251,7 @@ theorem modelScope (gaps : CarrierGaps registry) : ModelScope registry D where
   tables := ⟨fun s => by cases s <;> decide +kernel, fun a => by cases a <;> decide +kernel⟩
   names := by decide +kernel
   actionsAlone := by decide +kernel
+  frTakesAtom := by decide +kernel
 
 /-- **WireGuard's criteria are in the scope**: the built-in criteria over Diffie–Hellman, with their
 forbidden patterns, and a search that substitutes definitions as soon as it has them. -/
@@ -321,8 +322,8 @@ the kernel decides the lemma's part. -/
 theorem casesScope (gaps : CarrierGaps registry) (φ : TraceFormula protocolSig)
     (hready : Induction.casesReady [] φ = true)
     (hcases : (Induction.stepCases [] φ).all (fun ctx =>
-      (Induction.certifyCase ctx ([] : List (ReusableLemma registry))).seedScopeB
-        registry.theory) = true)
+      ((Induction.certifyCase ctx ([] : List (ReusableLemma registry))).toNormal
+        registry.theory).seedScopeB registry.theory) = true)
     (hneg : TraceEval.decidesB registry.theory ((φ.restricted []).toNNF false) = true) :
     CasesScope registry Dc [] φ [] [registryPairingHead] registryDeductionOrder
       registryDeductionFresh where
@@ -479,6 +480,7 @@ theorem refinedModelScope (gaps : CarrierGaps registry) : ModelScope registry Dr
   tables := ⟨fun s => by cases s <;> decide +kernel, fun a => by cases a <;> decide +kernel⟩
   names := by decide +kernel
   actionsAlone := by decide +kernel
+  frTakesAtom := by decide +kernel
 
 /-- WireGuard's criteria, with the refined table, are in the scope. -/
 theorem refinedCriteriaScope :
@@ -522,8 +524,8 @@ modulo the carrier's gaps. -/
 theorem refinedCasesScope (gaps : CarrierGaps registry) (φ : TraceFormula protocolSig)
     (hready : Induction.casesReady [] φ = true)
     (hcases : (Induction.stepCases [] φ).all (fun ctx =>
-      (Induction.certifyCase ctx ([] : List (ReusableLemma registry))).seedScopeB
-        registry.theory) = true)
+      ((Induction.certifyCase ctx ([] : List (ReusableLemma registry))).toNormal
+        registry.theory).seedScopeB registry.theory) = true)
     (hneg : TraceEval.decidesB registry.theory ((φ.restricted []).toNNF false) = true) :
     CasesScope registry Dr [] φ [] [registryPairingHead] registryDeductionOrder
       registryDeductionFresh where
