@@ -1,0 +1,338 @@
+module
+
+public import Tamalean.Examples.WireGuard.Sources
+public import Tamalean.Core.Search.CompletenessInduction
+meta import Tamalean.Examples.WireGuard.Sources
+meta import Tamalean.Core.Search.CompletenessInduction
+
+/-!
+# WireGuard in the completeness statements, modulo the carrier's gaps
+
+The completeness statements take what they read of the carrier as its certificate
+(`CarrierCertificate`): three laws the frontend proves for every model, WireGuard's included, and
+the gaps (`CarrierGaps`), each the conclusion that a step of the proofs draws from a fact of the
+carrier that holds on a structural carrier and is false over Diffie–Hellman.  This file states the
+certificate of WireGuard's carrier modulo the gaps (`carrierCertificate`), shows the kernel's
+counterexample to each fact the proofs of the gaps read today, and applies the statements to the
+lemmas `certify` proves: `certify_proves_lemma` to `first_message_exec`,
+`certify_never_stuck_cases` to the step cases of `sources`, `loop_induction_resp` and
+`loop_induction_init`, and `certify_proves_lemma_cases` to the two loop lemmas (`sources`, a lemma
+about `KU`, is not stated against the full attacker), each with every other hypothesis decided by
+the kernel or one of the model's declarations.
+
+**The data.**  The statements are about the search with the built-in criteria and the entries of
+the model's raw source table that are in the scope (`scopeTable`: 12 of its 14 entries;
+`ModelScope.graphSources`).  `certify` runs the proofs of `Lemmas.lean` with the table refined by
+`sources` and the table of premise goals, which the scope does not admit yet (a seeded entry and a
+premise source).
+
+**`sources`.**  Its step cases negate `Ex #k. KU(x) @ #k & #k < #i`, a universal guarded by `KU`,
+which the seed's part of the scope admits (`SeedScope.guarded`); the kernel decides each of their
+checks.  The data `certify` proves `sources` with is still outside: the model's raw table, two of
+whose entries are outside the scope, and the table of premise goals, whose entries are premise
+sources.
+-/
+
+@[expose] public section
+
+namespace Tamalean.Examples.WireGuard.Completeness
+
+open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
+  Tamalean.Core.Refutation.Search Tamalean.Examples.WireGuard
+
+/-! ## The certificate of WireGuard's carrier, modulo its gaps -/
+
+/-- **WireGuard's carrier has the certificate modulo its gaps**: the laws of its tables of
+variants, its shape law and its genericity, which the frontend proves (`registry_tableLaws`,
+`registry_searchFacts`, `registry_generic`), and the gaps `gaps`. -/
+theorem carrierCertificate (gaps : CarrierGaps registry) : CarrierCertificate registry :=
+  { gaps with
+    tables := registry_tableLaws
+    search := registry_searchFacts
+    generic := registry_generic }
+
+/-! ## The counterexamples to the facts the proofs of the gaps read today
+
+Each fact holds on a structural carrier, which the proofs of the gaps read there
+(`CarrierCertificate.of_structural`), and fails on WireGuard's carrier. -/
+
+/-- The term `g`. -/
+def g : protocolSig.GTerm := .const "g"
+/-- The term `exp(g, ~0)`. -/
+def gx : protocolSig.GTerm := .func .exp [g, .fresh 0]
+
+/-- The carrier is not structural (`NoTheoryCases.structural`, read by the proofs of the gaps on
+reached contexts, `CarrierGaps.invariant`, `noLast`, `seedRealized`), and has tables of variants
+and a group (`Invariant.noNormalForm`, read by `CarrierGaps.realized`, `reducible`, `unopened`). -/
+example : registry.theory.constructorStructural = false ∧ registry.theory.variants ≠ [] ∧
+    registry.theory.groups ≠ [] := by
+  refine ⟨by decide +kernel, fun h => ?_, fun h => ?_⟩ <;> revert h <;> decide +kernel
+
+/-- Normalization does not commute with `exp` (`TermFacts.constructorsNormal`):
+`exp(exp(g, ~0), one)` normalizes to `exp(g, ~0)`, not to `exp` of its arguments' normal forms. -/
+example : registry.theory.normTerm (.func .exp [gx, .func .one []]) = gx := by decide +kernel
+
+example : ¬ registry.theory.NormArgwiseOnConstructors := fun h => by
+  have := h .exp rfl [gx, .func .one []]
+  revert this
+  decide +kernel
+
+/-- The carrier is not argument-wise at Diffie–Hellman's heads, nor at the ground equation's
+(`TermFacts.argwise`). -/
+example : registry.theory.argwise .exp = false ∧ registry.theory.argwise .mult = false ∧
+    registry.theory.argwise .verify = false ∧ registry.theory.argwise .«true» = false := by
+  decide +kernel
+
+/-- The pattern `exp(exp(g, ?0), ?1)`. -/
+def pa : protocolSig.GTermPattern :=
+  .func .exp [.func .exp [.const "g", .metaVar ⟨0⟩], .metaVar ⟨1⟩]
+/-- The pattern `exp(exp(g, ?1), ?0)`. -/
+def pb : protocolSig.GTermPattern :=
+  .func .exp [.func .exp [.const "g", .metaVar ⟨1⟩], .metaVar ⟨0⟩]
+/-- The valuation `?i ↦ ~i`. -/
+def θ : protocolSig.TermValuation := fun m => .fresh m.1
+
+/-- Two patterns the check equates need not have one value (`TermFacts.equatedValues`): in the
+empty context the check equates `exp(exp(g, ?0), ?1)` and `exp(exp(g, ?1), ?0)`, equal as open
+terms modulo Diffie–Hellman, both passing the scope's shape tests, and under `?i ↦ ~i` they are two
+terms; their normal forms are one, as for every carrier at the construction's valuation
+(`SolvedForm.normTerm_eval_eq_of_equated`). -/
+example : equated registry (ctxDefs registry.theory []) ((ctxDefs registry.theory []).length + 1)
+      pa pb = true ∧
+    pa.passes ShapeTest.scope = true ∧ pb.passes ShapeTest.scope = true ∧
+    (resolveN (ctxDefs registry.theory []) ((ctxDefs registry.theory []).length + 1) pa).eval θ ≠
+      (resolveN (ctxDefs registry.theory []) ((ctxDefs registry.theory []).length + 1) pb).eval θ ∧
+    registry.theory.normTerm
+        ((resolveN (ctxDefs registry.theory []) ((ctxDefs registry.theory []).length + 1) pa).eval θ) =
+      registry.theory.normTerm
+        ((resolveN (ctxDefs registry.theory []) ((ctxDefs registry.theory []).length + 1) pb).eval θ) := by
+  decide +kernel
+
+/-- Diffie–Hellman's own rules fail deconstruction before construction's check of one rule
+(`DeconstructionFirst.ruleOkB`, read by the proof of `CarrierGaps.trace`). -/
+example : (registry.rules.filter fun lr => !DeconstructionFirst.ruleOkB registry.rules lr).map
+    (·.name) = ["d_exp_0", "d_exp_1", "d_mult_0", "d_mult_1", "d_inv_0"] := by
+  decide +kernel
+
+/-! ## The model's part of the scope -/
+
+/-- **The entries of the model's raw source table that are in the scope** (`SourceEntry.scopeB`):
+the table keeps the others too, as the carrier fails the source table's carrier test
+(`GTheory.scopeCarrierB`). -/
+abbrev scopeTable : List (SourceEntry protocolSig) :=
+  registry_sourceTable.filter (·.scopeB registry.theory)
+
+/-- Two entries of the raw table are outside the scope. -/
+example : registry.theory.scopeCarrierB = false ∧ registry_sourceTable.length = 14 ∧
+    scopeTable.length = 12 := by
+  decide +kernel
+
+/-- The data `certify` runs with on WireGuard, with the entries of its source table in the scope as
+graph sources (`builtinData`): the built-in criteria's own data, over Diffie–Hellman. -/
+abbrev D := builtinData registry [registryPairingHead] registry_mergeFacts registryDeductionOrder
+  registryDeductionFresh scopeTable
+
+/-- They are the data of the model's criteria, as the frontend registers them
+(`HasRedundancyCriteria`). -/
+example : D = (HasRedundancyCriteria.criteria (registry := registry)).checkerData.withGraphSources
+    (SourceEntry.graphSources scopeTable) :=
+  rfl
+
+/-- WireGuard's evidence is the checks' own record (`RegistryEvidence.eq_ofChecks`). -/
+theorem evidence_eq : registryEvidence = RegistryEvidence.ofChecks registry :=
+  RegistryEvidence.eq_ofChecks _ (by decide +kernel) (by decide +kernel) (by decide +kernel)
+    (by decide +kernel) (by decide +kernel) (by decide +kernel)
+
+/-- Each entry of the table in the scope is one of the raw table's, which `source_table`
+certified. -/
+theorem scopeTable_checked :
+    ∀ e ∈ scopeTable, e.CheckedOn registry
+      (HasRedundancyCriteria.criteria (registry := registry)).checkerData
+      (HasRedundancyCriteria.criteria (registry := registry)).NonRedundant :=
+  fun e he => registry_sourceTable.checked e (List.mem_filter.mp he).1
+
+/-- **The table of the entries in the scope is a table of the scope** (`TableScope.of_scopeB`). -/
+theorem tableScope : TableScope registry (D.withGraphSources []) scopeTable :=
+  TableScope.of_scopeB evidence_eq rfl (fun e he => (scopeTable_checked e he).checks)
+    (by decide +kernel) (List.all_eq_true.mpr fun _ he => (List.mem_filter.mp he).2)
+    (List.all_eq_true.mpr fun e he => List.all_eq_true.mp
+      (show registry_sourceTable.all (·.closed.isEmpty) = true by decide +kernel) e
+      (List.mem_filter.mp he).1)
+
+/-- **WireGuard's model is in the model's part of the scope**: rules without destructors whose
+side conditions are on variables, Tamarin's intruder, the entries of its table in the scope as its
+graph sources, symbol tables with every fact and action symbol, and no public name with a prime,
+which the kernel decides.  The part asks nothing of the carrier. -/
+theorem modelScope : ModelScope registry D where
+  rules := by decide +kernel
+  sides := by decide +kernel
+  attacker := by decide +kernel
+  inFromSend := by decide +kernel
+  frFromFresh := by decide +kernel
+  nameRules := by decide +kernel
+  kuLogged := by decide +kernel
+  kuConcluded := by decide +kernel
+  frOnlyFromFr := by decide +kernel
+  graphSources := ⟨scopeTable, tableScope, .ofTable rfl⟩
+  tables := ⟨fun s => by cases s <;> decide +kernel, fun a => by cases a <;> decide +kernel⟩
+  names := by decide +kernel
+  actionsAlone := by decide +kernel
+
+/-- **WireGuard's criteria are in the scope**: the built-in criteria over Diffie–Hellman, with their
+forbidden patterns, and a search that substitutes definitions as soon as it has them. -/
+theorem criteriaScope :
+    CriteriaScope registry D [registryPairingHead] registryDeductionOrder registryDeductionFresh :=
+  (CriteriaScope.of_builtin registry_mergeFacts _ _ (by simp)).withSources _
+
+/-! ## `first_message_exec`, by `certify_proves_lemma` -/
+
+/-- **The formula of an exists-trace lemma of the file** (`ModuloTheory.Sat` over the full
+attacker), read off its statement by unification. -/
+abbrev satFormula (φ : TraceFormula protocolSig) {P : Prop}
+    (_ : P = ModuloTheory.Sat registry.withDestructorConstructions φ) : TraceFormula protocolSig :=
+  φ
+
+/-- **The formula of an all-traces lemma of the file** (`ModuloTheory.Holds` over the full
+attacker), read off its statement by unification. -/
+abbrev holdsFormula (φ : TraceFormula protocolSig) {P : Prop}
+    (_ : P = ModuloTheory.Holds registry.withDestructorConstructions φ) : TraceFormula protocolSig :=
+  φ
+
+/-- The formula of `lemma first_message_exec: exists-trace`. -/
+abbrev firstMessageExecFormula : TraceFormula protocolSig :=
+  satFormula _ (P := Lemmas.first_message_exec) rfl
+
+/-- **The negation of `first_message_exec` is a lemma of the scope** (`LemmaScope`), with no
+reused lemma, modulo the carrier's gaps: `certify` proves an exists-trace lemma by a trace that
+violates its negation.  The kernel decides the lemma's part. -/
+theorem firstMessageExecScope (gaps : CarrierGaps registry) :
+    LemmaScope registry D firstMessageExecFormula.neg [] [registryPairingHead]
+      registryDeductionOrder registryDeductionFresh where
+  model := modelScope
+  carrier := carrierCertificate gaps
+  criteria := criteriaScope
+  closed := by decide +kernel
+  seed := by decide +kernel
+  negationDecided := by decide +kernel
+  guarded := by decide +kernel
+  sourcesCertified := ⟨scopeTable, tableScope, .ofTable rfl⟩
+
+/-- **`certify`, ranked by WireGuard's oracle, proves the negation of `first_message_exec` against
+the full attacker, reports a trace that violates it, or runs out of fuel**, whatever the fuel,
+modulo the carrier's gaps (`certify_proves_lemma`): no other hypothesis is left but the kernel's
+decisions and the model's declarations. -/
+example (gaps : CarrierGaps registry) (fuel : Nat) :=
+  certify_proves_lemma registry_mergeFacts (firstMessageExecScope gaps) (by decide +kernel)
+    (by simp) (heuristic := oracle) fuel "" true "attack" []
+
+/-! ## The loop lemmas, by `certify_never_stuck_cases` -/
+
+/-- The formula of `lemma loop_induction_resp`. -/
+abbrev loopRespFormula : TraceFormula protocolSig :=
+  holdsFormula _ (P := Lemmas.loop_induction_resp) rfl
+
+/-- The formula of `lemma loop_induction_init`. -/
+abbrev loopInitFormula : TraceFormula protocolSig :=
+  holdsFormula _ (P := Lemmas.loop_induction_init) rfl
+
+/-- The data of the step cases: the model's criteria with the entries of its table in the
+scope. -/
+abbrev Dc := (HasRedundancyCriteria.criteria (registry := registry)).checkerData.withGraphSources
+  (SourceEntry.graphSources scopeTable)
+
+/-- **The step cases of a loop lemma are in the scope** (`CasesScope`), modulo the carrier's gaps:
+the kernel decides the lemma's part. -/
+theorem casesScope (gaps : CarrierGaps registry) (φ : TraceFormula protocolSig)
+    (hready : Induction.casesReady [] φ = true)
+    (hcases : (Induction.stepCases [] φ).all (fun ctx =>
+      (Induction.certifyCase ctx ([] : List (ReusableLemma registry))).seedScopeB
+        registry.theory) = true)
+    (hneg : TraceEval.decidesB registry.theory ((φ.restricted []).toNNF false) = true) :
+    CasesScope registry Dc [] φ [] [registryPairingHead] registryDeductionOrder
+      registryDeductionFresh where
+  model := modelScope
+  carrier := carrierCertificate gaps
+  criteria := criteriaScope
+  ready := hready
+  cases := List.all_eq_true.mp hcases
+  negationDecided := hneg
+
+/-- The model's criteria keep the prefixes of the traces they keep, as the induction needs. -/
+instance prefixClosed : (Builtin.criteria registry [registryPairingHead] registryDeductionOrder
+    registryDeductionFresh).PrefixClosed :=
+  inferInstance
+
+/-- The entries of the table in the scope are certified as graph sources. -/
+theorem scopeSources :
+    ∀ g ∈ SourceEntry.graphSources scopeTable,
+      g.ExtendsOn registry (HasRedundancyCriteria.criteria (registry := registry)).NonRedundant :=
+  evidence_eq ▸ SourceEntry.graphSourcesExtendOn registry _ scopeTable_checked
+
+/-- **`certify by_induction`, ranked by WireGuard's oracle, proves `loop_induction_resp` over the
+traces the criteria keep, or each step case gives a trace that violates it or runs out of fuel**,
+whatever the fuel and the induction hypotheses marked, modulo the carrier's gaps
+(`certify_never_stuck_cases`). -/
+example (gaps : CarrierGaps registry) (H : Ctx protocolSig → List (NNFFormula protocolSig))
+    (fuel : Nat) :=
+  certify_never_stuck_cases
+    (casesScope gaps loopRespFormula (by decide +kernel) (by decide +kernel) (by decide +kernel))
+    (by simp) HasRedundancyCriteria.criteria (hR := prefixClosed) scopeSources rfl oracle H
+    fuel "" true "attack" []
+
+/-- **The same for `loop_induction_init`.** -/
+example (gaps : CarrierGaps registry) (H : Ctx protocolSig → List (NNFFormula protocolSig))
+    (fuel : Nat) :=
+  certify_never_stuck_cases
+    (casesScope gaps loopInitFormula (by decide +kernel) (by decide +kernel) (by decide +kernel))
+    (by simp) HasRedundancyCriteria.criteria (hR := prefixClosed) scopeSources rfl oracle H
+    fuel "" true "attack" []
+
+/-! ## `sources`, by `certify_never_stuck_cases` -/
+
+/-- **`certify by_induction`, ranked by WireGuard's oracle, proves `sources` over the traces the
+criteria keep, or each step case gives a trace that violates it or runs out of fuel**, whatever the
+fuel and the induction hypotheses marked, modulo the carrier's gaps (`certify_never_stuck_cases`).
+Each of its five step cases negates `Ex #k. KU(x) @ #k & #k < #i`, a universal guarded by `KU`,
+which the seed's part of the scope admits (`SeedScope.guarded`), as Tamarin admits any action as a
+guard.  The data is the table of the entries in the scope, not the whole raw table and the table of
+premise goals that `certify` proves `sources` with. -/
+example (gaps : CarrierGaps registry) (H : Ctx protocolSig → List (NNFFormula protocolSig))
+    (fuel : Nat) :=
+  certify_never_stuck_cases
+    (casesScope gaps sourcesFormula (by decide +kernel) (by decide +kernel) (by decide +kernel))
+    (by simp) HasRedundancyCriteria.criteria (hR := prefixClosed) scopeSources rfl oracle H
+    fuel "" true "attack" []
+
+/-! ## The loop lemmas as the `.spthy` file states them, by `certify_proves_lemma_cases` -/
+
+/-- **Plans for every step case of `loop_induction_resp`, ranked by WireGuard's oracle, prove the
+lemma as the `.spthy` file states it, against the full attacker over every trace; and each step
+case has such a plan, a trace that violates it, or runs out of fuel**, modulo the carrier's gaps
+(`certify_proves_lemma_cases`), with the data `certify` builds from the entries of the table in the
+scope (`D`, which is `Dc`). -/
+example (gaps : CarrierGaps registry) (H : Ctx protocolSig → List (NNFFormula protocolSig))
+    (fuel : Nat) :=
+  certify_proves_lemma_cases registry_mergeFacts
+    (casesScope gaps loopRespFormula (by decide +kernel) (by decide +kernel) (by decide +kernel))
+    ⟨scopeTable, tableScope, .ofTable rfl⟩ (by decide +kernel) (by simp)
+    (heuristic := oracle) (hypotheses := H) fuel "" true "attack" []
+
+/-- **The same for `loop_induction_init`.** -/
+example (gaps : CarrierGaps registry) (H : Ctx protocolSig → List (NNFFormula protocolSig))
+    (fuel : Nat) :=
+  certify_proves_lemma_cases registry_mergeFacts
+    (casesScope gaps loopInitFormula (by decide +kernel) (by decide +kernel) (by decide +kernel))
+    ⟨scopeTable, tableScope, .ofTable rfl⟩ (by decide +kernel) (by simp)
+    (heuristic := oracle) (hypotheses := H) fuel "" true "attack" []
+
+/-- **`sources` is not stated against the full attacker**: it has `KU` actions, so it is not
+bridgeable (`TraceFormula.bridgeableB`), and `certify_proves_lemma_cases`, whose bridge to the full
+attacker reads no `KU`, does not apply; `sources` is stated over the model's non-redundant traces,
+Tamarin's reading of a lemma about `KU` (`WireGuard.sources`), which `certify_never_stuck_cases`
+covers above.  Its other conditions of the bridge hold. -/
+example : (sourcesFormula.restricted []).bridgeableB = false ∧
+    (sourcesFormula.restricted []).constructorOnly = true ∧
+    (sourcesFormula.restricted []).quantifiesPub = false := by
+  decide +kernel
+
+end Tamalean.Examples.WireGuard.Completeness

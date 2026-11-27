@@ -36,7 +36,7 @@ What this does not give:
   (`R.variants = []` fails), or with an equation at a symbol that is no destructor (`R.isOpaque`
   fails there): a model with signing and Diffie–Hellman is not covered;
 * coverage by the completeness theorem: no statement reads `GroundHeads` yet, and the theorem's
-  scope still excludes carriers with tables (`ModelScope.theory`).
+  certificate's gaps are proved only for carriers without tables (`CarrierCertificate.of_structural`).
 
 The last precondition, a metavariable that is none of the argument patterns by itself, is what the
 proof of progress needs, not what the search needs (`GroundHeads.hidden`).

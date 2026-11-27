@@ -247,8 +247,14 @@ private theorem tableScope : TableScope registry (D.withGraphSources []) registr
     (fun e he => (registry_sourceTable.checked e he).checks) (by decide +kernel)
     (by decide +kernel) (by decide +kernel)
 
+/-- **The carrier has the certificate** (`CarrierCertificate.of_structural`): structural,
+without a table of variants or a group, argument-wise at every constructor, and every rule passes
+deconstruction before construction's check of one rule. -/
+private theorem carrierCertificate : CarrierCertificate registry :=
+  .of_structural (by decide +kernel) (fun f => by cases f <;> decide +kernel)
+    (fun lr h => List.all_eq_true.mp (by decide +kernel) lr h)
+
 private theorem modelScope : ModelScope registry D where
-  theory := by decide +kernel
   rules := by decide +kernel
   attacker := by decide +kernel
   inFromSend := by decide +kernel
@@ -258,7 +264,6 @@ private theorem modelScope : ModelScope registry D where
   kuConcluded := by decide +kernel
   frOnlyFromFr := by decide +kernel
   sides := by decide +kernel
-  argwise := fun f => by cases f <;> decide +kernel
   graphSources := ⟨registry_sourceTable, tableScope, .ofTable rfl⟩
   tables := ⟨fun s => by cases s; decide +kernel, fun a => by cases a <;> decide +kernel⟩
   names := by decide +kernel
@@ -267,8 +272,7 @@ private theorem modelScope : ModelScope registry D where
 private theorem criteriaScope :
     CriteriaScope registry D [registryPairingHead] registryDeductionOrder
       (.ofConstruction registryFreshConstruction) :=
-  (CriteriaScope.of_builtin registry_mergeFacts _ _ (by simp)
-    fun lr h => List.all_eq_true.mp (by decide +kernel) lr h).withSources _
+  (CriteriaScope.of_builtin registry_mergeFacts _ _ (by simp)).withSources _
 
 /-- **The step case of `AlwaysStarts` is in the scope**, without restrictions and under
 `startsOnce`. -/
@@ -282,6 +286,7 @@ private theorem casesScope (Rs : List (TraceFormula protocolSig))
     CasesScope registry D Rs alwaysStartsFormula [] [registryPairingHead] registryDeductionOrder
       (.ofConstruction registryFreshConstruction) where
   model := modelScope
+  carrier := carrierCertificate
   criteria := criteriaScope
   ready := hready
   cases := List.all_eq_true.mp hcases
@@ -452,8 +457,14 @@ private theorem tableScope : TableScope registry (D.withGraphSources []) registr
     (fun e he => (registry_sourceTable.checked e he).checks) (by decide +kernel)
     (by decide +kernel) (by decide +kernel)
 
+/-- **The carrier has the certificate** (`CarrierCertificate.of_structural`): structural,
+without a table of variants or a group, argument-wise at every constructor, and every rule passes
+deconstruction before construction's check of one rule. -/
+private theorem carrierCertificate : CarrierCertificate registry :=
+  .of_structural (by decide +kernel) (fun f => by cases f <;> decide +kernel)
+    (fun lr h => List.all_eq_true.mp (by decide +kernel) lr h)
+
 private theorem modelScope : ModelScope registry D where
-  theory := by decide +kernel
   rules := by decide +kernel
   attacker := by decide +kernel
   inFromSend := by decide +kernel
@@ -463,7 +474,6 @@ private theorem modelScope : ModelScope registry D where
   kuConcluded := by decide +kernel
   frOnlyFromFr := by decide +kernel
   sides := by decide +kernel
-  argwise := fun f => by cases f <;> decide +kernel
   graphSources := ⟨registry_sourceTable, tableScope, .ofTable rfl⟩
   tables := ⟨fun s => by cases s <;> decide +kernel, fun a => by cases a <;> decide +kernel⟩
   names := by decide +kernel
@@ -474,8 +484,8 @@ private theorem casesScope :
     CasesScope registry D [] bothStartFormula [] [registryPairingHead] registryDeductionOrder
       (.ofConstruction registryFreshConstruction) where
   model := modelScope
-  criteria := (CriteriaScope.of_builtin registry_mergeFacts _ _ (by simp)
-    fun lr h => List.all_eq_true.mp (by decide +kernel) lr h).withSources _
+  carrier := carrierCertificate
+  criteria := (CriteriaScope.of_builtin registry_mergeFacts _ _ (by simp)).withSources _
   ready := by decide +kernel
   cases := List.all_eq_true.mp (show (Induction.stepCases [] bothStartFormula).all (fun ctx =>
     (Induction.certifyCase ctx ([] : List (ReusableLemma registry))).seedScopeB

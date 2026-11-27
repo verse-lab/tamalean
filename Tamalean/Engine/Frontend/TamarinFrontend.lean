@@ -1631,8 +1631,9 @@ the proof library, which states the certificates, is not loaded for.
 **Entries outside the completeness scope** (`SourceEntry.scopeB`): a model whose carrier is in the
 scope (`GTheory.scopeCarrierB`) has none in its tables, the search solves those goals by the rules,
 and its tables are of the scope; a model outside it by its carrier (every model over an equational
-builtin or with ground equations) keeps them, each marked in its documentation, since no
-completeness statement is about such a model (`ModelScope.scopeCarrierB`).  Such a model also gets
+builtin or with ground equations) keeps them, each marked in its documentation; a completeness
+statement about such a model takes the table of its entries in the scope, with the carrier's
+certificate modulo its gaps (`ModelScope.graphSources`, `CarrierGaps`).  Such a model also gets
 the table of its premise goals with its criteria (`source_table … premises`, Tamarin's sources of
 protocol facts), registered with the other as graph sources of their goals' kinds
 (`SourceEntry.graphSourcesWithPremises`): no premise entry is in the scope, whose statements admit

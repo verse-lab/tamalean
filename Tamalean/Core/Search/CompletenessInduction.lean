@@ -40,7 +40,8 @@ open Tamalean.Core.Witness Tamalean.Core.Refutation.Induction Tamalean.Core.Refu
 variable {Sig : GProtocolSignature}
 
 /-- **The scope of the statement about a lemma proved by Tamarin's induction**: a model
-(`ModelScope`) whose search runs with the built-in criteria (`CriteriaScope`), and a lemma
+(`ModelScope`) whose search runs with the built-in criteria (`CriteriaScope`), with its carrier's
+certificate (`CarrierCertificate`), and a lemma
 `φ` under the restrictions `Rs`, with reused lemmas `lemmas`, each condition a Boolean the kernel
 evaluates:
 * the induction takes the lemma (`Induction.casesReady`): the lemma and its restrictions are
@@ -58,6 +59,9 @@ structure CasesScope (registry : GRuleRegistry Sig)
     (R : DeductionOrder.Requirements registry heads)
     (F : DeductionOrder.FreshRequirements registry R.deduction.deduction) : Prop where
   model : ModelScope registry D
+  /-- The carrier's certificate (`CarrierCertificate`): on a structural carrier from the proofs
+  (`CarrierCertificate.of_structural`), on every other carrier modulo its gaps. -/
+  carrier : CarrierCertificate registry
   criteria : CriteriaScope registry D heads R F
   ready : casesReady Rs φ = true
   cases : ∀ ctx ∈ stepCases Rs φ, (certifyCase ctx lemmas).seedScopeB registry.theory = true
@@ -82,6 +86,7 @@ theorem CasesScope.withSearch {registry : GRuleRegistry Sig} {D : CriteriaData S
     (S : CasesScope registry D Rs φ lemmas heads R F) :
     CasesScope registry ((D.withHeuristic h).withHypotheses H) Rs φ lemmas heads R F where
   model := S.model.withSearch
+  carrier := S.carrier
   criteria := S.criteria.withSearch
   ready := S.ready
   cases := S.cases
@@ -227,7 +232,7 @@ theorem certify_never_stuck_cases {registry : GRuleRegistry Sig}
           (some ⟨(φ.restricted Rs).neg, builtinCriteria, noun⟩) probablyFalse = .failure msg) := by
   have stuck := fun ctx (hctx : ctx ∈ stepCases Rs φ) =>
     certifyData_never_stuck (lemmas := ReusableLemma.seededFormulas lemmas (certifyCase ctx lemmas))
-      ((S.withSearch (h := heuristic) (H := hypotheses ctx)).scope hctx)
+      S.carrier ((S.withSearch (h := heuristic) (H := hypotheses ctx)).scope hctx)
       (LemmasHold.of_reused hL _)
       (EvaluatorGap.of_stepCase (lemmas := lemmas) S.ready S.negationDecided hctx) fuel lemmas
       raise builtinCriteria noun probablyFalse
