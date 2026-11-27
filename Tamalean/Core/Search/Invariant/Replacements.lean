@@ -2,7 +2,7 @@ module
 
 public import Tamalean.Core.Search.Invariant.Decompositions
 public import Tamalean.Core.Search.Invariant.Shape
-import Tamalean.Core.Search.ReachedSound
+public import Tamalean.Core.Search.ReachedSound
 import Tamalean.Core.Proof.Checker.SolveForSound
 import Tamalean.Core.Proof.Checker.DefVariantsSound
 import Tamalean.Core.Proof.Constraints.OpenEqualitySound
@@ -798,6 +798,70 @@ theorem checkReductionFromG_holds (registry : GRuleRegistry Sig) [RegistryEviden
     (h : checkReductionFromG registry D next ctx r = some cases) :
     ∀ c ∈ cases, I.Holds ctx → I.Holds c.2 := fun c hc =>
   (checkReductionFromG_decomposition registry ht hD hd h c hc).holds hk hr hp hn
+
+/-! ## Premise sources -/
+
+/-- **Only a case of an action source reads the graph sources**, at a use at an action
+(`GraphSource.useAtAction?`), which only an action source has: a piece that fits with the graph
+sources fits with their action sources. -/
+theorem Piece.fits_actionSources {registry : GRuleRegistry Sig} [RegistryEvidence registry]
+    {sources : List (GraphSource Sig)} {next : Supply} {ctx C : Ctx Sig} {p : Piece Sig}
+    (h : p.Fits registry sources next ctx C) :
+    p.Fits registry (sources.filter (·.premise.isNone)) next ctx C := by
+  cases p with
+  | imported g n u leaf =>
+      obtain ⟨hn, hg, cs, hcs, hl, happ, A, s, hu⟩ := h
+      refine ⟨hn, List.mem_filter.mpr ⟨hg, ?_⟩, cs, hcs, hl, happ, A, s, hu⟩
+      rw [GraphSource.premise_eq_none_of_useAtAction? hu]
+      rfl
+  | _ => exact h
+
+/-- **A piece that keeps an invariant with the action sources keeps it with every graph source**
+(`Piece.fits_actionSources`). -/
+theorem Piece.Keeps.ofActionSources {registry : GRuleRegistry Sig} [RegistryEvidence registry]
+    {sources : List (GraphSource Sig)} {I : LocalInv Sig} {p : Piece Sig}
+    (h : p.Keeps registry (sources.filter (·.premise.isNone)) I) : p.Keeps registry sources I :=
+  fun hf => h (Piece.fits_actionSources hf)
+
+/-- **Every case of a reduction of a plan is pieces in front of the context, a rewrite of it, a
+replacement, or a case of a premise source** (`PremiseImported`), whatever the data's graph
+sources: a case of an action source is a piece (`graphActionCases?_decomposition`), one of a
+premise source is a case of it at its use (`graphPremiseCases?_imported`), and every other case is
+the checker's (`checkReductionFromG_cases`). -/
+theorem checkReductionFromG_decompositionP (registry : GRuleRegistry Sig)
+    [RegistryEvidence registry] (ht : TableLaws registry)
+    {D : CriteriaData Sig} {next : Supply} {ctx : Ctx Sig} {r : Reduction Sig}
+    {cases : List (Supply × Ctx Sig)} (hr : r.dataPasses ShapeTest.scope = true)
+    (h : checkReductionFromG registry D next ctx r = some cases) :
+    ∀ c ∈ cases, ReductionCase registry D.graphSources next ctx c ∨
+      PremiseImported registry D.graphSources next ctx c := by
+  rcases checkReductionFromG_cases h with ⟨s, A, rfl, hg⟩ | ⟨t, l, rfl, hg⟩ | h
+  · exact fun c hc => .inl (.inl (graphActionCases?_decomposition registry hg c hc))
+  · exact fun c hc => .inr (graphPremiseCases?_imported hg c hc)
+  · exact fun c hc => .inl (checkReductionFromR_decomposition registry ht hr h c hc)
+
+/-- **An invariant that every piece, the substitution and the replacements keep, that is kept
+respelled, and that every case of a premise source keeps, holds of every context the checker
+reaches from a seed it holds of**, where the tables of variants have their laws (`TableLaws`), over
+every carrier.  The case of a premise source is the invariant's own obligation (`hprem`): it
+renames a leaf into the using context at a node of it, whose step the source's goal is, and what
+holds of that node the using context says.  Where every graph source is an action source, there
+is none, only a premise source having a use at a premise
+(`GraphSource.premise_ne_none_of_useAtPremise?`), and this is `Reached.holds`. -/
+theorem Reached.holdsP {registry : GRuleRegistry Sig} [RegistryEvidence registry]
+    {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig}
+    (ht : TableLaws registry) {I : LocalInv Sig}
+    (hk : ∀ p : Piece Sig, p.Keeps registry D.graphSources I) (hr : I.Rewrites registry)
+    (hp : I.Replaces registry) (hn : I.Respells registry.theory)
+    (hprem : ∀ {next : Supply} {ctx : Ctx Sig} {c : Supply × Ctx Sig},
+      PremiseImported registry D.graphSources next ctx c → I.Holds ctx → I.Holds c.2)
+    (hseed : I.Holds ctx₀) (h : Reached registry D ctx₀ ctx) : I.Holds ctx := by
+  induction h with
+  | seed => exact hseed
+  | step _ hd _ hcs hc ih =>
+      rcases checkReductionFromG_decompositionP registry ht hd hcs _ hc with h | h
+      · exact h.holds hk hr hp hn ih
+      · exact hprem h ih
 
 /-- **An invariant that every piece, the substitution and the replacements keep, and that is kept
 respelled, holds of every context the checker reaches from a seed it holds of**, where the tables

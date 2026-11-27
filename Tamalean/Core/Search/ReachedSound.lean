@@ -823,6 +823,116 @@ theorem checkReductionFromG_solvePremise_of_actions {registry : GRuleRegistry Si
   simp only [checkReductionFromG, graphPremiseCases?_of_actions hD]
   rfl
 
+/-- **A reduction the plan checker accepts**: a `solveAction` whose cases are those of the
+data's graph sources at the action (`graphActionCases?`), a `solvePremise` whose cases are those
+of the data's graph sources at the premise (`graphPremiseCases?`), or a reduction the checker over
+the traces the criteria keep accepts with the same cases (`checkReductionFromR`). -/
+theorem checkReductionFromG_cases {registry : GRuleRegistry Sig} [RegistryEvidence registry]
+    {D : CriteriaData Sig} {next : Supply} {ctx : Ctx Sig} {r : Reduction Sig}
+    {cases : List (Supply × Ctx Sig)} (h : checkReductionFromG registry D next ctx r = some cases) :
+    (∃ s A, r = .solveAction s A ∧
+        graphActionCases? registry D.graphSources next ctx s A = some cases) ∨
+      (∃ t l, r = .solvePremise t l ∧
+        graphPremiseCases? registry D.graphSources next ctx t l = some cases) ∨
+      checkReductionFromR registry D next ctx r = some cases := by
+  cases r with
+  | solveAction s A =>
+      simp only [checkReductionFromG] at h
+      cases hg : graphActionCases? registry D.graphSources next ctx s A with
+      | some cs =>
+          simp only [hg, Option.orElse_some, Option.some.injEq] at h
+          subst h
+          exact .inl ⟨s, A, rfl, hg⟩
+      | none =>
+          simp only [hg, Option.orElse_none] at h
+          exact .inr (.inr h)
+  | solvePremise t l =>
+      simp only [checkReductionFromG] at h
+      cases hg : graphPremiseCases? registry D.graphSources next ctx t l with
+      | some cs =>
+          simp only [hg, Option.orElse_some, Option.some.injEq] at h
+          subst h
+          exact .inr (.inl ⟨t, l, rfl, hg⟩)
+      | none =>
+          simp only [hg, Option.orElse_none] at h
+          exact .inr (.inr h)
+  | _ => exact .inr (.inr h)
+
+/-! ## Premise sources -/
+
+/-- **A case of a premise source at a premise of the context** (Tamarin's source of a protocol
+fact, `protoGoals`, `Theory/Constraint/Solver/Sources.hs`): the case `leaf` of a source `g` of
+`sources`, at its use `u` at premise `l` of the first node `n` the context records at `#t`
+(`GraphSource.useAtPremise?`), where the check at the use holds (`GraphSource.appliesAt`), put in
+front of the context (`GraphSource.caseAt`).  What a case of `graphPremiseCases?` is
+(`graphPremiseCases?_imported`). -/
+def PremiseImported (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+    (sources : List (GraphSource Sig)) (next : Supply) (ctx : Ctx Sig) (c : Supply × Ctx Sig) :
+    Prop :=
+  ∃ g ∈ sources, ∃ (n : Node Sig) (t : TimeMetaId) (l : Nat) (u : EntryUse Sig)
+    (cs : List (Ctx Sig)) (leaf : Ctx Sig), (nodesAt ctx t).head? = some n ∧
+    g.useAtPremise? n t l = some u ∧ g.cases u ctx = some cs ∧ leaf ∈ cs ∧
+    g.appliesAt registry next ctx u cs = true ∧ c = g.caseAt registry.theory next ctx u leaf
+
+/-- **A case of a list of graph sources at a premise** is a case of a premise source at its use
+(`PremiseImported`). -/
+theorem graphPremiseCases?_imported {registry : GRuleRegistry Sig} [RegistryEvidence registry]
+    {sources : List (GraphSource Sig)} {next : Supply} {ctx : Ctx Sig} {t : TimeMetaId} {l : Nat}
+    {cases : List (Supply × Ctx Sig)}
+    (h : graphPremiseCases? registry sources next ctx t l = some cases) :
+    ∀ c ∈ cases, PremiseImported registry sources next ctx c := by
+  unfold graphPremiseCases? at h
+  split at h
+  · cases h
+  split at h
+  · rename_i n hn
+    obtain ⟨g, hg, hcs⟩ := List.exists_of_findSome?_eq_some h
+    obtain ⟨u, hu, hcu⟩ := Option.bind_eq_some_iff.mp hcs
+    unfold GraphSource.casesAt? at hcu
+    split at hcu
+    · rename_i cs hcases
+      split at hcu
+      · rename_i happ
+        cases hcu
+        intro c hc
+        obtain ⟨leaf, hleaf, rfl⟩ := List.mem_map.mp hc
+        exact ⟨g, hg, n, t, l, u, cs, leaf, hn, hu, hcases, hleaf, happ, rfl⟩
+      · cases hcu
+    · cases hcu
+  · cases h
+
+/-- **A use at a premise is of a premise source**: an action source has no premise goal
+(`GraphSource.goalPremise?`). -/
+theorem _root_.Tamalean.Core.Refutation.Checker.GraphSource.premise_ne_none_of_useAtPremise?
+    {g : GraphSource Sig} {n : Node Sig} {t : TimeMetaId} {l : Nat} {u : EntryUse Sig}
+    (h : g.useAtPremise? n t l = some u) : g.premise ≠ none := by
+  intro hp
+  simp [GraphSource.useAtPremise?, GraphSource.goalPremise?, hp] at h
+
+/-- **A use at an action is of an action source**: a premise source has no action goal
+(`GraphSource.goalAction?`). -/
+theorem _root_.Tamalean.Core.Refutation.Checker.GraphSource.premise_eq_none_of_useAtAction?
+    {g : GraphSource Sig} {A : GActionPattern Sig} {s : TimeMetaId} {u : EntryUse Sig}
+    (h : g.useAtAction? A s = some u) : g.premise = none := by
+  unfold GraphSource.useAtAction? at h
+  cases hga : g.goalAction? with
+  | none => rw [hga] at h; cases h
+  | some As =>
+      unfold GraphSource.goalAction? at hga
+      cases hp : g.premise with
+      | none => rfl
+      | some l => simp [hp] at hga
+
+/-- **Every case of a premise source has a step at a slot of its own**: each case the source
+gives has a node at a slot from its goal's slot ceiling up, which a use moves above the using
+context's supply (`GraphSource.renameAt`), so that the case adds a step the using context lacks,
+as each case of Tamarin's source of a protocol fact adds the step that concludes the fact.  An
+action source has it trivially. -/
+def _root_.Tamalean.Core.Refutation.Checker.GraphSource.PremiseCasesFresh (g : GraphSource Sig) :
+    Prop :=
+  g.premise ≠ none → ∀ u ctx cs, g.cases u ctx = some cs → ∀ leaf ∈ cs,
+    ∃ s n, Constraint.node s n ∈ leaf ∧ ctxSlotCeil g.goal ≤ s.val
+
 /-- **A reduction the plan checker accepts, where the data's graph sources are action
 sources**: a `solveAction` whose cases are those of the data's graph sources at the action
 (`graphActionCases?`); or a reduction the checker over the traces the criteria keep accepts with

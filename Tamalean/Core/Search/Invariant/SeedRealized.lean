@@ -111,16 +111,25 @@ theorem ReductionCase.last_mem {registry : GRuleRegistry Sig} [RegistryEvidence 
     · rcases hf.dropped _ hs hk with h | h <;> cases h
     · exact List.mem_append_right _ (List.mem_filter.mpr ⟨hs, hk⟩)
 
+/-- **A case of a premise source contains its context**: it is the source's case put in front of
+it (`GraphSource.caseAt`). -/
+theorem PremiseImported.mem {registry : GRuleRegistry Sig} [RegistryEvidence registry]
+    {sources : List (GraphSource Sig)} {next : Supply} {ctx : Ctx Sig} {c : Supply × Ctx Sig}
+    (h : PremiseImported registry sources next ctx c) {d : Constraint Sig} (hd : d ∈ ctx) :
+    d ∈ c.2 := by
+  obtain ⟨g, -, n, t, l, u, cs, leaf, -, -, -, -, -, rfl⟩ := h
+  exact List.mem_append_right _ hd
+
 /-- **A realization of a context the checker reaches, its last positions aside, realizes the
 seed but its last positions**, under the same valuations and provider assignment: every case of
-a reduction realizes its context so (`ReductionCase.realizes`), where the tables of variants have
-their laws (`TableLaws`) and the data's graph sources are action sources, over every carrier: a
-constraint in normal form holds where the constraint does (`Constraint.holds_toNormal`).  The trace read off a solved leaf
-realizes the leaf so: it need not end at the leaf's last position, which only the step case of an
-induction has. -/
+a reduction realizes its context so (`ReductionCase.realizes`), and a case of a premise source
+contains its context (`PremiseImported.mem`), where the tables of variants have their laws
+(`TableLaws`), over every carrier: a constraint in normal form holds where the constraint does
+(`Constraint.holds_toNormal`).  The trace read off a solved leaf realizes the leaf so: it need not
+end at the leaf's last position, which only the step case of an induction has. -/
 theorem Reached.holds_seed_withoutLast {registry : GRuleRegistry Sig} [RegistryEvidence registry]
     {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig} (ht : TableLaws registry)
-    (hD : ∀ g ∈ D.graphSources, g.premise = none) (h : Reached registry D ctx₀ ctx)
+    (h : Reached registry D ctx₀ ctx)
     {dt : GDetailedTrace Sig}
     {tv : Sig.TermValuation} {iv : TimeValuation} {π : Nat → Nat → Option (Nat × Nat)}
     (hall : ∀ c ∈ ctx, c.isLast = false → c.holds registry dt tv iv π) :
@@ -129,34 +138,39 @@ theorem Reached.holds_seed_withoutLast {registry : GRuleRegistry Sig} [RegistryE
   induction h with
   | seed => exact id
   | step _ hd _ hcs hc ih =>
-      exact fun hall => ih
-        ((checkReductionFromG_decomposition registry ht hD hd hcs _ hc).realizes hall)
+      refine fun hall => ih ?_
+      rcases checkReductionFromG_decompositionP registry ht hd hcs _ hc with h | h
+      · exact h.realizes hall
+      · exact fun d hd => hall d (h.mem hd)
 
-/-- **A context the checker reaches keeps the seed's last positions** (`ReductionCase.last_mem`). -/
+/-- **A context the checker reaches keeps the seed's last positions** (`ReductionCase.last_mem`,
+`PremiseImported.mem`). -/
 theorem Reached.last_mem {registry : GRuleRegistry Sig} [RegistryEvidence registry]
     {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig} (ht : TableLaws registry)
-    (hD : ∀ g ∈ D.graphSources, g.premise = none) (h : Reached registry D ctx₀ ctx)
+    (h : Reached registry D ctx₀ ctx)
     {s : TimeMetaId} (hs : Constraint.last s ∈ ctx₀) : Constraint.last s ∈ ctx := by
   induction h with
   | seed => exact hs
   | step _ hd _ hcs hc ih =>
-      exact (checkReductionFromG_decomposition registry ht hD hd hcs _ hc).last_mem ih
+      rcases checkReductionFromG_decompositionP registry ht hd hcs _ hc with h | h
+      · exact h.last_mem ih
+      · exact h.mem ih
 
 /-- **A realization of a context the checker reaches realizes the seed**, under the same
 valuations and provider assignment: its last positions aside by `Reached.holds_seed_withoutLast`,
 and the seed's last positions are the context's (`Reached.last_mem`). -/
 theorem Reached.holds_seed {registry : GRuleRegistry Sig} [RegistryEvidence registry]
     {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig} (ht : TableLaws registry)
-    (hD : ∀ g ∈ D.graphSources, g.premise = none) (h : Reached registry D ctx₀ ctx)
+    (h : Reached registry D ctx₀ ctx)
     {dt : GDetailedTrace Sig}
     {tv : Sig.TermValuation} {iv : TimeValuation} {π : Nat → Nat → Option (Nat × Nat)}
     (hall : ∀ c ∈ ctx, c.holds registry dt tv iv π) :
     ∀ c ∈ ctx₀, c.holds registry dt tv iv π := by
   intro c hc
   cases hl : c.isLast
-  · exact Reached.holds_seed_withoutLast ht hD h (fun d hd _ => hall d hd) c hc hl
+  · exact Reached.holds_seed_withoutLast ht h (fun d hd _ => hall d hd) c hc hl
   · cases c with
-    | last s => exact hall _ (Reached.last_mem ht hD h hc)
+    | last s => exact hall _ (Reached.last_mem ht h hc)
     | _ => cases hl
 
 end Tamalean.Core.Refutation.Search

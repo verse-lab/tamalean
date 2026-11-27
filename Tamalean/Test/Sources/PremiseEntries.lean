@@ -29,10 +29,14 @@ NSLPK3 (`spthy/nslpk3.spthy`):
   `!Pk`, `St_I_1` and `St_R_1` at every rule that reads them, and four for `Secret` (`I_2`
   twice, `R_2` twice), each with the producer's premises solved, as in Tamarin's
   (`precomputed-sources/tamarin/nslpk3.refined.txt`).
-* **The scope.**  No premise entry is in the completeness statements' scope
-  (`SourceEntry.scopeB`): its goal is a node, and the statements admit action sources only.  A
-  table of premise goals keeps every entry, as a table of goals asked for does; the frontend
-  registers none.
+* **The scope.**  No premise entry passes the test of an entry of a `KU` goal
+  (`SourceEntry.scopeB`): its goal is a node.  The completeness statements admit premise sources
+  of their own kind (`GraphSource.PremiseKeepsInvariant`): every entry here passes the test of a
+  premise entry (`SourceEntry.premiseScopeB`), so the table is one of the scope
+  (`PremiseTableScope`), and the model with its source table and these entries as graph sources is
+  in the model's part of the scope (`ModelScope`, by `GraphScope.ofTables`).  The frontend
+  registers no table of premise goals for a model whose carrier is in the scope, as NSLPK3's is;
+  this file registers one by hand.
 * **`nonce_secrecy`** with the refined table of `RefinedEntryNonRedundant` and the premise
   entries: the plan solves one premise where it solved eleven (396 → 392 nodes, 150 leaves
   either way); the premise entry of `Secret` brings the role's steps and set-up with it.
@@ -115,8 +119,65 @@ example : SourceEntry.graphSourcesWithPremises registry_sourceTable =
     SourceEntry.graphSources registry_sourceTable :=
   SourceEntry.graphSourcesWithPremises_eq (by decide)
 
--- None is in the completeness statements' scope: its goal is a node.
+-- None passes the test of an entry of a `KU` goal: its goal is a node.
 #guard premises.all fun e => !e.scopeB registry.theory
+
+/-! ## The scope of the completeness statements -/
+
+/-- **Every premise entry is in the scope, as a premise source** (`SourceEntry.premiseScopeB`, the
+kernel's verdict): its goal is the node of a protocol rule, and the plan checker returns its
+leaves with the goal's side conditions and actions behind them from the goal with them behind it,
+so each case keeps the invariant in front of a using context
+(`PremiseTableScope.premiseKeepsInvariant`). -/
+theorem premisesScope : PremiseTableScope registry D premises :=
+  ⟨by decide +kernel, rfl, by decide +kernel⟩
+
+/-- The data `certify` runs with on the model (`builtinData`), with the model's table and the
+premise entries as graph sources, as the frontend registers the tables of a model whose carrier
+fails the source table's carrier test. -/
+abbrev Dprem := builtinData registry [registryPairingHead] registry_mergeFacts
+  registryDeductionOrder (.ofConstruction registryFreshConstruction) registry_sourceTable premises
+
+private theorem evidence_eq : registryEvidence = RegistryEvidence.ofChecks registry :=
+  RegistryEvidence.eq_ofChecks _ (by decide +kernel) (by decide +kernel) (by decide +kernel)
+    (by decide +kernel) (by decide +kernel) (by decide +kernel)
+
+private theorem rulesPass : RulesPass ShapeTest.scope registry :=
+  rulesPass_scope ⟨by decide +kernel, by decide +kernel⟩ (by decide +kernel) (by decide +kernel)
+
+/-- **NSLPK3 with its table of premise goals is in the model's part of the scope** (`ModelScope`):
+its graph sources are the entries of its source table and the premise entries, each a premise
+source the scope admits (`GraphScope.ofTables`). -/
+theorem premiseModelScope : ModelScope registry Dprem where
+  rules := by decide +kernel
+  attacker := by decide +kernel
+  inFromSend := by decide +kernel
+  frFromFresh := by decide +kernel
+  nameRules := by decide +kernel
+  kuLogged := by decide +kernel
+  kuConcluded := by decide +kernel
+  frOnlyFromFr := by decide +kernel
+  sides := by decide +kernel
+  graphSources := ⟨registry_sourceTable,
+    TableScope.of_scopeB evidence_eq rfl (fun e he => (registry_sourceTable.checked e he).checks)
+      (by decide +kernel) (by decide +kernel) (by decide +kernel),
+    .ofTables rfl premisesScope
+      (TableLaws.of_nil (by decide +kernel)).invariantOnReached rulesPass
+      (by decide +kernel) (by decide +kernel)⟩
+  tables := ⟨fun s => by cases s <;> decide +kernel, fun a => by cases a <;> decide +kernel⟩
+  names := by decide +kernel
+  actionsAlone := by decide +kernel
+
+/-- So every graph source of the data is one the scope admits, the premise entries among them. -/
+example : ∀ g ∈ Dprem.graphSources, g.InScope registry :=
+  premiseModelScope.inScope
+    (TableLaws.of_nil (by decide +kernel)).invariantOnReached
+
+/--
+info: 'Tamalean.Test.Sources.PremiseEntries.premiseModelScope' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms premiseModelScope
 
 /-! ## The certificate -/
 

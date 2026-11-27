@@ -72,10 +72,14 @@ outside the scope takes the table of its entries in the scope (`ModelScope.graph
 `TableScope.of_scopeB`; `Examples/WireGuard/Completeness.lean`), and the search it speaks of solves
 the other entries' goals by the rules, until the scope admits them.  An entry is outside the scope
 where, say, its goal is the application of a symbol with a table of variants
-(`KU(exp(?0, ?1))` over Diffie–Hellman), where a seed is an atom, or where it is a premise goal's:
-its goal is a node, and the statements admit action sources only (`GraphScope`).  An entry refined
-by lemmas is in the scope where it passes the test, its seeds certified by the theorems it cites
-(`Search.SeedsCertified.ofChecked` on `T.checked`).
+(`KU(exp(?0, ?1))` over Diffie–Hellman), or where a seed is an atom.  An entry refined by lemmas is
+in the scope where it passes the test, its seeds certified by the theorems it cites
+(`Search.SeedsCertified.ofChecked` on `T.checked`).  A table of premise goals has no entry that
+passes the test of an entry of a `KU` goal: its goal is a node.  The statements admit an entry of a
+premise goal as a premise source where it passes a test of its own (`SourceEntry.premiseScopeB`:
+among other things, the plan checker returns its leaves with the goal's side conditions and actions
+behind them, from the goal with them behind it), which this command does not decide; a table each
+of whose entries passes it is of the scope (`PremiseTableScope`, `GraphScope.ofTables`).
 
 **A leaf Lean's automation does not close.**  A leaf a test of a theory judges closed, which has
 no reflected closer, and that `omega` and `grind` do not close is emitted **open**: it is a case
@@ -635,8 +639,10 @@ def sourceTableCore (name? : Option Name) (registryStx? : Option Syntax) (overEv
       unless inScope do
         addDocStringCore entryName s!"An entry of the table `{name}` outside the completeness \
           statements' scope (`SourceEntry.scopeB` is false).  The table keeps it, a certified \
-          source the search uses; a completeness statement about the model takes the table of its \
-          entries in the scope."
+          source the search uses; {if premises then "the statements admit an entry of a table of \
+            premise goals as a premise source where `SourceEntry.premiseScopeB` holds" else
+            "a completeness statement about the model takes the table of its entries in the \
+            scope"}."
       stats := stats.push { st with inScope }
     -- the table, and the certificate of each of its entries
     let entryTy := mkApp (mkConst ``SourceEntry) sig
@@ -698,8 +704,9 @@ an entry for every goal asked for, in the completeness statements' scope or not,
 registered: it is for looking at entries.
 
 `source_table T for registry premises` — the table of the registry's premise goals
-(`Search.premiseGoals`): the entry of every premise of a rule that is a protocol fact, each kept,
-none in the completeness statements' scope.  Registered as premise sources with
+(`Search.premiseGoals`): the entry of every premise of a rule that is a protocol fact, each kept;
+the completeness statements admit an entry as a premise source where the kernel decides
+`SourceEntry.premiseScopeB` (`PremiseTableScope`).  Registered as premise sources with
 `SourceEntry.graphSourcesWithPremises`, certified by `SourceEntry.graphSourcesWithPremisesExtendOn`.
 -/
 syntax (name := sourceTableStx) "source_table " ident " for " term:max

@@ -1672,9 +1672,12 @@ the carrier is outside the scope too.  A model outside the scope by its carrier
 (`GTheory.scopeCarrierB` false: every model over an equational builtin or with ground equations)
 also gets the table of its premise goals with its criteria (`source_table … premises`, Tamarin's
 sources of protocol facts), registered with the other as graph sources of their goals' kinds
-(`SourceEntry.graphSourcesWithPremises`): no premise entry is in the scope, whose statements admit
-action sources only, so a model whose carrier is in the scope gets none, and solves its premises
-by the rules.
+(`SourceEntry.graphSourcesWithPremises`); a model whose carrier is in the scope gets none, and
+solves its premises by the rules.  The statements admit a premise entry as a premise source where
+the kernel decides it is in the scope (`SourceEntry.premiseScopeB`, `PremiseTableScope`,
+`GraphScope.ofTables`; NSLPK3 with its premise table is in `ModelScope`,
+`Test/Sources/PremiseEntries.lean`), and the statement about a `.spthy` lemma is about the data
+with both tables (`builtinData`), as WireGuard's are (`Examples/WireGuard/Completeness.lean`).
 
 The instances have priority `mid`: a model file that registers graph sources of its own overrides
 them. -/

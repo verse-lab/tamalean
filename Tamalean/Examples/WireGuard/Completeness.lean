@@ -25,14 +25,14 @@ the kernel or one of the model's declarations.
 the model's raw source table that are in the scope (`scopeTable`: 12 of its 14 entries;
 `ModelScope.graphSources`), and, for the lemmas `certify` proves after `sources`, the entries of the
 table refined by `sources` that are in the scope (`refinedScopeTable`: 12 of 14, each seeded with
-`sources`).  `certify` runs the proofs of `Lemmas.lean` with the whole refined table and the table
-of premise goals, whose entries are premise sources, which the scope does not admit yet.
+`sources`); each followed by the model's table of premise goals, whose 27 entries the scope admits
+as premise sources (`registry_premiseTableScope`, `GraphScope.ofTables`).  `certify` runs the proofs
+of `Lemmas.lean` with the whole refined table and the table of premise goals.
 
 **`sources`.**  Its step cases negate `Ex #k. KU(x) @ #k & #k < #i`, a universal guarded by `KU`,
 which the seed's part of the scope admits (`SeedScope.guarded`); the kernel decides each of their
-checks.  The data `certify` proves `sources` with is still outside: the model's raw table, two of
-whose entries are outside the scope, and the table of premise goals, whose entries are premise
-sources.
+checks.  The data `certify` proves `sources` with is outside by two entries of the model's raw
+table; the statements are about the others and the table of premise goals.
 -/
 
 @[expose] public section
@@ -164,19 +164,18 @@ example : registry.theory.scopeCarrierB = false ∧ registry_sourceTable.length 
     scopeTable.length = 12 := by
   decide +kernel
 
-/-- The data `certify` runs with on WireGuard, with the entries of its source table in the scope as
-graph sources and no table of premise goals (`builtinData`): the built-in criteria's own data, over
-Diffie–Hellman.  The frontend registers WireGuard's table of premise goals too, which the
-statements here leave out. -/
+/-- The data `certify` runs with on WireGuard, with the entries of its source table in the scope
+and the entries of its table of premise goals as graph sources (`builtinData`): the built-in
+criteria's own data, over Diffie–Hellman. -/
 abbrev D := builtinData registry [registryPairingHead] registry_mergeFacts registryDeductionOrder
-  registryDeductionFresh scopeTable []
+  registryDeductionFresh scopeTable registry_premiseTable
 
 /-- They are the data of the model's criteria, as the frontend registers them
-(`HasRedundancyCriteria`). -/
+(`HasRedundancyCriteria`), with the raw table's entries in the scope. -/
 example : D = (HasRedundancyCriteria.criteria (registry := registry)).checkerData.withGraphSources
-    (SourceEntry.graphSources scopeTable) :=
-  congrArg (CriteriaData.withGraphSources
-    (HasRedundancyCriteria.criteria (registry := registry)).checkerData) (List.append_nil _)
+    (SourceEntry.graphSources scopeTable ++
+      SourceEntry.graphSourcesWithPremises registry_premiseTable) :=
+  rfl
 
 /-- WireGuard's evidence is the checks' own record (`RegistryEvidence.eq_ofChecks`). -/
 theorem evidence_eq : registryEvidence = RegistryEvidence.ofChecks registry :=
@@ -199,11 +198,25 @@ theorem tableScope : TableScope registry (D.withGraphSources []) scopeTable :=
       (show registry_sourceTable.all (·.closed.isEmpty) = true by decide +kernel) e
       (List.mem_filter.mp he).1)
 
-/-- **WireGuard's model is in the model's part of the scope**: rules without destructors whose
-side conditions are on variables, Tamarin's intruder, the entries of its table in the scope as its
-graph sources, symbol tables with every fact and action symbol, and no public name with a prime,
-which the kernel decides.  The part asks nothing of the carrier. -/
-theorem modelScope : ModelScope registry D where
+/-- WireGuard's rules pass the shape tests of the scope. -/
+theorem rulesPass : RulesPass ShapeTest.scope registry :=
+  rulesPass_scope ⟨by decide +kernel, by decide +kernel⟩ (by decide +kernel) (by decide +kernel)
+
+/-- The entries of the table of premise goals are certified as premise sources over the traces
+the criteria keep. -/
+theorem premiseSources :
+    ∀ g ∈ SourceEntry.graphSourcesWithPremises registry_premiseTable,
+      g.ExtendsOn registry (HasRedundancyCriteria.criteria (registry := registry)).NonRedundant :=
+  evidence_eq ▸
+    SourceEntry.graphSourcesWithPremisesExtendOn registry _ registry_premiseTable.checked
+
+/-- **WireGuard's model is in the model's part of the scope**, modulo the carrier's gaps: rules
+without destructors whose side conditions are on variables, Tamarin's intruder, the entries of its
+table in the scope and of its table of premise goals as its graph sources, symbol tables with every
+fact and action symbol, and no public name with a prime, which the kernel decides.  The premise
+entries keep the invariant where every context the checker reaches keeps it, which the carrier's
+certificate states (`GraphScope.ofTables`, `CarrierGaps.invariant`). -/
+theorem modelScope (gaps : CarrierGaps registry) : ModelScope registry D where
   rules := by decide +kernel
   sides := by decide +kernel
   attacker := by decide +kernel
@@ -213,7 +226,8 @@ theorem modelScope : ModelScope registry D where
   kuLogged := by decide +kernel
   kuConcluded := by decide +kernel
   frOnlyFromFr := by decide +kernel
-  graphSources := ⟨scopeTable, tableScope, .ofTable (List.append_nil _)⟩
+  graphSources := ⟨scopeTable, tableScope, .ofTables rfl registry_premiseTableScope
+    (carrierCertificate gaps).invariant rulesPass (by decide +kernel) (by decide +kernel)⟩
   tables := ⟨fun s => by cases s <;> decide +kernel, fun a => by cases a <;> decide +kernel⟩
   names := by decide +kernel
   actionsAlone := by decide +kernel
@@ -248,7 +262,7 @@ violates its negation.  The kernel decides the lemma's part. -/
 theorem firstMessageExecScope (gaps : CarrierGaps registry) :
     LemmaScope registry D firstMessageExecFormula.neg [] [registryPairingHead]
       registryDeductionOrder registryDeductionFresh where
-  model := modelScope
+  model := modelScope gaps
   carrier := carrierCertificate gaps
   criteria := criteriaScope
   closed := by decide +kernel
@@ -256,7 +270,7 @@ theorem firstMessageExecScope (gaps : CarrierGaps registry) :
   negationDecided := by decide +kernel
   guarded := by decide +kernel
   sourcesCertified :=
-    ⟨scopeTable, tableScope, .ofTable (List.append_nil _) (.unseeded (by decide +kernel))⟩
+    ⟨scopeTable, tableScope, .ofTables rfl (.unseeded (by decide +kernel)) premiseSources⟩
 
 /-- **`certify`, ranked by WireGuard's oracle, proves the negation of `first_message_exec` against
 the full attacker, reports a trace that violates it, or runs out of fuel**, whatever the fuel,
@@ -277,9 +291,10 @@ abbrev loopInitFormula : TraceFormula protocolSig :=
   holdsFormula _ (P := Lemmas.loop_induction_init) rfl
 
 /-- The data of the step cases: the model's criteria with the entries of its table in the
-scope. -/
+scope and of its table of premise goals. -/
 abbrev Dc := (HasRedundancyCriteria.criteria (registry := registry)).checkerData.withGraphSources
-  (SourceEntry.graphSources scopeTable)
+  (SourceEntry.graphSources scopeTable ++
+    SourceEntry.graphSourcesWithPremises registry_premiseTable)
 
 /-- **The step cases of a loop lemma are in the scope** (`CasesScope`), modulo the carrier's gaps:
 the kernel decides the lemma's part. -/
@@ -291,7 +306,7 @@ theorem casesScope (gaps : CarrierGaps registry) (φ : TraceFormula protocolSig)
     (hneg : TraceEval.decidesB registry.theory ((φ.restricted []).toNNF false) = true) :
     CasesScope registry Dc [] φ [] [registryPairingHead] registryDeductionOrder
       registryDeductionFresh where
-  model := modelScope
+  model := modelScope gaps
   carrier := carrierCertificate gaps
   criteria := criteriaScope
   ready := hready
@@ -304,10 +319,21 @@ instance prefixClosed : (Builtin.criteria registry [registryPairingHead] registr
   inferInstance
 
 /-- The entries of the table in the scope are certified as graph sources. -/
-theorem scopeSources :
+theorem tableSources :
     ∀ g ∈ SourceEntry.graphSources scopeTable,
       g.ExtendsOn registry (HasRedundancyCriteria.criteria (registry := registry)).NonRedundant :=
   evidence_eq ▸ SourceEntry.graphSourcesExtendOn registry _ scopeTable_checked
+
+/-- The entries of the table in the scope and of the table of premise goals are certified as graph
+sources. -/
+theorem scopeSources :
+    ∀ g ∈ SourceEntry.graphSources scopeTable ++
+        SourceEntry.graphSourcesWithPremises registry_premiseTable,
+      g.ExtendsOn registry (HasRedundancyCriteria.criteria (registry := registry)).NonRedundant :=
+  fun g hg => by
+    rcases List.mem_append.mp hg with h | h
+    · exact tableSources g h
+    · exact premiseSources g h
 
 /-- **`certify by_induction`, ranked by WireGuard's oracle, proves `loop_induction_resp` over the
 traces the criteria keep, or each step case gives a trace that violates it or runs out of fuel**,
@@ -335,8 +361,8 @@ criteria keep, or each step case gives a trace that violates it or runs out of f
 fuel and the induction hypotheses marked, modulo the carrier's gaps (`certify_never_stuck_cases`).
 Each of its five step cases negates `Ex #k. KU(x) @ #k & #k < #i`, a universal guarded by `KU`,
 which the seed's part of the scope admits (`SeedScope.guarded`), as Tamarin admits any action as a
-guard.  The data is the table of the entries in the scope, not the whole raw table and the table of
-premise goals that `certify` proves `sources` with. -/
+guard.  The data is the table of the entries in the scope and the table of premise goals, not the
+whole raw table that `certify` proves `sources` with. -/
 example (gaps : CarrierGaps registry) (H : Ctx protocolSig → List (NNFFormula protocolSig))
     (fuel : Nat) :=
   certify_never_stuck_cases
@@ -355,7 +381,7 @@ example (gaps : CarrierGaps registry) (H : Ctx protocolSig → List (NNFFormula 
     (fuel : Nat) :=
   certify_proves_lemma_cases registry_mergeFacts
     (casesScope gaps loopRespFormula (by decide +kernel) (by decide +kernel) (by decide +kernel))
-    ⟨scopeTable, tableScope, .ofTable (List.append_nil _) (.unseeded (by decide +kernel))⟩
+    ⟨scopeTable, tableScope, .ofTables rfl (.unseeded (by decide +kernel)) premiseSources⟩
     (by decide +kernel) (by simp)
     (heuristic := oracle) (hypotheses := H) fuel "" true "attack" []
 
@@ -364,7 +390,7 @@ example (gaps : CarrierGaps registry) (H : Ctx protocolSig → List (NNFFormula 
     (fuel : Nat) :=
   certify_proves_lemma_cases registry_mergeFacts
     (casesScope gaps loopInitFormula (by decide +kernel) (by decide +kernel) (by decide +kernel))
-    ⟨scopeTable, tableScope, .ofTable (List.append_nil _) (.unseeded (by decide +kernel))⟩
+    ⟨scopeTable, tableScope, .ofTables rfl (.unseeded (by decide +kernel)) premiseSources⟩
     (by decide +kernel) (by simp)
     (heuristic := oracle) (hypotheses := H) fuel "" true "attack" []
 
@@ -381,10 +407,11 @@ example : (sourcesFormula.restricted []).bridgeableB = false ∧
 /-! ## After `sources`: the table refined by it
 
 `certify` proves `loop_induction_resp`, `loop_induction_init` and `first_message_exec` after the
-line `source_table with [sources]` (`Sources.lean`), with the table refined by `sources` as its
-graph sources.  Twelve of its fourteen entries are in the scope (`SourceEntry.scopeB`), each
-seeded with `sources`, which holds on the traces the criteria keep by the table's certificate
-(`SeedsCertified.ofChecked`).  The statements below are about the data with those entries. -/
+line `source_table with [sources]` (`Sources.lean`), with the table refined by `sources` and the
+table of premise goals as its graph sources. Twelve of the refined table's fourteen entries are in
+the scope (`SourceEntry.scopeB`), each seeded with `sources`, which holds on the traces the criteria
+keep by the table's certificate (`SeedsCertified.ofChecked`). The statements below are about the
+data with those entries. -/
 
 /-- **The entries of the refined table that are in the scope** (`SourceEntry.scopeB`): every one
 but those of `exp` and `verify`, whose goals have a normal-form condition. -/
@@ -392,9 +419,9 @@ abbrev refinedScopeTable : List (SourceEntry protocolSig) :=
   registry_refinedTable.filter (·.scopeB registry.theory)
 
 /-- The data `certify` runs with after `sources`, with the entries of the refined table in the
-scope as graph sources and no table of premise goals (`builtinData`). -/
+scope and of the table of premise goals as graph sources (`builtinData`). -/
 abbrev Dr := builtinData registry [registryPairingHead] registry_mergeFacts registryDeductionOrder
-  registryDeductionFresh refinedScopeTable []
+  registryDeductionFresh refinedScopeTable registry_premiseTable
 
 /-- Each entry of the refined table in the scope is one of the refined table's, which
 `source_table with [sources]` certified, citing `sources`. -/
@@ -414,9 +441,10 @@ theorem refinedTableScope : TableScope registry (Dr.withGraphSources []) refined
       (show registry_refinedTable.all (·.closed.isEmpty) = true by decide +kernel) e
       (List.mem_filter.mp he).1)
 
-/-- **WireGuard's model, with the entries of its refined table in the scope as its graph sources,
-is in the model's part of the scope**, which the kernel decides. -/
-theorem refinedModelScope : ModelScope registry Dr where
+/-- **WireGuard's model, with the entries of its refined table in the scope and of its table of
+premise goals as its graph sources, is in the model's part of the scope**, modulo the carrier's
+gaps. -/
+theorem refinedModelScope (gaps : CarrierGaps registry) : ModelScope registry Dr where
   rules := by decide +kernel
   sides := by decide +kernel
   attacker := by decide +kernel
@@ -426,7 +454,8 @@ theorem refinedModelScope : ModelScope registry Dr where
   kuLogged := by decide +kernel
   kuConcluded := by decide +kernel
   frOnlyFromFr := by decide +kernel
-  graphSources := ⟨refinedScopeTable, refinedTableScope, .ofTable (List.append_nil _)⟩
+  graphSources := ⟨refinedScopeTable, refinedTableScope, .ofTables rfl registry_premiseTableScope
+    (carrierCertificate gaps).invariant rulesPass (by decide +kernel) (by decide +kernel)⟩
   tables := ⟨fun s => by cases s <;> decide +kernel, fun a => by cases a <;> decide +kernel⟩
   names := by decide +kernel
   actionsAlone := by decide +kernel
@@ -436,21 +465,22 @@ theorem refinedCriteriaScope :
     CriteriaScope registry Dr [registryPairingHead] registryDeductionOrder registryDeductionFresh :=
   (CriteriaScope.of_builtin registry_mergeFacts _ _ (by simp)).withSources _
 
-/-- The entries of the refined table in the scope, with their seeds, are certified over the
-traces the criteria keep: by their plan checks, and `sources` by the table's certificate. -/
+/-- The entries of the refined table in the scope, with their seeds, and the entries of the table
+of premise goals are certified over the traces the criteria keep: by their plan checks, and
+`sources` by the table's certificate. -/
 theorem refinedSourcesCertified :
     ∃ T, TableScope registry (Dr.withGraphSources []) T ∧
       SourcesCertified registry Dr T (Builtin.criteria registry [registryPairingHead]
         registryDeductionOrder registryDeductionFresh).NonRedundant :=
   ⟨refinedScopeTable, refinedTableScope,
-    .ofTable (List.append_nil _) (.ofChecked refinedScopeTable_checked)⟩
+    .ofTables rfl (.ofChecked refinedScopeTable_checked) premiseSources⟩
 
 /-- **The negation of `first_message_exec` is a lemma of the scope with the refined table**
 (`LemmaScope`), modulo the carrier's gaps. -/
 theorem firstMessageExecRefinedScope (gaps : CarrierGaps registry) :
     LemmaScope registry Dr firstMessageExecFormula.neg [] [registryPairingHead]
       registryDeductionOrder registryDeductionFresh where
-  model := refinedModelScope
+  model := refinedModelScope gaps
   carrier := carrierCertificate gaps
   criteria := refinedCriteriaScope
   closed := by decide +kernel
@@ -477,7 +507,7 @@ theorem refinedCasesScope (gaps : CarrierGaps registry) (φ : TraceFormula proto
     (hneg : TraceEval.decidesB registry.theory ((φ.restricted []).toNNF false) = true) :
     CasesScope registry Dr [] φ [] [registryPairingHead] registryDeductionOrder
       registryDeductionFresh where
-  model := refinedModelScope
+  model := refinedModelScope gaps
   carrier := carrierCertificate gaps
   criteria := refinedCriteriaScope
   ready := hready
