@@ -12,14 +12,14 @@ public import Tamalean.Core.Normalized.ConstraintNormalSound
 
 The solved check tests the formulas of a leaf last of its goals (`SolvedForm.formulaFailure`): a
 conjunction, a disjunction or an existential not opened, or `⊥` (`unopened`); a universal guarded
-by `KU` or by the built-in `Fresh` (`unrecordedGuard`); a guarded universal with a new instance
+by the built-in `Fresh` (`unrecordedGuard`); a guarded universal with a new instance
 (`uninstantiated`).  The completeness statements ask, of each, that a move answers it at an open
 leaf the search reaches, or that no such leaf fails so (`Completeness.lean`,
 `SearchReachable.move_of_unsolved`).
 
 * **A failure of the formula condition is the check's on the leaf's expansion**
   (`firstFailure_eq_formula`): no other condition reports one.
-* **No leaf whose universals the check decides has a universal guarded by `KU` or `Fresh`**
+* **No leaf whose universals the check decides has a universal guarded by `Fresh`**
   (`leafFailure_ne_unrecordedGuard`): the invariant of reached contexts says every universal is
   one the check decides (`GuardedUniversals`), and the check reports the failure only at a
   universal it does not decide.
@@ -160,16 +160,16 @@ theorem formula_mem_of_mem_readCtx {ctx : Ctx Sig} {φ : NNFFormula Sig}
   · simp only [Constraint.ltIdx, Constraint.formula.injEq] at he
     exact .inr ⟨s, t, he⟩
 
-/-! ## No universal guarded by `KU` or `Fresh` -/
+/-! ## No universal guarded by `Fresh` -/
 
-/-- **The check reports a universal guarded by `KU` or `Fresh` only at one of the formulas it
+/-- **The check reports a universal guarded by the built-in `Fresh` only at one of the formulas it
 reads**, a universal whose guards (`guardedOf`) have such an action. -/
 theorem formulaFailure_unrecordedGuard {registry : GRuleRegistry Sig}
     {lemmas : List (NNFFormula Sig)} {ctx : Ctx Sig} {next : Supply} {φ : NNFFormula Sig}
     (h : formulaFailure registry lemmas ctx next = some (.goal (.formula (.unrecordedGuard φ)))) :
     Constraint.formula φ ∈ ctx ∧ isUniversal φ = true ∧ ∃ g, guardedOf φ = some g ∧
       (g.guards.any fun (G, _) => match G with
-        | .KU _ | .Fresh _ => true
+        | .Fresh _ => true
         | _ => false) = true := by
   rw [formulaFailure_eq] at h
   obtain ⟨f, hf, hfe⟩ := Option.map_eq_some_iff.mp h
@@ -198,7 +198,7 @@ theorem formulaFailure_unrecordedGuard {registry : GRuleRegistry Sig}
       | _ => cases hcv
     · obtain ⟨_, -, h'⟩ := Option.map_eq_some_iff.mp h3; cases h'
 
-/-- **No leaf whose universals the check decides fails with a universal guarded by `KU` or
+/-- **No leaf whose universals the check decides fails with a universal guarded by the built-in
 `Fresh`**: such a universal is one of the leaf's formulas (its expansion adds none but orderings,
 which are atoms), and every universal of the leaf is guarded by other actions
 (`GuardedUniversals`, which every context the checker reaches from a seed of the scope has:

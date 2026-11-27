@@ -105,9 +105,12 @@ Tamarin's counterpart:
    every valid trace, so the check neither opens nor instantiates them.  It still reads them, as
    the search does, as formulas of the leaf: an instance that says only what a seeded lemma says
    is not new.  Tamarin: `S_∧`, `S_∨`, `S_∃`, `S_∀`; Tamarin saturates its reuse lemmas
-   too, which a model does not need.  A universal guarded by `KU`, or by the built-in `Fresh`,
-   is not decided: the steps the construction adds log these actions, and the leaf does not
-   record them.  Such a leaf fails here.
+   too, which a model does not need.  A universal guarded by `KU` is saturated as any other, as
+   Tamarin matches a guard against every action of a system (`impliedFormulas`,
+   `Theory/Constraint/System.hs`): the trace read off the leaf logs a `KU` only where the leaf
+   observes it.  A universal guarded by the built-in `Fresh` is not decided: the `fr` steps the
+   construction adds in front of the leaf's steps log `Fresh` actions the leaf does not record.
+   Such a leaf fails here.
 9. **Pairing.**  Every `KU` of an application of a transparent constructor is logged and split
    (`Search.eagerSplitMoves`).  Tamarin: `N2` (`insertAction`).  For criteria with union
    elements, the same moves split every logged `KU` of a union on its elements, as Tamarin's
@@ -224,8 +227,8 @@ inductive FormulaFailure (Sig : GProtocolSignature) where
   | unopened (φ : NNFFormula Sig)
   /-- A guarded universal has a new instance: the saturation move `r` is pending. -/
   | uninstantiated (r : Reduction Sig)
-  /-- The universal `φ` is guarded by `KU` or by the built-in `Fresh`, which steps the leaf does
-  not record log. -/
+  /-- The universal `φ` is guarded by the built-in `Fresh`, which steps the leaf does not record
+  log. -/
   | unrecordedGuard (φ : NNFFormula Sig)
 
 /-- **A goal** of the leaf that is open: a premise, an action, an attacker fact, a formula. -/

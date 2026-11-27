@@ -555,15 +555,19 @@ theorem part_before_union_nonRedundant :
 /-!
 `certify` does not prove it: the search splits a union on the parts that denote elements, and
 `x` and `y` have no sort, so the split adds nothing.  The `KU` of a union is no goal of its own,
-as in Tamarin, so nothing is left to do.  The report says that the search is stuck: the negated
-lemma's universal is guarded by `KU`, which the solved check does not decide, and the search has
-no move for it.  No attack is built (these criteria include union elements, and the formula
-mentions `KU`), so the search stops at that leaf, the first with no move.
+as in Tamarin, so nothing is left to do.  The report says that the search is stuck: the leaf
+passes the conditions on its constraints (the negated lemma's universal, guarded by `KU`, has no
+instance, the leaf observing no `KU` of `x`), but the trace read off it derives the union from
+elements that no step before it derives, since union elements, the criterion that the elements
+of a union are known before it, is no condition of the solved check.  No attack is built (these
+criteria include union elements, and the formula mentions `KU`), so the search stops at that
+leaf, the first with no move.
 -/
 
 /--
-error: certify: stuck: the leaf is not solved, and the search has no move for the condition it fails (formulas: (∀#1. (¬KU(?0) @ #1 ∨ #1 ≮ #0)) is guarded by `KU` or the built-in `Fresh`: the steps the trace's construction adds log such actions, and the leaf does not record them)
-  outside the scope the solved check is designed for: the leaf has a universal guarded by `KU` (or the built-in `Fresh`), or without a guard; the model has an equational builtin; the criteria are not the four built-in ones
+error: certify: stuck: the leaf is not solved, and the search has no move for the condition it fails (the trace: the trace read off the leaf's graph is none: step 0 (ku_mun) cannot fire: its premise KU(~0) is not in the state)
+  the conditions on the leaf's constraints hold, and the trace read off its graph is none: a case the conditions do not cover
+  outside the scope the solved check is designed for: the model has an equational builtin; the criteria are not the four built-in ones
 the search stopped here, at the first leaf with no move left: no plan closes the goal then, and the search does not explore the cases after this leaf
 -/
 #guard_msgs (substring := true) in

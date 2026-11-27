@@ -31,8 +31,8 @@ it covers every leaf the check is asked of.
 The second half of the module has the checks of the scope the statements are for, most of
 which a report reads (`Search.scopeNotes`): a seed has no constraint but formulas, and the last
 position of an induction's step case (`Ctx.formulasAndLastB`), their universals are guarded by
-actions other than `KU` and `Fresh` (`Ctx.guardedUniversalsB`), their existentials and universals
-are guarded as the witness evaluator reads them (`Ctx.guardedExistentialsB`,
+actions other than the built-in `Fresh` (`Ctx.guardedUniversalsB`), their existentials and
+universals are guarded as the witness evaluator reads them (`Ctx.guardedExistentialsB`,
 `Ctx.decidedUniversalsB`), no public name of a context or of a registry's rules has a prime
 (`Ctx.unprimedNamesB`, `GRuleRegistry.unprimedNamesB`), and a model's registry has the
 attacker's rules the checker and the source cases build nodes of
@@ -227,13 +227,16 @@ structure _root_.Tamalean.Core.Refutation.Checker.GraphSource.RecordsGoalStep
   step : ∀ u ctx cs, g.cases u ctx = some cs → ∀ leaf ∈ cs, ∀ A s, g.goalAction? = some (A, s) →
     ∃ n, Constraint.node s n ∈ leaf
 
-/-- **A universal the check decides**: guarded (`guardedOf`) by actions other than `KU` and the
-built-in `Fresh`, which steps the construction adds log; or, unguarded, a statement that no step
-lies between two slots (`isAdjacency`), which the layout reads. -/
+/-- **A universal the check decides**: guarded (`guardedOf`) by actions other than the built-in
+`Fresh`, which the `fr` steps the construction adds in front of the leaf's steps log; or,
+unguarded, a statement that no step lies between two slots (`isAdjacency`), which the layout
+reads.  A `KU` guard is one: the trace read off a solved leaf logs a `KU` only at a slot where the
+leaf observes it, as Tamarin reads a guard against every action of a system, `KU` among them
+(`impliedFormulas`, `Theory/Constraint/System.hs`). -/
 def universalDecided (φ : NNFFormula Sig) : Bool :=
   match guardedOf φ with
   | some g => g.guards.all fun (G, _) => match G with
-      | .KU _ | .Fresh _ => false
+      | .Fresh _ => false
       | _ => true
   | none => SolvedForm.isAdjacency φ
 
@@ -249,8 +252,8 @@ def universalsDecided : Bool → NNFFormula Sig → Bool
   | inPrefix, .allT i b => (inPrefix || universalDecided (.allT i b)) && universalsDecided true b
 
 /-- **Every universal of the context is one the check decides**, in every formula and every part
-of it: guarded by actions other than `KU` and `Fresh`, or a statement that no step lies between
-two slots (`universalDecided`). -/
+of it: guarded by actions other than the built-in `Fresh`, or a statement that no step lies
+between two slots (`universalDecided`). -/
 def _root_.Tamalean.Core.Refutation.Checker.Ctx.guardedUniversalsB (ctx : Ctx Sig) : Bool :=
   ctx.all fun c => match c with
     | .formula φ => universalsDecided false φ

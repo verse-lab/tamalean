@@ -72,10 +72,9 @@ theorem guardedOf_eq (φ : NNFFormula Sig) {xs : List TermMetaId} {is : List Tim
 is, and then they are equal. -/
 @[expose] def TAgree (T : List TimeMetaId) (i i' : TimeMetaId) : Prop := ∀ u ∈ T, u = i ↔ u = i'
 
-/-- The kind of an action that a guard's universal is decided by: no `KU`, no built-in
-`Fresh`. -/
+/-- The kind of an action that a guard's universal is decided by: no built-in `Fresh`. -/
 @[expose] def guardKind : GActionPattern Sig → Bool
-  | .KU _ | .Fresh _ => false
+  | .Fresh _ => false
   | _ => true
 
 /-- **Two atoms agree on the bound variables `E` and the bound slots `T`**: of one constructor,
@@ -411,7 +410,7 @@ theorem negEqAtom?_agree {E : List TermMetaId} {T : List TimeMetaId} :
             first | exact ih | exact .cons ha ih
       | _ => exact ih
 
-/-- What the check reads of a guarded universal's guards: no `KU` and no built-in `Fresh`. -/
+/-- What the check reads of a guarded universal's guards: no built-in `Fresh`. -/
 @[expose] def guardsOK (g : Guarded Sig) : Bool := g.guards.all fun (G, _) => guardKind G
 
 theorem isEmpty_eq_of_length_eq {α : Type} {l l' : List α} (h : l.length = l'.length) :

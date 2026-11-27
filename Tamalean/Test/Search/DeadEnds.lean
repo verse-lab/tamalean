@@ -56,15 +56,17 @@ metavariable.  The messages below are pinned.  The full report of `certify`, and
   steps it has, the two receptions of the ciphertext as one (step 26).  The trace read off the
   leaf has a step for each class of its nodes (`SolvedForm.laidTrace`), so the check decides it
   with no search;
-* **stuck** — `KU(<'1', x>) ⇒ KU(x)` is false in Tamalean's traces (see `Pairing`); the search
-  follows the pair back to an initiator's first message and has no move left.  The leaf is not
-  solved: the negated lemma has a universal guarded by `KU`, which the check does not decide,
-  since the steps the trace's construction adds log `KU` too.  The search has no move for that,
-  and the report says that it is stuck, and that the leaf is outside the scope the check is
-  designed for.  The lemma mentions `KU`, so the bridge to non-redundant traces does not
-  apply and `certify` refuses it: the report is that of `certify_all_traces`, which searches
-  over every trace and builds no trace.  Over non-redundant traces, Tamarin's reading, `certify`
-  proves the lemma (`Pairing`);
+* **a solved leaf with a universal guarded by `KU`** — `KU(<'1', x>) ⇒ KU(x)` is false in
+  Tamalean's traces (see `Pairing`); the search follows the pair back to an initiator's first
+  message and has no move left.  The leaf is solved: the negated lemma's universal
+  `∀#1. ¬KU(~?0) @ #1` has no instance, the leaf observing no `KU` of the nonce, and the trace
+  read off a solved leaf logs a `KU` only where the leaf observes it, as Tamarin matches a guard
+  against every action of a system.  The report says that the lemma is probably false, and that
+  the leaf is outside the scope the check is designed for, the search running without criteria.
+  The lemma mentions `KU`, so the bridge to non-redundant traces does not apply and `certify`
+  refuses it: the report is that of `certify_all_traces`, which searches over every trace and
+  builds no trace.  Over non-redundant traces, Tamarin's reading, `certify` proves the lemma
+  (`Pairing`); stuck leaves are in `DeadEndsXor`;
 * **the fuel** — injective agreement with the fuel bound 3, with the move that would come next,
   and the condition the leaf fails: no step supplies the initiator's state;
 * **a chain past its bound** — over Diffie–Hellman, the attacker's knowledge of an exponent is
@@ -439,11 +441,11 @@ open MinimalPSK in
 example : tamarinProperty All A B s #i. Secret(A, B, s) @ #i ==> not (Ex #j. K(s) @ #j) := by
   certify_all_traces
 
-/-! ## Stuck: a universal guarded by `KU` -/
+/-! ## A solved leaf with a universal guarded by `KU` -/
 
 /--
-error: certify_all_traces: stuck: the leaf is not solved, and the search has no move for the condition it fails (formulas: (∀#1. ¬KU(~?0) @ #1) is guarded by `KU` or the built-in `Fresh`: the steps the trace's construction adds log such actions, and the leaf does not record them)
-  outside the scope the solved check is designed for: the leaf has a universal guarded by `KU` (or the built-in `Fresh`), or without a guard; the search runs without redundancy criteria
+error: certify_all_traces: this leaf is solved: it passes the solved check, so the lemma is probably false (a candidate attack)
+  outside the scope the solved check is designed for: the search runs without redundancy criteria
 the search stopped here, at the first leaf with no move left: no plan closes the goal then, and the search does not explore the cases after this leaf
 note: `certify_all_traces` only proves, and builds no trace.  `certify` builds one, from a search over non-redundant traces, and has the kernel check it: run it on the negated goal (`¬ ModuloTheory.Holds registry φ`), or on the lemma stated over non-redundant traces (`ModuloTheory.HoldsNonRedundant registry φ`), where it may hold although it fails over every trace.
 path from the goal (9 steps):

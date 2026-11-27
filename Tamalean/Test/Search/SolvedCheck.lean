@@ -256,8 +256,21 @@ private def twice : Ctx S :=
 -- a universal with a match: the `K` of a sending step
 #guard failure (nodeBody ⟨AttackerRules.isend S, [mv 0]⟩ ⟨2⟩ ++ knownUnsent) matches
   some (.goal (.formula (.uninstantiated _)))
-#guard failure [.formula (.allT ⟨1⟩ (.atom false (.action (.KU (mv 0)) ⟨1⟩)))] matches
+-- a universal guarded by the built-in `Fresh`: the `fr` steps the construction adds in front log
+-- `Fresh` actions the leaf does not observe, so the check does not decide it
+#guard failure [.formula (.allT ⟨1⟩ (.atom false (.action (.Fresh (mv 0)) ⟨1⟩)))] matches
   some (.goal (.formula (.unrecordedGuard _)))
+#guard !Ctx.guardedUniversalsB
+  [Constraint.formula (Sig := S) (.allT ⟨1⟩ (.atom false (.action (.Fresh (mv 0)) ⟨1⟩)))]
+-- a universal guarded by `KU` is decided as any other guarded universal: the trace read off a
+-- solved leaf logs a `KU` only where the leaf observes it.  Where the leaf observes none, the
+-- universal holds; where it observes one, its instance there is pending
+#guard Ctx.guardedUniversalsB
+  [Constraint.formula (Sig := S) (.allT ⟨1⟩ (.atom false (.action (.KU (mv 0)) ⟨1⟩)))]
+#guard (failure [.formula (.allT ⟨1⟩ (.atom false (.action (.KU (mv 0)) ⟨1⟩)))]).isNone
+#guard failure [.observed (.KU (mv 0)) ⟨0⟩,
+    .formula (.allT ⟨1⟩ (.atom false (.action (.KU (mv 0)) ⟨1⟩)))] matches
+  some (.goal (.formula (.uninstantiated _)))
 -- a universal without a guard is outside the scope the check is for
 #guard !Ctx.guardedUniversalsB
   [Constraint.formula (Sig := S) (.allT ⟨1⟩ (.atom false (.tLt ⟨1⟩ ⟨0⟩)))]
@@ -848,19 +861,17 @@ example : Tamalean.Test.Attacker.UnionGap.Lemmas.secret_s := by
   unfold Tamalean.Test.Attacker.UnionGap.Lemmas.secret_s
   solved_sweep 0 26
 
-/-! A part of a union known before it, over non-redundant traces: the negated lemma's universal
-is guarded by `KU`, which the check does not decide.  The trace read off the leaf derives the
-union by its construction rule, from parts that no step before it derives: it does not replay,
-so it is no violation, and the providers it records are no provider assignment of it. -/
+/-! A part of a union known before it, over non-redundant traces.  The leaf passes the
+conditions on its constraints: the negated lemma's universal, guarded by `KU`, has no instance.
+The trace read off the leaf derives the union by its construction rule, from parts that no step
+before it derives: it does not replay, so it is no violation, and the providers it records are
+no provider assignment of it.  The check's last condition rejects it: union elements, the
+criterion that the elements of a union are known before it, is no condition of the check. -/
 
 /--
 error: 1 open leaf
-  1. not solved (formulas: (∀#1. (¬KU(?0) @ #1 ∨ #1 ≮ #0)) is guarded by `KU` or the built-in
-`Fresh`: the steps the trace's construction adds log such actions, and the leaf does not record
-them): builds yes, checks no, non-redundant yes, realizes no (the providers the construction
-recorded are no provider assignment of the trace)
-every solved leaf builds, checks, is non-redundant and realizes its leaf: yes; leaves that do so
-although the check rejects them: 0
+  1. not solved (the trace: the trace read off the leaf's graph is none: step 0 (ku_mun) cannot fire: its premise KU(~0) is not in the state): builds yes, checks no, non-redundant yes, realizes no (the providers the construction recorded are no provider assignment of the trace)
+every solved leaf builds, checks, is non-redundant and realizes its leaf: yes; leaves that do so although the check rejects them: 0
 -/
 #guard_msgs in
 example :
@@ -980,6 +991,55 @@ every solved leaf builds, checks, is non-redundant and realizes its leaf: yes
 #guard_msgs in
 example : ModuloTheory.HoldsNonRedundant registry
     (.neg (.exT ⟨0⟩ (.action (.ProtoAction .Finish []) ⟨0⟩))) := by
+  solved_sweep 0 26
+
+/-! Lemmas about `KU`, over the traces the criteria keep, whose negations have universals guarded
+by `KU`, which the check reads as any other guarded universal: the trace read off a solved leaf
+logs a `KU` only where the leaf observes it.  A component of a pair known after the pair, which is
+false: the split logs the component's `KU` before the pair's, where the universal
+`∀ #j. ¬ KU(x) @ #j ∨ ¬ #i < #j` has its instance.  A lemma in the shape of a sources lemma, a
+nonce a step keeps as a secret is an initiator's or known to the attacker before, which the search
+proves: no leaf of it is solved.  And the same lemma without the initiator, which is false.  Every
+solved leaf has a trace that realizes it, its universal guarded by `KU` among its constraints, and
+every leaf with such a trace is solved: before the check read these universals, it rejected every
+one of them. -/
+
+/--
+error:   fuel 0 to 26: 1 open, 1 solved, 1 with a trace, 0 of them rejected
+in all: 27 open leaves, 27 solved, 27 with a trace, 0 of them rejected by the check
+every solved leaf builds, checks, is non-redundant and realizes its leaf: yes
+-/
+#guard_msgs in
+example : ModuloTheory.HoldsNonRedundant registry
+    (tamarinFormula All x #i. KU(⟨"1", x⟩) @ #i ==> Ex #j. KU(x) @ #j & #i < #j) := by
+  solved_sweep 0 26
+
+/--
+error:   fuel 0 to 1: 1 open, 0 solved, 0 with a trace, 0 of them rejected
+  fuel 2: 2 open, 0 solved, 0 with a trace, 0 of them rejected
+  fuel 3 to 5: 1 open, 0 solved, 0 with a trace, 0 of them rejected
+  fuel 6 to 26: the search finds a plan
+in all: 7 open leaves, 0 solved, 0 with a trace, 0 of them rejected by the check
+every solved leaf builds, checks, is non-redundant and realizes its leaf: yes
+-/
+#guard_msgs in
+example : ModuloTheory.HoldsNonRedundant registry
+    (tamarinFormula All A B n #i. Secret(A, B, n) @ #i
+      ==> (Ex X Y #j. Running("R", "I", ⟨⟨X, Y⟩, n⟩) @ #j) | (Ex #k. KU(n) @ #k & #k < #i)) := by
+  solved_sweep 0 26
+
+/--
+error:   fuel 0: 1 open, 0 solved, 0 with a trace, 0 of them rejected
+  fuel 1 to 4: 2 open, 0 solved, 0 with a trace, 0 of them rejected
+  fuel 5: 3 open, 1 solved, 1 with a trace, 0 of them rejected
+  fuel 6 to 8: 3 open, 2 solved, 2 with a trace, 0 of them rejected
+  fuel 9 to 26: 2 open, 2 solved, 2 with a trace, 0 of them rejected
+in all: 57 open leaves, 43 solved, 43 with a trace, 0 of them rejected by the check
+every solved leaf builds, checks, is non-redundant and realizes its leaf: yes
+-/
+#guard_msgs in
+example : ModuloTheory.HoldsNonRedundant registry
+    (tamarinFormula All A B n #i. Secret(A, B, n) @ #i ==> Ex #k. KU(n) @ #k & #k < #i) := by
   solved_sweep 0 26
 
 end Tamalean.Test.Search.SolvedCheck.Sweep

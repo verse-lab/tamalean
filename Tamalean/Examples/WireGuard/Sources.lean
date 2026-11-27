@@ -77,6 +77,20 @@ table of its premise goals, ranked by the model's oracle at the fuel 35. -/
 theorem sources : ModuloTheory.HoldsNonRedundant registry sourcesFormula := by
   certify by_induction 35 ranked_by oracle
 
+/-- **`sources` passes the lemma's part of the scope of the statement about `certify
+by_induction`** (`Refutation.Search.CasesScope`, all but its model and criteria): the induction
+takes it (`Induction.casesReady`), each of its five step cases passes the checks of the seed's part
+(`Ctx.seedScopeB`), and the witness evaluator decides its negation.  The negated consequent of each
+step case has universals guarded by `KU`, `∀ #k. ¬ KU(x1) @ #k ∨ ¬ #k < #i`, which the scope admits,
+as Tamarin admits any action as a guard.  The model itself is outside the scope, by its carrier
+(Diffie–Hellman with a ground equation) and its tables (`LIMITATIONS.md` §6.1). -/
+example : Refutation.Induction.casesReady [] sourcesFormula = true ∧
+    (∀ ctx ∈ Refutation.Induction.stepCases [] sourcesFormula,
+      (Refutation.Induction.certifyCase ctx ([] : List (ReusableLemma registry))).seedScopeB
+        registry.theory = true) ∧
+    TraceEval.decidesB registry.theory ((sourcesFormula.restricted []).toNNF false) = true := by
+  decide +kernel
+
 /-! **The model's table refined by its sources lemma**, Tamarin's refined sources: every goal's
 entry computed with the model's criteria and refined by `sources`, each entry's certificate
 citing that theorem.  The line names the table `WireGuard.registry_refinedTable` and

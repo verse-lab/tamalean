@@ -10,11 +10,11 @@ import Tamalean.Core.Search.Invariant.InstanceSim
 /-!
 # Every universal of a context the checker reaches is one the check decides
 
-A universal the check decides is guarded by actions other than `KU` and `Fresh`, or states that
-no step lies between two slots (`universalDecided`).  The invariant is one of the framework's, an
-invariant of formulas (`guardedInv`, `LocalInv.ofFormulas`): the pieces that add formulas add
-parts of the context's formulas, their bodies with a bound variable renamed, through a
-substitution the checker asks to be capture-free, which keeps what the check reads of a universal
+A universal the check decides is guarded by actions other than the built-in `Fresh`, or states
+that no step lies between two slots (`universalDecided`).  The invariant is one of the
+framework's, an invariant of formulas (`guardedInv`, `LocalInv.ofFormulas`): the pieces that add
+formulas add parts of the context's formulas, their bodies with a bound variable renamed, through
+a substitution the checker asks to be capture-free, which keeps what the check reads of a universal
 (`universalsDecided_subst`), the residuals of instances of their universals, which rename their
 binders apart where one would capture (`universalsDecided_substApart`), and the cases of graph
 sources renamed, capture-free; a substitution of a definition is capture-checked too

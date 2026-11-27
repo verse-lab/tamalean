@@ -2409,10 +2409,16 @@ Limitations:
   - it reads no negated action at a class with neither a node nor an observed
     action as a failure: the dummy `fr` there logs no action of the leaf, and
     Tamarin calls such a system solved;
-  - it rejects a universal guarded by `KU` (or the built-in `Fresh`), which it
-    does not decide: the steps the construction adds log such actions, and the
-    leaf does not record them. Such a leaf is reported as stuck, outside the
-    fragment;
+  - it rejects a universal guarded by the built-in `Fresh`, which it does not
+    decide: the `fr` steps the construction adds in front of the leaf's steps
+    log such actions, and the leaf does not record them. Such a leaf is
+    reported as stuck, outside the fragment. A universal guarded by `KU` is
+    read as any other guarded universal, as Tamarin matches a guard against
+    every action of a system, `KU` among them (`impliedFormulas` over
+    `allActions`, `Theory/Constraint/System.hs`): the trace read off a solved
+    leaf logs a `KU` only where the leaf observes it, at a node's slot or at
+    the slot of a class without a node, whose step logs that one `KU`
+    (`SolvedForm.SolvedBuilt.observed_of_logged`);
   - a leaf of a step tactic (`chase`, `steps?`, `visualize`, `refute`) has no
     recorded path, and so no certificate: the check runs with an empty one,
     and where it fails, the report is the goal table's, as before the check
@@ -2421,8 +2427,9 @@ Limitations:
   - the scope it is designed for (§6.1) is a model without an equational
     builtin whose rules apply no destructor, with the built-in criteria,
     and a seed that records every step
-    as a node, applies no destructor, has no universal guarded by `KU`, and
-    no existential without a guard the witness evaluator reads.
+    as a node, applies no destructor, has no universal guarded by the
+    built-in `Fresh`, and no existential without a guard the witness
+    evaluator reads.
     Outside it the check runs as it is, a condition it does not test may be
     what the leaf fails, and a report says which of these the leaf is
     outside of. A model over multiset
@@ -3099,8 +3106,11 @@ requirements of fresh names and of deconstruction before construction
 (`SeedScope`): it has no constraint but formulas, as `enterSeed` builds it, and
 the last position the step case of an induction has (`Ctx.formulasAndLastB`), so
 it records every step as a node, applies no destructor
-(`Ctx.constructorOnlyB`), its universals are guarded by actions other than `KU`
-and `Fresh` (`Ctx.guardedUniversalsB`),
+(`Ctx.constructorOnlyB`), its universals are guarded by actions other than the
+built-in `Fresh` (`Ctx.guardedUniversalsB`; a guard `KU` is admitted, as Tamarin
+admits any action as a guard, `formulaToGuarded` in
+`Theory/Constraint/System/Guarded.hs`, so a sources lemma's step cases, whose
+negated consequents have `∀ #k. ¬ KU(x) @ #k ∨ …`, are in),
 and its existentials and universals are guarded as the witness evaluator decides
 them (`Ctx.guardedExistentialsB`, `Ctx.decidedUniversalsB`: the evaluator's own
 positive and negative guards, an action in which the variable occurs at an
@@ -3132,7 +3142,8 @@ no longer need it, a negated action at a slot nothing guards holding on the
 dummy `fr` its class gets in the trace. Guardedness
 implies none of the other three: closedness is another of Tamarin's checks,
 the evaluator reads a variable of an action at an argument-wise position only,
-and the seed's part refuses a guard `KU`, which Tamarin admits. Of the lemmas
+and the seed's part refuses a guard of the built-in `Fresh`, which Tamarin does
+not have. Of the lemmas
 of the tests and the examples, the one `certify` is given that is not guarded,
 `All a #i. Act(a)@#i ==> not (Ex y. not (Other(y)@#i))`
 (`Test/Semantics/GuardedEqualities.lean`), was outside already: the evaluator
@@ -3257,7 +3268,7 @@ sources (`TableScope.keepsInvariant`).
 | `chainStarts` | every chain starts at a node of `irecv` or of a deconstruction rule | chains | a chain, a case of a graph source | |
 | `chainsAtKD` | every chain runs between positions of its nodes that carry `KD` | chains | a chain, a case of a graph source | |
 | `followed` | every node whose rule logs no action, and reads or concludes a `KD`, has an edge or a chain from its slot: the checker adds such a step for a premise, with the edge into it, or as the start of a chain. Its readers look only at a `KD` a step reads or concludes, and a protocol rule does neither, so a source may add the step of a protocol rule that logs nothing with nothing after it, as the exposure analysis does with the step that took the name (`Alice_send` in `dh.spthy`) | nodes | a step and a recorded step (which say what their case adds with them), a `coerce` (it logs an action), a case of a graph source | |
-| `guardedUniversals` | every universal is guarded by actions other than `KU` and `Fresh`, or states that no step lies between two slots | formulas | a part, an opened existential, an instance, a case of a graph source; the substitution | the seed (`SeedScope.guarded`) |
+| `guardedUniversals` | every universal is guarded by actions other than the built-in `Fresh`, or states that no step lies between two slots | formulas | a part, an opened existential, an instance, a case of a graph source; the substitution | the seed (`SeedScope.guarded`) |
 | `decidedFormulas` | every formula is one the witness evaluator decides, or states that no step lies between two slots | formulas | the same | the seed and the table's goals (`SeedScope.guardedExistentials`, `SeedScope.decidedUniversals`, `TableScope.decided`) |
 | `noAdjacency` | no formula says that no step lies between two slots (`∀#k. ¬(#a < #k) ∨ ¬(#k < #b)`, `adjEdges`), so that the trace read off a leaf keeps every such statement of the leaf, whatever its order | formulas | none of its own: the run proves the formulas decided without such statements, which gives this field with `decidedFormulas` | what `decidedFormulas` rests on: the witness evaluator decides no such statement, so the seed and the table's goals have none |
 | `bindersOccur` | every binder of a formula occurs in its body | formulas | the same | the seed and the table's goals (`SeedScope.bindersOccur`, `TableScope.binders`) |
@@ -3402,12 +3413,16 @@ saturation reads such a match at every value of the binders at which the guards
 hold (`BuiltFromSolved.matchRead`, proved). The leaf observes each action
 guard's action at a slot of its binder's time point
 (`SolvedForm.SolvedBuilt.guardsObservedAt`,
-`Tamalean/Core/Search/GuardsObserved.lean`): a guard is no `KU` and no `Fresh`
+`Tamalean/Core/Search/GuardsObserved.lean`): a guard is no built-in `Fresh`
 (`Invariant.guardedUniversals`), and every step of the trace that logs another
-action is the step of a class with a node, whose actions the leaf observes at
-the node's slot (`Invariant.actionsUnified`), since the steps in front and the
-dummy steps are `fr` steps, and the step of a class without a node logs the
-`KU` the class observes and nothing else (`ModelScope.actionsAlone`). Two
+action logs only actions the leaf observes at one slot laid out at the step's
+position (`SolvedForm.SolvedBuilt.observed_of_logged`): the step of a class with
+a node logs the node's actions, which the leaf observes at the node's slot
+(`Invariant.actionsUnified`), the step of a class without a node logs the `KU`
+the class observes and nothing else (`ModelScope.actionsAlone`), and the steps
+in front and the dummy steps are `fr` steps, which log a `Fresh` alone. So a
+`KU` guard is read as any other: the trace logs a `KU` only where the leaf
+observes it. Two
 resolved patterns of the leaf with one value under the construction's faithful
 names are one (`SolvedForm.eq_of_eval_openNames`), so the syntactic matcher
 finds the bindings, through the action guards and then through the equation
@@ -3465,7 +3480,7 @@ has a gap left): a move answers it, a closer of the search
 closes it, or no open leaf fails so ("never"). A reducible instance of a normal-form condition
 is proved never to occur in the scope (`leafFailure_ne_reducible`: no
 normal-form condition without a table of variants and a group, `Invariant.noNormalForm`), and
-so is a universal guarded by `KU` or `Fresh` (`leafFailure_ne_unrecordedGuard`:
+so is a universal guarded by the built-in `Fresh` (`leafFailure_ne_unrecordedGuard`:
 every universal of a reached context is one the check decides,
 `Invariant.guardedUniversals`), and a `⊥` has a move, its instance with no
 binding, which the checker accepts with no case

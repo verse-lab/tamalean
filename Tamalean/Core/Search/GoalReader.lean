@@ -314,7 +314,7 @@ theorem explainedFailure_eq (registry : GRuleRegistry Sig) (D : CriteriaData Sig
             standingGoal_failure]; try rfl)
 
 /-- The condition on formulas is the search for the first formula left to open, else for the
-first universal guarded by `KU` or `Fresh`, else the next instance. -/
+first universal guarded by the built-in `Fresh`, else the next instance. -/
 theorem formulaFailure_eq (registry : GRuleRegistry Sig) (lemmas : List (NNFFormula Sig))
     (ctx : Ctx Sig) (next : Supply) :
     formulaFailure registry lemmas ctx next =
@@ -332,7 +332,7 @@ theorem formulaFailure_eq (registry : GRuleRegistry Sig) (lemmas : List (NNFForm
             match guardedOf φ with
             | some g =>
                 if g.guards.any fun (G, _) => match G with
-                  | .KU _ | .Fresh _ => true
+                  | .Fresh _ => true
                   | _ => false
                 then some (.unrecordedGuard φ) else none
             | none => none
