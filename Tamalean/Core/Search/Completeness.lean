@@ -158,10 +158,13 @@ that substitutes definitions as soon as it has them, as `certify`'s does by defa
 statements take its certificate beside the scope.  It holds the laws the frontend proves for every
 model (`TableLaws`, `SearchFacts`, `Normalization.Generic`) and the gaps (`CarrierGaps`): each the
 conclusion that a step of the proofs draws from a fact of the carrier that holds on a structural
-carrier and is false over Diffie–Hellman, stated for any carrier: that the contexts the checker
-reaches keep the invariant, have no last position and realize the seed; that the trace read off a
-solved leaf realizes it; and, for each kind of failure whose move reads such a fact, that an open
-leaf failing so has a move.  A carrier without an equational builtin (structural, argument-wise
+carrier and is false over Diffie–Hellman, stated for any carrier: that the trace read off a solved
+leaf realizes it; and, for each kind of failure whose move reads such a fact, that an open leaf
+failing so has a move.  That the contexts the checker reaches keep the invariant, have no last
+position and realize the seed is proved for every carrier whose tables of variants have their laws
+(`TableLaws.invariantOnReached`, `TableLaws.noLastOnReached`, `TableLaws.seedRealizedOnReached`):
+the checker writes what it adds in normal form, and the invariant is kept so
+(`Invariant.respells`).  A carrier without an equational builtin (structural, argument-wise
 at every constructor, no table of variants, no group), whose rules pass deconstruction before
 construction's check of one rule, has the certificate from the proofs
 (`CarrierCertificate.of_structural`); WireGuard's carrier has it modulo the gaps, and the
@@ -761,9 +764,11 @@ theorem _root_.Tamalean.Core.Refutation.Checker.SourceEntry.mem_leafCtxs_of_mem_
 /-! ### What the statements take of the contexts the checker reaches
 
 Three conclusions of the generic theorem on the contexts the checker reaches (`Reached.holds`),
-each stated for any carrier, which the carrier's certificate holds (`CarrierGaps`): the proofs
-give them where constraints are written as they are and the tables of variants have their laws
-(`InvariantFacts`), and every proof below reads them through the certificate. -/
+each stated for any carrier: the proofs give them where the tables of variants have their laws
+(`TableLaws`), which the carrier's certificate holds (`CarrierCertificate.tables`), for every
+carrier, the checker writing what it adds in normal form (`Invariant.respells`).  Every proof
+below reads them through the certificate (`CarrierCertificate.invariant`,
+`CarrierCertificate.noLast`, `CarrierCertificate.seedRealized`). -/
 
 /-- **Every context the checker reaches keeps the invariant**, from a seed that keeps it, on a
 registry whose rules pass the shape tests of the scope, with the attacker's rules, whose side
@@ -796,28 +801,28 @@ of `Reached.holds_seed_withoutLast`, for any carrier. -/
       (∀ c ∈ ctx, c.isLast = false → c.holds registry dt tv iv π) →
       ∀ c ∈ ctx₀, c.isLast = false → c.holds registry dt tv iv π
 
-/-- **Where constraints are written as they are and the tables of variants have their laws,
-every context the checker reaches keeps the invariant** (`Reached.invariantOn`). -/
-theorem InvariantFacts.invariantOnReached {registry : GRuleRegistry Sig}
-    (F : InvariantFacts registry) : InvariantOnReached registry :=
-  fun E _ _ _ hrules ha hsv hku hD hseed h => @Reached.invariantOn Sig registry E _ _ _ F hrules ha
-    hsv hku hD hseed h
+/-- **Where the tables of variants have their laws, every context the checker reaches keeps the
+invariant** (`Reached.invariantOn`), over every carrier: Diffie–Hellman's with a layer of a
+model's equations, WireGuard's among them, whose laws the frontend proves
+(`{registry}_tableLaws`). -/
+theorem TableLaws.invariantOnReached {registry : GRuleRegistry Sig}
+    (ht : TableLaws registry) : InvariantOnReached registry :=
+  fun E _ _ _ hrules ha hsv hku hD hseed h => @Reached.invariantOn Sig registry E _ _ _ ht hrules
+    ha hsv hku hD hseed h
 
-/-- **Where constraints are written as they are and the tables of variants have their laws,
-no context the checker reaches from a seed without a last position has one**
-(`Reached.noLast`). -/
-theorem InvariantFacts.noLastOnReached {registry : GRuleRegistry Sig}
-    (F : InvariantFacts registry) : NoLastOnReached registry :=
-  fun E _ _ _ hD hsrc h₀ h => @Reached.noLast Sig registry E _ _ _ F.noTheoryCases F.tables hD hsrc
-    h₀ h
+/-- **Where the tables of variants have their laws, no context the checker reaches from a seed
+without a last position has one** (`Reached.noLast`), over every carrier. -/
+theorem TableLaws.noLastOnReached {registry : GRuleRegistry Sig}
+    (ht : TableLaws registry) : NoLastOnReached registry :=
+  fun E _ _ _ hD hsrc h₀ h => @Reached.noLast Sig registry E _ _ _ ht hD hsrc h₀ h
 
-/-- **Where constraints are written as they are and the tables of variants have their laws, a
-realization of a context the checker reaches realizes the seed**, last positions aside
-(`Reached.holds_seed_withoutLast`). -/
-theorem InvariantFacts.seedRealizedOnReached {registry : GRuleRegistry Sig}
-    (F : InvariantFacts registry) : SeedRealizedOnReached registry :=
+/-- **Where the tables of variants have their laws, a realization of a context the checker
+reaches realizes the seed**, last positions aside (`Reached.holds_seed_withoutLast`), over every
+carrier. -/
+theorem TableLaws.seedRealizedOnReached {registry : GRuleRegistry Sig}
+    (ht : TableLaws registry) : SeedRealizedOnReached registry :=
   fun E _ _ _ hD h _ _ _ _ hall => @Reached.holds_seed_withoutLast Sig registry E _ _ _
-    F.noTheoryCases F.tables hD h _ _ _ _ hall
+    ht hD h _ _ _ _ hall
 
 section TableScope
 
@@ -894,8 +899,7 @@ theorem TableScope.goalInvariant (ht : TableScope registry D table) {e : SourceE
 /-- **Every leaf of a table of the scope keeps the invariant**: a leaf is a context the checker
 reaches from its entry's goal, without graph sources (`TableScope.reached`), and the goal keeps the
 invariant by the scope's checks (`TableScope.goalInvariant`), so the certificate's conclusion
-on reached contexts gives it (`InvariantOnReached`, from `Reached.invariantOn` on a structural
-carrier). -/
+on reached contexts gives it (`InvariantOnReached`, `TableLaws.invariantOnReached`). -/
 theorem TableScope.invariant (ht : TableScope registry D table)
     (hinv : InvariantOnReached registry)
     (hrules : RulesPass ShapeTest.scope registry)
@@ -1255,19 +1259,18 @@ theorem ModelScope.rulesPass {registry : GRuleRegistry Sig} {D : CriteriaData Si
   rulesPass_scope M.rules M.names M.sides
 
 /-- **What the proofs of the carrier's certificate read of a structural carrier**, in place of
-the carrier itself: the facts the invariant of reached contexts reads (`InvariantFacts`), those
-the search's leaves read (`SearchFacts`), and those the construction of the trace read off a leaf
-and the moves read of its terms (`TermFacts`).  A structural carrier without a table of variants
-or a group, argument-wise at every constructor, has them (`CarrierFacts.of_structural`), and the
-proofs of its certificate read it through them and through that it has no table of variants or
-group (`CarrierCertificate.of_structural`).  Over Diffie–Hellman, `InvariantFacts.noTheoryCases`,
-`TermFacts.constructorsNormal`, `TermFacts.argwise` and `TermFacts.equatedValues` are false
-(the certificate's gaps, `CarrierGaps`, name the counterexamples). -/
+the carrier itself: the laws of its tables of variants, which the invariant of reached contexts
+reads (`TableLaws`), the facts the search's leaves read (`SearchFacts`), and those the
+construction of the trace read off a leaf and the moves read of its terms (`TermFacts`).  A
+structural carrier without a table of variants or a group, argument-wise at every constructor,
+has them (`CarrierFacts.of_structural`), and the proofs of its certificate read it through them
+and through that it has no table of variants or group (`CarrierCertificate.of_structural`).  Over
+Diffie–Hellman, `TermFacts.constructorsNormal`, `TermFacts.argwise` and `TermFacts.equatedValues`
+are false (the certificate's gaps, `CarrierGaps`, name the counterexamples). -/
 structure CarrierFacts (registry : GRuleRegistry Sig) : Prop where
-  /-- What the invariant reads: constraints are written as they are, and the tables of variants
-  say what an application is.  Read by `Reached.invariantOn`, `Reached.noLast` and
-  `Reached.holds_seed_withoutLast`, the proofs of the certificate's fields on reached contexts. -/
-  invariant : InvariantFacts registry
+  /-- What the invariant reads: the tables of variants say what an application is.  Read by
+  `Reached.invariantOn`, `Reached.noLast` and `Reached.holds_seed_withoutLast`. -/
+  tables : TableLaws registry
   /-- What the search reads: the carrier's shape law, so that its moves supply data that pass the
   shape tests.  Read by `SearchNamesUnprimed.of_scope`. -/
   search : SearchFacts registry
@@ -1285,7 +1288,7 @@ theorem CarrierFacts.of_structural {registry : GRuleRegistry Sig}
       registry.theory.groups = [])
     (hargwise : ∀ f, Sig.isDestructor f = false → registry.theory.argwise f = true) :
     CarrierFacts registry where
-  invariant := .of_nil hT.1 hT.2.1
+  tables := .of_nil hT.2.1
   search := .of_structural hT.1 hT.2.2
   terms := .of_structural hT.1 hargwise
 
@@ -1364,7 +1367,7 @@ theorem ModelScope.actionSources {registry : GRuleRegistry Sig} {D : CriteriaDat
 scope, whatever the criteria (`AnyCriteriaScope`), with evidence that every rule concluding a
 `KU` logs it, as the search's is on a model of the scope (`ModelScope.kuLogged`), where the
 carrier's certificate says so of contexts reached from a seed that keeps it
-(`InvariantOnReached`, `Reached.invariantOn` on a structural carrier): the seed keeps it by the
+(`InvariantOnReached`, `TableLaws.invariantOnReached`): the seed keeps it by the
 scope's checks (`Invariant.of_checks`), and the model's graph sources keep it
 (`ModelScope.keepsInvariant`): those of its source table because they are contexts the checker
 reaches from their goals (`TableScope.invariant`). -/
@@ -1442,7 +1445,9 @@ carrier alone; every other carrier, WireGuard's among them, has it modulo the ga
 (`Tamalean/Examples/WireGuard/Completeness.lean`).  Each gap is a field whose docstring starts
 with `TODO (completeness gap):` and says which change discharges it and the counterexample, on
 WireGuard's carrier, to the fact its proof reads today; the kernel checks each counterexample
-there. -/
+there.  What the proofs read of the contexts the checker reaches is no gap: it follows from the
+laws of the tables for every carrier (`CarrierCertificate.invariant`,
+`CarrierCertificate.noLast`, `CarrierCertificate.seedRealized`). -/
 
 /-- **The seeded lemmas hold on every valid trace of the model**: the precondition the statements
 take for the lemmas `certify` seeds into the context it searches from, which the solved check
@@ -1485,24 +1490,6 @@ leaf it is stuck at, which supports them; a field that is false would be a compl
 search over Diffie–Hellman.  The counterexamples the docstrings name are checked by the kernel in
 `Tamalean/Examples/WireGuard/Completeness.lean`. -/
 structure CarrierGaps (registry : GRuleRegistry Sig) : Prop where
-  /-- TODO (completeness gap): **every context the checker reaches keeps the invariant**, from a
-  seed that keeps it (`InvariantOnReached`).  The proof (`Reached.invariantOn`) reads that every
-  case of a reduction is pieces in front of its context, a rewrite or a replacement, which needs
-  constraints written as they are (`NoTheoryCases.structural`); WireGuard's carrier is not
-  structural (`constructorStructural = false`), and a case writes its constraints in normal form.
-  Discharged by the change that proves the invariant over cases written in normal form (gap-map
-  row 11). -/
-  invariant : InvariantOnReached registry
-  /-- TODO (completeness gap): **no context the checker reaches from a seed without a last
-  position has one** (`NoLastOnReached`).  The proof (`Reached.noLast`) reads
-  `NoTheoryCases.structural`, false on WireGuard's carrier (`constructorStructural = false`).
-  Discharged with `invariant` (gap-map row 11). -/
-  noLast : NoLastOnReached registry
-  /-- TODO (completeness gap): **a realization of a context the checker reaches realizes the
-  seed**, last positions aside (`SeedRealizedOnReached`).  The proof
-  (`Reached.holds_seed_withoutLast`) reads `NoTheoryCases.structural`, false on WireGuard's
-  carrier (`constructorStructural = false`).  Discharged with `invariant` (gap-map row 11). -/
-  seedRealized : SeedRealizedOnReached registry
   /-- TODO (completeness gap): **the trace read off a solved leaf realizes the leaf**, its last
   position aside, its normal-form conditions included, on a model and a seed of the scope over any
   criteria, where the seeded lemmas hold on every valid trace.  That it is a valid trace, generates
@@ -1589,8 +1576,8 @@ the frontend proves for every model it builds (`{registry}_tableLaws`, `{registr
 has it from the proofs (`CarrierCertificate.of_structural`). -/
 structure CarrierCertificate (registry : GRuleRegistry Sig) : Prop extends CarrierGaps registry where
   /-- The tables of variants say what an application is, with patterns that pass the shape tests
-  (`TableLaws`).  The proofs of the gaps on reached contexts read it over a structural carrier
-  (`InvariantFacts.tables`), and it holds over every carrier the frontend builds
+  (`TableLaws`).  The proofs on the contexts the checker reaches read it
+  (`CarrierCertificate.invariant`), and it holds over every carrier the frontend builds
   (`TableLaws.of_soundModulo`). -/
   tables : TableLaws registry
   /-- The carrier's shape law, so that the search's moves supply data that pass the shape tests
@@ -1601,6 +1588,24 @@ structure CarrierCertificate (registry : GRuleRegistry Sig) : Prop extends Carri
   read it over a structural carrier (`TermFacts.generic`), and it holds over every rewrite theory
   whose equations mention no name (`ModuloTheory.generic`). -/
   generic : Normalization.Generic registry.theory.normTerm
+
+/-- **Every context the checker reaches keeps the invariant**, from a seed that keeps it, over the
+certificate's carrier (`TableLaws.invariantOnReached`): no gap. -/
+theorem CarrierCertificate.invariant {registry : GRuleRegistry Sig}
+    (C : CarrierCertificate registry) : InvariantOnReached registry :=
+  C.tables.invariantOnReached
+
+/-- **No context the checker reaches from a seed without a last position has one**, over the
+certificate's carrier (`TableLaws.noLastOnReached`): no gap. -/
+theorem CarrierCertificate.noLast {registry : GRuleRegistry Sig}
+    (C : CarrierCertificate registry) : NoLastOnReached registry :=
+  C.tables.noLastOnReached
+
+/-- **A realization of a context the checker reaches realizes the seed**, last positions aside,
+over the certificate's carrier (`TableLaws.seedRealizedOnReached`): no gap. -/
+theorem CarrierCertificate.seedRealized {registry : GRuleRegistry Sig}
+    (C : CarrierCertificate registry) : SeedRealizedOnReached registry :=
+  C.tables.seedRealizedOnReached
 
 /-- **A leaf the search leaves open has no cycle of orderings**: the closer `cyclicOrder`, which
 the search's leaf test runs (`leafCloses`), does not close it. -/
@@ -2651,7 +2656,7 @@ theorem BuiltFromSolved.realized {registry : GRuleRegistry Sig}
 trace that realizes the seed, its last positions aside, does (`EvaluatorGap.seedNegation`): the
 built trace realizes the leaf but its last position (the certificate's `CarrierGaps.realized`,
 `BuiltFromSolved.realized` on a structural carrier), so it realizes the seed but its last position
-(`CarrierGaps.seedRealized`, `Reached.holds_seed_withoutLast` on a structural carrier), and it is a
+(`CarrierCertificate.seedRealized`, `Reached.holds_seed_withoutLast`), and it is a
 valid trace (`BuiltFromSolved.validTrace`). -/
 theorem BuiltFromSolved.violates {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig}
@@ -5466,7 +5471,7 @@ theorem movesAt_unopened_of_structural {registry : GRuleRegistry Sig} (CF : Carr
   intro D lemmas ctx₀ heads R F S l ho f hP hf
   obtain ⟨φ, rfl⟩ := hP
   have hl := ho.reachable
-  have hinv := CF.invariant.invariantOnReached
+  have hinv := CF.tables.invariantOnReached
   by_cases hφ : φ = .ff
   · subst hφ
     exact FormulaMoves.acceptedMoves_ne_nil_of_falsum hf
@@ -5800,8 +5805,8 @@ theorem synthPlanE_stuck_attack {registry : GRuleRegistry Sig}
 
 /-- **A leaf the search from a seed without a last position stops at for want of a move gives an
 attack** (`AttackAt`), where the cases of the data's graph sources have no last position either:
-the leaf has none (the certificate's `CarrierGaps.noLast`, `Reached.noLast` on a structural
-carrier), so the attack its last position aside
+the leaf has none (`CarrierCertificate.noLast`, `Reached.noLast`), so the attack its last
+position aside
 (`synthPlanE_stuck_attack`) is one (`AttackAtButLast.attackAt`).  The seed `certify` searches
 from for a lemma has none (`Seed.isLast_of_mem_seedOf`); only the step case of an induction has
 one. -/
@@ -6579,9 +6584,7 @@ theorem certify_proves_lemma {registry : GRuleRegistry Sig} [ModuloTheory regist
 
 /-- **A structural carrier without a table of variants or a group, argument-wise at every
 constructor, whose rules pass deconstruction before construction's check of one rule, has the
-carrier's certificate**, every gap proved (`CarrierGaps`): the contexts the checker reaches by the
-generic theorem, where constraints are written as they are (`InvariantFacts.invariantOnReached`,
-`InvariantFacts.noLastOnReached`, `InvariantFacts.seedRealizedOnReached`); the realization of the
+carrier's certificate**, every gap proved (`CarrierGaps`): the realization of the
 trace read off a solved leaf (`BuiltFromSolved.realized`); and the moves of each kind of failure
 (`movesAt_equation_of_argwise`, …, `movesAt_trace_of_termFacts`).  So every statement over the
 certificate holds over such a carrier without a hypothesis more, as it did before the certificate:
@@ -6593,10 +6596,7 @@ theorem CarrierCertificate.of_structural {registry : GRuleRegistry Sig}
     (hrule : ∀ lr ∈ registry.rules, DeconstructionFirst.ruleOkB registry.rules lr = true) :
     CarrierCertificate registry :=
   have CF := CarrierFacts.of_structural hT hargwise
-  { invariant := CF.invariant.invariantOnReached
-    noLast := CF.invariant.noLastOnReached
-    seedRealized := CF.invariant.seedRealizedOnReached
-    realized := fun S hlem hB => hB.realized CF.terms hT.2 S hlem
+  { realized := fun S hlem hB => hB.realized CF.terms hT.2 S hlem
     equation := movesAt_equation_of_argwise hargwise
     sort := movesAt_sort_of_termFacts CF.terms
     reducible := movesAt_reducible_of_nil hT.2
@@ -6605,7 +6605,7 @@ theorem CarrierCertificate.of_structural {registry : GRuleRegistry Sig}
     unordered := movesAt_unordered_of_termFacts CF.terms
     kdOfVariable := movesAt_kdOfVariable_of_termFacts CF.terms
     trace := movesAt_trace_of_termFacts CF.terms hrule
-    tables := CF.invariant.tables
+    tables := CF.tables
     search := CF.search
     generic := CF.terms.generic }
 

@@ -27,9 +27,12 @@ rewrites the whole context, the substitution of a definition, is an exception (`
 the four reductions of an equational theory that drop a constraint and put in front what implies
 it are the other (`Replaced`).
 
-So an invariant is kept by every reduction once it is kept by every piece (`Piece.Keeps`), by
-the substitution of a definition (`LocalInv.Rewrites`) and by the replacements (`LocalInv.Replaces`):
-`ReductionCase.holds`, and `Reached.holds` in `Replacements.lean`; `Decompositions.lean` has the
+The checker writes what a case adds, and what a substitution changes, in normal form, so a case
+is the case of its pieces or of the substitution with each constraint as it is or in normal form
+(`Respelled`).  So an invariant is kept by every reduction, over every carrier, once it is kept by
+every piece (`Piece.Keeps`), by the substitution of a definition (`LocalInv.Rewrites`), by the
+replacements (`LocalInv.Replaces`) and respelled (`LocalInv.Respells`): `ReductionCase.holds`, and
+`Reached.holds` in `Replacements.lean`; `Decompositions.lean` has the
 lemma per reduction that each of its cases is so (the reduction's decomposition), and
 `Replacements.lean` those of the replacements.  A piece that writes no constraint of the kinds an invariant
 constrains keeps it for free (`Piece.keeps_of_framed`, the frame rule): the kinds are the
@@ -814,8 +817,7 @@ theorem LocalInv.OnSources.right {I J : LocalInv Sig} {sources : List (GraphSour
 /-! ## A case of pieces -/
 
 /-- **A case built of pieces**: the pieces `ps` in front of the context, each fitting, with the
-supply raised above them (`Supply.case`, which writes them in normal form; over a carrier whose
-constructors have no equations, as they are, which is where the pieces fit). -/
+supply raised above them (`Supply.case`, which writes them in normal form). -/
 def Decomposed (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (sources : List (GraphSource Sig)) (next : Supply) (ctx : Ctx Sig) (c : Supply × Ctx Sig) :
     Prop :=
@@ -929,17 +931,16 @@ theorem LocalInv.Respells.and {T : GTheory Sig} {I J : LocalInv Sig} (hI : I.Res
   ⟨fun hC h => LocalInv.holds_and.mpr
     ⟨hI.respell hC (LocalInv.holds_and.mp h).1, hJ.respell hC (LocalInv.holds_and.mp h).2⟩⟩
 
-/-- **A case built of pieces that keep the invariant keeps it**, over a carrier whose
-constructors have no equations, where a case adds its pieces as they are. -/
+/-- **A case built of pieces that keep the invariant keeps it**, written in normal form, where
+the invariant is kept respelled. -/
 theorem Decomposed.holds {registry : GRuleRegistry Sig} [RegistryEvidence registry]
     {sources : List (GraphSource Sig)} {I : LocalInv Sig}
-    (hs : registry.theory.constructorStructural = true)
-    (hk : ∀ p : Piece Sig, p.Keeps registry sources I) {next : Supply} {ctx : Ctx Sig}
+    (hk : ∀ p : Piece Sig, p.Keeps registry sources I) (hn : I.Respells registry.theory)
+    {next : Supply} {ctx : Ctx Sig}
     {c : Supply × Ctx Sig} (hd : Decomposed registry sources next ctx c) (h : I.Holds ctx) :
     I.Holds c.2 := by
   obtain ⟨ps, rfl, hfit⟩ := hd
-  rw [Supply.case_of_structural hs]
-  refine I.holds_append h fun d hd => ?_
+  refine hn.respell (Respelled.case _ next _ ctx) (I.holds_append h fun d hd => ?_)
   obtain ⟨p, hp, hdp⟩ := List.mem_flatMap.mp hd
   exact hk p (hfit p hp) h (fun e he => List.mem_append_right _ he)
     (fun e he => List.mem_append_left _ (List.mem_flatMap.mpr ⟨p, hp, he⟩)) d hdp
@@ -959,12 +960,16 @@ def SubstituteFits (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (x : TermMetaI
         X = [Constraint.eqTerm (.metaVar x) t])
 
 /-- **A case that rewrites the whole context `ctx`**: a definition of the context substituted
-into every constraint (`Constraint.substitute`), with the definition in front where the context
-has it only below symbols. -/
+into every constraint, with the definition in front where the context has it only below symbols,
+as the checker writes them: what it puts in front in normal form (`Supply.case`), and each
+constraint the substitution changes in normal form (`Constraint.substituteNormal`).  It respells
+the substitution as it is (`Respelled.substitute`), which the obligation is stated for
+(`LocalInv.Rewrites`). -/
 inductive Rewritten (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Ctx Sig → Prop
   | substitute {x : TermMetaId} {t : Sig.GTermPattern} {X : Ctx Sig} :
       SubstituteFits registry ctx x t X →
-      Rewritten registry ctx (X ++ ctx.map (Constraint.substitute registry.theory x t))
+      Rewritten registry ctx (X.map (Constraint.toNormal registry.theory) ++
+        ctx.map (Constraint.substituteNormal registry.theory x t))
 
 /-- **The obligations of an invariant for the rewrite of the whole context.** -/
 structure LocalInv.Rewrites (registry : GRuleRegistry Sig) (I : LocalInv Sig) : Prop where
@@ -974,10 +979,10 @@ structure LocalInv.Rewrites (registry : GRuleRegistry Sig) (I : LocalInv Sig) : 
       I.Holds (X ++ ctx.map (Constraint.substitute registry.theory x t))
 
 theorem Rewritten.holds {registry : GRuleRegistry Sig} {I : LocalInv Sig}
-    (hr : I.Rewrites registry) {ctx C : Ctx Sig} (h : Rewritten registry ctx C)
-    (hI : I.Holds ctx) : I.Holds C := by
+    (hr : I.Rewrites registry) (hn : I.Respells registry.theory) {ctx C : Ctx Sig}
+    (h : Rewritten registry ctx C) (hI : I.Holds ctx) : I.Holds C := by
   cases h with
-  | substitute hf => exact hr.substitute hf hI
+  | substitute hf => exact hn.respell (Respelled.substitute _ _ _ _ ctx) (hr.substitute hf hI)
 
 /-- **The obligations of `J` for the rewrite, in a context that `I` holds of too**: for an
 invariant that the rewrite keeps only where another holds.  `I` and `J` then run as one conjunction
@@ -1286,17 +1291,17 @@ def ReductionCase (registry : GRuleRegistry Sig) [RegistryEvidence registry]
   Decomposed registry sources next ctx c ∨ Rewritten registry ctx c.2 ∨ Replaced registry ctx c.2
 
 /-- **A case of a reduction keeps every invariant that its pieces, the substitution and the
-replacements keep.** -/
+replacements keep, and that is kept respelled**, the case written in normal form, over every
+carrier. -/
 theorem ReductionCase.holds {registry : GRuleRegistry Sig} [RegistryEvidence registry]
     {sources : List (GraphSource Sig)} {I : LocalInv Sig}
-    (hs : registry.theory.constructorStructural = true)
     (hk : ∀ p : Piece Sig, p.Keeps registry sources I) (hr : I.Rewrites registry)
-    (hp : I.Replaces registry) {next : Supply}
+    (hp : I.Replaces registry) (hn : I.Respells registry.theory) {next : Supply}
     {ctx : Ctx Sig} {c : Supply × Ctx Sig} (h : ReductionCase registry sources next ctx c)
     (hI : I.Holds ctx) : I.Holds c.2 := by
   rcases h with hd | hw | hw
-  · exact hd.holds hs hk hI
-  · exact hw.holds hr hI
+  · exact hd.holds hk hn hI
+  · exact hw.holds hr hn hI
   · exact hw.holds hp hI
 
 /-! ## Invariants that hold over some carriers only -/
@@ -1381,26 +1386,6 @@ theorem sortVariants_eq_none (hv : registry.theory.variants = [])
   · rfl
 
 end NoCase
-
-/-- **What the framework reads of the carrier besides its tables**: that the carrier's
-constructors have no equations, so constraints are written as they are (`structural`).  Every
-reduction of an equational theory is pieces of the framework or a replacement (`Replaced`): the
-split of two atoms of a group equation puts their equations or their negated equation in front
-(`splitGroupAtoms_decomposition`), and the naming of a sorted group term and the solution of a
-group equation replace what they drop (`nameTerm_replaced`, `solveFor_replaced`), so no move of a
-group is outside the framework.  The completeness proofs read this fact instead of the carrier. -/
-structure NoTheoryCases (registry : GRuleRegistry Sig) : Prop where
-  /-- The carrier's constructors have no equations, so a constraint is written as it is
-  (`Constraint.toNormal_of_structural`): a case adds its pieces as they are, and a substitution
-  writes what `Constraint.substitute` gives.  Read by `checkReductionFrom_decomposition` and
-  `ReductionCase.holds`. -/
-  structural : registry.theory.constructorStructural = true
-
-/-- **Over a carrier whose constructors have no equations, constraints are written as they are**,
-with a group or without. -/
-theorem NoTheoryCases.of_structural {registry : GRuleRegistry Sig}
-    (hs : registry.theory.constructorStructural = true) : NoTheoryCases registry where
-  structural := hs
 
 /-- **The laws of the carrier's tables of variants that the replacements read**: every case of a
 table says what the application is (`SymbolVariants.Sound`), so a case of `defVariants` or of

@@ -306,7 +306,7 @@ structures of hypotheses, one for each known gap.  This file checks
   each; an invariant added or removed changes the count here;
 * how many facts the statements take of the carrier (`CarrierCertificate`, `CarrierGaps`) and
   the proofs of the certificate read of a structural carrier (`CarrierFacts`, and the structures
-  of its fields: `InvariantFacts`, `NoTheoryCases`, `TableLaws`, `SearchFacts`, `TermFacts`), and
+  of its fields: `TableLaws`, `SearchFacts`, `TermFacts`), and
   that each is documented.  `LIMITATIONS.md` lists them (§6.1), one row each; a fact added or removed changes
   the count here.
 -/
@@ -2256,16 +2256,15 @@ the trace read off a leaf.  A row of the gap map that discharges one deletes its
 
 /--
 info: [`Tamalean.Core.Refutation.Search.CarrierGaps.equation, `Tamalean.Core.Refutation.Search.CarrierGaps.freshTwice,
-  `Tamalean.Core.Refutation.Search.CarrierGaps.invariant, `Tamalean.Core.Refutation.Search.CarrierGaps.kdOfVariable,
-  `Tamalean.Core.Refutation.Search.CarrierGaps.noLast, `Tamalean.Core.Refutation.Search.CarrierGaps.realized,
-  `Tamalean.Core.Refutation.Search.CarrierGaps.reducible, `Tamalean.Core.Refutation.Search.CarrierGaps.seedRealized,
-  `Tamalean.Core.Refutation.Search.CarrierGaps.sort, `Tamalean.Core.Refutation.Search.CarrierGaps.trace,
-  `Tamalean.Core.Refutation.Search.CarrierGaps.unopened, `Tamalean.Core.Refutation.Search.CarrierGaps.unordered]
+  `Tamalean.Core.Refutation.Search.CarrierGaps.kdOfVariable, `Tamalean.Core.Refutation.Search.CarrierGaps.realized,
+  `Tamalean.Core.Refutation.Search.CarrierGaps.reducible, `Tamalean.Core.Refutation.Search.CarrierGaps.sort,
+  `Tamalean.Core.Refutation.Search.CarrierGaps.trace, `Tamalean.Core.Refutation.Search.CarrierGaps.unopened,
+  `Tamalean.Core.Refutation.Search.CarrierGaps.unordered]
 -/
 #guard_msgs in
 #eval markedGaps
 
-/-- info: (12, 12) -/
+/-- info: (9, 9) -/
 #guard_msgs in
 #eval markedFields ``CarrierGaps
 
@@ -2296,17 +2295,9 @@ meta def documentedFields (n : Name) : MetaM (Nat × Nat) := do
 #guard_msgs in
 #eval documentedFields ``CarrierCertificate
 
-/-- info: (12, 12) -/
+/-- info: (9, 9) -/
 #guard_msgs in
 #eval documentedFields ``CarrierGaps
-
-/-- info: (2, 2) -/
-#guard_msgs in
-#eval documentedFields ``InvariantFacts
-
-/-- info: (1, 1) -/
-#guard_msgs in
-#eval documentedFields ``NoTheoryCases
 
 /-- info: (2, 2) -/
 #guard_msgs in
