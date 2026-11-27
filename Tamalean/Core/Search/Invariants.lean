@@ -364,6 +364,15 @@ theorem replaces (registry : GRuleRegistry Sig) : (conjunction registry).Replace
     .and (LocalInv.ofFormulas_replaces registry) <|
     (followed_replaces registry)
 
+/-- **The marking of a construction node keeps the conjunction**, for every carrier: its condition
+passes the shape tests where the context does, and is one as the checker writes it, and no other
+conjunct constrains a normal-form condition. -/
+theorem marks (registry : GRuleRegistry Sig) : (conjunction registry).Marks registry :=
+  .and (shape_marks registry) <| .and (.of_cats rfl) <| .and (.of_cats rfl) <|
+    .and (.of_cats rfl) <| .and (.of_cats rfl) <| .and (.of_cats rfl) <|
+    .and (normalConditions_marks registry) <| .and (.of_cats rfl) <| .and (.of_cats rfl) <|
+    .and (.of_cats rfl) <| .and (.of_cats rfl) <| .and (.of_cats rfl) (.of_cats rfl)
+
 /-- **The conjunction is kept respelled**, for every carrier: with each constraint as it is or
 in normal form, as the checker writes a case (`Respelled`), each conjunct holds where it held. -/
 theorem respells (registry : GRuleRegistry Sig) :
@@ -523,7 +532,7 @@ theorem Reached.invariantOn {registry : GRuleRegistry Sig} [E : RegistryEvidence
   .ofConjunction (h.holds ht (fun g hg => (hD g hg).action)
     (Invariant.keeps registry hrules (.of_attackerRulesB ha) hsv hku ht.tablesPass
       ht.normalApplied (GraphSource.KeepsInvariant.onSources hD))
-    (Invariant.rewrites registry) (Invariant.replaces registry) (Invariant.respells registry)
-    hseed.toConjunction)
+    (Invariant.rewrites registry) (Invariant.replaces registry) (Invariant.marks registry)
+    (Invariant.respells registry) hseed.toConjunction)
 
 end Tamalean.Core.Refutation.Search

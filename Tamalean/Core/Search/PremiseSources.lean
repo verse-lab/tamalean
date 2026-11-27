@@ -740,7 +740,8 @@ theorem Reached.invariantInScope {registry : GRuleRegistry Sig} [E : RegistryEvi
     (fun p => Piece.Keeps.ofActionSources (Invariant.keeps registry hrules
       (.of_attackerRulesB ha) hsv hku ht.tablesPass ht.normalApplied
       (GraphSource.KeepsInvariant.onSources hA) p))
-    (Invariant.rewrites registry) (Invariant.replaces registry) (Invariant.respells registry)
+    (Invariant.rewrites registry) (Invariant.replaces registry) (Invariant.marks registry)
+    (Invariant.respells registry)
     (fun hp hc => (hp.invariant hD (.ofConjunction hc)).toConjunction)
     hseed.toConjunction)
 

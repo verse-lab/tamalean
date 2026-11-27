@@ -96,6 +96,17 @@ theorem ReductionCase.normal {registry : GRuleRegistry Sig} [RegistryEvidence re
   · rw [hC]
     exact Ctx.Normal.append hX (hctx.filter keep)
 
+/-- **Every case of a reduction in the scope, of a context in normal form, is in normal form**: a
+case of the framework (`ReductionCase.normal`), or a marking, which writes its condition in normal
+form in front of the context. -/
+theorem CaseOf.normal {registry : GRuleRegistry Sig} [RegistryEvidence registry]
+    {sources : List (GraphSource Sig)} {next : Supply} {ctx : Ctx Sig} {r : Reduction Sig}
+    {c : Supply × Ctx Sig} (h : CaseOf registry sources next ctx r c)
+    (hctx : Ctx.Normal registry.theory ctx) : Ctx.Normal registry.theory c.2 := by
+  rcases h with h | ⟨-, _, _, _, _, -, -, rfl⟩
+  · exact h.normal hctx
+  · exact hctx.case next _
+
 /-- **A case of a premise source of a context in normal form is in normal form**: it puts the
 source's case in front of the context, written in normal form (`GraphSource.caseAt`). -/
 theorem PremiseImported.normal {registry : GRuleRegistry Sig} [RegistryEvidence registry]

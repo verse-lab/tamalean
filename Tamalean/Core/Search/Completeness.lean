@@ -3,6 +3,7 @@ module
 import Tamalean.Core.Search.SolvedFormSound
 public import Tamalean.Core.Search.RealizationSound
 public import Tamalean.Core.Theory.NamesKept
+public import Tamalean.Core.Search.NormalHeads
 import Tamalean.Core.Search.LaidReplay
 import Tamalean.Core.Search.SteplessSupplied
 import Tamalean.Core.Search.LaidFresh
@@ -1848,21 +1849,14 @@ structure CarrierGaps (registry : GRuleRegistry Sig) : Prop where
   argument-wise at the heads the criteria split (`SolvedForm.SplitArgwise`); the realization still
   derives the last two from `TermFacts`.  That the carrier is argument-wise at every constructor
   (`TermFacts.argwise`), false at `exp`, `mult`, `verify` and `true`, is read by the supply only
-  through the last.  And, for the normal-form conditions, that the carrier keeps
-  a normal application under renaming at their heads (`NormalHeadsKept`,
-  `Normalization.RenamingKeeps`): over every carrier the built trace meets a condition of the leaf
-  at a head where it does (`SolvedForm.SolvedPre.holdsB_irreducible`,
-  `SolvedForm.SolvedPre.holdsB_irreducibleAC`), since the construction's values are the check's
-  (`normalValues`) under a renaming of the open variables' atoms into the construction's names
-  (`SolvedForm.openNames`), normalized again.  Plain equivariance does not hold, and neither does
-  the law at a product with the identity: Diffie–Hellman sorts a product's factors by an order of
-  terms in which every fresh name comes before every public name, so `mult(~0, ~1)` is a normal
-  form and its renaming `mult('A'', ~5)` is not.  The search marks a construction of `mult`
-  irreducible only up to the arrangement of its factors, and only in a plan that closes the leaf.
-  Discharged by progress and the construction at Diffie–Hellman's and the ground equations' heads
-  (rows 13 and 17), the construction's facts over a group (row 16), and, for the normal-form
-  conditions, the law at the heads of the tables' normal-form patterns, proved per theory, with
-  the fact that the conditions of a solved leaf the search reaches are at those heads. -/
+  through the last.  The normal-form conditions are met over every carrier at
+  a head where the carrier keeps a normal application under renaming
+  (`SolvedForm.SolvedPre.holdsB_irreducible`), and the conditions of a leaf the search reaches are
+  at such heads (`OpenReachable.normalHeadsKept`, from the certificate's `heads`) where the data's
+  graph sources bring theirs at such heads only (`GraphSource.HeadsKept`), which the scope does not
+  say of every source; WireGuard's table does.  Discharged by progress and the construction at
+  Diffie–Hellman's and the ground equations' heads (rows 13 and 17), the construction's facts over
+  a group (row 16), and the heads of the graph sources' conditions. -/
   realized : ∀ {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig}
     {l : OpenLeaf Sig} {w : List (StepD Sig)} {rz : Realization Sig},
     AnyCriteriaScope registry D ctx₀ → LemmasHold registry lemmas →
@@ -1942,6 +1936,15 @@ structure CarrierCertificate (registry : GRuleRegistry Sig) : Prop extends Carri
   every structural carrier (`GTheory.NamesKept.of_structural`) and every carrier the frontend
   builds, whose equations mention no name (`RTheory.withDestructors_namesKept`). -/
   names : registry.theory.NamesKept
+  /-- **The carrier keeps a normal application under renaming at the head of every normal-form
+  pattern of its tables** (`GTheory.TableHeadsKept`, `Normalization.RenamingKeeps`).  The checker
+  writes a split's normal-form conditions at those patterns, so the conditions of a leaf the search
+  reaches are at heads where the realization of the leaf reads the law
+  (`OpenReachable.normalHeadsKept`).  It holds over every carrier without a table of variants
+  (`GTheory.TableHeadsKept.of_nil`) and every carrier the frontend builds: Diffie–Hellman's table
+  is at `exp` (`Theories.DHGroup.withDestructors_tableHeadsKept`), the ground equations' at their
+  heads (`RTheory.withDestructors_tableHeadsKept`). -/
+  heads : registry.theory.TableHeadsKept
 
 /-- **Every context the checker reaches keeps the invariant**, from a seed that keeps it, over the
 certificate's carrier (`TableLaws.invariantOnReached`): no gap. -/
@@ -3036,6 +3039,31 @@ theorem BuiltFromSolved.realized {registry : GRuleRegistry Sig}
   obtain ⟨π, hπ, hreal⟩ := hB.realizesB hfacts hnf hapart S hlem
   exact ⟨rz.tv, rz.iv, π, hπ,
     fun c hc => Constraint.holds_of_holdsB (List.all_eq_true.mp hreal c hc)⟩
+
+/-- **The normal-form conditions of a leaf the search reaches and leaves open are at heads where
+the carrier keeps a normal application under renaming** (`NormalHeadsKept`), on a model and a seed
+of the scope, whatever the criteria, over a carrier whose tables have their laws, with the shape
+law, and with the law at the heads of its tables' normal-form patterns (the certificate's
+`tables`, `search` and `heads`), where the data's graph sources bring conditions at such heads only
+(`GraphSource.HeadsKept`): the seed has none, a split by variants writes them at the heads of the
+tables' normal-form patterns, and the search marks a construction node only in a plan that closes
+the leaf (`SearchReachable.normalHeadsKept`).  So the trace read off a solved leaf meets its
+normal-form conditions (`BuiltFromSolved.realizesB`) without a fact of the carrier but its
+certificate. -/
+theorem OpenReachable.normalHeadsKept {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+    {ctx₀ : Ctx Sig} {l : OpenLeaf Sig} (ht : TableLaws registry) (hs : SearchFacts registry)
+    (hT : registry.theory.TableHeadsKept) (S : AnyCriteriaScope registry D ctx₀)
+    (hsrc : ∀ g ∈ D.graphSources, g.HeadsKept registry.theory)
+    (hl : OpenReachable registry D ctx₀ l) : NormalHeadsKept registry l.ctx :=
+  SearchReachable.normalHeadsKept ht hT hsrc
+    (SearchNamesUnprimed.of_scope ht.invariantOnReached hs S)
+    (fun p => ⟨fun h => by
+        have := List.all_eq_true.mp S.seed.formulas _ h
+        simp [Constraint.isFormula, Constraint.isLast] at this,
+      fun h => by
+        have := List.all_eq_true.mp S.seed.formulas _ h
+        simp [Constraint.isFormula, Constraint.isLast] at this⟩)
+    hl.reachable
 
 /-- **The built trace satisfies the lemma's negation, as the witness evaluator finds**, where a
 trace that realizes the seed, its last positions aside, does (`EvaluatorGap.seedNegation`): the
@@ -7534,6 +7562,7 @@ theorem CarrierCertificate.of_structural {registry : GRuleRegistry Sig}
     tables := CF.tables
     search := CF.search
     generic := CF.terms.generic
-    names := .of_structural hT.1 }
+    names := .of_structural hT.1
+    heads := .of_nil hT.2.1 }
 
 end Tamalean.Core.Refutation.Search

@@ -47,15 +47,17 @@ open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
 /-! ## The certificate of WireGuard's carrier, modulo its gaps -/
 
 /-- **WireGuard's carrier has the certificate modulo its gaps**: the laws of its tables of
-variants, its shape law, its genericity and that its normal forms invent no name, which the
+variants, its shape law, its genericity, that its normal forms invent no name, and that it keeps a
+normal application under renaming at the heads of its tables' normal-form patterns, which the
 frontend proves (`registry_tableLaws`, `registry_searchFacts`, `registry_generic`,
-`registry_namesKept`), and the gaps `gaps`. -/
+`registry_namesKept`, `registry_tableHeads`), and the gaps `gaps`. -/
 theorem carrierCertificate (gaps : CarrierGaps registry) : CarrierCertificate registry :=
   { gaps with
     tables := registry_tableLaws
     search := registry_searchFacts
     generic := registry_generic
-    names := registry_namesKept }
+    names := registry_namesKept
+    heads := registry_tableHeads }
 
 /-! ## The counterexamples to the facts the proofs of the gaps read today
 
@@ -263,6 +265,34 @@ theorem modelScope (gaps : CarrierGaps registry) : ModelScope registry D :=
     tables := ⟨fun s => by cases s <;> decide +kernel, fun a => by cases a <;> decide +kernel⟩
     names := by decide +kernel
     frTakesAtom := by decide +kernel }
+
+/-- **The entries of WireGuard's tables bring normal-form conditions at the heads of the tables'
+normal-form patterns only** (`Constraint.atTableHeadB`, decided by the kernel), those of its source
+table and of its table of premise goals: `exp` and `verify`, where the carrier keeps a normal
+application under renaming (`registry_tableHeads`). -/
+theorem sourcesHeadsKept : ∀ g ∈ D.graphSources, g.HeadsKept registry.theory := by
+  intro g hg
+  have hg' : g ∈ SourceEntry.graphSources scopeTable ++
+      SourceEntry.graphSourcesWithPremises registry_premiseTable := hg
+  rcases List.mem_append.mp hg' with hg | hg
+  · obtain ⟨e, he, rfl⟩ := List.mem_map.mp hg
+    exact SourceEntry.headsKept_of_atTableHeadB registry_tableHeads (List.all_eq_true.mp
+      (by decide +kernel :
+        scopeTable.all fun e => e.cases.all (·.all (·.atTableHeadB registry.theory))) e he)
+  · obtain ⟨e, he, rfl⟩ := List.mem_map.mp hg
+    exact SourceEntry.headsKept_of_atTableHeadB registry_tableHeads (List.all_eq_true.mp
+      (by decide +kernel : registry_premiseTable.all fun e =>
+        e.cases.all (·.all (·.atTableHeadB registry.theory))) e he)
+
+/-- **Every leaf WireGuard's search reaches and leaves open has its normal-form conditions at heads
+where the carrier keeps a normal application under renaming** (`OpenReachable.normalHeadsKept`),
+from every seed of the scope: the normal-form part of the realization of a solved leaf needs no
+gap. -/
+theorem normalHeadsKept {ctx₀ : Ctx protocolSig} {l : OpenLeaf protocolSig}
+    (S : AnyCriteriaScope registry D ctx₀) (hl : OpenReachable registry D ctx₀ l) :
+    SolvedForm.NormalHeadsKept registry l.ctx :=
+  OpenReachable.normalHeadsKept registry_tableLaws registry_searchFacts registry_tableHeads S
+    sourcesHeadsKept hl
 
 /-- **WireGuard's criteria are in the scope**: the built-in criteria over Diffie–Hellman, with their
 forbidden patterns, and a search that substitutes definitions as soon as it has them. -/

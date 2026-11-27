@@ -178,7 +178,6 @@ theorem normalConditions_keeps (registry : GRuleRegistry Sig) [RegistryEvidence 
     subst hd
     cases hf with
     | variant hsplit hc hp => exact variantCondition_normalShapedB hN hsplit.2.2.2 hc hp _ _ _
-    | construction hgv h => exact constructionNormalAt?_normalShapedB hgv h
   case imported g n u leaf =>
     intro next ctx _ hf hctx _ _ d hd
     obtain ⟨rfl, hg, cs, hcs, hleaf, happ, -⟩ := hf
@@ -295,6 +294,12 @@ theorem normalConditions_replaces (registry : GRuleRegistry Sig) :
     rcases List.mem_append.mp hc with hc | hc
     · exact hf.normal c hc
     · exact h c (List.mem_filter.mp hc).1⟩
+
+/-- **The marking of a construction node keeps the invariant**: its condition is one as the
+checker writes it (`constructionNormalAt?_normalShapedB`). -/
+theorem normalConditions_marks (registry : GRuleRegistry Sig) :
+    (normalConditionsInv (Sig := Sig) registry.theory).Marks registry :=
+  ⟨fun hgv hd _ => constructionNormalAt?_normalShapedB hgv hd⟩
 
 /-- **Respelled, the invariant holds**: the normal form leaves a normal-form condition as it is,
 and makes no other constraint one. -/

@@ -6,6 +6,7 @@ public import Tamalean.Theories.DHGroup.NormalizeSpec
 public import Tamalean.Theories.DHGroup.Theory
 public import Tamalean.Theories.DHGroup.Conservative
 public import Tamalean.Theories.DHGroup.Composable
+public import Tamalean.Theories.DHGroup.RenamingKeeps
 public import Tamalean.Theories.DHGroup.FreshSubterm
 public import Tamalean.Theories.DHGroup.Atoms
 public import Tamalean.Theories.DHGroup.Possible
