@@ -1336,6 +1336,45 @@ def TablesNormalApplied (registry : GRuleRegistry Sig) : Prop :=
   ∀ V ∈ registry.theory.variants, ∀ c ∈ V.cases, ∀ p ∈ c.normal,
     appliedNormalB registry.theory p = true
 
+/-- **An argument pattern whose instances are normal forms at normal values**: one built of
+metavariables, names and applications at which the carrier is argument-wise (`evalNormal`), or a
+closed pattern that is its own normal form (Diffie–Hellman's `one` and `DH-neutral`). -/
+def argNormalB (T : GTheory Sig) (p : Sig.GTermPattern) : Bool :=
+  evalNormal T p || (p.metas.isEmpty &&
+    decide (T.normTerm (p.eval fun _ => .const "") = p.eval fun _ => .const ""))
+
+/-- **The argument patterns of a case, as the closer of irreducible applications reads them**
+(`rewritingVariant`): no fresh name in any, and each one of the case's normal-form patterns at a
+symbol where the carrier is not argument-wise and that has a table the search splits on
+(`splitVariantsOf`), or one whose instances are normal forms at normal values (`argNormalB`).  Diffie–Hellman's cases of `exp`: `exp(?0, ?1)`, a normal-form pattern;
+`?0`, `one`, `DH-neutral`.  A ground equation's cases: its argument patterns, of constructors,
+and metavariables. -/
+def caseArgsB (T : GTheory Sig) (c : Variant Sig.toGTermSignature) : Bool :=
+  c.args.all fun p => p.freshFree &&
+    if c.normal.contains p then
+      (match p with
+        | .func g qs => !T.argwise g && (splitVariantsOf T g qs.length).isSome
+        | _ => false)
+    else argNormalB T p
+
+/-- **The argument patterns of every case of the carrier's tables are as the closer of
+irreducible applications reads them** (`caseArgsB`). -/
+def TablesArgsNormal (registry : GRuleRegistry Sig) : Prop :=
+  ∀ V ∈ registry.theory.variants, ∀ c ∈ V.cases, caseArgsB registry.theory c = true
+
+/-- **A pattern that passes `argNormalB` has normal-form instances under normal values.** -/
+theorem argNormalB_sound (T : GTheory Sig) {nv : Sig.TermValuation}
+    (hnv : ∀ x, T.normTerm (nv x) = nv x) {p : Sig.GTermPattern} (hp : argNormalB T p = true) :
+    T.normTerm (p.eval nv) = p.eval nv := by
+  simp only [argNormalB, Bool.or_eq_true, Bool.and_eq_true, List.isEmpty_iff,
+    decide_eq_true_eq] at hp
+  rcases hp with hp | ⟨hm, hn⟩
+  · exact evalNormal_sound T hnv p hp
+  · have he : p.eval nv = p.eval fun _ => .const "" :=
+      GTermPattern.eval_congr p fun m h => by rw [hm] at h; cases h
+    rw [he]
+    exact hn
+
 /-- **A variant's normal-form condition, as a split writes it, is written as the checker writes
 one** (`Constraint.normalShapedB`), where the table's normal-form patterns are applications whose
 arguments have normal-form instances under normal values (`TablesNormalApplied`): the split
@@ -1589,6 +1628,13 @@ structure TableLaws (registry : GRuleRegistry Sig) : Prop where
   equation's head applied to metavariables.  Read by `normalConditions_keeps` and
   `ReplaceFits.normal`. -/
   normalApplied : TablesNormalApplied registry
+  /-- The argument patterns of every case are as the closer of irreducible applications reads
+  them (`caseArgsB`): without fresh names, each a normal-form pattern of the case at a symbol
+  where the carrier is not argument-wise and that has a table the search splits on, or one whose
+  instances are normal forms at normal values.  Read by the progress at a normal-form condition (`reducible_residual`): a case's
+  argument patterns are then normal forms at the case's values, so the values the carrier's
+  covering law gives are the arguments themselves. -/
+  argsNormal : TablesArgsNormal registry
 
 /-- **The patterns of the carrier's tables of variants pass the test `P`.** -/
 def TablesPass (P : ShapeTest Sig) (registry : GRuleRegistry Sig) : Prop :=
@@ -1605,6 +1651,7 @@ theorem TableLaws.of_nil {registry : GRuleRegistry Sig} (hv : registry.theory.va
   sound V h := by rw [hv] at h; cases h
   shaped V h := by rw [hv] at h; cases h
   normalApplied V h := by rw [hv] at h; cases h
+  argsNormal V h := by rw [hv] at h; cases h
 
 /-- **The shape check of the carrier's tables of variants**, as one test: every case of every
 table has the symbol's number of arguments, and patterns that pass the shape tests of the scope
@@ -1614,7 +1661,7 @@ once per model. -/
 def _root_.Tamalean.Core.GTheory.variantsShapedB (T : GTheory Sig) : Bool :=
   T.variants.all fun V => V.cases.all fun c =>
     c.args.length == V.arity && c.patterns.all (·.passes ShapeTest.scope) &&
-      c.normal.all (appliedNormalB T)
+      c.normal.all (appliedNormalB T) && caseArgsB T c
 
 /-- **A carrier whose tables are consequences of the equations it decides has the laws of its
 tables**: each table is sound modulo every extension of the equations `E`
@@ -1631,8 +1678,11 @@ theorem TableLaws.of_soundModulo {registry : GRuleRegistry Sig}
   sound V h := (hV V h).sound hE
   shaped V h c hc := by
     simp only [GTheory.variantsShapedB, List.all_eq_true, Bool.and_eq_true, beq_iff_eq] at hs
-    exact (hs V h c hc).1
+    exact (hs V h c hc).1.1
   normalApplied V h c hc := by
+    simp only [GTheory.variantsShapedB, List.all_eq_true, Bool.and_eq_true, beq_iff_eq] at hs
+    exact (hs V h c hc).1.2
+  argsNormal V h c hc := by
     simp only [GTheory.variantsShapedB, List.all_eq_true, Bool.and_eq_true, beq_iff_eq] at hs
     exact (hs V h c hc).2
 

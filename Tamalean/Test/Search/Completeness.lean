@@ -2357,7 +2357,7 @@ meta def documentedFields (n : Name) : MetaM (Nat × Nat) := do
 #guard_msgs in
 #eval documentedFields ``CarrierGaps
 
-/-- info: (3, 3) -/
+/-- info: (4, 4) -/
 #guard_msgs in
 #eval documentedFields ``TableLaws
 
@@ -2392,7 +2392,8 @@ run_meta do
       ``Invariant.of_keepsButFormulas, ``SeedsCertified.ofChecked,
       ``SeedsCertified.unseeded, ``normalConditions_keeps,
       ``normalConditions_rewrites, ``normalConditions_replaces, ``normalConditions_respells,
-      ``OpenReachable.reducible_atRoot, ``Invariant.of_checks] do
+      ``OpenReachable.reducible_atRoot, ``reducible_residual,
+      ``acceptedMoves_ne_nil_of_unevaluated, ``Invariant.of_checks] do
     for ax in ← collectAxioms thm do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
         throwError "{thm} depends on the axiom {ax}"

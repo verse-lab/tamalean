@@ -38,6 +38,8 @@ import Tamalean.Core.Search.CertifyData
 import Tamalean.Core.Search.FormulaMoves
 public import Tamalean.Core.Search.AttackerMoves
 import Tamalean.Core.Search.ProvenanceMoves
+import Tamalean.Core.Search.EncodedMatch
+import Tamalean.Core.Search.EvaluationProgress
 import Tamalean.Core.Search.VariableWalk
 import Tamalean.Core.Search.OpeningMoves
 import Tamalean.Core.Search.SeedSound
@@ -1664,6 +1666,66 @@ invariant holds (`OpenReachable`), whose solved check fails with a failure `f` t
     ∀ {f : SolvedForm.Failure Sig}, P f → leafFailure registry D lemmas l = .ok (some f) →
       HasMove registry D l
 
+/-- **The offset of the check's values for a normal-form condition on `p`** (`normalValues`):
+above every fresh name of `p` and of the resolutions of its metavariables. -/
+@[expose] def normalOffset (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (p : Sig.GTermPattern) :
+    Nat :=
+  (p.metas.map fun m => (resolvedIn registry ctx (.metaVar m)).freshCeil).foldl max p.freshCeil
+
+/-- **A metavariable whose definition the search evaluates** (`evaluationMove?`): its definition is
+an application, an equation of the context as it stands, and it resolves to an application of a
+symbol with a table the search splits on that no normal-form condition marks
+(`acceptedMoves_ne_nil_of_unevaluated`). -/
+@[expose] def Evaluable (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (m : TermMetaId) : Prop :=
+  ∃ h as g bs, defsSubst (ctxDefs registry.theory ctx) m = .func h as ∧
+    (∃ c ∈ ctx, isEquationOf (.func h as) (.metaVar m) c = true) ∧
+    resolvedIn registry ctx (.metaVar m) = .func g bs ∧
+    (splitVariantsOf registry.theory g bs.length).isSome = true ∧
+    GTermPattern.func g bs ∉ (irreducibleApps (readCtx ctx)).map (resolvedIn registry ctx)
+
+/-- **What the closer of irreducible applications leaves of a normal-form condition the leaf
+fails** (`reducible_residual`).  Outside these cases, the carrier's covering law gives a case of
+the symbol's table that rewrites the application at the check's values, and the closer reads that
+case off the resolved arguments (`rewritingVariant`), so the leaf is closed.
+
+* **`ac`**: a condition up to the arrangement of AC factors (a construction of `mult`), which the
+  closer reads by heads only (`irreducibleHead`).
+* **`untabled`**: an application of a symbol without a table of variants at its number of
+  arguments (a construction of `inv`), which normal deduction's forbidden patterns judge
+  (`kuCancels`), not the closer.
+* **`unnormal`**: an argument whose resolution, read with its variables as fresh names above
+  every name of the condition, is no normal form: the definitions resolve it to a term that
+  normalizes (`?3 = mult(?1, ?2)` with `?2 = inv(?1)`), and the check's value is that normal form,
+  not the resolution; and no metavariable of the condition has a definition the search evaluates
+  (`Evaluable`).
+* **`unmarked`**: a metavariable argument resolves to an application, at a symbol with a table
+  where the carrier is not argument-wise, that no normal-form condition marks, and the search
+  does not evaluate its definition: it is a renaming of another metavariable, or a part of an
+  equation between argument-wise applications (`<?b, ?c> = <exp(…), …>`).
+
+Where a metavariable of the condition has a definition the search evaluates
+(`?b = exp(exp('g', ~a), ~c)` in `irreducible exp(?b, ?e)`), that is a move
+(`acceptedMoves_ne_nil_of_unevaluated`). -/
+inductive ReducibleResidual (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Prop where
+  | ac (p : Sig.GTermPattern) : Constraint.irreducibleAC p ∈ ctx → ReducibleResidual registry ctx
+  | untabled (f : Sig.FunSym) (ps : List Sig.GTermPattern) :
+      Constraint.irreducible (.func f ps) ∈ ctx → variantsOf registry.theory f ps.length = none →
+      ReducibleResidual registry ctx
+  | unnormal (f : Sig.FunSym) (ps : List Sig.GTermPattern) (a : Sig.GTermPattern) :
+      Constraint.irreducible (.func f ps) ∈ ctx → a ∈ ps →
+      registry.theory.normTerm ((resolvedIn registry ctx a).encodeMetas
+          (normalOffset registry ctx (.func f ps))) ≠
+        (resolvedIn registry ctx a).encodeMetas (normalOffset registry ctx (.func f ps)) →
+      (∀ m ∈ (GTermPattern.func f ps).metas, ¬ Evaluable registry ctx m) →
+      ReducibleResidual registry ctx
+  | unmarked (f : Sig.FunSym) (ps : List Sig.GTermPattern) (m : TermMetaId) (g : Sig.FunSym)
+      (bs : List Sig.GTermPattern) :
+      Constraint.irreducible (.func f ps) ∈ ctx → .metaVar m ∈ ps →
+      resolvedIn registry ctx (.metaVar m) = .func g bs → registry.theory.argwise g = false →
+      (splitVariantsOf registry.theory g bs.length).isSome = true →
+      .func g bs ∉ (irreducibleApps (readCtx ctx)).map (resolvedIn registry ctx) →
+      ¬ Evaluable registry ctx m → ReducibleResidual registry ctx
+
 /-- **The gaps of the carrier's certificate**: the conclusions that the steps of the proofs draw
 from facts of the carrier that are false over Diffie–Hellman, each stated for any carrier.  Over a
 structural carrier without a table of variants or a group, argument-wise at every constructor and
@@ -1718,19 +1780,28 @@ structure CarrierGaps (registry : GRuleRegistry Sig) : Prop where
   facts over a group (row 16). -/
   sort : MovesAt registry fun f => ∃ c, f = .equations (.sort c)
   /-- TODO (completeness gap): **an open leaf with a reducible instance of a normal-form condition
-  has a move.**  The proof (`leafFailure_ne_reducible`) reads that the carrier has no table of
-  variants and no group, so that no open leaf has a normal-form condition
-  (`NormalConditions.noNormalForm`); WireGuard's carrier has tables (`exp`'s and `verify`'s) and
-  a group.  Over every carrier, such a condition is reducible at its root only: it is on an
-  application `f(args)` whose arguments' instances are normal forms at the check's values, and
-  only `f` applied to them is not (`OpenReachable.reducible_atRoot`).  What is left is the move:
-  the evaluation of an argument's definition by the variants of its symbol (`evaluationMove?`),
-  the closer of irreducible applications (`irreducibleClash`), or a forbidden pattern of normal
-  deduction (`patternCloses`: a construction that cancels), which reads the root through the
-  carrier's covering law of its tables (`SymbolVariants.Cover`), not among the certificate's laws.
+  that is a residual case has a move.**  Over every carrier, such a condition is a residual case
+  or the leaf has a move (`reducible_residual`): elsewhere the carrier's covering law gives a case
+  of the symbol's table that rewrites the application, which the closer of irreducible
+  applications reads off the resolved arguments (`rewritingVariant`) and closes the leaf, or a
+  metavariable of the condition has a definition the search evaluates by the variants of its
+  symbol (`acceptedMoves_ne_nil_of_unevaluated`).  What is left is the move at each residual case
+  (`ReducibleResidual`): a condition up to the arrangement of AC factors, or at a symbol without a
+  table (Diffie–Hellman's `mult` and `inv`, which normal construction marks), which normal
+  deduction's forbidden pattern of a construction that cancels judges (`kuCancels`); an argument
+  that the definitions resolve to a term that is no normal form, which the closer reads as it
+  stands (`?3 = mult(?1, ?2)` with `?2 = inv(?1)`); and an argument whose definition is an
+  application no normal-form condition marks, which the search does not evaluate, being a renaming
+  or a part of an equation between argument-wise applications.  Over a carrier without a table of
+  variants and without a group no leaf has a normal-form condition (`leafFailure_ne_reducible`).
   Discharged by progress at Diffie–Hellman's and the ground equations' heads (gap-map rows 13 and
   17). -/
-  reducible : MovesAt registry fun f => ∃ p, f = .equations (.reducible p)
+  reducible : ∀ {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig}
+    {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
+    {F : DeductionOrder.FreshRequirements registry R.deduction.deduction},
+    Scope registry D ctx₀ heads R F → ∀ {l : OpenLeaf Sig}, OpenReachable registry D ctx₀ l →
+    ReducibleResidual registry l.ctx → ∀ {p : Sig.GTermPattern},
+    leafFailure registry D lemmas l = .ok (some (.equations (.reducible p))) → HasMove registry D l
   /-- TODO (completeness gap): **an open leaf with a fresh name that nodes of two classes take has
   a move.**  The proof (`movesAt_freshTwice_of_normal`) reads one fact of the carrier: at every
   leaf the search reaches and leaves open, the fresh names the nodes take are in normal form
@@ -3162,10 +3233,10 @@ arrangement of AC factors (`reducible_of_firstFailure`); the leaf's conditions a
 writes them (`Invariant.normalConditions`), so `p` is an application `f(args)` whose arguments
 have normal-form instances under normal values; the check's values are normal forms
 (`normalValues`), so the instances of the arguments are normal forms (`evalNormal_sound`), and
-only the application of `f` to them is not.  What a move at such a leaf answers: the evaluation
-of a term by the variants of its symbol (`evaluationMove?`), or the closer of irreducible
-applications (`irreducibleClash`); the certificate's gap `CarrierGaps.reducible` states that one
-of them, or another move, is there. -/
+only the application of `f` to them is not.  The closer of irreducible applications reads such
+a condition through the carrier's covering law, outside a few residual cases
+(`reducible_residual`), at which the certificate's gap `CarrierGaps.reducible` states that the
+leaf has a move. -/
 theorem OpenReachable.reducible_atRoot {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig} {l : OpenLeaf Sig}
     (ho : OpenReachable registry D ctx₀ l) {p : Sig.GTermPattern}
@@ -3192,6 +3263,258 @@ theorem OpenReachable.reducible_atRoot {registry : GRuleRegistry Sig}
         exact ⟨f, args, rfl, hp, fun a ha => evalNormal_sound _ hnv a (hargs a ha),
           by simpa only [GTermPattern.eval_func] using hred⟩
       · exact .inl hac
+
+/-! ## The closer of irreducible applications at a normal-form failure -/
+
+/-- **An instance under normalized values is the normal form of the instance**, for a pattern of
+metavariables, names and applications at which the carrier is argument-wise (`evalNormal`). -/
+theorem eval_normTerm_of_evalNormal (T : GTheory Sig) (θ : Sig.TermValuation) :
+    ∀ q : Sig.GTermPattern, evalNormal T q = true →
+      q.eval (fun m => T.normTerm (θ m)) = T.normTerm (q.eval θ) := by
+  intro q
+  induction q using GTermPattern.inductionOn with
+  | metaVar m => intro _; rfl
+  | fresh n => intro _; exact (T.atomsFixed.1 n).symm
+  | const c => intro _; exact (T.atomsFixed.2 c).symm
+  | func f args ih =>
+      intro h
+      rw [evalNormal_func, Bool.and_eq_true, List.all_eq_true] at h
+      rw [GTermPattern.eval_func, GTermPattern.eval_func, T.argwise_sound f h.1, List.map_map]
+      congr 1
+      exact List.map_congr_left fun a ha => ih a ha (h.2 a ha)
+
+/-- The check's value of a metavariable: its resolution, read with fresh names from the offset
+`normalOffset` on, normalized. -/
+theorem normalValues_apply (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (p : Sig.GTermPattern)
+    (m : TermMetaId) :
+    normalValues registry ctx p m = registry.theory.normTerm
+      ((resolvedIn registry ctx (.metaVar m)).encodeMetas (normalOffset registry ctx p)) := rfl
+
+/-- **The check's instance of an argument is the normal form of its resolution's encoding**, for
+an argument of metavariables, names and argument-wise applications (`evalNormal`). -/
+theorem eval_normalValues_of_evalNormal {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+    {p q : Sig.GTermPattern} (hq : evalNormal registry.theory q = true) :
+    q.eval (normalValues registry ctx p) = registry.theory.normTerm
+      ((resolvedIn registry ctx q).encodeMetas (normalOffset registry ctx p)) := by
+  have h := eval_normTerm_of_evalNormal registry.theory
+    (fun m => (resolvedIn registry ctx (.metaVar m)).encodeMetas (normalOffset registry ctx p)) q hq
+  rw [show normalValues registry ctx p = fun m => registry.theory.normTerm
+      ((resolvedIn registry ctx (.metaVar m)).encodeMetas (normalOffset registry ctx p)) from
+    funext (normalValues_apply registry ctx p), h]
+  congr 1
+  rw [resolvedIn, resolveN_eq_subst, encodeMetas_eq_eval, GTermPattern.eval_subst]
+  congr 1
+  funext m
+  exact encodeMetas_eq_eval _ _
+
+/-- **The resolution of an argument has its fresh names below the check's offset.** -/
+theorem freshCeil_resolvedIn_le {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+    {f : Sig.FunSym} {ps : List Sig.GTermPattern} {a : Sig.GTermPattern} (ha : a ∈ ps) :
+    (resolvedIn registry ctx a).freshCeil ≤ normalOffset registry ctx (.func f ps) := by
+  have hm : ∀ m ∈ a.metas, m ∈ (GTermPattern.func f ps).metas := fun m hm => by
+    simp only [GTermPattern.metas_func, List.mem_flatMap]
+    exact ⟨a, ha, hm⟩
+  rw [resolvedIn, resolveN_eq_subst]
+  exact freshCeil_subst_le a
+    (Nat.le_trans (GTermPattern.freshCeil_le_of_mem ha) (foldl_max_ge_init _ _))
+    fun m h => foldl_max_ge_of_mem _ (List.mem_map_of_mem (hm m h))
+
+/-- Two lists with equal images agree pairwise. -/
+theorem map_eq_map_zip {α β γ : Type} {F : α → γ} {G : β → γ} :
+    ∀ {xs : List α} {ys : List β}, xs.map F = ys.map G → ∀ pa ∈ xs.zip ys, F pa.1 = G pa.2
+  | [], _, _, _, h => by simp at h
+  | _ :: _, [], _, _, h => by simp at h
+  | x :: xs, y :: ys, h, pa, hp => by
+      simp only [List.map_cons, List.cons.injEq] at h
+      simp only [List.zip_cons_cons, List.mem_cons] at hp
+      rcases hp with rfl | hp
+      · exact h.1
+      · exact map_eq_map_zip h.2 pa hp
+
+/-- **A normal-form condition an open leaf fails is a residual case** (`ReducibleResidual`),
+over every carrier whose tables' argument patterns are as the closer reads them
+(`TableLaws.argsNormal`).  Otherwise the condition is `irreducible f(ps)` with `f` a symbol with
+a table `V`, whose arguments' resolutions encode normal forms, which are the check's values of
+the arguments (`eval_normalValues_of_evalNormal`): the instance of an argument is a normal form
+(`OpenReachable.reducible_atRoot`), and `f` applied to them is not.  The carrier's covering law
+(`SymbolVariants.Cover`, from `GTheory.variants_sound`) gives a case of `V` and values that make
+it the one of that application.  The case does not keep the application, which is no normal
+form; its argument patterns are normal forms at its values (`caseArgsB`), so they are the
+arguments themselves, and the case matches the resolved arguments
+(`matchTermPatList_of_encode`).  An argument pattern under the case's normal-form condition is an
+application at a symbol where the carrier is not argument-wise, so the argument is a metavariable
+that resolves to such an application, which a condition of the leaf marks.  So the closer finds a
+case that rewrites the application (`rewritingVariant`), and closes the leaf, which is open. -/
+theorem reducible_residual {registry : GRuleRegistry Sig}
+    {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig} {l : OpenLeaf Sig}
+    (ht : TableLaws registry) (ho : OpenReachable registry D ctx₀ l) {p : Sig.GTermPattern}
+    (hf : leafFailure registry D lemmas l = .ok (some (.equations (.reducible p)))) :
+    HasMove registry D l ∨ ReducibleResidual registry l.ctx := by
+  have hopen := leafCloses_eq_false ho.isOpen
+  rcases ho.reducible_atRoot hf with hac | ⟨f, ps, rfl, hp, hargsN, hred⟩
+  · exact .inr (.ac p hac)
+  obtain ⟨f', ps', hfe, hen⟩ := ho.invariant.normalConditions.applied (.inl hp)
+  cases hfe
+  cases hV : variantsOf registry.theory f ps.length with
+  | none => exact .inr (.untabled f ps hp hV)
+  | some V =>
+  -- a metavariable of the condition whose definition the search evaluates: a move
+  by_cases hev : ∃ m ∈ (GTermPattern.func f ps).metas, Evaluable registry l.ctx m
+  · obtain ⟨m, hm, h, as, g, bs, hd, heq, hres, hsplit, hun⟩ := hev
+    have hdefs : ctxDefs registry.theory (readCtx l.ctx) = ctxDefs registry.theory l.ctx :=
+      ctxDefs_expand _ _
+    refine .inl (acceptedMoves_ne_nil_of_unevaluated hp hm hd (by rw [← hdefs]; exact hres)
+      hsplit (fun hmem => hun ?_) heq)
+    obtain ⟨q, hq, hqe⟩ := List.mem_map.mp hmem
+    obtain ⟨c, hc, hcq⟩ := List.mem_filterMap.mp hq
+    cases c with
+    | irreducible q' =>
+        cases hcq
+        obtain ⟨f'', qs, rfl, -⟩ := ho.invariant.normalConditions.applied (.inl hc)
+        refine List.mem_map.mpr ⟨_, List.mem_filterMap.mpr
+          ⟨_, Ctx.mem_expand_of_mem hc rfl, rfl⟩, ?_⟩
+        rw [resolvedIn, hdefs]
+        exact hqe
+    | _ => cases hcq
+  have hev' : ∀ m ∈ (GTermPattern.func f ps).metas, ¬ Evaluable registry l.ctx m :=
+    fun m hm he => hev ⟨m, hm, he⟩
+  by_cases hun : ∃ a ∈ ps, registry.theory.normTerm ((resolvedIn registry l.ctx a).encodeMetas
+      (normalOffset registry l.ctx (.func f ps))) ≠
+        (resolvedIn registry l.ctx a).encodeMetas (normalOffset registry l.ctx (.func f ps))
+  · obtain ⟨a, ha, hne⟩ := hun
+    exact .inr (.unnormal f ps a hp ha hne hev')
+  by_cases hum : ∃ m g bs, GTermPattern.metaVar m ∈ ps ∧
+      resolvedIn registry l.ctx (.metaVar m) = .func g bs ∧ registry.theory.argwise g = false ∧
+      (splitVariantsOf registry.theory g bs.length).isSome = true ∧
+      GTermPattern.func g bs ∉ (irreducibleApps (readCtx l.ctx)).map (resolvedIn registry l.ctx)
+  · obtain ⟨m, g, bs, h₁, h₂, h₃, h₄, h₅⟩ := hum
+    exact .inr (.unmarked f ps m g bs hp h₁ h₂ h₃ h₄ h₅ (hev' m (by
+      simp only [GTermPattern.metas_func, List.mem_flatMap]
+      exact ⟨_, h₁, by simp⟩)))
+  exfalso
+  simp only [not_exists, not_and, not_not] at hun hum
+  generalize hoff : normalOffset registry l.ctx (.func f ps) = off at hun
+  generalize hnv : normalValues registry l.ctx (.func f ps) = nv at hred hargsN
+  have hval : ∀ a ∈ ps, a.eval nv = (resolvedIn registry l.ctx a).encodeMetas off := by
+    intro a ha
+    rw [← hnv, eval_normalValues_of_evalNormal (hen a ha), hoff]
+    exact hun a ha
+  have hvs : ps.map (·.eval nv) =
+      (ps.map (resolvedIn registry l.ctx)).map (·.encodeMetas off) := by
+    rw [List.map_map]
+    exact List.map_congr_left hval
+  -- the table
+  obtain ⟨hVmem, hVp⟩ : V ∈ registry.theory.variants ∧
+      (decide (V.sym = f) && V.arity == ps.length) = true := by
+    unfold variantsOf at hV
+    have h := List.find?_some hV
+    exact ⟨List.mem_of_find?_eq_some hV, h⟩
+  simp only [Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq] at hVp
+  obtain ⟨hsym, har⟩ := hVp
+  obtain ⟨c, hc, σ, hσ, hm₁, -, hm₃, -⟩ :=
+    (registry.theory.variants_sound V hVmem).1 (ps.map (·.eval nv)) (by simp [har])
+      (fun v hv => by
+        obtain ⟨a, ha, rfl⟩ := List.mem_map.mp hv
+        exact hargsN a ha)
+  have hcase := ht.argsNormal V hVmem c hc
+  simp only [caseArgsB, List.all_eq_true, Bool.and_eq_true] at hcase
+  -- the case's argument patterns are normal forms at its values
+  have hexact : ∀ q ∈ c.args, registry.theory.normTerm (q.eval σ) = q.eval σ := by
+    intro q hq
+    by_cases hn : q ∈ c.normal
+    · exact hm₃ q hn
+    · have hq' := (hcase q hq).2
+      simp only [List.elem_eq_mem, decide_eq_true_eq, hn, ite_false] at hq'
+      have he : q.eval σ = q.eval fun m => registry.theory.normTerm (σ m) :=
+        GTermPattern.eval_congr q fun m hm => (hσ m (by
+          simp only [Variant.metas, Variant.patterns, List.flatMap_append, List.mem_append,
+            List.mem_flatMap]
+          exact .inl (.inl (.inl ⟨q, hq, hm⟩)))).symm
+      rw [he]
+      exact argNormalB_sound registry.theory
+        (fun x => registry.theory.normTerm_idempotent (σ x)) hq'
+  have hargs : c.args.map (·.eval σ) =
+      (ps.map (resolvedIn registry l.ctx)).map (·.encodeMetas off) := by
+    rw [← hvs, ← hm₁]
+    exact List.map_congr_left fun q hq => (hexact q hq).symm
+  -- the case matches the resolved arguments
+  obtain ⟨σ', hmatch, -⟩ := matchTermPatList_of_encode c.args (ps.map (resolvedIn registry l.ctx))
+    [] (fun q hq => (hcase q hq).1)
+    (fun a ha => by
+      obtain ⟨b, hb, rfl⟩ := List.mem_map.mp ha
+      rw [← hoff]
+      exact freshCeil_resolvedIn_le hb)
+    (bindsEncoded_nil off σ) hargs
+  -- the case rewrites the application
+  have hkeep : c.keepsApplication f = false := by
+    cases hk : c.keepsApplication f with
+    | false => rfl
+    | true =>
+        exfalso
+        simp only [Variant.keepsApplication, Bool.and_eq_true, decide_eq_true_eq,
+          List.elem_eq_mem] at hk
+        obtain ⟨hr, hrn⟩ := hk
+        have := hm₃ _ hrn
+        rw [hr, GTermPattern.eval_func] at this
+        have heq : c.args.map (·.eval σ) = ps.map (·.eval nv) := by rw [hargs, hvs]
+        rw [heq] at this
+        exact hred this
+  -- a normal-form pattern of the case reads an argument the leaf marks
+  have hmarked : ∀ pa ∈ c.args.zip (ps.map (resolvedIn registry l.ctx)), pa.1 ∈ c.normal →
+      pa.2 ∈ (irreducibleApps (readCtx l.ctx)).map (resolvedIn registry l.ctx) := by
+    intro pa hpa hn
+    have hpe := map_eq_map_zip hargs pa hpa
+    have hq := (hcase pa.1 (List.of_mem_zip hpa).1).2
+    simp only [List.elem_eq_mem, decide_eq_true_eq, hn, ite_true] at hq
+    obtain ⟨a, ha, hra⟩ := List.mem_map.mp (List.of_mem_zip hpa).2
+    obtain ⟨g, qs, hg, hgw, hgs⟩ : ∃ g qs, pa.1 = .func g qs ∧
+        registry.theory.argwise g = false ∧
+        (splitVariantsOf registry.theory g qs.length).isSome = true := by
+      cases h1 : pa.1 with
+      | func g qs =>
+          rw [h1] at hq
+          simp only [Bool.and_eq_true, Bool.not_eq_true'] at hq
+          exact ⟨g, qs, rfl, hq⟩
+      | _ => rw [h1] at hq; cases hq
+    rw [hg, GTermPattern.eval_func, ← hra] at hpe
+    have hen' := hen a ha
+    cases a with
+    | metaVar m =>
+        cases hb : resolvedIn registry l.ctx (.metaVar m) with
+        | func g' bs =>
+            rw [hb, GTermPattern.encodeMetas_func, GTerm.func.injEq] at hpe
+            obtain ⟨rfl, hpe'⟩ := hpe
+            have hlen : qs.length = bs.length := by
+              simpa using congrArg List.length hpe'
+            rw [← hra, hb]
+            exact hum m g bs ha hb hgw (hlen ▸ hgs)
+        | _ => rw [hb] at hpe; simp [GTermPattern.encodeMetas] at hpe
+    | fresh n =>
+        rw [resolvedIn, resolveN_eq_subst] at hpe
+        simp [GTermPattern.encodeMetas] at hpe
+    | const k =>
+        rw [resolvedIn, resolveN_eq_subst] at hpe
+        simp [GTermPattern.encodeMetas] at hpe
+    | func h as =>
+        rw [resolvedIn, resolveN_func_map, GTermPattern.encodeMetas_func, GTerm.func.injEq] at hpe
+        obtain ⟨rfl, -⟩ := hpe
+        rw [evalNormal_func, Bool.and_eq_true] at hen'
+        rw [hen'.1] at hgw
+        cases hgw
+  have hrw : rewritingVariant registry.theory
+      ((irreducibleApps (readCtx l.ctx)).map (resolvedIn registry l.ctx)) f
+        (ps.map (resolvedIn registry l.ctx)) = true := by
+    unfold rewritingVariant
+    rw [List.length_map, hV]
+    simp only [List.any_eq_true, Bool.and_eq_true, Bool.not_eq_true', List.all_eq_true,
+      Bool.or_eq_true, List.elem_eq_mem, decide_eq_true_eq]
+    refine ⟨c, hc, ⟨hkeep, by simp [hmatch]⟩, fun pa hpa => ?_⟩
+    by_cases hn : pa.1 ∈ c.normal
+    · exact .inr (hmarked pa hpa hn)
+    · exact .inl (by simpa using hn)
+  have := leafCloses_of_rewritingVariant hp hrw
+  rw [hopen] at this
+  cases this
 
 /-! ## Which condition reports a failure -/
 
@@ -6015,7 +6338,8 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
       | disequation a b =>
           exact absurd hf (leafFailure_ne_disequation (leafCloses_eq_false hopen) a b)
       | sort c => exact C.sort S ho ⟨c, rfl⟩ hf
-      | reducible p => exact C.reducible S ho ⟨p, rfl⟩ hf
+      | reducible p =>
+          exact (reducible_residual C.tables ho hf).elim id fun h => C.reducible S ho h hf
   | graph f =>
       cases f with
       | twoRules R R' s t =>
@@ -7012,7 +7336,9 @@ theorem CarrierCertificate.of_structural {registry : GRuleRegistry Sig}
   { realized := fun S hlem hB => hB.realized CF.terms hT.2 S hlem
     equation := movesAt_equation_of_argwise hargwise
     sort := movesAt_sort_of_termFacts CF.terms
-    reducible := movesAt_reducible_of_nil hT.2
+    reducible := by
+      intro _ _ _ _ _ _ _ _ ho _ p hf
+      exact absurd hf (leafFailure_ne_reducible hT.2 ho p)
     freshTwice := movesAt_freshTwice_of_normal fun _ _ _ _ => by
       simp only [normNodeTerm, hT.1, ↓reduceIte]
     unopened := movesAt_unopened_of_structural CF hT.1
