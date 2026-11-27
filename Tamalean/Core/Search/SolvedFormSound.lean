@@ -456,44 +456,6 @@ theorem View.normFact_of_constructorOnly {v : View Sig} (hT : v.theory.NormArgwi
     v.normFact F = v.resFact F :=
   GFactPattern.normNode_of_constructorOnly hT hF
 
-/-- The same for an action. -/
-theorem View.normAct_of_constructorOnly {v : View Sig} (hT : v.theory.NormArgwiseOnConstructors)
-    {A : GActionPattern Sig} (hA : (v.resAct A).constructorOnly = true) :
-    v.normAct A = v.resAct A :=
-  GActionPattern.normNode_of_constructorOnly hT hA
-
-/-- An action that passes the scope's tests applies no destructor. -/
-theorem _root_.Tamalean.Core.GActionPattern.constructorOnly_of_scope {A : GActionPattern Sig}
-    (h : A.passes ShapeTest.scope = true) : A.constructorOnly = true := by
-  cases A with
-  | ProtoAction a args =>
-      simp only [GActionPattern.passes_ProtoAction, Bool.and_eq_true, List.all_eq_true] at h
-      simp only [GActionPattern.constructorOnly, List.all_eq_true]
-      exact fun t ht => GTermPattern.constructorOnly_of_scope (h.2 t ht)
-  | _ => exact GTermPattern.constructorOnly_of_scope h
-
-/-- **An action a context that passes the scope's tests observes applies no destructor after its
-definitions.** -/
-theorem resAct_constructorOnly_of_mem {registry : GRuleRegistry Sig} {X : Ctx Sig}
-    {cert : Certificate Sig} (hsh : Passes ShapeTest.scope X) {A : GActionPattern Sig}
-    {t : TimeMetaId} (hc : Constraint.formula (.atom true (.action A t)) ∈ readCtx X) :
-    ((View.of registry (readCtx X) cert).resAct A).constructorOnly = true := by
-  have hA : A.constructorOnly = true := GActionPattern.constructorOnly_of_scope (hsh.expand _ hc)
-  have key : ∀ {p : Sig.GTermPattern}, p.constructorOnly = true →
-      (resolveN (ctxDefs registry.theory (readCtx X))
-        ((ctxDefs registry.theory (readCtx X)).length + 1) p).constructorOnly = true :=
-    fun hp => hsh.expand.resolveN_constructorOnly registry.theory _ hp
-  show (resolveAct (ctxDefs registry.theory (readCtx X))
-    ((ctxDefs registry.theory (readCtx X)).length + 1) A).constructorOnly = true
-  cases A with
-  | ProtoAction a args =>
-      simp only [resolveAct, GActionPattern.constructorOnly, List.all_eq_true, List.mem_map] at hA ⊢
-      rintro _ ⟨q, hq, rfl⟩
-      exact key (hA q hq)
-  | _ =>
-      simp only [resolveAct, GActionPattern.constructorOnly] at hA ⊢
-      exact key hA
-
 /-- **At a leaf that passes the condition on equations, the resolution solves the equations**,
 modulo the theory, for every carrier: under every valuation `θ`, resolving by the leaf's
 definitions first (`View.res`) gives the two sides of every positive equation of the leaf one

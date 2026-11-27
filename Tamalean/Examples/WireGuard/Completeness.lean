@@ -87,6 +87,23 @@ example : registry.theory.normTerm (.func .mult [.fresh 0, .fresh 1]) =
       .func .mult [.fresh 5, .const "A'"] := by
   decide +kernel
 
+/-- So the carrier does not keep a normal application of `mult` under renaming
+(`Normalization.RenamingKeeps` with the identity, which the realization of a condition
+`irreducible` reads, `SolvedForm.SolvedPre.holdsB_irreducible`): renaming `~0` into `A'` and `~1`
+into `~5` turns the normal form `mult(~0, ~1)` into an application that is not one.  The search
+marks a construction of `mult` irreducible only up to the arrangement of its factors
+(`irreducibleAC`), which reads the law up to that arrangement. -/
+example : ¬ Normalization.RenamingKeeps registry.theory.normTerm id
+    (.mult : protocolSig.FunSym) := fun h => by
+  have := h (fun k => if k = 0 then .const "A'" else .fresh (k + 4))
+    (fun k k' hk => by
+      by_cases h1 : k = 0 <;> by_cases h2 : k' = 0 <;> simp_all)
+    (fun k => by by_cases h1 : k = 0 <;> simp [h1])
+    [.fresh 0, .fresh 1] (by decide) (fun _ _ _ hc => by simp [SolvedForm.termConsts] at hc)
+    (by decide +kernel)
+  revert this
+  decide +kernel
+
 /-- Normalization does not commute with `exp` (`TermFacts.constructorsNormal`):
 `exp(exp(g, ~0), one)` normalizes to `exp(g, ~0)`, not to `exp` of its arguments' normal forms. -/
 example : registry.theory.normTerm (.func .exp [gx, .func .one []]) = gx := by decide +kernel

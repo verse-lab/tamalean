@@ -2398,7 +2398,10 @@ run_meta do
       ``SeedsCertified.unseeded, ``normalConditions_keeps,
       ``normalConditions_rewrites, ``normalConditions_replaces, ``normalConditions_respells,
       ``OpenReachable.reducible_atRoot, ``reducible_residual,
-      ``acceptedMoves_ne_nil_of_unevaluated, ``Invariant.of_checks] do
+      ``acceptedMoves_ne_nil_of_unevaluated, ``Invariant.of_checks,
+      ``Tamalean.Core.Refutation.SolvedForm.SolvedPre.holdsB_irreducible,
+      ``Tamalean.Core.Refutation.SolvedForm.SolvedPre.holdsB_irreducibleAC,
+      ``Tamalean.Core.Normalization.RenamingKeeps.of_argwise] do
     for ax in ← collectAxioms thm do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
         throwError "{thm} depends on the axiom {ax}"

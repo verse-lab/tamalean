@@ -117,6 +117,7 @@ public import Tamalean.Core.Search.AttackerMoves
 public import Tamalean.Core.Search.Completeness
 public import Tamalean.Core.Search.CompletenessInduction
 public import Tamalean.Core.Search.EncodedMatch
+public import Tamalean.Core.Search.RenamedNormal
 public import Tamalean.Core.Search.EvaluationProgress
 public import Tamalean.Core.Search.GroundProgress
 public import Tamalean.Core.Search.GroundNormalForms
