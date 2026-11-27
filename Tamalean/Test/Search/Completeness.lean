@@ -1513,8 +1513,8 @@ private def nonceSecrecy : TraceFormula protocolSig :=
 (`LemmaScope`), with no reused lemma: the model's and the criteria's parts above, and the
 lemma's, which the kernel decides: it is closed, its seed passes the checks of the seed's part of
 the scope, the witness evaluator decides its negation, and it is guarded as Tamarin asks.  Its
-graph sources are its table's entries, which their plan checks certify: no certificate is asked
-of them (`SourcesCertified.ofTable`). -/
+graph sources are its table's entries, which their plan checks certify: the table has no seeds, so
+no other certificate is asked of them (`SourcesCertified.ofTable`, `SeedsCertified.unseeded`). -/
 private theorem nonceSecrecyScope : LemmaScope registry D nonceSecrecy [] [registryPairingHead]
     registryDeductionOrder (.ofConstruction registryFreshConstruction) where
   model := modelScope
@@ -1524,7 +1524,8 @@ private theorem nonceSecrecyScope : LemmaScope registry D nonceSecrecy [] [regis
   seed := by decide +kernel
   negationDecided := by decide +kernel
   guarded := by decide +kernel
-  sourcesCertified := ⟨registry_sourceTable, tableScope, .ofTable (List.append_nil _)⟩
+  sourcesCertified :=
+    ⟨registry_sourceTable, tableScope, .ofTable (List.append_nil _) (.unseeded rfl)⟩
 
 /-- **`certify` proves MinimalPSK's nonce secrecy, reports an attack on it, or runs out of
 fuel**, whatever the fuel (`certify_proves`): the data `certify` runs with are the criteria's own
@@ -1572,7 +1573,7 @@ private theorem kuPairScope : LemmaScope registry D kuPairComponent [] [registry
   seed := by decide +kernel
   negationDecided := by decide +kernel
   guarded := by decide +kernel
-  sourcesCertified := ⟨registry_sourceTable, tableScope, .ofTable rfl⟩
+  sourcesCertified := ⟨registry_sourceTable, tableScope, .ofTable rfl (.unseeded rfl)⟩
 
 /-- **`certify` proves the lemma about `KU`, reports an attack on it, or runs out of fuel**,
 whatever the fuel (`certify_proves`), over the traces the criteria keep. -/
@@ -1598,7 +1599,7 @@ private theorem nonceSourcesScope : LemmaScope registry D nonceSources [] [regis
   seed := by decide +kernel
   negationDecided := by decide +kernel
   guarded := by decide +kernel
-  sourcesCertified := ⟨registry_sourceTable, tableScope, .ofTable rfl⟩
+  sourcesCertified := ⟨registry_sourceTable, tableScope, .ofTable rfl (.unseeded rfl)⟩
 
 end MinimalPSK
 
@@ -2183,7 +2184,7 @@ example : LemmaScope registry knownD knownFirst [] [registryPairingHead] registr
   seed := by decide +kernel
   negationDecided := by decide +kernel
   guarded := by decide +kernel
-  sourcesCertified := ⟨[], TableScope.nil, .ofTable rfl⟩
+  sourcesCertified := ⟨[], TableScope.nil, .ofTable rfl (.unseeded rfl)⟩
 
 /-- The search from the seed of `knownFirst` with `fuel`, and each of its open leaves: whether its
 path ran out of fuel, the condition of the solved check it fails first, whether that is a `KU`
@@ -2334,7 +2335,9 @@ run_meta do
       ``CriteriaScope.withSources, ``ModelScope.tableScope, ``ModelScope.graphScope,
       ``AttackerMoves.accept_of_progressG, ``Tamalean.Core.GTermPattern.subst_congr,
       ``Reached.invariant, ``checkLeafPlan_reached, ``SearchReachable.reached,
-      ``modelScope, ``TableScope.checkedOn] do
+      ``modelScope, ``TableScope.checkedOn, ``TableScope.invariant,
+      ``Invariant.of_keepsButFormulas, ``SeedsCertified.ofChecked,
+      ``SeedsCertified.unseeded] do
     for ax in ← collectAxioms thm do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
         throwError "{thm} depends on the axiom {ax}"

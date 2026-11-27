@@ -98,6 +98,7 @@ public import Tamalean.Core.Search.Invariant.ChainsAtKD
 public import Tamalean.Core.Search.Invariant.Followed
 public import Tamalean.Core.Search.Invariant.BindersOccur
 public import Tamalean.Core.Search.Invariant.TakersCover
+public import Tamalean.Core.Search.Invariant.FormulasAside
 public import Tamalean.Core.Search.Invariants
 public import Tamalean.Core.Search.CaseParts
 public import Tamalean.Core.Search.ExposureInvariant

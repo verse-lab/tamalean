@@ -620,12 +620,16 @@ and 316 with the constructions at the goal; no verdict changes. Not there yet:
   action or reads no `KD` (`Exposure.witnessesFollowedB`, decided per model).
   The test admits the possibility analysis on `dh.spthy`, LAK06's table entry
   with its table, and the exposure analysis the frontend registers for
-  `multiset_secrecy.spthy`, each with its certificate. A table with an entry
-  refined by lemmas (its sources for the criteria's traces) is outside the
-  scope, and every model over Diffie–Hellman, xor or multiset union is outside
-  it by its carrier; an entry is computed and
-  checked with data that has no graph source (`TableScope.checked`), and from
-  its goal alone, without seeds (`SourceEntry.inScopeB`);
+  `multiset_secrecy.spthy`, each with its certificate. A table with entries
+  refined by lemmas (its sources for the criteria's traces) is in the scope
+  where each entry passes the test (`SourceEntry.inScopeB`, on the entry's
+  start, its seeds in front of its goal, no seed an atom) and the seeds hold on
+  the criteria's traces (`SeedsCertified`, which the table's certificate gives:
+  `SeedsCertified.ofChecked`), as NSLPK3's table refined by `types` is
+  (`Test/Sources/RefinedEntryNonRedundant.lean`); a model over Diffie–Hellman,
+  xor or multiset union is in it only modulo its carrier's gaps (`CarrierGaps`),
+  as WireGuard is; an entry is computed and checked with data that has no graph source
+  (`TableScope.checked`);
 - an entry may start from its goal with proved lemmas in front, its seeds,
   whose instances its plan may take and which its cases leave out
   (`SourceEntry.seeds`); its certificate cites each lemma's theorem
@@ -3070,20 +3074,27 @@ construction gives the public variables a solved leaf leaves open the names
 a `KU` or a `K` together with another action (`GRuleRegistry.attackerActionsAloneB`,
 Tamarin's reserved names: no protocol rule logs `K` or `KU`, and each of the
 attacker's rules logs one action), and a source
-table of checked plans: each entry has no seeds, and its
-leaves are the plan checker's on its plan from its goal, with the criteria's own
+table of checked plans: each entry's
+leaves are the plan checker's on its plan from its start, its seeds (if any) in
+front of its goal, with the criteria's own
 data, without graph sources, under the checks as the registry's evidence,
 where every rule concluding a `KU` logs it (the first part of the certificate
 `source_table` emits, with the model's evidence, which is the checks' own
-record), no leaf of it is closed in Lean's context, its goal is as a seed is
+record), no leaf of it is closed in Lean's context, its start is as a seed is
 (no constraint but formulas, no destructor, its universals decided, no public name with a prime, every application
-at its arity; every binder of its formulas occurs in its body), its plan's data
+at its arity; every binder of its formulas occurs in its body), no seed is an
+atom, its plan's data
 apply no destructor, have no name with a prime and have every application at its
 arity, and each of
 its cases contains a
 node at the slot of its goal, as each case of a precomputed source of Tamarin
 does (`TableScope`). The entries' leaves are then contexts the checker reaches from
-their goals, at which the invariant below holds, as a case of the table needs.
+their starts, at which the invariant below holds; a case leaves the seeds out,
+which no field of the invariant reads (`Invariant.of_keepsButFormulas`), so the
+invariant holds at it too, as a case of the table needs. The statement about a
+`.spthy` lemma asks, beside the table, that the seeds of its entries hold on the
+traces the criteria keep (`SourcesCertified`, `SeedsCertified`), which the
+theorems a refined table cites give.
 An entry's goal may sort its name fresh (`Ctx.formulasAndSortsB`): the using
 context has that sort condition as it is, from the `fr` node of the step that
 takes `Fr` of the name, so a case may leave it out (`termCondition_mem_caseAt`),
@@ -3143,7 +3154,7 @@ every application of it is at its symbol's arity (`Ctx.wellFormedB`, as the
 frontend checks of every lemma; a lemma written in Lean that applies `pair` to
 one argument is outside); with
 the universals, Tamarin's guardedness, read on the seed. The scope asks the same
-guards of the source table's goals. For the statement about a lemma
+guards of the source table's starts (each entry's seeds in front of its goal). For the statement about a lemma
 (`LemmaScope`), the seed's part is four checks the kernel decides on the
 lemma and its reused lemmas: the lemma is closed, the context `certify`
 searches from passes the checks above, the one on names included
@@ -3284,9 +3295,12 @@ scope has one), which gives it with `decidedFormulas`. A case of a graph source
 renames its leaf into the using context, which has the source's goal, so the
 run asks every case of every graph source to keep the invariant with the goal
 behind it (`GraphSource.KeepsInvariant`). A source table's leaves are contexts
-the checker reaches from the entries' goals, so the same run gives them the
-invariant (`TableScope.invariant`), and the table's entries keep it as graph
-sources (`TableScope.keepsInvariant`).
+the checker reaches from the entries' starts (their seeds in front of their
+goals), so the same run gives them the invariant, and their cases, which leave
+the seeds out, keep it too: no field reads a formula that is no atom
+(`Invariant.readsNoFormula`, `Invariant.of_keepsButFormulas`), and no seed is an
+atom (`SourceEntry.seedsNoAtomB`) (`TableScope.invariant`). The table's entries
+keep it as graph sources (`TableScope.keepsInvariant`).
 
 | Field | Meaning | Category | Pieces with an obligation | Rests on |
 |---|---|---|---|---|
@@ -3302,9 +3316,9 @@ sources (`TableScope.keepsInvariant`).
 | `chainsAtKD` | every chain runs between positions of its nodes that carry `KD` | chains | a chain, a case of a graph source | |
 | `followed` | every node whose rule logs no action, and reads or concludes a `KD`, has an edge or a chain from its slot: the checker adds such a step for a premise, with the edge into it, or as the start of a chain. Its readers look only at a `KD` a step reads or concludes, and a protocol rule does neither, so a source may add the step of a protocol rule that logs nothing with nothing after it, as the exposure analysis does with the step that took the name (`Alice_send` in `dh.spthy`) | nodes | a step and a recorded step (which say what their case adds with them), a `coerce` (it logs an action), a case of a graph source | |
 | `guardedUniversals` | every universal is guarded by actions other than the built-in `Fresh`, or states that no step lies between two slots | formulas | a part, an opened existential, an instance, a case of a graph source; the substitution | the seed (`SeedScope.guarded`) |
-| `decidedFormulas` | every formula is one the witness evaluator decides, or states that no step lies between two slots | formulas | the same | the seed and the table's goals (`SeedScope.guardedExistentials`, `SeedScope.decidedUniversals`, `TableScope.decided`) |
-| `noAdjacency` | no formula says that no step lies between two slots (`∀#k. ¬(#a < #k) ∨ ¬(#k < #b)`, `adjEdges`), so that the trace read off a leaf keeps every such statement of the leaf, whatever its order | formulas | none of its own: the run proves the formulas decided without such statements, which gives this field with `decidedFormulas` | what `decidedFormulas` rests on: the witness evaluator decides no such statement, so the seed and the table's goals have none |
-| `bindersOccur` | every binder of a formula occurs in its body | formulas | the same | the seed and the table's goals (`SeedScope.bindersOccur`, `TableScope.binders`) |
+| `decidedFormulas` | every formula is one the witness evaluator decides, or states that no step lies between two slots | formulas | the same | the seed and the table's starts (`SeedScope.guardedExistentials`, `SeedScope.decidedUniversals`, `TableScope.decided`) |
+| `noAdjacency` | no formula says that no step lies between two slots (`∀#k. ¬(#a < #k) ∨ ¬(#k < #b)`, `adjEdges`), so that the trace read off a leaf keeps every such statement of the leaf, whatever its order | formulas | none of its own: the run proves the formulas decided without such statements, which gives this field with `decidedFormulas` | what `decidedFormulas` rests on: the witness evaluator decides no such statement, so the seed and the table's starts have none |
+| `bindersOccur` | every binder of a formula occurs in its body | formulas | the same | the seed and the table's starts (`SeedScope.bindersOccur`, `TableScope.binders`) |
 
 The shape tests read one leaf, or one application by its symbol and number of
 arguments, at a time, so that one development keeps every such test

@@ -62,9 +62,9 @@ command rebuilds each entry as a literal term and emits:
   hypothesis of `SourceEntry.graphSourcesExtendOn`.
 
 **Entries outside the scope.**  The kernel decides of every entry whether it is in the
-completeness statements' scope (`SourceEntry.scopeB`: its goal of formulas and sort conditions,
-its plan's data, a node at the goal's slot in every case, …).  Which of those that are not a table
-keeps depends on the model:
+completeness statements' scope (`SourceEntry.scopeB`: its start, the seeds in front of the goal,
+of formulas and sort conditions, no seed an atom, its plan's data, a node at the goal's slot in
+every case, …).  Which of those that are not a table keeps depends on the model:
 
 * a model whose carrier is in the scope (`GTheory.scopeCarrierB`: structural, without a table of
   variants or a group) has a table without them: such an entry is emitted
@@ -76,9 +76,10 @@ keeps depends on the model:
   carrier's certificate modulo its gaps (`ModelScope.graphSources`, `CarrierGaps`), and the entries are
   certified sources, so soundness does not depend on the scope.  Each such entry is marked, in
   its documentation (`T.entry<k>`) and in the measurements;
-* a table of goals asked for, or refined by lemmas, keeps every entry, marked so too: an entry
-  refined by lemmas, which has seeds, is outside the scope, as is the goal of a symbol with a table
-  of variants;
+* a table of goals asked for, or refined by lemmas, keeps every entry, marked so too, such as the
+  goal of a symbol with a table of variants; an entry refined by lemmas, which has seeds, is in the
+  scope where it passes the test, its seeds certified by the theorems it cites
+  (`Search.SeedsCertified.ofChecked` on `T.checked`);
 * a table of premise goals keeps every entry too, and none is in the scope: its goal is a node,
   and the statements admit action sources only (`GraphScope`).
 
@@ -751,7 +752,8 @@ theorem secrecy : Lemmas.secrecy := by certify   -- reads the refined table
   `Search.unfoldRefinedTableData`), and checked by the kernel on this line, its certificate citing
   each theorem (`ReusableLemma.seeded_holds`, `ReusableLemma.seeded_holdsOn`);
 * the table is `<registry>_refinedTable` (`DH.baseRegistry_refinedTable`), or `T` with
-  `source_table T with [...]`, and every entry is kept, outside the completeness statements' scope;
+  `source_table T with [...]`, and every entry is kept, those outside the completeness statements'
+  scope marked (`SourceEntry.scopeB`);
 * it is registered as the model's sources for its criteria, in place of the frontend's table and
   followed by the frontend's table of premise goals where the frontend made one, for a model outside
   the completeness statements' scope (`registerTable`); a model file may register sources of its

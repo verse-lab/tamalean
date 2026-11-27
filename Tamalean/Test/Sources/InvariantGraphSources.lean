@@ -193,7 +193,7 @@ reads**: they are the entries of its table (`GraphScope.ofTable`, `SourcesCertif
 example : Search.GraphScope registry lak06Data registry_sourceTable ∧
     Search.SourcesCertified registry lak06Data registry_sourceTable
       (HasRedundancyCriteria.criteria (registry := registry)).NonRedundant :=
-  ⟨Search.GraphScope.ofTable rfl, Search.SourcesCertified.ofTable rfl⟩
+  ⟨Search.GraphScope.ofTable rfl, Search.SourcesCertified.ofTable rfl (.unseeded rfl)⟩
 
 end Xor
 

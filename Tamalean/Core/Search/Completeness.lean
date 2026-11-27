@@ -115,8 +115,9 @@ from them, and a fourth, of what `certify` gets, from the third:
   graph sources the frontend registers: the model's source table, or the table refined by its
   sources lemmas, followed by its table of premise goals where it has one), the plan checker's soundness premises are the scope's: the scope asks that each
   entry of the table be checked with the criteria's own data and have no leaf closed in Lean's
-  context, which is the entry's certificate (`TableScope.checkedOn`), and that every other graph
-  source be certified over the traces the criteria keep (`LemmaScope.sourcesCertified`).  For a
+  context, which with the proofs of its seeds over the traces the criteria keep is the entry's
+  certificate (`TableScope.checkedOn`, `SeedsCertified`), and that every other graph source be
+  certified over those traces (`LemmaScope.sourcesCertified`).  For a
   lemma whose bridges
   the kernel decides (`TraceFormula.stuckInvariantB`), the lemma then holds as the `.spthy` file
   states it, over every trace against the full attacker.  What is left are the kernel's decisions
@@ -137,8 +138,9 @@ model or on the seed.  The model: rules
 that apply no destructor and whose side conditions are sort conditions on variables, Tamarin's
 intruder (the attacker's rules the checker builds nodes of, `pub` and `gen_fresh`, each rule concluding a `KU`
 logging it and each logging a `KU` concluding it, `fr` the only rule concluding `Fr`), graph
-sources that are the entries of a source table of checked plans whose goals are as a seed is, but
-for a sort condition, and whose cases record a step at their goal's slot (`TableScope`), or
+sources that are the entries of a source table of checked plans whose starts (their seeds, none
+an atom, in front of their goals) are as a seed is, but for a sort condition, and whose cases
+record a step at their goal's slot (`TableScope`), or
 sources whose cases keep the invariant and record a step at their goal's slot (`GraphScope`,
 `GraphSource.KeepsInvariant`), symbol tables with every fact and action
 symbol (`TablesComplete`), no public name
@@ -191,7 +193,8 @@ case of the plan checker is a case of a graph source or of the checker
 using context, with the goal it reads there (`Piece.imported`), so the invariant holds there
 where every case of every graph source keeps it with its goal behind it
 (`GraphSource.KeepsInvariant`).  The source table's leaves are contexts the checker reaches from
-the entries' goals (`TableScope.reached`), so its entries keep it (`TableScope.keepsInvariant`);
+the entries' starts (`TableScope.reached`), and its cases leave out the seeds, which no field reads
+(`Invariant.of_keepsButFormulas`), so its entries keep it (`TableScope.keepsInvariant`);
 a source that gives no case keeps it trivially (`GraphSource.KeepsInvariant.of_noCases`), and a
 source each of whose cases, with its goal behind it, is built of parts that fit keeps it field by
 field (`GraphSource.KeepsInvariant.ofParts`), as the exposure analysis does where its table is the
@@ -695,72 +698,166 @@ theorem CriteriaScope.of_builtin {registry : GRuleRegistry Sig}
       ForbiddenPattern.ofFactResolved]
   eagerSubstitution := rfl
 
-/-- **An entry of a source table of the scope**: it has no seeds (`SourceEntry.seeds`), so its plan
-starts from its goal alone, and its goal is as the scope asks a seed to be, with
-no constraint but formulas and sort conditions (`Ctx.formulasAndSortsB`), no destructor, its
-universals decided, no public name with a prime and every application at its arity (`SeedScope`),
-and the data of its plan's reductions apply no destructor, have no name with a prime and have
-every application at its arity (`LeafPlan.dataPasses`, each test on its own), so that the completeness statements are about its leaves
-(`checkLeafPlan_reached`).  Each case of the
+/-- **No seed of the entry is an atom**: each is a formula of the category `formula`
+(`Constraint.cat`), the statement of a proved lemma, which no field of the invariant reads
+(`Invariant.readsNoFormula`).  So the cases of the entry, which leave the seeds out of the plan's
+leaves (`SourceEntry.unseed`), keep the invariant the leaves keep (`TableScope.invariant`).  An
+entry without seeds passes the test. -/
+@[expose] def _root_.Tamalean.Core.Refutation.Checker.SourceEntry.seedsNoAtomB
+    (e : SourceEntry Sig) : Bool :=
+  e.seeds.all fun φ => (Constraint.formula φ).cat == .formula
+
+/-- **An entry of a source table of the scope**: no seed of it is an atom
+(`SourceEntry.seedsNoAtomB`), and the context its plan starts from, its seeds in front of its goal
+(`SourceEntry.start`), is as the scope asks a seed to be, with no constraint but formulas and sort
+conditions (`Ctx.formulasAndSortsB`), no destructor, its universals decided, no public name with a
+prime and every application at its arity (`SeedScope`); and the data of its plan's reductions
+apply no destructor, have no name with a prime and have every application at its arity
+(`LeafPlan.dataPasses`, each test on its own), so that the completeness statements are about its
+leaves (`checkLeafPlan_reached`).  An entry without seeds starts from its goal.  Each case of the
 entry also contains a node at the slot of the goal (`SourceEntry.recordsGoalStepB`), as each case
 of a precomputed source of Tamarin does.  So a case of the table at an action goal adds the step
 that the goal lacks (`SourceEntry.recordsGoalStep`, `accept_solveAction_table`).  The test is
-decided once per entry. -/
+decided once per entry.  An entry refined by a sources lemma (`source_table with [thm]`) starts
+from the lemma seeded in front of its goal, as Tamarin refines its precomputed sources by the
+model's sources lemmas: such an entry is in the scope where it passes the test, and its seeds are
+certified where the table's entries are (`SourcesCertified`). -/
 @[expose] def _root_.Tamalean.Core.Refutation.Checker.SourceEntry.inScopeB (e : SourceEntry Sig) : Bool :=
-  e.seeds.isEmpty && e.goal.formulasAndSortsB && e.goal.constructorOnlyB &&
-    e.goal.guardedUniversalsB && e.plan.dataPasses .noDestructor && e.recordsGoalStepB &&
-    e.goal.unprimedNamesB && e.plan.dataPasses (.concrete GTerm.unprimed) && e.goal.wellFormedB &&
+  e.seedsNoAtomB && e.start.formulasAndSortsB && e.start.constructorOnlyB &&
+    e.start.guardedUniversalsB && e.plan.dataPasses .noDestructor && e.recordsGoalStepB &&
+    e.start.unprimedNamesB && e.plan.dataPasses (.concrete GTerm.unprimed) && e.start.wellFormedB &&
     e.plan.dataPasses .wellFormed
 
+/-- **For an entry without seeds, the test is the one on its goal** that the scope asked before it
+admitted seeds: its start is its goal, and it has no seed to be an atom.  So the scope admits every
+entry without seeds that it admitted then. -/
+theorem _root_.Tamalean.Core.Refutation.Checker.SourceEntry.inScopeB_of_seeds_nil
+    {e : SourceEntry Sig} (h : e.seeds = []) :
+    e.inScopeB = (e.goal.formulasAndSortsB && e.goal.constructorOnlyB &&
+      e.goal.guardedUniversalsB && e.plan.dataPasses .noDestructor && e.recordsGoalStepB &&
+      e.goal.unprimedNamesB && e.plan.dataPasses (.concrete GTerm.unprimed) &&
+      e.goal.wellFormedB && e.plan.dataPasses .wellFormed) := by
+  unfold SourceEntry.inScopeB SourceEntry.seedsNoAtomB SourceEntry.start
+  rw [h]
+  rfl
+
+/-- **The seeds of an entry hold on the valid traces `NR` keeps**, under every valuation: the last
+part of the entry's certificate (`SourceEntry.CheckedOn.seedsHold`), which `source_table` proves
+by the theorem of each seeded lemma (`ReusableLemma.seeded_holds`, `ReusableLemma.seeded_holdsOn`).
+An entry without seeds has it at once. -/
+@[expose] def _root_.Tamalean.Core.Refutation.Checker.SourceEntry.SeedsHoldOn
+    (registry : GRuleRegistry Sig) (NR : GDetailedTrace Sig → Prop) (e : SourceEntry Sig) : Prop :=
+  ∀ φ ∈ e.seeds, ∀ {dt : GDetailedTrace Sig}, registry.ValidTrace dt → NR dt →
+    ∀ (tv : Sig.TermValuation) (iv : TimeValuation), φ.evalT registry.theory dt tv iv
+
+/-- The seeds of a certified entry hold on the traces its certificate is over. -/
+theorem _root_.Tamalean.Core.Refutation.Checker.SourceEntry.CheckedOn.seedsHoldOn
+    {registry : GRuleRegistry Sig} [RegistryEvidence registry] {D : CriteriaData Sig}
+    {NR : GDetailedTrace Sig → Prop} {e : SourceEntry Sig} (h : e.CheckedOn registry D NR) :
+    e.SeedsHoldOn registry NR :=
+  h.seedsHold
+
+/-- **The seeds of every entry of a table hold on the valid traces `NR` keeps**
+(`SourceEntry.SeedsHoldOn`): what the statements ask of a table of the scope beside its plan
+checks, over the traces the criteria keep (`SourcesCertified.ofTable`).  The table's certificate
+gives it (`SeedsCertified.ofChecked`, from `source_table`'s `T.checked`), and a table without
+seeds has it at once (`SeedsCertified.unseeded`). -/
+def SeedsCertified (registry : GRuleRegistry Sig) (NR : GDetailedTrace Sig → Prop)
+    (table : List (SourceEntry Sig)) : Prop :=
+  ∀ e ∈ table, e.SeedsHoldOn registry NR
+
+/-- **The seeds of a table of certified entries hold** on the traces their certificates are
+over. -/
+theorem SeedsCertified.ofChecked {registry : GRuleRegistry Sig} [RegistryEvidence registry]
+    {D : CriteriaData Sig} {NR : GDetailedTrace Sig → Prop} {table : List (SourceEntry Sig)}
+    (h : ∀ e ∈ table, e.CheckedOn registry D NR) : SeedsCertified registry NR table :=
+  fun e he => (h e he).seedsHoldOn
+
+/-- **A table without seeds needs no proof of them**, over any traces. -/
+theorem SeedsCertified.unseeded {registry : GRuleRegistry Sig} {NR : GDetailedTrace Sig → Prop}
+    {table : List (SourceEntry Sig)} (h : table.all (·.seeds.isEmpty) = true) :
+    SeedsCertified registry NR table :=
+  fun e he φ hφ => by
+    rw [List.isEmpty_iff.mp (List.all_eq_true.mp h e he)] at hφ
+    nomatch hφ
+
+/-- **A case of an entry is one of the leaves the plan checker returns for it, without the
+seeds** (`SourceEntry.unseed`). -/
+theorem _root_.Tamalean.Core.Refutation.Checker.SourceEntry.exists_leafCtxs_of_mem_cases
+    {e : SourceEntry Sig} {leaf : Ctx Sig} (h : leaf ∈ e.cases) :
+    ∃ raw ∈ e.leafCtxs, leaf = e.unseed raw := by
+  obtain ⟨⟨l, b⟩, hl, hlb⟩ := List.mem_filterMap.mp h
+  cases b
+  · cases hlb
+    exact ⟨l, List.mem_map.mpr ⟨_, hl, rfl⟩, rfl⟩
+  · cases hlb
+
+/-- **The goal of an entry keeps every constraint of its start but the seeds**, which are formulas
+that are no atoms where no seed is one (`SourceEntry.seedsNoAtomB`). -/
+theorem _root_.Tamalean.Core.Refutation.Checker.SourceEntry.keepsButFormulas_start
+    {e : SourceEntry Sig} (h : e.seedsNoAtomB = true) : KeepsButFormulas e.start e.goal := by
+  intro d hd hcat
+  rcases List.mem_append.mp hd with hd | hd
+  · obtain ⟨φ, hφ, rfl⟩ := List.mem_map.mp hd
+    exact absurd (beq_iff_eq.mp (List.all_eq_true.mp h φ hφ)) hcat
+  · exact hd
+
+/-- **A leaf without the seeds keeps every constraint of the leaf but the seeds** (`SourceEntry.unseed`),
+which are formulas that are no atoms where no seed is one (`SourceEntry.seedsNoAtomB`). -/
+theorem _root_.Tamalean.Core.Refutation.Checker.SourceEntry.keepsButFormulas_unseed
+    {e : SourceEntry Sig} (h : e.seedsNoAtomB = true) (leaf : Ctx Sig) :
+    KeepsButFormulas leaf (e.unseed leaf) := by
+  intro d hd hcat
+  have hno : (e.seeds.map Constraint.formula).contains d = false := by
+    cases hc : (e.seeds.map Constraint.formula).contains d
+    · rfl
+    · exfalso
+      obtain ⟨φ, hφ, rfl⟩ := List.mem_map.mp (List.contains_iff_mem.mp hc)
+      exact hcat (beq_iff_eq.mp (List.all_eq_true.mp h φ hφ))
+  refine List.mem_filter.mpr ⟨hd, ?_⟩
+  show (!(e.seeds.map Constraint.formula).contains d) = true
+  rw [hno]
+  rfl
+
 /-- **The source table's part of the scope**, of a table computed with the criteria data `D`:
-each entry is a checked plan, the kernel's verdict on its plan from its goal (`checkLeafPlan`, the
-first part of the entry's certificate, `SourceEntry.CheckedOn.checks`, which `source_table`
-emits), with `D`, data without graph sources (as a table is computed: with its criteria's own
-data, `RedundancyCriteria.checkerData`), under the checks themselves as the
-registry's evidence (`RegistryEvidence.ofChecks`), where every rule concluding a `KU` logs it;
-no entry has a leaf closed in Lean's context (`SourceEntry.closed`), so that its certificate is
-its plan check (`TableScope.checkedOn`); each entry is in the scope (`SourceEntry.inScopeB`); and
-every binder of each entry's goal occurs in its body (`Ctx.bindersOccurB`).  So an entry's leaves
-are contexts the checker reaches from its goal (`TableScope.reached`), and the invariant holds
-there (`TableScope.invariant`), which a case renames into a using context.  Each case of an entry
-at an action goal adds a step at the slot of the goal (`TableScope.recordsGoalStepB`).  A case
-leaves out the goal's constraints, which the using context has: its formulas, and its sort
-conditions as they are (`Constraint.foundIn`), so a node's side condition that is the goal's stays
-recorded (`termCondition_mem_caseAt`); the goal of a fresh name's entry, `KU(?0)` with
-`isFresh ?0`, is in the scope.  The empty table is in it. -/
+each entry is a checked plan, the kernel's verdict on its plan from its start, its seeds in front
+of its goal (`checkLeafPlan`, the first part of the entry's certificate,
+`SourceEntry.CheckedOn.checks`, which `source_table` emits), with `D`, data without graph sources
+(as a table is computed: with its criteria's own data, `RedundancyCriteria.checkerData`), under
+the checks themselves as the registry's evidence (`RegistryEvidence.ofChecks`), where every rule
+concluding a `KU` logs it; no entry has a leaf closed in Lean's context (`SourceEntry.closed`), so
+that its certificate is its plan check and the proofs of its seeds (`TableScope.checkedOn`); each
+entry is in the scope (`SourceEntry.inScopeB`); and every binder of each entry's start occurs in
+its body (`Ctx.bindersOccurB`).  So an entry's leaves are contexts the checker reaches from its
+start (`TableScope.reached`), and the invariant holds there and at its cases, which leave the
+seeds out and are what a use renames into a using context (`TableScope.invariant`).  Each case
+of an entry at an action goal adds a step at the slot of the goal
+(`TableScope.recordsGoalStepB`).  A case leaves out the goal's constraints, which the using
+context has: its formulas, and its sort conditions as they are (`Constraint.foundIn`), so a node's
+side condition that is the goal's stays recorded (`termCondition_mem_caseAt`); the goal of a fresh
+name's entry, `KU(?0)` with `isFresh ?0`, is in the scope.  That the seeds hold is asked where the
+table's entries are certified, over the traces the criteria keep (`SourcesCertified`), which this
+part does not know.  The empty table is in it. -/
 structure TableScope (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
     (table : List (SourceEntry Sig)) : Prop where
-  /-- Each entry's leaves are the plan checker's on its plan from its goal, with the criteria data
+  /-- Each entry's leaves are the plan checker's on its plan from its start, with the criteria data
   `D`, without graph sources, and with the checks as the registry's evidence, where
   every rule concluding a `KU` logs it, as in the model (`ModelScope.kuLogged`), so that the
   checker logged the `KU` premises of the leaves' nodes (`Invariant.kuPremisesLogged`). -/
   checked : ∀ e ∈ table, registry.kuLoggedB = true ∧ D.graphSources = [] ∧
-    checkLeafPlan registry D e.goal e.plan = some e.leafCtxs
+    checkLeafPlan registry D e.start e.plan = some e.leafCtxs
   /-- No entry has a leaf closed in Lean's context (`SourceEntry.closed`), which only a test of a
   theory with a table of variants or a group gives (`source_table`). -/
   closed : ∀ e ∈ table, e.closed = []
   /-- Each entry is in the scope (`SourceEntry.inScopeB`). -/
   entries : ∀ e ∈ table, e.inScopeB = true
-  /-- Each entry's goal has the existentials and universals the witness evaluator decides, as
+  /-- Each entry's start has the existentials and universals the witness evaluator decides, as
   the scope asks of a seed (`Ctx.guardedExistentialsB`, `Ctx.decidedUniversalsB`). -/
-  decided : ∀ e ∈ table, e.goal.guardedExistentialsB registry.theory = true ∧
-    e.goal.decidedUniversalsB registry.theory = true
-  /-- Every binder of each entry's goal occurs in its body (`Ctx.bindersOccurB`), as a seed's
+  decided : ∀ e ∈ table, e.start.guardedExistentialsB registry.theory = true ∧
+    e.start.decidedUniversalsB registry.theory = true
+  /-- Every binder of each entry's start occurs in its body (`Ctx.bindersOccurB`), as a seed's
   does. -/
-  binders : ∀ e ∈ table, e.goal.bindersOccurB = true
-
-/-- An open leaf of an entry without seeds is one of the leaves the plan checker returns for
-it. -/
-theorem _root_.Tamalean.Core.Refutation.Checker.SourceEntry.mem_leafCtxs_of_mem_cases
-    {e : SourceEntry Sig} (h₀ : e.seeds = []) {leaf : Ctx Sig} (h : leaf ∈ e.cases) :
-    leaf ∈ e.leafCtxs := by
-  obtain ⟨⟨l, b⟩, hl, hlb⟩ := List.mem_filterMap.mp h
-  cases b
-  · cases hlb
-    simp only [SourceEntry.unseed, h₀, List.map_nil, List.contains_nil, Bool.not_false,
-      List.filter_true]
-    exact List.mem_map_of_mem hl
-  · cases hlb
+  binders : ∀ e ∈ table, e.start.bindersOccurB = true
 
 /-! ### What the statements take of the contexts the checker reaches
 
@@ -829,27 +926,27 @@ section TableScope
 
 variable {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {table : List (SourceEntry Sig)}
 
-/-- An entry of a table of the scope has no seeds. -/
-theorem TableScope.seeds_nil (ht : TableScope registry D table) {e : SourceEntry Sig}
-    (he : e ∈ table) : e.seeds = [] := by
+/-- No seed of an entry of a table of the scope is an atom. -/
+theorem TableScope.seedsNoAtomB (ht : TableScope registry D table) {e : SourceEntry Sig}
+    (he : e ∈ table) : e.seedsNoAtomB = true := by
   have := ht.entries e he
   simp only [SourceEntry.inScopeB, Bool.and_eq_true] at this
-  exact List.isEmpty_iff.mp this.1.1.1.1.1.1.1.1.1
+  exact this.1.1.1.1.1.1.1.1.1
 
-theorem TableScope.goal_formulasAndSortsB (ht : TableScope registry D table) {e : SourceEntry Sig}
-    (he : e ∈ table) : e.goal.formulasAndSortsB = true := by
+theorem TableScope.start_formulasAndSortsB (ht : TableScope registry D table)
+    {e : SourceEntry Sig} (he : e ∈ table) : e.start.formulasAndSortsB = true := by
   have := ht.entries e he
   simp only [SourceEntry.inScopeB, Bool.and_eq_true] at this
   exact this.1.1.1.1.1.1.1.1.2
 
-theorem TableScope.goal_constructorOnlyB (ht : TableScope registry D table) {e : SourceEntry Sig}
-    (he : e ∈ table) : e.goal.constructorOnlyB = true := by
+theorem TableScope.start_constructorOnlyB (ht : TableScope registry D table)
+    {e : SourceEntry Sig} (he : e ∈ table) : e.start.constructorOnlyB = true := by
   have := ht.entries e he
   simp only [SourceEntry.inScopeB, Bool.and_eq_true] at this
   exact this.1.1.1.1.1.1.1.2
 
-theorem TableScope.goal_guardedUniversalsB (ht : TableScope registry D table) {e : SourceEntry Sig}
-    (he : e ∈ table) : e.goal.guardedUniversalsB = true := by
+theorem TableScope.start_guardedUniversalsB (ht : TableScope registry D table)
+    {e : SourceEntry Sig} (he : e ∈ table) : e.start.guardedUniversalsB = true := by
   have := ht.entries e he
   simp only [SourceEntry.inScopeB, Bool.and_eq_true] at this
   exact this.1.1.1.1.1.1.2
@@ -861,61 +958,81 @@ theorem TableScope.recordsGoalStepB (ht : TableScope registry D table) {e : Sour
   simp only [SourceEntry.inScopeB, Bool.and_eq_true] at this
   exact this.1.1.1.1.2
 
-theorem TableScope.goal_unprimedNamesB (ht : TableScope registry D table) {e : SourceEntry Sig}
-    (he : e ∈ table) : e.goal.unprimedNamesB = true := by
+theorem TableScope.start_unprimedNamesB (ht : TableScope registry D table)
+    {e : SourceEntry Sig} (he : e ∈ table) : e.start.unprimedNamesB = true := by
   have := ht.entries e he
   simp only [SourceEntry.inScopeB, Bool.and_eq_true] at this
   exact this.1.1.1.2
 
-theorem TableScope.goal_wellFormedB (ht : TableScope registry D table) {e : SourceEntry Sig}
-    (he : e ∈ table) : e.goal.wellFormedB = true := by
+theorem TableScope.start_wellFormedB (ht : TableScope registry D table) {e : SourceEntry Sig}
+    (he : e ∈ table) : e.start.wellFormedB = true := by
   have := ht.entries e he
   simp only [SourceEntry.inScopeB, Bool.and_eq_true] at this
   exact this.1.2
 
+/-- The goal of an entry of a table of the scope has no constraint but formulas and sort
+conditions: it is a part of the entry's start. -/
+theorem TableScope.goal_formulasAndSortsB (ht : TableScope registry D table) {e : SourceEntry Sig}
+    (he : e ∈ table) : e.goal.formulasAndSortsB = true := by
+  have h := ht.start_formulasAndSortsB he
+  simp only [Ctx.formulasAndSortsB, SourceEntry.start, List.all_append, Bool.and_eq_true] at h
+  exact h.2
+
 /-- **The leaves of an entry of a table of the scope are contexts the checker reaches from the
-entry's goal**, with the table's criteria data, without graph sources, and the checks as the
+entry's start**, with the table's criteria data, without graph sources, and the checks as the
 registry's evidence: the plan checker returns them for the entry's plan (`TableScope.checked`),
 whose data pass the shape tests of the scope (`checkLeafPlan_reached`). -/
 theorem TableScope.reached (ht : TableScope registry D table)
-    {e : SourceEntry Sig} (he : e ∈ table) {leaf : Ctx Sig} (hl : leaf ∈ e.cases) :
+    {e : SourceEntry Sig} (he : e ∈ table) {leaf : Ctx Sig} (hl : leaf ∈ e.leafCtxs) :
     ∃ (E : RegistryEvidence registry) (D : CriteriaData Sig),
-      E.kuLogged = true ∧ D.graphSources = [] ∧ @Reached Sig registry E D e.goal leaf := by
+      E.kuLogged = true ∧ D.graphSources = [] ∧ @Reached Sig registry E D e.start leaf := by
   obtain ⟨hku, hS, hchk⟩ := ht.checked e he
   have hin := ht.entries e he
   simp only [SourceEntry.inScopeB, Bool.and_eq_true] at hin
   exact ⟨_, D, hku, hS, checkLeafPlan_reached
-    (LeafPlan.dataPasses_scope hin.1.1.1.1.1.2 hin.1.1.2 hin.2) hchk leaf
-    (SourceEntry.mem_leafCtxs_of_mem_cases (ht.seeds_nil he) hl)⟩
+    (LeafPlan.dataPasses_scope hin.1.1.1.1.1.2 hin.1.1.2 hin.2) hchk leaf hl⟩
 
-/-- **The goal of an entry of a table of the scope keeps the invariant**, by the scope's checks
+/-- **The start of an entry of a table of the scope keeps the invariant**, by the scope's checks
 (`Invariant.of_checks`). -/
-theorem TableScope.goalInvariant (ht : TableScope registry D table) {e : SourceEntry Sig}
-    (he : e ∈ table) : Invariant registry e.goal :=
-  Invariant.of_checks (formulasSortsAndLastB_of_formulasAndSortsB (ht.goal_formulasAndSortsB he))
-    (ht.goal_constructorOnlyB he)
-    (ht.goal_wellFormedB he) (ht.goal_unprimedNamesB he) (ht.goal_guardedUniversalsB he)
+theorem TableScope.startInvariant (ht : TableScope registry D table) {e : SourceEntry Sig}
+    (he : e ∈ table) : Invariant registry e.start :=
+  Invariant.of_checks (formulasSortsAndLastB_of_formulasAndSortsB (ht.start_formulasAndSortsB he))
+    (ht.start_constructorOnlyB he)
+    (ht.start_wellFormedB he) (ht.start_unprimedNamesB he) (ht.start_guardedUniversalsB he)
     (ht.decided e he).1 (ht.decided e he).2 (ht.binders e he)
 
-/-- **Every leaf of a table of the scope keeps the invariant**: a leaf is a context the checker
-reaches from its entry's goal, without graph sources (`TableScope.reached`), and the goal keeps the
-invariant by the scope's checks (`TableScope.goalInvariant`), so the certificate's conclusion
-on reached contexts gives it (`InvariantOnReached`, `TableLaws.invariantOnReached`). -/
+/-- **The goal of an entry of a table of the scope keeps the invariant**: its start does, and the
+goal is the start without the seeds, which are formulas that are no atoms
+(`Invariant.of_keepsButFormulas`). -/
+theorem TableScope.goalInvariant (ht : TableScope registry D table) {e : SourceEntry Sig}
+    (he : e ∈ table) : Invariant registry e.goal :=
+  (ht.startInvariant he).of_keepsButFormulas (fun _ hc => List.mem_append_right _ hc)
+    (SourceEntry.keepsButFormulas_start (ht.seedsNoAtomB he))
+
+/-- **Every case of a table of the scope keeps the invariant**: a case is a leaf without the
+seeds (`SourceEntry.unseed`); the leaf is a context the checker reaches from its entry's start,
+without graph sources (`TableScope.reached`), and the start keeps the invariant by the scope's
+checks (`TableScope.startInvariant`), so the certificate's conclusion on reached contexts gives it
+at the leaf (`InvariantOnReached`, `TableLaws.invariantOnReached`); and the
+seeds the case leaves out are formulas that are no atoms, which no field of the invariant reads
+(`Invariant.of_keepsButFormulas`). -/
 theorem TableScope.invariant (ht : TableScope registry D table)
     (hinv : InvariantOnReached registry)
     (hrules : RulesPass ShapeTest.scope registry)
     (ha : registry.attackerRulesB = true)
     (hsv : registry.sidesOnVariablesB = true) :
     ∀ e ∈ table, ∀ leaf ∈ e.cases, Invariant registry leaf := fun e he leaf hl => by
-  obtain ⟨E, D, hku, hS, hr⟩ := ht.reached he hl
-  exact hinv E hrules ha hsv hku (fun g hg => by rw [hS] at hg; nomatch hg)
-    (ht.goalInvariant he) hr
+  obtain ⟨raw, hraw, rfl⟩ := SourceEntry.exists_leafCtxs_of_mem_cases hl
+  obtain ⟨E, D, hku, hS, hr⟩ := ht.reached he hraw
+  exact (hinv E hrules ha hsv hku (fun g hg => by rw [hS] at hg; nomatch hg)
+    (ht.startInvariant he) hr).of_keepsButFormulas (fun _ hc => SourceEntry.mem_of_mem_unseed hc)
+    (SourceEntry.keepsButFormulas_unseed (ht.seedsNoAtomB he) raw)
 
 /-- **The cases of an entry of a table of the scope keep the invariant**, as a graph source
 (`GraphSource.KeepsInvariant`): its goal has no constraint but formulas and sort conditions, each
-case has a node at the goal's slot (`SourceEntry.recordsGoalStep`), and each case is a leaf that
-keeps the invariant (`TableScope.invariant`), and so does with the goal behind it, which keeps it
-too (`TableScope.goalInvariant`). -/
+case has a node at the goal's slot (`SourceEntry.recordsGoalStep`), and each case keeps the
+invariant (`TableScope.invariant`), and so does with the goal behind it, which keeps it too
+(`TableScope.goalInvariant`). -/
 theorem TableScope.keepsInvariant (ht : TableScope registry D table)
     (hinv : InvariantOnReached registry)
     (hrules : RulesPass ShapeTest.scope registry)
@@ -937,22 +1054,21 @@ theorem TableScope.nil : TableScope registry D [] :=
     fun _ h => (nomatch h), fun _ h => (nomatch h)⟩
 
 /-- **An entry is in the scope, as one test** over the carrier `T`: `SourceEntry.inScopeB`, the
-goal's existentials and universals decided as the witness evaluator reads them, and every binder
-of the goal occurring in its body.  What `source_table` asks the kernel of every entry before it
+start's existentials and universals decided as the witness evaluator reads them, and every binder
+of the start occurring in its body.  What `source_table` asks the kernel of every entry before it
 emits the entry in a table (decision A): an entry that fails is left out, and the search solves
 its goal by the rules. -/
 @[expose] def _root_.Tamalean.Core.Refutation.Checker.SourceEntry.scopeB (T : GTheory Sig)
     (e : SourceEntry Sig) : Bool :=
-  e.inScopeB && e.goal.guardedExistentialsB T && e.goal.decidedUniversalsB T &&
-    e.goal.bindersOccurB
+  e.inScopeB && e.start.guardedExistentialsB T && e.start.decidedUniversalsB T &&
+    e.start.bindersOccurB
 
 /-- **A table of checked entries that pass the test is in the scope** (`SourceEntry.scopeB`):
 each entry's leaves are the plan checker's from its start (`SourceEntry.start`, the first part of
 its certificate, `SourceEntry.CheckedOn.checks`) with data `D` without graph sources, as
 `source_table` computes and certifies them with the model's criteria and evidence, where the
 model's evidence is the checks' own record (`RegistryEvidence.eq_ofChecks`) and every rule
-concluding a `KU` logs it; and no entry has a leaf closed in Lean's context.  An entry that passes
-the test has no seeds, so its start is its goal. -/
+concluding a `KU` logs it; and no entry has a leaf closed in Lean's context. -/
 theorem TableScope.of_scopeB {E : RegistryEvidence registry}
     (hE : E = RegistryEvidence.ofChecks registry) (hS : D.graphSources = [])
     (hc : ∀ e ∈ table, @checkLeafPlan Sig registry E D e.start e.plan = some e.leafCtxs)
@@ -961,12 +1077,7 @@ theorem TableScope.of_scopeB {E : RegistryEvidence registry}
     TableScope registry D table where
   checked e he := by
     subst hE
-    have := List.all_eq_true.mp hs e he
-    simp only [SourceEntry.scopeB, SourceEntry.inScopeB, Bool.and_eq_true] at this
-    have h₀ : e.seeds = [] := List.isEmpty_iff.mp this.1.1.1.1.1.1.1.1.1.1.1.1
-    have hc := hc e he
-    rw [SourceEntry.start, h₀, List.map_nil, List.nil_append] at hc
-    exact ⟨hku, hS, hc⟩
+    exact ⟨hku, hS, hc e he⟩
   closed e he := List.isEmpty_iff.mp (List.all_eq_true.mp hcl e he)
   entries e he := by
     have := List.all_eq_true.mp hs e he
@@ -982,19 +1093,17 @@ theorem TableScope.of_scopeB {E : RegistryEvidence registry}
     exact this.2
 
 /-- **An entry of a table of the scope is certified** (`SourceEntry.CheckedOn`), with the data the
-table is checked with, over any traces: its plan check is the scope's (its start is its goal, as
-it has no seeds), it has no leaf closed in Lean's context, and no seed. -/
+table is checked with, over the traces `NR` keeps where its seeds hold on them
+(`SourceEntry.SeedsHoldOn`): its plan check is the scope's, from its start, and it has no leaf
+closed in Lean's context.  An entry without seeds is so over any traces. -/
 theorem TableScope.checkedOn (ht : TableScope registry D table) (NR : GDetailedTrace Sig → Prop)
-    {e : SourceEntry Sig} (he : e ∈ table) : e.CheckedOn registry D NR where
-  checks := by
-    rw [SourceEntry.start, ht.seeds_nil he, List.map_nil, List.nil_append]
-    exact (ht.checked e he).2.2
+    {e : SourceEntry Sig} (he : e ∈ table) (hs : e.SeedsHoldOn registry NR) :
+    e.CheckedOn registry D NR where
+  checks := (ht.checked e he).2.2
   closed l hl := by
     rw [ht.closed e he] at hl
     nomatch hl
-  seedsHold φ hφ := by
-    rw [ht.seeds_nil he] at hφ
-    nomatch hφ
+  seedsHold := hs
 
 end TableScope
 
@@ -1023,24 +1132,31 @@ theorem GraphScope.ofTable {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
     exact .inl ⟨e, he, rfl⟩
 
 /-- **The graph sources are certified over the traces `NR` keeps, beside a source table**: every
-graph source of `D` is an entry of the table, whose plan check certifies it where the table is of
-the scope (`TableScope.checkedOn`), or is certified over those traces itself
+graph source of `D` is an entry of the table whose seeds hold on those traces
+(`SourceEntry.SeedsHoldOn`), which with its plan check certifies it where the table is of the
+scope (`TableScope.checkedOn`), or is certified over those traces itself
 (`GraphSource.ExtendsOn`), as `certify` reads a model's sources for its criteria
-(`CertifiedGraphSourcesOn`).  Data whose graph sources are the table's entries are so
-(`SourcesCertified.ofTable`). -/
+(`CertifiedGraphSourcesOn`).  Data whose graph sources are the table's entries are so, with the
+proofs of the entries' seeds (`SourcesCertified.ofTable`, `SeedsCertified`): the table's
+certificate has them (`source_table`'s `T.checked`, `SeedsCertified.ofChecked`), and a table
+without seeds needs none (`SeedsCertified.unseeded`). -/
 structure SourcesCertified (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
     (table : List (SourceEntry Sig)) (NR : GDetailedTrace Sig → Prop) : Prop where
-  /-- Every graph source is an entry of the table, or certified over the traces `NR` keeps. -/
-  sources : ∀ g ∈ D.graphSources, (∃ e ∈ table, g = e.toGraphSource) ∨ g.ExtendsOn registry NR
+  /-- Every graph source is an entry of the table whose seeds hold on the traces `NR` keeps, or
+  certified over those traces itself. -/
+  sources : ∀ g ∈ D.graphSources,
+    (∃ e ∈ table, g = e.toGraphSource ∧ e.SeedsHoldOn registry NR) ∨ g.ExtendsOn registry NR
 
-/-- **Data whose graph sources are a table's entries are certified beside the table.** -/
+/-- **Data whose graph sources are a table's entries are certified beside the table**, where the
+entries' seeds hold on the traces `NR` keeps. -/
 theorem SourcesCertified.ofTable {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
     {table : List (SourceEntry Sig)} {NR : GDetailedTrace Sig → Prop}
-    (h : D.graphSources = SourceEntry.graphSources table) : SourcesCertified registry D table NR where
+    (h : D.graphSources = SourceEntry.graphSources table)
+    (hs : SeedsCertified registry NR table) : SourcesCertified registry D table NR where
   sources g hg := by
     rw [h] at hg
     obtain ⟨e, he, rfl⟩ := List.mem_map.mp hg
-    exact .inl ⟨e, he, rfl⟩
+    exact .inl ⟨e, he, rfl, hs e he⟩
 
 /-- **The model's part of the scope**: the registry `registry`, with the data `D` its search runs
 with, whatever criteria they are the data of (those are `CriteriaScope`,
@@ -6311,14 +6427,16 @@ structure LemmaScope (registry : GRuleRegistry Sig)
   guarded : φ.guardedB = true
   /-- **The graph sources are certified over the traces the criteria keep**, beside a source
   table of the scope (`SourcesCertified`, over the built-in criteria's non-redundant traces):
-  the table's entries are certified by their plan checks (`TableScope.checkedOn`), and every other
+  the table's entries are certified by their plan checks and, where they have seeds, by the proofs
+  that their seeds hold on those traces (`TableScope.checkedOn`, `SeedsCertified`), and every other
   graph source carries its own certificate, as `certify` reads a model's sources for its criteria
   (`CertifiedGraphSourcesOn`).  It is asked here, and not of the model (`GraphScope`), because the
   certificate is over the criteria's traces, which the model's part does not know.  The field
   names its own table: the model's is chosen inside an existential (`ModelScope.graphSources`),
   so a field that exempted the entries of the model's table could be met only with certificates
   for them.  Where the graph sources are a table's entries, the model's table and its proof meet
-  it (`SourcesCertified.ofTable`).  Only the statement about a `.spthy` lemma reads it
+  it (`SourcesCertified.ofTable`), with the table's certificate for a refined table's seeds
+  (`SeedsCertified.ofChecked`).  Only the statement about a `.spthy` lemma reads it
   (`certify_proves_lemma`). -/
   sourcesCertified : ∃ table, TableScope registry (D.withGraphSources []) table ∧
     SourcesCertified registry D table
@@ -6515,8 +6633,8 @@ search from the seed of `φ` answers `certify` is
 * or a failure, and then only where the search ran out of fuel at every leaf it failed with.
 
 The plan checker's soundness premises are the scope's (`certify_proves`): each graph source is
-an entry of a table of the scope, certified by its plan check with the criteria's own data
-(`TableScope.checkedOn`, `SourceEntry.graphExtendsOn`), or a source that the scope asks to be
+an entry of a table of the scope, certified by its plan check with the criteria's own data and
+the proofs of its seeds (`TableScope.checkedOn`, `SourceEntry.graphExtendsOn`), or a source that the scope asks to be
 certified over the traces the built-in criteria keep (`LemmaScope.sourcesCertified`).  The built-in criteria's
 evidence is sound by the model's facts about its rules
 (`Builtin.evidence_sound`: `MergeFacts`).  The lemma's formula over the
@@ -6568,7 +6686,7 @@ theorem certify_proves_lemma {registry : GRuleRegistry Sig} [ModuloTheory regist
       SourceEntry.graphSourcesWithPremises premiseTable,
       g.ExtendsOn registry (Builtin.criteria registry heads R F).NonRedundant :=
     fun g hg => match hG.sources g hg with
-      | .inl ⟨_, he, h⟩ => h ▸ SourceEntry.graphExtendsOn registry _ (hT.checkedOn _ he)
+      | .inl ⟨_, he, h, hs⟩ => h ▸ SourceEntry.graphExtendsOn registry _ (hT.checkedOn _ he hs)
       | .inr h => h
   -- the scope with the heuristic: the data with their own (no) induction hypotheses
   have S' := S.withSearch (h := heuristic)

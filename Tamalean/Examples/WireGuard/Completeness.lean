@@ -22,9 +22,10 @@ the kernel or one of the model's declarations.
 
 **The data.**  The statements are about the search with the built-in criteria and the entries of
 the model's raw source table that are in the scope (`scopeTable`: 12 of its 14 entries;
-`ModelScope.graphSources`).  `certify` runs the proofs of `Lemmas.lean` with the table refined by
-`sources` and the table of premise goals, which the scope does not admit yet (a seeded entry and a
-premise source).
+`ModelScope.graphSources`), and, for the lemmas `certify` proves after `sources`, the entries of the
+table refined by `sources` that are in the scope (`refinedScopeTable`: 12 of 14, each seeded with
+`sources`).  `certify` runs the proofs of `Lemmas.lean` with the whole refined table and the table
+of premise goals, whose entries are premise sources, which the scope does not admit yet.
 
 **`sources`.**  Its step cases negate `Ex #k. KU(x) @ #k & #k < #i`, a universal guarded by `KU`,
 which the seed's part of the scope admits (`SeedScope.guarded`); the kernel decides each of their
@@ -218,7 +219,8 @@ theorem firstMessageExecScope (gaps : CarrierGaps registry) :
   seed := by decide +kernel
   negationDecided := by decide +kernel
   guarded := by decide +kernel
-  sourcesCertified := ⟨scopeTable, tableScope, .ofTable (List.append_nil _)⟩
+  sourcesCertified :=
+    ⟨scopeTable, tableScope, .ofTable (List.append_nil _) (.unseeded (by decide +kernel))⟩
 
 /-- **`certify`, ranked by WireGuard's oracle, proves the negation of `first_message_exec` against
 the full attacker, reports a trace that violates it, or runs out of fuel**, whatever the fuel,
@@ -317,7 +319,8 @@ example (gaps : CarrierGaps registry) (H : Ctx protocolSig → List (NNFFormula 
     (fuel : Nat) :=
   certify_proves_lemma_cases registry_mergeFacts
     (casesScope gaps loopRespFormula (by decide +kernel) (by decide +kernel) (by decide +kernel))
-    ⟨scopeTable, tableScope, .ofTable (List.append_nil _)⟩ (by decide +kernel) (by simp)
+    ⟨scopeTable, tableScope, .ofTable (List.append_nil _) (.unseeded (by decide +kernel))⟩
+    (by decide +kernel) (by simp)
     (heuristic := oracle) (hypotheses := H) fuel "" true "attack" []
 
 /-- **The same for `loop_induction_init`.** -/
@@ -325,7 +328,8 @@ example (gaps : CarrierGaps registry) (H : Ctx protocolSig → List (NNFFormula 
     (fuel : Nat) :=
   certify_proves_lemma_cases registry_mergeFacts
     (casesScope gaps loopInitFormula (by decide +kernel) (by decide +kernel) (by decide +kernel))
-    ⟨scopeTable, tableScope, .ofTable (List.append_nil _)⟩ (by decide +kernel) (by simp)
+    ⟨scopeTable, tableScope, .ofTable (List.append_nil _) (.unseeded (by decide +kernel))⟩
+    (by decide +kernel) (by simp)
     (heuristic := oracle) (hypotheses := H) fuel "" true "attack" []
 
 /-- **`sources` is not stated against the full attacker**: it has `KU` actions, so it is not
@@ -337,5 +341,132 @@ example : (sourcesFormula.restricted []).bridgeableB = false ∧
     (sourcesFormula.restricted []).constructorOnly = true ∧
     (sourcesFormula.restricted []).quantifiesPub = false := by
   decide +kernel
+
+/-! ## After `sources`: the table refined by it
+
+`certify` proves `loop_induction_resp`, `loop_induction_init` and `first_message_exec` after the
+line `source_table with [sources]` (`Sources.lean`), with the table refined by `sources` as its
+graph sources.  Twelve of its fourteen entries are in the scope (`SourceEntry.scopeB`), each
+seeded with `sources`, which holds on the traces the criteria keep by the table's certificate
+(`SeedsCertified.ofChecked`).  The statements below are about the data with those entries. -/
+
+/-- **The entries of the refined table that are in the scope** (`SourceEntry.scopeB`): every one
+but those of `exp` and `verify`, whose goals have a normal-form condition. -/
+abbrev refinedScopeTable : List (SourceEntry protocolSig) :=
+  registry_refinedTable.filter (·.scopeB registry.theory)
+
+/-- The data `certify` runs with after `sources`, with the entries of the refined table in the
+scope as graph sources and no table of premise goals (`builtinData`). -/
+abbrev Dr := builtinData registry [registryPairingHead] registry_mergeFacts registryDeductionOrder
+  registryDeductionFresh refinedScopeTable []
+
+/-- Each entry of the refined table in the scope is one of the refined table's, which
+`source_table with [sources]` certified, citing `sources`. -/
+theorem refinedScopeTable_checked :
+    ∀ e ∈ refinedScopeTable, e.CheckedOn registry
+      (HasRedundancyCriteria.criteria (registry := registry)).checkerData
+      (HasRedundancyCriteria.criteria (registry := registry)).NonRedundant :=
+  fun e he => registry_refinedTable.checked e (List.mem_filter.mp he).1
+
+/-- **The entries of the refined table in the scope are a table of the scope**
+(`TableScope.of_scopeB`): each entry's plan check from its start, `sources` in front of its goal,
+is the certificate's first part. -/
+theorem refinedTableScope : TableScope registry (Dr.withGraphSources []) refinedScopeTable :=
+  TableScope.of_scopeB evidence_eq rfl (fun e he => (refinedScopeTable_checked e he).checks)
+    (by decide +kernel) (List.all_eq_true.mpr fun _ he => (List.mem_filter.mp he).2)
+    (List.all_eq_true.mpr fun e he => List.all_eq_true.mp
+      (show registry_refinedTable.all (·.closed.isEmpty) = true by decide +kernel) e
+      (List.mem_filter.mp he).1)
+
+/-- **WireGuard's model, with the entries of its refined table in the scope as its graph sources,
+is in the model's part of the scope**, which the kernel decides. -/
+theorem refinedModelScope : ModelScope registry Dr where
+  rules := by decide +kernel
+  sides := by decide +kernel
+  attacker := by decide +kernel
+  inFromSend := by decide +kernel
+  frFromFresh := by decide +kernel
+  nameRules := by decide +kernel
+  kuLogged := by decide +kernel
+  kuConcluded := by decide +kernel
+  frOnlyFromFr := by decide +kernel
+  graphSources := ⟨refinedScopeTable, refinedTableScope, .ofTable (List.append_nil _)⟩
+  tables := ⟨fun s => by cases s <;> decide +kernel, fun a => by cases a <;> decide +kernel⟩
+  names := by decide +kernel
+  actionsAlone := by decide +kernel
+
+/-- WireGuard's criteria, with the refined table, are in the scope. -/
+theorem refinedCriteriaScope :
+    CriteriaScope registry Dr [registryPairingHead] registryDeductionOrder registryDeductionFresh :=
+  (CriteriaScope.of_builtin registry_mergeFacts _ _ (by simp)).withSources _
+
+/-- The entries of the refined table in the scope, with their seeds, are certified over the
+traces the criteria keep: by their plan checks, and `sources` by the table's certificate. -/
+theorem refinedSourcesCertified :
+    ∃ T, TableScope registry (Dr.withGraphSources []) T ∧
+      SourcesCertified registry Dr T (Builtin.criteria registry [registryPairingHead]
+        registryDeductionOrder registryDeductionFresh).NonRedundant :=
+  ⟨refinedScopeTable, refinedTableScope,
+    .ofTable (List.append_nil _) (.ofChecked refinedScopeTable_checked)⟩
+
+/-- **The negation of `first_message_exec` is a lemma of the scope with the refined table**
+(`LemmaScope`), modulo the carrier's gaps. -/
+theorem firstMessageExecRefinedScope (gaps : CarrierGaps registry) :
+    LemmaScope registry Dr firstMessageExecFormula.neg [] [registryPairingHead]
+      registryDeductionOrder registryDeductionFresh where
+  model := refinedModelScope
+  carrier := carrierCertificate gaps
+  criteria := refinedCriteriaScope
+  closed := by decide +kernel
+  seed := by decide +kernel
+  negationDecided := by decide +kernel
+  guarded := by decide +kernel
+  sourcesCertified := refinedSourcesCertified
+
+/-- **`certify`, ranked by WireGuard's oracle, with the entries of the refined table in the scope,
+proves the negation of `first_message_exec` against the full attacker, reports a trace that
+violates it, or runs out of fuel**, whatever the fuel, modulo the carrier's gaps
+(`certify_proves_lemma`). -/
+example (gaps : CarrierGaps registry) (fuel : Nat) :=
+  certify_proves_lemma registry_mergeFacts (firstMessageExecRefinedScope gaps) (by decide +kernel)
+    (by simp) (heuristic := oracle) fuel "" true "attack" []
+
+/-- **The step cases of a loop lemma are in the scope with the refined table** (`CasesScope`),
+modulo the carrier's gaps. -/
+theorem refinedCasesScope (gaps : CarrierGaps registry) (φ : TraceFormula protocolSig)
+    (hready : Induction.casesReady [] φ = true)
+    (hcases : (Induction.stepCases [] φ).all (fun ctx =>
+      (Induction.certifyCase ctx ([] : List (ReusableLemma registry))).seedScopeB
+        registry.theory) = true)
+    (hneg : TraceEval.decidesB registry.theory ((φ.restricted []).toNNF false) = true) :
+    CasesScope registry Dr [] φ [] [registryPairingHead] registryDeductionOrder
+      registryDeductionFresh where
+  model := refinedModelScope
+  carrier := carrierCertificate gaps
+  criteria := refinedCriteriaScope
+  ready := hready
+  cases := List.all_eq_true.mp hcases
+  negationDecided := hneg
+
+/-- **Plans for every step case of `loop_induction_resp`, ranked by WireGuard's oracle, with the
+entries of the refined table in the scope, prove the lemma as the `.spthy` file states it, against
+the full attacker over every trace; and each step case has such a plan, a trace that violates it,
+or runs out of fuel**, modulo the carrier's gaps (`certify_proves_lemma_cases`). -/
+example (gaps : CarrierGaps registry) (H : Ctx protocolSig → List (NNFFormula protocolSig))
+    (fuel : Nat) :=
+  certify_proves_lemma_cases registry_mergeFacts
+    (refinedCasesScope gaps loopRespFormula (by decide +kernel) (by decide +kernel)
+      (by decide +kernel))
+    refinedSourcesCertified (by decide +kernel) (by simp)
+    (heuristic := oracle) (hypotheses := H) fuel "" true "attack" []
+
+/-- **The same for `loop_induction_init`.** -/
+example (gaps : CarrierGaps registry) (H : Ctx protocolSig → List (NNFFormula protocolSig))
+    (fuel : Nat) :=
+  certify_proves_lemma_cases registry_mergeFacts
+    (refinedCasesScope gaps loopInitFormula (by decide +kernel) (by decide +kernel)
+      (by decide +kernel))
+    refinedSourcesCertified (by decide +kernel) (by simp)
+    (heuristic := oracle) (hypotheses := H) fuel "" true "attack" []
 
 end Tamalean.Examples.WireGuard.Completeness
