@@ -74,7 +74,9 @@ comes after every open one.  Under this ranking `dh.spthy`'s `exec` needs it (en
 **An equation Tamarin unifies as it inserts it** (the last section): the identification of the
 nonces of an equation, and the other steps of its unification, come before every goal, as
 Tamarin unifies an equation inside the step that inserts it.  None of the eight plans above has
-such a step.
+such a step.  So do all the moves of the unification of a source case with its use, a split on
+the variants of a side of the case's equation included, as Tamarin unifies a source case's
+substitution as it applies the source; none of the eight plans changes.
 -/
 
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
@@ -560,6 +562,90 @@ private def orderedBy (o : TamarinRanking.GoalOracle S) : List String :=
 #guard orderedBy (fun _ _ => none) == ordered
 -- the oracle never puts a goal before a move that is no goal in Tamarin
 #guard orderedBy (fun _ _ => some 7) == ordered
+
+/-! A source case's equations, all the moves of their unification.  A graph source of
+`KU(exp(?0, ?1))` whose one case is `exp('g', ?2) = exp(?0, ?1)`, the shape of a table entry's
+case (the term of a step of the case equated with the goal's), used where the attacker knows
+`'g'^?0`: the case adds `exp('g', ?1) = exp('g', ?0)`.  Tamarin unifies a source case with its
+use as it applies the source (`solveSubstEqs SplitNow`), and its terms are normal forms, so the
+split on the variants of either side, which says that the side is a normal form, belongs to that
+unification: class `0`.  The same split on the `KU`'s own term keeps the class of a small split,
+and so does a split on the case's equation where the path has no record of the case. -/
+
+/-- A graph source of `KU(exp(?0, ?1))` whose one case is `exp('g', ?2) = exp(?0, ?1)`. -/
+private def expSource : GraphSource S where
+  goal := [.observed (.KU (.func .exp [mv 0, mv 1])) ⟨0⟩]
+  cases := fun _ _ => some [[Constraint.eqTerm (gExp (mv 2)) (.func .exp [mv 0, mv 1])]]
+
+/-- The attacker's knowledge of `'g'^?0` at `#0`. -/
+private def knows : Ctx S := [.observed (.KU (gExp (mv 0))) ⟨0⟩]
+
+/-- The criteria's data with the source and the heuristic `h`. -/
+private def sourced (h : Heuristic S) : CriteriaData S :=
+  { heuristic := h, graphSources := [expSource] }
+
+/-- The origin of `KU('g'^?0)` at `#0`, which the source solves. -/
+private def origin : Reduction S := .solveAction ⟨0⟩ (.KU (gExp (mv 0)))
+
+/-- The source's one case at `knows`. -/
+private def caseCtx : Ctx S :=
+  match Search.sourceCases? registry (sourced (.tamarinSmart registry)) (Supply.ofCtx knows) knows
+      origin with
+  | some [(_, c)] => c
+  | _ => []
+
+/-- The path's bookkeeping after the origin, under Tamarin's ranking. -/
+private def caseMemo : Search.Memo S :=
+  Search.Memo.update registry (sourced (.tamarinSmart registry)) knows {} origin
+
+/-- Tamarin's ranking's key of the move `r` at `caseCtx`, on the path whose bookkeeping is
+`memo`. -/
+private def caseKey (memo : Search.Memo S) (r : Reduction S) : List Int :=
+  let D := sourced (.tamarinSmart registry)
+  let c := Search.candidateOf registry D memo caseCtx (Supply.ofCtx caseCtx) r 1 0
+  match D.heuristic.keys with
+  | some keys' => (keys' { «lemma» := "", depth := 0, ctx := caseCtx } [c]).headD []
+  | none => []
+
+-- the case adds `exp('g', ?1) = exp('g', ?0)`, its local `?2` renamed above the context's names;
+-- the path records it under Tamarin's ranking, and not under the search's own order
+#guard caseCtx == Constraint.eqTerm (gExp (mv 1)) (gExp (mv 0)) :: knows
+#guard caseMemo.caseEqs == [Constraint.eqTerm (gExp (mv 1)) (gExp (mv 0))]
+#guard (Search.Memo.update registry (sourced .searchOrder) knows {} origin).caseEqs == []
+-- the splits on the variants of either side of the case's equation have class `0`; that on the
+-- `KU`'s own term, where it stands, keeps the class of a small split (`9`), as they would with no
+-- record of the case
+#guard caseKey caseMemo (.variants (gExp (mv 1)) (gExp (mv 0))) == [0, 0, 0, 0, -1, 0]
+#guard caseKey caseMemo (.variants (gExp (mv 0)) (gExp (mv 1))) == [0, 0, 0, 0, -1, 0]
+#guard caseKey caseMemo (.variants (gExp (mv 0)) (gExp (mv 0))) == [0, 0, 0, -9, -2, 0]
+#guard caseKey {} (.variants (gExp (mv 1)) (gExp (mv 0))) == [0, 0, 0, -9, -1, 0]
+-- the equations a move on the case's equation adds are the case's too: the split on the variants
+-- of `'g'^?1` adds `?1 = 1` and `'g' = 'g'^?0` in its case for the neutral exponent
+#guard
+  let memo := Search.Memo.update registry (sourced (.tamarinSmart registry)) caseCtx caseMemo
+    (.variants (gExp (mv 1)) (gExp (mv 0)))
+  memo.caseEqs.length == 3 && memo.caseEqs.contains (Constraint.eqTerm (.const "g") (gExp (mv 0)))
+
+/-- The moves at `caseCtx`, on the path whose bookkeeping is `memo`, in the order of Tamarin's
+ranking with an oracle that ranks the attacker's knowledge and nothing else: each move's tag,
+and, for a split on variants, whether it splits a term where it stands. -/
+private def oracleOrder (memo : Search.Memo S) : List (String × Bool) :=
+  let o : TamarinRanking.GoalOracle S := fun _ g => match g.candidate.move with
+    | .solveAction .. => some 5
+    | _ => none
+  let D : CriteriaData S :=
+    { heuristic := Heuristic.tamarinSmart registry (oracle := some o), graphSources := [expSource] }
+  (Search.pickedMoves registry D caseCtx memo).map fun m => (Search.reductionTag m.1, match m.1 with
+    | .variants l r => l == r
+    | _ => false)
+
+-- with a model's oracle, the moves of the case's unification are no goal in Tamarin, and stay
+-- before the goal the oracle ranks; with no record of the case they are splits, which come after
+-- it
+#guard oracleOrder caseMemo ==
+  [("variants", false), ("variants", false), ("solveAction", false), ("variants", true)]
+#guard oracleOrder {} ==
+  [("solveAction", false), ("variants", false), ("variants", false), ("variants", true)]
 
 end Unify
 

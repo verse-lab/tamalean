@@ -702,14 +702,17 @@ def goalAge (ctx : Ctx Sig) (r : Reduction Sig) : Nat :=
 
 /-- The move `r`, the `i`-th of the search's order, with `n` cases, at `ctx`, whose supply is
 `next`, on the path whose bookkeeping is `memo`, as a heuristic sees it, with the criteria's data
-`D`, with which the checker computes its cases before it prunes them (`Candidate.rawCases`). -/
+`D`, with which the checker computes its cases before it prunes them (`Candidate.rawCases`), and
+whose heuristic may ask whether the move unifies a source case with its use
+(`Candidate.sourceCase`). -/
 def candidateOf (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (memo : Memo Sig)
     (ctx : Ctx Sig) (next : Supply) (r : Reduction Sig) (n i : Nat) : Candidate Sig :=
   let view := moveGoalView ctx r
   { move := r, view, text := Thunk.mk fun _ => tamarinGoalText view (goalSlot r), cases := n,
     rawCases := Thunk.mk fun _ =>
       ((checkReductionFromG registry D next ctx r).map (·.length)).getD n,
-    age := goalAge ctx r, order := i, hypothesis := memo.hypothesisTarget ctx r }
+    age := goalAge ctx r, order := i, hypothesis := memo.hypothesisTarget ctx r,
+    sourceCase := D.heuristic.readsSourceCases && memo.caseTarget registry.theory r }
 
 /-- **The moves `ms` at the leaf `ctx`, in the heuristic's order**: those that close the leaf at
 once first, as they come, then the others sorted stably by the heuristic's keys.  The search's
