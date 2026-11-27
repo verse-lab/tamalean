@@ -3259,7 +3259,20 @@ and a variant's case where the table says what the application is
 one conjunction, in one run of the generic theorem (`Reached.invariantOn`): the
 shape tests first, since the rewrite obligation of a conjunct may read them
 (`LocalInv.RewritesWhere`). The substitution and the replacements keep every
-invariant for every carrier (`Invariant.rewrites`, `Invariant.replaces`). That
+invariant for every carrier (`Invariant.rewrites`, `Invariant.replaces`). The
+checker writes what a case adds, and what a substitution changes, in normal form
+(`Supply.case`, `Constraint.substituteNormal`), as Tamarin keeps the terms of its
+constraint systems normal (`substSystem`,
+`Theory/Constraint/Solver/Reduction.hs`): so a case is the case of its pieces or
+of the substitution with each constraint as it is or in normal form
+(`Respelled`), and every invariant is kept so, for every carrier
+(`Invariant.respells`, `Core/Search/Invariant/Respelled.lean`). The normal form
+keeps a constraint's kind and the graph, the value of every term modulo the
+theory, which the side conditions, actions, edges and logged `KU` premises are
+stated over, the shape tests, and, of a formula, its skeleton and where its atoms
+mention the bound variables, which is all the check and the witness evaluator
+read of a quantifier (`sim_toNormal`, `esim_toNormal`). No context need be in
+normal form. That
 no formula says that no step lies between two slots (`noAdjacency`) has no
 obligations of its own:
 the run proves the formulas decided without such statements (the witness
@@ -3367,13 +3380,13 @@ deconstruction before construction's check of one rule (`DeconstructionFirst.rul
 criteria's part of the scope asked before), has it from the proofs
 (`CarrierCertificate.of_structural`), so no statement is weaker than before; WireGuard's carrier
 has it modulo the gaps, and the statements apply to WireGuard's lemmas
-(`Examples/WireGuard/Completeness.lean`).
+(`Examples/WireGuard/Completeness.lean`). That the contexts the checker reaches keep the
+invariant, have no last position where the seed has none, and realize the seed is no gap: it holds
+on every carrier whose tables of variants have their laws (`CarrierCertificate.invariant`,
+`CarrierCertificate.noLast`, `CarrierCertificate.seedRealized`, from `TableLaws`).
 
 | Gap (`CarrierGaps`) | Conclusion | Fact its proof reads today, and WireGuard's counterexample | Gap-map row |
 |---|---|---|---|
-| `invariant` | every context the checker reaches keeps the invariant (`InvariantOnReached`) | `NoTheoryCases.structural`: the carrier is not structural | 11 |
-| `noLast` | no context reached from a seed without a last position has one (`NoLastOnReached`) | `NoTheoryCases.structural` | 11 |
-| `seedRealized` | a realization of a reached context realizes the seed, last positions aside (`SeedRealizedOnReached`) | `NoTheoryCases.structural` | 11 |
 | `realized` | the trace read off a solved leaf realizes it, normal-form conditions included (that it is valid, generates each fresh name once and meets the criteria's checks is proved for every carrier, `BuiltFromSolved.traced`) | `TermFacts.constructorsNormal` (`exp(exp(g, ~0), one)` normalizes to `exp(g, ~0)`), `TermFacts.argwise` (false at `exp`, `mult`, `verify`, `true`), no table or group (`Invariant.noNormalForm`) | 12, 13, 16, 17 |
 | `equation` | an open leaf with an equation it does not satisfy has a move | `TermFacts.argwise` | 13, 14, 17 |
 | `sort` | … with a sort condition it does not meet | `TermFacts.constructorsNormal`, `TermFacts.argwise` | 13, 16, 17 |
@@ -3387,10 +3400,8 @@ has it modulo the gaps, and the statements apply to WireGuard's lemmas
 **What the proofs of the certificate read of a structural carrier** (`CarrierFacts`). The proofs
 of the gaps read the carrier through these facts (`CarrierFacts.of_structural`), and through that
 it has no table of variants or group; every other proof takes the facts it uses. Each fact is a field of a structure of the place that
-reads it, documented with its readers: the invariant's (`InvariantFacts`, in
-`Core/Search/Invariants.lean`, with what the framework reads of the carrier's
-constraints in `NoTheoryCases` and the laws of the tables of variants in `TableLaws`,
-`Core/Search/Invariant/Pieces.lean`), the search's
+reads it, documented with its readers: the invariant's, which reads only the laws of the
+tables of variants (`TableLaws`, `Core/Search/Invariant/Pieces.lean`), the search's
 (`SearchFacts`,
 `Core/Search/SearchConcrete.lean`), and those of terms that the construction of the trace read
 off a leaf and the moves read (`SolvedForm.TermFacts`, `Core/Search/SolvedFormSound.lean`). The
@@ -3403,12 +3414,11 @@ The frontend proves for every model, in the scope or not, the facts that hold of
 whatever its builtin: the laws of its tables (`{registry}_tableLaws`), the shape law
 (`{registry}_searchFacts`) and genericity (`{registry}_generic`), as for WireGuard over
 Diffie–Hellman with its ground equation (`Examples/WireGuard/Model.lean`). The other facts fail
-over Diffie–Hellman: its carrier is not structural, normalization does not commute with `exp`,
-and the argument-wise gate refuses the group's symbols.
+over Diffie–Hellman: normalization does not commute with `exp`, and the argument-wise gate
+refuses the group's symbols.
 
 | Fact | Meaning | Read by | On a model of the scope |
 |---|---|---|---|
-| `NoTheoryCases.structural` | the carrier's constructors have no equations, so the checker writes a constraint as it is (`Constraint.toNormal_of_structural`) | a case adds its pieces as they are and a substitution writes what `Constraint.substitute` gives (`checkReductionFrom_decomposition`, `ReductionCase.holds`) | a structural carrier |
 | `TableLaws.sound` | every case of a table of variants says what the application is: at values that satisfy its side equations, the application of the symbol to its arguments has the normal form of its result (`SymbolVariants.Sound`) | a replacement by a variant's case implies the definition or the sort condition it replaces (`defVariants_replaced`, `sortVariants_replaced`) | no table; Diffie–Hellman's table of exponentiation has it (`Theories.DHGroup.expVariants_sound`), and so does every carrier of the frontend, a layer of the model's equations over its builtin, whose tables are consequences of the equations it decides (`TableLaws.of_soundModulo`, `RTheory.withDestructors_variants_soundModulo`) |
 | `TableLaws.shaped` | every case of a table has the symbol's number of arguments, and patterns that pass the shape tests of the scope | what a split by variants and a replacement by a variant's case put in front passes the shape tests where the context does | no table |
 | `SearchFacts.shapes` | the carrier's shape law (`GTheory.ShapeLaw`): normalizing a term without a destructor and a public name with a prime gives one, and the operations of its groups are no destructors | the search's moves at a context that passes the shape tests supply data without a public name with a prime (`SearchFacts.dataPass`), so its leaves are contexts the checker reaches (`SearchNamesUnprimed.of_scope`) | a structural carrier without a group, which is the identity on terms without destructors (`GTheory.ShapeLaw.of_structural`) |

@@ -29,9 +29,11 @@ What the normal form leaves as written is so by definition, and so part of the s
 * a constraint whose terms apply symbols at which the carrier normalizes argument-wise only
   (`Constraint.argwiseOnly`), which is written as it is.
 
-Over a carrier whose constructors have no equations (`NoTheoryCases.structural`, the completeness
-statements' carriers), the normal form of a constraint is the constraint, and every context is in
-normal form (`Ctx.normal_of_structural`): the statement says nothing there.
+Over a carrier whose constructors have no equations (`GTheory.constructorStructural`), the normal
+form of a constraint is the constraint, and every context is in normal form
+(`Ctx.normal_of_structural`): the statement says nothing there.  The invariant of the contexts the
+checker reaches does not need it: each of its fields is kept with what a case adds written in
+normal form, whatever the context (`Invariant.respells`).
 
 One lemma per kind of case, as `CaseSupply.lean` has them for the supply: a case that puts
 constraints in front of its context (`CasesOf.normal`), one that drops some constraints first

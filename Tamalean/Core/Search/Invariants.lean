@@ -16,6 +16,7 @@ import Tamalean.Core.Normalized.ConstraintEvalSound
 import Tamalean.Core.Proof.Constraints.TimeGuardSound
 import Tamalean.Core.Search.Invariant.Decompositions
 public import Tamalean.Core.Search.Invariant.Replacements
+public import Tamalean.Core.Search.Invariant.Respelled
 
 /-!
 # The invariants of the contexts the checker reaches
@@ -43,9 +44,16 @@ between two slots (`noAdjacency`) has no obligations of its own: the run proves 
 decided without such statements, which is the two fields `decidedFormulas` and `noAdjacency`
 (`decidedIn_false_of_adjEdges`, `adjEdges_eq_nil_of_decided`).
 
+The checker writes what a case adds, and what a substitution changes, in normal form, so a case is
+the case of its pieces or of the substitution respelled: each constraint as it is or in normal
+form.  Every conjunct is kept respelled, for every carrier (`Invariant.respells`,
+`Invariant/Respelled.lean`): the normal form keeps a constraint's kind, the graph, the value of
+every term modulo the theory, the shape tests, and of a formula its skeleton and where its atoms
+mention the bound variables.
+
 So a new invariant is one field here, one conjunct of `Invariant.conjunction` with its line in
-`Invariant.keeps`, `Invariant.rewrites` and `Invariant.replaces`, its obligations, one row of the
-table in `LIMITATIONS.md`, and the pinned count.
+`Invariant.keeps`, `Invariant.rewrites`, `Invariant.replaces` and `Invariant.respells`, its
+obligations, one row of the table in `LIMITATIONS.md`, and the pinned count.
 
 That a realization of a reached context realizes the seed relates two contexts, so it is no field
 (`Reached.holds_seed`, `Invariant/SeedRealized.lean`).
@@ -98,7 +106,8 @@ every context the checker reaches from a seed of the scope (`Reached.invariant`)
 of a source table of the scope (`TableScope.invariant`), and at every case of a graph source of the
 scope with its goal behind it (`GraphSource.KeepsInvariant`).  Each field gives its meaning, its
 category, the pieces with an obligation (the frame rule keeps the others), and what it rests on
-beyond the facts the invariant reads of the carrier (`InvariantFacts`).  The edges, the actions
+beyond the laws of the carrier's tables of variants (`TableLaws`), the one fact the invariant
+reads of the carrier.  The edges, the actions
 and the loggings of the `KU` premises are stated over every solution of the equations modulo the
 carrier's theory (`Unifies`), and not after the context's definitions, which
 change as the context grows: at a leaf that passes the check's condition on equations they give
@@ -322,6 +331,17 @@ theorem replaces (registry : GRuleRegistry Sig) : (conjunction registry).Replace
     .and (LocalInv.ofFormulas_replaces registry) <|
     (followed_replaces registry)
 
+/-- **The conjunction is kept respelled**, for every carrier: with each constraint as it is or
+in normal form, as the checker writes a case (`Respelled`), each conjunct holds where it held. -/
+theorem respells (registry : GRuleRegistry Sig) :
+    (conjunction registry).Respells registry.theory :=
+  .and (shape_respells _) <| .and (nodesOfRegistry_respells registry _) <|
+    .and (takersCover_respells _) <| .and (sidesRecorded_respells _) <|
+    .and (unified_respells _) <| .and (kuLogged_respells _) <|
+    .and (.onlyIf fun _ => noNormalForm_respells _) <| .and (chainStarts_respells _) <|
+    .and (chainsAtKD_respells _) <| .and (guarded_respells _) <|
+    .and (decided_respells _ false) <| .and (binders_respells _) (followed_respells _)
+
 /-- **Two contexts that keep the invariant keep it together**: goodness only grows with the
 context. -/
 theorem append {registry : GRuleRegistry Sig} {X ctx : Ctx Sig} (hX : Invariant registry X)
@@ -359,31 +379,6 @@ theorem of_checks {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
   bindersOccur := bindersIn_iff.mpr hb
 
 end Invariant
-
-/-- **What the invariant reads of the carrier**: the facts the run of the generic theorem takes
-instead of the carrier itself.  That every piece, the substitution and the replacements keep the
-conjunction is proved for every carrier (`Invariant.keeps`, `Invariant.rewrites`,
-`Invariant.replaces`).  Over a carrier whose constructors have no equations and without a table of
-variants, both facts hold, with a group or without (`InvariantFacts.of_nil`). -/
-structure InvariantFacts (registry : GRuleRegistry Sig) : Prop where
-  /-- Constraints are written as they are, so every case of a reduction, the moves of a group
-  included, is pieces in front of its context, a rewrite of it or a replacement.  Read by
-  `Reached.holds` (through `checkReductionFrom_decomposition`) and `Reached.holds_seed`. -/
-  noTheoryCases : NoTheoryCases registry
-  /-- The carrier's tables of variants say what an application is, with patterns that pass the
-  shape tests, so that a variant's case passes them and a replacement by one implies what it
-  replaces.  Read by `Reached.holds` (through `checkReductionFrom_decomposition` and
-  `Invariant.keeps`) and `Reached.holds_seed`. -/
-  tables : TableLaws registry
-
-/-- **Over a carrier whose constructors have no equations and without a table of variants, the
-invariant reads what it needs of the carrier**, with a group or without: constraints are written
-as they are (`NoTheoryCases.of_structural`), and there is no table (`TableLaws.of_nil`). -/
-theorem InvariantFacts.of_nil {registry : GRuleRegistry Sig}
-    (hs : registry.theory.constructorStructural = true) (hv : registry.theory.variants = []) :
-    InvariantFacts registry where
-  noTheoryCases := .of_structural hs
-  tables := .of_nil hv
 
 /-- **The cases of a graph source keep the invariant**: it is an action source each of whose
 cases records a step at its goal's slot (`GraphSource.RecordsGoalStep`: its goal has no constraint
@@ -431,23 +426,25 @@ theorem _root_.Tamalean.Core.Refutation.Checker.GraphSource.KeepsInvariant.onSou
 
 /-- **The invariant holds at every context the checker reaches** from a seed that keeps it, with
 graph sources whose cases keep it: one run of the generic theorem on the conjunction
-(`Reached.holds`), whose rewrites and replacements keep it for every carrier
-(`Invariant.rewrites`, `Invariant.replaces`).  Where the
-carrier gives the invariant's facts (`InvariantFacts`), on
-a registry whose rules pass the shape tests of the scope, with the attacker's rules, and whose
-side conditions are sort conditions on variables, with evidence that every rule concluding a `KU`
-logs it, where every graph source of the data keeps the invariant
-(`GraphSource.KeepsInvariant`): an entry of a source table, or another source. -/
+(`Reached.holds`), whose rewrites, replacements and respellings keep it for every carrier
+(`Invariant.rewrites`, `Invariant.replaces`, `Invariant.respells`).  Where the carrier's tables of
+variants have their laws (`TableLaws`), on a registry whose rules pass the shape tests of the
+scope, with the attacker's rules, and whose side conditions are sort conditions on variables, with
+evidence that every rule concluding a `KU` logs it, where every graph source of the data keeps the
+invariant (`GraphSource.KeepsInvariant`): an entry of a source table, or another source.  The
+checker writes what it adds in normal form, over Diffie–Hellman too; no context need be in normal
+form. -/
 theorem Reached.invariantOn {registry : GRuleRegistry Sig} [E : RegistryEvidence registry]
     {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig}
-    (F : InvariantFacts registry) (hrules : RulesPass ShapeTest.scope registry)
+    (ht : TableLaws registry) (hrules : RulesPass ShapeTest.scope registry)
     (ha : registry.attackerRulesB = true) (hsv : registry.sidesOnVariablesB = true)
     (hku : E.kuLogged = true) (hD : ∀ g ∈ D.graphSources, g.KeepsInvariant registry)
     (hseed : Invariant registry ctx₀) (h : Reached registry D ctx₀ ctx) :
     Invariant registry ctx :=
-  .ofConjunction (h.holds F.noTheoryCases F.tables (fun g hg => (hD g hg).action)
-    (Invariant.keeps registry hrules (.of_attackerRulesB ha) hsv hku F.tables.tablesPass
+  .ofConjunction (h.holds ht (fun g hg => (hD g hg).action)
+    (Invariant.keeps registry hrules (.of_attackerRulesB ha) hsv hku ht.tablesPass
       (GraphSource.KeepsInvariant.onSources hD))
-    (Invariant.rewrites registry) (Invariant.replaces registry) hseed.toConjunction)
+    (Invariant.rewrites registry) (Invariant.replaces registry) (Invariant.respells registry)
+    hseed.toConjunction)
 
 end Tamalean.Core.Refutation.Search

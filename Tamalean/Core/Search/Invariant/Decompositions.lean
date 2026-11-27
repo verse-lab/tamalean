@@ -22,10 +22,11 @@ of two atoms of a group equation their equations or their negated equation
 (`splitGroupAtoms_decomposition`).  The four reductions of an equational theory that replace a
 constraint are replacements (`Replaced`,
 `Invariant/Replacements.lean`), which also gathers the decompositions into one for every
-reduction (`checkReductionFromR_decomposition`).  An invariant that every
-piece, the substitution and the replacements keep is then kept by every reduction the checker
+reduction (`checkReductionFromR_decomposition`).  Each case is as the checker writes it, what it
+adds in normal form.  An invariant that every piece, the substitution and the replacements keep,
+and that is kept respelled (`LocalInv.Respells`), is then kept by every reduction the checker
 accepts (`checkReductionFromG_holds`) and holds of every context it reaches from a seed it holds
-of (`Reached.holds`).
+of (`Reached.holds`), over every carrier.
 
 The decompositions unfold each checker once; no invariant unfolds one.
 -/
@@ -869,15 +870,10 @@ theorem graphActionCases?_decomposition {sources : List (GraphSource Sig)} {s : 
 
 omit [RegistryEvidence registry] in
 /-- **`substitute`**: the context with a definition substituted, with the definition in front
-where the context has it only below symbols, over a carrier whose constructors have no equations,
-where the case is the substitution as it is. -/
-theorem substitute_decomposition (hs : registry.theory.constructorStructural = true)
-    {x : TermMetaId} {t : Sig.GTermPattern} {pos : Nat}
+where the context has it only below symbols, as the checker writes them (`Rewritten`). -/
+theorem substitute_decomposition {x : TermMetaId} {t : Sig.GTermPattern} {pos : Nat}
     (h : checkSubstituteReduction registry next ctx x t pos = some cases) :
     ∀ c ∈ cases, Rewritten registry ctx c.2 := by
-  have hmap : ctx.map (Constraint.substituteNormal registry.theory x t) =
-      ctx.map (Constraint.substitute registry.theory x t) :=
-    List.map_congr_left fun c _ => Constraint.substituteNormal_of_structural hs x t c
   have hx : x ∉ t.metas := by
     intro hm
     unfold checkSubstituteReduction at h
@@ -885,12 +881,10 @@ theorem substitute_decomposition (hs : registry.theory.constructorStructural = t
     cases h
   rcases checkSubstituteReduction_cases h with ⟨rfl, hin⟩ | ⟨rfl, hin⟩
   · intro c hc
-    rw [List.mem_singleton.mp hc, hmap]
+    rw [List.mem_singleton.mp hc]
     exact .substitute (X := []) ⟨hx, .inl ⟨hin, rfl⟩⟩
   · intro c hc
-    rw [List.mem_singleton.mp hc, Supply.case_of_structural hs]
-    dsimp only
-    rw [hmap]
+    rw [List.mem_singleton.mp hc]
     exact .substitute ⟨hx, .inr ⟨hin, rfl⟩⟩
 
 /-- **`variants`**: each case of a variant is the variant's equations (`variantEqs`), its

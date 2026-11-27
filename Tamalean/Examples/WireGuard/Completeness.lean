@@ -61,9 +61,9 @@ def g : protocolSig.GTerm := .const "g"
 /-- The term `exp(g, ~0)`. -/
 def gx : protocolSig.GTerm := .func .exp [g, .fresh 0]
 
-/-- The carrier is not structural (`NoTheoryCases.structural`, read by the proofs of the gaps on
-reached contexts, `CarrierGaps.invariant`, `noLast`, `seedRealized`), and has tables of variants
-and a group (`Invariant.noNormalForm`, read by `CarrierGaps.realized`, `reducible`, `unopened`). -/
+/-- The carrier is not structural (`GTheory.constructorStructural`, read by the proof of
+`CarrierGaps.unopened` through `Ctx.normal_of_structural`), and has tables of variants and a group
+(`Invariant.noNormalForm`, read by `CarrierGaps.realized`, `reducible`, `unopened`). -/
 example : registry.theory.constructorStructural = false ∧ registry.theory.variants ≠ [] ∧
     registry.theory.groups ≠ [] := by
   refine ⟨by decide +kernel, fun h => ?_, fun h => ?_⟩ <;> revert h <;> decide +kernel

@@ -10,8 +10,8 @@ A last position (`Constraint.last`) comes only with the step case of Tamarin's i
 context its entry builds; no reduction of the checker writes one.  So every context the checker
 reaches from a seed without one has none (`Reached.noLast`), where the cases of the graph sources
 have none: no piece writes a constraint of that category, a case of a graph source renames a leaf
-without one, both rewrites keep a constraint's kind, and a replacement adds only equations, sort
-conditions and normal-form conditions.  On such a leaf, an attack its last position aside is an
+without one, both rewrites keep a constraint's kind, and so does the normal form a case is written
+in, and a replacement adds only equations, sort conditions and normal-form conditions.  On such a leaf, an attack its last position aside is an
 attack (`AttackAtButLast.attackAt`).
 
 This is a fact about a run from a seed, not a field of the invariant (`Invariant`): the step case of
@@ -95,16 +95,23 @@ theorem noLast_replaces (registry : GRuleRegistry Sig) :
       | _ => rfl
     · exact h c (List.mem_filter.mp hc).1⟩
 
+/-- **The invariant is kept respelled**: a constraint in normal form is a last position where the
+constraint is one (`Constraint.isLast_toNormal`). -/
+theorem noLast_respells (T : GTheory Sig) : (noLastInv (Sig := Sig)).Respells T :=
+  ⟨fun hC h c' hc' => by
+    obtain ⟨c, hc, he | he⟩ := hC.bwd c' hc' <;> rw [he]
+    · exact h c hc
+    · exact (Constraint.isLast_toNormal T c).trans (h c hc)⟩
+
 /-- **A context the checker reaches from a seed without a last position has none**, where the
-cases of the data's graph sources have none (`noLastInv.OnSources`), constraints are written as
-they are (`NoTheoryCases`), the tables of variants have their laws (`TableLaws`), and the graph
-sources are action sources: one run of the generic theorem (`Reached.holds`). -/
+cases of the data's graph sources have none (`noLastInv.OnSources`), the tables of variants have
+their laws (`TableLaws`), and the graph sources are action sources, over every carrier: one run of
+the generic theorem (`Reached.holds`). -/
 theorem Reached.noLast {registry : GRuleRegistry Sig} [RegistryEvidence registry]
-    {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig}
-    (hn : NoTheoryCases registry) (ht : TableLaws registry)
+    {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig} (ht : TableLaws registry)
     (hD : ∀ g ∈ D.graphSources, g.premise = none) (hsrc : noLastInv.OnSources D.graphSources)
     (h₀ : NoLast ctx₀) (h : Reached registry D ctx₀ ctx) : NoLast ctx :=
-  holds_noLastInv.mp (h.holds hn ht hD (noLast_keeps registry hsrc) (noLast_rewrites registry)
-    (noLast_replaces registry) (holds_noLastInv.mpr h₀))
+  holds_noLastInv.mp (h.holds ht hD (noLast_keeps registry hsrc) (noLast_rewrites registry)
+    (noLast_replaces registry) (noLast_respells registry.theory) (holds_noLastInv.mpr h₀))
 
 end Tamalean.Core.Refutation.Search
