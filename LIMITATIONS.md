@@ -2992,6 +2992,17 @@ traces it keeps (`RedundancyCriteria.PrefixClosed`), as the induction does:
 every package of criteria the tactics build does. Criteria with the built-in
 data that do not keep prefixes are outside it, and so outside every statement
 about `certify by_induction`; the repository has none that an induction uses.
+On the data `certify` builds for a model (`builtinData`), whose built-in
+criteria keep prefixes, in any order of the moves and with each step case's
+induction hypotheses marked, `certify_proves_lemma_cases` states that plans for
+all the step cases prove the lemma as the `.spthy` file states it, against the full
+attacker on every trace the restrictions admit (`ModuloTheory.HoldsUnder` over
+`GRuleRegistry.withDestructorConstructions`; `ModuloTheory.Holds` where there is
+no restriction), through the same bridge as `certify_proves_lemma`, with the
+graph sources certified as that statement asks (`LemmaScope.sourcesCertified`)
+and the bridges decided on the lemma under its restrictions
+(`TraceFormula.stuckInvariantB`). `AlwaysStarts`, with and without `startsOnce`,
+is an instance.
 The trace read off a solved leaf realizes the leaf but its last
 position: it need not end there, and it violates the lemma whatever its length
 (`BuiltFromSolved.realized`, `EvaluatorGap.of_stepCase`). The manual's

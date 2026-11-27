@@ -309,6 +309,50 @@ example (h : Heuristic _) (H : Tamalean.Core.Refutation.Checker.Ctx _ → List (
   (evidence_eq ▸ Tamalean.Core.Refutation.Checker.SourceEntry.graphSourcesExtendOn registry _
     registry_sourceTable.checked) rfl h H fuel "" true "attack" []
 
+/-! ### The `.spthy` lemma
+
+On the data `certify` builds for the model, in any order of the moves and with each step case's
+induction hypotheses marked, plans for every step case prove `AlwaysStarts` as the `.spthy` file
+states it, against the full attacker over every trace (with no restriction,
+`ModuloTheory.HoldsUnder` with none is `ModuloTheory.Holds`), and under `startsOnce` on every trace
+it admits (`certify_proves_lemma_cases`), with no hypothesis left but the kernel's decisions and
+the model's declarations: the scope of the step cases, the model's table as its graph sources, and
+the lemma's bridges to the registry's attacker. -/
+
+example (h : Heuristic _) (H : Tamalean.Core.Refutation.Checker.Ctx _ → List (NNFFormula _)) (fuel : Nat) :=
+  certify_proves_lemma_cases registry_mergeFacts
+  (casesScope [] (by decide +kernel) (by decide +kernel) (by decide +kernel))
+  ⟨registry_sourceTable, tableScope, .ofTable rfl⟩ (by decide +kernel) (by simp)
+  (heuristic := h) (hypotheses := H) fuel "" true "attack" []
+
+/-- Plans for the step case of `AlwaysStarts` prove the lemma as the `.spthy` file states it, in
+any order of the moves and with the step case's induction hypotheses marked. -/
+example (h : Heuristic _) (H : Tamalean.Core.Refutation.Checker.Ctx _ → List (NNFFormula _))
+    (fuel : Nat)
+    (hplans : ∀ ctx ∈ Induction.stepCases [] alwaysStartsFormula, ∃ d,
+      certifyData registry ((D.withHeuristic h).withHypotheses (H ctx)) [] fuel
+        (Induction.certifyCase ctx ([] : List (ReusableLemma registry))) ""
+        (some ⟨(alwaysStartsFormula.restricted []).neg, true, "attack"⟩) [] = .plan d ∧
+        d.leaves = []) :
+    ModuloTheory.Holds registry.withDestructorConstructions alwaysStartsFormula :=
+  (ModuloTheory.holdsUnder_iff [] _).mp
+    ((certify_proves_lemma_cases registry_mergeFacts
+      (casesScope [] (by decide +kernel) (by decide +kernel) (by decide +kernel))
+      ⟨registry_sourceTable, tableScope, .ofTable rfl⟩ (by decide +kernel) (by simp)
+      (heuristic := h) (hypotheses := H) fuel "" true "attack" []).1 hplans)
+
+example (h : Heuristic _) (H : Tamalean.Core.Refutation.Checker.Ctx _ → List (NNFFormula _)) (fuel : Nat) :=
+  certify_proves_lemma_cases registry_mergeFacts
+  (casesScope [startsOnce] (by decide +kernel) (by decide +kernel) (by decide +kernel))
+  ⟨registry_sourceTable, tableScope, .ofTable rfl⟩ (by decide +kernel) (by simp)
+  (heuristic := h) (hypotheses := H) fuel "" true "attack" []
+
+/--
+info: 'Tamalean.Core.Refutation.Search.certify_proves_lemma_cases' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms certify_proves_lemma_cases
+
 end InductionExample
 
 namespace InductionMutual
