@@ -5669,6 +5669,85 @@ theorem certifyData_never_stuck {registry : GRuleRegistry Sig}
                   rw [hc] at ht
                   cases ht
 
+/-! ### The scope with the search's heuristic and induction hypotheses
+
+The scope's conditions on the data read neither the search's heuristic nor its induction
+hypotheses (`CriteriaData.heuristic`, `CriteriaData.hypotheses`): the plan checker reads neither
+(`checkLeafPlan_withSearch`), and no other condition reads them.  So data of the scope stay in it
+under `certify … ranked_by h`, a model's `DefaultHeuristic` and the induction hypotheses of a step
+case of `certify by_induction`. -/
+
+section WithSearch
+
+variable {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {h : Heuristic Sig}
+  {H : List (NNFFormula Sig)}
+
+/-- Data with their own induction hypotheses are the data. -/
+theorem _root_.Tamalean.Core.Refutation.Checker.CriteriaData.withHypotheses_self
+    (D : CriteriaData Sig) : D.withHypotheses D.hypotheses = D := by
+  cases D; rfl
+
+/-- A source table of the scope stays in it with the search's heuristic and induction hypotheses. -/
+theorem TableScope.withSearch {table : List (SourceEntry Sig)} (ht : TableScope registry D table) :
+    TableScope registry ((D.withHeuristic h).withHypotheses H) table where
+  checked e he := by
+    obtain ⟨hk, hg, hc⟩ := ht.checked e he
+    exact ⟨hk, hg, by rw [checkLeafPlan_withSearch]; exact hc⟩
+  closed := ht.closed
+  entries := ht.entries
+  decided := ht.decided
+  binders := ht.binders
+
+/-- The model's part of the scope reads neither the search's heuristic nor its induction
+hypotheses. -/
+theorem ModelScope.withSearch (M : ModelScope registry D) :
+    ModelScope registry ((D.withHeuristic h).withHypotheses H) where
+  theory := M.theory
+  rules := M.rules
+  sides := M.sides
+  argwise := M.argwise
+  attacker := M.attacker
+  inFromSend := M.inFromSend
+  frFromFresh := M.frFromFresh
+  nameRules := M.nameRules
+  kuLogged := M.kuLogged
+  kuConcluded := M.kuConcluded
+  frOnlyFromFr := M.frOnlyFromFr
+  graphSources :=
+    ⟨M.table, (M.tableScope.withSearch (h := h) (H := H) :), ⟨M.graphScope.sources⟩⟩
+  tables := M.tables
+  names := M.names
+  actionsAlone := M.actionsAlone
+
+/-- The criteria's part of the scope reads neither the search's heuristic nor its induction
+hypotheses. -/
+theorem CriteriaScope.withSearch {heads : List (TransparentHead registry)}
+    {R : DeductionOrder.Requirements registry heads}
+    {F : DeductionOrder.FreshRequirements registry R.deduction.deduction}
+    (c : CriteriaScope registry D heads R F) :
+    CriteriaScope registry ((D.withHeuristic h).withHypotheses H) heads R F where
+  transparent := c.transparent
+  pairing := c.pairing
+  kuUnique := c.kuUnique
+  kdUnique := c.kdUnique
+  freshNames := c.freshNames
+  kdBeforeKu := c.kdBeforeKu
+  unions := c.unions
+  illegalCoerce := c.illegalCoerce
+  kdFresh := c.kdFresh
+  ruleOk := c.ruleOk
+  eagerSubstitution := c.eagerSubstitution
+
+/-- **The scope reads neither the search's heuristic nor its induction hypotheses.** -/
+theorem Scope.withSearch {ctx₀ : Ctx Sig} {heads : List (TransparentHead registry)}
+    {R : DeductionOrder.Requirements registry heads}
+    {F : DeductionOrder.FreshRequirements registry R.deduction.deduction}
+    (S : Scope registry D ctx₀ heads R F) :
+    Scope registry ((D.withHeuristic h).withHypotheses H) ctx₀ heads R F :=
+  { model := S.model.withSearch, seed := S.seed, criteria := S.criteria.withSearch }
+
+end WithSearch
+
 /-- **A plan `certify` gets refutes the seed**, on a model and a seed of the scope, where the data
 the search runs with are those of criteria `R` with graph sources `G`, as `certify` runs
 (`RedundancyCriteria.checkerData`, `CriteriaData.withGraphSources`; a model's source table among
@@ -5684,7 +5763,9 @@ theorem certifyData_plan_refutes {registry : GRuleRegistry Sig}
     (S : Scope registry D ctx₀ heads R F)
     (R : RedundancyCriteria registry) [ReductionEvidence R] [ReductionEvidenceSound R]
     {G : List (GraphSource Sig)} (hsources : ∀ g ∈ G, g.ExtendsOn registry R.NonRedundant)
-    (hD : D = R.checkerData.withGraphSources G)
+    {heuristic : Heuristic Sig} {hypotheses : List (NNFFormula Sig)}
+    (hD : D = ((R.checkerData.withGraphSources G).withHeuristic heuristic).withHypotheses
+      hypotheses)
     {seeded : List (ReusableLemma registry)} {fuel : Nat} {raise : String}
     {want : Option (Wanted Sig)} {probablyFalse : List String} {d : LeafPlanData}
     (h : certifyData registry D seeded fuel ctx₀ raise want probablyFalse = .plan d)
@@ -5694,6 +5775,7 @@ theorem certifyData_plan_refutes {registry : GRuleRegistry Sig}
   obtain ⟨lp, acc, hlp, -, -, hchk⟩ := leafPlanData_accepted hd
   rw [leafPlanOf_leanLeaves_nil hlp] at hchk
   subst hD
+  rw [checkLeafPlan_withSearch] at hchk
   exact checkLeafPlan_sound_graph registry R G hsources hv hn lp ctx₀ [] hchk
     (fun _ h => nomatch h)
 
@@ -5708,7 +5790,9 @@ theorem allTracesData_plan_refutes {registry : GRuleRegistry Sig}
     (S : Scope registry D ctx₀ heads R F)
     (R : RedundancyCriteria registry) [ReductionEvidence R] [ReductionEvidenceSound R]
     {G : List (GraphSource Sig)} (hsources : ∀ g ∈ G, g.ExtendsOn registry R.NonRedundant)
-    (hD : D = R.checkerData.withGraphSources G)
+    {heuristic : Heuristic Sig} {hypotheses : List (NNFFormula Sig)}
+    (hD : D = ((R.checkerData.withGraphSources G).withHeuristic heuristic).withHypotheses
+      hypotheses)
     {seeded : List (ReusableLemma registry)} {fuel : Nat} {raise : String}
     {probablyFalse : List String} {d : LeafPlanData}
     (h : allTracesData registry D seeded fuel ctx₀ raise probablyFalse = .plan d)
@@ -5718,6 +5802,7 @@ theorem allTracesData_plan_refutes {registry : GRuleRegistry Sig}
   obtain ⟨lp, acc, hlp, -, -, hchk⟩ := leafPlanData_accepted hd
   rw [leafPlanOf_leanLeaves_nil hlp] at hchk
   subst hD
+  rw [checkLeafPlan_withSearch] at hchk
   exact checkLeafPlan_sound_graph registry R G hsources hv hn lp ctx₀ [] hchk
     (fun _ h => nomatch h)
 
@@ -5885,6 +5970,25 @@ theorem LemmaScope.scope {registry : GRuleRegistry Sig}
     Scope registry D (Seed.certifySeed φ lemmas) heads R F :=
   { model := S.model, seed := SeedScope.of_seedScopeB S.seed, criteria := S.criteria }
 
+/-- **A lemma of the scope stays in it with the search's heuristic and induction hypotheses**,
+which no condition of the scope reads (`ModelScope.withSearch`, `CriteriaScope.withSearch`). -/
+theorem LemmaScope.withSearch {registry : GRuleRegistry Sig}
+    {D : CriteriaData Sig} {φ : TraceFormula Sig} {lemmas : List (ReusableLemma registry)}
+    {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
+    {F : DeductionOrder.FreshRequirements registry R.deduction.deduction}
+    {h : Heuristic Sig} {H : List (NNFFormula Sig)}
+    (S : LemmaScope registry D φ lemmas heads R F) :
+    LemmaScope registry ((D.withHeuristic h).withHypotheses H) φ lemmas heads R F where
+  model := S.model.withSearch
+  criteria := S.criteria.withSearch
+  closed := S.closed
+  seed := S.seed
+  negationDecided := S.negationDecided
+  guarded := S.guarded
+  sourcesCertified :=
+    let ⟨T, hT, hc⟩ := S.sourcesCertified
+    ⟨T, (hT.withSearch (h := h) (H := H) :), ⟨hc.sources⟩⟩
+
 /-- **`certify` is never stuck on a lemma of the scope.**  For a model and a lemma `φ` of the scope
 (`LemmaScope`), with reused lemmas that hold on every valid trace (`ReusableLemma.Holds`, the
 certificates `certify` takes; trivially where none is reused), and with any fuel, what the search
@@ -5954,8 +6058,11 @@ theorem realized_certifySeed {registry : GRuleRegistry Sig} {φ : TraceFormula S
 a model and a lemma `φ` of the scope (`LemmaScope`), whose search runs with the data of criteria
 `R` with graph sources `G`, as `certify` runs, certified as the plan checker's soundness theorem
 asks (`GraphSource.ExtendsOn`: the certificates `certify` takes of a model's tables, which reach
-it as graph sources), with reused lemmas that hold on every valid trace, and with
-any fuel, what the search from the seed of `φ` answers `certify` is
+it as graph sources), with any order of the moves (`certify … ranked_by h`, a model's
+`DefaultHeuristic`) and any induction hypotheses marked (a step case of `certify by_induction`),
+which the plan checker does not read (`checkLeafPlan_withSearch`), with reused lemmas that hold
+on every valid trace, and with any fuel, what the search from the seed of `φ` answers `certify`
+is
 
 * a plan, which hands no leaf to Lean's context (`LeafPlanData.leaves`), and then `φ` holds over
   the traces `R` keeps: the plan checker accepts the converted plan with no obligation
@@ -5979,7 +6086,9 @@ theorem certify_proves {registry : GRuleRegistry Sig}
     (S : LemmaScope registry D φ lemmas heads R F) (hL : ∀ L ∈ lemmas, L.Holds)
     (R : RedundancyCriteria registry) [ReductionEvidence R] [ReductionEvidenceSound R]
     {G : List (GraphSource Sig)} (hsources : ∀ g ∈ G, g.ExtendsOn registry R.NonRedundant)
-    (hD : D = R.checkerData.withGraphSources G)
+    {heuristic : Heuristic Sig} {hypotheses : List (NNFFormula Sig)}
+    (hD : D = ((R.checkerData.withGraphSources G).withHeuristic heuristic).withHypotheses
+      hypotheses)
     (fuel : Nat) (raise : String) (builtinCriteria : Bool) (noun : String)
     (probablyFalse : List String) :
     (∃ d, certifyData registry D lemmas fuel (Seed.certifySeed φ lemmas) raise
@@ -6022,7 +6131,9 @@ abbrev builtinData (registry : GRuleRegistry Sig) (heads : List (TransparentHead
 /-- **`certify` proves a `.spthy` lemma of the scope, reports an attack on it, or runs out of
 fuel.**  For a model and a lemma `φ` of the scope (`LemmaScope`), where the search runs with the
 data `certify` builds for the model (`builtinData`: the built-in criteria's own data with the model's source
-table as graph sources), for a lemma whose bridges to the registry's attacker the kernel decides
+table as graph sources), in any order of the moves (`heuristic`: `certify … ranked_by h`, a
+model's `DefaultHeuristic`, which the plan checker and the scope do not read,
+`checkLeafPlan_withSearch`, `LemmaScope.withSearch`), for a lemma whose bridges to the registry's attacker the kernel decides
 (`TraceFormula.stuckInvariantB`), with reused lemmas that hold, and with any fuel, what the
 search from the seed of `φ` answers `certify` is
 
@@ -6051,24 +6162,30 @@ theorem certify_proves_lemma {registry : GRuleRegistry Sig} [ModuloTheory regist
     (hm : MergeFacts registry) {table : List (SourceEntry Sig)}
     {φ : TraceFormula Sig} {lemmas : List (ReusableLemma registry)}
     (S : LemmaScope registry (builtinData registry heads hm R F table) φ lemmas heads R F)
-    (hφ : φ.stuckInvariantB = true) (hL : ∀ L ∈ lemmas, L.Holds)
+    (hφ : φ.stuckInvariantB = true) (hL : ∀ L ∈ lemmas, L.Holds) {heuristic : Heuristic Sig}
     (fuel : Nat) (raise : String) (builtinCriteria : Bool) (noun : String)
     (probablyFalse : List String) :
-    (∃ d, certifyData registry (builtinData registry heads hm R F table) lemmas fuel
+    (∃ d, certifyData registry
+        ((builtinData registry heads hm R F table).withHeuristic heuristic) lemmas fuel
         (Seed.certifySeed φ lemmas) raise (some ⟨φ.neg, builtinCriteria, noun⟩) probablyFalse =
           .plan d ∧ d.leaves = [] ∧
         ModuloTheory.Holds registry.withDestructorConstructions φ) ∨
       (∃ w d text, encodeWitness w = some d ∧
-        Wanted.accepts registry (builtinData registry heads hm R F table)
+        Wanted.accepts registry
+          ((builtinData registry heads hm R F table).withHeuristic heuristic)
           ⟨φ.neg, builtinCriteria, noun⟩ w = true ∧
-        certifyData registry (builtinData registry heads hm R F table) lemmas fuel
+        certifyData registry
+          ((builtinData registry heads hm R F table).withHeuristic heuristic) lemmas fuel
           (Seed.certifySeed φ lemmas) raise (some ⟨φ.neg, builtinCriteria, noun⟩) probablyFalse =
             .trace d text) ∨
-      (∃ ls msg, synthPlanE registry (builtinData registry heads hm R F table) fuel
+      (∃ ls msg, synthPlanE registry
+          ((builtinData registry heads hm R F table).withHeuristic heuristic) fuel
           (Seed.certifySeed φ lemmas) = .error ls ∧
         ls ≠ [] ∧
-        (∀ l ∈ ls, OutOfFuel registry (builtinData registry heads hm R F table) l) ∧
-        certifyData registry (builtinData registry heads hm R F table) lemmas fuel
+        (∀ l ∈ ls, OutOfFuel registry
+          ((builtinData registry heads hm R F table).withHeuristic heuristic) l) ∧
+        certifyData registry
+          ((builtinData registry heads hm R F table).withHeuristic heuristic) lemmas fuel
           (Seed.certifySeed φ lemmas) raise (some ⟨φ.neg, builtinCriteria, noun⟩) probablyFalse =
             .failure msg) := by
   let := Builtin.evidence registry heads hm R F
@@ -6081,9 +6198,13 @@ theorem certify_proves_lemma {registry : GRuleRegistry Sig} [ModuloTheory regist
     fun g hg => match hG.sources g hg with
       | .inl ⟨_, he, h⟩ => h ▸ SourceEntry.graphExtendsOn registry _ (hT.checkedOn _ he)
       | .inr h => h
-  rcases certify_proves S hL (Builtin.criteria registry heads R F)
-      (G := SourceEntry.graphSources table) hsrc rfl fuel raise builtinCriteria
-      noun probablyFalse with ⟨d, hc, hl, hh⟩ | ht | hfu
+  -- the scope with the heuristic: the data with their own (no) induction hypotheses
+  have S' := S.withSearch (h := heuristic)
+    (H := ((builtinData registry heads hm R F table).withHeuristic heuristic).hypotheses)
+  rw [CriteriaData.withHypotheses_self] at S'
+  rcases certify_proves S' hL (Builtin.criteria registry heads R F)
+      (G := SourceEntry.graphSources table) hsrc (CriteriaData.withHypotheses_self _).symm
+      fuel raise builtinCriteria noun probablyFalse with ⟨d, hc, hl, hh⟩ | ht | hfu
   · refine .inl ⟨d, hc, hl, ?_⟩
     have hb : φ.bridgeableB = true := by
       simp only [TraceFormula.stuckInvariantB, Bool.and_eq_true] at hφ

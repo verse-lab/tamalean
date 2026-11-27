@@ -65,6 +65,21 @@ theorem CasesScope.scope {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
     (hctx : ctx ∈ stepCases Rs φ) : Scope registry D (certifyCase ctx lemmas) heads R F :=
   { model := S.model, seed := SeedScope.of_seedScopeB (S.cases ctx hctx), criteria := S.criteria }
 
+/-- **A lemma of the scope stays in it with the search's heuristic and induction hypotheses**,
+which no condition of the scope reads (`ModelScope.withSearch`, `CriteriaScope.withSearch`). -/
+theorem CasesScope.withSearch {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+    {Rs : List (TraceFormula Sig)} {φ : TraceFormula Sig} {lemmas : List (ReusableLemma registry)}
+    {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
+    {F : DeductionOrder.FreshRequirements registry R.deduction.deduction}
+    {h : Heuristic Sig} {H : List (NNFFormula Sig)}
+    (S : CasesScope registry D Rs φ lemmas heads R F) :
+    CasesScope registry ((D.withHeuristic h).withHypotheses H) Rs φ lemmas heads R F where
+  model := S.model.withSearch
+  criteria := S.criteria.withSearch
+  ready := S.ready
+  cases := S.cases
+  negationDecided := S.negationDecided
+
 /-- **A trace that realizes a step case realizes the context `certify` searches from for it**,
 where the reused lemmas hold on every valid trace: the lemmas seeded in front of the step case are
 reused lemmas with their variables moved up (`Seed.seedLemmas_eq`), which a closed lemma does not
@@ -142,10 +157,13 @@ theorem EvaluatorGap.of_stepCase {registry : GRuleRegistry Sig} {D : CriteriaDat
 
 /-- **`certify by_induction` proves a lemma, reports an attack on it, or runs out of fuel.**  For
 a model and a lemma `φ` under the restrictions `Rs` of the scope (`CasesScope`), whose searches run
-with the data of criteria `R` with graph sources `G`, certified as the plan checker's soundness
-theorem asks, criteria that keep the prefixes of the traces they keep
-(`RedundancyCriteria.PrefixClosed`), with reused lemmas that hold on every valid trace, and with
-any fuel:
+with the data `D` of criteria `R` with graph sources `G`, certified as the plan checker's soundness
+theorem asks, in any order of the moves (`heuristic`: `certify … ranked_by h`, a model's
+`DefaultHeuristic`) and with the induction hypotheses of each step case marked (`hypotheses`, which
+`certify by_induction` reads off the step case, `Induction.hypothesisFormulas`), neither of which
+the plan checker or the scope reads (`checkLeafPlan_withSearch`, `CasesScope.withSearch`),
+criteria that keep the prefixes of the traces they keep (`RedundancyCriteria.PrefixClosed`), with
+reused lemmas that hold on every valid trace, and with any fuel:
 
 * where the search answers `certify` a plan that hands no leaf to Lean's context for every step
   case (`Induction.stepCases`, each searched from with the lemmas seeded,
@@ -170,36 +188,47 @@ theorem certify_never_stuck_cases {registry : GRuleRegistry Sig}
     [hR : R.PrefixClosed]
     {G : List (GraphSource Sig)} (hsources : ∀ g ∈ G, g.ExtendsOn registry R.NonRedundant)
     (hD : D = R.checkerData.withGraphSources G)
+    (heuristic : Heuristic Sig) (hypotheses : Ctx Sig → List (NNFFormula Sig))
     (fuel : Nat) (raise : String) (builtinCriteria : Bool) (noun : String)
     (probablyFalse : List String) :
-    ((∀ ctx ∈ stepCases Rs φ, ∃ d, certifyData registry D lemmas fuel (certifyCase ctx lemmas)
-        raise (some ⟨(φ.restricted Rs).neg, builtinCriteria, noun⟩) probablyFalse =
+    ((∀ ctx ∈ stepCases Rs φ, ∃ d, certifyData registry
+        ((D.withHeuristic heuristic).withHypotheses (hypotheses ctx)) lemmas fuel
+        (certifyCase ctx lemmas) raise
+        (some ⟨(φ.restricted Rs).neg, builtinCriteria, noun⟩) probablyFalse =
           .plan d ∧ d.leaves = []) →
       (φ.restricted Rs).HoldsNonRedundant registry R) ∧
     ∀ ctx ∈ stepCases Rs φ,
-      (∃ d, certifyData registry D lemmas fuel (certifyCase ctx lemmas) raise
+      (∃ d, certifyData registry ((D.withHeuristic heuristic).withHypotheses (hypotheses ctx))
+          lemmas fuel (certifyCase ctx lemmas) raise
           (some ⟨(φ.restricted Rs).neg, builtinCriteria, noun⟩) probablyFalse = .plan d ∧
           d.leaves = []) ∨
       (∃ w d text, encodeWitness w = some d ∧
-        Wanted.accepts registry D ⟨(φ.restricted Rs).neg, builtinCriteria, noun⟩ w = true ∧
-        certifyData registry D lemmas fuel (certifyCase ctx lemmas) raise
+        Wanted.accepts registry ((D.withHeuristic heuristic).withHypotheses (hypotheses ctx))
+          ⟨(φ.restricted Rs).neg, builtinCriteria, noun⟩ w = true ∧
+        certifyData registry ((D.withHeuristic heuristic).withHypotheses (hypotheses ctx))
+          lemmas fuel (certifyCase ctx lemmas) raise
           (some ⟨(φ.restricted Rs).neg, builtinCriteria, noun⟩) probablyFalse = .trace d text ∧
         ¬ (φ.restricted Rs).evalT registry.theory (traceOfD registry w)
           (TraceFormula.dummyTV Sig) TraceFormula.dummyIV) ∨
-      (∃ ls msg, synthPlanE registry D fuel (certifyCase ctx lemmas) = .error ls ∧
-        ls ≠ [] ∧ (∀ l ∈ ls, OutOfFuel registry D l) ∧
-        certifyData registry D lemmas fuel (certifyCase ctx lemmas) raise
+      (∃ ls msg, synthPlanE registry ((D.withHeuristic heuristic).withHypotheses (hypotheses ctx))
+          fuel (certifyCase ctx lemmas) = .error ls ∧
+        ls ≠ [] ∧
+        (∀ l ∈ ls, OutOfFuel registry
+          ((D.withHeuristic heuristic).withHypotheses (hypotheses ctx)) l) ∧
+        certifyData registry ((D.withHeuristic heuristic).withHypotheses (hypotheses ctx))
+          lemmas fuel (certifyCase ctx lemmas) raise
           (some ⟨(φ.restricted Rs).neg, builtinCriteria, noun⟩) probablyFalse = .failure msg) := by
   have stuck := fun ctx (hctx : ctx ∈ stepCases Rs φ) =>
     certifyData_never_stuck (lemmas := ReusableLemma.seededFormulas lemmas (certifyCase ctx lemmas))
-      (S.scope hctx) (LemmasHold.of_reused hL _)
+      ((S.withSearch (h := heuristic) (H := hypotheses ctx)).scope hctx)
+      (LemmasHold.of_reused hL _)
       (EvaluatorGap.of_stepCase (lemmas := lemmas) S.ready S.negationDecided hctx) fuel lemmas
       raise builtinCriteria noun probablyFalse
   refine ⟨fun hplans => ?_, fun ctx hctx => ?_⟩
   · refine holdsNonRedundant_of_stepCases S.ready fun ctx hctx dt htr hfu hn hreal => ?_
     obtain ⟨d, hd, -⟩ := hplans ctx hctx
-    exact certifyData_plan_refutes (S.scope hctx) R hsources hD hd ⟨htr, hfu⟩ hn
-      (realized_certifyCase hL ⟨htr, hfu⟩ hreal)
+    exact certifyData_plan_refutes ((S.withSearch (h := heuristic) (H := hypotheses ctx)).scope hctx)
+      R hsources (by rw [hD]) hd ⟨htr, hfu⟩ hn (realized_certifyCase hL ⟨htr, hfu⟩ hreal)
   · rcases stuck ctx hctx with ⟨-, d, -, -, -, -, hc, -, -, hleaves, -⟩ |
         ⟨w, d, text, he, ha, ht⟩ | hf
     · exact .inl ⟨d, hc, hleaves⟩
