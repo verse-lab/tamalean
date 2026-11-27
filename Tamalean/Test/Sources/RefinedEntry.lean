@@ -34,8 +34,9 @@ criteria have normal deduction, so that the chains of an entry end:
   `OUT_BOB(m)`, solved by Bob's step, so that `Y` is his `'g'^~y`, and the chain from there
   reaches no signature.  Three cases remain, with Tamarin's names, and none has the seed.
 * **The certificate** cites `types`' theorem (`ReusableLemma.seeded_holdsOn`), and the table as
-  graph sources is certified over the traces the criteria keep.  The entry has a seed, so it is
-  outside the completeness statements' scope, as the model over Diffie–Hellman is.
+  graph sources is certified over the traces the criteria keep.  The entry has a seed and passes
+  the test of the completeness statements' scope (`SourceEntry.scopeB`), as the raw one does; the
+  model over Diffie–Hellman is in the scope only modulo its carrier's gaps (`CarrierGaps`).
 * **The model's table**, over every goal, which the frontend computes and registers
   (`DH.registry_sourceTable`), has the raw entry of `KU(sign(?0, ?1))` among its entries, and
   the whole table refined by `types` (`DH.registry_refinedTable`, which the model's file computes
@@ -140,9 +141,13 @@ example : CertifiedGraphSourcesOn registry criteria.NonRedundant
     (SourceEntry.graphSources refined) :=
   ⟨SourceEntry.graphSourcesExtendOn registry criteria refined.checked⟩
 
--- The entry has a seed, so it is outside the completeness statements' scope; the raw one is in
--- it.
-#guard refined.map SourceEntry.inScopeB == [false] && raw.map SourceEntry.inScopeB == [true]
+-- The entry has a seed, and passes the test of the completeness statements' scope as the raw one
+-- does: its start, `types` in front of the goal, is as a seed is, and the seed is no atom
+-- (`SourceEntry.scopeB`, the kernel's verdict).  The model is in the scope only modulo its
+-- carrier's gaps (`CarrierGaps`).
+example : refined.map (·.scopeB registry.theory) = [true] ∧
+    raw.map (·.scopeB registry.theory) = [true] := by
+  decide +kernel
 
 /--
 info: 'Tamalean.Test.Sources.RefinedEntry.refined.checked' depends on axioms: [propext, Classical.choice, Quot.sound]
@@ -179,6 +184,19 @@ keep. -/
 
 #guard DH.registry_refinedTable.map (·.cases.length) == [9, 3, 2, 1, 3, 2]
 #guard DH.registry_sourceTable.map (·.cases.length) == [8, 4, 3, 2, 4, 3]
+
+-- **Which refined entries pass the test of the completeness statements' scope**, the kernel's
+-- verdict (`SourceEntry.scopeB`): those of `sign`, `pk`, `format` and a fresh name, as the raw
+-- ones do.  The entries of `exp` and `verify` have a normal-form condition in their goal, as
+-- their raw ones have, which the scope does not admit yet; their seed passes.  None has a leaf
+-- closed in Lean's context.
+example : DH.registry_refinedTable.map (·.scopeB registry.theory) =
+      [false, true, true, false, true, true] ∧
+    DH.registry_sourceTable.map (·.scopeB registry.theory) =
+      [false, true, true, false, true, true] ∧
+    DH.registry_refinedTable.all (·.seedsNoAtomB) = true ∧
+    DH.registry_refinedTable.all (·.closed.isEmpty) = true := by
+  decide +kernel
 
 -- In two cases of `KU(exp(?0, ?1))` the instance of `types` brings Bob's step
 -- (`OUT_BOB(m)`, logged by `Bob_recvAndSend`).  Its premise `Setup_Bob`, and the `!Sk` and

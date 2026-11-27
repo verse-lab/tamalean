@@ -101,4 +101,25 @@ criteria keep, in place of the frontend's raw table. -/
 
 source_table with [sources]
 
+/-- **Which entries of the refined table pass the test of the completeness statements' scope**,
+by the kernel's verdict (`SourceEntry.scopeB`): twelve of the fourteen, every one but those of
+`exp` and `verify`, whose goals have a normal-form condition, as their raw entries do, which the
+scope does not admit yet.  In every entry the seed, `sources`, passes: it is no atom
+(`SourceEntry.seedsNoAtomB`), and the entry's start, the seed in front of the goal, is as a seed
+of the scope is.  No entry has a leaf closed in Lean's context.  The seed holds on the traces the
+criteria keep by `sources` itself, which the table's certificate cites
+(`Refutation.Search.SeedsCertified.ofChecked` on `registry_refinedTable.checked`).  The model is
+in the scope modulo its carrier's gaps (`Completeness.lean`). -/
+example : registry_refinedTable.map (·.scopeB registry.theory) =
+      [false, true, true, true, true, true, true, true, true, false, true, true, true, true] ∧
+    registry_refinedTable.all (·.seedsNoAtomB) = true ∧
+    registry_refinedTable.all (·.closed.isEmpty) = true := by
+  decide +kernel
+
+/-- The seeds of the refined table hold on the traces the criteria keep: the table's certificate
+cites `sources`. -/
+example : Refutation.Search.SeedsCertified registry
+    (HasRedundancyCriteria.criteria (registry := registry)).NonRedundant registry_refinedTable :=
+  .ofChecked registry_refinedTable.checked
+
 end Tamalean.Examples.WireGuard

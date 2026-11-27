@@ -193,6 +193,103 @@ example : CertifiedGraphSourcesOn registry criteria.NonRedundant
     (SourceEntry.graphSources registry_refinedTable) :=
   inferInstance
 
+/-! ## The refined table in the completeness statements' scope
+
+NSLPK3's carrier has the certificate (`CarrierCertificate.of_structural`: it is structural), and
+its table refined by `types` is in the scope: every entry passes the
+test of the scope on its start, `types` seeded in front of its goal (`SourceEntry.scopeB`, which
+the kernel decides: no seed is an atom, and the start is as a seed is), and the seed holds on the
+traces the criteria keep, by `typesNR`, which the table's certificate cites
+(`SeedsCertified.ofChecked`).  So the statement about a `.spthy` lemma (`certify_proves_lemma`) is
+about `nonce_secrecy` with the refined table as the sources `certify` reads: before, an entry with
+seeds was outside the scope, and so was every lemma proved after the line. -/
+
+/-- The data `certify` runs with on NSLPK3 after the line (`builtinData`): the criteria's own, with
+the refined table as graph sources, and no table of premise goals, which the frontend makes for no
+model whose carrier passes the source table's carrier test. -/
+abbrev refinedD := builtinData registry [registryPairingHead] registry_mergeFacts
+  registryDeductionOrder (.ofConstruction registryFreshConstruction) registry_refinedTable []
+
+/-- They are the data of the model's criteria with the sources the line registers. -/
+example : refinedD = criteria.checkerData.withGraphSources
+    (DefaultGraphSourcesUnderCriteria.sources (registry := registry)) :=
+  congrArg criteria.checkerData.withGraphSources (List.append_nil _)
+
+/-- **Every entry of the refined table is in the scope**, by the kernel's verdict, and none has a
+leaf closed in Lean's context. -/
+example : registry_refinedTable.map (·.scopeB registry.theory) = [true, true, true] ∧
+    registry_refinedTable.all (·.closed.isEmpty) = true := by
+  decide +kernel
+
+private theorem evidence_eq : registryEvidence = RegistryEvidence.ofChecks registry :=
+  RegistryEvidence.eq_ofChecks _ (by decide +kernel) (by decide +kernel) (by decide +kernel)
+    (by decide +kernel) (by decide +kernel) (by decide +kernel)
+
+/-- **NSLPK3's refined table is in the scope** (`TableScope.of_scopeB`): each entry's plan check
+from its start, the seed in front of its goal, is the certificate's first part. -/
+private theorem refinedScope :
+    TableScope registry (refinedD.withGraphSources []) registry_refinedTable :=
+  TableScope.of_scopeB evidence_eq rfl
+    (fun e he => (registry_refinedTable.checked e he).checks) (by decide +kernel)
+    (by decide +kernel) (by decide +kernel)
+
+/-- **NSLPK3's model, with its refined table as its graph sources, is in the scope.** -/
+private theorem refinedModelScope : ModelScope registry refinedD where
+  rules := by decide +kernel
+  attacker := by decide +kernel
+  inFromSend := by decide +kernel
+  frFromFresh := by decide +kernel
+  nameRules := by decide +kernel
+  kuLogged := by decide +kernel
+  kuConcluded := by decide +kernel
+  frOnlyFromFr := by decide +kernel
+  sides := by decide +kernel
+  graphSources := ⟨registry_refinedTable, refinedScope, .ofTable (List.append_nil _)⟩
+  tables := ⟨fun s => by cases s <;> decide +kernel, fun a => by cases a <;> decide +kernel⟩
+  names := by decide +kernel
+  actionsAlone := by decide +kernel
+
+/-- `nonce_secrecy` as a formula, `not (Ex A B s #i. Secret(A, B, s) @ i & (Ex #j. K(s) @ j) &
+not (Ex #r. RevLtk(A) @ r) & not (Ex #r. RevLtk(B) @ r))`, grouped as the file's reader groups it
+(`&` to the left). -/
+abbrev nonceSecrecyFormula : TraceFormula protocolSig :=
+  let v (n : Nat) : protocolSig.GTermPattern := .metaVar ⟨n⟩
+  let revealed (n : Nat) : TraceFormula protocolSig :=
+    .neg (.exT ⟨1⟩ (.action (.ProtoAction .RevLtk [v n]) ⟨1⟩))
+  .neg (.exM .msg ⟨0⟩ (.exM .msg ⟨1⟩ (.exM .msg ⟨2⟩ (.exT ⟨0⟩
+    (.and (.and (.and (.action (.ProtoAction .Secret [v 0, v 1, v 2]) ⟨0⟩)
+      (.exT ⟨1⟩ (.action (.K (v 2)) ⟨1⟩))) (revealed 0)) (revealed 1))))))
+
+/-- The file's statement of `nonce_secrecy` is this formula, over every trace of the full
+attacker. -/
+example : Lemmas.nonce_secrecy =
+    ModuloTheory.Holds registry.withDestructorConstructions nonceSecrecyFormula := rfl
+
+/-- **`nonce_secrecy` is a lemma of the scope, with the refined table as its sources**
+(`LemmaScope`): the model's and the criteria's parts, the lemma's checks, which the kernel
+decides, and the table's entries certified by their plan checks and, for their seed, by `typesNR`
+(`SeedsCertified.ofChecked` on the table's certificate). -/
+private theorem nonceSecrecyScope : LemmaScope registry refinedD nonceSecrecyFormula []
+    [registryPairingHead] registryDeductionOrder (.ofConstruction registryFreshConstruction) where
+  model := refinedModelScope
+  carrier := .of_structural (by decide +kernel) (fun f => by cases f <;> decide +kernel)
+    (fun lr h => List.all_eq_true.mp (by decide +kernel) lr h)
+  criteria := (CriteriaScope.of_builtin registry_mergeFacts _ _ (by simp)).withSources _
+  closed := by decide +kernel
+  seed := by decide +kernel
+  negationDecided := by decide +kernel
+  guarded := by decide +kernel
+  sourcesCertified := ⟨registry_refinedTable, refinedScope,
+    .ofTable (List.append_nil _) (.ofChecked registry_refinedTable.checked)⟩
+
+/-- **`certify` proves `nonce_secrecy` as the `.spthy` file states it, with the refined table,
+reports an attack on it, or runs out of fuel**, whatever the fuel and the order of the moves
+(`certify_proves_lemma`), with no hypothesis left but the kernel's decisions, the model's
+declarations and `typesNR`. -/
+example (h : Heuristic protocolSig) (fuel : Nat) :=
+  certify_proves_lemma registry_mergeFacts nonceSecrecyScope (by decide +kernel) (by simp)
+    (heuristic := h) fuel "" true "attack" []
+
 /-! ## A lemma of the `.spthy` file
 
 `AlwaysStarts` of `induction_example.spthy`, stated by the reader against the full attacker

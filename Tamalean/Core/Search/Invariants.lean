@@ -16,6 +16,7 @@ import Tamalean.Core.Normalized.ConstraintEvalSound
 import Tamalean.Core.Proof.Constraints.TimeGuardSound
 import Tamalean.Core.Search.Invariant.Decompositions
 public import Tamalean.Core.Search.Invariant.Replacements
+public import Tamalean.Core.Search.Invariant.FormulasAside
 public import Tamalean.Core.Search.Invariant.Respelled
 
 /-!
@@ -51,9 +52,14 @@ form.  Every conjunct is kept respelled, for every carrier (`Invariant.respells`
 every term modulo the theory, the shape tests, and of a formula its skeleton and where its atoms
 mention the bound variables.
 
+No field reads a formula of its context that is no atom (`Invariant.readsNoFormula`,
+`Invariant/FormulasAside.lean`), so a part of a context that keeps the invariant keeps it
+without such formulas (`Invariant.of_keepsButFormulas`): the cases of a source table's entry with
+seeds, which leave the seeds out, keep it so.
+
 So a new invariant is one field here, one conjunct of `Invariant.conjunction` with its line in
-`Invariant.keeps`, `Invariant.rewrites`, `Invariant.replaces` and `Invariant.respells`, its
-obligations, one row of the table in `LIMITATIONS.md`, and the pinned count.
+`Invariant.keeps`, `Invariant.rewrites`, `Invariant.replaces`, `Invariant.respells` and
+`Invariant.readsNoFormula`, its obligations, one row of the table in `LIMITATIONS.md`, and the pinned count.
 
 That a realization of a reached context realizes the seed relates two contexts, so it is no field
 (`Reached.holds_seed`, `Invariant/SeedRealized.lean`).
@@ -341,6 +347,29 @@ theorem respells (registry : GRuleRegistry Sig) :
     .and (.onlyIf fun _ => noNormalForm_respells _) <| .and (chainStarts_respells _) <|
     .and (chainsAtKD_respells _) <| .and (guarded_respells _) <|
     .and (decided_respells _ false) <| .and (binders_respells _) (followed_respells _)
+
+/-- **No conjunct reads a formula of its context that is no atom**: each reads atoms, sort and
+normal-form conditions and the graph, or tests a formula by itself
+(`Invariant/FormulasAside.lean`). -/
+theorem readsNoFormula (registry : GRuleRegistry Sig) : (conjunction registry).ReadsNoFormula :=
+  open LocalInv.ReadsNoFormula in
+  and (shapeInv_readsNoFormula _) <| and (nodesOfRegistryInv_readsNoFormula _) <|
+    and takersCoverInv_readsNoFormula <| and sidesRecordedInv_readsNoFormula <|
+    and unifiedInv_readsNoFormula <| and kuLoggedInv_readsNoFormula <|
+    and (onlyIf noNormalFormInv_readsNoFormula) <| and chainStartsInv_readsNoFormula <|
+    and chainsAtKDInv_readsNoFormula <| and guardedInv_readsNoFormula <|
+    and (decidedInv_readsNoFormula false) <| and bindersInv_readsNoFormula
+      followedInv_readsNoFormula
+
+/-- **A part of a context that keeps the invariant keeps it, where it keeps every constraint but
+formulas that are no atoms** (`KeepsButFormulas`): no conjunct reads such a formula
+(`Invariant.readsNoFormula`).  The cases of a source table's entry, which leave its seeds out of
+the plan's leaves, keep it so (`TableScope.invariant`). -/
+theorem of_keepsButFormulas {registry : GRuleRegistry Sig} {C C' : Ctx Sig}
+    (h : Invariant registry C) (hsub : ∀ c ∈ C', c ∈ C) (hk : KeepsButFormulas C C') :
+    Invariant registry C' :=
+  .ofConjunction <| LocalInv.holds_of_keepsButFormulas (readsNoFormula registry) h.toConjunction
+    hsub hk
 
 /-- **Two contexts that keep the invariant keep it together**: goodness only grows with the
 context. -/

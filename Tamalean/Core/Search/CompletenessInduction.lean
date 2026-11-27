@@ -265,10 +265,10 @@ goals where it has one), in any order of the moves (`heuristic`: `certify … ra
 `certify by_induction` reads off the step case, `Induction.hypothesisFormulas`), neither of which
 the plan checker or the scope reads (`checkLeafPlan_withSearch`, `CasesScope.withSearch`), with
 graph sources certified as the statement about `certify` asks of a lemma (`hsources`, the condition
-`LemmaScope.sourcesCertified`: each an entry of a source table of the scope, or a source certified
-over the traces the built-in criteria keep), for a lemma whose bridges to the registry's attacker
-the kernel decides on the lemma under its restrictions (`TraceFormula.stuckInvariantB`), with reused
-lemmas that hold, and with any fuel:
+`LemmaScope.sourcesCertified`: each an entry of a source table of the scope whose seeds hold on the
+traces the built-in criteria keep, or a source certified over those traces), for a lemma whose
+bridges to the registry's attacker the kernel decides on the lemma under its restrictions
+(`TraceFormula.stuckInvariantB`), with reused lemmas that hold, and with any fuel:
 
 * where the search answers `certify` a plan that hands no leaf to Lean's context for every step
   case, `φ` holds under `Rs` as the `.spthy` file states it: against the full attacker, on every
@@ -344,7 +344,7 @@ theorem certify_proves_lemma_cases {registry : GRuleRegistry Sig} [ModuloTheory 
       SourceEntry.graphSourcesWithPremises premiseTable,
       g.ExtendsOn registry (Builtin.criteria registry heads B F).NonRedundant :=
     fun g hg => match hG.sources g hg with
-      | .inl ⟨_, he, h⟩ => h ▸ SourceEntry.graphExtendsOn registry _ (hT.checkedOn _ he)
+      | .inl ⟨_, he, h, hs⟩ => h ▸ SourceEntry.graphExtendsOn registry _ (hT.checkedOn _ he hs)
       | .inr h => h
   obtain ⟨hplans, hcases⟩ := certify_never_stuck_cases S hL (Builtin.criteria registry heads B F)
     (G := SourceEntry.graphSources table ++ SourceEntry.graphSourcesWithPremises premiseTable)

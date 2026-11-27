@@ -327,7 +327,7 @@ the lemma's bridges to the registry's attacker. -/
 example (h : Heuristic _) (H : Tamalean.Core.Refutation.Checker.Ctx _ → List (NNFFormula _)) (fuel : Nat) :=
   certify_proves_lemma_cases registry_mergeFacts
   (casesScope [] (by decide +kernel) (by decide +kernel) (by decide +kernel))
-  ⟨registry_sourceTable, tableScope, .ofTable rfl⟩ (by decide +kernel) (by simp)
+  ⟨registry_sourceTable, tableScope, .ofTable rfl (.unseeded rfl)⟩ (by decide +kernel) (by simp)
   (heuristic := h) (hypotheses := H) fuel "" true "attack" []
 
 /-- Plans for the step case of `AlwaysStarts` prove the lemma as the `.spthy` file states it, in
@@ -343,13 +343,13 @@ example (h : Heuristic _) (H : Tamalean.Core.Refutation.Checker.Ctx _ → List (
   (ModuloTheory.holdsUnder_iff [] _).mp
     ((certify_proves_lemma_cases registry_mergeFacts
       (casesScope [] (by decide +kernel) (by decide +kernel) (by decide +kernel))
-      ⟨registry_sourceTable, tableScope, .ofTable rfl⟩ (by decide +kernel) (by simp)
+      ⟨registry_sourceTable, tableScope, .ofTable rfl (.unseeded rfl)⟩ (by decide +kernel) (by simp)
       (heuristic := h) (hypotheses := H) fuel "" true "attack" []).1 hplans)
 
 example (h : Heuristic _) (H : Tamalean.Core.Refutation.Checker.Ctx _ → List (NNFFormula _)) (fuel : Nat) :=
   certify_proves_lemma_cases registry_mergeFacts
   (casesScope [startsOnce] (by decide +kernel) (by decide +kernel) (by decide +kernel))
-  ⟨registry_sourceTable, tableScope, .ofTable rfl⟩ (by decide +kernel) (by simp)
+  ⟨registry_sourceTable, tableScope, .ofTable rfl (.unseeded rfl)⟩ (by decide +kernel) (by simp)
   (heuristic := h) (hypotheses := H) fuel "" true "attack" []
 
 /--
