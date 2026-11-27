@@ -20,9 +20,14 @@ Measured on 2026-11-27 on a laptop, over the refined table, with the two loop le
 the oracle was ported, with and without the product split and forbidden exponentiation (not yet
 merged): every run of `auth_resp`, `auth_init` and `forward_secrecy` runs out of fuel at 26, 36 and
 52, except `auth_init` at 52 under the rule with the split, which gives no verdict within 30
-minutes.  The paths take Tamarin's goals in Tamarin's order but spend more moves on them: a refined
-table case whose step still has open premises (Tamarin saturates its refined sources), the table's
-`exp` entry, which does not apply at a named product, and a source case's equation solved late.
+minutes.  The paths took Tamarin's goals in Tamarin's order but spent more moves on them.  Since
+then a refined table's cases solve the premises of the steps the sources lemma brings, a source
+case's unification with its use comes first, and the table's `exp` entry applies at a named
+product, as Tamarin's source of `KU(x^y)` does (`Constraint.foundAfterDefs`).  Ranked by the
+oracle, every run still runs out of fuel at 26, and at 36 and 52 every run but `auth_init` at 36
+gives no verdict within 30 minutes; `forward_secrecy`'s paths end at the `KU` of a product, which
+the product split (not yet merged) splits into its factors'.  With the product split and forbidden
+exponentiation added, `auth_resp` proves at 36.
 
 Tamarin proves them in 89, 108 and 670 steps.
 -/

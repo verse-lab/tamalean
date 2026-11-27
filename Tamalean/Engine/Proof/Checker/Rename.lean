@@ -15,7 +15,8 @@ A renamed constraint means what the constraint means under the composed valuatio
 binder of a formula captures a substituted variable, and the substitute of each metavariable of a
 normal-form condition has a normal-form instance (`Constraint.renameSafe`): by its shape, or
 because the metavariable is one whose substitute the using context says is a normal form (a
-metavariable under the goal's own normal-form condition, `SourceEntry.normalMetas`).
+metavariable under a normal-form condition of the goal that the using context has as written,
+`knownMetasAt`).
 
 The cases of a source table's entry are renamed so at a use (`SourceEntry.caseAt`,
 `Sources/SourceCases.lean`), by the renaming lemma (`leaf_rename_holds`, `checkLeafPlan_rename`).
@@ -50,8 +51,9 @@ metavariable of a normal-form condition (`irreducible`, or `irreducibleAC` up to
 of AC factors) has a normal-form instance under normal forms.  It has one
 when its shape says so (`evalNormal`: a metavariable has), or when the metavariable is one of
 `known`, whose substitutes the caller knows to have one: at a use of a source table's entry, the
-metavariables under the goal's own normal-form conditions, which the using context has, so that
-each substitute is a subterm of a normal form (`GTheory.subtermNormal`). -/
+metavariables under the goal's own normal-form conditions that the using context has as written
+(`knownMetasAt`), so that each substitute is a subterm of a normal form
+(`GTheory.subtermNormal`). -/
 def Constraint.renameSafe (T : GTheory Sig) (σ : TermMetaId → Sig.GTermPattern)
     (ρ : TimeMetaId → TimeMetaId) (known : List TermMetaId) : Constraint Sig → Bool
   | .formula φ => φ.captureFree σ ρ
