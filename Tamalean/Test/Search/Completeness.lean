@@ -1529,7 +1529,14 @@ declarations: the lemma's scope above, its bridges to the registry's attacker
 (`FullAttackerRequirements`), which the frontend declares.  No table
 certificate is taken: the scope's table condition gives it. -/
 example (fuel : Nat) := certify_proves_lemma registry_mergeFacts nonceSecrecyScope
-  (by decide +kernel) (by simp) fuel "" true "attack" []
+  (by decide +kernel) (by simp) (heuristic := .searchOrder) fuel "" true "attack" []
+
+/-- **The same in any order of the moves** (`certify … ranked_by h`, a model's
+`DefaultHeuristic`): the scope is stated on the data without the heuristic, which neither the
+plan checker nor the scope reads. -/
+example (h : Tamalean.Core.Refutation.Heuristic _) (fuel : Nat) :=
+  certify_proves_lemma registry_mergeFacts nonceSecrecyScope (by decide +kernel) (by simp)
+    (heuristic := h) fuel "" true "attack" []
 
 end MinimalPSK
 

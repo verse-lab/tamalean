@@ -287,12 +287,13 @@ private theorem casesScope (Rs : List (TraceFormula protocolSig))
   cases := List.all_eq_true.mp hcases
   negationDecided := hneg
 
-example (fuel : Nat) := certify_never_stuck_cases
+example (h : Heuristic _) (H : Tamalean.Core.Refutation.Checker.Ctx _ → List (NNFFormula _)) (fuel : Nat) :=
+  certify_never_stuck_cases
   (casesScope [] (by decide +kernel) (by decide +kernel) (by decide +kernel)) (by simp)
   HasRedundancyCriteria.criteria (hR := by prefix_closed)
   (G := Tamalean.Core.Refutation.Checker.SourceEntry.graphSources registry_sourceTable)
   (evidence_eq ▸ Tamalean.Core.Refutation.Checker.SourceEntry.graphSourcesExtendOn registry _
-    registry_sourceTable.checked) rfl fuel "" true "attack" []
+    registry_sourceTable.checked) rfl h H fuel "" true "attack" []
 
 /--
 info: 'Tamalean.Core.Refutation.Search.certify_never_stuck_cases' depends on axioms: [propext, Classical.choice, Quot.sound]
@@ -300,12 +301,13 @@ info: 'Tamalean.Core.Refutation.Search.certify_never_stuck_cases' depends on axi
 #guard_msgs in
 #print axioms certify_never_stuck_cases
 
-example (fuel : Nat) := certify_never_stuck_cases
+example (h : Heuristic _) (H : Tamalean.Core.Refutation.Checker.Ctx _ → List (NNFFormula _)) (fuel : Nat) :=
+  certify_never_stuck_cases
   (casesScope [startsOnce] (by decide +kernel) (by decide +kernel) (by decide +kernel)) (by simp)
   HasRedundancyCriteria.criteria (hR := by prefix_closed)
   (G := Tamalean.Core.Refutation.Checker.SourceEntry.graphSources registry_sourceTable)
   (evidence_eq ▸ Tamalean.Core.Refutation.Checker.SourceEntry.graphSourcesExtendOn registry _
-    registry_sourceTable.checked) rfl fuel "" true "attack" []
+    registry_sourceTable.checked) rfl h H fuel "" true "attack" []
 
 end InductionExample
 
@@ -436,11 +438,12 @@ private theorem casesScope :
       registry.theory) = true by decide +kernel)
   negationDecided := by decide +kernel
 
-example (fuel : Nat) := certify_never_stuck_cases casesScope (by simp)
+example (h : Heuristic _) (H : Tamalean.Core.Refutation.Checker.Ctx _ → List (NNFFormula _)) (fuel : Nat) :=
+  certify_never_stuck_cases casesScope (by simp)
   HasRedundancyCriteria.criteria (hR := by prefix_closed)
   (G := Tamalean.Core.Refutation.Checker.SourceEntry.graphSources registry_sourceTable)
   (evidence_eq ▸ Tamalean.Core.Refutation.Checker.SourceEntry.graphSourcesExtendOn registry _
-    registry_sourceTable.checked) rfl fuel "" true "attack" []
+    registry_sourceTable.checked) rfl h H fuel "" true "attack" []
 
 end InductionMutual
 

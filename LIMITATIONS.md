@@ -2945,7 +2945,15 @@ sources and no table besides), as `certify` runs, `certify_proves` states that
 `certify` proves the lemma over the traces `R` keeps, reports an attack the
 kernel's check accepts, or runs out of fuel, with nothing proved in Lean's context
 (`certifyData_plan_refutes` for the seed); MinimalPSK's nonce secrecy is an
-instance (`Tamalean/Test/Search/Completeness.lean`). On the data `certify`
+instance (`Tamalean/Test/Search/Completeness.lean`). The data may carry an
+order of the moves (`certify … ranked_by h`, a model's `DefaultHeuristic`) and
+the induction hypotheses of a step case (`certify by_induction`)
+(`CriteriaData.withHeuristic`, `CriteriaData.withHypotheses`): the plan checker
+reads neither (`checkLeafPlan_withSearch`), and neither does the scope
+(`Scope.withSearch`, `LemmaScope.withSearch`, `CasesScope.withSearch`), so
+`certify_proves`, `certify_proves_lemma` (for any heuristic) and
+`certify_never_stuck_cases` (for any heuristic, and for the hypotheses each step
+case is searched with) are stated over the data `certify` runs with. On the data `certify`
 builds for a model, the built-in criteria's own data with the model's source table as graph
 sources (`builtinData`), these premises are the scope's: the scope's table
 condition asks that each entry be checked with the criteria's own data and have
@@ -2969,7 +2977,8 @@ each step case as they are: `certify_never_stuck_cases`
 (`Tamalean/Core/Search/CompletenessInduction.lean`) states, for a lemma `φ` under
 restrictions `Rs` whose step cases, with the reused lemmas seeded, are of the
 scope (`CasesScope`, which the kernel decides on the lemma), that plans for all
-of them prove `φ` under `Rs` over the traces `R` keeps, and that the search for
+of them, each searched with its induction hypotheses marked, prove `φ` under
+`Rs` over the traces `R` keeps, and that the search for
 each gives such a plan, an attack whose trace violates `φ` under `Rs`, or a
 failure only where the fuel ran out. It asks that `R` keep the prefixes of the
 traces it keeps (`RedundancyCriteria.PrefixClosed`), as the induction does:

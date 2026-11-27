@@ -170,6 +170,70 @@ theorem _root_.Tamalean.Core.Refutation.NamedCloser.check_withGraphSources
     c.check registry (D.withGraphSources S) ctx = c.check registry D ctx := by
   cases c <;> rfl
 
+/-! ### What the plan checker does not read
+
+The search's data carry two fields for the search alone: the order in which it takes its moves
+(`CriteriaData.heuristic`, `certify … ranked_by h` or a model's `DefaultHeuristic`) and the
+induction hypotheses of a step case (`CriteriaData.hypotheses`, `certify by_induction`).  The plan
+checker reads neither: its verdict on a plan is the same with the data the search ran with and
+with the criteria's data and graph sources alone. -/
+
+/-- A named closer reads neither the search's heuristic nor the induction hypotheses. -/
+theorem _root_.Tamalean.Core.Refutation.NamedCloser.check_withSearch
+    {registry : GRuleRegistry Sig} [RegistryEvidence registry] {D : CriteriaData Sig}
+    {h : Heuristic Sig} {H : List (NNFFormula Sig)} {ctx : Ctx Sig} (c : NamedCloser) :
+    c.check registry ((D.withHeuristic h).withHypotheses H) ctx = c.check registry D ctx := by
+  cases c <;> rfl
+
+/-- A reduction of a plan reads neither the search's heuristic nor the induction hypotheses. -/
+theorem checkReductionFromG_withSearch {registry : GRuleRegistry Sig} [RegistryEvidence registry]
+    {D : CriteriaData Sig} {h : Heuristic Sig} {H : List (NNFFormula Sig)} {next : Supply}
+    {ctx : Ctx Sig} (r : Reduction Sig) :
+    checkReductionFromG registry ((D.withHeuristic h).withHypotheses H) next ctx r =
+      checkReductionFromG registry D next ctx r := by
+  cases r <;> rfl
+
+mutual
+/-- **The plan checker reads neither the search's heuristic nor the induction hypotheses**, from
+a supply. -/
+theorem checkLeafPlanFrom_withSearch {registry : GRuleRegistry Sig} [RegistryEvidence registry]
+    {D : CriteriaData Sig} {h : Heuristic Sig} {H : List (NNFFormula Sig)} :
+    ∀ (plan : LeafPlan Sig) (next : Supply) (ctx : Ctx Sig),
+      checkLeafPlanFrom registry ((D.withHeuristic h).withHypotheses H) next ctx plan =
+        checkLeafPlanFrom registry D next ctx plan
+  | .leaf .lean, _, _ => rfl
+  | .leaf (.closer c keep), _, ctx => by
+      simp only [checkLeafPlanFrom, NamedCloser.check_withSearch]
+  | .reduce r plans, next, ctx => by
+      simp only [checkLeafPlanFrom, checkReductionFromG_withSearch]
+      cases checkReductionFromG registry D next ctx r with
+      | none => rfl
+      | some cases => exact checkLeafPlanListFrom_withSearch cases plans
+/-- Companion of `checkLeafPlanFrom_withSearch`. -/
+theorem checkLeafPlanListFrom_withSearch {registry : GRuleRegistry Sig}
+    [RegistryEvidence registry] {D : CriteriaData Sig} {h : Heuristic Sig}
+    {H : List (NNFFormula Sig)} :
+    ∀ (cases : List (Supply × Ctx Sig)) (plans : List (LeafPlan Sig)),
+      checkLeafPlanListFrom registry ((D.withHeuristic h).withHypotheses H) cases plans =
+        checkLeafPlanListFrom registry D cases plans
+  | [], [] => rfl
+  | [], _ :: _ => rfl
+  | _ :: _, [] => rfl
+  | c :: cases, plan :: plans => by
+      simp only [checkLeafPlanListFrom, checkLeafPlanFrom_withSearch plan c.1 c.2,
+        checkLeafPlanListFrom_withSearch cases plans]
+end
+
+/-- **The plan checker reads neither the search's heuristic nor the induction hypotheses**: it
+accepts a plan with the data the search ran with exactly where it accepts it with the data
+without them. -/
+theorem checkLeafPlan_withSearch {registry : GRuleRegistry Sig} [RegistryEvidence registry]
+    {D : CriteriaData Sig} {h : Heuristic Sig} {H : List (NNFFormula Sig)} (ctx : Ctx Sig)
+    (plan : LeafPlan Sig) :
+    checkLeafPlan registry ((D.withHeuristic h).withHypotheses H) ctx plan =
+      checkLeafPlan registry D ctx plan :=
+  checkLeafPlanFrom_withSearch plan _ ctx
+
 section SoundGraph
 
 variable (registry : GRuleRegistry Sig) [RegistryEvidence registry]
