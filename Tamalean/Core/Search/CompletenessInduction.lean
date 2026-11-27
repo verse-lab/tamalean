@@ -4,6 +4,8 @@ public import Tamalean.Core.Search.Completeness
 public import Tamalean.Core.Search.InductionStepSound
 import Tamalean.Core.Search.GuardedSeed
 public import Tamalean.Core.Normalized.WitnessSound
+import Tamalean.Core.Proof.Checker.RedundancyPrefixClosed
+import Tamalean.Core.FullAttacker.Bridge
 
 /-!
 # The completeness statement for a lemma proved by induction
@@ -21,6 +23,11 @@ of the trace is against that lemma.  The scope is asked of each step case (`Case
 conditions the kernel decides on the lemma.  The criteria must keep the prefixes of the traces
 they keep (`RedundancyCriteria.PrefixClosed`), as the induction does: every package of criteria the
 tactics build does.
+
+On the data `certify` builds for a model (`builtinData`), whose criteria keep prefixes, in any
+order of the moves and with each step case's induction hypotheses marked, plans for every step
+case prove the lemma as the `.spthy` file states it, against the full attacker on every trace the
+restrictions admit (`certify_proves_lemma_cases`), as `certify_proves_lemma` says of `certify`.
 -/
 
 public section
@@ -240,5 +247,108 @@ theorem certify_never_stuck_cases {registry : GRuleRegistry Sig}
         · exact ha
       exact evalT_of_check hc h
     · exact .inr (.inr hf)
+
+/-! ## The statement about a `.spthy` lemma proved by induction -/
+
+/-- **`certify by_induction` proves a `.spthy` lemma of the scope, reports an attack on it, or runs
+out of fuel.**  For a model and a lemma `φ` under the restrictions `Rs` of the scope
+(`CasesScope`), where the search for each step case runs with the data `certify` builds for the
+model (`builtinData`: the built-in criteria's own data with the model's source table as graph
+sources), in any order of the moves (`heuristic`: `certify … ranked_by h`, a model's
+`DefaultHeuristic`) and with the induction hypotheses of the step case marked (`hypotheses`, which
+`certify by_induction` reads off the step case, `Induction.hypothesisFormulas`), neither of which
+the plan checker or the scope reads (`checkLeafPlan_withSearch`, `CasesScope.withSearch`), with
+graph sources certified as the statement about `certify` asks of a lemma
+(`hsources`, the condition `LemmaScope.sourcesCertified`: each an entry of a source table of the
+scope, or a source certified over the traces the built-in criteria keep), for a lemma whose
+bridges to the registry's attacker the kernel decides on the lemma under its restrictions
+(`TraceFormula.stuckInvariantB`), with reused lemmas that hold, and with any fuel:
+
+* where the search answers `certify` a plan that hands no leaf to Lean's context for every step
+  case, `φ` holds under `Rs` as the `.spthy` file states it: against the full attacker, on every
+  trace the restrictions admit (`ModuloTheory.HoldsUnder` over
+  `GRuleRegistry.withDestructorConstructions`; with no restriction, this is `ModuloTheory.Holds`
+  of `φ` itself, `ModuloTheory.holdsUnder_iff`);
+* and what the search answers `certify` for each step case is such a plan, an attack whose trace
+  violates `φ` under `Rs`, or a failure only where the search ran out of fuel at every leaf it
+  failed with.
+
+From `certify_never_stuck_cases`: the built-in criteria keep the prefixes of the traces they keep
+(`RedundancyCriteria.PrefixClosed`), their evidence is sound by the model's facts about its rules
+(`Builtin.evidence_sound`: `MergeFacts`), and the lemma over the traces they keep is the lemma
+over every trace (`RedundancyCriteria.holds_iff`) and against the full attacker
+(`ModuloTheory.holds_withDestructorConstructions_iff`, with the model's
+`FullAttackerRequirements`), as in `certify_proves_lemma`. -/
+theorem certify_proves_lemma_cases {registry : GRuleRegistry Sig} [ModuloTheory registry]
+    [FullAttackerRequirements registry]
+    {heads : List (TransparentHead registry)} {B : DeductionOrder.Requirements registry heads}
+    {F : DeductionOrder.FreshRequirements registry B.deduction.deduction}
+    (hm : MergeFacts registry) {table : List (SourceEntry Sig)}
+    {Rs : List (TraceFormula Sig)} {φ : TraceFormula Sig} {lemmas : List (ReusableLemma registry)}
+    (S : CasesScope registry (builtinData registry heads hm B F table) Rs φ lemmas heads B F)
+    (hsources : ∃ T, TableScope registry
+        ((builtinData registry heads hm B F table).withGraphSources []) T ∧
+      SourcesCertified registry (builtinData registry heads hm B F table) T
+        (Builtin.criteria registry heads B F).NonRedundant)
+    (hφ : (φ.restricted Rs).stuckInvariantB = true) (hL : ∀ L ∈ lemmas, L.Holds)
+    {heuristic : Heuristic Sig} {hypotheses : Ctx Sig → List (NNFFormula Sig)}
+    (fuel : Nat) (raise : String) (builtinCriteria : Bool) (noun : String)
+    (probablyFalse : List String) :
+    ((∀ ctx ∈ stepCases Rs φ, ∃ d, certifyData registry
+        (((builtinData registry heads hm B F table).withHeuristic heuristic).withHypotheses
+          (hypotheses ctx)) lemmas fuel (certifyCase ctx lemmas) raise
+        (some ⟨(φ.restricted Rs).neg, builtinCriteria, noun⟩) probablyFalse =
+          .plan d ∧ d.leaves = []) →
+      ModuloTheory.HoldsUnder registry.withDestructorConstructions Rs φ) ∧
+    ∀ ctx ∈ stepCases Rs φ,
+      (∃ d, certifyData registry
+          (((builtinData registry heads hm B F table).withHeuristic heuristic).withHypotheses
+            (hypotheses ctx)) lemmas fuel (certifyCase ctx lemmas) raise
+          (some ⟨(φ.restricted Rs).neg, builtinCriteria, noun⟩) probablyFalse = .plan d ∧
+          d.leaves = []) ∨
+      (∃ w d text, encodeWitness w = some d ∧
+        Wanted.accepts registry
+          (((builtinData registry heads hm B F table).withHeuristic heuristic).withHypotheses
+            (hypotheses ctx))
+          ⟨(φ.restricted Rs).neg, builtinCriteria, noun⟩ w = true ∧
+        certifyData registry
+          (((builtinData registry heads hm B F table).withHeuristic heuristic).withHypotheses
+            (hypotheses ctx)) lemmas fuel (certifyCase ctx lemmas) raise
+          (some ⟨(φ.restricted Rs).neg, builtinCriteria, noun⟩) probablyFalse = .trace d text ∧
+        ¬ (φ.restricted Rs).evalT registry.theory (traceOfD registry w)
+          (TraceFormula.dummyTV Sig) TraceFormula.dummyIV) ∨
+      (∃ ls msg, synthPlanE registry
+          (((builtinData registry heads hm B F table).withHeuristic heuristic).withHypotheses
+            (hypotheses ctx)) fuel (certifyCase ctx lemmas) = .error ls ∧
+        ls ≠ [] ∧
+        (∀ l ∈ ls, OutOfFuel registry
+          (((builtinData registry heads hm B F table).withHeuristic heuristic).withHypotheses
+            (hypotheses ctx)) l) ∧
+        certifyData registry
+          (((builtinData registry heads hm B F table).withHeuristic heuristic).withHypotheses
+            (hypotheses ctx)) lemmas fuel (certifyCase ctx lemmas) raise
+          (some ⟨(φ.restricted Rs).neg, builtinCriteria, noun⟩) probablyFalse = .failure msg) := by
+  let := Builtin.evidence registry heads hm B F
+  have := Builtin.evidence_sound registry heads hm B F
+  obtain ⟨T, hT, hG⟩ := hsources
+  -- each graph source is certified: an entry of the scope's table by its plan check, with the
+  -- criteria's own data, and every other source by its own certificate
+  have hsrc : ∀ g ∈ SourceEntry.graphSources table,
+      g.ExtendsOn registry (Builtin.criteria registry heads B F).NonRedundant :=
+    fun g hg => match hG.sources g hg with
+      | .inl ⟨_, he, h⟩ => h ▸ SourceEntry.graphExtendsOn registry _ (hT.checkedOn _ he)
+      | .inr h => h
+  obtain ⟨hplans, hcases⟩ := certify_never_stuck_cases S hL (Builtin.criteria registry heads B F)
+    (G := SourceEntry.graphSources table) hsrc rfl heuristic hypotheses fuel raise builtinCriteria
+    noun probablyFalse
+  refine ⟨fun h => ?_, hcases⟩
+  have hb : (φ.restricted Rs).bridgeableB = true := by
+    simp only [TraceFormula.stuckInvariantB, Bool.and_eq_true] at hφ
+    exact hφ.1.1
+  exact (ModuloTheory.holdsUnder_iff Rs φ).mpr
+    ((ModuloTheory.holds_withDestructorConstructions_iff
+      (FullAttackerRequirements.requirements (registry := registry)) hφ).mpr
+      ((ModuloTheory.holds_iff registry _).mpr
+        (((Builtin.criteria registry heads B F).holds_iff hb).mpr (hplans h))))
 
 end Tamalean.Core.Refutation.Search
