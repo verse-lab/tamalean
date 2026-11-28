@@ -467,8 +467,8 @@ private def theoremLemmas (theorems : Array Syntax) (registry? : Option Expr)
 the step tactics and the search for a trace read (`DefaultGraphSourcesUnderCriteria`, at the
 default priority, above the frontend's `mid`), with its certificate over those traces
 (`CertifiedGraphSourcesOn`, from `T.checked` by `SourceEntry.graphSourcesExtendOn`).  The table of
-the model's premise goals that the frontend makes for a model outside the completeness statements'
-scope (`<registry>_premiseTable`, the frontend's name for it) stays registered: it follows the
+the model's premise goals that the frontend makes beside the model's source table
+(`<registry>_premiseTable`, the frontend's name for it) stays registered: it follows the
 table (`SourceEntry.graphSourcesWithPremises`), as in the frontend's own registration, and the
 certificate covers both (`GraphSource.extendsOn_append`).  A model file that registers graph
 sources of its own after this overrides them, to put a source of its own in front of the table,

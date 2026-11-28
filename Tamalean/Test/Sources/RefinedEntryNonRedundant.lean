@@ -30,7 +30,8 @@ decrypted down to the nonce each received, where the chain waits; its refined so
   them (its `▶₁` of `I_1`, and `▶₀` and `▶₂` of `R_1`): no case leaves a premise open.
 * **The certificate** cites `types`' theorem over the traces the criteria keep
   (`ReusableLemma.seeded_holdsOn`), and the line registers the table, with it, as the model's graph
-  sources for those traces, in place of the model's table.
+  sources for those traces, in place of the model's table and followed by the frontend's table of
+  premise goals (`registry_premiseTable`).
 * **A lemma of the `.spthy` file**, stated by its definition `Lemmas.l` against the full attacker,
   refines its model's table too (`InductionExample.alwaysStarts`).
 * **Where the command refuses** a theorem: one about another model than the others, one whose
@@ -40,9 +41,9 @@ decrypted down to the nonce each received, where the chain waits; its refined so
 
 **`nonce_secrecy`** (Tamarin: 54 steps).  With `types` seeded into the search instead
 (`certify with_nonredundant [typesLemma]`), the search instantiates it at every receiving step and
-gives no verdict in 30 minutes.  With the refined table `certify` finds a plan of 396 nodes and
-150 leaves, 117 of them closed by the closer for a fresh name taken twice, in about 4 s and 161,000
-heartbeats, under the default `maxHeartbeats` of 200,000.  The kernel checks that plan in pieces
+gives no verdict in 30 minutes.  With the refined table, and the frontend's table of premise goals
+behind it, `certify` finds a plan of 392 nodes and 150 leaves, 117 of them closed by the closer for
+a fresh name taken twice, in a few seconds, under the default `maxHeartbeats` of 200,000.  The kernel checks that plan in pieces
 of at most 200 nodes (`tamalean.kernelPieceNodes`), each in a declaration of its own: in one
 declaration the Lean process peaked at 6.8 GB.  It is stated at the end of this file, with
 `Elab.async false`: the kernel then checks the piece's theorem on the tactic's thread, and its
@@ -184,13 +185,16 @@ info: 'Tamalean.Test.Tactics.TraceInduction.NSLPK3.registry_refinedTable.checked
 /-! ## The refined table as the model's sources
 
 The line registers the table as the model's graph sources over the traces the criteria keep, in
-place of the model's table, with its certificate: `certify` and the step tactics read it. -/
+place of the model's table and followed by the frontend's table of premise goals, with its
+certificate: `certify` and the step tactics read it. -/
 
 example : DefaultGraphSourcesUnderCriteria.sources (registry := registry) =
-    SourceEntry.graphSources registry_refinedTable := rfl
+    SourceEntry.graphSources registry_refinedTable ++
+      SourceEntry.graphSourcesWithPremises registry_premiseTable := rfl
 
 example : CertifiedGraphSourcesOn registry criteria.NonRedundant
-    (SourceEntry.graphSources registry_refinedTable) :=
+    (SourceEntry.graphSources registry_refinedTable ++
+      SourceEntry.graphSourcesWithPremises registry_premiseTable) :=
   inferInstance
 
 /-! ## The refined table in the completeness statements' scope
@@ -200,20 +204,21 @@ its table refined by `types` is in the scope: every entry passes the
 test of the scope on its start, `types` seeded in front of its goal (`SourceEntry.scopeB`, which
 the kernel decides: no seed is an atom, and the start is as a seed is), and the seed holds on the
 traces the criteria keep, by `typesNR`, which the table's certificate cites
-(`SeedsCertified.ofChecked`).  So the statement about a `.spthy` lemma (`certify_proves_lemma`) is
-about `nonce_secrecy` with the refined table as the sources `certify` reads: before, an entry with
-seeds was outside the scope, and so was every lemma proved after the line. -/
+(`SeedsCertified.ofChecked`); the frontend's table of premise goals, which follows it, is in the
+scope too (`PremiseTableScope`).  So the statement about a `.spthy` lemma (`certify_proves_lemma`)
+is about `nonce_secrecy` with the sources `certify` reads: before, an entry with seeds was outside
+the scope, and so was every lemma proved after the line. -/
 
 /-- The data `certify` runs with on NSLPK3 after the line (`builtinData`): the criteria's own, with
-the refined table as graph sources, and no table of premise goals, which the frontend makes for no
-model whose carrier passes the source table's carrier test. -/
+the refined table and the frontend's table of premise goals as graph sources. -/
 abbrev refinedD := builtinData registry [registryPairingHead] registry_mergeFacts
-  registryDeductionOrder (.ofConstruction registryFreshConstruction) registry_refinedTable []
+  registryDeductionOrder (.ofConstruction registryFreshConstruction) registry_refinedTable
+  registry_premiseTable
 
 /-- They are the data of the model's criteria with the sources the line registers. -/
 example : refinedD = criteria.checkerData.withGraphSources
     (DefaultGraphSourcesUnderCriteria.sources (registry := registry)) :=
-  congrArg criteria.checkerData.withGraphSources (List.append_nil _)
+  rfl
 
 /-- **Every entry of the refined table is in the scope**, by the kernel's verdict, and none has a
 leaf closed in Lean's context. -/
@@ -233,7 +238,30 @@ private theorem refinedScope :
     (fun e he => (registry_refinedTable.checked e he).checks) (by decide +kernel)
     (by decide +kernel) (by decide +kernel)
 
-/-- **NSLPK3's model, with its refined table as its graph sources, is in the scope.** -/
+/-- **NSLPK3's carrier has the certificate** (`CarrierCertificate.of_structural`). -/
+private theorem carrierCertificate : CarrierCertificate registry :=
+  .of_structural (by decide +kernel) (fun f => by cases f <;> decide +kernel)
+    (fun lr h => List.all_eq_true.mp (by decide +kernel) lr h)
+
+/-- **NSLPK3's table of premise goals is in the scope** (`PremiseTableScope`): the kernel decides
+that each of its ten entries passes the test of a premise entry (`SourceEntry.premiseScopeB`). -/
+theorem premiseTableScope : PremiseTableScope registry D registry_premiseTable :=
+  ⟨by decide +kernel, rfl, by decide +kernel⟩
+
+/-- NSLPK3's rules pass the shape tests of the scope. -/
+theorem rulesPass : RulesPass ShapeTest.scope registry :=
+  rulesPass_scope ⟨by decide +kernel, by decide +kernel⟩ (by decide +kernel) (by decide +kernel)
+
+/-- The entries of the table of premise goals, certified as premise sources over the traces the
+criteria keep. -/
+private theorem premiseSources :
+    ∀ g ∈ SourceEntry.graphSourcesWithPremises registry_premiseTable,
+      g.ExtendsOn registry criteria.NonRedundant :=
+  evidence_eq ▸ SourceEntry.graphSourcesWithPremisesExtendOn registry _
+    registry_premiseTable.checked
+
+/-- **NSLPK3's model, with its refined table and its table of premise goals as its graph
+sources, is in the scope.** -/
 private theorem refinedModelScope : ModelScope registry refinedD where
   rules := by decide +kernel
   attacker := by decide +kernel
@@ -244,7 +272,8 @@ private theorem refinedModelScope : ModelScope registry refinedD where
   kuConcluded := by decide +kernel
   frOnlyFromFr := by decide +kernel
   sides := by decide +kernel
-  graphSources := ⟨registry_refinedTable, refinedScope, .ofTable (List.append_nil _)⟩
+  graphSources := ⟨registry_refinedTable, refinedScope, .ofTables rfl premiseTableScope
+    carrierCertificate.invariant rulesPass (by decide +kernel) (by decide +kernel)⟩
   tables := ⟨fun s => by cases s <;> decide +kernel, fun a => by cases a <;> decide +kernel⟩
   names := by decide +kernel
   actionsAlone := by decide +kernel
@@ -265,22 +294,22 @@ attacker. -/
 example : Lemmas.nonce_secrecy =
     ModuloTheory.Holds registry.withDestructorConstructions nonceSecrecyFormula := rfl
 
-/-- **`nonce_secrecy` is a lemma of the scope, with the refined table as its sources**
-(`LemmaScope`): the model's and the criteria's parts, the lemma's checks, which the kernel
-decides, and the table's entries certified by their plan checks and, for their seed, by `typesNR`
-(`SeedsCertified.ofChecked` on the table's certificate). -/
+/-- **`nonce_secrecy` is a lemma of the scope, with the refined table and the table of premise
+goals as its sources** (`LemmaScope`): the model's and the criteria's parts, the lemma's checks,
+which the kernel decides, the refined table's entries certified by their plan checks and, for
+their seed, by `typesNR` (`SeedsCertified.ofChecked` on the table's certificate), and the premise
+entries by their certificates. -/
 private theorem nonceSecrecyScope : LemmaScope registry refinedD nonceSecrecyFormula []
     [registryPairingHead] registryDeductionOrder (.ofConstruction registryFreshConstruction) where
   model := refinedModelScope
-  carrier := .of_structural (by decide +kernel) (fun f => by cases f <;> decide +kernel)
-    (fun lr h => List.all_eq_true.mp (by decide +kernel) lr h)
+  carrier := carrierCertificate
   criteria := (CriteriaScope.of_builtin registry_mergeFacts _ _ (by simp)).withSources _
   closed := by decide +kernel
   seed := by decide +kernel
   negationDecided := by decide +kernel
   guarded := by decide +kernel
   sourcesCertified := ⟨registry_refinedTable, refinedScope,
-    .ofTable (List.append_nil _) (.ofChecked registry_refinedTable.checked)⟩
+    .ofTables rfl (.ofChecked registry_refinedTable.checked) premiseSources⟩
 
 /-- **`certify` proves `nonce_secrecy` as the `.spthy` file states it, with the refined table,
 reports an attack on it, or runs out of fuel**, whatever the fuel and the order of the moves
@@ -344,15 +373,18 @@ run_cmd do
 set_option Elab.async false in
 set_option tamalean.certifyStats true in
 /--
-info: certify: the kernel checks the plan of 396 nodes in 2 pieces: 197 nodes in the goal's declaration, [200] in auxiliary theorems
+info: certify: the kernel checks the plan of 392 nodes in 2 pieces: 193 nodes in the goal's declaration, [200] in auxiliary theorems
 ---
-info: certify: plan of 396 nodes, 150 leaves, all by a reflected closer: clashEquation ×8, freshTwiceClash ×117, openContra ×17, cyclicOrder ×8, 9 eager splits, 8 merges, checked over non-redundant traces
+info: certify: plan of 392 nodes, 150 leaves, all by a reflected closer: clashEquation ×8, freshTwiceClash ×117, openContra ×17, cyclicOrder ×8, 9 eager splits, 8 merges, checked over non-redundant traces
 ---
-info: certify: census: substitute 68, solveAction 40, nodeEq 39, freshUnique 38, openExistsFormula 17, decomposeFormula 11, solvePremise 11, kuImplicit 9, kuUnique 8, openExistsMsg 3, chainUnique 1, openExistsAction 1; 54 substitute steps right after a source case or table entry; 316 nodes below a fresh name's source, 0 of them below a freshUnique at its case
+info: certify: census: substitute 74, solveAction 40, nodeEq 39, freshUnique 38, openExistsFormula 17, decomposeFormula 11, kuImplicit 9, kuUnique 8, openExistsMsg 3, chainUnique 1, openExistsAction 1, solvePremise 1; 61 substitute steps right after a source case or table entry; 320 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 -/
 #guard_msgs in
-/-- **NSLPK3's `nonce_secrecy`** (Tamarin: 54 steps), by `certify` over the refined entries, under
-the default `maxHeartbeats` and with `Elab.async false`; the kernel checks its plan in pieces. -/
+/-- **NSLPK3's `nonce_secrecy`** (Tamarin: 54 steps), by `certify` over the refined entries and the
+frontend's table of premise goals, under the default `maxHeartbeats` and with `Elab.async false`;
+the kernel checks its plan in pieces.  The premise entry of `Secret` brings the role's steps and
+set-up with it: the plan solves one premise where the refined table alone leaves it eleven (392
+nodes where it had 396, 150 leaves either way). -/
 theorem nonce_secrecy : Lemmas.nonce_secrecy := by
   certify
 

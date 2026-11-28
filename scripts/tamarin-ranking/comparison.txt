@@ -3,8 +3,6 @@
 = Secret( A, B, s ) @ #i
   case A_2_receive / A_2_receive+isend
     = St_I_1( A, ~id, B, psk, ~n ) ▶₀ #i
-        + plan only:    Setup_I( ?0, ?5, ?1, ?7 ) ▶0 #8
-        + plan only:    !Psk( ?0, ?1, ?7 ) ▶1 #12
         = !KU( ~n ) @ #vk
           case I_1_send / kd_snd+kd_sdec+Register_psk+fr+Init_A+I_1_send+irecv+coerce
             = !KU( ~psk ) @ #vk.2
@@ -15,8 +13,6 @@
           case — / gen_fresh+fr
   case B_2_send / B_2_send
     = St_R_1( A, ~id, B, psk, s ) ▶₀ #i
-        + plan only:    Setup_R( ?0, ?5, ?1, ?7 ) ▶0 #4
-        + plan only:    !Psk( ?1, ?0, ?7 ) ▶1 #9
         = !KU( senc(<'1', s>, ~psk) ) @ #vk.1
           case I_1_send / Register_psk+fr+Init_A+I_1_send+irecv+coerce
             = !KU( ~n ) @ #vk.1
@@ -33,14 +29,12 @@
               case — / kd_snd+kd_sdec+Register_psk+fr+Init_A+I_1_send+irecv+coerce
               case — / gen_fresh+fr
           case — / Register_psk+fr+Init_B+R_1_receive+isend+B_2_send+irecv+coerce
-nonce_secrecy: 9 steps agree, 0 agree up to an instance, 0 in another order, 5 plan only, 0 Tamarin only, 0 differ
+nonce_secrecy: 9 steps agree, 0 agree up to an instance, 0 in another order, 1 plan only, 0 Tamarin only, 0 differ
 
 ## minimal_runningImpliesFreshLemma
 = Running( S1, S2, <I, R, n> ) @ #i
   case B_2_send / B_2_send
     = St_R_1( R, ~id, I, psk, n ) ▶₀ #i
-        + plan only:    Setup_R( ?3, ?7, ?2, ?9 ) ▶0 #2
-        + plan only:    !Psk( ?2, ?3, ?9 ) ▶1 #7
         = !KU( senc(<'1', n>, ~psk) ) @ #vk
           case I_1_send / Register_psk+fr+Init_A+I_1_send+irecv+coerce
           case c_senc / ku_senc
@@ -50,13 +44,11 @@ nonce_secrecy: 9 steps agree, 0 agree up to an instance, 0 in another order, 5 p
               case — / gen_fresh+fr
           case — / Register_psk+fr+Init_B+R_1_receive+isend+B_2_send+irecv+coerce
   case I_1_send / I_1_send+fr
-runningImpliesFreshLemma: 4 steps agree, 0 agree up to an instance, 0 in another order, 2 plan only, 0 Tamarin only, 0 differ
+runningImpliesFreshLemma: 4 steps agree, 0 agree up to an instance, 0 in another order, 0 plan only, 0 Tamarin only, 0 differ
 
 ## minimal_noninjective_agreement_A
 = Commit( 'I', 'R', <A, B, t> ) @ #i
     = St_I_1( A, ~id, B, psk, ~n ) ▶₀ #i
-        + plan only:    Setup_I( ?0, ?5, ?1, ?7 ) ▶0 #6
-        + plan only:    !Psk( ?0, ?1, ?7 ) ▶1 #10
         = !KU( senc(<'2', h(~n)>, ~psk) ) @ #vk
           case B_2_send / Register_psk+fr+Init_B+R_1_receive+isend+B_2_send+irecv+coerce
           case c_senc / ku_senc
@@ -65,15 +57,13 @@ runningImpliesFreshLemma: 4 steps agree, 0 agree up to an instance, 0 in another
               case — / kd_snd+kd_sdec+Register_psk+fr+Init_A+I_1_send+irecv+coerce
               case — / gen_fresh+fr
           case — / Register_psk+fr+Init_A+I_1_send+irecv+coerce
-noninjective_agreement_A: 4 steps agree, 0 agree up to an instance, 0 in another order, 2 plan only, 0 Tamarin only, 0 differ
+noninjective_agreement_A: 4 steps agree, 0 agree up to an instance, 0 in another order, 0 plan only, 0 Tamarin only, 0 differ
 
 ## minimal_injective_agreement_A
 = (∀ #j. (Running( 'I', 'R', <A, B, t> ) @ #j) ⇒ ⊥)  ∥ (∃ #ii. (Commit( 'I', 'R', <A, B, t> ) @ #ii) ∧ ¬(#i = #ii))
   case case_1 / ·
     = Commit( 'I', 'R', <A, B, t> ) @ #i
         = St_I_1( A, ~id, B, psk, ~n ) ▶₀ #i
-            + plan only:    Setup_I( ?0, ?5, ?1, ?7 ) ▶0 #6
-            + plan only:    !Psk( ?0, ?1, ?7 ) ▶1 #10
             = !KU( senc(<'2', h(~n)>, ~psk) ) @ #vk
               case B_2_send / Register_psk+fr+Init_B+R_1_receive+isend+B_2_send+irecv+coerce
               case c_senc / ku_senc
@@ -84,7 +74,7 @@ noninjective_agreement_A: 4 steps agree, 0 agree up to an instance, 0 in another
               case — / Register_psk+fr+Init_A+I_1_send+irecv+coerce
   case case_2 / ·
     - Tamarin only: (#i < #ii)  ∥ (#ii < #i)
-injective_agreement_A: 5 steps agree, 0 agree up to an instance, 0 in another order, 2 plan only, 1 Tamarin only, 0 differ
+injective_agreement_A: 5 steps agree, 0 agree up to an instance, 0 in another order, 0 plan only, 1 Tamarin only, 0 differ
 
 ## dh_ni_agreement_init
 = Commit( 'I', 'R', <A, B, x> ) @ #i

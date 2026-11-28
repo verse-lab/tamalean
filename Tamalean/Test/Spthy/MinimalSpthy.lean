@@ -142,7 +142,8 @@ end MinimalExample
 
 The frontend computed the model's source tables: an entry for the attacker's knowledge of each
 ciphertext the rules output (the attacker knows `senc(<'1', n>, psk)` because an output carried
-it, or because he built it), and one for a fresh name.  With them, bare `certify` proves every
+it, or because he built it), and one for a fresh name; and the tables of its premise goals, an
+entry for each premise of a rule that is a protocol fact (Tamarin's sources of protocol facts).  With them, bare `certify` proves every
 all-traces lemma of `minimal.spthy`.  `executable` is an exists-trace lemma, which `certify` proves by a trace it
 builds from a leaf of its search for the opposite lemma: the happy path, which the kernel
 replays and evaluates the lemma on.  (Every leaf of that search has two steps that take the key,
@@ -152,12 +153,15 @@ namespace MinimalExample
 
 open Tamalean.Core
 
-/-- The graph sources are the source tables, with the criteria and over every trace. -/
+/-- The graph sources are the source tables, each followed by the table of premise goals, with
+the criteria and over every trace. -/
 example : (Refutation.Checker.DefaultGraphSourcesUnderCriteria.sources (registry := registry)) =
-    Refutation.Checker.SourceEntry.graphSources registry_sourceTable := rfl
+    Refutation.Checker.SourceEntry.graphSources registry_sourceTable ++
+      Refutation.Checker.SourceEntry.graphSourcesWithPremises registry_premiseTable := rfl
 
 example : (Refutation.Checker.DefaultGraphSources.sources (registry := registry)) =
-    Refutation.Checker.SourceEntry.graphSources registry_sourceTableAll := rfl
+    Refutation.Checker.SourceEntry.graphSources registry_sourceTableAll ++
+      Refutation.Checker.SourceEntry.graphSourcesWithPremises registry_premiseTableAll := rfl
 
 theorem runningImpliesFreshLemma : Lemmas.runningImpliesFreshLemma := by
   certify
@@ -192,11 +196,13 @@ The plan `certify` finds with the model's source tables, and the reductions it t
 
 section Plan
 
+-- the premise entry of `St_R_1` at `B_2_send` brings `R_1_receive` with its `Setup_R` premise
+-- solved, and `Init_B`'s `!Psk`: one `solvePremise` where the rules took three
 set_option tamalean.certifyStats true in
 /--
-info: certify: plan of 18 nodes, 6 leaves, all by a reflected closer: syntactic ×2, openContra ×1, clashEquation ×1, freshTwiceClash ×2, 1 eager splits, 0 merges, checked over non-redundant traces
+info: certify: plan of 16 nodes, 6 leaves, all by a reflected closer: syntactic ×2, openContra ×1, clashEquation ×1, freshTwiceClash ×2, 1 eager splits, 0 merges, checked over non-redundant traces
 ---
-info: certify: census: solveAction 3, solvePremise 3, decomposeFormula 1, freshUnique 1, kuImplicit 1, nodeEq 1, rewriteObserved 1, substitute 1; 1 substitute steps right after a source case or table entry; 7 nodes below a fresh name's source, 0 of them below a freshUnique at its case
+info: certify: census: solveAction 3, decomposeFormula 1, freshUnique 1, kuImplicit 1, nodeEq 1, rewriteObserved 1, solvePremise 1, substitute 1; 1 substitute steps right after a source case or table entry; 7 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 -/
 #guard_msgs in
 example : MinimalExample.Lemmas.runningImpliesFreshLemma := by

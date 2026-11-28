@@ -23,7 +23,7 @@ The guided proofs demonstrate the intended workflow:
 
 * bare `chase` takes the search's own next step (useful for bookkeeping like formula
   decomposition, which has no protocol name);
-* `origin Secret`, `chase St_R_1`, `chase Setup_R`, `chase Psk`, `origin KU 1` speak the
+* `origin Secret`, `chase St_R_1`, `origin KU 1` speak the
   protocol's vocabulary — a fact or action has exactly one name here, the registry's
   own (`Sig.factName`/`Sig.actionName`), which is what the goal, `visualize`, `steps?`
   and the panel all print.  Ambiguous names are an *error listing the candidates*, so
@@ -72,10 +72,10 @@ theorem nonce_secrecy_auto : nonceSecrecyProperty := by
   unfold nonceSecrecyProperty
   certify
 
-/-- **Guided**: the responder's story told step by step — recover the session state,
-its setup and the registered key; split how the attacker came to *know* the ciphertext the
-responder accepted, by the model's source table; hand the branches to the kernel-certified
-finisher. -/
+/-- **Guided**: the responder's story told step by step — recover the session state with its
+setup and the registered key, by the model's table of premise goals; split how the attacker came
+to *know* the ciphertext the responder accepted, by the model's source table; hand the branches to
+the kernel-certified finisher. -/
 theorem nonce_secrecy_guided : nonceSecrecyProperty := by
   unfold nonceSecrecyProperty
   refute_enter
@@ -84,9 +84,8 @@ theorem nonce_secrecy_guided : nonceSecrecyProperty := by
   origin K     -- the `K` observation was sent: `isend` took `KU(s)`
   origin Secret -- who emitted `Secret`?  b2Send | a2Receive
   · -- responder (`b2Send`)
-    chase St_R_1  -- its state came from `r1Receive`
-    chase Setup_R -- whose setup came from `initB`
-    chase Psk     -- whose key came from `registerPsk`
+    chase St_R_1  -- its state came from `r1Receive`, whose setup came from `initB`, whose key
+                  -- came from `registerPsk`: one case of the table of premise goals
     -- `steps?` lists every applicable move as a clickable suggestion, exactly
     -- like Tamarin's interactive mode (`origin KU` alone is ambiguous here —
     -- the listing dictates the `1`): the ciphertext the responder accepted, by

@@ -322,39 +322,37 @@ error: certify_all_traces: this leaf is solved: it passes the solved check, so t
   outside the scope the solved check is designed for: the search runs without redundancy criteria
 the search stopped here, at the first leaf with no move left: no plan closes the goal then, and the search does not explore the cases after this leaf
 note: `certify_all_traces` only proves, and builds no trace.  `certify` builds one, from a search over non-redundant traces, and has the kernel check it: run it on the negated goal (`¬ ModuloTheory.Holds registry φ`), or on the lemma stated over non-redundant traces (`ModuloTheory.HoldsNonRedundant registry φ`), where it may hold although it fails over every trace.
-path from the goal (32 steps):
+path from the goal (30 steps):
   1. open the witness of (∃#1. K(~?2) @ #1) → K(~?2) @ #2
   2. `origin K` — the step that emitted K(~?2) → isend at #2
   3. `origin Secret` — the step that emitted Secret($?0, $?1, ~?2) → case 1 of 2: b2Send at #0
-  4. `chase St_R_1` — case-split the sources of St_R_1($?0, ~?4, $?1, ~?6, ~?2) → r1Receive at #4
-  5. `chase Setup_R` — case-split the sources of Setup_R($?0, ~?4, $?1, ~?6) → initB at #9
-  6. `chase Psk` — case-split the sources of Psk($?1, $?0, ~?6) → registerPsk at #11
-  7. `origin KU 1` — the step that emitted KU(senc(pair($1, ~?2), ~?6)) → case 1 of 3: registerPsk at #20
-  8. substitute senc(pair($1, ~?2), ~?6) for ?7, which the context defines so
-  9. substitute ~?6 for ?11, which the context defines so
-  10. substitute ~?2 for ?12, which the context defines so → ~?2 = ~?2
-  11. `collide 6` — the steps that take Fr(~?6) coincide, and so do those that generate it
-  12. #11 and #20 are one step: its nodes have one rule, and equal parameters
-  13. substitute $?0 for ?10, which the context defines so
-  14. substitute $?1 for ?8, which the context defines so
-  15. `origin KU 2` — the step that emitted KU(~?2) → case 2 of 3: kd_snd at #35
-  16. substitute senc(pair($1, ~?2), ~?6) for ?13, which the context defines so
-  17. substitute ~?2 for ?18, which the context defines so
-  18. `collide 2` — the steps that take Fr(~?2) coincide, and so do those that generate it
-  19. #14 and #23 are one step: its nodes have one rule, and equal parameters
-  20. substitute ~?6 for ?17, which the context defines so
-  21. substitute $?0 for ?16, which the context defines so
-  22. substitute ~?9 for ?15, which the context defines so
-  23. substitute $?1 for ?14, which the context defines so
-  24. `collide 6` — the steps that take Fr(~?6) coincide, and so do those that generate it
-  25. `collide 9` — the steps that take Fr(~?9) coincide, and so do those that generate it
-  26. the edges #23.1 → #22.0 and #14.1 → #13.0 are one edge: one provider for a premise, one consumer for a linear conclusion → #13 = #22
-  27. `origin KU 1` — the step that emitted KU(~?6) → case 1 of 3: registerPsk at #38
-  28. substitute ~?6 for ?19, which the context defines so
-  29. `collide 6` — the steps that take Fr(~?6) coincide, and so do those that generate it
-  30. #29 and #38 are one step: its nodes have one rule, and equal parameters
-  31. substitute $?0 for ?21, which the context defines so
-  32. substitute $?1 for ?20, which the context defines so
+  4. `chase St_R_1` — case-split the sources of St_R_1($?0, ~?4, $?1, ~?6, ~?2) → registerPsk at #11
+  5. `origin KU 1` — the step that emitted KU(senc(pair($1, ~?2), ~?6)) → case 1 of 3: registerPsk at #20
+  6. substitute senc(pair($1, ~?2), ~?6) for ?7, which the context defines so
+  7. substitute ~?6 for ?11, which the context defines so
+  8. substitute ~?2 for ?12, which the context defines so → ~?2 = ~?2
+  9. `collide 6` — the steps that take Fr(~?6) coincide, and so do those that generate it
+  10. #11 and #20 are one step: its nodes have one rule, and equal parameters
+  11. substitute $?0 for ?10, which the context defines so
+  12. substitute $?1 for ?8, which the context defines so
+  13. `origin KU 2` — the step that emitted KU(~?2) → case 2 of 3: kd_snd at #35
+  14. substitute senc(pair($1, ~?2), ~?6) for ?13, which the context defines so
+  15. substitute ~?2 for ?18, which the context defines so
+  16. `collide 2` — the steps that take Fr(~?2) coincide, and so do those that generate it
+  17. #14 and #23 are one step: its nodes have one rule, and equal parameters
+  18. substitute ~?6 for ?17, which the context defines so
+  19. substitute $?0 for ?16, which the context defines so
+  20. substitute ~?9 for ?15, which the context defines so
+  21. substitute $?1 for ?14, which the context defines so
+  22. `collide 6` — the steps that take Fr(~?6) coincide, and so do those that generate it
+  23. `collide 9` — the steps that take Fr(~?9) coincide, and so do those that generate it
+  24. the edges #23.1 → #22.0 and #14.1 → #13.0 are one edge: one provider for a premise, one consumer for a linear conclusion → #13 = #22
+  25. `origin KU 1` — the step that emitted KU(~?6) → case 1 of 3: registerPsk at #38
+  26. substitute ~?6 for ?19, which the context defines so
+  27. `collide 6` — the steps that take Fr(~?6) coincide, and so do those that generate it
+  28. #29 and #38 are one step: its nodes have one rule, and equal parameters
+  29. substitute $?0 for ?21, which the context defines so
+  30. substitute $?1 for ?20, which the context defines so
 leaf (~?n is fresh, $?n public; definitions substituted):
 ── constraint graph (happens-before order) ──
 ■ #10  fr

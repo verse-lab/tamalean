@@ -234,9 +234,10 @@ model's criteria keep prefixes (`prefix_closed`).  So `certify by_induction` pro
 `AlwaysStarts`, reports an attack on it, or runs out of fuel, whatever the fuel
 (`certify_never_stuck_cases`). -/
 
-/-- The data `certify` runs with on the model (`builtinData`). -/
+/-- The data `certify` runs with on the model (`builtinData`): the built-in criteria's, with the
+model's table and the table of its premise goals as graph sources. -/
 abbrev D := builtinData registry [registryPairingHead] registry_mergeFacts registryDeductionOrder
-  (.ofConstruction registryFreshConstruction) registry_sourceTable []
+  (.ofConstruction registryFreshConstruction) registry_sourceTable registry_premiseTable
 
 private theorem evidence_eq : registryEvidence = RegistryEvidence.ofChecks registry :=
   RegistryEvidence.eq_ofChecks _ (by decide +kernel) (by decide +kernel) (by decide +kernel)
@@ -254,6 +255,32 @@ private theorem carrierCertificate : CarrierCertificate registry :=
   .of_structural (by decide +kernel) (fun f => by cases f <;> decide +kernel)
     (fun lr h => List.all_eq_true.mp (by decide +kernel) lr h)
 
+/-- **The table of premise goals is in the scope** (`PremiseTableScope`): the kernel decides that
+each entry passes the test of a premise entry (`SourceEntry.premiseScopeB`). -/
+private theorem premiseTableScope :
+    PremiseTableScope registry (D.withGraphSources []) registry_premiseTable :=
+  ⟨by decide +kernel, rfl, by decide +kernel⟩
+
+private theorem rulesPass : RulesPass ShapeTest.scope registry :=
+  rulesPass_scope ⟨by decide +kernel, by decide +kernel⟩ (by decide +kernel) (by decide +kernel)
+
+/-- The entries of the table of premise goals, certified as premise sources over the traces the
+criteria keep. -/
+private theorem premiseSources :
+    ∀ g ∈ Tamalean.Core.Refutation.Checker.SourceEntry.graphSourcesWithPremises registry_premiseTable,
+      g.ExtendsOn registry (HasRedundancyCriteria.criteria (registry := registry)).NonRedundant :=
+  evidence_eq ▸ Tamalean.Core.Refutation.Checker.SourceEntry.graphSourcesWithPremisesExtendOn registry _
+    registry_premiseTable.checked
+
+/-- The model's two tables as graph sources, certified over the traces the criteria keep. -/
+private theorem tableSources :
+    ∀ g ∈ Tamalean.Core.Refutation.Checker.SourceEntry.graphSources registry_sourceTable ++
+        Tamalean.Core.Refutation.Checker.SourceEntry.graphSourcesWithPremises registry_premiseTable,
+      g.ExtendsOn registry (HasRedundancyCriteria.criteria (registry := registry)).NonRedundant :=
+  Tamalean.Core.Refutation.Checker.GraphSource.extendsOn_append
+    (evidence_eq ▸ Tamalean.Core.Refutation.Checker.SourceEntry.graphSourcesExtendOn registry _
+      registry_sourceTable.checked) premiseSources
+
 private theorem modelScope : ModelScope registry D where
   rules := by decide +kernel
   attacker := by decide +kernel
@@ -264,7 +291,8 @@ private theorem modelScope : ModelScope registry D where
   kuConcluded := by decide +kernel
   frOnlyFromFr := by decide +kernel
   sides := by decide +kernel
-  graphSources := ⟨registry_sourceTable, tableScope, .ofTable (List.append_nil _)⟩
+  graphSources := ⟨registry_sourceTable, tableScope, .ofTables rfl premiseTableScope
+    carrierCertificate.invariant rulesPass (by decide +kernel) (by decide +kernel)⟩
   tables := ⟨fun s => by cases s; decide +kernel, fun a => by cases a <;> decide +kernel⟩
   names := by decide +kernel
   actionsAlone := by decide +kernel
@@ -296,9 +324,7 @@ example (h : Heuristic _) (H : Tamalean.Core.Refutation.Checker.Ctx _ → List (
   certify_never_stuck_cases
   (casesScope [] (by decide +kernel) (by decide +kernel) (by decide +kernel)) (by simp)
   HasRedundancyCriteria.criteria (hR := by prefix_closed)
-  (G := Tamalean.Core.Refutation.Checker.SourceEntry.graphSources registry_sourceTable)
-  (evidence_eq ▸ Tamalean.Core.Refutation.Checker.SourceEntry.graphSourcesExtendOn registry _
-    registry_sourceTable.checked) rfl h H fuel "" true "attack" []
+  tableSources rfl h H fuel "" true "attack" []
 
 /--
 info: 'Tamalean.Core.Refutation.Search.certify_never_stuck_cases' depends on axioms: [propext, Classical.choice, Quot.sound]
@@ -310,9 +336,7 @@ example (h : Heuristic _) (H : Tamalean.Core.Refutation.Checker.Ctx _ → List (
   certify_never_stuck_cases
   (casesScope [startsOnce] (by decide +kernel) (by decide +kernel) (by decide +kernel)) (by simp)
   HasRedundancyCriteria.criteria (hR := by prefix_closed)
-  (G := Tamalean.Core.Refutation.Checker.SourceEntry.graphSources registry_sourceTable)
-  (evidence_eq ▸ Tamalean.Core.Refutation.Checker.SourceEntry.graphSourcesExtendOn registry _
-    registry_sourceTable.checked) rfl h H fuel "" true "attack" []
+  tableSources rfl h H fuel "" true "attack" []
 
 /-! ### The `.spthy` lemma
 
@@ -321,13 +345,14 @@ induction hypotheses marked, plans for every step case prove `AlwaysStarts` as t
 states it, against the full attacker over every trace (with no restriction,
 `ModuloTheory.HoldsUnder` with none is `ModuloTheory.Holds`), and under `startsOnce` on every trace
 it admits (`certify_proves_lemma_cases`), with no hypothesis left but the kernel's decisions and
-the model's declarations: the scope of the step cases, the model's table as its graph sources, and
-the lemma's bridges to the registry's attacker. -/
+the model's declarations: the scope of the step cases, the model's table and the table of its
+premise goals as its graph sources, and the lemma's bridges to the registry's attacker. -/
 
 example (h : Heuristic _) (H : Tamalean.Core.Refutation.Checker.Ctx _ → List (NNFFormula _)) (fuel : Nat) :=
   certify_proves_lemma_cases registry_mergeFacts
   (casesScope [] (by decide +kernel) (by decide +kernel) (by decide +kernel))
-  ⟨registry_sourceTable, tableScope, .ofTable rfl (.unseeded rfl)⟩ (by decide +kernel) (by simp)
+  ⟨registry_sourceTable, tableScope, .ofTables rfl (.unseeded rfl) premiseSources⟩
+  (by decide +kernel) (by simp)
   (heuristic := h) (hypotheses := H) fuel "" true "attack" []
 
 /-- Plans for the step case of `AlwaysStarts` prove the lemma as the `.spthy` file states it, in
@@ -343,13 +368,15 @@ example (h : Heuristic _) (H : Tamalean.Core.Refutation.Checker.Ctx _ → List (
   (ModuloTheory.holdsUnder_iff [] _).mp
     ((certify_proves_lemma_cases registry_mergeFacts
       (casesScope [] (by decide +kernel) (by decide +kernel) (by decide +kernel))
-      ⟨registry_sourceTable, tableScope, .ofTable rfl (.unseeded rfl)⟩ (by decide +kernel) (by simp)
+      ⟨registry_sourceTable, tableScope, .ofTables rfl (.unseeded rfl) premiseSources⟩
+      (by decide +kernel) (by simp)
       (heuristic := h) (hypotheses := H) fuel "" true "attack" []).1 hplans)
 
 example (h : Heuristic _) (H : Tamalean.Core.Refutation.Checker.Ctx _ → List (NNFFormula _)) (fuel : Nat) :=
   certify_proves_lemma_cases registry_mergeFacts
   (casesScope [startsOnce] (by decide +kernel) (by decide +kernel) (by decide +kernel))
-  ⟨registry_sourceTable, tableScope, .ofTable rfl (.unseeded rfl)⟩ (by decide +kernel) (by simp)
+  ⟨registry_sourceTable, tableScope, .ofTables rfl (.unseeded rfl) premiseSources⟩
+  (by decide +kernel) (by simp)
   (heuristic := h) (hypotheses := H) fuel "" true "attack" []
 
 /--
@@ -444,9 +471,10 @@ abbrev bothStartFormula : TraceFormula protocolSig :=
   .and (tamarinFormula All x #i. LoopA(x) @ #i ==> Ex #j. Start(x) @ #j)
     (tamarinFormula All x #i. LoopB(x) @ #i ==> Ex #j. Start(x) @ #j)
 
-/-- The data `certify` runs with on the model (`builtinData`). -/
+/-- The data `certify` runs with on the model (`builtinData`): the built-in criteria's, with the
+model's table and the table of its premise goals as graph sources. -/
 abbrev D := builtinData registry [registryPairingHead] registry_mergeFacts registryDeductionOrder
-  (.ofConstruction registryFreshConstruction) registry_sourceTable []
+  (.ofConstruction registryFreshConstruction) registry_sourceTable registry_premiseTable
 
 private theorem evidence_eq : registryEvidence = RegistryEvidence.ofChecks registry :=
   RegistryEvidence.eq_ofChecks _ (by decide +kernel) (by decide +kernel) (by decide +kernel)
@@ -464,6 +492,32 @@ private theorem carrierCertificate : CarrierCertificate registry :=
   .of_structural (by decide +kernel) (fun f => by cases f <;> decide +kernel)
     (fun lr h => List.all_eq_true.mp (by decide +kernel) lr h)
 
+/-- **The table of premise goals is in the scope** (`PremiseTableScope`): the kernel decides that
+each entry passes the test of a premise entry (`SourceEntry.premiseScopeB`). -/
+private theorem premiseTableScope :
+    PremiseTableScope registry (D.withGraphSources []) registry_premiseTable :=
+  ⟨by decide +kernel, rfl, by decide +kernel⟩
+
+private theorem rulesPass : RulesPass ShapeTest.scope registry :=
+  rulesPass_scope ⟨by decide +kernel, by decide +kernel⟩ (by decide +kernel) (by decide +kernel)
+
+/-- The entries of the table of premise goals, certified as premise sources over the traces the
+criteria keep. -/
+private theorem premiseSources :
+    ∀ g ∈ Tamalean.Core.Refutation.Checker.SourceEntry.graphSourcesWithPremises registry_premiseTable,
+      g.ExtendsOn registry (HasRedundancyCriteria.criteria (registry := registry)).NonRedundant :=
+  evidence_eq ▸ Tamalean.Core.Refutation.Checker.SourceEntry.graphSourcesWithPremisesExtendOn registry _
+    registry_premiseTable.checked
+
+/-- The model's two tables as graph sources, certified over the traces the criteria keep. -/
+private theorem tableSources :
+    ∀ g ∈ Tamalean.Core.Refutation.Checker.SourceEntry.graphSources registry_sourceTable ++
+        Tamalean.Core.Refutation.Checker.SourceEntry.graphSourcesWithPremises registry_premiseTable,
+      g.ExtendsOn registry (HasRedundancyCriteria.criteria (registry := registry)).NonRedundant :=
+  Tamalean.Core.Refutation.Checker.GraphSource.extendsOn_append
+    (evidence_eq ▸ Tamalean.Core.Refutation.Checker.SourceEntry.graphSourcesExtendOn registry _
+      registry_sourceTable.checked) premiseSources
+
 private theorem modelScope : ModelScope registry D where
   rules := by decide +kernel
   attacker := by decide +kernel
@@ -474,7 +528,8 @@ private theorem modelScope : ModelScope registry D where
   kuConcluded := by decide +kernel
   frOnlyFromFr := by decide +kernel
   sides := by decide +kernel
-  graphSources := ⟨registry_sourceTable, tableScope, .ofTable (List.append_nil _)⟩
+  graphSources := ⟨registry_sourceTable, tableScope, .ofTables rfl premiseTableScope
+    carrierCertificate.invariant rulesPass (by decide +kernel) (by decide +kernel)⟩
   tables := ⟨fun s => by cases s <;> decide +kernel, fun a => by cases a <;> decide +kernel⟩
   names := by decide +kernel
   actionsAlone := by decide +kernel
@@ -495,9 +550,7 @@ private theorem casesScope :
 example (h : Heuristic _) (H : Tamalean.Core.Refutation.Checker.Ctx _ → List (NNFFormula _)) (fuel : Nat) :=
   certify_never_stuck_cases casesScope (by simp)
   HasRedundancyCriteria.criteria (hR := by prefix_closed)
-  (G := Tamalean.Core.Refutation.Checker.SourceEntry.graphSources registry_sourceTable)
-  (evidence_eq ▸ Tamalean.Core.Refutation.Checker.SourceEntry.graphSourcesExtendOn registry _
-    registry_sourceTable.checked) rfl h H fuel "" true "attack" []
+  tableSources rfl h H fuel "" true "attack" []
 
 end InductionMutual
 
@@ -536,15 +589,17 @@ info: 'Tamalean.Test.Tactics.TraceInduction.NSLPK3.typesNR' depends on axioms: [
 #guard_msgs in
 #print axioms typesNR
 
+-- the second step case takes the premise entry of `St_I_1` at `I_2`, which brings `I_1` with its
+-- `!Pk` premise solved: one `solvePremise` fewer than by the rules
 set_option tamalean.certifyStats true in
 /--
 info: certify: plan of 34 nodes, 10 leaves, all by a reflected closer: timeGuardClash ×4, clashEquation ×2, cyclicOrder ×2, forbidden pattern 8 ×2, 2 eager splits, 0 merges, checked over non-redundant traces
 ---
 info: certify: census: openExistsFormula 6, decomposeFormula 5, solveAction 4, instantiate 3, kdBeforeKu 2, kuImplicit 2, solvePremise 2; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 ---
-info: certify: plan of 37 nodes, 10 leaves, all by a reflected closer: clashEquation ×2, timeGuardClash ×4, cyclicOrder ×2, forbidden pattern 8 ×2, 3 eager splits, 0 merges, checked over non-redundant traces
+info: certify: plan of 36 nodes, 10 leaves, all by a reflected closer: clashEquation ×2, timeGuardClash ×4, cyclicOrder ×2, forbidden pattern 8 ×2, 3 eager splits, 0 merges, checked over non-redundant traces
 ---
-info: certify: census: openExistsFormula 6, decomposeFormula 5, solveAction 4, solvePremise 4, instantiate 3, kuImplicit 3, kdBeforeKu 2; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
+info: certify: census: openExistsFormula 6, decomposeFormula 5, solveAction 4, instantiate 3, kuImplicit 3, solvePremise 3, kdBeforeKu 2; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 -/
 #guard_msgs in
 example : ModuloTheory.HoldsNonRedundant registry types := by

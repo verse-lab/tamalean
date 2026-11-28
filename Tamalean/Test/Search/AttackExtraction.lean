@@ -536,36 +536,51 @@ example : ModuloTheory.Sat registry
 /-! ## A witness the search does not reach
 
 When the search gives no trace, its report says why.  Here the fuel bound of 3 stops the search
-for `minimal.spthy`'s `executable` before the initiator's setup is found: every leaf ran out of
-fuel, so no trace is built from any, and the report says that the search ran out of fuel. -/
+for `minimal.spthy`'s `executable` before the attacker's knowledge of the reply the initiator
+receives is explained (the initiator's state, its setup and its key are one case of the table of
+premise goals): every leaf ran out of fuel, so no trace is built from any, and the report says
+that the search ran out of fuel. -/
 
 /--
 error: certify: no witness trace: the search for a proof of the formula's negation failed and gave no trace.  Its report:
-out of fuel: this path used up the fuel bound of 3 proof steps; the search's next move there: `chase Setup_I` — case-split the sources of Setup_I(?0, ?1, ?2, ?3)
+out of fuel: this path used up the fuel bound of 3 proof steps; the search's next move there: `origin KU` — the step that emitted KU(senc(pair($2, h(~?4)), ~?3))
   raise it (`certify 6`) or continue by hand
-  the leaf is not solved: supplies: no edge ends at the premise Setup_I(?0, ?1, ?2, ?3) (position 0) of the step at #6
+  the leaf is not solved: attacker facts: nothing explains KU(senc(pair($2, h(~?4)), ~?3)), needed at #4: no step of the leaf concludes it, and no source case solved it
 path from the goal (3 steps):
   1. open the witness of (∃#0. Finish() @ #0) → Finish() @ #1
   2. `origin Finish` — the step that emitted Finish() → a2Receive at #1
-  3. `chase St_I_1` — case-split the sources of St_I_1(?0, ?1, ?2, ?3, ~?4) → i1Send at #6
+  3. `chase St_I_1` — case-split the sources of St_I_1($?0, ~?1, $?2, ~?3, ~?4) → registerPsk at #12
 leaf (~?n is fresh, $?n public; definitions substituted):
 ── constraint graph (happens-before order) ──
-■ #5  KU(senc(pair($2, h(~?4)), ?3))
-    ⤷ before #4  [KU(senc(pair($2, h(~?4)), ?3))]
+■ #5  KU(senc(pair($2, h(~?4)), ~?3))
+    ⤷ before #4  [KU(senc(pair($2, h(~?4)), ~?3))]
 ■ #9  fr
     actions:  FreshBuiltin(~?4)
     ⤷ before #6  [Fr(~?4)]
+■ #11  fr
+    actions:  FreshBuiltin(~?1)
+    ⤷ before #10  [Fr(~?1)]
+■ #13  fr
+    actions:  FreshBuiltin(~?3)
+    ⤷ before #12  [Fr(~?3)]
 ■ #4  isend
-    consumes: KU(senc(pair($2, h(~?4)), ?3))
-    actions:  K(senc(pair($2, h(~?4)), ?3))
-    ⤷ before #1  [In(senc(pair($2, h(~?4)), ?3))]
+    consumes: KU(senc(pair($2, h(~?4)), ~?3))
+    actions:  K(senc(pair($2, h(~?4)), ~?3))
+    ⤷ before #1  [In(senc(pair($2, h(~?4)), ~?3))]
+■ #12  registerPsk
+    consumes: Fr(~?3)
+    actions:  Register($?0, $?2, ~?3)
+    ⤷ before #10  [Psk($?0, $?2, ~?3)]
+■ #10  initA
+    consumes: Fr(~?1), Psk($?0, $?2, ~?3)
+    ⤷ before #6  [Setup_I($?0, ~?1, $?2, ~?3)]
 ■ #6  i1Send
-    consumes: Setup_I(?0, ?1, ?2, ?3), Fr(~?4)
-    actions:  Running($R, $I, pair(pair(?0, ?2), ~?4)), Fresh(~?4)
-    ⤷ before #1  [St_I_1(?0, ?1, ?2, ?3, ~?4)]
+    consumes: Setup_I($?0, ~?1, $?2, ~?3), Fr(~?4)
+    actions:  Running($R, $I, pair(pair($?0, $?2), ~?4)), Fresh(~?4)
+    ⤷ before #1  [St_I_1($?0, ~?1, $?2, ~?3, ~?4)]
 ■ #1  a2Receive
-    consumes: St_I_1(?0, ?1, ?2, ?3, ~?4), In(senc(pair($2, h(~?4)), ?3))
-    actions:  Finish(), Secret(?0, ?2, ~?4), Commit($I, $R, pair(pair(?0, ?2), ~?4)), Honest(?0), Honest(?2)
+    consumes: St_I_1($?0, ~?1, $?2, ~?3, ~?4), In(senc(pair($2, h(~?4)), ~?3))
+    actions:  Finish(), Secret($?0, $?2, ~?4), Commit($I, $R, pair(pair($?0, $?2), ~?4)), Honest($?0), Honest($?2)
 constraints: (∃#0. Finish() @ #0); ⊤
 (supply the trace by hand with `witness w`.)
 -/

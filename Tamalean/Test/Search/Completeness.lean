@@ -1421,22 +1421,23 @@ section MinimalPSK
 open Tamalean.Examples.Minimal.MinimalPSK
 
 /-- The data `certify` runs with on MinimalPSK (`builtinData`): its criteria's, the built-in ones', with
-the model's table, computed with them, as graph sources. -/
+the model's table and the table of its premise goals, computed with them, as graph sources. -/
 abbrev D := builtinData registry [registryPairingHead] registry_mergeFacts registryDeductionOrder
-  (.ofConstruction registryFreshConstruction) registry_sourceTable []
+  (.ofConstruction registryFreshConstruction) registry_sourceTable registry_premiseTable
 
 /-- They are the data of the model's criteria, as the frontend registers them
-(`HasRedundancyCriteria`), with the table as graph sources: the model is in the scope by its
-carrier, so the frontend makes no table of premise goals for it. -/
+(`HasRedundancyCriteria`), with the two tables as graph sources: the frontend makes the table of
+premise goals for every model, MinimalPSK's carrier in the scope among them. -/
 example : D = (HasRedundancyCriteria.criteria (registry := registry)).checkerData.withGraphSources
-    (Tamalean.Core.Refutation.Checker.SourceEntry.graphSources registry_sourceTable) :=
-  congrArg (Tamalean.Core.Refutation.Checker.CriteriaData.withGraphSources
-    (HasRedundancyCriteria.criteria (registry := registry)).checkerData) (List.append_nil _)
+    (Tamalean.Core.Refutation.Checker.SourceEntry.graphSources registry_sourceTable ++
+      Tamalean.Core.Refutation.Checker.SourceEntry.graphSourcesWithPremises
+        registry_premiseTable) :=
+  rfl
 
 /-- They are the graph sources the frontend registers for the model, which `certify` reads. -/
 example : D.graphSources =
     Tamalean.Core.Refutation.Checker.DefaultGraphSourcesUnderCriteria.sources registry :=
-  List.append_nil _
+  rfl
 
 /-- MinimalPSK's evidence, the Booleans the kernel decided for the checks, is the checks' own
 record, which the statements read (`RegistryEvidence.eq_ofChecks`). -/
@@ -1459,6 +1460,35 @@ theorem carrierCertificate : CarrierCertificate registry :=
   .of_structural (by decide +kernel) (fun f => by cases f <;> decide +kernel)
     (fun lr h => List.all_eq_true.mp (by decide +kernel) lr h)
 
+/-- **MinimalPSK's table of premise goals is in the scope** (`PremiseTableScope`): the kernel
+decides that each entry passes the test of a premise entry (`SourceEntry.premiseScopeB`). -/
+private theorem premiseTableScope :
+    PremiseTableScope registry (D.withGraphSources []) registry_premiseTable :=
+  ⟨by decide +kernel, rfl, by decide +kernel⟩
+
+/-- MinimalPSK's rules pass the shape tests of the scope. -/
+private theorem rulesPass : RulesPass ShapeTest.scope registry :=
+  rulesPass_scope ⟨by decide +kernel, by decide +kernel⟩ (by decide +kernel) (by decide +kernel)
+
+/-- The entries of the table of premise goals, certified as premise sources over the traces the
+criteria keep. -/
+private theorem premiseSources :
+    ∀ g ∈ Tamalean.Core.Refutation.Checker.SourceEntry.graphSourcesWithPremises
+        registry_premiseTable,
+      g.ExtendsOn registry (HasRedundancyCriteria.criteria (registry := registry)).NonRedundant :=
+  evidence_eq ▸ Tamalean.Core.Refutation.Checker.SourceEntry.graphSourcesWithPremisesExtendOn
+    registry _ registry_premiseTable.checked
+
+/-- The two tables as graph sources, certified over the traces the criteria keep. -/
+private theorem tableSources :
+    ∀ g ∈ Tamalean.Core.Refutation.Checker.SourceEntry.graphSources registry_sourceTable ++
+        Tamalean.Core.Refutation.Checker.SourceEntry.graphSourcesWithPremises
+          registry_premiseTable,
+      g.ExtendsOn registry (HasRedundancyCriteria.criteria (registry := registry)).NonRedundant :=
+  Tamalean.Core.Refutation.Checker.GraphSource.extendsOn_append
+    (evidence_eq ▸ Tamalean.Core.Refutation.Checker.SourceEntry.graphSourcesExtendOn registry _
+      registry_sourceTable.checked) premiseSources
+
 /-- **MinimalPSK's model is in the scope**: a structural carrier without tables of variants,
 groups or commutative symbols, argument-wise at every constructor, rules without destructors whose side conditions are on
 variables, Tamarin's intruder (the attacker's rules, `pub` and `gen_fresh`, the construction rule
@@ -1466,8 +1496,9 @@ of every constructor, each rule concluding a `KU` logging it and each logging a 
 it, `fr` the only rule concluding `Fr`), its table as its graph sources, every entry of it in the
 scope, checked with the criteria's own data and the model's evidence, which is the checks' own
 record, and with no leaf closed in Lean's context, which the kernel decides
-(`TableScope.of_scopeB`), symbol tables with every fact and action symbol, and no public name with
-a prime. -/
+(`TableScope.of_scopeB`), the entries of its table of premise goals as premise sources, each in the
+scope by the kernel's verdict (`GraphScope.ofTables`), symbol tables with every fact and action
+symbol, and no public name with a prime. -/
 theorem modelScope : ModelScope registry D where
   rules := by decide +kernel
   attacker := by decide +kernel
@@ -1478,7 +1509,8 @@ theorem modelScope : ModelScope registry D where
   kuConcluded := by decide +kernel
   frOnlyFromFr := by decide +kernel
   sides := by decide +kernel
-  graphSources := ⟨registry_sourceTable, tableScope, .ofTable (List.append_nil _)⟩
+  graphSources := ⟨registry_sourceTable, tableScope, .ofTables rfl premiseTableScope
+    carrierCertificate.invariant rulesPass (by decide +kernel) (by decide +kernel)⟩
   tables := ⟨fun s => by cases s <;> decide +kernel, fun a => by cases a <;> decide +kernel⟩
   names := by decide +kernel
   actionsAlone := by decide +kernel
@@ -1528,7 +1560,8 @@ private def nonceSecrecy : TraceFormula protocolSig :=
 lemma's, which the kernel decides: it is closed, its seed passes the checks of the seed's part of
 the scope, the witness evaluator decides its negation, and it is guarded as Tamarin asks.  Its
 graph sources are its table's entries, which their plan checks certify: the table has no seeds, so
-no other certificate is asked of them (`SourcesCertified.ofTable`, `SeedsCertified.unseeded`). -/
+no other certificate is asked of them (`SourcesCertified.ofTables`, `SeedsCertified.unseeded`),
+and the entries of its table of premise goals, which their certificates certify. -/
 private theorem nonceSecrecyScope : LemmaScope registry D nonceSecrecy [] [registryPairingHead]
     registryDeductionOrder (.ofConstruction registryFreshConstruction) where
   model := modelScope
@@ -1539,17 +1572,15 @@ private theorem nonceSecrecyScope : LemmaScope registry D nonceSecrecy [] [regis
   negationDecided := by decide +kernel
   guarded := by decide +kernel
   sourcesCertified :=
-    ⟨registry_sourceTable, tableScope, .ofTable (List.append_nil _) (.unseeded rfl)⟩
+    ⟨registry_sourceTable, tableScope, .ofTables rfl (.unseeded rfl) premiseSources⟩
 
 /-- **`certify` proves MinimalPSK's nonce secrecy, reports an attack on it, or runs out of
 fuel**, whatever the fuel (`certify_proves`): the data `certify` runs with are the criteria's own
-with the model's table as graph sources, which the table's certificate certifies
-(`registry_sourceTable.checked`, `SourceEntry.graphSourcesExtendOn`).  So the hypotheses of the
+with the model's two tables as graph sources, which the tables' certificates certify
+(`registry_sourceTable.checked`, `registry_premiseTable.checked`).  So the hypotheses of the
 statement that `certify` proves the lemma hold of a model and a lemma of the scope. -/
 example (fuel : Nat) := certify_proves nonceSecrecyScope (by simp) HasRedundancyCriteria.criteria
-  (G := Tamalean.Core.Refutation.Checker.SourceEntry.graphSources registry_sourceTable)
-  (evidence_eq ▸ Tamalean.Core.Refutation.Checker.SourceEntry.graphSourcesExtendOn registry _
-    registry_sourceTable.checked) rfl fuel "" true "attack" []
+  tableSources rfl fuel "" true "attack" []
 
 /-- **`certify` proves MinimalPSK's nonce secrecy as the `.spthy` file states it, against the full
 attacker, reports an attack on it, or runs out of fuel**, whatever the fuel
@@ -1587,14 +1618,13 @@ private theorem kuPairScope : LemmaScope registry D kuPairComponent [] [registry
   seed := by decide +kernel
   negationDecided := by decide +kernel
   guarded := by decide +kernel
-  sourcesCertified := ⟨registry_sourceTable, tableScope, .ofTable rfl (.unseeded rfl)⟩
+  sourcesCertified :=
+    ⟨registry_sourceTable, tableScope, .ofTables rfl (.unseeded rfl) premiseSources⟩
 
 /-- **`certify` proves the lemma about `KU`, reports an attack on it, or runs out of fuel**,
 whatever the fuel (`certify_proves`), over the traces the criteria keep. -/
 example (fuel : Nat) := certify_proves kuPairScope (by simp) HasRedundancyCriteria.criteria
-  (G := Tamalean.Core.Refutation.Checker.SourceEntry.graphSources registry_sourceTable)
-  (evidence_eq ▸ Tamalean.Core.Refutation.Checker.SourceEntry.graphSourcesExtendOn registry _
-    registry_sourceTable.checked) rfl fuel "" true "attack" []
+  tableSources rfl fuel "" true "attack" []
 
 /-- A lemma in the shape of a sources lemma: a nonce a step keeps as a secret is an initiator's,
 or the attacker knew it before. -/
@@ -1613,7 +1643,8 @@ private theorem nonceSourcesScope : LemmaScope registry D nonceSources [] [regis
   seed := by decide +kernel
   negationDecided := by decide +kernel
   guarded := by decide +kernel
-  sourcesCertified := ⟨registry_sourceTable, tableScope, .ofTable rfl (.unseeded rfl)⟩
+  sourcesCertified :=
+    ⟨registry_sourceTable, tableScope, .ofTables rfl (.unseeded rfl) premiseSources⟩
 
 end MinimalPSK
 
