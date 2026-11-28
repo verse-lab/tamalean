@@ -76,6 +76,11 @@ Tamarin unifies an equation inside the step that inserts it.  None of the eight 
 such a step.  So do all the moves of the unification of a source case with its use, a split on
 the variants of a side of the case's equation included, as Tamarin unifies a source case's
 substitution as it applies the source; none of the eight plans changes.
+
+**The `KU` of an application with variants** (the last section): the `KU` of an application of a
+symbol with a table of variants, not known to be irreducible, whose split leaves more than one
+case, is no open goal, as Tamarin's rule modulo AC names such an application by a message
+variable until it splits the rule's variants; none of the eight plans changes.
 -/
 
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
@@ -615,27 +620,112 @@ private def caseKey (memo : Search.Memo S) (r : Reduction S) : List Int :=
     (.variants (gExp (mv 1)) (gExp (mv 0)))
   memo.caseEqs.length == 3 && memo.caseEqs.contains (Constraint.eqTerm (.const "g") (gExp (mv 0)))
 
-/-- The moves at `caseCtx`, on the path whose bookkeeping is `memo`, in the order of Tamarin's
-ranking with an oracle that ranks the attacker's knowledge and nothing else: each move's tag,
-and, for a split on variants, whether it splits a term where it stands. -/
-private def oracleOrder (memo : Search.Memo S) : List (String × Bool) :=
+/-- The moves at `ctx` (`caseCtx` unless given), on the path whose bookkeeping is `memo`, in the
+order of Tamarin's ranking with an oracle that ranks the attacker's knowledge and nothing else:
+each move's tag, and, for a split on variants, whether it splits a term where it stands. -/
+private def oracleOrder (memo : Search.Memo S) (ctx : Ctx S := caseCtx) : List (String × Bool) :=
   let o : TamarinRanking.GoalOracle S := fun _ g => match g.candidate.move with
     | .solveAction .. => some 5
     | _ => none
   let D : CriteriaData S :=
     { heuristic := Heuristic.tamarinSmart registry (oracle := some o), graphSources := [expSource] }
-  (Search.pickedMoves registry D caseCtx memo).map fun m => (Search.reductionTag m.1, match m.1 with
+  (Search.pickedMoves registry D ctx memo).map fun m => (Search.reductionTag m.1, match m.1 with
     | .variants l r => l == r
     | _ => false)
 
--- with a model's oracle, the moves of the case's unification are no goal in Tamarin, and stay
--- before the goal the oracle ranks; with no record of the case they are splits, which come after
--- it
+-- `KU('g'^?0)`, with `?0` any message, is no open goal (the `KU` of an application with variants,
+-- last section): Tamarin hands its oracle open goals only, so it comes after every move
 #guard oracleOrder caseMemo ==
-  [("variants", false), ("variants", false), ("solveAction", false), ("variants", true)]
+  [("variants", false), ("variants", false), ("variants", true), ("solveAction", false)]
 #guard oracleOrder {} ==
-  [("solveAction", false), ("variants", false), ("variants", false), ("variants", true)]
+  [("variants", false), ("variants", false), ("variants", true), ("solveAction", false)]
+-- where the context says `'g'^?0` is irreducible, its `KU` is open: with a model's oracle, the
+-- move of the case's unification is no goal in Tamarin, and stays before the goal the oracle
+-- ranks; with no record of the case it is a split, which comes after it
+#guard oracleOrder caseMemo (.irreducible (gExp (mv 0)) :: caseCtx) ==
+  [("variants", false), ("solveAction", false)]
+#guard oracleOrder {} (.irreducible (gExp (mv 0)) :: caseCtx) ==
+  [("solveAction", false), ("variants", false)]
 
 end Unify
+
+/-! ## The `KU` of an application with variants
+
+Tamarin turns a protocol rule into its variants by naming each application of a symbol that may
+reduce with a message variable, and keeps the variable where the variants differ
+(`variantsProtoRule`); the split of the rule's variants is a goal of its own.  The `KU` of a
+message variable at a slot without a step is no open goal, so Tamarin solves the `KU` of such an
+application only after a split has given it a term.  The ranking puts the `KU` of an application
+of a symbol with a table of variants, which no irreducible application of the context denotes and
+whose split leaves more than one case, after every open goal (`TamarinRanking.variantVar`).  On
+`Unify.EdgeKeys`, over Diffie–Hellman: `?0^?1`, with `?1` a fresh value and `?0` any message; and
+on a model with `signing`, the head of its ground equation. -/
+
+namespace Variants
+
+open Unify.EdgeKeys
+
+private abbrev S := protocolSig
+private def mv (k : Nat) : S.GTermPattern := .metaVar ⟨k⟩
+private def expP (a b : S.GTermPattern) : S.GTermPattern := .func .exp [a, b]
+
+/-- The attacker's knowledge of `?0^?1` at `#0`, with `?1` a fresh value. -/
+private def knowsExp : Ctx S :=
+  [.observed (.KU (expP (mv 0) (mv 1))) ⟨0⟩, .termCondition (.isFresh (mv 1))]
+
+/-- `variantVar` at `ctx`, which has no definitions. -/
+private def unsplit (ctx : Ctx S) (p : S.GTermPattern) : Bool :=
+  let rc := Search.readCtx ctx
+  TamarinRanking.variantVar registry.theory (atomMetas rc) (irreducibleApps rc) p
+
+-- `?0^?1` has four cases left (`?0` is `DH-neutral`, a collapsing tower, a tower, or none of
+-- them); `'g'^?1` has one, its own; and once the context says `?0^?1` is irreducible, it is no
+-- variable
+#guard unsplit knowsExp (expP (mv 0) (mv 1))
+#guard !unsplit knowsExp (expP (.const "g") (mv 1))
+#guard !unsplit (.irreducible (expP (mv 0) (mv 1)) :: knowsExp) (expP (mv 0) (mv 1))
+
+/-- Tamarin's ranking's key of the origin of `KU(?0^?1)` at `#0`, at `ctx`. -/
+private def originKey (ctx : Ctx S) : List Int :=
+  let D : CriteriaData S := { heuristic := Heuristic.tamarinSmart registry }
+  let r : Reduction S := .solveAction ⟨0⟩ (.KU (expP (mv 0) (mv 1)))
+  let c := Search.candidateOf registry D {} ctx (Supply.ofCtx ctx) r 1 0
+  match D.heuristic.keys with
+  | some keys => (keys { «lemma» := "", depth := 0, ctx } [c]).headD []
+  | none => []
+
+-- no open goal (the first component), until the context says `?0^?1` is irreducible, or `#0` has
+-- a step, as Tamarin counts the `KU` of a message variable where its node exists
+#guard (originKey knowsExp).head? == some (-1)
+#guard (originKey (.irreducible (expP (mv 0) (mv 1)) :: knowsExp)).head? == some 0
+#guard (originKey (.node ⟨0⟩ ⟨AttackerRules.coerce S, [expP (mv 0) (mv 1)]⟩ :: knowsExp)).head? ==
+  some 0
+
+end Variants
+
+namespace GroundVariants
+
+tamarin_theory SignedMessages
+builtins: signing
+rule Sign:
+  [ Fr(~k), In(m) ] --[ Signed(m) ]-> [ Out(sign(m, ~k)), Out(pk(~k)) ]
+end
+
+open SignedMessages
+
+private abbrev S := protocolSig
+private def mv (k : Nat) : S.GTermPattern := .metaVar ⟨k⟩
+private def verifyP (s m k : S.GTermPattern) : S.GTermPattern := .func .verify [s, m, k]
+
+/-- `variantVar` where `?2` is a fresh value. -/
+private def unsplit (p : S.GTermPattern) : Bool :=
+  TamarinRanking.variantVar registry.theory [⟨2⟩] [] p
+
+-- `verify(?0, ?1, pk(?2))` is `true()` or itself, two cases; `verify(?0, ?1, ?2)` with `?2` a
+-- fresh value is no `pk(…)`, so only the case that keeps it is left
+#guard unsplit (verifyP (mv 0) (mv 1) (.func .pk [mv 2]))
+#guard !unsplit (verifyP (mv 0) (mv 1) (mv 2))
+
+end GroundVariants
 
 end Tamalean.Test.Search.TamarinRanking
