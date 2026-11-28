@@ -34,10 +34,11 @@ the `GProtocolSignature`, one `GProtocolRule`/`GLawfulProtocolRule` per rule, an
 the facts about its rules that the checkers read, decided once (`emitRegistryEvidence`), the laws
 of its carrier that the completeness proofs read and that hold whatever its builtin
 (`emitCarrierLaws`), its redundancy criteria and its graph sources: where the registry's theory is a destructor layer over
-free constructors, even with ground equations, the model's two source tables, with its criteria
-and over every trace, which every tactic reads (`emitSourceTables`); over Diffie–Hellman or xor,
-the table with its criteria, whose normal deduction ends the chains; for a model over multiset
-union, the graph source of the exposure analysis (`emitExposureSources`).  Every model that
+free constructors, even with ground equations, the model's source table and the table of its
+premise goals (Tamarin's sources of protocol facts), each with its criteria and over every trace,
+which every tactic reads (`emitSourceTables`); over Diffie–Hellman or xor, the two tables with its
+criteria, whose normal deduction ends the chains; for a model over multiset union, the graph
+source of the exposure analysis (`emitExposureSources`).  Every model that
 meets them also
 gets the requirements of the bridge to its full attacker, which also applies destructors, decided
 by the kernel, as the instance the tactics find (`emitFullAttacker`); any other gets the reason as
@@ -1655,40 +1656,46 @@ def emitGroundHeads (theory : Option String) : CommandElabM Unit := do
         "    (by decide +kernel) (fun _ h => by simp [h]) (by decide +kernel)")
   | _ => pure ()
 
-/-- **The model's source tables, as its graph sources**: the table computed with its redundancy
-criteria and the table over every trace (`source_table`, `source_table_all_traces`), each
-registered as graph sources with its certificate (`SourceEntry.graphSources`:
-`DefaultGraphSourcesUnderCriteria` with `CertifiedGraphSourcesOn`, `DefaultGraphSources` with
-`CertifiedGraphSources`, from the entries' certificates by `SourceEntry.graphSourcesExtendOn`).
-Every tactic reads them, before the rules: `certify`, the step tactics, the plans by hand and the
-search for a trace the first, `certify_all_traces` the second.  The unfolding computes both alike,
-with the premise depth of `tamalean.sourceTableDepth` (default 4).
+/-- **The model's source tables, as its graph sources**: under the model's redundancy criteria and
+over every trace, a source table and a table of premise goals each (`source_table`,
+`source_table … premises`, `source_table_all_traces`, `source_table_all_traces … premises`), each
+pair registered as graph sources of their goals' kinds (`SourceEntry.graphSources` followed by
+`SourceEntry.graphSourcesWithPremises`) with its certificate: `DefaultGraphSourcesUnderCriteria`
+with `CertifiedGraphSourcesOn` and `DefaultGraphSources` with `CertifiedGraphSources`, from the
+entries' certificates (`SourceEntry.graphSourcesExtendOn`,
+`SourceEntry.graphSourcesWithPremisesExtendOn`, and their counterparts over every trace).  Every
+tactic reads them, before the rules: `certify`, the step tactics, the plans by hand and the search
+for a trace the first pair, `certify_all_traces` the second.  The unfolding computes all four
+alike, with the premise depth of `tamalean.sourceTableDepth` (default 4).
 
-**Which models get which table.**  Both tables where the model's theory is a destructor layer over
-free constructors, with ground equations (`builtins: signing`) or without, as ground equations bring
-no deconstruction rule; the test is the command's, on the model's own theory
+**The tables of premise goals** are Tamarin's sources of protocol facts, which Tamarin computes for
+every theory (`protoGoals`, `Theory/Constraint/Solver/Sources.hs:404-407`) and applies at a premise
+(`applySource`, `Sources.hs:341-345`): one entry per premise of a rule that is a protocol fact,
+whose goal is the rule's node and whose cases are the steps that conclude the fact, with their own
+premises solved.  A premise goal has no chain of deconstruction rules, so every model that gets a
+source table gets the table of its premise goals beside it, whatever its carrier.
+
+**Which models get which pair.**  Both where the model's theory is a destructor layer over free
+constructors, with ground equations (`builtins: signing`) or without, as ground equations bring no
+deconstruction rule; the test is the command's, on the model's own theory
 (`GTheory.structuralOrGroundLayerB`).  Over an equational builtin with normal deduction among the
-model's criteria (`deduction`: Diffie–Hellman and xor, with or without ground equations), the
-table with the criteria only: normal deduction's forbidden patterns end the chains of the theory's
-own deconstruction rules, and over every trace no criterion ends them, so the command refuses that
-table.  A model over multiset union, whose criteria are union elements without normal deduction,
-gets neither (its graph source is the exposure analysis, `emitExposureSources`); nor does a model
-the proof library, which states the certificates, is not loaded for.
+model's criteria (`deduction`: Diffie–Hellman and xor, with or without ground equations), the pair
+with the criteria only: normal deduction's forbidden patterns end the chains of the theory's own
+deconstruction rules, and over every trace no criterion ends them, so the command refuses that
+source table.  A model over multiset union, whose criteria are union elements without normal
+deduction, gets neither (its graph source is the exposure analysis, `emitExposureSources`); nor
+does a model the proof library, which states the certificates, is not loaded for.
 
-**Entries outside the completeness scope** (`SourceEntry.scopeB`): every table keeps them, each
-marked in its documentation, as certified sources the search uses; a completeness statement about
-a model whose table has one takes the table of its entries in the scope
-(`ModelScope.graphSources`), with the carrier's certificate modulo its gaps (`CarrierGaps`) where
-the carrier is outside the scope too.  A model outside the scope by its carrier
-(`GTheory.scopeCarrierB` false: every model over an equational builtin or with ground equations)
-also gets the table of its premise goals with its criteria (`source_table … premises`, Tamarin's
-sources of protocol facts), registered with the other as graph sources of their goals' kinds
-(`SourceEntry.graphSourcesWithPremises`); a model whose carrier is in the scope gets none, and
-solves its premises by the rules.  The statements admit a premise entry as a premise source where
-the kernel decides it is in the scope (`SourceEntry.premiseScopeB`, `PremiseTableScope`,
-`GraphScope.ofTables`; NSLPK3 with its premise table is in `ModelScope`,
-`Test/Sources/PremiseEntries.lean`), and the statement about a `.spthy` lemma is about the data
-with both tables (`builtinData`), as WireGuard's are (`Examples/WireGuard/Completeness.lean`).
+**The completeness scope.**  Every table keeps its entries outside the scope, each marked in its
+documentation, as certified sources the search uses.  A completeness statement about a model whose
+source table has one takes the table of its entries in the scope (`SourceEntry.scopeB`,
+`ModelScope.graphSources`), with the carrier's certificate modulo its gaps (`CarrierGaps`) where
+the carrier is outside the scope too.  The statements admit a premise entry as a premise source
+where the kernel decides it is in the scope (`SourceEntry.premiseScopeB`, `PremiseTableScope`,
+`GraphScope.ofTables`), and the statement about a `.spthy` lemma is about the data with the source
+table and the table of premise goals under the criteria (`builtinData`), as MinimalPSK's
+(`Test/Search/Completeness.lean`), NSLPK3's (`Test/Sources/PremiseEntries.lean`) and WireGuard's
+(`Examples/WireGuard/Completeness.lean`) are.
 
 The instances have priority `mid`: a model file that registers graph sources of its own overrides
 them. -/
@@ -1703,50 +1710,37 @@ def emitSourceTables (registry : String) (underCriteria := true)
   let layer := layer == some true
   unless layer || (underCriteria && deduction) do return
   let ns := "Tamalean.Core.Refutation.Checker"
-  let T := s!"{registry}_sourceTable"
-  let TAll := s!"{registry}_sourceTableAll"
-  let R := s!"(Tamalean.Core.HasRedundancyCriteria.criteria (registry := {registry}))"
-  -- the table under the model's criteria, where it has criteria; for a model outside the
-  -- completeness statements' scope by its carrier, with the table of its premise goals
+  -- a source table and a table of premise goals, as graph sources of their goals' kinds
+  let sources (T TP : String) :=
+    s!"({ns}.SourceEntry.graphSources {T} ++ {ns}.SourceEntry.graphSourcesWithPremises {TP})"
+  -- the pair under the model's criteria, where it has criteria
   if underCriteria then
+    let T := s!"{registry}_sourceTable"
+    let TP := s!"{registry}_premiseTable"
+    let R := s!"(Tamalean.Core.HasRedundancyCriteria.criteria (registry := {registry}))"
     emitCmd s!"source_table {T} for {registry}"
-    -- `some true`: the carrier is in the scope; `some false`: it is not; `none`: undecided
-    let inScope? ← try liftTermElabM do
-        kernelBool? (← elabGenerated s!"Tamalean.Core.GTheory.scopeCarrierB {registry}.theory")
-      catch _ => pure none
-    if inScope?.isNone then
-      -- sound (fewer sources), but it should not go unnoticed
-      logInfo m!"the frontend could not decide whether the carrier of `{registry}` is in the \
-        completeness scope (`GTheory.scopeCarrierB`), so it registers no table of premise goals"
-    if inScope? == some false then
-      let TP := s!"{registry}_premiseTable"
-      emitCmd s!"source_table {TP} for {registry} premises"
-      let S := s!"({ns}.SourceEntry.graphSources {T} ++ " ++
-        s!"{ns}.SourceEntry.graphSourcesWithPremises {TP})"
-      emitCmd (s!"instance (priority := mid) : {ns}.DefaultGraphSourcesUnderCriteria {registry} :=\n" ++
-        s!"  ⟨{S}⟩")
-      emitCmd (s!"instance : {ns}.CertifiedGraphSourcesOn {registry} {R}.NonRedundant\n" ++
-        s!"    {S} :=\n" ++
-        s!"  ⟨{ns}.GraphSource.extendsOn_append\n" ++
-        s!"    ({ns}.SourceEntry.graphSourcesExtendOn {registry} {R} {T}.checked)\n" ++
-        s!"    ({ns}.SourceEntry.graphSourcesWithPremisesExtendOn {registry} {R} {TP}.checked)⟩")
-    else
-      emitCmd (s!"instance (priority := mid) : {ns}.DefaultGraphSourcesUnderCriteria {registry} :=\n" ++
-        s!"  ⟨{ns}.SourceEntry.graphSources {T}⟩")
-      emitCmd (s!"instance : {ns}.CertifiedGraphSourcesOn {registry} {R}.NonRedundant\n" ++
-        s!"    ({ns}.SourceEntry.graphSources {T}) :=\n" ++
-        s!"  ⟨{ns}.SourceEntry.graphSourcesExtendOn {registry} {R} " ++
-        s!"{T}.checked⟩")
-  -- the table over every trace, over a destructor layer over free constructors only (with ground
+    emitCmd s!"source_table {TP} for {registry} premises"
+    emitCmd (s!"instance (priority := mid) : {ns}.DefaultGraphSourcesUnderCriteria {registry} :=\n" ++
+      s!"  ⟨{sources T TP}⟩")
+    emitCmd (s!"instance : {ns}.CertifiedGraphSourcesOn {registry} {R}.NonRedundant\n" ++
+      s!"    {sources T TP} :=\n" ++
+      s!"  ⟨{ns}.GraphSource.extendsOn_append\n" ++
+      s!"    ({ns}.SourceEntry.graphSourcesExtendOn {registry} {R} {T}.checked)\n" ++
+      s!"    ({ns}.SourceEntry.graphSourcesWithPremisesExtendOn {registry} {R} {TP}.checked)⟩")
+  -- the pair over every trace, over a destructor layer over free constructors only (with ground
   -- equations or without)
   unless layer do return
-  emitCmd s!"source_table_all_traces {TAll} for {registry}"
+  let T := s!"{registry}_sourceTableAll"
+  let TP := s!"{registry}_premiseTableAll"
+  emitCmd s!"source_table_all_traces {T} for {registry}"
+  emitCmd s!"source_table_all_traces {TP} for {registry} premises"
   emitCmd (s!"instance (priority := mid) : {ns}.DefaultGraphSources {registry} :=\n" ++
-    s!"  ⟨{ns}.SourceEntry.graphSources {TAll}⟩")
+    s!"  ⟨{sources T TP}⟩")
   emitCmd (s!"instance : {ns}.CertifiedGraphSources {registry}\n" ++
-    s!"    ({ns}.SourceEntry.graphSources {TAll}) :=\n" ++
-    s!"  ⟨{ns}.SourceEntry.graphSourcesExtendOn_all {registry} " ++
-    s!"{TAll}.checked⟩")
+    s!"    {sources T TP} :=\n" ++
+    s!"  ⟨{ns}.GraphSource.extendsOn_append\n" ++
+    s!"    ({ns}.SourceEntry.graphSourcesExtendOn_all {registry} {T}.checked)\n" ++
+    s!"    ({ns}.SourceEntry.graphSourcesWithPremisesExtendOn_all {registry} {TP}.checked)⟩")
 
 /-! ## The default sources of a model over multiset union -/
 
@@ -2101,11 +2095,12 @@ def emitGroundModel (tables : Tables) (groundDefs : Array (String × String))
       (by decide +kernel)") (normalProofs tables.theory (ground := true))
     (unionProofs tables.theory "rtheory" (ground := true))
     (emitNormalDeduction "registry" tables.theory (ground := true)) groundLaws (ground := true)
-  -- Graph sources: the source tables of both registries, for a model without an equational
-  -- builtin, whose carrier is a destructor layer with ground equations (the ground equations bring
-  -- no deconstruction rule, so `registry`'s chains are its destructor equations'), and the tables
-  -- with the criteria over Diffie–Hellman or xor, where normal deduction ends the chains; over
-  -- multiset union, the exposure analysis of each registry, over its own layer of equations.
+  -- Graph sources: the source tables and the tables of premise goals of both registries, for a
+  -- model without an equational builtin, whose carrier is a destructor layer with ground equations
+  -- (the ground equations bring no deconstruction rule, so `registry`'s chains are its destructor
+  -- equations'), and the tables with the criteria over Diffie–Hellman or xor, where normal
+  -- deduction ends the chains; over multiset union, the exposure analysis of each registry, over
+  -- its own layer of equations.
   let deduction := (normalProofs tables.theory).isSome
   emitSourceTables "baseRegistry" (underCriteria := baseCriteria) (deduction := deduction)
   emitSourceTables "registry" (underCriteria := criteria) (deduction := deduction)

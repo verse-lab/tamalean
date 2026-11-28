@@ -1138,7 +1138,7 @@ theorem GraphScope.ofTable {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
 
 /-- **Data whose graph sources are a table's entries and the entries of a table of premise goals
 of the scope are in the scope with the table**, as the frontend registers a model's tables
-outside the scope's carriers (`SourceEntry.graphSources`, `SourceEntry.graphSourcesWithPremises`),
+(`SourceEntry.graphSources`, `SourceEntry.graphSourcesWithPremises`),
 on a registry with the hypotheses of `Reached.invariantOn`, where every context the checker
 reaches keeps the invariant (`InvariantOnReached`, the carrier's certificate): each premise entry
 keeps it (`PremiseTableScope.premiseKeepsInvariant`). -/
@@ -1327,10 +1327,9 @@ theorem ModelScope.graphScope {registry : GRuleRegistry Sig}
 
 /-- **The carrier test of the completeness scope**: the carrier is structural, without a table of
 variants or a group, as the carriers whose certificate the proofs give are
-(`CarrierCertificate.of_structural`, `GTheory.structural_of_scopeCarrierB`).  The frontend asks the
-kernel this of a model to decide whether it registers the table of the model's premise goals,
-none of whose entries is in the scope: it does where the test fails, for a model whose completeness
-statements take the carrier's certificate modulo its gaps (`CarrierGaps`). -/
+(`CarrierCertificate.of_structural`, `GTheory.structural_of_scopeCarrierB`).  A model whose
+carrier fails it has completeness statements that take the carrier's certificate modulo its gaps
+(`CarrierGaps`), as WireGuard's do. -/
 @[expose] def _root_.Tamalean.Core.GTheory.scopeCarrierB (T : GTheory Sig) : Bool :=
   T.constructorStructural && T.variants.isEmpty && T.groups.isEmpty
 
@@ -6880,10 +6879,10 @@ theorem certify_proves {registry : GRuleRegistry Sig}
 (`DefaultGraphSourcesUnderCriteria`): the entries of its source table `table`
 (`SourceEntry.graphSources`), followed by those of its table of premise goals `premiseTable`, each
 a source of its goal's kind (`SourceEntry.graphSourcesWithPremises`).  The frontend makes a table
-of premise goals only for a model whose carrier fails the completeness scope's carrier test
-(`GTheory.scopeCarrierB`), such as WireGuard's, and none (`[]`) for one that passes it.  `source_table … with [thm₁, …]` registers the refined table in
-place of the model's own, followed by the table of premise goals where there is one: that is
-`table` the refined table.  Every model of the frontend that passes the built-in criteria's checks
+of premise goals for every model it makes a source table for, whatever its carrier
+(`<registry>_premiseTable`).  `source_table … with [thm₁, …]` registers the refined table in
+place of the model's own, followed by the table of premise goals: that is `table` the refined
+table.  Every model of the frontend that passes the built-in criteria's checks
 declares them; a model over multiset union declares union elements instead, until deconstruction
 before construction is proved under a union, and is outside the scope by its carrier. -/
 abbrev builtinData (registry : GRuleRegistry Sig) (heads : List (TransparentHead registry))

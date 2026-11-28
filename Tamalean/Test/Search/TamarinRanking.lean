@@ -40,10 +40,9 @@ from the two constraint systems) is accepted by regenerating `comparison.txt` wi
 in the same order: no step where the two pick different goals from the same goals, and no goal
 solved in another order.  45 steps agree, and 2 more up to an instance.  The other steps are where
 the constraint systems differ:
-* **29 steps only the plan takes.**  22 are premises of a state step that one rule supplies
-  (`Setup_R`, `!Psk`, `Setup_Alice`, `!Sk`, `!Pubk`): Tamarin's precomputed source of the state
-  fact already holds that rule's step, and the plan solves them as goals, right after the state
-  fact and before every `KU`, where Tamarin's ranking puts the premises of protocol facts.
+* **7 steps only the plan takes.**  None is a premise of a state step that one rule supplies
+  (`Setup_R`, `!Psk`): the model's table of premise goals holds that rule's step with the state
+  fact's, as Tamarin's precomputed source of the state fact does.
   3 are a lemma's `K(t) @ #j`, here the attacker's `K` action, which only `isend` has; Tamarin
   reads a lemma's `K` as the `KU` that is its next goal.  1 is LAK06's `Create`, an action only
   one rule has, which Tamarin's simplifier solves.  3 are the attacker's knowledge of the shared
@@ -102,8 +101,6 @@ solve( K( ?2 ) @ #2 )
 solve( Secret( ?0, ?1, ?2 ) @ #0 )
   case 1/2 B_2_send
     solve( St_R_1( ?0, ?5, ?1, ?7, ?2 ) ▶0 #0 )
-    solve( Setup_R( ?0, ?5, ?1, ?7 ) ▶0 #4 )
-    solve( !Psk( ?1, ?0, ?7 ) ▶1 #9 )
     solve( !KU( senc(<'1', ?2>, ?7) ) @ #8 )
       case 1/3 Register_psk+fr+Init_A+I_1_send+irecv+coerce
         [substitute]
@@ -150,8 +147,6 @@ solve( Secret( ?0, ?1, ?2 ) @ #0 )
             by contradiction
   case 2/2 A_2_receive+isend
     solve( St_I_1( ?0, ?5, ?1, ?7, ?2 ) ▶0 #0 )
-    solve( Setup_I( ?0, ?5, ?1, ?7 ) ▶0 #8 )
-    solve( !Psk( ?0, ?1, ?7 ) ▶1 #12 )
     solve( !KU( ?2 ) @ #3 )
       case 1/3 Register_psk+fr+Reveal_psk+irecv+coerce
         by contradiction
@@ -188,8 +183,6 @@ solve( Running( ?0, ?1, <?2, <?3, ?4>> ) @ #0 )
     by contradiction
   case 2/2 B_2_send
     solve( St_R_1( ?3, ?7, ?2, ?9, ?4 ) ▶0 #0 )
-    solve( Setup_R( ?3, ?7, ?2, ?9 ) ▶0 #2 )
-    solve( !Psk( ?2, ?3, ?9 ) ▶1 #7 )
     solve( !KU( senc(<'1', ?4>, ?9) ) @ #6 )
       case 1/3 Register_psk+fr+Init_A+I_1_send+irecv+coerce
         by contradiction
@@ -219,8 +212,6 @@ info: certify: the plan in Tamarin's proof syntax:
 [decomposeFormula]
 solve( Commit( 'I', 'R', <?0, <?1, ?2>> ) @ #0 )
 solve( St_I_1( ?0, ?5, ?1, ?7, ?2 ) ▶0 #0 )
-solve( Setup_I( ?0, ?5, ?1, ?7 ) ▶0 #6 )
-solve( !Psk( ?0, ?1, ?7 ) ▶1 #10 )
 solve( !KU( senc(<'2', h(?2)>, ?7) ) @ #5 )
   case 1/3 Register_psk+fr+Init_A+I_1_send+irecv+coerce
     by contradiction
@@ -255,8 +246,6 @@ solve( (φ)  ∥ (ψ) )
   case 1/2 
     solve( Commit( 'I', 'R', <?0, <?1, ?2>> ) @ #0 )
     solve( St_I_1( ?0, ?5, ?1, ?7, ?2 ) ▶0 #0 )
-    solve( Setup_I( ?0, ?5, ?1, ?7 ) ▶0 #6 )
-    solve( !Psk( ?0, ?1, ?7 ) ▶1 #10 )
     solve( !KU( senc(<'2', h(?2)>, ?7) ) @ #5 )
       case 1/3 Register_psk+fr+Init_A+I_1_send+irecv+coerce
         by contradiction

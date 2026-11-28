@@ -541,7 +541,7 @@ example :
 
 /--
 error: 1 open leaf
-  1. not solved (supplies: no edge ends at the premise Setup_I(?0, ?1, ?2, ?3) (position 0) of the step at #6), out of fuel: builds yes, checks no, non-redundant yes, realizes no (the providers the construction recorded are no provider assignment of the trace)
+  1. not solved (attacker facts: nothing explains KU(senc(pair($2, h(~?4)), ~?3)), needed at #4: no step of the leaf concludes it, and no source case solved it), out of fuel: builds yes, checks no, non-redundant yes, realizes no (the providers the construction recorded are no provider assignment of the trace)
 every solved leaf builds, checks, is non-redundant and realizes its leaf: yes; leaves that do so although the check rejects them: 0
 -/
 #guard_msgs in
@@ -922,12 +922,11 @@ set_option maxHeartbeats 2000000
 
 /--
 error:   fuel 0 to 3: 1 open, 0 solved, 0 with a trace, 0 of them rejected
-  fuel 4 to 6: 2 open, 0 solved, 0 with a trace, 0 of them rejected
+  fuel 4 to 5: 2 open, 0 solved, 0 with a trace, 0 of them rejected
+  fuel 6: 3 open, 0 solved, 0 with a trace, 0 of them rejected
   fuel 7: 1 open, 0 solved, 0 with a trace, 0 of them rejected
-  fuel 8: 2 open, 0 solved, 0 with a trace, 0 of them rejected
-  fuel 9: 1 open, 0 solved, 0 with a trace, 0 of them rejected
-  fuel 10 to 26: the search finds a plan
-in all: 14 open leaves, 0 solved, 0 with a trace, 0 of them rejected by the check
+  fuel 8 to 26: the search finds a plan
+in all: 12 open leaves, 0 solved, 0 with a trace, 0 of them rejected by the check
 every solved leaf builds, checks, is non-redundant and realizes its leaf: yes
 -/
 #guard_msgs in
@@ -949,9 +948,9 @@ example : nonceSecrecyProperty := by
 /--
 error:   fuel 0 to 1: 1 open, 0 solved, 0 with a trace, 0 of them rejected
   fuel 2: 2 open, 0 solved, 0 with a trace, 0 of them rejected
-  fuel 3 to 7: 1 open, 0 solved, 0 with a trace, 0 of them rejected
-  fuel 8 to 26: the search finds a plan
-in all: 9 open leaves, 0 solved, 0 with a trace, 0 of them rejected by the check
+  fuel 3 to 5: 1 open, 0 solved, 0 with a trace, 0 of them rejected
+  fuel 6 to 26: the search finds a plan
+in all: 7 open leaves, 0 solved, 0 with a trace, 0 of them rejected by the check
 every solved leaf builds, checks, is non-redundant and realizes its leaf: yes
 -/
 #guard_msgs in
@@ -966,13 +965,15 @@ example :
 
 /--
 error:   fuel 0 to 2: 1 open, 0 solved, 0 with a trace, 0 of them rejected
-  fuel 3 to 6: 2 open, 0 solved, 0 with a trace, 0 of them rejected
-  fuel 7: 4 open, 0 solved, 1 with a trace, 1 of them rejected
-  fuel 8: 5 open, 2 solved, 2 with a trace, 0 of them rejected
+  fuel 3 to 4: 2 open, 0 solved, 0 with a trace, 0 of them rejected
+  fuel 5: 3 open, 0 solved, 0 with a trace, 0 of them rejected
+  fuel 6: 3 open, 1 solved, 1 with a trace, 0 of them rejected
+  fuel 7: 4 open, 2 solved, 3 with a trace, 1 of them rejected
+  fuel 8: 5 open, 3 solved, 3 with a trace, 0 of them rejected
   fuel 9: 7 open, 3 solved, 3 with a trace, 0 of them rejected
   fuel 10 to 11: 6 open, 5 solved, 5 with a trace, 0 of them rejected
   fuel 12 to 26: 5 open, 5 solved, 5 with a trace, 0 of them rejected
-in all: 114 open leaves, 90 solved, 91 with a trace, 1 of them rejected by the check
+in all: 116 open leaves, 94 solved, 95 with a trace, 1 of them rejected by the check
 every solved leaf builds, checks, is non-redundant and realizes its leaf: yes
 -/
 #guard_msgs in
@@ -980,12 +981,12 @@ example : tamarinProperty All A B s #i. Secret(A, B, s) @ #i ==> not (Ex #j. K(s
   solved_sweep 0 26
 
 /--
-error:   fuel 0 to 5: 1 open, 0 solved, 0 with a trace, 0 of them rejected
-  fuel 6: 2 open, 0 solved, 0 with a trace, 0 of them rejected
-  fuel 7 to 8: 3 open, 1 solved, 1 with a trace, 0 of them rejected
-  fuel 9 to 10: 3 open, 2 solved, 2 with a trace, 0 of them rejected
-  fuel 11 to 26: 3 open, 3 solved, 3 with a trace, 0 of them rejected
-in all: 68 open leaves, 54 solved, 54 with a trace, 0 of them rejected by the check
+error:   fuel 0 to 3: 1 open, 0 solved, 0 with a trace, 0 of them rejected
+  fuel 4: 2 open, 0 solved, 0 with a trace, 0 of them rejected
+  fuel 5 to 6: 3 open, 1 solved, 1 with a trace, 0 of them rejected
+  fuel 7 to 8: 3 open, 2 solved, 2 with a trace, 0 of them rejected
+  fuel 9 to 26: 3 open, 3 solved, 3 with a trace, 0 of them rejected
+in all: 72 open leaves, 60 solved, 60 with a trace, 0 of them rejected by the check
 every solved leaf builds, checks, is non-redundant and realizes its leaf: yes
 -/
 #guard_msgs in
@@ -1017,9 +1018,9 @@ example : ModuloTheory.HoldsNonRedundant registry
 /--
 error:   fuel 0 to 1: 1 open, 0 solved, 0 with a trace, 0 of them rejected
   fuel 2: 2 open, 0 solved, 0 with a trace, 0 of them rejected
-  fuel 3 to 5: 1 open, 0 solved, 0 with a trace, 0 of them rejected
-  fuel 6 to 26: the search finds a plan
-in all: 7 open leaves, 0 solved, 0 with a trace, 0 of them rejected by the check
+  fuel 3: 1 open, 0 solved, 0 with a trace, 0 of them rejected
+  fuel 4 to 26: the search finds a plan
+in all: 5 open leaves, 0 solved, 0 with a trace, 0 of them rejected by the check
 every solved leaf builds, checks, is non-redundant and realizes its leaf: yes
 -/
 #guard_msgs in
@@ -1030,11 +1031,11 @@ example : ModuloTheory.HoldsNonRedundant registry
 
 /--
 error:   fuel 0: 1 open, 0 solved, 0 with a trace, 0 of them rejected
-  fuel 1 to 4: 2 open, 0 solved, 0 with a trace, 0 of them rejected
-  fuel 5: 3 open, 1 solved, 1 with a trace, 0 of them rejected
-  fuel 6 to 8: 3 open, 2 solved, 2 with a trace, 0 of them rejected
-  fuel 9 to 26: 2 open, 2 solved, 2 with a trace, 0 of them rejected
-in all: 57 open leaves, 43 solved, 43 with a trace, 0 of them rejected by the check
+  fuel 1 to 2: 2 open, 0 solved, 0 with a trace, 0 of them rejected
+  fuel 3: 3 open, 1 solved, 1 with a trace, 0 of them rejected
+  fuel 4 to 6: 3 open, 2 solved, 2 with a trace, 0 of them rejected
+  fuel 7 to 26: 2 open, 2 solved, 2 with a trace, 0 of them rejected
+in all: 57 open leaves, 47 solved, 47 with a trace, 0 of them rejected by the check
 every solved leaf builds, checks, is non-redundant and realizes its leaf: yes
 -/
 #guard_msgs in

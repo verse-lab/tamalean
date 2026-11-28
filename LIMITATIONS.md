@@ -654,10 +654,11 @@ and 316 with the constructions at the goal; no verdict changes. Not there yet:
   instance and the parts of it the refinement opened, which Tamarin removes
   from its refined sources (none of the tested entries has one);
 - the entries of protocol-fact premises (Tamarin's `protoGoals`) are a table of
-  their own, which the frontend registers, with the model's criteria, for a model
-  outside the completeness statements' scope by its carrier (Diffie–Hellman, xor,
-  ground equations); a model in the scope (MinimalPSK, NSLPK3) gets none and
-  solves its premises by the rules: `source_table T for registry premises`
+  their own, which the frontend registers beside every source table it makes,
+  whatever the model's carrier: with the model's criteria, and over every trace
+  where it makes that source table too (a model over multiset union gets
+  neither, its graph source being the exposure analysis):
+  `source_table T for registry premises`
   computes one entry per premise of a rule that is a protocol fact
   (`Search.unfoldPremiseEntry`), whose goal is the rule's node and whose plan
   solves the premise and then the producers' premises with one producer, as a
@@ -665,23 +666,24 @@ and 316 with the constructions at the goal; no verdict changes. Not there yet:
   (`SourceEntry.graphSourcesWithPremises`, certified by
   `SourceEntry.graphSourcesWithPremisesExtendOn`;
   `Test/Sources/PremiseEntries.lean`: NSLPK3's entries have Tamarin's sources of
-  protocol facts, case for case, and `nonce_secrecy` solves one premise where it
-  solved eleven). The completeness statements admit such an entry as a premise
+  protocol facts, case for case; `Test/Sources/RefinedEntryNonRedundant.lean`:
+  `nonce_secrecy` solves one premise where the refined table alone leaves it
+  eleven). The completeness statements admit such an entry as a premise
   source where the kernel decides it is in the scope (`SourceEntry.premiseScopeB`,
   `PremiseTableScope`): its goal is the node of a protocol rule, every case has a
   step at a slot of its own, and the plan checker returns the entry's leaves with
   the goal's side conditions and actions behind them from the goal with them
   behind it, so each case, renamed into a using context that has the goal's node,
   keeps the invariant there (`PremiseTableScope.premiseKeepsInvariant`,
-  `GraphScope.ofTables`). NSLPK3 with its source table and its ten premise
-  entries is in `ModelScope` (`Test/Sources/PremiseEntries.lean`). An entry whose
-  plan substitutes into a metavariable of the goal's node fails the test, and
-  stays outside. The frontend still registers no premise table for a model whose
-  carrier passes the source table's carrier test (`GTheory.scopeCarrierB`); the
-  statement about a `.spthy` lemma is about the data `certify` builds with the
-  model's table and its table of premise goals (`builtinData`), as WireGuard's
-  corollaries are, modulo its carrier's gaps
-  (`Examples/WireGuard/Completeness.lean`);
+  `GraphScope.ofTables`). An entry whose plan substitutes into a metavariable of
+  the goal's node fails the test, and stays outside. The statement about a
+  `.spthy` lemma is about the data `certify` builds with the model's table and
+  its table of premise goals (`builtinData`): MinimalPSK's
+  (`Test/Search/Completeness.lean`), NSLPK3's
+  (`Test/Sources/PremiseEntries.lean`, `Test/Sources/RefinedEntryNonRedundant.lean`)
+  and the induction examples' (`Test/Tactics/TraceInduction.lean`), each premise
+  table in the scope by the kernel's verdict, and WireGuard's corollaries,
+  modulo its carrier's gaps (`Examples/WireGuard/Completeness.lean`);
 - a use of a premise goal matches the instance of the goal's node against that of
   the node at the premise's slot, so a source is for one rule's premise; Tamarin
   matches the premise's fact, for every rule with such a premise, and rewrites the
@@ -2985,8 +2987,7 @@ case is searched with) are stated over the data `certify` runs with. On the data
 builds for a model, the built-in criteria's own data with the graph sources the
 frontend registers (`builtinData`: the model's source table, or the table
 refined by its sources lemmas, `source_table … with`, followed by its table of
-premise goals, which the frontend makes only for a model whose carrier fails
-the completeness scope's carrier test, `GTheory.scopeCarrierB`), these premises are the scope's: the scope's table
+premise goals, which the frontend makes beside every source table), these premises are the scope's: the scope's table
 condition asks that each entry be checked with the criteria's own data and have
 no leaf closed in Lean's context, which is the entry's certificate
 (`TableScope.checkedOn`), and it asks every other graph source to be certified

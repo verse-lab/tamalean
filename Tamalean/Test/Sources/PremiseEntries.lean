@@ -20,6 +20,8 @@ that premise first and then follows the producers' premises as a `KU` entry does
 `SourceEntry` like every other, emitted by `source_table T for registry premises`, with the same
 certificate (`SourceEntry.CheckedOn`), and it reaches the checker as a premise source
 (`SourceEntry.graphSourcesWithPremises`, certified by `SourceEntry.graphSourcesWithPremisesExtendOn`).
+The frontend makes the table for every model, beside its source table, under its criteria and
+over every trace (`registry_premiseTable`, `registry_premiseTableAll`).
 An entry is for one rule's premise, where Tamarin's source is for a fact: a use matches the goal's
 node against the node at the premise.
 
@@ -34,11 +36,10 @@ NSLPK3 (`spthy/nslpk3.spthy`):
   of their own kind (`GraphSource.PremiseKeepsInvariant`): every entry here passes the test of a
   premise entry (`SourceEntry.premiseScopeB`), so the table is one of the scope
   (`PremiseTableScope`), and the model with its source table and these entries as graph sources is
-  in the model's part of the scope (`ModelScope`, by `GraphScope.ofTables`).  The frontend
-  registers no table of premise goals for a model whose carrier is in the scope, as NSLPK3's is;
-  this file registers one by hand.
-* **`nonce_secrecy`** with the refined table of `RefinedEntryNonRedundant` and the premise
-  entries: the plan solves one premise where it solved eleven (396 → 392 nodes, 150 leaves
+  in the model's part of the scope (`ModelScope`, by `GraphScope.ofTables`).
+* **`nonce_secrecy`** with the refined table and these entries, as `certify` reads them after
+  `source_table with [typesNR]` (`RefinedEntryNonRedundant.nonce_secrecy`): the plan solves one
+  premise where the refined table alone leaves it eleven (392 nodes where it had 396, 150 leaves
   either way); the premise entry of `Secret` brings the role's steps and set-up with it.
 -/
 
@@ -50,7 +51,7 @@ open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
 namespace Tamalean.Test.Sources.PremiseEntries
 
 open Tamalean.Test.Tactics.TraceInduction.NSLPK3
-open Tamalean.Test.Sources.RefinedEntryNonRedundant (criteria D)
+open Tamalean.Test.Sources.RefinedEntryNonRedundant (criteria D premiseTableScope rulesPass)
 
 abbrev S := protocolSig
 
@@ -68,9 +69,11 @@ private meta def printTable {Sig : GProtocolSignature} (registry : GRuleRegistry
 def tamarinNames (e : SourceEntry S) : List String :=
   (e.cases.map fun c => (caseView registry c).tamarinName).mergeSort (· ≤ ·)
 
-/-! ## The entries -/
+/-! ## The entries
 
-source_table premises for registry premises
+The frontend's table of NSLPK3's premise goals, under the model's criteria. -/
+
+abbrev premises := registry_premiseTable
 
 /--
 info: Ltk(?0, ?1) ▶₀ Reveal_ltk: 1 case
@@ -125,25 +128,21 @@ example : SourceEntry.graphSourcesWithPremises registry_sourceTable =
 /-! ## The scope of the completeness statements -/
 
 /-- **Every premise entry is in the scope, as a premise source** (`SourceEntry.premiseScopeB`, the
-kernel's verdict): its goal is the node of a protocol rule, and the plan checker returns its
-leaves with the goal's side conditions and actions behind them from the goal with them behind it,
-so each case keeps the invariant in front of a using context
-(`PremiseTableScope.premiseKeepsInvariant`). -/
+kernel's verdict, `RefinedEntryNonRedundant.premiseTableScope`): its goal is the node of a
+protocol rule, and the plan checker returns its leaves with the goal's side conditions and
+actions behind them from the goal with them behind it, so each case keeps the invariant in front
+of a using context (`PremiseTableScope.premiseKeepsInvariant`). -/
 theorem premisesScope : PremiseTableScope registry D premises :=
-  ⟨by decide +kernel, rfl, by decide +kernel⟩
+  premiseTableScope
 
 /-- The data `certify` runs with on the model (`builtinData`), with the model's table and the
-premise entries as graph sources, as the frontend registers the tables of a model whose carrier
-fails the source table's carrier test. -/
+premise entries as graph sources, as the frontend registers them. -/
 abbrev Dprem := builtinData registry [registryPairingHead] registry_mergeFacts
   registryDeductionOrder (.ofConstruction registryFreshConstruction) registry_sourceTable premises
 
 private theorem evidence_eq : registryEvidence = RegistryEvidence.ofChecks registry :=
   RegistryEvidence.eq_ofChecks _ (by decide +kernel) (by decide +kernel) (by decide +kernel)
     (by decide +kernel) (by decide +kernel) (by decide +kernel)
-
-private theorem rulesPass : RulesPass ShapeTest.scope registry :=
-  rulesPass_scope ⟨by decide +kernel, by decide +kernel⟩ (by decide +kernel) (by decide +kernel)
 
 /-- **NSLPK3 with its table of premise goals is in the model's part of the scope** (`ModelScope`):
 its graph sources are the entries of its source table and the premise entries, each a premise
@@ -183,67 +182,32 @@ info: 'Tamalean.Test.Sources.PremiseEntries.premiseModelScope' depends on axioms
 
 /-- **An entry's certificate** over the traces the criteria keep: the kernel's plan check from the
 goal, as for an entry of a `KU` goal. -/
-example : premises.entry9.CheckedOn registry D criteria.NonRedundant := premises.entry9_checked
+example : registry_premiseTable.entry9.CheckedOn registry D criteria.NonRedundant :=
+  registry_premiseTable.entry9_checked
 
 /-- **The entries as premise sources**, certified over the traces the criteria keep. -/
 example : ∀ g ∈ SourceEntry.graphSourcesWithPremises premises,
     g.ExtendsOn registry criteria.NonRedundant :=
-  SourceEntry.graphSourcesWithPremisesExtendOn registry criteria premises.checked
+  SourceEntry.graphSourcesWithPremisesExtendOn registry criteria registry_premiseTable.checked
 
 /--
-info: 'Tamalean.Test.Sources.PremiseEntries.premises.checked' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Test.Tactics.TraceInduction.NSLPK3.registry_premiseTable.checked' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
 -/
 #guard_msgs in
-#print axioms premises.checked
+#print axioms registry_premiseTable.checked
 
-/-! ## Over every trace, and where the command refuses -/
+/-! ## Over every trace, and where the command refuses
 
-source_table_all_traces premisesAll for registry premises
+The frontend's table of the premise goals over every trace has the same cases. -/
 
-#guard premisesAll.map tamarinNames == premises.map tamarinNames
+#guard registry_premiseTableAll.map tamarinNames == premises.map tamarinNames
 
 /--
 error: source_table: a table is of the goals asked for (`goals`) or of the premise goals (`premises`), not both
 -/
 #guard_msgs in
 source_table both for registry goals [] premises
-
-/-! ## `nonce_secrecy` with the premise entries -/
-
-/-- **The refined entries and the premise entries as the model's graph sources** over the traces
-the criteria keep, in front of the refined table that `RefinedEntryNonRedundant` registers
-(`source_table with [typesNR]`: `registry_refinedTable`). -/
-instance (priority := high) : DefaultGraphSourcesUnderCriteria registry :=
-  ⟨SourceEntry.graphSources registry_refinedTable ++ SourceEntry.graphSourcesWithPremises premises⟩
-
-instance (priority := high) : CertifiedGraphSourcesOn registry criteria.NonRedundant
-    (SourceEntry.graphSources registry_refinedTable ++
-      SourceEntry.graphSourcesWithPremises premises) :=
-  ⟨GraphSource.extendsOn_append
-    (SourceEntry.graphSourcesExtendOn registry criteria registry_refinedTable.checked)
-    (SourceEntry.graphSourcesWithPremisesExtendOn registry criteria premises.checked)⟩
-
-set_option Elab.async false in
-set_option tamalean.certifyStats true in
-/--
-info: certify: the kernel checks the plan of 392 nodes in 2 pieces: 193 nodes in the goal's declaration, [200] in auxiliary theorems
----
-info: certify: plan of 392 nodes, 150 leaves, all by a reflected closer: clashEquation ×8, freshTwiceClash ×117, openContra ×17, cyclicOrder ×8, 9 eager splits, 8 merges, checked over non-redundant traces
----
-info: certify: census: substitute 74, solveAction 40, nodeEq 39, freshUnique 38, openExistsFormula 17, decomposeFormula 11, kuImplicit 9, kuUnique 8, openExistsMsg 3, chainUnique 1, openExistsAction 1, solvePremise 1; 61 substitute steps right after a source case or table entry; 320 nodes below a fresh name's source, 0 of them below a freshUnique at its case
--/
-#guard_msgs in
-/-- **NSLPK3's `nonce_secrecy`** (Tamarin: 54 steps), by `certify` over the refined entries and
-the premise entries: one `solvePremise` where `RefinedEntryNonRedundant`'s plan has eleven.  With
-`Elab.async false`, as there: the kernel's checks of the plan's pieces are not charged to the
-goal's heartbeats. -/
-theorem nonce_secrecy : Lemmas.nonce_secrecy := by
-  certify
-
-/--
-info: 'Tamalean.Test.Sources.PremiseEntries.nonce_secrecy' depends on axioms: [propext, Classical.choice, Quot.sound]
--/
-#guard_msgs in
-#print axioms nonce_secrecy
 
 end Tamalean.Test.Sources.PremiseEntries
