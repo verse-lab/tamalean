@@ -31,12 +31,12 @@ section
 variable {f : TermMetaId → TermMetaId} {g : TimeMetaId → TimeMetaId}
 
 /-- Rename the variables of an action guard. -/
-def renameGuard (f : TermMetaId → TermMetaId) (g : TimeMetaId → TimeMetaId)
+@[expose] def renameGuard (f : TermMetaId → TermMetaId) (g : TimeMetaId → TimeMetaId)
     (q : GActionPattern Sig × TimeMetaId) : GActionPattern Sig × TimeMetaId :=
   (q.1.subst fun m => .metaVar (f m), g q.2)
 
 /-- Rename the variables of a guarded universal. -/
-def Guarded.mapVars (f : TermMetaId → TermMetaId) (g : TimeMetaId → TimeMetaId)
+@[expose] def Guarded.mapVars (f : TermMetaId → TermMetaId) (g : TimeMetaId → TimeMetaId)
     (G : Guarded Sig) : Guarded Sig :=
   ⟨G.xs.map f, G.is.map g, G.guards.map (renameGuard f g), G.eqs.map (·.mapVars f g)⟩
 

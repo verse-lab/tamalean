@@ -2330,7 +2330,7 @@ meta def documentedFields (n : Name) : MetaM (Nat × Nat) := do
   let documented ← fields.filterM fun f => return (← findDocString? env (n ++ f)).isSome
   return (fields.size, documented.size)
 
-/-- info: (15, 15) -/
+/-- info: (16, 16) -/
 #guard_msgs in
 #eval documentedFields ``Invariant
 

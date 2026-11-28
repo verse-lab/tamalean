@@ -599,7 +599,7 @@ end Match
 /-! ## The equation guards -/
 
 /-- The sides of an equation guard between messages. -/
-def eqSides : FormulaAtom Sig → List Sig.GTermPattern
+@[expose] def eqSides : FormulaAtom Sig → List Sig.GTermPattern
   | .mEq s t => [s, t]
   | _ => []
 
@@ -626,7 +626,7 @@ matcher reads none of the guards left, they wait on the binders bound so far
 (`matchEqGuardsPass_waits`), so no pass stops the matcher where the guards bind their binders
 (`mem_matchEqGuards_of_bind`).  The equation guards of every universal `guardedOf` reads as guarded
 bind its binders from its action guards' binders (`eqsBind_of_guardedOf`). -/
-def EqsBind (xs : List TermMetaId) (is : List TimeMetaId) (B : TermMetaId → Prop)
+@[expose] def EqsBind (xs : List TermMetaId) (is : List TimeMetaId) (B : TermMetaId → Prop)
     (BT : TimeMetaId → Prop) (es : List (FormulaAtom Sig)) : Prop :=
   ∀ (M : TermMetaId → Prop) (S : TimeMetaId → Prop), (∀ y ∈ xs, B y → M y) →
     (∀ i ∈ is, BT i → S i) → (∀ e ∈ es, EqWithin xs is M S e ∨ EqWaits xs is M S e) →
@@ -2109,8 +2109,9 @@ theorem matchRead_of_matchAt {own : Ctx Sig} {φ : NNFFormula Sig} {g : Guarded 
     simp only [Bool.and_eq_true] at this
     rw [GTermPattern.passes_noDestructor]; exact this.1
   have hw := Constraint.toNormal_formula_of_noDestructor hT (instantiateE_passes hinst hφ hσ)
-  refine ⟨σ₁, σ, ρ₁, ρ, ψ, hrun, hmem, hco, hinst, hw, hgu, List.all_eq_true.mpr fun a ha => ?_,
-    hagM, hagT⟩
+  refine ⟨σ₁, σ, ρ₁, ρ, ψ, ψ, hrun.satRun,
+    mem_matchEqGuards_mono (fun h => absurd h Bool.false_ne_true) _ hmem, hco, hinst, hw, hgu,
+    List.all_eq_true.mpr fun a ha => ?_, hagM, hagT⟩
   have := List.all_eq_true.mp heqs a ha
   cases a with
   | tEq i j =>

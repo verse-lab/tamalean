@@ -321,6 +321,138 @@ def _root_.Tamalean.Core.Refutation.Checker.Ctx.decidedUniversalsB (T : GTheory 
     | .formula φ => universalsEvaluated T φ
     | _ => true
 
+/-! ### The binders of a universal at argument-wise positions of its guards
+
+The saturation reads a guarded universal's instances by matching its action guards one at a time,
+in the formula's order, and then its equation guards, in passes (`findGuardMatch`,
+`matchEqGuards`).  Modulo the theory, a guard binds a binder
+it is the first to mention at the binder's value only where the binder sits below symbols at which
+the carrier normalizes argument-wise: below a product, `B(x*y)` binds `x` and `y` to the factors
+the observation writes, and a later guard can need other factors of the same product.  The scope
+asks that every binder sit so in the guard that binds it (`Guarded.argwiseB`). -/
+
+/-- **The symbols at which the carrier normalizes argument-wise**: every constructor of a
+structural carrier, and the carrier's gate (`GTheory.argwise`).  The same test as
+`GTheory.argwiseAt`. -/
+def argwiseGate (T : GTheory Sig) (f : Sig.FunSym) : Bool :=
+  (T.constructorStructural && !Sig.isDestructor f) || T.argwise f
+
+mutual
+
+/-- **No variable of `vars` occurs in the pattern below a symbol at which `arg` fails.** -/
+def varsArgwise (arg : Sig.FunSym → Bool) (vars : List TermMetaId) : Sig.GTermPattern → Bool
+  | .metaVar _ | .fresh _ | .const _ => true
+  | .func f ps =>
+      if arg f then varsArgwiseList arg vars ps
+      else (GTermPattern.func f ps).metas.all fun v => !vars.contains v
+
+/-- `varsArgwise` of every pattern of the list. -/
+def varsArgwiseList (arg : Sig.FunSym → Bool) (vars : List TermMetaId) :
+    List Sig.GTermPattern → Bool
+  | [] => true
+  | p :: ps => varsArgwise arg vars p && varsArgwiseList arg vars ps
+
+end
+
+/-- **The action guards bind their binders at argument-wise positions**, in the order the
+saturation matches them (`findGuardMatch`): each binder of `xs` that no guard before it mentions
+(`B`, the binders bound so far) sits in the guard only below symbols at which `arg` holds
+(`varsArgwise`).  Gives the binders bound after the guards. -/
+def actsArgwise (arg : Sig.FunSym → Bool) (xs : List TermMetaId) :
+    List (GActionPattern Sig × TimeMetaId) → List TermMetaId → Bool × List TermMetaId
+  | [], B => (true, B)
+  | (G, _) :: gs, B =>
+      let r := actsArgwise arg xs gs (B ++ G.metas.filter xs.contains)
+      (G.termArgs.all (varsArgwise arg (xs.filter fun x => !B.contains x)) && r.1, r.2)
+
+/-- **One equation guard read from the binders `B` and the slot binders `S` bound so far**, as the
+saturation reads it (`matchEqGuard`): at `s = t` one side of which has a binder of `xs` outside
+`B`, the binders of that side outside `B` sit there only below symbols at which `arg` holds, and
+they are bound after it; `none` where both sides have one, and the guard waits.  A time equality
+binds a slot binder once the other slot is fixed. -/
+def eqArgwise? (arg : Sig.FunSym → Bool) (xs : List TermMetaId) (is : List TimeMetaId)
+    (B : List TermMetaId) (S : List TimeMetaId) :
+    FormulaAtom Sig → Option (Bool × List TermMetaId × List TimeMetaId)
+  | .mEq s t =>
+      let unfixed := fun (p : Sig.GTermPattern) =>
+        p.metas.any fun y => xs.contains y && !B.contains y
+      if !unfixed s && !unfixed t then some (true, B, S)
+      else if unfixed s && unfixed t then none
+      else
+        let pat := if unfixed s then s else t
+        some (varsArgwise arg (xs.filter fun x => !B.contains x) pat,
+          B ++ pat.metas.filter xs.contains, S)
+  | .tEq i j =>
+      let fixed := fun (k : TimeMetaId) => !is.contains k || S.contains k
+      if fixed i && fixed j then some (true, B, S)
+      else if fixed i then some (true, B, j :: S)
+      else if fixed j then some (true, B, i :: S)
+      else none
+  | _ => some (true, B, S)
+
+/-- **One pass over the equation guards**, as the saturation's (`matchEqGuardsPass`): whether the
+guards it reads bind their binders at argument-wise positions, the guards it leaves to a later
+pass, and the binders and slot binders bound after it. -/
+def eqsArgwisePass (arg : Sig.FunSym → Bool) (xs : List TermMetaId) (is : List TimeMetaId) :
+    List (FormulaAtom Sig) → List TermMetaId → List TimeMetaId →
+      Bool × List (FormulaAtom Sig) × List TermMetaId × List TimeMetaId
+  | [], B, S => (true, [], B, S)
+  | e :: es, B, S =>
+      match eqArgwise? arg xs is B S e with
+      | none =>
+          let r := eqsArgwisePass arg xs is es B S
+          (r.1, e :: r.2.1, r.2.2)
+      | some (ok, B', S') =>
+          let r := eqsArgwisePass arg xs is es B' S'
+          (ok && r.1, r.2.1, r.2.2)
+
+/-- **The passes over the equation guards**, as the saturation's (`matchEqGuardsFrom`): every pass
+binds the binders it reads at argument-wise positions.  Where a pass reads none of the guards left,
+the saturation finds no match, and nothing is asked. -/
+def eqsArgwise (arg : Sig.FunSym → Bool) (xs : List TermMetaId) (is : List TimeMetaId) :
+    Nat → List (FormulaAtom Sig) → List TermMetaId → List TimeMetaId → Bool
+  | 0, _, _, _ => true
+  | fuel + 1, es, B, S =>
+      let r := eqsArgwisePass arg xs is es B S
+      r.1 && (r.2.1.isEmpty || !decide (r.2.1.length < es.length) ||
+        eqsArgwise arg xs is fuel r.2.1 r.2.2.1 r.2.2.2)
+
+/-- **Every binder of the guarded universal sits at argument-wise positions of the guard that binds
+it**, in the order the saturation reads the guards: the action guards first, from no binder bound,
+each binder in the first action guard that mentions it (`actsArgwise`), then the equation guards,
+in passes (`eqsArgwise`), each binder in the side the saturation matches to bind it.  A binder a
+guard before it binds may sit anywhere: in `∀x y. ¬B(x) ∨ ¬C(y) ∨ ¬D(x*y) ∨ …` the guard `D(x*y)`
+binds nothing.  In `∀x y. ¬B(x*y) ∨ ¬C(x) ∨ ¬D(y) ∨ …` the guard `B(x*y)` binds `x` and `y` below
+a product, and the universal is outside. -/
+def _root_.Tamalean.Core.Refutation.Search.Guarded.argwiseB (arg : Sig.FunSym → Bool)
+    (g : Guarded Sig) : Bool :=
+  let r := actsArgwise arg g.xs g.guards []
+  r.1 && eqsArgwise arg g.xs g.is (g.eqs.length + 1) g.eqs r.2 (g.guards.map (·.2))
+
+/-- Every universal of the formula binds its binders at argument-wise positions of its guards
+(`Guarded.argwiseB`), tested at the head of each prefix of universals (`inPrefix` says the formula
+continues one), as `universalsDecided` tests them, in every part a reduction can open. -/
+def guardsArgwiseIn (arg : Sig.FunSym → Bool) : Bool → NNFFormula Sig → Bool
+  | _, .tt | _, .ff | _, .atom _ _ => true
+  | _, .and a b | _, .or a b => guardsArgwiseIn arg false a && guardsArgwiseIn arg false b
+  | _, .exM _ _ b | _, .exT _ b => guardsArgwiseIn arg false b
+  | inPrefix, .allM s x b =>
+      (inPrefix || (guardedOf (.allM s x b)).all (·.argwiseB arg)) && guardsArgwiseIn arg true b
+  | inPrefix, .allT i b =>
+      (inPrefix || (guardedOf (.allT i b)).all (·.argwiseB arg)) && guardsArgwiseIn arg true b
+
+/-- **Every universal of the context binds its binders at argument-wise positions of its guards**,
+in every formula and every part of it (`guardsArgwiseIn`), the argument-wise symbols being the
+carrier's (`argwiseGate`): a binder a guard is the first to bind sits there below no product, no
+exponentiation, no inverse, no xor and no head of a ground equation.  Below such a symbol the
+saturation, which matches the guards one at a time, can bind it at another value than the one a
+later guard needs (`Guarded.argwiseB`). -/
+def _root_.Tamalean.Core.Refutation.Checker.Ctx.guardsArgwiseB (T : GTheory Sig)
+    (ctx : Ctx Sig) : Bool :=
+  ctx.all fun c => match c with
+    | .formula φ => guardsArgwiseIn (argwiseGate T) false φ
+    | _ => true
+
 /-- **No public name of the context has a prime** (`unprimedName`), in any pattern of its
 constraints (`SolvedForm.constraintArgs`, `ShapeTest.concrete` for `GTerm.unprimed`).  No quoted
 name of Tamarin has one: its lexer reads `'…'` up to the next prime or newline.  The construction

@@ -73,6 +73,7 @@ public import Tamalean.Test.Search.Completeness
 public import Tamalean.Test.Search.DeadEnds
 public import Tamalean.Test.Search.DeadEndsXor
 public import Tamalean.Test.Search.DeferredChases
+public import Tamalean.Test.Search.GuardScope
 public import Tamalean.Test.Search.InductionStep
 public import Tamalean.Test.Search.LeafMoves
 public import Tamalean.Test.Search.NodeReaders

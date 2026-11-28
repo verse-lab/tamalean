@@ -3192,7 +3192,9 @@ occur in its guards; the negation `∃x. ⊥` of `All x. T` is outside), none
 of its public names has a prime (`Ctx.unprimedNamesB`, as for the rules), and
 every application of it is at its symbol's arity (`Ctx.wellFormedB`, as the
 frontend checks of every lemma; a lemma written in Lean that applies `pair` to
-one argument is outside); with
+one argument is outside), and its universals bind every binder at argument-wise
+positions of the guard that binds it, in the order the saturation reads the guards
+(`Ctx.guardsArgwiseB`, §6.2); with
 the universals, Tamarin's guardedness, read on the seed. A lemma may write a term
 another way than its normal form, such as `exp(exp('g', ~x), one)` for
 `'g'^~x`, or a product's factors in another order than the carrier's: its seed
@@ -3376,6 +3378,7 @@ invariant (`PremiseTableScope.premiseKeepsInvariant`).
 | `chainsAtKD` | every chain runs between positions of its nodes that carry `KD` | chains | a chain, a case of a graph source | |
 | `followed` | every node whose rule logs no action, and reads or concludes a `KD`, has an edge or a chain from its slot: the checker adds such a step for a premise, with the edge into it, or as the start of a chain. Its readers look only at a `KD` a step reads or concludes, and a protocol rule does neither, so a source may add the step of a protocol rule that logs nothing with nothing after it, as the exposure analysis does with the step that took the name (`Alice_send` in `dh.spthy`) | nodes | a step and a recorded step (which say what their case adds with them), a `coerce` (it logs an action), a case of a graph source | |
 | `guardedUniversals` | every universal is guarded by actions other than the built-in `Fresh`, or states that no step lies between two slots | formulas | a part, an opened existential, an instance, a case of a graph source; the substitution | the seed (`SeedScope.guarded`) |
+| `guardsArgwise` | every guarded universal binds each binder, in the guard that binds it in the order the saturation reads the guards, below no symbol at which the carrier is not argument-wise (`Guarded.argwiseB`) | formulas | the same, run with the check's reading of universals | the seed and the table's starts (`SeedScope.guardsArgwise`, `TableScope.guardsArgwise`) |
 | `decidedFormulas` | every formula is one the witness evaluator decides, or states that no step lies between two slots | formulas | the same | the seed and the table's starts (`SeedScope.guardedExistentials`, `SeedScope.decidedUniversals`, `TableScope.decided`) |
 | `noAdjacency` | no formula says that no step lies between two slots (`∀#k. ¬(#a < #k) ∨ ¬(#k < #b)`, `adjEdges`), so that the trace read off a leaf keeps every such statement of the leaf, whatever its order | formulas | none of its own: the run proves the formulas decided without such statements, which gives this field with `decidedFormulas` | what `decidedFormulas` rests on: the witness evaluator decides no such statement, so the seed and the table's starts have none |
 | `bindersOccur` | every binder of a formula occurs in its body | formulas | the same | the seed and the table's starts (`SeedScope.bindersOccur`, `TableScope.binders`) |
@@ -3516,7 +3519,7 @@ equations' heads), proved per theory, and that a solved leaf's conditions are at
 
 | Gap (`CarrierGaps`) | Conclusion | Fact its proof reads today, and WireGuard's counterexample | Gap-map row |
 |---|---|---|---|
-| `realized` | the trace read off a solved leaf realizes it, normal-form conditions included (that it is valid, generates each fresh name once and meets the criteria's checks is proved for every carrier, `BuiltFromSolved.traced`) | `TermFacts.constructorsNormal` (`exp(exp(g, ~0), one)` normalizes to `exp(g, ~0)`), read by the saturation's matches and bundled in `SolvedPre`; the supply of the classes without a node compares normal forms, as the merges do, and reads instead the construction laws, `GTheory.NamesKept` and that the carrier is argument-wise at the heads the criteria split (`SplitArgwise`), which the realization still derives from `TermFacts`; `TermFacts.argwise` (false at `exp`, `mult`, `verify`, `true`) reaches the supply only through `SplitArgwise`; for the normal-form conditions, that the carrier keeps a normal application under renaming at their heads (`NormalHeadsKept`, `Normalization.RenamingKeeps`), which the realization reads on every carrier (`SolvedPre.holdsB_irreducible`): not plain equivariance, which fails (`mult(~0, ~1)` to `mult('A'', ~5)`), so not the law at `mult` with the identity, which the search reads only up to AC factors and only in a plan that closes the leaf | 12, 13, 16, 17 |
+| `realized` | the trace read off a solved leaf realizes it, normal-form conditions included (that it is valid, generates each fresh name once and meets the criteria's checks is proved for every carrier, `BuiltFromSolved.traced`) | `TermFacts.constructorsNormal` (`exp(exp(g, ~0), one)` normalizes to `exp(g, ~0)`), bundled in `SolvedPre`; the saturation's matches no longer read it: over a carrier that is not structural they are proved modulo the theory (`matchRead_of_guardsObservedN`), for universals that bind each binder at argument-wise positions of the guard that binds it (`SeedScope.guardsArgwise`, §6.2), from genericity, `GTheory.NamesKept`, the construction laws, and a fact of the leaf not yet proved: no binder of a universal of the leaf is a variable of an atom of the leaf (`BindersApart`), which the search keeps but the checker does not; the supply of the classes without a node compares normal forms, as the merges do, and reads instead the construction laws, `GTheory.NamesKept` and that the carrier is argument-wise at the heads the criteria split (`SplitArgwise`), which the realization still derives from `TermFacts`; `TermFacts.argwise` (false at `exp`, `mult`, `verify`, `true`) reaches the supply only through `SplitArgwise`; for the normal-form conditions, that the carrier keeps a normal application under renaming at their heads (`NormalHeadsKept`, `Normalization.RenamingKeeps`), which the realization reads on every carrier (`SolvedPre.holdsB_irreducible`): not plain equivariance, which fails (`mult(~0, ~1)` to `mult('A'', ~5)`), so not the law at `mult` with the identity, which the search reads only up to AC factors and only in a plan that closes the leaf | 12, 13, 16, 17 |
 | `equation` | an open leaf with an equation it does not satisfy has a move | `TermFacts.argwise` | 13, 14, 17 |
 | `sort` | … with a sort condition it does not meet | `TermFacts.constructorsNormal`, `TermFacts.argwise` | 13, 16, 17 |
 | `reducible` | … with a reducible normal-form condition that is a residual case (`ReducibleResidual`): elsewhere the closer of irreducible applications closes the leaf, or the search evaluates a definition (`reducible_residual`) | the residual cases: a condition up to the arrangement of AC factors or at a symbol without a table (`mult`, `inv`), which normal deduction's `kuCancels` judges; an argument the definitions resolve to no normal form (`?3 = mult(?1, ?2)` with `?2 = inv(?1)`); an argument defined by an unmarked application the search does not evaluate (a renaming, or a part of an equation between argument-wise applications) | 12, 13, 17 |
@@ -3549,7 +3552,7 @@ refuses the group's symbols.
 | `TableLaws.shaped` | every case of a table has the symbol's number of arguments, and patterns that pass the shape tests of the scope | what a split by variants and a replacement by a variant's case put in front passes the shape tests where the context does | no table |
 | `TableLaws.argsNormal` | the argument patterns of every case have no fresh name, and each is a normal-form pattern of the case at a symbol where the carrier is not argument-wise and that has a table the search splits on, or has normal-form instances at normal values (`caseArgsB`) | the progress at a reducible normal-form condition: the values the covering law gives make the case's argument patterns the arguments themselves (`reducible_residual`) | no table; every carrier of the frontend, a layer of the model's equations over its builtin, by construction (`TablesArgsNormal.withDestructors`), where the builtin's tables have it as a theory states it (`RTheory.CaseArgs`: Diffie–Hellman's cases of `exp`, `exp(?0, ?1)`, `?0`, `one`, `DH-neutral`, `DHGroup.rtheory_caseArgs`; no table for xor, multiset union or no builtin) and the argument patterns of the ground equations are closed or mention no head of a ground right-hand side (`DestructorRules.groundArgsB`, which the kernel decides, reading no normalizer; `f(<true, x>) = true` fails it, and no carrier with that equation has the law) |
 | `SearchFacts.shapes` | the carrier's shape law (`GTheory.ShapeLaw`): normalizing a term without a destructor and a public name with a prime gives one, and the operations of its groups are no destructors | the search's moves at a context that passes the shape tests supply data without a public name with a prime (`SearchFacts.dataPass`), so its leaves are contexts the checker reaches (`SearchNamesUnprimed.of_scope`) | a structural carrier without a group, which is the identity on terms without destructors (`GTheory.ShapeLaw.of_structural`) |
-| `TermFacts.constructorsNormal` | normalization commutes with every constructor | the built trace's values are the construction's and the check's comparisons drop the normalizer: the criteria the built trace meets (`SolvedPre.normTerm_eval`), the saturation's matches; two observed `KU`s equal as open terms are one pattern (`SolvedPre.res_eq_of_eval`), which the criteria read; the replay of the classes without a node does not read it: it compares normal forms, as the merges do (`SolvedPre.classRep_eq_of_ku`, `SolvedPre.args_logged`), reading that the carrier invents no name (`GTheory.NamesKept`), has the construction laws, and is argument-wise at the heads the criteria split (`SplitArgwise`); two facts without destructors of one normal form are one (`resFact_eq_of_factsUnified`) | a structural carrier |
+| `TermFacts.constructorsNormal` | normalization commutes with every constructor | the built trace's values are the construction's and the check's comparisons drop the normalizer: the criteria the built trace meets (`SolvedPre.normTerm_eval`); the saturation's matches compare normal forms modulo the theory instead (`matchRead_of_guardsObservedN`); two observed `KU`s equal as open terms are one pattern (`SolvedPre.res_eq_of_eval`), which the criteria read; the replay of the classes without a node does not read it: it compares normal forms, as the merges do (`SolvedPre.classRep_eq_of_ku`, `SolvedPre.args_logged`), reading that the carrier invents no name (`GTheory.NamesKept`), has the construction laws, and is argument-wise at the heads the criteria split (`SplitArgwise`); two facts without destructors of one normal form are one (`resFact_eq_of_factsUnified`) | a structural carrier |
 | `TermFacts.argwise` | the carrier's argument-wise gate admits every constructor | the split of a `KU`, the criteria the built trace meets, and the moves of an equation, a sort condition and a fresh name two nodes take (over a carrier with ground equations, the cases of sort conditions and equations are stated without it, `GroundProgress.lean`) | a hypothesis of `CarrierCertificate.of_structural` |
 | `TermFacts.generic` | the carrier is generic (`Normalization.Generic`): an injective renaming of fresh atoms into names two terms without destructors do not mention, fresh or public, reflects equality of their normal forms | the exactness of the check for the built trace: two patterns of a leaf the check does not equate have two values modulo the theory there (`evalT_ne_of_not_equated`), and two of one value are equal as open terms (`openEq_of_valuation_eq`, `actOpenEq_of_evalT_eq`, `SolvedPre.res_openEq_of_evalT`), so the disequations and the negated actions of the built trace hold, and the replay's fresh names are its own (`SolvedPre.not_taken`, `SolvedLaid.node_node`); on the roadmap's example, `¬(?x = ?y ⊕ ~a)` under xor holds on the trace whether `?x` and `?y` get fresh names or primed public ones | a carrier argument-wise at every constructor (`GTheory.generic_of_normArgwise`); under a theory, every rewrite theory whose equations mention no name (`ModuloTheory.generic`), which Diffie–Hellman's, xor's and multiset union's do not (`Test/Theories/Genericity.lean`) |
 
@@ -4009,6 +4012,58 @@ destructor application of a leaf into the two, and the checker would write the
 first in normal form; the search would then resolve such terms as it resolves
 those of the theories with tables.
 The scope's conditions on the carrier and the seed would be dropped then.
+
+### 6.2 Universals that bind a variable below a product in their guards (to revisit)
+
+The completeness statements leave out the lemmas whose negation has a universal
+that binds a variable below a symbol at which the carrier does not normalize
+argument by argument (`mult`, `exp`, `inv`, xor, the head of a ground equation,
+read off the carrier: `Search.argwiseGate`) in the guard that binds it
+(`Ctx.guardsArgwiseB`, `SeedScope.guardsArgwise`; the same of a source table's
+starts, `TableScope.guardsArgwise`, whose cases add the goal's formulas to the
+context that uses them). The frontend admits `exp`, `inv` and `*` in formulas,
+and such lemmas are certified or not as before; only the statements say
+nothing of them.
+
+**Why.** The saturation reads a guarded universal's instances by matching its
+action guards one at a time, in the formula's order, and then its equation
+guards, in passes (`findGuardMatch`, `matchEqGuards`). Modulo the theory, a
+guard binds a variable below a product at the factors the observation writes,
+and a later guard can need other factors of the same product. On
+
+```
+builtins: diffie-hellman
+rule R: [ Fr(~k), Fr(~l), Fr(~m) ] --[ Start(~k), B(~k*~l), C(~k*inv(~m)), D(~l*~m) ]-> [ ]
+lemma guard_mult:
+  "All k #i. Start(k) @ i ==> Ex x y #a #b #c. B(x*y) @ a & C(x) @ b & D(y) @ c"
+```
+
+the lemma is true (`x = ~k*inv(~m)`, `y = ~l*~m`), the negation's universal is
+`∀x y #a #b #c. ¬B(x*y) @ #a ∨ ¬C(x) @ #b ∨ ¬D(y) @ #c`, the guard `B(x*y)`
+binds `{x, y}` to `{~k, ~l}`, `C(x)` then fails, and the universal is never
+instantiated. The search stops at a solved leaf whose trace violates the
+universal, so `certify` reports that the trace built from the leaf is no attack:
+a failure, never a wrong verdict. The lemma is outside the scope (`GuardMult` in
+`Tamalean/Test/Search/GuardScope.lean`); the same lemma with the guards in the
+order `C(x) & D(y) & B(x*y)` binds `x` and `y` in `C(x)` and `D(y)` and is
+inside.
+
+**What the condition is.** It is the symbolic run of the saturation's matcher
+over the bound variables (`Guarded.argwiseB`): each binder sits only at
+argument-wise positions of the first action guard that mentions it, or, bound by
+an equation guard, of the side of it the saturation matches; a binder a guard
+before it binds may sit anywhere (`¬B(x) ∨ ¬C(y) ∨ ¬D(x*y)` is in). This is what
+the proof needs: at such a binder, matching modulo AC on normal forms binds it at
+its value (`satRun_of_observedN`, `mem_matchEqGuards_of_guardedOfN`); below a
+product it may bind another factorization, and below an exponentiation or an
+inverse a normal form can change the shape around it (`exp(g, x)` at `x = one`
+is `g`).
+
+**What would lift it.** Matching the guards jointly modulo the theory, as one
+unification problem, or trying every order of the guards. Matching modulo
+Diffie–Hellman with inverses has no finite complete set of matchers in general,
+so neither is clearly complete. To revisit once WireGuard is inside the
+completeness statements without gaps.
 
 ## 7. Term theory and rewrite semantics
 

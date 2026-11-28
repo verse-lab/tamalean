@@ -662,6 +662,12 @@ theorem invariant (hL : Invariant registry (leaf ++ premiseRest (Node.ofSubst lr
       (h.ofFormulas (fun hcf hok => (universalsDecided_subst hcf false).trans hok)
         (holds_guardedInv.mpr (guardedIn_iff.mpr hL.guardedUniversals))
         (holds_guardedInv.mpr (guardedIn_iff.mpr hctx.guardedUniversals))))
+    guardsArgwise := (holds_guardsArgwiseInv.mp
+      (h.ofFormulas (fun hcf hok => argwiseOK_subst hcf hok)
+        (holds_guardsArgwiseInv.mpr
+          ⟨hL.guardsArgwise, guardedIn_iff.mpr hL.guardedUniversals⟩)
+        (holds_guardsArgwiseInv.mpr
+          ⟨hctx.guardsArgwise, guardedIn_iff.mpr hctx.guardedUniversals⟩))).1
     decidedFormulas := dC.weaken
     noAdjacency := adjEdges_eq_nil_of_decided dC
     bindersOccur := holds_bindersInv.mp
@@ -851,6 +857,8 @@ theorem Invariant.premiseSeed {registry : GRuleRegistry Sig}
         exact absurd ((hfol ha).symm.trans hkd) Bool.false_ne_true
       guardedUniversals := guardedIn_iff.mp (holds_guardedInv.mp fun c hc =>
         guardedInv.off (hoff c hc))
+      guardsArgwise := (holds_guardsArgwiseInv.mp fun c hc =>
+        (guardsArgwiseInv registry.theory).off (hoff c hc)).1
       decidedFormulas := hdec.weaken
       noAdjacency := adjEdges_eq_nil_of_decided hdec
       bindersOccur := holds_bindersInv.mp fun c hc => bindersInv.off (hoff c hc) }

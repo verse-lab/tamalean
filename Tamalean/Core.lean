@@ -101,6 +101,7 @@ public import Tamalean.Core.Search.Invariant.ChainStarts
 public import Tamalean.Core.Search.Invariant.ChainsAtKD
 public import Tamalean.Core.Search.Invariant.Followed
 public import Tamalean.Core.Search.Invariant.BindersOccur
+public import Tamalean.Core.Search.Invariant.GuardsArgwise
 public import Tamalean.Core.Search.Invariant.TakersCover
 public import Tamalean.Core.Search.Invariant.FormulasAside
 public import Tamalean.Core.Search.Invariants
@@ -111,6 +112,11 @@ public import Tamalean.Core.Search.ExposureInvariant
 public import Tamalean.Core.Search.FormulasHold
 public import Tamalean.Core.Search.UniversalsHold
 public import Tamalean.Core.Search.GuardsMatch
+public import Tamalean.Core.Search.ArgwiseMatch
+public import Tamalean.Core.Search.GuardsModuloDefs
+public import Tamalean.Core.Search.GuardsModuloActs
+public import Tamalean.Core.Search.GuardsModuloEqs
+public import Tamalean.Core.Search.GuardsMatchModulo
 public import Tamalean.Core.Search.MatchModuloComplete
 public import Tamalean.Core.Search.Driver
 public import Tamalean.Core.Search.CertifyData
