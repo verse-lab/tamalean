@@ -39,7 +39,11 @@ usefulness of a goal and which goals are open, each read as Tamarin reads it:
 * **a goal Tamarin does not count as open** (`openGoals`: the `KU` of a message variable at a
   slot without a step, of a public name, of a pair, an inverse, a product, a union, a nullary
   function or a term of an AC symbol over message variables) comes after every open one:
-  Tamarin never solves it, and the search needs it only to build a trace;
+  Tamarin never solves it, and the search needs it only to build a trace.  So does the `KU` of
+  an application that Tamarin's rules modulo AC name by a message variable (`variantVar`): an
+  application of a symbol with a table of variants, not known to be irreducible, whose variants
+  still differ.  In Tamarin the split of the rule's variants is a goal of its own, and only that
+  split gives the `KU` a term other than a variable;
 * **a premise Tamarin has solved** comes after every open goal too (`premiseSolved`): one that
   an edge or a chain of the context ends at, as Tamarin solves a premise goal by inserting the
   edge, or the chain of a `KD` premise (`solvePremise`, `solveChain`, `Goals.hs`), and a `KU`
@@ -406,15 +410,53 @@ def storedGuardsKU : NNFFormula Sig → Bool
   | φ@(.allM ..) | φ@(.allT ..) => guardsKU φ
   | _ => false
 
+/-- **The application `p` is a variable of Tamarin's rule modulo AC**: `p` is an application
+`f(args)` of a symbol with a table of variants in the carrier `T` (`variantsOf`, the table of a
+ground equation's head among them), none of the irreducible applications `irrs` of the context
+denotes it (`sameValue`, as the search's split reads the context, `Search.kuSplit?`), and more
+than one case of its split is left by its arguments (`variantPruned`, with the metavariables
+`atoms` the context pins to atoms).
+
+Tamarin turns a protocol rule into its variants by naming every application of a symbol that
+may reduce with a new message variable (`abstrTerm`, `variantsProtoRule`,
+`Theory/Tools/RuleVariants.hs:102-108`), computing the variants of those applications, and
+substituting into the rule what all the variants agree on (`simpDisjunction`, line 81): the
+whole variant where only one is left (`simpSingleton`, `Theory/Tools/EquationStore.hs:414`).
+What is left is the split of the rule's variants, which Tamarin adds as a goal of its own where
+it inserts the rule (`solveRuleConstraints`, `Theory/Constraint/Solver/Reduction.hs:790-798`).
+Until that split is solved the application is the variable, and its `KU` is the `KU` of a
+message variable.  Where the variants all have one head, Tamarin substitutes that head over new
+variables (`simpAbstractFun`, `EquationStore.hs:424-451`), and the `KU` is open.  This test does
+not tell that case apart, which the tables of the carriers do not leave: where more than one case
+of `exp`'s table is left, one of them has an argument, a part of one, or `DH-neutral` for its
+result, and a ground equation's head has a case for its right-hand side (`true()` for `verify`)
+and one for itself. -/
+def variantVar (T : GTheory Sig) (atoms : List TermMetaId) (irrs : List Sig.GTermPattern) :
+    Sig.GTermPattern → Bool
+  | .func f args =>
+      match variantsOf T f args.length with
+      | some V =>
+          !irrs.any (sameValue T (.func f args))
+            && 1 < (V.cases.filter fun c => !variantPruned T atoms args c).length
+      | none => false
+  | _ => false
+
 /-- **The `KU` of `p` at a slot is an open goal to Tamarin** (`openGoals`): not of a message
 variable at a slot without a step (`stepAt`), nor of a term of public names only (`pubTerm`), nor
 of a pair, an inverse, a product or a union, which Tamarin splits as it adds them, nor of a term
-of an AC symbol over message variables (`Views`). -/
-def kuOpen (V : Views Sig) (msgVar pubTerm : Sig.GTermPattern → Bool) (stepAt : Bool) :
-    Sig.GTermPattern → Bool
+of an AC symbol over message variables (`Views`).  Nor of an application that Tamarin's rule
+modulo AC names by a message variable (`variantVar`), at a slot without a step: Tamarin does not
+count the `KU` of a message variable as open where its slot has no step
+(`Theory/Constraint/Solver/Goals.hs:79`), and a `KU` premise is a `KU` at a new slot without a
+step (`exploitPrem`, `Reduction.hs:265-269`).  Tamarin ranks open goals only (`rankProofMethods`,
+`ProofMethod.hs:526`), so it never solves that `KU` while the application is a variable: the
+split of the rule's variants, an open goal (`Goals.hs:106`), instantiates it first. -/
+def kuOpen (V : Views Sig) (msgVar pubTerm variantVar : Sig.GTermPattern → Bool)
+    (stepAt : Bool) : Sig.GTermPattern → Bool
   | .func f args =>
       !(V.pair f || V.inv f || V.product f || V.union f)
         && !(V.ac f && args.all msgVar) && !(args.isEmpty && pubTerm (.func f args))
+        && !(variantVar (.func f args) && !stepAt)
   | p => !(msgVar p && !stepAt) && !pubTerm p
 
 /-- **The move chases a premise that Tamarin has solved**, which is no goal in Tamarin
@@ -577,6 +619,11 @@ def Heuristic.tamarinSmart (registry : GRuleRegistry Sig)
       let msgVar := fun (p : Sig.GTermPattern) => match p with
         | .metaVar m => !metas.contains m && !pubs.contains m.val
         | _ => false
+      -- an application that Tamarin's rule modulo AC names by a message variable: a symbol with
+      -- a table of variants, no irreducible application of the leaf denotes it, and more than one
+      -- case of its split is left
+      let unsplit := variantVar registry.theory (closeUnderDefs defs n (atomMetas rc))
+        ((irreducibleApps rc).map res)
       -- an action Tamarin's simplifier solves: only one rule has it, and no argument of it is a
       -- union, which has several unifiers (`solveUniqueActions`)
       let solvedUnique := fun (A : GActionPattern Sig) =>
@@ -608,8 +655,8 @@ def Heuristic.tamarinSmart (registry : GRuleRegistry Sig)
           if premiseSolved info.ctx rc cls res c.move then 1
           else match ku with
           | some (p, s, logged) =>
-              if kuOpen V msgVar (allLeaves pubLeaf) (logged && hasRuleAt info.ctx s) p then 0
-              else 1
+              if kuOpen V msgVar (allLeaves pubLeaf) unsplit (logged && hasRuleAt info.ctx s) p
+              then 0 else 1
           | none => 0
         (({ candidate := c, ku := ku.map (·.1), breaker, isOpen := opened == 0 } : SmartGoal Sig),
           ku, opened)

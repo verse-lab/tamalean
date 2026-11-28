@@ -2300,7 +2300,16 @@ Limitations:
   for a source's case all of its unification with the use comes first, the
   split on the variants of a side of its equations included, which also
   splits the variants of a protocol rule whose term that side is, a split
-  Tamarin keeps as a goal of the case and ranks by its size.
+  Tamarin keeps as a goal of the case and ranks by its size; the `KU` of an
+  application of a symbol with a table of variants that the leaf does not
+  know to be irreducible, and whose split leaves more than one case, is no
+  open goal, as Tamarin's rule modulo AC names such an application by a
+  message variable until it splits the rule's variants
+  (`TamarinRanking.variantVar`), but where the search has no split of that
+  application (the head of a ground equation, whose table it splits on
+  equations only, unless a source asks for the application in normal form)
+  the `KU` waits after every open goal, where Tamarin's split of the rule's
+  variants is a goal ranked by its size.
   A model's oracle (`oracle := some o`, Tamarin's `O`, which WireGuard's port
   uses, `Tamalean/Examples/WireGuard/Oracle.lean`) gives each open goal a
   priority or none, one goal at a time, with the leaf and the lemma's name:
