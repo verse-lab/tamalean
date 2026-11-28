@@ -104,9 +104,10 @@ step as from a receiving step (`premiseGoalSlot`).
 **Seeds.**  The unfolding may start from the goal with proved lemmas in front (`unfoldEntry` with
 `seeds`, `SourceEntry.start`): the refinement takes their instances, and the bounded search that
 ends a branch may take them too, as `certify`'s search takes those of the lemmas it seeds.  The
-entry records them, and its cases leave them out.  A model's table is computed without seeds
-(`unfoldTable`); the entries of goals asked for one by one may be refined by lemmas
-(`unfoldGoalsData`).
+entry records them, and its cases leave them out, with every formula of a leaf but the atoms that
+are not negated, as Tamarin's refined sources keep no formula (`SourceEntry.unseed`).  A model's
+table is computed without seeds (`unfoldTable`); the entries of goals asked for one by one may be
+refined by lemmas (`unfoldGoalsData`).
 
 **For the elaborator.**  The command that emits a model's table (`source_table`,
 `Tactics/SourceTables.lean`) gets the table as signature-independent data (`EntryData`,

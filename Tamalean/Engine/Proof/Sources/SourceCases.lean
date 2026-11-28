@@ -1,6 +1,7 @@
 module
 
 public import Tamalean.Engine.Proof.Checker.Rename
+public import Tamalean.Engine.Proof.Checker.RefutationChecker
 public import Tamalean.Engine.Proof.Checker.Refutation
 public import Tamalean.Engine.Proof.Sources.AtomicSources
 public import Tamalean.Engine.Normalized.RegistryEvidence
@@ -44,7 +45,25 @@ no certificate reads it.  The entry of a fresh name has the guard of today's ato
 them (`ReusableLemma.seed`), which the plan can instantiate.  The leaves the plan checker returns
 have them, and the cases leave them out (`SourceEntry.unseed`): a seed holds on every trace the
 entry's certificate is over, which certifies it, so a use need not add it.  An entry has no seeds
-unless it sets them; without seeds, its plan starts from its goal.
+unless it sets them; without seeds, its plan starts from its goal, and its cases are its open
+leaves as they are.
+
+**The cases of an entry with seeds keep no formula but atoms.**  Tamarin refines its precomputed
+sources by the model's sources lemmas (`refineWithSourceAsms`,
+`Theory/Constraint/Solver/Sources.hs:456-479`): it adds the lemmas to each case, saturates the
+cases again, and then removes every formula (`removeFormulas`: the stores of formulas and of
+solved formulas emptied, the disjunction goals dropped).  What a formula brought stays through its
+atoms only.  Tamarin inserts a formula by splitting a conjunction and opening an existential at
+new variables at once, and keeps the atoms these give: an action as an action goal, an equation
+solved, an ordering (`insertFormula`, `Theory/Constraint/Solver/Reduction.hs:428-493`, which its
+simplifier runs on every formula of a case, `reduceFormulas`,
+`Theory/Constraint/Solver/Simplify.hs:306-312`).  A negated atom is a universal or a disjunction
+there, and goes with the formulas.  A case of an entry with seeds does the same with its leaf
+(`SourceEntry.unseed`): it keeps every constraint but the formulas, and of the formulas the atoms
+that are not negated (`Constraint.keptInCase`); before it drops the others, it adds the atoms of
+each existential the leaf has not opened, at new names, and of each part of a conjunction that
+the leaf lacks (`leafAtoms`).  So a use adds what the lemma's instances gave the case, and not the
+lemma's formulas, which the search would instantiate and split again at every use.
 
 A table is a list of entries; the cases of an action goal are those of the first entry that
 applies to it (`tableCasesAt?`), and `none` leaves the goal to the rules.  A table reaches the
@@ -63,6 +82,67 @@ namespace Tamalean.Core.Refutation.Checker
 open Tamalean.Core
 
 variable {Sig : GProtocolSignature}
+
+/-- **The constraint stays in a case of an entry with seeds** (`SourceEntry.unseed`): every
+constraint but a formula, and of the formulas an atom that is not negated.  Tamarin's refined
+sources keep no formula (`removeFormulas`); an atom of a formula is an action goal, an equation
+or an ordering there, and a negated atom a formula. -/
+def Constraint.keptInCase : Constraint Sig → Bool
+  | .formula (.atom b _) => b
+  | .formula _ => false
+  | _ => true
+
+/-- **The atoms of a formula, its existentials opened**, under the substitution `σ` of its
+message variables and `ρ` of its slots: an atom that is not negated, substituted; a conjunction's,
+of both parts; an existential's, of its body with the bound variable at the next name of the
+supply `next`, a message variable with its sort (`sortConditions`), as `checkOpenExistsMsg` and
+`checkOpenExistsFormula` open one.  Nothing of a negated atom, a disjunction or a universal,
+which Tamarin keeps as formulas.  With the supply above the names taken. -/
+def openAtoms : (TermMetaId → Sig.GTermPattern) → (TimeMetaId → TimeMetaId) → NNFFormula Sig →
+    Supply → Supply × Ctx Sig
+  | σ, ρ, .atom true a, next => (next, [.formula (.atom true (a.subst σ ρ))])
+  | σ, ρ, .and l r, next =>
+      let left := openAtoms σ ρ l next
+      let right := openAtoms σ ρ r left.1
+      (right.1, left.2 ++ right.2)
+  | σ, ρ, .exM s x body, next =>
+      let k : TermMetaId := ⟨next.term⟩
+      let inner := openAtoms (fun y => if y = x then .metaVar k else σ y) ρ body
+        ⟨next.term + 1, next.slot⟩
+      (inner.1, sortConditions s k ++ inner.2)
+  | σ, ρ, .exT i body, next =>
+      openAtoms σ (fun j => if j = i then ⟨next.slot⟩ else ρ j) body ⟨next.term, next.slot + 1⟩
+  | _, _, _, next => (next, [])
+
+/-- **What a formula of a leaf adds to the leaf's case**: an existential the leaf has not opened
+(`opened`), its atoms (`openAtoms`); a conjunction, what each part the leaf lacks (`has`) adds,
+an atom as it is.  Nothing else: an atom of the leaf stays in the case as it is, and an opened
+existential stays through its instance, which the leaf has. -/
+def caseAtoms (has opened : NNFFormula Sig → Bool) : NNFFormula Sig → Supply → Supply × Ctx Sig
+  | .atom true a, next => (next, [.formula (.atom true a)])
+  | .and l r, next =>
+      let left := if has l then (next, []) else caseAtoms has opened l next
+      let right := if has r then (left.1, []) else caseAtoms has opened r left.1
+      (right.1, left.2 ++ right.2)
+  | .exM s x body, next =>
+      if opened (.exM s x body) then (next, [])
+      else openAtoms (fun y => .metaVar y) id (.exM s x body) next
+  | .exT i body, next =>
+      if opened (.exT i body) then (next, [])
+      else openAtoms (fun y => .metaVar y) id (.exT i body) next
+  | _, next => (next, [])
+
+/-- **What the formulas of a leaf add to its case** (`caseAtoms`), each but an atom, in the leaf's
+order, the names taken from the supply `next` up. -/
+def leafAtoms (has opened : NNFFormula Sig → Bool) : Ctx Sig → Supply → Supply × Ctx Sig
+  | [], next => (next, [])
+  | c :: cs, next =>
+      let here := match c with
+        | .formula (.atom _ _) => (next, [])
+        | .formula φ => caseAtoms has opened φ next
+        | _ => (next, [])
+      let rest := leafAtoms has opened cs here.1
+      (rest.1, here.2 ++ rest.2)
 
 /-- **An entry of a source table**: the bare goal, the plan run on it with the seeds in front
 (`SourceEntry.start`), and the leaves the plan checker returns for the plan there, in the plan's
@@ -90,15 +170,31 @@ without seeds starts from its goal. -/
 def start (e : SourceEntry Sig) : Ctx Sig :=
   e.seeds.map Constraint.formula ++ e.goal
 
-/-- **A leaf without the seeds**: its constraints but the seeds' formulas. -/
+/-- **A case of the entry, from a leaf of its plan**: without seeds, the leaf as it is.  With
+seeds, the leaf without the seeds and without any formula but the atoms that are not negated
+(`Constraint.keptInCase`), as Tamarin's refined sources keep no formula (`removeFormulas`); in
+front, the atoms of each existential the leaf has not opened, opened at names above those of the
+goal and of the leaf, and of each part of a conjunction the leaf lacks (`leafAtoms`), as Tamarin
+opens and splits a formula when it inserts it.  The leaf has opened an existential where it has
+its instance as written (`openedIn` over the free carrier): the plan's openings write the instance
+in normal form, and only a term that mentions the bound variable can differ there, so over a
+carrier whose normal form changes such a term the case may open an opened existential once more,
+at a second witness, which the first one gives too. -/
 def unseed (e : SourceEntry Sig) (leaf : Ctx Sig) : Ctx Sig :=
-  leaf.filter fun c => !(e.seeds.map Constraint.formula).contains c
+  if e.seeds.isEmpty then leaf
+  else
+    let view := leaf.expand
+    (leafAtoms (fun φ => leaf.contains (.formula φ))
+        (openedIn (GTheory.free Sig) view (view.flatMap Constraint.timeMetas).eraseDups) leaf
+        (Supply.ofCtx (e.goal ++ leaf))).2 ++
+      leaf.filter fun c => c.keptInCase && !(e.seeds.map Constraint.formula).contains c
 
 /-- The contexts of the entry's leaves, as the plan checker returns them. -/
 def leafCtxs (e : SourceEntry Sig) : List (Ctx Sig) :=
   e.leaves.map (·.1)
 
-/-- **The cases of the entry**: its open leaves, without the seeds (`unseed`). -/
+/-- **The cases of the entry**: its open leaves, without the seeds, and with seeds without any
+formula but atoms (`unseed`). -/
 def cases (e : SourceEntry Sig) : List (Ctx Sig) :=
   e.leaves.filterMap fun l => if l.2 then none else some (e.unseed l.1)
 
