@@ -3421,8 +3421,8 @@ context, or says what it says. This relates two contexts, so it is no field.
 **What the statements take of the carrier: its certificate** (`CarrierCertificate`,
 `Core/Search/Completeness.lean`). The scope asks nothing of the carrier (`ModelScope`); the
 statements take its certificate beside the scope (a field of `LemmaScope` and `CasesScope`, an
-argument of the statements from a seed). It holds three laws the frontend proves for every
-model (`TableLaws`, `SearchFacts`, `Normalization.Generic`) and the gaps (`CarrierGaps`, below):
+argument of the statements from a seed). It holds four laws the frontend proves for every
+model (`TableLaws`, `SearchFacts`, `Normalization.Generic`, `GTheory.NamesKept`) and the gaps (`CarrierGaps`, below):
 each the conclusion that a step of the proofs draws from a fact of the carrier that holds on a
 structural carrier and is false over Diffie–Hellman, stated for any carrier. A structural carrier
 without a table of variants or a group, argument-wise at every constructor, whose rules pass
@@ -3438,7 +3438,17 @@ ordering of a `KD` before a `KU` (`movesAt_unordered`): the checker writes the `
 in normal form, the `coerce` of the pattern's normal form over a carrier with equations at its
 constructors (`coerce_toNormal`), and the generator reads a `coerce` there as the move's pattern,
 since where the search has no other move, eager substitution leaves the logged `KU` as the
-definitions resolve them (`logged_resolved_of_eager`).
+definitions resolve them (`logged_resolved_of_eager`). Nor is a `KD` of a message variable
+(`movesAt_kdOfVariable`): the walk behind it follows the variable through the normal forms of the
+facts the leaf links (`VariableWalk`, `Carries`), which are one modulo the theory, not one pattern;
+a conclusion carries the variable only through a subterm a premise keeps
+(`GRuleRegistry.argwiseGroundedB`, which fresh names ask of the model), since normalizing a term
+without destructors invents no name (`GTheory.NamesKept`, a law of the certificate the frontend
+proves for every model whose equations mention no name, `RTheory.withDestructors_namesKept`); and
+the walk reads nothing of the rules that read `KD`, so Diffie–Hellman's deconstructions, which
+read the `KD` of a variable, are in. Where a node concludes the `KD` of the variable only modulo
+the theory (`d_exp_0` reading `KD(x)` and concluding `KD(x^one)`), the ordering move is not
+proposed, and the walk goes on at the node's own premise `KD(x)`, at an earlier class.
 
 | Gap (`CarrierGaps`) | Conclusion | Fact its proof reads today, and WireGuard's counterexample | Gap-map row |
 |---|---|---|---|
@@ -3448,7 +3458,6 @@ definitions resolve them (`logged_resolved_of_eager`).
 | `reducible` | … with a reducible normal-form condition, which is reducible at its root only (`OpenReachable.reducible_atRoot`) | no table or group | 12, 13, 17 |
 | `freshTwice` | … with a fresh name nodes of two classes take | only that the fresh names the nodes take are in normal form (`FreshTakenNormal`, `movesAt_freshTwice_of_normal`); not proved over Diffie–Hellman, where it needs every reached context in normal form and `Fr` of a variable (Tamarin's wellformedness check, which the scope does not ask: `Fr(exp(~x, one))` takes `~x`) | reached contexts in normal form |
 | `unopened` | … with a formula it has not opened | `TermFacts.constructorsNormal`, a structural carrier (`Ctx.normal_of_structural`) | 12, 16 |
-| `kdOfVariable` | … with a `KD` of a message variable | `TermFacts.equatedValues` (`exp(exp(g, ?0), ?1)` and `exp(exp(g, ?1), ?0)` equated, two values under `?i ↦ ~i`), `constructorsNormal`, `argwise` | 15, 16 |
 | `trace` | no open leaf fails only the trace check | `TermFacts`, `DeconstructionFirst.ruleOkB` (`d_exp_0`, `d_exp_1`, `d_mult_0`, `d_mult_1`, `d_inv_0` fail it) | 15, 16 |
 
 **What the proofs of the certificate read of a structural carrier** (`CarrierFacts`). The proofs
@@ -3466,7 +3475,8 @@ instead: normalization fixes names (`GTheory.atomsFixed`), as the sort condition
 trace (`condB_of_sortMet`) and the closer of a sort condition (`leafCloses_of_sort`) read.
 The frontend proves for every model, in the scope or not, the facts that hold of its carrier
 whatever its builtin: the laws of its tables (`{registry}_tableLaws`), the shape law
-(`{registry}_searchFacts`) and genericity (`{registry}_generic`), as for WireGuard over
+(`{registry}_searchFacts`), genericity (`{registry}_generic`) and that normal forms invent no
+name (`{registry}_namesKept`), as for WireGuard over
 Diffie–Hellman with its ground equation (`Examples/WireGuard/Model.lean`). The other facts fail
 over Diffie–Hellman: normalization does not commute with `exp`, and the argument-wise gate
 refuses the group's symbols.
@@ -3476,9 +3486,8 @@ refuses the group's symbols.
 | `TableLaws.sound` | every case of a table of variants says what the application is: at values that satisfy its side equations, the application of the symbol to its arguments has the normal form of its result (`SymbolVariants.Sound`) | a replacement by a variant's case implies the definition or the sort condition it replaces (`defVariants_replaced`, `sortVariants_replaced`) | no table; Diffie–Hellman's table of exponentiation has it (`Theories.DHGroup.expVariants_sound`), and so does every carrier of the frontend, a layer of the model's equations over its builtin, whose tables are consequences of the equations it decides (`TableLaws.of_soundModulo`, `RTheory.withDestructors_variants_soundModulo`) |
 | `TableLaws.shaped` | every case of a table has the symbol's number of arguments, and patterns that pass the shape tests of the scope | what a split by variants and a replacement by a variant's case put in front passes the shape tests where the context does | no table |
 | `SearchFacts.shapes` | the carrier's shape law (`GTheory.ShapeLaw`): normalizing a term without a destructor and a public name with a prime gives one, and the operations of its groups are no destructors | the search's moves at a context that passes the shape tests supply data without a public name with a prime (`SearchFacts.dataPass`), so its leaves are contexts the checker reaches (`SearchNamesUnprimed.of_scope`) | a structural carrier without a group, which is the identity on terms without destructors (`GTheory.ShapeLaw.of_structural`) |
-| `TermFacts.equatedValues` | two patterns the check equates after the definitions have one value under every valuation | the walk behind a `KD` of a variable; the construction does not: the check's equated patterns have one normal form under its valuation on every carrier (`normTerm_eval_eq_of_equated`, from `openEq_sound`), which the built trace's equations, instances and actions read | over a structural carrier, two patterns without destructors equal as open terms have one value (`eval_eq_of_openEq`) |
 | `TermFacts.constructorsNormal` | normalization commutes with every constructor | the built trace's values are the construction's and the check's comparisons drop the normalizer: the criteria the built trace meets (`SolvedPre.normTerm_eval`), the saturation's matches; two observed `KU`s equal as open terms are one pattern (`SolvedPre.res_eq_of_eval`), which the criteria and the replay's syntactic merges read (`SolvedPre.classRep_eq_of_ku`), while the rest of the replay reads normal forms and the argument-wise gate at a split head (`SolvedPre.stepless_func`, `logsB_kuStep`); two facts without destructors of one normal form are one (`resFact_eq_of_factsUnified`) | a structural carrier |
-| `TermFacts.argwise` | the carrier's argument-wise gate admits every constructor | the split of a `KU`, the criteria the built trace meets, the walk behind a `KD` of a variable, and the moves of an equation, a sort condition and a fresh name two nodes take (over a carrier with ground equations, the cases of sort conditions and equations are stated without it, `GroundProgress.lean`) | a hypothesis of `CarrierCertificate.of_structural` |
+| `TermFacts.argwise` | the carrier's argument-wise gate admits every constructor | the split of a `KU`, the criteria the built trace meets, and the moves of an equation, a sort condition and a fresh name two nodes take (over a carrier with ground equations, the cases of sort conditions and equations are stated without it, `GroundProgress.lean`) | a hypothesis of `CarrierCertificate.of_structural` |
 | `TermFacts.generic` | the carrier is generic (`Normalization.Generic`): an injective renaming of fresh atoms into names two terms without destructors do not mention, fresh or public, reflects equality of their normal forms | the exactness of the check for the built trace: two patterns of a leaf the check does not equate have two values modulo the theory there (`evalT_ne_of_not_equated`), and two of one value are equal as open terms (`openEq_of_valuation_eq`, `actOpenEq_of_evalT_eq`, `SolvedPre.res_openEq_of_evalT`), so the disequations and the negated actions of the built trace hold, and the replay's fresh names are its own (`SolvedPre.not_taken`, `SolvedLaid.node_node`); on the roadmap's example, `¬(?x = ?y ⊕ ~a)` under xor holds on the trace whether `?x` and `?y` get fresh names or primed public ones | a carrier argument-wise at every constructor (`GTheory.generic_of_normArgwise`); under a theory, every rewrite theory whose equations mention no name (`ModuloTheory.generic`), which Diffie–Hellman's, xor's and multiset union's do not (`Test/Theories/Genericity.lean`) |
 
 **The construction** (`Layout.lean`) reads the trace off the leaf's graph, and
@@ -3673,9 +3682,12 @@ leaf has a cycle of orderings, which `cyclicOrder` closes
 (`VariableWalk.cyclicOrder_of_kdOfVariable`,
 `Tamalean/Core/Search/VariableWalk.lean`): from a step that carries the
 variable, a walk back along the leaf's orderings, which have no cycle, reaches
-the variable's `KU` before the step. The rules bind the variable in a premise
-or sort it (`GRuleRegistry.Grounded`, which fresh names ask of the model), and
-the check reads a sorted variable as constrained; a premise the check reads by
+the variable's `KU` before the step. The walk follows the variable through the
+normal forms of the facts the leaf links, which are one modulo the theory; the
+rules keep the variable in a subterm a premise keeps, or sort it
+(`GRuleRegistry.argwiseGroundedB`, which fresh names ask of the model), normal
+forms invent no name (`GTheory.NamesKept`), and the check reads a sorted
+variable as constrained; a premise the check reads by
 its edge has its edge, a `KD` premise its edge or its chain (the moves are
 done), which ends in an edge or starts at a `KD` of another such variable, and
 a `KU` premise its logging before the step (`Invariant.kuPremisesLogged`). A

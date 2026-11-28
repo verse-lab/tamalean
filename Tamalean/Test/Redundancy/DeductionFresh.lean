@@ -346,16 +346,28 @@ example : ReductionEvidence.freshNames
 /-! ## What the walk behind a `KD` of a message variable reads of the criteria -/
 
 /-- **The signed Diffie–Hellman example meets what the walk behind a `KD` of a message variable
-reads of a model's rules and of its criteria** (`VariableWalk.cyclicOrder_of_kdOfVariable`), on
-both of its registries: rules that bind every variable of a conclusion and of an action in a
-premise, or sort it (`GRuleRegistry.Grounded`, from the requirements the frontend emits), and
-criteria data that merge two loggings of one `KU`, order deconstruction before construction and
-have no unions, decided by the kernel.  The walk reads nothing of the rules that read `KD`, whose
-deconstructions of `exp` and `inv` read the `KD` of a variable. -/
-example : Tamalean.Examples.DH.DH.registry.Grounded ∧
-    Tamalean.Examples.DH.DH.baseRegistry.Grounded :=
-  ⟨Tamalean.Examples.DH.DH.registryFreshConstruction.grounded,
-    Tamalean.Examples.DH.DH.baseRegistryFreshConstruction.grounded⟩
+reads of a model's rules and of its carrier** (`VariableWalk.cyclicOrder_of_kdOfVariable`), on both
+of its registries: rules that keep every metavariable of a conclusion in a subterm a premise
+keeps, below the symbols at which normalization is argument-wise
+(`GRuleRegistry.argwiseGroundedB`, from the requirements the frontend emits), and that conclude
+every `KU` they log, decided by the kernel; a carrier whose normal forms invent no name
+(`GTheory.NamesKept`, which the frontend proves); and criteria data that merge two loggings of one
+`KU`, order deconstruction before construction and have no unions, decided by the kernel.  The
+walk reads nothing of the rules that read `KD`, whose deconstructions of `exp` and `inv` read the
+`KD` of a variable. -/
+example : Tamalean.Examples.DH.DH.registry.argwiseGroundedB
+      Tamalean.Examples.DH.DH.registryFreshConstruction.union = true ∧
+    Tamalean.Examples.DH.DH.baseRegistry.argwiseGroundedB
+      Tamalean.Examples.DH.DH.baseRegistryFreshConstruction.union = true :=
+  ⟨Tamalean.Examples.DH.DH.registryFreshConstruction.argwiseGrounded,
+    Tamalean.Examples.DH.DH.baseRegistryFreshConstruction.argwiseGrounded⟩
+
+example : Tamalean.Examples.DH.DH.registry.kuConcludedB = true ∧
+    Tamalean.Examples.DH.DH.baseRegistry.kuConcludedB = true := by decide
+
+example : Tamalean.Examples.DH.DH.registry.theory.NamesKept ∧
+    Tamalean.Examples.DH.DH.baseRegistry.theory.NamesKept :=
+  ⟨Tamalean.Examples.DH.DH.registry_namesKept, Tamalean.Examples.DH.DH.baseRegistry_namesKept⟩
 
 example :
     let D :=

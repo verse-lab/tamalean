@@ -9,7 +9,7 @@ meta import Tamalean.Core.Search.CompletenessInduction
 # WireGuard in the completeness statements, modulo the carrier's gaps
 
 The completeness statements take what they read of the carrier as its certificate
-(`CarrierCertificate`): three laws the frontend proves for every model, WireGuard's included, and
+(`CarrierCertificate`): four laws the frontend proves for every model, WireGuard's included, and
 the gaps (`CarrierGaps`), each the conclusion that a step of the proofs draws from a fact of the
 carrier that holds on a structural carrier and is false over Diffie–Hellman.  This file states the
 certificate of WireGuard's carrier modulo the gaps (`carrierCertificate`), shows the kernel's
@@ -46,13 +46,15 @@ open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
 /-! ## The certificate of WireGuard's carrier, modulo its gaps -/
 
 /-- **WireGuard's carrier has the certificate modulo its gaps**: the laws of its tables of
-variants, its shape law and its genericity, which the frontend proves (`registry_tableLaws`,
-`registry_searchFacts`, `registry_generic`), and the gaps `gaps`. -/
+variants, its shape law, its genericity and that its normal forms invent no name, which the
+frontend proves (`registry_tableLaws`, `registry_searchFacts`, `registry_generic`,
+`registry_namesKept`), and the gaps `gaps`. -/
 theorem carrierCertificate (gaps : CarrierGaps registry) : CarrierCertificate registry :=
   { gaps with
     tables := registry_tableLaws
     search := registry_searchFacts
-    generic := registry_generic }
+    generic := registry_generic
+    names := registry_namesKept }
 
 /-! ## The counterexamples to the facts the proofs of the gaps read today
 
@@ -108,11 +110,13 @@ def pb : protocolSig.GTermPattern :=
 /-- The valuation `?i ↦ ~i`. -/
 def θ : protocolSig.TermValuation := fun m => .fresh m.1
 
-/-- Two patterns the check equates need not have one value (`TermFacts.equatedValues`): in the
-empty context the check equates `exp(exp(g, ?0), ?1)` and `exp(exp(g, ?1), ?0)`, equal as open
-terms modulo Diffie–Hellman, both passing the scope's shape tests, and under `?i ↦ ~i` they are two
+/-- Two patterns the check equates need not be one pattern, nor have one value: in the empty
+context the check equates `exp(exp(g, ?0), ?1)` and `exp(exp(g, ?1), ?0)`, equal as open terms
+modulo Diffie–Hellman, both passing the scope's shape tests, and under `?i ↦ ~i` they are two
 terms; their normal forms are one, as for every carrier at the construction's valuation
-(`SolvedForm.normTerm_eval_eq_of_equated`). -/
+(`SolvedForm.normTerm_eval_eq_of_equated`).  So the walk behind a `KD` of a message variable
+follows a variable through normal forms (`VariableWalk`, `Carries`), and needs only that
+normalization invents no name (`registry_namesKept`). -/
 example : equated registry (ctxDefs registry.theory []) ((ctxDefs registry.theory []).length + 1)
       pa pb = true ∧
     pa.passes ShapeTest.scope = true ∧ pb.passes ShapeTest.scope = true ∧

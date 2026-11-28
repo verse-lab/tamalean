@@ -33,6 +33,7 @@ public import Tamalean.Core.Theory.DestructorMatchSound
 public import Tamalean.Core.Proof.Matching.Determinacy
 public import Tamalean.Core.Normalized.FreshnessSound
 public import Tamalean.Core.Theory.FreshSubtermSound
+public import Tamalean.Core.Theory.NamesKept
 public import Tamalean.Core.Proof.Constraints.FreshTwiceSound
 public import Tamalean.Core.Proof.Constraints.HeadsSound
 public import Tamalean.Core.Proof.Constraints.ImpossibleChainSound
@@ -69,6 +70,7 @@ public import Tamalean.Core.Search.Resolution
 public import Tamalean.Core.Search.EagerMoves
 public import Tamalean.Core.Search.OrderMoves
 public import Tamalean.Core.Search.ProvenanceMoves
+public import Tamalean.Core.Search.VariableCarry
 public import Tamalean.Core.Search.VariableWalk
 public import Tamalean.Core.Search.FreshMoves
 public import Tamalean.Core.Search.EquationMoves

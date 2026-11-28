@@ -385,28 +385,13 @@ read of the carrier's terms**: the facts these proofs take instead of the carrie
 with what reads it.  Over a structural carrier argument-wise at every constructor, each holds
 (`TermFacts.of_structural`). -/
 structure TermFacts (registry : GRuleRegistry Sig) : Prop where
-  /-- **Two patterns the check equates have one value**: two patterns without destructors of a
-  context that passes the shape tests, which the check equates after the context's definitions
-  (`Search.equated`: one pattern, or equal as open terms), resolve to patterns of one value under
-  every valuation.  The walk behind a `KD` of a variable reads it
-  (`VariableWalk.Leaf.res_eq_of_equated`).  The construction does not: the check's equated
-  patterns have one normal form under the construction's valuation on every carrier
-  (`normTerm_eval_eq_of_equated`), which is what the built trace's equations, instances and
-  actions read, and the resolution by the definitions solves a leaf's equations modulo the theory
-  (`unifies_resolve`, from `openEq_sound`). -/
-  equatedValues : ∀ {ctx : Ctx Sig} {a b : Sig.GTermPattern}, Passes ShapeTest.scope ctx →
-    a.passes ShapeTest.scope = true → b.passes ShapeTest.scope = true →
-    equated registry (ctxDefs registry.theory ctx) ((ctxDefs registry.theory ctx).length + 1) a b =
-      true → ∀ θ,
-    (resolveN (ctxDefs registry.theory ctx) ((ctxDefs registry.theory ctx).length + 1) a).eval θ =
-      (resolveN (ctxDefs registry.theory ctx) ((ctxDefs registry.theory ctx).length + 1) b).eval θ
   /-- **Normalization commutes with every constructor**, so that a pattern without destructors
   under a valuation of normal forms is a normal form (`normTerm_eval_of_constructorOnly`): the
   values of the built trace are the construction's, and the check's comparisons drop the
   normalizer.  Read by the replay where the merges' comparison is syntactic: two observed `KU` of
   one value are one term after the definitions, so of one class (`SolvedPre.classRep_eq_of_ku`,
   through `SolvedPre.res_eq_of_eval`); by the criteria the built trace meets
-  (`SolvedPre.normTerm_eval`), the walk behind a `KD` of a variable, and the matches of the
+  (`SolvedPre.normTerm_eval`), and the matches of the
   saturation (`matchRead_of_guardsObserved`, `evalT_guarded`).  The rest of the replay reads
   normal forms, and the carrier's argument-wise gate at a head the criteria split
   (`SolvedPre.stepless_func`, `logsB_kuStep`). -/
@@ -415,8 +400,7 @@ structure TermFacts (registry : GRuleRegistry Sig) : Prop where
   the split of a `KU` and the decomposition of an equation descend through its head, and a
   sorted application of it is closed.  Read by the steps of the classes without a node
   (`SolvedLaid.steplessSupplied`), the criteria the built trace meets
-  (`SolvedLaid.nonRedundantB_of`), the walk behind a `KD` of a variable
-  (`VariableWalk.cyclicOrder_of_kdOfVariable`), and the moves of an equation and of a sort
+  (`SolvedLaid.nonRedundantB_of`), and the moves of an equation and of a sort
   condition (`not_equation_of_noMove`, `resolved_of_eager`, `not_sortUndecided`). -/
   argwise : ∀ f, Sig.isDestructor f = false → registry.theory.argwise f = true
   /-- **The carrier is generic** (`Normalization.Generic`): an injective renaming of fresh atoms
@@ -435,21 +419,13 @@ structure TermFacts (registry : GRuleRegistry Sig) : Prop where
   generic : Normalization.Generic registry.theory.normTerm
 
 /-- **Over a structural carrier argument-wise at every constructor, the construction and the
-moves read what they need of its terms**: two patterns without destructors equal as open terms
-have one value (`eval_eq_of_openEq`), normalization commutes with every constructor
+moves read what they need of its terms**: normalization commutes with every constructor
 (`GTheory.constructorStructural_sound`), and so the carrier is generic
 (`GTheory.generic_of_normArgwise`). -/
 theorem TermFacts.of_structural {registry : GRuleRegistry Sig}
     (hT : registry.theory.constructorStructural = true)
     (hargwise : ∀ f, Sig.isDestructor f = false → registry.theory.argwise f = true) :
     TermFacts registry where
-  equatedValues hsh ha hb h θ := by
-    simp only [equated, Bool.or_eq_true, beq_iff_eq] at h
-    rcases h with h | h
-    · rw [h]
-    · exact eval_eq_of_openEq hT
-        (GTermPattern.constructorOnly_of_scope (hsh.resolveN registry.theory _ ha))
-        (GTermPattern.constructorOnly_of_scope (hsh.resolveN registry.theory _ hb)) h θ
   constructorsNormal := (registry.theory.constructorStructural_sound hT).2.2
   argwise := hargwise
   generic := GTheory.generic_of_normArgwise (registry.theory.constructorStructural_sound hT).2.2

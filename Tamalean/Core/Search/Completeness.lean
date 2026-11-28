@@ -2,6 +2,7 @@ module
 
 import Tamalean.Core.Search.SolvedFormSound
 public import Tamalean.Core.Search.RealizationSound
+public import Tamalean.Core.Theory.NamesKept
 import Tamalean.Core.Search.LaidReplay
 import Tamalean.Core.Search.SteplessSupplied
 import Tamalean.Core.Search.LaidFresh
@@ -163,14 +164,15 @@ that substitutes definitions as soon as it has them, as `certify`'s does by defa
 
 **The carrier's certificate** (`CarrierCertificate`): the scope asks nothing of the carrier; the
 statements take its certificate beside the scope.  It holds the laws the frontend proves for every
-model (`TableLaws`, `SearchFacts`, `Normalization.Generic`) and the gaps (`CarrierGaps`): each the
+model (`TableLaws`, `SearchFacts`, `Normalization.Generic`, `GTheory.NamesKept`) and the gaps (`CarrierGaps`): each the
 conclusion that a step of the proofs draws from a fact of the carrier that holds on a structural
 carrier and is false over Diffie–Hellman, stated for any carrier: that the trace read off a solved
 leaf realizes it; and, for each kind of failure whose move reads such a fact, that an open leaf
 failing so has a move.  A pending ordering has its move on every carrier (`movesAt_unordered`): a
 `coerce` the checker writes in normal form reads as the move's pattern, which the definitions
-leave alone where the search has no other move.  That the contexts the checker reaches keep the
-invariant, have no last position and realize the seed is proved for every carrier whose tables of
+leave alone where the search has no other move.  So has a `KD` of a message variable
+(`movesAt_kdOfVariable`), where normalization invents no name.  That the contexts the checker
+reaches keep the invariant, have no last position and realize the seed is proved for every carrier whose tables of
 variants have their laws
 (`TableLaws.invariantOnReached`, `TableLaws.noLastOnReached`, `TableLaws.seedRealizedOnReached`):
 the checker writes what it adds in normal form, and the invariant is kept so
@@ -328,12 +330,14 @@ from is pending, its last tier proposes the move, and the checker accepts it wit
 (`acceptedMoves_ne_nil_of_provenanceMoves_ne_nil`, `ProvenanceMoves.lean`); where these moves are
 done, the leaf has a cycle of orderings, which the leaf test closes
 (`VariableWalk.cyclicOrder_of_kdOfVariable`, `VariableWalk.lean`).  A walk back from a step that
-carries the variable, along the leaf's edges, chains and loggings, reaches the variable's `KU`
-before the step: the rules bind the variable in a premise (`GRuleRegistry.Grounded`), the premise
-has its edge, its chain or its logging, and a logged `KU` of a term with the variable is split,
-merged or built by a step.  The ordering of a node's conclusion `KD` of the variable before
-that logging (Tamarin's forbidden chain), or the merge of two loggings of its `KU`, closes the
-cycle.  That a sort
+carries the variable modulo the theory (in the normal form of its fact, `Carries`), along the
+leaf's edges, chains and loggings, reaches the variable's `KU` before the step: the rules keep the
+variable in a subterm a premise keeps (`GRuleRegistry.argwiseGroundedB`), the premise has its
+edge, its chain or its logging, and a logged `KU` of a term with the variable is split, merged or
+built by a step.  The ordering of a node's conclusion `KD` of the variable before that logging
+(Tamarin's forbidden chain), or the merge of two loggings of its `KU`, closes the cycle.  It holds
+on every carrier whose normal forms invent no name (`GTheory.NamesKept`), Diffie–Hellman's
+included, whose deconstructions read the `KD` of a variable.  That a sort
 condition the leaf does not meet is closed (`leafCloses_of_sort`): it is one
 the leaf records, since every node's side conditions are (`sort_of_firstFailure`), and the
 search's closers judge its term after the same definitions (`not_sortUndecided`).  That a fresh
@@ -1434,7 +1438,7 @@ construction of the trace read off a leaf and the moves read of its terms (`Term
 structural carrier without a table of variants or a group, argument-wise at every constructor,
 has them (`CarrierFacts.of_structural`), and the proofs of its certificate read it through them
 and through that it has no table of variants or group (`CarrierCertificate.of_structural`).  Over
-Diffie–Hellman, `TermFacts.constructorsNormal`, `TermFacts.argwise` and `TermFacts.equatedValues`
+Diffie–Hellman, `TermFacts.constructorsNormal` and `TermFacts.argwise`
 are false (the certificate's gaps, `CarrierGaps`, name the counterexamples). -/
 structure CarrierFacts (registry : GRuleRegistry Sig) : Prop where
   /-- What the invariant reads: the tables of variants say what an application is.  Read by
@@ -1443,8 +1447,8 @@ structure CarrierFacts (registry : GRuleRegistry Sig) : Prop where
   /-- What the search reads: the carrier's shape law, so that its moves supply data that pass the
   shape tests.  Read by `SearchNamesUnprimed.of_scope`. -/
   search : SearchFacts registry
-  /-- What the construction and the moves read of terms: equated patterns have one value,
-  normalization commutes with every constructor, the argument-wise gate admits every
+  /-- What the construction and the moves read of terms: normalization commutes with every
+  constructor, the argument-wise gate admits every
   constructor, and the carrier is generic.  Read by the
   realization of a solved leaf (`BuiltFromSolved.realized`) and the moves of an open leaf, the
   proofs of the certificate's fields on them (`CarrierCertificate.of_structural`). -/
@@ -1615,8 +1619,9 @@ def BuiltFromSolved (registry : GRuleRegistry Sig)
 
 /-! ## The carrier's certificate
 
-What the statements take of the carrier.  Three laws the frontend proves for every model it
-builds, WireGuard's included (`TableLaws`, `SearchFacts`, `Normalization.Generic`), and the gaps
+What the statements take of the carrier.  Four laws the frontend proves for every model it
+builds, WireGuard's included (`TableLaws`, `SearchFacts`, `Normalization.Generic`,
+`GTheory.NamesKept`), and the gaps
 (`CarrierGaps`): each the conclusion that a step of the proofs draws from a fact of the carrier
 that holds on a structural carrier and is false over Diffie–Hellman, stated for any carrier.  A
 structural carrier without a table of variants or a group, argument-wise at every constructor,
@@ -1748,14 +1753,6 @@ structure CarrierGaps (registry : GRuleRegistry Sig) : Prop where
   false`).  Discharged by normal-form conditions over a carrier with tables and a group (gap-map
   row 12) and the construction's facts over a group (row 16). -/
   unopened : MovesAt registry fun f => ∃ φ, f = .goal (.formula (.unopened φ))
-  /-- TODO (completeness gap): **an open leaf with a `KD` of a message variable has a move**, or
-  is closed.  The walk back from the variable's `KD` to its `KU`
-  (`VariableWalk.cyclicOrder_of_kdOfVariable`) reads that two patterns the check equates have one
-  value (`TermFacts.equatedValues`), false on WireGuard's carrier: `exp(exp(g, ?0), ?1)` and
-  `exp(exp(g, ?1), ?0)` are equated in the empty context, and have two values under `?i ↦ ~i`;
-  and `TermFacts.constructorsNormal` and `TermFacts.argwise`.  Discharged by the walk through
-  `d_exp` (gap-map row 15) and the construction's facts over a group (row 16). -/
-  kdOfVariable : MovesAt registry fun f => ∃ t s, f = .normalForm (.kdOfVariable t s)
   /-- TODO (completeness gap): **no open leaf fails the solved check only in its last condition**,
   the trace check (a leaf that does has a move, vacuously).  The proof
   (`OpenReachable.nonRedundantB_eq_false`, `OpenReachable.nonRedundantB_of_trace`) reads that the
@@ -1770,7 +1767,7 @@ structure CarrierGaps (registry : GRuleRegistry Sig) : Prop where
 
 /-- **The carrier's certificate**: what the completeness statements take of the carrier.  The laws
 the frontend proves for every model it builds (`{registry}_tableLaws`, `{registry}_searchFacts`,
-`{registry}_generic`), WireGuard's included, and the gaps (`CarrierGaps`).  A structural carrier
+`{registry}_generic`, `{registry}_namesKept`), WireGuard's included, and the gaps (`CarrierGaps`).  A structural carrier
 has it from the proofs (`CarrierCertificate.of_structural`). -/
 structure CarrierCertificate (registry : GRuleRegistry Sig) : Prop extends CarrierGaps registry where
   /-- The tables of variants say what an application is, with patterns that pass the shape tests
@@ -1786,6 +1783,12 @@ structure CarrierCertificate (registry : GRuleRegistry Sig) : Prop extends Carri
   read it over a structural carrier (`TermFacts.generic`), and it holds over every rewrite theory
   whose equations mention no name (`ModuloTheory.generic`). -/
   generic : Normalization.Generic registry.theory.normTerm
+  /-- **Normalizing a term without destructors invents no name** (`GTheory.NamesKept`).  The walk
+  behind a `KD` of a message variable reads it (`movesAt_kdOfVariable`): it follows the variable
+  through normal forms, and needs the variables of a normal form to be the term's.  It holds over
+  every structural carrier (`GTheory.NamesKept.of_structural`) and every carrier the frontend
+  builds, whose equations mention no name (`RTheory.withDestructors_namesKept`). -/
+  names : registry.theory.NamesKept
 
 /-- **Every context the checker reaches keeps the invariant**, from a seed that keeps it, over the
 certificate's carrier (`TableLaws.invariantOnReached`): no gap. -/
@@ -5874,13 +5877,17 @@ theorem movesAt_unordered {registry : GRuleRegistry Sig} :
       S.criteria.eagerSubstitution hsorts hm hoj) S.criteria.kuUnique
     (orderFailure_of_firstFailure hff) hm
 
-/-- **A `KD` of a message variable has a move, or is closed**, with the construction's facts:
-where a move that records where the variable comes from is pending, that move
-(`acceptedMoves_ne_nil_of_provenanceMoves_ne_nil`), and where these moves are done, the walk back
-from a step that carries the variable to its `KU` closes a cycle of orderings
-(`VariableWalk.cyclicOrder_of_kdOfVariable`). -/
-theorem movesAt_kdOfVariable_of_termFacts {registry : GRuleRegistry Sig}
-    (T : TermFacts registry) :
+/-- **A `KD` of a message variable has a move, or is closed**, on every carrier whose normal forms
+invent no name (`GTheory.NamesKept`): where a move that records where the variable comes from is
+pending, that move (`acceptedMoves_ne_nil_of_provenanceMoves_ne_nil`); where these moves are done,
+the walk back from a step that carries the variable modulo the theory to its `KU` closes a cycle of
+orderings (`VariableWalk.cyclicOrder_of_kdOfVariable`).  The walk reads of the model what its part
+of the scope gives: the carrier's construction laws and rules that keep the metavariables of their
+conclusions in subterms their premises keep (`FreshNames.Construction`, `argwiseGroundedB`), that
+log every `KU` they conclude and conclude every `KU` they log, and transparent heads at which
+normalization is argument-wise (`TransparentHead.okB`).  It reads nothing of the rules that read
+`KD`, so Diffie–Hellman's deconstructions, which read the `KD` of a variable, are in. -/
+theorem movesAt_kdOfVariable {registry : GRuleRegistry Sig} (hnames : registry.theory.NamesKept) :
     MovesAt registry fun f => ∃ t s, f = .normalForm (.kdOfVariable t s) := by
   intro D lemmas ctx₀ heads R F S l ho f hP hf
   obtain ⟨t, s, rfl⟩ := hP
@@ -5890,8 +5897,15 @@ theorem movesAt_kdOfVariable_of_termFacts {registry : GRuleRegistry Sig}
   · -- the moves that record where the variable comes from are done: the walk back from its
     -- `KD` to its `KU` closes a cycle of orderings
     obtain ⟨cert, hc, hff⟩ := firstFailure_of_leafFailure hf
-    have hcyc := VariableWalk.cyclicOrder_of_kdOfVariable T F.construction.grounded
-      (GRuleRegistry.kuLogged_of_B S.model.kuLogged) S.criteria.kuUnique
+    have htr : ∀ p ∈ D.transparent, registry.theory.argwise p.1 = true := by
+      intro p hp'
+      rw [S.criteria.transparent] at hp'
+      obtain ⟨h, -, rfl⟩ := List.mem_map.mp hp'
+      exact h.ok'.2.1
+    have hcyc := VariableWalk.cyclicOrder_of_kdOfVariable hnames F.construction.laws
+      ⟨F.construction.union, F.construction.gate, F.construction.argwiseGrounded⟩
+      (GRuleRegistry.kuLogged_of_B S.model.kuLogged)
+      (GRuleRegistry.kuConcluded_of_B S.model.kuConcluded) htr S.criteria.kuUnique
       S.criteria.unions ho.invariant (certificate_nodes hc) hff hp
     have h : leafCloses registry l.ctx = true := by unfold leafCloses; simp [hcyc]
     rw [leafCloses_eq_false hopen] at h
@@ -6093,7 +6107,7 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
           exact hasMove_of_unmerged S.criteria.kuUnique rfl
             (mergeFailure_of_firstFailure hff)
       | unordered r => exact movesAt_unordered S ho ⟨r, rfl⟩ hf
-      | kdOfVariable t s => exact C.kdOfVariable S ho ⟨t, s, rfl⟩ hf
+      | kdOfVariable t s => exact movesAt_kdOfVariable C.names S ho ⟨t, s, rfl⟩ hf
   | trace why => exact C.trace S ho ⟨why, rfl⟩ hf
 
 /-! ## Where the search ends -/
@@ -7003,10 +7017,10 @@ theorem CarrierCertificate.of_structural {registry : GRuleRegistry Sig}
     freshTwice := movesAt_freshTwice_of_normal fun _ _ _ _ => by
       simp only [normNodeTerm, hT.1, ↓reduceIte]
     unopened := movesAt_unopened_of_structural CF hT.1
-    kdOfVariable := movesAt_kdOfVariable_of_termFacts CF.terms
     trace := movesAt_trace_of_termFacts CF.terms hrule
     tables := CF.tables
     search := CF.search
-    generic := CF.terms.generic }
+    generic := CF.terms.generic
+    names := .of_structural hT.1 }
 
 end Tamalean.Core.Refutation.Search

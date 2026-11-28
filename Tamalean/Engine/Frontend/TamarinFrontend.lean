@@ -1571,6 +1571,10 @@ rewrite theory of `theory` with the layer of equations `layer`:
   a structural carrier (`GTheory.ShapeLaw.of_structural`).
 * `{registry}_generic` (`Normalization.Generic`): the carrier is generic, since the equations
   mention no name (`ModuloTheory.generic`).
+* `{registry}_namesKept` (`GTheory.NamesKept`): normalizing a term without destructors invents no
+  name, since the builtin's rewriting keeps the atoms (`RTheory.Composable`) and no ground
+  right-hand side of the layer is a public name (`RTheory.withDestructors_namesKept`), or since
+  the carrier is structural (`GTheory.NamesKept.of_structural`).
 
 Each is emitted where it elaborates; a model whose proof fails does not get the theorem. -/
 def emitCarrierLaws (registry : String) (theory : Option String) (layer : String) :
@@ -1607,6 +1611,13 @@ def emitCarrierLaws (registry : String) (theory : Option String) (layer : String
     s!"    Tamalean.Core.Normalization.Generic ({registry}).theory.normTerm :=
 " ++
     s!"  Tamalean.Core.ModuloTheory.generic {registry} (by decide +kernel)")
+  let namesKept := s!"set_option Elab.async false in
+" ++
+    s!"theorem {registry}_namesKept : Tamalean.Core.GTheory.NamesKept ({registry}).theory :=
+"
+  unless ← tryEmitCmd (namesKept ++
+      s!"  Tamalean.Core.RTheory.withDestructors_namesKept ({base}) {layer} _ _ (by decide)") do
+    discard <| tryEmitCmd (namesKept ++ "  .of_structural rfl")
 
 /-- **What the progress cases at the ground equations' heads read of the carrier**, emitted for the
 registry of a model with ground equations as `{registry}_groundHeads` (`GroundHeads`), where its
