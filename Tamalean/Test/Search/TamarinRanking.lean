@@ -70,6 +70,11 @@ chain already ends at, or of a `KU` premise whose logging has its step, is no go
 comes after every open one.  Under this ranking `dh.spthy`'s `exec` needs it (end of the
 `dh.spthy` section).
 
+**The `KU` goal that deconstruction before construction leaves open** (a section below): where
+the ordering of a `KD` before a `KU` of one term puts a `coerce` at the `KU`, the chase of the
+`coerce`'s premise is ranked as the `KU` goal Tamarin keeps open, currently deducible; and a sent
+message is compared with a goal's term in normal form.  None of the eight plans changes.
+
 **An equation Tamarin unifies as it inserts it** (the last section): the identification of the
 nonces of an equation, and the other steps of its unification, come before every goal, as
 Tamarin unifies an equation inside the step that inserts it.  None of the eight plans above has
@@ -479,6 +484,68 @@ private def chaseKey (ctx : Ctx S) : List Int :=
 
 end Solved
 
+/-! ## The `KU` goal that deconstruction before construction leaves open
+
+Tamarin's simplifier orders a step concluding `KD(m)` before the step with the action `KU(m)`,
+and adds nothing else (`exploitUniqueMsgOrder`): the `KU` stays an open goal, which the step
+before it deduces, and the ranking puts it after every useful goal.  Here the ordering also puts
+a `coerce` at the `KU`'s slot, whose premise `KD(m)` is left, and the ranking reads the chase of
+that premise as the `KU` goal (`TamarinRanking.coerceGoal?`).  On contexts of `minimal.spthy`'s
+attacker: an `isend` at `#0` whose premise `KU(senc(?0, ?1))` is logged at `#1`, the `coerce` of
+`senc(?0, ?1)` at `#1`, and an `irecv` at `#2` that concludes `KD(m)`; next to them `KU(h(?5))`
+logged at `#6`, with `?5` a fresh value, an open goal of class `13`. -/
+
+namespace Deducible
+open Tamalean.Test.Spthy.MinimalExample
+
+private abbrev S := protocolSig
+private def mv (n : Nat) : S.GTermPattern := .metaVar ⟨n⟩
+private def c : S.GTermPattern := .func .senc [mv 0, mv 1]
+private def hashed : S.GTermPattern := .func .h [mv 5]
+
+/-- The `isend` at `#0` whose premise `KU(c)` is logged at `#1`, after `KU(h(?5))` logged at
+`#6`. -/
+private def sending : Ctx S :=
+  [.observed (.KU c) ⟨1⟩, Constraint.ltIdx ⟨1⟩ ⟨0⟩, .node ⟨0⟩ ⟨AttackerRules.isend S, [c]⟩,
+    .observed (.KU hashed) ⟨6⟩, .termCondition (.isFresh (mv 5))]
+
+/-- The `irecv` at `#2` concluding `KD(m)`, the ordering `order` between `#1` and `#2`, and the
+`coerce` of `c` at `#1`, which deconstruction before construction adds. -/
+private def coerced (m : S.GTermPattern) (order : Ctx S) : Ctx S :=
+  .node ⟨1⟩ ⟨AttackerRules.coerce S, [c]⟩ :: order ++
+    .node ⟨2⟩ ⟨AttackerRules.irecv S, [m]⟩ :: sending
+
+/-- Tamarin's ranking's keys at `ctx` of the origin of `KU(h(?5))` and of the chase of the
+`coerce`'s premise, with implicit pairing's `pair` transparent. -/
+private def keys (ctx : Ctx S) : List (List Int) :=
+  let D : Checker.CriteriaData S := { heuristic := Heuristic.tamarinSmart registry }
+  let cs := [Reduction.solveAction ⟨6⟩ (.KU hashed), .solvePremise ⟨1⟩ 0].zipIdx.map fun (r, i) =>
+    Search.candidateOf registry D {} ctx (Supply.ofCtx ctx) r 1 i
+  match D.heuristic.keys with
+  | some ks => ks { «lemma» := "", depth := 0, ctx, transparent := [.pair] } cs
+  | none => []
+
+-- the `irecv` comes before the `coerce`: the chase is the `KU(c)` goal, open (the first
+-- component), currently deducible (usefulness `2`), of class `13`, with the age of the logging at
+-- `#1` (`4`), and it comes after `KU(h(?5))`, useful, of class `13`
+#guard keys (coerced c [Constraint.ltIdx ⟨2⟩ ⟨1⟩]) ==
+  [[0, 0, 0, -13, -1, 0], [0, -2, 0, -13, -4, 0]]
+#guard match keys (coerced c [Constraint.ltIdx ⟨2⟩ ⟨1⟩]) with
+  | [ku, chase] => keyGE ku chase && !keyGE chase ku
+  | _ => false
+-- so where `c` is a top-level part of what the `irecv` concludes, and where the two steps are not
+-- ordered: Tamarin's `extractible` asks for a step that is not after the goal
+#guard keys (coerced (.func .pair [c, .const "x"]) [Constraint.ltIdx ⟨2⟩ ⟨1⟩]) ==
+  [[0, 0, 0, -13, -1, 0], [0, -2, 0, -13, -4, 0]]
+#guard keys (coerced c []) == [[0, 0, 0, -13, -1, 0], [0, -2, 0, -13, -4, 0]]
+-- where the `irecv` comes after the `coerce`, or is the last step, no step before the `coerce`
+-- deduces `c`: the chase keeps the key of a `KD` premise (class `6`, the age of the `coerce`), and
+-- comes before `KU(h(?5))`
+#guard keys (coerced c [Constraint.ltIdx ⟨1⟩ ⟨2⟩]) == [[0, 0, 0, -13, -1, 0], [0, 0, 0, -6, -7, 0]]
+#guard keys (coerced c [.last ⟨2⟩]) == [[0, 0, 0, -13, -1, 0], [0, 0, 0, -6, -7, 0]]
+
+end Deducible
+
 /-! ## An equation Tamarin unifies as it inserts it
 
 Tamarin unifies an equation where it inserts it, with a case for each unifier, before it ranks
@@ -648,6 +715,48 @@ private def oracleOrder (memo : Search.Memo S) (ctx : Ctx S := caseCtx) : List (
   [("solveAction", false), ("variants", false)]
 
 end Unify
+
+/-! ## A sent message, in normal form
+
+Tamarin's terms are normal forms, so its `extractible` compares a goal's term with a sent message
+in normal form; the ranking does too (`resolveNorm`).  On `Unify.EdgeKeys`, over Diffie–Hellman:
+an `irecv` at `#2` that concludes `KD(('g'^~?0)^~?1)`, and `KU('g'^(~?0·~?1))` logged at `#1`,
+two terms with one normal form. -/
+
+namespace NormalSent
+
+open Unify.EdgeKeys
+
+private abbrev S := protocolSig
+private def mv (k : Nat) : S.GTermPattern := .metaVar ⟨k⟩
+private def expP (a b : S.GTermPattern) : S.GTermPattern := .func .exp [a, b]
+private def nested : S.GTermPattern := expP (expP (.const "g") (mv 0)) (mv 1)
+private def flat : S.GTermPattern := expP (.const "g") (.func .mult [mv 0, mv 1])
+
+#guard nested != flat && normNodeTerm registry.theory nested == normNodeTerm registry.theory flat
+
+/-- The `irecv` at `#2` concluding `KD(nested)`, the ordering `order` between `#1` and `#2`, and
+`KU(flat)` logged at `#1`. -/
+private def received (order : Ctx S) : Ctx S :=
+  .observed (.KU flat) ⟨1⟩ :: order ++
+    [.node ⟨2⟩ ⟨AttackerRules.irecv S, [nested]⟩, .termCondition (.isFresh (mv 0)),
+      .termCondition (.isFresh (mv 1))]
+
+/-- The usefulness component of Tamarin's ranking's key of the origin of `KU(flat)` at `ctx`. -/
+private def usefulness (ctx : Ctx S) : Option Int :=
+  let D : CriteriaData S := { heuristic := Heuristic.tamarinSmart registry }
+  let c := Search.candidateOf registry D {} ctx (Supply.ofCtx ctx)
+    (.solveAction ⟨1⟩ (.KU flat)) 1 0
+  match D.heuristic.keys with
+  | some keys => ((keys { «lemma» := "", depth := 0, ctx } [c]).headD [])[1]?
+  | none => none
+
+-- the step before the `KU` sends its term in normal form: currently deducible (`2`); after it, the
+-- `KU` of a term with fresh values is useful (`0`)
+#guard usefulness (received [Constraint.ltIdx ⟨2⟩ ⟨1⟩]) == some (-2)
+#guard usefulness (received [Constraint.ltIdx ⟨1⟩ ⟨2⟩]) == some 0
+
+end NormalSent
 
 /-! ## The `KU` of an application with variants
 

@@ -85,7 +85,15 @@ usefulness of a goal and which goals are open, each read as Tamarin reads it:
   by `KU`, a universal's or an existential's, with `K(t)` read as `KU(t)` (`hasKUGuards`);
 * **a message counts as sent** where a step that is not after the goal (nor the goal's own) has
   it among its outputs' or deconstructions' top-level terms (`extractible`, `Goals.hs`), and is
-  not the last step (`Constraint.last`), from which Tamarin deduces no message;
+  not the last step (`Constraint.last`), from which Tamarin deduces no message.  The terms are
+  compared in normal form (`resolveNorm`), as Tamarin's terms are normal forms;
+* **the `KU` goal that deconstruction before construction leaves open**: Tamarin's simplifier
+  only orders a step concluding `KD(m)` before the step with the action `KU(m)`
+  (`exploitUniqueMsgOrder`, `Simplify.hs:167-173`), so the `KU` stays an open goal, which a step
+  before it deduces (`extractible`, `Goals.hs:141-157`) and the ranking puts last (`tagUsefulness
+  CurrentlyDeducible = 2`, `ProofMethod.hs:1074`).  Here the ordering also puts a `coerce` at the
+  `KU`'s slot (`coerceAtSlot`), and the `coerce`'s premise `KD(m)` is what is left: its chase is
+  ranked as that `KU` goal (`coerceGoal?`);
 * **a split's size** is its cases as the checker computes them, before it prunes the closed ones
   (`Candidate.rawCases`), as Tamarin's equation store holds them (`splitSize`);
 * the premise `Out` of the attacker's receiving step counts as a chain goal, as Tamarin solves it
@@ -357,6 +365,35 @@ def kuGoal? (ctx : Ctx Sig) : Reduction Sig → Option (Sig.GTermPattern × Time
       | _ => none
   | _ => none
 
+/-- **The `KU` goal Tamarin keeps where the search has a `coerce`**: the term `m` and the slot
+`#t` of the `coerce` whose premise `KD(m)` the move `r` solves (the premise `l` of the step at
+`#t`), where `m` is an application of a symbol the normalizer keeps argument-wise and no
+transparent one (`transparent`), the terms deconstruction before construction puts a `coerce`
+at (`coerceAtSlot`).
+
+Tamarin's simplifier orders a step concluding `KD(m)` before the step with the action `KU(m)`,
+and adds nothing else (`exploitUniqueMsgOrder`, `Theory/Constraint/Solver/Simplify.hs:167-173`):
+the `KU` goal stays open, and the step concluding `KD(m)` is before it, so Tamarin counts the
+goal as currently deducible (`extractible`, `Goals.hs:141-157`, `:115`) and ranks it after every
+useful goal (`tagUsefulness CurrentlyDeducible = 2`, `ProofMethod.hs:1074`).  The reduction here
+also puts a `coerce` at the `KU`'s slot, which solves the `KU` and leaves the `coerce`'s premise
+`KD(m)`; ranked as a `KD` premise, its chase would come before Tamarin's next goal.  So the
+ranking reads that chase as the `KU` goal where a step not after `#t` sends `m` or deconstructs
+it, as Tamarin's `extractible` reads it, in the keys of `Heuristic.tamarinSmart`.  Elsewhere the
+chase keeps the key of a `KD` premise: Tamarin has that goal where it solved a `KU` goal by
+`coerce`, and solves it by a chain (`solvePremise`, `Goals.hs:261-277`). -/
+def coerceGoal? (registry : GRuleRegistry Sig) (transparent : List Sig.FunSym) (ctx : Ctx Sig) :
+    Reduction Sig → Option (Sig.GTermPattern × TimeMetaId)
+  | .solvePremise t l =>
+      (nodesAt ctx t).findSome? fun (n : Checker.Node Sig) =>
+        if n.rule == AttackerRules.coerce Sig then
+          match n.premise? l with
+          | some (.KD m@(.func f _)) =>
+              if registry.theory.argwise f && !transparent.contains f then some (m, t) else none
+          | _ => none
+        else none
+  | _ => none
+
 /-- **The premise is a loop breaker**: the premise `l` of the step at `t` is at a position of its
 rule's that is one (`loopBreakers`). -/
 def premiseBreaker (breakers : List (String × Nat)) (ctx : Ctx Sig) : Reduction Sig → Bool
@@ -564,7 +601,8 @@ def notBefore (rc : Ctx Sig) (i : TimeMetaId) : List TimeMetaId :=
   le ++ lt
 
 /-- **A move as the smart ranking reads it**: the candidate; the term of the `KU` goal it
-answers, after the leaf's definitions (`kuGoal?`), if it answers one; whether it solves a loop
+answers, after the leaf's definitions (`kuGoal?`, or `coerceGoal?` for the chase of a `coerce`'s
+premise that Tamarin reads as a `KU` goal), if it answers one; whether it solves a loop
 breaker (`premiseBreaker`); and whether Tamarin counts its goal as open (`kuOpen`,
 `premiseSolved`). -/
 structure SmartGoal (Sig : GProtocolSignature) where
@@ -636,18 +674,43 @@ def Heuristic.tamarinSmart (registry : GRuleRegistry Sig)
         | .formula φ => storedGuardsKU φ
         | _ => false
       -- every sending step but the last one (`Constraint.last`), from which Tamarin deduces no
-      -- message, with the top-level terms of its outputs and deconstructions
+      -- message, with the top-level terms of its outputs and deconstructions, in normal form
       let lasts := lastSlots rc
       let sent := info.ctx.filterMap fun c => match c with
         | .node s nd =>
           if lasts.any (sameSlot rc s ·) then none
           else some (s, nd.conclusions.flatMap fun F => match F with
-            | .Out t | .KD t => topParts V (res t)
+            | .Out t | .KD t => topParts V (resolveNorm registry.theory defs t)
             | _ => [])
         | _ => none
+      -- a step not after `#s` sends the term `p` (after the definitions) or deconstructs it, the
+      -- two compared in normal form, as Tamarin's terms are (`extractible`)
+      let deducible := fun (p : Sig.GTermPattern) (s : TimeMetaId) =>
+        let q := normNodeTerm registry.theory p
+        let after := notBefore rc s
+        sent.any fun (j, ts) => !after.contains j && ts.contains q
+      -- the place of the logging of `KU(p)` at `#s`, as `Search.goalAge` gives a `KU` goal's age
+      let loggedAge := fun (p : Sig.GTermPattern) (s : TimeMetaId) =>
+        (info.ctx.findIdx? fun c => match c with
+          | .observed (.KU u) s' => s' == s && res u == p
+          | _ => false).map (info.ctx.length - 1 - ·)
       let cls := slotClasses rc
       let read := cs.map fun (c : Candidate Sig) =>
-        let ku := (kuGoal? info.ctx c.move).map fun (p, s, logged) => (res p, s, logged)
+        -- the `KU` goal the move answers; or, for the chase of the premise of a `coerce` that
+        -- deconstruction before construction puts at a `KU` a step before it deduces, that `KU`
+        -- goal, which Tamarin keeps open (`coerceGoal?`), with the age of its logging and no step
+        -- at its slot
+        let goal : Option (Sig.GTermPattern × TimeMetaId × Bool) × Nat :=
+          match kuGoal? info.ctx c.move with
+          | some (p, s, logged) => (some (res p, s, logged), c.age)
+          | none => match coerceGoal? registry info.transparent info.ctx c.move with
+            | some (m, s) =>
+                let p := res m
+                if deducible p s then (some (p, s, false), (loggedAge p s).getD c.age)
+                else (none, c.age)
+            | none => (none, c.age)
+        let ku := goal.1
+        let age := goal.2
         let breaker := premiseBreaker breakers info.ctx c.move
         -- a premise Tamarin has solved is no open goal; a `KU` a premise asks for is logged at a
         -- new slot, which has no step
@@ -659,24 +722,22 @@ def Heuristic.tamarinSmart (registry : GRuleRegistry Sig)
               then 0 else 1
           | none => 0
         (({ candidate := c, ku := ku.map (·.1), breaker, isOpen := opened == 0 } : SmartGoal Sig),
-          ku, opened)
-      read.map fun (g, ku, opened) =>
+          ku, opened, age)
+      read.map fun (g, ku, opened, age) =>
         let c := g.candidate
         let breaker := g.breaker
         let useful : Nat := if breaker then 1 else match ku with
           | some (p, s, _) =>
               if kuGuards then 0
               else if allLeaves pubLeaf p then 2
-              else
-                let after := notBefore rc s
-                if sent.any (fun (j, ts) => !after.contains j && ts.contains p) then 2
-                else if allLeaves (!fresh ·) p then 1
-                else 0
+              else if deducible p s then 2
+              else if allLeaves (!fresh ·) p then 1
+              else 0
           | none => 0
         let late := solveLast c.view
         let cl := goalClass V fresh oneCase solvedUnique (ku.map (·.1)) breaker c
         let smart : List Int :=
-          [-(useful : Int), -(late : Int), -(cl : Int), -(c.age : Int),
+          [-(useful : Int), -(late : Int), -(cl : Int), -(age : Int),
             -(premisePosition c.view : Int)]
         match oracle with
         | none => [-(opened : Int)] ++ smart
