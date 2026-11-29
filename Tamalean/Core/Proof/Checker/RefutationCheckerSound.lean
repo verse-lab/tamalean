@@ -813,7 +813,8 @@ theorem splitAtoms_extends (registry : GRuleRegistry Sig) {dt : GDetailedTrace S
         simpa [Constraint.holds, NNFFormula.evalT, FormulaAtom.evalT, GTheory.TermEq] using this
 
 /-- **`splitNotBefore`, extending the valuation**: two time points one of which is not before the
-other are one, or in the other order. -/
+other are one, or in the other order; not one where the context records nodes of different rules
+at them (`nodesApart_sound`). -/
 theorem splitNotBefore_extends (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
     {next : Supply} {ctx : Ctx Sig} {i j : TimeMetaId} {cases : List (Supply × Ctx Sig)}
     (hnext : next.Bounds ctx)
@@ -822,12 +823,15 @@ theorem splitNotBefore_extends (registry : GRuleRegistry Sig) {dt : GDetailedTra
     (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) :
     ∃ c ∈ cases, CaseExtends registry dt π next tv iv c := by
   simp only [checkSplitNotBeforeReduction] at hred
-  split_ifs at hred with hmem
-  simp only [Option.some.injEq] at hred
-  subst hred
-  have hnot : ¬ iv i < iv j := by
-    simpa [Constraint.holds, NNFFormula.evalT, FormulaAtom.evalT] using
-      henv _ (List.contains_iff_mem.mp hmem)
+  split_ifs at hred with hmem hapart <;> simp only [Option.some.injEq] at hred <;> subst hred
+    <;> have hnot : ¬ iv i < iv j := by
+      simpa [Constraint.holds, NNFFormula.evalT, FormulaAtom.evalT] using
+        henv _ (List.contains_iff_mem.mp hmem)
+  · -- the nodes at the two slots tell them apart: only the second case
+    have hne := nodesApart_sound registry hapart henv
+    refine ⟨_, List.mem_singleton_self _, .cons hnext henv ?_⟩
+    have hlt : iv j < iv i := by omega
+    simpa [Constraint.ltIdx, Constraint.holds, NNFFormula.evalT, FormulaAtom.evalT] using hlt
   by_cases heq : iv i = iv j
   · refine ⟨_, List.mem_cons_self .., .cons hnext henv ?_⟩
     by_cases hij : i.val ≤ j.val

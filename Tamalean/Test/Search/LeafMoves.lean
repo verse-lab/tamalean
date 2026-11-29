@@ -324,7 +324,7 @@ end Tamalean.Test.Search.LeafMoves.TwoSuppliers
 namespace Tamalean.Test.Search.LeafMoves.Apart
 
 /-! Nothing orders an `RA` step and an `RB` step.  The negated lemma has `¬(#i < #j)`, which
-the split decides: `#i = #j` closes (one step has one rule), and `#j < #i` is the attack's
+the split decides: `#i = #j` is no case (one step has one rule), and `#j < #i` is the attack's
 order. -/
 
 /--
@@ -368,10 +368,12 @@ example : tamarinProperty All a b #i #j. A(a) @ #i & A(b) @ #j ==> #i = #j := by
   certify
 
 /-! On a small context: `¬(#0 < #1)` between an `RA` step and an `RB` step, nodes whose `Fr`
-premises their `fr` steps supply, is undecided, and the split is the one move; its case
-`#0 = #1` closes at once (two rules at one step), so one case is left.  With `#1 < #0` the
-negated ordering is decided, and there is no move.  The split is a proof step: it costs
-fuel. -/
+premises their `fr` steps supply, is undecided, and the split is the one move.  It has one case,
+`#1 < #0`: the checker produces no case `#0 = #1`, since one step has one rule (`nodesApart`).
+Tamarin's simplifier likewise reads the negated ordering of two such nodes as the ordering the
+other way round (`evalFormulaAtoms`).  With `#1 < #0` the negated ordering is decided, and there
+is no move.  Between two `RA` steps the split has its two cases.  The split is a proof step either
+way: it costs fuel. -/
 
 abbrev S := protocolSig
 private def mv (n : Nat) : S.GTermPattern := .metaVar ⟨n⟩
@@ -386,8 +388,19 @@ private def unordered : Ctx S :=
    .node ⟨2⟩ ⟨AttackerRules.fr S, [mv 0]⟩, .edge ⟨2⟩ 0 ⟨0⟩ 0]
 
 #guard accepted unordered == [("splitNotBefore", 1)]
+#guard (Checker.checkReduction registry unordered (.splitNotBefore ⟨0⟩ ⟨1⟩)).map List.length
+  == some 1
 #guard accepted (Constraint.ltIdx ⟨1⟩ ⟨0⟩ :: unordered) == []
 #guard !({} : Memo S).freeStep unordered (.splitNotBefore ⟨0⟩ ⟨1⟩)
+
+/-- The same with two `RA` steps: one rule, so the two slots may be one step. -/
+private def unorderedSame : Ctx S :=
+  [.formula (.atom false (.tLt ⟨0⟩ ⟨1⟩)), .node ⟨1⟩ ⟨RA, [mv 1]⟩, .node ⟨0⟩ ⟨RA, [mv 0]⟩,
+   .node ⟨3⟩ ⟨AttackerRules.fr S, [mv 1]⟩, .edge ⟨3⟩ 0 ⟨1⟩ 0,
+   .node ⟨2⟩ ⟨AttackerRules.fr S, [mv 0]⟩, .edge ⟨2⟩ 0 ⟨0⟩ 0]
+
+#guard (Checker.checkReduction registry unorderedSame (.splitNotBefore ⟨0⟩ ⟨1⟩)).map List.length
+  == some 2
 
 end Tamalean.Test.Search.LeafMoves.Apart
 

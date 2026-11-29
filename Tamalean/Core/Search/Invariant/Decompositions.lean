@@ -487,12 +487,15 @@ theorem splitNotBefore_decomposition {i j : TimeMetaId}
     ∀ c ∈ cases, Decomposed registry sources next ctx c := by
   unfold checkSplitNotBeforeReduction at h
   split at h
-  · cases h
-    intro c hc
-    simp only [List.mem_cons, List.not_mem_nil, or_false] at hc
-    rcases hc with rfl | rfl
-    · exact Decomposed.one (.same i j) rfl trivial _ List.mem_cons_self
-    · exact Decomposed.one (.before j i) rfl trivial _ List.mem_cons_self
+  · split at h <;> cases h
+    · intro c hc
+      rw [List.mem_singleton.mp hc]
+      exact Decomposed.one (.before j i) rfl trivial _ List.mem_cons_self
+    · intro c hc
+      simp only [List.mem_cons, List.not_mem_nil, or_false] at hc
+      rcases hc with rfl | rfl
+      · exact Decomposed.one (.same i j) rfl trivial _ List.mem_cons_self
+      · exact Decomposed.one (.before j i) rfl trivial _ List.mem_cons_self
   · cases h
 
 theorem irreducibleEq_decomposition {l r p q : Sig.GTermPattern}

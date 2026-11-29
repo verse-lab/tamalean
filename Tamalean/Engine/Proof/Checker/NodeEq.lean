@@ -49,6 +49,14 @@ def nodesAt (ctx : Ctx Sig) (slot : TimeMetaId) : List (Node Sig) :=
     | .node s n => if s = slot then some n else none
     | _ => none
 
+/-- **Two slots that are no one time point**: the context records a node at `s` and a node at `t`
+of different rules.  A step fires one instance of one rule, so the two slots are different time
+points (`nodesApart_sound`).  Tamarin's `nonUnifiableNodes`
+(`Theory/Constraint/Solver/Simplify.hs`) tells two nodes apart whose rule instances do not unify,
+of which nodes of different rules are the first kind. -/
+def nodesApart (ctx : Ctx Sig) (s t : TimeMetaId) : Bool :=
+  (nodesAt ctx s).any fun n => (nodesAt ctx t).any fun m => !decide (n.rule = m.rule)
+
 /-- Every node the context records at `s` with every node it records at `t`; every two nodes it
 records at `s`, once, when `t` is `s` (`instancePairs`). -/
 def nodePairs (ctx : Ctx Sig) (s t : TimeMetaId) : List (Node Sig × Node Sig) :=

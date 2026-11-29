@@ -296,8 +296,9 @@ theorem splitNotBefore_cases {i j : TimeMetaId}
     CasesOf registry.theory next ctx cases := by
   unfold checkSplitNotBeforeReduction at h
   split at h
-  · cases h
-    exact CasesOf.append (CasesOf.case) (CasesOf.case)
+  · split at h <;> cases h
+    · exact CasesOf.case
+    · exact CasesOf.append (CasesOf.case) (CasesOf.case)
   · cases h
 
 theorem chainStep_cases [RegistryEvidence registry] {s : TimeMetaId} {k : Nat} {t : TimeMetaId}

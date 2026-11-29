@@ -76,6 +76,17 @@ theorem mem_nodePairs {ctx : Ctx Sig} {s t : TimeMetaId} {p : Node Sig × Node S
   obtain ⟨h₁, h₂⟩ := instancePairs_mem hsame h
   exact ⟨mem_nodesAt h₁, mem_nodesAt h₂⟩
 
+/-- **Nodes of different rules are at different time points** (`nodesApart`): two nodes at one
+time point are one instance (`node_unique`), of one rule. -/
+theorem nodesApart_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
+    {ctx : Ctx Sig} {s t : TimeMetaId} (h : nodesApart ctx s t = true)
+    {tv : Sig.TermValuation} {iv : TimeValuation}
+    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) : iv s ≠ iv t := by
+  intro hst
+  simp only [nodesApart, List.any_eq_true, Bool.not_eq_true', decide_eq_false_iff_not] at h
+  obtain ⟨n, hn, m, hm, hne⟩ := h
+  exact hne (node_unique (henv _ (mem_nodesAt hn)) (henv _ (mem_nodesAt hm)) hst).1
+
 /-- The equations of two instances of one rule hold when their parameters are equal modulo the
 theory. -/
 theorem paramEquations_sound (T : GTheory Sig) {tv : Sig.TermValuation} {n₁ n₂ : Node Sig}

@@ -543,8 +543,10 @@ def unifiesOnInsertion : Reduction Sig → Bool
 
 /-- **The class of the goal a candidate answers** in Tamarin's decision tree (`solveFirst`),
 `0` for a move Tamarin's simplifier or its unification takes (the naming of a sorted group term,
-`moveGoalView`, a step of the unification of an equation, `unifiesOnInsertion`, and every move
-of the unification of a source case with its use, `Candidate.sourceCase`); `ku` is the
+`moveGoalView`, a step of the unification of an equation, `unifiesOnInsertion`, every move
+of the unification of a source case with its use, `Candidate.sourceCase`, and the split of a
+negated ordering with one case, whose slots the nodes there tell apart, which Tamarin's simplifier
+reads as the ordering, `evalFormulaAtoms`); `ku` is the
 term of its `KU` goal, if it answers one,
 `fresh` tells a fresh value, `oneCase` a symbol whose source has one case, `unique` an action
 Tamarin's simplifier solves (`solveUniqueActions`: only one rule has it, and no argument of it is
@@ -566,7 +568,7 @@ def goalClass (V : Views Sig) (fresh : Sig.GTermPattern → Bool) (oneCase : Sig
   | none => match c.view, c.move with
     | .chain, _ => 1
     | .premise "Out" .., _ => 1
-    | _, .splitNotBefore .. => 2
+    | _, .splitNotBefore .. => if c.rawCases.get ≤ 1 then 0 else 2
     | .disjunction, .decomposeFormula (.or ..) => 2
     | .disjunction, _ => 0
     | .premise f .., _ =>
