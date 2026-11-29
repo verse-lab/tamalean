@@ -15,11 +15,12 @@ carrier that holds on a structural carrier and is false over Diffie–Hellman.  
 certificate of WireGuard's carrier modulo the gaps (`carrierCertificate`), shows the kernel's
 counterexample to each fact the proofs of the gaps read today, states what the progress cases at
 the ground equation's heads read of the carrier (`groundHeads`), and applies the statements to the
-lemmas `certify` proves: `certify_proves_lemma` to `first_message_exec`,
+lemmas `certify` proves with no lemma seeded: `certify_proves_lemma` to `first_message_exec`,
 `certify_never_stuck_cases` to the step cases of `sources`, `loop_induction_resp` and
 `loop_induction_init`, and `certify_proves_lemma_cases` to the two loop lemmas (`sources`, a lemma
 about `KU`, is not stated against the full attacker), each with every other hypothesis decided by
-the kernel or one of the model's declarations.
+the kernel or one of the model's declarations.  `auth_resp` and `auth_init`, which `certify`
+proves with the two loop lemmas seeded, are not stated here yet.
 
 **The data.**  The statements are about the search with the built-in criteria and the entries of
 the model's raw source table that are in the scope (`scopeTable`: all 14 of its entries, those of
@@ -426,12 +427,12 @@ example : (sourcesFormula.restricted []).bridgeableB = false ∧
 
 /-! ## After `sources`: the table refined by it
 
-`certify` proves `loop_induction_resp`, `loop_induction_init` and `first_message_exec` after the
-line `source_table with [sources]` (`Sources.lean`), with the table refined by `sources` and the
-table of premise goals as its graph sources. All fourteen of the refined table's entries are in
-the scope (`SourceEntry.scopeB`), each seeded with `sources`, which holds on the traces the criteria
-keep by the table's certificate (`SeedsCertified.ofChecked`). The statements below are about the
-data with those entries. -/
+`certify` proves `loop_induction_resp`, `loop_induction_init`, `first_message_exec`, `auth_resp`
+and `auth_init` after the line `source_table with [sources]` (`Sources.lean`), with the table
+refined by `sources` and the table of premise goals as its graph sources. All fourteen of the
+refined table's entries are in the scope (`SourceEntry.scopeB`), each seeded with `sources`, which
+holds on the traces the criteria keep by the table's certificate (`SeedsCertified.ofChecked`). The
+statements below are about the data with those entries. -/
 
 /-- **The entries of the refined table that are in the scope** (`SourceEntry.scopeB`): every one,
 those of `exp` and `verify`, whose goals have a normal-form condition, among them. -/
