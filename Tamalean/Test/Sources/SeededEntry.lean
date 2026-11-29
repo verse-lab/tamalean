@@ -34,6 +34,12 @@ rule produces.  `never_opened`, that no step logs `Opened`, is proved by `certif
   over those traces (`ReusableLemma.seeded_holdsOn`).
 * An entry without seeds is as before (`Test/Sources/SourceCases.lean`, `SourceTables.lean`):
   its plan starts from its goal, and its certificate needs no proof for the seeds.
+* **What a case keeps of a leaf**, on a leaf written by hand: of the formulas, the atoms that are
+  not negated; in front, the atoms of each existential the leaf has not opened, at new names, a
+  fresh variable with its sort, and of each part of a conjunction the leaf lacks.  A disjunction,
+  a negated atom, a universal and an existential the leaf has opened add nothing, as Tamarin's
+  refined sources keep no formula (`removeFormulas`).  An entry without seeds keeps the leaf as it
+  is.
 -/
 
 @[expose] public section
@@ -262,6 +268,47 @@ def unfolded : Search.Unfolded S := Search.unfoldEntry registry D goal (seeds :=
 
 -- The elaborator's data has the seed, as a formula constraint.
 #guard ((unfolded.data? registry D).map (·.seeds.length)) == some 1
+
+/-! ## What a case keeps of a leaf
+
+A leaf written by hand, with the goal and the seed: an existential of a time point and one of a
+fresh name that the leaf has not opened, one it has opened at `#3`, a disjunction, a negated
+equation, and a conjunction one of whose parts the leaf lacks (`SourceEntry.unseed`). -/
+
+/-- `∃#5. KU(?0) @ #5 ∧ #5 < #0`, which the leaf has not opened. -/
+def exKU : NNFFormula S :=
+  .exT ⟨5⟩ (.and (.atom true (.action (.KU (mv 0)) ⟨5⟩)) (.atom true (.tLt ⟨5⟩ ⟨0⟩)))
+
+/-- `∃~x. KU(senc(~x, ?1)) @ #0`, which the leaf has not opened. -/
+def exFresh : NNFFormula S :=
+  .exM .fresh ⟨7⟩ (.atom true (.action (.KU (sencP (mv 7) (mv 1))) ⟨0⟩))
+
+/-- `∃#6. KU(?1) @ #6`, which the leaf has opened at `#3`. -/
+def exOpened : NNFFormula S := .exT ⟨6⟩ (.atom true (.action (.KU (mv 1)) ⟨6⟩))
+
+/-- The leaf. -/
+def handLeaf : Ctx S :=
+  [.formula exKU, .formula exFresh, .formula exOpened, .observed (.KU (mv 1)) ⟨3⟩,
+    .formula (.or (.atom true (.tLt ⟨3⟩ ⟨0⟩)) (.atom true (.tEq ⟨3⟩ ⟨0⟩))),
+    .formula (.atom false (.mEq (mv 0) (mv 1))),
+    .formula (.and (.atom true (.tLt ⟨3⟩ ⟨0⟩)) exOpened), .formula seed] ++ goal
+
+#guard render handLeaf ==
+  ["(∃#5. (KU(?0) @ #5 ∧ #5 < #0))", "(∃?7. KU(senc(?7, ?1)) @ #0)", "(∃#6. KU(?1) @ #6)",
+    "KU(?1) @ #3", "(#3 < #0 ∨ #3 = #0)", "?0 ≠ ?1", "(#3 < #0 ∧ (∃#6. KU(?1) @ #6))",
+    "(∀?2. (∀#1. (¬Opened(?2) @ #1 ∨ ?2 ≠ ?2)))", "KU(senc(?0, ?1)) @ #0"]
+
+-- **The case**: the two existentials the leaf has not opened, at `#7` and at `?8` with its sort,
+-- and the part of the conjunction the leaf lacks, in front; the leaf's atoms that are not
+-- negated.  The existential opened at `#3`, the disjunction, the negated equation and the seed
+-- add nothing.
+#guard render (entry.unseed handLeaf) ==
+  ["KU(?0) @ #7", "#7 < #0", "isFresh(?8)", "KU(senc(?8, ?1)) @ #0", "#3 < #0", "KU(?1) @ #3",
+    "KU(senc(?0, ?1)) @ #0"]
+example : (entry.unseed handLeaf).length = 7 := by decide +kernel
+
+-- An entry without seeds keeps the leaf as it is.
+example : entryUnseeded.unseed handLeaf = handLeaf := rfl
 
 end SeededGate
 

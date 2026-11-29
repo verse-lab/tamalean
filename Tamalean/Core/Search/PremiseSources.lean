@@ -863,8 +863,7 @@ theorem _root_.Tamalean.Core.Refutation.Checker.SourceEntry.mem_leafCtxs_of_mem_
   obtain ⟨⟨l, b⟩, hl, hlb⟩ := List.mem_filterMap.mp h
   cases b
   · cases hlb
-    simp only [SourceEntry.unseed, h₀, List.map_nil, List.contains_nil, Bool.not_false,
-      List.filter_true]
+    simp only [SourceEntry.unseed, h₀, List.isEmpty_nil, ite_true]
     exact List.mem_map_of_mem hl
   · cases hlb
 

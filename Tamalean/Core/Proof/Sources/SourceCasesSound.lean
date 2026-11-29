@@ -31,8 +31,10 @@ has (`checkReductionFromR_caseExtends`), so the cases of an entry compose with t
 a plan as theirs do.  The goal holds at the use under the use's patterns and slots
 (`Constraint.rename_holds`), and so do the seeds, which hold under every valuation, so the
 plan's start does; the plan checker in the extending form gives a leaf that holds
-(`checkLeafPlan_extends`); a closed leaf would be realized; an open one without the seeds is a
-case, and the renaming lemma puts it on the using context (`leaf_rename_holds`).  A normal-form
+(`checkLeafPlan_extends`); a closed leaf would be realized; an open one gives a case that holds
+under an extension, which gives each existential the case opens the value of its witness
+(`SourceEntry.unseed_holds`), and the renaming lemma puts it on the using context
+(`leaf_rename_holds`).  A normal-form
 condition of the goal that the using context has as written gives every metavariable under it a
 pattern with a normal-form instance there (`Irreducible.of_subst_meta`, the carrier's subterm
 law), so a case's normal-form condition on such a metavariable renames whatever the use's pattern
@@ -141,10 +143,345 @@ theorem SourceEntry.start_holds {registry : GRuleRegistry Sig} {e : SourceEntry 
     exact hseeds φ hφ
   · exact hgoal c hc
 
-/-- The constraints of a leaf without the seeds are the leaf's. -/
-theorem SourceEntry.mem_of_mem_unseed {e : SourceEntry Sig} {l : Ctx Sig} {c : Constraint Sig}
-    (h : c ∈ e.unseed l) : c ∈ l :=
-  (List.mem_filter.mp h).1
+/-! ## A case of an entry with seeds holds where its leaf does
+
+A case of an entry with seeds keeps of its leaf the constraints that are not formulas and the
+atoms that are not negated, and adds in front the atoms of the existentials and conjunctions the
+leaf has not opened, each existential opened at new names (`SourceEntry.unseed`, `leafAtoms`).
+Where the leaf holds, the case holds under valuations that agree with the leaf's below the names
+of the goal and of the leaf, and give each new name the value of its existential's witness. -/
+
+/-- **The constraints `out` hold over an extension of the valuations**, from the supply `next` to
+the supply `next'` after them: `next'` is at least `next`, and there are valuations that agree with
+`tv` and `iv` below `next` under which `out` holds, as it does under every valuation that agrees
+with them below `next'`. -/
+def HoldsOver (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
+    (π : Nat → Nat → Option (Nat × Nat)) (next next' : Supply) (tv : Sig.TermValuation)
+    (iv : TimeValuation) (out : Ctx Sig) : Prop :=
+  next.term ≤ next'.term ∧ next.slot ≤ next'.slot ∧
+    ∃ (tv' : Sig.TermValuation) (iv' : TimeValuation),
+      (∀ m : TermMetaId, m.val < next.term → tv' m = tv m) ∧
+      (∀ x : TimeMetaId, x.val < next.slot → iv' x = iv x) ∧
+      ∀ (tv'' : Sig.TermValuation) (iv'' : TimeValuation),
+        (∀ m : TermMetaId, m.val < next'.term → tv'' m = tv' m) →
+        (∀ x : TimeMetaId, x.val < next'.slot → iv'' x = iv' x) →
+        ∀ c ∈ out, c.holds registry dt tv'' iv'' π
+
+/-- Nothing holds over the valuations themselves. -/
+theorem HoldsOver.nil {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
+    {π : Nat → Nat → Option (Nat × Nat)} (next : Supply) (tv : Sig.TermValuation)
+    (iv : TimeValuation) : HoldsOver registry dt π next next tv iv [] :=
+  ⟨Nat.le_refl _, Nat.le_refl _, tv, iv, fun _ _ => rfl, fun _ _ => rfl,
+    fun _ _ _ _ _ h => nomatch h⟩
+
+/-- **Two extensions compose**: what holds over an extension from `next` to `n₁`, followed by what
+holds over an extension of any valuations that agree with the given ones below `next`, from `n₁`
+to `n₂`. -/
+theorem HoldsOver.append {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
+    {π : Nat → Nat → Option (Nat × Nat)} {next n₁ n₂ : Supply} {tv : Sig.TermValuation}
+    {iv : TimeValuation} {xs ys : Ctx Sig}
+    (h₁ : HoldsOver registry dt π next n₁ tv iv xs)
+    (h₂ : ∀ tv₁ iv₁, (∀ m : TermMetaId, m.val < next.term → tv₁ m = tv m) →
+      (∀ x : TimeMetaId, x.val < next.slot → iv₁ x = iv x) →
+      HoldsOver registry dt π n₁ n₂ tv₁ iv₁ ys) :
+    HoldsOver registry dt π next n₂ tv iv (xs ++ ys) := by
+  obtain ⟨hT₁, hS₁, tv₁, iv₁, htv₁, hiv₁, hxs⟩ := h₁
+  obtain ⟨hT₂, hS₂, tv₂, iv₂, htv₂, hiv₂, hys⟩ := h₂ tv₁ iv₁ htv₁ hiv₁
+  refine ⟨Nat.le_trans hT₁ hT₂, Nat.le_trans hS₁ hS₂, tv₂, iv₂,
+    fun m hm => (htv₂ m (Nat.lt_of_lt_of_le hm hT₁)).trans (htv₁ m hm),
+    fun x hx => (hiv₂ x (Nat.lt_of_lt_of_le hx hS₁)).trans (hiv₁ x hx), ?_⟩
+  intro tv'' iv'' hag hag' c hc
+  rcases List.mem_append.mp hc with hc | hc
+  · exact hxs tv'' iv'' (fun m hm => (hag m (Nat.lt_of_lt_of_le hm hT₂)).trans (htv₂ m hm))
+      (fun x hx => (hag' x (Nat.lt_of_lt_of_le hx hS₂)).trans (hiv₂ x hx)) c hc
+  · exact hys tv'' iv'' hag hag' c hc
+
+/-- **The atoms of a formula that holds hold, its existentials opened at their witnesses**
+(`openAtoms`): where the formula holds under valuations that give each of its free variables the
+value of its substitute under `σ` and `ρ`, whose names are below the supply `next`, its atoms hold
+over an extension of the valuations, which gives the new name of each existential the value of its
+witness. -/
+theorem openAtoms_holds (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
+    (π : Nat → Nat → Option (Nat × Nat)) :
+    ∀ (σ : TermMetaId → Sig.GTermPattern) (ρ : TimeMetaId → TimeMetaId) (φ : NNFFormula Sig)
+      (next : Supply) (tv tv₀ : Sig.TermValuation) (iv iv₀ : TimeValuation),
+      (∀ y ∈ φ.freeTermMetas, ∀ z ∈ (σ y).metas, z.val < next.term) →
+      (∀ j ∈ φ.freeTimeMetas, (ρ j).val < next.slot) →
+      (∀ y ∈ φ.freeTermMetas, tv₀ y = registry.theory.normTerm ((σ y).eval tv)) →
+      (∀ j ∈ φ.freeTimeMetas, iv₀ j = iv (ρ j)) →
+      φ.evalT registry.theory dt tv₀ iv₀ →
+      HoldsOver registry dt π next (openAtoms σ ρ φ next).1 tv iv (openAtoms σ ρ φ next).2
+  | σ, ρ, .atom true a, next, tv, tv₀, iv, iv₀, hσ, hρ, htv, hiv, h => by
+      refine ⟨Nat.le_refl _, Nat.le_refl _, tv, iv, fun _ _ => rfl, fun _ _ => rfl, ?_⟩
+      intro tv'' iv'' hag hag' c hc
+      simp only [openAtoms, List.mem_singleton] at hc
+      subst hc
+      show (a.subst σ ρ).evalT registry.theory dt tv'' iv''
+      rw [FormulaAtom.evalT_subst]
+      refine (FormulaAtom.evalT_congr registry.theory dt a (fun y hy => ?_) (fun j hj => ?_)).mpr h
+      · rw [htv y hy]
+        exact congrArg _ (GTermPattern.eval_congr _ fun z hz => hag z (hσ y hy z hz))
+      · rw [hiv j hj]
+        exact hag' _ (hρ j hj)
+  | σ, ρ, .and l r, next, tv, tv₀, iv, iv₀, hσ, hρ, htv, hiv, h => by
+      obtain ⟨hl, hr⟩ := h
+      have h₁ := openAtoms_holds registry dt π σ ρ l next tv tv₀ iv iv₀
+        (fun y hy => hσ y (List.mem_append_left _ hy)) (fun j hj => hρ j (List.mem_append_left _ hj))
+        (fun y hy => htv y (List.mem_append_left _ hy)) (fun j hj => hiv j (List.mem_append_left _ hj))
+        hl
+      show HoldsOver registry dt π next (openAtoms σ ρ r (openAtoms σ ρ l next).1).1 tv iv
+        ((openAtoms σ ρ l next).2 ++ (openAtoms σ ρ r (openAtoms σ ρ l next).1).2)
+      refine h₁.append fun tv₁ iv₁ htv₁ hiv₁ => ?_
+      refine openAtoms_holds registry dt π σ ρ r _ tv₁ tv₀ iv₁ iv₀
+        (fun y hy z hz => Nat.lt_of_lt_of_le (hσ y (List.mem_append_right _ hy) z hz) h₁.1)
+        (fun j hj => Nat.lt_of_lt_of_le (hρ j (List.mem_append_right _ hj)) h₁.2.1)
+        (fun y hy => ?_) (fun j hj => ?_) hr
+      · rw [htv y (List.mem_append_right _ hy)]
+        exact congrArg _ (GTermPattern.eval_congr _ fun z hz =>
+          (htv₁ z (hσ y (List.mem_append_right _ hy) z hz)).symm)
+      · rw [hiv j (List.mem_append_right _ hj)]
+        exact (hiv₁ _ (hρ j (List.mem_append_right _ hj))).symm
+  | σ, ρ, .exM s x body, next, tv, tv₀, iv, iv₀, hσ, hρ, htv, hiv, h => by
+      obtain ⟨t, hs, hb⟩ := h
+      have hfree : ∀ y ∈ body.freeTermMetas, y ≠ x → y ∈ (NNFFormula.exM s x body).freeTermMetas :=
+        fun y hy hyx => List.mem_filter.mpr ⟨hy, by simpa using hyx⟩
+      have hσk : ∀ y ∈ body.freeTermMetas, y ≠ x → ∀ z ∈ (σ y).metas, z ≠ ⟨next.term⟩ :=
+        fun y hy hyx z hz hzk => by
+          have := hσ y (hfree y hy hyx) z hz
+          rw [hzk] at this
+          exact Nat.lt_irrefl _ this
+      have IH := openAtoms_holds registry dt π
+        (fun y => if y = x then .metaVar ⟨next.term⟩ else σ y) ρ body ⟨next.term + 1, next.slot⟩
+        (TermValuation.set tv ⟨next.term⟩ (registry.theory.normTerm t))
+        (TermValuation.set tv₀ x (registry.theory.normTerm t)) iv iv₀
+        (fun y hy z hz => by
+          by_cases hyx : y = x
+          · simp only [hyx, ite_true, GTermPattern.metas_metaVar, List.mem_singleton] at hz
+            subst hz
+            exact Nat.lt_succ_self _
+          · simp only [hyx, ite_false] at hz
+            exact Nat.lt_succ_of_lt (hσ y (hfree y hy hyx) z hz))
+        hρ
+        (fun y hy => by
+          by_cases hyx : y = x
+          · subst hyx
+            simp [TermValuation.set, GTheory.normTerm_idempotent]
+          · simp only [TermValuation.set, hyx, ite_false]
+            rw [htv y (hfree y hy hyx)]
+            exact congrArg _ (GTermPattern.eval_congr _ fun z hz => by
+              simp [TermValuation.set, hσk y hy hyx z hz]))
+        hiv hb
+      obtain ⟨hT, hS, tv', iv', htv', hiv', hall⟩ := IH
+      show HoldsOver registry dt π next
+        (openAtoms (fun y => if y = x then .metaVar ⟨next.term⟩ else σ y) ρ body
+          ⟨next.term + 1, next.slot⟩).1 tv iv
+        (sortConditions s ⟨next.term⟩ ++
+          (openAtoms (fun y => if y = x then .metaVar ⟨next.term⟩ else σ y) ρ body
+            ⟨next.term + 1, next.slot⟩).2)
+      refine ⟨Nat.le_trans (Nat.le_succ _) hT, hS, tv', iv', fun m hm => ?_, hiv', ?_⟩
+      · have hmk : m ≠ ⟨next.term⟩ := fun h => by
+          rw [h] at hm
+          exact Nat.lt_irrefl _ hm
+        rw [htv' m (Nat.lt_succ_of_lt hm)]
+        simp [TermValuation.set, hmk]
+      · intro tv'' iv'' hag hag' c hc
+        rcases List.mem_append.mp hc with hc | hc
+        · have hk : tv'' ⟨next.term⟩ = registry.theory.normTerm t := by
+            rw [hag _ (Nat.lt_of_lt_of_le (Nat.lt_succ_self _) hT), htv' _ (Nat.lt_succ_self _)]
+            simp [TermValuation.set]
+          cases s with
+          | msg => simp [sortConditions] at hc
+          | fresh =>
+              simp only [sortConditions, List.mem_singleton] at hc
+              subst hc
+              simpa [Constraint.holds, GTermCondition.evalT, hk, GTheory.normTerm_idempotent,
+                VarSort.ok] using hs
+          | pub =>
+              simp only [sortConditions, List.mem_singleton] at hc
+              subst hc
+              simpa [Constraint.holds, GTermCondition.evalT, hk, GTheory.normTerm_idempotent,
+                VarSort.ok] using hs
+        · exact hall tv'' iv'' hag hag' c hc
+  | σ, ρ, .exT i body, next, tv, tv₀, iv, iv₀, hσ, hρ, htv, hiv, h => by
+      obtain ⟨n, hb⟩ := h
+      have hfree : ∀ j ∈ body.freeTimeMetas, j ≠ i → j ∈ (NNFFormula.exT i body).freeTimeMetas :=
+        fun j hj hji => List.mem_filter.mpr ⟨hj, by simpa using hji⟩
+      have IH := openAtoms_holds registry dt π σ
+        (fun j => if j = i then ⟨next.slot⟩ else ρ j) body ⟨next.term, next.slot + 1⟩ tv tv₀
+        (TimeValuation.set iv ⟨next.slot⟩ n) (TimeValuation.set iv₀ i n) hσ
+        (fun j hj => by
+          by_cases hji : j = i
+          · simp only [hji, ite_true]
+            exact Nat.lt_succ_self _
+          · simp only [hji, ite_false]
+            exact Nat.lt_succ_of_lt (hρ j (hfree j hj hji)))
+        htv
+        (fun j hj => by
+          by_cases hji : j = i
+          · subst hji
+            simp [TimeValuation.set]
+          · have hlt := hρ j (hfree j hj hji)
+            have hne : ρ j ≠ ⟨next.slot⟩ := fun h => by
+              rw [h] at hlt
+              exact Nat.lt_irrefl _ hlt
+            simp only [TimeValuation.set, hji, ite_false, hne]
+            exact hiv j (hfree j hj hji))
+        hb
+      obtain ⟨hT, hS, tv', iv', htv', hiv', hall⟩ := IH
+      refine ⟨hT, Nat.le_trans (Nat.le_succ _) hS, tv', iv', htv', fun x hx => ?_, hall⟩
+      have hxp : x ≠ ⟨next.slot⟩ := fun h => by
+        rw [h] at hx
+        exact Nat.lt_irrefl _ hx
+      rw [hiv' x (Nat.lt_succ_of_lt hx)]
+      simp [TimeValuation.set, hxp]
+  | _, _, .tt, next, tv, _, iv, _, _, _, _, _, _ => HoldsOver.nil next tv iv
+  | _, _, .ff, next, tv, _, iv, _, _, _, _, _, _ => HoldsOver.nil next tv iv
+  | _, _, .atom false _, next, tv, _, iv, _, _, _, _, _, _ => HoldsOver.nil next tv iv
+  | _, _, .or _ _, next, tv, _, iv, _, _, _, _, _, _ => HoldsOver.nil next tv iv
+  | _, _, .allM _ _ _, next, tv, _, iv, _, _, _, _, _, _ => HoldsOver.nil next tv iv
+  | _, _, .allT _ _, next, tv, _, iv, _, _, _, _, _, _ => HoldsOver.nil next tv iv
+
+/-- **What a formula of a leaf that holds adds to the leaf's case holds** (`caseAtoms`), over an
+extension of the valuations from a supply above the formula's free variables. -/
+theorem caseAtoms_holds (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
+    (π : Nat → Nat → Option (Nat × Nat)) (has opened : NNFFormula Sig → Bool) :
+    ∀ (φ : NNFFormula Sig) (next : Supply) (tv : Sig.TermValuation) (iv : TimeValuation),
+      (∀ y ∈ φ.freeTermMetas, y.val < next.term) → (∀ j ∈ φ.freeTimeMetas, j.val < next.slot) →
+      φ.evalT registry.theory dt tv iv →
+      HoldsOver registry dt π next (caseAtoms has opened φ next).1 tv iv
+        (caseAtoms has opened φ next).2
+  | .atom true a, next, tv, iv, hT, hS, h => by
+      refine ⟨Nat.le_refl _, Nat.le_refl _, tv, iv, fun _ _ => rfl, fun _ _ => rfl, ?_⟩
+      intro tv'' iv'' hag hag' c hc
+      simp only [caseAtoms, List.mem_singleton] at hc
+      subst hc
+      exact (NNFFormula.evalT_congr_free registry.theory dt (.atom true a)
+        (fun y hy => hag y (hT y hy)) (fun j hj => hag' j (hS j hj))).mpr h
+  | .and l r, next, tv, iv, hT, hS, h => by
+      obtain ⟨hl, hr⟩ := h
+      show HoldsOver registry dt π next
+        (if has r then ((if has l then (next, []) else caseAtoms has opened l next).1, [])
+          else caseAtoms has opened r
+            (if has l then (next, []) else caseAtoms has opened l next).1).1 tv iv
+        ((if has l then (next, []) else caseAtoms has opened l next).2 ++
+          (if has r then ((if has l then (next, []) else caseAtoms has opened l next).1, [])
+            else caseAtoms has opened r
+              (if has l then (next, []) else caseAtoms has opened l next).1).2)
+      have h₁ : HoldsOver registry dt π next
+          (if has l then (next, []) else caseAtoms has opened l next).1 tv iv
+          (if has l then (next, []) else caseAtoms has opened l next).2 := by
+        split
+        · exact HoldsOver.nil next tv iv
+        · exact caseAtoms_holds registry dt π has opened l next tv iv
+            (fun y hy => hT y (List.mem_append_left _ hy))
+            (fun j hj => hS j (List.mem_append_left _ hj)) hl
+      generalize (if has l then (next, []) else caseAtoms has opened l next) = left at h₁ ⊢
+      refine h₁.append fun tv₁ iv₁ htv₁ hiv₁ => ?_
+      have hr₁ : r.evalT registry.theory dt tv₁ iv₁ :=
+        (NNFFormula.evalT_congr_free registry.theory dt r
+          (fun y hy => htv₁ y (hT y (List.mem_append_right _ hy)))
+          (fun j hj => hiv₁ j (hS j (List.mem_append_right _ hj)))).mpr hr
+      split
+      · exact HoldsOver.nil _ tv₁ iv₁
+      · exact caseAtoms_holds registry dt π has opened r _ tv₁ iv₁
+          (fun y hy => Nat.lt_of_lt_of_le (hT y (List.mem_append_right _ hy)) h₁.1)
+          (fun j hj => Nat.lt_of_lt_of_le (hS j (List.mem_append_right _ hj)) h₁.2.1) hr₁
+  | .exM s x body, next, tv, iv, hT, hS, h => by
+      simp only [caseAtoms]
+      split
+      · exact HoldsOver.nil next tv iv
+      · exact openAtoms_holds registry dt π _ id _ next tv _ iv iv
+          (fun y hy z hz => by
+            rw [GTermPattern.metas_metaVar, List.mem_singleton] at hz
+            rw [hz]
+            exact hT y hy)
+          hS (fun _ _ => rfl) (fun _ _ => rfl)
+          ((NNFFormula.evalT_normalizeTv registry.theory dt _ tv iv).mp h)
+  | .exT i body, next, tv, iv, hT, hS, h => by
+      simp only [caseAtoms]
+      split
+      · exact HoldsOver.nil next tv iv
+      · exact openAtoms_holds registry dt π _ id _ next tv _ iv iv
+          (fun y hy z hz => by
+            rw [GTermPattern.metas_metaVar, List.mem_singleton] at hz
+            rw [hz]
+            exact hT y hy)
+          hS (fun _ _ => rfl) (fun _ _ => rfl)
+          ((NNFFormula.evalT_normalizeTv registry.theory dt _ tv iv).mp h)
+  | .tt, next, tv, iv, _, _, _ => HoldsOver.nil next tv iv
+  | .ff, next, tv, iv, _, _, _ => HoldsOver.nil next tv iv
+  | .atom false _, next, tv, iv, _, _, _ => HoldsOver.nil next tv iv
+  | .or _ _, next, tv, iv, _, _, _ => HoldsOver.nil next tv iv
+  | .allM _ _ _, next, tv, iv, _, _, _ => HoldsOver.nil next tv iv
+  | .allT _ _, next, tv, iv, _, _, _ => HoldsOver.nil next tv iv
+
+/-- **What the formulas of a leaf that holds add to its case holds** (`leafAtoms`), over an
+extension of the valuations from a supply that bounds the leaf. -/
+theorem leafAtoms_holds (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
+    (π : Nat → Nat → Option (Nat × Nat)) (has opened : NNFFormula Sig → Bool) :
+    ∀ (leaf : Ctx Sig) (next : Supply) (tv : Sig.TermValuation) (iv : TimeValuation),
+      next.Bounds leaf → (∀ c ∈ leaf, c.holds registry dt tv iv π) →
+      HoldsOver registry dt π next (leafAtoms has opened leaf next).1 tv iv
+        (leafAtoms has opened leaf next).2
+  | [], next, tv, iv, _, _ => HoldsOver.nil next tv iv
+  | c :: cs, next, tv, iv, hb, h => by
+      have hcs : next.Bounds cs := by
+        refine ⟨Nat.le_trans ?_ hb.1, Nat.le_trans ?_ hb.2⟩
+        · rw [show c :: cs = [c] ++ cs from rfl, ctxTermCeil_append]
+          exact Nat.le_max_right _ _
+        · rw [show c :: cs = [c] ++ cs from rfl, ctxSlotCeil_append]
+          exact Nat.le_max_right _ _
+      have h₁ : HoldsOver registry dt π next
+          (match c with
+            | .formula (.atom _ _) => (next, [])
+            | .formula φ => caseAtoms has opened φ next
+            | _ => (next, [])).1 tv iv
+          (match c with
+            | .formula (.atom _ _) => (next, [])
+            | .formula φ => caseAtoms has opened φ next
+            | _ => (next, [])).2 := by
+        split
+        · exact HoldsOver.nil next tv iv
+        · rename_i φ _
+          exact caseAtoms_holds registry dt π has opened φ next tv iv
+            (fun y hy => hb.term_lt List.mem_cons_self (NNFFormula.mem_termMetas_of_free φ hy))
+            (fun j hj => hb.slot_lt List.mem_cons_self (NNFFormula.mem_timeMetas_of_free φ hj))
+            (h _ List.mem_cons_self)
+        · exact HoldsOver.nil next tv iv
+      refine h₁.append fun tv₁ iv₁ htv₁ hiv₁ => ?_
+      exact leafAtoms_holds registry dt π has opened cs _ tv₁ iv₁
+        ⟨Nat.le_trans hcs.1 h₁.1, Nat.le_trans hcs.2 h₁.2.1⟩
+        (fun d hd => holds_of_agree hcs htv₁ hiv₁ hd (h d (List.mem_cons_of_mem _ hd)))
+
+/-- **A case of an entry holds where its leaf does**, under valuations that agree with the leaf's
+below the names of the goal and of the leaf: without seeds the case is the leaf; with seeds it
+keeps constraints of the leaf, which hold as they do, and adds the atoms of the existentials and
+the conjunctions the leaf has not opened (`leafAtoms_holds`), each existential at the value of its
+witness. -/
+theorem SourceEntry.unseed_holds (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
+    {e : SourceEntry Sig} {leaf : Ctx Sig} {tv : Sig.TermValuation} {iv : TimeValuation}
+    (h : ∀ c ∈ leaf, c.holds registry dt tv iv π) :
+    ∃ (tv' : Sig.TermValuation) (iv' : TimeValuation),
+      (∀ m : TermMetaId, m.val < ctxTermCeil (e.goal ++ leaf) → tv' m = tv m) ∧
+      (∀ x : TimeMetaId, x.val < ctxSlotCeil (e.goal ++ leaf) → iv' x = iv x) ∧
+      ∀ c ∈ e.unseed leaf, c.holds registry dt tv' iv' π := by
+  unfold SourceEntry.unseed
+  split
+  · exact ⟨tv, iv, fun _ _ => rfl, fun _ _ => rfl, h⟩
+  · have hb : (Supply.ofCtx (e.goal ++ leaf)).Bounds leaf := by
+      refine ⟨?_, ?_⟩
+      · show ctxTermCeil leaf ≤ ctxTermCeil (e.goal ++ leaf)
+        rw [ctxTermCeil_append]
+        exact Nat.le_max_right _ _
+      · show ctxSlotCeil leaf ≤ ctxSlotCeil (e.goal ++ leaf)
+        rw [ctxSlotCeil_append]
+        exact Nat.le_max_right _ _
+    obtain ⟨-, -, tv', iv', htv, hiv, hall⟩ :=
+      leafAtoms_holds registry dt π _ _ leaf _ tv iv hb h
+    refine ⟨tv', iv', htv, hiv, fun c hc => ?_⟩
+    rcases List.mem_append.mp hc with hc | hc
+    · exact hall tv' iv' (fun _ _ => rfl) (fun _ _ => rfl) c hc
+    · exact holds_of_agree hb htv hiv (List.mem_filter.mp hc).1 (h c (List.mem_filter.mp hc).1)
 
 /-- **What is found in an expansion that holds, holds** (`Constraint.foundIn`): a constraint of
 the expansion. -/
@@ -245,8 +582,10 @@ use's pattern for each metavariable under the goal's normal-form conditions has 
 instance, the use is below the supply and the renaming is safe for every case, one of the entry's
 cases at the use is in the extending form.  The seeds hold under every valuation, so the plan's
 start holds; the plan checker in the extending form gives a leaf that holds
-(`checkLeafPlan_extends`); a closed leaf would be realized; an open one without the seeds is a
-case, and the renaming lemma puts it on the using context (`leaf_rename_holds`).  The covering
+(`checkLeafPlan_extends`); a closed leaf would be realized; an open one gives a case that holds
+under an extension that agrees below the names of the goal and the leaf
+(`SourceEntry.unseed_holds`), and the renaming lemma puts it on the using context
+(`leaf_rename_holds`).  The covering
 theorem (`SourceEntry.covers`) and the entry's certificate as a graph source
 (`SourceEntry.graphExtendsOn`) both rest on it. -/
 theorem SourceEntry.covers_of_goal (registry : GRuleRegistry Sig) [RegistryEvidence registry]
@@ -271,20 +610,25 @@ theorem SourceEntry.covers_of_goal (registry : GRuleRegistry Sig) [RegistryEvide
   rcases SourceEntry.mem_cases_or_closed hraw with hcase | hclosed
   swap
   · exact (he.closed raw hclosed hv hn ⟨tv', iv', π, hπ, hraw'⟩).elim
-  -- the case is the leaf without the seeds, which holds where the leaf does; the extension
-  -- agrees below the start's ceilings, which are at least the goal's
+  -- the case holds where the leaf does, under an extension that agrees below the ceilings of the
+  -- goal and the leaf (`SourceEntry.unseed_holds`); the plan's extension agrees below the start's
+  -- ceilings, which are at least the goal's
   obtain ⟨leaf, hleaf⟩ : ∃ leaf, leaf = e.unseed raw := ⟨_, rfl⟩
   rw [← hleaf] at hcase
-  have hholds : ∀ c ∈ leaf, c.holds registry dt tv' iv' π :=
-    fun c hc => hraw' c (SourceEntry.mem_of_mem_unseed (hleaf ▸ hc))
-  have htv : ∀ m : TermMetaId, m.val < ctxTermCeil e.goal → tv' m = (u.termOf m).eval tv :=
-    fun m hm => htv₀ m (by
+  obtain ⟨tv'', iv'', htv₁, hiv₁, hholds⟩ := SourceEntry.unseed_holds registry (e := e) hraw'
+  rw [← hleaf] at hholds
+  have htv : ∀ m : TermMetaId, m.val < ctxTermCeil e.goal → tv'' m = (u.termOf m).eval tv :=
+    fun m hm => (htv₁ m (by
+      rw [ctxTermCeil_append]
+      exact Nat.lt_of_lt_of_le hm (Nat.le_max_left _ _))).trans (htv₀ m (by
       rw [SourceEntry.start, ctxTermCeil_append]
-      exact Nat.lt_of_lt_of_le hm (Nat.le_max_right _ _))
-  have hiv : ∀ x : TimeMetaId, x.val < ctxSlotCeil e.goal → iv' x = iv (u.slotOf x) :=
-    fun x hx => hiv₀ x (by
+      exact Nat.lt_of_lt_of_le hm (Nat.le_max_right _ _)))
+  have hiv : ∀ x : TimeMetaId, x.val < ctxSlotCeil e.goal → iv'' x = iv (u.slotOf x) :=
+    fun x hx => (hiv₁ x (by
+      rw [ctxSlotCeil_append]
+      exact Nat.lt_of_lt_of_le hx (Nat.le_max_left _ _))).trans (hiv₀ x (by
       rw [SourceEntry.start, ctxSlotCeil_append]
-      exact Nat.lt_of_lt_of_le hx (Nat.le_max_right _ _))
+      exact Nat.lt_of_lt_of_le hx (Nat.le_max_right _ _)))
   -- the use is below the supply
   simp only [SourceEntry.useBelow, Bool.and_eq_true, List.all_eq_true, List.mem_range,
     decide_eq_true_eq] at hbelow

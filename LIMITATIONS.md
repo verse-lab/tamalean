@@ -650,9 +650,10 @@ and 316 with the constructions at the goal; no verdict changes. Not there yet:
   line for one model needs a name of its own (`source_table T with [...]`). The
   unfolding refines a partial deconstruction
   with the seeds' instances, as Tamarin's refined sources do (§2); such an
-  entry is outside the scope. A refined case that stays open keeps the
-  instance and the parts of it the refinement opened, which Tamarin removes
-  from its refined sources (none of the tested entries has one);
+  entry is outside the scope. A case of a refined entry keeps no formula but
+  the atoms that are not negated, with the atoms of each existential its leaf
+  has not opened, as Tamarin removes the formulas from its refined sources
+  (`removeFormulas`; `SourceEntry.unseed`);
 - the entries of protocol-fact premises (Tamarin's `protoGoals`) are a table of
   their own, which the frontend registers beside every source table it makes,
   whatever the model's carrier: with the model's criteria, and over every trace

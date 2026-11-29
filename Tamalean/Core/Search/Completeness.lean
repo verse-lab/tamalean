@@ -209,8 +209,9 @@ invariant in front of the using context where it keeps it with the goal's body b
 premise goals the kernel checks a second time from the goal with its body do
 (`PremiseTableScope.premiseKeepsInvariant`).  The source table's leaves are contexts the
 checker reaches from the entries' starts (`TableScope.reached`), and its cases leave out the
-seeds, which no field reads (`Invariant.of_keepsButFormulas`), so its entries keep it
-(`TableScope.keepsInvariant`);
+seeds, and with seeds every formula but the atoms that are not negated, which no field reads, and
+add atoms that only the shape tests constrain (`SourceEntry.invariant_unseed`), so its entries keep
+it (`TableScope.keepsInvariant`);
 a source that gives no case keeps it trivially (`GraphSource.KeepsInvariant.of_noCases`), and a
 source each of whose cases, with its goal behind it, is built of parts that fit keeps it field by
 field (`GraphSource.KeepsInvariant.ofParts`), as the exposure analysis does where its table is the
@@ -725,8 +726,8 @@ theorem CriteriaScope.of_builtin {registry : GRuleRegistry Sig}
 /-- **No seed of the entry is an atom**: each is a formula of the category `formula`
 (`Constraint.cat`), the statement of a proved lemma, which no field of the invariant reads
 (`Invariant.readsNoFormula`).  So the cases of the entry, which leave the seeds out of the plan's
-leaves (`SourceEntry.unseed`), keep the invariant the leaves keep (`TableScope.invariant`).  An
-entry without seeds passes the test. -/
+leaves (`SourceEntry.unseed`), keep the invariant the leaves keep (`SourceEntry.invariant_unseed`,
+`TableScope.invariant`).  An entry without seeds passes the test. -/
 @[expose] def _root_.Tamalean.Core.Refutation.Checker.SourceEntry.seedsNoAtomB
     (e : SourceEntry Sig) : Bool :=
   e.seeds.all fun φ => (Constraint.formula φ).cat == .formula
@@ -822,28 +823,46 @@ theorem _root_.Tamalean.Core.Refutation.Checker.SourceEntry.exists_leafCtxs_of_m
 that are no atoms where no seed is one (`SourceEntry.seedsNoAtomB`). -/
 theorem _root_.Tamalean.Core.Refutation.Checker.SourceEntry.keepsButFormulas_start
     {e : SourceEntry Sig} (h : e.seedsNoAtomB = true) : KeepsButFormulas e.start e.goal := by
-  intro d hd hcat
+  intro d hd hk
   rcases List.mem_append.mp hd with hd | hd
   · obtain ⟨φ, hφ, rfl⟩ := List.mem_map.mp hd
-    exact absurd (beq_iff_eq.mp (List.all_eq_true.mp h φ hφ)) hcat
+    rw [keptInCase_eq_false_of_cat (beq_iff_eq.mp (List.all_eq_true.mp h φ hφ))] at hk
+    cases hk
   · exact hd
 
-/-- **A leaf without the seeds keeps every constraint of the leaf but the seeds** (`SourceEntry.unseed`),
-which are formulas that are no atoms where no seed is one (`SourceEntry.seedsNoAtomB`). -/
-theorem _root_.Tamalean.Core.Refutation.Checker.SourceEntry.keepsButFormulas_unseed
+/-- **What a case of an entry with seeds keeps of its leaf keeps every constraint of the leaf but
+the formulas other than atoms and the negated atoms** (`SourceEntry.unseed`): the seeds it leaves
+out too are formulas that are no atoms where no seed is one (`SourceEntry.seedsNoAtomB`). -/
+theorem _root_.Tamalean.Core.Refutation.Checker.SourceEntry.keepsButFormulas_kept
     {e : SourceEntry Sig} (h : e.seedsNoAtomB = true) (leaf : Ctx Sig) :
-    KeepsButFormulas leaf (e.unseed leaf) := by
-  intro d hd hcat
+    KeepsButFormulas leaf
+      (leaf.filter fun c => c.keptInCase && !(e.seeds.map Constraint.formula).contains c) := by
+  intro d hd hk
   have hno : (e.seeds.map Constraint.formula).contains d = false := by
     cases hc : (e.seeds.map Constraint.formula).contains d
     · rfl
     · exfalso
       obtain ⟨φ, hφ, rfl⟩ := List.mem_map.mp (List.contains_iff_mem.mp hc)
-      exact hcat (beq_iff_eq.mp (List.all_eq_true.mp h φ hφ))
-  refine List.mem_filter.mpr ⟨hd, ?_⟩
-  show (!(e.seeds.map Constraint.formula).contains d) = true
-  rw [hno]
-  rfl
+      rw [keptInCase_eq_false_of_cat (beq_iff_eq.mp (List.all_eq_true.mp h φ hφ))] at hk
+      cases hk
+  exact List.mem_filter.mpr ⟨hd, by rw [hk, hno]; rfl⟩
+
+/-- **A case of an entry keeps the invariant where its leaf does**, where no seed of the entry is
+an atom (`SourceEntry.seedsNoAtomB`).  Without seeds the case is the leaf.  With seeds it keeps of
+the leaf every constraint but the formulas other than atoms and the negated atoms, which no field
+of the invariant reads (`Invariant.of_keepsButFormulas`); in front, it has the atoms of the
+existentials and the conjunctions the leaf has not opened, which pass the shape tests as the
+leaf's formulas do and are of categories no other field constrains (`leafAtoms_passes`,
+`Invariant.append_atoms`). -/
+theorem _root_.Tamalean.Core.Refutation.Checker.SourceEntry.invariant_unseed
+    {registry : GRuleRegistry Sig} {e : SourceEntry Sig} (hs : e.seedsNoAtomB = true)
+    {leaf : Ctx Sig} (h : Invariant registry leaf) : Invariant registry (e.unseed leaf) := by
+  unfold SourceEntry.unseed
+  split
+  · exact h
+  · exact Invariant.append_atoms (fun d hd => leafAtoms_passes _ _ leaf _ h.shape d hd)
+      (h.of_keepsButFormulas (fun _ hc => (List.mem_filter.mp hc).1)
+        (SourceEntry.keepsButFormulas_kept hs leaf))
 
 /-- **The source table's part of the scope**, of a table computed with the criteria data `D`:
 each entry is a checked plan, the kernel's verdict on its plan from its start, its seeds in front
@@ -858,8 +877,8 @@ its body (`Ctx.bindersOccurB`); and each entry's start says only of applications
 have normal-form instances under normal values that they are irreducible
 (`Constraint.normalShapedB`), as the goal at an exponentiation does.  So an entry's leaves are
 contexts the checker reaches from its start (`TableScope.reached`), and the invariant holds there
-and at its cases, which leave the seeds out and are what a use renames into a using context
-(`TableScope.invariant`).  Each case
+and at its cases, which leave the seeds out, with seeds every formula but the atoms that are not
+negated, and are what a use renames into a using context (`TableScope.invariant`).  Each case
 of an entry at an action goal adds a step at the slot of the goal
 (`TableScope.recordsGoalStepB`).  A case leaves out the goal's constraints, which the using
 context has: its formulas, and its sort conditions as they are (`Constraint.foundIn`), so a node's
@@ -995,9 +1014,8 @@ theorem TableScope.goalInvariant (ht : TableScope registry D table) {e : SourceE
 seeds (`SourceEntry.unseed`); the leaf is a context the checker reaches from its entry's start,
 without graph sources (`TableScope.reached`), and the start keeps the invariant by the scope's
 checks (`TableScope.startInvariant`), so the certificate's conclusion on reached contexts gives it
-at the leaf (`InvariantOnReached`, `TableLaws.invariantOnReached`); and the
-seeds the case leaves out are formulas that are no atoms, which no field of the invariant reads
-(`Invariant.of_keepsButFormulas`). -/
+at the leaf (`InvariantOnReached`, `TableLaws.invariantOnReached`); and the case keeps it where the
+leaf does (`SourceEntry.invariant_unseed`). -/
 theorem TableScope.invariant (ht : TableScope registry D table)
     (hinv : InvariantOnReached registry)
     (hrules : RulesPass ShapeTest.scope registry)
@@ -1006,9 +1024,8 @@ theorem TableScope.invariant (ht : TableScope registry D table)
     ∀ e ∈ table, ∀ leaf ∈ e.cases, Invariant registry leaf := fun e he leaf hl => by
   obtain ⟨raw, hraw, rfl⟩ := SourceEntry.exists_leafCtxs_of_mem_cases hl
   obtain ⟨E, D, hku, hS, hr⟩ := ht.reached he hraw
-  exact (hinv E hrules ha hsv hku (fun g hg => by rw [hS] at hg; nomatch hg)
-    (ht.startInvariant he) hr).of_keepsButFormulas (fun _ hc => SourceEntry.mem_of_mem_unseed hc)
-    (SourceEntry.keepsButFormulas_unseed (ht.seedsNoAtomB he) raw)
+  exact SourceEntry.invariant_unseed (ht.seedsNoAtomB he)
+    (hinv E hrules ha hsv hku (fun g hg => by rw [hS] at hg; nomatch hg) (ht.startInvariant he) hr)
 
 /-- **The cases of an entry of a table of the scope keep the invariant**, as a graph source
 (`GraphSource.KeepsInvariant`): its goal has no constraint but formulas and sort conditions, each

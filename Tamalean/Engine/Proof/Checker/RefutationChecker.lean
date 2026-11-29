@@ -551,6 +551,54 @@ def checkOpenExistsMsg (T : GTheory Sig) (next : Supply) (ctx : Ctx Sig) (φ : N
     | _ => none
   else none
 
+/-- The formula `φ` of the context is opened: a conjunction has both parts in the context, a
+disjunction one, an existential an instance, at a slot or a metavariable of the context (as
+`checkDecomposeFormula`, `checkOpenExistsFormula` and `checkOpenExistsMsg` add them).  An
+existential counts as opened only at an instance whose substitution is capture-free
+(`NNFFormula.captureFree`: the name substituted in is bound nowhere inside the body), as the
+checker's openings ask (`checkOpenExistsMsg`, `openExistsGeneral`); an instance at a
+conjunction of atoms has no binder to capture it.  An atom and a universal are other
+conditions'.
+
+**An instance in normal form.**  The checker writes what an opening adds in normal form under
+the carrier `T` (`Supply.case`, `Constraint.toNormal`), while a formula keeps the spelling of a
+term that mentions a variable it binds: the instance of `∃x. Got(exp(exp('g', x), one))` at `?1`
+is written `Got('g'^?1)`.  So an instance counts as the context has it as given or in normal form
+(`Ctx.containsNormal`).  The parts of a conjunction or a disjunction in normal form are in normal
+form themselves (`Constraint.toNormal_formula_parts`), and are read as given.
+
+**An existential of a message whose witness the context defines.**  A substitution
+(`Reduction.substitute`) replaces the witness `?k` of an instance by the term `t` that the
+context's equation `?k = t` defines it as, and leaves that equation as it is.  The instance is
+then the body at `t`, which is opened as well: for an existential of the sort `msg`, which puts no
+sort condition on its witness, an instance at a side of one of the context's equations counts
+too. -/
+def openedIn (T : GTheory Sig) (ctx : Ctx Sig) (slots : List TimeMetaId) :
+    NNFFormula Sig → Bool
+  | .ff => false
+  | .and a b => ctx.contains (.formula a) && ctx.contains (.formula b)
+  | .or a b => ctx.contains (.formula a) || ctx.contains (.formula b)
+  | .exT bound body =>
+      match conjSignedAtoms body with
+      | some atoms => slots.any fun p => atoms.all fun sa =>
+          ctx.containsNormal T (.formula (.atom sa.1 (sa.2.renameSlot bound p)))
+      | none => slots.any fun p =>
+          ctx.containsNormal T (.formula (body.subst (fun y => .metaVar y)
+            fun j => if j = bound then p else j)) &&
+          body.captureFree (fun y => .metaVar y) (fun j => if j = bound then p else j)
+  | .exM s x body =>
+      ((List.range (ctxTermCeil ctx)).any fun k =>
+        ctx.containsNormal T (.formula (body.subst (openMsgSubst x ⟨k⟩) id)) &&
+          (sortConditions s ⟨k⟩).all ctx.contains && body.captureFree (openMsgSubst x ⟨k⟩) id) ||
+        match s with
+        | .msg => ctx.any fun c => match c with
+            | .formula (.atom true (.mEq a b)) => [a, b].any fun t =>
+                ctx.containsNormal T (.formula (body.subst (substAt x t) id)) &&
+                  body.captureFree (substAt x t) id
+            | _ => false
+        | _ => false
+  | _ => true
+
 /-- The slots of the context's nodes with a premise taken from the state (`Node.consumed`) that is
 an instance of `top` that fixes every metavariable of `top` below `off`. -/
 def collideSlots (top : GFactPattern Sig) (off : Nat) (ctx : Ctx Sig) : List TimeMetaId :=

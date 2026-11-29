@@ -185,6 +185,12 @@ keep. -/
 #guard DH.registry_refinedTable.map (·.cases.length) == [9, 3, 2, 1, 3, 2]
 #guard DH.registry_sourceTable.map (·.cases.length) == [8, 4, 3, 2, 4, 3]
 
+-- **No case keeps a formula but an atom that is not negated**, as Tamarin's refined sources keep
+-- no formula (`removeFormulas`): where the plan took an instance of `types` and split it, the
+-- instance's disjunction and its parts stay out of the case, and the atoms of the part the
+-- case took stay in it.
+#guard DH.registry_refinedTable.all fun e => e.cases.all fun c => c.all (·.keptInCase)
+
 -- **Which refined entries pass the test of the completeness statements' scope**, the kernel's
 -- verdict (`SourceEntry.scopeB`): all of them, as the raw ones do.  The entries of `exp` and
 -- `verify` have a normal-form condition in their goal, as their raw ones have, one as the checker

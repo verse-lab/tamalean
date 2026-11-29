@@ -52,10 +52,13 @@ form.  Every conjunct is kept respelled, for every carrier (`Invariant.respells`
 every term modulo the theory, the shape tests, and of a formula its skeleton and where its atoms
 mention the bound variables.
 
-No field reads a formula of its context that is no atom (`Invariant.readsNoFormula`,
-`Invariant/FormulasAside.lean`), so a part of a context that keeps the invariant keeps it
-without such formulas (`Invariant.of_keepsButFormulas`): the cases of a source table's entry with
-seeds, which leave the seeds out, keep it so.
+No field reads a formula of its context that is no atom, nor a negated atom
+(`Invariant.readsNoFormula`, `Invariant/FormulasAside.lean`), so a part of a context that keeps
+the invariant keeps it without such formulas (`Invariant.of_keepsButFormulas`), and no field but
+the shape tests constrains an atom or a sort condition, so atoms that pass the shape tests keep it
+in front of a context that keeps it (`Invariant.append_atoms`): the cases of a source table's
+entry with seeds, which leave the seeds out with every formula but the atoms that are not
+negated, and add the atoms of the existentials their leaf has not opened, keep it so.
 
 So a new invariant is one field here, one conjunct of `Invariant.conjunction` with its line in
 `Invariant.keeps`, `Invariant.rewrites`, `Invariant.replaces`, `Invariant.respells` and
@@ -365,14 +368,28 @@ theorem readsNoFormula (registry : GRuleRegistry Sig) : (conjunction registry).R
       followedInv_readsNoFormula
 
 /-- **A part of a context that keeps the invariant keeps it, where it keeps every constraint but
-formulas that are no atoms** (`KeepsButFormulas`): no conjunct reads such a formula
-(`Invariant.readsNoFormula`).  The cases of a source table's entry, which leave its seeds out of
-the plan's leaves, keep it so (`TableScope.invariant`). -/
+formulas that are no atoms and negated atoms** (`KeepsButFormulas`): no conjunct reads such a
+formula (`Invariant.readsNoFormula`).  The cases of a source table's entry, which leave its seeds
+out of the plan's leaves, and with seeds every formula but the atoms that are not negated, keep it
+so (`SourceEntry.invariant_unseed`). -/
 theorem of_keepsButFormulas {registry : GRuleRegistry Sig} {C C' : Ctx Sig}
     (h : Invariant registry C) (hsub : ∀ c ∈ C', c ∈ C) (hk : KeepsButFormulas C C') :
     Invariant registry C' :=
   .ofConjunction <| LocalInv.holds_of_keepsButFormulas (readsNoFormula registry) h.toConjunction
     hsub hk
+
+/-- **Atoms and sort conditions that pass the shape tests keep the invariant in front of a context
+that keeps it**: no conjunct but the shape tests constrains an equation, an action, a time atom or a
+sort condition, and goodness only grows with the context.  The atoms a case of an entry with seeds
+adds, of the existentials its leaf has not opened, are such (`SourceEntry.invariant_unseed`). -/
+theorem append_atoms {registry : GRuleRegistry Sig} {X ctx : Ctx Sig}
+    (hX : ∀ d ∈ X, d.passes ShapeTest.scope = true ∧
+      (d.cat = .equation ∨ d.cat = .action ∨ d.cat = .time ∨ d.cat = .sort))
+    (h : Invariant registry ctx) : Invariant registry (X ++ ctx) :=
+  .ofConjunction <| (conjunction registry).holds_append h.toConjunction fun d hd => by
+    obtain ⟨hp, hc⟩ := hX d hd
+    refine ⟨hp, LocalInv.off _ ?_⟩
+    rcases hc with hc | hc | hc | hc <;> rw [hc] <;> rfl
 
 /-- **Two contexts that keep the invariant keep it together**: goodness only grows with the
 context. -/
