@@ -455,7 +455,7 @@ theorem ecFunc_sound (f : Sig.FunSym) (ps : List Sig.GTermPattern)
         simp only [List.map_cons, List.map_nil, top_inv]
         have ha := (ih a (by simp)).2.1
         cases hea : pe V env a <;> rw [hea] at ha <;> simp only [ecInv, γE] at ha ⊢
-        all_goals exact poss_ginv false ha
+        exact poss_ginv false ha
       · simp only [hfi, decide_false]; exact hfallback
   | [], _, hfallback => exact hfallback
   | _ :: _ :: _ :: _, _, hfallback => exact hfallback

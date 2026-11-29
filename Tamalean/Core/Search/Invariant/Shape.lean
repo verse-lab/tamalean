@@ -1095,7 +1095,7 @@ chains. -/
   off {_ c} h := by
     cases c with
     | formula φ =>
-        rcases cat_formula φ with hc | hc | hc | hc <;> rw [hc] at h <;> try cases h
+        rcases cat_formula φ with hc | hc | hc | hc <;> rw [hc] at h <;> cases h
         cases φ with
         | atom b a => cases a <;> first | rfl | simp [Constraint.cat] at hc
         | _ => simp [Constraint.cat] at hc

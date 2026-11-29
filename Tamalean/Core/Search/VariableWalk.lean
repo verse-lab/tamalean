@@ -497,7 +497,7 @@ theorem unconstrained_of_mem_goalVars {m : TermMetaId} (h : m ∈ goalVars regis
       subst hgm
       exact hne
   · obtain ⟨c, -, hc⟩ := List.mem_filterMap.mp hg
-    cases c <;> (try simp only at hc) <;> (try cases hc)
+    cases c <;> simp only at hc <;> (try cases hc)
     obtain ⟨u, hu, rfl⟩ := Option.map_eq_some_iff.mp hc
     unfold chainWaits at hu
     obtain ⟨-, hun⟩ := Option.filter_eq_some_iff.mp hu
@@ -1776,7 +1776,7 @@ theorem false_of_orderFailure {t : Sig.GTermPattern} {s : TimeMetaId}
         (by rw [hres, normNodeTerm_metaVar]) hb hbm htr (hprem m hm s)
   · -- a chain that waits at a variable
     obtain ⟨c, hc, hcv⟩ := List.exists_of_findSome?_eq_some hg
-    cases c <;> (try simp only at hcv) <;> (try cases hcv)
+    cases c <;> simp only at hcv <;> (try cases hcv)
     obtain ⟨u, hu, hut⟩ := Option.map_eq_some_iff.mp hcv
     cases hut
     exact L.false_of_waits (fun m' hm' => (L.walk_at hm' _).2.1)

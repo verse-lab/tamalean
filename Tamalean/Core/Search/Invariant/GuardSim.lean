@@ -504,9 +504,9 @@ theorem adjShape_of_isAdjacency {φ : NNFFormula Sig} (h : SolvedForm.isAdjacenc
     AdjShape φ := by
   unfold SolvedForm.isAdjacency adjEdges at h
   simp only [List.filterMap_cons, List.filterMap_nil] at h
-  split at h <;> (try simp at h)
+  split at h <;> simp at h
   rename_i heq
-  split at heq <;> (try simp at heq)
+  split at heq <;> simp at heq
   rename_i k a k' k'' b hφ
   exact ⟨k, a, k', k'', b, Constraint.formula.inj hφ⟩
 

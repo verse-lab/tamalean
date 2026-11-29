@@ -969,13 +969,17 @@ end Occurs
 /-! ## The axioms -/
 
 /--
-info: 'Tamalean.Core.Refutation.Checker.checkVariantsReduction_sound' depends on axioms: [propext, Quot.sound]
+info: 'Tamalean.Core.Refutation.Checker.checkVariantsReduction_sound' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
 -/
 #guard_msgs in
 #print axioms checkVariantsReduction_sound
 
 /--
-info: 'Tamalean.Core.Refutation.Checker.checkIrreducibleEqReduction_sound' depends on axioms: [propext, Quot.sound]
+info: 'Tamalean.Core.Refutation.Checker.checkIrreducibleEqReduction_sound' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
 -/
 #guard_msgs in
 #print axioms checkIrreducibleEqReduction_sound
@@ -993,7 +997,7 @@ info: 'Tamalean.Test.Checker.Irreducible.fstVariants_cover' depends on axioms: [
 #print axioms fstVariants_cover
 
 /--
-info: 'Tamalean.Core.Refutation.Checker.irreducibleHead_sound' depends on axioms: [propext, Quot.sound]
+info: 'Tamalean.Core.Refutation.Checker.irreducibleHead_sound' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
 #print axioms irreducibleHead_sound
@@ -1023,7 +1027,7 @@ info: 'Tamalean.Core.AC.acNorm_head' depends on axioms: [propext, Classical.choi
 #print axioms Tamalean.Core.AC.acNorm_head
 
 /--
-info: 'Tamalean.Core.Refutation.Checker.Irreducible.irreducibleAC' depends on axioms: [propext]
+info: 'Tamalean.Core.Refutation.Checker.Irreducible.irreducibleAC' depends on axioms: [propext, Classical.choice]
 -/
 #guard_msgs in
 #print axioms Irreducible.irreducibleAC

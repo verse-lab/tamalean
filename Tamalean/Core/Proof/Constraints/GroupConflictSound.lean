@@ -253,7 +253,7 @@ theorem groupConflict_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace 
       rw [heq] at h1
       simp only [bne_iff_ne, ne_eq] at hk
       rcases hm with hm | hm <;> rw [hm] at h1 h2 hk <;>
-        (try simp only [Int.emod_zero] at h1 h2 hk) <;> omega
+        simp only [Int.emod_zero] at h1 h2 hk <;> omega
     · cases hk
   · -- a term sorted as a name whose degree is not a name's
     obtain ⟨c, hc, rfl⟩ := List.mem_map.mp hp

@@ -544,7 +544,7 @@ info: 'Tamalean.Core.Refutation.Search.acceptedMoves_ne_nil_of_actionWithoutStep
 #print axioms acceptedMoves_ne_nil_of_actionWithoutStep
 
 /--
-info: 'Tamalean.Core.Refutation.Search.accept_solveAction_table' depends on axioms: [propext, Quot.sound]
+info: 'Tamalean.Core.Refutation.Search.accept_solveAction_table' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
 #print axioms accept_solveAction_table
@@ -604,7 +604,7 @@ info: 'Tamalean.Core.Refutation.Search.leafCloses_of_kuBeforeKD' depends on axio
 #print axioms leafCloses_of_kuBeforeKD
 
 /--
-info: 'Tamalean.Core.Refutation.Search.cyclicOrder_of_cycle' depends on axioms: [propext, Quot.sound]
+info: 'Tamalean.Core.Refutation.Search.cyclicOrder_of_cycle' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
 #print axioms cyclicOrder_of_cycle
@@ -724,7 +724,9 @@ info: 'Tamalean.Core.Refutation.Search.leafFailure_ne_reducible' depends on axio
 #print axioms leafFailure_ne_reducible
 
 /--
-info: 'Tamalean.Core.Refutation.Search.leafFailure_ne_unrecordedGuard' depends on axioms: [propext, Quot.sound]
+info: 'Tamalean.Core.Refutation.Search.leafFailure_ne_unrecordedGuard' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
 -/
 #guard_msgs in
 #print axioms leafFailure_ne_unrecordedGuard
@@ -739,6 +741,7 @@ info: 'Tamalean.Core.Refutation.Search.FormulaMoves.acceptedMoves_ne_nil_of_satu
 
 /--
 info: 'Tamalean.Core.Refutation.Search.FormulaMoves.saturationMove?_isSome_of_uninstantiated' depends on axioms: [propext,
+ Classical.choice,
  Quot.sound]
 -/
 #guard_msgs in
@@ -791,7 +794,9 @@ info: 'Tamalean.Core.Refutation.Search.substitutionMove?_isSome' depends on axio
 #print axioms substitutionMove?_isSome
 
 /--
-info: 'Tamalean.Core.Refutation.SolvedForm.evalT_exM_of_term_instance' depends on axioms: [propext, Quot.sound]
+info: 'Tamalean.Core.Refutation.SolvedForm.evalT_exM_of_term_instance' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
 -/
 #guard_msgs in
 #print axioms Tamalean.Core.Refutation.SolvedForm.evalT_exM_of_term_instance
@@ -871,37 +876,43 @@ info: 'Tamalean.Core.Refutation.Search.TableScope.reached' depends on axioms: [p
 #print axioms TableScope.reached
 
 /--
-info: 'Tamalean.Core.Refutation.Search.eval_resolveN_of_unifies' depends on axioms: [propext, Quot.sound]
+info: 'Tamalean.Core.Refutation.Search.eval_resolveN_of_unifies' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
 #print axioms eval_resolveN_of_unifies
 
 /--
-info: 'Tamalean.Core.Refutation.SolvedForm.edgesJoin_of_edgesUnified' depends on axioms: [propext, Quot.sound]
+info: 'Tamalean.Core.Refutation.SolvedForm.edgesJoin_of_edgesUnified' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
 -/
 #guard_msgs in
 #print axioms Tamalean.Core.Refutation.SolvedForm.edgesJoin_of_edgesUnified
 
 /--
-info: 'Tamalean.Core.Refutation.SolvedForm.actionsObserved_of_actionsUnified' depends on axioms: [propext, Quot.sound]
+info: 'Tamalean.Core.Refutation.SolvedForm.actionsObserved_of_actionsUnified' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
 -/
 #guard_msgs in
 #print axioms Tamalean.Core.Refutation.SolvedForm.actionsObserved_of_actionsUnified
 
 /--
-info: 'Tamalean.Core.Refutation.SolvedForm.trace_of_traceFailure' depends on axioms: [propext, Quot.sound]
+info: 'Tamalean.Core.Refutation.SolvedForm.trace_of_traceFailure' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
 #print axioms Tamalean.Core.Refutation.SolvedForm.trace_of_traceFailure
 
 /--
-info: 'Tamalean.Core.Refutation.SolvedForm.traceFailure_of_firstFailure' depends on axioms: [propext, Quot.sound]
+info: 'Tamalean.Core.Refutation.SolvedForm.traceFailure_of_firstFailure' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
 -/
 #guard_msgs in
 #print axioms Tamalean.Core.Refutation.SolvedForm.traceFailure_of_firstFailure
 
 /--
-info: 'Tamalean.Core.Refutation.SolvedForm.laidPos_inj' depends on axioms: [propext, Quot.sound]
+info: 'Tamalean.Core.Refutation.SolvedForm.laidPos_inj' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
 #print axioms Tamalean.Core.Refutation.SolvedForm.laidPos_inj
@@ -925,7 +936,7 @@ info: 'Tamalean.Core.Refutation.Search.BuiltFromSolved.timed' depends on axioms:
 #print axioms BuiltFromSolved.timed
 
 /--
-info: 'Tamalean.Core.Refutation.Search.chainUnfolded_of_solved' depends on axioms: [propext, Quot.sound]
+info: 'Tamalean.Core.Refutation.Search.chainUnfolded_of_solved' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
 #print axioms chainUnfolded_of_solved
@@ -937,7 +948,7 @@ info: 'Tamalean.Core.Refutation.Search.BuiltFromSolved.edge_lt' depends on axiom
 #print axioms BuiltFromSolved.edge_lt
 
 /--
-info: 'Tamalean.Core.Refutation.SolvedForm.laidRealization_iv' depends on axioms: [propext, Quot.sound]
+info: 'Tamalean.Core.Refutation.SolvedForm.laidRealization_iv' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
 #print axioms Tamalean.Core.Refutation.SolvedForm.laidRealization_iv
@@ -1029,7 +1040,9 @@ info: 'Tamalean.Core.Refutation.Search.acceptedMoves_ne_nil_of_sharedEdge' depen
 #print axioms acceptedMoves_ne_nil_of_sharedEdge
 
 /--
-info: 'Tamalean.Core.Refutation.SolvedForm.openContra_of_negatedLogged' depends on axioms: [propext, Quot.sound]
+info: 'Tamalean.Core.Refutation.SolvedForm.openContra_of_negatedLogged' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
 -/
 #guard_msgs in
 #print axioms Tamalean.Core.Refutation.SolvedForm.openContra_of_negatedLogged
@@ -1113,7 +1126,7 @@ info: 'Tamalean.Core.Refutation.Search.acceptedMoves_ne_nil_of_unexplainedKD' de
 #print axioms acceptedMoves_ne_nil_of_unexplainedKD
 
 /--
-info: 'Tamalean.Core.Refutation.Search.kdPlaced_of_leafFailure' depends on axioms: [propext, Quot.sound]
+info: 'Tamalean.Core.Refutation.Search.kdPlaced_of_leafFailure' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
 #print axioms kdPlaced_of_leafFailure
@@ -1127,7 +1140,7 @@ info: 'Tamalean.Core.Refutation.Search.acceptedMoves_ne_nil_of_unexplained' depe
 #print axioms acceptedMoves_ne_nil_of_unexplained
 
 /--
-info: 'Tamalean.Core.Refutation.Search.kuPlaced_of_leafFailure' depends on axioms: [propext, Quot.sound]
+info: 'Tamalean.Core.Refutation.Search.kuPlaced_of_leafFailure' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
 #print axioms kuPlaced_of_leafFailure
@@ -1267,7 +1280,7 @@ info: 'Tamalean.Core.Refutation.SolvedForm.evalT_guarded' depends on axioms: [pr
 #print axioms Tamalean.Core.Refutation.SolvedForm.evalT_guarded
 
 /--
-info: 'Tamalean.Core.Refutation.SolvedForm.usefulInstance_eq_false' depends on axioms: [propext, Quot.sound]
+info: 'Tamalean.Core.Refutation.SolvedForm.usefulInstance_eq_false' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
 #print axioms Tamalean.Core.Refutation.SolvedForm.usefulInstance_eq_false
@@ -1301,43 +1314,47 @@ info: 'Tamalean.Core.Refutation.SolvedForm.SolvedBuilt.guardsObservedAt' depends
 #print axioms Tamalean.Core.Refutation.SolvedForm.SolvedBuilt.guardsObservedAt
 
 /--
-info: 'Tamalean.Core.Refutation.SolvedForm.eq_of_eval_openNames' depends on axioms: [propext, Quot.sound]
+info: 'Tamalean.Core.Refutation.SolvedForm.eq_of_eval_openNames' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
 #print axioms Tamalean.Core.Refutation.SolvedForm.eq_of_eval_openNames
 
 /--
-info: 'Tamalean.Core.Refutation.SolvedForm.matchTermPat_of_eval' depends on axioms: [propext, Quot.sound]
+info: 'Tamalean.Core.Refutation.SolvedForm.matchTermPat_of_eval' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
 #print axioms Tamalean.Core.Refutation.SolvedForm.matchTermPat_of_eval
 
 /--
-info: 'Tamalean.Core.Refutation.SolvedForm.realRun_of_observed' depends on axioms: [propext, Quot.sound]
+info: 'Tamalean.Core.Refutation.SolvedForm.realRun_of_observed' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
 #print axioms Tamalean.Core.Refutation.SolvedForm.realRun_of_observed
 
 /--
-info: 'Tamalean.Core.Refutation.SolvedForm.mem_matchEqGuards_of_guardedOf' depends on axioms: [propext, Quot.sound]
+info: 'Tamalean.Core.Refutation.SolvedForm.mem_matchEqGuards_of_guardedOf' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
 -/
 #guard_msgs in
 #print axioms Tamalean.Core.Refutation.SolvedForm.mem_matchEqGuards_of_guardedOf
 
 /--
-info: 'Tamalean.Core.Refutation.SolvedForm.mem_matchEqGuards_of_bind' depends on axioms: [propext, Quot.sound]
+info: 'Tamalean.Core.Refutation.SolvedForm.mem_matchEqGuards_of_bind' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
 -/
 #guard_msgs in
 #print axioms Tamalean.Core.Refutation.SolvedForm.mem_matchEqGuards_of_bind
 
 /--
-info: 'Tamalean.Core.Refutation.SolvedForm.eqsBind_of_guardedOf' depends on axioms: [propext, Quot.sound]
+info: 'Tamalean.Core.Refutation.SolvedForm.eqsBind_of_guardedOf' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
 #print axioms Tamalean.Core.Refutation.SolvedForm.eqsBind_of_guardedOf
 
 /--
-info: 'Tamalean.Core.Refutation.SolvedForm.binders_of_guardedOf' depends on axioms: [propext, Quot.sound]
+info: 'Tamalean.Core.Refutation.SolvedForm.binders_of_guardedOf' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
 #print axioms Tamalean.Core.Refutation.SolvedForm.binders_of_guardedOf

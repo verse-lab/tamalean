@@ -10,7 +10,7 @@ Run from the repository root, after `lake build` and `lake test` (CI does):
 It fails (exit code 1) when a declaration of a module under `Tamalean/` (the engine, the proof
 library, the theories, the examples and the tests) depends on an axiom other than Lean's
 `propext`, `Classical.choice` and `Quot.sound`: on `sorryAx` (a `sorry`), on the axiom that
-`native_decide` adds for each use (`<decl>._native.native_decide.ax_<n>`; Lean 4.35 has no
+`native_decide` adds for each use (`<decl>._native.native_decide.ax_<n>`; Lean has no
 `Lean.ofReduceBool` and `Lean.trustCompiler` any more), which `tamalean.nativeCheck` adds too,
 or on an `axiom` of our own.
 

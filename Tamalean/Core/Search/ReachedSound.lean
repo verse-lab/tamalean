@@ -364,15 +364,14 @@ theorem nameTermMove?_pruned {registry : GRuleRegistry Sig} [RegistryEvidence re
   unfold nameTermMove? at h
   obtain ⟨r, -, hr⟩ := List.exists_of_findSome?_eq_some h
   cases r <;> simp only at hr <;> try cases hr
-  all_goals
+  split at hr
+  · rename_i c hc
     split at hr
-    · rename_i c hc
-      split at hr
-      · cases hr
-      · cases hr
-        simp only [prunedCasesR, checkReductionFromG, checkReductionFromR, checkReductionFrom, hc,
-          Option.map_some, filter_singleton_pruned]
     · cases hr
+    · cases hr
+      simp only [prunedCasesR, checkReductionFromG, checkReductionFromR, checkReductionFrom, hc,
+        Option.map_some, filter_singleton_pruned]
+  · cases hr
 
 /-- **The evaluation move is checked**, with its pruned cases: the fold keeps a move the checker
 accepts, with its cases, and the moves it folds over are no `solveAction`. -/

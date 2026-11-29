@@ -59,7 +59,8 @@ theorem eager_eq_none {registry : GRuleRegistry Sig}
   · rename_i ms hms
     obtain ⟨r', -, hr'⟩ := List.exists_of_findSome?_eq_some hms
     repeat' split at hr'
-    all_goals (cases hr'; try cases h)
+    all_goals cases hr'
+    all_goals cases h
   rename_i heager
   have := List.findSome?_eq_none_iff.mp heager r hr
   unfold searchAccept

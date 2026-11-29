@@ -1026,7 +1026,7 @@ theorem actionFailure_negatedLogged {registry : GRuleRegistry Sig} {v : View Sig
         · cases hcnv
   · exfalso
     dsimp only at hcnv
-    split at hcnv <;> (try split at hcnv) <;> (try split at hcnv) <;> simp at hcnv
+    split at hcnv <;> split at hcnv <;> (try split at hcnv) <;> simp at hcnv
 
 /-- The encoding of a pattern's metavariables as fresh atoms is its value under them. -/
 theorem encodeMetas_eq_eval (off : Nat) :

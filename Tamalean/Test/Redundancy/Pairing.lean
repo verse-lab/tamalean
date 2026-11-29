@@ -639,7 +639,7 @@ elab (name := guardPlanExactly) "guard_plan_exactly " tags:str* : tactic => do
     throwError "guard_plan_exactly: the synthesized plan has the steps {found}"
 
 -- A check by design, which leaves the goal as it is.
-#allow_unused_tactic! Tamalean.Test.Redundancy.Pairing.guardPlanExactly
+allow_unused_tactic Tamalean.Test.Redundancy.Pairing.guardPlanExactly
 
 /-- The search's plan is the split, alone: the component's `KU` contradicts the negated
 consequent, so its one branch closes at once. -/

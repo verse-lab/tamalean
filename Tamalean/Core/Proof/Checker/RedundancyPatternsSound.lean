@@ -351,7 +351,7 @@ def ofPair (name : String)
     obtain ⟨c, hc, hb⟩ := List.any_eq_true.mp hchk
     cases c with
     | formula phi =>
-      rcases phi with _ | _ | ⟨_ | _, _ | ⟨i, j⟩ | _ | _⟩ | _ | _ | _ | _ | _ | _ <;> try simp at hb
+      rcases phi with _ | _ | ⟨_ | _, _ | ⟨i, j⟩ | _ | _⟩ | _ | _ | _ | _ | _ | _ <;> simp at hb
       obtain ⟨c₁, hc₁, hb₁⟩ := hb
       cases c₁ with
       | node i' n₁ =>

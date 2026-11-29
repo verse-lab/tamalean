@@ -257,8 +257,8 @@ theorem ia_of_mem_collisionMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
     · exact ia_of_mem_filterMap (fun _ _ h => by
         unfold nodeEqMove? at h
         repeat' split at h
-        all_goals (try cases h)
-        all_goals trivial) h
+        all_goals cases h
+        trivial) h
   · unfold edgeUniqueMoves at h
     dsimp only at h
     split at h
@@ -266,7 +266,7 @@ theorem ia_of_mem_collisionMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
     · cases h
     · exact ia_of_mem_filterMap (fun _ _ h => by
         repeat' split at h
-        all_goals (try cases h)
+        all_goals cases h
         all_goals trivial) h
   · obtain ⟨_, -, rfl⟩ := List.mem_map.mp h; trivial
 
@@ -292,22 +292,22 @@ theorem ia_of_mem_eagerMoves {registry : GRuleRegistry Sig} {D : CriteriaData Si
     obtain ⟨_, -, h⟩ := List.mem_flatMap.mp h
     split at h <;> exact ia_of_mem_filterMap (fun _ _ h => by
         repeat' split at h
-        all_goals (try cases h)
+        all_goals cases h
         all_goals trivial) h
   · unfold eagerSplitMoves at h
     split at h
     · cases h
     · exact ia_of_mem_filterMap (fun _ _ h => by
         repeat' (first | split at h | dsimp only at h)
-        all_goals (try cases h)
+        all_goals cases h
         all_goals trivial) h
   · unfold eagerGroupSplitMoves at h
     split at h
     · cases h
     · exact ia_of_mem_filterMap (fun _ _ h => by
         repeat' (first | split at h | dsimp only at h)
-        all_goals (try cases h)
-        all_goals trivial) h
+        all_goals cases h
+        trivial) h
 
 theorem ia_of_mem_equationMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
     {r : Reduction Sig} (h : r ∈ equationMoves registry ctx) : InstanceOK ctx r := by
@@ -321,13 +321,13 @@ theorem ia_of_mem_equationMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
   · unfold decomposeTermEqMoves at h
     exact ia_of_mem_filterMap (fun _ _ h => by
       repeat' split at h
-      all_goals (try cases h)
-      all_goals trivial) h
+      all_goals cases h
+      trivial) h
   · obtain ⟨_, -, h⟩ := List.mem_flatMap.mp h
     exact ia_of_mem_filterMap (fun _ _ h => by
       repeat' split at h
-      all_goals (try cases h)
-      all_goals trivial) h
+      all_goals cases h
+      trivial) h
 
 /-- A negated equality a disjunct is, as an atom, is the disjunct. -/
 theorem negEqAtom?_some {d : NNFFormula Sig} {a : FormulaAtom Sig} (h : negEqAtom? d = some a) :
@@ -1036,8 +1036,8 @@ theorem ia_of_kuSplit? {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {ct
   unfold kuSplit? at h
   dsimp only at h
   repeat' split at h
-  all_goals (try cases h)
-  all_goals trivial
+  all_goals cases h
+  trivial
 
 theorem ia_of_mem_rawAttackerMoves {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
     {ctx : Ctx Sig}

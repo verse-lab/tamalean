@@ -65,7 +65,7 @@ theorem node_freshTaken_count_le (registry : GRuleRegistry Sig) {dt : GDetailedT
         | _ => none := by
     unfold Node.freshTaken
     rw [List.map_filterMap]
-    refine List.filterMap_congr fun F hF => ?_
+    refine List.filterMap_congr rfl fun F hF => ?_
     cases F with
     | Fr t =>
         have hfact := node_fact registry.theory hag (.Fr t) (Node.mem_params_of_premise hF)

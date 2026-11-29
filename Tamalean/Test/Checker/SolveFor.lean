@@ -343,7 +343,7 @@ end Supply
 /-! ## 6. Axioms -/
 
 /--
-info: 'Tamalean.Core.Refutation.Checker.solveFor_extends' depends on axioms: [propext, Quot.sound]
+info: 'Tamalean.Core.Refutation.Checker.solveFor_extends' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
 #print axioms solveFor_extends
@@ -355,13 +355,15 @@ info: 'Tamalean.Core.Refutation.Checker.checkLeafPlan_extends_all' depends on ax
 #print axioms checkLeafPlan_extends_all
 
 /--
-info: 'Tamalean.Core.Refutation.Checker.checkSolveForReduction_sound' depends on axioms: [propext, Quot.sound]
+info: 'Tamalean.Core.Refutation.Checker.checkSolveForReduction_sound' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
 -/
 #guard_msgs in
 #print axioms checkSolveForReduction_sound
 
 /--
-info: 'Tamalean.Core.Refutation.Checker.checkSolveForReduction_iff' depends on axioms: [propext, Quot.sound]
+info: 'Tamalean.Core.Refutation.Checker.checkSolveForReduction_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
 #print axioms checkSolveForReduction_iff

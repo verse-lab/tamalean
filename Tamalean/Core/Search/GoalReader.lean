@@ -207,7 +207,7 @@ theorem actionFailure_eq (registry : GRuleRegistry Sig) (v : View Sig) (ctx : Ct
     dsimp only
     cases v.stepAt s
   all_goals try (rename_i x; obtain ⟨R, n⟩ := x)
-  all_goals try (cases A)
+  all_goals cases A
   all_goals
     simp only [apply_ite (Option.map Goal.failure),
       apply_ite (Option.map fun f : ActionFailure Sig => Failure.goal (.action f))]
@@ -273,12 +273,12 @@ theorem explainedFailure_eq (registry : GRuleRegistry Sig) (D : CriteriaData Sig
     case node s n =>
       refine head?_filterMap_map (fun F => ?_) _
       cases F <;> try rfl
-      all_goals try dsimp only
+      all_goals dsimp only
       all_goals first
         | exact standingGoal_failure _ _ _ _
         | (simp only [apply_ite (Option.map Goal.failure),
             apply_ite (Option.map fun f : AttackerFailure Sig => Failure.goal (.attacker f)),
-            standingGoal_failure]; try rfl)
+            standingGoal_failure]; rfl)
     -- a logged action
     case formula φ =>
       cases φ <;> try rfl
@@ -291,7 +291,7 @@ theorem explainedFailure_eq (registry : GRuleRegistry Sig) (D : CriteriaData Sig
         simp only [Option.head?_toList, apply_ite (Option.map Goal.failure),
           apply_ite (Option.map fun f : AttackerFailure Sig => Failure.goal (.attacker f)),
           standingGoal_failure]
-        try rfl
+        rfl
     -- a chain
     case chain s k t l =>
       simp only [Option.head?_toList, apply_ite (Option.map Goal.failure),
@@ -306,12 +306,12 @@ theorem explainedFailure_eq (registry : GRuleRegistry Sig) (D : CriteriaData Sig
     dsimp only
     cases F <;> try rfl
     all_goals
-      try dsimp only
+      dsimp only
       first
         | exact standingGoal_failure _ _ _ _
         | (simp only [apply_ite (Option.map Goal.failure),
             apply_ite (Option.map fun f : AttackerFailure Sig => Failure.goal (.attacker f)),
-            standingGoal_failure]; try rfl)
+            standingGoal_failure]; rfl)
 
 /-- The condition on formulas is the search for the first formula left to open, else for the
 first universal guarded by the built-in `Fresh`, else the next instance. -/

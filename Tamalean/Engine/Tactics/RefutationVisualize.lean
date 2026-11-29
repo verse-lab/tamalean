@@ -489,8 +489,8 @@ private def insideBlockComment (source : String) (pos : Lsp.Position) : Bool :=
 /-- One step entry: the tactic that selects the move — a clickable link that
 inserts it when the cursor is somewhere a tactic can go — and its description. -/
 private def stepItem (doc : Server.DocumentMeta) (insertAt : Lsp.Range)
-    (format : String → String) (linkable : Bool) (t d : String) : Html :=
-  let descr := Html.element "span" #[("className", "gray")] #[.text s!" — {d}"]
+    (format : String → String) (linkable : Bool) (t d : String) : ProofWidgets.Html :=
+  let descr := ProofWidgets.Html.element "span" #[("className", "gray")] #[.text s!" — {d}"]
   if t.isEmpty then
     .element "li" #[] #[
       .element "span" #[("className", "silver")]
@@ -498,7 +498,7 @@ private def stepItem (doc : Server.DocumentMeta) (insertAt : Lsp.Range)
       descr]
   else if linkable then
     .element "li" #[] #[
-      Html.ofComponent MakeEditLink
+      ProofWidgets.Html.ofComponent MakeEditLink
         { (MakeEditLinkProps.ofReplaceRange doc insertAt (format t)) with
           title? := some s!"insert `{t}`" }
         #[.element "code" #[] #[.element "b" #[] #[.text t]]],
@@ -507,7 +507,7 @@ private def stepItem (doc : Server.DocumentMeta) (insertAt : Lsp.Range)
     .element "li" #[] #[.element "code" #[] #[.element "b" #[] #[.text t]], descr]
 
 @[server_rpc_method]
-def TamarinPanel.rpc (props : TamarinPanelProps) : RequestM (RequestTask Html) :=
+def TamarinPanel.rpc (props : TamarinPanelProps) : RequestM (RequestTask ProofWidgets.Html) :=
   RequestM.asTask do
     let doc ← RequestM.readDoc
     match ← renderGoal? props.goals with

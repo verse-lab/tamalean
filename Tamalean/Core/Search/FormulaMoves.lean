@@ -308,8 +308,8 @@ theorem dck_of_mem_collisionMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
     · exact dck_of_mem_filterMap (fun _ _ h => by
         unfold nodeEqMove? at h
         repeat' split at h
-        all_goals (try cases h)
-        all_goals rfl) h
+        all_goals cases h
+        rfl) h
   · unfold edgeUniqueMoves at h
     dsimp only at h
     split at h
@@ -317,7 +317,7 @@ theorem dck_of_mem_collisionMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
     · cases h
     · exact dck_of_mem_filterMap (fun _ _ h => by
         repeat' split at h
-        all_goals (try cases h)
+        all_goals cases h
         all_goals rfl) h
   · obtain ⟨_, -, rfl⟩ := List.mem_map.mp h; rfl
 
@@ -344,22 +344,22 @@ theorem dck_of_mem_eagerMoves {registry : GRuleRegistry Sig} {D : CriteriaData S
     obtain ⟨_, -, h⟩ := List.mem_flatMap.mp h
     split at h <;> exact dck_of_mem_filterMap (fun _ _ h => by
         repeat' split at h
-        all_goals (try cases h)
+        all_goals cases h
         all_goals rfl) h
   · unfold eagerSplitMoves at h
     split at h
     · cases h
     · exact dck_of_mem_filterMap (fun _ _ h => by
         repeat' (first | split at h | dsimp only at h)
-        all_goals (try cases h)
+        all_goals cases h
         all_goals rfl) h
   · unfold eagerGroupSplitMoves at h
     split at h
     · cases h
     · exact dck_of_mem_filterMap (fun _ _ h => by
         repeat' (first | split at h | dsimp only at h)
-        all_goals (try cases h)
-        all_goals rfl) h
+        all_goals cases h
+        rfl) h
 
 /-- The moves on the goal's equations supply no data of their own. -/
 theorem dck_of_mem_equationMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
@@ -374,13 +374,13 @@ theorem dck_of_mem_equationMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
   · unfold decomposeTermEqMoves at h
     exact dck_of_mem_filterMap (fun _ _ h => by
       repeat' split at h
-      all_goals (try cases h)
-      all_goals rfl) h
+      all_goals cases h
+      rfl) h
   · obtain ⟨_, -, h⟩ := List.mem_flatMap.mp h
     exact dck_of_mem_filterMap (fun _ _ h => by
       repeat' split at h
-      all_goals (try cases h)
-      all_goals rfl) h
+      all_goals cases h
+      rfl) h
 
 /-- A test the search passes. -/
 theorem eq_true_of_not_not {b : Bool} (h : ¬ (!b) = true) : b = true := by
@@ -434,8 +434,9 @@ theorem dck_of_saturationMove? {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
   obtain ⟨_, _, h⟩ := findGuardMatch_eq_some _ _ _ h
   obtain ⟨_, -, h⟩ := List.exists_of_findSome?_eq_some h
   repeat' split at h
-  all_goals (try cases h)
-  all_goals (rw [dataChecked_instantiate]; exact eq_true_of_not_not ‹_›)
+  all_goals cases h
+  rw [dataChecked_instantiate]
+  exact eq_true_of_not_not ‹_›
 
 /-- **The checker accepts the saturation move**: an instance is taken where it is useful, which
 asks the checker. -/
@@ -452,7 +453,7 @@ theorem checkReductionFrom_isSome_of_saturationMove? {registry : GRuleRegistry S
   obtain ⟨_, _, h⟩ := findGuardMatch_eq_some _ _ _ h
   obtain ⟨_, -, h⟩ := List.exists_of_findSome?_eq_some h
   repeat' split at h
-  all_goals (try cases h)
+  all_goals cases h
   have key : ∀ {φ g σ ρ}, usefulInstance registry next ctx φ g σ ρ = true →
       (checkInstantiateReduction registry next ctx φ σ ρ).isSome = true := by
     intro φ g σ ρ hu

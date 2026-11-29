@@ -36,8 +36,8 @@ local notation "Facts" => DHCarrier DH.baseRegistry.theory DH.Fun.exp DH.Fun.mul
 `y₁` are 1 and 0. -/
 theorem distinct_nonces (nv : DH.protocolSig.TermValuation) (hnv : ∀ x, N (nv x) = nv x)
     (hdh : Facts) (hac : ACAt DH.baseRegistry.theory DH.Fun.mult)
-    [Std.Associative (opN DH.baseRegistry.theory DH.Fun.mult)]
-    [Std.Commutative (opN DH.baseRegistry.theory DH.Fun.mult)]
+    (hassoc : Std.Associative (opN DH.baseRegistry.theory DH.Fun.mult))
+    (hcomm : Std.Commutative (opN DH.baseRegistry.theory DH.Fun.mult))
     (h1 : (nv ⟨1⟩).IsFresh) (h2 : (nv ⟨2⟩).IsFresh) (h3 : (nv ⟨3⟩).IsFresh)
     (h4 : (nv ⟨4⟩).IsFresh) (d13 : ¬ nv ⟨1⟩ = nv ⟨3⟩) (d14 : ¬ nv ⟨1⟩ = nv ⟨4⟩)
     (h : N (.func DH.Fun.exp [N (.func DH.Fun.exp [.const "g", nv ⟨1⟩]), nv ⟨2⟩]) =
@@ -49,8 +49,8 @@ theorem distinct_nonces (nv : DH.protocolSig.TermValuation) (hnv : ∀ x, N (nv 
 /-- `(g^x)^(y⁻¹) = g` with `x ≠ y`: the exponent's coefficient at `x` is 1. -/
 theorem inverse (nv : DH.protocolSig.TermValuation) (hnv : ∀ x, N (nv x) = nv x)
     (hdh : Facts) (hac : ACAt DH.baseRegistry.theory DH.Fun.mult)
-    [Std.Associative (opN DH.baseRegistry.theory DH.Fun.mult)]
-    [Std.Commutative (opN DH.baseRegistry.theory DH.Fun.mult)]
+    (hassoc : Std.Associative (opN DH.baseRegistry.theory DH.Fun.mult))
+    (hcomm : Std.Commutative (opN DH.baseRegistry.theory DH.Fun.mult))
     (h1 : (nv ⟨1⟩).IsFresh) (h2 : (nv ⟨2⟩).IsFresh) (d12 : ¬ nv ⟨1⟩ = nv ⟨2⟩)
     (h : N (.func DH.Fun.exp [N (.func DH.Fun.exp [.const "g", nv ⟨1⟩]),
       N (.func DH.Fun.inv [nv ⟨2⟩])]) = .const "g") : False := by
@@ -60,8 +60,8 @@ theorem inverse (nv : DH.protocolSig.TermValuation) (hnv : ∀ x, N (nv x) = nv 
 AC module. -/
 theorem three_factors_equal (nv : DH.protocolSig.TermValuation) (hnv : ∀ x, N (nv x) = nv x)
     (hdh : Facts) (hac : ACAt DH.baseRegistry.theory DH.Fun.mult)
-    [Std.Associative (opN DH.baseRegistry.theory DH.Fun.mult)]
-    [Std.Commutative (opN DH.baseRegistry.theory DH.Fun.mult)]
+    (hassoc : Std.Associative (opN DH.baseRegistry.theory DH.Fun.mult))
+    (hcomm : Std.Commutative (opN DH.baseRegistry.theory DH.Fun.mult))
     (h : ¬ N (.func DH.Fun.exp [N (.func DH.Fun.exp
           [N (.func DH.Fun.exp [.const "g", nv ⟨1⟩]), nv ⟨2⟩]), nv ⟨3⟩]) =
         N (.func DH.Fun.exp [N (.func DH.Fun.exp
@@ -72,8 +72,8 @@ theorem three_factors_equal (nv : DH.protocolSig.TermValuation) (hnv : ∀ x, N 
 /-- `((g^a)^b)^c = ((g^a)^b)^d` with `c` distinct from `a`, `b`, `d`: different. -/
 theorem three_factors_distinct (nv : DH.protocolSig.TermValuation)
     (hnv : ∀ x, N (nv x) = nv x) (hdh : Facts) (hac : ACAt DH.baseRegistry.theory DH.Fun.mult)
-    [Std.Associative (opN DH.baseRegistry.theory DH.Fun.mult)]
-    [Std.Commutative (opN DH.baseRegistry.theory DH.Fun.mult)]
+    (hassoc : Std.Associative (opN DH.baseRegistry.theory DH.Fun.mult))
+    (hcomm : Std.Commutative (opN DH.baseRegistry.theory DH.Fun.mult))
     (h1 : (nv ⟨1⟩).IsFresh) (h2 : (nv ⟨2⟩).IsFresh) (h3 : (nv ⟨3⟩).IsFresh)
     (h4 : (nv ⟨4⟩).IsFresh) (d31 : ¬ nv ⟨3⟩ = nv ⟨1⟩) (d32 : ¬ nv ⟨3⟩ = nv ⟨2⟩)
     (d34 : ¬ nv ⟨3⟩ = nv ⟨4⟩)

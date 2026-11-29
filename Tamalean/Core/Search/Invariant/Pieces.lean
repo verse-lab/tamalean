@@ -254,7 +254,7 @@ theorem constructionNormalAt?_cat {registry : GRuleRegistry Sig} {syms symsAC : 
   unfold constructionNormalAt? at h
   obtain ⟨d, -, hd⟩ := List.exists_of_findSome?_eq_some h
   repeat' split at hd
-  all_goals (try cases hd)
+  all_goals cases hd
   unfold constructionCondition
   split <;> rfl
 

@@ -357,13 +357,15 @@ end Xor
 /-! ## 5. Axioms -/
 
 /--
-info: 'Tamalean.Core.Refutation.Checker.splitGroupAtoms_extends' depends on axioms: [propext, Quot.sound]
+info: 'Tamalean.Core.Refutation.Checker.splitGroupAtoms_extends' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
 #print axioms splitGroupAtoms_extends
 
 /--
-info: 'Tamalean.Core.Refutation.Checker.checkSplitGroupAtomsReduction_sound' depends on axioms: [propext, Quot.sound]
+info: 'Tamalean.Core.Refutation.Checker.checkSplitGroupAtomsReduction_sound' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
 -/
 #guard_msgs in
 #print axioms checkSplitGroupAtomsReduction_sound

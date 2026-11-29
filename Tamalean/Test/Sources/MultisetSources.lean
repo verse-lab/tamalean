@@ -377,7 +377,7 @@ info: 'Tamalean.Core.Exposure.argwiseExposure_groundArgwise' depends on axioms: 
 #print axioms Tamalean.Core.Exposure.argwiseExposure_groundArgwise
 
 /--
-info: 'Tamalean.Core.Exposure.strictSites_sound' depends on axioms: [propext, Quot.sound]
+info: 'Tamalean.Core.Exposure.strictSites_sound' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
 #print axioms Tamalean.Core.Exposure.strictSites_sound
@@ -389,7 +389,7 @@ info: 'Tamalean.Core.Exposure.graphSource_extendsOn' depends on axioms: [propext
 #print axioms Tamalean.Core.Exposure.graphSource_extendsOn
 
 /--
-info: 'Tamalean.Core.GTheory.UnionCarrier.unionExposure' depends on axioms: [propext, Quot.sound]
+info: 'Tamalean.Core.GTheory.UnionCarrier.unionExposure' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
 #print axioms Tamalean.Core.GTheory.UnionCarrier.unionExposure

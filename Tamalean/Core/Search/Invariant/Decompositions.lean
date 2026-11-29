@@ -193,8 +193,8 @@ theorem consumerCollide_decomposition {n : Sig.GTermPattern}
     ∀ c ∈ cases, Decomposed registry sources next ctx c := by
   unfold checkConsumerCollideReduction at h
   repeat' split at h
-  all_goals (try cases h)
-  all_goals exact .one (.same _ _) rfl trivial
+  all_goals cases h
+  exact .one (.same _ _) rfl trivial
 
 theorem splitAtoms_decomposition {l r : Sig.GTermPattern}
     (h : checkSplitAtomsReduction registry next ctx l r = some cases) :
@@ -455,8 +455,8 @@ theorem chainUnique_decomposition {A : GActionPattern Sig} {n : Sig.GTermPattern
     ∀ c ∈ cases, Decomposed registry sources next ctx c := by
   unfold checkChainUniqueReduction at h
   repeat' split at h
-  all_goals (try cases h)
-  all_goals exact .one (.same _ _) rfl trivial
+  all_goals cases h
+  exact .one (.same _ _) rfl trivial
 
 theorem nodeEq_decomposition {s t : TimeMetaId}
     (h : checkNodeEqReduction registry.theory next ctx s t = some cases) :
@@ -477,7 +477,7 @@ theorem edgeUnique_decomposition {e₁ e₂ : EdgePos}
     ∀ c ∈ cases, Decomposed registry sources next ctx c := by
   unfold checkEdgeUniqueReduction at h
   repeat' split at h
-  all_goals (try cases h)
+  all_goals cases h
   all_goals first
     | exact fun _ hc => absurd hc List.not_mem_nil
     | exact .one (.same _ _) rfl trivial

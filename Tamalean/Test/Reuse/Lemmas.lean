@@ -112,7 +112,7 @@ elab (name := guardPlanLacks) "guard_plan_lacks " tags:str* : tactic => do
       throwError "guard_plan_lacks: the synthesized plan has a `{t.getString}` step: {found}"
 
 -- The two guards are checks by design, which leave the goal as it is.
-#allow_unused_tactic! Tamalean.Test.Reuse.Lemmas.guardPlanSteps
+allow_unused_tactic Tamalean.Test.Reuse.Lemmas.guardPlanSteps
   Tamalean.Test.Reuse.Lemmas.guardPlanLacks
 
 /-- Nonce secrecy, ready to be seeded. -/
