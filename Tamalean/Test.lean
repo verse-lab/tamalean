@@ -46,6 +46,7 @@ public import Tamalean.Test.FullAttacker.Frontend
 public import Tamalean.Test.Redundancy.DeconstructionFirst
 public import Tamalean.Test.Redundancy.DeductionFresh
 public import Tamalean.Test.Redundancy.DeductionOrder
+public import Tamalean.Test.Redundancy.ForbiddenExp
 public import Tamalean.Test.Redundancy.DeductionOrderXor
 public import Tamalean.Test.Redundancy.FreshNames
 public import Tamalean.Test.Redundancy.FreshNamesXor

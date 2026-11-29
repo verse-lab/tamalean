@@ -98,7 +98,10 @@ example (dt : GDetailedTrace S) :
         pairingCriterion registry [registryPairingHead] dt ∧ MergedBy GFact.isKU dt ∧
         MergedBy GFact.isKD dt ∧ CommutativeDeconstruction.criterion registry dt ∧
         DeconstructionFirst transparent dt ∧ freshNamesCriterion dt ∧
-        GroupSplit.criterion (Tamalean.Theories.DHGroup.splitGroups registry theorySymbols) dt :=
+        GroupSplit.criterion (Tamalean.Theories.DHGroup.splitGroups registry theorySymbols) dt ∧
+        ForbiddenDeconstruction.criterion
+          (Tamalean.Theories.DHGroup.forbiddenExp theorySymbols registryNormalDeduction.tests.inT)
+          dt :=
   Builtin.nonRedundant_iff
 
 /-- The checker's evidence: eager splitting of `pair`, the merges, the ordering, and fresh names. -/
@@ -113,7 +116,8 @@ criterion's, fresh names', and the impossible-chain closer last, with the Diffie
 the frontend gives the model (`ImpossibleChain`). -/
 example : criteria.patterns.map (·.name) =
     ["kuOffLayer", "kdUnadmittedRule", "kdUnadmittedPremise", "kdTwice", "kuCancels",
-      "illegalCoerce", "kdSecondArgument", "kdFresh", "impossibleChain"] := by decide +kernel
+      "illegalCoerce", "kdSecondArgument", "kdFresh", "impossibleChain",
+      "forbiddenExp"] := by decide +kernel
 
 def nf (t : Term) : Term := registry.theory.normTerm t
 private def c : Term := .const "c"
@@ -225,7 +229,7 @@ def recvConst : Ctx S :=
 /-- **A step that concludes `KD` of a public name** is forbidden: `kdFresh`, the eighth pattern,
 reads the conclusion `KD('c')`, and no other closer closes the context. -/
 example : D.patterns.map (· recvConst) =
-    [false, false, false, false, false, false, false, true, false] := by decide +kernel
+    [false, false, false, false, false, false, false, true, false, false] := by decide +kernel
 example : checkCloserR registry { D with patterns := [] } recvConst = false := by decide +kernel
 
 /-- No valid non-redundant trace realizes it. -/

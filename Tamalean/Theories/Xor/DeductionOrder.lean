@@ -420,9 +420,10 @@ def orderClosure : DeductionOrder.OrderClosure registry C.tests heads where
     have har := C.ok.arity_xor
     -- the two premises are known
     have hKx : Known t (registry.theory.normTerm (st.valuation ⟨0⟩)) := by
-      rcases hprem with ⟨h, -⟩ | ⟨-, h⟩
+      rcases hprem with ⟨h, -⟩ | ⟨-, h⟩ | ⟨-, h, -⟩
       · exact .inl h
       · exact h
+      · cases h
     have hKk : Known t (registry.theory.normTerm (st.valuation ⟨1⟩)) :=
       .inl (hkeys 1 (by rw [har]; exact Nat.one_lt_two) (by omega))
     -- what the step concludes

@@ -50,24 +50,6 @@ namespace DHCarrier
 
 variable {T : GTheory Sig} {e m i o n : Sig.FunSym}
 
-/-- **An exponentiation that is its own normal form is a normal exponentiation**: its exponent is
-not `one` and its base not `DH-neutral` (`dh_irreducible_args`), and its base is no
-exponentiation, which the tower law would merge (`dh_tower_reducible`). -/
-theorem expNormal_of_normal (h : DHCarrier T e m i o n) {b x : Sig.GTerm}
-    (ht : T.normTerm (.func e [b, x]) = .func e [b, x]) : expNormal h.syms b x = true := by
-  have hb : T.normTerm b = b := T.subtermNormal _ b ht (.func (by simp) (.refl b))
-  have hx : T.normTerm x = x := T.subtermNormal _ x ht (.func (by simp) (.refl x))
-  obtain ⟨hx1, hbn⟩ := dh_irreducible_args h hb hx ht
-  have hne : isExp h.syms b = false := by
-    cases hbe : isExp h.syms b with
-    | false => rfl
-    | true =>
-        exfalso
-        obtain ⟨q, w, rfl⟩ := isExp_iff.mp hbe
-        exact dh_tower_reducible h hb hx ht
-  simp only [expNormal, hne, Bool.not_false, Bool.true_and, Bool.and_eq_true, decide_eq_true_eq]
-  exact ⟨hbn, hx1⟩
-
 /-- **An inverse that is its own normal form is a normal inverse**: its argument has no
 denominator, since a normal `inv` node has no numerator (`inv_numerator_nil`), and has a
 numerator, since the inverse of `one` is `one`. -/

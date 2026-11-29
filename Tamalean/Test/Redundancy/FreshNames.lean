@@ -359,7 +359,8 @@ example : FreshNames.constructOkB Tamalean.Test.Frontend.Builtins.FbDHG.registry
 
 example : (HasRedundancyCriteria.criteria (registry := Tamalean.Test.Frontend.Builtins.FbDHG.registry)).patterns.map
     (·.name) = ["kuOffLayer", "kdUnadmittedRule", "kdUnadmittedPremise", "kdTwice", "kuCancels",
-      "illegalCoerce", "kdSecondArgument", "kdFresh", "impossibleChain"] := rfl
+      "illegalCoerce", "kdSecondArgument", "kdFresh", "impossibleChain",
+      "forbiddenExp"] := rfl
 
 /-- A model with a ground equation (`verify(sign(m, k), pk(k)) = true`) passes them too: its
 normalizer is not structural, but the layer of its destructor and ground equations has the construction
