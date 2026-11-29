@@ -1462,9 +1462,11 @@ structure ReplaceFits (registry : GRuleRegistry Sig) (ctx X : Ctx Sig)
     (∀ d ∈ X ++ ctx.filter keep, d.isLast = false → d.holds registry dt tv iv π) →
       ∀ d ∈ ctx, keep d = false → d.holds registry dt tv iv π
 
-/-- **A case that replaces constraints of its context** (`ReplaceFits`). -/
+/-- **A case that replaces constraints of its context** (`ReplaceFits`), as the checker writes
+it: what it adds in normal form (`Supply.case`). -/
 def Replaced (registry : GRuleRegistry Sig) (ctx C : Ctx Sig) : Prop :=
-  ∃ X keep, C = X ++ ctx.filter keep ∧ ReplaceFits registry ctx X keep
+  ∃ X keep, C = X ++ ctx.filter keep ∧ ReplaceFits registry ctx X keep ∧
+    ∀ c ∈ X, c.toNormal registry.theory = c
 
 /-- **The obligation of an invariant for a replacement.** -/
 structure LocalInv.Replaces (registry : GRuleRegistry Sig) (I : LocalInv Sig) : Prop where
@@ -1475,7 +1477,7 @@ structure LocalInv.Replaces (registry : GRuleRegistry Sig) (I : LocalInv Sig) : 
 theorem Replaced.holds {registry : GRuleRegistry Sig} {I : LocalInv Sig}
     (hp : I.Replaces registry) {ctx C : Ctx Sig} (h : Replaced registry ctx C)
     (hI : I.Holds ctx) : I.Holds C := by
-  obtain ⟨X, keep, rfl, hf⟩ := h
+  obtain ⟨X, keep, rfl, hf, -⟩ := h
   exact hp.replace hf hI
 
 theorem LocalInv.Replaces.and {registry : GRuleRegistry Sig} {I J : LocalInv Sig}

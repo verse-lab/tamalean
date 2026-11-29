@@ -296,6 +296,7 @@ private theorem modelScope : ModelScope registry D where
   tables := ⟨fun s => by cases s; decide +kernel, fun a => by cases a <;> decide +kernel⟩
   names := by decide +kernel
   actionsAlone := by decide +kernel
+  frTakesAtom := by decide +kernel
 
 private theorem criteriaScope :
     CriteriaScope registry D [registryPairingHead] registryDeductionOrder
@@ -307,8 +308,8 @@ private theorem criteriaScope :
 private theorem casesScope (Rs : List (TraceFormula protocolSig))
     (hready : Induction.casesReady Rs alwaysStartsFormula = true)
     (hcases : (Induction.stepCases Rs alwaysStartsFormula).all (fun ctx =>
-      (Induction.certifyCase ctx ([] : List (ReusableLemma registry))).seedScopeB
-        registry.theory) = true)
+      ((Induction.certifyCase ctx ([] : List (ReusableLemma registry))).toNormal
+        registry.theory).seedScopeB registry.theory) = true)
     (hneg : TraceEval.decidesB registry.theory
       ((alwaysStartsFormula.restricted Rs).toNNF false) = true) :
     CasesScope registry D Rs alwaysStartsFormula [] [registryPairingHead] registryDeductionOrder
@@ -361,7 +362,8 @@ example (h : Heuristic _) (H : Tamalean.Core.Refutation.Checker.Ctx _ → List (
     (fuel : Nat)
     (hplans : ∀ ctx ∈ Induction.stepCases [] alwaysStartsFormula, ∃ d,
       certifyData registry ((D.withHeuristic h).withHypotheses (H ctx)) [] fuel
-        (Induction.certifyCase ctx ([] : List (ReusableLemma registry))) ""
+        ((Induction.certifyCase ctx ([] : List (ReusableLemma registry))).toNormal
+          registry.theory) ""
         (some ⟨(alwaysStartsFormula.restricted []).neg, true, "attack"⟩) [] = .plan d ∧
         d.leaves = []) :
     ModuloTheory.Holds registry.withDestructorConstructions alwaysStartsFormula :=
@@ -533,6 +535,7 @@ private theorem modelScope : ModelScope registry D where
   tables := ⟨fun s => by cases s <;> decide +kernel, fun a => by cases a <;> decide +kernel⟩
   names := by decide +kernel
   actionsAlone := by decide +kernel
+  frTakesAtom := by decide +kernel
 
 /-- **Both step cases of `BothStart` are in the scope** (`CasesScope`). -/
 private theorem casesScope :
@@ -543,8 +546,8 @@ private theorem casesScope :
   criteria := (CriteriaScope.of_builtin registry_mergeFacts _ _ (by simp)).withSources _
   ready := by decide +kernel
   cases := List.all_eq_true.mp (show (Induction.stepCases [] bothStartFormula).all (fun ctx =>
-    (Induction.certifyCase ctx ([] : List (ReusableLemma registry))).seedScopeB
-      registry.theory) = true by decide +kernel)
+    ((Induction.certifyCase ctx ([] : List (ReusableLemma registry))).toNormal
+      registry.theory).seedScopeB registry.theory) = true by decide +kernel)
   negationDecided := by decide +kernel
 
 example (h : Heuristic _) (H : Tamalean.Core.Refutation.Checker.Ctx _ → List (NNFFormula _)) (fuel : Nat) :=

@@ -12,7 +12,8 @@ import Tamalean.Core.FullAttacker.Bridge
 
 `certify by_induction` proves a lemma `φ` under restrictions `Rs` by Tamarin's induction: it runs
 `certify`'s search on each step case of the lemma (`Induction.stepCases`), with the reused lemmas
-seeded in front of it (`Induction.certifyCase`).  A step case is a context like the seed of a
+seeded in front of it (`Induction.certifyCase`), in normal form (`Ctx.toNormal`).  A step case is
+a context like the seed of a
 lemma, with a last position (`Constraint.last`), which the scope admits (`SeedScope.formulas`).
 So the statements about `certify` from a seed apply to each step case of the scope as they are
 (`certifyData_never_stuck`), and their answers transfer to `φ` (`certify_never_stuck_cases`):
@@ -49,8 +50,8 @@ evaluates:
   (the base case, `Induction.holdsOnEmpty`), and every existential time point of a hypothesis is
   guarded;
 * the context `certify` searches from for each step case (`Induction.certifyCase`: the step case,
-  with the reused lemmas seeded) passes the checks of the seed's part of the scope
-  (`Ctx.seedScopeB`, `SeedScope`), a last position next to its formulas;
+  with the reused lemmas seeded, in normal form, `Ctx.toNormal`) passes the checks of the seed's
+  part of the scope (`Ctx.seedScopeB`, `SeedScope`), a last position next to its formulas;
 * the witness evaluator decides the negation of the lemma under its restrictions
   (`TraceEval.decidesB`). -/
 structure CasesScope (registry : GRuleRegistry Sig)
@@ -64,7 +65,8 @@ structure CasesScope (registry : GRuleRegistry Sig)
   carrier : CarrierCertificate registry
   criteria : CriteriaScope registry D heads R F
   ready : casesReady Rs φ = true
-  cases : ∀ ctx ∈ stepCases Rs φ, (certifyCase ctx lemmas).seedScopeB registry.theory = true
+  cases : ∀ ctx ∈ stepCases Rs φ,
+    ((certifyCase ctx lemmas).toNormal registry.theory).seedScopeB registry.theory = true
   negationDecided : TraceEval.decidesB registry.theory ((φ.restricted Rs).toNNF false) = true
 
 /-- A step case of a lemma of the scope gives a seed of the scope. -/
@@ -73,7 +75,8 @@ theorem CasesScope.scope {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
     {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
     {F : DeductionOrder.FreshRequirements registry R.deduction.deduction}
     (S : CasesScope registry D Rs φ lemmas heads R F) {ctx : Ctx Sig}
-    (hctx : ctx ∈ stepCases Rs φ) : Scope registry D (certifyCase ctx lemmas) heads R F :=
+    (hctx : ctx ∈ stepCases Rs φ) :
+    Scope registry D ((certifyCase ctx lemmas).toNormal registry.theory) heads R F :=
   { model := S.model, seed := SeedScope.of_seedScopeB (S.cases ctx hctx), criteria := S.criteria }
 
 /-- **A lemma of the scope stays in it with the search's heuristic and induction hypotheses**,
@@ -95,11 +98,13 @@ theorem CasesScope.withSearch {registry : GRuleRegistry Sig} {D : CriteriaData S
 /-- **A trace that realizes a step case realizes the context `certify` searches from for it**,
 where the reused lemmas hold on every valid trace: the lemmas seeded in front of the step case are
 reused lemmas with their variables moved up (`Seed.seedLemmas_eq`), which a closed lemma does not
-notice (`NNFFormula.evalT_shift_closed`). -/
+notice (`NNFFormula.evalT_shift_closed`), and a realized context realizes its normal form
+(`CtxRealized.toNormal`). -/
 theorem realized_certifyCase {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
     {lemmas : List (ReusableLemma registry)} (hL : ∀ L ∈ lemmas, L.Holds)
     {dt : GDetailedTrace Sig} (hv : registry.ValidTrace dt) (h : CtxRealized registry dt ctx) :
-    CtxRealized registry dt (certifyCase ctx lemmas) := by
+    CtxRealized registry dt ((certifyCase ctx lemmas).toNormal registry.theory) := by
+  refine CtxRealized.toNormal ?_
   obtain ⟨tv, iv, π, hπ, hall⟩ := h
   obtain ⟨X, hX, hXm⟩ := Seed.seedLemmas_eq lemmas ctx
   refine ⟨tv, iv, π, hπ, fun c hc => ?_⟩
@@ -111,8 +116,9 @@ theorem realized_certifyCase {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
   · exact hall c hc
 
 /-- **The gap between a step case and the lemma is closed**: a trace that realizes the context
-`certify` searches from for a step case, its last position aside, realizes the seed of the step
-case's conjunct and the restrictions; so it violates the conjunct (`Seed.violates_of_seedOf`) and
+`certify` searches from for a step case, in normal form, its last position aside, realizes the
+seed of the step case's conjunct and the restrictions (`Constraint.holds_toNormal`); so it
+violates the conjunct (`Seed.violates_of_seedOf`) and
 meets the restrictions, and violates the lemma under them; and the witness evaluator finds the
 negation of that lemma true there, where it decides it (`TraceEval.evalG_of_evalT`).  The trace
 need not end at the step case's last position. -/
@@ -121,7 +127,8 @@ theorem EvaluatorGap.of_stepCase {registry : GRuleRegistry Sig} {D : CriteriaDat
     {lemmas : List (ReusableLemma registry)} (hready : casesReady Rs φ = true)
     (hd : TraceEval.decidesB registry.theory ((φ.restricted Rs).toNNF false) = true)
     {ctx : Ctx Sig} (hctx : ctx ∈ stepCases Rs φ) :
-    EvaluatorGap registry D lemmasF (certifyCase ctx lemmas) (φ.restricted Rs) := by
+    EvaluatorGap registry D lemmasF ((certifyCase ctx lemmas).toNormal registry.theory)
+      (φ.restricted Rs) := by
   refine ⟨fun dt hv hr => ?_⟩
   obtain ⟨tv, iv, π, hπ, hall⟩ := hr
   simp only [stepCases, List.mem_map] at hctx
@@ -129,7 +136,9 @@ theorem EvaluatorGap.of_stepCase {registry : GRuleRegistry Sig} {D : CriteriaDat
   obtain ⟨X, hX, -⟩ := Seed.seedLemmas_eq lemmas (stepCase Rs (conjuncts φ) ψ)
   -- the seed of the conjunct and the restrictions hold: they are no last position
   have hin : ∀ c ∈ caseSeed Rs ψ, c.holds registry dt tv iv π := fun c hc => by
-    refine hall c (Ctx.mem_withoutLast.mpr ⟨?_, ?_⟩)
+    refine (Constraint.holds_toNormal registry dt tv iv c).mp
+      (hall _ (Ctx.mem_withoutLast.mpr ⟨List.mem_map_of_mem ?_,
+        (Constraint.isLast_toNormal _ c).trans ?_⟩))
     · rw [show certifyCase (stepCase Rs (conjuncts φ) ψ) lemmas = _ from hX]
       exact List.mem_append_right _ (List.mem_append_left _ (List.mem_append_left _ hc))
     · simp only [caseSeed, List.mem_append, List.mem_map] at hc
@@ -178,8 +187,8 @@ criteria that keep the prefixes of the traces they keep (`RedundancyCriteria.Pre
 reused lemmas that hold on every valid trace, and with any fuel:
 
 * where the search answers `certify` a plan that hands no leaf to Lean's context for every step
-  case (`Induction.stepCases`, each searched from with the lemmas seeded,
-  `Induction.certifyCase`), `φ` holds under `Rs` over the traces `R` keeps
+  case (`Induction.stepCases`, each searched from with the lemmas seeded, `Induction.certifyCase`,
+  in normal form, `Ctx.toNormal`), `φ` holds under `Rs` over the traces `R` keeps
   (`Induction.holdsNonRedundant_of_stepCases`);
 * and what the search answers `certify` for each step case is such a plan, or a trace on which the
   Boolean the kernel evaluates before the tactic reports an attack is true (`Wanted.accepts`:
@@ -205,33 +214,35 @@ theorem certify_never_stuck_cases {registry : GRuleRegistry Sig}
     (probablyFalse : List String) :
     ((∀ ctx ∈ stepCases Rs φ, ∃ d, certifyData registry
         ((D.withHeuristic heuristic).withHypotheses (hypotheses ctx)) lemmas fuel
-        (certifyCase ctx lemmas) raise
+        ((certifyCase ctx lemmas).toNormal registry.theory) raise
         (some ⟨(φ.restricted Rs).neg, builtinCriteria, noun⟩) probablyFalse =
           .plan d ∧ d.leaves = []) →
       (φ.restricted Rs).HoldsNonRedundant registry R) ∧
     ∀ ctx ∈ stepCases Rs φ,
       (∃ d, certifyData registry ((D.withHeuristic heuristic).withHypotheses (hypotheses ctx))
-          lemmas fuel (certifyCase ctx lemmas) raise
+          lemmas fuel ((certifyCase ctx lemmas).toNormal registry.theory) raise
           (some ⟨(φ.restricted Rs).neg, builtinCriteria, noun⟩) probablyFalse = .plan d ∧
           d.leaves = []) ∨
       (∃ w d text, encodeWitness w = some d ∧
         Wanted.accepts registry ((D.withHeuristic heuristic).withHypotheses (hypotheses ctx))
           ⟨(φ.restricted Rs).neg, builtinCriteria, noun⟩ w = true ∧
         certifyData registry ((D.withHeuristic heuristic).withHypotheses (hypotheses ctx))
-          lemmas fuel (certifyCase ctx lemmas) raise
+          lemmas fuel ((certifyCase ctx lemmas).toNormal registry.theory) raise
           (some ⟨(φ.restricted Rs).neg, builtinCriteria, noun⟩) probablyFalse = .trace d text ∧
         ¬ (φ.restricted Rs).evalT registry.theory (traceOfD registry w)
           (TraceFormula.dummyTV Sig) TraceFormula.dummyIV) ∨
       (∃ ls msg, synthPlanE registry ((D.withHeuristic heuristic).withHypotheses (hypotheses ctx))
-          fuel (certifyCase ctx lemmas) = .error ls ∧
+          fuel ((certifyCase ctx lemmas).toNormal registry.theory) = .error ls ∧
         ls ≠ [] ∧
         (∀ l ∈ ls, OutOfFuel registry
           ((D.withHeuristic heuristic).withHypotheses (hypotheses ctx)) l) ∧
         certifyData registry ((D.withHeuristic heuristic).withHypotheses (hypotheses ctx))
-          lemmas fuel (certifyCase ctx lemmas) raise
+          lemmas fuel ((certifyCase ctx lemmas).toNormal registry.theory) raise
           (some ⟨(φ.restricted Rs).neg, builtinCriteria, noun⟩) probablyFalse = .failure msg) := by
   have stuck := fun ctx (hctx : ctx ∈ stepCases Rs φ) =>
-    certifyData_never_stuck (lemmas := ReusableLemma.seededFormulas lemmas (certifyCase ctx lemmas))
+    certifyData_never_stuck
+      (lemmas := ReusableLemma.seededFormulas lemmas
+        ((certifyCase ctx lemmas).toNormal registry.theory))
       S.carrier ((S.withSearch (h := heuristic) (H := hypotheses ctx)).scope hctx)
       (LemmasHold.of_reused hL _)
       (EvaluatorGap.of_stepCase (lemmas := lemmas) S.ready S.negationDecided hctx) fuel lemmas
@@ -303,14 +314,16 @@ theorem certify_proves_lemma_cases {registry : GRuleRegistry Sig} [ModuloTheory 
     (probablyFalse : List String) :
     ((∀ ctx ∈ stepCases Rs φ, ∃ d, certifyData registry
         (((builtinData registry heads hm B F table premiseTable).withHeuristic
-          heuristic).withHypotheses (hypotheses ctx)) lemmas fuel (certifyCase ctx lemmas) raise
+          heuristic).withHypotheses (hypotheses ctx)) lemmas fuel
+          ((certifyCase ctx lemmas).toNormal registry.theory) raise
         (some ⟨(φ.restricted Rs).neg, builtinCriteria, noun⟩) probablyFalse =
           .plan d ∧ d.leaves = []) →
       ModuloTheory.HoldsUnder registry.withDestructorConstructions Rs φ) ∧
     ∀ ctx ∈ stepCases Rs φ,
       (∃ d, certifyData registry
           (((builtinData registry heads hm B F table premiseTable).withHeuristic
-            heuristic).withHypotheses (hypotheses ctx)) lemmas fuel (certifyCase ctx lemmas) raise
+            heuristic).withHypotheses (hypotheses ctx)) lemmas fuel
+            ((certifyCase ctx lemmas).toNormal registry.theory) raise
           (some ⟨(φ.restricted Rs).neg, builtinCriteria, noun⟩) probablyFalse = .plan d ∧
           d.leaves = []) ∨
       (∃ w d text, encodeWitness w = some d ∧
@@ -320,20 +333,23 @@ theorem certify_proves_lemma_cases {registry : GRuleRegistry Sig} [ModuloTheory 
           ⟨(φ.restricted Rs).neg, builtinCriteria, noun⟩ w = true ∧
         certifyData registry
           (((builtinData registry heads hm B F table premiseTable).withHeuristic
-            heuristic).withHypotheses (hypotheses ctx)) lemmas fuel (certifyCase ctx lemmas) raise
+            heuristic).withHypotheses (hypotheses ctx)) lemmas fuel
+            ((certifyCase ctx lemmas).toNormal registry.theory) raise
           (some ⟨(φ.restricted Rs).neg, builtinCriteria, noun⟩) probablyFalse = .trace d text ∧
         ¬ (φ.restricted Rs).evalT registry.theory (traceOfD registry w)
           (TraceFormula.dummyTV Sig) TraceFormula.dummyIV) ∨
       (∃ ls msg, synthPlanE registry
           (((builtinData registry heads hm B F table premiseTable).withHeuristic
-            heuristic).withHypotheses (hypotheses ctx)) fuel (certifyCase ctx lemmas) = .error ls ∧
+            heuristic).withHypotheses (hypotheses ctx)) fuel
+            ((certifyCase ctx lemmas).toNormal registry.theory) = .error ls ∧
         ls ≠ [] ∧
         (∀ l ∈ ls, OutOfFuel registry
           (((builtinData registry heads hm B F table premiseTable).withHeuristic
             heuristic).withHypotheses (hypotheses ctx)) l) ∧
         certifyData registry
           (((builtinData registry heads hm B F table premiseTable).withHeuristic
-            heuristic).withHypotheses (hypotheses ctx)) lemmas fuel (certifyCase ctx lemmas) raise
+            heuristic).withHypotheses (hypotheses ctx)) lemmas fuel
+            ((certifyCase ctx lemmas).toNormal registry.theory) raise
           (some ⟨(φ.restricted Rs).neg, builtinCriteria, noun⟩) probablyFalse = .failure msg) := by
   let := Builtin.evidence registry heads hm B F
   have := Builtin.evidence_sound registry heads hm B F

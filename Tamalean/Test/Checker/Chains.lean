@@ -453,6 +453,7 @@ example : Search.ModelScope withLeak {} where
   tables := ⟨fun s => by cases s; decide +kernel, fun a => by cases a <;> decide +kernel⟩
   names := by decide +kernel
   actionsAlone := by decide +kernel
+  frTakesAtom := by decide +kernel
 
 /-- It passes the checks of the requirements of fresh names and of deconstruction before
 construction too (`FreshNames.okB`, `DeconstructionFirst.okB`), which the built-in criteria of

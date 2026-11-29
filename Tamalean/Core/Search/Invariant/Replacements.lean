@@ -386,7 +386,8 @@ theorem solveFor_replaced (registry : GRuleRegistry Sig) {next : Supply} {ctx : 
   intro c hc
   rw [List.mem_singleton.mp hc]
   refine ⟨[Constraint.eqTerm (.metaVar x) t].map (Constraint.toNormal registry.theory),
-    fun c => !isEquationOf l r c, rfl, ReplaceFits.map_toNormal ?_⟩
+    fun c => !isEquationOf l r c, rfl, ReplaceFits.map_toNormal ?_,
+      Ctx.normal_map_toNormal _ _⟩
   have hkeep : ∀ c, (!isEquationOf l r c) = false → isEquationOf l r c = true := by simp
   exact {
     dropped := fun c _ hk => by
@@ -443,7 +444,8 @@ theorem defVariants_replaced (registry : GRuleRegistry Sig) (hT : TableLaws regi
   generalize max next.term (metaCeil (args.flatMap (·.metas) ++
     (GTermPattern.metaVar x : Sig.GTermPattern).metas)) = k
   refine ⟨(defVariantAdded registry.theory k args x v).map (Constraint.toNormal registry.theory),
-    fun c => !isEquationOf t (.metaVar x) c, rfl, ReplaceFits.map_toNormal ?_⟩
+    fun c => !isEquationOf t (.metaVar x) c, rfl, ReplaceFits.map_toNormal ?_,
+      Ctx.normal_map_toNormal _ _⟩
   have hkeep : ∀ c, (!isEquationOf t (.metaVar x) c) = false →
       isEquationOf t (.metaVar x) c = true := by simp
   -- under a valuation that solves the case's equations, `t` has the normal form of `?x`
@@ -550,7 +552,8 @@ theorem sortVariants_replaced (registry : GRuleRegistry Sig) (hT : TableLaws reg
     (condPattern cond).metas)) = k
   refine ⟨(sortVariantAdded registry.theory k args cond v).map
       (Constraint.toNormal registry.theory),
-    fun d => !(d == Constraint.termCondition cond), rfl, ReplaceFits.map_toNormal ?_⟩
+    fun d => !(d == Constraint.termCondition cond), rfl, ReplaceFits.map_toNormal ?_,
+      Ctx.normal_map_toNormal _ _⟩
   have hkeep : ∀ d, (!(d == Constraint.termCondition cond)) = false →
       d = Constraint.termCondition cond := by simp
   -- the case keeps every equation of the context
@@ -651,7 +654,8 @@ theorem nameTerm_replaced (registry : GRuleRegistry Sig) {next : Supply} {ctx : 
   refine ⟨[Constraint.termCondition (sortOn cond (.metaVar ⟨next.term⟩)),
       Constraint.eqTerm (condPattern cond) (.metaVar ⟨next.term⟩)].map
       (Constraint.toNormal registry.theory),
-    fun d => !(d == Constraint.termCondition cond), rfl, ReplaceFits.map_toNormal ?_⟩
+    fun d => !(d == Constraint.termCondition cond), rfl, ReplaceFits.map_toNormal ?_,
+      Ctx.normal_map_toNormal _ _⟩
   have hkeep : ∀ d, (!(d == Constraint.termCondition cond)) = false →
       d = Constraint.termCondition cond := by simp
   -- the case keeps every equation of the context, and adds the one of the term with `?k`

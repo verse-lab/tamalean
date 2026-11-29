@@ -316,8 +316,9 @@ def seedLemmas {registry : GRuleRegistry Sig} (lemmas : List (ReusableLemma regi
   lemmas.foldl (fun ctx L => if L.seededIn ctx then ctx
     else .formula (L.seeded (ctxTermCeil ctx) (ctxSlotCeil ctx)) :: ctx) ctx
 
-/-- **The context `certify` searches from**, for the lemma `φ` with the reused lemmas `lemmas`:
-the seed of `φ` with the lemmas seeded into it. -/
+/-- **The seed of the lemma `φ` with the reused lemmas `lemmas` seeded into it**, as `certify`
+seeds them; `certify` searches from its normal form under the registry's theory (`Ctx.toNormal`),
+as it writes every context a search starts from (`normalizeLeafGoal`). -/
 def certifySeed {registry : GRuleRegistry Sig} (φ : TraceFormula Sig)
     (lemmas : List (ReusableLemma registry)) : Ctx Sig :=
   seedLemmas lemmas (seedOf φ)

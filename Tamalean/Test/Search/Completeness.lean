@@ -574,12 +574,16 @@ info: 'Tamalean.Core.Refutation.Search.movesAt_unordered' depends on axioms: [pr
 #print axioms movesAt_unordered
 
 /--
-info: 'Tamalean.Core.Refutation.Search.movesAt_freshTwice_of_normal' depends on axioms: [propext,
- Classical.choice,
- Quot.sound]
+info: 'Tamalean.Core.Refutation.Search.movesAt_freshTwice' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
-#print axioms movesAt_freshTwice_of_normal
+#print axioms movesAt_freshTwice
+
+/--
+info: 'Tamalean.Core.Refutation.Search.Reached.normal' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Reached.normal
 
 /--
 info: 'Tamalean.Core.Refutation.Search.movesAt_kdOfVariable' depends on axioms: [propext, Classical.choice, Quot.sound]
@@ -1520,6 +1524,7 @@ theorem modelScope : ModelScope registry D where
   tables := ⟨fun s => by cases s <;> decide +kernel, fun a => by cases a <;> decide +kernel⟩
   names := by decide +kernel
   actionsAlone := by decide +kernel
+  frTakesAtom := by decide +kernel
 
 /-- **MinimalPSK's criteria are in the scope**: the built-in criteria, with their forbidden patterns, rules
 that pass deconstruction before construction's check of one rule, and a search that substitutes
@@ -2219,6 +2224,7 @@ theorem knownLateModelScope : ModelScope registry knownD where
   tables := ⟨nofun, fun a => by cases a <;> decide +kernel⟩
   names := by decide +kernel
   actionsAlone := by decide +kernel
+  frTakesAtom := by decide +kernel
 
 /-- The attacker knows an accepted name before any run starts: false. -/
 private def knownFirst : TraceFormula protocolSig :=
@@ -2314,15 +2320,14 @@ takes as hypotheses (`CarrierGaps`): the statements take no other hypothesis on 
 the trace read off a leaf.  A row of the gap map that discharges one deletes its field here. -/
 
 /--
-info: [`Tamalean.Core.Refutation.Search.CarrierGaps.equation, `Tamalean.Core.Refutation.Search.CarrierGaps.freshTwice,
-  `Tamalean.Core.Refutation.Search.CarrierGaps.realized, `Tamalean.Core.Refutation.Search.CarrierGaps.reducible,
-  `Tamalean.Core.Refutation.Search.CarrierGaps.sort, `Tamalean.Core.Refutation.Search.CarrierGaps.trace,
-  `Tamalean.Core.Refutation.Search.CarrierGaps.unopened]
+info: [`Tamalean.Core.Refutation.Search.CarrierGaps.equation, `Tamalean.Core.Refutation.Search.CarrierGaps.realized,
+  `Tamalean.Core.Refutation.Search.CarrierGaps.reducible, `Tamalean.Core.Refutation.Search.CarrierGaps.sort,
+  `Tamalean.Core.Refutation.Search.CarrierGaps.trace, `Tamalean.Core.Refutation.Search.CarrierGaps.unopened]
 -/
 #guard_msgs in
 #eval markedGaps
 
-/-- info: (7, 7) -/
+/-- info: (6, 6) -/
 #guard_msgs in
 #eval markedFields ``CarrierGaps
 
@@ -2353,7 +2358,7 @@ meta def documentedFields (n : Name) : MetaM (Nat × Nat) := do
 #guard_msgs in
 #eval documentedFields ``CarrierCertificate
 
-/-- info: (7, 7) -/
+/-- info: (6, 6) -/
 #guard_msgs in
 #eval documentedFields ``CarrierGaps
 

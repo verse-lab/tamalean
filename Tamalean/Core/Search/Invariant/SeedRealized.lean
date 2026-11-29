@@ -61,7 +61,7 @@ theorem ReductionCase.realizes {registry : GRuleRegistry Sig} [RegistryEvidence 
     {tv : Sig.TermValuation} {iv : TimeValuation} {π : Nat → Nat → Option (Nat × Nat)}
     (hall : ∀ d ∈ c.2, d.isLast = false → d.holds registry dt tv iv π) :
     ∀ d ∈ ctx, d.isLast = false → d.holds registry dt tv iv π := by
-  rcases h with ⟨ps, rfl, -⟩ | h | ⟨X, keep, hC, hf⟩
+  rcases h with ⟨ps, rfl, -⟩ | h | ⟨X, keep, hC, hf, -⟩
   · exact fun d hd => hall d (List.mem_append_right _ hd)
   · obtain ⟨n, C⟩ := c
     cases h with
@@ -100,7 +100,7 @@ theorem ReductionCase.last_mem {registry : GRuleRegistry Sig} [RegistryEvidence 
     {sources : List (GraphSource Sig)} {next : Supply} {ctx : Ctx Sig} {c : Supply × Ctx Sig}
     (h : ReductionCase registry sources next ctx c) {s : TimeMetaId}
     (hs : Constraint.last s ∈ ctx) : Constraint.last s ∈ c.2 := by
-  rcases h with ⟨ps, rfl, -⟩ | h | ⟨X, keep, hC, hf⟩
+  rcases h with ⟨ps, rfl, -⟩ | h | ⟨X, keep, hC, hf, -⟩
   · exact List.mem_append_right _ hs
   · obtain ⟨n, C⟩ := c
     cases h with

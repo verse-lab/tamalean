@@ -166,6 +166,7 @@ theorem premiseModelScope : ModelScope registry Dprem where
   tables := ⟨fun s => by cases s <;> decide +kernel, fun a => by cases a <;> decide +kernel⟩
   names := by decide +kernel
   actionsAlone := by decide +kernel
+  frTakesAtom := by decide +kernel
 
 /-- So every graph source of the data is one the scope admits, the premise entries among them. -/
 example : ∀ g ∈ Dprem.graphSources, g.InScope registry :=

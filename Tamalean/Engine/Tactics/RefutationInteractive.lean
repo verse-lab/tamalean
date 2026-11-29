@@ -283,6 +283,43 @@ private unsafe def evalLeafPlanImpl (e : Expr) : MetaM (Except String Search.Lea
 private def evalLeafPlan (_e : Expr) : MetaM (Except String Search.LeafPlanData) :=
   return .error "not evaluated"
 
+/-! ## The context a search starts from, in normal form
+
+`certify`'s searches, the goals `refute_enter` leaves and the plans `check` checks start from the
+goal's context in normal form (`Ctx.toNormal`), the seed of a lemma or of a step case among them,
+as the checker writes every constraint it adds, and as Tamarin keeps every term of a constraint
+system in normal form.  A lemma may write a term another way than its normal form
+(`exp(exp('g', x), one)` for `'g'^x`, or a product's factors in another order than the
+carrier's): its seed is then written in normal form before the search.  A trace realizes a context
+exactly where it realizes its normal form (`CtxRealized.toNormal_iff`), so nothing is assumed. -/
+
+/-- **The context `ctx` in normal form, where that changes it** (`Ctx.toNormal` under the theory
+of `registry`), with the map from a proof of `CtxRealized registry dt ctx` to one of the same over
+the normal form (`CtxRealized.toNormal`); `none` where every constraint of `ctx` is its own normal
+form (`ctxNormalB`, compiled), or `ctx` cannot be evaluated.  The normal form is the term
+`Ctx.toNormal T ctx`, which the search and the kernel evaluate. -/
+def normalSeed? (registry ctx : Expr) : MetaM (Option (Expr × (Expr → MetaM Expr))) := do
+  let thm := `Tamalean.Core.Refutation.Checker.CtxRealized.toNormal
+  unless (← getEnv).contains thm do return none
+  let T ← mkAppM ``GRuleRegistry.theory #[registry]
+  -- compiled; a context that cannot be evaluated is left as it is
+  if ← (try evalBool (← mkAppM ``ctxNormalB #[T, ctx]) catch _ => pure true) then return none
+  return some (← mkAppM ``Ctx.toNormal #[T, ctx], fun h => mkAppM thm #[h])
+
+/-- **The leaf in normal form**: the goal `CtxRealized registry dt ctx → False` replaced by the
+same over its context in normal form (`normalSeed?`), where that changes the context.  So the
+search, or the step tactic, starts from a context whose spellings are the ones its reductions
+write. -/
+def normalizeLeafGoal (g : MVarId) : MetaM MVarId := g.withContext do
+  let (_, registry, dt, ctx) ← parseInteractiveGoal g
+  let some (ctxN, toNormal) ← normalSeed? registry ctx | return g
+  let realized ← mkAppM `Tamalean.Core.Refutation.Checker.CtxRealized #[registry, dt, ctxN]
+  let leaf ←
+    mkFreshExprSyntheticOpaqueMVar (← mkArrow realized (mkConst ``False)) (← g.getTag)
+  let dom ← mkAppM `Tamalean.Core.Refutation.Checker.CtxRealized #[registry, dt, ctx]
+  g.assign (← withLocalDeclD `h dom fun h => do mkLambdaFVars #[h] (mkApp leaf (← toNormal h)))
+  return leaf.mvarId!
+
 /-- The constructors that make a lemma from its proof, each with its certificate, which takes the
 same arguments. -/
 private def lemmaConstructors : List (Name × Name) :=
@@ -1618,11 +1655,12 @@ def rcloseCore (usingStx? : Option Syntax) : TacticM Unit := do
     replaceMainGoal []
 
 /-- **A plan by hand, with its leaves as goals**: enter the goal over non-redundant traces as
-`certify` does, reflect it into its seed, give the plan (`planStx?`; none: the plan of one leaf,
-`.close .contra`) an explicit leaf for every case (`Search.leafPlanData` with open leaves: a leaf
-no test of the search closes is a leaf in Lean's context too), close the goal by it
-(`leafPlanProof`), and return the goals of its leaves in Lean's context, which the caller closes
-or hands on.  The leaf goals have `hnonredundant` in scope. -/
+`certify` does, reflect it into its seed, write the seed in normal form (`normalSeed?`), give the
+plan (`planStx?`; none: the plan of one leaf, `.close .contra`) an explicit leaf for every case
+(`Search.leafPlanData` with open leaves: a leaf no test of the search closes is a leaf in Lean's
+context too), close the goal by it (`leafPlanProof`), and return the goals of its leaves in
+Lean's context, which the caller closes or hands on.  The leaf goals have `hnonredundant` in
+scope. -/
 def handPlanCore (tactic : String) (usingStx? : Option Syntax) (planStx? : Option Syntax) :
     TacticM (Array LeafGoal) := do
   let g ← getMainGoal
@@ -1638,18 +1676,22 @@ def handPlanCore (tactic : String) (usingStx? : Option Syntax) (planStx? : Optio
     let planExpr ← match plan? with
       | some plan => instantiateMVars plan
       | none => mkAppOptM ``Plan.close #[some s.sig, some (mkConst ``Closer.contra)]
+    -- the plan starts from the seed in normal form, as `certify`'s search does
+    let (seed, toSeed) ← match ← normalSeed? s.registry s.seed with
+      | some (seedN, toNormal) => pure (seedN, toNormal)
+      | none => pure (s.seed, pure)
     -- the registry's graph sources, as `certify` reads them, with the handwritten ones of a
     -- `using` clause in front
     let L ← leafData tactic s.registry (some R) (← elabUsing s.sig usingStx?)
     let data ← match ← evalLeafPlan (← mkAppM ``Search.leafPlanData
-        #[s.registry, L.D, s.seed, planExpr, toExpr true]) with
+        #[s.registry, L.D, seed, planExpr, toExpr true]) with
       | .ok d => pure d
       | .error e => throwError "{tactic}: {e}"
-    let (proof, goals) ← leafPlanProof tactic s.sig s.registry s.dt s.seed s.htr s.hfu
+    let (proof, goals) ← leafPlanProof tactic s.sig s.registry s.dt seed s.htr s.hfu
       (some (R, hn)) data (allowNative := false) L.graph?
     -- by contradiction, as `certify`: the leaf goals are made outside it, so they do not capture
     -- the negated goal
-    s.close fun real => pure (mkApp proof real)
+    s.close fun real => return mkApp proof (← toSeed real)
     return goals
 
 /-- Enter interactive refutation mode: reflect the goal into its seed context, over
@@ -2121,28 +2163,6 @@ def realizationLiteral (tacticName : String) (sig registry : Expr) (r : Search.R
 /-- The witness check of the trace `w` against `ψ`, as a term (`Witness.check`). -/
 private def witnessCheckE (sig registry ψ w : Expr) : Expr :=
   mkAppN (mkConst ``Witness.check) #[sig, registry, ψ, w]
-
-/-- **The leaf in normal form**: the goal `CtxRealized registry dt ctx → False` replaced by the
-same over its context with every constraint in normal form (`Constraint.toNormal`), as the
-checker writes every constraint it adds, where that changes the context; a context realized
-realizes its normal form (`CtxRealized.toNormal`).  So the search starts from a context whose
-spellings are the ones its reductions write.  The new goal's context is the map, which the
-search and the kernel evaluate. -/
-private def normalizeLeafGoal (g : MVarId) : MetaM MVarId := g.withContext do
-  let thm := `Tamalean.Core.Refutation.Checker.CtxRealized.toNormal
-  unless (← getEnv).contains thm do return g
-  let (_, registry, dt, ctx) ← parseInteractiveGoal g
-  let T ← mkAppM ``GRuleRegistry.theory #[registry]
-  -- compiled; a context that cannot be evaluated is left as it is
-  if ← (try evalBool (← mkAppM ``ctxNormalB #[T, ctx]) catch _ => pure true) then return g
-  let ctxN ← mkAppM ``List.map #[← mkAppM ``Constraint.toNormal #[T], ctx]
-  let realized ← mkAppM `Tamalean.Core.Refutation.Checker.CtxRealized #[registry, dt, ctxN]
-  let leaf ←
-    mkFreshExprSyntheticOpaqueMVar (← mkArrow realized (mkConst ``False)) (← g.getTag)
-  let dom ← mkAppM `Tamalean.Core.Refutation.Checker.CtxRealized #[registry, dt, ctx]
-  g.assign (← withLocalDeclD `h dom fun h => do
-    mkLambdaFVars #[h] (mkApp leaf (← mkAppM thm #[h])))
-  return leaf.mvarId!
 
 /-! ## The trace reported: its redundancy elimination
 
@@ -2619,8 +2639,7 @@ def certifyWitnessCore (goal : Witness.Tactic.WitnessGoal) (usingStx? : Option S
           -- `certify` on a lemma (`Search.certifyData`); only whether it finds a plan matters:
           -- none is checked
           -- from the seed in normal form, as the checker writes every constraint
-          let seed ← mkAppM ``List.map #[← mkAppM ``Constraint.toNormal
-            #[← mkAppM ``GRuleRegistry.theory #[registry]], ctx]
+          let seed ← mkAppM ``Ctx.toNormal #[← mkAppM ``GRuleRegistry.theory #[registry], ctx]
           let wanted ← mkAppM ``Option.some #[want]
           -- with no heartbeat limit, as `certify`'s search on a lemma (`evalCertifyUnlimited`)
           let f ← withLocalDeclD `fuel (mkConst ``Nat) fun x => do
@@ -3150,13 +3169,15 @@ def onEachStepCaseSearched (tactic : String) (gs : List MVarId)
     else s!"{tactic} by_induction: step case {i} of {n}") prepare
 
 /-- **`refute_enter by_induction`**: enter the goal by the step cases of its lemma
-(`enterStepCases`), over non-redundant traces, a goal each; a step case the search judges closed is
-closed at once (`rcloseCore`), as `refute_enter` closes a seed. -/
+(`enterStepCases`), over non-redundant traces, a goal each, in normal form
+(`normalizeLeafGoal`), as `certify by_induction` searches from them; a step case the search judges
+closed is closed at once (`rcloseCore`), as `refute_enter` closes a seed. -/
 def refuteEnterInductionCore (usingStx? : Option Syntax) : TacticM Unit := do
   let inp ← readStepCases "refute_enter" (← getMainGoal)
   let gs ← enterStepCases "refute_enter" inp
   let mut left : Array MVarId := #[]
   for g in gs do
+    let g ← normalizeLeafGoal g
     setGoals [g]
     let saved ← saveState
     try rcloseCore usingStx?
@@ -3373,12 +3394,12 @@ def rawOf (s? : Option (TSyntax `term)) : Option Syntax := s?.map (·.raw)
 def fuelOf (fuel? : Option (TSyntax `num)) : Nat := (fuel?.map (·.getNat)).getD 26
 
 /-- `refute_enter [by_induction] [using S]` — reflect a `tamarinProperty` goal, or a statement
-over non-redundant traces, into its seed constraint context, leaving the goal
-`CtxRealized registry dt ctx → False` for the step tactics, over non-redundant traces
-(`hnonredundant` is in scope).  A lemma over every trace that the bridge does not take there is
-refused.  An all-traces lemma that is a conjunction at the top is entered conjunct by conjunct, a
-goal each; with `by_induction`, its step cases are the goals, as `certify` enters them, a step
-case the search judges closed closed at once. -/
+over non-redundant traces, into its seed constraint context, in normal form (`Ctx.toNormal`),
+leaving the goal `CtxRealized registry dt ctx → False` for the step tactics, over non-redundant
+traces (`hnonredundant` is in scope).  A lemma over every trace that the bridge does not take there
+is refused.  An all-traces lemma that is a conjunction at the top is entered conjunct by
+conjunct, a goal each; with `by_induction`, its step cases are the goals, as `certify` enters
+them, a step case the search judges closed closed at once. -/
 syntax (name := refuteEnterStx) "refute_enter" (&" by_induction")? (" using " term)? : tactic
 
 /-- `check plan [using S]` — prove a `tamarinProperty` goal, or a statement over non-redundant

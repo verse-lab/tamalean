@@ -1,0 +1,25 @@
+theory DHSeedNormal
+begin
+
+/* Lemmas that write a term another way than its normal form: ('g'^x)^1 for 'g'^x, and a product
+   whose factors stand in another order than the carrier's.  The tactics write the seed of a lemma
+   in normal form before the search, and the completeness scope reads it so. */
+
+builtins: diffie-hellman
+
+rule Gen:
+  [ Fr(~x) ] --[ Key(~x, 'g'^~x) ]-> [ Out('g'^~x) ]
+
+rule Share:
+  [ Fr(~x), Fr(~y) ] --[ Shared(~x, ~y, 'g'^(~x*~y)) ]-> [ ]
+
+lemma key_unit:
+  "All x #i. Key(x, ('g'^x)^1) @ i ==> Ex #j. Key(x, 'g'^x) @ j & #j = #i"
+
+lemma key_unit_exists:
+  exists-trace "Ex x #i. Key(x, ('g'^x)^1) @ i"
+
+lemma shared_order:
+  "All x y #i. Shared(x, y, 'g'^(y*x)) @ i ==> Ex #j. Shared(x, y, 'g'^(x*y)) @ j & #j = #i"
+
+end

@@ -79,16 +79,16 @@ theorem sources : ModuloTheory.HoldsNonRedundant registry sourcesFormula := by
 
 /-- **`sources` passes the lemma's part of the scope of the statement about `certify
 by_induction`** (`Refutation.Search.CasesScope`, all but its model and criteria): the induction
-takes it (`Induction.casesReady`), each of its five step cases passes the checks of the seed's part
-(`Ctx.seedScopeB`), and the witness evaluator decides its negation.  The negated consequent of each
+takes it (`Induction.casesReady`), each of its five step cases, in normal form, passes the checks
+of the seed's part (`Ctx.seedScopeB`), and the witness evaluator decides its negation.  The negated consequent of each
 step case has universals guarded by `KU`, `∀ #k. ¬ KU(x1) @ #k ∨ ¬ #k < #i`, which the scope admits,
 as Tamarin admits any action as a guard.  The model enters the scope modulo its carrier's gaps,
 with the tables `certify` proves `sources` with: the entries of its raw table, every one of which
 is in the scope, and its table of premise goals, as premise sources (`Completeness.lean`). -/
 example : Refutation.Induction.casesReady [] sourcesFormula = true ∧
     (∀ ctx ∈ Refutation.Induction.stepCases [] sourcesFormula,
-      (Refutation.Induction.certifyCase ctx ([] : List (ReusableLemma registry))).seedScopeB
-        registry.theory = true) ∧
+      ((Refutation.Induction.certifyCase ctx ([] : List (ReusableLemma registry))).toNormal
+        registry.theory).seedScopeB registry.theory = true) ∧
     TraceEval.decidesB registry.theory ((sourcesFormula.restricted []).toNNF false) = true := by
   decide +kernel
 

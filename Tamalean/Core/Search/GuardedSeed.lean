@@ -10,9 +10,10 @@ import Tamalean.Core.Search.GuardsMatch
 
 The solved check's negated action `¬A@#s` at a slot that nothing anchors has a move, or does not
 occur, at every leaf the search reaches from a seed that covers the free slots of its formulas with
-an action (`SlotsCovered`, `SearchReachable.slotsCovered`).  This module shows that the context
-`certify` searches from covers them, for a closed lemma that is guarded as Tamarin asks
-(`TraceFormula.guardedB`): `SlotsCovered.of_certifySeed`.
+an action (`SlotsCovered`, `SearchReachable.slotsCovered`).  This module shows that the seed of a
+lemma with the reused lemmas seeded into it covers them, before `certify` writes it in normal form,
+for a closed lemma that is guarded as Tamarin asks (`TraceFormula.guardedB`):
+`SlotsCovered.of_certifySeed`.
 
 The seed's free slots are the slots of the time points of the lemma's universal prefix
 (`Seed.seedOf`), and a guarded lemma guards each of them: an action of the antecedent at it, or a
@@ -775,9 +776,10 @@ theorem seedLemmas_eq {registry : GRuleRegistry Sig} :
             exact ⟨L', List.mem_cons_of_mem _ hL', h⟩
           · exact ⟨L, List.mem_cons_self, _, _, List.mem_singleton.mp hc⟩
 
-/-- **The context `certify` searches from covers its slots**, for a closed guarded lemma: the seed
-of the lemma does (`seedOf_slotsCovered`), and the lemmas seeded into it are closed, so they have
-no free slot, and put constraints only in front, which keep every class. -/
+/-- **The seed of a lemma with the reused lemmas seeded into it covers its slots**, for a closed
+guarded lemma, before `certify` writes it in normal form: the seed of the lemma does
+(`seedOf_slotsCovered`), and the lemmas seeded into it are closed, so they have no free slot, and
+put constraints only in front, which keep every class. -/
 theorem _root_.Tamalean.Core.Refutation.Search.SlotsCovered.of_certifySeed
     {registry : GRuleRegistry Sig} {φ : TraceFormula Sig} {lemmas : List (ReusableLemma registry)}
     (hc : (φ.toNNF true).closed = true) (hg : φ.guardedB = true) :

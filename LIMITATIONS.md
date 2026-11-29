@@ -2546,10 +2546,13 @@ Limitations:
     metavariables. No proof over Diffie–Hellman in the corpus uses the first;
 - **the checker writes the constraints in normal form**: what a reduction
   adds (`Supply.case`), every constraint a substitution changes
-  (`Constraint.substituteNormal`), and the goal's context `certify` starts
-  from, each term in its open normal form with the arguments of an AC symbol
+  (`Constraint.substituteNormal`), and the goal's context the tactics start
+  from (`Ctx.toNormal`: the seed of a lemma or of a step case, with its reused
+  lemmas, for `certify`; the seed `refute_enter` leaves and `check` checks a
+  plan from), each term in its open normal form with the arguments of an AC symbol
   in the carrier's order (`Constraint.toNormal`, `normNodeTerm`), as Tamarin
-  keeps every term of a constraint system in normal form. A constraint holds
+  keeps every term of a constraint system in normal form. A lemma may so write
+  its terms another way than their normal forms. A constraint holds
   exactly where its normal form does (`Constraint.holds_toNormal`), and so
   does the instance of a universal and what the replacements of an equational
   theory (`solveFor`, `defVariants`, `sortVariants`) put in: over the
@@ -3102,7 +3105,11 @@ construction gives the public variables a solved leaf leaves open the names
 `A'`, `B'`, …, so that these names are none a rule mentions), no rule that logs
 a `KU` or a `K` together with another action (`GRuleRegistry.attackerActionsAloneB`,
 Tamarin's reserved names: no protocol rule logs `K` or `KU`, and each of the
-attacker's rules logs one action), and a source
+attacker's rules logs one action), every `Fr` premise taking a name or a variable
+over a carrier whose constructors have equations (`GRuleRegistry.frTakesAtomB`;
+Tamarin's wellformedness check asks a fresh or a message variable,
+`freshFactArguments` in `Theory/Tools/Wellformedness.hs`, and the frontend warns
+where a rule's `Fr` takes anything else), and a source
 table of checked plans: each entry's
 leaves are the plan checker's on its plan from its start, its seeds (if any) in
 front of its goal, with the criteria's own
@@ -3163,7 +3170,11 @@ case per rule that concludes it, as on any premise. So a registry with a rule
 such as `[KU x] --> [KD x]` is in the model's part, and passes the checks of the
 requirements of fresh names and of deconstruction before construction
 (`Test/Checker/Chains.lean`). The seed
-(`SeedScope`): it has no constraint but formulas, as `enterSeed` builds it, and
+(`SeedScope`), which the tactics write in normal form before the search
+(`Ctx.toNormal`, as Tamarin keeps every term of a constraint system in normal form),
+so that it is in normal form (`SeedScope.normal`, which no check decides:
+`Ctx.normal_toNormal`) and the checks below read it so: it has no constraint but
+formulas, as `enterSeed` builds it, and
 the last position the step case of an induction has (`Ctx.formulasAndLastB`), so
 it records every step as a node, applies no destructor
 (`Ctx.constructorOnlyB`), its universals are guarded by actions other than the
@@ -3182,11 +3193,16 @@ of its public names has a prime (`Ctx.unprimedNamesB`, as for the rules), and
 every application of it is at its symbol's arity (`Ctx.wellFormedB`, as the
 frontend checks of every lemma; a lemma written in Lean that applies `pair` to
 one argument is outside); with
-the universals, Tamarin's guardedness, read on the seed. The scope asks the same
+the universals, Tamarin's guardedness, read on the seed. A lemma may write a term
+another way than its normal form, such as `exp(exp('g', ~x), one)` for
+`'g'^~x`, or a product's factors in another order than the carrier's: its seed
+in normal form is what the search starts from and what the checks read
+(`Test/Search/SeedNormalForm.lean`). The scope asks the same
 guards of the source table's starts (each entry's seeds in front of its goal). For the statement about a lemma
 (`LemmaScope`), the seed's part is four checks the kernel decides on the
 lemma and its reused lemmas: the lemma is closed, the context `certify`
-searches from passes the checks above, the one on names included
+searches from (the seed with the reused lemmas seeded into it, in normal form)
+passes the checks above, the one on names included
 (`Ctx.seedScopeB`), the witness evaluator decides the lemma's negation
 (`TraceEval.decidesB`: every quantifier of it has the guards the evaluator
 reads, as the antecedent's actions guard the outer ones), and the lemma is
@@ -3469,6 +3485,12 @@ closer of irreducible applications reads the case off the resolved arguments (`r
 where a normal-form pattern of the case reads an argument no condition marks, the search evaluates
 that argument's definition by the variants of its symbol (`acceptedMoves_ne_nil_of_unevaluated`).
 The gap keeps the residual cases (`ReducibleResidual`).
+Nor is a fresh name nodes of two classes take (`movesAt_freshTwice`): every context the checker
+reaches from a seed in normal form is in normal form (`Reached.normal`, through the invariant
+framework's account of a case, `ReductionCase.normal`), the tactics write the seed in normal form
+before the search (`Ctx.toNormal`, `SeedScope.normal`), and every `Fr` takes a name or a variable
+(`ModelScope.frTakesAtom`), so the nodes of a leaf take fresh names in normal form
+(`freshTakenNormal_of_normal`), which the check and the search then compare alike.
 
 | Gap (`CarrierGaps`) | Conclusion | Fact its proof reads today, and WireGuard's counterexample | Gap-map row |
 |---|---|---|---|
@@ -3476,7 +3498,6 @@ The gap keeps the residual cases (`ReducibleResidual`).
 | `equation` | an open leaf with an equation it does not satisfy has a move | `TermFacts.argwise` | 13, 14, 17 |
 | `sort` | … with a sort condition it does not meet | `TermFacts.constructorsNormal`, `TermFacts.argwise` | 13, 16, 17 |
 | `reducible` | … with a reducible normal-form condition that is a residual case (`ReducibleResidual`): elsewhere the closer of irreducible applications closes the leaf, or the search evaluates a definition (`reducible_residual`) | the residual cases: a condition up to the arrangement of AC factors or at a symbol without a table (`mult`, `inv`), which normal deduction's `kuCancels` judges; an argument the definitions resolve to no normal form (`?3 = mult(?1, ?2)` with `?2 = inv(?1)`); an argument defined by an unmarked application the search does not evaluate (a renaming, or a part of an equation between argument-wise applications) | 12, 13, 17 |
-| `freshTwice` | … with a fresh name nodes of two classes take | only that the fresh names the nodes take are in normal form (`FreshTakenNormal`, `movesAt_freshTwice_of_normal`); not proved over Diffie–Hellman, where it needs every reached context in normal form and `Fr` of a variable (Tamarin's wellformedness check, which the scope does not ask: `Fr(exp(~x, one))` takes `~x`) | reached contexts in normal form |
 | `unopened` | … with a formula it has not opened | `TermFacts.constructorsNormal`, a structural carrier (`Ctx.normal_of_structural`) | 12, 16 |
 | `trace` | no open leaf fails only the trace check | `TermFacts`, `DeconstructionFirst.ruleOkB` (`d_exp_0`, `d_exp_1`, `d_mult_0`, `d_mult_1`, `d_inv_0` fail it) | 15, 16 |
 
