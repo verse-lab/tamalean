@@ -198,8 +198,8 @@ jobs:
     name: "WireGuard example"
     needs: build
     # On the default instance Lean was killed while it built WireGuard's `sources` (exit code 137,
-    # most likely out of memory: the kernel's check of it took about 9 GB on a laptop).  CodeBuild's
-    # label override asks for a larger instance for this job only.
+    # most likely out of memory).  CodeBuild's label override asks for a larger instance for this
+    # job only.
     runs-on:
       - codebuild-tamalean-${{ github.run_id }}-${{ github.run_attempt }}
       - instance-size:large
@@ -253,9 +253,6 @@ jobs:
       # from the cache for a module it does not rebuild.  A warning a test pins with
       # `#guard_msgs` is not logged, so it does not count.  (Lean's option `warningAsError` would
       # turn those into errors too, and break the two that `Test/Tactics/NativeCheck.lean` pins.)
-      # WireGuard's example library (`Tamalean.Examples.WireGuard`, not a default target): the model
-      # read from its `.spthy` file, its sources lemma by `certify by_induction 35 ranked_by oracle`, and
-      # the lemmas that prove.  About 10 minutes on a laptop.  `--wfail` fails it on a warning, a `sorry`
-      # among them.
+      # WireGuard's example library (`Tamalean.Examples.WireGuard`, not a default target).
       - name: Build the WireGuard example
         run: lake build --wfail Tamalean.Examples.WireGuard
