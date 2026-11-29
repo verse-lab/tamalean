@@ -13,22 +13,25 @@ Tamarin runs the model: the oracle ranks none of these lemmas' goals, so the ord
 smart ranking.  In the search's own order `first_message_exec` gives no verdict within 30
 minutes.
 
-**Not yet proved, and left out.**  `certify` gives no proof of the three security lemmas yet.
-Measured on 2026-11-27 on a laptop, over the refined table, with the two loop lemmas seeded
-(`certify F with [loopResp, loopInit] ranked_by R`, Tamarin's `[reuse]`; `with` comes before
-`ranked_by`), ranked by Tamarin's smart ranking and by the loop-breaker rule this example used before
-the oracle was ported, with and without the product split and forbidden exponentiation: every run of `auth_resp`, `auth_init` and `forward_secrecy` runs out of fuel at 26, 36 and
-52, except `auth_init` at 52 under the rule with the split, which gives no verdict within 30
-minutes.  The paths took Tamarin's goals in Tamarin's order but spent more moves on them.  Since
-then a refined table's cases solve the premises of the steps the sources lemma brings, a source
-case's unification with its use comes first, and the table's `exp` entry applies at a named
-product, as Tamarin's source of `KU(x^y)` does (`Constraint.foundAfterDefs`).  Ranked by the
-oracle, every run still runs out of fuel at 26, and at 36 and 52 every run but `auth_init` at 36
-gives no verdict within 30 minutes; `forward_secrecy`'s paths end at the `KU` of a product, which
-the product split splits into its factors'.  With the forbidden exponentiation added too,
-`auth_resp` proves at 36; it is not in this file yet.
+The security lemmas `auth_resp` and `auth_init` take the two loop lemmas seeded, as Tamarin
+reuses its `[reuse]` lemmas: `certify 36 with [loopResp, loopInit] ranked_by oracle` (`with`
+comes before `ranked_by`).  Both prove only with changes that came after the loop lemmas.
+`auth_resp` needs the product split, the table's `exp` entry at a named product
+(`Constraint.foundAfterDefs`) and the forbidden exponentiation.  `auth_init` needs the
+refined table's cases to keep the atoms of the sources lemma and none of its formulas
+(`SourceEntry.unseed`), as Tamarin's refined sources do: before, four cases of the entry for
+`KU(~x)` kept the sources lemma's formulas, which the search instantiated and split again, and
+every failing path of `auth_init` left Tamarin's proof there.  Before these changes (measured on
+2026-11-27 on a laptop), every run of the three security lemmas ran out of fuel at 26, 36 and 52
+or gave no verdict within 30 minutes, ranked by the oracle, by Tamarin's smart ranking or by the
+loop-breaker rule this example used before the oracle was ported.  The kernel checks each plan
+in pieces (`tamalean.kernelPieceNodes`).
 
-Tamarin proves them in 89, 108 and 670 steps.
+**Not yet proved, and left out.**  `certify` gives no proof of `forward_secrecy` yet: its search
+makes moves that Tamarin's proof does not make, and the work under way removes them.
+
+Tamarin proves the three security lemmas in 89, 108 and 670 steps; `certify`'s plans of
+`auth_resp` and `auth_init` have 652 and 731 nodes.
 -/
 
 @[expose] public section
@@ -54,5 +57,31 @@ initiator's first message, with neither party corrupted.  `certify` builds the t
 of its search, and the kernel checks it. -/
 theorem first_message_exec : Lemmas.first_message_exec := by
   certify 26 ranked_by oracle
+
+/-- `loop_induction_resp`, ready to be seeded, as Tamarin reuses it in the lemmas after it
+(`[reuse]`). -/
+def loopResp : ReusableLemma registry := ReusableLemma.ofFullAttacker
+  (show ModuloTheory.Holds registry.withDestructorConstructions _ from loop_induction_resp)
+
+/-- `loop_induction_init`, ready to be seeded, as Tamarin reuses it in the lemmas after it
+(`[reuse]`). -/
+def loopInit : ReusableLemma registry := ReusableLemma.ofFullAttacker
+  (show ModuloTheory.Holds registry.withDestructorConstructions _ from loop_induction_init)
+
+/-- **`lemma auth_resp`**: a responder that receives the first transport message of a session,
+and commits to its keys, agrees with an initiator that sent that message before, on both
+parties and both keys, unless one of the two parties is corrupted.  `certify` proves it at the
+fuel 36, with the two loop lemmas seeded (`loopResp`, `loopInit`), as Tamarin reuses them, and
+ranked by the model's oracle. -/
+theorem auth_resp : Lemmas.auth_resp := by
+  certify 36 with [loopResp, loopInit] ranked_by oracle
+
+/-- **`lemma auth_init`**: an initiator that receives the responder's handshake message, and
+commits to its keys, agrees with a responder that sent that message before, on both parties and
+both keys, unless one of the two parties is corrupted.  `certify` proves it at the fuel 36, with
+the two loop lemmas seeded (`loopResp`, `loopInit`), as Tamarin reuses them, and ranked by the
+model's oracle. -/
+theorem auth_init : Lemmas.auth_init := by
+  certify 36 with [loopResp, loopInit] ranked_by oracle
 
 end Tamalean.Examples.WireGuard.Proofs
