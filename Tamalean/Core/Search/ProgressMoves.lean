@@ -431,11 +431,19 @@ theorem acceptedMoves_ne_nil_of_notBefore {registry : GRuleRegistry Sig}
     acceptedMoves registry D ctx memo next ≠ [] := by
   have hφ := notBefore_mem_of_mem_readCtx hφ'
   have hc : checkReductionFromR registry D next ctx (.splitNotBefore i j) =
-      some [next.case registry.theory [Constraint.eqIdx i j] ctx,
-        next.case registry.theory [Constraint.ltIdx j i] ctx] := by
-    simp [checkReductionFromR, checkReductionFrom, checkSplitNotBeforeReduction, hφ]
+      some (if nodesApart ctx i j then [next.case registry.theory [Constraint.ltIdx j i] ctx]
+        else [next.case registry.theory [Constraint.eqIdx i j] ctx,
+          next.case registry.theory [Constraint.ltIdx j i] ctx]) := by
+    simp only [checkReductionFromR, checkReductionFrom, checkSplitNotBeforeReduction,
+      List.contains_iff_mem.mpr hφ, ↓reduceIte]
+    split <;> rfl
   -- each case adds what the leaf lacks
   obtain ⟨m, hm⟩ := accept_of_progress hc fun c hc => by
+    have hc : c ∈ [next.case registry.theory [Constraint.eqIdx i j] ctx,
+        next.case registry.theory [Constraint.ltIdx j i] ctx] := by
+      split at hc
+      · exact List.mem_cons_of_mem _ hc
+      · exact hc
     rcases List.mem_cons.mp hc with rfl | hc
     · refine progresses_cons (by unfold Constraint.eqIdx; split <;> rfl) fun hin => hcls ?_
       rw [Constraint.toNormal_eqIdx] at hin

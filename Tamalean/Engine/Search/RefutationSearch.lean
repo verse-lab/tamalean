@@ -3264,7 +3264,11 @@ which Tamarin's constraint solving does:
   the slot, one case per action of the node that it can be, with their equations;
 * **a negated ordering `¬(#i < #j)` that the context leaves open** (`notBeforeMoves`): the
   trace's layout follows the orderings, and reads no negated one.  Tamarin splits it when it
-  is inserted (`S_{¬,⋖}`); the search splits it only here, where it is still undecided;
+  is inserted (`S_{¬,⋖}`); the search splits it only here, where it is still undecided.  Where
+  the context records nodes of different rules at the two slots, the split has one case, the
+  ordering, and Tamarin's ranking takes it with the simplifier's moves (`goalClass`): Tamarin's
+  simplifier evaluates the equation of the two to false (`evalFormulaAtoms`), and no split
+  arises;
 * **an occurrence of a fact that no step supplies** (`producerAtMoves`): the search chases a
   fact pattern once, at its frontmost occurrence, and solves the other open premise positions of
   the pattern here, as Tamarin solves every premise of every node; its last tier solves every

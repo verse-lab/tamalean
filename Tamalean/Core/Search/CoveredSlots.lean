@@ -1546,8 +1546,9 @@ theorem splitNotBefore_plain {i j : TimeMetaId}
     AddsPlain registry.theory ctx cases := by
   unfold checkSplitNotBeforeReduction at h
   split at h
-  · cases h
-    exact AddsPlain.append (AddsPlain.case (by simp)) (AddsPlain.case (by simp))
+  · split at h <;> cases h
+    · exact AddsPlain.case (by simp)
+    · exact AddsPlain.append (AddsPlain.case (by simp)) (AddsPlain.case (by simp))
   · cases h
 
 theorem chainStep_plain [RegistryEvidence registry] {s : TimeMetaId} {k : Nat} {t : TimeMetaId}

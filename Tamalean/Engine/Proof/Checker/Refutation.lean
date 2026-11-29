@@ -227,7 +227,11 @@ inductive Reduction (Sig : GProtocolSignature) where
   | kdBeforeKu (t : Sig.GTermPattern) (i j : TimeMetaId)
   /-- **Case split on a negated ordering** `¬(#i < #j)` of the context: `#i = #j`, or `#j < #i`.
   Tamarin's constraint rule `S_{¬,⋖}` (`insertFormula`, `Reduction.hs`), which replaces the
-  negated atom by the disjunction of the two. -/
+  negated atom by the disjunction of the two.  Where the context records nodes of different rules
+  at `#i` and `#j` (`nodesApart`), there is no first case: the only case is `#j < #i`.  Tamarin's
+  simplifier evaluates the equation of two such nodes to false (`partialAtomValuation`, through
+  `evalFormulaAtoms`, `Theory/Constraint/Solver/Simplify.hs`), which leaves the ordering.  Sound on
+  every trace. -/
   | splitNotBefore (i j : TimeMetaId)
   /-- **Two nodes at one time point**: the slots `s` and `t` are one time point of the context
   (`s = t`, or its `#a = #b` atoms identify them), and the context records a node at each

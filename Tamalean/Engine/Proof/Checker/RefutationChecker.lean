@@ -501,12 +501,14 @@ def ruleAtSlot? (ctx : Ctx Sig) (slot : TimeMetaId) : Option (GLawfulProtocolRul
   (nodesAt ctx slot).head?.map (·.rule)
 
 /-- The `splitNotBefore i j` reduction: the context has `¬(#i < #j)`; then `#i = #j`, or
-`#j < #i`. -/
+`#j < #i`.  Where the context records nodes of different rules at the two slots
+(`nodesApart`), the two are no one time point, and only the second case is left. -/
 def checkSplitNotBeforeReduction (T : GTheory Sig) (next : Supply) (ctx : Ctx Sig)
     (i j : TimeMetaId) :
     Option (List (Supply × Ctx Sig)) :=
   if ctx.contains (.formula (.atom false (.tLt i j))) then
-    some [next.case T [Constraint.eqIdx i j] ctx, next.case T [Constraint.ltIdx j i] ctx]
+    if nodesApart ctx i j then some [next.case T [Constraint.ltIdx j i] ctx]
+    else some [next.case T [Constraint.eqIdx i j] ctx, next.case T [Constraint.ltIdx j i] ctx]
   else none
 
 /-- The `instantiate φ σ ρ` reduction: `φ` is in the context; its leading universals are
