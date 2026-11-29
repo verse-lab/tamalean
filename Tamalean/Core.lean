@@ -20,6 +20,7 @@ public import Tamalean.Core.Proof.Sources.ConsumeBridgeSound
 public import Tamalean.Core.Normalized.DeconChain
 public import Tamalean.Core.Proof.Sources.Deduction
 public import Tamalean.Core.Theory.DestructorLayerSound
+public import Tamalean.Core.Theory.TableArgs
 public import Tamalean.Core.Normalized.DestructorFreeSound
 public import Tamalean.Core.FullAttacker.Registry
 public import Tamalean.Core.FullAttacker.Inclusion
@@ -80,6 +81,7 @@ public import Tamalean.Core.Search.GuardedSeed
 public import Tamalean.Core.Search.MatchModuloShapes
 public import Tamalean.Core.Search.SearchConcrete
 public import Tamalean.Core.Search.Invariant.Pieces
+public import Tamalean.Core.Search.Invariant.LayerTables
 public import Tamalean.Core.Search.Invariant.Decompositions
 public import Tamalean.Core.Search.Invariant.Shape
 public import Tamalean.Core.Search.Invariant.NormalConditions

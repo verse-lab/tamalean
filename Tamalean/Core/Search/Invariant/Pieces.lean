@@ -1358,9 +1358,25 @@ def caseArgsB (T : GTheory Sig) (c : Variant Sig.toGTermSignature) : Bool :=
     else argNormalB T p
 
 /-- **The argument patterns of every case of the carrier's tables are as the closer of
-irreducible applications reads them** (`caseArgsB`). -/
+irreducible applications reads them** (`caseArgsB`).  Every carrier of the frontend has it by
+construction where its ground equations' argument patterns are closed or mention no head of a
+ground right-hand side (`TablesArgsNormal.withDestructors`); the kernel decides it otherwise
+(`TablesArgsNormal.of_decide`). -/
 def TablesArgsNormal (registry : GRuleRegistry Sig) : Prop :=
   ∀ V ∈ registry.theory.variants, ∀ c ∈ V.cases, caseArgsB registry.theory c = true
+
+/-- **The check of the argument patterns of the carrier's tables** (`TablesArgsNormal`), as one
+test. -/
+def _root_.Tamalean.Core.GTheory.tablesArgsNormalB (T : GTheory Sig) : Bool :=
+  T.variants.all fun V => V.cases.all (caseArgsB T)
+
+/-- **A carrier that passes the check has its tables' argument patterns as the closer reads
+them**: the kernel decides the check for a model whose carrier the proof by construction does not
+cover (`TablesArgsNormal.withDestructors`). -/
+theorem TablesArgsNormal.of_decide {registry : GRuleRegistry Sig}
+    (h : registry.theory.tablesArgsNormalB = true) : TablesArgsNormal registry := by
+  simp only [GTheory.tablesArgsNormalB, List.all_eq_true] at h
+  exact h
 
 /-- **A pattern that passes `argNormalB` has normal-form instances under normal values.** -/
 theorem argNormalB_sound (T : GTheory Sig) {nv : Sig.TermValuation}
@@ -1661,29 +1677,30 @@ once per model. -/
 def _root_.Tamalean.Core.GTheory.variantsShapedB (T : GTheory Sig) : Bool :=
   T.variants.all fun V => V.cases.all fun c =>
     c.args.length == V.arity && c.patterns.all (·.passes ShapeTest.scope) &&
-      c.normal.all (appliedNormalB T) && caseArgsB T c
+      c.normal.all (appliedNormalB T)
 
 /-- **A carrier whose tables are consequences of the equations it decides has the laws of its
 tables**: each table is sound modulo every extension of the equations `E`
 (`SymbolVariants.SoundModulo`), so it says what an application is under the normalizer that
-decides `E` (`SymbolVariants.SoundModulo.sound`), and the shape check holds
-(`GTheory.variantsShapedB`).  A model of the frontend has it with the equations it is about
-(`ModuloTheory.faithful`) and its layer's tables (`RTheory.withDestructors_variants_soundModulo`),
-over Diffie–Hellman too. -/
+decides `E` (`SymbolVariants.SoundModulo.sound`), the shape check holds
+(`GTheory.variantsShapedB`), and the argument patterns are as the closer of irreducible
+applications reads them (`TablesArgsNormal`).  A model of the frontend has it with the equations
+it is about (`ModuloTheory.faithful`), its layer's tables
+(`RTheory.withDestructors_variants_soundModulo`) and their argument patterns
+(`TablesArgsNormal.withDestructors`), over Diffie–Hellman too. -/
 theorem TableLaws.of_soundModulo {registry : GRuleRegistry Sig}
     (E : Normalization.Equations Sig.toGTermSignature)
     (hE : Normalization.IsNormalizingFor E registry.theory.normTerm)
     (hV : ∀ V ∈ registry.theory.variants, V.SoundModulo E)
-    (hs : registry.theory.variantsShapedB = true) : TableLaws registry where
+    (hs : registry.theory.variantsShapedB = true) (ha : TablesArgsNormal registry) :
+    TableLaws registry where
   sound V h := (hV V h).sound hE
   shaped V h c hc := by
     simp only [GTheory.variantsShapedB, List.all_eq_true, Bool.and_eq_true, beq_iff_eq] at hs
-    exact (hs V h c hc).1.1
+    exact (hs V h c hc).1
   normalApplied V h c hc := by
     simp only [GTheory.variantsShapedB, List.all_eq_true, Bool.and_eq_true, beq_iff_eq] at hs
-    exact (hs V h c hc).1.2
-  argsNormal V h c hc := by
-    simp only [GTheory.variantsShapedB, List.all_eq_true, Bool.and_eq_true, beq_iff_eq] at hs
     exact (hs V h c hc).2
+  argsNormal := ha
 
 end Tamalean.Core.Refutation.Search

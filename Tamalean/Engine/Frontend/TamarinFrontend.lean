@@ -1564,8 +1564,13 @@ rewrite theory of `theory` with the layer of equations `layer`:
   is, as they are consequences of the equations the registry is about
   (`TableLaws.of_soundModulo`, `RTheory.withDestructors_variants_soundModulo`): Diffie–Hellman's
   table of exponentiation (`DHGroup.rtheory_variants_soundModulo`), the tables of the ground
-  equations' heads, and no other; and their patterns pass the shape tests, which the kernel
-  decides.
+  equations' heads, and no other; their patterns pass the shape tests, which the kernel decides;
+  and their argument patterns are as the closer of irreducible applications reads them, by
+  construction (`TablesArgsNormal.withDestructors`): the builtin's tables have them so
+  (`DHGroup.rtheory_caseArgs`, `RTheory.caseArgs_of_nil`), and the kernel decides that the
+  ground equations' argument patterns are closed or mention no head of a ground right-hand side
+  (`DestructorRules.groundArgsB`).  Where that proof does not elaborate, the kernel decides the
+  law itself (`TablesArgsNormal.of_decide`).
 * `{registry}_searchFacts` (`SearchFacts`): the carrier's shape law, over the layer
   (`RTheory.withDestructors_shapeLaw`: the builtin's symbols and its groups' operations are no
   destructors, and every equation's head is a destructor or its right-hand side is kept), or over
@@ -1585,7 +1590,10 @@ def emitCarrierLaws (registry : String) (theory : Option String) (layer : String
   let baseTables := match theory with
     | some "diffie-hellman" => "Tamalean.Theories.DHGroup.rtheory_variants_soundModulo theorySymbols"
     | _ => "Tamalean.Core.RTheory.variants_soundModulo_of_nil _ rfl"
-  discard <| tryEmitCmd (s!"set_option Elab.async false in
+  let baseArgs := match theory with
+    | some "diffie-hellman" => "Tamalean.Theories.DHGroup.rtheory_caseArgs theorySymbols"
+    | _ => "Tamalean.Core.RTheory.caseArgs_of_nil _ rfl"
+  let tableLaws (argsNormal : String) := s!"set_option Elab.async false in
 " ++
     s!"theorem {registry}_tableLaws : Tamalean.Core.Refutation.Search.TableLaws {registry} :=
 " ++
@@ -1595,7 +1603,15 @@ def emitCarrierLaws (registry : String) (theory : Option String) (layer : String
 " ++
     s!"      ({baseTables}))
 " ++
-    "    (by decide +kernel)")
+    s!"    (by decide +kernel)
+" ++
+    s!"    ({argsNormal})"
+  unless ← tryEmitCmd (tableLaws <|
+      s!"Tamalean.Core.Refutation.Search.TablesArgsNormal.withDestructors ({base}) {layer} _ _
+" ++
+      s!"      rfl rfl rfl ({baseArgs}) (by decide +kernel)") do
+    discard <| tryEmitCmd (tableLaws
+      "Tamalean.Core.Refutation.Search.TablesArgsNormal.of_decide (by decide +kernel)")
   let searchFacts := s!"set_option Elab.async false in
 " ++
     s!"theorem {registry}_searchFacts : Tamalean.Core.Refutation.Search.SearchFacts {registry} :=
