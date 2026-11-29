@@ -2,6 +2,7 @@ module
 
 import Tamalean.Theories.DHGroup.Theory
 public import Tamalean.Core.Theory.DestructorLayerSound
+public import Tamalean.Core.Theory.TableArgs
 import Tamalean.Core.Theory.SpineSubterm
 public import Tamalean.Theories.DHGroup.NormalizeSpec
 import Tamalean.Theories.DHMonoid.NormalizeSpec
@@ -15,6 +16,11 @@ public import Mathlib.Data.Finset.Basic
 substantive fact is that `top` never manufactures foreign structure: every subterm of a
 group normal form is a `mult`/`inv`/`one` node or a subterm of an argument's signed bag,
 and the bags' atoms are subterms of the arguments (`gflat_atoms`).
+
+Its table of exponentiation has its argument patterns as the closer of irreducible
+applications reads them over every layer (`rtheory_caseArgs`), so the carrier of every model
+over the group has the law where its ground equations do
+(`Search.TablesArgsNormal.withDestructors`).
 -/
 
 public section
@@ -250,5 +256,21 @@ theorem rtheory_composable : (rtheory S).Composable where
   topCanon := top_topCanon S
   alien_subterm := rtheory_alien_subterm S
   equations_inTheory := rtheory_equations_inTheory S
+
+/-- **The argument patterns of the table of exponentiation are as the closer of irreducible
+applications reads them over every layer** (`RTheory.CaseArgs`): the base `exp(?0, ?1)` of a
+tower that collapses or does not, under the case's normal-form condition, at `exp`, whose table
+the search splits on; the metavariables; and `one` and `DH-neutral`, closed and their own normal
+forms (`canon_one`, `canon_neutral`). -/
+theorem rtheory_caseArgs : (rtheory S).CaseArgs := by
+  intro V hV c hc
+  obtain rfl : V = expVariants S := List.mem_singleton.mp hV
+  have hone := canon_norm_eq S _ (canon_one S)
+  have hneu := canon_norm_eq S _ (canon_neutral S)
+  simp only [expVariants, List.mem_cons, List.not_mem_nil, or_false] at hc
+  rcases hc with rfl | rfl | rfl | rfl | rfl <;>
+    simp [RTheory.caseArgsB, RTheory.splitTableOf, RTheory.rNorm, rtheory, expVariants,
+      variantUnitExponent, variantNeutralBase, variantCollapse, variantTower, variantIrreducible,
+      mv, hone, hneu]
 
 end Tamalean.Theories.DHGroup

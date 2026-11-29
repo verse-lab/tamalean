@@ -157,6 +157,12 @@ example : Normalization.Generic baseRegistry.theory.normTerm := baseRegistry_gen
 with no heads of the base, emitted by the frontend (`emitGroundHeads`). -/
 example : Tamalean.Core.Refutation.Search.GroundHeads registry.theory groundRules fun _ => false :=
   registry_groundHeads
+/-- The tables' argument patterns are as the closer of irreducible applications reads them, by
+construction (`TablesArgsNormal.withDestructors`): the base has no table, and the argument
+patterns of `verify(sign(m, k), pk(k)) = true` mention no `true`. -/
+example : Tamalean.Core.Refutation.Search.TablesArgsNormal registry :=
+  .withDestructors _ equationRules _ _ rfl rfl rfl (RTheory.caseArgs_of_nil _ rfl)
+    (by decide +kernel)
 end GrDestr
 
 /-! ## `diffie-hellman`, with a destructor -/
@@ -212,7 +218,36 @@ inside `sign(m, k)`. -/
 example : Tamalean.Core.Refutation.Search.GroundHeads registry.theory groundRules
     fun f => !(Tamalean.Theories.DHGroup.rtheory theorySymbols).isOpaque f :=
   registry_groundHeads
+/-- The tables' argument patterns are as the closer of irreducible applications reads them, by
+construction (`TablesArgsNormal.withDestructors`): the cases of `exp`
+(`DHGroup.rtheory_caseArgs`), and those of `verify`. -/
+example : Tamalean.Core.Refutation.Search.TablesArgsNormal registry :=
+  .withDestructors _ equationRules _ _ rfl rfl rfl
+    (Tamalean.Theories.DHGroup.rtheory_caseArgs theorySymbols) (by decide +kernel)
 end GrDH
+
+/-! ## A ground equation whose argument mentions a ground right-hand side's head
+
+`f(<true, x>) = true`: the argument pattern `<true, ?x>` of the case of `f`'s table that is the
+equation has a metavariable and mentions `true`, the head of a ground right-hand side, at which
+the carrier is not argument-wise (`destrOpaque`).  So it is no pattern the closer of irreducible
+applications reads (`caseArgsB`), the model's carrier does not have the law
+(`TableLaws.argsNormal`), and the frontend emits no `registry_tableLaws`: the model is outside
+the completeness theorem's class.  The model's base, without the equation, has it. -/
+
+tamarin_theory GrNested
+functions: f/1, true/0
+equations: f(<true, x>) = true
+rule R: [ Fr(~k) ] --> [ Out(f(<true, ~k>)) ]
+end
+
+namespace GrNested
+example : equationRules.groundArgsB = false := by decide +kernel
+example : Tamalean.Core.Refutation.Search.TableLaws baseRegistry := baseRegistry_tableLaws
+/-- error: Unknown identifier `registry_tableLaws` -/
+#guard_msgs in
+example : Tamalean.Core.Refutation.Search.TableLaws registry := registry_tableLaws
+end GrNested
 
 /-! ## Rejection -/
 
