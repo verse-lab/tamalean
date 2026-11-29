@@ -30,8 +30,8 @@ and the one where `?Y^~x` keeps its symbol marks it irreducible (`Constraint.irr
 which the rules of other heads close at once.  The attack is found: `certify` reports the one
 where the attacker sends `DH-neutral`.
 
-A term the sorts of its arguments leave one case, `'g'^~x` with `~x` fresh, is not split: its
-split would only mark it (`Checker.oneCase`).
+A term the sorts of its arguments leave one case, `'g'^~x` with `~x` fresh, is not split: it is a
+normal form under every value its sorts allow (`Checker.oneCase`).
 -/
 
 @[expose] public section
@@ -72,17 +72,21 @@ sorts leave one case. -/
 #guard (kuSplit? registry {} keyCtx {} (expP (.const "g") (mv 1))).isNone
 
 /-! Where a source table has an entry for `exp` in normal form (`Search.tableGoals`), as a graph
-source, whose use asks the using context for the condition, `'g'^?1` is split all the same: its
-one case adds `irreducible ('g'^?1)` (`Search.sourceNeedsNormal`). -/
+source, whose use asks the using context for the condition, `'g'^?1` is not split either: the use
+meets the condition by the sorts of the arguments (`Checker.normalBySorts`).  `?0^?1` is split
+there, as without the source. -/
 
 /-- An entry whose goal is `KU(exp(?0, ?1))` in normal form; its plan is not read here. -/
 private def normalExpEntry : SourceEntry protocolSig :=
   { goal := Search.bareGoal (expP (mv 0) (mv 1)) (normal := true), plan := .leaf .lean,
     leaves := [] }
 
+#guard (kuSplit? registry { graphSources := SourceEntry.graphSources [normalExpEntry] }
+    keyCtx {} (expP (.const "g") (mv 1))).isNone
+
 #guard match kuSplit? registry { graphSources := SourceEntry.graphSources [normalExpEntry] }
-    keyCtx {} (expP (.const "g") (mv 1)) with
-  | some (.variants l r) => l == expP (.const "g") (mv 1) && r == l
+    keyCtx {} (expP (mv 0) (mv 1)) with
+  | some (.variants l r) => l == expP (mv 0) (mv 1) && r == l
   | _ => false
 
 -- The key is not secret: the attacker sends `'g'` for the share, and the key is `'g'^~x`, which

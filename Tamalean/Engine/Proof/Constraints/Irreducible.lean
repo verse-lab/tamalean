@@ -3,6 +3,7 @@ module
 import Tamalean.Engine.Proof.Constraints.AtomDistinct
 public import Tamalean.Engine.Proof.Constraints.Constraint
 public import Tamalean.Engine.Proof.Constraints.SortedClash
+public import Tamalean.Engine.Proof.Constraints.GroupDegree
 
 /-!
 # Irreducible applications, and the variants of a symbol
@@ -37,9 +38,11 @@ knows a theory: what a symbol's variants are is the carrier's table (`GTheory.va
 * **Decomposition** (`checkIrreducibleEqReduction`, the reduction `irreducibleEq l r p q`).  An
   equation `l = r` whose sides denote the irreducible applications `p` and `q` of one symbol:
   the normal forms of the two sides are `p`'s and `q`'s instances, so their arguments are
-  equal.  At any symbol, with no law of the theory.  Two patterns denote the same term when they
-  are one pattern after the context's definitions are substituted, or the open comparison
-  identifies them (`sameValue`), which needs the carrier's open-comparison law.
+  equal.  An application the table leaves one case by the sorts of its arguments counts as
+  irreducible (`normalAt`).  At any symbol, with no law of the theory but the table's.  Two
+  patterns denote the same term when they are one pattern after the context's definitions are
+  substituted, or the open comparison identifies them (`sameValue`), which needs the carrier's
+  open-comparison law.
 * **The search's test** (`irreducibleClash`).  An irreducible application of `f` that the
   context equates with a term whose normal form is never an application of `f` (a fresh name, a
   pair, another irreducible application, a closed term with another normal form); and an
@@ -252,29 +255,6 @@ def irreducibleClash (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Bool :=
             || rewritingVariant T rirrs f args
       | _ => false
 
-/-! ## Decomposition -/
-
-/-- **The `irreducibleEq l r p q` reduction**: the context's equation `l = r` (split along
-argument-wise heads, `ctxEqPairs`), whose sides denote the same terms as the irreducible
-applications `p` and `q` of one symbol, with as many arguments (`sameValue`, after
-substituting the definitions): one case, with the equations of their arguments. -/
-def checkIrreducibleEqReduction (registry : GRuleRegistry Sig) (next : Supply) (ctx : Ctx Sig)
-    (l r p q : Sig.GTermPattern) : Option (List (Supply × Ctx Sig)) :=
-  if (ctxEqPairs registry.theory ctx).any (fun e => decide (e = (l, r)))
-      && ctx.contains (.irreducible p) && ctx.contains (.irreducible q) then
-    match p, q with
-    | .func f as, .func g bs =>
-        let defs := ctxDefs registry.theory ctx
-        let res := resolveN defs (defs.length + 1)
-        if decide (f = g) && as.length == bs.length
-            && sameValue registry.theory (res l) (res p)
-            && sameValue registry.theory (res r) (res q) then
-          some [next.case registry.theory
-            ((as.zip bs).map (fun e => Constraint.eqTerm e.1 e.2)) ctx]
-        else none
-    | _, _ => none
-  else none
-
 /-! ## The variants of an application -/
 
 /-- **The substitution a split instantiates a variant with**, for the argument patterns `cargs`
@@ -290,31 +270,34 @@ def variantSubst (T : GTheory Sig) (k : Nat) (cargs args : List Sig.GTermPattern
 /-- **A variant no solution reaches**: an equation of an argument with the variant's argument
 pattern cannot hold.  The two clash by the theory's clash test, or the pattern's normal form has
 a head (`variantArgHead`) that the argument's never has, given the metavariables `atoms` the
-context pins to atoms (`mayBeHeaded`). -/
+context pins to atoms (`mayBeHeaded`), or the pattern is the unit of a group the carrier records
+and the argument's degree says it is never the unit (`unitApart`): `'g'^(~a·~b)` takes no case of
+`exp` whose exponent is `one`. -/
 def variantPruned (T : GTheory Sig) (atoms : List TermMetaId) (args : List Sig.GTermPattern)
     (c : Variant Sig.toGTermSignature) : Bool :=
   (args.zip c.args).any fun ap =>
     T.clashTerm ap.1 ap.2 ||
-      match variantArgHead T c ap.2 with
+      (match variantArgHead T c ap.2 with
       | some g => !mayBeHeaded T atoms g ap.1
-      | none => false
+      | none => false) ||
+      unitApart T atoms ap.1 ap.2
 
-/-- **The table leaves the application `f(args)` one case, its own**: of the cases of `f`'s
-table, the arguments prune every one but one (`variantPruned`, with the metavariables `atoms`
-the context pins to atoms), which keeps the application (`Variant.keepsApplication`), with the
-arguments themselves for its argument patterns and no side equation.  Its split would add
-`irreducible (f(args))` and nothing else: what the sorts of its arguments say already.
-`'g'^~x`, with `~x` a fresh name. -/
+/-- **The table leaves the application `f(args)` one case, its own**: every case of `f`'s table
+that the arguments do not prune (`variantPruned`, with the metavariables `atoms` the context pins
+to atoms) keeps the application (`Variant.keepsApplication`).  By the table's law the normal form
+of `f` over the arguments' normal forms is then the instance of such a case's result, a normal
+form: `f` over the arguments' normal forms is itself a normal form (`oneCase_sound`), whatever
+the values are, as their sorts allow.  `'g'^~x`, with `~x` a fresh name, and `'g'^(~a·~b)`,
+whose exponent is never `one` (`unitApart`).  This is where Tamarin computes one variant of the
+term, the term itself (`simpSingleton`, `Theory/Tools/EquationStore.hs:391-397`).  The search
+makes no split on the variants of such an application (`Search.kuSplit?`), and the use of a
+source whose goal asks for the application to be irreducible accepts it as it stands
+(`Constraint.foundAfterDefs`). -/
 def oneCase (T : GTheory Sig) (atoms : List TermMetaId) (f : Sig.FunSym)
     (args : List Sig.GTermPattern) : Bool :=
   match variantsOf T f args.length with
   | none => false
-  | some V =>
-      match V.cases.filter fun c => !variantPruned T atoms args c with
-      | [c] =>
-          let θ := variantSubst T (metaCeil (args.flatMap (·.metas))) c.args args
-          c.keepsApplication f && c.eqs.isEmpty && decide (c.args.map (·.subst θ) = args)
-      | _ => false
+  | some V => V.cases.all fun c => variantPruned T atoms args c || c.keepsApplication f
 
 /-- **The case of a variant**, for the equation of `side = f(args)` with `r` in `ctx`, with new
 metavariables from `k` on: the equations of the arguments with the variant's argument patterns
@@ -354,6 +337,46 @@ def checkVariantsReduction (registry : GRuleRegistry Sig) (next : Supply) (ctx :
               fun c => variantBranch registry.theory k args (.func f args) r c next ctx)
         | none => none
     | _ => none
+  else none
+
+/-! ## Decomposition -/
+
+/-- **`p`, which denotes the side `side` of an equation, is a normal form at its root, by the
+context**: the context says it is irreducible (`Constraint.irreducible`), or `p` is the side after
+the context's definitions `res`, an application of a symbol whose table leaves it one case, its
+own (`oneCase`, with the metavariables `atoms` the context pins to atoms): `'g'^(~a·~b)`.  Either
+way the normal form of its instance is `f` over the normal forms of its arguments'
+(`normalAt_normTerm`). -/
+def normalAt (T : GTheory Sig) (ctx : Ctx Sig) (res : Sig.GTermPattern → Sig.GTermPattern)
+    (atoms : List TermMetaId) (side p : Sig.GTermPattern) : Bool :=
+  ctx.contains (.irreducible p) || (decide (p = res side) && match p with
+    | .func f as => oneCase T atoms f as
+    | _ => false)
+
+/-- **The `irreducibleEq l r p q` reduction**: the context's equation `l = r` (split along
+argument-wise heads, `ctxEqPairs`), whose sides denote the same terms as the applications `p` and
+`q` of one symbol, with as many arguments (`sameValue`, after substituting the definitions), each
+irreducible by the context, or the side itself after the definitions, irreducible by the sorts
+of its arguments (`normalAt`): one case, with the equations of their arguments.  The use of `KU('g'^(~a·~b))` and a source case's
+`KU(?b^?e)`, with `?b^?e` irreducible, decompose so, with no split of the first on its variants:
+`'g'` and `~a·~b` leave `exp` one case. -/
+def checkIrreducibleEqReduction (registry : GRuleRegistry Sig) (next : Supply) (ctx : Ctx Sig)
+    (l r p q : Sig.GTermPattern) : Option (List (Supply × Ctx Sig)) :=
+  let T := registry.theory
+  let defs := ctxDefs T ctx
+  let n := defs.length + 1
+  let res := resolveN defs n
+  let atoms := closeUnderDefs defs n (atomMetas ctx)
+  if (ctxEqPairs T ctx).any (fun e => decide (e = (l, r)))
+      && normalAt T ctx res atoms l p && normalAt T ctx res atoms r q then
+    match p, q with
+    | .func f as, .func g bs =>
+        if decide (f = g) && as.length == bs.length
+            && sameValue T (res l) (res p)
+            && sameValue T (res r) (res q) then
+          some [next.case T ((as.zip bs).map (fun e => Constraint.eqTerm e.1 e.2)) ctx]
+        else none
+    | _, _ => none
   else none
 
 /-! ## The reflected closer on a sorted application with a table -/

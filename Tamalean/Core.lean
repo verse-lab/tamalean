@@ -35,6 +35,7 @@ public import Tamalean.Core.Normalized.FreshnessSound
 public import Tamalean.Core.Theory.FreshSubtermSound
 public import Tamalean.Core.Theory.NamesKept
 public import Tamalean.Core.Proof.Constraints.FreshTwiceSound
+public import Tamalean.Core.Proof.Constraints.GroupDegreeSound
 public import Tamalean.Core.Proof.Constraints.HeadsSound
 public import Tamalean.Core.Proof.Constraints.ImpossibleChainSound
 public import Tamalean.Core.NonRedundant.GuardedInvarianceSound

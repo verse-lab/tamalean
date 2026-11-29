@@ -237,11 +237,14 @@ example : verifySources.entry0.goal =
 -- The attacker knows an application of `verify` that does not reduce only from its arguments or
 -- from `Check`.  The plan splits the `KU` on `verify`'s variants (`variants`), and in the case
 -- that keeps the application uses the entry of `verify` (`solveAction`), whose goal asks the
--- condition the split adds: two cases, each closed.
+-- condition the split adds: two cases, each closed.  The case of `Check`'s output equates the
+-- `KU`'s term with `verify(~n, ~n, pk(k))`, which the table leaves one case, its first argument
+-- being a fresh name and no signature: the two decompose with no split of the second
+-- (`Checker.normalAt`).
 /--
-info: certify: plan of 12 nodes, 4 leaves, all by a reflected closer: openContra ×2, irreducibleHead ×1, timeGuardClash ×1, 0 eager splits, 0 merges, checked over non-redundant traces
+info: certify: plan of 11 nodes, 4 leaves, all by a reflected closer: openContra ×2, irreducibleHead ×1, timeGuardClash ×1, 0 eager splits, 0 merges, checked over non-redundant traces
 ---
-info: certify: census: variants 3, decomposeFormula 2, irreducibleEq 2, solveAction 1; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
+info: certify: census: decomposeFormula 2, irreducibleEq 2, variants 2, solveAction 1; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 -/
 #guard_msgs in
 set_option tamalean.certifyStats true in

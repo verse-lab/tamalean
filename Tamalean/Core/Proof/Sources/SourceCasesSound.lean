@@ -9,6 +9,8 @@ public import Tamalean.Engine.Proof.Checker.LeafPlanChecker
 import Tamalean.Core.Proof.Checker.InstantiateSound
 import Tamalean.Core.Proof.Checker.LeafPlanCheckerSound
 import Tamalean.Core.Proof.Constraints.IrreducibleSound
+import Tamalean.Core.Proof.Constraints.OpenEqualitySound
+import Tamalean.Core.Proof.Constraints.SortedClashSound
 
 /-!
 # Source tables: the covering theorem
@@ -154,6 +156,44 @@ theorem Constraint.foundIn_holds {registry : GRuleRegistry Sig} {dt : GDetailedT
     (h : c.foundIn xs = true) : c.holds registry dt tv iv π :=
   hxs _ (List.contains_iff_mem.mp h)
 
+/-- **A goal's normal-form condition that a use meets by its sorts holds at the use**
+(`normalBySorts`): in a context that holds, the metavariables it pins to atoms denote atoms
+(`atomMetas_sound`, through its definitions), so `f` over the normal forms of the use's values is
+a normal form (`oneCase_sound`).  Those are the values of the condition's arguments under the
+normal forms of the use's values: each argument is a normal form there (`evalNormal_sound`), with
+the normal form of the use's pattern after the definitions (`resolveN_ctxDefs_sound`). -/
+theorem normalBySorts_holds {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
+    {ctx : Ctx Sig} {tv : Sig.TermValuation} {iv : TimeValuation}
+    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) {θ : TermMetaId → Sig.GTermPattern}
+    {q : Sig.GTermPattern} (h : normalBySorts registry.theory ctx θ q = true) :
+    Irreducible registry.theory q (fun m => (θ m).eval tv) := by
+  cases q with
+  | metaVar _ | fresh _ | const _ => simp [normalBySorts] at h
+  | func f qs =>
+  simp only [normalBySorts, Bool.and_eq_true, List.all_eq_true] at h
+  obtain ⟨hqs, hoc⟩ := h
+  have hat := closeUnderDefs_sound registry.theory tv (ctxDefs_sound registry henv)
+    ((ctxDefs registry.theory ctx).length + 1) (IsAtomNorm registry.theory)
+    (fun a b h ha => by simpa [IsAtomNorm, h] using ha) (atomMetas_sound registry henv)
+  have key := oneCase_sound registry.theory hat hoc
+  -- the normal-form values of the use's patterns
+  have hnv : ∀ x, registry.theory.normTerm (registry.theory.normTerm ((θ x).eval tv)) =
+      registry.theory.normTerm ((θ x).eval tv) := fun x => registry.theory.normTerm_idempotent _
+  have hargs : (qs.map fun p => resolveN (ctxDefs registry.theory ctx)
+      ((ctxDefs registry.theory ctx).length + 1) (p.subst θ)).map
+        (fun a => registry.theory.normTerm (a.eval tv)) =
+      qs.map (·.eval fun x => registry.theory.normTerm ((θ x).eval tv)) := by
+    rw [List.map_map]
+    refine List.map_congr_left fun p hp => ?_
+    simp only [Function.comp_apply]
+    rw [resolveN_ctxDefs_sound henv, GTermPattern.eval_subst,
+      ← evalNormal_sound registry.theory hnv p (hqs p hp)]
+    exact (normTerm_eval_normVal registry.theory _ p).symm
+  rw [hargs] at key
+  unfold Irreducible
+  rw [GTermPattern.eval_func]
+  exact key
+
 /-- **A normal-form condition of a goal found after the context's definitions holds at the use**
 (`Constraint.foundAfterDefs`): the context's condition `irreducible q'`, with `q'` the instance of
 the goal's pattern `q` at the patterns `τ`, holds; the instance of each of `τ`'s patterns is a part
@@ -169,7 +209,11 @@ theorem Constraint.foundAfterDefs_holds {registry : GRuleRegistry Sig} {dt : GDe
     (iv' : TimeValuation) : c.holds registry dt (fun m => (θ m).eval tv) iv' π := by
   cases c with
   | irreducible q =>
-      simp only [Constraint.foundAfterDefs, List.any_eq_true] at h
+      simp only [Constraint.foundAfterDefs, Constraint.foundAsInstance, Bool.or_eq_true,
+        List.any_eq_true] at h
+      rcases h with h | h
+      swap
+      · exact normalBySorts_holds henv h
       obtain ⟨q', hq', hτ⟩ := h
       split at hτ
       · rename_i τ hm

@@ -1877,7 +1877,7 @@ criteria settle otherwise (`settled t s`) has no origin move: its split, or the 
 is merged into, solves it.  A `KU t` whose deconstruction the criteria forbid (`kdForbidden`) has
 its origin taken: the rules that log it, whose `coerce` branch a forbidden pattern closes, as
 Tamarin solves such a `KU` goal by its construction rules alone.  So does a `KU t` that a graph
-source applies to (`bySource`, `sourceApplies`), an entry of the model's source table among them:
+source applies to (`bySource`, `sourceAppliesEarly`), an entry of the model's source table among them:
 `solveAction` takes its cases, as Tamarin solves a goal by its precomputed sources first
 (`solveWithSource`). -/
 def originMove? (settled : Sig.GTermPattern → TimeMetaId → Bool) (ctx : Ctx Sig)
@@ -2232,9 +2232,48 @@ tier (`backstopMoves`), which it consults only where no other tier offers a move
 fuel. -/
 def rawChaseBound : Nat := 3
 
+/-- **A graph source of the data is for applications of `f` in normal form**: a source whose
+goal is `KU(f(…))` with the condition that the application is irreducible, as the entry of a
+source table for such a symbol is (`tableGoals`).  Such a source applies at a use only where the
+using context has that condition. -/
+def sourceNeedsNormal (D : CriteriaData Sig) (f : Sig.FunSym) : Bool :=
+  D.graphSources.any fun g => match g.goalAction? with
+    | some (.KU (.func h _), _) => decide (h = f) && !g.normalMetas.isEmpty
+    | _ => false
+
+/-- **The use `u` of the graph source `g` meets a normal-form condition of the goal only by the
+sorts of its patterns**: a condition `irreducible q` of the goal that the context has neither
+renamed as written (`Constraint.foundInCtx`, `Constraint.renameSafe`) nor for an instance of `q`
+(`Constraint.foundAsInstance`), which the use meets by the sorts of its arguments
+(`normalBySorts`, in `Constraint.foundAfterDefs`).  `'g'^~x` at the entry of `KU(exp(?0, ?1))`,
+whose split on the variants of `exp` used to write the condition. -/
+def metOnlyBySorts (registry : GRuleRegistry Sig) (g : GraphSource Sig) (ctx : Ctx Sig)
+    (u : EntryUse Sig) : Bool :=
+  let known := g.knownMetas ctx u
+  g.goal.any fun c => match c with
+    | .irreducible _ =>
+        !((c.renameSafe registry.theory u.termOf u.slotOf known
+            && (c.rename u.termOf u.slotOf).foundInCtx ctx)
+          || c.foundAsInstance registry.theory ctx u.termOf)
+    | _ => false
+
+/-- **A graph source solves the `KU t` at `s` among the goals of the protocol**: one applies there
+(`GraphSource.casesAt?`, at a slot without a node, as `graphActionCases?` reads it) and meets the
+goal's normal-form conditions otherwise than by the sorts of `t` alone (`metOnlyBySorts`).  A
+source that meets them only so applies too (`sourceApplies`), where the search used to split `t`
+on its variants first, among the moves on the attacker facts no source abstracts (`kuSplit?`):
+the search takes it there still, in that tier, with the split left out. -/
+def sourceAppliesEarly (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+    (D : CriteriaData Sig) (next : Supply) (ctx : Ctx Sig) (s : TimeMetaId)
+    (t : Sig.GTermPattern) : Bool :=
+  (nodesAt ctx s).isEmpty && D.graphSources.any fun g =>
+    match g.useAtAction? (.KU t) s with
+    | some u => (g.casesAt? registry next ctx u).isSome && !metOnlyBySorts registry g ctx u
+    | none => false
+
 /-- **A `KU t` in the state at `slot` that its logging solves**: the context logs `KU t` before
 `slot`, at a step it has, or where a graph source applies to it, an entry of the model's source
-table among them (`sourceApplies`), whose `solveAction` then takes its cases (`originMove?`), as
+table among them (`sourceAppliesEarly`), whose `solveAction` then takes its cases (`originMove?`), as
 Tamarin solves a `KU` premise as a `KU` goal by its sources.  That logging is the goal, and the
 fact needs no chase of its own; without it, the fact is chased by the rules. -/
 def kuLoggedBySource (registry : GRuleRegistry Sig) [RegistryEvidence registry]
@@ -2245,28 +2284,22 @@ def kuLoggedBySource (registry : GRuleRegistry Sig) [RegistryEvidence registry]
   rc.any fun c => match c with
     | .formula (.atom true (.action (.KU t') p)) =>
         t' == t && rc.contains (.ltIdx p slot) && (hasRuleAt ctx p
-          || sourceApplies registry D next ctx p t)
-    | _ => false
-
-/-- **A graph source of the data is for applications of `f` in normal form**: a source whose
-goal is `KU(f(…))` with the condition that the application is irreducible, as the entry of a
-source table for such a symbol is (`tableGoals`).  Such a source applies at a use only where the
-using context has that condition. -/
-def sourceNeedsNormal (D : CriteriaData Sig) (f : Sig.FunSym) : Bool :=
-  D.graphSources.any fun g => match g.goalAction? with
-    | some (.KU (.func h _), _) => decide (h = f) && !g.normalMetas.isEmpty
+          || sourceAppliesEarly registry D next ctx p t)
     | _ => false
 
 /-- **The split before a `KU t` is chased by the rules**: `variants t t`, where `t` is, after
 the context's definitions, an application of a symbol with a table of variants in the carrier
 (`variantsOf`) that no irreducible pattern of the context denotes (`sameValue`), and that the path
 has not split yet (`Memo.variantSplit`).  The split is made where the table splits more than
-equations (`splitVariantsOf`) and does not leave one case by the sorts of its arguments
-(`oneCase`), or where a graph source is for the symbol's applications in normal form
-(`sourceNeedsNormal`).  So with such a source it is made also at a table that leaves one case,
-and at a table the search splits otherwise on equations only (`SymbolVariants.equationsOnly`, the
-head of a ground equation): its case that keeps the application adds the condition
-`irreducible t`, which the source asks of the using context (`GraphSource.goalAt`).
+equations (`splitVariantsOf`), or where a graph source is for the symbol's applications in normal
+form (`sourceNeedsNormal`), so also at a table the search splits otherwise on equations only
+(`SymbolVariants.equationsOnly`, the head of a ground equation): its case that keeps the
+application adds the condition `irreducible t`, which the source asks of the using context
+(`GraphSource.goalAt`).  It is not made where the table leaves `t` one case, its own, by the sorts
+and shapes of its arguments (`oneCase`): `'g'^~x`, and `'g'^(~a·~b)`, whose exponent is never
+`one`.  There `t` is a normal form under every value the context allows, as Tamarin's term is,
+whose variants are the term alone, and the use of such a source meets its condition as `t` stands
+(`Constraint.foundAfterDefs`, `normalBySorts`).
 
 The rules that conclude `KU` read the head of `t`: a construction rule concludes an application
 of its symbol, and a `coerce` the `KD` of `t`, from a chain that ends at a term of `t`'s head.
@@ -2295,8 +2328,7 @@ def kuSplit? (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Si
           || (irreducibles rc).any (fun p => match p with
               | .func _ _ => sameValue T (res t) (res p)
               | _ => false)
-          || (oneCase T (closeUnderDefs defs n (atomMetas rc)) f args
-            && !sourceNeedsNormal D f)
+          || oneCase T (closeUnderDefs defs n (atomMetas rc)) f args
           -- a term that applies a destructor, or a symbol at another arity than its own, is not
           -- split (`Reduction.dataChecked`)
           || !(Reduction.variants t t).dataChecked
@@ -2550,7 +2582,7 @@ def chaseMoves (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx 
   let (origins, freshKU, kuOrigins) :=
     kuDiscipline registry ctx
       (actionOriginMoves (kuSettled registry D ctx) ctx (kdForbidden D)
-        (bySource := fun t s => sourceApplies registry D next ctx s t))
+        (bySource := fun t s => sourceAppliesEarly registry D next ctx s t))
   let main :=
     origins
     ++ freshKU
@@ -2617,12 +2649,28 @@ def irreducibleCover (T : GTheory Sig) (irrs : List Sig.GTermPattern)
     | .func _ _ => sameValue T (res t) (res p)
     | _ => false
 
+/-- **The irreducible application that `t` denotes**, after the definitions `res`: an irreducible
+pattern of the context (`irreducibleCover`), or `t` after the definitions, where it is an
+application that the table of its symbol leaves one case, its own, by the sorts of its arguments
+(`oneCase`, with the metavariables `atoms` the context pins to atoms), as the decomposition reads
+it (`Checker.normalAt`): `'g'^(~a·~b)`, which Tamarin's unification takes as the normal form it
+is. -/
+def normalCover (T : GTheory Sig) (irrs : List Sig.GTermPattern) (atoms : List TermMetaId)
+    (res : Sig.GTermPattern → Sig.GTermPattern) (t : Sig.GTermPattern) :
+    Option Sig.GTermPattern :=
+  (irreducibleCover T irrs res t).or (match res t with
+    | .func f as => if oneCase T atoms f as then some (.func f as) else none
+    | _ => none)
+
 /-- **The moves on the equations the variants solve**: for every equation of the context
 (`ctxEqPairs`) whose sides the definitions and the open comparison do not equate,
-`irreducibleEq` when both sides denote irreducible applications of one symbol, and otherwise
-`variants` on each side that resolves to an
-application with a table of variants that no irreducible pattern covers yet, once per path and
-side (`Memo.variantSplit`).  None under a carrier without tables. -/
+`irreducibleEq` when both sides denote irreducible applications of one symbol (`normalCover`: an
+irreducible pattern of the context, or an application irreducible by the sorts of its arguments),
+and `variants` on each side that resolves to an application with a table of variants that no
+irreducible pattern covers yet, once per path and side (`Memo.variantSplit`): first on a side
+that is not irreducible by its sorts, so that the two sides decompose after one split, as
+Tamarin unifies `'g'^(~a·~b)` with a variant of the other side.  None under a carrier without
+tables. -/
 def variantEquationMoves (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : Memo Sig) :
     List (Reduction Sig) :=
   let T := registry.theory
@@ -2631,13 +2679,14 @@ def variantEquationMoves (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : 
     let n := defs.length + 1
     let res := resolveN defs n
     let irrs := irreducibles ctx
+    let cover := normalCover T irrs (closeUnderDefs defs n (atomMetas ctx)) res
     let hasTable : Sig.GTermPattern → Bool := fun t => match res t with
       | .func g as => (variantsOf T g as.length).isSome
       | _ => false
     let pending := (ctxEqPairs T ctx).eraseDups.filter fun (l, r) =>
       !(res l == res r || openEq T (res l) (res r))
     let decompositions := pending.filterMap fun (l, r) =>
-      match irreducibleCover T irrs res l, irreducibleCover T irrs res r with
+      match cover l, cover r with
       | some (.func f as), some (.func g bs) =>
           if f == g && as.length == bs.length then
             some (Reduction.irreducibleEq l r (.func f as) (.func g bs))
@@ -2645,13 +2694,15 @@ def variantEquationMoves (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : 
       | _, _ => none
     -- an equation whose sides apply a destructor, or a symbol at another arity than its own, is
     -- not split (`Reduction.dataChecked`)
+    let splitOf : Sig.GTermPattern → Sig.GTermPattern → List (Reduction Sig) := fun x y =>
+      if hasTable x && (irreducibleCover T irrs res x).isNone
+          && !memo.variantSplit.contains (x, y) && (Reduction.variants x y).dataChecked
+        then [Reduction.variants x y] else []
+    -- a side irreducible by the sorts of its arguments is split after the other: once that one is
+    -- split, the two decompose
     let splits := pending.flatMap fun (l, r) =>
-      (if hasTable l && (irreducibleCover T irrs res l).isNone
-          && !memo.variantSplit.contains (l, r) && (Reduction.variants l r).dataChecked
-        then [Reduction.variants l r] else [])
-      ++ (if hasTable r && (irreducibleCover T irrs res r).isNone
-          && !memo.variantSplit.contains (r, l) && (Reduction.variants r l).dataChecked
-        then [Reduction.variants r l] else [])
+      if (cover l).isSome && (cover r).isNone then splitOf r l ++ splitOf l r
+      else splitOf l r ++ splitOf r l
     decompositions ++ splits
 
 /-! ## Terms the variants of a symbol evaluate

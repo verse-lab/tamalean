@@ -6,6 +6,7 @@ import Tamalean.Core.Proof.Constraints.ConstraintSound
 public import Tamalean.Core.Proof.Constraints.Extending
 import Tamalean.Core.Theory.VariantsSound
 public import Tamalean.Core.Proof.Constraints.SortedClashSound
+import Tamalean.Core.Proof.Constraints.GroupDegreeSound
 import Tamalean.Core.Proof.Constraints.OpenEqualitySound
 import Tamalean.Core.Proof.Matching.UnifySound
 import Tamalean.Engine.Proof.Matching.MatchSound
@@ -98,60 +99,6 @@ theorem eqTerm_holds_iff (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig
     (Constraint.eqTerm a b).holds registry dt tv iv π ↔
       registry.theory.normTerm (a.eval tv) = registry.theory.normTerm (b.eval tv) := by
   simp [Constraint.eqTerm, Constraint.holds, NNFFormula.evalT, FormulaAtom.evalT, GTheory.TermEq]
-
-/-- **`irreducibleEq`, extending the valuation**: the normal forms of the equation's sides are the
-instances of the two irreducible applications under the normal forms, so their arguments agree
-there, and hence modulo the theory, under the context's valuations. -/
-theorem irreducibleEq_extends (registry : GRuleRegistry Sig)
-    {dt : GDetailedTrace Sig} {next : Supply} {ctx : Ctx Sig} {l r p q : Sig.GTermPattern}
-    {cases : List (Supply × Ctx Sig)} (hnext : next.Bounds ctx)
-    (hred : checkIrreducibleEqReduction registry next ctx l r p q = some cases)
-    {tv : Sig.TermValuation} {iv : TimeValuation}
-    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) :
-    ∃ c ∈ cases, CaseExtends registry dt π next tv iv c := by
-  unfold checkIrreducibleEqReduction at hred
-  split_ifs at hred with hg
-  simp only [Bool.and_eq_true, List.any_eq_true, decide_eq_true_eq, List.contains_iff_mem]
-    at hg
-  obtain ⟨⟨⟨_, he, rfl⟩, hpmem⟩, hqmem⟩ := hg
-  have hdefs := ctxDefs_sound registry henv
-  have hres := resolveN_sound registry.theory tv hdefs ((ctxDefs registry.theory ctx).length + 1)
-  have hlr := ctxEqPairs_sound registry henv _ he
-  match p, q, hred, hpmem, hqmem with
-  | .func f as, .func g bs, hred, hpmem, hqmem =>
-    simp only at hred
-    split_ifs at hred with hc
-    simp only [Option.some.injEq] at hred
-    subst hred
-    simp only [Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq] at hc
-    obtain ⟨⟨⟨rfl, -⟩, hlp⟩, hrq⟩ := hc
-    have hpi : Irreducible registry.theory (.func f as) tv := henv _ hpmem
-    have hqi : Irreducible registry.theory (.func f bs) tv := henv _ hqmem
-    have hpq : (GTermPattern.func f as).eval (normVal registry.theory tv) =
-        (GTermPattern.func f bs).eval (normVal registry.theory tv) := by
-      rw [← hpi.normTerm_eval, ← hqi.normTerm_eval, ← hres (.func f as), ← hres (.func f bs),
-        ← sameValue_sound registry.theory hlp tv, ← sameValue_sound registry.theory hrq tv,
-        hres, hres]
-      exact hlr
-    simp only [GTermPattern.eval_func, GTerm.func.injEq, true_and] at hpq
-    refine ⟨_, List.mem_singleton_self _, .append hnext henv fun c hc => ?_⟩
-    obtain ⟨⟨a, b⟩, hab, rfl⟩ := List.mem_map.mp hc
-    have := eq_of_mem_zip_of_map_eq (·.eval (normVal registry.theory tv)) hpq hab
-    rw [eqTerm_holds_iff, ← normTerm_eval_normVal registry.theory tv a,
-      ← normTerm_eval_normVal registry.theory tv b]
-    exact congrArg registry.theory.normTerm this
-
-/-- **`irreducibleEq` soundness**: a realized context has a realized case
-(`irreducibleEq_extends`). -/
-theorem checkIrreducibleEqReduction_sound (registry : GRuleRegistry Sig)
-    {dt : GDetailedTrace Sig} {next : Supply} (ctx : Ctx Sig) (l r p q : Sig.GTermPattern)
-    (cases : List (Supply × Ctx Sig)) (hnext : next.Bounds ctx)
-    (hred : checkIrreducibleEqReduction registry next ctx l r p q = some cases)
-    (tv : Sig.TermValuation) (iv : TimeValuation)
-    (hπ : Providers dt π)
-    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) :
-    ∃ c ∈ cases, CtxRealized registry dt c.2 :=
-  realized_of_caseExtends hπ (irreducibleEq_extends registry hnext hred henv)
 
 /-! ## The reflected closer by heads -/
 
@@ -449,6 +396,8 @@ theorem variantPruned_false (T : GTheory Sig) {atoms : List TermMetaId}
   have heq : T.normTerm (a.eval tv) = T.normTerm (p.eval σ) :=
     eq_of_mem_zip_of_map_eq₂ _ _ hmatch.symm hap
   rw [Bool.or_eq_true, not_or]
+  refine ⟨?_, fun hu => unitApart_sound T hat hu σ heq⟩
+  rw [Bool.or_eq_true, not_or]
   refine ⟨fun hcl => T.clashTerm_sound hcl tv σ heq, ?_⟩
   split
   · rename_i g hg
@@ -457,6 +406,139 @@ theorem variantPruned_false (T : GTheory Sig) {atoms : List TermMetaId}
     rw [Bool.not_eq_true'] at hm
     exact mayBeHeaded_sound T hat g a hm bs (heq.trans hbs)
   · simp
+
+/-- **An application the table leaves one case, its own, is a normal form over normal forms**
+(`oneCase`): where the metavariables `atoms` denote atoms, `f` over the normal forms of the
+arguments' values is its own normal form.  The table's law gives a case and values for the
+arguments' normal forms (`SymbolVariants.Cover`); the case is not pruned (`variantPruned_false`),
+so it keeps the application: its result, `f` over its argument patterns, is a normal form under
+those values, so are its arguments (`GTheory.subtermNormal`), which are therefore the arguments'
+normal forms. -/
+theorem oneCase_sound (T : GTheory Sig) {atoms : List TermMetaId} {tv : Sig.TermValuation}
+    (hat : ∀ m ∈ atoms, IsAtomNorm T (tv m)) {f : Sig.FunSym} {args : List Sig.GTermPattern}
+    (h : oneCase T atoms f args = true) :
+    T.normTerm (.func f (args.map fun a => T.normTerm (a.eval tv))) =
+      .func f (args.map fun a => T.normTerm (a.eval tv)) := by
+  unfold oneCase at h
+  split at h
+  · cases h
+  rename_i V hV
+  have hVmem := List.mem_of_find?_eq_some hV
+  have hVf := List.find?_some hV
+  simp only [Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq] at hVf
+  obtain ⟨rfl, hlen⟩ := hVf
+  obtain ⟨c, hc, σ, -, hmatch, -, hn, hresult⟩ :=
+    (T.variants_sound V hVmem).1 (args.map fun a => T.normTerm (a.eval tv))
+      (by rw [List.length_map, hlen]) (fun t ht => by
+        obtain ⟨a, -, rfl⟩ := List.mem_map.mp ht
+        exact T.normTerm_idempotent _)
+  have hmatch' : c.args.map (fun p => T.normTerm (p.eval σ)) =
+      args.map (fun a => T.normTerm (a.eval tv)) := hmatch
+  have hkeep : c.keepsApplication V.sym = true := by
+    have := List.all_eq_true.mp h c hc
+    rwa [variantPruned_false T hat hn hmatch', Bool.false_or] at this
+  simp only [Variant.keepsApplication, Bool.and_eq_true, decide_eq_true_eq,
+    List.contains_iff_mem] at hkeep
+  obtain ⟨hres, hmem⟩ := hkeep
+  have hnr := hn _ hmem
+  rw [hres, GTermPattern.eval_func] at hnr
+  -- the case's arguments are subterms of a normal form, so normal forms themselves
+  have hargs : c.args.map (·.eval σ) = args.map (fun a => T.normTerm (a.eval tv)) := by
+    rw [← hmatch']
+    refine List.map_congr_left fun p hp => (T.subtermNormal _ _ hnr ?_).symm
+    exact .func (List.mem_map_of_mem hp) (.refl _)
+  rw [hresult, hres, GTermPattern.eval_func, hnr, hargs]
+
+/-- **An application irreducible by the context has its symbol over its arguments' normal forms
+for its normal form** (`normalAt`): where the context says so, its instance under the normal forms
+is a normal form, whose arguments are normal forms too (`GTheory.subtermNormal`); where the table
+leaves it one case, `f` over the normal forms of its arguments' values is one (`oneCase_sound`),
+which is its normal form, the normalizer being a congruence. -/
+theorem normalAt_normTerm (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
+    {ctx : Ctx Sig} {tv : Sig.TermValuation} {iv : TimeValuation}
+    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) {f : Sig.FunSym}
+    {as : List Sig.GTermPattern} {side : Sig.GTermPattern}
+    (h : normalAt registry.theory ctx (resolveN (ctxDefs registry.theory ctx)
+      ((ctxDefs registry.theory ctx).length + 1)) (closeUnderDefs (ctxDefs registry.theory ctx)
+      ((ctxDefs registry.theory ctx).length + 1) (atomMetas ctx)) side (.func f as) = true) :
+    registry.theory.normTerm ((GTermPattern.func f as).eval tv) =
+      .func f (as.map fun a => registry.theory.normTerm (a.eval tv)) := by
+  have hcong : registry.theory.normTerm ((GTermPattern.func f as).eval tv) =
+      registry.theory.normTerm (.func f (as.map fun a => registry.theory.normTerm (a.eval tv))) := by
+    rw [GTermPattern.eval_func]
+    exact registry.theory.normFunc_congr f _ _ (by
+      simp only [List.map_map]
+      exact List.map_congr_left fun a _ => (registry.theory.normTerm_idempotent _).symm)
+  unfold normalAt at h
+  rcases Bool.or_eq_true _ _ ▸ h with h | h
+  · have hp : Irreducible registry.theory (.func f as) tv := henv _ (List.contains_iff_mem.mp h)
+    have hp' : registry.theory.normTerm
+        ((GTermPattern.func f as).eval (normVal registry.theory tv)) =
+          (GTermPattern.func f as).eval (normVal registry.theory tv) := hp
+    rw [hp.normTerm_eval, GTermPattern.eval_func]
+    rw [GTermPattern.eval_func] at hp'
+    congr 1
+    refine List.map_congr_left fun a ha => ?_
+    have hsub : registry.theory.normTerm (a.eval (normVal registry.theory tv)) =
+        a.eval (normVal registry.theory tv) :=
+      registry.theory.subtermNormal _ _ hp' (.func (List.mem_map_of_mem ha) (.refl _))
+    rw [← hsub, normTerm_eval_normVal]
+  · have hat := closeUnderDefs_sound registry.theory tv (ctxDefs_sound registry henv)
+      ((ctxDefs registry.theory ctx).length + 1) (IsAtomNorm registry.theory)
+      (fun a b h ha => by simpa [IsAtomNorm, h] using ha) (atomMetas_sound registry henv)
+    rw [Bool.and_eq_true] at h
+    rw [hcong, oneCase_sound registry.theory hat h.2]
+
+/-- **`irreducibleEq`, extending the valuation**: the normal forms of the equation's sides are the
+two applications' symbol over their arguments' normal forms (`normalAt_normTerm`), so their
+arguments have one normal form each, under the context's valuations. -/
+theorem irreducibleEq_extends (registry : GRuleRegistry Sig)
+    {dt : GDetailedTrace Sig} {next : Supply} {ctx : Ctx Sig} {l r p q : Sig.GTermPattern}
+    {cases : List (Supply × Ctx Sig)} (hnext : next.Bounds ctx)
+    (hred : checkIrreducibleEqReduction registry next ctx l r p q = some cases)
+    {tv : Sig.TermValuation} {iv : TimeValuation}
+    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) :
+    ∃ c ∈ cases, CaseExtends registry dt π next tv iv c := by
+  unfold checkIrreducibleEqReduction at hred
+  dsimp only at hred
+  split_ifs at hred with hg
+  simp only [Bool.and_eq_true, List.any_eq_true, decide_eq_true_eq] at hg
+  obtain ⟨⟨⟨_, he, rfl⟩, hpn⟩, hqn⟩ := hg
+  have hdefs := ctxDefs_sound registry henv
+  have hres := resolveN_sound registry.theory tv hdefs ((ctxDefs registry.theory ctx).length + 1)
+  have hlr := ctxEqPairs_sound registry henv _ he
+  match p, q, hred, hpn, hqn with
+  | .func f as, .func g bs, hred, hpn, hqn =>
+    simp only at hred
+    split_ifs at hred with hc
+    simp only [Option.some.injEq] at hred
+    subst hred
+    simp only [Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq] at hc
+    obtain ⟨⟨⟨rfl, -⟩, hlp⟩, hrq⟩ := hc
+    have hpq : GTerm.func f (as.map fun a => registry.theory.normTerm (a.eval tv)) =
+        .func f (bs.map fun b => registry.theory.normTerm (b.eval tv)) := by
+      rw [← normalAt_normTerm registry henv hpn, ← normalAt_normTerm registry henv hqn,
+        ← hres (.func f as), ← hres (.func f bs),
+        ← sameValue_sound registry.theory hlp tv, ← sameValue_sound registry.theory hrq tv,
+        hres, hres]
+      exact hlr
+    simp only [GTerm.func.injEq, true_and] at hpq
+    refine ⟨_, List.mem_singleton_self _, .append hnext henv fun c hc => ?_⟩
+    obtain ⟨⟨a, b⟩, hab, rfl⟩ := List.mem_map.mp hc
+    rw [eqTerm_holds_iff]
+    exact eq_of_mem_zip_of_map_eq (fun a => registry.theory.normTerm (a.eval tv)) hpq hab
+
+/-- **`irreducibleEq` soundness**: a realized context has a realized case
+(`irreducibleEq_extends`). -/
+theorem checkIrreducibleEqReduction_sound (registry : GRuleRegistry Sig)
+    {dt : GDetailedTrace Sig} {next : Supply} (ctx : Ctx Sig) (l r p q : Sig.GTermPattern)
+    (cases : List (Supply × Ctx Sig)) (hnext : next.Bounds ctx)
+    (hred : checkIrreducibleEqReduction registry next ctx l r p q = some cases)
+    (tv : Sig.TermValuation) (iv : TimeValuation)
+    (hπ : Providers dt π)
+    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) :
+    ∃ c ∈ cases, CtxRealized registry dt c.2 :=
+  realized_of_caseExtends hπ (irreducibleEq_extends registry hnext hred henv)
 
 /-- **A variant of `f(args)` that a valuation reaches**: where the definitions `defs` hold under
 `tv`, `l` resolves by them to an application `f(args)` of a symbol with a table `V`, `l` and `r`

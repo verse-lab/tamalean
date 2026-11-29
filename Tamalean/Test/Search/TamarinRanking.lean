@@ -526,23 +526,28 @@ private def key (r : Reduction S) : List Int :=
   | none => []
 
 -- the search offers the identification of the two nonces (one case, `~?0 = ~?1`), the split of
--- the disjunction, and the variants of either side; the identification comes first
+-- the disjunction, the decomposition of the two exponentiations, which their sorts make normal
+-- forms (`Checker.normalAt`), and the variants of either side; the identification comes first,
+-- then the decomposition, a step of the unification too
 #guard (Search.acceptedMoves registry smart keys {}).map
     (fun m => (Search.reductionTag m.1, m.2.length)) ==
-  [("splitAtoms", 1), ("decomposeFormula", 2), ("variants", 1), ("variants", 1)]
-#guard ordered == ["splitAtoms", "decomposeFormula", "variants", "variants"]
+  [("splitAtoms", 1), ("decomposeFormula", 2), ("irreducibleEq", 1), ("variants", 1),
+    ("variants", 1)]
+#guard ordered == ["splitAtoms", "irreducibleEq", "decomposeFormula", "variants", "variants"]
 -- the identification has class `0`, with the moves Tamarin's simplifier makes, before the
 -- disjunction (`2`); the variants keep the class of a split of at most three cases (`9`), which
 -- the identification had too before it was ranked as a step of the unification
 #guard key (.splitAtoms (gExp (mv 0)) (gExp (mv 1))) == [0, 0, 0, 0, -2, 0]
 #guard key (.decomposeFormula either) == [0, 0, 0, -2, -3, 0]
 #guard key (.variants (gExp (mv 0)) (gExp (mv 1))) == [0, 0, 0, -9, -2, 0]
+#guard key (.irreducibleEq (gExp (mv 0)) (gExp (mv 1)) (gExp (mv 0)) (gExp (mv 1))) ==
+  [0, 0, 0, 0, -2, 0]
 
 /-! **A model's oracle** (`tamarinSmart … (oracle := some o)`, Tamarin's `O`): the open goals the
 oracle ranks come first, by its priority, after the moves that are no goal in Tamarin; the others
 follow in the smart order.  On `keys`, an oracle that ranks the variants of an application puts
-them before the disjunction, and the identification of the nonces, which Tamarin's unification
-makes before it ranks any goal, stays first.  An oracle that ranks nothing, or every goal alike,
+them before the disjunction, and the identification of the nonces and the decomposition, which
+Tamarin's unification makes before it ranks any goal, stay first.  An oracle that ranks nothing, or every goal alike,
 leaves the smart order. -/
 
 /-- The tags of the moves at `keys`, in the order of Tamarin's ranking with the oracle `o`. -/
@@ -552,7 +557,7 @@ private def orderedBy (o : TamarinRanking.GoalOracle S) : List String :=
 
 #guard orderedBy (fun _ g => match g.candidate.move with
     | .variants .. => some 0
-    | _ => none) == ["splitAtoms", "variants", "variants", "decomposeFormula"]
+    | _ => none) == ["splitAtoms", "irreducibleEq", "variants", "variants", "decomposeFormula"]
 #guard orderedBy (fun _ _ => none) == ordered
 -- the oracle never puts a goal before a move that is no goal in Tamarin
 #guard orderedBy (fun _ _ => some 7) == ordered

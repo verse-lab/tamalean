@@ -29,10 +29,11 @@ an instance of the goal's pattern at `?0 ↦ 'g'`, `?1 ↦ ?x`, and `?x` has the
 key and one shared key, by the kernel:
 
 * the entry applies to `KU('g'^(?0*?1))` where the context names the product, also where the
-  definition writes the factors the other way round (one value modulo the theory), and where the
-  context has the condition as written;
+  definition writes the factors the other way round (one value modulo the theory), where the
+  context has the condition as written, and where it has none but the two factors are fresh
+  names, which makes the term a normal form by their sorts (`normalBySorts`);
 * it does not apply where the definition is of another product, nor where the context has no
-  condition;
+  condition and a factor may be anything;
 * nor where the context has the condition on a metavariable defined as the whole term: that
   condition says nothing (the instance of a metavariable under normal-form values is a normal form
   whatever the value), and the context holds where the goal's condition does not, for a product
@@ -98,9 +99,15 @@ def swapped : Ctx protocolSig :=
 def asWritten : Ctx protocolSig :=
   [.observed (.KU ku) ⟨0⟩, .irreducible ku, isFresh 0, isFresh 1]
 
-/-- **The entry applies** in the three, with its five cases. -/
+/-- **No condition, but two fresh factors**: `'g'` is no exponentiation and not `DH-neutral`, and
+the product of two fresh names is never `one`, so `'g'^(?0*?1)` is a normal form by the sorts of
+its factors (`normalBySorts`), as Tamarin's term is, and needs no split on its variants. -/
+def bare : Ctx protocolSig := [.observed (.KU ku) ⟨0⟩, isFresh 0, isFresh 1]
+
+/-- **The entry applies** in the four, with its five cases. -/
 example : ((casesIn named).map (·.length), (casesIn swapped).map (·.length),
-    (casesIn asWritten).map (·.length)) = (some 5, some 5, some 5) := by decide +kernel
+    (casesIn asWritten).map (·.length), (casesIn bare).map (·.length)) =
+    (some 5, some 5, some 5, some 5) := by decide +kernel
 
 /-- The condition is found after the definitions in the first two, as written in the third. -/
 example : ((Constraint.irreducible (expP (mv 0) (mv 1))).foundAfterDefs registry.theory named
@@ -111,13 +118,14 @@ example : ((Constraint.irreducible (expP (mv 0) (mv 1))).foundAfterDefs registry
 
 /-! ## Where it does not -/
 
-/-- The definition is of another product, `?0*?3`. -/
+/-- The definition is of another product, `?0*?3`, and `?1` may be anything. -/
 def otherProduct : Ctx protocolSig :=
   [.observed (.KU ku) ⟨0⟩, .irreducible (expP g (mv 2)),
-    Constraint.eqTerm (multP (mv 0) (mv 3)) (mv 2), isFresh 0, isFresh 1, isFresh 3]
+    Constraint.eqTerm (multP (mv 0) (mv 3)) (mv 2), isFresh 0, isFresh 3]
 
-/-- No condition: the search splits the term on its variants first. -/
-def bare : Ctx protocolSig := [.observed (.KU ku) ⟨0⟩, isFresh 0, isFresh 1]
+/-- No condition, and a factor that may be anything, `?1 = ?0⁻¹` among the rest: the search
+splits the term on its variants first. -/
+def unsorted : Ctx protocolSig := [.observed (.KU ku) ⟨0⟩, isFresh 0]
 
 /-- **The condition on a metavariable defined as the whole term**: `irreducible ?2` with
 `?2 = 'g'^(?0*?1)`.  After the definitions the two conditions are one pattern, but the context's
@@ -126,7 +134,8 @@ def onMetavariable : Ctx protocolSig :=
   [.observed (.KU ku) ⟨0⟩, .irreducible (mv 2), Constraint.eqTerm (mv 2) ku]
 
 /-- **The entry declines** in the three; the rules solve the goal there. -/
-example : (casesIn otherProduct, casesIn bare, casesIn onMetavariable) = (none, none, none) := by
+example :
+    (casesIn otherProduct, casesIn unsorted, casesIn onMetavariable) = (none, none, none) := by
   decide +kernel
 
 /-- `?0 ↦ ~0`, `?1 ↦ ~0⁻¹`, `?2 ↦ 'g'`: a product that cancels. -/

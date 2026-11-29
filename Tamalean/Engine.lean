@@ -39,6 +39,7 @@ public import Tamalean.Engine.Proof.Constraints.AtomPartition
 public import Tamalean.Engine.Proof.Constraints.ClashCloser
 public import Tamalean.Engine.Proof.Constraints.Constraint
 public import Tamalean.Engine.Proof.Constraints.FreshTwice
+public import Tamalean.Engine.Proof.Constraints.GroupDegree
 public import Tamalean.Engine.Proof.Constraints.Heads
 public import Tamalean.Engine.Proof.Constraints.ImpossibleChain
 public import Tamalean.Engine.Proof.Constraints.OccursCheck

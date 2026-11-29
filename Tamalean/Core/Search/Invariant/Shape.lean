@@ -1457,9 +1457,15 @@ theorem EqsFrom.passes (hdata : DataPass P) (hctx : Passes P ctx) (htab : Tables
         (hctx.afterDefs _ (Node.conclusionN?_passes hdata (head_nodesAt_passes hctx hn) hk))
         (hctx.afterDefs _ (Node.premiseN?_passes hdata (head_nodesAt_passes hctx hm) hl))
   | irreducible hp hq =>
+      have side : ∀ {p : Sig.GTermPattern}, IrreducibleSide registry ctx p → p.passes P = true := by
+        intro p hp
+        rcases hp with hp | ⟨e, he, hp | hp⟩
+        · exact hctx _ hp
+        · exact hp ▸ hctx.afterDefs _ (ctxEqPairs_passes registry.theory hctx e he).1
+        · exact hp ▸ hctx.afterDefs _ (ctxEqPairs_passes registry.theory hctx e he).2
       intro e he
-      exact ⟨GTermPattern.args_passes (hctx _ hp) _ (List.of_mem_zip he).1,
-        GTermPattern.args_passes (hctx _ hq) _ (List.of_mem_zip he).2⟩
+      exact ⟨GTermPattern.args_passes (side hp) _ (List.of_mem_zip he).1,
+        GTermPattern.args_passes (side hq) _ (List.of_mem_zip he).2⟩
   | variant hsplit hc =>
       obtain ⟨-, -, hargs⟩ := hsplit.passes hctx hdata
       have hpats := htab _ (List.mem_of_find?_eq_some hsplit.2.2.2) _ hc

@@ -231,6 +231,25 @@ example :
       oneCase registry.theory [⟨1⟩] .exp [expP g (mv 1), mv 2]) = (true, false, false, false) := by
   decide
 
+/-- The test where the exponent is a product: `'g'^(?1·?2)` with `?1` and `?2` fresh names is one
+case, the product's degree `2` ruling out the exponent `one` (`unitApart`); not where a factor may
+be anything, nor where it is an inverse, `?1·?2⁻¹` having degree `0`. -/
+example :
+    (oneCase registry.theory [⟨1⟩, ⟨2⟩] .exp [g, .func .mult [mv 1, mv 2]],
+      oneCase registry.theory [⟨1⟩] .exp [g, .func .mult [mv 1, mv 2]],
+      oneCase registry.theory [⟨1⟩, ⟨2⟩] .exp [g, .func .mult [mv 1, .func .inv [mv 2]]]) =
+      (true, false, false) := by
+  decide
+
+/-- **The split of `'g'^(?1·?2)`** with `?1` and `?2` fresh names has one case, which keeps the
+application: none for an exponent `one`. -/
+example :
+    (checkReduction registry [isFresh 1, isFresh 2,
+        .observed (.KU (expP g (.func .mult [mv 1, mv 2]))) ⟨0⟩]
+      (.variants (expP g (.func .mult [mv 1, mv 2])) (expP g (.func .mult [mv 1, mv 2])))).map
+      (·.length) = some 1 := by
+  decide
+
 /-- Rejected: two patterns with no equation between them. -/
 example : checkReduction registry knownCtx (.variants (expP (mv 0) (mv 1)) (mv 2)) = none := by
   decide
@@ -305,6 +324,28 @@ example :
     checkReduction registry [.irreducible (expP g (mv 0)), .irreducible (expP g (mv 1))]
       (.irreducibleEq (expP g (mv 0)) (expP g (mv 1)) (expP g (mv 0)) (expP g (mv 1)))
       = none := by decide
+
+/-- **A side irreducible by the sorts of its arguments**: `'g'^(?1·?2)` with `?1` and `?2` fresh
+names is a normal form at its root, the table leaving it one case (`normalAt`), so it decomposes
+against the irreducible `?3^?4` with no condition of its own; not where a factor may be anything,
+nor where the pattern is not the side itself. -/
+example :
+    ((checkReduction registry
+      [.irreducible (expP (mv 3) (mv 4)), isFresh 1, isFresh 2,
+        eq (expP g (multP (mv 1) (mv 2))) (expP (mv 3) (mv 4))]
+      (.irreducibleEq (expP g (multP (mv 1) (mv 2))) (expP (mv 3) (mv 4))
+        (expP g (multP (mv 1) (mv 2))) (expP (mv 3) (mv 4)))).map (·.map (·.take 2)),
+    checkReduction registry
+      [.irreducible (expP (mv 3) (mv 4)), isFresh 1,
+        eq (expP g (multP (mv 1) (mv 2))) (expP (mv 3) (mv 4))]
+      (.irreducibleEq (expP g (multP (mv 1) (mv 2))) (expP (mv 3) (mv 4))
+        (expP g (multP (mv 1) (mv 2))) (expP (mv 3) (mv 4))),
+    checkReduction registry
+      [.irreducible (expP (mv 3) (mv 4)), isFresh 1, isFresh 2,
+        eq (expP g (multP (mv 1) (mv 2))) (expP (mv 3) (mv 4))]
+      (.irreducibleEq (expP g (multP (mv 1) (mv 2))) (expP (mv 3) (mv 4))
+        (expP g (multP (mv 2) (mv 1))) (expP (mv 3) (mv 4)))) =
+    (some [[eq g (mv 3), eq (multP (mv 1) (mv 2)) (mv 4)]], none, none) := by decide
 
 end Decomposition
 

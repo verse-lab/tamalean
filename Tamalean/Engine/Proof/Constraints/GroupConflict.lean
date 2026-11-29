@@ -13,7 +13,8 @@ one not of it in every instance, its degree is one number, which a term of anoth
 equals.  Of all atoms, `(~a·~b)·(~c·~d)⁻¹`, of degree `0`, is no fresh name, no hash and no
 exponentiation, which are atoms, and `~x ⊕ h(m)` is no fresh name; of the hashes, `~a·~b·~c⁻¹`
 has degree `0`, so it is no hash.  A group term with an atom that may be anything, an unsorted
-metavariable say, is left to the moves: `?x·~a = h(m)` has a solution.
+metavariable say, is left to the moves: `?x·~a = h(m)` has a solution.  The degree is read off a
+pattern by `patDegree` (`GroupDegree.lean`).
 
 The search judges a leaf closed by the test (`groupConflict`), and the kernel evaluates it as the
 reflected closer `NamedCloser.groupConflict`, sound by the carrier's degree law
@@ -27,44 +28,6 @@ namespace Tamalean.Core.Refutation.Checker
 open Tamalean.Core
 
 variable {Sig : GProtocolSignature}
-
-/-- **The degree of a pattern in the group `G`**, of the atoms with the head `k` (of all atoms:
-`none`), the same in every instance: `atom p` says that every instance of `p`, a leaf of the
-pattern below the group's symbols, is an atom, with the head of `p` if it is an application.
-`none` where a leaf is not known to be one. -/
-def patDegree (G : SymbolGroup Sig.toGTermSignature) (atom : Sig.GTermPattern → Bool)
-    (k : Option Sig.FunSym) : Sig.GTermPattern → Option Int
-  | .func f [a, b] =>
-      if f = G.op then do return (← patDegree G atom k a) + (← patDegree G atom k b)
-      else leaf (.func f [a, b])
-  | .func f [a] => if G.inv = some f then (patDegree G atom k a).map (- ·) else leaf (.func f [a])
-  | .func f [] => if f = G.unit then some 0 else leaf (.func f [])
-  | p => leaf p
-where
-  leaf (p : Sig.GTermPattern) : Option Int :=
-    if !atom p then none else
-    match k, p with
-    | none, _ => some 1
-    | some g, .func f _ => some (if f = g then 1 else 0)
-    | some _, _ => some 0
-
-/-- **An application the test takes for an atom of `G`**: of a symbol outside the group, at which
-the carrier normalizes argument-wise, or that the context says is irreducible (one of `rirrs`, the
-irreducible applications after the context's definitions). -/
-def groupApp (T : GTheory Sig) (G : SymbolGroup Sig.toGTermSignature)
-    (rirrs : List Sig.GTermPattern) : Sig.GTermPattern → Bool
-  | .func f args =>
-      !(f == G.op || G.inv == some f || f == G.unit) &&
-        (T.argwise f || rirrs.contains (.func f args))
-  | _ => false
-
-/-- **A pattern the test takes for an atom of `G`**: a metavariable among `sorted`, which the
-context sorts as a name, a name, or an application `groupApp` takes for one. -/
-def groupAtom (T : GTheory Sig) (G : SymbolGroup Sig.toGTermSignature) (sorted : List TermMetaId)
-    (rirrs : List Sig.GTermPattern) : Sig.GTermPattern → Bool
-  | .metaVar m => sorted.contains m
-  | .fresh _ | .const _ => true
-  | p => groupApp T G rirrs p
 
 /-- **An equation or a sort condition no instance of a group term meets**, after the context's
 definitions, in a group the carrier records: two sides of different degrees, or a term sorted as

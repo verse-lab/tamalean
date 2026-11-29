@@ -131,6 +131,42 @@ which leaves the goal's constraints out, relies on the context having them as th
 def Constraint.foundIn (xs : Ctx Sig) (c : Constraint Sig) : Bool :=
   xs.contains c
 
+/-- **A goal's normal-form condition that a use meets by the sorts of its arguments alone**: the
+condition is on an application `f(qs)` whose arguments are normal forms under normal-form values
+(`evalNormal`: the metavariables of `KU(exp(?0, ?1))`'s condition `irreducible exp(?0, ?1)`), and
+the table of `f` leaves `f` over the use's patterns for them, after the context's definitions,
+one case, its own (`oneCase`, with the metavariables the context pins to atoms).  Then `f` over
+the normal forms of the use's values is a normal form, under every valuation the context allows
+(`oneCase_sound`): the condition holds at the use with no split on the variants.  At the use
+`KU('g'^(~a·~b))` of that goal, `'g'` is no exponentiation and not `DH-neutral`, and `~a·~b` is
+never `one` by its degree: the exponentiation of `'g'` by the normal form of `~a·~b` is a normal
+form, as Tamarin's term `'g'^(~a*~b)` is, whose variants are the term alone. -/
+def normalBySorts (T : GTheory Sig) (ctx : Ctx Sig) (θ : TermMetaId → Sig.GTermPattern) :
+    Sig.GTermPattern → Bool
+  | .func f qs =>
+      qs.all (evalNormal T) &&
+        let defs := ctxDefs T ctx
+        let n := defs.length + 1
+        oneCase T (closeUnderDefs defs n (atomMetas ctx)) f
+          (qs.map fun p => resolveN defs n (p.subst θ))
+  | _ => false
+
+/-- **A goal's normal-form condition `irreducible q` that the context has for an instance of `q`**
+(`Constraint.foundAfterDefs`, its first part): a condition `irreducible q'` of the context whose
+pattern is an instance of `q` (`matchTermPat`), and the instance's pattern for each metavariable of
+`q` has, after the context's definitions, the value of the use's pattern `θ` for it
+(`sameValue`). -/
+def Constraint.foundAsInstance (T : GTheory Sig) (ctx : Ctx Sig)
+    (θ : TermMetaId → Sig.GTermPattern) : Constraint Sig → Bool
+  | .irreducible q =>
+      (irreducibles ctx).any fun q' => match matchTermPat q q' [] with
+        | some τ =>
+            let defs := ctxDefs T ctx
+            let res := resolveN defs (defs.length + 1)
+            q.metas.all fun m => sameValue T (res (τ.toSubst m)) (res (θ m))
+        | none => false
+  | _ => false
+
 /-- **A normal-form condition of a goal is found in a context after the context's definitions**,
 at a use whose pattern for each metavariable of the goal is `θ`'s: the goal's `irreducible q`,
 where the context has a condition `irreducible q'` whose pattern is an instance of `q`
@@ -138,8 +174,9 @@ where the context has a condition `irreducible q'` whose pattern is an instance 
 context's definitions (`ctxDefs`, `resolveN`), the value of the use's pattern for it
 (`sameValue`).  That condition says what the goal's says at the use: the two patterns have one
 value at each metavariable of `q`, and a normal-form condition reads the values of its
-metavariables only through their normal forms (`Irreducible.congr_norm`).  Any other constraint
-is not found so.
+metavariables only through their normal forms (`Irreducible.congr_norm`).  Or the use meets the
+condition by the sorts of its arguments alone (`normalBySorts`).  Any other constraint is not
+found so.
 
 A split on the variants of an exponentiation (`variantSubst`) writes such a condition: for the
 `KU` of `exp('g', ~a*~b)` it writes `irreducible exp('g', ?x)` and the definition `?x = ~a*~b`,
@@ -153,13 +190,7 @@ of `exp('g', ~a*~b)` (the instance of a metavariable under normal-form values is
 whatever the value), and is not found so. -/
 def Constraint.foundAfterDefs (T : GTheory Sig) (ctx : Ctx Sig)
     (θ : TermMetaId → Sig.GTermPattern) : Constraint Sig → Bool
-  | .irreducible q =>
-      (irreducibles ctx).any fun q' => match matchTermPat q q' [] with
-        | some τ =>
-            let defs := ctxDefs T ctx
-            let res := resolveN defs (defs.length + 1)
-            q.metas.all fun m => sameValue T (res (τ.toSubst m)) (res (θ m))
-        | none => false
+  | .irreducible q => (Constraint.irreducible q).foundAsInstance T ctx θ || normalBySorts T ctx θ q
   | _ => false
 
 /-- **The metavariables of a goal under its normal-form conditions that a context has as

@@ -499,18 +499,33 @@ theorem irreducibleEq_decomposition {l r p q : Sig.GTermPattern}
     (h : checkIrreducibleEqReduction registry next ctx l r p q = some cases) :
     ∀ c ∈ cases, Decomposed registry sources next ctx c := by
   unfold checkIrreducibleEqReduction at h
+  dsimp only at h
   split at h
   · rename_i hpq
-    simp only [Bool.and_eq_true, List.contains_iff_mem] at hpq
+    simp only [Bool.and_eq_true, List.any_eq_true, decide_eq_true_eq] at hpq
+    obtain ⟨⟨⟨e, he, rfl⟩, hp⟩, hq⟩ := hpq
+    -- each side is the context's irreducible pattern, or the equation's side after the definitions
+    have side : ∀ {x y : Sig.GTermPattern}, (x = l ∨ x = r) →
+        normalAt registry.theory ctx (afterDefs registry.theory ctx)
+          (closeUnderDefs (ctxDefs registry.theory ctx) ((ctxDefs registry.theory ctx).length + 1)
+            (atomMetas ctx)) x y = true → IrreducibleSide registry ctx y := by
+      intro x y hx hy
+      simp only [normalAt, Bool.or_eq_true, List.contains_iff_mem, Bool.and_eq_true,
+        decide_eq_true_eq] at hy
+      rcases hy with hy | ⟨rfl, -⟩
+      · exact .inl hy
+      · rcases hx with rfl | rfl
+        · exact .inr ⟨_, he, .inl rfl⟩
+        · exact .inr ⟨_, he, .inr rfl⟩
     split at h
     · rename_i f as g bs
-      dsimp only at h
       split at h
       · rename_i hfg
         simp only [Bool.and_eq_true, decide_eq_true_eq] at hfg
         obtain ⟨⟨⟨rfl, -⟩, -⟩, -⟩ := hfg
         cases h
-        exact .one (.eqs true (as.zip bs)) rfl (EqsFrom.irreducible hpq.1.2 hpq.2)
+        exact .one (.eqs true (as.zip bs)) rfl
+          (EqsFrom.irreducible (side (.inl rfl) hp) (side (.inr rfl) hq))
       · cases h
     · cases h
   · cases h

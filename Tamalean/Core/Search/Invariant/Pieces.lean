@@ -316,6 +316,13 @@ def variantEqs (T : GTheory Sig) (k : Nat) (args : List Sig.GTermPattern)
     c.eqs.map fun e => (e.1.subst (variantSubst T k c.args args),
       e.2.subst (variantSubst T k c.args args))
 
+/-- **A side of a decomposition** (`irreducibleEq`): a pattern the context says is a normal form,
+or a side of one of its equations (`ctxEqPairs`) after its definitions, which the decomposition
+takes where the side is a normal form by the sorts of its arguments (`Checker.normalAt`). -/
+def IrreducibleSide (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (p : Sig.GTermPattern) : Prop :=
+  Constraint.irreducible p ∈ ctx ∨ ∃ e ∈ ctxEqPairs registry.theory ctx,
+    afterDefs registry.theory ctx e.1 = p ∨ afterDefs registry.theory ctx e.2 = p
+
 /-- **Where the pairs of equations come from**, in the context `ctx`. -/
 inductive EqsFrom (registry : GRuleRegistry Sig) (ctx : Ctx Sig) :
     Bool → List (Sig.GTermPattern × Sig.GTermPattern) → Prop
@@ -356,10 +363,10 @@ inductive EqsFrom (registry : GRuleRegistry Sig) (ctx : Ctx Sig) :
       unifyParts registry.theory (afterDefs registry.theory ctx a)
         (afterDefs registry.theory ctx w) = some E →
       EqsFrom registry ctx true E
-  /-- The arguments of two patterns the context says are normal forms, applications of one
-  symbol (`irreducibleEq`). -/
+  /-- The arguments of two applications of one symbol, each one the context says is a normal
+  form or a side of one of its equations after its definitions (`irreducibleEq`). -/
   | irreducible {f : Sig.FunSym} {as bs : List Sig.GTermPattern} :
-      Constraint.irreducible (.func f as) ∈ ctx → Constraint.irreducible (.func f bs) ∈ ctx →
+      IrreducibleSide registry ctx (.func f as) → IrreducibleSide registry ctx (.func f bs) →
       EqsFrom registry ctx true (as.zip bs)
   /-- The equations of the case `c` of a split by variants (`variantEqs`). -/
   | variant {l r : Sig.GTermPattern} {f : Sig.FunSym} {args : List Sig.GTermPattern}

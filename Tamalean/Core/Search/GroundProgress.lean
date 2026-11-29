@@ -265,14 +265,18 @@ theorem variants_mem_variantEquationMoves {registry : GRuleRegistry Sig} {ctx : 
   simp only [hvar, Bool.false_eq_true, ↓reduceIte]
   refine List.mem_append_right _ (List.mem_flatMap.mpr ?_)
   rcases hpair with hp | hp
-  · refine ⟨(l, r), List.mem_filter.mpr ⟨List.mem_eraseDups.mpr hp, ?_⟩,
-      List.mem_append_left _ ?_⟩
+  · refine ⟨(l, r), List.mem_filter.mpr ⟨List.mem_eraseDups.mpr hp, ?_⟩, ?_⟩
     · simpa [equated] using hne
-    · simp [hl, htab, hcov, hmemo, hdc]
-  · refine ⟨(r, l), List.mem_filter.mpr ⟨List.mem_eraseDups.mpr hp, ?_⟩,
-      List.mem_append_right _ ?_⟩
+    · dsimp only
+      split
+      · exact List.mem_append_right _ (by simp [hl, htab, hcov, hmemo, hdc])
+      · exact List.mem_append_left _ (by simp [hl, htab, hcov, hmemo, hdc])
+  · refine ⟨(r, l), List.mem_filter.mpr ⟨List.mem_eraseDups.mpr hp, ?_⟩, ?_⟩
     · simpa [equated] using hne'
-    · simp [hl, htab, hcov, hmemo, hdc]
+    · dsimp only
+      split
+      · exact List.mem_append_left _ (by simp [hl, htab, hcov, hmemo, hdc])
+      · exact List.mem_append_right _ (by simp [hl, htab, hcov, hmemo, hdc])
 
 /-- **A constraint with a metavariable from the supply on is not in the expansion** of a context
 the supply bounds. -/
@@ -596,7 +600,7 @@ theorem irreducibleEq_mem_variantEquationMoves {registry : GRuleRegistry Sig} {c
   simp only [hv, Bool.false_eq_true, ↓reduceIte]
   refine List.mem_append_left _ (List.mem_filterMap.mpr ⟨(l, r), List.mem_filter.mpr
     ⟨List.mem_eraseDups.mpr hpair, by simpa [equated] using hne⟩, ?_⟩)
-  simp [hcl, hcr, hlen]
+  simp [normalCover, hcl, hcr, hlen]
 
 /-- **The search accepts the decomposition of two irreducible applications of one symbol, or the
 leaf has every equation of their arguments.** -/
@@ -629,8 +633,12 @@ theorem irreducibleEq_accept_or {registry : GRuleRegistry Sig} {D : CriteriaData
     unfold checkIrreducibleEqReduction
     have h₁ : (ctxEqPairs registry.theory ctx).any (fun e => decide (e = (l, r))) = true :=
       List.any_eq_true.mpr ⟨_, hpair, by simp⟩
-    simp [h₁, hlen, hsl, hsr]
-    exact ⟨hi, hj⟩
+    have hn : ∀ {x : Sig.GTermPattern} {p : Sig.GTermPattern}, Constraint.irreducible p ∈ ctx →
+        normalAt registry.theory ctx (resolveN (ctxDefs registry.theory ctx)
+          ((ctxDefs registry.theory ctx).length + 1)) (closeUnderDefs (ctxDefs registry.theory ctx)
+          ((ctxDefs registry.theory ctx).length + 1) (atomMetas ctx)) x p = true := fun h => by
+      simp [normalAt, h]
+    simp [h₁, hlen, hsl, hsr, hn hi, hn hj]
   refine accept_of_progress hc ?_
   intro c hc'
   rw [List.mem_singleton.mp hc']

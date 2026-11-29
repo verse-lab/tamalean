@@ -159,7 +159,7 @@ theorem dck_of_mem_variantEquationMoves {registry : GRuleRegistry Sig} {ctx : Ct
   rcases List.mem_append.mp h with h | h
   · exact dck_of_mem_filterMap (fun _ _ h => by dco_cases h) h
   · obtain ⟨_, -, h⟩ := List.mem_flatMap.mp h
-    rcases List.mem_append.mp h with h | h <;>
+    split at h <;> rcases List.mem_append.mp h with h | h <;>
       (obtain ⟨hc, h⟩ := List.mem_ite_nil_right.mp h
        rw [List.mem_singleton.mp h]
        simp only [Bool.and_eq_true] at hc
@@ -2057,7 +2057,7 @@ theorem mem_chaseMoves_of_origin {registry : GRuleRegistry Sig} {D : CriteriaDat
     {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply} {r : Reduction Sig}
     (h : r ∈ actionOriginMoves (kuSettled registry D ctx) ctx (kdForbidden D)
-      (fun t s => sourceApplies registry D next ctx s t))
+      (fun t s => sourceAppliesEarly registry D next ctx s t))
     (hkeep : ∀ p, kuOriginOf r = some p →
       !unconstrainedMeta (ctxDefs registry.theory (readCtx ctx))
           ((ctxDefs registry.theory (readCtx ctx)).length + 1)
@@ -2078,7 +2078,7 @@ theorem mem_chaseMoves_of_origin {registry : GRuleRegistry Sig} {D : CriteriaDat
     · simp only [List.partition_eq_filter_filter, Prod.mk.injEq] at hkd
       obtain ⟨rfl, rfl, rfl⟩ := hkd
       have hk : r ∈ (actionOriginMoves (kuSettled registry D ctx) ctx (kdForbidden D)
-          (fun t s => sourceApplies registry D next ctx s t)).filter
+          (fun t s => sourceAppliesEarly registry D next ctx s t)).filter
           (fun r => match kuOriginOf r with
             | some p => !unconstrainedMeta (ctxDefs registry.theory (readCtx ctx))
                   ((ctxDefs registry.theory (readCtx ctx)).length + 1)

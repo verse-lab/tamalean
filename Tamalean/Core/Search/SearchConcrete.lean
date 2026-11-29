@@ -609,7 +609,7 @@ theorem dac_of_mem_variantEquationMoves {registry : GRuleRegistry Sig} {ctx : Ct
     all_goals rfl
   · obtain ⟨⟨l, r'⟩, hlr, h⟩ := List.mem_flatMap.mp h
     obtain ⟨hl, hr⟩ := hpairs _ (List.mem_eraseDups.mp (List.mem_filter.mp hlr).1)
-    rcases List.mem_append.mp h with h | h <;>
+    split at h <;> rcases List.mem_append.mp h with h | h <;>
       (obtain ⟨-, h⟩ := List.mem_ite_nil_right.mp h
        rw [List.mem_singleton.mp h]; simp [Reduction.dataPasses, hl, hr])
 
