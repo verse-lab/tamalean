@@ -13,7 +13,6 @@ jobs:
       - codebuild-tamalean-${{ github.run_id }}-${{ github.run_attempt }}
     steps:
       - uses: actions/checkout@v7
-      # A file no library root imports is checked by nothing.
       - name: Every Lean file is part of the build
         run: python3 scripts/guards/check-orphan-modules
       # The engine is compiled to native code; a Mathlib import would compile Mathlib.
@@ -27,7 +26,6 @@ jobs:
             echo "$bad"
             exit 1
           fi
-      # The option makes a proof rest on the compiler; only its own test sets it.
       - name: No `tamalean.nativeCheck` outside its own test
         run: |
           bad=$({ git grep -nE '(^|[^`])set_option[[:space:]]+tamalean\.nativeCheck' -- '*.lean' \
@@ -38,7 +36,6 @@ jobs:
             echo "$bad"
             exit 1
           fi
-      # Timeouts: a server that did not answer once kept runs waiting for an hour.
       - name: Install elan
         timeout-minutes: 3
         run: |
@@ -47,7 +44,6 @@ jobs:
       - name: Fetch the packages' sources
         timeout-minutes: 5
         run: lake env true
-      # Our own build only; Mathlib's comes from its server in the next step.
       - name: Restore the build cache
         timeout-minutes: 5
         uses: actions/cache/restore@v6
