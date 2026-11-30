@@ -11,7 +11,6 @@ jobs:
     name: "Build Lean project"
     runs-on:
       - codebuild-tamalean-${{ github.run_id }}-${{ github.run_attempt }}
-      - build # Unique label required when running multiple jobs
     steps:
       - uses: actions/checkout@v7
       # A file no library root imports is checked by nothing.
@@ -72,11 +71,20 @@ jobs:
       # --wfail: any warning (a `sorry` among them) fails, also one replayed from the cache.
       - name: Build
         run: lake build --wfail
+      - name: Test
+        run: if lake check-test; then lake test --wfail; fi
+      # Compares the plans pinned in Test/Search/TamarinRanking.lean with Tamarin's saved proofs.
+      - name: Tamarin's smart ranking stays in line with Tamarin's proofs
+        run: sh scripts/tamarin-ranking/compare-all.sh --check
+      # Every declaration uses at most propext, Classical.choice and Quot.sound.
+      - name: Axioms
+        run: lake env lean --run scripts/guards/AxiomGate.lean
       - name: Disk usage
         if: always()
         run: |
           df -h /
           du -sh .lake/build .lake/packages ~/.elan ~/.cache/mathlib 2>/dev/null || true
+      # Library and tests, also after a failure, so the next run starts from what did build.
       - name: Save the build cache
         if: success() || failure()
         uses: actions/cache/save@v6
@@ -87,61 +95,3 @@ jobs:
             .lake/packages/mathlib/.lake/build/lib/lean/Cache
             .lake/packages/mathlib/.lake/build/ir/Cache
           key: build-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('lean-toolchain') }}-${{ hashFiles('lake-manifest.json') }}-${{ github.sha }}
-
-  test:
-    name: "Test"
-    needs: build
-    runs-on:
-      - codebuild-tamalean-${{ github.run_id }}-${{ github.run_attempt }}
-      - test # Unique label required when running multiple jobs
-    steps:
-      - uses: actions/checkout@v7
-      - name: Install elan
-        timeout-minutes: 3
-        run: |
-          curl -sSfL https://elan.lean-lang.org/elan-init.sh | sh -s -- -y --default-toolchain none
-          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
-      - name: Fetch the packages' sources
-        timeout-minutes: 5
-        run: lake env true
-      # Earlier test modules first, then this commit's library on top: only changed tests rebuild.
-      - name: Restore the test modules of an earlier run
-        timeout-minutes: 5
-        uses: actions/cache/restore@v6
-        with:
-          path: .lake/build
-          key: test-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('lean-toolchain') }}-${{ hashFiles('lake-manifest.json') }}-${{ github.sha }}
-          restore-keys: test-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('lean-toolchain') }}-${{ hashFiles('lake-manifest.json') }}-
-      - name: Restore the build cache of this commit's build job
-        timeout-minutes: 5
-        uses: actions/cache/restore@v6
-        with:
-          fail-on-cache-miss: true
-          path: |
-            .lake/build
-            .lake/packages/mathlib/.lake/build/bin
-            .lake/packages/mathlib/.lake/build/lib/lean/Cache
-            .lake/packages/mathlib/.lake/build/ir/Cache
-          key: build-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('lean-toolchain') }}-${{ hashFiles('lake-manifest.json') }}-${{ github.sha }}
-      - name: Fetch Mathlib's build of the modules we import
-        timeout-minutes: 5
-        run: |
-          mods=$(git ls-files '*.lean' | xargs grep -hoE \
-            '^[[:space:]]*(public[[:space:]]+)?(meta[[:space:]]+)?import[[:space:]]+(all[[:space:]]+)?(Mathlib|Batteries|Aesop|Qq|Plausible|ProofWidgets|ImportGraph|LeanSearchClient|Cli)[A-Za-z0-9_.]*' \
-            | awk '{print $NF}' | sort -u)
-          echo "$mods"
-          if [ -n "$mods" ]; then lake exe cache get $mods; fi
-      - name: Test
-        run: if lake check-test; then lake test --wfail; fi
-      # Compares the plans pinned in Test/Search/TamarinRanking.lean with Tamarin's saved proofs.
-      - name: Tamarin's smart ranking stays in line with Tamarin's proofs
-        run: sh scripts/tamarin-ranking/compare-all.sh --check
-      # Every declaration uses at most propext, Classical.choice and Quot.sound.
-      - name: Axioms
-        run: lake env lean --run scripts/guards/AxiomGate.lean
-      - name: Save the test modules
-        if: success() || failure()
-        uses: actions/cache/save@v6
-        with:
-          path: .lake/build
-          key: test-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('lean-toolchain') }}-${{ hashFiles('lake-manifest.json') }}-${{ github.sha }}
