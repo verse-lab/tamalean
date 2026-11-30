@@ -239,6 +239,10 @@ example : verifySources.entry0.goal =
 -- that keeps the application uses the entry of `verify` (`solveAction`), whose goal asks the
 -- condition the split adds: two cases, each closed.
 /--
+warning: certify: this lemma is outside the completeness statements, which say that `certify` ends with a proof, an attack, or out of fuel:
+- the witness evaluator does not decide its negation: it reads no guard of `?0` in `∃ ?0 ?1 ?2 #0. KU(verify(?0, ?1, ?2)) @ #0 ∧ verify(?0, ?1, ?2) ≠ true() ∧ (∀ #1. ¬KU(?0) @ #1 ∨ #1 ≮ #0) ∧ (∀ #1. ¬Checked(?0) @ #1)`.
+So `certify` may end without a verdict on it.  Any verdict it gives is still checked by the kernel.
+---
 info: certify: plan of 12 nodes, 4 leaves, all by a reflected closer: openContra ×2, irreducibleHead ×1, timeGuardClash ×1, 0 eager splits, 0 merges, checked over non-redundant traces
 ---
 info: certify: census: variants 3, decomposeFormula 2, irreducibleEq 2, solveAction 1; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case

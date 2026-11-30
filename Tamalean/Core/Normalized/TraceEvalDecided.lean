@@ -12,7 +12,9 @@ undecided without them.  A formula every quantifier of which has its guards, pos
 existential (`posGuards`, `posTimeGuards`) and negative ones for a universal (`negGuards`,
 `negTimeGuards`), is one it decides, under any valuations (`evalG_isSome`): its connectives and
 atoms are decided directly, and a quantifier over finitely many candidates, each decided.  These
-guards read the formula alone, so the condition does too (`TraceEval.decidesB`).
+guards read the formula alone, so the condition does too (`TraceEval.decidesB`, in the engine,
+which `certify` runs before its search to tell whether a lemma is inside the completeness
+statements).
 
 So such a formula that holds on a trace is one the evaluator finds true there (`evalG_of_evalT`),
 and one the constraint evaluator finds true too (`Witness.formulaB_of_evalT`), as is a statement
@@ -26,16 +28,6 @@ namespace Tamalean.Core.TraceEval
 open Tamalean.Core
 
 variable {Sig : GProtocolSignature}
-
-/-- **Every quantifier of the formula has the guards the evaluator reads its candidates from**:
-positive ones for an existential, negative ones for a universal. -/
-def decidesB (T : GTheory Sig) : NNFFormula Sig → Bool
-  | .tt | .ff | .atom _ _ => true
-  | .and a b | .or a b => decidesB T a && decidesB T b
-  | .exM _ x b => (posGuards T x [] b).isSome && decidesB T b
-  | .allM _ x b => (negGuards T x [] b).isSome && decidesB T b
-  | .exT i b => (posTimeGuards i [] b).isSome && decidesB T b
-  | .allT i b => (negTimeGuards i [] b).isSome && decidesB T b
 
 theorem andOpt_isSome {x y : Option Bool} (hx : x.isSome = true) (hy : y.isSome = true) :
     (andOpt x y).isSome = true := by

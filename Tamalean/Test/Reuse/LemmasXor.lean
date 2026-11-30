@@ -52,6 +52,12 @@ theorem create_unique : tamarinProperty
 /-- `create_unique`, ready to be seeded. -/
 def createUnique : ReusableLemma registry := ReusableLemma.ofFullAttacker create_unique
 
+/--
+warning: certify: the lemma `create_unique_xor` is outside the completeness statements, which say that `certify` ends with a proof, an attack, or out of fuel:
+- the witness evaluator does not decide its negation: it reads no guard of `?1` in `∃ ?1 #0 #1. Create(?0) @ #0 ∧ Create(xor(?0, xor(?1, ?1))) @ #1 ∧ #0 ≠ #1`.
+So `certify` may end without a verdict on it.  Any verdict it gives is still checked by the kernel.
+-/
+#guard_msgs (warning) in
 /-- The same, for a second creation whose key is written `k ⊕ (r ⊕ r)`, which the goal's context
 writes `k`: proved as `create_unique` is, the seeded lemma unused. -/
 theorem create_unique_xor : tamarinProperty

@@ -373,6 +373,12 @@ theorem key_secrecy_base : ModuloTheory.Holds DH.baseRegistry keySecrecyFormula 
 /-- `key_secrecy`, ready to be seeded. -/
 def keySecrecy : ReusableLemma DH.baseRegistry := ReusableLemma.ofModuloHolds key_secrecy_base
 
+/--
+warning: certify: the lemma `key_secrecy_commuted_base` is outside the completeness statements, which say that `certify` ends with a proof, an attack, or out of fuel:
+- the witness evaluator does not decide its negation: it reads no guard of `?2` in `∃ ?2 ?3 #0 #1. Secret(?0, ?1, exp(exp($g, ?2), ?3)) @ #0 ∧ K(exp(exp($g, ?3), ?2)) @ #1 ∧ (∀ #2. ¬Corrupt(?0) @ #2 ∨ #2 ≮ #0) ∧ (∀ #2. ¬Corrupt(?1) @ #2 ∨ #2 ≮ #0)`.
+So `certify` may end without a verdict on it.  Any verdict it gives is still checked by the kernel.
+-/
+#guard_msgs (warning) in
 /-- `key_secrecy_commuted` over the base model, from `key_secrecy` alone, with no sources: its
 guard matches only modulo the theory. -/
 theorem key_secrecy_commuted_base :

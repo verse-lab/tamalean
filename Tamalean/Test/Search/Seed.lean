@@ -413,6 +413,10 @@ The reflected seed:
       (NNFFormula.atom true
         (FormulaAtom.action (GActionPattern.ProtoAction SeedShapes.Action.A [GTermPattern.const ""]) { val := 0 })),
     Constraint.formula NNFFormula.ff]
+---
+warning: certify: this lemma is outside the completeness statements, which say that `certify` ends with a proof, an attack, or out of fuel:
+- its formula is not closed: `?5` occurs free in it.
+So `certify` may end without a verdict on it.  Any verdict it gives is still checked by the kernel.
 -/
 #guard_msgs in
 example : ModuloTheory.HoldsNonRedundant SeedShapes.registry

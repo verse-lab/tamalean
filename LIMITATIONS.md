@@ -3231,7 +3231,14 @@ not have. Of the lemmas
 of the tests and the examples, the one `certify` is given that is not guarded,
 `All a #i. Act(a)@#i ==> not (Ex y. not (Other(y)@#i))`
 (`Test/Semantics/GuardedEqualities.lean`), was outside already: the evaluator
-does not decide its negation. The criteria
+does not decide its negation. `certify` evaluates these conditions on the lemma
+and on the context it searches from before it searches, and warns of a lemma
+that fails one, with the condition and where it fails; a search that then ends
+without a verdict at a leaf with no move points back to the warning in its
+report (`Search.certifyScopeIssues`, `Engine/Search/ScopeWarning.lean`; each
+step case of `certify by_induction` is checked as `CasesScope` asks). The
+tests pin every such warning, so the pins list the lemmas of the tests outside
+these conditions; the examples have none. The criteria
 (`CriteriaScope`): the built-in criteria (`Builtin.criteria`, §8) with
 its forbidden patterns, as the data the search runs with, rules that pass
 deconstruction before construction's check of one rule (`DeconstructionFirst.ruleOkB`,
@@ -4023,13 +4030,13 @@ The scope's conditions on the carrier and the seed would be dropped then.
 
 The completeness statements leave out the lemmas whose negation has a universal
 that binds a variable below a symbol at which the carrier does not normalize
-argument by argument (`mult`, `exp`, `inv`, xor, the head of a ground equation,
-read off the carrier: `Search.argwiseGate`) in the guard that binds it
-(`Ctx.guardsArgwiseB`, `SeedScope.guardsArgwise`; the same of a source table's
-starts, `TableScope.guardsArgwise`, whose cases add the goal's formulas to the
-context that uses them). The frontend admits `exp`, `inv` and `*` in formulas,
-and such lemmas are certified or not as before; only the statements say
-nothing of them.
+argument by argument (`mult`, `exp`, `inv`, xor, multiset union, the head of a
+ground equation, read off the carrier: `Search.argwiseGate`) in the guard that
+binds it (`Ctx.guardsArgwiseB`, `SeedScope.guardsArgwise`; the same of a source
+table's starts, `TableScope.guardsArgwise`, whose cases add the goal's formulas
+to the context that uses them). The frontend admits `exp`, `inv` and `*` in
+formulas, and such lemmas are certified or not as before; the statements say
+nothing of them, and `certify` warns of them before it searches (below).
 
 **Why.** The saturation reads a guarded universal's instances by matching its
 action guards one at a time, in the formula's order, and then its equation
@@ -4053,6 +4060,33 @@ a failure, never a wrong verdict. The lemma is outside the scope (`GuardMult` in
 `Tamalean/Test/Search/GuardScope.lean`); the same lemma with the guards in the
 order `C(x) & D(y) & B(x*y)` binds `x` and `y` in `C(x)` and `D(y)` and is
 inside.
+
+**The warning.** Before it searches, `certify` evaluates the condition on the
+context it searches from, and warns of a lemma outside: it names the universal,
+the variables, the symbol and the guard, here "the universal
+`∀ ?1 ?2 #1 #2 #3. ¬B(mult(?1, ?2)) @ #1 ∨ ¬C(?1) @ #2 ∨ ¬D(?2) @ #3` of the
+lemma's negation binds `?1` and `?2` below the product `mult` in
+`B(mult(?1, ?2))`", and, where another order of the action guards meets the
+condition, that order: "Writing `C(?1)` and `D(?2)` before `B(mult(?1, ?2))`
+puts the lemma inside". The order is the one a greedy pass finds (each step the
+first guard left whose variables not bound yet sit at argument-wise positions
+only; binding more variables never makes a guard fail, so the pass finds an
+order wherever there is one), and it is proposed only where the context with
+every such universal so written passes the condition itself; it puts the lemma
+inside where that context passes every check of the seed and the lemma passes
+its own (`Search.argwiseIssues`, `Engine/Search/ScopeWarning.lean`). The report
+of the failure then points back to the warning.
+
+**Multiset union.** Multiset union is among the symbols at which the carrier is
+not argument-wise, so a variable bound below it in a guard is outside too. In
+the benchmark corpus this is the common case, about 54 lemmas: counters written
+`∃ z. x ++ z = y` (YubiKey, the `sqn_ue_nodecrease` lemma of 5G AKA), partially
+matching sessions (`∃ rest. matchingCom ++ rest = com`), and the bulletin
+boards of e-voting protocols. Union has no unit and no inverse, so matching
+modulo AC finds every match there, apart from a pattern that repeats a
+variable, and a proof without a change to the search should admit them. They
+are left out for now: multisets get a separate pass after WireGuard, which
+brings their coverage and their semantics in line with Tamarin's.
 
 **What the condition is.** It is the symbolic run of the saturation's matcher
 over the bound variables (`Guarded.argwiseB`): each binder sits only at

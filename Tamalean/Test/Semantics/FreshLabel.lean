@@ -121,6 +121,12 @@ theorem generated_by_one_step :
         (∃ hj : j < dt.length, GFact.Fr n ∈ dt[j].conclusion) → i = j :=
   fun _ htr hfu => (freshUnique_iff_freshInstanceUnique htr).mp hfu
 
+/--
+warning: certify: the lemma `generation_precedes_use` is outside the completeness statements, which say that `certify` ends with a proof, an attack, or out of fuel:
+- the universal `∀ #1. ¬FreshBuiltin(?0) @ #1 ∨ #1 ≮ #0` of the lemma's negation is guarded by the built-in `Fresh`: the trace built from a solved leaf starts with `fr` steps, which log that action at steps the leaf does not show.
+So `certify` may end without a verdict on it.  Any verdict it gives is still checked by the kernel.
+-/
+#guard_msgs (warning) in
 /-- **Generation precedes use**, by `certify`: the name of the protocol's `Fresh(n)` action
 (logged by `I_1_send`, which consumes `Fr(n)`) was generated strictly earlier, by an `fr` step
 logging the built-in `Fresh(n)`.  In the DSL's notation, with `FreshBuiltin` for the built-in:

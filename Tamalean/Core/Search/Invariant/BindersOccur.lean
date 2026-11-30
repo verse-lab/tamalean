@@ -42,25 +42,10 @@ open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
 
 variable {Sig : GProtocolSignature}
 
-/-! ## Formulas whose binders occur -/
+/-! ## Formulas whose binders occur
 
-/-- **Every binder of the formula occurs free in its body**: the variable of each quantifier is a
-free variable of the quantifier's body. -/
-def _root_.Tamalean.Core.NNFFormula.bindersOccur : NNFFormula Sig → Bool
-  | .tt | .ff | .atom _ _ => true
-  | .and a b | .or a b => a.bindersOccur && b.bindersOccur
-  | .allM _ x b | .exM _ x b => b.freeTermMetas.contains x && b.bindersOccur
-  | .allT i b | .exT i b => b.freeTimeMetas.contains i && b.bindersOccur
-
-/-- The constraint is no formula, or a formula whose binders occur. -/
-def _root_.Tamalean.Core.Refutation.Checker.Constraint.bindersOK : Constraint Sig → Bool
-  | .formula φ => φ.bindersOccur
-  | _ => true
-
-/-- **Every binder of the context's formulas occurs in its body** (`NNFFormula.bindersOccur`).
-A guarded formula has this property: Tamarin asks every bound variable to occur in a guard. -/
-def _root_.Tamalean.Core.Refutation.Checker.Ctx.bindersOccurB (ctx : Ctx Sig) : Bool :=
-  ctx.all Constraint.bindersOK
+The check itself (`NNFFormula.bindersOccur`, `Ctx.bindersOccurB`) is in the engine
+(`Engine/Search/Reachable.lean`), with the scope's other checks on a seed. -/
 
 /-- **Every binder of the formulas of `X` occurs in its body.** -/
 def BindersIn (X : Ctx Sig) : Prop := ∀ c ∈ X, c.bindersOK = true

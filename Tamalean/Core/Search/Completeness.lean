@@ -7054,17 +7054,6 @@ it (`Seed.certifySeed`), in normal form (`Ctx.toNormal`), and that seed means th
 lemma, the gap between the seed and the lemma closed (`EvaluatorGap.of_certifySeed`), and the
 seed's part of the scope a check on the lemma (`LemmaScope`). -/
 
-/-- **The checks the scope asks of a seed** (`SeedScope`), as one Boolean the kernel evaluates:
-among them, that no public name of the seed has a prime (`Ctx.unprimedNamesB`), so that the
-names the construction gives open public variables are none of the lemma's, and that every
-application of it is at its symbol's arity (`Ctx.wellFormedB`).  The statements ask them of the
-seed in normal form, which the search starts from (`SeedScope.of_seedScopeB`). -/
-@[expose] def _root_.Tamalean.Core.Refutation.Checker.Ctx.seedScopeB (T : GTheory Sig) (ctx : Ctx Sig) :
-    Bool :=
-  ctx.formulasAndLastB && ctx.constructorOnlyB && ctx.guardedUniversalsB &&
-    ctx.guardedExistentialsB T && ctx.decidedUniversalsB T && ctx.guardsArgwiseB T &&
-    ctx.bindersOccurB && ctx.unprimedNamesB && ctx.wellFormedB
-
 /-- **A seed whose normal form passes the checks gives a seed of the scope**: its normal form
 (`Ctx.toNormal`), which the tactics search from and which is in normal form
 (`Ctx.normal_toNormal`). -/
