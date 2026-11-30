@@ -1804,7 +1804,8 @@ Currently supported:
   the `isend` step that sent it (its edge, and its own `KU` logged before it), and
   an `Fr` premise the `fr` step that generated it (its edge), each under a fact
   about the registry's rules (`kuLogged`, `inOnlyFromSend`, `frOnlyFromFr`) that
-  the frontend decides once per model and both checkers read (`RegistryEvidence`),
+  every registry the frontend builds has, proved once (`RegistryEvidence.ofSplit`),
+  and both checkers read (`RegistryEvidence`),
   as the uniqueness of fresh names reads that only `fr` concludes `Fr`;
 - the premise of a node by its position (`solvePremise`): a node of the
   providing step at a fresh slot, and an edge from its conclusion to the
@@ -3084,7 +3085,9 @@ of them. Two searches are outside it, future work:
 argument-wise at every constructor, no table of variants, no group), rules that apply no destructor, in their patterns and
 their side conditions (`GRuleRegistry.constructorOnlyB`,
 `sidesConstructorOnlyB`), whose side conditions are sort conditions on
-variables (`sidesOnVariablesB`), Tamarin's intruder: the attacker's rules the
+variables (`sidesOnVariablesB`, which rule validity asks of every protocol rule:
+in Tamarin a sort belongs to a variable, `~x` or `$x`, and no side condition is
+on a term), Tamarin's intruder: the attacker's rules the
 checker builds steps of (`fr`, `isend`, `irecv`, `coerce`), those that derive a
 name (`pub`, `gen_fresh`: `GRuleRegistry.nameRulesB`) and the construction rule
 `ku_f` of every constructor, only `isend` concluding `In`, only copies of `fr`
@@ -3095,7 +3098,10 @@ search logs every `KU` premise of a node before the node, as Tamarin does
 (without `pub`, or with an attacker rule `[] --[]-> [KU('z')]` that concludes a
 `KU` it does not log, the search leaves a leaf whose trace is no trace without a
 move, `Tamalean/Test/Search/ReadOffGaps.lean`; every registry the frontend builds
-has Tamarin's intruder, `Test/Checker/RegistryEvidence.lean`), symbol
+has Tamarin's intruder, `Test/Checker/RegistryEvidence.lean`; these facts about a
+registry's rules hold of every registry the frontend builds, proved once from its
+shape and its rules' validity, `RegistryFacts.ofSplit`, so no model decides
+them), symbol
 tables, harvested from the rules, with every
 fact and action symbol of the signature, so that a plan and a context reach
 the tactic (`TablesComplete`; the frontend's models have them, their enums

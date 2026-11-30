@@ -12,15 +12,15 @@ import Tamalean.Core.Normalized.RegistrySound
 Every registry the frontend builds is the default attacker followed by the model's rules, each of
 protocol role (`KnowledgeInvariant.ProtocolSplit`).  Several checks the proofs read of a registry
 (that only `isend` concludes `In`, that every rule concluding a `KU` logs it, that the registry has
-the attacker's rules, …) hold of every such registry, whatever its signature, its equations and its
-rules: of the default attacker's rules by their definition, and of a protocol rule by the validity
-it passed where it was declared (`GProtocolRule.valid`).  This file proves each of them once
-(`ProtocolSplit.kuLoggedB`, …), so that no model decides them again:
+the attacker's rules, that every side condition is a sort condition on a variable, …) hold of every
+such registry, whatever its signature, its equations and its rules: of the default attacker's
+rules by their definition, and of a protocol rule by the validity it passed where it was declared
+(`GProtocolRule.valid`).  This file proves each of them once (`ProtocolSplit.kuLoggedB`, …), so
+that no model decides them again:
 
 * **the record of facts the completeness statements' scope asks of a registry** (`RegistryFacts`,
-  the registry's part of `Refutation.Search.ModelScope`), which a split registry has where its
-  protocol rules' side conditions are sort conditions on variables (`RegistryFacts.ofSplit`), the
-  one part read off the protocol rules that their validity does not give;
+  the registry's part of `Refutation.Search.ModelScope`), which every split registry has
+  (`RegistryFacts.ofSplit`);
 * **the registry's evidence** (`RegistryEvidence.ofSplit`), whose Booleans are literals, every one
   `true` but the one about the rules that conclude `KD`, which a model decides (a destructor
   equation with a ground right-hand side gives a rule outside it); it is the checks' own record
@@ -105,6 +105,13 @@ theorem actions_protocol (hs : ProtocolSplit registry axioms ps thys unions)
   rw [hs.protocol_role lr hp] at hv
   exact GProtocolRule.actionsProtocolOnly_of_valid hv
 
+/-- A protocol rule of a split registry has side conditions on variables only. -/
+theorem sides_protocol (hs : ProtocolSplit registry axioms ps thys unions)
+    {lr : GLawfulProtocolRule Sig} (hp : lr ∈ ps) : lr.rule.sidesOnVariables = true := by
+  have hv := lr.valid
+  rw [hs.protocol_role lr hp] at hv
+  exact GProtocolRule.sidesOnVariables_of_valid_protocol hv
+
 /-- A check of each conclusion that passes on `Out` and protocol facts passes on a protocol rule
 of a split registry. -/
 theorem conclusions_all (hs : ProtocolSplit registry axioms ps thys unions)
@@ -136,10 +143,9 @@ theorem constructorOnlyB (hs : ProtocolSplit registry axioms ps thys unions) :
   exact List.all_eq_true.mpr h
 
 /-- **Every side condition of a rule of a split registry is a sort condition on a variable**
-(`GRuleRegistry.sidesOnVariablesB`) where every side condition of its protocol rules is: the
-default attacker's are `isFresh ?0` of `fr` and `isConst ?0` of `pub`. -/
-theorem sidesOnVariablesB (hs : ProtocolSplit registry axioms ps thys unions)
-    (hsides : ps.all (fun lr => lr.rule.sideConditions.all GTermCondition.onVariable) = true) :
+(`GRuleRegistry.sidesOnVariablesB`): the default attacker's are `isFresh ?0` of `fr` and
+`isConst ?0` of `pub`, and a protocol rule's are by its validity (`sides_protocol`). -/
+theorem sidesOnVariablesB (hs : ProtocolSplit registry axioms ps thys unions) :
     registry.sidesOnVariablesB = true :=
   hs.all_rules
     (by simp [AttackerRules.fr, AttackerRules.coerce, AttackerRules.pub, AttackerRules.genFresh,
@@ -147,7 +153,7 @@ theorem sidesOnVariablesB (hs : ProtocolSplit registry axioms ps thys unions)
       GTermCondition.onVariable])
     (fun lr f hf => by simp [hf, AttackerRules.kuApplyRule])
     (fun lr q _ hsc _ => by simp [hsc])
-    (fun lr hp => List.all_eq_true.mp hsides lr hp)
+    (fun lr hp => hs.sides_protocol hp)
 
 /-- **A sort condition on a variable applies no destructor.** -/
 theorem _root_.Tamalean.Core.GTermCondition.constructorOnly_of_onVariable
@@ -283,7 +289,8 @@ end KnowledgeInvariant.ProtocolSplit
 
 /-- **The facts about a registry's rules that the completeness statements' scope asks**, the
 registry's part of `Refutation.Search.ModelScope`, which names what each is for.  Every registry
-the frontend builds has them (`RegistryFacts.ofSplit`, emitted as `<registry>_facts`). -/
+the frontend builds has them, from its shape and its rules' validity (`RegistryFacts.ofSplit`,
+emitted as `<registry>_facts`): no model decides any of them. -/
 structure RegistryFacts (registry : GRuleRegistry Sig) : Prop where
   /-- No rule applies a destructor, in its facts and actions and in its side conditions. -/
   rules : registry.constructorOnlyB = true ∧ registry.sidesConstructorOnlyB = true
@@ -306,18 +313,16 @@ structure RegistryFacts (registry : GRuleRegistry Sig) : Prop where
   /-- Every rule that logs a `KU` or a `K` logs no other action. -/
   actionsAlone : registry.attackerActionsAloneB = true
 
-/-- **A split registry has the scope's facts where its protocol rules' side conditions are sort
-conditions on variables**, as the frontend writes them (`~x` and `$x`): all but that one are facts
-of every split registry, the default attacker's by its definition and a protocol rule's by its
-validity. -/
+/-- **A split registry has the scope's facts**: each is a fact of every split registry, the
+default attacker's by its definition and a protocol rule's by its validity, side conditions on
+variables among them (`GProtocolRule.sidesOnVariables`, Tamarin's `~x` and `$x`). -/
 theorem RegistryFacts.ofSplit {registry : GRuleRegistry Sig}
     {axioms : List (GLawfulRewriteRule Sig.toGTermSignature)} {ps : List (GLawfulProtocolRule Sig)}
-    {thys unions : List Sig.FunSym} (hs : ProtocolSplit registry axioms ps thys unions)
-    (hsides : ps.all (fun lr => lr.rule.sideConditions.all GTermCondition.onVariable) = true) :
+    {thys unions : List Sig.FunSym} (hs : ProtocolSplit registry axioms ps thys unions) :
     RegistryFacts registry where
   rules := ⟨hs.constructorOnlyB, GRuleRegistry.sidesConstructorOnlyB_of_sidesOnVariablesB
-    (hs.sidesOnVariablesB hsides)⟩
-  sides := hs.sidesOnVariablesB hsides
+    hs.sidesOnVariablesB⟩
+  sides := hs.sidesOnVariablesB
   attacker := hs.attackerRulesB
   inFromSend := hs.inOnlyFromSendB
   frFromFresh := hs.frFromFreshB

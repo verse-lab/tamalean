@@ -30,7 +30,10 @@ Validity is a decidable check `GProtocolRule.valid` combining:
   guarantees like "only the built-in `fr` rule produces freshness" provable
   generically);
 * `actionsProtocolOnly` — protocol rules emit only protocol actions
-  (`Fresh`/`K`/`KU` labels belong to built-in rules).
+  (`Fresh`/`K`/`KU` labels belong to built-in rules);
+* `sidesOnVariables` — every side condition of a protocol rule is a sort condition on a
+  variable (`isFresh ?x`, `isConst ?x`), as in Tamarin, where a sort belongs to a variable
+  (`~x`, `$x`) and no side condition is on a term.
 
 An attacker rule passes the first two checks only.  That every rule of a *registry* is
 constructor-only is a property of the registry (`GRuleRegistry.constructorOnlyB`), not of rule
@@ -83,6 +86,12 @@ def wellFormed : GTermCondition TSig → Bool
 /-- The condition's pattern applies no destructor symbol (`GTermPattern.constructorOnly`). -/
 def constructorOnly : GTermCondition TSig → Bool
   | .isFresh t | .isConst t => t.constructorOnly
+
+/-- The condition is a sort condition on a variable: `isFresh ?x` or `isConst ?x`, Tamarin's
+`~x` and `$x`. -/
+def onVariable : GTermCondition TSig → Bool
+  | .isFresh (.metaVar _) | .isConst (.metaVar _) => true
+  | _ => false
 
 def toString : GTermCondition TSig → String
   | .isFresh t => s!"isFresh({t})"
@@ -186,11 +195,21 @@ def constructorOnly (rule : GProtocolRule Sig) : Bool :=
     && rule.actions.all GActionPattern.constructorOnly
     && rule.conclusions.all GFactPattern.constructorOnly
 
+/-- Every side condition is a sort condition on a variable (`GTermCondition.onVariable`): the
+rule says that a variable is fresh or public, and nothing of a term.  Tamarin has no other side
+conditions: a sort belongs to a variable (`~x`, `$x`), and the frontend writes one condition per
+sorted variable.  Protocol rules must have it (`valid`); then every registry the frontend builds
+has it (`GRuleRegistry.sidesOnVariablesB`, `KnowledgeInvariant.ProtocolSplit.sidesOnVariablesB`),
+since the default attacker's rules do too. -/
+def sidesOnVariables (rule : GProtocolRule Sig) : Bool :=
+  rule.sideConditions.all GTermCondition.onVariable
+
 /-- Combined validity check a step must pass (by `rfl`), depending on its
 role.  Scoping and arities apply to *every* step; the no-stuck-terms restriction
-(`constructorOnly`) and the protocol-only discipline on premises/conclusions/actions apply to
-protocol rules, and are skipped for attacker rules.  Whether every rule of a registry is
-constructor-only is the registry's check (`GRuleRegistry.constructorOnlyB`). -/
+(`constructorOnly`), the protocol-only discipline on premises/conclusions/actions and side
+conditions that are sort conditions on variables (`sidesOnVariables`) apply to protocol rules,
+and are skipped for attacker rules.  Whether every rule of a registry is constructor-only is the
+registry's check (`GRuleRegistry.constructorOnlyB`). -/
 def valid (step : GProtocolRule Sig) (role : RuleRole) : Bool :=
   step.wellScoped
     && step.wellFormed
@@ -201,6 +220,7 @@ def valid (step : GProtocolRule Sig) (role : RuleRole) : Bool :=
            && step.premisesProtocolOnly
            && step.conclusionsProtocolOnly
            && step.actionsProtocolOnly
+           && step.sidesOnVariables
 
 theorem wellScoped_of_valid {step : GProtocolRule Sig} {role : RuleRole}
     (h : step.valid role = true) : step.wellScoped = true := by
@@ -218,20 +238,26 @@ theorem wellFormed_of_valid {step : GProtocolRule Sig} {role : RuleRole}
 theorem constructorOnly_of_valid_protocol {step : GProtocolRule Sig}
     (h : step.valid .protocol = true) : step.constructorOnly = true := by
   simp only [valid, Bool.and_eq_true] at h
-  exact h.2.1.1.1
+  exact h.2.1.1.1.1
 
 theorem premisesProtocolOnly_of_valid {step : GProtocolRule Sig}
     (h : step.valid .protocol = true) : step.premisesProtocolOnly = true := by
   simp only [valid, Bool.and_eq_true] at h
-  exact h.2.1.1.2
+  exact h.2.1.1.1.2
 
 theorem conclusionsProtocolOnly_of_valid {step : GProtocolRule Sig}
     (h : step.valid .protocol = true) : step.conclusionsProtocolOnly = true := by
   simp only [valid, Bool.and_eq_true] at h
-  exact h.2.1.2
+  exact h.2.1.1.2
 
 theorem actionsProtocolOnly_of_valid {step : GProtocolRule Sig}
     (h : step.valid .protocol = true) : step.actionsProtocolOnly = true := by
+  simp only [valid, Bool.and_eq_true] at h
+  exact h.2.1.2
+
+/-- A valid *protocol* rule has side conditions on variables only.  An attacker rule need not. -/
+theorem sidesOnVariables_of_valid_protocol {step : GProtocolRule Sig}
+    (h : step.valid .protocol = true) : step.sidesOnVariables = true := by
   simp only [valid, Bool.and_eq_true] at h
   exact h.2.2
 
