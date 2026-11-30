@@ -21,8 +21,10 @@ with the identity.  This module shows where a leaf's conditions come from.
 * **A case of a graph source** brings the conditions of its leaf, renamed, at the heads they have
   there.  What the sources bring is the data's: a source table's entry or another source.  The
   search keeps them where they are at heads where the law holds or at the heads of the source's
-  goal's own conditions (`GraphSource.HeadsKept`), which a use finds in the using context
-  (`GraphSource.normalHead_found`).
+  goal's own conditions (`GraphSource.HeadsKept`, defined with the law in `RenamingKeeps.lean`),
+  which a use finds in the using context (`GraphSource.normalHead_found`).  The scope asks it of
+  every source it admits (`GraphSource.KeepsInvariant.headsKept`), and a table's entry has it by
+  its certificate (below).
 * **The marking of a construction node** (`Marked`) writes a condition at the symbols the criteria's
   data name (`CriteriaData.constructionNormal`, `CriteriaData.constructionNormalAC`), whatever they
   are.  The search takes it only in a plan that closes the leaf (`tryCloseSuffixMin`): no move it
@@ -51,54 +53,6 @@ open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
 open Tamalean.Core.Refutation.SolvedForm (NormalHeadsKept)
 
 variable {Sig : GProtocolSignature}
-
-/-- **A normal-form condition on an application of a symbol where the carrier keeps a normal
-application under renaming** (`Normalization.RenamingKeeps`): with the identity for
-`irreducible`, with the canonical arrangement of AC factors for `irreducibleAC`.  A normal-form
-condition on a name or a metavariable is none; every other constraint is one. -/
-def _root_.Tamalean.Core.Refutation.Checker.Constraint.HeadKept (T : GTheory Sig) :
-    Constraint Sig → Prop
-  | .irreducible (.func f _) => Normalization.RenamingKeeps T.normTerm id f
-  | .irreducibleAC (.func f _) => Normalization.RenamingKeeps T.normTerm T.acCanon f
-  | .irreducible _ | .irreducibleAC _ => False
-  | _ => True
-
-/-- **The kind and the head of a normal-form condition on an application**: `false` and `f` for
-`irreducible (f(…))`, `true` and `f` for `irreducibleAC (f(…))`; none for every other
-constraint.  Whether a condition is at a head where the law holds (`Constraint.HeadKept`) reads
-only these. -/
-def _root_.Tamalean.Core.Refutation.Checker.Constraint.normalHead? :
-    Constraint Sig → Option (Bool × Sig.FunSym)
-  | .irreducible (.func f _) => some (false, f)
-  | .irreducibleAC (.func f _) => some (true, f)
-  | _ => none
-
-/-- **The kinds and heads of a context's normal-form conditions on applications**
-(`Constraint.normalHead?`). -/
-def _root_.Tamalean.Core.Refutation.Checker.Ctx.normalHeads (ctx : Ctx Sig) :
-    List (Bool × Sig.FunSym) :=
-  ctx.filterMap Constraint.normalHead?
-
-/-- **A constraint at a head where the law holds, or at one of the heads `H`**: no normal-form
-condition, a normal-form condition at a head where the carrier keeps a normal application under
-renaming (`Constraint.HeadKept`), or one whose kind and head are among `H`
-(`Constraint.normalHead?`).  With no heads, the law (`Constraint.HeadKeptOr.nil`). -/
-def _root_.Tamalean.Core.Refutation.Checker.Constraint.HeadKeptOr (T : GTheory Sig)
-    (H : List (Bool × Sig.FunSym)) (c : Constraint Sig) : Prop :=
-  c.HeadKept T ∨ ∃ h ∈ H, c.normalHead? = some h
-
-/-- **The sources' cases are at heads where the law holds, or at the heads of the goal's own
-normal-form conditions**: every constraint of a leaf of a case of `g` is
-(`Constraint.HeadKeptOr`, with the heads `Ctx.normalHeads` of the goal).  A use of the source
-finds each normal-form condition of the goal in the using context, at its head
-(`GraphSource.normalHead_found`), so a case's condition at such a head is at a head of the using
-context: `KU(exp(?0, ?1))` with `irreducible (exp(?0, ?1))` brings its condition at `exp` whatever
-the carrier.  An entry of a source table has it by its certificate
-(`SourceEntry.headsKept_of_checks`). -/
-def _root_.Tamalean.Core.Refutation.Checker.GraphSource.HeadsKept (T : GTheory Sig)
-    (g : GraphSource Sig) : Prop :=
-  ∀ u ctx cs, g.cases u ctx = some cs → ∀ leaf ∈ cs, ∀ c ∈ leaf,
-    c.HeadKeptOr T g.goal.normalHeads
 
 /-- **The invariant**: every normal-form condition is on an application of a symbol where the
 carrier keeps a normal application under renaming, or at one of the heads `H`

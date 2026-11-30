@@ -97,8 +97,8 @@ theorem unm_of_mem_collisionMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
     · exact unm_of_mem_filterMap (fun _ _ h => by
         unfold nodeEqMove? at h
         repeat' split at h
-        all_goals (try cases h)
-        all_goals rfl) h
+        all_goals cases h
+        rfl) h
   · unfold edgeUniqueMoves at h
     dsimp only at h
     split at h
@@ -106,7 +106,7 @@ theorem unm_of_mem_collisionMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
     · cases h
     · exact unm_of_mem_filterMap (fun _ _ h => by
         repeat' split at h
-        all_goals (try cases h)
+        all_goals cases h
         all_goals rfl) h
   · obtain ⟨_, -, rfl⟩ := List.mem_map.mp h; rfl
 
@@ -133,22 +133,22 @@ theorem unm_of_mem_eagerMoves {registry : GRuleRegistry Sig} {D : CriteriaData S
     obtain ⟨_, -, h⟩ := List.mem_flatMap.mp h
     split at h <;> exact unm_of_mem_filterMap (fun _ _ h => by
         repeat' split at h
-        all_goals (try cases h)
+        all_goals cases h
         all_goals rfl) h
   · unfold eagerSplitMoves at h
     split at h
     · cases h
     · exact unm_of_mem_filterMap (fun _ _ h => by
         repeat' (first | split at h | dsimp only at h)
-        all_goals (try cases h)
+        all_goals cases h
         all_goals rfl) h
   · unfold eagerGroupSplitMoves at h
     split at h
     · cases h
     · exact unm_of_mem_filterMap (fun _ _ h => by
         repeat' (first | split at h | dsimp only at h)
-        all_goals (try cases h)
-        all_goals rfl) h
+        all_goals cases h
+        rfl) h
 
 /-- The moves on the goal's equations are no markings. -/
 theorem unm_of_mem_equationMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
@@ -163,13 +163,13 @@ theorem unm_of_mem_equationMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
   · unfold decomposeTermEqMoves at h
     exact unm_of_mem_filterMap (fun _ _ h => by
       repeat' split at h
-      all_goals (try cases h)
-      all_goals rfl) h
+      all_goals cases h
+      rfl) h
   · obtain ⟨_, -, h⟩ := List.mem_flatMap.mp h
     exact unm_of_mem_filterMap (fun _ _ h => by
       repeat' split at h
-      all_goals (try cases h)
-      all_goals rfl) h
+      all_goals cases h
+      rfl) h
 
 /-- The saturation move is no marking of a construction node: an instance of a universal. -/
 theorem unm_of_saturationMove? {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
@@ -184,8 +184,8 @@ theorem unm_of_saturationMove? {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
   obtain ⟨_, _, h⟩ := findGuardMatch_eq_some _ _ _ h
   obtain ⟨_, -, h⟩ := List.exists_of_findSome?_eq_some h
   repeat' split at h
-  all_goals (try cases h)
-  all_goals rfl
+  all_goals cases h
+  rfl
 
 /-- The saturation step is no marking: each of its two calls of the saturation move. -/
 theorem unm_of_saturationStep? {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
@@ -217,7 +217,7 @@ theorem unm_of_mem_groupEquationMoves {registry : GRuleRegistry Sig} {ctx : Ctx 
     obtain ⟨x, -, h⟩ := List.mem_filterMap.mp h
     dsimp only at h
     repeat' split at h
-    all_goals (try cases h)
+    all_goals cases h
     all_goals rfl
   · cases h
 
@@ -248,13 +248,12 @@ theorem unm_of_nameTermMove? {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {nex
   unfold nameTermMove? at h
   obtain ⟨r, -, h⟩ := List.exists_of_findSome?_eq_some h
   cases r <;> simp only at h <;> try cases h
-  all_goals
-    split at h
-    · split at h
-      · cases h
-      · cases h
-        rfl
+  split at h
+  · split at h
     · cases h
+    · cases h
+      rfl
+  · cases h
 
 theorem unm_of_evaluationMove? {registry : GRuleRegistry Sig}
     {ctx : Ctx Sig} {next : Supply} {m : Reduction Sig × List (Supply × Ctx Sig)}
@@ -309,8 +308,8 @@ theorem unm_of_mem_variantEquationMoves {registry : GRuleRegistry Sig} {ctx : Ct
   rcases List.mem_append.mp h with h | h
   · obtain ⟨_, -, h⟩ := List.mem_filterMap.mp h
     repeat' split at h
-    all_goals (try cases h)
-    all_goals rfl
+    all_goals cases h
+    rfl
   · obtain ⟨⟨l, r'⟩, -, h⟩ := List.mem_flatMap.mp h
     rcases List.mem_append.mp h with h | h <;>
       (obtain ⟨-, h⟩ := List.mem_ite_nil_right.mp h

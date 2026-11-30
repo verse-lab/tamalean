@@ -233,8 +233,9 @@ example (C : Ctx protocolSig) (s : TimeMetaId) (θ : TermMetaId → protocolSig.
 open Tamalean.Theories.DHGroup.PossCover in
 /-- **The possibility analysis keeps the invariant of the completeness statements**
 (`GraphSource.KeepsInvariant`), whatever the model: at `KU` of an honest key it gives no case,
-elsewhere it declines (`keyGraphSource`), so there is no case to keep it and none to record a
-step, and its goal, `KU(?0)` logged at `#0`, is an action.  So the completeness statements'
+elsewhere it declines (`keyGraphSource`), so there is no case to keep it, none to record a
+step and none to bring a normal-form condition, and its goal, `KU(?0)` logged at `#0`, is an
+action.  So the completeness statements'
 scope admits it as a graph source (`GraphScope`); the statement about a `.spthy` lemma asks its
 certificate over the traces the criteria keep (`LemmaScope.sourcesCertified`). -/
 theorem keyGraphSource_keepsInvariant {S : GProtocolSignature} (registry : GRuleRegistry S)

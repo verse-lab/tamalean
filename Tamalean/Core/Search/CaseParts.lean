@@ -28,10 +28,11 @@ because each part brings with it what the field asks (`CasePart.Fits`):
 * an equation and an observed action pass the shape tests.
 
 No part writes a formula other than an atom, or a normal-form condition, so the invariants of
-formulas hold of every such context.  A graph source each of whose cases, with its goal behind
-it, is built of parts that fit, and has a node at the goal's slot, keeps the invariant
-(`GraphSource.KeepsInvariant.ofParts`), whatever the using context: a case is renamed into it
-only at a use (`Piece.imported`).  The exposure analysis is one
+formulas hold of every such context, and such a case brings no normal-form condition at a head
+where the renaming law fails (`GraphSource.HeadsKept`).  A graph source each of whose cases, with
+its goal behind it, is built of parts that fit, and has a node at the goal's slot, keeps the
+invariant (`GraphSource.KeepsInvariant.ofParts`), whatever the using context: a case is renamed
+into it only at a use (`Piece.imported`).  The exposure analysis is one
 (`Exposure.graphSource_keepsInvariant`, `ExposureInvariant.lean`).
 -/
 
@@ -336,7 +337,9 @@ theorem Invariant.ofParts (registry : GRuleRegistry Sig) [E : RegistryEvidence r
 has a node at the goal's slot, keeps the invariant** (`GraphSource.KeepsInvariant`), where it is an
 action source whose goal has no constraint but formulas, sort conditions and normal-form
 conditions, on a registry with
-the hypotheses of `Invariant.ofParts`. -/
+the hypotheses of `Invariant.ofParts`.  No part writes a normal-form condition
+(`CasePart.cat_of_mem`), so its cases bring none, whatever the carrier
+(`GraphSource.HeadsKept`). -/
 theorem _root_.Tamalean.Core.Refutation.Checker.GraphSource.KeepsInvariant.ofParts
     {registry : GRuleRegistry Sig} [E : RegistryEvidence registry]
     (hrules : RulesPass ShapeTest.scope registry) (ha : registry.attackerRulesB = true)
@@ -355,6 +358,13 @@ theorem _root_.Tamalean.Core.Refutation.Checker.GraphSource.KeepsInvariant.ofPar
     obtain ⟨ps, hps, hfit⟩ := hparts u ctx cs hcs leaf hl
     rw [hps]
     exact Invariant.ofParts registry hrules ha hsv hku hfit
+  headsKept _ _ u ctx cs hcs leaf hl c hc := by
+    obtain ⟨ps, hps, -⟩ := hparts u ctx cs hcs leaf hl
+    have hc' : c ∈ CasePart.ctx registry ps := hps ▸ List.mem_append_left _ hc
+    obtain ⟨p, -, hcp⟩ := List.mem_flatMap.mp hc'
+    have h := (CasePart.cat_of_mem hcp).2
+    refine .inl ?_
+    cases c <;> trivial
 
 /-! ## The shared builders as parts -/
 

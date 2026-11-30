@@ -2418,7 +2418,8 @@ run_meta do
       ``SearchReachable.normalHeadsKept, ``OpenReachable.normalHeadsKept,
       ``GraphSource.normalHead_found, ``checkLeafPlan_reachedUnmarked, ``ReachedUnmarked.holds,
       ``checkLeafPlan_normalHeads, ``SourceEntry.headsKept_of_checks, ``TableScope.headsKept,
-      ``PremiseTableScope.headsKept, ``leafPlanOf_of_planChecksR] do
+      ``PremiseTableScope.headsKept, ``leafPlanOf_of_planChecksR,
+      ``Tamalean.Core.Refutation.Checker.GraphSource.InScope.headsKept] do
     for ax in ← collectAxioms thm do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
         throwError "{thm} depends on the axiom {ax}"

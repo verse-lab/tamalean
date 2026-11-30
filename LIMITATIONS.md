@@ -606,7 +606,9 @@ and 316 with the constructions at the goal; no verdict changes. Not there yet:
   (`ModelScope.graphSources`, `GraphScope`, `GraphSource.KeepsInvariant`), or
   premise sources, each of whose cases keeps the invariant with the goal's side
   conditions and actions behind it and has a step at a slot of its own
-  (`GraphSource.PremiseKeepsInvariant`, `GraphSource.InScope`), and,
+  (`GraphSource.PremiseKeepsInvariant`, `GraphSource.InScope`), each case of
+  either bringing its normal-form conditions at heads where the carrier keeps a
+  normal application under renaming (`GraphSource.HeadsKept`), and,
   for the statement about a `.spthy` lemma, certified over the traces the
   criteria keep (`LemmaScope.sourcesCertified`): the contexts the checker reaches follow the
   plan checker (`Reached`, `checkReductionFromG`), whose cases are there a
@@ -619,7 +621,8 @@ and 316 with the constructions at the goal; no verdict changes. Not there yet:
   the exposure analysis are proved to keep the invariant: the first gives no
   case (`keyGraphSource_keepsInvariant` in
   `Test/Sources/InvariantGraphSources.lean`), and each case of the second, with
-  its goal behind it, is built of parts that fit
+  its goal behind it, is built of parts that fit, none of which writes a
+  normal-form condition
   (`Exposure.graphSource_keepsInvariant`, `GraphSource.KeepsInvariant.ofParts`),
   where its table is the analysis's and the rule of each terminal site logs an
   action or reads no `KD` (`Exposure.witnessesFollowedB`, decided per model).
@@ -3535,9 +3538,15 @@ marking of a construction node only where every leaf below it is closed by a ref
 (`LeafPlan.closesAll`; Tamarin stores no such condition in a constraint system either, and checks
 its normal-form condition N1 as a contradiction, `hasNonNormalTerms` in
 `Theory/Constraint/Solver/Contradictions.hs`), so an entry's cases, leaves of its plan, are reached
-without a marking (`checkLeafPlan_reachedUnmarked`). The scope does not ask
-it of the other sources it admits: a source whose case had `irreducible mult(?0, ?1)` would let a
-solved leaf carry a condition the built trace fails.
+without a marking (`checkLeafPlan_reachedUnmarked`). Every other source the scope admits proves it
+as an obligation of the scope, over a carrier with the certificate's `tables` and `heads`
+(`GraphSource.KeepsInvariant.headsKept`, `GraphSource.PremiseKeepsInvariant.headsKept`), since a
+source whose case had `irreducible mult(?0, ?1)` would let a solved leaf carry a condition the
+built trace fails. A source whose cases bring no normal-form condition proves it whatever the
+carrier: the possibility analysis of Diffie–Hellman keys, which gives no case
+(`GraphSource.KeepsInvariant.of_noCases`), and the exposure analysis, whose cases are built of
+parts, none of which writes such a condition (`GraphSource.KeepsInvariant.ofParts`). So the
+normal-form conditions of the built trace need nothing beyond the certificate's laws and the scope.
 
 | Gap (`CarrierGaps`) | Conclusion | Fact its proof reads today, and WireGuard's counterexample | Gap-map row |
 |---|---|---|---|

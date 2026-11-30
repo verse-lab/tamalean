@@ -19,6 +19,7 @@ import Tamalean.Core.Search.Invariant.Decompositions
 public import Tamalean.Core.Search.Invariant.Replacements
 public import Tamalean.Core.Search.Invariant.FormulasAside
 public import Tamalean.Core.Search.Invariant.Respelled
+public import Tamalean.Core.Search.RenamingKeeps
 
 /-!
 # The invariants of the contexts the checker reaches
@@ -469,9 +470,11 @@ end Invariant
 cases records a step at its goal's slot (`GraphSource.RecordsGoalStep`: its goal has no constraint
 but formulas, sort conditions and normal-form conditions, and every case has a node at the slot of
 the goal's action),
-and every case it gives, at every use and in every using context, keeps the invariant with the
-goal behind it.  A case is a fragment of a context that may read its goal (the action the goal
-logs, say), and a use puts it in front of a context that has the goal, renamed
+every case it gives, at every use and in every using context, keeps the invariant with the
+goal behind it, and, over a carrier with the certificate's laws, brings its normal-form conditions
+at heads where the carrier keeps a normal application under renaming, or at its goal's heads
+(`GraphSource.HeadsKept`).  A case is a fragment of a context that may read its goal (the action
+the goal logs, say), and a use puts it in front of a context that has the goal, renamed
 (`GraphSource.goalAt`).  So a case at a use keeps the invariant of the context it is put in front
 of (`Piece.imported`).  An entry of a source table of the scope has it, its leaves being contexts
 the checker reaches from its goal (`TableScope.keepsInvariant`); a source that gives no case has
@@ -485,11 +488,22 @@ structure _root_.Tamalean.Core.Refutation.Checker.GraphSource.KeepsInvariant
     extends g.RecordsGoalStep where
   /-- Every case, with the goal behind it, keeps the invariant. -/
   keeps : ∀ u ctx cs, g.cases u ctx = some cs → ∀ leaf ∈ cs, Invariant registry (leaf ++ g.goal)
+  /-- **Every case brings its normal-form conditions at heads where the carrier keeps a normal
+  application under renaming, or at the heads of the goal's own conditions**
+  (`GraphSource.HeadsKept`), over a carrier whose tables of variants have their laws and the law
+  at the heads of their normal-form patterns (the certificate's `tables` and `heads`).  The trace
+  read off a solved leaf meets the leaf's conditions at such heads only
+  (`SolvedForm.SolvedPre.holdsB_irreducible`), and a leaf the search reaches has its conditions
+  there where every graph source brings its own there (`OpenReachable.normalHeadsKept`): a case
+  with `irreducible (mult(?0, ?1))` over Diffie–Hellman would let a solved leaf carry a condition
+  the built trace fails.  A source whose cases bring no normal-form condition has it whatever the
+  carrier (`GraphSource.KeepsInvariant.of_noCases`, `GraphSource.KeepsInvariant.ofParts`); an
+  entry of a source table of the scope has it by its certificate (`TableScope.headsKept`). -/
+  headsKept : TableLaws registry → registry.theory.TableHeadsKept → g.HeadsKept registry.theory
 
 /-- **A source that gives no case keeps the invariant**, where it is an action source whose goal
 has no constraint but formulas, sort conditions and normal-form conditions: there is no case to
-keep it, and none to
-record a step. -/
+keep it, none to record a step, and none to bring a normal-form condition. -/
 theorem _root_.Tamalean.Core.Refutation.Checker.GraphSource.KeepsInvariant.of_noCases
     {registry : GRuleRegistry Sig} {g : GraphSource Sig} (ha : g.premise = none)
     (hg : g.goal.formulasSortsAndNormalB = true)
@@ -501,6 +515,9 @@ theorem _root_.Tamalean.Core.Refutation.Checker.GraphSource.KeepsInvariant.of_no
     rw [hc u ctx cs hcs] at hl
     nomatch hl
   keeps u ctx cs hcs leaf hl := by
+    rw [hc u ctx cs hcs] at hl
+    nomatch hl
+  headsKept _ _ u ctx cs hcs leaf hl := by
     rw [hc u ctx cs hcs] at hl
     nomatch hl
 
