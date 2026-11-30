@@ -306,7 +306,8 @@ theorem irreducibleHead_sound (ctx : Ctx Sig) (h : irreducibleHead registry ctx 
   · cases h
   have hres := resolveN_sound registry.theory tv (ctxDefs_sound registry henv)
     ((ctxDefs registry.theory ctx).length + 1)
-  simp only [List.any_eq_true, Bool.or_eq_true, Bool.and_eq_true, decide_eq_true_eq] at h
+  simp only [List.any_map, Function.comp_apply, List.any_eq_true, Bool.or_eq_true,
+    Bool.and_eq_true, decide_eq_true_eq] at h
   obtain ⟨⟨f, q⟩, hfq, hor⟩ := h
   obtain ⟨bs, hq⟩ := irreducibleHeads_sound registry henv hres hfq
   rcases hor with hs | ⟨e, he, ⟨h1, h2⟩ | ⟨h1, h2⟩⟩
@@ -819,12 +820,15 @@ theorem irreducibleClash_sound (registry : GRuleRegistry Sig) {dt : GDetailedTra
   obtain ⟨-, p, hp, hcase⟩ := h
   obtain ⟨f, args, rfl, hnorm⟩ := irreducibleApps_res registry henv hp
   simp only [Bool.or_eq_true, List.any_eq_true, Bool.and_eq_true, decide_eq_true_eq] at hcase
-  rcases hcase with (⟨c, hc, hcp⟩ | ⟨e, he, hb⟩) | hrw
+  rcases hcase with (⟨c', hc', hcp⟩ | ⟨e', he', hb⟩) | hrw
   · -- a sort condition is on the irreducible application
+    obtain ⟨c, hc, rfl⟩ := List.mem_map.mp hc'
     have hatom := sortConds_atom registry henv c hc
     rw [IsAtomNorm, ← hres, hcp, hnorm] at hatom
     rcases hatom with hatom | hatom <;> exact hatom
   · -- an equation with a term whose normal form is never an application of `f`
+    obtain ⟨e, he, rfl⟩ := List.mem_map.mp he'
+    dsimp only at hb
     have heq := ctxEqPairs_sound registry henv e he
     rcases hb with ⟨h1, h2⟩ | ⟨h1, h2⟩
     all_goals

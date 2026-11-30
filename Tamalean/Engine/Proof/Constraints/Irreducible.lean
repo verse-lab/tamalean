@@ -187,11 +187,13 @@ def irreducibleHead (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Bool :=
   let res := resolveN defs (defs.length + 1)
   let irrs := irreducibleHeads res ctx
   let sorted := (sortConds ctx).map fun c => res (condPattern c)
+  -- the equations after the definitions, once for every irreducible application
+  let eqs := (ctxEqPairs T ctx).map fun e => (res e.1, res e.2)
   irrs.any fun fp =>
     sorted.contains fp.2 ||
-      (ctxEqPairs T ctx).any fun e =>
-        (decide (res e.1 = fp.2) && headedOtherThan T irrs sorted fp.1 (res e.2)) ||
-          (decide (res e.2 = fp.2) && headedOtherThan T irrs sorted fp.1 (res e.1))
+      eqs.any fun e =>
+        (decide (e.1 = fp.2) && headedOtherThan T irrs sorted fp.1 e.2) ||
+          (decide (e.2 = fp.2) && headedOtherThan T irrs sorted fp.1 e.1)
 
 /-! ## The search's test -/
 
@@ -243,12 +245,15 @@ def irreducibleClash (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Bool :=
             | _ => false)
         || (t.metas.isEmpty
             && !decide (headOf (T.normTerm (t.eval fun _ => .const "")) = some f))
+    -- the sort conditions and the equations after the definitions, once for every irreducible
+    -- application
+    let sorted := (sortConds ctx).map fun c => res (condPattern c)
+    let eqs := (ctxEqPairs T ctx).map fun e => (res e.1, res e.2)
     rirrs.any fun p => match p with
       | .func f args =>
-          (sortConds ctx).any (fun c => decide (res (condPattern c) = p))
-            || (ctxEqPairs T ctx).any (fun e =>
-                (decide (res e.1 = p) && never f (res e.2))
-                  || (decide (res e.2 = p) && never f (res e.1)))
+          sorted.any (fun q => decide (q = p))
+            || eqs.any (fun e =>
+                (decide (e.1 = p) && never f e.2) || (decide (e.2 = p) && never f e.1))
             || rewritingVariant T rirrs f args
       | _ => false
 

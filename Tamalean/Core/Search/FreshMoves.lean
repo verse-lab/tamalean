@@ -134,6 +134,7 @@ theorem collisionCases_freshUnique_of_same {registry : GRuleRegistry Sig}
   have hslot : ∀ p u, (p, u) ∈ freshTakenList ctx → sameNonce registry ctx r p = true →
       u ∈ takingSlots registry ctx r := by
     intro p u hu hsame
+    rw [takingSlots_eq]
     obtain ⟨c, hc, hcu⟩ := List.mem_flatMap.mp hu
     cases c with
     | node u' n =>

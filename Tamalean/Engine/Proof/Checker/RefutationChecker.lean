@@ -145,13 +145,30 @@ def sameNonce (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (nPat n' : Sig.GTer
     decide (resolveN defs (defs.length + 1) n' = resolveN defs (defs.length + 1) nPat))
 
 /-- **The slots of the steps that take the fresh name `nPat`**: those of the context's nodes with
-an `Fr` premise (`Node.freshTaken`) whose pattern names the same nonce (`sameNonce`). -/
+an `Fr` premise (`Node.freshTaken`) whose pattern names the same nonce (`sameNonce`,
+`takingSlots_eq`).  The definitions, and `nPat` after them, are computed once, not for each
+premise: the test of a premise reads them as values. -/
 def takingSlots (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (nPat : Sig.GTermPattern) :
     List TimeMetaId :=
+  let structural := registry.theory.constructorStructural
+  let defs := if structural then [] else ctxDefs registry.theory ctx
+  let n := defs.length + 1
+  let r := resolveN defs n nPat
   ctx.flatMap fun c => match c with
-    | .node slot n =>
-        n.freshTaken.filterMap fun n' => if sameNonce registry ctx nPat n' then some slot else none
+    | .node slot nd => nd.freshTaken.filterMap fun n' =>
+        if decide (n' = nPat) || (!structural && decide (resolveN defs n n' = r)) then some slot
+        else none
     | _ => []
+
+/-- `takingSlots`, with each premise compared by `sameNonce`. -/
+theorem takingSlots_eq (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (nPat : Sig.GTermPattern) :
+    takingSlots registry ctx nPat = ctx.flatMap fun c => match c with
+      | .node slot n =>
+          n.freshTaken.filterMap fun n' =>
+            if sameNonce registry ctx nPat n' then some slot else none
+      | _ => [] := by
+  unfold takingSlots sameNonce
+  cases registry.theory.constructorStructural <;> simp
 
 /-- **The fresh names a node generates**: the term of each built-in `Fresh` action of its rule,
 under the node's instance.  A step of `fr`, `[] --[Fresh(~x)]-> [Fr(~x)]`, generates its
