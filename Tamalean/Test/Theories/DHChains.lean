@@ -290,7 +290,7 @@ info: 'Tamalean.Theories.DHGroup.chainMayReach_sound' depends on axioms: [propex
 #print axioms Tamalean.Theories.DHGroup.chainMayReach_sound
 
 /--
-info: 'Tamalean.Core.Refutation.Checker.mayHead_sound' depends on axioms: [propext, Quot.sound]
+info: 'Tamalean.Core.Refutation.Checker.mayHead_sound' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
 #print axioms Tamalean.Core.Refutation.Checker.mayHead_sound

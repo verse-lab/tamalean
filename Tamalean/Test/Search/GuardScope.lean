@@ -75,7 +75,7 @@ info: 'Tamalean.Core.Refutation.SolvedForm.matchRead_of_guardsObservedN' depends
 #print axioms Tamalean.Core.Refutation.SolvedForm.matchRead_of_guardsObservedN
 
 /--
-info: 'Tamalean.Core.Refutation.Search.argwiseB_of_guardsArgwiseIn' depends on axioms: [propext, Quot.sound]
+info: 'Tamalean.Core.Refutation.Search.argwiseB_of_guardsArgwiseIn' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
 #print axioms Tamalean.Core.Refutation.Search.argwiseB_of_guardsArgwiseIn

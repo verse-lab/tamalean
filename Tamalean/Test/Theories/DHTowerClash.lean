@@ -99,7 +99,7 @@ private def stepCases (q : P) : Option (List String) :=
 /-! ## Axioms -/
 
 /--
-info: 'Tamalean.Core.GTermPattern.towerApart_sound' depends on axioms: [propext]
+info: 'Tamalean.Core.GTermPattern.towerApart_sound' depends on axioms: [propext, Classical.choice]
 -/
 #guard_msgs in
 #print axioms GTermPattern.towerApart_sound

@@ -10,7 +10,7 @@ after reading the paper, both repositories and the artifact in full.
 five case studies. Their line numbers below are from those commits; the two clones differ
 by a line or two in places; our file:line references are to this repository as of
 2026-09-29. Ours, at the time: `Tamalean.Core` ≈ 17,800 lines, Lean v4.26.0 + mathlib.
-Since then the project has moved to Lean v4.35.0, and the core (now ≈ 55,900 lines) has been
+Since then the project has moved to Lean v4.37.0-rc1, and the core (now ≈ 55,900 lines) has been
 split into two libraries: `Tamalean.Engine`, everything the plan search, the checker and the
 tactics run, depends on nothing outside Lean but ProofWidgets, and the proof library
 `Tamalean.Core`, like the models and theories, uses Mathlib.
@@ -307,7 +307,7 @@ In principle yes, in practice a large addition, and probably not the best trade.
   clauses" as future work. Backward search is on their roadmap.
 * Practical blocker for *depending* on their code in either direction: Lean v4.33.0 with
   the module system and `grind` versus our v4.26.0 with mathlib, when this was written.
-  Since then we are on v4.35.0, the code that runs (`Tamalean.Engine`) needs no Mathlib, and
+  Since then we are on v4.37.0-rc1, the code that runs (`Tamalean.Engine`) needs no Mathlib, and
   every file is a module, which narrows the gap to the Mathlib our proofs and models import.
   Restating beats depending
   — `NormalizationSpec.lean` and `NormalizationSpecSound.lean` are their metatheory over our

@@ -151,13 +151,13 @@ end Resolved
 The soundness of the reductions above, and of the two checkers that dispatch to them. -/
 
 /--
-info: 'Tamalean.Core.Refutation.Checker.splitNotBefore_sound' depends on axioms: [propext, Quot.sound]
+info: 'Tamalean.Core.Refutation.Checker.splitNotBefore_sound' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
 #print axioms splitNotBefore_sound
 
 /--
-info: 'Tamalean.Core.Refutation.Checker.decomposeTermEq_sound' depends on axioms: [propext, Quot.sound]
+info: 'Tamalean.Core.Refutation.Checker.decomposeTermEq_sound' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
 #print axioms decomposeTermEq_sound

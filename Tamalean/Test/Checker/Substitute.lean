@@ -461,19 +461,25 @@ end EndToEnd
 /-! ## 6. Axioms -/
 
 /--
-info: 'Tamalean.Core.Refutation.Checker.checkSubstituteReduction_sound' depends on axioms: [propext, Quot.sound]
+info: 'Tamalean.Core.Refutation.Checker.checkSubstituteReduction_sound' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
 -/
 #guard_msgs in
 #print axioms checkSubstituteReduction_sound
 
 /--
-info: 'Tamalean.Core.Refutation.Checker.checkSubstituteReduction_iff' depends on axioms: [propext, Quot.sound]
+info: 'Tamalean.Core.Refutation.Checker.checkSubstituteReduction_iff' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
 -/
 #guard_msgs in
 #print axioms checkSubstituteReduction_iff
 
 /--
-info: 'Tamalean.Core.Refutation.Checker.Constraint.substitute_holds' depends on axioms: [propext, Quot.sound]
+info: 'Tamalean.Core.Refutation.Checker.Constraint.substitute_holds' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
 -/
 #guard_msgs in
 #print axioms Constraint.substitute_holds

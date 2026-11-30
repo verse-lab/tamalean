@@ -167,7 +167,9 @@ example : ((checkReductionFromG registry D (Supply.ofCtx named) named
 /-! ## The axioms -/
 
 /--
-info: 'Tamalean.Core.Refutation.Checker.Constraint.foundAfterDefs_holds' depends on axioms: [propext, Quot.sound]
+info: 'Tamalean.Core.Refutation.Checker.Constraint.foundAfterDefs_holds' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
 -/
 #guard_msgs in
 #print axioms Constraint.foundAfterDefs_holds

@@ -3694,14 +3694,14 @@ theorem orderFailure_group {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
       · obtain ⟨_, _, _, hge, -⟩ := SolvedForm.kdVarFailureIn_eq_some hg
         cases hge
       · obtain ⟨c, -, hcv⟩ := List.exists_of_findSome?_eq_some hg
-        cases c <;> (try simp only at hcv) <;> (try cases hcv)
+        cases c <;> simp only at hcv <;> (try cases hcv)
         obtain ⟨_, -, hcv⟩ := Option.map_eq_some_iff.mp hcv; cases hcv
     · obtain ⟨_, -, hg⟩ := Option.map_eq_some_iff.mp hg; cases hg
     · rcases orElse_eq_some hg with hg | hg
       · obtain ⟨_, _, _, hge, -⟩ := SolvedForm.kdVarFailureIn_eq_some hg
         cases hge
       · obtain ⟨c, -, hcv⟩ := List.exists_of_findSome?_eq_some hg
-        cases c <;> (try simp only at hcv) <;> (try cases hcv)
+        cases c <;> simp only at hcv <;> (try cases hcv)
         obtain ⟨_, -, hcv⟩ := Option.map_eq_some_iff.mp hcv; cases hcv
 
 /-- Close a goal from a hypothesis that a condition of the check fails with a failure of another
@@ -3837,7 +3837,7 @@ theorem hasMove_of_unordered {registry : GRuleRegistry Sig}
     · obtain ⟨_, _, _, hge, -⟩ := SolvedForm.kdVarFailureIn_eq_some hg
       cases hge
     · obtain ⟨c, -, hcv⟩ := List.exists_of_findSome?_eq_some hg
-      cases c <;> (try simp only at hcv) <;> (try cases hcv)
+      cases c <;> simp only at hcv <;> (try cases hcv)
       obtain ⟨_, -, hcv⟩ := Option.map_eq_some_iff.mp hcv; cases hcv
 
 /-- **A `KD` of a message variable is the last failure of deconstruction before construction**:
@@ -3875,7 +3875,7 @@ theorem kdOfVariable_of_firstFailure {registry : GRuleRegistry Sig} {D : Criteri
       exact ⟨m, hres⟩
     · -- the start of a chain that waits at a variable
       obtain ⟨c, -, hcv⟩ := List.exists_of_findSome?_eq_some hg
-      cases c <;> (try simp only at hcv) <;> (try cases hcv)
+      cases c <;> simp only at hcv <;> (try cases hcv)
       obtain ⟨u, hu, hut⟩ := Option.map_eq_some_iff.mp hcv
       cases hut
       unfold chainWaits at hu
@@ -4737,7 +4737,7 @@ theorem equation_of_firstFailure {registry : GRuleRegistry Sig} {D : CriteriaDat
   | formula φ =>
       cases φ with
       | atom bo fa =>
-          cases bo <;> cases fa <;> (try simp only at hdv)
+          cases bo <;> cases fa <;> simp only at hdv
           all_goals first
             | (split at hdv
                · cases hdv
@@ -5381,7 +5381,7 @@ theorem kuPlaced_of_leafFailure {registry : GRuleRegistry Sig}
         | atom b a =>
             cases b <;> cases a with
             | action A s' =>
-                cases A <;> (try simp only at hcv) <;> (repeat' split at hcv) <;>
+                cases A <;> simp only at hcv <;> (repeat' split at hcv) <;>
                   first
                     | (cases hcv; done)
                     | (cases hcv; exact .inr (.inr (.inl ⟨Ctx.mem_expand_of_mem hcm rfl,
@@ -5456,7 +5456,7 @@ theorem kdPlaced_of_leafFailure {registry : GRuleRegistry Sig}
             cases b <;> cases a with
             | action A s' =>
                 -- a logged `KU` or `K` is reported as a `KU`
-                cases A <;> (try simp only at hcv) <;> (repeat' split at hcv) <;> cases hcv
+                cases A <;> simp only at hcv <;> (repeat' split at hcv) <;> cases hcv
             | _ => simp at hcv
         | _ => cases hcv
     | chain _ _ _ _ =>

@@ -390,17 +390,16 @@ theorem sidesRecorded
         rcases sc' with (p' | p') <;> cases p' <;>
           simp only [GTermCondition.subst, Constraint.termCondition.injEq, reduceCtorEq,
             GTermCondition.isFresh.injEq, GTermCondition.isConst.injEq, SideRecorded] at hde hgc
-        all_goals
-          rename_i y
-          subst hde
-          obtain ⟨-, q'', hq'', hu''⟩ := hgc
-          have hy : y ∈ lr.rule.params := Node.mem_params_of_side
-            (n := Node.ofSubst lr .metaVar) hsc' y (by simp [GTermCondition.metas])
-          refine ⟨q'', List.mem_append_right _ hq'', fun θ hθ => ?_⟩
-          rw [Node.ofSubst_σ hp, GTermPattern.evalT_subst, hu _ (h.unifies hθ),
-            ← GTermPattern.evalT_subst]
-          rw [Node.ofSubst_σ hy] at hu''
-          exact hu'' θ (hθ.mono fun _ hd => List.mem_append_right _ hd)
+        rename_i y
+        subst hde
+        obtain ⟨-, q'', hq'', hu''⟩ := hgc
+        have hy : y ∈ lr.rule.params := Node.mem_params_of_side
+          (n := Node.ofSubst lr .metaVar) hsc' y (by simp [GTermCondition.metas])
+        refine ⟨q'', List.mem_append_right _ hq'', fun θ hθ => ?_⟩
+        rw [Node.ofSubst_σ hp, GTermPattern.evalT_subst, hu _ (h.unifies hθ),
+          ← GTermPattern.evalT_subst]
+        rw [Node.ofSubst_σ hy] at hu''
+        exact hu'' θ (hθ.mono fun _ hd => List.mem_append_right _ hd)
       · simp [Constraint.observed] at hA
 
 /-- **An action of the goal's node, observed in its body, is observed by the using context** at

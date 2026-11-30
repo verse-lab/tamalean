@@ -125,12 +125,14 @@ info: 'Tamalean.Core.Refutation.Checker.solvePremise_sound' depends on axioms: [
 #print axioms solvePremise_sound
 
 /--
-info: 'Tamalean.Core.Refutation.Checker.edgeUnique_sound' depends on axioms: [propext, Quot.sound]
+info: 'Tamalean.Core.Refutation.Checker.edgeUnique_sound' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
 #print axioms edgeUnique_sound
 
-/-- info: 'Tamalean.Core.Refutation.Leaf.edgeAt_target_unique' depends on axioms: [propext] -/
+/--
+info: 'Tamalean.Core.Refutation.Leaf.edgeAt_target_unique' depends on axioms: [propext, Classical.choice]
+-/
 #guard_msgs in
 #print axioms Leaf.edgeAt_target_unique
 

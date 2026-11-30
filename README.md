@@ -52,7 +52,7 @@ lemma by lemma (`Test/Spthy/MinimalSpthy.lean`), and of a few lemmas of other fi
 not trusted: the kernel checks what it answers, with a plan checker, sources and redundancy
 criteria whose soundness is proved.
 
-Built on Lean 4 (v4.35.0) and Mathlib. `Tamalean.Engine`, the library of everything that runs,
+Built on Lean 4 (v4.37.0-rc1) and Mathlib. `Tamalean.Engine`, the library of everything that runs,
 depends on nothing outside Lean but ProofWidgets; the proof library `Tamalean.Core` and the
 other libraries use Mathlib.
 

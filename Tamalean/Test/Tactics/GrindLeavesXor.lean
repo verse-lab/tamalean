@@ -54,7 +54,8 @@ local notation "N" => registry.theory.normTerm
 /-- `~a ⊕ ~b = ~a ⊕ ~c` with `~b`, `~c` distinct: the multiplicities of `~b`. -/
 theorem cancellation (nv : protocolSig.TermValuation) (hnv : ∀ x, N (nv x) = nv x)
     (hx : XorCarrier registry.theory Fun.xor Fun.zero) (hac : ACAt registry.theory Fun.xor)
-    [Std.Associative (opN registry.theory Fun.xor)] [Std.Commutative (opN registry.theory Fun.xor)]
+    (hassoc : Std.Associative (opN registry.theory Fun.xor))
+    (hcomm : Std.Commutative (opN registry.theory Fun.xor))
     (h2 : (nv ⟨2⟩).IsFresh) (h3 : (nv ⟨3⟩).IsFresh) (d23 : ¬ nv ⟨2⟩ = nv ⟨3⟩)
     (h : N (.func Fun.xor [nv ⟨1⟩, nv ⟨2⟩]) = N (.func Fun.xor [nv ⟨1⟩, nv ⟨3⟩])) : False := by
   fail_if_success grind only [tamalean_leaf, tamalean_ac]
@@ -63,7 +64,8 @@ theorem cancellation (nv : protocolSig.TermValuation) (hnv : ∀ x, N (nv x) = n
 /-- `~a ⊕ ~b` with `~a`, `~b` distinct is not `zero`, nor a third name. -/
 theorem not_zero_nor_third (nv : protocolSig.TermValuation) (hnv : ∀ x, N (nv x) = nv x)
     (hx : XorCarrier registry.theory Fun.xor Fun.zero) (hac : ACAt registry.theory Fun.xor)
-    [Std.Associative (opN registry.theory Fun.xor)] [Std.Commutative (opN registry.theory Fun.xor)]
+    (hassoc : Std.Associative (opN registry.theory Fun.xor))
+    (hcomm : Std.Commutative (opN registry.theory Fun.xor))
     (h1 : (nv ⟨1⟩).IsFresh) (h2 : (nv ⟨2⟩).IsFresh) (h3 : (nv ⟨3⟩).IsFresh)
     (d12 : ¬ nv ⟨1⟩ = nv ⟨2⟩) (d13 : ¬ nv ⟨3⟩ = nv ⟨1⟩) (d23 : ¬ nv ⟨3⟩ = nv ⟨2⟩)
     (h : N (.func Fun.xor [nv ⟨1⟩, nv ⟨2⟩]) = .func Fun.zero [] ∨
@@ -75,7 +77,8 @@ theorem not_zero_nor_third (nv : protocolSig.TermValuation) (hnv : ∀ x, N (nv 
 `tamalean_xor` decide it too). -/
 theorem assoc_comm (nv : protocolSig.TermValuation) (hnv : ∀ x, N (nv x) = nv x)
     (hx : XorCarrier registry.theory Fun.xor Fun.zero) (hac : ACAt registry.theory Fun.xor)
-    [Std.Associative (opN registry.theory Fun.xor)] [Std.Commutative (opN registry.theory Fun.xor)]
+    (hassoc : Std.Associative (opN registry.theory Fun.xor))
+    (hcomm : Std.Commutative (opN registry.theory Fun.xor))
     (h : ¬ N (.func Fun.xor [N (.func Fun.xor [nv ⟨1⟩, nv ⟨2⟩]), nv ⟨3⟩]) =
       N (.func Fun.xor [nv ⟨1⟩, N (.func Fun.xor [nv ⟨3⟩, nv ⟨2⟩])])) : False := by
   fail_if_success grind only [tamalean_leaf]
@@ -85,7 +88,8 @@ theorem assoc_comm (nv : protocolSig.TermValuation) (hnv : ∀ x, N (nv x) = nv 
 equal (`Xor.xpoly`, characteristic 2), and a normal form is determined by its polynomial. -/
 theorem nilpotence (nv : protocolSig.TermValuation) (hnv : ∀ x, N (nv x) = nv x)
     (hx : XorCarrier registry.theory Fun.xor Fun.zero) (hac : ACAt registry.theory Fun.xor)
-    [Std.Associative (opN registry.theory Fun.xor)] [Std.Commutative (opN registry.theory Fun.xor)]
+    (hassoc : Std.Associative (opN registry.theory Fun.xor))
+    (hcomm : Std.Commutative (opN registry.theory Fun.xor))
     (h : ¬ N (.func Fun.xor [N (.func Fun.xor [nv ⟨1⟩, nv ⟨2⟩]), nv ⟨2⟩]) = nv ⟨1⟩) : False := by
   fail_if_success grind only [tamalean_leaf, tamalean_ac, -Tamalean.Theories.Xor.xor_xpoly]
   grind only [tamalean_leaf, tamalean_xor, tamalean_ac]
@@ -93,7 +97,8 @@ theorem nilpotence (nv : protocolSig.TermValuation) (hnv : ∀ x, N (nv x) = nv 
 /-- `a ⊕ zero` and `a` are one sum, by the unit. -/
 theorem unit (nv : protocolSig.TermValuation) (hnv : ∀ x, N (nv x) = nv x)
     (hx : XorCarrier registry.theory Fun.xor Fun.zero) (hac : ACAt registry.theory Fun.xor)
-    [Std.Associative (opN registry.theory Fun.xor)] [Std.Commutative (opN registry.theory Fun.xor)]
+    (hassoc : Std.Associative (opN registry.theory Fun.xor))
+    (hcomm : Std.Commutative (opN registry.theory Fun.xor))
     (h : ¬ N (.func Fun.xor [nv ⟨1⟩, N (.func Fun.zero [])]) = nv ⟨1⟩) : False := by
   grind only [tamalean_leaf, tamalean_xor, tamalean_ac]
 
@@ -101,7 +106,8 @@ theorem unit (nv : protocolSig.TermValuation) (hnv : ∀ x, N (nv x) = nv x)
 theorem four_summands (nv : protocolSig.TermValuation) (dt : GDetailedTrace protocolSig)
     (hnv : ∀ x, N (nv x) = nv x)
     (hx : XorCarrier registry.theory Fun.xor Fun.zero) (hac : ACAt registry.theory Fun.xor)
-    [Std.Associative (opN registry.theory Fun.xor)] [Std.Commutative (opN registry.theory Fun.xor)]
+    (hassoc : Std.Associative (opN registry.theory Fun.xor))
+    (hcomm : Std.Commutative (opN registry.theory Fun.xor))
     (h1 : dt.actionAtIdx (.KU (N (.func Fun.xor [N (.func Fun.xor [nv ⟨1⟩, nv ⟨2⟩]),
       N (.func Fun.xor [nv ⟨3⟩, nv ⟨1⟩])]))) 4)
     (h2 : ∀ k, ¬ dt.actionAtIdx (.KU (N (.func Fun.xor [nv ⟨3⟩, nv ⟨2⟩]))) k) : False := by

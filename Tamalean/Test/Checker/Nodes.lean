@@ -248,25 +248,25 @@ example (dt : GDetailedTrace S) : CtxRealized registry dt [.node ⟨0⟩ registe
 /-! ## Axioms -/
 
 /--
-info: 'Tamalean.Core.Refutation.Checker.node_fact' depends on axioms: [propext, Quot.sound]
+info: 'Tamalean.Core.Refutation.Checker.node_fact' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
 #print axioms node_fact
 
 /--
-info: 'Tamalean.Core.Refutation.Checker.node_unique' depends on axioms: [propext]
+info: 'Tamalean.Core.Refutation.Checker.node_unique' depends on axioms: [propext, Classical.choice]
 -/
 #guard_msgs in
 #print axioms node_unique
 
 /--
-info: 'Tamalean.Core.Refutation.Checker.nodeEq_sound' depends on axioms: [propext, Quot.sound]
+info: 'Tamalean.Core.Refutation.Checker.nodeEq_sound' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
 #print axioms nodeEq_sound
 
 /--
-info: 'Tamalean.Core.Refutation.Checker.Ctx.expand_holds' depends on axioms: [propext, Quot.sound]
+info: 'Tamalean.Core.Refutation.Checker.Ctx.expand_holds' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
 #print axioms Ctx.expand_holds

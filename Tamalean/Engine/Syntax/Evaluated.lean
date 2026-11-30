@@ -16,7 +16,8 @@ results:
   (`perm_sortBy`, `mem_sortBy`); `sortLE` sorts by `≤`.
 * `natNumeral n`: the decimal numeral of `n`, as `toString n` writes it.
 * `joinSep sep l`: the strings of `l` with `sep` between them, as `String.intercalate`.
-* `strCmp`: the lexicographic order of strings, `compare` on `String`.
+* `strCmp`: the lexicographic order of strings, `compare` on `String`, read off their lists of
+  characters.
 -/
 
 
@@ -100,16 +101,24 @@ def joinSep (sep : String) : List String → String
 
 /-! ## The order of strings -/
 
-/-- **The lexicographic order of strings**, `compare` on `String` (whose body is the same). -/
+/-- **The lexicographic order of strings**, `compare` on `String`: the order of their lists of
+characters, which the kernel evaluates.  Lean's own order on `String` is the same order, read off
+the strings' UTF-8 bytes through a body it does not export to modules (`strCmp_eq`). -/
 def strCmp (s t : String) : Ordering :=
-  compareOfLessAndEq s t
+  compareOfLessAndEq s.toList t.toList
+
+/-- `strCmp` is `compare` on `String`: two strings are in the order of their lists of characters. -/
+theorem strCmp_eq (s t : String) : strCmp s t = compareOfLessAndEq s t := by
+  simp only [strCmp, compareOfLessAndEq, String.toList_lt_toList_iff, String.toList_inj]
 
 /-- `strCmp` is a total order, as `compare` on `String` is (the same construction). -/
-instance : Std.TransCmp strCmp :=
-  Std.TransOrd.compareOfLessAndEq_of_antisymm_of_trans_of_total_of_not_le
-    String.le_antisymm String.le_trans String.le_total String.not_le
+instance : Std.TransCmp strCmp := by
+  rw [show strCmp = fun s t => compareOfLessAndEq s t from funext fun s => funext (strCmp_eq s)]
+  exact Std.TransOrd.compareOfLessAndEq_of_antisymm_of_trans_of_total_of_not_le
+    Std.le_antisymm Std.le_trans (fun _ _ => Std.le_total) Std.not_le
 
 instance : Std.LawfulEqCmp strCmp where
-  eq_of_compare h := compareOfLessAndEq_eq_eq String.le_refl String.not_le |>.mp h
+  eq_of_compare h :=
+    compareOfLessAndEq_eq_eq Std.le_refl Std.not_le |>.mp (strCmp_eq _ _ ▸ h)
 
 end Tamalean.Core

@@ -697,7 +697,7 @@ theorem any_timeMetas_of_conjSignedAtoms : ∀ (body : NNFFormula Sig)
   | .and l r, atoms, i, h, hi => by
       simp only [conjSignedAtoms] at h
       cases hl : conjSignedAtoms l <;> cases hr : conjSignedAtoms r <;> rw [hl, hr] at h <;>
-        try cases h
+        cases h
       rename_i ls rs
       simp only [NNFFormula.freeTimeMetas, List.mem_append] at hi
       simp only [List.any_append, Bool.or_eq_true]

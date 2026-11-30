@@ -1434,8 +1434,8 @@ theorem freshUnique_plain [RegistryEvidence registry] {n : Sig.GTermPattern}
     AddsPlain registry.theory ctx cases := by
   unfold checkFreshUniqueReduction at h
   repeat' split at h
-  all_goals (try cases h)
-  all_goals exact AddsPlain.case (by simp)
+  all_goals cases h
+  exact AddsPlain.case (by simp)
 
 theorem splitEq_plain {a b : TermMetaId}
     (h : checkSplitEqReduction registry.theory next ctx a b = some cases) :
@@ -1456,8 +1456,8 @@ theorem consumerCollide_plain [RegistryEvidence registry] {n : Sig.GTermPattern}
     AddsPlain registry.theory ctx cases := by
   unfold checkConsumerCollideReduction at h
   repeat' split at h
-  all_goals (try cases h)
-  all_goals exact AddsPlain.case (by simp)
+  all_goals cases h
+  exact AddsPlain.case (by simp)
 
 theorem splitAtoms_plain {l r : Sig.GTermPattern}
     (h : checkSplitAtomsReduction registry next ctx l r = some cases) :
@@ -1477,23 +1477,23 @@ theorem openExistsAction_plain {φ : NNFFormula Sig}
     AddsPlain registry.theory ctx cases := by
   unfold checkOpenExistsAction at h
   repeat' (first | split at h | dsimp only at h)
-  all_goals (try cases h)
-  all_goals exact AddsPlain.case (by simp)
+  all_goals cases h
+  exact AddsPlain.case (by simp)
 
 theorem rewriteObserved_plain {A : GActionPattern Sig} {src dst : Sig.GTermPattern}
     (h : checkRewriteObservedReduction registry.theory next ctx A src dst = some cases) :
     AddsPlain registry.theory ctx cases := by
   unfold checkRewriteObservedReduction at h
   repeat' split at h
-  all_goals (try cases h)
-  all_goals exact AddsPlain.case (by simp)
+  all_goals cases h
+  exact AddsPlain.case (by simp)
 
 theorem decomposeTermEq_plain {l r : Sig.GTermPattern}
     (h : checkDecomposeTermEqReduction registry next ctx l r = some cases) :
     AddsPlain registry.theory ctx cases := by
   unfold checkDecomposeTermEqReduction decomposeResolved at h
   repeat' (first | split at h | dsimp only at h)
-  all_goals (try cases h)
+  all_goals cases h
   all_goals exact AddsPlain.case (by simp)
 
 theorem chainUnique_plain [RegistryEvidence registry] {A : GActionPattern Sig}
@@ -1503,15 +1503,15 @@ theorem chainUnique_plain [RegistryEvidence registry] {A : GActionPattern Sig}
     AddsPlain registry.theory ctx cases := by
   unfold checkChainUniqueReduction at h
   repeat' split at h
-  all_goals (try cases h)
-  all_goals exact AddsPlain.case (by simp)
+  all_goals cases h
+  exact AddsPlain.case (by simp)
 
 theorem nodeEq_plain {s t : TimeMetaId}
     (h : checkNodeEqReduction registry.theory next ctx s t = some cases) :
     AddsPlain registry.theory ctx cases := by
   unfold checkNodeEqReduction nodeEqBranches at h
   repeat' split at h
-  all_goals (try cases h)
+  all_goals cases h
   · exact AddsPlain.case (by simp)
   · exact AddsPlain.nil
 
@@ -1520,7 +1520,7 @@ theorem solvePremise_plain [RegistryEvidence registry] {t : TimeMetaId} {l : Nat
     AddsPlain registry.theory ctx cases := by
   unfold checkSolvePremiseReduction at h
   repeat' split at h
-  all_goals (try cases h)
+  all_goals cases h
   · exact AddsPlain.case (plainIn_append.mpr ⟨plainIn_stepRecord _ _ _, by simp⟩)
   · exact solvePremiseBranches_plain registry _ _ _
 
@@ -1529,7 +1529,7 @@ theorem edgeUnique_plain {e₁ e₂ : EdgePos}
     AddsPlain registry.theory ctx cases := by
   unfold checkEdgeUniqueReduction at h
   repeat' split at h
-  all_goals (try cases h)
+  all_goals cases h
   all_goals first | exact AddsPlain.nil | exact AddsPlain.case (by simp)
 
 theorem solveAction_plain [RegistryEvidence registry] {s : TimeMetaId} {A : GActionPattern Sig}
@@ -1537,7 +1537,7 @@ theorem solveAction_plain [RegistryEvidence registry] {s : TimeMetaId} {A : GAct
     AddsPlain registry.theory ctx cases := by
   unfold checkSolveActionReduction at h
   repeat' split at h
-  all_goals (try cases h)
+  all_goals cases h
   · exact nodeActionBranches_plain registry _ _
   · exact actionOriginBranches_plain registry _ _
 
@@ -1557,7 +1557,7 @@ theorem chainStep_plain [RegistryEvidence registry] {s : TimeMetaId} {k : Nat} {
     AddsPlain registry.theory ctx cases := by
   unfold checkChainStepAtReduction at h
   repeat' split at h
-  all_goals (try cases h)
+  all_goals cases h
   unfold chainStepAtBranches
   refine AddsPlain.append ?_ ?_
   · split
@@ -1584,7 +1584,7 @@ theorem chainStepR_plain [RegistryEvidence registry] {unions : List Sig.FunSym} 
     AddsPlain registry.theory ctx cases := by
   unfold checkChainStepR at h
   repeat' split at h
-  all_goals (try cases h)
+  all_goals cases h
   intro c hc
   rcases mem_chainStepAtBranchesR hc with ⟨eqs, -, rfl⟩ |
       ⟨lr, -, kd, carrier, found, -, -, -, -, rfl⟩
@@ -1598,8 +1598,8 @@ theorem irreducibleEq_plain {l r p q : Sig.GTermPattern}
     AddsPlain registry.theory ctx cases := by
   unfold checkIrreducibleEqReduction at h
   repeat' (first | split at h | dsimp only at h)
-  all_goals (try cases h)
-  all_goals exact AddsPlain.case (by simp)
+  all_goals cases h
+  exact AddsPlain.case (by simp)
 
 theorem kuImplicit_plain {transparent : List (Sig.FunSym × Nat)} {t : Sig.GTermPattern}
     {j : TimeMetaId}
@@ -1607,24 +1607,24 @@ theorem kuImplicit_plain {transparent : List (Sig.FunSym × Nat)} {t : Sig.GTerm
     AddsPlain registry.theory ctx cases := by
   unfold checkKuImplicitReduction at h
   repeat' split at h
-  all_goals (try cases h)
-  all_goals exact AddsPlain.case (plainIn_kuImplicitAdded _ _ _ _)
+  all_goals cases h
+  exact AddsPlain.case (plainIn_kuImplicitAdded _ _ _ _)
 
 theorem kuUnion_plain {unions : List Sig.FunSym} {t : Sig.GTermPattern} {j : TimeMetaId}
     (h : checkKuUnionReduction registry unions next ctx t j = some cases) :
     AddsPlain registry.theory ctx cases := by
   unfold checkKuUnionReduction at h
   repeat' split at h
-  all_goals (try cases h)
-  all_goals exact AddsPlain.case (plainIn_kuImplicitAdded _ _ _ _)
+  all_goals cases h
+  exact AddsPlain.case (plainIn_kuImplicitAdded _ _ _ _)
 
 theorem kuGroup_plain {groups : List (SymbolGroup Sig.toGTermSignature)} {t : Sig.GTermPattern}
     {j : TimeMetaId} (h : checkKuGroupReduction registry groups next ctx t j = some cases) :
     AddsPlain registry.theory ctx cases := by
   unfold checkKuGroupReduction at h
   repeat' split at h
-  all_goals (try cases h)
-  all_goals exact AddsPlain.case (plainIn_kuImplicitAdded _ _ _ _)
+  all_goals cases h
+  exact AddsPlain.case (plainIn_kuImplicitAdded _ _ _ _)
 
 theorem kuUnique_plain {enabled : Bool} {t : Sig.GTermPattern} {i j : TimeMetaId}
     (h : checkKuUniqueReduction registry enabled next ctx t i j = some cases) :
@@ -1650,7 +1650,7 @@ theorem kdBeforeKu_plain {enabled : Bool} {heads : List (Sig.FunSym × Nat)}
     AddsPlain registry.theory ctx cases := by
   unfold checkKdBeforeKuReduction kdBeforeKuAfter at h
   repeat' (first | split at h | dsimp only at h)
-  all_goals (try cases h)
+  all_goals cases h
   all_goals first
     | exact AddsPlain.case (plainIn_cons.mpr ⟨by simp, plainIn_coerceAtSlot _ _ _ _⟩)
     | exact AddsPlain.case (plainIn_coerceAtSlot _ _ _ _)

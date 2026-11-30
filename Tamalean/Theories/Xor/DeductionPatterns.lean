@@ -208,7 +208,7 @@ theorem ne_of_apart {p q : Sig.GTermPattern}
     simp only [AtomShape.apart, decide_eq_true_eq, Bool.false_eq_true] at h <;>
     simp only [AtomShape.Holds] at hp hq
   all_goals (try obtain ⟨⟨b₁, rfl⟩, -⟩ := hp)
-  all_goals (try obtain ⟨⟨b₂, hb₂⟩, -⟩ := hq)
+  all_goals obtain ⟨⟨b₂, hb₂⟩, -⟩ := hq
   all_goals simp_all [GTerm.IsFresh, GTerm.IsConst]
 
 omit hsorted in

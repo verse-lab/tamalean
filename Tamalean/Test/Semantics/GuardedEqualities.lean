@@ -606,19 +606,20 @@ run_meta do
   let scope := [`Tamalean.Examples, `Tamalean.Test.DSL, `Tamalean.Test.Spthy]
   let mut checked : Std.HashSet Expr := {}
   let mut unguarded : Array Name := #[]
-  for (n, ci) in env.constants.map₁.toList do
-    let some idx := env.getModuleIdxFor? n | continue
-    unless scope.any (·.isPrefixOf env.header.moduleNames[idx.toNat]!) do continue
-    let stmt? := match ci with
-      | .thmInfo t => some t.type
-      | .defnInfo d => if d.type.isProp then some d.value else none
-      | _ => none
-    let some stmt := stmt? | continue
-    let some φ ← statementFormula? stmt | continue
-    if checked.contains φ then continue
-    checked := checked.insert φ
-    let g ← mkAppM ``NNFFormula.timeGuarded #[← mkAppM ``TraceFormula.toNNF #[mkConst ``true, φ]]
-    unless (← Refutation.Checker.kernelWhnf g).isConstOf ``true do unguarded := unguarded.push n
+  for (mod, data) in env.header.moduleNames.zip env.header.moduleData do
+    unless scope.any (·.isPrefixOf mod) do continue
+    for ci in data.constants do
+      let n := ci.name
+      let stmt? := match ci with
+        | .thmInfo t => some t.type
+        | .defnInfo d => if d.type.isProp then some d.value else none
+        | _ => none
+      let some stmt := stmt? | continue
+      let some φ ← statementFormula? stmt | continue
+      if checked.contains φ then continue
+      checked := checked.insert φ
+      let g ← mkAppM ``NNFFormula.timeGuarded #[← mkAppM ``TraceFormula.toNNF #[mkConst ``true, φ]]
+      unless (← Refutation.Checker.kernelWhnf g).isConstOf ``true do unguarded := unguarded.push n
   unless unguarded.isEmpty do throwError "not time-guarded: {unguarded}"
   unless checked.size ≥ 40 do throwError "only {checked.size} formulas found"
 
@@ -637,7 +638,7 @@ info: 'Tamalean.Core.TraceFormula.evalT_congr_renaming' depends on axioms: [prop
 #print axioms TraceFormula.evalT_congr_renaming
 
 /--
-info: 'Tamalean.Core.TraceFormula.bridgeableB_neg' depends on axioms: [propext, Quot.sound]
+info: 'Tamalean.Core.TraceFormula.bridgeableB_neg' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
 #print axioms TraceFormula.bridgeableB_neg
@@ -675,13 +676,13 @@ info: 'Tamalean.Core.NNFFormula.evalT_of_negBlockGuards' depends on axioms: [pro
 #print axioms NNFFormula.evalT_of_negBlockGuards
 
 /--
-info: 'Tamalean.Core.NNFFormula.marked_of_posBlockGuards' depends on axioms: [propext, Quot.sound]
+info: 'Tamalean.Core.NNFFormula.marked_of_posBlockGuards' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
 #print axioms NNFFormula.marked_of_posBlockGuards
 
 /--
-info: 'Tamalean.Core.TraceFormula.timeGuardedIn_toNNF_not' depends on axioms: [propext, Quot.sound]
+info: 'Tamalean.Core.TraceFormula.timeGuardedIn_toNNF_not' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
 #print axioms TraceFormula.timeGuardedIn_toNNF_not

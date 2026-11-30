@@ -217,7 +217,7 @@ theorem eqGuard_isSome (T : GTheory Sig) (x : TermMetaId) (bound : List TermMeta
   cases ha : argwisePath? T.argwise x a <;> cases hb : argwisePath? T.argwise x b <;>
     simp only [Option.isSome_none, Option.isSome_some, Bool.false_and, Bool.true_and,
       Bool.false_or, Bool.or_false] <;>
-    (try split) <;> (try split) <;> simp_all
+    split <;> (try split) <;> simp_all
 
 theorem fixedB_iff {x : TermMetaId} {bound : List TermMetaId} {s : Sig.GTermPattern} :
     fixedB x bound s = true ↔ ∀ z ∈ s.metas, z ≠ x ∧ z ∉ bound := by

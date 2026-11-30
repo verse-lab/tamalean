@@ -150,7 +150,7 @@ theorem constructionNormalAt?_normalShapedB {registry : GRuleRegistry Sig}
   unfold constructionNormalAt? at h
   obtain ⟨d, -, hd⟩ := List.exists_of_findSome?_eq_some h
   repeat' split at hd
-  all_goals (try cases hd)
+  all_goals cases hd
   rename_i hargs
   unfold constructionCondition
   split <;> simp only [Constraint.normalShapedB, hvg, Bool.true_and, appliedNormalB] <;>

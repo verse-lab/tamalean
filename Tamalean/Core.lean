@@ -242,5 +242,5 @@ import the proof library. -/
 
 public section
 
-#allow_unused_tactic! Tamalean.Core.Refutation.Interactive.stepsStx
+allow_unused_tactic Tamalean.Core.Refutation.Interactive.stepsStx
   Tamalean.Core.Refutation.Interactive.visualizeStx

@@ -53,7 +53,8 @@ local notation "N" => registry.theory.normTerm
 /-- `(a ++ b) ++ c` and `a ++ (c ++ b)` are one union. -/
 theorem assoc_comm (nv : protocolSig.TermValuation) (hnv : ∀ x, N (nv x) = nv x)
     (hms : MsetCarrier registry.theory Fun.mun) (hac : ACAt registry.theory Fun.mun)
-    [Std.Associative (opN registry.theory Fun.mun)] [Std.Commutative (opN registry.theory Fun.mun)]
+    (hassoc : Std.Associative (opN registry.theory Fun.mun))
+    (hcomm : Std.Commutative (opN registry.theory Fun.mun))
     (h : ¬ N (.func Fun.mun [N (.func Fun.mun [nv ⟨1⟩, nv ⟨2⟩]), nv ⟨3⟩]) =
       N (.func Fun.mun [nv ⟨1⟩, N (.func Fun.mun [nv ⟨3⟩, nv ⟨2⟩])])) : False := by
   fail_if_success grind only [tamalean_leaf, tamalean_mset]
@@ -63,7 +64,8 @@ theorem assoc_comm (nv : protocolSig.TermValuation) (hnv : ∀ x, N (nv x) = nv 
 theorem five_elements (nv : protocolSig.TermValuation) (dt : GDetailedTrace protocolSig)
     (hnv : ∀ x, N (nv x) = nv x)
     (hms : MsetCarrier registry.theory Fun.mun) (hac : ACAt registry.theory Fun.mun)
-    [Std.Associative (opN registry.theory Fun.mun)] [Std.Commutative (opN registry.theory Fun.mun)]
+    (hassoc : Std.Associative (opN registry.theory Fun.mun))
+    (hcomm : Std.Commutative (opN registry.theory Fun.mun))
     (h1 : dt.actionAtIdx (.KU (N (.func Fun.mun
       [N (.func Fun.mun [N (.func Fun.mun [nv ⟨1⟩, nv ⟨2⟩]), nv ⟨3⟩]),
         N (.func Fun.mun [nv ⟨4⟩, .const "c"])]))) 7)
@@ -76,7 +78,8 @@ theorem five_elements (nv : protocolSig.TermValuation) (dt : GDetailedTrace prot
 of `b`. -/
 theorem cancellation (nv : protocolSig.TermValuation) (hnv : ∀ x, N (nv x) = nv x)
     (hms : MsetCarrier registry.theory Fun.mun) (hac : ACAt registry.theory Fun.mun)
-    [Std.Associative (opN registry.theory Fun.mun)] [Std.Commutative (opN registry.theory Fun.mun)]
+    (hassoc : Std.Associative (opN registry.theory Fun.mun))
+    (hcomm : Std.Commutative (opN registry.theory Fun.mun))
     (h2 : (nv ⟨2⟩).IsFresh) (h3 : (nv ⟨3⟩).IsFresh) (d23 : ¬ nv ⟨2⟩ = nv ⟨3⟩)
     (h : N (.func Fun.mun [nv ⟨1⟩, nv ⟨2⟩]) = N (.func Fun.mun [nv ⟨1⟩, nv ⟨3⟩])) : False := by
   fail_if_success grind only [tamalean_leaf, tamalean_ac]
@@ -85,7 +88,8 @@ theorem cancellation (nv : protocolSig.TermValuation) (hnv : ∀ x, N (nv x) = n
 /-- `a ++ b = a`: the sizes. -/
 theorem part (nv : protocolSig.TermValuation) (hnv : ∀ x, N (nv x) = nv x)
     (hms : MsetCarrier registry.theory Fun.mun) (hac : ACAt registry.theory Fun.mun)
-    [Std.Associative (opN registry.theory Fun.mun)] [Std.Commutative (opN registry.theory Fun.mun)]
+    (hassoc : Std.Associative (opN registry.theory Fun.mun))
+    (hcomm : Std.Commutative (opN registry.theory Fun.mun))
     (h : N (.func Fun.mun [nv ⟨1⟩, nv ⟨2⟩]) = nv ⟨1⟩) : False := by
   fail_if_success grind only [tamalean_leaf, tamalean_ac]
   grind only [tamalean_leaf, tamalean_mset, tamalean_ac]
@@ -93,7 +97,8 @@ theorem part (nv : protocolSig.TermValuation) (hnv : ∀ x, N (nv x) = nv x)
 /-- A union is no pair and no fresh name. -/
 theorem no_confusion (nv : protocolSig.TermValuation) (hnv : ∀ x, N (nv x) = nv x)
     (hms : MsetCarrier registry.theory Fun.mun) (hac : ACAt registry.theory Fun.mun)
-    [Std.Associative (opN registry.theory Fun.mun)] [Std.Commutative (opN registry.theory Fun.mun)]
+    (hassoc : Std.Associative (opN registry.theory Fun.mun))
+    (hcomm : Std.Commutative (opN registry.theory Fun.mun))
     (h5 : (nv ⟨5⟩).IsFresh)
     (h : N (.func Fun.mun [nv ⟨1⟩, nv ⟨2⟩]) = .func Fun.pair [nv ⟨3⟩, nv ⟨4⟩] ∨
       N (.func Fun.mun [nv ⟨1⟩, nv ⟨2⟩]) = nv ⟨5⟩) : False := by

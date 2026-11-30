@@ -242,7 +242,7 @@ theorem nodeSidesWritten_ofSubst {lr : GLawfulProtocolRule Sig}
   have hvc := hv c hc
   have hm := hX c hc
   rcases c with (q | q) <;> cases q <;> simp only [GTermCondition.onVariable] at hvc <;>
-    (try cases hvc) <;> simp only [SideWritten]
+    cases hvc <;> simp only [SideWritten]
   all_goals
     rename_i m
     have hp : m ∈ lr.rule.params :=
@@ -263,7 +263,7 @@ theorem nodeSidesWritten_nodeBody {n : Node Sig}
   have hm : Constraint.termCondition (c.subst n.σ) ∈ nodeBody n p :=
     List.mem_cons_of_mem _ (List.mem_append_left _ (List.mem_map_of_mem (List.mem_map_of_mem hc)))
   rcases c with (q | q) <;> cases q <;> simp only [GTermCondition.onVariable] at hvc <;>
-    (try cases hvc) <;> simp only [SideWritten]
+    cases hvc <;> simp only [SideWritten]
   all_goals
     rename_i m
     exact ⟨hl m (by simp [GTermCondition.metas]), by simpa [GTermCondition.subst] using hm⟩

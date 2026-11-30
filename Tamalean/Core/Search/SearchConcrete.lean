@@ -312,8 +312,8 @@ theorem dac_of_mem_collisionMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
     · exact dac_of_mem_filterMap (fun _ _ h => by
         unfold nodeEqMove? at h
         repeat' split at h
-        all_goals (try cases h)
-        all_goals rfl) h
+        all_goals cases h
+        rfl) h
   · unfold edgeUniqueMoves at h
     dsimp only at h
     split at h
@@ -321,7 +321,7 @@ theorem dac_of_mem_collisionMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
     · cases h
     · exact dac_of_mem_filterMap (fun _ _ h => by
         repeat' split at h
-        all_goals (try cases h)
+        all_goals cases h
         all_goals rfl) h
   · obtain ⟨_, -, rfl⟩ := List.mem_map.mp h; rfl
 
@@ -348,22 +348,22 @@ theorem dac_of_mem_eagerMoves {registry : GRuleRegistry Sig} {D : CriteriaData S
     obtain ⟨_, -, h⟩ := List.mem_flatMap.mp h
     split at h <;> exact dac_of_mem_filterMap (fun _ _ h => by
         repeat' split at h
-        all_goals (try cases h)
+        all_goals cases h
         all_goals rfl) h
   · unfold eagerSplitMoves at h
     split at h
     · cases h
     · exact dac_of_mem_filterMap (fun _ _ h => by
         repeat' (first | split at h | dsimp only at h)
-        all_goals (try cases h)
+        all_goals cases h
         all_goals rfl) h
   · unfold eagerGroupSplitMoves at h
     split at h
     · cases h
     · exact dac_of_mem_filterMap (fun _ _ h => by
         repeat' (first | split at h | dsimp only at h)
-        all_goals (try cases h)
-        all_goals rfl) h
+        all_goals cases h
+        rfl) h
 
 /-- The moves on the goal's equations supply no data of their own. -/
 theorem dac_of_mem_equationMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
@@ -378,13 +378,13 @@ theorem dac_of_mem_equationMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
   · unfold decomposeTermEqMoves at h
     exact dac_of_mem_filterMap (fun _ _ h => by
       repeat' split at h
-      all_goals (try cases h)
-      all_goals rfl) h
+      all_goals cases h
+      rfl) h
   · obtain ⟨_, -, h⟩ := List.mem_flatMap.mp h
     exact dac_of_mem_filterMap (fun _ _ h => by
       repeat' split at h
-      all_goals (try cases h)
-      all_goals rfl) h
+      all_goals cases h
+      rfl) h
 
 /-- **The instance the saturation proposes binds patterns without a public name with a prime**,
 over a carrier with the shape law, on a context that passes the scope's tests: the guards are
@@ -540,13 +540,12 @@ theorem dac_of_nameTermMove? {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {nex
   unfold nameTermMove? at h
   obtain ⟨r, -, h⟩ := List.exists_of_findSome?_eq_some h
   cases r <;> simp only at h <;> try cases h
-  all_goals
-    split at h
-    · split at h
-      · cases h
-      · cases h
-        rfl
+  split at h
+  · split at h
     · cases h
+    · cases h
+      rfl
+  · cases h
 
 theorem dac_of_evaluationMove? {registry : GRuleRegistry Sig}
     {ctx : Ctx Sig} {next : Supply} {m : Reduction Sig × List (Supply × Ctx Sig)}
@@ -605,8 +604,8 @@ theorem dac_of_mem_variantEquationMoves {registry : GRuleRegistry Sig} {ctx : Ct
   rcases List.mem_append.mp h with h | h
   · obtain ⟨_, -, h⟩ := List.mem_filterMap.mp h
     repeat' split at h
-    all_goals (try cases h)
-    all_goals rfl
+    all_goals cases h
+    rfl
   · obtain ⟨⟨l, r'⟩, hlr, h⟩ := List.mem_flatMap.mp h
     obtain ⟨hl, hr⟩ := hpairs _ (List.mem_eraseDups.mp (List.mem_filter.mp hlr).1)
     rcases List.mem_append.mp h with h | h <;>

@@ -722,7 +722,7 @@ theorem mem_matchActModE_uncapped {T : GTheory Sig} {acs : List Sig.FunSym}
   unfold matchActModE at h ⊢
   dsimp only at h ⊢
   generalize normActPat T (resolveAct defs n (G.subst σ.toSubst)) = P at h ⊢
-  cases P <;> cases An <;> (try dsimp only at h ⊢)
+  cases P <;> cases An <;> dsimp only at h ⊢
   all_goals try first
     | exact mem_matchModAC_uncapped _ _ _ _ _ h
     | (simp at h; done)

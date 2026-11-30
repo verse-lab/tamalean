@@ -99,13 +99,12 @@ theorem dck_of_nameTermMove? {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {nex
   obtain ⟨r, hr, h⟩ := List.exists_of_findSome?_eq_some h
   have hd := (List.mem_filter.mp hr).2
   cases r <;> simp only at h <;> try cases h
-  all_goals
-    split at h
-    · split at h
-      · cases h
-      · cases h
-        exact hd
+  split at h
+  · split at h
     · cases h
+    · cases h
+      exact hd
+  · cases h
 
 theorem dck_of_evaluationMove? {registry : GRuleRegistry Sig}
     {ctx : Ctx Sig} {next : Supply} {m : Reduction Sig × List (Supply × Ctx Sig)}
@@ -319,8 +318,8 @@ theorem dck_of_mem_completionMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig
     · cases h
     · exact dck_of_mem_filterMap (fun _ _ h => by
         repeat' split at h
-        all_goals (try cases h)
-        all_goals rfl) h
+        all_goals cases h
+        rfl) h
   · obtain ⟨_, _, _, _, rfl⟩ := mem_groupAtomMoves h
     rfl
 
@@ -333,7 +332,7 @@ theorem dck_of_kuSplit? {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {c
   unfold kuSplit? at h
   dsimp only at h
   repeat' split at h
-  all_goals (try cases h)
+  all_goals cases h
   rename_i hc
   simp only [Bool.or_eq_true, not_or, Bool.not_eq_true'] at hc
   simpa using hc.2
