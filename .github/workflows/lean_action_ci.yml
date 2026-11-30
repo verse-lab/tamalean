@@ -9,7 +9,9 @@ on:
 jobs:
   build:
     name: "Build Lean project"
-    runs-on: codebuild-tamalean-${{ github.run_id }}-${{ github.run_attempt }}
+    runs-on:
+      - codebuild-tamalean-${{ github.run_id }}-${{ github.run_attempt }}
+      - build # Unique label required when running multiple jobs
     steps:
       - uses: actions/checkout@v7
       # Every Lean file under a library's directory is part of the build: some root module of the
@@ -115,7 +117,9 @@ jobs:
   test:
     name: "Test"
     needs: build
-    runs-on: codebuild-tamalean-${{ github.run_id }}-${{ github.run_attempt }}
+    runs-on:
+      - codebuild-tamalean-${{ github.run_id }}-${{ github.run_attempt }}
+      - test # Unique label required when running multiple jobs
     steps:
       - uses: actions/checkout@v7
       # The downloads below take under a minute each when the servers answer (30 s for the
@@ -203,6 +207,7 @@ jobs:
     runs-on:
       - codebuild-tamalean-${{ github.run_id }}-${{ github.run_attempt }}
       - instance-size:large
+      - wireguard # Unique label required when running multiple jobs
     steps:
       - uses: actions/checkout@v7
       # The downloads below take under a minute each when the servers answer (30 s for the
