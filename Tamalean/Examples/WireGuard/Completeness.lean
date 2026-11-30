@@ -266,23 +266,20 @@ theorem modelScope (gaps : CarrierGaps registry) : ModelScope registry D :=
     names := by decide +kernel
     frTakesAtom := by decide +kernel }
 
-/-- **The entries of WireGuard's tables bring normal-form conditions at the heads of the tables'
-normal-form patterns only** (`Constraint.atTableHeadB`, decided by the kernel), those of its source
-table and of its table of premise goals: `exp` and `verify`, where the carrier keeps a normal
-application under renaming (`registry_tableHeads`). -/
+/-- **The entries of WireGuard's tables bring normal-form conditions at heads where the carrier
+keeps a normal application under renaming, or at their goals' heads** (`GraphSource.HeadsKept`),
+those of its source table in the scope and of its table of premise goals: by their certificates
+(`TableScope.headsKept`, `PremiseTableScope.headsKept`), over the laws the frontend proves of its
+carrier (`registry_tableLaws`, `registry_tableHeads`), with nothing decided of the tables. -/
 theorem sourcesHeadsKept : ∀ g ∈ D.graphSources, g.HeadsKept registry.theory := by
   intro g hg
   have hg' : g ∈ SourceEntry.graphSources scopeTable ++
       SourceEntry.graphSourcesWithPremises registry_premiseTable := hg
   rcases List.mem_append.mp hg' with hg | hg
   · obtain ⟨e, he, rfl⟩ := List.mem_map.mp hg
-    exact SourceEntry.headsKept_of_atTableHeadB registry_tableHeads (List.all_eq_true.mp
-      (by decide +kernel :
-        scopeTable.all fun e => e.cases.all (·.all (·.atTableHeadB registry.theory))) e he)
+    exact tableScope.headsKept registry_tableLaws registry_tableHeads he none
   · obtain ⟨e, he, rfl⟩ := List.mem_map.mp hg
-    exact SourceEntry.headsKept_of_atTableHeadB registry_tableHeads (List.all_eq_true.mp
-      (by decide +kernel : registry_premiseTable.all fun e =>
-        e.cases.all (·.all (·.atTableHeadB registry.theory))) e he)
+    exact registry_premiseTableScope.headsKept registry_tableLaws registry_tableHeads he _
 
 /-- **Every leaf WireGuard's search reaches and leaves open has its normal-form conditions at heads
 where the carrier keeps a normal application under renaming** (`OpenReachable.normalHeadsKept`),
@@ -292,7 +289,7 @@ theorem normalHeadsKept {ctx₀ : Ctx protocolSig} {l : OpenLeaf protocolSig}
     (S : AnyCriteriaScope registry D ctx₀) (hl : OpenReachable registry D ctx₀ l) :
     SolvedForm.NormalHeadsKept registry l.ctx :=
   OpenReachable.normalHeadsKept registry_tableLaws registry_searchFacts registry_tableHeads S
-    sourcesHeadsKept hl
+    (fun g hg _ => sourcesHeadsKept g hg) hl
 
 /-- **WireGuard's criteria are in the scope**: the built-in criteria over Diffie–Hellman, with their
 forbidden patterns, and a search that substitutes definitions as soon as it has them. -/

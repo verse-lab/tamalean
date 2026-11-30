@@ -945,12 +945,6 @@ theorem Decomposed.holds {registry : GRuleRegistry Sig} [RegistryEvidence regist
 
 /-! ## The marking of a construction node -/
 
-/-- **The reduction marks a construction node irreducible** (`Reduction.constructionNormal`). -/
-def _root_.Tamalean.Core.Refutation.Reduction.marksConstruction :
-    Reduction Sig → Bool
-  | .constructionNormal _ => true
-  | _ => false
-
 /-- **A case that marks a construction node irreducible** (`Reduction.constructionNormal`): the
 condition the checker writes at the node of a construction rule the context records at a slot
 (`constructionNormalAt?`), for symbols the criteria's data name, in front of the context, over a

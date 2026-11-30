@@ -41,6 +41,17 @@ name while a plan is checked.  At the root the supply is the root context's ceil
 once (`checkLeafPlan`): the root has names already, the bound names of a lemma's formula or the
 parameters of a goal.
 
+**A marking closes its branch.**  A reduction that marks a construction node irreducible
+(`Reduction.constructionNormal`, `Reduction.marksConstruction`) is accepted only where every leaf
+of its sub-plans is hinted to a reflected closer (`LeafPlan.closesAll`): the condition it writes
+serves to close the branch, and no leaf the checker returns carries it.  Tamarin stores no such
+condition in a constraint system either: it checks its normal-form condition N1 as a
+contradiction of the system (`hasNonNormalTerms`, `Theory/Constraint/Solver/Contradictions.hs`,
+lines 99–100 and 147–149).  The search marks a node only in a plan that closes the leaf at once
+(`Search.constructionNormalCandidates`), so its plans meet the rule.  The leaves of every plan the
+checker accepts, the cases of a source table among them, then have normal-form conditions only
+where a split by variants or a graph source wrote them (`checkLeafPlan_reachedUnmarked`).
+
 A plan as the search finds it or as it is written by hand (`Plan`, whose reductions omit the cases
 the search judges closed at once) is given its explicit leaves and hints by untrusted code
 (`Search.leafPlanOf`): the kernel runs only the closer a leaf's hint names, on the constraints
@@ -102,11 +113,29 @@ past the end of `ctx` gives none.  What a leaf hinted to a reflected closer give
 def Ctx.atPositions (ctx : Ctx Sig) (keep : List Nat) : Ctx Sig :=
   keep.filterMap (ctx[·]?)
 
+/-- **The reduction marks a construction node irreducible** (`Reduction.constructionNormal`). -/
+def _root_.Tamalean.Core.Refutation.Reduction.marksConstruction : Reduction Sig → Bool
+  | .constructionNormal _ => true
+  | _ => false
+
+mutual
+/-- **Every leaf of the plan is hinted to a reflected closer**: none is left to Lean's context. -/
+def _root_.Tamalean.Core.Refutation.LeafPlan.closesAll : LeafPlan Sig → Bool
+  | .leaf .lean => false
+  | .leaf (.closer _ _) => true
+  | .reduce _ ps => LeafPlan.closesAllList ps
+/-- `LeafPlan.closesAll` of every plan of the list. -/
+def _root_.Tamalean.Core.Refutation.LeafPlan.closesAllList : List (LeafPlan Sig) → Bool
+  | [] => true
+  | p :: ps => p.closesAll && LeafPlan.closesAllList ps
+end
+
 mutual
 /-- **The checker of a plan with explicit, hinted leaves, from a supply**, over the traces
 criteria with the data `D` keep: the contexts of its leaves hinted `lean`, in the plan's order,
 or `none` if it rejects the plan (a reduction does not apply, a reduction's cases and the
-sub-plans differ in number, or a named closer does not close the constraints its leaf names).
+sub-plans differ in number, a named closer does not close the constraints its leaf names, or a
+reduction that marks a construction node has a sub-plan with a leaf hinted `lean`).
 `next` is the supply of `ctx`; each case of a reduction is checked from its own. -/
 def checkLeafPlanFrom (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (D : CriteriaData Sig) (next : Supply) (ctx : Ctx Sig) : LeafPlan Sig → Option (List (Ctx Sig))
@@ -116,7 +145,9 @@ def checkLeafPlanFrom (registry : GRuleRegistry Sig) [RegistryEvidence registry]
   | .reduce r cases =>
       match checkReductionFromG registry D next ctx r with
       | none => none
-      | some ctxs => checkLeafPlanListFrom registry D ctxs cases
+      | some ctxs =>
+          if r.marksConstruction && !LeafPlan.closesAllList cases then none
+          else checkLeafPlanListFrom registry D ctxs cases
 /-- Companion of `checkLeafPlanFrom`: each case, from its supply, with its sub-plan, the
 obligations appended. -/
 def checkLeafPlanListFrom (registry : GRuleRegistry Sig) [RegistryEvidence registry]

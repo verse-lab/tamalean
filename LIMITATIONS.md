@@ -3528,11 +3528,16 @@ renamed arguments renames back to one of the arguments). The conditions of a lea
 reaches are at those heads (`OpenReachable.normalHeadsKept`): a split by variants writes them
 there, and the search marks a construction node only in a plan that closes the leaf
 (`SearchUnmarked.unm_of_mem_acceptedMoves`), where the graph sources' cases bring their conditions
-at such heads (`GraphSource.HeadsKept`), as WireGuard's table does (decided by the kernel). The
-scope does not ask that of a source: a source whose case had `irreducible mult(?0, ?1)`, or a
-table whose plan marked a `mult` construction strictly in a branch it does not close (criteria whose
-data name `mult` in `constructionNormal`), would let a solved leaf carry a condition the built trace
-fails.
+at such heads or at their goals' (`GraphSource.HeadsKept`). Every entry of a source table or of a
+table of premise goals of the scope does, by its certificate (`TableScope.headsKept`,
+`PremiseTableScope.headsKept`, from `SourceEntry.headsKept_of_checks`): the plan checker accepts the
+marking of a construction node only where every leaf below it is closed by a reflected closer
+(`LeafPlan.closesAll`; Tamarin stores no such condition in a constraint system either, and checks
+its normal-form condition N1 as a contradiction, `hasNonNormalTerms` in
+`Theory/Constraint/Solver/Contradictions.hs`), so an entry's cases, leaves of its plan, are reached
+without a marking (`checkLeafPlan_reachedUnmarked`). The scope does not ask
+it of the other sources it admits: a source whose case had `irreducible mult(?0, ?1)` would let a
+solved leaf carry a condition the built trace fails.
 
 | Gap (`CarrierGaps`) | Conclusion | Fact its proof reads today, and WireGuard's counterexample | Gap-map row |
 |---|---|---|---|

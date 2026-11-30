@@ -814,17 +814,6 @@ theorem SeedsCertified.unseeded {registry : GRuleRegistry Sig} {NR : GDetailedTr
     rw [List.isEmpty_iff.mp (List.all_eq_true.mp h e he)] at hφ
     nomatch hφ
 
-/-- **A case of an entry is one of the leaves the plan checker returns for it, without the
-seeds** (`SourceEntry.unseed`). -/
-theorem _root_.Tamalean.Core.Refutation.Checker.SourceEntry.exists_leafCtxs_of_mem_cases
-    {e : SourceEntry Sig} {leaf : Ctx Sig} (h : leaf ∈ e.cases) :
-    ∃ raw ∈ e.leafCtxs, leaf = e.unseed raw := by
-  obtain ⟨⟨l, b⟩, hl, hlb⟩ := List.mem_filterMap.mp h
-  cases b
-  · cases hlb
-    exact ⟨l, List.mem_map.mpr ⟨_, hl, rfl⟩, rfl⟩
-  · cases hlb
-
 /-- **The goal of an entry keeps every constraint of its start but the seeds**, which are formulas
 that are no atoms where no seed is one (`SourceEntry.seedsNoAtomB`). -/
 theorem _root_.Tamalean.Core.Refutation.Checker.SourceEntry.keepsButFormulas_start
@@ -1853,10 +1842,13 @@ structure CarrierGaps (registry : GRuleRegistry Sig) : Prop where
   a head where the carrier keeps a normal application under renaming
   (`SolvedForm.SolvedPre.holdsB_irreducible`), and the conditions of a leaf the search reaches are
   at such heads (`OpenReachable.normalHeadsKept`, from the certificate's `heads`) where the data's
-  graph sources bring theirs at such heads only (`GraphSource.HeadsKept`), which the scope does not
-  say of every source; WireGuard's table does.  Discharged by progress and the construction at
+  graph sources bring theirs at such heads only (`GraphSource.HeadsKept`): the entries of a source
+  table or of a table of premise goals of the scope do by their certificates
+  (`TableScope.headsKept`, `PremiseTableScope.headsKept`), and the scope does not say it of the
+  other sources it admits.  Discharged by progress and the construction at
   Diffie–Hellman's and the ground equations' heads (rows 13 and 17), the construction's facts over
-  a group (row 16), and the heads of the graph sources' conditions. -/
+  a group (row 16), and the heads of the conditions of the graph sources other than tables'
+  entries. -/
   realized : ∀ {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig}
     {l : OpenLeaf Sig} {w : List (StepD Sig)} {rz : Realization Sig},
     AnyCriteriaScope registry D ctx₀ → LemmasHold registry lemmas →
@@ -3040,12 +3032,65 @@ theorem BuiltFromSolved.realized {registry : GRuleRegistry Sig}
   exact ⟨rz.tv, rz.iv, π, hπ,
     fun c hc => Constraint.holds_of_holdsB (List.all_eq_true.mp hreal c hc)⟩
 
+/-! ## The heads of the tables' conditions
+
+The cases of an entry of a source table, or of a table of premise goals, of the scope bring
+normal-form conditions at heads where the carrier keeps a normal application under renaming, or
+at the heads of the entry's goal (`GraphSource.HeadsKept`), by the entry's certificate: its leaves
+are contexts the plan checker reaches from its start without marking a construction node, along
+which a split by variants writes conditions at the heads of the tables' normal-form patterns only
+(`SourceEntry.headsKept_of_checks`).  One proof for every entry of every table the scope admits,
+decided of no table. -/
+
+/-- **The entries of a source table of the scope bring conditions at heads where the law holds,
+or at their goal's heads**, as action sources or premise sources, over a carrier whose tables have
+their laws and the law at the heads of their normal-form patterns: each entry's plan check from
+its start, without graph sources (`TableScope.checked`), whose data pass the shape tests
+(`SourceEntry.inScopeB`), from a start whose normal-form conditions are as the checker writes them
+(`TableScope.normalConditions`), so `SourceEntry.headsKept_of_checks`. -/
+theorem TableScope.headsKept {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+    {table : List (SourceEntry Sig)} (hts : TableScope registry D table)
+    (ht : TableLaws registry) (hT : registry.theory.TableHeadsKept) {e : SourceEntry Sig}
+    (he : e ∈ table) (premise : Option Nat) :
+    (e.toGraphSource premise).HeadsKept registry.theory := by
+  obtain ⟨-, hS, hchk⟩ := hts.checked e he
+  have hin := hts.entries e he
+  simp only [SourceEntry.inScopeB, Bool.and_eq_true] at hin
+  exact SourceEntry.headsKept_of_checks ht hT (fun g hg => by rw [hS] at hg; nomatch hg) hchk
+    (LeafPlan.dataPasses_scope hin.1.1.1.1.1.2 hin.1.1.2 hin.2)
+    (List.all_eq_true.mp (hts.normalConditions e he)) premise
+
+/-- **The entries of a table of premise goals of the scope bring conditions at heads where the law
+holds**, as premise sources or action sources, over a carrier whose tables have their laws and
+the law at the heads of their normal-form patterns: each entry's leaves, with the goal's body
+behind them, are the plan checker's from the goal with its body, without graph sources
+(`SourceEntry.premiseScopeB`), a start without normal-form conditions: a node, its side conditions
+and its actions (`checkLeafPlan_normalHeads`). -/
+theorem PremiseTableScope.headsKept {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+    {table : List (SourceEntry Sig)} (hp : PremiseTableScope registry D table)
+    (ht : TableLaws registry) (hT : registry.theory.TableHeadsKept) {e : SourceEntry Sig}
+    (he : e ∈ table) (premise : Option Nat) :
+    (e.toGraphSource premise).HeadsKept registry.theory := by
+  obtain ⟨-, -, -, hd, -, hchk, s, lr, hgoal, -, -, -⟩ :=
+    SourceEntry.premiseScopeB_spec (hp.entries e he)
+  have hrest : e.premiseBody = premiseRest (Node.ofSubst lr .metaVar) s := by
+    simp [SourceEntry.premiseBody, hgoal]
+  refine SourceEntry.headsKept_of_leaves (fun l hl c hc => ?_) premise
+  refine checkLeafPlan_normalHeads (H := e.goal.normalHeads) ht hT
+    (fun g hg => by rw [hp.noSources] at hg; nomatch hg) hd hchk (fun c hc => ?_)
+    (l ++ e.premiseBody) (List.mem_map_of_mem hl) c (List.mem_append_left _ hc)
+  rw [hrest, hgoal] at hc
+  simp only [premiseRest, List.mem_append, List.mem_singleton, List.mem_map] at hc
+  rcases hc with rfl | ⟨_, -, rfl⟩ | ⟨_, -, rfl⟩ <;> exact .inl trivial
+
 /-- **The normal-form conditions of a leaf the search reaches and leaves open are at heads where
 the carrier keeps a normal application under renaming** (`NormalHeadsKept`), on a model and a seed
 of the scope, whatever the criteria, over a carrier whose tables have their laws, with the shape
 law, and with the law at the heads of its tables' normal-form patterns (the certificate's
-`tables`, `search` and `heads`), where the data's graph sources bring conditions at such heads only
-(`GraphSource.HeadsKept`): the seed has none, a split by variants writes them at the heads of the
+`tables`, `search` and `heads`), where the data's graph sources other than the entries of the
+model's source table bring conditions at such heads or at their goals' only
+(`GraphSource.HeadsKept`): the entries of the table do by their certificates
+(`TableScope.headsKept`), the seed has none, a split by variants writes them at the heads of the
 tables' normal-form patterns, and the search marks a construction node only in a plan that closes
 the leaf (`SearchReachable.normalHeadsKept`).  So the trace read off a solved leaf meets its
 normal-form conditions (`BuiltFromSolved.realizesB`) without a fact of the carrier but its
@@ -3053,9 +3098,13 @@ certificate. -/
 theorem OpenReachable.normalHeadsKept {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
     {ctx₀ : Ctx Sig} {l : OpenLeaf Sig} (ht : TableLaws registry) (hs : SearchFacts registry)
     (hT : registry.theory.TableHeadsKept) (S : AnyCriteriaScope registry D ctx₀)
-    (hsrc : ∀ g ∈ D.graphSources, g.HeadsKept registry.theory)
+    (hsrc : ∀ g ∈ D.graphSources, g.InScope registry → g.HeadsKept registry.theory)
     (hl : OpenReachable registry D ctx₀ l) : NormalHeadsKept registry l.ctx :=
-  SearchReachable.normalHeadsKept ht hT hsrc
+  SearchReachable.normalHeadsKept ht hT
+    (fun g hg => by
+      rcases S.model.graphScope.sources g hg with ⟨e, he, rfl⟩ | hin
+      · exact S.model.tableScope.headsKept ht hT he none
+      · exact hsrc g hg hin)
     (SearchNamesUnprimed.of_scope ht.invariantOnReached hs S)
     (fun p => ⟨fun h => by
         have := List.all_eq_true.mp S.seed.formulas _ h
