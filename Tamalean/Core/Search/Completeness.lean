@@ -1270,8 +1270,7 @@ with, whatever criteria they are the data of (those are `CriteriaScope`,
 which `Scope` adds).  The fields about the registry's rules (`rules`, `sides`, `attacker`,
 `inFromSend`, `frFromFresh`, `nameRules`, `kuLogged`, `kuConcluded`, `frOnlyFromFr`,
 `actionsAlone`) hold of every registry the frontend builds, proved once for all of them from its
-shape (`RegistryFacts.ofSplit`, emitted as `<registry>_facts`), but for the check that the model's
-own rules have side conditions on variables, which the kernel decides on those rules; the others
+shape and its rules' validity (`RegistryFacts.ofSplit`, emitted as `<registry>_facts`); the others
 are decided once per model.  Its attacker is Tamarin's intruder:
 the rules the checker builds nodes of, those that derive a name, and the construction rules,
 each logging and concluding the `KU` it derives (`attacker`, `inFromSend`, `frFromFresh`,
@@ -1294,7 +1293,8 @@ structure ModelScope (registry : GRuleRegistry Sig)
   sort conditions. -/
   rules : registry.constructorOnlyB = true ∧ registry.sidesConstructorOnlyB = true
   /-- Every side condition of a rule is a sort condition on a variable
-  (`GRuleRegistry.sidesOnVariablesB`), as the frontend writes them. -/
+  (`GRuleRegistry.sidesOnVariablesB`), as Tamarin writes them, and as the validity of every
+  protocol rule asks (`GProtocolRule.sidesOnVariables`). -/
   sides : registry.sidesOnVariablesB = true
   /-- The registry has the attacker's rules the checker builds nodes of, and the construction rule
   of every constructor (`GRuleRegistry.attackerRulesB`). -/

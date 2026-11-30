@@ -479,16 +479,11 @@ def _root_.Tamalean.Core.GRuleRegistry.attackerActionsAloneB (registry : GRuleRe
     | .KU _ | .K _ => lr.rule.actions.length == 1
     | _ => true
 
-/-- The side condition is a sort condition on a variable: `isFresh ?x` or `isConst ?x`. -/
-def _root_.Tamalean.Core.GTermCondition.onVariable :
-    GTermCondition Sig.toGTermSignature → Bool
-  | .isFresh (.metaVar _) | .isConst (.metaVar _) => true
-  | _ => false
-
 /-- **Every side condition of a rule of the registry is a sort condition on a variable**
-(`GTermCondition.onVariable`), as the frontend writes the sorts of a rule's variables.  A
+(`GTermCondition.onVariable`), as Tamarin writes the sorts of a rule's variables.  A
 substitution into a node's instance then rewrites its side conditions as the sort conditions the
-context records of them. -/
+context records of them.  Every protocol rule has it by its validity
+(`GProtocolRule.sidesOnVariables`), so an attacker rule is the only one that can fail it. -/
 def _root_.Tamalean.Core.GRuleRegistry.sidesOnVariablesB (registry : GRuleRegistry Sig) : Bool :=
   registry.rules.all fun lr => lr.rule.sideConditions.all GTermCondition.onVariable
 

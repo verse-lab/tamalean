@@ -67,8 +67,9 @@ example :
 
 The two registered rules below deliberately contain the noncanonical exponent
 order.  The first produces a persistent `ProtoFact`; the second has that fact
-as a genuine premise, checks a freshness side condition, emits a `ProtoAction`,
-and produces an `Out` fact.  Thus the regression covers every rule projection
+as a genuine premise, checks a freshness side condition on its variable `?0`
+(which its step binds to the fresh name `x`), emits a `ProtoAction`, and
+produces an `Out` fact.  Thus the regression covers every rule projection
 and a state transition that really consumes/checks a premise. -/
 
 private def agentA : T := .const "A"
@@ -102,14 +103,14 @@ private def seedRule : GLawfulProtocolRule protocolSig where
 
 private def consumeRuleData : GProtocolRule protocolSig where
   name := "dh_normalization_consume"
-  params := []
+  params := [⟨0⟩]
   premises := [
     .ProtoFact .Sk [agentA.toPattern, noncanonicalKey.toPattern]]
   actions := [
     .ProtoAction .Commit
       [roleI.toPattern, roleR.toPattern, noncanonicalKey.toPattern]]
   conclusions := [.Out (noncanonicalKey.toPattern)]
-  sideConditions := [.isFresh (x.toPattern)]
+  sideConditions := [.isFresh (.metaVar ⟨0⟩)]
 
 private def consumeRule : GLawfulProtocolRule protocolSig where
   rule := consumeRuleData
@@ -127,7 +128,7 @@ private def seedStep : GStep protocolSig where
 
 private def consumeStep : GStep protocolSig where
   lawfulRule := consumeRule
-  valuation := fun _ => g
+  valuation := fun _ => x
   theory := normalizationRegistry.theory
 
 private def stateAfterSeed : GState protocolSig :=

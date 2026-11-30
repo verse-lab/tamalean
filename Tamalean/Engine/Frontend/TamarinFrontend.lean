@@ -1365,9 +1365,9 @@ registry's rules that the proofs read follows from it by a lemma proved once for
 registry, with no decision of its own:
 
 * **the scope's facts** (`{registry}_facts`, `RegistryFacts.ofSplit`), what the completeness
-  statements' scope asks of the registry (`ModelScope`): the one check left is that the side
-  conditions of the model's rules are sort conditions on variables, which the kernel decides on
-  those rules alone, as the frontend writes them (`~x` and `$x`);
+  statements' scope asks of the registry (`ModelScope`), all from the split: that the side
+  conditions of the model's rules are sort conditions on variables, as the frontend writes them
+  (`~x` and `$x`), is part of the validity each rule passed where it was declared;
 * **the registry's evidence** (`{registry}Evidence`, `RegistryEvidence.ofSplit`), the facts the
   checkers read, as literals: `true` for the five that every such registry has, and the kernel's
   value for the one about the rules that conclude `KD` (a destructor equation with a ground
@@ -1385,7 +1385,7 @@ def emitRegistryFacts (registry ps thys unions : String) : CommandElabM Unit := 
     s!"    Tamalean.Core.KnowledgeInvariant.ProtocolSplit {registry} axioms [{ps}] {thys}\n" ++
     s!"      {unions} :=\n  ⟨rfl, by decide +kernel⟩")
   emitCmd (s!"theorem {registry}_facts : Tamalean.Core.RegistryFacts {registry} :=\n" ++
-    s!"  .ofSplit {split} (by decide +kernel)")
+    s!"  .ofSplit {split}")
   let kd? ← liftTermElabM do kernelBool? (← elabGenerated s!"{registry}.kdFromOutputsB")
   let (kd, hkd) := match kd? with
     | some b => (toString b, "(by decide +kernel)")
