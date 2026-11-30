@@ -73,6 +73,22 @@ theorem normBelowList_eq_map (T : GTheory Sig) :
   | [] => rfl
   | p :: ps => by rw [normBelowList, normBelowList_eq_map T ps, List.map_cons]
 
+/-- **The normal form is taken exactly when it passes the three tests**: no destructor and every
+symbol at its arity, no metavariable and no name the term lacks.  `normAccepts` compares the
+normal form with the term first, and a normal form that is the term passes the last two. -/
+theorem normAccepts_eq (q t : Sig.GTermPattern) :
+    normAccepts q t = (q.passes (ShapeTest.noDestructor.inf ShapeTest.wellFormed) &&
+      q.metas.all t.metas.contains && q.leaves.all t.leaves.contains) := by
+  unfold normAccepts
+  by_cases h : q = t
+  · subst h
+    have hm : q.metas.all q.metas.contains = true :=
+      List.all_eq_true.mpr fun m hm => List.contains_iff_mem.mpr hm
+    have hl : q.leaves.all q.leaves.contains = true :=
+      List.all_eq_true.mpr fun a ha => List.contains_iff_mem.mpr ha
+    simp only [decide_true, Bool.true_or, Bool.and_true, hm, hl]
+  · simp only [h, decide_false, Bool.false_or, Bool.and_assoc]
+
 /-- What the reading puts where it does not take the normal form: an application's head over its
 arguments read, an atom as it stands. -/
 @[expose] def belowArgs (T : GTheory Sig) : Sig.GTermPattern → Sig.GTermPattern
@@ -127,14 +143,14 @@ theorem mem_metas_normBelow (T : GTheory Sig) {m : TermMetaId} :
         obtain ⟨_, ⟨q, hq, rfl⟩, hm⟩ := hm
         exact ⟨q, hq, ih q hq hm⟩
       · rw [normBelow_of_accepts h] at hm
-        simp only [normAccepts, Bool.and_eq_true, List.all_eq_true, List.contains_iff_mem] at h
+        simp only [normAccepts_eq, Bool.and_eq_true, List.all_eq_true, List.contains_iff_mem] at h
         exact h.1.2 m hm
   | metaVar _ | fresh _ | const _ =>
       intro hm
       rw [normBelow_eq] at hm
       split at hm
       · rename_i h
-        simp only [normAccepts, Bool.and_eq_true, List.all_eq_true, List.contains_iff_mem] at h
+        simp only [normAccepts_eq, Bool.and_eq_true, List.all_eq_true, List.contains_iff_mem] at h
         exact h.1.2 m hm
       · exact hm
 
@@ -151,14 +167,14 @@ theorem mem_leaves_normBelow (T : GTheory Sig) {x : Sig.GTerm} :
         obtain ⟨_, ⟨q, hq, rfl⟩, hx⟩ := hx
         exact ⟨q, hq, ih q hq hx⟩
       · rw [normBelow_of_accepts h] at hx
-        simp only [normAccepts, Bool.and_eq_true, List.all_eq_true, List.contains_iff_mem] at h
+        simp only [normAccepts_eq, Bool.and_eq_true, List.all_eq_true, List.contains_iff_mem] at h
         exact h.2 x hx
   | metaVar _ | fresh _ | const _ =>
       intro hx
       rw [normBelow_eq] at hx
       split at hx
       · rename_i h
-        simp only [normAccepts, Bool.and_eq_true, List.all_eq_true, List.contains_iff_mem] at h
+        simp only [normAccepts_eq, Bool.and_eq_true, List.all_eq_true, List.contains_iff_mem] at h
         exact h.2 x hx
       · exact hx
 
@@ -193,7 +209,7 @@ theorem normAccepts_self {T : GTheory Sig} {t : Sig.GTermPattern}
     (h : normAccepts (Search.normPat T t) t = true) :
     normAccepts (Search.normPat T (Search.normPat T t)) (Search.normPat T t) = true := by
   rw [normPat_idem]
-  simp only [normAccepts, Bool.and_eq_true, List.all_eq_true, List.contains_iff_mem] at h ⊢
+  simp only [normAccepts_eq, Bool.and_eq_true, List.all_eq_true, List.contains_iff_mem] at h ⊢
   exact ⟨⟨h.1.1, fun _ hm => hm⟩, fun _ hx => hx⟩
 
 /-- **Where the normal form is not taken for a term, it is not taken for its reading either**:
@@ -205,7 +221,7 @@ theorem not_accepts_normBelow {T : GTheory Sig} {t : Sig.GTermPattern}
   intro hc
   rw [normPat_normBelow] at hc
   have hmono : normAccepts (Search.normPat T t) t = true := by
-    simp only [normAccepts, Bool.and_eq_true, List.all_eq_true, List.contains_iff_mem] at hc ⊢
+    simp only [normAccepts_eq, Bool.and_eq_true, List.all_eq_true, List.contains_iff_mem] at hc ⊢
     exact ⟨⟨hc.1.1, fun m hm => mem_metas_normBelow T (hc.1.2 m hm)⟩,
       fun x hx => mem_leaves_normBelow T (hc.2 x hx)⟩
   rw [h] at hmono

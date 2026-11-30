@@ -295,6 +295,73 @@ theorem _root_.Tamalean.Core.NNFFormula.subst_eq_self_of :
         · exact hρ j
       simp only [NNFFormula.subst, b.subst_eq_self_of σ _ h hb]
 
+/-! ## Where `?x` occurs, read in one walk -/
+
+/-- **`?x` occurs in a pattern of the list** when it occurs in one of the patterns. -/
+theorem _root_.Tamalean.Core.GTermPattern.mentionsMetaList_eq_any {TSig : GTermSignature}
+    (x : TermMetaId) (ps : List (GTermPattern TSig)) :
+    GTermPattern.mentionsMetaList x ps = ps.any (·.mentionsMeta x) := by
+  induction ps with
+  | nil => rfl
+  | cons p ps ih => simp only [GTermPattern.mentionsMetaList, List.any_cons, ih]
+
+/-- **The walk says what the list of metavariables says**: `?x` occurs in the pattern exactly when
+it is one of the pattern's metavariables. -/
+theorem _root_.Tamalean.Core.GTermPattern.mentionsMeta_eq {TSig : GTermSignature}
+    (x : TermMetaId) (p : GTermPattern TSig) : p.mentionsMeta x = p.metas.contains x := by
+  induction p using GTermPattern.inductionOn with
+  | metaVar m => simp [GTermPattern.mentionsMeta]
+  | fresh _ => rfl
+  | const _ => rfl
+  | func f args ih =>
+      rw [GTermPattern.mentionsMeta, GTermPattern.mentionsMetaList_eq_any, GTermPattern.metas_func,
+        Bool.eq_iff_iff]
+      simp only [List.any_eq_true, List.contains_iff_mem, List.mem_flatMap]
+      constructor
+      · rintro ⟨q, hq, h⟩
+        rw [ih q hq, List.contains_iff_mem] at h
+        exact ⟨q, hq, h⟩
+      · rintro ⟨q, hq, h⟩
+        exact ⟨q, hq, by rw [ih q hq, List.contains_iff_mem]; exact h⟩
+
+/-- **`?x` occurs in a pattern of the list** exactly when it is a metavariable of one. -/
+theorem _root_.Tamalean.Core.GTermPattern.mentionsMetaList_eq {TSig : GTermSignature}
+    (x : TermMetaId) (ps : List (GTermPattern TSig)) :
+    GTermPattern.mentionsMetaList x ps = ps.any (·.metas.contains x) := by
+  rw [GTermPattern.mentionsMetaList_eq_any]
+  exact congrArg ps.any (funext fun p => GTermPattern.mentionsMeta_eq x p)
+
+/-- **`?x` occurs in a term of the action** exactly when it is one of the action's
+metavariables. -/
+theorem _root_.Tamalean.Core.GActionPattern.mentionsMeta_eq (x : TermMetaId)
+    (A : GActionPattern Sig) : A.mentionsMeta x = A.metas.contains x := by
+  cases A with
+  | Fresh t | K t | KU t => exact GTermPattern.mentionsMeta_eq x t
+  | ProtoAction a args =>
+      rw [GActionPattern.mentionsMeta, GTermPattern.mentionsMetaList_eq, GActionPattern.metas,
+        Bool.eq_iff_iff]
+      simp only [List.any_eq_true, List.contains_iff_mem, List.mem_flatMap]
+
+/-- **`?x` occurs in a term of the formula** exactly when it is one of the formula's
+metavariables (`NNFFormula.termMetas`). -/
+theorem _root_.Tamalean.Core.NNFFormula.mentionsMeta_eq (x : TermMetaId) (φ : NNFFormula Sig) :
+    φ.mentionsMeta x = φ.termMetas.contains x := by
+  induction φ with
+  | tt | ff => rfl
+  | atom b a =>
+      cases b <;> cases a <;>
+        simp [NNFFormula.mentionsMeta, NNFFormula.termMetas, NNFFormula.toTrace,
+          FormulaAtom.toTrace, TraceFormula.termMetas, GActionPattern.mentionsMeta_eq,
+          GTermPattern.mentionsMeta_eq]
+  | and l r ihl ihr | or l r ihl ihr =>
+      simp [NNFFormula.mentionsMeta, NNFFormula.termMetas, NNFFormula.toTrace,
+        TraceFormula.termMetas] at ihl ihr ⊢
+      rw [ihl, ihr]
+  | allM _ _ f ih | exM _ _ f ih | allT _ f ih | exT _ f ih =>
+      simp [NNFFormula.mentionsMeta, NNFFormula.termMetas, NNFFormula.toTrace,
+        TraceFormula.termMetas] at ih ⊢
+      exact ih
+
 /-- **A constraint that does not mention `?x` is left as it is by the substitution.** -/
 theorem Constraint.substitute_of_not_mentions (T : GTheory Sig) {x : TermMetaId}
     {t : Sig.GTermPattern} {c : Constraint Sig} (h : c.mentions x = false) :
@@ -312,7 +379,7 @@ theorem Constraint.substitute_of_not_mentions (T : GTheory Sig) {x : TermMetaId}
     · rfl
   cases c with
   | formula φ =>
-      simp only [Constraint.mentions] at h
+      simp only [Constraint.mentions, NNFFormula.mentionsMeta_eq] at h
       simp only [Constraint.substitute, substFormula]
       split
       · rfl
@@ -320,11 +387,11 @@ theorem Constraint.substitute_of_not_mentions (T : GTheory Sig) {x : TermMetaId}
         · rw [φ.subst_eq_self_of (substAt x t) id (hs h) fun _ => rfl]
         · rfl
   | termCondition c =>
-      simp only [Constraint.mentions] at h
-      cases c <;> simp only [Constraint.substitute, GTermCondition.subst,
-        GTermPattern.subst_eq_self_of _ (hs h)]
+      cases c <;> simp only [Constraint.mentions, GTermPattern.mentionsMeta_eq] at h <;>
+        simp only [Constraint.substitute, GTermCondition.subst,
+          GTermPattern.subst_eq_self_of _ (hs h)]
   | node s n =>
-      simp only [Constraint.mentions, List.any_eq_false] at h
+      simp only [Constraint.mentions, GTermPattern.mentionsMetaList_eq, List.any_eq_false] at h
       simp only [Constraint.substitute, Node.subst]
       congr 1
       cases n
@@ -333,7 +400,7 @@ theorem Constraint.substitute_of_not_mentions (T : GTheory Sig) {x : TermMetaId}
         (hs (by simpa using h p hp))).trans (List.map_id _)
   | edge _ _ _ _ | chain _ _ _ _ | last _ => rfl
   | irreducible p | irreducibleAC p =>
-      simp only [Constraint.mentions] at h
+      simp only [Constraint.mentions, GTermPattern.mentionsMeta_eq] at h
       simp only [Constraint.substitute, GTermPattern.subst_eq_self_of p (hs h), ite_self]
 
 /-- **What the substitution reports is the substitution**: the constraint replaced, or left as
