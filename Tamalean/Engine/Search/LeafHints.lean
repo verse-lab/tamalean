@@ -316,7 +316,8 @@ becoming a leaf of its own (the plan has no sub-plan for it, as the search build
 (`leafHint`).  A leaf the search does not judge closed fails the conversion, unless `openLeaves`
 (a plan given by hand, whose leaves may need Lean's automation): it is then a leaf in Lean's
 context with no test.  `none` if the plan does not fit (a reduction does not apply, the cases and
-the sub-plans do not match).  A total function, by recursion on the plan. -/
+the sub-plans do not match, a reduction that marks a construction node has a leaf in Lean's
+context below it, which the checker rejects).  A total function, by recursion on the plan. -/
 @[expose] def leafPlanOf (registry : GRuleRegistry Sig)
     (D : CriteriaData Sig) (openLeaves : Bool) (acc : LeafAcc Sig) (next : Supply)
     (ctx : Ctx Sig) : Plan Sig → Option (LeafPlan Sig × LeafAcc Sig)
@@ -327,7 +328,8 @@ the sub-plans do not match).  A total function, by recursion on the plan. -/
   | .reduce r cases => do
       let ctxs ← checkReductionFromG registry D next ctx r
       let (subs, acc) ← leafPlanOfList registry D openLeaves acc ctxs cases
-      some (.reduce r subs, acc.tally registry D next ctx r cases)
+      if r.marksConstruction && !LeafPlan.closesAllList subs then none
+      else some (.reduce r subs, acc.tally registry D next ctx r cases)
 termination_by p => (sizeOf p, 0)
 /-- Companion of `leafPlanOf`: the cases of a reduction, with the sub-plans of those that are
 not closed at once. -/

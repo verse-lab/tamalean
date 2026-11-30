@@ -47,15 +47,17 @@ open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
 /-! ## The certificate of WireGuard's carrier, modulo its gaps -/
 
 /-- **WireGuard's carrier has the certificate modulo its gaps**: the laws of its tables of
-variants, its shape law, its genericity and that its normal forms invent no name, which the
+variants, its shape law, its genericity, that its normal forms invent no name, and that it keeps a
+normal application under renaming at the heads of its tables' normal-form patterns, which the
 frontend proves (`registry_tableLaws`, `registry_searchFacts`, `registry_generic`,
-`registry_namesKept`), and the gaps `gaps`. -/
+`registry_namesKept`, `registry_tableHeads`), and the gaps `gaps`. -/
 theorem carrierCertificate (gaps : CarrierGaps registry) : CarrierCertificate registry :=
   { gaps with
     tables := registry_tableLaws
     search := registry_searchFacts
     generic := registry_generic
-    names := registry_namesKept }
+    names := registry_namesKept
+    heads := registry_tableHeads }
 
 /-! ## The counterexamples to the facts the proofs of the gaps read today
 
@@ -263,6 +265,18 @@ theorem modelScope (gaps : CarrierGaps registry) : ModelScope registry D :=
     tables := ⟨fun s => by cases s <;> decide +kernel, fun a => by cases a <;> decide +kernel⟩
     names := by decide +kernel
     frTakesAtom := by decide +kernel }
+
+/-- **Every leaf WireGuard's search reaches and leaves open has its normal-form conditions at heads
+where the carrier keeps a normal application under renaming** (`OpenReachable.normalHeadsKept`),
+from every seed of the scope, over the laws the frontend proves of its carrier
+(`registry_tableLaws`, `registry_searchFacts`, `registry_tableHeads`): its graph sources, the
+entries of its source table in the scope and of its table of premise goals, bring theirs at such
+heads by their certificates, as the scope asks of every source.  So the normal-form part of the
+realization of a solved leaf needs no gap. -/
+theorem normalHeadsKept {ctx₀ : Ctx protocolSig} {l : OpenLeaf protocolSig}
+    (S : AnyCriteriaScope registry D ctx₀) (hl : OpenReachable registry D ctx₀ l) :
+    SolvedForm.NormalHeadsKept registry l.ctx :=
+  OpenReachable.normalHeadsKept registry_tableLaws registry_searchFacts registry_tableHeads S hl
 
 /-- **WireGuard's criteria are in the scope**: the built-in criteria over Diffie–Hellman, with their
 forbidden patterns, and a search that substitutes definitions as soon as it has them. -/

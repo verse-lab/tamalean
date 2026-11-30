@@ -606,7 +606,9 @@ and 316 with the constructions at the goal; no verdict changes. Not there yet:
   (`ModelScope.graphSources`, `GraphScope`, `GraphSource.KeepsInvariant`), or
   premise sources, each of whose cases keeps the invariant with the goal's side
   conditions and actions behind it and has a step at a slot of its own
-  (`GraphSource.PremiseKeepsInvariant`, `GraphSource.InScope`), and,
+  (`GraphSource.PremiseKeepsInvariant`, `GraphSource.InScope`), each case of
+  either bringing its normal-form conditions at heads where the carrier keeps a
+  normal application under renaming (`GraphSource.HeadsKept`), and,
   for the statement about a `.spthy` lemma, certified over the traces the
   criteria keep (`LemmaScope.sourcesCertified`): the contexts the checker reaches follow the
   plan checker (`Reached`, `checkReductionFromG`), whose cases are there a
@@ -619,7 +621,8 @@ and 316 with the constructions at the goal; no verdict changes. Not there yet:
   the exposure analysis are proved to keep the invariant: the first gives no
   case (`keyGraphSource_keepsInvariant` in
   `Test/Sources/InvariantGraphSources.lean`), and each case of the second, with
-  its goal behind it, is built of parts that fit
+  its goal behind it, is built of parts that fit, none of which writes a
+  normal-form condition
   (`Exposure.graphSource_keepsInvariant`, `GraphSource.KeepsInvariant.ofParts`),
   where its table is the analysis's and the rule of each terminal site logs an
   action or reads no `KD` (`Exposure.witnessesFollowedB`, decided per model).
@@ -3525,14 +3528,36 @@ the check's order, since every public name comes after every fresh one, so the r
 that renaming the arguments of a normal application, and normalizing them again, keeps it normal
 (`Normalization.RenamingKeeps`; up to the arrangement of AC factors for `irreducibleAC`). At an
 argument-wise symbol it holds (`Normalization.RenamingKeeps.of_argwise`); at `mult`, with the
-identity, it does not (kernel example in `Examples/WireGuard/Completeness.lean`), and the search
-marks a construction of `mult` only up to AC factors, in a plan that closes the leaf. What
-remains is the law at the heads of the tables' normal-form patterns (`exp`, the ground
-equations' heads), proved per theory, and that a solved leaf's conditions are at those heads.
+identity, it does not (kernel example in `Examples/WireGuard/Completeness.lean`). The law holds at
+the heads of the tables' normal-form patterns over every carrier the frontend builds, a certificate
+law (`GTheory.TableHeadsKept`, `{registry}_tableHeads`): at Diffie–Hellman's `exp`
+(`DHGroup.withDestructors_renamingKeeps_exp`: a renamed normal base is no exponentiation, since a
+renamed normal product keeps its coefficients and so never becomes a single atom) and at every head
+of a rule of the model's equations (`RTheory.withDestructors_renamingKeeps_rule`: a match of the
+renamed arguments renames back to one of the arguments). The conditions of a leaf the search
+reaches are at those heads (`OpenReachable.normalHeadsKept`): a split by variants writes them
+there, and the search marks a construction node only in a plan that closes the leaf
+(`SearchUnmarked.unm_of_mem_acceptedMoves`), where the graph sources' cases bring their conditions
+at such heads or at their goals' (`GraphSource.HeadsKept`). Every entry of a source table or of a
+table of premise goals of the scope does, by its certificate (`TableScope.headsKept`,
+`PremiseTableScope.headsKept`, from `SourceEntry.headsKept_of_checks`): the plan checker accepts the
+marking of a construction node only where every leaf below it is closed by a reflected closer
+(`LeafPlan.closesAll`; Tamarin stores no such condition in a constraint system either, and checks
+its normal-form condition N1 as a contradiction, `hasNonNormalTerms` in
+`Theory/Constraint/Solver/Contradictions.hs`), so an entry's cases, leaves of its plan, are reached
+without a marking (`checkLeafPlan_reachedUnmarked`). Every other source the scope admits proves it
+as an obligation of the scope, over a carrier with the certificate's `tables` and `heads`
+(`GraphSource.KeepsInvariant.headsKept`, `GraphSource.PremiseKeepsInvariant.headsKept`), since a
+source whose case had `irreducible mult(?0, ?1)` would let a solved leaf carry a condition the
+built trace fails. A source whose cases bring no normal-form condition proves it whatever the
+carrier: the possibility analysis of Diffie–Hellman keys, which gives no case
+(`GraphSource.KeepsInvariant.of_noCases`), and the exposure analysis, whose cases are built of
+parts, none of which writes such a condition (`GraphSource.KeepsInvariant.ofParts`). So the
+normal-form conditions of the built trace need nothing beyond the certificate's laws and the scope.
 
 | Gap (`CarrierGaps`) | Conclusion | Fact its proof reads today, and WireGuard's counterexample | Gap-map row |
 |---|---|---|---|
-| `realized` | the trace read off a solved leaf realizes it, normal-form conditions included (that it is valid, generates each fresh name once and meets the criteria's checks is proved for every carrier, `BuiltFromSolved.traced`) | `TermFacts.constructorsNormal` (`exp(exp(g, ~0), one)` normalizes to `exp(g, ~0)`), bundled in `SolvedPre`; the saturation's matches no longer read it: over a carrier that is not structural they are proved modulo the theory (`matchRead_of_guardsObservedN`), for universals that bind each binder at argument-wise positions of the guard that binds it (`SeedScope.guardsArgwise`, §6.2), from genericity, `GTheory.NamesKept`, the construction laws, and a fact of the leaf not yet proved: no binder of a universal of the leaf is a variable of an atom of the leaf (`BindersApart`), which the search keeps but the checker does not; the supply of the classes without a node compares normal forms, as the merges do, and reads instead the construction laws, `GTheory.NamesKept` and that the carrier is argument-wise at the heads the criteria split (`SplitArgwise`), which the realization still derives from `TermFacts`; `TermFacts.argwise` (false at `exp`, `mult`, `verify`, `true`) reaches the supply only through `SplitArgwise`; for the normal-form conditions, that the carrier keeps a normal application under renaming at their heads (`NormalHeadsKept`, `Normalization.RenamingKeeps`), which the realization reads on every carrier (`SolvedPre.holdsB_irreducible`): not plain equivariance, which fails (`mult(~0, ~1)` to `mult('A'', ~5)`), so not the law at `mult` with the identity, which the search reads only up to AC factors and only in a plan that closes the leaf | 12, 13, 16, 17 |
+| `realized` | the trace read off a solved leaf realizes it, normal-form conditions included (that it is valid, generates each fresh name once and meets the criteria's checks is proved for every carrier, `BuiltFromSolved.traced`) | `TermFacts.constructorsNormal` (`exp(exp(g, ~0), one)` normalizes to `exp(g, ~0)`), bundled in `SolvedPre`; the saturation's matches no longer read it: over a carrier that is not structural they are proved modulo the theory (`matchRead_of_guardsObservedN`), for universals that bind each binder at argument-wise positions of the guard that binds it (`SeedScope.guardsArgwise`, §6.2), from genericity, `GTheory.NamesKept`, the construction laws, and a fact of the leaf not yet proved: no binder of a universal of the leaf is a variable of an atom of the leaf (`BindersApart`), which the search keeps but the checker does not; the supply of the classes without a node compares normal forms, as the merges do, and reads instead the construction laws, `GTheory.NamesKept` and that the carrier is argument-wise at the heads the criteria split (`SplitArgwise`), which the realization still derives from `TermFacts`; `TermFacts.argwise` (false at `exp`, `mult`, `verify`, `true`) reaches the supply only through `SplitArgwise`; for the normal-form conditions, nothing beyond the certificate's laws and the scope, which asks every graph source to bring its conditions at heads where the carrier keeps a normal application under renaming (`GraphSource.HeadsKept`, `OpenReachable.normalHeadsKept`) | 12, 13, 16, 17 |
 | `equation` | an open leaf with an equation it does not satisfy has a move | `TermFacts.argwise` | 13, 14, 17 |
 | `sort` | … with a sort condition it does not meet | `TermFacts.constructorsNormal`, `TermFacts.argwise` | 13, 16, 17 |
 | `reducible` | … with a reducible normal-form condition that is a residual case (`ReducibleResidual`): elsewhere the closer of irreducible applications closes the leaf, or the search evaluates a definition (`reducible_residual`) | the residual cases: a condition up to the arrangement of AC factors or at a symbol without a table (`mult`, `inv`), which normal deduction's `kuCancels` judges; an argument the definitions resolve to no normal form (`?3 = mult(?1, ?2)` with `?2 = inv(?1)`); an argument defined by an unmarked application the search does not evaluate (a renaming, or a part of an equation between argument-wise applications) | 12, 13, 17 |

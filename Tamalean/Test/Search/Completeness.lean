@@ -2338,7 +2338,7 @@ info: [`Tamalean.Core.Refutation.Search.CarrierGaps.equation, `Tamalean.Core.Ref
 #guard_msgs in
 #eval markedFields ``CarrierGaps
 
-/-- info: (5, 0) -/
+/-- info: (6, 0) -/
 #guard_msgs in
 #eval markedFields ``CarrierCertificate
 
@@ -2361,7 +2361,7 @@ meta def documentedFields (n : Name) : MetaM (Nat × Nat) := do
 #guard_msgs in
 #eval documentedFields ``CarrierFacts
 
-/-- info: (5, 4) -/
+/-- info: (6, 5) -/
 #guard_msgs in
 #eval documentedFields ``CarrierCertificate
 
@@ -2413,7 +2413,17 @@ run_meta do
       ``Tamalean.Core.Refutation.SolvedForm.SolvedPre.args_logged,
       ``Tamalean.Core.Refutation.SolvedForm.SolvedPre.not_concluded,
       ``Tamalean.Core.GTheory.NamesKept.of_normArgwise,
-      ``Tamalean.Core.GTheory.ConstructionLaws.of_normArgwise] do
+      ``Tamalean.Core.GTheory.ConstructionLaws.of_normArgwise,
+      ``Tamalean.Core.RTheory.withDestructors_renamingKeeps_rule,
+      ``Tamalean.Core.RTheory.withDestructors_tableHeadsKept,
+      ``Tamalean.Theories.DHGroup.withDestructors_renamingKeeps_exp,
+      ``Tamalean.Theories.DHGroup.withDestructors_tableHeadsKept,
+      ``SearchUnmarked.unm_of_mem_acceptedMoves, ``SearchReachable.holds,
+      ``SearchReachable.normalHeadsKept, ``OpenReachable.normalHeadsKept,
+      ``GraphSource.normalHead_found, ``checkLeafPlan_reachedUnmarked, ``ReachedUnmarked.holds,
+      ``checkLeafPlan_normalHeads, ``SourceEntry.headsKept_of_checks, ``TableScope.headsKept,
+      ``PremiseTableScope.headsKept, ``leafPlanOf_of_planChecksR,
+      ``Tamalean.Core.Refutation.Checker.GraphSource.InScope.headsKept] do
     for ax in ← collectAxioms thm do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
         throwError "{thm} depends on the axiom {ax}"

@@ -6,6 +6,7 @@ import Tamalean.Core.Search.Invariant.Decompositions
 import Tamalean.Core.Search.Invariant.InstanceSim
 import Tamalean.Core.Search.CaseParts
 import Tamalean.Core.Proof.Sources.GraphSourcesSound
+import Tamalean.Core.Search.NormalHeads
 
 /-!
 # Premise sources keep the invariant
@@ -49,7 +50,9 @@ This module brings such sources into the completeness statements' scope, in thre
 (`SourceEntry.premiseScopeB`), its plan from the goal with the body behind it among them, which
 returns the entry's leaves with the body behind them.  The leaves are then contexts the checker
 reaches from the body, which keeps the invariant by the checks (`Invariant.premiseSeed`), so each
-case keeps it with the body behind it (`PremiseTableScope.premiseKeepsInvariant`).  An entry whose
+case keeps it with the body behind it (`PremiseTableScope.premiseKeepsInvariant`), and brings its
+normal-form conditions at heads where the carrier keeps a normal application under renaming
+(`PremiseTableScope.headsKept`), as the scope asks of every source it admits.  An entry whose
 plan rewrites the goal's node (a substitution into one of its metavariables), or reads its
 actions or side conditions, fails the check, and the graph scope does not admit it.
 -/
@@ -82,8 +85,10 @@ def _root_.Tamalean.Core.Refutation.Checker.GraphSource.premiseBody (g : GraphSo
 
 /-- **A premise source keeps the invariant**: it solves a premise, its goal is the node of a
 rule with a metavariable for each parameter (`Search.premiseGoal`), each case it gives has a
-node at a slot of its own (`GraphSource.PremiseCasesFresh`), and each case, with the goal's
-body behind it (`GraphSource.premiseBody`), keeps the invariant.  The counterpart of
+node at a slot of its own (`GraphSource.PremiseCasesFresh`), each case, with the goal's
+body behind it (`GraphSource.premiseBody`), keeps the invariant, and, over a carrier with the
+certificate's laws, each case brings its normal-form conditions at heads where the carrier keeps a
+normal application under renaming (`GraphSource.HeadsKept`).  The counterpart of
 `GraphSource.KeepsInvariant` for an action source, whose goal keeps the invariant by itself.  An
 entry of a table of premise goals of the scope is one
 (`PremiseTableScope.premiseKeepsInvariant`). -/
@@ -98,10 +103,20 @@ structure _root_.Tamalean.Core.Refutation.Checker.GraphSource.PremiseKeepsInvari
   /-- Every case, with the goal's body behind it, keeps the invariant. -/
   keeps : ∀ u ctx cs, g.cases u ctx = some cs → ∀ leaf ∈ cs,
     Invariant registry (leaf ++ g.premiseBody)
+  /-- **Every case brings its normal-form conditions at heads where the carrier keeps a normal
+  application under renaming, or at the heads of the goal's own conditions**
+  (`GraphSource.HeadsKept`), over a carrier whose tables of variants have their laws and the law
+  at the heads of their normal-form patterns (the certificate's `tables` and `heads`), as an action
+  source's (`GraphSource.KeepsInvariant.headsKept`).  The goal is a node, which has no
+  normal-form condition, so its heads are none.  An entry of a table of premise goals of the scope
+  has it by its certificate (`PremiseTableScope.headsKept`). -/
+  headsKept : TableLaws registry → registry.theory.TableHeadsKept → g.HeadsKept registry.theory
 
 /-- **A graph source the scope admits**: an action source whose cases keep the invariant with its
 goal behind them (`GraphSource.KeepsInvariant`), or a premise source whose cases keep it with the
-goal's body behind them (`GraphSource.PremiseKeepsInvariant`). -/
+goal's body behind them (`GraphSource.PremiseKeepsInvariant`); either brings the normal-form
+conditions of its cases at heads where the carrier keeps a normal application under renaming, over
+a carrier with the certificate's laws (`GraphSource.InScope.headsKept`). -/
 def _root_.Tamalean.Core.Refutation.Checker.GraphSource.InScope (registry : GRuleRegistry Sig)
     (g : GraphSource Sig) : Prop :=
   g.KeepsInvariant registry ∨ g.PremiseKeepsInvariant registry
@@ -129,6 +144,15 @@ theorem _root_.Tamalean.Core.Refutation.Checker.GraphSource.InScope.recordsGoalS
 theorem _root_.Tamalean.Core.Refutation.Checker.GraphSource.InScope.premiseCasesFresh
     (h : g.InScope registry) : g.PremiseCasesFresh := fun hp =>
   (h.premiseKeepsInvariant hp).fresh hp
+
+/-- **A graph source the scope admits brings its normal-form conditions at heads where the carrier
+keeps a normal application under renaming, or at its goal's heads** (`GraphSource.HeadsKept`),
+over a carrier whose tables have their laws and the law at the heads of their normal-form
+patterns: an action source and a premise source alike. -/
+theorem _root_.Tamalean.Core.Refutation.Checker.GraphSource.InScope.headsKept
+    (h : g.InScope registry) (ht : TableLaws registry) (hT : registry.theory.TableHeadsKept) :
+    g.HeadsKept registry.theory :=
+  Or.elim h (fun h => h.headsKept ht hT) fun h => h.headsKept ht hT
 
 end InScope
 
@@ -740,7 +764,8 @@ theorem Reached.invariantInScope {registry : GRuleRegistry Sig} [E : RegistryEvi
     (fun p => Piece.Keeps.ofActionSources (Invariant.keeps registry hrules
       (.of_attackerRulesB ha) hsv hku ht.tablesPass ht.normalApplied
       (GraphSource.KeepsInvariant.onSources hA) p))
-    (Invariant.rewrites registry) (Invariant.replaces registry) (Invariant.respells registry)
+    (Invariant.rewrites registry) (Invariant.replaces registry) (Invariant.marks registry)
+    (Invariant.respells registry)
     (fun hp hc => (hp.invariant hD (.ofConjunction hc)).toConjunction)
     hseed.toConjunction)
 
@@ -975,12 +1000,35 @@ theorem _root_.Tamalean.Core.Refutation.Checker.SourceEntry.premiseScopeB_spec
         · simpa using h
     · cases hg
 
+/-- **The entries of a table of premise goals of the scope bring conditions at heads where the law
+holds**, as premise sources or action sources, over a carrier whose tables have their laws and
+the law at the heads of their normal-form patterns: each entry's leaves, with the goal's body
+behind them, are the plan checker's from the goal with its body, without graph sources
+(`SourceEntry.premiseScopeB`), a start without normal-form conditions: a node, its side conditions
+and its actions (`checkLeafPlan_normalHeads`). -/
+theorem PremiseTableScope.headsKept (hp : PremiseTableScope registry D table)
+    (ht : TableLaws registry) (hT : registry.theory.TableHeadsKept) {e : SourceEntry Sig}
+    (he : e ∈ table) (premise : Option Nat) :
+    (e.toGraphSource premise).HeadsKept registry.theory := by
+  obtain ⟨-, -, -, hd, -, hchk, s, lr, hgoal, -, -, -⟩ :=
+    SourceEntry.premiseScopeB_spec (hp.entries e he)
+  have hrest : e.premiseBody = premiseRest (Node.ofSubst lr .metaVar) s := by
+    simp [SourceEntry.premiseBody, hgoal]
+  refine SourceEntry.headsKept_of_leaves (fun l hl c hc => ?_) premise
+  refine checkLeafPlan_normalHeads (H := e.goal.normalHeads) ht hT
+    (fun g hg => by rw [hp.noSources] at hg; nomatch hg) hd hchk (fun c hc => ?_)
+    (l ++ e.premiseBody) (List.mem_map_of_mem hl) c (List.mem_append_left _ hc)
+  rw [hrest, hgoal] at hc
+  simp only [premiseRest, List.mem_append, List.mem_singleton, List.mem_map] at hc
+  rcases hc with rfl | ⟨_, -, rfl⟩ | ⟨_, -, rfl⟩ <;> exact .inl trivial
+
 /-- **An entry of a table of premise goals of the scope, as a premise source, keeps the
 invariant** (`GraphSource.PremiseKeepsInvariant`), on a registry with the hypotheses of
 `Reached.invariantOn`, where every context the checker reaches keeps it (`InvariantOnReached`, the
 carrier's certificate): its leaves with the goal's body behind them are contexts the checker
 reaches from the goal with its body (the second plan check of `SourceEntry.premiseScopeB`), which
-keeps the invariant by the checks (`Invariant.premiseSeed`), without graph sources. -/
+keeps the invariant by the checks (`Invariant.premiseSeed`), without graph sources; and they
+bring their normal-form conditions at heads where the law holds (`PremiseTableScope.headsKept`). -/
 theorem PremiseTableScope.premiseKeepsInvariant (ht : PremiseTableScope registry D table)
     (hinv : InvariantOnReached registry) (hrules : RulesPass ShapeTest.scope registry)
     (ha : registry.attackerRulesB = true) (hsv : registry.sidesOnVariablesB = true)
@@ -1003,7 +1051,8 @@ theorem PremiseTableScope.premiseKeepsInvariant (ht : PremiseTableScope registry
         cases hp
       goal := ⟨s, lr, hgoal⟩
       fresh := fun _ u ctx cs hcs leaf hl => hfr leaf (hcases u ctx cs hcs ▸ hl)
-      keeps := fun u ctx cs hcs leaf hl => ?_ }
+      keeps := fun u ctx cs hcs leaf hl => ?_
+      headsKept := fun htl hT => ht.headsKept htl hT he _ }
   have hl : leaf ∈ e.cases := hcases u ctx cs hcs ▸ hl
   have hbody : (e.toGraphSource e.premise?).premiseBody =
       premiseRest (Node.ofSubst lr .metaVar) s :=

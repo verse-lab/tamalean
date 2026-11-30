@@ -203,6 +203,14 @@ end
   | nil => rfl
   | cons t ts ih => simp [renameAtomsList, ih]
 
+@[simp] theorem renameAtoms_fresh (φ : Nat → GTerm TSig) (ψ : String → GTerm TSig) (n : Nat) :
+    renameAtoms φ ψ (.fresh n) = φ n := by
+  simp [renameAtoms]
+
+@[simp] theorem renameAtoms_const (φ : Nat → GTerm TSig) (ψ : String → GTerm TSig) (c : String) :
+    renameAtoms φ ψ (.const c) = ψ c := by
+  simp [renameAtoms]
+
 @[simp] theorem renameAtoms_func (φ : Nat → GTerm TSig) (ψ : String → GTerm TSig)
     (f : TSig.FunSym) (args : List (GTerm TSig)) :
     renameAtoms φ ψ (.func f args) = .func f (args.map (renameAtoms φ ψ)) := by

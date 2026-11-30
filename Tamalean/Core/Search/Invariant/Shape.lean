@@ -1347,8 +1347,7 @@ theorem constructionNormalAt?_passes (hctx : Passes P ctx) {syms symsAC : List S
 
 omit [RegistryEvidence registry] in
 /-- **A normal-form condition the checker adds passes a test where the context, the data and the
-tables do**: a normal-form pattern of a variant's case, at values of the context's, or a
-construction node's conclusion. -/
+tables do**: a normal-form pattern of a variant's case, at values of the context's. -/
 theorem NormalFrom.passes (hctx : Passes P ctx) (hdata : DataPass P)
     (htab : TablesPass P registry) {c : Constraint Sig} (h : NormalFrom registry ctx c) :
     c.passes P = true := by
@@ -1358,7 +1357,6 @@ theorem NormalFrom.passes (hctx : Passes P ctx) (hdata : DataPass P)
       exact GTermPattern.passes_subst (variantSubst_passes hargs) _
         (htab _ (List.mem_of_find?_eq_some hsplit.2.2.2) _ hc _
           (Variant.mem_patterns_of_normal hp))
-  | construction _ h => exact constructionNormalAt?_passes hctx h
 
 /-- **An atom of a pattern in a group passes every test the pattern passes**: it is a subterm of
 the pattern (`SymbolGroup.atomsP`). -/
@@ -1897,5 +1895,11 @@ theorem shape_replaces (registry : GRuleRegistry Sig) :
   rcases List.mem_append.mp hc with hc | hc
   · exact hf.shape h c hc
   · exact h c (List.mem_filter.mp hc).1⟩
+
+/-- **The marking of a construction node keeps the invariant**: its condition passes the tests
+where the context does (`constructionNormalAt?_passes`). -/
+theorem shape_marks (registry : GRuleRegistry Sig) :
+    (shapeInv ShapeTest.scope).Marks registry :=
+  ⟨fun _ hd hI => constructionNormalAt?_passes (registry := registry) (fun c hc => hI c hc) hd⟩
 
 end Tamalean.Core.Refutation.Search

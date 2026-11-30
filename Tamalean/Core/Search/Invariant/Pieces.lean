@@ -383,19 +383,16 @@ inductive EqsFrom (registry : GRuleRegistry Sig) (ctx : Ctx Sig) :
       (E = [(u, v)] ∨ ∃ f as bs, u = .func f as ∧ v = .func f bs ∧ E = as.zip bs) →
       EqsFrom registry ctx b E
 
-/-- **Where a normal-form condition comes from**, in the context `ctx`: a normal-form pattern of
-the case `c` of a split by variants; or the conclusion of a construction node, which the checker
-marks only over a carrier with a table of variants or a group
-(`checkConstructionNormalReduction`). -/
+/-- **Where a normal-form condition of a piece comes from**, in the context `ctx`: a normal-form
+pattern of the case `c` of a split by variants.  The condition on a construction node's conclusion
+is no piece: its reduction is a case of its own (`Marked`), which the search takes only in a plan
+that closes the leaf. -/
 inductive NormalFrom (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Constraint Sig → Prop
   | variant {l r : Sig.GTermPattern} {f : Sig.FunSym} {args : List Sig.GTermPattern}
       {V : SymbolVariants Sig.toGTermSignature} {c : Variant Sig.toGTermSignature} {k : Nat}
       {p : Sig.GTermPattern} :
       VariantSplit registry ctx l r f args V → c ∈ V.cases → p ∈ c.normal →
       NormalFrom registry ctx (.irreducible (p.subst (variantSubst registry.theory k c.args args)))
-  | construction {syms symsAC : List Sig.FunSym} {s : TimeMetaId} {c : Constraint Sig} :
-      (registry.theory.variants.isEmpty && registry.theory.groups.isEmpty) = false →
-      constructionNormalAt? registry syms symsAC ctx s = some c → NormalFrom registry ctx c
 
 /-- **The goal a step of a rule is for**, in the context `ctx` with the supply `next`: premise `l`
 of the first node at `#t`, which conclusion `k` of the rule is unified with, at the new slot
@@ -632,7 +629,6 @@ theorem Piece.cats_spec (registry : GRuleRegistry Sig) [RegistryEvidence registr
       simp only [Piece.cats, beq_iff_eq]
       cases hf with
       | variant => rfl
-      | construction _ h => exact constructionNormalAt?_cat h
 
 /-! ## The nodes a piece adds -/
 
@@ -946,6 +942,48 @@ theorem Decomposed.holds {registry : GRuleRegistry Sig} [RegistryEvidence regist
   obtain ⟨p, hp, hdp⟩ := List.mem_flatMap.mp hd
   exact hk p (hfit p hp) h (fun e he => List.mem_append_right _ he)
     (fun e he => List.mem_append_left _ (List.mem_flatMap.mpr ⟨p, hp, he⟩)) d hdp
+
+/-! ## The marking of a construction node -/
+
+/-- **A case that marks a construction node irreducible** (`Reduction.constructionNormal`): the
+condition the checker writes at the node of a construction rule the context records at a slot
+(`constructionNormalAt?`), for symbols the criteria's data name, in front of the context, over a
+carrier with a table of variants or a group.  Not a piece: an invariant that a leaf the search
+reaches keeps need not be kept by it, since the search takes it only in a plan that closes the
+leaf (`SearchReachable.holds`). -/
+def Marked (registry : GRuleRegistry Sig) (next : Supply) (ctx : Ctx Sig) (c : Supply × Ctx Sig) :
+    Prop :=
+  ∃ (syms symsAC : List Sig.FunSym) (s : TimeMetaId) (d : Constraint Sig),
+    (registry.theory.variants.isEmpty && registry.theory.groups.isEmpty) = false ∧
+      constructionNormalAt? registry syms symsAC ctx s = some d ∧
+      c = next.case registry.theory [d] ctx
+
+/-- **The obligation of an invariant for the marking of a construction node.** -/
+structure LocalInv.Marks (registry : GRuleRegistry Sig) (I : LocalInv Sig) : Prop where
+  /-- The condition of a construction node is good in front of a context that keeps the
+  invariant. -/
+  mark : ∀ {syms symsAC : List Sig.FunSym} {ctx : Ctx Sig} {s : TimeMetaId} {d : Constraint Sig},
+    (registry.theory.variants.isEmpty && registry.theory.groups.isEmpty) = false →
+    constructionNormalAt? registry syms symsAC ctx s = some d → I.Holds ctx → I.Good (d :: ctx) d
+
+/-- **A marking keeps an invariant that is kept respelled and whose obligation it meets.** -/
+theorem Marked.holds {registry : GRuleRegistry Sig} {I : LocalInv Sig} (hm : I.Marks registry)
+    (hn : I.Respells registry.theory) {next : Supply} {ctx : Ctx Sig} {c : Supply × Ctx Sig}
+    (h : Marked registry next ctx c) (hI : I.Holds ctx) : I.Holds c.2 := by
+  obtain ⟨syms, symsAC, s, d, hgv, hd, rfl⟩ := h
+  refine hn.respell (Respelled.case _ next [d] ctx) (I.holds_append hI fun e he => ?_)
+  rw [List.mem_singleton.mp he]
+  exact hm.mark hgv hd hI
+
+/-- **An invariant that constrains no normal-form condition is kept by a marking.** -/
+theorem LocalInv.Marks.of_cats {registry : GRuleRegistry Sig} {I : LocalInv Sig}
+    (h : I.cats .normal = false) : I.Marks registry :=
+  ⟨fun _ hd _ => I.off (by rw [constructionNormalAt?_cat hd]; exact h)⟩
+
+theorem LocalInv.Marks.and {registry : GRuleRegistry Sig} {I J : LocalInv Sig}
+    (hI : I.Marks registry) (hJ : J.Marks registry) : (I.and J).Marks registry :=
+  ⟨fun hgv hd h => ⟨hI.mark hgv hd (LocalInv.holds_and.mp h).1,
+    hJ.mark hgv hd (LocalInv.holds_and.mp h).2⟩⟩
 
 /-! ## The rewrite of the whole context -/
 
@@ -1421,6 +1459,24 @@ every trace, what it drops (`ReplaceFits`).  An invariant has one obligation for
 (`LocalInv.Replaces`), free for one that reads no equation and no sort condition of its context
 and constrains none of the kinds a replacement adds (`LocalInv.replaces_of_frame`). -/
 
+/-- **The constraint is no normal-form condition, or one at an instance of a normal-form pattern
+of a case of a table of the carrier**, as a split by variants writes it: never a condition up to
+the arrangement of AC factors. -/
+def _root_.Tamalean.Core.Refutation.Checker.Constraint.FromTable (T : GTheory Sig) :
+    Constraint Sig → Prop
+  | .irreducible q => ∃ V ∈ T.variants, ∃ c ∈ V.cases, ∃ p ∈ c.normal,
+      ∃ θ : TermMetaId → Sig.GTermPattern, q = p.subst θ
+  | .irreducibleAC _ => False
+  | _ => True
+
+/-- The normal form of a constraint leaves a normal-form condition as it is. -/
+theorem _root_.Tamalean.Core.Refutation.Checker.Constraint.FromTable.toNormal {T : GTheory Sig} {c : Constraint Sig}
+    (h : c.FromTable T) : (c.toNormal T).FromTable T := by
+  unfold Constraint.toNormal
+  split
+  · exact h
+  · cases c <;> exact h
+
 /-- **A case that keeps the constraints `keep` takes of the context `ctx` and puts `X` in
 front**, as the checker builds it, fits its context: what it drops are equations and sort
 conditions; what it adds are equations, sort conditions and normal-form conditions, which pass the
@@ -1454,6 +1510,9 @@ structure ReplaceFits (registry : GRuleRegistry Sig) (ctx X : Ctx Sig)
   (`Constraint.normalShapedB`): on an application whose arguments have normal-form instances
   under normal values, over a carrier with a table of variants or a group. -/
   normal : ∀ c ∈ X, c.normalShapedB registry.theory = true
+  /-- Every normal-form condition it adds is at an instance of a normal-form pattern of a case of a
+  table (`Constraint.FromTable`), as the variants' splits write them. -/
+  tabled : ∀ c ∈ X, c.FromTable registry.theory
   /-- On every trace, a realization of it, its last positions aside, realizes what it drops: the
   trace read off a solved leaf realizes the leaf but its last position
   (`Reached.holds_seed_withoutLast`). -/

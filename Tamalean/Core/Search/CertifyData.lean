@@ -224,19 +224,33 @@ theorem leafHint_closer_check {registry : GRuleRegistry Sig} {D : CriteriaData S
 
 /-! ## A plan the search's judgement accepts converts -/
 
+/-- **The oracle hints a leaf to a reflected closer**, never to Lean's context. -/
+theorem leafHint_closesAll {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {ctx : Ctx Sig}
+    {hh : LeafHint} {c : NamedCloser} (h : leafHint registry D ctx = some (hh, c)) :
+    (LeafPlan.leaf (Sig := Sig) hh).closesAll = true := by
+  unfold leafHint at h
+  split at h
+  · simp only [Option.some.injEq, Prod.mk.injEq] at h
+    obtain ⟨rfl, -⟩ := h
+    rfl
+  · simp at h
+
 mutual
 /-- **A plan the search's judgement accepts is one `leafPlanOf` converts** (`planChecksR`): every
 reduction applies, with the cases the plan's sub-plans and the pruned cases make up, and every
-leaf is hinted. -/
+leaf is hinted to a reflected closer (`LeafPlan.closesAll`), so a reduction that marks a
+construction node has no leaf in Lean's context below it. -/
 theorem leafPlanOf_of_planChecksR {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig} (openLeaves : Bool) :
     ∀ (p : Plan Sig) (acc : LeafAcc Sig) (next : Supply) (ctx : Ctx Sig),
       planChecksR registry D next ctx p = true →
-      ∃ lp acc', leafPlanOf registry D openLeaves acc next ctx p = some (lp, acc')
+      ∃ lp acc', leafPlanOf registry D openLeaves acc next ctx p = some (lp, acc') ∧
+        lp.closesAll = true
   | .close _, acc, next, ctx, h => by
       have hs := leafHint_isSome_of_closes (D := D) (by simpa [planChecksR] using h)
       obtain ⟨⟨hh, cc⟩, he⟩ := Option.isSome_iff_exists.mp hs
-      simp [leafPlanOf, he]
+      exact ⟨.leaf hh, acc.add hh (some cc) ctx, by simp [leafPlanOf, he],
+        leafHint_closesAll he⟩
   | .reduce r cases, acc, next, ctx, h => by
       simp only [planChecksR] at h
       split at h
@@ -244,9 +258,10 @@ theorem leafPlanOf_of_planChecksR {registry : GRuleRegistry Sig}
       · rename_i ctxs hctxs
         simp only [Bool.and_eq_true, beq_iff_eq] at h
         obtain ⟨cs, hcs, rfl⟩ := Option.map_eq_some_iff.mp hctxs
-        obtain ⟨lps, acc', hl⟩ :=
+        obtain ⟨lps, acc', hl, hc⟩ :=
           leafPlanOfList_of_planChecksListR openLeaves cs cases acc h.1 h.2
-        simp [leafPlanOf, hcs, hl]
+        exact ⟨.reduce r lps, acc'.tally registry D next ctx r cases,
+          by simp [leafPlanOf, hcs, hl, hc], hc⟩
 termination_by p => (sizeOf p, 0)
 /-- Companion of `leafPlanOf_of_planChecksR`: the cases, the pruned ones leaves, the others with
 the sub-plans in order. -/
@@ -256,8 +271,9 @@ theorem leafPlanOfList_of_planChecksListR {registry : GRuleRegistry Sig}
       (cs.filter (fun br => !prunedCase registry br.2)).length = ps.length →
       planChecksListR registry D (cs.filter (fun br => !prunedCase registry br.2)) ps =
         true →
-      ∃ lps acc', leafPlanOfList registry D openLeaves acc cs ps = some (lps, acc')
-  | [], [], acc, _, _ => ⟨[], acc, by simp [leafPlanOfList]⟩
+      ∃ lps acc', leafPlanOfList registry D openLeaves acc cs ps = some (lps, acc') ∧
+        LeafPlan.closesAllList lps = true
+  | [], [], acc, _, _ => ⟨[], acc, by simp [leafPlanOfList], rfl⟩
   | [], _ :: _, _, hl, _ => by simp at hl
   | br :: brs, [], acc, hl, h => by
       by_cases hp : prunedCase registry br.2 = true
@@ -265,10 +281,11 @@ theorem leafPlanOfList_of_planChecksListR {registry : GRuleRegistry Sig}
           (leafHint_isSome_of_pruned (D := D) hp)
         have hl' : (brs.filter (fun br => !prunedCase registry br.2)).length = 0 := by
           simpa [List.filter_cons, hp] using hl
-        obtain ⟨lps, acc', hrest⟩ := leafPlanOfList_of_planChecksListR (D := D)
+        obtain ⟨lps, acc', hrest, hc⟩ := leafPlanOfList_of_planChecksListR (D := D)
           openLeaves brs [] (acc.add hh (some cc) br.2) hl'
           (by cases brs.filter _ <;> simp [planChecksListR])
-        simp [leafPlanOfList, hp, he, hrest]
+        exact ⟨.leaf hh :: lps, acc', by simp [leafPlanOfList, hp, he, hrest],
+          by simp [LeafPlan.closesAllList, leafHint_closesAll he, hc]⟩
       · simp [hp] at hl
   | br :: brs, p :: ps, acc, hl, h => by
       by_cases hp : prunedCase registry br.2 = true
@@ -278,15 +295,19 @@ theorem leafPlanOfList_of_planChecksListR {registry : GRuleRegistry Sig}
           by simpa [List.filter_cons, hp] using hl
         have h' : planChecksListR registry D (brs.filter (fun br => !prunedCase registry br.2))
             (p :: ps) = true := by simpa [List.filter_cons, hp] using h
-        obtain ⟨lps, acc', hrest⟩ := leafPlanOfList_of_planChecksListR openLeaves brs (p :: ps)
-          (acc.add hh (some cc) br.2) hl' h'
-        simp [leafPlanOfList, hp, he, hrest]
+        obtain ⟨lps, acc', hrest, hc⟩ := leafPlanOfList_of_planChecksListR openLeaves brs
+          (p :: ps) (acc.add hh (some cc) br.2) hl' h'
+        exact ⟨.leaf hh :: lps, acc', by simp [leafPlanOfList, hp, he, hrest],
+          by simp [LeafPlan.closesAllList, leafHint_closesAll he, hc]⟩
       · have hp' : prunedCase registry br.2 = false := by simpa using hp
         simp only [List.filter_cons, hp', Bool.not_false, ite_true, List.length_cons,
           Nat.add_right_cancel_iff, planChecksListR, Bool.and_eq_true] at hl h
-        obtain ⟨sub, acc1, hsub⟩ := leafPlanOf_of_planChecksR openLeaves p acc br.1 br.2 h.1
-        obtain ⟨lps, acc2, hrest⟩ := leafPlanOfList_of_planChecksListR openLeaves brs ps acc1 hl h.2
-        simp [leafPlanOfList, hp', hsub, hrest]
+        obtain ⟨sub, acc1, hsub, hc₁⟩ :=
+          leafPlanOf_of_planChecksR openLeaves p acc br.1 br.2 h.1
+        obtain ⟨lps, acc2, hrest, hc₂⟩ :=
+          leafPlanOfList_of_planChecksListR openLeaves brs ps acc1 hl h.2
+        exact ⟨sub :: lps, acc2, by simp [leafPlanOfList, hp', hsub, hrest],
+          by simp [LeafPlan.closesAllList, hc₁, hc₂]⟩
 termination_by cs ps => (sizeOf ps, cs.length)
 end
 
@@ -560,7 +581,9 @@ theorem synthPlanE_leafPlanOf {registry : GRuleRegistry Sig}
     (hsn : SearchNamesUnprimed registry D ctx₀)
     (h : synthPlanE registry D fuel ctx₀ = .ok p) :
     ∃ lp acc, leafPlanOf registry D false {} (Supply.ofCtx ctx₀) ctx₀ p = some (lp, acc) :=
-  leafPlanOf_of_planChecksR false p {} _ _ (planKept_iff.mp (synthPlanE_kept hsn h)).1
+  let ⟨lp, acc, h, _⟩ :=
+    leafPlanOf_of_planChecksR false p {} _ _ (planKept_iff.mp (synthPlanE_kept hsn h)).1
+  ⟨lp, acc, h⟩
 
 /-! ## The leaves of the plan are contexts the checker reaches -/
 
@@ -611,8 +634,10 @@ theorem leafPlanOf_reached {registry : GRuleRegistry Sig}
           | none => simp [hcs, hl] at h
           | some res =>
               obtain ⟨subs, acc''⟩ := res
-              simp only [hcs, hl, Option.bind_eq_bind, Option.bind_some, Option.some.injEq,
-                Prod.mk.injEq] at h
+              simp only [hcs, hl, Option.bind_eq_bind, Option.bind_some] at h
+              split at h
+              · cases h
+              simp only [Option.some.injEq, Prod.mk.injEq] at h
               obtain ⟨-, rfl⟩ := h
               exact leafPlanOfList_reached openLeaves cs cases acc subs acc'' hl hd.2
                 fun c hc =>
@@ -850,12 +875,15 @@ theorem checkLeafPlanFrom_leafPlanOf {registry : GRuleRegistry Sig}
           | none => simp [hcs, hl] at h
           | some res =>
               obtain ⟨subs, acc''⟩ := res
-              simp only [hcs, hl, Option.bind_eq_bind, Option.bind_some, Option.some.injEq,
-                Prod.mk.injEq] at h
+              simp only [hcs, hl, Option.bind_eq_bind, Option.bind_some] at h
+              split at h
+              · cases h
+              rename_i hg
+              simp only [Option.some.injEq, Prod.mk.injEq] at h
               obtain ⟨rfl, rfl⟩ := h
               obtain ⟨obs, hchk, hobs⟩ :=
                 checkLeafPlanListFrom_leafPlanOfList openLeaves cs cases acc subs acc'' hl
-              exact ⟨obs, by simp [checkLeafPlanFrom, hcs, hchk],
+              exact ⟨obs, by simp [checkLeafPlanFrom, hcs, hchk, hg],
                 by rw [LeafAcc.leanLeaves_tally]; exact hobs⟩
 termination_by p => (sizeOf p, 0)
 /-- Companion of `checkLeafPlanFrom_leafPlanOf`: the cases, each from its supply, the pruned ones
@@ -1035,8 +1063,10 @@ theorem leafPlanOf_hinted {registry : GRuleRegistry Sig} {D : CriteriaData Sig} 
           | none => simp [hcs, hl] at h
           | some res =>
               obtain ⟨subs, acc''⟩ := res
-              simp only [hcs, hl, Option.bind_eq_bind, Option.bind_some, Option.some.injEq,
-                Prod.mk.injEq] at h
+              simp only [hcs, hl, Option.bind_eq_bind, Option.bind_some] at h
+              split at h
+              · cases h
+              simp only [Option.some.injEq, Prod.mk.injEq] at h
               obtain ⟨-, rfl⟩ := h
               exact leafPlanOfList_hinted cs cases acc subs acc'' hl
 termination_by p => (sizeOf p, 0)

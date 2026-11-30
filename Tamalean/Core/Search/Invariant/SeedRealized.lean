@@ -120,6 +120,29 @@ theorem PremiseImported.mem {registry : GRuleRegistry Sig} [RegistryEvidence reg
   obtain ⟨g, -, n, t, l, u, cs, leaf, -, -, -, -, -, rfl⟩ := h
   exact List.mem_append_right _ hd
 
+/-- **A realization of a case of a reduction realizes its context**, its last positions aside: a
+case of the framework (`ReductionCase.realizes`), or a marking, which puts its condition in front
+of the context. -/
+theorem CaseOf.realizes {registry : GRuleRegistry Sig} [RegistryEvidence registry]
+    {sources : List (GraphSource Sig)} {next : Supply} {ctx : Ctx Sig} {r : Reduction Sig}
+    {c : Supply × Ctx Sig} (h : CaseOf registry sources next ctx r c) {dt : GDetailedTrace Sig}
+    {tv : Sig.TermValuation} {iv : TimeValuation} {π : Nat → Nat → Option (Nat × Nat)}
+    (hall : ∀ d ∈ c.2, d.isLast = false → d.holds registry dt tv iv π) :
+    ∀ d ∈ ctx, d.isLast = false → d.holds registry dt tv iv π := by
+  rcases h with h | ⟨-, _, _, _, _, -, -, rfl⟩
+  · exact h.realizes hall
+  · exact fun d hd => hall d (List.mem_append_right _ hd)
+
+/-- **A case of a reduction keeps its context's last positions**: a case of the framework
+(`ReductionCase.last_mem`), or a marking, which puts its condition in front. -/
+theorem CaseOf.last_mem {registry : GRuleRegistry Sig} [RegistryEvidence registry]
+    {sources : List (GraphSource Sig)} {next : Supply} {ctx : Ctx Sig} {r : Reduction Sig}
+    {c : Supply × Ctx Sig} (h : CaseOf registry sources next ctx r c) {s : TimeMetaId}
+    (hs : Constraint.last s ∈ ctx) : Constraint.last s ∈ c.2 := by
+  rcases h with h | ⟨-, _, _, _, _, -, -, rfl⟩
+  · exact h.last_mem hs
+  · exact List.mem_append_right _ hs
+
 /-- **A realization of a context the checker reaches, its last positions aside, realizes the
 seed but its last positions**, under the same valuations and provider assignment: every case of
 a reduction realizes its context so (`ReductionCase.realizes`), and a case of a premise source

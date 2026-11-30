@@ -3,6 +3,7 @@ module
 import Tamalean.Core.Search.SolvedFormSound
 public import Tamalean.Core.Search.RealizationSound
 public import Tamalean.Core.Theory.NamesKept
+public import Tamalean.Core.Search.NormalHeads
 import Tamalean.Core.Search.LaidReplay
 import Tamalean.Core.Search.SteplessSupplied
 import Tamalean.Core.Search.LaidFresh
@@ -151,7 +152,9 @@ an atom, in front of their goals) are as a seed is, but for a sort condition, an
 record a step at their goal's slot (`TableScope`), or
 action sources whose cases keep the invariant and record a step at their goal's slot, or premise
 sources, Tamarin's sources of protocol facts, whose cases keep it with their goal's body behind
-them and have a step at a slot of their own (`GraphScope`, `GraphSource.InScope`), such as the
+them and have a step at a slot of their own, the cases of either bringing their normal-form
+conditions at heads where the carrier keeps a normal application under renaming
+(`GraphScope`, `GraphSource.InScope`, `GraphSource.HeadsKept`), such as the
 entries of a table of premise goals the kernel checks (`PremiseTableScope`), symbol tables with
 every fact and action
 symbol (`TablesComplete`), no public name
@@ -813,17 +816,6 @@ theorem SeedsCertified.unseeded {registry : GRuleRegistry Sig} {NR : GDetailedTr
     rw [List.isEmpty_iff.mp (List.all_eq_true.mp h e he)] at hφ
     nomatch hφ
 
-/-- **A case of an entry is one of the leaves the plan checker returns for it, without the
-seeds** (`SourceEntry.unseed`). -/
-theorem _root_.Tamalean.Core.Refutation.Checker.SourceEntry.exists_leafCtxs_of_mem_cases
-    {e : SourceEntry Sig} {leaf : Ctx Sig} (h : leaf ∈ e.cases) :
-    ∃ raw ∈ e.leafCtxs, leaf = e.unseed raw := by
-  obtain ⟨⟨l, b⟩, hl, hlb⟩ := List.mem_filterMap.mp h
-  cases b
-  · cases hlb
-    exact ⟨l, List.mem_map.mpr ⟨_, hl, rfl⟩, rfl⟩
-  · cases hlb
-
 /-- **The goal of an entry keeps every constraint of its start but the seeds**, which are formulas
 that are no atoms where no seed is one (`SourceEntry.seedsNoAtomB`). -/
 theorem _root_.Tamalean.Core.Refutation.Checker.SourceEntry.keepsButFormulas_start
@@ -1036,11 +1028,29 @@ theorem TableScope.invariant (ht : TableScope registry D table)
   exact SourceEntry.invariant_unseed (ht.seedsNoAtomB he)
     (hinv E hrules ha hsv hku (fun g hg => by rw [hS] at hg; nomatch hg) (ht.startInvariant he) hr)
 
+/-- **The entries of a source table of the scope bring conditions at heads where the law holds,
+or at their goal's heads**, as action sources or premise sources, over a carrier whose tables have
+their laws and the law at the heads of their normal-form patterns: each entry's plan check from
+its start, without graph sources (`TableScope.checked`), whose data pass the shape tests
+(`SourceEntry.inScopeB`), from a start whose normal-form conditions are as the checker writes them
+(`TableScope.normalConditions`), so `SourceEntry.headsKept_of_checks`. -/
+theorem TableScope.headsKept (hts : TableScope registry D table) (ht : TableLaws registry)
+    (hT : registry.theory.TableHeadsKept) {e : SourceEntry Sig} (he : e ∈ table)
+    (premise : Option Nat) :
+    (e.toGraphSource premise).HeadsKept registry.theory := by
+  obtain ⟨-, hS, hchk⟩ := hts.checked e he
+  have hin := hts.entries e he
+  simp only [SourceEntry.inScopeB, Bool.and_eq_true] at hin
+  exact SourceEntry.headsKept_of_checks ht hT (fun g hg => by rw [hS] at hg; nomatch hg) hchk
+    (LeafPlan.dataPasses_scope hin.1.1.1.1.1.2 hin.1.1.2 hin.2)
+    (List.all_eq_true.mp (hts.normalConditions e he)) premise
+
 /-- **The cases of an entry of a table of the scope keep the invariant**, as a graph source
 (`GraphSource.KeepsInvariant`): its goal has no constraint but formulas and sort conditions, each
-case has a node at the goal's slot (`SourceEntry.recordsGoalStep`), and each case keeps the
+case has a node at the goal's slot (`SourceEntry.recordsGoalStep`), each case keeps the
 invariant (`TableScope.invariant`), and so does with the goal behind it, which keeps it too
-(`TableScope.goalInvariant`). -/
+(`TableScope.goalInvariant`), and each case brings its normal-form conditions at heads where the
+law holds, or at the goal's heads, by the entry's certificate (`TableScope.headsKept`). -/
 theorem TableScope.keepsInvariant (ht : TableScope registry D table)
     (hinv : InvariantOnReached registry)
     (hrules : RulesPass ShapeTest.scope registry)
@@ -1055,6 +1065,7 @@ theorem TableScope.keepsInvariant (ht : TableScope registry D table)
     · cases hcs
       exact (ht.invariant hinv hrules ha hsv e he leaf hl).append (ht.goalInvariant he)
     · cases hcs
+  headsKept htl hT := ht.headsKept htl hT he none
 
 /-- The empty table is in the scope. -/
 theorem TableScope.nil : TableScope registry D [] :=
@@ -1147,10 +1158,13 @@ source of `D` is an entry of the table, as a graph source (`SourceEntry.toGraphS
 source the scope admits (`GraphSource.InScope`): an action source whose cases keep the invariant
 with its goal behind them (`GraphSource.KeepsInvariant`), or a premise source, Tamarin's source of
 a protocol fact, whose cases keep it with its goal's body behind them
-(`GraphSource.PremiseKeepsInvariant`).  The table's entries keep the invariant because their
-leaves are contexts the checker reaches (`TableScope.keepsInvariant`), and so do the entries of a
-table of premise goals of the scope (`PremiseTableScope.premiseKeepsInvariant`), so that every
-graph source of the scope is one it admits (`ModelScope.inScope`).  What a source must be to be
+(`GraphSource.PremiseKeepsInvariant`); either brings the normal-form conditions of its cases at
+heads where the carrier keeps a normal application under renaming (`GraphSource.HeadsKept`), an
+obligation the scope asks of every source it admits.  The table's entries keep the invariant and
+bring their conditions at such heads because their leaves are contexts the checker reaches
+(`TableScope.keepsInvariant`), and so do the entries of a table of premise goals of the scope
+(`PremiseTableScope.premiseKeepsInvariant`), so that every graph source of the scope is one it
+admits (`ModelScope.inScope`).  What a source must be to be
 sound, its certificate, is asked by the statement about a `.spthy` lemma, which knows the criteria
 (`LemmaScope.sourcesCertified`).  Data whose graph sources are the table's entries are in it
 (`GraphScope.ofTable`), and so are data whose graph sources are those and the entries of a table
@@ -1828,7 +1842,7 @@ structure CarrierGaps (registry : GRuleRegistry Sig) : Prop where
   criteria, where the seeded lemmas hold on every valid trace.  That it is a valid trace, generates
   each fresh name once and meets the criteria's checks is proved for every carrier
   (`BuiltFromSolved.traced`).  The proof of the realization (`BuiltFromSolved.realized`) reads
-  three facts of the carrier, and one of the leaf.  That normalization commutes with every
+  two facts of the carrier, and one of the leaf.  That normalization commutes with every
   constructor (`TermFacts.constructorsNormal`), false on WireGuard's carrier: `exp(exp(g, ~0), one)`
   normalizes to `exp(g, ~0)`; it is read where the construction compares terms after the
   definitions as they stand: the facts that `SolvedForm.SolvedPre` bundles for the construction.
@@ -1848,21 +1862,18 @@ structure CarrierGaps (registry : GRuleRegistry Sig) : Prop where
   argument-wise at the heads the criteria split (`SolvedForm.SplitArgwise`); the realization still
   derives the last two from `TermFacts`.  That the carrier is argument-wise at every constructor
   (`TermFacts.argwise`), false at `exp`, `mult`, `verify` and `true`, is read by the supply only
-  through the last.  And, for the normal-form conditions, that the carrier keeps
-  a normal application under renaming at their heads (`NormalHeadsKept`,
-  `Normalization.RenamingKeeps`): over every carrier the built trace meets a condition of the leaf
-  at a head where it does (`SolvedForm.SolvedPre.holdsB_irreducible`,
-  `SolvedForm.SolvedPre.holdsB_irreducibleAC`), since the construction's values are the check's
-  (`normalValues`) under a renaming of the open variables' atoms into the construction's names
-  (`SolvedForm.openNames`), normalized again.  Plain equivariance does not hold, and neither does
-  the law at a product with the identity: Diffie–Hellman sorts a product's factors by an order of
-  terms in which every fresh name comes before every public name, so `mult(~0, ~1)` is a normal
-  form and its renaming `mult('A'', ~5)` is not.  The search marks a construction of `mult`
-  irreducible only up to the arrangement of its factors, and only in a plan that closes the leaf.
-  Discharged by progress and the construction at Diffie–Hellman's and the ground equations' heads
-  (rows 13 and 17), the construction's facts over a group (row 16), and, for the normal-form
-  conditions, the law at the heads of the tables' normal-form patterns, proved per theory, with
-  the fact that the conditions of a solved leaf the search reaches are at those heads. -/
+  through the last.  The normal-form conditions need nothing beyond the certificate's laws and the
+  scope: over every carrier the built trace meets a condition of the leaf at a head where the
+  carrier keeps a normal application under renaming (`SolvedForm.SolvedPre.holdsB_irreducible`),
+  and every condition of a leaf the search reaches is at such a head
+  (`OpenReachable.normalHeadsKept`, from the certificate's `tables`, `search` and `heads`), since
+  every graph source the scope admits brings its conditions at such heads or at its goal's
+  (`GraphSource.HeadsKept`): an entry of a source table or of a table of premise goals by its
+  certificate (`TableScope.headsKept`, `PremiseTableScope.headsKept`), every other source by its
+  own proof, which the scope asks of it (`GraphSource.KeepsInvariant.headsKept`,
+  `GraphSource.PremiseKeepsInvariant.headsKept`).  Discharged by progress and the construction at
+  Diffie–Hellman's and the ground equations' heads (rows 13 and 17) and the construction's facts
+  over a group (row 16). -/
   realized : ∀ {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig}
     {l : OpenLeaf Sig} {w : List (StepD Sig)} {rz : Realization Sig},
     AnyCriteriaScope registry D ctx₀ → LemmasHold registry lemmas →
@@ -1942,6 +1953,15 @@ structure CarrierCertificate (registry : GRuleRegistry Sig) : Prop extends Carri
   every structural carrier (`GTheory.NamesKept.of_structural`) and every carrier the frontend
   builds, whose equations mention no name (`RTheory.withDestructors_namesKept`). -/
   names : registry.theory.NamesKept
+  /-- **The carrier keeps a normal application under renaming at the head of every normal-form
+  pattern of its tables** (`GTheory.TableHeadsKept`, `Normalization.RenamingKeeps`).  The checker
+  writes a split's normal-form conditions at those patterns, so the conditions of a leaf the search
+  reaches are at heads where the realization of the leaf reads the law
+  (`OpenReachable.normalHeadsKept`).  It holds over every carrier without a table of variants
+  (`GTheory.TableHeadsKept.of_nil`) and every carrier the frontend builds: Diffie–Hellman's table
+  is at `exp` (`Theories.DHGroup.withDestructors_tableHeadsKept`), the ground equations' at their
+  heads (`RTheory.withDestructors_tableHeadsKept`). -/
+  heads : registry.theory.TableHeadsKept
 
 /-- **Every context the checker reaches keeps the invariant**, from a seed that keeps it, over the
 certificate's carrier (`TableLaws.invariantOnReached`): no gap. -/
@@ -3036,6 +3056,44 @@ theorem BuiltFromSolved.realized {registry : GRuleRegistry Sig}
   obtain ⟨π, hπ, hreal⟩ := hB.realizesB hfacts hnf hapart S hlem
   exact ⟨rz.tv, rz.iv, π, hπ,
     fun c hc => Constraint.holds_of_holdsB (List.all_eq_true.mp hreal c hc)⟩
+
+/-! ## The heads of a reached leaf's conditions
+
+Every graph source the scope admits brings its normal-form conditions at heads where the carrier
+keeps a normal application under renaming, or at the heads of its goal's own conditions
+(`GraphSource.HeadsKept`), over a carrier with the certificate's laws: an entry of a source table,
+or of a table of premise goals, of the scope by its certificate (`TableScope.headsKept`,
+`PremiseTableScope.headsKept`), and every other source by its own proof, which the scope asks of
+it (`GraphSource.KeepsInvariant.headsKept`, `GraphSource.PremiseKeepsInvariant.headsKept`).  So a
+leaf the search reaches has its conditions at such heads (`OpenReachable.normalHeadsKept`), from
+the scope and the certificate alone. -/
+
+/-- **The normal-form conditions of a leaf the search reaches and leaves open are at heads where
+the carrier keeps a normal application under renaming** (`NormalHeadsKept`), on a model and a seed
+of the scope, whatever the criteria, over a carrier whose tables have their laws, with the shape
+law, and with the law at the heads of its tables' normal-form patterns (the certificate's
+`tables`, `search` and `heads`): every graph source of the scope brings its conditions at such
+heads or at its goal's (`GraphSource.InScope.headsKept`), an entry of the model's tables by its
+certificate (`TableScope.headsKept`, `PremiseTableScope.headsKept`) and every other source by the
+scope's obligation; the seed has none, a split by variants writes them at the heads of the
+tables' normal-form patterns, and the search marks a construction node only in a plan that closes
+the leaf (`SearchReachable.normalHeadsKept`).  So the trace read off a solved leaf meets its
+normal-form conditions (`BuiltFromSolved.realizesB`) without a fact of the carrier but its
+certificate, and without a hypothesis on the graph sources beyond the scope. -/
+theorem OpenReachable.normalHeadsKept {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+    {ctx₀ : Ctx Sig} {l : OpenLeaf Sig} (ht : TableLaws registry) (hs : SearchFacts registry)
+    (hT : registry.theory.TableHeadsKept) (S : AnyCriteriaScope registry D ctx₀)
+    (hl : OpenReachable registry D ctx₀ l) : NormalHeadsKept registry l.ctx :=
+  SearchReachable.normalHeadsKept ht hT
+    (fun g hg => (S.model.inScope ht.invariantOnReached g hg).headsKept ht hT)
+    (SearchNamesUnprimed.of_scope ht.invariantOnReached hs S)
+    (fun p => ⟨fun h => by
+        have := List.all_eq_true.mp S.seed.formulas _ h
+        simp [Constraint.isFormula, Constraint.isLast] at this,
+      fun h => by
+        have := List.all_eq_true.mp S.seed.formulas _ h
+        simp [Constraint.isFormula, Constraint.isLast] at this⟩)
+    hl.reachable
 
 /-- **The built trace satisfies the lemma's negation, as the witness evaluator finds**, where a
 trace that realizes the seed, its last positions aside, does (`EvaluatorGap.seedNegation`): the
@@ -7523,6 +7581,7 @@ theorem CarrierCertificate.of_structural {registry : GRuleRegistry Sig}
     tables := CF.tables
     search := CF.search
     generic := CF.terms.generic
-    names := .of_structural hT.1 }
+    names := .of_structural hT.1
+    heads := .of_nil hT.2.1 }
 
 end Tamalean.Core.Refutation.Search

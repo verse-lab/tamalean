@@ -330,6 +330,9 @@ theorem ReplaceFits.map_toNormal {registry : GRuleRegistry Sig} {ctx X : Ctx Sig
       obtain ⟨d, hd, rfl⟩ := List.mem_map.mp hc
       rw [Constraint.normalShapedB_toNormal]
       exact h.normal d hd
+    tabled := fun c hc => by
+      obtain ⟨d, hd, rfl⟩ := List.mem_map.mp hc
+      exact (h.tabled d hd).toNormal
     realizes := fun hall => h.realizes fun d hd hl => by
       rcases List.mem_append.mp hd with hd | hd
       · exact (Constraint.holds_toNormal registry _ _ _ d).mp
@@ -403,6 +406,7 @@ theorem solveFor_replaced (registry : GRuleRegistry Sig) {next : Supply} {ctx : 
     sortsKept := fun _ _ hk => by
       rcases isEquationOf_cases (hkeep _ hk) with h | h <;> simp [Constraint.eqTerm] at h
     normal := fun c hc => by rw [List.mem_singleton.mp hc]; rfl
+    tabled := fun c hc => by rw [List.mem_singleton.mp hc]; trivial
     realizes := fun hall d _ hk => by
       have hlr := hback _ (eqs_of_holds hall _ _ List.mem_cons_self)
       rcases isEquationOf_cases (hkeep d hk) with rfl | rfl
@@ -517,6 +521,14 @@ theorem defVariants_replaced (registry : GRuleRegistry Sig) (hT : TableLaws regi
       · obtain ⟨p, hp, rfl⟩ := List.mem_map.mp hd
         exact variantCondition_normalShapedB hT.normalApplied hV hvV hp _ _ _
       · rfl
+    tabled := fun d hd => by
+      simp only [defVariantAdded, List.mem_append, List.mem_singleton] at hd
+      rcases hd with ((hd | hd) | hd) | rfl
+      · obtain ⟨_, -, rfl⟩ := List.mem_map.mp hd; trivial
+      · obtain ⟨_, -, rfl⟩ := List.mem_map.mp hd; trivial
+      · obtain ⟨p, hp, rfl⟩ := List.mem_map.mp hd
+        exact ⟨V, hVmem, v, hvV, p, hp, _, rfl⟩
+      · trivial
     realizes := fun hall d _ hk' => by
       have htx := hback _ (eqs_of_holds hall)
       rcases isEquationOf_cases (hkeep d hk') with rfl | rfl
@@ -616,6 +628,14 @@ theorem sortVariants_replaced (registry : GRuleRegistry Sig) (hT : TableLaws reg
       · obtain ⟨p, hp, rfl⟩ := List.mem_map.mp hd
         exact variantCondition_normalShapedB hT.normalApplied hV hvV hp _ _ _
       · cases cond <;> rfl
+    tabled := fun d hd => by
+      simp only [sortVariantAdded, List.mem_append, List.mem_singleton] at hd
+      rcases hd with ((hd | hd) | hd) | rfl
+      · obtain ⟨_, -, rfl⟩ := List.mem_map.mp hd; trivial
+      · obtain ⟨_, -, rfl⟩ := List.mem_map.mp hd; trivial
+      · obtain ⟨p, hp, rfl⟩ := List.mem_map.mp hd
+        exact ⟨V, hVmem, v, hvV, p, hp, _, rfl⟩
+      · trivial
     realizes := fun {dt tv iv π} hall d _ hk' => by
       rw [hkeep d hk']
       have heqs := eqs_of_holds hall
@@ -693,6 +713,9 @@ theorem nameTerm_replaced (registry : GRuleRegistry Sig) {next : Supply} {ctx : 
     normal := fun d hd => by
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hd
       rcases hd with rfl | rfl <;> rfl
+    tabled := fun d hd => by
+      simp only [List.mem_cons, List.not_mem_nil, or_false] at hd
+      rcases hd with rfl | rfl <;> trivial
     realizes := fun hall d _ hk => by
       rw [hkeep d hk]
       have hk' := (eqTerm_holds_iff registry _ _ _ _ _).mp (hall _ hnew rfl)
@@ -756,17 +779,46 @@ theorem checkReductionFrom_decomposition (registry : GRuleRegistry Sig) [Registr
   | irreducibleEq l r p q => exact d (irreducibleEq_decomposition registry h)
   | chainStep s k t l => exact d (chainStep_decomposition registry h)
 
+/-- **A case of a reduction**, of the reduction `r`: a case of the framework (`ReductionCase`), or,
+where `r` marks a construction node irreducible, the marking (`Marked`). -/
+@[expose] def CaseOf (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+    (sources : List (GraphSource Sig)) (next : Supply) (ctx : Ctx Sig) (r : Reduction Sig)
+    (c : Supply × Ctx Sig) : Prop :=
+  ReductionCase registry sources next ctx c ∨
+    (r.marksConstruction = true ∧ Marked registry next ctx c)
+
+/-- **A case of a reduction keeps an invariant that its pieces, the substitution, the replacements
+and the marking keep, and that is kept respelled.** -/
+theorem CaseOf.holds {registry : GRuleRegistry Sig} [RegistryEvidence registry]
+    {sources : List (GraphSource Sig)} {I : LocalInv Sig}
+    (hk : ∀ p : Piece Sig, p.Keeps registry sources I) (hr : I.Rewrites registry)
+    (hp : I.Replaces registry) (hm : I.Marks registry) (hn : I.Respells registry.theory)
+    {next : Supply} {ctx : Ctx Sig} {r : Reduction Sig} {c : Supply × Ctx Sig}
+    (h : CaseOf registry sources next ctx r c) (hI : I.Holds ctx) : I.Holds c.2 := by
+  rcases h with h | ⟨-, h⟩
+  · exact h.holds hk hr hp hn hI
+  · exact h.holds hm hn hI
+
+/-- **A case of a reduction that marks no construction node is a case of the framework.** -/
+theorem CaseOf.of_unmarked {registry : GRuleRegistry Sig} [RegistryEvidence registry]
+    {sources : List (GraphSource Sig)} {next : Supply} {ctx : Ctx Sig} {r : Reduction Sig}
+    {c : Supply × Ctx Sig} (h : CaseOf registry sources next ctx r c)
+    (hu : r.marksConstruction = false) : ReductionCase registry sources next ctx c := by
+  rcases h with h | ⟨hm, -⟩
+  · exact h
+  · rw [hu] at hm; cases hm
+
 /-- **Every case of a reduction over the traces the criteria keep is pieces in front of the
-context, a rewrite of it, or a replacement**, with the conditions of
-`checkReductionFrom_decomposition`. -/
+context, a rewrite of it, a replacement, or the marking of a construction node**, with the
+conditions of `checkReductionFrom_decomposition`. -/
 theorem checkReductionFromR_decomposition (registry : GRuleRegistry Sig)
     [RegistryEvidence registry] (ht : TableLaws registry)
     {D : CriteriaData Sig} {sources : List (GraphSource Sig)}
     {next : Supply} {ctx : Ctx Sig}
     {r : Reduction Sig} {cases : List (Supply × Ctx Sig)} (hr : r.dataPasses ShapeTest.scope = true) (h : checkReductionFromR registry D next ctx r = some cases) :
-    ∀ c ∈ cases, ReductionCase registry sources next ctx c := by
+    ∀ c ∈ cases, CaseOf registry sources next ctx r c := by
   have d : (∀ c ∈ cases, Decomposed registry sources next ctx c) →
-      ∀ c ∈ cases, ReductionCase registry sources next ctx c := fun hd c hc => .inl (hd c hc)
+      ∀ c ∈ cases, CaseOf registry sources next ctx r c := fun hd c hc => .inl (.inl (hd c hc))
   cases r with
   | kuImplicit t j =>
       simp only [checkReductionFromR] at h
@@ -790,39 +842,40 @@ theorem checkReductionFromR_decomposition (registry : GRuleRegistry Sig)
   | kdBeforeKu t i j => exact d (kdBeforeKu_decomposition registry h)
   | constructionNormal s =>
       have h' : checkConstructionNormalReduction registry _ _ next ctx s = some cases := h
-      exact d (constructionNormal_decomposition registry h')
+      exact fun c hc => .inr ⟨rfl, constructionNormal_marked registry h' c hc⟩
   | chainStep s k t l => exact d (chainStepR_decomposition registry h)
   | _ =>
       simp only [checkReductionFromR] at h
-      exact checkReductionFrom_decomposition registry ht hr h
+      exact fun c hc => .inl (checkReductionFrom_decomposition registry ht hr h c hc)
 
-/-- **Every case of a reduction of a plan is pieces in front of the context, a rewrite of it, or
-a replacement**, where the data's graph sources are action sources: a case of a graph source is a
-piece (`graphActionCases?_decomposition`), and every other case is the checker's
-(`checkReductionFromG_cases_of_actions`). -/
+/-- **Every case of a reduction of a plan is pieces in front of the context, a rewrite of it, a
+replacement, or the marking of a construction node**, where the data's graph sources are action
+sources: a case of a graph source is a piece (`graphActionCases?_decomposition`), and every other
+case is the checker's (`checkReductionFromG_cases_of_actions`). -/
 theorem checkReductionFromG_decomposition (registry : GRuleRegistry Sig)
     [RegistryEvidence registry] (ht : TableLaws registry)
     {D : CriteriaData Sig} (hD : ∀ g ∈ D.graphSources, g.premise = none) {next : Supply}
     {ctx : Ctx Sig} {r : Reduction Sig}
     {cases : List (Supply × Ctx Sig)} (hr : r.dataPasses ShapeTest.scope = true) (h : checkReductionFromG registry D next ctx r = some cases) :
-    ∀ c ∈ cases, ReductionCase registry D.graphSources next ctx c := by
+    ∀ c ∈ cases, CaseOf registry D.graphSources next ctx r c := by
   rcases checkReductionFromG_cases_of_actions hD h with ⟨s, A, rfl, hg⟩ | h
-  · exact fun c hc => .inl (graphActionCases?_decomposition registry hg c hc)
+  · exact fun c hc => .inl (.inl (graphActionCases?_decomposition registry hg c hc))
   · exact checkReductionFromR_decomposition registry ht hr h
 
-/-- **Every case of a reduction of a plan keeps an invariant that every piece, the substitution and
-the replacements keep, and that is kept respelled**, with the conditions of
+/-- **Every case of a reduction of a plan keeps an invariant that every piece, the substitution,
+the replacements and the marking keep, and that is kept respelled**, with the conditions of
 `checkReductionFromG_decomposition`. -/
 theorem checkReductionFromG_holds (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (ht : TableLaws registry)
     {D : CriteriaData Sig} (hD : ∀ g ∈ D.graphSources, g.premise = none)
     {I : LocalInv Sig} (hk : ∀ p : Piece Sig, p.Keeps registry D.graphSources I)
-    (hr : I.Rewrites registry) (hp : I.Replaces registry) (hn : I.Respells registry.theory)
+    (hr : I.Rewrites registry) (hp : I.Replaces registry) (hm : I.Marks registry)
+    (hn : I.Respells registry.theory)
     {next : Supply} {ctx : Ctx Sig} {r : Reduction Sig} {cases : List (Supply × Ctx Sig)}
     (hd : r.dataPasses ShapeTest.scope = true)
     (h : checkReductionFromG registry D next ctx r = some cases) :
     ∀ c ∈ cases, I.Holds ctx → I.Holds c.2 := fun c hc =>
-  (checkReductionFromG_decomposition registry ht hD hd h c hc).holds hk hr hp hn
+  (checkReductionFromG_decomposition registry ht hD hd h c hc).holds hk hr hp hm hn
 
 /-! ## Premise sources -/
 
@@ -849,8 +902,8 @@ theorem Piece.Keeps.ofActionSources {registry : GRuleRegistry Sig} [RegistryEvid
   fun hf => h (Piece.fits_actionSources hf)
 
 /-- **Every case of a reduction of a plan is pieces in front of the context, a rewrite of it, a
-replacement, or a case of a premise source** (`PremiseImported`), whatever the data's graph
-sources: a case of an action source is a piece (`graphActionCases?_decomposition`), one of a
+replacement, the marking of a construction node, or a case of a premise source**
+(`PremiseImported`), whatever the data's graph sources: a case of an action source is a piece (`graphActionCases?_decomposition`), one of a
 premise source is a case of it at its use (`graphPremiseCases?_imported`), and every other case is
 the checker's (`checkReductionFromG_cases`). -/
 theorem checkReductionFromG_decompositionP (registry : GRuleRegistry Sig)
@@ -858,17 +911,17 @@ theorem checkReductionFromG_decompositionP (registry : GRuleRegistry Sig)
     {D : CriteriaData Sig} {next : Supply} {ctx : Ctx Sig} {r : Reduction Sig}
     {cases : List (Supply × Ctx Sig)} (hr : r.dataPasses ShapeTest.scope = true)
     (h : checkReductionFromG registry D next ctx r = some cases) :
-    ∀ c ∈ cases, ReductionCase registry D.graphSources next ctx c ∨
+    ∀ c ∈ cases, CaseOf registry D.graphSources next ctx r c ∨
       PremiseImported registry D.graphSources next ctx c := by
   rcases checkReductionFromG_cases h with ⟨s, A, rfl, hg⟩ | ⟨t, l, rfl, hg⟩ | h
-  · exact fun c hc => .inl (.inl (graphActionCases?_decomposition registry hg c hc))
+  · exact fun c hc => .inl (.inl (.inl (graphActionCases?_decomposition registry hg c hc)))
   · exact fun c hc => .inr (graphPremiseCases?_imported hg c hc)
   · exact fun c hc => .inl (checkReductionFromR_decomposition registry ht hr h c hc)
 
-/-- **An invariant that every piece, the substitution and the replacements keep, that is kept
-respelled, and that every case of a premise source keeps, holds of every context the checker
-reaches from a seed it holds of**, where the tables of variants have their laws (`TableLaws`), over
-every carrier.  The case of a premise source is the invariant's own obligation (`hprem`): it
+/-- **An invariant that every piece, the substitution, the replacements and the marking keep, that
+is kept respelled, and that every case of a premise source keeps, holds of every context the
+checker reaches from a seed it holds of**, where the tables of variants have their laws
+(`TableLaws`), over every carrier.  The case of a premise source is the invariant's own obligation (`hprem`): it
 renames a leaf into the using context at a node of it, whose step the source's goal is, and what
 holds of that node the using context says.  Where every graph source is an action source, there
 is none, only a premise source having a use at a premise
@@ -877,7 +930,7 @@ theorem Reached.holdsP {registry : GRuleRegistry Sig} [RegistryEvidence registry
     {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig}
     (ht : TableLaws registry) {I : LocalInv Sig}
     (hk : ∀ p : Piece Sig, p.Keeps registry D.graphSources I) (hr : I.Rewrites registry)
-    (hp : I.Replaces registry) (hn : I.Respells registry.theory)
+    (hp : I.Replaces registry) (hm : I.Marks registry) (hn : I.Respells registry.theory)
     (hprem : ∀ {next : Supply} {ctx : Ctx Sig} {c : Supply × Ctx Sig},
       PremiseImported registry D.graphSources next ctx c → I.Holds ctx → I.Holds c.2)
     (hseed : I.Holds ctx₀) (h : Reached registry D ctx₀ ctx) : I.Holds ctx := by
@@ -885,23 +938,23 @@ theorem Reached.holdsP {registry : GRuleRegistry Sig} [RegistryEvidence registry
   | seed => exact hseed
   | step _ hd _ hcs hc ih =>
       rcases checkReductionFromG_decompositionP registry ht hd hcs _ hc with h | h
-      · exact h.holds hk hr hp hn ih
+      · exact h.holds hk hr hp hm hn ih
       · exact hprem h ih
 
-/-- **An invariant that every piece, the substitution and the replacements keep, and that is kept
-respelled, holds of every context the checker reaches from a seed it holds of**, where the tables
-of variants have their laws (`TableLaws`) and the data's graph sources are action sources, over
-every carrier: the checker writes what it adds in normal form, which respells the case as its
-pieces and the substitution give it (`LocalInv.Respells`). -/
+/-- **An invariant that every piece, the substitution, the replacements and the marking keep, and
+that is kept respelled, holds of every context the checker reaches from a seed it holds of**, where
+the tables of variants have their laws (`TableLaws`) and the data's graph sources are action
+sources, over every carrier: the checker writes what it adds in normal form, which respells the
+case as its pieces and the substitution give it (`LocalInv.Respells`). -/
 theorem Reached.holds {registry : GRuleRegistry Sig} [RegistryEvidence registry]
     {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig} (ht : TableLaws registry)
     (hD : ∀ g ∈ D.graphSources, g.premise = none) {I : LocalInv Sig}
     (hk : ∀ p : Piece Sig, p.Keeps registry D.graphSources I) (hr : I.Rewrites registry)
-    (hp : I.Replaces registry) (hn : I.Respells registry.theory) (hseed : I.Holds ctx₀)
-    (h : Reached registry D ctx₀ ctx) : I.Holds ctx := by
+    (hp : I.Replaces registry) (hm : I.Marks registry) (hn : I.Respells registry.theory)
+    (hseed : I.Holds ctx₀) (h : Reached registry D ctx₀ ctx) : I.Holds ctx := by
   induction h with
   | seed => exact hseed
   | step _ hd _ hcs hc ih =>
-      exact checkReductionFromG_holds registry ht hD hk hr hp hn hd hcs _ hc ih
+      exact checkReductionFromG_holds registry ht hD hk hr hp hm hn hd hcs _ hc ih
 
 end Tamalean.Core.Refutation.Search

@@ -2,6 +2,7 @@ module
 
 public import Tamalean.Core.Search.FormulasHold
 public import Tamalean.Core.Search.Invariant.NormalConditions
+public import Tamalean.Core.Search.RenamingKeeps
 import Tamalean.Core.Search.EncodedMatch
 import Tamalean.Core.Theory.FreshSubstSound
 import Tamalean.Core.Search.Invariant.Shape
@@ -36,29 +37,6 @@ the renaming of the check's instance, normalized.
 -/
 
 public section
-
-namespace Tamalean.Core.Normalization
-
-open Tamalean.Core.Refutation.SolvedForm (termConsts)
-
-variable {TSig : GTermSignature}
-
-/-- **Renaming keeps a normal application at `f`**, up to `C`: where the application of `f` to the
-normal forms of terms `us` without destructors is a normal form up to `C` (`N t = C t`), so is its
-application to the normal forms of the terms' renamings, under an injective renaming of fresh
-atoms into names the terms do not mention, fresh or public.  With `C` the identity, the condition
-`irreducible` reads it; with the canonical arrangement of AC factors, `irreducibleAC`.  The
-renaming's hypotheses are those of genericity (`Generic`). -/
-@[expose] def RenamingKeeps (N C : GTerm TSig → GTerm TSig) (f : TSig.FunSym) : Prop :=
-  ∀ σ : Nat → GTerm TSig, (∀ k k', σ k = σ k' → k = k') →
-    (∀ k, (∃ n, σ k = .fresh n) ∨ ∃ c, σ k = .const c) →
-    ∀ us : List (GTerm TSig), (∀ u ∈ us, u.constructorOnly = true) →
-      (∀ k c, σ k = .const c → c ∉ us.flatMap termConsts) →
-      N (.func f (us.map N)) = C (.func f (us.map N)) →
-      N (.func f (us.map fun u => N (u.substFresh σ))) =
-        C (.func f (us.map fun u => N (u.substFresh σ)))
-
-end Tamalean.Core.Normalization
 
 namespace Tamalean.Core.Refutation.Search
 

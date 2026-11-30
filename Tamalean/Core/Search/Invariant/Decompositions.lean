@@ -977,17 +977,21 @@ theorem variants_decomposition {l r : Sig.GTermPattern}
       · rw [List.mem_singleton.mp hp]
         exact EqsFrom.variantResult hsplit hvV
 
-/-- **`constructionNormal`**: the one case is the normal-form condition of the construction node,
-which the checker marks only over a carrier with a table of variants or a group. -/
-theorem constructionNormal_decomposition {syms symsAC : List Sig.FunSym} {s : TimeMetaId}
+omit [RegistryEvidence registry] in
+/-- **`constructionNormal`**: the one case is the normal-form condition of the construction node
+in front of the context (`Marked`), which the checker marks only over a carrier with a table of
+variants or a group. -/
+theorem constructionNormal_marked {syms symsAC : List Sig.FunSym} {s : TimeMetaId}
     (h : checkConstructionNormalReduction registry syms symsAC next ctx s = some cases) :
-    ∀ c ∈ cases, Decomposed registry sources next ctx c := by
+    ∀ c ∈ cases, Marked registry next ctx c := by
   unfold checkConstructionNormalReduction at h
   split at h
   · cases h
   · rename_i hg
     obtain ⟨c, hc, rfl⟩ := Option.map_eq_some_iff.mp h
-    exact Decomposed.one (.normal c) rfl (NormalFrom.construction (by simpa using hg) hc)
+    intro c' hc'
+    rw [List.mem_singleton.mp hc']
+    exact ⟨syms, symsAC, s, c, by simpa using hg, hc, rfl⟩
 
 end Checkers
 

@@ -147,7 +147,7 @@ theorem Reached.noLast {registry : GRuleRegistry Sig} [RegistryEvidence registry
     (hsrc : ∀ g ∈ D.graphSources, g.CasesNoLast)
     (h₀ : NoLast ctx₀) (h : Reached registry D ctx₀ ctx) : NoLast ctx :=
   holds_noLastInv.mp (h.holdsP ht (noLast_keeps registry hsrc) (noLast_rewrites registry)
-    (noLast_replaces registry) (noLast_respells registry.theory)
+    (noLast_replaces registry) (.of_cats rfl) (noLast_respells registry.theory)
     (fun hp hc => hp.noLast hsrc hc) (holds_noLastInv.mpr h₀))
 
 end Tamalean.Core.Refutation.Search

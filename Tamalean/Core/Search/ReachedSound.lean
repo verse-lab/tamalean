@@ -990,7 +990,7 @@ theorem checkLeafPlanFrom_reached {registry : GRuleRegistry Sig} [RegistryEviden
       split at h
       · cases h
       · rename_i cs hcs
-        exact checkLeafPlanListFrom_reached cs ps _ hd.2 h fun c hc =>
+        exact checkLeafPlanListFrom_reached cs ps _ hd.2 (LeafPlan.unguard h) fun c hc =>
           ⟨.step hctx hd.1 hnext hcs hc,
             checkReductionFromG_bounds registry D hnext hcs c hc⟩
 /-- Companion of `checkLeafPlanFrom_reached`: each case, with its sub-plan. -/

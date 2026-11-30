@@ -1650,6 +1650,12 @@ rewrite theory of `theory` with the layer of equations `layer`:
   name, since the builtin's rewriting keeps the atoms (`RTheory.Composable`) and no ground
   right-hand side of the layer is a public name (`RTheory.withDestructors_namesKept`), or since
   the carrier is structural (`GTheory.NamesKept.of_structural`).
+* `{registry}_tableHeads` (`GTheory.TableHeadsKept`): the carrier keeps a normal application
+  under renaming at the head of every normal-form pattern of its tables, since the equations
+  mention no name and no ground right-hand side of the layer is a public name: Diffie–Hellman's
+  table is at `exp` (`DHGroup.withDestructors_tableHeadsKept`), the ground equations' at their
+  heads (`RTheory.withDestructors_tableHeadsKept_of_nil` for a builtin without a table); or since
+  the carrier has no table (`GTheory.TableHeadsKept.of_nil`).
 
 Each is emitted where it elaborates; a model whose proof fails does not get the theorem. -/
 def emitCarrierLaws (registry : String) (theory : Option String) (layer : String) :
@@ -1704,6 +1710,21 @@ def emitCarrierLaws (registry : String) (theory : Option String) (layer : String
   unless ← tryEmitCmd (namesKept ++
       s!"  Tamalean.Core.RTheory.withDestructors_namesKept ({base}) {layer} _ _ (by decide)") do
     discard <| tryEmitCmd (namesKept ++ "  .of_structural rfl")
+  let tableHeads := s!"set_option Elab.async false in
+" ++
+    s!"theorem {registry}_tableHeads : Tamalean.Core.GTheory.TableHeadsKept ({registry}).theory :=
+"
+  let tableHeadsProof := match theory with
+    | some "diffie-hellman" =>
+        s!"  Tamalean.Theories.DHGroup.withDestructors_tableHeadsKept theorySymbols {layer} _ _
+" ++
+        "    (by decide +kernel) (by decide)"
+    | _ =>
+        s!"  Tamalean.Core.RTheory.withDestructors_tableHeadsKept_of_nil ({base}) {layer} _ _
+" ++
+        "    (by decide +kernel) (by decide) rfl"
+  unless ← tryEmitCmd (tableHeads ++ tableHeadsProof) do
+    discard <| tryEmitCmd (tableHeads ++ "  .of_nil rfl")
 
 /-- **What the progress cases at the ground equations' heads read of the carrier**, emitted for the
 registry of a model with ground equations as `{registry}_groundHeads` (`GroundHeads`), where its

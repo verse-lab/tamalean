@@ -193,6 +193,16 @@ theorem checkReductionFromG_withSearch {registry : GRuleRegistry Sig} [RegistryE
       checkReductionFromG registry D next ctx r := by
   cases r <;> rfl
 
+/-- **A plan the checker accepts at a reduction has its sub-plans accepted**: the check on a
+reduction that marks a construction node (`LeafPlan.closesAll`) only rejects. -/
+theorem LeafPlan.unguard {α : Type} {r : Reduction Sig} {ps : List (LeafPlan Sig)}
+    {x : Option α} {y : α}
+    (h : (if (r.marksConstruction && !LeafPlan.closesAllList ps) = true then none else x) =
+      some y) : x = some y := by
+  split at h
+  · cases h
+  · exact h
+
 mutual
 /-- **The plan checker reads neither the search's heuristic nor the induction hypotheses**, from
 a supply. -/
@@ -208,7 +218,7 @@ theorem checkLeafPlanFrom_withSearch {registry : GRuleRegistry Sig} [RegistryEvi
       simp only [checkLeafPlanFrom, checkReductionFromG_withSearch]
       cases checkReductionFromG registry D next ctx r with
       | none => rfl
-      | some cases => exact checkLeafPlanListFrom_withSearch cases plans
+      | some cases => simp only [checkLeafPlanListFrom_withSearch cases plans]
 /-- Companion of `checkLeafPlanFrom_withSearch`. -/
 theorem checkLeafPlanListFrom_withSearch {registry : GRuleRegistry Sig}
     [RegistryEvidence registry] {D : CriteriaData Sig} {h : Heuristic Sig}
@@ -279,7 +289,8 @@ theorem checkLeafPlanFrom_sound {dt : GDetailedTrace Sig} (hv : registry.ValidTr
       | none => rw [hred] at hchk; exact absurd hchk (by simp)
       | some cases =>
           rw [hred] at hchk
-          exact checkLeafPlanListFrom_sound hv hn cases plans leaves hchk hleaves
+          exact checkLeafPlanListFrom_sound hv hn cases plans leaves (LeafPlan.unguard hchk)
+            hleaves
             (checkReductionFromG_sound registry R S hsources hv hn hnext hred
               hreal)
 /-- Companion induction for `checkLeafPlanFrom_sound`: the obligations of the realized case,
@@ -531,7 +542,8 @@ theorem checkLeafPlanFrom_extends {dt : GDetailedTrace Sig} (hv : registry.Valid
             checkReductionFromG_caseExtends registry R []
               (fun _ h => nomatch h) hv hn hπ hnext hred henv
           obtain ⟨leaf, hleaf, tv', iv', htv', hiv', h⟩ :=
-            checkLeafPlanListFrom_extends hv hn hπ cases plans leaves hchk c hmem hbounds henv'
+            checkLeafPlanListFrom_extends hv hn hπ cases plans leaves (LeafPlan.unguard hchk) c
+              hmem hbounds henv'
           exact ⟨leaf, hleaf, tv', iv',
             fun m hm => (htv' m (Nat.lt_of_lt_of_le hm hT)).trans (htv m hm),
             fun x hx => (hiv' x (Nat.lt_of_lt_of_le hx hS)).trans (hiv x hx), h⟩
