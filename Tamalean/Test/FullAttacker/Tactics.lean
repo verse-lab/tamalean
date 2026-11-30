@@ -587,6 +587,11 @@ example : ¬ ModuloTheory.Holds registry.withDestructorConstructions
   certify
 
 /--
+warning: certify: this lemma is outside the completeness statements, which say that `certify` ends with a proof, an attack, or out of fuel:
+- the witness evaluator does not decide its negation: it reads no guard of `?0` in `∃ ?0 ?1 #0. K(sdec(?0, ?1)) @ #0 ∧ (∀ #1. ¬K(sdec(?0, ?1)) @ #1)`.
+- the atom `K(sdec(?0, ?1)) @ #0` of the lemma's negation applies the destructor `sdec`.
+So `certify` may end without a verdict on it.  Any verdict it gives is still checked by the kernel.
+---
 error: certify: no trace of the registry's attacker can violate the lemma: the search found a proof of it.  That says nothing about the full attacker, which also applies destructors: the bridge to it does not apply (a term of its formula applies the destructor `sdec`, and against the full attacker such a term can be stuck), so a trace in which the attacker applies a destructor may still violate the lemma.  A trace can be supplied with `witness w`.
 -/
 #guard_msgs in

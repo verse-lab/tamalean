@@ -73,6 +73,7 @@ public import Tamalean.Engine.Search.Reachable
 public import Tamalean.Engine.Search.RefutationGraph
 public import Tamalean.Engine.Search.RefutationSearch
 public import Tamalean.Engine.Search.SearchGoals
+public import Tamalean.Engine.Search.ScopeWarning
 public import Tamalean.Engine.Search.Seed
 public import Tamalean.Engine.Search.Guarded
 public import Tamalean.Engine.Search.InductionStep

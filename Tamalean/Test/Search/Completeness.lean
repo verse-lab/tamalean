@@ -1987,6 +1987,10 @@ example : ModuloTheory.Holds blindRegistry
 
 set_option tamalean.certifyStats true in
 /--
+warning: certify: this lemma is outside the completeness statements, which say that `certify` ends with a proof, an attack, or out of fuel:
+- the atom `?0 = pair(?1)` of the lemma's negation applies a symbol to another number of arguments than its arity.
+So `certify` may end without a verdict on it.  Any verdict it gives is still checked by the kernel.
+---
 info: certify: plan of 2 nodes, 1 leaf, by a reflected closer: clashEquation ×1, 0 eager splits, 0 merges, checked over non-redundant traces
 ---
 info: certify: census: substitute 1; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case

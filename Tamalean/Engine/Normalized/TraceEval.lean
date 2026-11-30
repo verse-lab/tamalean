@@ -388,4 +388,15 @@ def evalG (T : GTheory Sig) (L : Labels Sig) :
       | some gs => allOpt ((timeCands L.length iv gs).map fun k => evalG T L body tv (iv.set i k))
       | none => none
 
+/-- **Every quantifier of the formula has the guards the evaluator reads its candidates from**:
+positive ones for an existential, negative ones for a universal.  The evaluator decides such a
+formula under any valuations (`evalG_isSome`, in `Core/Normalized/TraceEvalDecided.lean`). -/
+def decidesB (T : GTheory Sig) : NNFFormula Sig → Bool
+  | .tt | .ff | .atom _ _ => true
+  | .and a b | .or a b => decidesB T a && decidesB T b
+  | .exM _ x b => (posGuards T x [] b).isSome && decidesB T b
+  | .allM _ x b => (negGuards T x [] b).isSome && decidesB T b
+  | .exT i b => (posTimeGuards i [] b).isSome && decidesB T b
+  | .allT i b => (negTimeGuards i [] b).isSome && decidesB T b
+
 end Tamalean.Core.TraceEval

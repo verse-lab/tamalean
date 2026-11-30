@@ -10,6 +10,7 @@ public import Tamalean.Engine.Search.Elimination
 public import Tamalean.Engine.Search.SolvedForm
 public import Tamalean.Engine.Proof.Checker.LemmaReuse
 public import Tamalean.Engine.Search.InductionStep
+public import Tamalean.Engine.Search.ScopeWarning
 public import Lean.Meta.Native
 public meta import Tamalean.Engine.Tactics.LeafAutomation
 public meta import Tamalean.Engine.Tactics.RegistryRecord
@@ -20,6 +21,7 @@ public meta import Tamalean.Engine.Search.Elimination
 public meta import Tamalean.Engine.Search.SolvedForm
 public meta import Tamalean.Engine.Proof.Checker.LemmaReuse
 public meta import Tamalean.Engine.Search.InductionStep
+public meta import Tamalean.Engine.Search.ScopeWarning
 
 /-!
 # Interactive refutation tactics — the plan as a tactic language
@@ -2285,6 +2287,79 @@ private def closeCurrentLeafWithLeaves (tactic : String) (data : Search.LeafPlan
   replaceMainGoal []
   return d
 
+/-! ### Whether the lemma is inside the completeness statements -/
+
+/-- **What `certify` checks of the lemma before it searches** (`Search.certifyScopeIssues`): how
+its warning names the lemma (`lemmaNameOf`), the lemma's formula, where the statement gives one,
+whether the search is a step case of an induction, the issues that a warning named already,
+which the warning of a later step case leaves out, and the warnings logged
+(`withScopeWarnings`). -/
+structure ScopeCheck where
+  name : String
+  formula : Option Expr
+  stepCase : Bool := false
+  warned : IO.Ref (List String)
+  logged : IO.Ref (Array String)
+
+/-- **How the warning names the lemma of the goal `t`**: by the constant its statement is
+written with (`Lemmas.l` of a `.spthy` file, or a definition of the user's), else by the
+declaration the proof is of, else as `this lemma`. -/
+def lemmaNameOf (t : Expr) : TacticM String := do
+  let t ← instantiateMVars t
+  let t := if t.isAppOfArity ``Not 1 then t.appArg! else t
+  let last := fun (n : Name) => match (privateToUserName n).eraseMacroScopes with
+    | .str _ s => some s
+    | _ => none
+  if let some c := t.getAppFn.constName? then
+    if !(`Tamalean.Core).isPrefixOf c then
+      if let some s := last c then return s!"the lemma `{s}`"
+  if let some d ← Lean.Elab.Term.getDeclName? then
+    if let some s := last d then
+      if !s.startsWith "_" then return s!"the lemma `{s}`"
+  return "this lemma"
+
+/-- **The issues of the lemma and of its seed** (`Search.certifyScopeIssues`), for the search
+from the seed `ctx` in normal form over `registry`, with the reused lemmas `lemmasExpr` seeded and
+`hypotheses` induction hypotheses: evaluated compiled, as the search is. -/
+def scopeIssues (sc : ScopeCheck) (sig registry lemmasExpr ctx : Expr) (hypotheses : Nat) :
+    MetaM (List Search.ScopeIssue) := do
+  let T ← mkAppM ``GRuleRegistry.theory #[registry]
+  let seeded ← mkAppM ``ReusableLemma.seededFormulas #[lemmasExpr, ctx]
+  let hyps ← if hypotheses == 0 then mkListLit (← mkAppM ``NNFFormula #[sig]) []
+    else mkAppM ``Induction.hypothesisFormulas #[mkNatLit hypotheses, ctx]
+  let φ? ← match sc.formula with
+    | some φ => mkAppM ``Option.some #[φ]
+    | none => mkAppOptM ``Option.none #[some (← mkAppM ``TraceFormula #[sig])]
+  let issues ← mkAppM ``Search.certifyScopeIssues #[T, φ?, toExpr sc.stepCase, seeded, hyps, ctx]
+  return Search.ScopeIssue.decode (← evalStrings (← mkAppM ``Search.ScopeIssue.encode #[issues]))
+
+/-- **The warning of the issues `issues`, and the note a report adds** where the search ends
+without a verdict at a leaf with no move (`Search.scopeMessages`): the warning names only the
+issues no warning named before (`ScopeCheck.warned`), and is `none` where there is none. -/
+def scopeWarningAndNote (sc : ScopeCheck) (issues : List Search.ScopeIssue) :
+    TacticM (Option String × Option String) := do
+  if issues.isEmpty then return (none, none)
+  let before ← sc.warned.get
+  let new := issues.filter fun i => !before.contains i.what
+  sc.warned.set (before ++ new.map (·.what))
+  return ((Search.scopeMessages sc.name new)[0]?, (Search.scopeMessages sc.name issues)[1]?)
+
+/-- Log the warning `w` of `sc` (`scopeWarningAndNote`), and record it (`withScopeWarnings`). -/
+def logScopeWarning (sc : ScopeCheck) (w : String) : TacticM Unit := do
+  logWarning w
+  sc.logged.modify (·.push w)
+
+/-- **Run `k`, keeping the warnings `certify` logged before its searches where `k` fails**: the
+part of a goal whose error is reported drops the messages the part logged (`onEachPart`,
+`onEachPartSearched`, by `TacticM`'s backtracking `try`), and a warning of `logged` the log no
+longer has is logged again, before the error. -/
+def withScopeWarnings (logged : IO.Ref (Array String)) (k : TacticM Unit) : TacticM Unit :=
+  Lean.Elab.Tactic.tryCatch k fun e => do
+    let kept ← (← Core.getMessageLog).unreported.toList.mapM fun m => m.data.toString
+    for w in ← logged.get do
+      unless kept.contains w do logWarning w
+    throw e
+
 /-- **The plan a search answered** (`certifyCurrentLeafPrepare`), on the leaf that is the main
 goal, with `sig`, `registry` and `D` the leaf's signature, registry and the criteria's data: a
 failure is reported as `tacticName`'s, with `failureHint`, and a trace as an attack, once the
@@ -2401,7 +2476,8 @@ private def certifyCurrentLeafPrepare (tacticName failureHint : String)
     (usingStx? : Option Syntax) (fuel : Nat) (lemmasStx? : Option Syntax)
     (attack? : Option (Expr × AttackOver) := none) (overEveryTrace : Bool := false)
     (noAttackNote : List String := []) (rankedStx? : Option Syntax := none)
-    (hypotheses : Nat := 0) (nrLemmasStx? : Option Syntax := none) (onLemma : Bool := false) :
+    (hypotheses : Nat := 0) (nrLemmasStx? : Option Syntax := none) (onLemma : Bool := false)
+    (scope? : Option ScopeCheck := none) :
     TacticM PreparedSearch := do
   -- the search starts from the leaf in normal form
   let g ← normalizeLeafGoal (← getMainGoal)
@@ -2425,7 +2501,17 @@ private def certifyCurrentLeafPrepare (tacticName failureHint : String)
     -- and a failure is reported from that search
     let raise := toExpr s!"`{tacticName} {fuel * 2}`"
     let want ← wantedE sig (attack?.map fun (ψ, over) => (ψ, over.builtinCriteria?, "attack"))
-    let probablyFalse := if overEveryTrace then [Search.noTraceNote] else noAttackNote
+    -- before the search: where the lemma or its seed fails a condition of the completeness
+    -- statements, a warning, and a note for a report at a leaf with no move
+    let scopeNote ← match scope? with
+      | some sc => do
+          let (warning?, note?) ← scopeWarningAndNote sc
+            (← scopeIssues sc sig registry lemmasExpr ctx hypotheses)
+          if let some w := warning? then logScopeWarning sc w
+          pure note?.toList
+      | none => pure []
+    let probablyFalse := (if overEveryTrace then [Search.noTraceNote] else noAttackNote) ++
+      scopeNote
     -- the plan comes with an explicit leaf for every case, hinted; the search runs with no
     -- heartbeat limit, since its fuel bounds it (`evalCertifyTask`); over every trace, on a
     -- lemma, where it builds no trace, it stops at the first leaf with no move
@@ -2580,7 +2666,8 @@ the search has (`groundBase?`); the kernel checks the trace over `registry` itse
 `registry`, and the report says so. -/
 def certifyWitnessCore (goal : Witness.Tactic.WitnessGoal) (usingStx? : Option Syntax)
     (fuel : Nat) (lemmasStx? : Option Syntax) (rankedStx? : Option Syntax := none)
-    (nrLemmasStx? : Option Syntax := none) : TacticM Unit := do
+    (nrLemmasStx? : Option Syntax := none) (name : String := "this lemma")
+    (logged? : Option (IO.Ref (Array String)) := none) : TacticM Unit := do
   -- a goal against the full attacker is proved from the same goal against the registry's
   let (goal, full) ← liftFullAttackerWitness goal
   let g ← getMainGoal
@@ -2613,6 +2700,15 @@ def certifyWitnessCore (goal : Witness.Tactic.WitnessGoal) (usingStx? : Option S
   let lemmaTy ← mkAppM `Tamalean.Core.TraceFormula.HoldsNonRedundant #[searched, R, lemmaφ]
   let criteria := if goal.criteria?.isSome then "the statement's criteria"
     else "the model's criteria"
+  -- the warning where the all-traces lemma searched for or its seed fails a condition of the
+  -- completeness statements, found before the search and logged once the state is restored
+  let warned ← IO.mkRef ([] : List String)
+  let logged ← match logged? with
+    | some r => pure r
+    | none => IO.mkRef #[]
+  let lemmaFormula := if lemmaφ.hasFVar || lemmaφ.hasExprMVar then none else some lemmaφ
+  let sc : ScopeCheck := { name, formula := lemmaFormula, warned, logged }
+  let warning ← IO.mkRef (none : Option String)
   let saved ← saveState
   -- `none`: the search proved the lemma; otherwise the trace, its length and text, and the note a
   -- trace reported as built, its redundancy elimination rejected, gets.  Without error recovery:
@@ -2641,10 +2737,15 @@ def certifyWitnessCore (goal : Witness.Tactic.WitnessGoal) (usingStx? : Option S
           -- from the seed in normal form, as the checker writes every constraint
           let seed ← mkAppM ``Ctx.toNormal #[← mkAppM ``GRuleRegistry.theory #[registry], ctx]
           let wanted ← mkAppM ``Option.some #[want]
+          -- before the search: the lemma's and the seed's conditions of the completeness
+          -- statements, and the note for a report at a leaf with no move
+          let (warning?, note?) ← scopeWarningAndNote sc
+            (← scopeIssues sc sig registry lemmasExpr seed 0)
+          warning.set warning?
           -- with no heartbeat limit, as `certify`'s search on a lemma (`evalCertifyUnlimited`)
           let f ← withLocalDeclD `fuel (mkConst ``Nat) fun x => do
             mkLambdaFVars #[x] (← mkAppM ``Search.certifyData
-              #[registry, D, lemmasExpr, x, seed, raise, wanted, toExpr ([] : List String)])
+              #[registry, D, lemmasExpr, x, seed, raise, wanted, toExpr note?.toList])
           match ← profileitM Exception "tamalean search" (← getOptions) <|
               evalCertifyUnlimited f fuel with
           | .plan _ => pure none
@@ -2663,6 +2764,7 @@ def certifyWitnessCore (goal : Witness.Tactic.WitnessGoal) (usingStx? : Option S
                 note?)))
           | .failure msg => pure (some (.error msg))
     finally saved.restore
+  if let some w ← warning.get then logScopeWarning sc w
   -- against the full attacker: whether the bridge to it takes the formula
   let fullObstacle? : Option (Option FullAttackerObstacle) ← full.mapM fun base => do
     match ← fullAttackerBridge? base lemmaφ with
@@ -3242,8 +3344,15 @@ it.  A goal with no such search gives `none`: a goal a trace proves, a seed the 
 step cases, which this closes. -/
 def certifyPart (usingStx? : Option Syntax) (fuel : Nat := 26)
     (lemmasStx? : Option Syntax := none) (rankedStx? : Option Syntax := none)
-    (byInduction : Bool := false) (nrLemmasStx? : Option Syntax := none) :
+    (byInduction : Bool := false) (nrLemmasStx? : Option Syntax := none)
+    (logged? : Option (IO.Ref (Array String)) := none) :
     TacticM (Option PreparedSearch) := do
+  -- the warnings logged before the searches, kept where a part fails (`withScopeWarnings`)
+  let logged ← match logged? with
+    | some r => pure r
+    | none => IO.mkRef #[]
+  -- how a warning names the lemma, read from the statement as it is written
+  let name ← lemmaNameOf (← (← getMainGoal).getType)
   -- by induction: the lemma and its restrictions, read from the statement as it is written
   let cases? ← if byInduction then some <$> readStepCases "certify" (← getMainGoal)
     else pure none
@@ -3251,11 +3360,19 @@ def certifyPart (usingStx? : Option Syntax) (fuel : Nat := 26)
   let t ← (← getMainGoal).getType
   -- a goal proved by a trace: the trace is built from the search for the opposite lemma
   if let some goal ← Witness.Tactic.witnessGoal? t then
-    certifyWitnessCore goal usingStx? fuel lemmasStx? rankedStx? nrLemmasStx?
+    certifyWitnessCore goal usingStx? fuel lemmasStx? rankedStx? nrLemmasStx? name (some logged)
     return none
   if let some goal ← Witness.Tactic.nonRedundantGoal? t then
-    certifyWitnessCore goal usingStx? fuel lemmasStx? rankedStx? nrLemmasStx?
+    certifyWitnessCore goal usingStx? fuel lemmasStx? rankedStx? nrLemmasStx? name (some logged)
     return none
+  -- the lemma's formula, under its restrictions, whose conditions of the completeness statements
+  -- are checked before the search (`ScopeCheck`)
+  let formula? : Option Expr ← match ← readStatement t with
+    | .holds _ φ | .holdsNormalized _ φ | .holdsNonRedundant _ _ φ => do
+        let φ ← instantiateMVars φ
+        pure (if φ.hasFVar || φ.hasExprMVar then none else some φ)
+    | _ => pure none
+  let warned ← IO.mkRef ([] : List String)
   -- what an attack on the lemma must satisfy: its negation, and the criteria where the statement
   -- is over the traces the built-in criteria keep, which `Witness.nonRedundantB` decides
   let negE : Expr → Expr → MetaM (Option (Expr × Expr)) := fun registry φ => do
@@ -3287,31 +3404,40 @@ def certifyPart (usingStx? : Option Syntax) (fuel : Nat := 26)
                       ({whyBridge})"]
                     pure none
     | _ => pure none
-  let search := fun (hypotheses : Nat) =>
+  let search := fun (hypotheses : Nat) (sc : ScopeCheck) =>
     certifyCurrentLeafPrepare "certify"
       "(continue by hand from `refute_enter` with \
 `steps?`, then `chase <fact>`/`origin <action>`/`collide <n>`/`close_suffix`, or `refute`.)"
       usingStx? fuel lemmasStx? (attack? := attack?) (noAttackNote := noAttackNote)
       (rankedStx? := rankedStx?) (hypotheses := hypotheses) (nrLemmasStx? := nrLemmasStx?)
-      (onLemma := true)
+      (onLemma := true) (scope? := some sc)
   if let some inp := cases? then
     -- a lemma the bridge does not take to non-redundant traces is refused here
-    onEachStepCaseSearched "certify" (← enterStepCases "certify" inp) do
+    let gs ← enterStepCases "certify" inp
+    let count ← IO.mkRef 0
+    onEachStepCaseSearched "certify" gs do
       seedWithClause lemmasStx? nrLemmasStx?
+      let i ← count.modifyGet fun i => (i + 1, i + 1)
+      let part := if gs.length == 1 then s!"the step case of {name}"
+        else s!"step case {i} of {gs.length} of {name}"
       some <$> search inp.conjuncts
+        { name := part, formula := formula?, stepCase := true, warned, logged }
     return none
   -- a lemma the bridge does not take to non-redundant traces is refused here
   enterSeed "certify"
   if (← getGoals).isEmpty then return none
   seedWithClause lemmasStx? nrLemmasStx?
-  some <$> search 0
+  some <$> search 0 { name, formula := formula?, warned, logged }
 
 /-- `certify`: `certifyPart`, and the search it prepares run. -/
 def certifyCore (usingStx? : Option Syntax) (fuel : Nat := 26)
     (lemmasStx? : Option Syntax := none) (rankedStx? : Option Syntax := none)
     (byInduction : Bool := false) (nrLemmasStx? : Option Syntax := none) : TacticM Unit := do
-  if let some p ← certifyPart usingStx? fuel lemmasStx? rankedStx? byInduction nrLemmasStx? then
-    p.run
+  let logged ← IO.mkRef #[]
+  withScopeWarnings logged do
+    if let some p ← certifyPart usingStx? fuel lemmasStx? rankedStx? byInduction nrLemmasStx?
+        (some logged) then
+      p.run
 
 /-- `certify_all_traces [fuel] [using S] [with lemmas]` — prove an all-traces lemma **over
 every trace**: `ModuloTheory.Holds registry φ`, or `TraceFormula.Holds registry φ` over
@@ -3568,8 +3694,11 @@ elab_rules : tactic
       if ind.isSome then
         certifyCore (rawOf srcs) (fuelOf fuel) (rawOf ls) (rawOf h) (byInduction := true)
           (nrLemmasStx? := rawOf nr)
-      else byPartsSearched "certify" <|
-        certifyPart (rawOf srcs) (fuelOf fuel) (rawOf ls) (rawOf h) (nrLemmasStx? := rawOf nr)
+      else do
+        let logged ← IO.mkRef #[]
+        withScopeWarnings logged <| byPartsSearched "certify" <|
+          certifyPart (rawOf srcs) (fuelOf fuel) (rawOf ls) (rawOf h) (nrLemmasStx? := rawOf nr)
+            (logged? := some logged)
   | `(tactic| certify_leaf $[$fuel]? $[using $srcs]? $[with $ls]? $[with_nonredundant $nr]?) =>
       certifyLeafCore (rawOf srcs) (fuelOf fuel) (rawOf ls) (rawOf nr)
   | `(tactic| certify_all_traces $[by_induction%$ind]? $[$fuel]? $[using $srcs]? $[with $ls]?) =>

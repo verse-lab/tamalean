@@ -28,9 +28,10 @@ reductions, and so are a plan's, written by hand or not, and a step tactic's whe
 no graph source.  The invariant the solved check rests on is stated over these contexts, so that
 it covers every leaf the check is asked of.
 
-The second half of the module has the checks of the scope the statements are for, most of
-which a report reads (`Search.scopeNotes`): a seed has no constraint but formulas, and the last
-position of an induction's step case (`Ctx.formulasAndLastB`), their universals are guarded by
+The second half of the module has the checks of the scope the statements are for, which
+`certify` reads of a lemma's seed before it searches (`Ctx.seedScopeB`, `Search.seedIssues`), and
+some of which a report reads (`Search.scopeNotes`): a seed has no constraint but formulas, and the
+last position of an induction's step case (`Ctx.formulasAndLastB`), their universals are guarded by
 actions other than the built-in `Fresh` (`Ctx.guardedUniversalsB`), their existentials and
 universals are guarded as the witness evaluator reads them (`Ctx.guardedExistentialsB`,
 `Ctx.decidedUniversalsB`), no public name of a context or of a registry's rules has a prime
@@ -453,6 +454,24 @@ def _root_.Tamalean.Core.Refutation.Checker.Ctx.guardsArgwiseB (T : GTheory Sig)
     | .formula φ => guardsArgwiseIn (argwiseGate T) false φ
     | _ => true
 
+/-- **Every binder of the formula occurs free in its body**: the variable of each quantifier is a
+free variable of the quantifier's body. -/
+def _root_.Tamalean.Core.NNFFormula.bindersOccur : NNFFormula Sig → Bool
+  | .tt | .ff | .atom _ _ => true
+  | .and a b | .or a b => a.bindersOccur && b.bindersOccur
+  | .allM _ x b | .exM _ x b => b.freeTermMetas.contains x && b.bindersOccur
+  | .allT i b | .exT i b => b.freeTimeMetas.contains i && b.bindersOccur
+
+/-- The constraint is no formula, or a formula whose binders occur. -/
+def _root_.Tamalean.Core.Refutation.Checker.Constraint.bindersOK : Constraint Sig → Bool
+  | .formula φ => φ.bindersOccur
+  | _ => true
+
+/-- **Every binder of the context's formulas occurs in its body** (`NNFFormula.bindersOccur`).
+A guarded formula has this property: Tamarin asks every bound variable to occur in a guard. -/
+def _root_.Tamalean.Core.Refutation.Checker.Ctx.bindersOccurB (ctx : Ctx Sig) : Bool :=
+  ctx.all Constraint.bindersOK
+
 /-- **No public name of the context has a prime** (`unprimedName`), in any pattern of its
 constraints (`SolvedForm.constraintArgs`, `ShapeTest.concrete` for `GTerm.unprimed`).  No quoted
 name of Tamarin has one: its lexer reads `'…'` up to the next prime or newline.  The construction
@@ -460,6 +479,19 @@ gives the public variables a leaf leaves open names with primes (`SolvedForm.pub
 these names are none the leaf mentions. -/
 def _root_.Tamalean.Core.Refutation.Checker.Ctx.unprimedNamesB (ctx : Ctx Sig) : Bool :=
   (ctx.flatMap SolvedForm.constraintArgs).all (GTermPattern.passes (.concrete GTerm.unprimed))
+
+/-- **The checks the scope asks of a seed** (`SeedScope`, in `Core/Search/Completeness.lean`), as
+one Boolean the kernel evaluates: among them, that no public name of the seed has a prime
+(`Ctx.unprimedNamesB`), so that the names the construction gives open public variables are none
+of the lemma's, and that every application of it is at its symbol's arity (`Ctx.wellFormedB`).
+The statements ask them of the seed in normal form, which the search starts from
+(`SeedScope.of_seedScopeB`); `certify` evaluates them there before it searches, and warns where
+one fails (`Search.scopeMessages`). -/
+def _root_.Tamalean.Core.Refutation.Checker.Ctx.seedScopeB (T : GTheory Sig)
+    (ctx : Ctx Sig) : Bool :=
+  ctx.formulasAndLastB && ctx.constructorOnlyB && ctx.guardedUniversalsB &&
+    ctx.guardedExistentialsB T && ctx.decidedUniversalsB T && ctx.guardsArgwiseB T &&
+    ctx.bindersOccurB && ctx.unprimedNamesB && ctx.wellFormedB
 
 /-- **No public name of a rule of the registry has a prime** (`unprimedName`), in its premises,
 actions and conclusions (`SolvedForm.ruleArgs`, `ShapeTest.concrete` for `GTerm.unprimed`), as no
