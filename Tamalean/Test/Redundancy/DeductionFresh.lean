@@ -336,22 +336,18 @@ end Repeat
 
 /-! ## The repository's models -/
 
-/-- `dh_exponent.spthy` and the signed Diffie–Hellman example have fresh names, on both of the
-latter's registries. -/
+/-- `dh_exponent.spthy` and the signed Diffie–Hellman example have fresh names. -/
 example : ReductionEvidence.freshNames
       (R := HasRedundancyCriteria.criteria (registry := Tamalean.Test.Spthy.DHExponent.registry))
       = true ∧
     ReductionEvidence.freshNames
-      (R := HasRedundancyCriteria.criteria (registry := Tamalean.Examples.DH.Dh.registry)) = true ∧
-    ReductionEvidence.freshNames
-      (R := HasRedundancyCriteria.criteria (registry := Tamalean.Examples.DH.Dh.baseRegistry))
-      = true := by decide
+      (R := HasRedundancyCriteria.criteria (registry := Tamalean.Examples.DH.Dh.registry)) = true
+      := by decide
 
 /-! ## What the walk behind a `KD` of a message variable reads of the criteria -/
 
 /-- **The signed Diffie–Hellman example meets what the walk behind a `KD` of a message variable
-reads of a model's rules and of its carrier** (`VariableWalk.cyclicOrder_of_kdOfVariable`), on both
-of its registries: rules that keep every metavariable of a conclusion in a subterm a premise
+reads of a model's rules and of its carrier** (`VariableWalk.cyclicOrder_of_kdOfVariable`): rules that keep every metavariable of a conclusion in a subterm a premise
 keeps, below the symbols at which normalization is argument-wise
 (`GRuleRegistry.argwiseGroundedB`, from the requirements the frontend emits), and that conclude
 every `KU` they log, decided by the kernel; a carrier whose normal forms invent no name
@@ -360,28 +356,17 @@ every `KU` they log, decided by the kernel; a carrier whose normal forms invent 
 walk reads nothing of the rules that read `KD`, whose deconstructions of `exp` and `inv` read the
 `KD` of a variable. -/
 example : Tamalean.Examples.DH.Dh.registry.argwiseGroundedB
-      Tamalean.Examples.DH.Dh.registryFreshConstruction.union = true ∧
-    Tamalean.Examples.DH.Dh.baseRegistry.argwiseGroundedB
-      Tamalean.Examples.DH.Dh.baseRegistryFreshConstruction.union = true :=
-  ⟨Tamalean.Examples.DH.Dh.registryFreshConstruction.argwiseGrounded,
-    Tamalean.Examples.DH.Dh.baseRegistryFreshConstruction.argwiseGrounded⟩
+      Tamalean.Examples.DH.Dh.registryFreshConstruction.union = true :=
+  Tamalean.Examples.DH.Dh.registryFreshConstruction.argwiseGrounded
 
-example : Tamalean.Examples.DH.Dh.registry.kuConcludedB = true ∧
-    Tamalean.Examples.DH.Dh.baseRegistry.kuConcludedB = true := by decide
+example : Tamalean.Examples.DH.Dh.registry.kuConcludedB = true := by decide
 
-example : Tamalean.Examples.DH.Dh.registry.theory.NamesKept ∧
-    Tamalean.Examples.DH.Dh.baseRegistry.theory.NamesKept :=
-  ⟨Tamalean.Examples.DH.Dh.registry_namesKept, Tamalean.Examples.DH.Dh.baseRegistry_namesKept⟩
+example : Tamalean.Examples.DH.Dh.registry.theory.NamesKept :=
+  Tamalean.Examples.DH.Dh.registry_namesKept
 
 example :
     let D :=
       (HasRedundancyCriteria.criteria (registry := Tamalean.Examples.DH.Dh.registry)).checkerData
-    D.kuUnique = true ∧ D.kdBeforeKu = true ∧ D.unions = [] := by decide
-
-example :
-    let D :=
-      (HasRedundancyCriteria.criteria
-        (registry := Tamalean.Examples.DH.Dh.baseRegistry)).checkerData
     D.kuUnique = true ∧ D.kdBeforeKu = true ∧ D.unions = [] := by decide
 
 /-! ## Axioms -/
@@ -421,7 +406,6 @@ run_meta do
       ``Tamalean.Theories.DHGroup.DeductionRequirements.freshOrder,
       ``DhFresh.registryDeductionFresh, ``DhRepeat.registryDeductionFresh,
       ``Tamalean.Examples.DH.Dh.registryDeductionFresh,
-      ``Tamalean.Examples.DH.Dh.baseRegistryDeductionFresh,
       ``Tamalean.Test.Spthy.DHExponent.registryDeductionFresh,
       ``Fresh.eliminate_dexp, ``Fresh.recvConst_unrealized, ``Publish.ku_h_c] do
     for ax in ← Lean.collectAxioms thm do

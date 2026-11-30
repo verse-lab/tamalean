@@ -60,10 +60,8 @@ example : protocolSig.funSymbols.map protocolSig.funName =
     ["h", "senc", "sdec", "aenc", "adec", "pk", "sign", "verify", "true", "revealSign",
      "revealVerify", "getMessage", "pair", "fst", "snd"] := rfl
 
-/-- Two ground equations, so the model has a base registry and the full one, with the same
-rules. -/
+/-- Two ground equations, in the one layer of the model's equations. -/
 example : groundRules.rules.map (·.head) = [.verify, .revealVerify] := rfl
-example : registry.rules = baseRegistry.rules := rfl
 example : registry.names.drop 22 = ["Register", "Send", "Receive"] := rfl
 
 /-- `Send`'s `let` block is inlined: `c = aenc(senc(m, ~k), pk(ltkB))` with `m = <'msg', ~n>`. -/

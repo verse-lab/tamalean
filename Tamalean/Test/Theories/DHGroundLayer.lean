@@ -18,18 +18,20 @@ The upstream `dh.spthy` declares
 
 and `Model.lean` registers it verbatim.  The frontend emits it with the model's six destructor
 equations in the one layer of the model's equations (`DestructorRules.addGround`,
-`RTheory.withDestructors`) over Tamarin's DH group.  `Dh.baseRtheory` is the same layer without
-it.  This module is the acceptance test of that layer, as the frontend emitted it:
+`RTheory.withDestructors`) over Tamarin's DH group.  `Modulo.withoutGround` is the same layer
+without it, which the model does not declare.  This module is the acceptance test of that layer,
+as the frontend emitted it:
 
 * `Dh.rtheory` is the group with `Dh.equationRules`, the destructor equations and the ground one
   (`rtheory_eq`, `groundRules_rules`).  Every side condition was discharged by `decide` at
   generation time.
-* Its equations are the base's **plus the upstream verify equation** (`rtheory_equations`),
+* Its equations are the group's and the destructor equations **plus the upstream verify
+  equation** (`rtheory_equations`),
   and its normalizer is certified for them (`cert`, `faithful`).
 * The redex `verify(sign(~0, ~1), pk(~1))` normalizes to `true`.  A wrong key stays stuck, and
   the key is matched modulo DH (all by `decide`).
-* The base carrier is **not** faithful to the full upstream theory
-  (`baseRegistry_not_faithful_full`).  That is why the layer is needed.
+* The carrier without the ground equation is **not** faithful to the full upstream theory
+  (`withoutGround_not_faithful_full`).  That is why the layer is needed.
 -/
 
 public section
@@ -62,8 +64,8 @@ theorem rtheory_eq :
       equationRules_disjoint :=
   rfl
 
-/-- Its equations: exactly the base's (Tamarin's DH group and the six destructor equations)
-together with the upstream verify equation. -/
+/-- Its equations: exactly Tamarin's DH group's and the six destructor equations, together with the
+upstream verify equation. -/
 theorem rtheory_equations :
     rtheory.equations =
       Tamalean.Theories.DHGroup.eqs Modulo.dhSyms ++ destructors.equations ++
@@ -130,7 +132,8 @@ example :
 /-- Terms without a verify redex normalize as before: the honest shared key. -/
 example :
     rtheory.rNorm (.func .exp [.func .exp [.const "g", .fresh 1], .fresh 2]) =
-      baseRtheory.rNorm (.func .exp [.func .exp [.const "g", .fresh 1], .fresh 2]) := by decide
+      Modulo.withoutGround.rNorm (.func .exp [.func .exp [.const "g", .fresh 1], .fresh 2]) := by
+  decide
 
 /-! ## Why the layer is needed -/
 
@@ -138,10 +141,10 @@ example :
 theorem redex_eq_true : EquationalEq rtheory.equations redex (.func .«true» []) :=
   EquationalEq.equation Modulo.verifyEq_mem (fun x => .fresh x.val)
 
-/-- **The base carrier is not faithful to the full upstream theory**: it keeps the redex
-apart from `true`. -/
-theorem baseRegistry_not_faithful_full :
-    ¬ IsNormalizingFor rtheory.equations baseRegistry.theory.normTerm := by
+/-- **The carrier without the ground equation is not faithful to the full upstream theory**: it
+keeps the redex apart from `true`. -/
+theorem withoutGround_not_faithful_full :
+    ¬ IsNormalizingFor rtheory.equations (GTheory.ofRTheory Modulo.withoutGround).normTerm := by
   intro h
   have := (h _ _).mp redex_eq_true
   exact absurd this (by decide)

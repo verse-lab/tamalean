@@ -905,7 +905,7 @@ end UnionForward
 The model's carrier is the multiset theory with its destructor and ground equations in one layer,
 and its construction laws are the layer's (`RTheory.withDestructors_constructionLaws_union`): at a
 constructor other than the union the layer gives the application or a ground right-hand side.
-Both registries have fresh names.  A rule that takes a variable from below a ground equation's
+The model has fresh names.  A rule that takes a variable from below a ground equation's
 head alone keeps union elements without fresh names on the model's registry, as over ground
 equations without a builtin (`Tamalean.Test.Redundancy.GroundCriteria`). -/
 
@@ -924,8 +924,6 @@ open Tamalean.Core Tamalean.Core.Refutation.Checker
 
 example : (HasRedundancyCriteria.criteria (registry := registry)).patterns.map (·.name) =
     ["illegalCoerce", "kdFresh"] := rfl
-example : (HasRedundancyCriteria.criteria (registry := baseRegistry)).patterns.map (·.name) =
-    ["illegalCoerce", "kdFresh"] := rfl
 
 end UnionSigned
 
@@ -943,15 +941,10 @@ namespace UnionVerify
 open Tamalean.Core Tamalean.Core.Refutation.Checker
 
 /-- `m` comes from below `verify` alone, which the ground equation rewrites: no fresh names for
-the model's registry… -/
+the model's registry. -/
 example : registry.argwiseGroundedB (some Fun.mun) = false := by decide +kernel
 example : (HasRedundancyCriteria.criteria (registry := registry)).patterns.map (·.name) =
     ["illegalCoerce"] := rfl
-
-/-- …and fresh names for the model without its ground equation, where `verify` is a plain
-constructor. -/
-example : (HasRedundancyCriteria.criteria (registry := baseRegistry)).patterns.map (·.name) =
-    ["illegalCoerce", "kdFresh"] := rfl
 
 end UnionVerify
 

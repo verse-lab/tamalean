@@ -227,10 +227,9 @@ example : unrestrictedRules DHExponentProduct.theorySymbols DHExponentProduct.re
   decide +kernel
 
 open Tamalean.Examples.DH in
-/-- The signed Diffie–Hellman example passes, over its whole theory and without its ground
-equation, and so does its full attacker, which also applies destructors. -/
+/-- The signed Diffie–Hellman example passes, over its whole theory, and so does its full
+attacker, which also applies destructors. -/
 example : unrestrictedRules Dh.theorySymbols Dh.registry = [] ∧
-    unrestrictedRules Dh.theorySymbols Dh.baseRegistry = [] ∧
     unrestrictedRules Dh.theorySymbols Dh.registry.withDestructorConstructions = [] := by
   decide +kernel
 

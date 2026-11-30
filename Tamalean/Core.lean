@@ -196,7 +196,6 @@ public import Tamalean.Core.Proof.Invariants.FreshOrigin
 public import Tamalean.Core.Theory.ShapeLaw
 public import Tamalean.Core.Theory.RootHeads
 public import Tamalean.Core.Theory.UnionNormalForm
-public import Tamalean.Core.Normalized.GroundConservativeSound
 public import Tamalean.Core.Proof.Invariants.ExposureCoverSound
 public import Tamalean.Core.Proof.Invariants.ExposureGraphSound
 public import Tamalean.Core.Proof.Invariants.InvariantCoverSound

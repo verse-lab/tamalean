@@ -14,8 +14,7 @@ public import Tamalean.Core.FullAttacker.Inclusion
 as an instance of `FullAttackerRequirements`.
 
 The frontend declares one for every model it generates that meets them, without an equational
-builtin or over multiset union, xor or Diffie-Hellman, with ground equations or without (for a
-model with ground equations, for the model and for the model without them, `baseRegistry`).
+builtin or over multiset union, xor or Diffie-Hellman, with ground equations or without.
 Most of the check (`DestructorConstructions.okB`) holds of every registry built the standard way
 (`okB_of_default`), and the kernel decides the rest (`okRestB`).  For a model it declares none
 for, it records why as a `FullAttackerDiagnostic`: the requirements that fail
@@ -228,17 +227,6 @@ def checks (registry : GRuleRegistry Sig) (D : DestructorRules Sig.toGTermSignat
   D.rules.map fun r =>
     (s!"the argument patterns of the equation of `{Sig.funName r.head}` apply argument-wise \
       symbols only (`argsArgwiseB`)", argsArgwiseB registry r)
-
-/-- **The check carries over to a registry with the same rules**, save the one part that reads the
-normalizer (`argsArgwiseB`): the frontend decides `okB` once for a model with ground equations, for
-`baseRegistry`, and takes it to `registry`, whose rules are the same, with that part alone. -/
-theorem okB_of_sameRules {registry registry' : GRuleRegistry Sig}
-    {D : DestructorRules Sig.toGTermSignature} (h : okB registry D = true)
-    (hrules : registry'.rules = registry.rules)
-    (hco : registry'.constructorOnly = registry.constructorOnly)
-    (hargs : D.rules.all (argsArgwiseB registry') = true) : okB registry' D = true := by
-  simp only [okB, GRuleRegistry.freshPayloadCheck, hrules, hco, Bool.and_eq_true] at h ⊢
-  exact ⟨h.1, hargs⟩
 
 /-- `checks` are the parts of `okB`. -/
 theorem okB_iff_checks (registry : GRuleRegistry Sig) (D : DestructorRules Sig.toGTermSignature) :

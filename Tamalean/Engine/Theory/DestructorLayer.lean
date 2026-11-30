@@ -84,7 +84,7 @@ structure DestructorRules (TSig : GTermSignature) where
 /-- A model's equations whose right-hand side is a public ground term, such as
 `verify(sign(m, k), m, pk(k)) = true`: at most one per head, and no fresh name in a left-hand
 side.  They join the model's destructor equations in one layer (`DestructorRules.addGround`); the
-search's progress cases and the transfer from `baseRegistry` name them as a list of their own. -/
+search's progress cases name them as a list of their own. -/
 structure GroundRules (TSig : GTermSignature) where
   rules : List (GRewriteRule TSig)
   rhs_ground : ∀ r ∈ rules, GRewriteRule.publicGround r.rhs = true

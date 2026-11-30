@@ -32,7 +32,6 @@ import all Tamalean.Core.Normalized.DeconChain
 import all Tamalean.Core.Normalized.DestructorFreeSound
 import all Tamalean.Core.Normalized.FormulaInstSound
 import all Tamalean.Core.Normalized.FreshnessSound
-import all Tamalean.Core.Normalized.GroundConservativeSound
 import all Tamalean.Core.Normalized.LinearitySound
 import all Tamalean.Core.Normalized.ModuloTheorySound
 import all Tamalean.Core.Normalized.NodeSound
@@ -362,18 +361,11 @@ example : (HasRedundancyCriteria.criteria (registry := Tamalean.Test.Frontend.Bu
 
 /-- A model with a ground equation (`verify(sign(m, k), pk(k)) = true`) passes them too: its
 normalizer is not structural, but the layer of its destructor and ground equations has the construction
-laws (`RTheory.withDestructors_constructionLaws`).  So it has the criteria of the model without its
-ground equations (`baseRegistry`). -/
+laws (`RTheory.withDestructors_constructionLaws`). -/
 example : FreshNames.okB Tamalean.Test.Frontend.GroundEquations.GrPair.registry = true := by decide +kernel
 
 example : (HasRedundancyCriteria.criteria
     (registry := Tamalean.Test.Frontend.GroundEquations.GrPair.registry)).patterns.map (·.name) =
-      ["kuOffLayer", "kdUnadmittedRule", "kdUnadmittedPremise", "kdTwice", "kuCancels",
-        "illegalCoerce", "kdSecondArgument", "kdFresh", "impossibleChain"] :=
-  rfl
-
-example : (HasRedundancyCriteria.criteria
-    (registry := Tamalean.Test.Frontend.GroundEquations.GrPair.baseRegistry)).patterns.map (·.name) =
       ["kuOffLayer", "kdUnadmittedRule", "kdUnadmittedPremise", "kdTwice", "kuCancels",
         "illegalCoerce", "kdSecondArgument", "kdFresh", "impossibleChain"] :=
   rfl

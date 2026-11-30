@@ -1,10 +1,8 @@
 module
 
 public import Tamalean.Core
-public import Tamalean.Core.Normalized.GroundConservativeSound
 public import Tamalean.Theories.DHGroup
 meta import Tamalean.Core
-meta import Tamalean.Core.Normalized.GroundConservativeSound
 meta import Tamalean.Theories.DHGroup
 import Tamalean.Theories
 meta import Tamalean.Theories
@@ -19,20 +17,15 @@ is generated: the equation is not among `axioms`, and `verify` is not a destruct
 the destructor equations in the one layer of the model's equations
 (`DestructorRules.addGround`, `RTheory.withDestructors`).
 
-The block emits two registries with the same rules:
-
-* `baseRegistry` is the model without its ground equations;
-* `registry` is the model with all its equations.
-
-`GroundConservative.lean` relates them.  Each model below instantiates its
-`GroundExtension` with every side condition by `decide`.  Every theory has destructors (at
-least implicit pairing's `fst` and `snd`), so the base has one of two shapes:
+The block emits one registry, `registry`, the model with all its equations, as Tamarin has one
+theory with all of a model's equations.  Every theory has destructors (at least implicit
+pairing's `fst` and `snd`), so the layer below the ground equations has one of three shapes:
 
 * `GrPair`: no builtin, and only implicit pairing's destructors.
 * `GrDestr`: no builtin, with destructors (its own `extract`, and implicit pairing's `fst`
-  and `snd`).  The base carrier is `ofRTheoryCS`, as for any destructor model without a
-  builtin.
-* `GrDH`: `diffie-hellman` with destructors, the shape of `Tamalean/Examples/DH/Model.lean`.
+  and `snd`).
+* `GrDH`: `diffie-hellman` with destructors, the shape of `dh.spthy`
+  (`Tamalean/Examples/DH/Model.lean`).
 
 The rejection test pins the error for an equation that is neither a destructor equation nor
 a ground one.
@@ -60,30 +53,14 @@ namespace GrPair
 example : groundRules.rules = [verifyGroundAxiom] := rfl
 example : axioms = [fstAxiom, sndAxiom] := rfl
 example : protocolSig.isDestructor Fun.verify = false := rfl
-example : registry.rules = baseRegistry.rules := rfl
-example : rtheory.equations = baseRtheory.equations ++ groundRules.equations := by
-  erw [rtheory, baseRtheory, withDestructors_equations, withDestructors_equations, equationRules,
-    DestructorRules.addGround_equations, List.append_assoc]
-/-- The redex collapses in the model, and stays stuck in the base. -/
+/-- The model's equations are the destructor equations followed by the ground ones. -/
+example : rtheory.equations = (RTheory.ofAC (AC.ACSpec.empty _)).equations ++
+    destructors.equations ++ groundRules.equations := by
+  erw [rtheory, withDestructors_equations, equationRules, DestructorRules.addGround_equations,
+    List.append_assoc]
+/-- The redex collapses in the model. -/
 example : registry.theory.normTerm (redex (Sig := protocolSig) .verify .sign .pk) =
     .func .«true» [] := by decide
-example : baseRegistry.theory.normTerm (redex (Sig := protocolSig) .verify .sign .pk) =
-    redex (Sig := protocolSig) .verify .sign .pk := by decide
-
-/-- The conservativity setup, every check by `decide`. -/
-def groundExtension : GroundExtension baseRegistry registry where
-  base := _
-  destructors := destructors
-  ground := groundRules
-  composable := _
-  nodup := by decide
-  disjointB := ⟨by decide, by decide, by decide⟩
-  disjointV := ⟨by decide, by decide, by decide⟩
-  rules_eq := rfl
-  normB := rfl
-  normV := rfl
-  admissible := by decide
-  rhs_constructible := by decide
 
 /-- The carrier has the shape law (`RTheory.withDestructors_shapeLaw`): the builtin's own
 symbols and its groups' operations are no destructors, and every equation's head is a destructor
@@ -91,14 +68,11 @@ or its right-hand side, here `true`, a nullary constructor. -/
 example : registry.theory.ShapeLaw :=
   RTheory.withDestructors_shapeLaw _ _ _ _
     (fun f hf => by cases f <;> first | rfl | (revert hf; decide)) (by decide) (by decide)
-/-- The laws of both carriers that the completeness proofs read, emitted by the frontend
+/-- The laws of the carrier that the completeness proofs read, emitted by the frontend
 (`emitCarrierLaws`). -/
 example : Tamalean.Core.Refutation.Search.TableLaws registry := registry_tableLaws
-example : Tamalean.Core.Refutation.Search.TableLaws baseRegistry := baseRegistry_tableLaws
 example : Tamalean.Core.Refutation.Search.SearchFacts registry := registry_searchFacts
-example : Tamalean.Core.Refutation.Search.SearchFacts baseRegistry := baseRegistry_searchFacts
 example : Normalization.Generic registry.theory.normTerm := registry_generic
-example : Normalization.Generic baseRegistry.theory.normTerm := baseRegistry_generic
 /-- Over free constructors, the carrier has what the progress cases at `verify` and `true` read,
 with no heads of the base, emitted by the frontend (`emitGroundHeads`). -/
 example : Tamalean.Core.Refutation.Search.GroundHeads registry.theory groundRules fun _ => false :=
@@ -125,34 +99,17 @@ example : registry.theory.normTerm (.func .verify
     [.func .extract [.func .sign [.func .sign [.fresh 0, .fresh 1], .fresh 2]],
      .func .pk [.fresh 1]]) = .func .«true» [] := by decide
 
-def groundExtension : GroundExtension baseRegistry registry where
-  base := _
-  destructors := destructors
-  ground := groundRules
-  composable := _
-  nodup := by decide
-  disjointB := ⟨by decide, by decide, by decide⟩
-  disjointV := ⟨by decide, by decide, by decide⟩
-  rules_eq := rfl
-  normB := rfl
-  normV := rfl
-  admissible := by decide
-  rhs_constructible := by decide
-
 /-- The carrier has the shape law (`RTheory.withDestructors_shapeLaw`): the builtin's own
 symbols and its groups' operations are no destructors, and every equation's head is a destructor
 or its right-hand side, here `true`, a nullary constructor. -/
 example : registry.theory.ShapeLaw :=
   RTheory.withDestructors_shapeLaw _ _ _ _
     (fun f hf => by cases f <;> first | rfl | (revert hf; decide)) (by decide) (by decide)
-/-- The laws of both carriers that the completeness proofs read, emitted by the frontend
+/-- The laws of the carrier that the completeness proofs read, emitted by the frontend
 (`emitCarrierLaws`). -/
 example : Tamalean.Core.Refutation.Search.TableLaws registry := registry_tableLaws
-example : Tamalean.Core.Refutation.Search.TableLaws baseRegistry := baseRegistry_tableLaws
 example : Tamalean.Core.Refutation.Search.SearchFacts registry := registry_searchFacts
-example : Tamalean.Core.Refutation.Search.SearchFacts baseRegistry := baseRegistry_searchFacts
 example : Normalization.Generic registry.theory.normTerm := registry_generic
-example : Normalization.Generic baseRegistry.theory.normTerm := baseRegistry_generic
 /-- Over free constructors, the carrier has what the progress cases at `verify` and `true` read,
 with no heads of the base, emitted by the frontend (`emitGroundHeads`). -/
 example : Tamalean.Core.Refutation.Search.GroundHeads registry.theory groundRules fun _ => false :=
@@ -184,34 +141,17 @@ example : registry.theory.normTerm (.func .verify [
     .func .pk [.func .exp [.func .exp [.const "g", .fresh 2], .fresh 1]]]) =
       .func .«true» [] := by decide
 
-def groundExtension : GroundExtension baseRegistry registry where
-  base := _
-  destructors := destructors
-  ground := groundRules
-  composable := _
-  nodup := by decide
-  disjointB := ⟨by decide, by decide, by decide⟩
-  disjointV := ⟨by decide, by decide, by decide⟩
-  rules_eq := rfl
-  normB := rfl
-  normV := rfl
-  admissible := by decide
-  rhs_constructible := by decide
-
 /-- The carrier has the shape law (`RTheory.withDestructors_shapeLaw`): the builtin's own
 symbols and its groups' operations are no destructors, and every equation's head is a destructor
 or its right-hand side, here `true`, a nullary constructor. -/
 example : registry.theory.ShapeLaw :=
   RTheory.withDestructors_shapeLaw _ _ _ _
     (fun f hf => by cases f <;> first | rfl | (revert hf; decide)) (by decide) (by decide)
-/-- The laws of both carriers that the completeness proofs read, emitted by the frontend
+/-- The laws of the carrier that the completeness proofs read, emitted by the frontend
 (`emitCarrierLaws`). -/
 example : Tamalean.Core.Refutation.Search.TableLaws registry := registry_tableLaws
-example : Tamalean.Core.Refutation.Search.TableLaws baseRegistry := baseRegistry_tableLaws
 example : Tamalean.Core.Refutation.Search.SearchFacts registry := registry_searchFacts
-example : Tamalean.Core.Refutation.Search.SearchFacts baseRegistry := baseRegistry_searchFacts
 example : Normalization.Generic registry.theory.normTerm := registry_generic
-example : Normalization.Generic baseRegistry.theory.normTerm := baseRegistry_generic
 /-- The carrier has what the progress cases at `verify` and `true` read, with the builtin's
 symbols as the base's heads, emitted by the frontend (`emitGroundHeads`): the rule names `m` only
 inside `sign(m, k)`. -/
@@ -233,7 +173,7 @@ equation has a metavariable and mentions `true`, the head of a ground right-hand
 the carrier is not argument-wise (`destrOpaque`).  So it is no pattern the closer of irreducible
 applications reads (`caseArgsB`), the model's carrier does not have the law
 (`TableLaws.argsNormal`), and the frontend emits no `registry_tableLaws`: the model is outside
-the completeness theorem's class.  The model's base, without the equation, has it. -/
+the completeness theorem's class. -/
 
 tamarin_theory GrNested
 functions: f/1, true/0
@@ -243,7 +183,6 @@ end
 
 namespace GrNested
 example : equationRules.groundArgsB = false := by decide +kernel
-example : Tamalean.Core.Refutation.Search.TableLaws baseRegistry := baseRegistry_tableLaws
 /-- error: Unknown identifier `registry_tableLaws` -/
 #guard_msgs in
 example : Tamalean.Core.Refutation.Search.TableLaws registry := registry_tableLaws

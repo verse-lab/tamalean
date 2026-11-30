@@ -240,17 +240,15 @@ end XorNoUnion
 /-! ## With a ground equation
 
 A multiset model with a ground equation (`signing`'s `verify(sign(m, k), m, pk(k)) = true`) has
-two registries with the same rules: the model, whose carrier is the multiset theory with its
-destructor and ground equations in one layer (`equationRules`), and the model without its ground
-equation.  Each gets the exposure source over its own carrier.
+its carrier the multiset theory with its destructor and ground equations in one layer
+(`equationRules`), and the exposure source over that carrier.
 
 The model's carrier is not argument-wise at `verify`, which the ground equation rewrites, so the
 analysis would open every position of `verify`.  But no position of `verify` is open, and the
 normal form of a `verify` application exposes no name whether the equation applies (`true`) or
 not (the application itself).  So the analysis reads `verify` as argument-wise with its positions
-closed (`Exposure.groundArgwise`, `Exposure.argwiseExposure_groundArgwise`), as it reads it over
-the model without the ground equation, where `verify` is a constructor, and the two tables are
-the same. -/
+closed (`Exposure.groundArgwise`, `Exposure.argwiseExposure_groundArgwise`), as it reads a
+constructor. -/
 
 open Tamalean.Core.Frontend in
 tamarin_theory GroundUnion
@@ -270,10 +268,7 @@ namespace GroundUnion
 
 open Tamalean.Core Tamalean.Core.Exposure Tamalean.Core.Refutation.Interactive
 
-/-- Both registries have the source, each with its certificate. -/
-example : Refutation.Checker.CertifiedGraphSources baseRegistry
-    [baseRegistry_exposureGraphSource] := inferInstance
-
+/-- The model has the source, with its certificate. -/
 example : Refutation.Checker.CertifiedGraphSources registry [registry_exposureGraphSource] :=
   inferInstance
 
@@ -285,10 +280,9 @@ example : registry_exposureOpen =
 example : [registry_exposureOpen Fun.verify 0 3, registry_exposureOpen Fun.verify 1 3,
     registry_exposureOpen Fun.verify 2 3] = [false, false, false] := by decide
 
-/-- `verify` is no argument-wise head of the model's carrier, but the analysis reads it as one,
-as the carrier of the model without the ground equation is… -/
-example : [registry.theory.argwise Fun.verify, registry_exposureArgwise Fun.verify,
-    baseRegistry.theory.argwise Fun.verify] = [false, true, true] := by decide
+/-- `verify` is no argument-wise head of the model's carrier, but the analysis reads it as one… -/
+example : [registry.theory.argwise Fun.verify, registry_exposureArgwise Fun.verify] =
+    [false, true] := by decide
 
 /-- …by the law of the reading, which the model's carrier has. -/
 example : ArgwiseExposure registry.theory registry_exposureArgwise registry_exposureOpen :=
@@ -297,11 +291,8 @@ example : ArgwiseExposure registry.theory registry_exposureArgwise registry_expo
 /-- `S` and `V` draw names, and none reaches the attacker through an output: a signature hides
 its message (`signing` has no equation that extracts it), `pk` its key, and `verify` all its
 arguments. -/
-example : baseRegistry_exposureTable.map (fun e => (e.rule.name, e.sites.map (·.2.2))) =
+example : registry_exposureTable.map (fun e => (e.rule.name, e.sites.map (·.2.2))) =
     [("S", []), ("V", [])] := by decide
-
-/-- **The model's table is the same.** -/
-example : registry_exposureTable = baseRegistry_exposureTable := rfl
 
 /-- Reading the carrier's argument-wise heads alone, the analysis would open `verify`'s positions,
 and `V`'s output would be one through which `~n` reaches the attacker. -/

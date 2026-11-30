@@ -50,7 +50,6 @@ import all Tamalean.Core.Normalized.DeconChain
 import all Tamalean.Core.Normalized.DestructorFreeSound
 import all Tamalean.Core.Normalized.FormulaInstSound
 import all Tamalean.Core.Normalized.FreshnessSound
-import all Tamalean.Core.Normalized.GroundConservativeSound
 import all Tamalean.Core.Normalized.LinearitySound
 import all Tamalean.Core.Normalized.ModuloTheorySound
 import all Tamalean.Core.Normalized.NodeSound
@@ -375,12 +374,10 @@ example : (FullAttackerRequirements.requirements
     Tamalean.Examples.Minimal.MinimalPSK.destructors := rfl
 
 /-- So are `minimal.spthy`'s, the model the `.spthy` reader builds, and those of a model with a
-ground equation, with it and without it (`baseRegistry`), whose carrier the frontend builds with
-the ground equations on top (`GTheory.destructorNormal_addGround`). -/
+ground equation, whose carrier the frontend builds with the ground equations on top
+(`GTheory.destructorNormal_addGround`). -/
 example : FullAttackerRequirements Tamalean.Test.Spthy.MinimalExample.registry := inferInstance
 example : FullAttackerRequirements Tamalean.Test.Frontend.GroundEquations.GrPair.registry :=
-  inferInstance
-example : FullAttackerRequirements Tamalean.Test.Frontend.GroundEquations.GrPair.baseRegistry :=
   inferInstance
 example : FullAttackerRequirements Tamalean.Test.Frontend.GroundEquations.GrDestr.registry :=
   inferInstance
@@ -396,31 +393,24 @@ example : FullAttackerRequirements Tamalean.Test.Frontend.GroundEquations.GrDH.r
   inferInstance
 example : FullAttackerRequirements Tamalean.Examples.Xor.LAK06.registry := inferInstance
 example : FullAttackerRequirements Tamalean.Examples.DH.Dh.registry := inferInstance
-example : FullAttackerRequirements Tamalean.Examples.DH.Dh.baseRegistry := inferInstance
 
 -- The check is read off the registry's shape (`okB_of_default`), the kernel deciding only what
--- reads the protocol rules and the destructor equations, for every kind of model; a model with
--- ground equations carries it over from `baseRegistry` (`okB_of_sameRules`).
+-- reads the protocol rules and the destructor equations, for every kind of model, with ground
+-- equations or without.
 open Lean Meta in
 run_meta do
   for r in [``Tamalean.Examples.Minimal.MinimalPSK.registryFullAttacker,
       ``Tamalean.Test.Sources.MultisetSecrecy.registryFullAttacker,
       ``Tamalean.Test.Frontend.Builtins.FbXor.registryFullAttacker,
       ``Tamalean.Examples.Xor.LAK06.registryFullAttacker,
-      ``Tamalean.Examples.DH.Dh.baseRegistryFullAttacker,
-      ``Tamalean.Test.Frontend.GroundEquations.GrPair.baseRegistryFullAttacker] do
+      ``Tamalean.Examples.DH.Dh.registryFullAttacker,
+      ``Tamalean.Test.Frontend.GroundEquations.GrPair.registryFullAttacker] do
     unless (← proofConstants r).contains ``DestructorConstructions.okB_of_default do
       throwError "{r} does not read the check off the registry's shape"
-  for r in [``Tamalean.Examples.DH.Dh.registryFullAttacker,
-      ``Tamalean.Test.Frontend.GroundEquations.GrPair.registryFullAttacker] do
-    unless (← proofConstants r).contains ``DestructorConstructions.okB_of_sameRules do
-      throwError "{r} does not carry the check over from `baseRegistry`"
 
-/-- So are those of a model over xor with a ground equation (`builtins: xor, signing`), with it and
-without it: the layer with ground equations over xor (`Tamalean.Theories.Xor.Swap.destructorNormal_addGround`). -/
+/-- So are those of a model over xor with a ground equation (`builtins: xor, signing`): the layer
+with ground equations over xor (`Tamalean.Theories.Xor.Swap.destructorNormal_addGround`). -/
 example : FullAttackerRequirements Tamalean.Test.FullAttacker.Xor.XorSig.registry :=
-  inferInstance
-example : FullAttackerRequirements Tamalean.Test.FullAttacker.Xor.XorSig.baseRegistry :=
   inferInstance
 
 /-- A registry without `pub`, built by hand: the parts of `okB` it fails, as the frontend would

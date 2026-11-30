@@ -595,8 +595,7 @@ end RulesOnly
 /-- A model with a ground equation over Diffie-Hellman, `verify(sign(m, k), pk(k)) = true`, has the
 criterion too: its ground head `verify` normalizes to itself or to `true`, both off the theory's
 layer (`RTheory.withDestructors_offLayerRoots`), and the layer normalizes the theory's symbols
-as the theory does (`RTheory.withDestructors_layerAtomsLaw`).  So does its base registry, without the
-ground equation. -/
+as the theory does (`RTheory.withDestructors_layerAtomsLaw`). -/
 example : (Tamalean.Test.Frontend.GroundEquations.GrDH.registryNormalConstruction.inT Tamalean.Test.Frontend.GroundEquations.GrDH.Fun.exp,
     Tamalean.Test.Frontend.GroundEquations.GrDH.registryNormalConstruction.inT Tamalean.Test.Frontend.GroundEquations.GrDH.Fun.verify) =
       (true, false) := by
@@ -604,9 +603,6 @@ example : (Tamalean.Test.Frontend.GroundEquations.GrDH.registryNormalConstructio
 
 example : ReductionEvidence.transparent (R := HasRedundancyCriteria.criteria
     (registry := Tamalean.Test.Frontend.GroundEquations.GrDH.registry)) = [(.pair, 2)] := by decide
-
-example : ReductionEvidence.transparent (R := HasRedundancyCriteria.criteria
-    (registry := Tamalean.Test.Frontend.GroundEquations.GrDH.baseRegistry)) = [(.pair, 2)] := by decide
 
 /-! ## Axioms -/
 

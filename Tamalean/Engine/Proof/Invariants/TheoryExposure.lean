@@ -57,7 +57,7 @@ def theoryClosed (f : Sig.FunSym) : Bool :=
 the table closes at every position, such as `verify` of `builtins: signing`.  The carrier is not
 argument-wise there (`verify(sign(m, k), m, pk(k))` is `true`), but its normal form exposes no
 name either way (`argwiseExposure_groundArgwise`), so the analysis opens none of its positions,
-as it opens none over the model without its ground equations, where `verify` is a constructor. -/
+as it opens none of a constructor's. -/
 def groundArgwise (argw : Sig.FunSym → Bool) : Sig.FunSym → Bool :=
   fun f => argw f ||
     ((D.ruleFor f).any (fun r => GRewriteRule.publicGround r.rhs) && theoryClosed R D f)

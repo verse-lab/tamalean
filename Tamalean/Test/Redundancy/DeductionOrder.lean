@@ -236,16 +236,13 @@ end Chains
 
 /-! ## The repository's models -/
 
-/-- `dh_exponent.spthy` and the signed Diffie–Hellman example have the criterion, on both of the
-latter's registries. -/
+/-- `dh_exponent.spthy` and the signed Diffie–Hellman example have the criterion. -/
 example : Refutation.Checker.ReductionEvidence.kdBeforeKu
       (R := HasRedundancyCriteria.criteria (registry := Tamalean.Test.Spthy.DHExponent.registry))
       = true ∧
     Refutation.Checker.ReductionEvidence.kdBeforeKu
-      (R := HasRedundancyCriteria.criteria (registry := Tamalean.Examples.DH.Dh.registry)) = true ∧
-    Refutation.Checker.ReductionEvidence.kdBeforeKu
-      (R := HasRedundancyCriteria.criteria (registry := Tamalean.Examples.DH.Dh.baseRegistry))
-      = true := by decide
+      (R := HasRedundancyCriteria.criteria (registry := Tamalean.Examples.DH.Dh.registry)) = true
+      := by decide
 
 /-! ## Axioms -/
 

@@ -36,7 +36,7 @@ input of the transport is the faithfulness of the carrier (`registry_faithful`, 
 
 `free_not_faithful` shows the hypothesis has teeth: the free carrier is not faithful to
 `dhE`, so no statement modulo `dhE` can be obtained from the free semantics; nor is the carrier
-without the ground equation (`base_not_faithful`).
+without the ground equation (`withoutGround_not_faithful`).
 -/
 
 public section
@@ -175,12 +175,19 @@ theorem free_not_faithful :
   have heq := (h _ _).mp (Normalization.EquationalEq.equation hmem unitValuation)
   exact absurd heq (by decide)
 
-/-- **The carrier without the ground equation is not faithful to `dhE` either**: the theory below
-the model's ground equation (`baseRtheory`, of which the model's carrier is written) keeps the
+/-- **The model's theory without its ground equation**: Tamarin's DH group with the layer of the
+model's destructor equations alone, as `rtheory` is the group with all of them, the ground one
+among them.  The model declares no such theory; it is here to show what the ground equation
+adds. -/
+@[expose] def withoutGround : RTheory protocolSig.toGTermSignature :=
+  RTheory.withDestructors (Tamalean.Theories.DHGroup.rtheory theorySymbols) destructors
+    (Tamalean.Theories.DHGroup.rtheory_composable theorySymbols) ⟨by decide, by decide, by decide⟩
+
+/-- **The carrier without the ground equation is not faithful to `dhE` either**: it keeps the
 verify redex `verify(sign(~0, ~1), pk(~1))` apart from `true`.  So the model needs the ground
 equation, and statements over a carrier without it would not be statements modulo `dhE`. -/
-theorem base_not_faithful :
-    ¬ Normalization.IsNormalizingFor dhE (GTheory.ofRTheory baseRtheory).normTerm := by
+theorem withoutGround_not_faithful :
+    ¬ Normalization.IsNormalizingFor dhE (GTheory.ofRTheory withoutGround).normTerm := by
   intro h
   have heq := (h _ _).mp (Normalization.EquationalEq.equation verifyEq_mem
     (fun x => .fresh x.val))

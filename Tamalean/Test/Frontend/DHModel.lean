@@ -33,23 +33,18 @@ example : registry.rules = defaultAttackerRules protocolSig axioms builtinSymbol
 /- The attacker gets the theory-deconstruction rules (`d_exp`, …) of the builtin's symbols. -/
 example : builtinSymbols = [Fun.exp, Fun.mult, Fun.inv, Fun.one, Fun.DH_neutral] := rfl
 /- The carrier is Tamarin's full DH theory with the model's equations in one layer on top of it:
-the destructor equations alone in `baseRtheory`, and with the ground verify equation in
-`rtheory`.  So `E` is the union of the three. -/
+the destructor equations and the ground verify equation (`equationRules`).  So `E` is the union of
+the three. -/
 example : registry.theory = GTheory.ofRTheory rtheory := rfl
-example : baseRtheory.equations
-    = (Tamalean.Theories.DHGroup.rtheory theorySymbols).equations ++ destructors.equations := rfl
-example : rtheory.equations = baseRtheory.equations ++ groundRules.equations := by
-  erw [rtheory, baseRtheory, withDestructors_equations, withDestructors_equations, equationRules,
-    DestructorRules.addGround_equations, List.append_assoc]
+example : rtheory.equations = (Tamalean.Theories.DHGroup.rtheory theorySymbols).equations ++
+    destructors.equations ++ groundRules.equations := by
+  erw [rtheory, withDestructors_equations, equationRules, DestructorRules.addGround_equations,
+    List.append_assoc]
 /- The ground rules hold exactly the upstream equation, and nothing else. -/
 example : groundRules.rules = [verifyGroundAxiom] := rfl
 example : groundRules.equations =
     [(.func Fun.verify [.func Fun.sign [.metaVar ⟨0⟩, .metaVar ⟨1⟩], .func Fun.pk [.metaVar ⟨1⟩]],
       .func Fun.«true» [])] := rfl
-/- The base registry is the same model without the verify equation: same rules, and the
-previous carrier. -/
-example : baseRegistry.rules = registry.rules := rfl
-example : baseRegistry.theory = GTheory.ofRTheory baseRtheory := rfl
 /- `verify` and `true` stay constructors: the attacker keeps `c_verify` and `c_true`. -/
 example : protocolSig.isDestructor Fun.verify = false := rfl
 example : protocolSig.isDestructor Fun.«true» = false := rfl
@@ -65,13 +60,13 @@ example : axioms.drop 6 = [fstAxiom, sndAxiom] := rfl
 example : extractAxiom.rule.valid = true := rfl
 example : ex5Axiom.rule.valid = true := rfl
 
-/- The leaf tactics get the DH group's lemma set on both registries: the carrier is a carrier
-of the DH group through the layer of the model's equations, with the ground one or without. -/
-example : (inferInstance : Tamalean.Core.Refutation.Leaf.LeafTheory baseRegistry).fact =
-    (Tamalean.Theories.DHGroup.DHCarrier baseRegistry.theory Fun.exp Fun.mult Fun.inv Fun.one
-        Fun.DH_neutral ∧ Tamalean.Core.Refutation.Leaf.ACAt baseRegistry.theory Fun.mult ∧
-      Std.Associative (Tamalean.Core.Refutation.Leaf.opN baseRegistry.theory Fun.mult) ∧
-      Std.Commutative (Tamalean.Core.Refutation.Leaf.opN baseRegistry.theory Fun.mult)) := rfl
+/- The leaf tactics get the DH group's lemma set: the carrier is a carrier of the DH group through
+the layer of the model's equations, the ground one among them. -/
+example : (inferInstance : Tamalean.Core.Refutation.Leaf.LeafTheory registry).fact =
+    (Tamalean.Theories.DHGroup.DHCarrier registry.theory Fun.exp Fun.mult Fun.inv Fun.one
+        Fun.DH_neutral ∧ Tamalean.Core.Refutation.Leaf.ACAt registry.theory Fun.mult ∧
+      Std.Associative (Tamalean.Core.Refutation.Leaf.opN registry.theory Fun.mult) ∧
+      Std.Commutative (Tamalean.Core.Refutation.Leaf.opN registry.theory Fun.mult)) := rfl
 example : (inferInstance : Tamalean.Core.Refutation.Leaf.LeafTheory registry).attrs =
     ["tamalean_dh", "tamalean_ac"] := rfl
 

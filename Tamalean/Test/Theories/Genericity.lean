@@ -20,8 +20,8 @@ mention, fresh or public, reflects equality of their normal forms.  This file ch
 carriers of the frontend's models over the builtin theories are generic, and that the free
 constructors are one instance:
 
-* Diffie–Hellman (`dh.spthy`, with its ground equation `verify(sign(m, k), m, pk(k)) = true`, and
-  its base model without it), xor (LAK06) and multiset union (`multiset_secrecy.spthy`): their
+* Diffie–Hellman (`dh.spthy`, with its ground equation `verify(sign(m, k), m, pk(k)) = true`),
+  xor (LAK06) and multiset union (`multiset_secrecy.spthy`): their
   equations, the builtin's with the destructors' and the ground ones, mention no name
   (`Equations.nameFree`), so their carriers are generic (`ModuloTheory.generic`);
 * the free constructors (`GTheory.free`) and every carrier argument-wise at every constructor
@@ -45,17 +45,12 @@ section DH
 
 open Tamalean.Examples.DH.Dh
 
--- The equations of `dh.spthy`, ground equation included, and of its base model mention no name.
+-- The equations of `dh.spthy`, ground equation included, mention no name.
 #guard (ModuloTheory.equations registry).nameFree
-#guard (ModuloTheory.equations baseRegistry).nameFree
 
-/-- `dh.spthy`'s carrier is generic, with its ground equation… -/
+/-- `dh.spthy`'s carrier is generic, with its ground equation. -/
 example : Normalization.Generic registry.theory.normTerm :=
   ModuloTheory.generic registry (by decide +kernel)
-
-/-- …and without it. -/
-example : Normalization.Generic baseRegistry.theory.normTerm :=
-  ModuloTheory.generic baseRegistry (by decide +kernel)
 
 end DH
 

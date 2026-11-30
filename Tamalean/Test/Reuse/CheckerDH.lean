@@ -57,10 +57,10 @@ private def gxy : S.GTermPattern := ex (ex (cst "g") (mv 2)) (mv 3)
 private def gyx : S.GTermPattern := ex (ex (cst "g") (mv 3)) (mv 2)
 private def gxx : S.GTermPattern := ex (ex (cst "g") (mv 2)) (mv 2)
 
-example : checkReduction baseRegistry (ctxD (neClause gxy gyx)) (.instantiate (neClause gxy gyx)
+example : checkReduction registry (ctxD (neClause gxy gyx)) (.instantiate (neClause gxy gyx)
     [] [(⟨60⟩, ⟨8⟩)]) = some [] := by decide
 
-example : (checkReduction baseRegistry (ctxD (neClause gxy gxx)) (.instantiate (neClause gxy gxx)
+example : (checkReduction registry (ctxD (neClause gxy gxx)) (.instantiate (neClause gxy gxx)
     [] [(⟨60⟩, ⟨8⟩)])).map List.length = some 1 := by decide
 
 /-! ## A guard matched modulo the theory -/
@@ -83,8 +83,8 @@ private def isInstance (φ : NNFFormula S) (σ : Bindings S) (ρ : List (TimeMet
   | _ => false
 
 /-- The theory's AC symbol is `mult`, and `('g'^?3)^?4` is `'g'^(?3*?4)` in normal form. -/
-example : acSymbols baseRegistry.theory = [Fun.mult] := by decide
-example : normPat baseRegistry.theory (ex (ex g (mv 3)) (mv 4)) = ex g (mu (mv 3) (mv 4)) := by
+example : acSymbols registry.theory = [Fun.mult] := by decide
+example : normPat registry.theory (ex (ex g (mv 3)) (mv 4)) = ex g (mu (mv 3) (mv 4)) := by
   decide
 
 private def secret (k : S.GTermPattern) : GActionPattern S := .ProtoAction .Secret [mv 1, mv 2, k]
@@ -108,18 +108,18 @@ example : matchActionPat (.K (mv 52)) (.K (ex (ex g (mv 4)) (mv 3))) σC = none 
 
 /-- Modulo the theory it does: the search takes the instance, and the checker refutes both
 guards and the consequence, so the branch closes. -/
-example : isInstance (seed fOrd) σC ρ2 (saturationMove? baseRegistry ctxC {}) = true := by
+example : isInstance (seed fOrd) σC ρ2 (saturationMove? registry ctxC {}) = true := by
   decide
-example : checkReduction baseRegistry ctxC (.instantiate (seed fOrd) σC ρ2) = some [] := by
+example : checkReduction registry ctxC (.instantiate (seed fOrd) σC ρ2) = some [] := by
   decide
 
 /-- An instance taken at bindings equal modulo the theory is not taken again. -/
-example : (saturationMove? baseRegistry ctxC
+example : (saturationMove? registry ctxC
     { applied := [(seed fOrd, [(⟨52⟩, ex g (mu (mv 3) (mv 4))), (⟨51⟩, mv 2), (⟨50⟩, mv 1)],
       ρ2)] }).isNone = true := by decide
 
 /-- A key with other exponents does not match. -/
-example : (saturationMove? baseRegistry
+example : (saturationMove? registry
     [.formula (seed fOrd), .observed (secret (ex (ex g (mv 3)) (mv 4))) ⟨1⟩,
      .observed (.K (ex (ex g (mv 4)) (mv 4))) ⟨2⟩, .ltIdx ⟨1⟩ ⟨2⟩] {}).isNone = true := by
   decide
@@ -132,7 +132,7 @@ private def ctx3 : Ctx S :=
 
 example : isInstance (seed fOrd)
     [(⟨52⟩, ex (ex (ex g (mv 3)) (mv 4)) (mv 5)), (⟨51⟩, mv 2), (⟨50⟩, mv 1)] ρ2
-    (saturationMove? baseRegistry ctx3 {}) = true := by decide
+    (saturationMove? registry ctx3 {}) = true := by decide
 
 /-- `K(('g'^x)^y) @ #i & Corrupt(x) @ #j ==> #j < #i`: the syntactic matcher of `K` binds
 `x := ?1`, but the `Corrupt` observation needs `x := ?2`, the matcher with the exponents
@@ -146,7 +146,7 @@ private def ctxS : Ctx S :=
    .observed (.ProtoAction .Corrupt [mv 2]) ⟨2⟩, .ltIdx ⟨1⟩ ⟨2⟩]
 
 example : isInstance (seed fSwap) [(⟨51⟩, mv 1), (⟨50⟩, mv 2)] ρ2
-    (saturationMove? baseRegistry ctxS {}) = true := by decide
+    (saturationMove? registry ctxS {}) = true := by decide
 
 /-- The same exponents swap in an equality guard: `k = ('g'^x)^y` binds `y` once the actions fix
 `k` and `x`, and with `x := ?2` only matching modulo the theory binds it, `y := ?1`. -/
@@ -157,14 +157,14 @@ private def ctxE : Ctx S := .formula (seed fEq) :: ctxS.drop 1
 
 private def σE : Bindings S := [(⟨52⟩, mv 1), (⟨51⟩, mv 2), (⟨50⟩, ex (ex g (mv 1)) (mv 2))]
 
-example : isInstance (seed fEq) σE ρ2 (saturationMove? baseRegistry ctxE {}) = true := by decide
-example : checkReduction baseRegistry ctxE (.instantiate (seed fEq) σE ρ2) = some [] := by decide
+example : isInstance (seed fEq) σE ρ2 (saturationMove? registry ctxE {}) = true := by decide
+example : checkReduction registry ctxE (.instantiate (seed fEq) σE ρ2) = some [] := by decide
 
 /-- Syntactically the equality has no matcher, and modulo the theory it has exactly this one. -/
-example : (matchEqGuards baseRegistry.theory (Thunk.mk fun _ => [Fun.mult]) false [] 1
+example : (matchEqGuards registry.theory (Thunk.mk fun _ => [Fun.mult]) false [] 1
     [⟨50⟩, ⟨51⟩, ⟨52⟩] [⟨50⟩, ⟨51⟩] true [.mEq (mv 50) (ex (ex g (mv 51)) (mv 52))]
     [(⟨51⟩, mv 2), (⟨50⟩, ex (ex g (mv 1)) (mv 2))] ρ2).isEmpty = true := by decide
-example : (matchEqGuards baseRegistry.theory (Thunk.mk fun _ => [Fun.mult]) true [] 1
+example : (matchEqGuards registry.theory (Thunk.mk fun _ => [Fun.mult]) true [] 1
     [⟨50⟩, ⟨51⟩, ⟨52⟩] [⟨50⟩, ⟨51⟩] true [.mEq (mv 50) (ex (ex g (mv 51)) (mv 52))]
     [(⟨51⟩, mv 2), (⟨50⟩, ex (ex g (mv 1)) (mv 2))] ρ2) = [(σE, ρ2)] := by decide
 
