@@ -186,7 +186,6 @@ public import Tamalean.Core.Theory.SpineSpec
 public import Tamalean.Core.Theory.SpineSubterm
 public import Tamalean.Core.Theory.TheorySound
 public import Tamalean.Core.Theory.TermOrderSound
-public import Tamalean.Core.Proof.Sources.TheorySources
 public import Tamalean.Core.Normalized.TraceFormula
 public import Tamalean.Core.Proof.Matching.UnifySound
 public import Tamalean.Core.Proof.Matching.ValuationsBridge
