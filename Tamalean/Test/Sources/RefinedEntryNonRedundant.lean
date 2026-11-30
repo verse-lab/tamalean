@@ -42,7 +42,7 @@ decrypted down to the nonce each received, where the chain waits; its refined so
 **`nonce_secrecy`** (Tamarin: 54 steps).  With `types` seeded into the search instead
 (`certify with_nonredundant [typesLemma]`), the search instantiates it at every receiving step and
 gives no verdict in 30 minutes.  With the refined table, and the frontend's table of premise goals
-behind it, `certify` finds a plan of 344 nodes and 142 leaves, 117 of them closed by the closer for
+behind it, `certify` finds a plan of 294 nodes and 142 leaves, 117 of them closed by the closer for
 a fresh name taken twice, in a few seconds, under the default `maxHeartbeats` of 200,000.  The kernel checks that plan in pieces
 of at most 200 nodes (`tamalean.kernelPieceNodes`), each in a declaration of its own: in one
 declaration the Lean process peaked at 6.8 GB.  It is stated at the end of this file, with
@@ -364,18 +364,20 @@ run_cmd do
 set_option Elab.async false in
 set_option tamalean.certifyStats true in
 /--
-info: certify: the kernel checks the plan of 344 nodes in 2 pieces: 168 nodes in the goal's declaration, [177] in auxiliary theorems
+info: certify: the kernel checks the plan of 294 nodes in 2 pieces: 142 nodes in the goal's declaration, [153] in auxiliary theorems
 ---
-info: certify: plan of 344 nodes, 142 leaves, all by a reflected closer: clashEquation ×8, freshTwiceClash ×117, openContra ×17, 9 eager splits, 0 merges, checked over non-redundant traces
+info: certify: plan of 294 nodes, 142 leaves, all by a reflected closer: clashEquation ×8, freshTwiceClash ×117, openContra ×17, 9 eager splits, 0 merges, checked over non-redundant traces
 ---
-info: certify: census: substitute 74, nodeEq 39, freshUnique 38, solveAction 32, kuImplicit 9, decomposeFormula 3, openExistsMsg 3, chainUnique 1, openExistsAction 1, openExistsFormula 1, solvePremise 1; 61 substitute steps right after a source case or table entry; 272 nodes below a fresh name's source, 0 of them below a freshUnique at its case
+info: certify: census: nodeEq 39, freshUnique 38, solveAction 32, substitute 24, kuImplicit 9, decomposeFormula 3, openExistsMsg 3, chainUnique 1, openExistsAction 1, openExistsFormula 1, solvePremise 1; 11 substitute steps right after a source case or table entry; 230 nodes below a fresh name's source, 193 of them below a freshUnique at its case
 -/
 #guard_msgs in
 /-- **NSLPK3's `nonce_secrecy`** (Tamarin: 54 steps), by `certify` over the refined entries and the
 frontend's table of premise goals, under the default `maxHeartbeats` and with `Elab.async false`;
 the kernel checks its plan in pieces.  The premise entry of `Secret` brings the role's steps and
-set-up with it: the plan solves one premise where the refined table alone leaves it eleven (344
-nodes where it had 348, 142 leaves either way). -/
+set-up with it: the plan solves one premise where the refined table alone leaves it eleven, with
+142 leaves either way.  The tables' cases come with their own definitions substituted
+(`Search.keepCase`), so 11 of the plan's 24 substitutions follow a table's case, where 61 of 74
+did when every use substituted them (294 nodes, where it had 344). -/
 theorem nonce_secrecy : Lemmas.nonce_secrecy := by
   certify
 

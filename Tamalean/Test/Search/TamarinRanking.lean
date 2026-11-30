@@ -114,7 +114,6 @@ solve( Secret( ?0, ?1, ?2 ) @ #0 )
     solve( !KU( senc(<'1', ?2>, ?7) ) @ #8 )
       case 1/3 Register_psk+fr+Init_A+I_1_send+irecv+coerce
         [substitute]
-        [substitute]
         [freshUnique]
         [nodeEq]
         [substitute]
@@ -122,14 +121,12 @@ solve( Secret( ?0, ?1, ?2 ) @ #0 )
           case 1/3 Register_psk+fr+Reveal_psk+irecv+coerce
             by contradiction
           case 2/3 kd_snd+kd_sdec+Register_psk+fr+Init_A+I_1_send+irecv+coerce
-            [substitute]
             [freshUnique]
             [nodeEq]
             [substitute]
             [substitute]
             solve( !KU( ?7 ) @ #34 )
               case 1/3 Register_psk+fr+Reveal_psk+irecv+coerce
-                [substitute]
                 [freshUnique]
                 [nodeEq]
                 [rewriteObserved]
@@ -146,7 +143,6 @@ solve( Secret( ?0, ?1, ?2 ) @ #0 )
         [kuImplicit]
         solve( !KU( ?7 ) @ #15 )
           case 1/3 Register_psk+fr+Reveal_psk+irecv+coerce
-            [substitute]
             [freshUnique]
             [nodeEq]
             [rewriteObserved]
@@ -161,14 +157,12 @@ solve( Secret( ?0, ?1, ?2 ) @ #0 )
       case 1/3 Register_psk+fr+Reveal_psk+irecv+coerce
         by contradiction
       case 2/3 kd_snd+kd_sdec+Register_psk+fr+Init_A+I_1_send+irecv+coerce
-        [substitute]
         [freshUnique]
         [nodeEq]
         [substitute]
         [substitute]
         solve( !KU( ?7 ) @ #28 )
           case 1/3 Register_psk+fr+Reveal_psk+irecv+coerce
-            [substitute]
             [freshUnique]
             [nodeEq]
             [rewriteObserved]
@@ -202,7 +196,6 @@ solve( Running( ?0, ?1, <?2, <?3, ?4>> ) @ #0 )
         [kuImplicit]
         solve( !KU( ?9 ) @ #13 )
           case 1/3 Register_psk+fr+Reveal_psk+irecv+coerce
-            [substitute]
             [freshUnique]
             [nodeEq]
             [rewriteObserved]
@@ -226,7 +219,6 @@ solve( !KU( senc(<'2', h(?2)>, ?7) ) @ #5 )
   case 1/3 Register_psk+fr+Init_A+I_1_send+irecv+coerce
     by contradiction
   case 2/3 Register_psk+fr+Init_B+R_1_receive+isend+B_2_send+irecv+coerce
-    [substitute]
     [freshUnique]
     [nodeEq]
     by contradiction
@@ -234,7 +226,6 @@ solve( !KU( senc(<'2', h(?2)>, ?7) ) @ #5 )
     [kuImplicit]
     solve( !KU( ?7 ) @ #16 )
       case 1/3 Register_psk+fr+Reveal_psk+irecv+coerce
-        [substitute]
         [freshUnique]
         [nodeEq]
         [rewriteObserved]
@@ -260,7 +251,6 @@ solve( (φ)  ∥ (ψ) )
       case 1/3 Register_psk+fr+Init_A+I_1_send+irecv+coerce
         by contradiction
       case 2/3 Register_psk+fr+Init_B+R_1_receive+isend+B_2_send+irecv+coerce
-        [substitute]
         [freshUnique]
         [nodeEq]
         by contradiction
@@ -268,7 +258,6 @@ solve( (φ)  ∥ (ψ) )
         [kuImplicit]
         solve( !KU( ?7 ) @ #16 )
           case 1/3 Register_psk+fr+Reveal_psk+irecv+coerce
-            [substitute]
             [freshUnique]
             [nodeEq]
             [rewriteObserved]

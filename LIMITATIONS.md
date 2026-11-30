@@ -695,8 +695,9 @@ and 316 with the constructions at the goal; no verdict changes. Not there yet:
   entry per premise of a rule where Tamarin has a source per fact (NSLPK3: 10
   entries for 5 facts), each unified with the rule's premise when it is
   computed, where Tamarin unifies at a use;
-- a case keeps its equations as constraints, where Tamarin applies the case's
-  substitution (as for table entries, §2).
+- a case keeps the definitions of the goal's names as equations, where Tamarin
+  applies the case's substitution to the goal too; those of its own names are
+  substituted by the entry's plan (as for table entries, §2).
 
 ## 2. Default source analysis
 
@@ -852,8 +853,23 @@ there yet:
   symbols either. A `KU` of a product is split into the `KU` of its atoms
   (the product split), where the context tells which atoms survive, and solved
   by the rules otherwise;
-- a case keeps its equations as constraints, where Tamarin applies the case's
-  substitution;
+- a case keeps the definitions of the goal's names as equations, which a use
+  turns into equations between the case's terms and the use's, where Tamarin
+  applies the case's substitution to the source's goal too and unifies at the
+  use. The definitions of the case's own names, those above the goal's
+  ceilings, are substituted by the last steps of the entry's plan
+  (`Search.keepCase`), as Tamarin substitutes them when it stores a source
+  (`refineSource`), so that no use substitutes them again. A case keeps them
+  as they are where the substitutions would put a name of the goal under a
+  normal-form condition of the case that had none: a use whose pattern for that
+  name need not have a normal-form instance could no longer rename the case
+  (`SourceEntry.casesSafe`), and the entry would decline there. Each such step
+  costs the kernel what a `substitute` step of a plan costs, once per entry
+  instead of at every use: over WireGuard's carrier, where the checker writes
+  every constraint a substitution rewrites in normal form, a step costs about
+  0.2 s, and the kernel's check of the model's raw table took 99 s where it
+  took 45 s without them (2026-11-30); over free constructors a step costs a few
+  milliseconds;
 - an entry applies where its goal's constraints occur in the context as they
   are, renamed; the goal of a fresh name, `isFresh` of the query, is found as the
   sort condition the `fr` node of the step that takes `Fr` of it brings

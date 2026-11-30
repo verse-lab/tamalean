@@ -23,6 +23,9 @@ On `minimal.spthy`, the running example:
   entry's leaves, the cases among them (`SourceEntry.checks`, of the checker's entry the
   unfolding builds, `Unfolded.entry`): with the model's criteria data,
   and with the data of no criteria, the table over every trace;
+* **each case with its own definitions substituted**: the plan of an entry ends at every case
+  with the substitution of the definitions of the case's own names (`Search.keepCase`), which
+  the plan sizes below count, and the goal's constraints stay as written;
 * **the tables in a comparison form**, one line per case: the goal after the case's equations,
   the rule at the goal's slot, the sending rule with its output, the rules that produce the
   premises solved inside the entry, the chain's deconstruction steps, the `KU` goals left open
@@ -109,6 +112,17 @@ private def tableAll : List (Unfolded protocolSig) := unfoldTable registry {}
 #guard table.map (·.entry.cases.length) == [3, 2, 3]
 #guard tableAll.map (·.entry.cases.length) == [3, 2, 3, 3]
 
+/-- Every case of the entries has its goal's constraints as written, and no definition of one of
+its own names left to substitute (`Search.ownSubstitutionMove?`): the plan substituted them all,
+and none of the goal's names. -/
+private def ownSubstituted (D : CriteriaData protocolSig) (t : List (Unfolded protocolSig)) :
+    Bool :=
+  t.all fun u => u.entry.cases.all fun c =>
+    u.entry.goal.all c.contains &&
+      (ownSubstitutionMove? registry D (ctxTermCeil u.entry.goal) (Supply.ofCtx c) c).isNone
+
+#guard ownSubstituted D table && ownSubstituted {} tableAll
+
 -- the fuel of the bounded search drops no branch of this model
 #guard [1, 2, 3].all fun fuel =>
   (unfoldTable registry D fuel).map (fun u => (u.entry.cases.length, u.dropped)) ==
@@ -121,14 +135,14 @@ private def tableAll : List (Unfolded protocolSig) := unfoldTable registry {}
 `fresh`. -/
 
 /--
-info: KU(senc(?0, ?1)): 3 cases, 5 closed at once, 0 dropped by the search, plan of 21 nodes
+info: KU(senc(?0, ?1)): 3 cases, 5 closed at once, 0 dropped by the search, plan of 25 nodes
   KU(senc(pair($1, ~?7), ~?1)) by coerce | I_1_send sends Out(senc(pair($1, ~?7), ~?1)) | premises from Init_A, Register_psk | open KU: —
   KU(senc(pair($2, h(?7)), ~?1)) by coerce | B_2_send sends Out(senc(pair($2, h(?7)), ~?1)) | premises from R_1_receive, Init_B, Register_psk | open KU: senc(pair($1, ?7), ~?1)
   KU(senc(?0, ?1)) by ku_senc | open KU: — | KU that is no goal: ?1, ?0
-KU(h(?0)): 2 cases, 5 closed at once, 0 dropped by the search, plan of 19 nodes
+KU(h(?0)): 2 cases, 5 closed at once, 0 dropped by the search, plan of 21 nodes
   KU(h(?0)) by coerce | B_2_send sends Out(senc(pair($2, h(?0)), ~?5)) | premises from R_1_receive, Init_B, Register_psk | chain kd_sdec, kd_snd | open KU: senc(pair($1, ?0), ~?5), ~?5
   KU(h(?0)) by ku_h | open KU: — | KU that is no goal: ?0
-KU(~?0): 3 cases, 17 closed at once, 0 dropped by the search, plan of 36 nodes
+KU(~?0): 3 cases, 17 closed at once, 0 dropped by the search, plan of 39 nodes
   KU(~?0) by coerce | Reveal_psk sends Out(~?0) | premises from Register_psk | open KU: —
   KU(~?0) by coerce | I_1_send sends Out(senc(pair($1, ~?0), ~?5)) | premises from Init_A, Register_psk | chain kd_sdec, kd_snd | open KU: ~?5
   KU(~?0) by gen_fresh | open KU: —
@@ -149,18 +163,18 @@ info: [("forbidden pattern 8", 4), ("forbidden pattern 7", 4), ("sortedClash", 2
 /-! **Over every trace.** -/
 
 /--
-info: KU(senc(?0, ?1)): 3 cases, 10 closed at once, 0 dropped by the search, plan of 31 nodes
+info: KU(senc(?0, ?1)): 3 cases, 10 closed at once, 0 dropped by the search, plan of 35 nodes
   KU(senc(pair($1, ~?7), ~?1)) by coerce | I_1_send sends Out(senc(pair($1, ~?7), ~?1)) | premises from Init_A, Register_psk | open KU: —
   KU(senc(pair($2, h(?7)), ~?1)) by coerce | B_2_send sends Out(senc(pair($2, h(?7)), ~?1)) | premises from R_1_receive, Init_B, Register_psk | open KU: senc(pair($1, ?7), ~?1)
   KU(senc(?0, ?1)) by ku_senc | open KU: — | KU that is no goal: ?1, ?0
-KU(h(?0)): 2 cases, 10 closed at once, 0 dropped by the search, plan of 30 nodes
+KU(h(?0)): 2 cases, 10 closed at once, 0 dropped by the search, plan of 32 nodes
   KU(h(?0)) by coerce | B_2_send sends Out(senc(pair($2, h(?0)), ~?5)) | premises from R_1_receive, Init_B, Register_psk | chain kd_sdec, kd_snd | open KU: senc(pair($1, ?0), ~?5), ~?5
   KU(h(?0)) by ku_h | open KU: — | KU that is no goal: ?0
-KU(pair(?0, ?1)): 3 cases, 10 closed at once, 0 dropped by the search, plan of 31 nodes
+KU(pair(?0, ?1)): 3 cases, 10 closed at once, 0 dropped by the search, plan of 34 nodes
   KU(pair($1, ~?1)) by coerce | I_1_send sends Out(senc(pair($1, ~?1), ~?6)) | premises from Init_A, Register_psk | chain kd_sdec | open KU: ~?6
   KU(pair($2, h(?7))) by coerce | B_2_send sends Out(senc(pair($2, h(?7)), ~?6)) | premises from R_1_receive, Init_B, Register_psk | chain kd_sdec | open KU: senc(pair($1, ?7), ~?6), ~?6
   KU(pair(?0, ?1)) by ku_pair | open KU: — | KU that is no goal: ?1, ?0
-KU(~?0): 3 cases, 17 closed at once, 0 dropped by the search, plan of 38 nodes
+KU(~?0): 3 cases, 17 closed at once, 0 dropped by the search, plan of 41 nodes
   KU(~?0) by coerce | Reveal_psk sends Out(~?0) | premises from Register_psk | open KU: —
   KU(~?0) by coerce | I_1_send sends Out(senc(pair($1, ~?0), ~?5)) | premises from Init_A, Register_psk | chain kd_sdec, kd_snd | open KU: ~?5
   KU(~?0) by gen_fresh | open KU: —
@@ -171,16 +185,16 @@ KU(~?0): 3 cases, 17 closed at once, 0 dropped by the search, plan of 38 nodes
 /-! **Without the premises solved**, `Reveal_psk`'s case waits at its output. -/
 
 /--
-info: KU(senc(?0, ?1)): 4 cases, 4 closed at once, 0 dropped by the search, plan of 15 nodes
+info: KU(senc(?0, ?1)): 4 cases, 4 closed at once, 0 dropped by the search, plan of 19 nodes
   KU(senc(?0, ?1)) by coerce | Reveal_psk sends Out(?2) | open KU: — | open premises: Psk(?3, ?4, ?2) | chain left: (#1, 0) ~~> (#0, 0) waits at ?2
   KU(senc(pair($1, ~?7), ?1)) by coerce | I_1_send sends Out(senc(pair($1, ~?7), ?1)) | open KU: — | open premises: Setup_I(?3, ~?4, ?5, ?1)
   KU(senc(pair($2, h(?7)), ?1)) by coerce | B_2_send sends Out(senc(pair($2, h(?7)), ?1)) | open KU: — | open premises: St_R_1(?3, ~?4, ?5, ?1, ?7)
   KU(senc(?0, ?1)) by ku_senc | open KU: — | KU that is no goal: ?1, ?0
-KU(h(?0)): 3 cases, 4 closed at once, 0 dropped by the search, plan of 14 nodes
+KU(h(?0)): 3 cases, 4 closed at once, 0 dropped by the search, plan of 16 nodes
   KU(h(?0)) by coerce | Reveal_psk sends Out(?1) | open KU: — | open premises: Psk(?2, ?3, ?1) | chain left: (#1, 0) ~~> (#0, 0) waits at ?1
   KU(h(?0)) by coerce | B_2_send sends Out(senc(pair($2, h(?0)), ?5)) | chain kd_sdec, kd_snd | open KU: — | KU that is no goal: ?5 | open premises: St_R_1(?2, ~?3, ?4, ?5, ?0)
   KU(h(?0)) by ku_h | open KU: — | KU that is no goal: ?0
-KU(~?0): 3 cases, 14 closed at once, 0 dropped by the search, plan of 26 nodes
+KU(~?0): 3 cases, 14 closed at once, 0 dropped by the search, plan of 28 nodes
   KU(~?0) by coerce | Reveal_psk sends Out(?1) | open KU: — | open premises: Psk(?2, ?3, ?1) | chain left: (#1, 0) ~~> (#0, 0) waits at ?1
   KU(~?0) by coerce | I_1_send sends Out(senc(pair($1, ~?0), ?5)) | chain kd_sdec, kd_snd | open KU: — | KU that is no goal: ?5 | open premises: Setup_I(?2, ~?3, ?4, ?5)
   KU(~?0) by gen_fresh | open KU: —
@@ -208,10 +222,10 @@ abbrev D : CriteriaData protocolSig :=
 /-! **With the criteria**: Tamarin's `KU(~t)` has the cases `Setup` and `fresh`. -/
 
 /--
-info: KU(senc(?0, ?1)): 2 cases, 4 closed at once, 0 dropped by the search, plan of 12 nodes
+info: KU(senc(?0, ?1)): 2 cases, 4 closed at once, 0 dropped by the search, plan of 15 nodes
   KU(senc(?0, ~?1)) by coerce | Wrap sends Out(senc(?0, ~?1)) | premises from Setup | open KU: — | KU that is no goal: ?0
   KU(senc(?0, ?1)) by ku_senc | open KU: — | KU that is no goal: ?1, ?0
-KU(~?0): 2 cases, 8 closed at once, 0 dropped by the search, plan of 17 nodes
+KU(~?0): 2 cases, 8 closed at once, 0 dropped by the search, plan of 18 nodes
   KU(~?0) by coerce | Setup sends Out(~?0) | open KU: —
   KU(~?0) by gen_fresh | open KU: —
 -/
@@ -221,14 +235,14 @@ KU(~?0): 2 cases, 8 closed at once, 0 dropped by the search, plan of 17 nodes
 /-! **Over every trace** the branch stays, with its chain. -/
 
 /--
-info: KU(senc(?0, ?1)): 3 cases, 6 closed at once, 0 dropped by the search, plan of 15 nodes
+info: KU(senc(?0, ?1)): 3 cases, 6 closed at once, 0 dropped by the search, plan of 19 nodes
   KU(senc(?0, ~?1)) by coerce | Wrap sends Out(senc(?0, ~?1)) | premises from Setup | open KU: — | KU that is no goal: ?0
   KU(senc(?0, ?1)) by coerce | Wrap sends Out(senc(?3, ~?4)) | premises from Setup | chain kd_sdec | open KU: ~?4 | KU that is no goal: ?3 | chain left: (#7, 0) ~~> (#0, 0) waits at ?3
   KU(senc(?0, ?1)) by ku_senc | open KU: — | KU that is no goal: ?1, ?0
-KU(pair(?0, ?1)): 2 cases, 6 closed at once, 0 dropped by the search, plan of 14 nodes
+KU(pair(?0, ?1)): 2 cases, 6 closed at once, 0 dropped by the search, plan of 15 nodes
   KU(pair(?0, ?1)) by coerce | Wrap sends Out(senc(?3, ~?4)) | premises from Setup | chain kd_sdec | open KU: ~?4 | KU that is no goal: ?3 | chain left: (#7, 0) ~~> (#0, 0) waits at ?3
   KU(pair(?0, ?1)) by ku_pair | open KU: — | KU that is no goal: ?1, ?0
-KU(~?0): 3 cases, 7 closed at once, 0 dropped by the search, plan of 16 nodes
+KU(~?0): 3 cases, 7 closed at once, 0 dropped by the search, plan of 18 nodes
   KU(~?0) by coerce | Setup sends Out(~?0) | open KU: —
   KU(~?0) by coerce | Wrap sends Out(senc(?2, ~?3)) | premises from Setup | chain kd_sdec | open KU: ~?3 | KU that is no goal: ?2 | chain left: (#7, 0) ~~> (#0, 0) waits at ?2
   KU(~?0) by gen_fresh | open KU: —

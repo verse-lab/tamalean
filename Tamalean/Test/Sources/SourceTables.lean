@@ -200,10 +200,11 @@ private def steps (ctx : Ctx S) : List String :=
   (ctx.filter Constraint.isNode).map (Search.constraintText Graph.Printer.plain)
 
 -- The cases at the use, each with its supply and its steps: the goal's names are the use's,
--- and the local ones are above the context's supply.
+-- and the local ones are above the context's supply.  The entry's plan substituted the cases' own
+-- definitions, so the key is the use's `?4` at every step that takes it.
 /--
-info: { term := 11, slot := 12 }: [the step Register_psk(?9, ?6, ?8) at #10, the step fr(?9) at #11, the step Init_A(?7, ?6, ?8, ?9) at #8, the step fr(?7) at #9, the step I_1_send(?6, ?7, ?8, ?9, ?10) at #4, the step fr(?10) at #7, the step irecv(?5) at #3, the step coerce(senc(?3, ?4)) at #2]
-{ term := 11, slot := 14 }: [the step Register_psk(?9, ?8, ?6) at #12, the step fr(?9) at #13, the step Init_B(?7, ?8, ?6, ?9) at #10, the step fr(?7) at #11, the step R_1_receive(?6, ?7, ?8, ?9, ?10) at #5, the step isend(senc(pair($1, ?10), ?9)) at #8, the step B_2_send(?6, ?7, ?8, ?9, ?10) at #4, the step irecv(?5) at #3, the step coerce(senc(?3, ?4)) at #2]
+info: { term := 11, slot := 12 }: [the step Register_psk(?4, ?6, ?8) at #10, the step fr(?4) at #11, the step Init_A(?7, ?6, ?8, ?4) at #8, the step fr(?7) at #9, the step I_1_send(?6, ?7, ?8, ?4, ?10) at #4, the step fr(?10) at #7, the step irecv(senc(pair($1, ?10), ?4)) at #3, the step coerce(senc(?3, ?4)) at #2]
+{ term := 11, slot := 14 }: [the step Register_psk(?4, ?8, ?6) at #12, the step fr(?4) at #13, the step Init_B(?7, ?8, ?6, ?4) at #10, the step fr(?7) at #11, the step R_1_receive(?6, ?7, ?8, ?4, ?10) at #5, the step isend(senc(pair($1, ?10), ?4)) at #8, the step B_2_send(?6, ?7, ?8, ?4, ?10) at #4, the step irecv(senc(pair($2, h(?10)), ?4)) at #3, the step coerce(senc(?3, ?4)) at #2]
 { term := 5, slot := 6 }: [the step ku_senc(?3, ?4) at #2]
 -/
 #guard_msgs in

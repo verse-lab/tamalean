@@ -47,7 +47,9 @@ command rebuilds each entry as a literal term and emits:
 * `T.entry<k>_checks`, the plan checker's verdict `checkLeafPlan … = some leaves` on the literal
   start (the entry's seeds, if it has any, in front of its goal), plan and leaves, proved by
   reflexivity: the kernel evaluates the checker, and with it the reflected closer of every leaf
-  a test of the search closes, on the constraints the search names;
+  a test of the search closes, on the constraints the search names.  The plan's last steps at
+  each case substitute the case's own definitions (`Search.keepCase`), so the kernel evaluates
+  these substitutions once, here, and not at every use of the entry;
 * `T.entry<k>_closed<j>`, one theorem per closed leaf in Lean's context, one only a test of a
   theory with a table of variants or a group closes, which has no reflected closer: no valuation
   realizes it on a valid trace (one the criteria keep), proved in Lean's context as `certify`

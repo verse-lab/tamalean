@@ -1105,9 +1105,9 @@ end RulesOnly
 
 set_option tamalean.certifyStats true in
 /--
-info: certify: plan of 17 nodes, 5 leaves, all by a reflected closer: freshTwiceClash ×4, openContra ×1, 0 eager splits, 0 merges, checked over non-redundant traces
+info: certify: plan of 15 nodes, 5 leaves, all by a reflected closer: freshTwiceClash ×4, openContra ×1, 0 eager splits, 0 merges, checked over non-redundant traces
 ---
-info: certify: census: solveAction 4, freshUnique 2, nodeEq 2, substitute 2, decomposeFormula 1, openExistsAction 1; 2 substitute steps right after a source case or table entry; 12 nodes below a fresh name's source, 0 of them below a freshUnique at its case
+info: certify: census: solveAction 4, freshUnique 2, nodeEq 2, decomposeFormula 1, openExistsAction 1; 0 substitute steps right after a source case or table entry; 10 nodes below a fresh name's source, 8 of them below a freshUnique at its case
 -/
 #guard_msgs in
 /-- **`certify` proves `secret`**, with the model's source table: the entries of a fresh name and

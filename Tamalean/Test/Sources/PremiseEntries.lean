@@ -39,8 +39,8 @@ NSLPK3 (`spthy/nslpk3.spthy`):
   in the model's part of the scope (`ModelScope`, by `GraphScope.ofTables`).
 * **`nonce_secrecy`** with the refined table and these entries, as `certify` reads them after
   `source_table with [typesNR]` (`RefinedEntryNonRedundant.nonce_secrecy`): the plan solves one
-  premise where the refined table alone leaves it eleven (344 nodes where it had 348, 142 leaves
-  either way); the premise entry of `Secret` brings the role's steps and set-up with it.
+  premise where the refined table alone leaves it eleven (142 leaves either way); the premise
+  entry of `Secret` brings the role's steps and set-up with it.
 -/
 
 @[expose] public section

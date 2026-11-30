@@ -149,7 +149,13 @@ def leafAtoms (has opened : NNFFormula Sig → Bool) : Ctx Sig → Supply → Su
 order, each with whether it is closed (contradictory: an obligation, and no case).  The guard,
 given the use's patterns for the goal's metavariables and the using context, says whether the
 entry applies there; it is `true` everywhere unless an entry sets it.  The seeds are closed
-formulas, proved lemmas seeded, which the plan may instantiate; none unless an entry sets them. -/
+formulas, proved lemmas seeded, which the plan may instantiate; none unless an entry sets them.
+
+The plan the unfolding computes ends at each case with the substitution of the case's own
+definitions, those of the names above the goal's ceilings (`Search.keepCase`), as Tamarin stores
+its sources with each case's equations substituted.  The definitions of the goal's names stay:
+a use turns them into equations between the case's terms and the use's.  Nothing here depends on
+it: a case is an open leaf of the checked plan, whatever the plan's last steps are. -/
 structure SourceEntry (Sig : GProtocolSignature) where
   /-- The bare goal. -/
   goal : Ctx Sig

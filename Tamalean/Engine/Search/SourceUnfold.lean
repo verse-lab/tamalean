@@ -49,6 +49,15 @@ closed.
 
 A case one of the search's closers closes at once (`leafHint`) is a closed leaf, at every step.
 
+**A case's own definitions, substituted.**  Where the unfolding keeps a case, the entry's plan
+ends with the substitution of the definitions of the case's own names, the names above the
+goal's ceilings, one `substitute` step each (`keepCase`), as Tamarin stores its sources with
+each case's equations substituted, keeping only the bindings of the goal's variables
+(`refineSource`, `Theory/Constraint/Solver/Sources.hs`).  So `?56 = pair($?58, exp($g, ~?57))`
+is substituted once, when the table is made, rather than at every use.  The goal's names are
+never substituted: a use matches them, and the definition of one (`?0 = pair(?5, ?6)`) stays,
+the equation between the case's term and the use's term at the use.
+
 **Goals in normal form.**  The goal of a symbol with a table of variants in the carrier says that
 the application is irreducible (`tableGoals`): `KU(exp(?0, ?1))` with
 `irreducible (exp(?0, ?1))`, Tamarin's goal in normal form, and at the head of a ground equation
@@ -409,6 +418,68 @@ def refineMove? (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (memo : Me
   | some m => some m
   | none => if waiting then (saturationMove? registry ctx memo true next).bind cases else none
 
+/-! ## A case's own definitions, substituted
+
+The reductions of an entry's plan leave their equations as they are, so a case ends with
+definitions of its own names: `?56 = pair($?58, exp($g, ~?57))`.  Without more, a use renames
+such a name to a new one above the using context's supply, and the search substitutes the
+definition there, one node per definition, at every use.  Tamarin's precomputed cases have
+theirs substituted: every step of the precomputation substitutes its unifier into the case
+(`substSystem`), and `refineSource` keeps of the case's substitution only the part on the
+variables of the source's goal (`restrict stableVars`, `Theory/Constraint/Solver/Sources.hs`).
+Here the plan substitutes them as its last steps (`substituteOwn`), one `substitute` each, and
+never a name of the goal, which a use matches.  The cases are still the open leaves of the
+entry's checked plan, so nothing new is to be proved of them. -/
+
+/-- **The goal's metavariables under a normal-form condition of a leaf** other than the goal's
+own: those below the goal's term ceiling of the pattern of each `irreducible` and `irreducibleAC`
+condition of `leaf` that is no constraint of `goal`.  At a use, the renaming of such a condition
+is safe only where the use's pattern for each of them has a normal-form instance
+(`Constraint.renameSafe`, `SourceEntry.casesSafe`); a local name is renamed to a new
+metavariable, which has one. -/
+def goalMetasUnderNormal (goal leaf : Ctx Sig) : List TermMetaId :=
+  let ceil := ctxTermCeil goal
+  (leaf.flatMap fun c =>
+    if goal.contains c then [] else match c with
+      | .irreducible p | .irreducibleAC p => p.metas.filter (·.val < ceil)
+      | _ => []).eraseDups
+
+/-- **The substitution of one of the case's own definitions** at the leaf `ctx`, whose supply is
+`next`: `substitute x t` for the oldest definition `?x = t` of the leaf that the search would
+substitute (`substitutable`, in the order of `substitutionMove?`) whose metavariable is one of
+the case's own names, at or above `ceil`, the goal's term ceiling; that the leaf mentions outside
+its defining equation, and whose substitution changes the leaf.  With the reduction's one case,
+from the checker. -/
+def ownSubstitutionMove? (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ceil : Nat)
+    (next : Supply) (ctx : Ctx Sig) : Option (Reduction Sig × Supply × Ctx Sig) :=
+  (substitutable registry ctx).reverse.findSome? fun (x, t) =>
+    if x.val < ceil || !ctx.any (fun c => !definesIn x t c && constraintAnyMeta (· == x) c) then
+      none
+    else
+      let r : Reduction Sig := .substitute x t (substitutePos registry.theory ctx x t)
+      match checkReductionFromR registry D next ctx r with
+      | some [c] => if c.2 == ctx then none else some (r, c)
+      | _ => none
+
+/-- **The substitutions of the case's own definitions** from the leaf `ctx`, whose supply is
+`next`, at most `fuel` of them (`ownSubstitutionMove?`, with `ceil` the goal's term ceiling): the
+plan that takes them one after another, the leaf it ends at, and that leaf's hint where a closer
+of the search closes it at once (`leafHint`); `none`: a case.  Each name is substituted at most
+once, as its substitution leaves it in its defining equation only (and in a condition it leaves
+as it is), so the number of the case's own names bounds the steps. -/
+def substituteOwn (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ceil : Nat) :
+    Nat → Supply → Ctx Sig → LeafPlan Sig × Ctx Sig × Option (LeafHint × NamedCloser)
+  | 0, _, ctx => (.leaf .lean, ctx, none)
+  | fuel + 1, next, ctx =>
+      match ownSubstitutionMove? registry D ceil next ctx with
+      | none => (.leaf .lean, ctx, none)
+      | some (r, next', ctx') =>
+          match leafHint registry D ctx' with
+          | some (h, c) => (.reduce r [.leaf h], ctx', some (h, c))
+          | none =>
+              let (p, leaf, hint) := substituteOwn registry D ceil fuel next' ctx'
+              (.reduce r [p], leaf, hint)
+
 /-! ## The unfolding -/
 
 /-- What the unfolding collects, in the plan's order: the leaves the plan checker returns, each a
@@ -462,21 +533,39 @@ def dropOrKeep (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (fuel : Nat
     (acc : UnfoldAcc Sig) (next : Supply) (ctx : Ctx Sig) : LeafPlan Sig × UnfoldAcc Sig :=
   (dropPlan? registry D fuel acc next ctx).getD (.leaf .lean, acc.keep ctx)
 
+/-- **The branch at `ctx` kept as a case** of the entry of `goal`, whose supply is `next`: the
+plan that substitutes the case's own definitions (`substituteOwn`), and the leaf it ends at,
+recorded as a case, or as a closed leaf where a closer of the search closes it.  Where the
+substitutions would put a name of the goal under a normal-form condition of the case where the
+case had none (`goalMetasUnderNormal`), the branch is kept as it is: there a use whose pattern
+for that name need not have a normal-form instance could no longer rename the case
+(`SourceEntry.casesSafe`), and the entry would decline where it applied before. -/
+def keepCase (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (goal : Ctx Sig)
+    (acc : UnfoldAcc Sig) (next : Supply) (ctx : Ctx Sig) : LeafPlan Sig × UnfoldAcc Sig :=
+  let ceil := ctxTermCeil goal
+  match substituteOwn registry D ceil (next.term - ceil) next ctx with
+  | (plan, leaf, some (h, c)) => (plan, { acc.close h c leaf with closed := acc.closed + 1 })
+  | (plan, leaf, none) =>
+      let before := goalMetasUnderNormal goal ctx
+      if (goalMetasUnderNormal goal leaf).all before.contains then (plan, acc.keep leaf)
+      else (.leaf .lean, acc.keep ctx)
+
 /-- **The unfolding from `ctx`**, whose supply is `next`, on a path whose bookkeeping is `memo`:
 a leaf if a closer of the search closes `ctx` at once; else the next move (`unfoldMove?`); else
 the branch dropped, where the bounded search finds a plan (`dropPlan?`); else the refinement
 (`refineMove?`), with the path's bookkeeping after it, as the search keeps it (`Memo.update`);
-else the branch is a case.  The cases of a move are each unfolded from their own supply.  It
-ends: every move solves a goal of the context, the premises it follows are bounded by `depth`,
+else the branch is a case of the entry of `goal`, with its own definitions substituted
+(`keepCase`).  The cases of a move are each unfolded from their own supply.  It ends: every
+move solves a goal of the context, the premises it follows are bounded by `depth`,
 the chains by the search's bound, and the refinement takes each instance and opens each formula
 once on a path, and an instance matched at what earlier instances added only up to the search's
 bound (`reuseChainBound`). -/
-partial def unfoldFrom (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (fuel depth : Nat)
-    (acc : UnfoldAcc Sig) (next : Supply) (ctx : Ctx Sig) (memo : Memo Sig := {}) :
-    LeafPlan Sig × UnfoldAcc Sig :=
+partial def unfoldFrom (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (goal : Ctx Sig)
+    (fuel depth : Nat) (acc : UnfoldAcc Sig) (next : Supply) (ctx : Ctx Sig)
+    (memo : Memo Sig := {}) : LeafPlan Sig × UnfoldAcc Sig :=
   let go := fun (r : Reduction Sig) (cases : List (Supply × Ctx Sig)) (memo : Memo Sig) =>
     let (subs, acc) := cases.foldl (fun (subs, acc) c =>
-      let (p, acc) := unfoldFrom registry D fuel depth acc c.1 c.2 memo
+      let (p, acc) := unfoldFrom registry D goal fuel depth acc c.1 c.2 memo
       (subs.push p, acc)) ((#[] : Array (LeafPlan Sig)), acc)
     (.reduce r subs.toList, acc)
   match leafHint registry D ctx with
@@ -490,7 +579,7 @@ partial def unfoldFrom (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (fu
       | none =>
       match refineMove? registry D memo next ctx with
       | some (r, cases) => go r cases (memo.update registry D ctx r next)
-      | none => (.leaf .lean, acc.keep ctx)
+      | none => keepCase registry D goal acc next ctx
 
 /-- **What the unfolding gives for a bare goal**: the table entry (`Checker.SourceEntry`), a leaf
 of it marked closed where a test of the search judged it closed; for each leaf, in the entry's
@@ -514,7 +603,7 @@ of the atomic source (`goalGuard`). -/
 @[expose] def unfoldEntry (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (goal : Ctx Sig)
     (fuel : Nat := 0) (depth : Nat := 4) (seeds : List (NNFFormula Sig) := []) : Unfolded Sig :=
   let start := ({ goal, plan := .leaf .lean, leaves := [], seeds } : SourceEntry Sig).start
-  let (plan, acc) := unfoldFrom registry D fuel depth {} (Supply.ofCtx start) start
+  let (plan, acc) := unfoldFrom registry D goal fuel depth {} (Supply.ofCtx start) start
   let leaves := acc.leaves.toList
   { entry := { goal, plan, leaves := leaves.map fun l => (l.1, l.2.isSome),
                guard := goalGuard goal, seeds }
@@ -574,7 +663,7 @@ and no guard. -/
     match checkReductionFromR registry D (Supply.ofCtx goal) goal r with
     | some cases =>
         let (subs, acc) := cases.foldl (fun (subs, acc) c =>
-          let (p, acc) := unfoldFrom registry D fuel depth acc c.1 c.2
+          let (p, acc) := unfoldFrom registry D goal fuel depth acc c.1 c.2
           (subs.push p, acc)) ((#[] : Array (LeafPlan Sig)), ({} : UnfoldAcc Sig))
         (.reduce r subs.toList, acc)
     | none => (.leaf .lean, ({} : UnfoldAcc Sig).keep goal)
