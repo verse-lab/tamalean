@@ -291,6 +291,8 @@ theorem Invariant.ofParts (registry : GRuleRegistry Sig) [E : RegistryEvidence r
       followed := fun s n hn => ?_
       guardedUniversals := guardedIn_iff.mp (holds_guardedInv.mp fun c hc => guardedInv.off
         (hoff c hc))
+      guardsArgwise := (holds_guardsArgwiseInv.mp fun c hc =>
+        (guardsArgwiseInv registry.theory).off (hoff c hc)).1
       decidedFormulas := hdec.weaken
       noAdjacency := adjEdges_eq_nil_of_decided hdec
       bindersOccur := holds_bindersInv.mp fun c hc => bindersInv.off (hoff c hc) }

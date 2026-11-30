@@ -1,0 +1,15 @@
+theory GuardMult
+begin
+
+builtins: diffie-hellman
+
+rule R:
+  [ Fr(~k), Fr(~l), Fr(~m) ] --[ Start(~k), B(~k*~l), C(~k*inv(~m)), D(~l*~m) ]-> [ ]
+
+lemma guard_mult:
+  "All k #i. Start(k) @ i ==> Ex x y #a #b #c. B(x*y) @ a & C(x) @ b & D(y) @ c"
+
+lemma guard_mult_swapped:
+  "All k #i. Start(k) @ i ==> Ex x y #a #b #c. C(x) @ b & D(y) @ c & B(x*y) @ a"
+
+end

@@ -297,12 +297,12 @@ theorem mem_matchModAC_self {acs : List Sig.FunSym} {vars : List TermMetaId}
 /-! ## Matching the instances of a pattern -/
 
 /-- **The bindings agree with `τ`** at the variables of `vars` they bind. -/
-def Agrees (vars : List TermMetaId) (τ : TermMetaId → Sig.GTermPattern) (σ : Bindings Sig) :
+@[expose] def Agrees (vars : List TermMetaId) (τ : TermMetaId → Sig.GTermPattern) (σ : Bindings Sig) :
     Prop :=
   ∀ v t, vars.contains v = true → σ.lookup v = some t → t = τ v
 
 /-- **`σ'` is `σ` with the values of `τ` at the variables `S`** that `σ` leaves unbound. -/
-def ExtendsAt (τ : TermMetaId → Sig.GTermPattern) (S : TermMetaId → Bool)
+@[expose] def ExtendsAt (τ : TermMetaId → Sig.GTermPattern) (S : TermMetaId → Bool)
     (σ σ' : Bindings Sig) : Prop :=
   ∀ v, σ'.lookup v = (σ.lookup v).or (if S v then some (τ v) else none)
 

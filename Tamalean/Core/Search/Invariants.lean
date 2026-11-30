@@ -9,6 +9,7 @@ public import Tamalean.Core.Search.Invariant.Followed
 import Tamalean.Core.Search.FormulaMoves
 public import Tamalean.Core.Search.Invariant.Unified
 public import Tamalean.Core.Search.Invariant.GuardedUniversals
+public import Tamalean.Core.Search.Invariant.GuardsArgwise
 public import Tamalean.Core.Search.Invariant.SidesRecorded
 public import Tamalean.Core.Search.Invariant.NormalConditions
 public import Tamalean.Core.Search.Invariant.NodesOfRegistry
@@ -213,6 +214,17 @@ structure Invariant (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Prop where
   of an instance and a case of a graph source (`guarded_keeps`), and a substitution, which
   captures nowhere (`guarded_rewrites`).  Rests on the seed's universals (`SeedScope.guarded`). -/
   guardedUniversals : GuardedUniversals ctx
+  /-- **Guards bind at argument-wise positions**: every guarded universal binds each binder, in
+  the guard that binds it in the order the saturation reads the guards, below no symbol at which
+  the carrier is not argument-wise (`Guarded.argwiseB`, `argwiseGate`), so that matching that
+  guard modulo the theory binds the binder at its value.  Formulas; an invariant of formulas run
+  with the check's reading of universals (`guardsArgwiseInv`): a part, an opened existential, the
+  residual of an instance and a case of a graph source (`guardsArgwise_keeps`), and a
+  substitution, which captures nowhere (`guardsArgwise_rewrites`); the normal form keeps every
+  subterm that mentions a binder with its head (`guardsArgwise_respells`).  Rests on the seed's
+  universals (`SeedScope.guardsArgwise`) and those of a source table's starts
+  (`TableScope.guardsArgwise`). -/
+  guardsArgwise : GuardsArgwiseIn registry.theory ctx
   /-- **Formulas decided**: every formula is one the witness evaluator decides, or a statement
   that no step lies between two slots.  Formulas; the same pieces (`decided_keeps`,
   `decided_rewrites`), run without such statements (`decidedInv registry.theory false`), which
@@ -244,6 +256,7 @@ def conjunction (registry : GRuleRegistry Sig) : LocalInv Sig :=
     (unifiedInv registry.theory).and <| (kuLoggedInv registry.theory).and <|
     (normalConditionsInv registry.theory).and <|
     chainStartsInv.and <| chainsAtKDInv.and <| guardedInv.and <|
+    (guardsArgwiseInv registry.theory).and <|
     (decidedInv registry.theory false).and <| bindersInv.and followedInv
 
 theorem holds_conjunction {registry : GRuleRegistry Sig} {ctx : Ctx Sig} :
@@ -253,11 +266,13 @@ theorem holds_conjunction {registry : GRuleRegistry Sig} {ctx : Ctx Sig} :
       UnifiedIn registry.theory ctx ctx ∧ KUPremisesLogged registry.theory ctx ∧
       NormalConditions registry.theory ctx ∧
       ChainStarts ctx ∧ ChainsAtKD ctx ∧
-      GuardedIn ctx ∧ DecidedIn registry.theory false ctx ∧ BindersIn ctx ∧ Followed ctx := by
+      GuardedIn ctx ∧ (GuardsArgwiseIn registry.theory ctx ∧ GuardedIn ctx) ∧
+      DecidedIn registry.theory false ctx ∧ BindersIn ctx ∧ Followed ctx := by
   simp only [conjunction, LocalInv.holds_and, holds_nodesOfRegistryInv,
     holds_takersCoverInv,
     holds_sidesRecordedInv, holds_unifiedInv, holds_kuLoggedInv, holds_normalConditionsInv,
-    holds_chainStartsInv, holds_chainsAtKDInv, holds_guardedInv, holds_decidedInv, holds_bindersInv,
+    holds_chainStartsInv, holds_chainsAtKDInv, holds_guardedInv, holds_guardsArgwiseInv,
+    holds_decidedInv, holds_bindersInv,
     holds_followedInv]
   exact Iff.rfl
 
@@ -266,16 +281,18 @@ theorem toConjunction {registry : GRuleRegistry Sig} {ctx : Ctx Sig} (h : Invari
   holds_conjunction.mpr ⟨h.shape, h.nodesOfRegistry, h.takersCover, h.sidesRecorded,
     ⟨h.edgesUnified, h.actionsUnified⟩, h.kuPremisesLogged, h.normalConditions, h.chainStarts,
     h.chainsAtKD, guardedIn_iff.mpr h.guardedUniversals,
+    ⟨h.guardsArgwise, guardedIn_iff.mpr h.guardedUniversals⟩,
     decidedIn_false_of_adjEdges h.decidedFormulas h.noAdjacency, h.bindersOccur,
     h.followed⟩
 
 theorem ofConjunction {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
     (h : (conjunction registry).Holds ctx) : Invariant registry ctx :=
-  have ⟨hs, hn, hc, hsr, hu, hku, hnf, hcs, hck, hg, hd, hb, hfo⟩ := holds_conjunction.mp h
+  have ⟨hs, hn, hc, hsr, hu, hku, hnf, hcs, hck, hg, ha, hd, hb, hfo⟩ := holds_conjunction.mp h
   { shape := hs, nodesOfRegistry := hn, takersCover := hc, sidesRecorded := hsr,
     actionsUnified := hu.2, edgesUnified := hu.1, kuPremisesLogged := hku, normalConditions := hnf,
     chainStarts := hcs,
     chainsAtKD := hck, followed := hfo, guardedUniversals := guardedIn_iff.mp hg,
+    guardsArgwise := ha.1,
     decidedFormulas := hd.weaken, noAdjacency := adjEdges_eq_nil_of_decided hd,
     bindersOccur := hb }
 
@@ -295,6 +312,7 @@ theorem keeps (registry : GRuleRegistry Sig) [E : RegistryEvidence registry]
   have h₄ := h₃.right.right
   have h₅ := h₄.right.right
   have h₆ := h₅.right
+  have h₇ := h₆.right
   Piece.Keeps.and (shape_keeps registry hrules .scope htab ht.left p) <|
     Piece.Keeps.and (nodesOfRegistry_keeps registry ha h₁.left p) <|
     Piece.Keeps.and (takersCover_keeps registry sources p) <|
@@ -305,9 +323,10 @@ theorem keeps (registry : GRuleRegistry Sig) [E : RegistryEvidence registry]
     Piece.Keeps.and (chainStarts_keeps registry h₄.left p) <|
     Piece.Keeps.and (chainsAtKD_keeps registry h₄.right.left p) <|
     Piece.Keeps.and (guarded_keeps registry h₅.left p) <|
-    Piece.Keeps.and (decided_keeps registry h₆.left p) <|
-    Piece.Keeps.and (binders_keeps registry h₆.right.left p)
-      (followed_keeps registry h₆.right.right p)
+    Piece.Keeps.and (guardsArgwise_keeps registry h₆.left p) <|
+    Piece.Keeps.and (decided_keeps registry h₇.left p) <|
+    Piece.Keeps.and (binders_keeps registry h₇.right.left p)
+      (followed_keeps registry h₇.right.right p)
 
 /-- **The substitution keeps the conjunction**, for every carrier: the shape tests by themselves,
 the invariants of the graph for free, the edges, the actions, the logged `KU` premises and the side
@@ -324,6 +343,7 @@ theorem rewrites (registry : GRuleRegistry Sig) : (conjunction registry).Rewrite
     (LocalInv.Rewrites.of_shape chainStartsInv_keptByShape rfl).rewritesWhere.and <|
     (LocalInv.Rewrites.of_shape chainsAtKDInv_keptByShape rfl).rewritesWhere.and <|
     (guarded_rewrites registry).and <|
+    (guardsArgwise_rewrites registry).and <|
     (decided_rewrites registry).and <|
     (binders_rewrites registry).and
       (LocalInv.Rewrites.of_shape followedInv_keptByShape rfl).rewritesWhere
@@ -341,6 +361,7 @@ theorem replaces (registry : GRuleRegistry Sig) : (conjunction registry).Replace
     .and (chainsAtKD_replaces registry) <| .and (LocalInv.ofFormulas_replaces registry) <|
     .and (LocalInv.ofFormulas_replaces registry) <|
     .and (LocalInv.ofFormulas_replaces registry) <|
+    .and (LocalInv.ofFormulas_replaces registry) <|
     (followed_replaces registry)
 
 /-- **The conjunction is kept respelled**, for every carrier: with each constraint as it is or
@@ -352,6 +373,7 @@ theorem respells (registry : GRuleRegistry Sig) :
     .and (unified_respells _) <| .and (kuLogged_respells _) <|
     .and (normalConditions_respells _) <| .and (chainStarts_respells _) <|
     .and (chainsAtKD_respells _) <| .and (guarded_respells _) <|
+    .and (guardsArgwise_respells _) <|
     .and (decided_respells _ false) <| .and (binders_respells _) (followed_respells _)
 
 /-- **No conjunct reads a formula of its context that is no atom**: each reads atoms, sort and
@@ -364,6 +386,7 @@ theorem readsNoFormula (registry : GRuleRegistry Sig) : (conjunction registry).R
     and unifiedInv_readsNoFormula <| and kuLoggedInv_readsNoFormula <|
     and normalConditionsInv_readsNoFormula <| and chainStartsInv_readsNoFormula <|
     and chainsAtKDInv_readsNoFormula <| and guardedInv_readsNoFormula <|
+    and LocalInv.readsNoFormula_ofFormulas <|
     and (decidedInv_readsNoFormula false) <| and bindersInv_readsNoFormula
       followedInv_readsNoFormula
 
@@ -404,14 +427,15 @@ table's goal, which may say that an application is irreducible: its patterns pas
 (`passes_scope_of_checks`), its normal-form conditions are as the checker writes them
 (`Constraint.normalShapedB`), and its formulas pass the checks of their quantifiers and binders
 (`Ctx.guardedUniversalsB`, `Ctx.guardedExistentialsB`, `Ctx.decidedUniversalsB`,
-`Ctx.bindersOccurB`). -/
+`Ctx.guardsArgwiseB`, `Ctx.bindersOccurB`). -/
 theorem of_checks {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
     (hf : ctx.withoutGraphB = true) (hnc : ctx.all (·.normalShapedB registry.theory) = true)
     (hc : ctx.constructorOnlyB = true)
     (hw : ctx.wellFormedB = true) (hn : ctx.unprimedNamesB = true)
     (hg : ctx.guardedUniversalsB = true)
     (he : ctx.guardedExistentialsB registry.theory = true)
-    (hd : ctx.decidedUniversalsB registry.theory = true) (hb : ctx.bindersOccurB = true) :
+    (hd : ctx.decidedUniversalsB registry.theory = true)
+    (ha : ctx.guardsArgwiseB registry.theory = true) (hb : ctx.bindersOccurB = true) :
     Invariant registry ctx where
   shape := passes_scope_of_checks hf hc hw hn
   nodesOfRegistry := nodesOfRegistry_of_withoutGraphB hf
@@ -425,6 +449,7 @@ theorem of_checks {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
   chainsAtKD := chainsAtKD_of_withoutGraphB hf
   followed := followed_of_withoutGraphB hf
   guardedUniversals := hg
+  guardsArgwise := guardsArgwiseIn_of_seed ha
   decidedFormulas := decidedIn_of_seed he hd
   noAdjacency := adjEdges_eq_nil_of_decided (decidedIn_of_seed he hd)
   bindersOccur := bindersIn_iff.mpr hb

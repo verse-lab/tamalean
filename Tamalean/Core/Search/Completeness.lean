@@ -32,6 +32,7 @@ public import Tamalean.Core.Search.Invariant.ChainsAtKD
 public import Tamalean.Core.Search.FormulasHold
 public import Tamalean.Core.Search.UniversalsHold
 import Tamalean.Core.Search.GuardsMatch
+public import Tamalean.Core.Search.GuardsMatchModulo
 import Tamalean.Core.Search.GuardsObserved
 import Tamalean.Core.Search.Invariant.Unified
 public import Tamalean.Core.Search.Driver
@@ -908,6 +909,10 @@ structure TableScope (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
   the scope asks of a seed (`Ctx.guardedExistentialsB`, `Ctx.decidedUniversalsB`). -/
   decided : ∀ e ∈ table, e.start.guardedExistentialsB registry.theory = true ∧
     e.start.decidedUniversalsB registry.theory = true
+  /-- Each entry's start binds the binders of its universals at argument-wise positions of their
+  guards, as the scope asks of a seed (`Ctx.guardsArgwiseB`): a case of the entry adds the goal's
+  formulas to the context that uses it. -/
+  guardsArgwise : ∀ e ∈ table, e.start.guardsArgwiseB registry.theory = true
   /-- Every binder of each entry's start occurs in its body (`Ctx.bindersOccurB`), as a seed's
   does. -/
   binders : ∀ e ∈ table, e.start.bindersOccurB = true
@@ -1004,7 +1009,7 @@ theorem TableScope.startInvariant (ht : TableScope registry D table) {e : Source
     (withoutGraphB_of_formulasSortsAndNormalB (ht.start_formulasSortsAndNormalB he))
     (ht.normalConditions e he) (ht.start_constructorOnlyB he)
     (ht.start_wellFormedB he) (ht.start_unprimedNamesB he) (ht.start_guardedUniversalsB he)
-    (ht.decided e he).1 (ht.decided e he).2 (ht.binders e he)
+    (ht.decided e he).1 (ht.decided e he).2 (ht.guardsArgwise e he) (ht.binders e he)
 
 /-- **The goal of an entry of a table of the scope keeps the invariant**: its start does, and the
 goal is the start without the seeds, which are formulas that are no atoms
@@ -1054,7 +1059,8 @@ theorem TableScope.keepsInvariant (ht : TableScope registry D table)
 /-- The empty table is in the scope. -/
 theorem TableScope.nil : TableScope registry D [] :=
   ⟨fun _ h => (nomatch h), fun _ h => (nomatch h), fun _ h => (nomatch h),
-    fun _ h => (nomatch h), fun _ h => (nomatch h), fun _ h => (nomatch h)⟩
+    fun _ h => (nomatch h), fun _ h => (nomatch h), fun _ h => (nomatch h),
+    fun _ h => (nomatch h)⟩
 
 /-- **An entry is in the scope, as one test** over the carrier `T`: `SourceEntry.inScopeB`, the
 start's existentials and universals decided as the witness evaluator reads them, every binder of
@@ -1066,7 +1072,7 @@ others' goals by the rules. -/
 @[expose] def _root_.Tamalean.Core.Refutation.Checker.SourceEntry.scopeB (T : GTheory Sig)
     (e : SourceEntry Sig) : Bool :=
   e.inScopeB && e.start.guardedExistentialsB T && e.start.decidedUniversalsB T &&
-    e.start.bindersOccurB && e.start.all (·.normalShapedB T)
+    e.start.guardsArgwiseB T && e.start.bindersOccurB && e.start.all (·.normalShapedB T)
 
 /-- **The test only widens the scope**: on an entry whose start has no constraint but formulas
 and sort conditions, the test is the one the scope asked before it admitted goals with normal-form
@@ -1078,7 +1084,7 @@ theorem _root_.Tamalean.Core.Refutation.Checker.SourceEntry.scopeB_of_formulasAn
       e.start.guardedUniversalsB && e.plan.dataPasses .noDestructor && e.recordsGoalStepB &&
       e.start.unprimedNamesB && e.plan.dataPasses (.concrete GTerm.unprimed) &&
       e.start.wellFormedB && e.plan.dataPasses .wellFormed && e.start.guardedExistentialsB T &&
-      e.start.decidedUniversalsB T && e.start.bindersOccurB) := by
+      e.start.decidedUniversalsB T && e.start.guardsArgwiseB T && e.start.bindersOccurB) := by
   have hn := formulasSortsAndNormalB_of_formulasAndSortsB h
   have hs := normalShapedB_of_formulasSortsAndLastB T (formulasSortsAndLastB_of_formulasAndSortsB h)
   simp only [SourceEntry.scopeB, SourceEntry.inScopeB, hn, h, hs, Bool.and_true]
@@ -1103,11 +1109,15 @@ theorem TableScope.of_scopeB {E : RegistryEvidence registry}
   entries e he := by
     have := List.all_eq_true.mp hs e he
     simp only [SourceEntry.scopeB, Bool.and_eq_true] at this
-    exact this.1.1.1.1
+    exact this.1.1.1.1.1
   decided e he := by
     have := List.all_eq_true.mp hs e he
     simp only [SourceEntry.scopeB, Bool.and_eq_true] at this
-    exact ⟨this.1.1.1.2, this.1.1.2⟩
+    exact ⟨this.1.1.1.1.2, this.1.1.1.2⟩
+  guardsArgwise e he := by
+    have := List.all_eq_true.mp hs e he
+    simp only [SourceEntry.scopeB, Bool.and_eq_true] at this
+    exact this.1.1.2
   binders e he := by
     have := List.all_eq_true.mp hs e he
     simp only [SourceEntry.scopeB, Bool.and_eq_true] at this
@@ -1431,6 +1441,18 @@ structure SeedScope (registry : GRuleRegistry Sig) (ctx₀ : Ctx Sig) : Prop whe
   evaluator decides every formula of the seed, and, the reductions keeping that, of every leaf
   (`Invariant.decidedFormulas`). -/
   decidedUniversals : ctx₀.decidedUniversalsB registry.theory = true
+  /-- Its universals bind their binders at argument-wise positions of their guards
+  (`Ctx.guardsArgwiseB`): each binder sits, in the guard that binds it in the order the
+  saturation reads the guards (the first action guard that mentions it, or the side of an
+  equation guard the saturation matches), below no symbol at which the carrier is not
+  argument-wise (`Search.argwiseGate`), so that matching that guard modulo the theory binds it at
+  its value (`Guarded.argwiseB`).  The saturation matches the guards one at a time, and below a
+  product a guard binds its binders at the factors the observation writes: the negation of
+  `All k #i. Start(k) @ #i ==> Ex x y #a #b #c. B(x*y) @ #a &
+  C(x) @ #b & D(y) @ #c`, whose seed has `∀x y #a #b #c. ¬B(x*y) @ #a ∨ ¬C(x) @ #b ∨ ¬D(y) @ #c`,
+  is outside (`GuardMult` in `Tamalean/Test/Search/GuardScope.lean`).  A binder a guard before it
+  binds may sit anywhere. -/
+  guardsArgwise : ctx₀.guardsArgwiseB registry.theory = true
   /-- Every binder of its formulas occurs in the binder's body (`Ctx.bindersOccurB`), as in a
   guarded formula, whose bound variables occur in its guards.  The negation `∃x. ⊥` of the lemma
   `All x. T` is outside. -/
@@ -1629,7 +1651,8 @@ theorem Reached.invariant {registry : GRuleRegistry Sig} [E : RegistryEvidence r
       (normalShapedB_of_formulasSortsAndLastB _
         (formulasSortsAndLastB_of_formulasAndLastB S.seed.formulas))
       S.seed.noDestructor S.seed.wellFormed S.seed.names S.seed.guarded
-      S.seed.guardedExistentials S.seed.decidedUniversals S.seed.bindersOccur) h
+      S.seed.guardedExistentials S.seed.decidedUniversals S.seed.guardsArgwise
+      S.seed.bindersOccur) h
 
 /-- **The search's moves supply no name with a prime at the contexts the checker reaches**, on a
 model and a seed of the scope, whatever the criteria (`SearchNamesUnprimed`): every such context
@@ -1805,11 +1828,19 @@ structure CarrierGaps (registry : GRuleRegistry Sig) : Prop where
   criteria, where the seeded lemmas hold on every valid trace.  That it is a valid trace, generates
   each fresh name once and meets the criteria's checks is proved for every carrier
   (`BuiltFromSolved.traced`).  The proof of the realization (`BuiltFromSolved.realized`) reads
-  three facts of the carrier.  That normalization commutes with every constructor
-  (`TermFacts.constructorsNormal`), false on WireGuard's carrier: `exp(exp(g, ~0), one)` normalizes
-  to `exp(g, ~0)`; it is read where the construction compares terms after the definitions as they
-  stand: the matches of the saturation (`matchRead_of_guardsObserved`) and the facts that
-  `SolvedForm.SolvedPre` bundles for the rest of the construction.  The supply of the classes
+  three facts of the carrier, and one of the leaf.  That normalization commutes with every
+  constructor (`TermFacts.constructorsNormal`), false on WireGuard's carrier: `exp(exp(g, ~0), one)`
+  normalizes to `exp(g, ~0)`; it is read where the construction compares terms after the
+  definitions as they stand: the facts that `SolvedForm.SolvedPre` bundles for the construction.
+  The matches of the saturation do not read it (`BuiltFromSolved.matchRead`): over a carrier that
+  is not structural they are proved modulo the theory (`SolvedForm.matchRead_of_guardsObservedN`),
+  where the scope has every binder of a universal at argument-wise positions of the guard that
+  binds it (`SeedScope.guardsArgwise`), from the carrier's genericity, `GTheory.NamesKept` and
+  `GTheory.ConstructionLaws`, and from the fact of the leaf: no binder of a universal of the leaf
+  is a variable of an atom of the leaf (`SolvedForm.BindersApart`), so that the definitions and the
+  observations the saturation substitutes and matches leave the binders alone.  The search keeps
+  that fact (it opens an existential at a new variable and instantiates a universal at the leaf's
+  own terms), but it is not proved: the checker instantiates at any data.  The supply of the classes
   without a node (`SolvedForm.SolvedLaid.steplessSupplied`, `BuiltFromSolved.edgeProviders`)
   compares normal forms, as the merges do (`mergePairs_nil_of_mergeFailure`): it reads instead
   that the carrier invents no name (`GTheory.NamesKept`, a law of the certificate), normalizes a
@@ -2758,17 +2789,26 @@ trace that logs another action is a node's, whose actions the leaf observes at i
 invariant's `ActionsUnified`, or the step of a class without a node, which logs the one `KU` the
 leaf observes there, every rule that logs a `KU` logging nothing else), so the matcher
 finds the match there and the checker reads the instance there
-(`SolvedForm.matchRead_of_guardsObserved`), where the leaf applies no destructor (`Invariant`),
-the construction's names are faithful, and the realization gives each variable of the leaf the
-construction's value. -/
+(`SolvedForm.matchRead_of_guardsObserved_any`): over a structural carrier syntactically; over any
+other modulo the theory, where the carrier is generic (`hgen`), invents no name (`hK`) and
+normalizes a term without destructors into one at its arities (`hL`), the universal binds each
+binder at argument-wise positions of the guard that binds it (the invariant's `guardsArgwise`, from
+the scope's `SeedScope.guardsArgwise`), and no binder of the universal is a variable of an atom of
+the leaf (`hapart`).  It reads neither that normalization commutes with every constructor nor that
+the carrier is argument-wise at every constructor; the leaf's construction (`solvedBuilt`) still
+reads the carrier's facts (`TermFacts`). -/
 theorem BuiltFromSolved.matchRead {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig} {l : OpenLeaf Sig} {w : List (StepD Sig)}
     {rz : Realization Sig} (hfacts : TermFacts registry)
+    (hgen : Normalization.Generic registry.theory.normTerm)
+    (hK : registry.theory.NamesKept) (hL : registry.theory.ConstructionLaws)
     (halone : registry.attackerActionsAloneB = true)
     (hB : BuiltFromSolved registry D lemmas ctx₀ l w rz)
     (hfaith : OpenNamesFaithful registry l.ctx) {ψ : NNFFormula Sig} {g : Guarded Sig}
     (hψ : Constraint.formula ψ ∈ readCtx l.ctx) (hg : guardedOf ψ = some g)
+    (hapart : registry.theory.constructorStructural = false →
+      SolvedForm.BindersApart g.xs (readCtx l.ctx))
     {v : TermMetaId → Sig.GTerm} {w' : TimeMetaId → Nat}
     (hG : GuardsHoldAt registry.theory (traceOfD registry w) g rz.tv rz.iv v w') :
     MatchRead registry (readCtx l.ctx) ψ g rz.tv rz.iv v w' := by
@@ -2776,8 +2816,9 @@ theorem BuiltFromSolved.matchRead {registry : GRuleRegistry Sig}
   obtain ⟨cert, h, rfl, rfl, -⟩ := hB.solvedBuilt hfacts
   obtain ⟨slot, hobs⟩ := h.guardsObservedAt hinv.actionsUnified halone
     (guards_of_guardedUniversals hinv.guardedUniversals hψ hg) (binders_of_guardedOf hg).2.2 hG
-  exact matchRead_of_guardsObserved hfacts.constructorsNormal hinv.shape hfaith
-    (fun m hm => laidRealization_tv hm) hψ hg hG
+  exact matchRead_of_guardsObserved_any hgen hK hL hinv.shape hfaith
+    (fun m hm => laidRealization_tv hm) hψ hg
+    (argwiseB_of_guardsArgwiseIn hinv.guardsArgwise hψ hg) hapart hG
     (fun a b ha hb he => by
       simp only [sameSlot, Bool.or_eq_true, beq_iff_eq]
       exact .inr ((laidRealization_iv_eq_iff ha hb).mp he)) hobs
@@ -2935,6 +2976,9 @@ theorem BuiltFromSolved.realizesB {registry : GRuleRegistry Sig}
     {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig} {l : OpenLeaf Sig} {w : List (StepD Sig)}
     {rz : Realization Sig} (hfacts : TermFacts registry)
     (hnf : NormalHeadsKept registry l.ctx)
+    (hapart : ∀ {ψ : NNFFormula Sig} {g : Guarded Sig}, Constraint.formula ψ ∈ readCtx l.ctx →
+      guardedOf ψ = some g → registry.theory.constructorStructural = false →
+      SolvedForm.BindersApart g.xs (readCtx l.ctx))
     (S : AnyCriteriaScope registry D ctx₀)
     (hlem : LemmasHold registry lemmas)
     (hB : BuiltFromSolved registry D lemmas ctx₀ l w rz) :
@@ -2954,7 +2998,9 @@ theorem BuiltFromSolved.realizesB {registry : GRuleRegistry Sig}
   | formula ψ =>
       exact hB.formulas hc (hB.evalT_formulas hfacts S.model.names S.model.actionsAlone
         (fun ψ hψ _ => hlem ψ hψ _ hB.validTrace rz.tv rz.iv)
-        (fun ψ g hψ _ hg v w' hG => hB.matchRead hfacts S.model.actionsAlone hfaith hψ hg hG) ψ
+        (fun ψ g hψ _ hg v w' hG => hB.matchRead hfacts hfacts.generic
+          (.of_normArgwise hfacts.constructorsNormal) (.of_normArgwise hfacts.constructorsNormal)
+          S.model.actionsAlone hfaith hψ hg (hapart hψ hg) hG) ψ
         (Ctx.mem_expand_of_mem hc rfl)) π
   | edge s k t i => exact hB.holdsB_edge hfacts hedges hc
   | chain s k t i => exact hB.holdsB_chain hfacts hinv.chainStarts hedges hc
@@ -2980,11 +3026,14 @@ theorem BuiltFromSolved.realized {registry : GRuleRegistry Sig}
     {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig} {l : OpenLeaf Sig} {w : List (StepD Sig)}
     {rz : Realization Sig} (hfacts : TermFacts registry)
     (hnf : NormalHeadsKept registry l.ctx)
+    (hapart : ∀ {ψ : NNFFormula Sig} {g : Guarded Sig}, Constraint.formula ψ ∈ readCtx l.ctx →
+      guardedOf ψ = some g → registry.theory.constructorStructural = false →
+      SolvedForm.BindersApart g.xs (readCtx l.ctx))
     (S : AnyCriteriaScope registry D ctx₀)
     (hlem : LemmasHold registry lemmas)
     (hB : BuiltFromSolved registry D lemmas ctx₀ l w rz) :
     CtxRealized registry (traceOfD registry w) l.ctx.withoutLast := by
-  obtain ⟨π, hπ, hreal⟩ := hB.realizesB hfacts hnf S hlem
+  obtain ⟨π, hπ, hreal⟩ := hB.realizesB hfacts hnf hapart S hlem
   exact ⟨rz.tv, rz.iv, π, hπ,
     fun c hc => Constraint.holds_of_holdsB (List.all_eq_true.mp hreal c hc)⟩
 
@@ -6887,6 +6936,7 @@ theorem TableScope.withSearch {table : List (SourceEntry Sig)} (ht : TableScope 
   closed := ht.closed
   entries := ht.entries
   decided := ht.decided
+  guardsArgwise := ht.guardsArgwise
   binders := ht.binders
   normalConditions := ht.normalConditions
 
@@ -7012,8 +7062,8 @@ seed in normal form, which the search starts from (`SeedScope.of_seedScopeB`). -
 @[expose] def _root_.Tamalean.Core.Refutation.Checker.Ctx.seedScopeB (T : GTheory Sig) (ctx : Ctx Sig) :
     Bool :=
   ctx.formulasAndLastB && ctx.constructorOnlyB && ctx.guardedUniversalsB &&
-    ctx.guardedExistentialsB T && ctx.decidedUniversalsB T && ctx.bindersOccurB &&
-    ctx.unprimedNamesB && ctx.wellFormedB
+    ctx.guardedExistentialsB T && ctx.decidedUniversalsB T && ctx.guardsArgwiseB T &&
+    ctx.bindersOccurB && ctx.unprimedNamesB && ctx.wellFormedB
 
 /-- **A seed whose normal form passes the checks gives a seed of the scope**: its normal form
 (`Ctx.toNormal`), which the tactics search from and which is in normal form
@@ -7022,8 +7072,8 @@ theorem SeedScope.of_seedScopeB {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
     (h : (ctx.toNormal registry.theory).seedScopeB registry.theory = true) :
     SeedScope registry (ctx.toNormal registry.theory) := by
   simp only [Ctx.seedScopeB, Bool.and_eq_true] at h
-  obtain ⟨⟨⟨⟨⟨⟨⟨h₁, h₂⟩, h₃⟩, h₄⟩, h₅⟩, h₆⟩, h₇⟩, h₈⟩ := h
-  exact ⟨h₁, h₂, h₃, h₄, h₅, h₆, h₇, h₈, Ctx.normal_toNormal _ _⟩
+  obtain ⟨⟨⟨⟨⟨⟨⟨⟨h₁, h₂⟩, h₃⟩, h₄⟩, h₅⟩, h₆⟩, h₇⟩, h₈⟩, h₉⟩ := h
+  exact ⟨h₁, h₂, h₃, h₄, h₅, h₆, h₇, h₈, h₉, Ctx.normal_toNormal _ _⟩
 
 /-- **The seeded lemmas of the context `certify` searches from**, for the lemma `φ` with the reused
 lemmas `lemmas`, in normal form: its formulas that are one of `lemmas`, seeded, which the solved
@@ -7473,7 +7523,8 @@ theorem CarrierCertificate.of_structural {registry : GRuleRegistry Sig}
     CarrierCertificate registry :=
   have CF := CarrierFacts.of_structural hT hargwise
   { realized := fun S hlem hB => hB.realized CF.terms
-      (.of_noNormalForm (hB.1.invariant.normalConditions.noNormalForm hT.2)) S hlem
+      (.of_noNormalForm (hB.1.invariant.normalConditions.noNormalForm hT.2))
+      (fun _ _ hs => absurd hT.1 (by rw [hs]; exact Bool.false_ne_true)) S hlem
     equation := movesAt_equation_of_argwise hargwise
     sort := movesAt_sort_of_termFacts CF.terms
     reducible := by

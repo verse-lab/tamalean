@@ -390,8 +390,10 @@ structure TermFacts (registry : GRuleRegistry Sig) : Prop where
   under a valuation of normal forms is a normal form (`normTerm_eval_of_constructorOnly`): the
   values of the built trace are the construction's, and the check's comparisons drop the
   normalizer.  Read by the criteria the built trace meets (`SolvedPre.normTerm_eval`; two
-  observed `KU` of one value are one term after the definitions, `SolvedPre.res_eq_of_eval`), and
-  the matches of the saturation (`matchRead_of_guardsObserved`, `evalT_guarded`).  The replay of
+  observed `KU` of one value are one term after the definitions, `SolvedPre.res_eq_of_eval`).  The
+  matches of the saturation do not read it: over a structural carrier the carrier has it anyway
+  (`matchRead_of_guardsObserved`), and over any other they compare normal forms modulo the theory
+  (`matchRead_of_guardsObservedN`).  The replay of
   the classes without a node reads normal forms instead, as the merges compare them
   (`SolvedPre.classRep_eq_of_ku`, `SolvedPre.args_logged`), and the carrier's argument-wise gate at
   a head the criteria split (`SplitArgwise`). -/
