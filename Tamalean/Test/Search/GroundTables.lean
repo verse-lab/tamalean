@@ -50,9 +50,8 @@ over the model without it.  What is checked here:
 * **an attack the route through the model without the equation lost**: there the first trace
   the search found checked an honest signature, which the model with the equation accepts as
   `true`.  Over the model with the equation, the search finds the attack in which the attacker
-  injects a fresh name as the signature.  `certify` searches the model without the equation
-  (`GroundBase`) only where that model's theory has equations of its own (`dh.spthy`), whose
-  model with them has no source table over every trace;
+  injects a fresh name as the signature.  `certify` searches every model with ground
+  equations itself, over a builtin too (`dh.spthy`);
 * **every such model has both tables**: each model of the tests with ground equations over no
   equational builtin has its table with its criteria and its table over every trace.
 -/

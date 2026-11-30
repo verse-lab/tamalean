@@ -3,10 +3,12 @@ module
 public import Tamalean.Examples.DH.PossibilityLaw
 public import Tamalean.Examples.DH.Properties
 public import Tamalean.Examples.DH.Modulo
+public import Tamalean.Examples.DH.Types
 public import Tamalean.Engine.Tactics.RefutationInteractive
 meta import Tamalean.Examples.DH.PossibilityLaw
 meta import Tamalean.Examples.DH.Properties
 meta import Tamalean.Examples.DH.Modulo
+meta import Tamalean.Examples.DH.Types
 meta import Tamalean.Engine.Tactics.RefutationInteractive
 import Tamalean.Theories
 meta import Tamalean.Theories
@@ -23,12 +25,12 @@ collects all seven lemmas.
 
 The exists-trace lemma `exec` is proved by a trace that `certify` builds, with no trace written
 out: the search for a proof of the formula's negation stops at the first leaf whose trace
-satisfies the formula (`Search.certifyData`).  It runs over `DH.baseRegistry`, whose sources
-it has (`GroundBase`, which the frontend declares), and the kernel checks the trace over
-`DH.registry` itself, so no transfer is needed: a trace of the registry's attacker is one of the
-full attacker's (the inclusion).  The trace has 23 steps: the honest run, with each message
-relayed by the attacker's `irecv`, `coerce` and `isend`.  It needs fuel 29: at the default fuel
-the first branch runs out before it solves the chain to Alice's share.
+satisfies the formula (`Search.certifyData`).  It runs over `DH.registry` itself, with the
+model's table refined by `types` (`Types.lean`), and the kernel checks the trace there, so no
+transfer is needed: a trace of the registry's attacker is one of the full attacker's (the
+inclusion).  The trace has 23 steps: the honest run, with each message
+relayed by the attacker's `irecv`, `coerce` and `isend`.  It needs fuel 27: at the default fuel
+the search gives no verdict in five minutes.
 
 The `…_base` theorems are intermediate statements, against the attacker of the base model, which
 is where the search and the checker work, and over the base model's equations; a lemma of

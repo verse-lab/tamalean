@@ -2177,9 +2177,6 @@ def emitGroundModel (tables : Tables) (groundDefs : Array (String × String))
     Tamalean.Core.ModuloTheory.ofCarrier registry rtheory.equations _ rfl \
     (fun s t => (GTheory.ofRTheory_termEq_iff rtheory s t).symm) \
     (fun _ => rfl) (fun _ => rfl)")
-  -- the model without the ground equations: where it is no destructor layer (a builtin with
-  -- equations below), where `certify` searches for the trace of a goal over `registry`
-  emitCmd "instance : Tamalean.Core.GroundBase registry baseRegistry := ⟨rfl⟩"
   let thys := theorySymbolsName tables
   let unions := unionSymbolsName tables
   -- the facts about each registry's rules, proved once from its shape

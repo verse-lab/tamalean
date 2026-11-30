@@ -48,8 +48,9 @@ is stated over the non-redundant traces of `DH.registry` itself (`Types.lean`), 
 transfer.
 
 The one exists-trace lemma, `exec`, needs no transfer: `certify` builds its trace from a search
-over `DH.baseRegistry`, and the kernel checks the trace over `DH.registry` itself, against whose
-attacker it is a trace, and so one of the full attacker's (`Certified.exec`).
+over `DH.registry` itself, with the model's table refined by `types` (`Types.lean`), and the
+kernel checks the trace there, against the registry's attacker, so it is one of the full
+attacker's (`Certified.exec`).
 
 ## The honest run, and the labels modulo the equations
 

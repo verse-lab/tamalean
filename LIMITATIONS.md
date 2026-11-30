@@ -810,8 +810,7 @@ there yet:
   unfolding splits a seed's instance only where a chain waits at a message
   variable. A composed theory (Diffie–Hellman with signing, …) is to get its
   sources generically, from generated tables, not from certificates per
-  combination; `certify` searches a trace goal over every trace over the model
-  without the ground equations (below);
+  combination;
 - a model's own table has entries for `KU` goals only, of a constructor
   application or of a fresh name, and none for a destructor. The entries of
   protocol-fact premises are a table of their own (`source_table … premises`,
@@ -2742,22 +2741,17 @@ Limitations:
     (`getMessage(sign(m, k)) = m`), `certify` proves two lemmas and finds the
     attack on a third with the model's source tables
     (`Tamalean/Test/Sources/SignatureSource.lean`). A goal over every trace
-    of a model with ground equations over a destructor layer (`builtins:
-    signing`) is searched for over the model itself, with its source table,
-    as a proof is: a trace of the model without the equations may be none of
-    the model's (an honest signature's check is `true` there), and the
+    of a model with ground equations is searched for over the model itself,
+    with its sources, as a proof is and as Tamarin searches one theory with
+    all of its equations, over a builtin too: `dh.spthy`'s `exec` over the
+    model's table refined by `types`. A search over the model without the
+    equations could miss an attack, since a trace of it may be none of the
+    model's (an honest signature's check is `true` in the model): the
     attack with a junk signature of `Tamalean/Test/Search/GroundTables.lean`
-    is found. **Where the redirection remains:** over a model whose theory
-    without the ground equations has equations of its own (`dh.spthy`, whose
-    `exec` this is), the model has no source table over every trace (§2: its
-    table is computed with its criteria, which end the chains), and such a goal is
-    searched for over the model without them (`GroundBase`, which
-    `tamarin_theory` declares), whose sources the search has; the kernel
-    checks the trace over the model with them, so an attack can be missed
-    where the first trace found there is none of the model's. Over the model
-    with them, `exec` runs out of fuel at 52 (124 open leaves). `exec` needs
-    fuel 29: at the default fuel the first branch runs out before it solves
-    the chain to Alice's share, and the search then explores the rest. The other
+    is found over the model. `exec` needs
+    fuel 27 over the model (29 over the model without its ground equation,
+    where it was searched before): at the default fuel 26 the search gives no
+    verdict in five minutes. The other
     traces over a builtin remain witnesses
     written out by hand, but for a model over multiset union whose name a
     union deconstruction brings out: the chain step at a union takes one
@@ -4023,9 +4017,8 @@ module's documentation), and nothing is stated yet. Under a ground equation the 
 an equation with a side headed by the equation's head on that head's two variants, and only an
 equation (`SymbolVariants.equationsOnly`), or a `KU` of such an application where a source
 table's entry asks for it in normal form (`Search.kuSplit?`); a sort condition on such an application is closed
-by `variantSortClash`. A trace goal still runs over the model without the equation, and can
-lose an attack there: the trace it finds can be none over the model
-(`Tamalean/Test/Search/GroundTables.lean`).
+by `variantSortClash`. A trace goal runs over the model itself, with its sources, as a proof
+does (`Tamalean/Test/Search/GroundTables.lean`).
 
 **Lemmas that apply a destructor are outside the statements.** The context
 a search starts from, the lemma's seed, has to apply no destructor
