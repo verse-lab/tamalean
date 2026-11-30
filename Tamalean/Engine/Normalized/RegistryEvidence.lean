@@ -5,7 +5,7 @@ public import Tamalean.Engine.Syntax.Deconstruction
 public import Tamalean.Engine.Normalized.Freshness
 
 /-!
-# Facts about a registry's rules, decided once
+# Facts about a registry's rules
 
 Some reductions of the checker are sound on every trace of a registry whose rules have a
 property: which rules conclude `KD`, `KU`, `In` or `Fr`, and what they log.  These are facts about
@@ -15,13 +15,15 @@ Boolean check implies its fact, stated as a `Prop` (`GRuleRegistry.kdFromOutputs
 `kuConcluded`, `inOnlyFromSend`, `frFromFresh`, `frOnlyFromFr`).
 
 `RegistryEvidence registry` records them: one Boolean per fact, with its soundness.  The
-frontend decides the checks once per model, by the kernel, and registers the record as an
-instance whose Booleans are literals (`RegistryEvidence.decided`).  Both plan checkers take the
-record, the one over every trace (`checkPlan`) and the one over non-redundant traces
-(`checkPlanR`), and a reduction reads a Boolean of it where it would otherwise evaluate a check
-over the whole rule list.  A registry without such an instance, one built by hand, has
-`RegistryEvidence.ofChecks`, whose Booleans are the checks themselves, evaluated where they are
-read.
+frontend registers for every model an instance whose Booleans are literals
+(`RegistryEvidence.ofSplit`, in the proof library): five of the facts hold of every registry that
+is the default attacker followed by protocol rules, as every registry the frontend builds is, and
+are proved once for all of them; the kernel decides the one about the rules that conclude `KD`
+once per model.  Both plan checkers take the record, the one over every trace (`checkPlan`) and
+the one over non-redundant traces (`checkPlanR`), and a reduction reads a Boolean of it where it
+would otherwise evaluate a check over the whole rule list.  A registry without such an instance,
+one built by hand, has `RegistryEvidence.ofChecks`, whose Booleans are the checks themselves,
+evaluated where they are read.
 
 The record is no part of the redundancy criteria's data: the facts are about the registry, and
 the checker over every trace, which has no criteria, needs them as much as the other.
@@ -152,8 +154,8 @@ soundness: when the Boolean is `true`, the fact holds.
   the `fr` node that generated it (`exploitPremises`), as an `In` premise gets its `isend` node
   (with `inOnlyFromSend`) and a `KU` premise its logging (with `kuLogged`).
 
-A model registers an instance whose Booleans the kernel decided once (`RegistryEvidence.decided`,
-which the frontend emits); every other registry has `RegistryEvidence.ofChecks`. -/
+A model registers an instance whose Booleans are literals (`RegistryEvidence.ofSplit`, which the
+frontend emits); every other registry has `RegistryEvidence.ofChecks`. -/
 class RegistryEvidence (registry : GRuleRegistry Sig) : Type where
   /-- Only `irecv` and the deconstruction rules conclude `KD`. -/
   kdFromOutputs : Bool
@@ -175,8 +177,8 @@ class RegistryEvidence (registry : GRuleRegistry Sig) : Type where
   frOnlyFromFr_sound : frOnlyFromFr = true → registry.frOnlyFromFr
 
 /-- **The checks, evaluated where they are read**: the record every registry has, at low
-priority.  A model's own instance, whose Booleans were decided once, takes precedence; this one
-is for registries built by hand. -/
+priority.  A model's own instance, whose Booleans are literals, takes precedence; this one is for
+registries built by hand. -/
 instance (priority := low) RegistryEvidence.ofChecks (registry : GRuleRegistry Sig) :
     RegistryEvidence registry where
   kdFromOutputs := registry.kdFromOutputsB
@@ -191,50 +193,5 @@ instance (priority := low) RegistryEvidence.ofChecks (registry : GRuleRegistry S
   inOnlyFromSend_sound := GRuleRegistry.inOnlyFromSend_of_B
   frFromFresh_sound := GRuleRegistry.frFromFresh_of_B
   frOnlyFromFr_sound := GRuleRegistry.frOnlyFromFr_of_B
-
-/-- The Booleans `kd`, `ku`, `kc`, `io`, `ff`, `fo` claim no more than the checks give: each that
-is `true` is a check that passes. -/
-def RegistryEvidence.checksHold (registry : GRuleRegistry Sig) (kd ku kc io ff fo : Bool) : Bool :=
-  (!kd || registry.kdFromOutputsB) && (!ku || registry.kuLoggedB) &&
-    (!kc || registry.kuConcludedB) && (!io || registry.inOnlyFromSendB) &&
-    (!ff || registry.frFromFreshB) && (!fo || registry.frOnlyFromFrB)
-
-/-- **The record of checks decided once**: the Booleans are literals, and `h`, which the kernel
-decides where the record is defined (`decide +kernel`), says that each `true` one is a check that
-passes.  The frontend registers this for every model, so a reduction reads a literal. -/
-@[instance_reducible]
-def RegistryEvidence.decided (registry : GRuleRegistry Sig) (kd ku kc io ff fo : Bool)
-    (h : RegistryEvidence.checksHold registry kd ku kc io ff fo = true) :
-    RegistryEvidence registry where
-  kdFromOutputs := kd
-  kuLogged := ku
-  kuConcluded := kc
-  inOnlyFromSend := io
-  frFromFresh := ff
-  frOnlyFromFr := fo
-  kdFromOutputs_sound hk := by
-    subst hk
-    simp only [checksHold, Bool.not_true, Bool.false_or, Bool.and_eq_true] at h
-    exact GRuleRegistry.kdFromOutputs_of_B h.1.1.1.1.1
-  kuLogged_sound hk := by
-    subst hk
-    simp only [checksHold, Bool.not_true, Bool.false_or, Bool.and_eq_true] at h
-    exact GRuleRegistry.kuLogged_of_B h.1.1.1.1.2
-  kuConcluded_sound hk := by
-    subst hk
-    simp only [checksHold, Bool.not_true, Bool.false_or, Bool.and_eq_true] at h
-    exact GRuleRegistry.kuConcluded_of_B h.1.1.1.2
-  inOnlyFromSend_sound hk := by
-    subst hk
-    simp only [checksHold, Bool.not_true, Bool.false_or, Bool.and_eq_true] at h
-    exact GRuleRegistry.inOnlyFromSend_of_B h.1.1.2
-  frFromFresh_sound hk := by
-    subst hk
-    simp only [checksHold, Bool.not_true, Bool.false_or, Bool.and_eq_true] at h
-    exact GRuleRegistry.frFromFresh_of_B h.1.2
-  frOnlyFromFr_sound hk := by
-    subst hk
-    simp only [checksHold, Bool.not_true, Bool.false_or, Bool.and_eq_true] at h
-    exact GRuleRegistry.frOnlyFromFr_of_B h.2
 
 end Tamalean.Core

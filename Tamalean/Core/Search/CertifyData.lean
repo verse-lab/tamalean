@@ -66,7 +66,8 @@ The rebuilding of the data as the terms the kernel checks is the tactic's: nothi
 succeeds, and a wrong term is one the kernel refuses.  The search and the conversion read the
 registry's evidence as the checks themselves (`RegistryEvidence.ofChecks`), and so do the
 statements.  The kernel checks with the model's record, which is the same record where its
-Booleans are the checks' values (`RegistryEvidence.eq_ofChecks`), as the frontend records them.
+Booleans are the checks' values (`RegistryEvidence.eq_ofChecks`), as for every model the frontend
+builds (`RegistryEvidence.ofSplit_eq_ofChecks`, `<registry>Evidence_eq`).
 -/
 
 public section
@@ -947,8 +948,9 @@ theorem leafPlanData_accepted {registry : GRuleRegistry Sig} {D : CriteriaData S
 /-- **An evidence record whose Booleans are the checks' values is the checks' own record**
 (`RegistryEvidence.ofChecks`): the rest of a record is proofs.  The search, `leafPlanOf` and the
 statements here read the checks' own record.  The kernel checks a plan with the model's record
-(`RegistryEvidence`), which the frontend fills with the values the kernel computes for the checks
-(`RegistryEvidence.decided`), so that it is the same record. -/
+(`RegistryEvidence`), whose Booleans are literals with the checks' values on every model the
+frontend builds (`RegistryEvidence.ofSplit`), so that it is the same record
+(`RegistryEvidence.ofSplit_eq_ofChecks`). -/
 theorem _root_.Tamalean.Core.RegistryEvidence.eq_ofChecks {registry : GRuleRegistry Sig}
     (E : RegistryEvidence registry) (hkd : E.kdFromOutputs = registry.kdFromOutputsB)
     (hku : E.kuLogged = registry.kuLoggedB) (hkc : E.kuConcluded = registry.kuConcludedB)

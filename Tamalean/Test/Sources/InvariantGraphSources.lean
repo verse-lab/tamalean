@@ -160,8 +160,7 @@ example : CertifiedGraphSourcesOn registry
 /-- LAK06's rules pass the shape tests of the scope: no destructor, every application at its
 arity, no public name with a prime, side conditions that are sort conditions on variables. -/
 private theorem xorRulesPass : Search.RulesPass ShapeTest.scope registry :=
-  Search.rulesPass_scope ⟨by decide +kernel, by decide +kernel⟩ (by decide +kernel)
-    (by decide +kernel)
+  Search.rulesPass_scope registry_facts.rules (by decide +kernel) registry_facts.sides
 
 -- The witnesses, `initiatereader` and `tag1`, log actions, so they are followed wherever they
 -- stand.
@@ -289,8 +288,7 @@ open Tamalean.Test.Sources.MultisetSecrecy
 
 /-- `multiset_secrecy.spthy`'s rules pass the shape tests of the scope. -/
 private theorem multisetRulesPass : Search.RulesPass ShapeTest.scope registry :=
-  Search.rulesPass_scope ⟨by decide +kernel, by decide +kernel⟩ (by decide +kernel)
-    (by decide +kernel)
+  Search.rulesPass_scope registry_facts.rules (by decide +kernel) registry_facts.sides
 
 -- The one witness, `Send`, which sends `senc(~s ++ 'a', k)`, logs `Secret`.
 #guard Exposure.witnessesFollowedB registry_exposureTable

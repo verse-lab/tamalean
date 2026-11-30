@@ -3962,12 +3962,15 @@ statements, and assumed of `certify`: the resources the search and the kernel
 take, and the tactic's rebuilding of the data as literal terms, which is not
 verified: a wrong term is one the kernel refuses, never a theorem. The
 statements read the registry's evidence as the checks themselves
-(`RegistryEvidence.ofChecks`), as the search does; the kernel checks the plan with the model's record (`RegistryEvidence.decided`),
-which the frontend fills with the values the kernel computes for the checks.
-A record that holds the checks' values is the checks' own record
-(`RegistryEvidence.eq_ofChecks`). A check the kernel cannot evaluate is
-recorded `false`, which only turns reductions off: the kernel may then refuse
-a plan the search found, and never accepts a wrong one.
+(`RegistryEvidence.ofChecks`), as the search does; the kernel checks the
+plan with the model's record (`RegistryEvidence.ofSplit`), whose Booleans
+are literals: `true` for the five facts every registry the frontend builds
+has, proved once for all of them, and the kernel's value for the one about
+the rules that conclude `KD`. That record is the checks' own record
+(`RegistryEvidence.ofSplit_eq_ofChecks`, emitted for every model as
+`<registry>Evidence_eq`). Where the kernel cannot evaluate that check, the
+record holds the check itself, which a reduction then evaluates where it
+reads it.
 Below an attacker move by the rules or a chain, the search explores a
 step's cases with fuel while their open leaves stay within `rawLeafBound`. It
 explores the later cases by the steps that cost no fuel only, and it fails, out

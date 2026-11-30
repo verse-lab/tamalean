@@ -70,6 +70,6 @@ theorem WireGuard.registry_premiseTableScope :
     Core.Refutation.Search.PremiseTableScope WireGuard.registry
       (Core.HasRedundancyCriteria.criteria (registry := WireGuard.registry)).checkerData
       WireGuard.registry_premiseTable :=
-  ⟨by decide +kernel, rfl, by decide +kernel⟩
+  ⟨WireGuard.registry_facts.kuLogged, rfl, by decide +kernel⟩
 
 end Tamalean.Examples

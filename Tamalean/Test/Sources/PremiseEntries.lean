@@ -141,32 +141,22 @@ abbrev Dprem := builtinData registry [registryPairingHead] registry_mergeFacts
   registryDeductionOrder (.ofConstruction registryFreshConstruction) registry_sourceTable premises
 
 private theorem evidence_eq : registryEvidence = RegistryEvidence.ofChecks registry :=
-  RegistryEvidence.eq_ofChecks _ (by decide +kernel) (by decide +kernel) (by decide +kernel)
-    (by decide +kernel) (by decide +kernel) (by decide +kernel)
+  registryEvidence_eq
 
 /-- **NSLPK3 with its table of premise goals is in the model's part of the scope** (`ModelScope`):
 its graph sources are the entries of its source table and the premise entries, each a premise
 source the scope admits (`GraphScope.ofTables`). -/
-theorem premiseModelScope : ModelScope registry Dprem where
-  rules := by decide +kernel
-  attacker := by decide +kernel
-  inFromSend := by decide +kernel
-  frFromFresh := by decide +kernel
-  nameRules := by decide +kernel
-  kuLogged := by decide +kernel
-  kuConcluded := by decide +kernel
-  frOnlyFromFr := by decide +kernel
-  sides := by decide +kernel
-  graphSources := ⟨registry_sourceTable,
-    TableScope.of_scopeB evidence_eq rfl (fun e he => (registry_sourceTable.checked e he).checks)
-      (by decide +kernel) (by decide +kernel) (by decide +kernel),
-    .ofTables rfl premisesScope
-      (TableLaws.of_nil (by decide +kernel)).invariantOnReached rulesPass
-      (by decide +kernel) (by decide +kernel)⟩
-  tables := ⟨fun s => by cases s <;> decide +kernel, fun a => by cases a <;> decide +kernel⟩
-  names := by decide +kernel
-  actionsAlone := by decide +kernel
-  frTakesAtom := by decide +kernel
+theorem premiseModelScope : ModelScope registry Dprem :=
+  { registry_facts with
+    graphSources := ⟨registry_sourceTable,
+      TableScope.of_scopeB evidence_eq rfl (fun e he => (registry_sourceTable.checked e he).checks)
+        registry_facts.kuLogged (by decide +kernel) (by decide +kernel),
+      .ofTables rfl premisesScope
+        (TableLaws.of_nil (by decide +kernel)).invariantOnReached rulesPass
+        registry_facts.attacker registry_facts.sides⟩
+    tables := ⟨fun s => by cases s <;> decide +kernel, fun a => by cases a <;> decide +kernel⟩
+    names := by decide +kernel
+    frTakesAtom := by decide +kernel }
 
 /-- So every graph source of the data is one the scope admits, the premise entries among them. -/
 example : ∀ g ∈ Dprem.graphSources, g.InScope registry :=

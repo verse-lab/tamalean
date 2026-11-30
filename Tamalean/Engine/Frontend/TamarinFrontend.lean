@@ -31,8 +31,8 @@ A command that accepts near-verbatim Tamarin rule syntax and *generates* the Lea
 protocol definition this framework expects: the `Fun`/`Fact`/`Action` symbol enums,
 the `GProtocolSignature`, one `GProtocolRule`/`GLawfulProtocolRule` per rule, and the
 `GRuleRegistry` (`defaultAttackerRules … ++ protocolRules`), with its `ModuloTheory` instance,
-the facts about its rules that the checkers read, decided once (`emitRegistryEvidence`), the laws
-of its carrier that the completeness proofs read and that hold whatever its builtin
+the facts about its rules that the proofs read, proved once from its shape
+(`emitRegistryFacts`), the laws of its carrier that the completeness proofs read and that hold whatever its builtin
 (`emitCarrierLaws`), its redundancy criteria and its graph sources: where the registry's theory is a destructor layer over
 free constructors, even with ground equations, the model's source table and the table of its
 premise goals (Tamarin's sources of protocol facts), each with its criteria and over every trace,
@@ -1110,15 +1110,13 @@ def freshWhy (registry gate : String) : CommandElabM String := do
 
 /-- **Why a model without theory symbols does not get the built-in criteria**: the first of their
 requirements that fails (`DeductionOrder.Requirements.ofEmpty`,
-`DeductionOrder.FreshRequirements.ofConstruction`), with the rules that fail it. -/
-def builtinWhy (registry ps thys roots laws : String) : CommandElabM String := do
+`DeductionOrder.FreshRequirements.ofConstruction`), with the rules that fail it.  The registry's
+shape is none: every registry the frontend builds has it (`{registry}_split`). -/
+def builtinWhy (registry roots laws : String) : CommandElabM String := do
   let names (src : String) : CommandElabM (List String) := do
     try liftTermElabM do evalStrings (← elabGenerated src)
     catch _ => pure []
   let quoted (rs : List String) := ", ".intercalate (rs.map fun r => s!"`{r}`")
-  unless ← tryEmitCmd (s!"example : Tamalean.Core.KnowledgeInvariant.ProtocolSplit {registry} " ++
-      s!"axioms [{ps}] {thys} :=\n  ⟨rfl, by decide +kernel⟩") do
-    return "its registry is not the default attacker followed by its protocol rules"
   let ok ← liftTermElabM do kernelBool? (← elabGenerated
     s!"Tamalean.Core.NormalConstruction.okB {registry} (fun _ => false)")
   unless ok == some true do
@@ -1179,12 +1177,14 @@ rules that fail it, and is declared without criteria: `certify` refuses its lemm
 
 Every model registers the checker's evidence for its criteria and the evidence's certificate
 (`ReductionEvidenceSound`); the merges' part, that two slots log one `KU` or conclude one `KD`,
-is decided once, in a named theorem (`{registry}_mergeFacts`).  For a model over a union, eager
-splitting of a pair and of a union reads `{registry}_splitFacts` (`Builtin.unionEvidence`).
+holds of every registry of the default attacker's shape, in a named theorem
+(`{registry}_mergeFacts`, `MergeFacts.ofSplit`).  For a model over a union, eager splitting of a
+pair and of a union reads `{registry}_splitFacts` (`Builtin.unionEvidence`).
 
-The facts about the registry's rules are not the criteria's: `emitRegistryEvidence` registers
-them. -/
-def emitRedundancyCriteria (registry : String) (split : String × String × String × String)
+The facts about the registry's rules are not the criteria's: `emitRegistryFacts` registers them,
+the registry's shape (`{registry}_split`) among them, which the requirements here read; `roots` is
+the proof of the carrier's law that keeps argument-wise roots. -/
+def emitRedundancyCriteria (registry : String) (roots : String)
     (normal? : Option (String × String × String) := none)
     (union? : Option (String × String) := none)
     (deduction? : String → String → String → String →
@@ -1196,8 +1196,9 @@ def emitRedundancyCriteria (registry : String) (split : String × String × Stri
   emitCmd (s!"def {head} : Tamalean.Core.TransparentHead {registry} :=\n" ++
     "  ⟨.pair, [AttackerRules.kdApply protocolSig fstAxiom, " ++
       "AttackerRules.kdApply protocolSig sndAxiom],\n" ++
-    "    Tamalean.Core.AttackerRules.kuApply protocolSig .pair (by decide), by decide +kernel⟩")
-  let (ps, thys, unions, roots) := split
+    "    Tamalean.Core.AttackerRules.kuApply protocolSig .pair (by decide),\n" ++
+    s!"    Tamalean.Core.TransparentHead.okB_of_split {registry}_split (by decide +kernel)⟩")
+  let split := s!"⟨_, _, _, {registry}_split⟩"
   -- Each requirement is tried once its carrier's law elaborates: a model over an equational
   -- builtin fails the law at once, and does not wait for the kernel's check of its rules.
   let lawThen (law : String) (ty : String) (cmd : String) : CommandElabM Bool := do
@@ -1215,18 +1216,17 @@ def emitRedundancyCriteria (registry : String) (split : String × String × Stri
   let normal ← match normal? with
     | some (base, layer, offLayer) => tryEmitCmd (s!"set_option Elab.async false in\n" ++
         s!"def {normalName} : Tamalean.Core.NormalConstruction.Requirements {registry} :=\n" ++
-        s!"  ⟨fun f => !({base}).isOpaque f, ⟨axioms, [{ps}], {thys}, ⟨rfl, by decide +kernel⟩⟩,\n" ++
+        s!"  ⟨fun f => !({base}).isOpaque f, {split},\n" ++
         s!"    by decide +kernel,\n    {layer},\n    {offLayer}⟩")
     | none => pure false
   let merges := s!"{registry}_mergeFacts"
-  emitCmd (s!"theorem {merges} : Tamalean.Core.MergeFacts {registry} :=\n" ++
-    "  ⟨by decide +kernel, by decide +kernel⟩")
+  emitCmd s!"theorem {merges} : Tamalean.Core.MergeFacts {registry} := .ofSplit {registry}_split"
   let facts := s!"{registry}_splitFacts"
   -- Elaborated synchronously, so that a failed `decide` is caught here rather than reported later.
   -- A model with normal construction fails it (its theory cancels), and does not try.
   let splits ← if normal then pure false else tryEmitCmd (s!"set_option Elab.async false in\n" ++
     s!"theorem {facts} : Tamalean.Core.SplitFacts {registry} :=\n" ++
-    s!"  ⟨⟨axioms, [{ps}], {thys}, {unions}, ⟨rfl, by decide +kernel⟩⟩, by decide +kernel,\n" ++
+    s!"  ⟨⟨_, _, _, _, {registry}_split⟩, by decide +kernel,\n" ++
     s!"    {roots}⟩")
   -- One element out and union elements sit on pairing and the merges alone, which is what a model
   -- over a union has.
@@ -1291,8 +1291,8 @@ def emitRedundancyCriteria (registry : String) (split : String × String × Stri
   let emptyCmd (chains : Bool) : String :=
     s!"set_option Elab.async false in\n" ++
       s!"def {requirementsName} : Tamalean.Core.DeductionOrder.Requirements {registry} [{head}] :=\n" ++
-      s!"  (Tamalean.Core.DeductionOrder.Requirements.ofEmpty _ ⟨axioms, [{ps}], {thys}, " ++
-      s!"⟨rfl, by decide +kernel⟩⟩\n    (by decide +kernel) ({roots}) (by decide +kernel) " ++
+      s!"  (Tamalean.Core.DeductionOrder.Requirements.ofEmpty _ {split}\n" ++
+      s!"    (by decide +kernel) ({roots}) (by decide +kernel) " ++
       s!"(by decide +kernel))" ++
       (if chains then "\n    |>.withChains (.ofSubterms (by decide +kernel))" else "")
   let builtin ← if !normal && union?.isNone then
@@ -1337,7 +1337,7 @@ def emitRedundancyCriteria (registry : String) (split : String × String × Stri
       pure (.ok (s!"Tamalean.Core.Builtin.criteria {args}",
         s!"Tamalean.Core.Builtin.evidence {eargs}",
         s!"Tamalean.Core.Builtin.evidence_sound {eargs}"))
-    else pure (.error (← builtinWhy registry ps thys roots laws))
+    else pure (.error (← builtinWhy registry roots laws))
   match chosen with
   | .error why =>
       logError m!"tamarin_theory: the built-in redundancy criteria do not apply to `{registry}`: \
@@ -1358,24 +1358,43 @@ def emitRedundancyCriteria (registry : String) (split : String × String × Stri
 
 /-! ## The model's default sources -/
 
-/-- **The registry's evidence** (`RegistryEvidence`): the facts about its rules that the checkers
-read, decided once here.  Each check (`GRuleRegistry.kdFromOutputsB`, `kuLoggedB`,
-`kuConcludedB`, `inOnlyFromSendB`, `frFromFreshB`, `frOnlyFromFrB`) is evaluated by the kernel,
-and the instance `{registry}Evidence` records the results as literals
-(`RegistryEvidence.decided`), whose side condition `decide +kernel` checks again for the ones that
-are `true`.  A check the kernel cannot
-evaluate is recorded `false`, which only turns its reductions off.  So no reduction evaluates a
-check where a plan is checked, and both checkers, over every trace and over non-redundant traces,
-read the same facts. -/
-def emitRegistryEvidence (registry : String) : CommandElabM Unit := do
-  let checks := ["kdFromOutputsB", "kuLoggedB", "kuConcludedB", "inOnlyFromSendB", "frFromFreshB",
-    "frOnlyFromFrB"]
-  let values ← checks.mapM fun c => do
-    let v? ← liftTermElabM do kernelBool? (← elabGenerated s!"{registry}.{c}")
-    pure (v? == some true)
-  let lits := " ".intercalate (values.map toString)
+/-- **The facts about the registry's rules, proved once**: the registry is the default attacker
+followed by the model's rules, each of protocol role (`{registry}_split`,
+`KnowledgeInvariant.ProtocolSplit`), which the kernel confirms once, and every other fact about the
+registry's rules that the proofs read follows from it by a lemma proved once for every such
+registry, with no decision of its own:
+
+* **the scope's facts** (`{registry}_facts`, `RegistryFacts.ofSplit`), what the completeness
+  statements' scope asks of the registry (`ModelScope`): the one check left is that the side
+  conditions of the model's rules are sort conditions on variables, which the kernel decides on
+  those rules alone, as the frontend writes them (`~x` and `$x`);
+* **the registry's evidence** (`{registry}Evidence`, `RegistryEvidence.ofSplit`), the facts the
+  checkers read, as literals: `true` for the five that every such registry has, and the kernel's
+  value for the one about the rules that conclude `KD` (a destructor equation with a ground
+  right-hand side gives a rule outside it), or the check itself where the kernel cannot evaluate
+  it; so no reduction evaluates a check where a plan is checked, and both checkers, over every
+  trace and over non-redundant traces, read the same facts.  It is the checks' own record
+  (`{registry}Evidence_eq`, `RegistryEvidence.ofSplit_eq_ofChecks`), which the completeness
+  statements read.
+
+The merges' facts, the pairing head's requirements on the attacker's rules and the criteria's
+requirements read the split too (`emitRedundancyCriteria`). -/
+def emitRegistryFacts (registry ps thys unions : String) : CommandElabM Unit := do
+  let split := s!"{registry}_split"
+  emitCmd (s!"theorem {split} :\n" ++
+    s!"    Tamalean.Core.KnowledgeInvariant.ProtocolSplit {registry} axioms [{ps}] {thys}\n" ++
+    s!"      {unions} :=\n  ⟨rfl, by decide +kernel⟩")
+  emitCmd (s!"theorem {registry}_facts : Tamalean.Core.RegistryFacts {registry} :=\n" ++
+    s!"  .ofSplit {split} (by decide +kernel)")
+  let kd? ← liftTermElabM do kernelBool? (← elabGenerated s!"{registry}.kdFromOutputsB")
+  let (kd, hkd) := match kd? with
+    | some b => (toString b, "(by decide +kernel)")
+    | none => (s!"{registry}.kdFromOutputsB", "rfl")
   emitCmd (s!"instance {registry}Evidence : Tamalean.Core.RegistryEvidence {registry} :=\n" ++
-    s!"  Tamalean.Core.RegistryEvidence.decided {registry} {lits} (by decide +kernel)")
+    s!"  Tamalean.Core.RegistryEvidence.ofSplit {split} {kd} {hkd}")
+  emitCmd (s!"theorem {registry}Evidence_eq :\n" ++
+    s!"    {registry}Evidence = Tamalean.Core.RegistryEvidence.ofChecks {registry} :=\n" ++
+    s!"  Tamalean.Core.RegistryEvidence.ofSplit_eq_ofChecks {split} _ _")
 
 /-- The proof that the carrier of a model over Diffie-Hellman has the accessible-factor law
 (`DHGroup.FactorCarrier`), which the requirements of normal deduction take: for the builtin's
@@ -2142,9 +2161,9 @@ def emitGroundModel (tables : Tables) (groundDefs : Array (String × String))
   emitCmd "instance : Tamalean.Core.GroundBase registry baseRegistry := ⟨rfl⟩"
   let thys := theorySymbolsName tables
   let unions := unionSymbolsName tables
-  -- the facts about each registry's rules, decided once
-  emitRegistryEvidence "baseRegistry"
-  emitRegistryEvidence "registry"
+  -- the facts about each registry's rules, proved once from its shape
+  emitRegistryFacts "baseRegistry" ruleNames thys unions
+  emitRegistryFacts "registry" ruleNames thys unions
   -- the theory's facts for the leaf tactics
   emitLeafTheory tables.theory "baseRegistry"
   emitLeafTheory tables.theory "registry" (ground := true)
@@ -2154,11 +2173,11 @@ def emitGroundModel (tables : Tables) (groundDefs : Array (String × String))
   -- what the progress cases at the ground equations' heads read of the carrier
   emitGroundHeads tables.theory
   let baseCriteria ← emitRedundancyCriteria "baseRegistry"
-    (ruleNames, thys, unions, rootsProof tables.theory "baseRtheory") (normalProofs tables.theory)
+    (rootsProof tables.theory "baseRtheory") (normalProofs tables.theory)
     (unionProofs tables.theory "baseRtheory") (emitNormalDeduction "baseRegistry" tables.theory)
-  let criteria ← emitRedundancyCriteria "registry" (ruleNames, thys, unions,
+  let criteria ← emitRedundancyCriteria "registry"
     "Tamalean.Core.RTheory.withDestructors_keepsArgwiseRoots _ equationRules _ _ \
-      (by decide +kernel)") (normalProofs tables.theory (ground := true))
+      (by decide +kernel)" (normalProofs tables.theory (ground := true))
     (unionProofs tables.theory "rtheory" (ground := true))
     (emitNormalDeduction "registry" tables.theory (ground := true)) groundLaws (ground := true)
   -- Graph sources: the source tables and the tables of premise goals of both registries, for a
@@ -2356,16 +2375,15 @@ def elabTheory (nm : Name) (items : Array Syntax)
     Tamalean.Core.ModuloTheory.ofCarrier registry rtheory.equations _ rfl \
     (fun s t => (GTheory.ofRTheory_termEq_iff rtheory s t).symm) \
     (fun _ => rfl) (fun _ => rfl)"
-  -- The facts about its rules that the checkers read, decided once.
-  emitRegistryEvidence "registry"
+  -- The facts about its rules that the proofs read, proved once from its shape.
+  emitRegistryFacts "registry" ruleNames (theorySymbolsName tables) (unionSymbolsName tables)
   -- The theory's facts for the leaf tactics.
   emitLeafTheory tables.theory "registry"
   -- The laws of its carrier that the completeness proofs read.
   emitCarrierLaws "registry" tables.theory (layerRules false)
   -- Its redundancy criteria, for proof search.
   let criteria ← emitRedundancyCriteria "registry"
-    (ruleNames, theorySymbolsName tables,
-      unionSymbolsName tables, rootsProof tables.theory "rtheory") (normalProofs tables.theory)
+    (rootsProof tables.theory "rtheory") (normalProofs tables.theory)
     (unionProofs tables.theory "rtheory") (emitNormalDeduction "registry" tables.theory)
   -- Its graph sources: its source tables, where its theory is a destructor layer over free
   -- constructors; the table with its criteria over Diffie–Hellman or xor, where normal deduction
