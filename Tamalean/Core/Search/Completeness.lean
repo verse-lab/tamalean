@@ -1858,14 +1858,6 @@ structure CarrierGaps (registry : GRuleRegistry Sig) : Prop where
     Scope registry D ctx₀ heads R F → ∀ {l : OpenLeaf Sig}, OpenReachable registry D ctx₀ l →
     ReducibleResidual registry l.ctx → ∀ {p : Sig.GTermPattern},
     leafFailure registry D lemmas l = .ok (some (.equations (.reducible p))) → HasMove registry D l
-  /-- TODO (completeness gap): **an open leaf with a formula it has not opened has a move.**  The
-  proof (`acceptedMoves_ne_nil_of_unopened_msg`, `FormulaMoves.acceptedMoves_ne_nil_of_unopened`)
-  reads `TermFacts.constructorsNormal` (false on WireGuard's carrier: `exp(exp(g, ~0), one)`
-  normalizes to `exp(g, ~0)`) and that every context is in normal form, which it reads off a
-  structural carrier (`Ctx.normal_of_structural`; WireGuard's has `constructorStructural =
-  false`).  Discharged by normal-form conditions over a carrier with tables and a group (gap-map
-  row 12) and the construction's facts over a group (row 16). -/
-  unopened : MovesAt registry fun f => ∃ φ, f = .goal (.formula (.unopened φ))
   /-- TODO (completeness gap): **no open leaf fails the solved check only in its last condition**,
   the trace check (a leaf that does has a move, vacuously).  The proof
   (`OpenReachable.nonRedundantB_eq_false`, `OpenReachable.nonRedundantB_of_trace`) reads that the
@@ -6261,27 +6253,31 @@ theorem movesAt_freshTwice {registry : GRuleRegistry Sig} (ht : TableLaws regist
   · exact hasMove_of_freshTwice S.model.frFromFresh (freshTwice_classes hff) h₁ h₂ (hun n) hm
   · exact hasMove_of_freshGenerated (freshTwice_classes hff) h₁ h₂ hm
 
-/-- **A formula the leaf has not opened has its opening**, on a structural carrier with what the
-proofs read of it (`FormulaMoves.acceptedMoves_ne_nil_of_unopened`,
-`acceptedMoves_ne_nil_of_unopened_msg`): every context is in normal form there
-(`Ctx.normal_of_structural`), and the contexts the checker reaches keep the invariant. -/
-theorem movesAt_unopened_of_structural {registry : GRuleRegistry Sig} (CF : CarrierFacts registry)
-    (hs : registry.theory.constructorStructural = true) :
+/-- **A formula the leaf has not opened has its opening**, on every carrier whose tables of
+variants have their laws (`TableLaws`) and whose search supplies data that pass the shape tests
+(`SearchFacts`): the leaf is in normal form (`OpenReachable.normal`), so the opening of a
+conjunction, a disjunction or an existential of a time point over an atom at it progresses
+(`FormulaMoves.acceptedMoves_ne_nil_of_unopened`); and the witness evaluator decides the leaf's
+formulas (`Invariant.decidedFormulas`), so the opening of another existential progresses or the
+leaf has a false formula with a move (`acceptedMoves_ne_nil_of_unopened_msg`). -/
+theorem movesAt_unopened {registry : GRuleRegistry Sig} (ht : TableLaws registry)
+    (hsearch : SearchFacts registry) :
     MovesAt registry fun f => ∃ φ, f = .goal (.formula (.unopened φ)) := by
   intro D lemmas ctx₀ heads R F S l ho f hP hf
   obtain ⟨φ, rfl⟩ := hP
   have hl := ho.reachable
-  have hinv := CF.tables.invariantOnReached
+  have hinv := ht.invariantOnReached
+  have hnf := ho.normal ht hsearch S.toAnyCriteriaScope
   by_cases hφ : φ = .ff
   · subst hφ
     exact FormulaMoves.acceptedMoves_ne_nil_of_falsum hf
   · cases hp : opensWithProgress φ
-    · exact acceptedMoves_ne_nil_of_unopened_msg CF.terms.constructorsNormal ho.invariant.shape
+    · exact acceptedMoves_ne_nil_of_unopened_msg hnf
+        (decidedIn_false_of_adjEdges ho.invariant.decidedFormulas ho.invariant.noAdjacency)
         (fun _ h => (h.invariant hinv S.toAnyCriteriaScope S.model.kuLogged).bindersOccur)
-        (SearchNamesUnprimed.of_scope hinv CF.search S.toAnyCriteriaScope)
+        (SearchNamesUnprimed.of_scope hinv hsearch S.toAnyCriteriaScope)
         hl hf hφ hp
-    · exact FormulaMoves.acceptedMoves_ne_nil_of_unopened hl.bounds
-        (Ctx.normal_of_structural hs _) hf hp
+    · exact FormulaMoves.acceptedMoves_ne_nil_of_unopened hl.bounds hnf hf hp
 
 /-- **A pending ordering has a move**, on every carrier: the one the search proposes under the
 pattern the checker reads as it means it (`hasMove_of_unordered`).  Where the search had no move,
@@ -6506,7 +6502,7 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
                 S.model.premiseCasesFresh hl.bounds
       | formula f =>
           cases f with
-          | unopened φ => exact C.unopened S ho ⟨φ, rfl⟩ hf
+          | unopened φ => exact movesAt_unopened C.tables C.search S ho ⟨φ, rfl⟩ hf
           | uninstantiated r =>
               cases hs : saturationStep? registry l.ctx l.memo l.next with
               | some r' => exact FormulaMoves.acceptedMoves_ne_nil_of_saturation hs
@@ -7469,7 +7465,6 @@ theorem CarrierCertificate.of_structural {registry : GRuleRegistry Sig}
     reducible := by
       intro _ _ _ _ _ _ _ _ ho _ p hf
       exact absurd hf (leafFailure_ne_reducible hT.2 ho p)
-    unopened := movesAt_unopened_of_structural CF hT.1
     trace := movesAt_trace_of_termFacts CF.terms hrule
     tables := CF.tables
     search := CF.search
