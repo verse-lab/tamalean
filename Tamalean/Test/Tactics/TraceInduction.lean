@@ -240,12 +240,11 @@ abbrev D := builtinData registry [registryPairingHead] registry_mergeFacts regis
   (.ofConstruction registryFreshConstruction) registry_sourceTable registry_premiseTable
 
 private theorem evidence_eq : registryEvidence = RegistryEvidence.ofChecks registry :=
-  RegistryEvidence.eq_ofChecks _ (by decide +kernel) (by decide +kernel) (by decide +kernel)
-    (by decide +kernel) (by decide +kernel) (by decide +kernel)
+  registryEvidence_eq
 
 private theorem tableScope : TableScope registry (D.withGraphSources []) registry_sourceTable :=
   TableScope.of_scopeB evidence_eq rfl
-    (fun e he => (registry_sourceTable.checked e he).checks) (by decide +kernel)
+    (fun e he => (registry_sourceTable.checked e he).checks) registry_facts.kuLogged
     (by decide +kernel) (by decide +kernel)
 
 /-- **The carrier has the certificate** (`CarrierCertificate.of_structural`): structural,
@@ -259,10 +258,10 @@ private theorem carrierCertificate : CarrierCertificate registry :=
 each entry passes the test of a premise entry (`SourceEntry.premiseScopeB`). -/
 private theorem premiseTableScope :
     PremiseTableScope registry (D.withGraphSources []) registry_premiseTable :=
-  ⟨by decide +kernel, rfl, by decide +kernel⟩
+  ⟨registry_facts.kuLogged, rfl, by decide +kernel⟩
 
 private theorem rulesPass : RulesPass ShapeTest.scope registry :=
-  rulesPass_scope ⟨by decide +kernel, by decide +kernel⟩ (by decide +kernel) (by decide +kernel)
+  rulesPass_scope registry_facts.rules (by decide +kernel) registry_facts.sides
 
 /-- The entries of the table of premise goals, certified as premise sources over the traces the
 criteria keep. -/
@@ -281,22 +280,13 @@ private theorem tableSources :
     (evidence_eq ▸ Tamalean.Core.Refutation.Checker.SourceEntry.graphSourcesExtendOn registry _
       registry_sourceTable.checked) premiseSources
 
-private theorem modelScope : ModelScope registry D where
-  rules := by decide +kernel
-  attacker := by decide +kernel
-  inFromSend := by decide +kernel
-  frFromFresh := by decide +kernel
-  nameRules := by decide +kernel
-  kuLogged := by decide +kernel
-  kuConcluded := by decide +kernel
-  frOnlyFromFr := by decide +kernel
-  sides := by decide +kernel
-  graphSources := ⟨registry_sourceTable, tableScope, .ofTables rfl premiseTableScope
-    carrierCertificate.invariant rulesPass (by decide +kernel) (by decide +kernel)⟩
-  tables := ⟨fun s => by cases s; decide +kernel, fun a => by cases a <;> decide +kernel⟩
-  names := by decide +kernel
-  actionsAlone := by decide +kernel
-  frTakesAtom := by decide +kernel
+private theorem modelScope : ModelScope registry D :=
+  { registry_facts with
+    graphSources := ⟨registry_sourceTable, tableScope, .ofTables rfl premiseTableScope
+      carrierCertificate.invariant rulesPass registry_facts.attacker registry_facts.sides⟩
+    tables := ⟨fun s => by cases s; decide +kernel, fun a => by cases a <;> decide +kernel⟩
+    names := by decide +kernel
+    frTakesAtom := by decide +kernel }
 
 private theorem criteriaScope :
     CriteriaScope registry D [registryPairingHead] registryDeductionOrder
@@ -479,12 +469,11 @@ abbrev D := builtinData registry [registryPairingHead] registry_mergeFacts regis
   (.ofConstruction registryFreshConstruction) registry_sourceTable registry_premiseTable
 
 private theorem evidence_eq : registryEvidence = RegistryEvidence.ofChecks registry :=
-  RegistryEvidence.eq_ofChecks _ (by decide +kernel) (by decide +kernel) (by decide +kernel)
-    (by decide +kernel) (by decide +kernel) (by decide +kernel)
+  registryEvidence_eq
 
 private theorem tableScope : TableScope registry (D.withGraphSources []) registry_sourceTable :=
   TableScope.of_scopeB evidence_eq rfl
-    (fun e he => (registry_sourceTable.checked e he).checks) (by decide +kernel)
+    (fun e he => (registry_sourceTable.checked e he).checks) registry_facts.kuLogged
     (by decide +kernel) (by decide +kernel)
 
 /-- **The carrier has the certificate** (`CarrierCertificate.of_structural`): structural,
@@ -498,10 +487,10 @@ private theorem carrierCertificate : CarrierCertificate registry :=
 each entry passes the test of a premise entry (`SourceEntry.premiseScopeB`). -/
 private theorem premiseTableScope :
     PremiseTableScope registry (D.withGraphSources []) registry_premiseTable :=
-  ⟨by decide +kernel, rfl, by decide +kernel⟩
+  ⟨registry_facts.kuLogged, rfl, by decide +kernel⟩
 
 private theorem rulesPass : RulesPass ShapeTest.scope registry :=
-  rulesPass_scope ⟨by decide +kernel, by decide +kernel⟩ (by decide +kernel) (by decide +kernel)
+  rulesPass_scope registry_facts.rules (by decide +kernel) registry_facts.sides
 
 /-- The entries of the table of premise goals, certified as premise sources over the traces the
 criteria keep. -/
@@ -520,22 +509,13 @@ private theorem tableSources :
     (evidence_eq ▸ Tamalean.Core.Refutation.Checker.SourceEntry.graphSourcesExtendOn registry _
       registry_sourceTable.checked) premiseSources
 
-private theorem modelScope : ModelScope registry D where
-  rules := by decide +kernel
-  attacker := by decide +kernel
-  inFromSend := by decide +kernel
-  frFromFresh := by decide +kernel
-  nameRules := by decide +kernel
-  kuLogged := by decide +kernel
-  kuConcluded := by decide +kernel
-  frOnlyFromFr := by decide +kernel
-  sides := by decide +kernel
-  graphSources := ⟨registry_sourceTable, tableScope, .ofTables rfl premiseTableScope
-    carrierCertificate.invariant rulesPass (by decide +kernel) (by decide +kernel)⟩
-  tables := ⟨fun s => by cases s <;> decide +kernel, fun a => by cases a <;> decide +kernel⟩
-  names := by decide +kernel
-  actionsAlone := by decide +kernel
-  frTakesAtom := by decide +kernel
+private theorem modelScope : ModelScope registry D :=
+  { registry_facts with
+    graphSources := ⟨registry_sourceTable, tableScope, .ofTables rfl premiseTableScope
+      carrierCertificate.invariant rulesPass registry_facts.attacker registry_facts.sides⟩
+    tables := ⟨fun s => by cases s <;> decide +kernel, fun a => by cases a <;> decide +kernel⟩
+    names := by decide +kernel
+    frTakesAtom := by decide +kernel }
 
 /-- **Both step cases of `BothStart` are in the scope** (`CasesScope`). -/
 private theorem casesScope :

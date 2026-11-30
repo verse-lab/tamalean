@@ -227,15 +227,14 @@ example : registry_refinedTable.map (·.scopeB registry.theory) = [true, true, t
   decide +kernel
 
 private theorem evidence_eq : registryEvidence = RegistryEvidence.ofChecks registry :=
-  RegistryEvidence.eq_ofChecks _ (by decide +kernel) (by decide +kernel) (by decide +kernel)
-    (by decide +kernel) (by decide +kernel) (by decide +kernel)
+  registryEvidence_eq
 
 /-- **NSLPK3's refined table is in the scope** (`TableScope.of_scopeB`): each entry's plan check
 from its start, the seed in front of its goal, is the certificate's first part. -/
 private theorem refinedScope :
     TableScope registry (refinedD.withGraphSources []) registry_refinedTable :=
   TableScope.of_scopeB evidence_eq rfl
-    (fun e he => (registry_refinedTable.checked e he).checks) (by decide +kernel)
+    (fun e he => (registry_refinedTable.checked e he).checks) registry_facts.kuLogged
     (by decide +kernel) (by decide +kernel)
 
 /-- **NSLPK3's carrier has the certificate** (`CarrierCertificate.of_structural`). -/
@@ -246,11 +245,11 @@ private theorem carrierCertificate : CarrierCertificate registry :=
 /-- **NSLPK3's table of premise goals is in the scope** (`PremiseTableScope`): the kernel decides
 that each of its ten entries passes the test of a premise entry (`SourceEntry.premiseScopeB`). -/
 theorem premiseTableScope : PremiseTableScope registry D registry_premiseTable :=
-  ⟨by decide +kernel, rfl, by decide +kernel⟩
+  ⟨registry_facts.kuLogged, rfl, by decide +kernel⟩
 
 /-- NSLPK3's rules pass the shape tests of the scope. -/
 theorem rulesPass : RulesPass ShapeTest.scope registry :=
-  rulesPass_scope ⟨by decide +kernel, by decide +kernel⟩ (by decide +kernel) (by decide +kernel)
+  rulesPass_scope registry_facts.rules (by decide +kernel) registry_facts.sides
 
 /-- The entries of the table of premise goals, certified as premise sources over the traces the
 criteria keep. -/
@@ -262,22 +261,13 @@ private theorem premiseSources :
 
 /-- **NSLPK3's model, with its refined table and its table of premise goals as its graph
 sources, is in the scope.** -/
-private theorem refinedModelScope : ModelScope registry refinedD where
-  rules := by decide +kernel
-  attacker := by decide +kernel
-  inFromSend := by decide +kernel
-  frFromFresh := by decide +kernel
-  nameRules := by decide +kernel
-  kuLogged := by decide +kernel
-  kuConcluded := by decide +kernel
-  frOnlyFromFr := by decide +kernel
-  sides := by decide +kernel
-  graphSources := ⟨registry_refinedTable, refinedScope, .ofTables rfl premiseTableScope
-    carrierCertificate.invariant rulesPass (by decide +kernel) (by decide +kernel)⟩
-  tables := ⟨fun s => by cases s <;> decide +kernel, fun a => by cases a <;> decide +kernel⟩
-  names := by decide +kernel
-  actionsAlone := by decide +kernel
-  frTakesAtom := by decide +kernel
+private theorem refinedModelScope : ModelScope registry refinedD :=
+  { registry_facts with
+    graphSources := ⟨registry_refinedTable, refinedScope, .ofTables rfl premiseTableScope
+      carrierCertificate.invariant rulesPass registry_facts.attacker registry_facts.sides⟩
+    tables := ⟨fun s => by cases s <;> decide +kernel, fun a => by cases a <;> decide +kernel⟩
+    names := by decide +kernel
+    frTakesAtom := by decide +kernel }
 
 /-- `nonce_secrecy` as a formula, `not (Ex A B s #i. Secret(A, B, s) @ i & (Ex #j. K(s) @ j) &
 not (Ex #r. RevLtk(A) @ r) & not (Ex #r. RevLtk(B) @ r))`, grouped as the file's reader groups it

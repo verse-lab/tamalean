@@ -215,10 +215,10 @@ example : D = (HasRedundancyCriteria.criteria (registry := registry)).checkerDat
       SourceEntry.graphSourcesWithPremises registry_premiseTable) :=
   rfl
 
-/-- WireGuard's evidence is the checks' own record (`RegistryEvidence.eq_ofChecks`). -/
+/-- WireGuard's evidence is the checks' own record (`RegistryEvidence.ofSplit_eq_ofChecks`, which
+the frontend emits as `registryEvidence_eq`). -/
 theorem evidence_eq : registryEvidence = RegistryEvidence.ofChecks registry :=
-  RegistryEvidence.eq_ofChecks _ (by decide +kernel) (by decide +kernel) (by decide +kernel)
-    (by decide +kernel) (by decide +kernel) (by decide +kernel)
+  registryEvidence_eq
 
 /-- Each entry of the table in the scope is one of the raw table's, which `source_table`
 certified. -/
@@ -231,14 +231,15 @@ theorem scopeTable_checked :
 /-- **The table of the entries in the scope is a table of the scope** (`TableScope.of_scopeB`). -/
 theorem tableScope : TableScope registry (D.withGraphSources []) scopeTable :=
   TableScope.of_scopeB evidence_eq rfl (fun e he => (scopeTable_checked e he).checks)
-    (by decide +kernel) (List.all_eq_true.mpr fun _ he => (List.mem_filter.mp he).2)
+    registry_facts.kuLogged (List.all_eq_true.mpr fun _ he => (List.mem_filter.mp he).2)
     (List.all_eq_true.mpr fun e he => List.all_eq_true.mp
       (show registry_sourceTable.all (·.closed.isEmpty) = true by decide +kernel) e
       (List.mem_filter.mp he).1)
 
-/-- WireGuard's rules pass the shape tests of the scope. -/
+/-- WireGuard's rules pass the shape tests of the scope: the facts about its rules are the
+frontend's (`registry_facts`), and the kernel decides that no public name has a prime. -/
 theorem rulesPass : RulesPass ShapeTest.scope registry :=
-  rulesPass_scope ⟨by decide +kernel, by decide +kernel⟩ (by decide +kernel) (by decide +kernel)
+  rulesPass_scope registry_facts.rules (by decide +kernel) registry_facts.sides
 
 /-- The entries of the table of premise goals are certified as premise sources over the traces
 the criteria keep. -/
@@ -249,27 +250,19 @@ theorem premiseSources :
     SourceEntry.graphSourcesWithPremisesExtendOn registry _ registry_premiseTable.checked
 
 /-- **WireGuard's model is in the model's part of the scope**, modulo the carrier's gaps: rules
-without destructors whose side conditions are on variables, Tamarin's intruder, the entries of its
+without destructors whose side conditions are on variables, and Tamarin's intruder, which every
+registry the frontend builds has (`registry_facts`, `RegistryFacts.ofSplit`); the entries of its
 table in the scope and of its table of premise goals as its graph sources, symbol tables with every
 fact and action symbol, and no public name with a prime, which the kernel decides.  The premise
 entries keep the invariant where every context the checker reaches keeps it, which the carrier's
 certificate states (`GraphScope.ofTables`, `CarrierGaps.invariant`). -/
-theorem modelScope (gaps : CarrierGaps registry) : ModelScope registry D where
-  rules := by decide +kernel
-  sides := by decide +kernel
-  attacker := by decide +kernel
-  inFromSend := by decide +kernel
-  frFromFresh := by decide +kernel
-  nameRules := by decide +kernel
-  kuLogged := by decide +kernel
-  kuConcluded := by decide +kernel
-  frOnlyFromFr := by decide +kernel
-  graphSources := ⟨scopeTable, tableScope, .ofTables rfl registry_premiseTableScope
-    (carrierCertificate gaps).invariant rulesPass (by decide +kernel) (by decide +kernel)⟩
-  tables := ⟨fun s => by cases s <;> decide +kernel, fun a => by cases a <;> decide +kernel⟩
-  names := by decide +kernel
-  actionsAlone := by decide +kernel
-  frTakesAtom := by decide +kernel
+theorem modelScope (gaps : CarrierGaps registry) : ModelScope registry D :=
+  { registry_facts with
+    graphSources := ⟨scopeTable, tableScope, .ofTables rfl registry_premiseTableScope
+      (carrierCertificate gaps).invariant rulesPass registry_facts.attacker registry_facts.sides⟩
+    tables := ⟨fun s => by cases s <;> decide +kernel, fun a => by cases a <;> decide +kernel⟩
+    names := by decide +kernel
+    frTakesAtom := by decide +kernel }
 
 /-- **WireGuard's criteria are in the scope**: the built-in criteria over Diffie–Hellman, with their
 forbidden patterns, and a search that substitutes definitions as soon as it has them. -/
@@ -475,7 +468,7 @@ theorem refinedScopeTable_checked :
 is the certificate's first part. -/
 theorem refinedTableScope : TableScope registry (Dr.withGraphSources []) refinedScopeTable :=
   TableScope.of_scopeB evidence_eq rfl (fun e he => (refinedScopeTable_checked e he).checks)
-    (by decide +kernel) (List.all_eq_true.mpr fun _ he => (List.mem_filter.mp he).2)
+    registry_facts.kuLogged (List.all_eq_true.mpr fun _ he => (List.mem_filter.mp he).2)
     (List.all_eq_true.mpr fun e he => List.all_eq_true.mp
       (show registry_refinedTable.all (·.closed.isEmpty) = true by decide +kernel) e
       (List.mem_filter.mp he).1)
@@ -483,22 +476,14 @@ theorem refinedTableScope : TableScope registry (Dr.withGraphSources []) refined
 /-- **WireGuard's model, with the entries of its refined table in the scope and of its table of
 premise goals as its graph sources, is in the model's part of the scope**, modulo the carrier's
 gaps. -/
-theorem refinedModelScope (gaps : CarrierGaps registry) : ModelScope registry Dr where
-  rules := by decide +kernel
-  sides := by decide +kernel
-  attacker := by decide +kernel
-  inFromSend := by decide +kernel
-  frFromFresh := by decide +kernel
-  nameRules := by decide +kernel
-  kuLogged := by decide +kernel
-  kuConcluded := by decide +kernel
-  frOnlyFromFr := by decide +kernel
-  graphSources := ⟨refinedScopeTable, refinedTableScope, .ofTables rfl registry_premiseTableScope
-    (carrierCertificate gaps).invariant rulesPass (by decide +kernel) (by decide +kernel)⟩
-  tables := ⟨fun s => by cases s <;> decide +kernel, fun a => by cases a <;> decide +kernel⟩
-  names := by decide +kernel
-  actionsAlone := by decide +kernel
-  frTakesAtom := by decide +kernel
+theorem refinedModelScope (gaps : CarrierGaps registry) : ModelScope registry Dr :=
+  { registry_facts with
+    graphSources := ⟨refinedScopeTable, refinedTableScope, .ofTables rfl
+      registry_premiseTableScope (carrierCertificate gaps).invariant rulesPass
+      registry_facts.attacker registry_facts.sides⟩
+    tables := ⟨fun s => by cases s <;> decide +kernel, fun a => by cases a <;> decide +kernel⟩
+    names := by decide +kernel
+    frTakesAtom := by decide +kernel }
 
 /-- WireGuard's criteria, with the refined table, are in the scope. -/
 theorem refinedCriteriaScope :

@@ -23,12 +23,16 @@ meta import Tamalean.Theories
 The facts about a registry's rules that both plan checkers read (`RegistryEvidence`): only
 `irecv` and the deconstruction rules conclude `KD`, every rule concluding `KU p` logs `KU p`,
 every rule logging `KU p` concludes it, every rule concluding an `In` is `isend`, and only copies
-of `fr` conclude `Fr`.  The frontend decides them once per model, by the kernel, and registers the
-record with literal Booleans (`RegistryEvidence.decided`); a registry built by hand has the checks
-themselves, evaluated where they are read (`RegistryEvidence.ofChecks`).  What is checked here:
+of `fr` conclude `Fr`.  The frontend registers for every model a record with literal Booleans
+(`RegistryEvidence.ofSplit`): every registry it builds is the default attacker followed by
+protocol rules (`<registry>_split`), of which all but the first fact are proved once, and the
+kernel decides the first once per model; the record is the checks' own
+(`<registry>Evidence_eq`).  A registry built by hand has the checks themselves, evaluated where
+they are read (`RegistryEvidence.ofChecks`).  What is checked here:
 
 * **the record of three models**, MinimalPSK, Diffie–Hellman and xor: the instance found is the
-  frontend's, its Booleans are literals and all `true`, and the facts follow as propositions;
+  frontend's, its Booleans are literals and all `true`, it is the checks' own record, and the
+  facts follow as propositions;
 * **every model the frontend builds in the modules this file imports passes every check**,
   `inOnlyFromSendB` among them, read off the instances in the environment, and has `pub` and
   `gen_fresh`: so it has Tamarin's intruder, as the scope of the completeness statements asks
@@ -60,12 +64,13 @@ def allFacts {Sig : GProtocolSignature} {registry : GRuleRegistry Sig}
 section MinimalPSK
 open Tamalean.Examples.Minimal.MinimalPSK
 
-/-- The instance found is the frontend's, and its Booleans are literals: the kernel decided the
-checks once, where the model is defined. -/
+/-- The instance found is the frontend's, its Booleans are literals, and it is the checks' own
+record. -/
 example : (inferInstance : RegistryEvidence registry) = registryEvidence := rfl
-example : registryEvidence =
-    RegistryEvidence.decided registry true true true true true true (by decide +kernel) := rfl
+example : registryEvidence = RegistryEvidence.ofSplit registry_split true (by decide +kernel) :=
+  rfl
 example : allFacts registryEvidence = true := rfl
+example : registryEvidence = RegistryEvidence.ofChecks registry := registryEvidence_eq
 
 /-- The facts, as propositions. -/
 example : registry.kdFromOutputs := RegistryEvidence.kdFromOutputs_sound rfl
@@ -80,8 +85,8 @@ section DH
 open Tamalean.Examples.DH.DH
 
 example : (inferInstance : RegistryEvidence registry) = registryEvidence := rfl
-example : registryEvidence =
-    RegistryEvidence.decided registry true true true true true true (by decide +kernel) := rfl
+example : allFacts registryEvidence = true := rfl
+example : registryEvidence = RegistryEvidence.ofChecks registry := registryEvidence_eq
 example : registry.inOnlyFromSend := RegistryEvidence.inOnlyFromSend_sound rfl
 
 end DH
@@ -90,8 +95,8 @@ section Xor
 open Tamalean.Examples.Xor.LAK06
 
 example : (inferInstance : RegistryEvidence registry) = registryEvidence := rfl
-example : registryEvidence =
-    RegistryEvidence.decided registry true true true true true true (by decide +kernel) := rfl
+example : allFacts registryEvidence = true := rfl
+example : registryEvidence = RegistryEvidence.ofChecks registry := registryEvidence_eq
 example : registry.inOnlyFromSend := RegistryEvidence.inOnlyFromSend_sound rfl
 
 end Xor
@@ -227,9 +232,9 @@ end Hand
 /-! ## Axioms -/
 
 /--
-info: 'Tamalean.Core.RegistryEvidence.decided' depends on axioms: [propext, Quot.sound]
+info: 'Tamalean.Core.RegistryEvidence.ofSplit_eq_ofChecks' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
-#print axioms RegistryEvidence.decided
+#print axioms RegistryEvidence.ofSplit_eq_ofChecks
 
 end Tamalean.Test.Checker.RegistryEvidence

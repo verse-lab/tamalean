@@ -596,7 +596,7 @@ theorem noninjectiveagreementTAG_checker :
   obtain ⟨hi, hmem, hrule, hside, s₁, hpre, hprem⟩ := actionAtIdx_origin htr hCommit
   have hth : (dt[i]'hi).theory = registry.theory := registry.step_theory htr hi
   have hps := protoAction_emitter registry_split hrule hmem
-  simp only [protocolRules, List.mem_cons, List.not_mem_nil, or_false] at hps
+  simp only [List.mem_cons, List.not_mem_nil, or_false] at hps
   rcases hps with hr | hr | hr | hr | hr
   · rw [GStep.label, hr] at hmem; simp [setup, setupRule] at hmem
   · rw [GStep.label, hr] at hmem; simp [initiatereader, initiatereaderRule] at hmem

@@ -130,13 +130,11 @@ example : sources.map SourceEntry.recordsGoalStepB = [true, true, true] := by de
 
 -- **The table is in the scope**, by the test `source_table` asks the kernel of every entry
 -- (`SourceEntry.scopeB`, `Search.TableScope.of_scopeB`), with the criteria's own data and the
--- model's evidence, which is the checks' own record (`RegistryEvidence.eq_ofChecks`).
+-- model's evidence, which is the checks' own record (`registryEvidence_eq`,
+-- `RegistryEvidence.ofSplit_eq_ofChecks`).
 example : Search.TableScope registry D sources :=
-  Search.TableScope.of_scopeB
-    (RegistryEvidence.eq_ofChecks _ (by decide +kernel) (by decide +kernel) (by decide +kernel)
-      (by decide +kernel) (by decide +kernel) (by decide +kernel))
-    rfl (fun e he => (sources.checked e he).checks) (by decide +kernel) (by decide +kernel)
-    (by decide +kernel)
+  Search.TableScope.of_scopeB registryEvidence_eq rfl (fun e he => (sources.checked e he).checks)
+    registry_facts.kuLogged (by decide +kernel) (by decide +kernel)
 
 -- The entry of a fresh name has the guard of the atomic source: it declines where no honest
 -- step of the context takes `Fr` of the query, although its goal occurs there.

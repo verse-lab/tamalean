@@ -1455,18 +1455,17 @@ example : D.graphSources =
     Tamalean.Core.Refutation.Checker.DefaultGraphSourcesUnderCriteria.sources registry :=
   rfl
 
-/-- MinimalPSK's evidence, the Booleans the kernel decided for the checks, is the checks' own
-record, which the statements read (`RegistryEvidence.eq_ofChecks`). -/
+/-- MinimalPSK's evidence is the checks' own record, which the statements read: the frontend's
+`registryEvidence_eq` (`RegistryEvidence.ofSplit_eq_ofChecks`). -/
 private theorem evidence_eq : registryEvidence = RegistryEvidence.ofChecks registry :=
-  RegistryEvidence.eq_ofChecks _ (by decide +kernel) (by decide +kernel) (by decide +kernel)
-    (by decide +kernel) (by decide +kernel) (by decide +kernel)
+  registryEvidence_eq
 
 /-- **MinimalPSK's table is in the scope**: every entry of it is in the scope, checked with the
 criteria's own data and the model's evidence, which is the checks' own record, and with no leaf
 closed in Lean's context, which the kernel decides (`TableScope.of_scopeB`). -/
 private theorem tableScope : TableScope registry (D.withGraphSources []) registry_sourceTable :=
   TableScope.of_scopeB evidence_eq rfl
-    (fun e he => (registry_sourceTable.checked e he).checks) (by decide +kernel)
+    (fun e he => (registry_sourceTable.checked e he).checks) registry_facts.kuLogged
     (by decide +kernel) (by decide +kernel)
 
 /-- **MinimalPSK's carrier has the certificate** (`CarrierCertificate.of_structural`), every gap
@@ -1480,11 +1479,11 @@ theorem carrierCertificate : CarrierCertificate registry :=
 decides that each entry passes the test of a premise entry (`SourceEntry.premiseScopeB`). -/
 private theorem premiseTableScope :
     PremiseTableScope registry (D.withGraphSources []) registry_premiseTable :=
-  ⟨by decide +kernel, rfl, by decide +kernel⟩
+  ⟨registry_facts.kuLogged, rfl, by decide +kernel⟩
 
 /-- MinimalPSK's rules pass the shape tests of the scope. -/
 private theorem rulesPass : RulesPass ShapeTest.scope registry :=
-  rulesPass_scope ⟨by decide +kernel, by decide +kernel⟩ (by decide +kernel) (by decide +kernel)
+  rulesPass_scope registry_facts.rules (by decide +kernel) registry_facts.sides
 
 /-- The entries of the table of premise goals, certified as premise sources over the traces the
 criteria keep. -/
@@ -1506,31 +1505,23 @@ private theorem tableSources :
       registry_sourceTable.checked) premiseSources
 
 /-- **MinimalPSK's model is in the scope**: a structural carrier without tables of variants,
-groups or commutative symbols, argument-wise at every constructor, rules without destructors whose side conditions are on
-variables, Tamarin's intruder (the attacker's rules, `pub` and `gen_fresh`, the construction rule
-of every constructor, each rule concluding a `KU` logging it and each logging a `KU` concluding
-it, `fr` the only rule concluding `Fr`), its table as its graph sources, every entry of it in the
-scope, checked with the criteria's own data and the model's evidence, which is the checks' own
-record, and with no leaf closed in Lean's context, which the kernel decides
-(`TableScope.of_scopeB`), the entries of its table of premise goals as premise sources, each in the
-scope by the kernel's verdict (`GraphScope.ofTables`), symbol tables with every fact and action
-symbol, and no public name with a prime. -/
-theorem modelScope : ModelScope registry D where
-  rules := by decide +kernel
-  attacker := by decide +kernel
-  inFromSend := by decide +kernel
-  frFromFresh := by decide +kernel
-  nameRules := by decide +kernel
-  kuLogged := by decide +kernel
-  kuConcluded := by decide +kernel
-  frOnlyFromFr := by decide +kernel
-  sides := by decide +kernel
-  graphSources := ⟨registry_sourceTable, tableScope, .ofTables rfl premiseTableScope
-    carrierCertificate.invariant rulesPass (by decide +kernel) (by decide +kernel)⟩
-  tables := ⟨fun s => by cases s <;> decide +kernel, fun a => by cases a <;> decide +kernel⟩
-  names := by decide +kernel
-  actionsAlone := by decide +kernel
-  frTakesAtom := by decide +kernel
+groups or commutative symbols, argument-wise at every constructor; rules without destructors whose
+side conditions are on variables and Tamarin's intruder (the attacker's rules, `pub` and
+`gen_fresh`, the construction rule of every constructor, each rule concluding a `KU` logging it
+and each logging a `KU` concluding it, `fr` the only rule concluding `Fr`), which every registry
+the frontend builds has (`registry_facts`, `RegistryFacts.ofSplit`); its table as its graph
+sources, every entry of it in the scope, checked with the criteria's own data and the model's
+evidence, which is the checks' own record, and with no leaf closed in Lean's context, which the
+kernel decides (`TableScope.of_scopeB`), the entries of its table of premise goals as premise
+sources, each in the scope by the kernel's verdict (`GraphScope.ofTables`), symbol tables with
+every fact and action symbol, and no public name with a prime. -/
+theorem modelScope : ModelScope registry D :=
+  { registry_facts with
+    graphSources := ⟨registry_sourceTable, tableScope, .ofTables rfl premiseTableScope
+      carrierCertificate.invariant rulesPass registry_facts.attacker registry_facts.sides⟩
+    tables := ⟨fun s => by cases s <;> decide +kernel, fun a => by cases a <;> decide +kernel⟩
+    names := by decide +kernel
+    frTakesAtom := by decide +kernel }
 
 /-- **MinimalPSK's criteria are in the scope**: the built-in criteria, with their forbidden patterns, rules
 that pass deconstruction before construction's check of one rule, and a search that substitutes
@@ -1550,9 +1541,7 @@ construction check, with the registry's shape and a carrier without commutative 
 builds keep the traces of the ones the frontend declares. -/
 example :=
   CriteriaScope.of_checks (heads := [registryPairingHead]) (fun f => by cases f <;> decide +kernel)
-    registry_mergeFacts
-    ⟨axioms, [registerPsk, revealPsk, initA, initB, i1Send, r1Receive, b2Send, a2Receive], [],
-      ⟨rfl, by decide +kernel⟩⟩
+    registry_mergeFacts ⟨_, _, _, registry_split⟩
     (by decide +kernel) registryDeconstructionFirst.roots registryFreshConstruction (by simp)
     (by decide +kernel)
 
@@ -2216,21 +2205,12 @@ theorem knownLateCarrier : CarrierCertificate registry :=
     (fun lr h => List.all_eq_true.mp (by decide +kernel) lr h)
 
 /-- **The model is in the scope**, with the empty source table. -/
-theorem knownLateModelScope : ModelScope registry knownD where
-  rules := by decide +kernel
-  attacker := by decide +kernel
-  inFromSend := by decide +kernel
-  frFromFresh := by decide +kernel
-  nameRules := by decide +kernel
-  kuLogged := by decide +kernel
-  kuConcluded := by decide +kernel
-  frOnlyFromFr := by decide +kernel
-  sides := by decide +kernel
-  graphSources := ⟨[], TableScope.nil, .ofTable rfl⟩
-  tables := ⟨nofun, fun a => by cases a <;> decide +kernel⟩
-  names := by decide +kernel
-  actionsAlone := by decide +kernel
-  frTakesAtom := by decide +kernel
+theorem knownLateModelScope : ModelScope registry knownD :=
+  { registry_facts with
+    graphSources := ⟨[], TableScope.nil, .ofTable rfl⟩
+    tables := ⟨nofun, fun a => by cases a <;> decide +kernel⟩
+    names := by decide +kernel
+    frTakesAtom := by decide +kernel }
 
 /-- The attacker knows an accepted name before any run starts: false. -/
 private def knownFirst : TraceFormula protocolSig :=

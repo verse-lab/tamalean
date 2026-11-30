@@ -1087,8 +1087,9 @@ theorem _root_.Tamalean.Core.Refutation.Checker.SourceEntry.scopeB_of_formulasAn
 each entry's leaves are the plan checker's from its start (`SourceEntry.start`, the first part of
 its certificate, `SourceEntry.CheckedOn.checks`) with data `D` without graph sources, as
 `source_table` computes and certifies them with the model's criteria and evidence, where the
-model's evidence is the checks' own record (`RegistryEvidence.eq_ofChecks`) and every rule
-concluding a `KU` logs it; and no entry has a leaf closed in Lean's context. -/
+model's evidence is the checks' own record (`RegistryEvidence.eq_ofChecks`, as every model's the
+frontend builds is: `RegistryEvidence.ofSplit_eq_ofChecks`) and every rule concluding a `KU` logs
+it (`RegistryFacts.kuLogged`); and no entry has a leaf closed in Lean's context. -/
 theorem TableScope.of_scopeB {E : RegistryEvidence registry}
     (hE : E = RegistryEvidence.ofChecks registry) (hS : D.graphSources = [])
     (hc : ∀ e ∈ table, @checkLeafPlan Sig registry E D e.start e.plan = some e.leafCtxs)
@@ -1256,7 +1257,12 @@ have no equations nothing. -/
 
 /-- **The model's part of the scope**: the registry `registry`, with the data `D` its search runs
 with, whatever criteria they are the data of (those are `CriteriaScope`,
-which `Scope` adds).  Each field is decided once per model.  Its attacker is Tamarin's intruder:
+which `Scope` adds).  The fields about the registry's rules (`rules`, `sides`, `attacker`,
+`inFromSend`, `frFromFresh`, `nameRules`, `kuLogged`, `kuConcluded`, `frOnlyFromFr`,
+`actionsAlone`) hold of every registry the frontend builds, proved once for all of them from its
+shape (`RegistryFacts.ofSplit`, emitted as `<registry>_facts`), but for the check that the model's
+own rules have side conditions on variables, which the kernel decides on those rules; the others
+are decided once per model.  Its attacker is Tamarin's intruder:
 the rules the checker builds nodes of, those that derive a name, and the construction rules,
 each logging and concluding the `KU` it derives (`attacker`, `inFromSend`, `frFromFresh`,
 `nameRules`, `kuLogged`, `kuConcluded`, `frOnlyFromFr`).  It asks nothing of the rules that
@@ -7281,8 +7287,8 @@ Nothing is assumed of `omega` or `grind`, which the plan leaves nothing to close
 statement are the tactic's rebuilding of the data as the terms the kernel checks, and the
 resources the search and the kernel take (`LIMITATIONS.md` §6.1).  The certificates are read with
 the registry's evidence as the checks themselves, as the statements above read it, which a
-model's record is (`RegistryEvidence.eq_ofChecks`; MinimalPSK's in
-`Tamalean/Test/Search/Completeness.lean`). -/
+model's record is (`RegistryEvidence.ofSplit_eq_ofChecks`, which the frontend emits for every
+model as `<registry>Evidence_eq`). -/
 theorem certify_proves {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig} {φ : TraceFormula Sig} {lemmas : List (ReusableLemma registry)}
     {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
@@ -7368,7 +7374,7 @@ traces the criteria keep is the lemma over every trace (`RedundancyCriteria.hold
 against the full attacker
 (`ModuloTheory.holds_withDestructorConstructions_iff`, with the model's
 `FullAttackerRequirements`).  The registry's evidence is the checks' own record, which a model's
-is (`RegistryEvidence.eq_ofChecks`). -/
+is (`RegistryEvidence.ofSplit_eq_ofChecks`, emitted as `<registry>Evidence_eq`). -/
 theorem certify_proves_lemma {registry : GRuleRegistry Sig} [ModuloTheory registry]
     [FullAttackerRequirements registry]
     {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
