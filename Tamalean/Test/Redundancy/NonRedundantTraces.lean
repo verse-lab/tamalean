@@ -1,10 +1,12 @@
 module
 
 public import Tamalean.Examples.Minimal.Properties
-public import Tamalean.Examples.DH.Certified
+public import Tamalean.Examples.DH.Types
+public import Tamalean.Test.Frontend.DHModel
 public import Tamalean.Engine.Tactics.RefutationInteractive
 meta import Tamalean.Examples.Minimal.Properties
-meta import Tamalean.Examples.DH.Certified
+meta import Tamalean.Examples.DH.Types
+meta import Tamalean.Test.Frontend.DHModel
 meta import Tamalean.Engine.Tactics.RefutationInteractive
 import all Tamalean.Core
 import all Tamalean.Core.EngineNames
@@ -205,12 +207,8 @@ import all Tamalean.Core.Theory.TermOrderSound
 import all Tamalean.Core.Theory.TheorySound
 import all Tamalean.Core.Theory.UnionNormalForm
 import all Tamalean.Core.Theory.VariantsSound
-import all Tamalean.Examples.DH.Certified
 import all Tamalean.Examples.DH.Model
 import all Tamalean.Examples.DH.Modulo
-import all Tamalean.Examples.DH.PossibilityLaw
-import all Tamalean.Examples.DH.Properties
-import all Tamalean.Examples.DH.SourcesGroup
 import all Tamalean.Examples.DH.Types
 import all Tamalean.Examples.Minimal.MinimalPSK
 import all Tamalean.Examples.Minimal.Pattern
@@ -236,8 +234,6 @@ import all Tamalean.Theories.DHGroup.MultRestricted
 import all Tamalean.Theories.DHGroup.NormalDeduction
 import all Tamalean.Theories.DHGroup.Normalize
 import all Tamalean.Theories.DHGroup.NormalizeSpec
-import all Tamalean.Theories.DHGroup.PossCover
-import all Tamalean.Theories.DHGroup.Possible
 import all Tamalean.Theories.DHGroup.Signed
 import all Tamalean.Theories.DHGroup.Swap
 import all Tamalean.Theories.DHGroup.Theory
@@ -365,7 +361,7 @@ example : GDetailedTrace.kuFreeLabels ([] : GDetailedTrace S) = [] := rfl
 -- The Diffie-Hellman model has criteria too: normal construction, pairing and the merges.
 run_meta do
   let inst? ← Lean.Meta.synthInstance?
-    (← Lean.Meta.mkAppM ``HasRedundancyCriteria #[Lean.mkConst ``Tamalean.Examples.DH.DH.registry])
+    (← Lean.Meta.mkAppM ``HasRedundancyCriteria #[Lean.mkConst ``Tamalean.Examples.DH.Dh.registry])
   if inst?.isNone then throwError "the Diffie-Hellman model has no `HasRedundancyCriteria` instance"
 
 /-! ## Statements over non-redundant traces -/
@@ -636,11 +632,11 @@ theorem running_implies_fresh_normalized :
         registry := by
   certify
 
-/-- A lemma of the Diffie-Hellman model, `ni_agreement_init` over its base model, entered by
-hand: over its non-redundant traces, through the bridge. -/
+/-- A lemma of the Diffie-Hellman model, `ni_agreement_init` against the registry's attacker,
+entered by hand: over its non-redundant traces, through the bridge. -/
 theorem dh_ni_agreement_init_bridged :
-    ModuloTheory.Holds Tamalean.Examples.DH.DH.baseRegistry
-      Tamalean.Examples.DH.Properties.niAgreementInitFormula := by
+    ModuloTheory.Holds Tamalean.Examples.DH.Dh.registry
+      Tamalean.Test.Frontend.DHModel.niAgreementInitFormula := by
   refute_enter
   have _hn := hnonredundant
   certify_leaf

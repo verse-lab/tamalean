@@ -9,11 +9,13 @@ public import Tamalean.Test.Spthy.SpthyReader
 public import Tamalean.Test.Semantics.RenamingInvariance
 public import Tamalean.Test.Reuse.Lemmas
 public import Tamalean.Test.Checker.Chains
+public import Tamalean.Test.Frontend.DHModel
 meta import Tamalean.Core
 meta import Tamalean.Engine.Tactics.RefutationInteractive
 meta import Tamalean.Examples.Minimal.CertifiedProofs
 meta import Tamalean.Examples.DH
 meta import Tamalean.Examples.Xor
+meta import Tamalean.Test.Frontend.DHModel
 meta import Tamalean.Test.Spthy.SpthyReader
 meta import Tamalean.Test.Semantics.RenamingInvariance
 meta import Tamalean.Test.Reuse.Lemmas
@@ -218,13 +220,9 @@ import all Tamalean.Core.Theory.TheorySound
 import all Tamalean.Core.Theory.UnionNormalForm
 import all Tamalean.Core.Theory.VariantsSound
 import all Tamalean.Examples.DH
-import all Tamalean.Examples.DH.Certified
 import all Tamalean.Examples.DH.Lemmas
 import all Tamalean.Examples.DH.Model
 import all Tamalean.Examples.DH.Modulo
-import all Tamalean.Examples.DH.PossibilityLaw
-import all Tamalean.Examples.DH.Properties
-import all Tamalean.Examples.DH.SourcesGroup
 import all Tamalean.Examples.DH.Types
 import all Tamalean.Examples.Minimal.CertifiedProofs
 import all Tamalean.Examples.Minimal.MinimalPSK
@@ -271,8 +269,6 @@ import all Tamalean.Theories.DHGroup.MultRestricted
 import all Tamalean.Theories.DHGroup.NormalDeduction
 import all Tamalean.Theories.DHGroup.Normalize
 import all Tamalean.Theories.DHGroup.NormalizeSpec
-import all Tamalean.Theories.DHGroup.PossCover
-import all Tamalean.Theories.DHGroup.Possible
 import all Tamalean.Theories.DHGroup.Signed
 import all Tamalean.Theories.DHGroup.Swap
 import all Tamalean.Theories.DHGroup.Theory
@@ -647,32 +643,20 @@ section CaseStudies
 
 open Tamalean.Examples
 
-/-- `dh.spthy`'s security lemmas and `exec` are stated against the full attacker of the model with
-every upstream equation. -/
-example : DH.Properties.forwardSecrecy =
-    ModuloTheory.Holds DH.DH.registry.withDestructorConstructions
-      DH.Properties.forwardSecrecyFormula := rfl
-example : DH.Properties.iAgreementInit =
-    ModuloTheory.Holds DH.DH.registry.withDestructorConstructions
-      DH.Properties.iAgreementInitFormula := rfl
-example : DH.Properties.exec =
-    ModuloTheory.Sat DH.DH.registry.withDestructorConstructions DH.Properties.execFormula := rfl
-
-/-- Its sources lemma `types` is about `KU`, and is stated against the registry's attacker: the
-bridge does not take its formula, for that reason alone.  It is a helper lemma that prunes the
-search, stated over the registry's non-redundant traces, Tamarin's reading of a lemma about `KU`. -/
-example : DH.Properties.types =
-    ModuloTheory.HoldsNonRedundant DH.DH.registry DH.Properties.typesFormula := rfl
-example : DH.Properties.typesFormula.stuckInvariantB = false ∧
-    DH.Properties.typesFormula.mentionsKU = true ∧
-    ((DH.Properties.typesFormula.toNNF true).timeGuarded &&
-      (DH.Properties.typesFormula.toNNF true).closed &&
-      DH.Properties.typesFormula.constructorOnly &&
-      !DH.Properties.typesFormula.quantifiesPub) = true := by decide
+/-- `dh.spthy`'s sources lemma `types` is about `KU`: the bridge to the full attacker does not take
+its formula, for that reason alone.  So it is restated over the registry's non-redundant traces,
+Tamarin's reading of a lemma about `KU`, as a helper lemma that prunes the search
+(`Examples/DH/Types.lean`). -/
+example : DH.Types.typesFormula.stuckInvariantB = false ∧
+    DH.Types.typesFormula.mentionsKU = true ∧
+    ((DH.Types.typesFormula.toNNF true).timeGuarded &&
+      (DH.Types.typesFormula.toNNF true).closed &&
+      DH.Types.typesFormula.constructorOnly &&
+      !DH.Types.typesFormula.quantifiesPub) = true := by decide
 
 section TypesOverK
 
-open DH.DH
+open DH.Dh
 
 abbrev Term := protocolSig.GTerm
 
@@ -715,9 +699,10 @@ theorem types_over_K_false :
 end TypesOverK
 
 /-- The five security lemmas' formulas meet the bridge's side condition. -/
-example : [DH.Properties.niAgreementInitFormula, DH.Properties.iAgreementInitFormula,
-    DH.Properties.niAgreementRespFormula, DH.Properties.iAgreementRespFormula,
-    DH.Properties.forwardSecrecyFormula].all (·.stuckInvariantB) = true := by decide
+example : [Test.Frontend.DHModel.niAgreementInitFormula,
+    Test.Frontend.DHModel.iAgreementInitFormula, Test.Frontend.DHModel.niAgreementRespFormula,
+    Test.Frontend.DHModel.iAgreementRespFormula,
+    Test.Frontend.DHModel.forwardSecrecyFormula].all (·.stuckInvariantB) = true := by decide
 
 /-- LAK06's lemmas are stated against the full attacker. -/
 example : Xor.Properties.noninjectiveagreementTAG =
@@ -793,34 +778,22 @@ info: 'Tamalean.Core.ReusableLemma.ofFullAttacker_holds' depends on axioms: [pro
 #print axioms ReusableLemma.ofFullAttacker_holds
 
 /--
-info: 'Tamalean.Examples.DH.Modulo.holds_full_of_base' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Examples.DH.Proofs.forward_secrecy' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
-#print axioms Tamalean.Examples.DH.Modulo.holds_full_of_base
+#print axioms Tamalean.Examples.DH.Proofs.forward_secrecy
 
 /--
-info: 'Tamalean.Examples.DH.Lemmas.forward_secrecy' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Examples.DH.Proofs.exec' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
-#print axioms Tamalean.Examples.DH.Lemmas.forward_secrecy
+#print axioms Tamalean.Examples.DH.Proofs.exec
 
 /--
-info: 'Tamalean.Examples.DH.Lemmas.exec' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Examples.DH.Types.types' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
-#print axioms Tamalean.Examples.DH.Lemmas.exec
-
-/--
-info: 'Tamalean.Examples.DH.Lemmas.types' depends on axioms: [propext, Classical.choice, Quot.sound]
--/
-#guard_msgs in
-#print axioms Tamalean.Examples.DH.Lemmas.types
-
-/--
-info: 'Tamalean.Examples.DH.Certified.exec' depends on axioms: [propext, Classical.choice, Quot.sound]
--/
-#guard_msgs in
-#print axioms Tamalean.Examples.DH.Certified.exec
+#print axioms Tamalean.Examples.DH.Types.types
 
 /--
 info: 'Tamalean.Examples.Xor.Lemmas.noninjectiveagreementTAG' depends on axioms: [propext, Classical.choice, Quot.sound]

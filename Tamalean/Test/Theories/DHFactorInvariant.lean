@@ -229,9 +229,9 @@ example : unrestrictedRules DHExponentProduct.theorySymbols DHExponentProduct.re
 open Tamalean.Examples.DH in
 /-- The signed Diffie–Hellman example passes, over its whole theory and without its ground
 equation, and so does its full attacker, which also applies destructors. -/
-example : unrestrictedRules DH.theorySymbols DH.registry = [] ∧
-    unrestrictedRules DH.theorySymbols DH.baseRegistry = [] ∧
-    unrestrictedRules DH.theorySymbols DH.registry.withDestructorConstructions = [] := by
+example : unrestrictedRules Dh.theorySymbols Dh.registry = [] ∧
+    unrestrictedRules Dh.theorySymbols Dh.baseRegistry = [] ∧
+    unrestrictedRules Dh.theorySymbols Dh.registry.withDestructorConstructions = [] := by
   decide +kernel
 
 /-- **The requirement of the invariant**, for a model with destructor equations… -/
@@ -245,12 +245,12 @@ theorem dhExponentProduct_restricted :
 
 open Tamalean.Examples.DH in
 /-- …and for one with ground equations on top. -/
-theorem dh_restricted : FactorRestricted DH.registry DH.theorySymbols :=
+theorem dh_restricted : FactorRestricted Dh.registry Dh.theorySymbols :=
   ⟨FactorCarrier.withDestructors _ _ _ _, by decide +kernel⟩
 
 open Tamalean.Examples.DH in
 theorem dhFull_restricted :
-    FactorRestricted DH.registry.withDestructorConstructions DH.theorySymbols :=
+    FactorRestricted Dh.registry.withDestructorConstructions Dh.theorySymbols :=
   ⟨FactorCarrier.withDestructors _ _ _ _, by decide +kernel⟩
 
 end Models

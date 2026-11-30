@@ -418,7 +418,7 @@ about 1.5 s of import time per file. A model's own definitions are in its file a
 interpreted; the comparison of two of its symbols, which the search makes at almost every step,
 ran in the interpreter too until the frontend gave the model's signature a compiled one
 (`Engine/Syntax/EnumDecEq.lean`). With the same plans, the 109 files of the test suite that run
-a search took 821 s instead of 844 s in all (`Examples/DH/Certified.lean` 15.4 s instead of
+a search took 821 s instead of 844 s in all (`dh.spthy`'s security lemmas 15.4 s instead of
 17.3 s, `Test/Attacker/XorGap.lean` 4.1 s instead of 5.5 s); where the search dominates, as for a
 lemma of a WireGuard model (not in this repository) at fuel 26 with source tables, it took 24 s
 instead of 86 s. `check_open`'s leaves no longer run `simp`: on
@@ -429,7 +429,7 @@ about 20 ms; on a leaf of `certify`'s MinimalPSK plans, `grind` takes about 24 m
 leaf for every case (§3), the kernel no longer runs the syntactic closer on every case of every
 reduction, nor the chain of closers at a leaf: on `Examples/Minimal/CertifiedProofs.lean` its
 check takes 3.9 to 4.3 s instead of 15.2 to 15.4 s, and the file 151 to 153 G instructions
-instead of 224 G; on `Examples/DH/Certified.lean` 5.6 to 6.6 s instead of 27.8 to 29.2 s, and 279
+instead of 224 G; on `dh.spthy`'s security lemmas 5.6 to 6.6 s instead of 27.8 to 29.2 s, and 279
 to 283 G instead of 407 to 408 G (against `main` at `f9ef0ab`, three runs each; the seconds on a
 machine shared with other work, the instructions within 1%). The leaves closed in Lean's
 context cost `grind` about 23 ms each on MinimalPSK and 34 to 39 ms on DH, from the constraints a
@@ -493,7 +493,7 @@ that holds, full nonce secrecy and the agreement lemmas included
 file, `Tamalean/Test/Spthy/MinimalSpthy.lean`, over the sources the frontend derives
 from the registry; three lemmas on `KU` there are proved over every trace by
 `certify_all_traces`), the five security lemmas of
-`dh.spthy` over Tamarin's full DH theory (`Tamalean/Examples/DH/Certified.lean`),
+`dh.spthy` over Tamarin's full DH theory (`Tamalean/Examples/DH/Lemmas.lean`),
 and LAK06's `helpingSecrecy` over xor (`Tamalean.Examples.Xor`). The frontier this
 section used to record — the or-escape closer needing the reveal-side psk
 unified with the antecedent psk, which the greedy pass of the time could not
@@ -515,7 +515,7 @@ does not find Tamarin's attack on the xor pair-gap model yet
 and projects); it builds two witnesses: of a one-time pad over xor whose
 steps exchange protocol facts only, once the equation between its ciphertext and
 the pattern that reads it is solved (`Tamalean/Test/Spthy/XorPad.lean`), and of
-`dh.spthy`'s `exec` (`Tamalean/Examples/DH/Certified.lean`). The
+`dh.spthy`'s `exec` (`Tamalean/Examples/DH/Lemmas.lean`). The
 other traces over Diffie-Hellman and xor are still
 written out by hand and checked in the kernel by `witness`: their leaves stop at
 `KU` of a hash; so are those over multiset union (`LIMITATIONS.md` §6). A model

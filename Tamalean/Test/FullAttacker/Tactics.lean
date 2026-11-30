@@ -222,13 +222,9 @@ import all Tamalean.Core.Theory.TheorySound
 import all Tamalean.Core.Theory.UnionNormalForm
 import all Tamalean.Core.Theory.VariantsSound
 import all Tamalean.Examples.DH
-import all Tamalean.Examples.DH.Certified
 import all Tamalean.Examples.DH.Lemmas
 import all Tamalean.Examples.DH.Model
 import all Tamalean.Examples.DH.Modulo
-import all Tamalean.Examples.DH.PossibilityLaw
-import all Tamalean.Examples.DH.Properties
-import all Tamalean.Examples.DH.SourcesGroup
 import all Tamalean.Examples.DH.Types
 import all Tamalean.Examples.Minimal.CertifiedProofs
 import all Tamalean.Examples.Minimal.MinimalPSK
@@ -278,8 +274,6 @@ import all Tamalean.Theories.DHGroup.MultRestricted
 import all Tamalean.Theories.DHGroup.NormalDeduction
 import all Tamalean.Theories.DHGroup.Normalize
 import all Tamalean.Theories.DHGroup.NormalizeSpec
-import all Tamalean.Theories.DHGroup.PossCover
-import all Tamalean.Theories.DHGroup.Possible
 import all Tamalean.Theories.DHGroup.Signed
 import all Tamalean.Theories.DHGroup.Swap
 import all Tamalean.Theories.DHGroup.Theory
@@ -401,8 +395,8 @@ example : FullAttackerRequirements Tamalean.Test.Frontend.Builtins.FbDHG.registr
 example : FullAttackerRequirements Tamalean.Test.Frontend.GroundEquations.GrDH.registry :=
   inferInstance
 example : FullAttackerRequirements Tamalean.Examples.Xor.LAK06.registry := inferInstance
-example : FullAttackerRequirements Tamalean.Examples.DH.DH.registry := inferInstance
-example : FullAttackerRequirements Tamalean.Examples.DH.DH.baseRegistry := inferInstance
+example : FullAttackerRequirements Tamalean.Examples.DH.Dh.registry := inferInstance
+example : FullAttackerRequirements Tamalean.Examples.DH.Dh.baseRegistry := inferInstance
 
 -- The check is read off the registry's shape (`okB_of_default`), the kernel deciding only what
 -- reads the protocol rules and the destructor equations, for every kind of model; a model with
@@ -413,11 +407,11 @@ run_meta do
       ``Tamalean.Test.Sources.MultisetSecrecy.registryFullAttacker,
       ``Tamalean.Test.Frontend.Builtins.FbXor.registryFullAttacker,
       ``Tamalean.Examples.Xor.LAK06.registryFullAttacker,
-      ``Tamalean.Examples.DH.DH.baseRegistryFullAttacker,
+      ``Tamalean.Examples.DH.Dh.baseRegistryFullAttacker,
       ``Tamalean.Test.Frontend.GroundEquations.GrPair.baseRegistryFullAttacker] do
     unless (← proofConstants r).contains ``DestructorConstructions.okB_of_default do
       throwError "{r} does not read the check off the registry's shape"
-  for r in [``Tamalean.Examples.DH.DH.registryFullAttacker,
+  for r in [``Tamalean.Examples.DH.Dh.registryFullAttacker,
       ``Tamalean.Test.Frontend.GroundEquations.GrPair.registryFullAttacker] do
     unless (← proofConstants r).contains ``DestructorConstructions.okB_of_sameRules do
       throwError "{r} does not carry the check over from `baseRegistry`"
@@ -739,32 +733,17 @@ theorem xs_signed_after_key_full :
       (tamarinFormula All m k #i. Signed(m, k) @ #i ==> Ex #j. Key(k) @ #j & #j < #i) := by
   certify
 
-open Tamalean.Examples.DH in
-/-- **Over Diffie-Hellman**: `dh.spthy`'s `ni_agreement_init` against the full attacker, on the
-model without its ground equation, over which the case study's proofs run (`Certified.lean`). -/
-theorem dh_niAgreementInit_full :
-    ModuloTheory.Holds DH.baseRegistry.withDestructorConstructions
-      Properties.niAgreementInitFormula := by
-  certify
-
-open Tamalean.Examples.DH in
-/-- `forward_secrecy` too: its proof needs the possibility analysis's sources, which give an
-honest key no source at all. -/
-theorem dh_forwardSecrecy_full :
-    ModuloTheory.Holds DH.baseRegistry.withDestructorConstructions
-      Properties.forwardSecrecyFormula := by
-  certify
-
 -- The bridge, and the checker over non-redundant traces with the graph sources of the model
--- (multiset union, LAK06, the model over xor with a ground equation, `dh.spthy`),
+-- (multiset union, LAK06, the model over xor with a ground equation, and `dh.spthy`'s
+-- `ni_agreement_init` and `forward_secrecy`, `Examples/DH/Lemmas.lean`),
 -- `checkLeafPlan_sound_graph`.
 open Lean Meta in
 run_meta do
   for (thm, checker) in [(``ms_key_secret_full, ``checkLeafPlan_sound_graph),
       (``lak_helpingSecrecy_full, ``checkLeafPlan_sound_graph),
       (``xs_signed_after_key_full, ``checkLeafPlan_sound_graph),
-      (``dh_niAgreementInit_full, ``checkLeafPlan_sound_graph),
-      (``dh_forwardSecrecy_full, ``checkLeafPlan_sound_graph)] do
+      (``Tamalean.Examples.DH.Proofs.ni_agreement_init, ``checkLeafPlan_sound_graph),
+      (``Tamalean.Examples.DH.Proofs.forward_secrecy, ``checkLeafPlan_sound_graph)] do
     let consts ← proofConstants thm
     for c in [``ModuloTheory.holds_withDestructorConstructions_iff, checker] do
       unless consts.contains c do throwError "the proof of {thm} does not mention {c}"

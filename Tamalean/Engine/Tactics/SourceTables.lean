@@ -736,7 +736,7 @@ theorem secrecy : Lemmas.secrecy := by certify   -- reads the refined table
   partial deconstructions refined by their instances (`Search.refineMove?`,
   `Search.unfoldRefinedTableData`), and checked by the kernel on this line, its certificate citing
   each theorem (`ReusableLemma.seeded_holds`, `ReusableLemma.seeded_holdsOn`);
-* the table is `<registry>_refinedTable` (`DH.baseRegistry_refinedTable`), or `T` with
+* the table is `<registry>_refinedTable` (`Dh.registry_refinedTable`), or `T` with
   `source_table T with [...]`, and every entry is kept, those outside the completeness statements'
   scope marked (`SourceEntry.scopeB`);
 * it is registered as the model's sources for its criteria, in place of the frontend's table and

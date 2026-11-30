@@ -1,7 +1,7 @@
 module
 
-public import Tamalean.Examples.DH.Properties
-meta import Tamalean.Examples.DH.Properties
+public import Tamalean.Examples.DH.Model
+meta import Tamalean.Examples.DH.Model
 import Tamalean.Theories
 meta import Tamalean.Theories
 
@@ -16,7 +16,7 @@ public section
 
 namespace Tamalean.Test.Theories.DHGroupKeys
 
-open Tamalean.Core Tamalean.Examples.DH.DH
+open Tamalean.Core Tamalean.Examples.DH.Dh
 
 /-! ## Raw syntax, and equality modulo DH -/
 

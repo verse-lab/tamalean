@@ -1346,8 +1346,8 @@ structure ModelScope (registry : GRuleRegistry Sig)
   whose leaves keep the invariant and each of whose cases records a step at the goal's slot
   (`TableScope`), as the frontend registers a model's tables (`SourceEntry.graphSources`); and
   sources the scope admits (`GraphSource.InScope`): action sources whose cases keep the invariant
-  (`GraphSource.KeepsInvariant`), such as the possibility analysis of Diffie–Hellman keys and the
-  exposure analysis (`Exposure.graphSource_keepsInvariant`), and premise sources whose cases keep
+  (`GraphSource.KeepsInvariant`), such as the exposure analysis
+  (`Exposure.graphSource_keepsInvariant`), and premise sources whose cases keep
   it with their goal's body behind them (`GraphSource.PremiseKeepsInvariant`), such as the entries
   of a table of premise goals of the scope (`PremiseTableScope`, `GraphScope.ofTables`), each
   with the certificate the statement about a `.spthy` lemma asks over the traces the criteria keep

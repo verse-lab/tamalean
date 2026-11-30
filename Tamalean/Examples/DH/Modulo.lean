@@ -1,77 +1,48 @@
 module
 
-public import Tamalean.Examples.DH.Properties
+public import Tamalean.Examples.DH.Model
 public import Tamalean.Core.Normalized.QuotientTransfer
-public import Tamalean.Core.Normalized.GroundConservativeSound
-public import Tamalean.Theories.DHGroup
-meta import Tamalean.Examples.DH.Properties
+meta import Tamalean.Examples.DH.Model
 meta import Tamalean.Core.Normalized.QuotientTransfer
-meta import Tamalean.Core.Normalized.GroundConservativeSound
-meta import Tamalean.Theories.DHGroup
-import Tamalean.Theories
-meta import Tamalean.Theories
 
 /-!
-# The DH model modulo its equations, and the transfer from the base model
+# The DH model modulo its equations, and its honest run
 
-`Model.lean` registers every equation of `dh.spthy`:
+`Model.lean` reads every equation of `dh.spthy`:
 
 * Tamarin's `diffie-hellman` builtin: AC multiplication of exponents together with
   Lankford's thirteen rules (`Tamalean.Theories.DHGroup.eqs`);
-* the six destructor equations `extract(sign(m, k)) = m` and `exᵢ(format(…)) = xᵢ`;
+* the six destructor equations `extract(sign(m, k)) = m` and `exᵢ(format(…)) = xᵢ`, and implicit
+  pairing's two;
 * the ground equation `verify(sign(m, k), pk(k)) = true`.
 
-`dhE` is their union, and `DH.registry`'s carrier is faithful to it (`registry_faithful`).
-Every statement in `Properties.lean` is about `DH.registry` and therefore modulo `dhE`
+`dhE` is their union, and `Dh.registry`'s carrier is faithful to it (`registry_faithful`).
+Every lemma the reader states (`Dh.Lemmas`) is about `Dh.registry` and therefore modulo `dhE`
 (`ModuloTheory.equations registry` is `dhE` by `rfl`; `Tamalean/Test/Frontend/DHModel.lean` pins
 that and the parts of `dhE` down).  `verifyEq_mem` checks by `decide` that the verify equation
 is among them.
 
-## Where the proofs run
-
-The checker-level proofs of the five security lemmas (the plan search's in `Certified`) run
-over `DH.baseRegistry`.  It has the same rules and the carrier without the verify equation
-(`baseE`).  `groundExtension` is the setup `GroundConservative.lean`
-needs, with every side condition checked by `decide`.  `holds_of_base` carries the results to
-`DH.registry`.  The formula must be a universal message prefix over a body without message
-quantifiers, avoiding `verify`.  This is checked by `decide`, and every trace lemma of
-`dh.spthy` has that shape.
-
-The statements of `Properties.lean` are against the full attacker, which also applies
-destructors (`DH.registry.withDestructorConstructions`).  `holds_full_of_base` carries a result
-over the base model there: `holds_of_base`, then the bridge from the registry's attacker to the
-full one (`ModuloTheory.holds_withDestructorConstructions_of_holds`), with the requirements the
-frontend declared for the model and the formula's side condition, checked by `decide` (no `KU`,
-every time point guarded by an action, closed, no destructor in a term, no quantifier over
-public names).  The five security lemmas meet it; `types`, which is about `KU`, does not, and
-is stated over the non-redundant traces of `DH.registry` itself (`Types.lean`), which need no
-transfer.
-
-The one exists-trace lemma, `exec`, needs no transfer: `certify` builds its trace from a search
-over `DH.registry` itself, with the model's table refined by `types` (`Types.lean`), and the
-kernel checks the trace there, against the registry's attacker, so it is one of the full
-attacker's (`Certified.exec`).
-
 ## The honest run, and the labels modulo the equations
 
 `honestRun` is the honest run of the protocol, written out: the steps of the trace `certify`
-builds for `exec`, in another order.  The examples below evaluate `exec`'s formula on its labels: both commits carry
-the one normal form of the key, so a formula may spell the key as either role computes it.
-`ModuloTheory.Sat registry execFormula` is `TraceFormula.SatE registry.rules dhE execFormula`,
-which evaluates the formula over `dhE`-classes and consults no normalizer anywhere; `witness`
-(and `certify`, which closes the goal as `witness` does) checks a trace in the checker's
+builds for `exec` (`Lemmas.lean`), in another order.  The examples below evaluate `exec`'s formula
+on its labels: both commits carry the one normal form of the key, so a formula may spell the key
+as either role computes it.  `ModuloTheory.Sat registry φ` is `TraceFormula.SatE registry.rules
+dhE φ`, which evaluates the formula over `dhE`-classes and consults no normalizer anywhere;
+`witness` (and `certify`, which closes the goal as `witness` does) checks a trace in the checker's
 semantics and transports the result (`ModuloTheory.sat_of_witness`).  The only model-specific
-input of the transport is the faithfulness of the carrier (`registry_faithful`, which the
-model's `ModuloTheory` instance carries).
+input of the transport is the faithfulness of the carrier (`registry_faithful`, which the model's
+`ModuloTheory` instance carries).
 
 `free_not_faithful` shows the hypothesis has teeth: the free carrier is not faithful to
-`dhE`, so no statement modulo `dhE` can be obtained from the free semantics.
+`dhE`, so no statement modulo `dhE` can be obtained from the free semantics; nor is the carrier
+without the ground equation (`base_not_faithful`).
 -/
 
 public section
 namespace Tamalean.Examples.DH.Modulo
 
-open Tamalean.Core Tamalean.Examples.DH.DH
+open Tamalean.Core Tamalean.Examples.DH.Dh
 
 /-! ## The equational theory the statements mention -/
 
@@ -105,7 +76,7 @@ theorem dhE_eq :
 /-- **`verify(sign(m, k), pk(k)) = true` is one of the model's equations.** -/
 theorem verifyEq_mem : verifyEq ∈ dhE := by decide
 
-/-- …and so it is one of the equations the statements of `Properties.lean` are modulo. -/
+/-- …and so it is one of the equations the reader's statements (`Dh.Lemmas`) are modulo. -/
 theorem verifyEq_mem_moduloTheory : verifyEq ∈ ModuloTheory.equations registry := by decide
 
 /-- **Faithfulness of the registry's carrier to all of `dh.spthy`'s equations**: two terms
@@ -115,52 +86,6 @@ certificate of the layer of the model's equations (`destrTop_cert`) over the gro
 theorem registry_faithful :
     Normalization.IsNormalizingFor dhE registry.theory.normTerm :=
   fun s t => (GTheory.ofRTheory_termEq_iff rtheory s t).symm
-
-/-! ## The base model, and the transfer -/
-
-/-- The equations of the base model: `dhE` without the verify equation. -/
-abbrev baseE : Normalization.Equations protocolSig.toGTermSignature :=
-  baseRtheory.equations
-
-theorem baseRegistry_faithful :
-    Normalization.IsNormalizingFor baseE baseRegistry.theory.normTerm :=
-  fun s t => (GTheory.ofRTheory_termEq_iff baseRtheory s t).symm
-
-/-- **The conservativity setup.**  `DH.registry` is `DH.baseRegistry` with the ground verify
-equation added: same rules, and the verify equation in the layer of the model's equations.  Every
-rule avoids `verify`, except the attacker's construction rule `c_verify`.  The construction rule
-`c_true` of the right-hand side is registered.  Both checks are by `decide`. -/
-def groundExtension : GroundExtension baseRegistry registry where
-  base := _
-  destructors := destructors
-  ground := groundRules
-  composable := _
-  nodup := by decide
-  disjointB := ⟨by decide, by decide, by decide⟩
-  disjointV := ⟨by decide, by decide, by decide⟩
-  rules_eq := rfl
-  normB := rfl
-  normV := rfl
-  admissible := by decide
-  rhs_constructible := by decide
-
-/-- **The transfer for all-traces lemmas.**  A formula of the covered shape, proved in the
-checker's reading over the base model, holds modulo the whole upstream theory `dhE`. -/
-theorem holds_of_base {φ : TraceFormula protocolSig}
-    (hφ : φ.forallAvoids groundRules.hasRule = true) (h : φ.Holds baseRegistry) :
-    ModuloTheory.Holds registry φ :=
-  ModuloTheory.holds_of_checker registry (groundExtension.holds hφ h)
-
-/-- **The transfer to the full attacker.**  A formula of the covered shape that a stuck term
-cannot tell apart (`TraceFormula.stuckInvariantB`), proved in the checker's reading over the base
-model, holds against the full attacker, which also applies destructors, modulo the whole upstream
-theory `dhE`: `holds_of_base`, then the bridge from the registry's attacker, with the model's
-requirements (`registryFullAttacker`, which the frontend declared). -/
-theorem holds_full_of_base {φ : TraceFormula protocolSig}
-    (hs : φ.stuckInvariantB = true) (hφ : φ.forallAvoids groundRules.hasRule = true)
-    (h : φ.Holds baseRegistry) : ModuloTheory.Holds registry.withDestructorConstructions φ :=
-  ModuloTheory.holds_withDestructorConstructions_of_holds registryFullAttacker hs
-    (holds_of_base hφ h)
 
 /-! ## The honest run -/
 
@@ -250,11 +175,12 @@ theorem free_not_faithful :
   have heq := (h _ _).mp (Normalization.EquationalEq.equation hmem unitValuation)
   exact absurd heq (by decide)
 
-/-- **The base carrier is not faithful to `dhE` either**: it keeps the verify redex
-`verify(sign(~0, ~1), pk(~1))` apart from `true`.  So the model needs the ground equation, and
-statements over `baseRegistry` alone would not be statements modulo `dhE`. -/
+/-- **The carrier without the ground equation is not faithful to `dhE` either**: the theory below
+the model's ground equation (`baseRtheory`, of which the model's carrier is written) keeps the
+verify redex `verify(sign(~0, ~1), pk(~1))` apart from `true`.  So the model needs the ground
+equation, and statements over a carrier without it would not be statements modulo `dhE`. -/
 theorem base_not_faithful :
-    ¬ Normalization.IsNormalizingFor dhE baseRegistry.theory.normTerm := by
+    ¬ Normalization.IsNormalizingFor dhE (GTheory.ofRTheory baseRtheory).normTerm := by
   intro h
   have heq := (h _ _).mp (Normalization.EquationalEq.equation verifyEq_mem
     (fun x => .fresh x.val))

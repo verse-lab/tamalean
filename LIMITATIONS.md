@@ -567,22 +567,21 @@ source's certificate (`Test/Sources/GraphSources.lean`).
 
 The sources an invariant proves are graph sources too, with their steps as
 nodes (`Test/Sources/InvariantGraphSources.lean`): the exposure analysis
-(`Exposure.graphSource`) and the possibility analysis of Diffie–Hellman keys
-(`PossCover.keyGraphSource`). Each answers `KU(t)` logged at a slot without a
+(`Exposure.graphSource`). It answers `KU(t)` logged at a slot without a
 node. A case of the exposure analysis names the step that logs it: a `coerce`,
 whose `KD` premise stays open, or a construction whose application can
 normalize to `t` (`CollapseLaw`: `exp`, `mult` and `inv` under Diffie–Hellman,
 `⊕` under xor), and before it the witness the invariant finds, a node with its
 premises exploited: the step of the rule that output the name at a terminal
-site. An honest Diffie–Hellman key has no case. Each certificate is the
-invariant's proof, which finds the witness in the trace (`exposure_origin`,
-`keyGuard_secret`), with the renaming lemma
+site. Its certificate is the
+invariant's proof, which finds the witness in the trace (`exposure_origin`),
+with the renaming lemma
 (`GraphSource.extendsOn_of_goalCoversOn`, `GraphSourceCasesSound.lean`).
 
-For their criteria `dh.spthy`'s base model and LAK06 register table entries
+For their criteria `dh.spthy` and LAK06 register table entries
 (refined by `types` on `dh.spthy`, whose entry of `KU(sign(?0, ?1))` is
-Tamarin's refined source of a signature); over every trace `dh.spthy`'s base
-model registers the possibility analysis, and LAK06 no source.
+Tamarin's refined source of a signature); over every trace neither registers
+a source.
 A model over multiset union whose carrier collapses no constructor to a name
 registers the exposure analysis (`emitExposureSources`,
 `FreshSafeOnConstructors`), which both tactics read: it has no construction at
@@ -595,9 +594,7 @@ the plan checker does: its cases are the plan checker's reduction's
 (`Search.prunedCasesR` reads `checkReductionFromG`), it solves a logged `KU`
 that a graph source applies to by `solveAction` (`originMove?`,
 `sourceApplies`), and the plan it returns is converted
-with the same cases (`Search.leafPlanOf`). On the Diffie–Hellman case study
-`certify`'s five plans have 217 nodes, against 250 with the fact-form sources it had before
-and 316 with the constructions at the goal; no verdict changes. Not there yet:
+with the same cases (`Search.leafPlanOf`). Not there yet:
 
 - the completeness statements are about data whose graph sources are the
   entries of a table of the scope, as the frontend registers a model's
@@ -617,16 +614,14 @@ and 316 with the constructions at the goal; no verdict changes. Not there yet:
   of an action source, the transport of a premise source's case into the using
   context (`PremiseImported.invariant`), and each move lemma cover the cases any
   such source adds. Of
-  the invariant sources, the possibility analysis of Diffie–Hellman keys and
-  the exposure analysis are proved to keep the invariant: the first gives no
-  case (`keyGraphSource_keepsInvariant` in
-  `Test/Sources/InvariantGraphSources.lean`), and each case of the second, with
+  the invariant sources, the exposure analysis is proved to keep the
+  invariant: each of its cases, with
   its goal behind it, is built of parts that fit, none of which writes a
   normal-form condition
   (`Exposure.graphSource_keepsInvariant`, `GraphSource.KeepsInvariant.ofParts`),
   where its table is the analysis's and the rule of each terminal site logs an
   action or reads no `KD` (`Exposure.witnessesFollowedB`, decided per model).
-  The test admits the possibility analysis on `dh.spthy`, LAK06's table entry
+  The test admits LAK06's table entry
   with its table, and the exposure analysis the frontend registers for
   `multiset_secrecy.spthy`, each with its certificate. A table with entries
   refined by lemmas (its sources for the criteria's traces) is in the scope
@@ -774,10 +769,8 @@ there yet:
   verify equation), about 5 s of kernel each; LAK06, 2 entries and 6 cases,
   0.5 s. Over Diffie–Hellman with ground equations (`dh.spthy`), the model
   reads its whole table refined by its sources lemma `types`
-  (`source_table with [types_proved]`, `DH.registry_refinedTable`, with `types`
-  proved by `certify by_induction`), and the model without them the
-  possibility analysis of §3 and then its own table refined the same way
-  (`source_table with [types_nonRedundant]`, `DH.baseRegistry_refinedTable`);
+  (`source_table with [types]`, `Dh.registry_refinedTable`, with `types`
+  proved by `certify by_induction`);
   the entries have Tamarin's refined cases (three for a signature, `c_sign`,
   `Alice_recvAndSend`, `Bob_recvAndSend`; two for `pk`; one for `verify`;
   three for `format`; two for a fresh name, `Corrupt_Ltk` and `fresh`; nine
@@ -866,17 +859,18 @@ their sources from analyses checked over every rule (`ExposureCover`,
 prove with its table of checked plans computed modulo the theory instead.
 Under their criteria LAK06 reads the table the frontend computes, and `dh.spthy`
 its whole table refined by `types`. Over every trace, which
-no proof of either model needs, LAK06 registers no source, and `dh.spthy` the
-possibility analysis. The keyed origin, the source of a signature `dh.spthy`
-registered over every trace, is retired: its entry in the table refined by
-`types` is Tamarin's refined source of a signature. The exposure analysis remains the
+no proof of either model needs, neither registers a source. The keyed origin,
+the source of a signature `dh.spthy` registered over every trace, is retired:
+its entry in the table refined by `types` is Tamarin's refined source of a
+signature; so is the possibility analysis of Diffie–Hellman keys, which gave
+an honest key no source case: with the table refined by `types`, `certify`
+proves `forward_secrecy` without it. The exposure analysis remains the
 source of the models over multiset union, and the invariant of the hand proof
 of LAK06's `noninjectiveagreementTAG` (`Examples/Xor/Secrecy.lean`).
 What each model still needs, besides goals in normal form (above):
 
-- [ ] **Diffie–Hellman**: the signed example (`Examples/DH`: the hand-written
-  `PossibilityLaw` source, read by
-  `Certified.lean` and `Lemmas.lean`; `Test/Reuse/LemmasDH.lean`), and the
+- [ ] **Diffie–Hellman**: the signed example (`Examples/DH`, read from its
+  `.spthy` file; `Test/Reuse/LemmasDH.lean`), and the
   `.spthy` tests `Test/Spthy/DHExponent.lean`, `DHExponentProduct.lean`,
   `DHReceivedKey.lean`: entries for the other goals, under normal deduction (the
   frontend registers the table over every goal, and the model file refines
@@ -884,12 +878,9 @@ What each model still needs, besides goals in normal form (above):
   file's `[sources]`, and the table read before the generic `KU` source;
   `types` is proved by `certify by_induction` over the traces the criteria
   keep, with the raw table and the premise table, and that is its statement
-  (`Properties.types`, restated by hand there, Tamarin's reading of a lemma
-  about `KU`): over the model itself (`Types.lean`, a plan of 55 nodes) and
-  over the model without the verify equation (`PossibilityLaw.lean`, 55
-  nodes, where two chains from an exponentiation close at once by the
-  impossible-chain closer; before it, 75, and 78 without the premise table, 290
-  with the rules alone); each proof seeds its model's refined table;
+  (`Types.types`, restated by hand there, Tamarin's reading of a lemma
+  about `KU`), over the model itself (`Types.lean`, a plan of 55 nodes); the
+  proof seeds the model's refined table;
 - [ ] **xor, LAK06** (`Examples/Xor`: the `ExposureLaw` table, `Secrecy.lean`,
   `Lemmas.lean`; `Test/Reuse/LemmasXor.lean`, `Test/Attacker/XorGap.lean`,
   `Test/Search/DeadEndsXor.lean`): for its criteria the frontend registers
@@ -1225,18 +1216,16 @@ work, themselves: a proof script is what it was. What follows from that:
   them only (`with_nonredundant`, §8). A lemma proved against the full attacker is
   one of the first kind (`ReusableLemma.ofFullAttacker`, by the inclusion).
 - **Proofs by hand** against the registry's attacker (an induction over its traces,
-  as LAK06's `noninjectiveagreementTAG` and the transfer of `dh.spthy`'s lemmas from
-  the model without its ground equation) end with the bridge, applied to the model's
+  as LAK06's `noninjectiveagreementTAG`) end with the bridge, applied to the model's
   requirements and to the formula's side condition, by `decide`
-  (`ModuloTheory.holds_withDestructorConstructions_of_holds`,
-  `Modulo.holds_full_of_base`).
+  (`ModuloTheory.holds_withDestructorConstructions_of_holds`).
 - **Cost.** A proof through the bridge has one application of it and the side
   condition's evaluation more; the plan and its check are the ones of the lemma
   against the registry's attacker. Measured with nothing else running on the machine,
   three runs each, before and after the statements moved: on MinimalPSK's
   `CertifiedProofs.lean` the kernel takes 3.9–4.2 s before and 3.8–4.0 s after, the
   search 1.5–1.7 s and 1.5–1.6 s, and `lean` retires 152.0–153.6·10⁹ instructions
-  before and 152.7–154.1·10⁹ after; on `dh.spthy`'s `Certified.lean`, whose plans are
+  before and 152.7–154.1·10⁹ after; on `dh.spthy`'s security lemmas, whose plans were then
   checked over the model without its ground equation, the kernel takes 5.8–6.1 s and
   5.9–6.2 s, the search 4.7–4.9 s and 4.8–4.9 s, with 279.1–280.3·10⁹ and
   280.5–281.1·10⁹ instructions.
@@ -1263,8 +1252,7 @@ produced from `KD(pair(t,x))`, which may itself come from a still larger carrier
 No fixed finite plan tree uniformly unfolds all such traces. What bounds the
 chase in a proof is a source: the model's table of checked plans (§2), and, for a
 model over an equational builtin, graph sources from analyses checked over every
-rule (`ExposureCover`, `InvariantCover`). `dh.spthy`'s base model registers the
-possibility analysis in its own file; a model over multiset union gets the
+rule (`ExposureCover`, `InvariantCover`): a model over multiset union gets the
 exposure analysis's from the frontend.
 
 **The sources of a model over multiset union.** The frontend registers the
@@ -2092,7 +2080,8 @@ constraints of leaves of up to some two hundred, where the syntactic closer
 takes 5.0 s on the whole leaf of 168 constraints of MinimalPSK's nonce secrecy
 and 2.6 ms on the three it needs. End to end, `certify` takes less time: the file of MinimalPSK's 13 lemmas
 (`Examples/Minimal/CertifiedProofs.lean`) elaborates in 8.4 s instead of 9.6 s,
-that of the five Diffie–Hellman lemmas (`Examples/DH/Certified.lean`) in 13.9 s
+that of the five Diffie–Hellman lemmas (`Examples/DH`, then proved over the model without its
+ground equation) in 13.9 s
 instead of 14.4 s, within the noise there (medians of five runs alone on the
 machine; 8.4 to 8.6 s against 9.3 to 11.7 s, and 12.7 to 15.4 s against 14.0 to
 16.7 s).
@@ -2114,8 +2103,9 @@ theory went to Lean's context until these had closers
 **The lemma sets.** The leaf tactics close the leaves of `certify`'s plans too,
 made Lean goals: all 61 of MinimalPSK's
 (`Tamalean/Test/Tactics/GrindLeavesMinimal.lean`) and all 108 of the plans
-`certify` finds for the five Diffie–Hellman lemmas of
-`Tamalean/Examples/DH/Certified.lean`, among them the 22 `openContra` closes
+`certify` found for the five Diffie–Hellman lemmas of `Tamalean/Examples/DH`
+when they were proved over the model without its ground equation, among them
+the 22 `openContra` closes
 modulo the theory (such as `(g^x)^y` against `(g^y)^x`, by the tower law and
 the AC module) (`Tamalean/Test/Tactics/GrindLeavesDH.lean` pins two of the lemmas). `certify`
 does not need them: with a lemma set for the Diffie–Hellman model that states
@@ -2732,7 +2722,7 @@ Limitations:
     (`Tamalean/Test/Spthy/XorPad.lean`, five steps), whose steps exchange
     protocol facts only, once the equation between the ciphertext and the
     pattern that reads it is solved (§1.2), and the 23-step witness of
-    `dh.spthy`'s `exec` (`Examples/DH/Certified.lean`): the cases of the
+    `dh.spthy`'s `exec` (`Examples/DH/Lemmas.lean`): the cases of the
     signature's source are the receipt of each signed message and its `coerce`,
     as nodes (the table entry refined by `types`), so the construction replays
     the honest run. That source covers `KU` of a signature only, and no plan of
@@ -3148,8 +3138,7 @@ cases keeps the invariant below with the goal behind it and contains a node at
 the goal's slot (`ModelScope.graphSources`, `GraphScope`,
 `GraphSource.KeepsInvariant`), which the table's entries are too
 (`TableScope.keepsInvariant`), and which a source that gives no case is once its
-goal is an action (`GraphSource.KeepsInvariant.of_noCases`), as the possibility
-analysis of Diffie–Hellman keys. So is a source each of whose cases, with its goal
+goal is an action (`GraphSource.KeepsInvariant.of_noCases`). So is a source each of whose cases, with its goal
 behind it, is built of parts that fit (`GraphSource.KeepsInvariant.ofParts`,
 `Invariant.ofParts`): steps of rules of the registry under instances that pass
 the shape tests, each with its side conditions, actions and exploited premises,
@@ -3544,8 +3533,8 @@ as an obligation of the scope, over a carrier with the certificate's `tables` an
 (`GraphSource.KeepsInvariant.headsKept`, `GraphSource.PremiseKeepsInvariant.headsKept`), since a
 source whose case had `irreducible mult(?0, ?1)` would let a solved leaf carry a condition the
 built trace fails. A source whose cases bring no normal-form condition proves it whatever the
-carrier: the possibility analysis of Diffie–Hellman keys, which gives no case
-(`GraphSource.KeepsInvariant.of_noCases`), and the exposure analysis, whose cases are built of
+carrier: a source that gives no case (`GraphSource.KeepsInvariant.of_noCases`), and the
+exposure analysis, whose cases are built of
 parts, none of which writes such a condition (`GraphSource.KeepsInvariant.ofParts`). So the
 normal-form conditions of the built trace need nothing beyond the certificate's laws and the scope.
 
@@ -5414,7 +5403,7 @@ Tamarin conjoins it to the counterexample. Also:
   `DefaultHeuristic` ranks the moves it ranks alike. NSLPK3's `types`, restated over
   its non-redundant traces, is proved so, by plans of 34 and 37 nodes; in the
   search's own order it gives no verdict within 10 minutes. `dh.spthy`'s `types`,
-  restated so too (`Properties.types`), is proved by a plan of 55 nodes
+  restated so too (`Types.types`), is proved by a plan of 55 nodes
   (`Examples/DH/Types.lean`). The step tactics after `refute_enter by_induction`
   do not mark the hypotheses;
 - `certify` and `certify_all_traces` run the searches of the step cases at once,

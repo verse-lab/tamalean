@@ -82,7 +82,7 @@ example : registry.frFromFresh := RegistryEvidence.frFromFresh_sound rfl
 end MinimalPSK
 
 section DH
-open Tamalean.Examples.DH.DH
+open Tamalean.Examples.DH.Dh
 
 example : (inferInstance : RegistryEvidence registry) = registryEvidence := rfl
 example : allFacts registryEvidence = true := rfl

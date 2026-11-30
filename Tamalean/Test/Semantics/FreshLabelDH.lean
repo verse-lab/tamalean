@@ -20,7 +20,7 @@ public section
 
 namespace Tamalean.Test.Semantics.FreshLabelDH
 
-open Tamalean.Core Tamalean.Examples.DH.DH
+open Tamalean.Core Tamalean.Examples.DH.Dh
 
 /-- The model passes the registry check: only `fr` concludes `Fr` or logs the built-in
 `Fresh`. -/

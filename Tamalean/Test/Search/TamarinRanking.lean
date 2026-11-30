@@ -3,12 +3,14 @@ module
 import Tamalean.Core
 import Tamalean.Engine.Tactics.RefutationInteractive
 import Tamalean.Test.Spthy.MinimalSpthy
-import Tamalean.Examples.DH.Certified
+import Tamalean.Examples.DH.Types
+import Tamalean.Test.Frontend.DHModel
 import Tamalean.Examples.Xor.Secrecy
 meta import Tamalean.Core
 meta import Tamalean.Engine.Tactics.RefutationInteractive
 meta import Tamalean.Test.Spthy.MinimalSpthy
-meta import Tamalean.Examples.DH.Certified
+meta import Tamalean.Examples.DH.Types
+meta import Tamalean.Test.Frontend.DHModel
 meta import Tamalean.Examples.Xor.Secrecy
 import Tamalean.Theories
 meta import Tamalean.Theories
@@ -95,7 +97,7 @@ namespace Tamalean.Test.Search.TamarinRanking
 /-! ## Loop breakers -/
 
 #guard TamarinRanking.loopBreakers Tamalean.Test.Spthy.MinimalExample.registry == []
-#guard TamarinRanking.loopBreakers Tamalean.Examples.DH.DH.baseRegistry == []
+#guard TamarinRanking.loopBreakers Tamalean.Examples.DH.Dh.registry == []
 #guard TamarinRanking.loopBreakers Tamalean.Examples.Xor.LAK06.registry == []
 
 /-! ## `minimal.spthy` -/
@@ -292,7 +294,7 @@ end Minimal
 /-! ## `dh.spthy` -/
 
 namespace DH
-open Tamalean.Examples.DH
+open Tamalean.Examples.DH Tamalean.Test.Frontend
 
 /--
 info: certify: the plan in Tamarin's proof syntax:
@@ -316,8 +318,8 @@ solve( !KU( sign(format('0', ?1, ?0, exp('g', ?8), ?9), ?7) ) @ #5 )
 -/
 #guard_msgs in
 set_option tamalean.certifyTrace true in
-example : ModuloTheory.Holds DH.baseRegistry Properties.niAgreementInitFormula := by
-  certify ranked_by (.tamarinSmart DH.baseRegistry)
+example : ModuloTheory.Holds Dh.registry DHModel.niAgreementInitFormula := by
+  certify ranked_by (.tamarinSmart Dh.registry)
 
 /--
 info: certify: the plan in Tamarin's proof syntax:
@@ -341,66 +343,31 @@ solve( !KU( sign(format('1', ?0, ?1, exp('g', ?8), ?9), ?7) ) @ #5 )
 -/
 #guard_msgs in
 set_option tamalean.certifyTrace true in
-example : ModuloTheory.Holds DH.baseRegistry Properties.niAgreementRespFormula := by
-  certify ranked_by (.tamarinSmart DH.baseRegistry)
+example : ModuloTheory.Holds Dh.registry DHModel.niAgreementRespFormula := by
+  certify ranked_by (.tamarinSmart Dh.registry)
+
+/-! `forward_secrecy`, which Tamarin proves in 117 steps: under the smart ranking the plan has 184
+nodes, against 388 in the search's own order (`Examples/DH/Lemmas.lean`), pinned by its
+statistics. -/
 
 /--
-info: certify: the plan in Tamarin's proof syntax:
-[decomposeFormula]
-[decomposeFormula]
-[openExistsAction]
-solve( K( ?2 ) @ #2 )
-solve( Secret( ?0, ?1, ?2 ) @ #0 )
-  case 1/2 Alice_recvAndSend+isend
-    [substitute]
-    solve( St_Alice_1( ?3, ?0, ?1, ?6, ?7, ?8 ) ▶0 #0 )
-    solve( !KU( sign(format('0', ?1, ?0, exp('g', ?8), ?9), ?7) ) @ #7 )
-      case 1/3 Register_key+fr+Alice_init+Alice_send+Alice_recvAndSend+isend+irecv+coerce
-        by contradiction
-      case 2/3 Register_key+fr+Bob_init+Bob_recvAndSend+isend+irecv+coerce
-        [substitute]
-        solve( !KU( exp('g', mult(?8, ?18)) ) @ #3 )
-        by contradiction
-      case 3/3 ku_sign
-        solve( !KU( ?7 ) @ #22 )
-          case 1/2 Register_key+fr+Corrupt_Ltk+irecv+coerce
-            [freshUnique]
-            [nodeEq]
-            by contradiction
-          case 2/2 gen_fresh+fr
-            by contradiction
-  case 2/2 Bob_recv+isend
-    [substitute]
-    solve( St_Bob_1( ?3, ?1, ?0, ?6, ?7, ?8, ?9 ) ▶0 #0 )
-    solve( !KU( sign(format('1', ?0, ?1, exp('g', ?8), ?9), ?7) ) @ #7 )
-      case 1/3 Register_key+fr+Alice_init+Alice_send+Alice_recvAndSend+isend+irecv+coerce
-        [substitute]
-        solve( !KU( exp('g', mult(?8, ?18)) ) @ #3 )
-        by contradiction
-      case 2/3 Register_key+fr+Bob_init+Bob_recvAndSend+isend+irecv+coerce
-        by contradiction
-      case 3/3 ku_sign
-        solve( !KU( ?7 ) @ #25 )
-          case 1/2 Register_key+fr+Corrupt_Ltk+irecv+coerce
-            [freshUnique]
-            [nodeEq]
-            by contradiction
-          case 2/2 gen_fresh+fr
-            by contradiction
+info: certify: plan of 184 nodes, 61 leaves, all by a reflected closer: clashEquation ×5, groupConflict ×2, irreducibleHead ×8, freshTwiceClash ×27, forbidden pattern 9 ×8, cyclicOrder ×2, forbidden pattern 4 ×2, irreducibleClash ×4, timeGuardClash ×3, 2 eager splits, 0 merges, checked over non-redundant traces
+---
+info: certify: census: substitute 32, solveAction 18, splitEq 16, variants 12, irreducibleEq 10, solveFor 8, splitAtoms 8, freshUnique 3, nodeEq 3, constructionNormal 2, consumerCollide 2, decomposeFormula 2, kdBeforeKu 2, kuImplicit 2, solvePremise 2, openExistsAction 1; 2 substitute steps right after a source case or table entry; 28 nodes below a fresh name's source, 9 of them below a freshUnique at its case
 -/
 #guard_msgs in
-set_option tamalean.certifyTrace true in
-example : ModuloTheory.Holds DH.baseRegistry Properties.forwardSecrecyFormula := by
-  certify ranked_by (.tamarinSmart DH.baseRegistry)
+set_option tamalean.certifyStats true in
+example : ModuloTheory.Holds Dh.registry DHModel.forwardSecrecyFormula := by
+  certify ranked_by (.tamarinSmart Dh.registry)
 
-/-! `exec`, the exists-trace lemma, at the fuel `Certified.lean` gives it: `certify` builds the
+/-! `exec`, the exists-trace lemma, at the fuel `Examples/DH/Lemmas.lean` gives it: `certify` builds the
 honest run's trace, 23 steps, as it does in the search's own order.  This needs the chase of a
 premise Tamarin has solved to come after the open goals (the last section).  Ranked as an open
 goal, the `KD` premise of the attacker's `coerce` of a share `'g'^x`, whose chain had ended, was
 chased again before the equation of its edge was split, and the search gave no verdict in fifteen
 minutes. -/
-example : Properties.exec := by
-  certify 52 ranked_by (.tamarinSmart DH.baseRegistry)
+example : Dh.Lemmas.exec := by
+  certify 52 ranked_by (.tamarinSmart Dh.registry)
 
 end DH
 

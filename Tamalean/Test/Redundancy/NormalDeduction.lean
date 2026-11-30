@@ -841,11 +841,11 @@ open Tamalean.Examples.DH in
 /-- …and of the signed Diffie–Hellman example, whose signature check is a ground equation: its
 rule has no `KD` premise.  Both of its registries have them: the model without the ground
 equation, and the model. -/
-example : DH.registryNormalDeduction =
-      ⟨DH.registryNormalConstruction, ⟨FactorCarrier.withDestructors _ _ _ _, by decide +kernel⟩,
+example : Dh.registryNormalDeduction =
+      ⟨Dh.registryNormalConstruction, ⟨FactorCarrier.withDestructors _ _ _ _, by decide +kernel⟩,
         by decide +kernel, by decide +kernel⟩ ∧
-    DH.baseRegistryNormalDeduction =
-      ⟨DH.baseRegistryNormalConstruction,
+    Dh.baseRegistryNormalDeduction =
+      ⟨Dh.baseRegistryNormalConstruction,
         ⟨FactorCarrier.withDestructors _ _ _ _, by decide +kernel⟩, by decide +kernel,
         by decide +kernel⟩ :=
   ⟨rfl, rfl⟩
@@ -858,7 +858,7 @@ example : (HasRedundancyCriteria.criteria (registry := DHExponent.registry)).pat
       "illegalCoerce", "kdSecondArgument", "kdFresh", "impossibleChain", "forbiddenExp"] := rfl
 
 open Tamalean.Examples.DH in
-example : (HasRedundancyCriteria.criteria (registry := DH.registry)).patterns.map (·.name) =
+example : (HasRedundancyCriteria.criteria (registry := Dh.registry)).patterns.map (·.name) =
     ["kuOffLayer", "kdUnadmittedRule", "kdUnadmittedPremise", "kdTwice", "kuCancels",
       "illegalCoerce", "kdSecondArgument", "kdFresh", "impossibleChain", "forbiddenExp"] := rfl
 
@@ -884,7 +884,7 @@ run_meta do
       ``Tamalean.Core.NormalDeduction.rebaseOnto_spec,
       ``DhNames.registryNormalDeduction, ``DhRestricted.registryNormalDeduction,
       ``DhDeep.registryNormalDeduction, ``Tamalean.Test.Spthy.DHExponent.registryNormalDeduction,
-      ``Tamalean.Examples.DH.DH.registryNormalDeduction, ``Names.chain_valid,
+      ``Tamalean.Examples.DH.Dh.registryNormalDeduction, ``Names.chain_valid,
       ``Tamalean.Core.normalDeduction_pairingEliminate,
       ``Tamalean.Core.normalDeduction_commutativeEliminate,
       ``Tamalean.Core.NormalDeduction.step, ``Tamalean.Core.Builtin.deductionCriteria,

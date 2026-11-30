@@ -18,10 +18,10 @@ The upstream `dh.spthy` declares
 
 and `Model.lean` registers it verbatim.  The frontend emits it with the model's six destructor
 equations in the one layer of the model's equations (`DestructorRules.addGround`,
-`RTheory.withDestructors`) over Tamarin's DH group.  `DH.baseRtheory` is the same layer without
+`RTheory.withDestructors`) over Tamarin's DH group.  `Dh.baseRtheory` is the same layer without
 it.  This module is the acceptance test of that layer, as the frontend emitted it:
 
-* `DH.rtheory` is the group with `DH.equationRules`, the destructor equations and the ground one
+* `Dh.rtheory` is the group with `Dh.equationRules`, the destructor equations and the ground one
   (`rtheory_eq`, `groundRules_rules`).  Every side condition was discharged by `decide` at
   generation time.
 * Its equations are the base's **plus the upstream verify equation** (`rtheory_equations`),
@@ -36,7 +36,7 @@ public section
 
 namespace Tamalean.Test.Theories.DHGroundLayer
 
-open Tamalean.Core Tamalean.Core.Normalization Tamalean.Examples.DH Tamalean.Examples.DH.DH
+open Tamalean.Core Tamalean.Core.Normalization Tamalean.Examples.DH Tamalean.Examples.DH.Dh
 
 /-- The frontend's ground rule is `verify(sign(m, k), pk(k)) → true`, with `m = ?0`,
 `k = ?1`. -/

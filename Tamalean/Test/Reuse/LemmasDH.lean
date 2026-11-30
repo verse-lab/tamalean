@@ -1,12 +1,8 @@
 module
 
-public import Tamalean.Examples.DH.PossibilityLaw
-public import Tamalean.Examples.DH.Properties
-public import Tamalean.Examples.DH.Modulo
+public import Tamalean.Examples.DH.Types
 public import Tamalean.Engine.Tactics.RefutationInteractive
-meta import Tamalean.Examples.DH.PossibilityLaw
-meta import Tamalean.Examples.DH.Properties
-meta import Tamalean.Examples.DH.Modulo
+meta import Tamalean.Examples.DH.Types
 meta import Tamalean.Engine.Tactics.RefutationInteractive
 import Tamalean.Theories
 meta import Tamalean.Theories
@@ -27,11 +23,11 @@ Bob's `X^~y` with `X = 'g'^~x`.  Both statements below are well-formed for Tamar
 are variables, pairs and public constants.  The two forms of the key meet only while solving.
 
 * `alice_key_secrecy`: the key of Alice's `Running('R', 'I', <A, B, k>)` is known only after a
-  corruption of `A` or `B`.  `certify` proves it over the model's graph sources.
+  corruption of `A` or `B`.  `certify` proves it over the model's graph sources, its table refined
+  by `types`.
 * `bob_key_secrecy`: the same for the key of Bob's `Commit('R', 'I', <A, B, k>)`, by
-  `certify with [aliceKeySecrecy]`, over the model's graph sources without the DH-key
-  possibility analysis (`noPossibility`, in place of the model's by a local instance), the source
-  that closes `forward_secrecy` directly; without the lemma `certify` then fails.  Solving
+  `certify with [aliceKeySecrecy]`, over two entries of the refined table only (`twoEntries`, in
+  place of the model's sources by a local instance); without the lemma `certify` then fails.  Solving
   Bob's `Commit` reaches Alice's session through the signature on her message, whose
   `Running('R', 'I', <A, B, ('g'^~y)^~x>)` completes the lemma's guard together with the
   goal's `K(('g'^~x)^~y)`: only modulo the theory, by commutation of exponents.
@@ -47,8 +43,7 @@ proved by `certify with [keySecrecy]`, from `key_secrecy`.
 (`CheckerDH.lean` pins the syntactic failure and the search's instance on a context of the
 same shape.)
 
-All are proved over `DH.baseRegistry` and transferred to the upstream model `DH.registry`
-(`Modulo.holds_of_base`), as the lemmas of `Certified.lean` are.
+All are proved over the model, `Dh.registry`, as the lemmas of `Examples/DH/Lemmas.lean` are.
 -/
 
 @[expose] public section
@@ -59,29 +54,29 @@ open Tamalean.Core Tamalean.Examples.DH
 
 section Formulas
 
-open Tamalean.Examples.DH.DH
+open Tamalean.Examples.DH.Dh
 
 /-- The key of Alice's `Running` is known only after a corruption of one of its agents. -/
-abbrev aliceKeySecrecyFormula : TraceFormula DH.protocolSig :=
+abbrev aliceKeySecrecyFormula : TraceFormula Dh.protocolSig :=
   tamarinFormula
     All A B k #i #j. Running("R", "I", ⟨A, ⟨B, k⟩⟩) @ #i & K(k) @ #j
       ==> (Ex #r. Corrupt(A) @ #r & #r < #i) | (Ex #r. Corrupt(B) @ #r & #r < #i)
 
 /-- The key of Bob's `Commit` is known only after a corruption of one of its agents. -/
-abbrev bobKeySecrecyFormula : TraceFormula DH.protocolSig :=
+abbrev bobKeySecrecyFormula : TraceFormula Dh.protocolSig :=
   tamarinFormula
     All A B k #i #j. Commit("R", "I", ⟨A, ⟨B, k⟩⟩) @ #i & K(k) @ #j
       ==> (Ex #r. Corrupt(A) @ #r & #r < #i) | (Ex #r. Corrupt(B) @ #r & #r < #i)
 
 /-- The key of a `Secret` is known only after a corruption of one of its agents. -/
-abbrev keySecrecyFormula : TraceFormula DH.protocolSig :=
+abbrev keySecrecyFormula : TraceFormula Dh.protocolSig :=
   tamarinFormula
     All A B m #i #j. Secret(A, B, m) @ #i & K(m) @ #j
       ==> (Ex #r. Corrupt(A) @ #r & #r < #i) | (Ex #r. Corrupt(B) @ #r & #r < #i)
 
 /-- The same, for a key the attacker knows with its exponents in the other order (not
 well-formed for Tamarin: a matcher test). -/
-abbrev keySecrecyCommutedFormula : TraceFormula DH.protocolSig :=
+abbrev keySecrecyCommutedFormula : TraceFormula Dh.protocolSig :=
   tamarinFormula
     All A B x y #i #j. Secret(A, B, exp(exp("g", x), y)) @ #i & K(exp(exp("g", y), x)) @ #j
       ==> (Ex #r. Corrupt(A) @ #r & #r < #i) | (Ex #r. Corrupt(B) @ #r & #r < #i)
@@ -90,48 +85,42 @@ end Formulas
 
 /-! ## One role's key lemma, reused for the other role -/
 
-/-- `alice_key_secrecy` over the base model, by plan search over the graph sources. -/
-theorem alice_key_secrecy_base : ModuloTheory.Holds DH.baseRegistry aliceKeySecrecyFormula := by
+/-- **`alice_key_secrecy`**, modulo all of the model's equations, by plan search over the graph
+sources. -/
+theorem alice_key_secrecy : ModuloTheory.Holds Dh.registry aliceKeySecrecyFormula := by
   certify
 
 /-- `alice_key_secrecy`, ready to be seeded. -/
-def aliceKeySecrecy : ReusableLemma DH.baseRegistry :=
-  ReusableLemma.ofModuloHolds alice_key_secrecy_base
+def aliceKeySecrecy : ReusableLemma Dh.registry :=
+  ReusableLemma.ofModuloHolds alice_key_secrecy
 
-section NoPossibility
+section TwoEntries
 
-open Tamalean.Core.Refutation.Checker Tamalean.Examples.DH.PossibilityLaw
+open Tamalean.Core.Refutation.Checker
 
-/-- The model's graph sources for the traces its criteria keep without the DH-key possibility
-analysis (`keyGraphSource`), as the model had them before its whole table was refined: the entries
-of a signature and of a fresh name of the table refined by `types`
-(`DH.baseRegistry_refinedTable`).  With every entry of that table the search below, which is to
-fail, reaches the heartbeat limit before its fuel runs out. -/
-def noPossibility : List (GraphSource DH.protocolSig) :=
+/-- Two entries of the model's table refined by `types` (`Dh.registry_refinedTable`): those of a
+signature and of a fresh name. -/
+def twoEntries : List (GraphSource Dh.protocolSig) :=
   SourceEntry.graphSources
-    [DH.baseRegistry_refinedTable.entry1, DH.baseRegistry_refinedTable.entry5]
+    [Dh.registry_refinedTable.entry1, Dh.registry_refinedTable.entry5]
 
 -- They are the entries of `KU(sign(?0, ?1))` and of a fresh name.
-#guard [DH.baseRegistry_refinedTable.entry1, DH.baseRegistry_refinedTable.entry5].map
-  (fun e => Refutation.Search.goalText DH.baseRegistry e.goal) == ["KU(sign(?0, ?1))", "KU(~?0)"]
+#guard [Dh.registry_refinedTable.entry1, Dh.registry_refinedTable.entry5].map
+  (fun e => Refutation.Search.goalText Dh.registry e.goal) == ["KU(sign(?0, ?1))", "KU(~?0)"]
 
 /-- Their certificate, the table's. -/
-instance : CertifiedGraphSourcesOn DH.baseRegistry
-    (HasRedundancyCriteria.criteria (registry := DH.baseRegistry)).NonRedundant noPossibility :=
-  ⟨SourceEntry.graphSourcesExtendOn DH.baseRegistry _ fun e he =>
-    DH.baseRegistry_refinedTable.checked e (by
+instance : CertifiedGraphSourcesOn Dh.registry
+    (HasRedundancyCriteria.criteria (registry := Dh.registry)).NonRedundant twoEntries :=
+  ⟨SourceEntry.graphSourcesExtendOn Dh.registry _ fun e he =>
+    Dh.registry_refinedTable.checked e (by
       simp only [List.mem_cons, List.not_mem_nil, or_false] at he
-      rcases he with rfl | rfl <;> simp [DH.baseRegistry_refinedTable])⟩
+      rcases he with rfl | rfl <;> simp [Dh.registry_refinedTable])⟩
 
 /-- `certify` reads these in place of the model's. -/
-local instance (priority := high) : DefaultGraphSourcesUnderCriteria DH.baseRegistry :=
-  ⟨noPossibility⟩
+local instance (priority := high) : DefaultGraphSourcesUnderCriteria Dh.registry :=
+  ⟨twoEntries⟩
 
--- Without the possibility analysis and without `alice_key_secrecy`, `certify` fails on Bob's
--- key with these two entries: it runs out of fuel solving where the attacker learns it, at a case
--- split on two nonces of the key's exponent, which the product split reads only once they are
--- told apart.  With every entry of the refined table it proves Bob's key directly, at fuel 28
--- (the report of the product split).
+-- Without `alice_key_secrecy`, `certify` fails on Bob's key with these two entries.
 /--
 error: certify: out of fuel: this path used up the fuel bound of 26 proof steps; the search's next move there: case split on ~?8 = ~?45
   raise it (`certify 52`) or continue by hand
@@ -172,7 +161,7 @@ path from the goal (68 steps):
   33. `collide 6` — the steps that take Fr(~?6) coincide, and so do those that generate it
   34. `collide 3` — the steps that take Fr(~?3) coincide, and so do those that generate it
   35. the edges #47.0 → #42.2 and #13.0 → #8.2 are one edge: one provider for a premise, one consumer for a linear conclusion → #13 = #47
-  36. `origin KU 1` — the step that emitted KU(exp($g, ~?18)) → case 1 of 6: coerce at #48
+  36. `origin KU 1` — the step that emitted KU(exp($g, ~?18)) → case 1 of 7: coerce at #48
   37. `chase KD 1` — case-split the sources of KD(exp($g, ~?18)) → irecv at #55
   38. `chase Out 1` — case-split the sources of Out(exp($g, ~?18)) → case 3 of 5: Alice_send at #56
   39. substitute exp($g, ~?18) for ?30, which the context defines so
@@ -189,7 +178,7 @@ path from the goal (68 steps):
   50. KD(exp($g, ~?18)) known at #55 comes before KU(exp($g, ~?18)) at #14 → #55 < #14
   51. split exp($g, mult(~?8, ~?18)) on the variants of its symbol, where it stands → case 2 of 2
   52. substitute mult(~?8, ~?18) for ?38, which the context defines so
-  53. `origin KU 5` — the step that emitted KU(exp($g, mult(~?8, ~?18))) → case 1 of 6: coerce at #7
+  53. `origin KU 5` — the step that emitted KU(exp($g, mult(~?8, ~?18))) → case 1 of 7: coerce at #7
   54. `chase KD 1` — case-split the sources of KD(exp($g, mult(~?8, ~?18))) → irecv at #60
   55. `chase Out 1` — case-split the sources of Out(exp($g, ~?45)) → case 3 of 5: Alice_send at #61
   56. substitute exp($g, ~?45) for ?39, which the context defines so
@@ -329,7 +318,7 @@ leaf (~?n is fresh, $?n public; definitions substituted):
     consumes: St_Bob_1(~?3, $?1, $?0, ~?6, ~?7, ~?8, exp($g, ~?18)), In(sign(format($1, $?0, $?1, exp($g, ~?8), exp($g, ~?18)), ~?7))
     actions:  Commit($R, $I, pair($?0, pair($?1, exp($g, mult(~?8, ~?18))))), Secret($?0, $?1, exp($g, mult(~?8, ~?18)))
 constraints: irreducible exp($g, mult(~?8, ~?18)); (#65, 0) ~~> (#7, 0); (#60, 0) ~~> (#7, 0); (#55, 0) ~~> (#48, 0); (#41, 0) ~~> (#28, 0); (#23, 0) ~~> (#6, 0); (∀#2. (¬Corrupt($?0) @ #2 ∨ #2 ≮ #0)); (∀#2. (¬Corrupt($?1) @ #2 ∨ #2 ≮ #0))
-11 other open leaves, in the search's order:
+12 other open leaves, in the search's order:
   - out of fuel: this path used up its fuel; the search's next move there: the chain (#67, 0) ~~> (#7, 0) ends there, or takes a deconstruction step
   - out of fuel: this path used up its fuel; the search's next move there: `origin KU 2` — the step that emitted KU(~?44)
   - out of fuel: this path used up its fuel; the search's next move there: `chase Pubk 1` — case-split the sources of Pubk(?42, pk(?44))
@@ -341,58 +330,40 @@ constraints: irreducible exp($g, mult(~?8, ~?18)); (#65, 0) ~~> (#7, 0); (#60, 0
   - not explored further: below an attacker move by the rules or a chain the search had found 8 open leaves, past which it explores a case by the steps that cost no fuel only; the search's next move there: the chain (#62, 0) ~~> (#48, 0) ends there, or takes a deconstruction step
   - not explored further: below an attacker move by the rules or a chain the search had found 8 open leaves, past which it explores a case by the steps that cost no fuel only; the search's next move there: the chain (#55, 0) ~~> (#48, 0) ends there, or takes a deconstruction step
   - not explored further: below an attacker move by the rules or a chain the search had found 8 open leaves, past which it explores a case by the steps that cost no fuel only; the search's next move there: split exp(?30, ?31) = exp($g, ~?18) on the variants of exp(?30, ?31)
+  - not explored further: below an attacker move by the rules or a chain the search had found 8 open leaves, past which it explores a case by the steps that cost no fuel only; the search's next move there: split verify(?30, ?31) = exp($g, ~?18) on the variants of verify(?30, ?31)
 (continue by hand from `refute_enter` with `steps?`, then `chase <fact>`/`origin <action>`/`collide <n>`/`close_suffix`, or `refute`.)
 -/
 #guard_msgs in
-example : ModuloTheory.Holds DH.baseRegistry bobKeySecrecyFormula := by
+example : ModuloTheory.Holds Dh.registry bobKeySecrecyFormula := by
   certify
 
-/-- `bob_key_secrecy` over the base model, from `alice_key_secrecy`: its guard meets Bob's
-key only modulo the theory. -/
-theorem bob_key_secrecy_base : ModuloTheory.Holds DH.baseRegistry bobKeySecrecyFormula := by
+/-- **`bob_key_secrecy`**, modulo all of the model's equations, from `alice_key_secrecy`: its guard
+meets Bob's key only modulo the theory. -/
+theorem bob_key_secrecy : ModuloTheory.Holds Dh.registry bobKeySecrecyFormula := by
   certify with [aliceKeySecrecy]
 
-end NoPossibility
-
-/-- **`alice_key_secrecy`**, modulo all of the model's equations. -/
-theorem alice_key_secrecy : ModuloTheory.Holds DH.registry aliceKeySecrecyFormula :=
-  Modulo.holds_of_base (by decide)
-    ((ModuloTheory.holds_iff DH.baseRegistry _).mp alice_key_secrecy_base)
-
-/-- **`bob_key_secrecy`**, modulo all of the model's equations. -/
-theorem bob_key_secrecy : ModuloTheory.Holds DH.registry bobKeySecrecyFormula :=
-  Modulo.holds_of_base (by decide)
-    ((ModuloTheory.holds_iff DH.baseRegistry _).mp bob_key_secrecy_base)
+end TwoEntries
 
 /-! ## Matcher tests -/
 
-/-- `key_secrecy` over the base model, by plan search over the graph sources. -/
-theorem key_secrecy_base : ModuloTheory.Holds DH.baseRegistry keySecrecyFormula := by
+/-- **`key_secrecy`**, modulo all of the model's equations, by plan search over the graph
+sources. -/
+theorem key_secrecy : ModuloTheory.Holds Dh.registry keySecrecyFormula := by
   certify
 
 /-- `key_secrecy`, ready to be seeded. -/
-def keySecrecy : ReusableLemma DH.baseRegistry := ReusableLemma.ofModuloHolds key_secrecy_base
+def keySecrecy : ReusableLemma Dh.registry := ReusableLemma.ofModuloHolds key_secrecy
 
 /--
-warning: certify: the lemma `key_secrecy_commuted_base` is outside the completeness statements, which say that `certify` ends with a proof, an attack, or out of fuel:
+warning: certify: the lemma `key_secrecy_commuted` is outside the completeness statements, which say that `certify` ends with a proof, an attack, or out of fuel:
 - the witness evaluator does not decide its negation: it reads no guard of `?2` in `∃ ?2 ?3 #0 #1. Secret(?0, ?1, exp(exp($g, ?2), ?3)) @ #0 ∧ K(exp(exp($g, ?3), ?2)) @ #1 ∧ (∀ #2. ¬Corrupt(?0) @ #2 ∨ #2 ≮ #0) ∧ (∀ #2. ¬Corrupt(?1) @ #2 ∨ #2 ≮ #0)`.
 So `certify` may end without a verdict on it.  Any verdict it gives is still checked by the kernel.
 -/
 #guard_msgs (warning) in
-/-- `key_secrecy_commuted` over the base model, from `key_secrecy` alone, with no sources: its
-guard matches only modulo the theory. -/
-theorem key_secrecy_commuted_base :
-    ModuloTheory.Holds DH.baseRegistry keySecrecyCommutedFormula := by
+/-- **`key_secrecy_commuted`**, modulo all of the model's equations, from `key_secrecy`: its guard
+matches only modulo the theory. -/
+theorem key_secrecy_commuted : ModuloTheory.Holds Dh.registry keySecrecyCommutedFormula := by
   certify with [keySecrecy]
-
-/-- **`key_secrecy`**, modulo all of the model's equations. -/
-theorem key_secrecy : ModuloTheory.Holds DH.registry keySecrecyFormula :=
-  Modulo.holds_of_base (by decide) ((ModuloTheory.holds_iff DH.baseRegistry _).mp key_secrecy_base)
-
-/-- **`key_secrecy_commuted`**, modulo all of the model's equations. -/
-theorem key_secrecy_commuted : ModuloTheory.Holds DH.registry keySecrecyCommutedFormula :=
-  Modulo.holds_of_base (by decide)
-    ((ModuloTheory.holds_iff DH.baseRegistry _).mp key_secrecy_commuted_base)
 
 #print axioms alice_key_secrecy
 #print axioms bob_key_secrecy

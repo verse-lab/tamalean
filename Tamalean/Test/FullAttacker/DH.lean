@@ -67,7 +67,7 @@ def grdhRequirements :
   origin _ := DestructorConstructions.KUOrigin.of_normalConstruction
     Tamalean.Test.Frontend.GroundEquations.GrDH.registryNormalConstruction
 
-open Tamalean.Examples.DH.DH in
+open Tamalean.Examples.DH.Dh in
 /-- **The Diffie-Hellman case study meets the requirements**: `dh.spthy` over Tamarin's full
 Diffie-Hellman theory, with its signature check as a ground equation. -/
 def dhRequirements : DestructorConstructions.Requirements registry where
@@ -81,12 +81,10 @@ def dhRequirements : DestructorConstructions.Requirements registry where
 /-- **`dh.spthy`'s `ni_agreement_init` holds against the full attacker**, from the lemma against
 the registry's (which the case study's lemma, stated against the full attacker, gives by the
 inclusion), through the bridge, with the requirements built by hand. -/
-theorem dh_ni_agreement_init_full :
-    ModuloTheory.Holds Tamalean.Examples.DH.DH.registry.withDestructorConstructions
-      Tamalean.Examples.DH.Properties.niAgreementInitFormula :=
+theorem dh_ni_agreement_init_full : Tamalean.Examples.DH.Dh.Lemmas.ni_agreement_init :=
   ModuloTheory.holds_withDestructorConstructions_of_holds dhRequirements (by decide)
     (ModuloTheory.holds_of_holds_withDestructorConstructions
-      Tamalean.Examples.DH.Lemmas.ni_agreement_init)
+      Tamalean.Examples.DH.Proofs.ni_agreement_init)
 
 end DH
 

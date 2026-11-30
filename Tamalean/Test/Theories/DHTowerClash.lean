@@ -36,9 +36,9 @@ namespace Tamalean.Test.Theories.DHTowerClash
 
 open Tamalean.Core Tamalean.Core.Refutation.Checker Tamalean.Examples.DH
 
-abbrev G := DH.protocolSig
+abbrev G := Dh.protocolSig
 abbrev P := G.GTermPattern
-abbrev T := DH.registry.theory
+abbrev T := Dh.registry.theory
 
 private def mv (n : Nat) : P := .metaVar ⟨n⟩
 private def g : P := .const "g"
@@ -72,7 +72,7 @@ example : T.clashTerm (expP (mv 0) (mv 1)) (signP (mv 2) (mv 3)) = false := by d
 /-! ## The cases of a chain step after `d_exp_0` -/
 
 private def dExp0 : GLawfulProtocolRule G :=
-  (DH.registry.rules.find? (·.rule.name == "d_exp_0")).getD (AttackerRules.coerce G)
+  (Dh.registry.rules.find? (·.rule.name == "d_exp_0")).getD (AttackerRules.coerce G)
 
 /-- The chain from the conclusion of `d_exp_0` on `'g'^?10` at `#2`, `KD(('g'^?10)^?11)`, to the
 `KD` premise of a `coerce` at `#1` whose term is `q`. -/
@@ -83,7 +83,7 @@ private def afterExp (q : P) : Ctx G :=
 /-- The cases of the chain's next step: `end` for the edge to the premise, else the rule of the
 step at the new slot `#3`. -/
 private def stepCases (q : P) : Option (List String) :=
-  (checkChainStepAtReduction DH.registry ⟨20, 3⟩ (afterExp q) ⟨2⟩ 0 ⟨1⟩ 0).map fun cs =>
+  (checkChainStepAtReduction Dh.registry ⟨20, 3⟩ (afterExp q) ⟨2⟩ 0 ⟨1⟩ 0).map fun cs =>
     cs.map fun (_, c) => ((nodesAt c ⟨3⟩).head?.map (·.rule.rule.name)).getD "end"
 
 -- **Toward a signature or a pair: no end and no destructor step**, only the group's
