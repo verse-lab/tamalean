@@ -244,9 +244,7 @@ def searchCriteria : MetaM Expr := do
 type for `registry`, or take the registry's `DefaultLemmas` (none unless the model registered
 some).  An error is thrown, not logged with a `sorry` for the lemmas: `certify` elaborates the
 clauses of an exists-trace goal in a state it then restores, which would erase the message and
-leave only the `sorry`.  Lemmas stated over another registry are refused with both named, and with
-what to do where `registry` is the model without its ground equations (`GroundBase`), which the
-search for such a goal's trace runs over (`certifyWitnessCore`). -/
+leave only the `sorry`.  Lemmas stated over another registry are refused with both named. -/
 def elabLemmas (registry : Expr) (lemmasStx? : Option Syntax) (clause := "with") :
     TacticM Expr := do
   let some stx := lemmasStx? | mkAppOptM ``DefaultLemmas.lemmas #[none, some registry, none]
@@ -263,14 +261,10 @@ def elabLemmas (registry : Expr) (lemmasStx? : Option Syntax) (clause := "with")
     unless elaborated do throw ex
     let other ← instantiateMVars other
     if other.hasExprMVar || other == registry then throw ex
-    let why := if (← synthInstance? (mkApp3 (mkConst ``GroundBase) sig other registry)).isSome
-      then m!"the model without its ground equations (`GroundBase`), over which `certify` \
-        searches for the trace of an exists-trace goal.  A lemma proved over the model is not \
-        known to hold there: state and prove the lemmas over `{registry}`, and seed those."
-      else m!"A lemma is seeded only into a refutation over the registry it is stated over: \
-        state and prove the lemmas over `{registry}`."
     throwError "reuse: the lemmas of `{clause}` are stated over{indentExpr other}\nand are \
-      seeded into a refutation over{indentExpr registry}\n{why}"
+      seeded into a refutation over{indentExpr registry}\nA lemma is seeded only into a \
+      refutation over the registry it is stated over: state and prove the lemmas over \
+      `{registry}`."
 
 private unsafe def evalBoolImpl (e : Expr) : MetaM Bool := evalExpr Bool (mkConst ``Bool) e
 
@@ -2594,21 +2588,6 @@ def liftFullAttackerWitness (goal : Witness.Tactic.WitnessGoal) :
     replaceMainGoal [m.mvarId!]
     return ({ goal with registry := base, inst? }, some base)
 
-/-- **The model without its ground equations** that `registry` declares (`GroundBase`), where
-it declares one whose theory is no destructor layer (`dh.spthy`'s, over Diffie–Hellman), where
-`registry` has no source table over every trace (its table is computed with its criteria).  Over a
-destructor layer, `registry` has a source table of its own (`source_table`), and the search runs
-over it. -/
-def groundBase? (registry : Expr) : MetaM (Option Expr) := do
-  let sig := (← whnfR (← inferType registry)).getAppArgs[0]!
-  let base ← mkFreshExprMVar (mkApp (mkConst ``GRuleRegistry) sig)
-  let some _ ← synthInstance? (mkApp3 (mkConst ``GroundBase) sig registry base) | return none
-  let base ← instantiateMVars base
-  let theory := mkApp2 (mkConst ``GRuleRegistry.theory) sig base
-  if (← kernelWhnf (mkApp2 (mkConst ``GTheory.constructorStructural) sig theory)).isConstOf
-      ``Bool.true then return none
-  return some base
-
 /-- **`certify` on a goal a trace proves** (`Witness.Tactic.witnessGoal?`,
 `Witness.Tactic.nonRedundantGoal?`): an exists-trace lemma, or the negation of an all-traces
 lemma, over every trace or over non-redundant traces.  The trace is built from the search for a
@@ -2654,16 +2633,9 @@ proves that no trace of the registry's attacker will do, that says nothing about
 attacker unless the bridge to it applies to the formula (`fullAttackerBridge?`), and the report
 says which.
 
-**Over a model with ground equations** the search runs over the model itself where `base`, the
-model without them (`GroundBase registry base`, which `tamarin_theory` declares), is a destructor
-layer: the model then has a source table of its own (`source_table`), and a trace of `base` may be
-none of the model's (an honest signature's check is `true` in the model, and not in `base`).
-Where `base`'s theory has equations of its own (`dh.spthy`: signing over Diffie–Hellman), the
-model has no source table over every trace (its table is computed with its criteria, whose normal
-deduction ends the chains), and a goal over every trace is searched for over `base`, whose sources
-the search has (`groundBase?`); the kernel checks the trace over `registry` itself, as
-`witness` does.  Where the search over `base` proves the opposite lemma, that says nothing about
-`registry`, and the report says so. -/
+The search runs over the goal's registry, a model with ground equations included, as Tamarin
+searches one theory with all of its equations: its sources are the model's own (its table with its
+criteria, `source_table`). -/
 def certifyWitnessCore (goal : Witness.Tactic.WitnessGoal) (usingStx? : Option Syntax)
     (fuel : Nat) (lemmasStx? : Option Syntax) (rankedStx? : Option Syntax := none)
     (nrLemmasStx? : Option Syntax := none) (name : String := "this lemma")
@@ -2673,19 +2645,14 @@ def certifyWitnessCore (goal : Witness.Tactic.WitnessGoal) (usingStx? : Option S
   let g ← getMainGoal
   let noun := if goal.attack then "attack" else "witness"
   let sig := (← whnfR (← inferType goal.registry)).getAppArgs[0]!
-  -- a goal over every trace of a model with ground equations over a theory with equations of its
-  -- own is searched for over the model without them; the kernel checks the trace over the goal's
-  -- registry
-  let base? ← if goal.criteria?.isSome then pure none else groundBase? goal.registry
-  let searched := base?.getD goal.registry
   -- the all-traces lemma whose failed search gives the trace
   let lemmaφ := if goal.attack then goal.formula.appArg!
     else mkApp2 (mkConst ``TraceFormula.neg) sig goal.formula
   -- stated over the traces the goal's criteria keep, else the model's: every trace, when it
   -- declares none
-  let R ← match goal.criteria?, ← modelCriteria? searched with
+  let R ← match goal.criteria?, ← modelCriteria? goal.registry with
     | some R, _ | none, some R => pure R
-    | none, none => mkAppOptM `Tamalean.Core.RedundancyCriteria.none #[none, some searched]
+    | none, none => mkAppOptM `Tamalean.Core.RedundancyCriteria.none #[none, some goal.registry]
   -- a goal over non-redundant traces also takes the proof that its criteria keep the trace,
   -- where `Witness.nonRedundantB` decides them, or else the bridge, where the formula is
   -- bridgeable: without either the goal is refused here
@@ -2697,7 +2664,7 @@ def certifyWitnessCore (goal : Witness.Tactic.WitnessGoal) (usingStx? : Option S
   let builtinCriteria := match keptBy? with
     | some (.criteria _) => true
     | _ => false
-  let lemmaTy ← mkAppM `Tamalean.Core.TraceFormula.HoldsNonRedundant #[searched, R, lemmaφ]
+  let lemmaTy ← mkAppM `Tamalean.Core.TraceFormula.HoldsNonRedundant #[goal.registry, R, lemmaφ]
   let criteria := if goal.criteria?.isSome then "the statement's criteria"
     else "the model's criteria"
   -- the warning where the all-traces lemma searched for or its seed fails a condition of the
@@ -2770,19 +2737,8 @@ def certifyWitnessCore (goal : Witness.Tactic.WitnessGoal) (usingStx? : Option S
     match ← fullAttackerBridge? base lemmaφ with
     | .ok _ => pure none
     | .error o => pure (some o)
-  -- where the search ran over the model without its ground equations
-  let baseNote := match base? with
-    | some b => m!"The search ran over `{b}`, the model without its ground equations \
-        (`GroundBase`).\n"
-    | none => m!""
   match outcome with
   | none =>
-      if let some b := base? then
-        throwError "certify: the search for a {noun} ran over `{b}`, the model without its \
-          ground equations (`GroundBase`), and found a proof of \
-          {if goal.attack then "the lemma" else "the formula's negation"} there.  That says \
-          nothing about the goal's registry, which has them.  A trace can be supplied with \
-          `witness w`."
       if goal.criteria?.isSome then
         if goal.attack then
           throwError "certify: the lemma holds over non-redundant traces: the search found a \
@@ -2841,16 +2797,9 @@ def certifyWitnessCore (goal : Witness.Tactic.WitnessGoal) (usingStx? : Option S
             destructor may still be {if goal.attack then "an attack" else "a witness"}.\n"
         | _ => ""
       throwError "certify: no {noun} trace: the search for a proof of {searchedFor} failed and \
-        gave no trace.  Its report:\n{msg}\n{fullNote}{baseNote}\
+        gave no trace.  Its report:\n{msg}\n{fullNote}\
         (supply the trace by hand with `witness w`.)"
   | some (.ok (w, steps, text, note?)) =>
-      -- a trace found over the model without its ground equations: the same check over the
-      -- goal's registry, compiled, only for the error message
-      if let some b := base? then
-        let report ← Witness.Tactic.witnessReport goal sig w
-        unless report.isEmpty do
-          throwError "certify: the trace the search found over `{b}`, the model without its \
-            ground equations, is no {noun} over the goal's registry: {report}\n{text}"
       if tamalean.certifyStats.get (← getOptions) then
         let chk := witnessCheckE sig goal.registry goal.formula w
         let chk ← if builtinCriteria then

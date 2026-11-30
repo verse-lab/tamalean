@@ -45,9 +45,9 @@ proof is then transferred by `Modulo.holds_full_of_base`: the conservativity of 
 `KU`, which that bridge does not take: it is `ModuloTheory.HoldsNonRedundant DH.registry φ`,
 over the registry's non-redundant traces (`Properties.types` says why).  `exec` is an
 exists-trace lemma, and `Properties.exec` is its statement against the full attacker, modulo the
-same equations (`ModuloTheory.Sat`).  `certify` searches for its trace over `DH.baseRegistry`, and
-the kernel checks the trace over `DH.registry` itself; a trace of the registry's attacker is one of
-the full attacker's by the inclusion (`Certified.exec`).
+same equations (`ModuloTheory.Sat`).  `certify` searches for its trace over `DH.registry` itself,
+with the model's table refined by `types`, and the kernel checks the trace there; a trace of the
+registry's attacker is one of the full attacker's by the inclusion (`Certified.exec`).
 
 **Model fidelity.**  Every rule and every equation of `dh.spthy` is registered, and so is
 Tamarin's implicit pairing with its two projection equations.  The verify
