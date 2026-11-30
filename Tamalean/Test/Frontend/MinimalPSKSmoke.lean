@@ -132,6 +132,15 @@ example : i1SendRule.actions =
      .ProtoAction .Fresh [.metaVar ⟨4⟩]] := rfl
 example : i1SendRule.actionsProtocolOnly = true := rfl
 
+-- Negative: a protocol rule's side conditions are sort conditions on variables, as Tamarin's
+-- `~x` and `$x`; one on a term is caught, and asked of protocol rules only
+private def badSideRule : GProtocolRule protocolSig :=
+  { i1SendRule with sideConditions := [.isFresh (.func .pair [.metaVar ⟨0⟩, .metaVar ⟨4⟩])] }
+example : i1SendRule.sidesOnVariables = true := rfl
+example : badSideRule.sidesOnVariables = false := rfl
+example : badSideRule.valid .protocol = false := rfl
+example : badSideRule.valid .attacker = true := rfl
+
 -- Negative: arity violations are caught
 private def badArityRule : GProtocolRule protocolSig :=
   { i1SendRule with premises := [.ProtoFact .Setup_I [.metaVar ⟨0⟩, .metaVar ⟨1⟩]] }
