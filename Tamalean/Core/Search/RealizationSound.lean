@@ -52,6 +52,31 @@ variable {Sig : GProtocolSignature}
 
 /-! ## A built trace, position by position -/
 
+/-! ## The heads the criteria split -/
+
+/-- **The carrier is argument-wise at every constructor the criteria split** (`GTheory.argwise`):
+a transparent head, or a union.  The criteria's own data have it: a transparent head is one at
+which normalization is argument-wise (`TransparentHead.okB`).  A carrier argument-wise at every
+constructor has it for every criteria (`SplitArgwise.of_argwise`). -/
+@[expose] def SplitArgwise (registry : GRuleRegistry Sig) (D : CriteriaData Sig) : Prop :=
+  ∀ f n, (D.transparent.contains (f, n) || D.unions.contains f) = true →
+    Sig.isDestructor f = false → registry.theory.argwise f = true
+
+/-- A carrier argument-wise at every constructor is so at those the criteria split. -/
+theorem SplitArgwise.of_argwise {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+    (h : ∀ f, Sig.isDestructor f = false → registry.theory.argwise f = true) :
+    SplitArgwise registry D :=
+  fun f _ _ hf => h f hf
+
+/-- Criteria whose transparent heads are argument-wise, and that have no union, split only
+heads at which the carrier is argument-wise. -/
+theorem SplitArgwise.of_transparent {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+    (htr : ∀ p ∈ D.transparent, registry.theory.argwise p.1 = true) (hunions : D.unions = []) :
+    SplitArgwise registry D := by
+  intro f n hs _
+  simp only [hunions, List.contains_nil, Bool.or_false, List.contains_iff_mem] at hs
+  exact htr _ hs
+
 section Trace
 
 variable {registry : GRuleRegistry Sig}

@@ -389,18 +389,18 @@ structure TermFacts (registry : GRuleRegistry Sig) : Prop where
   /-- **Normalization commutes with every constructor**, so that a pattern without destructors
   under a valuation of normal forms is a normal form (`normTerm_eval_of_constructorOnly`): the
   values of the built trace are the construction's, and the check's comparisons drop the
-  normalizer.  Read by the replay where the merges' comparison is syntactic: two observed `KU` of
-  one value are one term after the definitions, so of one class (`SolvedPre.classRep_eq_of_ku`,
-  through `SolvedPre.res_eq_of_eval`); by the criteria the built trace meets
-  (`SolvedPre.normTerm_eval`), and the matches of the
-  saturation (`matchRead_of_guardsObserved`, `evalT_guarded`).  The rest of the replay reads
-  normal forms, and the carrier's argument-wise gate at a head the criteria split
-  (`SolvedPre.stepless_func`, `logsB_kuStep`). -/
+  normalizer.  Read by the criteria the built trace meets (`SolvedPre.normTerm_eval`; two
+  observed `KU` of one value are one term after the definitions, `SolvedPre.res_eq_of_eval`), and
+  the matches of the saturation (`matchRead_of_guardsObserved`, `evalT_guarded`).  The replay of
+  the classes without a node reads normal forms instead, as the merges compare them
+  (`SolvedPre.classRep_eq_of_ku`, `SolvedPre.args_logged`), and the carrier's argument-wise gate at
+  a head the criteria split (`SplitArgwise`). -/
   constructorsNormal : registry.theory.NormArgwiseOnConstructors
   /-- **The carrier's argument-wise gate admits every constructor** (`GTheory.argwise`), so that
   the split of a `KU` and the decomposition of an equation descend through its head, and a
-  sorted application of it is closed.  Read by the steps of the classes without a node
-  (`SolvedLaid.steplessSupplied`), the criteria the built trace meets
+  sorted application of it is closed.  Read by the steps of the classes without a node only at
+  the heads the criteria split (`SplitArgwise`, in `SolvedLaid.steplessSupplied`), by the rules
+  of the built trace (`SolvedPre.rules_of`), the criteria the built trace meets
   (`SolvedLaid.nonRedundantB_of`), and the moves of an equation and of a sort
   condition (`not_equation_of_noMove`, `resolved_of_eager`, `not_sortUndecided`). -/
   argwise : ∀ f, Sig.isDestructor f = false → registry.theory.argwise f = true

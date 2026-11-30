@@ -2387,7 +2387,12 @@ run_meta do
       ``acceptedMoves_ne_nil_of_unevaluated, ``Invariant.of_checks,
       ``Tamalean.Core.Refutation.SolvedForm.SolvedPre.holdsB_irreducible,
       ``Tamalean.Core.Refutation.SolvedForm.SolvedPre.holdsB_irreducibleAC,
-      ``Tamalean.Core.Normalization.RenamingKeeps.of_argwise] do
+      ``Tamalean.Core.Normalization.RenamingKeeps.of_argwise,
+      ``Tamalean.Core.Refutation.SolvedForm.SolvedPre.classRep_eq_of_ku,
+      ``Tamalean.Core.Refutation.SolvedForm.SolvedPre.args_logged,
+      ``Tamalean.Core.Refutation.SolvedForm.SolvedPre.not_concluded,
+      ``Tamalean.Core.GTheory.NamesKept.of_normArgwise,
+      ``Tamalean.Core.GTheory.ConstructionLaws.of_normArgwise] do
     for ax in ← collectAxioms thm do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
         throwError "{thm} depends on the axiom {ax}"

@@ -208,7 +208,8 @@ theorem SolvedLaid.position_cases (h : SolvedLaid registry X cert)
             subst hcs
             exact .inl (dummyStep_rule hR')
         | some A =>
-            obtain ⟨u, s₀, t, rfl, hs₀, hrep, hv, -, hk⟩ := h.stepless_kuStep hfaith hau hm hr hf hA
+            obtain ⟨u, s₀, t, rfl, hs₀, hrep, hv, -, hk⟩ := h.stepless_kuStep hfaith h.namesKept
+              h.constructionLaws hau (h.mergesN hm) hr hf hA
             rw [hk] at hcs
             subst hcs
             refine .inr (.inr ⟨u, s₀, t, hs₀, ?_, ku_evalT_term hv, rfl, hR'⟩)
@@ -373,7 +374,8 @@ theorem SolvedLaid.ku_unique (h : SolvedLaid registry X cert)
     (ht₂ : GFact.KU t ∈ conclusionsOf registry.theory R₂ st₂.valuation) : i = j := by
   obtain ⟨u₁, s₁, hs₁, hiv₁, hv₁⟩ := h.ku_observed hfaith hau hm hkl halone hi ht₁
   obtain ⟨u₂, s₂, hs₂, hiv₂, hv₂⟩ := h.ku_observed hfaith hau hm hkl halone hj ht₂
-  have hrep := h.classRep_eq_of_ku hfaith hm hs₁ hs₂ (hv₁.trans hv₂.symm)
+  have hrep := h.classRep_eq_of_ku hfaith h.namesKept h.constructionLaws (h.mergesN hm) hs₁ hs₂
+    (hv₁.trans hv₂.symm)
   rw [← hiv₁, ← hiv₂, laidRealization_iv_observed hs₁, laidRealization_iv_observed hs₂, hrep]
 
 /-- An unfolded or ended chain leaves its start by an edge. -/
@@ -937,7 +939,8 @@ theorem SolvedLaid.forward (h : SolvedLaid registry X cert)
               registry.theory.normAction_eq, GAction.mapTerms, GAction.KU.injEq] at hev
             have hct : registry.theory.normTerm (c.eval (valuation registry X)) = t := by
               rw [← hev]; exact hwt
-            have hrep := h.classRep_eq_of_ku hfaith hm hC hs (hct.trans hut.symm)
+            have hrep := h.classRep_eq_of_ku hfaith h.namesKept h.constructionLaws (h.mergesN hm)
+              hC hs (hct.trans hut.symm)
             have hivd : (laidRealization registry X cert).iv d = j := by
               rw [laidRealization_iv_observed hC, hrep, ← laidRealization_iv_observed hs, hiv]
             rw [hivd, hj] at hst₂

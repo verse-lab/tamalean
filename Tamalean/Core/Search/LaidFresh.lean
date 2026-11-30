@@ -261,7 +261,8 @@ theorem SolvedLaid.ownName (h : SolvedLaid registry X cert)
         exact absurd (congrArg (·.rule.name) this) (by simp [AttackerRules.genFresh,
           AttackerRules.fr])
     | some A =>
-        obtain ⟨u, s₀, t, -, hs₀, -, hv, ht, hk⟩ := h.stepless_kuStep hfaith hau hm hr hnone hA
+        obtain ⟨u, s₀, t, -, hs₀, -, hv, ht, hk⟩ := h.stepless_kuStep hfaith h.namesKept
+          h.constructionLaws hau (h.mergesN hm) hr hnone hA
         rw [hk] at hR hrn
         -- the derivation is `gen_fresh` of the name
         have htn : t = .fresh n := by

@@ -1808,12 +1808,16 @@ structure CarrierGaps (registry : GRuleRegistry Sig) : Prop where
   three facts of the carrier.  That normalization commutes with every constructor
   (`TermFacts.constructorsNormal`), false on WireGuard's carrier: `exp(exp(g, ~0), one)` normalizes
   to `exp(g, ~0)`; it is read where the construction compares terms after the definitions as they
-  stand: the actions of a class without a node (`SolvedForm.SolvedPre.stepless_logged`), the
-  merges' comparison (`mergePairs_nil_of_mergeFailure`), the matches of the saturation
-  (`matchRead_of_guardsObserved`), and the supply of the classes without a node
-  (`SolvedForm.SolvedLaid.steplessSupplied`).  That the carrier is argument-wise at every
-  constructor (`TermFacts.argwise`), false at `exp`, `mult`, `verify` and `true`, read by that
-  supply at a head the criteria split.  And, for the normal-form conditions, that the carrier keeps
+  stand: the matches of the saturation (`matchRead_of_guardsObserved`) and the facts that
+  `SolvedForm.SolvedPre` bundles for the rest of the construction.  The supply of the classes
+  without a node (`SolvedForm.SolvedLaid.steplessSupplied`, `BuiltFromSolved.edgeProviders`)
+  compares normal forms, as the merges do (`mergePairs_nil_of_mergeFailure`): it reads instead
+  that the carrier invents no name (`GTheory.NamesKept`, a law of the certificate), normalizes a
+  term without destructors into one at its arities (`GTheory.ConstructionLaws`), and is
+  argument-wise at the heads the criteria split (`SolvedForm.SplitArgwise`); the realization still
+  derives the last two from `TermFacts`.  That the carrier is argument-wise at every constructor
+  (`TermFacts.argwise`), false at `exp`, `mult`, `verify` and `true`, is read by the supply only
+  through the last.  And, for the normal-form conditions, that the carrier keeps
   a normal application under renaming at their heads (`NormalHeadsKept`,
   `Normalization.RenamingKeeps`): over every carrier the built trace meets a condition of the leaf
   at a head where it does (`SolvedForm.SolvedPre.holdsB_irreducible`,
@@ -1874,9 +1878,9 @@ structure CarrierGaps (registry : GRuleRegistry Sig) : Prop where
   /-- TODO (completeness gap): **no open leaf fails the solved check only in its last condition**,
   the trace check (a leaf that does has a move, vacuously).  The proof
   (`OpenReachable.nonRedundantB_eq_false`, `OpenReachable.nonRedundantB_of_trace`) reads that the
-  merges' comparison is syntactic (`mergePairs_nil_of_mergeFailure`, through
-  `TermFacts.constructorsNormal`, false on WireGuard's carrier: `exp(exp(g, ~0), one)` normalizes
-  to `exp(g, ~0)`), the construction's facts (`TermFacts`), and that every rule passes
+  merges' comparison in normal form is the syntactic one (`SolvedForm.mergePairs_loggedN_iff`,
+  through `TermFacts.constructorsNormal`, false on WireGuard's carrier: `exp(exp(g, ~0), one)`
+  normalizes to `exp(g, ~0)`), the construction's facts (`TermFacts`), and that every rule passes
   deconstruction before construction's check of one rule (`DeconstructionFirst.ruleOkB`), which
   Diffie–Hellman's own rules `d_exp_0`, `d_exp_1`, `d_mult_0`, `d_mult_1` and `d_inv_0` fail.
   Discharged by the trace's deconstruction before construction through `d_exp` (gap-map row 15)
@@ -2830,17 +2834,16 @@ theorem mergeMoves_nil_of_mergeFailure {registry : GRuleRegistry Sig} {D : Crite
   | some r => rw [h'] at hm; cases hm
 
 /-- **The merges are done where the check's condition on them holds** and the criteria merge two
-loggings of one `KU`. -/
+loggings of one `KU`: on every carrier, the merges compare the logged terms after the definitions
+in normal form (`Resolved.loggedN`). -/
 theorem mergePairs_nil_of_mergeFailure {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
-    {X : Ctx Sig} {cert : Certificate Sig} (hT : registry.theory.NormArgwiseOnConstructors)
-    (hsh : Passes ShapeTest.scope X) (hku : D.kuUnique = true)
+    {X : Ctx Sig} {cert : Certificate Sig} (hku : D.kuUnique = true)
     (hmerge : mergeFailure registry D (leafView registry X cert) X
       (Resolved.of registry (readCtx X)) = none) :
-    mergePairs (readCtx X) (Resolved.of registry (readCtx X)).logged = [] := by
+    mergePairs (readCtx X) (Resolved.of registry (readCtx X)).loggedN = [] := by
   have hmm := mergeMoves_nil_of_mergeFailure hmerge
   unfold mergeMoves at hmm
-  simp only [hku, ↓reduceIte, List.append_eq_nil_iff, List.map_eq_nil_iff,
-    Resolved.of_loggedN_of_scope hT hsh.expand] at hmm
+  simp only [hku, ↓reduceIte, List.append_eq_nil_iff, List.map_eq_nil_iff] at hmm
   exact hmm.1
 
 /-- **The orderings of deconstruction before construction are done where the check's condition
@@ -2875,11 +2878,16 @@ edges that edge uniqueness makes one, every `KD` premise of a node with an edge,
 a solved leaf has ended or was unfolded (`SolvedForm.SolvedLaid.kdSupplied`), and the classes
 without a node supplied by the criteria's split and the steps in front
 (`SolvedForm.SolvedLaid.steplessSupplied`), where the merges are done and the criteria have no
-union elements (`AnyCriteriaScope.builtin`). -/
+union elements (`AnyCriteriaScope.builtin`).  The supply compares terms in normal form, as the
+merges do: it reads of the carrier that it invents no name (`hK`), normalizes a term without
+destructors into one at its arities (`hL`), and is argument-wise at the heads the criteria split
+(`hsplitA`). -/
 theorem BuiltFromSolved.edgeProviders {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig} {l : OpenLeaf Sig} {w : List (StepD Sig)}
-    {rz : Realization Sig} (hfacts : TermFacts registry) (S : AnyCriteriaScope registry D ctx₀)
+    {rz : Realization Sig} (hfacts : TermFacts registry) (hK : registry.theory.NamesKept)
+    (hL : registry.theory.ConstructionLaws) (hsplitA : SolvedForm.SplitArgwise registry D)
+    (S : AnyCriteriaScope registry D ctx₀)
     (hB : BuiltFromSolved registry D lemmas ctx₀ l w rz) :
     ∃ π₀, Providers (traceOfD registry w) π₀ ∧
       ∀ s k t i, Constraint.edge s k t i ∈ l.ctx → s ∈ rz.times.map Prod.fst →
@@ -2892,8 +2900,7 @@ theorem BuiltFromSolved.edgeProviders {registry : GRuleRegistry Sig}
   obtain ⟨-, -, -, -, hsup, -, hexpl, -, ⟨hpair, hmerge, -⟩, -⟩ := hff
   obtain ⟨hunsup, hshared, -⟩ := supplies_of_supplyFailure hsup
   have hsplits := eagerSplitMoves_nil_of_pairingFailure hpair
-  have hmerges := mergePairs_nil_of_mergeFailure hfacts.constructorsNormal hinv.shape
-    S.builtin.kuUnique hmerge
+  have hmerges := mergePairs_nil_of_mergeFailure S.builtin.kuUnique hmerge
   -- the model's attacker
   have hkc := GRuleRegistry.kuConcluded_of_B M.kuConcluded
   have hkl := GRuleRegistry.kuLogged_of_B M.kuLogged
@@ -2904,8 +2911,8 @@ theorem BuiltFromSolved.edgeProviders {registry : GRuleRegistry Sig}
   -- every `KD` premise of a node has an edge, and the classes without a node are supplied
   have hKD := h.toSolvedLaid.kdSupplied hu (fun _ _ _ _ hc => chainUnfolded_of_solved hsolved hc)
     hexpl
-  have hSL := h.toSolvedLaid.steplessSupplied hfaith hinv.actionsUnified hu hmerges hunsup hfrfr
-    hkl hkc hinv.nodesOfRegistry hexpl S.builtin.unions hsplits
+  have hSL := h.toSolvedLaid.steplessSupplied hfaith hK hL hinv.actionsUnified hu hmerges hunsup
+    hfrfr hkl hkc hinv.nodesOfRegistry hexpl S.builtin.unions hsplitA hsplits
   exact ⟨_, h.toSolvedLaid.providers hu hunsup hshared hinv.kuPremisesLogged hkc hKD hSL,
     fun s k t i he _ _ => h.toSolvedLaid.edgesProvided hu hshared he⟩
 
@@ -2936,7 +2943,9 @@ theorem BuiltFromSolved.realizesB {registry : GRuleRegistry Sig}
   have hinv := hB.1.invariant
   have hfaith : OpenNamesFaithful registry l.ctx :=
     openNamesFaithful_of_unprimedNamesB S.model.names hinv.shape.unprimedNamesB
-  obtain ⟨π, hπ, hfix⟩ := hB.edgeProviders hfacts S
+  obtain ⟨π, hπ, hfix⟩ := hB.edgeProviders hfacts
+    (.of_normArgwise hfacts.constructorsNormal) (.of_normArgwise hfacts.constructorsNormal)
+    (.of_argwise hfacts.argwise) S
   have hedges : EdgesProvided l.ctx rz π := fun s k t i hc =>
     hfix s k t i hc (hB.edge_placed hc).1 (hB.edge_placed hc).2
   refine ⟨π, hπ, List.all_eq_true.mpr fun c hcl => ?_⟩
@@ -6058,8 +6067,8 @@ theorem OpenReachable.solvedLaid_of_trace {registry : GRuleRegistry Sig}
   have M := S.model
   have hinv := ho.invariant
   obtain ⟨he, hcl, hi, -, hact, hexpl, -, hmerge, -, -⟩ := conditions_of_firstFailure_trace hff
-  have hmerges := mergePairs_nil_of_mergeFailure hfacts.constructorsNormal hinv.shape
-    S.builtin.kuUnique hmerge
+  have hmerges := (mergePairs_loggedN_iff hfacts.constructorsNormal hinv.shape).mp
+    (mergePairs_nil_of_mergeFailure S.builtin.kuUnique hmerge)
   have hpre : SolvedPre registry l.ctx cert :=
     { nodes := certificate_nodes hc
       facts := hfacts
@@ -6105,8 +6114,8 @@ theorem OpenReachable.nonRedundantB_eq_false {registry : GRuleRegistry Sig}
     conditions_of_firstFailure_trace hff
   obtain ⟨hunsup, hshared, hfg⟩ := supplies_of_supplyFailure hsup
   have hsplits := eagerSplitMoves_nil_of_pairingFailure hpair
-  have hmerges := mergePairs_nil_of_mergeFailure hfacts.constructorsNormal hinv.shape
-    S.builtin.kuUnique hmerge
+  have hmergesN := mergePairs_nil_of_mergeFailure S.builtin.kuUnique hmerge
+  have hmerges := (mergePairs_loggedN_iff hfacts.constructorsNormal hinv.shape).mp hmergesN
   -- the model's attacker
   have hkc := GRuleRegistry.kuConcluded_of_B M.kuConcluded
   have hkl := GRuleRegistry.kuLogged_of_B M.kuLogged
@@ -6121,8 +6130,8 @@ theorem OpenReachable.nonRedundantB_eq_false {registry : GRuleRegistry Sig}
   have h := ho.solvedLaid_of_trace hfacts S hc hff
   -- the trace replays, and generates each fresh name once
   have hKD := h.kdSupplied hu (fun _ _ _ _ hcc => chainUnfolded_of_openGoals hg hcc) hexpl
-  have hSL := h.steplessSupplied hfaith hinv.actionsUnified hu hmerges hunsup hfrfr hkl hkc
-    hinv.nodesOfRegistry hexpl S.builtin.unions hsplits
+  have hSL := h.steplessSupplied hfaith h.namesKept h.constructionLaws hinv.actionsUnified hu
+    hmergesN hunsup hfrfr hkl hkc hinv.nodesOfRegistry hexpl S.builtin.unions h.splitArgwise hsplits
   have hrep := h.replays_of hi hu hunsup hshared hinv.kuPremisesLogged hkc hKD hSL
   have hfr := h.freshUnique hfF hfrfr hfaith hinv.actionsUnified hmerges hfg hsides
   -- so the check's last condition fails in the criteria
@@ -6165,8 +6174,8 @@ theorem OpenReachable.nonRedundantB_of_trace {registry : GRuleRegistry Sig}
     exact this.1.2
   exact (ho.solvedLaid_of_trace hfacts S.toAnyCriteriaScope hc hff).nonRedundantB_of
     (openNamesFaithful_of_unprimedNamesB M.names hinv.shape.unprimedNamesB)
-    hinv.actionsUnified (mergePairs_nil_of_mergeFailure hfacts.constructorsNormal
-      hinv.shape S.builtin.kuUnique hmerge)
+    hinv.actionsUnified ((mergePairs_loggedN_iff hfacts.constructorsNormal hinv.shape).mp
+      (mergePairs_nil_of_mergeFailure S.builtin.kuUnique hmerge))
     hinv.edgesUnified hinv.followed (fun _ _ _ _ hcc => chainUnfolded_of_openGoals hg hcc)
     hrule
     (GRuleRegistry.kuLogged_of_B M.kuLogged) M.actionsAlone

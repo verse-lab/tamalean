@@ -255,7 +255,8 @@ theorem SolvedPre.not_taken (h : SolvedPre registry X cert)
         have : (leafView registry X cert).rep s₀ = r := hr
         rw [this]
         exact hnone
-      have hnc := h.not_concluded hfaith hau hm hkl hnodes hnone hs₀ hr
+      have hnc := h.not_concluded hfaith h.namesKept h.constructionLaws hau (h.mergesN hm) hkl
+        hnodes hnone hs₀ hr
       rw [explainedFailure_eq, Option.map_eq_none_iff] at hexpl
       have h1 := orElse_eq_none_left hexpl
       have h2 := List.findSome?_eq_none_iff.mp h1 _ hs₀
@@ -392,7 +393,9 @@ theorem SolvedPre.rules_of (h : SolvedPre registry X cert) (hatt : AttackerRules
             | const c => exact .inl ⟨c, rfl⟩
             | fresh n => exact .inr (.inl ⟨n, rfl⟩)
             | func g args =>
-                obtain ⟨us, hres, -, rfl⟩ := h.stepless_func hfaith hau hm hkl hnodes hexpl hf
+                obtain ⟨us, hres, -, rfl⟩ := h.stepless_func hfaith h.namesKept
+                  h.constructionLaws hau (h.mergesN hm) hkl
+                  hnodes hexpl h.splitArgwise hf
                   hs₀ hrep hv
                 have hp : (GActionPattern.KU u).passes ShapeTest.scope = true := h.shape _ hs₀
                 have huw : u.wellFormed = true :=
