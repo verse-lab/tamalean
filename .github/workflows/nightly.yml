@@ -1,0 +1,52 @@
+name: Nightly
+
+# WireGuard takes ~15 min, too long for every pull request.
+on:
+  schedule:
+    - cron: "0 18 * * *" # 02:00 Singapore
+  workflow_dispatch:
+
+jobs:
+  wireguard:
+    name: "WireGuard example"
+    if: github.repository == 'ArquintL/tamalean' # not in forks
+    runs-on:
+      - codebuild-tamalean-${{ github.run_id }}-${{ github.run_attempt }}
+      - instance-size:large # the default instance runs out of memory
+      - wireguard
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install elan
+        timeout-minutes: 3
+        run: |
+          curl -sSfL https://elan.lean-lang.org/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Fetch the packages' sources
+        timeout-minutes: 5
+        run: lake env true
+      # This commit's build from the push to main, else the newest earlier one.
+      - name: Restore the build cache
+        timeout-minutes: 5
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            .lake/build
+            .lake/packages/mathlib/.lake/build/bin
+            .lake/packages/mathlib/.lake/build/lib/lean/Cache
+            .lake/packages/mathlib/.lake/build/ir/Cache
+          key: build-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('lean-toolchain') }}-${{ hashFiles('lake-manifest.json') }}-${{ github.sha }}
+          restore-keys: build-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('lean-toolchain') }}-${{ hashFiles('lake-manifest.json') }}-
+      - name: Fetch Mathlib's build of the modules we import
+        timeout-minutes: 5
+        run: |
+          mods=$(git ls-files '*.lean' | xargs grep -hoE \
+            '^[[:space:]]*(public[[:space:]]+)?(meta[[:space:]]+)?import[[:space:]]+(all[[:space:]]+)?(Mathlib|Batteries|Aesop|Qq|Plausible|ProofWidgets|ImportGraph|LeanSearchClient|Cli)[A-Za-z0-9_.]*' \
+            | awk '{print $NF}' | sort -u)
+          echo "$mods"
+          if [ -n "$mods" ]; then lake exe cache get $mods; fi
+      - name: Memory and cores of the instance
+        run: |
+          nproc
+          free -h
+      - name: Build the WireGuard example
+        run: lake build --wfail Tamalean.Examples.WireGuard
