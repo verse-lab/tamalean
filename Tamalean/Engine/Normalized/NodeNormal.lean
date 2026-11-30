@@ -72,10 +72,14 @@ def _root_.Tamalean.Core.GTermPattern.leavesList : List Sig.GTermPattern → Lis
 end
 
 /-- **The normal form `q` of `t` is taken for it**: it applies no destructor, has every symbol at
-its arity, and mentions no metavariable and no name `t` does not. -/
+its arity, and mentions no metavariable and no name `t` does not.  A normal form that is `t`
+itself, as most terms the checker writes are, mentions nothing `t` does not, so the two lists of
+metavariables and of names are compared only where the normal form differs from `t`: comparing
+them costs the kernel a search of one list for each element of the other, for every term it
+writes in normal form (`normAccepts_eq`). -/
 def normAccepts (q t : Sig.GTermPattern) : Bool :=
-  q.passes (ShapeTest.noDestructor.inf ShapeTest.wellFormed) && q.metas.all t.metas.contains
-    && q.leaves.all t.leaves.contains
+  q.passes (ShapeTest.noDestructor.inf ShapeTest.wellFormed) &&
+    (decide (q = t) || (q.metas.all t.metas.contains && q.leaves.all t.leaves.contains))
 
 /-- The open normal form of an atom `t` where it is taken for it (`normAccepts`), else `t`. -/
 def normAtom (T : GTheory Sig) (t : Sig.GTermPattern) : Sig.GTermPattern :=

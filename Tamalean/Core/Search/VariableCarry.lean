@@ -356,7 +356,7 @@ theorem normNodeTerm_eq_normPat {T : GTheory Sig} (hK : T.NamesKept) (hL : T.Con
     obtain ⟨hco', hwf'⟩ := hL.constructible _ (encode_constructorOnly p hco)
       (encode_wellFormed p hwf)
     obtain ⟨hc, hw⟩ := decode_constructorOnly_wellFormed _ hco' hwf'
-    simp only [normAccepts, Bool.and_eq_true, List.all_eq_true, List.contains_iff_mem,
+    simp only [normAccepts_eq, Bool.and_eq_true, List.all_eq_true, List.contains_iff_mem,
       GTermPattern.passes_inf, GTermPattern.passes_noDestructor, GTermPattern.passes_wellFormed]
     refine ⟨⟨⟨hc, hw⟩, fun m hm => Carries.mem_metas hK hco hm⟩, fun x hx => ?_⟩
     have hx' := (mem_leaves_iff_encode (normPat T p)).mp hx

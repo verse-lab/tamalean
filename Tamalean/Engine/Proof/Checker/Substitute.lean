@@ -114,14 +114,54 @@ def Constraint.substitute? (T : GTheory Sig) (x : TermMetaId) (t : Sig.GTermPatt
   | .irreducibleAC p =>
       if evalNormal T t then some (.irreducibleAC (p.subst (substAt x t))) else none
 
+/-! ## Where `?x` occurs
+
+The checker asks every constraint of the context whether it mentions `?x` before it looks at
+anything else, and most do not.  The test walks the constraint's terms once and compares each
+metavariable it meets with `?x`.  It builds no list of the constraint's metavariables to search
+afterwards, which the kernel would have to build for every constraint of the context at every
+substitution.  It says what `x ∈ p.metas` says (`GTermPattern.mentionsMeta_eq`,
+`NNFFormula.mentionsMeta_eq`, `SubstituteSound.lean`). -/
+
+mutual
+/-- **`?x` occurs in the pattern**, read off the pattern in one walk. -/
+def _root_.Tamalean.Core.GTermPattern.mentionsMeta {TSig : GTermSignature} (x : TermMetaId) :
+    GTermPattern TSig → Bool
+  | .metaVar m => decide (x = m)
+  | .fresh _ | .const _ => false
+  | .func _ args => GTermPattern.mentionsMetaList x args
+
+/-- **`?x` occurs in a pattern of the list.** -/
+def _root_.Tamalean.Core.GTermPattern.mentionsMetaList {TSig : GTermSignature} (x : TermMetaId) :
+    List (GTermPattern TSig) → Bool
+  | [] => false
+  | p :: ps => p.mentionsMeta x || GTermPattern.mentionsMetaList x ps
+end
+
+/-- **`?x` occurs in a term of the action.** -/
+def _root_.Tamalean.Core.GActionPattern.mentionsMeta (x : TermMetaId) :
+    GActionPattern Sig → Bool
+  | .Fresh t | .K t | .KU t => t.mentionsMeta x
+  | .ProtoAction _ args => GTermPattern.mentionsMetaList x args
+
+/-- **`?x` occurs in a term of the formula**, under a binder or not, as `NNFFormula.termMetas`
+reads it. -/
+def _root_.Tamalean.Core.NNFFormula.mentionsMeta (x : TermMetaId) : NNFFormula Sig → Bool
+  | .tt | .ff => false
+  | .atom _ (.action A _) => A.mentionsMeta x
+  | .atom _ (.mEq a b) => a.mentionsMeta x || b.mentionsMeta x
+  | .atom _ (.tLt _ _) | .atom _ (.tEq _ _) => false
+  | .and l r | .or l r => l.mentionsMeta x || r.mentionsMeta x
+  | .allM _ _ f | .exM _ _ f | .allT _ f | .exT _ f => f.mentionsMeta x
+
 /-- **`?x` occurs in a pattern the substitution rewrites**: a formula's, a sort condition's, one
 of a node's instance, a normal-form condition's. -/
 def Constraint.mentions (x : TermMetaId) : Constraint Sig → Bool
-  | .formula φ => φ.termMetas.contains x
-  | .termCondition c => c.metas.contains x
-  | .node _ n => n.inst.any (·.metas.contains x)
+  | .formula φ => φ.mentionsMeta x
+  | .termCondition (.isFresh t) | .termCondition (.isConst t) => t.mentionsMeta x
+  | .node _ n => GTermPattern.mentionsMetaList x n.inst
   | .edge _ _ _ _ | .chain _ _ _ _ | .last _ => false
-  | .irreducible p | .irreducibleAC p => p.metas.contains x
+  | .irreducible p | .irreducibleAC p => p.mentionsMeta x
 
 /-- **A constraint with `?x` replaced by `t`, as the checker writes it**: `Constraint.substitute`,
 in normal form (`Constraint.toNormal`) where that changes the constraint, as Tamarin keeps the terms

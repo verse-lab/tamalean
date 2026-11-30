@@ -1192,13 +1192,13 @@ theorem DataPass.normNodeTerm (hdata : DataPass P) (T : GTheory Sig) {t : Sig.GT
             forall_apply_eq_imp_iff₂] at h ⊢
           exact ⟨h.1, fun q hq => ih q hq (h.2 q hq)⟩
         · rw [normBelow_of_accepts ha]
-          simp only [normAccepts, Bool.and_eq_true, List.all_eq_true, List.contains_iff_mem] at ha
+          simp only [normAccepts_eq, Bool.and_eq_true, List.all_eq_true, List.contains_iff_mem] at ha
           exact passes_of_parts hdata h _ ha.1.1 ha.2
     | metaVar _ | fresh _ | const _ =>
         rw [normBelow_eq]
         split
         · rename_i ha
-          simp only [normAccepts, Bool.and_eq_true, List.all_eq_true, List.contains_iff_mem] at ha
+          simp only [normAccepts_eq, Bool.and_eq_true, List.all_eq_true, List.contains_iff_mem] at ha
           exact passes_of_parts hdata h _ ha.1.1 ha.2
         · exact h
 
