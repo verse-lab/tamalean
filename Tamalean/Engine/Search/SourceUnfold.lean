@@ -444,7 +444,7 @@ def dropPlan? (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (fuel : Nat)
     Option (LeafPlan Sig × UnfoldAcc Sig) :=
   let on := fun (c : Ctx Sig) =>
     match (goGreedyBudget registry D (some rawLeafBound) fuel next c {}).1 with
-    | .ok plan => (leafPlanOf registry D false {} next ctx plan).map fun (lp, found) =>
+    | .ok plan => (leafPlanOf registry D false {} next ctx plan.get).map fun (lp, found) =>
         let acc := found.leaves.foldl (fun acc (c, h, r) =>
           if h == .lean then { acc with leaves := acc.leaves.push (c, r) } else acc) acc
         (lp, { acc with dropped := acc.dropped + 1 })
