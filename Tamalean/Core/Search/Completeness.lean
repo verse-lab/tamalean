@@ -40,6 +40,7 @@ import Tamalean.Core.Search.FormulaMoves
 public import Tamalean.Core.Search.AttackerMoves
 import Tamalean.Core.Search.ProvenanceMoves
 import Tamalean.Core.Search.EncodedMatch
+public import Tamalean.Core.Search.RenamedNormal
 import Tamalean.Core.Search.EvaluationProgress
 import Tamalean.Core.Search.VariableWalk
 import Tamalean.Core.Search.OpeningMoves
@@ -1797,24 +1798,30 @@ structure CarrierGaps (registry : GRuleRegistry Sig) : Prop where
   position aside, its normal-form conditions included, on a model and a seed of the scope over any
   criteria, where the seeded lemmas hold on every valid trace.  That it is a valid trace, generates
   each fresh name once and meets the criteria's checks is proved for every carrier
-  (`BuiltFromSolved.traced`).  The proof of the realization (`BuiltFromSolved.realized`) reads that
-  normalization commutes with every constructor (`TermFacts.constructorsNormal`), false on
-  WireGuard's carrier: `exp(exp(g, ~0), one)` normalizes to `exp(g, ~0)`; that the carrier is
-  argument-wise at every constructor (`TermFacts.argwise`), false at `exp`, `mult`, `verify` and
-  `true`; and that the leaf has no normal-form condition, which the invariant gives only without a
-  table of variants or a group (`NormalConditions.noNormalForm`), and WireGuard's carrier has both.
-  Over every carrier the invariant says that each normal-form condition of the leaf is on an
-  application whose arguments have normal-form instances under the check's values
-  (`Invariant.normalConditions`), and the solved check accepts each at those values
-  (`normalValues`); the built trace gives the leaf's open variables other names
-  (`SolvedForm.openNames`), and that the normal form of the condition's instance does not depend on
-  which is the carrier's equivariance under that renaming, which genericity
-  (`Normalization.Generic`, equality of normal forms reflected) does not give: Diffie–Hellman sorts
-  the factors of a product by an order of terms in which a public name and a fresh name compare
-  apart.  Discharged by progress and the construction at Diffie–Hellman's and the ground
-  equations' heads (rows 13 and 17), the construction's facts over a group (row 16), and, for
-  the normal-form conditions, a law of the carrier that its normal forms of applications of
-  normal forms are kept by that renaming. -/
+  (`BuiltFromSolved.traced`).  The proof of the realization (`BuiltFromSolved.realized`) reads
+  three facts of the carrier.  That normalization commutes with every constructor
+  (`TermFacts.constructorsNormal`), false on WireGuard's carrier: `exp(exp(g, ~0), one)` normalizes
+  to `exp(g, ~0)`; it is read where the construction compares terms after the definitions as they
+  stand: the actions of a class without a node (`SolvedForm.SolvedPre.stepless_logged`), the
+  merges' comparison (`mergePairs_nil_of_mergeFailure`), the matches of the saturation
+  (`matchRead_of_guardsObserved`), and the supply of the classes without a node
+  (`SolvedForm.SolvedLaid.steplessSupplied`).  That the carrier is argument-wise at every
+  constructor (`TermFacts.argwise`), false at `exp`, `mult`, `verify` and `true`, read by that
+  supply at a head the criteria split.  And, for the normal-form conditions, that the carrier keeps
+  a normal application under renaming at their heads (`NormalHeadsKept`,
+  `Normalization.RenamingKeeps`): over every carrier the built trace meets a condition of the leaf
+  at a head where it does (`SolvedForm.SolvedPre.holdsB_irreducible`,
+  `SolvedForm.SolvedPre.holdsB_irreducibleAC`), since the construction's values are the check's
+  (`normalValues`) under a renaming of the open variables' atoms into the construction's names
+  (`SolvedForm.openNames`), normalized again.  Plain equivariance does not hold, and neither does
+  the law at a product with the identity: Diffie–Hellman sorts a product's factors by an order of
+  terms in which every fresh name comes before every public name, so `mult(~0, ~1)` is a normal
+  form and its renaming `mult('A'', ~5)` is not.  The search marks a construction of `mult`
+  irreducible only up to the arrangement of its factors, and only in a plan that closes the leaf.
+  Discharged by progress and the construction at Diffie–Hellman's and the ground equations' heads
+  (rows 13 and 17), the construction's facts over a group (row 16), and, for the normal-form
+  conditions, the law at the heads of the tables' normal-form patterns, proved per theory, with
+  the fact that the conditions of a solved leaf the search reaches are at those heads. -/
   realized : ∀ {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig}
     {l : OpenLeaf Sig} {w : List (StepD Sig)} {rz : Realization Sig},
     AnyCriteriaScope registry D ctx₀ → LemmasHold registry lemmas →
@@ -2903,16 +2910,18 @@ construction reads off the leaf, which names the providers of the leaf's edges
 and sort conditions are proved (`BuiltFromSolved.holdsB`), so are its edges, and its chains, every one of which has ended or was
 unfolded (`BuiltFromSolved.holdsB_edge`, `BuiltFromSolved.holdsB_chain`), and that its formulas
 are found true where they hold (`BuiltFromSolved.formulas`); the seeded lemmas hold on the built
-trace, a valid trace (`LemmasHold`, `BuiltFromSolved.validTrace`), and the leaf has no
-normal-form condition (`NormalConditions.noNormalForm`), the carrier having no table of variants
-and no group.  On a model and a seed of the scope, over any criteria that include the built-in
-ones, and a carrier with the construction's facts (`TermFacts`): the proof of the certificate's gap
+trace, a valid trace (`LemmasHold`, `BuiltFromSolved.validTrace`), and its normal-form
+conditions hold where the carrier keeps a normal application under renaming at their heads
+(`NormalHeadsKept`; `SolvedForm.SolvedPre.holdsB_irreducible`,
+`SolvedForm.SolvedPre.holdsB_irreducibleAC`), as it does vacuously at a leaf without one.  On a
+model and a seed of the scope, over any criteria that include the built-in ones, and a carrier
+with the construction's facts (`TermFacts`): the proof of the certificate's gap
 `CarrierGaps.realized` on a structural carrier. -/
 theorem BuiltFromSolved.realizesB {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig} {l : OpenLeaf Sig} {w : List (StepD Sig)}
     {rz : Realization Sig} (hfacts : TermFacts registry)
-    (hnf : registry.theory.variants = [] ∧ registry.theory.groups = [])
+    (hnf : NormalHeadsKept registry l.ctx)
     (S : AnyCriteriaScope registry D ctx₀)
     (hlem : LemmasHold registry lemmas)
     (hB : BuiltFromSolved registry D lemmas ctx₀ l w rz) :
@@ -2935,9 +2944,15 @@ theorem BuiltFromSolved.realizesB {registry : GRuleRegistry Sig}
   | edge s k t i => exact hB.holdsB_edge hfacts hedges hc
   | chain s k t i => exact hB.holdsB_chain hfacts hinv.chainStarts hedges hc
   | irreducible p =>
-      exact absurd hc (hinv.normalConditions.noNormalForm hnf p).1
+      obtain ⟨cert, h, rfl, rfl, -⟩ := hB.solvedBuilt hfacts
+      obtain ⟨f, ps, rfl, hps⟩ := hinv.normalConditions.applied (.inl hc)
+      exact h.holdsB_irreducible hfaith hc hps (hnf.1 f ps hc)
+        (fun m hm => laidRealization_tv (List.mem_flatMap.mpr ⟨_, hc, hm⟩)) _ _ _
   | irreducibleAC p =>
-      exact absurd hc (hinv.normalConditions.noNormalForm hnf p).2
+      obtain ⟨cert, h, rfl, rfl, -⟩ := hB.solvedBuilt hfacts
+      obtain ⟨f, ps, rfl, hps⟩ := hinv.normalConditions.applied (.inr hc)
+      exact h.holdsB_irreducibleAC hfaith hc hps (hnf.2 f ps hc)
+        (fun m hm => laidRealization_tv (List.mem_flatMap.mpr ⟨_, hc, hm⟩)) _ _ _
   | last s => cases hl
   | termCondition cond => exact hB.holdsB hfacts hc (.inr ⟨cond, rfl⟩) π
   | _ => exact hB.holdsB hfacts hc (.inl rfl) π
@@ -2949,7 +2964,7 @@ theorem BuiltFromSolved.realized {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig} {l : OpenLeaf Sig} {w : List (StepD Sig)}
     {rz : Realization Sig} (hfacts : TermFacts registry)
-    (hnf : registry.theory.variants = [] ∧ registry.theory.groups = [])
+    (hnf : NormalHeadsKept registry l.ctx)
     (S : AnyCriteriaScope registry D ctx₀)
     (hlem : LemmasHold registry lemmas)
     (hB : BuiltFromSolved registry D lemmas ctx₀ l w rz) :
@@ -3300,23 +3315,6 @@ theorem OpenReachable.reducible_atRoot {registry : GRuleRegistry Sig}
       · exact .inl hac
 
 /-! ## The closer of irreducible applications at a normal-form failure -/
-
-/-- **An instance under normalized values is the normal form of the instance**, for a pattern of
-metavariables, names and applications at which the carrier is argument-wise (`evalNormal`). -/
-theorem eval_normTerm_of_evalNormal (T : GTheory Sig) (θ : Sig.TermValuation) :
-    ∀ q : Sig.GTermPattern, evalNormal T q = true →
-      q.eval (fun m => T.normTerm (θ m)) = T.normTerm (q.eval θ) := by
-  intro q
-  induction q using GTermPattern.inductionOn with
-  | metaVar m => intro _; rfl
-  | fresh n => intro _; exact (T.atomsFixed.1 n).symm
-  | const c => intro _; exact (T.atomsFixed.2 c).symm
-  | func f args ih =>
-      intro h
-      rw [evalNormal_func, Bool.and_eq_true, List.all_eq_true] at h
-      rw [GTermPattern.eval_func, GTermPattern.eval_func, T.argwise_sound f h.1, List.map_map]
-      congr 1
-      exact List.map_congr_left fun a ha => ih a ha (h.2 a ha)
 
 /-- The check's value of a metavariable: its resolution, read with fresh names from the offset
 `normalOffset` on, normalized. -/
@@ -7459,7 +7457,8 @@ theorem CarrierCertificate.of_structural {registry : GRuleRegistry Sig}
     (hrule : ∀ lr ∈ registry.rules, DeconstructionFirst.ruleOkB registry.rules lr = true) :
     CarrierCertificate registry :=
   have CF := CarrierFacts.of_structural hT hargwise
-  { realized := fun S hlem hB => hB.realized CF.terms hT.2 S hlem
+  { realized := fun S hlem hB => hB.realized CF.terms
+      (.of_noNormalForm (hB.1.invariant.normalConditions.noNormalForm hT.2)) S hlem
     equation := movesAt_equation_of_argwise hargwise
     sort := movesAt_sort_of_termFacts CF.terms
     reducible := by

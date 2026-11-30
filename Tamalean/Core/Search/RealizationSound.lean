@@ -2,6 +2,7 @@ module
 
 public import Tamalean.Core.Search.SolvedFormSound
 import Tamalean.Core.Normalized.NodeSound
+import Tamalean.Core.Normalized.NodeNormalSound
 import Tamalean.Core.Search.GoalReader
 public import Tamalean.Engine.Search.SolvedCheck
 public import Tamalean.Core.Search.Invariant.Unifiers
@@ -1070,14 +1071,14 @@ theorem holdsB_termCondition {c : GTermCondition Sig.toGTermSignature}
   exact condB_of_sortMet hsort
 
 /-- **The observed actions at a slot of a class without a step are one `KU` after the
-definitions** (the condition on observed actions): an action the leaf observes at a slot whose
-class has no instance is a `KU`, and every action observed in the class is it after the
-definitions. -/
+definitions**, as the check reads them (the condition on observed actions): an action the leaf
+observes at a slot whose class has no instance is a `KU`, and every action observed in the class is
+it after the definitions, read in normal form (`View.normAct`), on every carrier. -/
 theorem stepless_logged {A : GActionPattern Sig} {t : TimeMetaId}
     (hcr : Constraint.formula (.atom true (.action A t)) ∈ readCtx X)
     (hsa : (leafView registry X cert).stepAt t = none) :
     ∀ B ∈ loggedAt (leafView registry X cert) (readCtx X) t,
-      (leafView registry X cert).resAct B = (leafView registry X cert).resAct A := by
+      (leafView registry X cert).normAct B = (leafView registry X cert).normAct A := by
   have hA := h.noActionFailure
   rw [actionFailure_eq, Option.map_eq_none_iff] at hA
   have := List.findSome?_eq_none_iff.mp hA _ hcr
@@ -1086,20 +1087,7 @@ theorem stepless_logged {A : GActionPattern Sig} {t : TimeMetaId}
   split at this
   · split at this
     · rename_i hall
-      have := beq_iff_eq.mp (List.all_eq_true.mp hall B hB)
-      obtain ⟨c, hcX, hcB⟩ := List.mem_filterMap.mp hB
-      have hBX : ∃ t', Constraint.formula (.atom true (.action B t')) ∈ readCtx X := by
-        split at hcB
-        · split at hcB
-          · cases hcB
-            exact ⟨_, hcX⟩
-          · cases hcB
-        · cases hcB
-      obtain ⟨t', hBX⟩ := hBX
-      rwa [View.normAct_of_constructorOnly h.facts.constructorsNormal
-          (resAct_constructorOnly_of_mem h.shape hBX),
-        View.normAct_of_constructorOnly h.facts.constructorsNormal
-          (resAct_constructorOnly_of_mem h.shape hcr)] at this
+      exact beq_iff_eq.mp (List.all_eq_true.mp hall B hB)
     · cases this
   · cases this
 
@@ -1168,10 +1156,14 @@ theorem action_logged {A : GActionPattern Sig} {t : TimeMetaId}
       have hBA := h.stepless_logged hcr hsa B hBl
       have hev : B.evalT registry.theory (valuation registry X) =
           A.evalT registry.theory (valuation registry X) := by
-        unfold GActionPattern.evalT
-        rw [act_eval_valuation, act_eval_valuation, ← ctxDefs_readCtx]
-        exact congrArg
-          (fun C => registry.theory.normAction (C.eval (openNames registry X))) hBA
+        have key : ∀ C : GActionPattern Sig, C.evalT registry.theory (valuation registry X) =
+            ((leafView registry X cert).normAct C).evalT registry.theory
+              (openNames registry X) := fun C => by
+          rw [View.normAct, View.of_theory, GActionPattern.evalT_normNode]
+          unfold GActionPattern.evalT
+          rw [act_eval_valuation, ← ctxDefs_readCtx]
+          rfl
+        rw [key B, key A, hBA]
       rw [← hev]
       exact List.contains_iff_mem.mp hlogs
 

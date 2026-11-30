@@ -3500,9 +3500,23 @@ argument by argument; and where the guards are empty, every disjunct of the body
 conjunct (`NNFFormula.falsish`), and a false formula of the leaf has a move
 (`acceptedMoves_ne_nil_of_falsish`).
 
+The normal-form conditions of the built trace are proved over every carrier, modulo one property
+of the carrier at the conditions' heads. The check accepts a condition at its own values, the
+leaf's variables read as fresh atoms in their order; the construction gives them other names
+(`SolvedForm.openNames`), primed public names to those the leaf sorts public, which the order of a
+product's factors puts after every fresh name. No choice of the construction's names can follow
+the check's order, since every public name comes after every fresh one, so the realization reads
+that renaming the arguments of a normal application, and normalizing them again, keeps it normal
+(`Normalization.RenamingKeeps`; up to the arrangement of AC factors for `irreducibleAC`). At an
+argument-wise symbol it holds (`Normalization.RenamingKeeps.of_argwise`); at `mult`, with the
+identity, it does not (kernel example in `Examples/WireGuard/Completeness.lean`), and the search
+marks a construction of `mult` only up to AC factors, in a plan that closes the leaf. What
+remains is the law at the heads of the tables' normal-form patterns (`exp`, the ground
+equations' heads), proved per theory, and that a solved leaf's conditions are at those heads.
+
 | Gap (`CarrierGaps`) | Conclusion | Fact its proof reads today, and WireGuard's counterexample | Gap-map row |
 |---|---|---|---|
-| `realized` | the trace read off a solved leaf realizes it, normal-form conditions included (that it is valid, generates each fresh name once and meets the criteria's checks is proved for every carrier, `BuiltFromSolved.traced`) | `TermFacts.constructorsNormal` (`exp(exp(g, ~0), one)` normalizes to `exp(g, ~0)`), `TermFacts.argwise` (false at `exp`, `mult`, `verify`, `true`), no table or group (`NormalConditions.noNormalForm`); a normal-form condition the check accepts at its values is one of applications of normal forms (`Invariant.normalConditions`), and the construction renames those values, which does not keep normal forms (`mult(~0, ~1)` to `mult('A'', ~5)`) | 12, 13, 16, 17 |
+| `realized` | the trace read off a solved leaf realizes it, normal-form conditions included (that it is valid, generates each fresh name once and meets the criteria's checks is proved for every carrier, `BuiltFromSolved.traced`) | `TermFacts.constructorsNormal` (`exp(exp(g, ~0), one)` normalizes to `exp(g, ~0)`), read by the merges' comparison, the saturation's matches and the supply of the classes without a node; `TermFacts.argwise` (false at `exp`, `mult`, `verify`, `true`), read by that supply; for the normal-form conditions, that the carrier keeps a normal application under renaming at their heads (`NormalHeadsKept`, `Normalization.RenamingKeeps`), which the realization reads on every carrier (`SolvedPre.holdsB_irreducible`): not plain equivariance, which fails (`mult(~0, ~1)` to `mult('A'', ~5)`), so not the law at `mult` with the identity, which the search reads only up to AC factors and only in a plan that closes the leaf | 12, 13, 16, 17 |
 | `equation` | an open leaf with an equation it does not satisfy has a move | `TermFacts.argwise` | 13, 14, 17 |
 | `sort` | … with a sort condition it does not meet | `TermFacts.constructorsNormal`, `TermFacts.argwise` | 13, 16, 17 |
 | `reducible` | … with a reducible normal-form condition that is a residual case (`ReducibleResidual`): elsewhere the closer of irreducible applications closes the leaf, or the search evaluates a definition (`reducible_residual`) | the residual cases: a condition up to the arrangement of AC factors or at a symbol without a table (`mult`, `inv`), which normal deduction's `kuCancels` judges; an argument the definitions resolve to no normal form (`?3 = mult(?1, ?2)` with `?2 = inv(?1)`); an argument defined by an unmarked application the search does not evaluate (a renaming, or a part of an equation between argument-wise applications) | 12, 13, 17 |
