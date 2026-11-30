@@ -51,13 +51,13 @@ open Tamalean.Core Tamalean.Core.Refutation.Checker
 variable {Sig : GProtocolSignature}
 
 /-- **The search closes the leaf at once**: by its leaf test (`leafCloses`), by a forbidden
-pattern of the criteria (`patternCloses`), or by the closing suffix (`tryCloseSuffixMin`), the
+pattern of the criteria (`patternCloses`), or by the closing suffix (`closingSuffix`), the
 three tests the search's step makes (`searchStep`), in this order, before it asks for a move.
 `next` is the supply of `ctx`. -/
 def searchCloses (registry : GRuleRegistry Sig)
     (D : CriteriaData Sig) (next : Supply) (ctx : Ctx Sig) : Bool :=
   leafCloses registry ctx || patternCloses D ctx ||
-    (tryCloseSuffixMin registry D next ctx).isSome
+    (closingSuffix registry D next ctx).isSome
 
 /-- **The leaves the search reaches from the context `ctx₀`**, with the criteria's data `D`: the root, with the ceilings of `ctx₀` for its supply, the empty
 bookkeeping and no path, as `synthPlanE` starts; and every case of a move the search may take at

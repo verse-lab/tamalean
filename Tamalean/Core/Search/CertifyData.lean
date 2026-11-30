@@ -23,7 +23,7 @@ search found:
   no destructor): each move it takes is one the checker accepts with the cases the search
   explored (`mem_acceptedMoves_pruned`), a leaf it closes at once is closed by its leaf test, a
   forbidden pattern, or a closing suffix kept only where that test accepts it
-  (`tryCloseSuffixMin_kept`), and a step it drops, or a substitution it respells, is dropped only
+  (`closingSuffix_kept`), and a step it drops, or a substitution it respells, is dropped only
   where that test accepts the rest (`dropStep_kept`).  So the minimisation needs no proof: it
   stays untrusted.  A plan the judgement accepts is one `leafPlanOf` converts
   (`leafPlanOf_of_planChecksR`): the oracle hints every leaf the search's tests close, its list of
@@ -339,7 +339,7 @@ theorem dropStep_kept {registry : GRuleRegistry Sig}
 
 /-- **A leaf the search closes at once is closed by a plan it keeps** (`planKept`): by its leaf
 test or a forbidden pattern, or by the closing suffix, which is kept only where that test accepts
-it (`tryCloseSuffixMin_kept`). -/
+it (`closingSuffix_kept`). -/
 theorem searchStep_closes_kept {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig} {next : Supply} {ctx : Ctx Sig} {memo : Memo Sig} {q : Plan Sig}
     (h : searchStep registry D next ctx memo = .closes q) :
@@ -351,7 +351,7 @@ theorem searchStep_closes_kept {registry : GRuleRegistry Sig}
     simpa [planKept, planChecksR, Plan.dataPasses] using hc
   · split at h
     · cases h
-      exact tryCloseSuffixMin_kept ‹_›
+      exact closingSuffix_kept ‹_›
     · split at h <;> cases h
 
 /-- A step's plans are its results', in order. -/
