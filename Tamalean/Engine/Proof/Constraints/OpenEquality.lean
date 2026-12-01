@@ -111,6 +111,59 @@ def resolveN (defs : List (TermMetaId × Sig.GTermPattern)) :
       let p' := p.subst (defsSubst defs)
       if p' = p then p else resolveN defs n p'
 
+/-- **`resolveN`, stopping as soon as the definitions leave every metavariable of the term
+alone**: exactly where the substitution leaves the term as it is, which `resolveN` decides by
+building the substituted term and comparing it with the term.  The same function
+(`resolveFix_eq`); the occurs test of a candidate definition (`addDef`) asks it once per equation
+of a context, and the kernel spends there a good part of reading a context's definitions. -/
+def resolveFix (defs : List (TermMetaId × Sig.GTermPattern)) :
+    Nat → Sig.GTermPattern → Sig.GTermPattern
+  | 0, p => p
+  | n + 1, p =>
+      if p.metas.all (fun m => decide (defsSubst defs m = .metaVar m)) then p
+      else resolveFix defs n (p.subst (defsSubst defs))
+
+private theorem map_eq_self_iff {α : Type} {g : α → α} :
+    ∀ {l : List α}, l.map g = l ↔ ∀ a ∈ l, g a = a
+  | [] => by simp
+  | a :: l => by simp [map_eq_self_iff (l := l)]
+
+/-- **A substitution leaves a pattern as it is exactly where it leaves each of its metavariables
+alone.** -/
+theorem subst_eq_self_iff (σ : TermMetaId → Sig.GTermPattern) :
+    ∀ p : Sig.GTermPattern, p.subst σ = p ↔ ∀ m ∈ p.metas, σ m = .metaVar m := by
+  intro p
+  induction p using GTermPattern.inductionOn with
+  | metaVar id => simp
+  | fresh _ => simp
+  | const _ => simp
+  | func f args ih =>
+      rw [GTermPattern.subst_func, GTermPattern.metas_func, GTermPattern.func.injEq]
+      simp only [true_and, List.mem_flatMap, forall_exists_index, and_imp]
+      rw [map_eq_self_iff]
+      constructor
+      · intro h m a ha hm
+        exact (ih a ha).mp (h a ha) m hm
+      · intro h a ha
+        exact (ih a ha).mpr fun m hm => h m a ha hm
+
+/-- **`resolveFix` is `resolveN`.** -/
+theorem resolveFix_eq (defs : List (TermMetaId × Sig.GTermPattern)) :
+    ∀ n (p : Sig.GTermPattern), resolveFix defs n p = resolveN defs n p
+  | 0, _ => rfl
+  | n + 1, p => by
+      have h : (p.metas.all fun m => decide (defsSubst defs m = .metaVar m)) = true ↔
+          p.subst (defsSubst defs) = p := by
+        rw [subst_eq_self_iff, List.all_eq_true]
+        simp only [decide_eq_true_eq]
+      simp only [resolveFix, resolveN]
+      by_cases hp : p.subst (defsSubst defs) = p
+      · simp only [h.mpr hp, hp, ↓reduceIte]
+      · have hn : ¬ (p.metas.all fun m => decide (defsSubst defs m = .metaVar m)) = true :=
+          fun h' => hp (h.mp h')
+        simp only [hn, hp, ↓reduceIte]
+        exact resolveFix_eq defs n _
+
 /-- **A term after the definitions `defs`, in normal form**: the term with the definitions
 substituted (`resolveN`), read as a node's (`normNodeTerm`). -/
 def resolveNorm (T : GTheory Sig) (defs : List (TermMetaId × Sig.GTermPattern))
@@ -138,7 +191,7 @@ def addDef (defs : List (TermMetaId × Sig.GTermPattern))
   match orientWith defs p with
   | none => defs
   | some d =>
-      if hasDef defs d.1 || (resolveN defs (defs.length + 1) d.2).metas.contains d.1 then defs
+      if hasDef defs d.1 || (resolveFix defs (defs.length + 1) d.2).metas.contains d.1 then defs
       else d :: defs
 
 /-- The definitions a context supplies, read from its equations oldest first. -/

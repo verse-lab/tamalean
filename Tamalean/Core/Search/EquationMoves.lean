@@ -294,7 +294,7 @@ theorem hasDef_addDef_of_undefined {defs : List (TermMetaId × Sig.GTermPattern)
       exact hmR
     unfold addDef
     rw [ho]
-    simp [hm, hocc, hasDef_cons]
+    simp [hm, hocc, hasDef_cons, resolveFix_eq]
   · have hb : hasDef defs b = false := hR b (by simp)
     refine ⟨b, .inr (by simp), ?_⟩
     have hocc : b ∉ (resolveN defs (defs.length + 1) (.metaVar m)).metas := by
@@ -305,7 +305,7 @@ theorem hasDef_addDef_of_undefined {defs : List (TermMetaId × Sig.GTermPattern)
       exact fun h => hmR h.symm
     unfold addDef
     rw [ho]
-    simp [hb, hocc, hasDef_cons]
+    simp [hb, hocc, hasDef_cons, resolveFix_eq]
 
 /-- The head case of `mem_metas_of_foldl_addDef`: the equation read first. -/
 theorem mem_metas_of_addDef {m : TermMetaId} {R : Sig.GTermPattern}

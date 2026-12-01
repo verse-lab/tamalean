@@ -436,7 +436,7 @@ theorem addDef_acyclic {defs : List (TermMetaId × Sig.GTermPattern)} (hac : Def
     split
     · exact hac
     · rename_i h
-      simp only [Bool.or_eq_true, not_or, Bool.not_eq_true] at h
+      simp only [Bool.or_eq_true, not_or, Bool.not_eq_true, resolveFix_eq] at h
       exact acyclic_cons hac h.1 fun hm => by simp [hm] at h
 
 /-- **The definitions of a context have no cycle.** -/
