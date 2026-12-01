@@ -1561,6 +1561,7 @@ theorem takingSlots_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Si
     {u : TimeMetaId} (hu : u ∈ takingSlots registry ctx nPat) :
     ∃ h : iv u < dt.length,
       GFact.Fr (registry.theory.normTerm (nPat.eval tv)) ∈ filterLinear (dt[iv u]'h).premise := by
+  rw [takingSlots_eq] at hu
   obtain ⟨c0, hc0mem, hc0eq⟩ := List.mem_flatMap.mp hu
   cases c0 with
   | node s' m =>

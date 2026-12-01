@@ -569,13 +569,79 @@ def Memo.hypothesisTarget (memo : Memo Sig) (ctx : Ctx Sig) : Reduction Sig → 
       | none => false
   | _ => false
 
+/-- **A graph source of the list applies at the action `A` logged at `s`**, in the context `ctx`
+whose supply is `next`: `graphActionCases?` gives cases there (`graphActionApplies_eq`).  The test
+is decided without building the cases: a source's use there, its cases and the check at the use
+(`GraphSource.appliesAt`), not each case at the use (`GraphSource.caseAt`). -/
+def graphActionApplies (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+    (sources : List (GraphSource Sig)) (next : Supply) (ctx : Ctx Sig) (s : TimeMetaId)
+    (A : GActionPattern Sig) : Bool :=
+  match sources with
+  | [] => false
+  | _ :: _ =>
+      if (nodesAt ctx s).isEmpty then
+        sources.any fun g => match g.useAtAction? A s with
+          | some u => match g.cases u ctx with
+            | some cs => g.appliesAt registry next ctx u cs
+            | none => false
+          | none => false
+      else false
+
+/-- A list has a member at which `p` holds where `findSome? f` finds one, for `p` that says where
+`f` gives something. -/
+theorem any_eq_isSome_findSome? {α β : Type _} (p : α → Bool) (f : α → Option β)
+    (h : ∀ a, p a = (f a).isSome) : ∀ l : List α, l.any p = (l.findSome? f).isSome
+  | [] => rfl
+  | a :: l => by
+      rw [List.any_cons, List.findSome?_cons, h a]
+      cases f a with
+      | some b => rfl
+      | none =>
+          simp only [Option.isSome_none, Bool.false_or]
+          exact any_eq_isSome_findSome? p f h l
+
+/-- **`graphActionApplies` says where `graphActionCases?` gives cases.** -/
+theorem graphActionApplies_eq (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+    (sources : List (GraphSource Sig)) (next : Supply) (ctx : Ctx Sig) (s : TimeMetaId)
+    (A : GActionPattern Sig) :
+    graphActionApplies registry sources next ctx s A =
+      (graphActionCases? registry sources next ctx s A).isSome := by
+  unfold graphActionApplies graphActionCases?
+  cases sources with
+  | nil => rfl
+  | cons g₀ gs =>
+      dsimp only
+      split
+      · apply any_eq_isSome_findSome?
+        intro g
+        cases g.useAtAction? A s with
+        | none => rfl
+        | some u =>
+            simp only [Option.bind_some]
+            unfold GraphSource.casesAt?
+            cases g.cases u ctx with
+            | none => rfl
+            | some cs =>
+                dsimp only
+                split <;> simp_all
+      · rfl
+
 /-- **A source of the data applies to the logged `KU t` at `s`**: a graph source
 (`graphActionCases?`), an entry of the model's source table among them, whose cases `solveAction`
-then takes, as the plan checker's reduction reads them (`checkReductionFromG`). -/
+then takes, as the plan checker's reduction reads them (`checkReductionFromG`).  Decided without
+building the cases (`graphActionApplies`, `sourceApplies_eq`). -/
 def sourceApplies (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (D : CriteriaData Sig) (next : Supply) (ctx : Ctx Sig) (s : TimeMetaId)
     (t : Sig.GTermPattern) : Bool :=
-  (graphActionCases? registry D.graphSources next ctx s (.KU t)).isSome
+  graphActionApplies registry D.graphSources next ctx s (.KU t)
+
+/-- `sourceApplies` says where the data's graph sources give cases. -/
+theorem sourceApplies_eq (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+    (D : CriteriaData Sig) (next : Supply) (ctx : Ctx Sig) (s : TimeMetaId)
+    (t : Sig.GTermPattern) :
+    sourceApplies registry D next ctx s t =
+      (graphActionCases? registry D.graphSources next ctx s (.KU t)).isSome :=
+  graphActionApplies_eq ..
 
 /-- **The cases of the graph source the move `r` takes** at `ctx`, whose supply is `next`: for
 `solveAction`, those of the first source of the data with an action goal that applies there

@@ -505,7 +505,8 @@ theorem leafCloses_of_irreducibleSide {registry : GRuleRegistry Sig} {ctx : Ctx 
     have hrr' : resolveN (ctxDefs registry.theory (readCtx ctx))
         ((ctxDefs registry.theory (readCtx ctx)).length + 1) r = r := hrr
     rcases hpair with hp | hp
-    · refine ⟨_, hp, .inl ⟨by simpa [resolvedIn] using hlr.trans hlf, ?_⟩⟩
+    · refine ⟨_, List.mem_map.mpr ⟨_, hp, rfl⟩,
+        .inl ⟨by simpa [resolvedIn] using hlr.trans hlf, ?_⟩⟩
       simp only [hrr']
       rcases hnever with h | ⟨h₁, h₂⟩ | ⟨g, js, hj, hjr, hgf⟩
       · exact .inl (.inl (by simp [h]))
@@ -514,7 +515,8 @@ theorem leafCloses_of_irreducibleSide {registry : GRuleRegistry Sig} {ctx : Ctx 
         rw [← hjr, show resolvedIn registry ctx (.func g js) =
           .func g (js.map (resolvedIn registry ctx)) from resolveN_func_map _ g js]
         simp [hgf]
-    · refine ⟨_, hp, .inr ⟨by simpa [resolvedIn] using hlr.trans hlf, ?_⟩⟩
+    · refine ⟨_, List.mem_map.mpr ⟨_, hp, rfl⟩,
+        .inr ⟨by simpa [resolvedIn] using hlr.trans hlf, ?_⟩⟩
       simp only [hrr']
       rcases hnever with h | ⟨h₁, h₂⟩ | ⟨g, js, hj, hjr, hgf⟩
       · exact .inl (.inl (by simp [h]))
