@@ -159,13 +159,20 @@ namespace Tamalean.Core.Refutation.Interactive
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
 open Lean Lean.Meta Lean.Elab Lean.Elab.Command Lean.Elab.Tactic
 
-private unsafe def evalTableImpl (e : Expr) : MetaM (Except String (List Search.EntryData)) := do
-  evalExpr (Except String (List Search.EntryData))
-    (← mkAppM ``Except #[mkConst ``String, ← mkAppM ``List #[mkConst ``Search.EntryData]]) e
+private unsafe def evalDataImpl (α : Type) [Inhabited α] (ty e : Expr) : MetaM α :=
+  evalExpr α ty e
 
-@[implemented_by evalTableImpl]
-private def evalTable (_e : Expr) : MetaM (Except String (List Search.EntryData)) :=
-  return .error "not evaluated"
+/-- **The commands' bridge to the compiled search**: the value of `e`, of type `ty` (the expression
+of `α`), computed by the compiled code (`evalExpr`).  Untrusted: the commands only read the data
+it gives, and the kernel checks every declaration they make of it.  The one evaluator of this file:
+the table's entries (`evalTable`) and the cases of a table with seeds (`emitTableCases`). -/
+@[implemented_by evalDataImpl]
+private def evalData (α : Type) [Inhabited α] (_ty _e : Expr) : MetaM α :=
+  return default
+
+private def evalTable (e : Expr) : MetaM (Except String (List Search.EntryData)) := do
+  evalData (Except String (List Search.EntryData))
+    (← mkAppM ``Except #[mkConst ``String, ← mkAppM ``List #[mkConst ``Search.EntryData]]) e
 
 /-- What the commands know of the registry a table is for: the signature, the registry, what the
 kernel checks a plan with (`CheckerArgs`), the criteria the table is certified over (`none`: over
@@ -460,6 +467,46 @@ private def theoremLemmas (theorems : Array Syntax) (registry? : Option Expr)
         table and every theorem proved with it depend on `sorryAx` too"
   return (registry?, lemmas)
 
+/-- **The cases of a table with seeds, written out**: for the table `T` of `registry`, where an
+entry has seeds, `T_cases`, the list of its entries' cases (`SourceEntry.cases`) as literal
+contexts, and `T_cases_eq : T.map SourceEntry.cases = T_cases`, which the kernel checks by
+evaluation, once.  An entry with seeds computes its cases from its leaves (`SourceEntry.unseed`),
+and the kernel would compute them again in every declaration that reads the table's graph
+sources: on WireGuard, every piece of the plans of `auth_resp` and `auth_init`.  The registered
+sources read the literal instead (`SourceEntry.graphSourcesWith`).  `none` for a table without
+seeds, whose cases are its open leaves as they are, or where a case does not encode
+(`Search.tableCasesData`). -/
+private def emitTableCases (registry T : Name) : CommandElabM (Option (Name × Name)) :=
+  liftTermElabM do
+    let regE := mkConst registry
+    let .app (.const ``GRuleRegistry _) sig ← whnfR (← inferType regE) | return none
+    let tE := mkConst T
+    let casesDataTy ← mkAppM ``Option #[← mkAppM ``List #[← mkAppM ``List #[← mkAppM ``List
+      #[mkConst ``ConstraintD]]]]
+    let some cases ← evalData (Option (List (List (List ConstraintD)))) casesDataTy
+      (← mkAppM ``Search.tableCasesData #[regE, tE]) | return none
+    let sc ← mkSymCtx "source_table" sig regE
+    let cTy := mkApp (mkConst ``Constraint) sig
+    let ctxTy := mkApp (mkConst ``Ctx) sig
+    let casesTy ← mkAppM ``List #[← mkAppM ``List #[ctxTy]]
+    let mut entries := #[]
+    for e in cases do
+      let mut cs := #[]
+      for c in e do
+        cs := cs.push (listE cTy (← c.mapM fun x => constraintE sc regE x))
+      entries := entries.push (listE ctxTy cs.toList)
+    let tc := T.appendAfter "_cases"
+    withExporting <| addAndCompile (.defnDecl {
+      name := tc, levelParams := [], type := casesTy
+      value := listE (← mkAppM ``List #[ctxTy]) entries.toList
+      hints := .abbrev, safety := .safe })
+    let tcEq := T.appendAfter "_cases_eq"
+    let lhs ← mkAppM ``List.map #[mkApp (mkConst ``SourceEntry.cases) sig, tE]
+    withOptions (fun o => Elab.async.set o false) <|
+      addDecl (.thmDecl { name := tcEq, levelParams := [], type := ← mkEq lhs (mkConst tc)
+                          value := ← mkEqRefl (mkConst tc) })
+    return some (tc, tcEq)
+
 /-- **Register a table as the model's sources** for the traces its criteria keep, which `certify`,
 the step tactics and the search for a trace read (`DefaultGraphSourcesUnderCriteria`, at the
 default priority, above the frontend's `mid`), with its certificate over those traces
@@ -476,16 +523,23 @@ private def registerTable (registry T : Name) : CommandElabM Unit := do
   let t := s!"_root_.{T}"
   let R := s!"(Tamalean.Core.HasRedundancyCriteria.criteria (registry := {reg}))"
   let TP := registry.appendAfter "_premiseTable"
+  -- a table with seeds as graph sources with its entries' cases written out (`emitTableCases`)
+  let (src, srcCert) ← match ← emitTableCases registry T with
+    | some (tc, tcEq) =>
+        pure (s!"{ns}.SourceEntry.graphSourcesWith {t} _root_.{tc}",
+          s!"{ns}.SourceEntry.graphSourcesWithExtendOn {reg} {R} {t}.checked _root_.{tcEq}")
+    | none =>
+        pure (s!"{ns}.SourceEntry.graphSources {t}",
+          s!"{ns}.SourceEntry.graphSourcesExtendOn {reg} {R} {t}.checked")
   let (S, cert) :=
     if (← getEnv).contains TP then
       let tp := s!"_root_.{TP}"
-      (s!"({ns}.SourceEntry.graphSources {t} ++ {ns}.SourceEntry.graphSourcesWithPremises {tp})",
+      (s!"({src} ++ {ns}.SourceEntry.graphSourcesWithPremises {tp})",
         s!"{ns}.GraphSource.extendsOn_append\n" ++
-        s!"    ({ns}.SourceEntry.graphSourcesExtendOn {reg} {R} {t}.checked)\n" ++
+        s!"    ({srcCert})\n" ++
         s!"    ({ns}.SourceEntry.graphSourcesWithPremisesExtendOn {reg} {R} {tp}.checked)")
     else
-      (s!"({ns}.SourceEntry.graphSources {t})",
-        s!"{ns}.SourceEntry.graphSourcesExtendOn {reg} {R} {t}.checked")
+      (s!"({src})", srcCert)
   for src in [s!"instance : {ns}.DefaultGraphSourcesUnderCriteria {reg} :=\n  ⟨{S}⟩",
       s!"instance : {ns}.CertifiedGraphSourcesOn {reg} {R}.NonRedundant\n    {S} :=\n  ⟨{cert}⟩"] do
     match Parser.runParserCategory (← getEnv) `command src "<source_table>" with

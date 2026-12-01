@@ -283,6 +283,33 @@ def SourceEntry.graphSourcesWithPremises (table : List (SourceEntry Sig)) :
     List (GraphSource Sig) :=
   table.map fun e => e.toGraphSource e.premise?
 
+/-- **A table entry as a graph source, with its cases given** (`cs`): as `toGraphSource`, but the
+source's cases are `cs`, which a registered table gives as a literal list equal to the entry's
+(`SourceEntry.cases`, `graphSourcesWith_eq`).  An entry's cases depend on the entry alone, and the
+kernel would compute them again in every declaration that reads the source; written out, they are
+computed once, where the table is registered (`registerTable`). -/
+def SourceEntry.toGraphSourceWith (e : SourceEntry Sig) (cs : List (Ctx Sig)) :
+    GraphSource Sig where
+  goal := e.goal
+  cases := fun u ctx => if e.guard u.termOf ctx then some cs else none
+
+/-- **A table as graph sources, with its entries' cases given** (`cases`, in the table's order):
+each entry as an action source with its cases (`SourceEntry.toGraphSourceWith`).  Where `cases`
+are the entries' cases, these are the table's graph sources (`graphSourcesWith_eq`). -/
+def SourceEntry.graphSourcesWith (table : List (SourceEntry Sig)) (cases : List (List (Ctx Sig))) :
+    List (GraphSource Sig) :=
+  (table.zip cases).map fun p => p.1.toGraphSourceWith p.2
+
+/-- **With the entries' own cases, a table's graph sources with its cases given are its graph
+sources** (`SourceEntry.graphSources`). -/
+theorem SourceEntry.graphSourcesWith_eq {table : List (SourceEntry Sig)}
+    {cases : List (List (Ctx Sig))} (h : table.map SourceEntry.cases = cases) :
+    SourceEntry.graphSourcesWith table cases = SourceEntry.graphSources table := by
+  subst h
+  induction table with
+  | nil => rfl
+  | cons e t ih => exact congrArg (e.toGraphSource :: ·) ih
+
 /-! ## A model's graph sources -/
 
 /-- **The graph sources of a registry**, certified over every trace (`CertifiedGraphSources`),
