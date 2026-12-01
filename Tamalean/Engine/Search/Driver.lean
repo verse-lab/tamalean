@@ -613,27 +613,36 @@ partial def _root_.Tamalean.Core.Refutation.TermView.text : TermView → String
   | .app f [] => s!"{f}"
   | .app f args => s!"{f}({", ".intercalate (args.map TermView.text)})"
 
-/-- **The goal the move `r` answers at `ctx`**, as a heuristic reads it: the fact of a premise it
-solves, the action whose origin it finds, a chain, a split, or its kind.  The naming of a sorted
-group term is no goal of Tamarin's, whose unification answers a sort condition on a product
-(`nameTermMove?`): it has its kind. -/
-def moveGoalView (ctx : Ctx Sig) : Reduction Sig → GoalView
+/-- A term pattern as `termView` reads it, with each metavariable marked by `sigil`, as Tamarin
+marks a variable's sort: `~` fresh, `$` public, nothing for a message. -/
+def sortedTermView (sigil : TermMetaId → String) : Sig.GTermPattern → TermView
+  | .metaVar m => .var s!"{sigil m}?{m.val}"
+  | .fresh n => .fresh s!"~{n}"
+  | .const c => .pub c
+  | .func f args => .app (Sig.funName f) (args.attach.map fun ⟨a, _⟩ => sortedTermView sigil a)
+
+/-- **The goal the move `r` answers at `ctx`**, as a heuristic reads it, with its terms read by
+`tv`: the fact of a premise it solves, the action whose origin it finds, a chain, a split, or its
+kind.  The naming of a sorted group term is no goal of Tamarin's, whose unification answers a sort
+condition on a product (`nameTermMove?`): it has its kind. -/
+def moveGoalViewWith (tv : Sig.GTermPattern → TermView) (ctx : Ctx Sig) :
+    Reduction Sig → GoalView
   | .solvePremise t l =>
       let F? : Option (GFactPattern Sig) :=
         (nodesAt ctx t).findSome? fun (n : Checker.Node Sig) => n.premise? l
       match F? with
       | some (.ProtoFact f args) =>
-          .premise (Sig.factName f) (Sig.persistent f) (args.map termView) l
-      | some (.KU p) => .ku (termView p)
-      | some (.KD p) => .kd (termView p)
-      | some (.In p) => .premise "In" false [termView p] l
-      | some (.Fr p) => .premise "Fr" false [termView p] l
-      | some (.Out p) => .premise "Out" false [termView p] l
+          .premise (Sig.factName f) (Sig.persistent f) (args.map tv) l
+      | some (.KU p) => .ku (tv p)
+      | some (.KD p) => .kd (tv p)
+      | some (.In p) => .premise "In" false [tv p] l
+      | some (.Fr p) => .premise "Fr" false [tv p] l
+      | some (.Out p) => .premise "Out" false [tv p] l
       | none => .other "premise"
-  | .solveAction _ (.ProtoAction a args) => .action (Sig.actionName a) (args.map termView)
-  | .solveAction _ (.KU p) => .ku (termView p)
-  | .solveAction _ (.K p) => .action "K" [termView p]
-  | .solveAction _ (.Fresh p) => .action "Fresh" [termView p]
+  | .solveAction _ (.ProtoAction a args) => .action (Sig.actionName a) (args.map tv)
+  | .solveAction _ (.KU p) => .ku (tv p)
+  | .solveAction _ (.K p) => .action "K" [tv p]
+  | .solveAction _ (.Fresh p) => .action "Fresh" [tv p]
   | .chainStep .. => .chain
   | .decomposeFormula _ => .disjunction
   | .splitEq .. | .splitAtoms .. | .variants .. | .irreducibleEq .. | .solveFor ..
@@ -642,6 +651,11 @@ def moveGoalView (ctx : Ctx Sig) : Reduction Sig → GoalView
   | .instantiate .. => .other "instantiate"
   | .nameTerm _ => .other "nameTerm"
   | _ => .other "other"
+
+/-- The goal the move `r` answers at `ctx`, with its terms as `termView` reads them
+(`moveGoalViewWith`). -/
+def moveGoalView (ctx : Ctx Sig) : Reduction Sig → GoalView :=
+  moveGoalViewWith termView ctx
 
 /-- The slot of the step whose goal the move `r` answers, if it is one. -/
 def goalSlot : Reduction Sig → Option TimeMetaId

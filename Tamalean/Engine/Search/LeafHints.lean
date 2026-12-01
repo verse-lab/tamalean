@@ -237,18 +237,43 @@ partial def freshCensus (registry : GRuleRegistry Sig)
             (1 + size, (subs.map (·.1.2.1)).foldl (· + ·) 0,
               (subs.map (·.1.2.2)).foldl (· + ·) 0)
 
+/-- **The sort of the metavariable `?m` at `ctx`**, as Tamarin marks a variable's sort: `~` fresh,
+`$` public, nothing for a message.  A metavariable the context's definitions resolve to another
+has that one's sort, and one they resolve to a name has the name's; the sorts are those the
+smart ranking reads (`freshMetasR`, `publicVars`). -/
+def sortSigil (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : TermMetaId → String :=
+  let rc := readCtx ctx
+  let defs := ctxDefs registry.theory rc
+  let n := defs.length + 1
+  let fresh := freshMetasR defs n rc
+  let pubs := publicVars defs n rc
+  fun m =>
+    if fresh.contains m then "~" else if pubs.contains m.val then "$" else
+    match resolveN defs n (.metaVar m) with
+    | .metaVar m' => if fresh.contains m' then "~" else if pubs.contains m'.val then "$" else ""
+    | .fresh _ => "~"
+    | .const _ => "$"
+    | _ => ""
+
+/-- **A move Tamarin's simplifier makes**, which answers no goal of its ranking: one
+`moveGoalView` gives no goal, and the split of a conjunction (a disjunction is a goal). -/
+def simplifierMove (ctx : Ctx Sig) (r : Reduction Sig) : Bool :=
+  match moveGoalView ctx r, r with
+  | .other _, _ => true
+  | .disjunction, .decomposeFormula φ => !(φ matches .or ..)
+  | _, _ => false
+
 /-- **A step of a plan in Tamarin's proof syntax**: `solve( g )` for a move that answers a goal
 Tamarin's ranking sees (`moveGoalView`: a premise, an action, a `KU`, a `KD`, a chain, a
-disjunction, an equation split), with the goal in Tamarin's syntax (`tamarinGoalText`), and the
-move's kind in brackets for one Tamarin's simplifier makes. -/
-def tamarinStepText (ctx : Ctx Sig) (r : Reduction Sig) : String :=
-  match moveGoalView ctx r, r with
-  | .other _, _ => s!"[{reductionTag r}]"
-  -- a conjunction is split by Tamarin's simplifier; a disjunction is a goal
-  | .disjunction, .decomposeFormula φ =>
-      if φ matches .or .. then s!"solve( {tamarinGoalText .disjunction none} )"
-      else s!"[{reductionTag r}]"
-  | view, _ => s!"solve( {tamarinGoalText view (goalSlot r)} )"
+disjunction, an equation split), with the goal in Tamarin's syntax (`tamarinGoalText`), each
+metavariable marked with its sort at `ctx` (`sortSigil`), as Tamarin prints `~x` and `$A`; the
+move's kind in brackets for one Tamarin's simplifier makes (`simplifierMove`). -/
+def tamarinStepText (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (r : Reduction Sig) :
+    String :=
+  if simplifierMove ctx r then s!"[{reductionTag r}]"
+  else
+    s!"solve( {tamarinGoalText (moveGoalViewWith (sortedTermView (sortSigil registry ctx)) ctx r)
+      (goalSlot r)} )"
 
 /-- The rules of the steps a case adds to the context `ctx`, as Tamarin names a case. -/
 def caseRules (ctx c : Ctx Sig) : String :=
@@ -257,32 +282,75 @@ def caseRules (ctx c : Ctx Sig) : String :=
     | _ => none
   "+".intercalate added.eraseDups
 
+/-- The cases of `r` at `ctx`, whose supply is `next`, each with its sub-plan of `cases`, as
+`leafPlanOf` pairs them: a case the syntactic closer closes (`prunedCase`) has none.  `none`
+where `r` does not apply. -/
+def casePlans (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (next : Supply)
+    (ctx : Ctx Sig) (r : Reduction Sig) (cases : List (Plan Sig)) :
+    Option (List ((Supply × Ctx Sig) × Option (Plan Sig))) :=
+  (checkReductionFromG registry D next ctx r).map fun ctxs =>
+    (ctxs.foldl (fun (acc, ps) br =>
+        if prunedCase registry br.2 then (acc.push (br, none), ps)
+        else match ps with
+          | p :: ps => (acc.push (br, some p), ps)
+          | [] => (acc.push (br, none), []))
+      ((#[] : Array ((Supply × Ctx Sig) × Option (Plan Sig))), cases)).1.toList
+
 /-- **The plan in Tamarin's proof syntax** (`tamalean.certifyTrace`), for a comparison with a
 proof Tamarin saves: `plan` at `ctx`, whose supply is `next`, walked as `leafPlanOf` walks it, one
 line per step (`tamarinStepText`) and per case of a step with several, indented by depth.  A case
 names the rules of the steps it adds (`caseRules`); a case the syntactic closer closes, or a
-leaf, ends in `by contradiction`.  For the measurements only. -/
-partial def tamarinTrace (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (depth : Nat)
-    (next : Supply) (ctx : Ctx Sig) : Plan Sig → List String
-  | .close _ => ["".pushn ' ' (2 * depth) ++ "by contradiction"]
+leaf, ends in `by contradiction`.  With the lines, whether the plan answers a goal Tamarin's
+ranking sees.
+
+**A split Tamarin's equation store makes.**  A split whose cases, all but at most one, close
+without such a goal is printed in brackets, with the steps of the one case that has a goal in its
+place, or `by contradiction` where none has: Tamarin makes it without a goal.  Its store drops a
+disjunct that has no unifier with the substitution (`applyEqStore`,
+`Theory/Tools/EquationStore.hs:272-281`) or that makes a term of the system not normal
+(`simpMinimize` with `substCreatesNonNormalTerms`, `EquationStore.hs:544-553`,
+`Theory/Constraint/Solver/Contradictions.hs:161-168`, at each equation it adds,
+`Theory/Constraint/Solver/Reduction.hs:741`), applies the one left (`simpSingleton`,
+`EquationStore.hs:411-417`) and removes the split's goal (`removeSolvedSplitGoals`,
+`Reduction.hs:556-561`); the unifiers of an equation it adds are cases of the step that adds it
+(`SplitNow`, `Reduction.hs:742-749`), no goal.  `dh.spthy`'s `forward_secrecy` splits the shared
+key `'g'^(~x*~y)` into the case of an exponent `one`, which the degrees of the group close, and its
+normal form: Tamarin's rule `Bob_recvAndSend` has three variants of `X^~y`, and two of them drop
+once `X` is `'g'^~x`.  For the measurements only. -/
+partial def tamarinTraceG (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (depth : Nat)
+    (next : Supply) (ctx : Ctx Sig) : Plan Sig → List String × Bool
+  | .close _ => (["".pushn ' ' (2 * depth) ++ "by contradiction"], false)
   | .reduce r cases =>
       let pad := "".pushn ' ' (2 * depth)
-      let head := pad ++ tamarinStepText ctx r
-      match checkReductionFromG registry D next ctx r with
-      | none => [head, pad ++ "  (does not apply)"]
-      | some [] => [head, pad ++ "by contradiction"]
-      | some ctxs =>
-          let (lines, _) := ctxs.zipIdx.foldl (fun (acc, ps) (br, i) =>
-              let label := if ctxs.length == 1 then [] else
-                [s!"{pad}  case {i + 1}/{ctxs.length} {caseRules ctx br.2}"]
-              let inner := if ctxs.length == 1 then depth else depth + 2
-              if prunedCase registry br.2 then
-                (acc ++ label ++ ["".pushn ' ' (2 * inner) ++ "by contradiction"], ps)
-              else match ps with
-                | p :: ps => (acc ++ label ++ tamarinTrace registry D inner br.1 br.2 p, ps)
-                | [] => (acc ++ label, []))
-            ((#[] : Array String).toList, cases)
-          head :: lines
+      let head := pad ++ tamarinStepText registry ctx r
+      match casePlans registry D next ctx r cases with
+      | none => ([head, pad ++ "  (does not apply)"], true)
+      | some cs =>
+          -- each case's steps, at this depth, and whether they answer a goal
+          let subs := cs.map fun (br, p?) => p?.map (tamarinTraceG registry D depth br.1 br.2)
+          let goals := subs.map fun s? => s?.any (·.2)
+          let simp := simplifierMove ctx r
+          if moveGoalView ctx r matches .split && goals.count true ≤ 1 then
+            let kept := (subs.zip goals).findSome? fun (s?, g) => if g then s?.map (·.1) else none
+            ((pad ++ s!"[{reductionTag r}]") :: kept.getD [pad ++ "by contradiction"],
+              goals.any id)
+          else if cs.isEmpty then ([head, pad ++ "by contradiction"], !simp)
+          else
+            -- the steps of a case of several are indented below its label
+            let shift := if cs.length == 1 then "" else "    "
+            let lines := (cs.zip subs).zipIdx.flatMap fun (((br, _), s?), i) =>
+              let label := if cs.length == 1 then [] else
+                [s!"{pad}  case {i + 1}/{cs.length} {caseRules ctx br.2}"]
+              label ++ match s? with
+                | some (ls, _) => ls.map (shift ++ ·)
+                | none =>
+                    if prunedCase registry br.2 then [shift ++ pad ++ "by contradiction"] else []
+            (head :: lines, if simp then goals.any id else true)
+
+/-- The lines of `tamarinTraceG`. -/
+def tamarinTrace (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (depth : Nat)
+    (next : Supply) (ctx : Ctx Sig) (plan : Plan Sig) : List String :=
+  (tamarinTraceG registry D depth next ctx plan).1
 
 /-- **The statistics of a reduction of the plan**, `r` at `ctx` with the sub-plans `cases`: one
 more node of its kind, and, where it takes a source case (`usesSource`), the
