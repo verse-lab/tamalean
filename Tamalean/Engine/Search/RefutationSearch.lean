@@ -1320,10 +1320,38 @@ def formulaMove? (T : GTheory Sig) (ctx : Ctx Sig) (memo : Memo Sig) (phi : NNFF
   | .exM _ _ _ => move (.openExistsMsg phi)
   | _ => none
 
+/-- `formulaMove?` on the expansion `ctx`, with its time metavariables `slots`, read once by the
+caller for every formula (`formulaMoves_eq`). -/
+def formulaMoveWith (T : GTheory Sig) (ctx : Ctx Sig) (memo : Memo Sig)
+    (slots : Thunk (List TimeMetaId)) (phi : NNFFormula Sig) : Option (Option (Reduction Sig)) :=
+  let solved := memo.opened.contains phi && openedIn T ctx slots.get phi
+  let move := fun (r : Reduction Sig) => some (if solved then none else some r)
+  match phi with
+  | .and _ _ | .or _ _ => move (.decomposeFormula phi)
+  | .exT bound (.atom true (.action A bodySlot)) =>
+      if bodySlot = bound then
+        if solved || ctx.any fun c => match c with
+            | .formula (.atom true (.action A' _)) => A' == A
+            | _ => false then some none
+        else some (some (.openExistsAction phi))
+      else move (.openExistsFormula phi)
+  | .exT _ _ => move (.openExistsFormula phi)
+  | .exM _ _ _ => move (.openExistsMsg phi)
+  | _ => none
+
 /-- `formulaMove?` on every formula of the context, in context order. -/
 def formulaMoves (T : GTheory Sig) (ctx : Ctx Sig) (memo : Memo Sig) : List (Reduction Sig) :=
   let ctx := readCtx ctx
-  (formulaList ctx).filterMap fun phi => (formulaMove? T ctx memo phi).join
+  -- the expansion and its time metavariables, read once for every formula (`formulaMoves_eq`)
+  let rc := readCtx ctx
+  let slots : Thunk (List TimeMetaId) := Thunk.mk fun _ => (rc.flatMap Constraint.timeMetas).eraseDups
+  (formulaList ctx).filterMap fun phi => (formulaMoveWith T rc memo slots phi).join
+
+/-- **`formulaMoves`, each formula by `formulaMove?`**: what the completeness proofs read. -/
+theorem formulaMoves_eq (T : GTheory Sig) (ctx : Ctx Sig) (memo : Memo Sig) :
+    formulaMoves T ctx memo =
+      (formulaList (readCtx ctx)).filterMap fun phi => (formulaMove? T (readCtx ctx) memo phi).join :=
+  rfl
 
 /-- **A `⊥` of the context, closed**: its instance with no binding (`instantiate ⊥ [] []`), whose
 one disjunct the context refutes, so that the checker gives it no case.  Tamarin's solver closes
@@ -1880,6 +1908,28 @@ def openPosition? (ctx : Ctx Sig) (F : GFactPattern Sig) (slot : TimeMetaId) : O
   ((nodePremisePositions ctx).find? fun (t, l, P) =>
     t == slot && P == F && !targets.contains (classRep cls t.val, l)).map (·.2.1)
 
+/-- **What `openPosition?` reads of the context**: its slot classes, the premise positions its
+edges end at, by class (`edgeTargets`), and its nodes' premise positions
+(`nodePremisePositions`), read once by the caller for all the facts it asks about. -/
+abbrev PositionView (Sig : GProtocolSignature) :=
+  List (Nat × Nat) × List (Nat × Nat) × List (TimeMetaId × Nat × GFactPattern Sig)
+
+/-- The context's `PositionView`, computed where it is first read. -/
+def positionView (ctx : Ctx Sig) : Thunk (PositionView Sig) :=
+  Thunk.mk fun _ =>
+    let cls := slotClasses ctx
+    (cls, edgeTargets ctx cls, nodePremisePositions ctx)
+
+/-- `openPosition?` from the context's `PositionView` (`openPositionIn_eq`). -/
+def openPositionIn (v : Thunk (PositionView Sig)) (F : GFactPattern Sig) (slot : TimeMetaId) :
+    Option Nat :=
+  (v.get.2.2.find? fun (t, l, P) =>
+    t == slot && P == F && !v.get.2.1.contains (classRep v.get.1 t.val, l)).map (·.2.1)
+
+theorem openPositionIn_eq (ctx : Ctx Sig) (F : GFactPattern Sig) (slot : TimeMetaId) :
+    openPositionIn (positionView ctx) F slot = openPosition? ctx F slot :=
+  rfl
+
 /-- **The occurrences of the expansion an edge solves**: a fact `F` in the state at `slot` that is
 a premise of the nodes there at positions every one of which an edge of the context ends at, and
 that the context does not place there otherwise. -/
@@ -2060,6 +2110,9 @@ def producerMoves (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : C
     List (Reduction Sig) :=
   let facts := openPremises registry ctx
   let raw := ctx
+  -- the context's slot classes and premise positions, read once for every fact
+  -- (`producerMoves_eq`)
+  let pos := positionView raw
   let ctx := readCtx ctx
   let allowed := facts.filter fun (F, _) =>
     premiseGate registry D ctx memo F bounded backstops matches .chase
@@ -2071,7 +2124,27 @@ def producerMoves (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : C
   let rest := if registry.theory.constructorStructural then rest
     else (rest.filter fun (F, _) => match F with | .ProtoFact _ _ => true | _ => false)
       ++ (rest.filter fun (F, _) => match F with | .ProtoFact _ _ => false | _ => true)
-  (rest ++ frFacts).filterMap fun (F, s) => premiseMove raw F s
+  (rest ++ frFacts).filterMap fun (F, s) => (openPositionIn pos F s).map (.solvePremise s ·)
+
+/-- **`producerMoves`, each chase by `premiseMove`**: what the completeness proofs read. -/
+theorem producerMoves_eq (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig)
+    (memo : Memo Sig) (bounded backstops : Bool) :
+    producerMoves registry D ctx memo bounded backstops =
+      let facts := openPremises registry ctx
+      let raw := ctx
+      let ctx := readCtx ctx
+      let allowed := facts.filter fun (F, _) =>
+        premiseGate registry D ctx memo F bounded backstops matches .chase
+      let (frFacts, rest) := allowed.partition fun (F, _) =>
+        match F with | .Fr _ => true | _ => false
+      -- under a carrier with equations, solve protocol state facts first (Tamarin's ranking): they
+      -- pin the sessions and their nonces' sorts, which the equation splits need, before the
+      -- search follows network inputs into further sessions
+      let rest := if registry.theory.constructorStructural then rest
+        else (rest.filter fun (F, _) => match F with | .ProtoFact _ _ => true | _ => false)
+          ++ (rest.filter fun (F, _) => match F with | .ProtoFact _ _ => false | _ => true)
+      (rest ++ frFacts).filterMap fun (F, s) => premiseMove raw F s :=
+  rfl
 
 /-! ### Attacker facts no source abstracts, and chains
 
@@ -2429,6 +2502,304 @@ def rawAttackerMoves (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx 
   -- the logged `KU` that no source solves, after the premises, under the same bound
   (if rawBounded then [] else (loggedKUGoals ctx (readCtx ctx)).filterMap fun (t, s) =>
     (rawLoggedKUMove? registry D ctx t s).map fun r => (kuSplit? registry D ctx memo t).getD r)
+
+/-! ### The attacker moves of the later tiers, read once per node
+
+The later tiers ask for the attacker moves three times at a node, with three pairs of flags
+(`laterTierMoves`): bounded, unbounded, and without the backstops.  What `rawAttackerMoves` reads
+of an open premise, but for the flags, is the same each time: the premise gate's two tests on
+the context (`premiseGate`: the criteria split the `KU`, a node concludes the `KD`) and the
+premise's move (`rawAttackerMove?`, `kuSplit?`, `kuLoggedBySource`); and each of these reads the
+context's expansion and its definitions afresh, for every premise.  `rawView` reads them once per
+node, the definitions only where a premise needs them, and `rawMovesOf` gives the moves for each
+pair of flags (`rawMovesOf_eq`). -/
+
+/-- `groupSplits` from the context's definitions, read once by the caller (`groupSplitsWith_eq`). -/
+def groupSplitsWith (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig)
+    (defs : Thunk (List (TermMetaId × Sig.GTermPattern))) (p : Sig.GTermPattern) : Bool :=
+  if D.splitGroups.isEmpty then false else
+  !(groupSplitAtoms registry D ctx (resolveN defs.get (defs.get.length + 1) p)).isEmpty
+
+theorem groupSplitsWith_eq (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig)
+    (p : Sig.GTermPattern) :
+    groupSplitsWith registry D ctx (Thunk.mk fun _ => ctxDefs registry.theory ctx) p =
+      groupSplits registry D ctx p :=
+  rfl
+
+/-- `splitsKU` on the expansion `ctx`, from its equations and its definitions, read once by the
+caller for all the terms it asks about (`splitsKUWith_eq`). -/
+def splitsKUWith (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig)
+    (eqs : List (Sig.GTermPattern × Sig.GTermPattern))
+    (defs : Thunk (List (TermMetaId × Sig.GTermPattern))) (p : Sig.GTermPattern) : Bool :=
+  match p with
+  | .metaVar m =>
+      !(D.transparent.isEmpty && D.unions.isEmpty) &&
+        (eqs.any fun (a, b) => a.metas.contains m || b.metas.contains m) &&
+        let r := resolveN defs.get (defs.get.length + 1) p
+        transparentApp registry D r || unionApp D r || groupSplitsWith registry D ctx defs r
+  | p => transparentApp registry D p || unionApp D p || groupSplitsWith registry D ctx defs p
+
+theorem splitsKUWith_eq (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig)
+    (p : Sig.GTermPattern) :
+    splitsKUWith registry D (readCtx ctx) (eqTermList (readCtx ctx))
+        (Thunk.mk fun _ => ctxDefs registry.theory (readCtx ctx)) p = splitsKU registry D ctx p :=
+  rfl
+
+/-- The `KD` terms the nodes of `ctx` conclude, in context order. -/
+def kdConclusions (ctx : Ctx Sig) : List Sig.GTermPattern :=
+  ctx.flatMap fun c => match c with
+    | .node _ n => n.conclusions.filterMap fun F => match F with
+      | .KD u => some u
+      | _ => none
+    | _ => []
+
+/-- `kdConcludedIn` from the terms the context's nodes conclude and its definitions, read once by
+the caller for all the terms it asks about (`kdConcludedWith_eq`). -/
+def kdConcludedWith (concluded : List Sig.GTermPattern)
+    (defs : Thunk (List (TermMetaId × Sig.GTermPattern))) (t : Sig.GTermPattern) : Bool :=
+  if concluded.isEmpty then false else
+  let res := resolveN defs.get (defs.get.length + 1)
+  concluded.any fun u => res u == res t
+
+theorem kdConcludedWith_eq (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (t : Sig.GTermPattern) :
+    kdConcludedWith (kdConclusions ctx) (Thunk.mk fun _ => ctxDefs registry.theory (readCtx ctx)) t =
+      kdConcludedIn registry ctx t :=
+  rfl
+
+/-- `premiseGate` from its two tests on the context, `split` (the criteria split the `KU`) and
+`concluded` (a node concludes the `KD`), with `wide` as it passes it to `Memo.chaseGate`
+(`premiseGate_eq`). -/
+def premiseGateOf (split concluded : Bool) (memo : Memo Sig) (F : GFactPattern Sig)
+    (wide bounded backstops : Bool) : PremiseGate :=
+  if split then .split else
+  if concluded then .chased else
+  match memo.chaseGate F (wide := wide) bounded backstops with
+  | .chase => if isAttackerFact F then .noSource else .chase
+  | g => g
+
+theorem premiseGate_eq (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig)
+    (memo : Memo Sig) (F : GFactPattern Sig) (bounded backstops : Bool) :
+    premiseGate registry D ctx memo F bounded backstops =
+      premiseGateOf (match F with | .KU t => splitsKU registry D (readCtx ctx) t | _ => false)
+        (match F with | .KD t => kdConcludedIn registry ctx t | _ => false) memo F
+        (!registry.theory.constructorStructural) bounded backstops :=
+  rfl
+
+/-- `rawAttackerMove?` with the context's expansion `rc`, its definitions `defs`, their fresh
+metavariables `fm` (`freshMetasR`) and the criteria's split `splits` (`splitsKU`), read once by
+the caller (`rawAttackerMoveWith_eq`). -/
+def rawAttackerMoveWith (ctx rc : Ctx Sig) (defs : List (TermMetaId × Sig.GTermPattern))
+    (fm : Thunk (List TermMetaId)) (splits : Sig.GTermPattern → Bool)
+    (pos : Thunk (PositionView Sig)) (F : GFactPattern Sig) (slot : TimeMetaId) : Option (Reduction Sig) :=
+  let n := defs.length + 1
+  let res := resolveN defs n
+  let concluded := fun (t : Sig.GTermPattern) => ctx.any fun c => match c with
+    | .node _ n => n.conclusions.any fun F => match F with
+      | .KD u => res u == res t
+      | _ => false
+    | _ => false
+  match F with
+  | .KD t => if concluded t then none else (openPositionIn pos F slot).map (.solvePremise slot ·)
+  | .KU t =>
+      if unconstrainedMeta defs n fm.get t || publicName defs n t || splits t then none
+      else
+        match res t with
+        | .const _ => none
+        | _ => (loggedKUBefore? ctx rc res t slot).map fun (p, t') => .solveAction p (.KU t')
+  | _ => none
+
+theorem rawAttackerMoveWith_eq (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
+    (ctx : Ctx Sig) (F : GFactPattern Sig) (slot : TimeMetaId) :
+    rawAttackerMoveWith ctx (readCtx ctx) (ctxDefs registry.theory (readCtx ctx))
+        (Thunk.mk fun _ => freshMetasR (ctxDefs registry.theory (readCtx ctx))
+          ((ctxDefs registry.theory (readCtx ctx)).length + 1) (readCtx ctx))
+        (splitsKU registry D (readCtx ctx)) (positionView ctx) F slot =
+      rawAttackerMove? registry D ctx F slot :=
+  rfl
+
+/-- `rawLoggedKUMove?` with what `rawAttackerMoveWith` reads, read once by the caller
+(`rawLoggedKUMoveWith_eq`). -/
+def rawLoggedKUMoveWith (defs : List (TermMetaId × Sig.GTermPattern))
+    (fm : Thunk (List TermMetaId)) (splits : Sig.GTermPattern → Bool)
+    (t : Sig.GTermPattern) (s : TimeMetaId) : Option (Reduction Sig) :=
+  let n := defs.length + 1
+  let res := resolveN defs n
+  if unconstrainedMeta defs n fm.get t || publicName defs n t || splits t then none
+  else
+    match res t with
+    | .const _ => none
+    | _ => some (.solveAction s (.KU t))
+
+theorem rawLoggedKUMoveWith_eq (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
+    (ctx : Ctx Sig) (t : Sig.GTermPattern) (s : TimeMetaId) :
+    rawLoggedKUMoveWith (ctxDefs registry.theory (readCtx ctx))
+        (Thunk.mk fun _ => freshMetasR (ctxDefs registry.theory (readCtx ctx))
+          ((ctxDefs registry.theory (readCtx ctx)).length + 1) (readCtx ctx))
+        (splitsKU registry D (readCtx ctx)) t s =
+      rawLoggedKUMove? registry D ctx t s :=
+  rfl
+
+/-- `kuSplit?` with the context's expansion `rc` and its definitions `defs`, read once by the
+caller (`kuSplitWith_eq`). -/
+def kuSplitWith (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (rc : Ctx Sig)
+    (defs : List (TermMetaId × Sig.GTermPattern)) (memo : Memo Sig) (t : Sig.GTermPattern) :
+    Option (Reduction Sig) :=
+  let T := registry.theory
+  if T.variants.isEmpty || memo.variantSplit.any (·.1 == t) then none else
+  let n := defs.length + 1
+  let res := resolveN defs n
+  match res t with
+  | .func f args =>
+      if (variantsOf T f args.length).isNone
+          || ((splitVariantsOf T f args.length).isNone && !sourceNeedsNormal D f)
+          || (irreducibles rc).any (fun p => match p with
+              | .func _ _ => sameValue T (res t) (res p)
+              | _ => false)
+          || (oneCase T (closeUnderDefs defs n (atomMetas rc)) f args
+            && !sourceNeedsNormal D f)
+          || !(Reduction.variants t t).dataChecked
+      then none
+      else some (.variants t t)
+  | _ => none
+
+theorem kuSplitWith_eq (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig)
+    (memo : Memo Sig) (t : Sig.GTermPattern) :
+    kuSplitWith registry D (readCtx ctx) (ctxDefs registry.theory (readCtx ctx)) memo t =
+      kuSplit? registry D ctx memo t := by
+  rfl
+
+/-- **An open premise as `rawAttackerMoves` reads it, whatever its flags**: the premise `fact` at
+`slot`, the premise gate's two tests on the context (`premiseGateOf`), and the move the function
+gives it where the gate lets it through, computed where some flags ask for it. -/
+structure RawPremise (Sig : GProtocolSignature) where
+  fact : GFactPattern Sig
+  slot : TimeMetaId
+  split : Bool
+  concluded : Bool
+  move : Thunk (Option (Reduction Sig))
+
+/-- **The context as `rawAttackerMoves` reads it, whatever its flags**: its open premises
+(`RawPremise`) and the moves for the `KU` it logs that no source solves, read once for every pair
+of flags (`rawMovesOf_eq`).  `facts` are the open premises (`openPremises`) and `pos` the
+context's `PositionView`, read once by the caller. -/
+structure RawView (Sig : GProtocolSignature) where
+  premises : List (RawPremise Sig)
+  logged : Thunk (List (Reduction Sig))
+
+/-- `rawAttackerMoves`' reading of `ctx`, whose supply is `next`, on the path whose bookkeeping
+is `memo`, with its open premises `facts`. -/
+def rawView (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
+    (ctx : Ctx Sig) (memo : Memo Sig) (next : Supply)
+    (facts : List (GFactPattern Sig × TimeMetaId)) (pos : Thunk (PositionView Sig)) :
+    RawView Sig :=
+  let rc := readCtx ctx
+  let defs : Thunk (List (TermMetaId × Sig.GTermPattern)) :=
+    Thunk.mk fun _ => ctxDefs registry.theory rc
+  let fm : Thunk (List TermMetaId) :=
+    Thunk.mk fun _ => freshMetasR defs.get (defs.get.length + 1) rc
+  let rc2 := readCtx rc
+  let eqs := eqTermList rc2
+  let defs2 : Thunk (List (TermMetaId × Sig.GTermPattern)) :=
+    Thunk.mk fun _ => ctxDefs registry.theory rc2
+  let concluded := kdConclusions ctx
+  { premises := facts.map fun (F, s) =>
+      { fact := F, slot := s,
+        split := match F with
+          | .KU t => splitsKUWith registry D rc2 eqs defs2 t
+          | _ => false,
+        concluded := match F with
+          | .KD t => kdConcludedWith concluded defs t
+          | _ => false,
+        move := Thunk.mk fun _ =>
+          match rawAttackerMoveWith ctx rc defs.get fm (splitsKUWith registry D rc2 eqs defs2) pos
+            F s, F with
+          | some r, .KU t =>
+              match kuSplitWith registry D rc defs.get memo t with
+              | some split => some split
+              | none => if kuLoggedBySource registry D next ctx t s then none else some r
+          | r?, _ => r? },
+    logged := Thunk.mk fun _ => (loggedKUGoals ctx rc).filterMap fun (t, s) =>
+      (rawLoggedKUMoveWith defs.get fm (splitsKUWith registry D rc2 eqs defs2) t s).map fun r =>
+        (kuSplitWith registry D rc defs.get memo t).getD r }
+
+/-- **The attacker moves for the flags `bounded` and `backstops`** from `rawAttackerMoves`'
+reading of the context (`rawView`), with `wide` as `premiseGate` passes it: `rawAttackerMoves`'
+moves (`rawMovesOf_eq`). -/
+def rawMovesOf (v : RawView Sig) (memo : Memo Sig) (wide bounded backstops : Bool) :
+    List (Reduction Sig) :=
+  let rawBounded := backstops && rawChaseBound ≤ memo.rawChases
+  (v.premises.filterMap fun p =>
+    if rawBounded && (match p.fact with | .KU _ => true | _ => false) then none else
+    if !(premiseGateOf p.split p.concluded memo p.fact wide bounded backstops matches .noSource)
+    then none else p.move.get) ++
+  (if rawBounded then [] else v.logged.get)
+
+theorem rawMovesOf_eq (registry : GRuleRegistry Sig)
+    (D : CriteriaData Sig) (ctx : Ctx Sig) (memo : Memo Sig) (next : Supply)
+    (bounded backstops : Bool) :
+    rawMovesOf (rawView registry D ctx memo next (openPremises registry ctx) (positionView ctx)) memo
+        (!registry.theory.constructorStructural) bounded backstops =
+      rawAttackerMoves registry D ctx memo next bounded backstops := by
+  unfold rawMovesOf rawView rawAttackerMoves
+  simp only [List.filterMap_map]
+  congr 1
+
+/-- `producerMoves` after its gate: the chases of the facts `allowed`, at their open positions in
+the context whose `PositionView` is `pos`, in `producerMoves`' order
+(`producerMoves_eq_filtered`). -/
+def producerMovesFiltered (registry : GRuleRegistry Sig)
+    (pos : Thunk (PositionView Sig)) (allowed : List (GFactPattern Sig × TimeMetaId)) :
+    List (Reduction Sig) :=
+  let (frFacts, rest) := allowed.partition fun (F, _) =>
+    match F with | .Fr _ => true | _ => false
+  let rest := if registry.theory.constructorStructural then rest
+    else (rest.filter fun (F, _) => match F with | .ProtoFact _ _ => true | _ => false)
+      ++ (rest.filter fun (F, _) => match F with | .ProtoFact _ _ => false | _ => true)
+  (rest ++ frFacts).filterMap fun (F, s) => (openPositionIn pos F s).map (.solvePremise s ·)
+
+theorem producerMoves_eq_filtered (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
+    (ctx : Ctx Sig) (memo : Memo Sig) (bounded backstops : Bool) :
+    producerMoves registry D ctx memo bounded backstops =
+      producerMovesFiltered registry (positionView ctx)
+        ((openPremises registry ctx).filter fun (F, _) =>
+        premiseGate registry D (readCtx ctx) memo F bounded backstops matches .chase) :=
+  rfl
+
+/-- `producerMoves` with the open premises `facts` (`openPremises`), read once by the caller, and
+its gate read for the facts it lets through only: a protocol fact whose chase `Memo.chaseGate`
+allows (`producerMovesWith_eq`).  The gate's tests on the context are on attacker facts, which it
+never chases. -/
+def producerMovesWith (registry : GRuleRegistry Sig) (memo : Memo Sig)
+    (facts : List (GFactPattern Sig × TimeMetaId)) (pos : Thunk (PositionView Sig))
+    (bounded : Bool := true) (backstops : Bool := true) : List (Reduction Sig) :=
+  producerMovesFiltered registry pos (facts.filter fun (F, _) =>
+    !isAttackerFact F && (memo.chaseGate F (wide := !registry.theory.constructorStructural)
+      bounded backstops matches .chase))
+
+/-- `premiseGate` chases a fact exactly where it is no attacker fact and the path's bookkeeping
+allows its chase. -/
+theorem premiseGate_chase (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig)
+    (memo : Memo Sig) (F : GFactPattern Sig) (bounded backstops : Bool) :
+    (premiseGate registry D ctx memo F bounded backstops matches .chase) =
+      (!isAttackerFact F && (memo.chaseGate F (wide := !registry.theory.constructorStructural)
+        bounded backstops matches .chase)) := by
+  unfold premiseGate
+  generalize memo.chaseGate F (!registry.theory.constructorStructural) bounded backstops = g
+  cases F <;> cases g <;> dsimp only <;> (try rfl) <;> rename_i t <;>
+    by_cases h1 : (splitsKU registry D (readCtx ctx) t = true) <;>
+    by_cases h2 : (kdConcludedIn registry ctx t = true) <;> simp [h1, h2, isAttackerFact]
+
+theorem producerMovesWith_eq (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig)
+    (memo : Memo Sig) (bounded backstops : Bool) :
+    producerMovesWith registry memo (openPremises registry ctx) (positionView ctx) bounded
+        backstops =
+      producerMoves registry D ctx memo bounded backstops := by
+  rw [producerMoves_eq_filtered]
+  unfold producerMovesWith
+  congr 1
+  apply List.filter_congr
+  rintro ⟨F, s⟩ -
+  exact (premiseGate_chase registry D (readCtx ctx) memo F bounded backstops).symm
 
 /-- Rename every metavariable of `F` except `keep` to a fresh one at `off` and above: the
 chain top that `consumerCollide` matches consumed facts against. -/

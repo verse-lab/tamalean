@@ -196,7 +196,7 @@ theorem dck_of_mem_chainMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {ba
 
 theorem dck_of_mem_formulaMoves {T : GTheory Sig} {ctx : Ctx Sig} {memo : Memo Sig}
     {r : Reduction Sig} (h : r ∈ formulaMoves T ctx memo) : r.dataChecked = true := by
-  unfold formulaMoves at h
+  rw [formulaMoves_eq] at h
   refine dck_of_mem_filterMap (fun φ r h => ?_) h
   have ho := Option.join_eq_some_iff.mp h
   unfold formulaMove? at ho
@@ -244,7 +244,7 @@ theorem dck_of_mem_producerMoves {registry : GRuleRegistry Sig} {D : CriteriaDat
     {ctx : Ctx Sig} {memo : Memo Sig} {bounded backstops : Bool} {r : Reduction Sig}
     (h : r ∈ producerMoves registry D ctx memo bounded backstops) :
     r.dataChecked = true := by
-  unfold producerMoves at h
+  rw [producerMoves_eq] at h
   dsimp only at h
   obtain ⟨_, -, hr⟩ := List.mem_filterMap.mp h
   exact dck_premiseMove hr
@@ -779,6 +779,7 @@ theorem acrossTierMoves_eq_nil {registry : GRuleRegistry Sig} {D : CriteriaData 
         (prunedCases registry next ctx r).map fun ctxs => (r, ctxs)) = none ∧
       ∀ r ∈ laterTierMoves registry D ctx memo next, accept r = none := by
   unfold acrossTierMoves at h
+  rw [laterTierMovesFast_eq] at h
   simp only [List.append_eq_nil_iff] at h
   obtain ⟨⟨⟨⟨⟨-, hall⟩, -⟩, -⟩, hinst⟩, hlater⟩ := h
   subst hall
