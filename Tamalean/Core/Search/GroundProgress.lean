@@ -25,7 +25,9 @@ cases answer, and which are vacuous over a base without heads of its own, such a
 constructors.  No statement reads them yet: over a carrier with ground equations these cases are
 gaps of the carrier's certificate (`CarrierGaps`), proved only without a table of variants and
 with the argument-wise gate at every constructor, and `move_of_unsolved` does not call these
-lemmas.
+lemmas.  The sort conditions at the ground heads are closed over every carrier, without
+`GroundHeads`, by the same two closers in `sort_residual` (`variantSortClash_of_headed`,
+`atomDistinctClash_of_nullary`).
 
 * **a sort condition** the leaf does not meet is closed (`leafCloses_of_groundSort`): on an
   application of a rule head by `variantSortClash` (both variants of the head's table have a

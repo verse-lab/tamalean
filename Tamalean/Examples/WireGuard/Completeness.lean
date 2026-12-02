@@ -166,8 +166,11 @@ the ground rule passes the test `GroundHeads.rulesB` (`verify` at its arity, the
 and the plaintext `p` named only inside `aead(k, n, p, a)`), which the kernel decides.  So the
 progress cases at the ground heads hold over WireGuard's carrier, where the base's progress cases
 answer the equations and sort conditions at its own heads (`groundEquation_of_failure`,
-`leafCloses_of_groundSort`); those are what the gaps `CarrierGaps.equation` and
-`CarrierGaps.sort` still name. -/
+`leafCloses_of_groundSort`); those are what the gap `CarrierGaps.equation` still names.  Over
+every carrier, a sort condition at any head is closed, or the leaf has a move, outside the residual
+cases the gap `CarrierGaps.sort` names (`sort_residual`, `SortResidual`); the last of them, a head
+with arguments with neither a table nor a group, does not occur over WireGuard's carrier
+(below). -/
 
 /-- **WireGuard's carrier has what the progress cases at the ground equation's heads read**
 (`GroundHeads.of_addGroundB`, emitted by the frontend), with the builtin's five symbols as the
@@ -179,6 +182,20 @@ theorem groundHeads : GroundHeads registry.theory groundRules
       fun f => decide (f ∈ [Fun.exp, .mult, .inv, .one, .DH_neutral]) :=
     funext fun f => by cases f <;> decide +kernel
   exact hB ▸ registry_groundHeads
+
+/-- **No sort condition of a WireGuard leaf is a residual case at another head**
+(`SortResidual.otherHead`): every constructor with arguments at which WireGuard's carrier is not
+argument-wise has a table the search splits on (`exp`), is a symbol of the exponents' group
+(`mult`, `inv`), or has a head in every case of its table (`verify`, whose cases are `true()` and
+the application itself). -/
+example : ∀ f : Fun, protocolSig.isDestructor f = false → registry.theory.argwise f = false →
+    protocolSig.funArity f ≠ 0 →
+    (splitVariantsOf registry.theory f (protocolSig.funArity f)).isSome = true ∨
+      registry.theory.groups.any (·.headed (.func f [])) = true ∨
+      (variantsOf registry.theory f (protocolSig.funArity f)).any (fun V =>
+        V.cases.all fun v => (variantArgHead registry.theory v v.result).isSome) = true := by
+  intro f
+  cases f <;> decide +kernel
 
 /-- Why the base's heads are excluded from the clash of the ground equation's constant
 (`GroundHeads.rhsClash`): `true = exp(?0, ?1)` holds at `?0 = true`, `?1 = one`, so the carrier

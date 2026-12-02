@@ -3538,7 +3538,7 @@ normal-form conditions of the built trace need nothing beyond the certificate's 
 |---|---|---|---|
 | `realized` | the trace read off a solved leaf realizes it, normal-form conditions included (that it is valid, generates each fresh name once and meets the criteria's checks is proved for every carrier, `BuiltFromSolved.traced`) | `TermFacts.constructorsNormal` (`exp(exp(g, ~0), one)` normalizes to `exp(g, ~0)`), bundled in `SolvedPre`; the saturation's matches no longer read it: over a carrier that is not structural they are proved modulo the theory (`matchRead_of_guardsObservedN`), for universals that bind each binder at argument-wise positions of the guard that binds it (`SeedScope.guardsArgwise`, §6.2), from genericity, `GTheory.NamesKept`, the construction laws, and a fact of the leaf not yet proved: no binder of a universal of the leaf is a variable of an atom of the leaf (`BindersApart`), which the search keeps but the checker does not; the supply of the classes without a node compares normal forms, as the merges do, and reads instead the construction laws, `GTheory.NamesKept` and that the carrier is argument-wise at the heads the criteria split (`SplitArgwise`), which the realization still derives from `TermFacts`; `TermFacts.argwise` (false at `exp`, `mult`, `verify`, `true`) reaches the supply only through `SplitArgwise`; for the normal-form conditions, nothing beyond the certificate's laws and the scope, which asks every graph source to bring its conditions at heads where the carrier keeps a normal application under renaming (`GraphSource.HeadsKept`, `OpenReachable.normalHeadsKept`) | 12, 13, 16, 17 |
 | `equation` | an open leaf with an equation it does not satisfy has a move | `TermFacts.argwise` | 13, 14, 17 |
-| `sort` | … with a sort condition it does not meet | `TermFacts.argwise` (`not_sortUndecided`); that the condition is one the leaf records is proved for every carrier where the search has no move (`sidesRecorded_of_eager`: a node's side condition, in normal form and left alone by the definitions, is the recorded one) | 13, 17 |
+| `sort` | … with a sort condition it does not meet that is a residual case (`SortResidual`): elsewhere, over every carrier with the certificate's laws, the condition is one the leaf records (`sidesRecorded_of_eager`), and a closer closes the leaf (at an argument-wise head, a constant, a symbol whose table has a head in every case, an application a normal-form condition marks) or the search has a move (the evaluation by a table's variants, of the condition or of the sorted metavariable's definition; the naming of a group term) (`sort_residual`, `SortProgress.lean`) | the residual cases: a sorted metavariable whose definition by an application of a symbol with a table the search splits on is read off an equation between argument-wise applications (`isFresh(?x)` with `<?x, ?c> = <exp(?b, ?e), ?d>`), which the search does not evaluate and decomposes only before the first step: past it, from `isFresh(?0)`, `?5 = <?0, ?1>` and `?5 = <exp(?2, ?3), ?4>`, the substitution reaches `<exp(?2, ?3), ?1> = <?0, ?1>` with no move, at a leaf with a solution (`?3 = one`); a sorted metavariable defined by a group term (`isFresh(?2)` with `?0·?0·?1·?1·?1 = ?2`, which has no move), where the search solves the equation only for an unsorted metavariable of coefficient `±1`, and the checker accepts that solution where the group is associative and commutative modulo the normalizer, which the carrier's group law (`SymbolGroup.Law`) does not state; a head with arguments with neither a table nor a group, of which WireGuard's carrier has none (decided by the kernel) | 13, 14 |
 | `reducible` | … with a reducible normal-form condition that is a residual case (`ReducibleResidual`): elsewhere the closer of irreducible applications closes the leaf, or the search evaluates a definition (`reducible_residual`) | the residual cases: a condition up to the arrangement of AC factors or at a symbol without a table (`mult`, `inv`), which normal deduction's `kuCancels` judges; an argument the definitions resolve to no normal form (`?3 = mult(?1, ?2)` with `?2 = inv(?1)`); an argument defined by an unmarked application the search does not evaluate (a renaming, or a part of an equation between argument-wise applications) | 12, 13, 17 |
 | `trace` | no open leaf fails only the trace check | `TermFacts`, `DeconstructionFirst.ruleOkB` (`d_exp_0`, `d_exp_1`, `d_mult_0`, `d_mult_1`, `d_inv_0` fail it) | 15, 16 |
 
@@ -3795,7 +3795,22 @@ instance included, since every node's are, after the definitions
 (`sort_of_firstFailure`, from `Invariant.sidesRecorded`; where the search has no move, over every
 carrier, `sidesRecorded_of_eager`), and a structural carrier, argument-wise at every
 constructor, judges its term without destructors after the same definitions
-(`not_sortUndecided`). A fresh name nodes of two classes take has a move, the
+(`not_sortUndecided`). Over every carrier with the certificate's laws, a condition
+whose term is, after the definitions, an application of a symbol at which the carrier
+is not argument-wise is closed or has a move outside three residual cases
+(`sort_residual`, `Tamalean/Core/Search/SortProgress.lean`): a constant is closed
+by `atomDistinctClash` (its normal form names nothing, `GTheory.NamesKept`), an
+application of a symbol whose table has a head in every case by `variantSortClash`
+(`verify`), and an application a normal-form condition marks by `irreducibleClash`;
+an application of a symbol with a table the search splits on is evaluated by its
+variants (`sortVariants`), and so is the definition of a sorted metavariable by
+such an application, an equation of the leaf as it stands (`defVariants`), which
+eager substitution leaves an application at a leaf without a move
+(`appliesSymbol_of_sortedDef`); an application of a group's symbol is named
+(`nameTerm`). The gap `CarrierGaps.sort` asks for a move only at the residual
+cases (`SortResidual`): a sorted metavariable whose definition is read off an
+equation between argument-wise applications, a sorted metavariable defined by a
+group term, and a head with arguments with neither a table nor a group. A fresh name nodes of two classes take has a move, the
 eager `freshUnique`, under every carrier (`hasMove_of_freshTwice`,
 `Tamalean/Core/Search/FreshMoves.lean`): under a carrier that is not structural
 the checker compares the names the nodes take after the definitions, as the
@@ -3860,7 +3875,8 @@ included (`Tamalean/Examples/WireGuard/Completeness.lean`). No signing model and
 no model with ground equations over Diffie–Hellman is in the completeness
 theorem's scope yet. A sort condition on an application of a ground head is
 closed, by `variantSortClash` at a rule head and by `atomDistinctClash` at a
-right-hand side's constant (`leafCloses_of_groundSort`), so every equation that
+right-hand side's constant (`leafCloses_of_groundSort`; over every carrier, without
+`GroundHeads`, the same two closers in `sort_residual`), so every equation that
 fails at a leaf without a move is between sides the definitions leave alone
 (`resolved_of_eager`, with `SortsClosed`). It is at a ground head or a base's
 head, or equates a metavariable with a term that has it below one

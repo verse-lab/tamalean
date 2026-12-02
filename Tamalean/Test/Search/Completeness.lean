@@ -624,6 +624,12 @@ info: 'Tamalean.Core.Refutation.Search.movesAt_sort_of_argwise' depends on axiom
 #print axioms movesAt_sort_of_argwise
 
 /--
+info: 'Tamalean.Core.Refutation.Search.sort_residual' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms sort_residual
+
+/--
 info: 'Tamalean.Core.Refutation.Search.leafCloses_of_sort' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
@@ -2414,6 +2420,10 @@ run_meta do
       ``normalConditions_rewrites, ``normalConditions_replaces, ``normalConditions_respells,
       ``OpenReachable.reducible_atRoot, ``reducible_residual,
       ``acceptedMoves_ne_nil_of_unevaluated, ``Invariant.of_checks,
+      ``acceptedMoves_ne_nil_of_sortVariants, ``acceptedMoves_ne_nil_of_sortedDef,
+      ``acceptedMoves_ne_nil_of_nameTerm, ``atomDistinctClash_of_nullary,
+      ``variantSortClash_of_headed, ``irreducibleClash_of_sortedMarked,
+      ``appliesSymbol_of_sortedDef,
       ``Tamalean.Core.Refutation.SolvedForm.SolvedPre.holdsB_irreducible,
       ``Tamalean.Core.Refutation.SolvedForm.SolvedPre.holdsB_irreducibleAC,
       ``Tamalean.Core.Normalization.RenamingKeeps.of_argwise,
