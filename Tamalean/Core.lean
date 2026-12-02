@@ -128,6 +128,7 @@ public import Tamalean.Core.Search.RenamedNormal
 public import Tamalean.Core.Search.RenamingKeeps
 public import Tamalean.Core.Search.SearchUnmarked
 public import Tamalean.Core.Search.NormalHeads
+public import Tamalean.Core.Search.NormalOrigins
 public import Tamalean.Core.Search.EvaluationProgress
 public import Tamalean.Core.Search.SortProgress
 public import Tamalean.Core.Search.GroundProgress
