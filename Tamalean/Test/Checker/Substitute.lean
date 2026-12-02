@@ -2,12 +2,14 @@ module
 
 public import Tamalean.Core
 public import Tamalean.Theories.DHGroup
-public import Tamalean.Examples.DH.Certified
+public import Tamalean.Examples.DH.Types
+public import Tamalean.Test.Frontend.DHModel
 public import Tamalean.Engine.Tactics.RefutationInteractive
 public import Tamalean.Test.Reuse.Lemmas
 meta import Tamalean.Core
 meta import Tamalean.Theories.DHGroup
-meta import Tamalean.Examples.DH.Certified
+meta import Tamalean.Examples.DH.Types
+meta import Tamalean.Test.Frontend.DHModel
 meta import Tamalean.Engine.Tactics.RefutationInteractive
 meta import Tamalean.Test.Reuse.Lemmas
 import Tamalean.Theories
@@ -418,42 +420,36 @@ end Proofs
 The key of a `Secret` is `?2`, which the step that logs it defines as `exp(?9, ?8)`.  With
 substitution the search works on `KU(exp(?9, ?8))`, and the substitutions themselves are dropped
 from the plan it hands the kernel where the steps below them check on the context as it was
-(`Search.respell`).  The search reads the model's graph sources, whose source for an honest key
-reads the key after the context's definitions, so the two plans below take the same other steps.
-With substitution, a rule builds keys as towers over a substituted share,
+(`Search.respell`).  A rule builds keys as towers over a substituted share,
 `exp(exp($g, ~x), ~y)`, which the substitution writes in normal form, `exp($g, mult(~x, ~y))`
-(`Constraint.substituteNormal`), as the checker reads the nodes' facts; the steps below read that
-spelling, so the substitutions above them stay in the plan: 27 nodes against 23. -/
+(`Constraint.substituteNormal`), as the checker reads the nodes' facts.  The search reads the
+model's graph sources, its table refined by `types`: with substitution `certify` proves the lemma
+by a plan of 388 nodes, with no `rewriteObserved` step (the census); without it, the search runs
+out of fuel at the default fuel 26, at a chase of the key's `KD` in the spelling the rule wrote. -/
 
 section EndToEnd
 
 open Tamalean.Examples.DH
-open Tamalean.Test.Reuse.Lemmas
-
-example : ModuloTheory.Holds DH.baseRegistry Properties.forwardSecrecyFormula := by
-  refute_enter
-  guard_plan_lacks "rewriteObserved"
-  certify_leaf
+open Tamalean.Test.Reuse.Lemmas Tamalean.Test.Frontend
 
 set_option tamalean.certifyStats true in
 /--
-info: certify: plan of 27 nodes, 6 leaves, all by a reflected closer: clashEquation ×2, timeGuardClash ×2, freshTwiceClash ×2, 0 eager splits, 0 merges, checked over non-redundant traces
+info: certify: the kernel checks the plan of 388 nodes in 2 pieces: 193 nodes in the goal's declaration, [196] in auxiliary theorems
 ---
-info: certify: census: solveAction 8, substitute 4, decomposeFormula 2, freshUnique 2, nodeEq 2, solvePremise 2, openExistsAction 1; 2 substitute steps right after a source case or table entry; 8 nodes below a fresh name's source, 6 of them below a freshUnique at its case
+info: certify: plan of 388 nodes, 143 leaves, all by a reflected closer: clashEquation ×23, groupConflict ×2, irreducibleHead ×8, freshTwiceClash ×49, forbidden pattern 9 ×16, timeGuardClash ×5, cyclicOrder ×18, forbidden pattern 4 ×4, irreducibleClash ×8, atomDistinctClash ×8, syntactic ×2, 2 eager splits, 3 merges, checked over non-redundant traces
+---
+info: certify: census: substitute 48, solveAction 46, splitEq 24, variants 24, irreducibleEq 20, splitAtoms 19, kdBeforeKu 16, solveFor 16, freshUnique 7, nodeEq 7, constructionNormal 4, consumerCollide 4, decomposeFormula 2, kdUnique 2, kuImplicit 2, solvePremise 2, kuUnique 1, openExistsAction 1; 6 substitute steps right after a source case or table entry; 132 nodes below a fresh name's source, 53 of them below a freshUnique at its case
 -/
 #guard_msgs in
-example : ModuloTheory.Holds DH.baseRegistry Properties.forwardSecrecyFormula := by
+example : ModuloTheory.Holds Dh.registry DHModel.forwardSecrecyFormula := by
   certify
 
-set_option tamalean.certifyStats true in
 set_option tamalean.certifySubstitution false in
 /--
-info: certify: plan of 23 nodes, 6 leaves, all by a reflected closer: clashEquation ×2, timeGuardClash ×2, freshTwiceClash ×2, 0 eager splits, 0 merges, checked over non-redundant traces
----
-info: certify: census: solveAction 8, decomposeFormula 2, freshUnique 2, nodeEq 2, solvePremise 2, openExistsAction 1; 0 substitute steps right after a source case or table entry; 8 nodes below a fresh name's source, 6 of them below a freshUnique at its case
+error: certify: out of fuel: this path used up the fuel bound of 26 proof steps; the search's next move there: `chase KD 2` — case-split the sources of KD(exp(exp($g, ~?18), ~?8))
 -/
-#guard_msgs in
-example : ModuloTheory.Holds DH.baseRegistry Properties.forwardSecrecyFormula := by
+#guard_msgs (substring := true) in
+example : ModuloTheory.Holds Dh.registry DHModel.forwardSecrecyFormula := by
   certify
 
 end EndToEnd

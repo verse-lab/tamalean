@@ -86,7 +86,7 @@ public section
 
 namespace Tamalean.Test.Theories.DHObstacles
 
-open Tamalean.Core Tamalean.Core.Normalization Tamalean.Examples.DH Tamalean.Examples.DH.DH
+open Tamalean.Core Tamalean.Core.Normalization Tamalean.Examples.DH Tamalean.Examples.DH.Dh
 
 /-- **The property the proposal is after, proved.**  On normalized terms, syntactic
 equality *is* equality modulo all of `dh.spthy`'s equations — so a checker that only ever

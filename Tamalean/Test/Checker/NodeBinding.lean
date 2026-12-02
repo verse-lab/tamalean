@@ -89,8 +89,8 @@ open Tamalean.Examples.DH
 
 /-- Modulo Diffie-Hellman, with the model's other equations: at `sign`, `pk`, `format` and
 `pair` only, and at no symbol of the group, `exp` among them. -/
-example : (DH.protocolSig.funSymbols.filter DH.registry.theory.splitsAt).map
-    DH.protocolSig.funName = ["sign", "pk", "format", "pair"] := by decide +kernel
+example : (Dh.protocolSig.funSymbols.filter Dh.registry.theory.splitsAt).map
+    Dh.protocolSig.funName = ["sign", "pk", "format", "pair"] := by decide +kernel
 
 end DiffieHellman
 
@@ -190,7 +190,7 @@ example : ∀ T ∈ [free, nowhere, psk],
 section DiffieHellman
 open Tamalean.Examples.DH
 
-abbrev G := DH.protocolSig
+abbrev G := Dh.protocolSig
 private def gv (n : Nat) : G.GTermPattern := .metaVar ⟨n⟩
 private def expP (b e : G.GTermPattern) : G.GTermPattern := .func .exp [b, e]
 private def g : G.GTermPattern := .const "g"
@@ -198,11 +198,11 @@ private def g : G.GTermPattern := .const "g"
 /-- **Modulo Diffie-Hellman, `exp(?0, ?1) = exp('g', ?5)` does not give `?0 = 'g'`**: with
 `?0 = exp('g', ?6)` and `?1 = ?5 * inv(?6)` the two are one term.  The equation is kept whole,
 and binds nothing. -/
-example : unifyTerm DH.registry.theory [] (expP (gv 0) (gv 1)) (expP g (gv 5)) ([], []) =
+example : unifyTerm Dh.registry.theory [] (expP (gv 0) (gv 1)) (expP g (gv 5)) ([], []) =
     some ([], [(expP (gv 0) (gv 1), expP g (gv 5))]) := by decide +kernel
 
 /-- A pair is decomposed there, down to the exponentiation in it. -/
-example : unifyTerm DH.registry.theory [] (.func .pair [gv 0, expP (gv 1) (gv 2)])
+example : unifyTerm Dh.registry.theory [] (.func .pair [gv 0, expP (gv 1) (gv 2)])
     (.func .pair [gv 5, expP g (gv 6)]) ([], []) =
     some ([(⟨0⟩, gv 5)], [(expP (gv 1) (gv 2), expP g (gv 6))]) := by decide +kernel
 

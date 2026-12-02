@@ -1,153 +1,55 @@
 module
 
 public import Tamalean.Core
-public import Tamalean.Theories.DHGroup
+public import Tamalean.Engine.Tactics.RefutationInteractive
+public import Tamalean.Engine.Tactics.SourceTables
+public import Tamalean.Theories
 meta import Tamalean.Core
-meta import Tamalean.Theories.DHGroup
-import Tamalean.Theories
+meta import Tamalean.Engine.Tactics.RefutationInteractive
+meta import Tamalean.Engine.Tactics.SourceTables
 meta import Tamalean.Theories
 
 /-!
-# Signed Diffie--Hellman model
+# Signed Diffie–Hellman, read from its `.spthy` file
 
-This is a frontend translation of
+The model is the file `dh.spthy` next to this one, read as written by `tamarin_theory_file`:
 [`dh/model/dh.spthy`](https://github.com/viperproject/protocol-verification-refinement/blob/99938516dfd3612fbb6ec25d43ea88d06822453e/dh/model/dh.spthy)
-from `viperproject/protocol-verification-refinement` (main at commit
-`99938516dfd3612fbb6ec25d43ea88d06822453e`).  Rule names, premises, actions,
-conclusions, and `let`-bound messages follow that file, in its native `.spthy`
-spelling: `'c'` public constants, `$A` public variables, and the rule arrows `-->` and
-`--[...]->`.
+in `viperproject/protocol-verification-refinement` (main at commit
+`99938516dfd3612fbb6ec25d43ea88d06822453e`, the file last changed in `dd4e5461`; the artifact of
+Arquint et al., *Sound Verification of Security Protocols: From Design to Interoperable
+Implementations*, IEEE S&P 2023).  The file is copied unchanged (SHA-256
+`ffd5bdb629daaed8b1ceaf5ea75d93cdb5fd3ce1dcf5d1338527011aac1ed0c1`); like this repository, it is
+under the Mozilla Public License 2.0.
 
-Every upstream equation is registered, including the ground one
+The command emits the model in the namespace `Dh`, after the file's `theory Dh`: the signature,
+the rules in file order, and one statement per lemma (`Dh.Lemmas`), each against the full
+attacker, which applies every function symbol, destructors included, as Tamarin's attacker does,
+and modulo every equation of the file.  Those are:
 
-    verify(sign(m, k), pk(k)) = true.
+* Tamarin's own Diffie–Hellman theory (`builtins: diffie-hellman`: AC multiplication of exponents
+  with `inv`, `one` and `DH_neutral`, certified against Lankford's thirteen rules,
+  `Tamalean.Theories.DHGroup`);
+* the six destructor equations `extract(sign(m, k)) = m` and `exᵢ(format(x1, …, x5)) = xᵢ`, and
+  implicit pairing's two;
+* the ground equation `verify(sign(m, k), pk(k)) = true`, which the frontend handles as Tamarin
+  does: `verify` and `true` stay attacker constructors (`c_verify`, `c_true`), and a ground
+  right-hand side gives no deconstruction rule.
 
-The frontend handles it as Tamarin does.  `verify` and `true` stay attacker constructors
-(`c_verify`, `c_true`), and a ground public right-hand side gives no deconstruction rule.
-The equation joins the six destructor equations in the one layer of the model's equations
-over the DH group (`DestructorRules.addGround`, `RTheory.withDestructors`).  The block therefore
-emits two registries with the **same rules**:
+All of the model's equations are one layer over the group (`RTheory.withDestructors`), and the
+model's carrier is faithful to them (`Modulo.registry_faithful`).  Under this theory the two honest
+spellings of the shared key, `('g'^x)^y` and `('g'^y)^x`, both normalize to `'g'^(x*y)`.
 
-* `registry` over `rtheory`, the whole upstream theory.  This is the model, and every
-  statement in `Properties.lean` is about it.
-* `baseRegistry` over `baseRtheory`, the same model without the verify equation.
-
-The checker-level proofs run over `baseRegistry`.  `GroundConservative.lean` transfers
-them to `registry` (`Modulo.groundExtension`).
-
-`builtins: diffie-hellman` selects Tamarin's own DH theory,
-`Tamalean.Theories.DHGroup.theory`: AC multiplication of exponents with `inv`, `one` and
-`DH_neutral`, certified against Lankford's thirteen rules (`DHGroup.top_cert`).  So the
-theorems below are theorems modulo the same equations Tamarin uses for this model.
-
-All seven lemmas of `dh.spthy` are proved over this model (`Lemmas.lean`), and the plan
-search certifies the security lemmas over it (`Certified.lean`).
-
-Under this theory the two honest spellings of the shared key, `("g"^x)^y` and `("g"^y)^x`,
-both normalize to `"g"^(x*y)`, so they are identical at every semantic boundary.
-
-Tamarin's implicit pairing is part of the model, as in Tamarin: the frontend declares `pair`,
-`fst` and `snd` and registers `fst(<x, y>) = x` and `snd(<x, y>) = y` after the upstream
-destructor equations, so the attacker has Tamarin's two pair-projection rules.
+The command also registers the model's source table (the `KU` goals of its constructors) and the
+table of its premise goals as the graph sources the tactics read.  Nothing is registered by hand.
+`Types.lean` proves the file's sources lemma `types`, restated over the model's non-redundant
+traces, and refines the model's table by it, as Tamarin refines its precomputed sources;
+`Lemmas.lean` proves the other six lemmas over the refined table, each by `certify`.
 -/
 
 @[expose] public section
 
 namespace Tamalean.Examples.DH
 
-open Tamalean.Core.Frontend
+tamarin_theory_file "dh.spthy"
 
-tamarin_theory DH
-
-builtins: diffie-hellman
-
-functions: sign/2, pk/1, verify/2, extract/1, true/0
-equations: extract(sign(m, k)) = m
-equations: verify(sign(m, k), pk(k)) = true
-
-/- `format` is the transparent constructor used for wire messages. -/
-functions: format/5, ex1/1, ex2/1, ex3/1, ex4/1, ex5/1
-equations:
-  ex1(format(x1, x2, x3, x4, x5)) = x1,
-  ex2(format(x1, x2, x3, x4, x5)) = x2,
-  ex3(format(x1, x2, x3, x4, x5)) = x3,
-  ex4(format(x1, x2, x3, x4, x5)) = x4,
-  ex5(format(x1, x2, x3, x4, x5)) = x5
-
-/- Environment rules. -/
-
-rule Register_key:
-  [ Fr(~skA) ]
-  -->
-  [ !Sk($A, ~skA), !Pubk($A, pk(~skA)), Out(pk(~skA)) ]
-
-rule Corrupt_Ltk:
-  [ !Sk($A, ~skA) ]
-  --[ Corrupt($A) ]->
-  [ Out(~skA) ]
-
-/- Alice (initiator). -/
-
-rule Alice_init:
-  [ Fr(~rid), !Sk(A, skA), !Pubk(B, pk(skB)) ]
-  -->
-  [ Setup_Alice(~rid, A, B, skA, skB) ]
-
-rule Alice_send:
-  [ Setup_Alice(ridA, A, B, skA, skB), Fr(~x) ]
-  -->
-  [ St_Alice_1(ridA, A, B, skA, skB, ~x), Out('g'^~x) ]
-
-rule Alice_recvAndSend:
-  let
-    msgIn = format('0', B, A, 'g'^x, Y)
-    mOut = format('1', A, B, Y, 'g'^x)
-    key = Y^x
-  in
-  [ St_Alice_1(ridA, A, B, skA, skB, x), In(sign(msgIn, skB)) ]
-  --[ IN_ALICE(Y, msgIn), Secret(A, B, key),
-     Running('R', 'I', <A, B, key>), Commit('I', 'R', <A, B, key>) ]->
-  [ St_Alice_2(ridA, A, B, skA, skB, x, Y), Out(sign(mOut, skA)) ]
-
-/- Bob (responder). -/
-
-rule Bob_init:
-  [ Fr(~rid), !Sk(B, skB), !Pubk(A, pk(skA)) ]
-  -->
-  [ Setup_Bob(~rid, B, A, skB, skA) ]
-
-rule Bob_recvAndSend:
-  let
-    mOut = format('0', B, A, X, 'g'^~y)
-    key = X^~y
-  in
-  [ Setup_Bob(ridB, B, A, skB, skA), Fr(~y), In(X) ]
-  --[ OUT_BOB(mOut), Running('I', 'R', <A, B, key>) ]->
-  [ St_Bob_1(ridB, B, A, skB, skA, ~y, X), Out(sign(mOut, skB)) ]
-
-rule Bob_recv:
-  let
-    msgIn = format('1', A, B, 'g'^y, X)
-    key = X^y
-  in
-  [ St_Bob_1(ridB, B, A, skB, skA, y, X), In(sign(msgIn, skA)) ]
-  --[ Commit('R', 'I', <A, B, key>), Secret(A, B, key) ]->
-  [ St_Bob_2(ridB, B, A, skB, skA, y, X) ]
-
-end
-
-namespace DH
-
-open Tamalean.Core
-
--- The model's namespace `DH`, after the theory's name, sits in the library's namespace
--- `Tamalean.Examples.DH`; Mathlib's linter for repeated namespace components would ask for
--- another name.
-set_option linter.dupNamespace false in
-/-- Protocol rules in the order in which they occur in the upstream model. -/
-def protocolRules : List (GLawfulProtocolRule protocolSig) :=
-  [Register_key, Corrupt_Ltk, Alice_init, Alice_send, Alice_recvAndSend,
-   Bob_init, Bob_recvAndSend, Bob_recv]
-
-end DH
 end Tamalean.Examples.DH

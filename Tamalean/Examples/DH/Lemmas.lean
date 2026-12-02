@@ -1,96 +1,136 @@
 module
 
-public import Tamalean.Examples.DH.Modulo
 public import Tamalean.Examples.DH.Types
-public import Tamalean.Examples.DH.Certified
-meta import Tamalean.Examples.DH.Modulo
+public import Tamalean.Examples.DH.Modulo
 meta import Tamalean.Examples.DH.Types
-meta import Tamalean.Examples.DH.Certified
-import Tamalean.Theories
-meta import Tamalean.Theories
+meta import Tamalean.Examples.DH.Modulo
 
 /-!
-# The seven lemmas of `dh.spthy`, proved
+# The other six lemmas of `dh.spthy`
 
-Every `lemma` of the upstream theory
-[`dh/model/dh.spthy`](https://github.com/viperproject/protocol-verification-refinement/blob/99938516dfd3612fbb6ec25d43ea88d06822453e/dh/model/dh.spthy)
-(`viperproject/protocol-verification-refinement`), each stated in `Properties.lean` in source
-order and proved here over the model of `Model.lean`, `DH.registry`.  Its equations are **all
-of the upstream ones** (`Modulo.dhE`):
+Each theorem below is a lemma of the file, as the reader states it (`Dh.Lemmas`): against the
+full attacker, which applies every function symbol, destructors included, as Tamarin's does, and
+modulo every equation of the file (`Modulo.dhE`).  The statements are over equivalence classes of
+terms and consult no normalizer (`ModuloTheory.Holds`, `ModuloTheory.Sat`).  `certify` proves each
+over the model's table refined by `types` (`Types.lean`), as Tamarin proves them over its sources
+refined by the sources lemma, with no ranking, no hint and no proof written by hand; the kernel
+checks every plan and every trace.
 
-* Tamarin's own Diffie–Hellman theory (`builtins: diffie-hellman`: AC `mult`, `inv`, `one`,
-  `DH_neutral`, Lankford's thirteen rules, `Tamalean.Theories.DHGroup`);
-* the model's six destructor equations;
-* the ground equation `verify(sign(m, k), pk(k)) = true` (`Modulo.verifyEq_mem`, by `decide`).
+| lemma | kind | proof | Tamarin 1.12.0 |
+|---|---|---|---|
+| `exec` | exists-trace (a trace is built and checked) | `certify 52` | 11 steps |
+| `ni_agreement_init` | non-injective agreement, initiator | `certify` | 7 steps |
+| `i_agreement_init` | injective agreement, initiator | `certify 60` | 33 steps |
+| `ni_agreement_resp` | non-injective agreement, responder | `certify` | 15 steps |
+| `i_agreement_resp` | injective agreement, responder | `certify 60` | 53 steps |
+| `forward_secrecy` | forward secrecy of the key | `certify` | 117 steps |
 
-**How each is proved.**  All seven lemmas are proved by `certify`, with no protocol-specific
-proof (`Certified.lean`, `Types.lean`).  The five security lemmas are found by the plan search
-and checked by the kernel.  Where Tamarin needs `types`, the search reads the model's table
-refined by it (`DH.baseRegistry_refinedTable`), as Tamarin refines its sources by a sources lemma.
-`exec`, an exists-trace lemma, is proved by a trace that `certify` builds from a leaf of its
-search and the kernel checks; no trace is written out.  `types`, the sources lemma, is proved by
-Tamarin's induction (`certify by_induction`), as Tamarin proves it, and refines the model's source
-table.
+`certify` searches and checks against the registry's attacker, and takes an all-traces lemma to
+the full attacker through the bridge (`ModuloTheory.holds_withDestructorConstructions_of_holds`),
+whose condition on the formula the kernel decides; a trace of the registry's attacker is one of
+the full attacker's (the inclusion), so `exec` needs no condition.
 
-The five security lemmas are `ModuloTheory.Holds DH.registry.withDestructorConstructions φ` for
-their formulas `φ` (what `tamarinProperty` abbreviates), i.e. statements **against the full
-attacker**, which applies every function symbol, destructors included, as Tamarin's does, and
-**modulo the equations**.  They are over equivalence classes and consult no normalizer
-(`ModuloTheory.Holds`).  Each is proved in the checker's normalized reading over the base model
-`DH.baseRegistry`, which has the same rules and every equation except the verify equation.  The
-proof is then transferred by `Modulo.holds_full_of_base`: the conservativity of the ground equation
-(`GroundExtension.holds`), the faithfulness of `DH.registry`'s carrier
-(`Modulo.registry_faithful`), and the bridge from the registry's attacker to the full one
-(`ModuloTheory.holds_withDestructorConstructions_of_holds`).  `types`, the sources lemma, is about
-`KU`, which that bridge does not take: it is `ModuloTheory.HoldsNonRedundant DH.registry φ`,
-over the registry's non-redundant traces (`Properties.types` says why).  `exec` is an
-exists-trace lemma, and `Properties.exec` is its statement against the full attacker, modulo the
-same equations (`ModuloTheory.Sat`).  `certify` searches for its trace over `DH.registry` itself,
-with the model's table refined by `types`, and the kernel checks the trace there; a trace of the
-registry's attacker is one of the full attacker's by the inclusion (`Certified.exec`).
+The exists-trace lemma `exec` is proved by a trace that `certify` builds, with no trace written
+out: the search for a proof of the formula's negation stops at the first leaf whose trace
+satisfies the formula (`Search.certifyData`).  The trace is the honest run, with each message
+relayed by the attacker's `irecv`, `coerce` and `isend` (`Modulo.honestRun` writes it out).
 
-**Model fidelity.**  Every rule and every equation of `dh.spthy` is registered, and so is
-Tamarin's implicit pairing with its two projection equations.  The verify
-equation is handled as Tamarin handles it: `verify` and `true` keep their construction rules,
-and a ground right-hand side gives no deconstruction rule.  `Tamalean/Test/Theories/DHGroundLayer.lean` shows that the
-equation makes the carrier identify strictly more terms.
+The contradiction that closes each non-injective proof is the one Tamarin finds by
+unification: Alice's key `Y^x` and Bob's key `X^y`, with `Y = 'g'^y` and `X = 'g'^x` among
+the branch's equations, are the same DH term.  The checker sees it by substituting the
+equations and comparing the open terms modulo the theory (`Refutation.Checker.openContra`).
+The injective proofs add the counterpart of Tamarin's split on the unifiers of the two
+sessions' keys `(g^y₁)^x₁ = (g^y₂)^x₂`: one case per way of identifying the nonces under
+which the two sides are equal modulo the theory (`Reduction.splitAtoms`; the others are
+dropped by the checker), each closed by nonce uniqueness and the linear session state
+(`freshUnique`, `consumerCollide`).
 
-**Attacker fidelity.**  The attacker is Tamarin's: construction steps log `KU` (as in Tamarin's
-`c_f` rules) and theory symbols have KD-side deconstruction rules (as Tamarin's `d_exp`).
-Without the latter the attacker was strictly weaker than Tamarin's
-(`Tamalean/Test/Attacker/XorGap.lean` replays an attack Tamarin finds that it could not).
-The security lemmas and `exec` are against the attacker that also has a construction rule for
-every destructor symbol, as Tamarin's has (`c_fst`, `c_extract`, …).
+The sources are the model's table refined by `types`, Tamarin's refined sources
+(`Dh.registry_refinedTable`): for a signature, the construction, and the receipt of Alice's or
+Bob's signed output with the sender's session solved; for a fresh name, `Corrupt_Ltk`'s output
+received, or the attacker's own name; and the table of the model's premise goals.  The table's
+entries are plans the kernel checks, citing `types`' theorem.
+
+This file is also the regression test for the sources, the checker's theory-aware closers
+(`openContra`, `sortedClash`, `atomDistinctClash`), the nonce split and the step merge
+(`nodeEq`): if the search or the sources change so that a plan is no longer found, it
+stops building.
 
 Every theorem below has axioms `[propext, Classical.choice, Quot.sound]`.
 -/
 
-public section
+@[expose] public section
 
-namespace Tamalean.Examples.DH.Lemmas
+namespace Tamalean.Examples.DH.Proofs
 
-open Tamalean.Core Tamalean.Examples.DH
+open Tamalean.Core Tamalean.Examples.DH.Dh
 
-/-- `lemma exec: exists-trace "Ex #i #j A B k. Commit('R','I',<A,B,k>)@i & Commit('I','R',<A,B,k>)@j"`,
-modulo all of `dh.spthy`'s equations, by a trace that `certify` builds. -/
-theorem exec : Properties.exec := Certified.exec
+/-- **`lemma exec: exists-trace`**, by a trace that `certify` builds and the kernel checks:
 
-/-- `lemma types [sources]`. -/
-theorem types : Properties.types := Types.types_proved
+    Ex #i #j A B k. Commit('R', 'I', <A, B, k>)@i & Commit('I', 'R', <A, B, k>)@j
+-/
+theorem exec : Lemmas.exec := by
+  certify 52
 
-/-- `lemma ni_agreement_init`, by plan search. -/
-theorem ni_agreement_init : Properties.niAgreementInit := Certified.ni_agreement_init
+/-- `exec`, unfolded: a valid trace of the full attacker modulo `dhE` in which the class of
+`Commit('R', 'I', <a, <b, k>>)` occurs at `i` and that of `Commit('I', 'R', <a, <b, k>>)` at `j`. -/
+theorem exec_unfolded :
+    existsTraceE registry.withDestructorConstructions.rules Modulo.dhE fun dt =>
+      ∃ (i j : Nat) (a b k : protocolSig.GTerm),
+        dt.actionAtIdx Modulo.dhE
+          (Quotient.mk (actionSetoid (Sig := protocolSig) Modulo.dhE)
+            (.ProtoAction .Commit
+              [.const "R", .const "I", .func .pair [a, .func .pair [b, k]]])) i ∧
+        dt.actionAtIdx Modulo.dhE
+          (Quotient.mk (actionSetoid (Sig := protocolSig) Modulo.dhE)
+            (.ProtoAction .Commit
+              [.const "I", .const "R", .func .pair [a, .func .pair [b, k]]])) j := by
+  obtain ⟨dt, htr, hfu, i, j, a, -, b, -, k, -, hi, hj⟩ := exec
+  exact ⟨dt, htr, hfu, i, j, a, b, k, hi, hj⟩
 
-/-- `lemma i_agreement_init`, by plan search. -/
-theorem i_agreement_init : Properties.iAgreementInit := Certified.i_agreement_init
+/-- **`lemma ni_agreement_init`**:
 
-/-- `lemma ni_agreement_resp`, by plan search. -/
-theorem ni_agreement_resp : Properties.niAgreementResp := Certified.ni_agreement_resp
+    All A B x #i. Commit('I', 'R', <A, B, x>)@i
+      ==> (Ex #j. Running('I', 'R', <A, B, x>)@j) | (Ex #k. Corrupt(A)@k) | (Ex #l. Corrupt(B)@l)
+-/
+theorem ni_agreement_init : Lemmas.ni_agreement_init := by
+  certify
 
-/-- `lemma i_agreement_resp`, by plan search. -/
-theorem i_agreement_resp : Properties.iAgreementResp := Certified.i_agreement_resp
+/-- **`lemma i_agreement_init`**:
 
-/-- `lemma forward_secrecy`, by plan search. -/
-theorem forward_secrecy : Properties.forwardSecrecy := Certified.forward_secrecy
+    All A B x #i. Commit('I', 'R', <A, B, x>)@i
+      ==> ((Ex #j. Running('I', 'R', <A, B, x>)@j)
+            & (All #ii. Commit('I', 'R', <A, B, x>)@ii ==> #i = #ii))
+        | (Ex #k. Corrupt(A)@k) | (Ex #l. Corrupt(B)@l)
+-/
+theorem i_agreement_init : Lemmas.i_agreement_init := by
+  certify 60
 
-end Tamalean.Examples.DH.Lemmas
+/-- **`lemma ni_agreement_resp`**:
+
+    All A B x #i. Commit('R', 'I', <A, B, x>)@i
+      ==> (Ex #j. Running('R', 'I', <A, B, x>)@j) | (Ex #k. Corrupt(A)@k) | (Ex #l. Corrupt(B)@l)
+-/
+theorem ni_agreement_resp : Lemmas.ni_agreement_resp := by
+  certify
+
+/-- **`lemma i_agreement_resp`**:
+
+    All A B x #i. Commit('R', 'I', <A, B, x>)@i
+      ==> ((Ex #j. Running('R', 'I', <A, B, x>)@j)
+            & (All #ii. Commit('R', 'I', <A, B, x>)@ii ==> #i = #ii))
+        | (Ex #k. Corrupt(A)@k) | (Ex #l. Corrupt(B)@l)
+-/
+theorem i_agreement_resp : Lemmas.i_agreement_resp := by
+  certify 60
+
+/-- **`lemma forward_secrecy`**: the agreed key stays secret unless an endpoint was corrupted
+before the claim:
+
+    All #i A B m. Secret(A, B, m)@i
+      ==> (not (Ex #j. K(m)@j)) | (Ex #j. Corrupt(A)@j & j < i) | (Ex #j. Corrupt(B)@j & j < i)
+-/
+theorem forward_secrecy : Lemmas.forward_secrecy := by
+  certify
+
+end Tamalean.Examples.DH.Proofs

@@ -221,8 +221,8 @@ example : (HeadTable.all Free.protocolSig.toGTermSignature).Law (GTheory.free Fr
 open Tamalean.Examples.DH in
 /-- **The signed Diffie–Hellman example**: its carrier, with the signature check as a ground
 equation, has the table's law, and its destructions pass the check. -/
-example : (heads DH.theorySymbols).Law DH.registry.theory ∧
-    chainReadersB DH.theorySymbols DH.registry DH.registryNormalDeduction.normal.inT = true :=
+example : (heads Dh.theorySymbols).Law Dh.registry.theory ∧
+    chainReadersB Dh.theorySymbols Dh.registry Dh.registryNormalDeduction.normal.inT = true :=
   ⟨headsLaw_withDestructors _ _ _ _, by decide +kernel⟩
 
 /-! ## Open and accessible positions -/

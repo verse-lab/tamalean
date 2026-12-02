@@ -242,8 +242,6 @@ import all Tamalean.Theories.DHGroup.MultRestricted
 import all Tamalean.Theories.DHGroup.NormalDeduction
 import all Tamalean.Theories.DHGroup.Normalize
 import all Tamalean.Theories.DHGroup.NormalizeSpec
-import all Tamalean.Theories.DHGroup.PossCover
-import all Tamalean.Theories.DHGroup.Possible
 import all Tamalean.Theories.DHGroup.Signed
 import all Tamalean.Theories.DHGroup.Swap
 import all Tamalean.Theories.DHGroup.Theory
@@ -379,7 +377,7 @@ example : Tamalean.Test.Spthy.DeepDestructors.Deep.registry.kdFromOutputsB = tru
   decide +kernel
 example : Tamalean.Test.Frontend.GroundEquations.GrPair.registry.kdFromOutputsB = true := by
   decide +kernel
-example : Tamalean.Examples.DH.DH.registry.kdFromOutputsB = true := by decide +kernel
+example : Tamalean.Examples.DH.Dh.registry.kdFromOutputsB = true := by decide +kernel
 example : Tamalean.Examples.Xor.LAK06.registry.kdFromOutputsB = true := by decide +kernel
 example : Tamalean.Test.Frontend.Builtins.FbMset.registry.kdFromOutputsB = true := by
   decide +kernel
@@ -1335,7 +1333,7 @@ private def ruleKinds {Sig : GProtocolSignature} (registry : GRuleRegistry Sig) 
 -- deconstruction rules of Diffie–Hellman and of xor, which conclude an application of the term
 -- they read, and the union deconstruction, whose `KD` premise is a union.  The rules of the
 -- destructor equations of such a model are destructor rules, its own too (`kd_extract`, …)
-#guard ruleKinds Tamalean.Examples.DH.DH.registry ==
+#guard ruleKinds Tamalean.Examples.DH.Dh.registry ==
   [("kd_extract", true), ("kd_ex1", true), ("kd_ex2", true), ("kd_ex3", true), ("kd_ex4", true),
    ("kd_ex5", true), ("kd_fst", true), ("kd_snd", true), ("d_exp_0", false), ("d_exp_1", false),
    ("d_mult_0", false), ("d_mult_1", false), ("d_inv_0", false)]
@@ -1358,15 +1356,15 @@ private def chainsThrough {Sig : GProtocolSignature} (registry : GRuleRegistry S
 -- theory deconstructions, the latter; the union deconstruction counts
 #guard Search.chainDepth ChainNested.registry (chainsThrough ChainNested.registry
   ["kd_unlock", "kd_snd", "kd_snd", "kd_snd", "kd_snd", "kd_snd"]) ⟨1⟩ 0 == 0
-#guard Search.chainDepth Tamalean.Examples.DH.DH.registry
-  (chainsThrough Tamalean.Examples.DH.DH.registry
+#guard Search.chainDepth Tamalean.Examples.DH.Dh.registry
+  (chainsThrough Tamalean.Examples.DH.Dh.registry
     ["kd_snd", "d_exp_0", "kd_fst", "d_exp_0", "d_inv_0"]) ⟨1⟩ 0 == 3
 #guard Search.chainDepth Tamalean.Test.Frontend.Builtins.FbMset.registry
   (chainsThrough Tamalean.Test.Frontend.Builtins.FbMset.registry
     ["kd_snd", "d_mun", "kd_fst", "d_mun"]) ⟨1⟩ 0 == 2
 -- the chains toward another premise are not counted
-#guard Search.chainDepth Tamalean.Examples.DH.DH.registry
-  (chainsThrough Tamalean.Examples.DH.DH.registry ["d_exp_0", "d_exp_0"]) ⟨1⟩ 1 == 0
+#guard Search.chainDepth Tamalean.Examples.DH.Dh.registry
+  (chainsThrough Tamalean.Examples.DH.Dh.registry ["d_exp_0", "d_exp_0"]) ⟨1⟩ 1 == 0
 
 namespace ChainNested
 

@@ -43,7 +43,7 @@ open Tamalean.Core Tamalean.Core.Refutation.Checker
 
 section DH
 
-open Tamalean.Examples.DH.DH
+open Tamalean.Examples.DH.Dh
 
 -- The equations of `dh.spthy`, ground equation included, and of its base model mention no name.
 #guard (ModuloTheory.equations registry).nameFree

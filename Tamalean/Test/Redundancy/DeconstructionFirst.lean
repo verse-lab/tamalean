@@ -233,8 +233,6 @@ import all Tamalean.Theories.DHGroup.MultRestricted
 import all Tamalean.Theories.DHGroup.NormalDeduction
 import all Tamalean.Theories.DHGroup.Normalize
 import all Tamalean.Theories.DHGroup.NormalizeSpec
-import all Tamalean.Theories.DHGroup.PossCover
-import all Tamalean.Theories.DHGroup.Possible
 import all Tamalean.Theories.DHGroup.Signed
 import all Tamalean.Theories.DHGroup.Swap
 import all Tamalean.Theories.DHGroup.Theory

@@ -242,9 +242,9 @@ example : Refutation.Checker.ReductionEvidence.kdBeforeKu
       (R := HasRedundancyCriteria.criteria (registry := Tamalean.Test.Spthy.DHExponent.registry))
       = true ∧
     Refutation.Checker.ReductionEvidence.kdBeforeKu
-      (R := HasRedundancyCriteria.criteria (registry := Tamalean.Examples.DH.DH.registry)) = true ∧
+      (R := HasRedundancyCriteria.criteria (registry := Tamalean.Examples.DH.Dh.registry)) = true ∧
     Refutation.Checker.ReductionEvidence.kdBeforeKu
-      (R := HasRedundancyCriteria.criteria (registry := Tamalean.Examples.DH.DH.baseRegistry))
+      (R := HasRedundancyCriteria.criteria (registry := Tamalean.Examples.DH.Dh.baseRegistry))
       = true := by decide
 
 /-! ## Axioms -/
@@ -261,7 +261,7 @@ run_meta do
       ``Tamalean.Theories.DHGroup.DeductionRequirements.orderClosure,
       ``Tamalean.Theories.DHGroup.DeductionRequirements.order,
       ``DhEcho.registryDeductionOrder, ``DhEchoSecret.registryDeductionOrder,
-      ``Tamalean.Examples.DH.DH.registryDeductionOrder,
+      ``Tamalean.Examples.DH.Dh.registryDeductionOrder,
       ``Tamalean.Test.Spthy.DHExponent.registryDeductionOrder,
       ``Echo.eliminate_echoed, ``Chains.echo_secret] do
     for ax in ← Lean.collectAxioms thm do

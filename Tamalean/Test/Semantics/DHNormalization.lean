@@ -26,7 +26,7 @@ public section
 
 namespace Tamalean.Test.Semantics.DHNormalization
 
-open Tamalean.Core Tamalean.Examples.DH.DH
+open Tamalean.Core Tamalean.Examples.DH.Dh
 
 abbrev T := GTerm protocolSig.toGTermSignature
 

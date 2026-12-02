@@ -1,8 +1,10 @@
 module
 
-public import Tamalean.Examples.DH.Certified
+public import Tamalean.Examples.DH.Types
+public import Tamalean.Test.Frontend.DHModel
 public import Tamalean.Test.Tactics.GrindLeaves
-meta import Tamalean.Examples.DH.Certified
+meta import Tamalean.Examples.DH.Types
+meta import Tamalean.Test.Frontend.DHModel
 meta import Tamalean.Test.Tactics.GrindLeaves
 
 /-!
@@ -23,21 +25,14 @@ does not close (it sees `T.normTerm` as an uninterpreted function): the harness 
 
 namespace Tamalean.Test.Tactics.CertifyWithoutLemmaSet
 
-open Tamalean.Core Tamalean.Examples.DH
+open Tamalean.Core Tamalean.Examples.DH Tamalean.Test.Frontend
 
 /-- A lemma set for the DH model that states nothing: `grind` gets the translation lemmas alone. -/
 local instance (priority := high) noLemmaSet :
-    Tamalean.Core.Refutation.Leaf.LeafTheory DH.baseRegistry where
+    Tamalean.Core.Refutation.Leaf.LeafTheory Dh.registry where
   fact := True
   proof := trivial
   attrs := []
-
-/--
-info: Tamalean.Examples.DH.Certified.niAgreementInit_base: 4 leaves; 4 by a reflected closer (clashEquation ×1, openContra ×2, freshTwiceClash ×1), the leaf tactics close 3, not 1 (openContra)
-total: 4 leaves; 0 in Lean's context, all closed; 4 by a reflected closer, of which the leaf tactics close 3; axioms: propext, Classical.choice, Quot.sound
--/
-#guard_msgs in
-#grind_leaves certify [Tamalean.Examples.DH.Certified.niAgreementInit_base]
 
 set_option tamalean.certifyStats true in
 /--
@@ -46,11 +41,18 @@ info: certify: plan of 12 nodes, 4 leaves, all by a reflected closer: clashEquat
 info: certify: census: solveAction 3, decomposeFormula 2, freshUnique 1, nodeEq 1, solvePremise 1; 0 substitute steps right after a source case or table entry; 4 nodes below a fresh name's source, 3 of them below a freshUnique at its case
 -/
 #guard_msgs in
-/-- `ni_agreement_init` over the base model, by `certify`, with the lemma set that states
-nothing: every leaf by a reflected closer. -/
+/-- `ni_agreement_init` against the registry's attacker, by `certify`, with the lemma set that
+states nothing: every leaf by a reflected closer. -/
 theorem niAgreementInit_noLemmaSet :
-    ModuloTheory.Holds DH.baseRegistry Properties.niAgreementInitFormula := by
+    ModuloTheory.Holds Dh.registry DHModel.niAgreementInitFormula := by
   certify
+
+/--
+info: niAgreementInit_noLemmaSet: 4 leaves; 4 by a reflected closer (clashEquation ×1, openContra ×2, freshTwiceClash ×1), the leaf tactics close 3, not 1 (openContra)
+total: 4 leaves; 0 in Lean's context, all closed; 4 by a reflected closer, of which the leaf tactics close 3; axioms: propext, Classical.choice, Quot.sound
+-/
+#guard_msgs in
+#grind_leaves certify [niAgreementInit_noLemmaSet]
 
 /--
 info: 'Tamalean.Test.Tactics.CertifyWithoutLemmaSet.niAgreementInit_noLemmaSet' depends on axioms: [propext,

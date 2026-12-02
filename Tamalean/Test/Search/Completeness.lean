@@ -2,11 +2,11 @@ module
 
 public import Tamalean.Core.Search.Completeness
 public import Tamalean.Examples.Minimal.Properties
-public import Tamalean.Examples.DH.Properties
+public import Tamalean.Test.Frontend.DHModel
 public import Tamalean.Engine.Tactics.RefutationInteractive
 meta import Tamalean.Core.Search.Completeness
 meta import Tamalean.Examples.Minimal.Properties
-meta import Tamalean.Examples.DH.Properties
+meta import Tamalean.Test.Frontend.DHModel
 meta import Tamalean.Engine.Tactics.RefutationInteractive
 import all Tamalean.Core
 import all Tamalean.Core.EngineNames
@@ -208,7 +208,6 @@ import all Tamalean.Core.Theory.TheorySound
 import all Tamalean.Core.Theory.UnionNormalForm
 import all Tamalean.Core.Theory.VariantsSound
 import all Tamalean.Examples.DH.Model
-import all Tamalean.Examples.DH.Properties
 import all Tamalean.Examples.Minimal.MinimalPSK
 import all Tamalean.Examples.Minimal.Pattern
 import all Tamalean.Examples.Minimal.Properties
@@ -233,8 +232,6 @@ import all Tamalean.Theories.DHGroup.MultRestricted
 import all Tamalean.Theories.DHGroup.NormalDeduction
 import all Tamalean.Theories.DHGroup.Normalize
 import all Tamalean.Theories.DHGroup.NormalizeSpec
-import all Tamalean.Theories.DHGroup.PossCover
-import all Tamalean.Theories.DHGroup.Possible
 import all Tamalean.Theories.DHGroup.Signed
 import all Tamalean.Theories.DHGroup.Swap
 import all Tamalean.Theories.DHGroup.Theory
@@ -1823,15 +1820,15 @@ The Diffie–Hellman example is outside the scope by its carrier, which has an e
 Its rules and the seed of its lemma `ni_agreement_init`, whose names `'I'` and `'R'` the frontend
 reads from Lean strings, have no name with a prime. -/
 
-example : Tamalean.Examples.DH.DH.registry.unprimedNamesB = true := by decide +kernel
+example : Tamalean.Examples.DH.Dh.registry.unprimedNamesB = true := by decide +kernel
 
 /-- No rule of the Diffie–Hellman example logs a `KU` or a `K` together with another action. -/
-example : Tamalean.Examples.DH.DH.registry.attackerActionsAloneB = true := by decide +kernel
+example : Tamalean.Examples.DH.Dh.registry.attackerActionsAloneB = true := by decide +kernel
 
 /-- error: formulas: true, noDestructor: true, guarded: true, existentials: true, universals: true, binders: true, names: true, wellFormed: true -/
 #guard_msgs in
-example : ModuloTheory.HoldsNonRedundant Tamalean.Examples.DH.DH.registry
-    Tamalean.Examples.DH.Properties.niAgreementInitFormula := by
+example : ModuloTheory.HoldsNonRedundant Tamalean.Examples.DH.Dh.registry
+    Tamalean.Test.Frontend.DHModel.niAgreementInitFormula := by
   refute_enter
   seed_in_scope
 

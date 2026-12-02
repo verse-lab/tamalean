@@ -216,13 +216,9 @@ import all Tamalean.Core.Theory.TheorySound
 import all Tamalean.Core.Theory.UnionNormalForm
 import all Tamalean.Core.Theory.VariantsSound
 import all Tamalean.Examples.DH
-import all Tamalean.Examples.DH.Certified
 import all Tamalean.Examples.DH.Lemmas
 import all Tamalean.Examples.DH.Model
 import all Tamalean.Examples.DH.Modulo
-import all Tamalean.Examples.DH.PossibilityLaw
-import all Tamalean.Examples.DH.Properties
-import all Tamalean.Examples.DH.SourcesGroup
 import all Tamalean.Examples.DH.Types
 import all Tamalean.Examples.Minimal
 import all Tamalean.Examples.Minimal.CertifiedProofs
@@ -268,8 +264,6 @@ import all Tamalean.Theories.DHGroup.MultRestricted
 import all Tamalean.Theories.DHGroup.NormalDeduction
 import all Tamalean.Theories.DHGroup.Normalize
 import all Tamalean.Theories.DHGroup.NormalizeSpec
-import all Tamalean.Theories.DHGroup.PossCover
-import all Tamalean.Theories.DHGroup.Possible
 import all Tamalean.Theories.DHGroup.Signed
 import all Tamalean.Theories.DHGroup.Swap
 import all Tamalean.Theories.DHGroup.Theory
