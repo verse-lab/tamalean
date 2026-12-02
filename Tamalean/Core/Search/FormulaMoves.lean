@@ -536,7 +536,7 @@ theorem acceptedMoves_eq_nil {registry : GRuleRegistry Sig}
       (fun _ _ hr _ => dck_of_mem_collisionMoves hr)
       (fun _ _ hr hm => by rw [searchAccept_fst hm]; exact dck_of_mem_eagerMoves hr)
       (fun _ _ hr _ => dck_of_mem_equationMoves hr) (fun _ _ hr _ => dck_of_saturationStep? hr)
-      hm) (hall m (List.mem_singleton_self _))
+      (fun _ _ hd => hd) hm) (hall m (List.mem_singleton_self _))
   rename_i hs
   refine ⟨(simplificationMove?_eq_none hs).2.2.2.2.2, fun m hm => ?_⟩
   cases hd : m.1.dataChecked

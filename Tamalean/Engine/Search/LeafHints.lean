@@ -261,17 +261,33 @@ def caseRules (ctx c : Ctx Sig) : String :=
 proof Tamarin saves: `plan` at `ctx`, whose supply is `next`, walked as `leafPlanOf` walks it, one
 line per step (`tamarinStepText`) and per case of a step with several, indented by depth.  A case
 names the rules of the steps it adds (`caseRules`); a case the syntactic closer closes, or a
-leaf, ends in `by contradiction`.  For the measurements only. -/
+leaf, ends in `by contradiction`.  A split that Tamarin's equation store applies as it simplifies
+itself (`collapses`) is a step of its simplifier, in brackets, followed by the steps of the case
+the store keeps, if it keeps one.  For the measurements only. -/
 partial def tamarinTrace (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (depth : Nat)
     (next : Supply) (ctx : Ctx Sig) : Plan Sig → List String
   | .close _ => ["".pushn ' ' (2 * depth) ++ "by contradiction"]
   | .reduce r cases =>
       let pad := "".pushn ' ' (2 * depth)
-      let head := pad ++ tamarinStepText ctx r
       match checkReductionFromG registry D next ctx r with
-      | none => [head, pad ++ "  (does not apply)"]
-      | some [] => [head, pad ++ "by contradiction"]
+      | none => [pad ++ tamarinStepText ctx r, pad ++ "  (does not apply)"]
+      | some [] => [pad ++ tamarinStepText ctx r, pad ++ "by contradiction"]
       | some ctxs =>
+          -- a split the equation store applies (`collapses`) is a step of Tamarin's simplifier,
+          -- in brackets, with the case the store keeps, if any, and not the others
+          if collapses registry D next ctx r then
+            let (lines, _) := ctxs.foldl (fun (acc, ps) br =>
+                if prunedCase registry br.2 then (acc, ps)
+                else match ps with
+                  | p :: ps =>
+                      (if storeCloses registry br.2 then acc
+                        else acc ++ tamarinTrace registry D depth br.1 br.2 p, ps)
+                  | [] => (acc, []))
+              ((#[] : Array String).toList, cases)
+            (pad ++ s!"[{reductionTag r}]") ::
+              (if lines.isEmpty then [pad ++ "by contradiction"] else lines)
+          else
+          let head := pad ++ tamarinStepText ctx r
           let (lines, _) := ctxs.zipIdx.foldl (fun (acc, ps) (br, i) =>
               let label := if ctxs.length == 1 then [] else
                 [s!"{pad}  case {i + 1}/{ctxs.length} {caseRules ctx br.2}"]

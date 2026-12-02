@@ -886,6 +886,20 @@ theorem dac_of_mem_rankedMoves {registry : GRuleRegistry Sig}
     (hlaw : registry.theory.ShapeLaw) (hd : Passes ShapeTest.scope ctx)
     (h : m ∈ rankedMoves registry D ctx memo next) :
     m.1.dataPasses (.concrete GTerm.unprimed) = true := by
+  have hacross : ∀ m, m ∈ acrossTierMoves registry D ctx memo next →
+      m.1.dataPasses (.concrete GTerm.unprimed) = true := by
+    intro m h
+    refine of_mem_acrossTierMoves
+        (Q := fun m => m.1.dataPasses (.concrete GTerm.unprimed) = true) ?_
+        (fun _ hm => dac_of_nameTermMove? hm) (fun _ hm => dac_of_evaluationMove? hm)
+        (fun _ _ hr _ => dac_of_saturationStep? hlaw hd hr) h
+    intro r m hm hr
+    rw [searchAccept_fst hm]
+    rcases hr with hr | hr | hr | hr
+    · exact dac_of_mem_splitAtomsMoves hr
+    · exact dac_of_mem_splitEqMoves hr
+    · exact dac_of_mem_chaseMoves hr
+    · exact dac_of_mem_laterTierMoves hd hr
   unfold rankedMoves at h
   split at h
   · rename_i m' hm'
@@ -895,18 +909,9 @@ theorem dac_of_mem_rankedMoves {registry : GRuleRegistry Sig}
       (fun _ _ hr _ => dac_of_mem_collisionMoves hr)
       (fun _ _ hr hm => by rw [searchAccept_fst hm]; exact dac_of_mem_eagerMoves hr)
       (fun _ _ hr _ => dac_of_mem_equationMoves hr)
-      (fun _ _ hr _ => dac_of_saturationStep? hlaw hd hr) hm'
-  · refine of_mem_acrossTierMoves
-      (Q := fun m => m.1.dataPasses (.concrete GTerm.unprimed) = true) ?_
-      (fun _ hm => dac_of_nameTermMove? hm) (fun _ hm => dac_of_evaluationMove? hm)
-      (fun _ _ hr _ => dac_of_saturationStep? hlaw hd hr) h
-    intro r m hm hr
-    rw [searchAccept_fst hm]
-    rcases hr with hr | hr | hr | hr
-    · exact dac_of_mem_splitAtomsMoves hr
-    · exact dac_of_mem_splitEqMoves hr
-    · exact dac_of_mem_chaseMoves hr
-    · exact dac_of_mem_laterTierMoves hd hr
+      (fun _ _ hr _ => dac_of_saturationStep? hlaw hd hr)
+      (fun m h _ => hacross m h) hm'
+  · exact hacross _ h
 
 /-- **Every move the search takes supplies data without a public name with a prime**, on a context
 that passes the scope's tests, over a carrier with the shape law: `acceptedMoves` keeps moves of

@@ -93,8 +93,8 @@ do not close them, and trying takes the command past the default heartbeats. -/
 info: no_name: 0 leaves, all in Lean's context and closed
 no_hash: 4 leaves; 4 by a reflected closer (freshTwiceClash ×3, groupConflict ×1), the leaf tactics close 1, not 0 (freshTwiceClash), 1 (freshTwiceClash), 2 (freshTwiceClash)
 no_hash_odd: 2 leaves; 2 by a reflected closer (groupConflict ×2), all closed by the leaf tactics too
-read_mixed: 3 leaves; 3 by a reflected closer (openContra ×2, freshTwiceClash ×1), all closed by the leaf tactics too
-total: 9 leaves; 0 in Lean's context, all closed; 9 by a reflected closer, of which the leaf tactics close 6; axioms: propext, Classical.choice, Quot.sound
+read_mixed: 4 leaves; 4 by a reflected closer (atomDistinctClash ×1, openContra ×2, freshTwiceClash ×1), all closed by the leaf tactics too
+total: 10 leaves; 0 in Lean's context, all closed; 10 by a reflected closer, of which the leaf tactics close 7; axioms: propext, Classical.choice, Quot.sound
 -/
 #guard_msgs in
 set_option maxHeartbeats 400000 in

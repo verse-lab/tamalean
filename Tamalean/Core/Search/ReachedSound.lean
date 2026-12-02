@@ -522,11 +522,116 @@ theorem searchAccept_pruned {registry : GRuleRegistry Sig}
 
 /-! ## The moves of the simplification tiers -/
 
+/-- **A move the search accepts of a split, a chase or a later tier's generator is a goal move it
+may take** (`acrossTierMoves`). -/
+theorem mem_acrossTierMoves_of_accept {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+    {ctx : Ctx Sig} {memo : Memo Sig} {next : Supply} {r : Reduction Sig}
+    {m : Reduction Sig × List (Supply × Ctx Sig)}
+    (hr : r ∈ splitAtomsMoves registry ctx ∨ r ∈ chaseMoves registry D ctx memo next ∨
+      r ∈ laterTierMoves registry D ctx memo next)
+    (ha : searchAccept registry D next ctx r = some m) :
+    m ∈ acrossTierMoves registry D ctx memo next := by
+  unfold acrossTierMoves goalMovesAcross
+  refine List.mem_filterMap.mpr ⟨acceptedGoal registry D next ctx r, ?_, ha⟩
+  simp only [List.mem_append, List.mem_map]
+  rcases hr with hr | hr | hr
+  · exact .inl (.inl (.inl (.inl (.inl (acceptedGoal_mem_splitGoals hr)))))
+  · exact .inl (.inl (.inl (.inl (.inr ⟨r, hr, rfl⟩))))
+  · rcases mem_keepFirst (seen := chaseMoves registry D ctx memo next) hr with hk | hk
+    · exact .inr ⟨r, hk, rfl⟩
+    · exact .inl (.inl (.inl (.inl (.inr ⟨r, hk, rfl⟩))))
+
+/-- **The evaluation by variants is a goal move the search may take** (`acrossTierMoves`). -/
+theorem mem_acrossTierMoves_of_evaluationMove? {registry : GRuleRegistry Sig}
+    {D : CriteriaData Sig} {ctx : Ctx Sig} {memo : Memo Sig} {next : Supply}
+    {m : Reduction Sig × List (Supply × Ctx Sig)}
+    (h : evaluationMove? registry ctx next = some m) :
+    m ∈ acrossTierMoves registry D ctx memo next := by
+  unfold acrossTierMoves goalMovesAcross
+  refine List.mem_filterMap.mpr ⟨{ move := m.1, run := Thunk.pure (some m) }, ?_, rfl⟩
+  simp only [List.mem_append]
+  exact .inl (.inl (.inr (by rw [h]; exact List.mem_singleton_self _)))
+
+/-- **A split of a `KU` before its chase is a move of `rawAttackerMoves` past every bound**
+(`kuSplitMoves`): it reads the premises and the logged `KU`s as `rawAttackerMoves` does, and keeps
+its splits only. -/
+theorem mem_rawAttackerMoves_of_mem_kuSplitMoves {registry : GRuleRegistry Sig}
+    {D : CriteriaData Sig} {ctx : Ctx Sig} {memo : Memo Sig} {next : Supply} {r : Reduction Sig}
+    (h : r ∈ kuSplitMoves registry D ctx memo) :
+    r ∈ rawAttackerMoves registry D ctx memo next false false := by
+  unfold kuSplitMoves at h
+  unfold rawAttackerMoves
+  rcases List.mem_append.mp h with h | h
+  · obtain ⟨⟨F, s⟩, hp, hf⟩ := List.mem_filterMap.mp h
+    refine List.mem_append_left _ (List.mem_filterMap.mpr ⟨(F, s), hp, ?_⟩)
+    simp only [Bool.false_and, Bool.false_eq_true, ite_false]
+    dsimp only at hf
+    -- the gate: only where it lets the premise through
+    cases hg : premiseGate registry D ctx memo F false false <;>
+      simp only [hg, Bool.not_true, Bool.not_false, Bool.false_eq_true, ite_true, ite_false,
+        reduceCtorEq] at hf ⊢
+    -- the chase by the rules, of a `KU`: its split
+    cases hm : rawAttackerMove? registry D ctx F s with
+    | none => simp [hm] at hf
+    | some r' =>
+        cases F <;> simp only [hm, reduceCtorEq] at hf ⊢
+        simp [hf]
+  · obtain ⟨⟨t, s⟩, hl, hf⟩ := List.mem_filterMap.mp h
+    refine List.mem_append_right _ ?_
+    simp only [Bool.false_and, Bool.false_eq_true, ite_false]
+    refine List.mem_filterMap.mpr ⟨(t, s), hl, ?_⟩
+    obtain ⟨r', hr', hk⟩ := Option.bind_eq_some_iff.mp hf
+    dsimp only
+    rw [hr', Option.map_some, hk, Option.getD_some]
+
+/-- **The split the simplification of the equation store applies is a goal move the search may
+take** (`acrossTierMoves`): it is one of the splits on variants the goal tiers offer
+(`variantSplitGoals`), with the cases the search takes; so every property of the goal moves holds
+of it. -/
+theorem mem_acrossTierMoves_of_collapseMove? {registry : GRuleRegistry Sig}
+    {D : CriteriaData Sig} {ctx : Ctx Sig} {memo : Memo Sig} {next : Supply}
+    {m : Reduction Sig × List (Supply × Ctx Sig)}
+    (h : collapseMove? registry D ctx memo next = some m) :
+    m ∈ acrossTierMoves registry D ctx memo next := by
+  unfold collapseMove? at h
+  obtain ⟨g, hg, hgm⟩ := List.exists_of_findSome?_eq_some h
+  split at hgm
+  · obtain ⟨hrun, _⟩ := Option.filter_eq_some_iff.mp hgm
+    unfold variantSplitGoals at hg
+    simp only [List.mem_append, List.mem_map, List.mem_filter] at hg
+    rcases hg with ⟨r, (⟨hr, _⟩ | hr), rfl⟩ | hg
+    · exact mem_acrossTierMoves_of_accept (.inr (.inr (by simp [laterTierMoves, hr]))) hrun
+    · have hr := mem_rawAttackerMoves_of_mem_kuSplitMoves (next := next) hr
+      exact mem_acrossTierMoves_of_accept (.inr (.inr (by simp [laterTierMoves, hr]))) hrun
+    · cases he : evaluationMove? registry ctx next with
+      | none => rw [he] at hg; cases hg
+      | some m' =>
+          rw [he] at hg
+          obtain rfl := List.mem_singleton.mp hg
+          cases hrun
+          exact mem_acrossTierMoves_of_evaluationMove? he
+  · cases hgm
+
+/-- **The data of the split the simplification of the equation store applies pass the search's
+tests** (`Reduction.dataChecked`): it takes the cases the search takes of a goal move
+(`GoalMove.taken`). -/
+theorem dataChecked_of_collapseMove? {registry : GRuleRegistry Sig}
+    {D : CriteriaData Sig} {ctx : Ctx Sig} {memo : Memo Sig} {next : Supply}
+    {m : Reduction Sig × List (Supply × Ctx Sig)}
+    (h : collapseMove? registry D ctx memo next = some m) : m.1.dataChecked = true := by
+  unfold collapseMove? at h
+  obtain ⟨g, _, hgm⟩ := List.exists_of_findSome?_eq_some h
+  split at hgm
+  · exact (Option.filter_eq_some_iff.mp hgm).2
+  · cases hgm
+
 /-- **A property of the move of the simplification tiers** (`simplificationMove?`), from the
 property of the move of each tier: the substitution, the solution in a group, a collision the
 search takes with its cases (`collisionCases`), an eager move the search accepts
 (`searchAccept`), a move on the goal's equations with its checked cases, kept where they progress
-or where there are none, and an instance with its checked cases. -/
+or where there are none, an instance with its checked cases, and a goal move the search may take
+whose data pass its tests, which the split the equation store applies is
+(`mem_acrossTierMoves_of_collapseMove?`). -/
 theorem of_simplificationMove? {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
     {ctx : Ctx Sig} {memo : Memo Sig} {next : Supply}
     {Q : Reduction Sig × List (Supply × Ctx Sig) → Prop}
@@ -540,6 +645,7 @@ theorem of_simplificationMove? {registry : GRuleRegistry Sig} {D : CriteriaData 
       prunedCases registry next ctx r = some cs → Q (r, cs))
     (hsat : ∀ r cs, saturationStep? registry ctx memo next = some r →
       prunedCases registry next ctx r = some cs → Q (r, cs))
+    (hacross : ∀ m, m ∈ acrossTierMoves registry D ctx memo next → m.1.dataChecked = true → Q m)
     {m : Reduction Sig × List (Supply × Ctx Sig)}
     (h : simplificationMove? registry D ctx memo next = some m) : Q m := by
   unfold simplificationMove? at h
@@ -576,9 +682,13 @@ theorem of_simplificationMove? {registry : GRuleRegistry Sig} {D : CriteriaData 
         exact heq r _ hr (by assumption)
       · cases hr'
     · cases hr'
-  · obtain ⟨r, hr, hr'⟩ := Option.bind_eq_some_iff.mp h
+  split at h
+  · rename_i m' hm'
+    cases h
+    obtain ⟨r, hr, hr'⟩ := Option.bind_eq_some_iff.mp hm'
     obtain ⟨cs, hcs, rfl⟩ := Option.map_eq_some_iff.mp hr'
     exact hsat r cs hr hcs
+  · exact hacross m (mem_acrossTierMoves_of_collapseMove? h) (dataChecked_of_collapseMove? h)
 
 /-- **Where the simplification tiers have no move, none of them has one**: no substitution, no
 solution in a group, no collision the search takes (`collisionCases`), no eager move it accepts
@@ -612,7 +722,10 @@ theorem simplificationMove?_eq_none {registry : GRuleRegistry Sig} {D : Criteria
   split at h
   · cases h
   rename_i heq
-  refine ⟨hsub, hgroup, fun r hr => ?_, fun r hr => ?_, fun r hr cs hcs => ?_, h⟩
+  split at h
+  · cases h
+  rename_i hsat
+  refine ⟨hsub, hgroup, fun r hr => ?_, fun r hr => ?_, fun r hr cs hcs => ?_, hsat⟩
   · have := List.findSome?_eq_none_iff.mp hcol r hr
     cases hc : collisionCases registry D next ctx r (readCtx ctx) with
     | none => rfl
@@ -737,6 +850,14 @@ theorem mem_acceptedMoves_pruned {registry : GRuleRegistry Sig}
     prunedCasesR registry D next ctx m.1 = some m.2 := by
   unfold acceptedMoves at h
   replace h := (List.mem_filter.mp h).1
+  have hacross : ∀ m, m ∈ acrossTierMoves registry D ctx memo next →
+      prunedCasesR registry D next ctx m.1 = some m.2 := fun _ h =>
+    of_mem_acrossTierMoves
+      (Q := fun m => prunedCasesR registry D next ctx m.1 = some m.2)
+      (fun _ _ hm _ => searchAccept_pruned hm)
+      (fun _ hm => nameTermMove?_pruned hm) (fun _ hm => evaluationMove?_pruned hm)
+      (fun _ _ hr hcs => prunedCasesR_of_prunedCases (ne_solveAction_of_saturationStep? hr)
+        (ne_solvePremise_of_saturationStep? hr) (ne_chainStep_of_saturationStep? hr) hcs) h
   unfold rankedMoves at h
   split at h
   · rename_i m' hm'
@@ -746,15 +867,11 @@ theorem mem_acceptedMoves_pruned {registry : GRuleRegistry Sig}
       (fun _ _ _ hcs => collisionCases_pruned hcs) (fun _ _ _ hm => searchAccept_pruned hm)
       (fun r _ hmem hcs => ?_)
       (fun _ _ hr hcs => prunedCasesR_of_prunedCases (ne_solveAction_of_saturationStep? hr)
-        (ne_solvePremise_of_saturationStep? hr) (ne_chainStep_of_saturationStep? hr) hcs) hm'
+        (ne_solvePremise_of_saturationStep? hr) (ne_chainStep_of_saturationStep? hr) hcs)
+      (fun m h _ => hacross m h) hm'
     exact prunedCasesR_of_prunedCases (ne_solveAction_of_mem_equationMoves hmem)
       (ne_solvePremise_of_mem_equationMoves hmem) (ne_chainStep_of_mem_equationMoves hmem) hcs
-  · refine of_mem_acrossTierMoves
-      (Q := fun m => prunedCasesR registry D next ctx m.1 = some m.2)
-      (fun _ _ hm _ => searchAccept_pruned hm)
-      (fun _ hm => nameTermMove?_pruned hm) (fun _ hm => evaluationMove?_pruned hm)
-      (fun _ _ hr hcs => prunedCasesR_of_prunedCases (ne_solveAction_of_saturationStep? hr)
-        (ne_solvePremise_of_saturationStep? hr) (ne_chainStep_of_saturationStep? hr) hcs) h
+  · exact hacross _ h
 
 /-! ## The leaves of the search, of a plan, of a step tactic are reached -/
 

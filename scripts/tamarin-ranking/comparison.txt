@@ -126,9 +126,69 @@ ni_agreement_resp: 7 steps agree, 1 agree up to an instance, 0 in another order,
     = St_Alice_1( ridA, A, B, skA, skB, x ) ▶₀ #i
         = !KU( sign(format('0', $A.1, $A, 'g'^~x, Y), ~skA.1) ) @ #vk.1
           case Bob_recvAndSend / Register_key+fr+Bob_init+Bob_recvAndSend+isend+irecv+coerce
-            ↕ solved later by the plan: !KU( 'g'^(~x*~y) ) @ #vk.1
-              plan first:  splitEqs(0)
-              plan later:  !KU( exp('g', mult(?8, ?18)) ) @ #3
+            = !KU( 'g'^(~x*~y) ) @ #vk.1
+              case Alice_recvAndSend_case_01 / ·
+              case Alice_recvAndSend_case_02 / —
+                - Tamarin only: !KU( sign(format('0', $A.3, $A.2, 'g'^~x.1, 'g'^(~x*~y)), ~skA.4) ) @ #vk.3
+              case Alice_recvAndSend_case_03 / —
+                - Tamarin only: !KU( ~y ) @ #vk.4
+              case Alice_recvAndSend_case_04 / —
+                - Tamarin only: !KU( ~x ) @ #vk.4
+              case Alice_recvAndSend_case_05 / —
+              case Alice_recvAndSend_case_06 / —
+              case Alice_recvAndSend_case_07 / —
+                - Tamarin only: !KU( sign(format('0', $A.3, $A.2, 'g'^~x.2, 'g'^(~x*~y*x.1)), ~skA.4) ) @ #vk.3
+              case Alice_recvAndSend_case_08 / —
+                - Tamarin only: !KU( sign(format('0', $A.3, $A.2, 'g'^~x.2, 'g'^(~x*~y*inv(x.1))), ~skA.4) ) @ #vk.3
+              case Alice_recvAndSend_case_09 / —
+                - Tamarin only: !KU( ~x ) @ #vk.5
+              case Alice_recvAndSend_case_10 / —
+                - Tamarin only: !KU( ~y ) @ #vk.5
+              case Alice_recvAndSend_case_11 / —
+                - Tamarin only: !KU( ~x ) @ #vk.6
+              case Alice_recvAndSend_case_12 / —
+                - Tamarin only: !KU( ~y ) @ #vk.6
+              case Alice_recvAndSend_case_13 / —
+                - Tamarin only: !KU( sign(format('0', $A.3, $A.2, 'g'^~x.3, 'g'^(~x*~y*x.1*inv(x.2))), ~skA.4) ) @ #vk.3
+              case Alice_recvAndSend_case_14 / —
+              case Alice_recvAndSend_case_15 / —
+                - Tamarin only: !KU( ~x ) @ #vk.6
+              case Alice_recvAndSend_case_16 / —
+                - Tamarin only: !KU( ~y ) @ #vk.6
+              case Alice_recvAndSend_case_17 / —
+              case Alice_recvAndSend_case_18 / —
+                - Tamarin only: !KU( ~x.1 ) @ #vk.4
+              case Alice_recvAndSend_case_19 / —
+                - Tamarin only: !KU( ~x.1 ) @ #vk.5
+              case Alice_recvAndSend_case_20 / —
+                - Tamarin only: !KU( ~x.1 ) @ #vk.5
+              case Alice_recvAndSend_case_21 / —
+                - Tamarin only: !KU( ~x.2 ) @ #vk.5
+              case Alice_recvAndSend_case_22 / —
+              case Alice_recvAndSend_case_23 / —
+                - Tamarin only: !KU( ~x.2 ) @ #vk.5
+              case Alice_recvAndSend_case_24 / —
+                - Tamarin only: !KU( ~x.2 ) @ #vk.5
+              case Alice_recvAndSend_case_25 / —
+                - Tamarin only: !KU( ~x.1 ) @ #vk.5
+              case Alice_recvAndSend_case_26 / —
+                - Tamarin only: !KU( ~x ) @ #vk.6
+              case Alice_recvAndSend_case_27 / —
+                - Tamarin only: !KU( ~y ) @ #vk.6
+              case Alice_recvAndSend_case_28 / —
+                - Tamarin only: !KU( ~x.2 ) @ #vk.8
+              case Alice_recvAndSend_case_29 / —
+              case Alice_recvAndSend_case_30 / —
+                - Tamarin only: !KU( ~x ) @ #vk.6
+              case Alice_recvAndSend_case_31 / —
+                - Tamarin only: !KU( ~y ) @ #vk.6
+              case Alice_recvAndSend_case_32 / —
+              case Alice_send / —
+                - Tamarin only: !KU( ~y ) @ #vk.3
+              case Bob_recvAndSend / —
+                - Tamarin only: !KU( ~x ) @ #vk.3
+              case c_exp / —
+                - Tamarin only: !KU( ~x ) @ #vk.5
           case c_sign / ku_sign
             = !KU( ~skA.1 ) @ #vk.3
               case Corrupt_Ltk / Register_key+fr+Corrupt_Ltk+irecv+coerce
@@ -140,7 +200,7 @@ ni_agreement_resp: 7 steps agree, 1 agree up to an instance, 0 in another order,
           case split_case_1 / (the plan, from here)
             = !KU( sign(format('1', $A.1, $A, 'g'^~y, X), ~skA.1) ) @ #vk.1
               case Alice_recvAndSend / Register_key+fr+Alice_init+Alice_send+Alice_recvAndSend+isend+irecv+coerce
-                + plan only:    splitEqs(0)
+                + plan only:    !KU( sign(format('0', ?15, ?14, exp('g', ?18), ?19), ?17) ) @ #28
               case c_sign / ku_sign
                 = !KU( ~skA.1 ) @ #vk.4
                   case Corrupt_Ltk / Register_key+fr+Corrupt_Ltk+irecv+coerce
@@ -150,9 +210,77 @@ ni_agreement_resp: 7 steps agree, 1 agree up to an instance, 0 in another order,
             ≈ !KU( sign(format('1', $A.1, $A, 'g'^~y, x^x.1), ~skA.1) ) @ #vk.1
               plan: !KU( sign(format('1', ?0, ?1, exp('g', ?8), ?9), ?7) ) @ #7
               case Alice_recvAndSend / Register_key+fr+Alice_init+Alice_send+Alice_recvAndSend+isend+irecv+coerce
-                ↕ solved later by the plan: !KU( sign(format('0', $A, $A.1, 'g'^~x, 'g'^~y), ~skA.2) ) @ #vk.3
-                  plan first:  splitEqs(0)
-                  plan later:  !KU( sign(format('0', ?15, ?14, exp('g', ?18), ?19), ?17) ) @ #28
+                ≈ !KU( sign(format('0', $A, $A.1, 'g'^~x, 'g'^~y), ~skA.2) ) @ #vk.3
+                  plan: !KU( sign(format('0', ?15, ?14, exp('g', ?18), ?19), ?17) ) @ #28
+                  case Bob_recvAndSend / Register_key+fr+Bob_init+Bob_recvAndSend+isend+irecv+coerce
+                    = !KU( 'g'^(~x*~y) ) @ #vk.2
+                      case Alice_recvAndSend_case_01 / ·
+                      case Alice_recvAndSend_case_02 / —
+                        - Tamarin only: !KU( sign(format('0', $A.3, $A.2, 'g'^~x.1, 'g'^(~x*~y)), ~skA.3) ) @ #vk.4
+                      case Alice_recvAndSend_case_03 / —
+                        - Tamarin only: !KU( ~y ) @ #vk.5
+                      case Alice_recvAndSend_case_04 / —
+                        - Tamarin only: !KU( ~x ) @ #vk.5
+                      case Alice_recvAndSend_case_05 / —
+                      case Alice_recvAndSend_case_06 / —
+                      case Alice_recvAndSend_case_07 / —
+                        - Tamarin only: !KU( sign(format('0', $A.3, $A.2, 'g'^~x.2, 'g'^(~x*~y*x.1)), ~skA.3) ) @ #vk.4
+                      case Alice_recvAndSend_case_08 / —
+                        - Tamarin only: !KU( sign(format('0', $A.3, $A.2, 'g'^~x.2, 'g'^(~x*~y*inv(x.1))), ~skA.3) ) @ #vk.4
+                      case Alice_recvAndSend_case_09 / —
+                        - Tamarin only: !KU( ~x ) @ #vk.6
+                      case Alice_recvAndSend_case_10 / —
+                        - Tamarin only: !KU( ~y ) @ #vk.6
+                      case Alice_recvAndSend_case_11 / —
+                        - Tamarin only: !KU( ~x ) @ #vk.7
+                      case Alice_recvAndSend_case_12 / —
+                        - Tamarin only: !KU( ~y ) @ #vk.7
+                      case Alice_recvAndSend_case_13 / —
+                        - Tamarin only: !KU( sign(format('0', $A.3, $A.2, 'g'^~x.3, 'g'^(~x*~y*x.1*inv(x.2))), ~skA.3) ) @ #vk.4
+                      case Alice_recvAndSend_case_14 / —
+                      case Alice_recvAndSend_case_15 / —
+                        - Tamarin only: !KU( ~x ) @ #vk.7
+                      case Alice_recvAndSend_case_16 / —
+                        - Tamarin only: !KU( ~y ) @ #vk.7
+                      case Alice_recvAndSend_case_17 / —
+                      case Alice_recvAndSend_case_18 / —
+                        - Tamarin only: !KU( ~x.1 ) @ #vk.5
+                      case Alice_recvAndSend_case_19 / —
+                        - Tamarin only: !KU( ~x.1 ) @ #vk.6
+                      case Alice_recvAndSend_case_20 / —
+                        - Tamarin only: !KU( ~x.1 ) @ #vk.6
+                      case Alice_recvAndSend_case_21 / —
+                        - Tamarin only: !KU( ~x.2 ) @ #vk.6
+                      case Alice_recvAndSend_case_22 / —
+                      case Alice_recvAndSend_case_23 / —
+                        - Tamarin only: !KU( ~x.2 ) @ #vk.6
+                      case Alice_recvAndSend_case_24 / —
+                        - Tamarin only: !KU( ~x.2 ) @ #vk.6
+                      case Alice_recvAndSend_case_25 / —
+                        - Tamarin only: !KU( ~x.1 ) @ #vk.6
+                      case Alice_recvAndSend_case_26 / —
+                        - Tamarin only: !KU( ~x ) @ #vk.7
+                      case Alice_recvAndSend_case_27 / —
+                        - Tamarin only: !KU( ~y ) @ #vk.7
+                      case Alice_recvAndSend_case_28 / —
+                        - Tamarin only: !KU( ~x.2 ) @ #vk.9
+                      case Alice_recvAndSend_case_29 / —
+                      case Alice_recvAndSend_case_30 / —
+                        - Tamarin only: !KU( ~x ) @ #vk.7
+                      case Alice_recvAndSend_case_31 / —
+                        - Tamarin only: !KU( ~y ) @ #vk.7
+                      case Alice_recvAndSend_case_32 / —
+                      case Alice_send / —
+                        - Tamarin only: !KU( ~y ) @ #vk.4
+                      case Bob_recvAndSend / —
+                        - Tamarin only: !KU( ~x ) @ #vk.4
+                      case c_exp / —
+                        - Tamarin only: !KU( ~x ) @ #vk.6
+                  case c_sign / ku_sign
+                    = !KU( ~skA.2 ) @ #vk.5
+                      case Corrupt_Ltk / Register_key+fr+Corrupt_Ltk+irecv+coerce
+                      case — / gen_fresh+fr
+                  case — / Register_key+fr+Alice_init+Alice_send+Alice_recvAndSend+isend+irecv+coerce
               case c_sign / ku_sign
                 = !KU( ~skA.1 ) @ #vk.4
                   case Corrupt_Ltk / Register_key+fr+Corrupt_Ltk+irecv+coerce
@@ -165,9 +293,9 @@ ni_agreement_resp: 7 steps agree, 1 agree up to an instance, 0 in another order,
                   case Corrupt_Ltk / Register_key+fr+Corrupt_Ltk+irecv+coerce
                   case — / gen_fresh+fr
               case — / Register_key+fr+Alice_init+Alice_send+Alice_recvAndSend+isend+irecv+coerce
-                + plan only:    splitEqs(0)
+                + plan only:    !KU( sign(format('0', ?15, ?14, exp('g', ?18), ?19), ?17) ) @ #28
               case — / Register_key+fr+Bob_init+Bob_recvAndSend+isend+irecv+coerce
-forward_secrecy: 10 steps agree, 1 agree up to an instance, 2 in another order, 3 plan only, 1 Tamarin only, 0 differ
+forward_secrecy: 13 steps agree, 2 agree up to an instance, 0 in another order, 3 plan only, 55 Tamarin only, 0 differ
 
 ## LAK06_helpingSecrecy
 + plan only:    Create( ?0 ) @ #0

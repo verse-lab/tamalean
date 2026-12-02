@@ -541,6 +541,19 @@ theorem unm_of_mem_rankedMoves {registry : GRuleRegistry Sig}
     {memo : Memo Sig} {next : Supply} {m : Reduction Sig × List (Supply × Ctx Sig)}
     (h : m ∈ rankedMoves registry D ctx memo next) :
     m.1.marksConstruction = false := by
+  have hacross : ∀ m, m ∈ acrossTierMoves registry D ctx memo next →
+      m.1.marksConstruction = false := by
+    intro m h
+    refine of_mem_acrossTierMoves (Q := fun m => m.1.marksConstruction = false) ?_
+        (fun _ hm => unm_of_nameTermMove? hm) (fun _ hm => unm_of_evaluationMove? hm)
+        (fun _ _ hr _ => unm_of_saturationStep? hr) h
+    intro r m hm hr
+    rw [searchAccept_fst hm]
+    rcases hr with hr | hr | hr | hr
+    · exact unm_of_mem_splitAtomsMoves hr
+    · exact unm_of_mem_splitEqMoves hr
+    · exact unm_of_mem_chaseMoves hr
+    · exact unm_of_mem_laterTierMoves hr
   unfold rankedMoves at h
   split at h
   · rename_i m' hm'
@@ -549,17 +562,9 @@ theorem unm_of_mem_rankedMoves {registry : GRuleRegistry Sig}
       (fun _ hm => unm_of_substitutionMove? hm) (fun _ hm => unm_of_groupSolveMove? hm)
       (fun _ _ hr _ => unm_of_mem_collisionMoves hr)
       (fun _ _ hr hm => by rw [searchAccept_fst hm]; exact unm_of_mem_eagerMoves hr)
-      (fun _ _ hr _ => unm_of_mem_equationMoves hr) (fun _ _ hr _ => unm_of_saturationStep? hr) hm'
-  · refine of_mem_acrossTierMoves (Q := fun m => m.1.marksConstruction = false) ?_
-      (fun _ hm => unm_of_nameTermMove? hm) (fun _ hm => unm_of_evaluationMove? hm)
-      (fun _ _ hr _ => unm_of_saturationStep? hr) h
-    intro r m hm hr
-    rw [searchAccept_fst hm]
-    rcases hr with hr | hr | hr | hr
-    · exact unm_of_mem_splitAtomsMoves hr
-    · exact unm_of_mem_splitEqMoves hr
-    · exact unm_of_mem_chaseMoves hr
-    · exact unm_of_mem_laterTierMoves hr
+      (fun _ _ hr _ => unm_of_mem_equationMoves hr) (fun _ _ hr _ => unm_of_saturationStep? hr)
+      (fun m h _ => hacross m h) hm'
+  · exact hacross _ h
 
 /-- **No move the search takes at a leaf it leaves open marks a construction node irreducible**
 (`Reduction.constructionNormal`): `acceptedMoves` keeps moves of `rankedMoves`

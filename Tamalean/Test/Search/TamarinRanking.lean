@@ -38,27 +38,25 @@ from the two constraint systems) is accepted by regenerating `comparison.txt` wi
 
 **The result.**  On every path of the eight proofs, the goals the two tools both have are solved
 in the same order: no step where the two pick different goals from the same goals, and no goal
-solved in another order.  45 steps agree, and 2 more up to an instance.  The other steps are where
+solved in another order.  47 steps agree, and 3 more up to an instance.  The other steps are where
 the constraint systems differ:
-* **7 steps only the plan takes.**  None is a premise of a state step that one rule supplies
+* **6 steps only the plan takes.**  None is a premise of a state step that one rule supplies
   (`Setup_R`, `!Psk`): the model's table of premise goals holds that rule's step with the state
   fact's, as Tamarin's precomputed source of the state fact does.
   3 are a lemma's `K(t) @ #j`, here the attacker's `K` action, which only `isend` has; Tamarin
   reads a lemma's `K` as the `KU` that is its next goal.  1 is LAK06's `Create`, an action only
-  one rule has, which Tamarin's simplifier solves.  3 are the attacker's knowledge of the shared
-  key in Bob's branch of `forward_secrecy`, which the plan solves below the steps Tamarin takes
-  in the cases of a split the plan does not have (below).
-* **31 steps only Tamarin takes.**  2 are Tamarin's split of `X^~y` three ways (`splitEqs`, in
+  one rule has, which Tamarin's simplifier solves.  2 are the signature Alice received, in Bob's
+  branch of `forward_secrecy`, which the plan solves below the steps Tamarin takes in the cases of
+  a split the plan does not have (below).
+* **57 steps only Tamarin takes.**  2 are Tamarin's split of `X^~y` three ways (`splitEqs`, in
   `ni_agreement_resp` and in Bob's branch of `forward_secrecy`): its unification modulo
   Diffie–Hellman has three unifiers, and the search keeps the term and has no such split.  In
-  each of Tamarin's three cases the plan's next goal is Tamarin's.  Below the second, where `X` is
-  an exponentiation `x^x.1` of its own, one step differs (1): Tamarin solves the signature Alice
-  received, the plan the attacker's knowledge of the shared key, which its source closes at once.
-  27 are below `KU('g'^(~x*~y))` in Alice's branch of `forward_secrecy`: the model's source of
-  the shared key has no case there, where Tamarin's precomputed source has 35, so the plan closes
-  at that goal.  1 is in `injective_agreement_A`: a second `Commit` of the same nonce is closed at
-  once (`chainUnique`: both steps descend from one `Fr`), where Tamarin splits `#i ≠ #ii` into two
-  orderings.
+  each of Tamarin's three cases the plan's next goal is Tamarin's.  54 are below
+  `KU('g'^(~x*~y))`, 27 in Alice's branch of `forward_secrecy` and 27 in Bob's, in the second case
+  of that split: the model's source of the shared key has no case there, where Tamarin's
+  precomputed source has 35, so the plan closes at that goal.  1 is in `injective_agreement_A`: a
+  second `Commit` of the same nonce is closed at once (`chainUnique`: both steps descend from one
+  `Fr`), where Tamarin splits `#i ≠ #ii` into two orderings.
 * **Cases.**  The model's source tables keep cases that close at once (the attacker generating a
   fresh name, another rule's output), which Tamarin's precomputed sources drop.
 
@@ -81,6 +79,14 @@ Tamarin unifies an equation inside the step that inserts it.  None of the eight 
 such a step.  So do all the moves of the unification of a source case with its use, a split on
 the variants of a side of the case's equation included, as Tamarin unifies a source case's
 substitution as it applies the source; none of the eight plans changes.
+
+**A split the equation store applies** (`forward_secrecy`, and the section on unification): a split
+on the variants of a symbol of which Tamarin's equation store keeps one case is no goal, and the
+plan takes it as a step of the simplifier (`[variants]`), as Tamarin's store applies such a split as
+it simplifies itself (`simpSingleton`).  Where the source case `Bob_recvAndSend` makes Alice's key
+`'g'^(~x*~y)`, the case of the split on its variants with the neutral exponent asks for `~x·~y = 1`,
+which no pair of names meets; so the plan's next goal is Tamarin's, the attacker's knowledge of that
+key in Alice's branch and the signature Alice received in Bob's.
 
 **The `KU` of an application with variants** (the last section): the `KU` of an application of a
 symbol with a table of variants, not known to be irreducible, whose split leaves more than one
@@ -359,12 +365,9 @@ solve( Secret( ?0, ?1, ?2 ) @ #0 )
         by contradiction
       case 2/3 Register_key+fr+Bob_init+Bob_recvAndSend+isend+irecv+coerce
         [substitute]
-        solve( splitEqs(0) )
-          case 1/2 
-            by contradiction
-          case 2/2 
-            solve( !KU( exp('g', mult(?8, ?18)) ) @ #3 )
-            by contradiction
+        [variants]
+        solve( !KU( exp('g', mult(?8, ?18)) ) @ #3 )
+        by contradiction
       case 3/3 ku_sign
         solve( !KU( ?7 ) @ #22 )
           case 1/2 Register_key+fr+Corrupt_Ltk+irecv+coerce
@@ -379,24 +382,21 @@ solve( Secret( ?0, ?1, ?2 ) @ #0 )
     solve( !KU( sign(format('1', ?0, ?1, exp('g', ?8), ?9), ?7) ) @ #7 )
       case 1/3 Register_key+fr+Alice_init+Alice_send+Alice_recvAndSend+isend+irecv+coerce
         [substitute]
-        solve( splitEqs(0) )
-          case 1/2 
+        [variants]
+        solve( !KU( sign(format('0', ?15, ?14, exp('g', ?18), ?19), ?17) ) @ #28 )
+          case 1/3 Register_key+fr+Alice_init+Alice_send+Alice_recvAndSend+isend+irecv+coerce
             by contradiction
-          case 2/2 
-            solve( !KU( sign(format('0', ?15, ?14, exp('g', ?18), ?19), ?17) ) @ #28 )
-              case 1/3 Register_key+fr+Alice_init+Alice_send+Alice_recvAndSend+isend+irecv+coerce
+          case 2/3 Register_key+fr+Bob_init+Bob_recvAndSend+isend+irecv+coerce
+            solve( !KU( exp('g', mult(?8, ?18)) ) @ #3 )
+            by contradiction
+          case 3/3 ku_sign
+            solve( !KU( ?17 ) @ #43 )
+              case 1/2 Register_key+fr+Corrupt_Ltk+irecv+coerce
+                [freshUnique]
+                [nodeEq]
                 by contradiction
-              case 2/3 Register_key+fr+Bob_init+Bob_recvAndSend+isend+irecv+coerce
-                solve( !KU( exp('g', mult(?8, ?18)) ) @ #3 )
+              case 2/2 gen_fresh+fr
                 by contradiction
-              case 3/3 ku_sign
-                solve( !KU( ?17 ) @ #43 )
-                  case 1/2 Register_key+fr+Corrupt_Ltk+irecv+coerce
-                    [freshUnique]
-                    [nodeEq]
-                    by contradiction
-                  case 2/2 gen_fresh+fr
-                    by contradiction
       case 2/3 Register_key+fr+Bob_init+Bob_recvAndSend+isend+irecv+coerce
         by contradiction
       case 3/3 ku_sign
@@ -728,13 +728,18 @@ private def oracleOrder (memo : Search.Memo S) (ctx : Ctx S := caseCtx) : List (
   [("variants", false), ("variants", false), ("variants", true), ("solveAction", false)]
 #guard oracleOrder {} ==
   [("variants", false), ("variants", false), ("variants", true), ("solveAction", false)]
--- where the context says `'g'^?0` is irreducible, its `KU` is open: with a model's oracle, the
--- move of the case's unification is no goal in Tamarin, and stays before the goal the oracle
--- ranks; with no record of the case it is a split, which comes after it
-#guard oracleOrder caseMemo (.irreducible (gExp (mv 0)) :: caseCtx) ==
-  [("variants", false), ("solveAction", false)]
-#guard oracleOrder {} (.irreducible (gExp (mv 0)) :: caseCtx) ==
-  [("solveAction", false), ("variants", false)]
+-- where the context says `'g'^?0` is irreducible, the split on the variants of `'g'^?1` keeps one
+-- case of the equation store's: its case of the neutral exponent says `'g' = 'g'^?0`, which makes
+-- `'g'^?0` no normal form (`irreducibleClash`).  So the split is no goal: the simplification tiers
+-- take it alone, before every goal, with or without the record of the case, as Tamarin's equation
+-- store applies a split it leaves one disjunct of (`simpSingleton`)
+#guard oracleOrder caseMemo (.irreducible (gExp (mv 0)) :: caseCtx) == [("variants", false)]
+#guard oracleOrder {} (.irreducible (gExp (mv 0)) :: caseCtx) == [("variants", false)]
+#guard Search.collapses registry (sourced (.tamarinSmart registry)) (Supply.ofCtx caseCtx)
+  (.irreducible (gExp (mv 0)) :: caseCtx) (.variants (gExp (mv 1)) (gExp (mv 0)))
+-- without that condition the split keeps both cases, and is a goal (above)
+#guard !Search.collapses registry (sourced (.tamarinSmart registry)) (Supply.ofCtx caseCtx)
+  caseCtx (.variants (gExp (mv 1)) (gExp (mv 0)))
 
 end Unify
 

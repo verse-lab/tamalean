@@ -437,9 +437,9 @@ example : ModuloTheory.Holds DH.baseRegistry Properties.forwardSecrecyFormula :=
 
 set_option tamalean.certifyStats true in
 /--
-info: certify: plan of 34 nodes, 9 leaves, all by a reflected closer: clashEquation ×3, timeGuardClash ×3, freshTwiceClash ×3, 0 eager splits, 0 merges, checked over non-redundant traces
+info: certify: plan of 38 nodes, 11 leaves, all by a reflected closer: clashEquation ×3, groupConflict ×2, timeGuardClash ×3, freshTwiceClash ×3, 0 eager splits, 0 merges, checked over non-redundant traces
 ---
-info: certify: census: solveAction 10, substitute 4, freshUnique 3, nodeEq 3, decomposeFormula 2, solvePremise 2, openExistsAction 1; 2 substitute steps right after a source case or table entry; 12 nodes below a fresh name's source, 9 of them below a freshUnique at its case
+info: certify: census: solveAction 10, substitute 4, freshUnique 3, nodeEq 3, decomposeFormula 2, solvePremise 2, variants 2, openExistsAction 1; 2 substitute steps right after a source case or table entry; 12 nodes below a fresh name's source, 9 of them below a freshUnique at its case
 -/
 #guard_msgs in
 example : ModuloTheory.Holds DH.baseRegistry Properties.forwardSecrecyFormula := by

@@ -1135,6 +1135,20 @@ theorem instanceOK_of_mem_rankedMoves {registry : GRuleRegistry Sig}
     (hg : registry.theory.groups = []) (hv : registry.theory.variants = [])
     {m : Reduction Sig × List (Supply × Ctx Sig)}
     (h : m ∈ rankedMoves registry D ctx memo next) : InstanceOK ctx m.1 := by
+  have hacross : ∀ m, m ∈ acrossTierMoves registry D ctx memo next →
+      InstanceOK ctx m.1 := by
+    intro m h
+    refine of_mem_acrossTierMoves (Q := fun m => InstanceOK ctx m.1) ?_
+        (fun _ hm => by rw [OpeningMoves.nameTermMove?_eq_none hg] at hm; cases hm)
+        (fun _ hm => by rw [evaluationMove?_eq_none hv] at hm; cases hm)
+        (fun _ _ hr _ => ia_of_saturationStep? hr) h
+    intro r m hm hr
+    rw [searchAccept_fst hm]
+    rcases hr with hr | hr | hr | hr
+    · exact ia_of_mem_splitAtomsMoves hr
+    · exact ia_of_mem_splitEqMoves hr
+    · exact ia_of_mem_chaseMoves hr
+    · exact ia_of_mem_laterTierMoves hv hr
   unfold rankedMoves at h
   split at h
   · rename_i m' hm'
@@ -1144,18 +1158,9 @@ theorem instanceOK_of_mem_rankedMoves {registry : GRuleRegistry Sig}
       (fun _ hm => by rw [groupSolveMove?_eq_none hg] at hm; cases hm)
       (fun _ _ hr _ => ia_of_mem_collisionMoves hr)
       (fun _ _ hr hm => by rw [searchAccept_fst hm]; exact ia_of_mem_eagerMoves hr)
-      (fun _ _ hr _ => ia_of_mem_equationMoves hr) (fun _ _ hr _ => ia_of_saturationStep? hr) hm'
-  · refine of_mem_acrossTierMoves (Q := fun m => InstanceOK ctx m.1) ?_
-      (fun _ hm => by rw [OpeningMoves.nameTermMove?_eq_none hg] at hm; cases hm)
-      (fun _ hm => by rw [evaluationMove?_eq_none hv] at hm; cases hm)
-      (fun _ _ hr _ => ia_of_saturationStep? hr) h
-    intro r m hm hr
-    rw [searchAccept_fst hm]
-    rcases hr with hr | hr | hr | hr
-    · exact ia_of_mem_splitAtomsMoves hr
-    · exact ia_of_mem_splitEqMoves hr
-    · exact ia_of_mem_chaseMoves hr
-    · exact ia_of_mem_laterTierMoves hv hr
+      (fun _ _ hr _ => ia_of_mem_equationMoves hr) (fun _ _ hr _ => ia_of_saturationStep? hr)
+      (fun m h _ => hacross m h) hm'
+  · exact hacross _ h
 
 end SearchInstances
 

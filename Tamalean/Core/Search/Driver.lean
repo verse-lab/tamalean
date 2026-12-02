@@ -346,12 +346,12 @@ theorem searchStep_eq_stuck {registry : GRuleRegistry Sig}
 @[expose] def _root_.Tamalean.Core.Refutation.Search.OpenLeaf.reset (l : OpenLeaf Sig) : OpenLeaf Sig :=
   { l with fuelOut := false, unexplored := false }
 
-/-- **The search has a move at the leaf, which costs fuel** (`Memo.freeStep`): where the search
+/-- **The search has a move at the leaf, which costs fuel** (`Memo.costFree`): where the search
 stops when it has none left. -/
 @[expose] def OutOfFuel (registry : GRuleRegistry Sig)
     (D : CriteriaData Sig) (l : OpenLeaf Sig) : Prop :=
   ∃ r cases, searchStep registry D l.next l.ctx l.memo = .move r cases ∧
-    l.memo.freeStep l.ctx r = false
+    l.memo.costFree registry D l.next l.ctx r = false
 
 /-- **A leaf the search fails with, as its model sees it**: a leaf `SearchReachable` reaches from
 `ctx₀` (without the flags), at which the search has no move, or a move that costs fuel; the flag
@@ -505,7 +505,7 @@ theorem goUntilBudget_stuck (hs : searchStep registry D next ctx memo = .stuck) 
 search marks it as not explored where the budget is spent. -/
 theorem goUntilBudget_outOfFuel {r : Reduction Sig} {cases : List (Supply × Ctx Sig)}
     (hs : searchStep registry D next ctx memo = .move r cases)
-    (hf : fuelAfter (memo.freeStep ctx r) fuel = none) :
+    (hf : fuelAfter (memo.costFree registry D next ctx r) fuel = none) :
     goUntilBudget registry D take budget fuel next ctx memo =
       .ok (.error [{ next, ctx, memo, fuelOut := true, unexplored := budget == some 0 }],
         budget.map (· - 1)) := by
@@ -525,7 +525,7 @@ records (`Memo.step`), under the budget they share, give the step's result (`ste
 where they stop: the search then stops, with the step on the leaf's path. -/
 theorem goUntilBudget_move {r : Reduction Sig} {cases : List (Supply × Ctx Sig)} {fuel' : Nat}
     (hs : searchStep registry D next ctx memo = .move r cases)
-    (hf : fuelAfter (memo.freeStep ctx r) fuel = some fuel') :
+    (hf : fuelAfter (memo.costFree registry D next ctx r) fuel = some fuel') :
     goUntilBudget registry D take budget fuel next ctx memo =
       ((goUntilCases registry D take
           (if budget.isNone && rawMove registry D ctx next r then some rawLeafBound else budget)
@@ -590,7 +590,7 @@ theorem goGreedyBudget_stuck (hs : searchStep registry D next ctx memo = .stuck)
 the search marks it as not explored where the budget is spent. -/
 theorem goGreedyBudget_outOfFuel {r : Reduction Sig} {cases : List (Supply × Ctx Sig)}
     (hs : searchStep registry D next ctx memo = .move r cases)
-    (hf : fuelAfter (memo.freeStep ctx r) fuel = none) :
+    (hf : fuelAfter (memo.costFree registry D next ctx r) fuel = none) :
     goGreedyBudget registry D budget fuel next ctx memo =
       (.error [{ next, ctx, memo, fuelOut := true, unexplored := budget == some 0 }],
         budget.map (· - 1)) := by
@@ -602,7 +602,7 @@ it records (`Memo.step`), under the budget they share, give the step's result
 (`stepResult`). -/
 theorem goGreedyBudget_move {r : Reduction Sig} {cases : List (Supply × Ctx Sig)} {fuel' : Nat}
     (hs : searchStep registry D next ctx memo = .move r cases)
-    (hf : fuelAfter (memo.freeStep ctx r) fuel = some fuel') :
+    (hf : fuelAfter (memo.costFree registry D next ctx r) fuel = some fuel') :
     goGreedyBudget registry D budget fuel next ctx memo =
       (stepResult registry D next ctx r cases.length
         (goGreedyCases registry D
@@ -703,7 +703,7 @@ theorem goGreedyBudget_leaves (registry : GRuleRegistry Sig)
       subst hl
       exact ⟨by simpa [OpenLeaf.reset] using hreach, .inl ⟨hs, rfl⟩⟩
   | move r cases =>
-      cases hf : fuelAfter (memo.freeStep ctx r) fuel with
+      cases hf : fuelAfter (memo.costFree registry D next ctx r) fuel with
       | none =>
           rw [goGreedyBudget_outOfFuel hs hf] at h
           cases h
@@ -875,7 +875,7 @@ theorem goGreedyBudget_fuel_le (registry : GRuleRegistry Sig)
   | closes q => rw [goGreedyBudget_closes hs, goGreedyBudget_closes hs]
   | stuck => rw [goGreedyBudget_stuck hs, goGreedyBudget_stuck hs]
   | move r cases =>
-      cases hf : fuelAfter (memo.freeStep ctx r) fuel with
+      cases hf : fuelAfter (memo.costFree registry D next ctx r) fuel with
       | none =>
           rw [goGreedyBudget_outOfFuel hs hf] at h
           have := h _ List.mem_cons_self
@@ -1119,7 +1119,7 @@ theorem goUntilBudget_eq {α : Type} (registry : GRuleRegistry Sig) (D : Criteri
         ite_false]
       cases take { next, ctx, memo, fuelOut := false } <;> rfl
   | move r cases =>
-      cases hf : fuelAfter (memo.freeStep ctx r) fuel with
+      cases hf : fuelAfter (memo.costFree registry D next ctx r) fuel with
       | none =>
           rw [goUntilBudget_outOfFuel hs hf, goGreedyBudget_outOfFuel hs hf]
           simp [untilOf, firstTaken]

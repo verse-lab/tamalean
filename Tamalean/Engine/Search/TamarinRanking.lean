@@ -96,8 +96,12 @@ usefulness of a goal and which goals are open, each read as Tamarin reads it:
   CurrentlyDeducible = 2`, `ProofMethod.hs:1074`).  Here the ordering also puts a `coerce` at the
   `KU`'s slot (`coerceAtSlot`), and the `coerce`'s premise `KD(m)` is what is left: its chase is
   ranked as that `KU` goal (`coerceGoal?`);
-* **a split's size** is its cases as the checker computes them, before it prunes the closed ones
-  (`Candidate.rawCases`), as Tamarin's equation store holds them (`splitSize`);
+* **a split's size** is its cases as Tamarin's equation store holds them (`splitSize`,
+  `Candidate.rawCases`): for a split on the variants of a symbol, the cases that the parts of the
+  leaf test about equations and normal forms leave (`Search.storeSize`), as the store drops a
+  disjunct with no unifier or one that makes a term no normal form; a split of several cases with
+  one left, or none, is no goal, as the store applies it, but a simplification
+  (`Search.collapseMove?`);
 * the premise `Out` of the attacker's receiving step counts as a chain goal, as Tamarin solves it
   inside the step that solves the `KD` premise (`.premise "Out"`).
 

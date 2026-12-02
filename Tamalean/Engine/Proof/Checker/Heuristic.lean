@@ -98,8 +98,9 @@ structure Candidate (Sig : GProtocolSignature) where
   take the move), computed only where read: the search computes the cases of the moves a
   heuristic reads them of, and of the move it takes only otherwise. -/
   cases : Thunk Nat
-  /-- The cases the checker computes for it, before it prunes the closed ones: the size of an
-  equation split as Tamarin stores it (`splitSize`), computed only where read. -/
+  /-- The cases the checker computes for it, before it prunes the closed ones, computed only where
+  read; for a split on the variants of a symbol, those Tamarin's equation store keeps of them
+  (`Search.storeSize`), the size of the split as Tamarin's ranking reads it (`splitSize`). -/
   rawCases : Thunk Nat := cases
   /-- **The goal's age**, smaller for an older goal: the place of the constraint it is about
   among the leaf's constraints, oldest first (`Search.goalAge`): the node whose premise it

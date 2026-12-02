@@ -13,7 +13,7 @@ the goal moves, from the splits and the chases to the moves a leaf that is not y
 needs (`completionMoves`), the chases the bounds deferred and the moves the loop backstops
 deferred (`goalTiers`); it ranks the goal moves by the heuristic and takes the first whose cases
 the checker gives, computing the cases of no other (`pickedMove?`); it counts
-the fuel (`Memo.freeStep`, `Memo.step`); and it runs the greedy search (`goUntilBudget`), which
+the fuel (`Memo.costFree`, `Memo.step`); and it runs the greedy search (`goUntilBudget`), which
 emits a minimal plan and stops at the first leaf with no move that its stop takes: the plan
 search is the search with a stop that never fires (`goGreedyBudget`, `synthPlanE`), and `certify`
 stops at the first leaf whose trace is accepted (`synthPlanUntil`).  It also runs the step
@@ -402,6 +402,12 @@ structure GoalMove (Sig : GProtocolSignature) where
   /-- The move with its cases, where the search takes it; computed where first read. -/
   run : Thunk (Option (Reduction Sig × List (Supply × Ctx Sig)))
 
+/-- The move with its cases, where the search takes it and its data pass the search's tests
+(`Reduction.dataChecked`). -/
+@[expose] def GoalMove.taken (g : GoalMove Sig) :
+    Option (Reduction Sig × List (Supply × Ctx Sig)) :=
+  g.run.get.filter (·.1.dataChecked)
+
 /-- The goal move `r`, whose cases are the search's acceptance (`searchAccept`). -/
 @[expose] def acceptedGoal (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (next : Supply)
     (ctx : Ctx Sig) (r : Reduction Sig) : GoalMove Sig :=
@@ -479,8 +485,10 @@ takes.  In this order:
   that nothing explains (`explainMoves`); the moves that record where a message variable comes
   from (`provenanceMoves`).
 So no bound of the search withholds a move: past each bound, a later tier offers it.  Every move
-past a bound costs fuel (`Memo.freeStep`), so a path that keeps taking them ends when its fuel
-does.  The tiers hold the moves of `goalMovesAcross`, in another order. -/
+past a bound costs fuel (`Memo.costFree`), so a path that keeps taking them ends when its fuel
+does, but a split the equation store applies, which the simplification tiers take before every
+goal move (`collapseMove?`), and which ends by itself.  The tiers hold the moves of
+`goalMovesAcross`, in another order. -/
 @[expose] def goalTiers (registry : GRuleRegistry Sig)
     (D : CriteriaData Sig) (ctx : Ctx Sig) (memo : Memo Sig) (next : Supply) :
     List (Thunk (List (GoalMove Sig))) :=
@@ -505,13 +513,132 @@ does.  The tiers hold the moves of `goalMovesAcross`, in another order. -/
     Thunk.mk fun _ => acc (explainMoves registry D ctx),
     Thunk.mk fun _ => acc (provenanceMoves registry D ctx)]
 
-/-- **The move of the simplification tiers** at `ctx`, whose supply is `next`, if one has a
-move: the substitution of a definition (`substitutionMove?`, where the criteria's data `D` asks for
-it); then the solution of an equation in a group (`groupSolveMove?`); then a collision of fresh
-values (`collisionMoves`); then a merge or an eager split the criteria's data `D` enables
-(`eagerMoves`); then, before the first step, a move that applies the goal's equations
-(`equationMoves`); then an instance of a guarded universal (`saturationStep?`).  Each tier takes
-the first move it accepts, alone, as Tamarin's simplifier runs before its heuristic. -/
+/-! ## A split as Tamarin's equation store holds it
+
+Tamarin keeps the split of a rule's variants in its equation store, as a disjunction of
+substitutions that is a goal of its own (`SplitG`: `solveRuleConstraints`,
+`lib/theory/src/Theory/Constraint/Solver/Reduction.hs:790-798`), and it simplifies the store
+where it adds equations to it and where it applies a substitution (`simp`,
+`lib/theory/src/Theory/Tools/EquationStore.hs:363-387`; `solveTermEqs`, `Reduction.hs:731-752`,
+and `solveSplit`, `Solver/Goals.hs:374-386`):
+* a disjunct that the store's substitution leaves without a unifier is dropped (`applyEqStore`,
+  `EquationStore.hs:272-292`, unifies every disjunct again), and so is one whose substitution makes
+  a term of the constraint system no normal form (`simpMinimize`, `:544-555`, with
+  `substCreatesNonNormalTerms`, `Solver/Contradictions.hs:161-168`);
+* a split with no disjunct left makes the system contradictory (`simpEmptyDisj`, `:401-407`);
+* a split with one disjunct left is applied, and is a goal no more (`simpSingleton`, `:411-417`);
+* the size of a split that the ranking reads is the number of its disjuncts left (`splitSize`,
+  `:193-195`).
+So Tamarin never ranks a split of one disjunct, nor counts a disjunct its store drops.
+
+Here a split on the variants of a symbol (`Reduction.splitsVariants`) is a move, and its cases are
+the variants of the symbol's table, with equations that the leaf test decides.  A case is one of
+the store's disjuncts unless the part of the leaf test about equations and normal forms closes it
+(`storeCloses`): its equations have no solution (two heads or sorts that clash, an occurs check, a
+group term equated with a term of another degree), or it says an application is irreducible that
+is no normal form.  The leaf test's other parts (an ordering, a fresh name taken twice, an
+observation a formula excludes) are Tamarin's contradictions of the graph and the formulas
+(`contradictions`), which it finds after the move.  The size of the split is the number of its
+cases left (`storeSize`); a split of several cases with one left, or none, is taken by the
+simplification tiers, before any goal move (`collapseMove?`), and costs no fuel
+(`Memo.costFree`). -/
+
+/-- **A split on the variants of a symbol** (`variants`, `defVariants`, `sortVariants`): Tamarin's
+split of the variants of a rule, which its equation store keeps (`SplitG`). -/
+@[expose] def _root_.Tamalean.Core.Refutation.Reduction.splitsVariants : Reduction Sig → Bool
+  | .variants .. | .defVariants .. | .sortVariants _ => true
+  | _ => false
+
+/-- **The case is no disjunct of Tamarin's equation store**: the parts of the leaf test
+(`leafCloses`) that decide its equations and its normal forms close it, on its expansion: two
+heads that clash (`clashEquation`), a head or a sort that clashes (`sortedClash`, `sortConflict`,
+`variantSortClash`), an occurs check (`occursClash`), a group term equated with a term of another
+degree or count of an atom (`groupConflict`, `atomConflict`): Tamarin's unification has no unifier
+there; or an application said irreducible that is no normal form (`irreducibleClash`): Tamarin's
+`substCreatesNonNormalTerms`. -/
+@[expose] def storeCloses (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Bool :=
+  let ctx := readCtx ctx
+  Checker.clashEquation registry ctx
+    || Checker.sortedClash registry ctx
+    || Checker.occursClash registry ctx
+    || Checker.irreducibleClash registry ctx
+    || sortConflict registry ctx
+    || Checker.variantSortClash registry ctx
+    || groupConflict registry ctx
+    || Checker.atomConflict registry ctx
+
+/-- The leaf test closes every case `storeCloses` closes: it is a part of it. -/
+theorem leafCloses_of_storeCloses {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+    (h : storeCloses registry ctx = true) : leafCloses registry ctx = true := by
+  unfold storeCloses at h
+  unfold leafCloses
+  simp only [Bool.or_eq_true] at h ⊢
+  rcases h with ((((((h | h) | h) | h) | h) | h) | h) | h <;> simp [h]
+
+/-- **The size of the split `r`** at `ctx`, whose supply is `next`, as Tamarin's equation store
+holds it (`splitSize`): the cases the checker gives it over the traces the criteria keep, without
+those that are no disjunct of the store (`storeCloses`).  `none` where the checker does not
+accept `r`. -/
+@[expose] def storeSize (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (next : Supply)
+    (ctx : Ctx Sig) (r : Reduction Sig) : Option Nat :=
+  (checkReductionFromG registry D next ctx r).map fun cs =>
+    (cs.filter fun c => !storeCloses registry c.2).length
+
+/-- **The split `r` at `ctx` is one Tamarin's equation store applies, or closes, as it simplifies
+itself**: a split on the variants of a symbol (`Reduction.splitsVariants`) with more than one case,
+of which the store keeps one, or none (`storeCloses`; `simpMinimize`, then `simpSingleton` or
+`simpEmptyDisj`).  A split of one case is not one: it says only that its term is irreducible
+(`kuSplit?`, where a graph source asks for it), which Tamarin's terms, normal forms, say of
+themselves; it stays a goal move. -/
+@[expose] def collapses (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (next : Supply)
+    (ctx : Ctx Sig) (r : Reduction Sig) : Bool :=
+  r.splitsVariants && match checkReductionFromG registry D next ctx r with
+    | some cs => 1 < cs.length && (cs.filter fun c => !storeCloses registry c.2).length ≤ 1
+    | none => false
+
+/-- **The splits of a `KU` before its chase by the rules** (`kuSplit?`): the splits among the moves
+of `rawAttackerMoves` past every bound, where it proposes them all, without the chases: at each
+open premise its gate lets through, and at each logged `KU` no source solves, as it reads
+them. -/
+@[expose] def kuSplitMoves (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig)
+    (memo : Memo Sig) : List (Reduction Sig) :=
+  ((openPremises registry ctx).filterMap fun (F, s) =>
+    if !(premiseGate registry D ctx memo F false false matches .noSource) then none else
+    match rawAttackerMove? registry D ctx F s, F with
+    | some _, .KU t => kuSplit? registry D ctx memo t
+    | _, _ => none) ++
+  (loggedKUGoals ctx (readCtx ctx)).filterMap fun (t, s) =>
+    (rawLoggedKUMove? registry D ctx t s).bind fun _ => kuSplit? registry D ctx memo t
+
+/-- **The splits on the variants of a symbol that the goal tiers offer**, each as a goal move
+with the search's acceptance: the splits of an equation (`variantEquationMoves`), those of a `KU`
+before its chase by the rules (`kuSplitMoves`), and the evaluation of a term
+(`evaluationMove?`).  Only splits are computed: not the chases they come with. -/
+@[expose] def variantSplitGoals (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
+    (ctx : Ctx Sig) (memo : Memo Sig) (next : Supply) : List (GoalMove Sig) :=
+  (((variantEquationMoves registry ctx memo).filter Reduction.splitsVariants
+      ++ kuSplitMoves registry D ctx memo).map (acceptedGoal registry D next ctx))
+    ++ readyGoal (evaluationMove? registry ctx next)
+
+/-- **The split the simplification of the equation store applies**, with its cases: the first split
+on the variants of a symbol that the goal tiers offer (`variantSplitGoals`) of several cases with
+one left, or none (`collapses`), whose cases the search takes (`GoalMove.taken`).  Its other cases
+are no disjuncts of Tamarin's store, and the leaf test closes them (`leafCloses_of_storeCloses`). -/
+@[expose] def collapseMove? (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
+    (ctx : Ctx Sig) (memo : Memo Sig) (next : Supply) :
+    Option (Reduction Sig × List (Supply × Ctx Sig)) :=
+  (variantSplitGoals registry D ctx memo next).findSome? fun g =>
+    if collapses registry D next ctx g.move then g.taken else none
+
+/-- **The move of the simplification tiers** at `ctx`, whose supply is `next`, if one has a move:
+the substitution of a definition (`substitutionMove?`, where the criteria's data `D` asks for it);
+then the solution of an equation in a group (`groupSolveMove?`); then a collision of fresh values
+(`collisionMoves`); then a merge or an eager split the criteria's data `D` enables (`eagerMoves`);
+then, before the first step, a move that applies the goal's equations (`equationMoves`); then an
+instance of a guarded universal (`saturationStep?`); then a split on the variants of a symbol of
+several cases with one left, or none, as Tamarin's equation store applies it (`collapseMove?`).
+Each tier takes the first move it accepts, alone, as Tamarin's simplifier runs before its
+heuristic. -/
 @[expose] def simplificationMove? (registry : GRuleRegistry Sig)
     (D : CriteriaData Sig) (ctx : Ctx Sig) (memo : Memo Sig) (next : Supply) :
     Option (Reduction Sig × List (Supply × Ctx Sig)) :=
@@ -552,8 +679,13 @@ the first move it accepts, alone, as Tamarin's simplifier runs before its heuris
   | some m => some m
   | none =>
   -- a matching universal, and alone: instantiation does not branch (Tamarin's simplifier)
-  (saturationStep? registry ctx memo next).bind fun r =>
-    (prunedCases registry next ctx r).map fun ctxs => (r, ctxs)
+  match (saturationStep? registry ctx memo next).bind fun r =>
+      (prunedCases registry next ctx r).map fun ctxs => (r, ctxs) with
+  | some m => some m
+  | none =>
+  -- a split on variants of several cases with one left, or none, and alone: Tamarin's equation
+  -- store applies such a split as it simplifies itself
+  collapseMove? registry D ctx memo next
 
 /-- **The moves the search may take** at `ctx`, whose supply is `next`, with their cases: the move
 of the simplification tiers (`simplificationMove?`), alone, where one has a move; else every goal
@@ -703,8 +835,10 @@ def candidateOf (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (memo : Me
     Candidate Sig :=
   let view := moveGoalView ctx r
   { move := r, view, text := Thunk.mk fun _ => tamarinGoalText view (goalSlot r), cases,
+    -- a split on variants by the cases Tamarin's equation store keeps of it (`storeSize`)
     rawCases := Thunk.mk fun _ =>
-      ((checkReductionFromG registry D next ctx r).map (·.length)).getD cases.get,
+      if r.splitsVariants then (storeSize registry D next ctx r).getD cases.get
+      else ((checkReductionFromG registry D next ctx r).map (·.length)).getD cases.get,
     age := goalAge ctx r, order := i, hypothesis := memo.hypothesisTarget ctx r,
     sourceCase := D.heuristic.readsSourceCases && memo.caseTarget registry.theory r }
 
@@ -742,12 +876,6 @@ computed where first read. -/
       orderGoalMoves registry D ctx memo next (goalMovesAcross registry D ctx memo next)]
   else (goalTiers registry D ctx memo next).map fun t =>
     Thunk.mk fun _ => orderGoalMoves registry D ctx memo next t.get
-
-/-- The move with its cases, where the search takes it and its data pass the search's tests
-(`Reduction.dataChecked`). -/
-@[expose] def GoalMove.taken (g : GoalMove Sig) :
-    Option (Reduction Sig × List (Supply × Ctx Sig)) :=
-  g.run.get.filter (·.1.dataChecked)
 
 /-- The members of `l` whose move no earlier member has, in their order. -/
 def firstOfEach {α : Type} : List (Reduction Sig × α) → List (Reduction Sig × α) :=
@@ -855,16 +983,38 @@ such steps in a row (`Memo.freeRun`). -/
   | .nameTerm _ => true
   | _ => false
 
+/-- **The move `r` at `ctx`, whose supply is `next`, costs no fuel**: a step of a kind that costs
+none (`Memo.freeStep`), or a split on the variants of a symbol of several cases with one left, or
+none (`collapses`), which Tamarin's equation store applies, or closes, as it simplifies itself, in
+no proof step (`simpSingleton`, `simpEmptyDisj`,
+`lib/theory/src/Theory/Tools/EquationStore.hs:401-417`).  Such a split ends: it records its
+equation on the path (`Memo.variantSplit`), or its case marks the term irreducible or replaces the
+constraint it evaluates.  None costs none once the path has taken `freeRunBound` such steps in a
+row. -/
+@[expose] def Memo.costFree (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (next : Supply)
+    (ctx : Ctx Sig) (memo : Memo Sig) (r : Reduction Sig) : Bool :=
+  memo.freeStep ctx r || (decide (memo.freeRun < freeRunBound) && collapses registry D next ctx r)
+
+/-- A step that costs no fuel is one of the first `freeRunBound` in a row. -/
+theorem Memo.freeRun_lt_of_costFree {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+    {next : Supply} {ctx : Ctx Sig} {memo : Memo Sig} {r : Reduction Sig}
+    (h : memo.costFree registry D next ctx r = true) : memo.freeRun < freeRunBound := by
+  simp only [Memo.costFree, Memo.freeStep, Bool.or_eq_true, Bool.and_eq_true,
+    decide_eq_true_eq] at h
+  rcases h with h | h
+  · exact h.1
+  · exact h.1
+
 /-- **The path's bookkeeping after the move `r`** at `ctx`, whose supply is `next`: what the move
 records (`Memo.update`), and the run of steps that cost no fuel, which the move extends where it
-costs none and ends where it costs some (`Memo.freeStep`).  The search takes it, and so does
+costs none and ends where it costs some (`Memo.costFree`).  The search takes it, and so does
 `SearchReachable`. -/
 @[expose] def Memo.step (registry : GRuleRegistry Sig)
     (D : CriteriaData Sig) (ctx : Ctx Sig) (memo : Memo Sig) (r : Reduction Sig) (next : Supply) :
     Memo Sig :=
   { Memo.update registry D ctx memo r next with
-    freeRun := if memo.freeStep ctx r then memo.freeRun + 1 else 0
-    depth := if memo.freeStep ctx r then memo.depth else memo.depth + 1 }
+    freeRun := if memo.costFree registry D next ctx r then memo.freeRun + 1 else 0
+    depth := if memo.costFree registry D next ctx r then memo.depth else memo.depth + 1 }
 
 /-- **The fuel left after a step**: all of it after one that costs none (`free`), one less after
 one that costs some, and `none` where such a step finds none left: the search stops there, out
@@ -880,18 +1030,16 @@ steps that cost no fuel (`freeRunBound`): the measure the search is a total func
 first two of four (the drivers order a step's cases by the last two). -/
 theorem Memo.step_lt {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig} {ctx : Ctx Sig} {memo : Memo Sig} {r : Reduction Sig} {next : Supply} {fuel fuel' : Nat}
-    (h : fuelAfter (memo.freeStep ctx r) fuel = some fuel') (c c' d d' : Nat) :
+    (h : fuelAfter (memo.costFree registry D next ctx r) fuel = some fuel') (c c' d d' : Nat) :
     Prod.Lex (· < ·) (Prod.Lex (· < ·) (Prod.Lex (· < ·) (· < ·)))
       (fuel', freeRunBound - (Memo.step registry D ctx memo r next).freeRun, c', d')
       (fuel, freeRunBound - memo.freeRun, c, d) := by
   unfold fuelAfter at h
-  cases hf : memo.freeStep ctx r with
+  cases hf : memo.costFree registry D next ctx r with
   | true =>
       rw [hf] at h
       cases h
-      have hlt : memo.freeRun < freeRunBound := by
-        simp only [Memo.freeStep, Bool.and_eq_true, decide_eq_true_eq] at hf
-        exact hf.1
+      have hlt : memo.freeRun < freeRunBound := Memo.freeRun_lt_of_costFree hf
       refine Prod.Lex.right _ (Prod.Lex.left _ _ ?_)
       simp only [Memo.step, hf, ite_true]
       omega
@@ -1365,7 +1513,7 @@ as the node returns.  At a context with its supply and its path's bookkeeping it
 search's step (`searchStep`): a leaf it closes at once is closed; at one where it has no move it
 asks the stop `take`, and stops there with the leaf and what `take` gives (`.error`), or else
 fails with the leaf; else it takes the move, with the fuel the move leaves (`fuelAfter`: a step
-that costs none, `Memo.freeStep`, is taken with none left too, and one that costs some, without
+that costs none, `Memo.costFree`, is taken with none left too, and one that costs some, without
 any, is not: the search fails with the leaf, out of fuel), records it (`Memo.step`), and goes to
 each case of the move with the case's supply, as the plan checker will.  Where it stops in a case,
 it stops, and records the step on the leaf's path, as it records the leaves of a failure
@@ -1395,9 +1543,9 @@ run of steps that cost none (`Memo.step_lt`). -/
       | some a => .error (l, a)
       | none => .ok (.error [l], budget.map (· - 1))
   | .move r cases =>
-      -- a simplification is not a proof step and costs no fuel (`Memo.freeStep`), so it is
+      -- a simplification is not a proof step and costs no fuel (`Memo.costFree`), so it is
       -- taken without any left too
-      match h : fuelAfter (memo.freeStep ctx r) fuel with
+      match h : fuelAfter (memo.costFree registry D next ctx r) fuel with
       | none =>
           -- past the budget, the search explores a case with no fuel and does not take its move
           .ok (.error [{ next, ctx, memo, fuelOut := true, unexplored := budget == some 0 }],
@@ -1554,7 +1702,7 @@ unexplored ones too, starts from its context's ceilings, as in `outline`. -/
       match pickedMove? registry D ctx memo next with
       | none => (.stuck { next, ctx, memo, fuelOut := false }, spend)
       | some (r, cases) =>
-        match _h : fuelAfter (memo.freeStep ctx r) fuel with
+        match _h : fuelAfter (memo.costFree registry D next ctx r) fuel with
         | none => (.stuck { next, ctx, memo, fuelOut := true }, spend)
         | some fuel' =>
         let memo' := Memo.step registry D ctx memo r next
