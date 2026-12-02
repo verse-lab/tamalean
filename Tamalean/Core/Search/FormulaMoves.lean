@@ -698,7 +698,7 @@ private theorem readCtx_readCtx' (ctx : Ctx Sig) : readCtx (readCtx ctx) = readC
 theorem mem_formulaMoves {T : GTheory Sig} {ctx : Ctx Sig} {memo : Memo Sig}
     {φ : NNFFormula Sig} {r : Reduction Sig} (h : Constraint.formula φ ∈ readCtx ctx)
     (hr : formulaMove? T (readCtx ctx) memo φ = some (some r)) : r ∈ formulaMoves T ctx memo := by
-  unfold formulaMoves
+  rw [formulaMoves_eq]
   exact List.mem_filterMap.mpr ⟨φ, List.mem_filterMap.mpr ⟨_, h, rfl⟩, by simp [hr]⟩
 
 /-- **A formula move is a chase**: the formula moves come among the chases, those `deferSplit`

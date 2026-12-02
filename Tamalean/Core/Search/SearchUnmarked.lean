@@ -347,7 +347,7 @@ theorem unm_of_mem_chainMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {ba
 
 theorem unm_of_mem_formulaMoves {T : GTheory Sig} {ctx : Ctx Sig} {memo : Memo Sig}
     {r : Reduction Sig} (h : r ∈ formulaMoves T ctx memo) : r.marksConstruction = false := by
-  unfold formulaMoves at h
+  rw [formulaMoves_eq] at h
   refine unm_of_mem_filterMap (fun φ r h => ?_) h
   have ho := Option.join_eq_some_iff.mp h
   unfold formulaMove? at ho
@@ -382,7 +382,7 @@ theorem unm_of_mem_producerMoves {registry : GRuleRegistry Sig} {D : CriteriaDat
     {ctx : Ctx Sig} {memo : Memo Sig} {bounded backstops : Bool} {r : Reduction Sig}
     (h : r ∈ producerMoves registry D ctx memo bounded backstops) :
     r.marksConstruction = false := by
-  unfold producerMoves at h
+  rw [producerMoves_eq] at h
   dsimp only at h
   exact unm_of_mem_filterMap (fun _ _ h => unm_premiseMove h) h
 

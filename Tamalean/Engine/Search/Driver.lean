@@ -350,6 +350,106 @@ instance.  What a heuristic that ranks across tiers sees of them (`acrossTierMov
     ++ supplyMoves ctx ++ actionMoves registry D ctx ++ explainMoves registry D ctx
     ++ provenanceMoves registry D ctx
 
+/-! ### The later tiers' moves, read once per node
+
+`laterTierMoves` calls its generators one after the other, and each reads the context afresh:
+the attacker moves three times, once per pair of flags (`rawAttackerMoves`), the chases twice
+(`producerMoves`), each with the open premises (`openPremises`); the goals of the premise
+positions without a supplier twice (`SolvedForm.unsuppliedGoals`); the reader's view of the
+leaf three times (`SolvedForm.View.of`); and for each fact it chases, its open position, with the
+context's slot classes and premise positions computed afresh (`openPosition?`).
+`laterTierMovesFast` reads each once and gives the same moves (`laterTierMovesFast_eq`). -/
+
+/-- `producerAtMoves` with the reader's goals of the premise positions without a supplier,
+`goals` (`SolvedForm.unsuppliedGoals`), read once by the caller. -/
+@[expose] def producerAtMovesWith (goals : List (SolvedForm.Goal Sig)) (memo : Memo Sig) :
+    List (Reduction Sig) :=
+  if memo.chased.isEmpty then [] else
+  goals.filterMap fun g => match g with
+    | .unsupplied F s l => if memo.chased.contains F then some (.solvePremise s l) else none
+    | _ => none
+
+/-- `supplyMoves` with the reader's goals `goals`, read once by the caller. -/
+@[expose] def supplyMovesWith (goals : List (SolvedForm.Goal Sig)) : List (Reduction Sig) :=
+  goals.filterMap fun g => match g with
+    | .unsupplied _ s l => some (.solvePremise s l)
+    | _ => none
+
+/-- `actionMoves` with the context's expansion `rc` and the reader's view `v` of it, read once by
+the caller. -/
+@[expose] def actionMovesWith (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
+    (ctx rc : Ctx Sig) (v : SolvedForm.View Sig) : List (Reduction Sig) :=
+  (SolvedForm.actionGoals registry v rc).filterMap fun g => match g with
+    | .foreignAction A s =>
+        if hasRuleAt ctx s || knowledgeOrigin D A then some (.solveAction s A) else none
+    | _ => none
+
+/-- `explainMoves` with the context's expansion `rc`, the certificate `cert` of its nodes and the
+reader's view `v`, read once by the caller. -/
+@[expose] def explainMovesWith (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
+    (ctx rc : Ctx Sig) (cert : SolvedForm.Certificate Sig) (v : SolvedForm.View Sig) :
+    List (Reduction Sig) :=
+  (SolvedForm.attackerGoals registry D v ctx cert).flatMap fun g => match g with
+    | .unexplained (.KU t) s _ => explainKUMoves registry ctx rc t s
+    | .unexplained (.KD t) s need => explainKDMoves ctx t s need
+    | _ => []
+
+/-- `provenanceMoves` with the context's expansion `rc` and the reader's view `v`, read once by the
+caller. -/
+@[expose] def provenanceMovesWith (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
+    (ctx rc : Ctx Sig) (v : SolvedForm.View Sig) : List (Reduction Sig) :=
+  let vars := (SolvedForm.orderGoals registry D v ctx (Resolved.of registry rc)).filterMap
+    fun g => match g with
+      | .kdOfVariable t _ =>
+          match v.res t with
+          | .metaVar m => some m
+          | _ => none
+      | _ => none
+  if vars.isEmpty then [] else
+  let carries := fun (F : GFactPattern Sig) => (v.resFact F).metas.any vars.contains
+  let cls := slotClasses rc
+  let linked := fun (s : TimeMetaId) (l : Nat) => rc.any fun c => match c with
+    | .edge _ _ t l' | .chain _ _ t l' => l' == l && classRep cls t.val == classRep cls s.val
+    | _ => false
+  (nodePremisePositions ctx).filterMap fun (s, l, P) =>
+    let kind := match P with
+      | .Out _ | .Fr _ | .KD _ => true
+      | .ProtoFact _ _ => !P.isLinear
+      | _ => false
+    if kind && carries P && !linked s l then some (Reduction.solvePremise s l) else none
+
+/-- **The later tiers' moves, each reading of the context once** (`laterTierMovesFast_eq`). -/
+@[expose] def laterTierMovesFast (registry : GRuleRegistry Sig)
+    (D : CriteriaData Sig) (ctx : Ctx Sig) (memo : Memo Sig) (next : Supply) :
+    List (Reduction Sig) :=
+  let facts := openPremises registry ctx
+  let pos := positionView ctx
+  let raw := rawView registry D ctx memo next facts pos
+  let wide := !registry.theory.constructorStructural
+  let goals := SolvedForm.unsuppliedGoals ctx
+  let rc := readCtx ctx
+  let cert := ({} : SolvedForm.Certificate Sig).withNodes ctx
+  let v := SolvedForm.View.of registry rc cert
+  variantEquationMoves registry ctx memo
+    ++ (resolvedEquationMoves registry ctx ++ notBeforeMoves ctx ++ stepActionMoves registry ctx
+      ++ producerAtMovesWith goals memo ++ groupAtomMoves registry ctx memo)
+    ++ rawMovesOf raw memo wide true true
+    ++ producerMovesWith registry memo facts pos false true
+    ++ rawMovesOf raw memo wide false true
+    ++ chainMoves registry ctx (backstops := false)
+    ++ producerMovesWith registry memo facts pos false false
+    ++ rawMovesOf raw memo wide false false
+    ++ supplyMovesWith goals ++ actionMovesWith registry D ctx rc v
+    ++ explainMovesWith registry D ctx rc cert v ++ provenanceMovesWith registry D ctx rc v
+
+/-- **The later tiers' moves, each reading of the context once, are the later tiers' moves.** -/
+theorem laterTierMovesFast_eq (registry : GRuleRegistry Sig)
+    (D : CriteriaData Sig) (ctx : Ctx Sig) (memo : Memo Sig) (next : Supply) :
+    laterTierMovesFast registry D ctx memo next = laterTierMoves registry D ctx memo next := by
+  simp only [laterTierMovesFast, laterTierMoves, rawMovesOf_eq,
+    producerMovesWith_eq (D := D)]
+  rfl
+
 /-- **The moves of every tier after the simplification tiers, at once**, for a heuristic that
 ranks across tiers (`Heuristic.acrossTiers`): Tamarin has no tiers, and ranks every open goal.
 `accept` is the search's acceptance and `all` the chases it keeps (`chaseMoves`).  In the search's
@@ -370,7 +470,7 @@ The heuristic orders them, and those that close the leaf at once stay first (`or
     | s => s
   let inst := (saturationStep? registry ctx memo next (chainBound := false)).bind fun r =>
     (prunedCases registry next ctx r).map fun ctxs => (r, ctxs)
-  let later := laterTierMoves registry D ctx memo next
+  let later := laterTierMovesFast registry D ctx memo next
   splits ++ all ++ (nameTermMove? registry ctx next).toList
     ++ (evaluationMove? registry ctx next).toList ++ inst.toList
     ++ (keepFirst (all.map (·.1)) later).filterMap accept

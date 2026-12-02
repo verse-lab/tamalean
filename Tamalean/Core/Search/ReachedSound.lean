@@ -562,7 +562,8 @@ theorem of_mem_acrossTierMoves {registry : GRuleRegistry Sig} {D : CriteriaData 
     obtain ⟨cs, hcs, rfl⟩ := Option.map_eq_some_iff.mp hr'
     exact hinst r cs hr hcs
   · obtain ⟨r, hr, hm⟩ := List.mem_filterMap.mp h
-    exact hacc r m hm (Or.inr (Or.inr (mem_of_mem_keepFirst hr)))
+    exact hacc r m hm (Or.inr (Or.inr (laterTierMovesFast_eq registry D ctx memo next ▸
+      mem_of_mem_keepFirst hr)))
 
 /-- **Every move the search takes is checked**: each move `acceptedMoves` offers comes with the
 cases the checker over the traces the criteria keep gives it, without those the syntactic closer

@@ -645,7 +645,7 @@ theorem dac_of_mem_chainMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {ba
 theorem dac_of_mem_formulaMoves {T : GTheory Sig} {ctx : Ctx Sig} {memo : Memo Sig}
     {r : Reduction Sig} (h : r ∈ formulaMoves T ctx memo) :
     r.dataPasses (.concrete test) = true := by
-  unfold formulaMoves at h
+  rw [formulaMoves_eq] at h
   refine dac_of_mem_filterMap (fun φ r h => ?_) h
   have ho := Option.join_eq_some_iff.mp h
   unfold formulaMove? at ho
@@ -680,7 +680,7 @@ theorem dac_of_mem_producerMoves {registry : GRuleRegistry Sig} {D : CriteriaDat
     {ctx : Ctx Sig} {memo : Memo Sig} {bounded backstops : Bool} {r : Reduction Sig}
     (h : r ∈ producerMoves registry D ctx memo bounded backstops) :
     r.dataPasses (.concrete test) = true := by
-  unfold producerMoves at h
+  rw [producerMoves_eq] at h
   dsimp only at h
   exact dac_of_mem_filterMap (fun _ _ h => dac_premiseMove h) h
 
