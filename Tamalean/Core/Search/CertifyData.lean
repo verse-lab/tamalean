@@ -24,12 +24,14 @@ search found:
   explored (`mem_acceptedMoves_pruned`), a leaf it closes at once is closed by its leaf test, a
   forbidden pattern, or a closing suffix kept only where that test accepts it
   (`tryCloseSuffixMin_kept`), and a step it drops, or a substitution it respells, is dropped only
-  where that test accepts the rest (`dropStep_kept`).  So the minimisation needs no proof: it
-  stays untrusted.  A plan the judgement accepts is one `leafPlanOf` converts
-  (`leafPlanOf_of_planChecksR`): the oracle hints every leaf the search's tests close, its list of
-  tests being theirs (`leafHint_isSome_of_closes`, `leafHint_isSome_of_pruned`).  So `leafPlanOf`
-  converts every plan the search returns (`synthPlanE_leafPlanOf`), and the leaves it records are
-  contexts the checker reaches (`synthPlanE_leaves_reached`); `leafPlanData` encodes the plan
+  where that test accepts the rest (`dropStep_kept`, `shrinkStep_kept`), as is a run of
+  substitutions it settles with one walk (`settleRun_kept`, `draftWalk_checks`).  So the
+  minimisation needs no proof: it stays untrusted.  A plan the judgement accepts is one
+  `leafPlanOf` converts (`leafPlanOf_of_planChecksR`): the oracle hints every leaf the search's
+  tests close, its list of tests being theirs (`leafHint_isSome_of_closes`,
+  `leafHint_isSome_of_pruned`).  So `leafPlanOf` converts every plan the search returns
+  (`synthPlanE_leafPlanOf`), and the leaves it records are contexts the checker reaches
+  (`synthPlanE_leaves_reached`); `leafPlanData` encodes the plan
   where the registry's tables have every symbol and those leaves name the registry's rules
   (`leafPlanData_ok_of_tables`), which `Completeness.lean` gets from the scope
   (`synthPlanE_leafPlanData`).
@@ -528,6 +530,228 @@ theorem dataPasses_scope_of_planKept {registry : GRuleRegistry Sig}
   obtain ⟨-, hd, hn, hw⟩ := planKept_iff.mp h
   exact Plan.dataPasses_inf hd (Plan.dataPasses_inf hw hn)
 
+/-! ## Settling a run of substitutions with one walk -/
+
+/-- `casesOfLength` gives the step it is asked about, with the cases the search's judgement
+reads, as many as asked. -/
+theorem casesOfLength_cases {registry : GRuleRegistry Sig} [RegistryEvidence registry]
+    {D : CriteriaData Sig} {next : Supply} {ctx : Ctx Sig} {n : Nat} {r r' : Reduction Sig}
+    {ctxs : List (Supply × Ctx Sig)}
+    (h : casesOfLength registry D next ctx n r = some (r', ctxs)) :
+    r' = r ∧ prunedCasesR registry D next ctx r = some ctxs ∧ ctxs.length = n := by
+  unfold casesOfLength at h
+  split at h
+  · rename_i cs hcs
+    split at h
+    · rename_i hn
+      cases h
+      exact ⟨rfl, hcs, by simpa using hn⟩
+    · cases h
+  · cases h
+
+/-- A step of a draft is taken at its context with the cases the search's judgement reads, as
+many as the draft has sub-drafts. -/
+theorem pendingStep_cases {registry : GRuleRegistry Sig} [RegistryEvidence registry]
+    {D : CriteriaData Sig} {pend : List (TermMetaId × Sig.GTermPattern)} {next : Supply}
+    {ctx : Ctx Sig} {r r' : Reduction Sig} {n : Nat} {ctxs : List (Supply × Ctx Sig)}
+    (h : pendingStep registry D pend next ctx r n = some (r', ctxs)) :
+    prunedCasesR registry D next ctx r' = some ctxs ∧ ctxs.length = n := by
+  unfold pendingStep at h
+  obtain ⟨r₀, -, h₀⟩ := List.exists_of_findSome?_eq_some h
+  obtain ⟨rfl, hpr, hlen⟩ := casesOfLength_cases h₀
+  exact ⟨hpr, hlen⟩
+
+mutual
+/-- **A walked draft is a plan the search's judgement accepts** (`planChecksR`): `draftWalk`
+takes each step with the cases that judgement reads, and closes each leaf by its test. -/
+theorem draftWalk_checks {registry : GRuleRegistry Sig} [RegistryEvidence registry]
+    {D : CriteriaData Sig} :
+    ∀ (p : DraftPlan Sig) {pend : List (TermMetaId × Sig.GTermPattern)} {next : Supply}
+      {ctx : Ctx Sig} {q : Plan Sig},
+      draftWalk registry D pend next ctx p = some q → planChecksR registry D next ctx q = true
+  | .dropped _ _ sub, _, _, _, _, h => by
+      simp only [draftWalk] at h
+      exact draftWalk_checks sub h
+  | .close c, pend, next, ctx, q, h => by
+      simp only [draftWalk] at h
+      split at h
+      · rename_i hc
+        cases h
+        simpa [planChecksR] using hc
+      · cases h
+  | .reduce r cases, pend, next, ctx, q, h => by
+      simp only [draftWalk] at h
+      split at h
+      · cases h
+      · rename_i r' ctxs hs
+        obtain ⟨qs, hqs, rfl⟩ := Option.map_eq_some_iff.mp h
+        obtain ⟨hpr, -⟩ := pendingStep_cases hs
+        obtain ⟨hl, hql⟩ := draftWalkList_checks cases hqs
+        simp only [planChecksR, hpr, Bool.and_eq_true, beq_iff_eq]
+        exact ⟨hql.symm, hl⟩
+termination_by p => sizeOf p
+/-- Companion of `draftWalk_checks`: the sub-plans, one for each case, each accepted at its
+case. -/
+theorem draftWalkList_checks {registry : GRuleRegistry Sig} [RegistryEvidence registry]
+    {D : CriteriaData Sig} :
+    ∀ (ps : List (DraftPlan Sig)) {pend : List (TermMetaId × Sig.GTermPattern)}
+      {cs : List (Supply × Ctx Sig)} {qs : List (Plan Sig)},
+      draftWalkList registry D pend cs ps = some qs →
+        planChecksListR registry D cs qs = true ∧ qs.length = cs.length
+  | [], _, [], qs, h => by
+      simp only [draftWalkList, Option.some.injEq] at h
+      subst h
+      simp [planChecksListR]
+  | [], _, _ :: _, qs, h => by simp [draftWalkList] at h
+  | _ :: _, _, [], qs, h => by simp [draftWalkList] at h
+  | p :: ps, pend, c :: cs, qs, h => by
+      simp only [draftWalkList] at h
+      split at h
+      · rename_i q hq
+        obtain ⟨qs', hqs', rfl⟩ := Option.map_eq_some_iff.mp h
+        obtain ⟨hl, hlen⟩ := draftWalkList_checks ps hqs'
+        simp only [planChecksListR, draftWalk_checks p hq, hl, Bool.and_self, List.length_cons,
+          hlen, and_self]
+      · cases h
+termination_by ps => sizeOf ps
+end
+
+/-- **The parts of a step's plan the search keeps**: where the judgement gives the step the
+cases `cs`, the sub-plans are accepted there, as many as the cases, and the data of the step and
+of the sub-plans pass the search's tests. -/
+theorem planKept_reduce_parts {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+    {next : Supply} {ctx : Ctx Sig} {r : Reduction Sig} {ps : List (Plan Sig)}
+    {cs : List (Supply × Ctx Sig)}
+    (h : planKept registry D next ctx (.reduce r ps) = true)
+    (hpr : prunedCasesR registry D next ctx r = some cs) :
+    cs.length = ps.length ∧ planChecksListR registry D cs ps = true ∧
+      r.dataPasses .noDestructor = true ∧ r.dataPasses (.concrete GTerm.unprimed) = true ∧
+      r.dataPasses .wellFormed = true ∧ Plan.dataPassesList .noDestructor ps = true ∧
+      Plan.dataPassesList (.concrete GTerm.unprimed) ps = true ∧
+      Plan.dataPassesList .wellFormed ps = true := by
+  obtain ⟨hc, hd₁, hd₂, hd₃⟩ := planKept_iff.mp h
+  simp only [planChecksR, hpr, Bool.and_eq_true, beq_iff_eq] at hc
+  simp only [Plan.dataPasses, Bool.and_eq_true] at hd₁ hd₂ hd₃
+  exact ⟨hc.1, hc.2, hd₁.1, hd₂.1, hd₃.1, hd₁.2, hd₂.2, hd₃.2⟩
+
+/-- **A step's plan the search keeps, from its parts**: the converse of
+`planKept_reduce_parts`. -/
+theorem planKept_reduce_of {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+    {next : Supply} {ctx : Ctx Sig} {r : Reduction Sig} {ps : List (Plan Sig)}
+    {cs : List (Supply × Ctx Sig)}
+    (hpr : prunedCasesR registry D next ctx r = some cs) (hl : cs.length = ps.length)
+    (hc : planChecksListR registry D cs ps = true)
+    (hr₁ : r.dataPasses .noDestructor = true) (hr₂ : r.dataPasses (.concrete GTerm.unprimed) = true)
+    (hr₃ : r.dataPasses .wellFormed = true) (hp₁ : Plan.dataPassesList .noDestructor ps = true)
+    (hp₂ : Plan.dataPassesList (.concrete GTerm.unprimed) ps = true)
+    (hp₃ : Plan.dataPassesList .wellFormed ps = true) :
+    planKept registry D next ctx (.reduce r ps) = true := by
+  refine planKept_iff.mpr ⟨?_, ?_, ?_, ?_⟩
+  · simp only [planChecksR, hpr, Bool.and_eq_true, beq_iff_eq]
+    exact ⟨hl, hc⟩
+  · simp only [Plan.dataPasses, hr₁, hp₁, Bool.and_self]
+  · simp only [Plan.dataPasses, hr₂, hp₂, Bool.and_self]
+  · simp only [Plan.dataPasses, hr₃, hp₃, Bool.and_self]
+
+/-- **Every substitution of a run tested as `dropStep` tests it leaves a plan the search
+keeps**, where it kept the plan: `minimiseRun` applies `dropStep` at each substitution of the
+run, at the case the judgement gives the one above (`dropStep_kept`). -/
+theorem minimiseRun_kept {registry : GRuleRegistry Sig} {D : CriteriaData Sig} :
+    ∀ (p : Plan Sig) {next : Supply} {ctx : Ctx Sig},
+      planKept registry D next ctx p = true →
+        planKept registry D next ctx (minimiseRun registry D next ctx p) = true
+  | p, next, ctx, h => by
+      unfold minimiseRun
+      split
+      · rename_i x t pos sub
+        split
+        · rename_i r₀ c hcl
+          obtain ⟨-, hpr, -⟩ := casesOfLength_cases hcl
+          apply dropStep_kept
+          obtain ⟨-, hc, hr₁, hr₂, hr₃, hp₁, hp₂, hp₃⟩ := planKept_reduce_parts h hpr
+          simp only [planChecksListR, Plan.dataPassesList, Bool.and_true] at hc hp₁ hp₂ hp₃
+          have hs := minimiseRun_kept sub (next := c.1) (ctx := c.2)
+            (planKept_iff.mpr ⟨hc, hp₁, hp₂, hp₃⟩)
+          obtain ⟨hs₀, hs₁, hs₂, hs₃⟩ := planKept_iff.mp hs
+          exact planKept_reduce_of hpr rfl (by simp [planChecksListR, hs₀]) hr₁ hr₂ hr₃
+            (by simp [Plan.dataPassesList, hs₁]) (by simp [Plan.dataPassesList, hs₂])
+            (by simp [Plan.dataPassesList, hs₃])
+        · exact h
+      · exact h
+termination_by p => sizeOf p
+decreasing_by
+  subst_vars
+  simp only [Plan.reduce.sizeOf_spec, List.cons.sizeOf_spec, List.nil.sizeOf_spec]
+  omega
+
+/-- **A settled run leaves a plan the search keeps** (`planKept`), where the plan it settles is
+one: the walk of the run's draft, or of the draft its probes leave, gives a plan the search's
+judgement accepts (`draftWalk_checks`), kept where its data pass the search's tests; else each
+substitution is tested as `dropStep` tests it (`minimiseRun_kept`). -/
+theorem settleRun_kept {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {next : Supply}
+    {ctx : Ctx Sig} {p : Plan Sig} (h : planKept registry D next ctx p = true) :
+    planKept registry D next ctx (settleRun registry D next ctx p) = true := by
+  unfold settleRun
+  split
+  · exact minimiseRun_kept p h
+  · split
+    · rename_i q hq
+      obtain ⟨hw, hd⟩ := Option.filter_eq_some_iff.mp hq
+      exact planKept_of_dataKept (draftWalk_checks _ hw) hd
+    · split
+      · rename_i q hq
+        obtain ⟨hw, hd⟩ := Option.filter_eq_some_iff.mp hq
+        exact planKept_of_dataKept (draftWalk_checks _ hw) hd
+      · exact minimiseRun_kept p h
+
+/-- `settleRun_kept` on each sub-plan at its case: the judgement accepts the settled sub-plans
+where it accepts the sub-plans, and their data pass the search's tests where theirs do. -/
+theorem settleRuns_kept {registry : GRuleRegistry Sig} {D : CriteriaData Sig} :
+    ∀ (ps : List (Plan Sig)) {cs : List (Supply × Ctx Sig)},
+      planChecksListR registry D cs ps = true →
+      Plan.dataPassesList .noDestructor ps = true →
+      Plan.dataPassesList (.concrete GTerm.unprimed) ps = true →
+      Plan.dataPassesList .wellFormed ps = true →
+        planChecksListR registry D cs (settleRuns registry D cs ps) = true ∧
+          Plan.dataPassesList .noDestructor (settleRuns registry D cs ps) = true ∧
+          Plan.dataPassesList (.concrete GTerm.unprimed) (settleRuns registry D cs ps) = true ∧
+          Plan.dataPassesList .wellFormed (settleRuns registry D cs ps) = true ∧
+          (settleRuns registry D cs ps).length = ps.length
+  | [], cs, _, _, _, _ => by
+      cases cs <;> simp [settleRuns, planChecksListR, Plan.dataPassesList]
+  | _ :: _, [], hc, _, _, _ => by simp [planChecksListR] at hc
+  | p :: ps, c :: cs, hc, hd₁, hd₂, hd₃ => by
+      simp only [planChecksListR, Plan.dataPassesList, Bool.and_eq_true] at hc hd₁ hd₂ hd₃
+      have hp := settleRun_kept (registry := registry) (D := D) (next := c.1) (ctx := c.2)
+        (planKept_iff.mpr ⟨hc.1, hd₁.1, hd₂.1, hd₃.1⟩)
+      obtain ⟨hpc, hp₁, hp₂, hp₃⟩ := planKept_iff.mp hp
+      obtain ⟨hc', hd₁', hd₂', hd₃', hl'⟩ := settleRuns_kept ps hc.2 hd₁.2 hd₂.2 hd₃.2
+      simp only [settleRuns, planChecksListR, Plan.dataPassesList, hpc, hp₁, hp₂, hp₃, hc', hd₁',
+        hd₂', hd₃', Bool.and_self, List.length_cons, hl', and_self]
+
+/-- **The minimisation of a step of the search's plan leaves a plan the search keeps**, where
+it kept the plan (`planKept`): a substitution stays; at another step, each settled run is one it
+keeps at its case (`settleRuns_kept`), and the step is dropped as `dropStep` drops it
+(`dropStep_kept`). -/
+theorem shrinkStep_kept {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {next : Supply}
+    {ctx : Ctx Sig} {p : Plan Sig} (h : planKept registry D next ctx p = true) :
+    planKept registry D next ctx (shrinkStep registry D next ctx p) = true := by
+  unfold shrinkStep
+  split
+  · exact h
+  · rename_i r subs _
+    split
+    · exact dropStep_kept h
+    · split
+      · rename_i r₀ cs hcl
+        obtain ⟨-, hpr, -⟩ := casesOfLength_cases hcl
+        apply dropStep_kept
+        obtain ⟨hl, hc, hr₁, hr₂, hr₃, hp₁, hp₂, hp₃⟩ := planKept_reduce_parts h hpr
+        obtain ⟨hc', hd₁', hd₂', hd₃', hl'⟩ := settleRuns_kept subs hc hp₁ hp₂ hp₃
+        exact planKept_reduce_of hpr (hl.trans hl'.symm) hc' hr₁ hr₂ hr₃ hd₁' hd₂' hd₃'
+      · exact h
+  · exact h
+
 mutual
 /-- **Every plan the search returns from a context is one it keeps there** (`planKept`: its
 judgement, `planChecksR`, accepts it, and its steps' data apply no destructor, have no name
@@ -580,8 +804,8 @@ theorem goGreedyBudget_kept (registry : GRuleRegistry Sig)
             · rename_i hn
               cases h
               show planKept registry D next ctx
-                (dropStep registry D next ctx (.reduce r (subs.map (·.get)))) = true
-              apply dropStep_kept
+                (shrinkStep registry D next ctx (.reduce r (subs.map (·.get)))) = true
+              apply shrinkStep_kept
               have hres := combineBranches_ok_map hc
               simp only [beq_iff_eq] at hn
               -- each sub-plan is kept at its case
@@ -679,8 +903,8 @@ theorem synthPlanE_kept {registry : GRuleRegistry Sig}
   | ok pt =>
       simp only [hg, Except.map, Except.ok.injEq] at h
       subst h
-      exact goGreedyBudget_kept registry D hsn none fuel (Supply.ofCtx ctx₀) ctx₀ {} .seed
-        (Supply.ofCtx_bounds ctx₀) hg
+      exact settleRun_kept (goGreedyBudget_kept registry D hsn none fuel (Supply.ofCtx ctx₀) ctx₀
+        {} .seed (Supply.ofCtx_bounds ctx₀) hg)
 
 /-- **`leafPlanOf` converts the plan `certify`'s search finds**: with an explicit leaf for every
 case, each hinted, from the root's ceilings, as `leafPlanData` asks. -/
