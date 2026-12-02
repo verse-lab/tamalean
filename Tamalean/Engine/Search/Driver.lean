@@ -1097,6 +1097,43 @@ theorem tryCloseSuffixMin_kept {registry : GRuleRegistry Sig}
     exact List.find?_some hq
   · exact List.find?_some h
 
+/-- **The closing suffix as the search tries it** at `ctx`, whose supply is `next`: the suffix's
+chain (`suffixCandidates`) only where a collision of fresh values is pending (`pendingFresh`: two
+steps take one fresh name at slots the context does not identify), and else only the plans that
+mark a construction node irreducible (`constructionNormalCandidates`), each kept where the search
+keeps it (`planKept`).  The chain closes a leaf when its collisions, the merges and decompositions
+they allow, and its single-case chases reach a contradiction, which takes a collision almost
+always: on WireGuard's forward secrecy at fuel 36 the chain is tried at 18608 leaves and closes 45,
+every one with a collision pending, which 758 of them have.  Its phases and its leaf test were a
+third of the search's time there.  A leaf the chain would have closed without a pending collision
+is left to the search's moves. -/
+@[expose] def closingSuffix (registry : GRuleRegistry Sig)
+    (D : CriteriaData Sig) (next : Supply) (ctx : Ctx Sig) : Option (Plan Sig) :=
+  let chain := if (pendingFresh registry ctx).isEmpty then []
+    else suffixCandidates registry next ctx D.eagerSubstitution
+  match chain.find? (planKept registry D next ctx) with
+  | some p => some p
+  | none => (constructionNormalCandidates registry D next ctx).find?
+      (planKept registry D next ctx)
+
+/-- **The search's closing suffix gives a plan the checker accepts** at the context, over the traces
+the criteria keep, whose steps' data apply no destructor: it is chosen by that test. -/
+theorem closingSuffix_kept {registry : GRuleRegistry Sig}
+    {D : CriteriaData Sig} {next : Supply}
+    {ctx : Ctx Sig} {p : Plan Sig} (h : closingSuffix registry D next ctx = some p) :
+    planKept registry D next ctx p = true := by
+  unfold closingSuffix at h
+  cases hq : (if (pendingFresh registry ctx).isEmpty then []
+      else suffixCandidates registry next ctx D.eagerSubstitution).find?
+        (planKept registry D next ctx) with
+  | some q =>
+      simp only [hq, Option.some.injEq] at h
+      subst h
+      exact List.find?_some hq
+  | none =>
+      simp only [hq] at h
+      exact List.find?_some h
+
 /-! ### A substitution the kernel does not need
 
 The search substitutes a definition as soon as the context has it, and finds the rest of its
@@ -1316,7 +1353,8 @@ inductive SearchStep (Sig : GProtocolSignature) where
   | move (r : Reduction Sig) (cases : List (Supply × Ctx Sig))
 
 /-- **The search's step at a leaf**: it closes the leaf at once, by its leaf test or a forbidden
-pattern of the criteria (`patternCloses`), and else by the closing suffix (`tryCloseSuffixMin`);
+pattern of the criteria (`patternCloses`), and else by the closing suffix, where a collision of
+fresh values is pending (`closingSuffix`);
 or it takes the first move of `acceptedMoves` in the heuristic's order (`pickedMoves`); or it has
 none.  One function for the search
 (`goGreedyBudget`) and for its model (`SearchReachable`, `searchStep_eq_move`): the model takes
@@ -1326,7 +1364,7 @@ the same steps. -/
   -- the leaf closer reads the expansion, which it computes, and the nodes; a pattern is given
   -- the context, with its nodes
   if leafCloses registry ctx || patternCloses D ctx then .closes (.close .contra)
-  else match tryCloseSuffixMin registry D next ctx with
+  else match closingSuffix registry D next ctx with
     | some suffix => .closes suffix
     | none =>
       match pickedMoves registry D ctx memo next with
