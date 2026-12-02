@@ -445,7 +445,7 @@ def dropPlan? (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (fuel : Nat)
   let on := fun (c : Ctx Sig) =>
     match (goGreedyBudget registry D (some rawLeafBound) fuel next c {}).1 with
     | .ok plan =>
-      (leafPlanOf registry D false {} next ctx (settleRun registry D next c plan.get)).map
+      (leafPlanOf registry D false {} next ctx (settleChain registry D next c plan.get)).map
         fun (lp, found) =>
           let acc := found.leaves.foldl (fun acc (c, h, r) =>
             if h == .lean then { acc with leaves := acc.leaves.push (c, r) } else acc) acc

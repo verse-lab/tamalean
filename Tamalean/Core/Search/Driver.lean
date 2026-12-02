@@ -165,7 +165,7 @@ stops when it has none left. -/
 /-- The leaves of a step's failure: each is a leaf of the `i`-th result, below the step and the
 `k + i`-th case. -/
 theorem combineBranches_error {next : Supply} {ctx : Ctx Sig} {r : Reduction Sig} {n : Nat} :
-    ∀ {k : Nat} {results : List (Except (List (OpenLeaf Sig)) (Thunk (Plan Sig)))}
+    ∀ {k : Nat} {results : List (Except (List (OpenLeaf Sig)) (Thunk (FoundPlan Sig)))}
       {ls : List (OpenLeaf Sig)},
       combineBranches next ctx r n k results = .error ls →
       ∀ l ∈ ls, ∃ (i : Nat) (ls' : List (OpenLeaf Sig)) (l' : OpenLeaf Sig),
@@ -205,7 +205,7 @@ theorem combineBranches_error {next : Supply} {ctx : Ctx Sig} {r : Reduction Sig
 /-- A step's failure has a leaf where each failure of its results has one. -/
 theorem combineBranches_error_ne_nil {next : Supply} {ctx : Ctx Sig} {r : Reduction Sig}
     {n : Nat} :
-    ∀ {k : Nat} {results : List (Except (List (OpenLeaf Sig)) (Thunk (Plan Sig)))}
+    ∀ {k : Nat} {results : List (Except (List (OpenLeaf Sig)) (Thunk (FoundPlan Sig)))}
       {ls : List (OpenLeaf Sig)},
       combineBranches next ctx r n k results = .error ls →
       (∀ res ∈ results, ∀ ls', res = .error ls' → ls' ≠ []) → ls ≠ []
@@ -235,8 +235,8 @@ theorem combineBranches_error_ne_nil {next : Supply} {ctx : Ctx Sig} {r : Reduct
 
 /-- A step's plans: every result is a plan, one for each. -/
 theorem combineBranches_ok {next : Supply} {ctx : Ctx Sig} {r : Reduction Sig} {n : Nat} :
-    ∀ {k : Nat} {results : List (Except (List (OpenLeaf Sig)) (Thunk (Plan Sig)))}
-      {subs : List (Thunk (Plan Sig))},
+    ∀ {k : Nat} {results : List (Except (List (OpenLeaf Sig)) (Thunk (FoundPlan Sig)))}
+      {subs : List (Thunk (FoundPlan Sig))},
       combineBranches next ctx r n k results = .ok subs →
       (∀ res ∈ results, ∃ p, res = .ok p) ∧ subs.length = results.length
   | _, [], _, h => by simp [combineBranches] at h; subst h; simp
@@ -283,7 +283,8 @@ variable {α : Type} {take : OpenLeaf Sig → Option α} {registry : GRuleRegist
 /-- **A leaf the search closes at once** gives the plan that closes it. -/
 theorem goUntilBudget_closes {p : Plan Sig}
     (hs : searchStep registry D next ctx memo = .closes p) :
-    goUntilBudget registry D take budget fuel next ctx memo = .ok (.ok (Thunk.pure p), budget) := by
+    goUntilBudget registry D take budget fuel next ctx memo =
+      .ok (.ok (Thunk.pure ⟨[], p⟩), budget) := by
   rw [goUntilBudget]
   split <;> simp_all
 
@@ -331,7 +332,7 @@ theorem goUntilBudget_move {r : Reduction Sig} {cases : List (Supply × Ctx Sig)
           (if budget.isNone && rawMove registry D ctx next r then some rawLeafBound else budget)
           fuel' (Memo.step registry D ctx memo r next) cases).mapError fun x =>
             ({ x.2.1 with path := ⟨next, ctx, r, x.1, cases.length⟩ :: x.2.1.path }, x.2.2)).bind
-        fun res => .ok (stepResult registry D next ctx r cases.length res.1,
+        fun res => .ok (stepResult registry D next ctx r cases res.1,
           if budget.isNone then none else res.2) := by
   rw [goUntilBudget]
   split
@@ -374,7 +375,8 @@ theorem goGreedyCases_cons {c : Supply × Ctx Sig} {cs : List (Supply × Ctx Sig
 /-- **A leaf the plan search closes at once** gives the plan that closes it. -/
 theorem goGreedyBudget_closes {p : Plan Sig}
     (hs : searchStep registry D next ctx memo = .closes p) :
-    goGreedyBudget registry D budget fuel next ctx memo = (.ok (Thunk.pure p), budget) := by
+    goGreedyBudget registry D budget fuel next ctx memo =
+      (.ok (Thunk.pure ⟨[], p⟩), budget) := by
   unfold goGreedyBudget
   rw [goUntilBudget_closes hs]
 
@@ -404,7 +406,7 @@ theorem goGreedyBudget_move {r : Reduction Sig} {cases : List (Supply × Ctx Sig
     (hs : searchStep registry D next ctx memo = .move r cases)
     (hf : fuelAfter (memo.freeStep ctx r) fuel = some fuel') :
     goGreedyBudget registry D budget fuel next ctx memo =
-      (stepResult registry D next ctx r cases.length
+      (stepResult registry D next ctx r cases
         (goGreedyCases registry D
           (if budget.isNone && rawMove registry D ctx next r then some rawLeafBound else budget)
           fuel' (Memo.step registry D ctx memo r next)
@@ -425,12 +427,14 @@ theorem goGreedyBudget_move {r : Reduction Sig} {cases : List (Supply × Ctx Sig
 
 end Steps
 
-/-- A step's result is a plan where every case gives one, and there are `n` of them. -/
+/-- A step's result is a plan where every case gives one, and there are as many as cases. -/
 theorem stepResult_ok {registry : GRuleRegistry Sig}
-    {D : CriteriaData Sig} {next : Supply} {ctx : Ctx Sig} {r : Reduction Sig} {n : Nat}
-    {results : List (Except (List (OpenLeaf Sig)) (Thunk (Plan Sig)))} {p : Thunk (Plan Sig)}
-    (h : stepResult registry D next ctx r n results = .ok p) :
-    (∀ res ∈ results, ∃ p, res = .ok p) ∧ results.length = n := by
+    {D : CriteriaData Sig} {next : Supply} {ctx : Ctx Sig} {r : Reduction Sig}
+    {cs : List (Supply × Ctx Sig)}
+    {results : List (Except (List (OpenLeaf Sig)) (Thunk (FoundPlan Sig)))}
+    {p : Thunk (FoundPlan Sig)}
+    (h : stepResult registry D next ctx r cs results = .ok p) :
+    (∀ res ∈ results, ∃ p, res = .ok p) ∧ results.length = cs.length := by
   unfold stepResult at h
   split at h
   · cases h
@@ -444,11 +448,13 @@ theorem stepResult_ok {registry : GRuleRegistry Sig}
 /-- A step's result is a failure with the leaves of its cases' failures, or with none, where a
 case was not explored and the others give plans. -/
 theorem stepResult_error {registry : GRuleRegistry Sig}
-    {D : CriteriaData Sig} {next : Supply} {ctx : Ctx Sig} {r : Reduction Sig} {n : Nat}
-    {results : List (Except (List (OpenLeaf Sig)) (Thunk (Plan Sig)))} {ls : List (OpenLeaf Sig)}
-    (h : stepResult registry D next ctx r n results = .error ls) :
-    combineBranches next ctx r n 0 results = .error ls ∨
-      ((∀ res ∈ results, ∃ p, res = .ok p) ∧ results.length ≠ n) := by
+    {D : CriteriaData Sig} {next : Supply} {ctx : Ctx Sig} {r : Reduction Sig}
+    {cs : List (Supply × Ctx Sig)}
+    {results : List (Except (List (OpenLeaf Sig)) (Thunk (FoundPlan Sig)))}
+    {ls : List (OpenLeaf Sig)}
+    (h : stepResult registry D next ctx r cs results = .error ls) :
+    combineBranches next ctx r cs.length 0 results = .error ls ∨
+      ((∀ res ∈ results, ∃ p, res = .ok p) ∧ results.length ≠ cs.length) := by
   unfold stepResult at h
   split at h
   · rename_i ls' hc
@@ -544,7 +550,7 @@ leaves are as `goGreedyBudget_leaves` says, from that case. -/
 theorem goGreedyCases_leaves (registry : GRuleRegistry Sig)
     (D : CriteriaData Sig) (ctx₀ : Ctx Sig) (budget : Option Nat) (fuel : Nat) (memo : Memo Sig)
     (cs : List (Supply × Ctx Sig)) :
-    ∀ (i : Nat) (res : Except (List (OpenLeaf Sig)) (Thunk (Plan Sig))),
+    ∀ (i : Nat) (res : Except (List (OpenLeaf Sig)) (Thunk (FoundPlan Sig))),
       (goGreedyCases registry D budget fuel memo cs).1[i]? = some res →
       ∃ c : Supply × Ctx Sig, cs[i]? = some c ∧ ∀ pre,
         SearchReachable registry D ctx₀ (OpenLeaf.at c.1 c.2 memo
@@ -602,7 +608,7 @@ def NoFuelStop (registry : GRuleRegistry Sig)
 
 /-- A leaf of a result's failure is, with a step on its path, a leaf of the step's failure. -/
 theorem combineBranches_error_mem {next : Supply} {ctx : Ctx Sig} {r : Reduction Sig} {n : Nat} :
-    ∀ {k : Nat} {results : List (Except (List (OpenLeaf Sig)) (Thunk (Plan Sig)))}
+    ∀ {k : Nat} {results : List (Except (List (OpenLeaf Sig)) (Thunk (FoundPlan Sig)))}
       {ls : List (OpenLeaf Sig)},
       combineBranches next ctx r n k results = .error ls →
       ∀ res ∈ results, ∀ ls' l', res = .error ls' → l' ∈ ls' →
@@ -642,12 +648,13 @@ theorem combineBranches_error_mem {next : Supply} {ctx : Ctx Sig} {r : Reduction
 
 /-- The results of a step that did not run out of fuel did not either. -/
 theorem NoFuelStop.of_stepResult {registry : GRuleRegistry Sig}
-    {D : CriteriaData Sig} {next : Supply} {ctx : Ctx Sig} {r : Reduction Sig} {n : Nat}
-    {results : List (Except (List (OpenLeaf Sig)) (Thunk (Plan Sig)))}
-    (h : NoFuelStop registry D (stepResult registry D next ctx r n results)) :
+    {D : CriteriaData Sig} {next : Supply} {ctx : Ctx Sig} {r : Reduction Sig}
+    {cs : List (Supply × Ctx Sig)}
+    {results : List (Except (List (OpenLeaf Sig)) (Thunk (FoundPlan Sig)))}
+    (h : NoFuelStop registry D (stepResult registry D next ctx r cs results)) :
     ∀ res ∈ results, NoFuelStop registry D res := by
   intro res hres
-  cases hs : stepResult registry D next ctx r n results with
+  cases hs : stepResult registry D next ctx r cs results with
   | ok p =>
       obtain ⟨p', hp'⟩ := (stepResult_ok hs).1 res hres
       subst hp'
@@ -763,7 +770,8 @@ out is passed over. -/
 /-- **The first leaf with no move that `take` takes among the results of a step's cases**, with
 the index of its case, in the first case whose failure has one. -/
 @[expose] def firstTakenCases {α : Type} (take : OpenLeaf Sig → Option α) :
-    List (Except (List (OpenLeaf Sig)) (Thunk (Plan Sig))) → Option (Nat × OpenLeaf Sig × α)
+    List (Except (List (OpenLeaf Sig)) (Thunk (FoundPlan Sig))) →
+      Option (Nat × OpenLeaf Sig × α)
   | [] => none
   | .ok _ :: rs => (firstTakenCases take rs).map fun x => (x.1 + 1, x.2)
   | .error ls :: rs =>
@@ -773,8 +781,9 @@ the index of its case, in the first case whose failure has one. -/
 /-- **What the search with the stop `take` answers** where the plan search answers `res`, with
 what is left of the budget `b`: the first leaf `take` takes, else the same. -/
 @[expose] def untilOf {α : Type} (take : OpenLeaf Sig → Option α) :
-    Except (List (OpenLeaf Sig)) (Thunk (Plan Sig)) × Option Nat →
-      Except (OpenLeaf Sig × α) (Except (List (OpenLeaf Sig)) (Thunk (Plan Sig)) × Option Nat)
+    Except (List (OpenLeaf Sig)) (Thunk (FoundPlan Sig)) × Option Nat →
+      Except (OpenLeaf Sig × α)
+        (Except (List (OpenLeaf Sig)) (Thunk (FoundPlan Sig)) × Option Nat)
   | (.ok p, b) => .ok (.ok p, b)
   | (.error ls, b) =>
       match firstTaken take ls with
@@ -849,7 +858,7 @@ theorem firstTaken_of_find? :
 
 /-- Cases that give plans have no leaf to take. -/
 theorem firstTakenCases_of_ok :
-    ∀ {results : List (Except (List (OpenLeaf Sig)) (Thunk (Plan Sig)))},
+    ∀ {results : List (Except (List (OpenLeaf Sig)) (Thunk (FoundPlan Sig)))},
       (∀ res ∈ results, ∃ p, res = .ok p) → firstTakenCases take results = none
   | [], _ => rfl
   | res :: rest, h => by
@@ -862,7 +871,7 @@ theorem firstTakenCases_of_ok :
 with the step on its path. -/
 theorem combineBranches_firstTaken {next : Supply} {ctx : Ctx Sig} {r : Reduction Sig}
     {n : Nat} :
-    ∀ {k : Nat} {results : List (Except (List (OpenLeaf Sig)) (Thunk (Plan Sig)))}
+    ∀ {k : Nat} {results : List (Except (List (OpenLeaf Sig)) (Thunk (FoundPlan Sig)))}
       {ls : List (OpenLeaf Sig)},
       combineBranches next ctx r n k results = .error ls →
       firstTaken take ls = (firstTakenCases take results).map fun x =>
@@ -939,7 +948,7 @@ theorem goUntilBudget_eq {α : Type} (registry : GRuleRegistry Sig) (D : Criteri
           generalize goGreedyCases registry D
             (if budget.isNone && rawMove registry D ctx next r then some rawLeafBound
               else budget) fuel' (Memo.step registry D ctx memo r next) cases = gc at hlen ⊢
-          cases hsr : stepResult registry D next ctx r cases.length gc.1 with
+          cases hsr : stepResult registry D next ctx r cases gc.1 with
           | ok p =>
               rw [firstTakenCases_of_ok (stepResult_ok hsr).1]
               simp [Except.bind, Except.mapError, hsr, untilOf]
