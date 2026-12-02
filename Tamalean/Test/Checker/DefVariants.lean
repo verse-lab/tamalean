@@ -309,6 +309,22 @@ example :
       [eq (mv 6) (mv 5), eq (expP (expP g (mv 0)) (mv 1)) (mv 5), isFresh 6]).map reductionTag
       = ["defVariants"] := by decide
 
+/-- A sorted metavariable whose definition is read off an equation between pairs is not evaluated:
+the evaluation replaces an equation of the context as it stands, and there is none.  A residual
+case of the gap on sort conditions (`SortResidual.unequated`); with the definition's own equation
+the evaluation is a move (the example above). -/
+example :
+    evaluationMoves registry
+      [isFresh 0, eq (pairP (mv 0) (mv 1)) (pairP (expP g (mv 3)) (mv 4))] = [] := by decide
+
+/- Past the first step (a `last` constraint), the substitution reaches that case from a
+metavariable equated with two pairs, `isFresh(?0)`, `?5 = <?0, ?1>`, `?5 = <exp(?2, ?3), ?4>`, and
+the search stops at an open leaf with no move, which has a solution (`?3 = one`). -/
+#guard match synthPlanE registry {} 10 [isFresh 0, eq (mv 5) (pairP (mv 0) (mv 1)),
+    eq (mv 5) (pairP (expP (mv 2) (mv 3)) (mv 4)), .last ⟨0⟩] with
+  | .ok _ => false
+  | .error ls => ls.length == 1 && ls.all fun l => (acceptedMoves registry {} l.ctx l.memo l.next).isEmpty
+
 /-- None under a carrier with no table of variants (MinimalPSK's). -/
 example :
     evaluationMoves Tamalean.Examples.Minimal.MinimalPSK.registry
