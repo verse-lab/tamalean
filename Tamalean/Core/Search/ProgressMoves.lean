@@ -33,7 +33,7 @@ variable {Sig : GProtocolSignature}
 /-- The leaf test reads `openContra` on the context's expansion. -/
 theorem leafCloses_of_openContra {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
     (h : openContra registry (readCtx ctx) = true) : leafCloses registry ctx = true := by
-  unfold leafCloses
+  rw [leafCloses_eq]
   simp [h]
 
 /-! ## The eager tier -/

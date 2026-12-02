@@ -1990,7 +1990,7 @@ theorem OpenReachable.cyclicOrder_eq_false {registry : GRuleRegistry Sig}
   have h := ho.isOpen
   cases hc : cyclicOrder (readCtx l.ctx)
   · rfl
-  · simp [searchCloses, leafCloses, hc] at h
+  · simp [searchCloses, leafCloses_eq, hc] at h
 
 /-- **A leaf the search leaves open has no negated time equality inside one class**: the closer
 `slotEqClash`, which the search's leaf test runs (`leafCloses`), does not close it. -/
@@ -2001,7 +2001,7 @@ theorem OpenReachable.slotEqClash_eq_false {registry : GRuleRegistry Sig}
   have h := ho.isOpen
   cases hc : slotEqClash (readCtx l.ctx)
   · rfl
-  · simp [searchCloses, leafCloses, hc] at h
+  · simp [searchCloses, leafCloses_eq, hc] at h
 
 /-- **The trace and the realization built from a leaf** are the layout's, with the leaf's
 certificate, which has no instance of its own. -/
@@ -2258,7 +2258,7 @@ theorem OpenReachable.orderClash_eq_false {registry : GRuleRegistry Sig}
   have h := ho.isOpen
   cases hc : orderClash (readCtx l.ctx)
   · rfl
-  · simp [searchCloses, leafCloses, hc] at h
+  · simp [searchCloses, leafCloses_eq, hc] at h
 
 /-- **A leaf the search leaves open has no action and negated action of one value**, as the
 closer `openContra`, which the search's leaf test runs (`leafCloses`), compares them: it does not
@@ -2270,7 +2270,7 @@ theorem OpenReachable.openContra_eq_false {registry : GRuleRegistry Sig}
   have h := ho.isOpen
   cases hc : openContra registry (readCtx l.ctx)
   · rfl
-  · simp [searchCloses, leafCloses, hc] at h
+  · simp [searchCloses, leafCloses_eq, hc] at h
 
 /-- **The formulas of a solved leaf hold on the built trace** under the realization, where the
 seeded lemmas the leaf has do, and where the saturation reads a match of each of its guarded
@@ -3960,7 +3960,7 @@ theorem leafCloses_of_kuBeforeKD {registry : GRuleRegistry Sig}
       ((Resolved.of registry (readCtx l.ctx)).res t) = false := by
     rw [hm]; rfl
   have hc := cyclicOrder_of_kuBeforeKD hen hmoves hnt h
-  unfold leafCloses
+  rw [leafCloses_eq]
   simp [hc]
 
 /-! ## A sort condition the leaf does not meet
@@ -4000,13 +4000,13 @@ theorem View.of_defs (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (cert : Cert
 /-- The leaf test closes a leaf `sortConflict` closes. -/
 theorem leafCloses_of_sortConflict {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
     (h : sortConflict registry (readCtx ctx) = true) : leafCloses registry ctx = true := by
-  unfold leafCloses
+  rw [leafCloses_eq]
   simp [h]
 
 /-- The leaf test closes a leaf `sortedClash` closes. -/
 theorem leafCloses_of_sortedClash {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
     (h : sortedClash registry (readCtx ctx) = true) : leafCloses registry ctx = true := by
-  unfold leafCloses
+  rw [leafCloses_eq]
   simp [h]
 
 /-- `sortedClash` closes a context with a sort condition whose term, after its definitions, is
@@ -6446,7 +6446,7 @@ theorem movesAt_kdOfVariable {registry : GRuleRegistry Sig} (hnames : registry.t
       (GRuleRegistry.kuLogged_of_B S.model.kuLogged)
       (GRuleRegistry.kuConcluded_of_B S.model.kuConcluded) htr S.criteria.kuUnique
       S.criteria.unions ho.invariant (certificate_nodes hc) hff hp
-    have h : leafCloses registry l.ctx = true := by unfold leafCloses; simp [hcyc]
+    have h : leafCloses registry l.ctx = true := by rw [leafCloses_eq]; simp [hcyc]
     rw [leafCloses_eq_false hopen] at h
     cases h
   · -- a move that records where a variable comes from, where one is pending

@@ -251,7 +251,7 @@ theorem leafCloses_of_rewritingVariant {registry : GRuleRegistry Sig} {ctx : Ctx
           .func f (ps.map (resolvedIn registry ctx)) from resolveN_func_map _ f ps]
     simp only [Bool.or_eq_true]
     exact .inr hrw
-  unfold leafCloses
+  rw [leafCloses_eq]
   simp [hclash]
 
 end Tamalean.Core.Refutation.Search
