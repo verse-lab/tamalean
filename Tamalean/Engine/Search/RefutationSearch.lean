@@ -28,8 +28,9 @@ The solver contributes only *choice*:
   read off the context (observed actions, reachable facts, equations,
   formulas) — `chaseMoves` concatenates the per-family generators in priority
   order, so experimenting with the ranking is reordering those lines;
-  `acceptedMoves` puts immediate wins first, then the nonce splits
-  (`splitAtoms`, else `splitEq`), then the rest;
+  the goal tiers (`goalTiers`) put the nonce splits (`splitAtoms`, then `splitEq`) and the
+  chases first, then the rest, and the search computes the cases of the move it takes only
+  (`pickedMove?`);
 * **instantiation of guarded universals**: a new instance of a guarded universal of the
   context (`saturationMove?`) is taken before any other move, as Tamarin's simplifier
   instantiates every guarded universal, the negated goal's and the reuse lemmas' alike, before
@@ -495,7 +496,7 @@ search defers its further chases.  The corpus never chases a skeleton more than 
 registration); beyond that is, as a rule, the attacker fresh-meta regress, which Tamarin's
 precomputed sources cut implicitly.  The search does not withhold a chase past the bound: it
 takes the chase only where it accepts no other move (`PremiseGate.deferred`, the tier of
-`deferredMoves`).  The chase costs fuel, so a path that keeps chasing ends when its fuel does. -/
+`goalTiers`).  The chase costs fuel, so a path that keeps chasing ends when its fuel does. -/
 def chaseBound : Nat := 2
 
 /-- The bound for protocol state facts under a carrier whose constructors are not
@@ -505,7 +506,7 @@ sessions of one role on a path (measured; a fourth only made the search chase mo
 constructor-structural carriers (free, or destructor equations only, such as MinimalPSK)
 the corpus never needs more than `chaseBound`, and a higher bound only makes the search
 chase more.  The search does not withhold a chase past this bound: it takes the chase in its last
-tier (`backstopMoves`), which it consults only where no other tier offers a move.  The chase costs
+tier (`goalTiers`), which it consults only where no other tier offers a move.  The chase costs
 fuel. -/
 def protoChaseBound : Nat := 3
 
@@ -519,10 +520,10 @@ inductive PremiseGate where
   | chased
   /-- The search chases the fact only where it accepts no other move.  This happens in two cases:
   * the path has chased facts of the fact's shape `chaseBound` times: the tier of
-    `deferredMoves` takes the chase;
+    `goalTiers` takes the chase;
   * the fact is a protocol state fact under a carrier whose constructors are not structural, and
     the path has chased facts of its shape `protoChaseBound` times: the last tier
-    (`backstopMoves`) takes the chase. -/
+    (`goalTiers`) takes the chase. -/
   | deferred
   /-- An attacker fact: the rules and the chains solve it (`rawAttackerMove?`). -/
   | noSource
@@ -536,9 +537,9 @@ inductive PremiseGate where
 `.chased`, or, past `chaseBound`, `.deferred`.  With `wide`, the gate bounds protocol state facts
 by `protoChaseBound` instead, and it defers them past that bound too.  The two flags lift the
 bounds in the later tiers:
-* with `bounded := false` (the gate of the tier of the deferred chases, `deferredMoves`),
+* with `bounded := false` (the gate of the tier of the deferred chases, `goalTiers`),
   `chaseBound` does not apply;
-* with `backstops := false` as well (the gate of the search's last tier, `backstopMoves`),
+* with `backstops := false` as well (the gate of the search's last tier, `goalTiers`),
   `protoChaseBound` does not apply either. -/
 def Memo.chaseGate (memo : Memo Sig) (F : GFactPattern Sig) (wide : Bool := false)
     (bounded : Bool := true) (backstops : Bool := true) : PremiseGate :=
@@ -1664,7 +1665,7 @@ def usefulInstance (registry : GRuleRegistry Sig) (next : Supply) (ctx : Ctx Sig
 an earlier instance (the slot was opened from the earlier instance's existential, or it carries an
 action that the earlier instance added).  The bound stops chains of universals that feed
 themselves.  The search does not withhold an instance past the bound: it takes the instance in
-its last tier (`backstopMoves`), which it consults only where no other tier offers a move. -/
+its last tier (`goalTiers`), which it consults only where no other tier offers a move. -/
 def reuseChainBound : Nat := 2
 
 /-- Saturation steps a path takes without spending search fuel. -/
@@ -1673,7 +1674,7 @@ def reuseChainBound : Nat := 2
 /-- **The saturation move**: the first new, useful instance of a guarded universal of the
 context.  Every guarded universal is a candidate, as
 Tamarin's `S_∀` treats all of them: the negated goal's, the seeded lemmas', and the ones
-instances leave.  The search's last tier (`backstopMoves`) lifts two limits: with
+instances leave.  The search's last tier (`goalTiers`) lifts two limits: with
 `chainBound := false` the instances past `reuseChainBound` are candidates too, and with
 `capped := false` the matcher matches a guard modulo AC past `dealCap` too.  `next` is the supply
 of `ctx`.
@@ -1742,7 +1743,7 @@ taken (`saturationMove?`), or, where there is none, the one the solved check rea
 instance taken (`Memo.unbooked`): an instance the path took at a context where its residual was
 another is taken again.  In the
 saturation tier both calls respect `reuseChainBound` and `dealCap`.  With `chainBound := false`
-(the last tier, `backstopMoves`) both calls ignore the two limits. -/
+(the last tier, `goalTiers`) both calls ignore the two limits. -/
 def saturationStep? (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : Memo Sig)
     (next : Supply := Supply.ofCtx ctx) (chainBound : Bool := true) : Option (Reduction Sig) :=
   (saturationMove? registry ctx memo chainBound next chainBound).orElse fun _ =>
@@ -2130,8 +2131,8 @@ def premiseMove (ctx : Ctx Sig) (F : GFactPattern Sig) (slot : TimeMetaId) :
 /-- The chase of each reachable fact `premiseGate` chases, frontmost-first, of those the search
 tracks (`openPremises`), by `premiseMove`; `.Fr` facts are demoted last (their producer is the
 attacker's `fr`, which logs only the built-in `Fresh`).  With `bounded := false` (the tier of the
-deferred chases, `deferredMoves`) the function also proposes the facts past `chaseBound`; with
-`backstops := false` as well (the last tier, `backstopMoves`) it also proposes the protocol state
+deferred chases, `goalTiers`) the function also proposes the facts past `chaseBound`; with
+`backstops := false` as well (the last tier, `goalTiers`) it also proposes the protocol state
 facts past `protoChaseBound`. -/
 def producerMoves (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig)
     (memo : Memo Sig) (bounded : Bool := true) (backstops : Bool := true) :
@@ -2188,7 +2189,7 @@ one link at a time (`chainStep`).  So `KD` never regresses: a chain is walked fr
 it starts at.  A link of a destructor rule concludes a proper part of the term it reads, so a
 chain of such links ends by itself; a link of a theory's deconstruction rule concludes an
 application of the term it reads.  Past a bound on such links (`chainDepthBound`), the search
-takes them only in its last tier (`backstopMoves`).
+takes them only in its last tier (`goalTiers`).
 
 These moves come where the search has no other (`rawAttackerMoves`, at the end of
 `acceptedMoves`, after the moves for a leaf that is not yet a trace): a search that succeeds without them takes the moves it took before them, and a
@@ -2294,7 +2295,7 @@ Tamarin excludes such steps by its normal-form conditions (`forbiddenEdge`, and 
 normal form).  A model with normal deduction
 among its criteria has them as forbidden patterns, which close such a step; for any other model
 over a theory with deconstruction rules, the search defers the next step of a chain that has taken
-this many of them: it takes the step in its last tier (`backstopMoves`), which it consults only
+this many of them: it takes the step in its last tier (`goalTiers`), which it consults only
 where no other tier offers a move.  The step costs fuel.
 
 A step of a destructor rule (`destructorRule`) is not counted: it concludes a proper part of the
@@ -2428,7 +2429,7 @@ whose arguments' `KU` are goals in turn, or a `coerce` whose chain starts at an 
 step has premises of its own.  On the raw sources of a model over xor, a failing search grows with
 the fuel like 2 to the power of a quarter of it.  The models whose attacker facts no source
 abstracts need two such chases on a path.  The search takes a chase past the bound in its last
-tier (`backstopMoves`), which it consults only where no other tier offers a move.  The chase costs
+tier (`goalTiers`), which it consults only where no other tier offers a move.  The chase costs
 fuel. -/
 def rawChaseBound : Nat := 3
 
@@ -2507,7 +2508,7 @@ def kuSplit? (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Si
 /-- **The moves for the attacker facts no source abstracts** (`rawAttackerMove?`), at the open
 premises whose gate says so (`premiseGate`: an attacker fact whose chase is not deferred, or
 `bounded` is false).  The search chases a `KU` so at most `rawChaseBound` times on a path, unless
-`backstops` is false (the last tier, `backstopMoves`); it always chases a `KD` premise, which a
+`backstops` is false (the last tier, `goalTiers`); it always chases a `KD` premise, which a
 chase of a `KU` leads to.  Where the `KU` is of an application with a table of variants, the
 function splits it on them first (`kuSplit?`).  Where the `KU`'s logging is one a graph source
 solves, the fact has no move of its own (`kuLoggedBySource`).

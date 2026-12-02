@@ -681,20 +681,33 @@ theorem acceptedMoves_ne_nil_of_collision {registry : GRuleRegistry Sig}
     (hc : collisionCases registry D next ctx r (readCtx ctx) = some cases) :
     acceptedMoves registry D ctx memo next ≠ [] := by
   unfold acceptedMoves rankedMoves
-  split
-  · rename_i m hm
-    simp [dataChecked_of_substitutionMove? hm]
-  split
-  · rename_i m hm
-    simp [dataChecked_of_groupSolveMove? hm]
-  dsimp only
-  split
-  · rename_i m hm
-    obtain ⟨r', hr', hm'⟩ := List.exists_of_findSome?_eq_some hm
-    obtain ⟨cs, -, rfl⟩ := Option.map_eq_some_iff.mp hm'
-    simp [dataChecked_of_mem_collisionMoves hr']
-  · rename_i hm
-    exact absurd (List.findSome?_eq_none_iff.mp hm r hr) (by simp [hc])
+  cases hs : simplificationMove? registry D ctx memo next with
+  | none =>
+      have := (simplificationMove?_eq_none hs).2.2.1 r hr
+      rw [this] at hc
+      cases hc
+  | some m =>
+      -- the move is the substitution's, a solution in a group or a collision: the collision tier
+      -- has a move
+      dsimp only
+      unfold simplificationMove? at hs
+      split at hs
+      · rename_i m' hm'
+        cases hs
+        simp [dataChecked_of_substitutionMove? hm']
+      split at hs
+      · rename_i m' hm'
+        cases hs
+        simp [dataChecked_of_groupSolveMove? hm']
+      dsimp only at hs
+      split at hs
+      · rename_i m' hm'
+        cases hs
+        obtain ⟨r', hr', hm''⟩ := List.exists_of_findSome?_eq_some hm'
+        obtain ⟨cs, -, rfl⟩ := Option.map_eq_some_iff.mp hm''
+        simp [dataChecked_of_mem_collisionMoves hr']
+      · rename_i hm
+        exact absurd (List.findSome?_eq_none_iff.mp hm r hr) (by simp [hc])
 
 /-- **Two nodes of a pair of instances of one step, of one rule, whose patterns at a parameter
 the leaf's definitions do not equate, give a move**: `nodeEq` on their slots, which the eager

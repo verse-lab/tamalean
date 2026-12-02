@@ -635,7 +635,8 @@ private def isendAt0 : Ctx S :=
 /-- Tamarin's ranking's key of the chase of `coerce`'s premise at `ctx`. -/
 private def chaseKey (ctx : Ctx S) : List Int :=
   let D : Checker.CriteriaData S := { heuristic := Heuristic.tamarinSmart registry }
-  let c := Search.candidateOf registry D {} ctx (Supply.ofCtx ctx) (.solvePremise ⟨3⟩ 0) 1 0
+  let c := Search.candidateOf registry D {} ctx (Supply.ofCtx ctx) (.solvePremise ⟨3⟩ 0)
+    (Thunk.pure 1) 0
   match D.heuristic.keys with
   | some keys => (keys { «lemma» := "", depth := 0, ctx } [c]).headD []
   | none => []
@@ -683,7 +684,7 @@ private def coerced (m : S.GTermPattern) (order : Ctx S) : Ctx S :=
 private def keys (ctx : Ctx S) : List (List Int) :=
   let D : Checker.CriteriaData S := { heuristic := Heuristic.tamarinSmart registry }
   let cs := [Reduction.solveAction ⟨6⟩ (.KU hashed), .solvePremise ⟨1⟩ 0].zipIdx.map fun (r, i) =>
-    Search.candidateOf registry D {} ctx (Supply.ofCtx ctx) r 1 i
+    Search.candidateOf registry D {} ctx (Supply.ofCtx ctx) r (Thunk.pure 1) i
   match D.heuristic.keys with
   | some ks => ks { «lemma» := "", depth := 0, ctx, transparent := [.pair] } cs
   | none => []
@@ -750,7 +751,7 @@ private def ordered : List String :=
 
 /-- Tamarin's ranking's key of the move `r` at `keys`. -/
 private def key (r : Reduction S) : List Int :=
-  let c := Search.candidateOf registry smart {} keys (Supply.ofCtx keys) r 1 0
+  let c := Search.candidateOf registry smart {} keys (Supply.ofCtx keys) r (Thunk.pure 1) 0
   match smart.heuristic.keys with
   | some keys' => (keys' { «lemma» := "", depth := 0, ctx := keys } [c]).headD []
   | none => []
@@ -826,7 +827,8 @@ private def caseMemo : Search.Memo S :=
 `memo`. -/
 private def caseKey (memo : Search.Memo S) (r : Reduction S) : List Int :=
   let D := sourced (.tamarinSmart registry)
-  let c := Search.candidateOf registry D memo caseCtx (Supply.ofCtx caseCtx) r 1 0
+  let c := Search.candidateOf registry D memo caseCtx (Supply.ofCtx caseCtx) r
+    (Thunk.pure 1) 0
   match D.heuristic.keys with
   | some keys' => (keys' { «lemma» := "", depth := 0, ctx := caseCtx } [c]).headD []
   | none => []
@@ -909,7 +911,7 @@ private def received (order : Ctx S) : Ctx S :=
 private def usefulness (ctx : Ctx S) : Option Int :=
   let D : CriteriaData S := { heuristic := Heuristic.tamarinSmart registry }
   let c := Search.candidateOf registry D {} ctx (Supply.ofCtx ctx)
-    (.solveAction ⟨1⟩ (.KU flat)) 1 0
+    (.solveAction ⟨1⟩ (.KU flat)) (Thunk.pure 1) 0
   match D.heuristic.keys with
   | some keys => ((keys { «lemma» := "", depth := 0, ctx } [c]).headD [])[1]?
   | none => none
@@ -961,7 +963,7 @@ private def unsplit (ctx : Ctx S) (p : S.GTermPattern) : Bool :=
 private def originKey (ctx : Ctx S) : List Int :=
   let D : CriteriaData S := { heuristic := Heuristic.tamarinSmart registry }
   let r : Reduction S := .solveAction ⟨0⟩ (.KU (expP (mv 0) (mv 1)))
-  let c := Search.candidateOf registry D {} ctx (Supply.ofCtx ctx) r 1 0
+  let c := Search.candidateOf registry D {} ctx (Supply.ofCtx ctx) r (Thunk.pure 1) 0
   match D.heuristic.keys with
   | some keys => (keys { «lemma» := "", depth := 0, ctx } [c]).headD []
   | none => []

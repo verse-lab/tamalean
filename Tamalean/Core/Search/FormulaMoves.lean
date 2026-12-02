@@ -23,10 +23,10 @@ leaf the search reaches, or that no such leaf fails so (`Completeness.lean`,
   (`leafFailure_ne_unrecordedGuard`): the invariant of reached contexts says every universal is
   one the check decides (`GuardedUniversals`), and the check reports the failure only at a
   universal it does not decide.
-* **The tiers of `acceptedMoves`** (`FormulaMoves.acceptedMoves_eq_nil`): every tier before the
-  chases offers one move alone, whose data pass the search's two tests (no destructor, every
+* **The tiers of `acceptedMoves`** (`FormulaMoves.acceptedMoves_eq_nil`): the simplification
+  tiers offer one move alone, whose data pass the search's two tests (no destructor, every
   application at its arity: `Reduction.dataChecked`), so where the search has no move, none of
-  them offers one, and the chases' tier offers no move it accepts whose data pass them.
+  them offers one, and it accepts no chase whose data pass them.
   So an instance the search's saturation finds is a move
   (`FormulaMoves.acceptedMoves_ne_nil_of_saturation`), and so is a chase the search accepts
   (`FormulaMoves.acceptedMoves_ne_nil_of_chase`).
@@ -501,30 +501,6 @@ theorem saturationMove?_unbooked_eq_none {registry : GRuleRegistry Sig} {ctx : C
   | some r => rw [h₁] at h; cases h
   | none => rw [h₁] at h; exact h
 
-/-- **The search accepts the move `r`** at `ctx`, whose supply is `next`, as it accepts the
-moves of every tier from the chases on: the checker's cases over the traces the criteria keep,
-without those the syntactic closer closes, with progress, or none left. -/
-def searchAccept (registry : GRuleRegistry Sig)
-    (D : CriteriaData Sig) (next : Supply) (ctx : Ctx Sig) (r : Reduction Sig) :
-    Option (Reduction Sig × List (Supply × Ctx Sig)) :=
-  match prunedCasesR registry D next ctx r with
-  | some [] => some (r, [])
-  | some ctxs => if progresses ctx ctxs (readCtx ctx) then some (r, ctxs) else none
-  | none => none
-
-/-- The move the search accepts is the move itself. -/
-theorem searchAccept_fst {registry : GRuleRegistry Sig}
-    {D : CriteriaData Sig} {next : Supply} {ctx : Ctx Sig} {r : Reduction Sig}
-    {m : Reduction Sig × List (Supply × Ctx Sig)}
-    (h : searchAccept registry D next ctx r = some m) : m.1 = r := by
-  unfold searchAccept at h
-  split at h
-  · cases h; rfl
-  · split at h
-    · cases h; rfl
-    · cases h
-  · cases h
-
 /-- The search accepts a move whose pruned cases are none, or progress. -/
 theorem searchAccept_isSome {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig} {next : Supply}
@@ -548,68 +524,29 @@ theorem acceptedMoves_eq_nil {registry : GRuleRegistry Sig}
     {memo : Memo Sig} {next : Supply}
     (h : acceptedMoves registry D ctx memo next = []) :
     ((saturationStep? registry ctx memo next).bind fun r =>
-        (prunedCases registry next ctx r).map fun ctxs => [(r, ctxs)]) = none ∧
+        (prunedCases registry next ctx r).map fun ctxs => (r, ctxs)) = none ∧
       ∀ m ∈ (chaseMoves registry D ctx memo next).filterMap
         (searchAccept registry D next ctx), m.1.dataChecked = false := by
   have hall := List.filter_eq_nil_iff.mp h
   unfold rankedMoves at hall
   split at hall
   · rename_i m hm
-    exact absurd (dck_of_substitutionMove? hm) (hall m (List.mem_singleton_self _))
-  split at hall
-  · rename_i m hm
-    exact absurd (dck_of_groupSolveMove? hm) (hall m (List.mem_singleton_self _))
-  dsimp only at hall
-  split at hall
-  · rename_i ms hms
-    obtain ⟨r', hr', hcs⟩ := List.exists_of_findSome?_eq_some hms
-    obtain ⟨cs, -, rfl⟩ := Option.map_eq_some_iff.mp hcs
-    exact absurd (dck_of_mem_collisionMoves hr') (hall _ (List.mem_singleton_self _))
-  split at hall
-  · rename_i ms hms
-    obtain ⟨r', hr', hcs⟩ := List.exists_of_findSome?_eq_some hms
-    split at hcs
-    · cases hcs
-      exact absurd (dck_of_mem_eagerMoves hr') (hall _ (List.mem_singleton_self _))
-    · split at hcs
-      · cases hcs
-        exact absurd (dck_of_mem_eagerMoves hr') (hall _ (List.mem_singleton_self _))
-      · cases hcs
-    · cases hcs
-  split at hall
-  · rename_i ms hms
-    obtain ⟨r', hr', hcs⟩ := List.exists_of_findSome?_eq_some hms
-    split at hcs
-    · cases hcs
-      exact absurd (dck_of_mem_equationMoves hr') (hall _ (List.mem_singleton_self _))
-    · split at hcs
-      · cases hcs
-        exact absurd (dck_of_mem_equationMoves hr') (hall _ (List.mem_singleton_self _))
-      · cases hcs
-    · cases hcs
-  split at hall
-  · rename_i ms hms
-    obtain ⟨r', hr', hcs⟩ := Option.bind_eq_some_iff.mp hms
-    obtain ⟨cs, -, rfl⟩ := Option.map_eq_some_iff.mp hcs
-    exact absurd (dck_of_saturationStep? hr') (hall _ (List.mem_singleton_self _))
-  rename_i hsat
-  refine ⟨hsat, fun m hm => ?_⟩
+    exact absurd (of_simplificationMove? (Q := fun m => m.1.dataChecked = true)
+      (fun _ hm => dck_of_substitutionMove? hm) (fun _ hm => dck_of_groupSolveMove? hm)
+      (fun _ _ hr _ => dck_of_mem_collisionMoves hr)
+      (fun _ _ hr hm => by rw [searchAccept_fst hm]; exact dck_of_mem_eagerMoves hr)
+      (fun _ _ hr _ => dck_of_mem_equationMoves hr) (fun _ _ hr _ => dck_of_saturationStep? hr)
+      hm) (hall m (List.mem_singleton_self _))
+  rename_i hs
+  refine ⟨(simplificationMove?_eq_none hs).2.2.2.2.2, fun m hm => ?_⟩
   cases hd : m.1.dataChecked
   · rfl
   exfalso
-  split at hall
-  · -- the moves of every tier at once, the chases among them
-    unfold acrossTierMoves at hall
-    exact hall m (by simp only [List.mem_append, or_assoc]; exact .inr (.inl hm)) hd
-  split at hall
-  · refine hall m ?_ hd
-    by_cases hw : m.2.isEmpty
-    · exact List.mem_append_left _ (List.mem_filter.mpr ⟨hm, hw⟩)
-    · exact List.mem_append_right _ (List.mem_filter.mpr ⟨hm, by simpa using hw⟩)
-  · split at hall
-    · rename_i hnil
-      exact absurd (List.append_eq_nil_iff.mp hnil).2 (List.ne_nil_of_mem hm)
-    · exact hall m (List.mem_append_right _ hm) hd
+  obtain ⟨r, hr, hm'⟩ := List.mem_filterMap.mp hm
+  refine hall m (List.mem_filterMap.mpr ⟨acceptedGoal registry D next ctx r, ?_, hm'⟩) hd
+  unfold goalMovesAcross
+  simp only [List.mem_append, List.mem_map]
+  exact .inl (.inl (.inl (.inl (.inr ⟨r, hr, rfl⟩))))
 
 /-- **A chase the search accepts, whose data pass the search's tests, is a move.** -/
 theorem acceptedMoves_ne_nil_of_chase {registry : GRuleRegistry Sig}

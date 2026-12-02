@@ -25,7 +25,7 @@ report names the first one, and says what the search has for it (`leafDeadEnd`):
   node, which the search solves by the rules and by chains only as a premise of a node: the
   fact, resolved, and who consumes it), or a chain that
   waits at a message variable.  No bound of the search withholds a move: past each bound, the
-  search takes the move in a later tier (`deferredMoves`, `backstopMoves`), and the goal table
+  search takes the move in a later tier (`goalTiers`), and the goal table
   reads the gates of the last tier;
 * **a move the search does not propose** — the checker accepts a move for the condition, and no
   generator of the search proposes it at this leaf;
@@ -408,7 +408,7 @@ def leafVerdict (registry : GRuleRegistry Sig)
   | .ok none => { deadEnd := .solved, goals := openGoals registry D l.ctx l.memo l.next }
   | .ok (some f) =>
       let move := if l.fuelOut || l.unexplored then
-          (pickedMoves registry D l.ctx l.memo l.next).head?
+          pickedMove? registry D l.ctx l.memo l.next
         else none
       match move with
       | some (r, _) =>
@@ -1016,32 +1016,32 @@ def nodeStep (registry : GRuleRegistry Sig)
       | .ok d => .ok (.closes d)
       | .error e => .error s!"the closing plan: {e}"
   | none =>
-      match pickedMoves registry D ctx {} next with
-      | (r, _) :: _ =>
+      match pickedMove? registry D ctx {} next with
+      | some (r, _) =>
           match Checker.encRed registry r with
           | some d => .ok (.move d)
           | none => .error "the chosen move could not be encoded"
-      | [] => .ok (.stuck ((nodeFailure registry D ctx).render registry D))
+      | none => .ok (.stuck ((nodeFailure registry D ctx).render registry D))
 
 /-- Where the search stands at `ctx`, which the closing suffix does not close: the move it would
 take next, or, when there is none, the dead end. -/
 def nodeReport (registry : GRuleRegistry Sig)
     (D : CriteriaData Sig) (ctx : Ctx Sig) :
     String :=
-  match pickedMoves registry D ctx {} (Supply.ofCtx ctx) with
-  | (r, _) :: _ =>
+  match pickedMove? registry D ctx {} (Supply.ofCtx ctx) with
+  | some (r, _) =>
       let (pr, raw) := leafPrinters registry ctx
       s!"this leaf is no dead end: the search's next move here: {moveText pr raw ctx r}"
-  | [] => (nodeFailure registry D ctx).render registry D
+  | none => (nodeFailure registry D ctx).render registry D
 
 /-- The headline of the dead end at `ctx` when no move is accepted there, for the listings of
 `steps?` and `visualize`. -/
 @[no_expose] def nodeDeadEnd? (registry : GRuleRegistry Sig)
     (D : CriteriaData Sig) (ctx : Ctx Sig) :
     Option String :=
-  match acceptedMoves registry D ctx {} (Supply.ofCtx ctx) with
-  | _ :: _ => none
-  | [] =>
+  match pickedMove? registry D ctx {} (Supply.ofCtx ctx) with
+  | some _ => none
+  | none =>
       let f := nodeFailure registry D ctx
       some (f.deadEnd.headline registry D ctx f.unsolved f.others)
 

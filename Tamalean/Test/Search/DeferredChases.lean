@@ -10,7 +10,7 @@ meta import Tamalean.Engine.Tactics.RefutationInteractive
 
 The search chases facts of one shape `chaseBound` times on a path before it defers the rest
 (`Search.PremiseGate.deferred`): it takes a deferred chase only where it accepts no other move,
-the last tier of `Search.acceptedMoves` (`Search.deferredMoves`), and the chase costs fuel.  So
+a later tier of the goal moves (`Search.goalTiers`), and the chase costs fuel.  So
 a search that succeeds without such chases takes the steps it took before, and one that needs
 them takes them, until its fuel runs out.  Two models with no equational builtin, whose lemmas
 hold, and that `certify` proves at its default fuel; before the bounds deferred, they withheld

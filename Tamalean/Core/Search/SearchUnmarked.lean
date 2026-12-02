@@ -520,67 +520,6 @@ theorem unm_of_mem_supplyMoves {ctx : Ctx Sig} {r : Reduction Sig}
   obtain ⟨s, l, rfl⟩ := mem_supplyMoves h
   rfl
 
-theorem unm_of_mem_backstopMoves {registry : GRuleRegistry Sig}
-    {D : CriteriaData Sig} {ctx : Ctx Sig}
-    {memo : Memo Sig} {next : Supply} {accept : Reduction Sig → Option (Reduction Sig × List (Supply × Ctx Sig))}
-    (ha : ∀ r m, accept r = some m → m.1 = r)
-    {m : Reduction Sig × List (Supply × Ctx Sig)}
-    (h : m ∈ backstopMoves registry D ctx memo next accept) :
-    m.1.marksConstruction = false := by
-  unfold backstopMoves at h
-  have key : ∀ (rs : List (Reduction Sig)),
-      (∀ r ∈ rs, r.marksConstruction = false) →
-      m ∈ rs.filterMap accept → m.1.marksConstruction = false := by
-    intro rs hrs hm
-    obtain ⟨r, hr, hm⟩ := List.mem_filterMap.mp hm
-    rw [ha r m hm]
-    exact hrs r hr
-  split at h
-  · rename_i m' hm'
-    obtain ⟨r, hr, hr'⟩ := Option.bind_eq_some_iff.mp hm'
-    obtain ⟨cs, -, rfl⟩ := Option.map_eq_some_iff.mp hr'
-    rw [List.mem_singleton.mp h]
-    exact unm_of_saturationStep? hr
-  split at h
-  · split at h
-    · split at h
-      · split at h
-        · split at h
-          · split at h
-            · refine key _ (fun _ hr => ?_) h
-              obtain ⟨_, _, _, -, rfl⟩ := mem_provenanceMoves hr
-              rfl
-            · refine key _ (fun _ hr => ?_) h
-              rcases mem_explainMoves hr with ⟨_, _, rfl⟩ | ⟨_, _, rfl⟩ <;> rfl
-          · refine key _ (fun _ hr => ?_) h
-            obtain ⟨_, _, rfl⟩ := mem_actionMoves hr
-            rfl
-        · exact key _ (fun _ hr => unm_of_mem_supplyMoves hr) h
-      · exact key _ (fun _ hr => unm_of_mem_rawAttackerMoves hr) h
-    · exact key _ (fun _ hr => unm_of_mem_producerMoves hr) h
-  · exact key _ (fun _ hr => unm_of_mem_chainMoves hr) h
-
-theorem unm_of_mem_deferredMoves {registry : GRuleRegistry Sig}
-    {D : CriteriaData Sig} {ctx : Ctx Sig}
-    {memo : Memo Sig} {next : Supply} {accept : Reduction Sig → Option (Reduction Sig × List (Supply × Ctx Sig))}
-    (ha : ∀ r m, accept r = some m → m.1 = r)
-    {m : Reduction Sig × List (Supply × Ctx Sig)}
-    (h : m ∈ deferredMoves registry D ctx memo next accept) :
-    m.1.marksConstruction = false := by
-  unfold deferredMoves at h
-  have key : ∀ (rs : List (Reduction Sig)),
-      (∀ r ∈ rs, r.marksConstruction = false) →
-      m ∈ rs.filterMap accept → m.1.marksConstruction = false := by
-    intro rs hrs hm
-    obtain ⟨r, hr, hm⟩ := List.mem_filterMap.mp hm
-    rw [ha r m hm]
-    exact hrs r hr
-  split at h
-  · split at h
-    · exact unm_of_mem_backstopMoves ha h
-    · exact key _ (fun _ hr => unm_of_mem_rawAttackerMoves hr) h
-  · exact key _ (fun _ hr => unm_of_mem_producerMoves hr) h
-
 /-- **No move of the later tiers is a marking** (`laterTierMoves`). -/
 theorem unm_of_mem_laterTierMoves {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
     {ctx : Ctx Sig} {memo : Memo Sig} {next : Supply} {r : Reduction Sig}
@@ -602,103 +541,25 @@ theorem unm_of_mem_rankedMoves {registry : GRuleRegistry Sig}
     {memo : Memo Sig} {next : Supply} {m : Reduction Sig × List (Supply × Ctx Sig)}
     (h : m ∈ rankedMoves registry D ctx memo next) :
     m.1.marksConstruction = false := by
-  have hacc : ∀ (rs : List (Reduction Sig)),
-      (∀ r ∈ rs, r.marksConstruction = false) →
-      m ∈ rs.filterMap (searchAccept registry D next ctx) →
-      m.1.marksConstruction = false :=
-    fun rs hrs hm => hrs _ (mem_of_mem_filterMap_searchAccept hm)
   unfold rankedMoves at h
   split at h
   · rename_i m' hm'
     rw [List.mem_singleton.mp h]
-    exact unm_of_substitutionMove? hm'
-  split at h
-  · rename_i m' hm'
-    rw [List.mem_singleton.mp h]
-    exact unm_of_groupSolveMove? hm'
-  dsimp only at h
-  split at h
-  · rename_i ms hms
-    obtain ⟨r, hr, hr'⟩ := List.exists_of_findSome?_eq_some hms
-    obtain ⟨cs, -, rfl⟩ := Option.map_eq_some_iff.mp hr'
-    rw [List.mem_singleton.mp h]
-    exact unm_of_mem_collisionMoves hr
-  split at h
-  · rename_i ms hms
-    obtain ⟨r, hr, hr'⟩ := List.exists_of_findSome?_eq_some hms
-    split at hr'
-    · cases hr'
-      rw [List.mem_singleton.mp h]
-      exact unm_of_mem_eagerMoves hr
-    · split at hr'
-      · cases hr'
-        rw [List.mem_singleton.mp h]
-        exact unm_of_mem_eagerMoves hr
-      · cases hr'
-    · cases hr'
-  split at h
-  · rename_i ms hms
-    obtain ⟨r, hr, hr'⟩ := List.exists_of_findSome?_eq_some hms
-    split at hr'
-    · cases hr'
-      rw [List.mem_singleton.mp h]
-      exact unm_of_mem_equationMoves hr
-    · split at hr'
-      · cases hr'
-        rw [List.mem_singleton.mp h]
-        exact unm_of_mem_equationMoves hr
-      · cases hr'
-    · cases hr'
-  split at h
-  · rename_i ms hms
-    obtain ⟨r, hr, hr'⟩ := Option.bind_eq_some_iff.mp hms
-    obtain ⟨cs, -, rfl⟩ := Option.map_eq_some_iff.mp hr'
-    rw [List.mem_singleton.mp h]
-    exact unm_of_saturationStep? hr
-  have hchase := hacc (chaseMoves registry D ctx memo next)
-    fun _ hr => unm_of_mem_chaseMoves hr
-  split at h
-  · -- the moves of every tier at once
-    refine of_mem_acrossTierMoves
-      (Q := fun m => m.1.marksConstruction = false) ?_ ?_ ?_ ?_ ?_ h
-    · intro r m hm hr
-      rw [searchAccept_fst hm]
-      rcases hr with hr | hr | hr
-      · exact unm_of_mem_splitAtomsMoves hr
-      · exact unm_of_mem_splitEqMoves hr
-      · exact unm_of_mem_laterTierMoves hr
-    · intro m' hm'
-      obtain ⟨r, hr, hm⟩ := List.mem_filterMap.mp hm'
-      rw [searchAccept_fst hm]
-      exact unm_of_mem_chaseMoves hr
-    · exact fun _ hm => unm_of_nameTermMove? hm
-    · exact fun _ hm => unm_of_evaluationMove? hm
-    · exact fun _ _ hr _ => unm_of_saturationStep? hr
-  split at h
-  · rcases List.mem_append.mp h with h | h
-    · exact hchase (List.mem_filter.mp h).1
-    · exact hchase (List.mem_filter.mp h).1
-  split at h
-  · split at h
-    · rename_i m' hm'
-      rw [List.mem_singleton.mp h]
-      exact unm_of_nameTermMove? hm'
-    split at h
-    · split at h
-      · rename_i m' hm'
-        rw [List.mem_singleton.mp h]
-        exact unm_of_evaluationMove? hm'
-      split at h
-      · split at h
-        · exact unm_of_mem_deferredMoves (fun _ _ h => searchAccept_fst h) h
-        · exact hacc _ (fun _ hr => unm_of_mem_rawAttackerMoves hr) h
-      · exact hacc _ (fun _ hr => unm_of_mem_completionMoves hr) h
-    · exact hacc _ (fun _ hr => unm_of_mem_variantEquationMoves hr) h
-  · rcases List.mem_append.mp h with h | h
-    · split at h
-      · exact hacc _ (fun _ hr => unm_of_mem_splitEqMoves hr) h
-      · exact hacc _ (fun _ hr => unm_of_mem_splitAtomsMoves hr) h
-    · exact hchase h
+    exact of_simplificationMove? (Q := fun m => m.1.marksConstruction = false)
+      (fun _ hm => unm_of_substitutionMove? hm) (fun _ hm => unm_of_groupSolveMove? hm)
+      (fun _ _ hr _ => unm_of_mem_collisionMoves hr)
+      (fun _ _ hr hm => by rw [searchAccept_fst hm]; exact unm_of_mem_eagerMoves hr)
+      (fun _ _ hr _ => unm_of_mem_equationMoves hr) (fun _ _ hr _ => unm_of_saturationStep? hr) hm'
+  · refine of_mem_acrossTierMoves (Q := fun m => m.1.marksConstruction = false) ?_
+      (fun _ hm => unm_of_nameTermMove? hm) (fun _ hm => unm_of_evaluationMove? hm)
+      (fun _ _ hr _ => unm_of_saturationStep? hr) h
+    intro r m hm hr
+    rw [searchAccept_fst hm]
+    rcases hr with hr | hr | hr | hr
+    · exact unm_of_mem_splitAtomsMoves hr
+    · exact unm_of_mem_splitEqMoves hr
+    · exact unm_of_mem_chaseMoves hr
+    · exact unm_of_mem_laterTierMoves hr
 
 /-- **No move the search takes at a leaf it leaves open marks a construction node irreducible**
 (`Reduction.constructionNormal`): `acceptedMoves` keeps moves of `rankedMoves`
