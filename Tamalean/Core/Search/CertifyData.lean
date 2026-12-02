@@ -107,7 +107,7 @@ theorem leafCloses_eq_any (registry : GRuleRegistry Sig) (D : CriteriaData Sig) 
         .timeGuard, .order, .cyclic, .slotEq, .adjacent, .occurs, .irreducible, .sortConflict,
         .variantSort, .groupConflict, .atomConflict, .freshTwice, .last]).any
         (·.check registry D ctx) := by
-  simp only [leafCloses, NamedCloser.check, readCtx, List.any_cons, List.any_nil,
+  simp only [leafCloses_eq, NamedCloser.check, readCtx, List.any_cons, List.any_nil,
     Bool.or_false, Bool.or_assoc]
 
 /-- **A leaf the search's leaf test or a forbidden pattern of the criteria closes is hinted**: the

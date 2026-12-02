@@ -1690,7 +1690,7 @@ theorem rule_unique_of_leafCloses {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
     (h : leafCloses registry ctx = false) {n n' : Node Sig} {s : TimeMetaId}
     (hR : Constraint.node s n ∈ ctx) (hR' : Constraint.node s n' ∈ ctx) :
     n'.rule = n.rule := by
-  unfold leafCloses at h
+  rw [leafCloses_eq] at h
   simp only [Bool.or_eq_false_iff] at h
   have hc := h.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1.1
   simp only [checkCloserF, Bool.or_eq_false_iff] at hc

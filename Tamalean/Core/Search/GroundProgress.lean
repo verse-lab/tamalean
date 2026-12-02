@@ -199,7 +199,7 @@ theorem leafCloses_of_groundSortUndecided {registry : GRuleRegistry Sig}
           refine Bool.or_eq_true_iff.mpr (.inr (List.any_eq_true.mpr ⟨c, mem_sortConds hc, ?_⟩))
           simp [openSortClash, hq, pairwiseDistinct, hn, isApp, GTermPattern.freshCeil,
             GTermPattern.freshCeilList]
-        unfold leafCloses
+        rw [leafCloses_eq]
         simp [hcl]
       · -- a rule head: its table's variants both have a head
         obtain ⟨r, hrf⟩ := G.hasRule_iff.mp hr
@@ -212,7 +212,7 @@ theorem leafCloses_of_groundSortUndecided {registry : GRuleRegistry Sig}
           refine List.any_eq_true.mpr ⟨c, mem_sortConds hc, ?_⟩
           simp only [hq, hwf.1.trans har, htab]
           simp [GroundRules.ruleVariants, variantArgHead, hd, hdn, headOf, GroundRules.bareApp]
-        unfold leafCloses
+        rw [leafCloses_eq]
         simp [hcl]
 
 /-! ## The split by the variants of a rule head is a move -/
@@ -467,7 +467,7 @@ theorem leafCloses_of_clashTerm {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
     (hc : registry.theory.clashTerm a b = true) : leafCloses registry ctx = true := by
   have : clashEquation registry (readCtx ctx) = true :=
     List.any_eq_true.mpr ⟨_, h, by simpa [clashEqConstraint, Constraint.eqTerm] using hc⟩
-  unfold leafCloses
+  rw [leafCloses_eq]
   simp [this]
 
 /-- **An irreducible application of `f` equated with a term whose normal forms are never
@@ -525,7 +525,7 @@ theorem leafCloses_of_irreducibleSide {registry : GRuleRegistry Sig} {ctx : Ctx 
         rw [← hjr, show resolvedIn registry ctx (.func g js) =
           .func g (js.map (resolvedIn registry ctx)) from resolveN_func_map _ g js]
         simp [hgf]
-  unfold leafCloses
+  rw [leafCloses_eq]
   simp [hclash]
 
 /-! ## Two irreducible applications of one head -/

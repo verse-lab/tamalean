@@ -141,39 +141,6 @@ def groupShaped (G : SymbolGroup Sig.toGTermSignature) : Sig.GTermPattern → Bo
   | .func f [] => f == G.unit
   | _ => false
 
-/-- The search's leaf test: the checker's own leaf closer (`checkCloserT`), a sort condition no
-term meets (`sortConflict`), a group term no term it is equated with or sorted as meets
-(`groupConflict`), and an equation whose sides count an atom differently (`atomConflict`), all
-four on the context's expansion (`readCtx`), the syntactic closer with the context's nodes too
-(`Ctx.sourceView`), whose rules it compares; and a fresh name taken twice, by one step or by two
-steps of different rules (`freshTwiceClash`), on the context itself, whose nodes it reads; and
-a step after the last position (`lastClash`), with the nodes, on a context that has one.
-Each disjunct is a reflected closer (`NamedCloser`).  A caller gives it the context, not its
-expansion, which has no nodes. -/
-@[inline] def leafCloses (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Bool :=
-  let whole := ctx
-  let view := whole.sourceView
-  let ctx := readCtx ctx
-  Checker.checkCloserF registry.theory.freshSafe view .contra
-      registry.theory.constructorStructural
-    || Checker.clashEquation registry ctx
-    || Checker.openContra registry ctx
-    || Checker.sortedClash registry ctx
-    || Checker.atomDistinctClash registry ctx
-    || Checker.timeGuardClash registry ctx
-    || Checker.orderClash ctx
-    || Checker.cyclicOrder ctx
-    || Checker.slotEqClash ctx
-    || Checker.adjacentClash ctx
-    || Checker.occursClash registry ctx
-    || Checker.irreducibleClash registry ctx
-    || sortConflict registry ctx
-    || Checker.variantSortClash registry ctx
-    || groupConflict registry ctx
-    || Checker.atomConflict registry ctx
-    || Checker.freshTwiceClash registry whole
-    || Checker.lastClash view
-
 /-- **A forbidden pattern of the criteria matches the leaf**: no trace they keep realizes it
 (`ForbiddenPattern`), so the checker over those traces closes it (`checkCloserR`).  Over every
 trace (empty data) there is no pattern.  A pattern is given the context itself: it reads the
@@ -255,6 +222,67 @@ theorem closerFast_eq (fs : Bool) (ctx : Ctx Sig) (cs : Bool) :
   unfold closerFast checkCloserF checkRuleMismatchAtEqualSlots
   simp only [hnodes, hat, heqs]
   rfl
+
+/-- The search's leaf test: the checker's own leaf closer (`checkCloserT`), a sort condition no
+term meets (`sortConflict`), a group term no term it is equated with or sorted as meets
+(`groupConflict`), and an equation whose sides count an atom differently (`atomConflict`), all
+four on the context's expansion (`readCtx`), the syntactic closer with the context's nodes too
+(`Ctx.sourceView`), whose rules it compares; and a fresh name taken twice, by one step or by two
+steps of different rules (`freshTwiceClash`), on the context itself, whose nodes it reads; and
+a step after the last position (`lastClash`), with the nodes, on a context that has one.
+Each disjunct is a reflected closer (`NamedCloser`).  A caller gives it the context, not its
+expansion, which has no nodes.  The syntactic closer is read with its tests over the parts of the
+context they read (`closerFast`, `closerFast_eq`), as the pruning reads it (`prunedCase`). -/
+@[inline] def leafCloses (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Bool :=
+  let whole := ctx
+  let view := whole.sourceView
+  let ctx := readCtx ctx
+  closerFast registry.theory.freshSafe view registry.theory.constructorStructural
+    || Checker.clashEquation registry ctx
+    || Checker.openContra registry ctx
+    || Checker.sortedClash registry ctx
+    || Checker.atomDistinctClash registry ctx
+    || Checker.timeGuardClash registry ctx
+    || Checker.orderClash ctx
+    || Checker.cyclicOrder ctx
+    || Checker.slotEqClash ctx
+    || Checker.adjacentClash ctx
+    || Checker.occursClash registry ctx
+    || Checker.irreducibleClash registry ctx
+    || sortConflict registry ctx
+    || Checker.variantSortClash registry ctx
+    || groupConflict registry ctx
+    || Checker.atomConflict registry ctx
+    || Checker.freshTwiceClash registry whole
+    || Checker.lastClash view
+
+/-- **The leaf test, with the checker's syntactic closer**: what the completeness and soundness
+statements read (`closerFast_eq`). -/
+theorem leafCloses_eq (registry : GRuleRegistry Sig) (ctx : Ctx Sig) :
+    leafCloses registry ctx =
+      let whole := ctx
+      let view := whole.sourceView
+      let ctx := readCtx ctx
+      Checker.checkCloserF registry.theory.freshSafe view .contra
+          registry.theory.constructorStructural
+        || Checker.clashEquation registry ctx
+        || Checker.openContra registry ctx
+        || Checker.sortedClash registry ctx
+        || Checker.atomDistinctClash registry ctx
+        || Checker.timeGuardClash registry ctx
+        || Checker.orderClash ctx
+        || Checker.cyclicOrder ctx
+        || Checker.slotEqClash ctx
+        || Checker.adjacentClash ctx
+        || Checker.occursClash registry ctx
+        || Checker.irreducibleClash registry ctx
+        || sortConflict registry ctx
+        || Checker.variantSortClash registry ctx
+        || groupConflict registry ctx
+        || Checker.atomConflict registry ctx
+        || Checker.freshTwiceClash registry whole
+        || Checker.lastClash view := by
+  simp only [leafCloses, closerFast_eq]
 
 /-- **The syntactic closer closes the case**: the search prunes it, as `checkReductionPruned`
 prunes it, giving a plan no sub-plan for it.  It reads the case's expansion and its nodes

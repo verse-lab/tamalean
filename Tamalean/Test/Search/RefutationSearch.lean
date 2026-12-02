@@ -34,14 +34,16 @@ automation closes (`sortConflict`, `groupConflict`, `atomConflict`), the reflect
 sorted application with a table (`variantSortClash`), and, on the context itself, whose nodes it
 reads, the reflected closer for a fresh name taken twice (`freshTwiceClash`), and, with the
 nodes, the reflected closer for a step after the last position (`lastClash`); if
-the checker's closer changes, this stops being `rfl`. -/
+the checker's closer changes, this stops being `rfl`.  The search reads the syntactic closer with
+its tests over the parts of the context they read (`closerFast`), equal to the checker's
+(`leafCloses_eq`). -/
 example (registry : GRuleRegistry Sig) (ctx : Ctx Sig) :
     leafCloses registry ctx =
       (Checker.checkCloserT registry ctx .contra || sortConflict registry (readCtx ctx)
         || Checker.variantSortClash registry (readCtx ctx)
         || groupConflict registry (readCtx ctx) || Checker.atomConflict registry (readCtx ctx)
         || Checker.freshTwiceClash registry ctx || Checker.lastClash ctx.sourceView) :=
-  rfl
+  (leafCloses_eq registry ctx).trans rfl
 
 /-- The leaf test of `goGreedyMin` is the closer of the checker over non-redundant traces, the
 sort, group and atom conflicts, the fresh name taken twice, and the step after the last position: the leaf closer on
@@ -53,7 +55,7 @@ example (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig) :
         || Checker.variantSortClash registry (readCtx ctx)
         || groupConflict registry (readCtx ctx) || Checker.atomConflict registry (readCtx ctx)
         || Checker.freshTwiceClash registry ctx || Checker.lastClash ctx.sourceView) := by
-  simp only [leafCloses, patternCloses, Checker.checkCloserR, Checker.checkCloserT, readCtx]
+  simp only [leafCloses_eq, patternCloses, Checker.checkCloserR, Checker.checkCloserT, readCtx]
   cases sortConflict registry ctx.expand <;> cases Checker.variantSortClash registry ctx.expand <;>
     cases groupConflict registry ctx.expand <;> cases Checker.atomConflict registry ctx.expand <;>
     cases Checker.freshTwiceClash registry ctx <;> cases Checker.lastClash ctx.sourceView <;> simp

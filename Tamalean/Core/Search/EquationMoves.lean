@@ -472,7 +472,7 @@ theorem leafCloses_of_headsClash {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
     refine Bool.or_eq_true_iff.mpr (.inr (List.any_eq_true.mpr
       ⟨(p, q), mem_ctxEqPairs_of_mem _ hp, ?_⟩))
     exact h
-  unfold leafCloses
+  rw [leafCloses_eq]
   simp [hs]
 
 /-- **A metavariable equated with a term that has it below argument-wise heads only closes the
@@ -499,7 +499,7 @@ theorem leafCloses_of_occursPair {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
     · simp only [resolvedIn] at ha hb
       simp only [ha, hb]
       exact occursPairIn_of_occursPair h
-  unfold leafCloses
+  rw [leafCloses_eq]
   simp [hs]
 
 /-- **An equation of two different names closes the leaf** (`atomDistinctClash`), under every
@@ -518,7 +518,7 @@ theorem leafCloses_of_names {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
         not_false_eq_true] at hpq <;>
       simp [distinctClash, resolveN_fresh, resolveN_const, openEq, GTermPattern.encodeMetas,
         pairwiseDistinct, hfr, hcn, hpq]
-  unfold leafCloses
+  rw [leafCloses_eq]
   simp [hc]
 
 /-- The checker's gate for decomposing an equation of two applications asks that the carrier

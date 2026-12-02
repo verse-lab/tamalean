@@ -355,7 +355,7 @@ theorem rule_eq_of_leafCloses {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
     exact List.any_eq_true.mpr ⟨_, Ctx.mem_sourceView_of_mem h, List.any_eq_true.mpr
       ⟨_, Ctx.mem_sourceView_of_mem h', decide_eq_true ⟨rfl, Ne.symm hne⟩⟩⟩
   have : leafCloses registry ctx = true := by
-    unfold leafCloses
+    rw [leafCloses_eq]
     simp [hc]
   rw [hopen] at this
   cases this
@@ -946,7 +946,7 @@ theorem leafFailure_ne_disequation {registry : GRuleRegistry Sig}
   obtain ⟨cert, -, hff⟩ := firstFailure_of_leafFailure hf
   have ho := openContra_of_disequation (equationFailure_of_disequation hff)
   have : leafCloses registry l.ctx = true := by
-    unfold leafCloses
+    rw [leafCloses_eq]
     simp [ho]
   rw [hopen] at this
   cases this
