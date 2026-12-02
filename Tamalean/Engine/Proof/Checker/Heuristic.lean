@@ -9,13 +9,17 @@ public import Tamalean.Engine.Normalized.ConstraintLanguage
 
 The search is greedy: at a leaf it does not close at once, it takes one of the moves it accepts
 there and never backtracks over the choice (`Search.searchStep`).  Which one it takes is its
-order, the search's own by default (`Search.rankedMoves`).  A **heuristic** reorders the moves of a
-leaf: it sees each move as a candidate, with the goal it answers, the cases it opens, its age and
-its place in the search's own order, and returns one key per candidate.  The search sorts the
-moves by the keys, stably, so equal keys keep its own order (`Search.orderMoves`).  A heuristic
-cannot drop a move, add one, or read the fuel: the completeness statements hold whatever the
-order (`Search.SearchReachable`), and a heuristic changes only which leaves the search reaches,
-and so the plan's size and whether the fuel suffices.
+order, the search's own by default (`Search.goalTiers`).  A **heuristic** reorders the goal moves
+of a leaf: it sees each move as a candidate, with the goal it answers, its age and its place in
+the search's own order, and returns one key per candidate.  The search sorts the moves by the
+keys, stably, so equal keys keep its own order (`Search.orderGoalMoves`), and takes the first
+whose cases the checker gives with progress, computing the cases of no move it does not take
+(`Search.pickedMove?`), as Tamarin ranks its goals by what they are and computes the cases of the
+goal it solves only (`rankProofMethods`,
+`lib/theory/src/Theory/Constraint/Solver/ProofMethod.hs:523-545`).  A heuristic cannot drop a
+move, add one, or read the fuel: the completeness statements hold whatever the order
+(`Search.SearchReachable`), and a heuristic changes only which leaves the search reaches, and so
+the plan's size and whether the fuel suffices.
 
 * A model supplies its heuristic as an instance (`DefaultHeuristic`), like its sources; a
   blanket low-priority instance gives the search's own order.  `certify … ranked_by h` overrides
@@ -23,19 +27,21 @@ and so the plan's size and whether the fuel suffices.
 * The search carries the heuristic in its data (`CriteriaData.heuristic`), which no checker
   reads.
 * Built-in orders: the search's own (`Heuristic.searchOrder`, the default), the oldest goal
-  first (`oldestFirst`, Tamarin's presort `C`), the fewest cases first (`fewestCases`), the
+  first (`oldestFirst`, Tamarin's presort `C`), the fewest cases first (`fewestCases`, the one
+  order that reads the cases of every move, which the search then computes for each), the
   reverse of the search's own (`reverse`, for stress tests), Tamarin's treatment of an induction
   hypothesis (`induction`, the default of `certify by_induction`), Tamarin's default
   (`tamarinSmart`, `Search/TamarinRanking.lean`, which reads the model's registry), and the
   lexicographic combination of two (`Heuristic.then`).
 
-The candidates are the moves of one tier of the search: its main tier with the equation splits,
-or one of the tiers it falls back to.  A heuristic that ranks across tiers (`acrossTiers`) sees
-the moves of every tier after the simplification tiers at once, as Tamarin, which has no tiers,
-ranks every open goal (`Search.acrossTierMoves`).  Moves that close the leaf at once (no case)
-stay first, unranked, as Tamarin checks contradictions before it consults its heuristic; the
-simplification tiers return one move each and are not ranked, as Tamarin's simplifier runs
-before its heuristic.
+The candidates are the moves of one tier of the search: its main tier with the equation splits
+and the chases, or one of the tiers it falls back to where no move of an earlier tier is taken
+(`Search.goalTiers`).  A heuristic that ranks across tiers (`acrossTiers`) sees the moves of every
+tier after the simplification tiers at once, as Tamarin, which has no tiers, ranks every open
+goal (`Search.goalMovesAcross`).  A move that closes the leaf at once (all its cases closed) is
+ranked as any other, as Tamarin ranks its goals without their cases and finds a contradiction in
+a system only once it is there (`isFinished`, `ProofMethod.hs:508-518`); the simplification tiers
+return one move each and are not ranked, as Tamarin's simplifier runs before its heuristic.
 -/
 
 @[expose] public section
@@ -88,11 +94,13 @@ structure Candidate (Sig : GProtocolSignature) where
   view : GoalView
   /-- The same goal in Tamarin's syntax, built only when read. -/
   text : Thunk String
-  /-- The cases it opens, after the checker prunes the closed ones. -/
-  cases : Nat
+  /-- The cases it opens, after the checker prunes the closed ones (`0` where the search does not
+  take the move), computed only where read: the search computes the cases of the moves a
+  heuristic reads them of, and of the move it takes only otherwise. -/
+  cases : Thunk Nat
   /-- The cases the checker computes for it, before it prunes the closed ones: the size of an
   equation split as Tamarin stores it (`splitSize`), computed only where read. -/
-  rawCases : Thunk Nat := Thunk.pure cases
+  rawCases : Thunk Nat := cases
   /-- **The goal's age**, smaller for an older goal: the place of the constraint it is about
   among the leaf's constraints, oldest first (`Search.goalAge`): the node whose premise it
   solves, the action, the formula or the equation, which the checker adds in front of a context
@@ -171,9 +179,10 @@ def searchOrder : Heuristic Sig := { name := "search order" }
 def oldestFirst : Heuristic Sig :=
   { name := "oldest first", keys := some fun _ cs => cs.map fun c => [-(c.age : Int)] }
 
-/-- **The fewest cases first.** -/
+/-- **The fewest cases first**: the one built-in order that reads the cases of every move
+(`Candidate.cases`), which Tamarin's heuristics never do. -/
 def fewestCases : Heuristic Sig :=
-  { name := "fewest cases", keys := some fun _ cs => cs.map fun c => [-(c.cases : Int)] }
+  { name := "fewest cases", keys := some fun _ cs => cs.map fun c => [-(c.cases.get : Int)] }
 
 /-- **The reverse of the search's own order**, for stress tests. -/
 def reverse : Heuristic Sig :=

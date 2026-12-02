@@ -257,11 +257,11 @@ What this is, and is not:
   moves onto a new metavariable `?k` (`nameTerm`), with the equation of the
   term with `?k`, which `solveFor` then solves for an unsorted variable
   (`isFresh(?k)`, `?y = ?k·?x⁻¹`). The naming is the first of the search's
-  fallback tiers (`Search.nameTermMove?`, `rankedMoves`): it comes where the
+  fallback tiers (`Search.nameTermMove?`, `goalTiers`): it comes where the
   chases and the equation splits have no move, and before the splits and the
   evaluations by variants, the moves that complete a trace, the raw attacker
   moves and the chases past the bounds. A heuristic that ranks across tiers
-  is offered it with the moves of the other tiers (`acrossTierMoves`), and
+  is offered it with the moves of the other tiers (`goalMovesAcross`), and
   Tamarin's ranking (`Heuristic.tamarinSmart`) ranks it with the moves that
   have no goal in Tamarin, whose unification answers a sort condition on a
   product, not as a split;
@@ -450,7 +450,7 @@ binds a variable to a unit and never undoes a cancellation. Unlike Maude, it
 gives up (proposes no instance) on an AC pattern that repeats an unbound
 variable (`x * x`). It also gives up on an AC pattern whose `k` unbound
 variables would share the subject's `r` remaining elements in more than
-`dealCap` ways (`k ^ r`), except in the search's last tier (`backstopMoves`),
+`dealCap` ways (`k ^ r`), except in the search's last tier (`goalTiers`),
 which the search consults only where no other tier offers a move. It
 matches a commutative but non-associative symbol positionally. Each of these
 only costs an instance the search does not take, never soundness.
@@ -1583,7 +1583,7 @@ The search, where an attacker fact has no source (`Search.rawAttackerMoves`,
   corollary of nonce secrecy without it (`Test/Reuse/Lemmas.lean`).
 
 Backstops of the search for these moves. None of them withholds a move: past each backstop, the
-search defers the move to its last tier (`Search.backstopMoves`), which it consults only where no
+search defers the move to its last tier (`Search.goalTiers`), which it consults only where no
 other tier offers a move. So a search that takes a move in another tier takes the move it took
 before, and the fuel ends a path that keeps taking such moves:
 
@@ -2915,8 +2915,7 @@ states that the search `certify` runs is never stuck
 (`synthPlanE_never_stuck`): with any fuel it finds a plan, or fails at one
 leaf at least, and at each it has a move that costs fuel, or the leaf gives
 an attack. No bound of the search withholds a move (§3.2): past each bound,
-the search defers the move to a later tier (`deferredMoves`,
-`backstopMoves`), and it explores every case of a step, past the leaf budget
+the search defers the move to a later tier (`goalTiers`), and it explores every case of a step, past the leaf budget
 with no fuel (`goGreedyCases_length`). The search is a total function, structural on its fuel and on its
 run of steps that cost none (at most `freeRunBound` in a row), and the leaves
 it fails with are leaves of `SearchReachable` (`synthPlanE_leaves`, in

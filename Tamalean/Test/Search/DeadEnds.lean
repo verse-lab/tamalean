@@ -87,7 +87,7 @@ lemmas whose leaves do give an attack.)
 
 A report also lists the headline of every other leaf that fails.  No report names a bound of
 the search: past each bound the search defers the move and does not withhold it
-(`Search.deferredMoves`, `Search.backstopMoves`).  So a path that keeps taking such moves ends
+(`Search.goalTiers`).  So a path that keeps taking such moves ends
 when its fuel runs out.
 The step tactics report on their leaf in the same terms:
 `refute` gives the headline of each leaf it leaves open, `close_suffix` names the move the

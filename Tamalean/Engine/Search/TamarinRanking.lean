@@ -26,9 +26,11 @@ stable sorts, the last one deciding first:
 
 `Heuristic.tamarinSmart` ranks across the search's tiers (`Heuristic.acrossTiers`), as Tamarin
 has none, and gives a move the key (open, usefulness, last, class, age, premise position) of the
-goal it answers.  The moves that close the leaf at once stay first (`orderMoves`), as Tamarin
-checks contradictions before its ranking, and the search's simplification tiers keep their place,
-as Tamarin's simplifier runs before it (`rankedMoves`).
+goal it answers.  It reads no move's cases but a split's number of them, as Tamarin reads the
+size of a split off its equation store; the search computes the cases of the move it takes only,
+the first in this order that the checker accepts with progress (`pickedMove?`).  The search's
+simplification tiers keep their place, as Tamarin's simplifier runs before its ranking
+(`simplificationMove?`).
 
 **What is Tamarin's.**  The four sorts and their order, the classes of the decision tree, the
 usefulness of a goal and which goals are open, each read as Tamarin reads it:

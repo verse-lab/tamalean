@@ -14,7 +14,7 @@ import Tamalean.Core.Search.RealizationSound
 The statement of progress (`SearchReachable.move_of_unsolved`, in `Completeness.lean`) needs, for
 each way a leaf fails the solved check, that `acceptedMoves` offers a move there.  The search's
 tiers and the acceptance it applies to them are read as in `AttackerMoves.lean`
-(`AttackerMoves.acceptedMoves_eq_rankedMoves`, `FormulaMoves.searchAccept`); this file adds the
+(`AttackerMoves.acceptedMoves_eq_rankedMoves`, `searchAccept`); this file adds the
 eager tier (`acceptedMoves_ne_nil_of_eager`), the classes of the slots, and the moves for an
 undecided negated ordering and for an action at a slot without a step; and where the search reads
 a leaf as the check does: the step of the class of a slot (`stepAt_eq_classNode`), and a chain it
@@ -43,39 +43,8 @@ offers its move alone where it has one, and the eager tier offers the first it a
 theorem eager_eq_none {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig} {ctx : Ctx Sig} {memo : Memo Sig} {next : Supply} {r : Reduction Sig}
     (h : rankedMoves registry D ctx memo next = []) (hr : r ∈ eagerMoves registry D ctx) :
-    searchAccept registry D next ctx r = none := by
-  unfold rankedMoves at h
-  split at h
-  · cases h
-  split at h
-  · cases h
-  dsimp only at h
-  split at h
-  · rename_i ms hms
-    obtain ⟨r, -, hr⟩ := List.exists_of_findSome?_eq_some hms
-    obtain ⟨cs, -, rfl⟩ := Option.map_eq_some_iff.mp hr
-    cases h
-  split at h
-  · rename_i ms hms
-    obtain ⟨r', -, hr'⟩ := List.exists_of_findSome?_eq_some hms
-    repeat' split at hr'
-    all_goals cases hr'
-    all_goals cases h
-  rename_i heager
-  have := List.findSome?_eq_none_iff.mp heager r hr
-  unfold searchAccept
-  cases hc : prunedCasesR registry D next ctx r with
-  | none => rfl
-  | some cs =>
-      simp only [hc] at this
-      cases cs with
-      | nil => cases this
-      | cons c cs' =>
-          simp only at this ⊢
-          split at this
-          · cases this
-          · rename_i hp
-            simp [hp]
+    searchAccept registry D next ctx r = none :=
+  (simplificationMove?_eq_none (AttackerMoves.rankedMoves_eq_nil h).1).2.2.2.1 r hr
 
 /-- **An eager move the search accepts is a move**: where no earlier tier offers one, the eager
 tier offers the first it accepts. -/

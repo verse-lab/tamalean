@@ -58,7 +58,7 @@ with `x = a ⊕ b`).  Unlike Maude, it also gives up, returning no matchers, in 
 * an AC pattern that repeats an unbound variable (`x * x`);
 * an AC pattern whose `k` unbound variables would share the subject's remaining `r` elements in
   more than `dealCap` ways (`k ^ r`), where the matcher is `capped`.  It is capped everywhere but
-  in the search's last tier (`backstopMoves`).  Spines and depths are bounded by the size of the terms (`patSize`), so no term is
+  in the search's last tier (`goalTiers`).  Spines and depths are bounded by the size of the terms (`patSize`), so no term is
 too long or too deep to be matched.
 -/
 
@@ -135,7 +135,7 @@ def deals {α : Type} (k : Nat) (l : List α) : List (List (List α)) :=
     [List.replicate k []]).filter (·.all (!·.isEmpty))
 
 /-- The largest number of ways to deal an AC subject's remaining elements that a capped matcher
-tries.  The search's last tier (`backstopMoves`) matches without the cap. -/
+tries.  The search's last tier (`goalTiers`) matches without the cap. -/
 def dealCap : Nat := 64
 
 /-- Match the pattern elements `rs` against distinct elements of `ss`, with `m`; each result

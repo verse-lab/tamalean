@@ -224,9 +224,8 @@ theorem acceptedMoves_ne_nil_of_variantEquation {registry : GRuleRegistry Sig}
     {m : Reduction Sig × List (Supply × Ctx Sig)}
     (hr : r ∈ variantEquationMoves registry ctx memo)
     (ha : searchAccept registry D next ctx r = some m) :
-    acceptedMoves registry D ctx memo next ≠ [] := by
-  rw [acceptedMoves_eq_rankedMoves]
-  exact fun h => filterMap_ne_nil hr ha (tiers_eq_nil h).2.1
+    acceptedMoves registry D ctx memo next ≠ [] :=
+  acceptedMoves_ne_nil_of_later (by simp [laterTierMoves, hr]) ha
 
 /-- The definitions of a context are those of its expansion. -/
 theorem ctxDefs_readCtx (T : GTheory Sig) (ctx : Ctx Sig) :

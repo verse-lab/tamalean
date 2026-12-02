@@ -204,7 +204,7 @@ proposes no instance but `⊥`'s, which binds nothing (`instanceOK_of_mem_ranked
 
 namespace SearchInstances
 
-open FormulaMoves (mem_of_mem_dedupFirstAux searchAccept searchAccept_fst)
+open FormulaMoves (mem_of_mem_dedupFirstAux)
 open AttackerMoves (mem_of_mem_kuDiscipline mem_of_partition mem_of_mem_filterMap_searchAccept)
 open OpeningMoves (groupSolveMove?_eq_none variantEquationMoves_eq_nil evaluationMove?_eq_none)
 
@@ -1087,67 +1087,6 @@ theorem ia_of_mem_rawAttackerMoves {registry : GRuleRegistry Sig} {D : CriteriaD
               · cases h; exact hraw _ _ _ hr
       | _ => cases h; exact hraw _ _ _ hr
 
-theorem ia_of_mem_backstopMoves {registry : GRuleRegistry Sig}
-    {D : CriteriaData Sig} {ctx : Ctx Sig} {memo : Memo Sig} {next : Supply}
-    {accept : Reduction Sig → Option (Reduction Sig × List (Supply × Ctx Sig))}
-    (ha : ∀ r m, accept r = some m → m.1 = r)
-    {m : Reduction Sig × List (Supply × Ctx Sig)}
-    (h : m ∈ backstopMoves registry D ctx memo next accept) :
-    InstanceOK ctx m.1 := by
-  unfold backstopMoves at h
-  have key : ∀ (rs : List (Reduction Sig)), (∀ r ∈ rs, InstanceOK ctx r) →
-      m ∈ rs.filterMap accept → InstanceOK ctx m.1 := by
-    intro rs hrs hm
-    obtain ⟨r, hr, hm⟩ := List.mem_filterMap.mp hm
-    rw [ha r m hm]
-    exact hrs r hr
-  split at h
-  · rename_i m' hm'
-    obtain ⟨r, hr, hr'⟩ := Option.bind_eq_some_iff.mp hm'
-    obtain ⟨cs, -, rfl⟩ := Option.map_eq_some_iff.mp hr'
-    rw [List.mem_singleton.mp h]
-    exact ia_of_saturationStep? hr
-  split at h
-  · split at h
-    · split at h
-      · split at h
-        · split at h
-          · split at h
-            · refine key _ (fun _ hr => ?_) h
-              obtain ⟨_, _, _, -, rfl⟩ := AttackerMoves.mem_provenanceMoves hr
-              trivial
-            · refine key _ (fun _ hr => ?_) h
-              rcases AttackerMoves.mem_explainMoves hr with ⟨_, _, rfl⟩ | ⟨_, _, rfl⟩ <;> trivial
-          · refine key _ (fun _ hr => ?_) h
-            obtain ⟨_, _, rfl⟩ := AttackerMoves.mem_actionMoves hr
-            trivial
-        · refine key _ (fun _ hr => ?_) h
-          obtain ⟨_, _, rfl⟩ := AttackerMoves.mem_supplyMoves hr
-          trivial
-      · exact key _ (fun _ hr => ia_of_mem_rawAttackerMoves hr) h
-    · exact key _ (fun _ hr => ia_of_mem_producerMoves hr) h
-  · exact key _ (fun _ hr => ia_of_mem_chainMoves hr) h
-
-theorem ia_of_mem_deferredMoves {registry : GRuleRegistry Sig}
-    {D : CriteriaData Sig} {ctx : Ctx Sig} {memo : Memo Sig} {next : Supply}
-    {accept : Reduction Sig → Option (Reduction Sig × List (Supply × Ctx Sig))}
-    (ha : ∀ r m, accept r = some m → m.1 = r)
-    {m : Reduction Sig × List (Supply × Ctx Sig)}
-    (h : m ∈ deferredMoves registry D ctx memo next accept) :
-    InstanceOK ctx m.1 := by
-  unfold deferredMoves at h
-  have key : ∀ (rs : List (Reduction Sig)), (∀ r ∈ rs, InstanceOK ctx r) →
-      m ∈ rs.filterMap accept → InstanceOK ctx m.1 := by
-    intro rs hrs hm
-    obtain ⟨r, hr, hm⟩ := List.mem_filterMap.mp hm
-    rw [ha r m hm]
-    exact hrs r hr
-  split at h
-  · split at h
-    · exact ia_of_mem_backstopMoves ha h
-    · exact key _ (fun _ hr => ia_of_mem_rawAttackerMoves hr) h
-  · exact key _ (fun _ hr => ia_of_mem_producerMoves hr) h
-
 /-- The substitution the search takes is no instance. -/
 theorem ia_of_substitutionMove? {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
     {ctx : Ctx Sig} {next : Supply} {m : Reduction Sig × List (Supply × Ctx Sig)}
@@ -1196,105 +1135,27 @@ theorem instanceOK_of_mem_rankedMoves {registry : GRuleRegistry Sig}
     (hg : registry.theory.groups = []) (hv : registry.theory.variants = [])
     {m : Reduction Sig × List (Supply × Ctx Sig)}
     (h : m ∈ rankedMoves registry D ctx memo next) : InstanceOK ctx m.1 := by
-  have hacc : ∀ (rs : List (Reduction Sig)), (∀ r ∈ rs, InstanceOK ctx r) →
-      m ∈ rs.filterMap (searchAccept registry D next ctx) →
-      InstanceOK ctx m.1 :=
-    fun rs hrs hm => hrs _ (mem_of_mem_filterMap_searchAccept hm)
   unfold rankedMoves at h
   split at h
   · rename_i m' hm'
     rw [List.mem_singleton.mp h]
-    exact ia_of_substitutionMove? hm'
-  split at h
-  · rename_i m' hm'
-    rw [groupSolveMove?_eq_none hg] at hm'
-    cases hm'
-  dsimp only at h
-  split at h
-  · rename_i ms hms
-    obtain ⟨r, hr, hr'⟩ := List.exists_of_findSome?_eq_some hms
-    obtain ⟨cs, -, rfl⟩ := Option.map_eq_some_iff.mp hr'
-    rw [List.mem_singleton.mp h]
-    exact ia_of_mem_collisionMoves hr
-  split at h
-  · rename_i ms hms
-    obtain ⟨r, hr, hr'⟩ := List.exists_of_findSome?_eq_some hms
-    split at hr'
-    · cases hr'
-      rw [List.mem_singleton.mp h]
-      exact ia_of_mem_eagerMoves hr
-    · split at hr'
-      · cases hr'
-        rw [List.mem_singleton.mp h]
-        exact ia_of_mem_eagerMoves hr
-      · cases hr'
-    · cases hr'
-  split at h
-  · rename_i ms hms
-    obtain ⟨r, hr, hr'⟩ := List.exists_of_findSome?_eq_some hms
-    split at hr'
-    · cases hr'
-      rw [List.mem_singleton.mp h]
-      exact ia_of_mem_equationMoves hr
-    · split at hr'
-      · cases hr'
-        rw [List.mem_singleton.mp h]
-        exact ia_of_mem_equationMoves hr
-      · cases hr'
-    · cases hr'
-  split at h
-  · rename_i ms hms
-    obtain ⟨r, hr, hr'⟩ := Option.bind_eq_some_iff.mp hms
-    obtain ⟨cs, -, rfl⟩ := Option.map_eq_some_iff.mp hr'
-    rw [List.mem_singleton.mp h]
-    exact ia_of_saturationStep? hr
-  have hchase := hacc (chaseMoves registry D ctx memo next)
-    fun _ hr => ia_of_mem_chaseMoves hr
-  split at h
-  · -- the moves of every tier at once
-    refine of_mem_acrossTierMoves (Q := fun m => InstanceOK ctx m.1) ?_ ?_ ?_ ?_ ?_ h
-    · intro r m hm hr
-      rw [searchAccept_fst hm]
-      rcases hr with hr | hr | hr
-      · exact ia_of_mem_splitAtomsMoves hr
-      · exact ia_of_mem_splitEqMoves hr
-      · exact ia_of_mem_laterTierMoves hv hr
-    · intro m' hm'
-      obtain ⟨r, hr, hm⟩ := List.mem_filterMap.mp hm'
-      rw [searchAccept_fst hm]
-      exact ia_of_mem_chaseMoves hr
-    · intro _ hm
-      rw [OpeningMoves.nameTermMove?_eq_none hg] at hm
-      cases hm
-    · intro _ hm
-      rw [evaluationMove?_eq_none hv] at hm
-      cases hm
-    · exact fun _ _ hr _ => ia_of_saturationStep? hr
-  split at h
-  · rcases List.mem_append.mp h with h | h
-    · exact hchase (List.mem_filter.mp h).1
-    · exact hchase (List.mem_filter.mp h).1
-  split at h
-  · split at h
-    · rename_i m' hm'
-      rw [OpeningMoves.nameTermMove?_eq_none hg] at hm'
-      cases hm'
-    split at h
-    · split at h
-      · rename_i m' hm'
-        rw [evaluationMove?_eq_none hv] at hm'
-        cases hm'
-      split at h
-      · split at h
-        · exact ia_of_mem_deferredMoves (fun _ _ h => searchAccept_fst h) h
-        · exact hacc _ (fun _ hr => ia_of_mem_rawAttackerMoves hr) h
-      · exact hacc _ (fun _ hr => ia_of_mem_completionMoves hr) h
-    · exact hacc _ (fun _ hr => by rw [variantEquationMoves_eq_nil hv] at hr; cases hr) h
-  · rcases List.mem_append.mp h with h | h
-    · split at h
-      · exact hacc _ (fun _ hr => ia_of_mem_splitEqMoves hr) h
-      · exact hacc _ (fun _ hr => ia_of_mem_splitAtomsMoves hr) h
-    · exact hchase h
+    exact of_simplificationMove? (Q := fun m => InstanceOK ctx m.1)
+      (fun _ hm => ia_of_substitutionMove? hm)
+      (fun _ hm => by rw [groupSolveMove?_eq_none hg] at hm; cases hm)
+      (fun _ _ hr _ => ia_of_mem_collisionMoves hr)
+      (fun _ _ hr hm => by rw [searchAccept_fst hm]; exact ia_of_mem_eagerMoves hr)
+      (fun _ _ hr _ => ia_of_mem_equationMoves hr) (fun _ _ hr _ => ia_of_saturationStep? hr) hm'
+  · refine of_mem_acrossTierMoves (Q := fun m => InstanceOK ctx m.1) ?_
+      (fun _ hm => by rw [OpeningMoves.nameTermMove?_eq_none hg] at hm; cases hm)
+      (fun _ hm => by rw [evaluationMove?_eq_none hv] at hm; cases hm)
+      (fun _ _ hr _ => ia_of_saturationStep? hr) h
+    intro r m hm hr
+    rw [searchAccept_fst hm]
+    rcases hr with hr | hr | hr | hr
+    · exact ia_of_mem_splitAtomsMoves hr
+    · exact ia_of_mem_splitEqMoves hr
+    · exact ia_of_mem_chaseMoves hr
+    · exact ia_of_mem_laterTierMoves hv hr
 
 end SearchInstances
 

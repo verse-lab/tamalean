@@ -7,8 +7,8 @@ public import Tamalean.Engine.Search.Driver
 # The leaves the search reaches, and those the checker reaches
 
 `certify` runs one greedy search (`goGreedyMin`).  At a context it does not close at once (its
-leaf test, a forbidden pattern of the criteria, the closing suffix: `searchCloses`), it takes the
-first move `acceptedMoves` offers in its heuristic's order (`pickedMoves`), records it in its
+leaf test, a forbidden pattern of the criteria, the closing suffix: `searchCloses`), it takes a
+move `acceptedMoves` offers, the one its heuristic picks (`pickedMove?`), records it in its
 path's bookkeeping (`Memo.step`), and goes to every case of the move, each with the case's supply
 (`searchStep`).  Its fuel and its budget
 of open leaves cut it short.
@@ -64,7 +64,7 @@ bookkeeping and no path, as `synthPlanE` starts; and every case of a move the se
 a leaf it reaches and does not close at once (`searchCloses`), any member of `acceptedMoves`, with
 the case's supply, the bookkeeping updated by the move (`Memo.step`), and the path extended by
 the step, the index of the case and the number of cases, as `combineBranches` records them.  The
-search takes the first in its heuristic's order (`pickedMoves`, `CriteriaData.heuristic`); any
+search takes the one its heuristic picks (`pickedMove?`, `CriteriaData.heuristic`); any
 member is a step here, so the statements over these leaves hold whatever the heuristic.  The
 fuel is not counted: a leaf is reached when some fuel reaches it.  An open leaf's `fuelOut` and
 `unexplored` say why the driver stopped there, and nothing below reads them. -/
