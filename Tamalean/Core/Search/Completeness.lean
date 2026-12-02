@@ -1887,12 +1887,14 @@ structure CarrierGaps (registry : GRuleRegistry Sig) : Prop where
   equations' heads (row 17), and the change of variables in a group (row 14). -/
   equation : MovesAt registry fun f => ∃ a b, f = .equations (.equation a b)
   /-- TODO (completeness gap): **an open leaf with a sort condition it does not meet has a
-  move**, or is closed.  The proof (`sort_of_firstFailure`, `not_sortUndecided`) reads
-  `TermFacts.constructorsNormal` (false on WireGuard's carrier: `exp(exp(g, ~0), one)` normalizes
-  to `exp(g, ~0)`) and `TermFacts.argwise` (false at `exp`, `mult`, `verify` and `true`), so that a
-  sorted application is closed.  Discharged by progress at Diffie–Hellman's heads and sort
-  conditions (gap-map row 13), at the ground equations' heads (row 17), and the construction's
-  facts over a group (row 16). -/
+  move**, or is closed.  That the condition is one the leaf records is proved for every carrier
+  where the search has no move (`sort_of_firstFailure`, `sidesRecorded_of_eager`): a node's side
+  condition, in normal form and left alone by the definitions, is read as the recorded one.  What
+  the proof reads of the carrier is that it is argument-wise at every constructor
+  (`TermFacts.argwise`, in `not_sortUndecided`), false on WireGuard's carrier at `exp`, `mult`,
+  `verify` and `true`, so that a sorted application is closed.  Discharged by progress at
+  Diffie–Hellman's heads and sort conditions (gap-map row 13) and at the ground equations' heads
+  (row 17, `leafCloses_of_groundSort`, whose hook at the base's heads is row 13's). -/
   sort : MovesAt registry fun f => ∃ c, f = .equations (.sort c)
   /-- TODO (completeness gap): **an open leaf with a reducible instance of a normal-form condition
   that is a residual case has a move.**  Over every carrier, such a condition is a residual case
@@ -4205,15 +4207,17 @@ theorem leafCloses_of_sort' {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
   · exact leafCloses_of_sort hc hm hu
 
 /-- **A sort failure is a condition the leaf records and does not meet**, at a leaf whose
-certificate has no instance of its own and whose nodes have their side conditions recorded, over a
-carrier that commutes with its constructors and at a leaf that passes the scope's shape tests: a
-side condition of a step's instance is then, after the definitions, a condition of the leaf
-(`SelfSided.sidesRecorded`), which the condition on equations, tested first, has met. -/
+certificate has no instance of its own and whose nodes have their side conditions recorded on
+patterns that are theirs after the definitions where the leaf passes the condition on equations
+(`SidesRecorded`: over a carrier that commutes with its constructors at every leaf,
+`SelfSided.sidesRecorded`; over every carrier at a leaf where the search has no move,
+`sidesRecorded_of_eager`): a side condition of a step's instance is then, after the definitions, a
+condition of the leaf, which the condition on equations, tested first, has met. -/
 theorem sort_of_firstFailure {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {ctx : Ctx Sig} {cert : Certificate Sig} {next : Supply}
     {c : GTermCondition Sig.toGTermSignature} (hcert : cert.nodes = [])
-    (hsides : SelfSided registry.theory ctx) (hT : registry.theory.NormArgwiseOnConstructors)
-    (hsh : Passes ShapeTest.scope ctx)
+    (hrec : equationFailure registry (View.of registry (readCtx ctx) (cert.withNodes ctx))
+      (readCtx ctx) = none → SidesRecorded registry.theory ctx)
     (h : firstFailure registry D lemmas ctx cert next = some (.equations (.sort c))) :
     Constraint.termCondition c ∈ readCtx ctx ∧
       sortMet (View.of registry (readCtx ctx) (cert.withNodes ctx)) c = false := by
@@ -4273,7 +4277,7 @@ theorem sort_of_firstFailure {registry : GRuleRegistry Sig} {D : CriteriaData Si
       obtain ⟨s', R', ps⟩ := n'
       cases hn'e
       -- the node's side condition, recorded
-      obtain ⟨q, hq, hqres⟩ := (hsides.sidesRecorded hE hT hsh) s' nn hnn (c₀.subst nn.σ)
+      obtain ⟨q, hq, hqres⟩ := (hrec hE) s' nn hnn (c₀.subst nn.σ)
         (List.mem_map.mpr ⟨c₀, by rw [← hR] at hc₀; exact hc₀, rfl⟩)
       have hsub : c₀.subst (⟨s', nn.rule, paramPatterns nn.rule nn.σ⟩ :
           SolvedForm.Node Sig).inst = c₀.subst nn.σ := by
@@ -6093,6 +6097,141 @@ theorem not_unrestatedFresh_of_eager {registry : GRuleRegistry Sig} {D : Criteri
     rw [hnm cert] at this
     cases this
 
+/-- **Eager substitution leaves the pattern of every parameter of a node as the definitions resolve
+it**, at a leaf where the search has no move and that meets every sort condition it records under
+a certificate, where the node's instance covers the parameter: a pattern the definitions change
+mentions a defined metavariable `?x` (`exists_hasDef_of_resolveN_ne`), whose definition does not
+mention it, and the node mentions `?x` and changes when it is substituted, so the substitution is
+a move, or `?x` has a sort condition the leaf does not meet (`move_or_unmetSort_of_def`). -/
+theorem param_resolved_of_eager {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+    {ctx : Ctx Sig} {memo : Memo Sig} {next : Supply} (he : D.eagerSubstitution = true)
+    {cert : Certificate Sig}
+    (hsorts : ∀ c, Constraint.termCondition c ∈ readCtx ctx →
+      sortMet (View.of registry (readCtx ctx) cert) c = true)
+    (hm : acceptedMoves registry D ctx memo next = []) {s : TimeMetaId} {n : Checker.Node Sig}
+    (hn : Constraint.node s n ∈ ctx) (hcov : NodeCovers n) {m : TermMetaId}
+    (hmp : m ∈ n.rule.rule.params) :
+    (View.of registry (readCtx ctx) cert).res (n.σ m) = n.σ m := by
+  simp only [View.res, View.of_defs]
+  by_contra hne
+  obtain ⟨x, hxp, hdef⟩ := exists_hasDef_of_resolveN_ne hne
+  have hxt := not_mem_metas_defsSubst (ctxDefs_acyclic _ _) hdef
+  have hlt : m.val < n.inst.length := hcov m hmp
+  have hσ : n.σ m = n.inst[m.val] := by
+    simp [Node.σ, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hlt]
+  -- the node mentions `?x`, and its substitution removes it
+  have hxc : constraintAnyMeta (· == x) (Constraint.node s n) = true := by
+    simp only [constraintAnyMeta]
+    exact patAnyMetaList_of_mem _ _ (List.getElem_mem hlt) (hσ ▸ hxp)
+  have hch : (Constraint.node s n).substituteNormal registry.theory x
+      (defsSubst (ctxDefs registry.theory (readCtx ctx)) x) ≠ Constraint.node s n := by
+    refine Constraint.substituteNormal_ne ?_ ?_
+    · simp only [Constraint.termMetas, Checker.Node.metas, List.mem_flatMap]
+      exact ⟨m, hmp, hxp⟩
+    · simp only [Constraint.substitute, Constraint.termMetas, Checker.Node.metas,
+        List.mem_flatMap, not_exists, not_and]
+      intro y hy hxy
+      have hly : y.val < n.inst.length := hcov y hy
+      simp only [Checker.Node.σ, Checker.Node.subst, List.getD_eq_getElem?_getD,
+        List.getElem?_map, List.getElem?_eq_getElem hly, Option.map_some,
+        Option.getD_some] at hxy
+      exact not_mem_metas_subst_substAt hxt _ hxy
+  rcases move_or_unmetSort_of_def (memo := memo) (next := next) (D := D) he hdef rfl hn rfl hxc
+      hch with h | ⟨c, hc, hnm⟩
+  · exact h hm
+  · have := hsorts c hc
+    rw [hnm cert] at this
+    cases this
+
+/-- **A sort condition the check meets is on a name or a metavariable**, after the definitions: no
+application meets one (`sortMet`). -/
+theorem res_not_func_of_sortMet {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+    {cert : Certificate Sig} {c : GTermCondition Sig.toGTermSignature}
+    (h : sortMet (View.of registry ctx cert) c = true) :
+    ∀ f ps, (View.of registry ctx cert).res (condPattern c) ≠ .func f ps := by
+  intro f ps hf
+  cases c <;> simp only [sortMet, condPattern] at h hf <;> rw [hf] at h <;> cases h
+
+/-- **At a leaf where the search has no move and that passes the condition on equations, every
+node's side conditions are recorded on patterns that are theirs after the definitions**
+(`SidesRecorded`), over every carrier whose normal forms invent no name and that normalizes a term
+without destructors into one at its arities (`GTheory.NamesKept`, `GTheory.ConstructionLaws`), at
+a leaf in normal form (`Ctx.Normal`, which every context the checker reaches is,
+`OpenReachable.normal`), where the search substitutes definitions.  A side condition is on a
+parameter, and is recorded on a pattern `q` to which every solution of the leaf's equations gives
+the normal form of the parameter's pattern (`SelfSided`).  The condition on `q` is met, so after
+the definitions `q` is a name or a metavariable (`res_not_func_of_sortMet`), its own open normal
+form.  The resolution solves the leaf's equations (`unifies_resolve`), so the parameter's pattern
+after the definitions has that open normal form too (`openEq_of_evalT_eq`,
+`normPat_eq_of_openEq`).  The definitions leave the parameter's pattern alone
+(`param_resolved_of_eager`), and the node, in normal form, has it as its own open normal form
+(`normNodeTerm_inst_of_normal`, `normNodeTerm_eq_normPat`): the two patterns are one.  So a side
+condition is read as a recorded one without the carrier commuting with its constructors, which
+`SelfSided.sidesRecorded` reads at any leaf. -/
+theorem sidesRecorded_of_eager {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+    {ctx : Ctx Sig} {memo : Memo Sig} {next : Supply} (he : D.eagerSubstitution = true)
+    (hK : registry.theory.NamesKept) (hL : registry.theory.ConstructionLaws)
+    (hs : SelfSided registry.theory ctx) (hcov : TakersCover ctx)
+    (hnormal : Ctx.Normal registry.theory ctx) (hsh : Passes ShapeTest.scope ctx)
+    {cert : Certificate Sig}
+    (h : equationFailure registry (View.of registry (readCtx ctx) cert) (readCtx ctx) = none)
+    (hm : acceptedMoves registry D ctx memo next = []) :
+    SidesRecorded registry.theory ctx := by
+  have hres : ∀ (θ : Sig.TermValuation) (p : Sig.GTermPattern),
+      p.evalT registry.theory
+          (fun m => ((View.of registry (readCtx ctx) cert).res (.metaVar m)).eval θ) =
+        ((View.of registry (readCtx ctx) cert).res p).evalT registry.theory θ :=
+      fun θ p => by
+    simp only [View.res, GTermPattern.evalT]
+    rw [resolveN_eq_subst _ _ p, GTermPattern.eval_subst]
+  have hsorts := fun c (hc : Constraint.termCondition c ∈ readCtx ctx) =>
+    sortMet_of_equationFailure h hc
+  intro s n hn c hc
+  obtain ⟨c₀, hc₀, rfl⟩ := List.mem_map.mp hc
+  have hrec := hs s n hn c₀ hc₀
+  have hσ := Node.σ_passes (hsh _ hn)
+  have hmp : ∀ m ∈ c₀.metas, m ∈ n.rule.rule.params := Node.mem_params_of_side hc₀
+  -- the parameter's pattern, after the definitions, is the recorded pattern's: both are their own
+  -- open normal forms, and they have one value under every solution of the leaf's equations
+  have key : ∀ (m : TermMetaId) (q : Sig.GTermPattern), m ∈ n.rule.rule.params →
+      (∀ f ps, (View.of registry (readCtx ctx) cert).res q ≠ .func f ps) →
+      (∀ θ, Unifies registry.theory θ ctx →
+        (n.σ m).evalT registry.theory θ = q.evalT registry.theory θ) →
+      (View.of registry (readCtx ctx) cert).res q =
+        (View.of registry (readCtx ctx) cert).res (n.σ m) := by
+    intro m q hmp' hq hu
+    have hpar := param_resolved_of_eager (memo := memo) (next := next) he hsorts hm hn
+      (hcov s n hn) hmp'
+    have hlt : m.val < n.inst.length := hcov s n hn m hmp'
+    have hmem : n.σ m ∈ n.inst := by
+      simp only [Node.σ, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hlt,
+        Option.getD_some]
+      exact List.getElem_mem hlt
+    have hp : (n.σ m).passes ShapeTest.scope = true := hσ m
+    have hnorm : normPat registry.theory (n.σ m) = n.σ m := by
+      rw [← normNodeTerm_eq_normPat hK hL (GTermPattern.constructorOnly_of_scope hp)
+        (GTermPattern.wellFormed_of_scope hp)]
+      exact normNodeTerm_inst_of_normal (hnormal _ hn) hmem
+    have hopen : openEq registry.theory ((View.of registry (readCtx ctx) cert).res (n.σ m))
+        ((View.of registry (readCtx ctx) cert).res q) = true :=
+      SolvedForm.openEq_of_evalT_eq fun θ => by
+        rw [← hres, ← hres]
+        exact hu _ (SolvedForm.unifies_resolve h θ)
+    have := normPat_eq_of_openEq hopen
+    rw [hpar, hnorm, normPat_of_atom hq] at this
+    rw [hpar, this]
+  rcases c₀ with (p | p) <;> cases p <;> simp only [SideRecorded] at hrec
+  all_goals
+    rename_i m
+    obtain ⟨-, q, hq, hu⟩ := hrec
+    refine ⟨q, hq, ?_⟩
+    have hmm : m ∈ n.rule.rule.params := hmp m (by simp [GTermCondition.metas])
+    first
+      | exact key m q hmm (res_not_func_of_sortMet (c := .isFresh q)
+          (hsorts _ (Ctx.mem_expand_of_mem hq rfl))) hu
+      | exact key m q hmm (res_not_func_of_sortMet (c := .isConst q)
+          (hsorts _ (Ctx.mem_expand_of_mem hq rfl))) hu
+
 /-- **Where the search substitutes definitions, an equation that fails at a leaf without a move is
 between sides the definitions leave alone**, at a leaf the leaf test leaves open and where the
 closers judge every sort condition (`SortsClosed`).  A side they change
@@ -6318,18 +6457,27 @@ theorem movesAt_equation_of_argwise {registry : GRuleRegistry Sig}
       (leafCloses_eq_false hopen) hm hp hne')
     _ a b hab hne le_rfl
 
-/-- **A sort condition the leaf does not meet is closed**, with the construction's facts: it is
-one the leaf records (`sort_of_firstFailure`), and the search's closers judge its term after the
-same definitions (`not_sortUndecided`). -/
-theorem movesAt_sort_of_termFacts {registry : GRuleRegistry Sig} (T : TermFacts registry) :
+/-- **A sort condition the leaf does not meet has a move, or is closed**, over a carrier
+argument-wise at every constructor, whose tables have their laws (`TableLaws`), whose search
+supplies data that pass the shape tests (`SearchFacts`) and whose normal forms invent no name
+(`GTheory.NamesKept`): where the search had no move, the condition is one the leaf records
+(`sort_of_firstFailure`), since the leaf, in normal form (`OpenReachable.normal`), reads its nodes'
+side conditions as recorded ones (`sidesRecorded_of_eager`); and the search's closers judge its
+term after the same definitions (`not_sortUndecided`). -/
+theorem movesAt_sort_of_argwise {registry : GRuleRegistry Sig}
+    (hargwise : ∀ f, Sig.isDestructor f = false → registry.theory.argwise f = true)
+    (ht : TableLaws registry) (hsearch : SearchFacts registry) (hK : registry.theory.NamesKept) :
     MovesAt registry fun f => ∃ c, f = .equations (.sort c) := by
   intro D lemmas ctx₀ heads R F S l ho f hP hf
   obtain ⟨c, rfl⟩ := hP
   have hopen := ho.isOpen
   obtain ⟨cert, hc, hff⟩ := firstFailure_of_leafFailure hf
-  obtain ⟨hc', hm⟩ := sort_of_firstFailure (certificate_nodes hc)
-    ho.invariant.sidesRecorded T.constructorsNormal ho.invariant.shape hff
-  have h := leafCloses_of_sort hc' hm (not_sortUndecided T.argwise ho.invariant.shape hc')
+  intro hm
+  obtain ⟨hc', hmet⟩ := sort_of_firstFailure (certificate_nodes hc)
+    (fun hE => sidesRecorded_of_eager S.criteria.eagerSubstitution hK F.construction.laws
+      ho.invariant.sidesRecorded ho.invariant.takersCover
+      (ho.normal ht hsearch S.toAnyCriteriaScope) ho.invariant.shape hE hm) hff
+  have h := leafCloses_of_sort hc' hmet (not_sortUndecided hargwise ho.invariant.shape hc')
   rw [leafCloses_eq_false hopen] at h
   cases h
 
@@ -7573,7 +7721,7 @@ theorem CarrierCertificate.of_structural {registry : GRuleRegistry Sig}
       (.of_noNormalForm (hB.1.invariant.normalConditions.noNormalForm hT.2))
       (fun _ _ hs => absurd hT.1 (by rw [hs]; exact Bool.false_ne_true)) S hlem
     equation := movesAt_equation_of_argwise hargwise
-    sort := movesAt_sort_of_termFacts CF.terms
+    sort := movesAt_sort_of_argwise hargwise CF.tables CF.search (.of_structural hT.1)
     reducible := by
       intro _ _ _ _ _ _ _ _ ho _ p hf
       exact absurd hf (leafFailure_ne_reducible hT.2 ho p)

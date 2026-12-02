@@ -613,6 +613,18 @@ info: 'Tamalean.Core.Refutation.Search.sort_of_firstFailure' depends on axioms: 
 #print axioms sort_of_firstFailure
 
 /--
+info: 'Tamalean.Core.Refutation.Search.sidesRecorded_of_eager' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms sidesRecorded_of_eager
+
+/--
+info: 'Tamalean.Core.Refutation.Search.movesAt_sort_of_argwise' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms movesAt_sort_of_argwise
+
+/--
 info: 'Tamalean.Core.Refutation.Search.leafCloses_of_sort' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in

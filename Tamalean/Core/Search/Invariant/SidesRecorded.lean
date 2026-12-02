@@ -34,6 +34,10 @@ solution of the case gives the normal form of the condition's term (`ReplaceFits
 leaf that passes the solved check's condition on equations, the definitions are such a solution,
 and over a carrier that commutes with its constructors the two patterns are one after the
 definitions (`SelfSided.sidesRecorded`): the form the progress lemmas read (`SidesRecorded`).
+Over every carrier they are one at a leaf in normal form where the search has no move, which the
+progress lemmas are about (`sidesRecorded_of_eager`, in `Completeness.lean`): the definitions
+leave the parameter's pattern alone, and the recorded pattern, a name or a metavariable after
+them, is the open normal form of both.
 
 The invariant is one of the framework's (`sidesRecordedInv`, in the category of nodes): a node is
 good where its side conditions are recorded in the context, and every piece that adds a node adds
