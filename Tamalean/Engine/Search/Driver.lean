@@ -760,8 +760,8 @@ own order (`Heuristic.searchOrder`) leaves them as they are. -/
 branch that fails, with the step `r` taken at `ctx`, whose supply is `next` (with `n` cases),
 prepended to their paths.  `k` is the index of the first result. -/
 @[expose] def combineBranches (next : Supply) (ctx : Ctx Sig) (r : Reduction Sig) (n : Nat) :
-    Nat → List (Except (List (OpenLeaf Sig)) (Plan Sig)) →
-      Except (List (OpenLeaf Sig)) (List (Plan Sig))
+    Nat → List (Except (List (OpenLeaf Sig)) (Thunk (Plan Sig))) →
+      Except (List (OpenLeaf Sig)) (List (Thunk (Plan Sig)))
   | _, [] => .ok []
   | k, res :: rest =>
       match res, combineBranches next ctx r n (k + 1) rest with
@@ -963,9 +963,12 @@ the two places that *create* the slack decide it as they build:
 * a step whose continuation already checks without it is not emitted at all —
   at any position in a chain, tail first, so dropping one exposes the next
   (`minimizeChain`);
-* the greedy driver applies that to every node as it returns, and because
+* the greedy driver applies that to every node of the plan it returns, and because
   children are finished first a single bottom-up pass reaches the fixpoint
-  (`goGreedyMin`).
+  (`goGreedyMin`).  It does so when the plan is asked for (`stepResult`), so that a
+  search that fails, whose plans nobody asks for, spends nothing on them: on WireGuard's
+  forward secrecy at fuel 64, which runs out of fuel, the test of the steps of subtrees
+  that closed took three quarters of the search's time before.
 
 Measured on this corpus: nonce secrecy 217 nodes → 61, injective agreement
 51 → 24 (the hand-written plan has 27 nodes), which is exactly what a separate
@@ -1166,29 +1169,49 @@ def respellReduction (x : TermMetaId) (t : Sig.GTermPattern) : Reduction Sig →
   | .solvePremise s l => .solvePremise s l
   | .edgeUnique e₁ e₂ => .edgeUnique e₁ e₂
 
+/-- The reduction `r`, a substitution named where the context `ctx` has its equation, which a
+context without an earlier step may have elsewhere. -/
+@[expose] def substituteHere (registry : GRuleRegistry Sig) (ctx : Ctx Sig) :
+    Reduction Sig → Reduction Sig
+  | .substitute y u _ => .substitute y u (substitutePos registry.theory ctx y u)
+  | r => r
+
+/-- The cases of `r` at `ctx`, whose supply is `next`, as the search takes them
+(`prunedCasesR`), with `r`, where they are `n`. -/
+@[expose] def casesOfLength (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+    (D : CriteriaData Sig) (next : Supply) (ctx : Ctx Sig) (n : Nat) (r : Reduction Sig) :
+    Option (Reduction Sig × List (Supply × Ctx Sig)) :=
+  match prunedCasesR registry D next ctx r with
+  | some ctxs => if ctxs.length == n then some (r, ctxs) else none
+  | none => none
+
+/-- **A step of a plan found after `substitute x t`, as `ctx` takes it**, which lacks the
+substitution: the step `r` as the plan has it, and else with `t` spelled `?x`
+(`respellReduction`), each named where `ctx` has its equations (`substituteHere`); with its
+cases at `ctx`, where they are `n`, as many as the plan has sub-plans. -/
+@[expose] def respellStep (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+    (D : CriteriaData Sig) (x : TermMetaId) (t : Sig.GTermPattern) (next : Supply)
+    (ctx : Ctx Sig) (r : Reduction Sig) (n : Nat) :
+    Option (Reduction Sig × List (Supply × Ctx Sig)) :=
+  (casesOfLength registry D next ctx n (substituteHere registry ctx r)).orElse fun _ =>
+    casesOfLength registry D next ctx n (substituteHere registry ctx (respellReduction x t r))
+
 mutual
 /-- **A plan found after `substitute x t`, as a plan of `ctx`, which lacks the substitution**:
 each step as the plan has it where the checker takes it at the context reached, with as many
-cases as the plan has sub-plans, and otherwise with `t` spelled `?x` (`respellReduction`); each
+cases as the plan has sub-plans, and otherwise with `t` spelled `?x` (`respellStep`); each
 leaf closed as the search closes one.  `none` when a step is taken neither way, or a leaf does
 not close: the plan needs the substitution.  A plan that checks at `ctx` as it is, is returned
 as it is.  Below a substitution `substitute y u` that the plan keeps, `t` is spelled with `?y`
-replaced too. -/
-partial def respell (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+replaced too.  Each step is taken at its context with the cases the search's judgement reads
+(`prunedCasesR`), so a plan returned is one that judgement accepts at `ctx` (`respell_checks`,
+in `Core/Search/CertifyData.lean`). -/
+@[expose] def respell (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (D : CriteriaData Sig) (x : TermMetaId)
     (t : Sig.GTermPattern) (next : Supply) (ctx : Ctx Sig) : Plan Sig → Option (Plan Sig)
   | .close c => if leafCloses registry ctx || patternCloses D ctx then some (.close c) else none
   | .reduce r cases =>
-      let attempt := fun (r : Reduction Sig) =>
-        -- a substitution names where the context has its equation, which a context without an
-        -- earlier step may have elsewhere
-        let r := match r with
-          | .substitute y u _ => .substitute y u (substitutePos registry.theory ctx y u)
-          | r => r
-        match prunedCasesR registry D next ctx r with
-        | some ctxs => if ctxs.length == cases.length then some (r, ctxs) else none
-        | none => none
-      match (attempt r).orElse fun _ => attempt (respellReduction x t r) with
+      match respellStep registry D x t next ctx r cases.length with
       | none => none
       | some (r', ctxs) =>
           let t' := match r' with
@@ -1196,7 +1219,7 @@ partial def respell (registry : GRuleRegistry Sig) [RegistryEvidence registry]
             | _ => t
           (respellList registry D x t' ctxs cases).map (.reduce r' ·)
 /-- Companion of `respell`. -/
-partial def respellList (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+@[expose] def respellList (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (D : CriteriaData Sig) (x : TermMetaId) (t : Sig.GTermPattern) :
     List (Supply × Ctx Sig) → List (Plan Sig) → Option (List (Plan Sig))
   | [], [] => some []
@@ -1207,6 +1230,13 @@ partial def respellList (registry : GRuleRegistry Sig) [RegistryEvidence registr
   | _, _ => none
 end
 
+/-- **The tests a plan the search keeps passes in its data** (`planKept` but its judgement): its
+steps' data apply no destructor, have no public name with a prime, and have every application at
+its symbol's arity. -/
+@[expose] def dataKept (p : Plan Sig) : Bool :=
+  p.dataPasses .noDestructor && p.dataPasses (.concrete GTerm.unprimed) &&
+    p.dataPasses .wellFormed
+
 /-- Drop a single-branch step whose continuation checks without it.  One test per node:
 the continuation is already minimal where it stands, so re-minimizing it here (as
 `minimizeChain` does for a closing suffix) would re-check the same subtree once per
@@ -1214,16 +1244,18 @@ ancestor, which on a deep plan costs more than the search.  The test is the chec
 traces the criteria keep, with the data `D` it is given: `goGreedyMin`, which closes a leaf by a
 pattern, passes the criteria's data, and `outline`, which does not, passes it without the
 patterns (`CriteriaData.withoutPatterns`).  A substitution is tested with the steps below it
-spelled as before it where the context without it refuses them (`respell`), and the respelled
-plan is kept only where the same test accepts it at `ctx`, its steps' data applying no destructor
-(`planKept`): so every plan `dropStep` returns in place of its argument is one that test accepts,
-and the minimisation, `respell` too, stays untrusted. -/
+spelled as before it where the context without it refuses them (`respell`), which takes each
+step with the cases that test reads, so that a plan it returns is one the test accepts at `ctx`
+(`respell_checks`); the respelled plan is kept where its steps' data apply no destructor too
+(`dataKept`): so every plan `dropStep` returns in place of its argument is one the search keeps
+(`planKept`, `dropStep_kept`), and the minimisation, `respell` too, stays untrusted. -/
 @[expose] def dropStep (registry : GRuleRegistry Sig)
     (D : CriteriaData Sig) (next : Supply) (ctx : Ctx Sig) : Plan Sig → Plan Sig
   -- a substitution is dropped when the plan below it checks without it, its steps spelled as
-  -- before the substitution where they have to be (`respell`)
+  -- before the substitution where they have to be (`respell`); the walk that respells it is
+  -- that check, so the plan it returns is not checked again
   | .reduce (.substitute x t pos) [sub] =>
-      ((respell registry D x t next ctx sub).filter (planKept registry D next ctx)).getD
+      ((respell registry D x t next ctx sub).filter dataKept).getD
         (.reduce (.substitute x t pos) [sub])
   | .reduce r [sub] =>
       if planChecksR registry D next ctx sub then sub else .reduce r [sub]
@@ -1303,15 +1335,22 @@ the same steps. -/
 
 /-- **What a step's cases give it**: the plan of the move `r` at `ctx`, whose supply is `next`,
 with the `n` plans of its cases, minimal (`dropStep`); or the open leaves of the cases that fail,
-each with the step on its path (`combineBranches`); or none, where a case was not explored. -/
+each with the step on its path (`combineBranches`); or none, where a case was not explored.
+
+The plan is computed when it is asked for (a `Thunk`), and its cases' plans with it: a search
+that fails anywhere fails at its root, with its leaves, and its plans are never asked for, so a
+subtree that closes below a step whose other case fails costs no minimisation.  A search that
+succeeds asks for its plan once, at its root (`goGreedyMin`), and so minimises every step as the
+search found it, the steps of each case first: the same plan, with the same test at each step. -/
 @[expose] def stepResult (registry : GRuleRegistry Sig)
     (D : CriteriaData Sig) (next : Supply) (ctx : Ctx Sig) (r : Reduction Sig) (n : Nat)
-    (results : List (Except (List (OpenLeaf Sig)) (Plan Sig))) :
-    Except (List (OpenLeaf Sig)) (Plan Sig) :=
+    (results : List (Except (List (OpenLeaf Sig)) (Thunk (Plan Sig)))) :
+    Except (List (OpenLeaf Sig)) (Thunk (Plan Sig)) :=
   match combineBranches next ctx r n 0 results with
   | .error ls => .error ls
   | .ok subs =>
-      if subs.length == n then .ok (dropStep registry D next ctx (.reduce r subs))
+      if subs.length == n then
+        .ok (Thunk.mk fun _ => dropStep registry D next ctx (.reduce r (subs.map (·.get))))
       else .error []
 
 /-! ## The search
@@ -1332,7 +1371,7 @@ order. -/
 
 mutual
 /-- **The search**, emitting a minimal plan: steps its own continuation does not need are dropped
-as the node returns.  At a context with its supply and its path's bookkeeping it takes the
+(`stepResult`), when the plan is asked for.  At a context with its supply and its path's bookkeeping it takes the
 search's step (`searchStep`): a leaf it closes at once is closed; at one where it has no move it
 asks the stop `take`, and stops there with the leaf and what `take` gives (`.error`), or else
 fails with the leaf; else it takes the move, with the fuel the move leaves (`fuelAfter`: a step
@@ -1357,9 +1396,9 @@ run of steps that cost none (`Memo.step_lt`). -/
 @[expose] def goUntilBudget {α : Type} (registry : GRuleRegistry Sig)
     (D : CriteriaData Sig) (take : OpenLeaf Sig → Option α) (budget : Option Nat)
     (fuel : Nat) (next : Supply) (ctx : Ctx Sig) (memo : Memo Sig) :
-    Except (OpenLeaf Sig × α) (Except (List (OpenLeaf Sig)) (Plan Sig) × Option Nat) :=
+    Except (OpenLeaf Sig × α) (Except (List (OpenLeaf Sig)) (Thunk (Plan Sig)) × Option Nat) :=
   match searchStep registry D next ctx memo with
-  | .closes plan => .ok (.ok plan, budget)
+  | .closes plan => .ok (.ok (Thunk.pure plan), budget)
   | .stuck =>
       let l : OpenLeaf Sig := { next, ctx, memo, fuelOut := false }
       match take l with
@@ -1397,7 +1436,8 @@ case that stops, and says which (`.error`, with the case's index). -/
     (D : CriteriaData Sig) (take : OpenLeaf Sig → Option α) (budget : Option Nat) (fuel : Nat)
     (memo : Memo Sig) :
     List (Supply × Ctx Sig) →
-      Except (Nat × OpenLeaf Sig × α) (List (Except (List (OpenLeaf Sig)) (Plan Sig)) × Option Nat)
+      Except (Nat × OpenLeaf Sig × α)
+        (List (Except (List (OpenLeaf Sig)) (Thunk (Plan Sig))) × Option Nat)
   | [] => .ok ([], budget)
   | c :: cs =>
       match goUntilBudget registry D take budget (caseFuel budget fuel) c.1 c.2 memo with
@@ -1420,12 +1460,12 @@ with no move: the stop of a tactic that builds no trace on a lemma
 (`SearchGoals.allTracesData`). -/
 @[expose] def firstLeafStop : OpenLeaf Sig → Option Unit := fun _ => some ()
 
-/-- **The plan search** (`goUntilBudget` with `noStop`): the plan, or the leaves it fails with,
-and what is left of the budget. -/
+/-- **The plan search** (`goUntilBudget` with `noStop`): the plan, computed when it is asked for
+(`stepResult`), or the leaves it fails with, and what is left of the budget. -/
 @[expose] def goGreedyBudget (registry : GRuleRegistry Sig)
     (D : CriteriaData Sig) (budget : Option Nat)
     (fuel : Nat) (next : Supply) (ctx : Ctx Sig) (memo : Memo Sig) :
-    Except (List (OpenLeaf Sig)) (Plan Sig) × Option Nat :=
+    Except (List (OpenLeaf Sig)) (Thunk (Plan Sig)) × Option Nat :=
   match goUntilBudget registry D noStop budget fuel next ctx memo with
   | .ok res => res
   | .error (_, e) => e.elim
@@ -1433,17 +1473,19 @@ and what is left of the budget. -/
 /-- The plan search through the cases of a step (`goUntilCases` with `noStop`). -/
 @[expose] def goGreedyCases (registry : GRuleRegistry Sig)
     (D : CriteriaData Sig) (budget : Option Nat) (fuel : Nat) (memo : Memo Sig)
-    (cs : List (Supply × Ctx Sig)) : List (Except (List (OpenLeaf Sig)) (Plan Sig)) × Option Nat :=
+    (cs : List (Supply × Ctx Sig)) :
+    List (Except (List (OpenLeaf Sig)) (Thunk (Plan Sig))) × Option Nat :=
   match goUntilCases registry D noStop budget fuel memo cs with
   | .ok res => res
   | .error (_, _, e) => e.elim
 
 /-- **The plan search from a context** (`synthPlanE`): `goGreedyBudget` with no budget, which it
-opens below an attacker move by the rules or a chain. -/
+opens below an attacker move by the rules or a chain, and its plan, minimised as it is asked
+for. -/
 @[expose] def goGreedyMin (registry : GRuleRegistry Sig)
     (D : CriteriaData Sig) (fuel : Nat) (next : Supply)
     (ctx : Ctx Sig) (memo : Memo Sig) : Except (List (OpenLeaf Sig)) (Plan Sig) :=
-  (goGreedyBudget registry D none fuel next ctx memo).1
+  (goGreedyBudget registry D none fuel next ctx memo).1.map (·.get)
 
 /-- The plan `certify`, `certify_leaf` and `certify_all_traces` hand to the kernel: the one greedy
 search, from the empty memo and the context's ceilings, the supply the plan checker starts from
@@ -1473,7 +1515,7 @@ takes, with what it gives; else `synthPlanE`'s answer (`synthPlanUntil_eq`, in
 @[expose] def synthPlanUntil {α : Type} (registry : GRuleRegistry Sig)
     (D : CriteriaData Sig) (take : OpenLeaf Sig → Option α) (fuel : Nat) (ctx : Ctx Sig) :
     Except (OpenLeaf Sig × α) (Except (List (OpenLeaf Sig)) (Plan Sig)) :=
-  (goUntilBudget registry D take none fuel (Supply.ofCtx ctx) ctx {}).map (·.1)
+  (goUntilBudget registry D take none fuel (Supply.ofCtx ctx) ctx {}).map (·.1.map (·.get))
 
 /-! ## What the step tactics ask
 

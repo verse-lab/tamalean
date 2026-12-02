@@ -313,8 +313,101 @@ end
 
 /-! ## The search's plans are accepted by its judgement -/
 
+/-- A step of a respelled plan is taken at its context with the cases the search's judgement
+reads, as many as the plan has sub-plans. -/
+theorem respellStep_cases {registry : GRuleRegistry Sig} [RegistryEvidence registry]
+    {D : CriteriaData Sig} {x : TermMetaId} {t : Sig.GTermPattern} {next : Supply}
+    {ctx : Ctx Sig} {r r' : Reduction Sig} {n : Nat} {ctxs : List (Supply × Ctx Sig)}
+    (h : respellStep registry D x t next ctx r n = some (r', ctxs)) :
+    prunedCasesR registry D next ctx r' = some ctxs ∧ ctxs.length = n := by
+  have key : ∀ r₀ : Reduction Sig, casesOfLength registry D next ctx n r₀ = some (r', ctxs) →
+      prunedCasesR registry D next ctx r' = some ctxs ∧ ctxs.length = n := by
+    intro r₀ h₀
+    unfold casesOfLength at h₀
+    split at h₀
+    · rename_i cs hcs
+      split at h₀
+      · rename_i hn
+        cases h₀
+        exact ⟨hcs, by simpa using hn⟩
+      · cases h₀
+    · cases h₀
+  unfold respellStep at h
+  cases h₁ : casesOfLength registry D next ctx n (substituteHere registry ctx r) with
+  | some v =>
+      rw [h₁] at h
+      simp only [Option.orElse, Option.some.injEq] at h
+      subst h
+      exact key _ h₁
+  | none =>
+      rw [h₁] at h
+      simp only [Option.orElse] at h
+      exact key _ h
+
+mutual
+/-- **A respelled plan is one the search's judgement accepts** (`planChecksR`): `respell` takes
+each step with the cases that judgement reads, and closes each leaf by its test. -/
+theorem respell_checks {registry : GRuleRegistry Sig} [RegistryEvidence registry]
+    {D : CriteriaData Sig} {x : TermMetaId} :
+    ∀ (p : Plan Sig) {t : Sig.GTermPattern} {next : Supply} {ctx : Ctx Sig} {q : Plan Sig},
+      respell registry D x t next ctx p = some q → planChecksR registry D next ctx q = true
+  | .close c, t, next, ctx, q, h => by
+      simp only [respell] at h
+      split at h
+      · rename_i hc
+        cases h
+        simpa [planChecksR] using hc
+      · cases h
+  | .reduce r cases, t, next, ctx, q, h => by
+      simp only [respell] at h
+      split at h
+      · cases h
+      · rename_i r' ctxs hs
+        obtain ⟨qs, hqs, rfl⟩ := Option.map_eq_some_iff.mp h
+        obtain ⟨hpr, hlen⟩ := respellStep_cases hs
+        obtain ⟨hl, hql⟩ := respellList_checks cases hqs
+        simp only [planChecksR, hpr, Bool.and_eq_true, beq_iff_eq]
+        exact ⟨hql.symm, hl⟩
+termination_by p => sizeOf p
+/-- Companion of `respell_checks`: the sub-plans, one for each case, each accepted at its
+case. -/
+theorem respellList_checks {registry : GRuleRegistry Sig} [RegistryEvidence registry]
+    {D : CriteriaData Sig} {x : TermMetaId} :
+    ∀ (ps : List (Plan Sig)) {t : Sig.GTermPattern} {cs : List (Supply × Ctx Sig)}
+      {qs : List (Plan Sig)},
+      respellList registry D x t cs ps = some qs →
+        planChecksListR registry D cs qs = true ∧ qs.length = cs.length
+  | [], t, [], qs, h => by
+      simp only [respellList, Option.some.injEq] at h
+      subst h
+      simp [planChecksListR]
+  | [], t, _ :: _, qs, h => by simp [respellList] at h
+  | _ :: _, t, [], qs, h => by simp [respellList] at h
+  | p :: ps, t, c :: cs, qs, h => by
+      simp only [respellList] at h
+      split at h
+      · rename_i q hq
+        obtain ⟨qs', hqs', rfl⟩ := Option.map_eq_some_iff.mp h
+        obtain ⟨hl, hlen⟩ := respellList_checks ps hqs'
+        simp only [planChecksListR, respell_checks p hq, hl, Bool.and_self, List.length_cons,
+          hlen, and_self]
+      · cases h
+termination_by ps => sizeOf ps
+end
+
+/-- A plan the search's judgement accepts, whose data pass the search's tests, is one it
+keeps. -/
+theorem planKept_of_dataKept {registry : GRuleRegistry Sig}
+    {D : CriteriaData Sig} {next : Supply} {ctx : Ctx Sig} {p : Plan Sig}
+    (hc : planChecksR registry D next ctx p = true) (hd : dataKept p = true) :
+    planKept registry D next ctx p = true := by
+  simp only [dataKept, Bool.and_eq_true] at hd
+  simp only [planKept, hc, hd, Bool.and_self]
+
 /-- **A step `dropStep` drops, or a substitution it respells, leaves a plan the search keeps**
-(`planKept`), where it kept the plan: each is kept only where that test accepts it. -/
+(`planKept`), where it kept the plan: a step is dropped only where the search's judgement accepts
+the rest, and a respelled plan is one that judgement accepts (`respell_checks`), kept where its
+data pass the search's tests. -/
 theorem dropStep_kept {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig} {next : Supply} {ctx : Ctx Sig} {p : Plan Sig}
     (h : planKept registry D next ctx p = true) :
@@ -322,12 +415,12 @@ theorem dropStep_kept {registry : GRuleRegistry Sig}
   unfold dropStep
   split
   · rename_i x t _ sub
-    cases hr : (respell registry D x t next ctx sub).filter
-        (planKept registry D next ctx) with
+    cases hr : (respell registry D x t next ctx sub).filter dataKept with
     | none => simpa using h
     | some q =>
         simp only [Option.getD_some]
-        exact (Option.filter_eq_some_iff.mp hr).2
+        obtain ⟨hq, hd⟩ := Option.filter_eq_some_iff.mp hr
+        exact planKept_of_dataKept (respell_checks sub hq) hd
   · rename_i r sub _
     split
     · rename_i hc
@@ -356,8 +449,8 @@ theorem searchStep_closes_kept {registry : GRuleRegistry Sig}
 
 /-- A step's plans are its results', in order. -/
 theorem combineBranches_ok_map {next : Supply} {ctx : Ctx Sig} {r : Reduction Sig} {n : Nat} :
-    ∀ {k : Nat} {results : List (Except (List (OpenLeaf Sig)) (Plan Sig))}
-      {subs : List (Plan Sig)},
+    ∀ {k : Nat} {results : List (Except (List (OpenLeaf Sig)) (Thunk (Plan Sig)))}
+      {subs : List (Thunk (Plan Sig))},
       combineBranches next ctx r n k results = .ok subs → results = subs.map Except.ok
   | _, [], _, h => by
       simp only [combineBranches, Except.ok.injEq] at h
@@ -445,10 +538,10 @@ theorem goGreedyBudget_kept (registry : GRuleRegistry Sig)
     (D : CriteriaData Sig) {ctx₀ : Ctx Sig}
     (hsn : SearchNamesUnprimed registry D ctx₀)
     (budget : Option Nat)
-    (fuel : Nat) (next : Supply) (ctx : Ctx Sig) (memo : Memo Sig) {p : Plan Sig}
+    (fuel : Nat) (next : Supply) (ctx : Ctx Sig) (memo : Memo Sig) {p : Thunk (Plan Sig)}
     (hreach : Reached registry D ctx₀ ctx) (hnext : next.Bounds ctx)
     (h : (goGreedyBudget registry D budget fuel next ctx memo).1 = .ok p) :
-    planKept registry D next ctx p = true := by
+    planKept registry D next ctx p.get = true := by
   cases hs : searchStep registry D next ctx memo with
   | closes q =>
       rw [goGreedyBudget_closes hs] at h
@@ -486,12 +579,14 @@ theorem goGreedyBudget_kept (registry : GRuleRegistry Sig)
             split at h
             · rename_i hn
               cases h
+              show planKept registry D next ctx
+                (dropStep registry D next ctx (.reduce r (subs.map (·.get)))) = true
               apply dropStep_kept
               have hres := combineBranches_ok_map hc
               simp only [beq_iff_eq] at hn
               -- each sub-plan is kept at its case
-              have hsub : ∀ (i : Nat) (c : Supply × Ctx Sig) (q : Plan Sig), cases[i]? = some c →
-                  subs[i]? = some q → planKept registry D c.1 c.2 q = true := by
+              have hsubt : ∀ (i : Nat) (c : Supply × Ctx Sig) (q : Thunk (Plan Sig)),
+                  cases[i]? = some c → subs[i]? = some q → planKept registry D c.1 c.2 q.get = true := by
                 intro i c q hc' hq
                 have hi : (goGreedyCases registry D
                     (if budget.isNone && rawMove registry D ctx next r then some rawLeafBound
@@ -504,7 +599,14 @@ theorem goGreedyBudget_kept (registry : GRuleRegistry Sig)
                 rw [hc'] at hc''
                 cases hc''
                 exact hq'
-              have hsubq : ∀ q ∈ subs, q.dataPasses .noDestructor = true ∧
+              have hsub : ∀ (i : Nat) (c : Supply × Ctx Sig) (q : Plan Sig), cases[i]? = some c →
+                  (subs.map (·.get))[i]? = some q → planKept registry D c.1 c.2 q = true := by
+                intro i c q hc' hq
+                rw [List.getElem?_map] at hq
+                obtain ⟨q', hq', rfl⟩ := Option.map_eq_some_iff.mp hq
+                exact hsubt i c q' hc' hq'
+              have hn : (subs.map (·.get)).length = cases.length := by simpa using hn
+              have hsubq : ∀ q ∈ subs.map (·.get), q.dataPasses .noDestructor = true ∧
                   q.dataPasses (.concrete GTerm.unprimed) = true ∧
                   q.dataPasses .wellFormed = true := by
                 intro q hq
@@ -536,9 +638,9 @@ theorem goGreedyCases_kept (registry : GRuleRegistry Sig)
     (budget : Option Nat) (fuel : Nat) (memo : Memo Sig)
     (cs : List (Supply × Ctx Sig))
     (hcs : ∀ c ∈ cs, Reached registry D ctx₀ c.2 ∧ c.1.Bounds c.2) :
-    ∀ (i : Nat) (p : Plan Sig),
+    ∀ (i : Nat) (p : Thunk (Plan Sig)),
       (goGreedyCases registry D budget fuel memo cs).1[i]? = some (.ok p) →
-      ∃ c : Supply × Ctx Sig, cs[i]? = some c ∧ planKept registry D c.1 c.2 p = true := by
+      ∃ c : Supply × Ctx Sig, cs[i]? = some c ∧ planKept registry D c.1 c.2 p.get = true := by
   intro i p hi
   match cs with
   | [] => simp [goGreedyCases_nil] at hi
@@ -570,9 +672,15 @@ theorem synthPlanE_kept {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig} {fuel : Nat} {ctx₀ : Ctx Sig} {p : Plan Sig}
     (hsn : SearchNamesUnprimed registry D ctx₀)
     (h : synthPlanE registry D fuel ctx₀ = .ok p) :
-    planKept registry D (Supply.ofCtx ctx₀) ctx₀ p = true :=
-  goGreedyBudget_kept registry D hsn none fuel (Supply.ofCtx ctx₀) ctx₀ {} .seed
-    (Supply.ofCtx_bounds ctx₀) h
+    planKept registry D (Supply.ofCtx ctx₀) ctx₀ p = true := by
+  simp only [synthPlanE, goGreedyMin] at h
+  cases hg : (goGreedyBudget registry D none fuel (Supply.ofCtx ctx₀) ctx₀ {}).1 with
+  | error ls => simp [hg, Except.map] at h
+  | ok pt =>
+      simp only [hg, Except.map, Except.ok.injEq] at h
+      subst h
+      exact goGreedyBudget_kept registry D hsn none fuel (Supply.ofCtx ctx₀) ctx₀ {} .seed
+        (Supply.ofCtx_bounds ctx₀) hg
 
 /-- **`leafPlanOf` converts the plan `certify`'s search finds**: with an explicit leaf for every
 case, each hinted, from the root's ceilings, as `leafPlanData` asks. -/
