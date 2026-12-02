@@ -32,6 +32,7 @@ public import Tamalean.Engine.Proof.Checker.RedundancyCommutative
 public import Tamalean.Engine.Proof.Checker.RedundancyFresh
 public import Tamalean.Engine.Proof.Checker.RedundancyPairing
 public import Tamalean.Engine.Proof.Checker.RedundancyPatterns
+public import Tamalean.Engine.Proof.Checker.RedundancyShapes
 public import Tamalean.Engine.Proof.Checker.Refutation
 public import Tamalean.Engine.Proof.Checker.RefutationChecker
 public import Tamalean.Engine.Proof.Constraints.AtomDistinct
@@ -83,6 +84,7 @@ public import Tamalean.Engine.Search.SourceUnfold
 public import Tamalean.Engine.Search.TamarinRanking
 public import Tamalean.Engine.Search.WitnessDiagnosis
 public import Tamalean.Engine.Syntax.Attacker
+public import Tamalean.Engine.Syntax.Constant
 public import Tamalean.Engine.Syntax.Deconstruction
 public import Tamalean.Engine.Syntax.Evaluated
 public import Tamalean.Engine.Syntax.Formula
@@ -95,6 +97,7 @@ public import Tamalean.Engine.Syntax.Signature
 public import Tamalean.Engine.Syntax.Term
 public import Tamalean.Engine.Tactics.LeafAutomation
 public import Tamalean.Engine.Tactics.RefutationInteractive
+public import Tamalean.Engine.Tactics.SearchCompiled
 public import Tamalean.Engine.Tactics.RefutationTactic
 public import Tamalean.Engine.Tactics.RefutationVisualize
 public import Tamalean.Engine.Tactics.RegistryRecord
@@ -104,6 +107,9 @@ public import Tamalean.Engine.Theory.ACNormalize
 public import Tamalean.Engine.Theory.BagCount
 public import Tamalean.Engine.Theory.Clash
 public import Tamalean.Engine.Theory.ClashGated
+public import Tamalean.Engine.Theory.DHGroupNormalize
+public import Tamalean.Engine.Theory.DHGroupShapes
+public import Tamalean.Engine.Theory.DHMonoidNormalize
 public import Tamalean.Engine.Theory.DestructorConservative
 public import Tamalean.Engine.Theory.DestructorLayer
 public import Tamalean.Engine.Theory.DestructorMatch
@@ -117,5 +123,7 @@ public import Tamalean.Engine.Theory.SortedInsert
 public import Tamalean.Engine.Theory.Spine
 public import Tamalean.Engine.Theory.TermOrder
 public import Tamalean.Engine.Theory.Theory
+public import Tamalean.Engine.Theory.XorNormalize
+public import Tamalean.Engine.Theory.XorShapes
 
 public section

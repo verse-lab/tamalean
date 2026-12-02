@@ -255,6 +255,11 @@ namespace Tamalean.Test.Redundancy.NoIEquality
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
 open Tamalean.Examples.Minimal.MinimalPSK
 
+/- The criterion is this file's: the shape of its forbidden pattern is a function of this file,
+which no library precompiles, so the searches here run it interpreted, which the check of the
+test library refuses (`tamalean.searchCompiled`). -/
+set_option tamalean.searchCompiled false
+
 section Criterion
 
 variable {Sig : GProtocolSignature}

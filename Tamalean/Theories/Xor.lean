@@ -1,6 +1,6 @@
 module
 
-public import Tamalean.Theories.Xor.Normalize
+public import Tamalean.Engine.Theory.XorNormalize
 public import Tamalean.Theories.Xor.NormalizeSpec
 public import Tamalean.Theories.Xor.Theory
 public import Tamalean.Theories.Xor.Composable

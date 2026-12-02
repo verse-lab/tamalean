@@ -230,12 +230,12 @@ import all Tamalean.Theories.DHGroup.LeafAttr
 import all Tamalean.Theories.DHGroup.Leaves
 import all Tamalean.Theories.DHGroup.MultRestricted
 import all Tamalean.Theories.DHGroup.NormalDeduction
-import all Tamalean.Theories.DHGroup.Normalize
+import all Tamalean.Engine.Theory.DHGroupNormalize
 import all Tamalean.Theories.DHGroup.NormalizeSpec
 import all Tamalean.Theories.DHGroup.Signed
 import all Tamalean.Theories.DHGroup.Swap
 import all Tamalean.Theories.DHGroup.Theory
-import all Tamalean.Theories.DHMonoid.Normalize
+import all Tamalean.Engine.Theory.DHMonoidNormalize
 import all Tamalean.Theories.DHMonoid.NormalizeSpec
 import all Tamalean.Theories.DHMonoid.Theory
 import all Tamalean.Theories.Multiset
@@ -257,7 +257,7 @@ import all Tamalean.Theories.Xor.FreshSubterm
 import all Tamalean.Theories.Xor.LeafAttr
 import all Tamalean.Theories.Xor.Leaves
 import all Tamalean.Theories.Xor.NormalDeduction
-import all Tamalean.Theories.Xor.Normalize
+import all Tamalean.Engine.Theory.XorNormalize
 import all Tamalean.Theories.Xor.NormalizeSpec
 import all Tamalean.Theories.Xor.Swap
 import all Tamalean.Theories.Xor.Theory

@@ -1,6 +1,7 @@
 module
 
-public import Tamalean.Theories.DHMonoid.Normalize
+public import Tamalean.Engine.Theory.DHMonoidNormalize
+public import Tamalean.Engine.Theory.Groups
 
 @[expose] public section
 
@@ -152,7 +153,7 @@ def ginv (mult inv one : TSig.FunSym) (a : GTerm TSig) : GTerm TSig :=
 
 /-- **The normalizing constructor.**  Unary `inv`, binary `mult` and binary `exp` nodes
 are rewritten; everything else is `GTerm.func`. -/
-def top (S : Symbols TSig) : NormConstructor TSig := fun f args =>
+@[noinline] def top (S : Symbols TSig) : NormConstructor TSig := fun f args =>
   match args with
   | [a] => if f = S.inv then ginv S.mult S.inv S.one a else .func f [a]
   | [a, b] =>
@@ -221,5 +222,21 @@ def rules (S : Symbols TSig) : Equations TSig :=
 /-- **The DH group theory**: AC for `mult`, then Tamarin's thirteen rules. -/
 def eqs (S : Symbols TSig) : Equations TSig :=
   (AC.acSpec₁ S.mult).equations ++ rules S
+
+/-- Argument-wise heads: everything but the five DH symbols. -/
+@[noinline] def opaqueGate (S : Symbols TSig) (f : TSig.FunSym) : Bool :=
+  !decide (f = S.exp) && !decide (f = S.mult) && !decide (f = S.inv) &&
+    !decide (f = S.one) && !decide (f = S.neutral)
+
+/-- Shape-preserving heads: everything but `exp`, `mult` and `inv`. -/
+@[noinline] def shapeGate (S : Symbols TSig) (f : TSig.FunSym) : Bool :=
+  !decide (f = S.exp) && !decide (f = S.mult) && !decide (f = S.inv)
+
+/-- The tower head: `exp` (`RTheory.towerHead`). -/
+@[noinline] def towerGate (S : Symbols TSig) (f : TSig.FunSym) : Bool := decide (f = S.exp)
+
+/-- The torsion-free groups: the group of exponents, the theory's only one
+(`RTheory.torsionFree`). -/
+@[noinline] def torsionFreeGate (_ : SymbolGroup TSig) : Bool := true
 
 end Tamalean.Theories.DHGroup

@@ -1216,7 +1216,7 @@ def emitRedundancyCriteria (registry : String) (roots : String)
   let normal ← match normal? with
     | some (base, layer, offLayer) => tryEmitCmd (s!"set_option Elab.async false in\n" ++
         s!"def {normalName} : Tamalean.Core.NormalConstruction.Requirements {registry} :=\n" ++
-        s!"  ⟨fun f => !({base}).isOpaque f, {split},\n" ++
+        s!"  ⟨Tamalean.Core.RTheory.theorySymbol ({base}), {split},\n" ++
         s!"    by decide +kernel,\n    {layer},\n    {offLayer}⟩")
     | none => pure false
   let merges := s!"{registry}_mergeFacts"
@@ -1966,7 +1966,7 @@ def emitExposureSources (registry unions : String)
   let graph := s!"{registry}_exposureGraphSource"
   let ck := "Tamalean.Core.Refutation.Checker"
   emitCmd (s!"def {graph} : {ck}.GraphSource protocolSig :=\n" ++
-    s!"  {ns}.graphSource {registry} (fun f => protocolSig.isDestructor f) {table}")
+    s!"  {ns}.graphSource {registry} protocolSig.isDestructor {table}")
   unless ← tryEmitCmd (s!"set_option Elab.async false in\n" ++
       s!"theorem {graph}_extendsOn : {graph}.ExtendsOn {registry} fun _ => True := by\n" ++
       s!"  intro _ hv hn\n" ++

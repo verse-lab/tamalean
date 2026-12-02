@@ -1,6 +1,6 @@
 module
 
-public import Tamalean.Theories.DHGroup.Normalize
+public import Tamalean.Engine.Theory.DHGroupNormalize
 public import Tamalean.Engine.Normalized.DestructorFree
 public import Tamalean.Engine.Normalized.Registry
 

@@ -65,21 +65,6 @@ variable {Sig : GProtocolSignature}
 
 /-! ## The tests of a theory, and the criterion -/
 
-/-- **What a theory's normal deduction asks of the attacker's steps at its symbols.**  Data,
-which the kernel evaluates in the elimination. -/
-structure TheoryDeduction (Sig : GProtocolSignature) where
-  /-- The symbols of the theory (normal construction's `inT`). -/
-  inT : Sig.FunSym → Bool
-  /-- The application of the symbol to these normal arguments is its own normal form, up to the
-  arrangement of an associative-commutative symbol's arguments: nothing cancels (Tamarin's
-  ↓-normal instance of `c_g`). -/
-  normalApp : Sig.FunSym → List Sig.GTerm → Bool
-  /-- The deconstruction rule of the symbol at this position may read `KD` of the term, with
-  these keys: Tamarin has a non-trivial variant of this shape. -/
-  admits : Sig.FunSym → Nat → Sig.GTerm → List Sig.GTerm → Bool
-  /-- The symbols whose deconstruction does not follow itself. -/
-  single : List Sig.FunSym
-
 section Criterion
 
 variable (D : TheoryDeduction Sig)
@@ -207,17 +192,6 @@ end Rules
 section Decode
 
 variable (inT : Sig.FunSym → Bool)
-
-/-- The theory symbol and the position at which the rule is a deconstruction rule (`d_g_i`), if
-any. -/
-def theoryDeconstruction? (r : GProtocolRule Sig) : Option (Sig.FunSym × Nat) :=
-  match r.conclusions with
-  | [.KD (.func g _)] =>
-      if inT g then
-        ((List.range (Sig.funArity g)).find? fun i =>
-          decide (r = AttackerRules.kdTheoryRule Sig g i)).map fun i => (g, i)
-      else none
-  | _ => none
 
 /-- The theory symbol at which the step is a construction or a deconstruction, if any. -/
 def theorySymbol? (st : GStep Sig) : Option Sig.FunSym :=
@@ -1076,12 +1050,12 @@ structure PatternTests (registry : GRuleRegistry Sig) (D : TheoryDeduction Sig) 
       registry.theory.normTerm (.func g args) ≠ registry.theory.normTerm (p.eval tv)
 
 /-- The tests that accept nothing. -/
-@[no_expose] def PatternTests.none (registry : GRuleRegistry Sig) (D : TheoryDeduction Sig) :
+def PatternTests.none (registry : GRuleRegistry Sig) (D : TheoryDeduction Sig) :
     PatternTests registry D where
-  never _ _ := false
-  unadmitted _ _ _ _ := false
-  cancels _ _ _ := false
-  cancelsTo _ _ _ := false
+  never := constFalse₂
+  unadmitted := constFalse₄
+  cancels := constFalse₃
+  cancelsTo := constFalse₃
   never_sound h := absurd h Bool.false_ne_true
   unadmitted_sound _ h := absurd h Bool.false_ne_true
   cancels_sound _ h := absurd h Bool.false_ne_true

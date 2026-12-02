@@ -1,5 +1,6 @@
 module
 
+public import Tamalean.Engine.Theory.XorShapes
 public import Tamalean.Theories.Xor.Leaves
 public import Tamalean.Core.Proof.Checker.RedundancyDeduction
 import Tamalean.Theories.Xor.Bag
@@ -45,48 +46,6 @@ open Tamalean.Core Tamalean.Core.Sorted Tamalean.Core.Normalization
 variable {TSig : GTermSignature} {Sig : GProtocolSignature}
 
 /-! ## The tests -/
-
-section Tests
-
-variable (xr zr : TSig.FunSym)
-
-/-- **Two terms share no summand.** -/
-def disjointSums (a b : GTerm TSig) : Bool :=
-  (xflat xr zr a).all fun x => !(xflat xr zr b).contains x
-
-/-- **The sum of two normal forms is normal up to the arrangement of its summands**: neither is
-`zero`, and they share no summand. -/
-def xorNormal (a b : GTerm TSig) : Bool :=
-  decide (a ≠ .func zr []) && decide (b ≠ .func zr []) && disjointSums xr zr a b
-
-/-- Tamarin's ↓-normal instances of the construction rules of xor. -/
-def normalApp (g : TSig.FunSym) (args : List (GTerm TSig)) : Bool :=
-  match args with
-  | [a, b] => if g = xr then xorNormal xr zr a b else true
-  | _ => true
-
-/-- **A key that cancels part of the received sum and leaves part of it**: the received sum `t`
-and the key `k` have a common summand, and `t` has a summand `k` has not. -/
-def admitsKey (t k : GTerm TSig) : Bool :=
-  (xflat xr zr t).any (fun x => (xflat xr zr k).contains x) &&
-    (xflat xr zr t).any (fun x => !(xflat xr zr k).contains x)
-
-/-- The deconstruction rules Tamarin has a normal instance for: at the first argument of `⊕`,
-with a key that `admitsKey`. -/
-def admits (g : TSig.FunSym) (i : Nat) (t : GTerm TSig) (keys : List (GTerm TSig)) : Bool :=
-  decide (g = xr) && i == 0 &&
-    match keys with
-    | [k] => admitsKey xr zr t k
-    | _ => false
-
-end Tests
-
-/-- **The tests of normal deduction under xor**, for the theory symbols `inT`. -/
-def deduction (xr zr : Sig.FunSym) (inT : Sig.FunSym → Bool) : TheoryDeduction Sig where
-  inT := inT
-  normalApp := normalApp xr zr
-  admits := admits xr zr
-  single := [xr]
 
 section TestFacts
 

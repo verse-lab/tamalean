@@ -18,19 +18,23 @@ rev = "v4.37.0-rc1"
 # the Lean process has loaded the library.  `lake build`, `lake lean` and the editor (through
 # `lake setup-file`) load it; plain `lake env lean` does not, and interprets the search.
 # Tamalean.Engine holds everything the search runs and imports nothing outside Lean but
-# ProofWidgets (the CI workflow checks), so precompiling it compiles no Mathlib.
+# ProofWidgets (the CI workflow checks), so precompiling it compiles no Mathlib.  The libraries
+# with searches (the examples and the tests) set `tamalean.searchCompiled`: a search that would
+# call a function no precompiled module provides, which Lean would interpret, is an error.
 [[lean_lib]]
 name = "Tamalean.Engine"
 precompileModules = true
 
-# The semantics, the certificates and the soundness theorems.  The search runs none of it (a
-# model runs its few data definitions that take a proof, such as carrier constructors, once and
-# interpreted), so it is not precompiled; a file that imports it loads the engine's native code.
+# The semantics, the certificates and the soundness theorems.  The search runs none of its code: a
+# carrier, a criterion or a table that the search calls into is built here or in a model from the
+# engine's functions (`Tamalean/Engine/Tactics/SearchCompiled.lean` checks), so it is not
+# precompiled; a file that imports it loads the engine's native code.
 [[lean_lib]]
 name = "Tamalean.Core"
 
 [[lean_lib]]
 name = "Tamalean.Examples.Minimal"
+leanOptions = { weak.tamalean.searchCompiled = true }
 
 # `dh.spthy`, read from its file (`Tamalean/Examples/DH/Model.lean`).  Lake does not see a file a
 # command reads, so the library declares it: a change to it rebuilds the library.
@@ -41,6 +45,7 @@ text = true
 
 [[lean_lib]]
 name = "Tamalean.Examples.DH"
+leanOptions = { weak.tamalean.searchCompiled = true }
 needs = ["dh_spthy"]
 
 [[lean_lib]]
@@ -48,6 +53,7 @@ name = "Tamalean.Theories"
 
 [[lean_lib]]
 name = "Tamalean.Examples.Xor"
+leanOptions = { weak.tamalean.searchCompiled = true }
 
 # WireGuard, read from its `.spthy` file (`Tamalean/Examples/WireGuard/Model.lean`).  Lake does not
 # see a file a command reads, so the library declares it: a change to it rebuilds the library.
@@ -58,6 +64,7 @@ text = true
 
 [[lean_lib]]
 name = "Tamalean.Examples.WireGuard"
+leanOptions = { weak.tamalean.searchCompiled = true }
 needs = ["wireguard_spthy"]
 
 # The tests: every module under `Tamalean/Test/`, which nothing outside it imports.  `lake test`
@@ -76,5 +83,6 @@ text = true
 
 [[lean_lib]]
 name = "Tamalean.Test"
+leanOptions = { weak.tamalean.searchCompiled = true }
 globs = ["Tamalean.Test.*"]
 needs = ["minimal_spthy", "spthy_fixtures"]

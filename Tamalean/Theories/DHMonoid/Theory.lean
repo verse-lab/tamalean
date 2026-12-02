@@ -16,7 +16,7 @@ open Tamalean.Core
 `Tamalean.Theories.DHMonoid.theory Sig syms` is the engine's rewrite-modulo-AC carrier
 `GTheory.ofRTheory` at `rtheory syms`: `exp`, associative-commutative `mult` with unit
 `one`, and `DH-neutral` — the inverse-free fragment of Tamarin's DH theory
-(`DHMonoid/Normalize.lean`).
+(`Engine/Theory/DHMonoidNormalize.lean`).
 
 The carrier *means* the stated equations: `theory_termEq_iff` identifies its term
 equality with the equation closure `EquationalEq (eqs syms)`, by the certificate

@@ -1,6 +1,6 @@
 module
 
-public import Tamalean.Theories.DHMonoid.Normalize
+public import Tamalean.Engine.Theory.DHMonoidNormalize
 import Tamalean.Core.Theory.RTheorySound
 public import Tamalean.Engine.Theory.RTheory
 public import Tamalean.Theories.ACU
@@ -779,15 +779,6 @@ theorem top_acNormal (t : GTerm TSig) :
 theorem dhmNorm_ac (t : GTerm TSig) :
     AC.acNorm (AC.acSpec₁ S.mult) (dhmNorm S t) = dhmNorm S t :=
   top_acNormal S t
-
-/-- Argument-wise heads: everything but the four DH symbols. -/
-@[expose] def opaqueGate (S : Symbols TSig) (f : TSig.FunSym) : Bool :=
-  !decide (f = S.exp) && !decide (f = S.mult) && !decide (f = S.one) &&
-    !decide (f = S.neutral)
-
-/-- Shape-preserving heads: everything but `exp` and `mult`. -/
-def shapeGate (S : Symbols TSig) (f : TSig.FunSym) : Bool :=
-  !decide (f = S.exp) && !decide (f = S.mult)
 
 private theorem top_id_of_ne {f : TSig.FunSym} (he : f ≠ S.exp) (hm : f ≠ S.mult)
     (args : List (GTerm TSig)) : top S f args = .func f args :=

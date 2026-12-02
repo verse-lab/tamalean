@@ -18,7 +18,7 @@ open Tamalean.Core
 `Tamalean.Theories.DHGroup.theory Sig syms` is the engine's rewrite-modulo-AC carrier
 `GTheory.ofRTheory` at `rtheory syms`: `exp`, associative-commutative `mult` with inverse
 `inv` and unit `one`, and `DH-neutral` — Tamarin's full `diffie-hellman` theory
-(`DHGroup/Normalize.lean`: AC for `mult` and the thirteen rules).
+(`Engine/Theory/DHGroupNormalize.lean`: AC for `mult` and the thirteen rules).
 
 The carrier *means* the stated equations: `theory_termEq_iff` identifies its term
 equality with the equation closure `EquationalEq (eqs syms)`, by the certificate

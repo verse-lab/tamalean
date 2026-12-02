@@ -1,9 +1,7 @@
 module
 
-import Tamalean.Core.Theory.BagCountSound
 public import Tamalean.Engine.Theory.ACNormalize
 public import Tamalean.Engine.Theory.BagCount
-public import Mathlib.Data.List.Basic
 
 @[expose] public section
 
@@ -29,7 +27,7 @@ two arguments are already normal, `xorTop`
 3. rebuilds it as a left comb (`encode`), the empty list as `zero`.
 
 The comb is `Spine.rebuild`, the very shape `AC.acTop` produces for an AC symbol, so
-xor normal forms are AC-normal (`xorTop_acNormal` in `Xor/NormalizeSpec.lean`).
+xor normal forms are AC-normal (`xorTop_acNormal` in `Theories/Xor/NormalizeSpec.lean`).
 
 Structural recursion only: `xflat` recurses on the literal argument positions,
 `cancelPairs`/`insertAll` are structural — so the kernel evaluates `xorNorm` under
@@ -59,7 +57,7 @@ def encode (xr zr : TSig.FunSym) : List (GTerm TSig) → GTerm TSig
   | c :: cs => Spine.rebuild xr c cs
 
 /-- **The normalizing constructor.**  Only a binary `xr` node does anything. -/
-def xorTop (xr zr : TSig.FunSym) : NormConstructor TSig := fun f args =>
+@[noinline] def xorTop (xr zr : TSig.FunSym) : NormConstructor TSig := fun f args =>
   match args with
   | [a, b] =>
       if f = xr then encode xr zr (parity (xflat xr zr a ++ xflat xr zr b))
@@ -76,5 +74,12 @@ def xorRules (xr zr : TSig.FunSym) : Equations TSig :=
 
 def xorEqs (xr zr : TSig.FunSym) : Equations TSig :=
   (AC.acSpec₁ xr).equations ++ xorRules xr zr
+
+/-- Argument-wise heads: everything but `xr` and `zr`. -/
+@[simp, noinline] def opaqueGate (xr zr : TSig.FunSym) (f : TSig.FunSym) : Bool :=
+  !decide (f = xr) && !decide (f = zr)
+
+/-- Shape-preserving heads: everything but `xr`. -/
+@[simp, noinline] def shapeGate (xr : TSig.FunSym) (f : TSig.FunSym) : Bool := !decide (f = xr)
 
 end Tamalean.Theories.Xor

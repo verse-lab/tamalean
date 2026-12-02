@@ -1,6 +1,6 @@
 module
 
-public import Tamalean.Theories.DHGroup.Normalize
+public import Tamalean.Engine.Theory.DHGroupNormalize
 public import Tamalean.Theories.ACU
 public import Tamalean.Engine.Theory.Groups
 import Tamalean.Core.Theory.BagCountSound

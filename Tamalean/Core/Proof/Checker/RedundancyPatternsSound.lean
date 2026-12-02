@@ -122,9 +122,7 @@ shape. -/
       bad r Ps Cs = true → StepMatches registry st tv r Ps Cs → False) :
     ForbiddenPattern registry NR where
   name := name
-  check ctx := ctx.any fun c => match c with
-    | .node j n => bad n.rule (premisesAt ctx j) (conclusionsAt ctx j)
-    | _ => false
+  check := stepCheck bad
   sound {dt} hv hn ctx hchk hreal := by
     obtain ⟨tv, iv, π, hπ, henv⟩ := hreal
     obtain ⟨c, hc, hb⟩ := List.any_eq_true.mp hchk
@@ -167,9 +165,7 @@ def ofFact (name : String) (bad : GFactPattern Sig → Bool)
       GSteps registry initialState (dt.take k) s → F.evalT registry.theory tv ∈ s → False) :
     ForbiddenPattern registry NR where
   name := name
-  check ctx := ctx.any fun c => match c with
-    | .node _ n => n.premises.any bad
-    | _ => false
+  check := factCheck bad
   sound {dt} hv hn ctx hchk hreal := by
     obtain ⟨tv, iv, π, hπ, henv⟩ := hreal
     obtain ⟨c, hc, hb⟩ := List.any_eq_true.mp hchk
@@ -336,15 +332,7 @@ def ofPair (name : String)
         StepMatches registry dt[k₂] tv r₂ Ps₂ Cs₂ → False) :
     ForbiddenPattern registry NR where
   name := name
-  check ctx := ctx.expand.any fun c => match c with
-    | .formula (.atom true (.tLt i j)) => ctx.any fun c₁ => match c₁ with
-        | .node i' n₁ => i' == i && ctx.any fun c₂ => match c₂ with
-            | .node j' n₂ => j' == j &&
-                bad (n₁.rule, premisesAt ctx i, conclusionsAt ctx i)
-                  (n₂.rule, premisesAt ctx j, conclusionsAt ctx j)
-            | _ => false
-        | _ => false
-    | _ => false
+  check := pairCheck bad
   sound {dt} hv hn ctx hchk hreal := by
     obtain ⟨tv, iv, π, hπ, henv⟩ := hreal
     have hreal := Ctx.expand_holds henv
@@ -460,9 +448,10 @@ given the trace's validity gets it as part of the criteria. -/
 @[expose] def any (name : String) (ps : List (ForbiddenPattern registry NR)) : ForbiddenPattern registry NR
     where
   name := name
-  check ctx := ps.any (·.check ctx)
+  check := anyCheck (ps.map fun p => ⟨p.check⟩)
   sound hv hn ctx hchk hreal := by
-    obtain ⟨p, -, hc⟩ := List.any_eq_true.mp hchk
+    obtain ⟨c, hcm, hc⟩ := List.any_eq_true.mp hchk
+    obtain ⟨p, -, rfl⟩ := List.mem_map.mp hcm
     exact p.sound hv hn ctx hc hreal
 
 end ForbiddenPattern

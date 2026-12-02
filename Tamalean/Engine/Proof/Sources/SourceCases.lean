@@ -144,6 +144,10 @@ def leafAtoms (has opened : NNFFormula Sig → Bool) : Ctx Sig → Supply → Su
       let rest := leafAtoms has opened cs here.1
       (rest.1, here.2 ++ rest.2)
 
+/-- The guard of an entry that applies wherever its goal occurs. -/
+@[noinline] def SourceEntry.alwaysGuard {Sig : GProtocolSignature} :
+    (TermMetaId → Sig.GTermPattern) → Ctx Sig → Bool := fun _ _ => true
+
 /-- **An entry of a source table**: the bare goal, the plan run on it with the seeds in front
 (`SourceEntry.start`), and the leaves the plan checker returns for the plan there, in the plan's
 order, each with whether it is closed (contradictory: an obligation, and no case).  The guard,
@@ -158,7 +162,7 @@ structure SourceEntry (Sig : GProtocolSignature) where
   /-- The leaves of the plan on the goal with the seeds, in its order; `true`: closed. -/
   leaves : List (Ctx Sig × Bool)
   /-- Whether the entry applies at a use, besides the goal occurring there. -/
-  guard : (TermMetaId → Sig.GTermPattern) → Ctx Sig → Bool := fun _ _ => true
+  guard : (TermMetaId → Sig.GTermPattern) → Ctx Sig → Bool := SourceEntry.alwaysGuard
   /-- The formulas the plan starts with in front of the goal, each of which holds on every trace
   the entry's certificate is over (`SourceEntry.CheckedOn`); the cases leave them out. -/
   seeds : List (NNFFormula Sig) := []

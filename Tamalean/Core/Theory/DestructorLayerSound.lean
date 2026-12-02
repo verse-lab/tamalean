@@ -991,9 +991,9 @@ def _root_.Tamalean.Core.RTheory.withDestructors : RTheory TSig where
     exact ⟨destrTop_ruleVariants R D hc hd hrm hg, destrTop_ruleVariants_rewrites R D hc hd hrm⟩
   groups := R.groups
   groups_sound := fun _ h => destrTop_groups R D hc hd h
-  torsionFree G := R.torsionFree G && (D.ruleFor G.op).isNone && (D.ruleFor G.unit).isNone
+  torsionFree := destrTorsionFree R D
   torsionFree_sound G hG h := by
-    simp only [Bool.and_eq_true, Option.isNone_iff_eq_none] at h
+    simp only [destrTorsionFree, Bool.and_eq_true, Option.isNone_iff_eq_none] at h
     exact destrTop_torsionFree R D hc hd (R.torsionFree_sound G hG h.1.1) h.1.2 h.2
 
 theorem withDestructors_equations :

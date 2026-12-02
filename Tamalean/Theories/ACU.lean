@@ -1,6 +1,6 @@
 module
 
-public import Tamalean.Theories.Xor.Normalize
+public import Tamalean.Engine.Theory.XorNormalize
 public import Tamalean.Core.Theory.ACNormalizeSpec
 import Tamalean.Core.ModuloE.EquationsSound
 import Tamalean.Core.Theory.BagCountSound
@@ -32,7 +32,8 @@ This module is the part of their specifications that does not depend on which.
   with sorted atom lists and `encode ∘ xflat = id` is `AC.Canon` for `acSpec₁ op`
   (`canon_ac`).  That is how an instance discharges `RTheory.acNormal`.
 
-`xflat` and `encode` themselves are xor's generic helpers (`Xor/Normalize.lean`); nothing
+`xflat` and `encode` themselves are xor's generic helpers
+(`Engine/Theory/XorNormalize.lean`); nothing
 here mentions nilpotence, `one`, or `exp`.
 -/
 

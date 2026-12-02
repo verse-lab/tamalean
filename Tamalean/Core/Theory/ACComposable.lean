@@ -96,7 +96,8 @@ theorem ofAC_alien_subterm (A : ACSpec TSig) :
       (∀ g bs, u = .func g bs → (RTheory.ofAC A).isOpaque g = true) →
       ∃ a ∈ args, u.IsSubterm a := by
   intro f hf args u hu halien
-  simp only [RTheory.ofAC, Option.isNone_eq_false_iff, Option.isSome_iff_exists] at hf
+  simp only [RTheory.ofAC, ACSpec.undeclared, Option.isNone_eq_false_iff,
+    Option.isSome_iff_exists] at hf
   obtain ⟨d, hd⟩ := hf
   rcases subterm_acTop A hd args u hu with ⟨bs, rfl⟩ | h
   · have := halien f bs rfl

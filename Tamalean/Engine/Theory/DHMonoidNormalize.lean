@@ -1,7 +1,6 @@
 module
 
-import Tamalean.Theories.ACU
-public import Tamalean.Theories.Xor.Normalize
+public import Tamalean.Engine.Theory.XorNormalize
 
 @[expose] public section
 
@@ -93,7 +92,7 @@ def expTop (exp one neutral : TSig.FunSym) (mul : GTerm TSig → GTerm TSig → 
 
 /-- **The normalizing constructor.**  Binary `mult` and `exp` nodes are rewritten;
 everything else is `GTerm.func`. -/
-def top (S : Symbols TSig) : NormConstructor TSig := fun f args =>
+@[noinline] def top (S : Symbols TSig) : NormConstructor TSig := fun f args =>
   match args with
   | [a, b] =>
       if f = S.mult then mulN S.mult S.one a b
@@ -124,5 +123,14 @@ def rules (S : Symbols TSig) : Equations TSig :=
 /-- **The DH monoid theory**: AC for `mult`, then the four rules. -/
 def eqs (S : Symbols TSig) : Equations TSig :=
   (AC.acSpec₁ S.mult).equations ++ rules S
+
+/-- Argument-wise heads: everything but the four DH symbols. -/
+@[noinline] def opaqueGate (S : Symbols TSig) (f : TSig.FunSym) : Bool :=
+  !decide (f = S.exp) && !decide (f = S.mult) && !decide (f = S.one) &&
+    !decide (f = S.neutral)
+
+/-- Shape-preserving heads: everything but `exp` and `mult`. -/
+@[noinline] def shapeGate (S : Symbols TSig) (f : TSig.FunSym) : Bool :=
+  !decide (f = S.exp) && !decide (f = S.mult)
 
 end Tamalean.Theories.DHMonoid

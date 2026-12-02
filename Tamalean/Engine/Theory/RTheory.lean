@@ -79,7 +79,7 @@ structure RTheory (TSig : GTermSignature) where
   /-- symbols of the theory whose towers over an atom normalize into the tower over that atom
   (Diffie–Hellman's `exp`), which the clash test separates from other heads
   (`GTermPattern.towerApart`) -/
-  towerHead : TSig.FunSym → Bool := fun _ => false
+  towerHead : TSig.FunSym → Bool := constFalse
   towerHead_sound :
       ∀ f, towerHead f = true → isOpaque f = false ∧ GTermPattern.TowerTop top f := by
     intro f h
@@ -118,7 +118,7 @@ structure RTheory (TSig : GTermSignature) where
     intro G h
     cases h
   /-- the torsion-free groups among them (`GTheory.torsionFree`) -/
-  torsionFree : SymbolGroup TSig → Bool := fun _ => false
+  torsionFree : SymbolGroup TSig → Bool := constFalse
   torsionFree_sound : ∀ G ∈ groups, torsionFree G = true → G.TorsionFree (norm top) := by
     intro _ _ h
     simp at h
@@ -129,6 +129,13 @@ variable {TSig : GTermSignature}
 
 /-- The theory's normalizer. -/
 def rNorm (R : RTheory TSig) : GTerm TSig → GTerm TSig := norm R.top
+
+/-- The symbols of the theory: the heads at which normalization is not argument-wise. -/
+@[noinline] def theorySymbol (R : RTheory TSig) (f : TSig.FunSym) : Bool := !R.isOpaque f
+
+/-- The heads whose results expose no alien subterm: every head when the alien-head law is not
+known, else the argument-wise ones (`GTheory.alienOpaque`). -/
+@[noinline] def alienOpaque (R : RTheory TSig) (f : TSig.FunSym) : Bool := !R.alienHead || R.isOpaque f
 
 /-- The whole theory: AC equations and rules. -/
 def equations (R : RTheory TSig) : Equations TSig := R.ac.equations ++ R.rules

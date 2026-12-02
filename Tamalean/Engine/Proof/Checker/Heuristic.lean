@@ -164,6 +164,9 @@ structure Heuristic (Sig : GProtocolSignature) where
 
 namespace Heuristic
 
+/-- The heuristic `h` under the name `name`. -/
+def withName (h : Heuristic Sig) (name : String) : Heuristic Sig := { h with name }
+
 /-- **The search's own order**: the default. -/
 def searchOrder : Heuristic Sig := { name := "search order" }
 

@@ -147,13 +147,6 @@ end Compose
 
 namespace NormalDeduction
 
-/-- The theory symbol whose construction rule (`ku_g`) the rule is, if any. -/
-def constructionRule? (inT : Sig.FunSym → Bool) (r : GProtocolRule Sig) : Option Sig.FunSym :=
-  match r.conclusions with
-  | [.KU (.func g _)] =>
-      if inT g && decide (r = AttackerRules.kuApplyRule Sig g) then some g else none
-  | _ => none
-
 theorem constructionRule?_eq_some {inT : Sig.FunSym → Bool} {r : GProtocolRule Sig}
     {g : Sig.FunSym} (h : constructionRule? inT r = some g) :
     inT g = true ∧ r = AttackerRules.kuApplyRule Sig g := by
@@ -171,13 +164,6 @@ section Patterns
 variable {D : TheoryDeduction Sig} (tests : PatternTests registry D)
   (Pre : GDetailedTrace Sig → Prop)
 
-/-- The rule is a deconstruction rule of the theory that has no admitted instance. -/
-def unadmittedRuleShape (D : TheoryDeduction Sig) (never : Sig.FunSym → Nat → Bool) :
-    ForbiddenPattern.StepShape Sig := fun r _ _ =>
-  match theoryDeconstruction? D.inT r.rule with
-  | some (g, i) => never g i
-  | none => false
-
 /-- **The forbidden pattern `kdUnadmittedRule`**: a context that names a step of a deconstruction
 rule of the theory that has no admitted instance (`PatternTests.never`).  Every deconstruction
 at a theory symbol is admitted on the traces the criterion keeps. -/
@@ -192,15 +178,6 @@ def unadmittedRule : ForbiddenPattern registry fun dt => Pre dt ∧ normalDeduct
         rw [tests.never_sound hb] at hadm
         cases hadm
       · cases hb
-
-/-- The node is of a deconstruction rule of the theory, and no instance of the pattern at the
-rule's `KD` premise, after the definitions, is admitted. -/
-def unadmittedPremiseShape (D : TheoryDeduction Sig)
-    (unadmitted : Sig.FunSym → Nat → (Sig.GTermPattern → Bool) → Sig.GTermPattern → Bool) :
-    ForbiddenPattern.ResolvedNodeShape Sig := fun res sorted n =>
-  match theoryDeconstruction? D.inT n.rule.rule with
-  | some (g, i) => unadmitted g i sorted (res (n.σ ⟨i⟩))
-  | none => false
 
 /-- **The forbidden pattern `kdUnadmittedPremise`**: a context with a node of a deconstruction
 rule of the theory whose `KD` premise, read after the context's definitions, has no admitted
@@ -225,14 +202,6 @@ def unadmittedPremise : ForbiddenPattern registry fun dt => Pre dt ∧ normalDed
         cases hadm
       · cases hb
 
-/-- The edge leaves the conclusion of a deconstruction at the first argument of a symbol of
-`single` and enters the `KD` premise of another at that symbol. -/
-def twiceShape (D : TheoryDeduction Sig) : ForbiddenPattern.EdgeShape Sig := fun a b =>
-  a.2 == 0 && b.2 == 0 &&
-    D.single.any fun g =>
-      decide (a.1.rule = AttackerRules.kdTheoryRule Sig g 0) &&
-        decide (b.1.rule = AttackerRules.kdTheoryRule Sig g 0)
-
 /-- **The forbidden pattern `kdTwice`**: a context with an edge from the conclusion of a
 deconstruction at a symbol of `single` into the `KD` premise of another at that symbol.  The
 edge's fact is the `KD` the earlier step concluded and the later one reads, which the criterion
@@ -254,15 +223,6 @@ def twice (D : TheoryDeduction Sig) (hsingle : ∀ g ∈ D.single, 0 < Sig.funAr
         exact this.symm
       rw [← hf]
       exact GStep.mem_conclusion_iff.mpr ⟨0, hcf⟩
-
-/-- The node is of a construction rule of the theory, and the patterns at its arguments, after
-the definitions, are those of no normal application. -/
-def cancelsShape (D : TheoryDeduction Sig)
-    (cancels : Sig.FunSym → (Sig.GTermPattern → Bool) → List Sig.GTermPattern → Bool) :
-    ForbiddenPattern.ResolvedNodeShape Sig := fun res sorted n =>
-  match constructionRule? D.inT n.rule.rule with
-  | some g => cancels g sorted ((List.range (Sig.funArity g)).map fun k => res (n.σ ⟨k⟩))
-  | none => false
 
 /-- **A construction whose arguments cancel**: a context with a node of a construction rule of
 the theory whose arguments, read after the context's definitions, are those of no normal
@@ -306,9 +266,9 @@ keeps. -/
 def cancellingConclusion (g : Sig.FunSym) :
     ForbiddenPattern registry fun dt => Pre dt ∧ normalDeduction D dt :=
   ForbiddenPattern.ofValid <| ForbiddenPattern.ofLoggedResolved "kuCancels"
-    (fun r => D.inT g && decide (r.rule = AttackerRules.kuApplyRule Sig g)) (tests.cancelsTo g)
+    (constructionOf D.inT g) (tests.cancelsTo g)
     fun hn st hst tv sorted t hsorted hrule hbad hlog => by
-      simp only [Bool.and_eq_true, decide_eq_true_eq] at hrule
+      simp only [constructionOf, Bool.and_eq_true, decide_eq_true_eq] at hrule
       obtain ⟨hg, hr⟩ := hrule
       have hth : st.theory = registry.theory := by
         obtain ⟨_, hs⟩ := hn.1.1

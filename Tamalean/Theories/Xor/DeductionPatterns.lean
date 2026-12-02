@@ -1,5 +1,6 @@
 module
 
+public import Tamalean.Engine.Theory.XorShapes
 public import Tamalean.Theories.Xor.DeductionClosure
 
 /-!
@@ -41,44 +42,6 @@ variable {Sig : GProtocolSignature}
 
 /-! ## What the normal form of an instance of a pattern is known to be -/
 
-/-- **What the normal form of every instance of a pattern is known to be, as an atom**: an
-application of the argument-wise symbol `f` outside the theory, the fresh name `~n`, the
-constant `'c'`, a fresh name or a public constant, or nothing. -/
-inductive AtomShape (Sig : GProtocolSignature) where
-  | head (f : Sig.FunSym)
-  | fresh (n : Nat)
-  | const (c : String)
-  | name
-  | unknown
-
-section Shapes
-
-variable (xr zr : Sig.FunSym) (inT : Sig.FunSym → Bool) (T : GTheory Sig)
-
-/-- The shape of a pattern, with the test `sorted` of the terms a context sorts. -/
-def atomShape (sorted : Sig.GTermPattern → Bool) : Sig.GTermPattern → AtomShape Sig
-  | .func f args =>
-      if T.argwise f && !inT f then .head f
-      else if sorted (.func f args) then .name else .unknown
-  | .fresh n => .fresh n
-  | .const c => .const c
-  | .metaVar x => if sorted (.metaVar x) then .name else .unknown
-
-/-- **Two shapes of atoms whose terms differ**: by heads, by sorts, by names. -/
-def AtomShape.apart : AtomShape Sig → AtomShape Sig → Bool
-  | .head f, .head g => decide (f ≠ g)
-  | .head _, .fresh _ | .head _, .const _ | .head _, .name => true
-  | .fresh _, .head _ | .const _, .head _ | .name, .head _ => true
-  | .fresh n, .fresh m => decide (n ≠ m)
-  | .fresh _, .const _ | .const _, .fresh _ => true
-  | .const c, .const d => decide (c ≠ d)
-  | _, _ => false
-
-/-- A shape that says something. -/
-def AtomShape.known : AtomShape Sig → Bool
-  | .unknown => false
-  | _ => true
-
 /-- What a shape says of a term. -/
 @[no_expose] def AtomShape.Holds (inT : Sig.FunSym → Bool) (t : Sig.GTerm) : AtomShape Sig → Prop
   | .head f => (∃ bs, t = .func f bs) ∧ inT f = false
@@ -86,55 +49,6 @@ def AtomShape.known : AtomShape Sig → Bool
   | .const c => t = .const c
   | .name => t.IsFresh ∨ t.IsConst
   | .unknown => True
-
-/-- **The summands of a pattern at the root**: the arguments of `⊕`, flattened, without `zero`. -/
-def psummands : Sig.GTermPattern → List Sig.GTermPattern
-  | .func f [a, b] => if f = xr then psummands a ++ psummands b else [.func f [a, b]]
-  | .func f [] => if f = zr then [] else [.func f []]
-  | p => [p]
-
-/-- **No instance of the pattern has two summands or more**: it is valued off the theory's
-layer, or it is `zero`. -/
-def atMostOne (sorted : Sig.GTermPattern → Bool) (p : Sig.GTermPattern) : Bool :=
-  offLayerPattern inT T sorted p || decide (p = .func zr [])
-
-/-- **The deconstruction rule of `g` at position `i` has no admitted instance**: every rule but
-`d_xor_0`. -/
-def neverAdmits (g : Sig.FunSym) (i : Nat) : Bool :=
-  !(decide (g = xr) && i == 0)
-
-/-- **No instance of the pattern is admitted as the `KD` premise of `d_g_i`**: under `d_xor_0`,
-the pattern's instances have at most one summand. -/
-def unadmitted (g : Sig.FunSym) (i : Nat) (sorted : Sig.GTermPattern → Bool)
-    (p : Sig.GTermPattern) : Bool :=
-  decide (g = xr) && i == 0 && atMostOne zr inT T sorted p
-
-/-- **`a` is an atom that is a summand of `b`, once, whose other summands are apart from it.** -/
-def summandOf (sorted : Sig.GTermPattern → Bool) (a b : Sig.GTermPattern) : Bool :=
-  (atomShape inT T sorted a).known && (psummands xr zr b).contains a &&
-    ((psummands xr zr b).erase a).all fun q =>
-      (atomShape inT T sorted q).apart (atomShape inT T sorted a)
-
-/-- **No instance of the application of `g` to the patterns is a normal application**: a sum
-with `zero`, of two equal patterns, or of an atom and a sum it is a summand of. -/
-def cancels (g : Sig.FunSym) (sorted : Sig.GTermPattern → Bool) (ps : List Sig.GTermPattern) :
-    Bool :=
-  match ps with
-  | [a, b] =>
-      decide (g = xr) &&
-        (decide (a = .func zr []) || decide (b = .func zr []) || decide (a = b) ||
-          summandOf xr zr inT T sorted a b || summandOf xr zr inT T sorted b a)
-  | _ => false
-
-/-- **No instance of the pattern is the normal form of a normal application of `g`**: a normal
-sum has two summands at least, and the pattern's instances at most one; `zero` is on the
-theory's layer, and the pattern's instances are not. -/
-def cancelsTo (g : Sig.FunSym) (sorted : Sig.GTermPattern → Bool) (p : Sig.GTermPattern) :
-    Bool :=
-  (decide (g = xr) && atMostOne zr inT T sorted p) ||
-    (decide (g = zr) && offLayerPattern inT T sorted p)
-
-end Shapes
 
 /-! ## What the tests say -/
 

@@ -69,8 +69,8 @@ def ofAC (A : AC.ACSpec TSig) : RTheory TSig where
   fresh_occurs := .of_not_fresh (AC.acNorm_not_fresh A)
   acNormal := AC.acNorm_idempotent A
   subtermNormal := AC.acNorm_subtermNormal A
-  isOpaque := fun f => (A.declFor f).isNone
-  shapeSafe := fun _ => true
+  isOpaque := A.undeclared
+  shapeSafe := constTrue
   gated := AC.acGatedShape A
 
 theorem ofAC_rNorm (A : AC.ACSpec TSig) : (ofAC A).rNorm = AC.acNorm A := rfl
@@ -113,9 +113,10 @@ def ofRTheory (R : RTheory Sig.toGTermSignature) : GTheory Sig where
   subtermNormal := R.subtermNormal
   acCanon := AC.acNorm R.ac
   acCanon_law := ⟨AC.acNorm_head R.ac, R.rNorm_ac⟩
-  alienOpaque := fun f => !R.alienHead || R.isOpaque f
+  alienOpaque := R.alienOpaque
   alienOpaque_sound := by
     intro f args hf g bs h hg
+    simp only [RTheory.alienOpaque] at hf hg
     cases hA : R.alienHead
     · simp [hA] at hf
     · simp only [hA, Bool.not_true, Bool.false_or] at hf hg

@@ -11,6 +11,7 @@ public import Tamalean.Engine.Search.SolvedForm
 public import Tamalean.Engine.Proof.Checker.LemmaReuse
 public import Tamalean.Engine.Search.InductionStep
 public import Tamalean.Engine.Search.ScopeWarning
+public import Tamalean.Engine.Tactics.SearchCompiled
 public import Lean.Meta.Native
 public meta import Tamalean.Engine.Tactics.LeafAutomation
 public meta import Tamalean.Engine.Tactics.RegistryRecord
@@ -22,6 +23,7 @@ public meta import Tamalean.Engine.Search.SolvedForm
 public meta import Tamalean.Engine.Proof.Checker.LemmaReuse
 public meta import Tamalean.Engine.Search.InductionStep
 public meta import Tamalean.Engine.Search.ScopeWarning
+public meta import Tamalean.Engine.Tactics.SearchCompiled
 
 /-!
 # Interactive refutation tactics — the plan as a tactic language
@@ -2516,6 +2518,8 @@ private def certifyCurrentLeafPrepare (tacticName failureHint : String)
       else mkAppM ``Search.certifyData
         #[registry, D, lemmasExpr, fuelE, ctx, raise, want, toExpr probablyFalse]
     let f ← withLocalDeclD `fuel (mkConst ``Nat) fun x => do mkLambdaFVars #[x] (← search x)
+    -- with `tamalean.searchCompiled`, an error where the search would run interpreted code
+    Tamalean.Core.SearchCompiled.checkSearchCompiled tacticName f
     -- the rest, once the search has answered, on the leaf `g`, the main goal
     let finish : Search.CertifyD → TacticM Unit := fun answer => do
       let plan ← g.withContext

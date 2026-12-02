@@ -287,12 +287,9 @@ private def emitEntry (T : TableArgs) (sc : SymCtx) (cache : Leaf.Cache) (name :
   let pairTy := mkApp2 (mkConst ``Prod [0, 0]) ctxTy (mkConst ``Bool)
   let leavesE := listE pairTy <| leaves.toList.map fun (l, b) =>
     mkApp4 (mkConst ``Prod.mk [0, 0]) ctxTy (mkConst ``Bool) l (toExpr b)
-  let patTy := mkApp (mkConst ``GProtocolSignature.GTermPattern) sig
   let guardE ← match d.fresh with
     | some q => pure (mkApp2 (mkConst ``honestFreshGuard) sig (← patE sc q))
-    | none =>
-        pure (.lam `θ (← mkArrow (mkConst ``TermMetaId) patTy)
-          (.lam `ctx ctxTy (mkConst ``Bool.true) .default) .default)
+    | none => pure (mkApp (mkConst ``SourceEntry.alwaysGuard) sig)
   let entryTy := mkApp (mkConst ``SourceEntry) sig
   withExporting <| addAndCompile (.defnDecl {
     name, levelParams := [], type := entryTy
@@ -605,6 +602,8 @@ def sourceTableCore (name? : Option Name) (registryStx? : Option Syntax) (overEv
           Term.synthesizeSyntheticMVarsNoPostponing
           mkAppM ``Search.unfoldGoalsData
             #[registry, D, ← instantiateMVars goals, lemmasE, fuel, depth]
+    -- with `tamalean.searchCompiled`, an error where the search would run interpreted code
+    Tamalean.Core.SearchCompiled.checkSearchCompiled "source_table" tableE
     let tu₀ ← IO.monoMsNow
     let table ← match ← evalTable tableE with
       | .ok t => pure t

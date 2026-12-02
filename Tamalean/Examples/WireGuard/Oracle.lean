@@ -12,9 +12,11 @@ lemma's name and its open goals, as it prints them, numbered in the order of its
 `s`; the oracle returns the numbers of the goals it ranks, and Tamarin solves those first, in that
 order, then the others in the smart order (`OracleSmartRanking`, `oracleRanking`,
 `Theory/Constraint/Solver/ProofMethod.hs:487` and `:601-631`).  This file ports the oracle:
-`oraclePriority` is the script, and `oracle` is Tamarin's `O` with it
-(`Heuristic.tamarinSmart registry (oracle := some oraclePriority)`), which ranks every proof of
-the example (`Sources.lean`, `Lemmas.lean`), as Tamarin's run of the model does.
+`oracleLines` is the script, its lines read as goal patterns (`GoalOracle.ofLines`), and
+`oracle` is Tamarin's `O` with it
+(`Heuristic.tamarinSmart registry (oracle := some (GoalOracle.ofLines "sources" oracleLines))`),
+which ranks every proof of the example (`Sources.lean`, `Lemmas.lean`), as Tamarin's run of the
+model does.
 
 **The script.**  For the lemma `sources` it gives each goal the priority of the first of these
 regular expressions that matches the goal's text, and returns the goals by priority, the larger
@@ -51,58 +53,23 @@ namespace Tamalean.Examples.WireGuard
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
   Tamalean.Core.Refutation.TamarinRanking
 
-/-- **An ordering of `φ` ends at a last position of `ctx`**: `#t < L` or `¬(#t < L)`, with
-`last L` in `ctx`; the induction hypothesis writes Tamarin's `¬last(#t)` and `last(#t)` so
-(`Induction.relativize`). -/
-def mentionsLast {Sig : GProtocolSignature} (ctx : Ctx Sig) : NNFFormula Sig → Bool
-  | .atom _ (.tLt _ j) => (lastSlots ctx).contains j
-  | .and a b | .or a b => mentionsLast ctx a || mentionsLast ctx b
-  | .allM _ _ a | .exM _ _ a | .allT _ a | .exT _ a => mentionsLast ctx a
-  | _ => false
-
-/-- **`φ` has an action named `name`.** -/
-def mentionsAction {Sig : GProtocolSignature} (name : String) : NNFFormula Sig → Bool
-  | .atom _ (.action (.ProtoAction a _) _) => Sig.actionName a == name
-  | .and a b | .or a b => mentionsAction name a || mentionsAction name b
-  | .allM _ _ a | .exM _ _ a | .allT _ a | .exT _ a => mentionsAction name a
-  | _ => false
-
-/-- **`wireguard.oracle`**: for the lemma `sources`, the priority of the goal `g` at the leaf
-`info`, by the first of the script's expressions that matches it, read as the table of the
-module's documentation says; for every other lemma none. -/
-def oraclePriority : GoalOracle protocolSig := fun info g =>
-  let c := g.candidate
-  -- the disjunction the move splits, if it splits one
-  let disjunction? : Option (NNFFormula protocolSig) := match c.move with
-    | .decomposeFormula φ@(.or _ _) => some φ
-    | _ => none
-  -- `.*last.*`
-  let last := disjunction?.any (mentionsLast info.ctx)
-  -- `.*KU. format4.*`
-  let kuFormat4 := match g.ku with
-    | some (.func f _) => protocolSig.funName f == "format4"
-    | _ => false
-  -- `.*SendSIDR.*` and `.*SendSIDI.*`
-  let action := fun (name : String) => match c.view with
-    | .action a _ => a == name
-    | _ => disjunction?.any (mentionsAction name)
-  -- `.*Init_3.*` and `.*Resp_3.*`
-  let premise := fun (part : String) => match c.view with
-    | .premise f .. => f.contains part
-    | _ => false
-  if info.lemma != "sources" then none
-  else if last then some 95
-  else if kuFormat4 then some 90
-  else if action "SendSIDR" then some 85
-  else if action "SendSIDI" then some 85
-  else if premise "Init_3" then some 80
-  else if premise "Resp_3" then some 80
-  else none
+/-- **`wireguard.oracle`'s lines**: for the lemma `sources`, a goal gets the priority of the first
+of the script's expressions that matches it, read as the table of the module's documentation
+says (`GoalOracle.ofLines`); for every other lemma none. -/
+def oracleLines : List (GoalPattern × Nat) :=
+  [(.lastOrdering, 95),             -- `.*last.*`
+   (.kuOf "format4", 90),           -- `.*KU. format4.*`
+   (.action "SendSIDR", 85),        -- `.*SendSIDR.*`
+   (.action "SendSIDI", 85),        -- `.*SendSIDI.*`
+   (.premiseWith "Init_3", 80),     -- `.*Init_3.*`
+   (.premiseWith "Resp_3", 80)]     -- `.*Resp_3.*`
 
 /-- **WireGuard's oracle**, Tamarin's `O` with `wireguard.oracle`: the goals the oracle ranks
-first, by its priority, the others in the order of Tamarin's smart ranking. -/
+first, by its priority, the others in the order of Tamarin's smart ranking.  The oracle is
+applied here, where the heuristic is built, so that it stays the engine's compiled function: a
+definition of the oracle as a function would be one of this file, which no library precompiles. -/
 def oracle : Heuristic protocolSig :=
-  { Heuristic.tamarinSmart registry (oracle := some oraclePriority) with
-    name := "WireGuard's oracle" }
+  (Heuristic.tamarinSmart registry
+    (oracle := some (GoalOracle.ofLines "sources" oracleLines))).withName "WireGuard's oracle"
 
 end Tamalean.Examples.WireGuard

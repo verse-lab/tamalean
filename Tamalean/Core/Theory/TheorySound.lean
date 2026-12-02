@@ -98,9 +98,9 @@ admits exactly the symbols outside the declared AC ones. -/
   normFunc_congr := fun f as bs h => Normalization.norm_func_congr _ f as bs h
   normFact_eq := fun _ => rfl
   normAction_eq := fun _ => rfl
-  argwise := fun f => (A.declFor f).isNone
+  argwise := A.undeclared
   argwise_sound := fun f hf args =>
-    AC.acNorm_func_id A f args (Or.inl (by simpa using hf))
+    AC.acNorm_func_id A f args (Or.inl (by simpa [AC.ACSpec.undeclared] using hf))
   clashTerm := AC.acClash A
   clashTerm_sound := AC.acClash_sound A
   freshSubstStable := Normalization.IsNormalizingFor.freshSubstStable
