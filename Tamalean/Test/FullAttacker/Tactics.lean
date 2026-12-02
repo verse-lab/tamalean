@@ -131,7 +131,6 @@ import all Tamalean.Core.Proof.Sources.FreshSafeOnConstructorsSound
 import all Tamalean.Core.Proof.Sources.GraphSourceCasesSound
 import all Tamalean.Core.Proof.Sources.GraphSourcesSound
 import all Tamalean.Core.Proof.Sources.SourceCasesSound
-import all Tamalean.Core.Proof.Sources.TheorySources
 import all Tamalean.Core.Proof.Sources.TraceFacts
 import all Tamalean.Core.Proof.Uniqueness.Lineage
 import all Tamalean.Core.Proof.Uniqueness.LineageCheckSound

@@ -1320,10 +1320,6 @@ The analyses and source theorems that are still stated for a registry without
 union deconstruction (`StandardWith thys`, whose union symbols default to
 none), and what each needs at the rule:
 
-- the `KU` sources at an argument-wise symbol (`TheorySources`) read only
-  which rules conclude `KU`, which the classification gives for every list of
-  union symbols; they would generalize as they stand. For a multiset model the
-  exposure source answers the query of a fresh name;
 - fresh origin is an induction over attacker knowledge
   (`knowledge_induction`, which has a case for the union deconstruction).
   Its case there needs that a subterm of the normal form of a sub-multiset,
