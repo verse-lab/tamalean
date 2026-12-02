@@ -3,7 +3,7 @@ module
 public import Tamalean.Core.Normalized.WellFormed
 public import Tamalean.Core.Theory.RootHeads
 public import Tamalean.Core.Theory.UnionNormalForm
-public import Tamalean.Engine.Theory.FreshSubterm
+public import Tamalean.Engine.Theory.Theory
 import Tamalean.Core.Normalized.ConstructorLaws
 import Tamalean.Core.Normalized.Origination
 import Tamalean.Core.Theory.ACComposable

@@ -292,6 +292,69 @@ structure DestructorRules.DisjointFrom (D : DestructorRules TSig) (R : RTheory T
 
 /-! ## The combined constructor -/
 
+/-- A fresh atom inside an application sits inside one of its arguments (`refl` is
+impossible: `~n` is not an application). -/
+theorem GTerm.IsSubterm.fresh_func {n : Nat} {f : TSig.FunSym} {args : List (GTerm TSig)}
+    (h : (GTerm.fresh n).IsSubterm (.func f args)) :
+    ∃ a ∈ args, (GTerm.fresh n).IsSubterm a := by
+  cases h with
+  | func ha hsub => exact ⟨_, ha, hsub⟩
+
+/-- A public name inside an application sits inside one of its arguments. -/
+theorem GTerm.IsSubterm.const_func {c : String} {f : TSig.FunSym} {args : List (GTerm TSig)}
+    (h : (GTerm.const c).IsSubterm (.func f args)) :
+    ∃ a ∈ args, (GTerm.const c).IsSubterm a := by
+  cases h with
+  | func ha hsub => exact ⟨_, ha, hsub⟩
+
+/-- **Every composable rewrite theory modulo AC never invents a public name**: at a symbol of the
+theory, an atom of the result is in an argument (`Composable.alien_subterm`), and at an opaque
+symbol normalization is argument-wise. -/
+theorem RTheory.Composable.normConstSubterm {R : RTheory TSig} (hc : R.Composable) :
+    NormConstSubterm R.rNorm := by
+  intro f args c h
+  change (GTerm.const c).IsSubterm (norm R.top (.func f args)) at h
+  show ∃ a ∈ args, (GTerm.const c).IsSubterm (norm R.top a)
+  cases hf : R.isOpaque f with
+  | true =>
+      rw [R.gated.argwise f hf args] at h
+      obtain ⟨b, hbm, hsub⟩ := GTerm.IsSubterm.const_func h
+      obtain ⟨a, ha, rfl⟩ := List.mem_map.mp hbm
+      exact ⟨a, ha, hsub⟩
+  | false =>
+      rw [norm_func] at h
+      obtain ⟨b, hbm, hsub⟩ :=
+        hc.alien_subterm f hf _ _ h (fun _ _ heq => by cases heq)
+      obtain ⟨a, ha, rfl⟩ := List.mem_map.mp hbm
+      exact ⟨a, ha, hsub⟩
+
+/-- **The rule's right-hand side is a public name.** -/
+def GRewriteRule.rhsNamed (r : GRewriteRule TSig) : Bool :=
+  match r.rhs with
+  | .const _ => true
+  | _ => false
+
+/-- **The generic law.**  Every composable rewrite theory modulo AC never invents a fresh
+atom as a subterm. -/
+theorem RTheory.Composable.normFreshSubterm {R : RTheory TSig} (hc : R.Composable) :
+    NormFreshSubterm R.rNorm := by
+  intro f args n h
+  change (GTerm.fresh n).IsSubterm (norm R.top (.func f args)) at h
+  show ∃ a ∈ args, (GTerm.fresh n).IsSubterm (norm R.top a)
+  cases hf : R.isOpaque f with
+  | true =>
+      rw [R.gated.argwise f hf args] at h
+      obtain ⟨c, hcm, hsub⟩ := GTerm.IsSubterm.fresh_func h
+      obtain ⟨a, ha, rfl⟩ := List.mem_map.mp hcm
+      exact ⟨a, ha, hsub⟩
+  | false =>
+      rw [norm_func] at h
+      obtain ⟨c, hcm, hsub⟩ :=
+        hc.alien_subterm f hf _ _ h (fun _ _ heq => by cases heq)
+      obtain ⟨a, ha, rfl⟩ := List.mem_map.mp hcm
+      exact ⟨a, ha, hsub⟩
+
+
 /-- **A theory without tables has every table sound** (`SymbolVariants.SoundModulo`), as the
 rewrite theories of xor, of multiset union and without a builtin. -/
 theorem RTheory.variants_soundModulo_of_nil (R : RTheory TSig) (h : R.variants = []) :
@@ -957,6 +1020,105 @@ theorem destrTop_ruleVariants_rewrites {r : GRewriteRule TSig} (hr : r ∈ D.rul
   · -- the application to `?0`, …, a normal form, keeps the application
     simp [Variant.keepsApplication, GroundRules.bareApp, GroundRules.ruleVariants] at hk
 
+/-- The combined constructor inherits the subterm law from `R.top`. -/
+theorem destrTop_normFreshSubterm (hR : NormFreshSubterm R.rNorm) :
+    NormFreshSubterm (norm (destrTop R D)) := by
+  intro f args n h
+  rw [norm_func] at h
+  set cs := args.map (norm (destrTop R D)) with hcs
+  have hcsC : ∀ c ∈ cs, Canon (destrTop R D) c := by
+    intro c hc'
+    obtain ⟨a, _, rfl⟩ := List.mem_map.mp hc'
+    exact canon_norm (destrTop_topCanon R D hc hd) a
+  have hcsR : ∀ c ∈ cs, Canon R.top c := fun c h' => canon_c_to_r R D hd (hcsC c h')
+  suffices ∃ c ∈ cs, (GTerm.fresh n).IsSubterm c by
+    obtain ⟨c, hcmem, hsub⟩ := this
+    obtain ⟨a, ha, rfl⟩ := List.mem_map.mp hcmem
+    exact ⟨a, ha, hsub⟩
+  cases hf : D.ruleFor f with
+  | some r =>
+      obtain ⟨hr, rfl⟩ := D.ruleFor_some hf
+      cases hm : dmatchList r.args cs [] with
+      | some σ =>
+          rw [destrTop_of_match R D hf hm] at h
+          rcases match_result_cases D hr hm with ⟨c, hcmem, hsub⟩ | hg
+          · exact ⟨c, hcmem, h.trans hsub⟩
+          · exact (ground_no_fresh R D hd hr hg _ n h).elim
+      | none =>
+          rw [destrTop_of_nomatch R D hf hm,
+            top_opaque_id R (hd.head_opaque r hr) hcsR] at h
+          exact GTerm.IsSubterm.fresh_func h
+  | none =>
+      rw [destrTop_of_none R D hf] at h
+      have hmap : cs.map (norm R.top) = cs :=
+        (List.map_congr_left fun c h' => canon_norm_eq (hcsR c h')).trans (List.map_id _)
+      obtain ⟨c, hcmem, hsub⟩ := hR f cs n (by
+        change (GTerm.fresh n).IsSubterm (norm R.top (.func f cs))
+        rw [norm_func, hmap]; exact h)
+      refine ⟨c, hcmem, ?_⟩
+      change (GTerm.fresh n).IsSubterm (norm R.top c) at hsub
+      rwa [canon_norm_eq (hcsR c hcmem)] at hsub
+
+omit hc in
+/-- **A ground result names no public name** where the rule's right-hand side is none: it is a
+nullary application. -/
+theorem ground_no_const {r : GRewriteRule TSig} (hr : r ∈ D.rules)
+    (hg : GRewriteRule.publicGround r.rhs = true)
+    (hnc : r.rhsNamed = false)
+    (τ : TermValuation TSig) (c : String) :
+    ¬ (GTerm.const c).IsSubterm (r.rhs.eval τ) := by
+  intro hsub
+  rcases ground_result_cases R D hd hr hg τ with ⟨s, hs⟩ | ⟨c', hrhs, hv, -, -, -⟩
+  · rcases GRewriteRule.publicGround_cases hg with ⟨s', hs'⟩ | ⟨c'', hc''⟩
+    · simp [GRewriteRule.rhsNamed, hs'] at hnc
+    · rw [hc''] at hs; cases hs
+  · rw [hv] at hsub
+    cases hsub with
+    | func ha _ => cases ha
+
+/-- **The layer of a model's equations keeps the public-name law** where no ground right-hand
+side is a public name: a rule projects to a subterm of an argument or returns a nullary
+application, an unmatched destructor head is inert, and everywhere else it is the base theory on
+canonical arguments. -/
+theorem destrTop_normConstSubterm (hR : NormConstSubterm R.rNorm)
+    (hrhs : ∀ r ∈ D.rules, r.rhsNamed = false) :
+    NormConstSubterm (norm (destrTop R D)) := by
+  intro f args c h
+  rw [norm_func] at h
+  set cs := args.map (norm (destrTop R D)) with hcs
+  have hcsC : ∀ b ∈ cs, Canon (destrTop R D) b := by
+    intro b hb'
+    obtain ⟨a, _, rfl⟩ := List.mem_map.mp hb'
+    exact canon_norm (destrTop_topCanon R D hc hd) a
+  have hcsR : ∀ b ∈ cs, Canon R.top b := fun b h' => canon_c_to_r R D hd (hcsC b h')
+  suffices ∃ b ∈ cs, (GTerm.const c).IsSubterm b by
+    obtain ⟨b, hbmem, hsub⟩ := this
+    obtain ⟨a, ha, rfl⟩ := List.mem_map.mp hbmem
+    exact ⟨a, ha, hsub⟩
+  cases hf : D.ruleFor f with
+  | some r =>
+      obtain ⟨hr, rfl⟩ := D.ruleFor_some hf
+      cases hm : dmatchList r.args cs [] with
+      | some σ =>
+          rw [destrTop_of_match R D hf hm] at h
+          rcases match_result_cases D hr hm with ⟨b, hbmem, hsub⟩ | hg
+          · exact ⟨b, hbmem, h.trans hsub⟩
+          · exact (ground_no_const R D hd hr hg (hrhs r hr) _ c h).elim
+      | none =>
+          rw [destrTop_of_nomatch R D hf hm,
+            top_opaque_id R (hd.head_opaque r hr) hcsR] at h
+          exact GTerm.IsSubterm.const_func h
+  | none =>
+      rw [destrTop_of_none R D hf] at h
+      have hmap : cs.map (norm R.top) = cs :=
+        (List.map_congr_left fun b h' => canon_norm_eq (hcsR b h')).trans (List.map_id _)
+      obtain ⟨b, hbmem, hsub⟩ := hR f cs c (by
+        change (GTerm.const c).IsSubterm (norm R.top (.func f cs))
+        rw [norm_func, hmap]; exact h)
+      refine ⟨b, hbmem, ?_⟩
+      change (GTerm.const c).IsSubterm (norm R.top b) at hsub
+      rwa [canon_norm_eq (hcsR b hbmem)] at hsub
+
 /-- **The combined rewrite theory**: `R`'s AC part, `R`'s rules together with the destructor
 equations, and the combined constructor — certified. -/
 def _root_.Tamalean.Core.RTheory.withDestructors : RTheory TSig where
@@ -982,6 +1144,10 @@ def _root_.Tamalean.Core.RTheory.withDestructors : RTheory TSig where
   -- without ground rules only, as the carriers did when the ground rules had a layer of their own
   alienHead := D.groundRules.isEmpty
   alienHead_sound := fun _ => destrTop_opaque_occurs R D hc hd
+  namesKept := D.rules.all fun r => !r.rhsNamed
+  namesKept_sound h := ⟨destrTop_normFreshSubterm R D hc hd hc.normFreshSubterm,
+    destrTop_normConstSubterm R D hc hd hc.normConstSubterm fun r hr => by
+      simpa using List.all_eq_true.mp h r hr⟩
   variants := R.variants
   variants_sound := fun _ h => destrTop_variants R D hc hd h
   topVariants := D.groundVariants

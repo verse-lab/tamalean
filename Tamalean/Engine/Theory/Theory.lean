@@ -101,6 +101,20 @@ already present in an argument; it never INVENTS one. -/
 def NormFreshOccurs {TSig : GTermSignature} (nrm : GTerm TSig → GTerm TSig) : Prop :=
   ∀ f args n, nrm (.func f args) = .fresh n → ∃ a ∈ args, (GTerm.fresh n).IsSubterm (nrm a)
 
+/-- **The subterm freshness law.**  A fresh atom occurring in the normal form of an
+application occurs in the normal form of one of its arguments: normalization may *expose*
+or *move* a fresh atom, never *invent* one.  Generalizes `NormFreshOccurs` from "the result
+is `~n`" to "`~n` occurs in the result". -/
+def NormFreshSubterm {TSig : GTermSignature} (nrm : GTerm TSig → GTerm TSig) : Prop :=
+  ∀ f args n, (GTerm.fresh n).IsSubterm (nrm (.func f args)) →
+    ∃ a ∈ args, (GTerm.fresh n).IsSubterm (nrm a)
+
+/-- **The public-name subterm law**: a public name occurring in the normal form of an application
+occurs in the normal form of one of its arguments.  The counterpart of `NormFreshSubterm`. -/
+def NormConstSubterm {TSig : GTermSignature} (nrm : GTerm TSig → GTerm TSig) : Prop :=
+  ∀ f args c, (GTerm.const c).IsSubterm (nrm (.func f args)) →
+    ∃ a ∈ args, (GTerm.const c).IsSubterm (nrm a)
+
 /-- The weak law, generalized from fresh atoms to every **alien-headed** result.  Applying
 a symbol *of the theory* (`inTheory f = true`) never produces a term headed by a symbol
 *outside* it unless that term already sat inside an argument: rewrite rules mention only
@@ -163,6 +177,15 @@ structure GTheory (Sig : GProtocolSignature) where
   disjuncts 4 and 7 and the attacker's constructor-freshness argument. -/
   freshSafe : Bool := false
   freshSafe_sound : freshSafe = true → NormFuncNotFresh normTerm := by
+    intro h; simp at h
+  /-- The normalizer invents no name: a fresh or a public name in the normal form of an application
+  is in the normal form of an argument (`NormFreshSubterm`, `NormConstSubterm`).  The equational
+  theories prove it, their equations mentioning no fresh name, where no ground equation has a
+  public name for its right-hand side; a carrier that has it says so here, and the checker's
+  substitution then writes a constraint it changes only below symbols at which the carrier
+  normalizes argument-wise without renormalizing it (`Constraint.substituteNormal`). -/
+  namesKept : Bool := false
+  namesKept_sound : namesKept = true → NormFreshSubterm normTerm ∧ NormConstSubterm normTerm := by
     intro h; simp at h
   /-- Equality of normalized arguments is a congruence for function
   application.  This is the exact law needed to rewrite a subterm modulo the

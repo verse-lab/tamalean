@@ -33,19 +33,6 @@ open Normalization
 
 variable {TSig : GTermSignature}
 
-/-- **The public-name subterm law**: a public name occurring in the normal form of an application
-occurs in the normal form of one of its arguments.  The counterpart of `NormFreshSubterm`. -/
-def NormConstSubterm (nrm : GTerm TSig → GTerm TSig) : Prop :=
-  ∀ f args c, (GTerm.const c).IsSubterm (nrm (.func f args)) →
-    ∃ a ∈ args, (GTerm.const c).IsSubterm (nrm a)
-
-/-- A public name inside an application sits inside one of its arguments. -/
-theorem GTerm.IsSubterm.const_func {c : String} {f : TSig.FunSym} {args : List (GTerm TSig)}
-    (h : (GTerm.const c).IsSubterm (.func f args)) :
-    ∃ a ∈ args, (GTerm.const c).IsSubterm a := by
-  cases h with
-  | func ha hsub => exact ⟨_, ha, hsub⟩
-
 /-- **The closed form**: for a normalizer that fixes the atoms, a public name of `nrm t` is one of
 `t`. -/
 theorem NormConstSubterm.subterm_of_norm {nrm : GTerm TSig → GTerm TSig}
@@ -61,34 +48,7 @@ theorem NormConstSubterm.subterm_of_norm {nrm : GTerm TSig → GTerm TSig}
       obtain ⟨a, ha, hsub⟩ := h f args c hs
       exact .func ha (ih a ha hsub)
 
-/-- **Every composable rewrite theory modulo AC never invents a public name**: at a symbol of the
-theory, an atom of the result is in an argument (`Composable.alien_subterm`), and at an opaque
-symbol normalization is argument-wise. -/
-theorem RTheory.Composable.normConstSubterm {R : RTheory TSig} (hc : R.Composable) :
-    NormConstSubterm R.rNorm := by
-  intro f args c h
-  change (GTerm.const c).IsSubterm (norm R.top (.func f args)) at h
-  show ∃ a ∈ args, (GTerm.const c).IsSubterm (norm R.top a)
-  cases hf : R.isOpaque f with
-  | true =>
-      rw [R.gated.argwise f hf args] at h
-      obtain ⟨b, hbm, hsub⟩ := GTerm.IsSubterm.const_func h
-      obtain ⟨a, ha, rfl⟩ := List.mem_map.mp hbm
-      exact ⟨a, ha, hsub⟩
-  | false =>
-      rw [norm_func] at h
-      obtain ⟨b, hbm, hsub⟩ :=
-        hc.alien_subterm f hf _ _ h (fun _ _ heq => by cases heq)
-      obtain ⟨a, ha, rfl⟩ := List.mem_map.mp hbm
-      exact ⟨a, ha, hsub⟩
-
 /-! ## The layer of a model's equations -/
-
-/-- **The rule's right-hand side is a public name.** -/
-def GRewriteRule.rhsNamed (r : GRewriteRule TSig) : Bool :=
-  match r.rhs with
-  | .const _ => true
-  | _ => false
 
 section Layer
 
@@ -97,66 +57,6 @@ variable (R : RTheory TSig) (D : DestructorRules TSig)
 variable (hc : R.Composable) (hd : D.DisjointFrom R)
 
 include hc hd
-
-omit hc in
-/-- **A ground result names no public name** where the rule's right-hand side is none: it is a
-nullary application. -/
-theorem ground_no_const {r : GRewriteRule TSig} (hr : r ∈ D.rules)
-    (hg : GRewriteRule.publicGround r.rhs = true)
-    (hnc : r.rhsNamed = false)
-    (τ : TermValuation TSig) (c : String) :
-    ¬ (GTerm.const c).IsSubterm (r.rhs.eval τ) := by
-  intro hsub
-  rcases ground_result_cases R D hd hr hg τ with ⟨s, hs⟩ | ⟨c', hrhs, hv, -, -, -⟩
-  · rcases GRewriteRule.publicGround_cases hg with ⟨s', hs'⟩ | ⟨c'', hc''⟩
-    · simp [GRewriteRule.rhsNamed, hs'] at hnc
-    · rw [hc''] at hs; cases hs
-  · rw [hv] at hsub
-    cases hsub with
-    | func ha _ => cases ha
-
-/-- **The layer of a model's equations keeps the public-name law** where no ground right-hand
-side is a public name: a rule projects to a subterm of an argument or returns a nullary
-application, an unmatched destructor head is inert, and everywhere else it is the base theory on
-canonical arguments. -/
-theorem destrTop_normConstSubterm (hR : NormConstSubterm R.rNorm)
-    (hrhs : ∀ r ∈ D.rules, r.rhsNamed = false) :
-    NormConstSubterm (norm (destrTop R D)) := by
-  intro f args c h
-  rw [norm_func] at h
-  set cs := args.map (norm (destrTop R D)) with hcs
-  have hcsC : ∀ b ∈ cs, Canon (destrTop R D) b := by
-    intro b hb'
-    obtain ⟨a, _, rfl⟩ := List.mem_map.mp hb'
-    exact canon_norm (destrTop_topCanon R D hc hd) a
-  have hcsR : ∀ b ∈ cs, Canon R.top b := fun b h' => canon_c_to_r R D hd (hcsC b h')
-  suffices ∃ b ∈ cs, (GTerm.const c).IsSubterm b by
-    obtain ⟨b, hbmem, hsub⟩ := this
-    obtain ⟨a, ha, rfl⟩ := List.mem_map.mp hbmem
-    exact ⟨a, ha, hsub⟩
-  cases hf : D.ruleFor f with
-  | some r =>
-      obtain ⟨hr, rfl⟩ := D.ruleFor_some hf
-      cases hm : dmatchList r.args cs [] with
-      | some σ =>
-          rw [destrTop_of_match R D hf hm] at h
-          rcases match_result_cases D hr hm with ⟨b, hbmem, hsub⟩ | hg
-          · exact ⟨b, hbmem, h.trans hsub⟩
-          · exact (ground_no_const R D hd hr hg (hrhs r hr) _ c h).elim
-      | none =>
-          rw [destrTop_of_nomatch R D hf hm,
-            top_opaque_id R (hd.head_opaque r hr) hcsR] at h
-          exact GTerm.IsSubterm.const_func h
-  | none =>
-      rw [destrTop_of_none R D hf] at h
-      have hmap : cs.map (norm R.top) = cs :=
-        (List.map_congr_left fun b h' => canon_norm_eq (hcsR b h')).trans (List.map_id _)
-      obtain ⟨b, hbmem, hsub⟩ := hR f cs c (by
-        change (GTerm.const c).IsSubterm (norm R.top (.func f cs))
-        rw [norm_func, hmap]; exact h)
-      refine ⟨b, hbmem, ?_⟩
-      change (GTerm.const c).IsSubterm (norm R.top b) at hsub
-      rwa [canon_norm_eq (hcsR b hbmem)] at hsub
 
 /-- **A composable builtin with the model's equations never invents a public name** where no
 ground right-hand side is one. -/

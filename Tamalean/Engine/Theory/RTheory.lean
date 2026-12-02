@@ -90,6 +90,14 @@ structure RTheory (TSig : GTermSignature) where
   alienHead_sound : alienHead = true → NormOpaqueOccurs (norm top) (fun f => !isOpaque f) := by
     intro h
     simp at h
+  /-- whether the normalizer is known to invent no name: a fresh or a public name of the normal
+  form of an application is one of the normal form of an argument (`NormFreshSubterm`,
+  `NormConstSubterm`) -/
+  namesKept : Bool := false
+  namesKept_sound : namesKept = true →
+      NormFreshSubterm (norm top) ∧ NormConstSubterm (norm top) := by
+    intro h
+    simp at h
   /-- the tables of variants the theory has the two laws for (`GTheory.variants`), the covering
   law also in the form a layer of destructor or ground equations keeps: in every closed set of
   normal forms (`SymbolVariants.CoverIn`); over symbols of the theory only, and with the

@@ -2,7 +2,7 @@ module
 
 public import Tamalean.Core.Proof.Invariants.KnowledgeAtom
 import Tamalean.Core.Theory.FreshSubtermSound
-public import Tamalean.Engine.Theory.FreshSubterm
+public import Tamalean.Engine.Theory.Theory
 
 /-!
 # Fresh origin: a fresh name the attacker knows was drawn earlier
@@ -21,7 +21,7 @@ protocol's own outputs is generic:
 
 * **construction** and **theory deconstruction** (Tamarin's `d_xor`/`d_exp`): the carrier
   never invents a fresh atom as a subterm (`NormFreshSubterm`, proved once per builtin and
-  lifted through the destructor layer in `FreshSubterm.lean`);
+  lifted through the destructor layer in `DestructorLayerSound.lean`);
 * **deconstruction**: each destructor axiom projects onto a subterm of one of its carrier
   arguments, and of the carrier of each of its destruction rules below the root
   (`ProjectsSubterm`, one line per model);

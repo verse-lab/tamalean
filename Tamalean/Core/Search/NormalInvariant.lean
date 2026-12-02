@@ -2,6 +2,8 @@ module
 
 public import Tamalean.Core.Search.Invariant.Replacements
 public import Tamalean.Core.Normalized.ConstraintNormalSound
+import Tamalean.Core.Normalized.SubstituteShortcutSound
+import Tamalean.Core.Proof.Checker.SubstituteSound
 
 /-!
 # Every context the checker reaches is in normal form
@@ -62,7 +64,8 @@ theorem _root_.Tamalean.Core.Refutation.Checker.Ctx.Normal.case {T : GTheory Sig
 
 /-- **A constraint in normal form with `?x` replaced, as the checker writes it, is in normal
 form**: left as it is, written as the substitution gives it over a carrier whose constructors have
-no equations, or written in normal form. -/
+no equations or where it keeps its normal form (`Constraint.toNormal_substitute_of_keepsNormal`),
+or written in normal form. -/
 theorem _root_.Tamalean.Core.Refutation.Checker.Constraint.substituteNormal_normal
     {T : GTheory Sig} {c : Constraint Sig}
     (hc : c.toNormal T = c) (x : TermMetaId) (t : Sig.GTermPattern) :
@@ -72,8 +75,18 @@ theorem _root_.Tamalean.Core.Refutation.Checker.Constraint.substituteNormal_norm
   · exact hc
   split
   · exact hc
-  · split
+  · rename_i c' hc'
+    split
     · exact Constraint.toNormal_of_structural ‹_› _
+    split
+    · rename_i hk
+      simp only [Constraint.staysNormal, Bool.and_eq_true] at hk
+      have ht : Search.normPat T t = t := by
+        have h := hk.2
+        simp only [openNormal, decide_eq_true_eq] at h
+        rw [Search.normPat, h, GTermPattern.decode_encode]
+      rw [← Constraint.substitute_of_substitute?_some hc']
+      exact Constraint.toNormal_substitute_of_keepsNormal (T.namesKept_sound hk.1.1) ht hc hk.1.2
     · exact Constraint.toNormal_idem T _
 
 /-- **Every case of a reduction in the scope, of a context in normal form, is in normal form**, as

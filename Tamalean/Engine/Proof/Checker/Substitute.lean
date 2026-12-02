@@ -123,19 +123,82 @@ def Constraint.mentions (x : TermMetaId) : Constraint Sig → Bool
   | .edge _ _ _ _ | .chain _ _ _ _ | .last _ => false
   | .irreducible p | .irreducibleAC p => p.metas.contains x
 
+/-- **The open pattern is normal**: its encoding, every atom the normalizer's atom it encodes to
+(`GTermPattern.encode`), is a normal form of the carrier. -/
+def openNormal (T : GTheory Sig) (p : Sig.GTermPattern) : Bool :=
+  decide (T.normTerm p.encode = p.encode)
+
+mutual
+/-- **Every occurrence of `?x` in the pattern lies below symbols at which the carrier normalizes
+argument-wise only** (`arg`): an application that mentions `?x` is at such a symbol, and so is
+every one of its arguments that does. -/
+def _root_.Tamalean.Core.GTermPattern.belowArgwise (arg : Sig.FunSym → Bool) (x : TermMetaId) :
+    Sig.GTermPattern → Bool
+  | .func f args =>
+      !(GTermPattern.metasList args).contains x
+        || (arg f && GTermPattern.belowArgwiseList arg x args)
+  | _ => true
+
+/-- `GTermPattern.belowArgwise` of every pattern of the list. -/
+def _root_.Tamalean.Core.GTermPattern.belowArgwiseList (arg : Sig.FunSym → Bool) (x : TermMetaId) :
+    List Sig.GTermPattern → Bool
+  | [] => true
+  | p :: ps => p.belowArgwise arg x && GTermPattern.belowArgwiseList arg x ps
+end
+
+/-- The terms of a formula's atoms: an action's arguments, an equation's two sides. -/
+def _root_.Tamalean.Core.NNFFormula.terms : NNFFormula Sig → List Sig.GTermPattern
+  | .atom _ (.action (.Fresh t) _) | .atom _ (.action (.K t) _) | .atom _ (.action (.KU t) _) => [t]
+  | .atom _ (.action (.ProtoAction _ args) _) => args
+  | .atom _ (.mEq a b) => [a, b]
+  | .and l r | .or l r => l.terms ++ r.terms
+  | .allM _ _ b | .exM _ _ b | .allT _ b | .exT _ b => b.terms
+  | _ => []
+
+/-- The terms of a constraint the normal form reads: a formula's atoms', a sort condition's, a
+node's instance; none of a normal-form condition, an edge or a chain. -/
+def Constraint.normTerms : Constraint Sig → List Sig.GTermPattern
+  | .formula φ => φ.terms
+  | .termCondition c => [condPattern c]
+  | .node _ n => n.inst
+  | _ => []
+
+/-- **Every term of the constraint that mentions `?x` has it only below symbols at which the
+carrier normalizes argument-wise**: the terms the normal form reads (`Constraint.normTerms`). -/
+def Constraint.keepsNormal (T : GTheory Sig) (x : TermMetaId) (c : Constraint Sig) : Bool :=
+  c.normTerms.all fun p => !p.metas.contains x || p.belowArgwise T.argwise x
+
+/-- **The constraint keeps its normal form under `?x ↦ t` without being renormalized**: the
+carrier invents no name (`GTheory.namesKept`), every term that mentions `?x` has it only below
+argument-wise symbols (`Constraint.keepsNormal`), and `t` is its own open normal form.  Then a
+term in normal form stays in normal form: the normal form of an argument-wise application is the
+application of its arguments' normal forms, and a subterm whose normal form the reading declines
+(`normNodeTerm`, `normBelow`) is declined again, since that normal form names nothing the subterm
+does not, so it was declined for a destructor or a symbol at another arity, which it keeps
+(`Constraint.toNormal_substitute_of_keepsNormal`). -/
+def Constraint.staysNormal (T : GTheory Sig) (x : TermMetaId) (t : Sig.GTermPattern)
+    (c : Constraint Sig) : Bool :=
+  T.namesKept && c.keepsNormal T x && openNormal T t
+
 /-- **A constraint with `?x` replaced by `t`, as the checker writes it**: `Constraint.substitute`,
 in normal form (`Constraint.toNormal`) where that changes the constraint, as Tamarin keeps the terms
 of its constraint systems normal after it applies a substitution.  A constraint that does not
 mention `?x` (`Constraint.mentions`) stays as written, over every carrier, before anything else is
 looked at; so does one the substitution leaves as it is, which it reports
-(`Constraint.substitute?`) rather than the checker comparing the result with the constraint.  Over
-a carrier whose constructors have no equations, the substitution as it is. -/
+(`Constraint.substitute?`) rather than the checker comparing the result with the constraint; and
+so does one that keeps its normal form without being renormalized (`Constraint.staysNormal`),
+which is written as the substitution gives it.  Over a carrier whose constructors have no
+equations, the substitution as it is. -/
 def Constraint.substituteNormal (T : GTheory Sig) (x : TermMetaId) (t : Sig.GTermPattern)
     (c : Constraint Sig) : Constraint Sig :=
   if !c.mentions x then c
   else match c.substitute? T x t with
     | none => c
-    | some c' => if T.constructorStructural then c' else c'.toNormal T
+    | some c' =>
+        if T.constructorStructural then c'
+        -- where it stays normal without being renormalized (`Constraint.staysNormal`), it is not
+        else if c.staysNormal T x t then c'
+        else c'.toNormal T
 
 /-- **The constraint is the equation of `?x` with `t`**, in either orientation. -/
 def isSubstEquation (x : TermMetaId) (t : Sig.GTermPattern) (c : Constraint Sig) : Bool :=

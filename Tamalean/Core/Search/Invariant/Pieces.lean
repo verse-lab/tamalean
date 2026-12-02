@@ -905,6 +905,8 @@ theorem _root_.Tamalean.Core.Refutation.Checker.Constraint.substituteNormal_resp
     rw [Constraint.substitute_of_substitute?_some hc']
     split
     · exact .inl rfl
+    split
+    · exact .inl rfl
     · exact .inr rfl
 
 /-- **A substitution, as the checker writes it, respells the substitution as it is**: the

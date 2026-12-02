@@ -101,6 +101,8 @@ def ofRTheory (R : RTheory Sig.toGTermSignature) : GTheory Sig where
   normTerm_idempotent := R.rNorm_idempotent
   normFreshOccurs := R.fresh_occurs
   freshSafe := false
+  namesKept := R.namesKept
+  namesKept_sound := R.namesKept_sound
   normFunc_congr := R.rNorm_func_congr
   normFact_eq := fun _ => rfl
   normAction_eq := fun _ => rfl

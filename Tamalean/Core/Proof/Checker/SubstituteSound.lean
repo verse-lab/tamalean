@@ -380,6 +380,8 @@ theorem Constraint.substituteNormal_holds (registry : GRuleRegistry Sig) (dt : G
     rw [Constraint.substitute_of_substitute?_some hc'] at hsub
     split
     · exact hsub
+    split
+    · exact hsub
     · exact (Constraint.holds_toNormal registry dt tv iv _).trans hsub
 
 /-- **Over a carrier whose constructors have no equations, a substitution writes the constraint
@@ -769,6 +771,8 @@ theorem Constraint.mem_termMetas_substituteNormal (T : GTheory Sig) {x : TermMet
     rw [← Constraint.substitute_of_substitute?_some hc'] at hm
     split at hm
     · exact Constraint.mem_termMetas_substitute T hm
+    split at hm
+    · exact Constraint.mem_termMetas_substitute T hm
     · exact Constraint.mem_termMetas_substitute T (Constraint.mem_termMetas_toNormal T hm)
 
 /-- A slot of a constraint with `?x` replaced, as the checker writes it, is one of the
@@ -783,6 +787,8 @@ theorem Constraint.mem_timeMetas_substituteNormal (T : GTheory Sig) {x : TermMet
   · exact hy
   · rename_i c' hc'
     rw [← Constraint.substitute_of_substitute?_some hc'] at hy
+    split at hy
+    · exact Constraint.mem_timeMetas_substitute T hy
     split at hy
     · exact Constraint.mem_timeMetas_substitute T hy
     · rw [Constraint.timeMetas_toNormal] at hy
@@ -805,6 +811,8 @@ theorem Constraint.substituteNormal_ne {T : GTheory Sig} {x : TermMetaId} {t : S
     exact hne (Constraint.substitute_of_substitute?_none hn)
   · rename_i c' hc'
     rw [← Constraint.substitute_of_substitute?_some hc'] at h
+    split at h
+    · exact hne h
     split at h
     · exact hne h
     · exact hgone (Constraint.mem_termMetas_toNormal T (by rw [h]; exact hx))
