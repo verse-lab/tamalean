@@ -181,12 +181,93 @@ expansion (`Ctx.expand`), or the nodes, which say what stands at each position o
 @[inline] def patternCloses (D : CriteriaData Sig) (ctx : Ctx Sig) : Bool :=
   D.patterns.any fun p => p ctx
 
+/-- The nodes of a context, each with its slot, in context order. -/
+def slotNodes (ctx : Ctx Sig) : List (TimeMetaId × Node Sig) :=
+  ctx.filterMap fun c => match c with
+    | .node s n => some (s, n)
+    | _ => none
+
+/-- The constraint is a positive equation between messages. -/
+def isMsgEq : Constraint Sig → Bool
+  | .formula (.atom true (.mEq _ _)) => true
+  | _ => false
+
+/-- **The syntactic closer, as the search runs it**: `checkCloserF … .contra`, the same seven
+tests on the same constraints (`closerFast_eq`), three of them over the part of the context they
+read, taken out of it once.  The checker pairs a node with every constraint, looks up the nodes at
+the two slots of every time equation by a pass over the whole context (`nodesAt`), and pairs a
+fresh name with every constraint; here a node is paired with the context's nodes (`slotNodes`),
+the nodes at a slot are looked up among them, and a fresh name is paired with the context's
+equations.  On WireGuard's forward secrecy the closer runs on every case of every move the search
+considers, on contexts of 450 constraints of which 77 are nodes and some hundred are equations:
+those three tests were three quarters of its time. -/
+def closerFast (fs : Bool) (ctx : Ctx Sig) (cs : Bool) : Bool :=
+  let nodes := slotNodes ctx
+  let at_ := fun (s : TimeMetaId) => nodes.filterMap fun x => if x.1 = s then some x.2 else none
+  let eqs := ctx.filter isMsgEq
+  (ctx.any fun c => match c with
+      | .formula (.atom false atom) => ctx.contains (.formula (.atom true atom))
+      | _ => false)
+  || (ctx.any fun d => isUnivNegShape d && ctx.any fun c => match c with
+      | .formula (.atom true (.action A _)) => checkUniversalNegativeAction A d
+      | _ => false)
+  || (nodes.any fun x => nodes.any fun y => decide (y.1 = x.1 ∧ y.2.rule ≠ x.2.rule))
+  || (ctx.any fun c => match c with
+      | .termCondition (.isFresh fresh) => eqs.any (checkFreshFunctionEqualityF fs cs fresh)
+      | _ => false)
+  || (ctx.any fun c => match c with
+      | .formula (.atom true (.tEq left right)) =>
+          (at_ left).any fun n => (at_ right).any fun m => decide (m.rule ≠ n.rule)
+      | _ => false)
+  || ctx.any (checkUniversalNegativeOrEscape ctx)
+  || (ctx.any fun c => match c with
+      | .termCondition (.isFresh fresh) => freshClashPattern fs cs fresh
+      | _ => false)
+
+/-- **The search's closer is the checker's.** -/
+theorem closerFast_eq (fs : Bool) (ctx : Ctx Sig) (cs : Bool) :
+    closerFast fs ctx cs = checkCloserF fs ctx .contra cs := by
+  have hnodes : ∀ q : TimeMetaId × Node Sig → Bool,
+      (slotNodes ctx).any q = ctx.any fun c => match c with
+        | .node s n => q (s, n)
+        | _ => false := by
+    intro q
+    simp only [slotNodes, List.any_filterMap]
+    congr 1
+    funext c
+    cases c <;> rfl
+  have hat : ∀ s : TimeMetaId,
+      ((slotNodes ctx).filterMap fun x => if x.1 = s then some x.2 else none) = nodesAt ctx s := by
+    intro s
+    simp only [slotNodes, nodesAt, List.filterMap_filterMap]
+    congr 1
+    funext c
+    cases c <;> simp [Option.bind]
+  have heqs : ∀ fresh : Sig.GTermPattern,
+      (ctx.filter isMsgEq).any (checkFreshFunctionEqualityF fs cs fresh) =
+        ctx.any (checkFreshFunctionEqualityF fs cs fresh) := by
+    intro fresh
+    simp only [List.any_filter]
+    congr 1
+    funext c
+    unfold checkFreshFunctionEqualityF isMsgEq
+    split <;> simp_all
+  unfold closerFast checkCloserF checkRuleMismatchAtEqualSlots
+  simp only [hnodes, hat, heqs]
+  rfl
+
 /-- **The syntactic closer closes the case**: the search prunes it, as `checkReductionPruned`
 prunes it, giving a plan no sub-plan for it.  It reads the case's expansion and its nodes
-(`Ctx.sourceView`). -/
+(`Ctx.sourceView`), with the checker's closer as the search runs it (`closerFast`,
+`prunedCase_eq`). -/
 def prunedCase (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Bool :=
-  checkCloserF registry.theory.freshSafe ctx.sourceView .contra
-    registry.theory.constructorStructural
+  closerFast registry.theory.freshSafe ctx.sourceView registry.theory.constructorStructural
+
+/-- The search prunes the cases the checker's syntactic closer closes. -/
+theorem prunedCase_eq (registry : GRuleRegistry Sig) (ctx : Ctx Sig) :
+    prunedCase registry ctx = checkCloserF registry.theory.freshSafe ctx.sourceView .contra
+      registry.theory.constructorStructural :=
+  closerFast_eq ..
 
 /-- **The cases of `r` at `ctx` the search takes**, from the supply `next` of `ctx`: those
 `checkReductionFrom` gives, each with its supply, without those the syntactic closer closes

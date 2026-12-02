@@ -131,7 +131,8 @@ theorem leafHint_isSome_of_closes {registry : GRuleRegistry Sig} {D : CriteriaDa
 theorem leafHint_isSome_of_pruned {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
     {ctx : Ctx Sig} (h : prunedCase registry ctx = true) :
     (leafHint registry D ctx).isSome = true :=
-  leafHint_isSome (c := .syntactic) (by simp [closerOrder]) h
+  leafHint_isSome (c := .syntactic) (by simp [closerOrder])
+    (by rw [NamedCloser.check, ← prunedCase_eq]; exact h)
 
 /-! ## The positions the oracle names: the closer accepts them
 
