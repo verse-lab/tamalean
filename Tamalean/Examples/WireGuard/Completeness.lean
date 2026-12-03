@@ -48,16 +48,17 @@ open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
 
 /-- **WireGuard's carrier has the certificate modulo its gaps**: the laws of its tables of
 variants, its shape law, its genericity, that its normal forms invent no name, and that it keeps a
-normal application under renaming at the heads of its tables' normal-form patterns, which the
-frontend proves (`registry_tableLaws`, `registry_searchFacts`, `registry_generic`,
-`registry_namesKept`, `registry_tableHeads`), and the gaps `gaps`. -/
+normal application under renaming at the heads of its tables' normal-form patterns, where it has a
+table, which the frontend proves (`registry_tableLaws`, `registry_searchFacts`, `registry_generic`,
+`registry_namesKept`, `registry_tableHeads`, `registry_tableHeadsTabled`), and the gaps `gaps`. -/
 theorem carrierCertificate (gaps : CarrierGaps registry) : CarrierCertificate registry :=
   { gaps with
     tables := registry_tableLaws
     search := registry_searchFacts
     generic := registry_generic
     names := registry_namesKept
-    heads := registry_tableHeads }
+    heads := registry_tableHeads
+    tabled := registry_tableHeadsTabled }
 
 /-! ## The counterexamples to the facts the proofs of the gaps read today
 
@@ -299,22 +300,11 @@ theorem normalHeadsKept {ctx₀ : Ctx protocolSig} {l : OpenLeaf protocolSig}
 
 Every normal-form condition of a leaf the search reaches is `irreducible` at the head of a
 normal-form pattern of one of the carrier's tables, or at a head a graph source brings of its own
-(`OpenReachable.normalOrigins`); the entries of WireGuard's tables bring none, and every such head
-of WireGuard's tables has a table at its arity.  So over WireGuard's data the gap
+(`OpenReachable.normalOrigins`), and every such head has a table at its arity (the certificate's
+`tabled`, which the frontend proves for every model: `registry_tableHeadsTabled`); the entries of
+WireGuard's tables bring none.  So over WireGuard's data the gap
 `CarrierGaps.reducible` is asked only at the cases eager substitution leaves
 (`SubstitutedResidual`). -/
-
-/-- **Every head of a normal-form pattern of WireGuard's tables has a table at its arity**: `exp`,
-and the ground equation's `verify`. -/
-theorem tableNormalHeads_tabled : ∀ f, registry.theory.TableNormalHead f →
-    (variantsOf registry.theory f (protocolSig.funArity f)).isSome = true := by
-  rintro f ⟨V, hV, c, hc, qs, hq⟩
-  have h : registry.theory.variants.all (fun V => V.cases.all fun c => c.normal.all fun p =>
-      match p with
-      | .func f _ => (variantsOf registry.theory f (protocolSig.funArity f)).isSome
-      | _ => true) = true := by
-    decide +kernel
-  simpa using List.all_eq_true.mp (List.all_eq_true.mp (List.all_eq_true.mp h V hV) c hc) _ hq
 
 /-- **Over WireGuard's data a residual case of a normal-form condition is one eager substitution
 leaves** (`ReducibleResidual.substituted_of_tables`): neither a condition up to the arrangement of
@@ -322,7 +312,7 @@ AC factors nor one at a symbol without a table occurs. -/
 theorem reducibleResidual_substituted {ctx : Ctx protocolSig}
     (h : ReducibleResidual registry D.graphSources ctx) : SubstitutedResidual registry ctx :=
   ReducibleResidual.substituted_of_tables (D := D) registry_tableLaws tableScope
-    registry_premiseTableScope rfl tableNormalHeads_tabled h
+    registry_premiseTableScope rfl h
 
 /-- Why a residual case `unnormal` can remain where the definitions are substituted: the checker
 writes `?2 = ?3·~4` in normal form, its metavariables read as names after the condition's, but the
@@ -560,7 +550,7 @@ eager substitution leaves.** -/
 theorem refinedReducibleResidual_substituted {ctx : Ctx protocolSig}
     (h : ReducibleResidual registry Dr.graphSources ctx) : SubstitutedResidual registry ctx :=
   ReducibleResidual.substituted_of_tables (D := Dr) registry_tableLaws refinedTableScope
-    registry_premiseTableScope rfl tableNormalHeads_tabled h
+    registry_premiseTableScope rfl h
 
 /-- WireGuard's criteria, with the refined table, are in the scope. -/
 theorem refinedCriteriaScope :

@@ -567,4 +567,29 @@ theorem withDestructors_tableHeadsKept {Sig : GProtocolSignature} (S : Symbols S
     | (subst hp; exact ⟨_, _, rfl, hlaw⟩)
     | (rcases hp with rfl | rfl <;> exact ⟨_, _, rfl, hlaw⟩)
 
+/-- **The table of exponentiation is headed by `exp`**: every normal-form pattern of its cases is
+`exp` applied to two patterns. -/
+theorem expVariants_selfHeaded {TSig : GTermSignature} (S : Symbols TSig) :
+    (expVariants S).SelfHeaded := by
+  intro c hc p hp
+  simp only [expVariants, List.mem_cons, List.not_mem_nil, or_false] at hc
+  rcases hc with rfl | rfl | rfl | rfl | rfl <;>
+    simp only [variantUnitExponent, variantNeutralBase, variantCollapse, variantTower,
+      variantIrreducible, List.mem_cons, List.not_mem_nil, or_false] at hp
+  all_goals first
+    | (subst hp; exact ⟨_, rfl, rfl⟩)
+    | (rcases hp with rfl | rfl <;> exact ⟨_, rfl, rfl⟩)
+
+/-- **Diffie–Hellman with the layer of a model's equations has a table at every head of its
+tables' normal-form patterns** (`GTheory.TableHeadsTabled`): its own table is headed by `exp`
+(`expVariants_selfHeaded`), the ground equations' by their heads
+(`RTheory.withDestructors_tableHeadsTabled`). -/
+theorem withDestructors_tableHeadsTabled {Sig : GProtocolSignature}
+    (S : Symbols Sig.toGTermSignature) (D : DestructorRules Sig.toGTermSignature)
+    (hc : (rtheory S).Composable) (hd : D.DisjointFrom (rtheory S)) :
+    (GTheory.ofRTheory (RTheory.withDestructors (rtheory S) D hc hd)).TableHeadsTabled :=
+  RTheory.withDestructors_tableHeadsTabled _ D hc hd fun V hV => by
+    rw [List.mem_singleton.mp hV]
+    exact expVariants_selfHeaded S
+
 end Tamalean.Theories.DHGroup

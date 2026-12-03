@@ -1654,6 +1654,12 @@ rewrite theory of `theory` with the layer of equations `layer`:
   table is at `exp` (`DHGroup.withDestructors_tableHeadsKept`), the ground equations' at their
   heads (`RTheory.withDestructors_tableHeadsKept_of_nil` for a builtin without a table); or since
   the carrier has no table (`GTheory.TableHeadsKept.of_nil`).
+* `{registry}_tableHeadsTabled` (`GTheory.TableHeadsTabled`): every head of a normal-form pattern
+  of the carrier's tables has a table at that number of arguments, by construction, with no
+  computation on the model: Diffie–Hellman's table is headed by `exp`
+  (`DHGroup.withDestructors_tableHeadsTabled`), the ground equations' by their heads
+  (`RTheory.withDestructors_tableHeadsTabled`, `_of_nil` for a builtin without a table); or the
+  carrier has no table (`GTheory.TableHeadsTabled.of_nil`).
 
 Each is emitted where it elaborates; a model whose proof fails does not get the theorem. -/
 def emitCarrierLaws (registry : String) (theory : Option String) (layer : String) :
@@ -1723,6 +1729,19 @@ def emitCarrierLaws (registry : String) (theory : Option String) (layer : String
         "    (by decide +kernel) (by decide) rfl"
   unless ← tryEmitCmd (tableHeads ++ tableHeadsProof) do
     discard <| tryEmitCmd (tableHeads ++ "  .of_nil rfl")
+  let tabled := s!"set_option Elab.async false in
+" ++
+    s!"theorem {registry}_tableHeadsTabled :
+" ++
+    s!"    Tamalean.Core.GTheory.TableHeadsTabled ({registry}).theory :=
+"
+  let tabledProof := match theory with
+    | some "diffie-hellman" =>
+        s!"  Tamalean.Theories.DHGroup.withDestructors_tableHeadsTabled theorySymbols {layer} _ _"
+    | _ =>
+        s!"  Tamalean.Core.RTheory.withDestructors_tableHeadsTabled_of_nil ({base}) {layer} _ _ rfl"
+  unless ← tryEmitCmd (tabled ++ tabledProof) do
+    discard <| tryEmitCmd (tabled ++ "  .of_nil rfl")
 
 /-- **What the progress cases at the ground equations' heads read of the carrier**, emitted for the
 registry of a model with ground equations as `{registry}_groundHeads` (`GroundHeads`), where its
