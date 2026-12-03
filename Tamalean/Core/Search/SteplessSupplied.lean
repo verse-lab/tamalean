@@ -52,8 +52,9 @@ copy of a node's step.  This file proves what the replay reads of such a step
 None of this reads that normalization commutes with every constructor: a split head such as
 `exp` is not argument-wise, and the criteria do not split it.  The lemmas the trace's criteria read
 on a structural carrier still compare the logged terms as the definitions leave them
-(`SolvedPre.res_eq_of_eval`); they reach these through `SolvedPre.mergesN`, `SolvedPre.namesKept`,
-`SolvedPre.constructionLaws` and `SolvedPre.splitArgwise`, which read `TermFacts`.
+(`SolvedPre.res_eq_of_eval`); they reach these through `SolvedPre.mergesN`, `TermFacts.namesKept`,
+`TermFacts.constructionLaws` and `TermFacts.splitArgwise`, which read the carrier's facts
+(`TermFacts`), and which they take on their own.
 -/
 
 public section
@@ -315,7 +316,7 @@ theorem SolvedPre.res_openEq_of_evalT (h : SolvedPre registry X cert)
       ⟨hw _ hab a (by simp [constraintArgs, formulaArgs]),
         hw _ hab b (by simp [constraintArgs, formulaArgs])⟩
   rw [eval_valuation_leaf, eval_valuation_leaf] at hcu
-  exact openEq_of_evalT_openNames h.facts.generic hfaith
+  exact openEq_of_evalT_openNames h.generic hfaith
     (hsh.resolveN_constructorOnly registry.theory _ hcc)
     (hsh.resolveN_constructorOnly registry.theory _ huc)
     (patWithin_resolveN hdefsW _ c hcw) (patWithin_resolveN hdefsW _ u huw) hcu
@@ -326,8 +327,8 @@ the definitions (`SolvedPre.res_openEq_of_evalT`), and two patterns without dest
 open terms are one where normalization commutes with every constructor
 (`GTermPattern.eq_of_evalT_eq`).  Under a theory the first half holds alone, and the merges
 compare normal forms (`SolvedPre.normRes_eq_of_eval`); the criteria the built trace meets on a
-structural carrier read this one. -/
-theorem SolvedPre.res_eq_of_eval (h : SolvedPre registry X cert)
+structural carrier read this one, with the carrier's facts (`TermFacts`). -/
+theorem SolvedPre.res_eq_of_eval (h : SolvedPre registry X cert) (hT : TermFacts registry)
     (hfaith : OpenNamesFaithful registry X) {c u : Sig.GTermPattern}
     (hcw : PatWithin (openBase registry X) (usedNames registry X) c)
     (hcc : c.constructorOnly = true)
@@ -338,7 +339,7 @@ theorem SolvedPre.res_eq_of_eval (h : SolvedPre registry X cert)
     (leafView registry X cert).res c = (leafView registry X cert).res u := by
   have hsh : Passes ShapeTest.scope (readCtx X) := h.shape.expand
   have hopen := h.res_openEq_of_evalT hfaith hcw hcc huw huc hcu
-  exact GTermPattern.eq_of_evalT_eq h.facts.constructorsNormal
+  exact GTermPattern.eq_of_evalT_eq hT.constructorsNormal
     (hsh.resolveN_constructorOnly registry.theory _ hcc)
     (hsh.resolveN_constructorOnly registry.theory _ huc) fun θ => openEq_sound _ hopen θ
 
@@ -406,23 +407,24 @@ theorem mem_loggedN_leaf {c : Sig.GTermPattern} {s : TimeMetaId}
   unfold Resolved.of
   rw [readCtx_readCtx]
 
-/-- The names a carrier argument-wise at every constructor keeps, at a leaf whose facts say so
+/-- The names a carrier whose facts say that normalization commutes with every constructor keeps
 (`TermFacts.constructorsNormal`). -/
-theorem SolvedPre.namesKept (h : SolvedPre registry X cert) : registry.theory.NamesKept :=
-  .of_normArgwise h.facts.constructorsNormal
+theorem TermFacts.namesKept (hT : TermFacts registry) :
+    registry.theory.NamesKept :=
+  .of_normArgwise hT.constructorsNormal
 
-/-- The construction laws of a carrier argument-wise at every constructor, at a leaf whose facts
-say so (`TermFacts.constructorsNormal`). -/
-theorem SolvedPre.constructionLaws (h : SolvedPre registry X cert) :
+/-- The construction laws of a carrier whose facts say that normalization commutes with every
+constructor (`TermFacts.constructorsNormal`). -/
+theorem TermFacts.constructionLaws (hT : TermFacts registry) :
     registry.theory.ConstructionLaws :=
-  .of_normArgwise h.facts.constructorsNormal
+  .of_normArgwise hT.constructorsNormal
 
 /-- The merges in normal form are done where they are done as the definitions leave the terms,
-at a leaf whose facts say the carrier is argument-wise at every constructor. -/
-theorem SolvedPre.mergesN (h : SolvedPre registry X cert)
+over a carrier whose facts say that normalization commutes with every constructor. -/
+theorem SolvedPre.mergesN (h : SolvedPre registry X cert) (hT : TermFacts registry)
     (hm : mergePairs (readCtx X) (Resolved.of registry (readCtx X)).logged = []) :
     mergePairs (readCtx X) (Resolved.of registry (readCtx X)).loggedN = [] :=
-  (mergePairs_loggedN_iff h.facts.constructorsNormal h.shape).mpr hm
+  (mergePairs_loggedN_iff hT.constructorsNormal h.shape).mpr hm
 
 /-- **Two observed `KU` of the leaf of one value under the construction's valuation are one after
 the definitions in normal form**, on every generic carrier that invents no name and normalizes a
@@ -891,11 +893,11 @@ theorem orElse_eq_none_left {α : Type} {o : Option α} {f : Unit → Option α}
     (h : o.orElse f = none) : o = none := by
   cases o <;> simp_all [Option.orElse]
 
-/-- The heads the criteria split are argument-wise at a leaf whose facts say every constructor
-is (`TermFacts.argwise`). -/
-theorem SolvedPre.splitArgwise (h : SolvedPre registry X cert) {D : CriteriaData Sig} :
-    SplitArgwise registry D :=
-  .of_argwise h.facts.argwise
+/-- The heads the criteria split are argument-wise over a carrier whose facts say every
+constructor is (`TermFacts.argwise`). -/
+theorem TermFacts.splitArgwise (hT : TermFacts registry)
+    {D : CriteriaData Sig} : SplitArgwise registry D :=
+  .of_argwise hT.argwise
 
 /-- **The `KU` of an application that a class without a node observes is, after the definitions,
 an application of a head the criteria split, to patterns whose normal forms are the arguments**,

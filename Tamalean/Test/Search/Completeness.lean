@@ -993,6 +993,34 @@ info: 'Tamalean.Core.Refutation.Search.BuiltFromSolved.realized' depends on axio
 #print axioms BuiltFromSolved.realized
 
 /--
+info: 'Tamalean.Core.Refutation.Search.CarrierCertificate.builtRealized' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in
+#print axioms CarrierCertificate.builtRealized
+
+/--
+info: 'Tamalean.Core.Refutation.Search.RealizedResidual.or_apart' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms RealizedResidual.or_apart
+
+/--
+info: 'Tamalean.Core.Refutation.Search.CriteriaScope.splitArgwise' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms CriteriaScope.splitArgwise
+
+/--
+info: 'Tamalean.Core.Refutation.Search.CriteriaScope.bindersShared_of_residual' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in
+#print axioms CriteriaScope.bindersShared_of_residual
+
+/--
 info: 'Tamalean.Core.Refutation.Search.BuiltFromSolved.holdsB_chain_of_edge' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
@@ -2350,6 +2378,22 @@ info: [`Tamalean.Core.Refutation.Search.CarrierGaps.equation, `Tamalean.Core.Ref
 /-- info: (5, 5) -/
 #guard_msgs in
 #eval markedFields ``CarrierGaps
+
+open Tamalean.Core.Witness Tamalean.Core.Refutation.Checker in
+/-- **The gap `realized` as main stated it gives the narrowed one**: the narrowing adds only the
+premise `RealizedResidual`, and `BuiltFromSolved` reads neither `SolvedPre` nor `TermFacts`. -/
+example {Sig : GProtocolSignature} {registry : GRuleRegistry Sig}
+    (old : ∀ {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig}
+      {l : OpenLeaf Sig} {w : List (StepD Sig)} {rz : Realization Sig},
+      AnyCriteriaScope registry D ctx₀ → LemmasHold registry lemmas →
+      BuiltFromSolved registry D lemmas ctx₀ l w rz →
+      CtxRealized registry (traceOfD registry w) l.ctx.withoutLast) :
+    ∀ {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig}
+      {l : OpenLeaf Sig} {w : List (StepD Sig)} {rz : Realization Sig},
+      AnyCriteriaScope registry D ctx₀ → LemmasHold registry lemmas →
+      BuiltFromSolved registry D lemmas ctx₀ l w rz → RealizedResidual registry D l.ctx →
+      CtxRealized registry (traceOfD registry w) l.ctx.withoutLast :=
+  fun S hlem hB _ => old S hlem hB
 
 /-- info: (7, 0) -/
 #guard_msgs in

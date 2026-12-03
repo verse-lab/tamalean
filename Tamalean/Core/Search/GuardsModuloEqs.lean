@@ -1163,7 +1163,7 @@ theorem mem_matchEqGuards_of_guardedOfN {registry : GRuleRegistry Sig} {X : Ctx 
       have hdx : d.1 = x := by simpa using List.find?_some hf
       have hmeta : ∀ a b, Constraint.formula (.atom true (.mEq a b)) ∈ readCtx X →
           ∀ m ∈ a.metas ++ b.metas, m ∉ g.xs := fun a b hab m hm =>
-        hapart true _ hab m (by
+        hapart _ hab m (by
           simpa [NNFFormula.termMetas, NNFFormula.toTrace, FormulaAtom.toTrace,
             TraceFormula.termMetas] using hm)
       have := (ctxDefs_both_of registry.theory (fun q => ∀ m ∈ q.metas, m ∉ g.xs)
