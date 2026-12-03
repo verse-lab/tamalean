@@ -2,6 +2,7 @@ module
 
 public import Tamalean.Core.Search.Genericity
 public import Tamalean.Core.Theory.NamesKept
+public import Tamalean.Engine.Proof.Constraints.SortedClash
 import Tamalean.Core.Theory.DestructorMatchSound
 import Tamalean.Core.Theory.RTheorySound
 
@@ -399,6 +400,73 @@ theorem GTheory.TableHeadsKept.of_nil {T : GTheory Sig} (h : T.variants = []) :
 
 variable (R : RTheory Sig.toGTermSignature) (D : DestructorRules Sig.toGTermSignature)
   (hc : R.Composable) (hd : D.DisjointFrom R)
+
+/-- **Every normal-form pattern of a case of the table is an application of the table's own symbol
+at the table's arity**: Diffie–Hellman's `exp(?0, ?1)`, a ground equation's head applied to
+metavariables. -/
+@[expose] def SymbolVariants.SelfHeaded {TSig : GTermSignature} (V : SymbolVariants TSig) : Prop :=
+  ∀ c ∈ V.cases, ∀ p ∈ c.normal, ∃ qs, p = .func V.sym qs ∧ qs.length = V.arity
+
+/-- **Every head of a normal-form pattern of the carrier's tables has a table at that number of
+arguments** (`Checker.variantsOf`).  The checker writes a case's normal-form conditions at those
+patterns, so a condition a split writes is at an application whose symbol has a table the search
+can evaluate.  Every carrier the frontend builds has it by construction: each table's normal-form
+patterns are its own symbol's (`SymbolVariants.SelfHeaded`), Diffie–Hellman's
+(`Theories.DHGroup.expVariants_selfHeaded`) and the ground equations' heads'
+(`GroundRules.ruleVariants_selfHeaded`), and the layer of a model's equations keeps that
+(`RTheory.withDestructors_tableHeadsTabled`). -/
+@[expose] def GTheory.TableHeadsTabled (T : GTheory Sig) : Prop :=
+  ∀ V ∈ T.variants, ∀ c ∈ V.cases, ∀ f qs, GTermPattern.func f qs ∈ c.normal →
+    (Refutation.Checker.variantsOf T f qs.length).isSome = true
+
+/-- **A carrier whose tables are each headed by their own symbol has the law**: the table itself
+is one at the head and the number of arguments. -/
+theorem GTheory.TableHeadsTabled.of_selfHeaded {T : GTheory Sig}
+    (h : ∀ V ∈ T.variants, V.SelfHeaded) : T.TableHeadsTabled := by
+  intro V hV c hc f qs hq
+  obtain ⟨qs', heq, hlen⟩ := h V hV c hc _ hq
+  cases heq
+  unfold Refutation.Checker.variantsOf
+  exact List.find?_isSome.mpr ⟨V, hV, by simp [hlen]⟩
+
+/-- **A carrier without a table of variants has the law**, vacuously. -/
+theorem GTheory.TableHeadsTabled.of_nil {T : GTheory Sig} (h : T.variants = []) :
+    T.TableHeadsTabled := by
+  intro V hV
+  rw [h] at hV
+  cases hV
+
+/-- **The table of a ground equation's head is headed by the head**: its normal-form pattern is the
+bare application, to as many metavariables as the rule has arguments. -/
+theorem GroundRules.ruleVariants_selfHeaded {TSig : GTermSignature} (r : GRewriteRule TSig) :
+    (GroundRules.ruleVariants r).SelfHeaded := by
+  intro c hc p hp
+  simp only [GroundRules.ruleVariants, List.mem_cons, List.not_mem_nil, or_false] at hc
+  rcases hc with rfl | rfl
+  · cases hp
+  · simp only [List.mem_singleton] at hp
+    subst hp
+    exact ⟨_, rfl, by simp [GroundRules.ruleVariants]⟩
+
+/-- **The layer of a model's equations keeps the law**, where the base theory's own tables are
+headed by their symbols: its other tables are the ground equations' heads'
+(`GroundRules.ruleVariants_selfHeaded`). -/
+theorem RTheory.withDestructors_tableHeadsTabled
+    (hR : ∀ V ∈ R.variants, V.SelfHeaded) :
+    (GTheory.ofRTheory (RTheory.withDestructors R D hc hd)).TableHeadsTabled := by
+  refine GTheory.TableHeadsTabled.of_selfHeaded fun V hV => ?_
+  rcases List.mem_append.mp hV with hV | hV
+  · exact hR V hV
+  · obtain ⟨r, -, rfl⟩ := List.mem_map.mp hV
+    exact GroundRules.ruleVariants_selfHeaded r
+
+/-- **A composable rewrite theory without a table of its own, with the layer of a model's
+equations, has the law**: xor, multiset union and the free constructors. -/
+theorem RTheory.withDestructors_tableHeadsTabled_of_nil (hR : R.variants = []) :
+    (GTheory.ofRTheory (RTheory.withDestructors R D hc hd)).TableHeadsTabled :=
+  RTheory.withDestructors_tableHeadsTabled R D hc hd fun V hV => by
+    rw [hR] at hV
+    cases hV
 
 /-- **A composable rewrite theory with the layer of a model's equations has the law** where the
 base theory's own tables have it: the tables of the ground equations' heads have the bare

@@ -175,7 +175,8 @@ that substitutes definitions as soon as it has them, as `certify`'s does by defa
 
 **The carrier's certificate** (`CarrierCertificate`): the scope asks nothing of the carrier; the
 statements take its certificate beside the scope.  It holds the laws the frontend proves for every
-model (`TableLaws`, `SearchFacts`, `Normalization.Generic`, `GTheory.NamesKept`) and the gaps (`CarrierGaps`): each the
+model (`TableLaws`, `SearchFacts`, `Normalization.Generic`, `GTheory.NamesKept`,
+`GTheory.TableHeadsKept`, `GTheory.TableHeadsTabled`) and the gaps (`CarrierGaps`): each the
 conclusion that a step of the proofs draws from a fact of the carrier that holds on a structural
 carrier and is false over Diffie–Hellman, stated for any carrier: that the trace read off a solved
 leaf realizes it; and, for each kind of failure whose move reads such a fact, that an open leaf
@@ -1739,9 +1740,9 @@ def BuiltFromSolved (registry : GRuleRegistry Sig)
 
 /-! ## The carrier's certificate
 
-What the statements take of the carrier.  Four laws the frontend proves for every model it
+What the statements take of the carrier.  Six laws the frontend proves for every model it
 builds, WireGuard's included (`TableLaws`, `SearchFacts`, `Normalization.Generic`,
-`GTheory.NamesKept`), and the gaps
+`GTheory.NamesKept`, `GTheory.TableHeadsKept`, `GTheory.TableHeadsTabled`), and the gaps
 (`CarrierGaps`): each the conclusion that a step of the proofs draws from a fact of the carrier
 that holds on a structural carrier and is false over Diffie–Hellman, stated for any carrier.  A
 structural carrier without a table of variants or a group, argument-wise at every constructor,
@@ -1930,9 +1931,10 @@ written by hand does.
   reads it by heads only (`irreducibleHead`).  Example: a source whose case brings
   `irreducibleAC (?0·?1)`, at a leaf where `?1` is defined as `inv(?0)`.
 * **`untabled`**: a condition at a symbol without a table of variants at its arity, which no move
-  splits: a head of a table's normal-form pattern that has no table (WireGuard's carrier has none,
-  `Examples/WireGuard/Completeness.lean`), or a head a graph source brings.  Example: a source whose
-  case brings `irreducible (inv(?0))`, at a leaf where `?0` is defined as `inv(?1)`.
+  splits, that a graph source brings of its own.  A head of a table's normal-form pattern has a
+  table (`GTheory.TableHeadsTabled`, a law of the certificate that every carrier the frontend
+  builds has by construction), so only a source written by hand brings one.  Example: a source
+  whose case brings `irreducible (inv(?0))`, at a leaf where `?0` is defined as `inv(?1)`.
 * **`substituted`**: a condition at a symbol with a table, which eager substitution leaves to the
   definitions (`SubstitutedResidual`). -/
 inductive ReducibleResidual (registry : GRuleRegistry Sig) (sources : List (GraphSource Sig))
@@ -1944,7 +1946,7 @@ inductive ReducibleResidual (registry : GRuleRegistry Sig) (sources : List (Grap
   | untabled (f : Sig.FunSym) (ps : List Sig.GTermPattern) :
       Constraint.irreducible (.func f ps) ∈ ctx → variantsOf registry.theory f ps.length = none →
       ps.length = Sig.funArity f →
-      (registry.theory.TableNormalHead f ∨ ∃ g ∈ sources, g.BringsHead registry.theory (false, f)) →
+      (∃ g ∈ sources, g.BringsHead registry.theory (false, f)) →
       ReducibleResidual registry sources ctx
   | substituted : SubstitutedResidual registry ctx → ReducibleResidual registry sources ctx
 
@@ -2122,6 +2124,15 @@ structure CarrierCertificate (registry : GRuleRegistry Sig) : Prop extends Carri
   is at `exp` (`Theories.DHGroup.withDestructors_tableHeadsKept`), the ground equations' at their
   heads (`RTheory.withDestructors_tableHeadsKept`). -/
   heads : registry.theory.TableHeadsKept
+  /-- **Every head of a normal-form pattern of the carrier's tables has a table at that number of
+  arguments** (`GTheory.TableHeadsTabled`).  The checker writes a split's normal-form conditions at
+  those patterns, so a condition of a leaf the search reaches that no graph source brings is at a
+  symbol with a table (`reducible_residual`).  It holds over every carrier without a table of
+  variants (`GTheory.TableHeadsTabled.of_nil`) and every carrier the frontend builds, whose tables
+  are each headed by their own symbol: Diffie–Hellman's by `exp`
+  (`Theories.DHGroup.withDestructors_tableHeadsTabled`), the ground equations' by their heads
+  (`RTheory.withDestructors_tableHeadsTabled`). -/
+  tabled : registry.theory.TableHeadsTabled
 
 /-- **Every context the checker reaches keeps the invariant**, from a seed that keeps it, over the
 certificate's carrier (`TableLaws.invariantOnReached`): no gap. -/
@@ -6987,7 +6998,8 @@ theorem reducible_residual {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
     {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
     {F : DeductionOrder.FreshRequirements registry R.deduction.deduction}
     (ht : TableLaws registry) (hsearch : SearchFacts registry) (hK : registry.theory.NamesKept)
-    (hT : registry.theory.TableHeadsKept) (S : Scope registry D ctx₀ heads R F)
+    (hT : registry.theory.TableHeadsKept) (htab : registry.theory.TableHeadsTabled)
+    (S : Scope registry D ctx₀ heads R F)
     {l : OpenLeaf Sig} (ho : OpenReachable registry D ctx₀ l) {p : Sig.GTermPattern}
     (hf : leafFailure registry D lemmas l = .ok (some (.equations (.reducible p)))) :
     HasMove registry D l ∨ ReducibleResidual registry D.graphSources l.ctx := by
@@ -7014,12 +7026,20 @@ theorem reducible_residual {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
   cases hfe
   cases hV : variantsOf registry.theory f ps.length with
   | none =>
-      -- a symbol without a table: a table's normal-form pattern, or a graph source, has it
-      refine .untabled f ps hp hV (GTermPattern.length_of_scope (ho.invariant.shape _ hp)) ?_
+      -- a symbol without a table: no table's normal-form pattern has it, which every such head
+      -- has (the certificate's law), so a graph source brings it
+      have hlen := GTermPattern.length_of_scope (ho.invariant.shape _ hp)
+      refine .untabled f ps hp hV hlen ?_
       rcases (horig _ hp : NormalOrigin registry.theory D.graphSources [] (false, f)) with
         ⟨-, h1⟩ | hsrc | hnil
-      · exact .inl h1
-      · exact .inr hsrc
+      · obtain ⟨V', hV', c, hc, qs, hq⟩ := h1
+        have hsome := htab V' hV' c hc f qs hq
+        have hqs : qs.length = Sig.funArity f :=
+          GTermPattern.length_of_scope (ht.tablesPass V' hV' c hc _
+            (by simp [Variant.patterns, hq]))
+        rw [hqs, ← hlen, hV] at hsome
+        cases hsome
+      · exact hsrc
       · cases hnil
   | some V =>
   refine .substituted ?_
@@ -7244,20 +7264,16 @@ theorem reducible_residual {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
 
 /-- **Where the data's graph sources are the entries of a table of the scope and of a table of
 premise goals of the scope, a residual case of a normal-form condition is one eager substitution
-leaves** (`SubstitutedResidual`), over a carrier every head of whose tables' normal-form patterns
-has a table at its arity: no entry brings a normal-form condition of its own
+leaves** (`SubstitutedResidual`): no entry brings a normal-form condition of its own
 (`TableScope.not_bringsHead`, `PremiseTableScope.not_bringsHead`), so neither `ac` nor `untabled`
 occurs.  The frontend registers a model's tables so (`SourceEntry.graphSources`,
-`SourceEntry.graphSourcesWithPremises`), and WireGuard's carrier has such tables
-(`Examples/WireGuard/Completeness.lean`). -/
+`SourceEntry.graphSourcesWithPremises`). -/
 theorem ReducibleResidual.substituted_of_tables {registry : GRuleRegistry Sig}
     {D D₁ D₂ : CriteriaData Sig} {table premises : List (SourceEntry Sig)}
     (ht : TableLaws registry) (hts : TableScope registry D₁ table)
     (hp : PremiseTableScope registry D₂ premises)
     (hsrc : D.graphSources =
       SourceEntry.graphSources table ++ SourceEntry.graphSourcesWithPremises premises)
-    (htab : ∀ f, registry.theory.TableNormalHead f →
-      (variantsOf registry.theory f (Sig.funArity f)).isSome = true)
     {ctx : Ctx Sig} (h : ReducibleResidual registry D.graphSources ctx) :
     SubstitutedResidual registry ctx := by
   have hnone : ∀ g ∈ D.graphSources, ∀ k, ¬ g.BringsHead registry.theory k := by
@@ -7272,12 +7288,9 @@ theorem ReducibleResidual.substituted_of_tables {registry : GRuleRegistry Sig}
   | ac f ps _ hb =>
       obtain ⟨g, hg, hb⟩ := hb
       exact absurd hb (hnone g hg _)
-  | untabled f ps _ hV hlen horig =>
-      rcases horig with htn | ⟨g, hg, hb⟩
-      · have := htab f htn
-        rw [← hlen, hV] at this
-        cases this
-      · exact absurd hb (hnone g hg _)
+  | untabled f ps _ _ _ horig =>
+      obtain ⟨g, hg, hb⟩ := horig
+      exact absurd hb (hnone g hg _)
   | substituted h => exact h
 
 /-- **No open leaf has a reducible instance of a normal-form condition**, over a carrier without
@@ -7506,7 +7519,7 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
       | sort c =>
           exact (sort_residual C.tables C.search C.names S ho hf).elim id fun h => C.sort S ho h hf
       | reducible p =>
-          exact (reducible_residual C.tables C.search C.names C.heads S ho hf).elim id
+          exact (reducible_residual C.tables C.search C.names C.heads C.tabled S ho hf).elim id
             fun h => C.reducible S ho h hf
   | graph f =>
       cases f with
@@ -8536,6 +8549,7 @@ theorem CarrierCertificate.of_structural {registry : GRuleRegistry Sig}
     search := CF.search
     generic := CF.terms.generic
     names := .of_structural hT.1
-    heads := .of_nil hT.2.1 }
+    heads := .of_nil hT.2.1
+    tabled := .of_nil hT.2.1 }
 
 end Tamalean.Core.Refutation.Search

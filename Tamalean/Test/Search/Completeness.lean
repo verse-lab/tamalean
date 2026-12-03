@@ -2351,7 +2351,7 @@ info: [`Tamalean.Core.Refutation.Search.CarrierGaps.equation, `Tamalean.Core.Ref
 #guard_msgs in
 #eval markedFields ``CarrierGaps
 
-/-- info: (6, 0) -/
+/-- info: (7, 0) -/
 #guard_msgs in
 #eval markedFields ``CarrierCertificate
 
@@ -2374,7 +2374,7 @@ meta def documentedFields (n : Name) : MetaM (Nat × Nat) := do
 #guard_msgs in
 #eval documentedFields ``CarrierFacts
 
-/-- info: (6, 5) -/
+/-- info: (7, 6) -/
 #guard_msgs in
 #eval documentedFields ``CarrierCertificate
 
@@ -2435,6 +2435,11 @@ run_meta do
       ``Tamalean.Core.RTheory.withDestructors_tableHeadsKept,
       ``Tamalean.Theories.DHGroup.withDestructors_renamingKeeps_exp,
       ``Tamalean.Theories.DHGroup.withDestructors_tableHeadsKept,
+      ``Tamalean.Core.GTheory.TableHeadsTabled.of_selfHeaded,
+      ``Tamalean.Core.GroundRules.ruleVariants_selfHeaded,
+      ``Tamalean.Core.RTheory.withDestructors_tableHeadsTabled,
+      ``Tamalean.Theories.DHGroup.expVariants_selfHeaded,
+      ``Tamalean.Theories.DHGroup.withDestructors_tableHeadsTabled, ``reducible_residual,
       ``SearchUnmarked.unm_of_mem_acceptedMoves, ``SearchReachable.holds,
       ``SearchReachable.normalHeadsKept, ``OpenReachable.normalHeadsKept,
       ``GraphSource.normalHead_found, ``checkLeafPlan_reachedUnmarked, ``ReachedUnmarked.holds,
