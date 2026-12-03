@@ -46,6 +46,7 @@ import Tamalean.Core.Search.EncodedMatch
 public import Tamalean.Core.Search.RenamedNormal
 import Tamalean.Core.Search.EvaluationProgress
 public import Tamalean.Core.Search.SortProgress
+import Tamalean.Core.Search.PairProgress
 import Tamalean.Core.Search.VariableWalk
 import Tamalean.Core.Search.OpeningMoves
 import Tamalean.Core.Search.SeedSound
@@ -1820,7 +1821,12 @@ left:
 
 * **`unequated`**: the definition is not an equation of the leaf, but read off an equation between
   argument-wise applications (`isFresh(?x)` with `<?x, ?c> = <?a·?b, ?d>`): the search solves only
-  the leaf's equations as they stand.
+  the leaf's equations as they stand.  Unlike a definition by a symbol with a table the search
+  splits on (`acceptedMoves_ne_nil_of_unequated`), the search does not decompose that equation:
+  it decomposes an equation between pairs past the first step only where it hides a definition by
+  such a symbol (`hidesDefinition`), and a group's symbol has no such table here.  Past the first
+  step, from `isFresh(?0)`, `?5 = <?0, ?1>` and `?5 = <?2·?3, ?4>`, the substitution reaches
+  `<?2·?3, ?1> = <?0, ?1>` with no move (`Test/Checker/GroupMoves.lean`).
 * **`arity`**: a group of `t`'s head has an operation that is not binary or an inverse that is not
   unary, so the solution's applications are off their symbols' arities, data the search does not
   propose.  No carrier the frontend builds has one: WireGuard's group is checked by the kernel
@@ -1855,20 +1861,12 @@ marks (`irreducibleClash_of_sortedMarked`); a condition on an application of a s
 the search splits on is evaluated by its variants (`acceptedMoves_ne_nil_of_sortVariants`), and
 so is the definition of a metavariable the leaf sorts (`acceptedMoves_ne_nil_of_sortedDef`),
 which eager substitution leaves an application where the search has no move
-(`appliesSymbol_of_sortedDef`); a condition on an application of a group's symbol is named
-(`acceptedMoves_ne_nil_of_nameTerm`).
+(`appliesSymbol_of_sortedDef`), and where the definition is read off an equation between
+argument-wise applications rather than an equation of the leaf as it stands (`isFresh(?x)` with
+`<?x, ?c> = <exp(?b, ?e), ?d>`), the decomposition of that equation is a move
+(`acceptedMoves_ne_nil_of_unequated`), after which the definition is one; a condition on an
+application of a group's symbol is named (`acceptedMoves_ne_nil_of_nameTerm`).
 
-* **`unequated`**: the condition is on a metavariable whose definition is an application of a
-  symbol with a table the search splits on, read off an equation between argument-wise
-  applications rather than an equation of the leaf as it stands (`isFresh(?x)` with
-  `<?x, ?c> = <exp(?b, ?e), ?d>`): the evaluation replaces an equation of the leaf
-  (`checkDefVariantsReduction`), so the search does not propose it (`evaluationMoves`), and it
-  decomposes such an equation only before the first step (`equationMoves`).  The substitution
-  makes one where a metavariable is equated with two pairs: past the first step, from
-  `isFresh(?0)`, `?5 = <?0, ?1>` and `?5 = <exp(?2, ?3), ?4>` the search reaches
-  `<exp(?2, ?3), ?1> = <?0, ?1>` and has no move, at a leaf with a solution (`?3 = one`).  The
-  unification of a chase keeps a sorted parameter's equation with an application as an equation
-  of its own (`unifyTerm`), which the evaluation reads.
 * **`groupDefined`**: the condition is on a metavariable whose definition is an application of a
   symbol of a group the carrier records, which the search does not solve (`GroupUnsolved`).
   Where the definition is an equation of the leaf in which an unsorted metavariable has
@@ -1887,12 +1885,6 @@ which eager substitution leaves an application where the search has no move
   `DH-neutral` and `true` are constants. -/
 inductive SortResidual (registry : GRuleRegistry Sig) (ctx : Ctx Sig) :
     GTermCondition Sig.toGTermSignature → Prop where
-  | unequated (c : GTermCondition Sig.toGTermSignature) (x : TermMetaId) (h : Sig.FunSym)
-      (bs : List Sig.GTermPattern) : condPattern c = .metaVar x →
-      defsSubst (ctxDefs registry.theory ctx) x = .func h bs →
-      (splitVariantsOf registry.theory h bs.length).isSome = true →
-      (¬ ∃ d ∈ ctx, isEquationOf (.func h bs) (.metaVar x) d = true) →
-      SortResidual registry ctx c
   | groupDefined (c : GTermCondition Sig.toGTermSignature) (x : TermMetaId) (h : Sig.FunSym)
       (bs : List Sig.GTermPattern) : condPattern c = .metaVar x →
       defsSubst (ctxDefs registry.theory ctx) x = .func h bs →
@@ -1928,8 +1920,10 @@ the search splits on, as an equation of the leaf as it stands, its evaluation is
   metavariables, defined by an application, which the search does not substitute.  Its sort
   condition `c` fails too, and is a residual case of the sort conditions (`SortResidual`): the
   other cases have a move or a closer (`sort_residual_of_unmet`).  Example:
-  `irreducible (exp(?0, ?6))`, `isFresh(?0)` and `<exp(?2, ?3), ?1> = <?0, ?1>`, where `?0` is
-  defined as `exp(?2, ?3)` off the equation between pairs (`SortResidual.unequated`).
+  `irreducible (exp(?2, ?6))` with `isFresh(?2)` and `?0·?0·?1·?1·?1 = ?2`, where `?2` is defined
+  by a group term (`SortResidual.groupDefined`).  A definition read off an equation between pairs,
+  `isFresh(?0)` with `<exp(?2, ?3), ?1> = <?0, ?1>`, is no longer one: the search decomposes that
+  equation (`acceptedMoves_ne_nil_of_unequated`).
 * **`unnormal`**: the definitions are substituted as far as the search substitutes them: every
   metavariable of the condition is undefined, or defined by a term whose instances need not be
   normal forms, whose own metavariables are undefined; and the resolution of an argument, read with
@@ -2175,14 +2169,14 @@ structure CarrierGaps (registry : GRuleRegistry Sig) : Prop where
   an application a normal-form condition marks are closed (`openSortClash`, `variantSortClash`,
   `irreducibleClash`); an application of a symbol with a table the search splits on is evaluated,
   on the condition or on the definition of the metavariable it sorts (`sortVariants`,
-  `defVariants`); and an application of a group's symbol is named (`nameTerm`).  What is left is
-  the move at each residual case (`SortResidual`): a sorted metavariable whose definition by such
-  an application is read off an equation between argument-wise applications, which the search
-  does not evaluate; a sorted metavariable defined by a group term that the search does not solve
-  (`GroupUnsolved`: the definition is read off another equation, the group's symbols are off the
-  arities 2 and 1, or no unsorted metavariable has coefficient `1` or `-1`, as in `isFresh(?2)`
-  with `?0·?0·?1·?1·?1 = ?2`, which has no move), where an unsorted metavariable of coefficient
-  `±1` in an equation of the leaf gives the search's solution, a move
+  `defVariants`), once the equation between argument-wise applications the definition is read
+  off, if any, is decomposed (`decomposeTermEq`); and an application of a group's symbol is named
+  (`nameTerm`).  What is left is the move at each residual case (`SortResidual`): a sorted
+  metavariable defined by a group term that the search does not solve (`GroupUnsolved`: the
+  definition is read off another equation, the group's symbols are off the arities 2 and 1, or no
+  unsorted metavariable has coefficient `1` or `-1`, as in `isFresh(?2)` with
+  `?0·?0·?1·?1·?1 = ?2`, which has no move), where an unsorted metavariable of coefficient `±1` in
+  an equation of the leaf gives the search's solution, a move
   (`acceptedMoves_ne_nil_of_groupSolution`); and a head with arguments with neither a table nor a
   group, of which WireGuard's carrier has none.  Over a carrier argument-wise at every constructor there is no residual case
   (`movesAt_sort_of_argwise`).  Discharged by progress at Diffie–Hellman's heads (gap-map row 13)
@@ -2211,8 +2205,8 @@ structure CarrierGaps (registry : GRuleRegistry Sig) : Prop where
     `irreducible (inv(?0))`, at a leaf where `?0` is defined as `inv(?1)`);
   * `substituted`, `sorted`: a sorted metavariable of the condition, or of the definition of one of
     its metavariables, defined by an application, which the search does not substitute, whose sort
-    condition is a residual case of the sort conditions (`SortResidual`; `irreducible (exp(?0, ?6))`
-    with `isFresh(?0)` and `<exp(?2, ?3), ?1> = <?0, ?1>`);
+    condition is a residual case of the sort conditions (`SortResidual`; `irreducible (exp(?2, ?6))`
+    with `isFresh(?2)` and `?0·?0·?1·?1·?1 = ?2`);
   * `substituted`, `unnormal`: with the definitions substituted as far as the search substitutes
     them, an argument whose resolution, read with the check's names, is no normal form
     (`irreducible (exp(?1, ?2))` with `irreducible (exp('g', ?0))`, `?1 = exp('g', ?0)` and
@@ -5786,49 +5780,6 @@ theorem not_mem_metas_defsSubst {defs : List (TermMetaId × Sig.GTermPattern)}
     x ∉ (defsSubst defs x).metas :=
   fun hx => hac x (Relation.TransGen.single ⟨h, hx⟩)
 
-/-- A definition reads one equation of the context, in one orientation or the other. -/
-theorem orientWith_eq_some {defs : List (TermMetaId × Sig.GTermPattern)}
-    {p : Sig.GTermPattern × Sig.GTermPattern} {d : TermMetaId × Sig.GTermPattern}
-    (h : orientWith defs p = some d) : p = (.metaVar d.1, d.2) ∨ p = (d.2, .metaVar d.1) := by
-  obtain ⟨a, b⟩ := p
-  unfold orientWith at h
-  split at h <;> (repeat' split at h) <;> first | (cases h; done) | (cases h; simp_all)
-
-/-- The definitions read off a list of equations, after those already read, are those, or
-definitions of equations of the list. -/
-theorem mem_foldl_addDef :
-    ∀ (ps : List (Sig.GTermPattern × Sig.GTermPattern)) (defs : List (TermMetaId × Sig.GTermPattern))
-      (d : TermMetaId × Sig.GTermPattern), d ∈ ps.foldl addDef defs →
-      d ∈ defs ∨ ((.metaVar d.1 : Sig.GTermPattern), d.2) ∈ ps ∨ (d.2, .metaVar d.1) ∈ ps
-  | [], defs, d, h => .inl h
-  | p :: ps, defs, d, h => by
-      rw [List.foldl_cons] at h
-      rcases mem_foldl_addDef ps _ d h with h | h | h
-      · unfold addDef at h
-        split at h
-        · exact .inl h
-        · rename_i d' hd'
-          split at h
-          · exact .inl h
-          · rcases List.mem_cons.mp h with rfl | h
-            · rcases orientWith_eq_some hd' with rfl | rfl
-              · exact .inr (.inl List.mem_cons_self)
-              · exact .inr (.inr List.mem_cons_self)
-            · exact .inl h
-      · exact .inr (.inl (List.mem_cons_of_mem _ h))
-      · exact .inr (.inr (List.mem_cons_of_mem _ h))
-
-/-- **A definition of a context is one of its equations**, below the symbols at which the
-carrier normalizes argument-wise (`ctxEqPairs`), in one orientation or the other. -/
-theorem mem_ctxEqPairs_of_mem_ctxDefs {T : GTheory Sig} {ctx : Ctx Sig} {x : TermMetaId}
-    {t : Sig.GTermPattern} (h : (x, t) ∈ ctxDefs T ctx) :
-    (.metaVar x, t) ∈ ctxEqPairs T ctx ∨ (t, .metaVar x) ∈ ctxEqPairs T ctx := by
-  unfold ctxDefs at h
-  rcases mem_foldl_addDef _ [] _ h with h | h | h
-  · cases h
-  · exact .inl (List.mem_reverse.mp h)
-  · exact .inr (List.mem_reverse.mp h)
-
 /-- A metavariable of a pattern makes `patAnyMeta` hold of it. -/
 theorem patAnyMeta_of_mem {x : TermMetaId} :
     ∀ p : Sig.GTermPattern, x ∈ p.metas → patAnyMeta (· == x) p = true := by
@@ -7153,7 +7104,7 @@ theorem sort_residual_of_unmet {registry : GRuleRegistry Sig} {D : CriteriaData 
       · by_cases heq : ∃ d ∈ l.ctx, isEquationOf (.func h bs) (.metaVar x) d = true
         · exact (acceptedMoves_ne_nil_of_sortedDef hx hd' (by rw [← hdefs]; exact hqx) hs
             hunm heq hm).elim
-        · exact .unequated c x h bs hp hd' (by rw [hlen]; exact hs) heq
+        · exact (acceptedMoves_ne_nil_of_unequated hn hd' (by rw [hlen]; exact hs) heq hm).elim
       by_cases hg : registry.theory.groups.any (·.headed (.func h bs)) = true
       · -- the search solves the definition where an unsorted metavariable has coefficient `±1`
         have hxa : x ∈ atomMetas l.ctx := by
@@ -7185,8 +7136,10 @@ pattern:
 * a metavariable `?x`: it is defined, by an application where the search substitutes definitions
   (`appliesSymbol_of_sortedDef`), since `?x` is sorted.  Where `f` has a table the search splits
   on and the definition is an equation of the leaf as it stands, its evaluation is a move
-  (`acceptedMoves_ne_nil_of_sortedDef`); else it is a residual case (`unequated`,
-  `groupDefined`, `otherHead`);
+  (`acceptedMoves_ne_nil_of_sortedDef`); where the definition is read off an equation between
+  argument-wise applications instead, the decomposition of that equation is a move
+  (`acceptedMoves_ne_nil_of_unequated`); else it is a residual case (`groupDefined`,
+  `otherHead`);
 * a name is no application. -/
 theorem sort_residual {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig}

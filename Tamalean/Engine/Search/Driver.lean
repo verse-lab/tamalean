@@ -654,9 +654,10 @@ theorem goalTiersFast_eq (registry : GRuleRegistry Sig)
 move: the substitution of a definition (`substitutionMove?`, where the criteria's data `D` asks for
 it); then the solution of an equation in a group (`groupSolveMove?`); then a collision of fresh
 values (`collisionMoves`); then a merge or an eager split the criteria's data `D` enables
-(`eagerMoves`); then, before the first step, a move that applies the goal's equations
-(`equationMoves`); then an instance of a guarded universal (`saturationStep?`).  Each tier takes
-the first move it accepts, alone, as Tamarin's simplifier runs before its heuristic. -/
+(`eagerMoves`); then, before the first step, a move that applies the goal's equations, and past
+it the decomposition of an equation between pairs that hides a definition (`equationMoves`); then
+an instance of a guarded universal (`saturationStep?`).  Each tier takes the first move it
+accepts, alone, as Tamarin's simplifier runs before its heuristic. -/
 @[expose] def simplificationMove? (registry : GRuleRegistry Sig)
     (D : CriteriaData Sig) (ctx : Ctx Sig) (memo : Memo Sig) (next : Supply) :
     Option (Reduction Sig × List (Supply × Ctx Sig)) :=
@@ -688,7 +689,9 @@ the first move it accepts, alone, as Tamarin's simplifier runs before its heuris
       | none => none with
   | some m => some m
   | none =>
-  -- the goal's equations first, and alone: Tamarin solves them before any goal
+  -- the goal's equations first, and alone: Tamarin solves them before any goal; past the first
+  -- step, an equation between pairs a substitution made that hides a definition, decomposed:
+  -- Tamarin's equation store splits it after every substitution
   match (equationMoves registry ctx).findSome? fun r =>
       match prunedCases registry next ctx r with
       | some [] => some (r, [])

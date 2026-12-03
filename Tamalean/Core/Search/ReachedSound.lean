@@ -73,7 +73,10 @@ theorem ne_solveAction_of_mem_equationMoves {registry : GRuleRegistry Sig} {ctx 
   unfold equationMoves at h
   dsimp only at h
   split at h
-  · cases h
+  · unfold argwiseEquationMoves at h
+    obtain ⟨_, -, h⟩ := List.mem_filterMap.mp h
+    repeat' split at h
+    all_goals cases h
   split at h
   · cases h
   rcases List.mem_append.mp h with h | h
@@ -95,7 +98,10 @@ theorem ne_chainStep_of_mem_equationMoves {registry : GRuleRegistry Sig} {ctx : 
   unfold equationMoves at h
   dsimp only at h
   split at h
-  · cases h
+  · unfold argwiseEquationMoves at h
+    obtain ⟨_, -, h⟩ := List.mem_filterMap.mp h
+    repeat' split at h
+    all_goals cases h
   split at h
   · cases h
   rcases List.mem_append.mp h with h | h
@@ -116,7 +122,10 @@ theorem ne_solvePremise_of_mem_equationMoves {registry : GRuleRegistry Sig} {ctx
   unfold equationMoves at h
   dsimp only at h
   split at h
-  · cases h
+  · unfold argwiseEquationMoves at h
+    obtain ⟨_, -, h⟩ := List.mem_filterMap.mp h
+    repeat' split at h
+    all_goals cases h
   split at h
   · cases h
   rcases List.mem_append.mp h with h | h

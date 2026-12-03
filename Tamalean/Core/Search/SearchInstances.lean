@@ -314,7 +314,11 @@ theorem ia_of_mem_equationMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
   unfold equationMoves at h
   dsimp only at h
   split at h
-  · cases h
+  · unfold argwiseEquationMoves at h
+    exact ia_of_mem_filterMap (fun _ _ h => by
+      repeat' split at h
+      all_goals cases h
+      trivial) h
   split at h
   · cases h
   rcases List.mem_append.mp h with h | h
