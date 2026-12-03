@@ -28,7 +28,7 @@ over xor:
    closed by the divisibility test; `?x·?x = ~a·~a` and `?x·?x·?y·?y·?y = ~a`, whose metavariables
    all have coefficients other than `±1`, have no move yet;
 4. **under Tamarin's ranking** (`Heuristic.tamarinSmart`), which sees the moves of every tier at
-   once (`Search.acrossTierMoves`): the naming is ranked with the moves that have no goal in
+   once (`Search.goalMovesAcross`): the naming is ranked with the moves that have no goal in
    Tamarin, whose unification answers a sort condition on a product, not as a split;
 5. the axioms of the soundness theorem.
 -/
@@ -190,12 +190,20 @@ private def productAndKnowledge : Ctx S :=
 /-- The criteria's data with Tamarin's ranking. -/
 private def smart : CriteriaData S := { heuristic := Heuristic.tamarinSmart registry }
 
-/-- The tags of the moves `ms` at `productAndKnowledge`, in the order of the criteria's data
-`D`. -/
-private def ordered (D : CriteriaData S) (ms : List (Reduction S × List (Supply × Ctx S))) :
-    List String :=
-  (Search.orderMoves registry D productAndKnowledge {} (Supply.ofCtx productAndKnowledge)
-    ms).map (Search.reductionTag ·.1)
+/-- The tags of the moves the search may take at `productAndKnowledge`, in the order of the
+criteria's data `D`. -/
+private def ordered (D : CriteriaData S) : List String :=
+  (Search.pickedMoves registry D productAndKnowledge {}).map (Search.reductionTag ·.1)
+
+/-- The tags of the goal moves `gs` at `productAndKnowledge` that the search takes, in the order of
+the criteria's data `D`. -/
+private def orderedGoals (D : CriteriaData S) (gs : List (Search.GoalMove S)) : List String :=
+  ((Search.orderGoalMoves registry D productAndKnowledge {} (Supply.ofCtx productAndKnowledge)
+    gs).filterMap Search.GoalMove.taken).map (Search.reductionTag ·.1)
+
+/-- The goal moves at `productAndKnowledge`, with the criteria's data `D`. -/
+private def goals (D : CriteriaData S) : List (Search.GoalMove S) :=
+  Search.goalMovesAcross registry D productAndKnowledge {} (Supply.ofCtx productAndKnowledge)
 
 /-- Tamarin's ranking's keys of the moves the search offers at `productAndKnowledge`. -/
 private def smartKeys : List (List Int) :=
@@ -206,15 +214,16 @@ private def smartKeys : List (List Int) :=
   | some keys => keys { «lemma» := "", depth := 0, ctx := productAndKnowledge } cs
   | none => []
 
--- the search's own order: the naming alone, as the first fallback tier, before the raw attacker
--- move on `KU(?2)`
-#guard ordered {} (Search.acceptedMoves registry {} productAndKnowledge {}) == ["nameTerm"]
--- Tamarin's ranking is offered both (`acrossTierMoves`), and takes the naming first in either
--- order
-#guard ordered smart (Search.acceptedMoves registry smart productAndKnowledge {}) ==
-  ["nameTerm", "solveAction"]
-#guard ordered smart (Search.acceptedMoves registry smart productAndKnowledge {}).reverse ==
-  ["nameTerm", "solveAction"]
+-- the search's own order: the naming first, as the first fallback tier, before the raw attacker
+-- move on `KU(?2)`, and the search takes it
+#guard ordered {} == ["nameTerm", "solveAction"]
+#guard (Search.pickedMove? registry {} productAndKnowledge {}).map (Search.reductionTag ·.1) ==
+  some "nameTerm"
+-- Tamarin's ranking is offered both at once (`goalMovesAcross`), and takes the naming first in
+-- either order
+#guard ordered smart == ["nameTerm", "solveAction"]
+#guard orderedGoals smart (goals smart) == ["nameTerm", "solveAction"]
+#guard orderedGoals smart (goals smart).reverse == ["nameTerm", "solveAction"]
 -- the naming answers no goal of Tamarin's: its class is `0`, before the `KU` of a fresh value
 -- (class `8`), where a split of at most three cases would be `9`
 #guard Search.moveGoalView productAndKnowledge (.nameTerm (.isFresh (multP (mv 0) (mv 1)))) ==

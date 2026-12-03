@@ -54,7 +54,7 @@ variable {Sig : GProtocolSignature}
 
 namespace OpeningMoves
 
-open FormulaMoves (mem_of_mem_dedupFirstAux searchAccept searchAccept_fst)
+open FormulaMoves (mem_of_mem_dedupFirstAux)
 open AttackerMoves (mem_of_mem_kuDiscipline mem_of_partition mem_of_mem_filterMap_searchAccept)
 
 /-- No equation is solved in a group over a carrier without one. -/
@@ -748,7 +748,7 @@ theorem acceptedMoves_ne_nil_of_not_openedIn_msg {registry : GRuleRegistry Sig}
   -- the opening, the chase it is, and that the search accepts it
   suffices ∃ r, formulaMove? registry.theory (readCtx l.ctx) l.memo φ = some (some r) ∧
       (∀ s A, r ≠ .solveAction s A) ∧ r.dataChecked = true ∧
-      (FormulaMoves.searchAccept registry D l.next l.ctx r).isSome = true by
+      (searchAccept registry D l.next l.ctx r).isSome = true by
     obtain ⟨r, hr, -, hd, ha⟩ := this
     exact FormulaMoves.acceptedMoves_ne_nil_of_chase
       (FormulaMoves.mem_chaseMoves_of_mem_formulaMoves (FormulaMoves.mem_formulaMoves hmem hr))

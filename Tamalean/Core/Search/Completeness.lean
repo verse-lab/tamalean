@@ -5967,8 +5967,11 @@ theorem acceptedMoves_ne_nil_of_substitutionMove? {registry : GRuleRegistry Sig}
     {memo : Memo Sig} {next : Supply} (h : (substitutionMove? registry D ctx next).isSome = true) :
     acceptedMoves registry D ctx memo next ≠ [] := by
   obtain ⟨m, hm⟩ := Option.isSome_iff_exists.mp h
+  have hs : simplificationMove? registry D ctx memo next = some m := by
+    unfold simplificationMove?
+    rw [hm]
   unfold acceptedMoves rankedMoves
-  rw [hm]
+  rw [hs]
   simp [FormulaMoves.dck_of_substitutionMove? hm]
 
 /-- A fresh name a node of the context takes is the term of one of its `Fr` premises. -/

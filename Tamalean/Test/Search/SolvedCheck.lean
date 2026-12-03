@@ -1134,7 +1134,7 @@ example : tamarinProperty All m n #i. Sent(m, n) @ #i
 /-! **An attack past the chase bound.**  The pair of the two names, swapped, is not secret
 either.  The attack needs the attacker's knowledge of three fresh names, a third chase of a fact
 of one shape on a path, which the search defers past `chaseBound` and takes where it has no other
-move (`Search.deferredMoves`): its one open leaf is solved, and `certify` prints the attack,
+move (`Search.goalTiers`): its one open leaf is solved, and `certify` prints the attack,
 where the bound used to withhold the chase.  Another leaf took the second name of one `Send` for
 the first name of another, which identifies the two steps and then the two names: one `Send`
 that takes one fresh name twice.  No trace has such a step, and the search closes that leaf with
