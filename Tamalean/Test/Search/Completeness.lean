@@ -2440,7 +2440,14 @@ run_meta do
       ``GraphSource.normalHead_found, ``checkLeafPlan_reachedUnmarked, ``ReachedUnmarked.holds,
       ``checkLeafPlan_normalHeads, ``SourceEntry.headsKept_of_checks, ``TableScope.headsKept,
       ``PremiseTableScope.headsKept, ``leafPlanOf_of_planChecksR,
-      ``Tamalean.Core.Refutation.Checker.GraphSource.InScope.headsKept] do
+      ``Tamalean.Core.Refutation.Checker.GraphSource.InScope.headsKept,
+      ``SearchReachable.normalOrigins, ``OpenReachable.normalOrigins, ``normalOrigins_keeps,
+      ``GraphSource.originIn_at_use, ``checkLeafPlan_normalOrigins,
+      ``SourceEntry.not_bringsHead_of_checks, ``PremiseTableScope.not_bringsHead,
+      ``TableScope.not_bringsHead, ``ReducibleResidual.substituted_of_tables,
+      ``sort_residual_of_unmet, ``noMove_not_pending, ``pending_of_defMeta,
+      ``pending_of_unequated, ``sortMet_eq_false_of_appliesSymbol,
+      ``irreducible_substituteNormal_ne] do
     for ax in ← collectAxioms thm do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
         throwError "{thm} depends on the axiom {ax}"

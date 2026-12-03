@@ -325,6 +325,21 @@ the search stops at an open leaf with no move, which has a solution (`?3 = one`)
   | .ok _ => false
   | .error ls => ls.length == 1 && ls.all fun l => (acceptedMoves registry {} l.ctx l.memo l.next).isEmpty
 
+/- The same leaf with a normal-form condition on the sorted metavariable in front,
+`irreducible (exp(?0, ?6))`: the check reports that condition first, reducible at the check's values
+(`?0` is `exp(?2, ?3)` after the definitions), and the search stops with no move.  A residual case
+of the gap on normal-form conditions (`SubstitutedResidual.sorted`, whose sort condition is
+`SortResidual.unequated`); the leaf has a solution (`?3 = one`, `?2` a fresh name, `?6` other
+than `one`). -/
+#guard match synthPlanE registry {} 10 [.irreducible (expP (mv 0) (mv 6)), isFresh 0,
+    eq (mv 5) (pairP (mv 0) (mv 1)), eq (mv 5) (pairP (expP (mv 2) (mv 3)) (mv 4)), .last ⟨0⟩] with
+  | .ok _ => false
+  | .error ls => ls.length == 1 && ls.all fun l =>
+      (acceptedMoves registry {} l.ctx l.memo l.next).isEmpty &&
+        match SolvedForm.leafFailure registry {} [] l with
+        | Except.ok (some (.equations (.reducible _))) => true
+        | _ => false
+
 /-- None under a carrier with no table of variants (MinimalPSK's). -/
 example :
     evaluationMoves Tamalean.Examples.Minimal.MinimalPSK.registry

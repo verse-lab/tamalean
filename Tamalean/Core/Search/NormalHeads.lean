@@ -689,73 +689,85 @@ theorem checkLeafPlan_normalHeads {registry : GRuleRegistry Sig} [RegistryEviden
 
 /-! ## The entries of a source table -/
 
-/-- **What a formula adds to a case is at a head where the law holds** (`openAtoms`): atoms and
-sort conditions, no normal-form condition. -/
-theorem openAtoms_headKept (T : GTheory Sig) :
+/-- **A formula is no normal-form condition.** -/
+theorem cat_formula_ne_normal (φ : NNFFormula Sig) : (Constraint.formula φ).cat ≠ .normal := by
+  intro h
+  rcases cat_formula φ with h' | h' | h' | h' <;> rw [h'] at h <;> cases h
+
+/-- **What a formula adds to a case is no normal-form condition** (`openAtoms`): atoms and sort
+conditions. -/
+theorem openAtoms_cat :
     ∀ (σ : TermMetaId → Sig.GTermPattern) (ρ : TimeMetaId → TimeMetaId) (φ : NNFFormula Sig)
-      (next : Supply), ∀ d ∈ (openAtoms σ ρ φ next).2, d.HeadKept T
+      (next : Supply), ∀ d ∈ (openAtoms σ ρ φ next).2, d.cat ≠ .normal
   | σ, ρ, .atom true a, next, d, hd => by
       simp only [openAtoms, List.mem_singleton] at hd
       subst hd
-      trivial
+      exact cat_formula_ne_normal _
   | σ, ρ, .and l r, next, d, hd => by
       simp only [openAtoms, List.mem_append] at hd
       rcases hd with hd | hd
-      · exact openAtoms_headKept T σ ρ l next d hd
-      · exact openAtoms_headKept T σ ρ r _ d hd
+      · exact openAtoms_cat σ ρ l next d hd
+      · exact openAtoms_cat σ ρ r _ d hd
   | σ, ρ, .exM s x body, next, d, hd => by
       simp only [openAtoms, List.mem_append] at hd
       rcases hd with hd | hd
       · cases s <;> simp only [sortConditions, List.mem_singleton, List.not_mem_nil] at hd <;>
-          subst hd <;> trivial
-      · exact openAtoms_headKept T _ ρ body _ d hd
-  | σ, ρ, .exT i body, next, d, hd => openAtoms_headKept T σ _ body _ d hd
+          subst hd <;> simp [Constraint.cat]
+      · exact openAtoms_cat _ ρ body _ d hd
+  | σ, ρ, .exT i body, next, d, hd => openAtoms_cat σ _ body _ d hd
   | _, _, .tt, _, d, hd | _, _, .ff, _, d, hd | _, _, .atom false _, _, d, hd
   | _, _, .or _ _, _, d, hd | _, _, .allM _ _ _, _, d, hd
   | _, _, .allT _ _, _, d, hd => by simp [openAtoms] at hd
 
-/-- **What a formula of a leaf adds to its case is at a head where the law holds** (`caseAtoms`). -/
-theorem caseAtoms_headKept (T : GTheory Sig) (has opened : NNFFormula Sig → Bool) :
-    ∀ (φ : NNFFormula Sig) (next : Supply), ∀ d ∈ (caseAtoms has opened φ next).2, d.HeadKept T
+/-- **What a formula of a leaf adds to its case is no normal-form condition** (`caseAtoms`). -/
+theorem caseAtoms_cat (has opened : NNFFormula Sig → Bool) :
+    ∀ (φ : NNFFormula Sig) (next : Supply), ∀ d ∈ (caseAtoms has opened φ next).2,
+      d.cat ≠ .normal
   | .atom true a, next, d, hd => by
       simp only [caseAtoms, List.mem_singleton] at hd
       subst hd
-      trivial
+      exact cat_formula_ne_normal _
   | .and l r, next, d, hd => by
       simp only [caseAtoms, List.mem_append] at hd
       rcases hd with hd | hd
       · split at hd
         · simp at hd
-        · exact caseAtoms_headKept T has opened l next d hd
+        · exact caseAtoms_cat has opened l next d hd
       · split at hd
         · simp at hd
-        · exact caseAtoms_headKept T has opened r _ d hd
+        · exact caseAtoms_cat has opened r _ d hd
   | .exM s x body, next, d, hd => by
       simp only [caseAtoms] at hd
       split at hd
       · simp at hd
-      · exact openAtoms_headKept T _ id _ next d hd
+      · exact openAtoms_cat _ id _ next d hd
   | .exT i body, next, d, hd => by
       simp only [caseAtoms] at hd
       split at hd
       · simp at hd
-      · exact openAtoms_headKept T _ id _ next d hd
+      · exact openAtoms_cat _ id _ next d hd
   | .tt, _, d, hd | .ff, _, d, hd | .atom false _, _, d, hd | .or _ _, _, d, hd
   | .allM _ _ _, _, d, hd | .allT _ _, _, d, hd => by simp [caseAtoms] at hd
 
-/-- **What the formulas of a leaf add to its case is at a head where the law holds**
-(`leafAtoms`). -/
-theorem leafAtoms_headKept (T : GTheory Sig) (has opened : NNFFormula Sig → Bool) :
-    ∀ (leaf : Ctx Sig) (next : Supply), ∀ d ∈ (leafAtoms has opened leaf next).2, d.HeadKept T
+/-- **What the formulas of a leaf add to its case is no normal-form condition** (`leafAtoms`). -/
+theorem leafAtoms_cat (has opened : NNFFormula Sig → Bool) :
+    ∀ (leaf : Ctx Sig) (next : Supply), ∀ d ∈ (leafAtoms has opened leaf next).2,
+      d.cat ≠ .normal
   | [], _, d, hd => by simp [leafAtoms] at hd
   | c :: cs, next, d, hd => by
       simp only [leafAtoms, List.mem_append] at hd
       rcases hd with hd | hd
       · split at hd
         · simp at hd
-        · exact caseAtoms_headKept T has opened _ next d hd
+        · exact caseAtoms_cat has opened _ next d hd
         · simp at hd
-      · exact leafAtoms_headKept T has opened cs _ d hd
+      · exact leafAtoms_cat has opened cs _ d hd
+
+/-- **What the formulas of a leaf add to its case is at a head where the law holds**
+(`leafAtoms`): no normal-form condition (`leafAtoms_cat`). -/
+theorem leafAtoms_headKept (T : GTheory Sig) (has opened : NNFFormula Sig → Bool)
+    (leaf : Ctx Sig) (next : Supply) : ∀ d ∈ (leafAtoms has opened leaf next).2, d.HeadKept T :=
+  fun d hd => Constraint.headKept_of_cat (leafAtoms_cat has opened leaf next d hd)
 
 /-- **A case of an entry is at heads where the law holds or at the heads `H` where its leaf is**:
 without seeds the case is the leaf; with seeds it keeps some of the leaf's constraints, and adds

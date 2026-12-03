@@ -295,6 +295,45 @@ theorem normalHeadsKept {ctx₀ : Ctx protocolSig} {l : OpenLeaf protocolSig}
     SolvedForm.NormalHeadsKept registry l.ctx :=
   OpenReachable.normalHeadsKept registry_tableLaws registry_searchFacts registry_tableHeads S hl
 
+/-! ## The normal-form conditions the gap `reducible` names
+
+Every normal-form condition of a leaf the search reaches is `irreducible` at the head of a
+normal-form pattern of one of the carrier's tables, or at a head a graph source brings of its own
+(`OpenReachable.normalOrigins`); the entries of WireGuard's tables bring none, and every such head
+of WireGuard's tables has a table at its arity.  So over WireGuard's data the gap
+`CarrierGaps.reducible` is asked only at the cases eager substitution leaves
+(`SubstitutedResidual`). -/
+
+/-- **Every head of a normal-form pattern of WireGuard's tables has a table at its arity**: `exp`,
+and the ground equation's `verify`. -/
+theorem tableNormalHeads_tabled : ∀ f, registry.theory.TableNormalHead f →
+    (variantsOf registry.theory f (protocolSig.funArity f)).isSome = true := by
+  rintro f ⟨V, hV, c, hc, qs, hq⟩
+  have h : registry.theory.variants.all (fun V => V.cases.all fun c => c.normal.all fun p =>
+      match p with
+      | .func f _ => (variantsOf registry.theory f (protocolSig.funArity f)).isSome
+      | _ => true) = true := by
+    decide +kernel
+  simpa using List.all_eq_true.mp (List.all_eq_true.mp (List.all_eq_true.mp h V hV) c hc) _ hq
+
+/-- **Over WireGuard's data a residual case of a normal-form condition is one eager substitution
+leaves** (`ReducibleResidual.substituted_of_tables`): neither a condition up to the arrangement of
+AC factors nor one at a symbol without a table occurs. -/
+theorem reducibleResidual_substituted {ctx : Ctx protocolSig}
+    (h : ReducibleResidual registry D.graphSources ctx) : SubstitutedResidual registry ctx :=
+  ReducibleResidual.substituted_of_tables (D := D) registry_tableLaws tableScope
+    registry_premiseTableScope rfl tableNormalHeads_tabled h
+
+/-- Why a residual case `unnormal` can remain where the definitions are substituted: the checker
+writes `?2 = ?3·~4` in normal form, its metavariables read as names after the condition's, but the
+check reads `?3` as a name above every name of the condition, and a product orders its factors by
+their names, so `?3·~4` read so is no normal form. -/
+example : normPat registry.theory (.func .mult [.metaVar ⟨3⟩, .fresh 4]) =
+      .func .mult [.metaVar ⟨3⟩, .fresh 4] ∧
+    registry.theory.normTerm (.func .mult [.fresh 8, .fresh 4]) =
+      .func .mult [.fresh 4, .fresh 8] := by
+  decide +kernel
+
 /-- **WireGuard's criteria are in the scope**: the built-in criteria over Diffie–Hellman, with their
 forbidden patterns, and a search that substitutes definitions as soon as it has them. -/
 theorem criteriaScope :
@@ -515,6 +554,13 @@ theorem refinedModelScope (gaps : CarrierGaps registry) : ModelScope registry Dr
     tables := ⟨fun s => by cases s <;> decide +kernel, fun a => by cases a <;> decide +kernel⟩
     names := by decide +kernel
     frTakesAtom := by decide +kernel }
+
+/-- **Over the data with the refined table, too, a residual case of a normal-form condition is one
+eager substitution leaves.** -/
+theorem refinedReducibleResidual_substituted {ctx : Ctx protocolSig}
+    (h : ReducibleResidual registry Dr.graphSources ctx) : SubstitutedResidual registry ctx :=
+  ReducibleResidual.substituted_of_tables (D := Dr) registry_tableLaws refinedTableScope
+    registry_premiseTableScope rfl tableNormalHeads_tabled h
 
 /-- WireGuard's criteria, with the refined table, are in the scope. -/
 theorem refinedCriteriaScope :
