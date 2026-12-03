@@ -78,7 +78,9 @@ def sortByVal : List TermMetaId → List TermMetaId
 /-! ## The identifications an equation admits -/
 
 /-- An assignment fits `l = r` if the two sides are equal under it (modulo the theory) and it
-identifies no two metavariables the context knows to be distinct. -/
+identifies no two metavariables the context knows to be distinct.  What the proofs read; the
+checker tests the pairs the equation splits into (`assignmentFitsPairs`), which is the same test
+(`assignmentFitsPairs_eq`). -/
 def assignmentFits (T : GTheory Sig) (defs : List (TermMetaId × Sig.GTermPattern)) (n : Nat)
     (neqs : List (Sig.GTermPattern × Sig.GTermPattern)) (ms : List TermMetaId)
     (l r : Sig.GTermPattern) (A : List (TermMetaId × TermMetaId)) : Bool :=
@@ -90,14 +92,94 @@ def assignmentFits (T : GTheory Sig) (defs : List (TermMetaId × Sig.GTermPatter
 def eqMetas (l r : Sig.GTermPattern) : List TermMetaId :=
   sortByVal (l.metas ++ r.metas).eraseDups
 
+/-! ## The equation in parts
+
+The two sides of an equation such as WireGuard's chain of keys, `kdf(kdf(…, g^(x·y)), …)`, are
+applications of symbols at which the carrier normalizes argument-wise (`GTheory.argwise`) down to
+a few terms of the theory.  Two such applications are one term modulo the theory exactly when their
+heads are one symbol of one arity and their arguments are pairwise one term, under every
+identification of the metavariables as well.  So the comparison of an identification's two sides is
+the comparison of the pairs the equation splits into there (`argwisePairs`), the pairs that are one
+pattern left out; and an identification whose first pair differs is rejected without the other
+pairs being normalized.  A pair has few metavariables of its own, and whether it is one term
+under an identification depends only on how that identification groups them: so each pair is
+compared once for each grouping of its own metavariables (`pairFits`), and an identification of all
+of them is looked up there.  It is the same test (`assignmentFitsPairs_eq`, `fittingAssignments_eq`):
+the kernel normalized both whole sides for each of up to 203 identifications of six nonces. -/
+
+mutual
+/-- **The pairs `l = r` splits into at argument-wise heads**: where both sides are applications of
+argument-wise symbols, the pairs of their arguments in turn when the symbols and arities are one,
+and `none` (no identification makes them one term) when they differ; any other two sides as one
+pair, but none where they are one pattern. -/
+def argwisePairs (aw : Sig.FunSym → Bool) :
+    Sig.GTermPattern → Sig.GTermPattern → Option (List (Sig.GTermPattern × Sig.GTermPattern))
+  | .func f as, .func g bs =>
+      if aw f && aw g then
+        if f = g ∧ as.length = bs.length then argwisePairsList aw as bs else none
+      else if (GTermPattern.func f as : Sig.GTermPattern) = .func g bs then some []
+      else some [(.func f as, .func g bs)]
+  | p, q => if p = q then some [] else some [(p, q)]
+
+/-- `argwisePairs` of the arguments, position by position, the pairs in order. -/
+def argwisePairsList (aw : Sig.FunSym → Bool) :
+    List Sig.GTermPattern → List Sig.GTermPattern →
+      Option (List (Sig.GTermPattern × Sig.GTermPattern))
+  | a :: as, b :: bs =>
+      match argwisePairs aw a b, argwisePairsList aw as bs with
+      | some x, some y => some (x ++ y)
+      | _, _ => none
+  | _, _ => some []
+end
+
+/-- **Two assignments identify the same metavariables of `ms`.** -/
+def samePartition (A B : List (TermMetaId × TermMetaId)) (ms : List TermMetaId) : Bool :=
+  ms.all fun a => ms.all fun b => decide (repOf B a = repOf B b) == decide (repOf A a = repOf A b)
+
+/-- **A pair with the identifications of its own metavariables that make it one open term**: the
+metavariables of the pair, and the assignments of them (`assignments`) under which its two sides
+are one term modulo the theory.  An identification of more metavariables makes the pair one term
+exactly when it identifies the pair's own as one of these does (`pairFits_spec`). -/
+def pairFits (T : GTheory Sig) (pq : Sig.GTermPattern × Sig.GTermPattern) :
+    List TermMetaId × List (List (TermMetaId × TermMetaId)) :=
+  let mq := eqMetas pq.1 pq.2
+  (mq, (assignments mq).filter fun B =>
+    openEq T (pq.1.subst (assignSubst B)) (pq.2.subst (assignSubst B)))
+
+/-- **The pairs of distinct metavariables of `ms` the context knows to be distinct**
+(`knownDistinct`). -/
+def knownDistinctPairs (defs : List (TermMetaId × Sig.GTermPattern)) (n : Nat)
+    (neqs : List (Sig.GTermPattern × Sig.GTermPattern)) (ms : List TermMetaId) :
+    List (TermMetaId × TermMetaId) :=
+  ms.flatMap fun a => (ms.filter fun b => knownDistinct defs n neqs a b).map fun b => (a, b)
+
+/-- **An assignment fits the parts of an equation**: it identifies none of the pairs the context
+knows distinct (`kd`, `knownDistinctPairs`), and it identifies the metavariables of each pair of the
+equation as one of the pair's fitting identifications does (`fits`, `pairFits`), the first pair it
+does not stopping the test.  For the pairs of `l = r` (`argwisePairs`) it is `assignmentFits`
+(`assignmentFitsPairs_eq`). -/
+def assignmentFitsPairs (kd : List (TermMetaId × TermMetaId))
+    (fits : List (List TermMetaId × List (List (TermMetaId × TermMetaId))))
+    (A : List (TermMetaId × TermMetaId)) : Bool :=
+  (kd.all fun ab => decide (repOf A ab.1 ≠ repOf A ab.2))
+    && fits.all fun g => g.2.any fun B => samePartition A B g.1
+
 /-- The identifications of the metavariables of `l = r` that fit it, when every one of them
-denotes a fresh name and no side mentions one; `none` otherwise. -/
+denotes a fresh name and no side mentions one; `none` otherwise.  The equation is compared in the
+pairs it splits into at argument-wise heads (`argwisePairs`), none fitting where two different such
+heads meet; each pair once for every identification of its own metavariables (`pairFits`), and the
+pairs the context knows distinct once (`knownDistinctPairs`): the identifications `assignmentFits`
+keeps (`fittingAssignments_eq`). -/
 def fittingAssignments (T : GTheory Sig) (defs : List (TermMetaId × Sig.GTermPattern)) (n : Nat)
     (neqs : List (Sig.GTermPattern × Sig.GTermPattern)) (fresh : List TermMetaId)
     (l r : Sig.GTermPattern) : Option (List (List (TermMetaId × TermMetaId))) :=
   let ms := eqMetas l r
   if l.freshCeil == 0 && r.freshCeil == 0 && ms.all (fresh.contains ·) then
-    some ((assignments ms).filter (assignmentFits T defs n neqs ms l r))
+    some (match argwisePairs T.argwise l r with
+      | some ps =>
+          (assignments ms).filter
+            (assignmentFitsPairs (knownDistinctPairs defs n neqs ms) (ps.map (pairFits T)))
+      | none => [])
   else none
 
 end Tamalean.Core.Refutation.Checker

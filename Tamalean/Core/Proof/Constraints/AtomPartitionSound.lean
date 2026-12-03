@@ -185,6 +185,263 @@ theorem mem_sortByVal {x : TermMetaId} : ∀ {l : List TermMetaId}, x ∈ sortBy
   | [] => by simp [sortByVal]
   | y :: ys => by simp [sortByVal, mem_insertByVal, mem_sortByVal]
 
+/-! ## The equation in parts -/
+
+/-- **`openEq` read through valuations**: two patterns are one open term exactly when they have one
+normal form under every valuation. -/
+theorem openEq_iff_eval (T : GTheory Sig) {p q : Sig.GTermPattern} :
+    openEq T p q = true ↔ ∀ tv, T.normTerm (p.eval tv) = T.normTerm (q.eval tv) := by
+  refine ⟨fun h tv => openEq_sound T h tv, fun h => ?_⟩
+  simp only [openEq, decide_eq_true_eq]
+  rw [GTermPattern.encodeMetas_eq_eval, GTermPattern.encodeMetas_eq_eval]
+  exact h _
+
+/-- Two lists of one length are mapped to one list exactly when their elements are, position by
+position. -/
+private theorem map_eq_iff_zip {α β : Type _} (f g : α → β) : ∀ {as bs : List α},
+    as.length = bs.length → (as.map f = bs.map g ↔ ∀ ab ∈ as.zip bs, f ab.1 = g ab.2)
+  | [], [], _ => by simp
+  | [], _ :: _, hl => by simp at hl
+  | _ :: _, [], hl => by simp at hl
+  | a :: as, b :: bs, hl => by
+      simp only [List.map_cons, List.cons.injEq, List.zip_cons_cons, List.mem_cons,
+        forall_eq_or_imp]
+      rw [map_eq_iff_zip f g (by simpa using hl)]
+
+/-- **At an argument-wise head**, two applications of one symbol to argument lists of one length are
+one open term exactly when their arguments are, position by position. -/
+theorem openEq_func_argwise (T : GTheory Sig) {f : Sig.FunSym} (hf : T.argwise f = true)
+    {as bs : List Sig.GTermPattern} (hlen : as.length = bs.length) :
+    openEq T (.func f as) (.func f bs) = (as.zip bs).all fun ab => openEq T ab.1 ab.2 := by
+  apply Bool.eq_iff_iff.mpr
+  rw [openEq_iff_eval, List.all_eq_true]
+  simp only [GTermPattern.eval_func, T.argwise_sound f hf, GTerm.func.injEq, true_and,
+    List.map_map]
+  constructor
+  · intro h ab hab
+    rw [openEq_iff_eval]
+    intro tv
+    exact (map_eq_iff_zip _ _ hlen).mp (h tv) ab hab
+  · intro h tv
+    exact (map_eq_iff_zip _ _ hlen).mpr fun ab hab => (openEq_iff_eval T).mp (h ab hab) tv
+
+/-- **Two different argument-wise heads**, or one at two arities, are never one open term. -/
+theorem openEq_func_argwise_ne (T : GTheory Sig) {f g : Sig.FunSym} (hf : T.argwise f = true)
+    (hg : T.argwise g = true) {as bs : List Sig.GTermPattern}
+    (hne : ¬(f = g ∧ as.length = bs.length)) :
+    openEq T (.func f as) (.func g bs) = false := by
+  apply Bool.eq_false_iff.mpr
+  intro h
+  have h' := (openEq_iff_eval T).mp h (fun _ => .const "")
+  simp only [GTermPattern.eval_func, T.argwise_sound f hf, T.argwise_sound g hg,
+    GTerm.func.injEq] at h'
+  exact hne ⟨h'.1, by simpa using congrArg List.length h'.2⟩
+
+/-- **An identification's two sides are one open term exactly when the pairs the equation splits
+into are** (`argwisePairs`), and never where it splits into two different argument-wise heads: under
+every substitution `σ`, which keeps the heads of applications. -/
+theorem argwisePairs_openEq (T : GTheory Sig) (σ : TermMetaId → Sig.GTermPattern) :
+    ∀ l r : Sig.GTermPattern, openEq T (l.subst σ) (r.subst σ) =
+      match argwisePairs T.argwise l r with
+      | some ps => ps.all fun pq => openEq T (pq.1.subst σ) (pq.2.subst σ)
+      | none => false := by
+  -- a pair left whole, or none where it is one pattern
+  have hwhole : ∀ p q : Sig.GTermPattern,
+      openEq T (p.subst σ) (q.subst σ) =
+        match (if p = q then some [] else some [(p, q)] :
+          Option (List (Sig.GTermPattern × Sig.GTermPattern))) with
+        | some ps => ps.all fun pq => openEq T (pq.1.subst σ) (pq.2.subst σ)
+        | none => false := by
+    intro p q
+    split_ifs with h
+    · subst h; simp [openEq]
+    · simp
+  intro l
+  induction l using GTermPattern.inductionOn with
+  | metaVar m => intro r; cases r <;> simpa only [argwisePairs] using hwhole _ _
+  | fresh k => intro r; cases r <;> simpa only [argwisePairs] using hwhole _ _
+  | const c => intro r; cases r <;> simpa only [argwisePairs] using hwhole _ _
+  | func f as ih =>
+      intro r
+      cases r with
+      | metaVar m => simpa only [argwisePairs] using hwhole _ _
+      | fresh k => simpa only [argwisePairs] using hwhole _ _
+      | const c => simpa only [argwisePairs] using hwhole _ _
+      | func g bs =>
+          simp only [argwisePairs]
+          by_cases haw : T.argwise f = true ∧ T.argwise g = true
+          · rw [ite_eq_left (by simp [haw.1, haw.2])]
+            by_cases hfg : f = g ∧ as.length = bs.length
+            · rw [ite_eq_left hfg]
+              obtain ⟨rfl, hlen⟩ := hfg
+              rw [GTermPattern.subst_func, GTermPattern.subst_func,
+                openEq_func_argwise T haw.1 (by simpa using hlen)]
+              -- the arguments, position by position
+              clear haw
+              induction as generalizing bs with
+              | nil => cases bs with
+                | nil => simp [argwisePairsList]
+                | cons b bs => simp at hlen
+              | cons a as iha =>
+                  cases bs with
+                  | nil => simp at hlen
+                  | cons b bs =>
+                      simp only [List.map_cons, List.zip_cons_cons, List.all_cons, argwisePairsList]
+                      rw [ih a (by simp), iha (fun q hq => ih q (by simp [hq])) bs
+                        (by simpa using hlen)]
+                      cases argwisePairs T.argwise a b <;>
+                        cases argwisePairsList T.argwise as bs <;> simp [List.all_append]
+            · rw [ite_eq_right hfg, GTermPattern.subst_func, GTermPattern.subst_func,
+                openEq_func_argwise_ne T haw.1 haw.2 (by simpa using hfg)]
+          · rw [ite_eq_right (by simpa using haw)]
+            exact hwhole _ _
+
+/-! ## A pair, once for each grouping of its own metavariables -/
+
+/-- **The value of an identification**: under `tv`, a pattern with the representatives of `A` for
+its metavariables has the value of the pattern under `tv` read at the representatives. -/
+theorem eval_subst_assignSubst (A : List (TermMetaId × TermMetaId)) (p : Sig.GTermPattern)
+    (tv : Sig.TermValuation) :
+    (p.subst (assignSubst A)).eval tv = p.eval fun m => tv (repOf A m) := by
+  rw [GTermPattern.eval_subst]
+  rfl
+
+/-- **Transfer**: where every two metavariables of `mq` that `B` identifies `A` identifies too, two
+patterns over `mq` that are one open term under `B`'s identification are one under `A`'s. -/
+theorem openEq_transfer (T : GTheory Sig) {p q : Sig.GTermPattern} {mq : List TermMetaId}
+    (hmq : ∀ m ∈ p.metas ++ q.metas, m ∈ mq) {A B : List (TermMetaId × TermMetaId)}
+    (hAB : ∀ a ∈ mq, ∀ b ∈ mq, repOf B a = repOf B b → repOf A a = repOf A b)
+    (h : openEq T (p.subst (assignSubst B)) (q.subst (assignSubst B)) = true) :
+    openEq T (p.subst (assignSubst A)) (q.subst (assignSubst A)) = true := by
+  rw [openEq_iff_eval] at h ⊢
+  intro tv
+  -- the valuation that reads `B`'s representative of a metavariable of `mq` as `A`'s
+  let tv' : Sig.TermValuation := fun x =>
+    match mq.find? (fun m => decide (repOf B m = x)) with
+    | some m => tv (repOf A m)
+    | none => tv x
+  have key : ∀ m ∈ mq, tv' (repOf B m) = tv (repOf A m) := by
+    intro m hm
+    show (match mq.find? (fun m' => decide (repOf B m' = repOf B m)) with
+      | some m' => tv (repOf A m')
+      | none => tv (repOf B m)) = tv (repOf A m)
+    cases hf : mq.find? (fun m' => decide (repOf B m' = repOf B m)) with
+    | none => exact absurd (List.find?_eq_none.mp hf m hm) (by simp)
+    | some m' =>
+        have hm' := List.mem_of_find?_eq_some hf
+        have heq : repOf B m' = repOf B m := by simpa using List.find?_some hf
+        simp only
+        rw [hAB m' hm' m hm heq]
+  have hv := h tv'
+  rw [eval_subst_assignSubst, eval_subst_assignSubst] at hv ⊢
+  rwa [GTermPattern.eval_congr (tv₁ := fun m => tv' (repOf B m)) (tv₂ := fun m => tv (repOf A m))
+      p (fun m hm => key m (hmq m (List.mem_append_left _ hm))),
+    GTermPattern.eval_congr (tv₁ := fun m => tv' (repOf B m)) (tv₂ := fun m => tv (repOf A m))
+      q (fun m hm => key m (hmq m (List.mem_append_right _ hm)))] at hv
+
+/-- `samePartition`, read as a proposition. -/
+theorem samePartition_iff {A B : List (TermMetaId × TermMetaId)} {ms : List TermMetaId} :
+    samePartition A B ms = true ↔
+      ∀ a ∈ ms, ∀ b ∈ ms, (repOf B a = repOf B b ↔ repOf A a = repOf A b) := by
+  simp only [samePartition, List.all_eq_true, beq_iff_eq, decide_eq_decide]
+
+/-- **A pair is one open term under an identification exactly when the identification groups the
+pair's metavariables as one of the pair's fitting identifications does** (`pairFits`). -/
+theorem pairFits_spec (T : GTheory Sig) (pq : Sig.GTermPattern × Sig.GTermPattern)
+    (A : List (TermMetaId × TermMetaId)) :
+    ((pairFits T pq).2.any fun B => samePartition A B (pairFits T pq).1) =
+      openEq T (pq.1.subst (assignSubst A)) (pq.2.subst (assignSubst A)) := by
+  apply Bool.eq_iff_iff.mpr
+  simp only [pairFits, List.any_eq_true, List.mem_filter]
+  have hmq : ∀ m ∈ pq.1.metas ++ pq.2.metas, m ∈ eqMetas pq.1 pq.2 := fun m hm =>
+    mem_sortByVal.mpr (List.mem_eraseDups.mpr hm)
+  constructor
+  · rintro ⟨B, ⟨-, hB⟩, hsame⟩
+    exact openEq_transfer T hmq
+      (fun a ha b hb hab => (samePartition_iff.mp hsame a ha b hb).mp hab) hB
+  · intro h
+    obtain ⟨B, hB, ⟨hB1, hB2⟩, hcov⟩ :=
+      assignments_complete (fun m => repOf A m) (eqMetas pq.1 pq.2)
+    have hrep : ∀ m ∈ eqMetas pq.1 pq.2,
+        (repOf B m, repOf B m) ∈ B ∧ repOf A m = repOf A (repOf B m) := by
+      intro m hm
+      obtain ⟨r0, hr0⟩ := hcov m hm
+      exact hB1 _ (repOf_mem hr0)
+    have hiff : ∀ a ∈ eqMetas pq.1 pq.2, ∀ b ∈ eqMetas pq.1 pq.2,
+        (repOf B a = repOf B b ↔ repOf A a = repOf A b) := by
+      intro a ha b hb
+      constructor
+      · intro hab
+        rw [(hrep a ha).2, (hrep b hb).2, hab]
+      · intro hab
+        exact hB2 _ (hrep a ha).1 _ (hrep b hb).1
+          (by show repOf A (repOf B a) = repOf A (repOf B b)
+              rw [← (hrep a ha).2, ← (hrep b hb).2, hab])
+    exact ⟨B, ⟨hB, openEq_transfer T hmq (fun a ha b hb hab => (hiff a ha b hb).mpr hab) h⟩,
+      samePartition_iff.mpr hiff⟩
+
+/-- **The distinctness test over the pairs the context knows distinct** is the test over every two
+metavariables. -/
+theorem knownDistinctPairs_all (defs : List (TermMetaId × Sig.GTermPattern)) (n : Nat)
+    (neqs : List (Sig.GTermPattern × Sig.GTermPattern)) (ms : List TermMetaId)
+    (A : List (TermMetaId × TermMetaId)) :
+    ((knownDistinctPairs defs n neqs ms).all fun ab => decide (repOf A ab.1 ≠ repOf A ab.2)) =
+      (ms.all fun a => ms.all fun b =>
+        !knownDistinct defs n neqs a b || decide (repOf A a ≠ repOf A b)) := by
+  apply Bool.eq_iff_iff.mpr
+  simp only [knownDistinctPairs, List.all_eq_true, List.mem_flatMap, List.mem_map,
+    List.mem_filter, Bool.or_eq_true, Bool.not_eq_true', decide_eq_true_eq]
+  constructor
+  · intro h a ha b hb
+    by_cases hk : knownDistinct defs n neqs a b = true
+    · exact .inr (h (a, b) ⟨a, ha, b, ⟨hb, hk⟩, rfl⟩)
+    · exact .inl (by simpa using hk)
+  · rintro h _ ⟨a, ha, b, ⟨hb, hk⟩, rfl⟩
+    rcases h a ha b hb with h | h
+    · simp [hk] at h
+    · exact h
+
+/-- **The checker's test of an identification is `assignmentFits`**, on the pairs `l = r` splits
+into. -/
+theorem assignmentFitsPairs_eq (T : GTheory Sig) {defs : List (TermMetaId × Sig.GTermPattern)}
+    {n : Nat} {neqs : List (Sig.GTermPattern × Sig.GTermPattern)} {ms : List TermMetaId}
+    {l r : Sig.GTermPattern} {ps : List (Sig.GTermPattern × Sig.GTermPattern)}
+    (h : argwisePairs T.argwise l r = some ps) (A : List (TermMetaId × TermMetaId)) :
+    assignmentFitsPairs (knownDistinctPairs defs n neqs ms) (ps.map (pairFits T)) A =
+      assignmentFits T defs n neqs ms l r A := by
+  simp only [assignmentFitsPairs, assignmentFits, knownDistinctPairs_all,
+    argwisePairs_openEq T (assignSubst A) l r, h, List.all_map, Function.comp_def, pairFits_spec]
+
+/-- **No identification fits an equation that splits into two different argument-wise heads.** -/
+theorem assignmentFits_of_argwisePairs_none (T : GTheory Sig)
+    {defs : List (TermMetaId × Sig.GTermPattern)} {n : Nat}
+    {neqs : List (Sig.GTermPattern × Sig.GTermPattern)} {ms : List TermMetaId}
+    {l r : Sig.GTermPattern} (h : argwisePairs T.argwise l r = none)
+    (A : List (TermMetaId × TermMetaId)) :
+    assignmentFits T defs n neqs ms l r A = false := by
+  simp only [assignmentFits, argwisePairs_openEq T (assignSubst A) l r, h, Bool.and_false]
+
+/-- **The identifications the checker keeps are those `assignmentFits` keeps**, in the order of the
+enumeration: testing the pairs of the equation is testing its two sides. -/
+theorem fittingAssignments_eq (T : GTheory Sig) (defs : List (TermMetaId × Sig.GTermPattern))
+    (n : Nat) (neqs : List (Sig.GTermPattern × Sig.GTermPattern)) (fresh : List TermMetaId)
+    (l r : Sig.GTermPattern) :
+    fittingAssignments T defs n neqs fresh l r =
+      if l.freshCeil == 0 && r.freshCeil == 0 && (eqMetas l r).all (fresh.contains ·) then
+        some ((assignments (eqMetas l r)).filter (assignmentFits T defs n neqs (eqMetas l r) l r))
+      else none := by
+  unfold fittingAssignments
+  dsimp only
+  by_cases hg : (l.freshCeil == 0 && r.freshCeil == 0 && (eqMetas l r).all (fresh.contains ·)) = true
+  · rw [ite_eq_left hg, ite_eq_left hg]
+    congr 1
+    cases h : argwisePairs T.argwise l r with
+    | some ps => exact List.filter_congr fun A _ => assignmentFitsPairs_eq T h A
+    | none =>
+        exact (List.filter_eq_nil_iff.mpr fun A _ => by
+          rw [assignmentFits_of_argwisePairs_none T h A]; simp).symm
+  · rw [ite_eq_right hg, ite_eq_right hg]
+
 /-! ## The identifications an equation admits -/
 
 /-- **Soundness of the enumeration.**  Under a valuation satisfying `l = r` that sends its
@@ -201,7 +458,8 @@ theorem fittingAssignments_sound (T : GTheory Sig) (tv : Sig.TermValuation)
     (h : fittingAssignments T defs n neqs fresh l r = some As) :
     ∃ A ∈ As, (∀ p ∈ A, T.normTerm (tv p.1) = T.normTerm (tv p.2)) ∧
       ∀ a, (a, a) ∈ A → ∀ b, (b, b) ∈ A → a ≠ b → T.normTerm (tv a) ≠ T.normTerm (tv b) := by
-  simp only [fittingAssignments, Bool.and_eq_true, beq_iff_eq, List.all_eq_true,
+  rw [fittingAssignments_eq] at h
+  simp only [Bool.and_eq_true, beq_iff_eq, List.all_eq_true,
     List.contains_iff_mem] at h
   split at h
   · rename_i hc
