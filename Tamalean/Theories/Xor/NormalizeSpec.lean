@@ -567,13 +567,15 @@ variable (xr zr) in
 def xorGroup : SymbolGroup TSig := ⟨xr, none, zr⟩
 
 /-- **The law of the group of xor**: the normal forms of `a ⊕ a` and `zero`, of `(a ⊕ b) ⊕ b`
-and `a`, and of `zero ⊕ a` and `a` agree, by the equations (nilpotence, associativity, the
-unit). -/
+and `a`, of `zero ⊕ a` and `a`, of `a ⊕ b` and `b ⊕ a`, and of `(a ⊕ b) ⊕ c` and `a ⊕ (b ⊕ c)`
+agree, by the equations (nilpotence, associativity, the unit, commutativity). -/
 theorem xorGroup_law : (xorGroup xr zr).Law (norm (xorTop xr zr)) where
   inv_right a := (xorNorm_isNormalizingFor _ _).mp (eq_nil a)
   cancel a b := (xorNorm_isNormalizingFor _ _).mp
     (((eq_assoc' a b b).symm.trans (congr2 (.refl a) (eq_nil b))).trans (eq_unit a))
   unit_left a := (xorNorm_isNormalizingFor _ _).mp (eq_unit_left a)
+  comm a b := (xorNorm_isNormalizingFor _ _).mp (eq_comm' a b)
+  assoc a b c := (xorNorm_isNormalizingFor _ _).mp (eq_assoc' a b c).symm
 
 /-! ### The degree law of the group of xor
 

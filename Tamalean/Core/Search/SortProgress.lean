@@ -2,7 +2,16 @@ module
 
 public import Tamalean.Core.Search.EvaluationProgress
 public import Tamalean.Core.Theory.NamesKept
+public import Tamalean.Core.Search.SearchConcrete
+public import Tamalean.Core.Normalized.Constructible
+public import Tamalean.Core.Normalized.ConstraintNormalSound
 import Tamalean.Core.Proof.Constraints.ExpandSound
+import Tamalean.Core.Theory.GroupsSound
+import Tamalean.Core.Search.GraphProgress
+import Tamalean.Core.Search.EquationMoves
+import Tamalean.Core.Search.VariableCarry
+import Tamalean.Core.Search.MatchModuloShapes
+import Tamalean.Core.Normalized.NodeNormalSound
 
 /-!
 # Progress at a sort condition the closers by argument-wise heads leave undecided
@@ -34,6 +43,12 @@ and the certificate's law that normal forms invent no name (`GTheory.NamesKept`)
   (`isFresh(?x·?y)`): its naming is a move (`acceptedMoves_ne_nil_of_nameTerm`), whose new
   equation the solution in the group then solves where a metavariable has coefficient `1` or
   `-1`.
+* **the condition on a metavariable the leaf defines by a group term**, an equation of the leaf
+  with an unsorted metavariable `?y` of coefficient `1` or `-1` (`isFresh(?x)` with
+  `?x = ?y·~a`): the search's solution for `?y`, the open normal form `t` of `?y·?x·(?y·~a)⁻¹`, is
+  a move (`acceptedMoves_ne_nil_of_groupSolution`).  The step accepts it, since `?y · t⁻¹` and
+  `?x · (?y·~a)⁻¹` are equal open terms in a commutative group (`openEq_divP_solution`, from the
+  carrier's group law `SymbolGroup.Law`).
 
 What the search leaves is assembled in `Completeness.lean` (`sort_residual`).  Tamarin meets none of
 these questions: its unification is sorted, so a fresh variable is bound only to a term of its
@@ -339,6 +354,254 @@ theorem acceptedMoves_ne_nil_of_nameTerm {registry : GRuleRegistry Sig}
     have := hb.1
     simp at hlt
     omega
+  · cases h
+
+/-! ## The solution of a group equation that defines a sorted metavariable -/
+
+/-- **The metavariables the solution in a group leaves alone** (`groupEquationMoves`): those with
+a sort condition, and those the context's definitions identify with one. -/
+def groupSorted (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (m : TermMetaId) : Bool :=
+  (closeUnderDefs (ctxDefs registry.theory ctx) ((ctxDefs registry.theory ctx).length + 1)
+      (atomMetas ctx)).contains m ||
+    match resolveN (ctxDefs registry.theory ctx) ((ctxDefs registry.theory ctx).length + 1)
+        (.metaVar m) with
+    | .metaVar m' => (closeUnderDefs (ctxDefs registry.theory ctx)
+        ((ctxDefs registry.theory ctx).length + 1) (atomMetas ctx)).contains m'
+    | _ => false
+
+/-- A metavariable with a sort condition is one the solution leaves alone. -/
+theorem groupSorted_of_mem_atomMetas {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+    {m : TermMetaId} (h : m ∈ atomMetas ctx) : groupSorted registry ctx m = true := by
+  unfold groupSorted closeUnderDefs
+  simp [h]
+
+/-- **Where `rankedMoves` offers no move, the solution in a group offers none**: it is the
+second simplification tier, after the substitution (`simplificationMove?`). -/
+theorem groupSolveMove?_eq_none_of_rankedMoves {registry : GRuleRegistry Sig}
+    {D : CriteriaData Sig} {ctx : Ctx Sig} {memo : Memo Sig} {next : Supply}
+    (h : rankedMoves registry D ctx memo next = []) : groupSolveMove? registry ctx next = none := by
+  have hs := (AttackerMoves.rankedMoves_eq_nil h).1
+  unfold simplificationMove? at hs
+  split at hs
+  · cases hs
+  · split at hs
+    · cases hs
+    · rename_i hg
+      exact hg
+
+/-- **The open normal form of a pattern without destructors at its arities is one**, over a
+carrier with the construction laws. -/
+theorem normPat_constructorOnly_wellFormed {T : GTheory Sig} (hL : T.ConstructionLaws)
+    {p : Sig.GTermPattern} (hco : p.constructorOnly = true) (hwf : p.wellFormed = true) :
+    (normPat T p).constructorOnly = true ∧ (normPat T p).wellFormed = true := by
+  obtain ⟨hco', hwf'⟩ := hL.constructible _ (encode_constructorOnly p hco) (encode_wellFormed p hwf)
+  exact decode_constructorOnly_wellFormed _ hco' hwf'
+
+/-- **`?y·b·a⁻¹` applies no destructor and has its applications at their arities** where `a` and
+`b` do, the group's operation and inverse are no destructors (the shape law), and they are
+binary and unary. -/
+theorem divP_solution_shape {G : SymbolGroup Sig.toGTermSignature}
+    (hd : Sig.isDestructor G.op = false ∧ G.inv.all (fun i => !Sig.isDestructor i) = true)
+    (hop : Sig.funArity G.op = 2) (hinv : ∀ i, G.inv = some i → Sig.funArity i = 1)
+    (y : TermMetaId) {a b : Sig.GTermPattern} (ha : a.constructorOnly = true ∧ a.wellFormed = true)
+    (hb : b.constructorOnly = true ∧ b.wellFormed = true) :
+    (G.divP (.func G.op [.metaVar y, b]) a).constructorOnly = true ∧
+      (G.divP (.func G.op [.metaVar y, b]) a).wellFormed = true := by
+  obtain ⟨hdo, hdi⟩ := hd
+  unfold SymbolGroup.divP
+  cases hi : G.inv with
+  | none =>
+      simp [hdo, hop, ha, hb, GTermPattern.constructorOnly, GTermPattern.wellFormed]
+  | some i =>
+      have hdi' : Sig.isDestructor i = false := by simpa [hi] using hdi
+      simp [hdo, hdi', hop, hinv i hi, ha, hb, GTermPattern.constructorOnly,
+        GTermPattern.wellFormed]
+
+/-- **The solution the search reads off the normalizer passes the step's comparison**, in a
+group with its law: `?y · t⁻¹` and `a · b⁻¹` are equal open terms for `t` the open normal form of
+`?y·b·a⁻¹`, whatever `?y`'s coefficient (`SymbolGroup.Law.div_solution`). -/
+theorem openEq_divP_solution {T : GTheory Sig} {G : SymbolGroup Sig.toGTermSignature}
+    (hlaw : G.Law T.normTerm) (y : TermMetaId) (a b : Sig.GTermPattern) :
+    openEq T (G.divP (.metaVar y) (normPat T (G.divP (.func G.op [.metaVar y, b]) a)))
+      (G.divP a b) = true := by
+  have hc : SymbolGroup.Congruence T.normTerm := T.normFunc_congr
+  refine SolvedForm.openEq_of_evalT_eq fun θ => ?_
+  simp only [GTermPattern.evalT, SymbolGroup.divP_eval]
+  rw [SymbolGroup.mulT_congr hc rfl (SymbolGroup.invT_congr hc (normTerm_eval_normPat T _ θ)),
+    SymbolGroup.divP_eval]
+  exact hlaw.div_solution hc _ _ _
+
+/-- The normal form of an equation whose left side is a metavariable has that left side. -/
+theorem toNormal_eqTerm_metaVar (T : GTheory Sig) (y : TermMetaId) (t : Sig.GTermPattern) :
+    ∃ s, (Constraint.eqTerm (.metaVar y) t).toNormal T = Constraint.eqTerm (.metaVar y) s := by
+  unfold Constraint.toNormal
+  split
+  · exact ⟨t, rfl⟩
+  · refine ⟨t.normFree T [], ?_⟩
+    simp [Constraint.eqTerm, NNFFormula.toNormal, FormulaAtom.toNormal, normNodeTerm_metaVar]
+
+/-- **Replacing an equation by a constraint that is not the equation changes the context.** -/
+theorem cons_filter_ne {ctx : Ctx Sig} {l r : Sig.GTermPattern} {a : Constraint Sig}
+    (hlr : ∃ c ∈ ctx, isEquationOf l r c = true) (ha : isEquationOf l r a = false) :
+    a :: ctx.filter (fun c => !isEquationOf l r c) ≠ ctx := by
+  intro h
+  have hpos : 0 < ctx.countP (isEquationOf l r) := List.countP_pos_iff.mpr hlr
+  have h0 : (ctx.filter fun c => !isEquationOf l r c).countP (isEquationOf l r) = 0 :=
+    List.countP_eq_zero.mpr fun c hc => by
+      have := (List.mem_filter.mp hc).2
+      simpa using this
+  have h1 := congrArg (List.countP (isEquationOf l r)) h
+  rw [List.countP_cons, h0, ha] at h1
+  simp only [Bool.false_eq_true, ↓reduceIte] at h1
+  omega
+
+/-- **The sides of an equation in normal form are their own open normal forms**, over a carrier
+that invents no name and has the construction laws, where they apply no destructor and are at
+their symbols' arities: the checker writes each as the engine reads it (`normNodeTerm`), which is
+its open normal form (`normNodeTerm_eq_normPat`), or as it stands where it is one by its shape
+(`normPat_of_evalNormal`). -/
+theorem normPat_eq_of_normal_eqTerm {T : GTheory Sig} (hK : T.NamesKept) (hL : T.ConstructionLaws)
+    {a b : Sig.GTermPattern}
+    (hn : (Constraint.eqTerm a b).toNormal T = Constraint.eqTerm a b)
+    (ha : a.constructorOnly = true ∧ a.wellFormed = true)
+    (hb : b.constructorOnly = true ∧ b.wellFormed = true) :
+    normPat T a = a ∧ normPat T b = b := by
+  unfold Constraint.toNormal at hn
+  split at hn
+  · rename_i hs
+    rcases Bool.or_eq_true_iff.mp hs with hs | hs
+    · rw [← normNodeTerm_eq_normPat hK hL ha.1 ha.2, ← normNodeTerm_eq_normPat hK hL hb.1 hb.2]
+      simp [normNodeTerm, hs]
+    · simp only [Constraint.argwiseOnly, NNFFormula.argwiseOnly, Constraint.eqTerm,
+        Bool.and_eq_true] at hs
+      exact ⟨normPat_of_evalNormal T hs.1, normPat_of_evalNormal T hs.2⟩
+  · simp only [Constraint.eqTerm, NNFFormula.toNormal, FormulaAtom.toNormal,
+      Constraint.formula.injEq, NNFFormula.atom.injEq, FormulaAtom.mEq.injEq, true_and,
+      GTermPattern.normFree_nil] at hn
+    rw [← normNodeTerm_eq_normPat hK hL ha.1 ha.2, ← normNodeTerm_eq_normPat hK hL hb.1 hb.2]
+    exact hn
+
+/-- **An equation of a leaf in normal form between a metavariable and an application is not one
+of equal open terms**: the application is its own open normal form
+(`normPat_eq_of_normal_eqTerm`), which is no metavariable. -/
+theorem openEq_eq_false_of_normal {T : GTheory Sig} (hK : T.NamesKept) (hL : T.ConstructionLaws)
+    {a b : Sig.GTermPattern}
+    (hn : (Constraint.eqTerm a b).toNormal T = Constraint.eqTerm a b)
+    (ha : a.constructorOnly = true ∧ a.wellFormed = true)
+    (hb : b.constructorOnly = true ∧ b.wellFormed = true)
+    (hab : (∃ x, a = .metaVar x) ∧ (∃ f bs, b = .func f bs) ∨
+      (∃ f bs, a = .func f bs) ∧ (∃ x, b = .metaVar x)) :
+    openEq T a b = false := by
+  obtain ⟨hfa, hfb⟩ := normPat_eq_of_normal_eqTerm hK hL hn ha hb
+  cases he : openEq T a b
+  · rfl
+  · have := normPat_eq_of_openEq he
+    rw [hfa, hfb] at this
+    subst this
+    rcases hab with ⟨⟨x, rfl⟩, ⟨f, bs, h⟩⟩ | ⟨⟨f, bs, rfl⟩, ⟨x, h⟩⟩ <;> cases h
+
+/-- **A group equation of the context with an unsorted metavariable of coefficient `1` or `-1`
+has a move**: the search's solution for it (`groupSolutions`), the normal form `t` of `?y·r·l⁻¹`
+from which `?y` cancels, or of `?y·l·r⁻¹`.  Over a carrier with the shape law (its group's
+symbols are no destructors) and the construction laws, the solution applies no destructor and is
+at its symbols' arities where the group's operation is binary and its inverse unary; the step
+accepts it, since `?y · t⁻¹` and `l · r⁻¹` are equal open terms in a commutative group
+(`openEq_divP_solution`); and its case, which replaces the equation by the definition of `?y`,
+differs from the context where neither side of the equation is `?y`. -/
+theorem acceptedMoves_ne_nil_of_groupSolution {registry : GRuleRegistry Sig}
+    {D : CriteriaData Sig} {ctx : Ctx Sig} {memo : Memo Sig} {next : Supply}
+    (hsearch : SearchFacts registry) (hL : registry.theory.ConstructionLaws)
+    (hsh : Passes ShapeTest.scope ctx)
+    {G : SymbolGroup Sig.toGTermSignature} (hG : G ∈ registry.theory.groups)
+    (hop : Sig.funArity G.op = 2) (hinv : ∀ i, G.inv = some i → Sig.funArity i = 1)
+    {l r : Sig.GTermPattern} (hlr : Constraint.eqTerm l r ∈ ctx)
+    (hdef : isDefinition (groupSorted registry ctx) (l, r) = false)
+    (hopen : openEq registry.theory l r = false)
+    (hhead : (G.headed l || G.headed r) = true)
+    {y : TermMetaId} (hy : y ∈ l.metas ++ r.metas) (hys : groupSorted registry ctx y = false)
+    (hly : l ≠ .metaVar y) (hry : r ≠ .metaVar y)
+    (hsol : y ∉ (normPat registry.theory (G.divP (.func G.op [.metaVar y, r]) l)).metas ∨
+      y ∉ (normPat registry.theory (G.divP (.func G.op [.metaVar y, l]) r)).metas) :
+    acceptedMoves registry D ctx memo next ≠ [] := by
+  rw [acceptedMoves_eq_rankedMoves]
+  intro hr
+  have hnone := groupSolveMove?_eq_none_of_rankedMoves hr
+  have hlaw := (registry.theory.groups_sound G hG).1
+  have hshG := hsearch.shapes.groups G hG
+  have hpl := hsh _ hlr
+  rw [Constraint.passes_eqTerm, Bool.and_eq_true] at hpl
+  have hls : l.constructorOnly = true ∧ l.wellFormed = true :=
+    ⟨GTermPattern.constructorOnly_of_scope hpl.1, GTermPattern.wellFormed_of_scope hpl.1⟩
+  have hrs : r.constructorOnly = true ∧ r.wellFormed = true :=
+    ⟨GTermPattern.constructorOnly_of_scope hpl.2, GTermPattern.wellFormed_of_scope hpl.2⟩
+  have hex : ∃ c ∈ ctx, isEquationOf l r c = true := ⟨_, hlr, by simp [isEquationOf]⟩
+  -- the search's solution for `?y`, in the orientation in which `?y` cancels
+  have hgne : registry.theory.groups.isEmpty = false := by
+    cases hgs : registry.theory.groups with
+    | nil => rw [hgs] at hG; cases hG
+    | cons _ _ => rfl
+  suffices key : ∀ a b, ((a, b) = (l, r) ∨ (a, b) = (r, l)) →
+      y ∉ (normPat registry.theory (G.divP (.func G.op [.metaVar y, b]) a)).metas →
+      Reduction.solveFor a b y (normPat registry.theory (G.divP (.func G.op [.metaVar y, b]) a)) ∈
+        groupSolutions registry.theory (groupSorted registry ctx) G l r → False by
+    have hxs : y ∈ sortBy (fun a b => b.val ≤ a.val)
+        ((l.metas ++ r.metas).eraseDups.filter (!groupSorted registry ctx ·)) := by
+      rw [mem_sortBy]
+      exact List.mem_filter.mpr ⟨List.mem_eraseDups.mpr hy, by simp [hys]⟩
+    by_cases h1 : y ∈ (normPat registry.theory (G.divP (.func G.op [.metaVar y, r]) l)).metas
+    · have h2 := hsol.resolve_left (not_not.mpr h1)
+      exact key r l (.inr rfl) h2 (List.mem_filterMap.mpr ⟨y, hxs, by simp [h1, h2]⟩)
+    · exact key l r (.inl rfl) h1 (List.mem_filterMap.mpr ⟨y, hxs, by simp [h1]⟩)
+  intro a b hab hsol' hsols
+  have has : a.constructorOnly = true ∧ a.wellFormed = true := by
+    rcases hab with h | h <;> cases h <;> assumption
+  have hbs : b.constructorOnly = true ∧ b.wellFormed = true := by
+    rcases hab with h | h <;> cases h <;> assumption
+  generalize ht : normPat registry.theory (G.divP (.func G.op [.metaVar y, b]) a) = t at hsol' hsols
+  -- the search proposes it
+  have hmem : Reduction.solveFor a b y t ∈ groupEquationMoves registry ctx := by
+    unfold groupEquationMoves
+    simp only [hgne, Bool.false_eq_true, ↓reduceIte]
+    refine List.mem_flatMap.mpr ⟨G, hG, List.mem_flatMap.mpr ⟨(l, r), ?_, ?_⟩⟩
+    · refine List.mem_filter.mpr ⟨List.mem_filterMap.mpr ⟨_, hlr, rfl⟩, ?_⟩
+      simp only [Bool.and_eq_true, Bool.not_eq_true']
+      exact ⟨hdef, hopen⟩
+    · simp only [hhead, ↓reduceIte]
+      exact hsols
+  unfold groupSolveMove? at hnone
+  have h := List.findSome?_eq_none_iff.mp hnone _ hmem
+  simp only at h
+  have hdc : (Reduction.solveFor a b y t).dataChecked = true := by
+    obtain ⟨hco, hwf⟩ := normPat_constructorOnly_wellFormed (T := registry.theory) hL
+      (divP_solution_shape hshG hop hinv y has hbs).1 (divP_solution_shape hshG hop hinv y has hbs).2
+    rw [ht] at hco hwf
+    simp [Reduction.dataChecked, Reduction.dataPasses, GTermPattern.passes_noDestructor,
+      GTermPattern.passes_wellFormed, hco, hwf]
+  have hexab : ctx.any (isEquationOf a b) = true := by
+    obtain ⟨c, hc, he⟩ := hex
+    refine List.any_eq_true.mpr ⟨c, hc, ?_⟩
+    rcases hab with h | h <;> cases h
+    · exact he
+    · simp only [isEquationOf, Bool.or_eq_true] at he ⊢
+      exact he.symm
+  have hck : registry.theory.groups.any (fun G' => openEq registry.theory
+      (G'.divP (.metaVar y) t) (G'.divP a b)) = true :=
+    List.any_eq_true.mpr ⟨G, hG, ht ▸ openEq_divP_solution hlaw y a b⟩
+  have hcont : t.metas.contains y = false := by
+    cases hc : t.metas.contains y
+    · rfl
+    · exact absurd (List.contains_iff_mem.mp hc) hsol'
+  simp only [hdc, Bool.not_true, Bool.false_eq_true, ↓reduceIte, checkSolveForReduction,
+    hcont, hexab, hck, Bool.not_false, Bool.and_self] at h
+  split at h
+  · rename_i heq
+    obtain ⟨s, hs⟩ := toNormal_eqTerm_metaVar registry.theory y t
+    have hexab' : ∃ c ∈ ctx, isEquationOf a b c = true := List.any_eq_true.mp hexab
+    refine cons_filter_ne hexab' (a := Constraint.eqTerm (.metaVar y) s) ?_ ?_
+    · rcases hab with h | h <;> cases h <;>
+        simp [isEquationOf, Constraint.eqTerm, Ne.symm hly, Ne.symm hry]
+    · have := beq_iff_eq.mp heq
+      simpa [Supply.case, hs] using this
   · cases h
 
 end Tamalean.Core.Refutation.Search
