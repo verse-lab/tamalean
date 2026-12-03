@@ -381,30 +381,35 @@ theorem equated_of_equationFailure {registry : GRuleRegistry Sig} {v : View Sig}
   · assumption
   · cases this
 
-/-- **What the construction of the trace read off a solved leaf, and the moves of an open leaf,
-read of the carrier's terms**: the facts these proofs take instead of the carrier itself, each
-with what reads it.  Over a structural carrier argument-wise at every constructor, each holds
-(`TermFacts.of_structural`). -/
+/-- **What the moves of an open leaf, and the proof that the trace read off a leaf meets the
+criteria, read of the carrier's terms**: the facts these proofs take instead of the carrier
+itself, each with what reads it.  Over a structural carrier argument-wise at every constructor,
+each holds (`TermFacts.of_structural`).  The realization of a solved leaf reads none of the first
+two: it reads that the carrier is generic, invents no name and has the construction laws, and the
+argument-wise gate at the heads the criteria split (`BuiltFromSolved.realized`). -/
 structure TermFacts (registry : GRuleRegistry Sig) : Prop where
   /-- **Normalization commutes with every constructor**, so that a pattern without destructors
   under a valuation of normal forms is a normal form (`normTerm_eval_of_constructorOnly`): the
   values of the built trace are the construction's, and the check's comparisons drop the
-  normalizer.  Read by the criteria the built trace meets (`SolvedPre.normTerm_eval`; two
-  observed `KU` of one value are one term after the definitions, `SolvedPre.res_eq_of_eval`).  The
-  matches of the saturation do not read it: over a structural carrier the carrier has it anyway
-  (`matchRead_of_guardsObserved`), and over any other they compare normal forms modulo the theory
-  (`matchRead_of_guardsObservedN`).  The replay of
-  the classes without a node reads normal forms instead, as the merges compare them
-  (`SolvedPre.classRep_eq_of_ku`, `SolvedPre.args_logged`), and the carrier's argument-wise gate at
-  a head the criteria split (`SplitArgwise`). -/
+  normalizer.  Read by the criteria the trace read off a leaf meets, where the leaf fails only the
+  trace check (`SolvedPre.normTerm_eval`; two observed `KU` of one value are one term after the
+  definitions, `SolvedPre.res_eq_of_eval`), and by the rules of its steps there
+  (`SolvedPre.rules_of`, through `TermFacts.namesKept`, `TermFacts.constructionLaws` and
+  `SolvedPre.mergesN`).  The realization of a solved leaf does not read it: the matches of the
+  saturation compare normal forms modulo the theory over a carrier that is not structural
+  (`matchRead_of_guardsObservedN`), and the replay of the classes without a node reads normal
+  forms, as the merges compare them (`SolvedPre.classRep_eq_of_ku`, `SolvedPre.args_logged`), and
+  the carrier's argument-wise gate at a head the criteria split (`SplitArgwise`). -/
   constructorsNormal : registry.theory.NormArgwiseOnConstructors
   /-- **The carrier's argument-wise gate admits every constructor** (`GTheory.argwise`), so that
   the split of a `KU` and the decomposition of an equation descend through its head, and a
-  sorted application of it is closed.  Read by the steps of the classes without a node only at
-  the heads the criteria split (`SplitArgwise`, in `SolvedLaid.steplessSupplied`), by the rules
-  of the built trace (`SolvedPre.rules_of`), the criteria the built trace meets
-  (`SolvedLaid.nonRedundantB_of`), and the moves of an equation and of a sort
-  condition (`not_equation_of_noMove`, `resolved_of_eager`, `not_sortUndecided`). -/
+  sorted application of it is closed.  Read by the rules of the trace read off a leaf that fails
+  only the trace check (`SolvedPre.rules_of`), the criteria that trace meets
+  (`SolvedLaid.nonRedundantB_of`), and the moves of an equation and of a sort condition
+  (`not_equation_of_noMove`, `resolved_of_eager`, `not_sortUndecided`).  The steps of the classes
+  without a node read it only at the heads the criteria split (`SplitArgwise`, in
+  `SolvedLaid.steplessSupplied`), which the scope's criteria have of every carrier
+  (`CriteriaScope.splitArgwise`). -/
   argwise : ∀ f, Sig.isDestructor f = false → registry.theory.argwise f = true
   /-- **The carrier is generic** (`Normalization.Generic`): an injective renaming of fresh atoms
   into names two terms do not mention, fresh or public, reflects equality of their normal forms.
@@ -416,9 +421,10 @@ structure TermFacts (registry : GRuleRegistry Sig) : Prop where
   `SolvedBuilt.evalT_notAction`, `SolvedBuilt.evalT_notAction_stepless`, through
   `actOpenEq_of_evalT_eq`), by the repeated `KU`s of a leaf (`SolvedPre.res_eq_of_eval`, through
   `SolvedPre.res_openEq_of_evalT`), and by the fresh names of the replay: a name no class takes
-  (`SolvedPre.not_taken`) and a fresh name two nodes take (`SolvedLaid.node_node`).  A carrier
-  argument-wise at every constructor has it (`GTheory.generic_of_normArgwise`), and so has every
-  rewrite theory whose equations mention no name (`ModuloTheory.generic`). -/
+  (`SolvedPre.not_taken`) and a fresh name two nodes take (`SolvedLaid.node_node`); these read it
+  as the leaf's `SolvedPre.generic`, which the carrier's certificate gives.  A carrier argument-wise
+  at every constructor has it (`GTheory.generic_of_normArgwise`), and so has every rewrite theory
+  whose equations mention no name (`ModuloTheory.generic`). -/
   generic : Normalization.Generic registry.theory.normTerm
 
 /-- **Over a structural carrier argument-wise at every constructor, the construction and the

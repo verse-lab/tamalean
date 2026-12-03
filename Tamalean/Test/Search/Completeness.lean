@@ -993,6 +993,34 @@ info: 'Tamalean.Core.Refutation.Search.BuiltFromSolved.realized' depends on axio
 #print axioms BuiltFromSolved.realized
 
 /--
+info: 'Tamalean.Core.Refutation.Search.CarrierCertificate.builtRealized' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in
+#print axioms CarrierCertificate.builtRealized
+
+/--
+info: 'Tamalean.Core.Refutation.Search.RealizedResidual.or_apart' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms RealizedResidual.or_apart
+
+/--
+info: 'Tamalean.Core.Refutation.Search.CriteriaScope.splitArgwise' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms CriteriaScope.splitArgwise
+
+/--
+info: 'Tamalean.Core.Refutation.Search.CriteriaScope.bindersShared_of_residual' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in
+#print axioms CriteriaScope.bindersShared_of_residual
+
+/--
 info: 'Tamalean.Core.Refutation.Search.BuiltFromSolved.holdsB_chain_of_edge' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]

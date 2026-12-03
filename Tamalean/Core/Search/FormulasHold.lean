@@ -1150,7 +1150,7 @@ theorem SolvedBuilt.evalT_disequation (h : SolvedBuilt registry X cert)
   have hw : ∀ c ∈ readCtx X, ∀ p ∈ constraintArgs c,
       PatWithin (openBase registry X) (usedNames registry X) p :=
     fun c hc p hp => patWithin_of_mem_readCtx registry hc hp
-  have hv := evalT_ne_of_not_equated h.facts.generic h.shape hfaith
+  have hv := evalT_ne_of_not_equated h.generic h.shape hfaith
     (fun a b hab => ⟨patWithin_of_constraintArgs registry hab (p := a)
         (by simp [constraintArgs, formulaArgs]),
       patWithin_of_constraintArgs registry hab (p := b) (by simp [constraintArgs, formulaArgs])⟩)
@@ -1200,7 +1200,7 @@ theorem SolvedBuilt.evalT_ne_of_notAction (h : SolvedBuilt registry X cert)
   have hw : ∀ c ∈ readCtx X, ∀ p ∈ constraintArgs c,
       PatWithin (openBase registry X) (usedNames registry X) p :=
     fun c hc p hp => patWithin_of_mem_readCtx registry hc hp
-  have hact := actOpenEq_of_evalT_eq h.facts.generic h.shape hfaith
+  have hact := actOpenEq_of_evalT_eq h.generic h.shape hfaith
     (fun a b hab => ⟨patWithin_of_constraintArgs registry hab (p := a)
         (by simp [constraintArgs, formulaArgs]),
       patWithin_of_constraintArgs registry hab (p := b) (by simp [constraintArgs, formulaArgs])⟩)

@@ -21,11 +21,12 @@ open Tamalean.Core.Refutation.Search Tamalean.Core.Witness
 
 variable {Sig : GProtocolSignature}
 
-/-- **No binder of `xs` is a variable of an atom of the context `X`**: the leaf's definitions and
-observations, which the saturation substitutes into a guard and matches it against, mention none
-of them. -/
+/-- **No binder of `xs` is a variable of a positive atom of the context `X`**: the leaf's
+definitions and observations, which the saturation substitutes into a guard and matches it
+against, mention none of them.  A negated atom, which the saturation reads neither as a
+definition nor as an observation, may mention one. -/
 @[expose] def BindersApart (xs : List TermMetaId) (X : Ctx Sig) : Prop :=
-  ∀ b a, Constraint.formula (.atom b a) ∈ X → ∀ m ∈ (NNFFormula.atom b a).termMetas, m ∉ xs
+  ∀ a, Constraint.formula (.atom true a) ∈ X → ∀ m ∈ (NNFFormula.atom true a).termMetas, m ∉ xs
 
 variable {registry : GRuleRegistry Sig}
 

@@ -27,7 +27,9 @@ The solved check's last condition decides the built-in criteria on the trace rea
 (`Witness.nonRedundantB`).  This file proves them from the leaf's other conditions
 (`SolvedLaid.nonRedundantB_of`): each criterion reduces "two steps of the trace with one value" to
 "two patterns of the leaf one after the definitions", through the construction's faithful names
-(`SolvedPre.res_eq_of_eval`), and then to a condition of the check or a closer.
+(`SolvedPre.res_eq_of_eval`), and then to a condition of the check or a closer.  The lemmas read
+the construction's facts of the carrier (`TermFacts`), which each takes on its own: they are the
+proof of the certificate's gap `CarrierGaps.trace` on a structural carrier.
 
 * **Where the steps come from** (`SolvedLaid.position_cases`): a step of the trace is an `fr` (in
   front, or a class's dummy step), the step of a node at a slot whose class is laid out there, or
@@ -172,7 +174,7 @@ theorem laidRealization_iv_hasConclusion {F : GFactPattern Sig} {s : TimeMetaId}
 step of a node, at its slot's time point, with its rule, and the values of its instance; or the
 attacker's derivation (`kuStep`) of the `KU` a class without a node observes, at its slot's time
 point. -/
-theorem SolvedLaid.position_cases (h : SolvedLaid registry X cert)
+theorem SolvedLaid.position_cases (h : SolvedLaid registry X cert) (hT : TermFacts registry)
     (hfaith : OpenNamesFaithful registry X) (hau : ActionsUnified registry.theory X)
     (hm : mergePairs (readCtx X) (Resolved.of registry (readCtx X)).logged = [])
     {j : Nat} {R : GLawfulProtocolRule Sig} {st : StepD Sig}
@@ -208,8 +210,8 @@ theorem SolvedLaid.position_cases (h : SolvedLaid registry X cert)
             subst hcs
             exact .inl (dummyStep_rule hR')
         | some A =>
-            obtain ⟨u, s₀, t, rfl, hs₀, hrep, hv, -, hk⟩ := h.stepless_kuStep hfaith h.namesKept
-              h.constructionLaws hau (h.mergesN hm) hr hf hA
+            obtain ⟨u, s₀, t, rfl, hs₀, hrep, hv, -, hk⟩ := h.stepless_kuStep hfaith hT.namesKept
+              hT.constructionLaws hau (h.mergesN hT hm) hr hf hA
             rw [hk] at hcs
             subst hcs
             refine .inr (.inr ⟨u, s₀, t, hs₀, ?_, ku_evalT_term hv, rfl, hR'⟩)
@@ -307,7 +309,7 @@ position**, of a pattern whose value is its term: every rule that concludes a `K
 node's action is observed at its slot (`SolvedLaid.observed_of_node`); and the step of a class
 without a node logs the `KU` the class observes, and nothing else
 (`label_eq_of_attackerActionsAlone`). -/
-theorem SolvedLaid.ku_observed (h : SolvedLaid registry X cert)
+theorem SolvedLaid.ku_observed (h : SolvedLaid registry X cert) (hT : TermFacts registry)
     (hfaith : OpenNamesFaithful registry X) (hau : ActionsUnified registry.theory X)
     (hm : mergePairs (readCtx X) (Resolved.of registry (readCtx X)).logged = [])
     (hkl : registry.kuLogged) (halone : registry.attackerActionsAloneB = true)
@@ -321,7 +323,7 @@ theorem SolvedLaid.ku_observed (h : SolvedLaid registry X cert)
   have hl : (labelsD registry (laidTrace registry X cert))[j]? =
       some (stepView registry.theory R st).label := by
     rw [h.labelsD_getElem?, hj]; rfl
-  rcases h.position_cases hfaith hau hm hj with rfl | ⟨s, n, hn, hiv, rfl, -⟩ |
+  rcases h.position_cases hT hfaith hau hm hj with rfl | ⟨s, n, hn, hiv, rfl, -⟩ |
       ⟨u, s₀, t₀, hs₀, hiv, ht₀, rfl, -⟩
   · simp [conclusionsOf, AttackerRules.fr, GFactPattern.evalT, GFactPattern.eval,
       registry.theory.normFact_eq, GFact.mapTerms] at ht
@@ -363,7 +365,7 @@ theorem SolvedLaid.view_of_getElem? (h : SolvedLaid registry X cert) {j : Nat}
 /-- **One position of the trace read off a leaf concludes a `KU`**: two positions that conclude
 it observe it at two slots of one class (`SolvedLaid.ku_observed`,
 `SolvedPre.classRep_eq_of_ku`), laid out at one position. -/
-theorem SolvedLaid.ku_unique (h : SolvedLaid registry X cert)
+theorem SolvedLaid.ku_unique (h : SolvedLaid registry X cert) (hT : TermFacts registry)
     (hfaith : OpenNamesFaithful registry X) (hau : ActionsUnified registry.theory X)
     (hm : mergePairs (readCtx X) (Resolved.of registry (readCtx X)).logged = [])
     (hkl : registry.kuLogged) (halone : registry.attackerActionsAloneB = true)
@@ -372,9 +374,9 @@ theorem SolvedLaid.ku_unique (h : SolvedLaid registry X cert)
     (hj : stepRuleAt? registry (laidTrace registry X cert) j = some (R₂, st₂)) {t : Sig.GTerm}
     (ht₁ : GFact.KU t ∈ conclusionsOf registry.theory R₁ st₁.valuation)
     (ht₂ : GFact.KU t ∈ conclusionsOf registry.theory R₂ st₂.valuation) : i = j := by
-  obtain ⟨u₁, s₁, hs₁, hiv₁, hv₁⟩ := h.ku_observed hfaith hau hm hkl halone hi ht₁
-  obtain ⟨u₂, s₂, hs₂, hiv₂, hv₂⟩ := h.ku_observed hfaith hau hm hkl halone hj ht₂
-  have hrep := h.classRep_eq_of_ku hfaith h.namesKept h.constructionLaws (h.mergesN hm) hs₁ hs₂
+  obtain ⟨u₁, s₁, hs₁, hiv₁, hv₁⟩ := h.ku_observed hT hfaith hau hm hkl halone hi ht₁
+  obtain ⟨u₂, s₂, hs₂, hiv₂, hv₂⟩ := h.ku_observed hT hfaith hau hm hkl halone hj ht₂
+  have hrep := h.classRep_eq_of_ku hfaith hT.namesKept hT.constructionLaws (h.mergesN hT hm) hs₁ hs₂
     (hv₁.trans hv₂.symm)
   rw [← hiv₁, ← hiv₂, laidRealization_iv_observed hs₁, laidRealization_iv_observed hs₂, hrep]
 
@@ -395,7 +397,7 @@ logs nothing and concludes nothing else (the requirements of deconstruction befo
 `DeconstructionFirst.kd_silent`), so an edge leaves the node (`Followed`, the leaf's chains having
 ended or been unfolded) into a premise `KD` of a node of the same value
 (`SolvedLaid.edge_facts`). -/
-theorem SolvedLaid.kd_consumed (h : SolvedLaid registry X cert)
+theorem SolvedLaid.kd_consumed (h : SolvedLaid registry X cert) (hT : TermFacts registry)
     (hfaith : OpenNamesFaithful registry X) (hau : ActionsUnified registry.theory X)
     (hm : mergePairs (readCtx X) (Resolved.of registry (readCtx X)).logged = [])
     (hu : EdgesUnified registry.theory X) (hfo : Followed X)
@@ -409,7 +411,7 @@ theorem SolvedLaid.kd_consumed (h : SolvedLaid registry X cert)
       ∃ d n₂ l w, Constraint.node d n₂ ∈ X ∧ n₂.premise? l = some (.KD w) ∧
         Constraint.edge s 0 d l ∈ X ∧
         registry.theory.normTerm (w.eval (valuation registry X)) = t := by
-  rcases h.position_cases hfaith hau hm hj with rfl | ⟨s, n, hn, hiv, rfl, -⟩ |
+  rcases h.position_cases hT hfaith hau hm hj with rfl | ⟨s, n, hn, hiv, rfl, -⟩ |
       ⟨u, s₀, t₀, -, -, -, rfl, hR⟩
   · simp [conclusionsOf, AttackerRules.fr, GFactPattern.evalT, GFactPattern.eval,
       registry.theory.normFact_eq, GFact.mapTerms] at ht
@@ -479,7 +481,7 @@ theorem SolvedLaid.kd_consumed (h : SolvedLaid registry X cert)
 
 /-- **The `KU` merge holds on the trace read off a leaf**: no two positions conclude one `KU`
 (`SolvedLaid.ku_unique`). -/
-theorem SolvedLaid.kuMerged (h : SolvedLaid registry X cert)
+theorem SolvedLaid.kuMerged (h : SolvedLaid registry X cert) (hT : TermFacts registry)
     (hfaith : OpenNamesFaithful registry X) (hau : ActionsUnified registry.theory X)
     (hm : mergePairs (readCtx X) (Resolved.of registry (readCtx X)).logged = [])
     (hkl : registry.kuLogged) (halone : registry.attackerActionsAloneB = true) :
@@ -494,7 +496,8 @@ theorem SolvedLaid.kuMerged (h : SolvedLaid registry X cert)
   | KU t =>
       cases hc : (stepView registry.theory R₁ st₁).conclusions.contains (.KU t)
       · simp
-      · exact absurd (h.ku_unique hfaith hau hm hkl halone hi hj (List.contains_iff_mem.mp hc) hf)
+      · exact absurd
+          (h.ku_unique hT hfaith hau hm hkl halone hi hj (List.contains_iff_mem.mp hc) hf)
           (Nat.ne_of_lt hij)
   | _ => simp [isKUFact]
 
@@ -535,8 +538,10 @@ theorem freshFree_of_eval {TSig : GTermSignature} {tv : TermValuation TSig} :
         exact (ih q hq (h _ (List.mem_map_of_mem hq))).2 m hmq
 
 /-- **The value of a leaf's pattern is its resolution's under the names of the open variables**,
-normal, where the leaf applies no destructor. -/
-theorem SolvedPre.normTerm_eval (h : SolvedPre registry X cert) {w : Sig.GTermPattern}
+normal, where the leaf applies no destructor, over a carrier whose facts say that normalization
+commutes with every constructor (`TermFacts.constructorsNormal`). -/
+theorem SolvedPre.normTerm_eval (h : SolvedPre registry X cert) (hT : TermFacts registry)
+    {w : Sig.GTermPattern}
     (hwc : w.constructorOnly = true) :
     registry.theory.normTerm (w.eval (valuation registry X)) =
       ((leafView registry X cert).res w).eval (openNames registry X) := by
@@ -549,7 +554,7 @@ theorem SolvedPre.normTerm_eval (h : SolvedPre registry X cert) {w : Sig.GTermPa
     · exact hco _
     · exact hfr _
   have hsh : Passes ShapeTest.scope (readCtx X) := h.shape.expand
-  rw [eval_valuation_leaf, normTerm_eval_of_constructorOnly h.facts.constructorsNormal hθ _
+  rw [eval_valuation_leaf, normTerm_eval_of_constructorOnly hT.constructorsNormal hθ _
     (hsh.resolveN_constructorOnly registry.theory _ hwc)]
   rfl
 
@@ -594,7 +599,7 @@ without fresh names whose variables the leaf sorts public, where the value has n
 (every other open variable gets a fresh name, `openNames`), and is read as it stands over the
 carrier of the leaf (`resolveNorm_of_constructorOnly`), which the forbidden pattern of fresh
 names reads (`kdFreshShape`), and that closes the leaf. -/
-theorem SolvedLaid.kdFreshNamed (h : SolvedLaid registry X cert)
+theorem SolvedLaid.kdFreshNamed (h : SolvedLaid registry X cert) (hT : TermFacts registry)
     (hfaith : OpenNamesFaithful registry X) (hau : ActionsUnified registry.theory X)
     (hm : mergePairs (readCtx X) (Resolved.of registry (readCtx X)).logged = [])
     (hu : EdgesUnified registry.theory X) (hfo : Followed X)
@@ -616,10 +621,10 @@ theorem SolvedLaid.kdFreshNamed (h : SolvedLaid registry X cert)
       · simp [hft]
       · exfalso
         obtain ⟨-, -, -, -, -, -, -, d, n₂, l, w, hn₂, hl, -, hwt⟩ :=
-          h.kd_consumed hfaith hau hm hu hfo hun hok hst hf
+          h.kd_consumed hT hfaith hau hm hu hfo hun hok hst hf
         -- the pattern applies no destructor
         have hwc : w.constructorOnly = true := h.kd_premise_constructorOnly hn₂ hl
-        rw [h.normTerm_eval hwc] at hwt
+        rw [h.normTerm_eval hT hwc] at hwt
         subst hwt
         obtain ⟨hqf, hqm⟩ := freshFree_of_eval _ hft
         -- the forbidden pattern reads the `KD` in the state, a premise of the node
@@ -633,7 +638,7 @@ theorem SolvedLaid.kdFreshNamed (h : SolvedLaid registry X cert)
           -- the pattern applies no destructor after the definitions, so it is read as it stands
           have hn : resolveNorm registry.theory (ctxDefs registry.theory (readCtx X)) w =
               (leafView registry X cert).res w :=
-            resolveNorm_of_constructorOnly h.facts.constructorsNormal hco
+            resolveNorm_of_constructorOnly hT.constructorsNormal hco
           show kdFreshShape
             (fun p => resolveNorm registry.theory (ctxDefs registry.theory (readCtx X)) p) _
             (.KD w) = true
@@ -662,7 +667,7 @@ theorem res_func_of_eval {T : Sig.TermValuation} (hT : ∀ m, ∀ f args, T m �
 attacker's derivation of a `KU` are no `coerce`), whose `KD` premise the leaf records at its
 slot; where its `KU` is of a transparent application, the premise's pattern resolves to one, and
 the forbidden pattern of pairing (`illegalCoerceShape`) closes the leaf. -/
-theorem SolvedLaid.noTransparentCoerce (h : SolvedLaid registry X cert)
+theorem SolvedLaid.noTransparentCoerce (h : SolvedLaid registry X cert) (hT : TermFacts registry)
     (hfaith : OpenNamesFaithful registry X) (hau : ActionsUnified registry.theory X)
     (hm : mergePairs (readCtx X) (Resolved.of registry (readCtx X)).logged = [])
     {D : CriteriaData Sig} {heads : List (TransparentHead registry)}
@@ -689,7 +694,7 @@ theorem SolvedLaid.noTransparentCoerce (h : SolvedLaid registry X cert)
       · simp [htt]
       · exfalso
         subst hco
-        rcases h.position_cases hfaith hau hm hst with hfr | ⟨s, n, hn, -, hR, hag⟩ |
+        rcases h.position_cases hT hfaith hau hm hst with hfr | ⟨s, n, hn, -, hR, hag⟩ |
             ⟨u, s₀, t₀, -, -, -, rfl, hR⟩
         · exact absurd (congrArg (fun r => r.rule.name) hfr) (by
             simp [AttackerRules.fr, AttackerRules.coerce])
@@ -711,7 +716,7 @@ theorem SolvedLaid.noTransparentCoerce (h : SolvedLaid registry X cert)
             simp [Checker.Node.premise?, ← hR, AttackerRules.coerce, GFactPattern.subst]
           have hqc : (n.σ AttackerRules.x_id).constructorOnly = true :=
             h.kd_premise_constructorOnly hn hl
-          rw [h.normTerm_eval hqc] at hft
+          rw [h.normTerm_eval hT hqc] at hft
           -- an application of a transparent head
           cases t with
           | func f args =>
@@ -737,7 +742,7 @@ theorem SolvedLaid.noTransparentCoerce (h : SolvedLaid registry X cert)
                     resolveNorm registry.theory (ctxDefs registry.theory (readCtx X)) (.metaVar m) =
                       resolveN (ctxDefs registry.theory (readCtx X))
                         ((ctxDefs registry.theory (readCtx X)).length + 1) (.metaVar m) :=
-                  fun _ => resolveNorm_of_constructorOnly h.facts.constructorsNormal
+                  fun _ => resolveNorm_of_constructorOnly hT.constructorsNormal
                     (h.shape.expand.resolveN_constructorOnly registry.theory _ (by rfl))
                 change resolvesTransparent registry heads
                   (resolveNorm registry.theory (ctxDefs registry.theory (readCtx X)))
@@ -886,7 +891,7 @@ reads the `KD`: the node is a `coerce`, whose `KU` the merges put in the class o
 `KD` (`walkClosed_of_not_func`) and logs nothing, so an edge leaves it (`Followed`) into a later
 node's `KD` premise; the equality check concludes nothing, so no edge leaves it.  By induction on
 the distance to the end of the trace. -/
-theorem SolvedLaid.forward (h : SolvedLaid registry X cert)
+theorem SolvedLaid.forward (h : SolvedLaid registry X cert) (hT : TermFacts registry)
     (hfaith : OpenNamesFaithful registry X) (hau : ActionsUnified registry.theory X)
     (hm : mergePairs (readCtx X) (Resolved.of registry (readCtx X)).logged = [])
     (hu : EdgesUnified registry.theory X) (hfo : Followed X)
@@ -939,8 +944,8 @@ theorem SolvedLaid.forward (h : SolvedLaid registry X cert)
               registry.theory.normAction_eq, GAction.mapTerms, GAction.KU.injEq] at hev
             have hct : registry.theory.normTerm (c.eval (valuation registry X)) = t := by
               rw [← hev]; exact hwt
-            have hrep := h.classRep_eq_of_ku hfaith h.namesKept h.constructionLaws (h.mergesN hm)
-              hC hs (hct.trans hut.symm)
+            have hrep := h.classRep_eq_of_ku hfaith hT.namesKept hT.constructionLaws
+              (h.mergesN hT hm) hC hs (hct.trans hut.symm)
             have hivd : (laidRealization registry X cert).iv d = j := by
               rw [laidRealization_iv_observed hC, hrep, ← laidRealization_iv_observed hs, hiv]
             rw [hivd, hj] at hst₂
@@ -970,7 +975,7 @@ theorem SolvedLaid.forward (h : SolvedLaid registry X cert)
           rw [GTermPattern.subst_func, GTermPattern.constructorOnly_func, Bool.and_eq_true,
             Bool.not_eq_true'] at hwc
           obtain ⟨f, args, hfa⟩ := eval_subst_func (σ := n₂.σ)
-            (tv := valuation registry X) (cs := cs) h.facts.constructorsNormal hwc.1
+            (tv := valuation registry X) (cs := cs) hT.constructorsNormal hwc.1
           exact hnf f args (hwt ▸ hfa)
         have hρ := walkClosed_of_not_func hnc hwalk
         subst hρ
@@ -1003,7 +1008,7 @@ theorem SolvedLaid.forward (h : SolvedLaid registry X cert)
 /-- **A `KD` the trace read off a leaf concludes is a node's conclusion at a slot laid out at its
 position**: the step is a node's (`SolvedLaid.position_cases`), which concludes, under the
 construction's valuation, what its rule's conclusion is under the node's instance. -/
-theorem SolvedLaid.kd_concluded (h : SolvedLaid registry X cert)
+theorem SolvedLaid.kd_concluded (h : SolvedLaid registry X cert) (hT : TermFacts registry)
     (hfaith : OpenNamesFaithful registry X) (hau : ActionsUnified registry.theory X)
     (hm : mergePairs (readCtx X) (Resolved.of registry (readCtx X)).logged = [])
     {j : Nat} {R : GLawfulProtocolRule Sig} {st : StepD Sig}
@@ -1012,7 +1017,7 @@ theorem SolvedLaid.kd_concluded (h : SolvedLaid registry X cert)
     ∃ q s, X.hasConclusion (.KD q) s = true ∧
       (laidRealization registry X cert).iv s = j ∧
       registry.theory.normTerm (q.eval (valuation registry X)) = t := by
-  rcases h.position_cases hfaith hau hm hj with rfl | ⟨s, n, hn, hiv, rfl, hag⟩ |
+  rcases h.position_cases hT hfaith hau hm hj with rfl | ⟨s, n, hn, hiv, rfl, hag⟩ |
       ⟨u, s₀, t₀, -, -, -, rfl, hR⟩
   · simp [conclusionsOf, AttackerRules.fr, GFactPattern.evalT, GFactPattern.eval,
       registry.theory.normFact_eq, GFact.mapTerms] at ht
@@ -1083,7 +1088,7 @@ not transparent, no ordering move being pending, the step there is a `coerce`
 concludes one fact only (`SolvedLaid.kd_consumed`).  For a name, the readers of the `KD`, at a
 premise of a node (`SolvedLaid.kd_consumed`), pass it on to a `coerce` in the class of that slot
 (`SolvedLaid.forward`). -/
-theorem SolvedLaid.coerce_of_ku_kd (h : SolvedLaid registry X cert)
+theorem SolvedLaid.coerce_of_ku_kd (h : SolvedLaid registry X cert) (hT : TermFacts registry)
     (hfaith : OpenNamesFaithful registry X) (hau : ActionsUnified registry.theory X)
     (hm : mergePairs (readCtx X) (Resolved.of registry (readCtx X)).logged = [])
     (hu : EdgesUnified registry.theory X) (hfo : Followed X)
@@ -1101,8 +1106,8 @@ theorem SolvedLaid.coerce_of_ku_kd (h : SolvedLaid registry X cert)
     Rj = AttackerRules.coerce Sig := by
   by_contra hco
   obtain ⟨-, -, -, -, -, -, -, d, n₂, l, w, hn₂, hl, -, hwt⟩ :=
-    h.kd_consumed hfaith hau hm hu hfo hun hok hi hkd
-  obtain ⟨u, sj, hs, hivj, hut⟩ := h.ku_observed hfaith hau hm hkl halone hj hku
+    h.kd_consumed hT hfaith hau hm hu hfo hun hok hi hkd
+  obtain ⟨u, sj, hs, hivj, hut⟩ := h.ku_observed hT hfaith hau hm hkl halone hj hku
   -- the step at the slot of the `KU` is a node's of the rule of a node there
   have hstep : ∀ {n' : Checker.Node Sig}, Constraint.node sj n' ∈ X → Rj = n'.rule := by
     intro n' hn'
@@ -1113,14 +1118,14 @@ theorem SolvedLaid.coerce_of_ku_kd (h : SolvedLaid registry X cert)
   cases t with
   | func f args =>
       -- the `KD`, a conclusion of a node at the slot of the step that concludes it
-      obtain ⟨q, s', hs', hivs', hqt⟩ := h.kd_concluded hfaith hau hm hi hkd
+      obtain ⟨q, s', hs', hivs', hqt⟩ := h.kd_concluded hT hfaith hau hm hi hkd
       obtain ⟨hqw, hqc⟩ := h.kd_arg hs'
       have hqt₀ := hqt
-      rw [h.normTerm_eval hqc] at hqt
+      rw [h.normTerm_eval hT hqc] at hqt
       obtain ⟨ps, hps, hlen⟩ := res_func_of_eval (fun m f args => openNames_ne_func m f args) hqt
       -- the `KU` and the `KD` are of one term after the definitions
       obtain ⟨huw, huc⟩ := h.ku_arg hs
-      have hres := h.res_eq_of_eval hfaith huw huc hqw hqc (hut.trans hqt₀.symm)
+      have hres := h.res_eq_of_eval hT hfaith huw huc hqw hqc (hut.trans hqt₀.symm)
       have hRes : (Resolved.of registry (readCtx X)).res = (leafView registry X cert).res := by
         rw [Resolved.of_res]; rfl
       -- of an application of a head that is not transparent
@@ -1135,7 +1140,7 @@ theorem SolvedLaid.coerce_of_ku_kd (h : SolvedLaid registry X cert)
         rw [hRes, hps]
         have htr' : (f, args.length) ∉ D.transparent := by
           simpa [transparentB] using htr
-        simp [nonTransparentHead, h.facts.argwise f hfd, hlen, htr']
+        simp [nonTransparentHead, hT.argwise f hfd, hlen, htr']
       by_cases hss : s' = sj
       · -- one step concludes the `KD` and the `KU`, where it concludes one fact
         subst hss
@@ -1144,7 +1149,7 @@ theorem SolvedLaid.coerce_of_ku_kd (h : SolvedLaid registry X cert)
         rw [hi] at hj
         simp only [Option.some.injEq, Prod.mk.injEq] at hj
         obtain ⟨rfl, rfl⟩ := hj
-        obtain ⟨-, -, -, -, -, -, hlen1, -⟩ := h.kd_consumed hfaith hau hm hu hfo hun hok hi hkd
+        obtain ⟨-, -, -, -, -, -, hlen1, -⟩ := h.kd_consumed hT hfaith hau hm hu hfo hun hok hi hkd
         have h1 : (conclusionsOf registry.theory Ri sti.valuation).length = 1 := by
           simp [conclusionsOf, hlen1]
         match hcs : conclusionsOf registry.theory Ri sti.valuation, h1 with
@@ -1162,15 +1167,15 @@ theorem SolvedLaid.coerce_of_ku_kd (h : SolvedLaid registry X cert)
         obtain ⟨n', hn', hn'r⟩ := hco'
         exact hco ((hstep hn').trans hn'r)
   | fresh _ =>
-      exact h.forward hfaith hau hm hu hfo hun hok hj hco hs hivj hut (by simp) _ d n₂ l w
+      exact h.forward hT hfaith hau hm hu hfo hun hok hj hco hs hivj hut (by simp) _ d n₂ l w
         le_rfl hn₂ hl hwt
   | const _ =>
-      exact h.forward hfaith hau hm hu hfo hun hok hj hco hs hivj hut (by simp) _ d n₂ l w
+      exact h.forward hT hfaith hau hm hu hfo hun hok hj hco hs hivj hut (by simp) _ d n₂ l w
         le_rfl hn₂ hl hwt
 
 /-- **Deconstruction before construction on the trace read off a leaf**, where its first half
 holds: its second half does (`SolvedLaid.coerce_of_ku_kd`). -/
-theorem SolvedLaid.deconstructionFirst (h : SolvedLaid registry X cert)
+theorem SolvedLaid.deconstructionFirst (h : SolvedLaid registry X cert) (hT : TermFacts registry)
     (hfaith : OpenNamesFaithful registry X) (hau : ActionsUnified registry.theory X)
     (hm : mergePairs (readCtx X) (Resolved.of registry (readCtx X)).logged = [])
     (hu : EdgesUnified registry.theory X) (hfo : Followed X)
@@ -1189,7 +1194,7 @@ theorem SolvedLaid.deconstructionFirst (h : SolvedLaid registry X cert)
   obtain ⟨Ri, sti, hi, rfl⟩ := h.view_of_getElem? ha
   obtain ⟨Rj, stj, hj, rfl⟩ := h.view_of_getElem? hb
   cases htr : transparentB D.transparent t
-  · exact .inl (h.coerce_of_ku_kd hfaith hau hm hu hfo hun hok hkl halone hen
+  · exact .inl (h.coerce_of_ku_kd hT hfaith hau hm hu hfo hun hok hkl halone hen
       hmoves hi hj hkd hku htr)
   · exact .inr rfl
 
@@ -1197,7 +1202,7 @@ theorem SolvedLaid.deconstructionFirst (h : SolvedLaid registry X cert)
 conclusions of one `KD` are done: two positions that conclude it have nodes that conclude it at two
 slots (`SolvedLaid.kd_concluded`), of one term after the definitions, which the merges put in one
 class, laid out at one position. -/
-theorem SolvedLaid.kd_unique (h : SolvedLaid registry X cert)
+theorem SolvedLaid.kd_unique (h : SolvedLaid registry X cert) (hT : TermFacts registry)
     (hfaith : OpenNamesFaithful registry X) (hau : ActionsUnified registry.theory X)
     (hm : mergePairs (readCtx X) (Resolved.of registry (readCtx X)).logged = [])
     (hkm : mergePairs (readCtx X) (concludedKD (Resolved.of registry (readCtx X)) X) = [])
@@ -1206,11 +1211,11 @@ theorem SolvedLaid.kd_unique (h : SolvedLaid registry X cert)
     (hj : stepRuleAt? registry (laidTrace registry X cert) j = some (R₂, st₂)) {t : Sig.GTerm}
     (ht₁ : GFact.KD t ∈ conclusionsOf registry.theory R₁ st₁.valuation)
     (ht₂ : GFact.KD t ∈ conclusionsOf registry.theory R₂ st₂.valuation) : i = j := by
-  obtain ⟨q₁, s₁, hs₁, hiv₁, hv₁⟩ := h.kd_concluded hfaith hau hm hi ht₁
-  obtain ⟨q₂, s₂, hs₂, hiv₂, hv₂⟩ := h.kd_concluded hfaith hau hm hj ht₂
+  obtain ⟨q₁, s₁, hs₁, hiv₁, hv₁⟩ := h.kd_concluded hT hfaith hau hm hi ht₁
+  obtain ⟨q₂, s₂, hs₂, hiv₂, hv₂⟩ := h.kd_concluded hT hfaith hau hm hj ht₂
   obtain ⟨hw₁, hc₁⟩ := h.kd_arg hs₁
   obtain ⟨hw₂, hc₂⟩ := h.kd_arg hs₂
-  have hres := h.res_eq_of_eval hfaith hw₁ hc₁ hw₂ hc₂ (hv₁.trans hv₂.symm)
+  have hres := h.res_eq_of_eval hT hfaith hw₁ hc₁ hw₂ hc₂ (hv₁.trans hv₂.symm)
   have hRes : (Resolved.of registry (readCtx X)).res = (leafView registry X cert).res := by
     rw [Resolved.of_res]; rfl
   have hl₁ := mem_concludedKD_of (registry := registry) hs₁
@@ -1222,7 +1227,7 @@ theorem SolvedLaid.kd_unique (h : SolvedLaid registry X cert)
     hrep]
 
 /-- **The `KD` merge holds on the trace read off a leaf** (`SolvedLaid.kd_unique`). -/
-theorem SolvedLaid.kdMerged (h : SolvedLaid registry X cert)
+theorem SolvedLaid.kdMerged (h : SolvedLaid registry X cert) (hT : TermFacts registry)
     (hfaith : OpenNamesFaithful registry X) (hau : ActionsUnified registry.theory X)
     (hm : mergePairs (readCtx X) (Resolved.of registry (readCtx X)).logged = [])
     (hkm : mergePairs (readCtx X) (concludedKD (Resolved.of registry (readCtx X)) X) = []) :
@@ -1237,7 +1242,7 @@ theorem SolvedLaid.kdMerged (h : SolvedLaid registry X cert)
   | KD t =>
       cases hc : (stepView registry.theory R₁ st₁).conclusions.contains (.KD t)
       · simp
-      · exact absurd (h.kd_unique hfaith hau hm hkm hi hj (List.contains_iff_mem.mp hc) hf)
+      · exact absurd (h.kd_unique hT hfaith hau hm hkm hi hj (List.contains_iff_mem.mp hc) hf)
           (Nat.ne_of_lt hij)
   | _ => simp [isKDFact]
 
@@ -1281,7 +1286,7 @@ slot laid out at its position (`SolvedLaid.ku_observed`), the `KD` concluded by 
 out at its own (`SolvedLaid.kd_concluded`), of one term after the definitions, and the leaf orders
 the `KD` first
 (`ltIdx_of_kdBeforeKuMoves_nil_of_concluded`). -/
-theorem SolvedLaid.kdAfterKu (h : SolvedLaid registry X cert)
+theorem SolvedLaid.kdAfterKu (h : SolvedLaid registry X cert) (hT : TermFacts registry)
     (hfaith : OpenNamesFaithful registry X) (hau : ActionsUnified registry.theory X)
     (hm : mergePairs (readCtx X) (Resolved.of registry (readCtx X)).logged = [])
     (hkl : registry.kuLogged) (halone : registry.attackerActionsAloneB = true)
@@ -1298,12 +1303,12 @@ theorem SolvedLaid.kdAfterKu (h : SolvedLaid registry X cert)
       cases hc : (stepView registry.theory R₂ st₂).conclusions.contains (.KD t)
       · simpa using hc
       · exfalso
-        obtain ⟨u, si, hsi, hivi, hvi⟩ := h.ku_observed hfaith hau hm hkl halone hi hf
+        obtain ⟨u, si, hsi, hivi, hvi⟩ := h.ku_observed hT hfaith hau hm hkl halone hi hf
         obtain ⟨q, sj, hsj, hivj, hvj⟩ :=
-          h.kd_concluded hfaith hau hm hj (List.contains_iff_mem.mp hc)
+          h.kd_concluded hT hfaith hau hm hj (List.contains_iff_mem.mp hc)
         obtain ⟨huw, huc⟩ := h.ku_arg hsi
         obtain ⟨hqw, hqc⟩ := h.kd_arg hsj
-        have hres := h.res_eq_of_eval hfaith huw huc hqw hqc (hvi.trans hvj.symm)
+        have hres := h.res_eq_of_eval hT hfaith huw huc hqw hqc (hvi.trans hvj.symm)
         have hRes : (Resolved.of registry (readCtx X)).res = (leafView registry X cert).res := by
           rw [Resolved.of_res]; rfl
         by_cases hji : sj = si
@@ -1322,8 +1327,9 @@ theorem SolvedLaid.kdAfterKu (h : SolvedLaid registry X cert)
 (`SolvedLaid.kuMerged`), the `KD` merge (`SolvedLaid.kdMerged`) and deconstruction before
 construction (`SolvedLaid.kdAfterKu`, `SolvedLaid.deconstructionFirst`), at a leaf whose merges
 and orderings are done, that no forbidden pattern of pairing or of fresh names closes, on a model
-whose rules pass the requirements of deconstruction before construction. -/
-theorem SolvedLaid.nonRedundantB_of (h : SolvedLaid registry X cert)
+whose rules pass the requirements of deconstruction before construction, over a carrier with the
+construction's facts (`TermFacts`). -/
+theorem SolvedLaid.nonRedundantB_of (h : SolvedLaid registry X cert) (hT : TermFacts registry)
     (hfaith : OpenNamesFaithful registry X) (hau : ActionsUnified registry.theory X)
     (hm : mergePairs (readCtx X) (Resolved.of registry (readCtx X)).logged = [])
     (hu : EdgesUnified registry.theory X) (hfo : Followed X)
@@ -1341,11 +1347,11 @@ theorem SolvedLaid.nonRedundantB_of (h : SolvedLaid registry X cert)
     (hmoves : kdBeforeKuMoves registry D X (Resolved.of registry (readCtx X)) = []) :
     nonRedundantB registry D (laidTrace registry X cert) = true := by
   simp only [nonRedundantB, Bool.and_eq_true, Bool.or_eq_true, Bool.not_eq_true']
-  exact ⟨⟨⟨⟨h.noTransparentCoerce hfaith hau hm htr hic hpat,
-    .inr (h.kdFreshNamed hfaith hau hm hu hfo hun hok hkf hpat)⟩,
-    .inr (h.kuMerged hfaith hau hm hkl halone)⟩,
-    .inr (h.kdMerged hfaith hau hm (kdMergePairs_nil hkdu hmerge))⟩,
-    .inr (h.deconstructionFirst hfaith hau hm hu hfo hun hok hkl halone hen hmoves
-      (h.kdAfterKu hfaith hau hm hkl halone hen hmoves))⟩
+  exact ⟨⟨⟨⟨h.noTransparentCoerce hT hfaith hau hm htr hic hpat,
+    .inr (h.kdFreshNamed hT hfaith hau hm hu hfo hun hok hkf hpat)⟩,
+    .inr (h.kuMerged hT hfaith hau hm hkl halone)⟩,
+    .inr (h.kdMerged hT hfaith hau hm (kdMergePairs_nil hkdu hmerge))⟩,
+    .inr (h.deconstructionFirst hT hfaith hau hm hu hfo hun hok hkl halone hen hmoves
+      (h.kdAfterKu hT hfaith hau hm hkl halone hen hmoves))⟩
 
 end Tamalean.Core.Refutation.SolvedForm
