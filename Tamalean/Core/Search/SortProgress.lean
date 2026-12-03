@@ -289,56 +289,8 @@ alone where every tier before it has no move, and with the other tiers where a h
 across tiers (`acrossTierMoves`). -/
 theorem nameTermMove?_eq_none_of_rankedMoves {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig} {ctx : Ctx Sig} {memo : Memo Sig} {next : Supply}
-    (h : rankedMoves registry D ctx memo next = []) : nameTermMove? registry ctx next = none := by
-  unfold rankedMoves at h
-  split at h
-  · cases h
-  split at h
-  · cases h
-  dsimp only at h
-  split at h
-  · rename_i ms hms
-    obtain ⟨r, -, hr⟩ := List.exists_of_findSome?_eq_some hms
-    obtain ⟨cs, -, rfl⟩ := Option.map_eq_some_iff.mp hr
-    cases h
-  split at h
-  · rename_i ms hms
-    obtain ⟨r, -, hr⟩ := List.exists_of_findSome?_eq_some hms
-    split at hr
-    · cases hr; cases h
-    · split at hr
-      · cases hr; cases h
-      · cases hr
-    · cases hr
-  split at h
-  · rename_i ms hms
-    obtain ⟨r, -, hr⟩ := List.exists_of_findSome?_eq_some hms
-    split at hr
-    · cases hr; cases h
-    · split at hr
-      · cases hr; cases h
-      · cases hr
-    · cases hr
-  split at h
-  · rename_i ms hms
-    obtain ⟨r, -, hr⟩ := Option.bind_eq_some_iff.mp hms
-    obtain ⟨cs, -, rfl⟩ := Option.map_eq_some_iff.mp hr
-    cases h
-  split at h
-  · -- the moves of every tier at once
-    unfold acrossTierMoves at h
-    simp only [List.append_eq_nil_iff, Option.toList_eq_nil_iff] at h
-    exact h.1.1.1.2
-  split at h
-  · rename_i hw
-    simp only [Bool.not_eq_true', List.isEmpty_eq_false_iff] at hw
-    exact absurd (List.append_eq_nil_iff.mp h).1 hw
-  split at h
-  · split at h
-    · cases h
-    · rename_i hnt
-      exact hnt
-  · rename_i hne; exact absurd h hne
+    (h : rankedMoves registry D ctx memo next = []) : nameTermMove? registry ctx next = none :=
+  (acrossTierMoves_eq_nil (AttackerMoves.rankedMoves_eq_nil h).2).2.1
 
 /-- **A sort condition on an application of a symbol of a group the carrier records has a move**:
 its naming (`nameTermMove?`), whose case has the condition on the next metavariable of the
