@@ -2074,6 +2074,46 @@ theorem CriteriaScope.bindersShared_of_residual {registry : GRuleRegistry Sig}
   | split hf hd ha => exact absurd (h.splitArgwise _ _ hf hd) (by rw [ha]; decide)
   | binders hb => exact hb
 
+/-- **What the proofs leave of a leaf that fails only the trace check** (`trace_residual`).  Over
+every carrier with the certificate's laws, at such a leaf with no move, the trace read off the leaf
+(`laidTrace`, with its certificate `cert`) replays, generates each fresh name once, meets the
+criterion that no two steps conclude one `KU` (`SolvedForm.SolvedLaid.kuMerged`), and fails one of
+the other criteria (`OpenReachable.nonRedundantB_eq_false`); with the construction's facts and the rules
+deconstruction before construction's check accepts, it meets them
+(`OpenReachable.nonRedundantB_of_trace`).  The cases left, each with that trace:
+
+* **`facts`**: the carrier lacks the construction's facts (`TermFacts`): normalization does not
+  commute with every constructor, or the carrier is not argument-wise at every constructor.
+  WireGuard's carrier: `exp(exp(g, ~0), one)` normalizes to `exp(g, ~0)`, and it is not
+  argument-wise at `exp`, `mult`, `verify` and `true` (`Examples/WireGuard/Completeness.lean`).
+  The criteria's lemmas read them (`SolvedForm.SolvedLaid.nonRedundantB_of`): the terms of the
+  trace's steps are their normal forms as the leaf has them, and a `KU` is built by its head's
+  construction rule from its arguments.
+* **`rules`**: a rule fails deconstruction before construction's check of one rule
+  (`DeconstructionFirst.ruleOkB`): Diffie–Hellman's own rules `d_exp_0`, `d_exp_1`, `d_mult_0`,
+  `d_mult_1` and `d_inv_0`, which deconstruct a term of the theory.  The criterion that a `KD`
+  comes before the `KU` of its term reads the check (`SolvedLaid.deconstructionFirst`).
+
+Proving the criteria there needs no new law of the carrier but the criteria's own proof over
+Diffie–Hellman's normal forms and through `d_exp` (gap-map rows 15 and 16). -/
+inductive TraceResidual (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (l : OpenLeaf Sig) :
+    Prop where
+  | facts (cert : Certificate Sig) : certificate registry l = .ok cert →
+      (replayD registry (laidTrace registry l.ctx cert)).isSome = true →
+      freshUniqueB (labelsD registry (laidTrace registry l.ctx cert)) = true →
+      pairwiseOrderedB (mergedPairB isKUFact) (views registry (laidTrace registry l.ctx cert)) =
+        true →
+      nonRedundantB registry D (laidTrace registry l.ctx cert) = false →
+      ¬ TermFacts registry → TraceResidual registry D l
+  | rules (cert : Certificate Sig) (lr : GLawfulProtocolRule Sig) : certificate registry l = .ok cert →
+      (replayD registry (laidTrace registry l.ctx cert)).isSome = true →
+      freshUniqueB (labelsD registry (laidTrace registry l.ctx cert)) = true →
+      pairwiseOrderedB (mergedPairB isKUFact) (views registry (laidTrace registry l.ctx cert)) =
+        true →
+      nonRedundantB registry D (laidTrace registry l.ctx cert) = false →
+      lr ∈ registry.rules → DeconstructionFirst.ruleOkB registry.rules lr = false →
+      TraceResidual registry D l
+
 /-- **The gaps of the carrier's certificate**: the conclusions that the steps of the proofs draw
 from facts of the carrier that are false over Diffie–Hellman, each stated for any carrier.  Over a
 structural carrier without a table of variants or a group, argument-wise at every constructor and
@@ -2198,17 +2238,26 @@ structure CarrierGaps (registry : GRuleRegistry Sig) : Prop where
     Scope registry D ctx₀ heads R F → ∀ {l : OpenLeaf Sig}, OpenReachable registry D ctx₀ l →
     ReducibleResidual registry D.graphSources l.ctx → ∀ {p : Sig.GTermPattern},
     leafFailure registry D lemmas l = .ok (some (.equations (.reducible p))) → HasMove registry D l
-  /-- TODO (completeness gap): **no open leaf fails the solved check only in its last condition**,
-  the trace check (a leaf that does has a move, vacuously).  The proof
-  (`OpenReachable.nonRedundantB_eq_false`, `OpenReachable.nonRedundantB_of_trace`) reads that the
-  merges' comparison in normal form is the syntactic one (`SolvedForm.mergePairs_loggedN_iff`,
-  through `TermFacts.constructorsNormal`, false on WireGuard's carrier: `exp(exp(g, ~0), one)`
-  normalizes to `exp(g, ~0)`), the construction's facts (`TermFacts`), and that every rule passes
-  deconstruction before construction's check of one rule (`DeconstructionFirst.ruleOkB`), which
-  Diffie–Hellman's own rules `d_exp_0`, `d_exp_1`, `d_mult_0`, `d_mult_1` and `d_inv_0` fail.
-  Discharged by the trace's deconstruction before construction through `d_exp` (gap-map row 15)
-  and the construction's facts over a group (row 16). -/
-  trace : MovesAt registry fun f => ∃ why, f = .trace why
+  /-- TODO (completeness gap): **no open leaf that is a residual case fails the solved check only
+  in its last condition**, the trace check (a leaf that does has a move, vacuously).  Over every
+  carrier with the certificate's laws, at a leaf with no move that fails only the trace check, the
+  trace read off the leaf replays and generates each fresh name once, and the leaf has no
+  statement that no step lies between two slots, so it fails only the criteria
+  (`trace_residual`, `OpenReachable.nonRedundantB_eq_false`).  Where the carrier has the
+  construction's facts (`TermFacts`) and every rule passes deconstruction before construction's
+  check of one rule (`DeconstructionFirst.ruleOkB`), the trace meets the criteria
+  (`OpenReachable.nonRedundantB_of_trace`), so no leaf fails.  What is left is the move at each
+  residual case (`TraceResidual`): a carrier without the construction's facts (WireGuard's:
+  `exp(exp(g, ~0), one)` normalizes to `exp(g, ~0)`, and the carrier is not argument-wise at
+  `exp`), or a rule that fails the check (Diffie–Hellman's own rules `d_exp_0`, `d_exp_1`,
+  `d_mult_0`, `d_mult_1` and `d_inv_0`).  Discharged by the trace's deconstruction before
+  construction through `d_exp` (gap-map row 15) and the criteria's facts over a group (row 16). -/
+  trace : ∀ {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig}
+    {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
+    {F : DeductionOrder.FreshRequirements registry R.deduction.deduction},
+    Scope registry D ctx₀ heads R F → ∀ {l : OpenLeaf Sig}, OpenReachable registry D ctx₀ l →
+    TraceResidual registry D l → ∀ {why : String},
+    leafFailure registry D lemmas l = .ok (some (.trace why)) → HasMove registry D l
 
 /-- **The carrier's certificate**: what the completeness statements take of the carrier.  The laws
 the frontend proves for every model it builds (`{registry}_tableLaws`, `{registry}_searchFacts`,
@@ -6720,23 +6769,26 @@ theorem resolved_of_eager {registry : GRuleRegistry Sig} {D : CriteriaData Sig} 
 /-- **A leaf that fails only the check's last condition is laid**, on a model and a seed of the scope
 over any criteria: it passes the conditions the realization lemmas read
 (`SolvedForm.conditions_of_firstFailure_trace`), the closers leave it open, and the laid steps are
-of rules of the registry (`SolvedForm.SolvedPre.rules_of`). -/
+of rules of the registry (`SolvedForm.SolvedPre.rules_of`).  Over a generic carrier that invents no
+name, has the construction laws and is argument-wise at the heads the criteria split, at a leaf
+whose nodes' side conditions are recorded (`SidesRecorded`). -/
 theorem OpenReachable.solvedLaid_of_trace {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig}
-    (hfacts : TermFacts registry)
+    (hgen : Normalization.Generic registry.theory.normTerm) (hK : registry.theory.NamesKept)
+    (hL : registry.theory.ConstructionLaws) (hsplit : SolvedForm.SplitArgwise registry D)
     (S : AnyCriteriaScope registry D ctx₀) {l : OpenLeaf Sig}
     (ho : OpenReachable registry D ctx₀ l) {cert : Certificate Sig}
     (hc : certificate registry l = .ok cert) {why : String}
-    (hff : firstFailure registry D lemmas l.ctx cert l.next = some (.trace why)) :
+    (hff : firstFailure registry D lemmas l.ctx cert l.next = some (.trace why))
+    (hsides : SidesRecorded registry.theory l.ctx) :
     SolvedLaid registry l.ctx cert := by
   have M := S.model
   have hinv := ho.invariant
   obtain ⟨he, hcl, hi, -, hact, hexpl, -, hmerge, -, -⟩ := conditions_of_firstFailure_trace hff
-  have hmerges := (mergePairs_loggedN_iff hfacts.constructorsNormal hinv.shape).mp
-    (mergePairs_nil_of_mergeFailure S.builtin.kuUnique hmerge)
+  have hmerges := mergePairs_nil_of_mergeFailure S.builtin.kuUnique hmerge
   have hpre : SolvedPre registry l.ctx cert :=
     { nodes := certificate_nodes hc
-      generic := hfacts.generic
+      generic := hgen
       shape := hinv.shape
       noEquationFailure := he
       noClassFailure := hcl
@@ -6745,13 +6797,12 @@ theorem OpenReachable.solvedLaid_of_trace {registry : GRuleRegistry Sig}
       noSlotEqClash := ho.slotEqClash_eq_false }
   exact
     { toSolvedPre := hpre
-      rules := hpre.rules_of hfacts (AttackerRulesIn.of_attackerRulesB M.attacker) M.nameRules
+      rules := hpre.rules_of hK hL (AttackerRulesIn.of_attackerRulesB M.attacker) M.nameRules
         (openNamesFaithful_of_unprimedNamesB M.names hinv.shape.unprimedNamesB)
         hinv.actionsUnified hmerges (GRuleRegistry.kuLogged_of_B M.kuLogged)
-        hinv.nodesOfRegistry
-        (hinv.sidesRecorded.sidesRecorded he hfacts.constructorsNormal hinv.shape)
+        hinv.nodesOfRegistry hsides
         (GRuleRegistry.frFromFresh_of_B M.frFromFresh)
-        (GRuleRegistry.frOnlyFromFr_of_B M.frOnlyFromFr) hi hexpl }
+        (GRuleRegistry.frOnlyFromFr_of_B M.frOnlyFromFr) hi hsplit hexpl }
 
 /-- **At a leaf that fails only the check's last condition, the trace read off its graph fails only
 in the criteria**: it replays, generates each fresh name once, and keeps the leaf's statements that
@@ -6764,23 +6815,31 @@ are of rules of the registry (`SolvedForm.SolvedPre.rules_of`), so the realizati
 (`SolvedForm.SolvedLaid.replays_of`, with `kdSupplied` and `steplessSupplied`), so the trace
 replays; it generates each fresh name once (`SolvedForm.SolvedLaid.freshUnique`); and the leaf
 has no statement that no step lies between two slots (`Invariant.noAdjacency`).  What fails is the
-criteria's check (`Witness.nonRedundantB`). -/
+criteria's check (`Witness.nonRedundantB`).  Over a generic carrier that invents no name, has the
+construction laws and is argument-wise at the heads the criteria split, at a leaf whose nodes'
+side conditions are recorded (`SidesRecorded`): it reads neither that normalization commutes with
+every constructor nor that the carrier is argument-wise at every constructor. -/
 theorem OpenReachable.nonRedundantB_eq_false {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig}
-    (hfacts : TermFacts registry)
+    (hgen : Normalization.Generic registry.theory.normTerm) (hK : registry.theory.NamesKept)
+    (hL : registry.theory.ConstructionLaws) (hsplit : SolvedForm.SplitArgwise registry D)
     (S : AnyCriteriaScope registry D ctx₀) {l : OpenLeaf Sig}
     (ho : OpenReachable registry D ctx₀ l) {cert : Certificate Sig}
     (hc : certificate registry l = .ok cert) {why : String}
-    (hff : firstFailure registry D lemmas l.ctx cert l.next = some (.trace why)) :
-    nonRedundantB registry D (laidTrace registry l.ctx cert) = false := by
+    (hff : firstFailure registry D lemmas l.ctx cert l.next = some (.trace why))
+    (hsides : SidesRecorded registry.theory l.ctx) :
+    (replayD registry (laidTrace registry l.ctx cert)).isSome = true ∧
+      freshUniqueB (labelsD registry (laidTrace registry l.ctx cert)) = true ∧
+      pairwiseOrderedB (mergedPairB isKUFact) (views registry (laidTrace registry l.ctx cert)) =
+        true ∧
+      nonRedundantB registry D (laidTrace registry l.ctx cert) = false := by
   have M := S.model
   have hinv := ho.invariant
-  obtain ⟨he, -, hi, hsup, -, hexpl, hpair, hmerge, -, hg⟩ :=
+  obtain ⟨-, -, hi, hsup, -, hexpl, hpair, hmerge, -, hg⟩ :=
     conditions_of_firstFailure_trace hff
   obtain ⟨hunsup, hshared, hfg⟩ := supplies_of_supplyFailure hsup
   have hsplits := eagerSplitMoves_nil_of_pairingFailure hpair
   have hmergesN := mergePairs_nil_of_mergeFailure S.builtin.kuUnique hmerge
-  have hmerges := (mergePairs_loggedN_iff hfacts.constructorsNormal hinv.shape).mp hmergesN
   -- the model's attacker
   have hkc := GRuleRegistry.kuConcluded_of_B M.kuConcluded
   have hkl := GRuleRegistry.kuLogged_of_B M.kuLogged
@@ -6789,19 +6848,18 @@ theorem OpenReachable.nonRedundantB_eq_false {registry : GRuleRegistry Sig}
   have hfaith : OpenNamesFaithful registry l.ctx :=
     openNamesFaithful_of_unprimedNamesB M.names hinv.shape.unprimedNamesB
   have hu := hinv.edgesUnified
-  have hsides :=
-    hinv.sidesRecorded.sidesRecorded he hfacts.constructorsNormal hinv.shape
   -- the realization lemmas apply: the laid steps are of rules of the registry
-  have h := ho.solvedLaid_of_trace hfacts S hc hff
+  have h := ho.solvedLaid_of_trace hgen hK hL hsplit S hc hff hsides
   -- the trace replays, and generates each fresh name once
   have hKD := h.kdSupplied hu (fun _ _ _ _ hcc => chainUnfolded_of_openGoals hg hcc) hexpl
-  have hSL := h.steplessSupplied hfaith hfacts.namesKept hfacts.constructionLaws
+  have hSL := h.steplessSupplied hfaith hK hL
     hinv.actionsUnified hu hmergesN hunsup hfrfr hkl hkc hinv.nodesOfRegistry hexpl
-    S.builtin.unions hfacts.splitArgwise hsplits
+    S.builtin.unions hsplit hsplits
   have hrep := h.replays_of hi hu hunsup hshared hinv.kuPremisesLogged hkc hKD hSL
-  have hfr := h.freshUnique hfacts hfF hfrfr hfaith hinv.actionsUnified hmerges hfg hsides
+  have hfr := h.freshUnique hK hL hfF hfrfr hfaith hinv.actionsUnified hmergesN hfg hsides
   -- so the check's last condition fails in the criteria
   have htr := traceFailure_of_firstFailure_trace hff
+  refine ⟨hrep, hfr, h.kuMerged hK hL hfaith hinv.actionsUnified hmergesN hkl M.actionsAlone, ?_⟩
   cases hnr : nonRedundantB registry D (laidTrace registry l.ctx cert)
   · rfl
   · exfalso
@@ -6832,13 +6890,16 @@ theorem OpenReachable.nonRedundantB_of_trace {registry : GRuleRegistry Sig}
     nonRedundantB registry D (laidTrace registry l.ctx cert) = true := by
   have M := S.model
   have hinv := ho.invariant
-  obtain ⟨-, -, -, -, -, -, -, hmerge, hord, hg⟩ := conditions_of_firstFailure_trace hff
+  obtain ⟨he, -, -, -, -, -, -, hmerge, hord, hg⟩ := conditions_of_firstFailure_trace hff
   have hpat : patternCloses D l.ctx = false := by
     have := ho.isOpen
     unfold searchCloses at this
     simp only [Bool.or_eq_false_iff] at this
     exact this.1.2
-  exact (ho.solvedLaid_of_trace hfacts S.toAnyCriteriaScope hc hff).nonRedundantB_of hfacts
+  exact (ho.solvedLaid_of_trace hfacts.generic hfacts.namesKept hfacts.constructionLaws
+    hfacts.splitArgwise S.toAnyCriteriaScope hc hff
+    (hinv.sidesRecorded.sidesRecorded he hfacts.constructorsNormal hinv.shape)).nonRedundantB_of
+    hfacts
     (openNamesFaithful_of_unprimedNamesB M.names hinv.shape.unprimedNamesB)
     hinv.actionsUnified ((mergePairs_loggedN_iff hfacts.constructorsNormal hinv.shape).mp
       (mergePairs_nil_of_mergeFailure S.builtin.kuUnique hmerge))
@@ -7570,9 +7631,56 @@ theorem movesAt_trace_of_termFacts {registry : GRuleRegistry Sig} (T : TermFacts
   obtain ⟨why, rfl⟩ := hP
   exfalso
   obtain ⟨cert, hc, hff⟩ := firstFailure_of_leafFailure hf
-  have hnr := ho.nonRedundantB_eq_false T S.toAnyCriteriaScope hc hff
+  obtain ⟨he, -, -, -, -, -, -, -, -, -⟩ := conditions_of_firstFailure_trace hff
+  have hnr := (ho.nonRedundantB_eq_false T.generic T.namesKept T.constructionLaws T.splitArgwise
+    S.toAnyCriteriaScope hc hff
+    (ho.invariant.sidesRecorded.sidesRecorded he T.constructorsNormal ho.invariant.shape)).2.2.2
   rw [ho.nonRedundantB_of_trace T hrule S hc hff] at hnr
   cases hnr
+
+/-- **A leaf that fails only the trace check is a residual case, or has a move**
+(`TraceResidual`), over every carrier whose tables have their laws (`TableLaws`), whose search
+supplies data that pass the shape tests (`SearchFacts`), that is generic and whose normal forms
+invent no name, on a model and a seed of the scope.  Where the search has no move, the leaf's
+nodes' side conditions are recorded (`sidesRecorded_of_eager`), so the trace read off the leaf
+replays and generates each fresh name once, and fails only the criteria
+(`OpenReachable.nonRedundantB_eq_false`, with the scope's construction laws and its criteria
+argument-wise at the heads they split, `CriteriaScope.splitArgwise`).  With the construction's
+facts and every rule accepted by deconstruction before construction's check, it meets the criteria
+(`OpenReachable.nonRedundantB_of_trace`); so one of the two fails. -/
+theorem trace_residual {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+    {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig}
+    {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
+    {F : DeductionOrder.FreshRequirements registry R.deduction.deduction}
+    (ht : TableLaws registry) (hsearch : SearchFacts registry)
+    (hgen : Normalization.Generic registry.theory.normTerm) (hK : registry.theory.NamesKept)
+    (S : Scope registry D ctx₀ heads R F) {l : OpenLeaf Sig}
+    (ho : OpenReachable registry D ctx₀ l) {why : String}
+    (hf : leafFailure registry D lemmas l = .ok (some (.trace why))) :
+    HasMove registry D l ∨ TraceResidual registry D l := by
+  by_cases hmv : HasMove registry D l
+  · exact .inl hmv
+  refine .inr ?_
+  have hm : acceptedMoves registry D l.ctx l.memo l.next = [] := by
+    simpa [HasMove] using hmv
+  obtain ⟨cert, hc, hff⟩ := firstFailure_of_leafFailure hf
+  have hinv := ho.invariant
+  obtain ⟨he, -, -, -, -, -, -, -, -, -⟩ := conditions_of_firstFailure_trace hff
+  have hsides : SidesRecorded registry.theory l.ctx :=
+    sidesRecorded_of_eager S.criteria.eagerSubstitution hK F.construction.laws
+      hinv.sidesRecorded hinv.takersCover (ho.normal ht hsearch S.toAnyCriteriaScope) hinv.shape
+      he hm
+  -- the replay and the fresh names pass: the trace check fails in the criteria
+  obtain ⟨hrep, hfr, hku, hnr⟩ := ho.nonRedundantB_eq_false hgen hK F.construction.laws
+    S.criteria.splitArgwise S.toAnyCriteriaScope hc hff hsides
+  by_cases hT : TermFacts registry
+  · by_cases hrule : ∀ lr ∈ registry.rules, DeconstructionFirst.ruleOkB registry.rules lr = true
+    · rw [ho.nonRedundantB_of_trace hT hrule S hc hff] at hnr
+      cases hnr
+    · simp only [not_forall, Bool.not_eq_true] at hrule
+      obtain ⟨lr, hlr, hok⟩ := hrule
+      exact .rules cert lr hc hrep hfr hku hnr hlr hok
+  · exact .facts cert hc hrep hfr hku hnr hT
 
 /-- **Progress.**  At a leaf the search reaches from `ctx₀` and leaves open, that fails the
 solved check, `acceptedMoves` offers a move, which the search takes: the search is never stuck
@@ -7759,7 +7867,9 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
             (mergeFailure_of_firstFailure hff)
       | unordered r => exact movesAt_unordered S ho ⟨r, rfl⟩ hf
       | kdOfVariable t s => exact movesAt_kdOfVariable C.names S ho ⟨t, s, rfl⟩ hf
-  | trace why => exact C.trace S ho ⟨why, rfl⟩ hf
+  | trace why =>
+      exact (trace_residual C.tables C.search C.generic C.names S ho hf).elim id
+        fun h => C.trace S ho h hf
 
 /-! ## Where the search ends -/
 
@@ -8691,7 +8801,9 @@ theorem CarrierCertificate.of_structural {registry : GRuleRegistry Sig}
     reducible := by
       intro _ _ _ _ _ _ _ _ ho _ p hf
       exact absurd hf (leafFailure_ne_reducible hT.2 ho p)
-    trace := movesAt_trace_of_termFacts CF.terms hrule
+    trace := by
+      intro _ _ _ _ _ _ S _ ho _ _ hf
+      exact movesAt_trace_of_termFacts CF.terms hrule S ho ⟨_, rfl⟩ hf
     tables := CF.tables
     search := CF.search
     generic := CF.terms.generic

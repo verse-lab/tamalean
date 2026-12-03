@@ -1241,6 +1241,12 @@ info: 'Tamalean.Core.Refutation.Search.OpenReachable.nonRedundantB_eq_false' dep
 #print axioms Tamalean.Core.Refutation.Search.OpenReachable.nonRedundantB_eq_false
 
 /--
+info: 'Tamalean.Core.Refutation.Search.trace_residual' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Tamalean.Core.Refutation.Search.trace_residual
+
+/--
 info: 'Tamalean.Core.Refutation.Search.OpenReachable.nonRedundantB_of_trace' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
