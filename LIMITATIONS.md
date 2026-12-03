@@ -765,8 +765,7 @@ there yet:
   rule, and the command reads this off the model's own theory: every symbol that is
   no destructor and has an argument is argument-wise or the head of a ground
   equation (`GTheory.structuralOrGroundLayerB`). Sizes: `dh.spthy`, 6
-  entries and 24 cases for each of its two registries (with and without the
-  verify equation), about 5 s of kernel each; LAK06, 2 entries and 6 cases,
+  entries and 24 cases, about 5 s of kernel; LAK06, 2 entries and 6 cases,
   0.5 s. Over Diffie–Hellman with ground equations (`dh.spthy`), the model
   reads its whole table refined by its sources lemma `types`
   (`source_table with [types]`, `Dh.registry_refinedTable`, with `types`
@@ -1140,15 +1139,13 @@ go on from there as with a lemma over the registry (§8). They find the model's
 requirements as an instance, `FullAttackerRequirements`
 (`Tamalean/Core/FullAttacker/Instance.lean`), which the frontend declares for every
 model it generates: without an equational builtin, over multiset union, over xor and
-over Diffie-Hellman, with ground equations or without (for a model with ground
-equations, for it and for `baseRegistry`, the model without them). Most of the check
+over Diffie-Hellman, with ground equations or without. Most of the check
 holds of every registry built the standard way, the default attacker's rules and then
 protocol rules (`okB_of_default`), so the kernel decides only what reads the model's
-protocol rules and destructor equations; a model with ground equations decides it once,
-for `baseRegistry`, and carries it over to the model, whose rules are the same
-(`okB_of_sameRules`). The declaration costs, in instructions retired by `lean` on the
-model's file, 0.5–1.1·10⁹ on `dh.spthy`'s (+2 to 3 %, for its two registries; 0.05 s of
-kernel time), and nothing that three runs tell from their own spread on MinimalPSK's and
+protocol rules and destructor equations. The declaration costs, in instructions retired
+by `lean` on the model's file, 0.5–1.1·10⁹ on `dh.spthy`'s (+2 to 3 %, measured when the
+frontend declared it for a second registry too, the model without its ground equation;
+0.05 s of kernel time), and nothing that three runs tell from their own spread on MinimalPSK's and
 LAK06's. The side condition is decided by the kernel when
 the goal is entered. A lemma the bridge does not take is refused before any search,
 naming the part that fails: `KU`, a time point that no action or equality with a
@@ -1259,8 +1256,8 @@ exposure analysis's from the frontend.
 exposure analysis as the graph source of every model under `builtins: multiset`
 whose carrier collapses no constructor to a name (`FreshSafeOnConstructors`),
 with its certificate (`emitExposureSources`; for a model with ground equations,
-of both registries, each over its own carrier: the carrier's laws are stated
-for the builtin with any layer of equations, ground ones included); elsewhere
+over the layer of all its equations: the carrier's laws are stated for the
+builtin with any layer of equations, ground ones included); elsewhere
 the model has no source.
 It answers one query: the `KU` of a fresh name that a protocol rule drew has one
 case per output through which the name can reach the attacker, and none when
@@ -1283,7 +1280,7 @@ there is no such output.
   (`Exposure.groundArgwise`): the carrier is not argument-wise there, but the
   normal form of such an application exposes no name whether the equation
   applies or not (`Exposure.argwiseExposure_groundArgwise`). So a model with
-  ground equations gets the table of the model without them
+  ground equations gets the table it would get if `verify` were a constructor
   (`GroundUnion`, `MultisetSources.lean`).
 - The table of the analysis is computed by the compiled code when the model
   is read, emitted as data, and re-checked by the kernel
@@ -4337,9 +4334,9 @@ eagerly (below), and which default sources the frontend registers for them (§3)
 
 | Model | criteria | eager splitting | default sources |
 |---|---|---|---|
-| no equational builtin, with or without ground equations | the set, unless a rule takes a variable from below a ground equation's head alone (an error) | ✓ | derived from the registry (with ground equations: for the model without them) |
+| no equational builtin, with or without ground equations | the set, unless a rule takes a variable from below a ground equation's head alone (an error) | ✓ | derived from the registry |
 | Diffie-Hellman or xor, with or without ground equations | the set, unless a rule fails the multiplication restriction, or a rule takes a variable from below a symbol of the theory, a destructor or a ground equation's head alone (an error) | ✓ | none: the model's file registers its analyses |
-| multiset union, with or without ground equations | one element out, union elements, pairing, the merges, fresh names unless a rule takes a variable from below a ground equation's head alone | ✓, of pairs and of unions | the exposure analysis's (with ground equations: for both registries, with the same table) |
+| multiset union, with or without ground equations | one element out, union elements, pairing, the merges, fresh names unless a rule takes a variable from below a ground equation's head alone | ✓, of pairs and of unions | the exposure analysis's (with ground equations: over the layer of all the model's equations) |
 
 Pairing is Tamarin's
 normal-form condition N2 for implicit pairing's `pair` (`RedundancyPairing.lean`).
@@ -4694,14 +4691,14 @@ multiplication restriction, the five symbols and the rules that read `KD` once p
 registry: with the criteria and their evidence that is 0.05 s of the kernel's time for
 `dh_exponent.spthy`, for `dh_exponent_product.spthy` and for KEA+ with adversarial key
 registration of Tamarin's CSF'12 examples (29 rules with the attacker's), and 0.12 s for
-STS-MAC, whose signature check is a ground equation and which therefore has two
-registries. A model that fails a check gets an error that says which of its rules fail the
+STS-MAC, whose signature check is a ground equation (measured when the frontend emitted a
+second registry for such a model, without its ground equations). A model that fails a check gets an error that says which of its rules fail the
 restriction, and is declared without criteria. Of the repository's models over
 Diffie-Hellman, 22 have the criterion, among them the signed Diffie-Hellman example,
-`dh_exponent.spthy`, `dh_exponent_product.spthy` and the two `braces` fixtures, and 9 have
+`dh_exponent.spthy`, `dh_exponent_product.spthy` and the two `braces` fixtures, and 10 have
 not, each by a rule that fails the restriction (`P2` of `FbPrec`, which publishes the
-product `'g'^~x * ~y`, and models the tests write to fail it); one more, whose rule reads
-below the head of a ground equation, has it for its registry without the equation only. The
+product `'g'^~x * ~y`, models the tests write to fail it, and `Verifies` of
+`Test/Theories/DHFactorInvariant.lean`, whose rule reads below the head of a ground equation). The
 24 of Tamarin's CSF'12 examples over Diffie-Hellman have it.
 
 For a model over `xor` the frontend emits xor's requirements (`emitXorNormalDeduction`), whose
@@ -4709,11 +4706,11 @@ two checks, the symbols and the rules that read `KD`, the kernel decides once pe
 The carrier's laws are proved for xor with any layer of equations
 (`Xor.deductionCarrier_withDestructors`, `Xor.constructionLaws_withDestructors`), so with the
 model's destructor equations and with its ground ones (`builtins: xor, signing`): a model with
-ground equations has the criterion for its full registry, as for its registry without them.
+ground equations has the criterion.
 The construction laws ask that the right-hand side of an equation at a constructor's head be a
 public constant or a nullary constructor (`DestructorRules.rhsConstructorB`), as for the other
 builtins. Of the repository's registries over xor, all 25 have it, LAK06's and XorGap's
-among them, and the full registries of the two models with ground equations.
+among them, and the two models with ground equations.
 
 What it changes in a search, under xor. No plan of the 97 files whose `certify` statistics are
 compared changes (158 plans, attacks and witnesses, among them those of LAK06 and of the other

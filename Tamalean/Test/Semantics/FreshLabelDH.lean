@@ -32,11 +32,4 @@ theorem freshUnique_iff_freshInstanceUnique {dt : GDetailedTrace protocolSig}
     (htr : registry.DetailedTraces dt) : dt.FreshUnique ↔ dt.FreshInstanceUnique :=
   registry.freshUnique_iff_freshInstanceUnique frFromFresh htr
 
-/-- The same for the registry without the verify equation, on which the checker-level proofs
-run: it has the same rules. -/
-theorem baseRegistry_freshUnique_iff_freshInstanceUnique {dt : GDetailedTrace protocolSig}
-    (htr : baseRegistry.DetailedTraces dt) : dt.FreshUnique ↔ dt.FreshInstanceUnique :=
-  baseRegistry.freshUnique_iff_freshInstanceUnique
-    (GRuleRegistry.frFromFresh_of_B (by decide)) htr
-
 end Tamalean.Test.Semantics.FreshLabelDH

@@ -67,7 +67,7 @@ example : FreshNames.okB GrPair.registry = true := GrPair.registryFreshNames.ok
 example : DeconstructionFirst.okB GrPair.registry = true := GrPair.registryDeconstructionFirst.ok
 
 /-- So its criteria are the built-in ones, which keep the traces of pairing, fresh names, the merges and
-deconstruction before construction, as those of the model without its ground equation. -/
+deconstruction before construction. -/
 example (dt : GDetailedTrace GrPair.protocolSig) :
     (HasRedundancyCriteria.criteria (registry := GrPair.registry)).NonRedundant dt ↔
       pairingCriterion GrPair.registry [GrPair.registryPairingHead] dt ∧ MergedBy GFact.isKU dt ∧

@@ -839,16 +839,11 @@ example : DHExponent.registryNormalDeduction =
 
 open Tamalean.Examples.DH in
 /-- …and of the signed Diffie–Hellman example, whose signature check is a ground equation: its
-rule has no `KD` premise.  Both of its registries have them: the model without the ground
-equation, and the model. -/
+rule has no `KD` premise. -/
 example : Dh.registryNormalDeduction =
       ⟨Dh.registryNormalConstruction, ⟨FactorCarrier.withDestructors _ _ _ _, by decide +kernel⟩,
-        by decide +kernel, by decide +kernel⟩ ∧
-    Dh.baseRegistryNormalDeduction =
-      ⟨Dh.baseRegistryNormalConstruction,
-        ⟨FactorCarrier.withDestructors _ _ _ _, by decide +kernel⟩, by decide +kernel,
-        by decide +kernel⟩ :=
-  ⟨rfl, rfl⟩
+        by decide +kernel, by decide +kernel⟩ :=
+  rfl
 
 /-- Their criteria are those with normal deduction, with deconstruction before construction and
 fresh names on top. -/

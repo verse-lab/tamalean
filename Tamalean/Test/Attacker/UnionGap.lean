@@ -492,9 +492,8 @@ end UnionGap
 /-! ## With a ground equation
 
 A multiset model with a ground equation (`signing`'s `verify(sign(m, k), m, pk(k)) = true`) has
-two registries with the same rules, the model and the model without its ground equations.  Both
-have the union deconstruction, both split a logged pair, and a logged union, eagerly, and both
-have the exposure analysis's source, with the same table. -/
+the union deconstruction, splits a logged pair, and a logged union, eagerly, and has the exposure
+analysis's source. -/
 
 open Tamalean.Core.Frontend in
 tamarin_theory UnionGround
@@ -509,8 +508,6 @@ namespace UnionGround
 
 open Tamalean.Core
 
-example : registry.rules = baseRegistry.rules := rfl
-
 example : registry.names =
     ["fr", "coerce", "pub", "gen_fresh", "isend", "irecv", "iequality", "ku_mun", "ku_sign",
      "ku_verify", "ku_pk", "ku_true", "ku_pair", "kd_fst", "kd_snd", "d_mun", "S"] := rfl
@@ -518,22 +515,13 @@ example : registry.names =
 example : Refutation.Checker.ReductionEvidence.transparent
     (R := HasRedundancyCriteria.criteria (registry := registry)) = [(.pair, 2)] := by decide
 
-example : Refutation.Checker.ReductionEvidence.transparent
-    (R := HasRedundancyCriteria.criteria (registry := baseRegistry)) = [(.pair, 2)] := by decide
-
 example : Refutation.Checker.ReductionEvidence.unions
     (R := HasRedundancyCriteria.criteria (registry := registry)) = [.mun] := by decide
-
-example : Refutation.Checker.ReductionEvidence.unions
-    (R := HasRedundancyCriteria.criteria (registry := baseRegistry)) = [.mun] := by decide
 
 example : Refutation.Checker.CertifiedGraphSources registry [registry_exposureGraphSource] :=
   inferInstance
 
-example : Refutation.Checker.CertifiedGraphSources baseRegistry
-    [baseRegistry_exposureGraphSource] := inferInstance
-
-example : registry_exposureTable = baseRegistry_exposureTable := rfl
+example : registry_exposureTable.map (·.rule.name) = ["S"] := by decide
 
 end UnionGround
 

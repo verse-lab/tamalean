@@ -32,7 +32,6 @@ import all Tamalean.Core.Normalized.DeconChain
 import all Tamalean.Core.Normalized.DestructorFreeSound
 import all Tamalean.Core.Normalized.FormulaInstSound
 import all Tamalean.Core.Normalized.FreshnessSound
-import all Tamalean.Core.Normalized.GroundConservativeSound
 import all Tamalean.Core.Normalized.LinearitySound
 import all Tamalean.Core.Normalized.ModuloTheorySound
 import all Tamalean.Core.Normalized.NodeSound

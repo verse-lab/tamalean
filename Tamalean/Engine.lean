@@ -11,7 +11,6 @@ public import Tamalean.Engine.Normalized.ConstraintLanguage
 public import Tamalean.Engine.Normalized.DestructorFree
 public import Tamalean.Engine.Normalized.FormulaInst
 public import Tamalean.Engine.Normalized.Freshness
-public import Tamalean.Engine.Normalized.GroundConservative
 public import Tamalean.Engine.Normalized.Linearity
 public import Tamalean.Engine.Normalized.ModuloTheory
 public import Tamalean.Engine.Normalized.Node

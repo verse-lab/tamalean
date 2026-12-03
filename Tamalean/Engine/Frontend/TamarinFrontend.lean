@@ -42,7 +42,7 @@ source of the exposure analysis (`emitExposureSources`).  Every model that
 meets them also
 gets the requirements of the bridge to its full attacker, which also applies destructors, decided
 by the kernel, as the instance the tactics find (`emitFullAttacker`); any other gets the reason as
-a `FullAttackerDiagnostic` instance.  Last, it records the symbol tables of each registry and the
+a `FullAttackerDiagnostic` instance.  Last, it records the symbol tables of the registry and the
 facts every leaf over its criteria gets (`record_registry`), so that the tactics evaluate them
 once per model and not once per goal.  The model's lemmas are stated against that attacker, by
 `tamarinProperty` and by the `.spthy` reader (`ModuloTheory.Holds
@@ -91,10 +91,8 @@ Surface conventions:
   (`c_verify`, `c_true`), and a ground public right-hand side gives no deconstruction rule.
   So it is neither a destructor nor an entry of `axioms`.  It joins the destructor equations
   in the one layer of the model's equations (`DestructorRules.addGround`,
-  `RTheory.withDestructors`, `DestructorLayer.lean`).  The block then
-  emits two registries with the **same rules**.  `registry` is the model, with the whole
-  theory, and `baseRegistry` is the same model without the ground equations.
-  `GroundConservative.lean` transfers lemmas from `baseRegistry` to `registry`.
+  `RTheory.withDestructors`, `DestructorLayer.lean`), and the block emits the one registry,
+  `registry`, over the whole theory, as Tamarin has one theory with all of a model's equations.
   An equation that restates one already in the theory (the same equation up to renaming of
   its variables, e.g. a builtin's) is accepted and not repeated, as Tamarin accepts it.  A
   second, different equation for the same head is an error: the layer takes one equation per
@@ -1051,8 +1049,8 @@ def unionProofs (theory : Option String) (rtheory : String) (ground : Bool := fa
   | _ => none
 
 /-- The proof of the construction laws (`GTheory.ConstructionLaws`) that fresh names' requirements
-take, for a structural carrier: a model without an equational builtin or ground equations, and
-the base registry of a model with ground equations and no builtin.  Over a builtin the carrier is
+take, for a structural carrier: a model without an equational builtin or ground equations.  Over
+a builtin the carrier is
 not structural, the proof does not elaborate, and the model has no fresh names from it; a model
 over multiset union has them from `unionLaws`. -/
 def structuralLaws : String := "Tamalean.Core.GTheory.ConstructionLaws.of_structural _ rfl"
@@ -2049,17 +2047,15 @@ def fullAttackerProofs (theory : Option String) (ground : Bool) (registry : Stri
 find: `{registry}FullAttacker`, with the carrier's laws from `fullAttackerProofs` (`theory`,
 `ground`).  Its check (`DestructorConstructions.okB`) is read off the registry's shape, the default
 attacker's rules and then protocol rules (`okB_of_default`), and the kernel decides what is left,
-which reads the protocol rules and the destructor equations only (`okRestB`).  With
-`sameRulesAs`, the check is carried over from that registry's requirements, whose rules are the
-same (`okB_of_sameRules`), and only its part that reads the normalizer is decided: a model with
-ground equations decides it once, for `baseRegistry`.  A carrier over a cancelling theory takes
+which reads the protocol rules and the destructor equations only (`okRestB`).  A carrier over a
+cancelling theory takes
 the model's normal-construction evidence, which must have been declared.
 Elaborated synchronously, so that a failure is caught here; the model then gets the reason as its
 `FullAttackerDiagnostic` instead, with the requirements that fail
 (`DestructorConstructions.checks`), evaluated by the compiled code.  Returns whether it
 declared the instance. -/
-def emitFullAttacker (registry : String) (theory : Option String) (ground : Bool := false)
-    (sameRulesAs : Option String := none) : CommandElabM Bool := do
+def emitFullAttacker (registry : String) (theory : Option String) (ground : Bool := false) :
+    CommandElabM Bool := do
   if let .error why := fullAttackerProofs theory ground registry then
     noFullAttacker registry why
     return false
@@ -2072,14 +2068,10 @@ def emitFullAttacker (registry : String) (theory : Option String) (ground : Bool
       (`{evidence}`), which says where the attacker's knowledge comes from"
     return false
   let name := s!"{registry}FullAttacker"
-  -- the check: carried over from a registry with the same rules, or read off the registry's
-  -- shape with what is left of it decided by the kernel, or, should that not elaborate, the whole
-  -- of it decided by the kernel
-  let okProofs := match sameRulesAs with
-    | some other => ["Tamalean.Core.DestructorConstructions.okB_of_sameRules " ++
-        s!"{other}FullAttacker.ok rfl rfl (by decide +kernel)"]
-    | none => ["Tamalean.Core.DestructorConstructions.okB_of_default rfl rfl (by decide +kernel)",
-        "by decide +kernel"]
+  -- the check: read off the registry's shape with what is left of it decided by the kernel, or,
+  -- should that not elaborate, the whole of it decided by the kernel
+  let okProofs := ["Tamalean.Core.DestructorConstructions.okB_of_default rfl rfl (by decide +kernel)",
+    "by decide +kernel"]
   let mut ok := false
   for okProof in okProofs do
     unless ok do
@@ -2126,14 +2118,10 @@ def groundLaws : String :=
 /-- **A model with ground equations.**  The theory is the builtin with all the model's equations
 in one layer (`RTheory.withDestructors`): its destructor equations (`destructors`) and its ground
 ones (`groundRules`), together `equationRules`, as Tamarin has one class of subterm-convergent
-equations.
+equations.  `rtheory` and `registry` are the model, over the whole theory; there is no second
+model without the ground equations, as Tamarin has one theory with all of a model's equations.
 
-* `baseRtheory` and `baseRegistry` are the model without its ground equations: exactly the
-  theory and registry the block would emit if the ground equations were deleted.
-* `rtheory` and `registry` are the model, over the whole theory, and `registry` has the
-  same rules.
-
-Each registry gets its `ModuloTheory`, `RegistryEvidence` and `HasRedundancyCriteria` instances.
+The registry gets its `ModuloTheory`, `RegistryEvidence` and `HasRedundancyCriteria` instances.
 The ground equations are neither destructors nor `axioms` (so they give no destruction rule), and
 their symbols keep their construction rules, as in Tamarin.  Every side condition of the layer is
 re-checked by `decide`. -/
@@ -2151,76 +2139,49 @@ def emitGroundModel (tables : Tables) (groundDefs : Array (String × String))
     "  rhs_admitted := by decide\n" ++
     "  heads_nodup := by decide\n" ++
     "  args_freshFree := by decide")
-  emitCmd ("def baseRtheory : RTheory protocolSig.toGTermSignature :=\n" ++
-    s!"  RTheory.withDestructors ({base}) destructors ({composable}) \
-      ⟨by decide, by decide, by decide⟩")
   emitCmd ("def equationRules : DestructorRules protocolSig.toGTermSignature :=\n" ++
     "  destructors.addGround groundRules (by decide)")
-  let baseTheoryField :=
-    if tables.theory.isNone then
-      "  theory := GTheory.ofRTheoryCS baseRtheory\n" ++
-        "    (by intro f hf; cases f <;> first | rfl | exact absurd hf (by decide))\n"
-    else "  theory := GTheory.ofRTheory baseRtheory\n"
   emitCmd ("def rtheory : RTheory protocolSig.toGTermSignature :=\n" ++
     s!"  RTheory.withDestructors ({base}) equationRules ({composable}) \
       ⟨by decide, by decide, by decide⟩")
-  emitCmd (s!"def baseRegistry : GRuleRegistry protocolSig where\n" ++
-    s!"  rules := {attackerRules} ++ [{ruleNames}]\n" ++ baseTheoryField ++ constructorOnlyFields)
   emitCmd (s!"def registry : GRuleRegistry protocolSig where\n" ++
     s!"  rules := {attackerRules} ++ [{ruleNames}]\n" ++
     "  theory := GTheory.ofRTheory rtheory\n" ++ constructorOnlyFields)
-  emitCmd ("instance : Tamalean.Core.ModuloTheory baseRegistry := \
-    Tamalean.Core.ModuloTheory.ofCarrier baseRegistry baseRtheory.equations _ rfl \
-    (fun s t => (GTheory.ofRTheory_termEq_iff baseRtheory s t).symm) \
-    (fun _ => rfl) (fun _ => rfl)")
   emitCmd ("instance : Tamalean.Core.ModuloTheory registry := \
     Tamalean.Core.ModuloTheory.ofCarrier registry rtheory.equations _ rfl \
     (fun s t => (GTheory.ofRTheory_termEq_iff rtheory s t).symm) \
     (fun _ => rfl) (fun _ => rfl)")
   let thys := theorySymbolsName tables
   let unions := unionSymbolsName tables
-  -- the facts about each registry's rules, proved once from its shape
-  emitRegistryFacts "baseRegistry" ruleNames thys unions
+  -- the facts about the registry's rules, proved once from its shape
   emitRegistryFacts "registry" ruleNames thys unions
   -- the theory's facts for the leaf tactics
-  emitLeafTheory tables.theory "baseRegistry"
   emitLeafTheory tables.theory "registry" (ground := true)
-  -- the laws of each registry's carrier that the completeness proofs read
-  emitCarrierLaws "baseRegistry" tables.theory (layerRules false)
+  -- the laws of the carrier that the completeness proofs read
   emitCarrierLaws "registry" tables.theory (layerRules true)
   -- what the progress cases at the ground equations' heads read of the carrier
   emitGroundHeads tables.theory
-  let baseCriteria ← emitRedundancyCriteria "baseRegistry"
-    (rootsProof tables.theory "baseRtheory") (normalProofs tables.theory)
-    (unionProofs tables.theory "baseRtheory") (emitNormalDeduction "baseRegistry" tables.theory)
   let criteria ← emitRedundancyCriteria "registry"
     "Tamalean.Core.RTheory.withDestructors_keepsArgwiseRoots _ equationRules _ _ \
       (by decide +kernel)" (normalProofs tables.theory (ground := true))
     (unionProofs tables.theory "rtheory" (ground := true))
     (emitNormalDeduction "registry" tables.theory (ground := true)) groundLaws (ground := true)
-  -- Graph sources: the source tables and the tables of premise goals of both registries, for a
-  -- model without an equational builtin, whose carrier is a destructor layer with ground equations
-  -- (the ground equations bring no deconstruction rule, so `registry`'s chains are its destructor
-  -- equations'), and the tables with the criteria over Diffie–Hellman or xor, where normal
-  -- deduction ends the chains; over multiset union, the exposure analysis of each registry, over
-  -- its own layer of equations.
+  -- Graph sources: the source table and the table of premise goals, for a model without an
+  -- equational builtin, whose carrier is a destructor layer with ground equations (the ground
+  -- equations bring no deconstruction rule, so the chains are its destructor equations'), and
+  -- the tables with the criteria over Diffie–Hellman or xor, where normal deduction ends the
+  -- chains; over multiset union, the exposure analysis, over the layer of all the model's
+  -- equations.
   let deduction := (normalProofs tables.theory).isSome
-  emitSourceTables "baseRegistry" (underCriteria := baseCriteria) (deduction := deduction)
   emitSourceTables "registry" (underCriteria := criteria) (deduction := deduction)
-  if let (some proofs, some (_, carrier)) :=
-      (exposureProofs tables.theory (layerRules false), unionProofs tables.theory "baseRtheory") then
-    emitExposureSources "baseRegistry" unions proofs carrier
   if let (some proofs, some (_, carrier)) :=
       (exposureProofs tables.theory (layerRules true),
         unionProofs tables.theory "rtheory" (ground := true)) then
     emitExposureSources "registry" unions proofs carrier (layer := layerRules true)
-  -- The requirements of the bridge to the full attacker: the model's, over the carrier with the
-  -- ground equations, and `baseRegistry`'s.
-  let baseOk ← emitFullAttacker "baseRegistry" tables.theory
+  -- The requirements of the bridge to the full attacker, over the carrier with the ground
+  -- equations.
   discard <| emitFullAttacker "registry" tables.theory (ground := true)
-    (sameRulesAs := if baseOk then some "baseRegistry" else none)
-  -- The symbol tables and the leaf facts of both registries, evaluated once for the tactics.
-  emitCmd "record_registry baseRegistry"
+  -- The symbol tables and the leaf facts, evaluated once for the tactics.
   emitCmd "record_registry registry"
 
 /-- The equations a theory states, in order: its builtins', then its `equations:` items', then

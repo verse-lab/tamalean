@@ -32,7 +32,6 @@ import all Tamalean.Core.Normalized.DeconChain
 import all Tamalean.Core.Normalized.DestructorFreeSound
 import all Tamalean.Core.Normalized.FormulaInstSound
 import all Tamalean.Core.Normalized.FreshnessSound
-import all Tamalean.Core.Normalized.GroundConservativeSound
 import all Tamalean.Core.Normalized.LinearitySound
 import all Tamalean.Core.Normalized.ModuloTheorySound
 import all Tamalean.Core.Normalized.NodeSound
@@ -717,11 +716,9 @@ its `KD` premise.  With normal deduction it has the criterion with another elimi
 (`Test/Redundancy/DeductionOrder.lean`). -/
 example : DeconstructionFirst.okB Tamalean.Test.Frontend.Builtins.FbDHG.registry = false := by decide +kernel
 
-/-- A model with a ground equation does, on its registry as on its `baseRegistry`: the ground
-layer brings no argument-wise head to the root (`RTheory.withDestructors_keepsArgwiseRoots`), and its
+/-- A model with a ground equation does: the ground layer brings no argument-wise head to the root (`RTheory.withDestructors_keepsArgwiseRoots`), and its
 walks descend through argument-wise symbols only. -/
 example : DeconstructionFirst.okB Tamalean.Test.Frontend.GroundEquations.GrPair.registry = true := by decide +kernel
-example : DeconstructionFirst.okB Tamalean.Test.Frontend.GroundEquations.GrPair.baseRegistry = true := by decide +kernel
 
 /-! ## Axioms -/
 
