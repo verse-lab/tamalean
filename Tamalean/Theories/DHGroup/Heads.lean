@@ -1,5 +1,6 @@
 module
 
+public import Tamalean.Engine.Theory.DHGroupShapes
 public import Tamalean.Theories.DHGroup.Factors
 public import Tamalean.Theories.DHGroup.Theory
 public import Tamalean.Core.Proof.Constraints.HeadsSound
@@ -36,18 +37,6 @@ open Tamalean.Core Tamalean.Core.Normalization Tamalean.Core.Sorted
 open Tamalean.Theories.Xor (encode)
 
 variable {TSig : GTermSignature}
-
-/-- **The table of heads of the DH group**: every argument is open but the exponent of a binary
-`exp`; `exp` makes `exp`, `mult` and `inv` make `mult`, `inv` and `one`, `one` and `DH-neutral`
-make themselves, and any other symbol any head. -/
-def heads (S : Symbols TSig) : HeadTable TSig where
-  opn f i n := !(decide (f = S.exp) && i == 1 && n == 2)
-  made f g :=
-    if f = S.exp then decide (g = S.exp)
-    else if f = S.mult ∨ f = S.inv then decide (g = S.mult ∨ g = S.inv ∨ g = S.one)
-    else if f = S.one then decide (g = S.one)
-    else if f = S.neutral then decide (g = S.neutral)
-    else true
 
 section Table
 

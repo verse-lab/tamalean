@@ -44,6 +44,27 @@ The proofs about these definitions are in `RedundancyPatternsSound.lean`.
 
 @[expose] public section
 
+namespace Tamalean.Core.Refutation.Checker
+
+/-- **A pattern's check in a box**: a value of a structure, not a function.  A module that reads
+the checks off patterns (`RedundancyCriteria.checkerData`, `ForbiddenPattern.any`) maps each to
+its box: mapped to the function itself, the compiler eta-expands the mapping into a lambda of that
+module taking the context too, and every check the search calls would be a closure of that
+lambda, interpreted where the module is not precompiled.  The engine unboxes them
+(`PatternCheck.runs`, `anyCheck`). -/
+structure PatternCheck (Sig : GProtocolSignature) where
+  run : Ctx Sig → Bool
+
+/-- The checks in the boxes, read by the engine's compiled code. -/
+@[noinline] def PatternCheck.runs {Sig : GProtocolSignature} (cs : List (PatternCheck Sig)) :
+    List (Ctx Sig → Bool) :=
+  cs.map (·.run)
+
+@[simp] theorem PatternCheck.runs_eq {Sig : GProtocolSignature} (cs : List (PatternCheck Sig)) :
+    PatternCheck.runs cs = cs.map (·.run) := rfl
+
+end Tamalean.Core.Refutation.Checker
+
 namespace Tamalean.Core
 
 open Refutation.Checker
@@ -80,7 +101,7 @@ node at a slot whose rule, with the premises its nodes there take (`premisesAt`)
 conclusions (`conclusionsAt`), has a shape `bad` accepts under the substitution of the context's
 definitions.  The definitions are computed when `bad` first applies the
 substitution, and once. -/
-def resolvedStepCheck (T : GTheory Sig) (bad : ResolvedStepShape Sig) (ctx : Ctx Sig) : Bool :=
+@[noinline] def resolvedStepCheck (T : GTheory Sig) (bad : ResolvedStepShape Sig) (ctx : Ctx Sig) : Bool :=
   let ex := ctx.expand
   let defs : Thunk (List (TermMetaId × Sig.GTermPattern)) := Thunk.mk fun _ => ctxDefs T ex
   ctx.any fun c => match c with
@@ -107,7 +128,7 @@ has as a premise, in the state at its slot, or as a conclusion, whatever its rul
 accepts, under the substitution of the context's definitions and with the test of its
 public-sorted metavariables (`constMetas`, and what the definitions rename them to,
 `closeUnderDefs`).  Each is computed when `bad` first reads it, and once. -/
-def resolvedFactCheck (T : GTheory Sig) (bad : ResolvedFactShape Sig) (ctx : Ctx Sig) : Bool :=
+@[noinline] def resolvedFactCheck (T : GTheory Sig) (bad : ResolvedFactShape Sig) (ctx : Ctx Sig) : Bool :=
   let ex := ctx.expand
   let defs : Thunk (List (TermMetaId × Sig.GTermPattern)) := Thunk.mk fun _ => ctxDefs T ex
   let pub : Thunk (List TermMetaId) := Thunk.mk fun _ =>
@@ -144,7 +165,7 @@ that a positive equation of the context (`ctxEqPairs`) equates with a term `bad`
 sides after the substitution.  `bad` is given the test of the terms the context sorts
 (`sortedTerms`), after the substitution too.  The definitions are computed for a step of such a
 rule that logs a `KU` only, and once. -/
-def resolvedLogCheck (T : GTheory Sig) (rule : GLawfulProtocolRule Sig → Bool)
+@[noinline] def resolvedLogCheck (T : GTheory Sig) (rule : GLawfulProtocolRule Sig → Bool)
     (bad : SortedTermShape Sig) (ctx : Ctx Sig) : Bool :=
   let ex := ctx.expand
   let defs : Thunk (List (TermMetaId × Sig.GTermPattern)) := Thunk.mk fun _ => ctxDefs T ex
@@ -170,7 +191,7 @@ node `bad` accepts, under the substitution of the context's definitions and with
 terms it sorts (`sortedTerms`), after the substitution too.  The node's instance says which
 pattern stands at which parameter of its rule.  The definitions and the sorted terms are
 computed when `bad` first reads them, and once. -/
-def resolvedNodeCheck (T : GTheory Sig) (bad : ResolvedNodeShape Sig) (ctx : Ctx Sig) : Bool :=
+@[noinline] def resolvedNodeCheck (T : GTheory Sig) (bad : ResolvedNodeShape Sig) (ctx : Ctx Sig) : Bool :=
   let defs : Thunk (List (TermMetaId × Sig.GTermPattern)) :=
     Thunk.mk fun _ => ctxDefs T ctx.expand
   let res := fun p => resolveNorm T defs.get p
@@ -187,7 +208,7 @@ abbrev EdgeShape (Sig : GProtocolSignature) :=
 /-- **The check of a forbidden edge**: the context has an edge (`edge s k t l`) between two steps
 it has nodes of (at `s` and at `t`), whose rules, with the positions of the conclusion and of the
 premise, `bad` accepts. -/
-def edgeCheck (bad : EdgeShape Sig) (ctx : Ctx Sig) : Bool :=
+@[noinline] def edgeCheck (bad : EdgeShape Sig) (ctx : Ctx Sig) : Bool :=
   ctx.any fun c => match c with
     | .edge s k t l => ctx.any fun c₁ => match c₁ with
         | .node s' n₁ => s' == s && ctx.any fun c₂ => match c₂ with
@@ -195,6 +216,42 @@ def edgeCheck (bad : EdgeShape Sig) (ctx : Ctx Sig) : Bool :=
             | _ => false
         | _ => false
     | _ => false
+
+/-- **The check of a forbidden step**: the context has a node whose rule, with the premises and
+conclusions of the context's nodes at its slot, `bad` accepts. -/
+@[noinline] def stepCheck (bad : StepShape Sig) (ctx : Ctx Sig) : Bool :=
+  ctx.any fun c => match c with
+    | .node j n => bad n.rule (premisesAt ctx j) (conclusionsAt ctx j)
+    | _ => false
+
+/-- **The check of a forbidden fact**: the context has a node with a premise `bad` accepts. -/
+@[noinline] def factCheck (bad : GFactPattern Sig → Bool) (ctx : Ctx Sig) : Bool :=
+  ctx.any fun c => match c with
+    | .node _ n => n.premises.any bad
+    | _ => false
+
+/-- A shape of ordered pairs of steps: each step's rule, premises and conclusions. -/
+abbrev PairShape (Sig : GProtocolSignature) :=
+  GLawfulProtocolRule Sig × List (GFactPattern Sig) × List (GFactPattern Sig) →
+    GLawfulProtocolRule Sig × List (GFactPattern Sig) × List (GFactPattern Sig) → Bool
+
+/-- **The check of a forbidden pair of steps**: the context orders two slots (`i < j` in its
+expansion) at which it has nodes whose steps `bad` accepts together, the earlier first. -/
+@[noinline] def pairCheck (bad : PairShape Sig) (ctx : Ctx Sig) : Bool :=
+  ctx.expand.any fun c => match c with
+    | .formula (.atom true (.tLt i j)) => ctx.any fun c₁ => match c₁ with
+        | .node i' n₁ => i' == i && ctx.any fun c₂ => match c₂ with
+            | .node j' n₂ => j' == j &&
+                bad (n₁.rule, premisesAt ctx i, conclusionsAt ctx i)
+                  (n₂.rule, premisesAt ctx j, conclusionsAt ctx j)
+            | _ => false
+        | _ => false
+    | _ => false
+
+/-- **The check of several patterns**: one of `checks` accepts the context.  The checks come
+boxed (`PatternCheck`), as a module that is not precompiled reads them off its patterns. -/
+@[noinline] def anyCheck (checks : List (PatternCheck Sig)) (ctx : Ctx Sig) : Bool :=
+  checks.any (·.run ctx)
 
 end ForbiddenPattern
 

@@ -900,7 +900,7 @@ structure OrderClosure (registry : GRuleRegistry Sig) (D : TheoryDeduction Sig)
   /-- The blocks may deconstruct at a symbol of `single`. -/
   singles : Bool
   /-- The deconstructions the theory forbids. -/
-  forbidden : GStep Sig → Bool := fun _ => false
+  forbidden : GStep Sig → Bool := constFalse
   /-- A forbidden step is a deconstruction at a symbol of `single`, and the blocks have none. -/
   forbidden_single : ∀ st, forbidden st = true → IsSingle D st ∧ singles = false := by
     intro _ h; simp at h

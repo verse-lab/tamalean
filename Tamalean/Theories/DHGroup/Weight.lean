@@ -1,6 +1,6 @@
 module
 
-public import Tamalean.Theories.DHGroup.Normalize
+public import Tamalean.Engine.Theory.DHGroupNormalize
 public import Tamalean.Theories.DHGroup.NormalizeSpec
 public import Tamalean.Core.Theory.Weight
 import Tamalean.Theories.DHGroup.Signed

@@ -2,6 +2,7 @@ module
 
 public import Tamalean.Core.Proof.Checker.RedundancyPairingSound
 public import Tamalean.Core.Theory.LayerAtomsSound
+public import Tamalean.Engine.Proof.Checker.RedundancyShapes
 import Tamalean.Core.Normalized.FreshnessSound
 import Tamalean.Core.Proof.Sources.Deduction
 
@@ -75,11 +76,6 @@ open Tamalean.Core.KnowledgeInvariant Tamalean.Core.StandardRegistry
 variable {Sig : GProtocolSignature}
 
 /-! ## The theory's layer -/
-
-/-- `t` lies on the layer of the theory symbols `inT`: it is an application of one of them. -/
-def onLayer (inT : Sig.FunSym → Bool) : Sig.GTerm → Bool
-  | .func g _ => inT g
-  | _ => false
 
 /-- A term off the layer is its own only layer atom. -/
 theorem layerAtoms_of_onLayer {inT : Sig.FunSym → Bool} {t : Sig.GTerm}
@@ -973,12 +969,6 @@ section Pattern
 
 variable (inT : Sig.FunSym → Bool)
 
-/-- The rule is the construction rule of a symbol of the theory. -/
-def theoryConstructionRule (r : GLawfulProtocolRule Sig) : Bool :=
-  match r.rule.conclusions with
-  | [.KU (.func g _)] => inT g && decide (r.rule = AttackerRules.kuApplyRule Sig g)
-  | _ => false
-
 variable {inT} in
 theorem theoryConstructionRule_spec {r : GLawfulProtocolRule Sig}
     (h : theoryConstructionRule inT r = true) :
@@ -989,19 +979,6 @@ theorem theoryConstructionRule_spec {r : GLawfulProtocolRule Sig}
     simp only [Bool.and_eq_true, decide_eq_true_eq] at h
     exact ⟨g, h⟩
   · cases h
-
-/-- **The pattern denotes a term off the theory's layer**, under every valuation that realizes
-the context: a term the context sorts, which stands for a fresh name or a public constant; a
-name whose normal form is off the layer; or an application of a constructor outside the theory,
-whose root the carrier keeps off the layer (`GTheory.OffLayerRoots`).  An application
-of a symbol of the theory may normalize to anything, and so may an application of a destructor
-and a metavariable without a sort. -/
-def offLayerPattern (T : GTheory Sig) : ForbiddenPattern.SortedTermShape Sig := fun sorted p =>
-  sorted p || match p with
-    | .func f _ => !Sig.isDestructor f && !inT f
-    | .fresh n => !onLayer inT (T.normTerm (.fresh n))
-    | .const c => !onLayer inT (T.normTerm (.const c))
-    | .metaVar _ => false
 
 /-- A pattern `offLayerPattern` accepts is valued off the layer, under a test `sorted` of terms
 valued as fresh names or public constants. -/

@@ -1,5 +1,6 @@
 module
 
+public import Tamalean.Engine.Theory.DHGroupShapes
 public import Tamalean.Theories.DHGroup.ProductSplit
 public import Tamalean.Core.Proof.Checker.RedundancyForbidden
 public import Tamalean.Core.Proof.Constraints.GroupSplitSound
@@ -42,28 +43,7 @@ open Tamalean.Core.Refutation.Checker
 
 variable {Sig : GProtocolSignature}
 
-/-- The group of exponents at the symbols. -/
-abbrev exponentGroup (S : Symbols Sig.toGTermSignature) : SymbolGroup Sig.toGTermSignature :=
-  ⟨S.mult, some S.inv, S.one⟩
-
 /-! ## The pattern -/
-
-/-- **A forbidden exponentiation, read off a node**: the node is of `d_exp_0`, its conclusion,
-after the context's definitions and normalized, is `g^c` with `g` a public name, every atom
-written in `c` is an atom in every instance, and each with a non-zero count survives, as the
-product split reads it, in the exponent the node reads as `KU`. -/
-def forbiddenExpNode (registry : GRuleRegistry Sig) (S : Symbols Sig.toGTermSignature)
-    (inT : Sig.FunSym → Bool) (ctx : Ctx Sig) (n : Node Sig) : Bool :=
-  decide (theoryDeconstruction? inT n.rule.rule = some (S.exp, 0)) &&
-    match resolveNorm registry.theory (ctxDefs registry.theory ctx)
-        (.func S.exp [n.σ ⟨0⟩, n.σ ⟨1⟩]) with
-    | .func f [.const _, cp] =>
-        decide (f = S.exp) && patternAtomsOk registry (exponentGroup S) ctx cp &&
-          ((exponentGroup S).atomsP cp).all fun q =>
-            decide (patCoeff (exponentGroup S) q cp = 0) ||
-              (splitPatternAtoms registry (exponentGroup S) ctx
-                (resolveNorm registry.theory (ctxDefs registry.theory ctx) (n.σ ⟨1⟩))).contains q
-    | _ => false
 
 /-- What `forbiddenExpNode` says. -/
 theorem forbiddenExpNode_spec {registry : GRuleRegistry Sig} {S : Symbols Sig.toGTermSignature}
@@ -99,9 +79,7 @@ realizes one. -/
 def forbiddenExpPattern : ForbiddenPattern registry fun dt =>
     freshNamesCriterion dt ∧ ∀ st ∈ dt, forbiddenExp S C.tests.inT st = false where
   name := "forbiddenExp"
-  check ctx := ctx.any fun c => match c with
-    | .node _ n => forbiddenExpNode registry S C.tests.inT ctx n
-    | _ => false
+  check := forbiddenExpCheck registry S C.tests.inT
   sound {dt} hv hn ctx hchk hreal := by
     obtain ⟨tv, iv, π, -, henv⟩ := hreal
     obtain ⟨c, hc, hb⟩ := List.any_eq_true.mp hchk

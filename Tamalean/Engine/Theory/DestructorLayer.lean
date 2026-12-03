@@ -233,11 +233,15 @@ variable (R : RTheory TSig) (D : DestructorRules TSig)
 
 /-- The combined argument-wise gate: `R`'s, minus the rule heads and minus the ground
 right-hand sides' heads (a ground result lies in no argument). -/
-def destrOpaque (f : TSig.FunSym) : Bool :=
+@[noinline] def destrOpaque (f : TSig.FunSym) : Bool :=
   R.isOpaque f && !(D.ruleFor f).isSome && !D.isRhsHead f
 
 /-- The combined shape gate: `R`'s, minus the rule heads. -/
-def destrShapeSafe (f : TSig.FunSym) : Bool := R.shapeSafe f && !(D.ruleFor f).isSome
+@[noinline] def destrShapeSafe (f : TSig.FunSym) : Bool := R.shapeSafe f && !(D.ruleFor f).isSome
+
+/-- The combined torsion-free groups: `R`'s, whose operation and unit head no rule. -/
+@[noinline] def destrTorsionFree (G : SymbolGroup TSig) : Bool :=
+  R.torsionFree G && (D.ruleFor G.op).isNone && (D.ruleFor G.unit).isNone
 
 end Layer
 

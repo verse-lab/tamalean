@@ -108,7 +108,7 @@ Neither case arises in a search inside the completeness statements' scope: there
 structural, and neither a rule nor the lemma applies a destructor (`ModelScope.rules`,
 `SeedScope.noDestructor`; the frontend rejects a rule that applies one), so no term of the
 search's contexts does, and on such terms the carrier's normalization is the identity. -/
-def kdFreshShape : ForbiddenPattern.ResolvedFactShape Sig :=
+@[noinline] def kdFreshShape : ForbiddenPattern.ResolvedFactShape Sig :=
   fun res isPub F => match F with
     | .KD p =>
         let q := res p

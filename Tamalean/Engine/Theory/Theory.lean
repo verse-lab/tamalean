@@ -1,6 +1,7 @@
 module
 
 public import Tamalean.Engine.Theory.Clash
+public import Tamalean.Engine.Syntax.Constant
 import Tamalean.Engine.Theory.ClashGated
 import Tamalean.Engine.Theory.ACNormalize
 import Tamalean.Engine.Theory.NormalizationSpec
@@ -198,7 +199,7 @@ structure GTheory (Sig : GProtocolSignature) where
   symbols.  Defaults to admitting nothing, which asks the carrier for nothing.
 
   Stated inline rather than as `GTheory.ArgwiseFuncs`, which is downstream. -/
-  argwise : Sig.FunSym → Bool := fun _ => false
+  argwise : Sig.FunSym → Bool := constFalse
   argwise_sound : ∀ f : Sig.FunSym, argwise f = true → ∀ args : List Sig.GTerm,
       normTerm (.func f args) = .func f (args.map normTerm) := by
     intro f h
@@ -250,7 +251,7 @@ structure GTheory (Sig : GProtocolSignature) where
   term over atoms equals, say, a signature (`Refutation.Checker.sortedClash`).  Defaults to
   "every symbol is foreign", for which the law says nothing and asks the carrier for
   nothing. -/
-  alienOpaque : Sig.FunSym → Bool := fun _ => true
+  alienOpaque : Sig.FunSym → Bool := constTrue
   alienOpaque_sound : NormOpaqueOccurs normTerm (fun f => !alienOpaque f) := by
     intro f _ hf
     simp at hf
@@ -279,7 +280,7 @@ structure GTheory (Sig : GProtocolSignature) where
   layers
   keep it for a group whose operation and unit have no rule of theirs
   (`destrTop_torsionFree`). -/
-  torsionFree : SymbolGroup Sig.toGTermSignature → Bool := fun _ => false
+  torsionFree : SymbolGroup Sig.toGTermSignature → Bool := constFalse
   torsionFree_sound : ∀ G ∈ groups, torsionFree G = true → G.TorsionFree normTerm := by
     intro _ _ h
     simp at h

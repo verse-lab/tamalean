@@ -122,6 +122,7 @@ theorem _root_.Tamalean.Core.Refutation.NamedCloser.check_sound {registry : GRul
       simp only [NamedCloser.check] at h
       split at h
       · rename_i p hp
+        rw [RedundancyCriteria.checkerData_patterns] at hp
         obtain ⟨q, _, rfl⟩ := List.mem_map.mp (List.mem_of_getElem? hp)
         exact q.sound hv hn ctx h hreal
       · exact absurd h (by simp)

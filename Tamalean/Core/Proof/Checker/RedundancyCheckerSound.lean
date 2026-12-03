@@ -1,5 +1,6 @@
 module
 
+public import Tamalean.Engine.Proof.Checker.RedundancyPatterns
 public import Tamalean.Engine.Proof.Checker.RedundancyChecker
 import Tamalean.Core.Proof.Checker.RefutationCheckerSound
 public import Tamalean.Core.Proof.Sources.GraphSourcesSound
@@ -319,7 +320,8 @@ forbidden patterns, the heads, the union symbols and the symbols of irreducible 
 ordering it enables. -/
 def _root_.Tamalean.Core.RedundancyCriteria.checkerData {registry : GRuleRegistry Sig}
     (R : RedundancyCriteria registry) [e : ReductionEvidence R] : CriteriaData Sig where
-  patterns := R.patterns.map (·.check)
+  -- boxed, so that the checks the search calls are the patterns' own (`PatternCheck`)
+  patterns := PatternCheck.runs (R.patterns.map fun p => ⟨p.check⟩)
   transparent := e.transparent
   kuUnique := e.kuUnique
   kdUnique := e.kdUnique
@@ -329,6 +331,12 @@ def _root_.Tamalean.Core.RedundancyCriteria.checkerData {registry : GRuleRegistr
   splitGroups := e.splitGroups
   constructionNormal := e.constructionNormal
   constructionNormalAC := e.constructionNormalAC
+
+/-- The checks of the checker's data are those of the criteria's patterns. -/
+theorem _root_.Tamalean.Core.RedundancyCriteria.checkerData_patterns
+    {registry : GRuleRegistry Sig} (R : RedundancyCriteria registry) [ReductionEvidence R] :
+    R.checkerData.patterns = R.patterns.map (·.check) := by
+  simp [RedundancyCriteria.checkerData, Function.comp_def]
 
 /-! ## Reading a context after its definitions -/
 

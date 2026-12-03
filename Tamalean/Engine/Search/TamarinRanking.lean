@@ -624,6 +624,69 @@ it reads them, as the template of Tamarin's manual does, is this function: the g
 priority keep the smart order. -/
 abbrev GoalOracle (Sig : GProtocolSignature) := LeafInfo Sig → SmartGoal Sig → Option Nat
 
+/-! ### An oracle as lines of goal patterns
+
+A model's oracle is commonly a list of regular expressions over the goals as Tamarin prints them,
+each with a priority: a goal gets the priority of the first expression that matches its text, and
+the goals are returned by priority.  `GoalPattern` reads the expressions such oracles use as tests
+of the goal the search's move answers, and `GoalOracle.ofLines` is the oracle of such a list, as
+data, which the search runs compiled. -/
+
+/-- **An ordering of `φ` ends at a last position of `ctx`**: `#t < L` or `¬(#t < L)`, with
+`last L` in `ctx`; the induction hypothesis writes Tamarin's `¬last(#t)` and `last(#t)` so
+(`Induction.relativize`). -/
+def mentionsLast (ctx : Ctx Sig) : NNFFormula Sig → Bool
+  | .atom _ (.tLt _ j) => (lastSlots ctx).contains j
+  | .and a b | .or a b => mentionsLast ctx a || mentionsLast ctx b
+  | .allM _ _ a | .exM _ _ a | .allT _ a | .exT _ a => mentionsLast ctx a
+  | _ => false
+
+/-- **`φ` has an action named `name`.** -/
+def mentionsAction (name : String) : NNFFormula Sig → Bool
+  | .atom _ (.action (.ProtoAction a _) _) => Sig.actionName a == name
+  | .and a b | .or a b => mentionsAction name a || mentionsAction name b
+  | .allM _ _ a | .exM _ _ a | .allT _ a | .exT _ a => mentionsAction name a
+  | _ => false
+
+/-- **What a line of an oracle matches**, as a goal the search's move answers. -/
+inductive GoalPattern where
+  /-- the split of a disjunction with an ordering on a last position, which Tamarin prints with
+  `last(#t)` (`.*last.*`) -/
+  | lastOrdering
+  /-- the `KU` goal of an application of the symbol `name` (`.*KU. name.*`) -/
+  | kuOf (name : String)
+  /-- the action goal of the action `name`, or the split of a disjunction with such an action
+  (`.*name.*`) -/
+  | action (name : String)
+  /-- a premise goal of a fact whose name contains `part` (`.*part.*`) -/
+  | premiseWith (part : String)
+
+/-- The disjunction the goal's move splits, if it splits one. -/
+def SmartGoal.disjunction? (g : SmartGoal Sig) : Option (NNFFormula Sig) :=
+  match g.candidate.move with
+  | .decomposeFormula φ@(.or _ _) => some φ
+  | _ => none
+
+/-- Whether the pattern matches the goal `g` at the leaf `info`. -/
+def GoalPattern.test (info : LeafInfo Sig) (g : SmartGoal Sig) : GoalPattern → Bool
+  | .lastOrdering => g.disjunction?.any (mentionsLast info.ctx)
+  | .kuOf name => match g.ku with
+      | some (.func f _) => Sig.funName f == name
+      | _ => false
+  | .action name => match g.candidate.view with
+      | .action a _ => a == name
+      | _ => g.disjunction?.any (mentionsAction name)
+  | .premiseWith part => match g.candidate.view with
+      | .premise f .. => f.contains part
+      | _ => false
+
+/-- **The oracle of a list of lines**: for the lemma `lemma`, a goal's priority is that of the
+first line whose pattern matches it, none where no line does; for every other lemma, none. -/
+@[noinline] def GoalOracle.ofLines (lemma : String) (lines : List (GoalPattern × Nat)) : GoalOracle Sig :=
+  fun info g =>
+    if info.lemma != lemma then none
+    else (lines.find? fun l => l.1.test info g).map (·.2)
+
 end TamarinRanking
 
 open TamarinRanking in

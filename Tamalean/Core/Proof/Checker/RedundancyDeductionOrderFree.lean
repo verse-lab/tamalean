@@ -47,9 +47,9 @@ variable {Sig : GProtocolSignature}
 /-- **The theory without symbols**: no symbol is the theory's, and no deconstruction is declared
 not to follow itself.  Its tests are never read. -/
 @[expose] def TheoryDeduction.empty : TheoryDeduction Sig where
-  inT _ := false
-  normalApp _ _ := true
-  admits _ _ _ _ := true
+  inT := constFalse
+  normalApp := constTrue₂
+  admits := constTrue₄
   single := []
 
 @[simp] theorem TheoryDeduction.empty_inT (g : Sig.FunSym) :

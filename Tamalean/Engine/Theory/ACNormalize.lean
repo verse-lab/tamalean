@@ -64,6 +64,9 @@ structure ACSpec (TSig : GTermSignature) where
 def ACSpec.declFor (A : ACSpec TSig) (f : TSig.FunSym) : Option (SpineDecl TSig) :=
   A.decls.find? (fun d => d.head = f)
 
+/-- `f` is no symbol the spec declares associative-commutative. -/
+@[simp, noinline] def ACSpec.undeclared (A : ACSpec TSig) (f : TSig.FunSym) : Bool := (A.declFor f).isNone
+
 /-! ## The normalizer -/
 
 /-- The whole argument bag of `t` at `f`: the spine's base followed by its list.  For

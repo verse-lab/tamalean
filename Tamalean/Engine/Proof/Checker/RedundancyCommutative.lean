@@ -51,7 +51,7 @@ namespace CommutativeDeconstruction
 
 /-- **The step shape the criterion rules out**: a step of the deconstruction rule at the second
 argument of one of the symbols `syms`. -/
-def secondArgumentShape (syms : List Sig.FunSym) : ForbiddenPattern.StepShape Sig :=
+@[noinline] def secondArgumentShape (syms : List Sig.FunSym) : ForbiddenPattern.StepShape Sig :=
   fun r _ _ => syms.any fun f => decide (r.rule = AttackerRules.kdTheoryRule Sig f 1)
 
 end CommutativeDeconstruction

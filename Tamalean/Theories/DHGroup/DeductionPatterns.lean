@@ -1,5 +1,6 @@
 module
 
+public import Tamalean.Engine.Theory.DHGroupShapes
 public import Tamalean.Theories.DHGroup.DeductionClosure
 import Tamalean.Theories.DHMonoid.NormalizeSpec
 
@@ -45,29 +46,7 @@ variable {Sig : GProtocolSignature}
 
 /-! ## What the normal forms of a pattern's instances are -/
 
-/-- **What the normal form of every instance of a pattern is known to be**: a term off the
-theory's layer (a fresh name, a constant, an application of a constructor outside the theory),
-an exponentiation, an inverse, `one`, `DH-neutral`, or nothing. -/
-inductive PatternShape where
-  | offLayer | exp | inv | one | neutral | unknown
-  deriving DecidableEq
-
 namespace PatternShape
-
-/-- A shape of terms that are no exponentiation. -/
-@[expose] def noExp : PatternShape → Bool
-  | .offLayer | .inv | .one | .neutral => true
-  | _ => false
-
-/-- A shape of terms that are no inverse. -/
-@[expose] def noInv : PatternShape → Bool
-  | .offLayer | .exp | .one | .neutral => true
-  | _ => false
-
-/-- A shape of terms that are no product: every shape that says something. -/
-@[expose] def noMult : PatternShape → Bool
-  | .unknown => false
-  | _ => true
 
 /-- What a shape says of a term. -/
 def Holds (S : Symbols Sig.toGTermSignature) (inT : Sig.FunSym → Bool) :
@@ -81,83 +60,6 @@ def Holds (S : Symbols Sig.toGTermSignature) (inT : Sig.FunSym → Bool) :
 
 end PatternShape
 
-section Shapes
-
-variable (S : Symbols Sig.toGTermSignature) (inT : Sig.FunSym → Bool) (T : GTheory Sig)
-
-/-- **The shape of a pattern**, with the test `sorted` of the terms a context sorts: off the
-layer where normal construction's test says so (`offLayerPattern`), which it says of every
-name; an exponentiation or an inverse of patterns off the layer, which nothing rewrites;
-the two constants.  Any other application of a symbol of the DH group may normalize to
-anything. -/
-@[expose] def patternShape (sorted : Sig.GTermPattern → Bool) (p : Sig.GTermPattern) : PatternShape :=
-  if offLayerPattern inT T sorted p then .offLayer
-  else match p with
-    | .func g [b, x] =>
-        if decide (g = S.exp) && offLayerPattern inT T sorted b && offLayerPattern inT T sorted x
-        then .exp else .unknown
-    | .func g [a] =>
-        if decide (g = S.inv) && offLayerPattern inT T sorted a then .inv else .unknown
-    | .func g [] =>
-        if g = S.one then .one else if g = S.neutral then .neutral else .unknown
-    | _ => .unknown
-
-/-- **The base under the exponentiations at the root of a pattern**: `c` for
-`exp(exp(c, x), k)`. -/
-@[expose] def towerBase : Sig.GTermPattern → Sig.GTermPattern
-  | .func g [b, x] => if g = S.exp then towerBase b else .func g [b, x]
-  | p => p
-
-/-! ## The tests -/
-
-/-- **The deconstruction rule of `g` at position `i` has no admitted instance**: every rule but
-the one at the base of `exp` and the one at `inv`. -/
-@[expose] def neverAdmits (g : Sig.FunSym) (i : Nat) : Bool :=
-  !(i == 0 && (decide (g = S.exp) || decide (g = S.inv)))
-
-/-- **No instance of the pattern is admitted as the `KD` premise of `d_g_i`**: under `d_exp_0`
-its normal forms are no exponentiation; under `d_inv_0` they are no inverse, by their shape or
-because the pattern is a tower of exponentiations over a base off the layer. -/
-@[expose] def unadmitted (g : Sig.FunSym) (i : Nat) (sorted : Sig.GTermPattern → Bool)
-    (p : Sig.GTermPattern) : Bool :=
-  i == 0 &&
-    ((decide (g = S.exp) && (patternShape S inT T sorted p).noExp) ||
-      (decide (g = S.inv) && ((patternShape S inT T sorted p).noInv ||
-        offLayerPattern inT T sorted (towerBase S p))))
-
-/-- **No instance of the application of `g` to the patterns is a normal application**: an
-exponentiation of an exponentiation or of `DH-neutral`, or to the exponent `one`; a product with
-`one`; an inverse of an inverse or of `one`. -/
-@[expose] def cancels (g : Sig.FunSym) (sorted : Sig.GTermPattern → Bool) (ps : List Sig.GTermPattern) :
-    Bool :=
-  match ps with
-  | [a, b] =>
-      if g = S.exp then
-        decide (patternShape S inT T sorted a = .exp) ||
-          decide (patternShape S inT T sorted a = .neutral) ||
-          decide (patternShape S inT T sorted b = .one)
-      else if g = S.mult then
-        decide (patternShape S inT T sorted a = .one) ||
-          decide (patternShape S inT T sorted b = .one)
-      else false
-  | [a] =>
-      if g = S.inv then
-        decide (patternShape S inT T sorted a = .inv) ||
-          decide (patternShape S inT T sorted a = .one)
-      else false
-  | _ => false
-
-/-- **No instance of the pattern is the normal form of a normal application of `g`**: a normal
-exponentiation is an exponentiation, a normal product a product, a normal inverse an inverse,
-and the pattern's normal forms are none. -/
-@[expose] def cancelsTo (g : Sig.FunSym) (sorted : Sig.GTermPattern → Bool) (p : Sig.GTermPattern) :
-    Bool :=
-  if g = S.exp then (patternShape S inT T sorted p).noExp
-  else if g = S.mult then (patternShape S inT T sorted p).noMult
-  else if g = S.inv then (patternShape S inT T sorted p).noInv
-  else false
-
-end Shapes
 
 /-! ## What a shape says -/
 

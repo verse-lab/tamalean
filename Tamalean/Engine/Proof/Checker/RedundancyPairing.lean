@@ -159,7 +159,7 @@ def resolvesTransparent (res : Sig.GTermPattern → Sig.GTermPattern) : Sig.GTer
 read after the context's definitions off the `KU` the context records as its conclusion, or off
 the `KD` it records as its premise (a `coerce` concludes `KU` of what its premise is `KD` of; a
 search records the premise of an attacker's step, not its conclusion). -/
-def illegalCoerceShape : ForbiddenPattern.ResolvedStepShape Sig := fun res r Ps Cs =>
+@[noinline] def illegalCoerceShape : ForbiddenPattern.ResolvedStepShape Sig := fun res r Ps Cs =>
   decide (r = AttackerRules.coerce Sig) &&
     ((Cs.any fun C => match C with
         | .KU p => resolvesTransparent registry heads res p

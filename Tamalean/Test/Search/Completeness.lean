@@ -229,15 +229,15 @@ import all Tamalean.Theories.DHGroup.LeafAttr
 import all Tamalean.Theories.DHGroup.Leaves
 import all Tamalean.Theories.DHGroup.MultRestricted
 import all Tamalean.Theories.DHGroup.NormalDeduction
-import all Tamalean.Theories.DHGroup.Normalize
+import all Tamalean.Engine.Theory.DHGroupNormalize
 import all Tamalean.Theories.DHGroup.NormalizeSpec
 import all Tamalean.Theories.DHGroup.Signed
 import all Tamalean.Theories.DHGroup.Swap
 import all Tamalean.Theories.DHGroup.Theory
-import all Tamalean.Theories.DHMonoid.Normalize
+import all Tamalean.Engine.Theory.DHMonoidNormalize
 import all Tamalean.Theories.DHMonoid.NormalizeSpec
 import all Tamalean.Theories.DHMonoid.Theory
-import all Tamalean.Theories.Xor.Normalize
+import all Tamalean.Engine.Theory.XorNormalize
 
 /-!
 # The completeness statements and their gaps
@@ -1963,8 +1963,8 @@ sound: a carrier of the scope may have it. -/
 private def blindRegistry : GRuleRegistry FstLemma.protocolSig :=
   { FstLemma.registry with
     theory := { FstLemma.registry.theory with
-      clashTerm := fun _ _ => false
-      clashTerm_sound := fun h => by cases h } }
+      clashTerm := constFalse₂
+      clashTerm_sound := fun h => by simp at h } }
 
 /-- Its normalizer is `FstLemma`'s, faithful to the same equations. -/
 private instance : ModuloTheory blindRegistry where

@@ -708,8 +708,8 @@ def xorTheory : RTheory TSig where
   fresh_occurs := xorTop_fresh_occurs
   acNormal := xorTop_acNormal
   subtermNormal := xorTop_subtermNormal
-  isOpaque := fun f => !decide (f = xr) && !decide (f = zr)
-  shapeSafe := fun f => !decide (f = xr)
+  isOpaque := opaqueGate xr zr
+  shapeSafe := shapeGate xr
   gated := xorGatedShape
   groups := [xorGroup xr zr]
   groups_sound _ h := by

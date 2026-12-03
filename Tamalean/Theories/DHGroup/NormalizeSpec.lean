@@ -784,15 +784,6 @@ theorem dhgNorm_ac (t : GTerm TSig) :
     AC.acNorm (AC.acSpec₁ S.mult) (dhgNorm S t) = dhgNorm S t :=
   top_acNormal S t
 
-/-- Argument-wise heads: everything but the five DH symbols. -/
-def opaqueGate (S : Symbols TSig) (f : TSig.FunSym) : Bool :=
-  !decide (f = S.exp) && !decide (f = S.mult) && !decide (f = S.inv) &&
-    !decide (f = S.one) && !decide (f = S.neutral)
-
-/-- Shape-preserving heads: everything but `exp`, `mult` and `inv`. -/
-def shapeGate (S : Symbols TSig) (f : TSig.FunSym) : Bool :=
-  !decide (f = S.exp) && !decide (f = S.mult) && !decide (f = S.inv)
-
 private theorem top_id_of_ne {f : TSig.FunSym} (he : f ≠ S.exp) (hm : f ≠ S.mult)
     (hi : f ≠ S.inv) (args : List (GTerm TSig)) : top S f args = .func f args :=
   top_id S f args (fun h => h.1.elim hm he) (fun h => hi h.1)
@@ -1160,9 +1151,9 @@ def rtheory (S : Symbols TSig) : RTheory TSig where
   isOpaque := opaqueGate S
   shapeSafe := shapeGate S
   gated := gatedShape S
-  towerHead f := decide (f = S.exp)
+  towerHead := towerGate S
   towerHead_sound f h := by
-    obtain rfl : f = S.exp := by simpa using h
+    obtain rfl : f = S.exp := by simpa [towerGate] using h
     exact ⟨by simp [opaqueGate], top_towerTop S⟩
   variants := [expVariants S]
   variants_sound _ h := by
@@ -1178,7 +1169,7 @@ def rtheory (S : Symbols TSig) : RTheory TSig where
     subst h
     exact ⟨expGroup_law S, expGroup_degreeLaw S,
       by simp [SymbolGroup.inTheory, expGroup, opaqueGate]⟩
-  torsionFree _ := true
+  torsionFree := torsionFreeGate
   torsionFree_sound _ h _ := by
     rw [List.mem_singleton] at h
     subst h

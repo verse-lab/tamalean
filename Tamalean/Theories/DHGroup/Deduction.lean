@@ -1,5 +1,6 @@
 module
 
+public import Tamalean.Engine.Theory.DHGroupShapes
 import Tamalean.Theories.DHGroup.FactorInvariant
 public import Tamalean.Core.Proof.Checker.RedundancyDeduction
 public import Tamalean.Theories.DHGroup.Leaves
@@ -51,48 +52,6 @@ section Tests
 
 variable (S : Symbols TSig)
 
-/-- A binary application of `exp`. -/
-def isExp (t : GTerm TSig) : Bool :=
-  match t with
-  | .func g [_, _] => decide (g = S.exp)
-  | _ => false
-
-/-- A unary application of `inv`. -/
-def isInv (t : GTerm TSig) : Bool :=
-  match t with
-  | .func g [_] => decide (g = S.inv)
-  | _ => false
-
-/-- **The product of two normal forms is normal up to the arrangement of its factors**: neither
-is `one`, at most one has a denominator, and no atom of one's numerator is in the other's
-denominator. -/
-def multNormal (a b : GTerm TSig) : Bool :=
-  decide (a ≠ .func S.one []) && decide (b ≠ .func S.one []) &&
-    ((gflat S.mult S.inv S.one a).2.isEmpty || (gflat S.mult S.inv S.one b).2.isEmpty) &&
-    (gflat S.mult S.inv S.one a).1.all (fun x => !(gflat S.mult S.inv S.one b).2.contains x) &&
-    (gflat S.mult S.inv S.one b).1.all (fun x => !(gflat S.mult S.inv S.one a).2.contains x)
-
-/-- **The inverse of a normal form is an `inv` node**: it has a numerator and no denominator. -/
-def invNormal (a : GTerm TSig) : Bool :=
-  !(gflat S.mult S.inv S.one a).1.isEmpty && (gflat S.mult S.inv S.one a).2.isEmpty
-
-/-- **The exponentiation of two normal forms is an `exp` node**: the base is no exponentiation
-and not `DH-neutral`, the exponent is not `one`. -/
-def expNormal (b x : GTerm TSig) : Bool :=
-  !isExp S b && decide (b ≠ .func S.neutral []) && decide (x ≠ .func S.one [])
-
-/-- Tamarin's ↓-normal instances of the construction rules of the DH group. -/
-def normalApp (g : TSig.FunSym) (args : List (GTerm TSig)) : Bool :=
-  match args with
-  | [a, b] => if g = S.mult then multNormal S a b else if g = S.exp then expNormal S a b else true
-  | [a] => if g = S.inv then invNormal S a else true
-  | _ => true
-
-/-- The deconstruction rules Tamarin has a variant for: at the base of `exp`, of an
-exponentiation; at `inv`, of an inverse. -/
-def admits (g : TSig.FunSym) (i : Nat) (t : GTerm TSig) (_keys : List (GTerm TSig)) : Bool :=
-  i == 0 && ((decide (g = S.exp) && isExp S t) || (decide (g = S.inv) && isInv S t))
-
 variable {S}
 
 theorem isExp_iff {t : GTerm TSig} : isExp S t = true ↔ Spine.IsApp S.exp t := by
@@ -116,14 +75,6 @@ theorem isInv_iff {t : GTerm TSig} : isInv S t = true ↔ ∃ a, t = .func S.inv
     simp [isInv]
 
 end Tests
-
-/-- **The tests of normal deduction under Diffie–Hellman**, for the theory symbols `inT`. -/
-def deduction (S : Symbols Sig.toGTermSignature) (inT : Sig.FunSym → Bool) :
-    TheoryDeduction Sig where
-  inT := inT
-  normalApp := normalApp S
-  admits := admits S
-  single := [S.exp]
 
 /-! ## Reduced bags -/
 
