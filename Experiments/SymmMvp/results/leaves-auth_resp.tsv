@@ -1,0 +1,281 @@
+piece	path	kind	closer	ctx	kept	search_us	search_found	today_kept_ok	today_kept_us	today_whole_ok	today_whole_us	part	grind	prelude_us	grind_us	heartbeats_k	kernel_us	hyps	used	failure
+0	[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0]	leaf	timeGuard	217	19	7223	timeGuard	true	125574	true	291723	kept	grind	70951	117981	4217	36855	39	22	
+0	[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0]	leaf	timeGuard	227	21	7939	timeGuard	true	127223	true	307439	kept	grind	1678	104928	4092	31334	41	24	
+0	[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]	leaf	timeGuard	234	12	4293	timeGuard	true	65726	true	247387	kept	grind	11913	39667	1409	28664	32	11	
+0	[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1]	leaf	freshTwice	221	3	2300	freshTwice	true	11972	true	143299	kept	grind	28216	35145	1237	23340	41	10	
+0	[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2]	leaf	freshTwice	221	3	2476	freshTwice	true	14008	true	147050	kept	grind	19058	67036	2301	41257	46	10	
+0	[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3]	leaf	freshTwice	221	4	1869	freshTwice	true	6776	true	136598	kept	grind	2219	32131	1123	22760	42	11	
+0	[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4, 0, 0, 0, 0, 0, 0, 0, 0]	leaf	timeGuard	245	13	5071	timeGuard	true	72134	true	303840	kept	grind	1711	35700	1260	26099	33	12	
+0	[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 5]	leaf	freshTwice	220	4	1915	freshTwice	true	6154	true	132454	kept	grind	511	32271	1123	22718	42	11	
+0	[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 6]	leaf	freshTwice	220	3	2180	freshTwice	true	13035	true	159634	kept	grind	811	69931	2301	39292	46	10	
+0	[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 7]	leaf	freshTwice	221	3	1992	freshTwice	true	5835	true	139682	kept	grind	492	48701	1610	32944	33	10	
+0	[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 8]	leaf	freshTwice	220	3	2057	freshTwice	true	6510	true	165400	kept	grind	491	47698	1610	31818	33	10	
+0	[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 9]	leaf	freshTwice	220	4	2093	freshTwice	true	7525	true	143603	kept	grind	531	34780	1123	25481	42	11	
+0	[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 10]	leaf	freshTwice	221	3	2004	freshTwice	true	6318	true	151980	kept	grind	493	45428	1577	26572	33	10	
+0	[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 11]	leaf	freshTwice	220	3	1940	freshTwice	true	5622	true	146451	kept	grind	476	44115	1576	26295	33	10	
+0	[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 12]	leaf	freshTwice	220	4	1877	freshTwice	true	6291	true	125616	kept	grind	510	31980	1123	21816	42	11	
+0	[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 13]	leaf	freshTwice	220	4	2721	freshTwice	true	6201	true	130096	kept	grind	476	44944	1611	26473	34	11	
+0	[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 14]	leaf	freshTwice	220	4	1920	freshTwice	true	6261	true	144078	kept	grind	539	33744	1123	24346	42	11	
+0	[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0]	leaf	clashEquation	210	1	544	clashEquation	true	2731	true	11198	kept	grind	198	6500	210	11727	14	1	
+0	[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 1, 0]	leaf	clashEquation	197	1	461	clashEquation	true	1942	true	6369	kept	grind	157	2237	54	5766	14	1	
+0	[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 1, 1]	leaf	clashEquation	197	1	446	clashEquation	true	1919	true	6182	kept	grind	177	2228	62	10523	14	1	
+0	[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 1, 2, 0, 0, 0, 0, 0, 0, 0]	leaf	timeGuard	245	19	6813	timeGuard	true	98643	true	290175	kept	grind	908	76778	3068	22342	37	19	
+0	[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 1, 2, 0, 0, 1]	leaf	freshTwice	235	4	1838	freshTwice	true	6292	true	115893	kept	grind	25963	32607	1138	21354	42	11	
+0	[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 1, 2, 0, 0, 2]	leaf	freshTwice	235	3	2304	freshTwice	true	12931	true	169661	kept	grind	17842	61920	2205	34218	46	10	
+0	[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 1, 2, 0, 0, 3]	leaf	freshTwice	235	4	1820	freshTwice	true	6211	true	124154	kept	grind	2208	29694	1031	20747	42	11	
+0	[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 1, 2, 0, 0, 4, 0, 0, 0, 0]	leaf	timeGuard	253	21	7367	timeGuard	true	104859	true	335989	kept	grind	1344	79614	3149	22693	41	21	
+0	[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 1, 2, 0, 0, 5]	leaf	freshTwice	234	4	2097	freshTwice	true	6081	true	132581	kept	grind	512	31652	1031	21762	42	11	
+0	[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 1, 2, 0, 0, 6]	leaf	freshTwice	234	3	2275	freshTwice	true	12704	true	141220	kept	grind	795	61804	2206	36769	46	10	
+0	[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 1, 2, 0, 0, 7]	leaf	freshTwice	235	3	2209	freshTwice	true	6186	true	126440	kept	grind	2224	42687	1512	25186	33	10	
+0	[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 1, 2, 0, 0, 8]	leaf	freshTwice	234	4	2047	freshTwice	true	6068	true	118615	kept	grind	572	37302	1139	21683	42	11	
+0	[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 1, 2, 0, 0, 9]	leaf	freshTwice	234	4	1907	freshTwice	true	6389	true	131435	kept	grind	516	31721	1032	23256	42	11	
+0	[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 1, 2, 0, 0, 10]	leaf	freshTwice	235	4	1928	freshTwice	true	6494	true	119387	kept	grind	483	45075	1613	25883	34	11	
+0	[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 1, 2, 0, 0, 11]	leaf	freshTwice	234	4	2093	freshTwice	true	6154	true	119537	kept	grind	545	33945	1139	21358	42	11	
+0	[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 1, 2, 0, 0, 12]	leaf	freshTwice	234	4	1963	freshTwice	true	6128	true	120623	kept	grind	498	30256	1032	21941	42	11	
+0	[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 1, 2, 0, 0, 13]	leaf	freshTwice	234	4	2110	freshTwice	true	6253	true	122926	kept	grind	543	48683	1612	29664	34	11	
+0	[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 1, 2, 0, 0, 14]	leaf	freshTwice	234	4	1813	freshTwice	true	7997	true	130767	kept	grind	493	30206	1033	23973	42	11	
+0	[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 1, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]	leaf	timeGuard	261	13	5240	timeGuard	true	69248	true	309769	kept	grind	1200	34260	1214	18483	33	12	
+0	[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 1, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1]	leaf	freshTwice	248	3	2411	freshTwice	true	13200	true	145468	kept	grind	25622	37574	1236	24739	41	10	
+0	[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 1, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2]	leaf	freshTwice	248	3	2410	freshTwice	true	15053	true	164138	kept	grind	820	69501	2307	38363	46	10	
+0	[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 1, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3]	leaf	freshTwice	248	4	1945	freshTwice	true	6649	true	137505	kept	grind	2287	34044	1121	22210	42	11	
+0	[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 1, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4, 0, 0, 0, 0, 0, 0, 0, 0]	leaf	timeGuard	272	14	5549	timeGuard	true	74037	true	314932	kept	grind	515	33509	1180	18703	32	13	
+0	[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 1, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 5]	leaf	freshTwice	247	4	2024	freshTwice	true	6345	true	127543	kept	grind	523	34196	1122	21800	42	11	
+0	[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 1, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 6]	leaf	freshTwice	247	3	2578	freshTwice	true	13054	true	166992	kept	grind	889	70772	2306	35720	46	10	
+0	[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 1, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 7]	leaf	freshTwice	248	3	1920	freshTwice	true	5762	true	129939	kept	grind	501	49524	1611	30255	33	10	
+0	[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 1, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 8]	leaf	freshTwice	247	3	2435	freshTwice	true	5624	true	131827	kept	grind	535	49225	1611	29735	33	10	
+0	[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 1, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 9]	leaf	freshTwice	247	4	2072	freshTwice	true	6879	true	141120	kept	grind	554	36411	1122	21927	42	11	
+0	[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 1, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 10]	leaf	freshTwice	248	3	2110	freshTwice	true	5562	true	167629	kept	grind	544	46473	1580	29472	33	10	
+0	[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 1, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 11]	leaf	freshTwice	247	3	2377	freshTwice	true	6309	true	145950	kept	grind	518	44441	1579	28972	33	10	
+0	[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 1, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 12]	leaf	freshTwice	247	4	2152	freshTwice	true	6945	true	130082	kept	grind	542	32338	1122	21483	42	11	
+0	[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 1, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 13]	leaf	freshTwice	247	4	2140	freshTwice	true	6188	true	138644	kept	grind	545	47718	1610	30530	34	11	
+0	[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 1, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 14]	leaf	freshTwice	247	4	2032	freshTwice	true	7150	true	148851	kept	grind	572	34078	1122	24110	42	11	
+0	[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 1, 4]	leaf	clashEquation	203	1	465	clashEquation	true	2093	true	6424	kept	grind	251	2711	80	12911	14	1	
+0	[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 1, 5, 0, 0, 0, 0, 0, 0]	leaf	clashEquation	237	1	519	clashEquation	true	2578	true	12697	kept	grind	197	6664	210	11582	14	1	
+1	[0, 0, 0, 0, 0, 0, 0]	leaf	clashEquation	272	1	681	clashEquation	true	2099	true	6721	kept	grind	185	2209	54	6708	14	1	
+1	[0, 0, 0, 0, 0, 0, 1]	leaf	clashEquation	272	1	684	clashEquation	true	2020	true	7272	kept	grind	197	2400	62	10722	14	1	
+1	[0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0]	leaf	timeGuard	324	24	11205	timeGuard	true	118012	true	401837	kept	grind	584	97683	3799	24851	42	24	
+1	[0, 0, 0, 0, 0, 0, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]	leaf	timeGuard	339	18	8653	timeGuard	true	113593	true	471617	kept	grind	1392	44773	1556	25413	38	17	
+1	[0, 0, 0, 0, 0, 0, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1]	leaf	freshTwice	323	3	3661	freshTwice	true	15049	true	264140	kept	grind	43722	66590	2279	39274	46	10	
+1	[0, 0, 0, 0, 0, 0, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2]	leaf	freshTwice	323	3	3296	freshTwice	true	6473	true	216558	kept	grind	507	43467	1516	25771	33	10	
+1	[0, 0, 0, 0, 0, 0, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3]	leaf	freshTwice	323	3	3339	freshTwice	true	5600	true	238323	kept	grind	505	44888	1581	25901	33	10	
+1	[0, 0, 0, 0, 0, 0, 4]	leaf	clashEquation	278	1	690	clashEquation	true	2088	true	6987	kept	grind	257	2687	80	12582	14	1	
+1	[0, 0, 0, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0]	leaf	clashEquation	312	1	838	clashEquation	true	2562	true	12602	kept	grind	216	7196	226	15078	14	1	
+1	[0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 0]	leaf	groupConflict	219	3	3819	groupConflict	true	3299	true	129190	kept	grind	420	14249	412	5672	16	5	
+1	[0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 1, 0, 0]	leaf	groupConflict	227	3	4609	groupConflict	true	3183	true	122293	kept	grind	193	12734	411	5187	16	5	
+1	[0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 1, 0, 1, 0, 0, 0]	leaf	atomDistinct	240	6	2725	atomDistinct	true	8783	true	123708	kept	grind	205	89183	3576	7175	19	8	
+1	[0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 0]	leaf	atomDistinct	248	4	3071	atomDistinct	true	6718	true	124439	kept	grind	206	85262	3420	6492	17	6	
+1	[0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 1, 0]	leaf	irreducibleHead	278	3	2091	irreducibleHead	true	4432	true	265597	kept	grind	189	3881	93	4618	16	3	
+1	[0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 1, 1, 0, 0, 0, 0, 0, 0]	leaf	freshTwice	282	3	2120	freshTwice	true	6928	true	165182	kept	grind	2225	45203	1616	25933	33	10	
+1	[0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 1, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0]	leaf	freshTwice	300	3	2169	freshTwice	true	5597	true	150093	kept	grind	2245	45493	1614	26650	33	10	
+1	[0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 1, 1, 0, 0, 0, 0, 0, 1, 0, 0, 1]	leaf	freshTwice	357	3	3589	freshTwice	true	5293	true	224288	kept	grind	1680	42482	1516	24520	31	10	
+1	[0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 1, 1, 0, 0, 0, 0, 0, 1, 0, 0, 2]	leaf	freshTwice	357	3	2794	freshTwice	true	4464	true	188811	kept	grind	1313	44434	1517	28537	31	10	
+1	[0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 1, 1, 0, 0, 0, 0, 0, 1, 0, 0, 3]	leaf	freshTwice	357	3	3342	freshTwice	true	5237	true	214401	kept	grind	1383	44749	1516	24576	31	10	
+1	[0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 1, 1, 0, 0, 0, 0, 0, 1, 0, 0, 4]	leaf	freshTwice	466	3	3713	freshTwice	true	5363	true	276974	kept	grind	1680	43536	1517	24975	31	10	
+1	[0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 1, 1, 0, 0, 0, 0, 0, 1, 0, 0, 5]	leaf	freshTwice	379	3	3626	freshTwice	true	5363	true	236057	kept	grind	1639	42701	1517	25084	31	10	
+1	[0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 1, 1, 0, 0, 0, 0, 0, 1, 0, 0, 6]	leaf	freshTwice	363	3	3695	freshTwice	true	5323	true	217069	kept	grind	1736	44696	1516	31414	31	10	
+1	[0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 1, 1, 0, 0, 0, 0, 0, 1, 0, 0, 7]	leaf	freshTwice	441	3	3403	freshTwice	true	5818	true	273662	kept	grind	1697	45875	1516	27720	31	10	
+1	[0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 1, 1, 0, 0, 0, 0, 0, 1, 0, 0, 8]	leaf	freshTwice	363	3	3002	freshTwice	true	4956	true	209725	kept	grind	1314	43793	1518	25433	31	10	
+1	[0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 1, 1, 0, 0, 0, 0, 0, 1, 0, 0, 9]	leaf	freshTwice	363	3	3924	freshTwice	true	4486	true	222078	kept	grind	1418	45365	1518	28494	31	10	
+1	[0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 1, 1, 0, 0, 0, 0, 0, 1, 0, 0, 10]	leaf	freshTwice	373	3	3509	freshTwice	true	6292	true	237000	kept	grind	1725	47531	1516	28855	31	10	
+1	[0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 1, 1, 0, 0, 0, 0, 0, 1, 0, 0, 11]	leaf	freshTwice	287	2	2206	freshTwice	true	4493	true	152813	kept	grind	1271	42058	1458	28593	30	9	
+1	[0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 1, 1, 0, 0, 0, 0, 0, 1, 1]	leaf	pattern 9	283	6	4898	pattern 9	true	24346	true	143955	kept	failed	2996	1466055	48948	0	25	0	`grind` has failed after reaching the threshold `(instances := 1000)`, use `+verbose` to obtain diagnostic information
+1	[0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 3, 0]	leaf	irreducibleHead	335	3	2908	irreducibleHead	true	5190	true	390136	kept	grind	230	4116	93	5060	16	3	
+1	[0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 3, 1, 0, 0, 0, 0]	leaf	freshTwice	339	3	2988	freshTwice	true	17600	true	220661	kept	grind	25037	65872	2302	35189	46	10	
+1	[0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 3, 1, 0, 0, 0, 1, 0]	leaf	freshTwice	340	3	2846	freshTwice	true	12191	true	203719	kept	grind	486	32300	1116	21925	41	10	
+1	[0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 3, 1, 0, 0, 0, 1, 1]	leaf	pattern 9	340	8	7926	pattern 9	true	25969	true	190975	kept	failed	1882	1323917	44676	0	27	0	`grind` has failed after reaching the threshold `(instances := 1000)`, use `+verbose` to obtain diagnostic information
+1	[0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 5, 0]	leaf	irreducibleHead	342	3	3033	irreducibleHead	true	5278	true	366597	kept	grind	198	3823	93	4820	16	3	
+1	[0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 5, 1, 0, 0, 0, 0, 0, 0]	leaf	freshTwice	346	3	2978	freshTwice	true	8657	true	220523	kept	grind	2303	48701	1617	32608	33	10	
+1	[0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 5, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0]	leaf	freshTwice	364	3	3224	freshTwice	true	6546	true	213367	kept	grind	2297	48640	1616	29151	33	10	
+1	[0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 5, 1, 0, 0, 0, 0, 0, 1, 0, 0, 1]	leaf	freshTwice	421	3	3631	freshTwice	true	5572	true	275378	kept	grind	1657	43308	1517	25681	31	10	
+1	[0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 5, 1, 0, 0, 0, 0, 0, 1, 0, 0, 2]	leaf	freshTwice	421	3	3835	freshTwice	true	4551	true	232066	kept	grind	1354	42421	1517	24662	31	10	
+1	[0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 5, 1, 0, 0, 0, 0, 0, 1, 0, 0, 3]	leaf	freshTwice	421	3	3639	freshTwice	true	4530	true	229973	kept	grind	1343	43407	1517	24543	31	10	
+1	[0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 5, 1, 0, 0, 0, 0, 0, 1, 0, 0, 4]	leaf	freshTwice	530	3	4439	freshTwice	true	5334	true	316953	kept	grind	1678	42362	1516	25008	31	10	
+1	[0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 5, 1, 0, 0, 0, 0, 0, 1, 0, 0, 5]	leaf	freshTwice	443	3	3805	freshTwice	true	5353	true	301909	kept	grind	1715	44409	1515	27505	31	10	
+1	[0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 5, 1, 0, 0, 0, 0, 0, 1, 0, 0, 6]	leaf	freshTwice	427	3	4160	freshTwice	true	6172	true	271833	kept	grind	1679	43069	1517	25036	31	10	
+1	[0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 5, 1, 0, 0, 0, 0, 0, 1, 0, 0, 7]	leaf	freshTwice	505	3	3958	freshTwice	true	5441	true	349145	kept	grind	1720	43080	1515	24991	31	10	
+1	[0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 5, 1, 0, 0, 0, 0, 0, 1, 0, 0, 8]	leaf	freshTwice	427	3	4550	freshTwice	true	4574	true	265127	kept	grind	1357	43378	1518	28433	31	10	
+1	[0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 5, 1, 0, 0, 0, 0, 0, 1, 0, 0, 9]	leaf	freshTwice	427	3	3667	freshTwice	true	4710	true	262658	kept	grind	1306	45348	1517	24800	31	10	
+1	[0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 5, 1, 0, 0, 0, 0, 0, 1, 0, 0, 10]	leaf	freshTwice	437	3	4069	freshTwice	true	5392	true	254437	kept	grind	1736	45512	1515	29634	31	10	
+1	[0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 5, 1, 0, 0, 0, 0, 0, 1, 0, 0, 11]	leaf	freshTwice	351	2	2772	freshTwice	true	4601	true	203044	kept	grind	1244	41203	1457	24067	30	9	
+1	[0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 5, 1, 0, 0, 0, 0, 0, 1, 1]	leaf	pattern 9	347	6	6418	pattern 9	true	22088	true	176947	kept	failed	2009	1490047	48958	0	25	0	`grind` has failed after reaching the threshold `(instances := 1000)`, use `+verbose` to obtain diagnostic information
+1	[0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 7, 0, 0, 0]	leaf	irreducibleHead	341	3	3475	irreducibleHead	true	5303	true	432311	kept	grind	196	3772	93	4952	16	3	
+1	[0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 7, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]	leaf	openContra	386	4	1949	openContra	true	3423	true	249445	kept	grind	192	5338	139	1011	17	4	
+1	[0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 7, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1]	leaf	freshTwice	435	3	4621	freshTwice	true	5712	true	302256	kept	grind	1408	12699	394	7911	26	10	
+1	[0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 7, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2]	leaf	freshTwice	435	3	4288	freshTwice	true	4130	true	283732	kept	grind	1071	12153	372	7436	26	10	
+1	[0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 7, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3]	leaf	freshTwice	435	3	4549	freshTwice	true	4053	true	285150	kept	grind	1079	12115	370	7856	26	10	
+1	[0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 7, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4]	leaf	freshTwice	544	3	5209	freshTwice	true	5024	true	377022	kept	grind	1437	12878	395	7801	26	10	
+1	[0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 7, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 5]	leaf	freshTwice	457	3	3790	freshTwice	true	5054	true	365531	kept	grind	1456	12839	394	7930	26	10	
+1	[0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 7, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 6]	leaf	freshTwice	441	3	3783	freshTwice	true	5035	true	315825	kept	grind	1461	14126	394	8774	26	10	
+1	[0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 7, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 7]	leaf	freshTwice	519	3	4433	freshTwice	true	5642	true	366402	kept	grind	1582	13021	394	7769	26	10	
+1	[0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 7, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 8]	leaf	freshTwice	441	3	4695	freshTwice	true	4123	true	326538	kept	grind	1085	12353	371	7635	26	10	
+1	[0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 7, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 9]	leaf	freshTwice	441	3	4398	freshTwice	true	4094	true	339451	kept	grind	1103	12210	371	7891	26	10	
+1	[0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 7, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 10]	leaf	freshTwice	451	3	4518	freshTwice	true	5102	true	309476	kept	grind	1479	13139	394	9404	26	10	
+1	[0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 7, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 11]	leaf	freshTwice	365	2	3016	freshTwice	true	3824	true	251534	kept	grind	1034	11833	343	8589	25	9	
+1	[0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 7, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0]	leaf	freshTwice	346	3	3142	freshTwice	true	16273	true	255173	kept	grind	18486	30285	987	24894	33	10	
+1	[0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 7, 0, 0, 1, 0, 0, 0, 0, 0, 1, 1]	leaf	pattern 9	346	6	6244	pattern 9	true	26175	true	202863	kept	failed	2000	1466575	48958	0	25	0	`grind` has failed after reaching the threshold `(instances := 1000)`, use `+verbose` to obtain diagnostic information
+1	[0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 8, 0]	leaf	pattern 4	263	2	3334	pattern 4	true	9829	true	173145	kept	failed	3175	59958	2310	0	21	0	`grind` has failed after reaching the threshold `(ematch := 5)`, use `+verbose` to obtain diagnostic information
+1	[0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 8, 1]	leaf	clashEquation	263	1	652	clashEquation	true	2917	true	7107	kept	grind	433	23285	735	5283	14	2	
+1	[0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 8, 2]	leaf	irreducible	265	4	5894	irreducible	true	9132	true	254555	kept	grind	183	10242	315	4583	17	6	
+1	[0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 8, 3, 0]	leaf	irreducible	267	3	4972	irreducible	true	5953	true	231232	kept	grind	184	8225	240	3400	16	5	
+1	[0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 8, 4, 0, 0, 0, 0, 0]	leaf	openContra	293	4	1606	openContra	true	3505	true	146755	kept	grind	192	5323	139	997	17	4	
+1	[0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 8, 4, 0, 0, 1]	leaf	freshTwice	342	3	2735	freshTwice	true	5715	true	197676	kept	grind	1416	13103	394	8102	26	10	
+1	[0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 8, 4, 0, 0, 2]	leaf	freshTwice	342	3	2642	freshTwice	true	4107	true	181366	kept	grind	1046	12046	371	7619	26	10	
+1	[0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 8, 4, 0, 0, 3]	leaf	freshTwice	342	3	2630	freshTwice	true	4190	true	184821	kept	grind	1093	12984	371	9036	26	10	
+1	[0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 8, 4, 0, 0, 4]	leaf	freshTwice	451	3	4261	freshTwice	true	5529	true	274904	kept	grind	1511	13252	394	8551	26	10	
+1	[0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 8, 4, 0, 0, 5]	leaf	freshTwice	364	3	3056	freshTwice	true	5640	true	227019	kept	grind	1495	13328	394	9233	26	10	
+1	[0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 8, 4, 0, 0, 6]	leaf	freshTwice	348	3	2787	freshTwice	true	5361	true	239903	kept	grind	1445	13459	394	9696	26	10	
+1	[0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 8, 4, 0, 0, 7]	leaf	freshTwice	426	3	3692	freshTwice	true	5761	true	265563	kept	grind	1445	13731	394	9313	26	10	
+1	[0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 8, 4, 0, 0, 8]	leaf	freshTwice	348	3	2780	freshTwice	true	4387	true	219450	kept	grind	1100	12588	371	9047	26	10	
+1	[0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 8, 4, 0, 0, 9]	leaf	freshTwice	348	3	2889	freshTwice	true	4663	true	209955	kept	grind	1164	12557	371	8387	26	10	
+1	[0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 8, 4, 0, 0, 10]	leaf	freshTwice	358	3	2708	freshTwice	true	5099	true	191867	kept	grind	1428	12963	394	8113	26	10	
+1	[0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 8, 4, 0, 0, 11]	leaf	freshTwice	272	3	2103	freshTwice	true	4368	true	135079	kept	grind	2524	12031	358	7779	26	10	
+1	[0, 1]	leaf	freshTwice	186	4	1839	freshTwice	true	6586	true	112716	kept	grind	26683	33961	1147	21951	42	11	
+1	[0, 2]	leaf	freshTwice	186	4	1718	freshTwice	true	6340	true	113439	kept	grind	516	30646	1040	21825	42	11	
+1	[0, 4]	leaf	freshTwice	186	4	1890	freshTwice	true	6368	true	111060	kept	grind	544	31758	1040	21384	42	11	
+2	[0, 0, 0, 0, 0, 0, 0, 0]	leaf	clashEquation	281	1	837	clashEquation	true	2170	true	7066	kept	grind	182	2208	54	6257	14	1	
+2	[0, 0, 0, 0, 0, 0, 0, 1]	leaf	clashEquation	281	1	701	clashEquation	true	1924	true	6706	kept	grind	210	2445	62	10836	14	1	
+2	[0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0]	leaf	timeGuard	352	20	10401	timeGuard	true	106882	true	458233	kept	grind	543	87068	3479	24103	40	23	
+2	[0, 0, 0, 0, 0, 0, 0, 2, 0, 1]	leaf	freshTwice	317	3	3275	freshTwice	true	13354	true	238165	kept	grind	41775	64622	2254	34452	46	10	
+2	[0, 0, 0, 0, 0, 0, 0, 2, 0, 2]	leaf	freshTwice	317	3	3192	freshTwice	true	5653	true	206555	kept	grind	2190	42067	1461	26381	33	10	
+2	[0, 0, 0, 0, 0, 0, 0, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]	leaf	timeGuard	345	18	9539	timeGuard	true	105385	true	471034	kept	grind	1729	64921	2389	27120	38	20	
+2	[0, 0, 0, 0, 0, 0, 0, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1]	leaf	freshTwice	330	3	3868	freshTwice	true	13210	true	237992	kept	grind	749	63658	2235	35468	46	10	
+2	[0, 0, 0, 0, 0, 0, 0, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2]	leaf	freshTwice	330	3	3497	freshTwice	true	5869	true	226292	kept	grind	558	46798	1462	30777	33	10	
+2	[0, 0, 0, 0, 0, 0, 0, 4]	leaf	clashEquation	287	1	748	clashEquation	true	2395	true	8021	kept	grind	281	2767	80	13687	14	1	
+2	[0, 0, 0, 0, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0]	leaf	clashEquation	321	1	867	clashEquation	true	2574	true	12999	kept	grind	221	6814	222	12836	14	1	
+2	[0, 0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 0]	leaf	groupConflict	228	3	3547	groupConflict	true	3150	true	121208	kept	grind	199	12726	412	5217	16	5	
+2	[0, 0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 1, 0, 0]	leaf	groupConflict	236	3	4047	groupConflict	true	3165	true	132390	kept	grind	230	13683	412	5429	16	5	
+2	[0, 0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 1, 0, 1, 0, 0, 0]	leaf	atomDistinct	249	3	1988	atomDistinct	true	7803	true	125446	kept	grind	204	80957	3171	7350	16	5	
+2	[0, 0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 0]	leaf	atomDistinct	257	5	3737	atomDistinct	true	7704	true	153527	kept	grind	251	96818	3502	8263	18	7	
+2	[0, 0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 1, 0]	leaf	irreducibleHead	287	3	2238	irreducibleHead	true	4863	true	289295	kept	grind	209	3817	93	4696	16	3	
+2	[0, 0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0]	leaf	freshTwice	308	3	2316	freshTwice	true	6467	true	177198	kept	grind	558	47522	1570	30061	33	10	
+2	[0, 0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 1]	leaf	freshTwice	365	3	3590	freshTwice	true	6788	true	209096	kept	grind	496	41602	1470	24866	31	10	
+2	[0, 0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 2]	leaf	freshTwice	365	3	3334	freshTwice	true	4533	true	197831	kept	grind	495	42426	1473	24427	31	10	
+2	[0, 0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 3]	leaf	freshTwice	365	3	3238	freshTwice	true	4554	true	194265	kept	grind	506	41959	1473	24040	31	10	
+2	[0, 0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 4]	leaf	freshTwice	474	3	3662	freshTwice	true	5418	true	279054	kept	grind	527	41926	1471	29250	31	10	
+2	[0, 0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 5]	leaf	freshTwice	387	3	3716	freshTwice	true	6031	true	227848	kept	grind	489	40959	1471	24906	31	10	
+2	[0, 0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 6]	leaf	freshTwice	371	3	3749	freshTwice	true	5415	true	221256	kept	grind	570	44679	1472	25803	31	10	
+2	[0, 0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 7]	leaf	freshTwice	449	3	3457	freshTwice	true	5581	true	272962	kept	grind	507	44695	1470	28689	31	10	
+2	[0, 0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 8]	leaf	freshTwice	371	3	3311	freshTwice	true	5318	true	224982	kept	grind	487	45034	1473	29065	31	10	
+2	[0, 0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 9]	leaf	freshTwice	371	3	3559	freshTwice	true	5270	true	237650	kept	grind	507	41901	1472	24633	31	10	
+2	[0, 0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 10]	leaf	freshTwice	381	3	3833	freshTwice	true	5547	true	219141	kept	grind	543	45296	1471	29618	31	10	
+2	[0, 0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 11]	leaf	freshTwice	295	2	2170	freshTwice	true	4805	true	170585	kept	grind	496	42335	1413	26178	30	9	
+2	[0, 0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 1, 1, 0, 0, 0, 0, 0, 1, 0]	leaf	freshTwice	292	3	2217	freshTwice	true	6169	true	152096	kept	grind	516	44827	1571	26343	33	10	
+2	[0, 0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 1, 1, 0, 0, 0, 0, 0, 1, 1]	leaf	pattern 9	292	6	4374	pattern 9	true	21575	true	152735	kept	failed	1978	1477212	48959	0	25	0	`grind` has failed after reaching the threshold `(instances := 1000)`, use `+verbose` to obtain diagnostic information
+2	[0, 0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 3, 0]	leaf	irreducibleHead	344	3	2931	irreducibleHead	true	5236	true	379395	kept	grind	185	3733	93	4463	16	3	
+2	[0, 0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 3, 1, 0, 0, 0, 0]	leaf	freshTwice	348	3	2952	freshTwice	true	13304	true	206630	kept	grind	564	32627	1117	22240	41	10	
+2	[0, 0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 3, 1, 0, 0, 0, 1, 0]	leaf	freshTwice	349	3	3098	freshTwice	true	13354	true	207450	kept	grind	829	63831	2255	36666	46	10	
+2	[0, 0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 3, 1, 0, 0, 0, 1, 1]	leaf	pattern 9	349	8	7759	pattern 9	true	26433	true	181180	kept	failed	294	1322651	44680	0	27	0	`grind` has failed after reaching the threshold `(instances := 1000)`, use `+verbose` to obtain diagnostic information
+2	[0, 0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 5, 0]	leaf	irreducibleHead	351	3	2695	irreducibleHead	true	5338	true	418423	kept	grind	199	3818	93	5024	16	3	
+2	[0, 0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 5, 1, 0, 0, 0, 0, 0, 0, 0, 0]	leaf	freshTwice	372	3	2795	freshTwice	true	6728	true	212535	kept	grind	520	45366	1570	27308	33	10	
+2	[0, 0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 5, 1, 0, 0, 0, 0, 0, 0, 0, 1]	leaf	freshTwice	429	3	3383	freshTwice	true	5393	true	256186	kept	grind	522	42962	1471	25435	31	10	
+2	[0, 0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 5, 1, 0, 0, 0, 0, 0, 0, 0, 2]	leaf	freshTwice	429	3	3402	freshTwice	true	4569	true	235090	kept	grind	486	41828	1472	24955	31	10	
+2	[0, 0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 5, 1, 0, 0, 0, 0, 0, 0, 0, 3]	leaf	freshTwice	429	3	3640	freshTwice	true	4778	true	258169	kept	grind	532	44632	1472	29602	31	10	
+2	[0, 0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 5, 1, 0, 0, 0, 0, 0, 0, 0, 4]	leaf	freshTwice	538	3	4432	freshTwice	true	6964	true	353181	kept	grind	525	41860	1471	25305	31	10	
+2	[0, 0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 5, 1, 0, 0, 0, 0, 0, 0, 0, 5]	leaf	freshTwice	451	3	3476	freshTwice	true	5506	true	280198	kept	grind	518	42340	1470	25951	31	10	
+2	[0, 0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 5, 1, 0, 0, 0, 0, 0, 0, 0, 6]	leaf	freshTwice	435	3	3591	freshTwice	true	5530	true	281879	kept	grind	533	44731	1470	29722	31	10	
+2	[0, 0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 5, 1, 0, 0, 0, 0, 0, 0, 0, 7]	leaf	freshTwice	513	3	4126	freshTwice	true	6605	true	356032	kept	grind	530	44065	1471	28981	31	10	
+2	[0, 0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 5, 1, 0, 0, 0, 0, 0, 0, 0, 8]	leaf	freshTwice	435	3	4450	freshTwice	true	5191	true	304283	kept	grind	493	41930	1472	25313	31	10	
+2	[0, 0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 5, 1, 0, 0, 0, 0, 0, 0, 0, 9]	leaf	freshTwice	435	3	4299	freshTwice	true	4572	true	262455	kept	grind	517	43578	1472	25805	31	10	
+2	[0, 0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 5, 1, 0, 0, 0, 0, 0, 0, 0, 10]	leaf	freshTwice	445	3	4303	freshTwice	true	5482	true	242606	kept	grind	507	41738	1470	25440	31	10	
+2	[0, 0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 5, 1, 0, 0, 0, 0, 0, 0, 0, 11]	leaf	freshTwice	359	2	2805	freshTwice	true	4024	true	184297	kept	grind	487	39750	1413	27994	30	9	
+2	[0, 0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 5, 1, 0, 0, 0, 0, 0, 1, 0]	leaf	freshTwice	356	3	3084	freshTwice	true	6776	true	200966	kept	grind	503	44580	1571	26426	33	10	
+2	[0, 0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 5, 1, 0, 0, 0, 0, 0, 1, 1]	leaf	pattern 9	356	6	6004	pattern 9	true	21691	true	172745	kept	failed	2330	1504414	48954	0	25	0	`grind` has failed after reaching the threshold `(instances := 1000)`, use `+verbose` to obtain diagnostic information
+2	[0, 0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 7, 0, 0, 0]	leaf	irreducibleHead	350	3	2953	irreducibleHead	true	5364	true	410742	kept	grind	202	3888	93	4717	16	3	
+2	[0, 0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 7, 0, 0, 1, 0, 0, 0, 0, 0, 0]	leaf	freshTwice	354	3	3143	freshTwice	true	16276	true	256800	kept	grind	422	30392	985	26795	33	10	
+2	[0, 0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 7, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]	leaf	openContra	420	3	2679	openContra	true	2656	true	272141	kept	grind	217	5439	129	946	16	3	
+2	[0, 0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 7, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1]	leaf	freshTwice	445	4	4232	freshTwice	true	8005	true	355998	kept	grind	1986	14184	404	10086	27	11	
+2	[0, 0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 7, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2]	leaf	freshTwice	445	4	3801	freshTwice	true	6254	true	350760	kept	grind	271	14187	381	9040	27	11	
+2	[0, 0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 7, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3]	leaf	freshTwice	445	4	3674	freshTwice	true	5457	true	322489	kept	grind	264	13223	381	8107	27	11	
+2	[0, 0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 7, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4]	leaf	freshTwice	554	4	5517	freshTwice	true	5739	true	398715	kept	grind	266	13490	404	8111	27	11	
+2	[0, 0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 7, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 5]	leaf	freshTwice	467	4	3881	freshTwice	true	5621	true	324507	kept	grind	259	13145	404	8296	27	11	
+2	[0, 0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 7, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 6]	leaf	freshTwice	451	4	3989	freshTwice	true	5794	true	330870	kept	grind	262	13031	405	8534	27	11	
+2	[0, 0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 7, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 7]	leaf	freshTwice	529	4	4571	freshTwice	true	5999	true	360079	kept	grind	257	13466	404	8144	27	11	
+2	[0, 0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 7, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 8]	leaf	freshTwice	451	4	4191	freshTwice	true	4820	true	317911	kept	grind	259	13138	381	7803	27	11	
+2	[0, 0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 7, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 9]	leaf	freshTwice	451	4	3981	freshTwice	true	4910	true	297995	kept	grind	267	12944	381	8021	27	11	
+2	[0, 0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 7, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 10]	leaf	freshTwice	461	4	4636	freshTwice	true	5868	true	300084	kept	grind	257	14089	404	8564	27	11	
+2	[0, 0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 7, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 11]	leaf	freshTwice	375	3	3058	freshTwice	true	4358	true	212094	kept	grind	1035	12041	357	7865	26	10	
+2	[0, 0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 7, 0, 0, 1, 0, 0, 0, 0, 0, 1, 1]	leaf	pattern 9	355	6	6708	pattern 9	true	22444	true	192207	kept	failed	2010	1451099	48946	0	25	0	`grind` has failed after reaching the threshold `(instances := 1000)`, use `+verbose` to obtain diagnostic information
+2	[0, 0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 8, 0]	leaf	pattern 4	272	2	3348	pattern 4	true	11136	true	184067	kept	failed	216	60356	2310	0	21	0	`grind` has failed after reaching the threshold `(ematch := 5)`, use `+verbose` to obtain diagnostic information
+2	[0, 0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 8, 1]	leaf	clashEquation	272	1	663	clashEquation	true	3070	true	6849	kept	grind	175	21919	735	5175	14	2	
+2	[0, 0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 8, 2]	leaf	irreducible	274	4	6041	irreducible	true	9085	true	252487	kept	grind	203	10373	315	4735	17	6	
+2	[0, 0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 8, 3, 0]	leaf	irreducible	276	3	5253	irreducible	true	6212	true	240265	kept	grind	188	8407	240	3388	16	5	
+2	[0, 0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 8, 4, 0, 0, 0]	leaf	freshTwice	294	3	2025	freshTwice	true	6304	true	147921	kept	grind	2875	45770	1569	29090	33	10	
+2	[0, 0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 8, 4, 0, 0, 1]	leaf	freshTwice	351	3	3147	freshTwice	true	5598	true	194266	kept	grind	549	45265	1471	29333	31	10	
+2	[0, 0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 8, 4, 0, 0, 2]	leaf	freshTwice	351	3	2856	freshTwice	true	5590	true	211248	kept	grind	526	45254	1472	29538	31	10	
+2	[0, 0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 8, 4, 0, 0, 3]	leaf	freshTwice	351	3	3913	freshTwice	true	5909	true	207292	kept	grind	511	42404	1472	24912	31	10	
+2	[0, 0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 8, 4, 0, 0, 4]	leaf	freshTwice	460	3	3641	freshTwice	true	5525	true	277685	kept	grind	532	41958	1470	26440	31	10	
+2	[0, 0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 8, 4, 0, 0, 5]	leaf	freshTwice	373	3	3098	freshTwice	true	5555	true	209786	kept	grind	516	41979	1471	25693	31	10	
+2	[0, 0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 8, 4, 0, 0, 6]	leaf	freshTwice	357	3	2952	freshTwice	true	5458	true	232120	kept	grind	527	45101	1471	29340	31	10	
+2	[0, 0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 8, 4, 0, 0, 7]	leaf	freshTwice	435	3	4271	freshTwice	true	6486	true	271357	kept	grind	535	43990	1470	29087	31	10	
+2	[0, 0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 8, 4, 0, 0, 8]	leaf	freshTwice	357	3	3046	freshTwice	true	5289	true	228406	kept	grind	538	45096	1472	29406	31	10	
+2	[0, 0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 8, 4, 0, 0, 9]	leaf	freshTwice	357	3	3370	freshTwice	true	5549	true	226082	kept	grind	525	43873	1471	28143	31	10	
+2	[0, 0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 8, 4, 0, 0, 10]	leaf	freshTwice	367	3	2900	freshTwice	true	6488	true	214851	kept	grind	508	42016	1470	25936	31	10	
+2	[0, 0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 8, 4, 0, 0, 11]	leaf	freshTwice	281	2	2117	freshTwice	true	4030	true	144508	kept	grind	1254	40130	1413	24269	30	9	
+3	[0, 0, 0, 0]	leaf	groupConflict	144	3	1380	groupConflict	true	3651	true	50671	kept	grind	211	13763	412	5301	16	5	
+3	[0, 0, 0, 1, 0, 0, 0, 0]	leaf	groupConflict	162	3	1319	groupConflict	true	3144	true	51555	kept	grind	205	13578	412	5468	16	5	
+3	[0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0]	leaf	irreducibleHead	192	3	863	irreducibleHead	true	4781	true	93029	kept	grind	191	3699	93	4441	16	3	
+3	[0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 1, 0, 0, 0, 0, 0, 0]	leaf	freshTwice	196	3	1011	freshTwice	true	5917	true	67006	kept	grind	19142	41515	1427	26499	33	10	
+3	[0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0]	leaf	freshTwice	214	3	1170	freshTwice	true	5774	true	70754	kept	grind	2193	41227	1428	26395	33	10	
+3	[0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 1, 0, 0, 0, 0, 0, 1, 0, 0, 1]	leaf	freshTwice	271	3	1820	freshTwice	true	5411	true	105080	kept	grind	1603	38225	1332	24029	31	10	
+3	[0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 1, 0, 0, 0, 0, 0, 1, 0, 0, 2]	leaf	freshTwice	271	3	1701	freshTwice	true	4632	true	97990	kept	grind	1287	38949	1331	24282	31	10	
+3	[0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 1, 0, 0, 0, 0, 0, 1, 0, 0, 3]	leaf	freshTwice	271	3	1622	freshTwice	true	4629	true	98012	kept	grind	1281	38975	1331	24168	31	10	
+3	[0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 1, 0, 0, 0, 0, 0, 1, 0, 0, 4]	leaf	freshTwice	380	3	2323	freshTwice	true	5442	true	155500	kept	grind	1654	39344	1332	24228	31	10	
+3	[0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 1, 0, 0, 0, 0, 0, 1, 0, 0, 5]	leaf	freshTwice	293	3	2165	freshTwice	true	5496	true	115889	kept	grind	1654	38035	1332	24708	31	10	
+3	[0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 1, 0, 0, 0, 0, 0, 1, 0, 0, 6]	leaf	freshTwice	277	3	2349	freshTwice	true	5528	true	120897	kept	grind	1658	38472	1332	24645	31	10	
+3	[0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 1, 0, 0, 0, 0, 0, 1, 0, 0, 7]	leaf	freshTwice	355	3	2257	freshTwice	true	5483	true	145679	kept	grind	1624	37844	1331	23710	31	10	
+3	[0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 1, 0, 0, 0, 0, 0, 1, 0, 0, 8]	leaf	freshTwice	277	3	1792	freshTwice	true	4580	true	111258	kept	grind	1312	38508	1331	24994	31	10	
+3	[0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 1, 0, 0, 0, 0, 0, 1, 0, 0, 9]	leaf	freshTwice	277	3	1978	freshTwice	true	4571	true	110917	kept	grind	1317	38581	1331	24278	31	10	
+3	[0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 1, 0, 0, 0, 0, 0, 1, 0, 0, 10]	leaf	freshTwice	287	3	2035	freshTwice	true	5508	true	101636	kept	grind	1634	39005	1332	23653	31	10	
+3	[0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 1, 0, 0, 0, 0, 0, 1, 0, 0, 11]	leaf	freshTwice	201	2	1092	freshTwice	true	4316	true	65450	kept	grind	1229	36421	1274	23183	30	9	
+3	[0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 1, 0, 0, 0, 0, 0, 1, 1]	leaf	pattern 9	197	6	2728	pattern 9	true	21465	true	78478	kept	failed	2000	1483703	48945	0	25	0	`grind` has failed after reaching the threshold `(instances := 1000)`, use `+verbose` to obtain diagnostic information
+3	[0, 0, 0, 1, 0, 0, 0, 1, 0, 3, 0]	leaf	irreducibleHead	249	3	1246	irreducibleHead	true	4814	true	138419	kept	grind	185	3642	93	4217	16	3	
+3	[0, 0, 0, 1, 0, 0, 0, 1, 0, 3, 1, 0, 0, 0, 0]	leaf	freshTwice	253	3	1616	freshTwice	true	13870	true	113159	kept	grind	25243	59739	2112	34974	46	10	
+3	[0, 0, 0, 1, 0, 0, 0, 1, 0, 3, 1, 0, 0, 0, 1, 0]	leaf	freshTwice	254	3	2161	freshTwice	true	11982	true	110283	kept	grind	531	33160	1116	22436	41	10	
+3	[0, 0, 0, 1, 0, 0, 0, 1, 0, 3, 1, 0, 0, 0, 1, 1]	leaf	pattern 9	254	8	4603	pattern 9	true	25721	true	96028	kept	failed	1925	1338374	44670	0	27	0	`grind` has failed after reaching the threshold `(instances := 1000)`, use `+verbose` to obtain diagnostic information
+3	[0, 0, 0, 1, 0, 0, 0, 1, 0, 5, 0]	leaf	irreducibleHead	256	3	1446	irreducibleHead	true	5575	true	155109	kept	grind	204	3914	93	4886	16	3	
+3	[0, 0, 0, 1, 0, 0, 0, 1, 0, 5, 1, 0, 0, 0, 0, 0, 0]	leaf	freshTwice	260	3	1758	freshTwice	true	7467	true	111460	kept	grind	2297	43241	1428	30408	33	10	
+3	[0, 0, 0, 1, 0, 0, 0, 1, 0, 5, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0]	leaf	freshTwice	278	3	1582	freshTwice	true	6383	true	105566	kept	grind	2271	43359	1427	30859	33	10	
+3	[0, 0, 0, 1, 0, 0, 0, 1, 0, 5, 1, 0, 0, 0, 0, 0, 1, 0, 0, 1]	leaf	freshTwice	335	3	2263	freshTwice	true	6399	true	161098	kept	grind	1765	41406	1332	27799	31	10	
+3	[0, 0, 0, 1, 0, 0, 0, 1, 0, 5, 1, 0, 0, 0, 0, 0, 1, 0, 0, 2]	leaf	freshTwice	335	3	2600	freshTwice	true	5172	true	143411	kept	grind	1330	40117	1331	27108	31	10	
+3	[0, 0, 0, 1, 0, 0, 0, 1, 0, 5, 1, 0, 0, 0, 0, 0, 1, 0, 0, 3]	leaf	freshTwice	335	3	2039	freshTwice	true	5225	true	139226	kept	grind	1283	38767	1330	23822	31	10	
+3	[0, 0, 0, 1, 0, 0, 0, 1, 0, 5, 1, 0, 0, 0, 0, 0, 1, 0, 0, 4]	leaf	freshTwice	444	3	2849	freshTwice	true	5486	true	190901	kept	grind	1621	38432	1331	24286	31	10	
+3	[0, 0, 0, 1, 0, 0, 0, 1, 0, 5, 1, 0, 0, 0, 0, 0, 1, 0, 0, 5]	leaf	freshTwice	357	3	2114	freshTwice	true	5494	true	151093	kept	grind	1647	38360	1331	24663	31	10	
+3	[0, 0, 0, 1, 0, 0, 0, 1, 0, 5, 1, 0, 0, 0, 0, 0, 1, 0, 0, 6]	leaf	freshTwice	341	3	2309	freshTwice	true	5507	true	157324	kept	grind	1643	38407	1332	24192	31	10	
+3	[0, 0, 0, 1, 0, 0, 0, 1, 0, 5, 1, 0, 0, 0, 0, 0, 1, 0, 0, 7]	leaf	freshTwice	419	3	2610	freshTwice	true	5481	true	177160	kept	grind	1645	38796	1331	25293	31	10	
+3	[0, 0, 0, 1, 0, 0, 0, 1, 0, 5, 1, 0, 0, 0, 0, 0, 1, 0, 0, 8]	leaf	freshTwice	341	3	2489	freshTwice	true	4590	true	147359	kept	grind	1277	38163	1330	24180	31	10	
+3	[0, 0, 0, 1, 0, 0, 0, 1, 0, 5, 1, 0, 0, 0, 0, 0, 1, 0, 0, 9]	leaf	freshTwice	341	3	2659	freshTwice	true	4652	true	146582	kept	grind	1310	38423	1330	23885	31	10	
+3	[0, 0, 0, 1, 0, 0, 0, 1, 0, 5, 1, 0, 0, 0, 0, 0, 1, 0, 0, 10]	leaf	freshTwice	351	3	2700	freshTwice	true	5446	true	137511	kept	grind	1660	38525	1331	24787	31	10	
+3	[0, 0, 0, 1, 0, 0, 0, 1, 0, 5, 1, 0, 0, 0, 0, 0, 1, 0, 0, 11]	leaf	freshTwice	265	2	1352	freshTwice	true	4085	true	94076	kept	grind	1245	36839	1273	23423	30	9	
+3	[0, 0, 0, 1, 0, 0, 0, 1, 0, 5, 1, 0, 0, 0, 0, 0, 1, 1]	leaf	pattern 9	261	6	3775	pattern 9	true	22142	true	94490	kept	failed	1974	1439198	48932	0	25	0	`grind` has failed after reaching the threshold `(instances := 1000)`, use `+verbose` to obtain diagnostic information
+3	[0, 0, 0, 1, 0, 0, 0, 1, 0, 7, 0, 0, 0]	leaf	irreducibleHead	255	3	1448	irreducibleHead	true	4850	true	165756	kept	grind	184	3573	93	4770	16	3	
+3	[0, 0, 0, 1, 0, 0, 0, 1, 0, 7, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]	leaf	openContra	296	4	1224	openContra	true	3454	true	152511	kept	grind	214	5900	139	1077	17	4	
+3	[0, 0, 0, 1, 0, 0, 0, 1, 0, 7, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1]	leaf	freshTwice	349	3	2935	freshTwice	true	6436	true	193713	kept	grind	1485	13395	394	9033	26	10	
+3	[0, 0, 0, 1, 0, 0, 0, 1, 0, 7, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2]	leaf	freshTwice	349	3	2739	freshTwice	true	4403	true	181892	kept	grind	1062	12492	370	7611	26	10	
+3	[0, 0, 0, 1, 0, 0, 0, 1, 0, 7, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3]	leaf	freshTwice	349	3	2511	freshTwice	true	4110	true	161687	kept	grind	1081	12692	371	7655	26	10	
+3	[0, 0, 0, 1, 0, 0, 0, 1, 0, 7, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4]	leaf	freshTwice	458	3	3116	freshTwice	true	5055	true	234211	kept	grind	1418	12683	393	7633	26	10	
+3	[0, 0, 0, 1, 0, 0, 0, 1, 0, 7, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 5]	leaf	freshTwice	371	3	2358	freshTwice	true	4919	true	188776	kept	grind	1420	13151	393	7853	26	10	
+3	[0, 0, 0, 1, 0, 0, 0, 1, 0, 7, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 6]	leaf	freshTwice	355	3	2624	freshTwice	true	5030	true	189823	kept	grind	1435	13234	393	8258	26	10	
+3	[0, 0, 0, 1, 0, 0, 0, 1, 0, 7, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 7]	leaf	freshTwice	433	3	2868	freshTwice	true	5052	true	217036	kept	grind	1459	13970	394	9161	26	10	
+3	[0, 0, 0, 1, 0, 0, 0, 1, 0, 7, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 8]	leaf	freshTwice	355	3	2987	freshTwice	true	4471	true	204074	kept	grind	1122	13231	370	9340	26	10	
+3	[0, 0, 0, 1, 0, 0, 0, 1, 0, 7, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 9]	leaf	freshTwice	355	3	2954	freshTwice	true	4723	true	200806	kept	grind	1118	13018	370	8745	26	10	
+3	[0, 0, 0, 1, 0, 0, 0, 1, 0, 7, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 10]	leaf	freshTwice	365	3	2885	freshTwice	true	5656	true	186451	kept	grind	1407	13038	394	8352	26	10	
+3	[0, 0, 0, 1, 0, 0, 0, 1, 0, 7, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 11]	leaf	freshTwice	279	2	1636	freshTwice	true	3587	true	122116	kept	grind	1018	11778	342	7568	25	9	
+3	[0, 0, 0, 1, 0, 0, 0, 1, 0, 7, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0]	leaf	freshTwice	260	3	1789	freshTwice	true	13298	true	120525	kept	grind	17783	28975	986	22146	33	10	
+3	[0, 0, 0, 1, 0, 0, 0, 1, 0, 7, 0, 0, 1, 0, 0, 0, 0, 0, 1, 1]	leaf	pattern 9	260	6	4505	pattern 9	true	21677	true	103155	kept	failed	1989	1448569	48940	0	25	0	`grind` has failed after reaching the threshold `(instances := 1000)`, use `+verbose` to obtain diagnostic information
+3	[0, 0, 0, 1, 0, 0, 0, 1, 0, 8, 0]	leaf	pattern 4	177	2	1214	pattern 4	true	10179	true	83601	kept	failed	1881	60195	2309	0	21	0	`grind` has failed after reaching the threshold `(ematch := 5)`, use `+verbose` to obtain diagnostic information
+3	[0, 0, 0, 1, 0, 0, 0, 1, 0, 8, 1]	leaf	clashEquation	177	1	465	clashEquation	true	2939	true	6026	kept	grind	183	22564	735	5879	14	2	
+3	[0, 0, 0, 1, 0, 0, 0, 1, 0, 8, 2]	leaf	irreducible	179	4	1988	irreducible	true	10225	true	115552	kept	grind	213	10863	315	5262	17	6	
+3	[0, 0, 0, 1, 0, 0, 0, 1, 0, 8, 3, 0]	leaf	irreducible	181	3	1622	irreducible	true	6651	true	111804	kept	grind	208	8637	240	3801	16	5	
+3	[0, 0, 0, 1, 0, 0, 0, 1, 0, 8, 4, 0, 0, 0, 0, 0]	leaf	openContra	203	3	777	openContra	true	2734	true	73816	kept	grind	194	5328	129	914	16	3	
+3	[0, 0, 0, 1, 0, 0, 0, 1, 0, 8, 4, 0, 0, 1]	leaf	freshTwice	256	3	1533	freshTwice	true	6273	true	107830	kept	grind	1486	13746	393	8920	26	10	
+3	[0, 0, 0, 1, 0, 0, 0, 1, 0, 8, 4, 0, 0, 2]	leaf	freshTwice	256	3	1444	freshTwice	true	4632	true	101898	kept	grind	1148	13112	370	8402	26	10	
+3	[0, 0, 0, 1, 0, 0, 0, 1, 0, 8, 4, 0, 0, 3]	leaf	freshTwice	256	3	1482	freshTwice	true	4521	true	89794	kept	grind	1101	12849	370	7580	26	10	
+3	[0, 0, 0, 1, 0, 0, 0, 1, 0, 8, 4, 0, 0, 4]	leaf	freshTwice	365	3	2216	freshTwice	true	5103	true	147664	kept	grind	1449	13106	394	7990	26	10	
+3	[0, 0, 0, 1, 0, 0, 0, 1, 0, 8, 4, 0, 0, 5]	leaf	freshTwice	278	3	1678	freshTwice	true	5102	true	109912	kept	grind	1429	13027	394	8242	26	10	
+3	[0, 0, 0, 1, 0, 0, 0, 1, 0, 8, 4, 0, 0, 6]	leaf	freshTwice	262	3	1583	freshTwice	true	5025	true	111882	kept	grind	1424	12988	393	8010	26	10	
+3	[0, 0, 0, 1, 0, 0, 0, 1, 0, 8, 4, 0, 0, 7]	leaf	freshTwice	340	3	2124	freshTwice	true	5080	true	139940	kept	grind	1512	13253	393	8525	26	10	
+3	[0, 0, 0, 1, 0, 0, 0, 1, 0, 8, 4, 0, 0, 8]	leaf	freshTwice	262	3	1577	freshTwice	true	4099	true	104048	kept	grind	1098	12632	370	7827	26	10	
+3	[0, 0, 0, 1, 0, 0, 0, 1, 0, 8, 4, 0, 0, 9]	leaf	freshTwice	262	3	1568	freshTwice	true	4221	true	99933	kept	grind	1071	12476	370	8597	26	10	
+3	[0, 0, 0, 1, 0, 0, 0, 1, 0, 8, 4, 0, 0, 10]	leaf	freshTwice	272	3	1482	freshTwice	true	5112	true	95651	kept	grind	1465	12767	393	7871	26	10	
+3	[0, 0, 0, 1, 0, 0, 0, 1, 0, 8, 4, 0, 0, 11]	leaf	freshTwice	186	2	906	freshTwice	true	3626	true	57638	kept	grind	987	11532	342	7331	25	9	
+# 279 leaves; their closers in one declaration: true 2120968 us; one declaration each: 2989816 us
