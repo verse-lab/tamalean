@@ -182,9 +182,9 @@ model (`TableLaws`, `SearchFacts`, `Normalization.Generic`, `GTheory.NamesKept`,
 conclusion that a step of the proofs draws from a fact of the carrier that holds on a structural
 carrier and is false over Diffie–Hellman, stated for any carrier: that the trace read off a solved
 leaf realizes it at a residual case of its proof (`RealizedResidual`: a carrier without the
-construction laws, criteria that split a head at which the carrier is not argument-wise, or a
-binder of a universal of the leaf that is a variable of a positive atom of it; elsewhere the
-realization is proved over the certificate's laws, `CarrierCertificate.builtRealized`); and, for
+construction laws, or criteria that split a head at which the carrier is not argument-wise;
+elsewhere the realization is proved over the certificate's laws,
+`CarrierCertificate.builtRealized`); and, for
 each kind of failure whose move reads such a fact, that an open leaf failing so has a move.  A
 pending ordering has its move on every carrier (`movesAt_unordered`): a
 `coerce` the checker writes in normal form reads as the move's pattern, which the definitions
@@ -1986,31 +1986,11 @@ inductive ReducibleResidual (registry : GRuleRegistry Sig) (sources : List (Grap
       ReducibleResidual registry sources ctx
   | substituted : SubstitutedResidual registry ctx → ReducibleResidual registry sources ctx
 
-/-- **A binder of a guarded universal of the context is a variable of a positive atom of the
-context**, over a carrier that is not structural: the context has a guarded universal `ψ` whose
-guards bind `m` (`Guarded.xs`), and an equation or an observed action with the variable `m`.  The
-saturation's match modulo the theory substitutes the leaf's definitions into a guard and matches
-it against the leaf's observations, so the proof that it finds every match
-(`SolvedForm.matchRead_of_guardsObservedN`) reads that neither mentions a binder
-(`SolvedForm.BindersApart`).  An example: a seed of the scope with the equation `?0 = 'c'` and
-the universal `∀ ?0 #1. ¬A(?0) @ #1 ∨ B(?0) @ #1`, whose binder is the defined `?0`: the
-substitution of the definition leaves the universal alone (it is capture checked), and the match
-modulo the theory reads the guard as `A('c') @ #1`.  Over a structural carrier the matches are
-proved without it (`SolvedForm.matchRead_of_guardsObserved`), and a negated atom, which the
-saturation reads neither as a definition nor as an observation, may mention a binder. -/
-def BindersShared (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Prop :=
-  registry.theory.constructorStructural = false ∧
-    ∃ (ψ : NNFFormula Sig) (g : Guarded Sig) (a : FormulaAtom Sig) (m : TermMetaId),
-      Constraint.formula ψ ∈ readCtx ctx ∧ guardedOf ψ = some g ∧
-      Constraint.formula (.atom true a) ∈ readCtx ctx ∧ m ∈ (NNFFormula.atom true a).termMetas ∧
-      m ∈ g.xs
-
 /-- **The cases of a solved leaf at which the realization of its trace is an assumption**
 (`CarrierGaps.realized`).  Over every carrier with the certificate's laws, on a model and a seed
 of the scope over any criteria, the trace read off a solved leaf realizes the leaf where the
-carrier has the construction laws, the criteria split only heads at which the carrier is
-argument-wise, and no binder of a guarded universal of the leaf is a variable of a positive atom
-of the leaf (`BuiltFromSolved.realized`).  Each case is one of the three failing:
+carrier has the construction laws and the criteria split only heads at which the carrier is
+argument-wise (`BuiltFromSolved.realized`).  Each case is one of the two failing:
 
 * **`laws`**: the carrier lacks the construction laws (`GTheory.ConstructionLaws`): it normalizes
   a term without destructors into one that applies a destructor, has an application at another
@@ -2028,42 +2008,28 @@ of the leaf (`BuiltFromSolved.realized`).  Each case is one of the three failing
   criteria's own data never split such a head: a transparent head is one at which normalization is
   argument-wise (`TransparentHead.okB`), and the scope with the built-in criteria has no union
   (`CriteriaScope.splitArgwise`).
-* **`binders`**: a binder of a guarded universal of the leaf is a variable of a positive atom of
-  the leaf (`BindersShared`), over a carrier that is not structural.  The search opens an
-  existential at a new variable and instantiates a universal at the leaf's own terms, so from a
-  seed with its binders apart no such leaf is known; no proof covers it, and the checker
-  instantiates at any data.
 
-Over the scope with the built-in criteria, only the last can occur
-(`CriteriaScope.bindersShared_of_residual`). -/
-inductive RealizedResidual (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig) :
-    Prop where
-  | laws : ¬ registry.theory.ConstructionLaws → RealizedResidual registry D ctx
+The saturation's matches modulo the theory read no fact of the leaf's binders: the saturation
+matches a universal with its binders renamed apart from every variable of the leaf
+(`Search.Guarded.apart`), so no binder it matches is a variable of a positive atom of the leaf
+(`SolvedForm.bindersApart_apart`).  Over the scope with the built-in criteria, neither case occurs
+(`CriteriaScope.not_realizedResidual`). -/
+inductive RealizedResidual (registry : GRuleRegistry Sig) (D : CriteriaData Sig) : Prop where
+  | laws : ¬ registry.theory.ConstructionLaws → RealizedResidual registry D
   | split {f : Sig.FunSym} {n : Nat} :
       (D.transparent.contains (f, n) || D.unions.contains f) = true →
       Sig.isDestructor f = false → registry.theory.argwise f = false →
-      RealizedResidual registry D ctx
-  | binders : BindersShared registry ctx → RealizedResidual registry D ctx
+      RealizedResidual registry D
 
 /-- **A solved leaf is a residual case of its realization, or the realization's proof applies**:
-the carrier has the construction laws, the criteria split only heads at which it is argument-wise,
-and no binder of a guarded universal of the leaf is a variable of a positive atom of the leaf. -/
-theorem RealizedResidual.or_apart (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
-    (ctx : Ctx Sig) :
-    RealizedResidual registry D ctx ∨
-      (registry.theory.ConstructionLaws ∧ SolvedForm.SplitArgwise registry D ∧
-        ∀ {ψ : NNFFormula Sig} {g : Guarded Sig}, Constraint.formula ψ ∈ readCtx ctx →
-          guardedOf ψ = some g → registry.theory.constructorStructural = false →
-          SolvedForm.BindersApart g.xs (readCtx ctx)) := by
+the carrier has the construction laws and the criteria split only heads at which it is
+argument-wise. -/
+theorem RealizedResidual.or_apart (registry : GRuleRegistry Sig) (D : CriteriaData Sig) :
+    RealizedResidual registry D ∨
+      (registry.theory.ConstructionLaws ∧ SolvedForm.SplitArgwise registry D) := by
   by_cases hL : registry.theory.ConstructionLaws
   · by_cases hS : SolvedForm.SplitArgwise registry D
-    · by_cases hA : ∀ {ψ : NNFFormula Sig} {g : Guarded Sig}, Constraint.formula ψ ∈ readCtx ctx →
-          guardedOf ψ = some g → registry.theory.constructorStructural = false →
-          SolvedForm.BindersApart g.xs (readCtx ctx)
-      · exact .inr ⟨hL, hS, hA⟩
-      · refine .inl (Classical.byContradiction fun hno => hA ?_)
-        intro ψ g hψ hg hs a ha m hm hmx
-        exact hno (.binders ⟨hs, ψ, g, a, m, hψ, hg, ha, hm, hmx⟩)
+    · exact .inr ⟨hL, hS⟩
     · refine .inl (Classical.byContradiction fun hno => hS fun f n hf hd => ?_)
       cases ha : registry.theory.argwise f
       · exact absurd (.split hf hd ha) hno
@@ -2090,20 +2056,18 @@ theorem CriteriaScope.constructionLaws {registry : GRuleRegistry Sig} {D : Crite
     (_ : CriteriaScope registry D heads R F) : registry.theory.ConstructionLaws :=
   F.construction.laws
 
-/-- **Over the scope with the built-in criteria, a residual case of the realization is one where
-a binder of a guarded universal of the leaf is a variable of a positive atom of the leaf**: the
-carrier has the construction laws (`CriteriaScope.constructionLaws`), and the criteria split only
-heads at which it is argument-wise (`CriteriaScope.splitArgwise`). -/
-theorem CriteriaScope.bindersShared_of_residual {registry : GRuleRegistry Sig}
+/-- **Over the scope with the built-in criteria, no leaf is a residual case of the
+realization**: the carrier has the construction laws (`CriteriaScope.constructionLaws`), and the
+criteria split only heads at which it is argument-wise (`CriteriaScope.splitArgwise`). -/
+theorem CriteriaScope.not_realizedResidual {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig} {heads : List (TransparentHead registry)}
     {R : DeductionOrder.Requirements registry heads}
     {F : DeductionOrder.FreshRequirements registry R.deduction.deduction}
-    (h : CriteriaScope registry D heads R F) {ctx : Ctx Sig}
-    (hr : RealizedResidual registry D ctx) : BindersShared registry ctx := by
+    (h : CriteriaScope registry D heads R F) : ¬ RealizedResidual registry D := by
+  intro hr
   cases hr with
   | laws hL => exact absurd h.constructionLaws hL
   | split hf hd ha => exact absurd (h.splitArgwise _ _ hf hd) (by rw [ha]; decide)
-  | binders hb => exact hb
 
 /-- **The gaps of the carrier's certificate**: the conclusions that the steps of the proofs draw
 from facts of the carrier that are false over Diffie–Hellman, each stated for any carrier.  Over a
@@ -2122,36 +2086,35 @@ structure CarrierGaps (registry : GRuleRegistry Sig) : Prop where
   valid trace, generates each fresh name once and meets the criteria's checks is proved for every
   carrier (`BuiltFromSolved.traced`).  That it realizes the leaf is proved for every carrier with
   the certificate's laws (`BuiltFromSolved.realized`, assembled in
-  `CarrierCertificate.builtRealized`), outside three residual cases (`RealizedResidual`):
+  `CarrierCertificate.builtRealized`), outside two residual cases (`RealizedResidual`):
   * `laws`: the carrier lacks the construction laws (`GTheory.ConstructionLaws`), which every
     carrier the frontend builds has; a hand-written carrier whose normal form of `h(~0)` is
     `fst(~0)`;
   * `split`: the criteria's data split a head at which the carrier is not argument-wise, which
     the criteria's own data never do; data written by hand with `exp` among their transparent
-    heads;
-  * `binders`: a binder of a guarded universal of the leaf is a variable of a positive atom of
-    the leaf (`BindersShared`), over a carrier that is not structural; a seed with `?0 = 'c'` and
-    `∀ ?0 #1. ¬A(?0) @ #1 ∨ B(?0) @ #1`.  No such leaf is known from a seed with its binders
-    apart, but no proof covers it.
-  Over the scope with the built-in criteria only `binders` is left
-  (`CriteriaScope.bindersShared_of_residual`), and so on WireGuard's data.  The proof reads of the
-  carrier its genericity and that it invents no name (laws of the certificate), the construction
-  laws and the argument-wise gate at the heads the criteria split, and neither that normalization
-  commutes with every constructor nor that the carrier is argument-wise at every constructor:
-  the construction compares terms in normal form (`SolvedForm.SolvedPre` reads of the carrier
-  only that it is generic), the supply of the classes without a node as the merges do
-  (`SolvedForm.SolvedLaid.steplessSupplied`), and the saturation's matches modulo the theory
-  (`SolvedForm.matchRead_of_guardsObservedN`, for universals that bind each binder at
-  argument-wise positions of its guard, `SeedScope.guardsArgwise`).  The normal-form conditions
-  hold where the carrier keeps a normal application under renaming at their heads
-  (`SolvedForm.SolvedPre.holdsB_irreducible`), and every condition of a leaf the search reaches
-  is at such a head (`OpenReachable.normalHeadsKept`, from the certificate's `tables`, `search` and
-  `heads`).  Discharged by a proof that the search keeps the binders of a leaf's universals apart
-  from the variables of its positive atoms, from a seed where they are apart. -/
+    heads.
+  Over the scope with the built-in criteria neither occurs (`CriteriaScope.not_realizedResidual`),
+  and so on WireGuard's data.  The proof reads of the carrier its genericity and that it invents
+  no name (laws of the certificate), the construction laws and the argument-wise gate at the heads
+  the criteria split, and neither that normalization commutes with every constructor nor that the
+  carrier is argument-wise at every constructor: the construction compares terms in normal form
+  (`SolvedForm.SolvedPre` reads of the carrier only that it is generic), the supply of the classes
+  without a node as the merges do (`SolvedForm.SolvedLaid.steplessSupplied`), and the saturation's
+  matches modulo the theory (`SolvedForm.matchRead_of_guardsObservedN`, for universals that bind
+  each binder at argument-wise positions of its guard, `SeedScope.guardsArgwise`); the saturation
+  matches a universal with its binders renamed apart from every variable of the leaf
+  (`Search.Guarded.apart`), so that the definitions and the observations it substitutes and
+  matches leave the binders alone.  The normal-form conditions hold where the carrier keeps a
+  normal application under renaming at their heads (`SolvedForm.SolvedPre.holdsB_irreducible`),
+  and every condition of a leaf the search reaches is at such a head
+  (`OpenReachable.normalHeadsKept`, from the certificate's `tables`, `search` and `heads`).
+  Discharged by a proof of the realization over a carrier without the construction laws and over
+  criteria that split a head at which the carrier is not argument-wise, or by a scope that excludes
+  them. -/
   realized : ∀ {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig}
     {l : OpenLeaf Sig} {w : List (StepD Sig)} {rz : Realization Sig},
     AnyCriteriaScope registry D ctx₀ → LemmasHold registry lemmas →
-    BuiltFromSolved registry D lemmas ctx₀ l w rz → RealizedResidual registry D l.ctx →
+    BuiltFromSolved registry D lemmas ctx₀ l w rz → RealizedResidual registry D →
     CtxRealized registry (traceOfD registry w) l.ctx.withoutLast
   /-- TODO (completeness gap): **an open leaf with an equation it does not satisfy has a move**,
   or is closed.  The proof (`not_equation_of_noMove`, `resolved_of_eager`) reads that the carrier
@@ -2621,7 +2584,7 @@ theorem BuiltFromSolved.evalT_formulas {registry : GRuleRegistry Sig}
       ψ.evalT registry.theory (traceOfD registry w) rz.tv rz.iv)
     (hmatch : ∀ ψ g, Constraint.formula ψ ∈ readCtx l.ctx → lemmas.contains ψ = false →
       guardedOf ψ = some g → ∀ v w', GuardsHoldAt registry.theory (traceOfD registry w) g rz.tv
-        rz.iv v w' → MatchRead registry (readCtx l.ctx) ψ g rz.tv rz.iv v w') :
+        rz.iv v w' → MatchRead registry (readCtx l.ctx) ψ g (apartBase l.next ψ) rz.tv rz.iv v w') :
     ∀ ψ, Constraint.formula ψ ∈ readCtx l.ctx →
       ψ.evalT registry.theory (traceOfD registry w) rz.tv rz.iv := by
   have hclash := hB.1.orderClash_eq_false
@@ -3139,10 +3102,11 @@ finds the match there and the checker reads the instance there
 other modulo the theory, where the carrier is generic (`hgen`), invents no name (`hK`) and
 normalizes a term without destructors into one at its arities (`hL`), the universal binds each
 binder at argument-wise positions of the guard that binds it (the invariant's `guardsArgwise`, from
-the scope's `SeedScope.guardsArgwise`), and no binder of the universal is a variable of a positive
-atom of the leaf (`hapart`).  It reads neither that normalization commutes with every constructor
-nor that the carrier is argument-wise at every constructor, and the leaf's construction
-(`solvedBuilt`) reads of the carrier only that it is generic. -/
+the scope's `SeedScope.guardsArgwise`); the saturation renames the universal's binders apart from
+every variable of the leaf, which the leaf's supply bounds (`SearchReachable.bounds`), so no binder
+it matches is a variable of the leaf.  It reads neither that normalization commutes with every
+constructor nor that the carrier is argument-wise at every constructor, and the leaf's
+construction (`solvedBuilt`) reads of the carrier only that it is generic. -/
 theorem BuiltFromSolved.matchRead {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig} {l : OpenLeaf Sig} {w : List (StepD Sig)}
@@ -3152,18 +3116,20 @@ theorem BuiltFromSolved.matchRead {registry : GRuleRegistry Sig}
     (hB : BuiltFromSolved registry D lemmas ctx₀ l w rz)
     (hfaith : OpenNamesFaithful registry l.ctx) {ψ : NNFFormula Sig} {g : Guarded Sig}
     (hψ : Constraint.formula ψ ∈ readCtx l.ctx) (hg : guardedOf ψ = some g)
-    (hapart : registry.theory.constructorStructural = false →
-      SolvedForm.BindersApart g.xs (readCtx l.ctx))
     {v : TermMetaId → Sig.GTerm} {w' : TimeMetaId → Nat}
     (hG : GuardsHoldAt registry.theory (traceOfD registry w) g rz.tv rz.iv v w') :
-    MatchRead registry (readCtx l.ctx) ψ g rz.tv rz.iv v w' := by
+    MatchRead registry (readCtx l.ctx) ψ g (apartBase l.next ψ) rz.tv rz.iv v w' := by
   have hinv := hB.1.invariant
+  -- the supply of the leaf bounds its variables, so the saturation's renamed binders are none
+  have hk : ∀ m ∈ l.ctx.flatMap Constraint.termMetas, m.val < apartBase l.next ψ :=
+    fun m hm => Nat.lt_of_lt_of_le (Nat.lt_of_lt_of_le (metaCeil_gt hm)
+      hB.1.reachable.bounds.1) (Nat.le_max_left _ _)
   obtain ⟨cert, h, rfl, rfl, -⟩ := hB.solvedBuilt hgen
   obtain ⟨slot, hobs⟩ := h.guardsObservedAt hinv.actionsUnified halone
     (guards_of_guardedUniversals hinv.guardedUniversals hψ hg) (binders_of_guardedOf hg).2.2 hG
   exact matchRead_of_guardsObserved_any hgen hK hL hinv.shape hfaith
     (fun m hm => laidRealization_tv hm) hψ hg
-    (argwiseB_of_guardsArgwiseIn hinv.guardsArgwise hψ hg) hapart hG
+    (argwiseB_of_guardsArgwiseIn hinv.guardsArgwise hψ hg) hk hG
     (fun a b ha hb he => by
       simp only [sameSlot, Bool.or_eq_true, beq_iff_eq]
       exact .inr ((laidRealization_iv_eq_iff ha hb).mp he)) hobs
@@ -3316,9 +3282,8 @@ carrier keeps a normal application under renaming at their heads (`NormalHeadsKe
 does vacuously at a leaf without one.  On a model and a seed of the scope, over any criteria that
 include the built-in ones, and a carrier that is generic (`hgen`), invents no name (`hK`),
 normalizes a term without destructors into one at its arities (`hL`) and is argument-wise at the
-heads the criteria split (`hsplitA`), at a leaf none of whose positive atoms has a variable that
-a guarded universal of the leaf binds (`hapart`).  It reads neither that normalization commutes
-with every constructor nor that the carrier is argument-wise at every constructor. -/
+heads the criteria split (`hsplitA`).  It reads neither that normalization commutes with every
+constructor nor that the carrier is argument-wise at every constructor. -/
 theorem BuiltFromSolved.realizesB {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig} {l : OpenLeaf Sig} {w : List (StepD Sig)}
@@ -3326,9 +3291,6 @@ theorem BuiltFromSolved.realizesB {registry : GRuleRegistry Sig}
     (hK : registry.theory.NamesKept) (hL : registry.theory.ConstructionLaws)
     (hsplitA : SolvedForm.SplitArgwise registry D)
     (hnf : NormalHeadsKept registry l.ctx)
-    (hapart : ∀ {ψ : NNFFormula Sig} {g : Guarded Sig}, Constraint.formula ψ ∈ readCtx l.ctx →
-      guardedOf ψ = some g → registry.theory.constructorStructural = false →
-      SolvedForm.BindersApart g.xs (readCtx l.ctx))
     (S : AnyCriteriaScope registry D ctx₀)
     (hlem : LemmasHold registry lemmas)
     (hB : BuiltFromSolved registry D lemmas ctx₀ l w rz) :
@@ -3347,7 +3309,7 @@ theorem BuiltFromSolved.realizesB {registry : GRuleRegistry Sig}
       exact hB.formulas hc (hB.evalT_formulas hgen S.model.names S.model.actionsAlone
         (fun ψ hψ _ => hlem ψ hψ _ hB.validTrace rz.tv rz.iv)
         (fun ψ g hψ _ hg v w' hG => hB.matchRead hgen hK hL
-          S.model.actionsAlone hfaith hψ hg (hapart hψ hg) hG) ψ
+          S.model.actionsAlone hfaith hψ hg hG) ψ
         (Ctx.mem_expand_of_mem hc rfl)) π
   | edge s k t i => exact hB.holdsB_edge hgen hedges hc
   | chain s k t i => exact hB.holdsB_chain hgen hinv.chainStarts hedges hc
@@ -3368,8 +3330,7 @@ theorem BuiltFromSolved.realizesB {registry : GRuleRegistry Sig}
 /-- **The trace built from a solved leaf is a valid trace that realizes the leaf, but its last
 position** (`BuiltFromSolved.realizesB`, `BuiltFromSolved.validTrace`), over a carrier that is
 generic, invents no name, has the construction laws and is argument-wise at the heads the criteria
-split, at a leaf none of whose positive atoms has a variable that a guarded universal of the leaf
-binds.
+split.
 Only the step case of an induction has a last position, and the trace need not end there. -/
 theorem BuiltFromSolved.realized {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig}
@@ -3378,14 +3339,11 @@ theorem BuiltFromSolved.realized {registry : GRuleRegistry Sig}
     (hK : registry.theory.NamesKept) (hL : registry.theory.ConstructionLaws)
     (hsplitA : SolvedForm.SplitArgwise registry D)
     (hnf : NormalHeadsKept registry l.ctx)
-    (hapart : ∀ {ψ : NNFFormula Sig} {g : Guarded Sig}, Constraint.formula ψ ∈ readCtx l.ctx →
-      guardedOf ψ = some g → registry.theory.constructorStructural = false →
-      SolvedForm.BindersApart g.xs (readCtx l.ctx))
     (S : AnyCriteriaScope registry D ctx₀)
     (hlem : LemmasHold registry lemmas)
     (hB : BuiltFromSolved registry D lemmas ctx₀ l w rz) :
     CtxRealized registry (traceOfD registry w) l.ctx.withoutLast := by
-  obtain ⟨π, hπ, hreal⟩ := hB.realizesB hgen hK hL hsplitA hnf hapart S hlem
+  obtain ⟨π, hπ, hreal⟩ := hB.realizesB hgen hK hL hsplitA hnf S hlem
   exact ⟨rz.tv, rz.iv, π, hπ,
     fun c hc => Constraint.holds_of_holdsB (List.all_eq_true.mp hreal c hc)⟩
 
@@ -3458,10 +3416,10 @@ theorem CarrierCertificate.builtRealized {registry : GRuleRegistry Sig} {D : Cri
     {rz : Realization Sig} (C : CarrierCertificate registry) (S : AnyCriteriaScope registry D ctx₀)
     (hlem : LemmasHold registry lemmas) (hB : BuiltFromSolved registry D lemmas ctx₀ l w rz) :
     CtxRealized registry (traceOfD registry w) l.ctx.withoutLast := by
-  rcases RealizedResidual.or_apart registry D l.ctx with hr | ⟨hL, hS, hA⟩
+  rcases RealizedResidual.or_apart registry D with hr | ⟨hL, hS⟩
   · exact C.realized S hlem hB hr
   · exact hB.realized C.generic C.names hL hS
-      (OpenReachable.normalHeadsKept C.tables C.search C.heads S hB.1) hA S hlem
+      (OpenReachable.normalHeadsKept C.tables C.search C.heads S hB.1) S hlem
 
 /-- **The built trace satisfies the lemma's negation, as the witness evaluator finds**, where a
 trace that realizes the seed, its last positions aside, does (`EvaluatorGap.seedNegation`): the
@@ -8741,8 +8699,7 @@ theorem CarrierCertificate.of_structural {registry : GRuleRegistry Sig}
   have CF := CarrierFacts.of_structural hT hargwise
   { realized := fun S hlem hB _ => hB.realized CF.terms.generic CF.terms.namesKept
       CF.terms.constructionLaws CF.terms.splitArgwise
-      (.of_noNormalForm (hB.1.invariant.normalConditions.noNormalForm hT.2))
-      (fun _ _ hs => absurd hT.1 (by rw [hs]; exact Bool.false_ne_true)) S hlem
+      (.of_noNormalForm (hB.1.invariant.normalConditions.noNormalForm hT.2)) S hlem
     equation := movesAt_equation_of_argwise hargwise
     sort := by
       intro _ _ _ _ _ _ S _ ho c _ hf

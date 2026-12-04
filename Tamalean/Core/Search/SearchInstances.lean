@@ -5,6 +5,7 @@ import Tamalean.Core.Search.OpeningMoves
 import Tamalean.Core.Search.ProgressMoves
 public import Tamalean.Engine.Search.Driver
 public import Tamalean.Core.Normalized.FormulaInstSound
+public import Tamalean.Core.Search.MatchedForm
 import Tamalean.Core.Search.GraphProgress
 public import Mathlib.Data.List.GetD
 
@@ -873,16 +874,28 @@ theorem ia_of_saturationMove? {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
       obtain ⟨A, hA⟩ := observed_of_mem_reuseObs (List.mem_filter.mp ho').1
       rw [SolvedForm.readCtx_idem] at hA
       exact .inl ⟨A, hA⟩) _ _ [] nofun nofun
-    (guardedOf_guards_is hg) h
+    (fun q hq => by
+      obtain ⟨q₀, hq₀, he, -⟩ := Guarded.mem_toMatch_guards hq
+      rw [he]; exact guardedOf_guards_is hg q₀ hq₀) h
   obtain ⟨⟨σ'', ρ''⟩, hm, hr⟩ := List.exists_of_findSome?_eq_some hp
   simp only [Option.ite_none_left_eq_some, Option.ite_none_right_eq_some] at hr
   obtain ⟨-, -, -, -, hr⟩ := hr
   cases hr
-  obtain ⟨hk, hfix⟩ := matchEqGuardsFrom_keys _ g.eqs σ' ρ' (σ'', ρ'') hm
+  rw [Guarded.toMatch_is] at hm
+  obtain ⟨hk, hfix⟩ := matchEqGuardsFrom_keys _ _ σ' ρ' (σ'', ρ'') hm
   exact ⟨(matchEqGuards_vals (P := fun t => (∃ A, Constraint.observed A t ∈ readCtx ctx) ∨
-        t ∈ φ.freeTimeMetas) g.eqs σ' ρ' ⟨fun e he => hρ' e he, hK⟩
-      (fun a ha t ht => (guardedOf_eqs_free hg a ha t ht).imp_right Or.inr) σ'' ρ'' hm).1,
-    .inr ⟨g, hg, fun q hq => hk q.2 (hgk q hq), fun a ha u v hav => hfix a ha u v hav⟩⟩
+        t ∈ φ.freeTimeMetas) _ σ' ρ' ⟨fun e he => hρ' e he, hK⟩
+      (fun a ha t ht => by
+        obtain ⟨a₀, ha₀, hat⟩ := Guarded.mem_toMatch_eqs ha
+        rw [hat] at ht
+        exact (guardedOf_eqs_free hg a₀ ha₀ t ht).imp_right Or.inr) σ'' ρ'' hm).1,
+    .inr ⟨g, hg, fun q hq => by
+        obtain ⟨p, hp, hpq⟩ := Guarded.mem_toMatch_guards_of_mem
+          (modE := !registry.theory.constructorStructural) (k := apartBase next φ) hq
+        rw [← hpq]; exact hk p.2 (hgk p hp),
+      fun a ha u v hav => by
+        subst hav
+        exact hfix _ (Guarded.tEq_mem_toMatch_eqs ha) u v rfl⟩⟩
 
 theorem ia_of_saturationStep? {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply} {chainBound : Bool} {r : Reduction Sig}

@@ -1033,12 +1033,12 @@ info: 'Tamalean.Core.Refutation.Search.CriteriaScope.splitArgwise' depends on ax
 #print axioms CriteriaScope.splitArgwise
 
 /--
-info: 'Tamalean.Core.Refutation.Search.CriteriaScope.bindersShared_of_residual' depends on axioms: [propext,
+info: 'Tamalean.Core.Refutation.Search.CriteriaScope.not_realizedResidual' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
 -/
 #guard_msgs in
-#print axioms CriteriaScope.bindersShared_of_residual
+#print axioms CriteriaScope.not_realizedResidual
 
 /--
 info: 'Tamalean.Core.Refutation.Search.BuiltFromSolved.holdsB_chain_of_edge' depends on axioms: [propext,
@@ -2411,7 +2411,7 @@ example {Sig : GProtocolSignature} {registry : GRuleRegistry Sig}
     ∀ {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig}
       {l : OpenLeaf Sig} {w : List (StepD Sig)} {rz : Realization Sig},
       AnyCriteriaScope registry D ctx₀ → LemmasHold registry lemmas →
-      BuiltFromSolved registry D lemmas ctx₀ l w rz → RealizedResidual registry D l.ctx →
+      BuiltFromSolved registry D lemmas ctx₀ l w rz → RealizedResidual registry D →
       CtxRealized registry (traceOfD registry w) l.ctx.withoutLast :=
   fun S hlem hB _ => old S hlem hB
 

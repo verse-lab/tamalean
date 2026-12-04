@@ -232,6 +232,33 @@ theorem guardedOf_passes {P : ShapeTest Sig} {φ : NNFFormula Sig} {g : Guarded 
       have := passes_of_mem_disjuncts body hbody d (mem_disjuncts_of_split (.inr hd))
       rwa [negEqAtom?_some hda] at this
 
+/-- **The universal as the saturation matches it passes the tests its guards pass**: its binders
+are only renamed (`Guarded.toMatch`). -/
+theorem toMatch_passes {P : ShapeTest Sig} {g : Guarded Sig}
+    (hg : (∀ G ∈ g.guards, G.1.passes P = true) ∧ ∀ a ∈ g.eqs, a.toTrace.passes P = true)
+    (modE : Bool) (k : Nat) :
+    (∀ G ∈ (g.toMatch modE k).guards, G.1.passes P = true) ∧
+      ∀ a ∈ (g.toMatch modE k).eqs, a.toTrace.passes P = true := by
+  unfold Guarded.toMatch
+  split
+  · refine ⟨fun G hG => ?_, fun a ha => ?_⟩
+    · obtain ⟨⟨G, i⟩, hq, rfl⟩ := List.mem_map.mp hG
+      exact GActionPattern.passes_subst (fun _ => rfl) G (hg.1 _ hq)
+    · simp only [Guarded.apart, List.mem_map] at ha
+      obtain ⟨a₀, ha₀, rfl⟩ := ha
+      have h := hg.2 a₀ ha₀
+      cases a₀ with
+      | action G i =>
+          exact GActionPattern.passes_subst (fun _ => rfl) G h
+      | mEq s t =>
+          simp only [FormulaAtom.toTrace, TraceFormula.passes, Bool.and_eq_true] at h
+          simp only [FormulaAtom.subst, FormulaAtom.toTrace, TraceFormula.passes,
+            Bool.and_eq_true]
+          exact ⟨GTermPattern.passes_subst (fun _ => rfl) s h.1,
+            GTermPattern.passes_subst (fun _ => rfl) t h.2⟩
+      | tLt _ _ | tEq _ _ => rfl
+  · exact hg
+
 /-! ## The rewriting -/
 
 /-! ## The other generators -/
@@ -420,7 +447,8 @@ theorem dac_of_saturationMove? {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
     simp only [Prod.mk.injEq] at heq
     obtain ⟨rfl, rfl⟩ := heq
     exact hrc _ (formula_mem_of_mem_formulaList hφ')
-  obtain ⟨hguards, heqs⟩ := guardedOf_passes hg hφ
+  obtain ⟨hguards, heqs⟩ := toMatch_passes (guardedOf_passes hg hφ)
+    (!registry.theory.constructorStructural) (apartBase next φ)
   dsimp only at h
   obtain ⟨σ', ρ', hp, hσ'⟩ := findGuardMatch_passes (P := ShapeTest.kept) (fun o ho => by
       obtain ⟨⟨A₀, s, e⟩, ho', rfl⟩ := List.mem_map.mp ho
@@ -440,12 +468,15 @@ theorem dac_of_saturationMove? {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
       exact hdefs.resolveN _ _ rfl) h
   obtain ⟨⟨σ'', ρ''⟩, hm, hr⟩ := List.exists_of_findSome?_eq_some hp
   have hσ'' : σ''.Passes ShapeTest.kept :=
-    matchEqGuards_kept hlaw hdefs g.eqs σ' ρ' hσ' heqs σ'' ρ'' (by simpa using hm)
+    matchEqGuards_kept hlaw hdefs _ σ' ρ' hσ' heqs σ'' ρ'' (by simpa using hm)
   simp only [Option.ite_none_left_eq_some, Option.ite_none_right_eq_some] at hr
   obtain ⟨-, -, -, -, hr⟩ := hr
   cases hr
   simp only [Reduction.dataPasses, List.all_eq_true]
-  exact fun b hb => unprimed_of_kept (hσ'' b (List.mem_filter.mp hb).1)
+  intro b hb
+  obtain ⟨b', hb', hbe⟩ := mem_bindingsBack hb
+  rw [hbe]
+  exact unprimed_of_kept (hσ'' b' hb')
 
 /-- The saturation step supplies data without a public name with a prime, over a carrier with the
 shape law, on a context that passes the scope's tests: each of its two calls of the saturation

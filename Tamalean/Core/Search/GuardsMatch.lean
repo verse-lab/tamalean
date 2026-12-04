@@ -2090,7 +2090,8 @@ def InstanceRead (registry : GRuleRegistry Sig) (own : Ctx Sig) (φ : NNFFormula
         (instSubst g.xs (σ.filter fun b => g.xs.contains b.1)) (instSlots g.is ρ))) = true
 
 /-- A match the saturation reads at which the checker reads the instance, its equation guards
-between time points at slots of one class, is one `MatchRead` asks for. -/
+between time points at slots of one class, is one `MatchReadVia` asks for, the universal matched
+as it stands, as the saturation matches it over a structural carrier. -/
 theorem matchRead_of_matchAt {own : Ctx Sig} {φ : NNFFormula Sig} {g : Guarded Sig}
     {tv : Sig.TermValuation} {iv : TimeValuation} {v : TermMetaId → Sig.GTerm}
     {w : TimeMetaId → Nat} {σ₁ σ : Bindings Sig} {ρ₁ ρ : List (TimeMetaId × TimeMetaId)}
@@ -2098,7 +2099,7 @@ theorem matchRead_of_matchAt {own : Ctx Sig} {φ : NNFFormula Sig} {g : Guarded 
     (hm : MatchAt registry own g tv iv v w σ₁ σ ρ₁ ρ) (hi : InstanceRead registry own φ g σ ρ)
     (ht : ∀ i j, FormulaAtom.tEq i j ∈ g.eqs →
       sameSlot own (instSlots g.is ρ i) (instSlots g.is ρ j) = true) :
-    MatchRead registry own φ g tv iv v w := by
+    MatchReadVia registry own φ g g (fun σ => σ.filter fun b => g.xs.contains b.1) tv iv v w := by
   obtain ⟨hrun, hmem, hco, hagM, hagT⟩ := hm
   obtain ⟨ψ, hinst⟩ := instantiateE_isSome registry (ctxDefs registry.theory own)
     ((ctxDefs registry.theory own).length + 1) own φ (σ.filter fun b => g.xs.contains b.1) ρ
@@ -2214,7 +2215,7 @@ theorem instanceRead_of_bindsAt {X : Ctx Sig} {tv : Sig.TermValuation}
     · simp [timeEqGuard]
 
 /-- **The saturation reads a match of a guarded universal of a leaf at the values of its binders at
-which its guards hold** (`MatchRead`), where the leaf observes each action guard's action at a slot
+which its guards hold** (`MatchReadVia`, the universal matched as it stands), where the leaf observes each action guard's action at a slot
 of the guard's time point (`GuardsObservedAt`), at a leaf that applies no destructor, where the
 construction's names are faithful, where normalization commutes with every constructor, under a
 valuation `tv` that gives each variable of the leaf the construction's value, at a well-formed
@@ -2240,7 +2241,8 @@ theorem matchRead_of_guardsObserved {X : Ctx Sig} {tv : Sig.TermValuation} {iv :
       iv a = iv b → sameSlot (readCtx X) a b = true)
     {slot : TimeMetaId → TimeMetaId}
     (hobs : GuardsObservedAt registry.theory (readCtx X) g tv iv v w slot) :
-    MatchRead registry (readCtx X) φ g tv iv v w := by
+    MatchReadVia registry (readCtx X) φ g g (fun σ => σ.filter fun b => g.xs.contains b.1) tv iv v
+      w := by
   -- the leaf as the check reads it
   have hdO : Passes ShapeTest.scope (readCtx X) := hsh.expand
   have hdW : ∀ c ∈ readCtx X, c.wellFormed = true := hsh.expand.wellFormed
