@@ -267,6 +267,8 @@ theorem dck_of_substitutionMove? {registry : GRuleRegistry Sig} {D : CriteriaDat
   · cases h
   obtain ⟨⟨x, t⟩, -, hx⟩ := List.exists_of_findSome?_eq_some h
   dsimp only at hx
+  unfold substitutionFor? at hx
+  dsimp only at hx
   split at hx
   · cases hx
   split at hx

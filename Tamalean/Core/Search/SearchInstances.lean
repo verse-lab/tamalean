@@ -1118,6 +1118,21 @@ theorem ia_of_substitutionMove? {registry : GRuleRegistry Sig} {D : CriteriaData
   · cases h
   obtain ⟨⟨x, t⟩, -, hx⟩ := List.exists_of_findSome?_eq_some h
   dsimp only at hx
+  unfold substitutionFor? at hx
+  dsimp only at hx
+  split at hx
+  · cases hx
+  split at hx
+  · cases hx; trivial
+  · cases hx
+
+/-- A substitution of a round is no instance. -/
+theorem ia_of_roundMove {registry : GRuleRegistry Sig} {next : Supply} {ctx : Ctx Sig}
+    {m : Reduction Sig × List (Supply × Ctx Sig)} (h : RoundMove registry next ctx m) :
+    InstanceOK ctx m.1 := by
+  obtain ⟨_, _, hx⟩ := h
+  unfold substitutionFor? at hx
+  dsimp only at hx
   split at hx
   · cases hx
   split at hx

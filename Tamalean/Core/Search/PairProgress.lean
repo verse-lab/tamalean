@@ -188,7 +188,7 @@ theorem equationTier_of_rankedMoves {registry : GRuleRegistry Sig}
     split at h
     · cases h
     · assumption
-  unfold simplificationMove? at hs
+  unfold simplificationMove? laterSimplificationMove? at hs
   split at hs
   · cases hs
   split at hs

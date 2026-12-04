@@ -2505,7 +2505,10 @@ Limitations:
   and substitutes the definitions (next item), as Tamarin does;
 - **substitution of definitions** is eager, for every model. The search substitutes a
   definition `?x = t` of the context as soon as it has one, before any other move (`substitute`,
-  `substitutionMove?`), as Tamarin's simplifier applies its substitution, and
+  `substitutionMove?`), as Tamarin's simplifier applies its substitution, and in rounds: after
+  one substitution it takes the definitions after it in the same order, each where it is
+  pending at the context the earlier ones leave, with no other test in between (`substRound`),
+  as Tamarin applies its whole substitution in each round of its simplifier; and
   its bookkeeping follows: a fact it has chased stays chased under the new
   spelling, and a premise an edge solves stays solved; `forward_secrecy` of
   `dh.spthy` took 44 plan nodes, against 47 without the substitution. Three things differ from Tamarin:
@@ -2873,7 +2876,9 @@ any declaration whose proof depends on the compiler.)
 leaves the search reaches (`SearchReachable`) and does not close at once: a
 solved leaf yields an attack, and every other open leaf has a move
 (`SearchReachable.move_of_unsolved`). `SearchReachable` steps by any move the
-search accepts, not only the one it takes first, so the statements hold
+search accepts, not only the one it takes first, and by the substitution of any
+equation of a leaf it reaches, whatever the leaf test says of the leaf, as a round
+of substitutions takes them (`SearchReachable.substitute`), so the statements hold
 whatever order a heuristic gives the moves (`CriteriaData.heuristic`,
 `certify … ranked_by h`, a model's `DefaultHeuristic`): a heuristic changes
 which leaves the search reaches, the plan's size and whether the fuel

@@ -4001,6 +4001,18 @@ def substituteCase? (registry : GRuleRegistry Sig) (next : Supply) (ctx : Ctx Si
       ((substCtxShared? registry.theory x t ctx).getD ctx))
   else none
 
+/-- **The substitution of the definition `?x = t`**, as the substitution tier takes it
+(`substitutionMove?`): where the context mentions `?x` outside the defining equation,
+`substitute x t` with the equation's position (`substitutePos`), and its case where it changes
+the context (`substituteCase?`), pruned where the syntactic closer closes it (`prunedCase`). -/
+def substitutionFor? (registry : GRuleRegistry Sig) (next : Supply) (ctx : Ctx Sig)
+    (x : TermMetaId) (t : Sig.GTermPattern) : Option (Reduction Sig × List (Supply × Ctx Sig)) :=
+  if !ctx.any (fun c => !definesIn x t c && constraintAnyMeta (· == x) c) then none else
+  let pos := substitutePos registry.theory ctx x t
+  match substituteCase? registry next ctx x t pos with
+  | some c => some (.substitute x t pos, if prunedCase registry c.2 then [] else [c])
+  | none => none
+
 /-- **The substitution move**, with its cases, when the criteria's data asks for eager
 substitution (`CriteriaData.eagerSubstitution`): `substitute x t` for the oldest definition
 `?x = t` of the context (`substitutable`) whose metavariable the context mentions outside the
@@ -4010,7 +4022,8 @@ closes is pruned, as every reduction's is (`prunedCase`).
 Most nodes have no such definition: one pass over the context finds that no metavariable with a
 definition occurs outside it, and nothing is substituted.  Where one does, the case is computed
 in one pass that says whether it changes the context (`substituteCase?`), and the case is not
-compared with the context.  `next` is the supply of `ctx`, which the case keeps. -/
+compared with the context (`substitutionFor?`).  `next` is the supply of `ctx`, which the case
+keeps. -/
 def substitutionMove? (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig)
     (next : Supply := Supply.ofCtx ctx) : Option (Reduction Sig × List (Supply × Ctx Sig)) :=
   if !D.eagerSubstitution then none else
@@ -4023,12 +4036,136 @@ def substitutionMove? (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx
         | some (x, t) => !definesIn x t c
         | none => false
       if !ctx.any (fun c => constraintAnyMeta (pending c) c) then none else
-      defs.reverse.findSome? fun (x, t) =>
-        if !ctx.any (fun c => !definesIn x t c && constraintAnyMeta (· == x) c) then none else
-        let pos := substitutePos registry.theory ctx x t
-        match substituteCase? registry next ctx x t pos with
-        | some c => some (.substitute x t pos, if prunedCase registry c.2 then [] else [c])
-        | none => none
+      defs.reverse.findSome? fun (x, t) => substitutionFor? registry next ctx x t
+
+/-! ### Rounds of substitutions
+
+Tamarin's simplifier applies the whole substitution of its equation store to the constraint
+system in each of its rounds (`substSystem`, `lib/theory/src/Theory/Constraint/Solver/
+Reduction.hs:569`, called first in each round of `simplifySystem`, `Simplify.hs:83`), and looks at
+the system again only after it.  The search does the same: where the substitution tier takes a
+definition, the step goes on with the definitions after it, in the tier's order, each as the tier
+takes it at the context the earlier ones leave (`substitutionFor?`), with no other test in
+between (`roundMove?`); the next test of the context is after the round.  For the plan and the
+model a round is the tier's substitutions one after another: each is a substitution of an
+equation of its context (`RoundMove`, which the search's model takes:
+`SearchReachable.substitute`). -/
+
+/-- **A substitution of a round** at `ctx`, whose supply is `next`: the substitution tier's move
+for some equation `?x = t` of the context (`substitutionFor?`), whether or not
+it is the definition the tier takes first there. -/
+def RoundMove (registry : GRuleRegistry Sig) (next : Supply) (ctx : Ctx Sig)
+    (m : Reduction Sig × List (Supply × Ctx Sig)) : Prop :=
+  ∃ x t, substitutionFor? registry next ctx x t = some m
+
+/-- **The first definition of `ds` the substitution tier takes**, with its move, and the
+definitions after it. -/
+def firstSubstitution (registry : GRuleRegistry Sig) (next : Supply) (ctx : Ctx Sig) :
+    List (TermMetaId × Sig.GTermPattern) →
+      Option ((Reduction Sig × List (Supply × Ctx Sig)) × List (TermMetaId × Sig.GTermPattern))
+  | [] => none
+  | (x, t) :: ds =>
+      match substitutionFor? registry next ctx x t with
+      | some m => some (m, ds)
+      | none => firstSubstitution registry next ctx ds
+
+/-- **The substitution move, with the definitions after it** in the tier's order, which a round
+takes next (`roundMove?`): the move is the substitution move (`substitutionRound?_fst`). -/
+def substitutionRound? (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig)
+    (next : Supply := Supply.ofCtx ctx) :
+    Option ((Reduction Sig × List (Supply × Ctx Sig)) × List (TermMetaId × Sig.GTermPattern)) :=
+  if !D.eagerSubstitution then none else
+  match substitutable registry ctx with
+  | [] => none
+  | defs =>
+      let pending := fun (c : Constraint Sig) (m : TermMetaId) =>
+        match defs.find? (·.1 == m) with
+        | some (x, t) => !definesIn x t c
+        | none => false
+      if !ctx.any (fun c => constraintAnyMeta (pending c) c) then none else
+      firstSubstitution registry next ctx defs.reverse
+
+/-- The first definition the tier takes, without the ones after it. -/
+theorem firstSubstitution_fst (registry : GRuleRegistry Sig) (next : Supply) (ctx : Ctx Sig) :
+    ∀ ds : List (TermMetaId × Sig.GTermPattern),
+      (firstSubstitution registry next ctx ds).map (·.1) =
+        ds.findSome? fun (x, t) => substitutionFor? registry next ctx x t
+  | [] => rfl
+  | (x, t) :: ds => by
+      rw [firstSubstitution, List.findSome?_cons]
+      dsimp only
+      cases substitutionFor? registry next ctx x t with
+      | some m => rfl
+      | none => exact firstSubstitution_fst registry next ctx ds
+
+/-- **The round's first move is the substitution move.** -/
+theorem substitutionRound?_fst (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
+    (ctx : Ctx Sig) (next : Supply) :
+    (substitutionRound? registry D ctx next).map (·.1) = substitutionMove? registry D ctx next := by
+  unfold substitutionRound? substitutionMove?
+  split
+  · rfl
+  · split
+    · rfl
+    · dsimp only
+      split
+      · rfl
+      · exact firstSubstitution_fst registry next ctx _
+
+/-- The right side of an equation of `?x` the constraint states, in either orientation. -/
+def defOf (x : TermMetaId) : Constraint Sig → Option Sig.GTermPattern
+  | .formula (.atom true (.mEq a b)) =>
+      if a == .metaVar x then some b else if b == .metaVar x then some a else none
+  | _ => none
+
+/-- What a round does with its next definition: it ends (`stop`), passes over the definition
+(`skip`), or takes the substitution (`move`). -/
+inductive RoundStep (Sig : GProtocolSignature) where
+  | stop
+  | skip
+  | move (m : Reduction Sig × List (Supply × Ctx Sig))
+
+/-- **The round's next substitution**, of the definition `?x = t` the tier read at the round's
+first context `ctx₀`, at the context `ctx` the earlier substitutions of the round leave, whose
+supply is `next`.  The definition's equation is where `ctx₀` has it (`ctx₀.findIdx?`): a
+substitution replaces each constraint where it stands, and a round takes none that states an
+equation in front.  Its right side is read off that position of `ctx`, as the earlier
+substitutions wrote it, and the tier's move for it is taken (`substitutionFor?`).  The round ends
+at a definition `ctx₀` has below argument-wise symbols only, whose case states the equation in
+front, or whose equation no longer reads as one of `?x`; it passes over a definition the tier
+would not take: one whose right side now has `?x`, or applies a symbol where `?x` has a sort
+condition (`substitutable`), or whose substitution changes nothing. -/
+def roundMove? (registry : GRuleRegistry Sig) (ctx₀ : Ctx Sig) (next : Supply) (ctx : Ctx Sig)
+    (x : TermMetaId) (t : Sig.GTermPattern) : RoundStep Sig :=
+  match ctx₀.findIdx? (isSubstEquation x t) with
+  | none => .stop
+  | some p =>
+      match ctx[p]?.bind (defOf x) with
+      | none => .stop
+      | some u =>
+          if u.metas.contains x || (appliesSymbol u && (atomMetas ctx).contains x) then .skip
+          else match substitutionFor? registry next ctx x u with
+            | some m => .move m
+            | none => .skip
+
+/-- **The substitution a round takes is a substitution of a round** (`RoundMove`). -/
+theorem roundMove?_move {registry : GRuleRegistry Sig} {ctx₀ : Ctx Sig} {next : Supply}
+    {ctx : Ctx Sig} {x : TermMetaId} {t : Sig.GTermPattern}
+    {m : Reduction Sig × List (Supply × Ctx Sig)}
+    (h : roundMove? registry ctx₀ next ctx x t = .move m) : RoundMove registry next ctx m := by
+  unfold roundMove? at h
+  split at h
+  · cases h
+  split at h
+  · cases h
+  rename_i u _
+  split at h
+  · cases h
+  split at h
+  · rename_i m' hm'
+    cases h
+    exact ⟨x, u, hm'⟩
+  · cases h
 
 /-! ## Moves for a leaf that is not yet a trace
 

@@ -2244,5 +2244,12 @@ theorem SearchReachable.slotsCovered {registry : GRuleRegistry Sig}
       exact checkReductionFromR_covered registry hs hg hv D ih
         (hdec _ (hl'.reached hsn))
         (SearchInstances.instanceOK_of_mem_rankedMoves hg hv hmr) hcs c hc
+  | @substitute l r cases k c hl' hrm hk ih =>
+      have hpr := hrm.pruned (D := D)
+      obtain ⟨cs, hcs, rfl⟩ := Option.map_eq_some_iff.mp hpr
+      rw [checkReductionFromG_of_nil hS] at hcs
+      have hc : c ∈ cs := (List.mem_filter.mp (List.mem_of_getElem? hk)).1
+      exact checkReductionFromR_covered registry hs hg hv D ih
+        (hdec _ (hl'.reached hsn)) (SearchInstances.ia_of_roundMove hrm) hcs c hc
 
 end Tamalean.Core.Refutation.Search

@@ -356,19 +356,20 @@ variable {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
 invariant of its specification: each callee answers what today's function answers. -/
 theorem decideStep_toStep {X : StateSpec registry D} {S : SearchState Sig X.T} (h : X.Inv S) :
     (decideStep X S).toStep = searchStep registry D S.next S.ctx S.memo := by
+  have hs := X.simplification?_eq S h
   unfold decideStep searchStep pickedMove?
-  rw [X.contradiction?_eq S h, X.simplification?_eq S h, X.rankedGoals_eq S h]
+  rw [X.contradiction?_eq S h, X.rankedGoals_eq S h, ← hs]
   cases contradiction? registry D S.next S.ctx with
   | some p => rfl
   | none =>
       dsimp only
-      cases simplificationMove? registry D S.ctx S.memo S.next with
+      cases X.simplification? S with
       | some m =>
-          obtain ⟨r, cs⟩ := m
-          dsimp only
+          obtain ⟨⟨r, cs⟩, rest⟩ := m
+          dsimp only [Option.map_some]
           by_cases hd : r.dataChecked <;> simp [hd, Decision.toStep]
       | none =>
-          dsimp only
+          dsimp only [Option.map_none]
           cases (goalGroups registry D S.ctx S.memo S.next).findSome?
             (fun t => t.get.findSome? GoalMove.taken) with
           | none => rfl
@@ -376,12 +377,21 @@ theorem decideStep_toStep {X : StateSpec registry D} {S : SearchState Sig X.T} (
               obtain ⟨r, cases⟩ := m
               rfl
 
+/-- **A move of the search's model** at the state `S`: a move `acceptedMoves` offers where the
+search does not close the state at once (`searchCloses`), as `SearchReachable.step` takes it; or a
+substitution of a round (`RoundMove`), whatever the leaf test says, as `SearchReachable.substitute`
+takes it. -/
+@[expose] def ModelMove (registry : GRuleRegistry Sig) (D : CriteriaData Sig) {T : Type}
+    (S : SearchState Sig T) (m : Reduction Sig × List (Supply × Ctx Sig)) : Prop :=
+  (searchCloses registry D S.next S.ctx = false ∧
+      m ∈ acceptedMoves registry D S.ctx S.memo S.next) ∨
+    RoundMove registry S.next S.ctx m
+
 /-- **A step's tree, as the search's model reads it**, at the state `S` where it stands: every
 open case is a state with the invariant, whose decision is the model's step there
 (`searchStep`); every closed case is one the model's step closes, by the same plan; and every
-reduction is a move the model may take at a state with the invariant that the search does not
-close at once (`searchCloses`, `acceptedMoves`), with a tree for each case, at the state of the
-case. -/
+reduction is a move the model may take at a state with the invariant (`ModelMove`), with a tree
+for each case, at the state of the case. -/
 inductive Steps.Sound (X : StateSpec registry D) :
     SearchState Sig X.T → Steps Sig (Decision Sig × SearchState Sig X.T) → Prop
   | «open» {S : SearchState Sig X.T} {d : Decision Sig} :
@@ -391,8 +401,7 @@ inductive Steps.Sound (X : StateSpec registry D) :
       searchStep registry D S.next S.ctx S.memo = .closes p → Steps.Sound X S (.closed p)
   | reduce {S : SearchState Sig X.T} {r : Reduction Sig} {cases : List (Supply × Ctx Sig)}
       {subs : List (Steps Sig (Decision Sig × SearchState Sig X.T))} :
-      X.Inv S → searchCloses registry D S.next S.ctx = false →
-      (r, cases) ∈ acceptedMoves registry D S.ctx S.memo S.next →
+      X.Inv S → ModelMove registry D S (r, cases) →
       subs.length = cases.length →
       (∀ (i : Nat) (c : Supply × Ctx Sig) (t : Steps Sig (Decision Sig × SearchState Sig X.T)),
         cases[i]? = some c → subs[i]? = some t →
@@ -415,19 +424,19 @@ theorem Steps.Sound.closed_inv {X : StateSpec registry D} {S : SearchState Sig X
   cases h with
   | closed hc => exact hc
 
-/-- A reduction of a tree of the model: a move the model may take at the state, which the search
-does not close at once, with a tree of the model for each case. -/
+/-- A reduction of a tree of the model: a move the model may take at the state (`ModelMove`),
+with a tree of the model for each case. -/
 theorem Steps.Sound.reduce_inv {X : StateSpec registry D} {S : SearchState Sig X.T}
     {next : Supply} {ctx : Ctx Sig} {r : Reduction Sig} {cases : List (Supply × Ctx Sig)}
     {subs : List (Steps Sig (Decision Sig × SearchState Sig X.T))}
     (h : (Steps.reduce next ctx r cases subs).Sound X S) :
-    next = S.next ∧ ctx = S.ctx ∧ X.Inv S ∧ searchCloses registry D S.next S.ctx = false ∧
-      (r, cases) ∈ acceptedMoves registry D S.ctx S.memo S.next ∧ subs.length = cases.length ∧
+    next = S.next ∧ ctx = S.ctx ∧ X.Inv S ∧ ModelMove registry D S (r, cases) ∧
+      subs.length = cases.length ∧
       ∀ (i : Nat) (c : Supply × Ctx Sig) (t : Steps Sig (Decision Sig × SearchState Sig X.T)),
         cases[i]? = some c → subs[i]? = some t →
         Steps.Sound X (X.after S r (Memo.step registry D S.ctx S.memo r S.next) c) t := by
   cases h with
-  | reduce hinv hopen hmem hlen hsub => exact ⟨rfl, rfl, hinv, hopen, hmem, hlen, hsub⟩
+  | reduce hinv hmove hlen hsub => exact ⟨rfl, rfl, hinv, hmove, hlen, hsub⟩
 
 /-- **The move `r` with a callee at each case is a tree of the model**, where the model's step at
 the state takes it, and the callee gives one at each case. -/
@@ -438,10 +447,44 @@ theorem Steps.Sound.of_move {X : StateSpec registry D} {S : SearchState Sig X.T}
     ((Red.apply X (r, cases) *> k) S).Sound X S := by
   rw [Red.apply_seqRight]
   obtain ⟨hopen, hmem⟩ := searchStep_eq_move hs
-  refine .reduce h hopen hmem (by simp) fun i c t hc ht => ?_
+  refine .reduce h (.inl ⟨hopen, hmem⟩) (by simp) fun i c t hc ht => ?_
   simp only [List.getElem?_map, hc, Option.map_some, Option.some.injEq] at ht
   subst ht
-  exact hk _ (X.inv_update S r cases c h hmem (List.mem_of_getElem? hc))
+  exact hk _ (X.inv_update S r cases c h (.inl hmem) (List.mem_of_getElem? hc))
+
+/-- **A substitution of a round with a callee at each case is a tree of the model**, where the
+callee gives one at each case. -/
+theorem Steps.Sound.of_round {X : StateSpec registry D} {S : SearchState Sig X.T}
+    {m : Reduction Sig × List (Supply × Ctx Sig)} {k : Red Sig X.T (Decision Sig)}
+    (h : X.Inv S) (hm : RoundMove registry S.next S.ctx m)
+    (hk : ∀ S', X.Inv S' → (k S').Sound X S') :
+    ((Red.apply X m *> k) S).Sound X S := by
+  rw [Red.apply_seqRight]
+  refine .reduce h (.inr hm) (by simp) fun i c t hc ht => ?_
+  simp only [List.getElem?_map, hc, Option.map_some, Option.some.injEq] at ht
+  subst ht
+  exact hk _ (X.inv_update S m.1 m.2 c h (.inr hm) (List.mem_of_getElem? hc))
+
+/-- **The rest of a round, then `k`, is a tree of the model** at a state with the invariant, where
+`k` gives one at every state with it: each substitution it takes is the substitution tier's move
+for an equation of its context (`RoundMove`). -/
+theorem substRound_sound (X : StateSpec registry D) (ctx₀ : Ctx Sig)
+    {k : Red Sig X.T (Decision Sig)} (hk : ∀ S', X.Inv S' → (k S').Sound X S') :
+    ∀ (live : List TermMetaId) (ds : List (TermMetaId × Sig.GTermPattern))
+      (S : SearchState Sig X.T), X.Inv S → (substRound X ctx₀ k live ds S).Sound X S
+  | _, [], S, h => hk S h
+  | live, (x, t) :: ds, S, h => by
+      simp only [substRound]
+      split
+      · exact substRound_sound X ctx₀ hk live ds S h
+      split
+      · exact hk S h
+      · exact substRound_sound X ctx₀ hk live ds S h
+      · rename_i m hm
+        split
+        · exact .of_round h (roundMove?_move hm) fun S' h' =>
+            substRound_sound X ctx₀ hk _ ds S' h'
+        · exact hk S h
 
 /-- **The simplification's tree is one of the model** at a state with the invariant: it takes the
 model's moves, and leaves each case open with the model's step there. -/
@@ -458,10 +501,11 @@ theorem simplifyN_sound (X : StateSpec registry D) :
       · rename_i hp
         rw [hp] at hd
         exact .open h hd
-      · rename_i r cases hp
+      · rename_i r cases rest hp
         rw [hp] at hd
         split
-        · exact .of_move h hd.symm fun S' h' => simplifyN_sound X n S' h'
+        · exact .of_move h hd.symm fun S' h' =>
+            substRound_sound X _ (fun S'' h'' => simplifyN_sound X n S'' h'') _ rest S' h'
         · exact .open h hd
       · rename_i r cases hp
         rw [hp] at hd
@@ -990,7 +1034,7 @@ theorem goGreedyTree_leaves {registry : GRuleRegistry Sig} {D : CriteriaData Sig
   | .reduce next ctx r cases subs =>
       rw [goGreedyTree_reduce] at h
       dsimp only at h
-      obtain ⟨rfl, rfl, hinv, hopen, hmem, hlen, hsub⟩ := hsound.reduce_inv
+      obtain ⟨rfl, rfl, hinv, hmove, hlen, hsub⟩ := hsound.reduce_inv
       -- each case is a leaf of the model, below the move
       have hcase := goGreedyTreeCases_leaves X ctx₀
         (if budget.isNone && rawMove registry D S.ctx S.next r then some rawLeafBound
@@ -999,7 +1043,8 @@ theorem goGreedyTree_leaves {registry : GRuleRegistry Sig} {D : CriteriaData Sig
           SearchReachable registry D ctx₀ (OpenLeaf.at c.1 c.2
             (Memo.step registry D S.ctx S.memo r S.next)
             (pre ++ [⟨S.next, S.ctx, r, i, cases.length⟩])) :=
-        fun i c hc => SearchReachable.step hreach hopen hmem hc
+        fun i c hc => hmove.elim (fun ⟨hopen, hmem⟩ => SearchReachable.step hreach hopen hmem hc)
+          fun hr => SearchReachable.substitute hreach hr hc
       rcases stepResult_error h with hc | ⟨-, hlen'⟩
       · refine ⟨combineBranches_error_ne_nil hc fun res hres ls' hls' => ?_, fun l hl => ?_⟩
         · obtain ⟨i, hi⟩ := List.mem_iff_getElem?.mp hres
@@ -1205,7 +1250,7 @@ theorem goGreedyTree_fuel_le {registry : GRuleRegistry Sig} {D : CriteriaData Si
       rw [goGreedyTree_reduce] at h ⊢
       rw [goGreedyTree_reduce]
       dsimp only at h
-      obtain ⟨-, -, -, -, -, hlen, hsub⟩ := hsound.reduce_inv
+      obtain ⟨-, -, -, -, hlen, hsub⟩ := hsound.reduce_inv
       rw [goGreedyTreeCases_fuel_le X _ fuel k subs ht.subs hle
         (fun t' ht' => by
           obtain ⟨i, hi⟩ := List.mem_iff_getElem?.mp ht'

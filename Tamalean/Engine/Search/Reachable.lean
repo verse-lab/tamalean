@@ -66,7 +66,10 @@ a leaf it reaches and does not close at once (`searchCloses`), any member of `ac
 the case's supply, the bookkeeping updated by the move (`Memo.step`), and the path extended by
 the step, the index of the case and the number of cases, as `combineBranches` records them.  The
 search takes the one its heuristic picks (`pickedMove?`, `CriteriaData.heuristic`); any
-member is a step here, so the statements over these leaves hold whatever the heuristic.  The
+member is a step here, so the statements over these leaves hold whatever the heuristic.  Inside a
+round of substitutions the search substitutes one definition after another with no test in
+between (`substRound`): a substitution of any equation of a leaf it reaches, as the substitution
+tier takes it, is a step here too, whatever the leaf test says (`substitute`).  The
 fuel is not counted: a leaf is reached when some fuel reaches it.  An open leaf's `fuelOut` and
 `unexplored` say why the driver stopped there, and nothing below reads them. -/
 inductive SearchReachable (registry : GRuleRegistry Sig)
@@ -81,6 +84,19 @@ inductive SearchReachable (registry : GRuleRegistry Sig)
       SearchReachable registry D ctx₀ l →
       searchCloses registry D l.next l.ctx = false →
       (r, cases) ∈ acceptedMoves registry D l.ctx l.memo l.next →
+      cases[k]? = some c →
+      SearchReachable registry D ctx₀
+        { next := c.1, ctx := c.2,
+          memo := Memo.step registry D l.ctx l.memo r l.next,
+          fuelOut := false, path := l.path ++ [⟨l.next, l.ctx, r, k, cases.length⟩] }
+  /-- The case `c`, the `k`-th, of a substitution of a round at the leaf `l`: the substitution
+  tier's move for any equation `?x = t` of the leaf (`RoundMove`), whichever definition the tier
+  takes first there, and whatever the leaf test says of the leaf, as a round asks nothing of the
+  contexts inside it (`substRound`). -/
+  | substitute {l : OpenLeaf Sig} {r : Reduction Sig} {cases : List (Supply × Ctx Sig)} {k : Nat}
+      {c : Supply × Ctx Sig} :
+      SearchReachable registry D ctx₀ l →
+      RoundMove registry l.next l.ctx (r, cases) →
       cases[k]? = some c →
       SearchReachable registry D ctx₀
         { next := c.1, ctx := c.2,

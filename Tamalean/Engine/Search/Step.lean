@@ -19,9 +19,11 @@ The search here has that shape, with today's moves as its callees:
   suffix (`Search.contradiction?`, in `Driver.lean`);
 * **the open goals, ranked**: the goal tiers with the heuristic (`goalGroups`), of which the step
   takes the first goal move whose cases the checker gives (`GoalMove.taken`);
-* **`simplify`**: the moves of the simplification tiers (`simplificationMove?`), one at a time,
-  while they cost no fuel, with the contradiction test before each, so that the moves are the
-  ones the search took before it had steps;
+* **`simplify`**: the moves of the simplification tiers (`simplificationMove?`) while they cost
+  no fuel, with the contradiction test before each, so that the moves are the ones the search took
+  before it had steps; but a substitution is followed by the rest of its round, the definitions
+  after it in the substitution tier's order, each where the tier takes it, with no test in between
+  (`substRound`), as Tamarin's simplifier applies its whole substitution in each of its rounds;
 * **`cleanup`**: nothing yet.
 
 A callee returns the checker reductions it took as a tree (`Steps`), with the search's state at
@@ -159,10 +161,12 @@ registry and the criteria's data `D`:
 * the fields' type `T`, their value at the root (`root`) and at each case of a move (`update`, from
   the state where the move is taken, the move, the path's bookkeeping after it and the case);
 * the invariant that ties them to the context and the path (`Inv`), which the root has and which
-  every update keeps, for a move the search may take (`acceptedMoves`) and any of its cases;
+  every update keeps, for a move the search may take (`acceptedMoves`, or a substitution of a
+  round, `RoundMove`) and any of its cases;
 * each callee that may read the fields, with a lemma that, under the invariant, it answers what
   today's function of the context answers: the contradiction test (`contradiction?`), the move of
-  the simplification tiers (`simplification?`), and the open goals in the heuristic's order
+  the simplification tiers (`simplification?`, with the definitions a round of substitutions takes
+  after it), and the open goals in the heuristic's order
   (`rankedGoals`).  Their defaults are today's functions, whose lemmas are `rfl`.
 So a new field is its type, its value at the root, its update, the proof that they keep the
 invariant, and the callee that reads it, with its lemma; the driver and its proofs stay as they
@@ -180,10 +184,12 @@ structure StateSpec (registry : GRuleRegistry Sig) (D : CriteriaData Sig) where
   Inv : SearchState Sig T → Prop
   /-- The root has the invariant. -/
   inv_root : ∀ next ctx memo, Inv ⟨next, ctx, memo, root next ctx memo⟩
-  /-- Each case of a move the search may take keeps it. -/
+  /-- Each case of a move the search may take keeps it: of a move `acceptedMoves` offers, or of
+  a substitution of a round (`RoundMove`). -/
   inv_update : ∀ (S : SearchState Sig T) (r : Reduction Sig) (cases : List (Supply × Ctx Sig))
     (c : Supply × Ctx Sig), Inv S →
-    (r, cases) ∈ acceptedMoves registry D S.ctx S.memo S.next → c ∈ cases →
+    ((r, cases) ∈ acceptedMoves registry D S.ctx S.memo S.next ∨
+      RoundMove registry S.next S.ctx (r, cases)) → c ∈ cases →
     Inv ⟨c.1, c.2, Memo.step registry D S.ctx S.memo r S.next,
       update S r (Memo.step registry D S.ctx S.memo r S.next) c⟩
   /-- The contradiction test at the state. -/
@@ -192,12 +198,15 @@ structure StateSpec (registry : GRuleRegistry Sig) (D : CriteriaData Sig) where
   /-- It is today's. -/
   contradiction?_eq : ∀ S, Inv S →
     contradiction? S = Search.contradiction? registry D S.next S.ctx := by intros; rfl
-  /-- The move of the simplification tiers at the state. -/
-  simplification? : SearchState Sig T → Option (Reduction Sig × List (Supply × Ctx Sig)) :=
-    fun S => simplificationMove? registry D S.ctx S.memo S.next
-  /-- It is today's. -/
+  /-- The move of the simplification tiers at the state, with the definitions a round of
+  substitutions takes after it (`simplificationRound?`). -/
+  simplification? : SearchState Sig T →
+      Option ((Reduction Sig × List (Supply × Ctx Sig)) × List (TermMetaId × Sig.GTermPattern)) :=
+    fun S => simplificationRound? registry D S.ctx S.memo S.next
+  /-- Its move is today's. -/
   simplification?_eq : ∀ S, Inv S →
-    simplification? S = simplificationMove? registry D S.ctx S.memo S.next := by intros; rfl
+    (simplification? S).map (·.1) = simplificationMove? registry D S.ctx S.memo S.next := by
+    intros; exact simplificationRound?_fst ..
   /-- The open goals at the state, as goal moves, in the heuristic's order, group by group. -/
   rankedGoals : SearchState Sig T → List (Thunk (List (GoalMove Sig))) :=
     fun S => goalGroups registry D S.ctx S.memo S.next
@@ -256,18 +265,20 @@ tree for each, open, with the state at the case, the path's bookkeeping updated 
 plan that closes the state (`closes`); else the move of the simplification tiers
 (`simplification`); else the first goal move in the heuristic's order whose cases the checker
 gives (`goal`); else nothing (`stuck`).  A move of the simplification tiers whose data fail the
-search's tests is no move: the step is stuck there. -/
+search's tests is no move: the step is stuck there.  With a substitution, the definitions a round
+takes after it (`rest`, `substRound`). -/
 inductive Decision (Sig : GProtocolSignature) where
   | closes (p : Plan Sig)
   | stuck
   | simplification (r : Reduction Sig) (cases : List (Supply × Ctx Sig))
+      (rest : List (TermMetaId × Sig.GTermPattern))
   | goal (r : Reduction Sig) (cases : List (Supply × Ctx Sig))
 
 /-- The decision as the search's model reads it (`searchStep`): a move of either kind is a move. -/
 @[expose] def Decision.toStep : Decision Sig → SearchStep Sig
   | .closes p => .closes p
   | .stuck => .stuck
-  | .simplification r cases | .goal r cases => .move r cases
+  | .simplification r cases _ | .goal r cases => .move r cases
 
 /-- **What the step finds at the state `S`**: Tamarin's `isFinished` and `rankProofMethods`
 (`ProofMethod.hs:508-545`).  The contradiction test first (`StateSpec.contradiction?`), then the
@@ -280,7 +291,7 @@ cases of no other.  Under the invariant, the model's step (`searchStep`, `decide
   | some p => .closes p
   | none =>
     match X.simplification? S with
-    | some m => if m.1.dataChecked then .simplification m.1 m.2 else .stuck
+    | some (m, rest) => if m.1.dataChecked then .simplification m.1 m.2 rest else .stuck
     | none =>
       match (X.rankedGoals S).findSome? fun t => t.get.findSome? GoalMove.taken with
       | some m => .goal m.1 m.2
@@ -291,27 +302,73 @@ cases of no other.  Under the invariant, the model's step (`searchStep`, `decide
 leaves the state as it is. -/
 @[expose] def cleanup {T : Type} (S : SearchState Sig T) : SearchState Sig T := S
 
-/-- **The simplification of a case, with at most `n` moves**: the moves of the simplification
-tiers, one at a time, while they cost no fuel (`Memo.freeStep`), each where the contradiction test
-does not close the context (`decideStep` asks it first), so that the moves are the ones the search
-takes one at a time.  The case is closed where the test closes it, and left open, with the decision
-found there, where the decision is no move of the simplification tiers that costs no fuel: the
-next step's decision, which the driver hands to it. -/
+/-- **The metavariables of the definitions `ds` that a round may find pending**: those the context
+`ctx₀` mentions outside their defining equation (`definesIn`), as the substitution tier asks of
+each (`substitutionFor?`), read in one pass.  A substitution brings into a constraint the
+metavariables of its right side only, so a round that adds those of each right side it
+substitutes (`substRound`) passes over only definitions the tier would not take. -/
+@[expose] def roundLive (ctx₀ : Ctx Sig) (ds : List (TermMetaId × Sig.GTermPattern)) :
+    List TermMetaId :=
+  match ds with
+  | [] => []
+  | _ => ctx₀.foldl (fun acc c => c.termMetas.foldl (fun acc m =>
+      if acc.contains m then acc else
+      match ds.find? (·.1 == m) with
+      | some (x, t) => if definesIn x t c then acc else m :: acc
+      | none => acc) acc) []
+
+/-- The metavariables a substitution brings into the context: its right side's. -/
+@[expose] def substMetas : Reduction Sig → List TermMetaId
+  | .substitute _ t _ => t.metas
+  | _ => []
+
+/-- **The rest of a round of substitutions, then `k`**: the definitions `ds` the substitution tier
+read at the round's first context `ctx₀`, after the one it took there, each in turn
+(`roundMove?`): substituted where the tier takes it at the context the earlier ones leave and it
+costs no fuel (`Memo.freeStep`), passed over where the tier would not take it, at once where its
+metavariable is not among those the round may find pending (`live`, `roundLive`); the round ends
+at the first that it cannot read where `ctx₀` has it, or whose substitution costs fuel.  Nothing
+is asked of the contexts inside the round, as Tamarin's simplifier applies its whole substitution
+before it looks at the system again (`substSystem`, `Reduction.hs:569`, in `simplifySystem`,
+`Simplify.hs:83`); `k` goes on at each case the round leaves. -/
+@[expose] def substRound {α : Type} (X : StateSpec registry D) (ctx₀ : Ctx Sig)
+    (k : Red Sig X.T α) (live : List TermMetaId) :
+    List (TermMetaId × Sig.GTermPattern) → Red Sig X.T α
+  | [] => k
+  | (x, t) :: ds => fun S =>
+      if !live.contains x then substRound X ctx₀ k live ds S else
+      match roundMove? registry ctx₀ S.next S.ctx x t with
+      | .stop => k S
+      | .skip => substRound X ctx₀ k live ds S
+      | .move m =>
+          if S.memo.freeStep S.ctx m.1 then
+            (Red.apply X m *> substRound X ctx₀ k (live ++ substMetas m.1) ds) S
+          else k S
+
+/-- **The simplification of a case, with at most `n` decisions**: the moves of the simplification
+tiers while they cost no fuel (`Memo.freeStep`), each where the contradiction test does not close
+the context (`decideStep` asks it first), so that the moves are the ones the search takes one at a
+time; after a substitution, the rest of its round (`substRound`), as Tamarin's simplifier
+substitutes in rounds.  The case is closed where the test closes it, and left open, with the
+decision found there, where the decision is no move of the simplification tiers that costs no
+fuel: the next step's decision, which the driver hands to it. -/
 @[expose] def simplifyN (X : StateSpec registry D) : Nat → Red Sig X.T (Decision Sig)
   | 0 => fun S => .open (decideStep X S, cleanup S)
   | n + 1 => fun S =>
     match decideStep X S with
     | .closes p => .closed p
     | .stuck => .open (.stuck, cleanup S)
-    | .simplification r cases =>
-        if S.memo.freeStep S.ctx r then (Red.apply X (r, cases) *> simplifyN X n) S
-        else .open (.simplification r cases, cleanup S)
+    | .simplification r cases rest =>
+        if S.memo.freeStep S.ctx r then
+          (Red.apply X (r, cases) *>
+            substRound X S.ctx (simplifyN X n) (roundLive S.ctx rest) rest) S
+        else .open (.simplification r cases rest, cleanup S)
     | .goal r cases => .open (.goal r cases, cleanup S)
 
 /-- **The simplification of a case**, Tamarin's `simplifySystem` (`Simplify.hs:57`): `simplifyN`
-with as many moves as the path may still take without fuel (`freeRunBound`): each such move
-extends the path's run of moves that cost none (`Memo.step`), and none costs none once the run
-reaches the bound. -/
+with as many decisions as the path may still take moves without fuel (`freeRunBound`): each such
+move, a round's too, extends the path's run of moves that cost none (`Memo.step`), and none costs
+none once the run reaches the bound. -/
 @[expose] def simplify (X : StateSpec registry D) : Red Sig X.T (Decision Sig) := fun S =>
   simplifyN X (freeRunBound - S.memo.freeRun) S
 
@@ -334,14 +391,14 @@ simplifySystem`. -/
   match d with
   | .closes p => .closed p
   | .stuck => .stuck
-  | .simplification r cases | .goal r cases =>
+  | .simplification r cases _ | .goal r cases =>
       .move r cases (Thunk.mk fun _ => (Red.apply X (r, cases) *> simplify X) S)
 
 /-! ### What the driver's termination reads of a step -/
 
 /-- The move's cases, with the simplification of each, unfolded. -/
-theorem Red.apply_seqRight (X : StateSpec registry D)
-    (m : Reduction Sig × List (Supply × Ctx Sig)) (k : Red Sig X.T (Decision Sig))
+theorem Red.apply_seqRight {α : Type} (X : StateSpec registry D)
+    (m : Reduction Sig × List (Supply × Ctx Sig)) (k : Red Sig X.T α)
     (S : SearchState Sig X.T) :
     (Red.apply X m *> k) S = .reduce S.next S.ctx m.1 m.2
       (m.2.map fun c => k (X.after S m.1 (Memo.step registry D S.ctx S.memo m.1 S.next) c)) := by
@@ -349,6 +406,32 @@ theorem Red.apply_seqRight (X : StateSpec registry D)
   show (Red.apply X m S).bind (fun p => k p.2) = _
   simp only [Red.apply, Steps.bind, Steps.bindList_eq, List.map_map]
   rfl
+
+/-- **A round takes moves that cost no fuel only**: at every case it leaves open, the path's run of
+such moves is at least what it was where it started, where `k`'s cases have it. -/
+theorem substRound_allOpen {α : Type} (X : StateSpec registry D) (ctx₀ : Ctx Sig)
+    (k : Red Sig X.T α)
+    (hk : ∀ S : SearchState Sig X.T, (k S).AllOpen fun p => S.memo.freeRun ≤ p.2.memo.freeRun) :
+    ∀ (live : List TermMetaId) (ds : List (TermMetaId × Sig.GTermPattern))
+      (S : SearchState Sig X.T),
+      (substRound X ctx₀ k live ds S).AllOpen fun p => S.memo.freeRun ≤ p.2.memo.freeRun
+  | _, [], S => hk S
+  | live, (x, t) :: ds, S => by
+      simp only [substRound]
+      split
+      · exact substRound_allOpen X ctx₀ k hk live ds S
+      split
+      · exact hk S
+      · exact substRound_allOpen X ctx₀ k hk live ds S
+      · split
+        · rename_i m _ hf
+          rw [Red.apply_seqRight]
+          refine .reduce fun t ht => ?_
+          obtain ⟨c, -, rfl⟩ := List.mem_map.mp ht
+          refine (substRound_allOpen X ctx₀ k hk _ ds _).mono fun p hp => Nat.le_trans ?_ hp
+          simp only [StateSpec.after, Memo.step, hf, ite_true]
+          omega
+        · exact hk S
 
 /-- **The simplification takes moves that cost no fuel only**: at every case it leaves open, the
 path's run of such moves is at least what it was where it started. -/
@@ -362,11 +445,12 @@ theorem simplifyN_allOpen (X : StateSpec registry D) :
       · exact .closed
       · exact .open (Nat.le_refl _)
       · split
-        · rename_i r cases _ hf
+        · rename_i r cases _ _ hf
           rw [Red.apply_seqRight]
           refine .reduce fun t ht => ?_
           obtain ⟨c, -, rfl⟩ := List.mem_map.mp ht
-          refine (simplifyN_allOpen X n _).mono fun p hp => Nat.le_trans ?_ hp
+          refine (substRound_allOpen X _ _ (simplifyN_allOpen X n) _ _ _).mono
+            fun p hp => Nat.le_trans ?_ hp
           simp only [StateSpec.after, Memo.step, hf, ite_true]
           omega
         · exact .open (Nat.le_refl _)

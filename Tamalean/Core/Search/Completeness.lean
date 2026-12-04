@@ -5963,6 +5963,8 @@ theorem substitutionMove?_isSome {registry : GRuleRegistry Sig} {D : CriteriaDat
         exact absurd (List.find?_eq_none.mp hf _ hs) (by simp)
     · refine List.findSome?_isSome_iff.mpr ⟨(x, t), List.mem_reverse.mpr hs, ?_⟩
       dsimp only
+      unfold substitutionFor?
+      dsimp only
       split
       · rename_i hcond
         exfalso
