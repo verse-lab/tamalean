@@ -442,14 +442,26 @@ theorem searchStep_closes_kept {registry : GRuleRegistry Sig}
     (h : searchStep registry D next ctx memo = .closes q) :
     planKept registry D next ctx q = true := by
   unfold searchStep at h
-  split at h
-  · cases h
-    rename_i hc
-    simpa [planKept, planChecksR, Plan.dataPasses] using hc
-  · split at h
-    · cases h
-      exact closingSuffix_kept ‹_›
-    · split at h <;> cases h
+  cases hc : contradiction? registry D next ctx with
+  | some p =>
+      rw [hc] at h
+      cases h
+      unfold contradiction? at hc
+      split at hc
+      · cases hc
+        rename_i hl
+        simpa [planKept, planChecksR, Plan.dataPasses] using hl
+      · exact closingSuffix_kept hc
+  | none =>
+      rw [hc] at h
+      cases hm : pickedMove? registry D ctx memo next with
+      | none =>
+          rw [hm] at h
+          cases h
+      | some m =>
+          obtain ⟨r, cs⟩ := m
+          rw [hm] at h
+          cases h
 
 /-- A step's plans are its results', in order. -/
 theorem combineBranches_ok_map {next : Supply} {ctx : Ctx Sig} {r : Reduction Sig} {n : Nat} :
@@ -916,111 +928,141 @@ theorem foundStep_kept {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {ne
       (settleChains_kept ps hsub hl)
 
 mutual
-/-- **Every plan the search returns from a context is one it keeps there** (`planKept`: its
+/-- **Every plan the search returns from a state is one it keeps there** (`planKept`: its
 judgement, `planChecksR`, accepts it, and its steps' data apply no destructor, have no name
-with a prime and have every application at its arity), from a context the checker reaches whose
-supply bounds it, where the search's moves supply no such name at the contexts the checker
-reaches (`SearchNamesUnprimed`): by induction along the search, step by step. -/
-theorem goGreedyBudget_kept (registry : GRuleRegistry Sig)
-    (D : CriteriaData Sig) {ctx₀ : Ctx Sig}
-    (hsn : SearchNamesUnprimed registry D ctx₀)
-    (budget : Option Nat)
-    (fuel : Nat) (next : Supply) (ctx : Ctx Sig) (memo : Memo Sig) {p : Thunk (FoundPlan Sig)}
-    (hreach : Reached registry D ctx₀ ctx) (hnext : next.Bounds ctx)
-    (h : (goGreedyBudget registry D budget fuel next ctx memo).1 = .ok p) :
-    planKept registry D next ctx p.get.toPlan = true := by
-  cases hs : searchStep registry D next ctx memo with
-  | closes q =>
-      rw [goGreedyBudget_closes hs] at h
+with a prime and have every application at its arity), from a state with the invariant whose
+decision is the model's step, at a context the checker reaches whose supply bounds it, where the
+search's moves supply no such name at the contexts the checker reaches (`SearchNamesUnprimed`): by
+induction along the search, step by step. -/
+theorem goGreedy_kept {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+    (X : StateSpec registry D) {ctx₀ : Ctx Sig} (hsn : SearchNamesUnprimed registry D ctx₀)
+    (budget : Option Nat) (fuel : Nat) (S : SearchState Sig X.T) (d : Decision Sig)
+    (hinv : X.Inv S) (hd : d.toStep = searchStep registry D S.next S.ctx S.memo)
+    (hreach : Reached registry D ctx₀ S.ctx) (hnext : S.next.Bounds S.ctx)
+    {p : Thunk (FoundPlan Sig)} (h : (goGreedy X budget fuel S d).1 = .ok p) :
+    planKept registry D S.next S.ctx p.get.toPlan = true := by
+  obtain ⟨hcl, -, -⟩ := searchStep_of_step hd
+  cases hs : step X S d with
+  | closed q =>
+      rw [goGreedy_closed hs] at h
       cases h
-      exact searchStep_closes_kept hs
-  | stuck => rw [goGreedyBudget_stuck hs] at h; cases h
-  | move r cases =>
-      cases hf : fuelAfter (memo.freeStep ctx r) fuel with
-      | none => rw [goGreedyBudget_outOfFuel hs hf] at h; cases h
+      exact searchStep_closes_kept (hcl q hs)
+  | stuck => rw [goGreedy_stuck hs] at h; cases h
+  | move r cases t =>
+      cases hf : fuelAfter (S.memo.freeStep S.ctx r) fuel with
+      | none => rw [goGreedy_outOfFuel hs hf] at h; cases h
       | some fuel' =>
-          rw [goGreedyBudget_move hs hf] at h
-          have hmem := (searchStep_eq_move hs).2
-          have hpr : prunedCasesR registry D next ctx r = some cases :=
-            mem_acceptedMoves_pruned hmem
-          have hd := (dataChecked_of_mem_acceptedMoves hmem).1
-          have hdu := hsn _ _ _ _ hreach hmem
-          have hdw := (dataChecked_of_mem_acceptedMoves hmem).2
-          -- every case is a context the checker reaches, bounded by its supply
-          have hcs : ∀ c ∈ cases, Reached registry D ctx₀ c.2 ∧ c.1.Bounds c.2 := by
-            obtain ⟨cs, hcs, rfl⟩ := Option.map_eq_some_iff.mp hpr
-            intro c hc
-            have hc' := (List.mem_filter.mp hc).1
-            have hds := Reduction.dataPasses_scope hd hdu hdw
-            exact ⟨.step hreach hds hnext hcs hc',
-              checkReductionFromG_bounds registry D hnext hcs c hc'⟩
-          have hcase := goGreedyCases_kept registry D hsn
-            (if budget.isNone && rawMove registry D ctx next r then some rawLeafBound
-              else budget) fuel' (Memo.step registry D ctx memo r next)
-            cases hcs
-          simp only at h
-          unfold stepResult at h
-          split at h
-          · cases h
-          · rename_i subs hc
-            split at h
-            · rename_i hn
-              cases h
-              have hres := combineBranches_ok_map hc
-              simp only [beq_iff_eq] at hn
-              -- each sub-plan is kept at its case
-              refine foundStep_kept hpr (by simpa using hn.symm) hd hdu hdw ?_
-              intro i c q hc' hq
-              rw [List.getElem?_map] at hq
-              obtain ⟨q', hq', rfl⟩ := Option.map_eq_some_iff.mp hq
-              have hi : (goGreedyCases registry D
-                  (if budget.isNone && rawMove registry D ctx next r then some rawLeafBound
-                    else budget) fuel' (Memo.step registry D ctx memo r next)
-                    cases).1[i]? = some (.ok q') := by
-                rw [hres, List.getElem?_map, hq']
-                rfl
-              obtain ⟨c', hc'', hq''⟩ := hcase i q' hi
-              rw [hc'] at hc''
-              cases hc''
-              exact hq''
-            · cases h
-termination_by (fuel, freeRunBound - memo.freeRun, 0, 0)
+          rw [goGreedy_move hs hf] at h
+          exact goGreedyTree_kept X hsn budget fuel' _ S t.get _ (step_sound hinv hd hs) hreach
+            hnext h
+termination_by (fuel, freeRunBound - S.memo.freeRun, 0, 0)
 decreasing_by exact Memo.step_lt hf _ _ _ _
 
-/-- **The plans the cases of a step give**: the `i`-th result is the `i`-th case's, and a plan
-there is one the search keeps at that case, where each case is a context the checker reaches
-bounded by its supply. -/
-theorem goGreedyCases_kept (registry : GRuleRegistry Sig)
-    (D : CriteriaData Sig) {ctx₀ : Ctx Sig} (hsn : SearchNamesUnprimed registry D ctx₀)
-    (budget : Option Nat) (fuel : Nat) (memo : Memo Sig)
-    (cs : List (Supply × Ctx Sig))
-    (hcs : ∀ c ∈ cs, Reached registry D ctx₀ c.2 ∧ c.1.Bounds c.2) :
+/-- **Every plan the search returns from a step's tree is one it keeps** at the state where the
+tree stands. -/
+theorem goGreedyTree_kept {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+    (X : StateSpec registry D) {ctx₀ : Ctx Sig} (hsn : SearchNamesUnprimed registry D ctx₀)
+    (budget : Option Nat) (fuel k : Nat) (S : SearchState Sig X.T)
+    (t : Steps Sig (Decision Sig × SearchState Sig X.T))
+    (ht : t.AllOpen fun p => k ≤ p.2.memo.freeRun) (hsound : t.Sound X S)
+    (hreach : Reached registry D ctx₀ S.ctx) (hnext : S.next.Bounds S.ctx)
+    {p : Thunk (FoundPlan Sig)} (h : (goGreedyTree X budget fuel k t ht).1 = .ok p) :
+    planKept registry D S.next S.ctx p.get.toPlan = true := by
+  match t with
+  | .open q =>
+      have _hk := ht.open_inv
+      rw [goGreedyTree_open] at h
+      obtain ⟨hS, hinv, hd⟩ := hsound.open_inv
+      subst hS
+      exact goGreedy_kept X hsn budget fuel q.2 q.1 hinv hd hreach hnext h
+  | .closed q =>
+      rw [goGreedyTree_closed] at h
+      cases h
+      exact searchStep_closes_kept hsound.closed_inv
+  | .reduce next ctx r cases subs =>
+      rw [goGreedyTree_reduce] at h
+      dsimp only at h
+      obtain ⟨rfl, rfl, hinv, hopen, hmem, hlen, hsub⟩ := hsound.reduce_inv
+      have hpr : prunedCasesR registry D S.next S.ctx r = some cases :=
+        mem_acceptedMoves_pruned hmem
+      have hd := (dataChecked_of_mem_acceptedMoves hmem).1
+      have hdu := hsn _ _ _ _ hreach hmem
+      have hdw := (dataChecked_of_mem_acceptedMoves hmem).2
+      -- every case is a context the checker reaches, bounded by its supply
+      have hcs : ∀ c ∈ cases, Reached registry D ctx₀ c.2 ∧ c.1.Bounds c.2 := by
+        obtain ⟨cs, hcs, rfl⟩ := Option.map_eq_some_iff.mp hpr
+        intro c hc
+        have hc' := (List.mem_filter.mp hc).1
+        have hds := Reduction.dataPasses_scope hd hdu hdw
+        exact ⟨.step hreach hds hnext hcs hc',
+          checkReductionFromG_bounds registry D hnext hcs c hc'⟩
+      have hcase := goGreedyTreeCases_kept X hsn
+        (if budget.isNone && rawMove registry D S.ctx S.next r then some rawLeafBound
+          else budget) fuel k subs ht.subs
+      unfold stepResult at h
+      split at h
+      · cases h
+      · rename_i subs' hc
+        split at h
+        · rename_i hn
+          cases h
+          have hres := combineBranches_ok_map hc
+          simp only [beq_iff_eq] at hn
+          -- each sub-plan is kept at its case
+          refine foundStep_kept hpr (by simpa using hn.symm) hd hdu hdw ?_
+          intro i c q hc' hq
+          rw [List.getElem?_map] at hq
+          obtain ⟨q', hq', rfl⟩ := Option.map_eq_some_iff.mp hq
+          have hi : (goGreedyTreeCases X
+              (if budget.isNone && rawMove registry D S.ctx S.next r then some rawLeafBound
+                else budget) fuel k subs ht.subs).1[i]? = some (.ok q') := by
+            rw [hres, List.getElem?_map, hq']
+            rfl
+          obtain ⟨t', ht', hp⟩ := hcase i q' hi
+          obtain ⟨hr', hb'⟩ := hcs c (List.mem_of_getElem? hc')
+          exact hp _ (hsub i c t' hc' ht') hr' hb'
+        · cases h
+termination_by (fuel, freeRunBound - k, 1, sizeOf t)
+decreasing_by
+  all_goals first
+    | exact open_lex _ _ _ _ _hk
+    | exact Prod.Lex.right _ (Prod.Lex.right _ (Prod.Lex.right _
+        (by simp only [Steps.reduce.sizeOf_spec]; omega)))
+
+/-- **The plans the trees of a move's cases give**: the `i`-th result is the `i`-th tree's, and a
+plan there is one the search keeps at the state where the tree stands, where that state's context
+is one the checker reaches, bounded by its supply. -/
+theorem goGreedyTreeCases_kept {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+    (X : StateSpec registry D) {ctx₀ : Ctx Sig} (hsn : SearchNamesUnprimed registry D ctx₀)
+    (budget : Option Nat) (fuel k : Nat)
+    (ts : List (Steps Sig (Decision Sig × SearchState Sig X.T)))
+    (h : ∀ t ∈ ts, t.AllOpen fun p => k ≤ p.2.memo.freeRun) :
     ∀ (i : Nat) (p : Thunk (FoundPlan Sig)),
-      (goGreedyCases registry D budget fuel memo cs).1[i]? = some (.ok p) →
-      ∃ c : Supply × Ctx Sig, cs[i]? = some c ∧
-        planKept registry D c.1 c.2 p.get.toPlan = true := by
+      (goGreedyTreeCases X budget fuel k ts h).1[i]? = some (.ok p) →
+      ∃ t, ts[i]? = some t ∧ ∀ S : SearchState Sig X.T, t.Sound X S →
+        Reached registry D ctx₀ S.ctx → S.next.Bounds S.ctx →
+        planKept registry D S.next S.ctx p.get.toPlan = true := by
   intro i p hi
-  match cs with
-  | [] => simp [goGreedyCases_nil] at hi
-  | c :: cs =>
-      rw [goGreedyCases_cons] at hi
+  match ts with
+  | [] => simp [goGreedyTreeCases_nil] at hi
+  | t :: ts =>
+      rw [goGreedyTreeCases_cons] at hi
       dsimp only at hi
       match i with
       | 0 =>
           simp only [List.getElem?_cons_zero, Option.some.injEq] at hi
-          have hc := hcs c List.mem_cons_self
-          exact ⟨c, rfl, goGreedyBudget_kept registry D hsn budget
-            (caseFuel budget fuel) c.1 c.2 _ hc.1 hc.2 hi⟩
+          refine ⟨t, rfl, fun S hsound hreach hnext => ?_⟩
+          exact goGreedyTree_kept X hsn budget (caseFuel budget fuel) k S t _ hsound hreach hnext hi
       | j + 1 =>
           simp only [List.getElem?_cons_succ] at hi
-          obtain ⟨c', hc', hp⟩ := goGreedyCases_kept registry D hsn _ fuel memo
-            cs (fun c' hc' => hcs c' (List.mem_cons_of_mem _ hc')) j p hi
-          exact ⟨c', by simpa using hc', hp⟩
-termination_by (fuel, freeRunBound - memo.freeRun, 1, cs.length)
+          obtain ⟨t', ht', hp⟩ := goGreedyTreeCases_kept X hsn _ fuel k ts _ j p hi
+          exact ⟨t', by simpa using ht', hp⟩
+termination_by (fuel, freeRunBound - k, 1, sizeOf ts)
 decreasing_by
   all_goals first
-    | exact caseFuel_lex budget fuel _ _
-    | exact Prod.Lex.right _ (Prod.Lex.right _ (Prod.Lex.right _ (Nat.lt_succ_self _)))
+    | exact caseFuel_lex_size _ _ _ _ _ (by simp only [List.cons.sizeOf_spec]; omega)
+    | exact Prod.Lex.right _ (Prod.Lex.right _ (Prod.Lex.right _
+        (by simp only [List.cons.sizeOf_spec]; omega)))
 end
 
 /-- **The plan `certify`'s search finds is one it keeps at the root** (`planKept`), from the
@@ -1031,14 +1073,16 @@ theorem synthPlanE_kept {registry : GRuleRegistry Sig}
     (hsn : SearchNamesUnprimed registry D ctx₀)
     (h : synthPlanE registry D fuel ctx₀ = .ok p) :
     planKept registry D (Supply.ofCtx ctx₀) ctx₀ p = true := by
-  simp only [synthPlanE, goGreedyMin] at h
-  cases hg : (goGreedyBudget registry D none fuel (Supply.ofCtx ctx₀) ctx₀ {}).1 with
+  simp only [synthPlanE] at h
+  cases hg : (goGreedyFrom (StateSpec.none registry D) none fuel (Supply.ofCtx ctx₀) ctx₀
+      {}).1 with
   | error ls => simp [hg, Except.map] at h
   | ok pt =>
       simp only [hg, Except.map, Except.ok.injEq] at h
       subst h
-      exact settleChain_kept (goGreedyBudget_kept registry D hsn none fuel (Supply.ofCtx ctx₀)
-        ctx₀ {} .seed (Supply.ofCtx_bounds ctx₀) hg)
+      obtain ⟨hinv, hd⟩ := start_decide (StateSpec.none registry D) (Supply.ofCtx ctx₀) ctx₀ {}
+      exact settleChain_kept (goGreedy_kept (StateSpec.none registry D) hsn none fuel _ _ hinv hd
+        .seed (Supply.ofCtx_bounds ctx₀) hg)
 
 /-- **`leafPlanOf` converts the plan `certify`'s search finds**: with an explicit leaf for every
 case, each hinted, from the root's ceilings, as `leafPlanData` asks. -/

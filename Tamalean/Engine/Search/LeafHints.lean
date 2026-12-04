@@ -1,12 +1,12 @@
 module
 
-public import Tamalean.Engine.Search.Driver
+public import Tamalean.Engine.Search.Step
 public import Tamalean.Engine.Proof.Checker.LeafPlanChecker
 
 /-!
 # The leaves of a plan: explicit, each with a hint
 
-The search finds a `Plan` (`goGreedyMin`) and judges its candidates by its own closers, run
+The search finds a `Plan` (`synthPlanE`) and judges its candidates by its own closers, run
 compiled: a case of a reduction the syntactic closer closes has no sub-plan (`prunedCasesR`,
 `prunedCase`), and a leaf is closed when a disjunct of the leaf closer or a forbidden pattern of
 the criteria closes it (`leafCloses`, `patternCloses`, `planChecksR`).  Each reads a context

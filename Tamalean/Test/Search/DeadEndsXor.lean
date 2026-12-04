@@ -53,7 +53,7 @@ closed: no instance of it is a name (`Checker.groupConflict`, by the degrees of 
 The search goes on chasing the readers' states.  Past the chase bound on the reader's state
 `Reader`, and past the raw-chase bound on the attacker's knowledge of a sum, the search defers
 those chases to its last tier and takes them there.  The search fails at 30 leaves.  Below an
-attacker move by the rules, past `rawLeafBound` open leaves (`goGreedyBudget`), here eight, the
+attacker move by the rules, past `rawLeafBound` open leaves (`goUntil`), here eight, the
 search explores each later case by the steps that cost no fuel only, and most leaves are not
 explored further; eight run out of fuel.  The search reads a step's facts in normal form, so at
 two leaves the attacker's knowledge of a sum of names with a public variable among them,

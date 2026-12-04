@@ -1622,7 +1622,7 @@ before, and the fuel ends a path that keeps taking such moves:
     model is out of fuel as at 26, with or without the model's source;
 - `rawLeafBound` (8): open leaves below the first such move of a path. Past this budget,
   `certify`'s search explores each later case by the steps that cost no fuel only
-  (`goGreedyBudget`). The search drops no case. Each later case ends in one of three ways: the
+  (`goUntil`). The search drops no case. Each later case ends in one of three ways: the
   search closes it; it reaches a leaf with no move; or it reaches a leaf whose move costs fuel,
   where the search fails, out of fuel, and reports the leaf as not explored further. `refute`
   leaves such a case open, unexplored. Without the budget a failing search grew with the fuel
@@ -2248,7 +2248,7 @@ their hint names, or in Lean's context (§4.1).
 
 Limitations:
 
-- the search is one greedy pass (`goGreedyMin`), run once, with no backtracking
+- the search is one greedy pass (`synthPlanE`), run once, with no backtracking
   or retry; a goal it does not close fails. The failure names one dead end among
   the leaves it could not close (`SearchGoals.lean`), with the path of moves to
   that leaf and the leaf drawn as `visualize` draws it. A leaf is *solved*

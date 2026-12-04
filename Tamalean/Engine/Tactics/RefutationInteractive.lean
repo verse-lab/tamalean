@@ -53,7 +53,7 @@ hand) is closed in Lean's context.
 
 ## Combinators (the greedy strategy, run from the live goal)
 
-The interactive analogue of the plan search's greedy driver (`Search.goGreedyMin`).  They
+The interactive analogue of the plan search's greedy driver (`Search.synthPlanE`).  They
 read the reflected `ctx` back out of the goal and ask the search, compiled, what that driver
 does there; only its answer, a literal reduction or a literal plan, goes into the proof.  A plan
 the search gives comes with an explicit leaf for every case, each hinted (`LeafPlan`,

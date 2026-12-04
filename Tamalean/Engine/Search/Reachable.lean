@@ -6,12 +6,13 @@ public import Tamalean.Engine.Search.Driver
 /-!
 # The leaves the search reaches, and those the checker reaches
 
-`certify` runs one greedy search (`goGreedyMin`).  At a context it does not close at once (its
-leaf test, a forbidden pattern of the criteria, the closing suffix: `searchCloses`), it takes a
-move `acceptedMoves` offers, the one its heuristic picks (`pickedMove?`), records it in its
-path's bookkeeping (`Memo.step`), and goes to every case of the move, each with the case's supply
-(`searchStep`).  Its fuel and its budget
-of open leaves cut it short.
+`certify` runs one greedy search (`synthPlanE`, by steps: `Step.lean`).  At a context it does
+not close at once (its leaf test, a forbidden pattern of the criteria, the closing suffix:
+`searchCloses`), it takes a move `acceptedMoves` offers, the one its heuristic picks
+(`pickedMove?`), records it in its path's bookkeeping (`Memo.step`), and goes to every case of the
+move, each with the case's supply (`searchStep`); a step of the search is one such move and the
+moves of the simplification tiers after it.  Its fuel and its budget of open leaves cut it
+short.
 
 `SearchReachable` states those steps as an inductive predicate: the leaves the search reaches
 from a context, on any path and whatever its fuel, each as an open leaf records it (`OpenLeaf`:
