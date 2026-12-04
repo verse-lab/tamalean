@@ -9,6 +9,7 @@ import Tamalean.Core.Search.FormulaMoves
 import Tamalean.Core.Search.GoalReader
 import Tamalean.Core.Search.ReachedSound
 public import Tamalean.Core.Search.MatchModuloComplete
+public import Tamalean.Core.Search.MatchedForm
 
 /-!
 # The universals of a solved leaf on the built trace
@@ -277,38 +278,48 @@ theorem SatRun.modRun {T : GTheory Sig} {own : Ctx Sig}
           (fun G hG => hmod G (List.mem_cons_of_mem _ hG)))
 
 /-- **The saturation that proposes nothing finds no instance useful at a match it reads**: at
-the end of a run of the guards' matcher as the saturation reads it (`SatRun`), from the guards'
-free variables bound to their values (`guardFree`), and of the extension of its bindings to the
-equation guards (`matchEqGuards`, modulo the theory where the carrier is not structural, as the
-saturation reads them), the instance at bindings without a destructor and well formed, as the
-saturation tests them, is not useful (`usefulInstance`), from an empty path, for a universal the
-saturation does not exempt.  Each step of the run is one `findGuardMatch` tries: a syntactic
-match, which it tries first, or, where the syntactic match of the resolved observation fails, a
-match modulo the theory against its normal form (`SatRun.modRun`). -/
+the end of a run of the guards' matcher as the saturation reads it (`SatRun`), on the universal
+as the saturation matches it (`ga`, `Guarded.toMatch`), from the guards' free variables bound to
+their values (`guardFree`), and of the extension of its bindings to the equation guards
+(`matchEqGuards`, modulo the theory where the carrier is not structural, as the saturation reads
+them), the instance at the bindings renamed back (`bindingsBack`), without a destructor and well
+formed, as the saturation tests them, is not useful (`usefulInstance`), from an empty path, for a
+universal the saturation does not exempt.  Each step of the run is one `findGuardMatch` tries: a
+syntactic match, which it tries first, or, where the syntactic match of the resolved observation
+fails, a match modulo the theory against its normal form (`SatRun.modRun`). -/
 theorem usefulInstance_eq_false {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {next : Supply}
     {capped : Bool} {exempt : List (NNFFormula Sig)}
     (h : saturationMove? registry ctx {} false next capped exempt = none)
-    {φ : NNFFormula Sig} {g : Guarded Sig} (hφ : φ ∈ formulaList (readCtx ctx))
+    {φ : NNFFormula Sig} {g ga : Guarded Sig} (hφ : φ ∈ formulaList (readCtx ctx))
     (hex : exempt.contains φ = false)
-    (hg : guardedOf φ = some g) {σ₁ σ : Bindings Sig} {ρ₁ ρ : List (TimeMetaId × TimeMetaId)}
+    (hg : guardedOf φ = some g)
+    (hga : ga = g.toMatch (!registry.theory.constructorStructural) (apartBase next φ))
+    {σ₁ σ : Bindings Sig} {ρ₁ ρ : List (TimeMetaId × TimeMetaId)}
     (hrun : SatRun registry.theory (readCtx ctx) (ctxDefs registry.theory (readCtx ctx))
-      ((ctxDefs registry.theory (readCtx ctx)).length + 1) g.xs capped g.guards
+      ((ctxDefs registry.theory (readCtx ctx)).length + 1) ga.xs capped ga.guards
       (guardFree (ctxDefs registry.theory (readCtx ctx))
-        ((ctxDefs registry.theory (readCtx ctx)).length + 1) g) [] σ₁ ρ₁)
+        ((ctxDefs registry.theory (readCtx ctx)).length + 1) ga) [] σ₁ ρ₁)
     (hm : (σ, ρ) ∈ matchEqGuards registry.theory (Thunk.mk fun _ => acSymbols registry.theory)
       (!registry.theory.constructorStructural) (ctxDefs registry.theory (readCtx ctx))
-      ((ctxDefs registry.theory (readCtx ctx)).length + 1) g.xs g.is capped g.eqs σ₁ ρ₁)
-    (hco : (σ.filter fun b => g.xs.contains b.1).all
+      ((ctxDefs registry.theory (readCtx ctx)).length + 1) ga.xs ga.is capped ga.eqs σ₁ ρ₁)
+    (hco : (bindingsBack (!registry.theory.constructorStructural) (apartBase next φ) ga.xs σ).all
       (fun b => b.2.constructorOnly && b.2.wellFormed) = true) :
-    usefulInstance registry next ctx φ g (σ.filter fun b => g.xs.contains b.1) ρ = false := by
+    usefulInstance registry next ctx φ g
+      (bindingsBack (!registry.theory.constructorStructural) (apartBase next φ) ga.xs σ) ρ =
+        false := by
+  subst hga
   have hcl : (φ, g) ∈ (formulaList (readCtx ctx)).filterMap fun φ =>
       (guardedOf φ).map (φ, ·) := List.mem_filterMap.mpr ⟨φ, hφ, by rw [hg]; rfl⟩
   -- every guard's head is one the saturation looks for
-  have hcand : ∀ G ∈ g.guards.map Prod.fst, ∀ A : GActionPattern Sig, G.sameHead A = true →
+  have hcand : ∀ G ∈ (g.toMatch (!registry.theory.constructorStructural)
+      (apartBase next φ)).guards.map Prod.fst, ∀ A : GActionPattern Sig, G.sameHead A = true →
       (((formulaList (readCtx ctx)).filterMap fun φ => (guardedOf φ).map (φ, ·)).flatMap
         fun (_, g) => g.guards.map (·.1)).any (·.sameHead A) = true := by
     intro G hG A hA
-    exact List.any_eq_true.mpr ⟨G, List.mem_flatMap.mpr ⟨(φ, g), hcl, hG⟩, hA⟩
+    obtain ⟨p, hp, rfl⟩ := List.mem_map.mp hG
+    obtain ⟨q, hq, -, hqh⟩ := Guarded.mem_toMatch_guards hp
+    exact List.any_eq_true.mpr ⟨q.1, List.mem_flatMap.mpr ⟨(φ, g), hcl,
+      List.mem_map_of_mem hq⟩, by rw [← hqh]; exact hA⟩
   unfold saturationMove? at h
   dsimp only at h
   split at h
@@ -317,10 +328,14 @@ theorem usefulInstance_eq_false {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {
     exfalso
     simp only [Bool.not_eq_true', Bool.or_eq_false_iff] at hany
     obtain ⟨hnone, hobs⟩ := hany
-    generalize hgs : g.guards = gs at hrun
+    generalize hgs : (g.toMatch (!registry.theory.constructorStructural)
+      (apartBase next φ)).guards = gs at hrun
     cases hrun with
     | nil =>
-        rw [List.any_eq_true.mpr ⟨(φ, g), hcl, by simp [hgs]⟩] at hnone
+        have he : g.guards.isEmpty = true := by
+          rw [← Guarded.toMatch_guards_isEmpty (!registry.theory.constructorStructural)
+            (apartBase next φ), hgs]; rfl
+        rw [List.any_eq_true.mpr ⟨(φ, g), hcl, he⟩] at hnone
         cases hnone
     | @syn G i gs _ σ' _ _ _ A s hA hhead _ _ _ =>
         rcases hA with hA | ⟨A', hA, rfl⟩ <;> rw [readCtx_readCtx] at hA
@@ -361,7 +376,9 @@ theorem usefulInstance_eq_false {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {
     dsimp only at h3
     simp only [List.any_nil, Bool.false_eq_true, ↓reduceIte, hco, Bool.not_true] at h3
     revert h3
-    cases usefulInstance registry next ctx φ g (σ.filter fun b => g.xs.contains b.1) ρ
+    cases usefulInstance registry next ctx φ g (bindingsBack (!registry.theory.constructorStructural)
+      (apartBase next φ) (g.toMatch (!registry.theory.constructorStructural)
+        (apartBase next φ)).xs σ) ρ
     · intro; rfl
     · simp
 
@@ -816,42 +833,51 @@ def GuardsHoldAt (T : GTheory Sig) (dt : GDetailedTrace Sig) (g : Guarded Sig)
       (overT g.is w iv)
 
 /-- **The saturation reads a match at the values `v`, `w` of the binders of the guarded universal
-`φ`** (its guards `g`), in the context `own`, the other variables valued by `tv`, `iv`: a run of
-the guards' matcher as the saturation reads it (`SatRun`), from the guards' free variables bound
-to their values (`guardFree`), extended to the equation guards (`matchEqGuards`, modulo the theory
-where the carrier is not structural), at bindings `σ`/`ρ` that apply no destructor and are well
-formed, as the saturation tests them; the checker accepts the instance there (`instantiateE`, with
-the residual `ψ`, which it writes as `ψN`, `Constraint.toNormal`), with no action guard left in
-the residual as written and each equation guard refuted (`refutedIn`), as the saturation's test of
-a useful instance reads them (`usefulInstance`); and the bindings have the values `v` at the
-message binders and `w` at the time binders. -/
-def MatchRead (registry : GRuleRegistry Sig) (own : Ctx Sig) (φ : NNFFormula Sig)
-    (g : Guarded Sig) (tv : Sig.TermValuation) (iv : TimeValuation) (v : TermMetaId → Sig.GTerm)
-    (w : TimeMetaId → Nat) : Prop :=
+`φ`** (its guards `g`), matched as `ga`, the bindings of an instance read back by `back`, in the
+context `own`, the other variables valued by `tv`, `iv`: a run of the matcher of `ga`'s guards as
+the saturation reads it (`SatRun`), from the guards' free variables bound to their values
+(`guardFree`), extended to the equation guards (`matchEqGuards`, modulo the theory where the
+carrier is not structural), at bindings `σ`/`ρ` that `back` reads as bindings that apply no
+destructor and are well formed, as the saturation tests them; the checker accepts the instance of
+`φ` there (`instantiateE`, with the residual `ψ`, which it writes as `ψN`, `Constraint.toNormal`),
+with no action guard left in the residual as written and each equation guard refuted
+(`refutedIn`), as the saturation's test of a useful instance reads them (`usefulInstance`); and the
+bindings have the values `v` at the message binders and `w` at the time binders. -/
+def MatchReadVia (registry : GRuleRegistry Sig) (own : Ctx Sig) (φ : NNFFormula Sig)
+    (g ga : Guarded Sig) (back : Bindings Sig → Bindings Sig) (tv : Sig.TermValuation)
+    (iv : TimeValuation) (v : TermMetaId → Sig.GTerm) (w : TimeMetaId → Nat) : Prop :=
   ∃ (σ₁ σ : Bindings Sig) (ρ₁ ρ : List (TimeMetaId × TimeMetaId)) (ψ ψN : NNFFormula Sig),
     SatRun registry.theory own (ctxDefs registry.theory own)
-      ((ctxDefs registry.theory own).length + 1) g.xs true
-      g.guards (guardFree (ctxDefs registry.theory own) ((ctxDefs registry.theory own).length + 1)
-        g) [] σ₁ ρ₁ ∧
+      ((ctxDefs registry.theory own).length + 1) ga.xs true
+      ga.guards (guardFree (ctxDefs registry.theory own) ((ctxDefs registry.theory own).length + 1)
+        ga) [] σ₁ ρ₁ ∧
     (σ, ρ) ∈ matchEqGuards registry.theory (Thunk.mk fun _ => acSymbols registry.theory)
       (!registry.theory.constructorStructural)
-      (ctxDefs registry.theory own) ((ctxDefs registry.theory own).length + 1) g.xs g.is true
-      g.eqs σ₁ ρ₁ ∧
-    (σ.filter fun b => g.xs.contains b.1).all
-      (fun b => b.2.constructorOnly && b.2.wellFormed) = true ∧
+      (ctxDefs registry.theory own) ((ctxDefs registry.theory own).length + 1) ga.xs ga.is true
+      ga.eqs σ₁ ρ₁ ∧
+    (back σ).all (fun b => b.2.constructorOnly && b.2.wellFormed) = true ∧
     instantiateE registry (ctxDefs registry.theory own) ((ctxDefs registry.theory own).length + 1)
-      own φ (σ.filter fun b => g.xs.contains b.1) ρ = some ψ ∧
+      own φ (back σ) ρ = some ψ ∧
     (Constraint.formula ψ).toNormal registry.theory = .formula ψN ∧
     (g.guards.all fun (G, i) => !ψN.disjuncts.contains (.atom false
-      (.action (G.subst (instSubst g.xs (σ.filter fun b => g.xs.contains b.1)))
-        (instSlots g.is ρ i)))) = true ∧
+      (.action (G.subst (instSubst g.xs (back σ))) (instSlots g.is ρ i)))) = true ∧
     (g.eqs.all fun a => refutedIn registry (ctxDefs registry.theory own)
       ((ctxDefs registry.theory own).length + 1) own ((NNFFormula.atom false a).subst
-        (instSubst g.xs (σ.filter fun b => g.xs.contains b.1)) (instSlots g.is ρ))) = true ∧
-    (∀ x ∈ g.xs, registry.theory.normTerm
-      ((instSubst g.xs (σ.filter fun b => g.xs.contains b.1) x).eval tv) =
+        (instSubst g.xs (back σ)) (instSlots g.is ρ))) = true ∧
+    (∀ x ∈ g.xs, registry.theory.normTerm ((instSubst g.xs (back σ) x).eval tv) =
         registry.theory.normTerm (v x)) ∧
     ∀ i ∈ g.is, iv (instSlots g.is ρ i) = w i
+
+/-- **The saturation reads a match at the values `v`, `w` of the binders of the guarded universal
+`φ`** (`MatchReadVia`), its guards `g` matched as the saturation matches them: over a carrier
+matched modulo the theory with the binders renamed apart from `k` up (`Guarded.toMatch`), and the
+bindings renamed back (`bindingsBack`). -/
+def MatchRead (registry : GRuleRegistry Sig) (own : Ctx Sig) (φ : NNFFormula Sig)
+    (g : Guarded Sig) (k : Nat) (tv : Sig.TermValuation) (iv : TimeValuation)
+    (v : TermMetaId → Sig.GTerm) (w : TimeMetaId → Nat) : Prop :=
+  MatchReadVia registry own φ g (g.toMatch (!registry.theory.constructorStructural) k)
+    (bindingsBack (!registry.theory.constructorStructural) k
+      (g.toMatch (!registry.theory.constructorStructural) k).xs) tv iv v w
 
 /-- **The instance the checker accepts with a residual other than `⊥`** is its one case, which
 adds the residual. -/
@@ -947,7 +973,7 @@ theorem evalT_guarded {registry : GRuleRegistry Sig} {X : Ctx Sig}
     (heq : ∀ a b, Constraint.formula (.atom true (.tEq a b)) ∈ readCtx X → iv a = iv b)
     (hadj : ∀ e ∈ adjEdges (readCtx X), ∀ k, ¬ (iv e.1 < k ∧ k < iv e.2))
     (hmatch : ∀ v w, GuardsHoldAt registry.theory dt g tv iv v w →
-      MatchRead registry (readCtx X) φ g tv iv v w) :
+      MatchRead registry (readCtx X) φ g (apartBase next φ) tv iv v w) :
     φ.evalT registry.theory dt tv iv := by
   obtain ⟨hxs, his, hne, hgd, hge⟩ := guardedOf_spec hg
   -- the body is less nested than the universal
@@ -999,15 +1025,17 @@ theorem evalT_guarded {registry : GRuleRegistry Sig} {X : Ctx Sig}
       rw [← hxs, ← his]
       exact hf
   obtain ⟨σ₁, σ, ρ₁, ρ, ψ, ψN, hrun, hm, hco, hinst, hw, hgu, heqs, hagM, hagT⟩ := hmatch v w hG
+  -- the bindings of the instance, renamed back to the universal's binders
+  set σx := bindingsBack (!registry.theory.constructorStructural) (apartBase next φ)
+    (g.toMatch (!registry.theory.constructorStructural) (apartBase next φ)).xs σ with hσx
   -- the saturation reads the match, and finds the instance not useful
-  have huse : usefulInstance registry next own φ g (σ.filter fun b => g.xs.contains b.1) ρ =
-      false := by
-    refine usefulInstance_eq_false (σ₁ := σ₁) (ρ₁ := ρ₁) hsat ?_ hl hg ?_ ?_ hco
+  have huse : usefulInstance registry next own φ g σx ρ = false := by
+    refine usefulInstance_eq_false (σ₁ := σ₁) (ρ₁ := ρ₁) hsat ?_ hl hg rfl ?_ ?_ hco
     · rw [hown]; exact List.mem_filterMap.mpr ⟨_, hφo, rfl⟩
     · rw [hown]; exact hrun
     · rw [hown]; exact hm
   -- the residual
-  set σs := instSubst g.xs (σ.filter fun b => g.xs.contains b.1) with hσs
+  set σs := instSubst g.xs σx with hσs
   set ρs := instSlots g.is ρ with hρs
   have hinst' := hinst
   unfold instantiateE at hinst'
@@ -1167,7 +1195,7 @@ theorem SolvedBuilt.evalT_universal (h : SolvedBuilt registry X cert)
       guardedOf ψ = some g → ∀ v w, GuardsHoldAt registry.theory
         (traceOfD registry (laidTrace registry X cert)) g (laidRealization registry X cert).tv
         (laidRealization registry X cert).iv v w →
-      MatchRead registry (readCtx X) ψ g (laidRealization registry X cert).tv
+      MatchRead registry (readCtx X) ψ g (apartBase next ψ) (laidRealization registry X cert).tv
         (laidRealization registry X cert).iv v w)
     {ψ : NNFFormula Sig} (hψ : Constraint.formula ψ ∈ readCtx X) (hl : lemmas.contains ψ = false)
     (hu : isUniversal ψ = true) (ha : isAdjacency ψ = false)

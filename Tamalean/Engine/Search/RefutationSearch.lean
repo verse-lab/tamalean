@@ -1482,6 +1482,50 @@ def guardedOf (φ : NNFFormula Sig) : Option (Guarded Sig) :=
   if guards.isEmpty && eqs.isEmpty then none
   else if ugM.isEmpty && ugT.isEmpty then some ⟨xs, is, guards, eqs⟩ else none
 
+/-! ### The binders renamed apart
+
+The saturation matches a guard modulo the theory with the guard's unbound binders as the
+pattern's variables, after substituting the bindings so far and the leaf's definitions into it
+(`matchActModE`, `matchEqGuard`).  A binder named like a variable of the leaf would then be read
+as that variable.  So the saturation renames the binders apart first, to names above every name
+of the leaf and of the universal, and renames the bindings back, as Tamarin opens a guarded
+formula at fresh variables that avoid the formula's own (`openGuarded` in
+`Theory/Constraint/System/Guarded.hs`, called by `impliedFormulas` in
+`Theory/Constraint/System.hs`), its bound variables being de Bruijn indices (`BVar` in
+`Term/LTerm.hs`), never names of free variables. -/
+
+/-- **The new name of a binder**: a binder `x` of `xs` is renamed to `x + k`; every other variable
+keeps its name. -/
+def Guarded.apartName (xs : List TermMetaId) (k : Nat) (m : TermMetaId) : TermMetaId :=
+  if xs.contains m then ⟨m.val + k⟩ else m
+
+/-- **The guarded universal with its binders renamed to `x + k`** (`Guarded.apartName`), in its
+guards and equation guards too. -/
+def Guarded.apart (k : Nat) (g : Guarded Sig) : Guarded Sig :=
+  let r : TermMetaId → Sig.GTermPattern := fun m => .metaVar (Guarded.apartName g.xs k m)
+  { xs := g.xs.map fun x => ⟨x.val + k⟩
+    is := g.is
+    guards := g.guards.map fun (G, i) => (G.subst r, i)
+    eqs := g.eqs.map (·.subst r id) }
+
+/-- **Where the saturation renames a universal's binders to**: above the supply `next` of the
+leaf, which bounds every variable of the leaf, and above every variable of the universal `φ`. -/
+def apartBase (next : Supply) (φ : NNFFormula Sig) : Nat :=
+  max next.term (metaCeil φ.termMetas)
+
+/-- **The guarded universal as the saturation matches it**: renamed apart from `k` up
+(`Guarded.apart`) where the carrier is matched modulo the theory (`modE`).  A syntactic match
+reads every variable of the observation as a constant, so it needs no renaming. -/
+def Guarded.toMatch (modE : Bool) (k : Nat) (g : Guarded Sig) : Guarded Sig :=
+  if modE then g.apart k else g
+
+/-- **The bindings of an instance**, from the bindings `σ` of a match of `g.toMatch modE k`, whose
+binders are `xs`: those of the binders, each renamed back to the binder of the universal. -/
+def bindingsBack (modE : Bool) (k : Nat) (xs : List TermMetaId) (σ : Bindings Sig) :
+    Bindings Sig :=
+  let σ := σ.filter fun b => xs.contains b.1
+  if modE then σ.map fun b => (⟨b.1.val - k⟩, b.2) else σ
+
 /-- What a guard can match: every observed action, also after substituting the context's
 definitions.  (A node's `KU` premise is logged with the node, and the sending step of an `In`
 premise, with its `K t` and its `KU t`, comes with the premise's node, `withExploit`.)  The flag
@@ -1677,7 +1721,9 @@ Tamarin's `S_∀` treats all of them: the negated goal's, the seeded lemmas', an
 instances leave.  The search's last tier (`goalTiers`) lifts two limits: with
 `chainBound := false` the instances past `reuseChainBound` are candidates too, and with
 `capped := false` the matcher matches a guard modulo AC past `dealCap` too.  `next` is the supply
-of `ctx`.
+of `ctx`.  Where the carrier is matched modulo the theory, a universal is matched with its binders
+renamed apart from every name of the leaf and of the universal (`Guarded.toMatch`), and the
+bindings are renamed back (`bindingsBack`): the instance is the universal's.
 
 The universals of `exempt` are not instantiated, but they stay in the context: whether an
 instance adds something, and what its residual keeps, is read off the whole context.  The solved
@@ -1709,19 +1755,24 @@ def saturationMove? (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : Memo 
       if modE && e then some (Thunk.mk fun _ => normActPat T (resolveAct defs n A)) else none)
   -- the universals to instantiate: those `exempt` does not name
   (clauses.filter fun (φ, _) => !exempt.contains φ).findSome? fun (φ, g) =>
+        -- the universal as it is matched: modulo the theory, with its binders renamed apart from
+        -- every name of the leaf and of the universal (`Guarded.toMatch`)
+        let k := apartBase next φ
+        let ga := g.toMatch modE k
         -- a free metavariable of a guard stands for its value under the definitions, which the
         -- observations it is matched against may carry instead of it
-        let free := ((g.guards.flatMap (fun (G, _) => G.metas)
-          ++ g.eqs.flatMap (·.toTrace.termMetas)).filter fun y => !g.xs.contains y).eraseDups
+        let free := ((ga.guards.flatMap (fun (G, _) => G.metas)
+          ++ ga.eqs.flatMap (·.toTrace.termMetas)).filter fun y => !ga.xs.contains y).eraseDups
         -- an instance already taken, also at bindings equal modulo the theory
         let taken := fun (σx : Bindings Sig) (ρ : List (TimeMetaId × TimeMetaId)) =>
           memo.applied.any fun (φ', σ', ρ') =>
             decide (φ' = φ ∧ ρ' = ρ)
               && (decide (σ' = σx) || (modE && sameBindingsModE T defs n σ' σx))
-        findGuardMatch obs (fun G An σ => matchActModE T acs.get defs n g.xs G An σ capped)
+        findGuardMatch obs (fun G An σ => matchActModE T acs.get defs n ga.xs G An σ capped)
           (sameBindingsModE T defs n) (fun σ ρ =>
-          (matchEqGuards T acs modE defs n g.xs g.is capped g.eqs σ ρ).findSome? fun (σ, ρ) =>
-            let σx := σ.filter fun b => g.xs.contains b.1
+          (matchEqGuards T acs modE defs n ga.xs ga.is capped ga.eqs σ ρ).findSome? fun (σ, ρ) =>
+            -- the bindings of the binders, under the universal's names
+            let σx := bindingsBack modE k ga.xs σ
             if taken σx ρ then none
             else if chainBound && memo.chainLink ρ && reuseChainBound ≤ memo.chainCount
             then none
@@ -1730,7 +1781,7 @@ def saturationMove? (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : Memo 
             else if !σx.all (fun b => b.2.constructorOnly && b.2.wellFormed) then none
             else if usefulInstance registry next ctx φ g σx ρ then some (.instantiate φ σx ρ)
             else none)
-          g.guards (free.map fun y => (y, resolveN defs n (.metaVar y))) []
+          ga.guards (free.map fun y => (y, resolveN defs n (.metaVar y))) []
 
 /-- **The bookkeeping without what the path took**: no instance taken (`Memo.applied`) yet, as the
 solved check reads a leaf from an empty path; what the path's instances added (`derived`,

@@ -76,6 +76,7 @@ public import Tamalean.Core.Search.VariableCarry
 public import Tamalean.Core.Search.VariableWalk
 public import Tamalean.Core.Search.FreshMoves
 public import Tamalean.Core.Search.EquationMoves
+public import Tamalean.Core.Search.MatchedForm
 public import Tamalean.Core.Search.SearchInstances
 public import Tamalean.Core.Search.CoveredSlots
 public import Tamalean.Core.Search.GuardedSeed
@@ -115,6 +116,7 @@ public import Tamalean.Core.Search.UniversalsHold
 public import Tamalean.Core.Search.GuardsMatch
 public import Tamalean.Core.Search.ArgwiseMatch
 public import Tamalean.Core.Search.GuardsModuloDefs
+public import Tamalean.Core.Search.GuardsApart
 public import Tamalean.Core.Search.GuardsModuloActs
 public import Tamalean.Core.Search.GuardsModuloEqs
 public import Tamalean.Core.Search.GuardsMatchModulo

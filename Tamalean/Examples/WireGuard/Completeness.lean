@@ -15,8 +15,7 @@ carrier that holds on a structural carrier and is false over Diffie–Hellman.  
 certificate of WireGuard's carrier modulo the gaps (`carrierCertificate`), shows the kernel's
 counterexample to each fact the proofs of the gaps read today, states what the progress cases at
 the ground equation's heads read of the carrier (`groundHeads`), shows that on its data the
-realization of a solved leaf is an assumption only where a binder of a universal of the leaf is a
-variable of a positive atom of it (`realizedResidual_bindersShared`), and applies the statements to
+realization of a solved leaf is no assumption (`not_realizedResidual`), and applies the statements to
 the lemmas `certify` proves with no lemma seeded: `certify_proves_lemma` to `first_message_exec`,
 `certify_never_stuck_cases` to the step cases of `sources`, `loop_induction_resp` and
 `loop_induction_init`, and `certify_proves_lemma_cases` to the two loop lemmas (`sources`, a lemma
@@ -338,15 +337,13 @@ theorem criteriaScope :
     CriteriaScope registry D [registryPairingHead] registryDeductionOrder registryDeductionFresh :=
   (CriteriaScope.of_builtin registry_mergeFacts _ _ (by simp)).withSources _
 
-/-- **On WireGuard's data, the realization of a solved leaf is an assumption only where a binder of
-a guarded universal of the leaf is a variable of a positive atom of it** (`BindersShared`,
-`CarrierGaps.realized`): its carrier has the construction laws, which the frontend's requirements
-of fresh names carry (`registryDeductionFresh`), and its criteria split only `pair`, at which the
-carrier is argument-wise (`CriteriaScope.bindersShared_of_residual`).  Elsewhere the trace read off
+/-- **On WireGuard's data, the realization of a solved leaf is no assumption**: no residual case
+of `CarrierGaps.realized` occurs, since its carrier has the construction laws, which the frontend's
+requirements of fresh names carry (`registryDeductionFresh`), and its criteria split only `pair`,
+at which the carrier is argument-wise (`CriteriaScope.not_realizedResidual`).  The trace read off
 a solved leaf realizes it over the laws the frontend proves (`CarrierCertificate.builtRealized`). -/
-theorem realizedResidual_bindersShared {ctx : Ctx protocolSig}
-    (h : RealizedResidual registry D ctx) : BindersShared registry ctx :=
-  criteriaScope.bindersShared_of_residual h
+theorem not_realizedResidual : ¬ RealizedResidual registry D :=
+  criteriaScope.not_realizedResidual
 
 /-! ## `first_message_exec`, by `certify_proves_lemma` -/
 
@@ -575,12 +572,10 @@ theorem refinedCriteriaScope :
     CriteriaScope registry Dr [registryPairingHead] registryDeductionOrder registryDeductionFresh :=
   (CriteriaScope.of_builtin registry_mergeFacts _ _ (by simp)).withSources _
 
-/-- On WireGuard's data with the refined table too, the realization of a solved leaf is an
-assumption only where a binder of a guarded universal of the leaf is a variable of a positive atom
-of it (`realizedResidual_bindersShared`). -/
-theorem refinedRealizedResidual_bindersShared {ctx : Ctx protocolSig}
-    (h : RealizedResidual registry Dr ctx) : BindersShared registry ctx :=
-  refinedCriteriaScope.bindersShared_of_residual h
+/-- On WireGuard's data with the refined table too, the realization of a solved leaf is no
+assumption (`not_realizedResidual`). -/
+theorem refined_not_realizedResidual : ¬ RealizedResidual registry Dr :=
+  refinedCriteriaScope.not_realizedResidual
 
 /-- The entries of the refined table in the scope, with their seeds, and the entries of the table
 of premise goals are certified over the traces the criteria keep: by their plan checks, and

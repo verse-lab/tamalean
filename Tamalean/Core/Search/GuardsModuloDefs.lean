@@ -24,9 +24,27 @@ variable {Sig : GProtocolSignature}
 /-- **No binder of `xs` is a variable of a positive atom of the context `X`**: the leaf's
 definitions and observations, which the saturation substitutes into a guard and matches it
 against, mention none of them.  A negated atom, which the saturation reads neither as a
-definition nor as an observation, may mention one. -/
+definition nor as an observation, may mention one.  It holds of the binders the saturation
+matches, which it renames apart from every variable of the leaf (`Search.Guarded.apart`,
+`bindersApart_apart`). -/
 @[expose] def BindersApart (xs : List TermMetaId) (X : Ctx Sig) : Prop :=
   ∀ a, Constraint.formula (.atom true a) ∈ X → ∀ m ∈ (NNFFormula.atom true a).termMetas, m ∉ xs
+
+/-- **The equation guards of `g` bind its binders from its action guards' binders and slots**
+(`EqsBind`), and every binder and slot binder is in a guard; every action guard is at a slot
+binder.  The facts of a universal `guardedOf` reads as guarded that the matcher of its equation
+guards reads (`GuardedBinds.of_guardedOf`). -/
+structure GuardedBinds (g : Guarded Sig) : Prop where
+  eqsBind : EqsBind g.xs g.is (· ∈ g.guards.flatMap (·.1.metas)) (· ∈ g.guards.map (·.2)) g.eqs
+  binders : ∀ x ∈ g.xs, x ∈ g.guards.flatMap (·.1.metas) ∨ x ∈ g.eqs.flatMap eqTermMetas
+  slots : ∀ i ∈ g.is, i ∈ g.guards.map (·.2) ∨ i ∈ g.eqs.flatMap eqSlots
+  guardSlots : ∀ p ∈ g.guards, p.2 ∈ g.is
+
+/-- A universal `guardedOf` reads as guarded binds its binders so. -/
+theorem GuardedBinds.of_guardedOf {φ : NNFFormula Sig} {g : Guarded Sig}
+    (hg : guardedOf φ = some g) : GuardedBinds g :=
+  ⟨eqsBind_of_guardedOf hg, (binders_of_guardedOf hg).1, (binders_of_guardedOf hg).2.1,
+    (binders_of_guardedOf hg).2.2⟩
 
 variable {registry : GRuleRegistry Sig}
 

@@ -1091,8 +1091,9 @@ private theorem mem_matchEqGuardsFromN {registry : GRuleRegistry Sig} {X : Ctx S
 
 /-! ## The equation guards of a guarded universal -/
 
-/-- **The matcher modulo the theory extends a match of the action guards of a universal that
-`guardedOf` reads as guarded to its equation guards, whatever their order, binding every binder
+/-- **The matcher modulo the theory extends a match of the action guards of a universal whose
+equation guards bind its binders (`GuardedBinds`, as those of every universal `guardedOf` reads as
+guarded do) to its equation guards, whatever their order, binding every binder
 and slot binder at its value modulo the normalizer**, where the equation guards hold, from
 bindings at their values modulo the normalizer that bind the action guards' binders and the
 guards' free variables, and from slot bindings at the binders' time points that bind the action
@@ -1110,8 +1111,8 @@ theorem mem_matchEqGuards_of_guardedOfN {registry : GRuleRegistry Sig} {X : Ctx 
     (hfaith : OpenNamesFaithful registry X)
     (htv : ∀ m ∈ X.flatMap Constraint.termMetas, tv m = valuation registry X m)
     {θ : Sig.TermValuation} (hθ : ∀ m, registry.theory.normTerm (θ m) = θ m)
-    {dt : GDetailedTrace Sig} {iv : TimeValuation} {w : TimeMetaId → Nat} {φ : NNFFormula Sig}
-    {g : Guarded Sig} (hg : guardedOf φ = some g) (hapart : BindersApart g.xs (readCtx X))
+    {dt : GDetailedTrace Sig} {iv : TimeValuation} {w : TimeMetaId → Nat}
+    {g : Guarded Sig} (hb : GuardedBinds g) (hapart : BindersApart g.xs (readCtx X))
     {σ : Bindings Sig} {ρ : List (TimeMetaId × TimeMetaId)} {B : List TermMetaId}
     {S : List TimeMetaId}
     (hsides : ∀ e ∈ g.eqs, ∀ p ∈ eqSides e,
@@ -1176,15 +1177,14 @@ theorem mem_matchEqGuards_of_guardedOfN {registry : GRuleRegistry Sig} {X : Ctx 
   obtain ⟨σ', ρ', hm, h1, h2, h3, h4, h5⟩ := mem_matchEqGuardsFromN hfaith hgen hK hL
     (acs := Thunk.mk fun _ => acSymbols registry.theory) rfl hfixB hfixR (capped := true) hθ
     (g.eqs.length + 1) g.eqs σ ρ B S (Nat.lt_succ_self _) hargw
-    ((eqsBind_of_guardedOf hg).mono (fun y hyx hy => hbm y hy hyx) fun i hi hb => hbt i hb hi)
+    (hb.eqsBind.mono (fun y hyx hy => hbm y hy hyx) fun i hi hb => hbt i hb hi)
     hsides hhold hfree hσ hρ hdom hslots
-  obtain ⟨hbM, hbT, -⟩ := binders_of_guardedOf hg
   refine ⟨σ', ρ', hm, h1, h2, h3, fun x hx => ?_, fun i hi => ?_⟩
-  · rcases hbM x hx with h | h
+  · rcases hb.binders x hx with h | h
     · exact h3.isSome (hbm x h hx)
     · obtain ⟨e, he, hxe⟩ := List.mem_flatMap.mp h
       exact (h5 e he).terms x hxe hx
-  · rcases hbT i hi with h | h
+  · rcases hb.slots i hi with h | h
     · exact any_fst_of_sub h4 (hbt i h hi)
     · obtain ⟨e, he, hie⟩ := List.mem_flatMap.mp h
       exact (h5 e he).slots i hie hi
