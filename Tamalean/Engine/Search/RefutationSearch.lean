@@ -3759,6 +3759,35 @@ def collisionMoves (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (next : Supply
     ++ nodeEqMoves registry ctx ++ edgeUniqueMoves ctx
     ++ (pendingGenerated registry ctx).map .freshUnique
 
+/-- **The eager collision moves, kind by kind**, each kind computed only when it is read: the
+collisions of fresh values (`pendingFresh`), through a lineage (`chainUniqueMoves`,
+`consumerCollideMoves`), of two nodes of one step (`nodeEqMoves`), of two edges
+(`edgeUniqueMoves`), and of generated names (`pendingGenerated`).  Together, in order, they are
+`collisionMoves` (`collisionKinds_flatMap`).  The search reads a kind only where the earlier kinds
+have no move it takes (`collisionMove?`), so a collision of fresh values is taken without the
+lineage searches of the kinds after it. -/
+def collisionKinds (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (next : Supply)
+    (substituted : Bool := false) : List (Thunk (List (Reduction Sig))) :=
+  [Thunk.mk fun _ => (pendingFresh registry ctx).flatMap fun (r, members) =>
+      if registry.theory.constructorStructural then [.freshUnique r]
+      else match members with
+        | (n, _) :: _ => [.freshUnique n]
+        | [] => [],
+    Thunk.mk fun _ => chainUniqueMoves registry ctx next,
+    Thunk.mk fun _ => consumerCollideMoves registry ctx next substituted,
+    Thunk.mk fun _ => nodeEqMoves registry ctx,
+    Thunk.mk fun _ => edgeUniqueMoves ctx,
+    Thunk.mk fun _ => (pendingGenerated registry ctx).map .freshUnique]
+
+/-- **The collision kinds, in order, are the eager collision moves.** -/
+theorem collisionKinds_flatMap (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (next : Supply)
+    (substituted : Bool) :
+    (collisionKinds registry ctx next substituted).flatMap Thunk.get =
+      collisionMoves registry ctx next substituted := by
+  simp only [collisionKinds, collisionMoves, List.flatMap_cons, List.flatMap_nil, List.append_nil,
+    List.append_assoc]
+  rfl
+
 /-! ## Substituting definitions before any other move
 
 The checker keeps the equations of a context, and every reader resolves the definitions among

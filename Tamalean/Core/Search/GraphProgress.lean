@@ -701,10 +701,12 @@ theorem acceptedMoves_ne_nil_of_collision {registry : GRuleRegistry Sig}
       split at hs
       · rename_i m' hm'
         cases hs
+        rw [collisionMove?_eq] at hm'
         obtain ⟨r', hr', hm''⟩ := List.exists_of_findSome?_eq_some hm'
         obtain ⟨cs, -, rfl⟩ := Option.map_eq_some_iff.mp hm''
         simp [dataChecked_of_mem_collisionMoves hr']
       · rename_i hm
+        rw [collisionMove?_eq] at hm
         exact absurd (List.findSome?_eq_none_iff.mp hm r hr) (by simp [hc])
 
 /-- **Two nodes of a pair of instances of one step, of one rule, whose patterns at a parameter
