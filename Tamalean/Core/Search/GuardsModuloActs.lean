@@ -471,9 +471,9 @@ private theorem defs_apart (hapart : BindersApart xs (readCtx X)) (T : GTheory S
   have := ctxDefs_both_of T (ctx := readCtx X) (fun q => ∀ m ∈ q.metas, m ∉ xs)
     (fun f as h a ha m hm => h m (by
       simp only [GTermPattern.metas_func, List.mem_flatMap]; exact ⟨a, ha, hm⟩))
-    (fun a b hab => ⟨fun m hm => hapart _ _ hab m (by
+    (fun a b hab => ⟨fun m hm => hapart _ hab m (by
         simp [NNFFormula.termMetas, NNFFormula.toTrace, FormulaAtom.toTrace,
-          TraceFormula.termMetas, hm]), fun m hm => hapart _ _ hab m (by
+          TraceFormula.termMetas, hm]), fun m hm => hapart _ hab m (by
         simp [NNFFormula.termMetas, NNFFormula.toTrace, FormulaAtom.toTrace,
           TraceFormula.termMetas, hm])⟩) d hd
   exact ⟨fun h => this.2 d.1 (by simp) h, this.1⟩
@@ -536,7 +536,7 @@ private theorem obs_facts (hsh : Passes ShapeTest.scope X) (hapart : BindersApar
   · exact meta_mem_of_formula_mem_readCtx hAc (by
       simpa [Constraint.termMetas, NNFFormula.termMetas, NNFFormula.toTrace, FormulaAtom.toTrace,
         TraceFormula.termMetas] using hm)
-  · exact hapart _ _ hAc m (by
+  · exact hapart _ hAc m (by
       simpa [NNFFormula.termMetas, NNFFormula.toTrace, FormulaAtom.toTrace,
         TraceFormula.termMetas] using hm)
 

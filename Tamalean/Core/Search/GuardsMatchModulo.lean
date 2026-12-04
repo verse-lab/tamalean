@@ -20,9 +20,9 @@ hold (`MatchRead`) over such a carrier (`matchRead_of_guardsObservedN`), where:
   `GuardsModuloActs.lean`) and the equation guards through their passes
   (`mem_matchEqGuards_of_guardedOfN`, `GuardsModuloEqs.lean`), binding each binder at its value
   modulo the normalizer (`BindsAtN`);
-* no binder of the universal is a variable of an atom of the leaf (`BindersApart`), so that the
-  leaf's definitions and observations, which the saturation substitutes into a guard and matches
-  it against, leave the binders alone;
+* no binder of the universal is a variable of a positive atom of the leaf (`BindersApart`), so
+  that the leaf's definitions and observations, which the saturation substitutes into a guard and
+  matches it against, leave the binders alone;
 * the carrier is generic, invents no name and normalizes a term without destructors into one at
   its arities (`Normalization.Generic`, `GTheory.NamesKept`, `GTheory.ConstructionLaws`).
 
@@ -296,9 +296,9 @@ theorem matchRead_of_guardsObservedN {X : Ctx Sig} {tv : Sig.TermValuation} {iv 
       (fun q => ∀ m ∈ q.metas, m ∉ g.xs)
       (fun f as h a ha m hm => h m (by
         simp only [GTermPattern.metas_func, List.mem_flatMap]; exact ⟨a, ha, hm⟩))
-      (fun a b hab => ⟨fun m hm => hapart _ _ hab m (by
+      (fun a b hab => ⟨fun m hm => hapart _ hab m (by
           simp [NNFFormula.termMetas, NNFFormula.toTrace, FormulaAtom.toTrace,
-            TraceFormula.termMetas, hm]), fun m hm => hapart _ _ hab m (by
+            TraceFormula.termMetas, hm]), fun m hm => hapart _ hab m (by
           simp [NNFFormula.termMetas, NNFFormula.toTrace, FormulaAtom.toTrace,
             TraceFormula.termMetas, hm])⟩) d hd
     exact ⟨h.1, h.2 d.1 (by simp)⟩

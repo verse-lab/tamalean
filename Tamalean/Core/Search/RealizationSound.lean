@@ -824,17 +824,23 @@ section Realization
 variable {registry : GRuleRegistry Sig}
 
 /-- **A leaf the solved check accepts, with the trace read off its graph**, before the rules of its
-steps: the certificate has no instance of its own (`certificate_nodes`), what the realization
-reads of the carrier holds (`TermFacts`), the leaf passes the shape tests of the scope, it
-passes the conditions of the check that the realization reads (equations and sorts, classes and
-instances, observed actions), and the closers do not close it on a cycle of
+steps: the certificate has no instance of its own (`certificate_nodes`), the carrier is generic
+(`Normalization.Generic`, a law of the carrier's certificate), the leaf passes the shape tests of
+the scope, it passes the conditions of the check that the realization reads (equations and sorts,
+classes and instances, observed actions), and the closers do not close it on a cycle of
 orderings or on a negated time equality inside one class.  What the steps of the classes without a
 node read (`SolvedPre.stepless_action`, `SolvedPre.not_concluded`), from which the rules of all
-the steps follow where the trace fails (`SolvedPre.rules_of`). -/
+the steps follow where the trace fails (`SolvedPre.rules_of`).  It holds of the carrier nothing
+else: a lemma that reads more of the carrier's terms takes it on its own (`TermFacts`, in the
+lemmas of the criteria the built trace meets and of the rules of its steps). -/
 structure SolvedPre (registry : GRuleRegistry Sig) (X : Ctx Sig) (cert : Certificate Sig) :
     Prop where
   nodes : cert.nodes = []
-  facts : TermFacts registry
+  /-- **The carrier is generic** (`Normalization.Generic`): two patterns of the leaf the check
+  does not identify have two values on the built trace, and two of one value are equal as open
+  terms.  The disequations and negated actions of the built trace, and the repeated `KU`s of the
+  leaf, read it. -/
+  generic : Normalization.Generic registry.theory.normTerm
   shape : Passes ShapeTest.scope X
   noEquationFailure : equationFailure registry (leafView registry X cert) (readCtx X) = none
   noClassFailure : classFailure registry (leafView registry X cert) = none

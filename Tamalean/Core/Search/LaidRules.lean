@@ -160,7 +160,7 @@ and both are metavariables or fresh names (`eq_of_openEq_of_isFreshAtom`), the p
 sort and the `KU` as the check reads it.  So it is a metavariable the leaf sorts fresh or a fresh
 name, which the check reads as settled only by a step that concludes it, and none does
 (`SolvedPre.not_concluded`). -/
-theorem SolvedPre.not_taken (h : SolvedPre registry X cert)
+theorem SolvedPre.not_taken (h : SolvedPre registry X cert) (hT : TermFacts registry)
     (hfaith : OpenNamesFaithful registry X) (hau : ActionsUnified registry.theory X)
     (hm : mergePairs (readCtx X) (Resolved.of registry (readCtx X)).logged = [])
     (hkl : registry.kuLogged) (hnodes : NodesOfRegistry registry X)
@@ -255,7 +255,7 @@ theorem SolvedPre.not_taken (h : SolvedPre registry X cert)
         have : (leafView registry X cert).rep s₀ = r := hr
         rw [this]
         exact hnone
-      have hnc := h.not_concluded hfaith h.namesKept h.constructionLaws hau (h.mergesN hm) hkl
+      have hnc := h.not_concluded hfaith hT.namesKept hT.constructionLaws hau (h.mergesN hT hm) hkl
         hnodes hnone hs₀ hr
       rw [explainedFailure_eq, Option.map_eq_none_iff] at hexpl
       have h1 := orElse_eq_none_left hexpl
@@ -296,7 +296,7 @@ theorem SolvedPre.not_taken (h : SolvedPre registry X cert)
             · rw [GTermPattern.constructorOnly_func, Bool.and_eq_true] at hres''
               have hf : Sig.isDestructor f = false := by simpa using hres''.1
               rw [GTermPattern.eval_func,
-                registry.theory.argwise_sound f (h.facts.argwise f hf)] at hv''
+                registry.theory.argwise_sound f (hT.argwise f hf)] at hv''
               cases hv''
             · cases hset'
       have hres := eq_of_openEq_of_isFreshAtom registry.theory hatp hatu hopen
@@ -345,7 +345,8 @@ theorem SolvedPre.not_taken (h : SolvedPre registry X cert)
 /-- **Every step of the trace read off a leaf is of a rule of the registry**, at a leaf that passes
 the check's conditions before its last, on a model with Tamarin's intruder: see the module's
 introduction. -/
-theorem SolvedPre.rules_of (h : SolvedPre registry X cert) (hatt : AttackerRulesIn registry)
+theorem SolvedPre.rules_of (h : SolvedPre registry X cert) (hT : TermFacts registry)
+    (hatt : AttackerRulesIn registry)
     (hnames : registry.nameRulesB = true)
     (hfaith : OpenNamesFaithful registry X) (hau : ActionsUnified registry.theory X)
     (hm : mergePairs (readCtx X) (Resolved.of registry (readCtx X)).logged = [])
@@ -384,7 +385,7 @@ theorem SolvedPre.rules_of (h : SolvedPre registry X cert) (hatt : AttackerRules
                 GAction.mapTerms]
             rw [hv]
             refine isSome_of_logsB (logsB_loggingStep_kuStep
-              (h.not_taken hfaith hau hm hkl hnodes hsides hfF hfo hinst hexpl hf hs₀ hrep hv)
+              (h.not_taken hT hfaith hau hm hkl hnodes hsides hfF hfo hinst hexpl hf hs₀ hrep hv)
               (logsB_kuStep hatt hnames ?_))
             -- the term: a name, or an application of a constructor at its arity
             generalize ht : registry.theory.normTerm (u.eval (valuation registry X)) =
@@ -393,9 +394,9 @@ theorem SolvedPre.rules_of (h : SolvedPre registry X cert) (hatt : AttackerRules
             | const c => exact .inl ⟨c, rfl⟩
             | fresh n => exact .inr (.inl ⟨n, rfl⟩)
             | func g args =>
-                obtain ⟨us, hres, -, rfl⟩ := h.stepless_func hfaith h.namesKept
-                  h.constructionLaws hau (h.mergesN hm) hkl
-                  hnodes hexpl h.splitArgwise hf
+                obtain ⟨us, hres, -, rfl⟩ := h.stepless_func hfaith hT.namesKept
+                  hT.constructionLaws hau (h.mergesN hT hm) hkl
+                  hnodes hexpl hT.splitArgwise hf
                   hs₀ hrep hv
                 have hp : (GActionPattern.KU u).passes ShapeTest.scope = true := h.shape _ hs₀
                 have huw : u.wellFormed = true :=
@@ -412,7 +413,7 @@ theorem SolvedPre.rules_of (h : SolvedPre registry X cert) (hatt : AttackerRules
                 simp only [GTermPattern.wellFormed, Bool.and_eq_true, beq_iff_eq] at hwf
                 rw [GTermPattern.constructorOnly_func, Bool.and_eq_true] at hco
                 have hg : Sig.isDestructor g = false := by simpa using hco.1
-                refine .inr (.inr ⟨g, _, rfl, hg, h.facts.argwise g hg, by simp [hwf.1], ?_⟩)
+                refine .inr (.inr ⟨g, _, rfl, hg, hT.argwise g hg, by simp [hwf.1], ?_⟩)
                 intro a ha
                 obtain ⟨b, -, rfl⟩ := List.mem_map.mp ha
                 exact registry.theory.normTerm_idempotent _
