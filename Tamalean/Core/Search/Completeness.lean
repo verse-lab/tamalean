@@ -65,6 +65,7 @@ public import Tamalean.Core.Proof.Sources.SourceCasesSound
 import Tamalean.Core.Search.EagerMoves
 import Tamalean.Core.Proof.Checker.LeafPlanCheckerSound
 import Tamalean.Core.FullAttacker.Bridge
+import Tamalean.Core.Search.SubstituteShared
 
 /-!
 # Where the search ends: four statements
@@ -6058,8 +6059,8 @@ theorem substitutionMove?_isSome {registry : GRuleRegistry Sig} {D : CriteriaDat
         exfalso
         simp only [Bool.not_eq_true', List.any_eq_false] at hcond
         exact hcond c hc (by simp [hdef, hxc])
-      · rw [hc']
-        simp [hc'ne]
+      · rw [substituteCase?_eq_some.mpr ⟨hc', hc'ne⟩]
+        rfl
 
 /-- **Where the substitution move offers something, the search has a move**: it takes it
 first and alone, and its data apply no destructor. -/

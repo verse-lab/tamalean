@@ -260,9 +260,7 @@ theorem dac_of_substitutionMove? {registry : GRuleRegistry Sig} {D : CriteriaDat
   split at hx
   · cases hx
   split at hx
-  · split at hx
-    · cases hx
-    · cases hx; rfl
+  · cases hx; rfl
   · cases hx
 
 /-- A context that passes the scope's tests passes the two tests the shape law keeps. -/

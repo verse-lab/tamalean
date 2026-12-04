@@ -568,10 +568,8 @@ theorem dataChecked_of_substitutionMove? {registry : GRuleRegistry Sig}
   split at hx
   · cases hx
   split at hx
-  · split at hx
-    · cases hx
-    · cases hx
-      rfl
+  · cases hx
+    rfl
   · cases hx
 
 /-- The solution of an equation in a group the search proposes has data that apply no destructor

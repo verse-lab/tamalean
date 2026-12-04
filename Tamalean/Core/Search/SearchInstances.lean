@@ -1104,9 +1104,7 @@ theorem ia_of_substitutionMove? {registry : GRuleRegistry Sig} {D : CriteriaData
   split at hx
   · cases hx
   split at hx
-  · split at hx
-    · cases hx
-    · cases hx; trivial
+  · cases hx; trivial
   · cases hx
 
 /-- **No move of the later tiers is an instance that binds other slots** (`laterTierMoves`),
