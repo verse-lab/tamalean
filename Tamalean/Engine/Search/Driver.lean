@@ -393,6 +393,29 @@ accepts it, and it adds a constraint the context does not hold. -/
   | some cases => if progresses ctx cases rc then some cases else none
   | none => none
 
+/-- **The collision the search takes** at `ctx`, with its cases: the first eager collision move
+whose cases it takes (`collisionCases`), asked kind by kind (`collisionKinds`), so that a kind is
+computed only where the earlier kinds have no such move.  It is the first such move of
+`collisionMoves` (`collisionMove?_eq`). -/
+@[expose] def collisionMove? (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
+    (next : Supply) (ctx : Ctx Sig) (rc : Ctx Sig := readCtx ctx) :
+    Option (Reduction Sig × List (Supply × Ctx Sig)) :=
+  (collisionKinds registry ctx next D.eagerSubstitution).findSome? fun k =>
+    k.get.findSome? fun r => (collisionCases registry D next ctx r rc).map fun ctxs => (r, ctxs)
+
+/-- **Asked kind by kind, the collision is the first of all the eager collision moves.** -/
+theorem collisionMove?_eq (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
+    (next : Supply) (ctx : Ctx Sig) (rc : Ctx Sig) :
+    collisionMove? registry D next ctx rc =
+      (collisionMoves registry ctx next D.eagerSubstitution).findSome? fun r =>
+        (collisionCases registry D next ctx r rc).map fun ctxs => (r, ctxs) := by
+  rw [collisionMove?, ← collisionKinds_flatMap]
+  induction collisionKinds registry ctx next D.eagerSubstitution with
+  | nil => rfl
+  | cons k ks ih =>
+      rw [List.findSome?_cons, List.flatMap_cons, List.findSome?_append, ih]
+      cases List.findSome? _ k.get <;> rfl
+
 /-- Apply each (single-case) move once, in order, keeping those the checker
 accepts with progress.  Returns the final context, with its supply, and the applied moves. -/
 @[expose] def applyPhase (registry : GRuleRegistry Sig)
@@ -651,12 +674,12 @@ theorem goalTiersFast_eq (registry : GRuleRegistry Sig)
 
 /-- **The move of the simplification tiers** at `ctx`, whose supply is `next`, if one has a
 move: the substitution of a definition (`substitutionMove?`, where the criteria's data `D` asks for
-it); then the solution of an equation in a group (`groupSolveMove?`); then a collision of fresh
-values (`collisionMoves`); then a merge or an eager split the criteria's data `D` enables
-(`eagerMoves`); then, before the first step, a move that applies the goal's equations, and past
-it the decomposition of an equation between pairs that hides a definition (`equationMoves`); then
-an instance of a guarded universal (`saturationStep?`).  Each tier takes the first move it
-accepts, alone, as Tamarin's simplifier runs before its heuristic. -/
+it); then the solution of an equation in a group (`groupSolveMove?`); then a collision
+(`collisionMove?`, the first of `collisionMoves` the search takes); then a merge or an eager split
+the criteria's data `D` enables (`eagerMoves`); then, before the first step, a move that applies
+the goal's equations, and past it the decomposition of an equation between pairs that hides a
+definition (`equationMoves`); then an instance of a guarded universal (`saturationStep?`).  Each
+tier takes the first move it accepts, alone, as Tamarin's simplifier runs before its heuristic. -/
 @[expose] def simplificationMove? (registry : GRuleRegistry Sig)
     (D : CriteriaData Sig) (ctx : Ctx Sig) (memo : Memo Sig) (next : Supply) :
     Option (Reduction Sig × List (Supply × Ctx Sig)) :=
@@ -674,8 +697,7 @@ accepts, alone, as Tamarin's simplifier runs before its heuristic. -/
   let rc := readCtx ctx
   -- collisions of fresh values next, and alone: Tamarin's simplifier merges the steps that
   -- take one fresh name before every proof step
-  match (collisionMoves registry ctx next D.eagerSubstitution).findSome? fun r =>
-      (collisionCases registry D next ctx r rc).map fun ctxs => (r, ctxs) with
+  match collisionMove? registry D next ctx rc with
   | some m => some m
   | none =>
   -- then merges, orderings and eager splits, and alone: Tamarin merges repeated knowledge and

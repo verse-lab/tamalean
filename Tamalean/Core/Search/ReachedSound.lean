@@ -562,6 +562,7 @@ theorem of_simplificationMove? {registry : GRuleRegistry Sig} {D : CriteriaData 
   split at h
   · rename_i m' hm'
     cases h
+    rw [collisionMove?_eq] at hm'
     obtain ⟨r, hr, hr'⟩ := List.exists_of_findSome?_eq_some hm'
     obtain ⟨cs, hcs, rfl⟩ := Option.map_eq_some_iff.mp hr'
     exact hcol r cs hr hcs
@@ -613,6 +614,7 @@ theorem simplificationMove?_eq_none {registry : GRuleRegistry Sig} {D : Criteria
   split at h
   · cases h
   rename_i hcol
+  rw [collisionMove?_eq] at hcol
   split at h
   · cases h
   rename_i heager
