@@ -3764,6 +3764,112 @@ def substitutePos (T : GTheory Sig) (ctx : Ctx Sig) (x : TermMetaId) (t : Sig.GT
   | some i => i
   | none => (ctx.findIdx? (hasSubstEquationBelow T x t)).getD 0
 
+/-! ### The substitution in one pass, which shares what it leaves alone
+
+The checker's case of `substitute x t` is the context with `?x` replaced in every constraint
+(`ctx.map (Constraint.substituteNormal T x t)`), and the substitution move takes it only where it
+changes the context.  The search computes the same case in one pass that says itself whether
+anything changed (`substCtxShared?`, `none` for unchanged): a constraint that stays as it is, and
+the part of the context after the last constraint that changes, are the context's own, not
+rebuilt; in a node's instance, a sort condition or a normal-form condition that changes, the
+patterns without `?x` are kept where the checker writes the constraint as it is (its normal form,
+`Constraint.toNormal`, is rebuilt); a formula is read for `?x` without building the list of its
+metavariables; and the case is not compared with the context.  Tamarin does the same when it
+applies a substitution (`applyVTerm`, whose `go` returns `Nothing` for an unchanged term,
+`lib/term/src/Term/Substitution/SubstVFree.hs:112-134`).  The pass is the checker's map, read
+back (`substCtxShared?_getD`, `Core/Search/SubstituteShared.lean`), so the search takes the moves
+it took. -/
+
+mutual
+/-- **`p` with `?x` replaced by `t`, or `none` where `?x` does not occur in `p`**: the arguments
+without `?x` are `p`'s own (`substShared?_spec`: read back, it is `p.subst (substAt x t)`). -/
+def substShared? (x : TermMetaId) (t : Sig.GTermPattern) :
+    Sig.GTermPattern → Option Sig.GTermPattern
+  | .metaVar m => if m = x then some t else none
+  | .fresh _ | .const _ => none
+  | .func f args => (substSharedList? x t args).map (.func f)
+/-- `substShared?` on each pattern of a list: `none` where none changes, and else the list with the
+patterns that do not change kept, the tail after the last that changes among them. -/
+def substSharedList? (x : TermMetaId) (t : Sig.GTermPattern) :
+    List Sig.GTermPattern → Option (List Sig.GTermPattern)
+  | [] => none
+  | p :: ps =>
+      match substShared? x t p, substSharedList? x t ps with
+      | none, none => none
+      | some p', none => some (p' :: ps)
+      | none, some ps' => some (p :: ps')
+      | some p', some ps' => some (p' :: ps')
+end
+
+/-- **`Constraint.substituteNormal T x t c`, or `none` where it is `c`**.  A sort condition, a
+node's instance and a normal-form condition change exactly where `?x` occurs in them, as `?x` does
+not occur in `t`, and keep their patterns without `?x` (`substShared?`) where the checker needs no
+normal form of them; a formula is replaced as the checker replaces it (`substFormula?`), and
+compared with itself where it changes, since a formula may bind `?x`. -/
+def _root_.Tamalean.Core.Refutation.Checker.Constraint.substituteShared? (T : GTheory Sig)
+    (x : TermMetaId) (t : Sig.GTermPattern) : Constraint Sig → Option (Constraint Sig)
+  | .formula φ =>
+      -- `?x` among the formula's metavariables, bound ones included (`φ.termMetas`), read without
+      -- building them
+      if !formulaAnyMeta (· == x) φ then none else
+      match substFormula? x t φ with
+      | none => none
+      | some ψ =>
+          let c := if T.constructorStructural then Constraint.formula ψ
+            else (Constraint.formula ψ).toNormal T
+          if c == .formula φ then none else some c
+  | .termCondition (.isFresh a) =>
+      (substShared? x t a).map fun a =>
+        if T.constructorStructural then .termCondition (.isFresh a)
+        else (Constraint.termCondition (.isFresh a)).toNormal T
+  | .termCondition (.isConst a) =>
+      (substShared? x t a).map fun a =>
+        if T.constructorStructural then .termCondition (.isConst a)
+        else (Constraint.termCondition (.isConst a)).toNormal T
+  | .node s n =>
+      (substSharedList? x t n.inst).map fun inst =>
+        if T.constructorStructural then .node s { n with inst }
+        else (Constraint.node s { n with inst }).toNormal T
+  | .irreducible p =>
+      match substShared? x t p with
+      | none => none
+      | some p => if evalNormal T t then some (.irreducible p) else none
+  | .irreducibleAC p =>
+      match substShared? x t p with
+      | none => none
+      | some p => if evalNormal T t then some (.irreducibleAC p) else none
+  | .edge _ _ _ _ | .chain _ _ _ _ | .last _ => none
+
+/-- **The context with `?x` replaced by `t`, or `none` where no constraint changes**
+(`Constraint.substituteShared?`): the constraints that do not change, and the part of the context
+after the last that does, are the context's own (`substCtxShared?_getD`: read back, it is
+`ctx.map (Constraint.substituteNormal T x t)`). -/
+def substCtxShared? (T : GTheory Sig) (x : TermMetaId) (t : Sig.GTermPattern) :
+    Ctx Sig → Option (Ctx Sig)
+  | [] => none
+  | c :: cs =>
+      match c.substituteShared? T x t, substCtxShared? T x t cs with
+      | none, none => none
+      | some c', none => some (c' :: cs)
+      | none, some cs' => some (c :: cs')
+      | some c', some cs' => some (c' :: cs')
+
+/-- **The case of `substitute x t` at `ctx`, where it changes the context**: the one case of the
+checker's reduction (`checkSubstituteReduction`), computed in one pass that shares what it leaves
+alone (`substCtxShared?`), and `none` where the reduction does not apply or its case is the
+context (`substituteCase?_eq_some`).  Where the context has the equation below argument-wise
+symbols only, the case states it in front, and so differs from the context. -/
+def substituteCase? (registry : GRuleRegistry Sig) (next : Supply) (ctx : Ctx Sig)
+    (x : TermMetaId) (t : Sig.GTermPattern) (pos : Nat) : Option (Supply × Ctx Sig) :=
+  if t.metas.contains x then none
+  else if (ctx[pos]?.any (isSubstEquation x t) || ctx.any (isSubstEquation x t)) then
+    (substCtxShared? registry.theory x t ctx).map fun c => (next, c)
+  else if (ctx[pos]?.any (hasSubstEquationBelow registry.theory x t)
+      || ctx.any (hasSubstEquationBelow registry.theory x t)) then
+    some (next.case registry.theory [Constraint.eqTerm (.metaVar x) t]
+      ((substCtxShared? registry.theory x t ctx).getD ctx))
+  else none
+
 /-- **The substitution move**, with its cases, when the criteria's data asks for eager
 substitution (`CriteriaData.eagerSubstitution`): `substitute x t` for the oldest definition
 `?x = t` of the context (`substitutable`) whose metavariable the context mentions outside the
@@ -3771,8 +3877,9 @@ defining equation, and whose substitution changes the context.  A case the synta
 closes is pruned, as every reduction's is (`prunedCase`).
 
 Most nodes have no such definition: one pass over the context finds that no metavariable with a
-definition occurs outside it, and nothing is substituted or compared.  `next` is the supply of
-`ctx`, which the case keeps. -/
+definition occurs outside it, and nothing is substituted.  Where one does, the case is computed
+in one pass that says whether it changes the context (`substituteCase?`), and the case is not
+compared with the context.  `next` is the supply of `ctx`, which the case keeps. -/
 def substitutionMove? (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig)
     (next : Supply := Supply.ofCtx ctx) : Option (Reduction Sig × List (Supply × Ctx Sig)) :=
   if !D.eagerSubstitution then none else
@@ -3788,11 +3895,9 @@ def substitutionMove? (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx
       defs.reverse.findSome? fun (x, t) =>
         if !ctx.any (fun c => !definesIn x t c && constraintAnyMeta (· == x) c) then none else
         let pos := substitutePos registry.theory ctx x t
-        match checkSubstituteReduction registry next ctx x t pos with
-        | some [c] =>
-            if c.2 == ctx then none
-            else some (.substitute x t pos, if prunedCase registry c.2 then [] else [c])
-        | _ => none
+        match substituteCase? registry next ctx x t pos with
+        | some c => some (.substitute x t pos, if prunedCase registry c.2 then [] else [c])
+        | none => none
 
 /-! ## Moves for a leaf that is not yet a trace
 

@@ -270,9 +270,7 @@ theorem dck_of_substitutionMove? {registry : GRuleRegistry Sig} {D : CriteriaDat
   split at hx
   · cases hx
   split at hx
-  · split at hx
-    · cases hx
-    · cases hx; rfl
+  · cases hx; rfl
   · cases hx
 
 /-- The collisions supply no data of their own. -/

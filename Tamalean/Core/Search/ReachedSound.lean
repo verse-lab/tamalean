@@ -6,6 +6,7 @@ public import Tamalean.Engine.Proof.Checker.LeafPlanChecker
 public import Tamalean.Core.Search.CaseSupply
 import Tamalean.Core.Proof.Sources.SourceCasesSound
 import Tamalean.Core.Proof.Checker.LeafPlanCheckerSound
+import Tamalean.Core.Search.SubstituteShared
 public import Mathlib.Data.List.GetD
 
 /-!
@@ -327,12 +328,9 @@ theorem substitutionMove?_pruned {registry : GRuleRegistry Sig}
   · cases hx
   split at hx
   · rename_i c hc
-    split at hx
-    · cases hx
-    · cases hx
-      simp only [prunedCasesR, checkReductionFromG, checkReductionFromR, checkReductionFrom, hc,
-        Option.map_some,
-        filter_singleton_pruned]
+    cases hx
+    simp only [prunedCasesR, checkReductionFromG, checkReductionFromR, checkReductionFrom,
+      (substituteCase?_eq_some.mp hc).1, Option.map_some, filter_singleton_pruned]
   · cases hx
 
 /-- **The solution of an equation in a group is checked**, with its pruned case. -/
