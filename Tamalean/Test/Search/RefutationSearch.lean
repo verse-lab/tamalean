@@ -45,7 +45,7 @@ example (registry : GRuleRegistry Sig) (ctx : Ctx Sig) :
         || Checker.freshTwiceClash registry ctx || Checker.lastClash ctx.sourceView) :=
   (leafCloses_eq registry ctx).trans rfl
 
-/-- The leaf test of `goGreedyMin` is the closer of the checker over non-redundant traces, the
+/-- The leaf test of `synthPlanE` is the closer of the checker over non-redundant traces, the
 sort, group and atom conflicts, the fresh name taken twice, and the step after the last position: the leaf closer on
 the context's expansion, and a forbidden pattern and the last on the context itself, whose nodes
 they may read. -/

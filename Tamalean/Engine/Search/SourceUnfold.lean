@@ -62,7 +62,7 @@ of its factors (`constructionNormal`, by the closing suffix of the search that d
 The symbols of a group the carrier records (`mult`, `inv`, xor's `⊕`) get no entry.
 
 **Dropping a branch.**  Where the unfolding has no move left, the bounded search
-(`goGreedyBudget`, so that attacker facts no source abstracts go by the rules and by
+(`goGreedyFrom`, so that attacker facts no source abstracts go by the rules and by
 chains) is run on the branch with `fuel`.  If it returns a plan, the branch is dropped: the plan,
 with its explicit leaves (`leafPlanOf`), is that branch of the entry's plan.  Otherwise the branch
 is a case, as it was before the attempt.  With no fuel the search takes only the steps that cost
@@ -443,7 +443,7 @@ def dropPlan? (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (fuel : Nat)
     (acc : UnfoldAcc Sig) (next : Supply) (ctx : Ctx Sig) :
     Option (LeafPlan Sig × UnfoldAcc Sig) :=
   let on := fun (c : Ctx Sig) =>
-    match (goGreedyBudget registry D (some rawLeafBound) fuel next c {}).1 with
+    match (goGreedyFrom (StateSpec.none registry D) (some rawLeafBound) fuel next c {}).1 with
     | .ok plan =>
       (leafPlanOf registry D false {} next ctx (settleChain registry D next c plan.get)).map
         fun (lp, found) =>

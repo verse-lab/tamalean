@@ -65,7 +65,7 @@ The solver contributes only *choice*:
   module): the tiers that rank the moves, and one greedy search (Tamarin-style — commit to the
   first applicable candidate, only the checker's case splits branch; nothing is undone), run
   once: a failure is reported, never retried with another configuration.  The tactics run it
-  compiled, in the elaborator, emitting a minimal plan (`goGreedyMin`) that the kernel checks, and
+  compiled, in the elaborator, emitting a minimal plan (`synthPlanE`) that the kernel checks, and
   `certify` stops it at the first leaf with no move whose trace is accepted (`synthPlanUntil`);
   the step tactics ask it for one step (`nodeStep`) or for a refutation with open leaves
   (`outline`).
@@ -74,7 +74,7 @@ The search runs over the traces a model's redundancy criteria keep: every tactic
 `certify_all_traces` enters its goal over them, and that one runs the search over every trace.
 It takes the data the checker reads from the criteria (`Checker.CriteriaData`, empty over every
 trace), and uses of it the heads to split eagerly, the merges the evidence enables, and the
-forbidden patterns' checks: `goGreedyMin` closes a leaf one of them matches (`patternCloses`), as
+forbidden patterns' checks: `synthPlanE` closes a leaf one of them matches (`patternCloses`), as
 Tamarin's solver rejects a constraint system with a forbidden `KD` (`hasForbiddenKD`), and checks
 its plans as `checkPlanR` does (`planChecksR`).  With the empty data a plan neither splits nor
 merges and closes no leaf by a pattern, so it is one `checkPlan` accepts.  The step tactics' search (`nodeStep`,
