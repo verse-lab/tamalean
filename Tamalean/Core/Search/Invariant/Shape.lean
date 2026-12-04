@@ -1677,6 +1677,7 @@ theorem shape_rewrites (registry : GRuleRegistry Sig) :
     · exact passes_nil
     · exact passes_cons.mpr ⟨by
         simp only [Constraint.passes_eqTerm, Bool.and_eq_true]; exact ⟨rfl, ht⟩, passes_nil⟩
+  drop _ h := LocalInv.drop_of_const (fun h => h) h
 
 /-! ## The tests of the scope
 

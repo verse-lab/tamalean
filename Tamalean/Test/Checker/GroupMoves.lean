@@ -180,8 +180,9 @@ private def run {Sig : GProtocolSignature} (registry : GRuleRegistry Sig)
 -- the leaf's equations as they stand, and decomposes an equation between pairs only where it hides
 -- a definition by a symbol with a table it splits on (`hidesDefinition`), which `mult` has not, so
 -- it stops with no move, at a leaf with a solution (`?3 = one`; `GroupUnsolved.unequated`)
-#guard run registry pairedProduct == "[substitute, substitute] [?4 = ?1, isFresh(?0), " ++
-  "pair(mult(?2, ?3), ?1) = pair(?0, ?1), ?5 = pair(mult(?2, ?3), ?1), #0 is the last position]"
+-- (the two substituted definitions are dropped: nothing else reads their metavariables)
+#guard run registry pairedProduct == "[substitute, substitute] [isFresh(?0), " ++
+  "pair(mult(?2, ?3), ?1) = pair(?0, ?1), #0 is the last position]"
 -- `isFresh(?x·?y)`: named, then solved for `?y`
 #guard run registry sortedProduct == "[solveFor, nameTerm] [?1 = mult(?2, inv(?0)), isFresh(?2)]"
 -- under xor, `isFresh(?x ⊕ ~a)`: named, then solved for `?x`

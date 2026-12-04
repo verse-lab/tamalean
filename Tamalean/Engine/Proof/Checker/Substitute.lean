@@ -18,8 +18,11 @@ anything else (`simplifySystem`, `Simplify.hs`).
 `Reduction.substitute x t` is that step, for one definition (`checkSubstituteReduction`): where
 the context has the equation of `?x` with `t`, in either orientation, and `?x` does not occur in
 `t`, its one case is the context with `?x` replaced by `t` in every other constraint
-(`Constraint.substitute`).  **The defining equation stays**, so the case says what the context
-says, of the same valuation: nothing is forgotten.  An equation the context has only below
+(`Constraint.substitute`).  **The defining equation goes where nothing else reads `?x`**
+(`dropDefinition`), as Tamarin keeps no equation for a variable it has substituted: a solution of
+the case gives `?x` the value of `t`, and is then one of the context.  Where something still reads
+`?x` (a normal-form condition or a formula the substitution leaves as it is, below), the equation
+stays, and the case says what the context says, of the same valuation.  An equation the context has only below
 symbols at which the carrier normalizes argument-wise (one of `ctxEqPairs`, which is where the
 context's definitions are read from) is a definition too; the case then states it, in front.
 
@@ -39,8 +42,8 @@ as it did.  Three kinds of constraint are, or may be, left as they are:
 * **a formula in which the replacement would be captured**: `?x` free below a binder of a
   variable of `t` (`NNFFormula.captureFree`).  It is left as it is, and not a reason to reject
   the reduction: a context's formulas bind variables of their own, and one clash should not keep
-  `?x` in every fact and node of the context.  The defining equation stays, so a reader that
-  resolves definitions still reads such a formula as it did.
+  `?x` in every fact and node of the context.  Such a formula reads `?x`, so the defining equation
+  stays, and a reader that resolves definitions still reads the formula as it did.
 
 Constraints that name no term (`edge`, `chain`) are untouched: an edge or a chain is
 two positions of two nodes' rules, and a premise it solves is that position under the substituted instance
@@ -143,6 +146,23 @@ def Constraint.substituteNormal (T : GTheory Sig) (x : TermMetaId) (t : Sig.GTer
 def isSubstEquation (x : TermMetaId) (t : Sig.GTermPattern) (c : Constraint Sig) : Bool :=
   decide (c = Constraint.eqTerm (.metaVar x) t) || decide (c = Constraint.eqTerm t (.metaVar x))
 
+/-- **`?x` is among the metavariables the constraint's meaning reads** (`Constraint.termMetas`):
+`Constraint.mentions`, but at a node, whose meaning reads the pattern of every parameter of its
+rule, and a parameter beyond the instance stands for itself (`Node.σ`). -/
+def Constraint.reads (x : TermMetaId) : Constraint Sig → Bool
+  | .node _ n => n.rule.rule.params.any fun m => (n.σ m).metas.contains x
+  | c => c.mentions x
+
+/-- **The context without the defining equation of `?x`, where nothing else reads `?x`**: every
+copy of the equation of `?x` with `t`, in either orientation, is dropped when no other constraint
+reads `?x` (`Constraint.reads`); otherwise the context stays as it is.  A solution of what remains
+gives `?x` the value of `t`, which mentions no `?x`, and so is one of the context.  Tamarin keeps
+no equation for a variable it has substituted: its equation store holds the substitution apart,
+and each proof step ends by dropping it (`cleanup`, `Theory/Constraint/Solver/ProofMethod.hs`). -/
+def dropDefinition (x : TermMetaId) (t : Sig.GTermPattern) (C : Ctx Sig) : Ctx Sig :=
+  if C.any (fun c => !isSubstEquation x t c && c.reads x) then C
+  else C.filter fun c => !isSubstEquation x t c
+
 /-- **The constraint has the equation of `?x` with `t` below symbols at which the carrier
 normalizes argument-wise**, in either orientation (`ctxEqPairs`). -/
 def hasSubstEquationBelow (T : GTheory Sig) (x : TermMetaId) (t : Sig.GTermPattern)
@@ -154,7 +174,8 @@ equation of `?x` with `t`, in either orientation.  One case: the context with `?
 `t` in every other constraint, each that changes in normal form (`Constraint.substituteNormal`).
 The equation is one the context records, which stays where it is; or one it has below symbols at
 which the carrier normalizes argument-wise (`ctxEqPairs`), which the case then states in
-front.  The case has no name the
+front.  Either way the equation then goes where no other constraint of the case reads `?x`
+(`dropDefinition`).  The case has no name the
 context lacks, but those of `t` where the case states the equation, so its supply is the
 context's, raised above the equation's names there.
 
@@ -167,12 +188,13 @@ def checkSubstituteReduction (registry : GRuleRegistry Sig) (next : Supply) (ctx
   if t.metas.contains x then none
   -- the equation itself: where the plan says it is, else anywhere in the context
   else if (ctx[pos]?.any (isSubstEquation x t) || ctx.any (isSubstEquation x t)) then
-    some [(next, ctx.map (Constraint.substituteNormal registry.theory x t))]
+    some [(next, dropDefinition x t (ctx.map (Constraint.substituteNormal registry.theory x t)))]
   -- the equation below argument-wise symbols: where the plan says it is, else anywhere
   else if (ctx[pos]?.any (hasSubstEquationBelow registry.theory x t)
       || ctx.any (hasSubstEquationBelow registry.theory x t)) then
-    some [next.case registry.theory [Constraint.eqTerm (.metaVar x) t]
-      (ctx.map (Constraint.substituteNormal registry.theory x t))]
+    let c := next.case registry.theory [Constraint.eqTerm (.metaVar x) t]
+      (ctx.map (Constraint.substituteNormal registry.theory x t))
+    some [(c.1, dropDefinition x t c.2)]
   else none
 
 end Tamalean.Core.Refutation.Checker

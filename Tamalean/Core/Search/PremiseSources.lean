@@ -813,7 +813,7 @@ def SeedRealizedOnReached (registry : GRuleRegistry Sig) : Prop :=
     ∀ {dt : GDetailedTrace Sig} {tv : Sig.TermValuation} {iv : TimeValuation}
       {π : Nat → Nat → Option (Nat × Nat)},
       (∀ c ∈ ctx, c.isLast = false → c.holds registry dt tv iv π) →
-      ∀ c ∈ ctx₀, c.isLast = false → c.holds registry dt tv iv π
+      ∃ tv' : Sig.TermValuation, ∀ c ∈ ctx₀, c.isLast = false → c.holds registry dt tv' iv π
 
 /-- **Every context the checker reaches from a seed without records of opened existentials keeps
 the invariant of the records** (`solvedInv`): the conclusion of `Reached.holds_solvedInv`, for any

@@ -339,6 +339,7 @@ theorem normalOrigins_rewrites (registry : GRuleRegistry Sig) (sources : List (G
       · cases hd
       · rw [List.mem_singleton.mp hd]
         exact trivial
+  drop _ h := LocalInv.drop_of_const (fun h => h) h
 
 /-- **Every replacement keeps the invariant**: the conditions it adds are a table's case's
 (`ReplaceFits.tabled`). -/

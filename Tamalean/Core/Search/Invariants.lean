@@ -329,25 +329,48 @@ theorem keeps (registry : GRuleRegistry Sig) [E : RegistryEvidence registry]
     Piece.Keeps.and (binders_keeps registry h₇.right.left p)
       (followed_keeps registry h₇.right.right p)
 
+/-- The invariants of the graph read no equation: a node's rule, the node at a chain's slots, an
+edge or a chain from a node's slot. -/
+theorem nodesOfRegistryInv_readsNoEquation (registry : GRuleRegistry Sig) :
+    (nodesOfRegistryInv registry).ReadsNoEquation :=
+  LocalInv.ReadsNoEquation.of_const fun h => h
+
+theorem chainStartsInv_readsNoEquation : (chainStartsInv (Sig := Sig)).ReadsNoEquation :=
+  fun h hC s k t l hc => by
+    obtain ⟨n, hn, hr⟩ := h s k t l hc
+    exact ⟨n, hC _ hn (by simp [Constraint.cat]), hr⟩
+
+theorem chainsAtKDInv_readsNoEquation : (chainsAtKDInv (Sig := Sig)).ReadsNoEquation :=
+  fun h hC s k t l hc => by
+    obtain ⟨⟨n, hn, hk⟩, m, hm, hl⟩ := h s k t l hc
+    exact ⟨⟨n, hC _ hn (by simp [Constraint.cat]), hk⟩, m, hC _ hm (by simp [Constraint.cat]), hl⟩
+
+theorem followedInv_readsNoEquation : (followedInv (Sig := Sig)).ReadsNoEquation :=
+  fun h hC s n hc ha hkd => by
+    obtain ⟨k, t, l, h' | h'⟩ := h s n hc ha hkd
+    · exact ⟨k, t, l, .inl (hC _ h' (by simp [Constraint.cat]))⟩
+    · exact ⟨k, t, l, .inr (hC _ h' (by simp [Constraint.cat]))⟩
+
 /-- **The substitution keeps the conjunction**, for every carrier: the shape tests by themselves,
 the invariants of the graph for free, the edges, the actions, the logged `KU` premises and the side
 conditions because it keeps every normal form, and the invariants of formulas because it captures
 nowhere. -/
 theorem rewrites (registry : GRuleRegistry Sig) : (conjunction registry).Rewrites registry :=
   (shape_rewrites registry).andWhere <|
-    (LocalInv.Rewrites.of_shape (nodesOfRegistryInv_keptByShape registry) rfl).rewritesWhere.and <|
+    (LocalInv.Rewrites.of_shape (nodesOfRegistryInv_keptByShape registry) rfl
+      (nodesOfRegistryInv_readsNoEquation registry)).rewritesWhere.and <|
     (takersCover_rewrites registry).rewritesWhere.and <|
     (sidesRecorded_rewrites registry).rewritesWhere.and <|
     (unified_rewrites registry).rewritesWhere.and <|
     (kuLogged_rewrites registry).rewritesWhere.and <|
     (normalConditions_rewrites registry).rewritesWhere.and <|
-    (LocalInv.Rewrites.of_shape chainStartsInv_keptByShape rfl).rewritesWhere.and <|
-    (LocalInv.Rewrites.of_shape chainsAtKDInv_keptByShape rfl).rewritesWhere.and <|
+    (LocalInv.Rewrites.of_shape chainStartsInv_keptByShape rfl chainStartsInv_readsNoEquation).rewritesWhere.and <|
+    (LocalInv.Rewrites.of_shape chainsAtKDInv_keptByShape rfl chainsAtKDInv_readsNoEquation).rewritesWhere.and <|
     (guarded_rewrites registry).and <|
     (guardsArgwise_rewrites registry).and <|
     (decided_rewrites registry).and <|
     (binders_rewrites registry).and
-      (LocalInv.Rewrites.of_shape followedInv_keptByShape rfl).rewritesWhere
+      (LocalInv.Rewrites.of_shape followedInv_keptByShape rfl followedInv_readsNoEquation).rewritesWhere
 
 /-- **Every replacement keeps the conjunction**, for every carrier: the shape tests where the
 context passes them, the invariants of the graph and of formulas for free, the edges, the

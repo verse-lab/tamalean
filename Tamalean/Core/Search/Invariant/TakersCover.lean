@@ -143,6 +143,7 @@ theorem takersCover_rewrites (registry : GRuleRegistry Sig) :
       · cases hd
       · rw [List.mem_singleton.mp hd] at hn
         cases hn
+  drop _ h := LocalInv.drop_of_const (fun h => h) h
 
 /-- **Every replacement keeps the invariant**: it adds and drops no node. -/
 theorem takersCover_replaces (registry : GRuleRegistry Sig) :

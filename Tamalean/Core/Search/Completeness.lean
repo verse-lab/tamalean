@@ -3478,12 +3478,12 @@ theorem BuiltFromSolved.violates {registry : GRuleRegistry Sig}
     (hB : BuiltFromSolved registry D lemmas ctx₀ l w rz) :
     satisfiesB registry.theory (labelsD registry w) φ.neg = true := by
   obtain ⟨tv, iv, π, hπ, hreal⟩ := C.builtRealized S hlem hB
-  have hseed := C.seedRealized _
+  obtain ⟨tv', hseed⟩ := C.seedRealized _
     (hB.1.reachable.reached (SearchNamesUnprimed.of_scope C.invariant C.search S))
     fun c hc hl => hreal c (Ctx.mem_withoutLast.mpr ⟨hc, hl⟩)
   rw [← labelsOf_traceOfD]
   exact eval.seedNegation _ hB.validTrace
-    ⟨tv, iv, π, hπ, fun c hc => have h := Ctx.mem_withoutLast.mp hc; hseed c h.1 h.2⟩
+    ⟨tv', iv, π, hπ, fun c hc => have h := Ctx.mem_withoutLast.mp hc; hseed c h.1 h.2⟩
 
 /-- **A solved leaf yields an attack, whatever the criteria on top of the built-in ones.**  At a leaf the search reaches
 from `ctx₀`, the seed of the negation of the lemma `φ`, and leaves open, and that passes the
@@ -5943,6 +5943,42 @@ theorem eq_of_mem_ctxDefs {T : GTheory Sig} {ctx : Ctx Sig} {x : TermMetaId}
   have := List.inj_on_of_nodup_map (ctxDefs_nodup T ctx) ht hu rfl
   simpa using this
 
+/-- A filter of a list as long as the context and other than it is not the context. -/
+theorem filter_ne_of_length {p : Constraint Sig → Bool} {D ctx : Ctx Sig}
+    (hlen : D.length = ctx.length) (hne : D ≠ ctx) : D.filter p ≠ ctx := fun h => by
+  have hl : (D.filter p).length = D.length := by rw [h, hlen]
+  exact hne ((List.filter_eq_self.mpr (List.length_filter_eq_length_iff.mp hl)).symm.trans h)
+
+/-- **A dropped definition does not make a changed context the context again**: what remains is
+a part of a list as long as the context, and other than it. -/
+theorem dropDefinition_ne_of_length {x : TermMetaId} {t : Sig.GTermPattern} {D ctx : Ctx Sig}
+    (hlen : D.length = ctx.length) (hne : D ≠ ctx) : dropDefinition x t D ≠ ctx := by
+  rcases dropDefinition_cases x t D with he | ⟨he, -⟩
+  · rw [he]; exact hne
+  · rw [he]; exact filter_ne_of_length hlen hne
+
+/-- **…and so with the definition stated in front**: where the drop keeps the definition in front,
+the case is longer than the context; where it drops it, what remains is a part of the rest. -/
+theorem dropDefinition_cons_ne {T : GTheory Sig} {x : TermMetaId} {t : Sig.GTermPattern}
+    {D ctx : Ctx Sig} (hlen : D.length = ctx.length) (hne : D ≠ ctx) :
+    dropDefinition x t ((Constraint.eqTerm (.metaVar x) t).toNormal T :: D) ≠ ctx := by
+  rcases dropDefinition_cases x t ((Constraint.eqTerm (.metaVar x) t).toNormal T :: D) with
+    he | ⟨he, hrest⟩
+  · rw [he]
+    intro h
+    have := congrArg List.length h
+    simp only [List.length_cons] at this
+    omega
+  · rw [he]
+    cases hq : isSubstEquation x t ((Constraint.eqTerm (.metaVar x) t).toNormal T)
+    · exfalso
+      have := hrest _ List.mem_cons_self hq
+      rcases Constraint.toNormal_eqTerm T (.metaVar x) t with h' | h' <;> rw [h'] at this <;>
+        simp [normNodeTerm_metaVar, Constraint.eqTerm, Constraint.termMetas, NNFFormula.termMetas,
+          NNFFormula.toTrace, FormulaAtom.toTrace, TraceFormula.termMetas] at this
+    · rw [List.filter_cons_of_neg (by simp [hq])]
+      exact filter_ne_of_length hlen hne
+
 /-- **The substitution of a pending definition is a move**: where the search substitutes
 definitions, `(x, t)` is a definition it substitutes (`substitutable`), and a constraint of the
 context other than that definition's equation mentions `?x` and changes when `?x` is replaced, as
@@ -5975,10 +6011,10 @@ theorem substitutionMove?_isSome {registry : GRuleRegistry Sig} {D : CriteriaDat
       (checkSubstituteReduction_isSome (next := next) (pos := substitutePos registry.theory ctx x t)
         hxt' (.inr (.inr hdef)))
     rcases checkSubstituteReduction_cases hcs with ⟨rfl, -⟩ | ⟨rfl, -⟩
-    · exact ⟨_, hcs, map_ne_self_of_mem hc hch⟩
-    · refine ⟨_, hcs, fun h => ?_⟩
-      have := congrArg List.length h
-      simp [Supply.case] at this
+    · exact ⟨_, hcs, dropDefinition_ne_of_length (List.length_map _) (map_ne_self_of_mem hc hch)⟩
+    · refine ⟨_, hcs, ?_⟩
+      simp only [Supply.case, List.map_cons, List.map_nil, List.cons_append, List.nil_append]
+      exact dropDefinition_cons_ne (List.length_map _) (map_ne_self_of_mem hc hch)
   obtain ⟨c', hc', hc'ne⟩ := hcs
   unfold substitutionMove?
   simp only [he, Bool.not_true, Bool.false_eq_true, ↓reduceIte]

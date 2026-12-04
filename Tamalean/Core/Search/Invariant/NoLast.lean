@@ -97,6 +97,7 @@ theorem noLast_rewrites (registry : GRuleRegistry Sig) :
       · cases hd
       · rw [List.mem_singleton.mp hd]
         rfl
+  drop _ h := LocalInv.drop_of_const (fun h => h) h
 
 /-- **Every replacement keeps the invariant**: it adds only equations, sort conditions and
 normal-form conditions (`ReplaceFits.added`). -/

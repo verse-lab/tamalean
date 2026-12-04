@@ -971,9 +971,10 @@ error:   fuel 0 to 2: 1 open, 0 solved, 0 with a trace, 0 of them rejected
   fuel 7: 4 open, 2 solved, 3 with a trace, 1 of them rejected
   fuel 8: 5 open, 3 solved, 3 with a trace, 0 of them rejected
   fuel 9: 7 open, 3 solved, 3 with a trace, 0 of them rejected
-  fuel 10 to 11: 6 open, 5 solved, 5 with a trace, 0 of them rejected
+  fuel 10: 7 open, 5 solved, 5 with a trace, 0 of them rejected
+  fuel 11: 6 open, 5 solved, 5 with a trace, 0 of them rejected
   fuel 12 to 26: 5 open, 5 solved, 5 with a trace, 0 of them rejected
-in all: 116 open leaves, 94 solved, 95 with a trace, 1 of them rejected by the check
+in all: 117 open leaves, 94 solved, 95 with a trace, 1 of them rejected by the check
 every solved leaf builds, checks, is non-redundant and realizes its leaf: yes
 -/
 #guard_msgs in
@@ -984,9 +985,10 @@ example : tamarinProperty All A B s #i. Secret(A, B, s) @ #i ==> not (Ex #j. K(s
 error:   fuel 0 to 3: 1 open, 0 solved, 0 with a trace, 0 of them rejected
   fuel 4: 2 open, 0 solved, 0 with a trace, 0 of them rejected
   fuel 5 to 6: 3 open, 1 solved, 1 with a trace, 0 of them rejected
-  fuel 7 to 8: 3 open, 2 solved, 2 with a trace, 0 of them rejected
+  fuel 7: 3 open, 2 solved, 2 with a trace, 0 of them rejected
+  fuel 8: 4 open, 2 solved, 2 with a trace, 0 of them rejected
   fuel 9 to 26: 3 open, 3 solved, 3 with a trace, 0 of them rejected
-in all: 72 open leaves, 60 solved, 60 with a trace, 0 of them rejected by the check
+in all: 73 open leaves, 60 solved, 60 with a trace, 0 of them rejected by the check
 every solved leaf builds, checks, is non-redundant and realizes its leaf: yes
 -/
 #guard_msgs in
@@ -1033,9 +1035,9 @@ example : ModuloTheory.HoldsNonRedundant registry
 error:   fuel 0: 1 open, 0 solved, 0 with a trace, 0 of them rejected
   fuel 1 to 2: 2 open, 0 solved, 0 with a trace, 0 of them rejected
   fuel 3: 3 open, 1 solved, 1 with a trace, 0 of them rejected
-  fuel 4 to 6: 3 open, 2 solved, 2 with a trace, 0 of them rejected
-  fuel 7 to 26: 2 open, 2 solved, 2 with a trace, 0 of them rejected
-in all: 57 open leaves, 47 solved, 47 with a trace, 0 of them rejected by the check
+  fuel 4 to 7: 3 open, 2 solved, 2 with a trace, 0 of them rejected
+  fuel 8 to 26: 2 open, 2 solved, 2 with a trace, 0 of them rejected
+in all: 58 open leaves, 47 solved, 47 with a trace, 0 of them rejected by the check
 every solved leaf builds, checks, is non-redundant and realizes its leaf: yes
 -/
 #guard_msgs in

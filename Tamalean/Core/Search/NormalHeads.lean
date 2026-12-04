@@ -415,6 +415,7 @@ theorem normalHeads_rewrites (registry : GRuleRegistry Sig) (H : List (Bool × S
       · cases hd
       · rw [List.mem_singleton.mp hd]
         exact .inl trivial
+  drop _ h := LocalInv.drop_of_const (fun h => h) h
 
 /-- **Every replacement keeps the invariant**, over a carrier with the law at the heads of its
 tables' normal-form patterns: the conditions it adds are a table's case's (`ReplaceFits.tabled`). -/

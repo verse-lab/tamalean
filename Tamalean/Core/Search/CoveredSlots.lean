@@ -2075,6 +2075,71 @@ theorem Guards.subst_id {ok : TimeMetaId → Prop} {φ : NNFFormula Sig} {s : Ti
     Guards ok (φ.subst σ id) s :=
   (h.subst hc).mono fun _ ⟨_, ha, _, hab⟩ => hab ▸ ha
 
+/-- Constraints that are no equality of slots leave the classes as they are. -/
+theorem foldl_classStep_filter {p : Constraint Sig → Bool} :
+    ∀ (L : Ctx Sig), (∀ c ∈ L, p c = false → ∀ a b, c ≠ .formula (.atom true (.tEq a b))) →
+      ∀ cls : List (Nat × Nat), (L.filter p).foldl classStep cls = L.foldl classStep cls
+  | [], _, _ => rfl
+  | c :: L, h, cls => by
+      have ih := foldl_classStep_filter L fun d hd => h d (List.mem_cons_of_mem _ hd)
+      cases hc : p c
+      · rw [List.filter_cons_of_neg (by simp [hc]), List.foldl_cons,
+          classStep_of_not_tEq (h c List.mem_cons_self hc), ih]
+      · rw [List.filter_cons_of_pos hc, List.foldl_cons, List.foldl_cons, ih]
+
+/-- **Dropping equations of terms keeps the invariant**: no slot equality goes, so the classes
+stay; a node and an observed action stay; and no equation of terms guards a slot. -/
+theorem SlotsCovered.filter_mEq {ctx : Ctx Sig} (hctx : SlotsCovered ctx)
+    {p : Constraint Sig → Bool}
+    (hp : ∀ c ∈ ctx, p c = false → ∃ a b, c = .formula (.atom true (.mEq a b))) :
+    SlotsCovered (ctx.filter p) := by
+  have hsame : ∀ a b, sameSlot (ctx.filter p) a b = sameSlot ctx a b := by
+    intro a b
+    simp only [sameSlot, slotClasses_eq_foldl]
+    rw [foldl_classStep_filter ctx (fun c hc hpc a b he => by
+      obtain ⟨_, _, rfl⟩ := hp c hc hpc
+      cases he)]
+  have hkeep : ∀ c ∈ ctx, (∀ a b, c ≠ .formula (.atom true (.mEq a b))) → c ∈ ctx.filter p :=
+    fun c hc hne => List.mem_filter.mpr ⟨hc, by
+      cases hpc : p c
+      · obtain ⟨a, b, rfl⟩ := hp c hc hpc
+        exact absurd rfl (hne a b)
+      · rfl⟩
+  have hcov : ∀ n s, CoveredN ctx n s → CoveredN (ctx.filter p) n s := by
+    intro n
+    induction n with
+    | zero =>
+        intro s h
+        rcases h with ⟨t, N, hN, hts⟩ | ⟨B, t, hB, hts⟩
+        · exact .inl ⟨t, N, ⟨hkeep _ hN fun _ _ h => by simp at h,
+            (hsame t s).trans hts⟩⟩
+        · exact .inr ⟨B, t, ⟨hkeep _ hB fun _ _ h => by
+            simp [Constraint.observed] at h, (hsame t s).trans hts⟩⟩
+    | succ n ih =>
+        intro s h
+        rcases h with h | ⟨ψ, hψ, hg⟩
+        · exact .inl (ih s h)
+        · refine .inr ⟨ψ, hkeep _ hψ fun a b he => ?_, hg.mono fun b hb => ih b hb⟩
+          simp only [Constraint.formula.injEq] at he
+          subst he
+          cases hg with
+          | ff _ hf => cases hf
+  intro φ hφ ha s hs
+  obtain ⟨n, hn⟩ := hctx φ (List.mem_filter.mp hφ).1 ha s hs
+  exact ⟨n, hcov n s hn⟩
+
+/-- **Dropping a definition keeps the invariant** (`SlotsCovered.filter_mEq`). -/
+theorem SlotsCovered.dropDefinition {C : Ctx Sig} (h : SlotsCovered C) (x : TermMetaId)
+    (t : Sig.GTermPattern) : SlotsCovered (dropDefinition x t C) := by
+  rcases dropDefinition_cases x t C with he | ⟨he, -⟩
+  · rwa [he]
+  · rw [he]
+    refine h.filter_mEq fun c _ hc => ?_
+    simp only [Bool.not_eq_false', isSubstEquation, Bool.or_eq_true, decide_eq_true_eq] at hc
+    rcases hc with rfl | rfl
+    · exact ⟨_, _, rfl⟩
+    · exact ⟨_, _, rfl⟩
+
 theorem substitute_covered {x : TermMetaId} {t : Sig.GTermPattern} {pos : Nat} {next : Supply}
     {ctx : Ctx Sig} {cases : List (Supply × Ctx Sig)} (hctx : SlotsCovered ctx)
     (registry : GRuleRegistry Sig) (hs : registry.theory.constructorStructural = true)
@@ -2121,11 +2186,13 @@ theorem substitute_covered {x : TermMetaId} {t : Sig.GTermPattern} {pos : Nat} {
   rcases checkSubstituteReduction_cases h with ⟨rfl, -⟩ | ⟨rfl, -⟩
   · intro c hc
     rw [List.mem_singleton.mp hc]
-    dsimp only
+    refine SlotsCovered.dropDefinition ?_ x t
     rw [hmap]
     exact hY
   · intro c hc
-    rw [List.mem_singleton.mp hc, Supply.case_of_structural hs]
+    rw [List.mem_singleton.mp hc]
+    refine SlotsCovered.dropDefinition ?_ x t
+    rw [Supply.case_of_structural hs]
     dsimp only
     rw [hmap]
     exact hY.append_plain (by simp)

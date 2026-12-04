@@ -3986,18 +3986,27 @@ def substCtxShared? (T : GTheory Sig) (x : TermMetaId) (t : Sig.GTermPattern) :
 
 /-- **The case of `substitute x t` at `ctx`, where it changes the context**: the one case of the
 checker's reduction (`checkSubstituteReduction`), computed in one pass that shares what it leaves
-alone (`substCtxShared?`), and `none` where the reduction does not apply or its case is the
-context (`substituteCase?_eq_some`).  Where the context has the equation below argument-wise
-symbols only, the case states it in front, and so differs from the context. -/
+alone (`substCtxShared?`), without the defining equation where nothing else reads `?x`
+(`dropDefinition`), and `none` where the reduction does not apply or its case is the context
+(`substituteCase?_eq_some`).  Where no constraint changes, the case is the context unless the drop
+takes the equation, which shortens it.  Where the context has the equation below argument-wise
+symbols only, the case states it in front; it is compared with the context only where the drop
+leaves it as long. -/
 def substituteCase? (registry : GRuleRegistry Sig) (next : Supply) (ctx : Ctx Sig)
     (x : TermMetaId) (t : Sig.GTermPattern) (pos : Nat) : Option (Supply × Ctx Sig) :=
   if t.metas.contains x then none
   else if (ctx[pos]?.any (isSubstEquation x t) || ctx.any (isSubstEquation x t)) then
-    (substCtxShared? registry.theory x t ctx).map fun c => (next, c)
+    match substCtxShared? registry.theory x t ctx with
+    | some c => some (next, dropDefinition x t c)
+    | none =>
+        let d := dropDefinition x t ctx
+        if d.length == ctx.length then none else some (next, d)
   else if (ctx[pos]?.any (hasSubstEquationBelow registry.theory x t)
       || ctx.any (hasSubstEquationBelow registry.theory x t)) then
-    some (next.case registry.theory [Constraint.eqTerm (.metaVar x) t]
-      ((substCtxShared? registry.theory x t ctx).getD ctx))
+    let c := next.case registry.theory [Constraint.eqTerm (.metaVar x) t]
+      ((substCtxShared? registry.theory x t ctx).getD ctx)
+    let d := dropDefinition x t c.2
+    if d.length == ctx.length && d == ctx then none else some (c.1, d)
   else none
 
 /-- **The substitution of the definition `?x = t`**, as the substitution tier takes it

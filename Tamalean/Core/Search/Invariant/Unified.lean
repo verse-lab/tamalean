@@ -7,6 +7,9 @@ import Tamalean.Core.Normalized.NodeNormalSound
 import Tamalean.Core.Proof.Checker.RedundancyCheckerSound
 import Tamalean.Core.Search.Invariant.Decompositions
 import Tamalean.Core.Proof.Constraints.OpenEqualitySound
+import Tamalean.Core.Proof.Constraints.ExpandSound
+import Tamalean.Core.Proof.Checker.SubstituteSound
+import Tamalean.Core.Normalized.NodeSound
 
 /-!
 # Every edge joins one fact, and every action is observed, under every solution of the equations
@@ -748,12 +751,159 @@ theorem unified_keeps (registry : GRuleRegistry Sig) [RegistryEvidence registry]
       fun _ hd => (List.mem_append.mp hd).elim (fun h => hp h) fun h => hctx h).good
   all_goals exact Piece.keeps_of_framed registry sources rfl
 
+/-! ## A definition dropped
+
+Where a substitution drops the defining equation of `?x` (`dropDefinition`), a solution of what
+remains, with `?x` given the value of `t`, solves the context (`unifies_dropDefinition`): no other
+constraint has `?x` among the metavariables of its meaning.  The patterns the invariants compare
+are those of the remaining constraints, a node's facts and actions among them, so the extension
+gives them the values they had (`evalT_update_of_not_mem`, `Node.not_mem_metas_premise`). -/
+
+/-- **A pattern without `?x` keeps its value when `?x` changes.** -/
+theorem _root_.Tamalean.Core.GTermPattern.evalT_update_of_not_mem {T : GTheory Sig}
+    {p : Sig.GTermPattern} {θ : Sig.TermValuation} {x : TermMetaId} {v : Sig.GTerm}
+    (h : x ∉ p.metas) : p.evalT T (Function.update θ x v) = p.evalT T θ := by
+  unfold GTermPattern.evalT
+  rw [GTermPattern.eval_congr (tv₂ := θ) p fun m hm => Function.update_of_ne (fun he => h (by rw [← he]; exact hm)) _ _]
+
+theorem _root_.Tamalean.Core.GFactPattern.evalT_update_of_not_mem {T : GTheory Sig}
+    {F : GFactPattern Sig} {θ : Sig.TermValuation} {x : TermMetaId} {v : Sig.GTerm}
+    (h : x ∉ F.metas) : F.evalT T (Function.update θ x v) = F.evalT T θ :=
+  GFactPattern.evalT_congr T F fun m hm => Function.update_of_ne (fun he => h (by rw [← he]; exact hm)) _ _
+
+theorem _root_.Tamalean.Core.GActionPattern.evalT_update_of_not_mem {T : GTheory Sig}
+    {A : GActionPattern Sig} {θ : Sig.TermValuation} {x : TermMetaId} {v : Sig.GTerm}
+    (h : x ∉ A.metas) : A.evalT T (Function.update θ x v) = A.evalT T θ :=
+  GActionPattern.evalT_congr T A fun m hm => Function.update_of_ne (fun he => h (by rw [← he]; exact hm)) _ _
+
+/-- A premise of a node has no metavariable the node does not mention. -/
+theorem _root_.Tamalean.Core.Refutation.Checker.Node.not_mem_metas_premise {n : Node Sig}
+    {x : TermMetaId} (hx : x ∉ n.metas) {l : Nat} {G : GFactPattern Sig}
+    (h : n.premise? l = some G) : x ∉ G.metas := fun hm => by
+  obtain ⟨P, hP, rfl⟩ := Option.map_eq_some_iff.mp h
+  obtain ⟨m, hm, hxm⟩ := GFactPattern.mem_metas_subst_of _ P hm
+  exact hx (Node.mem_metas_of_param (Node.mem_params_of_premise (List.mem_of_getElem? hP) m hm) hxm)
+
+/-- A conclusion of a node has no metavariable the node does not mention. -/
+theorem _root_.Tamalean.Core.Refutation.Checker.Node.not_mem_metas_conclusion {n : Node Sig}
+    {x : TermMetaId} (hx : x ∉ n.metas) {k : Nat} {F : GFactPattern Sig}
+    (h : n.conclusion? k = some F) : x ∉ F.metas := fun hm => by
+  obtain ⟨P, hP, rfl⟩ := Option.map_eq_some_iff.mp h
+  obtain ⟨m, hm, hxm⟩ := GFactPattern.mem_metas_subst_of _ P hm
+  exact hx (Node.mem_metas_of_param
+    (Node.mem_params_of_conclusion (List.mem_of_getElem? hP) m hm) hxm)
+
+/-- An action of a node has no metavariable the node does not mention. -/
+theorem _root_.Tamalean.Core.Refutation.Checker.Node.not_mem_metas_action {n : Node Sig}
+    {x : TermMetaId} (hx : x ∉ n.metas) {A : GActionPattern Sig} (h : A ∈ n.actions) :
+    x ∉ A.metas := fun hm => by
+  obtain ⟨P, hP, rfl⟩ := List.mem_map.mp h
+  obtain ⟨m, hm, hxm⟩ := GActionPattern.mem_metas_subst_of _ P hm
+  exact hx (Node.mem_metas_of_param (Node.mem_params_of_action hP m hm) hxm)
+
+/-- An observed action has no metavariable its constraint does not have. -/
+theorem not_mem_metas_of_observed {B : GActionPattern Sig} {j : TimeMetaId} {x : TermMetaId}
+    (h : x ∉ (Constraint.observed B j).termMetas) : x ∉ B.metas := by
+  simpa [Constraint.observed, Constraint.termMetas, NNFFormula.termMetas, NNFFormula.toTrace,
+    FormulaAtom.toTrace, TraceFormula.termMetas] using h
+
+/-- **A solution of the context without the defining equation of `?x`, with `?x` given the value
+of `t`, solves the context**: the equation then holds, since `t` does not mention `?x`, and no other
+equation mentions `?x`. -/
+theorem unifies_dropDefinition {T : GTheory Sig} {x : TermMetaId} {t : Sig.GTermPattern}
+    {C : Ctx Sig} (hf : DropFits x t C) {θ : Sig.TermValuation}
+    (hθ : Unifies T θ (C.filter fun c => !isSubstEquation x t c)) :
+    Unifies T (Function.update θ x (t.eval θ)) C := by
+  intro a b hab
+  cases hs : isSubstEquation x t (.formula (.atom true (.mEq a b)))
+  · have hm := hf.2 _ hab hs
+    have ha : x ∉ a.metas := fun h => hm (by
+      simp [Constraint.termMetas, NNFFormula.termMetas, NNFFormula.toTrace, FormulaAtom.toTrace,
+        TraceFormula.termMetas, h])
+    have hb : x ∉ b.metas := fun h => hm (by
+      simp [Constraint.termMetas, NNFFormula.termMetas, NNFFormula.toTrace, FormulaAtom.toTrace,
+        TraceFormula.termMetas, h])
+    rw [GTermPattern.evalT_update_of_not_mem ha, GTermPattern.evalT_update_of_not_mem hb]
+    exact hθ a b (List.mem_filter.mpr ⟨hab, by simp [hs]⟩)
+  · have ht := GTermPattern.evalT_update_of_not_mem (T := T) (θ := θ) (v := t.eval θ) hf.1
+    have hxv : (GTermPattern.metaVar x : Sig.GTermPattern).evalT T
+        (Function.update θ x (t.eval θ)) = t.evalT T θ := by
+      simp [GTermPattern.evalT, GTermPattern.eval]
+    simp only [isSubstEquation, Constraint.eqTerm, Bool.or_eq_true, decide_eq_true_eq,
+      Constraint.formula.injEq, NNFFormula.atom.injEq, FormulaAtom.mEq.injEq, true_and] at hs
+    rcases hs with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
+    · rw [hxv, ht]
+    · rw [hxv, ht]
+
+/-- **Two patterns without `?x` that every solution of the context makes one stay so without the
+defining equation**: a solution of what remains, extended at `?x` (`unifies_dropDefinition`). -/
+theorem evalT_eq_of_dropDefinition {T : GTheory Sig} {x : TermMetaId} {t : Sig.GTermPattern}
+    {C : Ctx Sig} (hf : DropFits x t C) {α : Type} {f g : Sig.TermValuation → α}
+    (hf' : ∀ θ, f (Function.update θ x (t.eval θ)) = f θ)
+    (hg' : ∀ θ, g (Function.update θ x (t.eval θ)) = g θ)
+    (h : ∀ θ, Unifies T θ C → f θ = g θ) :
+    ∀ θ, Unifies T θ (C.filter fun c => !isSubstEquation x t c) → f θ = g θ := fun θ hθ => by
+  rw [← hf' θ, ← hg' θ]
+  exact h _ (unifies_dropDefinition hf hθ)
+
+/-- A constraint the drop keeps is the context's, and has no `?x` in its meaning. -/
+theorem mem_filter_drop {x : TermMetaId} {t : Sig.GTermPattern} {C : Ctx Sig} (hf : DropFits x t C)
+    {c : Constraint Sig} (hc : c ∈ C.filter fun c => !isSubstEquation x t c) :
+    c ∈ C ∧ x ∉ c.termMetas := by
+  have ⟨hc, hne⟩ := List.mem_filter.mp hc
+  exact ⟨hc, hf.2 c hc (by simpa using hne)⟩
+
+/-- A constraint of the context that is no equation stays. -/
+theorem mem_filter_drop_of_cat {x : TermMetaId} {t : Sig.GTermPattern} {C : Ctx Sig}
+    {c : Constraint Sig} (hc : c ∈ C) (hcat : c.cat ≠ .equation) :
+    c ∈ C.filter fun c => !isSubstEquation x t c :=
+  List.mem_filter.mpr ⟨hc, by
+    cases he : isSubstEquation x t c
+    · rfl
+    · exact absurd (cat_of_isSubstEquation he) hcat⟩
+
+/-- **Dropping a definition keeps the invariant**: an observation and the nodes at an edge's
+slots are no equations, and stay; every pattern compared is one of a remaining constraint, without
+`?x`. -/
+theorem unified_drop {T : GTheory Sig} {x : TermMetaId} {t : Sig.GTermPattern} {C : Ctx Sig}
+    (hf : DropFits x t C) (h : (unifiedInv T).Holds C) :
+    (unifiedInv T).Holds (C.filter fun c => !isSubstEquation x t c) := by
+  intro c hc
+  obtain ⟨hcC, hxc⟩ := mem_filter_drop hf hc
+  obtain ⟨h1, h2⟩ := h c hcC
+  refine ⟨fun s n hn A hA => ?_, fun s k u l he => ?_⟩
+  · subst hn
+    obtain ⟨B, hB, hu⟩ := h1 s n rfl A hA
+    have hxA := Node.not_mem_metas_action (n := n) hxc hA
+    have hxB := not_mem_metas_of_observed (hf.2 _ hB (by
+      cases he : isSubstEquation x t (Constraint.observed B s)
+      · rfl
+      · exact absurd (cat_of_isSubstEquation he) (by simp [Constraint.observed, Constraint.cat])))
+    exact ⟨B, mem_filter_drop_of_cat hB (by simp [Constraint.observed, Constraint.cat]),
+      evalT_eq_of_dropDefinition hf (fun _ => GActionPattern.evalT_update_of_not_mem hxA)
+        (fun _ => GActionPattern.evalT_update_of_not_mem hxB) hu⟩
+  · obtain ⟨n, n', F, G, hn, hn', hF, hG, hu⟩ := h2 s k u l he
+    have hnx : x ∉ n.metas := hf.2 _ hn (by
+      cases he : isSubstEquation x t (Constraint.node s n)
+      · rfl
+      · exact absurd (cat_of_isSubstEquation he) (by simp [Constraint.cat]))
+    have hnx' : x ∉ n'.metas := hf.2 _ hn' (by
+      cases he : isSubstEquation x t (Constraint.node u n')
+      · rfl
+      · exact absurd (cat_of_isSubstEquation he) (by simp [Constraint.cat]))
+    exact ⟨n, n', F, G, mem_filter_drop_of_cat hn (by simp [Constraint.cat]),
+      mem_filter_drop_of_cat hn' (by simp [Constraint.cat]), hF, hG,
+      evalT_eq_of_dropDefinition hf
+        (fun _ => GFactPattern.evalT_update_of_not_mem (Node.not_mem_metas_conclusion hnx hF))
+        (fun _ => GFactPattern.evalT_update_of_not_mem (Node.not_mem_metas_premise hnx' hG)) hu⟩
+
 /-- **The substitution of a definition keeps the invariant**, for every carrier: it keeps the
 defining equation, which every solution of the case solves (`unifiedIn_substitute`). -/
 theorem unified_rewrites (registry : GRuleRegistry Sig) :
     (unifiedInv registry.theory).Rewrites registry where
   substitute hf hu := holds_unifiedInv.mpr
     (unifiedIn_substitute registry hf.equations (holds_unifiedInv.mp hu) hf.solves)
+  drop hf h := unified_drop hf h
 
 /-- **Every replacement keeps the invariant**: it keeps every node, edge and observation, and
 every solution of its equations solves those of its context (`ReplaceFits.solves`). -/
