@@ -3067,17 +3067,68 @@ def beforeFirstStep (ctx : Ctx Sig) : Bool :=
     | .formula _ | .termCondition _ => true
     | _ => false
 
+/-- **A part of an equation that hides a definition the evaluation reads**: a metavariable facing
+an application of a symbol with a table the search splits on (`splitVariantsOf`), in either
+orientation, whose equation the context `ctx` (an expansion) does not have as it stands.  The
+definitions read it off the equation it is part of (`ctxEqPairs`), but the evaluation of a
+definition (`defVariants`) replaces the definition's own equation. -/
+def hidesDefinition (T : GTheory Sig) (ctx : Ctx Sig) (p q : Sig.GTermPattern) : Bool :=
+  match p, q with
+  | .metaVar _, .func h as | .func h as, .metaVar _ =>
+      (splitVariantsOf T h as.length).isSome && !ctx.contains (Constraint.eqTerm p q)
+        && !ctx.contains (Constraint.eqTerm q p)
+  | _, _ => false
+
+/-- **The equations between pairs to decompose past the first step**: `decomposeTermEq l r` for an
+equation of the context `ctx` (an expansion) between two applications of one symbol at one arity
+that the checker decomposes (`sharpTermGate`: a symbol at which the carrier normalizes
+argument-wise, any constructor over a structural carrier), where
+
+* an equation of two different arguments is not in the context, as it stands: every context the
+  search reaches is in normal form (`OpenReachable.normal`), and the arguments of an equation in
+  normal form between applications of an argument-wise symbol are normal forms
+  (`toNormal_eqTerm_arg`), so the checker writes that equation as it stands, and the test is the
+  search's progress test (`progresses`) on the case the checker would build, without normalizing
+  a term;
+* and the equation, split along argument-wise heads as the definitions read it (`alignArgwise`),
+  hides a definition the evaluation reads (`hidesDefinition`).
+
+Tamarin keeps no equation between pairs: it solves an equation by unification where it adds it,
+and solves the equation store again after every substitution (`solveTermEqs`, the store's
+`simp`).  Here a substitution makes one: `?5 = <?0, ?1>` next to `?5 = <exp(?2, ?3), ?4>` becomes
+`<exp(?2, ?3), ?4> = <?0, ?1>`.  The definitions read `?0 = exp(?2, ?3)` off it, but the
+evaluation of a definition replaces the definition's own equation, which only the decomposition
+writes.  Every other such equation is left as it is: the definitions read through it already, and
+a decomposition adds the equations of the arguments next to it (`decomposeTermEq`), where
+Tamarin's unification replaces it.  Decomposing every one, level by level, made the contexts of
+WireGuard's searches grow, and their searches slower by 15 to 20%. -/
+def argwiseEquationMoves (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : List (Reduction Sig) :=
+  (eqTermList ctx).filterMap fun (l, r) =>
+    match l, r with
+    | .func f as, .func g bs =>
+        if f = g && as.length == bs.length && sharpTermGate registry (.func f as)
+            && (as.zip bs).any (fun (a, b) =>
+              a != b && !ctx.contains (Constraint.eqTerm a b))
+            && (alignArgwise registry.theory.argwise alignDepth l r).any (fun (p, q) =>
+              hidesDefinition registry.theory ctx p q)
+        then some (.decomposeTermEq l r) else none
+    | _, _ => none
+
 /-- **The goal's equations, solved first.**  Before the first step, the equations of the
 context — its antecedent's `s = t`, and those the negated consequent or an instance adds —
 are applied to its observations, as Tamarin's simplifier solves the equations of a constraint
 system by unification and substitutes the unifier before it solves any goal: an equation
 between same-headed constructor applications is decomposed (`decomposeTermEq`), and an
 observation is rewritten along an equation that defines a metavariable (one of `ctxDefs`,
-which are acyclic), toward the definition (`rewriteObserved`).  A context without equations,
-or past its first step, has none of these moves. -/
+which are acyclic), toward the definition (`rewriteObserved`).  Past the first step, an
+equation between two applications of one symbol at which the carrier normalizes argument-wise
+that is not decomposed yet, and that hides a definition the evaluation reads, is decomposed
+(`argwiseEquationMoves`), as Tamarin's equation store splits an equation between pairs after every
+substitution.  A context without equations has
+none of these moves. -/
 def equationMoves (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : List (Reduction Sig) :=
   let ctx := readCtx ctx
-  if !beforeFirstStep ctx then [] else
+  if !beforeFirstStep ctx then argwiseEquationMoves registry ctx else
   let eqs := eqTermList ctx
   if eqs.isEmpty then [] else
   let defs := ctxDefs registry.theory ctx

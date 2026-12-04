@@ -310,35 +310,63 @@ example :
       = ["defVariants"] := by decide
 
 /-- A sorted metavariable whose definition is read off an equation between pairs is not evaluated:
-the evaluation replaces an equation of the context as it stands, and there is none.  A residual
-case of the gap on sort conditions (`SortResidual.unequated`); with the definition's own equation
+the evaluation replaces an equation of the context as it stands, and there is none.  The search
+decomposes the equation first (`argwiseEquationMoves`, below); with the definition's own equation
 the evaluation is a move (the example above). -/
 example :
     evaluationMoves registry
       [isFresh 0, eq (pairP (mv 0) (mv 1)) (pairP (expP g (mv 3)) (mv 4))] = [] := by decide
 
-/- Past the first step (a `last` constraint), the substitution reaches that case from a
-metavariable equated with two pairs, `isFresh(?0)`, `?5 = <?0, ?1>`, `?5 = <exp(?2, ?3), ?4>`, and
-the search stops at an open leaf with no move, which has a solution (`?3 = one`). -/
+/-- Past the first step (a `last` constraint), the substitution makes such an equation from a
+metavariable equated with two pairs: `isFresh(?0)`, `?5 = <?0, ?1>` and `?5 = <exp(?2, ?3), ?4>`
+become `<exp(?2, ?3), ?1> = <?0, ?1>`.  **The search decomposes it** (`decomposeTermEq`, from
+`equationMoves`), as Tamarin's equation store splits an equation between pairs after every
+substitution; its case has `exp(?2, ?3) = ?0`, whose evaluation is then a move. -/
+def pairsEquated : Ctx protocolSig :=
+  [isFresh 0, eq (pairP (expP (mv 2) (mv 3)) (mv 1)) (pairP (mv 0) (mv 1)),
+    eq (mv 5) (pairP (expP (mv 2) (mv 3)) (mv 1)), eq (mv 4) (mv 1), .last ⟨0⟩]
+
+example : (equationMoves registry pairsEquated).map reductionTag = ["decomposeTermEq"] := by
+  decide
+
+/- From the start, the search substitutes twice, decomposes the equation between pairs, evaluates
+the definition of `?0`, and reaches a leaf that passes the solved check: the leaf has a solution
+(`?3 = one`, `?2` a fresh name), and the search no longer stops before it with no move. -/
 #guard match synthPlanE registry {} 10 [isFresh 0, eq (mv 5) (pairP (mv 0) (mv 1)),
     eq (mv 5) (pairP (expP (mv 2) (mv 3)) (mv 4)), .last ⟨0⟩] with
   | .ok _ => false
-  | .error ls => ls.length == 1 && ls.all fun l => (acceptedMoves registry {} l.ctx l.memo l.next).isEmpty
+  | .error ls => ls.any fun (l : OpenLeaf protocolSig) =>
+      (acceptedMoves registry {} l.ctx l.memo l.next).isEmpty &&
+      (SolvedForm.leafFailure registry {} [] l matches .ok none) &&
+      (l.path.map fun (s : PathStep protocolSig) => reductionTag s.move).take 4 ==
+        ["substitute", "substitute", "decomposeTermEq", "defVariants"]
+
+/-- Past the first step, an equation between pairs that hides no definition the evaluation reads
+is left as it is (`hidesDefinition`): the definitions read through it.  Here `?1` faces a public
+name. -/
+example :
+    equationMoves registry [eq (pairP (mv 0) (mv 1)) (pairP (mv 2) g), .last ⟨0⟩] = [] := by
+  decide
+
+/-- Before the first step the decomposition is proposed as before; past it, an equation the
+context has decomposed already is not proposed again. -/
+example :
+    (equationMoves registry [eq (pairP (mv 0) (mv 1)) (pairP (mv 2) (mv 3)), eq (mv 0) (mv 2),
+      eq (mv 1) (mv 3), .last ⟨0⟩]) = [] := by decide
 
 /- The same leaf with a normal-form condition on the sorted metavariable in front,
 `irreducible (exp(?0, ?6))`: the check reports that condition first, reducible at the check's values
-(`?0` is `exp(?2, ?3)` after the definitions), and the search stops with no move.  A residual case
-of the gap on normal-form conditions (`SubstitutedResidual.sorted`, whose sort condition is
-`SortResidual.unequated`); the leaf has a solution (`?3 = one`, `?2` a fresh name, `?6` other
-than `one`). -/
+(`?0` is `exp(?2, ?3)` after the definitions).  The search decomposes the equation between pairs
+and evaluates the definition of `?0` too, and reaches a leaf that passes the solved check (`?3 =
+one`, `?2` a fresh name, `?6` other than `one`), where it stopped with no move before. -/
 #guard match synthPlanE registry {} 10 [.irreducible (expP (mv 0) (mv 6)), isFresh 0,
     eq (mv 5) (pairP (mv 0) (mv 1)), eq (mv 5) (pairP (expP (mv 2) (mv 3)) (mv 4)), .last ⟨0⟩] with
   | .ok _ => false
-  | .error ls => ls.length == 1 && ls.all fun l =>
+  | .error ls => ls.any fun (l : OpenLeaf protocolSig) =>
       (acceptedMoves registry {} l.ctx l.memo l.next).isEmpty &&
-        match SolvedForm.leafFailure registry {} [] l with
-        | Except.ok (some (.equations (.reducible _))) => true
-        | _ => false
+      (SolvedForm.leafFailure registry {} [] l matches .ok none) &&
+      (l.path.map fun (s : PathStep protocolSig) => reductionTag s.move).take 4 ==
+        ["substitute", "substitute", "decomposeTermEq", "defVariants"]
 
 /-- None under a carrier with no table of variants (MinimalPSK's). -/
 example :

@@ -26,7 +26,8 @@ over xor:
 3. **the search** on the roadmap's examples, each pinned to what happens: `isFresh(?x·?y)` is
    solved by naming and `solveFor`, and under xor `isFresh(?x ⊕ ~a)` likewise; `?x·?x = ~a` is
    closed by the divisibility test; `?x·?x = ~a·~a` and `?x·?x·?y·?y·?y = ~a`, whose metavariables
-   all have coefficients other than `±1`, have no move yet;
+   all have coefficients other than `±1`, have no move yet, and neither has a sorted metavariable
+   defined by a product read off an equation between pairs (`GroupUnsolved.unequated`);
 4. **under Tamarin's ranking** (`Heuristic.tamarinSmart`), which sees the moves of every tier at
    once (`Search.goalMovesAcross`): the naming is ranked with the moves that have no goal in
    Tamarin, whose unification answers a sort condition on a product, not as a split;
@@ -89,6 +90,7 @@ abbrev Pat := S.GTermPattern
 
 private def mv (k : Nat) : Pat := .metaVar ⟨k⟩
 private def multP (a b : Pat) : Pat := .func .mult [a, b]
+private def pairP (a b : Pat) : Pat := .func .pair [a, b]
 private def hP (a : Pat) : Pat := .func .exp [.const "g", a]
 abbrev eq (a b : Pat) : Constraint S := Constraint.eqTerm a b
 private def isFresh (t : Pat) : Constraint S := .termCondition (.isFresh t)
@@ -106,6 +108,11 @@ private def odd : Ctx S := [isFresh (mv 1), eq (multP (mv 0) (mv 0)) (mv 1)]
 
 /-- `isFresh(?0·?1)`: a sorted product. -/
 private def sortedProduct : Ctx S := [isFresh (multP (mv 0) (mv 1))]
+
+/-- `isFresh(?0)` with `?5 = <?0, ?1>` and `?5 = <?2·?3, ?4>`, past the first step: the
+substitution makes `<?2·?3, ?1> = <?0, ?1>`, off which the definitions read `?0 = ?2·?3`. -/
+private def pairedProduct : Ctx S := [isFresh (mv 0), eq (mv 5) (pairP (mv 0) (mv 1)),
+  eq (mv 5) (pairP (multP (mv 2) (mv 3)) (mv 4)), .last ⟨0⟩]
 
 /-! ## 2. The reduction -/
 
@@ -169,6 +176,12 @@ private def run {Sig : GProtocolSignature} (registry : GRuleRegistry Sig)
 -- `?x·?x = ~a`: no move, and none is needed: the divisibility test closes the leaf, as `2`
 -- does not divide `1`
 #guard run registry odd == "closed: •"
+-- `isFresh(?0)` with `?0` defined as `?2·?3` by an equation between pairs: the search solves only
+-- the leaf's equations as they stand, and decomposes an equation between pairs only where it hides
+-- a definition by a symbol with a table it splits on (`hidesDefinition`), which `mult` has not, so
+-- it stops with no move, at a leaf with a solution (`?3 = one`; `GroupUnsolved.unequated`)
+#guard run registry pairedProduct == "[substitute, substitute] [?4 = ?1, isFresh(?0), " ++
+  "pair(mult(?2, ?3), ?1) = pair(?0, ?1), ?5 = pair(mult(?2, ?3), ?1), #0 is the last position]"
 -- `isFresh(?x·?y)`: named, then solved for `?y`
 #guard run registry sortedProduct == "[solveFor, nameTerm] [?1 = mult(?2, inv(?0)), isFresh(?2)]"
 -- under xor, `isFresh(?x ⊕ ~a)`: named, then solved for `?x`
