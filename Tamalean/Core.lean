@@ -42,6 +42,7 @@ public import Tamalean.Core.NonRedundant.GuardedInvarianceSound
 public import Tamalean.Core.Proof.Uniqueness.Lineage
 public import Tamalean.Core.Proof.Uniqueness.LineageCheckSound
 public import Tamalean.Core.Proof.Uniqueness.LinearCollisionSound
+public import Tamalean.Core.Proof.Uniqueness.LineageTargetsSound
 public import Tamalean.Core.Normalized.LinearitySound
 public import Tamalean.Core.Proof.Matching.MatchDom
 public import Tamalean.Core.Normalized.ModuloTheorySound
@@ -82,6 +83,7 @@ public import Tamalean.Core.Search.CoveredSlots
 public import Tamalean.Core.Search.GuardedSeed
 public import Tamalean.Core.Search.MatchModuloShapes
 public import Tamalean.Core.Search.SearchConcrete
+public import Tamalean.Core.Search.LineageMoves
 public import Tamalean.Core.Search.Invariant.Pieces
 public import Tamalean.Core.Search.Invariant.LayerTables
 public import Tamalean.Core.Search.Invariant.Decompositions
