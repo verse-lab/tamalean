@@ -217,11 +217,19 @@ example : Dh.registry_refinedTable.map (·.scopeB registry.theory) =
 /-- The sources the line registers for the traces the criteria keep: the refined table, then the
 table of the model's premise goals, with their certificate over those traces. -/
 example : DefaultGraphSourcesUnderCriteria.sources (registry := registry) =
-    SourceEntry.graphSources Dh.registry_refinedTable ++
+    SourceEntry.graphSourcesWith Dh.registry_refinedTable Dh.registry_refinedTable_cases ++
       SourceEntry.graphSourcesWithPremises Dh.registry_premiseTable := rfl
 
+/-- The cases the line writes out are the entries' own (`registry_refinedTable_cases_eq`, which the
+kernel checks once), so the sources it registers are the refined table's graph sources. -/
+theorem registeredSources : DefaultGraphSourcesUnderCriteria.sources (registry := registry) =
+    SourceEntry.graphSources Dh.registry_refinedTable ++
+      SourceEntry.graphSourcesWithPremises Dh.registry_premiseTable := by
+  rw [← SourceEntry.graphSourcesWith_eq Dh.registry_refinedTable_cases_eq]
+  rfl
+
 example : CertifiedGraphSourcesOn registry criteria.NonRedundant
-    (SourceEntry.graphSources Dh.registry_refinedTable ++
+    (SourceEntry.graphSourcesWith Dh.registry_refinedTable Dh.registry_refinedTable_cases ++
       SourceEntry.graphSourcesWithPremises Dh.registry_premiseTable) := inferInstance
 
 end Tamalean.Test.Sources.RefinedEntry

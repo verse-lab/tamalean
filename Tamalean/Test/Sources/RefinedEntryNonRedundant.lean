@@ -189,11 +189,19 @@ place of the model's table and followed by the frontend's table of premise goals
 certificate: `certify` and the step tactics read it. -/
 
 example : DefaultGraphSourcesUnderCriteria.sources (registry := registry) =
-    SourceEntry.graphSources registry_refinedTable ++
+    SourceEntry.graphSourcesWith registry_refinedTable registry_refinedTable_cases ++
       SourceEntry.graphSourcesWithPremises registry_premiseTable := rfl
 
+/-- The cases the line writes out are the entries' own (`registry_refinedTable_cases_eq`, which the
+kernel checks once), so the sources it registers are the refined table's graph sources. -/
+theorem registeredSources : DefaultGraphSourcesUnderCriteria.sources (registry := registry) =
+    SourceEntry.graphSources registry_refinedTable ++
+      SourceEntry.graphSourcesWithPremises registry_premiseTable := by
+  rw [← SourceEntry.graphSourcesWith_eq registry_refinedTable_cases_eq]
+  rfl
+
 example : CertifiedGraphSourcesOn registry criteria.NonRedundant
-    (SourceEntry.graphSources registry_refinedTable ++
+    (SourceEntry.graphSourcesWith registry_refinedTable registry_refinedTable_cases ++
       SourceEntry.graphSourcesWithPremises registry_premiseTable) :=
   inferInstance
 
@@ -217,7 +225,8 @@ abbrev refinedD := builtinData registry [registryPairingHead] registry_mergeFact
 
 /-- They are the data of the model's criteria with the sources the line registers. -/
 example : refinedD = criteria.checkerData.withGraphSources
-    (DefaultGraphSourcesUnderCriteria.sources (registry := registry)) :=
+    (DefaultGraphSourcesUnderCriteria.sources (registry := registry)) := by
+  rw [registeredSources]
   rfl
 
 /-- **Every entry of the refined table is in the scope**, by the kernel's verdict, and none has a

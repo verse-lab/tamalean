@@ -795,6 +795,15 @@ structure EntryData where
          fresh, text := entryText registry e, closed := u.closed, dropped := u.dropped
          nodes := leafPlanSize e.plan }
 
+/-- **The cases of a table's entries, encoded** (`SourceEntry.cases`), in the table's order, for a
+table with seeds; `none` for a table without seeds, whose cases are its open leaves as they are,
+or if one does not encode.  What `source_table` writes out for a table with seeds, whose cases the
+kernel would otherwise compute in every declaration that reads them (`graphSourcesWith`). -/
+@[expose] def tableCasesData (registry : GRuleRegistry Sig) (table : List (SourceEntry Sig)) :
+    Option (List (List (List Checker.ConstraintD))) :=
+  if table.all (·.seeds.isEmpty) then none
+  else table.mapM fun e => e.cases.mapM (Checker.encodeCtx registry)
+
 /-- **A model's table for the elaborator** (`unfoldTable`, encoded), or why there is none. -/
 @[expose] def unfoldTableData (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (fuel : Nat := 0)
     (depth : Nat := 4) : Except String (List EntryData) :=

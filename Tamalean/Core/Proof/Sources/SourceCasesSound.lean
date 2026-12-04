@@ -831,6 +831,18 @@ theorem SourceEntry.graphSourcesExtendOn (registry : GRuleRegistry Sig)
   obtain ⟨e, he, rfl⟩ := List.mem_map.mp hg
   exact SourceEntry.graphExtendsOn registry R (h e he)
 
+/-- **A table of certified entries, with its entries' cases given, is certified as graph
+sources** (`SourceEntry.graphSourcesWith`), over the traces the criteria keep: they are the table's
+graph sources (`SourceEntry.graphSourcesWith_eq`). -/
+theorem SourceEntry.graphSourcesWithExtendOn (registry : GRuleRegistry Sig)
+    [RegistryEvidence registry] (R : RedundancyCriteria registry) [ReductionEvidence R]
+    [ReductionEvidenceSound R] {table : List (SourceEntry Sig)} {cases : List (List (Ctx Sig))}
+    (h : ∀ e ∈ table, e.CheckedOn registry R.checkerData R.NonRedundant)
+    (hc : table.map SourceEntry.cases = cases) :
+    ∀ g ∈ SourceEntry.graphSourcesWith table cases, g.ExtendsOn registry R.NonRedundant := by
+  rw [SourceEntry.graphSourcesWith_eq hc]
+  exact SourceEntry.graphSourcesExtendOn registry R h
+
 /-- **A table of entries certified over every trace is certified as graph sources over every
 trace** (`SourceEntry.graphExtendsOn_all`). -/
 theorem SourceEntry.graphSourcesExtendOn_all (registry : GRuleRegistry Sig)

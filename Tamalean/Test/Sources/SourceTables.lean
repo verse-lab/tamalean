@@ -426,12 +426,20 @@ source_table with [no_other_base]
 /-- The line registers the refined table in place of the frontend's, followed by the frontend's
 table of premise goals, with their certificate over the traces the criteria keep. -/
 example : DefaultGraphSourcesUnderCriteria.sources (registry := registry) =
-    SourceEntry.graphSources registry_refinedTable ++
+    SourceEntry.graphSourcesWith registry_refinedTable registry_refinedTable_cases ++
       SourceEntry.graphSourcesWithPremises registry_premiseTable := rfl
+
+/-- The cases the line writes out are the entries' own (`registry_refinedTable_cases_eq`, which the
+kernel checks once), so the sources it registers are the refined table's graph sources. -/
+theorem registeredSources : DefaultGraphSourcesUnderCriteria.sources (registry := registry) =
+    SourceEntry.graphSources registry_refinedTable ++
+      SourceEntry.graphSourcesWithPremises registry_premiseTable := by
+  rw [← SourceEntry.graphSourcesWith_eq registry_refinedTable_cases_eq]
+  rfl
 
 example : CertifiedGraphSourcesOn registry
     (HasRedundancyCriteria.criteria (registry := registry)).NonRedundant
-    (SourceEntry.graphSources registry_refinedTable ++
+    (SourceEntry.graphSourcesWith registry_refinedTable registry_refinedTable_cases ++
       SourceEntry.graphSourcesWithPremises registry_premiseTable) :=
   inferInstance
 
