@@ -55,7 +55,7 @@ The search goes on chasing the readers' states.  Past the chase bound on the rea
 those chases to its last tier and takes them there.  The search fails at 30 leaves.  Below an
 attacker move by the rules, past `rawLeafBound` open leaves (`goUntil`), here eight, the
 search explores each later case by the steps that cost no fuel only, and most leaves are not
-explored further; eight run out of fuel.  The search reads a step's facts in normal form, so at
+explored further; some run out of fuel.  The search reads a step's facts in normal form, so at
 two leaves the attacker's knowledge of a sum of names with a public variable among them,
 `~r0 ⊕ … ⊕ $x`, is explained by the attacker's own steps: by `pub` at one, by `gen_fresh` at the
 other.  Each leaf then sorts the sum, public or fresh, and whether it is such a name is a group
@@ -228,18 +228,18 @@ other goals of this leaf that are not solved:
   KU(~?11) at #6: no source
   KU(~?7) at #20: no source
 29 other open leaves, in the search's order:
-  - out of fuel: this path used up its fuel; the search's next move there: case split on ~?5 = ~?7
-  - out of fuel: this path used up its fuel; the search's next move there: case split on ~?5 = ~?6
-  - out of fuel: this path used up its fuel; the search's next move there: case split on ~?5 = ~?6
   - out of fuel: this path used up its fuel; the search's next move there: `origin KU 3` — the step that emitted KU(xor(xor(xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?7), ~?11), ~?15))
   - out of fuel: this path used up its fuel; the search's next move there: `chase Tag 1` — case-split the sources of Tag(~?17)
   - out of fuel: this path used up its fuel; the search's next move there: `chase Reader 1` — case-split the sources of Reader(~?18)
   - out of fuel: this path used up its fuel; the search's next move there: the chain (#53, 0) ~~> (#42, 0) ends there, or takes a deconstruction step
   - out of fuel: this path used up its fuel; the search's next move there: the chain (#53, 0) ~~> (#42, 0) ends there, or takes a deconstruction step
-  - not explored further: below an attacker move by the rules or a chain the search had found 8 open leaves, past which it explores a case by the steps that cost no fuel only; the search's next move there: the chain (#45, 0) ~~> (#42, 0) ends there, or takes a deconstruction step
   - stuck: the leaf is not solved, and the search has no move for the condition it fails (equations and sorts: xor(xor(xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?7), ~?11), $?15) is no fresh name, and the leaf sorts it fresh)
-  - not explored further: below an attacker move by the rules or a chain the search had found 8 open leaves, past which it explores a case by the steps that cost no fuel only; the search's next move there: `origin KU 3` — the step that emitted KU(xor(xor(xor(xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?7), ~?11), $?15), ?17))
-  - not explored further: below an attacker move by the rules or a chain the search had found 8 open leaves, past which it explores a case by the steps that cost no fuel only; the search's next move there: `origin KU 3` — the step that emitted KU(xor(xor(xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?7), ~?11), ~?15))
+  - out of fuel: this path used up its fuel; the search's next move there: the chain (#48, 0) ~~> (#47, 0) ends there, or takes a deconstruction step
+  - not explored further: below an attacker move by the rules or a chain the search had found 8 open leaves, past which it explores a case by the steps that cost no fuel only; the search's next move there: the chain (#48, 0) ~~> (#47, 0) ends there, or takes a deconstruction step
+  - not explored further: below an attacker move by the rules or a chain the search had found 8 open leaves, past which it explores a case by the steps that cost no fuel only; the search's next move there: the chain (#48, 0) ~~> (#47, 0) ends there, or takes a deconstruction step
+  - not explored further: below an attacker move by the rules or a chain the search had found 8 open leaves, past which it explores a case by the steps that cost no fuel only; the search's next move there: `origin KU 3` — the step that emitted KU(xor(xor(xor(xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?7), ~?11), $?15), $?18))
+  - not explored further: below an attacker move by the rules or a chain the search had found 8 open leaves, past which it explores a case by the steps that cost no fuel only; the search's next move there: `origin KU 3` — the step that emitted KU(xor(xor(xor(xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?7), ~?11), $?15), ~?18))
+  - not explored further: below an attacker move by the rules or a chain the search had found 8 open leaves, past which it explores a case by the steps that cost no fuel only; the search's next move there: `origin KU 3` — the step that emitted KU(xor(xor(xor(xor(xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?7), ~?11), $?15), ?17), ?19))
   … and 17 more
 (continue by hand from `refute_enter` with `steps?`, then `chase <fact>`/`origin <action>`/`collide <n>`/`close_suffix`, or `refute`.)
 -/

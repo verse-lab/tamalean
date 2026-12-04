@@ -473,7 +473,7 @@ theorem SearchReachable.holds {registry : GRuleRegistry Sig} {D : CriteriaData S
     (hl : SearchReachable registry D ctx₀ l) : I.Holds l.ctx := by
   induction hl with
   | root => exact hseed
-  | step hl' _ hhead hk' ih =>
+  | step hl' hhead hk' ih =>
       have hm := mem_acceptedMoves_pruned hhead
       obtain ⟨cs, hcs, rfl⟩ := Option.map_eq_some_iff.mp hm
       have hd := dataChecked_of_mem_acceptedMoves hhead

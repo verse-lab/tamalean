@@ -823,7 +823,7 @@ theorem SearchReachable.bounds {registry : GRuleRegistry Sig}
     {l : OpenLeaf Sig} (hl : SearchReachable registry D ctx₀ l) : l.next.Bounds l.ctx := by
   induction hl with
   | root => exact Supply.ofCtx_bounds _
-  | step _ _ hhead hk ih =>
+  | step _ hhead hk ih =>
       have hm := mem_acceptedMoves_pruned hhead
       obtain ⟨cs, hcs, rfl⟩ := Option.map_eq_some_iff.mp hm
       exact checkReductionFromG_bounds registry D ih hcs _
@@ -851,7 +851,7 @@ theorem SearchReachable.reached {registry : GRuleRegistry Sig}
     Reached registry D ctx₀ l.ctx := by
   induction hl with
   | root => exact .seed
-  | step hl' _ hhead hk ih =>
+  | step hl' hhead hk ih =>
       have hm := mem_acceptedMoves_pruned hhead
       obtain ⟨cs, hcs, rfl⟩ := Option.map_eq_some_iff.mp hm
       have hd := dataChecked_of_mem_acceptedMoves hhead

@@ -956,7 +956,7 @@ theorem goGreedy_kept {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
           exact goGreedyTree_kept X hsn budget fuel' _ S t.get _ (step_sound hinv hd hs) hreach
             hnext h
 termination_by (fuel, freeRunBound - S.memo.freeRun, 0, 0)
-decreasing_by exact Memo.step_lt hf _ _ _ _
+decreasing_by exact runFloor_lt hf _ _ _ _
 
 /-- **Every plan the search returns from a step's tree is one it keeps** at the state where the
 tree stands. -/
@@ -982,7 +982,7 @@ theorem goGreedyTree_kept {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
   | .reduce next ctx r cases subs =>
       rw [goGreedyTree_reduce] at h
       dsimp only at h
-      obtain ⟨rfl, rfl, hinv, hopen, hmem, hlen, hsub⟩ := hsound.reduce_inv
+      obtain ⟨rfl, rfl, hinv, hmem, hlen, hsub⟩ := hsound.reduce_inv
       have hpr : prunedCasesR registry D S.next S.ctx r = some cases :=
         mem_acceptedMoves_pruned hmem
       have hd := (dataChecked_of_mem_acceptedMoves hmem).1

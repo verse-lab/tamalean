@@ -32,13 +32,12 @@ example {Sig : GProtocolSignature} {registry : GRuleRegistry Sig} {D : CriteriaD
     {ctx₀ : Ctx Sig} {l : Search.OpenLeaf Sig} {r : Reduction Sig}
     {cases : List (Supply × Ctx Sig)} {k : Nat} {c : Supply × Ctx Sig}
     (hl : Search.SearchReachable registry D ctx₀ l)
-    (hopen : Search.searchCloses registry D l.next l.ctx = false)
     (hmem : (r, cases) ∈ Search.acceptedMoves registry D l.ctx l.memo l.next)
     (hk : cases[k]? = some c) :
     Search.SearchReachable registry D ctx₀
       { next := c.1, ctx := c.2, memo := Search.Memo.step registry D l.ctx l.memo r l.next,
         fuelOut := false, path := l.path ++ [⟨l.next, l.ctx, r, k, cases.length⟩] } :=
-  .step hl hopen hmem hk
+  .step hl hmem hk
 
 /-! ## The order -/
 

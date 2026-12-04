@@ -6,13 +6,14 @@ public import Tamalean.Engine.Search.Driver
 /-!
 # The leaves the search reaches, and those the checker reaches
 
-`certify` runs one greedy search (`synthPlanE`, by steps: `Step.lean`).  At a context it does
-not close at once (its leaf test, a forbidden pattern of the criteria, the closing suffix:
-`searchCloses`), it takes a move `acceptedMoves` offers, the one its heuristic picks
-(`pickedMove?`), records it in its path's bookkeeping (`Memo.step`), and goes to every case of the
-move, each with the case's supply (`searchStep`); a step of the search is one such move and the
-moves of the simplification tiers after it.  Its fuel and its budget of open leaves cut it
-short.
+`certify` runs one greedy search (`synthPlanE`, by steps: `Step.lean`).  At the start of a step,
+at a context it does not close at once (its leaf test, a forbidden pattern of the criteria, the
+closing suffix: `searchCloses`), it takes a move `acceptedMoves` offers, the one its heuristic
+picks (`pickedMove?`, `searchStep`); inside the step, the moves of the simplification tiers and the
+unification of the step's own equations, each a move `acceptedMoves` offers there, with no test in
+between, as Tamarin's simplifier runs.  It records each move in its path's bookkeeping
+(`Memo.step`), and goes to every case of the move, each with the case's supply.  Its fuel and its
+budget of open leaves cut it short.
 
 `SearchReachable` states those steps as an inductive predicate: the leaves the search reaches
 from a context, on any path and whatever its fuel, each as an open leaf records it (`OpenLeaf`:
@@ -62,9 +63,12 @@ def searchCloses (registry : GRuleRegistry Sig)
 
 /-- **The leaves the search reaches from the context `ctx₀`**, with the criteria's data `D`: the root, with the ceilings of `ctx₀` for its supply, the empty
 bookkeeping and no path, as `synthPlanE` starts; and every case of a move the search may take at
-a leaf it reaches and does not close at once (`searchCloses`), any member of `acceptedMoves`, with
-the case's supply, the bookkeeping updated by the move (`Memo.step`), and the path extended by
-the step, the index of the case and the number of cases, as `combineBranches` records them.  The
+a leaf it reaches, any member of `acceptedMoves`, with the case's supply, the bookkeeping updated
+by the move (`Memo.step`), and the path extended by the step, the index of the case and the
+number of cases, as `combineBranches` records them.  The search tests a context for a
+contradiction once per step, at its start, as Tamarin's step does (`isFinished`), and not between
+the moves inside a step, so a leaf reached here may be one the search would close at once
+(`searchCloses`); the statements about a leaf the search leaves open ask that it does not.  The
 search takes the one its heuristic picks (`pickedMove?`, `CriteriaData.heuristic`); any
 member is a step here, so the statements over these leaves hold whatever the heuristic.  The
 fuel is not counted: a leaf is reached when some fuel reaches it.  An open leaf's `fuelOut` and
@@ -75,11 +79,10 @@ inductive SearchReachable (registry : GRuleRegistry Sig)
   | root : SearchReachable registry D ctx₀
       { next := Supply.ofCtx ctx₀, ctx := ctx₀, memo := {}, fuelOut := false }
   /-- The case `c`, the `k`-th, of a move `r` the search may take at the leaf `l`: any accepted
-  move, whatever the heuristic puts first. -/
+  move, whatever the heuristic puts first, at a leaf the search may close at once or not. -/
   | step {l : OpenLeaf Sig} {r : Reduction Sig} {cases : List (Supply × Ctx Sig)} {k : Nat}
       {c : Supply × Ctx Sig} :
       SearchReachable registry D ctx₀ l →
-      searchCloses registry D l.next l.ctx = false →
       (r, cases) ∈ acceptedMoves registry D l.ctx l.memo l.next →
       cases[k]? = some c →
       SearchReachable registry D ctx₀
