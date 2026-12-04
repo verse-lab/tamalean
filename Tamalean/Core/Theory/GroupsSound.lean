@@ -51,12 +51,52 @@ theorem Law.eq_of_div_eq_unit (h : G.Law nrm) (hc : Congruence nrm) {a b : GTerm
   rw [← h.cancel a b, ← h.unit_left b]
   exact hc _ _ _ (by simp [hab])
 
+/-- The product respects normal forms. -/
+theorem mulT_congr (hc : Congruence nrm) {a a' b b' : GTerm TSig} (ha : nrm a = nrm a')
+    (hb : nrm b = nrm b') : nrm (G.mulT a b) = nrm (G.mulT a' b') :=
+  hc _ _ _ (by simp [ha, hb])
+
+/-- The inverse respects normal forms. -/
+theorem invT_congr (hc : Congruence nrm) {a a' : GTerm TSig} (ha : nrm a = nrm a') :
+    nrm (G.invT a) = nrm (G.invT a') := by
+  unfold invT
+  split
+  · exact hc _ _ _ (by simp [ha])
+  · exact ha
+
+/-- The unit on the right. -/
+theorem Law.unit_right (h : G.Law nrm) (a : GTerm TSig) : nrm (G.mulT a G.unitT) = nrm a :=
+  (h.comm _ _).trans (h.unit_left a)
+
+/-- **A product that is `a` makes its left factor `a` divided by the right one**: from `p·q = a`,
+`a·q⁻¹ = (p·q)·q⁻¹ = p·(q·q⁻¹) = p·1 = p`. -/
+theorem Law.eq_div_of_mul_eq (h : G.Law nrm) (hc : Congruence nrm) {p q a : GTerm TSig}
+    (hpq : nrm (G.mulT p q) = nrm a) : nrm (G.mulT a (G.invT q)) = nrm p := by
+  rw [← mulT_congr hc hpq rfl, h.assoc, ← h.unit_right p]
+  exact mulT_congr hc rfl (h.inv_right q)
+
+/-- **The solution of an equation in a commutative group, divided out**: `a · (a·r·l⁻¹)⁻¹` is
+`l · r⁻¹`, whatever `a` is.  So the solution the search reads off the normalizer for a
+metavariable whose coefficient in `l · r⁻¹` is `1`, the normal form `t` of `?x·r·l⁻¹`, passes
+the step's comparison of `?x · t⁻¹` with `l · r⁻¹`: by `eq_div_of_mul_eq`, since
+`(l·r⁻¹)·((a·r)·l⁻¹) = (a·r)·(l⁻¹·(l·r⁻¹)) = (a·r)·r⁻¹ = a`. -/
+theorem Law.div_solution (h : G.Law nrm) (hc : Congruence nrm) (a l r : GTerm TSig) :
+    nrm (G.mulT a (G.invT (G.mulT (G.mulT a r) (G.invT l)))) = nrm (G.mulT l (G.invT r)) := by
+  refine h.eq_div_of_mul_eq hc ?_
+  have hl : nrm (G.mulT (G.invT l) (G.mulT l (G.invT r))) = nrm (G.invT r) := by
+    rw [← h.assoc, ← h.unit_left (G.invT r)]
+    exact mulT_congr hc ((h.comm _ _).trans (h.inv_right l)) rfl
+  rw [h.comm, h.assoc, ← h.unit_right a, mulT_congr hc rfl hl, h.assoc]
+  exact mulT_congr hc rfl (h.inv_right r)
+
 /-- **A coarser normalizer keeps the law**: one that identifies what `n₁` identifies. -/
 theorem Law.of_coarser {n₁ n₂ : GTerm TSig → GTerm TSig} (h : G.Law n₁)
     (hc : ∀ s t, n₁ s = n₁ t → n₂ s = n₂ t) : G.Law n₂ where
   inv_right a := hc _ _ (h.inv_right a)
   cancel a b := hc _ _ (h.cancel a b)
   unit_left a := hc _ _ (h.unit_left a)
+  comm a b := hc _ _ (h.comm a b)
+  assoc a b c := hc _ _ (h.assoc a b c)
 
 /-- **A layer of further equations keeps the law**: a faithful normalizer of a larger list of
 equations identifies what a faithful normalizer of the smaller one identifies. -/

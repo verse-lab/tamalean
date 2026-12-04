@@ -1055,12 +1055,13 @@ theorem norm_one : norm (top S) (.func S.one []) = .func S.one [] := by
   rfl
 
 /-- **The law of the group of exponents**: the normal forms of `a·a⁻¹` and `one`, of `(a·b⁻¹)·b`
-and `a`, and of `one·a` and `a` agree, by their coefficients (`canon_ext_coef`). -/
+and `a`, of `one·a` and `a`, of `a·b` and `b·a`, and of `(a·b)·c` and `a·(b·c)` agree, by their
+coefficients (`canon_ext_coef`). -/
 theorem expGroup_law : (expGroup S).Law (norm (top S)) := by
   have hm := norm_mult S
   have hi := norm_inv S
   have ho := norm_one S
-  refine ⟨fun a => ?_, fun a b => ?_, fun a => ?_⟩
+  refine ⟨fun a => ?_, fun a b => ?_, fun a => ?_, fun a b => ?_, fun a b c => ?_⟩
   · simp only [SymbolGroup.mulT, SymbolGroup.invT, SymbolGroup.unitT, expGroup, hm, hi, ho]
     exact canon_ext_coef S (canon_gmul S (canon_norm S a) (canon_ginv S (canon_norm S a)))
       (canon_one S) fun x => by simp only [coef_gmul, coef_ginv, coef_one]; omega
@@ -1071,6 +1072,15 @@ theorem expGroup_law : (expGroup S).Law (norm (top S)) := by
     omega
   · simp only [SymbolGroup.mulT, SymbolGroup.unitT, expGroup, hm, ho]
     exact gmul_one_left_of_canon S (canon_norm S a)
+  · simp only [SymbolGroup.mulT, expGroup, hm]
+    exact canon_ext_coef S (canon_gmul S (canon_norm S a) (canon_norm S b))
+      (canon_gmul S (canon_norm S b) (canon_norm S a)) fun x => by
+        simp only [coef_gmul]; omega
+  · simp only [SymbolGroup.mulT, expGroup, hm]
+    exact canon_ext_coef S (canon_gmul S (canon_gmul S (canon_norm S a) (canon_norm S b))
+      (canon_norm S c)) (canon_gmul S (canon_norm S a) (canon_gmul S (canon_norm S b)
+      (canon_norm S c))) fun x => by
+        simp only [coef_gmul]; omega
 
 /-- **The degree law of the group of exponents**: a product's degree is the sum of its factors',
 an inverse's the negation, `one`'s `0` (`degreeLaw_of_ops`). -/

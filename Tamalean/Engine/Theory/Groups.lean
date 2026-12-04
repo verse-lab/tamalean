@@ -12,15 +12,17 @@ such a group in which a metavariable occurs once at the group's level, with coef
 the group is unitary, and a step of it is a definition (`Reduction.solveFor`).
 
 A **group at symbols** (`SymbolGroup`) names the operation, the inverse (none where every element
-is its own) and the unit.  **The law** (`SymbolGroup.Law`), for a normalizer `nrm`, is three
-equations up to `nrm`: `a · a⁻¹ = 1`, `(a · b⁻¹) · b = a` and `1 · a = a`.  It is all the solving
-step needs: with the congruence of normalization, an equation `l = r` gives `l · r⁻¹ = 1`, and
-`a · b⁻¹ = 1` gives `a = b` (`Law.div_eq_unit`, `Law.eq_of_div_eq_unit`).  Commutativity and
-associativity are not part of it: the step compares open terms with the normalizer itself
-(`openEq`), which uses them.  The carrier records the groups it has the law for
-(`GTheory.groups`).
+is its own) and the unit.  **The law** (`SymbolGroup.Law`), for a normalizer `nrm`, is five
+equations up to `nrm`: `a · a⁻¹ = 1`, `(a · b⁻¹) · b = a`, `1 · a = a`, `a · b = b · a` and
+`(a · b) · c = a · (b · c)`.  The first three are what the solving step's soundness needs: with
+the congruence of normalization, an equation `l = r` gives `l · r⁻¹ = 1`, and `a · b⁻¹ = 1` gives
+`a = b` (`Law.div_eq_unit`, `Law.eq_of_div_eq_unit`).  Commutativity and associativity are what
+its completeness needs: the search reads the solution off the normalizer, `t` the normal form of
+`?x · r · l⁻¹`, and the step accepts it where `?x · t⁻¹` and `l · r⁻¹` are equal open terms,
+which holds in every commutative group (`Law.div_solution`).  The carrier records the groups it
+has the law for (`GTheory.groups`).
 
-The law is three equations, so a layer of further equations keeps it: equal normal forms below
+The law is five equations, so a layer of further equations keeps it: equal normal forms below
 are equal normal forms above (`Law.of_coarser`).
 
 **The degree** of a term in the group (`SymbolGroup.degree`) counts the atoms of a kind with their
@@ -97,12 +99,14 @@ def atomsP (G : SymbolGroup TSig) : GTermPattern TSig → List (GTermPattern TSi
   | p => [p]
 
 /-- **The law of a group at symbols**, for the normalizer `nrm`: a term times its inverse is the
-unit, dividing by a term and multiplying by it again gives the term back, and the unit times a
-term is the term, up to `nrm`. -/
+unit, dividing by a term and multiplying by it again gives the term back, the unit times a
+term is the term, and the operation is commutative and associative, up to `nrm`. -/
 structure Law (nrm : GTerm TSig → GTerm TSig) (G : SymbolGroup TSig) : Prop where
   inv_right : ∀ a, nrm (G.mulT a (G.invT a)) = nrm G.unitT
   cancel : ∀ a b, nrm (G.mulT (G.mulT a (G.invT b)) b) = nrm a
   unit_left : ∀ a, nrm (G.mulT G.unitT a) = nrm a
+  comm : ∀ a b, nrm (G.mulT a b) = nrm (G.mulT b a)
+  assoc : ∀ a b c, nrm (G.mulT (G.mulT a b) c) = nrm (G.mulT a (G.mulT b c))
 
 /-- The `n`-th power of a term: the unit for `0`, and `a · aⁿ` above. -/
 def powT (G : SymbolGroup TSig) (a : GTerm TSig) : Nat → GTerm TSig

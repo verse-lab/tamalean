@@ -629,6 +629,26 @@ info: 'Tamalean.Core.Refutation.Search.sort_residual' depends on axioms: [propex
 #print axioms sort_residual
 
 /--
+info: 'Tamalean.Core.Refutation.Search.groupUnsolved_of_noMove' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms groupUnsolved_of_noMove
+
+/--
+info: 'Tamalean.Core.Refutation.Search.acceptedMoves_ne_nil_of_groupSolution' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in
+#print axioms acceptedMoves_ne_nil_of_groupSolution
+
+/--
+info: 'Tamalean.Core.Refutation.Search.openEq_divP_solution' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms openEq_divP_solution
+
+/--
 info: 'Tamalean.Core.Refutation.Search.leafCloses_of_sort' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in

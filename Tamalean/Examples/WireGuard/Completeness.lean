@@ -172,8 +172,8 @@ answer the equations and sort conditions at its own heads (`groundEquation_of_fa
 `leafCloses_of_groundSort`); those are what the gap `CarrierGaps.equation` still names.  Over
 every carrier, a sort condition at any head is closed, or the leaf has a move, outside the residual
 cases the gap `CarrierGaps.sort` names (`sort_residual`, `SortResidual`); the last of them, a head
-with arguments with neither a table nor a group, does not occur over WireGuard's carrier
-(below). -/
+with arguments with neither a table nor a group, does not occur over WireGuard's carrier, nor
+does a group off the arities 2 and 1, which leaves a group definition unsolved (below). -/
 
 /-- **WireGuard's carrier has what the progress cases at the ground equation's heads read**
 (`GroundHeads.of_addGroundB`, emitted by the frontend), with the builtin's five symbols as the
@@ -199,6 +199,12 @@ example : ∀ f : Fun, protocolSig.isDestructor f = false → registry.theory.ar
         V.cases.all fun v => (variantArgHead registry.theory v v.result).isSome) = true := by
   intro f
   cases f <;> decide +kernel
+
+/-- **No sort condition of a WireGuard leaf is a residual case for the arities of its group**
+(`GroupUnsolved.arity`): the exponents' group has a binary operation and a unary inverse. -/
+example : ∀ G ∈ registry.theory.groups, protocolSig.funArity G.op = 2 ∧
+    ∀ i, G.inv = some i → protocolSig.funArity i = 1 := by
+  decide +kernel
 
 /-- Why the base's heads are excluded from the clash of the ground equation's constant
 (`GroundHeads.rhsClash`): `true = exp(?0, ?1)` holds at `?0 = true`, `?1 = one`, so the carrier
