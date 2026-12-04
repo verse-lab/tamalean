@@ -169,6 +169,8 @@ structure Raw where
     | .irreducibleAC p => { r with notes := s!"irreducible modulo AC {pr.pat p}" :: r.notes }
     -- the last position: a note, as Tamarin prints `last: #i`
     | .last s => { r with notes := s!"last: #{s.val}" :: r.notes }
+    -- an opened existential: a note
+    | .solved f => { r with notes := s!"opened {pr.formula f}" :: r.notes }
     | .formula (.atom true (.action A s)) => { r with acts := (s.val, pr.act A) :: r.acts }
     | .formula (.atom true (.tLt a b)) => { r with lts := (a.val, b.val) :: r.lts }
     | .formula (.atom true (.tEq a b)) => { r with eqs := (a.val, b.val) :: r.eqs }

@@ -71,7 +71,7 @@ theorem isNode_of_mem_readCtx {ctx : Ctx Sig} {c : Constraint Sig} (hc : c ∈ r
         simp only [Constraint.expandOne, List.mem_cons, List.not_mem_nil, or_false] at hd
         rcases hd with rfl | rfl <;> rfl
     | formula _ | termCondition _
-    | irreducible _ | irreducibleAC _ | last _ =>
+    | irreducible _ | irreducibleAC _ | last _ | solved _ =>
         rw [List.mem_singleton.mp hd]; rfl
   · rename_i hn
     cases hcn : c.isNode

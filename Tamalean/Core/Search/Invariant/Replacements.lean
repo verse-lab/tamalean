@@ -257,7 +257,7 @@ theorem _root_.Tamalean.Core.Refutation.Checker.Constraint.passes_toNormal {P : 
   split
   · exact h
   · cases c with
-    | formula φ => exact φ.passes_toNormal hdata T [] h
+    | formula φ | solved φ => exact φ.passes_toNormal hdata T [] h
     | termCondition c => cases c <;> exact hdata.normNodeTerm T h
     | node s n =>
         simp only [Constraint.passes, Node.passes, Bool.and_eq_true, List.all_eq_true] at h ⊢
@@ -310,6 +310,7 @@ theorem ReplaceFits.map_toNormal {registry : GRuleRegistry Sig} {ctx X : Ctx Sig
     · exact hθ a b (List.mem_append_right _ hab)
   exact {
     dropped := h.dropped
+    positive := h.positive
     added := fun c hc => by
       obtain ⟨d, hd, rfl⟩ := List.mem_map.mp hc
       rw [Constraint.cat_toNormal]
@@ -395,6 +396,8 @@ theorem solveFor_replaced (registry : GRuleRegistry Sig) {next : Supply} {ctx : 
   exact {
     dropped := fun c _ hk => by
       rcases isEquationOf_cases (hkeep c hk) with rfl | rfl <;> exact .inl rfl
+    positive := fun c _ hk _ => by
+      rcases isEquationOf_cases (hkeep c hk) with rfl | rfl <;> exact ⟨_, _, rfl⟩
     added := fun c hc => by rw [List.mem_singleton.mp hc]; exact .inl rfl
     shape := fun _ c hc => by
       rw [List.mem_singleton.mp hc, Constraint.passes_eqTerm]
@@ -475,6 +478,8 @@ theorem defVariants_replaced (registry : GRuleRegistry Sig) (hT : TableLaws regi
   exact {
     dropped := fun c _ hk => by
       rcases isEquationOf_cases (hkeep c hk) with rfl | rfl <;> exact .inl rfl
+    positive := fun c _ hk _ => by
+      rcases isEquationOf_cases (hkeep c hk) with rfl | rfl <;> exact ⟨_, _, rfl⟩
     added := fun c hc => by
       simp only [defVariantAdded, List.mem_append, List.mem_singleton] at hc
       rcases hc with ((hc | hc) | hc) | rfl
@@ -575,6 +580,7 @@ theorem sortVariants_replaced (registry : GRuleRegistry Sig) (hT : TableLaws reg
     fun a b hab => List.mem_filter.mpr ⟨hab, by simp⟩
   exact {
     dropped := fun d _ hk' => by rw [hkeep d hk']; exact .inr rfl
+    positive := fun d _ hk' hc => by rw [hkeep d hk'] at hc; cases hc
     added := fun c hc => by
       simp only [sortVariantAdded, List.mem_append, List.mem_singleton] at hc
       rcases hc with ((hc | hc) | hc) | rfl
@@ -690,6 +696,7 @@ theorem nameTerm_replaced (registry : GRuleRegistry Sig) {next : Supply} {ctx : 
     List.mem_append_left _ (List.mem_cons_of_mem _ List.mem_cons_self)
   exact {
     dropped := fun d _ hk => by rw [hkeep d hk]; exact .inr rfl
+    positive := fun d _ hk hc => by rw [hkeep d hk] at hc; cases hc
     added := fun d hd => by
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hd
       rcases hd with rfl | rfl

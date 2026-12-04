@@ -222,6 +222,26 @@ theorem Constraint.substituteShared?_getD (T : GTheory Sig) (x : TermMetaId)
       · have hm' : φ.termMetas.contains x = false := by simpa using hm
         simp only [Constraint.substituteShared?, formulaAnyMeta_beq, Constraint.substituteNormal,
           Constraint.mentions, hm', Bool.not_false, ↓reduceIte, Option.getD_none]
+  | solved φ =>
+      by_cases hm : φ.termMetas.contains x = true
+      · cases hf : substFormula? x t φ with
+        | none =>
+            simp only [Constraint.substituteShared?, formulaAnyMeta_beq, Constraint.substituteNormal,
+              Constraint.mentions, Constraint.substitute?, hm, hf, Bool.not_true,
+              Bool.false_eq_true, ↓reduceIte, Option.map_none, Option.getD_none]
+        | some ψ =>
+            simp only [Constraint.substituteShared?, formulaAnyMeta_beq, Constraint.substituteNormal,
+              Constraint.mentions, Constraint.substitute?, hm, hf, Bool.not_true,
+              Bool.false_eq_true, ↓reduceIte, Option.map_some]
+            generalize (if T.constructorStructural = true then Constraint.solved ψ
+              else (Constraint.solved ψ).toNormal T) = c'
+            by_cases he : (c' == Constraint.solved φ) = true
+            · simp only [he, ↓reduceIte, Option.getD_none]
+              exact (beq_iff_eq.mp he).symm
+            · simp only [he, Bool.false_eq_true, ↓reduceIte, Option.getD_some]
+      · have hm' : φ.termMetas.contains x = false := by simpa using hm
+        simp only [Constraint.substituteShared?, formulaAnyMeta_beq, Constraint.substituteNormal,
+          Constraint.mentions, hm', Bool.not_false, ↓reduceIte, Option.getD_none]
   | termCondition k =>
       cases k with
       | isFresh a =>
@@ -371,6 +391,25 @@ theorem Constraint.substituteShared?_ne {T : GTheory Sig} {x : TermMetaId}
             generalize (if T.constructorStructural = true then Constraint.formula ψ
               else (Constraint.formula ψ).toNormal T) = c'' at h
             by_cases he : (c'' == Constraint.formula φ) = true
+            · simp [he] at h
+            · simp only [he, Bool.false_eq_true, ↓reduceIte, Option.some.injEq] at h
+              subst h
+              exact fun heq => he (beq_iff_eq.mpr heq)
+      · have hm' : φ.termMetas.contains x = false := by simpa using hm
+        simp only [Constraint.substituteShared?, formulaAnyMeta_beq, hm', Bool.not_false,
+          ↓reduceIte, reduceCtorEq] at h
+  | solved φ =>
+      by_cases hm : φ.termMetas.contains x = true
+      · cases hf : substFormula? x t φ with
+        | none =>
+            simp only [Constraint.substituteShared?, formulaAnyMeta_beq, hm, hf, Bool.not_true, Bool.false_eq_true,
+              ↓reduceIte, reduceCtorEq] at h
+        | some ψ =>
+            simp only [Constraint.substituteShared?, formulaAnyMeta_beq, hm, hf, Bool.not_true, Bool.false_eq_true,
+              ↓reduceIte] at h
+            generalize (if T.constructorStructural = true then Constraint.solved ψ
+              else (Constraint.solved ψ).toNormal T) = c'' at h
+            by_cases he : (c'' == Constraint.solved φ) = true
             · simp [he] at h
             · simp only [he, Bool.false_eq_true, ↓reduceIte, Option.some.injEq] at h
               subst h

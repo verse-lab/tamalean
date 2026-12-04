@@ -305,7 +305,8 @@ private def droppingPlan : LeafPlan S :=
   .reduce solve [.reduce (.openExistsMsg someEq) [.leaf .lean]]
 
 /-- Its leaf: the existential is opened at `?10`, the supply's next, above `?9`. -/
-private def droppingLeaf : Ctx S := .formula (.atom true (.mEq (mv 10) (mv 0))) :: solved
+private def droppingLeaf : Ctx S :=
+  .formula (.atom true (.mEq (mv 10) (mv 0))) :: .solved someEq :: solved
 
 /-- **Down a plan, a metavariable that left the context is not taken again.** -/
 example : checkLeafPlan registry (RedundancyCriteria.none (registry := registry)).checkerData
@@ -314,7 +315,8 @@ example : checkLeafPlan registry (RedundancyCriteria.none (registry := registry)
 /-- On the case by itself, as a step tactic checks a reduction, the supply is the case's
 ceilings, and the existential is opened at `?3`. -/
 example : checkReduction registry solved (.openExistsMsg someEq) =
-    some [.formula (.atom true (.mEq (mv 3) (mv 0))) :: solved] := by decide +kernel
+    some [.formula (.atom true (.mEq (mv 3) (mv 0))) :: .solved someEq :: solved] := by
+  decide +kernel
 
 -- the search goes to the case with the case's supply, and takes its next move from it, as the
 -- plan checker will: the existential opened at `?10`

@@ -328,6 +328,7 @@ inductive ConstraintD where
   | irreducible (p : PatD)
   | irreducibleAC (p : PatD)
   | last (slot : Nat)
+  | solved (φ : FmlD)
   deriving Inhabited, Repr
 
 @[expose] def encConstraint (registry : GRuleRegistry Sig) : Constraint Sig → Option ConstraintD
@@ -343,6 +344,7 @@ inductive ConstraintD where
   | .irreducible p => (encPat Sig p).map .irreducible
   | .irreducibleAC p => (encPat Sig p).map .irreducibleAC
   | .last s => some (.last s.val)
+  | .solved φ => (encFml registry φ).map .solved
 
 /-- Encode a context. -/
 @[expose] def encodeCtx (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Option (List ConstraintD) :=
@@ -539,6 +541,7 @@ theorem encConstraint_isSome {c : Constraint Sig} (hc : c.RuleIn registry) :
     (encConstraint registry c).isSome = true := by
   cases c with
   | formula φ => rw [encConstraint, eq_some_getD (encFml_isSome ht φ)]; rfl
+  | solved φ => rw [encConstraint, eq_some_getD (encFml_isSome ht φ)]; rfl
   | termCondition t => cases t <;> simp [encConstraint, encPat_eq_some]
   | node s n =>
       rw [encConstraint, eq_some_getD (findIdx?_eq_isSome (α := GLawfulProtocolRule Sig) hc),

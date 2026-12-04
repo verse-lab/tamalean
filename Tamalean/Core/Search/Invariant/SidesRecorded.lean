@@ -310,7 +310,7 @@ theorem termCondition_mem_caseAt (registry : GRuleRegistry Sig) [RegistryEvidenc
     (hgoalAt : gs.goalAt registry ctx u = true) {d : GTermCondition Sig.toGTermSignature}
     (hd : Constraint.termCondition d ∈ (leaf ++ gs.goal).map (gs.renameAt next u)) :
     Constraint.termCondition d ∈ ((leaf.map (gs.renameAt next u)).filter
-      fun c => !(gs.goal.map (gs.renameAt next u)).contains c) ++ ctx := by
+      fun c => !(gs.goal.map (gs.renameAt next u)).contains c && !c.isSolved) ++ ctx := by
   cases hin : (gs.goal.map (gs.renameAt next u)).contains (Constraint.termCondition d)
   · refine List.mem_append_left _ (List.mem_filter.mpr ⟨?_, by rw [hin]; rfl⟩)
     rw [List.map_append] at hd
@@ -357,7 +357,7 @@ theorem SelfSided.caseAt (registry : GRuleRegistry Sig) [RegistryEvidence regist
     {s : TimeMetaId} {n' : Node Sig}
     (hn' : Constraint.node s n' ∈ (leaf ++ g.goal).map (g.renameAt next u)) :
     NodeSidesIn registry.theory (((leaf.map (g.renameAt next u)).filter
-      fun c => !(g.goal.map (g.renameAt next u)).contains c) ++ ctx) n' := by
+      fun c => !(g.goal.map (g.renameAt next u)).contains c && !c.isSolved) ++ ctx) n' := by
   set σ := useSubst u.termOf (ctxTermCeil g.goal) next.term
   intro c hc
   obtain ⟨c₀, hc₀, he⟩ := List.mem_map.mp hn'

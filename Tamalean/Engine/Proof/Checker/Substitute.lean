@@ -82,6 +82,7 @@ An edge, a chain by positions, a step's rule and a last position name no term. -
 def Constraint.substitute (T : GTheory Sig) (x : TermMetaId) (t : Sig.GTermPattern) :
     Constraint Sig → Constraint Sig
   | .formula φ => .formula (substFormula x t φ)
+  | .solved φ => .solved (substFormula x t φ)
   | .termCondition c => .termCondition (c.subst (substAt x t))
   | .node s n => .node s (n.subst (substAt x t))
   | .edge s k u l => .edge s k u l
@@ -106,6 +107,7 @@ chain and a last position, which name no term. -/
 def Constraint.substitute? (T : GTheory Sig) (x : TermMetaId) (t : Sig.GTermPattern) :
     Constraint Sig → Option (Constraint Sig)
   | .formula φ => (substFormula? x t φ).map .formula
+  | .solved φ => (substFormula? x t φ).map .solved
   | .termCondition c => some (.termCondition (c.subst (substAt x t)))
   | .node s n => some (.node s (n.subst (substAt x t)))
   | .edge _ _ _ _ | .chain _ _ _ _ | .last _ => none
@@ -117,7 +119,7 @@ def Constraint.substitute? (T : GTheory Sig) (x : TermMetaId) (t : Sig.GTermPatt
 /-- **`?x` occurs in a pattern the substitution rewrites**: a formula's, a sort condition's, one
 of a node's instance, a normal-form condition's. -/
 def Constraint.mentions (x : TermMetaId) : Constraint Sig → Bool
-  | .formula φ => φ.termMetas.contains x
+  | .formula φ | .solved φ => φ.termMetas.contains x
   | .termCondition c => c.metas.contains x
   | .node _ n => n.inst.any (·.metas.contains x)
   | .edge _ _ _ _ | .chain _ _ _ _ | .last _ => false

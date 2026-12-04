@@ -117,7 +117,7 @@ theorem Ctx.mem_expand {ctx : Ctx Sig} {c : Constraint Sig} (hc : c ∈ ctx.expa
       rcases hc with rfl | rfl
       · exact .inl hd
       · exact .inr ⟨s, k, t, l, .inr hd, rfl⟩
-  | formula _ | termCondition _ | irreducible _ | irreducibleAC _ | last _ =>
+  | formula _ | termCondition _ | irreducible _ | irreducibleAC _ | last _ | solved _ =>
       rw [List.mem_singleton.mp hc]
       exact .inl hd
 
@@ -152,7 +152,7 @@ theorem Ctx.mem_expand_of_mem {ctx : Ctx Sig} {c : Constraint Sig} (hc : c ∈ c
   | node s n => simp [Constraint.isNode] at hn
   | edge s k t l => exact List.mem_cons_self ..
   | chain s k t l => exact List.mem_cons_self ..
-  | formula _ | termCondition _ | irreducible _ | irreducibleAC _ | last _ =>
+  | formula _ | termCondition _ | irreducible _ | irreducibleAC _ | last _ | solved _ =>
       exact List.mem_singleton_self _
 
 /-! ## The source view -/

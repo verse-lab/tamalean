@@ -44,6 +44,7 @@ def Constraint.rename (σ : TermMetaId → Sig.GTermPattern) (ρ : TimeMetaId �
   | .irreducible p => .irreducible (p.subst σ)
   | .irreducibleAC p => .irreducibleAC (p.subst σ)
   | .last s => .last (ρ s)
+  | .solved φ => .solved (φ.subst σ ρ)
 
 /-- **The renaming means what it says** for the constraint: no binder of a formula captures a
 variable of what is substituted under it (`NNFFormula.captureFree`), and the substitute of every
@@ -56,7 +57,7 @@ metavariables under the goal's own normal-form conditions that the using context
 (`GTheory.subtermNormal`). -/
 def Constraint.renameSafe (T : GTheory Sig) (σ : TermMetaId → Sig.GTermPattern)
     (ρ : TimeMetaId → TimeMetaId) (known : List TermMetaId) : Constraint Sig → Bool
-  | .formula φ => φ.captureFree σ ρ
+  | .formula φ | .solved φ => φ.captureFree σ ρ
   | .irreducible p | .irreducibleAC p =>
       p.metas.all fun m => known.contains m || evalNormal T (σ m)
   | _ => true

@@ -1390,8 +1390,8 @@ theorem openExistsAction_extends (registry : GRuleRegistry Sig) {dt : GDetailedT
                   obtain ⟨k, hk⟩ : ∃ k, dt.actionAtIdx (A.evalT registry.theory tv) k := by
                     simpa [Constraint.holds, NNFFormula.evalT, FormulaAtom.evalT,
                       TimeValuation.set] using henv _ hm'
-                  refine ⟨_, List.mem_singleton_self _,
-                    .cons_agree hnext henv (fun _ _ => rfl) (set_next_agree next iv k) ?_⟩
+                  refine ⟨_, List.mem_singleton_self _, CaseExtends.add_solved (new := [_]) hnext
+                    hm' (.cons_agree hnext henv (fun _ _ => rfl) (set_next_agree next iv k) ?_)⟩
                   simpa [Constraint.observed, Constraint.holds, NNFFormula.evalT,
                     FormulaAtom.evalT, TimeValuation.set] using hk
               | tLt _ _ | tEq _ _ | mEq _ _ => simp at hred
@@ -1417,7 +1417,7 @@ theorem openExistsFormula_extends (registry : GRuleRegistry Sig) {dt : GDetailed
         | some atoms =>
             some [next.case registry.theory (atoms.map (fun sa =>
               Constraint.formula (.atom sa.1
-                (sa.2.renameSlot bound ⟨next.slot⟩)))) ctx]
+                (sa.2.renameSlot bound ⟨next.slot⟩))) ++ [.solved (.exT bound body)]) ctx]
         | none => openExistsGeneral registry.theory next ctx bound body) = some cases := hred
     cases hatoms : conjSignedAtoms body with
     | none =>
@@ -1428,8 +1428,8 @@ theorem openExistsFormula_extends (registry : GRuleRegistry Sig) {dt : GDetailed
       simp only [Option.some.injEq] at hred'
       subst hred'
       obtain ⟨k, hk⟩ : ∃ k, body.evalT registry.theory dt tv (iv.set bound k) := henv _ hm'
-      refine ⟨_, List.mem_singleton_self _,
-        .append_agree hnext henv (fun _ _ => rfl) (set_next_agree next iv k) fun c hc => ?_⟩
+      refine ⟨_, List.mem_singleton_self _, CaseExtends.add_solved hnext hm'
+        (.append_agree hnext henv (fun _ _ => rfl) (set_next_agree next iv k) fun c hc => ?_)⟩
       obtain ⟨⟨b, a⟩, hsamem, rfl⟩ := List.mem_map.mp hc
       have hbase := conjSignedAtoms_sound registry.theory hatoms hk _ hsamem
       have hdst :
@@ -1490,8 +1490,8 @@ theorem openExistsMsg_extends (registry : GRuleRegistry Sig) {dt : GDetailedTrac
           rw [h] at hm
           exact Nat.lt_irrefl _ hm
         simp [TermValuation.set, hmk]
-      refine ⟨_, List.mem_singleton_self _,
-        .append_agree hnext henv hagree (fun _ _ => rfl) fun c hc => ?_⟩
+      refine ⟨_, List.mem_singleton_self _, CaseExtends.add_solved (new := _ :: sortConditions s k)
+        hnext hm' (.append_agree hnext henv hagree (fun _ _ => rfl) fun c hc => ?_)⟩
       rcases List.mem_cons.mp hc with rfl | hc
       · show (body.subst (openMsgSubst x k) id).evalT registry.theory dt
           (TermValuation.set tv k v) iv
@@ -1621,7 +1621,7 @@ theorem mem_freshGenerations {ctx : Ctx Sig} {t : Sig.GTermPattern} {s : TimeMet
       exact ⟨n, hc, ht'⟩
   | formula _ | termCondition _
   | edge _ _ _ _ | chain _ _ _ _ | irreducible _
-  | irreducibleAC _ | last _ => cases hcs
+  | irreducibleAC _ | last _ | solved _ => cases hcs
 
 /-- **A slot of `generatingSlots` is that of a node that generates the name**, after the
 context's definitions. -/
@@ -1721,7 +1721,7 @@ private theorem observed_scan_mem {ctx : Ctx Sig} {A : GActionPattern Sig} {u : 
   cases c0 with
   | termCondition _
   | node _ _ | edge _ _ _ _ | chain _ _ _ _
-  | irreducible _ | irreducibleAC _ | last _ => simp at hc0eq
+  | irreducible _ | irreducibleAC _ | last _ | solved _ => simp at hc0eq
   | formula phi =>
     cases phi with
     | atom pol a =>

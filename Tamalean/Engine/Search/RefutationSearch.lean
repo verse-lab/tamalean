@@ -1321,12 +1321,11 @@ def opensWithProgress : NNFFormula Sig → Bool
 /-- The formula move on the context formula `phi`: `decomposeFormula` on ∧/∨,
 `openExistsAction` on `∃#i. A@#i`, `openExistsFormula` on other time existentials,
 `openExistsMsg` on message existentials.  `some none` when `phi` is such a formula and solved
-(opened on this path, or an existential whose witness is present); `none` when it is none of
-them (an atom, a universal).  A formula is solved only where the context has opened it too, as the
-solved check reads it (`openedIn`): a reduction that rewrites the context (a substitution, a
-solution in a group, the variants of a definition) can leave the formula without the
-parts the path's opening added, or the existential's instance without its witness.  So the
-search opens again a formula the check reads as not opened, whatever its path did. -/
+(opened on this path, and opened as the check reads it); `none` when it is none of them (an atom,
+a universal).  A formula is solved only where the context has opened it too, as the solved check
+reads it (`openedIn`): a conjunction or a disjunction whose parts a reduction rewrote is opened
+again; an existential the context records as opened (`Constraint.solved`) is not, whatever
+became of its instance, as Tamarin never opens a solved existential again. -/
 def formulaMove? (T : GTheory Sig) (ctx : Ctx Sig) (memo : Memo Sig) (phi : NNFFormula Sig) :
     Option (Option (Reduction Sig)) :=
   let ctx := readCtx ctx
@@ -1335,15 +1334,9 @@ def formulaMove? (T : GTheory Sig) (ctx : Ctx Sig) (memo : Memo Sig) (phi : NNFF
   let move := fun (r : Reduction Sig) => some (if solved then none else some r)
   match phi with
   | .and _ _ | .or _ _ => move (.decomposeFormula phi)
-  | .exT bound (.atom true (.action A bodySlot)) =>
+  | .exT bound (.atom true (.action _ bodySlot)) =>
       if bodySlot = bound then
-        -- context-derived gate (the memo's intent, robust to per-step invocation
-        -- with a fresh memo, e.g. the interactive `chase`): an existential whose
-        -- witness observation is already present is never worth reopening
-        if solved || ctx.any fun c => match c with
-            | .formula (.atom true (.action A' _)) => A' == A
-            | _ => false then some none
-        else some (some (.openExistsAction phi))
+        move (.openExistsAction phi)
       else move (.openExistsFormula phi)
   | .exT _ _ => move (.openExistsFormula phi)
   | .exM _ _ _ => move (.openExistsMsg phi)
@@ -1357,12 +1350,9 @@ def formulaMoveWith (T : GTheory Sig) (ctx : Ctx Sig) (memo : Memo Sig)
   let move := fun (r : Reduction Sig) => some (if solved then none else some r)
   match phi with
   | .and _ _ | .or _ _ => move (.decomposeFormula phi)
-  | .exT bound (.atom true (.action A bodySlot)) =>
+  | .exT bound (.atom true (.action _ bodySlot)) =>
       if bodySlot = bound then
-        if solved || ctx.any fun c => match c with
-            | .formula (.atom true (.action A' _)) => A' == A
-            | _ => false then some none
-        else some (some (.openExistsAction phi))
+        move (.openExistsAction phi)
       else move (.openExistsFormula phi)
   | .exT _ _ => move (.openExistsFormula phi)
   | .exM _ _ _ => move (.openExistsMsg phi)
@@ -3858,7 +3848,7 @@ def formulaAnyMeta (p : TermMetaId → Bool) : NNFFormula Sig → Bool
 
 /-- Some metavariable of the constraint's patterns satisfies `p`. -/
 def constraintAnyMeta (p : TermMetaId → Bool) : Constraint Sig → Bool
-  | .formula φ => formulaAnyMeta p φ
+  | .formula φ | .solved φ => formulaAnyMeta p φ
   | .termCondition (.isFresh a) | .termCondition (.isConst a)
   | .irreducible a | .irreducibleAC a => patAnyMeta p a
   | .node _ n => patAnyMetaList p n.inst
@@ -3949,6 +3939,15 @@ def _root_.Tamalean.Core.Refutation.Checker.Constraint.substituteShared? (T : GT
           let c := if T.constructorStructural then Constraint.formula ψ
             else (Constraint.formula ψ).toNormal T
           if c == .formula φ then none else some c
+  | .solved φ =>
+      -- the record of an opened existential, replaced as its existential is
+      if !formulaAnyMeta (· == x) φ then none else
+      match substFormula? x t φ with
+      | none => none
+      | some ψ =>
+          let c := if T.constructorStructural then Constraint.solved ψ
+            else (Constraint.solved ψ).toNormal T
+          if c == .solved φ then none else some c
   | .termCondition (.isFresh a) =>
       (substShared? x t a).map fun a =>
         if T.constructorStructural then .termCondition (.isFresh a)

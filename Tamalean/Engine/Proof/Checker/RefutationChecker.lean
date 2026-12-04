@@ -356,7 +356,7 @@ def checkOpenExistsAction (T : GTheory Sig) (next : Supply) (ctx : Ctx Sig) (phi
     | .exT bound (.atom true (.action A bodySlot)) =>
         if bodySlot = bound then
           let witnessSlot : TimeMetaId := ⟨next.slot⟩
-          some [next.case T [Constraint.observed A witnessSlot] ctx]
+          some [next.case T [Constraint.observed A witnessSlot, .solved phi] ctx]
         else none
     | _ => none
   else none
@@ -453,7 +453,7 @@ def checkOpenExistsFormula (T : GTheory Sig) (next : Supply) (ctx : Ctx Sig)
         | some atoms =>
             let p : TimeMetaId := ⟨next.slot⟩
             some [next.case T (atoms.map (fun sa =>
-              Constraint.formula (.atom sa.1 (sa.2.renameSlot bound p)))) ctx]
+              Constraint.formula (.atom sa.1 (sa.2.renameSlot bound p))) ++ [.solved phi]) ctx]
         | none => openExistsGeneral T next ctx bound body
     | _ => none
   else none
@@ -565,12 +565,15 @@ def checkOpenExistsMsg (T : GTheory Sig) (next : Supply) (ctx : Ctx Sig) (φ : N
     | .exM s x body =>
         let k : TermMetaId := ⟨next.term⟩
         if body.captureFree (openMsgSubst x k) id then
-          some [next.case T (.formula (body.subst (openMsgSubst x k) id) :: sortConditions s k) ctx]
+          some [next.case T (.formula (body.subst (openMsgSubst x k) id) :: sortConditions s k ++
+            [.solved φ]) ctx]
         else none
     | _ => none
   else none
 
-/-- The formula `φ` of the context is opened: a conjunction has both parts in the context, a
+/-- **The formula `φ` of the context has its parts, or an instance, in the context**: the test the
+check read openedness by before an opened existential was recorded (`openedIn`).  A conjunction has
+both parts in the context, a
 disjunction one, an existential an instance, at a slot or a metavariable of the context (as
 `checkDecomposeFormula`, `checkOpenExistsFormula` and `checkOpenExistsMsg` add them).  An
 existential counts as opened only at an instance whose substitution is capture-free
@@ -592,7 +595,7 @@ context's equation `?k = t` defines it as, and leaves that equation as it is.  T
 then the body at `t`, which is opened as well: for an existential of the sort `msg`, which puts no
 sort condition on its witness, an instance at a side of one of the context's equations counts
 too. -/
-def openedIn (T : GTheory Sig) (ctx : Ctx Sig) (slots : List TimeMetaId) :
+def openedByInstance (T : GTheory Sig) (ctx : Ctx Sig) (slots : List TimeMetaId) :
     NNFFormula Sig → Bool
   | .ff => false
   | .and a b => ctx.contains (.formula a) && ctx.contains (.formula b)
@@ -616,6 +619,25 @@ def openedIn (T : GTheory Sig) (ctx : Ctx Sig) (slots : List TimeMetaId) :
                   body.captureFree (substAt x t) id
             | _ => false
         | _ => false
+  | _ => true
+
+/-- **The formula `φ` of the context is opened**: a conjunction has both parts in the context, a
+disjunction one, as `checkDecomposeFormula` adds them; an existential is recorded as solved
+(`Constraint.solved`), as the context now holds it, as given or in normal form
+(`Ctx.containsNormal`).  Every opening records the existential it opens
+(`checkOpenExistsMsg`, `checkOpenExistsFormula`, `checkOpenExistsAction`), and a substitution
+rewrites the record as it rewrites the existential, so the record goes on naming it.  Tamarin
+marks an existential as solved when it opens it and never opens a solved one again
+(`insertFormula`, case S_∃, `Theory/Constraint/Solver/Reduction.hs`): opening it again would
+introduce a fresh witness each time.  `⊥` is never opened; an atom and a universal are other
+conditions'. -/
+def openedIn (T : GTheory Sig) (ctx : Ctx Sig) (_slots : List TimeMetaId) :
+    NNFFormula Sig → Bool
+  | .ff => false
+  | .and a b => ctx.contains (.formula a) && ctx.contains (.formula b)
+  | .or a b => ctx.contains (.formula a) || ctx.contains (.formula b)
+  | .exT bound body => ctx.containsNormal T (.solved (.exT bound body))
+  | .exM s x body => ctx.containsNormal T (.solved (.exM s x body))
   | _ => true
 
 /-- The slots of the context's nodes with a premise taken from the state (`Node.consumed`) that is
@@ -1053,7 +1075,7 @@ theorem observed_slot_mem {ctx : Ctx Sig} {A : GActionPattern Sig}
     | tt | ff | and _ _ | or _ _ | allM _ _ _ | exM _ _ _ | allT _ _ | exT _ _ =>
         simp at hc0eq
   | termCondition _ => simp at hc0eq
-  | node _ _ | edge _ _ _ _ | chain _ _ _ _ | irreducible _ | irreducibleAC _ | last _ =>
+  | node _ _ | edge _ _ _ _ | chain _ _ _ _ | irreducible _ | irreducibleAC _ | last _ | solved _ =>
       simp at hc0eq
 
 end Tamalean.Core.Refutation.Checker

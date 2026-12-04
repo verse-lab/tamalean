@@ -80,10 +80,11 @@ def opened : Ctx S := ((checkReduction registry ctx (.openExistsMsg φ)).getD []
 
 /-- The checker adds the instance in normal form: `Got(?1) @ #0 ∧ Got('g'^?1) @ #0`. -/
 example : checkReduction registry ctx (.openExistsMsg φ) =
-    some [[.formula (inst 1), .formula φ]] := by
+    some [[.formula (inst 1), .solved φ, .formula φ]] := by
   decide +kernel
 
-/-- **The check reads `φ` as opened in the case**: the case has the instance in normal form. -/
+/-- **The check reads `φ` as opened in the case**: the case records it as opened
+(`Constraint.solved`), next to the instance in normal form. -/
 example : openedIn registry.theory (readCtx opened)
     ((readCtx opened).flatMap Constraint.timeMetas).eraseDups φ = true := by
   decide +kernel

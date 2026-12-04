@@ -402,7 +402,7 @@ theorem Ctx.expand_holds {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig
       rcases hc with rfl | rfl
       · exact henv _ hd
       · exact chain_lt (henv _ hd)
-  | formula _ | termCondition _ | irreducible _ | irreducibleAC _ | last _ =>
+  | formula _ | termCondition _ | irreducible _ | irreducibleAC _ | last _ | solved _ =>
       rw [List.mem_singleton.mp hc]
       exact henv _ hd
 

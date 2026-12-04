@@ -13,6 +13,9 @@ import Tamalean.Core.Proof.Checker.RefutationCheckerSound
 import Tamalean.Core.Proof.Constraints.OpenEqualitySound
 import Tamalean.Core.Search.SolvedFormSound
 import Tamalean.Core.Normalized.ConstraintNormalSound
+public import Tamalean.Core.Normalized.Nesting
+public import Tamalean.Core.Search.Invariant.Opened
+public import Tamalean.Core.Search.Invariant.Solved
 
 /-!
 # The formulas of a solved leaf on the built trace
@@ -78,57 +81,6 @@ scope asks of a model.
 -/
 
 public section
-
-namespace Tamalean.Core
-
-variable {Sig : GProtocolSignature}
-
-/-- **The nesting of a formula**: of its connectives and quantifiers; `0` at an atom, `⊤` and `⊥`.
-A substitution keeps it (`NNFFormula.nesting_subst`). -/
-@[expose] def NNFFormula.nesting : NNFFormula Sig → Nat
-  | .tt | .ff | .atom _ _ => 0
-  | .and a b | .or a b => max a.nesting b.nesting + 1
-  | .allM _ _ b | .exM _ _ b | .allT _ b | .exT _ b => b.nesting + 1
-
-/-- A substitution keeps the nesting of a formula. -/
-theorem NNFFormula.nesting_subst :
-    ∀ (φ : NNFFormula Sig) (σ : TermMetaId → Sig.GTermPattern) (ρ : TimeMetaId → TimeMetaId),
-      (φ.subst σ ρ).nesting = φ.nesting
-  | .tt, _, _ | .ff, _, _ | .atom _ _, _, _ => rfl
-  | .and a b, σ, ρ | .or a b, σ, ρ => by
-      simp only [NNFFormula.subst, NNFFormula.nesting, nesting_subst a, nesting_subst b]
-  | .allM _ _ b, _, _ | .exM _ _ b, _, _ | .allT _ b, _, _ | .exT _ b, _, _ => by
-      simp only [NNFFormula.subst, NNFFormula.nesting, nesting_subst b]
-
-/-- The normal form keeps the nesting of a formula. -/
-theorem NNFFormula.nesting_toNormal (T : GTheory Sig) :
-    ∀ (φ : NNFFormula Sig) (bound : List TermMetaId), (φ.toNormal T bound).nesting = φ.nesting
-  | .tt, _ | .ff, _ | .atom _ _, _ => rfl
-  | .and a b, bound | .or a b, bound => by
-      simp only [NNFFormula.toNormal, NNFFormula.nesting, nesting_toNormal T a,
-        nesting_toNormal T b]
-  | .allM _ _ b, _ | .exM _ _ b, _ | .allT _ b, _ | .exT _ b, _ => by
-      simp only [NNFFormula.toNormal, NNFFormula.nesting, nesting_toNormal T b]
-
-/-- A renaming keeps the nesting of a formula. -/
-theorem NNFFormula.nesting_mapVars (f : TermMetaId → TermMetaId) (g : TimeMetaId → TimeMetaId) :
-    ∀ φ : NNFFormula Sig, (φ.mapVars f g).nesting = φ.nesting
-  | .tt | .ff | .atom _ _ => rfl
-  | .and a b | .or a b => by
-      simp only [NNFFormula.mapVars, NNFFormula.nesting, nesting_mapVars f g a,
-        nesting_mapVars f g b]
-  | .allM _ _ b | .exM _ _ b | .allT _ b | .exT _ b => by
-      simp only [NNFFormula.mapVars, NNFFormula.nesting, nesting_mapVars f g b]
-
-/-- A substitution with the binders renamed apart keeps the nesting of a formula. -/
-theorem NNFFormula.nesting_substApart (φ : NNFFormula Sig) (σ : TermMetaId → Sig.GTermPattern)
-    (ρ : TimeMetaId → TimeMetaId) : (φ.substApart σ ρ).nesting = φ.nesting := by
-  unfold NNFFormula.substApart
-  split
-  · exact nesting_subst φ σ ρ
-  · rw [nesting_subst, nesting_mapVars]
-
-end Tamalean.Core
 
 namespace Tamalean.Core.Refutation.SolvedForm
 
@@ -402,104 +354,6 @@ end Atoms
 
 /-! ## Existentials -/
 
-section Existentials
-
-variable {T : GTheory Sig} {dt : GDetailedTrace Sig} {tv : Sig.TermValuation} {iv : TimeValuation}
-
-/-- **A conjunction of signed atoms holds where each of its atoms does.** -/
-theorem evalT_of_conjSignedAtoms :
-    ∀ (body : NNFFormula Sig) (atoms : List (Bool × FormulaAtom Sig)),
-      conjSignedAtoms body = some atoms →
-      (∀ sa ∈ atoms, (NNFFormula.atom sa.1 sa.2).evalT T dt tv iv) → body.evalT T dt tv iv
-  | .atom b a, atoms, h, hall => by
-      simp only [conjSignedAtoms, Option.some.injEq] at h
-      subst h
-      exact hall _ List.mem_cons_self
-  | .and l r, atoms, h, hall => by
-      simp only [conjSignedAtoms] at h
-      cases hl : conjSignedAtoms l with
-      | none => simp [hl] at h
-      | some ls =>
-          cases hr : conjSignedAtoms r with
-          | none => simp [hl, hr] at h
-          | some rs =>
-              simp only [hl, hr, Option.some.injEq] at h
-              subst h
-              exact ⟨evalT_of_conjSignedAtoms l ls hl fun sa hsa =>
-                  hall sa (List.mem_append_left _ hsa),
-                evalT_of_conjSignedAtoms r rs hr fun sa hsa =>
-                  hall sa (List.mem_append_right _ hsa)⟩
-  | .tt, _, h, _ | .ff, _, h, _ | .or _ _, _, h, _ | .allM _ _ _, _, h, _
-  | .exM _ _ _, _, h, _ | .allT _ _, _, h, _ | .exT _ _, _, h, _ => by
-      simp [conjSignedAtoms] at h
-
-/-- **An atom with its bound slot renamed to `#p`** says the atom with the bound slot at `#p`'s
-time point. -/
-theorem evalT_atom_of_renameSlot {b : Bool} {a : FormulaAtom Sig} {bound p : TimeMetaId}
-    (h : (NNFFormula.atom b (a.renameSlot bound p)).evalT T dt tv iv) :
-    (NNFFormula.atom b a).evalT T dt tv (iv.set bound (iv p)) := by
-  have e := FormulaAtom.renameSlot_evalT T (dt := dt) (tv := tv) (iv' := iv)
-    (ivb := iv.set bound (iv p)) (src := bound) (dst := p) a (by simp [TimeValuation.set])
-    (fun s _ hs => by simp [TimeValuation.set, hs])
-  cases b <;> simp only [NNFFormula.evalT] at h ⊢ <;> rw [← e] <;> exact h
-
-/-- **An existential of a time point holds where an instance of its body at a slot does**, at a
-capture-free renaming: the body at the slot's time point. -/
-theorem evalT_exT_of_instance {bound p : TimeMetaId} {body : NNFFormula Sig}
-    (hcf : body.captureFree (fun y => .metaVar y) (fun j => if j = bound then p else j) = true)
-    (h : (body.subst (fun y => .metaVar y) (fun j => if j = bound then p else j)).evalT T dt tv
-      iv) :
-    (NNFFormula.exT bound body).evalT T dt tv iv := by
-  rw [NNFFormula.evalT_subst T dt body _ _ tv iv hcf] at h
-  refine ⟨iv p, ?_⟩
-  have hiv : (fun j => iv (if j = bound then p else j)) = iv.set bound (iv p) := by
-    funext j
-    by_cases hj : j = bound <;> simp [TimeValuation.set, hj]
-  rw [hiv] at h
-  simp only [GTermPattern.eval_metaVar] at h
-  exact (NNFFormula.evalT_normalizeTv T dt body tv _).mpr h
-
-/-- **An existential of a message holds where an instance of its body at a metavariable does**,
-at a capture-free substitution, where the metavariable's value has the existential's sort: the
-body at that value. -/
-theorem evalT_exM_of_instance {so : VarSort} {x k : TermMetaId} {body : NNFFormula Sig}
-    (hcf : body.captureFree (openMsgSubst x k) id = true)
-    (hsort : so.ok (T.normTerm (tv k)))
-    (h : (body.subst (openMsgSubst x k) id).evalT T dt tv iv) :
-    (NNFFormula.exM so x body).evalT T dt tv iv := by
-  rw [NNFFormula.evalT_subst T dt body _ _ tv iv hcf] at h
-  refine ⟨tv k, hsort, ?_⟩
-  refine (NNFFormula.evalT_normalizeTv T dt body _ iv).mpr ?_
-  have hfun : (fun y => T.normTerm (TermValuation.set tv x (T.normTerm (tv k)) y)) =
-      fun y => T.normTerm ((openMsgSubst x k y).eval tv) := by
-    funext y
-    by_cases hy : y = x
-    · subst hy
-      simp [TermValuation.set, openMsgSubst, T.normTerm_idempotent]
-    · simp [TermValuation.set, openMsgSubst, hy]
-  rw [hfun]
-  exact h
-
-/-- **An existential of a message holds where an instance of its body at a term does**, at a
-capture-free substitution: the body at the term's value, which a message has, whatever it is. -/
-theorem evalT_exM_of_term_instance {x : TermMetaId} {t : Sig.GTermPattern}
-    {body : NNFFormula Sig} (hcf : body.captureFree (substAt x t) id = true)
-    (h : (body.subst (substAt x t) id).evalT T dt tv iv) :
-    (NNFFormula.exM .msg x body).evalT T dt tv iv := by
-  rw [NNFFormula.evalT_subst T dt body _ _ tv iv hcf] at h
-  refine ⟨t.eval tv, trivial, ?_⟩
-  refine (NNFFormula.evalT_normalizeTv T dt body _ iv).mpr ?_
-  have hfun : (fun y => T.normTerm (TermValuation.set tv x (T.normTerm (t.eval tv)) y)) =
-      fun y => T.normTerm ((substAt x t y).eval tv) := by
-    funext y
-    by_cases hy : y = x
-    · subst hy
-      simp [TermValuation.set, substAt, T.normTerm_idempotent]
-    · simp [TermValuation.set, substAt, hy]
-  rw [hfun]
-  exact h
-
-end Existentials
 
 /-! ## Open terms the check does not equate have two values
 
@@ -1551,6 +1405,48 @@ theorem SolvedBuilt.lt_of_tLt_readCtx (h : SolvedBuilt registry X cert) :
       (laidRealization registry X cert).iv a < (laidRealization registry X cert).iv b :=
   fun _ _ hc => h.lt_of_tLt hc
 
+/-- **An existential the leaf has opened holds on the built trace** where the less nested formulas
+of the leaf do: the leaf records it as opened (`openedIn`, `Constraint.solved`), as given or in
+normal form, and the record says the existential under every valuation that realizes the leaf's
+formulas less nested than it and its sort conditions (`Search.solvedInv`); the realization meets
+the sort conditions (`SolvedBuilt.condB_of_mem`). -/
+theorem SolvedBuilt.evalT_of_solved (h : SolvedBuilt registry X cert)
+    (hsolved : (Search.solvedInv registry).Holds X) {ψ : NNFFormula Sig}
+    (hop : (readCtx X).containsNormal registry.theory (.solved ψ) = true)
+    (hlt : ∀ χ, Constraint.formula χ ∈ readCtx X → χ.nesting < ψ.nesting →
+      χ.evalT registry.theory (traceOfD registry (laidTrace registry X cert))
+        (laidRealization registry X cert).tv (laidRealization registry X cert).iv) :
+    ψ.evalT registry.theory (traceOfD registry (laidTrace registry X cert))
+      (laidRealization registry X cert).tv (laidRealization registry X cert).iv := by
+  -- the record, as given or in normal form
+  obtain ⟨φ, hφ, hφψ⟩ : ∃ φ, Constraint.solved φ ∈ readCtx X ∧
+      (φ = ψ ∨ φ = ψ.toNormal registry.theory []) := by
+    simp only [Ctx.containsNormal, Bool.or_eq_true, List.contains_iff_mem] at hop
+    rcases hop with hop | hop
+    · exact ⟨ψ, hop, .inl rfl⟩
+    · rcases Constraint.toNormal_cases registry.theory (.solved ψ) with
+        he | ⟨_, he, -⟩ | ⟨_, he, -⟩ | ⟨_, _, he, -⟩ | ⟨_, he, e⟩
+      · rw [he] at hop; exact ⟨ψ, hop, .inl rfl⟩
+      · cases he
+      · cases he
+      · cases he
+      · cases he; rw [e] at hop; exact ⟨_, hop, .inr rfl⟩
+  have hX : Constraint.solved φ ∈ X := by
+    rcases Ctx.mem_expand hφ with h' | ⟨_, _, _, _, -, h'⟩
+    · exact h'
+    · cases h'
+  have hnest : φ.nesting = ψ.nesting := by
+    rcases hφψ with rfl | rfl
+    · rfl
+    · exact NNFFormula.nesting_toNormal _ _ _
+  have hS := (Search.solvedBy_of_mem hsolved hX).2 (traceOfD registry (laidTrace registry X cert))
+    (laidRealization registry X cert).tv (laidRealization registry X cert).iv
+    (fun χ hχ hχn => hlt χ (Ctx.mem_expand_of_mem hχ rfl) (hnest ▸ hχn))
+    fun d hd => (condB_iff _ _ d).mp (h.condB_of_mem (Ctx.mem_expand_of_mem hd rfl))
+  rcases hφψ with rfl | rfl
+  · exact hS
+  · exact (NNFFormula.evalT_toNormal _ _ ψ [] _ _).mp hS
+
 /-- **The formulas of a solved leaf hold on the built trace** under the realization, where the
 seeded lemmas the leaf has do, its statements that no step lies between two slots
 (`SolvedBuilt.noneBetween`), and each of its other universals where its less nested formulas do
@@ -1584,6 +1480,7 @@ theorem SolvedBuilt.evalT_formulas (h : SolvedBuilt registry X cert)
     (hopen : openContra registry (readCtx X) = false) (hu : ActionsUnified registry.theory X)
     (hnames : registry.unprimedNamesB = true) (hnx : X.unprimedNamesB = true)
     (halone : registry.attackerActionsAloneB = true)
+    (hsolved : (Search.solvedInv registry).Holds X)
     (hlem : ∀ ψ ∈ lemmas, Constraint.formula ψ ∈ readCtx X →
       ψ.evalT registry.theory (traceOfD registry (laidTrace registry X cert))
         (laidRealization registry X cert).tv (laidRealization registry X cert).iv)
@@ -1681,43 +1578,11 @@ theorem SolvedBuilt.evalT_formulas (h : SolvedBuilt registry X cert)
           · exact huniv _ hψ hl rfl ha fun φ hφn hφ => ih φ (by omega) hφ
           · exact evalT_of_isAdjacency ha hψ hadj
       | exT bound body =>
-          simp only [NNFFormula.nesting] at hn
-          cases hca : conjSignedAtoms body with
-          | some atoms =>
-              simp only [openedIn, hca, List.any_eq_true, List.all_eq_true] at hop
-              obtain ⟨p, -, hp⟩ := hop
-              refine ⟨(laidRealization registry X cert).iv p, ?_⟩
-              refine evalT_of_conjSignedAtoms body atoms hca fun sa hsa => ?_
-              exact evalT_atom_of_renameSlot (hcn _ (by simp [NNFFormula.nesting]; omega)
-                (hp sa hsa))
-          | none =>
-              -- the check finds an instance at a capture-free renaming
-              simp only [openedIn, hca, List.any_eq_true, Bool.and_eq_true] at hop
-              obtain ⟨p, -, hp, hcf⟩ := hop
-              exact evalT_exT_of_instance hcf (hcn _ (by rw [NNFFormula.nesting_subst]; omega) hp)
+          exact h.evalT_of_solved hsolved hop fun χ hχ hχn =>
+            ih χ (by simp only [NNFFormula.nesting] at hn hχn; omega) hχ
       | exM so x body =>
-          simp only [NNFFormula.nesting] at hn
-          simp only [openedIn, Bool.or_eq_true] at hop
-          rcases hop with hop | hop
-          · -- the check finds an instance at a capture-free substitution, with its sort
-            -- conditions
-            simp only [List.any_eq_true, List.mem_range, Bool.and_eq_true] at hop
-            obtain ⟨k, -, ⟨hk, hsort⟩, hcf⟩ := hop
-            exact evalT_exM_of_instance hcf (h.sort_ok hsort)
-              (hcn _ (by rw [NNFFormula.nesting_subst]; omega) hk)
-          · -- an existential of a message, at a side of one of the leaf's equations
-            cases so with
-            | msg =>
-                simp only [List.any_eq_true] at hop
-                obtain ⟨c, -, hc⟩ := hop
-                split at hc
-                · simp only [List.any_cons, List.any_nil, Bool.or_false, Bool.or_eq_true,
-                    Bool.and_eq_true] at hc
-                  rcases hc with ⟨hk, hcf⟩ | ⟨hk, hcf⟩ <;>
-                    exact evalT_exM_of_term_instance hcf
-                      (hcn _ (by rw [NNFFormula.nesting_subst]; omega) hk)
-                · cases hc
-            | fresh | pub => cases hop
+          exact h.evalT_of_solved hsolved hop fun χ hχ hχn =>
+            ih χ (by simp only [NNFFormula.nesting] at hn hχn; omega) hχ
 
 end Formulas
 

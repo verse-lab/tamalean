@@ -154,7 +154,7 @@ assignment `π`, as `Constraint.holds` reads it on the witness's trace. -/
 def Constraint.holdsB (registry : GRuleRegistry Sig) (w : List (StepD Sig))
     (tv : Sig.TermValuation) (iv : TimeValuation) (π : Nat → Nat → Option (Nat × Nat)) :
     Constraint Sig → Bool
-  | .formula φ => formulaB registry.theory (labelsD registry w) tv iv φ
+  | .formula φ | .solved φ => formulaB registry.theory (labelsD registry w) tv iv φ
   | .termCondition c => condB registry.theory tv c
   | .node s n => stepB registry w (iv s) fun r ρ =>
       decide (r = n.rule) && n.rule.rule.params.all fun x =>

@@ -115,6 +115,7 @@ def holds (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
   | .irreducible p => Irreducible registry.theory p tv
   | .irreducibleAC p => IrreducibleAC registry.theory p tv
   | .last slot => iv slot + 1 = dt.length
+  | .solved phi => phi.evalT registry.theory dt tv iv
 
 theorem holds_congr_iv (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
     (tv : Sig.TermValuation) {iv₁ iv₂ : TimeValuation} {π : Nat → Nat → Option (Nat × Nat)}
@@ -132,13 +133,14 @@ theorem holds_congr_iv (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
       rw [h s (by simp [timeMetas]), h t (by simp [timeMetas])]
   | irreducible _ | irreducibleAC _ => simp [holds]
   | last s => simp only [holds]; rw [h s (by simp [timeMetas])]
+  | solved phi => exact phi.evalT_congr_iv registry.theory dt tv h
 
 theorem holds_congr (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
     (iv : TimeValuation) {tv₁ tv₂ : Sig.TermValuation} {π : Nat → Nat → Option (Nat × Nat)}
     (c : Constraint Sig) (h : ∀ id ∈ c.termMetas, tv₁ id = tv₂ id) :
     c.holds registry dt tv₁ iv π ↔ c.holds registry dt tv₂ iv π := by
   cases c with
-  | formula phi => exact phi.evalT_congr_tv registry.theory dt iv h
+  | formula phi | solved phi => exact phi.evalT_congr_tv registry.theory dt iv h
   | termCondition condition => exact condition.evalT_congr registry.theory h
   | node slot n =>
       simp only [holds]

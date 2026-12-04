@@ -625,7 +625,7 @@ private theorem isNode_of_mem_readCtx' {ctx : Ctx Sig} {c : Constraint Sig} (hc 
         simp only [Constraint.expandOne, List.mem_cons, List.not_mem_nil, or_false] at hd
         rcases hd with rfl | rfl <;> rfl
     | formula _ | termCondition _
-    | irreducible _ | irreducibleAC _ | last _ =>
+    | irreducible _ | irreducibleAC _ | last _ | solved _ =>
         rw [List.mem_singleton.mp hd]; rfl
   · rename_i hn
     cases hcn : c.isNode
@@ -784,36 +784,18 @@ theorem acceptedMoves_ne_nil_of_not_openedIn {registry : GRuleRegistry Sig}
         cases h : conjSignedAtoms body <;> simp_all [opensWithProgress]
       by_cases hact : ∃ A, body = .atom true (.action A i)
       · obtain ⟨A, rfl⟩ := hact
-        -- the context observes `A` nowhere: an observation would open the existential
-        have hobs : ∀ A' s, Constraint.formula (.atom true (.action A' s)) ∈ readCtx l.ctx →
-            A' ≠ A := by
-          rintro A' s hc rfl
-          have hs : s ∈ ((readCtx l.ctx).flatMap Constraint.timeMetas).eraseDups :=
-            List.mem_eraseDups.mpr (List.mem_flatMap.mpr ⟨_, hc, by
-              simp [Constraint.timeMetas, NNFFormula.timeMetas, NNFFormula.toTrace,
-                FormulaAtom.toTrace, TraceFormula.timeMetas]⟩)
-          simp only [openedIn, conjSignedAtoms, FormulaAtom.renameSlot, ite_true,
-            List.all_cons, List.all_nil, Bool.and_true, List.any_eq_false] at hop
-          exact hop s hs (Ctx.containsNormal_of_mem hc)
         refine ⟨.openExistsAction (.exT i (.atom true (.action A i))), ?_, fun _ _ => nofun, rfl,
           ?_⟩
-        · simp only [formulaMove?, readCtx_readCtx', hsolved]
-          simp only [ite_true, Option.some.injEq, ite_eq_right_iff, reduceCtorEq, imp_false,
-            Bool.false_or, List.any_eq_true, not_exists, not_and, Bool.not_eq_true]
-          refine fun c hc => ?_
-          split
-          · rename_i A' s
-            simpa using hobs A' s hc
-          · rfl
+        · simp [formulaMove?, hsolved']
         · have hc : checkReductionFrom registry l.next l.ctx
               (.openExistsAction (.exT i (.atom true (.action A i)))) =
-              some [l.next.case registry.theory [Constraint.observed A ⟨l.next.slot⟩]
-                l.ctx] := by
+              some [l.next.case registry.theory [Constraint.observed A ⟨l.next.slot⟩,
+                .solved (.exT i (.atom true (.action A i)))] l.ctx] := by
             simp [checkReductionFrom, checkOpenExistsAction, hin]
           refine searchAccept_of_progress (fun _ _ => nofun) (fun _ _ => nofun)
               (fun _ _ _ _ => nofun) hc fun c hc' => ?_
           rw [List.mem_singleton.mp hc']
-          exact progresses_case (List.mem_singleton_self _) rfl (hnew (by
+          exact progresses_case List.mem_cons_self rfl (hnew (by
             rw [Constraint.timeMetas_toNormal]
             simp [Constraint.observed, Constraint.timeMetas, NNFFormula.timeMetas,
               NNFFormula.toTrace, FormulaAtom.toTrace, TraceFormula.timeMetas]))
@@ -827,14 +809,15 @@ theorem acceptedMoves_ne_nil_of_not_openedIn {registry : GRuleRegistry Sig}
             all_goals simp [formulaMove?, hsolved']
           all_goals simp [formulaMove?, hsolved']
         · have hc : checkReductionFrom registry l.next l.ctx (.openExistsFormula (.exT i body)) =
-              some [l.next.case registry.theory (atoms.map fun sa =>
-                Constraint.formula (.atom sa.1 (sa.2.renameSlot i ⟨l.next.slot⟩))) l.ctx] := by
+              some [l.next.case registry.theory ((atoms.map fun sa =>
+                Constraint.formula (.atom sa.1 (sa.2.renameSlot i ⟨l.next.slot⟩))) ++
+                  [.solved (.exT i body)]) l.ctx] := by
             simp [checkReductionFrom, checkOpenExistsFormula, hin, hatoms]
           refine searchAccept_of_progress (fun _ _ => nofun) (fun _ _ => nofun)
               (fun _ _ _ _ => nofun) hc fun c hc' => ?_
           rw [List.mem_singleton.mp hc']
           obtain ⟨sa, hsa, hi⟩ := List.any_eq_true.mp hany
-          exact progresses_case (List.mem_map_of_mem hsa) rfl
+          exact progresses_case (List.mem_append_left _ (List.mem_map_of_mem hsa)) rfl
             (hnew (by
               rw [Constraint.timeMetas_toNormal]
               exact mem_timeMetas_renameSlot (List.contains_iff_mem.mp hi)))

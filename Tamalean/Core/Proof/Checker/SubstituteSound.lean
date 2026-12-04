@@ -191,7 +191,7 @@ theorem Constraint.substitute_holds (registry : GRuleRegistry Sig) (dt : GDetail
     (c.substitute registry.theory x t).holds registry dt tv iv π ↔
       c.holds registry dt tv iv π := by
   cases c with
-  | formula φ => exact substFormula_evalT registry.theory dt h iv φ
+  | formula φ | solved φ => exact substFormula_evalT registry.theory dt h iv φ
   | termCondition c => exact condition_subst_substAt registry.theory h c
   | node s n => exact node_subst_holds registry dt h iv s n
   | edge s k u l => exact Iff.rfl
@@ -311,7 +311,7 @@ theorem Constraint.substitute_of_not_mentions (T : GTheory Sig) {x : TermMetaId}
       cases hc
     · rfl
   cases c with
-  | formula φ =>
+  | formula φ | solved φ =>
       simp only [Constraint.mentions] at h
       simp only [Constraint.substitute, substFormula]
       split
@@ -341,7 +341,7 @@ it is. -/
 theorem Constraint.substitute?_getD (T : GTheory Sig) (x : TermMetaId) (t : Sig.GTermPattern)
     (c : Constraint Sig) : (c.substitute? T x t).getD c = c.substitute T x t := by
   cases c with
-  | formula φ =>
+  | formula φ | solved φ =>
       simp only [Constraint.substitute?, Constraint.substitute, substFormula?, substFormula]
       split
       · rfl
@@ -705,7 +705,7 @@ theorem Constraint.mem_termMetas_substitute (T : GTheory Sig) {x : TermMetaId}
     · exact .inr h
     · exact .inl hy
   cases c with
-  | formula φ =>
+  | formula φ | solved φ =>
       simp only [Constraint.substitute, Constraint.termMetas, substFormula] at hm ⊢
       split_ifs at hm
       · exact .inl hm
@@ -743,7 +743,7 @@ theorem Constraint.mem_timeMetas_substitute (T : GTheory Sig) {x : TermMetaId}
     {t : Sig.GTermPattern} {c : Constraint Sig} {y : TimeMetaId}
     (hy : y ∈ (c.substitute T x t).timeMetas) : y ∈ c.timeMetas := by
   cases c with
-  | formula φ =>
+  | formula φ | solved φ =>
       simp only [Constraint.substitute, Constraint.timeMetas, substFormula] at hy ⊢
       split_ifs at hy
       · exact hy

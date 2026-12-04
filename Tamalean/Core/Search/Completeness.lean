@@ -935,6 +935,12 @@ theorem TableLaws.seedRealizedOnReached {registry : GRuleRegistry Sig}
   fun E _ _ _ h _ _ _ _ hall => @Reached.holds_seed_withoutLast Sig registry E _ _ _
     ht h _ _ _ _ hall
 
+/-- **Where the tables of variants have their laws, every context the checker reaches from a seed
+without records keeps the invariant of the records** (`Reached.holds_solvedInv`), over every carrier. -/
+theorem TableLaws.solvedOnReached {registry : GRuleRegistry Sig}
+    (ht : TableLaws registry) : SolvedOnReached registry :=
+  fun E _ _ _ hseed h => @Reached.holds_solvedInv Sig registry E _ _ _ ht hseed h
+
 section TableScope
 
 variable {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {table : List (SourceEntry Sig)}
@@ -1720,6 +1726,15 @@ structure OpenReachable (registry : GRuleRegistry Sig)
   reachable : SearchReachable registry D ctx₀ l
   isOpen : searchCloses registry D l.next l.ctx = false
   invariant : Invariant registry l.ctx
+  /-- Every record of an opened existential at the leaf says its existential (`solvedInv`). -/
+  solved : (solvedInv registry).Holds l.ctx
+
+/-- **A seed of the scope records no opened existential**: it has no constraint but formulas and
+last positions (`SeedScope.formulas`). -/
+theorem SeedScope.noSolved {registry : GRuleRegistry Sig} {ctx₀ : Ctx Sig}
+    (S : SeedScope registry ctx₀) : ∀ c ∈ ctx₀, c.isSolved = false := fun c hc => by
+  have := List.all_eq_true.mp S.formulas c hc
+  cases c <;> simp_all [Constraint.isFormula, Constraint.isLast, Constraint.isSolved]
 
 /-- **A leaf the search reaches and leaves open is one the statements are about**: the invariant
 holds at it, from the scope, whatever the criteria, where the carrier's certificate says so of
@@ -1727,12 +1742,14 @@ reached contexts (`Reached.invariant`), since the search's leaves are contexts t
 (`SearchReachable.reached`). -/
 theorem OpenReachable.of_search {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig} {ctx₀ : Ctx Sig} (hinv : InvariantOnReached registry)
+    (hsol : SolvedOnReached registry)
     (hsearch : SearchFacts registry) (S : AnyCriteriaScope registry D ctx₀)
     {l : OpenLeaf Sig} (hl : SearchReachable registry D ctx₀ l)
     (hopen : searchCloses registry D l.next l.ctx = false) :
     OpenReachable registry D ctx₀ l :=
   ⟨hl, hopen, (hl.reached (SearchNamesUnprimed.of_scope hinv hsearch S)).invariant hinv S
-    S.model.kuLogged⟩
+    S.model.kuLogged,
+    hsol _ S.seed.noSolved (hl.reached (SearchNamesUnprimed.of_scope hinv hsearch S))⟩
 
 /-! ## A solved leaf yields an attack -/
 
@@ -2264,6 +2281,12 @@ theorem CarrierCertificate.noLast {registry : GRuleRegistry Sig}
     (C : CarrierCertificate registry) : NoLastOnReached registry :=
   C.tables.noLastOnReached
 
+/-- **Every context the checker reaches from a seed without records keeps the invariant of the
+records**, over the certificate's carrier (`TableLaws.solvedOnReached`): no gap. -/
+theorem CarrierCertificate.solvedOnReached {registry : GRuleRegistry Sig}
+    (C : CarrierCertificate registry) : SolvedOnReached registry :=
+  C.tables.solvedOnReached
+
 /-- **A realization of a context the checker reaches realizes the seed**, last positions aside,
 over the certificate's carrier (`TableLaws.seedRealizedOnReached`): no gap. -/
 theorem CarrierCertificate.seedRealized {registry : GRuleRegistry Sig}
@@ -2427,7 +2450,8 @@ theorem BuiltFromSolved.holdsB {registry : GRuleRegistry Sig}
       | _ => rcases hk with hk | ⟨_, hk⟩ <;> cases hk
   | termCondition cond => exact h.holdsB_termCondition hc htv _ _
   | node t n => exact h.holdsB_node hc htv _
-  | edge | chain | irreducible | irreducibleAC | last => rcases hk with hk | ⟨_, hk⟩ <;> cases hk
+  | edge | chain | irreducible | irreducibleAC | last | solved =>
+      rcases hk with hk | ⟨_, hk⟩ <;> cases hk
 
 /-- **An edge of a solved leaf joins two facts of one value on the built trace**: conclusion `k`
 of the step at its source's time point is premise `l` of the step at its target's
@@ -2594,7 +2618,8 @@ theorem BuiltFromSolved.evalT_formulas {registry : GRuleRegistry Sig}
   have hguard := hB.1.invariant.guardedUniversals
   obtain ⟨hform, hlay⟩ := formulas_of_leafFailure hB.2.1
   obtain ⟨cert, h, rfl, rfl, -⟩ := hB.solvedBuilt hgen
-  exact h.evalT_formulas hform hlay hclash hopen hu hnames hnx halone hlem h.noneBetween
+  exact h.evalT_formulas hform hlay hclash hopen hu hnames hnx halone hB.1.solved hlem
+    h.noneBetween
     fun ψ hψ hl hun ha ih =>
       h.evalT_universal hform hguard hlem h.noneBetween hmatch hψ hl hun ha ih
 
@@ -3295,7 +3320,7 @@ theorem BuiltFromSolved.realizesB {registry : GRuleRegistry Sig}
     (hlem : LemmasHold registry lemmas)
     (hB : BuiltFromSolved registry D lemmas ctx₀ l w rz) :
     ∃ π, Providers (traceOfD registry w) π ∧
-      realizesB registry w rz.tv rz.iv π l.ctx.withoutLast = true := by
+      realizesB registry w rz.tv rz.iv π (l.ctx.withoutLast.filter fun c => !c.isSolved) = true := by
   have hinv := hB.1.invariant
   have hfaith : OpenNamesFaithful registry l.ctx :=
     openNamesFaithful_of_unprimedNamesB S.model.names hinv.shape.unprimedNamesB
@@ -3303,8 +3328,10 @@ theorem BuiltFromSolved.realizesB {registry : GRuleRegistry Sig}
   have hedges : EdgesProvided l.ctx rz π := fun s k t i hc =>
     hfix s k t i hc (hB.edge_placed hc).1 (hB.edge_placed hc).2
   refine ⟨π, hπ, List.all_eq_true.mpr fun c hcl => ?_⟩
+  obtain ⟨hcl, hs⟩ := List.mem_filter.mp hcl
   obtain ⟨hc, hl⟩ := Ctx.mem_withoutLast.mp hcl
   cases c with
+  | solved _ => simp [Constraint.isSolved] at hs
   | formula ψ =>
       exact hB.formulas hc (hB.evalT_formulas hgen S.model.names S.model.actionsAlone
         (fun ψ hψ _ => hlem ψ hψ _ hB.validTrace rz.tv rz.iv)
@@ -3344,8 +3371,21 @@ theorem BuiltFromSolved.realized {registry : GRuleRegistry Sig}
     (hB : BuiltFromSolved registry D lemmas ctx₀ l w rz) :
     CtxRealized registry (traceOfD registry w) l.ctx.withoutLast := by
   obtain ⟨π, hπ, hreal⟩ := hB.realizesB hgen hK hL hsplitA hnf S hlem
-  exact ⟨rz.tv, rz.iv, π, hπ,
-    fun c hc => Constraint.holds_of_holdsB (List.all_eq_true.mp hreal c hc)⟩
+  -- every constraint but the records of opened existentials, by the evaluator
+  have hrest : ∀ c ∈ l.ctx.withoutLast, c.isSolved = false →
+      c.holds registry (traceOfD registry w) rz.tv rz.iv π := fun c hc hs =>
+    Constraint.holds_of_holdsB (List.all_eq_true.mp hreal c (List.mem_filter.mpr ⟨hc, by simp [hs]⟩))
+  refine ⟨rz.tv, rz.iv, π, hπ, fun c hc => ?_⟩
+  cases hs : c.isSolved
+  · exact hrest c hc hs
+  -- a record says its existential where the less nested formulas and the sort conditions hold
+  cases c with
+  | solved ψ =>
+      obtain ⟨hc', -⟩ := Ctx.mem_withoutLast.mp hc
+      exact (solvedBy_of_mem hB.1.solved hc').2 _ _ _
+        (fun χ hχ _ => hrest _ (Ctx.mem_withoutLast.mpr ⟨hχ, rfl⟩) rfl)
+        fun d hd => hrest _ (Ctx.mem_withoutLast.mpr ⟨hd, rfl⟩) rfl
+  | _ => simp [Constraint.isSolved] at hs
 
 /-! ## The heads of a reached leaf's conditions
 
@@ -3474,7 +3514,7 @@ theorem SearchReachable.attack_of_solved_anyCriteria {registry : GRuleRegistry S
       ∃ dt, registry.ValidTrace dt ∧ CtxRealized registry dt l.ctx.withoutLast := by
   obtain ⟨hb, hbr⟩ := built_of_leaf (registry := registry) l
   have hB : BuiltFromSolved registry D lemmas ctx₀ l _ _ :=
-    ⟨OpenReachable.of_search C.invariant C.search S hl hopen, hsolved, hbr⟩
+    ⟨OpenReachable.of_search C.invariant C.solvedOnReached C.search S hl hopen, hsolved, hbr⟩
   obtain ⟨hreplay, hfresh, -⟩ := hB.traced
   refine ⟨_, _, hb, hbr, ?_, _, hB.validTrace, C.builtRealized S hlem hB⟩
   simp [check, hreplay, hfresh, hB.violates C S hlem eval]
@@ -3528,7 +3568,8 @@ theorem SearchReachable.attack_of_solved {registry : GRuleRegistry Sig}
         CtxRealized registry dt l.ctx.withoutLast := by
   obtain ⟨hb, hbr⟩ := built_of_leaf (registry := registry) l
   have hB : BuiltFromSolved registry D lemmas ctx₀ l _ _ :=
-    ⟨OpenReachable.of_search C.invariant C.search S.toAnyCriteriaScope hl hopen, hsolved, hbr⟩
+    ⟨OpenReachable.of_search C.invariant C.solvedOnReached C.search S.toAnyCriteriaScope hl hopen,
+      hsolved, hbr⟩
   have hc := S.criteria
   obtain ⟨hreplay, hfresh, hn⟩ := hB.traced
   refine ⟨_, _, hb, hbr, ?_, _, hB.validTrace,
@@ -5857,7 +5898,7 @@ theorem constraintAnyMeta_mono {p q : TermMetaId → Bool} (hpq : ∀ m, p m = t
     ∀ c : Constraint Sig, constraintAnyMeta p c = true → constraintAnyMeta q c = true := by
   intro c h
   cases c with
-  | formula φ => exact formulaAnyMeta_mono hpq φ h
+  | formula φ | solved φ => exact formulaAnyMeta_mono hpq φ h
   | termCondition cond => cases cond <;> exact patAnyMeta_mono hpq _ h
   | irreducible a => exact patAnyMeta_mono hpq a h
   | irreducibleAC a => exact patAnyMeta_mono hpq a h
@@ -7503,9 +7544,9 @@ theorem movesAt_freshTwice {registry : GRuleRegistry Sig} (ht : TableLaws regist
 variants have their laws (`TableLaws`) and whose search supplies data that pass the shape tests
 (`SearchFacts`): the leaf is in normal form (`OpenReachable.normal`), so the opening of a
 conjunction, a disjunction or an existential of a time point over an atom at it progresses
-(`FormulaMoves.acceptedMoves_ne_nil_of_unopened`); and the witness evaluator decides the leaf's
-formulas (`Invariant.decidedFormulas`), so the opening of another existential progresses or the
-leaf has a false formula with a move (`acceptedMoves_ne_nil_of_unopened_msg`). -/
+(`FormulaMoves.acceptedMoves_ne_nil_of_unopened`); and the opening of another existential records
+it as opened (`Constraint.solved`), which the leaf does not, and so progresses
+(`acceptedMoves_ne_nil_of_unopened_msg`). -/
 theorem movesAt_unopened {registry : GRuleRegistry Sig} (ht : TableLaws registry)
     (hsearch : SearchFacts registry) :
     MovesAt registry fun f => ∃ φ, f = .goal (.formula (.unopened φ)) := by
@@ -7518,8 +7559,7 @@ theorem movesAt_unopened {registry : GRuleRegistry Sig} (ht : TableLaws registry
   · subst hφ
     exact FormulaMoves.acceptedMoves_ne_nil_of_falsum hf
   · cases hp : opensWithProgress φ
-    · exact acceptedMoves_ne_nil_of_unopened_msg hnf
-        (decidedIn_false_of_adjEdges ho.invariant.decidedFormulas ho.invariant.noAdjacency)
+    · exact acceptedMoves_ne_nil_of_unopened_msg
         (fun _ h => (h.invariant hinv S.toAnyCriteriaScope S.model.kuLogged).bindersOccur)
         (SearchNamesUnprimed.of_scope hinv hsearch S.toAnyCriteriaScope)
         hl hf hφ hp
@@ -7671,7 +7711,8 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
     {l : OpenLeaf Sig} (hl : SearchReachable registry D ctx₀ l)
     (hopen : searchCloses registry D l.next l.ctx = false) {f : SolvedForm.Failure Sig}
     (hf : leafFailure registry D lemmas l = .ok (some f)) : HasMove registry D l := by
-  have ho := OpenReachable.of_search C.invariant C.search S.toAnyCriteriaScope hl hopen
+  have ho := OpenReachable.of_search C.invariant C.solvedOnReached C.search
+    S.toAnyCriteriaScope hl hopen
   -- a leaf the leaf test closes is not open
   have closed : leafCloses registry l.ctx = true → HasMove registry D l := fun h => by
     rw [leafCloses_eq_false hopen] at h

@@ -89,7 +89,7 @@ theorem traceSlots_lt (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) {s : 
       obtain rfl := List.mem_singleton.mp hsc
       simp only [Constraint.holds] at hh
       omega
-  | termCondition _ | irreducible _ | irreducibleAC _ => simp at hsc
+  | termCondition _ | irreducible _ | irreducibleAC _ | solved _ => simp at hsc
 
 /-- **Every slot of the trace is at or before every last slot.** -/
 theorem lastEdges_sound (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) :

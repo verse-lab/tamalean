@@ -95,6 +95,15 @@ inductive Constraint (Sig : GProtocolSignature) where
   reasoning reads it as `#s ≤ #slot` for every slot of the trace (`lastEdges`), and the closer
   `lastClash` refutes a step after it. -/
   | last (slot : TimeMetaId)
+  /-- **An opened existential**: the context has opened the existential `phi`, and holds its
+  instance at a new witness.  It means what `phi` means.  No reader takes it for a formula to
+  open, decompose or instantiate: Tamarin keeps an existential it has opened among the solved
+  formulas of the constraint system (`sSolvedFormulas`), "as we otherwise may repeatedly introduce
+  fresh variables" (`insertFormula`, case S_∃, `Theory/Constraint/Solver/Reduction.hs`), and
+  substitutes them with the rest of the system.  The three openings write it
+  (`Reduction.openExistsMsg`, `openExistsFormula`, `openExistsAction`); the check reads an
+  existential as opened where the context has it so (`openedIn`). -/
+  | solved (phi : NNFFormula Sig)
   deriving DecidableEq
 
 namespace Constraint
@@ -143,6 +152,12 @@ def termMetas : Constraint Sig → List TermMetaId
   | .irreducible p => p.metas
   | .irreducibleAC p => p.metas
   | .last _ => []
+  | .solved phi => phi.termMetas
+
+/-- The constraint records an opened existential (`Constraint.solved`). -/
+def isSolved : Constraint Sig → Bool
+  | .solved _ => true
+  | _ => false
 
 def timeMetas : Constraint Sig → List TimeMetaId
   | .formula phi => phi.timeMetas
@@ -153,6 +168,7 @@ def timeMetas : Constraint Sig → List TimeMetaId
   | .irreducible _ => []
   | .irreducibleAC _ => []
   | .last s => [s]
+  | .solved phi => phi.timeMetas
 
 end Constraint
 
@@ -264,7 +280,7 @@ def Node.constructorOnly (n : Node Sig) : Bool :=
 
 /-- **The constraint applies no destructor symbol**, in any pattern it has. -/
 def Constraint.constructorOnly : Constraint Sig → Bool
-  | .formula φ => φ.constructorOnly
+  | .formula φ | .solved φ => φ.constructorOnly
   | .termCondition c => c.constructorOnly
   | .node _ n => n.constructorOnly
   | .edge .. | .chain .. | .last _ => true
@@ -291,7 +307,7 @@ def Node.wellFormed (n : Node Sig) : Bool :=
 /-- **Every application of the constraint is at its symbol's arity**, in any pattern, fact or
 action it has, a node's instance included. -/
 def Constraint.wellFormed : Constraint Sig → Bool
-  | .formula φ => φ.wellFormed
+  | .formula φ | .solved φ => φ.wellFormed
   | .termCondition c => c.wellFormed
   | .node _ n => n.wellFormed
   | .edge .. | .chain .. | .last _ => true
@@ -316,7 +332,7 @@ def Node.passes (P : ShapeTest Sig) (n : Node Sig) : Bool :=
 
 /-- **The constraint passes the test**, in every pattern, fact, action and rule it has. -/
 def Constraint.passes (P : ShapeTest Sig) : Constraint Sig → Bool
-  | .formula φ => φ.passes P
+  | .formula φ | .solved φ => φ.passes P
   | .termCondition c => c.passes P
   | .node _ n => n.passes P
   | .edge .. | .chain .. | .last _ => true
@@ -336,7 +352,7 @@ theorem Node.passes_noDestructor (n : Node Sig) : n.passes .noDestructor = n.con
 theorem Constraint.passes_noDestructor (c : Constraint Sig) :
     c.passes .noDestructor = c.constructorOnly := by
   cases c with
-  | formula φ => exact NNFFormula.passes_noDestructor φ
+  | formula φ | solved φ => exact NNFFormula.passes_noDestructor φ
   | irreducible n | irreducibleAC n => exact GTermPattern.passes_noDestructor n
   | termCondition c => exact GTermCondition.passes_noDestructor c
   | node _ n => exact Node.passes_noDestructor n
@@ -353,7 +369,7 @@ theorem Node.passes_wellFormed (n : Node Sig) : n.passes .wellFormed = n.wellFor
 theorem Constraint.passes_wellFormed (c : Constraint Sig) :
     c.passes .wellFormed = c.wellFormed := by
   cases c with
-  | formula φ => exact NNFFormula.passes_wellFormed φ
+  | formula φ | solved φ => exact NNFFormula.passes_wellFormed φ
   | irreducible n | irreducibleAC n => exact GTermPattern.passes_wellFormed n
   | termCondition c => exact GTermCondition.passes_wellFormed c
   | node _ n => exact Node.passes_wellFormed n
@@ -368,7 +384,7 @@ theorem Node.passes_inf {P Q : ShapeTest Sig} (n : Node Sig) :
 theorem Constraint.passes_inf {P Q : ShapeTest Sig} (c : Constraint Sig) :
     c.passes (P.inf Q) = (c.passes P && c.passes Q) := by
   cases c with
-  | formula φ => exact NNFFormula.passes_inf φ
+  | formula φ | solved φ => exact NNFFormula.passes_inf φ
   | irreducible n | irreducibleAC n => exact GTermPattern.passes_inf n
   | termCondition c => exact GTermCondition.passes_inf c
   | node _ n => exact Node.passes_inf n

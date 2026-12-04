@@ -626,6 +626,7 @@ def constraintText (pr : Printer Sig) : Constraint Sig → String
   | .irreducible p => s!"{pr.pat p} is irreducible"
   | .irreducibleAC p => s!"{pr.pat p} is irreducible modulo AC"
   | .last s => s!"#{s.val} is the last position"
+  | .solved φ => s!"the opened existential {pr.formula φ}"
 
 /-- **What fails** at a leaf that is not solved: the condition, by name, and the constraint that
 fails it.  `pr` prints a pattern after the leaf's definitions and `raw` as it stands (for an
@@ -910,7 +911,8 @@ def caseSummary (pr : Printer Sig) (added : Ctx Sig) : String :=
       | _ => none) with
   | some s => s
   | none =>
-      match added with
+      -- the record of an opened existential is no news of the case
+      match added.filter (!·.isSolved) with
       | [.formula φ] => pr.formula φ
       | _ => ""
 

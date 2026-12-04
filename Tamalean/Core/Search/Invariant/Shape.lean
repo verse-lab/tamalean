@@ -461,7 +461,7 @@ theorem Constraint.passes_substitute (T : GTheory Sig) {x : TermMetaId} {t : Sig
     · rfl
   intro c hc
   cases c with
-  | formula φ =>
+  | formula φ | solved φ =>
       simp only [Constraint.substitute, Constraint.passes, substFormula]
       split
       · exact hc
@@ -484,7 +484,7 @@ theorem Constraint.passes_rename {σ : TermMetaId → Sig.GTermPattern} (hσ : S
     ∀ c : Constraint Sig, c.passes P = true → (c.rename σ ρ).passes P = true := by
   intro c hc
   cases c with
-  | formula φ => exact NNFFormula.passes_subst φ ρ hσ hc
+  | formula φ | solved φ => exact NNFFormula.passes_subst φ ρ hσ hc
   | termCondition c => exact GTermCondition.passes_subst hσ c hc
   | node s n =>
       exact Node.passes_ofSubst (Node.passes_iff.mp hc).1 fun m =>
@@ -1565,6 +1565,7 @@ theorem Piece.passes_denote (hrules : RulesPass P registry) (hdata : DataPass P)
   | openSlot bound body p =>
       exact passes_cons.mpr ⟨NNFFormula.passes_subst body _ (fun _ => rfl) (hctx _ hf.1),
         passes_nil⟩
+  | solved φ => exact passes_cons.mpr ⟨hctx (.formula φ) hf.1, passes_nil⟩
   | openAtom bound body p b a =>
       obtain ⟨hφ, -, ha⟩ := hf
       refine passes_cons.mpr ⟨?_, passes_nil⟩
@@ -1801,7 +1802,7 @@ theorem constraintArgs_passes_concrete {c : Constraint Sig}
     ∀ p ∈ SolvedForm.constraintArgs c, p.passes (.concrete test) = true := by
   intro p hp
   cases c with
-  | formula φ =>
+  | formula φ | solved φ =>
       have h' := (NNFFormula.passes_concrete φ).symm.trans h
       exact List.all_eq_true.mp h' p hp
   | termCondition cond =>
@@ -1840,7 +1841,7 @@ theorem passes_scope_of_checks {X : Ctx Sig} (hf : X.withoutGraphB = true)
   unfold Ctx.unprimedNamesB at hn
   have hp := fun p hp => List.all_eq_true.mp hn p (List.mem_flatMap.mpr ⟨c, hcX, hp⟩)
   cases c with
-  | formula φ =>
+  | formula φ | solved φ =>
       show φ.passes _ = true
       rw [NNFFormula.passes_concrete]
       exact List.all_eq_true.mpr hp

@@ -106,7 +106,11 @@ theorem GraphSource.extendsOn_of_goalCoversOn {registry : GRuleRegistry Sig}
       (fun d hd => hholds d (List.mem_filter.mp hd).1) hknown hsafe'
   refine ⟨c, hc, CaseExtends.of_agree hnext ⟨tvU, ivU, htvU, hivU, fun x hx => hall x ?_⟩⟩
   rcases List.mem_append.mp hx with hx | hx
-  · exact List.mem_append_left _ (mem_map_filter_of_mem_filter_map hx)
+  · -- a record of an opened existential stays behind: the case is a part of the renamed leaf
+    obtain ⟨hx₁, hx₂⟩ := List.mem_filter.mp hx
+    simp only [Bool.and_eq_true] at hx₂
+    exact List.mem_append_left _ (mem_map_filter_of_mem_filter_map
+      (List.mem_filter.mpr ⟨hx₁, hx₂.1⟩))
   · exact List.mem_append_right _ hx
 
 /-! ## The slots of a node's body and of its exploitation -/

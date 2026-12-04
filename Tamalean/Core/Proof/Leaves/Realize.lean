@@ -303,7 +303,7 @@ provider assignment `π`. -/
 def realC (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
     (nv : Sig.TermValuation) (iv : TimeValuation) (π : Nat → Nat → Option (Nat × Nat)) :
     Constraint Sig → Prop
-  | .formula φ => realF registry dt φ nv iv
+  | .formula φ | .solved φ => realF registry dt φ nv iv
   | .termCondition (.isFresh p) => (realTerm registry.theory nv p).IsFresh
   | .termCondition (.isConst p) => (realTerm registry.theory nv p).IsConst
   | .node slot n =>
@@ -320,7 +320,7 @@ theorem realC_iff (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
     (c : Constraint Sig) :
     realC registry dt (nvOf registry.theory tv) iv π c ↔ c.holds registry dt tv iv π := by
   cases c with
-  | formula φ => exact realF_iff registry dt φ tv iv
+  | formula φ | solved φ => exact realF_iff registry dt φ tv iv
   | termCondition c =>
       cases c <;> simp only [realC, Constraint.holds, GTermCondition.evalT, realTerm_eq]
   | node slot n => simp only [realC, Constraint.holds, NodeAt, List.forall_mem_map, realTerm_eq]
@@ -536,7 +536,7 @@ theorem itemsRealized_elim {registry : GRuleRegistry Sig} {dt : GDetailedTrace S
         rcases hx with rfl | rfl
         · exact hcon _ hc
         · exact (realC_iff registry dt tv iv π _).mpr (chain_lt (henv _ hc))
-    | formula _ | termCondition _ | irreducible _ | irreducibleAC _ | last _ =>
+    | formula _ | termCondition _ | irreducible _ | irreducibleAC _ | last _ | solved _ =>
         rw [List.mem_singleton.mp hx]
         exact hcon _ hc
   · obtain ⟨c, hc, rfl⟩ := List.mem_map.mp hx

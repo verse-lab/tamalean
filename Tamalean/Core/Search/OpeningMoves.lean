@@ -27,18 +27,14 @@ which the checker opens by a substitution it asks to be capture-free.  Two facts
   substitution is capture-free (`captureFree_of_lt`).  The bound slot of a time point occurs in
   the body, so the instance mentions the supply's next slot, which the leaf lacks
   (`mem_timeMetas_subst_of_free`), and the opening progresses.
-* **The witness of a message stays in the instance in normal form, or the body is false**, at a
-  leaf whose formulas the witness evaluator decides (`Invariant.decidedFormulas`).  The checker
-  writes the instance in normal form, which can drop the witness over a carrier whose
-  constructors have equations (`x * inv(x)` is `one`).  The evaluator's guards of the bound
-  variable put it at an argument-wise path of an atom, which every carrier normalizes argument by
-  argument, so the instance in normal form mentions the supply's next name
-  (`mem_termMetas_toNormal_of_argwiseIn`); or there are none, and then every disjunct of the body
-  has `⊥` as a conjunct (`argwiseIn_or_falsish_of_posGuards`).  A false formula of the leaf has a
-  move: `⊥`'s instance, or an opening (`acceptedMoves_ne_nil_of_falsish`).
+* **The opening records the existential as opened** (`Constraint.solved`), which the leaf does not
+  where the check reads it as not opened (`openedIn`), so the case of an existential of a message
+  progresses whatever its instance in normal form is.  The lemmas on the witness's guards
+  (`mem_termMetas_toNormal_of_argwiseIn`, `argwiseIn_or_falsish_of_posGuards`) served an earlier
+  argument, from the instance; they stay as facts about the evaluator's guards.
 
-So a formula the leaf has not opened, whose opening may not progress, has a move, at a leaf in
-normal form (`acceptedMoves_ne_nil_of_unopened_msg`).
+So a formula the leaf has not opened, whose opening may not progress, has a move
+(`acceptedMoves_ne_nil_of_unopened_msg`).
 -/
 
 public section
@@ -709,8 +705,7 @@ theorem any_timeMetas_of_conjSignedAtoms : ∀ (body : NNFFormula Sig)
 /-! ## The opening is a move -/
 
 /-- **A formula of the leaf that the leaf has not opened, whose opening may not progress, has a
-move**: its opening, an existential of a time point over another body, or one of a message whose
-instance in normal form the leaf's expansion lacks (`hnew`).
+move**: its opening, an existential of a time point over another body, or one of a message.
 
 * The search proposes the opening (`formulaMove?`), among the chases: it reads the formula as the
   check does (`openedIn`), whatever the path's bookkeeping says, so that a formula whose
@@ -718,15 +713,12 @@ instance in normal form the leaf's expansion lacks (`hnew`).
 * The checker accepts it: the formula's binders occur in their bodies (`Invariant.bindersOccur`),
   so they are below the supply, and the substitution is capture-free (`captureFree_of_lt`).
 * Its case progresses: of a time point, the bound slot occurs in the body, so the instance
-  mentions the supply's next slot, which the leaf lacks; of a message, the case adds the instance
-  in normal form, which the expansion lacks.
+  mentions the supply's next slot, which the leaf lacks; of a message, the case records the
+  existential as opened (`Constraint.solved`), which the leaf does not (`openedIn`).
 
 The scope gives the condition that the binders occur in the contexts the checker reaches. -/
 theorem acceptedMoves_ne_nil_of_not_openedIn_msg {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig} {ctx₀ : Ctx Sig} {l : OpenLeaf Sig} {φ : NNFFormula Sig}
-    (hnew : ∀ s x body, φ = .exM s x body →
-      (Constraint.formula (body.subst (openMsgSubst x ⟨l.next.term⟩) id)).toNormal
-        registry.theory ∉ readCtx l.ctx)
     (hb : ∀ ctx, Reached registry D ctx₀ ctx → BindersIn ctx)
     (hsn : SearchNamesUnprimed registry D ctx₀)
     (hl : SearchReachable registry D ctx₀ l)
@@ -779,12 +771,18 @@ theorem acceptedMoves_ne_nil_of_not_openedIn_msg {registry : GRuleRegistry Sig}
       have hc : checkReductionFrom registry l.next l.ctx (.openExistsMsg (.exM s x body)) =
           some [l.next.case registry.theory
             (.formula (body.subst (openMsgSubst x ⟨l.next.term⟩) id) ::
-              sortConditions s ⟨l.next.term⟩) l.ctx] := by
+              sortConditions s ⟨l.next.term⟩ ++ [.solved (.exM s x body)]) l.ctx] := by
         simp [checkReductionFrom, checkOpenExistsMsg, hin, hcf]
       refine FormulaMoves.searchAccept_of_progress (r := .openExistsMsg (.exM s x body))
         (fun _ _ => nofun) (fun _ _ => nofun) (fun _ _ _ _ => nofun) hc fun c hc' => ?_
       rw [List.mem_singleton.mp hc']
-      exact FormulaMoves.progresses_case List.mem_cons_self rfl (hnew s x body rfl)
+      -- the case records the existential as opened, which the leaf does not
+      refine FormulaMoves.progresses_case (k := .solved (.exM s x body)) (by simp) rfl ?_
+      simp only [openedIn, Ctx.containsNormal, Bool.or_eq_false_iff] at hop
+      intro hm'
+      have := List.contains_iff_mem.mpr hm'
+      rw [hop.2] at this
+      cases this
   | exT bound body =>
       have hbody := hφb
       simp only [NNFFormula.bindersOccur, Bool.and_eq_true, List.contains_iff_mem] at hbody
@@ -811,12 +809,13 @@ theorem acceptedMoves_ne_nil_of_not_openedIn_msg {registry : GRuleRegistry Sig}
       · have hc : checkReductionFrom registry l.next l.ctx
             (.openExistsFormula (.exT bound body)) =
             some [l.next.case registry.theory [.formula (body.subst (fun y => .metaVar y)
-              (fun j => if j = bound then ⟨l.next.slot⟩ else j))] l.ctx] := by
+              (fun j => if j = bound then ⟨l.next.slot⟩ else j)), .solved (.exT bound body)]
+              l.ctx] := by
           simp [checkReductionFrom, checkOpenExistsFormula, hin, ha, openExistsGeneral, hcf]
         refine FormulaMoves.searchAccept_of_progress (r := .openExistsFormula (.exT bound body))
           (fun _ _ => nofun) (fun _ _ => nofun) (fun _ _ _ _ => nofun) hc fun c hc' => ?_
         rw [List.mem_singleton.mp hc']
-        refine FormulaMoves.progresses_case (List.mem_singleton_self _) rfl
+        refine FormulaMoves.progresses_case List.mem_cons_self rfl
           (FormulaMoves.not_mem_readCtx_of_slot hbounds ?_)
         have := mem_timeMetas_subst_of_free body (σ := fun y => .metaVar y)
           (ρ := fun j => if j = bound then ⟨l.next.slot⟩ else j) hbody.1
@@ -824,173 +823,11 @@ theorem acceptedMoves_ne_nil_of_not_openedIn_msg {registry : GRuleRegistry Sig}
         simpa [Constraint.timeMetas] using this
 
 
-/-- **A formula the context has as given or in normal form** (`Ctx.containsNormal`, as the
-solved check reads an opened instance) is a formula of the context with the same connectives and
-the same falsity (`skel_toNormal`, `falsish_toNormal`). -/
-theorem exists_mem_of_containsNormal {T : GTheory Sig} {ctx : Ctx Sig} {χ : NNFFormula Sig}
-    (h : ctx.containsNormal T (.formula χ) = true) :
-    ∃ χ', Constraint.formula χ' ∈ ctx ∧ χ'.skel = χ.skel ∧ χ'.falsish = χ.falsish := by
-  obtain ⟨χ', h', rfl | rfl⟩ := Ctx.mem_of_containsNormal h
-  · exact ⟨_, h', rfl, rfl⟩
-  · exact ⟨_, h', skel_toNormal T χ [], falsish_toNormal T χ []⟩
-
-/-- **A false formula of the leaf's expansion has a move**, at a leaf in normal form: `⊥` its
-instance; a conjunction, a disjunction or an existential the leaf has not opened its opening,
-which progresses (`FormulaMoves.acceptedMoves_ne_nil_of_not_openedIn`,
-`acceptedMoves_ne_nil_of_not_openedIn_msg`), or whose instance in normal form is a false formula
-of the expansion already; and one the leaf has opened has a false part or instance in the
-expansion.  By induction on the formula's connectives and quantifiers (`NNFFormula.skel`). -/
-theorem acceptedMoves_ne_nil_of_falsish {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
-    {ctx₀ : Ctx Sig} {l : OpenLeaf Sig} (hnf : Ctx.Normal registry.theory l.ctx)
-    (hb : ∀ ctx, Reached registry D ctx₀ ctx → BindersIn ctx)
-    (hsn : SearchNamesUnprimed registry D ctx₀) (hl : SearchReachable registry D ctx₀ l) :
-    ∀ (n : Nat) (ψ : NNFFormula Sig), ψ.skel < n → ψ.falsish = true →
-      Constraint.formula ψ ∈ readCtx l.ctx → acceptedMoves registry D l.ctx l.memo l.next ≠ []
-  | 0, _, h, _, _ => absurd h (Nat.not_lt_zero _)
-  | n + 1, ψ, hs, hψ, hmem => by
-      have ih := acceptedMoves_ne_nil_of_falsish hnf hb hsn hl n
-      cases hop : openedIn registry.theory (readCtx l.ctx)
-          ((readCtx l.ctx).flatMap Constraint.timeMetas).eraseDups ψ with
-      | false =>
-          by_cases hff : ψ = .ff
-          · subst hff
-            rcases formula_mem_of_mem_readCtx hmem with h | ⟨_, _, h⟩
-            · exact FormulaMoves.acceptedMoves_ne_nil_of_mem_falsum h
-            · cases h
-          cases hp : opensWithProgress ψ
-          · by_cases hnew : ∀ s x body, ψ = .exM s x body →
-                (Constraint.formula (body.subst (openMsgSubst x ⟨l.next.term⟩) id)).toNormal
-                  registry.theory ∉ readCtx l.ctx
-            · exact acceptedMoves_ne_nil_of_not_openedIn_msg hnew hb hsn hl hmem hop hff hp
-            · simp only [not_forall, not_not] at hnew
-              obtain ⟨s, x, body, rfl, hin⟩ := hnew
-              obtain ⟨χ, hχ, hχe⟩ := formula_toNormal_cases registry.theory
-                (body.subst (openMsgSubst x ⟨l.next.term⟩) id)
-              rw [hχ] at hin
-              simp only [NNFFormula.skel, NNFFormula.falsish] at hs hψ
-              refine ih χ ?_ ?_ hin
-              · rcases hχe with rfl | rfl
-                · rw [skel_subst]; omega
-                · rw [skel_toNormal, skel_subst]; omega
-              · rcases hχe with rfl | rfl
-                · rw [falsish_subst]; exact hψ
-                · rw [falsish_toNormal, falsish_subst]; exact hψ
-          · exact FormulaMoves.acceptedMoves_ne_nil_of_not_openedIn hl.bounds hnf hmem hop hp
-      | true =>
-          cases ψ with
-          | and a b =>
-              simp only [openedIn, Bool.and_eq_true, List.contains_iff_mem] at hop
-              simp only [NNFFormula.falsish, Bool.or_eq_true] at hψ
-              simp only [NNFFormula.skel] at hs
-              rcases hψ with h | h
-              · exact ih a (by omega) h hop.1
-              · exact ih b (by omega) h hop.2
-          | or a b =>
-              simp only [openedIn, Bool.or_eq_true, List.contains_iff_mem] at hop
-              simp only [NNFFormula.falsish, Bool.and_eq_true] at hψ
-              simp only [NNFFormula.skel] at hs
-              rcases hop with h | h
-              · exact ih a (by omega) hψ.1 h
-              · exact ih b (by omega) hψ.2 h
-          | exT i body =>
-              simp only [NNFFormula.falsish] at hψ
-              simp only [NNFFormula.skel] at hs
-              simp only [openedIn] at hop
-              split at hop
-              · rename_i atoms ha
-                rw [falsish_of_conjSignedAtoms ha] at hψ
-                cases hψ
-              · obtain ⟨p, -, hp⟩ := List.any_eq_true.mp hop
-                simp only [Bool.and_eq_true] at hp
-                obtain ⟨χ, hχ, hsk, hfs⟩ := exists_mem_of_containsNormal hp.1
-                exact ih χ (by rw [hsk, skel_subst]; omega) (by rw [hfs, falsish_subst]; exact hψ)
-                  hχ
-          | exM s x body =>
-              simp only [NNFFormula.falsish] at hψ
-              simp only [NNFFormula.skel] at hs
-              simp only [openedIn, Bool.or_eq_true, List.any_eq_true, Bool.and_eq_true] at hop
-              rcases hop with ⟨k, -, ⟨hk, -⟩, -⟩ | hop
-              · obtain ⟨χ, hχ, hsk, hfs⟩ := exists_mem_of_containsNormal hk
-                exact ih χ (by rw [hsk, skel_subst]; omega) (by rw [hfs, falsish_subst]; exact hψ)
-                  hχ
-              · split at hop
-                · obtain ⟨c, -, hc⟩ := List.any_eq_true.mp hop
-                  split at hc
-                  · obtain ⟨t, -, ht⟩ := List.any_eq_true.mp hc
-                    simp only [Bool.and_eq_true] at ht
-                    obtain ⟨χ, hχ, hsk, hfs⟩ := exists_mem_of_containsNormal ht.1
-                    exact ih χ (by rw [hsk, skel_subst]; omega)
-                      (by rw [hfs, falsish_subst]; exact hψ) hχ
-                  · cases hc
-                · cases hop
-          | ff => simp [openedIn] at hop
-          | tt | atom _ _ | allM _ _ _ | allT _ _ => simp [NNFFormula.falsish] at hψ
-
-/-- **An existential the leaf has not opened, whose opening may not progress, has a move**, at a
-leaf in normal form whose formulas the witness evaluator decides, over every carrier: its opening,
-whose instance in normal form the expansion lacks (`acceptedMoves_ne_nil_of_not_openedIn_msg`).
-Where the expansion has that instance, the existential is of a message, and its variable has
-guards (`posGuards`): at an argument-wise path of an atom, where the instance in normal form
-mentions the opening's new metavariable (`mem_termMetas_toNormal_of_argwiseIn`), which the
-expansion lacks; or the body is false (`NNFFormula.falsish`), and so is the instance the expansion
-has, which has a move (`acceptedMoves_ne_nil_of_falsish`). -/
-theorem acceptedMoves_ne_nil_of_not_openedIn_msg_normal {registry : GRuleRegistry Sig}
-    {D : CriteriaData Sig} {ctx₀ : Ctx Sig} {l : OpenLeaf Sig} {φ : NNFFormula Sig}
-    (hnf : Ctx.Normal registry.theory l.ctx) (hdec : DecidedIn registry.theory false l.ctx)
-    (hb : ∀ ctx, Reached registry D ctx₀ ctx → BindersIn ctx)
-    (hsn : SearchNamesUnprimed registry D ctx₀)
-    (hl : SearchReachable registry D ctx₀ l)
-    (hmem : Constraint.formula φ ∈ readCtx l.ctx)
-    (hop : openedIn registry.theory (readCtx l.ctx)
-      ((readCtx l.ctx).flatMap Constraint.timeMetas).eraseDups φ = false)
-    (hff : φ ≠ .ff) (hp : opensWithProgress φ = false) :
-    acceptedMoves registry D l.ctx l.memo l.next ≠ [] := by
-  by_cases hnew : ∀ s x body, φ = .exM s x body →
-      (Constraint.formula (body.subst (openMsgSubst x ⟨l.next.term⟩) id)).toNormal
-        registry.theory ∉ readCtx l.ctx
-  · exact acceptedMoves_ne_nil_of_not_openedIn_msg hnew hb hsn hl hmem hop hff hp
-  simp only [not_forall, not_not] at hnew
-  obtain ⟨s, x, body, rfl, hin⟩ := hnew
-  have hin' : Constraint.formula (.exM s x body) ∈ l.ctx := by
-    rcases formula_mem_of_mem_readCtx hmem with h | ⟨_, _, h⟩
-    · exact h
-    · cases h
-  obtain ⟨χ, hχ, hχe⟩ := formula_toNormal_cases registry.theory
-    (body.subst (openMsgSubst x ⟨l.next.term⟩) id)
-  rw [hχ] at hin
-  -- the evaluator's guards of the existential's variable
-  have hg : (posGuards registry.theory x [] body).isSome = true := by
-    have := hdec _ hin'
-    simp only [Constraint.decOK, Bool.false_and, Bool.or_false, decidesB,
-      Bool.and_eq_true] at this
-    exact this.1
-  obtain ⟨gs, hgs⟩ := Option.isSome_iff_exists.mp hg
-  rcases argwiseIn_or_falsish_of_posGuards registry.theory x body [] hgs with harg | hfal
-  · -- the instance in normal form mentions the new metavariable, which the expansion lacks
-    exfalso
-    have hφb : (NNFFormula.exM s x body).bindersOccur = true := hb _ (hl.reached hsn) _ hin'
-    simp only [NNFFormula.bindersOccur, Bool.and_eq_true, List.contains_iff_mem] at hφb
-    have hlt : ∀ z ∈ body.termMetas, z.val < (⟨l.next.term⟩ : TermMetaId).val := fun z hz =>
-      hl.bounds.term_lt hin' hz
-    have hsub := argwiseIn_subst registry.theory body (σ := openMsgSubst x ⟨l.next.term⟩)
-      (ρ := id) (by simp [openMsgSubst]) hφb.2 hlt harg
-    have hk : (⟨l.next.term⟩ : TermMetaId) ∈ (Constraint.formula χ).termMetas := by
-      rcases hχe with rfl | rfl
-      · exact mem_termMetas_subst_of_free body hφb.1 (by simp [openMsgSubst])
-      · exact mem_termMetas_toNormal_of_argwiseIn _ _ [] (by simp) hsub
-    exact Nat.lt_irrefl _ (hl.bounds.term_lt_expand hin hk)
-  · refine acceptedMoves_ne_nil_of_falsish hnf hb hsn hl _ χ (Nat.lt_succ_self _) ?_ hin
-    rcases hχe with rfl | rfl
-    · rw [falsish_subst]; exact hfal
-    · rw [falsish_toNormal, falsish_subst]; exact hfal
-
 /-- **A formula not opened, whose opening may not progress, has a move**: the check reports it at
 a formula of the leaf that the leaf has not opened (`FormulaMoves.formulaFailure_unopened`),
-which has a move at a leaf in normal form whose formulas the witness evaluator decides
-(`acceptedMoves_ne_nil_of_not_openedIn_msg_normal`). -/
+whose opening is a move (`acceptedMoves_ne_nil_of_not_openedIn_msg`). -/
 theorem acceptedMoves_ne_nil_of_unopened_msg {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig} {l : OpenLeaf Sig} {φ : NNFFormula Sig}
-    (hnf : Ctx.Normal registry.theory l.ctx) (hdec : DecidedIn registry.theory false l.ctx)
     (hb : ∀ ctx, Reached registry D ctx₀ ctx → BindersIn ctx)
     (hsn : SearchNamesUnprimed registry D ctx₀)
     (hl : SearchReachable registry D ctx₀ l)
@@ -999,17 +836,16 @@ theorem acceptedMoves_ne_nil_of_unopened_msg {registry : GRuleRegistry Sig} {D :
     acceptedMoves registry D l.ctx l.memo l.next ≠ [] := by
   obtain ⟨hmem, hop⟩ :=
     FormulaMoves.formulaFailure_unopened (leafFailure_eq_formula hf)
-  exact acceptedMoves_ne_nil_of_not_openedIn_msg_normal hnf hdec hb hsn hl hmem hop hff hp
+  exact acceptedMoves_ne_nil_of_not_openedIn_msg hb hsn hl hmem hop hff hp
 
 /-- **A leaf with a formula it has not opened has a move**, the formula's opening: the instance
 of `⊥` (`FormulaMoves.acceptedMoves_ne_nil_of_mem_falsum`), the opening of a formula whose
 opening progresses (`FormulaMoves.acceptedMoves_ne_nil_of_not_openedIn`), or of another
-existential, or a move of a false formula of the leaf
-(`acceptedMoves_ne_nil_of_not_openedIn_msg_normal`).  Every formula of the leaf
+existential, whose case records it as opened (`acceptedMoves_ne_nil_of_not_openedIn_msg`).  Every formula of the leaf
 counts, a seeded lemma too, whatever condition of the check the leaf fails first. -/
 theorem acceptedMoves_ne_nil_of_not_openedIn_any {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig} {ctx₀ : Ctx Sig} {l : OpenLeaf Sig} {φ : NNFFormula Sig}
-    (hnf : Ctx.Normal registry.theory l.ctx) (hdec : DecidedIn registry.theory false l.ctx)
+    (hnf : Ctx.Normal registry.theory l.ctx)
     (hb : ∀ ctx, Reached registry D ctx₀ ctx → BindersIn ctx)
     (hsn : SearchNamesUnprimed registry D ctx₀)
     (hl : SearchReachable registry D ctx₀ l)
@@ -1023,7 +859,7 @@ theorem acceptedMoves_ne_nil_of_not_openedIn_any {registry : GRuleRegistry Sig}
     · exact FormulaMoves.acceptedMoves_ne_nil_of_mem_falsum h
     · cases h
   · cases hp : opensWithProgress φ
-    · exact acceptedMoves_ne_nil_of_not_openedIn_msg_normal hnf hdec hb hsn hl hmem hop hff hp
+    · exact acceptedMoves_ne_nil_of_not_openedIn_msg hb hsn hl hmem hop hff hp
     · exact FormulaMoves.acceptedMoves_ne_nil_of_not_openedIn hl.bounds hnf hmem hop hp
 
 end Tamalean.Core.Refutation.Search

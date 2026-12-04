@@ -2,6 +2,7 @@ module
 
 public import Tamalean.Core.Search.Invariants
 public import Tamalean.Core.Search.Invariant.NoLast
+public import Tamalean.Core.Search.Invariant.Solved
 import Tamalean.Core.Search.Invariant.Decompositions
 import Tamalean.Core.Search.Invariant.InstanceSim
 import Tamalean.Core.Search.CaseParts
@@ -237,11 +238,14 @@ theorem renameAt_premiseGoal_mem (hg0 : g.goal = [.node s₀ (Node.ofSubst lr .m
 leaves out only the goal's node, renamed, which the using context has
 (`renameAt_premiseGoal_mem`). -/
 theorem renameAt_mem_premiseImport (hg0 : g.goal = [.node s₀ (Node.ofSubst lr .metaVar)])
-    (hgoalAt : g.goalAt registry ctx u = true) {c : Constraint Sig} (hc : c ∈ leaf) :
+    (hgoalAt : g.goalAt registry ctx u = true) {c : Constraint Sig} (hc : c ∈ leaf)
+    (hs : c.isSolved = false := by rfl) :
     g.renameAt next u c ∈ (Piece.imported g next u leaf).denote registry ++ ctx := by
+  have hs' : (g.renameAt next u c).isSolved = false := by
+    cases c <;> simp_all [GraphSource.renameAt, Constraint.rename, Constraint.isSolved]
   cases hin : (g.goal.map (g.renameAt next u)).contains (g.renameAt next u c)
   · exact List.mem_append_left _
-      (List.mem_filter.mpr ⟨List.mem_map_of_mem hc, by rw [hin]; rfl⟩)
+      (List.mem_filter.mpr ⟨List.mem_map_of_mem hc, by rw [hin, hs']; rfl⟩)
   · rw [hg0] at hin
     simp only [List.map_cons, List.map_nil, List.contains_cons, List.contains_nil, Bool.or_false,
       beq_iff_eq] at hin
@@ -323,11 +327,11 @@ variable (h : PremiseUse registry g next ctx u leaf s₀ lr)
 include h
 
 /-- A constraint of the leaf, renamed, is the case's or the using context's. -/
-theorem mem {c : Constraint Sig} (hc : c ∈ leaf) :
+theorem mem {c : Constraint Sig} (hc : c ∈ leaf) (hs : c.isSolved = false := by rfl) :
     c.rename (useSubst u.termOf (ctxTermCeil g.goal) next.term)
         (useSlots u.slotOf (ctxSlotCeil g.goal) next.slot) ∈
       (Piece.imported g next u leaf).denote registry ++ ctx :=
-  renameAt_mem_premiseImport h.goal h.goalAt hc
+  renameAt_mem_premiseImport h.goal h.goalAt hc hs
 
 /-- The goal's node, renamed, is the using context's. -/
 theorem goal_mem :
@@ -810,6 +814,14 @@ def SeedRealizedOnReached (registry : GRuleRegistry Sig) : Prop :=
       {π : Nat → Nat → Option (Nat × Nat)},
       (∀ c ∈ ctx, c.isLast = false → c.holds registry dt tv iv π) →
       ∀ c ∈ ctx₀, c.isLast = false → c.holds registry dt tv iv π
+
+/-- **Every context the checker reaches from a seed without records of opened existentials keeps
+the invariant of the records** (`solvedInv`): the conclusion of `Reached.holds_solvedInv`, for any
+carrier. -/
+def SolvedOnReached (registry : GRuleRegistry Sig) : Prop :=
+  ∀ (E : RegistryEvidence registry) {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig},
+    (∀ c ∈ ctx₀, c.isSolved = false) → @Reached Sig registry E D ctx₀ ctx →
+      (solvedInv registry).Holds ctx
 
 /-- **Where the tables of variants have their laws, every context the checker reaches keeps the
 invariant** (`Reached.invariantInScope`), over every carrier: Diffie–Hellman's with a layer of a

@@ -910,13 +910,13 @@ theorem present_of_conjSignedAtoms_normal {T : GTheory Sig} {rc : Ctx Sig} {j p 
 
 /-- **An opened existential of a slot has a capture-free instance present**, as given or in
 normal form. -/
-theorem instance_of_openedIn_exT {T : GTheory Sig} {rc : Ctx Sig} {slots : List TimeMetaId}
-    {j : TimeMetaId} {body : NNFFormula Sig} (h : openedIn T rc slots (.exT j body) = true) :
+theorem instance_of_openedByInstance_exT {T : GTheory Sig} {rc : Ctx Sig} {slots : List TimeMetaId}
+    {j : TimeMetaId} {body : NNFFormula Sig} (h : openedByInstance T rc slots (.exT j body) = true) :
     ∃ p ψ, Present rc ψ ∧
       (∀ Tm,
         Sim [] Tm (body.subst (fun y => .metaVar y) (fun i => if i = j then p else i)) ψ) ∧
       body.captureFree (fun y => .metaVar y) (fun i => if i = j then p else i) = true := by
-  simp only [openedIn] at h
+  simp only [openedByInstance] at h
   cases hca : conjSignedAtoms body with
   | some atoms =>
       rw [hca] at h
@@ -933,9 +933,9 @@ theorem instance_of_openedIn_exT {T : GTheory Sig} {rc : Ctx Sig} {slots : List 
 
 /-- **An opened existential of a message has a capture-free instance in the context**, as given
 or in normal form. -/
-theorem instance_of_openedIn_exM {T : GTheory Sig} {rc : Ctx Sig} {slots : List TimeMetaId}
+theorem instance_of_openedByInstance_exM {T : GTheory Sig} {rc : Ctx Sig} {slots : List TimeMetaId}
     {srt : VarSort} {x : TermMetaId} {body : NNFFormula Sig}
-    (h : openedIn T rc slots (.exM srt x body) = true) :
+    (h : openedByInstance T rc slots (.exM srt x body) = true) :
     ∃ σ ψ, Constraint.formula ψ ∈ rc ∧ (∀ Tm, Sim [] Tm (body.subst σ id) ψ) ∧
       body.captureFree σ id = true := by
   have key : ∀ σ, rc.containsNormal T (.formula (body.subst σ id)) = true →
@@ -944,7 +944,7 @@ theorem instance_of_openedIn_exM {T : GTheory Sig} {rc : Ctx Sig} {slots : List 
     fun σ hm hcf =>
       let ⟨ψ, hψ, hr⟩ := sim_of_containsNormal hm
       ⟨σ, ψ, hψ, hr, hcf⟩
-  simp only [openedIn, Bool.or_eq_true, List.any_eq_true, Bool.and_eq_true] at h
+  simp only [openedByInstance, Bool.or_eq_true, List.any_eq_true, Bool.and_eq_true] at h
   rcases h with ⟨k, -, ⟨hm, -⟩, hcf⟩ | h
   · exact key _ hm hcf
   · cases srt with
@@ -963,7 +963,7 @@ theorem instance_of_openedIn_exM {T : GTheory Sig} {rc : Ctx Sig} {slots : List 
 section Opened
 
 variable {T : GTheory Sig} {ctx : Ctx Sig} {slots : List TimeMetaId}
-  (hall : ∀ φ, Constraint.formula φ ∈ readCtx ctx → openedIn T (readCtx ctx) slots φ = true)
+  (hall : ∀ φ, Constraint.formula φ ∈ readCtx ctx → openedByInstance T (readCtx ctx) slots φ = true)
 include hall
 
 /-- A formula present in a leaf that has opened all its formulas has its parts, or one of them,
@@ -973,7 +973,7 @@ theorem present_and {l r : NNFFormula Sig} (h : Present (readCtx ctx) (.and l r)
   cases h with
   | mem hm =>
       have ho := hall _ hm
-      simp only [openedIn, Bool.and_eq_true, List.contains_iff_mem] at ho
+      simp only [openedByInstance, Bool.and_eq_true, List.contains_iff_mem] at ho
       exact ⟨.mem ho.1, .mem ho.2⟩
   | and hl hr => exact ⟨hl, hr⟩
 
@@ -989,7 +989,7 @@ theorem not_ffReach : ∀ (n : Nat) (ψ : NNFFormula Sig), formulaShape ψ ≤ n
       cases hf with
       | ff =>
           cases hp with
-          | mem hm => simpa [openedIn] using hall _ hm
+          | mem hm => simpa [openedByInstance] using hall _ hm
       | andL hl =>
           exact ih _ (by simp only [formulaShape] at hn; omega) (present_and hall hp).1 hl
       | andR hr =>
@@ -998,7 +998,7 @@ theorem not_ffReach : ∀ (n : Nat) (ψ : NNFFormula Sig), formulaShape ψ ≤ n
           cases hp with
           | mem hm =>
               have ho := hall _ hm
-              simp only [openedIn, Bool.or_eq_true, List.contains_iff_mem] at ho
+              simp only [openedByInstance, Bool.or_eq_true, List.contains_iff_mem] at ho
               simp only [formulaShape] at hn
               rcases ho with ho | ho
               · exact ih _ (by omega) (.mem ho) hl
@@ -1006,14 +1006,14 @@ theorem not_ffReach : ∀ (n : Nat) (ψ : NNFFormula Sig), formulaShape ψ ≤ n
       | exM hb =>
           cases hp with
           | mem hm =>
-              obtain ⟨σ, ψ', hi, hr, -⟩ := instance_of_openedIn_exM (hall _ hm)
+              obtain ⟨σ, ψ', hi, hr, -⟩ := instance_of_openedByInstance_exM (hall _ hm)
               simp only [formulaShape] at hn
               exact ih _ (by rw [(hr []).formulaShape_eq, formulaShape_subst]; omega) (.mem hi)
                 ((hb.subst _ _).sim (hr []))
       | exT hb =>
           cases hp with
           | mem hm =>
-              obtain ⟨p, ψ', hi, hr, -⟩ := instance_of_openedIn_exT (hall _ hm)
+              obtain ⟨p, ψ', hi, hr, -⟩ := instance_of_openedByInstance_exT (hall _ hm)
               simp only [formulaShape] at hn
               exact ih _ (by rw [(hr []).formulaShape_eq, formulaShape_subst]; omega) hi
                 ((hb.subst _ _).sim (hr []))
@@ -1057,7 +1057,7 @@ theorem anchored_of_guards : ∀ (n : Nat) (ψ : NNFFormula Sig), formulaShape �
           cases hp with
           | mem hm =>
               have ho := hall _ hm
-              simp only [openedIn, Bool.or_eq_true, List.contains_iff_mem] at ho
+              simp only [openedByInstance, Bool.or_eq_true, List.contains_iff_mem] at ho
               simp only [formulaShape] at hn
               rcases ho with ho | ho
               · exact ih _ (by omega) hok hl (.mem ho)
@@ -1065,7 +1065,7 @@ theorem anchored_of_guards : ∀ (n : Nat) (ψ : NNFFormula Sig), formulaShape �
       | exM hb =>
           cases hp with
           | mem hm =>
-              obtain ⟨σ, ψ', hi, hr, hcf⟩ := instance_of_openedIn_exM (hall _ hm)
+              obtain ⟨σ, ψ', hi, hr, hcf⟩ := instance_of_openedByInstance_exM (hall _ hm)
               simp only [formulaShape] at hn
               have := ih _ (by rw [(hr []).formulaShape_eq, formulaShape_subst]; omega)
                 (fun b ⟨a, ha, _, hab⟩ => hab ▸ hok a ha) ((hb.subst hcf).sim (hr _) fun _ h => h)
@@ -1074,7 +1074,7 @@ theorem anchored_of_guards : ∀ (n : Nat) (ψ : NNFFormula Sig), formulaShape �
       | @exT _ j body _ hj hb =>
           cases hp with
           | mem hm =>
-              obtain ⟨p, ψ', hi, hr, hcf⟩ := instance_of_openedIn_exT (hall _ hm)
+              obtain ⟨p, ψ', hi, hr, hcf⟩ := instance_of_openedByInstance_exT (hall _ hm)
               simp only [formulaShape] at hn
               have := ih _ (by rw [(hr []).formulaShape_eq, formulaShape_subst]; omega)
                 (fun b ⟨a, ⟨haj, ha⟩, _, hab⟩ => by
@@ -1084,7 +1084,7 @@ theorem anchored_of_guards : ∀ (n : Nat) (ψ : NNFFormula Sig), formulaShape �
       | @exTVia _ j body _ hj hb₁ hb₂ =>
           cases hp with
           | mem hm =>
-              obtain ⟨p, ψ', hi, hr, hcf⟩ := instance_of_openedIn_exT (hall _ hm)
+              obtain ⟨p, ψ', hi, hr, hcf⟩ := instance_of_openedByInstance_exT (hall _ hm)
               simp only [formulaShape] at hn
               have hpa : Anchored ctx p := by
                 have := ih _ (by rw [(hr []).formulaShape_eq, formulaShape_subst]; omega)
@@ -1129,7 +1129,7 @@ end Opened
 is anchored**: its class has a node or an observed action. -/
 theorem SlotsCovered.anchored {T : GTheory Sig} {ctx : Ctx Sig} {slots : List TimeMetaId}
     (hc : SlotsCovered ctx)
-    (hall : ∀ φ, Constraint.formula φ ∈ readCtx ctx → openedIn T (readCtx ctx) slots φ = true)
+    (hall : ∀ φ, Constraint.formula φ ∈ readCtx ctx → openedByInstance T (readCtx ctx) slots φ = true)
     {A : GActionPattern Sig} {s : TimeMetaId}
     (hA : Constraint.formula (.atom false (.action A s)) ∈ readCtx ctx) : Anchored ctx s := by
   have hm : Constraint.formula (.atom false (.action A s)) ∈ ctx := by
@@ -1478,7 +1478,7 @@ theorem openExistsAction_plain {φ : NNFFormula Sig}
   unfold checkOpenExistsAction at h
   repeat' (first | split at h | dsimp only at h)
   all_goals cases h
-  exact AddsPlain.case (by simp)
+  exact AddsPlain.case (by simp [PlainIn, Constraint.plain, Constraint.observed, NNFFormula.plainF])
 
 theorem rewriteObserved_plain {A : GActionPattern Sig} {src dst : Sig.GTermPattern}
     (h : checkRewriteObservedReduction registry.theory next ctx A src dst = some cases) :
@@ -1934,8 +1934,11 @@ theorem openExistsFormula_covered (hs : registry.theory.constructorStructural = 
           intro c hc
           rw [List.mem_singleton.mp hc]
           refine key _ (present_of_conjSignedAtoms hca fun sa hsa =>
-            List.mem_append_left _ (List.mem_map.mpr ⟨sa, hsa, rfl⟩))
+            List.mem_append_left _ (List.mem_append_left _ (List.mem_map.mpr ⟨sa, hsa, rfl⟩)))
             (captureFree_of_conjSignedAtoms hca _ _) fun ψ hψ => ?_
+          rcases List.mem_append.mp hψ with hψ | hψ
+          swap
+          · simp at hψ
           obtain ⟨sa, hsa, hψ⟩ := List.mem_map.mp hψ
           simp only [Constraint.formula.injEq] at hψ
           subst hψ
@@ -1949,7 +1952,8 @@ theorem openExistsFormula_covered (hs : registry.theory.constructorStructural = 
             intro c hc
             rw [List.mem_singleton.mp hc]
             refine key _ (.mem (List.mem_append_left _ List.mem_cons_self)) hcf fun ψ hψ => ?_
-            simp only [List.mem_singleton, Constraint.formula.injEq] at hψ
+            simp only [List.mem_cons, List.not_mem_nil, or_false,
+              Constraint.formula.injEq, reduceCtorEq] at hψ
             exact ⟨body, hψ, fun _ h => h, id⟩
           · cases h
     | _ => simp at h
