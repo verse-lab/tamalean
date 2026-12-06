@@ -128,9 +128,6 @@ solve( Secret( ?0, ?1, ?2 ) @ #0 )
       case 1/3 Register_psk+fr+Init_A+I_1_send+irecv+coerce
         [substitute]
         [substitute]
-        [freshUnique]
-        [nodeEq]
-        [substitute]
         solve( !KU( ~?13 ) @ #3 )
           case 1/3 Register_psk+fr+Reveal_psk+irecv+coerce
             by contradiction
@@ -138,7 +135,6 @@ solve( Secret( ?0, ?1, ?2 ) @ #0 )
             [substitute]
             [freshUnique]
             [nodeEq]
-            [substitute]
             [substitute]
             solve( !KU( ~?7 ) @ #34 )
               case 1/3 Register_psk+fr+Reveal_psk+irecv+coerce
@@ -177,7 +173,6 @@ solve( Secret( ?0, ?1, ?2 ) @ #0 )
         [substitute]
         [freshUnique]
         [nodeEq]
-        [substitute]
         [substitute]
         solve( !KU( ~?7 ) @ #28 )
           case 1/3 Register_psk+fr+Reveal_psk+irecv+coerce
@@ -464,6 +459,8 @@ solve( Secret( ?0, ?1, ?2 ) @ #0 )
           case 1/3 Register_key+fr+Alice_init+Alice_send+Alice_recvAndSend+isend+irecv+coerce
             by contradiction
           case 2/3 Register_key+fr+Bob_init+Bob_recvAndSend+isend+irecv+coerce
+            [freshUnique]
+            [kuUnique]
             solve( !KU( exp('g', mult(~?8, ~?18)) ) @ #3 )
               case 1/9 Register_key+fr+Alice_init+Alice_send+irecv+coerce
                 [splitAtoms]

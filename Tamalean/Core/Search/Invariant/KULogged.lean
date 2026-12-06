@@ -427,12 +427,27 @@ theorem kuPremisesLogged_substitute (registry : GRuleRegistry Sig) {ctx : Ctx Si
     rw [GActionPattern.evalT_subst_of hρ, ← hu θ (unifies_of_substitute _ hθ (hf.solves θ hθ))]
     exact actKU_evalT_eq (Node.evalT_fact_subst hρ n (.KU t₀))
 
+/-- **The invariant reads the graph up to its slots**: the renaming of a slot renames a node's slot,
+the slot of an observation and the ends of an ordering, an edge and a chain alike, and keeps every
+equation of terms. -/
+theorem kuLoggedInv_keptBySlots {T : GTheory Sig} : (kuLoggedInv T).KeptBySlots := by
+  intro s t C c hc u n hn l p hl
+  obtain ⟨u', rfl, rfl⟩ := slotMap_eq_node hn
+  obtain ⟨B, j, hB, hu, ho⟩ := hc u' n rfl l p hl
+  refine ⟨B, slotTo s t j, List.mem_map.mpr ⟨_, hB, slotMap_observed s t B j⟩,
+    fun θ hθ => hu θ (unifies_map_slotMap.mp hθ), ?_⟩
+  rcases ho with ho | ⟨k, l', ho | ho⟩
+  · exact .inl (List.mem_map.mpr ⟨_, ho, slotMap_ltIdx s t j u'⟩)
+  · exact .inr ⟨k, l', .inl (List.mem_map.mpr ⟨_, ho, slotMap_edge s t j k u' l'⟩)⟩
+  · exact .inr ⟨k, l', .inr (List.mem_map.mpr ⟨_, ho, slotMap_chain s t j k u' l'⟩)⟩
+
 /-- **The substitution of a definition keeps the invariant**, for every carrier: it keeps the
 defining equation, which every solution of the case solves (`kuPremisesLogged_substitute`). -/
 theorem kuLogged_rewrites (registry : GRuleRegistry Sig) :
     (kuLoggedInv registry.theory).Rewrites registry where
   substitute hf hk := holds_kuLoggedInv.mpr
     (kuPremisesLogged_substitute registry hf (holds_kuLoggedInv.mp hk))
+  renameSlot {_ s t} _ h := LocalInv.holds_map_slots kuLoggedInv_keptBySlots s t h
 
 /-- **Every replacement keeps the invariant**: it keeps every node, observation, ordering, edge
 and chain, and every solution of its equations solves those of its context

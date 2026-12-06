@@ -200,6 +200,8 @@ theorem equationTier_of_rankedMoves {registry : GRuleRegistry Sig}
   · cases hs
   split at hs
   · cases hs
+  split at hs
+  · cases hs
   rename_i hnone
   have := List.findSome?_eq_none_iff.mp hnone r hr
   rw [hc] at this

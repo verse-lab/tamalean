@@ -111,6 +111,14 @@ theorem nesting_substFormula (x : TermMetaId) (t : Sig.GTermPattern) (φ : NNFFo
     · exact NNFFormula.nesting_subst _ _ _
     · rfl
 
+/-- The renaming of a slot keeps the nesting of a formula. -/
+theorem nesting_renameSlotFormula (s t : TimeMetaId) (φ : NNFFormula Sig) :
+    (renameSlotFormula s t φ).nesting = φ.nesting := by
+  unfold renameSlotFormula
+  split
+  · exact NNFFormula.nesting_subst _ _ _
+  · rfl
+
 /-- **The substitution keeps the invariant**, for every carrier: under a valuation that realizes
 the defining equation, which the case has (as the context recorded it, or stated in front), every
 formula and sort condition of the context means what its substitute means, and so does the
@@ -154,6 +162,35 @@ theorem solved_rewrites (registry : GRuleRegistry Sig) : (solvedInv registry).Re
           (.termCondition d)).mp this
     exact (Constraint.substitute_holds (π := fun _ _ => none) registry dt hdef iv
       (.solved φ)).mpr hφ
+  renameSlot {ctx s t} he h := by
+    intro c hc φ' hφ'
+    subst hφ'
+    obtain ⟨c₀, hc₀, he₀⟩ := List.mem_map.mp hc
+    obtain ⟨φ, rfl, rfl⟩ := slotMap_eq_solved he₀
+    obtain ⟨hn, hs⟩ := h _ hc₀ φ rfl
+    refine ⟨by rw [nesting_renameSlotFormula]; exact hn, fun dt tv iv hf' hs' => ?_⟩
+    rw [nesting_renameSlotFormula] at hf'
+    -- the equation of `s` and `t`, which the renaming keeps, holds
+    obtain ⟨e, hee, hse⟩ := List.any_eq_true.mp he
+    have hiv : iv s = iv t := by
+      have hkeep : slotMap s t e = e := by simp [slotMap_eq, hse]
+      have hm : e ∈ ctx.map (slotMap s t) := hkeep ▸ List.mem_map_of_mem hee
+      refine iv_eq_of_isSlotEquation (π := fun _ _ => none) (tv := tv) registry dt hse ?_
+      simp only [isSlotEquation, Bool.or_eq_true, decide_eq_true_eq] at hse
+      rcases hse with rfl | rfl <;>
+        exact hf' _ hm (by simp [NNFFormula.nesting]; exact hn)
+    -- there each formula and sort condition of the context means what its renaming means
+    have hφ := hs dt tv iv (fun ψ hψ hψn => by
+        have hm := List.mem_map_of_mem (f := slotMap s t) hψ
+        rcases slotMap_formula s t ψ with h' | h' <;> rw [h'] at hm
+        · exact hf' ψ hm hψn
+        · exact (renameSlotFormula_evalT registry.theory dt hiv ψ).mp
+            (hf' _ hm (by rw [nesting_renameSlotFormula]; exact hψn)))
+      fun d hd => by
+        have hm := List.mem_map_of_mem (f := slotMap s t) hd
+        rw [slotMap_termCondition] at hm
+        exact hs' d hm
+    exact (renameSlotFormula_evalT registry.theory dt hiv φ).mpr hφ
 
 /-! ## The replacements -/
 
