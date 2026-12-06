@@ -536,6 +536,7 @@ theorem acceptedMoves_eq_nil {registry : GRuleRegistry Sig}
   split at hall
   · rename_i m hm
     exact absurd (of_simplificationMove? (Q := fun m => m.1.dataChecked = true)
+      (fun _ hm => by obtain ⟨_, h1⟩ := constructionNormalMove?_fst hm; rw [h1]; rfl)
       (fun _ hm => dck_of_substitutionMove? hm) (fun _ hm => dck_of_groupSolveMove? hm)
       (fun _ _ hr _ => dck_of_mem_collisionMoves hr)
       (fun _ hm => by obtain ⟨_, _, h1, -⟩ := substituteSlotMove?_spec hm; rw [h1]; rfl)

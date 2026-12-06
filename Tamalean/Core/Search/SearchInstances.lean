@@ -1170,6 +1170,7 @@ theorem instanceOK_of_mem_rankedMoves {registry : GRuleRegistry Sig}
   · rename_i m' hm'
     rw [List.mem_singleton.mp h]
     exact of_simplificationMove? (Q := fun m => InstanceOK ctx m.1)
+      (fun _ hm => by obtain ⟨_, h1⟩ := constructionNormalMove?_fst hm; rw [h1]; trivial)
       (fun _ hm => ia_of_substitutionMove? hm)
       (fun _ hm => by rw [groupSolveMove?_eq_none hg] at hm; cases hm)
       (fun _ _ hr _ => ia_of_mem_collisionMoves hr)

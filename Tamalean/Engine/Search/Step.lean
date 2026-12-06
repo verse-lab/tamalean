@@ -20,10 +20,14 @@ The search here has that shape, with today's moves as its callees:
 * **the open goals, ranked**: the goal tiers with the heuristic (`goalGroups`), of which the step
   takes the first goal move whose cases the checker gives (`GoalMove.taken`);
 * **`simplify`**: the moves of the simplification tiers (`simplificationMove?`) while they cost
-  no fuel, with the contradiction test before each, so that the moves are the ones the search took
-  before it had steps; but a substitution is followed by the rest of its round, the definitions
-  after it in the substitution tier's order, each where the tier takes it, with no test in between
-  (`substRound`), as Tamarin's simplifier applies its whole substitution in each of its rounds;
+  no fuel, the normal-form condition of a construction node first, as Tamarin's nodes have their
+  normal-form condition from the moment they are inserted; a substitution followed by the rest of
+  its round, the definitions after it in the substitution tier's order, each where the tier takes
+  it (`substRound`), as Tamarin's simplifier applies its whole substitution in each of its rounds;
+  and where the tiers have no move and the step's move costs fuel, the unification of the
+  equations the step's cases add (`unifyMove?`), as Tamarin unifies them when it inserts them
+  (`solveTermEqs`).  No contradiction test between these moves: the test is asked where they end,
+  at the next step's start, as Tamarin asks it (`isFinished`);
 * **`cleanup`**: nothing yet.
 
 A callee returns the checker reductions it took as a tree (`Steps`), with the search's state at
@@ -46,10 +50,11 @@ it asks the step, and where the step takes a move it charges the move's fuel (`M
 `fuelAfter`) and walks the step's tree, case by case, under the budget of open leaves below an
 attacker move by the rules (`rawLeafBound`), recording each move on the paths of the leaves it
 fails with, and settling the plan as it hands it up (`stepResult`).  It stops at the first leaf
-with no move that its stop `take` takes.  Every move inside a step costs no fuel, so the step's
-fuel is its first move's.  The step computes the decision of the next step at each case it leaves
-open (`decideStep`), as part of its simplification, and the driver hands it to the next step, so
-that nothing is computed twice.
+with no move that its stop `take` takes.  No move inside a step is charged, so a step whose move
+costs fuel costs one unit, Tamarin's proof depth (`Memo.freeStep`, `runFloor`).  The step leaves
+each case open with the next step's decision there (`settle`: the contradiction test, then the
+move of the simplification tiers it asked already, else the ranked goals, `decideOpen`), and the
+driver hands it to the next step, so that nothing is computed twice.
 -/
 
 public section
@@ -267,6 +272,11 @@ updated once (`Memo.step`), and whether the cases record their equations decided
     let memo := memo.atCaseIf record S.ctx c
     .open ((), ⟨c.1, c.2, memo, X.update S m.1 memo c⟩))
 
+/-- **A callee that reads the state of the case it starts at** (`k S`, at the state `S`): what a
+callee after a move needs of the case it is grafted at. -/
+@[expose] def Red.atCase {T α : Type} (k : SearchState Sig T → Red Sig T α) : Red Sig T α :=
+  fun S => k S S
+
 /-! ## The step -/
 
 /-- **What a step finds at a state**, in the order it asks its callees: a contradiction, with the
@@ -288,27 +298,55 @@ inductive Decision (Sig : GProtocolSignature) where
   | .stuck => .stuck
   | .simplification r cases _ | .goal r cases => .move r cases
 
+/-- **What the step finds at the state `S` where the contradiction test does not close it**, and
+where the move of the simplification tiers there is `simp?`, with the definitions a round takes
+after it: that move, where it has one; else the open goals in the heuristic's order
+(`StateSpec.rankedGoals`), of which it takes the first whose cases the checker gives with progress
+and whose data pass the search's tests (`GoalMove.taken`), computing the cases of no other.  The
+simplification asks the simplification tiers before it leaves a state, so the step there passes
+their answer on. -/
+@[expose] def decideOpen (X : StateSpec registry D) (S : SearchState Sig X.T)
+    (simp? : Option ((Reduction Sig × List (Supply × Ctx Sig)) ×
+      List (TermMetaId × Sig.GTermPattern))) : Decision Sig :=
+  match simp? with
+  | some (m, rest) => if m.1.dataChecked then .simplification m.1 m.2 rest else .stuck
+  | none =>
+    match (X.rankedGoals S).findSome? fun t => t.get.findSome? GoalMove.taken with
+    | some m => .goal m.1 m.2
+    | none => .stuck
+
 /-- **What the step finds at the state `S`**: Tamarin's `isFinished` and `rankProofMethods`
 (`ProofMethod.hs:508-545`).  The contradiction test first (`StateSpec.contradiction?`), then the
 move of the simplification tiers (`StateSpec.simplification?`), then the open goals in the
-heuristic's order (`StateSpec.rankedGoals`), of which it takes the first whose cases the checker
-gives with progress and whose data pass the search's tests (`GoalMove.taken`), computing the
-cases of no other.  Under the invariant, the model's step (`searchStep`, `decideStep_toStep`). -/
+heuristic's order (`decideOpen`).  Under the invariant, the model's step (`searchStep`,
+`decideStep_toStep`). -/
 @[expose] def decideStep (X : StateSpec registry D) (S : SearchState Sig X.T) : Decision Sig :=
   match X.contradiction? S with
   | some p => .closes p
-  | none =>
-    match X.simplification? S with
-    | some (m, rest) => if m.1.dataChecked then .simplification m.1 m.2 rest else .stuck
-    | none =>
-      match (X.rankedGoals S).findSome? fun t => t.get.findSome? GoalMove.taken with
-      | some m => .goal m.1 m.2
-      | none => .stuck
+  | none => decideOpen X S (X.simplification? S)
 
 /-- **What a step leaves of a case**: Tamarin renames the case and drops its substitution
 (`cleanup`, `ProofMethod.hs:311`); here names come from the supply and definitions stay, so it
 leaves the state as it is. -/
 @[expose] def cleanup {T : Type} (S : SearchState Sig T) : SearchState Sig T := S
+
+/-- **Where the simplification leaves a state**, Tamarin's `isFinished` at the next step's start
+(`ProofMethod.hs:508`): closed where the contradiction test closes it, and else open with the next
+step's decision there (`decideOpen`, with the move of the simplification tiers `simp?` the
+simplification asked already). -/
+@[expose] def settleWith (X : StateSpec registry D) (S : SearchState Sig X.T)
+    (simp? : Option ((Reduction Sig × List (Supply × Ctx Sig)) ×
+      List (TermMetaId × Sig.GTermPattern))) :
+    Steps Sig (Decision Sig × SearchState Sig X.T) :=
+  match X.contradiction? S with
+  | some p => .closed p
+  | none => .open (decideOpen X S simp?, cleanup S)
+
+/-- **Where the simplification leaves a state at its bound**: `settleWith`, the simplification
+tiers asked there. -/
+@[expose] def settle (X : StateSpec registry D) (S : SearchState Sig X.T) :
+    Steps Sig (Decision Sig × SearchState Sig X.T) :=
+  settleWith X S (X.simplification? S)
 
 /-- **The metavariables of the definitions `ds` that a round may find pending**: those the context
 `ctx₀` mentions outside their defining equation (`definesIn`), as the substitution tier asks of
@@ -330,6 +368,58 @@ substitutes (`substRound`) passes over only definitions the tier would not take.
   | .substitute _ t _ => t.metas
   | _ => []
 
+/-! ### The step's own equations
+
+Tamarin unifies the equations a goal's case inserts when it inserts them (`solveTermEqs`,
+`Constraint/Solver/Reduction.hs:732`, called by `insertEdges`, `:282`, and by `conjoinSystem`,
+`:683`, for a source's case): a case's own equations are split inside the step that adds them,
+not left to the ranking of a later step.  The step does so with the moves the search has for an
+equation: the identification of its nonces and the binary splits (`splitGoals`), the splits by the
+variants of a symbol and the irreducible equations (`variantEquationMoves`, a split by variants
+only after a source's case, as Tamarin's `splitEqs` goal is a rule instance's), and the splits of
+two atoms of an equation in a group (`groupAtomMoves`), each on an equation the step's move or one
+of these moves added (`Memo.caseTarget` over the step's own equations), in the heuristic's
+order. -/
+
+/-- **The unification of the step's own equations** `eqs` at `S`, if one is taken there: the first
+move on one of them in the heuristic's order whose cases the checker gives with progress and whose
+data pass the search's tests (`GoalMove.taken`), the splits by variants only where the step's move
+used a source (`fromSource`). -/
+@[expose] def unifyMove? (X : StateSpec registry D) (S : SearchState Sig X.T)
+    (eqs : List (Constraint Sig)) (fromSource : Bool) :
+    Option (Reduction Sig × List (Supply × Ctx Sig)) :=
+  if eqs.isEmpty then none else
+  let m0 : Memo Sig := { caseEqs := eqs }
+  let T := registry.theory
+  let target := fun (r : Reduction Sig) => match r with
+    | .variants .. | .defVariants .. | .sortVariants .. | .nameTerm .. =>
+        fromSource && m0.caseTarget T r
+    | _ => m0.caseTarget T r
+  let splits := (splitGoals registry D S.next S.ctx).filter (target ·.move)
+  let later := ((variantEquationMoves registry S.ctx S.memo ++
+    groupAtomMoves registry S.ctx S.memo).filter target).map (acceptedGoal registry D S.next S.ctx)
+  let gs := splits ++ later
+  if gs.isEmpty then none else
+  (orderGoalMoves registry D S.ctx S.memo S.next gs).findSome? GoalMove.taken
+
+/-- **The step's own equations after a substitution**: rewritten by it, as the path's source-case
+equations are (`Memo.caseEqs`); after any other move, as they were. -/
+@[expose] def substEqs (T : GTheory Sig) (r : Reduction Sig) (eqs : List (Constraint Sig)) :
+    List (Constraint Sig) :=
+  match r with
+  | .substitute x t _ => eqs.map (Constraint.substituteNormal T x t)
+  | _ => eqs
+
+/-- **The step's own equations at the case `c` of the move `r` taken at `ctx`**: a substitution
+rewrites them (`substEqs`); a unification move (`unify`), or a move on one of them
+(`Memo.caseTarget`), adds the equations and sort conditions its case adds (`addedEqs`). -/
+@[expose] def stepEqsAfter (T : GTheory Sig) (ctx : Ctx Sig) (r : Reduction Sig) (unify : Bool)
+    (eqs : List (Constraint Sig)) (c : Ctx Sig) : List (Constraint Sig) :=
+  match r with
+  | .substitute .. => substEqs T r eqs
+  | _ => if unify || ({ caseEqs := eqs } : Memo Sig).caseTarget T r then addedEqs ctx c ++ eqs
+      else eqs
+
 /-- **The rest of a round of substitutions, then `k`**: the definitions `ds` the substitution tier
 read at the round's first context `ctx₀`, after the one it took there, each in turn
 (`roundMove?`): substituted where the tier takes it at the context the earlier ones leave and it
@@ -338,47 +428,59 @@ metavariable is not among those the round may find pending (`live`, `roundLive`)
 at the first that it cannot read where `ctx₀` has it, or whose substitution costs fuel.  Nothing
 is asked of the contexts inside the round, as Tamarin's simplifier applies its whole substitution
 before it looks at the system again (`substSystem`, `Reduction.hs:569`, in `simplifySystem`,
-`Simplify.hs:83`); `k` goes on at each case the round leaves. -/
+`Simplify.hs:83`); `k` goes on at each case the round leaves, with the step's own equations `eqs`
+rewritten by the round's substitutions (`substEqs`). -/
 @[expose] def substRound {α : Type} (X : StateSpec registry D) (ctx₀ : Ctx Sig)
-    (k : Red Sig X.T α) (live : List TermMetaId) :
+    (k : List (Constraint Sig) → Red Sig X.T α) (live : List TermMetaId)
+    (eqs : List (Constraint Sig)) :
     List (TermMetaId × Sig.GTermPattern) → Red Sig X.T α
-  | [] => k
+  | [] => k eqs
   | (x, t) :: ds => fun S =>
-      if !live.contains x then substRound X ctx₀ k live ds S else
+      if !live.contains x then substRound X ctx₀ k live eqs ds S else
       match roundMove? registry ctx₀ S.next S.ctx x t with
-      | .stop => k S
-      | .skip => substRound X ctx₀ k live ds S
+      | .stop => k eqs S
+      | .skip => substRound X ctx₀ k live eqs ds S
       | .move m =>
           if S.memo.freeStep S.ctx m.1 then
-            (Red.apply X m *> substRound X ctx₀ k (live ++ substMetas m.1) ds) S
-          else k S
+            (Red.apply X m *> substRound X ctx₀ k (live ++ substMetas m.1)
+              (substEqs registry.theory m.1 eqs) ds) S
+          else k eqs S
 
-/-- **The simplification of a case, with at most `n` decisions**: the moves of the simplification
-tiers while they cost no fuel (`Memo.freeStep`), each where the contradiction test does not close
-the context (`decideStep` asks it first), so that the moves are the ones the search takes one at a
-time; after a substitution, the rest of its round (`substRound`), as Tamarin's simplifier
-substitutes in rounds.  The case is closed where the test closes it, and left open, with the
-decision found there, where the decision is no move of the simplification tiers that costs no
-fuel: the next step's decision, which the driver hands to it. -/
-@[expose] def simplifyN (X : StateSpec registry D) : Nat → Red Sig X.T (Decision Sig)
-  | 0 => fun S => .open (decideStep X S, cleanup S)
-  | n + 1 => fun S =>
-    match decideStep X S with
-    | .closes p => .closed p
-    | .stuck => .open (.stuck, cleanup S)
-    | .simplification r cases rest =>
-        if S.memo.freeStep S.ctx r then
-          (Red.apply X (r, cases) *>
-            substRound X S.ctx (simplifyN X n) (roundLive S.ctx rest) rest) S
-        else .open (.simplification r cases rest, cleanup S)
-    | .goal r cases => .open (.goal r cases, cleanup S)
+/-- **The simplification of a case, with at most `n` decisions**, Tamarin's `simplifySystem`: the
+moves of the simplification tiers while they cost no fuel (`Memo.freeStep`), after a substitution
+the rest of its round (`substRound`), and where the tiers have no move and the step's move costs
+fuel (`paid`), the unification of the step's own equations `eqs` (`unifyMove?`), which is charged
+nothing inside the step, the splits by variants only where the step's move used a source (`src`).
+No contradiction test between these moves: where they end, the case is closed where the test
+closes it, and else left open with the next step's decision there (`settleWith`), which the driver
+hands to that step.  Tamarin asks for a contradiction at the start of a step (`isFinished`,
+`ProofMethod.hs:508`), and its simplifier keeps no case that its unification refuses
+(`solveTermEqs`, `Reduction.hs:741`), as the checker prunes them (`prunedCasesR`). -/
+@[expose] def simplifyN (X : StateSpec registry D) (paid : Bool) :
+    Nat → List (Constraint Sig) → Bool → Red Sig X.T (Decision Sig)
+  | 0, _, _ => fun S => settle X S
+  | n + 1, eqs, src => fun S =>
+    match X.simplification? S with
+    | some (m, rest) =>
+        if m.1.dataChecked && S.memo.freeStep S.ctx m.1 then
+          (Red.apply X m *> Red.atCase fun S' =>
+            substRound X S.ctx (fun eqs' => simplifyN X paid n eqs' src) (roundLive S.ctx rest)
+              (stepEqsAfter registry.theory S.ctx m.1 false eqs S'.ctx) rest) S
+        else settleWith X S (some (m, rest))
+    | none =>
+        match (if paid then unifyMove? X S eqs src else none) with
+        | some m =>
+            (Red.apply X m *> Red.atCase fun S' =>
+              simplifyN X paid n (stepEqsAfter registry.theory S.ctx m.1 true eqs S'.ctx) src) S
+        | none => settleWith X S none
 
-/-- **The simplification of a case**, Tamarin's `simplifySystem` (`Simplify.hs:57`): `simplifyN`
-with as many decisions as the path may still take moves without fuel (`freeRunBound`): each such
-move, a round's too, extends the path's run of moves that cost none (`Memo.step`), and none costs
-none once the run reaches the bound. -/
-@[expose] def simplify (X : StateSpec registry D) : Red Sig X.T (Decision Sig) := fun S =>
-  simplifyN X (freeRunBound - S.memo.freeRun) S
+/-- **The simplification of a case**, with as many decisions as the path may still take moves
+without fuel (`freeRunBound`), which bounds it: each move of the simplification tiers it takes,
+a round's too, extends the path's run of moves that cost none (`Memo.step`), and none costs none
+once the run reaches the bound. -/
+@[expose] def simplify (X : StateSpec registry D) (paid : Bool) (eqs : List (Constraint Sig))
+    (fromSource : Bool) : Red Sig X.T (Decision Sig) := fun S =>
+  simplifyN X paid (freeRunBound - S.memo.freeRun) eqs fromSource S
 
 /-- **What a step does at a state**: it closes it, by a plan; it has no move there; or it takes the
 move `r`, whose cases are `cases`, and its tree is that of the move followed by the
@@ -389,22 +491,39 @@ inductive StepResult (Sig : GProtocolSignature) (σ : Type) where
   | stuck
   | move (r : Reduction Sig) (cases : List (Supply × Ctx Sig)) (tree : Thunk (Steps Sig σ))
 
+/-- **The move `r` with its cases, and the simplification of each case**, as a step inserts them,
+Tamarin's `solve g <* simplifySystem`: where the move costs fuel (`Memo.freeStep`), each case's
+own equations, those its case adds (`addedEqs`), are unified inside the step, the splits by
+variants only where the move used a source (where it records its cases' equations among the path's
+source-case equations, `Memo.recordsCases`); a move that costs none, the root's simplification or
+the naming of a sorted term, is followed by the moves of the simplification tiers alone.  After a
+substitution, the rest of its round first (`substRound`, with the definitions `rest`). -/
+@[expose] def insertMove (X : StateSpec registry D) (S : SearchState Sig X.T) (r : Reduction Sig)
+    (cases : List (Supply × Ctx Sig)) (rest : List (TermMetaId × Sig.GTermPattern)) :
+    Steps Sig (Decision Sig × SearchState Sig X.T) :=
+  (Red.apply X (r, cases) *> Red.atCase fun S' =>
+    substRound X S.ctx
+      (fun eqs => simplify X (!S.memo.freeStep S.ctx r) eqs
+        (S.memo.recordsCases registry D S.next S.ctx r))
+      (roundLive S.ctx rest) (if S.memo.freeStep S.ctx r then [] else addedEqs S.ctx S'.ctx)
+      rest) S
+
 /-- **One step** from the state `S`, Tamarin's `rankProofMethods` with `execProofMethod (SolveGoal
 g)` (`ProofMethod.hs:285-311`): the decision at `S` (`decideStep`, which the step before computed
-already where it left `S` open, and the driver passes on), and where it is a move, the move followed
-by the simplification of each of its cases: `Red.apply m *> simplify`, Tamarin's `solve g <*
-simplifySystem`. -/
+already where it left `S` open, and the driver passes on), and where it is a move, the move
+followed by the simplification of each of its cases (`insertMove`). -/
 @[expose] def step (X : StateSpec registry D) (S : SearchState Sig X.T)
     (d : Decision Sig := decideStep X S) : StepResult Sig (Decision Sig × SearchState Sig X.T) :=
   match d with
   | .closes p => .closed p
   | .stuck => .stuck
-  | .simplification r cases _ | .goal r cases =>
-      .move r cases (Thunk.mk fun _ => (Red.apply X (r, cases) *> simplify X) S)
+  | .simplification r cases rest =>
+      .move r cases (Thunk.mk fun _ => insertMove X S r cases rest)
+  | .goal r cases => .move r cases (Thunk.mk fun _ => insertMove X S r cases [])
 
 /-! ### What the driver's termination reads of a step -/
 
-/-- The move's cases, with the simplification of each, unfolded. -/
+/-- The move's cases, with a callee at each, unfolded. -/
 theorem Red.apply_seqRight {α : Type} (X : StateSpec registry D)
     (m : Reduction Sig × List (Supply × Ctx Sig)) (k : Red Sig X.T α)
     (S : SearchState Sig X.T) :
@@ -415,71 +534,135 @@ theorem Red.apply_seqRight {α : Type} (X : StateSpec registry D)
   simp only [Red.apply, Steps.bind, Steps.bindList_eq, List.map_map]
   rfl
 
+mutual
+/-- **A property every state has** holds at every open case of a tree. -/
+theorem Steps.allOpen_of_forall {σ : Type} {P : σ → Prop} (h : ∀ s, P s) :
+    ∀ t : Steps Sig σ, t.AllOpen P
+  | .open s => .open (h s)
+  | .closed _ => .closed
+  | .reduce _ _ _ _ subs => .reduce (Steps.allOpenList_of_forall h subs)
+/-- `Steps.allOpen_of_forall` on each tree of a list. -/
+theorem Steps.allOpenList_of_forall {σ : Type} {P : σ → Prop} (h : ∀ s, P s) :
+    ∀ ts : List (Steps Sig σ), ∀ t ∈ ts, t.AllOpen P
+  | [] => fun _ ht => nomatch ht
+  | t :: ts => fun t' ht => (List.mem_cons.mp ht).elim
+      (fun e => e ▸ Steps.allOpen_of_forall h t)
+      (fun ht' => Steps.allOpenList_of_forall h ts t' ht')
+end
+
+/-- Where the simplification settles a state, it leaves that state open, if any. -/
+theorem settleWith_allOpen {X : StateSpec registry D} {S : SearchState Sig X.T}
+    {simp? : Option ((Reduction Sig × List (Supply × Ctx Sig)) ×
+      List (TermMetaId × Sig.GTermPattern))}
+    {P : Decision Sig × SearchState Sig X.T → Prop} (h : ∀ d, P (d, S)) :
+    (settleWith X S simp?).AllOpen P := by
+  unfold settleWith
+  split
+  · exact .closed
+  · exact .open (h _)
+
 /-- **A round takes moves that cost no fuel only**: at every case it leaves open, the path's run of
 such moves is at least what it was where it started, where `k`'s cases have it. -/
 theorem substRound_allOpen {α : Type} (X : StateSpec registry D) (ctx₀ : Ctx Sig)
-    (k : Red Sig X.T α)
-    (hk : ∀ S : SearchState Sig X.T, (k S).AllOpen fun p => S.memo.freeRun ≤ p.2.memo.freeRun) :
-    ∀ (live : List TermMetaId) (ds : List (TermMetaId × Sig.GTermPattern))
-      (S : SearchState Sig X.T),
-      (substRound X ctx₀ k live ds S).AllOpen fun p => S.memo.freeRun ≤ p.2.memo.freeRun
-  | _, [], S => hk S
-  | live, (x, t) :: ds, S => by
+    (k : List (Constraint Sig) → Red Sig X.T α)
+    (hk : ∀ eqs (S : SearchState Sig X.T),
+      (k eqs S).AllOpen fun p => S.memo.freeRun ≤ p.2.memo.freeRun) :
+    ∀ (live : List TermMetaId) (eqs : List (Constraint Sig))
+      (ds : List (TermMetaId × Sig.GTermPattern)) (S : SearchState Sig X.T),
+      (substRound X ctx₀ k live eqs ds S).AllOpen fun p => S.memo.freeRun ≤ p.2.memo.freeRun
+  | _, eqs, [], S => hk eqs S
+  | live, eqs, (x, t) :: ds, S => by
       simp only [substRound]
       split
-      · exact substRound_allOpen X ctx₀ k hk live ds S
+      · exact substRound_allOpen X ctx₀ k hk live eqs ds S
       split
-      · exact hk S
-      · exact substRound_allOpen X ctx₀ k hk live ds S
+      · exact hk eqs S
+      · exact substRound_allOpen X ctx₀ k hk live eqs ds S
       · split
         · rename_i m _ hf
           rw [Red.apply_seqRight]
           refine .reduce fun t ht => ?_
           obtain ⟨c, -, rfl⟩ := List.mem_map.mp ht
-          refine (substRound_allOpen X ctx₀ k hk _ ds _).mono fun p hp => Nat.le_trans ?_ hp
+          refine (substRound_allOpen X ctx₀ k hk _ _ ds _).mono fun p hp => Nat.le_trans ?_ hp
           simp only [StateSpec.after, Memo.atCase_freeRun, Memo.step, hf, ite_true]
           omega
-        · exact hk S
+        · exact hk eqs S
 
-/-- **The simplification takes moves that cost no fuel only**: at every case it leaves open, the
-path's run of such moves is at least what it was where it started. -/
+/-- **A simplification that takes no unification takes moves that cost no fuel only**: at every case
+it leaves open, the path's run of such moves is at least what it was where it started. -/
 theorem simplifyN_allOpen (X : StateSpec registry D) :
-    ∀ (n : Nat) (S : SearchState Sig X.T),
-      (simplifyN X n S).AllOpen fun p => S.memo.freeRun ≤ p.2.memo.freeRun
-  | 0, S => .open (Nat.le_refl _)
-  | n + 1, S => by
+    ∀ (n : Nat) (eqs : List (Constraint Sig)) (src : Bool) (S : SearchState Sig X.T),
+      (simplifyN X false n eqs src S).AllOpen fun p => S.memo.freeRun ≤ p.2.memo.freeRun
+  | 0, _, _, S => settleWith_allOpen fun _ => Nat.le_refl _
+  | n + 1, eqs, src, S => by
       simp only [simplifyN]
       split
-      · exact .closed
-      · exact .open (Nat.le_refl _)
       · split
-        · rename_i r cases _ _ hf
+        · rename_i m rest _ hf
           rw [Red.apply_seqRight]
           refine .reduce fun t ht => ?_
           obtain ⟨c, -, rfl⟩ := List.mem_map.mp ht
-          refine (substRound_allOpen X _ _ (simplifyN_allOpen X n) _ _ _).mono
-            fun p hp => Nat.le_trans ?_ hp
-          simp only [StateSpec.after, Memo.atCase_freeRun, Memo.step, hf, ite_true]
+          simp only [Red.atCase]
+          refine (substRound_allOpen X _ _ (fun eqs' S' => simplifyN_allOpen X n eqs' src S')
+            _ _ _ _).mono fun p hp => Nat.le_trans ?_ hp
+          simp only [Bool.and_eq_true] at hf
+          simp only [StateSpec.after, Memo.atCase_freeRun, Memo.step, hf.2, ite_true]
           omega
-        · exact .open (Nat.le_refl _)
-      · exact .open (Nat.le_refl _)
+        · exact settleWith_allOpen fun _ => Nat.le_refl _
+      · exact settleWith_allOpen fun _ => Nat.le_refl _
 
-/-- **Below the step's move, every case it leaves open** has a run of moves that cost no fuel at
-least the one the move leaves (`Memo.step`): the moves after it cost none. -/
+/-- **The run of moves that cost no fuel that every case a step leaves open keeps**, at least: the
+one the step's move `r` leaves, where `r` costs none (its simplification then takes no move that
+costs some); nothing, where `r` costs fuel (the fuel goes down instead). -/
+@[expose] def runFloor (X : StateSpec registry D) (S : SearchState Sig X.T) (r : Reduction Sig) :
+    Nat :=
+  if S.memo.freeStep S.ctx r then (Memo.step registry D S.ctx S.memo r S.next).freeRun else 0
+
+/-- **Below the step's move, every case it leaves open** keeps the run of moves that cost no fuel
+`runFloor` says. -/
 theorem step_allOpen {X : StateSpec registry D} {S : SearchState Sig X.T} {d : Decision Sig}
     {r : Reduction Sig} {cases : List (Supply × Ctx Sig)}
     {t : Thunk (Steps Sig (Decision Sig × SearchState Sig X.T))}
     (h : step X S d = .move r cases t) :
-    t.get.AllOpen fun p =>
-      (Memo.step registry D S.ctx S.memo r S.next).freeRun ≤ p.2.memo.freeRun := by
+    t.get.AllOpen fun p => runFloor X S r ≤ p.2.memo.freeRun := by
   unfold step at h
   split at h <;> cases h
   all_goals
-    show ((Red.apply X (_, _) *> simplify X) S).AllOpen _
+    show (insertMove X S _ _ _).AllOpen _
+    unfold insertMove runFloor
     rw [Red.apply_seqRight]
     refine .reduce fun t ht => ?_
     obtain ⟨c, -, rfl⟩ := List.mem_map.mp ht
-    exact simplifyN_allOpen X _ (X.after S _ (Memo.step registry D S.ctx S.memo _ S.next) c)
+    simp only [Red.atCase]
+    by_cases hf : S.memo.freeStep S.ctx r = true
+    · simp only [hf, Bool.not_true, ite_true]
+      exact substRound_allOpen X S.ctx _ (fun eqs' S' => by
+        simp only [simplify]; exact simplifyN_allOpen X _ eqs' _ S') _ _ _
+        (X.after S r (Memo.step registry D S.ctx S.memo r S.next) c)
+    · simp only [hf, Bool.false_eq_true, ite_false]
+      exact Steps.allOpen_of_forall (fun _ => Nat.zero_le _) _
+
+/-- **A step's move goes down** in the measure that makes the driver a total function: in the
+fuel where it costs some, and else in what is left of the run of moves that cost none
+(`Memo.step_lt`). -/
+theorem runFloor_lt {X : StateSpec registry D} {S : SearchState Sig X.T} {r : Reduction Sig}
+    {fuel fuel' : Nat} (h : fuelAfter (S.memo.freeStep S.ctx r) fuel = some fuel')
+    (c d c' d' : Nat) :
+    Prod.Lex (· < ·) (Prod.Lex (· < ·) (Prod.Lex (· < ·) (· < ·)))
+      (fuel', freeRunBound - runFloor X S r, c', d')
+      (fuel, freeRunBound - S.memo.freeRun, c, d) := by
+  unfold runFloor
+  split
+  · exact Memo.step_lt h _ _ _ _
+  · rename_i hf
+    simp only [Bool.not_eq_true] at hf
+    rw [hf] at h
+    unfold fuelAfter at h
+    cases fuel with
+    | zero => cases h
+    | succ f =>
+        cases h
+        exact Prod.Lex.left _ _ (Nat.lt_succ_self _)
 
 /-- **An open case of a step's tree is below the tree** in the measure that makes the driver a
 total function, where its run of moves that cost no fuel is at least `k`. -/
@@ -539,8 +722,8 @@ of fuel, and marks the leaf as not explored (`OpenLeaf.unexplored`).  Returns wh
 budget, where it stops nowhere.
 
 The search is a total function: a step's move goes down in the fuel, and else in what is left of
-the run of moves that cost none (`Memo.step_lt`); the moves inside a step cost none
-(`step_allOpen`), and the walk goes down in the tree. -/
+the run of moves that cost none (`Memo.step_lt`, `runFloor_lt`); below a move that costs none,
+the moves inside the step cost none (`step_allOpen`), and the walk goes down in the tree. -/
 @[expose] def goUntil {α : Type} (X : StateSpec registry D) (take : OpenLeaf Sig → Option α)
     (budget : Option Nat) (fuel : Nat) (S : SearchState Sig X.T) (d : Decision Sig) :
     Except (OpenLeaf Sig × α)
@@ -559,10 +742,9 @@ the run of moves that cost none (`Memo.step_lt`); the moves inside a step cost n
           .ok (.error [{ S.leaf with fuelOut := true, unexplored := budget == some 0 }],
             budget.map (· - 1))
       | some fuel' =>
-          goUntilTree X take budget fuel' (Memo.step registry D S.ctx S.memo r S.next).freeRun
-            t.get (step_allOpen hs)
+          goUntilTree X take budget fuel' (runFloor X S r) t.get (step_allOpen hs)
 termination_by (fuel, freeRunBound - S.memo.freeRun, 0, 0)
-decreasing_by exact Memo.step_lt h _ _ _ _
+decreasing_by exact runFloor_lt h _ _ _ _
 
 /-- **The search through a step's tree** `t`, with the fuel the step's move left: at an open case,
 the next step, with the decision the step found there (`goUntil`); a closed case gives its plan;

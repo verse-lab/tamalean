@@ -376,12 +376,15 @@ theorem groupSorted_of_mem_atomMetas {registry : GRuleRegistry Sig} {ctx : Ctx S
   simp [h]
 
 /-- **Where `rankedMoves` offers no move, the solution in a group offers none**: it is the
-second simplification tier, after the substitution (`simplificationMove?`). -/
+third simplification tier, after the normal-form condition of a construction node and the
+substitution (`simplificationMove?`). -/
 theorem groupSolveMove?_eq_none_of_rankedMoves {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig} {ctx : Ctx Sig} {memo : Memo Sig} {next : Supply}
     (h : rankedMoves registry D ctx memo next = []) : groupSolveMove? registry ctx next = none := by
   have hs := (AttackerMoves.rankedMoves_eq_nil h).1
   unfold simplificationMove? at hs
+  split at hs
+  · cases hs
   split at hs
   · cases hs
   · unfold laterSimplificationMove? at hs

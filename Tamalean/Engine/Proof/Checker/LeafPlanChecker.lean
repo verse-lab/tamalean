@@ -47,8 +47,10 @@ of its sub-plans is hinted to a reflected closer (`LeafPlan.closesAll`): the con
 serves to close the branch, and no leaf the checker returns carries it.  Tamarin stores no such
 condition in a constraint system either: it checks its normal-form condition N1 as a
 contradiction of the system (`hasNonNormalTerms`, `Theory/Constraint/Solver/Contradictions.hs`,
-lines 99–100 and 147–149).  The search marks a node only in a plan that closes the leaf at once
-(`Search.constructionNormalCandidates`), so its plans meet the rule.  The leaves of every plan the
+lines 99–100 and 147–149).  The plans the search hands to the kernel meet the rule: every leaf of
+such a plan is hinted to a reflected closer (`Search.leafPlanOf`), below a node the search's
+simplification marks (`Search.constructionNormalMove?`) as below one its closing suffix marks
+(`Search.constructionNormalCandidates`).  The leaves of every plan the
 checker accepts, the cases of a source table among them, then have normal-form conditions only
 where a split by variants or a graph source wrote them (`checkLeafPlan_reachedUnmarked`).
 

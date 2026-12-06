@@ -6053,19 +6053,21 @@ theorem substitutionMove?_isSome {registry : GRuleRegistry Sig} {D : CriteriaDat
       · rw [substituteCase?_eq_some.mpr ⟨hc', hc'ne⟩]
         rfl
 
-/-- **Where the substitution move offers something, the search has a move**: it takes it
-first and alone, and its data apply no destructor. -/
+/-- **Where the substitution move offers something, the search has a move**: it takes it alone,
+or the normal-form condition of a construction node before it, and the data of neither apply a
+destructor. -/
 theorem acceptedMoves_ne_nil_of_substitutionMove? {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply} (h : (substitutionMove? registry D ctx next).isSome = true) :
     acceptedMoves registry D ctx memo next ≠ [] := by
   obtain ⟨m, hm⟩ := Option.isSome_iff_exists.mp h
-  have hs : simplificationMove? registry D ctx memo next = some m := by
-    unfold simplificationMove?
-    rw [hm]
-  unfold acceptedMoves rankedMoves
-  rw [hs]
-  simp [FormulaMoves.dck_of_substitutionMove? hm]
+  rw [AttackerMoves.acceptedMoves_eq_rankedMoves]
+  unfold rankedMoves
+  cases hs : simplificationMove? registry D ctx memo next with
+  | some m' => simp
+  | none =>
+      unfold simplificationMove? at hs
+      cases hc : constructionNormalMove? registry D ctx next <;> simp [hc, hm] at hs
 
 /-- A fresh name a node of the context takes is the term of one of its `Fr` premises. -/
 theorem mem_freshTakenList {ctx : Ctx Sig} {p : Sig.GTermPattern} {u : TimeMetaId}

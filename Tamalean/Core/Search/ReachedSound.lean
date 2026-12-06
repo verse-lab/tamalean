@@ -589,14 +589,60 @@ theorem searchAccept_pruned {registry : GRuleRegistry Sig}
 
 /-! ## The moves of the simplification tiers -/
 
+/-- **The normal-form condition the simplification records** (`constructionNormalMove?`):
+`constructionNormal s` at a slot whose condition is `irreducible` at a symbol that heads a
+normal-form pattern of one of the carrier's tables (`GTheory.tableNormalHeadB`), with the cases
+the search keeps (`prunedCasesR`). -/
+theorem constructionNormalMove?_some {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+    {ctx : Ctx Sig} {next : Supply} {m : Reduction Sig × List (Supply × Ctx Sig)}
+    (h : constructionNormalMove? registry D ctx next = some m) :
+    ∃ s g args, m.1 = .constructionNormal s ∧
+      Checker.constructionNormalAt? registry D.constructionNormal D.constructionNormalAC ctx s =
+        some (.irreducible (.func g args)) ∧
+      registry.theory.tableNormalHeadB g = true ∧
+      prunedCasesR registry D next ctx m.1 = some m.2 := by
+  unfold constructionNormalMove? at h
+  split at h
+  · cases h
+  dsimp only at h
+  obtain ⟨s, -, hs⟩ := List.exists_of_findSome?_eq_some h
+  split at hs
+  · rename_i g args hc
+    split at hs
+    · rename_i hb
+      obtain ⟨cs, hcs, rfl⟩ := Option.map_eq_some_iff.mp hs
+      simp only [Bool.and_eq_true] at hb
+      exact ⟨s, g, args, rfl, hc, hb.1, hcs⟩
+    · cases hs
+  · cases hs
+
+/-- The normal-form condition the simplification records is `constructionNormal`. -/
+theorem constructionNormalMove?_fst {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+    {ctx : Ctx Sig} {next : Supply} {m : Reduction Sig × List (Supply × Ctx Sig)}
+    (h : constructionNormalMove? registry D ctx next = some m) :
+    ∃ s, m.1 = .constructionNormal s := by
+  obtain ⟨s, -, -, h1, -⟩ := constructionNormalMove?_some h
+  exact ⟨s, h1⟩
+
+/-- The normal-form condition the simplification records comes with the cases the search keeps. -/
+theorem constructionNormalMove?_pruned {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+    {ctx : Ctx Sig} {next : Supply} {m : Reduction Sig × List (Supply × Ctx Sig)}
+    (h : constructionNormalMove? registry D ctx next = some m) :
+    prunedCasesR registry D next ctx m.1 = some m.2 := by
+  obtain ⟨-, -, -, -, -, -, h4⟩ := constructionNormalMove?_some h
+  exact h4
+
+
 /-- **A property of the move of the simplification tiers** (`simplificationMove?`), from the
-property of the move of each tier: the substitution, the solution in a group, a collision the
-search takes with its cases (`collisionCases`), the substitution of a slot, an eager move the
-search accepts (`searchAccept`), a move on the goal's equations with its checked cases, kept where they progress
+property of the move of each tier: the normal-form condition of a construction node, the
+substitution, the solution in a group, a collision the search takes with its cases
+(`collisionCases`), the substitution of a slot, an eager move the search accepts
+(`searchAccept`), a move on the goal's equations with its checked cases, kept where they progress
 or where there are none, and an instance with its checked cases. -/
 theorem of_simplificationMove? {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
     {ctx : Ctx Sig} {memo : Memo Sig} {next : Supply}
     {Q : Reduction Sig × List (Supply × Ctx Sig) → Prop}
+    (hcn : ∀ m, constructionNormalMove? registry D ctx next = some m → Q m)
     (hsub : ∀ m, substitutionMove? registry D ctx next = some m → Q m)
     (hgroup : ∀ m, groupSolveMove? registry ctx next = some m → Q m)
     (hcol : ∀ r cs, r ∈ collisionMoves registry ctx next D.eagerSubstitution →
@@ -611,6 +657,10 @@ theorem of_simplificationMove? {registry : GRuleRegistry Sig} {D : CriteriaData 
     {m : Reduction Sig × List (Supply × Ctx Sig)}
     (h : simplificationMove? registry D ctx memo next = some m) : Q m := by
   unfold simplificationMove? at h
+  split at h
+  · rename_i m' hm'
+    cases h
+    exact hcn _ hm'
   split at h
   · rename_i m' hm'
     cases h
@@ -657,7 +707,8 @@ theorem of_simplificationMove? {registry : GRuleRegistry Sig} {D : CriteriaData 
 /-- **Where the simplification tiers have no move, none of them has one**: no substitution, no
 solution in a group, no collision the search takes (`collisionCases`), no eager move it accepts
 (`searchAccept`), no move on the goal's equations whose checked cases are none or progress, and
-no instance with checked cases; and no substitution of a slot. -/
+no instance with checked cases; and no substitution of a slot, and no normal-form condition of a
+construction node. -/
 theorem simplificationMove?_eq_none {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
     {ctx : Ctx Sig} {memo : Memo Sig} {next : Supply}
     (h : simplificationMove? registry D ctx memo next = none) :
@@ -669,8 +720,12 @@ theorem simplificationMove?_eq_none {registry : GRuleRegistry Sig} {D : Criteria
         cs ≠ [] ∧ progresses ctx cs (readCtx ctx) = false) ∧
       ((saturationStep? registry ctx memo next).bind fun r =>
         (prunedCases registry next ctx r).map fun ctxs => (r, ctxs)) = none ∧
-      substituteSlotMove? registry ctx next = none := by
+      substituteSlotMove? registry ctx next = none ∧
+      constructionNormalMove? registry D ctx next = none := by
   unfold simplificationMove? at h
+  split at h
+  · cases h
+  rename_i hcn
   split at h
   · cases h
   rename_i hsub
@@ -692,7 +747,7 @@ theorem simplificationMove?_eq_none {registry : GRuleRegistry Sig} {D : Criteria
   split at h
   · cases h
   rename_i heq
-  refine ⟨hsub, hgroup, fun r hr => ?_, fun r hr => ?_, fun r hr cs hcs => ?_, h, hslot⟩
+  refine ⟨hsub, hgroup, fun r hr => ?_, fun r hr => ?_, fun r hr cs hcs => ?_, h, hslot, hcn⟩
   · have := List.findSome?_eq_none_iff.mp hcol r hr
     cases hc : collisionCases registry D next ctx r (readCtx ctx) with
     | none => rfl
@@ -822,7 +877,8 @@ theorem mem_acceptedMoves_pruned {registry : GRuleRegistry Sig}
   · rename_i m' hm'
     rw [List.mem_singleton.mp h]
     refine of_simplificationMove? (Q := fun m => prunedCasesR registry D next ctx m.1 = some m.2)
-      (fun _ hm => substitutionMove?_pruned hm) (fun _ hm => groupSolveMove?_pruned hm)
+      (fun _ hm => constructionNormalMove?_pruned hm) (fun _ hm => substitutionMove?_pruned hm)
+      (fun _ hm => groupSolveMove?_pruned hm)
       (fun _ _ _ hcs => collisionCases_pruned hcs) (fun _ hm => substituteSlotMove?_pruned hm)
       (fun _ _ _ hm => searchAccept_pruned hm)
       (fun r _ hmem hcs => ?_)
@@ -906,7 +962,7 @@ theorem SearchReachable.bounds {registry : GRuleRegistry Sig}
     {l : OpenLeaf Sig} (hl : SearchReachable registry D ctx₀ l) : l.next.Bounds l.ctx := by
   induction hl with
   | root => exact Supply.ofCtx_bounds _
-  | step _ _ hhead hk ih =>
+  | step _ hhead hk ih =>
       have hm := mem_acceptedMoves_pruned hhead
       obtain ⟨cs, hcs, rfl⟩ := Option.map_eq_some_iff.mp hm
       exact checkReductionFromG_bounds registry D ih hcs _
@@ -939,7 +995,7 @@ theorem SearchReachable.reached {registry : GRuleRegistry Sig}
     Reached registry D ctx₀ l.ctx := by
   induction hl with
   | root => exact .seed
-  | step hl' _ hhead hk ih =>
+  | step hl' hhead hk ih =>
       have hm := mem_acceptedMoves_pruned hhead
       obtain ⟨cs, hcs, rfl⟩ := Option.map_eq_some_iff.mp hm
       have hd := dataChecked_of_mem_acceptedMoves hhead

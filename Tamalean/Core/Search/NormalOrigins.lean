@@ -10,9 +10,10 @@ A normal-form condition (`Constraint.irreducible`, `Constraint.irreducibleAC`) o
 search reaches has one of three origins (`NormalHeads.lean`): a split by variants, which writes
 `irreducible` at an instance of a normal-form pattern of a case of one of the carrier's tables; a
 case of a graph source, which brings the conditions of its leaf, renamed; and the marking of a
-construction node, which the search takes only in a plan that closes the leaf.  This module keeps
-track of the kind and the head of every such condition (`Constraint.normalHead?`) along the
-search's moves.
+construction node, which the search takes in its simplification only at the head of a table's
+normal-form pattern, and elsewhere only in a plan that closes the leaf.  This module keeps track of
+the kind and the head of every such condition (`Constraint.normalHead?`) along the search's
+moves.
 
 * **A split** writes `irreducible` at the head of a table's normal-form pattern
   (`TableKindHead`): Diffie–Hellman's `exp`, a ground equation's `verify`.  Never a condition up
@@ -47,6 +48,20 @@ Diffie–Hellman's `exp`, whose cases say that `exp(?0, ?1)` is irreducible, and
 head, whose table has the bare application for its normal-form pattern. -/
 def _root_.Tamalean.Core.GTheory.TableNormalHead (T : GTheory Sig) (f : Sig.FunSym) : Prop :=
   ∃ V ∈ T.variants, ∃ c ∈ V.cases, ∃ qs, GTermPattern.func f qs ∈ c.normal
+
+/-- **A symbol the search's test finds at the head of a normal-form pattern of a table is one**
+(`GTheory.tableNormalHeadB`). -/
+theorem tableNormalHead_of_B {T : GTheory Sig} {f : Sig.FunSym} (h : T.tableNormalHeadB f = true) :
+    T.TableNormalHead f := by
+  unfold GTheory.tableNormalHeadB at h
+  simp only [List.any_eq_true] at h
+  obtain ⟨V, hV, c, hc, p, hp, hpf⟩ := h
+  cases p with
+  | func g qs =>
+      simp only [decide_eq_true_eq] at hpf
+      subst hpf
+      exact ⟨V, hV, c, hc, qs, hp⟩
+  | _ => simp at hpf
 
 /-- **A kind and a head at which a split by variants writes a normal-form condition**:
 `irreducible`, never up to the arrangement of AC factors, at the head of a normal-form pattern of a
@@ -405,7 +420,8 @@ theorem SearchReachable.normalOrigins {registry : GRuleRegistry Sig} {D : Criter
     (normalOriginInv registry.theory D.graphSources []).Holds l.ctx :=
   SearchReachable.holds ht (normalOrigins_keeps registry ht.normalApplied hsrc [])
     (normalOrigins_rewrites registry _ []) (normalOrigins_replaces registry ht.normalApplied _ [])
-    (normalOrigins_respells registry.theory _ []) (fun h hc => h.normalOrigins hsrc hc) hs
+    (normalOrigins_respells registry.theory _ []) (fun hg _ => .inl ⟨rfl, tableNormalHead_of_B hg⟩)
+    (fun h hc => h.normalOrigins hsrc hc) hs
     (normalOriginInv_of_noNormalForm h₀) hl
 
 /-! ## The entries of a source table and of a table of premise goals -/

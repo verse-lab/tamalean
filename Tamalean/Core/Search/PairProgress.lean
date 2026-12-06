@@ -193,6 +193,8 @@ theorem equationTier_of_rankedMoves {registry : GRuleRegistry Sig}
   · cases hs
   split at hs
   · cases hs
+  split at hs
+  · cases hs
   dsimp only at hs
   split at hs
   · cases hs
