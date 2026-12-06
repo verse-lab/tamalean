@@ -133,6 +133,14 @@ theorem chainStartsInv_keptByShape : (chainStartsInv (Sig := Sig)).KeptByShape :
   obtain ⟨n', hn', hr'⟩ := hf.node s n
   exact ⟨n', List.mem_map.mpr ⟨_, hn, hn'⟩, hr' ▸ hr⟩
 
+/-- **The invariant reads the graph up to its slots**: the renaming of a slot renames a chain's
+start and the slot of the node there alike. -/
+theorem chainStartsInv_keptBySlots : (chainStartsInv (Sig := Sig)).KeptBySlots := by
+  intro s t C c h u k v l hc
+  obtain ⟨u', v', rfl, rfl, rfl⟩ := slotMap_eq_chain hc
+  obtain ⟨n, hn, hr⟩ := h u' k v' l rfl
+  exact ⟨n, List.mem_map.mpr ⟨_, hn, slotMap_node s t u' n⟩, hr⟩
+
 /-- **Every replacement keeps the invariant**: it adds no chain and keeps every node. -/
 theorem chainStarts_replaces (registry : GRuleRegistry Sig) :
     (chainStartsInv (Sig := Sig)).Replaces registry :=

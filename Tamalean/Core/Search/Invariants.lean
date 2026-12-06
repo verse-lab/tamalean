@@ -335,19 +335,20 @@ conditions because it keeps every normal form, and the invariants of formulas be
 nowhere. -/
 theorem rewrites (registry : GRuleRegistry Sig) : (conjunction registry).Rewrites registry :=
   (shape_rewrites registry).andWhere <|
-    (LocalInv.Rewrites.of_shape (nodesOfRegistryInv_keptByShape registry) rfl).rewritesWhere.and <|
+    (LocalInv.Rewrites.of_shape (nodesOfRegistryInv_keptByShape registry)
+      (nodesOfRegistryInv_keptBySlots registry) rfl).rewritesWhere.and <|
     (takersCover_rewrites registry).rewritesWhere.and <|
     (sidesRecorded_rewrites registry).rewritesWhere.and <|
     (unified_rewrites registry).rewritesWhere.and <|
     (kuLogged_rewrites registry).rewritesWhere.and <|
     (normalConditions_rewrites registry).rewritesWhere.and <|
-    (LocalInv.Rewrites.of_shape chainStartsInv_keptByShape rfl).rewritesWhere.and <|
-    (LocalInv.Rewrites.of_shape chainsAtKDInv_keptByShape rfl).rewritesWhere.and <|
+    (LocalInv.Rewrites.of_shape chainStartsInv_keptByShape chainStartsInv_keptBySlots rfl).rewritesWhere.and <|
+    (LocalInv.Rewrites.of_shape chainsAtKDInv_keptByShape chainsAtKDInv_keptBySlots rfl).rewritesWhere.and <|
     (guarded_rewrites registry).and <|
     (guardsArgwise_rewrites registry).and <|
     (decided_rewrites registry).and <|
     (binders_rewrites registry).and
-      (LocalInv.Rewrites.of_shape followedInv_keptByShape rfl).rewritesWhere
+      (LocalInv.Rewrites.of_shape followedInv_keptByShape followedInv_keptBySlots rfl).rewritesWhere
 
 /-- **Every replacement keeps the conjunction**, for every carrier: the shape tests where the
 context passes them, the invariants of the graph and of formulas for free, the edges, the

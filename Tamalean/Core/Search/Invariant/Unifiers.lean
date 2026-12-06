@@ -5,6 +5,7 @@ public import Tamalean.Core.Normalized.DestructorFreeSound
 public import Tamalean.Core.Proof.Checker.InstantiateSound
 public import Tamalean.Engine.Proof.Checker.KdChains
 public import Tamalean.Engine.Proof.Matching.MatchSound
+public import Tamalean.Core.Proof.Checker.SubstituteSlotSound
 import Tamalean.Core.Proof.Constraints.OpenEqualitySound
 import Tamalean.Core.Normalized.NodeSound
 public import Mathlib.Data.List.GetD
@@ -575,6 +576,18 @@ of a theory need not survive it (`verify(sign(?m, ?k), ?m, pk(?k))` written `tru
 observation and not in the action a node's rule builds over its instance). -/
 @[expose] def Unifies (T : GTheory Sig) (θ : Sig.TermValuation) (ctx : Ctx Sig) : Prop :=
   ∀ a b, Constraint.formula (.atom true (.mEq a b)) ∈ ctx → a.evalT T θ = b.evalT T θ
+
+/-- **The solutions of the equations are those of the context with each constraint as the case of
+`substituteSlot` writes it**: the map keeps an equation of terms and makes no other constraint
+one. -/
+theorem unifies_map_slotMap {T : GTheory Sig} {θ : Sig.TermValuation} {C : Ctx Sig}
+    {s t : TimeMetaId} : Unifies T θ (C.map (slotMap s t)) ↔ Unifies T θ C := by
+  constructor
+  · intro h a b hab
+    exact h a b (List.mem_map.mpr ⟨_, hab, slotMap_mEq s t true a b⟩)
+  · intro h a b hab
+    obtain ⟨c, hc, he⟩ := List.mem_map.mp hab
+    exact h a b (slotMap_eq_mEq he ▸ hc)
 
 /-- **Two facts have one normal form under every solution of the context's equations**
 (`Unifies`). -/

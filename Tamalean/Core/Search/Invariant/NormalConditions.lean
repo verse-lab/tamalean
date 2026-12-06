@@ -285,6 +285,8 @@ theorem normalConditions_rewrites (registry : GRuleRegistry Sig) :
       · cases hd
       · rw [List.mem_singleton.mp hd]
         rfl
+  renameSlot _ h := LocalInv.holds_map_slots
+    (LocalInv.keptBySlots_of_normal (fun k hk => by simpa [normalConditionsInv] using hk) id) _ _ h
 
 /-- **Every replacement keeps the invariant**: the normal-form conditions it adds are written as
 the checker writes them (`ReplaceFits.normal`). -/

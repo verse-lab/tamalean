@@ -708,6 +708,8 @@ private def redE (sc : SymCtx) : Checker.RedD → MetaM Expr
       return mkAppN (mkConst ``Reduction.chainStep) #[sc.sig, timeE s, natE k, timeE t, natE l]
   | .constructionNormal s =>
       return mkAppN (mkConst ``Reduction.constructionNormal) #[sc.sig, timeE s]
+  | .substituteSlot s t =>
+      return mkAppN (mkConst ``Reduction.substituteSlot) #[sc.sig, timeE s, timeE t]
   | .nodeEq s t => return mkAppN (mkConst ``Reduction.nodeEq) #[sc.sig, timeE s, timeE t]
   | .solvePremise t l =>
       return mkAppN (mkConst ``Reduction.solvePremise) #[sc.sig, timeE t, natE l]

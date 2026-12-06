@@ -34,6 +34,7 @@ public import Tamalean.Engine.Proof.Checker.RedundancyPatterns
 public import Tamalean.Engine.Proof.Checker.RedundancyShapes
 public import Tamalean.Engine.Proof.Checker.Refutation
 public import Tamalean.Engine.Proof.Checker.RefutationChecker
+public import Tamalean.Engine.Proof.Checker.SubstituteSlot
 public import Tamalean.Engine.Proof.Constraints.AtomDistinct
 public import Tamalean.Engine.Proof.Constraints.AtomPartition
 public import Tamalean.Engine.Proof.Constraints.ClashCloser

@@ -136,6 +136,15 @@ theorem followedInv_keptByShape : (followedInv (Sig := Sig)).KeptByShape := by
   · exact ⟨k, t, l, .inl (List.mem_map.mpr ⟨_, he, (hf.edge _ s k t l).mpr rfl⟩)⟩
   · exact ⟨k, t, l, .inr (List.mem_map.mpr ⟨_, he, (hf.chain _ s k t l).mpr rfl⟩)⟩
 
+/-- **The invariant reads the graph up to its slots**: the renaming of a slot renames a node's slot
+and the start of an edge or a chain from it alike. -/
+theorem followedInv_keptBySlots : (followedInv (Sig := Sig)).KeptBySlots := by
+  intro s t C c h u n hc ha hkd
+  obtain ⟨u', rfl, rfl⟩ := slotMap_eq_node hc
+  obtain ⟨k, v, l, he | he⟩ := h u' n rfl ha hkd
+  · exact ⟨k, slotTo s t v, l, .inl (List.mem_map.mpr ⟨_, he, slotMap_edge s t u' k v l⟩)⟩
+  · exact ⟨k, slotTo s t v, l, .inr (List.mem_map.mpr ⟨_, he, slotMap_chain s t u' k v l⟩)⟩
+
 /-- **Every replacement keeps the invariant**: it adds no node and keeps every edge and chain. -/
 theorem followed_replaces (registry : GRuleRegistry Sig) :
     (followedInv (Sig := Sig)).Replaces registry :=
