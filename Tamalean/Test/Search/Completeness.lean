@@ -2329,9 +2329,10 @@ private def knownLeaves (fuel : Nat) :
         (actionMoves registry { knownD with kuUnique := false } l.ctx).map reductionTag)
 
 -- with the fuel for three steps, the search stops at the leaf of the case `#j = #i`, which fails
--- the check with a `KU` at a slot without a rule: the last tier proposes the origins of the two
--- loggings, with the criteria's merge, and none without it
-#guard knownLeaves 3 == [(true, some "observed actions", true, ["solveAction", "solveAction"], []),
+-- the check with an observed `KU`: the criteria's merge has made the two loggings of `KU` one step,
+-- and the renaming of its slot (`substituteSlot`) one logging, which the second renaming puts at
+-- the slot of `Start`; the last tier proposes its origin, with the merge and without it
+#guard knownLeaves 3 == [(true, some "observed actions", false, ["solveAction"], ["solveAction"]),
   (false, none, false, [], [])]
 -- with more, the search closes that case: the one open leaf left is solved
 #guard knownLeaves 40 == [(false, none, false, [], [])]

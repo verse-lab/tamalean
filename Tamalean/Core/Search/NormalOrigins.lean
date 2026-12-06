@@ -339,6 +339,8 @@ theorem normalOrigins_rewrites (registry : GRuleRegistry Sig) (sources : List (G
       · cases hd
       · rw [List.mem_singleton.mp hd]
         exact trivial
+  renameSlot _ h := LocalInv.holds_map_slots
+    (LocalInv.keptBySlots_of_normal (fun k hk => by simpa [normalOriginInv] using hk) id) _ _ h
 
 /-- **Every replacement keeps the invariant**: the conditions it adds are a table's case's
 (`ReplaceFits.tabled`). -/

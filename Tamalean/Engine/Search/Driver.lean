@@ -688,6 +688,11 @@ theorem goalTiersFast_eq (registry : GRuleRegistry Sig)
   match collisionMove? registry D next ctx rc with
   | some m => some m
   | none =>
+  -- then a merged step's two slots made one, and alone: Tamarin applies a node equation as a
+  -- substitution, and keeps one node per id
+  match substituteSlotMove? registry ctx next with
+  | some m => some m
+  | none =>
   -- then merges, orderings and eager splits, and alone: Tamarin merges repeated knowledge and
   -- orders deconstruction before construction in its simplifier, and splits a pair's `KU` as
   -- soon as it appears
@@ -715,7 +720,8 @@ theorem goalTiersFast_eq (registry : GRuleRegistry Sig)
 /-- **The move of the simplification tiers** at `ctx`, whose supply is `next`, if one has a
 move: the substitution of a definition (`substitutionMove?`, where the criteria's data `D` asks for
 it); then the solution of an equation in a group (`groupSolveMove?`); then a collision
-(`collisionMove?`, the first of `collisionMoves` the search takes); then a merge or an eager split
+(`collisionMove?`, the first of `collisionMoves` the search takes); then the substitution of a slot
+a merge identified with another (`substituteSlotMove?`); then a merge or an eager split
 the criteria's data `D` enables (`eagerMoves`); then, before the first step, a move that applies
 the goal's equations, and past it the decomposition of an equation between pairs that hides a
 definition (`equationMoves`); then an instance of a guarded universal (`saturationStep?`).  Each
@@ -1074,6 +1080,9 @@ such steps in a row (`Memo.freeRun`). -/
   | .nodeEq _ _ => true
   -- and edge uniqueness: it equates two slots the context has, or closes the branch
   | .edgeUnique _ _ => true
+  -- and the substitution of a slot (`substituteSlotMove?`): it leaves the renamed slot in its
+  -- time equation only and adds no slot, so a path needs one per slot of its context at most
+  | .substituteSlot _ _ => true
   -- and the substitution of a definition (`substitutionMove?`): it leaves `?x` in its defining
   -- equation only and adds no metavariable, so a path needs one per metavariable of its
   -- context at most.  It is free while the path has taken fewer than the context has
@@ -1192,6 +1201,7 @@ end
   | .nameTerm _ => "nameTerm"
   | .defVariants _ _ => "defVariants"
   | .sortVariants _ => "sortVariants"
+  | .substituteSlot _ _ => "substituteSlot"
 
 mutual
 /-- Compact structural rendering: reduction tags with nested branch lists. -/
@@ -1469,6 +1479,7 @@ def respellReduction (x : TermMetaId) (t : Sig.GTermPattern) : Reduction Sig →
   | .nodeEq s u => .nodeEq s u
   | .solvePremise s l => .solvePremise s l
   | .edgeUnique e₁ e₂ => .edgeUnique e₁ e₂
+  | .substituteSlot s u => .substituteSlot s u
 
 /-- The reduction `r`, a substitution named where the context `ctx` has its equation, which a
 context without an earlier step may have elsewhere. -/

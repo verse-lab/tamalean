@@ -746,6 +746,9 @@ theorem checkReductionFrom_decomposition (registry : GRuleRegistry Sig) [Registr
   cases r with
   | substitute x t pos =>
       exact fun c hc => .inr (.inl (substitute_decomposition registry h c hc))
+  | substituteSlot s t =>
+      have h' : checkSubstituteSlotReduction next ctx s t = some cases := h
+      exact fun c hc => .inr (.inl (substituteSlot_rewritten registry h' c hc))
   | solveFor l r x t =>
       have h' : checkSolveForReduction registry next ctx l r x t = some cases := h
       exact fun c hc => .inr (.inr (solveFor_replaced registry hr h' c hc))

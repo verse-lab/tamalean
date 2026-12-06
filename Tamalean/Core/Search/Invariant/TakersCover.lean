@@ -143,6 +143,10 @@ theorem takersCover_rewrites (registry : GRuleRegistry Sig) :
       · cases hd
       · rw [List.mem_singleton.mp hd] at hn
         cases hn
+  renameSlot _ h := fun c hc u n hn => by
+    obtain ⟨c₀, hc₀, rfl⟩ := List.mem_map.mp hc
+    obtain ⟨u', rfl, -⟩ := slotMap_eq_node hn
+    exact h _ hc₀ u' n rfl
 
 /-- **Every replacement keeps the invariant**: it adds and drops no node. -/
 theorem takersCover_replaces (registry : GRuleRegistry Sig) :
