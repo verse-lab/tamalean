@@ -982,12 +982,16 @@ theorem goGreedyTree_kept {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
   | .reduce next ctx r cases subs =>
       rw [goGreedyTree_reduce] at h
       dsimp only at h
-      obtain ⟨rfl, rfl, hinv, hopen, hmem, hlen, hsub⟩ := hsound.reduce_inv
+      obtain ⟨rfl, rfl, hinv, hmove, hlen, hsub⟩ := hsound.reduce_inv
+      -- a move `acceptedMoves` offers, or a substitution of a round
       have hpr : prunedCasesR registry D S.next S.ctx r = some cases :=
-        mem_acceptedMoves_pruned hmem
-      have hd := (dataChecked_of_mem_acceptedMoves hmem).1
-      have hdu := hsn _ _ _ _ hreach hmem
-      have hdw := (dataChecked_of_mem_acceptedMoves hmem).2
+        Or.elim hmove (fun h => mem_acceptedMoves_pruned h.2) fun h => h.pruned
+      have hd : r.dataPasses .noDestructor = true :=
+        Or.elim hmove (fun h => (dataChecked_of_mem_acceptedMoves h.2).1) fun h => h.dataPasses _
+      have hdu : r.dataPasses (.concrete GTerm.unprimed) = true :=
+        Or.elim hmove (fun h => hsn _ _ _ _ hreach h.2) fun h => h.dataPasses _
+      have hdw : r.dataPasses .wellFormed = true :=
+        Or.elim hmove (fun h => (dataChecked_of_mem_acceptedMoves h.2).2) fun h => h.dataPasses _
       -- every case is a context the checker reaches, bounded by its supply
       have hcs : ∀ c ∈ cases, Reached registry D ctx₀ c.2 ∧ c.1.Bounds c.2 := by
         obtain ⟨cs, hcs, rfl⟩ := Option.map_eq_some_iff.mp hpr

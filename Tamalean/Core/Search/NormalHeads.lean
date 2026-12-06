@@ -482,6 +482,13 @@ theorem SearchReachable.holds {registry : GRuleRegistry Sig} {D : CriteriaData S
       rcases checkReductionFromG_decompositionP registry ht hds hcs _ hc with h | h
       · exact (h.of_unmarked (SearchUnmarked.unm_of_mem_acceptedMoves hhead)).holds hk hr hp hn ih
       · exact hprem h ih
+  | substitute _ hrm hk' ih =>
+      have hm := hrm.pruned (D := D)
+      obtain ⟨cs, hcs, rfl⟩ := Option.map_eq_some_iff.mp hm
+      have hc := (List.mem_filter.mp (List.mem_of_getElem? hk')).1
+      rcases checkReductionFromG_decompositionP registry ht (hrm.dataPasses _) hcs _ hc with h | h
+      · exact (h.of_unmarked (SearchUnmarked.unm_of_roundMove hrm)).holds hk hr hp hn ih
+      · exact hprem h ih
 
 /-- **The normal-form conditions of a leaf the search reaches are at heads where the carrier keeps
 a normal application under renaming** (`NormalHeadsKept`), from a seed without normal-form

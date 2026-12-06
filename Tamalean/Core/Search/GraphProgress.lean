@@ -565,6 +565,8 @@ theorem dataChecked_of_substitutionMove? {registry : GRuleRegistry Sig}
   · cases h
   obtain ⟨⟨x, t⟩, -, hx⟩ := List.exists_of_findSome?_eq_some h
   dsimp only at hx
+  unfold substitutionFor? at hx
+  dsimp only at hx
   split at hx
   · cases hx
   split at hx
@@ -693,6 +695,7 @@ theorem acceptedMoves_ne_nil_of_collision {registry : GRuleRegistry Sig}
       · rename_i m' hm'
         cases hs
         simp [dataChecked_of_substitutionMove? hm']
+      unfold laterSimplificationMove? at hs
       split at hs
       · rename_i m' hm'
         cases hs

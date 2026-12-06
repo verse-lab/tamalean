@@ -317,6 +317,41 @@ theorem filter_singleton_pruned (registry : GRuleRegistry Sig) (c : Supply × Ct
       if prunedCase registry c.2 then [] else [c] := by
   cases h : prunedCase registry c.2 <;> simp [h]
 
+/-- **The substitution tier's move for one definition is checked**, with its pruned case, and is
+the substitution of that definition. -/
+theorem substitutionFor?_pruned {registry : GRuleRegistry Sig}
+    {D : CriteriaData Sig} {next : Supply} {ctx : Ctx Sig} {x : TermMetaId}
+    {t : Sig.GTermPattern} {m : Reduction Sig × List (Supply × Ctx Sig)}
+    (h : substitutionFor? registry next ctx x t = some m) :
+    prunedCasesR registry D next ctx m.1 = some m.2 ∧ ∃ pos, m.1 = .substitute x t pos := by
+  unfold substitutionFor? at h
+  dsimp only at h
+  split at h
+  · cases h
+  split at h
+  · rename_i c hc
+    cases h
+    refine ⟨?_, _, rfl⟩
+    simp only [prunedCasesR, checkReductionFromG, checkReductionFromR, checkReductionFrom,
+      (substituteCase?_eq_some.mp hc).1, Option.map_some, filter_singleton_pruned]
+  · cases h
+
+/-- **A substitution of a round is checked**, with its pruned cases. -/
+theorem RoundMove.pruned {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {next : Supply}
+    {ctx : Ctx Sig} {m : Reduction Sig × List (Supply × Ctx Sig)}
+    (h : RoundMove registry next ctx m) : prunedCasesR registry D next ctx m.1 = some m.2 :=
+  let ⟨_, _, hx⟩ := h
+  (substitutionFor?_pruned hx).1
+
+/-- **A substitution of a round supplies no data of its own**: it passes every test. -/
+theorem RoundMove.dataPasses {registry : GRuleRegistry Sig} {next : Supply} {ctx : Ctx Sig}
+    {m : Reduction Sig × List (Supply × Ctx Sig)} (h : RoundMove registry next ctx m)
+    (P : ShapeTest Sig) : m.1.dataPasses P = true := by
+  obtain ⟨_, _, hx⟩ := h
+  obtain ⟨-, pos, he⟩ := substitutionFor?_pruned (D := {}) hx
+  rw [he]
+  rfl
+
 /-- **The substitution move is checked**, with its pruned case. -/
 theorem substitutionMove?_pruned {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig} {ctx : Ctx Sig}
@@ -332,6 +367,8 @@ theorem substitutionMove?_pruned {registry : GRuleRegistry Sig}
   split at h
   · cases h
   obtain ⟨⟨x, t⟩, -, hx⟩ := List.exists_of_findSome?_eq_some h
+  dsimp only at hx
+  unfold substitutionFor? at hx
   dsimp only at hx
   split at hx
   · cases hx
@@ -554,6 +591,7 @@ theorem of_simplificationMove? {registry : GRuleRegistry Sig} {D : CriteriaData 
   · rename_i m' hm'
     cases h
     exact hsub _ hm'
+  unfold laterSimplificationMove? at h
   split at h
   · rename_i m' hm'
     cases h
@@ -607,6 +645,7 @@ theorem simplificationMove?_eq_none {registry : GRuleRegistry Sig} {D : Criteria
   split at h
   · cases h
   rename_i hsub
+  unfold laterSimplificationMove? at h
   split at h
   · cases h
   rename_i hgroup
@@ -839,6 +878,11 @@ theorem SearchReachable.bounds {registry : GRuleRegistry Sig}
       obtain ⟨cs, hcs, rfl⟩ := Option.map_eq_some_iff.mp hm
       exact checkReductionFromG_bounds registry D ih hcs _
         (List.mem_filter.mp (List.mem_of_getElem? hk)).1
+  | substitute _ hrm hk ih =>
+      have hm := hrm.pruned (D := D)
+      obtain ⟨cs, hcs, rfl⟩ := Option.map_eq_some_iff.mp hm
+      exact checkReductionFromG_bounds registry D ih hcs _
+        (List.mem_filter.mp (List.mem_of_getElem? hk)).1
 
 /-- **The search's moves supply no public name with a prime at the contexts the checker
 reaches** from `ctx₀` (`Reduction.dataPasses` at `ShapeTest.concrete GTerm.unprimed`), as they
@@ -868,6 +912,11 @@ theorem SearchReachable.reached {registry : GRuleRegistry Sig}
       have hd := dataChecked_of_mem_acceptedMoves hhead
       have hds := Reduction.dataPasses_scope hd.1 (hs _ _ _ _ ih hhead) hd.2
       exact .step ih hds hl'.bounds hcs
+        (List.mem_filter.mp (List.mem_of_getElem? hk)).1
+  | substitute hl' hrm hk ih =>
+      have hm := hrm.pruned (D := D)
+      obtain ⟨cs, hcs, rfl⟩ := Option.map_eq_some_iff.mp hm
+      exact .step ih (hrm.dataPasses _) hl'.bounds hcs
         (List.mem_filter.mp (List.mem_of_getElem? hk)).1
 
 /-- **The cases of a step tactic's reduction are reached**, where its data pass the shape tests

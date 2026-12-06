@@ -384,7 +384,8 @@ theorem groupSolveMove?_eq_none_of_rankedMoves {registry : GRuleRegistry Sig}
   unfold simplificationMove? at hs
   split at hs
   · cases hs
-  · split at hs
+  · unfold laterSimplificationMove? at hs
+    split at hs
     · cases hs
     · rename_i hg
       exact hg

@@ -672,23 +672,11 @@ theorem goalTiersFast_eq (registry : GRuleRegistry Sig)
   simp only [goalTiersFast, goalTiers, Thunk.get, rawMovesOf_eq, producerMovesWith_eq (D := D)]
   rfl
 
-/-- **The move of the simplification tiers** at `ctx`, whose supply is `next`, if one has a
-move: the substitution of a definition (`substitutionMove?`, where the criteria's data `D` asks for
-it); then the solution of an equation in a group (`groupSolveMove?`); then a collision
-(`collisionMove?`, the first of `collisionMoves` the search takes); then a merge or an eager split
-the criteria's data `D` enables (`eagerMoves`); then, before the first step, a move that applies
-the goal's equations, and past it the decomposition of an equation between pairs that hides a
-definition (`equationMoves`); then an instance of a guarded universal (`saturationStep?`).  Each
-tier takes the first move it accepts, alone, as Tamarin's simplifier runs before its heuristic. -/
-@[expose] def simplificationMove? (registry : GRuleRegistry Sig)
+/-- **The move of the simplification tiers after the substitution's** (`simplificationMove?`). -/
+@[expose] def laterSimplificationMove? (registry : GRuleRegistry Sig)
     (D : CriteriaData Sig) (ctx : Ctx Sig) (memo : Memo Sig) (next : Supply) :
     Option (Reduction Sig × List (Supply × Ctx Sig)) :=
-  -- a definition of the context, substituted, first and alone: Tamarin's simplifier applies the
-  -- substitution of its equation store before anything else
-  match substitutionMove? registry D ctx next with
-  | some m => some m
-  | none =>
-  -- then an equation in a group with a metavariable of coefficient `1` or `-1`, solved, and
+  -- an equation in a group with a metavariable of coefficient `1` or `-1`, solved, and
   -- alone (the case replaces the equation): Tamarin solves an equation when it is added
   match groupSolveMove? registry ctx next with
   | some m => some m
@@ -723,6 +711,48 @@ tier takes the first move it accepts, alone, as Tamarin's simplifier runs before
   -- a matching universal, and alone: instantiation does not branch (Tamarin's simplifier)
   (saturationStep? registry ctx memo next).bind fun r =>
     (prunedCases registry next ctx r).map fun ctxs => (r, ctxs)
+
+/-- **The move of the simplification tiers** at `ctx`, whose supply is `next`, if one has a
+move: the substitution of a definition (`substitutionMove?`, where the criteria's data `D` asks for
+it); then the solution of an equation in a group (`groupSolveMove?`); then a collision
+(`collisionMove?`, the first of `collisionMoves` the search takes); then a merge or an eager split
+the criteria's data `D` enables (`eagerMoves`); then, before the first step, a move that applies
+the goal's equations, and past it the decomposition of an equation between pairs that hides a
+definition (`equationMoves`); then an instance of a guarded universal (`saturationStep?`).  Each
+tier takes the first move it accepts, alone, as Tamarin's simplifier runs before its heuristic. -/
+@[expose] def simplificationMove? (registry : GRuleRegistry Sig)
+    (D : CriteriaData Sig) (ctx : Ctx Sig) (memo : Memo Sig) (next : Supply) :
+    Option (Reduction Sig × List (Supply × Ctx Sig)) :=
+  -- a definition of the context, substituted, first and alone: Tamarin's simplifier applies the
+  -- substitution of its equation store before anything else
+  match substitutionMove? registry D ctx next with
+  | some m => some m
+  | none => laterSimplificationMove? registry D ctx memo next
+
+/-- **The move of the simplification tiers, with the definitions a round takes after it**: where
+the substitution tier has the move, the definitions after the one it takes, in its order
+(`substitutionRound?`); else none.  The move is the simplification tiers' (`simplificationRound?_fst`). -/
+@[expose] def simplificationRound? (registry : GRuleRegistry Sig)
+    (D : CriteriaData Sig) (ctx : Ctx Sig) (memo : Memo Sig) (next : Supply) :
+    Option ((Reduction Sig × List (Supply × Ctx Sig)) × List (TermMetaId × Sig.GTermPattern)) :=
+  match substitutionRound? registry D ctx next with
+  | some r => some r
+  | none => (laterSimplificationMove? registry D ctx memo next).map (·, [])
+
+/-- **The round's first move is the move of the simplification tiers.** -/
+theorem simplificationRound?_fst (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
+    (ctx : Ctx Sig) (memo : Memo Sig) (next : Supply) :
+    (simplificationRound? registry D ctx memo next).map (·.1) =
+      simplificationMove? registry D ctx memo next := by
+  have h := substitutionRound?_fst registry D ctx next
+  unfold simplificationRound? simplificationMove?
+  cases hr : substitutionRound? registry D ctx next with
+  | some r => rw [hr] at h; rw [← h]; rfl
+  | none =>
+      rw [hr] at h
+      simp only [Option.map_none] at h
+      rw [← h]
+      cases laterSimplificationMove? registry D ctx memo next <;> rfl
 
 /-- **The moves the search may take** at `ctx`, whose supply is `next`, with their cases: the move
 of the simplification tiers (`simplificationMove?`), alone, where one has a move; else every goal
