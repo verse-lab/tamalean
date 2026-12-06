@@ -299,10 +299,10 @@ constraints: (#53, 0) ~~> (#52, 0); (#49, 0) ~~> (#41, 0); (#42, 0) ~~> (#41, 0)
   - out of fuel: this path used up its fuel; the search's next move there: case split on ~?0 = ~?19
   - out of fuel: this path used up its fuel; the search's next move there: case split on ~?0 = ~?19
   - out of fuel: this path used up its fuel; the search's next move there: `chase Out 1` — case-split the sources of Out(?30)
-  - out of fuel: this path used up its fuel; the search's next move there: `chase KD 1` — case-split the sources of KD(xor(xor(xor(xor(xor(xor(xor(xor(xor(~?0, ~?7), ~?13), ~?19), ~?25), $?29), pair(~?5, ~?6)), pair(~?11, ~?12)), pair(~?17, ~?18)), pair(~?23, ~?24)))
-  - out of fuel: this path used up its fuel; the search's next move there: `origin KU 3` — the step that emitted KU(xor(xor(xor(xor(xor(xor(xor(xor(xor(xor(~?0, ~?7), ~?13), ~?19), ~?25), $?29), ?31), pair(~?5, ~?6)), pair(~?11, ~?12)), pair(~?17, ~?18)), pair(~?23, ~?24)))
-  - out of fuel: this path used up its fuel; the search's next move there: `chase KD 1` — case-split the sources of KD(xor(xor(xor(xor(xor(xor(xor(xor(xor(~?0, ~?7), ~?13), ~?19), ~?25), ~?29), pair(~?5, ~?6)), pair(~?11, ~?12)), pair(~?17, ~?18)), pair(~?23, ~?24)))
-  - not explored further: below an attacker move by the rules or a chain the search had found 8 open leaves, past which it explores a case by the steps that cost no fuel only; the search's next move there: `origin KU 3` — the step that emitted KU(xor(xor(xor(xor(xor(xor(xor(xor(xor(xor(~?0, ~?7), ~?13), ~?19), ~?25), ~?29), ?31), pair(~?5, ~?6)), pair(~?11, ~?12)), pair(~?17, ~?18)), pair(~?23, ~?24)))
+  - out of fuel: this path used up its fuel; the search's next move there: `chase KD 1` — case-split the sources of KD(xor(xor(xor(xor(xor(xor(xor(xor(xor(~?0, ~?7), ~?13), ~?19), ~?25), $?30), pair(~?5, ~?6)), pair(~?11, ~?12)), pair(~?17, ~?18)), pair(~?23, ~?24)))
+  - out of fuel: this path used up its fuel; the search's next move there: `origin KU 3` — the step that emitted KU(xor(xor(xor(xor(xor(xor(xor(xor(xor(xor(~?0, ~?7), ~?13), ~?19), ~?25), $?30), ?31), pair(~?5, ~?6)), pair(~?11, ~?12)), pair(~?17, ~?18)), pair(~?23, ~?24)))
+  - out of fuel: this path used up its fuel; the search's next move there: `chase KD 1` — case-split the sources of KD(xor(xor(xor(xor(xor(xor(xor(xor(xor(~?0, ~?7), ~?13), ~?19), ~?25), ~?30), pair(~?5, ~?6)), pair(~?11, ~?12)), pair(~?17, ~?18)), pair(~?23, ~?24)))
+  - not explored further: below an attacker move by the rules or a chain the search had found 8 open leaves, past which it explores a case by the steps that cost no fuel only; the search's next move there: `origin KU 3` — the step that emitted KU(xor(xor(xor(xor(xor(xor(xor(xor(xor(xor(~?0, ~?7), ~?13), ~?19), ~?25), ~?30), ?31), pair(~?5, ~?6)), pair(~?11, ~?12)), pair(~?17, ~?18)), pair(~?23, ~?24)))
   - not explored further: below an attacker move by the rules or a chain the search had found 8 open leaves, past which it explores a case by the steps that cost no fuel only; the search's next move there: case split on ~?0 = ~?7
   - not explored further: below an attacker move by the rules or a chain the search had found 8 open leaves, past which it explores a case by the steps that cost no fuel only; the search's next move there: `origin KU 3` — the step that emitted KU(xor(xor(xor(xor(xor(xor(xor(xor(xor(xor(~?0, ~?7), ~?13), ~?19), ~?25), ?28), ?30), pair(~?5, ~?6)), pair(~?11, ~?12)), pair(~?17, ~?18)), pair(~?23, ~?24)))
   - not explored further: below an attacker move by the rules or a chain the search had found 8 open leaves, past which it explores a case by the steps that cost no fuel only; the search's next move there: `origin KU 5` — the step that emitted KU(xor(xor(xor(xor(xor(xor(xor(xor(xor(~?0, ~?7), ~?13), ~?19), ~?25), pair(~?5, ~?6)), pair(~?11, ~?12)), pair(~?17, ~?18)), pair(~?23, ~?24)), pair(?30, ?31)))
@@ -323,22 +323,22 @@ error: certify_all_traces: this leaf is solved: it passes the solved check, so t
 the search stopped here, at the first leaf with no move left: no plan closes the goal then, and the search does not explore the cases after this leaf
 note: `certify_all_traces` only proves, and builds no trace.  `certify` builds one, from a search over non-redundant traces, and has the kernel check it: run it on the negated goal (`¬ ModuloTheory.Holds registry φ`), or on the lemma stated over non-redundant traces (`ModuloTheory.HoldsNonRedundant registry φ`), where it may hold although it fails over every trace.
 path from the goal (30 steps):
-  1. open the witness of (∃#1. K(~?2) @ #1) → K(~?2) @ #2
-  2. `origin K` — the step that emitted K(~?2) → isend at #2
-  3. `origin Secret` — the step that emitted Secret($?0, $?1, ~?2) → case 1 of 2: b2Send at #0
-  4. `chase St_R_1` — case-split the sources of St_R_1($?0, ~?4, $?1, ~?6, ~?2) → registerPsk at #11
-  5. `origin KU 1` — the step that emitted KU(senc(pair($1, ~?2), ~?6)) → case 1 of 3: registerPsk at #20
-  6. substitute senc(pair($1, ~?2), ~?6) for ?7, which the context defines so
+  1. open the witness of (∃#1. K(~?12) @ #1) → K(~?12) @ #2
+  2. `origin K` — the step that emitted K(~?12) → isend at #2
+  3. `origin Secret` — the step that emitted Secret($?0, $?1, ~?12) → case 1 of 2: b2Send at #0
+  4. `chase St_R_1` — case-split the sources of St_R_1($?0, ~?4, $?1, ~?6, ~?12) → registerPsk at #11
+  5. `origin KU 1` — the step that emitted KU(senc(pair($1, ~?12), ~?6)) → case 1 of 3: registerPsk at #20
+  6. substitute senc(pair($1, ~?12), ~?6) for ?7, which the context defines so
   7. substitute ~?6 for ?11, which the context defines so
-  8. substitute ~?2 for ?12, which the context defines so → ~?2 = ~?2
+  8. substitute ~?12 for ?2, which the context defines so → ~?12 = ~?12
   9. `collide 6` — the steps that take Fr(~?6) coincide, and so do those that generate it
   10. #11 and #20 are one step: its nodes have one rule, and equal parameters
   11. substitute $?0 for ?10, which the context defines so
   12. substitute $?1 for ?8, which the context defines so
-  13. `origin KU 2` — the step that emitted KU(~?2) → case 2 of 3: kd_snd at #35
-  14. substitute senc(pair($1, ~?2), ~?6) for ?13, which the context defines so
-  15. substitute ~?2 for ?18, which the context defines so
-  16. `collide 2` — the steps that take Fr(~?2) coincide, and so do those that generate it
+  13. `origin KU 2` — the step that emitted KU(~?12) → case 2 of 3: kd_snd at #35
+  14. substitute senc(pair($1, ~?12), ~?6) for ?13, which the context defines so
+  15. substitute ~?12 for ?18, which the context defines so
+  16. `collide 12` — the steps that take Fr(~?12) coincide, and so do those that generate it
   17. #14 and #23 are one step: its nodes have one rule, and equal parameters
   18. substitute ~?6 for ?17, which the context defines so
   19. substitute $?0 for ?16, which the context defines so
@@ -362,8 +362,8 @@ leaf (~?n is fresh, $?n public; definitions substituted):
     actions:  FreshBuiltin(~?6)
     ⤷ before #11  [Fr(~?6)]
 ■ #17 = #26  fr
-    actions:  FreshBuiltin(~?2)
-    ⤷ before #14  [Fr(~?2)]
+    actions:  FreshBuiltin(~?12)
+    ⤷ before #14  [Fr(~?12)]
 ■ #19 = #28  fr
     actions:  FreshBuiltin(~?9)
     ⤷ before #18  [Fr(~?9)]
@@ -384,54 +384,54 @@ leaf (~?n is fresh, $?n public; definitions substituted):
     actions:  Reveal($?1), Reveal($?0)
     ⤷ before #36  [Out(~?6)]
 ■ #14 = #23  i1Send
-    consumes: Setup_I($?1, ~?9, $?0, ~?6), Fr(~?2)
-    actions:  Running($R, $I, pair(pair($?1, $?0), ~?2)), Fresh(~?2)
-    ⤷ before #13  [Out(senc(pair($1, ~?2), ~?6))]
+    consumes: Setup_I($?1, ~?9, $?0, ~?6), Fr(~?12)
+    actions:  Running($R, $I, pair(pair($?1, $?0), ~?12)), Fresh(~?12)
+    ⤷ before #13  [Out(senc(pair($1, ~?12), ~?6))]
 ■ #36  irecv
     consumes: Out(~?6)
     ⤷ before #34  [KD(~?6)]
 ■ #13 = #22  irecv
-    consumes: Out(senc(pair($1, ~?2), ~?6))
-    ⤷ before #31  [KD(senc(pair($1, ~?2), ~?6))]
-    ⤷ before #3  [KD(~?2) ?]
-    ⤷ before #8  [KD(senc(pair($1, ~?2), ~?6))]
+    consumes: Out(senc(pair($1, ~?12), ~?6))
+    ⤷ before #31  [KD(senc(pair($1, ~?12), ~?6))]
+    ⤷ before #3  [KD(~?12) ?]
+    ⤷ before #8  [KD(senc(pair($1, ~?12), ~?6))]
 ■ #34  coerce
     consumes: KD(~?6)
     actions:  KU(~?6)
     ⤷ before #31  [KU(~?6)]
 ■ #8  coerce
-    consumes: KD(senc(pair($1, ~?2), ~?6))
-    actions:  KU(senc(pair($1, ~?2), ~?6))
-    ⤷ before #7  [KU(senc(pair($1, ~?2), ~?6))]
+    consumes: KD(senc(pair($1, ~?12), ~?6))
+    actions:  KU(senc(pair($1, ~?12), ~?6))
+    ⤷ before #7  [KU(senc(pair($1, ~?12), ~?6))]
 ■ #31  kd_sdec
-    consumes: KD(senc(pair($1, ~?2), ~?6)), KU(~?6)
-    ⤷ before #35  [KD(pair($1, ~?2))]
-    ⤷ before #3  [KD(~?2) ?]
+    consumes: KD(senc(pair($1, ~?12), ~?6)), KU(~?6)
+    ⤷ before #35  [KD(pair($1, ~?12))]
+    ⤷ before #3  [KD(~?12) ?]
 ■ #7  isend
-    consumes: KU(senc(pair($1, ~?2), ~?6))
-    actions:  K(senc(pair($1, ~?2), ~?6))
-    ⤷ before #4  [In(senc(pair($1, ~?2), ~?6))]
+    consumes: KU(senc(pair($1, ~?12), ~?6))
+    actions:  K(senc(pair($1, ~?12), ~?6))
+    ⤷ before #4  [In(senc(pair($1, ~?12), ~?6))]
 ■ #35  kd_snd
-    consumes: KD(pair($1, ~?2))
-    ⤷ before #3  [KD(~?2) ?]
+    consumes: KD(pair($1, ~?12))
+    ⤷ before #3  [KD(~?12) ?]
 ■ #3  coerce
-    consumes: KD(~?2)
-    actions:  KU(~?2)
-    ⤷ before #2  [KU(~?2)]
+    consumes: KD(~?12)
+    actions:  KU(~?12)
+    ⤷ before #2  [KU(~?12)]
 ■ #4  r1Receive
-    consumes: Setup_R($?0, ~?4, $?1, ~?6), In(senc(pair($1, ~?2), ~?6))
-    ⤷ before #0  [St_R_1($?0, ~?4, $?1, ~?6, ~?2)]
+    consumes: Setup_R($?0, ~?4, $?1, ~?6), In(senc(pair($1, ~?12), ~?6))
+    ⤷ before #0  [St_R_1($?0, ~?4, $?1, ~?6, ~?12)]
 ■ #0  b2Send
-    consumes: St_R_1($?0, ~?4, $?1, ~?6, ~?2)
-    actions:  Secret($?0, $?1, ~?2), Running($I, $R, pair(pair($?1, $?0), ~?2)), Commit($R, $I, pair(pair($?1, $?0), ~?2)), Honest($?0), Honest($?1)
+    consumes: St_R_1($?0, ~?4, $?1, ~?6, ~?12)
+    actions:  Secret($?0, $?1, ~?12), Running($I, $R, pair(pair($?1, $?0), ~?12)), Commit($R, $I, pair(pair($?1, $?0), ~?12)), Honest($?0), Honest($?1)
 ■ #2  isend
-    consumes: KU(~?2)
-    actions:  K(~?2)
-constraints: (#36, 0) ~~> (#34, 0); (#35, 0) ~~> (#3, 0); (#31, 0) ~~> (#3, 0); (#22, 0) ~~> (#3, 0); (#13, 0) ~~> (#8, 0); (∃#1. K(~?2) @ #1)
+    consumes: KU(~?12)
+    actions:  K(~?12)
+constraints: (#36, 0) ~~> (#34, 0); (#35, 0) ~~> (#3, 0); (#31, 0) ~~> (#3, 0); (#22, 0) ~~> (#3, 0); (#13, 0) ~~> (#8, 0); (∃#1. K(~?12) @ #1)
 other goals of this leaf that are not solved:
   KU(~?6) at #31: no source
-  KU(senc(pair($1, ~?2), ~?6)) at #7: no source
-  KU(~?2) at #2: no source
+  KU(senc(pair($1, ~?12), ~?6)) at #7: no source
+  KU(~?12) at #2: no source
 (there are no step tactics over every trace: to continue by hand, state the lemma over non-redundant traces and enter it with `refute_enter`.)
 -/
 #guard_msgs in
@@ -447,9 +447,9 @@ error: certify_all_traces: this leaf is solved: it passes the solved check, so t
 the search stopped here, at the first leaf with no move left: no plan closes the goal then, and the search does not explore the cases after this leaf
 note: `certify_all_traces` only proves, and builds no trace.  `certify` builds one, from a search over non-redundant traces, and has the kernel check it: run it on the negated goal (`¬ ModuloTheory.Holds registry φ`), or on the lemma stated over non-redundant traces (`ModuloTheory.HoldsNonRedundant registry φ`), where it may hold although it fails over every trace.
 path from the goal (9 steps):
-  1. `origin KU` — the step that emitted KU(pair($1, ~?0)) → case 1 of 2: kd_sdec at #11
-  2. substitute senc(pair($1, ~?0), ~?5) for ?1, which the context defines so
-  3. substitute ~?0 for ?6, which the context defines so
+  1. `origin KU` — the step that emitted KU(pair($1, ~?6)) → case 1 of 2: kd_sdec at #11
+  2. substitute senc(pair($1, ~?6), ~?5) for ?1, which the context defines so
+  3. substitute ~?6 for ?0, which the context defines so
   4. `origin KU 1` — the step that emitted KU(~?5) → case 1 of 3: registerPsk at #17
   5. substitute ~?5 for ?7, which the context defines so
   6. `collide 5` — the steps that take Fr(~?5) coincide, and so do those that generate it
@@ -459,8 +459,8 @@ path from the goal (9 steps):
 leaf (~?n is fresh, $?n public; definitions substituted):
 ── constraint graph (happens-before order) ──
 ■ #6  fr
-    actions:  FreshBuiltin(~?0)
-    ⤷ before #3  [Fr(~?0)]
+    actions:  FreshBuiltin(~?6)
+    ⤷ before #3  [Fr(~?6)]
 ■ #8  fr
     actions:  FreshBuiltin(~?3)
     ⤷ before #7  [Fr(~?3)]
@@ -480,27 +480,27 @@ leaf (~?n is fresh, $?n public; definitions substituted):
     actions:  Reveal($?2), Reveal($?4)
     ⤷ before #15  [Out(~?5)]
 ■ #3  i1Send
-    consumes: Setup_I($?2, ~?3, $?4, ~?5), Fr(~?0)
-    actions:  Running($R, $I, pair(pair($?2, $?4), ~?0)), Fresh(~?0)
-    ⤷ before #2  [Out(senc(pair($1, ~?0), ~?5))]
+    consumes: Setup_I($?2, ~?3, $?4, ~?5), Fr(~?6)
+    actions:  Running($R, $I, pair(pair($?2, $?4), ~?6)), Fresh(~?6)
+    ⤷ before #2  [Out(senc(pair($1, ~?6), ~?5))]
 ■ #15  irecv
     consumes: Out(~?5)
     ⤷ before #14  [KD(~?5)]
 ■ #2  irecv
-    consumes: Out(senc(pair($1, ~?0), ~?5))
-    ⤷ before #11  [KD(senc(pair($1, ~?0), ~?5))]
-    ⤷ before #0  [KD(pair($1, ~?0)) ?]
+    consumes: Out(senc(pair($1, ~?6), ~?5))
+    ⤷ before #11  [KD(senc(pair($1, ~?6), ~?5))]
+    ⤷ before #0  [KD(pair($1, ~?6)) ?]
 ■ #14  coerce
     consumes: KD(~?5)
     actions:  KU(~?5)
     ⤷ before #11  [KU(~?5)]
 ■ #11  kd_sdec
-    consumes: KD(senc(pair($1, ~?0), ~?5)), KU(~?5)
-    ⤷ before #0  [KD(pair($1, ~?0)) ?]
+    consumes: KD(senc(pair($1, ~?6), ~?5)), KU(~?5)
+    ⤷ before #0  [KD(pair($1, ~?6)) ?]
 ■ #0  coerce
-    consumes: KD(pair($1, ~?0))
-    actions:  KU(pair($1, ~?0))
-constraints: (#15, 0) ~~> (#14, 0); (#11, 0) ~~> (#0, 0); (#2, 0) ~~> (#0, 0); (∀#1. ¬KU(~?0) @ #1)
+    consumes: KD(pair($1, ~?6))
+    actions:  KU(pair($1, ~?6))
+constraints: (#15, 0) ~~> (#14, 0); (#11, 0) ~~> (#0, 0); (#2, 0) ~~> (#0, 0); (∀#1. ¬KU(~?6) @ #1)
 other goals of this leaf that are not solved:
   KU(~?5) at #11: no source
 (there are no step tactics over every trace: to continue by hand, state the lemma over non-redundant traces and enter it with `refute_enter`.)
@@ -601,14 +601,14 @@ info: refute: 40 leaf goal(s) remain open — finish with `realize`/`rstep`, or 
   3. out of fuel: this path used up its fuel; the search's next move there: case split on ~?0 = ~?5
   4. out of fuel: this path used up its fuel; the search's next move there: case split on ~?0 = ~?5
   5. out of fuel: this path used up its fuel; the search's next move there: `chase Out 1` — case-split the sources of Out(?18)
-  6. out of fuel: this path used up its fuel; the search's next move there: `chase KD 1` — case-split the sources of KD(xor(xor(xor(xor(xor(~?0, ~?7), ~?13), $?17), pair(~?5, ~?6)), pair(~?11, ~?12)))
-  7. out of fuel: this path used up its fuel; the search's next move there: `origin KU 3` — the step that emitted KU(xor(xor(xor(xor(xor(xor(~?0, ~?7), ~?13), $?17), ?19), pair(~?5, ~?6)), pair(~?11, ~?12)))
-  8. out of fuel: this path used up its fuel; the search's next move there: `chase KD 1` — case-split the sources of KD(xor(xor(xor(xor(xor(~?0, ~?7), ~?13), ~?17), pair(~?5, ~?6)), pair(~?11, ~?12)))
+  6. out of fuel: this path used up its fuel; the search's next move there: `chase KD 1` — case-split the sources of KD(xor(xor(xor(xor(xor(~?0, ~?7), ~?13), $?18), pair(~?5, ~?6)), pair(~?11, ~?12)))
+  7. out of fuel: this path used up its fuel; the search's next move there: `origin KU 3` — the step that emitted KU(xor(xor(xor(xor(xor(xor(~?0, ~?7), ~?13), $?18), ?19), pair(~?5, ~?6)), pair(~?11, ~?12)))
+  8. out of fuel: this path used up its fuel; the search's next move there: `chase KD 1` — case-split the sources of KD(xor(xor(xor(xor(xor(~?0, ~?7), ~?13), ~?18), pair(~?5, ~?6)), pair(~?11, ~?12)))
   9. not explored: below an attacker move by the rules or a chain the search leaves at most 8 open leaves, and had found as many; the search's next move there: case split on ~?0 = ~?7
   10. not explored: below an attacker move by the rules or a chain the search leaves at most 8 open leaves, and had found as many; the search's next move there: case split on ~?0 = ~?7
-  11. not explored: below an attacker move by the rules or a chain the search leaves at most 8 open leaves, and had found as many; the search's next move there: solve xor(?19, ?20) = xor(xor(xor(xor(xor(~?0, ~?7), ~?13), ~?17), pair(~?5, ~?6)), pair(~?11, ~?12)) for ?20: ?20 = xor(xor(xor(xor(xor(xor(~?0, ~?7), ~?13), ~?17), ?19), pair(~?5, ~?6)), pair(~?11, ~?12))
+  11. not explored: below an attacker move by the rules or a chain the search leaves at most 8 open leaves, and had found as many; the search's next move there: solve xor(?19, ?20) = xor(xor(xor(xor(xor(~?0, ~?7), ~?13), ~?18), pair(~?5, ~?6)), pair(~?11, ~?12)) for ?20: ?20 = xor(xor(xor(xor(xor(xor(~?0, ~?7), ~?13), ~?18), ?19), pair(~?5, ~?6)), pair(~?11, ~?12))
   12. not explored: below an attacker move by the rules or a chain the search leaves at most 8 open leaves, and had found as many; the search's next move there: case split on ~?0 = ~?7
-  13. not explored: below an attacker move by the rules or a chain the search leaves at most 8 open leaves, and had found as many; the search's next move there: split pair(?19, ?20) and pair(~?5, ~?6), atoms of pair(?19, ?20) = xor(xor(xor(xor(xor(~?0, ~?7), ~?13), ~?17), pair(~?5, ~?6)), pair(~?11, ~?12)): equal or apart
+  13. not explored: below an attacker move by the rules or a chain the search leaves at most 8 open leaves, and had found as many; the search's next move there: split pair(?19, ?20) and pair(~?5, ~?6), atoms of pair(?19, ?20) = xor(xor(xor(xor(xor(~?0, ~?7), ~?13), ~?18), pair(~?5, ~?6)), pair(~?11, ~?12)): equal or apart
   14. not explored: below an attacker move by the rules or a chain the search leaves at most 8 open leaves, and had found as many; the search's next move there: solve xor(?18, ?19) = xor(xor(xor(xor(xor(~?0, ~?7), ~?13), ?16), pair(~?5, ~?6)), pair(~?11, ~?12)) for ?19: ?19 = xor(xor(xor(xor(xor(xor(~?0, ~?7), ~?13), ?16), ?18), pair(~?5, ~?6)), pair(~?11, ~?12))
   15. not explored: below an attacker move by the rules or a chain the search leaves at most 8 open leaves, and had found as many; the search's next move there: solve zero() = xor(xor(xor(xor(xor(~?0, ~?7), ~?13), ?16), pair(~?5, ~?6)), pair(~?11, ~?12)) for ?16: ?16 = xor(xor(xor(xor(~?0, ~?7), ~?13), pair(~?5, ~?6)), pair(~?11, ~?12))
   16. not explored: below an attacker move by the rules or a chain the search leaves at most 8 open leaves, and had found as many; the search's next move there: solve pair(?18, ?19) = xor(xor(xor(xor(xor(~?0, ~?7), ~?13), ?16), pair(~?5, ~?6)), pair(~?11, ~?12)) for ?16: ?16 = xor(xor(xor(xor(xor(~?0, ~?7), ~?13), pair(~?5, ~?6)), pair(~?11, ~?12)), pair(?18, ?19))

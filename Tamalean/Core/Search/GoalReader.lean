@@ -636,9 +636,26 @@ theorem ctxEqPairs_expand (T : GTheory Sig) (ctx : Ctx Sig) :
   case node s n => rfl
   all_goals simp [Constraint.expandOne, Constraint.ltIdx]
 
+/-- The expansion of a context sorts its metavariables as it does: it keeps every sort
+condition. -/
+theorem sortedMetas_expand (ctx : Ctx Sig) : sortedMetas ctx.expand = sortedMetas ctx := by
+  rcases Ctx.expand_eq_flatMap_or ctx with he | he
+  swap
+  · rw [he]
+  rw [he]
+  unfold sortedMetas
+  rw [List.filterMap_flatMap]
+  conv => rhs; rw [← List.flatMap_singleton' ctx]
+  rw [List.filterMap_flatMap]
+  congr 1
+  funext c
+  cases c
+  case node s n => rfl
+  all_goals simp [Constraint.expandOne, Constraint.ltIdx]
+
 /-- The definitions of a context are its expansion's. -/
 theorem ctxDefs_expand (T : GTheory Sig) (ctx : Ctx Sig) :
     ctxDefs T ctx.expand = ctxDefs T ctx := by
-  simp only [ctxDefs, ctxEqPairs_expand]
+  simp only [ctxDefs, ctxEqPairs_expand, sortedMetas_expand]
 
 end Tamalean.Core.Refutation.Search

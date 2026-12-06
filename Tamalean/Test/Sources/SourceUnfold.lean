@@ -122,8 +122,8 @@ private def tableAll : List (Unfolded protocolSig) := unfoldTable registry {}
 
 /--
 info: KU(senc(?0, ?1)): 3 cases, 5 closed at once, 0 dropped by the search, plan of 21 nodes
-  KU(senc(pair($1, ~?7), ~?1)) by coerce | I_1_send sends Out(senc(pair($1, ~?7), ~?1)) | premises from Init_A, Register_psk | open KU: —
-  KU(senc(pair($2, h(?7)), ~?1)) by coerce | B_2_send sends Out(senc(pair($2, h(?7)), ~?1)) | premises from R_1_receive, Init_B, Register_psk | open KU: senc(pair($1, ?7), ~?1)
+  KU(senc(pair($1, ~?7), ~?6)) by coerce | I_1_send sends Out(senc(pair($1, ~?7), ~?6)) | premises from Init_A, Register_psk | open KU: —
+  KU(senc(pair($2, h(?7)), ~?6)) by coerce | B_2_send sends Out(senc(pair($2, h(?7)), ~?6)) | premises from R_1_receive, Init_B, Register_psk | open KU: senc(pair($1, ?7), ~?6)
   KU(senc(?0, ?1)) by ku_senc | open KU: — | KU that is no goal: ?1, ?0
 KU(h(?0)): 2 cases, 5 closed at once, 0 dropped by the search, plan of 19 nodes
   KU(h(?0)) by coerce | B_2_send sends Out(senc(pair($2, h(?0)), ~?5)) | premises from R_1_receive, Init_B, Register_psk | chain kd_sdec, kd_snd | open KU: senc(pair($1, ?0), ~?5), ~?5
@@ -150,14 +150,14 @@ info: [("forbidden pattern 8", 4), ("forbidden pattern 7", 4), ("sortedClash", 2
 
 /--
 info: KU(senc(?0, ?1)): 3 cases, 10 closed at once, 0 dropped by the search, plan of 31 nodes
-  KU(senc(pair($1, ~?7), ~?1)) by coerce | I_1_send sends Out(senc(pair($1, ~?7), ~?1)) | premises from Init_A, Register_psk | open KU: —
-  KU(senc(pair($2, h(?7)), ~?1)) by coerce | B_2_send sends Out(senc(pair($2, h(?7)), ~?1)) | premises from R_1_receive, Init_B, Register_psk | open KU: senc(pair($1, ?7), ~?1)
+  KU(senc(pair($1, ~?7), ~?6)) by coerce | I_1_send sends Out(senc(pair($1, ~?7), ~?6)) | premises from Init_A, Register_psk | open KU: —
+  KU(senc(pair($2, h(?7)), ~?6)) by coerce | B_2_send sends Out(senc(pair($2, h(?7)), ~?6)) | premises from R_1_receive, Init_B, Register_psk | open KU: senc(pair($1, ?7), ~?6)
   KU(senc(?0, ?1)) by ku_senc | open KU: — | KU that is no goal: ?1, ?0
 KU(h(?0)): 2 cases, 10 closed at once, 0 dropped by the search, plan of 30 nodes
   KU(h(?0)) by coerce | B_2_send sends Out(senc(pair($2, h(?0)), ~?5)) | premises from R_1_receive, Init_B, Register_psk | chain kd_sdec, kd_snd | open KU: senc(pair($1, ?0), ~?5), ~?5
   KU(h(?0)) by ku_h | open KU: — | KU that is no goal: ?0
 KU(pair(?0, ?1)): 3 cases, 10 closed at once, 0 dropped by the search, plan of 31 nodes
-  KU(pair($1, ~?1)) by coerce | I_1_send sends Out(senc(pair($1, ~?1), ~?6)) | premises from Init_A, Register_psk | chain kd_sdec | open KU: ~?6
+  KU(pair($1, ~?7)) by coerce | I_1_send sends Out(senc(pair($1, ~?7), ~?6)) | premises from Init_A, Register_psk | chain kd_sdec | open KU: ~?6
   KU(pair($2, h(?7))) by coerce | B_2_send sends Out(senc(pair($2, h(?7)), ~?6)) | premises from R_1_receive, Init_B, Register_psk | chain kd_sdec | open KU: senc(pair($1, ?7), ~?6), ~?6
   KU(pair(?0, ?1)) by ku_pair | open KU: — | KU that is no goal: ?1, ?0
 KU(~?0): 3 cases, 17 closed at once, 0 dropped by the search, plan of 38 nodes
@@ -209,7 +209,7 @@ abbrev D : CriteriaData protocolSig :=
 
 /--
 info: KU(senc(?0, ?1)): 2 cases, 4 closed at once, 0 dropped by the search, plan of 12 nodes
-  KU(senc(?0, ~?1)) by coerce | Wrap sends Out(senc(?0, ~?1)) | premises from Setup | open KU: — | KU that is no goal: ?0
+  KU(senc(?0, ~?4)) by coerce | Wrap sends Out(senc(?0, ~?4)) | premises from Setup | open KU: — | KU that is no goal: ?0
   KU(senc(?0, ?1)) by ku_senc | open KU: — | KU that is no goal: ?1, ?0
 KU(~?0): 2 cases, 8 closed at once, 0 dropped by the search, plan of 17 nodes
   KU(~?0) by coerce | Setup sends Out(~?0) | open KU: —
@@ -222,7 +222,7 @@ KU(~?0): 2 cases, 8 closed at once, 0 dropped by the search, plan of 17 nodes
 
 /--
 info: KU(senc(?0, ?1)): 3 cases, 6 closed at once, 0 dropped by the search, plan of 15 nodes
-  KU(senc(?0, ~?1)) by coerce | Wrap sends Out(senc(?0, ~?1)) | premises from Setup | open KU: — | KU that is no goal: ?0
+  KU(senc(?0, ~?4)) by coerce | Wrap sends Out(senc(?0, ~?4)) | premises from Setup | open KU: — | KU that is no goal: ?0
   KU(senc(?0, ?1)) by coerce | Wrap sends Out(senc(?3, ~?4)) | premises from Setup | chain kd_sdec | open KU: ~?4 | KU that is no goal: ?3 | chain left: (#7, 0) ~~> (#0, 0) waits at ?3
   KU(senc(?0, ?1)) by ku_senc | open KU: — | KU that is no goal: ?1, ?0
 KU(pair(?0, ?1)): 2 cases, 6 closed at once, 0 dropped by the search, plan of 14 nodes

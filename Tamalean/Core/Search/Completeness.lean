@@ -5864,13 +5864,15 @@ theorem constraintAnyMeta_mono {p q : TermMetaId → Bool} (hpq : ∀ m, p m = t
   | node _ n => exact patAnyMetaList_mono hpq _ h
   | edge _ _ _ _ | chain _ _ _ _ | last _ => exact h
 
+variable {sorted : List TermMetaId}
+
 /-- **A context's definitions define each metavariable once**: `addDef` adds a definition only of
 a metavariable without one. -/
 theorem ctxDefs_nodup (T : GTheory Sig) (ctx : Ctx Sig) :
     ((ctxDefs T ctx).map Prod.fst).Nodup := by
   have key : ∀ (ps : List (Sig.GTermPattern × Sig.GTermPattern))
       (defs : List (TermMetaId × Sig.GTermPattern)),
-      (defs.map Prod.fst).Nodup → ((ps.foldl addDef defs).map Prod.fst).Nodup := by
+      (defs.map Prod.fst).Nodup → ((ps.foldl (addDef (sortedMetas ctx)) defs).map Prod.fst).Nodup := by
     intro ps
     induction ps with
     | nil => exact fun _ h => h

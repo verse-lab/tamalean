@@ -598,26 +598,26 @@ decryption's source case records (`SolvedForm.derivationEdges`). -/
 /--
 error: certify: the lemma is false: the search found an attack, and the kernel checked that it is a trace of the model that violates the lemma
 attack trace (20 steps; ~n is a fresh name, $c a public name):
-   0. fr: [] --[FreshBuiltin(~2)]-> [Fr(~2)]
+   0. fr: [] --[FreshBuiltin(~12)]-> [Fr(~12)]
    1. fr: [] --[FreshBuiltin(~6)]-> [Fr(~6)]
    2. registerPsk: [Fr(~6)] --[Register($B', $A', ~6)]-> [Psk($B', $A', ~6)]
    3. fr: [] --[FreshBuiltin(~9)]-> [Fr(~9)]
    4. initA: [Fr(~9), Psk($B', $A', ~6)] --[]-> [Setup_I($B', ~9, $A', ~6)]
-   5. i1Send: [Setup_I($B', ~9, $A', ~6), Fr(~2)] --[Running($R, $I, pair(pair($B', $A'), ~2)), Fresh(~2)]-> [St_I_1($B', ~9, $A', ~6, ~2), Out(senc(pair($1, ~2), ~6))]
-   6. irecv: [Out(senc(pair($1, ~2), ~6))] --[]-> [KD(senc(pair($1, ~2), ~6))]
-   7. coerce: [KD(senc(pair($1, ~2), ~6))] --[KU(senc(pair($1, ~2), ~6))]-> [KU(senc(pair($1, ~2), ~6))]
-   8. isend: [KU(senc(pair($1, ~2), ~6))] --[K(senc(pair($1, ~2), ~6))]-> [In(senc(pair($1, ~2), ~6))]
+   5. i1Send: [Setup_I($B', ~9, $A', ~6), Fr(~12)] --[Running($R, $I, pair(pair($B', $A'), ~12)), Fresh(~12)]-> [St_I_1($B', ~9, $A', ~6, ~12), Out(senc(pair($1, ~12), ~6))]
+   6. irecv: [Out(senc(pair($1, ~12), ~6))] --[]-> [KD(senc(pair($1, ~12), ~6))]
+   7. coerce: [KD(senc(pair($1, ~12), ~6))] --[KU(senc(pair($1, ~12), ~6))]-> [KU(senc(pair($1, ~12), ~6))]
+   8. isend: [KU(senc(pair($1, ~12), ~6))] --[K(senc(pair($1, ~12), ~6))]-> [In(senc(pair($1, ~12), ~6))]
    9. fr: [] --[FreshBuiltin(~4)]-> [Fr(~4)]
   10. initB: [Fr(~4), Psk($B', $A', ~6)] --[]-> [Setup_R($A', ~4, $B', ~6)]
-  11. r1Receive: [Setup_R($A', ~4, $B', ~6), In(senc(pair($1, ~2), ~6))] --[]-> [St_R_1($A', ~4, $B', ~6, ~2)]
-  12. b2Send: [St_R_1($A', ~4, $B', ~6, ~2)] --[Secret($A', $B', ~2), Running($I, $R, pair(pair($B', $A'), ~2)), Commit($R, $I, pair(pair($B', $A'), ~2)), Honest($A'), Honest($B')]-> [St_R_2($A', ~4, $B', ~6, ~2), Out(senc(pair($2, h(~2)), ~6))]
+  11. r1Receive: [Setup_R($A', ~4, $B', ~6), In(senc(pair($1, ~12), ~6))] --[]-> [St_R_1($A', ~4, $B', ~6, ~12)]
+  12. b2Send: [St_R_1($A', ~4, $B', ~6, ~12)] --[Secret($A', $B', ~12), Running($I, $R, pair(pair($B', $A'), ~12)), Commit($R, $I, pair(pair($B', $A'), ~12)), Honest($A'), Honest($B')]-> [St_R_2($A', ~4, $B', ~6, ~12), Out(senc(pair($2, h(~12)), ~6))]
   13. revealPsk: [Psk($B', $A', ~6)] --[Reveal($B'), Reveal($A')]-> [Out(~6)]
   14. irecv: [Out(~6)] --[]-> [KD(~6)]
   15. coerce: [KD(~6)] --[KU(~6)]-> [KU(~6)]
-  16. kd_sdec: [KD(senc(pair($1, ~2), ~6)), KU(~6)] --[]-> [KD(pair($1, ~2))]
-  17. kd_snd: [KD(pair($1, ~2))] --[]-> [KD(~2)]
-  18. coerce: [KD(~2)] --[KU(~2)]-> [KU(~2)]
-  19. isend: [KU(~2)] --[K(~2)]-> [In(~2)]
+  16. kd_sdec: [KD(senc(pair($1, ~12), ~6)), KU(~6)] --[]-> [KD(pair($1, ~12))]
+  17. kd_snd: [KD(pair($1, ~12))] --[]-> [KD(~12)]
+  18. coerce: [KD(~12)] --[KU(~12)]-> [KU(~12)]
+  19. isend: [KU(~12)] --[K(~12)]-> [In(~12)]
 -/
 #guard_msgs in
 example : tamarinProperty All A B s #i. Secret(A, B, s) @ #i ==> not (Ex #j. K(s) @ #j) := by

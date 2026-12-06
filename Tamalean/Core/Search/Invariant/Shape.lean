@@ -578,9 +578,11 @@ theorem passes_of_resolveN (defs : List (TermMetaId × Sig.GTermPattern)) :
       · exact hp
       · exact (GTermPattern.passes_of_subst p (passes_of_resolveN defs n _ hp)).1
 
+variable {sorted : List TermMetaId}
+
 theorem orientWith_passes {defs : List (TermMetaId × Sig.GTermPattern)}
     {e : Sig.GTermPattern × Sig.GTermPattern} {d : TermMetaId × Sig.GTermPattern}
-    (hd : orientWith defs e = some d) (he : e.1.passes P = true ∧ e.2.passes P = true) :
+    (hd : orientWith sorted defs e = some d) (he : e.1.passes P = true ∧ e.2.passes P = true) :
     d.2.passes P = true := by
   obtain ⟨l, r⟩ := e
   cases l <;> cases r <;>
@@ -593,7 +595,7 @@ theorem orientWith_passes {defs : List (TermMetaId × Sig.GTermPattern)}
 
 theorem addDef_passes {defs : List (TermMetaId × Sig.GTermPattern)} (h : DefsPasses P defs)
     {e : Sig.GTermPattern × Sig.GTermPattern} (he : e.1.passes P = true ∧ e.2.passes P = true) :
-    DefsPasses P (addDef defs e) := by
+    DefsPasses P (addDef sorted defs e) := by
   unfold addDef
   split
   · exact h
@@ -612,7 +614,7 @@ theorem ctxDefs_passes (T : GTheory Sig) {ctx : Ctx Sig} (h : Passes P ctx) :
     fun e he => hp e (List.mem_reverse.mp he)
   generalize ps.reverse = qs at this
   suffices ∀ (acc : List (TermMetaId × Sig.GTermPattern)), DefsPasses P acc →
-      DefsPasses P (qs.foldl addDef acc) from this [] nofun
+      DefsPasses P (qs.foldl (addDef (sortedMetas ctx)) acc) from this [] nofun
   induction qs with
   | nil => exact fun _ h => h
   | cons e es ih =>

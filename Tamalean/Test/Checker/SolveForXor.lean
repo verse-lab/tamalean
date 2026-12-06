@@ -129,7 +129,7 @@ private meta def printTable {Sig : GProtocolSignature} (registry : GRuleRegistry
 -- statements' scope; the model is outside it by its carrier.
 /--
 info: KU(sign(?0, ?1)): 2 cases
-  KU(sign(xor(~?1, ~?4), ~?1)) by coerce | Sign sends Out(sign(xor(~?4, ~?1), ~?1)) | open KU: —
+  KU(sign(xor(~?3, ~?4), ~?3)) by coerce | Sign sends Out(sign(xor(~?4, ~?3), ~?3)) | open KU: —
   KU(sign(?0, ?1)) by ku_sign | open KU: — | KU that is no goal: ?1, ?0
 KU(verify(?0, ?1, ?2)): 1 case
   KU(verify(?0, ?1, ?2)) by ku_verify | open KU: — | KU that is no goal: ?5, ?4, ?3
