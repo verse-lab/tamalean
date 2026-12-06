@@ -1,6 +1,7 @@
 module
 
 public import Tamalean.Engine.Search.Goals
+public import Tamalean.Engine.Search.Injective
 public import Tamalean.Engine.Search.PlanEncoding
 
 /-!
@@ -1361,42 +1362,55 @@ theorem tryCloseSuffixMin_kept {registry : GRuleRegistry Sig}
     exact List.find?_some hq
   · exact List.find?_some h
 
-/-- **The closing suffix as the search tries it** at `ctx`, whose supply is `next`: the suffix's
-chain (`suffixCandidates`) only where a collision of fresh values is pending (`pendingFresh`: two
-steps take one fresh name at slots the context does not identify), and else only the plans that
-mark a construction node irreducible (`constructionNormalCandidates`), each kept where the search
-keeps it (`planKept`).  The chain closes a leaf when its collisions, the merges and decompositions
-they allow, and its single-case chases reach a contradiction, which takes a collision almost
-always: on WireGuard's forward secrecy at fuel 36 the chain is tried at 18608 leaves and closes 45,
-every one with a collision pending, which 758 of them have.  Its phases and its leaf test were a
-third of the search's time there.  A leaf the chain would have closed without a pending collision
-is left to the search's moves. -/
-@[expose] def closingSuffix (registry : GRuleRegistry Sig)
-    (D : CriteriaData Sig) (next : Supply) (ctx : Ctx Sig) : Option (Plan Sig) :=
-  let chain := if (pendingFresh registry ctx).isEmpty then []
-    else suffixCandidates registry next ctx D.eagerSubstitution
-  match chain.find? (planKept registry D next ctx) with
+/-- **The closing test** at `ctx`, whose supply is `next`, with the injective facts `inj`
+(`injectiveFacts`): first Tamarin's contradiction to injective fact instances
+(`injectivePlans`: two premises taken from the state with one nonce of an injective fact, whose
+steps the collision through the fact's chain identifies, where the leaf test then closes); else the
+plans that mark a construction node irreducible (`constructionNormalCandidates`); each kept where
+the search keeps it (`planKept`).
+
+The suffix's chain of single-case chases and collisions (`suffixCandidates`), which this test used
+to try where a collision of fresh values is pending, is no longer asked by the search: every lemma
+of the test suite is proved without it, the collision tier takes the same collisions as moves
+(`collisionMoves`), and Tamarin has no such look-ahead.  The interactive `close_suffix` and `chase`
+still run it (`tryCloseSuffixMin`). -/
+@[expose] def closingSuffixWith (registry : GRuleRegistry Sig)
+    (D : CriteriaData Sig) (inj : List (Sig.FactSym × Nat × List Sig.GTermPattern))
+    (next : Supply) (ctx : Ctx Sig) : Option (Plan Sig) :=
+  match (injectivePlans registry inj next ctx).find? (planKept registry D next ctx) with
   | some p => some p
   | none => (constructionNormalCandidates registry D next ctx).find?
       (planKept registry D next ctx)
 
-/-- **The search's closing suffix gives a plan the checker accepts** at the context, over the traces
+/-- **The closing test as the search's model reads it** at `ctx`, whose supply is `next`: with
+the registry's injective facts (`closingSuffixWith`, `injectiveFacts`), which the search computes
+once and carries (`StateSpec.tables`). -/
+@[expose] def closingSuffix (registry : GRuleRegistry Sig)
+    (D : CriteriaData Sig) (next : Supply) (ctx : Ctx Sig) : Option (Plan Sig) :=
+  closingSuffixWith registry D (injectiveFacts registry) next ctx
+
+/-- **The closing test gives a plan the checker accepts** at the context, over the traces the
+criteria keep, whose steps' data apply no destructor, whatever the injective facts: it is chosen
+by that test. -/
+theorem closingSuffixWith_kept {registry : GRuleRegistry Sig}
+    {D : CriteriaData Sig} {inj : List (Sig.FactSym × Nat × List Sig.GTermPattern)}
+    {next : Supply} {ctx : Ctx Sig} {p : Plan Sig}
+    (h : closingSuffixWith registry D inj next ctx = some p) :
+    planKept registry D next ctx p = true := by
+  unfold closingSuffixWith at h
+  split at h
+  · rename_i q hq
+    cases h
+    exact List.find?_some hq
+  · exact List.find?_some h
+
+/-- **The search's closing test gives a plan the checker accepts** at the context, over the traces
 the criteria keep, whose steps' data apply no destructor: it is chosen by that test. -/
 theorem closingSuffix_kept {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig} {next : Supply}
     {ctx : Ctx Sig} {p : Plan Sig} (h : closingSuffix registry D next ctx = some p) :
     planKept registry D next ctx p = true := by
-  unfold closingSuffix at h
-  cases hq : (if (pendingFresh registry ctx).isEmpty then []
-      else suffixCandidates registry next ctx D.eagerSubstitution).find?
-        (planKept registry D next ctx) with
-  | some q =>
-      simp only [hq, Option.some.injEq] at h
-      subst h
-      exact List.find?_some hq
-  | none =>
-      simp only [hq] at h
-      exact List.find?_some h
+  exact closingSuffixWith_kept h
 
 /-! ### A substitution the kernel does not need
 
@@ -2010,8 +2024,8 @@ inductive SearchStep (Sig : GProtocolSignature) where
 
 /-- **The contradiction the search finds at a leaf** `ctx`, whose supply is `next`, with the plan
 that closes it: its leaf test or a forbidden pattern of the criteria (`patternCloses`), which
-close the leaf at once, and else the closing suffix, where a collision of fresh values is pending
-(`closingSuffix`).  Tamarin's `contradictions`
+close the leaf at once, and else the closing test (`closingSuffix`): the contradiction to
+injective fact instances, or a construction node marked irreducible.  Tamarin's `contradictions`
 (`lib/theory/src/Theory/Constraint/Solver/Contradictions.hs:93`), which its step asks first
 (`isFinished`, `lib/theory/src/Theory/Constraint/Solver/ProofMethod.hs:508`). -/
 @[expose] def contradiction? (registry : GRuleRegistry Sig)
@@ -2020,6 +2034,21 @@ close the leaf at once, and else the closing suffix, where a collision of fresh 
   -- the context, with its nodes
   if leafCloses registry ctx || patternCloses D ctx then some (.close .contra)
   else closingSuffix registry D next ctx
+
+/-- **The contradiction test with the injective facts `inj`**: `contradiction?`, its closing test
+read with `inj` (`closingSuffixWith`).  With the registry's injective facts it is
+`contradiction?` (`contradictionWith_injectiveFacts`); the search carries them
+(`StateSpec.tables`). -/
+@[expose] def contradictionWith (registry : GRuleRegistry Sig)
+    (D : CriteriaData Sig) (inj : List (Sig.FactSym × Nat × List Sig.GTermPattern))
+    (next : Supply) (ctx : Ctx Sig) : Option (Plan Sig) :=
+  if leafCloses registry ctx || patternCloses D ctx then some (.close .contra)
+  else closingSuffixWith registry D inj next ctx
+
+theorem contradictionWith_injectiveFacts (registry : GRuleRegistry Sig)
+    (D : CriteriaData Sig) (next : Supply) (ctx : Ctx Sig) :
+    contradictionWith registry D (injectiveFacts registry) next ctx =
+      contradiction? registry D next ctx := rfl
 
 /-- **The search's step at a leaf**, as its model takes it: it closes the leaf at once, where it
 finds a contradiction (`contradiction?`); or it takes the move it picks among those of

@@ -7,7 +7,7 @@ public import Tamalean.Engine.Search.Driver
 # The leaves the search reaches, and those the checker reaches
 
 `certify` runs one greedy search (`synthPlanE`, by steps: `Step.lean`).  At a context it does
-not close at once (its leaf test, a forbidden pattern of the criteria, the closing suffix:
+not close at once (its leaf test, a forbidden pattern of the criteria, the closing test:
 `searchCloses`), it takes a move `acceptedMoves` offers, the one its heuristic picks
 (`pickedMove?`), records it in its path's bookkeeping (`Memo.step`), and goes to every case of the
 move, each with the case's supply (`searchStep`); a step of the search is one such move and the
@@ -52,7 +52,8 @@ open Tamalean.Core Tamalean.Core.Refutation.Checker
 variable {Sig : GProtocolSignature}
 
 /-- **The search closes the leaf at once**: by its leaf test (`leafCloses`), by a forbidden
-pattern of the criteria (`patternCloses`), or by the closing suffix (`closingSuffix`), the
+pattern of the criteria (`patternCloses`), or by the closing test (`closingSuffix`: the
+contradiction to injective fact instances, or a construction node marked irreducible), the
 three tests the search's step makes (`searchStep`), in this order, before it asks for a move.
 `next` is the supply of `ctx`. -/
 def searchCloses (registry : GRuleRegistry Sig)

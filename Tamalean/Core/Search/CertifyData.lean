@@ -1078,14 +1078,14 @@ theorem synthPlanE_kept {registry : GRuleRegistry Sig}
     (h : synthPlanE registry D fuel ctx₀ = .ok p) :
     planKept registry D (Supply.ofCtx ctx₀) ctx₀ p = true := by
   simp only [synthPlanE] at h
-  cases hg : (goGreedyFrom (StateSpec.none registry D) none fuel (Supply.ofCtx ctx₀) ctx₀
+  cases hg : (goGreedyFrom (StateSpec.tables registry D) none fuel (Supply.ofCtx ctx₀) ctx₀
       {}).1 with
   | error ls => simp [hg, Except.map] at h
   | ok pt =>
       simp only [hg, Except.map, Except.ok.injEq] at h
       subst h
-      obtain ⟨hinv, hd⟩ := start_decide (StateSpec.none registry D) (Supply.ofCtx ctx₀) ctx₀ {}
-      exact settleChain_kept (goGreedy_kept (StateSpec.none registry D) hsn none fuel _ _ hinv hd
+      obtain ⟨hinv, hd⟩ := start_decide (StateSpec.tables registry D) (Supply.ofCtx ctx₀) ctx₀ {}
+      exact settleChain_kept (goGreedy_kept (StateSpec.tables registry D) hsn none fuel _ _ hinv hd
         .seed (Supply.ofCtx_bounds ctx₀) hg)
 
 /-- **`leafPlanOf` converts the plan `certify`'s search finds**: with an explicit leaf for every

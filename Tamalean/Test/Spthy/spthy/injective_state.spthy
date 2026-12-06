@@ -1,0 +1,24 @@
+/*
+  A state St(~id, x) that one rule creates from Fr(~id) and another renews under a new fresh
+  name: [ St(~a, x), Fr(~b) ] --> [ St(~b, x) ].  Tamarin's analysis treats St as injective
+  (simpleInjectiveFactInstances: a linear fact a rule both consumes and concludes, each conclusion
+  with the Fr of its first term among the premises).  Two uses of one state at two ordered steps
+  are its contradiction to injective fact instances (nonInjectiveFactInstances).  A test model for
+  that contradiction (Tamalean/Test/Spthy/InjectiveState.lean).
+*/
+theory InjectiveState
+begin
+
+rule Create:
+  [ Fr(~id), In(x) ] --[ Created(~id) ]-> [ St(~id, x) ]
+
+rule Renew:
+  [ St(~a, x), Fr(~b) ] --[ Renewed(~a, ~b) ]-> [ St(~b, x) ]
+
+rule Use:
+  [ St(~id, x) ] --[ Use(~id, x) ]-> [ ]
+
+lemma use_once:
+  "All id x y #i #j. Use(id, x) @ i & Use(id, y) @ j & i < j ==> F"
+
+end

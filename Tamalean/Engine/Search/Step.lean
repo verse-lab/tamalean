@@ -38,8 +38,9 @@ kept by the root and by every update.  A callee that reads the fields is a field
 specification, with a lemma that, under the invariant, it answers what today's function of the
 context answers; its default is today's function.  So the checker and the completeness proofs read
 the context only, and the search can carry from one step to the next what it would otherwise
-compute again, field by field.  Today's search is the specification with no fields
-(`StateSpec.none`).
+compute again, field by field.  The search carries one field, the registry's injective facts,
+which its contradiction test reads (`StateSpec.tables`); `StateSpec.none` is the specification with
+no fields.
 
 **The driver** (`goUntil`, `goUntilTree`, `goUntilTreeCases`) takes steps depth first: at a state
 it asks the step, and where the step takes a move it charges the move's fuel (`Memo.freeStep`,
@@ -223,6 +224,23 @@ structure StateSpec (registry : GRuleRegistry Sig) (D : CriteriaData Sig) where
   Inv _ := True
   inv_root _ _ _ := trivial
   inv_update _ _ _ _ _ _ _ := trivial
+
+/-- **The search's state with the registry's injective facts**: one field, the table
+(`injectiveFacts`), computed at the root and carried unchanged, which the contradiction test reads
+(`contradictionWith`), so that the search computes it once and not at every state.  Its invariant:
+the field is the table. -/
+@[expose] def StateSpec.tables (registry : GRuleRegistry Sig) (D : CriteriaData Sig) :
+    StateSpec registry D where
+  T := List (Sig.FactSym × Nat × List Sig.GTermPattern)
+  root _ _ _ := injectiveFacts registry
+  update S _ _ _ := S.extra
+  Inv S := S.extra = injectiveFacts registry
+  inv_root _ _ _ := rfl
+  inv_update _ _ _ _ h _ _ := h
+  contradiction? S := contradictionWith registry D S.extra S.next S.ctx
+  contradiction?_eq S h := by
+    show contradictionWith registry D S.extra S.next S.ctx = _
+    rw [h]; rfl
 
 variable {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
 
@@ -670,7 +688,7 @@ the step's decision there. -/
   goGreedy X budget fuel S (decideStep X S)
 
 /-- The plan `certify`, `certify_leaf` and `certify_all_traces` hand to the kernel: the one search,
-over today's state (`StateSpec.none`), from the empty memo and the context's ceilings, the supply
+over the state that carries the injective facts (`StateSpec.tables`), from the empty memo and the context's ceilings, the supply
 the plan checker starts from (`checkLeafPlan`), emitting a minimal plan, the chain of one-case
 steps at its root settled (`settleChain`); the tactics run it as `synthPlanUntil`, which stops at
 the first leaf with no move whose trace is accepted, where a trace is asked for, or at the first
@@ -683,7 +701,7 @@ runs.  A lemma can cost plan size: every useful instance is taken, and one that 
 out not to need stays in the plan when later steps open what it added. -/
 @[expose] def synthPlanE (registry : GRuleRegistry Sig)
     (D : CriteriaData Sig) (fuel : Nat) (ctx : Ctx Sig) : Except (List (OpenLeaf Sig)) (Plan Sig) :=
-  (goGreedyFrom (StateSpec.none registry D) none fuel (Supply.ofCtx ctx) ctx {}).1.map fun p =>
+  (goGreedyFrom (StateSpec.tables registry D) none fuel (Supply.ofCtx ctx) ctx {}).1.map fun p =>
     settleChain registry D (Supply.ofCtx ctx) ctx p.get
 
 /-- The plan `synthPlanE` finds, if any. -/
@@ -698,7 +716,7 @@ empty memo and the context's ceilings, as `synthPlanE` starts: the first leaf wi
 @[expose] def synthPlanUntil {α : Type} (registry : GRuleRegistry Sig)
     (D : CriteriaData Sig) (take : OpenLeaf Sig → Option α) (fuel : Nat) (ctx : Ctx Sig) :
     Except (OpenLeaf Sig × α) (Except (List (OpenLeaf Sig)) (Plan Sig)) :=
-  let X := StateSpec.none registry D
+  let X := StateSpec.tables registry D
   let S := X.start (Supply.ofCtx ctx) ctx {}
   (goUntil X take none fuel S (decideStep X S)).map
     (·.1.map fun p => settleChain registry D (Supply.ofCtx ctx) ctx p.get)

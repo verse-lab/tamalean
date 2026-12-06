@@ -443,7 +443,7 @@ def dropPlan? (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (fuel : Nat)
     (acc : UnfoldAcc Sig) (next : Supply) (ctx : Ctx Sig) :
     Option (LeafPlan Sig × UnfoldAcc Sig) :=
   let on := fun (c : Ctx Sig) =>
-    match (goGreedyFrom (StateSpec.none registry D) (some rawLeafBound) fuel next c {}).1 with
+    match (goGreedyFrom (StateSpec.tables registry D) (some rawLeafBound) fuel next c {}).1 with
     | .ok plan =>
       (leafPlanOf registry D false {} next ctx (settleChain registry D next c plan.get)).map
         fun (lp, found) =>

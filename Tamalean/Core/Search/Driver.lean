@@ -1116,13 +1116,13 @@ theorem synthPlanE_leaves {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig} {fuel : Nat} {ctx₀ : Ctx Sig}
     {ls : List (OpenLeaf Sig)} (h : synthPlanE registry D fuel ctx₀ = .error ls) :
     ls ≠ [] ∧ ∀ l ∈ ls, DriverLeaf registry D ctx₀ l := by
-  have hg : (goGreedyFrom (StateSpec.none registry D) none fuel (Supply.ofCtx ctx₀) ctx₀
+  have hg : (goGreedyFrom (StateSpec.tables registry D) none fuel (Supply.ofCtx ctx₀) ctx₀
       {}).1 = .error ls := by
     simp only [synthPlanE] at h
-    cases hg : (goGreedyFrom (StateSpec.none registry D) none fuel (Supply.ofCtx ctx₀) ctx₀
+    cases hg : (goGreedyFrom (StateSpec.tables registry D) none fuel (Supply.ofCtx ctx₀) ctx₀
       {}).1 <;> simp_all [Except.map]
-  obtain ⟨hinv, hd⟩ := start_decide (StateSpec.none registry D) (Supply.ofCtx ctx₀) ctx₀ {}
-  have := goGreedy_leaves (StateSpec.none registry D) ctx₀ none fuel _ _ [] hinv hd
+  obtain ⟨hinv, hd⟩ := start_decide (StateSpec.tables registry D) (Supply.ofCtx ctx₀) ctx₀ {}
+  have := goGreedy_leaves (StateSpec.tables registry D) ctx₀ none fuel _ _ [] hinv hd
     SearchReachable.root hg
   simpa using this
 
@@ -1306,17 +1306,17 @@ theorem synthPlanE_more_fuel {registry : GRuleRegistry Sig}
     (hle : fuel ≤ fuel') :
     synthPlanE registry D fuel' ctx₀ = synthPlanE registry D fuel ctx₀ := by
   simp only [synthPlanE, goGreedyFrom] at h ⊢
-  obtain ⟨hinv, hd⟩ := start_decide (StateSpec.none registry D) (Supply.ofCtx ctx₀) ctx₀ {}
-  have h' : NoFuelStop registry D (goGreedy (StateSpec.none registry D) none fuel
-      ((StateSpec.none registry D).start (Supply.ofCtx ctx₀) ctx₀ {})
-      (decideStep (StateSpec.none registry D)
-        ((StateSpec.none registry D).start (Supply.ofCtx ctx₀) ctx₀ {}))).1 := by
-    cases hg : (goGreedy (StateSpec.none registry D) none fuel
-        ((StateSpec.none registry D).start (Supply.ofCtx ctx₀) ctx₀ {})
-        (decideStep (StateSpec.none registry D)
-          ((StateSpec.none registry D).start (Supply.ofCtx ctx₀) ctx₀ {}))).1 <;>
+  obtain ⟨hinv, hd⟩ := start_decide (StateSpec.tables registry D) (Supply.ofCtx ctx₀) ctx₀ {}
+  have h' : NoFuelStop registry D (goGreedy (StateSpec.tables registry D) none fuel
+      ((StateSpec.tables registry D).start (Supply.ofCtx ctx₀) ctx₀ {})
+      (decideStep (StateSpec.tables registry D)
+        ((StateSpec.tables registry D).start (Supply.ofCtx ctx₀) ctx₀ {}))).1 := by
+    cases hg : (goGreedy (StateSpec.tables registry D) none fuel
+        ((StateSpec.tables registry D).start (Supply.ofCtx ctx₀) ctx₀ {})
+        (decideStep (StateSpec.tables registry D)
+          ((StateSpec.tables registry D).start (Supply.ofCtx ctx₀) ctx₀ {}))).1 <;>
       simp_all [Except.map, NoFuelStop]
-  rw [goGreedy_fuel_le (StateSpec.none registry D) none fuel _ _ hle hinv hd h']
+  rw [goGreedy_fuel_le (StateSpec.tables registry D) none fuel _ _ hle hinv hd h']
 
 /-- **A plan `certify`'s search finds with some fuel, it finds with more**: the same plan. -/
 theorem synthPlanE_fuel_le {registry : GRuleRegistry Sig}
@@ -1612,10 +1612,10 @@ theorem synthPlanUntil_eq {α : Type} (registry : GRuleRegistry Sig) (D : Criter
           | none => .ok (.error ls) := by
   simp only [synthPlanUntil, synthPlanE, goGreedyFrom]
   rw [goUntil_eq]
-  obtain ⟨res, b⟩ := goGreedy (StateSpec.none registry D) none fuel
-    ((StateSpec.none registry D).start (Supply.ofCtx ctx) ctx {})
-    (decideStep (StateSpec.none registry D)
-      ((StateSpec.none registry D).start (Supply.ofCtx ctx) ctx {}))
+  obtain ⟨res, b⟩ := goGreedy (StateSpec.tables registry D) none fuel
+    ((StateSpec.tables registry D).start (Supply.ofCtx ctx) ctx {})
+    (decideStep (StateSpec.tables registry D)
+      ((StateSpec.tables registry D).start (Supply.ofCtx ctx) ctx {}))
   cases res with
   | ok p => rfl
   | error ls =>

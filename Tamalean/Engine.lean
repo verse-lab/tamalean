@@ -63,6 +63,7 @@ public import Tamalean.Engine.Proof.Sources.GraphSourceCases
 public import Tamalean.Engine.Proof.Sources.SourceCases
 public import Tamalean.Engine.Proof.Uniqueness.LineageCheck
 public import Tamalean.Engine.Proof.Uniqueness.LinearCollision
+public import Tamalean.Engine.Search.Injective
 public import Tamalean.Engine.Search.Driver
 public import Tamalean.Engine.Search.Step
 public import Tamalean.Engine.Search.Elimination
