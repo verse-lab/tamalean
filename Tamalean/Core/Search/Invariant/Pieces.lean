@@ -976,8 +976,9 @@ theorem Decomposed.holds {registry : GRuleRegistry Sig} [RegistryEvidence regist
 condition the checker writes at the node of a construction rule the context records at a slot
 (`constructionNormalAt?`), for symbols the criteria's data name, in front of the context, over a
 carrier with a table of variants or a group.  Not a piece: an invariant that a leaf the search
-reaches keeps need not be kept by it, since the search takes it only in a plan that closes the
-leaf (`SearchReachable.holds`). -/
+reaches keeps need not be kept by it, since the search takes it at a leaf it leaves open only at
+the head of a table's normal-form pattern (`LocalInv.MarksAtTables`), and elsewhere only in a
+plan that closes the leaf (`SearchReachable.holds`). -/
 def Marked (registry : GRuleRegistry Sig) (next : Supply) (ctx : Ctx Sig) (c : Supply × Ctx Sig) :
     Prop :=
   ∃ (syms symsAC : List Sig.FunSym) (s : TimeMetaId) (d : Constraint Sig),

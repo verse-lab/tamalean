@@ -27,18 +27,21 @@ with the identity.  This module shows where a leaf's conditions come from.
   its certificate (below).
 * **The marking of a construction node** (`Marked`) writes a condition at the symbols the criteria's
   data name (`CriteriaData.constructionNormal`, `CriteriaData.constructionNormalAC`), whatever they
-  are.  The search takes it only in a plan that closes the leaf (`tryCloseSuffixMin`): no move it
-  takes at a leaf it leaves open marks a node (`SearchUnmarked.unm_of_mem_acceptedMoves`).  The
-  plan checker accepts it only where every leaf below it is hinted to a reflected closer
-  (`LeafPlan.closesAll`), so no leaf a checked plan returns is below one
-  (`checkLeafPlan_reachedUnmarked`).
+  are.  The search's simplification takes it where the condition is `irreducible` at a symbol that
+  heads a normal-form pattern of one of the carrier's tables (`constructionNormalMove?`), where
+  the law holds (`GTheory.TableHeadsKept`); elsewhere only in a plan that closes the leaf
+  (`tryCloseSuffixMin`): every other move it takes at a leaf it leaves open marks no node
+  (`SearchUnmarked.unm_or_tableMark_of_mem_acceptedMoves`).  The plan checker accepts it only
+  where every leaf below it is hinted to a reflected closer (`LeafPlan.closesAll`), so no leaf a
+  checked plan returns is below one (`checkLeafPlan_reachedUnmarked`).
 
 The substitution of a definition and a renaming keep an application's head, and the normal form
 leaves a normal-form condition as it is.  So the invariant that every normal-form condition is on
 an application of a symbol where the carrier keeps a normal application under renaming, or at one
 of given heads (`normalHeadsInv`), is kept by every piece, the substitution and the replacements,
-but not by the marking.  It holds at every leaf the search reaches (`SearchReachable.holds`, the
-framework's induction along the search's moves alone), from a seed without normal-form conditions,
+and by the marking at a table's head, but not by every marking.  It holds at every leaf the search
+reaches (`SearchReachable.holds`, the framework's induction along the search's moves alone), from
+a seed without normal-form conditions,
 where the graph sources' cases keep it; and at every leaf of a plan the checker accepts
 (`ReachedUnmarked.holds`), with the heads of the start's conditions.  The cases of a source table's
 entry are such leaves, so every entry brings its conditions at heads where the law holds or at its
@@ -454,34 +457,64 @@ theorem PremiseImported.normalHeads {registry : GRuleRegistry Sig} [RegistryEvid
 
 /-! ## Along the search's moves -/
 
+/-- **The obligation of an invariant for the normal-form condition the search's simplification
+records** (`constructionNormalMove?`): `irreducible (g(args))`, at a symbol `g` that heads a
+normal-form pattern of one of the carrier's tables (`GTheory.tableNormalHeadB`), is good in front
+of a context that keeps the invariant. -/
+def LocalInv.MarksAtTables (T : GTheory Sig) (I : LocalInv Sig) : Prop :=
+  ∀ {ctx : Ctx Sig} {g : Sig.FunSym} {args : List Sig.GTermPattern}, T.tableNormalHeadB g = true →
+    I.Holds ctx → I.Good (.irreducible (.func g args) :: ctx) (.irreducible (.func g args))
+
+/-- **The carrier keeps a normal application under renaming at a symbol that heads a normal-form
+pattern of one of its tables**, where it does at the head of each (`GTheory.TableHeadsKept`). -/
+theorem GTheory.TableHeadsKept.renamingKeeps {T : GTheory Sig} (hT : T.TableHeadsKept)
+    {g : Sig.FunSym} (hg : T.tableNormalHeadB g = true) :
+    Normalization.RenamingKeeps T.normTerm id g := by
+  unfold GTheory.tableNormalHeadB at hg
+  simp only [List.any_eq_true] at hg
+  obtain ⟨V, hV, c, hc, p, hp, hpg⟩ := hg
+  obtain ⟨f, ps, rfl, hf⟩ := hT V hV c hc p hp
+  simp only [decide_eq_true_eq] at hpg
+  exact hpg ▸ hf
+
 /-- **An invariant that every piece, the substitution and the replacements keep, that is kept
-respelled, and that every case of a premise source keeps, holds at every leaf the search reaches
-from a seed it holds of**, where the tables of variants have their laws and the search's moves
-supply no name with a prime (`SearchNamesUnprimed`): each move the search takes is one the checker
-accepts (`mem_acceptedMoves_pruned`), and none marks a construction node
-(`SearchUnmarked.unm_of_mem_acceptedMoves`), so each of its cases is one of the framework's
-(`CaseOf.of_unmarked`) or a case of a premise source (`checkReductionFromG_decompositionP`).  The
-marking of a construction node need not keep the invariant: the search takes it only in a plan
-that closes the leaf. -/
+respelled, that every case of a premise source keeps, and that the normal-form condition at a
+table's head keeps, holds at every leaf the search reaches from a seed it holds of**, where the
+tables of variants have their laws and the search's moves supply no name with a prime
+(`SearchNamesUnprimed`): each move the search takes is one the checker accepts
+(`mem_acceptedMoves_pruned`), and marks no construction node or is the normal-form condition the
+simplification records at a table's head (`SearchUnmarked.unm_or_tableMark_of_mem_acceptedMoves`,
+`SearchUnmarked.constructionNormalMove?_case`), so each of its cases is one of the framework's
+(`CaseOf.of_unmarked`), a case of a premise source (`checkReductionFromG_decompositionP`), or
+such a condition in front of the context.  Another marking of a construction node need not keep
+the invariant: the search takes it only in a plan that closes the leaf. -/
 theorem SearchReachable.holds {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
     {ctx₀ : Ctx Sig} (ht : TableLaws registry)
     {I : LocalInv Sig} (hk : ∀ p : Piece Sig, p.Keeps registry D.graphSources I)
     (hr : I.Rewrites registry) (hp : I.Replaces registry) (hn : I.Respells registry.theory)
+    (hmark : I.MarksAtTables registry.theory)
     (hprem : ∀ {next : Supply} {ctx : Ctx Sig} {c : Supply × Ctx Sig},
       PremiseImported registry D.graphSources next ctx c → I.Holds ctx → I.Holds c.2)
     (hs : SearchNamesUnprimed registry D ctx₀) (hseed : I.Holds ctx₀) {l : OpenLeaf Sig}
     (hl : SearchReachable registry D ctx₀ l) : I.Holds l.ctx := by
   induction hl with
   | root => exact hseed
-  | step hl' _ hhead hk' ih =>
+  | @step l' r cases k c hl' hhead hk' ih =>
       have hm := mem_acceptedMoves_pruned hhead
       obtain ⟨cs, hcs, rfl⟩ := Option.map_eq_some_iff.mp hm
-      have hd := dataChecked_of_mem_acceptedMoves hhead
-      have hds := Reduction.dataPasses_scope hd.1 (hs _ _ _ _ (hl'.reached hs) hhead) hd.2
-      have hc := (List.mem_filter.mp (List.mem_of_getElem? hk')).1
-      rcases checkReductionFromG_decompositionP registry ht hds hcs _ hc with h | h
-      · exact (h.of_unmarked (SearchUnmarked.unm_of_mem_acceptedMoves hhead)).holds hk hr hp hn ih
-      · exact hprem h ih
+      rcases SearchUnmarked.unm_or_tableMark_of_mem_acceptedMoves hhead with hu | hcn
+      · have hd := dataChecked_of_mem_acceptedMoves hhead
+        have hds := Reduction.dataPasses_scope hd.1 (hs _ _ _ _ (hl'.reached hs) hhead) hd.2
+        have hc := (List.mem_filter.mp (List.mem_of_getElem? hk')).1
+        rcases checkReductionFromG_decompositionP registry ht hds hcs _ hc with h | h
+        · exact (h.of_unmarked hu).holds hk hr hp hn ih
+        · exact hprem h ih
+      · obtain ⟨g, args, hg, hc⟩ :=
+          SearchUnmarked.constructionNormalMove?_case hcn (List.mem_of_getElem? hk')
+        subst hc
+        refine hn.respell (Respelled.case _ l'.next [_] _) (I.holds_append ih fun e he => ?_)
+        rw [List.mem_singleton.mp he]
+        exact hmark hg ih
   | substitute _ hrm hk' ih =>
       have hm := hrm.pruned (D := D)
       obtain ⟨cs, hcs, rfl⟩ := Option.map_eq_some_iff.mp hm
@@ -504,7 +537,9 @@ theorem SearchReachable.normalHeadsKept {registry : GRuleRegistry Sig} {D : Crit
     {l : OpenLeaf Sig} (hl : SearchReachable registry D ctx₀ l) : NormalHeadsKept registry l.ctx :=
   normalHeadsKept_of_holds (SearchReachable.holds ht (normalHeads_keeps registry hT hsrc [])
     (normalHeads_rewrites registry []) (normalHeads_replaces registry hT [])
-    (normalHeads_respells registry.theory []) (fun h hc => h.normalHeads hsrc hc) hs
+    (normalHeads_respells registry.theory [])
+    (fun hg _ => .inl (GTheory.TableHeadsKept.renamingKeeps hT hg))
+    (fun h hc => h.normalHeads hsrc hc) hs
     (fun c hc => by
       cases c with
       | irreducible p => exact absurd hc (h₀ p).1

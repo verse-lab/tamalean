@@ -3,9 +3,13 @@ module
 public import Tamalean.Examples.Minimal.Properties
 public import Tamalean.Test.Spthy.XorPad
 public import Tamalean.Engine.Tactics.RefutationInteractive
+public import Tamalean.Examples.DH.Types
+public import Tamalean.Examples.DH.Modulo
 meta import Tamalean.Examples.Minimal.Properties
 meta import Tamalean.Test.Spthy.XorPad
 meta import Tamalean.Engine.Tactics.RefutationInteractive
+meta import Tamalean.Examples.DH.Types
+meta import Tamalean.Examples.DH.Modulo
 
 /-!
 # `tamalean.kernelPieceNodes` — the kernel checks a large plan in pieces
@@ -23,8 +27,11 @@ The one-time pad of `Test/Spthy/XorPad.lean`, a model over xor, has its source t
 criteria, which the frontend registers, and no graph source over every trace.  Read with its table
 and, by a local instance with no source, with the rules alone, its plans exercise the form with
 graph sources over non-redundant traces and the two forms without them, over non-redundant traces
-and over every trace, in pieces of at most 3 nodes.  Each proof mentions the theorem of its form that closes a piece's leaf and at
-least one piece, and depends on Lean's axioms alone.
+and over every trace, in pieces of at most 3 nodes.  The plan of `dh.spthy`'s `forward_secrecy` marks
+construction nodes of `exp` irreducible with steps below the marks; the checker accepts a marking
+only where every leaf below it is closed by a reflected closer, so in pieces of at most 3 nodes
+nothing is cut out below a marking.  Each proof mentions the theorem of its form that closes a
+piece's leaf and at least one piece, and depends on Lean's axioms alone.
 -/
 
 public section
@@ -85,6 +92,12 @@ set_option tamalean.kernelPieceNodes 3 in
 theorem one_recipient_every_trace : Tamalean.Test.Spthy.XorPad.Lemmas.one_recipient := by
   certify_all_traces
 
+set_option tamalean.kernelPieceNodes 3 in
+/-- `dh.spthy`'s forward secrecy, whose plan has steps below its marks of construction nodes, in
+pieces of at most 3 nodes, none cut out below a mark. -/
+theorem dh_forward_secrecy : Tamalean.Examples.DH.Dh.Lemmas.forward_secrecy := by
+  certify
+
 /-- The constants the proof of `thm` mentions, through the auxiliary theorems it made. -/
 private meta partial def proofConstants (thm : Lean.Name) : Lean.MetaM Lean.NameSet := do
   let rec go (n : Lean.Name) (acc : Lean.NameSet) : Lean.MetaM Lean.NameSet := do
@@ -107,7 +120,8 @@ run_meta do
       (``first_message_payload, ``Refutation.Checker.checkLeafPlanPiece_sound_all_graph),
       (``one_recipient, ``Refutation.Checker.checkLeafPlanPiece_sound_graph),
       (``one_recipient_rules, ``Refutation.Checker.checkLeafPlanPiece_sound),
-      (``one_recipient_every_trace, ``Refutation.Checker.checkLeafPlanPiece_sound_all)] do
+      (``one_recipient_every_trace, ``Refutation.Checker.checkLeafPlanPiece_sound_all),
+      (``dh_forward_secrecy, ``Refutation.Checker.checkLeafPlanPiece_sound_graph)] do
     let consts ← proofConstants thm
     unless consts.contains closer do
       throwError "the proof of {thm} does not mention {closer}"

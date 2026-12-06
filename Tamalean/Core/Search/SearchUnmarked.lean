@@ -8,16 +8,21 @@ public import Tamalean.Core.Search.ReachedSound
 public import Tamalean.Core.Search.Invariant.Pieces
 
 /-!
-# The search marks no construction node irreducible, but in a plan that closes the leaf
+# The search marks a construction node irreducible at a table's head, or to close the leaf
 
 A construction node's normal-form condition (`Reduction.constructionNormal`) is a reduction a plan
 may take, over the traces the criteria keep, at the symbols their data name
-(`CriteriaData.constructionNormal`, `CriteriaData.constructionNormalAC`).  The search takes it only
-inside the closing suffix, where the leaf closer closes its one case
-(`constructionNormalCandidates`, in `tryCloseSuffixMin`), so no leaf the search reaches has such a
-condition from it.  This module shows that no move the search takes at a leaf it leaves open is
-one (`unmarked_of_mem_acceptedMoves`): no generator of `rankedMoves` proposes it, tier by tier, as
-the walk over the same generators in `SearchConcrete.lean` shows of their data.
+(`CriteriaData.constructionNormal`, `CriteriaData.constructionNormalAC`).  The search takes it in
+two places: as the first tier of its simplification, where the condition is `irreducible` at a
+symbol that heads a normal-form pattern of one of the carrier's tables
+(`constructionNormalMove?`: Diffie–Hellman's `exp`), and inside the closing suffix, where the leaf
+closer closes its one case (`constructionNormalCandidates`, in `closingSuffix`).  So a leaf
+the search reaches has such a condition from it only at a table's head, where a split by variants
+writes one too.  This module shows that every other move the search takes at a leaf it leaves
+open marks nothing (`unm_or_tableMark_of_mem_acceptedMoves`): no other generator of `rankedMoves`
+proposes it, tier by tier, as the walk over the same generators in `SearchConcrete.lean` shows of
+their data; and what a case of the simplification's marking adds
+(`constructionNormalMove?_case`).
 -/
 
 public section
@@ -551,25 +556,30 @@ theorem unm_of_mem_laterTierMoves {registry : GRuleRegistry Sig} {D : CriteriaDa
     (fun _ hr => by rcases mem_explainMoves hr with ⟨_, _, rfl⟩ | ⟨_, _, rfl⟩ <;> rfl)
     (fun _ hr => by obtain ⟨_, _, _, -, rfl⟩ := mem_provenanceMoves hr; rfl) h
 
-/-- **No move `rankedMoves` offers marks a construction node irreducible**: no generator of any
+/-- **A move `rankedMoves` offers marks no construction node irreducible, or is the normal-form
+condition the simplification records** (`constructionNormalMove?`): no generator of any other
 tier proposes one, and the search's acceptance keeps the move it is given (`searchAccept_fst`). -/
-theorem unm_of_mem_rankedMoves {registry : GRuleRegistry Sig}
+theorem unm_or_tableMark_of_mem_rankedMoves {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply} {m : Reduction Sig × List (Supply × Ctx Sig)}
     (h : m ∈ rankedMoves registry D ctx memo next) :
-    m.1.marksConstruction = false := by
+    m.1.marksConstruction = false ∨ constructionNormalMove? registry D ctx next = some m := by
   unfold rankedMoves at h
   split at h
   · rename_i m' hm'
     rw [List.mem_singleton.mp h]
-    exact of_simplificationMove? (Q := fun m => m.1.marksConstruction = false)
-      (fun _ hm => unm_of_substitutionMove? hm) (fun _ hm => unm_of_groupSolveMove? hm)
-      (fun _ _ hr _ => unm_of_mem_collisionMoves hr)
-      (fun _ _ hr hm => by rw [searchAccept_fst hm]; exact unm_of_mem_eagerMoves hr)
-      (fun _ _ hr _ => unm_of_mem_equationMoves hr) (fun _ _ hr _ => unm_of_saturationStep? hr) hm'
-  · refine of_mem_acrossTierMoves (Q := fun m => m.1.marksConstruction = false) ?_
+    exact of_simplificationMove?
+      (Q := fun m =>
+        m.1.marksConstruction = false ∨ constructionNormalMove? registry D ctx next = some m)
+      (fun _ hm => .inr hm) (fun _ hm => .inl (unm_of_substitutionMove? hm))
+      (fun _ hm => .inl (unm_of_groupSolveMove? hm))
+      (fun _ _ hr _ => .inl (unm_of_mem_collisionMoves hr))
+      (fun _ _ hr hm => .inl (by rw [searchAccept_fst hm]; exact unm_of_mem_eagerMoves hr))
+      (fun _ _ hr _ => .inl (unm_of_mem_equationMoves hr))
+      (fun _ _ hr _ => .inl (unm_of_saturationStep? hr)) hm'
+  · refine .inl (of_mem_acrossTierMoves (Q := fun m => m.1.marksConstruction = false) ?_
       (fun _ hm => unm_of_nameTermMove? hm) (fun _ hm => unm_of_evaluationMove? hm)
-      (fun _ _ hr _ => unm_of_saturationStep? hr) h
+      (fun _ _ hr _ => unm_of_saturationStep? hr) h)
     intro r m hm hr
     rw [searchAccept_fst hm]
     rcases hr with hr | hr | hr | hr
@@ -578,16 +588,39 @@ theorem unm_of_mem_rankedMoves {registry : GRuleRegistry Sig}
     · exact unm_of_mem_chaseMoves hr
     · exact unm_of_mem_laterTierMoves hr
 
-/-- **No move the search takes at a leaf it leaves open marks a construction node irreducible**
-(`Reduction.constructionNormal`): `acceptedMoves` keeps moves of `rankedMoves`
-(`unm_of_mem_rankedMoves`).  The search marks one only in the closing suffix, in a plan that closes
-the leaf (`constructionNormalCandidates`). -/
-theorem unm_of_mem_acceptedMoves {registry : GRuleRegistry Sig}
+/-- **A move the search takes at a leaf it leaves open marks no construction node irreducible, or
+is the normal-form condition its simplification records** (`constructionNormalMove?`):
+`acceptedMoves` keeps moves of `rankedMoves` (`unm_or_tableMark_of_mem_rankedMoves`).  Elsewhere
+the search marks a node only in the closing suffix, in a plan that closes the leaf
+(`constructionNormalCandidates`). -/
+theorem unm_or_tableMark_of_mem_acceptedMoves {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply} {m : Reduction Sig × List (Supply × Ctx Sig)}
     (h : m ∈ acceptedMoves registry D ctx memo next) :
-    m.1.marksConstruction = false :=
-  unm_of_mem_rankedMoves (List.mem_filter.mp h).1
+    m.1.marksConstruction = false ∨ constructionNormalMove? registry D ctx next = some m :=
+  unm_or_tableMark_of_mem_rankedMoves (List.mem_filter.mp h).1
+
+/-- **A case of the normal-form condition the simplification records** (`constructionNormalMove?`)
+is the context with `irreducible (g(args))` in front, for a symbol `g` that heads a normal-form
+pattern of one of the carrier's tables (`GTheory.tableNormalHeadB`). -/
+theorem constructionNormalMove?_case {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+    {ctx : Ctx Sig} {next : Supply} {m : Reduction Sig × List (Supply × Ctx Sig)}
+    (h : constructionNormalMove? registry D ctx next = some m) {c : Supply × Ctx Sig}
+    (hc : c ∈ m.2) :
+    ∃ g args, registry.theory.tableNormalHeadB g = true ∧
+      c = next.case registry.theory [.irreducible (.func g args)] ctx := by
+  obtain ⟨s, g, args, h1, hd, hb, hp⟩ := constructionNormalMove?_some h
+  rw [h1] at hp
+  have hv : registry.theory.variants.isEmpty = false := by
+    cases hv : registry.theory.variants with
+    | nil => simp [GTheory.tableNormalHeadB, hv] at hb
+    | cons _ _ => rfl
+  change (checkConstructionNormalReduction registry D.constructionNormal D.constructionNormalAC
+    next ctx s).map _ = _ at hp
+  simp only [checkConstructionNormalReduction, hv, Bool.false_and, Bool.false_eq_true, ite_false,
+    hd, Option.map_some, Option.some.injEq] at hp
+  rw [← hp] at hc
+  exact ⟨g, args, hb, List.mem_singleton.mp (List.mem_filter.mp hc).1⟩
 
 end SearchUnmarked
 

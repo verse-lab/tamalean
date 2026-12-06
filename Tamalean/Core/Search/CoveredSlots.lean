@@ -2237,7 +2237,7 @@ theorem SearchReachable.slotsCovered {registry : GRuleRegistry Sig}
     {l : OpenLeaf Sig} (hl : SearchReachable registry D ctx₀ l) : SlotsCovered l.ctx := by
   induction hl with
   | root => exact hseed
-  | @step l r cases k c hl' _ hhead hk ih =>
+  | @step l r cases k c hl' hhead hk ih =>
       have hm := hhead
       have hmr : (r, cases) ∈ rankedMoves registry D l.ctx l.memo l.next := by
         rw [← AttackerMoves.acceptedMoves_eq_rankedMoves]; exact hm

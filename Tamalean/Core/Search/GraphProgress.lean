@@ -687,10 +687,15 @@ theorem acceptedMoves_ne_nil_of_collision {registry : GRuleRegistry Sig}
       rw [this] at hc
       cases hc
   | some m =>
-      -- the move is the substitution's, a solution in a group or a collision: the collision tier
-      -- has a move
+      -- the move is the normal-form condition of a construction node, the substitution's, a
+      -- solution in a group or a collision: the collision tier has a move
       dsimp only
       unfold simplificationMove? at hs
+      split at hs
+      · rename_i m' hm'
+        cases hs
+        obtain ⟨_, h1⟩ := constructionNormalMove?_fst hm'
+        simp [h1, Reduction.dataChecked, Reduction.dataPasses]
       split at hs
       · rename_i m' hm'
         cases hs

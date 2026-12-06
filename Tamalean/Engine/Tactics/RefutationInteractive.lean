@@ -1309,19 +1309,30 @@ with that declaration's piece only.  Where the search cannot compute the context
 (`Search.reachAt` fails at a position, or a context does not encode), the plan is checked whole,
 as with the option at `0`, with a message in the trace class `tamalean.kernelPieces`. -/
 
+/-- The nodes of a plan with explicit leaves, encoded. -/
+private partial def planDNodes : Checker.LeafPlanD → Nat
+  | .leaf _ => 1
+  | .reduce _ cases => cases.foldl (fun n c => n + planDNodes c) 1
+
 /-- **Where the kernel's check of a plan is cut** (`tamalean.kernelPieceNodes`): the positions of
 the sub-plans cut out, each a case of a reduction, given by the indices of the cases taken from the
 root, with the nodes of the plan at `path` once its cut-out cases are leaves, and whether it has a
 leaf in Lean's context.  Bottom up: a reduction whose cases leave more than `bound` nodes cuts
 its largest cases first, until the rest fits.  A case with a leaf in Lean's context, which a plan
 the search found has none of, is not cut out: its obligation stays in the declaration of the
-goal.  So no piece has more than `bound` nodes, but where a reduction has more cases than that,
-or those leaves stop it. -/
+goal.  Nothing is cut out below a reduction that marks a construction node irreducible
+(`Reduction.constructionNormal`): the checker accepts it only where every leaf below it is closed
+by a reflected closer (`LeafPlan.closesAll`), and a case cut out there would be a leaf in Lean's
+context; the reduction itself, with all of its sub-plans, may be cut out.  So no piece has more
+than `bound` nodes, but where a reduction has more cases than that, or one of these stops it. -/
 private partial def pieceCuts (bound : Nat) (path : Array Nat) :
     Checker.LeafPlanD → Nat × Bool × Array (Array Nat)
   | .leaf h => (1, h == .lean, #[])
-  | .reduce _ cases => Id.run do
+  | .reduce r cases => Id.run do
       let subs := cases.toArray.mapIdx fun i c => pieceCuts bound (path.push i) c
+      -- below a marking, nothing: the whole plan stays in one piece
+      if r matches .constructionNormal _ then
+        return (planDNodes (.reduce r cases), subs.any (·.2.1), #[])
       let mut cuts := subs.foldl (fun acc s => acc ++ s.2.2) #[]
       let mut size := 1 + subs.foldl (fun n s => n + s.1) 0
       -- the largest cases first, each a piece of its own, until the rest fits

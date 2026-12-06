@@ -2506,7 +2506,7 @@ run_meta do
       ``Tamalean.Core.RTheory.withDestructors_tableHeadsTabled,
       ``Tamalean.Theories.DHGroup.expVariants_selfHeaded,
       ``Tamalean.Theories.DHGroup.withDestructors_tableHeadsTabled, ``reducible_residual,
-      ``SearchUnmarked.unm_of_mem_acceptedMoves, ``SearchReachable.holds,
+      ``SearchUnmarked.unm_or_tableMark_of_mem_acceptedMoves, ``SearchReachable.holds,
       ``SearchReachable.normalHeadsKept, ``OpenReachable.normalHeadsKept,
       ``GraphSource.normalHead_found, ``checkLeafPlan_reachedUnmarked, ``ReachedUnmarked.holds,
       ``checkLeafPlan_normalHeads, ``SourceEntry.headsKept_of_checks, ``TableScope.headsKept,

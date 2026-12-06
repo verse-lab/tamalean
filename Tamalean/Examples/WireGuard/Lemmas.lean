@@ -31,7 +31,9 @@ in pieces (`tamalean.kernelPieceNodes`).
 makes moves that Tamarin's proof does not make, and the work under way removes them.
 
 Tamarin proves the three security lemmas in 89, 108 and 670 steps; `certify`'s plans of
-`auth_resp` and `auth_init` have 652 and 736 nodes.
+`auth_resp` and `auth_init` have 657 and 713 nodes.  A step of the search costs one unit of fuel,
+the unification of its own equations included, so 25 and 26 would do for them; the fuel stays at
+36, which gives the same plans.
 -/
 
 @[expose] public section

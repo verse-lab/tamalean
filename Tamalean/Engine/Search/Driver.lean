@@ -488,10 +488,10 @@ Kernel-reducible (structural). -/
 The search's step at a leaf it does not close at once has two parts, as Tamarin's has
 (`rankProofMethods`, `lib/theory/src/Theory/Constraint/Solver/ProofMethod.hs:523-545`).
 
-* **The simplification tiers** (`simplificationMove?`): a substitution, a solution in a group, a
-  collision of fresh values, a merge, an ordering or an eager split, the goal's equations, an
-  instance of a universal.  Each tier takes its first move it accepts, alone, as Tamarin's
-  simplifier runs before its heuristic.
+* **The simplification tiers** (`simplificationMove?`): the normal-form condition of a
+  construction node, a substitution, a solution in a group, a collision of fresh values, a merge,
+  an ordering or an eager split, the goal's equations, an instance of a universal.  Each tier
+  takes its first move it accepts, alone, as Tamarin's simplifier runs before its heuristic.
 * **The goal tiers**: the moves on the leaf's goals, from the splits and the chases to the moves
   the loop backstops deferred.  Each is a `GoalMove`: the move, and its cases, which the search
   computes only for the move it takes.  The heuristic ranks the moves by what they are, as
@@ -712,8 +712,49 @@ theorem goalTiersFast_eq (registry : GRuleRegistry Sig)
   (saturationStep? registry ctx memo next).bind fun r =>
     (prunedCases registry next ctx r).map fun ctxs => (r, ctxs)
 
+/-- **The symbol heads a normal-form pattern of a case of one of the carrier's tables**:
+Diffie–Hellman's `exp`, whose cases say that `exp(?0, ?1)` is irreducible. -/
+@[expose] def _root_.Tamalean.Core.GTheory.tableNormalHeadB (T : GTheory Sig) (f : Sig.FunSym) :
+    Bool :=
+  T.variants.any fun V => V.cases.any fun c => c.normal.any fun p => match p with
+    | .func g _ => decide (g = f)
+    | _ => false
+
+/-- **The normal-form condition of a construction node, as the search records it in its
+simplification**, at `ctx`, whose supply is `next`: `constructionNormal s` at the first slot `s`
+of a node whose condition (`Checker.constructionNormalAt?`) the context does not have yet and is
+`irreducible` at a symbol that heads a normal-form pattern of one of the carrier's tables
+(`GTheory.tableNormalHeadB`: Diffie–Hellman's `exp`), with its cases as the search keeps them
+(`prunedCasesR`: none where the condition closes the context).  Tamarin's nodes have their
+normal-form condition from the moment they are inserted: its unification drops every unifier
+that would make a node's term reducible (`substCreatesNonNormalTerms`,
+`Theory/Constraint/Solver/Contradictions.hs:161`, in `solveTermEqs`, `Reduction.hs:741`), and it
+asks the condition again at every step's start (`NonNormalTerms`, `Contradictions.hs:100`).  The
+condition is recorded before a substitution rewrites the node's arguments, where it can no longer
+be read (`evalNormal`).  At the other symbols the criteria's data name, `inv` and the products
+up to the arrangement of their factors, the search marks a node only in a plan that closes the
+context at once (`constructionNormalCandidates`): a condition at a symbol without a table is
+outside what the statements about the leaves the search leaves open cover
+(`SearchReachable.normalOrigins`). -/
+@[expose] def constructionNormalMove? (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
+    (ctx : Ctx Sig) (next : Supply) : Option (Reduction Sig × List (Supply × Ctx Sig)) :=
+  if D.constructionNormal.isEmpty || registry.theory.variants.isEmpty then none else
+  let slots := (ctx.filterMap fun c => match c with
+    | .node s _ => some s
+    | _ => none).eraseDups
+  slots.findSome? fun s =>
+    match Checker.constructionNormalAt? registry D.constructionNormal D.constructionNormalAC ctx
+        s with
+    | some (.irreducible (.func g args)) =>
+        if registry.theory.tableNormalHeadB g && !ctx.contains (.irreducible (.func g args)) then
+          (prunedCasesR registry D next ctx (.constructionNormal s)).map
+            fun cs => (.constructionNormal s, cs)
+        else none
+    | _ => none
+
 /-- **The move of the simplification tiers** at `ctx`, whose supply is `next`, if one has a
-move: the substitution of a definition (`substitutionMove?`, where the criteria's data `D` asks for
+move: the normal-form condition of a construction node (`constructionNormalMove?`); then the
+substitution of a definition (`substitutionMove?`, where the criteria's data `D` asks for
 it); then the solution of an equation in a group (`groupSolveMove?`); then a collision
 (`collisionMove?`, the first of `collisionMoves` the search takes); then a merge or an eager split
 the criteria's data `D` enables (`eagerMoves`); then, before the first step, a move that applies
@@ -723,7 +764,12 @@ tier takes the first move it accepts, alone, as Tamarin's simplifier runs before
 @[expose] def simplificationMove? (registry : GRuleRegistry Sig)
     (D : CriteriaData Sig) (ctx : Ctx Sig) (memo : Memo Sig) (next : Supply) :
     Option (Reduction Sig × List (Supply × Ctx Sig)) :=
-  -- a definition of the context, substituted, first and alone: Tamarin's simplifier applies the
+  -- the normal-form condition of a construction node first: Tamarin's nodes have it from the
+  -- moment they are inserted
+  match constructionNormalMove? registry D ctx next with
+  | some m => some m
+  | none =>
+  -- a definition of the context, substituted, next and alone: Tamarin's simplifier applies the
   -- substitution of its equation store before anything else
   match substitutionMove? registry D ctx next with
   | some m => some m
@@ -735,6 +781,9 @@ the substitution tier has the move, the definitions after the one it takes, in i
 @[expose] def simplificationRound? (registry : GRuleRegistry Sig)
     (D : CriteriaData Sig) (ctx : Ctx Sig) (memo : Memo Sig) (next : Supply) :
     Option ((Reduction Sig × List (Supply × Ctx Sig)) × List (TermMetaId × Sig.GTermPattern)) :=
+  match constructionNormalMove? registry D ctx next with
+  | some m => some (m, [])
+  | none =>
   match substitutionRound? registry D ctx next with
   | some r => some r
   | none => (laterSimplificationMove? registry D ctx memo next).map (·, [])
@@ -746,6 +795,10 @@ theorem simplificationRound?_fst (registry : GRuleRegistry Sig) (D : CriteriaDat
       simplificationMove? registry D ctx memo next := by
   have h := substitutionRound?_fst registry D ctx next
   unfold simplificationRound? simplificationMove?
+  cases hc : constructionNormalMove? registry D ctx next with
+  | some m => rfl
+  | none =>
+  dsimp only
   cases hr : substitutionRound? registry D ctx next with
   | some r => rw [hr] at h; rw [← h]; rfl
   | none =>
@@ -1361,42 +1414,29 @@ theorem tryCloseSuffixMin_kept {registry : GRuleRegistry Sig}
     exact List.find?_some hq
   · exact List.find?_some h
 
-/-- **The closing suffix as the search tries it** at `ctx`, whose supply is `next`: the suffix's
-chain (`suffixCandidates`) only where a collision of fresh values is pending (`pendingFresh`: two
-steps take one fresh name at slots the context does not identify), and else only the plans that
-mark a construction node irreducible (`constructionNormalCandidates`), each kept where the search
-keeps it (`planKept`).  The chain closes a leaf when its collisions, the merges and decompositions
-they allow, and its single-case chases reach a contradiction, which takes a collision almost
-always: on WireGuard's forward secrecy at fuel 36 the chain is tried at 18608 leaves and closes 45,
-every one with a collision pending, which 758 of them have.  Its phases and its leaf test were a
-third of the search's time there.  A leaf the chain would have closed without a pending collision
-is left to the search's moves. -/
+/-- **The closing suffix as the search tries it** at `ctx`, whose supply is `next`: the plans that
+mark a construction node irreducible where the leaf closer closes its one case
+(`constructionNormalCandidates`), the first the search keeps (`planKept`).  The step's
+simplification marks a construction node whose symbol heads a normal form of the table of variants
+itself (`constructionNormalMove?`); this marks the others, a node of a group's symbol, say.  The
+chain of collisions, merges and single-case chases that the step tactics try first
+(`tryCloseSuffixMin`) is not tried here: it closes a leaf where a collision of fresh values is
+pending, and the step's simplification takes the pending collisions (`collisionMoves`) before it
+asks for a contradiction, as Tamarin's simplifier merges the steps that take one fresh name
+(`enforceNodeUniqueness`, `lib/theory/src/Theory/Constraint/Solver/Simplify.hs:179`) before its
+next step asks (`isFinished`).  Once the step took the collisions, the chain closed no leaf of the
+test suite or the examples (measured 2026-12-07). -/
 @[expose] def closingSuffix (registry : GRuleRegistry Sig)
     (D : CriteriaData Sig) (next : Supply) (ctx : Ctx Sig) : Option (Plan Sig) :=
-  let chain := if (pendingFresh registry ctx).isEmpty then []
-    else suffixCandidates registry next ctx D.eagerSubstitution
-  match chain.find? (planKept registry D next ctx) with
-  | some p => some p
-  | none => (constructionNormalCandidates registry D next ctx).find?
-      (planKept registry D next ctx)
+  (constructionNormalCandidates registry D next ctx).find? (planKept registry D next ctx)
 
 /-- **The search's closing suffix gives a plan the checker accepts** at the context, over the traces
 the criteria keep, whose steps' data apply no destructor: it is chosen by that test. -/
 theorem closingSuffix_kept {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig} {next : Supply}
     {ctx : Ctx Sig} {p : Plan Sig} (h : closingSuffix registry D next ctx = some p) :
-    planKept registry D next ctx p = true := by
-  unfold closingSuffix at h
-  cases hq : (if (pendingFresh registry ctx).isEmpty then []
-      else suffixCandidates registry next ctx D.eagerSubstitution).find?
-        (planKept registry D next ctx) with
-  | some q =>
-      simp only [hq, Option.some.injEq] at h
-      subst h
-      exact List.find?_some hq
-  | none =>
-      simp only [hq] at h
-      exact List.find?_some h
+    planKept registry D next ctx p = true :=
+  List.find?_some h
 
 /-! ### A substitution the kernel does not need
 
@@ -2010,8 +2050,8 @@ inductive SearchStep (Sig : GProtocolSignature) where
 
 /-- **The contradiction the search finds at a leaf** `ctx`, whose supply is `next`, with the plan
 that closes it: its leaf test or a forbidden pattern of the criteria (`patternCloses`), which
-close the leaf at once, and else the closing suffix, where a collision of fresh values is pending
-(`closingSuffix`).  Tamarin's `contradictions`
+close the leaf at once, and else the closing suffix, a construction node marked irreducible whose
+one case the leaf test closes (`closingSuffix`).  Tamarin's `contradictions`
 (`lib/theory/src/Theory/Constraint/Solver/Contradictions.hs:93`), which its step asks first
 (`isFinished`, `lib/theory/src/Theory/Constraint/Solver/ProofMethod.hs:508`). -/
 @[expose] def contradiction? (registry : GRuleRegistry Sig)
@@ -2041,6 +2081,15 @@ the chain at the top of its case's plan where it has one case, and else settles 
 top of each case's plan, at the case, `settleChain`); or the open leaves of the cases that fail,
 each with the step on its path (`combineBranches`); or none, where a case was not explored.
 
+Where the search's leaf test or a forbidden pattern of the criteria closes `ctx`, the plan is that
+leaf, the move and the plans of its cases left out.  Inside a step the simplification takes its
+moves before it asks for a contradiction (`Step.lean`, `settleWith`), as Tamarin's simplifier does,
+so a move may stand at a context the test closes: the merge of two steps of different rules that
+take one fresh name, all of whose cases the checker's syntactic closer closes, say.  The plan
+leaves it out, as `dropStep` leaves out a one-case step whose case's plan checks without it, and a
+chain of one-case steps above it can then be left out too (`settleChain`).  Untrusted: the leaf
+is emitted only where that test accepts it.
+
 The plan is computed when it is asked for (a `Thunk`), and its cases' plans with it: a search
 that fails anywhere fails at its root, with its leaves, and its plans are never asked for, so a
 subtree that closes below a step whose other case fails costs no minimisation.  A search that
@@ -2056,7 +2105,8 @@ its root (`settleChain`). -/
   | .error ls => .error ls
   | .ok subs =>
       if subs.length == cases.length then
-        .ok (Thunk.mk fun _ => foundStep registry D r cases (subs.map (·.get)))
+        .ok (Thunk.mk fun _ => if leafCloses registry ctx || patternCloses D ctx
+          then ⟨[], .close .contra⟩ else foundStep registry D r cases (subs.map (·.get)))
       else .error []
 
 /-! ## What the step tactics ask
