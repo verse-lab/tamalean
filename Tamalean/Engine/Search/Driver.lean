@@ -998,26 +998,71 @@ tiers reaches a tier only where no earlier one has a move it takes. -/
   | some m => if m.1.dataChecked then some m else none
   | none => (goalGroups registry D ctx memo next).findSome? fun t => t.get.findSome? GoalMove.taken
 
+/-- **A plan the minimisation is deciding**: a plan in which a one-case step it leaves out is
+marked (`left r sub`), not taken: the steps of `sub` are spelled as the search found them after
+`r`, and, where `r` is a substitution `substitute x t`, are spelled with `?x` for `t` again where
+the context without the substitution refuses them (`draftWalk`). -/
+inductive DraftPlan (Sig : GProtocolSignature) where
+  | close (c : Closer)
+  | reduce (r : Reduction Sig) (cases : List (DraftPlan Sig))
+  | left (r : Reduction Sig) (sub : DraftPlan Sig)
+
+mutual
+/-- A plan as a draft, with no step left out. -/
+@[expose] def DraftPlan.ofPlan : Plan Sig → DraftPlan Sig
+  | .close c => .close c
+  | .reduce r cases => .reduce r (DraftPlan.ofPlanList cases)
+/-- Companion of `DraftPlan.ofPlan`. -/
+@[expose] def DraftPlan.ofPlanList : List (Plan Sig) → List (DraftPlan Sig)
+  | [] => []
+  | p :: ps => DraftPlan.ofPlan p :: DraftPlan.ofPlanList ps
+end
+
 /-- The plan of the chain of one-case steps `rs` above the plan `q`. -/
 @[expose] def chainPlan : List (Reduction Sig) → Plan Sig → Plan Sig
   | [], q => q
   | r :: rs, q => .reduce r [chainPlan rs q]
 
+/-- **What the search hands up below the chain of a found plan** (`FoundPlan`), and the record of
+the whole plan:
+* `settled`: the plan below the chain, each chain below it settled step by step, computed when it
+  is asked for (`settleChain`, `settleChains`): what the search hands the kernel where the record
+  fails (`settleFound`);
+* `draft`: the whole plan as the search found it, its chain too, with each one-case step no step
+  below needs left out (`DraftPlan.left`): the record (`foundStep`, `recordStep`);
+* `needs`: the constraints the steps of the plan read (`stepReads`), as the context at its top
+  spells them, which a one-case step above that wrote one of them is kept for.
+
+A plan the search closed at once (the leaf closer, a forbidden pattern or the closing suffix) is
+one as it is (the coercion), with no needs recorded. -/
+structure FoundBelow (Sig : GProtocolSignature) where
+  settled : Thunk (Plan Sig)
+  draft : DraftPlan Sig
+  needs : List (Constraint Sig)
+
+/-- A plan the search closed at once, as it hands it up: settled, as its draft, needing nothing. -/
+@[expose] def FoundBelow.ofPlan (p : Plan Sig) : FoundBelow Sig :=
+  ⟨Thunk.pure p, .ofPlan p, []⟩
+
+instance : Coe (Plan Sig) (FoundBelow Sig) := ⟨FoundBelow.ofPlan⟩
+
 /-- **The plan the search found below a step, as it hands it up** (`stepResult`): the chain of
 one-case steps at its top (`chain`, the topmost first), each with its case, the supply and the
-context the search went on with below it, which the step above settles (`settleChain`); and the
-plan below them (`below`), minimised.  The plan below a chain is a leaf the search closed at once,
-by the leaf closer, a forbidden pattern or the closing suffix, whose steps are not tested, as
-before, or a step with another number of cases than one. -/
+context the search went on with below it, which the step above settles (`settleChain`), where the
+record fails; and what is below them, with the record of the whole plan (`below`, `FoundBelow`).
+The plan below a chain is a leaf the search closed at once, by the leaf closer, a forbidden
+pattern or the closing suffix, whose steps are not tested, as before, or a step with another
+number of cases than one. -/
 structure FoundPlan (Sig : GProtocolSignature) where
   chain : List (Reduction Sig × (Supply × Ctx Sig))
-  below : Plan Sig
+  below : FoundBelow Sig
 
 /-- The steps of a found plan's chain. -/
 @[expose] def FoundPlan.steps (p : FoundPlan Sig) : List (Reduction Sig) := p.chain.map (·.1)
 
-/-- The plan a found plan is, every step of its chain kept. -/
-@[expose] def FoundPlan.toPlan (p : FoundPlan Sig) : Plan Sig := chainPlan p.steps p.below
+/-- The plan a found plan is, every step of its chain kept, the plan below it settled. -/
+@[expose] def FoundPlan.toPlan (p : FoundPlan Sig) : Plan Sig :=
+  chainPlan p.steps p.below.settled.get
 
 /-- Fold sibling branch results (AND): all must succeed; otherwise the open leaves of every
 branch that fails, with the step `r` taken at `ctx`, whose supply is `next` (with `n` cases),
@@ -1231,8 +1276,10 @@ the two places that *create* the slack decide it as they build:
   (`synthPlanE`).  It does so when the plan is asked for (`stepResult`), so that a
   search that fails, whose plans nobody asks for, spends nothing on them: on WireGuard's
   forward secrecy at fuel 64, which runs out of fuel, the test of the steps of subtrees
-  that closed took three quarters of the search's time before.  A chain of one-case steps
-  is settled at once, by the step above it or at the root (`settleChain`).
+  that closed took three quarters of the search's time before.  The record of what each
+  step reads leaves out the one-case steps no step below needs, and the plan is walked once at
+  the root (`settleFound`); where that walk fails, each chain of one-case steps is settled at
+  once, by the step above it or at the root (`settleChain`).
 
 Measured on this corpus: nonce secrecy 217 nodes → 61, injective agreement
 51 → 24 (the hand-written plan has 27 nodes), which is exactly what a separate
@@ -1590,26 +1637,6 @@ with the step present, would drop.  Where that walk fails anyway, each step is t
 (`planChecksR`), so the plan is one the search keeps either way (`settleChain_kept`, in
 `Core/Search/CertifyData.lean`), and the minimisation, the probes too, stays untrusted. -/
 
-/-- **A plan the minimisation is deciding**: a plan in which a one-case step it leaves out is
-marked (`left r sub`), not taken: the steps of `sub` are spelled as the search found them after
-`r`, and, where `r` is a substitution `substitute x t`, are spelled with `?x` for `t` again where
-the context without the substitution refuses them (`draftWalk`). -/
-inductive DraftPlan (Sig : GProtocolSignature) where
-  | close (c : Closer)
-  | reduce (r : Reduction Sig) (cases : List (DraftPlan Sig))
-  | left (r : Reduction Sig) (sub : DraftPlan Sig)
-
-mutual
-/-- A plan as a draft, with no step left out. -/
-@[expose] def DraftPlan.ofPlan : Plan Sig → DraftPlan Sig
-  | .close c => .close c
-  | .reduce r cases => .reduce r (DraftPlan.ofPlanList cases)
-/-- Companion of `DraftPlan.ofPlan`. -/
-@[expose] def DraftPlan.ofPlanList : List (Plan Sig) → List (DraftPlan Sig)
-  | [] => []
-  | p :: ps => DraftPlan.ofPlan p :: DraftPlan.ofPlanList ps
-end
-
 /-- The spellings of `r` after it below the dropped substitutions `pend` (`pendingStep`), each one
 that differs from the one before. -/
 @[expose] def respellings (pend : List (TermMetaId × Sig.GTermPattern)) (r : Reduction Sig) :
@@ -1924,18 +1951,19 @@ step tested as `dropStep` tests it (`chainSteps`).  A plan it returns is one the
 the found plan is (`settleChain_kept`, in `Core/Search/CertifyData.lean`). -/
 @[expose] def settleChain (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (next : Supply)
     (ctx : Ctx Sig) (p : FoundPlan Sig) : Plan Sig :=
+  let below := p.below.settled.get
   match p.steps with
-  | [] => p.below
+  | [] => below
   | r :: rs =>
       match (draftWalk registry D [] next ctx
-          (chainDraft ((r :: rs).map ((·, true))) p.below)).filter dataKept with
+          (chainDraft ((r :: rs).map ((·, true))) below)).filter dataKept with
       | some q => q
       | none =>
-          let steps := chainProbed registry D next ctx p.chain p.below
+          let steps := chainProbed registry D next ctx p.chain below
           if !steps.any (·.2) then p.toPlan else
-          match chainWalk registry D p.below [] [] next ctx steps with
-          | .ok q => if dataKept q then q else chainSteps registry D next ctx (r :: rs) p.below
-          | .error _ => chainSteps registry D next ctx (r :: rs) p.below
+          match chainWalk registry D below [] [] next ctx steps with
+          | .ok q => if dataKept q then q else chainSteps registry D next ctx (r :: rs) below
+          | .error _ => chainSteps registry D next ctx (r :: rs) below
 
 /-- `settleChain` on each found plan, at its case. -/
 @[expose] def settleChains (registry : GRuleRegistry Sig) (D : CriteriaData Sig) :
@@ -1944,15 +1972,226 @@ the found plan is (`settleChain_kept`, in `Core/Search/CertifyData.lean`). -/
   | [], ps => ps.map FoundPlan.toPlan
   | _ :: _, [] => []
 
+mutual
+/-- **The walk of a draft that takes back a step it needs**, at `ctx`, whose supply is `next`, below
+the steps of its way `trail` (the innermost first) and the substitutions left out `pend` (the
+innermost first): `draftWalk`, but where a step is refused, or a leaf does not close, the step
+left out above it that the failure needs is found (`blame`), as `chainWalk` finds it on a chain,
+taken where it stands, and the draft below it walked again.  A failure that needs no step left out
+is handed up as `none`. -/
+@[expose] def draftMend (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+    (D : CriteriaData Sig) (trail : List (WalkFrame Sig))
+    (pend : List (TermMetaId × Sig.GTermPattern)) (next : Supply) (ctx : Ctx Sig) :
+    DraftPlan Sig → Except (Option Nat) (Plan Sig)
+  | .left r sub =>
+      match draftMend registry D (.left r next ctx pend :: trail) (leftPend r pend) next ctx sub with
+      | .ok q => .ok q
+      | .error (some d) =>
+          if d == trail.length then
+            -- the step is needed: taken, and the draft below it walked again
+            match pendingStep registry D pend next ctx r 1 with
+            | some (r', [c]) =>
+                (draftMend registry D (.taken r 1 0 :: trail) (pendingAfter r' pend) c.1 c.2
+                  sub).map (.reduce r' [·])
+            | _ => .error (blame registry D trail (.step r 1))
+          else .error (some d)
+      | .error none => .error none
+  | .close c =>
+      if leafCloses registry ctx || patternCloses D ctx then .ok (.close c)
+      else .error (blame registry D trail .leaf)
+  | .reduce r cases =>
+      match pendingStep registry D pend next ctx r cases.length with
+      | none => .error (blame registry D trail (.step r cases.length))
+      | some (r', cs) =>
+          (draftMendList registry D trail (pendingAfter r' pend) r cases.length 0 cs cases).map
+            (.reduce r' ·)
+/-- Companion of `draftMend`: the drafts of the cases of the step `r` with `n` cases, each at its
+case, from the `k`-th. -/
+@[expose] def draftMendList (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+    (D : CriteriaData Sig) (trail : List (WalkFrame Sig))
+    (pend : List (TermMetaId × Sig.GTermPattern)) (r : Reduction Sig) (n k : Nat) :
+    List (Supply × Ctx Sig) → List (DraftPlan Sig) → Except (Option Nat) (List (Plan Sig))
+  | [], [] => .ok []
+  | [], _ :: _ => .error none
+  | _ :: _, [] => .error none
+  | c :: cs, p :: ps =>
+      match draftMend registry D (.taken r n k :: trail) pend c.1 c.2 p with
+      | .ok q => (draftMendList registry D trail pend r n (k + 1) cs ps).map (q :: ·)
+      | .error e => .error e
+end
+
+/-! ### The record of what each step reads
+
+A step's check reads a few constraints of its context: the goal it solves, and the constraints its
+cases are computed from.  The search records, for every step, the constraints it read, as they are
+spelled at its context (`stepReads`), and hands them up (`FoundBelow.needs`).  A one-case step
+above that wrote one of them may be needed: a substitution where it rewrote it (`substWrites`) so
+that the step below, spelled as before the substitution, does not read it as it was
+(`spelledBack`); any other step where it added it (`addedBy`).  A step no step below needs is left
+out of the draft (`DraftPlan.left`); the steps below are then spelled as before it where they have
+to be, as `draftWalk` does.  The need of a constraint a substitution rewrote is, above it, the
+need of the constraint before it.  The plan is checked once at the root, by the walk `dropStep`
+makes, which takes back a step left out that a failure needs, as the chain's walk does
+(`draftMend`); where that walk fails, the chains are settled step by step as before
+(`settleChain`, `settleFound`). -/
+
+/-- The constraints of `ctx` among `ks`. -/
+@[expose] def readIn (ctx : Ctx Sig) (ks : List (Constraint Sig)) : List (Constraint Sig) :=
+  ks.filter ctx.contains
+
+/-- The nodes of `ctx` at the slot `s`. -/
+@[expose] def nodesRead (ctx : Ctx Sig) (s : TimeMetaId) : List (Constraint Sig) :=
+  ctx.filter fun c => match c with
+    | .node s' _ => s' == s
+    | _ => false
+
+/-- The time equations of `ctx` that name the slot `s` or `t`, which say that they are one time
+point. -/
+@[expose] def timeEqs (ctx : Ctx Sig) (s t : TimeMetaId) : List (Constraint Sig) :=
+  ctx.filter fun c => match c with
+    | .formula (.atom true (.tEq a b)) => a == s || a == t || b == s || b == t
+    | _ => false
+
+/-- The pattern of a sort condition. -/
+@[expose] def condTerm : GTermCondition Sig.toGTermSignature → Sig.GTermPattern
+  | .isFresh t | .isConst t => t
+
+/-- The constraints of `ctx` some pattern of which has one of `ts` as a subpattern: a formula's
+(`respellFormula` changes it), a node's instance, a sort condition's, a normal-form condition's. -/
+@[expose] def mentioning (ctx : Ctx Sig) (ts : List Sig.GTermPattern) : List (Constraint Sig) :=
+  ctx.filter fun c => ts.any fun t => match c with
+    | .formula φ => respellFormula ⟨0⟩ t φ != φ
+    | .node _ n => n.inst.any (GTermPattern.occursIn t)
+    | .termCondition c => GTermPattern.occursIn t (condTerm c)
+    | .irreducible q | .irreducibleAC q => GTermPattern.occursIn t q
+    | _ => false
+
+/-- **The constraints of `ctx` the check of `r` reads**: the goal it solves, as `ctx` spells it,
+and the nodes its cases are computed from; for a collision, the constraints that mention the
+name it is about. -/
+@[expose] def stepReads (ctx : Ctx Sig) : Reduction Sig → List (Constraint Sig)
+  | .solveAction s A => readIn ctx [Constraint.observed A s] ++ nodesRead ctx s
+  | .solvePremise t _ => nodesRead ctx t
+  | .instantiate φ _ _ | .openExistsMsg φ | .openExistsAction φ | .openExistsFormula φ
+  | .decomposeFormula φ => readIn ctx [.formula φ]
+  | .decomposeTermEq l r | .splitAtoms l r | .solveFor l r _ _ | .variants l r
+  | .irreducibleEq l r _ _ | .splitGroupAtoms l r _ _ =>
+      readIn ctx [Constraint.eqTerm l r, Constraint.eqTerm r l]
+  | .splitEq a b =>
+      readIn ctx [Constraint.eqTerm (.metaVar a) (.metaVar b), Constraint.eqTerm (.metaVar b) (.metaVar a)]
+  | .splitNotBefore i j => readIn ctx [.formula (.atom false (.tLt i j))]
+  | .substitute x t _ => readIn ctx [Constraint.eqTerm (.metaVar x) t, Constraint.eqTerm t (.metaVar x)]
+  | .nodeEq s t => nodesRead ctx s ++ nodesRead ctx t ++ timeEqs ctx s t
+  | .constructionNormal s => nodesRead ctx s
+  | .chainStep s k t l => readIn ctx [.chain s k t l] ++ nodesRead ctx s ++ nodesRead ctx t
+  | .edgeUnique _ _ => []
+  | .freshUnique n | .chainUnique _ n _ _ | .consumerCollide n _ _ => mentioning ctx [n]
+  | .kuImplicit p j => mentioning ctx [p] ++ nodesRead ctx j
+  | .kuUnique p i j | .kdUnique p i j | .kdBeforeKu p i j =>
+      mentioning ctx [p] ++ nodesRead ctx i ++ nodesRead ctx j
+  | .rewriteObserved _ src dst => mentioning ctx [src, dst]
+  | .nameTerm c | .sortVariants c => mentioning ctx [condTerm c]
+  | .defVariants x t => mentioning ctx [.metaVar x, t]
+
+/-- **What a substitution wrote**, from its context `ctx` to its case `c`: each constraint it
+rewrote, with the constraint before it, and a constraint it states in front (a definition the
+context had below argument-wise symbols only). -/
+@[expose] def substWrites (ctx c : Ctx Sig) : List (Constraint Sig × Option (Constraint Sig)) :=
+  let front := c.take (c.length - ctx.length)
+  front.map (·, none) ++
+    ((ctx.zip (c.drop (c.length - ctx.length))).filterMap fun (a, b) =>
+      if a == b then none else some (b, some a))
+
+/-- **The constraints a step added**, from its context `ctx` to its case `c`: those in front of
+`ctx`, where the case is `ctx` with constraints in front, and else every constraint of the case
+the context does not have. -/
+@[expose] def addedBy (ctx c : Ctx Sig) : List (Constraint Sig) :=
+  let k := c.length - ctx.length
+  if ctx.length ≤ c.length && c.drop k == ctx then c.take k else c.filter (!ctx.contains ·)
+
+/-- **A constraint a substitution `x := t` wrote that a step below reads spelled back**: one it
+rewrote by `t` for `?x` alone, with no normal form taken (`Constraint.substitute?`), which the step,
+spelled with `?x` for `t` again (`respellReduction`), reads as the context had it; not one it
+stated in front, nor one whose normal form it took, which no spelling of the step reads (modulo
+Diffie–Hellman, `('g'^~a)^~b` is `'g'^(~a*~b)`, where `t` is `'g'^~a`). -/
+@[expose] def spelledBack (registry : GRuleRegistry Sig) (x : TermMetaId) (t : Sig.GTermPattern) :
+    Constraint Sig × Option (Constraint Sig) → Bool
+  | (_, none) => false
+  | (k, some old) => old.substitute? registry.theory x t == some k
+
+/-- **The nodes the record's probe of a step walks** (`recordStep`): twice the chain's
+(`probeBudget`).  The record probes each step against the draft below it, whose own steps the
+record decided without a walk, so a probe that ends early misses more needs than one of a chain;
+each such miss costs the root's walk a search for the step and a walk of the draft below it
+again (`draftMend`).  On WireGuard's `auth_resp` (fuel 36), probes of 4 nodes left 73 such
+misses, of 8 nodes 36, of 16 nodes 10, the probes then costing more than the misses saved. -/
+@[expose] def recordProbeBudget : Nat := 8
+
+/-- **The draft and the needs of a one-case step**, the move `r` at `ctx`, whose supply is `next`,
+with its case `c`, above the draft `d` of its case's plan and its needs `ns`: a substitution is
+kept where a step below reads a constraint it wrote that no spelling of the step reads before it
+(`spelledBack`), and else left out; either way, the need of a constraint it rewrote is the need of
+the constraint before it.  Any other step is kept where a step below reads a constraint it added,
+or where the first nodes of the walk without it fail (`draftProbe`, as `chainProbed` probes a
+step).  A step kept adds its own reads to the needs. -/
+@[expose] def recordStep (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (next : Supply)
+    (ctx : Ctx Sig) (r : Reduction Sig) (c : Supply × Ctx Sig) (d : DraftPlan Sig)
+    (ns : List (Constraint Sig)) : DraftPlan Sig × List (Constraint Sig) :=
+  match r with
+  | .substitute x t _ =>
+      let ws := substWrites ctx c.2
+      let hits := ws.filter fun w => ns.contains w.1
+      let ns' := ns.filter (fun k => !ws.any (·.1 == k)) ++ hits.filterMap (·.2)
+      if hits.all (spelledBack registry x t) &&
+          (draftProbe registry D (leftPend r []) recordProbeBudget next ctx d).isSome then
+        (.left r d, ns')
+      else (.reduce r [d], ns' ++ stepReads ctx r)
+  | _ =>
+      let added := addedBy ctx c.2
+      if ns.any added.contains ||
+          (draftProbe registry D [] recordProbeBudget next ctx d).isNone then
+        (.reduce r [d], ns.filter (!added.contains ·) ++ stepReads ctx r)
+      else (.left r d, ns)
+
+/-- The needs of the cases of a step with another number of cases than one: what each case's plan
+needs that the step did not add. -/
+@[expose] def casesNeeds (ctx : Ctx Sig) :
+    List (Supply × Ctx Sig) → List (FoundPlan Sig) → List (Constraint Sig)
+  | c :: cs, p :: ps =>
+      let added := addedBy ctx c.2
+      p.below.needs.filter (!added.contains ·) ++ casesNeeds ctx cs ps
+  | _, _ => []
+
 /-- **The plan the search found at a step**, the move `r` at `ctx`, whose supply is `next`, with
 its cases `cs` and the plans of its cases: a one-case step joins the chain at the top of its case's
-plan, with its case, to be settled by the step above it, or at the root; at a step with another
-number of cases, the chain at the top of each case is settled at its case (`settleChains`), and
-the step stands below the chain above it. -/
-@[expose] def foundStep (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (r : Reduction Sig) :
+plan, with its case, to be settled by the step above it, or at the root, where the record fails;
+at a step with another number of cases, the chain at the top of each case is settled at its case
+(`settleChains`) when the plan below is asked for, and the step stands below the chain above it.
+The record (`FoundBelow.draft`, `FoundBelow.needs`) is extended by the step (`recordStep`). -/
+@[expose] def foundStep (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (next : Supply)
+    (ctx : Ctx Sig) (r : Reduction Sig) :
     List (Supply × Ctx Sig) → List (FoundPlan Sig) → FoundPlan Sig
-  | [c], [sub] => { sub with chain := (r, c) :: sub.chain }
-  | cs, subs => { chain := [], below := .reduce r (settleChains registry D cs subs) }
+  | [c], [sub] =>
+      let (d, ns) := recordStep registry D next ctx r c sub.below.draft sub.below.needs
+      { chain := (r, c) :: sub.chain, below := { sub.below with draft := d, needs := ns } }
+  | cs, subs =>
+      { chain := []
+        below := { settled := Thunk.mk fun _ => .reduce r (settleChains registry D cs subs)
+                   draft := .reduce r (subs.map (·.below.draft))
+                   needs := stepReads ctx r ++ casesNeeds ctx cs subs } }
+
+/-- **The plan the search found at `ctx`, settled at the root**, whose supply is `next`: the
+record's draft (`FoundBelow.draft`), walked once from `ctx` as `dropStep` walks a plan, a step
+left out that a failure needs taken back (`draftMend`), where that walk accepts it and its steps'
+data pass the search's tests (`dataKept`); else the chains settled step by step, each at the step
+above it and the root's at the root (`settleChain`), as before the record.
+A plan it returns is one the search keeps where the found plan is (`settleFound_kept`, in
+`Core/Search/CertifyData.lean`). -/
+@[expose] def settleFound (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (next : Supply)
+    (ctx : Ctx Sig) (p : FoundPlan Sig) : Plan Sig :=
+  match draftMend registry D [] [] next ctx p.below.draft with
+  | .ok q => if dataKept q then q else settleChain registry D next ctx p
+  | .error _ => settleChain registry D next ctx p
 
 /-- The number of open leaves that one subtree below an attacker move by the rules or a chain may
 leave before the search explores the subtree's later cases by the steps that cost no fuel only
@@ -2037,16 +2276,15 @@ reaches (`Step.lean`: `decideStep`, `decideStep_toStep`), and its model reads it
 
 /-- **What a step's cases give it**: the plan of the move `r` at `ctx`, whose supply is `next`,
 with its cases `cases` and their plans, as the search hands it up (`foundStep`: the step joins
-the chain at the top of its case's plan where it has one case, and else settles the chain at the
-top of each case's plan, at the case, `settleChain`); or the open leaves of the cases that fail,
+the chain at the top of its case's plan where it has one case, and else starts a new one; either
+way it extends the record, `recordStep`); or the open leaves of the cases that fail,
 each with the step on its path (`combineBranches`); or none, where a case was not explored.
 
 The plan is computed when it is asked for (a `Thunk`), and its cases' plans with it: a search
 that fails anywhere fails at its root, with its leaves, and its plans are never asked for, so a
 subtree that closes below a step whose other case fails costs no minimisation.  A search that
-succeeds asks for its plan once, at its root (`synthPlanE`), and so minimises every chain of
-one-case steps as the search found it, the chains of each case first, and settles the chain at
-its root (`settleChain`). -/
+succeeds asks for its plan once, at its root (`synthPlanE`), and so builds the record from the
+leaves up and walks the plan once at its root (`settleFound`). -/
 @[expose] def stepResult (registry : GRuleRegistry Sig)
     (D : CriteriaData Sig) (next : Supply) (ctx : Ctx Sig) (r : Reduction Sig)
     (cases : List (Supply × Ctx Sig))
@@ -2056,7 +2294,7 @@ its root (`settleChain`). -/
   | .error ls => .error ls
   | .ok subs =>
       if subs.length == cases.length then
-        .ok (Thunk.mk fun _ => foundStep registry D r cases (subs.map (·.get)))
+        .ok (Thunk.mk fun _ => foundStep registry D next ctx r cases (subs.map (·.get)))
       else .error []
 
 /-! ## What the step tactics ask

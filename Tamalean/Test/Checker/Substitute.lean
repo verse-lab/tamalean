@@ -424,7 +424,7 @@ from the plan it hands the kernel where the steps below them check on the contex
 `exp(exp($g, ~x), ~y)`, which the substitution writes in normal form, `exp($g, mult(~x, ~y))`
 (`Constraint.substituteNormal`), as the checker reads the nodes' facts.  The search reads the
 model's graph sources, its table refined by `types`: with substitution `certify` proves the lemma
-by a plan of 388 nodes, with no `rewriteObserved` step (the census); without it, the search runs
+by a plan of 433 nodes, with no `rewriteObserved` step (the census); without it, the search runs
 out of fuel at the default fuel 26, at a chase of the key's `KD` in the spelling the rule wrote. -/
 
 section EndToEnd
@@ -434,11 +434,11 @@ open Tamalean.Test.Reuse.Lemmas Tamalean.Test.Frontend
 
 set_option tamalean.certifyStats true in
 /--
-info: certify: the kernel checks the plan of 388 nodes in 2 pieces: 193 nodes in the goal's declaration, [196] in auxiliary theorems
+info: certify: the kernel checks the plan of 433 nodes in 3 pieces: 37 nodes in the goal's declaration, [198, 200] in auxiliary theorems
 ---
-info: certify: plan of 388 nodes, 143 leaves, all by a reflected closer: clashEquation ×23, groupConflict ×2, irreducibleHead ×8, freshTwiceClash ×49, forbidden pattern 9 ×16, timeGuardClash ×5, cyclicOrder ×18, forbidden pattern 4 ×4, irreducibleClash ×8, atomDistinctClash ×8, syntactic ×2, 2 eager splits, 2 merges, checked over non-redundant traces
+info: certify: plan of 433 nodes, 143 leaves, all by a reflected closer: clashEquation ×23, groupConflict ×2, irreducibleHead ×8, freshTwiceClash ×49, forbidden pattern 9 ×16, timeGuardClash ×5, cyclicOrder ×18, forbidden pattern 4 ×4, irreducibleClash ×8, atomDistinctClash ×8, syntactic ×2, 2 eager splits, 2 merges, checked over non-redundant traces
 ---
-info: certify: census: substitute 48, solveAction 46, splitEq 24, variants 24, irreducibleEq 20, splitAtoms 19, kdBeforeKu 16, solveFor 16, freshUnique 8, nodeEq 7, constructionNormal 4, consumerCollide 4, decomposeFormula 2, kdUnique 2, kuImplicit 2, solvePremise 2, openExistsAction 1; 6 substitute steps right after a source case or table entry; 132 nodes below a fresh name's source, 53 of them below a freshUnique at its case
+info: certify: census: substitute 80, solveAction 46, splitEq 24, variants 24, splitAtoms 21, irreducibleEq 20, kdBeforeKu 16, solveFor 16, freshUnique 13, nodeEq 13, constructionNormal 4, consumerCollide 4, decomposeFormula 2, kdUnique 2, kuImplicit 2, solvePremise 2, openExistsAction 1; 16 substitute steps right after a source case or table entry; 150 nodes below a fresh name's source, 95 of them below a freshUnique at its case
 -/
 #guard_msgs in
 example : ModuloTheory.Holds Dh.registry DHModel.forwardSecrecyFormula := by

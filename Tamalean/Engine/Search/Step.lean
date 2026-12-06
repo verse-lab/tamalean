@@ -510,8 +510,9 @@ leaf's trace is accepted (`SearchGoals.leafTake`), and a tactic that builds no t
 
 mutual
 /-- **The search from a state**, `S`, at which the step's decision is `d`, emitting a minimal plan:
-the steps its own continuation does not need are dropped, a chain of one-case steps at once by the
-step above it (`stepResult`, `settleChain`), when the plan is asked for.  It takes the step
+the one-case steps its own continuation does not need are left out by the record of what each step
+reads, and the plan is walked once at its root (`stepResult`, `foundStep`, `settleFound`), when the
+plan is asked for.  It takes the step
 (`step`): a state it closes is closed; at one where it has no move it asks the stop `take`, and
 stops there with the leaf and what `take` gives (`.error`), or else fails with the leaf; else it
 charges the step's move its fuel (`fuelAfter`: a move that costs none, `Memo.freeStep`, is taken
@@ -671,11 +672,11 @@ the step's decision there. -/
 
 /-- The plan `certify`, `certify_leaf` and `certify_all_traces` hand to the kernel: the one search,
 over today's state (`StateSpec.none`), from the empty memo and the context's ceilings, the supply
-the plan checker starts from (`checkLeafPlan`), emitting a minimal plan, the chain of one-case
-steps at its root settled (`settleChain`); the tactics run it as `synthPlanUntil`, which stops at
-the first leaf with no move whose trace is accepted, where a trace is asked for, or at the first
-leaf with no move, where none is built from a lemma's seed (`certify_all_traces`, and `certify`
-without an attack), and else answers the same.  Every guarded universal of the context is
+the plan checker starts from (`checkLeafPlan`), emitting a minimal plan, settled from the record of
+what each step reads with one walk at its root (`settleFound`); the tactics run it as
+`synthPlanUntil`, which stops at the first leaf with no move whose trace is accepted, where a trace
+is asked for, or at the first leaf with no move, where none is built from a lemma's seed
+(`certify_all_traces`, and `certify` without an attack), and else answers the same.  Every guarded universal of the context is
 instantiated as soon as its guard matches, the negated goal's and the seeded lemmas' alike, as
 Tamarin's simplifier does.  The search runs once: when it fails, it returns the leaves it could
 not close, the report names the most telling (`SearchGoals.pickFailure`), and no other search
@@ -684,7 +685,7 @@ out not to need stays in the plan when later steps open what it added. -/
 @[expose] def synthPlanE (registry : GRuleRegistry Sig)
     (D : CriteriaData Sig) (fuel : Nat) (ctx : Ctx Sig) : Except (List (OpenLeaf Sig)) (Plan Sig) :=
   (goGreedyFrom (StateSpec.none registry D) none fuel (Supply.ofCtx ctx) ctx {}).1.map fun p =>
-    settleChain registry D (Supply.ofCtx ctx) ctx p.get
+    settleFound registry D (Supply.ofCtx ctx) ctx p.get
 
 /-- The plan `synthPlanE` finds, if any. -/
 def synthPlan? (registry : GRuleRegistry Sig)
@@ -701,6 +702,6 @@ empty memo and the context's ceilings, as `synthPlanE` starts: the first leaf wi
   let X := StateSpec.none registry D
   let S := X.start (Supply.ofCtx ctx) ctx {}
   (goUntil X take none fuel S (decideStep X S)).map
-    (·.1.map fun p => settleChain registry D (Supply.ofCtx ctx) ctx p.get)
+    (·.1.map fun p => settleFound registry D (Supply.ofCtx ctx) ctx p.get)
 
 end Tamalean.Core.Refutation.Search

@@ -375,6 +375,8 @@ solve( Secret( ?0, ?1, ?2 ) @ #0 )
         by contradiction
       case 2/3 Register_key+fr+Bob_init+Bob_recvAndSend+isend+irecv+coerce
         [substitute]
+        [substitute]
+        [variants]
         [variants]
         solve( !KU( exp('g', mult(~?8, ~?18)) ) @ #3 )
           case 1/9 Register_key+fr+Alice_init+Alice_send+irecv+coerce
@@ -459,11 +461,16 @@ solve( Secret( ?0, ?1, ?2 ) @ #0 )
     solve( !KU( sign(format('1', $?0, $?1, exp('g', ~?8), ?9), ~?7) ) @ #7 )
       case 1/3 Register_key+fr+Alice_init+Alice_send+Alice_recvAndSend+isend+irecv+coerce
         [substitute]
+        [substitute]
         [variants]
-        solve( !KU( sign(format('0', $?15, $?14, exp('g', ~?18), ?19), ~?17) ) @ #28 )
+        [variants]
+        solve( !KU( sign(format('0', $?15, $?14, exp('g', ~?18), exp('g', ~?8)), ~?17) ) @ #28 )
           case 1/3 Register_key+fr+Alice_init+Alice_send+Alice_recvAndSend+isend+irecv+coerce
             by contradiction
           case 2/3 Register_key+fr+Bob_init+Bob_recvAndSend+isend+irecv+coerce
+            [substitute]
+            [splitAtoms]
+            [substitute]
             solve( !KU( exp('g', mult(~?8, ~?18)) ) @ #3 )
               case 1/9 Register_key+fr+Alice_init+Alice_send+irecv+coerce
                 [splitAtoms]

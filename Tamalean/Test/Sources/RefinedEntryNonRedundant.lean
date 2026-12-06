@@ -373,11 +373,11 @@ run_cmd do
 set_option Elab.async false in
 set_option tamalean.certifyStats true in
 /--
-info: certify: the kernel checks the plan of 354 nodes in 2 pieces: 172 nodes in the goal's declaration, [183] in auxiliary theorems
+info: certify: the kernel checks the plan of 350 nodes in 2 pieces: 169 nodes in the goal's declaration, [182] in auxiliary theorems
 ---
-info: certify: plan of 354 nodes, 142 leaves, all by a reflected closer: clashEquation ×8, freshTwiceClash ×117, openContra ×17, 9 eager splits, 0 merges, checked over non-redundant traces
+info: certify: plan of 350 nodes, 142 leaves, all by a reflected closer: clashEquation ×8, freshTwiceClash ×117, openContra ×17, 9 eager splits, 0 merges, checked over non-redundant traces
 ---
-info: certify: census: substitute 76, freshUnique 44, nodeEq 41, solveAction 32, kuImplicit 9, decomposeFormula 3, openExistsMsg 3, chainUnique 1, openExistsAction 1, openExistsFormula 1, solvePremise 1; 63 substitute steps right after a source case or table entry; 283 nodes below a fresh name's source, 0 of them below a freshUnique at its case
+info: certify: census: substitute 78, nodeEq 40, freshUnique 39, solveAction 32, kuImplicit 9, decomposeFormula 3, openExistsMsg 3, chainUnique 1, openExistsAction 1, openExistsFormula 1, solvePremise 1; 65 substitute steps right after a source case or table entry; 273 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 -/
 #guard_msgs in
 /-- **NSLPK3's `nonce_secrecy`** (Tamarin: 54 steps), by `certify` over the refined entries and the
@@ -385,8 +385,9 @@ frontend's table of premise goals, under the default `maxHeartbeats` and with `E
 the kernel checks its plan in pieces.  The premise entry of `Secret` brings the role's steps and
 set-up with it: the plan solves one premise where the refined table alone leaves it eleven (344
 nodes where it had 348, 142 leaves either way, when the search tested each one-case step on its
-own; 354 nodes since it settles a chain of them at once, ten one-case steps more where a short
-probe missed the failure of a needed step). -/
+own; 354 nodes when it settled a chain of them at once, ten one-case steps more where a short
+probe missed the failure of a needed step; 350 since it settles the plan from a record of what each
+step reads, with one walk at the root). -/
 theorem nonce_secrecy : Lemmas.nonce_secrecy := by
   certify
 
