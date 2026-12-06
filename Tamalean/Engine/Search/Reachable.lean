@@ -63,7 +63,8 @@ def searchCloses (registry : GRuleRegistry Sig)
 /-- **The leaves the search reaches from the context `ctx₀`**, with the criteria's data `D`: the root, with the ceilings of `ctx₀` for its supply, the empty
 bookkeeping and no path, as `synthPlanE` starts; and every case of a move the search may take at
 a leaf it reaches and does not close at once (`searchCloses`), any member of `acceptedMoves`, with
-the case's supply, the bookkeeping updated by the move (`Memo.step`), and the path extended by
+the case's supply, the bookkeeping updated by the move (`Memo.step`) with the case's own
+equations among the source cases' (`Memo.atCase`), and the path extended by
 the step, the index of the case and the number of cases, as `combineBranches` records them.  The
 search takes the one its heuristic picks (`pickedMove?`, `CriteriaData.heuristic`); any
 member is a step here, so the statements over these leaves hold whatever the heuristic.  Inside a
@@ -87,7 +88,8 @@ inductive SearchReachable (registry : GRuleRegistry Sig)
       cases[k]? = some c →
       SearchReachable registry D ctx₀
         { next := c.1, ctx := c.2,
-          memo := Memo.step registry D l.ctx l.memo r l.next,
+          memo :=
+            Memo.atCase registry D l.next l.ctx (Memo.step registry D l.ctx l.memo r l.next) r c,
           fuelOut := false, path := l.path ++ [⟨l.next, l.ctx, r, k, cases.length⟩] }
   /-- The case `c`, the `k`-th, of a substitution of a round at the leaf `l`: the substitution
   tier's move for any equation `?x = t` of the leaf (`RoundMove`), whichever definition the tier
@@ -100,7 +102,8 @@ inductive SearchReachable (registry : GRuleRegistry Sig)
       cases[k]? = some c →
       SearchReachable registry D ctx₀
         { next := c.1, ctx := c.2,
-          memo := Memo.step registry D l.ctx l.memo r l.next,
+          memo :=
+            Memo.atCase registry D l.next l.ctx (Memo.step registry D l.ctx l.memo r l.next) r c,
           fuelOut := false, path := l.path ++ [⟨l.next, l.ctx, r, k, cases.length⟩] }
 
 /-- **The contexts the checker reaches from the seed `ctx₀`**, with the registry's evidence and

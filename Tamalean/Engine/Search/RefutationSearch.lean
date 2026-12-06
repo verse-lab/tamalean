@@ -476,10 +476,12 @@ structure Memo (Sig : GProtocolSignature) where
   (`groupAtomMoves`): one split per pair and path. -/
   atomSplit : List (Sig.GTermPattern × Sig.GTermPattern) := []
   /-- **The equations and sort conditions of the source cases this path used, and of the moves
-  that unify them**: those a case of a graph source (a model's table entry among them) added where
-  the search used the source (`sourceCases?`), and those a move on one of them added
-  (`Memo.caseTarget`), each replaced as the context's are under a substitution.  Recorded only for
-  a heuristic that reads them (`Heuristic.readsSourceCases`). -/
+  that unify them**: those the path's case of a graph source (a model's table entry among them)
+  added where the search used the source (`usesGraphSource`), and those the path's case of a move
+  on one of them added (`Memo.caseTarget`), each once, and each replaced as the context's are
+  under a substitution (`substituteCaseEqs`).  A case records its own, not its siblings'
+  (`Memo.atCase`).  Recorded only for a heuristic that reads them
+  (`Heuristic.readsSourceCases`), whose readers ask only whether a constraint is among them. -/
   caseEqs : List (Constraint Sig) := []
   /-- Substitutions of definitions taken on this path.  One costs no fuel while the path has
   taken fewer than its context has metavariables (`Memo.freeStep`). -/
@@ -581,6 +583,20 @@ def Memo.chainLink (memo : Memo Sig) (ρ : List (TimeMetaId × TimeMetaId)) : Bo
       | .formula (.atom true (.action _ s)) => s == b.2
       | _ => false
 
+/-- **The members of `es` that `old` does not have**, each once, in their order. -/
+def freshConstraints (old es : List (Constraint Sig)) : List (Constraint Sig) :=
+  es.foldl (fun acc e => if old.contains e || acc.contains e then acc else acc ++ [e]) []
+
+/-- **The source cases' equations under `?x := t`** (`Memo.caseEqs`), kept as a set: an entry that
+does not mention `?x` stays as it is, as `Constraint.substituteNormal` leaves it, and each one that
+does is replaced, unless it then equals another entry.  Only the entries that mention `?x` are
+visited twice. -/
+def substituteCaseEqs (T : GTheory Sig) (x : TermMetaId) (t : Sig.GTermPattern)
+    (es : List (Constraint Sig)) : List (Constraint Sig) :=
+  let (moved, kept) := es.partition (·.mentions x)
+  if moved.isEmpty then es
+  else freshConstraints kept (moved.map (Constraint.substituteNormal T x t)) ++ kept
+
 /-- **The memo under a substitution**: what the path's bookkeeping says, said of the context
 with `?x` replaced by `t` (`Reduction.substitute`).  Every pattern it records is replaced as the
 checker replaces it in the context, and written as the checker writes it there: in normal form
@@ -588,7 +604,8 @@ where the substitution changes it (`Constraint.substituteNormal`): a formula it 
 instance it has taken (its formula and what its binders are bound to), what instances added.  So
 what the path has opened stays opened under the new spelling, and gets no second opening.  A fact
 this path has chased is replaced as written: the context reads it off a node, through the rule's
-own pattern.
+own pattern.  The source cases' equations are kept as a set, and only those that mention `?x` are
+replaced (`substituteCaseEqs`).
 Tamarin substitutes its goals with the rest of the constraint system, and a goal keeps its status
 (`substGoals`, `Theory/Constraint/Solver/Reduction.hs`). -/
 def Memo.substitute (T : GTheory Sig) (x : TermMetaId) (t : Sig.GTermPattern) (memo : Memo Sig) :
@@ -610,7 +627,7 @@ def Memo.substitute (T : GTheory Sig) (x : TermMetaId) (t : Sig.GTermPattern) (m
     derived := memo.derived.map (Constraint.substituteNormal T x t)
     hypResiduals := memo.hypResiduals.map fml
     hypDerived := memo.hypDerived.map (Constraint.substituteNormal T x t)
-    caseEqs := memo.caseEqs.map (Constraint.substituteNormal T x t)
+    caseEqs := substituteCaseEqs T x t memo.caseEqs
     -- an equation split on its variants is replaced as the context's is: the defining equation
     -- stays
     variantSplit := memo.variantSplit.map fun (l, r) =>
@@ -736,6 +753,52 @@ theorem graphActionApplies_eq (registry : GRuleRegistry Sig) [RegistryEvidence r
                 split <;> simp_all
       · rfl
 
+/-- **A graph source of the list applies at premise `l` of the node at `t`**, in the context `ctx`
+whose supply is `next`: `graphPremiseCases?` gives cases there (`graphPremiseApplies_eq`).  The test
+is decided without building the cases, as `graphActionApplies` decides it at an action. -/
+def graphPremiseApplies (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+    (sources : List (GraphSource Sig)) (next : Supply) (ctx : Ctx Sig) (t : TimeMetaId)
+    (l : Nat) : Bool :=
+  match sources with
+  | [] => false
+  | _ :: _ =>
+      match (nodesAt ctx t).head? with
+      | some n =>
+          sources.any fun g => match g.useAtPremise? n t l with
+            | some u => match g.cases u ctx with
+              | some cs => g.appliesAt registry next ctx u cs
+              | none => false
+            | none => false
+      | none => false
+
+/-- **`graphPremiseApplies` says where `graphPremiseCases?` gives cases.** -/
+theorem graphPremiseApplies_eq (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+    (sources : List (GraphSource Sig)) (next : Supply) (ctx : Ctx Sig) (t : TimeMetaId)
+    (l : Nat) :
+    graphPremiseApplies registry sources next ctx t l =
+      (graphPremiseCases? registry sources next ctx t l).isSome := by
+  unfold graphPremiseApplies graphPremiseCases?
+  cases sources with
+  | nil => rfl
+  | cons g₀ gs =>
+      dsimp only
+      cases (nodesAt ctx t).head? with
+      | none => rfl
+      | some n =>
+          dsimp only
+          apply any_eq_isSome_findSome?
+          intro g
+          cases g.useAtPremise? n t l with
+          | none => rfl
+          | some u =>
+              simp only [Option.bind_some]
+              unfold GraphSource.casesAt?
+              cases g.cases u ctx with
+              | none => rfl
+              | some cs =>
+                  dsimp only
+                  split <;> simp_all
+
 /-- **A source of the data applies to the logged `KU t` at `s`**: a graph source
 (`graphActionCases?`), an entry of the model's source table among them, whose cases `solveAction`
 then takes, as the plan checker's reduction reads them (`checkReductionFromG`).  Decided without
@@ -764,6 +827,24 @@ def sourceCases? (registry : GRuleRegistry Sig) [RegistryEvidence registry]
   | .solveAction s A => graphActionCases? registry D.graphSources next ctx s A
   | .solvePremise t l => graphPremiseCases? registry D.graphSources next ctx t l
   | _ => none
+
+/-- **The move `r` takes the cases of a graph source** at `ctx`, whose supply is `next`: a source
+of the data applies at its action (`graphActionApplies`) or its premise (`graphPremiseApplies`),
+so that `sourceCases?` gives cases (`usesGraphSource_eq`).  Decided without building them. -/
+def usesGraphSource (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+    (D : CriteriaData Sig) (next : Supply) (ctx : Ctx Sig) : Reduction Sig → Bool
+  | .solveAction s A => graphActionApplies registry D.graphSources next ctx s A
+  | .solvePremise t l => graphPremiseApplies registry D.graphSources next ctx t l
+  | _ => false
+
+/-- `usesGraphSource` says where `sourceCases?` gives cases. -/
+theorem usesGraphSource_eq (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+    (D : CriteriaData Sig) (next : Supply) (ctx : Ctx Sig) (r : Reduction Sig) :
+    usesGraphSource registry D next ctx r = (sourceCases? registry D next ctx r).isSome := by
+  cases r
+  case solveAction s A => exact graphActionApplies_eq ..
+  case solvePremise t l => exact graphPremiseApplies_eq ..
+  all_goals rfl
 
 /-- **The equations and sort conditions of the case `c` of a move at `ctx` that `ctx` does not
 have**: those the case added, or that it put in place of one of the context's. -/
@@ -806,9 +887,8 @@ bookkeeping, and, when `r` is an instance (or the opening of its residual) or wo
 led to, what it adds counts as derived from instances too, and, apart, from the induction
 hypothesis where the instance is one of it (`CriteriaData.hypotheses`).  The origin of a logged
 `KU` that no source of the data solves (`sourceApplies`), at a slot without a rule, is a chase by the rules
-(`Memo.rawChases`).  For a heuristic that reads them (`Heuristic.readsSourceCases`), the
-equations and sort conditions a source's case adds, and those a move on one of them adds
-(`Memo.caseTarget`), are the source cases' (`Memo.caseEqs`). -/
+(`Memo.rawChases`).  The equations of the source cases are each case's, recorded where the case's
+state is built (`Memo.atCase`). -/
 def Memo.update (registry : GRuleRegistry Sig)
     (D : CriteriaData Sig) (ctx : Ctx Sig) (memo : Memo Sig) (r : Reduction Sig)
     (next : Supply := Supply.ofCtx ctx) : Memo Sig :=
@@ -822,16 +902,6 @@ def Memo.update (registry : GRuleRegistry Sig)
         if hasRuleAt ctx s || sourceApplies registry D next ctx s t then memo'
         else { memo' with rawChases := memo'.rawChases + 1 }
     | _ => memo'
-  -- the equations and sort conditions of a source's case, and those a move on one of them adds
-  let memo' := if !D.heuristic.readsSourceCases then memo' else
-    let kids := match sourceCases? registry D next ctx r with
-      | some cs => cs
-      | none =>
-          if memo.caseTarget registry.theory r then
-            (checkReductionFromG registry D next ctx r).getD []
-          else []
-    if kids.isEmpty then memo'
-    else { memo' with caseEqs := kids.flatMap (fun c => addedEqs ctx c.2) ++ memo'.caseEqs }
   let instanceStep := match r with
     | .instantiate _ _ _ => true
     | .decomposeFormula φ | .openExistsAction φ | .openExistsFormula φ | .openExistsMsg φ =>
@@ -858,6 +928,48 @@ def Memo.update (registry : GRuleRegistry Sig)
       hypDerived := Ctx.sourceView (kids.flatMap (fun c => c.take (c.length - ctx.length)))
         ++ memo'.hypDerived }
   else memo'
+
+/-- **The move `r` at `ctx`, whose supply is `next`, records its cases' equations**, on the path
+whose bookkeeping is `memo`: the heuristic reads them (`Heuristic.readsSourceCases`), and `r` takes
+the cases of a graph source (`usesGraphSource`) or works on an equation of the source cases on this
+path (`Memo.caseTarget`). -/
+def Memo.recordsCases (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (next : Supply)
+    (ctx : Ctx Sig) (memo : Memo Sig) (r : Reduction Sig) : Bool :=
+  D.heuristic.readsSourceCases &&
+    (usesGraphSource registry D next ctx r || memo.caseTarget registry.theory r)
+
+/-- **The bookkeeping `memo` at the case `c` of a move at `ctx`**, where `record` says whether the
+move records its cases' equations (`Memo.recordsCases`): the equations and sort conditions the case
+added (`addedEqs`) and the source cases' do not have yet are recorded among them.  Only
+`Memo.caseEqs` changes. -/
+def Memo.atCaseIf (memo : Memo Sig) (record : Bool) (ctx : Ctx Sig) (c : Supply × Ctx Sig) :
+    Memo Sig :=
+  { memo with caseEqs :=
+      if record then freshConstraints memo.caseEqs (addedEqs ctx c.2) ++ memo.caseEqs
+      else memo.caseEqs }
+
+/-- `Memo.atCaseIf` keeps the run of steps that cost no fuel. -/
+@[simp] theorem Memo.atCaseIf_freeRun (memo : Memo Sig) (record : Bool) (ctx : Ctx Sig)
+    (c : Supply × Ctx Sig) : (memo.atCaseIf record ctx c).freeRun = memo.freeRun := rfl
+
+/-- **The path's bookkeeping at the case `c` of the move `r`** taken at `ctx`, whose supply is
+`next`, where the move leaves `memo` (`Memo.step`): where the move records its cases' equations
+(`Memo.recordsCases`), those the case `c` added (`addedEqs`) are among the source cases'
+(`Memo.caseEqs`); else `memo`.  So a case records its own equations, not its siblings', which
+are over names its context never has: Tamarin solves a source case's equations in that case only,
+as it applies the source (`refineSubst`, `Theory/Constraint/Solver/Sources.hs:319-322`).  The
+search decides whether the move records them once for all its cases (`Red.apply`).  Only
+`Memo.caseEqs` changes (`Memo.atCase_freeRun`), which the heuristic's order
+(`Candidate.sourceCase`) and this recording read, and no soundness or completeness statement. -/
+def Memo.atCase (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (next : Supply)
+    (ctx : Ctx Sig) (memo : Memo Sig) (r : Reduction Sig) (c : Supply × Ctx Sig) : Memo Sig :=
+  memo.atCaseIf (memo.recordsCases registry D next ctx r) ctx c
+
+/-- **A case's bookkeeping has the move's run of steps that cost no fuel**: the termination measure
+reads the move's (`Memo.step_lt`). -/
+@[simp] theorem Memo.atCase_freeRun (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
+    (next : Supply) (ctx : Ctx Sig) (memo : Memo Sig) (r : Reduction Sig) (c : Supply × Ctx Sig) :
+    (Memo.atCase registry D next ctx memo r c).freeRun = memo.freeRun := rfl
 
 /-! ## Terms after the context's definitions
 

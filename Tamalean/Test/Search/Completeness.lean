@@ -1920,8 +1920,9 @@ private def walk : Nat → Supply → Ctx FstLemma.protocolSig → Memo FstLemma
   | 0, next, ctx, memo => some (next, ctx, memo)
   | n + 1, next, ctx, memo =>
       match searchStep FstLemma.registry {} next ctx memo with
-      | .move r ((next', ctx') :: _) =>
-          walk n next' ctx' (Memo.step FstLemma.registry {} ctx memo r next)
+      | .move r (c :: _) =>
+          walk n c.1 c.2 (Memo.atCase FstLemma.registry {} next ctx
+            (Memo.step FstLemma.registry {} ctx memo r next) r c)
       | _ => none
 
 /-! The search opens the two existentials and the conjunction; at the leaf with `⊥` its first

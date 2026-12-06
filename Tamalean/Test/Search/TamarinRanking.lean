@@ -812,16 +812,24 @@ private def sourced (h : Heuristic S) : CriteriaData S :=
 /-- The origin of `KU('g'^?0)` at `#0`, which the source solves. -/
 private def origin : Reduction S := .solveAction ⟨0⟩ (.KU (gExp (mv 0)))
 
-/-- The source's one case at `knows`. -/
-private def caseCtx : Ctx S :=
+/-- The source's one case at `knows`, with its supply. -/
+private def theCase : Supply × Ctx S :=
   match Search.sourceCases? registry (sourced (.tamarinSmart registry)) (Supply.ofCtx knows) knows
       origin with
-  | some [(_, c)] => c
-  | _ => []
+  | some [c] => c
+  | _ => (Supply.ofCtx knows, [])
 
-/-- The path's bookkeeping after the origin, under Tamarin's ranking. -/
-private def caseMemo : Search.Memo S :=
-  Search.Memo.update registry (sourced (.tamarinSmart registry)) knows {} origin
+/-- The source's one case at `knows`. -/
+private def caseCtx : Ctx S := theCase.2
+
+/-- The path's bookkeeping at the case after the origin, under the heuristic `h`: the move's
+(`Memo.update`), with the case's equations (`Memo.atCase`). -/
+private def memoAtCase (h : Heuristic S) : Search.Memo S :=
+  Search.Memo.atCase registry (sourced h) (Supply.ofCtx knows) knows
+    (Search.Memo.update registry (sourced h) knows {} origin) origin theCase
+
+/-- The path's bookkeeping at the case after the origin, under Tamarin's ranking. -/
+private def caseMemo : Search.Memo S := memoAtCase (.tamarinSmart registry)
 
 /-- Tamarin's ranking's key of the move `r` at `caseCtx`, on the path whose bookkeeping is
 `memo`. -/
@@ -834,10 +842,13 @@ private def caseKey (memo : Search.Memo S) (r : Reduction S) : List Int :=
   | none => []
 
 -- the case adds `exp('g', ?1) = exp('g', ?0)`, its local `?2` renamed above the context's names;
--- the path records it under Tamarin's ranking, and not under the search's own order
+-- the case's path records it under Tamarin's ranking, and not under the search's own order; the
+-- move records no case's equations, each case records its own
 #guard caseCtx == Constraint.eqTerm (gExp (mv 1)) (gExp (mv 0)) :: knows
 #guard caseMemo.caseEqs == [Constraint.eqTerm (gExp (mv 1)) (gExp (mv 0))]
-#guard (Search.Memo.update registry (sourced .searchOrder) knows {} origin).caseEqs == []
+#guard (memoAtCase .searchOrder).caseEqs == []
+#guard
+  (Search.Memo.update registry (sourced (.tamarinSmart registry)) knows {} origin).caseEqs == []
 -- the splits on the variants of either side of the case's equation have class `0`; that on the
 -- `KU`'s own term, where it stands, keeps the class of a small split (`9`), as they would with no
 -- record of the case
@@ -846,11 +857,31 @@ private def caseKey (memo : Search.Memo S) (r : Reduction S) : List Int :=
 #guard caseKey caseMemo (.variants (gExp (mv 0)) (gExp (mv 0))) == [0, 0, 0, -9, -2, 0]
 #guard caseKey {} (.variants (gExp (mv 1)) (gExp (mv 0))) == [0, 0, 0, -9, -1, 0]
 -- the equations a move on the case's equation adds are the case's too: the split on the variants
--- of `'g'^?1` adds `?1 = 1` and `'g' = 'g'^?0` in its case for the neutral exponent
+-- of `'g'^?1` adds `?1 = 1` and `'g' = 'g'^?0` in its case for the neutral exponent, and that
+-- case's path records them
 #guard
-  let memo := Search.Memo.update registry (sourced (.tamarinSmart registry)) caseCtx caseMemo
-    (.variants (gExp (mv 1)) (gExp (mv 0)))
-  memo.caseEqs.length == 3 && memo.caseEqs.contains (Constraint.eqTerm (.const "g") (gExp (mv 0)))
+  let D := sourced (.tamarinSmart registry)
+  let r : Reduction S := .variants (gExp (mv 1)) (gExp (mv 0))
+  let next := Supply.ofCtx caseCtx
+  let neutral := Constraint.eqTerm (.const "g") (gExp (mv 0))
+  match ((Search.prunedCasesR registry D next caseCtx r).getD []).find? (·.2.contains neutral) with
+  | some c =>
+      let memo := Search.Memo.atCase registry D next caseCtx
+        (Search.Memo.update registry D caseCtx caseMemo r) r c
+      memo.caseEqs.length == 3 && memo.caseEqs.contains neutral
+  | none => false
+-- and that case's alone: the path of another case of the split does not record them
+#guard
+  let D := sourced (.tamarinSmart registry)
+  let r : Reduction S := .variants (gExp (mv 1)) (gExp (mv 0))
+  let next := Supply.ofCtx caseCtx
+  let neutral := Constraint.eqTerm (.const "g") (gExp (mv 0))
+  match ((Search.prunedCasesR registry D next caseCtx r).getD []).find? (!·.2.contains neutral) with
+  | some c =>
+      let memo := Search.Memo.atCase registry D next caseCtx
+        (Search.Memo.update registry D caseCtx caseMemo r) r c
+      !memo.caseEqs.contains neutral
+  | none => false
 
 /-- The moves at `ctx` (`caseCtx` unless given), on the path whose bookkeeping is `memo`, in the
 order of Tamarin's ranking with an oracle that ranks the attacker's knowledge and nothing else:

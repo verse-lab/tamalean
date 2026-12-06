@@ -1041,7 +1041,7 @@ theorem goGreedyTree_leaves {registry : GRuleRegistry Sig} {D : CriteriaData Sig
           else budget) fuel k subs ht.subs
       have hchild : ∀ i c, cases[i]? = some c →
           SearchReachable registry D ctx₀ (OpenLeaf.at c.1 c.2
-            (Memo.step registry D S.ctx S.memo r S.next)
+            (Memo.atCase registry D S.next S.ctx (Memo.step registry D S.ctx S.memo r S.next) r c)
             (pre ++ [⟨S.next, S.ctx, r, i, cases.length⟩])) :=
         fun i c hc => hmove.elim (fun ⟨hopen, hmem⟩ => SearchReachable.step hreach hopen hmem hc)
           fun hr => SearchReachable.substitute hreach hr hc

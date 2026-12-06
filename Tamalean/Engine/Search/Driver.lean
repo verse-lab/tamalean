@@ -1092,7 +1092,7 @@ such steps in a row (`Memo.freeRun`). -/
 /-- **The path's bookkeeping after the move `r`** at `ctx`, whose supply is `next`: what the move
 records (`Memo.update`), and the run of steps that cost no fuel, which the move extends where it
 costs none and ends where it costs some (`Memo.freeStep`).  The search takes it, and so does
-`SearchReachable`. -/
+`SearchReachable`, each case with its own equations added (`Memo.atCase`). -/
 @[expose] def Memo.step (registry : GRuleRegistry Sig)
     (D : CriteriaData Sig) (ctx : Ctx Sig) (memo : Memo Sig) (r : Reduction Sig) (next : Supply) :
     Memo Sig :=
@@ -2113,17 +2113,19 @@ unexplored ones too, starts from its context's ceilings, as in `outline`. -/
         | none => (.stuck { next, ctx, memo, fuelOut := true }, spend)
         | some fuel' =>
         let memo' := Memo.step registry D ctx memo r next
+        let record := memo'.recordsCases registry D next ctx r
         let budget := if outer.isNone && rawMove registry D ctx next r then some rawLeafBound
           else outer
         let (subs, left) := cases.foldl
           (fun (acc : List (Outline Sig) × Option Nat) c =>
           match acc.2 with
           | some 0 =>
-              (acc.1 ++ [.stuck { next := Supply.ofCtx c.2, ctx := c.2, memo := memo',
+              (acc.1 ++ [.stuck { next := Supply.ofCtx c.2, ctx := c.2,
+                                  memo := memo'.atCaseIf record ctx c,
                                   fuelOut := false, unexplored := true }],
                 some 0)
           | b =>
-              let (o, b') := outlineB registry D b fuel' c.2 memo'
+              let (o, b') := outlineB registry D b fuel' c.2 (memo'.atCaseIf record ctx c)
               (acc.1 ++ [o], b')) ([], budget)
         -- a budget this step opened is its cases' alone
         let left := if outer.isNone then none else left
@@ -2134,7 +2136,9 @@ unexplored ones too, starts from its context's ceilings, as in `outline`. -/
             (.closed ctx (dropStep registry D.withoutPatterns next ctx (.reduce r ps)), left)
         | none => (.step r subs, left)
 termination_by (fuel, freeRunBound - memo.freeRun, 0, 0)
-decreasing_by exact Memo.step_lt (D := D) (next := next) _h _ _ _ _
+decreasing_by
+  simp only [Memo.atCaseIf_freeRun]
+  exact Memo.step_lt (D := D) (next := next) _h _ _ _ _
 
 /-- The plan search (`synthPlanE`), keeping the leaves it cannot close open instead of failing,
 one move at a time: a leaf where no

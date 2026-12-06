@@ -36,7 +36,9 @@ example {Sig : GProtocolSignature} {registry : GRuleRegistry Sig} {D : CriteriaD
     (hmem : (r, cases) ∈ Search.acceptedMoves registry D l.ctx l.memo l.next)
     (hk : cases[k]? = some c) :
     Search.SearchReachable registry D ctx₀
-      { next := c.1, ctx := c.2, memo := Search.Memo.step registry D l.ctx l.memo r l.next,
+      { next := c.1, ctx := c.2,
+        memo := Search.Memo.atCase registry D l.next l.ctx
+          (Search.Memo.step registry D l.ctx l.memo r l.next) r c,
         fuelOut := false, path := l.path ++ [⟨l.next, l.ctx, r, k, cases.length⟩] } :=
   .step hl hopen hmem hk
 
