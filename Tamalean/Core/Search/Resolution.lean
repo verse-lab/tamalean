@@ -425,10 +425,12 @@ theorem acyclic_cons {d : TermMetaId × Sig.GTermPattern}
           · exact back c hc h'
         · exact hmm rfl
 
+variable {sorted : List TermMetaId}
+
 /-- **Accepting an equation as a definition adds no cycle** (`addDef`): its metavariable is
 undefined, and not in what the right-hand side resolves to. -/
 theorem addDef_acyclic {defs : List (TermMetaId × Sig.GTermPattern)} (hac : DefsAcyclic defs)
-    (e : Sig.GTermPattern × Sig.GTermPattern) : DefsAcyclic (addDef defs e) := by
+    (e : Sig.GTermPattern × Sig.GTermPattern) : DefsAcyclic (addDef sorted defs e) := by
   unfold addDef
   split
   · exact hac
@@ -442,11 +444,12 @@ theorem addDef_acyclic {defs : List (TermMetaId × Sig.GTermPattern)} (hac : Def
 /-- **The definitions of a context have no cycle.** -/
 theorem ctxDefs_acyclic (T : GTheory Sig) (ctx : Ctx Sig) : DefsAcyclic (ctxDefs T ctx) := by
   have h : ∀ (l : List (Sig.GTermPattern × Sig.GTermPattern)) defs, DefsAcyclic defs →
-      DefsAcyclic (l.foldl addDef defs) := by
+      DefsAcyclic (l.foldl (addDef (sortedMetas ctx)) defs) := by
     intro l
     induction l with
     | nil => exact fun _ h => h
     | cons e l ih => exact fun defs h => ih _ (addDef_acyclic h e)
+  rw [ctxDefs_eq_foldl]
   refine h _ [] fun x hx => ?_
   obtain ⟨b, hb, -⟩ := Relation.TransGen.head'_iff.mp hx
   simp [DefStep, hasDef] at hb

@@ -339,10 +339,12 @@ theorem acceptedMoves_ne_nil_of_aligned {registry : GRuleRegistry Sig}
 
 /-! ## A definition read off an equation between pairs -/
 
+variable {sorted : List TermMetaId}
+
 /-- A definition reads one equation of the context, in one orientation or the other. -/
 theorem orientWith_eq_some {defs : List (TermMetaId × Sig.GTermPattern)}
     {p : Sig.GTermPattern × Sig.GTermPattern} {d : TermMetaId × Sig.GTermPattern}
-    (h : orientWith defs p = some d) : p = (.metaVar d.1, d.2) ∨ p = (d.2, .metaVar d.1) := by
+    (h : orientWith sorted defs p = some d) : p = (.metaVar d.1, d.2) ∨ p = (d.2, .metaVar d.1) := by
   obtain ⟨a, b⟩ := p
   unfold orientWith at h
   split at h <;> (repeat' split at h) <;> first | (cases h; done) | (cases h; simp_all)
@@ -351,7 +353,7 @@ theorem orientWith_eq_some {defs : List (TermMetaId × Sig.GTermPattern)}
 definitions of equations of the list. -/
 theorem mem_foldl_addDef :
     ∀ (ps : List (Sig.GTermPattern × Sig.GTermPattern)) (defs : List (TermMetaId × Sig.GTermPattern))
-      (d : TermMetaId × Sig.GTermPattern), d ∈ ps.foldl addDef defs →
+      (d : TermMetaId × Sig.GTermPattern), d ∈ ps.foldl (addDef sorted) defs →
       d ∈ defs ∨ ((.metaVar d.1 : Sig.GTermPattern), d.2) ∈ ps ∨ (d.2, .metaVar d.1) ∈ ps
   | [], defs, d, h => .inl h
   | p :: ps, defs, d, h => by
@@ -376,7 +378,7 @@ carrier normalizes argument-wise (`ctxEqPairs`), in one orientation or the other
 theorem mem_ctxEqPairs_of_mem_ctxDefs {T : GTheory Sig} {ctx : Ctx Sig} {x : TermMetaId}
     {t : Sig.GTermPattern} (h : (x, t) ∈ ctxDefs T ctx) :
     (.metaVar x, t) ∈ ctxEqPairs T ctx ∨ (t, .metaVar x) ∈ ctxEqPairs T ctx := by
-  unfold ctxDefs at h
+  rw [ctxDefs_eq_foldl] at h
   rcases mem_foldl_addDef _ [] _ h with h | h | h
   · cases h
   · exact .inl (List.mem_reverse.mp h)

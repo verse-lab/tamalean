@@ -315,10 +315,17 @@ private def asSubstitution :
 -- `~?0 = 'g'^?1` as a fresh name against an exponentiation
 #guard (Search.substitutionMove? registry eager
   [Constraint.observed (got (mv 0)) ⟨1⟩, isFresh (mv 0), eq (mv 0) (expP g (mv 1))]).isNone
--- defined as another metavariable, it is substituted, and the sort is the other's
+-- equal to a message, it is the message that is defined, as the sorted one, whatever the indices
+-- (Tamarin's `unifyRaw` eliminates the variable of the more general sort)
 #guard (Search.substitutionMove? registry eager
-  [Constraint.observed (got (mv 1)) ⟨1⟩, isFresh (mv 1), eq (mv 1) (mv 0)]).bind asSubstitution ==
-    some (1, mv 0, [[Constraint.observed (got (mv 0)) ⟨1⟩, isFresh (mv 0), eq (mv 1) (mv 0)]])
+  [Constraint.observed (got (mv 0)) ⟨1⟩, isFresh (mv 1), eq (mv 1) (mv 0)]).bind asSubstitution ==
+    some (0, mv 1, [[Constraint.observed (got (mv 1)) ⟨1⟩, isFresh (mv 1), eq (mv 1) (mv 0)]])
+-- equal to another sorted metavariable, the higher is substituted, and the sort is the other's
+#guard (Search.substitutionMove? registry eager
+  [Constraint.observed (got (mv 1)) ⟨1⟩, isFresh (mv 1), isFresh (mv 0), eq (mv 1) (mv 0)]).bind
+    asSubstitution ==
+    some (1, mv 0,
+      [[Constraint.observed (got (mv 0)) ⟨1⟩, isFresh (mv 0), isFresh (mv 0), eq (mv 1) (mv 0)]])
 
 -- **the memo follows**: a fact the path has chased is chased under the new spelling
 #guard

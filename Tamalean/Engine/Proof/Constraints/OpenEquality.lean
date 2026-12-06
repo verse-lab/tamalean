@@ -117,15 +117,28 @@ def resolveNorm (T : GTheory Sig) (defs : List (TermMetaId × Sig.GTermPattern))
     (p : Sig.GTermPattern) : Sig.GTermPattern :=
   normNodeTerm T (resolveN defs (defs.length + 1) p)
 
-/-- Read one equation as a candidate definition, given the definitions accepted so far.
-Between two metavariables, the undefined one is defined as the defined one; if neither is
-defined, the higher as the lower. -/
-def orientWith (defs : List (TermMetaId × Sig.GTermPattern)) :
+/-- **The metavariables the context sorts**: those with a sort condition of their own,
+`isFresh(?m)` or `isConst(?m)`.  The others are messages. -/
+def sortedMetas (ctx : Ctx Sig) : List TermMetaId :=
+  ctx.filterMap fun c => match c with
+    | .termCondition (.isFresh (.metaVar m)) | .termCondition (.isConst (.metaVar m)) => some m
+    | _ => none
+
+/-- Read one equation as a candidate definition, given the definitions accepted so far and the
+metavariables the context sorts (`sortedMetas`).  Between two metavariables, the undefined one is
+defined as the defined one.  If neither is defined, the side is Tamarin's
+(`unifyRaw`, `lib/term/src/Term/Unification.hs:273-281`): of a sorted metavariable and a
+message, the message is defined as the sorted one, the variable of the more general sort going;
+of two of one kind, the higher as the lower.  So which of two undefined metavariables is defined
+depends on the two and their sorts only, not on the definitions read before. -/
+def orientWith (sorted : List TermMetaId) (defs : List (TermMetaId × Sig.GTermPattern)) :
     Sig.GTermPattern × Sig.GTermPattern → Option (TermMetaId × Sig.GTermPattern)
   | (.metaVar a, .metaVar b) =>
       if a = b then none
       else if hasDef defs a then (if hasDef defs b then none else some (b, .metaVar a))
       else if hasDef defs b then some (a, .metaVar b)
+      else if sorted.contains a != sorted.contains b then
+        (if sorted.contains a then some (b, .metaVar a) else some (a, .metaVar b))
       else if b.val < a.val then some (a, .metaVar b) else some (b, .metaVar a)
   | (.metaVar a, t) => some (a, t)
   | (t, .metaVar b) => some (b, t)
@@ -133,17 +146,111 @@ def orientWith (defs : List (TermMetaId × Sig.GTermPattern)) :
 
 /-- Accept one equation as a definition, unless its metavariable is already defined or the
 definition would be cyclic. -/
-def addDef (defs : List (TermMetaId × Sig.GTermPattern))
+def addDef (sorted : List TermMetaId) (defs : List (TermMetaId × Sig.GTermPattern))
     (p : Sig.GTermPattern × Sig.GTermPattern) : List (TermMetaId × Sig.GTermPattern) :=
-  match orientWith defs p with
+  match orientWith sorted defs p with
   | none => defs
   | some d =>
       if hasDef defs d.1 || (resolveN defs (defs.length + 1) d.2).metas.contains d.1 then defs
       else d :: defs
 
-/-- The definitions a context supplies, read from its equations oldest first. -/
+/-- The two metavariables of an equation between metavariables, and none of any other equation.
+The side `orientWith` picks for an equation depends only on the sorts of these
+(`orientWith_congr`). -/
+def pairMetas : Sig.GTermPattern × Sig.GTermPattern → List TermMetaId
+  | (.metaVar a, .metaVar b) => [a, b]
+  | _ => []
+
+/-- The equation's own metavariables (`pairMetas`) that are in `sorted`.  The list is made of the
+equation's metavariables, not of `sorted`, and `orientWith` reads the same from it as from
+`sorted` (`pairSorted_contains`). -/
+def pairSorted (sorted : List TermMetaId) : Sig.GTermPattern × Sig.GTermPattern → List TermMetaId
+  | (.metaVar a, .metaVar b) =>
+      match sorted.contains a, sorted.contains b with
+      | true, true => [a, b]
+      | true, false => [a]
+      | false, true => [b]
+      | false, false => []
+  | _ => []
+
+/-- **`k` applied to the equations, each paired with its sorted metavariables** (`pairSorted`),
+after `acc` reversed (`withPairSorted_eq`).  Each equation's sorted metavariables are worked out
+when the scan reaches it, so the list `k` receives is made of the equations and their
+metavariables alone. -/
+def withPairSorted {α : Type} (sorted : List TermMetaId)
+    (k : List (List TermMetaId × (Sig.GTermPattern × Sig.GTermPattern)) → α) :
+    List (Sig.GTermPattern × Sig.GTermPattern) →
+      List (List TermMetaId × (Sig.GTermPattern × Sig.GTermPattern)) → α
+  | [], acc => k acc.reverse
+  | p :: ps, acc => match pairSorted sorted p with
+    | [] => withPairSorted sorted k ps (([], p) :: acc)
+    | m :: ms => withPairSorted sorted k ps ((m :: ms, p) :: acc)
+
+/-- The definitions a context supplies, read from its equations oldest first, each oriented by
+the context's sorts (`sortedMetas`, `orientWith`), as `ctxDefs_eq_foldl` states.
+
+Each equation is read with the sorted metavariables among its own (`pairSorted`), so the context
+is searched for sort conditions only when it has an equation between two metavariables.  This
+matters for the kernel, which evaluates `ctxDefs` lazily and reuses what it has evaluated for
+equal terms.  The definitions read off the first equations are then terms made of these
+equations and the sorts of their metavariables alone, so every context whose equations begin
+with the same ones reuses them (a context and its successors, its expansion).  With the term
+`sortedMetas ctx` in every step of the fold, as in `ctxDefs_eq_foldl`, no two contexts would
+reuse them. -/
 def ctxDefs (T : GTheory Sig) (ctx : Ctx Sig) : List (TermMetaId × Sig.GTermPattern) :=
-  (ctxEqPairs T ctx).reverse.foldl addDef []
+  withPairSorted (sortedMetas ctx) (fun qs => qs.foldl (fun defs q => addDef q.1 defs q.2) [])
+    (ctxEqPairs T ctx).reverse []
+
+theorem withPairSorted_eq {α : Type} (sorted : List TermMetaId)
+    (k : List (List TermMetaId × (Sig.GTermPattern × Sig.GTermPattern)) → α) :
+    ∀ (ps : List (Sig.GTermPattern × Sig.GTermPattern))
+      (acc : List (List TermMetaId × (Sig.GTermPattern × Sig.GTermPattern))),
+      withPairSorted sorted k ps acc = k (acc.reverse ++ ps.map fun p => (pairSorted sorted p, p))
+  | [], acc => by simp [withPairSorted]
+  | p :: ps, acc => by
+      have ih := withPairSorted_eq sorted k ps
+      simp only [withPairSorted]
+      split <;> simp_all
+
+/-- `orientWith` reads the sorted metavariables only through the membership of the equation's
+metavariables (`pairMetas`). -/
+theorem orientWith_congr {s s' : List TermMetaId} {defs : List (TermMetaId × Sig.GTermPattern)}
+    {p : Sig.GTermPattern × Sig.GTermPattern}
+    (h : ∀ m ∈ pairMetas p, s.contains m = s'.contains m) :
+    orientWith s defs p = orientWith s' defs p := by
+  obtain ⟨l, r⟩ := p
+  cases l <;> cases r <;> simp_all [orientWith, pairMetas]
+
+/-- `pairSorted` keeps the membership of the equation's metavariables. -/
+theorem pairSorted_contains (sorted : List TermMetaId) (p : Sig.GTermPattern × Sig.GTermPattern) :
+    ∀ m ∈ pairMetas p, (pairSorted sorted p).contains m = sorted.contains m := by
+  obtain ⟨l, r⟩ := p
+  cases l <;> cases r <;> simp only [pairMetas, List.not_mem_nil, false_imp_iff, implies_true]
+  rename_i a b
+  intro m hm
+  simp only [List.mem_cons, List.not_mem_nil, or_false] at hm
+  simp only [pairSorted]
+  cases ha : sorted.contains a <;> cases hb : sorted.contains b <;>
+    rcases hm with rfl | rfl <;> simp_all <;> rintro rfl <;> contradiction
+
+/-- Reading each equation with its own sorted metavariables gives the fold with all of them. -/
+theorem foldl_pairSorted (sorted : List TermMetaId) :
+    ∀ (ps : List (Sig.GTermPattern × Sig.GTermPattern))
+      (defs : List (TermMetaId × Sig.GTermPattern)),
+      (ps.map fun p => (pairSorted sorted p, p)).foldl (fun defs q => addDef q.1 defs q.2) defs =
+        ps.foldl (addDef sorted) defs
+  | [], _ => rfl
+  | p :: ps, defs => by
+      have hp : addDef (pairSorted sorted p) defs p = addDef sorted defs p := by
+        simp only [addDef, orientWith_congr (pairSorted_contains sorted p)]
+      simp only [List.map_cons, List.foldl_cons, hp]
+      exact foldl_pairSorted sorted ps _
+
+/-- **The definitions a context supplies, as the fold of `addDef` over its equations**, oldest
+first, with its sorted metavariables. -/
+theorem ctxDefs_eq_foldl (T : GTheory Sig) (ctx : Ctx Sig) :
+    ctxDefs T ctx = (ctxEqPairs T ctx).reverse.foldl (addDef (sortedMetas ctx)) [] := by
+  rw [ctxDefs, withPairSorted_eq, List.reverse_nil, List.nil_append, foldl_pairSorted]
 
 /-- A list of metavariables together with what the definitions resolve each to, when that is
 a metavariable.  A property of normalized values that the list's metavariables have (a

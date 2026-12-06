@@ -86,9 +86,9 @@ source_table raw for registry goals [signP] fuel 0
 
 /--
 info: KU(sign(?0, ?1)): 4 cases
-  [Alice_recvAndSend] KU(sign(format($1, $?4, $?5, ?9, exp($g, ~?8)), ~?1)) by coerce | Alice_recvAndSend sends Out(sign(format($1, $?4, $?5, ?9, exp($g, ~?8)), ~?1)) | premises from Alice_send, Alice_init, Register_key, Register_key | open KU: sign(format($0, $?5, $?4, exp($g, ~?8), ?9), ~?7)
+  [Alice_recvAndSend] KU(sign(format($1, $?4, $?5, ?9, exp($g, ~?8)), ~?6)) by coerce | Alice_recvAndSend sends Out(sign(format($1, $?4, $?5, ?9, exp($g, ~?8)), ~?6)) | premises from Alice_send, Alice_init, Register_key, Register_key | open KU: sign(format($0, $?5, $?4, exp($g, ~?8), ?9), ~?7)
   [Alice_recvAndSend] KU(sign(?0, ?1)) by coerce | Alice_recvAndSend sends Out(sign(format($1, $?4, $?5, ?9, exp($g, ~?8)), ~?6)) | premises from Alice_send, Alice_init, Register_key, Register_key | chain kd_extract, kd_ex4 | open KU: sign(format($0, $?5, $?4, exp($g, ~?8), ?9), ~?7) | chain left: (#18, 0) ~~> (#0, 0) waits at ?9
-  [Bob_recvAndSend] KU(sign(format($0, $?4, $?5, ?9, exp($g, ~?8)), ~?1)) by coerce | Bob_recvAndSend sends Out(sign(format($0, $?4, $?5, ?9, exp($g, ~?8)), ~?1)) | premises from Bob_init, Register_key, Register_key | open KU: — | KU that is no goal: ?9
+  [Bob_recvAndSend] KU(sign(format($0, $?4, $?5, ?9, exp($g, ~?8)), ~?6)) by coerce | Bob_recvAndSend sends Out(sign(format($0, $?4, $?5, ?9, exp($g, ~?8)), ~?6)) | premises from Bob_init, Register_key, Register_key | open KU: — | KU that is no goal: ?9
   [c_sign] KU(sign(?0, ?1)) by ku_sign | open KU: — | KU that is no goal: ?1, ?0
 -/
 #guard_msgs in
@@ -100,8 +100,8 @@ source_table refined for registry goals [signP] with [Types.types]
 
 /--
 info: KU(sign(?0, ?1)): 3 cases
-  [Alice_recvAndSend] KU(sign(format($1, $?6, $?7, ?11, exp($g, ~?10)), ~?1)) by coerce | Alice_recvAndSend sends Out(sign(format($1, $?6, $?7, ?11, exp($g, ~?10)), ~?1)) | premises from Alice_send, Alice_init, Register_key, Register_key | open KU: sign(format($0, $?7, $?6, exp($g, ~?10), ?11), ~?9)
-  [Bob_recvAndSend] KU(sign(format($0, $?6, $?7, ?11, exp($g, ~?10)), ~?1)) by coerce | Bob_recvAndSend sends Out(sign(format($0, $?6, $?7, ?11, exp($g, ~?10)), ~?1)) | premises from Bob_init, Register_key, Register_key | open KU: — | KU that is no goal: ?11
+  [Alice_recvAndSend] KU(sign(format($1, $?6, $?7, ?11, exp($g, ~?10)), ~?8)) by coerce | Alice_recvAndSend sends Out(sign(format($1, $?6, $?7, ?11, exp($g, ~?10)), ~?8)) | premises from Alice_send, Alice_init, Register_key, Register_key | open KU: sign(format($0, $?7, $?6, exp($g, ~?10), ?11), ~?9)
+  [Bob_recvAndSend] KU(sign(format($0, $?6, $?7, ?11, exp($g, ~?10)), ~?8)) by coerce | Bob_recvAndSend sends Out(sign(format($0, $?6, $?7, ?11, exp($g, ~?10)), ~?8)) | premises from Bob_init, Register_key, Register_key | open KU: — | KU that is no goal: ?11
   [c_sign] KU(sign(?0, ?1)) by ku_sign | open KU: — | KU that is no goal: ?1, ?0
 -/
 #guard_msgs in

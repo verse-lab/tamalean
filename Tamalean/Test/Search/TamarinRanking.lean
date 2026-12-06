@@ -131,7 +131,7 @@ solve( Secret( ?0, ?1, ?2 ) @ #0 )
         [freshUnique]
         [nodeEq]
         [substitute]
-        solve( !KU( ~?2 ) @ #3 )
+        solve( !KU( ~?13 ) @ #3 )
           case 1/3 Register_psk+fr+Reveal_psk+irecv+coerce
             by contradiction
           case 2/3 kd_snd+kd_sdec+Register_psk+fr+Init_A+I_1_send+irecv+coerce
