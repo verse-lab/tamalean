@@ -201,7 +201,7 @@ KU(verify(?0, ?1, ?2)): 2 cases
   KU(verify(?0, ?1, ?2)) by coerce | Check sends Out(verify(~?5, ~?5, pk(~?4))) | premises from Key | open KU: —
   KU(verify(?0, ?1, ?2)) by ku_verify | open KU: — | KU that is no goal: ?5, ?4, ?3
 KU(pk(?0)): 2 cases
-  KU(pk(~?0)) by coerce | Key sends Out(pk(~?0)) | open KU: —
+  KU(pk(~?2)) by coerce | Key sends Out(pk(~?2)) | open KU: —
   KU(pk(?0)) by ku_pk | open KU: — | KU that is no goal: ?0
 KU(~?0): 1 case
   KU(~?0) by gen_fresh | open KU: —

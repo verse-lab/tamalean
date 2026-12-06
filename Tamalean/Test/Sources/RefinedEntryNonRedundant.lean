@@ -103,7 +103,7 @@ KU(aenc(?0, ?1)): 6 cases
   [I_2] KU(aenc(?0, ?1)) by coerce | I_2 sends Out(aenc(pair($3, ?7), pk(~?13))) | premises from I_1, Register_pk, Register_pk, Register_pk | chain kd_adec, kd_snd | open KU: aenc(pair($2, pair(~?5, pair(?7, $?4))), pk(~?6)), ~?13 | chain left: (#21, 0) ~~> (#0, 0) waits at ?7
   [c_aenc] KU(aenc(?0, ?1)) by ku_aenc | open KU: — | KU that is no goal: ?1, ?0
 KU(pk(?0)): 4 cases
-  [Register_pk] KU(pk(~?0)) by coerce | Register_pk sends Out(pk(~?0)) | open KU: —
+  [Register_pk] KU(pk(~?2)) by coerce | Register_pk sends Out(pk(~?2)) | open KU: —
   [R_1] KU(pk(?0)) by coerce | R_1 sends Out(aenc(pair($2, pair(?4, pair(~?7, $?2))), pk(~?8))) | premises from Register_pk, Register_pk | chain kd_adec, kd_snd, kd_fst | open KU: aenc(pair($1, pair(?4, $?5)), pk(~?3)), ~?8 | chain left: (#19, 0) ~~> (#0, 0) waits at ?4
   [I_2] KU(pk(?0)) by coerce | I_2 sends Out(aenc(pair($3, ?6), pk(~?12))) | premises from I_1, Register_pk, Register_pk, Register_pk | chain kd_adec, kd_snd | open KU: aenc(pair($2, pair(~?4, pair(?6, $?3))), pk(~?5)), ~?12 | chain left: (#21, 0) ~~> (#0, 0) waits at ?6
   [c_pk] KU(pk(?0)) by ku_pk | open KU: — | KU that is no goal: ?0
@@ -128,7 +128,7 @@ info: KU(aenc(?0, ?1)): 4 cases
   [I_2] KU(aenc(pair($3, ?9), pk(~?15))) by coerce | I_2 sends Out(aenc(pair($3, ?9), pk(~?15))) | premises from I_1, Register_pk, Register_pk, Register_pk | open KU: aenc(pair($2, pair(~?7, pair(?9, $?6))), pk(~?8))
   [c_aenc] KU(aenc(?0, ?1)) by ku_aenc | open KU: — | KU that is no goal: ?1, ?0
 KU(pk(?0)): 2 cases
-  [Register_pk] KU(pk(~?0)) by coerce | Register_pk sends Out(pk(~?0)) | open KU: —
+  [Register_pk] KU(pk(~?4)) by coerce | Register_pk sends Out(pk(~?4)) | open KU: —
   [c_pk] KU(pk(?0)) by ku_pk | open KU: — | KU that is no goal: ?0
 KU(~?0): 6 cases
   [Reveal_ltk] KU(~?0) by coerce | Reveal_ltk sends Out(~?0) | premises from Register_pk | open KU: —

@@ -752,23 +752,8 @@ theorem ctxDefs_sound_of_eqs {registry : GRuleRegistry Sig} {dt : GDetailedTrace
       (NNFFormula.atom true (.mEq a b)).evalT registry.theory dt tv iv) :
     ∀ d ∈ ctxDefs registry.theory ctx,
       registry.theory.normTerm (tv d.1) = registry.theory.normTerm (d.2.eval tv) := by
-  let p : Constraint Sig → Bool := fun c => match c with
-    | .formula (.atom true (.mEq _ _)) => true
-    | _ => false
-  have he : ctxDefs registry.theory (ctx.filter p) = ctxDefs registry.theory ctx := by
-    unfold ctxDefs
-    rw [ctxEqPairs_filter registry.theory p (fun _ _ => rfl)]
-  rw [← he]
-  refine ctxDefs_sound registry (π := fun _ _ => none) (iv := iv) (dt := dt) fun c hc => ?_
-  obtain ⟨hc, hpc⟩ := List.mem_filter.mp hc
-  cases c with
-  | formula ψ =>
-      cases ψ with
-      | atom b a =>
-          cases b <;> cases a <;> simp [p] at hpc
-          exact h _ _ hc
-      | _ => simp [p] at hpc
-  | _ => simp [p] at hpc
+  exact ctxDefs_sound_of registry.theory tv fun a b hab => by
+    simpa [NNFFormula.evalT, FormulaAtom.evalT, GTheory.TermEq] using h a b hab
 
 /-! ## The residual as the checker writes it -/
 

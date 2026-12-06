@@ -237,10 +237,12 @@ theorem resolveN_of_undefined {defs : List (TermMetaId × Sig.GTermPattern)}
     resolveN defs n R = R :=
   resolveN_of_fixed (subst_eq_self R fun m hm => defsSubst_of_hasDef_eq_false (h m hm)) n
 
+variable {sorted : List TermMetaId}
+
 /-- A definition read before is still there after one more equation: `addDef` only adds. -/
 theorem hasDef_addDef {defs : List (TermMetaId × Sig.GTermPattern)} {x : TermMetaId}
     (e : Sig.GTermPattern × Sig.GTermPattern) (h : hasDef defs x = true) :
-    hasDef (addDef defs e) x = true := by
+    hasDef (addDef sorted defs e) x = true := by
   unfold addDef
   split
   · exact h
@@ -252,7 +254,7 @@ theorem hasDef_addDef {defs : List (TermMetaId × Sig.GTermPattern)} {x : TermMe
 theorem hasDef_foldl_addDef {x : TermMetaId} :
     ∀ (ps : List (Sig.GTermPattern × Sig.GTermPattern))
       (defs : List (TermMetaId × Sig.GTermPattern)),
-      hasDef defs x = true → hasDef (ps.foldl addDef defs) x = true
+      hasDef defs x = true → hasDef (ps.foldl (addDef sorted) defs) x = true
   | [], _, h => h
   | e :: ps, _, h => hasDef_foldl_addDef ps _ (hasDef_addDef e h)
 
@@ -263,19 +265,17 @@ theorem orientWith_of_undefined {defs : List (TermMetaId × Sig.GTermPattern)} {
     {R : Sig.GTermPattern} {e : Sig.GTermPattern × Sig.GTermPattern}
     (he : e = (.metaVar m, R) ∨ e = (R, .metaVar m)) (hm : hasDef defs m = false)
     (hR : ∀ y ∈ R.metas, hasDef defs y = false) (hmR : R ≠ .metaVar m) :
-    orientWith defs e = some (m, R) ∨
-      ∃ b, R = .metaVar b ∧ orientWith defs e = some (b, .metaVar m) := by
+    orientWith sorted defs e = some (m, R) ∨
+      ∃ b, R = .metaVar b ∧ orientWith sorted defs e = some (b, .metaVar m) := by
   cases R with
   | metaVar b =>
       have hb : hasDef defs b = false := hR b (by simp)
       have hmb : m ≠ b := fun h => hmR (by rw [h])
       rcases he with rfl | rfl
-      · by_cases hlt : b.val < m.val
-        · exact .inl (by simp [orientWith, hmb, hm, hb, hlt])
-        · exact .inr ⟨b, rfl, by simp [orientWith, hmb, hm, hb, hlt]⟩
-      · by_cases hlt : m.val < b.val
-        · exact .inr ⟨b, rfl, by simp [orientWith, Ne.symm hmb, hm, hb, hlt]⟩
-        · exact .inl (by simp [orientWith, Ne.symm hmb, hm, hb, hlt])
+      · simp only [orientWith, hmb, hm, hb, ↓reduceIte, Bool.false_eq_true]
+        split_ifs <;> first | exact .inl rfl | exact .inr ⟨b, rfl, rfl⟩
+      · simp only [orientWith, Ne.symm hmb, hm, hb, ↓reduceIte, Bool.false_eq_true]
+        split_ifs <;> first | exact .inl rfl | exact .inr ⟨b, rfl, rfl⟩
   | fresh _ | const _ | func _ _ =>
       rcases he with rfl | rfl <;> exact .inl (by simp [orientWith])
 
@@ -285,7 +285,7 @@ theorem hasDef_addDef_of_undefined {defs : List (TermMetaId × Sig.GTermPattern)
     {m : TermMetaId} {R : Sig.GTermPattern} {e : Sig.GTermPattern × Sig.GTermPattern}
     (he : e = (.metaVar m, R) ∨ e = (R, .metaVar m)) (hm : hasDef defs m = false)
     (hR : ∀ y ∈ R.metas, hasDef defs y = false) (hmR : m ∉ R.metas) :
-    ∃ x, (x = m ∨ x ∈ R.metas) ∧ hasDef (addDef defs e) x = true := by
+    ∃ x, (x = m ∨ x ∈ R.metas) ∧ hasDef (addDef sorted defs e) x = true := by
   have hRm : R ≠ .metaVar m := fun h => hmR (by rw [h]; simp)
   rcases orientWith_of_undefined he hm hR hRm with ho | ⟨b, rfl, ho⟩
   · refine ⟨m, .inl rfl, ?_⟩
@@ -312,20 +312,20 @@ theorem mem_metas_of_addDef {m : TermMetaId} {R : Sig.GTermPattern}
     {e : Sig.GTermPattern × Sig.GTermPattern} (he : e = (.metaVar m, R) ∨ e = (R, .metaVar m))
     (ps : List (Sig.GTermPattern × Sig.GTermPattern))
     (defs : List (TermMetaId × Sig.GTermPattern))
-    (hm : hasDef (ps.foldl addDef (addDef defs e)) m = false)
-    (hR : ∀ y ∈ R.metas, hasDef (ps.foldl addDef (addDef defs e)) y = false) :
+    (hm : hasDef (ps.foldl (addDef sorted) (addDef sorted defs e)) m = false)
+    (hR : ∀ y ∈ R.metas, hasDef (ps.foldl (addDef sorted) (addDef sorted defs e)) y = false) :
     m ∈ R.metas := by
   by_contra hmR
   -- before the equation, none of them had a definition either
-  have undef : ∀ y, hasDef (ps.foldl addDef (addDef defs e)) y = false →
+  have undef : ∀ y, hasDef (ps.foldl (addDef sorted) (addDef sorted defs e)) y = false →
       hasDef defs y = false := fun y hy => by
     cases h : hasDef defs y
     · rfl
-    · rw [hasDef_foldl_addDef ps _ (hasDef_addDef e h)] at hy
+    · rw [hasDef_foldl_addDef ps _ (hasDef_addDef (sorted := sorted) e h)] at hy
       cases hy
-  obtain ⟨x, hx, hxd⟩ := hasDef_addDef_of_undefined he (undef m hm)
+  obtain ⟨x, hx, hxd⟩ := hasDef_addDef_of_undefined (sorted := sorted) he (undef m hm)
     (fun y hy => undef y (hR y hy)) hmR
-  have hfin := hasDef_foldl_addDef ps _ hxd
+  have hfin := hasDef_foldl_addDef (sorted := sorted) ps _ hxd
   rcases hx with rfl | hx
   · rw [hfin] at hm
     cases hm
@@ -340,8 +340,8 @@ theorem mem_metas_of_foldl_addDef {m : TermMetaId} {R : Sig.GTermPattern} :
     ∀ (ps : List (Sig.GTermPattern × Sig.GTermPattern))
       (defs : List (TermMetaId × Sig.GTermPattern)),
       ((.metaVar m, R) ∈ ps ∨ (R, .metaVar m) ∈ ps) →
-      hasDef (ps.foldl addDef defs) m = false →
-      (∀ y ∈ R.metas, hasDef (ps.foldl addDef defs) y = false) → m ∈ R.metas
+      hasDef (ps.foldl (addDef sorted) defs) m = false →
+      (∀ y ∈ R.metas, hasDef (ps.foldl (addDef sorted) defs) y = false) → m ∈ R.metas
   | [], _, h, _, _ => by simp at h
   | e :: ps, defs, h, hm, hR => by
       rw [List.foldl_cons] at hm hR
@@ -357,8 +357,9 @@ theorem mem_metas_of_ctxEqPairs {T : GTheory Sig} {ctx : Ctx Sig} {m : TermMetaI
     {R : Sig.GTermPattern}
     (h : (.metaVar m, R) ∈ ctxEqPairs T ctx ∨ (R, .metaVar m) ∈ ctxEqPairs T ctx)
     (hm : hasDef (ctxDefs T ctx) m = false)
-    (hR : ∀ y ∈ R.metas, hasDef (ctxDefs T ctx) y = false) : m ∈ R.metas :=
-  mem_metas_of_foldl_addDef _ [] (h.imp List.mem_reverse.mpr List.mem_reverse.mpr) hm hR
+    (hR : ∀ y ∈ R.metas, hasDef (ctxDefs T ctx) y = false) : m ∈ R.metas := by
+  rw [ctxDefs_eq_foldl] at hm hR
+  exact mem_metas_of_foldl_addDef _ [] (h.imp List.mem_reverse.mpr List.mem_reverse.mpr) hm hR
 
 /-- **A metavariable of a pattern without destructors occurs in it below argument-wise heads
 only**, over a carrier argument-wise at every symbol that is no destructor. -/
