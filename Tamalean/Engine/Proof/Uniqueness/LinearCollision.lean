@@ -24,7 +24,9 @@ The action→premise bridge it builds on (`actionConsumesFactCheckCS` /
 at every level, the per-observation consumed facts (`Cⁱ`, `Cʲ`, distinct ground
 terms) are reconciled through the *producer*, not the consumer.
 
-The proofs about these definitions are in `LinearCollisionSound.lean`.
+The proofs about these definitions are in `LinearCollisionSound.lean`; that the search's fast
+forms (`factChainToFrFast`, `findChainCollisionFast`) return the plain searches' chains is in
+`LineageTargetsSound.lean`.
 -/
 
 public section
@@ -94,6 +96,46 @@ def chaseLevelF (registry : GRuleRegistry Sig) (L : GFactPattern Sig)
     let Lk := chaseLevelA registry A ri pi off
     Lk :: buildChainF registry off Lk rest
 
+/-- **The facts a link from `Lm` may go down to**, read off the rules once for `Lm`: `none` where
+no link from `Lm` passes (its carrier gate fails, a rule has two conclusions that can produce
+`Lm`, or one that can but does not match it); otherwise, for each conclusion that can produce
+`Lm` (one that does not `clash` with it), the premises of its rule that the match determines,
+instantiated.  A link from `Lm` down to `Lprev` passes exactly where `Lprev` is among the facts of
+every such conclusion (`targetsAdmit`; `lineageCoverCheck_eq_targets`), so a search that tests
+many links from one fact scans the rules once for it, not once for each link. -/
+@[expose] def coverTargets (registry : GRuleRegistry Sig) (Lm : GFactPattern Sig) :
+    Option (List (List (GFactPattern Sig))) :=
+  if certFactGate registry Lm &&
+      registry.rules.all (fun lr =>
+        decide ((lr.rule.conclusions.filter fun fp => !fp.clash Lm).length ≤ 1) &&
+        lr.rule.conclusions.all fun fp => fp.clash Lm || (matchFactPat fp Lm []).isSome) then
+    some (registry.rules.flatMap fun lr => lr.rule.conclusions.filterMap fun fp =>
+      if fp.clash Lm then none
+      else (matchFactPat fp Lm []).map fun σ => lr.rule.premises.filterMap fun gp =>
+        if gp.metas.all (· ∈ fp.metas) then some (gp.subst σ.toSubst) else none)
+  else none
+
+/-- **The facts an action consumes**, read off the rules once for `A`: `none` where a rule action
+that can emit `A` does not match it (no fact passes `actionConsumesScan`); otherwise, for each
+rule action that can emit `A`, its rule's premises instantiated by the match (undetermined
+parameters at `off` and above).  `L` passes the scan exactly where it is among the premises of
+every such action (`actionConsumesScan_eq_targets`). -/
+@[expose] def consumeTargets (registry : GRuleRegistry Sig) (A : GActionPattern Sig) (off : Nat) :
+    Option (List (List (GFactPattern Sig))) :=
+  if registry.rules.all (fun lr =>
+      lr.rule.actions.all fun ap => ap.clash A || (matchActionPat ap A []).isSome) then
+    some (registry.rules.flatMap fun lr => lr.rule.actions.filterMap fun ap =>
+      if ap.clash A then none
+      else (matchActionPat ap A []).map fun σ =>
+        lr.rule.premises.map fun fp => fp.subst (σ.toSubstOffset off))
+  else none
+
+/-- `X` is among the facts of every list of `ts` (`coverTargets`, `consumeTargets`); nothing is
+where `ts` is `none`. -/
+@[expose] def targetsAdmit : Option (List (List (GFactPattern Sig))) → GFactPattern Sig → Bool
+  | none, _ => false
+  | some ts, X => ts.all fun t => t.any fun Y => decide (Y = X)
+
 /-- DFS from a fact `L` down to a `Fr`: either `L` links to `Fr (metaVar m)` for
 some determined meta `m` (base), or chase `L` one level and recurse.  Returns the
 nonce meta value and the lower-level chase indices. -/
@@ -115,6 +157,33 @@ nonce meta value and the lower-level chase indices. -/
             let L' := chaseLevelF registry L ri pi off
             if lineageCoverCheck registry L L' && L'.isLinear then
               (factChainToFr registry L' off fuel).map fun (mval, tail) => (mval, (ri, pi) :: tail)
+            else none
+
+/-- **`factChainToFr`, the rules read once per fact** (`coverTargets`): the same depth-first
+search, where each link from `L` is a test of the next fact against the facts the rules allow below
+`L`, and a fact no link leaves (`coverTargets` is `none`) ends the search at once.  The same answer
+(`factChainToFrFast_eq`). -/
+@[expose] def factChainToFrFast (registry : GRuleRegistry Sig) (L : GFactPattern Sig)
+    (off fuel : Nat) : Option (Nat × List (Nat × Nat)) :=
+  let ts := coverTargets registry L
+  if ts.isNone then none else
+  match L.metas.findSome? fun m =>
+      if targetsAdmit ts (.Fr (.metaVar m)) && decide (m.val < off) then
+        some m.val else none with
+  | some mval => some (mval, [])
+  | none =>
+    match fuel with
+    | 0 => none
+    | fuel + 1 =>
+      (List.range registry.rules.length).findSome? fun ri =>
+        match registry.rules[ri]? with
+        | none => none
+        | some lr =>
+          (List.range lr.rule.premises.length).findSome? fun pi =>
+            let L' := chaseLevelF registry L ri pi off
+            if targetsAdmit ts L' && L'.isLinear then
+              (factChainToFrFast registry L' off fuel).map fun (mval, tail) =>
+                (mval, (ri, pi) :: tail)
             else none
 
 /-- Untrusted depth-`k` search: find a fresh meta `nPat` and chase indices such
@@ -156,6 +225,32 @@ the registry's rules at every candidate. -/
           let Lk := chaseLevelA registry A ri pi off
           if consumedByBoth Lk && Lk.isLinear then
             (factChainToFr registry Lk off fuel).map fun (mval, tail) => (mval, (ri, pi) :: tail)
+          else none
+
+
+/-- **`findChainCollision`, the rules read once per action** (`consumeTargets`): each candidate
+fact is tested against the facts the rules consume where they emit `A` and `B`, and the chain
+below it is `factChainToFrFast`'s.  The same answer (`findChainCollisionFast_eq`). -/
+@[expose] def findChainCollisionFast (registry : GRuleRegistry Sig) (A B : GActionPattern Sig)
+    (off fuel : Nat) : Option (Nat × List (Nat × Nat)) :=
+  if !(certActionGate registry A && certActionGate registry B) then none else
+  let ta := consumeTargets registry A off
+  let tb := consumeTargets registry B off
+  if ta.isNone || tb.isNone then none else
+  match A.metas.findSome? fun m =>
+      if (targetsAdmit ta (.Fr (.metaVar m)) && targetsAdmit tb (.Fr (.metaVar m)))
+          && decide (m.val < off) then some m.val
+      else none with
+  | some mval => some (mval, [])
+  | none =>
+    (List.range registry.rules.length).findSome? fun ri =>
+      match registry.rules[ri]? with
+      | none => none
+      | some lr =>
+        (List.range lr.rule.premises.length).findSome? fun pi =>
+          let Lk := chaseLevelA registry A ri pi off
+          if (targetsAdmit ta Lk && targetsAdmit tb Lk) && Lk.isLinear then
+            (factChainToFrFast registry Lk off fuel).map fun (mval, tail) => (mval, (ri, pi) :: tail)
           else none
 
 end Tamalean.Core

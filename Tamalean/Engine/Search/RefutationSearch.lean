@@ -2086,8 +2086,9 @@ def rewriteObservedMoves (ctx : Ctx Sig) : List (Reduction Sig) :=
       | _, _ => none
 
 /-- `chainUnique` for an action observed at two distinct slots: the chain
-certificate comes from the existing untrusted lineage search.  The chain's metavariables are
-named from the supply `next` of the context up. -/
+certificate comes from the existing untrusted lineage search, with the rules read once per action
+and per fact (`findChainCollisionFast`, which returns `findChainCollision`'s chain).  The chain's
+metavariables are named from the supply `next` of the context up. -/
 def chainUniqueMoves (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (next : Supply) :
     List (Reduction Sig) :=
   let obs := observedList (readCtx ctx)
@@ -2095,7 +2096,7 @@ def chainUniqueMoves (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (next : Supp
     if obs.any fun (A', t) => A' == A && t ≠ s then some A else none).eraseDups
   collidable.filterMap fun A =>
     let off := max (metaCeil A.metas) next.term
-    (findChainCollision registry A A off 8).map fun (mval, idxs) =>
+    (findChainCollisionFast registry A A off 8).map fun (mval, idxs) =>
       .chainUnique A (.metaVar ⟨mval⟩) (buildChain registry A off idxs) off
 
 /-- The origin move `r` (`solveAction s A`) for the observation `A` at `s`, unless the step at
@@ -2912,7 +2913,8 @@ reads the nonce off the actions directly.
 With `substituted`, the context has its definitions substituted (`substitutionMove?`), so an
 argument of a consumed fact may be the application a metavariable was defined as, `'g'^~x` for
 `?X`, where the fact as the step consumed it had the metavariable.  The lineage is then that of
-the fact with such arguments as metavariables again (`generalizeApplications`).  The chain's
+the fact with such arguments as metavariables again (`generalizeApplications`).  The lineage is
+`factChainToFrFast`'s, which is `factChainToFr`'s with the rules read once per fact.  The chain's
 metavariables are named from the supply `next` of the context up. -/
 def consumerCollideMoves (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (next : Supply)
     (substituted : Bool := false) : List (Reduction Sig) :=
@@ -2933,7 +2935,7 @@ def consumerCollideMoves (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (next : 
   let found := prems.filterMap fun (F, s) =>
     if prems.any (fun (G, t) => t ≠ s && G.sameHead F && sharesMeta F G) then
       let F := if substituted then generalizeApplications registry off F else F
-      (factChainToFr registry F off 8).map fun (mval, tail) =>
+      (factChainToFrFast registry F off 8).map fun (mval, tail) =>
         let top := generalizeExcept ⟨mval⟩ off F
         ((mval, top), Reduction.consumerCollide (.metaVar ⟨mval⟩)
           (top :: buildChainF registry off top tail) off)
