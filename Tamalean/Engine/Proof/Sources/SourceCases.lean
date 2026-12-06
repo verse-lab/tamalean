@@ -84,12 +84,14 @@ open Tamalean.Core
 variable {Sig : GProtocolSignature}
 
 /-- **The constraint stays in a case of an entry with seeds** (`SourceEntry.unseed`): every
-constraint but a formula, and of the formulas an atom that is not negated.  Tamarin's refined
-sources keep no formula (`removeFormulas`); an atom of a formula is an action goal, an equation
+constraint but a formula or the record of an opened existential, and of the formulas an atom that
+is not negated.  Tamarin's refined sources keep no formula, stored or solved (`removeFormulas`,
+`Theory/Constraint/Solver/Sources.hs`); an atom of a formula is an action goal, an equation
 or an ordering there, and a negated atom a formula. -/
 def Constraint.keptInCase : Constraint Sig → Bool
   | .formula (.atom b _) => b
   | .formula _ => false
+  | .solved _ => false
   | _ => true
 
 /-- **The atoms of a formula, its existentials opened**, under the substitution `σ` of its
@@ -290,11 +292,13 @@ goal's, in front of the context, with the supply raised above them (`Supply.case
 own constraints are in the context already (`goalAt`), so a case adds what a reduction would have
 added there: its nodes, edges, chains, equations and actions.  The comparison is with the goal's
 few constraints, renamed, and not with the context: the kernel decides each such comparison,
-and between nodes it compares their rules. -/
+and between nodes it compares their rules.  A record of an existential the leaf opened
+(`Constraint.solved`) stays behind: it was opened at the leaf's names, and the using context
+opens an existential it imports itself. -/
 def caseAt (T : GTheory Sig) (e : SourceEntry Sig) (next : Supply) (ctx : Ctx Sig)
     (u : EntryUse Sig) (leaf : Ctx Sig) : Supply × Ctx Sig :=
   let goal := e.goal.map (e.renameAt next u)
-  next.case T ((leaf.map (e.renameAt next u)).filter fun c => !goal.contains c) ctx
+  next.case T ((leaf.map (e.renameAt next u)).filter fun c => !goal.contains c && !c.isSolved) ctx
 
 /-- **The metavariables of the goal under its normal-form conditions**: those of each pattern
 the goal says is irreducible (`KU(exp(?0, ?1))` with `irreducible (exp(?0, ?1))`: `?0` and

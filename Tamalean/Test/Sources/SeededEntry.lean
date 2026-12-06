@@ -288,14 +288,15 @@ def exOpened : NNFFormula S := .exT ⟨6⟩ (.atom true (.action (.KU (mv 1)) �
 
 /-- The leaf. -/
 def handLeaf : Ctx S :=
-  [.formula exKU, .formula exFresh, .formula exOpened, .observed (.KU (mv 1)) ⟨3⟩,
+  [.formula exKU, .formula exFresh, .formula exOpened, .solved exOpened,
+    .observed (.KU (mv 1)) ⟨3⟩,
     .formula (.or (.atom true (.tLt ⟨3⟩ ⟨0⟩)) (.atom true (.tEq ⟨3⟩ ⟨0⟩))),
     .formula (.atom false (.mEq (mv 0) (mv 1))),
     .formula (.and (.atom true (.tLt ⟨3⟩ ⟨0⟩)) exOpened), .formula seed] ++ goal
 
 #guard render handLeaf ==
   ["(∃#5. (KU(?0) @ #5 ∧ #5 < #0))", "(∃?7. KU(senc(?7, ?1)) @ #0)", "(∃#6. KU(?1) @ #6)",
-    "KU(?1) @ #3", "(#3 < #0 ∨ #3 = #0)", "?0 ≠ ?1", "(#3 < #0 ∧ (∃#6. KU(?1) @ #6))",
+    "the opened existential (∃#6. KU(?1) @ #6)", "KU(?1) @ #3", "(#3 < #0 ∨ #3 = #0)", "?0 ≠ ?1", "(#3 < #0 ∧ (∃#6. KU(?1) @ #6))",
     "(∀?2. (∀#1. (¬Opened(?2) @ #1 ∨ ?2 ≠ ?2)))", "KU(senc(?0, ?1)) @ #0"]
 
 -- **The case**: the two existentials the leaf has not opened, at `#7` and at `?8` with its sort,

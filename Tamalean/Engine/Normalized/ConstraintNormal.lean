@@ -145,7 +145,7 @@ def _root_.Tamalean.Core.NNFFormula.argwiseOnly (T : GTheory Sig) : NNFFormula S
 carrier normalizes argument-wise**: in a formula's atoms, a sort condition and a node's
 instance. -/
 def Constraint.argwiseOnly (T : GTheory Sig) : Constraint Sig → Bool
-  | .formula φ => φ.argwiseOnly T
+  | .formula φ | .solved φ => φ.argwiseOnly T
   | .termCondition (.isFresh t) | .termCondition (.isConst t) => evalNormal T t
   | .node _ n => evalNormalList T n.inst
   | _ => true
@@ -160,6 +160,7 @@ def Constraint.toNormal (T : GTheory Sig) (c : Constraint Sig) : Constraint Sig 
   if T.constructorStructural || c.argwiseOnly T then c else
   match c with
   | .formula φ => .formula (φ.toNormal T [])
+  | .solved φ => .solved (φ.toNormal T [])
   | .termCondition c => .termCondition (c.toNormal T)
   | .node s n => .node s (n.toNormal T)
   | c => c

@@ -52,6 +52,7 @@ public import Tamalean.Core.Proof.Checker.ExploitSound
 public import Tamalean.Core.Normalized.NodeSound
 public import Tamalean.Core.Normalized.NodeNormalSound
 public import Tamalean.Core.Normalized.ConstraintNormalSound
+public import Tamalean.Core.Normalized.Nesting
 public import Tamalean.Core.Theory.NormalizationSpecSound
 public import Tamalean.Core.ModuloE.EquationsSound
 public import Tamalean.Core.Normalized.Origination
@@ -85,6 +86,8 @@ public import Tamalean.Core.Search.MatchModuloShapes
 public import Tamalean.Core.Search.SearchConcrete
 public import Tamalean.Core.Search.LineageMoves
 public import Tamalean.Core.Search.Invariant.Pieces
+public import Tamalean.Core.Search.Invariant.Opened
+public import Tamalean.Core.Search.Invariant.Solved
 public import Tamalean.Core.Search.Invariant.LayerTables
 public import Tamalean.Core.Search.Invariant.Decompositions
 public import Tamalean.Core.Search.Invariant.Shape

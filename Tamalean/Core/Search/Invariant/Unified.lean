@@ -512,13 +512,16 @@ theorem mem_leaf_of_mem_append_goal (hgoal : g.goal.formulasSortsAndNormalB = tr
 leaf**, renamed: the goal it leaves out has only such constraints, and so has the goal behind the
 leaf. -/
 theorem caseAt_keep (hgoal : g.goal.formulasSortsAndNormalB = true) {c : Constraint Sig}
-    (hc : c ∈ leaf ++ g.goal) (hf : c.isFormulaSortOrNormal = false) :
+    (hc : c ∈ leaf ++ g.goal) (hf : c.isFormulaSortOrNormal = false)
+    (hs : c.isSolved = false := by rfl) :
     g.renameAt next u c ∈ (leaf.map (g.renameAt next u)).filter
-      fun c => !(g.goal.map (g.renameAt next u)).contains c := by
+      fun c => !(g.goal.map (g.renameAt next u)).contains c && !c.isSolved := by
   refine List.mem_filter.mpr
     ⟨List.mem_map_of_mem (mem_leaf_of_mem_append_goal hgoal hc hf), ?_⟩
+  have hs' : (g.renameAt next u c).isSolved = false := by
+    cases c <;> simp_all [GraphSource.renameAt, Constraint.rename, Constraint.isSolved]
   cases hin : (g.goal.map (g.renameAt next u)).contains (g.renameAt next u c)
-  · rfl
+  · simp [hs']
   · exfalso
     obtain ⟨d, hd, hdc⟩ := List.mem_map.mp (List.contains_iff_mem.mp hin)
     have h1 := List.all_eq_true.mp hgoal d hd
@@ -537,12 +540,12 @@ theorem caseAt_atom_expand (hgoalAt : g.goalAt registry ctx u = true) {c : Const
     (hc : c ∈ leaf ++ g.goal) {a' : FormulaAtom Sig}
     (hca : g.renameAt next u c = .formula (.atom true a')) :
     Constraint.formula (.atom true a') ∈ (leaf.map (g.renameAt next u)).filter
-        (fun c => !(g.goal.map (g.renameAt next u)).contains c) ∨
+        (fun c => !(g.goal.map (g.renameAt next u)).contains c && !c.isSolved) ∨
       Constraint.formula (.atom true a') ∈ ctx.expand := by
   rcases List.mem_append.mp hc with hc | hc
   · cases hin : (g.goal.map (g.renameAt next u)).contains (g.renameAt next u c)
     · rw [← hca]
-      exact .inl (List.mem_filter.mpr ⟨List.mem_map_of_mem hc, by rw [hin]; rfl⟩)
+      exact .inl (List.mem_filter.mpr ⟨List.mem_map_of_mem hc, by rw [hin, hca]; rfl⟩)
     · obtain ⟨d, hd, hdc⟩ := List.mem_map.mp (List.contains_iff_mem.mp hin)
       exact .inr (renamed_goal_mem_expand registry hgoalAt hd (hdc.trans hca))
   · exact .inr (renamed_goal_mem_expand registry hgoalAt hc hca)
@@ -553,7 +556,7 @@ theorem caseAt_atom (hgoalAt : g.goalAt registry ctx u = true) {c : Constraint S
     (hc : c ∈ leaf ++ g.goal) {a' : FormulaAtom Sig}
     (hca : g.renameAt next u c = .formula (.atom true a')) (hlt : ∀ i j, a' ≠ .tLt i j) :
     Constraint.formula (.atom true a') ∈ ((leaf.map (g.renameAt next u)).filter
-      fun c => !(g.goal.map (g.renameAt next u)).contains c) ++ ctx := by
+      fun c => !(g.goal.map (g.renameAt next u)).contains c && !c.isSolved) ++ ctx := by
   rcases caseAt_atom_expand registry hgoalAt hc hca with h | h
   · exact List.mem_append_left _ h
   · exact List.mem_append_right _ (mem_of_mem_expand_atom hlt h)
@@ -561,7 +564,7 @@ theorem caseAt_atom (hgoalAt : g.goalAt registry ctx u = true) {c : Constraint S
 /-- **A solution of a case solves its leaf with its goal behind it, through the renaming.** -/
 theorem caseAt_unifies (hgoalAt : g.goalAt registry ctx u = true) {θ : Sig.TermValuation}
     (hθ : Unifies T θ (((leaf.map (g.renameAt next u)).filter
-      fun c => !(g.goal.map (g.renameAt next u)).contains c) ++ ctx)) :
+      fun c => !(g.goal.map (g.renameAt next u)).contains c && !c.isSolved) ++ ctx)) :
     Unifies T (fun m => (useSubst u.termOf (ctxTermCeil g.goal) next.term m).eval θ)
       (leaf ++ g.goal) :=
   fun a b hm => by
@@ -581,9 +584,9 @@ theorem unifiedIn_caseAt (registry : GRuleRegistry Sig) [RegistryEvidence regist
     (hgoal : g.goal.formulasSortsAndNormalB = true) (hgoalAt : g.goalAt registry ctx u = true)
     (hleaf : UnifiedIn T (leaf ++ g.goal) (leaf ++ g.goal)) :
     UnifiedIn T (((leaf.map (g.renameAt next u)).filter
-        fun c => !(g.goal.map (g.renameAt next u)).contains c) ++ ctx)
+        fun c => !(g.goal.map (g.renameAt next u)).contains c && !c.isSolved) ++ ctx)
       ((leaf.map (g.renameAt next u)).filter
-        fun c => !(g.goal.map (g.renameAt next u)).contains c) := by
+        fun c => !(g.goal.map (g.renameAt next u)).contains c && !c.isSolved) := by
   set σ := useSubst u.termOf (ctxTermCeil g.goal) next.term
   have hren : ∀ c, g.renameAt next u c = c.rename σ
       (useSlots u.slotOf (ctxSlotCeil g.goal) next.slot) := fun _ => rfl

@@ -198,7 +198,8 @@ def openExistsGeneral (T : GTheory Sig) (next : Supply) (ctx : Ctx Sig) (bound :
   let p : TimeMetaId := ⟨next.slot⟩
   let ρ : TimeMetaId → TimeMetaId := fun j => if j = bound then p else j
   if body.captureFree (fun y => .metaVar y) ρ then
-    some [next.case T [.formula (body.subst (fun y => .metaVar y) ρ)] ctx]
+    some [next.case T [.formula (body.subst (fun y => .metaVar y) ρ), .solved (.exT bound body)]
+      ctx]
   else none
 
 end Refutation.Checker

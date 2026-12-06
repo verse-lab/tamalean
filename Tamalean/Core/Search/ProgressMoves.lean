@@ -494,7 +494,7 @@ theorem node_mem_caseAt {g : GraphSource Sig} {A : GActionPattern Sig} {s : Time
     (hgoal : g.goal.formulasSortsAndNormalB = true)
     (hstep : ∀ A₀ s₀, g.goalAction? = some (A₀, s₀) → ∃ n, Constraint.node s₀ n ∈ leaf) :
     ∃ N, Constraint.node s N ∈ (leaf.map (g.renameAt next u)).filter
-      fun c => !(g.goal.map (g.renameAt next u)).contains c := by
+      fun c => !(g.goal.map (g.renameAt next u)).contains c && !c.isSolved := by
   unfold GraphSource.useAtAction? at hu
   split at hu
   · rename_i A₀ t hga
@@ -525,7 +525,8 @@ theorem node_mem_caseAt {g : GraphSource Sig} {A : GActionPattern Sig} {s : Time
           (Constraint.node s (Node.ofSubst N.rule fun m => (N.σ m).subst
             (useSubst (EntryUse.termOf ⟨σ, [(t, s)]⟩) (ctxTermCeil g.goal) next.term)))
       · rfl
-      · exact absurd (hno _ (List.contains_iff_mem.mp hin)) (by simp [Constraint.isNode])
+      · exfalso
+        exact absurd (hno _ (List.contains_iff_mem.mp hin)) (by simp [Constraint.isNode])
   · cases hu
 
 /-- **The search accepts the origin of an action at a slot without a node**, where every action

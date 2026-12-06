@@ -708,8 +708,8 @@ theorem openExistsGeneral_extends (registry : GRuleRegistry Sig) {dt : GDetailed
     have := hnext.slot_lt hc hu
     rw [hup] at this
     exact Nat.lt_irrefl _ this
-  refine ⟨_, List.mem_singleton_self _,
-    .cons_agree hnext henv (fun _ _ => rfl) (set_next_agree next iv k) ?_⟩
+  refine ⟨_, List.mem_singleton_self _, CaseExtends.add_solved (new := [_]) hnext hm
+    (.cons_agree hnext henv (fun _ _ => rfl) (set_next_agree next iv k) ?_)⟩
   show (body.subst (fun y => .metaVar y) ρ).evalT T dt tv (iv.set p k)
   rw [NNFFormula.evalT_subst T dt body _ ρ tv (iv.set p k) hcap]
   rw [NNFFormula.evalT_normalizeTv] at hk

@@ -83,8 +83,9 @@ def realizes (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (w : List (StepD Sig
         | .irreducible p => s!"{pr.pat p} is irreducible"
         | .irreducibleAC p => s!"{pr.pat p} is irreducible modulo AC"
         | .last s => s!"#{s.val} is the last position"
+        | .solved φ => s!"the opened existential {pr.formula φ}"
       let slots := match c with
-        | .formula φ => φ.freeTimeMetas
+        | .formula φ | .solved φ => φ.freeTimeMetas
         | c => c.timeMetas
       let at_ := slots.eraseDups.map fun s => match r.times.find? (·.1 == s) with
         | some p => s!"#{s.val} at {p.2}"

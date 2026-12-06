@@ -145,7 +145,8 @@ inductive Reduction (Sig : GProtocolSignature) where
   | freshUnique (nPat : Sig.GTermPattern)
   /-- Open a positive existential action formula
   `∃ #i. A @ #i`.  The checker verifies this exact shape and introduces the
-  witnessed observation at a fresh time slot. -/
+  witnessed observation at a fresh time slot, and records the existential as opened
+  (`Constraint.solved`). -/
   | openExistsAction (formula : NNFFormula Sig)
   /-- Decompose one NNF conjunction/disjunction.  The checker determines from
   the formula shape whether this yields one conjunctive case or two branches. -/
@@ -161,7 +162,8 @@ inductive Reduction (Sig : GProtocolSignature) where
   it. -/
   | decomposeTermEq (lhs rhs : Sig.GTermPattern)
   /-- Open a positive time existential whose body is a conjunction of signed
-  atoms, introducing every atom at a fresh witness slot. -/
+  atoms, introducing every atom at a fresh witness slot; any other body is added whole.  The case
+  records the existential as opened (`Constraint.solved`). -/
   | openExistsFormula (formula : NNFFormula Sig)
   /-- Two observations of `A` collide through a certified linear lineage
   bottoming at `Fr nPat` (`chainCollision_sound`) — *adds* their `eqIdx`. -/
@@ -185,8 +187,9 @@ inductive Reduction (Sig : GProtocolSignature) where
   | instantiate (φ : NNFFormula Sig) (σ : List (TermMetaId × Sig.GTermPattern))
       (ρ : List (TimeMetaId × TimeMetaId))
   /-- Open a message existential `∃x. ψ` of the context at a fresh metavariable `?k`:
-  adds `ψ[x := ?k]`, and `?k`'s sort as a side condition when it is fresh or public.  Goals
-  never produce one; the conclusions of instantiated lemmas do (Tamarin's `S_∃`). -/
+  adds `ψ[x := ?k]`, and `?k`'s sort as a side condition when it is fresh or public, and records
+  the existential as opened (`Constraint.solved`), as Tamarin marks it solved.  Goals never
+  produce one; the conclusions of instantiated lemmas do (Tamarin's `S_∃`). -/
   | openExistsMsg (φ : NNFFormula Sig)
   /-- **Eager splitting of a transparent constructor application**: the context's logged
   `KU (f(a₁, …, aₙ))` at `#j` had each `KU aₖ` logged at a fresh slot before `#j`.  Tamarin's

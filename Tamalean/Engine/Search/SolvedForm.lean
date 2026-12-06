@@ -247,7 +247,7 @@ def formulaArgs : NNFFormula Sig → List Sig.GTermPattern
 
 /-- The term patterns of a constraint. -/
 def constraintArgs : Constraint Sig → List Sig.GTermPattern
-  | .formula φ => formulaArgs φ
+  | .formula φ | .solved φ => formulaArgs φ
   | .termCondition (.isFresh t) | .termCondition (.isConst t) => [t]
   | .node _ n => n.rule.rule.params.map n.σ
   | .edge _ _ _ _ | .chain _ _ _ _ | .last _ => []
@@ -319,10 +319,11 @@ closer reads the same orderings between them (`classOrderings`). -/
 def Node.inst (n : Node Sig) (m : TermMetaId) : Sig.GTermPattern :=
   n.params.getD m.val (.metaVar m)
 
-/-- **The slots a constraint names**: the free slots of a formula (`NNFFormula.freeTimeMetas`),
-and the slots of a step, a fact, an edge or a chain.  The slots a formula binds are none. -/
+/-- **The slots a constraint names**: the free slots of a formula (`NNFFormula.freeTimeMetas`), or
+of an opened existential's record, and the slots of a step, a fact, an edge or a chain.  The slots a
+formula binds are none. -/
 def _root_.Tamalean.Core.Refutation.Checker.Constraint.freeSlots : Constraint Sig → List TimeMetaId
-  | .formula φ => φ.freeTimeMetas
+  | .formula φ | .solved φ => φ.freeTimeMetas
   | c => c.timeMetas
 
 /-- **The classes of the slots of a context**, each as the least slot of the class in the table

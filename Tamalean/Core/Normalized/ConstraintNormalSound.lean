@@ -325,7 +325,7 @@ theorem Constraint.holds_toNormal (registry : GRuleRegistry Sig) (dt : GDetailed
   split
   · exact Iff.rfl
   · cases c with
-    | formula φ => exact φ.evalT_toNormal registry.theory dt [] tv iv
+    | formula φ | solved φ => exact φ.evalT_toNormal registry.theory dt [] tv iv
     | termCondition c =>
         cases c <;>
           simp only [GTermCondition.toNormal, Constraint.holds, GTermCondition.evalT,
@@ -421,7 +421,8 @@ node in normal form. -/
 theorem Constraint.toNormal_cases (T : GTheory Sig) (c : Constraint Sig) :
     c.toNormal T = c ∨ (∃ φ, c = .formula φ ∧ c.toNormal T = .formula (φ.toNormal T [])) ∨
       (∃ d, c = .termCondition d ∧ c.toNormal T = .termCondition (d.toNormal T)) ∨
-      ∃ s n, c = .node s n ∧ c.toNormal T = .node s (n.toNormal T) := by
+      (∃ s n, c = .node s n ∧ c.toNormal T = .node s (n.toNormal T)) ∨
+      ∃ φ, c = .solved φ ∧ c.toNormal T = .solved (φ.toNormal T []) := by
   unfold Constraint.toNormal
   by_cases h : (T.constructorStructural || c.argwiseOnly T) = true
   · simp only [h, ↓reduceIte, true_or]
@@ -429,7 +430,8 @@ theorem Constraint.toNormal_cases (T : GTheory Sig) (c : Constraint Sig) :
     cases c with
     | formula φ => exact .inr (.inl ⟨φ, rfl, rfl⟩)
     | termCondition d => exact .inr (.inr (.inl ⟨d, rfl, rfl⟩))
-    | node s n => exact .inr (.inr (.inr ⟨s, n, rfl, rfl⟩))
+    | node s n => exact .inr (.inr (.inr (.inl ⟨s, n, rfl, rfl⟩)))
+    | solved φ => exact .inr (.inr (.inr (.inr ⟨φ, rfl, rfl⟩)))
     | _ => exact .inl rfl
 
 /-- A constraint in normal form is a node exactly when the constraint is. -/
@@ -725,7 +727,7 @@ theorem Constraint.mem_termMetas_toNormal (T : GTheory Sig) {c : Constraint Sig}
   split at h
   · exact h
   · cases c with
-    | formula φ => exact φ.mem_termMetas_toNormal T [] h
+    | formula φ | solved φ => exact φ.mem_termMetas_toNormal T [] h
     | termCondition c =>
         cases c <;> exact mem_metas_normNodeTerm T h
     | node s n =>
@@ -749,7 +751,7 @@ theorem Constraint.timeMetas_toNormal (T : GTheory Sig) (c : Constraint Sig) :
   split
   · rfl
   · cases c with
-    | formula φ => exact φ.timeMetas_toNormal T []
+    | formula φ | solved φ => exact φ.timeMetas_toNormal T []
     | _ => rfl
 
 /-! ## Without destructors, as written
@@ -879,6 +881,13 @@ theorem Constraint.toNormal_idem (T : GTheory Sig) (c : Constraint Sig) :
         rw [hc]
         refine again _ fun _ => ?_
         simp [Constraint.toNormal, Node.toNormal, Function.comp_def, normNodeTerm_idem]
+    | solved φ =>
+        have hc : (Constraint.solved φ).toNormal T = .solved (φ.toNormal T []) := by
+          simp only [Constraint.toNormal, h, Bool.false_eq_true, ↓reduceIte]
+        rw [hc]
+        refine again _ fun h' => ?_
+        simp only [Constraint.toNormal, h', Bool.false_eq_true, ↓reduceIte,
+          NNFFormula.toNormal_idem]
     | edge _ _ _ _ | chain _ _ _ _ | irreducible _ | irreducibleAC _ | last _ =>
         simp only [Constraint.toNormal, ite_self]
 
@@ -940,9 +949,10 @@ theorem Ctx.mem_of_containsNormal {T : GTheory Sig} {ctx : Ctx Sig} {ψ : NNFFor
   rcases h with h | h
   · exact ⟨ψ, h, .inl rfl⟩
   · rcases Constraint.toNormal_cases T (.formula ψ) with
-      e | ⟨_, he, e⟩ | ⟨_, he, -⟩ | ⟨_, _, he, -⟩
+      e | ⟨_, he, e⟩ | ⟨_, he, -⟩ | ⟨_, _, he, -⟩ | ⟨_, he, -⟩
     · rw [e] at h; exact ⟨ψ, h, .inl rfl⟩
     · cases he; rw [e] at h; exact ⟨_, h, .inr rfl⟩
+    · cases he
     · cases he
     · cases he
 

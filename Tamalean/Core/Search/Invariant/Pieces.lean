@@ -8,6 +8,7 @@ import Tamalean.Core.Proof.Checker.KdChainsSound
 import Tamalean.Core.Proof.Constraints.IrreducibleSound
 import Tamalean.Core.Proof.Checker.SubstituteSound
 public import Tamalean.Core.Normalized.ConstraintLanguageSound
+public import Tamalean.Core.Normalized.Nesting
 public import Tamalean.Core.Theory.VariantsSound
 public import Mathlib.Data.Finset.Basic
 public import Mathlib.Data.List.GetD
@@ -57,12 +58,12 @@ equalities of time points; every other formula; sort conditions; nodes; edges; c
 normal-form conditions; and the last position.  Atoms are apart from
 the other formulas: no binder and no universal is an atom. -/
 inductive Category where
-  | equation | action | time | formula | sort | node | edge | chain | normal | last
+  | equation | action | time | formula | sort | node | edge | chain | normal | last | solved
   deriving DecidableEq, Repr
 
 /-- Every category. -/
 def Category.all : List Category :=
-  [.equation, .action, .time, .formula, .sort, .node, .edge, .chain, .normal, .last]
+  [.equation, .action, .time, .formula, .sort, .node, .edge, .chain, .normal, .last, .solved]
 
 theorem Category.mem_all (k : Category) : k ∈ Category.all := by
   cases k <;> simp [Category.all]
@@ -79,6 +80,7 @@ def _root_.Tamalean.Core.Refutation.Checker.Constraint.cat : Constraint Sig → 
   | .chain _ _ _ _ => .chain
   | .irreducible _ | .irreducibleAC _ => .normal
   | .last _ => .last
+  | .solved _ => .solved
 
 theorem cat_formula (φ : NNFFormula Sig) :
     (Constraint.formula φ).cat = .equation ∨ (Constraint.formula φ).cat = .action ∨
@@ -163,6 +165,21 @@ def LocalInv.ofFormulas (ok : NNFFormula Sig → Bool) (hatom : ∀ b a, ok (.at
 
 /-! ## Pieces -/
 
+/-- **The existential `φ` holds wherever `C` says what its instance needs**: under every valuation
+that realizes the formulas of `C` less nested than `φ` and the sort conditions of `C`.  What the
+record of an opened existential (`Constraint.solved`) stands for: its opening put the instance and
+the witness's sort into the context, and every reduction keeps what they say. -/
+def SolvedBy (registry : GRuleRegistry Sig) (C : Ctx Sig) (φ : NNFFormula Sig) : Prop :=
+  ∀ (dt : GDetailedTrace Sig) (tv : Sig.TermValuation) (iv : TimeValuation),
+    (∀ ψ, Constraint.formula ψ ∈ C → ψ.nesting < φ.nesting →
+      ψ.evalT registry.theory dt tv iv) →
+    (∀ d, Constraint.termCondition d ∈ C → d.evalT registry.theory tv) →
+    φ.evalT registry.theory dt tv iv
+
+theorem SolvedBy.mono {registry : GRuleRegistry Sig} {C C' : Ctx Sig} {φ : NNFFormula Sig}
+    (h : SolvedBy registry C φ) (hC : C ⊆ C') : SolvedBy registry C' φ :=
+  fun dt tv iv hf hs => h dt tv iv (fun ψ hψ hn => hf ψ (hC hψ) hn) fun d hd => hs d (hC hd)
+
 /-- **`ψ` is a conjunct or a disjunct of `φ`.** -/
 inductive PartOf : NNFFormula Sig → NNFFormula Sig → Prop
   | andL {a b : NNFFormula Sig} : PartOf a (.and a b)
@@ -218,6 +235,9 @@ inductive Piece (Sig : GProtocolSignature) where
   without the goal's constraints (`GraphSource.caseAt`): an entry of a source table as a graph
   source (`SourceEntry.toGraphSource`), or any other source. -/
   | imported (g : GraphSource Sig) (next : Supply) (u : EntryUse Sig) (leaf : Ctx Sig)
+  /-- The record that the context's existential `φ` is opened (`Constraint.solved`), next to its
+  instance. -/
+  | solved (φ : NNFFormula Sig)
   /-- The normal-form condition `c`: of a variant's case (`Reduction.variants`), or of a
   construction node's conclusion (`Reduction.constructionNormal`). -/
   | normal (c : Constraint Sig)
@@ -243,7 +263,9 @@ def Piece.denote (registry : GRuleRegistry Sig) [RegistryEvidence registry] :
   | .edge s k t l => [.edge s k t l]
   | .chain d t l => [.chain d 0 t l]
   | .imported g next u leaf =>
-      (leaf.map (g.renameAt next u)).filter fun c => !(g.goal.map (g.renameAt next u)).contains c
+      (leaf.map (g.renameAt next u)).filter fun c =>
+        !(g.goal.map (g.renameAt next u)).contains c && !c.isSolved
+  | .solved φ => [.solved φ]
   | .normal c => [c]
 
 /-- **The condition the checker marks a construction node's conclusion with is a normal-form
@@ -277,6 +299,7 @@ def Piece.cats : Piece Sig → Category → Bool
   | .edge _ _ _ _, k => k == .edge
   | .chain _ _ _, k => k == .chain
   | .imported _ _ _ _, _ => true
+  | .solved _, k => k == .solved
   | .normal _, k => k == .normal
 
 /-! ## What the checker read a piece's data off -/
@@ -511,6 +534,7 @@ def Piece.Fits (registry : GRuleRegistry Sig) [RegistryEvidence registry]
         n.premiseN? registry.theory l = some (GFactPattern.KD w)
   | .imported g n u leaf => n = next ∧ g ∈ sources ∧ ∃ cs, g.cases u ctx = some cs ∧
       leaf ∈ cs ∧ g.appliesAt registry next ctx u cs = true ∧ ∃ A s, g.useAtAction? A s = some u
+  | .solved φ => Constraint.formula φ ∈ ctx ∧ 0 < φ.nesting ∧ SolvedBy registry C φ
   | .normal c => NormalFrom registry ctx c
 
 /-! ## The categories a piece writes -/
@@ -624,6 +648,9 @@ theorem Piece.cats_spec (registry : GRuleRegistry Sig) [RegistryEvidence registr
       simp only [Piece.denote, List.mem_singleton] at hd; subst hd
       simp [Piece.cats, Constraint.cat]
   | .imported _ _ _ _, _, _, _ => rfl
+  | .solved _, _, d, hd => by
+      simp only [Piece.denote, List.mem_singleton] at hd; subst hd
+      simp [Piece.cats, Constraint.cat]
   | .normal _, hf, d, hd => by
       simp only [Piece.denote, List.mem_singleton] at hd; subst hd
       simp only [Piece.cats, beq_iff_eq]
@@ -1488,6 +1515,9 @@ structure ReplaceFits (registry : GRuleRegistry Sig) (ctx X : Ctx Sig)
     (keep : Constraint Sig → Bool) : Prop where
   /-- It drops only equations and sort conditions. -/
   dropped : ∀ c ∈ ctx, keep c = false → c.cat = .equation ∨ c.cat = .sort
+  /-- An equation it drops is a positive one, which its equations imply (`solves`). -/
+  positive : ∀ c ∈ ctx, keep c = false → c.cat = .equation →
+    ∃ a b, c = .formula (.atom true (.mEq a b))
   /-- It adds only equations, sort conditions and normal-form conditions. -/
   added : ∀ c ∈ X, c.cat = .equation ∨ c.cat = .sort ∨ c.cat = .normal
   /-- What it adds passes the shape tests of the scope where the context does. -/

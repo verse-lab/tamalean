@@ -159,7 +159,8 @@ private def ctxE : Ctx S := [.formula (.exT ⟨5⟩ exBody), .observed secretObs
 /-- The witness slot is above every time variable of the context, bound ones included. -/
 example : checkReduction registry ctxE (.openExistsFormula (.exT ⟨5⟩ exBody)) =
     some [.formula (.and (.atom true (.action (.ProtoAction .Reveal [mv 1]) ⟨7⟩))
-      (.allT ⟨6⟩ (.atom false (.action (.K (mv 1)) ⟨6⟩)))) :: ctxE] := by decide
+      (.allT ⟨6⟩ (.atom false (.action (.K (mv 1)) ⟨6⟩)))) :: .solved (.exT ⟨5⟩ exBody) :: ctxE] := by
+  decide
 
 /-! ## What an adjacency gives the ordering
 
@@ -215,7 +216,7 @@ private def exF : NNFFormula S := .exM .fresh ⟨0⟩ (.atom true (.action (.Fre
 /-- The witness is a new metavariable, with its sort's condition. -/
 example : checkReduction registry [.formula exF] (.openExistsMsg exF) =
     some [[.formula (.atom true (.action (.Fresh (mv 1)) ⟨1⟩)),
-      .termCondition (.isFresh (mv 1))] ++ [.formula exF]] := by decide
+      .termCondition (.isFresh (mv 1)), .solved exF] ++ [.formula exF]] := by decide
 
 /-! ## Equalities in the antecedent: Tamarin's equality guards
 

@@ -183,7 +183,7 @@ theorem Constraint.holds_of_holdsB {registry : GRuleRegistry Sig} {w : List (Ste
     {tv : Sig.TermValuation} {iv : TimeValuation} {c : Constraint Sig}
     (h : c.holdsB registry w tv iv π = true) : c.holds registry (traceOfD registry w) tv iv π := by
   cases c with
-  | formula φ =>
+  | formula φ | solved φ =>
       exact evalT_of_formulaB (by rw [labelsOf_traceOfD]; exact h)
   | termCondition c => exact (condB_iff _ _ c).mp h
   | node s n =>

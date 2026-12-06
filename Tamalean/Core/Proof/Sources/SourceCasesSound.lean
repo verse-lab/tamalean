@@ -651,7 +651,11 @@ theorem SourceEntry.covers_of_goal (registry : GRuleRegistry Sig) [RegistryEvide
       (fun c hc => hholds c (List.mem_filter.mp hc).1) hknown hsafe'
   refine ⟨leaf, hcase, CaseExtends.of_agree hnext ⟨tvU, ivU, htvU, hivU, fun x hx => hall x ?_⟩⟩
   rcases List.mem_append.mp hx with hx | hx
-  · exact List.mem_append_left _ (mem_map_filter_of_mem_filter_map hx)
+  · -- a record of an opened existential stays behind: the case is a part of the renamed leaf
+    obtain ⟨hx₁, hx₂⟩ := List.mem_filter.mp hx
+    simp only [Bool.and_eq_true] at hx₂
+    exact List.mem_append_left _ (mem_map_filter_of_mem_filter_map
+      (List.mem_filter.mpr ⟨hx₁, hx₂.1⟩))
   · exact List.mem_append_right _ hx
 
 /-- **An entry covers its goal at a use**, over the valid traces a model's criteria keep: if the
@@ -762,7 +766,7 @@ theorem Ctx.isNode_eq_false_of_mem_expand {ctx : Ctx Sig} {c : Constraint Sig}
         simp only [Constraint.expandOne, List.mem_cons, List.not_mem_nil, or_false] at hd
         rcases hd with rfl | rfl <;> rfl
     | formula _ | termCondition _
-    | irreducible _ | irreducibleAC _ | last _ =>
+    | irreducible _ | irreducibleAC _ | last _ | solved _ =>
         rw [List.mem_singleton.mp hd]; rfl
   · rename_i hn
     cases hcn : c.isNode

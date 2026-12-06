@@ -145,7 +145,8 @@ example (registry : GRuleRegistry Sig) (A : GActionPattern Sig) :
     let phi : NNFFormula Sig :=
       .exT ⟨0⟩ (.atom true (.action A ⟨0⟩))
     checkReduction registry [.formula phi] (.openExistsAction phi) =
-      some [[(Constraint.observed A ⟨1⟩).toNormal registry.theory, .formula phi]] := by
+      some [[(Constraint.observed A ⟨1⟩).toNormal registry.theory,
+        (Constraint.solved phi).toNormal registry.theory, .formula phi]] := by
   simp [checkReduction, checkReductionFrom, checkOpenExistsAction, Supply.ofCtx, Supply.case,
     caseCtxs, ctxSlotCeil,
     Constraint.timeMetas, NNFFormula.timeMetas, NNFFormula.toTrace,

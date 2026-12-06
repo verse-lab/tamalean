@@ -60,22 +60,28 @@ variable {Sig : GProtocolSignature} {T : GTheory Sig}
 /-- **A constraint without a term is written as it is**: an edge, a chain, a last position and a
 normal-form condition. -/
 theorem toNormal_eq_self_of {c : Constraint Sig} (hf : ∀ φ, c ≠ .formula φ)
-    (hs : ∀ d, c ≠ .termCondition d) (hn : ∀ s n, c ≠ .node s n) : c.toNormal T = c := by
-  rcases Constraint.toNormal_cases T c with h | ⟨φ, rfl, -⟩ | ⟨d, rfl, -⟩ | ⟨s, n, rfl, -⟩
+    (hs : ∀ d, c ≠ .termCondition d) (hn : ∀ s n, c ≠ .node s n) (ho : ∀ φ, c ≠ .solved φ) :
+    c.toNormal T = c := by
+  rcases Constraint.toNormal_cases T c with
+    h | ⟨φ, rfl, -⟩ | ⟨d, rfl, -⟩ | ⟨s, n, rfl, -⟩ | ⟨φ, rfl, -⟩
   · exact h
   · exact absurd rfl (hf φ)
   · exact absurd rfl (hs d)
   · exact absurd rfl (hn s n)
+  · exact absurd rfl (ho φ)
 
 /-- A constraint in normal form is a formula, a sort condition or a node exactly where the
 constraint is; any other constraint in normal form is the constraint. -/
 theorem eq_of_toNormal_eq {c d : Constraint Sig} (h : c.toNormal T = d) (hf : ∀ φ, d ≠ .formula φ)
-    (hs : ∀ e, d ≠ .termCondition e) (hn : ∀ s n, d ≠ .node s n) : c = d := by
-  rcases Constraint.toNormal_cases T c with he | ⟨φ, rfl, he⟩ | ⟨e, rfl, he⟩ | ⟨s, n, rfl, he⟩
+    (hs : ∀ e, d ≠ .termCondition e) (hn : ∀ s n, d ≠ .node s n) (ho : ∀ φ, d ≠ .solved φ) :
+    c = d := by
+  rcases Constraint.toNormal_cases T c with
+    he | ⟨φ, rfl, he⟩ | ⟨e, rfl, he⟩ | ⟨s, n, rfl, he⟩ | ⟨φ, rfl, he⟩
   · exact he ▸ h
   · exact absurd (h ▸ he) (hf _)
   · exact absurd (h ▸ he) (hs _)
   · exact absurd (h ▸ he) (hn _ _)
+  · exact absurd (h ▸ he) (ho _)
 
 section Respell
 
@@ -83,20 +89,21 @@ variable {c c' : Constraint Sig}
 
 /-- **A respelled constraint that names no term is the constraint**, and conversely. -/
 theorem respell_eq_iff (h : c' = c ∨ c' = c.toNormal T) {d : Constraint Sig}
-    (hf : ∀ φ, d ≠ .formula φ) (hs : ∀ e, d ≠ .termCondition e) (hn : ∀ s n, d ≠ .node s n) :
+    (hf : ∀ φ, d ≠ .formula φ) (hs : ∀ e, d ≠ .termCondition e) (hn : ∀ s n, d ≠ .node s n)
+    (ho : ∀ φ, d ≠ .solved φ) :
     c' = d ↔ c = d := by
   rcases h with rfl | rfl
   · exact Iff.rfl
-  · exact ⟨fun he => eq_of_toNormal_eq he hf hs hn,
-      fun he => he ▸ toNormal_eq_self_of (he ▸ hf) (he ▸ hs) (he ▸ hn)⟩
+  · exact ⟨fun he => eq_of_toNormal_eq he hf hs hn ho,
+      fun he => he ▸ toNormal_eq_self_of (he ▸ hf) (he ▸ hs) (he ▸ hn) (he ▸ ho)⟩
 
 theorem respell_edge_iff (h : c' = c ∨ c' = c.toNormal T) {s t : TimeMetaId} {k l : Nat} :
     c' = .edge s k t l ↔ c = .edge s k t l :=
-  respell_eq_iff h (fun _ => nofun) (fun _ => nofun) (fun _ _ => nofun)
+  respell_eq_iff h (fun _ => nofun) (fun _ => nofun) (fun _ _ => nofun) (fun _ => nofun)
 
 theorem respell_chain_iff (h : c' = c ∨ c' = c.toNormal T) {s t : TimeMetaId} {k l : Nat} :
     c' = .chain s k t l ↔ c = .chain s k t l :=
-  respell_eq_iff h (fun _ => nofun) (fun _ => nofun) (fun _ _ => nofun)
+  respell_eq_iff h (fun _ => nofun) (fun _ => nofun) (fun _ _ => nofun) (fun _ => nofun)
 
 /-- An ordering respelled is the ordering. -/
 theorem respell_ltIdx (h : c' = c ∨ c' = c.toNormal T) {i j : TimeMetaId}
@@ -122,7 +129,8 @@ theorem respell_node_of (h : c' = c ∨ c' = c.toNormal T) {s : TimeMetaId} {n' 
     (hc : c' = .node s n') : ∃ n, c = .node s n ∧ (n' = n ∨ n' = n.toNormal T) := by
   rcases h with rfl | rfl
   · exact ⟨n', hc, .inl rfl⟩
-  · rcases Constraint.toNormal_cases T c with he | ⟨φ, rfl, he⟩ | ⟨e, rfl, he⟩ | ⟨s₀, n₀, rfl, he⟩
+  · rcases Constraint.toNormal_cases T c with
+      he | ⟨φ, rfl, he⟩ | ⟨e, rfl, he⟩ | ⟨s₀, n₀, rfl, he⟩ | ⟨φ, rfl, he⟩
     · exact ⟨n', he ▸ hc, .inl rfl⟩
     · rw [he] at hc; cases hc
     · rw [he] at hc; cases hc
@@ -130,6 +138,7 @@ theorem respell_node_of (h : c' = c ∨ c' = c.toNormal T) {s : TimeMetaId} {n' 
       simp only [Constraint.node.injEq] at hc
       obtain ⟨rfl, rfl⟩ := hc
       exact ⟨n₀, rfl, .inr rfl⟩
+    · rw [he] at hc; cases hc
 
 /-- **A formula respelled is the formula, as it is or in normal form.** -/
 theorem respell_formula (h : c' = c ∨ c' = c.toNormal T) {φ : NNFFormula Sig}
@@ -138,9 +147,10 @@ theorem respell_formula (h : c' = c ∨ c' = c.toNormal T) {φ : NNFFormula Sig}
   · exact .inl hc
   · subst hc
     rcases Constraint.toNormal_cases T (.formula φ) with he | ⟨ψ, he', he⟩ | ⟨e, he', -⟩ |
-        ⟨s, n, he', -⟩
+        ⟨s, n, he', -⟩ | ⟨ψ, he', -⟩
     · exact .inl he
     · cases he'; exact .inr he
+    · cases he'
     · cases he'
     · cases he'
 
@@ -149,11 +159,13 @@ theorem respell_formula_of (h : c' = c ∨ c' = c.toNormal T) {ψ : NNFFormula S
     (hc : c' = .formula ψ) : ∃ φ, c = .formula φ ∧ (ψ = φ ∨ ψ = φ.toNormal T []) := by
   rcases h with rfl | rfl
   · exact ⟨ψ, hc, .inl rfl⟩
-  · rcases Constraint.toNormal_cases T c with he | ⟨φ, rfl, he⟩ | ⟨e, rfl, he⟩ | ⟨s, n, rfl, he⟩
+  · rcases Constraint.toNormal_cases T c with
+      he | ⟨φ, rfl, he⟩ | ⟨e, rfl, he⟩ | ⟨s, n, rfl, he⟩ | ⟨φ, rfl, he⟩
     · exact ⟨ψ, he ▸ hc, .inl rfl⟩
     · rw [he] at hc
       simp only [Constraint.formula.injEq] at hc
       exact ⟨φ, rfl, .inr hc.symm⟩
+    · rw [he] at hc; cases hc
     · rw [he] at hc; cases hc
     · rw [he] at hc; cases hc
 
@@ -194,7 +206,8 @@ theorem respell_isIrreducible (h : c' = c ∨ c' = c.toNormal T) :
     c'.isIrreducible = c.isIrreducible := by
   rcases h with rfl | rfl
   · rfl
-  · rcases Constraint.toNormal_cases T c with he | ⟨φ, rfl, he⟩ | ⟨e, rfl, he⟩ | ⟨s, n, rfl, he⟩ <;>
+  · rcases Constraint.toNormal_cases T c with
+      he | ⟨φ, rfl, he⟩ | ⟨e, rfl, he⟩ | ⟨s, n, rfl, he⟩ | ⟨φ, rfl, he⟩ <;>
       rw [he] <;> rfl
 
 end Respell

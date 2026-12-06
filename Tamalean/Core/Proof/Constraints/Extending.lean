@@ -159,6 +159,24 @@ theorem CaseExtends.of_agree {registry : GRuleRegistry Sig} {dt : GDetailedTrace
     tv', iv', htv, hiv, Supply.case_holds (fun c hc => hall c (List.mem_append_left _ hc))
       fun c hc => hall c (List.mem_append_right _ hc)⟩
 
+/-- **A case in the extending form stays so with the record of an existential of the context
+behind what it adds** (`Constraint.solved`): the record means what the existential means, which
+holds under the case's valuations as the context's constraints do. -/
+theorem CaseExtends.add_solved {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
+    {next : Supply} {ctx new : Ctx Sig} (hnext : next.Bounds ctx)
+    {tv : Sig.TermValuation} {iv : TimeValuation} {φ : NNFFormula Sig}
+    (hm : Constraint.formula φ ∈ ctx)
+    (h : CaseExtends registry dt π next tv iv (next.case registry.theory new ctx)) :
+    CaseExtends registry dt π next tv iv (next.case registry.theory (new ++ [.solved φ]) ctx) := by
+  obtain ⟨-, -, -, tv', iv', htv, hiv, hall⟩ := h
+  refine .of_agree hnext ⟨tv', iv', htv, hiv, fun x hx => ?_⟩
+  rcases List.mem_append.mp hx with hx | hx
+  · rcases List.mem_append.mp hx with hx | hx
+    · exact Supply.case_holds_new hall x hx
+    · rw [List.mem_singleton.mp hx]
+      exact Supply.case_holds_ctx hall (.formula φ) hm
+  · exact Supply.case_holds_ctx hall x hx
+
 /-- A case that adds constraints to the context, which hold under valuations that agree with the
 context's below its supply, is in the extending form. -/
 theorem CaseExtends.append_agree {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}

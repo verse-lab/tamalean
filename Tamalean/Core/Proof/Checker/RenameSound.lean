@@ -80,7 +80,7 @@ theorem Constraint.rename_holds (registry : GRuleRegistry Sig) (dt : GDetailedTr
     (c.rename σ ρ).holds registry dt tv iv π ↔
       c.holds registry dt (fun m => (σ m).eval tv) (fun x => iv (ρ x)) π := by
   cases c with
-  | formula φ =>
+  | formula φ | solved φ =>
       simp only [Constraint.renameSafe] at hsafe
       show (φ.subst σ ρ).evalT registry.theory dt tv iv ↔ _
       rw [NNFFormula.evalT_subst registry.theory dt φ σ ρ tv iv hsafe]

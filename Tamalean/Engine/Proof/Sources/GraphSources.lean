@@ -137,11 +137,12 @@ def renameAt (g : GraphSource Sig) (next : Supply) (u : EntryUse Sig) :
 
 /-- **A case at a use**: the case's constraints, renamed (`renameAt`), but those that are the
 goal's, in front of the context, with the supply raised above them (`Supply.case`), as for an
-entry (`SourceEntry.caseAt`). -/
+entry (`SourceEntry.caseAt`).  A record of an existential the leaf opened (`Constraint.solved`)
+stays behind, as for an entry. -/
 def caseAt (T : GTheory Sig) (g : GraphSource Sig) (next : Supply) (ctx : Ctx Sig)
     (u : EntryUse Sig) (leaf : Ctx Sig) : Supply × Ctx Sig :=
   let goal := g.goal.map (g.renameAt next u)
-  next.case T ((leaf.map (g.renameAt next u)).filter fun c => !goal.contains c) ctx
+  next.case T ((leaf.map (g.renameAt next u)).filter fun c => !goal.contains c && !c.isSolved) ctx
 
 /-- **The metavariables of the goal under its normal-form conditions**, as for an entry
 (`SourceEntry.normalMetas`): the use's pattern for each of them has a normal-form instance where

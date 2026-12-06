@@ -230,13 +230,13 @@ theorem mem_chainEnds {ctx : Ctx Sig} {o e : Sig.GTermPattern} (h : (o, e) ∈ c
                     · cases he''
                   · cases he''
               | formula _ | termCondition _ | edge _ _ _ _ | chain _ _ _ _ | irreducible _
-              | irreducibleAC _ | last _ => simp at he''
+              | irreducibleAC _ | last _ | solved _ => simp at he''
             · simp at h
           · simp at h
       | formula _ | termCondition _ | edge _ _ _ _ | chain _ _ _ _ | irreducible _
-      | irreducibleAC _ | last _ => simp at h
+      | irreducibleAC _ | last _ | solved _ => simp at h
   | formula _ | termCondition _ | node _ _ | edge _ _ _ _ | irreducible _ | irreducibleAC _
-  | last _ => simp at h
+  | last _ | solved _ => simp at h
 
 /-- **The impossible-chain closer is sound**, for a table with its law and its chain law on the
 traces that meet `NR`: on a valid trace that meets `NR`, no valuation realizes a context the closer

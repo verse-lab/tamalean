@@ -9,6 +9,7 @@ import Tamalean.Core.Proof.Constraints.IrreducibleSound
 import Tamalean.Core.Search.CaseSupply
 import Tamalean.Core.Search.ReachedSound
 import Tamalean.Core.Proof.Checker.SubstituteSound
+import Tamalean.Core.Search.Invariant.Opened
 
 /-!
 # Every case of a reduction, as pieces
@@ -302,7 +303,15 @@ theorem openExistsMsg_decomposition {φ : NNFFormula Sig}
       split at h
       · rename_i hcf
         cases h
-        exact .one (.openMsg s x body ⟨next.term⟩) rfl ⟨List.contains_iff_mem.mp hφ, rfl, hcf⟩
+        have hφ := List.contains_iff_mem.mp hφ
+        refine .single [.openMsg s x body ⟨next.term⟩, .solved (.exM s x body)]
+          (by simp [Piece.denote]) fun p hp => ?_
+        simp only [List.mem_cons, List.not_mem_nil, or_false] at hp
+        rcases hp with rfl | rfl
+        · exact ⟨hφ, rfl, hcf⟩
+        · exact ⟨hφ, by simp [NNFFormula.nesting], solvedBy_openMsg hcf
+            (List.mem_append_left _ List.mem_cons_self) fun d hd =>
+              List.mem_append_left _ (List.mem_cons_of_mem _ (List.mem_append_left _ hd))⟩
       · cases h
     · cases h
   · cases h
@@ -319,9 +328,18 @@ theorem openExistsAction_decomposition {φ : NNFFormula Sig}
       · rename_i hs
         subst hs
         cases h
-        refine .one (.openAtom slot (.atom true (.action A slot)) ⟨next.slot⟩ true
-          (.action A slot)) ?_ ⟨List.contains_iff_mem.mp hφ, rfl, List.mem_cons_self⟩
-        simp [Piece.denote, FormulaAtom.renameSlot, Constraint.observed]
+        have hφ := List.contains_iff_mem.mp hφ
+        refine .single [.openAtom slot (.atom true (.action A slot)) ⟨next.slot⟩ true
+          (.action A slot), .solved (.exT slot (.atom true (.action A slot)))]
+          (by simp [Piece.denote, FormulaAtom.renameSlot, Constraint.observed]) fun p hp => ?_
+        simp only [List.mem_cons, List.not_mem_nil, or_false] at hp
+        rcases hp with rfl | rfl
+        · exact ⟨hφ, rfl, List.mem_cons_self⟩
+        · refine ⟨hφ, by simp [NNFFormula.nesting], solvedBy_openAtoms (p := ⟨next.slot⟩)
+            (atoms := [(true, .action A slot)]) rfl fun sa hsa => ?_⟩
+          rw [List.mem_singleton.mp hsa]
+          exact List.mem_append_left _ (by
+            simp [FormulaAtom.renameSlot, Constraint.observed])
       · cases h
     · cases h
   · cases h
@@ -434,17 +452,28 @@ theorem openExistsFormula_decomposition {φ : NNFFormula Sig}
       split at h
       · rename_i atoms hatoms
         cases h
-        refine .single (atoms.map fun sa => .openAtom bound body ⟨next.slot⟩ sa.1 sa.2)
-          (flatMap_map_denote _ _ _ fun _ => rfl) ?_
+        refine .single ((atoms.map fun sa => .openAtom bound body ⟨next.slot⟩ sa.1 sa.2) ++
+            [.solved (.exT bound body)])
+          (by rw [List.flatMap_append, flatMap_map_denote _ _ _ fun _ => rfl]; rfl) ?_
         intro p hp
-        obtain ⟨sa, hsa, rfl⟩ := List.mem_map.mp hp
-        exact ⟨hφ, rfl, by simpa [hatoms] using hsa⟩
+        rcases List.mem_append.mp hp with hp | hp
+        · obtain ⟨sa, hsa, rfl⟩ := List.mem_map.mp hp
+          exact ⟨hφ, rfl, by simpa [hatoms] using hsa⟩
+        · rw [List.mem_singleton.mp hp]
+          exact ⟨hφ, by simp [NNFFormula.nesting], solvedBy_openAtoms hatoms fun sa hsa =>
+            List.mem_append_left _ (List.mem_append_left _ (List.mem_map_of_mem hsa))⟩
       · unfold openExistsGeneral at h
         dsimp only at h
         split at h
         · rename_i hcf
           cases h
-          exact .one (.openSlot bound body ⟨next.slot⟩) rfl ⟨hφ, rfl, hcf⟩
+          refine .single [.openSlot bound body ⟨next.slot⟩, .solved (.exT bound body)]
+            (by simp [Piece.denote]) fun p hp => ?_
+          simp only [List.mem_cons, List.not_mem_nil, or_false] at hp
+          rcases hp with rfl | rfl
+          · exact ⟨hφ, rfl, hcf⟩
+          · exact ⟨hφ, by simp [NNFFormula.nesting],
+              solvedBy_openSlot hcf (List.mem_append_left _ List.mem_cons_self)⟩
         · cases h
     · cases h
   · cases h
