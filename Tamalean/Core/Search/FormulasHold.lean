@@ -486,10 +486,12 @@ theorem patWithin_alignArgwise (argwise : Sig.FunSym → Bool) :
           · simp at he
         · simp at he
 
+variable {sorted : List TermMetaId}
+
 /-- A definition read off an equation is one of its sides, or a metavariable. -/
 theorem orientWith_snd {defs : List (TermMetaId × Sig.GTermPattern)}
     {e : Sig.GTermPattern × Sig.GTermPattern} {d : TermMetaId × Sig.GTermPattern}
-    (h : orientWith defs e = some d) : d.2 = e.1 ∨ d.2 = e.2 ∨ ∃ m, d.2 = .metaVar m := by
+    (h : orientWith sorted defs e = some d) : d.2 = e.1 ∨ d.2 = e.2 ∨ ∃ m, d.2 = .metaVar m := by
   obtain ⟨l, r⟩ := e
   unfold orientWith at h
   split at h
@@ -525,7 +527,8 @@ theorem patWithin_ctxDefs (T : GTheory Sig) {ctx : Ctx Sig}
   suffices ∀ (es : List (Sig.GTermPattern × Sig.GTermPattern))
       (defs : List (TermMetaId × Sig.GTermPattern)),
       (∀ e ∈ es, PatWithin B U e.1 ∧ PatWithin B U e.2) → (∀ d ∈ defs, PatWithin B U d.2) →
-      ∀ d ∈ es.foldl addDef defs, PatWithin B U d.2 from this es [] hpairs (by simp)
+      ∀ d ∈ es.foldl (addDef (sortedMetas ctx)) defs, PatWithin B U d.2 from this es [] hpairs
+        (by simp)
   intro es
   induction es with
   | nil => intro defs _ hd; exact hd

@@ -65,52 +65,49 @@ statement names for group equations, which the generic procedure for them closes
 is stuck at those two leaves, and the report is about the first. -/
 
 /--
-error: certify: stuck: the leaf is not solved, and the search has no move for the condition it fails (equations and sorts: xor(xor(xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?7), ~?11), $?15) is no public name, and the leaf sorts it public)
+error: certify: stuck: the leaf is not solved, and the search has no move for the condition it fails (equations and sorts: xor(xor(xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?8), ~?12), $?16) is no public name, and the leaf sorts it public)
   outside the scope the solved check is designed for: the model has an equational builtin
-attack extraction: the trace built from this leaf is no attack: step 0 (pub) cannot fire: its parameter xor(xor(xor(xor(xor(xor(~1, ~2), ~5), ~6), ~7), ~11), $A') is not a public name
+attack extraction: the trace built from this leaf is no attack: step 0 (pub) cannot fire: its parameter xor(xor(xor(xor(xor(xor(~1, ~2), ~5), ~6), ~8), ~12), $A') is not a public name
 no leaf the search stopped at with no move left gives a trace that is accepted, and this is the first of them; on a model and a seed the completeness statements cover, the trace of such a leaf is accepted, so this goal lies outside them
-path from the goal (41 steps):
-  1. `origin Commit` — the step that emitted Commit(pair($R, pair($T, pair(~?1, pair(~?2, xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?7)))))) → acceptreader at #0
-  2. substitute pair(~?1, pair(~?2, xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?7))) for ?0, which the context defines so
-  3. split KU(pair(xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?7), h(xor(xor(~?1, ~?2), xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?7))))) at #5 into its components' KU, earlier
+path from the goal (38 steps):
+  1. `origin Commit` — the step that emitted Commit(pair($R, pair($T, pair(~?1, pair(~?2, xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?8)))))) → acceptreader at #0
+  2. substitute pair(~?1, pair(~?2, xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?8))) for ?0, which the context defines so
+  3. split KU(pair(xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?8), h(xor(xor(~?1, ~?2), xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?8))))) at #5 into its components' KU, earlier
   4. `chase ReaderState1` — case-split the sources of ReaderState1(~?1, ~?2) → initiatereader at #8
   5. `chase Reader` — case-split the sources of Reader(~?1) → setup at #12
-  6. `origin KU 2` — the step that emitted KU(h(xor(xor(~?1, ~?2), xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?7)))) → case 1 of 5: coerce at #7
-  7. `chase KD` — case-split the sources of KD(h(xor(xor(~?1, ~?2), xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?7)))) → irecv at #14
-  8. `chase Out` — case-split the sources of Out(pair(~?6, h(xor(xor(~?5, ~?6), ~?7)))) → case 2 of 3: tag1 at #15
-  9. substitute pair(~?6, h(xor(xor(~?5, ~?6), ~?7))) for ?4, which the context defines so
+  6. `origin KU 2` — the step that emitted KU(h(xor(xor(~?1, ~?2), xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?8)))) → case 1 of 5: coerce at #7
+  7. `chase KD` — case-split the sources of KD(h(xor(xor(~?1, ~?2), xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?8)))) → irecv at #14
+  8. `chase Out` — case-split the sources of Out(pair(~?6, h(xor(xor(~?5, ~?6), ~?8)))) → case 2 of 3: tag1 at #15
+  9. substitute pair(~?6, h(xor(xor(~?5, ~?6), ~?8))) for ?4, which the context defines so
   10. the chain (#14, 0) ~~> (#7, 0) ends there, or takes a deconstruction step → case 2 of 4: kd_snd at #22
   11. the chain (#22, 0) ~~> (#7, 0) ends there, or takes a deconstruction step → case 1 of 3
-  12. solve xor(xor(~?5, ~?6), ~?7) = xor(xor(~?1, ~?2), xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?7)) for ?7: ?7 = xor(xor(xor(xor(~?1, ~?2), xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?7)), ~?5), ~?6)
-  13. substitute xor(xor(xor(xor(~?1, ~?2), xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?7)), ~?5), ~?6) for ?7, which the context defines so
+  12. solve xor(xor(~?5, ~?6), ~?8) = xor(xor(~?1, ~?2), xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?8)) for ?7: ?7 = xor(xor(xor(xor(~?1, ~?2), xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?8)), ~?5), ~?6)
+  13. substitute xor(xor(xor(xor(~?1, ~?2), xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?8)), ~?5), ~?6) for ?7, which the context defines so
   14. `chase Tag` — case-split the sources of Tag(~?5) → setup at #23
-  15. `origin KU 1` — the step that emitted KU(xor(xor(xor(xor(~?1, ~?2), xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?7)), ~?5), ~?6)) → case 1 of 7: coerce at #21
-  16. `chase KD 1` — case-split the sources of KD(xor(xor(xor(xor(~?1, ~?2), xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?7)), ~?5), ~?6)) → irecv at #25
-  17. `chase Out 1` — case-split the sources of Out(~?7) → case 1 of 3: initiatereader at #26
+  15. `origin KU 1` — the step that emitted KU(xor(xor(xor(xor(~?1, ~?2), xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?8)), ~?5), ~?6)) → case 1 of 7: coerce at #21
+  16. `chase KD 1` — case-split the sources of KD(xor(xor(xor(xor(~?1, ~?2), xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?8)), ~?5), ~?6)) → irecv at #25
+  17. `chase Out 1` — case-split the sources of Out(~?8) → case 1 of 3: initiatereader at #26
   18. the chain (#25, 0) ~~> (#21, 0) ends there, or takes a deconstruction step → case 1 of 5
-  19. solve ~?7 = xor(xor(xor(xor(~?1, ~?2), xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?7)), ~?5), ~?6) for ?3: ?3 = xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?7)
-  20. substitute xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?7) for ?3, which the context defines so
-  21. substitute ~?7 for ?8, which the context defines so
-  22. `chase Reader 1` — case-split the sources of Reader(~?9) → setup at #30
-  23. `origin KU 4` — the step that emitted KU(xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?7)) → case 4 of 7: ku_xor at #6
-  24. solve xor(xor(xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?7), ~?11), ~?11) = xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?7) for ?11: ?11 = xor(xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?7), xor(xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?7), ~?11))
-  25. substitute xor(xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?7), xor(xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?7), ~?11)) for ?11, which the context defines so
-  26. `origin KU 3` — the step that emitted KU(xor(xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?7), xor(xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?7), ~?11))) → case 1 of 7: coerce at #34
-  27. `chase KD 1` — case-split the sources of KD(xor(xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?7), xor(xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?7), ~?11))) → irecv at #35
-  28. `chase Out 1` — case-split the sources of Out(~?11) → case 1 of 3: initiatereader at #36
-  29. the chain (#35, 0) ~~> (#34, 0) ends there, or takes a deconstruction step → case 1 of 5
-  30. solve ~?11 = xor(xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?7), xor(xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?7), ~?11)) for ?10: ?10 = xor(xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?7), ~?11)
-  31. substitute xor(xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?7), ~?11) for ?10, which the context defines so
-  32. substitute ~?11 for ?12, which the context defines so
-  33. `chase Reader 1` — case-split the sources of Reader(~?13) → setup at #40
-  34. `origin KU 3` — the step that emitted KU(xor(xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?7), ~?11)) → case 4 of 7: ku_xor at #32
-  35. solve xor(xor(xor(xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?7), ~?11), $?15), $?15) = xor(xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?7), ~?11) for ?15: ?15 = xor(xor(xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?7), ~?11), xor(xor(xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?7), ~?11), $?15))
-  36. substitute xor(xor(xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?7), ~?11), xor(xor(xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?7), ~?11), $?15)) for ?15, which the context defines so
-  37. `origin KU 3` — the step that emitted KU(xor(xor(xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?7), ~?11), xor(xor(xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?7), ~?11), $?15))) → case 2 of 7: pub at #44
-  38. solve $?15 = xor(xor(xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?7), ~?11), xor(xor(xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?7), ~?11), $?15)) for ?14: ?14 = xor(xor(xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?7), ~?11), $?15)
-  39. substitute xor(xor(xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?7), ~?11), $?15) for ?14, which the context defines so
-  40. substitute $?15 for ?16, which the context defines so
-  41. `origin KU 3` — the step that emitted KU(xor(xor(xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?7), ~?11), $?15)) → case 2 of 7: pub at #42
+  19. solve ~?8 = xor(xor(xor(xor(~?1, ~?2), xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?8)), ~?5), ~?6) for ?3: ?3 = xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?8)
+  20. substitute xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?8) for ?3, which the context defines so
+  21. `chase Reader 1` — case-split the sources of Reader(~?9) → setup at #30
+  22. `origin KU 4` — the step that emitted KU(xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?8)) → case 4 of 7: ku_xor at #6
+  23. solve xor(xor(xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?8), ~?12), ~?12) = xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?8) for ?11: ?11 = xor(xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?8), xor(xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?8), ~?12))
+  24. substitute xor(xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?8), xor(xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?8), ~?12)) for ?11, which the context defines so
+  25. `origin KU 3` — the step that emitted KU(xor(xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?8), xor(xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?8), ~?12))) → case 1 of 7: coerce at #34
+  26. `chase KD 1` — case-split the sources of KD(xor(xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?8), xor(xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?8), ~?12))) → irecv at #35
+  27. `chase Out 1` — case-split the sources of Out(~?12) → case 1 of 3: initiatereader at #36
+  28. the chain (#35, 0) ~~> (#34, 0) ends there, or takes a deconstruction step → case 1 of 5
+  29. solve ~?12 = xor(xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?8), xor(xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?8), ~?12)) for ?10: ?10 = xor(xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?8), ~?12)
+  30. substitute xor(xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?8), ~?12) for ?10, which the context defines so
+  31. `chase Reader 1` — case-split the sources of Reader(~?13) → setup at #40
+  32. `origin KU 3` — the step that emitted KU(xor(xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?8), ~?12)) → case 4 of 7: ku_xor at #32
+  33. solve xor(xor(xor(xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?8), ~?12), $?16), $?16) = xor(xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?8), ~?12) for ?15: ?15 = xor(xor(xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?8), ~?12), xor(xor(xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?8), ~?12), $?16))
+  34. substitute xor(xor(xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?8), ~?12), xor(xor(xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?8), ~?12), $?16)) for ?15, which the context defines so
+  35. `origin KU 3` — the step that emitted KU(xor(xor(xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?8), ~?12), xor(xor(xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?8), ~?12), $?16))) → case 2 of 7: pub at #44
+  36. solve $?16 = xor(xor(xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?8), ~?12), xor(xor(xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?8), ~?12), $?16)) for ?14: ?14 = xor(xor(xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?8), ~?12), $?16)
+  37. substitute xor(xor(xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?8), ~?12), $?16) for ?14, which the context defines so
+  38. `origin KU 3` — the step that emitted KU(xor(xor(xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?8), ~?12), $?16)) → case 2 of 7: pub at #42
 leaf (~?n is fresh, $?n public; definitions substituted):
 ── constraint graph (happens-before order) ──
 ■ #11  fr
@@ -126,23 +123,23 @@ leaf (~?n is fresh, $?n public; definitions substituted):
     actions:  FreshBuiltin(~?5)
     ⤷ before #23  [Fr(~?5)]
 ■ #29  fr
-    actions:  FreshBuiltin(~?7)
-    ⤷ before #26  [Fr(~?7)]
+    actions:  FreshBuiltin(~?8)
+    ⤷ before #26  [Fr(~?8)]
 ■ #31  fr
     actions:  FreshBuiltin(~?9)
     ⤷ before #30  [Fr(~?9)]
 ■ #39  fr
-    actions:  FreshBuiltin(~?11)
-    ⤷ before #36  [Fr(~?11)]
+    actions:  FreshBuiltin(~?12)
+    ⤷ before #36  [Fr(~?12)]
 ■ #41  fr
     actions:  FreshBuiltin(~?13)
     ⤷ before #40  [Fr(~?13)]
 ■ #42  pub
-    actions:  KU(xor(xor(xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?7), ~?11), $?15))
-    ⤷ before #32  [KU(xor(xor(xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?7), ~?11), $?15)) ?, KU($?15) ?]
+    actions:  KU(xor(xor(xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?8), ~?12), $?16))
+    ⤷ before #32  [KU(xor(xor(xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?8), ~?12), $?16)) ?, KU($?16) ?]
 ■ #44  pub
-    actions:  KU($?15)
-    ⤷ before #32  [KU(xor(xor(xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?7), ~?11), $?15)) ?, KU($?15) ?]
+    actions:  KU($?16)
+    ⤷ before #32  [KU(xor(xor(xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?8), ~?12), $?16)) ?, KU($?16) ?]
 ■ #12  setup
     consumes: Fr(~?1)
     actions:  OnlyOnce($setup), Create(~?1)
@@ -156,9 +153,9 @@ leaf (~?n is fresh, $?n public; definitions substituted):
     actions:  OnlyOnce($setup), Create(~?9)
     ⤷ before #26  [Reader(~?9)]
 ■ #32  ku_xor
-    consumes: KU(xor(xor(xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?7), ~?11), $?15)), KU($?15)
-    actions:  KU(xor(xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?7), ~?11))
-    ⤷ before #6  [KU(xor(xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?7), ~?11)) ?, KU(~?11) ?]
+    consumes: KU(xor(xor(xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?8), ~?12), $?16)), KU($?16)
+    actions:  KU(xor(xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?8), ~?12))
+    ⤷ before #6  [KU(xor(xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?8), ~?12)) ?, KU(~?12) ?]
 ■ #40  setup
     consumes: Fr(~?13)
     actions:  OnlyOnce($setup), Create(~?13)
@@ -168,78 +165,78 @@ leaf (~?n is fresh, $?n public; definitions substituted):
     actions:  OnlyOnce($initiareader)
     ⤷ before #0  [ReaderState1(~?1, ~?2)]
 ■ #26  initiatereader
-    consumes: Reader(~?9), Fr(~?7)
+    consumes: Reader(~?9), Fr(~?8)
     actions:  OnlyOnce($initiareader)
-    ⤷ before #25  [Out(~?7)]
+    ⤷ before #25  [Out(~?8)]
 ■ #36  initiatereader
-    consumes: Reader(~?13), Fr(~?11)
+    consumes: Reader(~?13), Fr(~?12)
     actions:  OnlyOnce($initiareader)
-    ⤷ before #35  [Out(~?11)]
+    ⤷ before #35  [Out(~?12)]
 ■ #25  irecv
-    consumes: Out(~?7)
-    ⤷ before #21  [KD(~?7)]
+    consumes: Out(~?8)
+    ⤷ before #21  [KD(~?8)]
 ■ #35  irecv
-    consumes: Out(~?11)
-    ⤷ before #34  [KD(~?11)]
+    consumes: Out(~?12)
+    ⤷ before #34  [KD(~?12)]
 ■ #21  coerce
-    consumes: KD(~?7)
-    actions:  KU(~?7)
-    ⤷ before #20  [KU(~?7)]
+    consumes: KD(~?8)
+    actions:  KU(~?8)
+    ⤷ before #20  [KU(~?8)]
 ■ #34  coerce
-    consumes: KD(~?11)
-    actions:  KU(~?11)
-    ⤷ before #6  [KU(xor(xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?7), ~?11)) ?, KU(~?11) ?]
+    consumes: KD(~?12)
+    actions:  KU(~?12)
+    ⤷ before #6  [KU(xor(xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?8), ~?12)) ?, KU(~?12) ?]
 ■ #6  ku_xor
-    consumes: KU(xor(xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?7), ~?11)), KU(~?11)
-    actions:  KU(xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?7))
+    consumes: KU(xor(xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?8), ~?12)), KU(~?12)
+    actions:  KU(xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?8))
     ⤷ before #5
 ■ #20  isend
-    consumes: KU(~?7)
-    actions:  K(~?7)
-    ⤷ before #15  [In(~?7)]
+    consumes: KU(~?8)
+    actions:  K(~?8)
+    ⤷ before #15  [In(~?8)]
 ■ #15  tag1
-    consumes: Tag(~?5), Fr(~?6), In(~?7)
-    actions:  Running(pair($R, pair($T, pair(~?5, pair(~?7, ~?6)))))
-    ⤷ before #14  [Out(pair(~?6, h(xor(xor(~?5, ~?6), ~?7))))]
+    consumes: Tag(~?5), Fr(~?6), In(~?8)
+    actions:  Running(pair($R, pair($T, pair(~?5, pair(~?8, ~?6)))))
+    ⤷ before #14  [Out(pair(~?6, h(xor(xor(~?5, ~?6), ~?8))))]
 ■ #14  irecv
-    consumes: Out(pair(~?6, h(xor(xor(~?5, ~?6), ~?7))))
-    ⤷ before #22  [KD(pair(~?6, h(xor(xor(~?5, ~?6), ~?7))))]
-    ⤷ before #7  [KD(h(xor(xor(~?5, ~?6), ~?7))) ?]
+    consumes: Out(pair(~?6, h(xor(xor(~?5, ~?6), ~?8))))
+    ⤷ before #22  [KD(pair(~?6, h(xor(xor(~?5, ~?6), ~?8))))]
+    ⤷ before #7  [KD(h(xor(xor(~?5, ~?6), ~?8))) ?]
 ■ #22  kd_snd
-    consumes: KD(pair(~?6, h(xor(xor(~?5, ~?6), ~?7))))
-    ⤷ before #7  [KD(h(xor(xor(~?5, ~?6), ~?7))) ?]
+    consumes: KD(pair(~?6, h(xor(xor(~?5, ~?6), ~?8))))
+    ⤷ before #7  [KD(h(xor(xor(~?5, ~?6), ~?8))) ?]
 ■ #7  coerce
-    consumes: KD(h(xor(xor(~?5, ~?6), ~?7)))
-    actions:  KU(h(xor(xor(~?5, ~?6), ~?7)))
+    consumes: KD(h(xor(xor(~?5, ~?6), ~?8)))
+    actions:  KU(h(xor(xor(~?5, ~?6), ~?8)))
     ⤷ before #5
-■ #5  KU(pair(xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?7), h(xor(xor(~?5, ~?6), ~?7))))
-    ⤷ before #4  [KU(pair(xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?7), h(xor(xor(~?5, ~?6), ~?7))))]
+■ #5  KU(pair(xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?8), h(xor(xor(~?5, ~?6), ~?8))))
+    ⤷ before #4  [KU(pair(xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?8), h(xor(xor(~?5, ~?6), ~?8))))]
 ■ #4  isend
-    consumes: KU(pair(xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?7), h(xor(xor(~?5, ~?6), ~?7))))
-    actions:  K(pair(xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?7), h(xor(xor(~?5, ~?6), ~?7))))
-    ⤷ before #0  [In(pair(xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?7), h(xor(xor(~?2, xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?7)), ~?1))))]
+    consumes: KU(pair(xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?8), h(xor(xor(~?5, ~?6), ~?8))))
+    actions:  K(pair(xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?8), h(xor(xor(~?5, ~?6), ~?8))))
+    ⤷ before #0  [In(pair(xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?8), h(xor(xor(~?2, xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?8)), ~?1))))]
 ■ #0  acceptreader
-    consumes: ReaderState1(~?1, ~?2), In(pair(xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?7), h(xor(xor(~?2, xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?7)), ~?1))))
-    actions:  Commit(pair($R, pair($T, pair(~?1, pair(~?2, xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?7)))))), Running(pair($T, pair($R, pair(~?1, pair(~?2, xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?7))))))
-constraints: isConst(xor(xor(xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?7), ~?11), $?15)); (#35, 0) ~~> (#34, 0); (#25, 0) ~~> (#21, 0); (#22, 0) ~~> (#7, 0); (#14, 0) ~~> (#7, 0); (∀#1. ¬Running(pair($R, pair($T, pair(~?1, pair(~?2, xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?7)))))) @ #1)
+    consumes: ReaderState1(~?1, ~?2), In(pair(xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?8), h(xor(xor(~?2, xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?8)), ~?1))))
+    actions:  Commit(pair($R, pair($T, pair(~?1, pair(~?2, xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?8)))))), Running(pair($T, pair($R, pair(~?1, pair(~?2, xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?8))))))
+constraints: isConst(xor(xor(xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?8), ~?12), $?16)); (#35, 0) ~~> (#34, 0); (#25, 0) ~~> (#21, 0); (#22, 0) ~~> (#7, 0); (#14, 0) ~~> (#7, 0); (∀#1. ¬Running(pair($R, pair($T, pair(~?1, pair(~?2, xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?8)))))) @ #1)
 other goals of this leaf that are not solved:
-  KU(xor(xor(xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?7), ~?11), $?15)) at #32: no source
-  KU(xor(xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?7), ~?11)) at #6: no source
-  KU(~?11) at #6: no source
-  KU(~?7) at #20: no source
+  KU(xor(xor(xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?8), ~?12), $?16)) at #32: no source
+  KU(xor(xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?8), ~?12)) at #6: no source
+  KU(~?12) at #6: no source
+  KU(~?8) at #20: no source
 29 other open leaves, in the search's order:
-  - out of fuel: this path used up its fuel; the search's next move there: case split on ~?5 = ~?7
+  - out of fuel: this path used up its fuel; the search's next move there: case split on ~?5 = ~?8
   - out of fuel: this path used up its fuel; the search's next move there: case split on ~?5 = ~?6
   - out of fuel: this path used up its fuel; the search's next move there: case split on ~?5 = ~?6
-  - out of fuel: this path used up its fuel; the search's next move there: `origin KU 3` — the step that emitted KU(xor(xor(xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?7), ~?11), ~?15))
+  - out of fuel: this path used up its fuel; the search's next move there: `origin KU 3` — the step that emitted KU(xor(xor(xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?8), ~?12), ~?16))
   - out of fuel: this path used up its fuel; the search's next move there: `chase Tag 1` — case-split the sources of Tag(~?17)
   - out of fuel: this path used up its fuel; the search's next move there: `chase Reader 1` — case-split the sources of Reader(~?18)
   - out of fuel: this path used up its fuel; the search's next move there: the chain (#53, 0) ~~> (#42, 0) ends there, or takes a deconstruction step
   - out of fuel: this path used up its fuel; the search's next move there: the chain (#53, 0) ~~> (#42, 0) ends there, or takes a deconstruction step
   - not explored further: below an attacker move by the rules or a chain the search had found 8 open leaves, past which it explores a case by the steps that cost no fuel only; the search's next move there: the chain (#45, 0) ~~> (#42, 0) ends there, or takes a deconstruction step
-  - stuck: the leaf is not solved, and the search has no move for the condition it fails (equations and sorts: xor(xor(xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?7), ~?11), $?15) is no fresh name, and the leaf sorts it fresh)
-  - not explored further: below an attacker move by the rules or a chain the search had found 8 open leaves, past which it explores a case by the steps that cost no fuel only; the search's next move there: `origin KU 3` — the step that emitted KU(xor(xor(xor(xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?7), ~?11), $?15), ?17))
-  - not explored further: below an attacker move by the rules or a chain the search had found 8 open leaves, past which it explores a case by the steps that cost no fuel only; the search's next move there: `origin KU 3` — the step that emitted KU(xor(xor(xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?7), ~?11), ~?15))
+  - stuck: the leaf is not solved, and the search has no move for the condition it fails (equations and sorts: xor(xor(xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?8), ~?12), $?16) is no fresh name, and the leaf sorts it fresh)
+  - not explored further: below an attacker move by the rules or a chain the search had found 8 open leaves, past which it explores a case by the steps that cost no fuel only; the search's next move there: `origin KU 3` — the step that emitted KU(xor(xor(xor(xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?8), ~?12), $?16), ?17))
+  - not explored further: below an attacker move by the rules or a chain the search had found 8 open leaves, past which it explores a case by the steps that cost no fuel only; the search's next move there: `origin KU 3` — the step that emitted KU(xor(xor(xor(xor(xor(xor(~?1, ~?2), ~?5), ~?6), ~?8), ~?12), ~?16))
   … and 17 more
 (continue by hand from `refute_enter` with `steps?`, then `chase <fact>`/`origin <action>`/`collide <n>`/`close_suffix`, or `refute`.)
 -/

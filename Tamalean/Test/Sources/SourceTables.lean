@@ -84,8 +84,8 @@ source_table sources for registry
 
 /--
 info: KU(senc(?0, ?1)): 3 cases
-  KU(senc(pair($1, ~?7), ~?1)) by coerce | I_1_send sends Out(senc(pair($1, ~?7), ~?1)) | premises from Init_A, Register_psk | open KU: —
-  KU(senc(pair($2, h(?7)), ~?1)) by coerce | B_2_send sends Out(senc(pair($2, h(?7)), ~?1)) | premises from R_1_receive, Init_B, Register_psk | open KU: senc(pair($1, ?7), ~?1)
+  KU(senc(pair($1, ~?7), ~?6)) by coerce | I_1_send sends Out(senc(pair($1, ~?7), ~?6)) | premises from Init_A, Register_psk | open KU: —
+  KU(senc(pair($2, h(?7)), ~?6)) by coerce | B_2_send sends Out(senc(pair($2, h(?7)), ~?6)) | premises from R_1_receive, Init_B, Register_psk | open KU: senc(pair($1, ?7), ~?6)
   KU(senc(?0, ?1)) by ku_senc | open KU: — | KU that is no goal: ?1, ?0
 KU(h(?0)): 2 cases
   KU(h(?0)) by coerce | B_2_send sends Out(senc(pair($2, h(?0)), ~?5)) | premises from R_1_receive, Init_B, Register_psk | chain kd_sdec, kd_snd | open KU: senc(pair($1, ?0), ~?5), ~?5
@@ -149,14 +149,14 @@ source_table_all_traces sourcesAll for registry
 
 /--
 info: KU(senc(?0, ?1)): 3 cases
-  KU(senc(pair($1, ~?7), ~?1)) by coerce | I_1_send sends Out(senc(pair($1, ~?7), ~?1)) | premises from Init_A, Register_psk | open KU: —
-  KU(senc(pair($2, h(?7)), ~?1)) by coerce | B_2_send sends Out(senc(pair($2, h(?7)), ~?1)) | premises from R_1_receive, Init_B, Register_psk | open KU: senc(pair($1, ?7), ~?1)
+  KU(senc(pair($1, ~?7), ~?6)) by coerce | I_1_send sends Out(senc(pair($1, ~?7), ~?6)) | premises from Init_A, Register_psk | open KU: —
+  KU(senc(pair($2, h(?7)), ~?6)) by coerce | B_2_send sends Out(senc(pair($2, h(?7)), ~?6)) | premises from R_1_receive, Init_B, Register_psk | open KU: senc(pair($1, ?7), ~?6)
   KU(senc(?0, ?1)) by ku_senc | open KU: — | KU that is no goal: ?1, ?0
 KU(h(?0)): 2 cases
   KU(h(?0)) by coerce | B_2_send sends Out(senc(pair($2, h(?0)), ~?5)) | premises from R_1_receive, Init_B, Register_psk | chain kd_sdec, kd_snd | open KU: senc(pair($1, ?0), ~?5), ~?5
   KU(h(?0)) by ku_h | open KU: — | KU that is no goal: ?0
 KU(pair(?0, ?1)): 3 cases
-  KU(pair($1, ~?1)) by coerce | I_1_send sends Out(senc(pair($1, ~?1), ~?6)) | premises from Init_A, Register_psk | chain kd_sdec | open KU: ~?6
+  KU(pair($1, ~?7)) by coerce | I_1_send sends Out(senc(pair($1, ~?7), ~?6)) | premises from Init_A, Register_psk | chain kd_sdec | open KU: ~?6
   KU(pair($2, h(?7))) by coerce | B_2_send sends Out(senc(pair($2, h(?7)), ~?6)) | premises from R_1_receive, Init_B, Register_psk | chain kd_sdec | open KU: senc(pair($1, ?7), ~?6), ~?6
   KU(pair(?0, ?1)) by ku_pair | open KU: — | KU that is no goal: ?1, ?0
 KU(~?0): 3 cases
@@ -252,7 +252,7 @@ source_table_all_traces sourcesAll for registry
 
 /--
 info: KU(senc(?0, ?1)): 2 cases
-  KU(senc(?0, ~?1)) by coerce | Wrap sends Out(senc(?0, ~?1)) | premises from Setup | open KU: — | KU that is no goal: ?0
+  KU(senc(?0, ~?4)) by coerce | Wrap sends Out(senc(?0, ~?4)) | premises from Setup | open KU: — | KU that is no goal: ?0
   KU(senc(?0, ?1)) by ku_senc | open KU: — | KU that is no goal: ?1, ?0
 KU(~?0): 2 cases
   KU(~?0) by coerce | Setup sends Out(~?0) | open KU: —
@@ -263,7 +263,7 @@ KU(~?0): 2 cases
 
 /--
 info: KU(senc(?0, ?1)): 3 cases
-  KU(senc(?0, ~?1)) by coerce | Wrap sends Out(senc(?0, ~?1)) | premises from Setup | open KU: — | KU that is no goal: ?0
+  KU(senc(?0, ~?4)) by coerce | Wrap sends Out(senc(?0, ~?4)) | premises from Setup | open KU: — | KU that is no goal: ?0
   KU(senc(?0, ?1)) by coerce | Wrap sends Out(senc(?3, ~?4)) | premises from Setup | chain kd_sdec | open KU: ~?4 | KU that is no goal: ?3 | chain left: (#7, 0) ~~> (#0, 0) waits at ?3
   KU(senc(?0, ?1)) by ku_senc | open KU: — | KU that is no goal: ?1, ?0
 KU(pair(?0, ?1)): 2 cases
@@ -292,10 +292,10 @@ source_table_all_traces sourcesAll for registry
 
 /--
 info: KU(aenc(?0, ?1)): 2 cases
-  KU(aenc(~?0, pk(~?6))) by coerce | Send sends Out(aenc(~?0, pk(~?6))) | premises from Register | open KU: —
+  KU(aenc(~?3, pk(~?6))) by coerce | Send sends Out(aenc(~?3, pk(~?6))) | premises from Register | open KU: —
   KU(aenc(?0, ?1)) by ku_aenc | open KU: — | KU that is no goal: ?1, ?0
 KU(pk(?0)): 2 cases
-  KU(pk(~?0)) by coerce | Register sends Out(pk(~?0)) | open KU: —
+  KU(pk(~?2)) by coerce | Register sends Out(pk(~?2)) | open KU: —
   KU(pk(?0)) by ku_pk | open KU: — | KU that is no goal: ?0
 KU(~?0): 3 cases
   KU(~?0) by coerce | Reveal sends Out(~?0) | premises from Register | open KU: —
@@ -307,10 +307,10 @@ KU(~?0): 3 cases
 
 /--
 info: KU(aenc(?0, ?1)): 2 cases
-  KU(aenc(~?0, pk(~?6))) by coerce | Send sends Out(aenc(~?0, pk(~?6))) | premises from Register | open KU: —
+  KU(aenc(~?3, pk(~?6))) by coerce | Send sends Out(aenc(~?3, pk(~?6))) | premises from Register | open KU: —
   KU(aenc(?0, ?1)) by ku_aenc | open KU: — | KU that is no goal: ?1, ?0
 KU(pk(?0)): 2 cases
-  KU(pk(~?0)) by coerce | Register sends Out(pk(~?0)) | open KU: —
+  KU(pk(~?2)) by coerce | Register sends Out(pk(~?2)) | open KU: —
   KU(pk(?0)) by ku_pk | open KU: — | KU that is no goal: ?0
 KU(pair(?0, ?1)): 1 case
   KU(pair(?0, ?1)) by ku_pair | open KU: — | KU that is no goal: ?1, ?0
@@ -337,7 +337,7 @@ source_table_all_traces sourcesAll for registry
 
 /--
 info: KU(g(?0)): 2 cases
-  KU(g(~?0)) by coerce | Setup sends Out(g(~?0)) | open KU: —
+  KU(g(~?2)) by coerce | Setup sends Out(g(~?2)) | open KU: —
   KU(g(?0)) by ku_g | open KU: — | KU that is no goal: ?0
 KU(enc(?0, ?1)): 1 case
   KU(enc(?0, ?1)) by ku_enc | open KU: — | KU that is no goal: ?1, ?0
@@ -351,7 +351,7 @@ KU(~?0): 3 cases
 
 /--
 info: KU(g(?0)): 2 cases
-  KU(g(~?0)) by coerce | Setup sends Out(g(~?0)) | open KU: —
+  KU(g(~?2)) by coerce | Setup sends Out(g(~?2)) | open KU: —
   KU(g(?0)) by ku_g | open KU: — | KU that is no goal: ?0
 KU(enc(?0, ?1)): 1 case
   KU(enc(?0, ?1)) by ku_enc | open KU: — | KU that is no goal: ?1, ?0

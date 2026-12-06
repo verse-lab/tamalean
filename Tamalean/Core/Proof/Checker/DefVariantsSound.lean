@@ -161,16 +161,18 @@ theorem alignArgwise_refl (argwise : Sig.FunSym → Bool) :
           subst hp
           rfl
 
+variable {sorted : List TermMetaId}
+
 /-- An equation of a pattern with itself defines nothing. -/
 theorem addDef_refl (defs : List (TermMetaId × Sig.GTermPattern)) (a : Sig.GTermPattern) :
-    addDef defs (a, a) = defs := by
+    addDef sorted defs (a, a) = defs := by
   cases a <;> simp [addDef, orientWith]
 
 /-- **The equation of a term with itself adds no definition to a context.** -/
 theorem ctxDefs_cons_refl (T : GTheory Sig) (t : Sig.GTermPattern) (ctx : Ctx Sig) :
     ctxDefs T (Constraint.eqTerm t t :: ctx) = ctxDefs T ctx := by
   have hfold : ∀ (l : List (Sig.GTermPattern × Sig.GTermPattern)),
-      (∀ p ∈ l, p.1 = p.2) → ∀ defs, l.foldl addDef defs = defs := by
+      (∀ p ∈ l, p.1 = p.2) → ∀ defs, l.foldl (addDef (sortedMetas ctx)) defs = defs := by
     intro l
     induction l with
     | nil => intro _ _; rfl
@@ -180,7 +182,11 @@ theorem ctxDefs_cons_refl (T : GTheory Sig) (t : Sig.GTermPattern) (ctx : Ctx Si
         obtain rfl : a = b := h (a, b) List.mem_cons_self
         rw [List.foldl_cons, addDef_refl]
         exact ih (fun q hq => h q (List.mem_cons_of_mem _ hq)) defs
-  unfold ctxDefs ctxEqPairs
+  have hs : sortedMetas (Constraint.eqTerm t t :: ctx) = sortedMetas ctx := by
+    simp [sortedMetas, Constraint.eqTerm]
+  unfold ctxDefs
+  rw [hs]
+  unfold ctxEqPairs
   simp only [List.flatMap_cons, Constraint.eqTerm, List.reverse_append, List.foldl_append]
   exact hfold _ (fun p hp => alignArgwise_refl T.argwise alignDepth t p (List.mem_reverse.mp hp)) _
 

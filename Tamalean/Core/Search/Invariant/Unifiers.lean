@@ -817,10 +817,12 @@ theorem ctxEqPairs_unifies (T : GTheory Sig) {θ : Sig.TermValuation} {ctx : Ctx
     exact alignArgwise_unifies T θ alignDepth a b (h a b hc) p hp
   · simp at hp
 
+variable {sorted : List TermMetaId}
+
 /-- A definition read off a part that `θ` solves holds under `θ`, modulo the theory. -/
 theorem orientWith_unifies {θ : Sig.TermValuation} (defs : List (TermMetaId × Sig.GTermPattern))
     {p : Sig.GTermPattern × Sig.GTermPattern} (hp : p.1.evalT T θ = p.2.evalT T θ)
-    {d : TermMetaId × Sig.GTermPattern} (hd : orientWith defs p = some d) :
+    {d : TermMetaId × Sig.GTermPattern} (hd : orientWith sorted defs p = some d) :
     T.normTerm (θ d.1) = d.2.evalT T θ := by
   obtain ⟨l, r⟩ := p
   cases l with
@@ -853,10 +855,10 @@ theorem foldl_addDef_unifies {θ : Sig.TermValuation} :
     ∀ (ps : List (Sig.GTermPattern × Sig.GTermPattern))
       (defs : List (TermMetaId × Sig.GTermPattern)),
       (∀ p ∈ ps, p.1.evalT T θ = p.2.evalT T θ) → (∀ d ∈ defs, T.normTerm (θ d.1) = d.2.evalT T θ) →
-      ∀ d ∈ ps.foldl addDef defs, T.normTerm (θ d.1) = d.2.evalT T θ
+      ∀ d ∈ ps.foldl (addDef sorted) defs, T.normTerm (θ d.1) = d.2.evalT T θ
   | [], _, _, hdefs => hdefs
   | p :: ps, defs, hps, hdefs => by
-      refine foldl_addDef_unifies ps (addDef defs p)
+      refine foldl_addDef_unifies ps (addDef sorted defs p)
         (fun q hq => hps q (List.mem_cons_of_mem _ hq)) fun d hd => ?_
       unfold addDef at hd
       split at hd

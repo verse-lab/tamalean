@@ -117,10 +117,12 @@ definition is always sound: each accepted one still holds on its own.  (An equat
 for that reason has no solution when the metavariable sits below argument-wise symbols only;
 the occurs check then closes the branch, `occursClash` in `OccursCheck.lean`.) -/
 
+variable {sorted : List TermMetaId}
+
 theorem orientWith_sound (T : GTheory Sig) (tv : Sig.TermValuation)
     (defs : List (TermMetaId × Sig.GTermPattern)) {p : Sig.GTermPattern × Sig.GTermPattern}
     (hp : T.normTerm (p.1.eval tv) = T.normTerm (p.2.eval tv))
-    {d : TermMetaId × Sig.GTermPattern} (hd : orientWith defs p = some d) :
+    {d : TermMetaId × Sig.GTermPattern} (hd : orientWith sorted defs p = some d) :
     T.normTerm (tv d.1) = T.normTerm (d.2.eval tv) := by
   obtain ⟨l, r⟩ := p
   cases l with
@@ -153,7 +155,7 @@ theorem addDef_sound (T : GTheory Sig) (tv : Sig.TermValuation)
     (hdefs : ∀ d ∈ defs, T.normTerm (tv d.1) = T.normTerm (d.2.eval tv))
     {p : Sig.GTermPattern × Sig.GTermPattern}
     (hp : T.normTerm (p.1.eval tv) = T.normTerm (p.2.eval tv)) :
-    ∀ d ∈ addDef defs p, T.normTerm (tv d.1) = T.normTerm (d.2.eval tv) := by
+    ∀ d ∈ addDef sorted defs p, T.normTerm (tv d.1) = T.normTerm (d.2.eval tv) := by
   intro d hd
   unfold addDef at hd
   split at hd
@@ -170,10 +172,10 @@ private theorem foldl_addDef_sound (T : GTheory Sig) (tv : Sig.TermValuation) :
       (defs : List (TermMetaId × Sig.GTermPattern)),
       (∀ p ∈ ps, T.normTerm (p.1.eval tv) = T.normTerm (p.2.eval tv)) →
       (∀ d ∈ defs, T.normTerm (tv d.1) = T.normTerm (d.2.eval tv)) →
-      ∀ d ∈ ps.foldl addDef defs, T.normTerm (tv d.1) = T.normTerm (d.2.eval tv)
+      ∀ d ∈ ps.foldl (addDef sorted) defs, T.normTerm (tv d.1) = T.normTerm (d.2.eval tv)
   | [], _, _, hdefs => hdefs
   | p :: ps, defs, hps, hdefs =>
-      foldl_addDef_sound T tv ps (addDef defs p) (fun q hq => hps q (List.mem_cons_of_mem _ hq))
+      foldl_addDef_sound T tv ps (addDef sorted defs p) (fun q hq => hps q (List.mem_cons_of_mem _ hq))
         (addDef_sound T tv hdefs (hps p (List.mem_cons_self ..)))
 
 /-- **The definitions of a context hold where its equations do**, modulo the theory: they are
