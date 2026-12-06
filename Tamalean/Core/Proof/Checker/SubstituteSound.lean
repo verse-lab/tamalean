@@ -505,6 +505,83 @@ theorem any_getElem?_or_any {α : Type _} (l : List α) (p : α → Bool) (i : N
       · simp only [Option.any_some, hp, Bool.true_or]
         exact (List.any_eq_true.mpr ⟨c, List.mem_of_getElem? h, hp⟩).symm
 
+/-- The equation of `?x` with `t`, in either orientation, mentions `?x`; so a constraint that does
+not mention `?x` is not the equation. -/
+theorem isSubstEquation_of_not_mentions {x : TermMetaId} {t : Sig.GTermPattern}
+    {c : Constraint Sig} (h : c.mentions x = false) : isSubstEquation x t c = false := by
+  unfold isSubstEquation
+  rcases Bool.eq_false_or_eq_true (decide (c = Constraint.eqTerm (.metaVar x) t)) with h1 | h1
+  · rw [decide_eq_true_iff.mp h1] at h
+    simp [Constraint.eqTerm, Constraint.mentions, NNFFormula.termMetas, NNFFormula.toTrace,
+      FormulaAtom.toTrace, TraceFormula.termMetas, GTermPattern.metas] at h
+  rcases Bool.eq_false_or_eq_true (decide (c = Constraint.eqTerm t (.metaVar x))) with h2 | h2
+  · rw [decide_eq_true_iff.mp h2] at h
+    simp [Constraint.eqTerm, Constraint.mentions, NNFFormula.termMetas, NNFFormula.toTrace,
+      FormulaAtom.toTrace, TraceFormula.termMetas, GTermPattern.metas] at h
+  rw [h1, h2]
+  rfl
+
+/-- **A constraint that does not mention `?x` reads it only beyond a node's instance.** -/
+theorem Constraint.reads_of_not_mentions {x : TermMetaId} {c : Constraint Sig}
+    (h : c.mentions x = false) : c.reads x = c.readsBeyond x := by
+  cases c with
+  | node s n =>
+      simp only [Constraint.mentions, List.any_eq_false, List.contains_iff_mem] at h
+      simp only [Constraint.reads, Constraint.readsBeyond]
+      refine List.any_congr rfl fun m => ?_
+      simp only [Node.σ, List.getD_eq_getElem?_getD]
+      by_cases hm : m.val < n.inst.length
+      · rw [List.getElem?_eq_getElem hm, Option.getD_some]
+        have := h _ (List.getElem_mem hm)
+        simp [this, Nat.not_le.mpr hm]
+      · rw [List.getElem?_eq_none (Nat.le_of_not_lt hm), Option.getD_none]
+        simp only [GTermPattern.metas, List.contains_cons, List.contains_nil, Bool.or_false,
+          decide_eq_true (Nat.le_of_not_lt hm), Bool.true_and]
+  | _ => simp_all [Constraint.reads, Constraint.readsBeyond]
+
+/-- A constraint that does not mention `?x` is left as it is, as the checker writes it. -/
+theorem Constraint.substituteNormal_of_not_mentions (T : GTheory Sig) {x : TermMetaId}
+    (t : Sig.GTermPattern) {c : Constraint Sig} (h : c.mentions x = false) :
+    c.substituteNormal T x t = c := by
+  unfold Constraint.substituteNormal
+  simp [h]
+
+/-- A constraint that mentions `?x` is substituted as the checker writes it. -/
+theorem Constraint.substituteNormal_of_mentions (T : GTheory Sig) {x : TermMetaId}
+    (t : Sig.GTermPattern) {c : Constraint Sig} (h : c.mentions x = true) :
+    c.substituteNormal T x t = c.substituteMentioned T x t := by
+  unfold Constraint.substituteNormal Constraint.substituteMentioned
+  simp [h]
+
+/-- **The one pass is the substituted context, the same without the defining equation, and the
+test of `dropDefinition` on it.** -/
+theorem substitutePass_eq (T : GTheory Sig) (x : TermMetaId) (t : Sig.GTermPattern) :
+    ∀ ctx : Ctx Sig, substitutePass T x t ctx =
+      (ctx.map (Constraint.substituteNormal T x t),
+        (ctx.map (Constraint.substituteNormal T x t)).filter (fun c => !isSubstEquation x t c),
+        (ctx.map (Constraint.substituteNormal T x t)).any
+          (fun c => !isSubstEquation x t c && c.reads x))
+  | [] => rfl
+  | c :: cs => by
+      rw [substitutePass, substitutePass_eq T x t cs]
+      simp only [List.map_cons, List.filter_cons, List.any_cons]
+      cases hm : c.mentions x
+      · simp only [Bool.false_eq_true, ↓reduceIte,
+          Constraint.substituteNormal_of_not_mentions T t hm, isSubstEquation_of_not_mentions hm,
+          Constraint.reads_of_not_mentions hm, Bool.not_false, Bool.true_and]
+      · simp only [↓reduceIte, Constraint.substituteNormal_of_mentions T t hm]
+        cases isSubstEquation x t (c.substituteMentioned T x t) <;> simp
+
+/-- **The case the checker evaluates is the context, `?x` replaced, without the defining equation
+where nothing else reads `?x`** (`dropDefinition`), computed in one pass (`substitutePass`). -/
+theorem substituteCase_eq (T : GTheory Sig) (x : TermMetaId) (t : Sig.GTermPattern)
+    (F ctx : Ctx Sig) :
+    substituteCase T x t F ctx =
+      dropDefinition x t (F ++ ctx.map (Constraint.substituteNormal T x t)) := by
+  unfold substituteCase dropDefinition
+  rw [substitutePass_eq]
+  simp only [List.any_append, List.filter_append]
+
 /-- **The reduction as it reads the whole context**: the position the plan names is only where the
 checker looks first. -/
 theorem checkSubstituteReduction_eq {registry : GRuleRegistry Sig} {next : Supply}
@@ -520,7 +597,7 @@ theorem checkSubstituteReduction_eq {registry : GRuleRegistry Sig} {next : Suppl
             (ctx.map (Constraint.substituteNormal registry.theory x t))).2)]
       else none := by
   unfold checkSubstituteReduction
-  simp only [any_getElem?_or_any]
+  simp only [any_getElem?_or_any, substituteCase_eq, Supply.case, List.nil_append]
 
 /-- **The position changes nothing but the time the check takes**: whatever position the plan
 names, the reduction gives the same case, or none. -/

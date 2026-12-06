@@ -163,6 +163,51 @@ def dropDefinition (x : TermMetaId) (t : Sig.GTermPattern) (C : Ctx Sig) : Ctx S
   if C.any (fun c => !isSubstEquation x t c && c.reads x) then C
   else C.filter fun c => !isSubstEquation x t c
 
+/-- **`Constraint.reads` of a constraint that does not mention `?x`** (`Constraint.mentions`):
+only a node can read it then, through a parameter beyond its instance, which stands for itself
+(`Node.σ`).  Looking at its rule's parameters only, it reads no pattern. -/
+def Constraint.readsBeyond (x : TermMetaId) : Constraint Sig → Bool
+  | .node _ n => n.rule.rule.params.any fun m => decide (n.inst.length ≤ m.val) && x == m
+  | _ => false
+
+/-- **A constraint that mentions `?x`, with `?x` replaced by `t`, as the checker writes it**:
+`Constraint.substituteNormal` past its test of `Constraint.mentions`. -/
+def Constraint.substituteMentioned (T : GTheory Sig) (x : TermMetaId) (t : Sig.GTermPattern)
+    (c : Constraint Sig) : Constraint Sig :=
+  match c.substitute? T x t with
+  | none => c
+  | some c' => if T.constructorStructural then c' else c'.toNormal T
+
+/-- **The context with `?x` replaced by `t`, in one pass**: the substituted context (`ctx.map
+(Constraint.substituteNormal T x t)`), the same without the defining equation, and whether some
+constraint of it but the equation reads `?x` (`substitutePass_eq`).  Each constraint is asked once
+whether it mentions `?x`: one that does not is left as it is, is not the equation, and reads
+`?x` only beyond a node's instance (`Constraint.readsBeyond`); only one that does is substituted,
+compared with the equation and read again. -/
+def substitutePass (T : GTheory Sig) (x : TermMetaId) (t : Sig.GTermPattern) :
+    Ctx Sig → Ctx Sig × Ctx Sig × Bool
+  | [] => ([], [], false)
+  | c :: cs =>
+      match substitutePass T x t cs with
+      | (m, f, r) =>
+          if c.mentions x then
+            let c' := c.substituteMentioned T x t
+            let e := isSubstEquation x t c'
+            (c' :: m, if e then f else c' :: f, (!e && c'.reads x) || r)
+          else (c :: m, c :: f, c.readsBeyond x || r)
+
+/-- **The case of a substitution, `F` in front of the context with `?x` replaced by `t`, without
+the defining equation where nothing else reads `?x`**: `dropDefinition x t (F ++ ctx.map
+(Constraint.substituteNormal T x t))` (`substituteCase_eq`), with the context's part computed in
+one pass (`substitutePass`).  This is what the checker evaluates for each substitution of a
+plan. -/
+def substituteCase (T : GTheory Sig) (x : TermMetaId) (t : Sig.GTermPattern) (F ctx : Ctx Sig) :
+    Ctx Sig :=
+  match substitutePass T x t ctx with
+  | (m, f, r) =>
+      if F.any (fun c => !isSubstEquation x t c && c.reads x) || r then F ++ m
+      else F.filter (fun c => !isSubstEquation x t c) ++ f
+
 /-- **The constraint has the equation of `?x` with `t` below symbols at which the carrier
 normalizes argument-wise**, in either orientation (`ctxEqPairs`). -/
 def hasSubstEquationBelow (T : GTheory Sig) (x : TermMetaId) (t : Sig.GTermPattern)
@@ -175,7 +220,7 @@ equation of `?x` with `t`, in either orientation.  One case: the context with `?
 The equation is one the context records, which stays where it is; or one it has below symbols at
 which the carrier normalizes argument-wise (`ctxEqPairs`), which the case then states in
 front.  Either way the equation then goes where no other constraint of the case reads `?x`
-(`dropDefinition`).  The case has no name the
+(`dropDefinition`, computed as `substituteCase`).  The case has no name the
 context lacks, but those of `t` where the case states the equation, so its supply is the
 context's, raised above the equation's names there.
 
@@ -188,13 +233,13 @@ def checkSubstituteReduction (registry : GRuleRegistry Sig) (next : Supply) (ctx
   if t.metas.contains x then none
   -- the equation itself: where the plan says it is, else anywhere in the context
   else if (ctx[pos]?.any (isSubstEquation x t) || ctx.any (isSubstEquation x t)) then
-    some [(next, dropDefinition x t (ctx.map (Constraint.substituteNormal registry.theory x t)))]
+    some [(next, substituteCase registry.theory x t [] ctx)]
   -- the equation below argument-wise symbols: where the plan says it is, else anywhere
   else if (ctx[pos]?.any (hasSubstEquationBelow registry.theory x t)
       || ctx.any (hasSubstEquationBelow registry.theory x t)) then
-    let c := next.case registry.theory [Constraint.eqTerm (.metaVar x) t]
-      (ctx.map (Constraint.substituteNormal registry.theory x t))
-    some [(c.1, dropDefinition x t c.2)]
+    some [(next.over [Constraint.eqTerm (.metaVar x) t],
+      substituteCase registry.theory x t
+        ([Constraint.eqTerm (.metaVar x) t].map (Constraint.toNormal registry.theory)) ctx)]
   else none
 
 end Tamalean.Core.Refutation.Checker
