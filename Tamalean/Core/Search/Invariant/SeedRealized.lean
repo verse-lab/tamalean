@@ -87,6 +87,16 @@ theorem ReductionCase.realizes {registry : GRuleRegistry Sig} [RegistryEvidence 
             exact ((eqTerm_holds_iff registry dt tv iv _ _).mp this).symm
         exact fun d hd hl => (Constraint.substituteNormal_holds registry dt hdef iv d).mp
           (hall _ (List.mem_append_right _ (List.mem_map_of_mem hd)) ((hlast d).trans hl))
+    | @renameSlot s t he =>
+        -- the case keeps the equation of `s` and `t`, so they are one time point
+        obtain ⟨e, he', hee⟩ := List.any_eq_true.mp he
+        have hel : e.isLast = false := by
+          simp only [isSlotEquation, Bool.or_eq_true, decide_eq_true_eq] at hee
+          rcases hee with rfl | rfl <;> rfl
+        have hiv : iv s = iv t :=
+          iv_eq_of_isSlotEquation registry dt hee (hall e (eq_mem_substituteSlotCtx he' hee) hel)
+        exact fun d hd hl => (holds_renameSlotTagged registry dt hiv d).mp
+          (hall _ (mem_substituteSlotCtx.mpr ⟨d, hd, rfl⟩) ((isLast_slotMap s t d).trans hl))
   · rw [hC] at hall
     intro d hd hl
     cases hk : keep d
@@ -106,6 +116,8 @@ theorem ReductionCase.last_mem {registry : GRuleRegistry Sig} [RegistryEvidence 
     cases h with
     | substitute _ => exact List.mem_append_right _ (List.mem_map_of_mem (f :=
         Constraint.substituteNormal registry.theory _ _) hs)
+    | renameSlot _ =>
+        exact mem_substituteSlotCtx_iff.mpr (List.mem_map.mpr ⟨_, hs, slotMap_last _ _ s⟩)
   · rw [hC]
     cases hk : keep (Constraint.last s)
     · rcases hf.dropped _ hs hk with h | h <;> cases h

@@ -121,6 +121,13 @@ theorem nodesOfRegistryInv_keptByShape (registry : GRuleRegistry Sig) :
   rw [hr]
   exact h s n₀ rfl
 
+/-- **The invariant reads a node's rule only**: the renaming of a slot keeps it. -/
+theorem nodesOfRegistryInv_keptBySlots (registry : GRuleRegistry Sig) :
+    (nodesOfRegistryInv registry).KeptBySlots := by
+  intro s t C c h u n hc
+  obtain ⟨u', rfl, -⟩ := slotMap_eq_node hc
+  exact h u' n rfl
+
 /-- **Every replacement keeps the invariant**: it adds and drops no node. -/
 theorem nodesOfRegistry_replaces (registry : GRuleRegistry Sig) :
     (nodesOfRegistryInv registry).Replaces registry :=

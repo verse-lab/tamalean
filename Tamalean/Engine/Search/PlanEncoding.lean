@@ -143,6 +143,7 @@ inductive RedD where
   | sortVariants (fresh : Bool) (t : PatD)
   | chainStep (s k t l : Nat)
   | constructionNormal (s : Nat)
+  | substituteSlot (s t : Nat)
   deriving Inhabited, Repr
 
 /-! ## Encoding (runs compiled, in the elaborator) -/
@@ -278,6 +279,7 @@ def encAtom (registry : GRuleRegistry Sig) : FormulaAtom Sig → Option AtomD
   | .splitNotBefore i j => some (.splitNotBefore i.val j.val)
   | .chainStep s k t l => some (.chainStep s.val k t.val l)
   | .constructionNormal s => some (.constructionNormal s.val)
+  | .substituteSlot s t => some (.substituteSlot s.val t.val)
   | .nodeEq s t => some (.nodeEq s.val t.val)
   | .solvePremise t l => some (.solvePremise t.val l)
   | .solveAction s A => (encAction registry A).map (.solveAction s.val ·)

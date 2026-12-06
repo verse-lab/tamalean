@@ -1675,6 +1675,26 @@ theorem shape_rewrites (registry : GRuleRegistry Sig) :
     · exact passes_nil
     · exact passes_cons.mpr ⟨by
         simp only [Constraint.passes_eqTerm, Bool.and_eq_true]; exact ⟨rfl, ht⟩, passes_nil⟩
+  renameSlot {ctx s t} _ h := passes_map fun c hc => by
+    have h₀ : c.passes P = true := h c hc
+    cases c with
+    | formula φ =>
+        rcases slotMap_formula_cases s t φ with h' | ⟨-, h'⟩ <;> rw [h']
+        · exact h₀
+        · exact NNFFormula.passes_subst φ (slotTo s t) (fun _ => rfl) h₀
+    | node u n => rw [slotMap_node]; exact h₀
+    | edge u k v l => rw [slotMap_edge]; exact h₀
+    | chain u k v l => rw [slotMap_chain]; exact h₀
+    | termCondition d => rw [slotMap_termCondition]; exact h₀
+    | irreducible p => rw [slotMap_irreducible]; exact h₀
+    | irreducibleAC p => rw [slotMap_irreducibleAC]; exact h₀
+    | last u => rw [slotMap_last]; exact h₀
+    | solved φ =>
+        rw [slotMap_solved]
+        unfold renameSlotFormula
+        split
+        · exact NNFFormula.passes_subst φ (slotTo s t) (fun _ => rfl) h₀
+        · exact h₀
 
 /-! ## The tests of the scope
 

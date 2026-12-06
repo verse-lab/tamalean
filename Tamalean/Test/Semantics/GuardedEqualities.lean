@@ -411,9 +411,10 @@ theorem secret_honest_later :
   certify
 
 /-- The same with `#j` guarded by its equality with `#i`, bound further out, alone.  The search
-opens the negated consequent's `#j`, equal to `#i`, and the leaf has `¬ Honest(A) @ #j` next to
-the step at `#i`, which logs `Honest(A)`: `openContra` closes it, taking the two slots of one
-class of the equalities for one time point (`sameSlot`), where Tamarin substitutes `#j` by `#i`. -/
+opens the negated consequent's `#j`, equal to `#i`, and renames the witness's slot to `#i`
+(`substituteSlot`), as Tamarin substitutes `#j` by `#i`; the record of the opened existential is
+renamed with it, so the existential stays opened.  The leaf has `¬ Honest(A) @ #i` next to the
+step at `#i`, which logs `Honest(A)`, and the syntactic closer closes it. -/
 example : (tamarinFormula
     All A B s #i. Secret(A, B, s) @ #i ==> (All #j. #j = #i ==> Honest(A) @ #j) :
     TraceFormula S).bridgeableB = true := by decide
@@ -425,9 +426,9 @@ theorem secret_honest_all_eq :
 
 set_option tamalean.certifyStats true in
 /--
-info: certify: plan of 4 nodes, 2 leaves, all by a reflected closer: openContra ×2, 0 eager splits, 0 merges, checked over non-redundant traces
+info: certify: plan of 5 nodes, 2 leaves, all by a reflected closer: syntactic ×2, 0 eager splits, 0 merges, checked over non-redundant traces
 ---
-info: certify: census: openExistsFormula 1, solveAction 1; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
+info: certify: census: openExistsFormula 1, solveAction 1, substituteSlot 1; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 -/
 #guard_msgs in
 example :
