@@ -745,12 +745,28 @@ theorem unified_keeps (registry : GRuleRegistry Sig) [RegistryEvidence registry]
       fun _ hd => (List.mem_append.mp hd).elim (fun h => hp h) fun h => hctx h).good
   all_goals exact Piece.keeps_of_framed registry sources rfl
 
+/-- **The invariant reads the graph up to its slots**: the renaming of a slot renames a node's slot,
+the slot of an observation and the ends of an edge alike, and keeps every equation of terms. -/
+theorem unifiedInv_keptBySlots {T : GTheory Sig} : (unifiedInv T).KeptBySlots := by
+  intro s t C c hc
+  refine ⟨fun u n hn A hA => ?_, fun u k v l he => ?_⟩
+  · obtain ⟨u', rfl, rfl⟩ := slotMap_eq_node hn
+    obtain ⟨B, hB, hu⟩ := hc.1 u' n rfl A hA
+    exact ⟨B, List.mem_map.mpr ⟨_, hB, slotMap_observed s t B u'⟩,
+      fun θ hθ => hu θ (unifies_map_slotMap.mp hθ)⟩
+  · obtain ⟨u', v', rfl, rfl, rfl⟩ := slotMap_eq_edge he
+    obtain ⟨n, n', F, G, hn, hn', hF, hG, hu⟩ := hc.2 u' k v' l rfl
+    exact ⟨n, n', F, G, List.mem_map.mpr ⟨_, hn, slotMap_node s t u' n⟩,
+      List.mem_map.mpr ⟨_, hn', slotMap_node s t v' n'⟩, hF, hG,
+      fun θ hθ => hu θ (unifies_map_slotMap.mp hθ)⟩
+
 /-- **The substitution of a definition keeps the invariant**, for every carrier: it keeps the
 defining equation, which every solution of the case solves (`unifiedIn_substitute`). -/
 theorem unified_rewrites (registry : GRuleRegistry Sig) :
     (unifiedInv registry.theory).Rewrites registry where
   substitute hf hu := holds_unifiedInv.mpr
     (unifiedIn_substitute registry hf.equations (holds_unifiedInv.mp hu) hf.solves)
+  renameSlot {_ s t} _ h := LocalInv.holds_map_slots unifiedInv_keptBySlots s t h
 
 /-- **Every replacement keeps the invariant**: it keeps every node, edge and observation, and
 every solution of its equations solves those of its context (`ReplaceFits.solves`). -/

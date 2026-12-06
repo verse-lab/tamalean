@@ -450,6 +450,9 @@ the head move for bare `chase`, or swept by `saturate`). -/
   | .sortVariants c =>
       let t := match c with | .isFresh t | .isConst t => t
       ("", s!"split {pr.cond c} on the variants of {pr.pat t}")
+  | .substituteSlot s t =>
+      ("", s!"#{s.val} = #{t.val}: rename #{t.val} to #{s.val}, and keep one copy of what becomes \
+        one")
 
 /-- Render one accepted move and its successor contexts as `(tactic text, description)`. -/
 def renderStep (ctx : Ctx Sig) : Reduction Sig × List (Supply × Ctx Sig) → String × String

@@ -242,13 +242,14 @@ example : knownFirst.bridgeableB = false := by decide
 
 /--
 info: certify: the trace is redundant under the model's criteria, and eliminating its redundancy
-removes the violation; the goal is proved by the trace as built (5 steps; ~n is a fresh name, $c a
+removes the violation; the goal is proved by the trace as built (6 steps; ~n is a fresh name, $c a
 public name):
-  0. fr: [] --[FreshBuiltin(~0)]-> [Fr(~0)]
-  1. Start: [Fr(~0)] --[Started(~0)]-> []
-  2. pub: [] --[KU($A')]-> [KU($A')]
-  3. isend: [KU($A')] --[K($A')]-> [In($A')]
-  4. Accept: [In($A')] --[Accepted($A')]-> []
+  0. pub: [] --[KU($A')]-> [KU($A')]
+  1. isend: [KU($A')] --[K($A')]-> [In($A')]
+  2. Accept: [In($A')] --[Accepted($A')]-> []
+  3. fr: [] --[FreshBuiltin(~0)]-> [Fr(~0)]
+  4. Start: [Fr(~0)] --[Started(~0)]-> []
+  5. pub: [] --[KU($A')]-> [KU($A')]
 -/
 #guard_msgs in
 theorem known_late : ¬ ModuloTheory.Holds registry knownFirst := by

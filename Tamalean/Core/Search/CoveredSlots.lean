@@ -168,6 +168,32 @@ theorem ClassRefines.self_foldl : ∀ (L : Ctx Sig) {cls : List (Nat × Nat)}, C
 theorem ClassRefines.trans {c₁ c₂ c₃ : List (Nat × Nat)} (h₁ : ClassRefines c₁ c₂)
     (h₂ : ClassRefines c₂ c₃) : ClassRefines c₁ c₃ := fun a b h => h₂ a b (h₁ a b h)
 
+/-- **A merge of two slots one class of a table holds refines it.** -/
+theorem ClassRefines.mergeClass_into {c₁ c₂ : List (Nat × Nat)} (hw : ClassTable c₁)
+    (h : ClassRefines c₁ c₂) {s t : Nat} (hst : classRep c₂ s = classRep c₂ t) :
+    ClassRefines (Checker.mergeClass c₁ s t) c₂ := fun a b hab => by
+  rw [classRep_mergeClass_eq_iff hw] at hab
+  rcases hab with hab | ⟨ha, hb⟩
+  · exact h a b hab
+  · have ha' := ha.imp (h a s) (h a t)
+    have hb' := hb.imp (h b s) (h b t)
+    omega
+
+/-- **The fold refines a table where each equality of slots it merges holds there.** -/
+theorem ClassRefines.foldl_into {c₂ : List (Nat × Nat)} : ∀ (L : Ctx Sig) {c₁ : List (Nat × Nat)},
+    ClassTable c₁ → ClassRefines c₁ c₂ →
+    (∀ a b, Constraint.formula (.atom true (.tEq a b)) ∈ L → classRep c₂ a.val = classRep c₂ b.val) →
+    ClassRefines (L.foldl classStep c₁) c₂
+  | [], _, _, h, _ => h
+  | c :: L, c₁, hw, h, hL => by
+      refine ClassRefines.foldl_into L (classTable_classStep hw c) ?_
+        fun a b hab => hL a b (List.mem_cons_of_mem _ hab)
+      unfold classStep
+      split
+      · rename_i a b
+        exact h.mergeClass_into hw (hL a b List.mem_cons_self)
+      · exact h
+
 /-- **Constraints in front of a context keep its classes.** -/
 theorem sameSlot_append {X ctx : Ctx Sig} {a b : TimeMetaId} (h : sameSlot ctx a b = true) :
     sameSlot (X ++ ctx) a b = true := by
@@ -212,6 +238,22 @@ theorem sameSlot_trans {ctx : Ctx Sig} {a b c : TimeMetaId} (h₁ : sameSlot ctx
   · exact h₂
   · exact h₁
   · exact h₁.trans h₂
+
+/-- **Two slots of one class of `A` are of one class of `B`, where each equality of slots of `A` is
+of slots of one class of `B`.** -/
+theorem sameSlot_of_tEqs {A B : Ctx Sig}
+    (hAB : ∀ a b, Constraint.formula (.atom true (.tEq a b)) ∈ A → sameSlot B a b = true)
+    {x y : TimeMetaId} (h : sameSlot A x y = true) : sameSlot B x y = true := by
+  simp only [sameSlot, Bool.or_eq_true, decide_eq_true_eq, beq_iff_eq] at h ⊢
+  refine h.imp id fun h => ?_
+  rw [slotClasses_eq_foldl] at h ⊢
+  refine ClassRefines.foldl_into A (fun _ h => by cases h) (ClassRefines.nil _)
+    (fun a b hab => ?_) _ _ h
+  have := hAB a b hab
+  simp only [sameSlot, Bool.or_eq_true, decide_eq_true_eq, beq_iff_eq, slotClasses_eq_foldl] at this
+  rcases this with rfl | h
+  · rfl
+  · exact h
 
 /-- A constraint that is no equality of slots leaves the classes as they are. -/
 theorem classStep_of_not_tEq {d : Constraint Sig}
@@ -2126,6 +2168,83 @@ theorem substitute_covered {x : TermMetaId} {t : Sig.GTermPattern} {pos : Nat} {
     rw [hmap]
     exact hY.append_plain (by simp)
 
+/-! ### A slot renamed -/
+
+/-- **The renaming of a slot keeps the invariant**: the case keeps the equation of `s` and `t`, so
+each slot is of one class with its renaming, every class of the context is one of the case
+(`sameSlot_of_tEqs`), a node or an observation is at its slot renamed, and a formula renamed guards
+the renamings of the slots it guarded (`Guards.subst`), each covered where the slot was. -/
+theorem SlotsCovered.substituteSlot {ctx : Ctx Sig} {s t : TimeMetaId} (hctx : SlotsCovered ctx)
+    (he : ctx.any (isSlotEquation s t) = true) : SlotsCovered (substituteSlotCtx s t ctx) := by
+  have hmem : ∀ x, x ∈ substituteSlotCtx s t ctx ↔ x ∈ ctx.map (slotMap s t) :=
+    fun _ => mem_substituteSlotCtx_iff
+  obtain ⟨e, he', hee⟩ := List.any_eq_true.mp he
+  have heC : e ∈ substituteSlotCtx s t ctx := eq_mem_substituteSlotCtx he' hee
+  -- the equation makes `s` and `t` one class, and covers each where the other is
+  have hst : sameSlot (substituteSlotCtx s t ctx) s t = true ∧
+      (Covered (substituteSlotCtx s t ctx) s ↔ Covered (substituteSlotCtx s t ctx) t) := by
+    simp only [isSlotEquation, Bool.or_eq_true, decide_eq_true_eq] at hee
+    rcases hee with rfl | rfl
+    · exact ⟨sameSlot_of_tEq heC, fun h => Covered.of_guards heC (.eqR h),
+        fun h => Covered.of_guards heC (.eqL h)⟩
+    · exact ⟨sameSlot_symm (sameSlot_of_tEq heC), fun h => Covered.of_guards heC (.eqL h),
+        fun h => Covered.of_guards heC (.eqR h)⟩
+  have hρ : ∀ u, sameSlot (substituteSlotCtx s t ctx) (slotTo s t u) u = true := fun u => by
+    by_cases hu : u = t
+    · subst hu; rw [slotTo_self]; exact hst.1
+    · rw [slotTo_of_ne hu]; exact sameSlot_refl _ _
+  have hcovρ : ∀ u, Covered (substituteSlotCtx s t ctx) (slotTo s t u) ↔
+      Covered (substituteSlotCtx s t ctx) u := fun u => by
+    by_cases hu : u = t
+    · subst hu; rw [slotTo_self]; exact hst.2
+    · rw [slotTo_of_ne hu]
+  -- every class of the context is one of the case
+  have hsame : ∀ a b, sameSlot ctx a b = true → sameSlot (substituteSlotCtx s t ctx) a b = true :=
+    fun _ _ => sameSlot_of_tEqs fun a b hab => by
+      have hm := (hmem _).mpr (List.mem_map_of_mem (f := slotMap s t) hab)
+      rcases slotMap_tEq s t true a b with h' | h' <;> rw [h'] at hm
+      · exact sameSlot_of_tEq hm
+      · exact sameSlot_trans (sameSlot_symm (hρ a)) (sameSlot_trans (sameSlot_of_tEq hm) (hρ b))
+  have hanch : ∀ u, Anchored ctx u → Anchored (substituteSlotCtx s t ctx) u := by
+    rintro u (⟨v, N, hN, hvu⟩ | ⟨B, v, hB, hvu⟩)
+    · exact .inl ⟨slotTo s t v, N, (hmem _).mpr (List.mem_map.mpr ⟨_, hN, slotMap_node s t v N⟩),
+        sameSlot_trans (hρ v) (hsame v u hvu)⟩
+    · exact .inr ⟨B, slotTo s t v,
+        (hmem _).mpr (List.mem_map.mpr ⟨_, hB, slotMap_observed s t B v⟩),
+        sameSlot_trans (hρ v) (hsame v u hvu)⟩
+  have hcov : ∀ n u, CoveredN ctx n u → Covered (substituteSlotCtx s t ctx) u := by
+    intro n
+    induction n with
+    | zero => intro u h; exact (hanch u h).covered
+    | succ n ih =>
+        rintro u (h | ⟨ψ, hψ, hg⟩)
+        · exact ih u h
+        · have hg' : Guards (Covered (substituteSlotCtx s t ctx)) ψ u := hg.mono fun b hb => ih b hb
+          have hm := (hmem _).mpr (List.mem_map_of_mem (f := slotMap s t) hψ)
+          rcases slotMap_formula_cases s t ψ with h' | ⟨hcf, h'⟩ <;> rw [h'] at hm
+          · exact Covered.of_guards hm hg'
+          · refine (hcovρ u).mp (Covered.of_guards hm ((hg'.subst hcf).mono ?_))
+            rintro _ ⟨a, ha, -, rfl⟩
+            exact (hcovρ a).mpr ha
+  intro φ' hφ' ha u hu
+  obtain ⟨c, hc, hcφ⟩ := List.mem_map.mp ((hmem _).mp hφ')
+  obtain ⟨φ, rfl⟩ := slotMap_eq_formula hcφ
+  rcases slotMap_formula_cases s t φ with h' | ⟨-, h'⟩ <;> rw [h'] at hcφ <;>
+    simp only [Constraint.formula.injEq] at hcφ <;> subst hcφ
+  · obtain ⟨n, hn⟩ := hctx φ hc ha u hu
+    exact hcov n u hn
+  · obtain ⟨a, haφ, rfl⟩ := NNFFormula.mem_freeTimeMetas_subst φ _ _ hu
+    obtain ⟨n, hn⟩ := hctx φ hc (by rwa [hasAction_subst] at ha) a haφ
+    exact (hcovρ a).mpr (hcov n a hn)
+
+theorem substituteSlot_covered {s t : TimeMetaId} {next : Supply} {ctx : Ctx Sig}
+    {cases : List (Supply × Ctx Sig)} (hctx : SlotsCovered ctx)
+    (h : checkSubstituteSlotReduction next ctx s t = some cases) : CasesCovered cases := by
+  obtain ⟨he, rfl⟩ := checkSubstituteSlotReduction_cases h
+  intro c hc
+  rw [List.mem_singleton.mp hc]
+  exact hctx.substituteSlot he
+
 /-! ### Every reduction the search takes -/
 
 /-- **Every case of a reduction keeps the invariant**, over a carrier without a group or a table
@@ -2143,6 +2262,7 @@ theorem checkReductionFromR_covered (registry : GRuleRegistry Sig) [RegistryEvid
     intro r hi h
     cases r with
     | substitute x t pos => exact substitute_covered hctx registry hs h
+    | substituteSlot s t => exact substituteSlot_covered hctx h
     | solveFor l r x t =>
         have h' : checkSolveForReduction registry next ctx l r x t = some cases := h
         simp [checkSolveForReduction, hg] at h'

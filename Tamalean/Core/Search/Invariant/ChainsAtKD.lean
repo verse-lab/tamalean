@@ -155,6 +155,15 @@ theorem chainsAtKDInv_keptByShape : (chainsAtKDInv (Sig := Sig)).KeptByShape := 
     rw [hr']
     exact hl
 
+/-- **The invariant reads the graph up to its slots**: the renaming of a slot renames a chain's
+ends and the slots of the nodes there alike. -/
+theorem chainsAtKDInv_keptBySlots : (chainsAtKDInv (Sig := Sig)).KeptBySlots := by
+  intro s t C c h u k v l hc
+  obtain ⟨u', v', rfl, rfl, rfl⟩ := slotMap_eq_chain hc
+  obtain ⟨⟨n, hn, hk⟩, m, hm, hl⟩ := h u' k v' l rfl
+  exact ⟨⟨n, List.mem_map.mpr ⟨_, hn, slotMap_node s t u' n⟩, hk⟩, m,
+    List.mem_map.mpr ⟨_, hm, slotMap_node s t v' m⟩, hl⟩
+
 /-- **Every replacement keeps the invariant**: it adds no chain and keeps every node. -/
 theorem chainsAtKD_replaces (registry : GRuleRegistry Sig) :
     (chainsAtKDInv (Sig := Sig)).Replaces registry :=

@@ -2477,7 +2477,20 @@ Limitations:
   instances. The moves cost no fuel.
   The checker keeps the equations, and the search substitutes them at once, for
   every model (below), as Tamarin applies its unifier, so the younger step's
-  facts take the older step's names. A branch in which one `Fr` fact is consumed at two
+  facts take the older step's names. Then the search renames the younger
+  step's slot to the older one's in every constraint but their time equation
+  (`substituteSlot`, at no fuel): the two nodes become one node, and their
+  edges, observations and orderings one each, as Tamarin applies a node
+  equation to its whole constraint system (`solveNodeIdEqs`, `substSystem`).
+  A last position keeps its name: where only the younger slot is one, the
+  older is renamed to it, and the checker leaves `last` as it is (Tamarin
+  renames its last atom with the rest; up to the names the result is the same).
+  Two nodes equal only modulo the theory keep their two slots, and so does a
+  step whose renaming would leave an opened formula without its instance (an
+  instance with the time equation itself among its parts, as `∃#j. #j = #i ∧ …`
+  adds): Tamarin marks an opened formula solved and does not read it again,
+  while the search reads an existential as opened where the context has an
+  instance. A branch in which one `Fr` fact is consumed at two
   different premise positions of one step is closed by a closer
   (`freshTwiceClash`), where Tamarin identifies the two Fresh instances that
   supply them (DG4) and finds two edges out of one linear conclusion (DG3).

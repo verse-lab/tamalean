@@ -926,6 +926,17 @@ theorem substitute_decomposition {x : TermMetaId} {t : Sig.GTermPattern} {pos : 
     rw [List.mem_singleton.mp hc]
     exact .substitute ⟨hx, .inr ⟨hin, rfl⟩⟩
 
+omit [RegistryEvidence registry] in
+/-- **`substituteSlot`**: the context with a slot it equates with another renamed, as the checker
+writes it (`Rewritten.renameSlot`). -/
+theorem substituteSlot_rewritten {s t : TimeMetaId}
+    (h : checkSubstituteSlotReduction next ctx s t = some cases) :
+    ∀ c ∈ cases, Rewritten registry ctx c.2 := by
+  obtain ⟨he, rfl⟩ := checkSubstituteSlotReduction_cases h
+  intro c hc
+  rw [List.mem_singleton.mp hc]
+  exact .renameSlot he
+
 /-- **`variants`**: each case of a variant is the variant's equations (`variantEqs`), its
 normal-form conditions, and the equation of its result with the other side, in front of the
 context. -/

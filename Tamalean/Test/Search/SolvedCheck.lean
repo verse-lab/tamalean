@@ -586,7 +586,7 @@ solved (supplies), and its next move is that premise's edge. -/
 error: certify: out of fuel: this path used up the fuel bound of 5 proof steps; the search's next move there: `chase St 2` — case-split the sources of St($?0) at #0
   raise it (`certify 10`) or continue by hand
   the leaf is not solved: supplies: no edge ends at the premise St($?0) (position 0) of the step at #0
-path from the goal (10 steps):
+path from the goal (12 steps):
   1. decompose (#0 ≠ #1 ∧ (∀?2. (∀#3. (¬Started(?2) @ #3 ∨ #3 = #2))))
   2. `origin Used 1` — the step that emitted Used($?0) → Use at #0
   3. `origin Started` — the step that emitted Started(~?1) → Start at #2
@@ -597,6 +597,8 @@ path from the goal (10 steps):
   8. substitute $?0 for ?4, which the context defines so
   9. substitute ~?1 for ?5, which the context defines so
   10. the edges #6.0 → #5.0 and #4.0 → #2.0 are one edge: one provider for a premise, one consumer for a linear conclusion → #4 = #6
+  11. #4 = #6: rename #6 to #4, and keep one copy of what becomes one
+  12. #2 = #5: rename #5 to #2, and keep one copy of what becomes one
 leaf (~?n is fresh, $?n public; definitions substituted):
 ── constraint graph (happens-before order) ──
 ■ #0  Use

@@ -120,11 +120,12 @@ certify: this leaf is solved: it passes the solved check, so the lemma is probab
 attack extraction: the trace built from this leaf is no attack: the trace does not satisfy the formula: no value of ?0 satisfies (∃?0. (∃#0. (Start(?0) @ #0 ∧ (∀?1. (∀?2. (∀#1. (∀#2. (∀#3. ((¬B(mult(?1, ?2)) @ #1 ∨ ¬C(?1) @ #2) ∨ ¬D(?2) @ #3))))))))) (its candidates: [~0])
 no leaf the search stopped at with no move left gives a trace that is accepted, and this is the first of them; on a model and a seed the completeness statements cover, the trace of such a leaf is accepted, so this goal lies outside them
 the step case of the lemma `guard_mult` is outside the completeness statements, as the warning before the search says: the universal `∀ ?1 ?2 #1 #2 #3. ¬B(mult(?1, ?2)) @ #1 ∨ ¬C(?1) @ #2 ∨ ¬D(?2) @ #3` of the lemma's negation binds `?1` and `?2` below the product `mult` in `B(mult(?1, ?2))`, the first of its guards that mentions them
-path from the goal (4 steps):
+path from the goal (5 steps):
   1. instantiate (∀?3. (∀#5. (#5 ≮ #4 ∨ (¬Start(?3) @ #5 ∨ (∃?4. (∃?5. (∃#6. (∃#7. (∃#8. (#6 < #4 ∧ (#7 < #4 ∧ (#8 < #4 ∧ ((B(mult(?4, ?5)) @ #6 ∧ C(?4) @ #7) ∧ D(?5) @ #8))))))))))))) with ?3 ↦ ~?0, #5 ↦ #0 → (#0 ≮ #4 ∨ (∃?4. (∃?5. (∃#6. (∃#7. (∃#8. (#6 < #4 ∧ (#7 < #4 ∧ (#8 < #4 ∧ ((B(mult(?4, ?5)) @ #6 ∧ C(?4) @ #7) ∧ D(?5) @ #8))))))))))
   2. decompose (#0 ≮ #4 ∨ (∃?4. (∃?5. (∃#6. (∃#7. (∃#8. (#6 < #4 ∧ (#7 < #4 ∧ (#8 < #4 ∧ ((B(mult(?4, ?5)) @ #6 ∧ C(?4) @ #7) ∧ D(?5) @ #8)))))))))) → case 1 of 2: #0 ≮ #4
   3. `origin Start` — the step that emitted Start(~?0) → R at #0
   4. case split on #0 ≮ #4: #0 = #4, or #4 < #0 → case 1 of 2: #0 = #4
+  5. #4 = #0: rename #0 to #4, and keep one copy of what becomes one
 leaf (~?n is fresh, $?n public; definitions substituted):
 ── constraint graph (happens-before order) ──
 ■ #9  fr
@@ -138,8 +139,8 @@ leaf (~?n is fresh, $?n public; definitions substituted):
     ⤷ before #0  [Fr(~?0) ?, Fr(~?7) ?, Fr(~?8) ?]
 ■ #0 = #4  R
     consumes: Fr(~?0), Fr(~?7), Fr(~?8)
-    actions:  Start(~?0), B(mult(~?0, ~?7)), C(mult(~?0, inv(~?8))), D(mult(~?7, ~?8))
-constraints: #0 ≮ #4; (#0 ≮ #4 ∨ (∃?4. (∃?5. (∃#6. (∃#7. (∃#8. (#6 < #4 ∧ (#7 < #4 ∧ (#8 < #4 ∧ ((B(mult(?4, ?5)) @ #6 ∧ C(?4) @ #7) ∧ D(?5) @ #8)))))))))); (∀?1. (∀?2. (∀#1. (∀#2. (∀#3. ((¬B(mult(?1, ?2)) @ #1 ∨ ¬C(?1) @ #2) ∨ ¬D(?2) @ #3)))))); (∀?3. (∀#5. (#5 ≮ #4 ∨ (¬Start(?3) @ #5 ∨ (∃?4. (∃?5. (∃#6. (∃#7. (∃#8. (#6 < #4 ∧ (#7 < #4 ∧ (#8 < #4 ∧ ((B(mult(?4, ?5)) @ #6 ∧ C(?4) @ #7) ∧ D(?5) @ #8))))))))))))); last: #4
+    actions:  B(mult(~?0, ~?7)), C(mult(~?0, inv(~?8))), D(mult(~?7, ~?8)), Start(~?0)
+constraints: #4 ≮ #4; (#4 ≮ #4 ∨ (∃?4. (∃?5. (∃#6. (∃#7. (∃#8. (#6 < #4 ∧ (#7 < #4 ∧ (#8 < #4 ∧ ((B(mult(?4, ?5)) @ #6 ∧ C(?4) @ #7) ∧ D(?5) @ #8)))))))))); (∀?1. (∀?2. (∀#1. (∀#2. (∀#3. ((¬B(mult(?1, ?2)) @ #1 ∨ ¬C(?1) @ #2) ∨ ¬D(?2) @ #3)))))); (∀?3. (∀#5. (#5 ≮ #4 ∨ (¬Start(?3) @ #5 ∨ (∃?4. (∃?5. (∃#6. (∃#7. (∃#8. (#6 < #4 ∧ (#7 < #4 ∧ (#8 < #4 ∧ ((B(mult(?4, ?5)) @ #6 ∧ C(?4) @ #7) ∧ D(?5) @ #8))))))))))))); last: #4
 (continue by hand from `refute_enter` with `steps?`, then `chase <fact>`/`origin <action>`/`collide <n>`/`close_suffix`, or `refute`.)
 -/
 #guard_msgs in

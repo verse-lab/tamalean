@@ -616,6 +616,23 @@ def Memo.substitute (T : GTheory Sig) (x : TermMetaId) (t : Sig.GTermPattern) (m
     variantSplit := memo.variantSplit.map fun (l, r) =>
       if definesAt x t (.atom true (.mEq l r)) then (l, r) else (pat l, pat r) }
 
+/-- **The memo under the substitution of a slot**: what the path's bookkeeping says, said of the
+context with the slot `t` renamed to `s` (`Reduction.substituteSlot`): a formula it has opened, an
+instance it has taken (its formula and the slots its binders are bound to), what instances added,
+and the slots opened from their existentials, each renamed as the checker renames the context's
+(`Constraint.renameSlot`).  So an instance taken at `t` is one taken at `s`. -/
+def Memo.substituteSlot (s t : TimeMetaId) (memo : Memo Sig) : Memo Sig :=
+  let ρ := slotTo s t
+  let fml := renameSlotFormula s t
+  { memo with
+    opened := memo.opened.map fml
+    residuals := memo.residuals.map fml
+    applied := memo.applied.map fun (φ, σ, bs) => (fml φ, σ, bs.map fun (i, u) => (i, ρ u))
+    derived := memo.derived.map (Constraint.renameSlot s t)
+    hypResiduals := memo.hypResiduals.map fml
+    hypDerived := memo.hypDerived.map (Constraint.renameSlot s t)
+    derivedSlots := (memo.derivedSlots.map ρ).eraseDups }
+
 def Memo.updateBase (registry : GRuleRegistry Sig) (next : Supply) (ctx : Ctx Sig)
     (memo : Memo Sig) : Reduction Sig → Memo Sig
   | .solvePremise t l =>
@@ -638,6 +655,7 @@ def Memo.updateBase (registry : GRuleRegistry Sig) (next : Supply) (ctx : Ctx Si
   | .variants l r => { memo with variantSplit := (l, r) :: memo.variantSplit }
   | .splitGroupAtoms _ _ u v => { memo with atomSplit := (u, v) :: memo.atomSplit }
   | .substitute x t _ => memo.substitute registry.theory x t
+  | .substituteSlot s t => memo.substituteSlot s t
   | _ => memo
 
 /-- Is an observation of `A` one that an instance led to? -/
@@ -4037,6 +4055,92 @@ def substitutionMove? (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx
         | none => false
       if !ctx.any (fun c => constraintAnyMeta (pending c) c) then none else
       defs.reverse.findSome? fun (x, t) => substitutionFor? registry next ctx x t
+
+/-! ### One node per step: substituting a slot
+
+A merge leaves two names for one step: `#s = #t`.  Tamarin applies a node equation as a
+substitution to the whole constraint system (`solveNodeIdEqs`, `substSystem`,
+`lib/theory/src/Theory/Constraint/Solver/Reduction.hs:763, :569`), and two nodes at one id become
+one (`setNodes`, `:621`), with their rule instances equated.  The search renames the larger slot to
+the smaller (`substituteSlot s t`), as Tamarin's unifier eliminates the larger of two variables of
+one sort (`unifyRaw`, `lib/term/src/Term/Unification.hs:276`), once the renaming makes no second
+node at `s`: the collision tier, which comes first, equates the two nodes' parameters (`nodeEq`),
+and the substitution tier substitutes those equations, so that the two nodes are one instance and
+the renaming makes them one node.  Two nodes equal only modulo the theory keep their two slots, as
+before.
+
+A last position keeps its name: where only the larger slot is one (`Constraint.last`), the smaller
+is renamed to it.  Tamarin renames its last atom with the rest (`substSystem`); the checker's
+renaming leaves a last position as it is (`Constraint.renameSlot`), and what reads a last position
+by its name (the induction hypothesis's `#i < L`, `mentionsLast` in the ranking) then still finds
+it.  Up to the names, the context is the one Tamarin's substitution gives. -/
+
+/-- **The time equations of the context between two slots**, each as the slot the renaming keeps
+and the slot it renames, in the context's order: the smaller kept, unless only the larger is a
+last position (`lastSlots`). -/
+def slotEquationPairs (ctx : Ctx Sig) : List (TimeMetaId × TimeMetaId) :=
+  let lasts := lastSlots ctx
+  ctx.filterMap fun c => match c with
+    | .formula (.atom true (.tEq a b)) =>
+        if a = b then none else
+        let (lo, hi) := if a.val ≤ b.val then (a, b) else (b, a)
+        if lasts.contains hi && !lasts.contains lo then some (hi, lo) else some (lo, hi)
+    | _ => none
+
+/-- **The formula has a time equation among the parts an opening adds**: an atom `#a = #b` below
+its conjunctions, disjunctions and existentials. -/
+def hasOpenedTEq : NNFFormula Sig → Bool
+  | .atom true (.tEq _ _) => true
+  | .and a b | .or a b => hasOpenedTEq a || hasOpenedTEq b
+  | .exT _ a | .exM _ _ a => hasOpenedTEq a
+  | _ => false
+
+/-- **Renaming `t` to `s` leaves opened what the context has opened**: every formula of the context
+with a time equation among its parts (`hasOpenedTEq`) that is opened there (`openedIn`, as the
+search and the solved check read it) is opened, as the case writes it, in the case
+(`substituteSlotCtx`).  The renaming keeps the equations of `s` and `t` as they are and renames the
+rest, so an instance that has one of them among its parts would lose it: the instance of
+`∃#j. #j = #i ∧ ¬Honest(A) @ #j` at `#k` has `#k = #i` and `¬Honest(A) @ #k`, and renaming `#k` to
+`#i` leaves `#k = #i` and `¬Honest(A) @ #i`, no instance of the existential at one slot.  The search
+would then open the existential again, and rename again.  Tamarin moves an opened formula to its
+solved formulas and does not read it again (`sSolvedFormulas`, `Constraint/System.hs:399`;
+`markAsSolved`, `Solver/Reduction.hs:495`); here such a step keeps its two slots, as before.
+Only the formulas with a time equation among their parts, and those that name `t`, are read: of
+any other formula, the renaming renames every part of an instance as it would the formula, which
+it leaves as it is. -/
+def slotRenamingKeepsOpened (T : GTheory Sig) (ctx : Ctx Sig) (s t : TimeMetaId) : Bool :=
+  let fs := ctx.filterMap fun c => match c with
+    | .formula φ =>
+        if !isSlotEquation s t c && (hasOpenedTEq φ || c.mentionsSlot t) then some φ else none
+    | _ => none
+  fs.isEmpty ||
+    (let rc := readCtx ctx
+     let rc' := readCtx (substituteSlotCtx s t ctx)
+     let sl := (rc.flatMap Constraint.timeMetas).eraseDups
+     let sl' := (rc'.flatMap Constraint.timeMetas).eraseDups
+     fs.all fun φ => !openedIn T rc sl φ || openedIn T rc' sl' (renameSlotFormula s t φ))
+
+/-- **Renaming `t` to `s` changes the context, makes no second node at `s`, and leaves opened what
+is opened**: a constraint other than the equations of `s` and `t` changes under it
+(`Constraint.renameSlot`); every node at `t` is a node at `s` already, or there is none at `s`;
+and every opened formula stays opened (`slotRenamingKeepsOpened`). -/
+def slotRenamable (T : GTheory Sig) (ctx : Ctx Sig) (s t : TimeMetaId) : Bool :=
+  ctx.any (fun c => !isSlotEquation s t c && c.mentionsSlot t && !decide (c.renameSlot s t = c)) &&
+    (let atS := nodesAt ctx s
+     atS.isEmpty || (nodesAt ctx t).all atS.contains) &&
+    slotRenamingKeepsOpened T ctx s t
+
+/-- **The substitution of a slot**, with its cases: `substituteSlot s t` for the first time
+equation of the context, `s` the slot it keeps and `t` the one it renames (`slotEquationPairs`),
+where the renaming changes the context, makes no second node at `s` and leaves opened what is opened
+(`slotRenamable`).  A case the
+syntactic closer closes is pruned (`prunedCases`). -/
+def substituteSlotMove? (registry : GRuleRegistry Sig)
+    (ctx : Ctx Sig) (next : Supply) : Option (Reduction Sig × List (Supply × Ctx Sig)) :=
+  (slotEquationPairs ctx).findSome? fun (s, t) =>
+    if slotRenamable registry.theory ctx s t then
+      (prunedCases registry next ctx (.substituteSlot s t)).map fun cs => (.substituteSlot s t, cs)
+    else none
 
 /-! ### Rounds of substitutions
 

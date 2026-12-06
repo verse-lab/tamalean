@@ -21,6 +21,7 @@ public import Tamalean.Engine.Proof.Checker.Exploit
 public import Tamalean.Engine.Proof.Checker.KdChains
 public import Tamalean.Engine.Proof.Checker.NodeBinding
 public import Tamalean.Engine.Proof.Checker.Substitute
+public import Tamalean.Engine.Proof.Checker.SubstituteSlot
 public import Tamalean.Engine.Proof.Checker.SolveFor
 public import Tamalean.Engine.Proof.Checker.GroupAtoms
 public import Tamalean.Engine.Proof.Checker.GroupMoves
@@ -688,6 +689,8 @@ def checkReductionFrom (registry : GRuleRegistry Sig) [E : RegistryEvidence regi
   | .irreducibleEq l r p q => checkIrreducibleEqReduction registry next ctx l r p q
   -- a definition of the context, substituted (`Substitute.lean`)
   | .substitute x t pos => checkSubstituteReduction registry next ctx x t pos
+  -- a time equation of the context, substituted (`SubstituteSlot.lean`)
+  | .substituteSlot s t => checkSubstituteSlotReduction next ctx s t
   -- an equation in a group, solved for a metavariable (`SolveFor.lean`)
   | .solveFor l r x t => checkSolveForReduction registry next ctx l r x t
   -- two atoms of an equation in a group, equal or apart (`GroupAtoms.lean`)

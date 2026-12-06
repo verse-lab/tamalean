@@ -365,6 +365,15 @@ inductive Reduction (Sig : GProtocolSignature) where
   patterns have normal-form instances under normal values (`evalNormal`).  Sound only on
   non-redundant traces (`Checker.checkConstructionNormalReduction`). -/
   | constructionNormal (s : TimeMetaId)
+  /-- **Substitute a slot**: the context has the time equation `#s = #t`, in either order.  One
+  case: the context with `t` renamed to `s` in every other constraint, and every constraint the
+  renaming changed dropped where it is now a copy of one further back: two nodes of one instance
+  at `s` become one, and so do their edges and observations.  The equation stays, so the case
+  says what the context says, of the same valuations (`Checker.checkSubstituteSlotReduction`).
+  Tamarin applies a node equation as a substitution to the whole constraint system, where two
+  nodes at one id become one (`solveNodeIdEqs`, `substSystem`, `setNodes`,
+  `Theory/Constraint/Solver/Reduction.hs`).  Sound on every trace. -/
+  | substituteSlot (s t : TimeMetaId)
 
 /-- A **refutation plan** as the search builds it and as a plan is written by hand: a tree whose
 internal nodes apply a `Reduction` (one sub-plan per case it does not close at once) and whose

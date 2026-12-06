@@ -7,6 +7,7 @@ import Tamalean.Core.Proof.Checker.DefVariantsSound
 import Tamalean.Core.Proof.Checker.KdChainsSound
 import Tamalean.Core.Proof.Constraints.IrreducibleSound
 import Tamalean.Core.Proof.Checker.SubstituteSound
+public import Tamalean.Core.Proof.Checker.SubstituteSlotSound
 public import Tamalean.Core.Normalized.ConstraintLanguageSound
 public import Tamalean.Core.Theory.VariantsSound
 public import Mathlib.Data.Finset.Basic
@@ -1004,12 +1005,17 @@ into every constraint, with the definition in front where the context has it onl
 as the checker writes them: what it puts in front in normal form (`Supply.case`), and each
 constraint the substitution changes in normal form (`Constraint.substituteNormal`).  It respells
 the substitution as it is (`Respelled.substitute`), which the obligation is stated for
-(`LocalInv.Rewrites`). -/
+(`LocalInv.Rewrites`).  Or a slot `t` the context equates with `s` renamed to `s` in every
+constraint but the equation, the copies the renaming makes dropped (`substituteSlotCtx`): the
+context with each constraint as the case writes it (`slotMap`), up to copies, which the
+obligation is stated for. -/
 inductive Rewritten (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Ctx Sig → Prop
   | substitute {x : TermMetaId} {t : Sig.GTermPattern} {X : Ctx Sig} :
       SubstituteFits registry ctx x t X →
       Rewritten registry ctx (X.map (Constraint.toNormal registry.theory) ++
         ctx.map (Constraint.substituteNormal registry.theory x t))
+  | renameSlot {s t : TimeMetaId} :
+      ctx.any (isSlotEquation s t) = true → Rewritten registry ctx (substituteSlotCtx s t ctx)
 
 /-- **The obligations of an invariant for the rewrite of the whole context.** -/
 structure LocalInv.Rewrites (registry : GRuleRegistry Sig) (I : LocalInv Sig) : Prop where
@@ -1017,12 +1023,19 @@ structure LocalInv.Rewrites (registry : GRuleRegistry Sig) (I : LocalInv Sig) : 
   substitute : ∀ {ctx : Ctx Sig} {x : TermMetaId} {t : Sig.GTermPattern} {X : Ctx Sig},
     SubstituteFits registry ctx x t X → I.Holds ctx →
       I.Holds (X ++ ctx.map (Constraint.substitute registry.theory x t))
+  /-- A slot renamed to one the context equates it with, each constraint as the case writes it. -/
+  renameSlot : ∀ {ctx : Ctx Sig} {s t : TimeMetaId}, ctx.any (isSlotEquation s t) = true →
+    I.Holds ctx → I.Holds (ctx.map (slotMap s t))
 
 theorem Rewritten.holds {registry : GRuleRegistry Sig} {I : LocalInv Sig}
     (hr : I.Rewrites registry) (hn : I.Respells registry.theory) {ctx C : Ctx Sig}
     (h : Rewritten registry ctx C) (hI : I.Holds ctx) : I.Holds C := by
   cases h with
   | substitute hf => exact hn.respell (Respelled.substitute _ _ _ _ ctx) (hr.substitute hf hI)
+  | renameSlot he =>
+      -- the case has the constraints of the context as it writes them, each once at least
+      exact fun c hc => I.mono (hr.renameSlot he hI c (substituteSlotCtx_subset.1 hc))
+        substituteSlotCtx_subset.2
 
 /-- **The obligations of `J` for the rewrite, in a context that `I` holds of too**: for an
 invariant that the rewrite keeps only where another holds.  `I` and `J` then run as one conjunction
@@ -1032,10 +1045,14 @@ structure LocalInv.RewritesWhere (registry : GRuleRegistry Sig) (J I : LocalInv 
   substitute : ∀ {ctx : Ctx Sig} {x : TermMetaId} {t : Sig.GTermPattern} {X : Ctx Sig},
     SubstituteFits registry ctx x t X → I.Holds ctx → J.Holds ctx →
       J.Holds (X ++ ctx.map (Constraint.substitute registry.theory x t))
+  /-- A slot renamed to one the context equates it with. -/
+  renameSlot : ∀ {ctx : Ctx Sig} {s t : TimeMetaId}, ctx.any (isSlotEquation s t) = true →
+    I.Holds ctx → J.Holds ctx → J.Holds (ctx.map (slotMap s t))
 
 theorem LocalInv.Rewrites.rewritesWhere {registry : GRuleRegistry Sig} {I J : LocalInv Sig}
     (hJ : J.Rewrites registry) : J.RewritesWhere registry I where
   substitute hf _ h := hJ.substitute hf h
+  renameSlot he _ h := hJ.renameSlot he h
 
 theorem LocalInv.RewritesWhere.and {registry : GRuleRegistry Sig} {I J K : LocalInv Sig}
     (hJ : J.RewritesWhere registry I) (hK : K.RewritesWhere registry I) :
@@ -1043,6 +1060,9 @@ theorem LocalInv.RewritesWhere.and {registry : GRuleRegistry Sig} {I J K : Local
   substitute hf hI h := LocalInv.holds_and.mpr
     ⟨hJ.substitute hf hI (LocalInv.holds_and.mp h).1,
       hK.substitute hf hI (LocalInv.holds_and.mp h).2⟩
+  renameSlot he hI h := LocalInv.holds_and.mpr
+    ⟨hJ.renameSlot he hI (LocalInv.holds_and.mp h).1,
+      hK.renameSlot he hI (LocalInv.holds_and.mp h).2⟩
 
 /-- **An invariant and one that the rewrite keeps where it holds are kept as one conjunction.** -/
 theorem LocalInv.Rewrites.andWhere {registry : GRuleRegistry Sig} {I J : LocalInv Sig}
@@ -1050,6 +1070,9 @@ theorem LocalInv.Rewrites.andWhere {registry : GRuleRegistry Sig} {I J : LocalIn
   substitute hf h := LocalInv.holds_and.mpr
     ⟨hI.substitute hf (LocalInv.holds_and.mp h).1,
       hJ.substitute hf (LocalInv.holds_and.mp h).1 (LocalInv.holds_and.mp h).2⟩
+  renameSlot he h := LocalInv.holds_and.mpr
+    ⟨hI.renameSlot he (LocalInv.holds_and.mp h).1,
+      hJ.renameSlot he (LocalInv.holds_and.mp h).1 (LocalInv.holds_and.mp h).2⟩
 
 /-! ### The frame rule for the rewrite -/
 
@@ -1111,16 +1134,74 @@ theorem shapeKept_substitute (T : GTheory Sig) (x : TermMetaId) (t : Sig.GTermPa
     obtain ⟨n, rfl, rfl⟩ := Constraint.substitute_eq_node h
     exact ⟨n, rfl, rfl⟩
 
+/-- **A last position stays one, and the map makes no other constraint one.** -/
+theorem _root_.Tamalean.Core.Refutation.Checker.isLast_slotMap (s t : TimeMetaId)
+    (c : Constraint Sig) : (slotMap s t c).isLast = c.isLast := by
+  cases c with
+  | formula φ => rcases slotMap_formula s t φ with h | h <;> simp [h, Constraint.isLast]
+  | _ => simp [Constraint.isLast]
+
+/-- **The map keeps a constraint's kind.** -/
+theorem _root_.Tamalean.Core.Refutation.Checker.Constraint.cat_slotMap (s t : TimeMetaId)
+    (c : Constraint Sig) : (slotMap s t c).cat = c.cat := by
+  cases c with
+  | formula φ =>
+      rcases slotMap_formula_cases s t φ with h | ⟨-, h⟩ <;> rw [h]
+      cases φ with
+      | atom b a => cases a <;> rfl
+      | _ => rfl
+  | _ => simp [Constraint.cat]
+
+/-- **The map keeps a normal-form condition as it is.** -/
+theorem _root_.Tamalean.Core.Refutation.Checker.slotMap_of_normal {s t : TimeMetaId}
+    {c : Constraint Sig} (h : c.cat = .normal) : slotMap s t c = c := by
+  cases c with
+  | irreducible p => exact slotMap_irreducible s t p
+  | irreducibleAC p => exact slotMap_irreducibleAC s t p
+  | formula φ => rcases cat_formula φ with h' | h' | h' | h' <;> rw [h'] at h <;> cases h
+  | _ => cases h
+
+/-- **The invariant reads the graph up to its slots**: renaming a slot to another, each constraint
+as the case of `substituteSlot` writes it (`slotMap`), keeps goodness.  An invariant that reads
+only the nodes' slots and rules, the edges and the chains has it: the renaming renames a node's
+slot, keeping its instance, and the two ends of an edge and of a chain alike. -/
+def LocalInv.KeptBySlots (I : LocalInv Sig) : Prop :=
+  ∀ (s t : TimeMetaId) {C : Ctx Sig} {c : Constraint Sig}, I.Good C c →
+    I.Good (C.map (slotMap s t)) (slotMap s t c)
+
+theorem LocalInv.holds_map_slots {I : LocalInv Sig} (hI : I.KeptBySlots) (s t : TimeMetaId)
+    {ctx : Ctx Sig} (h : I.Holds ctx) : I.Holds (ctx.map (slotMap s t)) := fun _ hc => by
+  obtain ⟨c, hc', rfl⟩ := List.mem_map.mp hc
+  exact hI s t (h c hc')
+
+/-- **An invariant of normal-form conditions alone, whose goodness reads no context, reads the graph
+up to its slots**: the map keeps a normal-form condition and makes no other constraint one. -/
+theorem LocalInv.keptBySlots_of_normal {I : LocalInv Sig}
+    (hcats : ∀ k, I.cats k = true → k = .normal)
+    (hctx : ∀ {C C' : Ctx Sig} {c : Constraint Sig}, I.Good C c → I.Good C' c) :
+    I.KeptBySlots := fun s t C c h => by
+  by_cases hn : c.cat = .normal
+  · rw [slotMap_of_normal hn]
+    exact hctx h
+  · refine I.off ?_
+    rw [Constraint.cat_slotMap]
+    cases hk : I.cats c.cat
+    · rfl
+    · exact absurd (hcats _ hk) hn
+
 /-- **The frame rule for the rewrite**: an invariant that reads only the graph and constrains no
-equation is kept by the substitution. -/
+equation is kept by the substitution, and one that reads it up to its slots by the renaming of a
+slot. -/
 theorem LocalInv.Rewrites.of_shape {registry : GRuleRegistry Sig} {I : LocalInv Sig}
-    (hI : I.KeptByShape) (heq : I.cats .equation = false) : I.Rewrites registry where
+    (hI : I.KeptByShape) (hS : I.KeptBySlots) (heq : I.cats .equation = false) :
+    I.Rewrites registry where
   substitute {ctx x t X} hf h := by
     refine I.holds_append (I.holds_map hI (shapeKept_substitute _ x t) h) fun d hd => I.off ?_
     rcases hf.2 with ⟨-, rfl⟩ | ⟨-, rfl⟩
     · cases hd
     · rw [List.mem_singleton.mp hd]
       exact heq
+  renameSlot {_ s t} _ h := I.holds_map_slots hS s t h
 
 /-! ## Invariants of formulas -/
 
@@ -1224,6 +1305,13 @@ theorem LocalInv.ofFormulas_rewritesWhere (registry : GRuleRegistry Sig) {I : Lo
       · rw [List.mem_singleton.mp hd] at hχ
         cases hχ
         exact hatom _ _
+  renameSlot {ctx s t} _ _ h := fun c hc χ hχ => by
+    obtain ⟨c₀, hc₀, rfl⟩ := List.mem_map.mp hc
+    obtain ⟨φ, rfl⟩ := slotMap_eq_formula hχ
+    have h₀ := h _ hc₀ φ rfl
+    rcases slotMap_formula_cases s t φ with h' | ⟨hcf, h'⟩ <;> rw [h'] at hχ <;> cases hχ
+    · exact h₀
+    · exact hsubst hcf h₀
 
 /-! ## Contexts without a graph -/
 
@@ -1627,6 +1715,8 @@ theorem LocalInv.Rewrites.onlyIf {registry : GRuleRegistry Sig} {I : LocalInv Si
     (h : p → I.Rewrites registry) : (I.onlyIf p).Rewrites registry where
   substitute hf hI := LocalInv.holds_onlyIf.mpr fun hp =>
     (h hp).substitute hf (LocalInv.holds_onlyIf.mp hI hp)
+  renameSlot he hI := LocalInv.holds_onlyIf.mpr fun hp =>
+    (h hp).renameSlot he (LocalInv.holds_onlyIf.mp hI hp)
 
 theorem LocalInv.Respells.onlyIf {T : GTheory Sig} {I : LocalInv Sig} {p : Prop}
     (h : p → I.Respells T) : (I.onlyIf p).Respells T :=

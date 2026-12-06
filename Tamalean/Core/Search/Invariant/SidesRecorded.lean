@@ -130,6 +130,17 @@ theorem SideRecorded.mono {T : GTheory Sig} {X Y : Ctx Sig} {n : Node Sig}
     obtain ⟨hm, q, hq, hu⟩ := h
     exact ⟨hm, q, hXY _ hq, fun θ hθ => hu θ (hθ.mono hXY)⟩
 
+/-- **A side condition recorded stays recorded where each constraint is as the case of
+`substituteSlot` writes it**: the map keeps a sort condition and every equation of terms. -/
+theorem SideRecorded.map_slotMap {T : GTheory Sig} {X : Ctx Sig} {n : Node Sig}
+    {c : GTermCondition Sig.toGTermSignature} (h : SideRecorded T X n c) (s t : TimeMetaId) :
+    SideRecorded T (X.map (slotMap s t)) n c := by
+  rcases c with (p | p) <;> cases p <;> simp only [SideRecorded] at h ⊢
+  all_goals
+    obtain ⟨hm, q, hq, hu⟩ := h
+    exact ⟨hm, q, List.mem_map.mpr ⟨_, hq, slotMap_termCondition s t _⟩,
+      fun θ hθ => hu θ (unifies_map_slotMap.mp hθ)⟩
+
 theorem NodeSidesIn.mono {T : GTheory Sig} {X Y : Ctx Sig} {n : Node Sig} (h : NodeSidesIn T X n)
     (hXY : ∀ d ∈ X, d ∈ Y) : NodeSidesIn T Y n :=
   fun c hc => (h c hc).mono hXY
@@ -434,6 +445,13 @@ theorem sidesRecorded_keeps (registry : GRuleRegistry Sig) [RegistryEvidence reg
     exact (List.mem_append.mp hd).elim (fun h => hp h) fun h => hctx h
   all_goals exact Piece.keeps_of_framed registry sources rfl
 
+/-- **The invariant reads the graph up to its slots**: the renaming of a slot keeps a node's
+instance, every sort condition and every equation of terms. -/
+theorem sidesRecordedInv_keptBySlots {T : GTheory Sig} : (sidesRecordedInv T).KeptBySlots := by
+  intro s t C c hc u n hn c' hc'
+  obtain ⟨u', rfl, -⟩ := slotMap_eq_node hn
+  exact (hc u' n rfl c' hc').map_slotMap s t
+
 /-- **The substitution keeps the invariant**, for every carrier: it rewrites a node's instance and
 the sort conditions alike, and keeps every normal form under every solution of the case, which
 solves the context's equations (`unifies_of_substitute`). -/
@@ -449,6 +467,7 @@ theorem sidesRecorded_rewrites (registry : GRuleRegistry Sig) :
         (fun θ hθ => ⟨unifies_of_substitute registry.theory hθ (hf.solves θ hθ),
           GTermPattern.evalT_subst_of (evalT_substAt (hf.solves θ hθ))⟩)
         (holds_sidesRecordedInv.mp h) s n hn
+  renameSlot {_ s t} _ h := LocalInv.holds_map_slots sidesRecordedInv_keptBySlots s t h
 
 /-- **Every replacement keeps the invariant**, for every carrier: it adds no node, every solution
 of its equations solves those of its context (`ReplaceFits.solves`), and a sort condition it drops
