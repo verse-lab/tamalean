@@ -456,7 +456,7 @@ example : ModuloTheory.Holds Dh.registry DHModel.forwardSecrecyFormula := by
 
 set_option tamalean.certifySubstitution false in
 /--
-error: certify: out of fuel: this path used up the fuel bound of 26 proof steps; the search's next move there: `chase KD 2` — case-split the sources of KD(exp(exp($g, ~?18), ~?8))
+error: certify: out of fuel: this path used up the fuel bound of 26 proof steps; the search's next move there: `chase KD 3` — case-split the sources of KD(exp(exp($g, ~?18), ~?8))
 -/
 #guard_msgs (substring := true) in
 example : ModuloTheory.Holds Dh.registry DHModel.forwardSecrecyFormula := by

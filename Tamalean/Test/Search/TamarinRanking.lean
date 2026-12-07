@@ -141,7 +141,7 @@ solve( Secret( ?0, ?1, ?2 ) @ #0 )
                 [substitute]
                 [freshUnique]
                 [nodeEq]
-                [rewriteObserved]
+                [substitute]
                 by contradiction
               case 2/3 kd_snd+kd_sdec+Register_psk+fr+Init_A+I_1_send+irecv+coerce
                 by contradiction
@@ -158,7 +158,7 @@ solve( Secret( ?0, ?1, ?2 ) @ #0 )
             [substitute]
             [freshUnique]
             [nodeEq]
-            [rewriteObserved]
+            [substitute]
             by contradiction
           case 2/3 kd_snd+kd_sdec+Register_psk+fr+Init_A+I_1_send+irecv+coerce
             by contradiction
@@ -179,7 +179,7 @@ solve( Secret( ?0, ?1, ?2 ) @ #0 )
             [substitute]
             [freshUnique]
             [nodeEq]
-            [rewriteObserved]
+            [substitute]
             by contradiction
           case 2/3 kd_snd+kd_sdec+Register_psk+fr+Init_A+I_1_send+irecv+coerce
             by contradiction
@@ -213,7 +213,7 @@ solve( Running( ?0, ?1, <?2, <?3, ?4>> ) @ #0 )
             [substitute]
             [freshUnique]
             [nodeEq]
-            [rewriteObserved]
+            [substitute]
             by contradiction
           case 2/3 kd_snd+kd_sdec+Register_psk+fr+Init_A+I_1_send+irecv+coerce
             by contradiction
@@ -245,7 +245,7 @@ solve( !KU( senc(<'2', h(~?2)>, ~?7) ) @ #5 )
         [substitute]
         [freshUnique]
         [nodeEq]
-        [rewriteObserved]
+        [substitute]
         by contradiction
       case 2/3 kd_snd+kd_sdec+Register_psk+fr+Init_A+I_1_send+irecv+coerce
         by contradiction
@@ -279,7 +279,7 @@ solve( (φ)  ∥ (ψ) )
             [substitute]
             [freshUnique]
             [nodeEq]
-            [rewriteObserved]
+            [substitute]
             by contradiction
           case 2/3 kd_snd+kd_sdec+Register_psk+fr+Init_A+I_1_send+irecv+coerce
             by contradiction
