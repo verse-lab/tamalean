@@ -386,9 +386,9 @@ namespace DHExponent
 
 /--
 info: KU(exp(?0, ?1)): 3 cases
-  KU(exp(?0, ?1)) by coerce | Register sends Out(exp($g, ~?3)) | open KU: —
-  KU(exp(?0, ?1)) by coerce | Register sends Out(exp($g, ~?3)) | chain d_exp_0 | open KU: — | KU that is no goal: ?6
-  KU(exp(?0, ?1)) by ku_exp | open KU: — | KU that is no goal: ?3, ?2
+  KU(exp($g, ~?3)) by coerce | Register sends Out(exp($g, ~?3)) | open KU: —
+  KU(exp($g, mult(~?3, ?6))) by coerce | Register sends Out(exp($g, ~?3)) | chain d_exp_0 | open KU: — | KU that is no goal: ?6
+  KU(exp(?0, ?1)) by ku_exp | open KU: — | KU that is no goal: ?1, ?0
 KU(~?0): 1 case
   KU(~?0) by gen_fresh | open KU: —
 -/

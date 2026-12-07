@@ -33,6 +33,10 @@ reductions (`Tamalean/Engine/Proof/Constraints/Irreducible.lean`):
 * **decomposition** of the equation between the two irreducible exponentiations
   (`Reduction.irreducibleEq`): `'g' = 'g'` and `~x = e`, which defines `e`.
 
+Both are taken once, in the plan of the entry of `Use`'s premise in the model's table of premise
+goals, which stores its case in normal form (`Search.normalFormMove?`), as Tamarin stores a
+precomputed source; the plan of the first lemma takes that case, with `e = ~x`, and has one leaf.
+
 The leaves are closed in Lean's context, where an irreducible pattern is the hypothesis that its
 instance is its own normal form (`Leaf.realC`), with the Diffie–Hellman group's lemma set; the
 last test pins where the search's oracle sends them.  For the second lemma the clash test modulo
@@ -95,13 +99,12 @@ info: 'Tamalean.Test.Spthy.DHExponent.exponent_secret' depends on axioms: [prope
 #print axioms exponent_secret
 
 /-! The leaves of the two plans, where the search's oracle sends them, and that the leaf tactics
-close them too: all by a reflected closer, those of the irreducibility test (`irreducibleClash`)
-too; the second plan has none. -/
+close them too: all by a reflected closer; the second plan has none. -/
 
 /--
-info: used_registered: 2 leaves; 2 by a reflected closer (atomDistinctClash ×1, openContra ×1), all closed by the leaf tactics too
+info: used_registered: 1 leaf; 1 by a reflected closer (openContra ×1), all closed by the leaf tactics too
 no_other_base: 0 leaves, all in Lean's context and closed
-total: 2 leaves; 0 in Lean's context, all closed; 2 by a reflected closer, of which the leaf tactics close 2; axioms: propext, Classical.choice, Quot.sound
+total: 1 leaves; 0 in Lean's context, all closed; 1 by a reflected closer, of which the leaf tactics close 1; axioms: propext, Classical.choice, Quot.sound
 -/
 #guard_msgs in
 #grind_leaves certify [used_registered, no_other_base]

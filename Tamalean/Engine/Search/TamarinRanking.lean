@@ -78,11 +78,12 @@ usefulness of a goal and which goals are open, each read as Tamarin reads it:
   condition included.  Tamarin applies a precomputed source by matching its goal with the goal
   and unifying the matcher with each case (`refineSubst`, `Sources.hs`), and the case's
   substitution with the constraint system's (`conjoinSystem`, `Reduction.hs`), each with a case
-  per unifier (`solveSubstEqs SplitNow`), before it ranks any goal.  A table entry's case keeps
-  the equation of its step's term with the goal's (`exp('g', ?x·?y) = exp(?0, ?1)`, from a step
-  of `d_exp`), which the use instantiates; Tamarin's terms are normal forms and its unification
-  is modulo AC, so the split on the variants of the case's side, which says that it is a normal
-  form, belongs to that unification here;
+  per unifier (`solveSubstEqs SplitNow`), before it ranks any goal.  A table entry's case is
+  stored in normal form, with the goal's arguments defined (`?1 = mult(~?3, ?6)`, from a step of
+  `d_exp`; `normalFormMove?`), which the use instantiates; where a source's case keeps an
+  equation at its goal's symbol, Tamarin's terms are normal forms and its unification is modulo
+  AC, so the split on the variants of the case's side, which says that it is a normal form,
+  belongs to that unification here;
 * **every `KU` is useful** where a formula Tamarin keeps (a universal) has a quantifier guarded
   by `KU`, a universal's or an existential's, with `K(t)` read as `KU(t)` (`hasKUGuards`);
 * **a message counts as sent** where a step that is not after the goal (nor the goal's own) has

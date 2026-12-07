@@ -352,8 +352,8 @@ set_option tamalean.certifyTrace true in
 example : ModuloTheory.Holds Dh.registry DHModel.niAgreementRespFormula := by
   certify ranked_by (.tamarinSmart Dh.registry)
 
-/-! `forward_secrecy`, which Tamarin proves in 117 steps: under the smart ranking the plan has 184
-nodes, against 388 in the search's own order (`Examples/DH/Lemmas.lean`). -/
+/-! `forward_secrecy`, which Tamarin proves in 117 steps: under the smart ranking the plan has 140
+nodes, against 207 in the search's own order (`Examples/DH/Lemmas.lean`). -/
 
 /--
 info: certify: the plan in Tamarin's proof syntax:
@@ -373,12 +373,8 @@ solve( Secret( ?0, ?1, ?2 ) @ #0 )
         [variants]
         solve( !KU( exp('g', mult(~?8, ~?18)) ) @ #3 )
           case 1/9 Register_key+fr+Alice_init+Alice_send+irecv+coerce
-            [splitAtoms]
             by contradiction
           case 2/9 d_exp_0+Register_key+fr+Alice_init+Alice_send+irecv+coerce
-            [variants]
-            [irreducibleEq]
-            [substitute]
             [substitute]
             [solveFor]
             [substitute]
@@ -390,12 +386,8 @@ solve( Secret( ?0, ?1, ?2 ) @ #0 )
               case 2/2 gen_fresh+fr
                 by contradiction
           case 3/9 Register_key+fr+Bob_init+Bob_recvAndSend+isend+kd_ex4+kd_extract+Alice_init+Alice_send+Alice_recvAndSend+irecv+coerce
-            [splitAtoms]
             by contradiction
           case 4/9 d_exp_0+Register_key+fr+Bob_init+Bob_recvAndSend+isend+kd_ex4+kd_extract+Alice_init+Alice_send+Alice_recvAndSend+irecv+coerce
-            [variants]
-            [irreducibleEq]
-            [substitute]
             [substitute]
             [solveFor]
             [substitute]
@@ -408,18 +400,14 @@ solve( Secret( ?0, ?1, ?2 ) @ #0 )
               case 2/2 gen_fresh+fr
                 by contradiction
           case 5/9 kd_ex5+kd_extract+Register_key+fr+Alice_init+Alice_send+Alice_recvAndSend+isend+irecv+coerce
-            [splitAtoms]
             by contradiction
           case 6/9 d_exp_0+kd_ex5+kd_extract+Register_key+fr+Alice_init+Alice_send+Alice_recvAndSend+isend+irecv+coerce
-            [variants]
+            [substitute]
+            [solveFor]
             by contradiction
           case 7/9 kd_ex5+kd_extract+Register_key+fr+Bob_init+Bob_recvAndSend+isend+irecv+coerce
-            [splitAtoms]
             by contradiction
           case 8/9 d_exp_0+kd_ex5+kd_extract+Register_key+fr+Bob_init+Bob_recvAndSend+isend+irecv+coerce
-            [variants]
-            [irreducibleEq]
-            [substitute]
             [substitute]
             [solveFor]
             [substitute]
@@ -432,8 +420,6 @@ solve( Secret( ?0, ?1, ?2 ) @ #0 )
               case 2/2 gen_fresh+fr
                 by contradiction
           case 9/9 ku_exp
-            [variants]
-            [irreducibleEq]
             [kuImplicit]
             solve( !KU( ~?18 ) @ #40 )
               case 1/2 Register_key+fr+Corrupt_Ltk+irecv+coerce
@@ -463,12 +449,8 @@ solve( Secret( ?0, ?1, ?2 ) @ #0 )
             [kuUnique]
             solve( !KU( exp('g', mult(~?8, ~?18)) ) @ #3 )
               case 1/9 Register_key+fr+Alice_init+Alice_send+irecv+coerce
-                [splitAtoms]
                 by contradiction
               case 2/9 d_exp_0+Register_key+fr+Alice_init+Alice_send+irecv+coerce
-                [variants]
-                [irreducibleEq]
-                [substitute]
                 [substitute]
                 [solveFor]
                 [substitute]
@@ -481,12 +463,8 @@ solve( Secret( ?0, ?1, ?2 ) @ #0 )
                   case 2/2 gen_fresh+fr
                     by contradiction
               case 3/9 Register_key+fr+Bob_init+Bob_recvAndSend+isend+kd_ex4+kd_extract+Alice_init+Alice_send+Alice_recvAndSend+irecv+coerce
-                [splitAtoms]
                 by contradiction
               case 4/9 d_exp_0+Register_key+fr+Bob_init+Bob_recvAndSend+isend+kd_ex4+kd_extract+Alice_init+Alice_send+Alice_recvAndSend+irecv+coerce
-                [variants]
-                [irreducibleEq]
-                [substitute]
                 [substitute]
                 [solveFor]
                 [substitute]
@@ -498,18 +476,14 @@ solve( Secret( ?0, ?1, ?2 ) @ #0 )
                   case 2/2 gen_fresh+fr
                     by contradiction
               case 5/9 kd_ex5+kd_extract+Register_key+fr+Alice_init+Alice_send+Alice_recvAndSend+isend+irecv+coerce
-                [splitAtoms]
                 by contradiction
               case 6/9 d_exp_0+kd_ex5+kd_extract+Register_key+fr+Alice_init+Alice_send+Alice_recvAndSend+isend+irecv+coerce
-                [variants]
+                [substitute]
+                [solveFor]
                 by contradiction
               case 7/9 kd_ex5+kd_extract+Register_key+fr+Bob_init+Bob_recvAndSend+isend+irecv+coerce
-                [splitAtoms]
                 by contradiction
               case 8/9 d_exp_0+kd_ex5+kd_extract+Register_key+fr+Bob_init+Bob_recvAndSend+isend+irecv+coerce
-                [variants]
-                [irreducibleEq]
-                [substitute]
                 [substitute]
                 [solveFor]
                 [substitute]
@@ -521,8 +495,6 @@ solve( Secret( ?0, ?1, ?2 ) @ #0 )
                   case 2/2 gen_fresh+fr
                     by contradiction
               case 9/9 ku_exp
-                [variants]
-                [irreducibleEq]
                 [kuImplicit]
                 solve( !KU( ~?18 ) @ #61 )
                   case 1/2 Register_key+fr+Corrupt_Ltk+irecv+coerce

@@ -61,6 +61,18 @@ which a construction at `mult` would, once that node is marked irreducible up to
 of its factors (`constructionNormal`, by the closing suffix of the search that drops a branch).
 The symbols of a group the carrier records (`mult`, `inv`, xor's `⊕`) get no entry.
 
+**Cases in normal form.**  Where the unfolding has no other move on a branch, it splits the term
+the case's step concludes on the variants of its symbol and decomposes the equation of that term
+with the goal's (`normalFormMove?`: `variants`, then `irreducibleEq`), as the search would at
+every use of the case.  So the entry of `KU(exp(?0, ?1))` stores its case of `d_exp` with
+`?0 = $g` and `?1 = mult(~?3, ?6)`, printed `KU(exp($g, mult(~?3, ?6)))`, and its case of `ku_exp`
+with the premises `KU(?0)` and `KU(?1)`; a case in which the step's term is no normal form is
+closed there, once, in the table.  Tamarin precomputes its sources over the variants of the rules
+and stores each case with the goal's variables substituted (`precomputeSources`,
+`Theory/Constraint/Solver/Sources.hs:396`), and matches a use against them argument by argument
+(`matchToGoal`, `Sources.hs:279`).  The same holds at every symbol with a table of variants, at
+the head of a ground equation (`verify`) too.
+
 **Dropping a branch.**  Where the unfolding has no move left, the bounded search
 (`goGreedyFrom`, so that attacker facts no source abstracts go by the rules and by
 chains) is run on the branch with `fuel`.  If it returns a plan, the branch is dropped: the plan,
@@ -464,13 +476,35 @@ def dropOrKeep (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (fuel : Nat
     (acc : UnfoldAcc Sig) (next : Supply) (ctx : Ctx Sig) : LeafPlan Sig × UnfoldAcc Sig :=
   (dropPlan? registry D fuel acc next ctx).getD (.leaf .lean, acc.keep ctx)
 
+/-- **The normal form of a case** at `ctx`, whose supply is `next`, on a path whose bookkeeping is
+`memo`: the first move on an equation the variants of a symbol solve (`variantEquationMoves`)
+that the checker accepts and that adds a constraint (`progresses`), or closes every case, with its
+cases: `irreducibleEq` where both sides are irreducible applications of one symbol, else the split
+of a side on the variants of its symbol.  Where the unfolding has no other move, the equation left
+is the one between the term the case's step concludes and the goal's term: the case of `d_exp`
+with `exp($g, mult(~?3, ?6)) = exp(?0, ?1)` gets `?0 = $g` and `?1 = mult(~?3, ?6)`, and the
+cases in which the step's term is no normal form are closed here.  So a case is stored in normal
+form with the goal's arguments defined, as Tamarin stores a precomputed source (`precomputeSources`,
+`Theory/Constraint/Solver/Sources.hs:396`; its case's substitution `(~k.10*x.16) <~ {t.2}`), and a
+use meets the goal's arguments one by one (`matchToGoal`, `Sources.hs:279`), with nothing left to
+split or decompose at the entry's symbol.  None under a carrier without tables of variants. -/
+def normalFormMove? (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (memo : Memo Sig)
+    (next : Supply) (ctx : Ctx Sig) : Option (Reduction Sig × List (Supply × Ctx Sig)) :=
+  let rc := readCtx ctx
+  (variantEquationMoves registry ctx memo).findSome? fun r =>
+    (checkReductionFromR registry D next ctx r).bind fun cs =>
+      if cs.isEmpty || progresses ctx cs rc then some (r, cs) else none
+
 /-- **The unfolding from `ctx`**, whose supply is `next`, on a path whose bookkeeping is `memo`:
 a leaf if a closer of the search closes `ctx` at once; else the next move (`unfoldMove?`); else
-the branch dropped, where the bounded search finds a plan (`dropPlan?`); else the refinement
+the case's normal form (`normalFormMove?`), with the path's bookkeeping after it; else the branch
+dropped, where the bounded search finds a plan (`dropPlan?`); else the refinement
 (`refineMove?`), with the path's bookkeeping after it, as the search keeps it (`Memo.update`);
 else the branch is a case.  The cases of a move are each unfolded from their own supply.  It
 ends: every move solves a goal of the context, the premises it follows are bounded by `depth`,
-the chains by the search's bound, and the refinement takes each instance and opens each formula
+the chains by the search's bound, the normal form splits a side of an equation once on a path
+(`Memo.variantSplit`) and decomposes an equation into ones between arguments, and the refinement
+takes each instance and opens each formula
 once on a path, and an instance matched at what earlier instances added only up to the search's
 bound (`reuseChainBound`). -/
 partial def unfoldFrom (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (fuel depth : Nat)
@@ -486,6 +520,9 @@ partial def unfoldFrom (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (fu
   | none =>
       match unfoldMove? registry D depth next ctx with
       | some (r, cases) => go r cases memo
+      | none =>
+      match normalFormMove? registry D memo next ctx with
+      | some (r, cases) => go r cases (memo.update registry D ctx r next)
       | none =>
       match dropPlan? registry D fuel acc next ctx with
       | some dropped => dropped
