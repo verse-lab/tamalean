@@ -2176,7 +2176,9 @@ left.  Each case is one of these failing:
   asked), has every equation here.
 * **`ground`**: a case the moves and closers at the ground heads leave (`GroundResidual`): a side
   the path split already, a side an irreducible pattern denotes only modulo the theory, or a
-  metavariable inside a term below a ground head that the search does not split. -/
+  metavariable inside a term below a ground head that the search does not split, below a head
+  that is neither argument-wise nor an application the leaf marks irreducible (the occurs check
+  closes the leaf where every head above the metavariable is one of these, `groundOccurs`). -/
 inductive EquationResidual (registry : GRuleRegistry Sig) (l : OpenLeaf Sig) : Prop where
   | sorted (p q : Sig.GTermPattern) (x : TermMetaId) (c : GTermCondition Sig.toGTermSignature) :
       Constraint.eqTerm p q ∈ readCtx l.ctx →
@@ -2261,12 +2263,16 @@ structure CarrierGaps (registry : GRuleRegistry Sig) : Prop where
     destructors larger has no description, and every equation is here;
   * `ground`: a case the moves and closers at the ground heads leave (`GroundResidual`): a side
     the path split already, a side an irreducible pattern denotes only modulo the theory, a
-    metavariable inside a term below a ground head the search does not split
-    (`?z = verify(?s, <?z, ?w>, pk(?k))` with `verify(…)` irreducible).
+    metavariable inside a term below a ground head the search does not split and below a head
+    that is neither argument-wise nor an application the leaf marks irreducible
+    (`?0 = verify(?1, ?2, exp(?0, ?3), ?4)` with only `verify(…)` irreducible); no longer
+    `?z = verify(?s, <?z, ?w>, pk(?k))` with `verify(…)` irreducible, which the occurs check
+    closes (`groundOccurs`).
   Over a carrier argument-wise at every constructor the field is proved
   (`movesAt_equation_of_argwise`).  Discharged by progress at Diffie–Hellman's heads
   (gap-map row 13), the change of variables in a group (row 14), and a path invariant for the
-  splits at the ground heads with the occurs check inside irreducible applications (row 17). -/
+  splits at the ground heads with the occurs check below the heads the leaf does not mark
+  irreducible (row 17). -/
   equation : ∀ {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig}
     {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
     {F : DeductionOrder.FreshRequirements registry R.deduction.deduction},

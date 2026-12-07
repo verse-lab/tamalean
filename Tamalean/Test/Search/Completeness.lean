@@ -2467,6 +2467,99 @@ example {Sig : GProtocolSignature} {registry : GRuleRegistry Sig}
   intro _ _ _ _ _ _ S _ ho _ _ _ hf
   exact old S ho ⟨_, _, rfl⟩ hf
 
+section GroundAsMain
+
+open Tamalean.Core.Refutation.Checker Tamalean.Core.Refutation.SolvedForm
+
+variable {Sig : GProtocolSignature}
+
+/-- The cases the moves and closers at the ground heads leave, as main states them before the
+narrowing of `occurs`, which read the occurs check below argument-wise heads only
+(`occursPair`). -/
+inductive MainGroundResidual (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : Memo Sig) :
+    Prop where
+  | split (l r : Sig.GTermPattern) :
+      ((l, r) ∈ ctxEqPairs registry.theory ctx ∨ (r, l) ∈ ctxEqPairs registry.theory ctx) →
+      equated registry (ctxDefs registry.theory (readCtx ctx))
+        ((ctxDefs registry.theory (readCtx ctx)).length + 1) l r = false →
+      (l, r) ∈ memo.variantSplit → MainGroundResidual registry ctx memo
+  | coveredModulo (l i : Sig.GTermPattern) :
+      Constraint.irreducible i ∈ ctx → resolvedIn registry ctx l = l →
+      sameValue registry.theory l (resolvedIn registry ctx i) = true →
+      resolvedIn registry ctx i ≠ l → MainGroundResidual registry ctx memo
+  | occurs (m : TermMetaId) (R : Sig.GTermPattern) :
+      (Constraint.eqTerm (.metaVar m) R ∈ readCtx ctx ∨
+        Constraint.eqTerm R (.metaVar m) ∈ readCtx ctx) →
+      resolvedIn registry ctx R = R → R ≠ .metaVar m →
+      occursPair registry.theory.argwise (.metaVar m) R = false →
+      (∀ f as, R = .func f as → (variantsOf registry.theory f as.length).isSome = true →
+        (irreducibleCover registry.theory (irreducibles ctx) (resolvedIn registry ctx) R).isSome =
+          true) →
+      MainGroundResidual registry ctx memo
+
+/-- The residual cases of an equation an open leaf fails, as main states them, with main's
+`ground`. -/
+inductive MainEquationResidual (registry : GRuleRegistry Sig) (l : OpenLeaf Sig) : Prop where
+  | sorted (p q : Sig.GTermPattern) (x : TermMetaId) (c : GTermCondition Sig.toGTermSignature) :
+      Constraint.eqTerm p q ∈ readCtx l.ctx →
+      equated registry (ctxDefs registry.theory (readCtx l.ctx))
+        ((ctxDefs registry.theory (readCtx l.ctx)).length + 1) p q = false →
+      (x ∈ p.metas ∨ x ∈ q.metas) → Constraint.termCondition c ∈ readCtx l.ctx →
+      condPattern c = .metaVar x →
+      appliesSymbol (defsSubst (ctxDefs registry.theory (readCtx l.ctx)) x) = true →
+      SortResidual registry l.ctx c → MainEquationResidual registry l
+  | base : (∀ G B, GroundHeads registry.theory G B → BaseEquation registry B l) →
+      MainEquationResidual registry l
+  | ground : MainGroundResidual registry l.ctx l.memo → MainEquationResidual registry l
+
+/-- Each narrowed case at the ground heads is one of main's: `occursUnmarked` reads the occurs
+check below argument-wise heads and applications the leaf marks irreducible (`occursPairIn`),
+which fires wherever the one below argument-wise heads only does (`occursPairIn_of_occursPair`). -/
+theorem MainGroundResidual.of_narrowed {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+    {memo : Memo Sig} (h : GroundResidual registry ctx memo) :
+    MainGroundResidual registry ctx memo := by
+  cases h with
+  | split l r h₁ h₂ h₃ => exact .split l r h₁ h₂ h₃
+  | coveredModulo l i h₁ h₂ h₃ h₄ => exact .coveredModulo l i h₁ h₂ h₃ h₄
+  | occursUnmarked m R h₁ h₂ h₃ h₄ h₅ =>
+      refine .occurs m R h₁ h₂ h₃ ?_ h₅
+      cases hp : occursPair registry.theory.argwise (.metaVar m) R
+      · rfl
+      · rw [occursPairIn_of_occursPair hp] at h₄
+        cases h₄
+
+/-- Each narrowed residual case of an equation is one of main's. -/
+theorem MainEquationResidual.of_narrowed {registry : GRuleRegistry Sig} {l : OpenLeaf Sig}
+    (h : EquationResidual registry l) : MainEquationResidual registry l := by
+  cases h with
+  | sorted p q x c h₁ h₂ h₃ h₄ h₅ h₆ h₇ => exact .sorted p q x c h₁ h₂ h₃ h₄ h₅ h₆ h₇
+  | base h => exact .base h
+  | ground h => exact .ground (.of_narrowed h)
+
+/-- **The gap `equation` as main stated it gives the narrowed one**: the narrowing replaces, in
+the case `occurs` at the ground heads, the premise that the occurs check below argument-wise heads
+does not fire by the premise that the one below argument-wise heads and marked irreducible
+applications does not, which is stronger. -/
+example {registry : GRuleRegistry Sig}
+    (old : ∀ {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig}
+      {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
+      {F : DeductionOrder.FreshRequirements registry R.deduction.deduction},
+      Scope registry D ctx₀ heads R F → ∀ {l : OpenLeaf Sig}, OpenReachable registry D ctx₀ l →
+      MainEquationResidual registry l → ∀ {a b : Sig.GTermPattern},
+      leafFailure registry D lemmas l = .ok (some (.equations (.equation a b))) →
+        HasMove registry D l) :
+    ∀ {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig}
+      {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
+      {F : DeductionOrder.FreshRequirements registry R.deduction.deduction},
+      Scope registry D ctx₀ heads R F → ∀ {l : OpenLeaf Sig}, OpenReachable registry D ctx₀ l →
+      EquationResidual registry l → ∀ {a b : Sig.GTermPattern},
+      leafFailure registry D lemmas l = .ok (some (.equations (.equation a b))) →
+        HasMove registry D l := by
+  intro _ _ _ _ _ _ S _ ho hr _ _ hf
+  exact old S ho (.of_narrowed hr) hf
+
+end GroundAsMain
+
 open Tamalean.Core.Witness Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
   Tamalean.Core.Refutation.SolvedForm in
 /-- **The gap `trace` as main stated it gives the narrowed one**: main's residual cases, stated
