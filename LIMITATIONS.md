@@ -338,7 +338,12 @@ What this is, and is not:
   them: under normal deduction `exp` and `inv`; and irreducible up to the
   arrangement of AC factors (`irreducibleAC`) at the symbols whose normal
   applications are their own normal forms up to that arrangement: under normal
-  deduction `mult`, and `⊕` under xor. The checker accepts the reduction over a
+  deduction `mult`, and `⊕` under xor. Over the traces the criteria keep,
+  `solveAction` and `solvePremise` add the strict condition to a case whose new
+  node is a construction at the head of a table's normal-form pattern (`exp`),
+  as Tamarin's node satisfies N1 from its insertion (`withConstructionNormal`);
+  at `inv` and the products the search marks a node only in a plan that closes
+  the leaf. The checker accepts the reduction over a
   carrier with a table of variants or a recorded group (Diffie-Hellman's, xor's);
   its soundness does not read that gate, which keeps the carriers with neither
   without normal-form conditions (`Invariant.normalConditions`, `NormalConditions.noNormalForm`). A normal sum is a sum of
@@ -3524,7 +3529,8 @@ renamed normal product keeps its coefficients and so never becomes a single atom
 of a rule of the model's equations (`RTheory.withDestructors_renamingKeeps_rule`: a match of the
 renamed arguments renames back to one of the arguments). The conditions of a leaf the search
 reaches are at those heads (`OpenReachable.normalHeadsKept`): a split by variants writes them
-there, and the search marks a construction node only in a plan that closes the leaf
+there, `solveAction` and `solvePremise` write them at a construction node they insert at such a head
+(`withConstructionNormal`), and the search marks a construction node only in a plan that closes the leaf
 (`SearchUnmarked.unm_of_mem_acceptedMoves`), where the graph sources' cases bring their conditions
 at such heads or at their goals' (`GraphSource.HeadsKept`). Every entry of a source table or of a
 table of premise goals of the scope does, by its certificate (`TableScope.headsKept`,

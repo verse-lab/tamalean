@@ -33,8 +33,8 @@ for criteria that have the evidence its soundness needs.  The evidence is the ch
 criteria's (which know no checker): `ReductionEvidence R`, a class indexed by the criteria, which
 every criteria have (`ReductionEvidence.none`, enabling nothing) and a model registers for its
 own (the frontend does, `Builtin.evidence`, `Builtin.unionEvidence`).  There are five such
-reductions, and with the data of no criteria the checker rejects them, and one more whose cases
-change with the evidence (the chain step, below):
+reductions, and with the data of no criteria the checker rejects them, and three more whose cases
+change with the evidence (the chain step and the solutions of a goal by a new node, below):
 
 * eager splitting of a transparent constructor application (`Reduction.kuImplicit`,
   `checkKuImplicitReduction`), Tamarin's `insertAction`, for the heads the evidence names
@@ -70,6 +70,14 @@ does (`chainStepAtBranchesR`); its soundness is the certificate's `UnionSplit`, 
 one element out (`checkChainStepR_extends`).  With no union symbol it is the plain chain step
 (`checkChainStepR_nil`).
 
+The solutions of a goal by a new node (`Reduction.solveAction`, `Reduction.solvePremise`) have the
+plain checker's cases, each with the normal-form condition of the node it inserts where that node
+is of the construction rule of a symbol of `ReductionEvidence.constructionNormal` that heads a
+normal-form pattern of one of the carrier's tables (`withConstructionNormal`): Tamarin's node
+satisfies N1 from its insertion.  Its soundness is the certificate's `ConstructionIrreducible`, as
+for `constructionNormal` (`withConstructionNormal_extends`).  With no such symbol they are the
+plain checker's reductions.
+
 The reductions take the registry's evidence (`RegistryEvidence`): the facts about the registry's
 rules that a model decides once, and that reductions sound on every trace need.  Among those
 reductions are where a `KD` premise comes from (`Reduction.solvePremise` on a `KD` premise) and
@@ -102,12 +110,14 @@ variable {Sig : GProtocolSignature}
 /-- The reduction is one whose cases over non-redundant traces (`checkPlanR`) are not those of the
 plain checker: eager splitting (`kuImplicit`), the merges (`kuUnique`, `kdUnique`),
 deconstruction before construction (`kdBeforeKu`) and construction nodes in normal form
-(`constructionNormal`), which the plain checker rejects, and the chain step (`chainStep`), whose
-step at a union takes one element out there (`checkChainStepR`).  They are sound only on
-non-redundant traces. -/
+(`constructionNormal`), which the plain checker rejects, the chain step (`chainStep`), whose
+step at a union takes one element out there (`checkChainStepR`), and the solutions of a goal by a
+new node (`solveAction`, `solvePremise`), whose cases have the normal-form condition of a
+construction node they insert (`withConstructionNormal`).  They are sound only on non-redundant
+traces. -/
 def Reduction.needsNonRedundant : Reduction Sig → Bool
   | .kuImplicit _ _ | .kuUnique _ _ _ | .kdUnique _ _ _ | .kdBeforeKu _ _ _
-  | .constructionNormal _ | .chainStep _ _ _ _ => true
+  | .constructionNormal _ | .chainStep _ _ _ _ | .solveAction _ _ | .solvePremise _ _ => true
   | _ => false
 
 end Tamalean.Core.Refutation
@@ -807,13 +817,79 @@ def checkConstructionNormalReduction (registry : GRuleRegistry Sig)
   (constructionNormalAt? registry syms symsAC ctx s).map fun c =>
     [next.case registry.theory [c] ctx]
 
+/-! ## A construction node inserted with its normal-form condition
+
+Tamarin keeps every term of a constraint system in normal form (its normal-form condition N1): a
+node it inserts is a rule instance in normal form, and a unifier that would make a node's term
+reducible is dropped at once (`substCreatesNonNormalTerms`,
+`lib/theory/src/Theory/Constraint/Solver/Contradictions.hs:161`, in `solveTermEqs`,
+`lib/theory/src/Theory/Constraint/Solver/Reduction.hs:741`), as is a system with such a term
+(`NonNormalTerms`, `Contradictions.hs:100`).  Here a node's normal-form condition is a constraint
+the closers read after the context's definitions (`irreducibleClash`), so it must be there before
+a substitution rewrites the node's arguments: afterwards the arguments are no longer normal under
+normal values (`evalNormal`), and `constructionNormal` no longer applies.  So the reductions over
+non-redundant traces that insert a node for a goal, `solveAction` and `solvePremise`, add the
+condition in the same case, as Tamarin's node has it from its insertion: where the first node a
+case records at the step's slot is of the construction rule of a symbol the criteria's data name
+(`CriteriaData.constructionNormal`) that heads a normal-form pattern of one of the carrier's
+tables (`GTheory.tableNormalHeadB`: Diffie–Hellman's `exp`), the case gets the condition
+`constructionNormal` adds there (`withConstructionNormal`).  At the other symbols the data name
+(`inv`, and the products up to the arrangement of their factors) a condition is outside what the
+statements about the leaves the search leaves open cover (`SearchReachable.normalOrigins`): there
+the search marks a node only in a plan that closes the leaf (`constructionNormalCandidates`). -/
+
+/-- **The symbol heads a normal-form pattern of a case of one of the carrier's tables**:
+Diffie–Hellman's `exp`, whose cases say that `exp(?0, ?1)` is irreducible. -/
+def _root_.Tamalean.Core.GTheory.tableNormalHeadB (T : GTheory Sig) (f : Sig.FunSym) : Bool :=
+  T.variants.any fun V => V.cases.any fun c => c.normal.any fun p => match p with
+    | .func g _ => decide (g = f)
+    | _ => false
+
+/-- **The first node the context records at `s`**: where a reduction inserts a node, the node it
+inserts, which the case has in front of the context. -/
+def firstNodeAt? (ctx : Ctx Sig) (s : TimeMetaId) : Option (Node Sig) :=
+  ctx.findSome? fun c => match c with
+    | .node t n => if t = s then some n else none
+    | _ => none
+
+/-- **The normal-form condition of the node at `s`, where a reduction inserts it**: where the first
+node the context records at `s` (`firstNodeAt?`) is of the construction rule of a symbol `g` among
+`syms` that heads a normal-form pattern of one of the carrier's tables
+(`GTheory.tableNormalHeadB`), with argument patterns whose instances are normal forms under normal
+values (`evalNormal`), `irreducible (g(args))`, the condition `constructionNormal` adds there; none
+where the context has it already. -/
+def insertedCondition? (registry : GRuleRegistry Sig) (syms : List Sig.FunSym) (ctx : Ctx Sig)
+    (s : TimeMetaId) : Option (Constraint Sig) :=
+  match firstNodeAt? ctx s with
+  | some n =>
+      match constructionSymbol? syms n.rule.rule with
+      | some g =>
+          if registry.theory.tableNormalHeadB g
+              && (constructionArgPats n g).all (evalNormal registry.theory) then
+            if ctx.contains (.irreducible (.func g (constructionArgPats n g))) then none
+            else some (.irreducible (.func g (constructionArgPats n g)))
+          else none
+      | none => none
+  | none => none
+
+/-- **A case with the normal-form condition of the node inserted at `s`**: the condition in front
+of the case's context, with the case's supply raised above it, as `constructionNormal` adds it
+there (`insertedCondition?`); the case as it is where there is none. -/
+def withConstructionNormal (registry : GRuleRegistry Sig) (syms : List Sig.FunSym)
+    (s : TimeMetaId) (c : Supply × Ctx Sig) : Supply × Ctx Sig :=
+  match insertedCondition? registry syms c.2 s with
+  | some d => c.1.case registry.theory [d] c.2
+  | none => c
+
 /-! ## The checker -/
 
 /-- One reduction over the traces the criteria keep, with their data `D` and the supply `next`
 of the context: eager splitting for the heads and the union symbols it names, the merges and the
 ordering it enables, the normal-form condition on the construction nodes of the symbols it names,
-the chain step with one element out at the union symbols it names, every other reduction by
-`checkReductionFrom`, with the registry's evidence.
+the chain step with one element out at the union symbols it names, `solveAction` and
+`solvePremise` with the normal-form condition of the construction node they insert at a table's
+head (`withConstructionNormal`, at the action's slot and at the slot of the providing step), every
+other reduction by `checkReductionFrom`, with the registry's evidence.
 
 **The hook for reductions that need non-redundant traces.**  Such a reduction gets an arm here,
 before the fallback.  Its evidence is the criteria's `ReductionEvidence`, which the data carries:
@@ -834,6 +910,12 @@ def checkReductionFromR (registry : GRuleRegistry Sig) [RegistryEvidence registr
       checkConstructionNormalReduction registry D.constructionNormal D.constructionNormalAC next
         ctx s
   | .chainStep s k t l => checkChainStepR registry D.unions next ctx s k t l
+  | .solveAction s A =>
+      (checkReductionFrom registry next ctx (.solveAction s A)).map
+        (·.map (withConstructionNormal registry D.constructionNormal s))
+  | .solvePremise t l =>
+      (checkReductionFrom registry next ctx (.solvePremise t l)).map
+        (·.map (withConstructionNormal registry D.constructionNormal ⟨next.slot⟩))
   | r => checkReductionFrom registry next ctx r
 
 /-- **One reduction of a plan over the traces the criteria keep, with graph sources first**:

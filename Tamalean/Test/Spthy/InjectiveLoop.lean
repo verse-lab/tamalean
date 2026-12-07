@@ -56,9 +56,9 @@ info: 'Tamalean.Test.Spthy.InjectiveLoop.no_next_between' depends on axioms: [pr
 set_option tamalean.certifyStats true in
 set_option tamalean.certifyTrace true in
 /--
-info: certify: plan of 18 nodes, 8 leaves, all by a reflected closer: sortConflict ×2, cyclicOrder ×6, 0 eager splits, 0 merges, checked over non-redundant traces
+info: certify: plan of 20 nodes, 8 leaves, all by a reflected closer: sortConflict ×2, cyclicOrder ×6, 0 eager splits, 0 merges, checked over non-redundant traces
 ---
-info: certify: census: solveAction 3, solvePremise 3, freshUnique 2, injectiveEdge 2; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
+info: certify: census: solveAction 3, solvePremise 3, freshUnique 2, injectiveEdge 2, substituteSlot 2; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 ---
 info: certify: the plan in Tamarin's proof syntax:
 solve( Use( ?0, ?3 ) @ #2 )
@@ -71,6 +71,7 @@ solve( St( ?0, ?3 ) ▶0 #2 )
         by contradiction
       case 2/2 Next+fr
         [freshUnique]
+        [substituteSlot]
         [injectiveEdge]
           case 1/3 
             by contradiction
@@ -84,6 +85,7 @@ solve( St( ?0, ?3 ) ▶0 #2 )
         by contradiction
       case 2/2 Next+fr
         [freshUnique]
+        [substituteSlot]
         [injectiveEdge]
           case 1/3 
             by contradiction
@@ -99,9 +101,9 @@ example : Lemmas.no_use_between := by
 set_option tamalean.certifyStats true in
 set_option tamalean.certifyTrace true in
 /--
-info: certify: plan of 20 nodes, 10 leaves, all by a reflected closer: sortConflict ×2, cyclicOrder ×8, 0 eager splits, 0 merges, checked over non-redundant traces
+info: certify: plan of 22 nodes, 10 leaves, all by a reflected closer: sortConflict ×2, cyclicOrder ×8, 0 eager splits, 0 merges, checked over non-redundant traces
 ---
-info: certify: census: solveAction 3, solvePremise 3, freshUnique 2, injectiveEdge 2; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
+info: certify: census: solveAction 3, solvePremise 3, freshUnique 2, injectiveEdge 2, substituteSlot 2; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 ---
 info: certify: the plan in Tamarin's proof syntax:
 solve( Next( ?0, ?4, ?5 ) @ #2 )
@@ -114,6 +116,7 @@ solve( St( ?0, ?4 ) ▶0 #2 )
         by contradiction
       case 2/2 Next+fr
         [freshUnique]
+        [substituteSlot]
         [injectiveEdge]
           case 1/4 
             by contradiction
@@ -129,6 +132,7 @@ solve( St( ?0, ?4 ) ▶0 #2 )
         by contradiction
       case 2/2 Next+fr
         [freshUnique]
+        [substituteSlot]
         [injectiveEdge]
           case 1/4 
             by contradiction
