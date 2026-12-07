@@ -527,6 +527,28 @@ theorem splitNotBefore_decomposition {i j : TimeMetaId}
       · exact Decomposed.one (.before j i) rfl trivial _ List.mem_cons_self
   · cases h
 
+theorem injectiveEdge_decomposition {s : TimeMetaId} {k : Nat}
+    {t : TimeMetaId} {l : Nat} {j : TimeMetaId}
+    (h : checkInjectiveEdgeReduction registry next ctx s k t l j = some cases) :
+    ∀ c ∈ cases, Decomposed registry sources next ctx c := by
+  unfold checkInjectiveEdgeReduction at h
+  split at h
+  · cases h
+    intro c hc
+    simp only [List.mem_append, List.mem_singleton] at hc
+    rcases hc with ((hc | rfl) | hc) | rfl
+    · split at hc
+      · simp at hc
+      · rw [List.mem_singleton.mp hc]
+        exact Decomposed.one (.same j s) rfl trivial _ List.mem_cons_self
+    · exact Decomposed.one (.before j s) rfl trivial _ List.mem_cons_self
+    · split at hc
+      · simp at hc
+      · rw [List.mem_singleton.mp hc]
+        exact Decomposed.one (.same j t) rfl trivial _ List.mem_cons_self
+    · exact Decomposed.one (.before t j) rfl trivial _ List.mem_cons_self
+  · cases h
+
 theorem irreducibleEq_decomposition {l r p q : Sig.GTermPattern}
     (h : checkIrreducibleEqReduction registry next ctx l r p q = some cases) :
     ∀ c ∈ cases, Decomposed registry sources next ctx c := by

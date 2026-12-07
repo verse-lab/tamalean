@@ -64,10 +64,12 @@ public import Tamalean.Engine.Proof.Sources.GraphSourceCases
 public import Tamalean.Engine.Proof.Sources.SourceCases
 public import Tamalean.Engine.Proof.Uniqueness.LineageCheck
 public import Tamalean.Engine.Proof.Uniqueness.LinearCollision
+public import Tamalean.Engine.Proof.Uniqueness.Injective
 public import Tamalean.Engine.Search.Driver
 public import Tamalean.Engine.Search.Step
 public import Tamalean.Engine.Search.Elimination
 public import Tamalean.Engine.Search.Goals
+public import Tamalean.Engine.Search.Injective
 public import Tamalean.Engine.Search.LeafHints
 public import Tamalean.Engine.Search.MatchModulo
 public import Tamalean.Engine.Search.PlanEncoding

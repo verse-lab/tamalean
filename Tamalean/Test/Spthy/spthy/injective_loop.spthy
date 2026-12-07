@@ -1,0 +1,31 @@
+/*
+  A state St(id, x) that Create makes from Fr(~id) and Next renews while keeping its first
+  argument: [ St(id, x), Fr(~v) ] --> [ St(id, ~v) ].  Tamarin's analysis finds St injective
+  (simpleInjectiveFactInstances): a linear fact Next both consumes and concludes, each conclusion
+  with the Fr of its first term (Create) or one premise St of the same first term (Next) among its
+  premises.  Tamarin 1.12 proves no_use_between in 5 steps (leaves "cyclic", from the orderings its
+  simplifier adds for injective facts) and no_next_between in 10, one leaf closed by "non-injective
+  facts (#i,#j,#k)"; without the analysis it does not end on either.  The test model of
+  Tamalean/Test/Spthy/InjectiveLoop.lean.
+*/
+theory InjectiveLoop
+begin
+
+rule Create:
+  [ Fr(~id) ] --[ Create(~id) ]-> [ St(~id, 'init') ]
+
+rule Next:
+  [ St(id, x), Fr(~v) ] --[ Next(id, x, ~v) ]-> [ St(id, ~v) ]
+
+rule Use:
+  [ St(id, x) ] --[ Use(id, x) ]-> [ ]
+
+lemma no_use_between:
+  "All id x v y #i #j #k. Next(id, x, v) @ i & Use(id, v) @ k & Use(id, y) @ j
+     & i < j & j < k ==> F"
+
+lemma no_next_between:
+  "All id x v w y z #i #j #k. Next(id, x, v) @ i & Next(id, v, w) @ k & Next(id, y, z) @ j
+     & i < j & j < k ==> F"
+
+end

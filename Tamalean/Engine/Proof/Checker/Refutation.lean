@@ -236,6 +236,16 @@ inductive Reduction (Sig : GProtocolSignature) where
   `evalFormulaAtoms`, `Theory/Constraint/Solver/Simplify.hs`), which leaves the ordering.  Sound on
   every trace. -/
   | splitNotBefore (i j : TimeMetaId)
+  /-- **An edge of an injective fact and a step with an instance of one first term**: the
+  context's edge from conclusion `k` at `#s` to premise `l` at `#t` carries `f(u, …)`, `f` has
+  injective instances (`injectiveFactB`), and the node at `#j` has a premise or a conclusion
+  `f(u, …)`.  No step strictly between `#s` and `#t` has one, so the cases are `#j < #s`,
+  `#j = #s`, `#j = #t` and `#t < #j`, without an equality where the context records nodes of
+  different rules at the two slots.  Tamarin's contradiction to injective fact instances
+  (`nonInjectiveFactInstances`, `Contradictions.hs:185-210`), where the leaf test closes every
+  case, and the ordering its simplifier adds (`Simplify.hs:643-692`), where one case is left.
+  Sound on every trace. -/
+  | injectiveEdge (s : TimeMetaId) (k : Nat) (t : TimeMetaId) (l : Nat) (j : TimeMetaId)
   /-- **Two nodes at one time point**: the slots `s` and `t` are one time point of the context
   (`s = t`, or its `#a = #b` atoms identify them), and the context records a node at each
   (`Constraint.node`).  A step fires one instance of one rule, so every node at `s` and every

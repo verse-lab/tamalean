@@ -302,6 +302,17 @@ theorem splitNotBefore_cases {i j : TimeMetaId}
     · exact CasesOf.append (CasesOf.case) (CasesOf.case)
   · cases h
 
+theorem injectiveEdge_cases [RegistryEvidence registry] {s : TimeMetaId} {k : Nat}
+    {t : TimeMetaId} {l : Nat} {j : TimeMetaId}
+    (h : checkInjectiveEdgeReduction registry next ctx s k t l j = some cases) :
+    CasesOf registry.theory next ctx cases := by
+  unfold checkInjectiveEdgeReduction at h
+  split at h
+  · cases h
+    refine CasesOf.append (CasesOf.append (CasesOf.append ?_ CasesOf.case) ?_) CasesOf.case <;>
+      split <;> first | exact CasesOf.nil | exact CasesOf.case
+  · cases h
+
 theorem chainStep_cases [RegistryEvidence registry] {s : TimeMetaId} {k : Nat} {t : TimeMetaId}
     {l : Nat}
     (h : checkChainStepAtReduction registry next ctx s k t l = some cases) :
@@ -504,6 +515,7 @@ theorem checkReductionFrom_bounds (registry : GRuleRegistry Sig) [RegistryEviden
   | instantiate φ σ ρ => exact (instantiate_cases registry h).bounded hnext
   | openExistsMsg φ => exact (openExistsMsg_cases registry h).bounded hnext
   | splitNotBefore i j => exact (splitNotBefore_cases registry h).bounded hnext
+  | injectiveEdge s k t l j => exact (injectiveEdge_cases registry h).bounded hnext
   | nodeEq s t => exact (nodeEq_cases registry h).bounded hnext
   | solvePremise t l => exact (solvePremise_cases registry h).bounded hnext
   | edgeUnique e₁ e₂ => exact (edgeUnique_cases registry h).bounded hnext

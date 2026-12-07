@@ -43,6 +43,7 @@ public import Tamalean.Core.Proof.Uniqueness.Lineage
 public import Tamalean.Core.Proof.Uniqueness.LineageCheckSound
 public import Tamalean.Core.Proof.Uniqueness.LinearCollisionSound
 public import Tamalean.Core.Proof.Uniqueness.LineageTargetsSound
+public import Tamalean.Core.Proof.Uniqueness.InjectiveSound
 public import Tamalean.Core.Normalized.LinearitySound
 public import Tamalean.Core.Proof.Matching.MatchDom
 public import Tamalean.Core.Normalized.ModuloTheorySound
