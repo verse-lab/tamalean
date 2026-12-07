@@ -393,9 +393,10 @@ structure TermFacts (registry : GRuleRegistry Sig) : Prop where
   values of the built trace are the construction's, and the check's comparisons drop the
   normalizer.  Read by the criteria the trace read off a leaf meets, where the leaf fails only the
   trace check (`SolvedPre.normTerm_eval`; two observed `KU` of one value are one term after the
-  definitions, `SolvedPre.res_eq_of_eval`), and by the rules of its steps there
-  (`SolvedPre.rules_of`, through `TermFacts.namesKept`, `TermFacts.constructionLaws` and
-  `SolvedPre.mergesN`).  The realization of a solved leaf does not read it: the matches of the
+  definitions, `SolvedPre.res_eq_of_eval`, through `SolvedPre.mergesN`).  The rules of that
+  trace's steps, its replay and its fresh names do not read it (`SolvedPre.rules_of`,
+  `OpenReachable.nonRedundantB_eq_false`): they read the merges in normal form, as the check
+  tests them.  The realization of a solved leaf does not read it either: the matches of the
   saturation compare normal forms modulo the theory over a carrier that is not structural
   (`matchRead_of_guardsObservedN`), and the replay of the classes without a node reads normal
   forms, as the merges compare them (`SolvedPre.classRep_eq_of_ku`, `SolvedPre.args_logged`), and
@@ -403,12 +404,12 @@ structure TermFacts (registry : GRuleRegistry Sig) : Prop where
   constructorsNormal : registry.theory.NormArgwiseOnConstructors
   /-- **The carrier's argument-wise gate admits every constructor** (`GTheory.argwise`), so that
   the split of a `KU` and the decomposition of an equation descend through its head, and a
-  sorted application of it is closed.  Read by the rules of the trace read off a leaf that fails
-  only the trace check (`SolvedPre.rules_of`), the criteria that trace meets
-  (`SolvedLaid.nonRedundantB_of`), and the moves of an equation and of a sort condition
-  (`not_equation_of_noMove`, `resolved_of_eager`, `not_sortUndecided`).  The steps of the classes
-  without a node read it only at the heads the criteria split (`SplitArgwise`, in
-  `SolvedLaid.steplessSupplied`), which the scope's criteria have of every carrier
+  sorted application of it is closed.  Read by the criteria that the trace read off a leaf that
+  fails only the trace check meets (`SolvedLaid.nonRedundantB_of`), and the moves of an equation
+  and of a sort condition (`not_equation_of_noMove`, `resolved_of_eager`, `not_sortUndecided`).
+  The steps of the classes without a node, and so the rules of that trace's steps, read it only at
+  the heads the criteria split (`SplitArgwise`, in `SolvedLaid.steplessSupplied` and
+  `SolvedPre.not_taken`), which the scope's criteria have of every carrier
   (`CriteriaScope.splitArgwise`). -/
   argwise : ∀ f, Sig.isDestructor f = false → registry.theory.argwise f = true
   /-- **The carrier is generic** (`Normalization.Generic`): an injective renaming of fresh atoms

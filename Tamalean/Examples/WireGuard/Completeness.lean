@@ -151,7 +151,9 @@ example : equated registry (ctxDefs registry.theory []) ((ctxDefs registry.theor
   decide +kernel
 
 /-- Diffie–Hellman's own rules fail deconstruction before construction's check of one rule
-(`DeconstructionFirst.ruleOkB`, read by the proof of `CarrierGaps.trace`). -/
+(`DeconstructionFirst.ruleOkB`, read by the proof of the criteria on the trace read off a leaf):
+a leaf of WireGuard that fails only the trace check is a residual case of `CarrierGaps.trace`
+(`TraceResidual.rules`) wherever the trace read off it fails the criteria. -/
 example : (registry.rules.filter fun lr => !DeconstructionFirst.ruleOkB registry.rules lr).map
     (·.name) = ["d_exp_0", "d_exp_1", "d_mult_0", "d_mult_1", "d_inv_0"] := by
   decide +kernel
