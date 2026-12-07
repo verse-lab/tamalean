@@ -233,7 +233,17 @@ steps of different rules (`freshTwiceClash`), on the context itself, whose nodes
 a step after the last position (`lastClash`), with the nodes, on a context that has one.
 Each disjunct is a reflected closer (`NamedCloser`).  A caller gives it the context, not its
 expansion, which has no nodes.  The syntactic closer is read with its tests over the parts of the
-context they read (`closerFast`, `closerFast_eq`), as the pruning reads it (`prunedCase`). -/
+context they read (`closerFast`, `closerFast_eq`), as the pruning reads it (`prunedCase`).
+
+The order of the disjuncts is for speed alone.  First come the tests that read the context's
+parts directly, or resolve only a few of its terms (its sort conditions, the equations of a
+metavariable, the names its steps take): they are cheap, and one of them closes most leaves
+(`freshTwiceClash` about 70% of them in the WireGuard and DH models).  Last come the five that
+resolve the context's equations under its definitions and compare their sides (`sortedClash`,
+`atomDistinctClash`, `irreducibleClash`, `groupConflict`, `atomConflict`): each costs several
+times as much a leaf, and they close few.  The order changes neither the test's value
+(`leafCloses_eq` states it in another order) nor the kernel's work: the kernel never evaluates
+this test, but the closer `LeafHints.closerOrder` names at each leaf. -/
 @[inline] def leafCloses (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Bool :=
   let whole := ctx
   let view := whole.sourceView
@@ -241,21 +251,21 @@ context they read (`closerFast`, `closerFast_eq`), as the pruning reads it (`pru
   closerFast registry.theory.freshSafe view registry.theory.constructorStructural
     || Checker.clashEquation registry ctx
     || Checker.openContra registry ctx
-    || Checker.sortedClash registry ctx
-    || Checker.atomDistinctClash registry ctx
     || Checker.timeGuardClash registry ctx
     || Checker.orderClash ctx
     || Checker.cyclicOrder ctx
     || Checker.slotEqClash ctx
     || Checker.adjacentClash ctx
     || Checker.occursClash registry ctx
-    || Checker.irreducibleClash registry ctx
     || sortConflict registry ctx
     || Checker.variantSortClash registry ctx
-    || groupConflict registry ctx
-    || Checker.atomConflict registry ctx
     || Checker.freshTwiceClash registry whole
     || Checker.lastClash view
+    || Checker.sortedClash registry ctx
+    || Checker.atomDistinctClash registry ctx
+    || Checker.irreducibleClash registry ctx
+    || groupConflict registry ctx
+    || Checker.atomConflict registry ctx
 
 /-- **The leaf test, with the checker's syntactic closer**: what the completeness and soundness
 statements read (`closerFast_eq`). -/
@@ -284,6 +294,7 @@ theorem leafCloses_eq (registry : GRuleRegistry Sig) (ctx : Ctx Sig) :
         || Checker.freshTwiceClash registry whole
         || Checker.lastClash view := by
   simp only [leafCloses, closerFast_eq]
+  ac_rfl
 
 /-- **The syntactic closer closes the case**: the search prunes it, as `checkReductionPruned`
 prunes it, giving a plan no sub-plan for it.  It reads the case's expansion and its nodes
