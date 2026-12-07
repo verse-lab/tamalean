@@ -1333,7 +1333,10 @@ normal-form condition N1 for the instances of a construction rule: `construction
 (`constructionNormalMoves`) where the leaf closer closes its one case.  The node then concludes
 an irreducible application of its symbol, or one up to the arrangement of AC factors, which the
 context equates with a term of another head (`Checker.irreducibleHead`): a `ku_inv` or a `ku_mult`
-node that would conclude `KU(exp(?0, ?1))`, say. -/
+node that would conclude `KU(exp(?0, ?1))`, say.  A node at the head of a table's normal-form
+pattern (`exp`) that `solveAction` or `solvePremise` inserts has its condition from the insertion
+(`Checker.withConstructionNormal`), so the marks here are at the other symbols the data name, and
+at a node such a head that another reduction placed. -/
 @[expose] def constructionNormalCandidates (registry : GRuleRegistry Sig)
     (D : CriteriaData Sig) (next : Supply) (ctx : Ctx Sig) : List (Plan Sig) :=
   (constructionNormalMoves registry D ctx).filterMap fun r =>

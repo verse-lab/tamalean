@@ -2400,6 +2400,12 @@ theorem checkReductionFromR_covered (registry : GRuleRegistry Sig) [RegistryEvid
   | kdBeforeKu t i j => exact (kdBeforeKu_plain registry h).cases hctx
   | constructionNormal s => exact absurd ⟨hv, hg⟩ (checkConstructionNormalReduction_eq_some h).1
   | chainStep s k t l => exact (chainStepR_plain registry h).cases hctx
+  | solveAction s A =>
+      obtain ⟨cs, hcs, rfl⟩ := Option.map_eq_some_iff.mp h
+      exact from_ hi (by rw [withConstructionNormal_of_variants_nil hv, List.map_id]; exact hcs)
+  | solvePremise t l =>
+      obtain ⟨cs, hcs, rfl⟩ := Option.map_eq_some_iff.mp h
+      exact from_ hi (by rw [withConstructionNormal_of_variants_nil hv, List.map_id]; exact hcs)
   | _ =>
       simp only [checkReductionFromR] at h
       exact from_ hi h

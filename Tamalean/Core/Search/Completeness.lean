@@ -5204,7 +5204,8 @@ theorem hasMove_of_foreignAction {registry : GRuleRegistry Sig} {D : CriteriaDat
           · rfl
           · simp [List.isEmpty_iff, List.ne_nil_of_mem (mem_nodesAt_of_mem hn₀)]
         have hcases : prunedCasesR registry D l.next l.ctx (.solveAction s A) =
-            some ((nodeActionBranches registry l.next l.ctx n₁ A).filter
+            some (((nodeActionBranches registry l.next l.ctx n₁ A).map
+              (withConstructionNormal registry D.constructionNormal s)).filter
               fun br => !prunedCase registry br.2) := by
           have hob : l.ctx.expand.contains (Constraint.observed A s) = true :=
             List.contains_iff_mem.mpr hc
@@ -5212,8 +5213,10 @@ theorem hasMove_of_foreignAction {registry : GRuleRegistry Sig} {D : CriteriaDat
             checkReductionFromR, checkReductionFrom, checkSolveActionReduction, hob, ite_true, hn₁,
             Option.map_some]
         refine (Option.isSome_iff_exists.mp (FormulaMoves.searchAccept_isSome hcases
-          (FormulaMoves.progresses_filter (fun c hcase => ?_) _))).elim fun _ ha =>
+          (FormulaMoves.progresses_filter (fun c' hcase' => ?_) _))).elim fun _ ha =>
             AttackerMoves.acceptedMoves_ne_nil_of_actionMoves (hmem (.inl hrule)) ha hm
+        obtain ⟨c, hcase, rfl⟩ := List.mem_map.mp hcase'
+        refine AttackerMoves.progresses_withConstructionNormal _ _ ?_
         obtain ⟨a, ha, hca⟩ := List.mem_filterMap.mp hcase
         split at hca
         · cases hca

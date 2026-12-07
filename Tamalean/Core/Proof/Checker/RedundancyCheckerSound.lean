@@ -1703,6 +1703,124 @@ theorem constructionNormal_extends (registry : GRuleRegistry Sig)
         exact constructionNormalAt?_holds registry hev hevAC hv hn henv hc
       · exact henv x hx
 
+/-! ## A construction node inserted with its normal-form condition -/
+
+/-- **The first node the context records at `s` gives `constructionNormalAt?` its condition**,
+where it is of the construction rule of a symbol of the lists with arguments normal under normal
+values: every constraint before it is no node at `s`. -/
+theorem constructionNormalAt?_of_firstNodeAt? (registry : GRuleRegistry Sig)
+    {syms symsAC : List Sig.FunSym} {ctx : Ctx Sig} {s : TimeMetaId} {n : Node Sig}
+    (h : firstNodeAt? ctx s = some n) {g : Sig.FunSym}
+    (hg : constructionSymbol? (syms ++ symsAC) n.rule.rule = some g)
+    (hall : (constructionArgPats n g).all (evalNormal registry.theory) = true) :
+    constructionNormalAt? registry syms symsAC ctx s =
+      some (constructionCondition syms g (constructionArgPats n g)) := by
+  unfold firstNodeAt? at h
+  unfold constructionNormalAt?
+  induction ctx with
+  | nil => simp at h
+  | cons c cs ih =>
+      rw [List.findSome?_cons] at h ⊢
+      cases c with
+      | node t m =>
+          by_cases hts : t = s
+          · simp only [hts, ite_true, Option.some.injEq] at h
+            subst h
+            simp only [hts, ite_true, hg, hall]
+          · simp only [hts, ite_false] at h ⊢
+            exact ih h
+      | _ => exact ih h
+
+/-- **What `insertedCondition?` finds** is the condition `constructionNormalAt?` finds at the
+slot, for the symbols `syms` alone: `irreducible (g(args))` at a symbol `g` that heads a normal-form
+pattern of one of the carrier's tables, and not in the context. -/
+theorem insertedCondition?_spec {registry : GRuleRegistry Sig} {syms : List Sig.FunSym}
+    {ctx : Ctx Sig} {s : TimeMetaId} {d : Constraint Sig}
+    (h : insertedCondition? registry syms ctx s = some d) :
+    constructionNormalAt? registry syms [] ctx s = some d ∧
+      ∃ g args, d = .irreducible (.func g args) ∧ registry.theory.tableNormalHeadB g = true ∧
+        d ∉ ctx := by
+  unfold insertedCondition? at h
+  split at h
+  · rename_i n hn
+    split at h
+    · rename_i g hg
+      split at h
+      · rename_i hb
+        split at h
+        · cases h
+        · rename_i hnin
+          cases h
+          simp only [Bool.and_eq_true] at hb
+          have hg' : constructionSymbol? (syms ++ []) n.rule.rule = some g := by
+            rw [List.append_nil]; exact hg
+          have hgs := (constructionSymbol?_eq_some hg).1
+          refine ⟨?_, g, _, rfl, hb.1, fun hm => hnin (List.contains_iff_mem.mpr hm)⟩
+          rw [constructionNormalAt?_of_firstNodeAt? registry hn hg' hb.2]
+          simp [constructionCondition, hgs]
+      · cases h
+    · cases h
+  · cases h
+
+/-- **Over a carrier without a table of variants no inserted node gets a condition**: no symbol
+heads a normal-form pattern of a table. -/
+theorem insertedCondition?_of_variants_nil {registry : GRuleRegistry Sig}
+    (hv : registry.theory.variants = []) (syms : List Sig.FunSym) (ctx : Ctx Sig)
+    (s : TimeMetaId) : insertedCondition? registry syms ctx s = none := by
+  unfold insertedCondition?
+  split
+  · split
+    · simp [GTheory.tableNormalHeadB, hv]
+    · rfl
+  · rfl
+
+/-- **Over a carrier without a table of variants a case keeps its context**
+(`insertedCondition?_of_variants_nil`). -/
+theorem withConstructionNormal_of_variants_nil {registry : GRuleRegistry Sig}
+    (hv : registry.theory.variants = []) (syms : List Sig.FunSym) (s : TimeMetaId) :
+    withConstructionNormal registry syms s = id := by
+  funext c
+  unfold withConstructionNormal
+  rw [insertedCondition?_of_variants_nil hv]
+  rfl
+
+/-- **The case with the normal-form condition of the node inserted at `s` stays in the extending
+form**, on the traces the evidence covers (`ConstructionIrreducible` for each symbol of `syms`):
+the condition holds under the case's valuations (`constructionNormalAt?_holds`), and the supply,
+raised above it, still bounds the case. -/
+theorem withConstructionNormal_extends (registry : GRuleRegistry Sig)
+    {syms : List Sig.FunSym} {NR : GDetailedTrace Sig → Prop}
+    (hev : ∀ g ∈ syms, ConstructionIrreducible registry NR g)
+    {dt : GDetailedTrace Sig} (hv : registry.ValidTrace dt) (hn : NR dt) {next : Supply}
+    {tv : Sig.TermValuation} {iv : TimeValuation} {s : TimeMetaId} {c : Supply × Ctx Sig}
+    (h : CaseExtends registry dt π next tv iv c) :
+    CaseExtends registry dt π next tv iv (withConstructionNormal registry syms s c) := by
+  unfold withConstructionNormal
+  cases hd : insertedCondition? registry syms c.2 s with
+  | none => exact h
+  | some d =>
+      have hcn := (insertedCondition?_spec hd).1
+      obtain ⟨h1, h2, hb, tv', iv', htv, hiv, hall⟩ := h
+      refine ⟨Nat.le_trans h1 (c.1.le_over [d]).1, Nat.le_trans h2 (c.1.le_over [d]).2,
+        hb.case registry.theory [d], tv', iv', htv, hiv, Supply.case_holds ?_ hall⟩
+      intro x hx
+      rw [List.mem_singleton.mp hx]
+      exact constructionNormalAt?_holds registry hev (fun _ h => by simp at h) hv hn hall hcn
+
+/-- **A reduction that inserts a node, over the traces the criteria keep, has a case in the
+extending form** where its plain cases have one: the case with the normal-form condition of the
+node it inserts (`withConstructionNormal_extends`). -/
+theorem map_withConstructionNormal_extends (registry : GRuleRegistry Sig)
+    {syms : List Sig.FunSym} {NR : GDetailedTrace Sig → Prop}
+    (hev : ∀ g ∈ syms, ConstructionIrreducible registry NR g)
+    {dt : GDetailedTrace Sig} (hv : registry.ValidTrace dt) (hn : NR dt) {next : Supply}
+    {tv : Sig.TermValuation} {iv : TimeValuation} {s : TimeMetaId}
+    {cs : List (Supply × Ctx Sig)} (h : ∃ c ∈ cs, CaseExtends registry dt π next tv iv c) :
+    ∃ c ∈ cs.map (withConstructionNormal registry syms s),
+      CaseExtends registry dt π next tv iv c :=
+  let ⟨_, hc, hext⟩ := h
+  ⟨_, List.mem_map_of_mem hc, withConstructionNormal_extends registry hev hv hn hext⟩
+
 /-! ## A reduction that needs no non-redundant traces is checked as over every trace -/
 
 section Plain
@@ -1792,6 +1910,16 @@ theorem checkReductionFromR_caseExtends_of_needs {dt : GDetailedTrace Sig}
   | chainStep s k t l =>
       exact checkChainStepR_extends registry (ReductionEvidence.unions (R := R))
         ReductionEvidenceSound.unions_sound hv hn hπ hnext hred henv
+  | solveAction s A =>
+      obtain ⟨cs, hcs, rfl⟩ := Option.map_eq_some_iff.mp hred
+      exact map_withConstructionNormal_extends registry
+        ReductionEvidenceSound.constructionNormal_sound hv hn
+        (checkReductionFrom_caseExtendsOn registry hv.1 hv.2 hn hπ hnext hcs henv)
+  | solvePremise t l =>
+      obtain ⟨cs, hcs, rfl⟩ := Option.map_eq_some_iff.mp hred
+      exact map_withConstructionNormal_extends registry
+        ReductionEvidenceSound.constructionNormal_sound hv hn
+        (checkReductionFrom_caseExtendsOn registry hv.1 hv.2 hn hπ hnext hcs henv)
   | _ => simp [Reduction.needsNonRedundant] at hk
 
 /-- **A reduction over non-redundant traces has a case in the extending form**: on a valid trace

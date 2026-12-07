@@ -388,20 +388,20 @@ leaf (~?n is fresh, $?n public; definitions substituted):
     consumes: St_Bob_1(~?3, $?1, $?0, ~?6, ~?7, ~?8, exp($g, ~?18)), In(sign(format($1, $?0, $?1, exp($g, ~?8), exp($g, ~?18)), ~?7))
     actions:  Commit($R, $I, pair($?0, pair($?1, exp($g, mult(~?8, ~?18))))), Secret($?0, $?1, exp($g, mult(~?8, ~?18)))
 constraints: exp($g, mult(~?55, ?58)) = exp($g, mult(~?8, ~?18)); (#94, 0) ~~> (#7, 0); (#80, 0) ~~> (#65, 0); (#67, 0) ~~> (#7, 0); (#66, 0) ~~> (#7, 0); (#60, 0) ~~> (#7, 0); irreducible exp($g, mult(~?8, ~?18)); (#55, 0) ~~> (#14, 0); (#41, 0) ~~> (#28, 0); (#23, 0) ~~> (#6, 0); (∀#2. (¬Corrupt($?0) @ #2 ∨ #2 ≮ #0)); (∀#2. (¬Corrupt($?1) @ #2 ∨ #2 ≮ #0))
-26 other open leaves, in the search's order:
+30 other open leaves, in the search's order:
   - out of fuel: this path used up its fuel; the search's next move there: `chase KD 1` — case-split the sources of KD(format($0, $?42, $?41, exp($g, ~?45), ?46))
   - out of fuel: this path used up its fuel; the search's next move there: `origin KU 2` — the step that emitted KU(~?44)
-  - out of fuel: this path used up its fuel; the search's next move there: `chase KD 1` — case-split the sources of KD(mult(mult(~?8, ~?18), inv(mult(?40, ~?51))))
-  - out of fuel: this path used up its fuel; the search's next move there: `origin KU 6` — the step that emitted KU(mult(mult(~?8, ~?18), inv(mult(~?51, $?56))))
-  - out of fuel: this path used up its fuel; the search's next move there: case split on ~?8 = ~?51
-  - out of fuel: this path used up its fuel; the search's next move there: `origin KU 8` — the step that emitted KU(mult(mult(~?8, ~?18), inv(mult(~?51, exp(?56, ?57)))))
-  - out of fuel: this path used up its fuel; the search's next move there: `origin KU 3` — the step that emitted KU(mult(mult(~?8, ~?18), inv(mult(mult(?40, ~?51), ?56))))
-  - not explored further: below an attacker move by the rules or a chain the search had found 8 open leaves, past which it explores a case by the steps that cost no fuel only; the search's next move there: `origin KU 2` — the step that emitted KU(mult(mult(?40, ~?51), inv(mult(~?8, ~?18))))
-  - not explored further: below an attacker move by the rules or a chain the search had found 8 open leaves, past which it explores a case by the steps that cost no fuel only; the search's next move there: `origin KU 6` — the step that emitted KU(mult(mult(~?8, ~?18), inv(mult(~?51, DH_neutral()))))
-  - not explored further: below an attacker move by the rules or a chain the search had found 8 open leaves, past which it explores a case by the steps that cost no fuel only; the search's next move there: `origin KU 8` — the step that emitted KU(mult(mult(~?8, ~?18), inv(mult(~?51, sign(?56, ?57)))))
-  - not explored further: below an attacker move by the rules or a chain the search had found 8 open leaves, past which it explores a case by the steps that cost no fuel only; the search's next move there: `origin KU 7` — the step that emitted KU(mult(mult(~?8, ~?18), inv(mult(~?51, pk(?56)))))
-  - not explored further: below an attacker move by the rules or a chain the search had found 8 open leaves, past which it explores a case by the steps that cost no fuel only; the search's next move there: `origin KU 8` — the step that emitted KU(mult(mult(~?8, ~?18), inv(mult(~?51, verify(?56, ?57)))))
-  … and 14 more
+  - out of fuel: this path used up its fuel; the search's next move there: the chain (#79, 0) ~~> (#60, 0) ends there, or takes a deconstruction step
+  - out of fuel: this path used up its fuel; the search's next move there: `chase St_Alice_1 1` — case-split the sources of St_Alice_1(?49, ?50, ?51, ?52, ?53, ?54)
+  - out of fuel: this path used up its fuel; the search's next move there: the chain (#80, 0) ~~> (#60, 0) ends there, or takes a deconstruction step
+  - out of fuel: this path used up its fuel; the search's next move there: `chase Setup_Bob 1` — case-split the sources of Setup_Bob(?49, ?50, ?51, ?52, ?53)
+  - out of fuel: this path used up its fuel; the search's next move there: the chain (#82, 0) ~~> (#60, 0) ends there, or takes a deconstruction step
+  - not explored further: below an attacker move by the rules or a chain the search had found 8 open leaves, past which it explores a case by the steps that cost no fuel only; the search's next move there: case split on ~?8 = ~?18
+  - not explored further: below an attacker move by the rules or a chain the search had found 8 open leaves, past which it explores a case by the steps that cost no fuel only; the search's next move there: `chase KU 3` — case-split the sources of KU(mult(exp($g, mult(~?8, ~?18)), inv(exp($g, ~?47))))
+  - not explored further: below an attacker move by the rules or a chain the search had found 8 open leaves, past which it explores a case by the steps that cost no fuel only; the search's next move there: `origin KU 3` — the step that emitted KU(mult(exp($g, mult(~?8, ~?18)), inv(mult(?48, exp($g, ~?47)))))
+  - not explored further: below an attacker move by the rules or a chain the search had found 8 open leaves, past which it explores a case by the steps that cost no fuel only; the search's next move there: `origin KU 2` — the step that emitted KU(mult(exp($g, ~?47), inv(exp($g, mult(~?8, ~?18)))))
+  - not explored further: below an attacker move by the rules or a chain the search had found 8 open leaves, past which it explores a case by the steps that cost no fuel only; the search's next move there: `chase KU 3` — case-split the sources of KU(mult(exp($g, mult(~?8, ~?18)), inv(exp($g, ~?47))))
+  … and 18 more
 (continue by hand from `refute_enter` with `steps?`, then `chase <fact>`/`origin <action>`/`collide <n>`/`close_suffix`, or `refute`.)
 -/
 #guard_msgs in

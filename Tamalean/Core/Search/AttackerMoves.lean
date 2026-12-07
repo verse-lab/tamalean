@@ -780,6 +780,27 @@ theorem progresses_cons {T : GTheory Sig} {ctx rc : Ctx Sig} {next : Supply} {k 
     progresses ctx [next.case T (k :: rest) ctx] rc = true :=
   progresses_case List.mem_cons_self hk hn
 
+/-- **A case with the normal-form condition of the node inserted at `s` progresses where the case
+does**: the condition is one more constraint in front (`withConstructionNormal`). -/
+theorem progresses_withConstructionNormal {registry : GRuleRegistry Sig} {ctx rc : Ctx Sig}
+    {c : Supply × Ctx Sig} (syms : List Sig.FunSym) (s : TimeMetaId)
+    (h : progresses ctx [c] rc = true) :
+    progresses ctx [withConstructionNormal registry syms s c] rc = true := by
+  unfold withConstructionNormal
+  split
+  · simp only [progresses, List.any_cons, List.any_nil, Bool.or_false] at h ⊢
+    obtain ⟨k, hk, hkp⟩ := List.any_eq_true.mp h
+    have hlen : ctx.length < c.2.length := by
+      by_contra hle
+      rw [Nat.sub_eq_zero_of_le (Nat.le_of_not_lt hle), List.take_zero] at hk
+      cases hk
+    refine List.any_eq_true.mpr ⟨k, ?_, hkp⟩
+    simp only [Supply.case, List.map_cons, List.map_nil, List.singleton_append, List.length_cons]
+    rw [show c.2.length + 1 - ctx.length = (c.2.length - ctx.length) + 1 by omega,
+      List.take_succ_cons]
+    exact List.mem_cons_of_mem _ hk
+  · exact h
+
 /-- **The search accepts a move whose cases each progress**, with the cases of the plan checker's
 reduction (`checkReductionFromG`), a graph source's at `solveAction` and `solvePremise` included:
 those the search's pruning keeps are none, or progress. -/
@@ -1138,14 +1159,15 @@ theorem graphPremiseCases?_progress {registry : GRuleRegistry Sig} [RegistryEvid
     rw [hs₁] at hu'
     exact absurd hu' (Nat.not_lt.mpr hslot)
 
-/-- **The search accepts a solution of a premise the plan checker gives cases of**, from a supply
+/-- **The search accepts a solution of a premise the plain checker gives cases of**, from a supply
 that bounds the context: those of a premise source, where one applies, which progress
-(`graphPremiseCases?_progress`), or the rules', which progress by assumption. -/
+(`graphPremiseCases?_progress`), or the rules', which progress by assumption, each with the
+normal-form condition of the node it inserts or not (`progresses_withConstructionNormal`). -/
 theorem accept_solvePremise_of {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
     {next : Supply} {ctx : Ctx Sig} {s : TimeMetaId} {l : Nat}
     (hD : ∀ g ∈ D.graphSources, g.PremiseCasesFresh) (hb : next.Bounds ctx)
     {cases : List (Supply × Ctx Sig)}
-    (hc : checkReductionFromR registry D next ctx (.solvePremise s l) = some cases)
+    (hc : checkReductionFrom registry next ctx (.solvePremise s l) = some cases)
     (hp : ∀ c ∈ cases, progresses ctx [c] (readCtx ctx) = true) :
     ∃ m, searchAccept registry D next ctx (.solvePremise s l) = some m := by
   cases hg : graphPremiseCases? registry D.graphSources next ctx s l with
@@ -1153,8 +1175,12 @@ theorem accept_solvePremise_of {registry : GRuleRegistry Sig} {D : CriteriaData 
       exact accept_of_progressG (cases := cs) (by simp only [checkReductionFromG, hg]; rfl)
         (graphPremiseCases?_progress hD hb hg)
   | none =>
-      exact accept_of_progressG (cases := cases)
-        (by simp only [checkReductionFromG, hg, Option.orElse_none]; exact hc) hp
+      refine accept_of_progressG
+        (cases := cases.map (withConstructionNormal registry D.constructionNormal ⟨next.slot⟩))
+        (by simp only [checkReductionFromG, hg, Option.orElse_none, checkReductionFromR, hc,
+          Option.map_some]) fun c hc' => ?_
+      obtain ⟨c₀, hc₀, rfl⟩ := List.mem_map.mp hc'
+      exact progresses_withConstructionNormal _ _ (hp c₀ hc₀)
 
 /-- **The solution of an open `Out` premise of a chain's receiving step is accepted**, from a
 supply that bounds the context: every case of the rules adds an edge into it, which the context

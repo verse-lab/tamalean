@@ -978,7 +978,9 @@ condition the checker writes at the node of a construction rule the context reco
 (`constructionNormalAt?`), for symbols the criteria's data name, in front of the context, over a
 carrier with a table of variants or a group.  Not a piece: an invariant that a leaf the search
 reaches keeps need not be kept by it, since the search takes it only in a plan that closes the
-leaf (`SearchReachable.holds`). -/
+leaf, and has a node's condition at a leaf it leaves open only at the head of a table's
+normal-form pattern, where the reduction that inserts the node adds it (`MarkedAtTable`,
+`SearchReachable.holds`). -/
 def Marked (registry : GRuleRegistry Sig) (next : Supply) (ctx : Ctx Sig) (c : Supply × Ctx Sig) :
     Prop :=
   ∃ (syms symsAC : List Sig.FunSym) (s : TimeMetaId) (d : Constraint Sig),
@@ -1012,6 +1014,57 @@ theorem LocalInv.Marks.and {registry : GRuleRegistry Sig} {I J : LocalInv Sig}
     (hI : I.Marks registry) (hJ : J.Marks registry) : (I.and J).Marks registry :=
   ⟨fun hgv hd h => ⟨hI.mark hgv hd (LocalInv.holds_and.mp h).1,
     hJ.mark hgv hd (LocalInv.holds_and.mp h).2⟩⟩
+
+/-- **A case with the normal-form condition of a construction node at a table's head in front**:
+the condition `constructionNormal` adds at a slot of the context, for the symbols `syms`,
+`irreducible (g(args))` at a symbol that heads a normal-form pattern of one of the carrier's tables
+(`GTheory.tableNormalHeadB`), in front of the context, as `solveAction` and `solvePremise` add it
+to a case where they insert the node (`withConstructionNormal`).  A marking (`MarkedAtTable.marked`)
+at the one kind and head a split by variants writes too. -/
+def MarkedAtTable (registry : GRuleRegistry Sig) (next : Supply) (ctx : Ctx Sig)
+    (c : Supply × Ctx Sig) : Prop :=
+  ∃ (syms : List Sig.FunSym) (s : TimeMetaId) (g : Sig.FunSym) (args : List Sig.GTermPattern),
+    registry.theory.tableNormalHeadB g = true ∧
+      constructionNormalAt? registry syms [] ctx s = some (.irreducible (.func g args)) ∧
+      c = next.case registry.theory [.irreducible (.func g args)] ctx
+
+/-- A carrier with a symbol that heads a normal-form pattern of one of its tables has a table. -/
+theorem variants_ne_nil_of_tableNormalHeadB {T : GTheory Sig} {g : Sig.FunSym}
+    (h : T.tableNormalHeadB g = true) : T.variants.isEmpty = false := by
+  cases hv : T.variants with
+  | nil => simp [GTheory.tableNormalHeadB, hv] at h
+  | cons _ _ => rfl
+
+/-- **The condition at a table's head is a marking.** -/
+theorem MarkedAtTable.marked {registry : GRuleRegistry Sig} {next : Supply} {ctx : Ctx Sig}
+    {c : Supply × Ctx Sig} (h : MarkedAtTable registry next ctx c) : Marked registry next ctx c := by
+  obtain ⟨syms, s, g, args, hg, hd, rfl⟩ := h
+  exact ⟨syms, [], s, _, by simp [variants_ne_nil_of_tableNormalHeadB hg], hd, rfl⟩
+
+/-- **The obligation of an invariant for the normal-form condition of a construction node at a
+table's head**: `irreducible (g(args))`, at a symbol `g` that heads a normal-form pattern of one of
+the carrier's tables (`GTheory.tableNormalHeadB`), is good in front of a context that keeps the
+invariant, whatever the node. -/
+def LocalInv.MarksAtTables (T : GTheory Sig) (I : LocalInv Sig) : Prop :=
+  ∀ {ctx : Ctx Sig} {g : Sig.FunSym} {args : List Sig.GTermPattern}, T.tableNormalHeadB g = true →
+    I.Holds ctx → I.Good (.irreducible (.func g args) :: ctx) (.irreducible (.func g args))
+
+/-- **A condition at a table's head keeps an invariant that is kept respelled and whose obligation
+it meets.** -/
+theorem MarkedAtTable.holds {registry : GRuleRegistry Sig} {I : LocalInv Sig}
+    (hm : I.MarksAtTables registry.theory) (hn : I.Respells registry.theory) {next : Supply}
+    {ctx : Ctx Sig} {c : Supply × Ctx Sig} (h : MarkedAtTable registry next ctx c)
+    (hI : I.Holds ctx) : I.Holds c.2 := by
+  obtain ⟨-, -, g, args, hg, -, rfl⟩ := h
+  refine hn.respell (Respelled.case _ next [_] ctx) (I.holds_append hI fun e he => ?_)
+  rw [List.mem_singleton.mp he]
+  exact hm hg hI
+
+/-- **An invariant that constrains no normal-form condition meets the obligation at a table's
+head.** -/
+theorem LocalInv.MarksAtTables.of_cats {T : GTheory Sig} {I : LocalInv Sig}
+    (h : I.cats .normal = false) : I.MarksAtTables T :=
+  fun _ _ => I.off h
 
 /-! ## The rewrite of the whole context -/
 
