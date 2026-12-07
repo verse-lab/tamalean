@@ -152,10 +152,21 @@ example : equated registry (ctxDefs registry.theory []) ((ctxDefs registry.theor
         ((resolveN (ctxDefs registry.theory []) ((ctxDefs registry.theory []).length + 1) pb).eval θ) := by
   decide +kernel
 
-/-- Diffie–Hellman's own rules fail deconstruction before construction's check of one rule
-(`DeconstructionFirst.ruleOkB`, read by the proof of the criteria on the trace read off a leaf):
-a leaf of WireGuard that fails only the trace check is a residual case of `CarrierGaps.trace`
-(`TraceResidual.rules`) wherever the trace read off it fails the criteria. -/
+/-- The carrier lacks the construction's facts (`SolvedForm.TermFacts`), since normalization does
+not commute with `exp` (above): a leaf of WireGuard that fails only the trace check is the residual
+case of `CarrierGaps.trace` (`TraceResidual.facts`) wherever the trace read off it fails the
+criteria. -/
+example : ¬ SolvedForm.TermFacts registry := fun h => by
+  have := h.constructorsNormal .exp rfl [gx, .func .one []]
+  revert this
+  decide +kernel
+
+/-- Diffie–Hellman's own deconstruction rules fail deconstruction before construction's check of
+one rule (`DeconstructionFirst.ruleOkB`), which the completeness statements do not read: the proof
+of the criteria on the trace read off a leaf reads normal deduction's requirements, which admit
+these rules as the deconstruction rules of the theory's symbols `exp`, `mult` and `inv`
+(`SolvedForm.kd_reader_of_termFacts`).  A carrier with the construction's facts has no such
+symbol, so the rules are part of the case `TraceResidual.facts`. -/
 example : (registry.rules.filter fun lr => !DeconstructionFirst.ruleOkB registry.rules lr).map
     (·.name) = ["d_exp_0", "d_exp_1", "d_mult_0", "d_mult_1", "d_inv_0"] := by
   decide +kernel

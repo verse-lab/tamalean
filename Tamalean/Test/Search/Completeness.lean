@@ -1301,6 +1301,20 @@ info: 'Tamalean.Core.Refutation.SolvedForm.SolvedLaid.nonRedundantB_of' depends 
 #print axioms Tamalean.Core.Refutation.SolvedForm.SolvedLaid.nonRedundantB_of
 
 /--
+info: 'Tamalean.Core.Refutation.SolvedForm.kd_reader_of_termFacts' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms Tamalean.Core.Refutation.SolvedForm.kd_reader_of_termFacts
+
+/--
+info: 'Tamalean.Core.Refutation.SolvedForm.kd_alone_of_requirements' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in
+#print axioms Tamalean.Core.Refutation.SolvedForm.kd_alone_of_requirements
+
+/--
 info: 'Tamalean.Core.Refutation.SolvedForm.SolvedLaid.steplessSupplied' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
@@ -1571,11 +1585,9 @@ private theorem tableScope : TableScope registry (D.withGraphSources []) registr
     (by decide +kernel) (by decide +kernel)
 
 /-- **MinimalPSK's carrier has the certificate** (`CarrierCertificate.of_structural`), every gap
-proved: structural, without a table of variants or a group, argument-wise at every constructor, and
-every rule passes deconstruction before construction's check of one rule. -/
+proved: structural, without a table of variants or a group, argument-wise at every constructor. -/
 theorem carrierCertificate : CarrierCertificate registry :=
   .of_structural (by decide +kernel) (fun f => by cases f <;> decide +kernel)
-    (fun lr h => List.all_eq_true.mp (by decide +kernel) lr h)
 
 /-- **MinimalPSK's table of premise goals is in the scope** (`PremiseTableScope`): the kernel
 decides that each entry passes the test of a premise entry (`SourceEntry.premiseScopeB`). -/
@@ -1625,9 +1637,9 @@ theorem modelScope : ModelScope registry D :=
     names := by decide +kernel
     frTakesAtom := by decide +kernel }
 
-/-- **MinimalPSK's criteria are in the scope**: the built-in criteria, with their forbidden patterns, rules
-that pass deconstruction before construction's check of one rule, and a search that substitutes
-definitions as soon as it has them. -/
+/-- **MinimalPSK's criteria are in the scope**: the built-in criteria, with their forbidden patterns
+and normal deduction's requirements, and a search that substitutes definitions as soon as it has
+them. -/
 theorem criteriaScope :
     CriteriaScope registry D [registryPairingHead] registryDeductionOrder
       (.ofConstruction registryFreshConstruction) :=
@@ -2309,7 +2321,6 @@ abbrev knownD := (HasRedundancyCriteria.criteria (registry := registry)).checker
 /-- **The model's carrier has the certificate** (`CarrierCertificate.of_structural`). -/
 theorem knownLateCarrier : CarrierCertificate registry :=
   .of_structural (by decide +kernel) (fun f => by cases f <;> decide +kernel)
-    (fun lr h => List.all_eq_true.mp (by decide +kernel) lr h)
 
 /-- **The model is in the scope**, with the empty source table. -/
 theorem knownLateModelScope : ModelScope registry knownD :=
@@ -2455,6 +2466,37 @@ example {Sig : GProtocolSignature} {registry : GRuleRegistry Sig}
         HasMove registry D l := by
   intro _ _ _ _ _ _ S _ ho _ _ _ hf
   exact old S ho ⟨_, _, rfl⟩ hf
+
+open Tamalean.Core.Witness Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
+  Tamalean.Core.Refutation.SolvedForm in
+/-- **The gap `trace` as main stated it gives the narrowed one**: main's residual cases, stated
+here as they were, were `facts`, a carrier without the construction's facts, and `rules`, a rule
+that fails deconstruction before construction's check of one rule
+(`DeconstructionFirst.ruleOkB`); the narrowing keeps `facts` as it was, and drops `rules`. -/
+example {Sig : GProtocolSignature} {registry : GRuleRegistry Sig}
+    (old : ∀ {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig}
+      {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
+      {F : DeductionOrder.FreshRequirements registry R.deduction.deduction},
+      Scope registry D ctx₀ heads R F → ∀ {l : OpenLeaf Sig}, OpenReachable registry D ctx₀ l →
+      (∃ cert : Certificate Sig, certificate registry l = .ok cert ∧
+        (replayD registry (laidTrace registry l.ctx cert)).isSome = true ∧
+        freshUniqueB (labelsD registry (laidTrace registry l.ctx cert)) = true ∧
+        pairwiseOrderedB (mergedPairB isKUFact) (views registry (laidTrace registry l.ctx cert)) =
+          true ∧
+        nonRedundantB registry D (laidTrace registry l.ctx cert) = false ∧
+        (¬ TermFacts registry ∨
+          ∃ lr ∈ registry.rules, DeconstructionFirst.ruleOkB registry.rules lr = false)) →
+      ∀ {why : String},
+      leafFailure registry D lemmas l = .ok (some (.trace why)) → HasMove registry D l) :
+    ∀ {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig}
+      {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
+      {F : DeductionOrder.FreshRequirements registry R.deduction.deduction},
+      Scope registry D ctx₀ heads R F → ∀ {l : OpenLeaf Sig}, OpenReachable registry D ctx₀ l →
+      TraceResidual registry D l → ∀ {why : String},
+      leafFailure registry D lemmas l = .ok (some (.trace why)) → HasMove registry D l := by
+  intro _ _ _ _ _ _ S _ ho hr _ hf
+  cases hr with
+  | facts cert hc hrep hfr hku hnr hT => exact old S ho ⟨cert, hc, hrep, hfr, hku, hnr, .inl hT⟩ hf
 
 /-- info: (7, 0) -/
 #guard_msgs in

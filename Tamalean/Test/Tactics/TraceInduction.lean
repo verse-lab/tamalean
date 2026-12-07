@@ -248,11 +248,9 @@ private theorem tableScope : TableScope registry (D.withGraphSources []) registr
     (by decide +kernel) (by decide +kernel)
 
 /-- **The carrier has the certificate** (`CarrierCertificate.of_structural`): structural,
-without a table of variants or a group, argument-wise at every constructor, and every rule passes
-deconstruction before construction's check of one rule. -/
+without a table of variants or a group, argument-wise at every constructor. -/
 private theorem carrierCertificate : CarrierCertificate registry :=
   .of_structural (by decide +kernel) (fun f => by cases f <;> decide +kernel)
-    (fun lr h => List.all_eq_true.mp (by decide +kernel) lr h)
 
 /-- **The table of premise goals is in the scope** (`PremiseTableScope`): the kernel decides that
 each entry passes the test of a premise entry (`SourceEntry.premiseScopeB`). -/
@@ -477,11 +475,9 @@ private theorem tableScope : TableScope registry (D.withGraphSources []) registr
     (by decide +kernel) (by decide +kernel)
 
 /-- **The carrier has the certificate** (`CarrierCertificate.of_structural`): structural,
-without a table of variants or a group, argument-wise at every constructor, and every rule passes
-deconstruction before construction's check of one rule. -/
+without a table of variants or a group, argument-wise at every constructor. -/
 private theorem carrierCertificate : CarrierCertificate registry :=
   .of_structural (by decide +kernel) (fun f => by cases f <;> decide +kernel)
-    (fun lr h => List.all_eq_true.mp (by decide +kernel) lr h)
 
 /-- **The table of premise goals is in the scope** (`PremiseTableScope`): the kernel decides that
 each entry passes the test of a premise entry (`SourceEntry.premiseScopeB`). -/

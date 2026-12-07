@@ -196,8 +196,7 @@ variants have their laws
 (`TableLaws.invariantOnReached`, `TableLaws.noLastOnReached`, `TableLaws.seedRealizedOnReached`):
 the checker writes what it adds in normal form, and the invariant is kept so
 (`Invariant.respells`).  A carrier without an equational builtin (structural, argument-wise
-at every constructor, no table of variants, no group), whose rules pass deconstruction before
-construction's check of one rule, has the certificate from the proofs
+at every constructor, no table of variants, no group) has the certificate from the proofs
 (`CarrierCertificate.of_structural`); WireGuard's carrier has it modulo the gaps, and the
 statements apply to its lemmas (`Tamalean/Examples/WireGuard/Completeness.lean`).
 
@@ -712,11 +711,12 @@ theorem mem_patterns_extend_right {registry : GRuleRegistry Sig}
 deduction, deconstruction before construction and fresh names
 (`Builtin.criteria`), with their evidence
 (`Builtin.evidence`), which a model of the frontend declares where its rules
-pass their requirements, where pairing splits a head.  It asks nothing of a rule: the check of one
-rule of deconstruction before construction (`DeconstructionFirst.ruleOkB`), which the proof that
-the trace read off a leaf meets the ordering reads, is a hypothesis of the carrier's certificate
-over a structural carrier (`CarrierCertificate.of_structural`), as Diffie–Hellman's own rules fail
-it (`d_exp_0` reads `KD` of a variable and concludes another `KD`). -/
+pass their requirements, where pairing splits a head.  It asks nothing of a rule beyond those
+requirements: the proof that the trace read off a leaf meets the ordering reads of the rules normal
+deduction's requirements (`R.deduction`: the registry is split, and a rule that reads `KD` is
+`coerce`, the equality check, a destruction or a deconstruction rule of the theory's symbols), not
+deconstruction before construction's check of one rule (`DeconstructionFirst.ruleOkB`), which
+Diffie–Hellman's own rules fail (`d_exp_0` reads `KD` of a variable and concludes another `KD`). -/
 theorem CriteriaScope.of_builtin {registry : GRuleRegistry Sig}
     {heads : List (TransparentHead registry)} (hm : MergeFacts registry)
     (R : DeductionOrder.Requirements registry heads)
@@ -1774,9 +1774,8 @@ builds, WireGuard's included (`TableLaws`, `SearchFacts`, `Normalization.Generic
 (`CarrierGaps`): each the conclusion that a step of the proofs draws from a fact of the carrier
 that holds on a structural carrier and is false over Diffie–Hellman, stated for any carrier.  A
 structural carrier without a table of variants or a group, argument-wise at every constructor,
-whose rules pass deconstruction before construction's check of one rule, has the certificate from
-the proofs (`CarrierCertificate.of_structural`), so no statement is weaker than over such a
-carrier alone; every other carrier, WireGuard's among them, has it modulo the gaps
+has the certificate from the proofs (`CarrierCertificate.of_structural`), so no statement is weaker
+than over such a carrier alone; every other carrier, WireGuard's among them, has it modulo the gaps
 (`Tamalean/Examples/WireGuard/Completeness.lean`).  Each gap is a field whose docstring starts
 with `TODO (completeness gap):` and says which change discharges it and the counterexample, on
 WireGuard's carrier, to the fact its proof reads today; the kernel checks each counterexample
@@ -2094,9 +2093,10 @@ theorem CriteriaScope.not_realizedResidual {registry : GRuleRegistry Sig}
 every carrier with the certificate's laws, at such a leaf with no move, the trace read off the leaf
 (`laidTrace`, with its certificate `cert`) replays, generates each fresh name once, meets the
 criterion that no two steps conclude one `KU` (`SolvedForm.SolvedLaid.kuMerged`), and fails one of
-the other criteria (`OpenReachable.nonRedundantB_eq_false`); with the construction's facts and the
-rules deconstruction before construction's check accepts, it meets them
-(`OpenReachable.nonRedundantB_of_trace`).  The cases left, each with that trace:
+the other criteria (`OpenReachable.nonRedundantB_eq_false`); with the construction's facts it meets
+them (`OpenReachable.nonRedundantB_of_trace`), whatever the model's rules: the proof reads of them
+what normal deduction's requirements say, which every model of the scope has.  The case left, with
+that trace:
 
 * **`facts`**: the carrier lacks the construction's facts (`TermFacts`): normalization does not
   commute with every constructor, or the carrier is not argument-wise at every constructor.
@@ -2104,14 +2104,15 @@ rules deconstruction before construction's check accepts, it meets them
   argument-wise at `exp`, `mult`, `verify` and `true` (`Examples/WireGuard/Completeness.lean`).
   The criteria's lemmas read them (`SolvedForm.SolvedLaid.nonRedundantB_of`): the terms of the
   trace's steps are their normal forms as the leaf has them, and a `KU` is built by its head's
-  construction rule from its arguments.
-* **`rules`**: a rule fails deconstruction before construction's check of one rule
-  (`DeconstructionFirst.ruleOkB`): Diffie–Hellman's own rules `d_exp_0`, `d_exp_1`, `d_mult_0`,
-  `d_mult_1` and `d_inv_0`, which deconstruct a term of the theory.  The criterion that a `KD`
-  comes before the `KU` of its term reads the check (`SolvedLaid.deconstructionFirst`).
+  construction rule from its arguments.  Only such a carrier has symbols of a theory, whose
+  deconstruction rules (Diffie–Hellman's `d_exp_0`, `d_exp_1`, `d_mult_0`, `d_mult_1` and
+  `d_inv_0`) read a `KD` and conclude another (`SolvedForm.kd_reader_of_termFacts`), so that the
+  proof that a `KD` of a name reaches a `coerce` (`SolvedForm.SolvedLaid.forward`) reads the
+  construction's facts there too.
 
-Proving the criteria there needs no new law of the carrier but the criteria's own proof over
-Diffie–Hellman's normal forms and through `d_exp` (gap-map rows 15 and 16). -/
+Proving the criteria there needs no new law of the carrier but the criteria's lemmas over normal
+forms, and, for a deconstruction rule of the theory that reads a `KD` of a name, normal deduction's
+forbidden pattern that closes it (`kdUnadmittedPremise`) (gap-map rows 15 and 16). -/
 inductive TraceResidual (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (l : OpenLeaf Sig) :
     Prop where
   | facts (cert : Certificate Sig) : certificate registry l = .ok cert →
@@ -2121,15 +2122,6 @@ inductive TraceResidual (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (l
         true →
       nonRedundantB registry D (laidTrace registry l.ctx cert) = false →
       ¬ TermFacts registry → TraceResidual registry D l
-  | rules (cert : Certificate Sig) (lr : GLawfulProtocolRule Sig) :
-      certificate registry l = .ok cert →
-      (replayD registry (laidTrace registry l.ctx cert)).isSome = true →
-      freshUniqueB (labelsD registry (laidTrace registry l.ctx cert)) = true →
-      pairwiseOrderedB (mergedPairB isKUFact) (views registry (laidTrace registry l.ctx cert)) =
-        true →
-      nonRedundantB registry D (laidTrace registry l.ctx cert) = false →
-      lr ∈ registry.rules → DeconstructionFirst.ruleOkB registry.rules lr = false →
-      TraceResidual registry D l
 
 /-- **An equation an open leaf fails at one of a base's heads `B`**, which the base's own progress
 cases would answer (the hooks of `groundEquation_of_noMove`): one of the two kinds of equation
@@ -2200,11 +2192,10 @@ inductive EquationResidual (registry : GRuleRegistry Sig) (l : OpenLeaf Sig) : P
 
 /-- **The gaps of the carrier's certificate**: the conclusions that the steps of the proofs draw
 from facts of the carrier that are false over Diffie–Hellman, each stated for any carrier.  Over a
-structural carrier without a table of variants or a group, argument-wise at every constructor and
-whose rules pass deconstruction before construction's check of one rule, each is proved
-(`CarrierCertificate.of_structural`).  Over every carrier, each is an assumption only at its
-residual cases, which its docstring names; over WireGuard's carrier, Diffie–Hellman with the
-model's destructors and ground equation in one layer, those are what the search and the
+structural carrier without a table of variants or a group, argument-wise at every constructor,
+each is proved (`CarrierCertificate.of_structural`).  Over every carrier, each is an assumption
+only at its residual cases, which its docstring names; over WireGuard's carrier, Diffie–Hellman
+with the model's destructors and ground equation in one layer, those are what the search and the
 construction do there.  `certify` proves `sources` and three other lemmas of WireGuard without a
 leaf it is stuck at, which supports them; a field that is false would be a completeness gap of the
 search over Diffie–Hellman.  The counterexamples the docstrings name are checked by the kernel in
@@ -2358,14 +2349,16 @@ structure CarrierGaps (registry : GRuleRegistry Sig) : Prop where
   trace read off the leaf replays and generates each fresh name once, and the leaf has no
   statement that no step lies between two slots, so it fails only the criteria
   (`trace_residual`, `OpenReachable.nonRedundantB_eq_false`).  Where the carrier has the
-  construction's facts (`TermFacts`) and every rule passes deconstruction before construction's
-  check of one rule (`DeconstructionFirst.ruleOkB`), the trace meets the criteria
-  (`OpenReachable.nonRedundantB_of_trace`), so no leaf fails.  What is left is the move at each
-  residual case (`TraceResidual`): a carrier without the construction's facts (WireGuard's:
+  construction's facts (`TermFacts`), the trace meets the criteria
+  (`OpenReachable.nonRedundantB_of_trace`), so no leaf fails, whatever the model's rules: the
+  proof reads of them normal deduction's requirements, which the scope's criteria carry, and with
+  the construction's facts these leave no deconstruction rule of a theory's symbol
+  (`SolvedForm.kd_reader_of_termFacts`).  What is left is the move at the residual case
+  (`TraceResidual`): a carrier without the construction's facts (WireGuard's:
   `exp(exp(g, ~0), one)` normalizes to `exp(g, ~0)`, and the carrier is not argument-wise at
-  `exp`), or a rule that fails the check (Diffie–Hellman's own rules `d_exp_0`, `d_exp_1`,
-  `d_mult_0`, `d_mult_1` and `d_inv_0`).  Discharged by the trace's deconstruction before
-  construction through `d_exp` (gap-map row 15) and the criteria's facts over a group (row 16). -/
+  `exp`), which is also where the deconstruction rules of a theory's symbols are
+  (Diffie–Hellman's `d_exp_0`, `d_exp_1`, `d_mult_0`, `d_mult_1` and `d_inv_0`).  Discharged by
+  the criteria's lemmas over normal forms, through `d_exp` (gap-map rows 15 and 16). -/
   trace : ∀ {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig}
     {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
     {F : DeductionOrder.FreshRequirements registry R.deduction.deduction},
@@ -7032,16 +7025,16 @@ built-in criteria**, on a model and a seed of the scope: pairing, fresh names, b
 deconstruction before construction hold (`SolvedForm.SolvedLaid.nonRedundantB_of`).  The leaf's
 merges and orderings are done (the check's conditions on them), its chains have ended or were
 unfolded, its steps without actions that read or conclude a `KD` are followed
-(`Invariant.followed`), the forbidden patterns of pairing and of fresh names leave it open, and
-the model's rules pass deconstruction before construction's check of one rule (`hrule`), with the
-construction's facts (`TermFacts`): the proof of the certificate's gap `CarrierGaps.trace` on a
-structural carrier. -/
+(`Invariant.followed`), and the forbidden patterns of pairing and of fresh names leave it open,
+with the construction's facts (`TermFacts`): the proof of the certificate's gap `CarrierGaps.trace`
+on a structural carrier.  Of the model's rules it reads what normal deduction's requirements say
+(`R.deduction`, `SolvedForm.kd_alone_of_requirements`, `SolvedForm.kd_reader_of_termFacts`), which
+every model of the scope has. -/
 theorem OpenReachable.nonRedundantB_of_trace {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig}
     {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
     {F : DeductionOrder.FreshRequirements registry R.deduction.deduction}
     (hfacts : TermFacts registry)
-    (hrule : ∀ lr ∈ registry.rules, DeconstructionFirst.ruleOkB registry.rules lr = true)
     (S : Scope registry D ctx₀ heads R F) {l : OpenLeaf Sig}
     (ho : OpenReachable registry D ctx₀ l) {cert : Certificate Sig}
     (hc : certificate registry l = .ok cert) {why : String}
@@ -7063,7 +7056,7 @@ theorem OpenReachable.nonRedundantB_of_trace {registry : GRuleRegistry Sig}
     hinv.actionsUnified ((mergePairs_loggedN_iff hfacts.constructorsNormal hinv.shape).mp
       (mergePairs_nil_of_mergeFailure S.builtin.kuUnique hmerge))
     hinv.edgesUnified hinv.followed (fun _ _ _ _ hcc => chainUnfolded_of_openGoals hg hcc)
-    hrule
+    R.deduction
     (GRuleRegistry.kuLogged_of_B M.kuLogged) M.actionsAlone
     S.criteria.transparent S.criteria.illegalCoerce S.criteria.kdFresh hpat S.criteria.kdUnique
     (mergeMoves_nil_of_mergeFailure hmerge)
@@ -7914,12 +7907,10 @@ theorem movesAt_kdOfVariable {registry : GRuleRegistry Sig} (hnames : registry.t
     exact acceptedMoves_ne_nil_of_provenanceMoves_ne_nil S.model.premiseCasesFresh hl.bounds
       (leafCloses_eq_false hopen) hp
 
-/-- **No open leaf fails only the trace check**, with the construction's facts, where every rule
-passes deconstruction before construction's check of one rule: there the trace read off the leaf
-fails only in the criteria (`OpenReachable.nonRedundantB_eq_false`), and it meets them
-(`OpenReachable.nonRedundantB_of_trace`). -/
-theorem movesAt_trace_of_termFacts {registry : GRuleRegistry Sig} (T : TermFacts registry)
-    (hrule : ∀ lr ∈ registry.rules, DeconstructionFirst.ruleOkB registry.rules lr = true) :
+/-- **No open leaf fails only the trace check**, with the construction's facts: there the trace
+read off the leaf fails only in the criteria (`OpenReachable.nonRedundantB_eq_false`), and it meets
+them (`OpenReachable.nonRedundantB_of_trace`). -/
+theorem movesAt_trace_of_termFacts {registry : GRuleRegistry Sig} (T : TermFacts registry) :
     MovesAt registry fun f => ∃ why, f = .trace why := by
   intro D lemmas ctx₀ heads R F S l ho f hP hf
   obtain ⟨why, rfl⟩ := hP
@@ -7929,7 +7920,7 @@ theorem movesAt_trace_of_termFacts {registry : GRuleRegistry Sig} (T : TermFacts
   have hnr := (ho.nonRedundantB_eq_false T.generic T.namesKept T.constructionLaws T.splitArgwise
     S.toAnyCriteriaScope hc hff
     (ho.invariant.sidesRecorded.sidesRecorded he T.constructorsNormal ho.invariant.shape)).2.2.2
-  rw [ho.nonRedundantB_of_trace T hrule S hc hff] at hnr
+  rw [ho.nonRedundantB_of_trace T S hc hff] at hnr
   cases hnr
 
 /-- **A leaf that fails only the trace check is a residual case, or has a move**
@@ -7940,8 +7931,7 @@ nodes' side conditions are recorded (`sidesRecorded_of_eager`), so the trace rea
 replays and generates each fresh name once, and fails only the criteria
 (`OpenReachable.nonRedundantB_eq_false`, with the scope's construction laws and its criteria
 argument-wise at the heads they split, `CriteriaScope.splitArgwise`).  With the construction's
-facts and every rule accepted by deconstruction before construction's check, it meets the criteria
-(`OpenReachable.nonRedundantB_of_trace`); so one of the two fails. -/
+facts it meets the criteria (`OpenReachable.nonRedundantB_of_trace`); so the carrier lacks them. -/
 theorem trace_residual {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig}
     {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
@@ -7968,12 +7958,8 @@ theorem trace_residual {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
   obtain ⟨hrep, hfr, hku, hnr⟩ := ho.nonRedundantB_eq_false hgen hK F.construction.laws
     S.criteria.splitArgwise S.toAnyCriteriaScope hc hff hsides
   by_cases hT : TermFacts registry
-  · by_cases hrule : ∀ lr ∈ registry.rules, DeconstructionFirst.ruleOkB registry.rules lr = true
-    · rw [ho.nonRedundantB_of_trace hT hrule S hc hff] at hnr
-      cases hnr
-    · simp only [not_forall, Bool.not_eq_true] at hrule
-      obtain ⟨lr, hlr, hok⟩ := hrule
-      exact .rules cert lr hc hrep hfr hku hnr hlr hok
+  · rw [ho.nonRedundantB_of_trace hT S hc hff] at hnr
+    cases hnr
   · exact .facts cert hc hrep hfr hku hnr hT
 
 /-- **Progress.**  At a leaf the search reaches from `ctx₀` and leaves open, that fails the
@@ -9073,17 +9059,16 @@ theorem certify_proves_lemma {registry : GRuleRegistry Sig} [ModuloTheory regist
 /-! ## The certificate of a structural carrier -/
 
 /-- **A structural carrier without a table of variants or a group, argument-wise at every
-constructor, whose rules pass deconstruction before construction's check of one rule, has the
-carrier's certificate**, every gap proved (`CarrierGaps`): the realization of the
-trace read off a solved leaf (`BuiltFromSolved.realized`); and the moves of each kind of failure
-(`movesAt_equation_of_argwise`, …, `movesAt_trace_of_termFacts`).  So every statement over the
-certificate holds over such a carrier without a hypothesis more, as it did before the certificate:
-none is weaker. -/
+constructor, has the carrier's certificate**, every gap proved (`CarrierGaps`): the realization of
+the trace read off a solved leaf (`BuiltFromSolved.realized`); and the moves of each kind of
+failure (`movesAt_equation_of_argwise`, …, `movesAt_trace_of_termFacts`).  So every statement over
+the certificate holds over such a carrier without a hypothesis more, as it did before the
+certificate: none is weaker.  It asks nothing of the model's rules: what the proof of the trace
+check reads of them, normal deduction's requirements, the scope's criteria carry. -/
 theorem CarrierCertificate.of_structural {registry : GRuleRegistry Sig}
     (hT : registry.theory.constructorStructural = true ∧ registry.theory.variants = [] ∧
       registry.theory.groups = [])
-    (hargwise : ∀ f, Sig.isDestructor f = false → registry.theory.argwise f = true)
-    (hrule : ∀ lr ∈ registry.rules, DeconstructionFirst.ruleOkB registry.rules lr = true) :
+    (hargwise : ∀ f, Sig.isDestructor f = false → registry.theory.argwise f = true) :
     CarrierCertificate registry :=
   have CF := CarrierFacts.of_structural hT hargwise
   { realized := fun S hlem hB _ => hB.realized CF.terms.generic CF.terms.namesKept
@@ -9101,7 +9086,7 @@ theorem CarrierCertificate.of_structural {registry : GRuleRegistry Sig}
       exact absurd hf (leafFailure_ne_reducible hT.2 ho p)
     trace := by
       intro _ _ _ _ _ _ S _ ho _ _ hf
-      exact movesAt_trace_of_termFacts CF.terms hrule S ho ⟨_, rfl⟩ hf
+      exact movesAt_trace_of_termFacts CF.terms S ho ⟨_, rfl⟩ hf
     tables := CF.tables
     search := CF.search
     generic := CF.terms.generic
