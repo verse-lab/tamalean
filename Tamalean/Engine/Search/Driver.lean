@@ -2037,14 +2037,9 @@ the chain at the top of its case's plan where it has one case, and else settles 
 top of each case's plan, at the case, `settleChain`); or the open leaves of the cases that fail,
 each with the step on its path (`combineBranches`); or none, where a case was not explored.
 
-Where the search's leaf test or a forbidden pattern of the criteria closes `ctx`, the plan is that
-leaf, the move and the plans of its cases left out.  Inside a step the simplification takes its
-moves before it asks for a contradiction (`Step.lean`, `settleWith`), as Tamarin's simplifier does,
-so a move may stand at a context the test closes: the merge of two steps of different rules that
-take one fresh name, all of whose cases the checker's syntactic closer closes, say.  The plan
-leaves it out, as `dropStep` leaves out a one-case step whose case's plan checks without it, and a
-chain of one-case steps above it can then be left out too (`settleChain`).  Untrusted: the leaf
-is emitted only where that test accepts it.
+The search asks its leaf test and the forbidden patterns of the criteria before every move it
+takes (`decideStep` before a step's move, `Red.applyInside` before each move inside a step), so
+no move stands at a context they close, and the step asks them no more here.
 
 The plan is computed when it is asked for (a `Thunk`), and its cases' plans with it: a search
 that fails anywhere fails at its root, with its leaves, and its plans are never asked for, so a
@@ -2061,8 +2056,7 @@ its root (`settleChain`). -/
   | .error ls => .error ls
   | .ok subs =>
       if subs.length == cases.length then
-        .ok (Thunk.mk fun _ => if leafCloses registry ctx || patternCloses D ctx
-          then ⟨[], .close .contra⟩ else foundStep registry D r cases (subs.map (·.get)))
+        .ok (Thunk.mk fun _ => foundStep registry D r cases (subs.map (·.get)))
       else .error []
 
 /-! ## What the step tactics ask
