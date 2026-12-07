@@ -217,6 +217,36 @@ theorem equationResidual_cases {l : OpenLeaf protocolSig} (h : EquationResidual 
   | base h => exact .inl (h _ _ groundHeads)
   | ground h => exact .inr (.inl h)
 
+/-- The pattern `verify(?1, ?2, <?0, ?3>, ?4)`. -/
+def verifyPair : protocolSig.GTermPattern :=
+  .func .verify [.metaVar ⟨1⟩, .metaVar ⟨2⟩, .func .pair [.metaVar ⟨0⟩, .metaVar ⟨3⟩],
+    .metaVar ⟨4⟩]
+
+/-- The pattern `verify(?1, ?2, exp(?0, ?3), ?4)`. -/
+def verifyExp : protocolSig.GTermPattern :=
+  .func .verify [.metaVar ⟨1⟩, .metaVar ⟨2⟩, .func .exp [.metaVar ⟨0⟩, .metaVar ⟨3⟩],
+    .metaVar ⟨4⟩]
+
+/-- The context `irreducible R`, `?0 = R`. -/
+def occursLeaf (R : protocolSig.GTermPattern) : Ctx protocolSig :=
+  [.irreducible R, .eqTerm (.metaVar ⟨0⟩) R]
+
+/-- **A metavariable below an application of `verify` the leaf marks irreducible is no residual
+case at the ground heads** (`GroundResidual.occursUnmarked`): in
+`?0 = verify(?1, ?2, <?0, ?3>, ?4)` with the application irreducible, `?0` is below `verify`, at
+which the carrier is not argument-wise, so the occurs check below argument-wise heads only does
+not fire (`occursPair`), and the search does not split the side, which the leaf's irreducible
+pattern denotes (`irreducibleCover`); the occurs check that looks inside marked applications
+closes the leaf (`occursClash`, `leafCloses_of_occursPairIn`).  With `exp(?0, ?3)` in place of
+the pair, `exp` is neither argument-wise nor marked, and the closer does not fire: that leaf is
+the residual case. -/
+example : occursPair registry.theory.argwise (.metaVar ⟨0⟩) verifyPair = false ∧
+    (irreducibleCover registry.theory (irreducibles (occursLeaf verifyPair))
+      (resolvedIn registry (occursLeaf verifyPair)) verifyPair).isSome = true ∧
+    occursClash registry (readCtx (occursLeaf verifyPair)) = true ∧
+    occursClash registry (readCtx (occursLeaf verifyExp)) = false := by
+  decide +kernel
+
 /-- **No sort condition of a WireGuard leaf is a residual case at another head**
 (`SortResidual.otherHead`): every constructor with arguments at which WireGuard's carrier is not
 argument-wise has a table the search splits on (`exp`), is a symbol of the exponents' group

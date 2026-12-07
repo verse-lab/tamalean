@@ -36,15 +36,16 @@ heads, and the cases at the level of the check's failures, are in `GroundFailure
   (`ruleSplit_absurd`: every case adds what the leaf lacks), an irreducible application of the
   leaf meets the closer by heads (`leafCloses_of_irreducibleSide`), two of one rule head are
   decomposed (`groundSameHead`); a right-hand side's constant clashes with every other head
-  outside the base (`groundRhsSide`).  What is left: a side the path split already, whose case
-  the proof does not track; a side an irreducible pattern denotes only modulo the theory; and a
-  metavariable inside a term below a ground head that the search does not split, such as
-  `?z = verify(?s, <?z, ?w>, pk(?k))` with `verify(…)` irreducible.  These three cases
-  (`GroundResidual.split`, `.coveredModulo`, `.occurs`) are the gaps left open on equations at
-  the ground heads.  The last is partly a gap of this proof only: where every ground head above
-  the metavariable is an application the leaf says is irreducible, as in the example, the occurs
-  check that looks inside such applications closes the leaf (`occursClash`), and the proof does
-  not read it yet.
+  outside the base (`groundRhsSide`); a metavariable inside a term below argument-wise heads and
+  applications the leaf says are irreducible only, such as `?z = verify(?s, <?z, ?w>, pk(?k))`
+  with `verify(…)` irreducible, meets the occurs check that looks inside such applications
+  (`occursClash`, `leafCloses_of_occursPairIn`).  What is left: a side the path split already,
+  whose case the proof does not track; a side an irreducible pattern denotes only modulo the
+  theory; and a metavariable inside a term below a ground head that the search does not split,
+  below a head that is neither argument-wise nor an application the leaf says is irreducible,
+  such as `?0 = verify(?1, ?2, exp(?0, ?3), ?4)` with only `verify(…)` irreducible.  These three
+  cases (`GroundResidual.split`, `.coveredModulo`, `.occursUnmarked`) are the gaps left open on
+  equations at the ground heads.
 
 A normal-form condition the leaf does not meet is the third kind (`groundNormal_of_failure`, in
 `GroundNormalForms.lean`, over a base without heads of its own).
@@ -557,14 +558,19 @@ equation of the leaf that fails and is one of these.
 * **`coveredModulo`**: an irreducible pattern of the leaf denotes the side `l` only modulo the
   theory (`sameValue`, not one pattern after the definitions), so the search neither splits the
   side again nor do the closers by heads, which compare patterns as they stand, read it.
-* **`occurs`**: a metavariable equated with a term `R` that has it inside, not below
-  argument-wise heads only, so the occurs check does not close it, and that the search does not
-  split: `R` is an application of a head without a table, or an irreducible pattern of the leaf
-  denotes it.  `?z = verify(?s, <?z, ?w>, pk(?k))`, which `Accepted(<z, w>, z)` against a rule
-  that logs `Accepted(m, verify(s, m, pk(k)))` leaves in the case of the irreducible `verify`, has
-  no solution (the irreducible application has itself inside) and no move.  The occurs check that
-  looks inside applications the leaf says are irreducible closes it (`occursClash`); this proof
-  does not read that closer yet, so such a leaf is still a residual case here. -/
+* **`occursUnmarked`**: a metavariable equated with a term `R` that has it inside, and that the
+  search does not split: `R` is an application of a head without a table, or an irreducible
+  pattern of the leaf denotes it.  The occurs check follows the metavariable below argument-wise
+  heads and below applications the leaf marks irreducible (`occursClash`), so it closes the leaf
+  where every head on the way to the metavariable is one of these (`groundOccurs`):
+  `?z = verify(?s, <?z, ?w>, pk(?k))`, which `Accepted(<z, w>, z)` against a rule that logs
+  `Accepted(m, verify(s, m, pk(k)))` leaves in the case of the irreducible `verify`, is no longer
+  a residual case.  What is left is a metavariable below a head that is neither argument-wise nor
+  an application the leaf marks irreducible, as it stands after the definitions:
+  `?0 = verify(?1, ?2, exp(?0, ?3), ?4)` with `verify(…)` irreducible and `exp(?0, ?3)` not, or a
+  root that an irreducible pattern of the leaf denotes only modulo the theory.  Such an equation
+  may have no solution all the same, but the proof would read what the head in between does to
+  its arguments' normal forms. -/
 inductive GroundResidual (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : Memo Sig) :
     Prop where
   | split (l r : Sig.GTermPattern) :
@@ -576,11 +582,12 @@ inductive GroundResidual (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : 
       Constraint.irreducible i ∈ ctx → resolvedIn registry ctx l = l →
       sameValue registry.theory l (resolvedIn registry ctx i) = true →
       resolvedIn registry ctx i ≠ l → GroundResidual registry ctx memo
-  | occurs (m : TermMetaId) (R : Sig.GTermPattern) :
+  | occursUnmarked (m : TermMetaId) (R : Sig.GTermPattern) :
       (Constraint.eqTerm (.metaVar m) R ∈ readCtx ctx ∨
         Constraint.eqTerm R (.metaVar m) ∈ readCtx ctx) →
       resolvedIn registry ctx R = R → R ≠ .metaVar m →
-      occursPair registry.theory.argwise (.metaVar m) R = false →
+      occursPairIn registry.theory.argwise
+        ((irreducibleApps (readCtx ctx)).map (resolvedIn registry ctx)) (.metaVar m) R = false →
       (∀ f as, R = .func f as → (variantsOf registry.theory f as.length).isSome = true →
         (irreducibleCover registry.theory (irreducibles ctx) (resolvedIn registry ctx) R).isSome =
           true) →
@@ -1017,26 +1024,76 @@ theorem groundStep {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {ctx : 
     · exact groundRhsSide hG hground hm hlc hsh hb (.inr hp) hne' hqr hpr hpm hpB hrh hfB rfl
         ih''
 
-/-- **A metavariable equated with a term that has it inside, not below argument-wise heads only,
-and is at none of the base's heads, has a move or is a residual case**: where the term is an
-application with a table that no irreducible pattern of the leaf denotes, a rule head's (the
-base's heads having the carrier's other tables, `GroundHeads.tables`), the search's split by its
-variants is a move unless the path split it (`ruleSplit_absurd`); else it is the residual
-`occurs`. -/
+/-- **A metavariable equated with a term that has it inside, below argument-wise heads and
+applications the leaf marks irreducible only, closes the leaf** (`occursClash`), where the two
+sides resolve to themselves: the closer reads the leaf's irreducible applications after the
+definitions (`irreducibleApps`), and either orientation of the equation. -/
+theorem leafCloses_of_occursPairIn {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+    {m : TermMetaId} {R : Sig.GTermPattern}
+    (hin : Constraint.eqTerm (.metaVar m) R ∈ readCtx ctx ∨
+      Constraint.eqTerm R (.metaVar m) ∈ readCtx ctx)
+    (hmr : resolvedIn registry ctx (.metaVar m) = .metaVar m)
+    (hRr : resolvedIn registry ctx R = R)
+    (h : occursPairIn registry.theory.argwise
+      ((irreducibleApps (readCtx ctx)).map (resolvedIn registry ctx)) (.metaVar m) R = true) :
+    leafCloses registry ctx = true := by
+  obtain ⟨f, as, rfl⟩ : ∃ f as, R = .func f as := by
+    cases R with
+    | func f as => exact ⟨f, as, rfl⟩
+    | _ => simp [occursPairIn] at h
+  have hs : occursClash registry (readCtx ctx) = true := by
+    unfold occursClash
+    generalize hF : List.filter _ (ctxEqPairs registry.theory (readCtx ctx)) = F
+    obtain ⟨a, b, hpair, hab⟩ : ∃ a b, (a, b) ∈ F ∧
+        occursPairIn registry.theory.argwise
+          ((irreducibleApps (readCtx ctx)).map (resolvedIn registry ctx))
+          (resolvedIn registry ctx a) (resolvedIn registry ctx b) = true := by
+      rw [← hF]
+      rcases hin with hin | hin
+      · refine ⟨_, _, List.mem_filter.mpr ⟨mem_ctxEqPairs_of_mem _ hin, rfl⟩, ?_⟩
+        rw [hmr, hRr]
+        exact h
+      · refine ⟨_, _, List.mem_filter.mpr ⟨mem_ctxEqPairs_of_mem _ hin, rfl⟩, ?_⟩
+        rw [hmr, hRr]
+        simpa [occursPairIn] using h
+    simp only [Bool.and_eq_true]
+    refine ⟨?_, List.any_eq_true.mpr ⟨(a, b), hpair, hab⟩⟩
+    cases F with
+    | nil => cases hpair
+    | cons _ _ => rfl
+  rw [leafCloses_eq]
+  simp [hs]
+
+/-- **A metavariable equated with a term that has it inside, below heads that are neither
+argument-wise nor applications the leaf marks irreducible, and is at none of the base's heads, has
+a move or is a residual case**: where the term has it below argument-wise heads and marked
+irreducible applications only, the occurs check closes the leaf (`leafCloses_of_occursPairIn`);
+where the term is an application with a table that no irreducible pattern of the leaf denotes, a
+rule head's (the base's heads having the carrier's other tables, `GroundHeads.tables`), the
+search's split by its variants is a move unless the path split it (`ruleSplit_absurd`); else it is
+the residual `occursUnmarked`. -/
 theorem groundOccurs {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply} {G : GroundRules Sig.toGTermSignature}
     {B : Sig.FunSym → Bool} (hG : GroundHeads registry.theory G B) {Res : Prop}
     (hground : GroundResidual registry ctx memo → Res)
     (hm : acceptedMoves registry D ctx memo next = [])
+    (hlc : leafCloses registry ctx = false)
     (hsh : Passes ShapeTest.scope ctx) (hb : next.Bounds ctx) (m : TermMetaId)
     (R : Sig.GTermPattern)
     (hin : Constraint.eqTerm (.metaVar m) R ∈ readCtx ctx ∨
       Constraint.eqTerm R (.metaVar m) ∈ readCtx ctx)
     (heq : equated registry (ctxDefs registry.theory (readCtx ctx))
       ((ctxDefs registry.theory (readCtx ctx)).length + 1) (.metaVar m) R = false)
+    (hmr : resolvedIn registry ctx (.metaVar m) = .metaVar m)
     (hRr : resolvedIn registry ctx R = R) (hne : R ≠ .metaVar m)
-    (ho : occursPair registry.theory.argwise (.metaVar m) R = false)
     (hRB : ∀ f as, R = .func f as → B f = false) : Res := by
+  have ho : occursPairIn registry.theory.argwise
+      ((irreducibleApps (readCtx ctx)).map (resolvedIn registry ctx)) (.metaVar m) R = false := by
+    cases hc : occursPairIn registry.theory.argwise
+      ((irreducibleApps (readCtx ctx)).map (resolvedIn registry ctx)) (.metaVar m) R
+    · rfl
+    · rw [leafCloses_of_occursPairIn hin hmr hRr hc] at hlc
+      cases hlc
   by_cases hsp : ∃ f as, R = .func f as ∧ (variantsOf registry.theory f as.length).isSome = true ∧
       irreducibleCover registry.theory (irreducibles ctx) (resolvedIn registry ctx) R = none
   · obtain ⟨f, as, rfl, htab, hcov⟩ := hsp
@@ -1060,7 +1117,7 @@ theorem groundOccurs {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {ctx 
     · exact (ruleSplit_absurd hG hm hb hpairE (by rw [equated_comm]; exact heq) hr₀
         (by rw [hRr, hg]) hlen (by rw [resolveN_ctxDefs_eq_resolvedIn]; exact hcov) hmemo
         (dataChecked_variants hpass.1 hpass.2)).elim
-  · refine hground (.occurs m R hin hRr hne ho fun f as hR htab => ?_)
+  · refine hground (.occursUnmarked m R hin hRr hne ho fun f as hR htab => ?_)
     cases hc : irreducibleCover registry.theory (irreducibles ctx) (resolvedIn registry ctx) R
     · exact absurd ⟨f, as, hR, htab, hc⟩ hsp
     · rfl
@@ -1122,7 +1179,7 @@ theorem groundEquation_of_noMove {registry : GRuleRegistry Sig} {D : CriteriaDat
     (fun m R hin heq hmr hRr hne ho => by
       by_cases hB : ∃ f as, R = .func f as ∧ B f = true
       · exact hbaseOccurs m R hin heq hmr hRr hne ho hB
-      · refine groundOccurs hG hground hm hsh hb m R hin heq hRr hne ho fun f as h => ?_
+      · refine groundOccurs hG hground hm hlc hsh hb m R hin heq hmr hRr hne fun f as h => ?_
         cases hf : B f
         · rfl
         · exact absurd ⟨f, as, h, hf⟩ hB)
