@@ -47,6 +47,30 @@ theorem CasesOf.append {T : GTheory Sig} {next : Supply} {ctx : Ctx Sig}
     CasesOf T next ctx (A ++ B) :=
   fun c hc => (List.mem_append.mp hc).elim (hA c) (hB c)
 
+/-- **A case with the normal-form condition of the node inserted at a slot is a case of the
+context**: the condition is one more constraint in front (`withConstructionNormal`). -/
+theorem CasesOf.map_withConstructionNormal {registry : GRuleRegistry Sig} {next : Supply}
+    {ctx : Ctx Sig} {cases : List (Supply × Ctx Sig)} (h : CasesOf registry.theory next ctx cases)
+    (syms : List Sig.FunSym) (s : TimeMetaId) :
+    CasesOf registry.theory next ctx (cases.map (withConstructionNormal registry syms s)) := by
+  intro c hc
+  obtain ⟨c₀, hc₀, rfl⟩ := List.mem_map.mp hc
+  obtain ⟨X, rfl⟩ := h c₀ hc₀
+  unfold withConstructionNormal
+  split
+  · rename_i d _
+    refine ⟨d :: X, ?_⟩
+    have h1 : ctxTermCeil (d :: X) = max (ctxTermCeil [d]) (ctxTermCeil X) :=
+      ctxTermCeil_append [d] X
+    have h2 : ctxSlotCeil (d :: X) = max (ctxSlotCeil [d]) (ctxSlotCeil X) :=
+      ctxSlotCeil_append [d] X
+    refine Prod.ext ?_ (by simp [Supply.case])
+    show Supply.mk _ _ = Supply.mk _ _
+    rw [h1, h2]
+    simp only [Supply.case, Supply.over, Supply.mk.injEq]
+    omega
+  · exact ⟨X, rfl⟩
+
 /-- **Every case of a reduction is bounded by its supply.** -/
 @[expose] def CasesBounded (cases : List (Supply × Ctx Sig)) : Prop :=
   ∀ c ∈ cases, c.1.Bounds c.2
@@ -565,6 +589,12 @@ theorem checkReductionFromR_bounds (registry : GRuleRegistry Sig) [RegistryEvide
   | kdBeforeKu t i j => exact (kdBeforeKu_cases registry h).bounded hnext
   | constructionNormal s => exact (constructionNormal_cases registry h).bounded hnext
   | chainStep s k t l => exact (chainStepR_cases registry h).bounded hnext
+  | solveAction s A =>
+      obtain ⟨cs, hcs, rfl⟩ := Option.map_eq_some_iff.mp h
+      exact ((solveAction_cases registry hcs).map_withConstructionNormal _ _).bounded hnext
+  | solvePremise t l =>
+      obtain ⟨cs, hcs, rfl⟩ := Option.map_eq_some_iff.mp h
+      exact ((solvePremise_cases registry hcs).map_withConstructionNormal _ _).bounded hnext
   | _ =>
       simp only [checkReductionFromR] at h
       exact checkReductionFrom_bounds registry hnext h

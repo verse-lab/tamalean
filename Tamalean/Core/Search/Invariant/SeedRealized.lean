@@ -160,8 +160,9 @@ theorem CaseOf.realizes {registry : GRuleRegistry Sig} [RegistryEvidence registr
     {tv : Sig.TermValuation} {iv : TimeValuation} {π : Nat → Nat → Option (Nat × Nat)}
     (hall : ∀ d ∈ c.2, d.isLast = false → d.holds registry dt tv iv π) :
     ∃ tv' : Sig.TermValuation, ∀ d ∈ ctx, d.isLast = false → d.holds registry dt tv' iv π := by
-  rcases h with h | ⟨-, _, _, _, _, -, -, rfl⟩
+  rcases h with (h | ⟨c₀, h₀, _, _, _, _, -, -, rfl⟩) | ⟨-, _, _, _, _, -, -, rfl⟩
   · exact h.realizes hall
+  · exact h₀.realizes fun d hd => hall d (List.mem_append_right _ hd)
   · exact ⟨tv, fun d hd => hall d (List.mem_append_right _ hd)⟩
 
 /-- **A realization of a case of a reduction realizes its context**, under the same time valuation
@@ -175,14 +176,20 @@ theorem CaseOf.realizes_all {registry : GRuleRegistry Sig} [RegistryEvidence reg
     {tv : Sig.TermValuation} {iv : TimeValuation} {π : Nat → Nat → Option (Nat × Nat)}
     (hall : ∀ d ∈ c.2, d.holds registry dt tv iv π) :
     ∃ tv' : Sig.TermValuation, ∀ d ∈ ctx, d.holds registry dt tv' iv π := by
-  rcases h with h | ⟨-, _, _, _, _, -, -, rfl⟩
-  · obtain ⟨tv', h'⟩ := h.realizes (fun d hd _ => hall d hd)
+  have hrc : ∀ {c : Supply × Ctx Sig}, ReductionCase registry sources next ctx c →
+      (∀ d ∈ c.2, d.holds registry dt tv iv π) →
+      ∃ tv' : Sig.TermValuation, ∀ d ∈ ctx, d.holds registry dt tv' iv π := by
+    intro c h hall
+    obtain ⟨tv', h'⟩ := h.realizes (fun d hd _ => hall d hd)
     refine ⟨tv', fun d hd => ?_⟩
     cases hl : d.isLast
     · exact h' d hd hl
     · cases d with
       | last u => exact h.last_holds hall hd
       | _ => cases hl
+  rcases h with (h | ⟨c₀, h₀, _, _, _, _, -, -, rfl⟩) | ⟨-, _, _, _, _, -, -, rfl⟩
+  · exact hrc h hall
+  · exact hrc h₀ fun d hd => hall d (List.mem_append_right _ hd)
   · exact ⟨tv, fun d hd => hall d (List.mem_append_right _ hd)⟩
 
 /-- **A realization of a context the checker reaches, its last positions aside, realizes the

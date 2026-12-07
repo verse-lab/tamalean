@@ -15,7 +15,9 @@ may take, over the traces the criteria keep, at the symbols their data name
 (`CriteriaData.constructionNormal`, `CriteriaData.constructionNormalAC`).  The search takes it only
 inside the closing suffix, where the leaf closer closes its one case
 (`constructionNormalCandidates`, in `tryCloseSuffixMin`), so no leaf the search reaches has such a
-condition from it.  This module shows that no move the search takes at a leaf it leaves open is
+condition from it.  A node that `solveAction` or `solvePremise` inserts at the head of a table's
+normal-form pattern has its condition from the insertion (`Checker.withConstructionNormal`), which
+is no marking.  This module shows that no move the search takes at a leaf it leaves open is
 one (`unmarked_of_mem_acceptedMoves`): no generator of `rankedMoves` proposes it, tier by tier, as
 the walk over the same generators in `SearchConcrete.lean` shows of their data.
 -/

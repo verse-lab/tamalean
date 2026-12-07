@@ -7,16 +7,17 @@ public import Tamalean.Core.Search.PremiseSources
 # Where the normal-form conditions of a leaf the search reaches come from, by head
 
 A normal-form condition (`Constraint.irreducible`, `Constraint.irreducibleAC`) of a leaf the
-search reaches has one of three origins (`NormalHeads.lean`): a split by variants, which writes
-`irreducible` at an instance of a normal-form pattern of a case of one of the carrier's tables; a
-case of a graph source, which brings the conditions of its leaf, renamed; and the marking of a
-construction node, which the search takes only in a plan that closes the leaf.  This module keeps
-track of the kind and the head of every such condition (`Constraint.normalHead?`) along the
-search's moves.
+search reaches has one of four origins (`NormalHeads.lean`): a split by variants, which writes
+`irreducible` at an instance of a normal-form pattern of a case of one of the carrier's tables; the
+insertion of a construction node by `solveAction` or `solvePremise`, which writes it at the node's
+conclusion where its symbol heads such a pattern; a case of a graph source, which brings the
+conditions of its leaf, renamed; and the marking of a construction node, which the search takes
+only in a plan that closes the leaf.  This module keeps track of the kind and the head of every
+such condition (`Constraint.normalHead?`) along the search's moves.
 
-* **A split** writes `irreducible` at the head of a table's normal-form pattern
-  (`TableKindHead`): Diffie–Hellman's `exp`, a ground equation's `verify`.  Never a condition up
-  to the arrangement of AC factors.
+* **A split** and **the insertion of a construction node** write `irreducible` at the head of a
+  table's normal-form pattern (`TableKindHead`): Diffie–Hellman's `exp`, a ground equation's
+  `verify`.  Never a condition up to the arrangement of AC factors.
 * **A graph source** brings a condition at a head of its goal's own conditions, which the using
   context has already (`GraphSource.normalHead_found`), at a head a split writes, or at a head of
   its own (`GraphSource.BringsHead`).
@@ -47,6 +48,20 @@ Diffie–Hellman's `exp`, whose cases say that `exp(?0, ?1)` is irreducible, and
 head, whose table has the bare application for its normal-form pattern. -/
 def _root_.Tamalean.Core.GTheory.TableNormalHead (T : GTheory Sig) (f : Sig.FunSym) : Prop :=
   ∃ V ∈ T.variants, ∃ c ∈ V.cases, ∃ qs, GTermPattern.func f qs ∈ c.normal
+
+/-- **A symbol the search's test finds at the head of a normal-form pattern of a table is one**
+(`GTheory.tableNormalHeadB`). -/
+theorem tableNormalHead_of_B {T : GTheory Sig} {f : Sig.FunSym} (h : T.tableNormalHeadB f = true) :
+    T.TableNormalHead f := by
+  unfold GTheory.tableNormalHeadB at h
+  simp only [List.any_eq_true] at h
+  obtain ⟨V, hV, c, hc, p, hp, hpf⟩ := h
+  cases p with
+  | func g qs =>
+      simp only [decide_eq_true_eq] at hpf
+      subst hpf
+      exact ⟨V, hV, c, hc, qs, hp⟩
+  | _ => simp at hpf
 
 /-- **A kind and a head at which a split by variants writes a normal-form condition**:
 `irreducible`, never up to the arrangement of AC factors, at the head of a normal-form pattern of a
@@ -405,7 +420,8 @@ theorem SearchReachable.normalOrigins {registry : GRuleRegistry Sig} {D : Criter
     (normalOriginInv registry.theory D.graphSources []).Holds l.ctx :=
   SearchReachable.holds ht (normalOrigins_keeps registry ht.normalApplied hsrc [])
     (normalOrigins_rewrites registry _ []) (normalOrigins_replaces registry ht.normalApplied _ [])
-    (normalOrigins_respells registry.theory _ []) (fun h hc => h.normalOrigins hsrc hc) hs
+    (normalOrigins_respells registry.theory _ []) (fun hg _ => .inl ⟨rfl, tableNormalHead_of_B hg⟩)
+    (fun h hc => h.normalOrigins hsrc hc) hs
     (normalOriginInv_of_noNormalForm h₀) hl
 
 /-! ## The entries of a source table and of a table of premise goals -/
@@ -428,7 +444,8 @@ theorem checkLeafPlan_normalOrigins {registry : GRuleRegistry Sig} [RegistryEvid
   have hholds := (checkLeafPlan_reachedUnmarked hd h l hl).holds ht
     (normalOrigins_keeps registry ht.normalApplied hsrc H)
     (normalOrigins_rewrites registry _ H) (normalOrigins_replaces registry ht.normalApplied _ H)
-    (normalOrigins_respells registry.theory _ H) (fun h hc => h.normalOrigins hsrc hc)
+    (normalOrigins_respells registry.theory _ H) (fun hg _ => .inl ⟨rfl, tableNormalHead_of_B hg⟩)
+    (fun h hc => h.normalOrigins hsrc hc)
     (fun c hc => (h₀ c hc).mono fun k hk => hk.elim .inl fun hk => .inr (.inr hk))
   refine (hholds c hc).mono fun k hk => ?_
   rcases hk with hk | ⟨g, hg, -⟩ | hk

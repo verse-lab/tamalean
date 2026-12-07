@@ -376,14 +376,16 @@ private def knowsFresh : Ctx S :=
 
 /-- **The sources of a fresh name by the rules**, the origin of its logging (`solveAction`): one
 case per rule that logs `KU`, each with the search's leaf test without the patterns and with them:
-the pattern closes the constructions `ku_exp`, `ku_mult` and `ku_inv`, which nothing else closes;
-a clash of sorts closes the constructions of the constants `one` and `DH_neutral` and of a
-pair. -/
+the pattern closes the constructions `ku_mult` and `ku_inv`, which nothing else closes; the
+construction `ku_exp` comes with its normal-form condition, as the origin inserts it
+(`withConstructionNormal`), so the clash of a fresh name with an irreducible exponentiation closes
+it without the pattern too (`irreducibleHead`); a clash of sorts closes the constructions of the
+constants `one` and `DH_neutral` and of a pair. -/
 example : ((checkReductionR registry D knowsFresh (.solveAction ⟨0⟩ (.KU (mv 0)))).getD []).map
     (fun c => (stepRules c, checkCloserR registry { D with patterns := [] } c,
       checkCloserR registry D c)) =
     [(["coerce"], false, false), (["pub"], false, false), (["gen_fresh", "fr"], false, false),
-      (["ku_exp"], false, true), (["ku_mult"], false, true), (["ku_inv"], false, true),
+      (["ku_exp"], true, true), (["ku_mult"], false, true), (["ku_inv"], false, true),
       (["ku_one"], true, true), (["ku_DH_neutral"], true, true), (["ku_pair"], true, true)] := by
   decide +kernel
 
@@ -555,8 +557,9 @@ A name that no rule sends is secret.  The search asks where the attacker's `KU(~
 a `coerce` of a received message, of which there is none; `pub` and `gen_fresh`, which do not
 make a name a rule generated; and a construction at a symbol of the theory that cancels to `~n`,
 whose arguments' `KU` are goals of the same kind without end.  The criteria keep no trace with
-such a construction, and the pattern closes those cases: three under Diffie-Hellman (`ku_exp`,
-`ku_mult`, `ku_inv`), one under xor (`ku_xor`).  This is the search with the rules alone: the
+such a construction, and the pattern closes those cases: two under Diffie-Hellman (`ku_mult`,
+`ku_inv`), where the node of `ku_exp` comes with its normal-form condition, which closes its case
+(`irreducibleHead`), and one under xor (`ku_xor`).  This is the search with the rules alone: the
 model's source table, which the frontend registers and the tactics read, has the entry of a fresh
 name, computed with the same criteria, whose patterns close these cases inside it; with it, the
 plan reads the entry and has five nodes. -/
@@ -568,7 +571,7 @@ local instance (priority := high) : DefaultGraphSourcesUnderCriteria XorSecret.r
 
 set_option tamalean.certifyStats true in
 /--
-info: certify: plan of 14 nodes, 8 leaves, all by a reflected closer: sortConflict ×1, freshTwiceClash ×1, forbidden pattern 0 ×3, atomDistinctClash ×2, sortedClash ×1, 0 eager splits, 0 merges, checked over non-redundant traces
+info: certify: plan of 14 nodes, 8 leaves, all by a reflected closer: sortConflict ×1, freshTwiceClash ×1, irreducibleHead ×1, forbidden pattern 0 ×2, atomDistinctClash ×2, sortedClash ×1, 0 eager splits, 0 merges, checked over non-redundant traces
 ---
 info: certify: census: solveAction 3, solvePremise 2, openExistsAction 1; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 -/

@@ -1336,7 +1336,10 @@ normal-form condition N1 for the instances of a construction rule: `construction
 (`constructionNormalMoves`) where the leaf closer closes its one case.  The node then concludes
 an irreducible application of its symbol, or one up to the arrangement of AC factors, which the
 context equates with a term of another head (`Checker.irreducibleHead`): a `ku_inv` or a `ku_mult`
-node that would conclude `KU(exp(?0, ?1))`, say. -/
+node that would conclude `KU(exp(?0, ?1))`, say.  A node at the head of a table's normal-form
+pattern (`exp`) that `solveAction` or `solvePremise` inserts has its condition from the insertion
+(`Checker.withConstructionNormal`), so the marks here are at the other symbols the data name, and
+at a node such a head that another reduction placed. -/
 @[expose] def constructionNormalCandidates (registry : GRuleRegistry Sig)
     (D : CriteriaData Sig) (next : Supply) (ctx : Ctx Sig) : List (Plan Sig) :=
   (constructionNormalMoves registry D ctx).filterMap fun r =>
@@ -1383,29 +1386,22 @@ syntactic closer prunes the others, `prunedCasesR`, as the checker does). -/
   (injectiveEdges registry ctx ++ injectiveMonos registry ctx).filterMap fun r =>
     (prunedCasesR registry D next ctx r).map fun cs => Plan.reduce r (cs.map fun _ => .close .contra)
 
-/-- **The closing suffix as the search tries it** at `ctx`, whose supply is `next`: the suffix's
-chain (`suffixCandidates`) only where a collision of fresh values is pending (`pendingFresh`: two
-steps take one fresh name at slots the context does not identify), and else only the plans that
-mark a construction node irreducible (`constructionNormalCandidates`), each kept where the search
-keeps it (`planKept`).  The chain closes a leaf when its collisions, the merges and decompositions
-they allow, and its single-case chases reach a contradiction, which takes a collision almost
-always: on WireGuard's forward secrecy at fuel 36 the chain is tried at 18608 leaves and closes 45,
-every one with a collision pending, which 758 of them have.  Its phases and its leaf test were a
-third of the search's time there.  A leaf the chain would have closed without a pending collision
-is left to the search's moves.
-
-First of all it tries Tamarin's contradiction to injective fact instances (`injectivePlans`: an
-edge of an injective fact and a node with an instance of the same first argument strictly between
-its ends), which Tamarin asks with its other contradictions
-(`nonInjectiveFactInstances`, `Contradictions.hs:185-210`). -/
+/-- **The closing suffix as the search tries it** at `ctx`, whose supply is `next`: first
+Tamarin's contradiction to injective fact instances (`injectivePlans`: an edge of an injective fact
+and a node with an instance of the same first argument strictly between its ends), which Tamarin
+asks with its other contradictions (`nonInjectiveFactInstances`, `Contradictions.hs:185-210`);
+then the plans that mark a construction node irreducible where the leaf closer closes its one case
+(`constructionNormalCandidates`); each the first the search keeps (`planKept`).  The chain of
+collisions, merges and single-case chases that the step tactics try first (`tryCloseSuffixMin`) is
+not tried here: it closes a leaf where a collision of fresh values is pending, and the step's
+simplification takes the pending collisions (`collisionMoves`) before it asks for a contradiction,
+as Tamarin's simplifier merges the steps that take one fresh name (`enforceNodeUniqueness`,
+`lib/theory/src/Theory/Constraint/Solver/Simplify.hs:179`) before its next step asks
+(`isFinished`).  Once the step took the collisions, the chain closed no leaf of the test suite or
+the examples (measured 2026-12-07). -/
 @[expose] def closingSuffix (registry : GRuleRegistry Sig)
     (D : CriteriaData Sig) (next : Supply) (ctx : Ctx Sig) : Option (Plan Sig) :=
   match (injectivePlans registry D next ctx).find? (planKept registry D next ctx) with
-  | some p => some p
-  | none =>
-  let chain := if (pendingFresh registry ctx).isEmpty then []
-    else suffixCandidates registry next ctx D.eagerSubstitution
-  match chain.find? (planKept registry D next ctx) with
   | some p => some p
   | none => (constructionNormalCandidates registry D next ctx).find?
       (planKept registry D next ctx)
@@ -1421,16 +1417,7 @@ theorem closingSuffix_kept {registry : GRuleRegistry Sig}
   · rename_i q hq
     cases h
     exact List.find?_some hq
-  cases hq : (if (pendingFresh registry ctx).isEmpty then []
-      else suffixCandidates registry next ctx D.eagerSubstitution).find?
-        (planKept registry D next ctx) with
-  | some q =>
-      simp only [hq, Option.some.injEq] at h
-      subst h
-      exact List.find?_some hq
-  | none =>
-      simp only [hq] at h
-      exact List.find?_some h
+  · exact List.find?_some h
 
 /-! ### A substitution the kernel does not need
 
@@ -2047,7 +2034,8 @@ inductive SearchStep (Sig : GProtocolSignature) where
 
 /-- **The contradiction the search finds at a leaf** `ctx`, whose supply is `next`, with the plan
 that closes it: its leaf test or a forbidden pattern of the criteria (`patternCloses`), which
-close the leaf at once, and else the closing suffix, where a collision of fresh values is pending
+close the leaf at once, and else the closing suffix: Tamarin's contradiction to injective fact
+instances, then a construction node marked irreducible whose one case the leaf test closes
 (`closingSuffix`).  Tamarin's `contradictions`
 (`lib/theory/src/Theory/Constraint/Solver/Contradictions.hs:93`), which its step asks first
 (`isFinished`, `lib/theory/src/Theory/Constraint/Solver/ProofMethod.hs:508`). -/
@@ -2078,6 +2066,15 @@ the chain at the top of its case's plan where it has one case, and else settles 
 top of each case's plan, at the case, `settleChain`); or the open leaves of the cases that fail,
 each with the step on its path (`combineBranches`); or none, where a case was not explored.
 
+Where the search's leaf test or a forbidden pattern of the criteria closes `ctx`, the plan is that
+leaf, the move and the plans of its cases left out.  Inside a step the simplification takes its
+moves before it asks for a contradiction (`Step.lean`, `settleWith`), as Tamarin's simplifier does,
+so a move may stand at a context the test closes: the merge of two steps of different rules that
+take one fresh name, all of whose cases the checker's syntactic closer closes, say.  The plan
+leaves it out, as `dropStep` leaves out a one-case step whose case's plan checks without it, and a
+chain of one-case steps above it can then be left out too (`settleChain`).  Untrusted: the leaf
+is emitted only where that test accepts it.
+
 The plan is computed when it is asked for (a `Thunk`), and its cases' plans with it: a search
 that fails anywhere fails at its root, with its leaves, and its plans are never asked for, so a
 subtree that closes below a step whose other case fails costs no minimisation.  A search that
@@ -2093,7 +2090,8 @@ its root (`settleChain`). -/
   | .error ls => .error ls
   | .ok subs =>
       if subs.length == cases.length then
-        .ok (Thunk.mk fun _ => foundStep registry D r cases (subs.map (·.get)))
+        .ok (Thunk.mk fun _ => if leafCloses registry ctx || patternCloses D ctx
+          then ⟨[], .close .contra⟩ else foundStep registry D r cases (subs.map (·.get)))
       else .error []
 
 /-! ## What the step tactics ask

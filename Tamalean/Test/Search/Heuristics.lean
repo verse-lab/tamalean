@@ -27,12 +27,12 @@ namespace Tamalean.Test.Search.Heuristics
 /-! ## The model steps by any accepted move -/
 
 /-- **The weak form of the model's step**: any member of `acceptedMoves` is a step, whatever the
-heuristic puts first.  A proof that needs the first move would undo this. -/
+heuristic puts first, and whether or not the search closes the leaf at once.  A proof that needs
+the first move would undo this. -/
 example {Sig : GProtocolSignature} {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
     {ctx₀ : Ctx Sig} {l : Search.OpenLeaf Sig} {r : Reduction Sig}
     {cases : List (Supply × Ctx Sig)} {k : Nat} {c : Supply × Ctx Sig}
     (hl : Search.SearchReachable registry D ctx₀ l)
-    (hopen : Search.searchCloses registry D l.next l.ctx = false)
     (hmem : (r, cases) ∈ Search.acceptedMoves registry D l.ctx l.memo l.next)
     (hk : cases[k]? = some c) :
     Search.SearchReachable registry D ctx₀
@@ -40,7 +40,7 @@ example {Sig : GProtocolSignature} {registry : GRuleRegistry Sig} {D : CriteriaD
         memo := Search.Memo.atCase registry D l.next l.ctx
           (Search.Memo.step registry D l.ctx l.memo r l.next) r c,
         fuelOut := false, path := l.path ++ [⟨l.next, l.ctx, r, k, cases.length⟩] } :=
-  .step hl hopen hmem hk
+  .step hl hmem hk
 
 /-! ## The order -/
 
