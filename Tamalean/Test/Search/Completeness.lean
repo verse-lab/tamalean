@@ -2498,6 +2498,84 @@ example {Sig : GProtocolSignature} {registry : GRuleRegistry Sig}
   cases hr with
   | facts cert hc hrep hfr hku hnr hT => exact old S ho ⟨cert, hc, hrep, hfr, hku, hnr, .inl hT⟩ hf
 
+section ReducibleAsMain
+
+open Tamalean.Core.Refutation.Checker Tamalean.Core.Refutation.SolvedForm
+
+variable {Sig : GProtocolSignature}
+
+/-- The residual cases eager substitution leaves, as main states them before the narrowing of
+`unnormal`. -/
+inductive MainSubstitutedResidual (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Prop where
+  | sorted (f : Sig.FunSym) (ps : List Sig.GTermPattern) (x : TermMetaId)
+      (c : GTermCondition Sig.toGTermSignature) :
+      Constraint.irreducible (.func f ps) ∈ ctx →
+      (x ∈ (GTermPattern.func f ps).metas ∨ ∃ m ∈ (GTermPattern.func f ps).metas,
+        x ∈ (defsSubst (ctxDefs registry.theory ctx) m).metas) →
+      Constraint.termCondition c ∈ ctx → condPattern c = .metaVar x →
+      appliesSymbol (defsSubst (ctxDefs registry.theory ctx) x) = true →
+      SortResidual registry ctx c → MainSubstitutedResidual registry ctx
+  | unnormal (f : Sig.FunSym) (ps : List Sig.GTermPattern) (a : Sig.GTermPattern) :
+      Constraint.irreducible (.func f ps) ∈ ctx → a ∈ ps →
+      registry.theory.normTerm ((resolvedIn registry ctx a).encodeMetas
+          (normalOffset registry ctx (.func f ps))) ≠
+        (resolvedIn registry ctx a).encodeMetas (normalOffset registry ctx (.func f ps)) →
+      (∀ m ∈ (GTermPattern.func f ps).metas, ¬ Evaluable registry ctx m) →
+      (∀ m ∈ (GTermPattern.func f ps).metas, hasDef (ctxDefs registry.theory ctx) m = true →
+        evalNormal registry.theory (defsSubst (ctxDefs registry.theory ctx) m) = false ∧
+          ∀ y ∈ (defsSubst (ctxDefs registry.theory ctx) m).metas,
+            hasDef (ctxDefs registry.theory ctx) y = false) →
+      MainSubstitutedResidual registry ctx
+
+/-- The residual cases of a reducible normal-form condition, as main states them. -/
+inductive MainReducibleResidual (registry : GRuleRegistry Sig) (sources : List (GraphSource Sig))
+    (ctx : Ctx Sig) : Prop where
+  | ac (f : Sig.FunSym) (ps : List Sig.GTermPattern) :
+      Constraint.irreducibleAC (.func f ps) ∈ ctx →
+      (∃ g ∈ sources, g.BringsHead registry.theory (true, f)) →
+      MainReducibleResidual registry sources ctx
+  | untabled (f : Sig.FunSym) (ps : List Sig.GTermPattern) :
+      Constraint.irreducible (.func f ps) ∈ ctx → variantsOf registry.theory f ps.length = none →
+      ps.length = Sig.funArity f →
+      (∃ g ∈ sources, g.BringsHead registry.theory (false, f)) →
+      MainReducibleResidual registry sources ctx
+  | substituted : MainSubstitutedResidual registry ctx → MainReducibleResidual registry sources ctx
+
+/-- Each narrowed residual case is one of main's: `unnormal` only adds the premise that no case of
+the table that the check's values take matches the resolved arguments (`ResolvedCase`). -/
+theorem MainReducibleResidual.of_narrowed {registry : GRuleRegistry Sig}
+    {sources : List (GraphSource Sig)} {ctx : Ctx Sig}
+    (h : ReducibleResidual registry sources ctx) : MainReducibleResidual registry sources ctx := by
+  cases h with
+  | ac f ps h₁ h₂ => exact .ac f ps h₁ h₂
+  | untabled f ps h₁ h₂ h₃ h₄ => exact .untabled f ps h₁ h₂ h₃ h₄
+  | substituted h =>
+      cases h with
+      | sorted f ps x c h₁ h₂ h₃ h₄ h₅ h₆ => exact .substituted (.sorted f ps x c h₁ h₂ h₃ h₄ h₅ h₆)
+      | unnormal f ps a h₁ h₂ h₃ h₄ h₅ _ => exact .substituted (.unnormal f ps a h₁ h₂ h₃ h₄ h₅)
+
+/-- **The gap `reducible` as main stated it gives the narrowed one**: the narrowing adds only the
+premise `¬ ResolvedCase` to the residual case `unnormal`. -/
+example {registry : GRuleRegistry Sig}
+    (old : ∀ {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig}
+      {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
+      {F : DeductionOrder.FreshRequirements registry R.deduction.deduction},
+      Scope registry D ctx₀ heads R F → ∀ {l : OpenLeaf Sig}, OpenReachable registry D ctx₀ l →
+      MainReducibleResidual registry D.graphSources l.ctx → ∀ {p : Sig.GTermPattern},
+      leafFailure registry D lemmas l = .ok (some (.equations (.reducible p))) →
+        HasMove registry D l) :
+    ∀ {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig}
+      {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
+      {F : DeductionOrder.FreshRequirements registry R.deduction.deduction},
+      Scope registry D ctx₀ heads R F → ∀ {l : OpenLeaf Sig}, OpenReachable registry D ctx₀ l →
+      ReducibleResidual registry D.graphSources l.ctx → ∀ {p : Sig.GTermPattern},
+      leafFailure registry D lemmas l = .ok (some (.equations (.reducible p))) →
+        HasMove registry D l := by
+  intro _ _ _ _ _ _ S _ ho hr _ hf
+  exact old S ho (.of_narrowed hr) hf
+
+end ReducibleAsMain
+
 /-- info: (7, 0) -/
 #guard_msgs in
 #eval markedFields ``CarrierCertificate

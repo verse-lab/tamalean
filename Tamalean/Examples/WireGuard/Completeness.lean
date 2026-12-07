@@ -353,14 +353,37 @@ theorem reducibleResidual_substituted {ctx : Ctx protocolSig}
   ReducibleResidual.substituted_of_tables (D := D) registry_tableLaws tableScope
     registry_premiseTableScope rfl h
 
-/-- Why a residual case `unnormal` can remain where the definitions are substituted: the checker
-writes `?2 = ?3·~4` in normal form, its metavariables read as names after the condition's, but the
-check reads `?3` as a name above every name of the condition, and a product orders its factors by
-their names, so `?3·~4` read so is no normal form. -/
+/-- Why an argument's resolution need not be a normal form where the definitions are substituted
+(the residual case `unnormal` asks it): the checker writes `?2 = ?3·~4` in normal form, its
+metavariables read as names after the condition's, but the check reads `?3` as a name above every
+name of the condition, and a product orders its factors by their names, so `?3·~4` read so is no
+normal form. -/
 example : normPat registry.theory (.func .mult [.metaVar ⟨3⟩, .fresh 4]) =
       .func .mult [.metaVar ⟨3⟩, .fresh 4] ∧
     registry.theory.normTerm (.func .mult [.fresh 8, .fresh 4]) =
       .func .mult [.fresh 4, .fresh 8] := by
+  decide +kernel
+
+/-- Why that is no residual case: at `irreducible (exp(?1, ?2))` with `irreducible (exp('g', ?0))`,
+`?1 = exp('g', ?0)` and `?2 = ?3·~4`, the case of a tower of exponentiations, which the check's
+values take, has the argument patterns `exp(?0, ?1)` and `?2`, and matches the resolved arguments
+`exp('g', ?0)` and `?3·~4` as they stand (`ResolvedCase`), whatever order the check's names give
+the factors of `?3·~4`.  So the closer of irreducible applications reads a case that rewrites the
+application (`rewritingVariant`), and closes the leaf, as the proof now reads
+(`reducible_residual`). -/
+example : rewritingVariant registry.theory [.func .exp [.const "g", .metaVar ⟨0⟩]] .exp
+    [.func .exp [.const "g", .metaVar ⟨0⟩], .func .mult [.metaVar ⟨3⟩, .fresh 4]] = true := by
+  decide +kernel
+
+/-- Where a residual case `unnormal` is left: no case of the table that the check's values take
+matches the resolved arguments, as where a case's argument pattern reads the order of a product's
+factors.  The argument patterns of the cases of WireGuard's tables, those of `exp` and of `verify`,
+apply neither `mult` nor `inv`: they are metavariables, `one`, `DH-neutral`, `exp(?0, ?1)` and
+`aead(?0, ?1, ?3, ?2)`. -/
+example : (registry.theory.variants.flatMap fun V => V.cases.flatMap (·.args)).eraseDups =
+    [.metaVar ⟨0⟩, .func .one [], .func .DH_neutral [], .metaVar ⟨1⟩,
+      .func .exp [.metaVar ⟨0⟩, .metaVar ⟨1⟩], .metaVar ⟨2⟩,
+      .func .aead [.metaVar ⟨0⟩, .metaVar ⟨1⟩, .metaVar ⟨3⟩, .metaVar ⟨2⟩], .metaVar ⟨3⟩] := by
   decide +kernel
 
 /-- **WireGuard's criteria are in the scope**: the built-in criteria over Diffie–Hellman, with their
