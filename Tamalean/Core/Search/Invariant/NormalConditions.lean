@@ -287,6 +287,7 @@ theorem normalConditions_rewrites (registry : GRuleRegistry Sig) :
         rfl
   renameSlot _ h := LocalInv.holds_map_slots
     (LocalInv.keptBySlots_of_normal (fun k hk => by simpa [normalConditionsInv] using hk) id) _ _ h
+  drop _ h := LocalInv.drop_of_const (fun h => h) h
 
 /-- **Every replacement keeps the invariant**: the normal-form conditions it adds are written as
 the checker writes them (`ReplaceFits.normal`). -/

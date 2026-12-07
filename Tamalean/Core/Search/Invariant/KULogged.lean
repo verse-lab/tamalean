@@ -448,6 +448,24 @@ theorem kuLogged_rewrites (registry : GRuleRegistry Sig) :
   substitute hf hk := holds_kuLoggedInv.mpr
     (kuPremisesLogged_substitute registry hf (holds_kuLoggedInv.mp hk))
   renameSlot {_ s t} _ h := LocalInv.holds_map_slots kuLoggedInv_keptBySlots s t h
+  drop {C x t} hf hk := fun c hc s n hn l u hl => by
+    subst hn
+    obtain ⟨hcC, hxc⟩ := mem_filter_drop hf hc
+    obtain ⟨B, j, hB, hu, ho⟩ := hk _ hcC s n rfl l u hl
+    have hxu : x ∉ (GActionPattern.KU u).metas := by
+      have := Node.not_mem_metas_premise (n := n) hxc hl
+      simpa using this
+    have hxB := not_mem_metas_of_observed (hf.2 _ hB (by
+      cases he : isSubstEquation _ _ (Constraint.observed B j)
+      · rfl
+      · exact absurd (cat_of_isSubstEquation he) (by simp [Constraint.observed, Constraint.cat])))
+    refine ⟨B, j, mem_filter_drop_of_cat hB (by simp [Constraint.observed, Constraint.cat]),
+      evalT_eq_of_dropDefinition hf (fun _ => GActionPattern.evalT_update_of_not_mem hxu)
+        (fun _ => GActionPattern.evalT_update_of_not_mem hxB) hu, ?_⟩
+    rcases ho with ho | ⟨k, l', ho | ho⟩
+    · exact .inl (mem_filter_drop_of_cat ho (by simp [Constraint.ltIdx, Constraint.cat]))
+    · exact .inr ⟨k, l', .inl (mem_filter_drop_of_cat ho (by simp [Constraint.cat]))⟩
+    · exact .inr ⟨k, l', .inr (mem_filter_drop_of_cat ho (by simp [Constraint.cat]))⟩
 
 /-- **Every replacement keeps the invariant**: it keeps every node, observation, ordering, edge
 and chain, and every solution of its equations solves those of its context

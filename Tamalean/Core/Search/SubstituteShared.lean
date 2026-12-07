@@ -536,6 +536,21 @@ theorem substCtxShared?_eq_none_iff {T : GTheory Sig} {x : TermMetaId} {t : Sig.
 
 /-! ## The case the search takes -/
 
+/-- **The drop leaves a context as long only where it leaves it as it is.** -/
+theorem dropDefinition_eq_of_length {x : TermMetaId} {t : Sig.GTermPattern} {C : Ctx Sig}
+    (h : (dropDefinition x t C).length = C.length) : dropDefinition x t C = C := by
+  rcases dropDefinition_cases x t C with he | ⟨he, -⟩
+  · exact he
+  · rw [he] at h ⊢
+    exact List.filter_eq_self.mpr (List.length_filter_eq_length_iff.mp h)
+
+/-- The drop of a context that differs from `D` and is as long as `D` is not `D`. -/
+theorem dropDefinition_ne {x : TermMetaId} {t : Sig.GTermPattern} {C D : Ctx Sig}
+    (hne : C ≠ D) (hlen : C.length = D.length) : dropDefinition x t C ≠ D := by
+  intro heq
+  have hl : (dropDefinition x t C).length = C.length := by rw [heq, hlen]
+  exact hne ((dropDefinition_eq_of_length hl).symm.trans heq)
+
 /-- **The case the search takes is the checker's one case, where that case is not the context**:
 `substituteCase?` gives `c` exactly where `checkSubstituteReduction` gives the one case `c` and `c`
 differs from the context, as the search compared them. -/
@@ -557,30 +572,54 @@ theorem substituteCase?_eq_some {registry : GRuleRegistry Sig} {next : Supply} {
       cases h : substCtxShared? registry.theory x t ctx with
       | none =>
           rw [h] at hget
-          simp only [Option.map_none, reduceCtorEq, false_iff, not_and]
-          rintro rfl
-          simpa using hget.symm
+          simp only [Option.getD_none] at hget
+          rw [← hget]
+          dsimp only
+          split
+          · rename_i hl
+            simp only [beq_iff_eq] at hl
+            simp only [reduceCtorEq, false_iff, not_and, not_not]
+            rintro rfl
+            exact dropDefinition_eq_of_length hl
+          · rename_i hl
+            simp only [beq_iff_eq] at hl
+            simp only [Option.some.injEq]
+            constructor
+            · rintro rfl
+              exact ⟨rfl, fun he => hl (by simp only at he; rw [he])⟩
+            · rintro ⟨rfl, -⟩
+              rfl
       | some c' =>
           rw [h] at hget hnone
           simp only [Option.getD_some] at hget
           simp only [reduceCtorEq, false_iff] at hnone
-          simp only [Option.map_some, Option.some.injEq]
+          simp only [Option.some.injEq]
+          have hlen : c'.length = ctx.length := by rw [hget, List.length_map]
           constructor
           · rintro rfl
-            exact ⟨by rw [hget], by simpa [hget] using hnone⟩
+            refine ⟨by rw [hget], dropDefinition_ne ?_ hlen⟩
+            rw [hget]
+            exact hnone
           · rintro ⟨rfl, -⟩
             rw [hget]
     · simp only [hd, Bool.false_eq_true, ↓reduceIte]
       by_cases hb : ctx.any (hasSubstEquationBelow registry.theory x t) = true
       · simp only [hb, ↓reduceIte, substCtxShared?_getD, Option.some.injEq, List.cons.injEq,
           and_true]
-        constructor
-        · rintro rfl
-          refine ⟨rfl, fun heq => ?_⟩
-          have := congrArg List.length heq
-          simp [Supply.case] at this
-        · rintro ⟨rfl, -⟩
-          rfl
+        split
+        · rename_i hif
+          simp only [Bool.and_eq_true, beq_iff_eq] at hif
+          simp only [reduceCtorEq, false_iff, not_and, not_not]
+          rintro rfl
+          exact hif.2
+        · rename_i hif
+          simp only [Bool.and_eq_true, beq_iff_eq, not_and] at hif
+          simp only [Option.some.injEq]
+          constructor
+          · rintro rfl
+            exact ⟨rfl, fun he => by simp only at he; exact hif (by rw [he]) he⟩
+          · rintro ⟨rfl, -⟩
+            rfl
       · simp [hb]
 
 end Tamalean.Core.Refutation.Search

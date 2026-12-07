@@ -32,9 +32,12 @@ normalizer, so each holds exactly when it does with `?x` replaced
   instance under the normal forms of the valuation's values; otherwise the constraint is left
   as it is.
 
-The realization keeps its valuations and its provider assignment.  The case of the reduction
-says exactly what the context says (`checkSubstituteReduction_iff`): the same valuations realize
-both, since the defining equation stays.
+The realization keeps its valuations and its provider assignment
+(`checkSubstituteReduction_holds`): the case drops nothing but the defining equation, where no other
+constraint reads `?x` (`dropDefinition`).  Conversely, a realization of the case realizes the
+context once `?x` is given the value of `t`, which does not mention `?x`
+(`checkSubstituteReduction_realizes`, `dropDefinition_realizes`): the defining equation then holds,
+and no other constraint read `?x` where it went.
 
 The case is not the context with constraints added, so that its supply bounds it is proved of
 it (`substitute_bounds`): a constraint with `?x` replaced has the slots it had, and the
@@ -410,6 +413,87 @@ theorem Constraint.substituteNormal_definition (T : GTheory Sig) (x : TermMetaId
     · rfl
     simp [Constraint.substitute?, Constraint.eqTerm, substFormula?, definesAt]
 
+/-! ## The defining equation dropped -/
+
+/-- **A constraint that does not read `?x` has no `?x` among the metavariables of its meaning**
+(`Constraint.termMetas`). -/
+theorem Constraint.not_mem_termMetas_of_reads {x : TermMetaId} {c : Constraint Sig}
+    (h : c.reads x = false) : x ∉ c.termMetas := by
+  cases c with
+  | node s n =>
+      simp only [Constraint.reads, List.any_eq_false, List.contains_iff_mem] at h
+      simp only [Constraint.termMetas, Node.metas, List.mem_flatMap, not_exists, not_and]
+      intro m hm hx
+      have := h m hm
+      simp_all
+  | _ => simp_all [Constraint.reads, Constraint.mentions, Constraint.termMetas]
+
+/-- What the drop keeps is the context's. -/
+theorem mem_of_mem_dropDefinition {x : TermMetaId} {t : Sig.GTermPattern} {C : Ctx Sig}
+    {c : Constraint Sig} (h : c ∈ dropDefinition x t C) : c ∈ C := by
+  unfold dropDefinition at h
+  split at h
+  · exact h
+  · exact (List.mem_filter.mp h).1
+
+/-- The drop keeps every constraint but the defining equation. -/
+theorem mem_dropDefinition {x : TermMetaId} {t : Sig.GTermPattern} {C : Ctx Sig}
+    {c : Constraint Sig} (hc : c ∈ C) (hne : isSubstEquation x t c = false) :
+    c ∈ dropDefinition x t C := by
+  unfold dropDefinition
+  split
+  · exact hc
+  · exact List.mem_filter.mpr ⟨hc, by simp [hne]⟩
+
+/-- **The two outcomes of the drop**: the context as it is, or the context without the defining
+equation, where no other constraint has `?x` among the metavariables of its meaning. -/
+theorem dropDefinition_cases (x : TermMetaId) (t : Sig.GTermPattern) (C : Ctx Sig) :
+    dropDefinition x t C = C ∨
+      (dropDefinition x t C = C.filter (fun c => !isSubstEquation x t c) ∧
+        ∀ c ∈ C, isSubstEquation x t c = false → x ∉ c.termMetas) := by
+  unfold dropDefinition
+  split
+  · exact .inl rfl
+  · rename_i h
+    refine .inr ⟨rfl, fun c hc hne => Constraint.not_mem_termMetas_of_reads ?_⟩
+    have := (List.any_eq_false.mp (Bool.eq_false_iff.mpr h)) c hc
+    simpa [hne] using this
+
+/-- **The defining equation holds once `?x` has the value of `t`**, which does not mention
+`?x`. -/
+theorem isSubstEquation_holds (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
+    {x : TermMetaId} {t : Sig.GTermPattern} (hx : x ∉ t.metas) {c : Constraint Sig}
+    (hc : isSubstEquation x t c = true) (tv : Sig.TermValuation) (iv : TimeValuation) :
+    c.holds registry dt (Function.update tv x (t.eval tv)) iv π := by
+  have ht : t.eval (Function.update tv x (t.eval tv)) = t.eval tv :=
+    GTermPattern.eval_congr t fun m hm =>
+      Function.update_of_ne (fun h => hx (by rw [← h]; exact hm)) _ _
+  simp only [isSubstEquation, Bool.or_eq_true, decide_eq_true_eq] at hc
+  rcases hc with rfl | rfl
+  · rw [eqTerm_holds_iff, ht]
+    simp [GTermPattern.eval]
+  · rw [eqTerm_holds_iff, ht]
+    simp [GTermPattern.eval]
+
+/-- **A realization of what the drop keeps realizes the context, with `?x` given the value of
+`t`**: the defining equation then holds (`isSubstEquation_holds`), and every other constraint, which
+does not read `?x` where the equation goes, holds as it did.  Where the drop keeps everything, the
+valuation stays.  Stated for the constraints that pass a test `Q` that every defining equation
+passes, so that it serves for a realization with the last positions aside. -/
+theorem dropDefinition_realizes (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
+    {x : TermMetaId} {t : Sig.GTermPattern} (hx : x ∉ t.metas) {C : Ctx Sig}
+    {Q : Constraint Sig → Prop} {tv : Sig.TermValuation} {iv : TimeValuation}
+    (h : ∀ c ∈ dropDefinition x t C, Q c → c.holds registry dt tv iv π) :
+    ∃ tv' : Sig.TermValuation, ∀ c ∈ C, Q c → c.holds registry dt tv' iv π := by
+  rcases dropDefinition_cases x t C with he | ⟨he, hrest⟩
+  · exact ⟨tv, fun c hc => h c (by rw [he]; exact hc)⟩
+  · refine ⟨Function.update tv x (t.eval tv), fun c hc hq => ?_⟩
+    cases hs : isSubstEquation x t c
+    · refine (Constraint.holds_congr registry dt iv c fun m hm => ?_).mpr
+        (h c (mem_dropDefinition hc hs) hq)
+      exact Function.update_of_ne (fun h => hrest c hc hs (by rw [← h]; exact hm)) _ _
+    · exact isSubstEquation_holds registry dt hx hs tv iv
+
 /-- What the plan's position holds, the context has. -/
 theorem any_getElem?_or_any {α : Type _} (l : List α) (p : α → Bool) (i : Nat) :
     ((l[i]?).any p || l.any p) = l.any p := by
@@ -421,6 +505,83 @@ theorem any_getElem?_or_any {α : Type _} (l : List α) (p : α → Bool) (i : N
       · simp only [Option.any_some, hp, Bool.true_or]
         exact (List.any_eq_true.mpr ⟨c, List.mem_of_getElem? h, hp⟩).symm
 
+/-- The equation of `?x` with `t`, in either orientation, mentions `?x`; so a constraint that does
+not mention `?x` is not the equation. -/
+theorem isSubstEquation_of_not_mentions {x : TermMetaId} {t : Sig.GTermPattern}
+    {c : Constraint Sig} (h : c.mentions x = false) : isSubstEquation x t c = false := by
+  unfold isSubstEquation
+  rcases Bool.eq_false_or_eq_true (decide (c = Constraint.eqTerm (.metaVar x) t)) with h1 | h1
+  · rw [decide_eq_true_iff.mp h1] at h
+    simp [Constraint.eqTerm, Constraint.mentions, NNFFormula.termMetas, NNFFormula.toTrace,
+      FormulaAtom.toTrace, TraceFormula.termMetas, GTermPattern.metas] at h
+  rcases Bool.eq_false_or_eq_true (decide (c = Constraint.eqTerm t (.metaVar x))) with h2 | h2
+  · rw [decide_eq_true_iff.mp h2] at h
+    simp [Constraint.eqTerm, Constraint.mentions, NNFFormula.termMetas, NNFFormula.toTrace,
+      FormulaAtom.toTrace, TraceFormula.termMetas, GTermPattern.metas] at h
+  rw [h1, h2]
+  rfl
+
+/-- **A constraint that does not mention `?x` reads it only beyond a node's instance.** -/
+theorem Constraint.reads_of_not_mentions {x : TermMetaId} {c : Constraint Sig}
+    (h : c.mentions x = false) : c.reads x = c.readsBeyond x := by
+  cases c with
+  | node s n =>
+      simp only [Constraint.mentions, List.any_eq_false, List.contains_iff_mem] at h
+      simp only [Constraint.reads, Constraint.readsBeyond]
+      refine List.any_congr rfl fun m => ?_
+      simp only [Node.σ, List.getD_eq_getElem?_getD]
+      by_cases hm : m.val < n.inst.length
+      · rw [List.getElem?_eq_getElem hm, Option.getD_some]
+        have := h _ (List.getElem_mem hm)
+        simp [this, Nat.not_le.mpr hm]
+      · rw [List.getElem?_eq_none (Nat.le_of_not_lt hm), Option.getD_none]
+        simp only [GTermPattern.metas, List.contains_cons, List.contains_nil, Bool.or_false,
+          decide_eq_true (Nat.le_of_not_lt hm), Bool.true_and]
+  | _ => simp_all [Constraint.reads, Constraint.readsBeyond]
+
+/-- A constraint that does not mention `?x` is left as it is, as the checker writes it. -/
+theorem Constraint.substituteNormal_of_not_mentions (T : GTheory Sig) {x : TermMetaId}
+    (t : Sig.GTermPattern) {c : Constraint Sig} (h : c.mentions x = false) :
+    c.substituteNormal T x t = c := by
+  unfold Constraint.substituteNormal
+  simp [h]
+
+/-- A constraint that mentions `?x` is substituted as the checker writes it. -/
+theorem Constraint.substituteNormal_of_mentions (T : GTheory Sig) {x : TermMetaId}
+    (t : Sig.GTermPattern) {c : Constraint Sig} (h : c.mentions x = true) :
+    c.substituteNormal T x t = c.substituteMentioned T x t := by
+  unfold Constraint.substituteNormal Constraint.substituteMentioned
+  simp [h]
+
+/-- **The one pass is the substituted context, the same without the defining equation, and the
+test of `dropDefinition` on it.** -/
+theorem substitutePass_eq (T : GTheory Sig) (x : TermMetaId) (t : Sig.GTermPattern) :
+    ∀ ctx : Ctx Sig, substitutePass T x t ctx =
+      (ctx.map (Constraint.substituteNormal T x t),
+        (ctx.map (Constraint.substituteNormal T x t)).filter (fun c => !isSubstEquation x t c),
+        (ctx.map (Constraint.substituteNormal T x t)).any
+          (fun c => !isSubstEquation x t c && c.reads x))
+  | [] => rfl
+  | c :: cs => by
+      rw [substitutePass, substitutePass_eq T x t cs]
+      simp only [List.map_cons, List.filter_cons, List.any_cons]
+      cases hm : c.mentions x
+      · simp only [Bool.false_eq_true, ↓reduceIte,
+          Constraint.substituteNormal_of_not_mentions T t hm, isSubstEquation_of_not_mentions hm,
+          Constraint.reads_of_not_mentions hm, Bool.not_false, Bool.true_and]
+      · simp only [↓reduceIte, Constraint.substituteNormal_of_mentions T t hm]
+        cases isSubstEquation x t (c.substituteMentioned T x t) <;> simp
+
+/-- **The case the checker evaluates is the context, `?x` replaced, without the defining equation
+where nothing else reads `?x`** (`dropDefinition`), computed in one pass (`substitutePass`). -/
+theorem substituteCase_eq (T : GTheory Sig) (x : TermMetaId) (t : Sig.GTermPattern)
+    (F ctx : Ctx Sig) :
+    substituteCase T x t F ctx =
+      dropDefinition x t (F ++ ctx.map (Constraint.substituteNormal T x t)) := by
+  unfold substituteCase dropDefinition
+  rw [substitutePass_eq]
+  simp only [List.any_append, List.filter_append]
+
 /-- **The reduction as it reads the whole context**: the position the plan names is only where the
 checker looks first. -/
 theorem checkSubstituteReduction_eq {registry : GRuleRegistry Sig} {next : Supply}
@@ -428,13 +589,15 @@ theorem checkSubstituteReduction_eq {registry : GRuleRegistry Sig} {next : Suppl
     checkSubstituteReduction registry next ctx x t pos =
       if t.metas.contains x then none
       else if ctx.any (isSubstEquation x t) then
-        some [(next, ctx.map (Constraint.substituteNormal registry.theory x t))]
+        some [(next, dropDefinition x t (ctx.map (Constraint.substituteNormal registry.theory x t)))]
       else if ctx.any (hasSubstEquationBelow registry.theory x t) then
-        some [next.case registry.theory [Constraint.eqTerm (.metaVar x) t]
-          (ctx.map (Constraint.substituteNormal registry.theory x t))]
+        some [((next.case registry.theory [Constraint.eqTerm (.metaVar x) t]
+            (ctx.map (Constraint.substituteNormal registry.theory x t))).1,
+          dropDefinition x t (next.case registry.theory [Constraint.eqTerm (.metaVar x) t]
+            (ctx.map (Constraint.substituteNormal registry.theory x t))).2)]
       else none := by
   unfold checkSubstituteReduction
-  simp only [any_getElem?_or_any]
+  simp only [any_getElem?_or_any, substituteCase_eq, Supply.case, List.nil_append]
 
 /-- **The position changes nothing but the time the check takes**: whatever position the plan
 names, the reduction gives the same case, or none. -/
@@ -448,15 +611,18 @@ theorem checkSubstituteReduction_pos {registry : GRuleRegistry Sig} {next : Supp
 with `?x` replaced by `t` in every constraint, in normal form where it changes
 (`Constraint.substituteNormal`, which leaves the defining equation as it is); for an equation the
 context has below argument-wise symbols (`ctxEqPairs`), the same behind the equation of `?x` with
-`t`. -/
+`t`.  Either without the defining equation where nothing else reads `?x` (`dropDefinition`). -/
 theorem checkSubstituteReduction_cases {registry : GRuleRegistry Sig} {next : Supply}
     {ctx : Ctx Sig} {x : TermMetaId} {t : Sig.GTermPattern} {pos : Nat}
     {cases : List (Supply × Ctx Sig)}
     (hred : checkSubstituteReduction registry next ctx x t pos = some cases) :
-    (cases = [(next, ctx.map (Constraint.substituteNormal registry.theory x t))] ∧
+    (cases = [(next,
+          dropDefinition x t (ctx.map (Constraint.substituteNormal registry.theory x t)))] ∧
         (Constraint.eqTerm (.metaVar x) t ∈ ctx ∨ Constraint.eqTerm t (.metaVar x) ∈ ctx)) ∨
-      (cases = [next.case registry.theory [Constraint.eqTerm (.metaVar x) t]
-          (ctx.map (Constraint.substituteNormal registry.theory x t))] ∧
+      (cases = [((next.case registry.theory [Constraint.eqTerm (.metaVar x) t]
+            (ctx.map (Constraint.substituteNormal registry.theory x t))).1,
+          dropDefinition x t (next.case registry.theory [Constraint.eqTerm (.metaVar x) t]
+            (ctx.map (Constraint.substituteNormal registry.theory x t))).2)] ∧
         ((GTermPattern.metaVar x, t) ∈ ctxEqPairs registry.theory ctx ∨
           (t, GTermPattern.metaVar x) ∈ ctxEqPairs registry.theory ctx)) := by
   rw [checkSubstituteReduction_eq] at hred
@@ -510,63 +676,94 @@ theorem checkSubstituteReduction_isSome {registry : GRuleRegistry Sig} {next : S
   · exact h2 (hpair _ h (by simp))
   · exact h2 (hpair _ h (by simp))
 
-/-- **The case of `substitute x t` says what the context says**: a valuation realizes it exactly
-when it realizes the context, with the same provider assignment.  The defining equation stays, so
-nothing is forgotten. -/
-theorem checkSubstituteReduction_iff (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
+/-- **Under a valuation of the defining equation, the context with `?x` replaced holds exactly
+when the context does**, as the checker writes it (`Constraint.substituteNormal_holds`). -/
+theorem map_substituteNormal_holds_iff (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
+    {ctx : Ctx Sig} {x : TermMetaId} {t : Sig.GTermPattern} {tv : Sig.TermValuation}
+    (h : registry.theory.normTerm (t.eval tv) = registry.theory.normTerm (tv x))
+    (iv : TimeValuation) :
+    (∀ c ∈ ctx.map (Constraint.substituteNormal registry.theory x t),
+        c.holds registry dt tv iv π) ↔ ∀ c ∈ ctx, c.holds registry dt tv iv π := by
+  constructor
+  · intro hall c hc
+    exact (Constraint.substituteNormal_holds registry dt h iv c).mp
+      (hall _ (List.mem_map_of_mem hc))
+  · intro hall c hc
+    obtain ⟨c0, hc0, rfl⟩ := List.mem_map.mp hc
+    exact (Constraint.substituteNormal_holds registry dt h iv c0).mpr (hall c0 hc0)
+
+/-- **A realization of the context realizes the case of `substitute x t`**, under the same
+valuations and provider assignment: the context with `?x` replaced says what the context says
+under a valuation of the defining equation, and the drop only forgets. -/
+theorem checkSubstituteReduction_holds (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
     {next : Supply} {ctx : Ctx Sig} {x : TermMetaId} {t : Sig.GTermPattern}
-    {cases : List (Supply × Ctx Sig)}
-    {pos : Nat}
+    {cases : List (Supply × Ctx Sig)} {pos : Nat}
     (hred : checkSubstituteReduction registry next ctx x t pos = some cases)
-    (tv : Sig.TermValuation) (iv : TimeValuation) :
-    ∃ c', cases = [c'] ∧
-      ((∀ c ∈ c'.2, c.holds registry dt tv iv π) ↔ ∀ c ∈ ctx, c.holds registry dt tv iv π) := by
-  -- under a valuation of the equation, the mapped context holds exactly when the context does
-  have hmap : registry.theory.normTerm (t.eval tv) = registry.theory.normTerm (tv x) →
-      ((∀ c ∈ ctx.map (Constraint.substituteNormal registry.theory x t),
-          c.holds registry dt tv iv π) ↔ ∀ c ∈ ctx, c.holds registry dt tv iv π) := by
-    intro h
-    constructor
-    · intro hall c hc
-      exact (Constraint.substituteNormal_holds registry dt h iv c).mp
-        (hall _ (List.mem_map_of_mem hc))
-    · intro hall c hc
-      obtain ⟨c0, hc0, rfl⟩ := List.mem_map.mp hc
-      exact (Constraint.substituteNormal_holds registry dt h iv c0).mpr (hall c0 hc0)
-  have hself := Constraint.substituteNormal_definition registry.theory x t
+    {tv : Sig.TermValuation} {iv : TimeValuation}
+    (hall : ∀ c ∈ ctx, c.holds registry dt tv iv π) :
+    ∃ c', cases = [c'] ∧ ∀ c ∈ c'.2, c.holds registry dt tv iv π := by
   rcases checkSubstituteReduction_cases hred with ⟨rfl, hm⟩ | ⟨rfl, hm⟩
-  · -- an equation the context records: it is in the case too, as it is
-    refine ⟨_, rfl, fun hall => ?_, fun hall => ?_⟩
-    · have hdef : registry.theory.normTerm (t.eval tv) = registry.theory.normTerm (tv x) := by
-        rcases hm with hm | hm
-        · have := hall _ (List.mem_map_of_mem hm)
-          rw [hself.1] at this
-          exact ((eqTerm_holds_iff registry dt tv iv _ _).mp this).symm
-        · have := hall _ (List.mem_map_of_mem hm)
-          rw [hself.2] at this
-          exact (eqTerm_holds_iff registry dt tv iv _ _).mp this
-      exact (hmap hdef).mp hall
-    · have hdef : registry.theory.normTerm (t.eval tv) = registry.theory.normTerm (tv x) := by
-        rcases hm with hm | hm
-        · exact ((eqTerm_holds_iff registry dt tv iv _ _).mp (hall _ hm)).symm
-        · exact (eqTerm_holds_iff registry dt tv iv _ _).mp (hall _ hm)
-      exact (hmap hdef).mpr hall
-  · -- an equation the context has below argument-wise symbols: the case states it, in normal
-    -- form
-    simp only [Supply.case, List.map_cons, List.map_nil, List.cons_append, List.nil_append]
-    refine ⟨_, rfl, fun hall => ?_, fun hall c hc => ?_⟩
-    · have hdef : registry.theory.normTerm (t.eval tv) = registry.theory.normTerm (tv x) :=
-        ((eqTerm_holds_iff registry dt tv iv _ _).mp ((Constraint.holds_toNormal registry dt tv
-          iv _).mp (hall _ List.mem_cons_self))).symm
-      exact (hmap hdef).mp fun c hc => hall c (List.mem_cons_of_mem _ hc)
-    · have hdef : registry.theory.normTerm (t.eval tv) = registry.theory.normTerm (tv x) := by
-        rcases hm with hm | hm
-        · exact (ctxEqPairs_sound registry hall _ hm).symm
-        · exact ctxEqPairs_sound registry hall _ hm
-      rcases List.mem_cons.mp hc with rfl | hc
-      · exact (Constraint.holds_toNormal registry dt tv iv _).mpr
-          ((eqTerm_holds_iff registry dt tv iv _ _).mpr hdef.symm)
-      · exact (hmap hdef).mpr hall c hc
+  · have hdef : registry.theory.normTerm (t.eval tv) = registry.theory.normTerm (tv x) := by
+      rcases hm with hm | hm
+      · exact ((eqTerm_holds_iff registry dt tv iv _ _).mp (hall _ hm)).symm
+      · exact (eqTerm_holds_iff registry dt tv iv _ _).mp (hall _ hm)
+    exact ⟨_, rfl, fun c hc =>
+      (map_substituteNormal_holds_iff registry dt hdef iv).mpr hall c
+        (mem_of_mem_dropDefinition hc)⟩
+  · have hdef : registry.theory.normTerm (t.eval tv) = registry.theory.normTerm (tv x) := by
+      rcases hm with hm | hm
+      · exact (ctxEqPairs_sound registry hall _ hm).symm
+      · exact ctxEqPairs_sound registry hall _ hm
+    refine ⟨_, rfl, fun c hc => ?_⟩
+    have hc := mem_of_mem_dropDefinition hc
+    simp only [Supply.case, List.map_cons, List.map_nil, List.cons_append,
+      List.nil_append] at hc
+    rcases List.mem_cons.mp hc with rfl | hc
+    · exact (Constraint.holds_toNormal registry dt tv iv _).mpr
+        ((eqTerm_holds_iff registry dt tv iv _ _).mpr hdef.symm)
+    · exact (map_substituteNormal_holds_iff registry dt hdef iv).mpr hall c hc
+
+/-- **A realization of the case of `substitute x t` realizes the context**, with the same time
+valuation and provider assignment, and the term valuation changed where the case dropped the
+defining equation: `?x` gets the value of `t` (`dropDefinition_realizes`), under which the
+equation holds and the context with `?x` replaced says what the context says. -/
+theorem checkSubstituteReduction_realizes (registry : GRuleRegistry Sig)
+    {dt : GDetailedTrace Sig} {next : Supply} {ctx : Ctx Sig} {x : TermMetaId}
+    {t : Sig.GTermPattern} {cases : List (Supply × Ctx Sig)} {pos : Nat}
+    (hred : checkSubstituteReduction registry next ctx x t pos = some cases)
+    {c' : Supply × Ctx Sig} (hc' : c' ∈ cases) {tv : Sig.TermValuation} {iv : TimeValuation}
+    (hall : ∀ c ∈ c'.2, c.holds registry dt tv iv π) :
+    ∃ tv' : Sig.TermValuation, ∀ c ∈ ctx, c.holds registry dt tv' iv π := by
+  have hx : x ∉ t.metas := by
+    intro hm
+    rw [checkSubstituteReduction_eq] at hred
+    simp only [List.contains_iff_mem.mpr hm, ↓reduceIte] at hred
+    cases hred
+  have hself := Constraint.substituteNormal_definition registry.theory x t
+  rcases checkSubstituteReduction_cases hred with ⟨rfl, hm⟩ | ⟨rfl, -⟩
+  · rw [List.mem_singleton.mp hc'] at hall
+    obtain ⟨tv', h'⟩ := dropDefinition_realizes (Q := fun _ => True) registry dt hx
+      (fun c hc _ => hall c hc)
+    have hdef : registry.theory.normTerm (t.eval tv') = registry.theory.normTerm (tv' x) := by
+      rcases hm with hm | hm
+      · have := h' _ (List.mem_map_of_mem hm) trivial
+        rw [hself.1] at this
+        exact ((eqTerm_holds_iff registry dt tv' iv _ _).mp this).symm
+      · have := h' _ (List.mem_map_of_mem hm) trivial
+        rw [hself.2] at this
+        exact (eqTerm_holds_iff registry dt tv' iv _ _).mp this
+    exact ⟨tv', (map_substituteNormal_holds_iff registry dt hdef iv).mp fun c hc => h' c hc trivial⟩
+  · rw [List.mem_singleton.mp hc'] at hall
+    obtain ⟨tv', h'⟩ := dropDefinition_realizes (Q := fun _ => True) registry dt hx
+      (fun c hc _ => hall c hc)
+    simp only [Supply.case, List.map_cons, List.map_nil, List.cons_append,
+      List.nil_append] at h'
+    have hdef : registry.theory.normTerm (t.eval tv') = registry.theory.normTerm (tv' x) := by
+      have := h' _ List.mem_cons_self trivial
+      rw [Constraint.holds_toNormal] at this
+      exact ((eqTerm_holds_iff registry dt tv' iv _ _).mp this).symm
+    exact ⟨tv', (map_substituteNormal_holds_iff registry dt hdef iv).mp fun c hc =>
+      h' c (List.mem_cons_of_mem _ hc) trivial⟩
 
 /-! ## The names of the case -/
 
@@ -840,9 +1037,9 @@ theorem substitute_bounds {registry : GRuleRegistry Sig} {next : Supply} {ctx : 
           simp [Constraint.eqTerm, Constraint.termMetas, NNFFormula.termMetas,
             NNFFormula.toTrace, FormulaAtom.toTrace, TraceFormula.termMetas, hmt])
     refine ⟨Nat.le_refl _, Nat.le_refl _, .of_lt (fun c' hc' m hmc => ?_) fun c' hc' y hy => ?_⟩
-    · obtain ⟨c₀, hc₀, rfl⟩ := List.mem_map.mp hc'
+    · obtain ⟨c₀, hc₀, rfl⟩ := List.mem_map.mp (mem_of_mem_dropDefinition hc')
       exact (Constraint.mem_termMetas_substituteNormal _ hmc).elim (hnext.term_lt hc₀) (ht m)
-    · obtain ⟨c₀, hc₀, rfl⟩ := List.mem_map.mp hc'
+    · obtain ⟨c₀, hc₀, rfl⟩ := List.mem_map.mp (mem_of_mem_dropDefinition hc')
       exact hnext.slot_lt hc₀ (Constraint.mem_timeMetas_substituteNormal _ hy)
   · -- an equation the case states in front: its supply is raised above the equation's names
     rw [List.mem_singleton] at hc
@@ -850,7 +1047,7 @@ theorem substitute_bounds {registry : GRuleRegistry Sig} {next : Supply} {ctx : 
     have hle := next.le_over [Constraint.eqTerm (.metaVar x) t]
     simp only [Supply.case, List.map_cons, List.map_nil, List.cons_append, List.nil_append]
     refine ⟨hle.1, hle.2, .of_lt (fun c' hc' m hmc => ?_) fun c' hc' y hy => ?_⟩
-    · rcases List.mem_cons.mp hc' with rfl | hc'
+    · rcases List.mem_cons.mp (mem_of_mem_dropDefinition hc') with rfl | hc'
       · exact Nat.lt_of_lt_of_le
           (le_ctxTermCeil_of_mem (ctx := [Constraint.eqTerm (.metaVar x) t])
             (List.mem_singleton_self _) (Constraint.mem_termMetas_toNormal _ hmc))
@@ -859,7 +1056,7 @@ theorem substitute_bounds {registry : GRuleRegistry Sig} {next : Supply} {ctx : 
         exact (Constraint.mem_termMetas_substituteNormal _ hmc).elim
           (fun h => Nat.lt_of_lt_of_le (hnext.term_lt hc₀ h) hle.1)
           (lt_over_eqTerm next _)
-    · rcases List.mem_cons.mp hc' with rfl | hc'
+    · rcases List.mem_cons.mp (mem_of_mem_dropDefinition hc') with rfl | hc'
       · rw [Constraint.timeMetas_toNormal] at hy
         simp [Constraint.eqTerm, Constraint.timeMetas, NNFFormula.timeMetas, NNFFormula.toTrace,
           FormulaAtom.toTrace, TraceFormula.timeMetas] at hy
@@ -867,9 +1064,8 @@ theorem substitute_bounds {registry : GRuleRegistry Sig} {next : Supply} {ctx : 
         exact Nat.lt_of_lt_of_le
           (hnext.slot_lt hc₀ (Constraint.mem_timeMetas_substituteNormal _ hy)) hle.2
 
-/-- **`substitute`, extending the valuation**: the valuations under which the context holds are
-those under which its one case does, with the same provider assignment
-(`checkSubstituteReduction_iff`), and the case's supply is at least the context's and bounds it
+/-- **`substitute`, extending the valuation**: the valuations under which the context holds
+realize its one case, with the same provider assignment (`checkSubstituteReduction_holds`), and the case's supply is at least the context's and bounds it
 (`substitute_bounds`). -/
 theorem substitute_extends (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
     {next : Supply} {ctx : Ctx Sig} (hnext : next.Bounds ctx) {x : TermMetaId}
@@ -879,10 +1075,9 @@ theorem substitute_extends (registry : GRuleRegistry Sig) {dt : GDetailedTrace S
     {tv : Sig.TermValuation} {iv : TimeValuation}
     (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) :
     ∃ c ∈ cases, CaseExtends registry dt π next tv iv c := by
-  obtain ⟨c, rfl, hiff⟩ := checkSubstituteReduction_iff (π := π) (dt := dt) registry hred tv iv
+  obtain ⟨c, rfl, hc⟩ := checkSubstituteReduction_holds (π := π) (dt := dt) registry hred henv
   obtain ⟨hT, hS, hb⟩ := substitute_bounds hnext hred c (List.mem_singleton_self _)
-  exact ⟨c, List.mem_singleton_self _, hT, hS, hb, tv, iv, fun _ _ => rfl, fun _ _ => rfl,
-    hiff.mpr henv⟩
+  exact ⟨c, List.mem_singleton_self _, hT, hS, hb, tv, iv, fun _ _ => rfl, fun _ _ => rfl, hc⟩
 
 /-- **`substitute` soundness**: a realized context has a realized case
 (`substitute_extends`). -/

@@ -1030,8 +1030,9 @@ def SubstituteFits (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (x : TermMetaI
 /-- **A case that rewrites the whole context `ctx`**: a definition of the context substituted
 into every constraint, with the definition in front where the context has it only below symbols,
 as the checker writes them: what it puts in front in normal form (`Supply.case`), and each
-constraint the substitution changes in normal form (`Constraint.substituteNormal`).  It respells
-the substitution as it is (`Respelled.substitute`), which the obligation is stated for
+constraint the substitution changes in normal form (`Constraint.substituteNormal`); then without
+the defining equation where nothing else reads `?x` (`dropDefinition`).  It respells the
+substitution as it is (`Respelled.substitute`), which the obligation is stated for
 (`LocalInv.Rewrites`).  Or a slot `t` the context equates with `s` renamed to `s` in every
 constraint but the equation, the copies the renaming makes dropped (`substituteSlotCtx`): the
 context with each constraint as the case writes it (`slotMap`), up to copies, which the
@@ -1039,10 +1040,16 @@ obligation is stated for. -/
 inductive Rewritten (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Ctx Sig → Prop
   | substitute {x : TermMetaId} {t : Sig.GTermPattern} {X : Ctx Sig} :
       SubstituteFits registry ctx x t X →
-      Rewritten registry ctx (X.map (Constraint.toNormal registry.theory) ++
-        ctx.map (Constraint.substituteNormal registry.theory x t))
+      Rewritten registry ctx (dropDefinition x t (X.map (Constraint.toNormal registry.theory) ++
+        ctx.map (Constraint.substituteNormal registry.theory x t)))
   | renameSlot {s t : TimeMetaId} :
       ctx.any (isSlotEquation s t) = true → Rewritten registry ctx (substituteSlotCtx s t ctx)
+
+/-- **The defining equation of `?x` with `t` may be dropped from `C`**: `?x` does not occur in
+`t`, and no constraint of `C` but the equation has `?x` among the metavariables of its meaning
+(`Constraint.termMetas`), as `dropDefinition` asks (`dropDefinition_cases`). -/
+def DropFits (x : TermMetaId) (t : Sig.GTermPattern) (C : Ctx Sig) : Prop :=
+  x ∉ t.metas ∧ ∀ c ∈ C, isSubstEquation x t c = false → x ∉ c.termMetas
 
 /-- **The obligations of an invariant for the rewrite of the whole context.** -/
 structure LocalInv.Rewrites (registry : GRuleRegistry Sig) (I : LocalInv Sig) : Prop where
@@ -1053,16 +1060,72 @@ structure LocalInv.Rewrites (registry : GRuleRegistry Sig) (I : LocalInv Sig) : 
   /-- A slot renamed to one the context equates it with, each constraint as the case writes it. -/
   renameSlot : ∀ {ctx : Ctx Sig} {s t : TimeMetaId}, ctx.any (isSlotEquation s t) = true →
     I.Holds ctx → I.Holds (ctx.map (slotMap s t))
+  /-- The defining equation dropped, where nothing else reads its metavariable. -/
+  drop : ∀ {C : Ctx Sig} {x : TermMetaId} {t : Sig.GTermPattern},
+    DropFits x t C → I.Holds C → I.Holds (C.filter fun c => !isSubstEquation x t c)
+
+/-- **A dropped definition keeps an invariant that holds where its obligation holds.** -/
+theorem LocalInv.holds_dropDefinition {I : LocalInv Sig}
+    (hd : ∀ {C : Ctx Sig} {x : TermMetaId} {t : Sig.GTermPattern},
+      DropFits x t C → I.Holds C → I.Holds (C.filter fun c => !isSubstEquation x t c))
+    {x : TermMetaId} {t : Sig.GTermPattern} (hx : x ∉ t.metas) {C : Ctx Sig} (h : I.Holds C) :
+    I.Holds (dropDefinition x t C) := by
+  rcases dropDefinition_cases x t C with he | ⟨he, hrest⟩
+  · rwa [he]
+  · rw [he]
+    exact hd ⟨hx, hrest⟩ h
 
 theorem Rewritten.holds {registry : GRuleRegistry Sig} {I : LocalInv Sig}
     (hr : I.Rewrites registry) (hn : I.Respells registry.theory) {ctx C : Ctx Sig}
     (h : Rewritten registry ctx C) (hI : I.Holds ctx) : I.Holds C := by
   cases h with
-  | substitute hf => exact hn.respell (Respelled.substitute _ _ _ _ ctx) (hr.substitute hf hI)
+  | substitute hf =>
+      exact LocalInv.holds_dropDefinition hr.drop hf.1
+        (hn.respell (Respelled.substitute _ _ _ _ ctx) (hr.substitute hf hI))
   | renameSlot he =>
       -- the case has the constraints of the context as it writes them, each once at least
       exact fun c hc => I.mono (hr.renameSlot he hI c (substituteSlotCtx_subset.1 hc))
         substituteSlotCtx_subset.2
+
+/-! ### Invariants that read no equation -/
+
+/-- **The goodness of the invariant reads no equation of the context**: a constraint good in `C`
+is good in every context with the constraints of `C` but its equations. -/
+def LocalInv.ReadsNoEquation (I : LocalInv Sig) : Prop :=
+  ∀ {C C' : Ctx Sig} {c : Constraint Sig}, I.Good C c →
+    (∀ d ∈ C, d.cat ≠ .equation → d ∈ C') → I.Good C' c
+
+/-- A defining equation is an equation. -/
+theorem cat_of_isSubstEquation {x : TermMetaId} {t : Sig.GTermPattern} {c : Constraint Sig}
+    (h : isSubstEquation x t c = true) : c.cat = .equation := by
+  simp only [isSubstEquation, Bool.or_eq_true, decide_eq_true_eq] at h
+  rcases h with rfl | rfl <;> rfl
+
+/-- **An invariant whose goodness reads no equation is kept by dropping a definition**: what the
+drop removes is an equation. -/
+theorem LocalInv.ReadsNoEquation.drop {I : LocalInv Sig} (hI : I.ReadsNoEquation)
+    {C : Ctx Sig} {x : TermMetaId} {t : Sig.GTermPattern} (h : I.Holds C) :
+    I.Holds (C.filter fun c => !isSubstEquation x t c) := fun c hc =>
+  hI (h c (List.mem_filter.mp hc).1) fun d hd hcat => List.mem_filter.mpr ⟨hd, by
+    cases he : isSubstEquation x t d
+    · rfl
+    · exact absurd (cat_of_isSubstEquation he) hcat⟩
+
+/-- **An invariant whose goodness reads no context reads no equation.** -/
+theorem LocalInv.ReadsNoEquation.of_const {I : LocalInv Sig}
+    (h : ∀ {C C' : Ctx Sig} {c : Constraint Sig}, I.Good C c → I.Good C' c) :
+    I.ReadsNoEquation := fun hc _ => h hc
+
+/-- **An invariant whose goodness reads no context is kept by dropping a definition.** -/
+theorem LocalInv.drop_of_const {I : LocalInv Sig}
+    (hc : ∀ {C C' : Ctx Sig} {c : Constraint Sig}, I.Good C c → I.Good C' c) {C : Ctx Sig}
+    {x : TermMetaId} {t : Sig.GTermPattern} (h : I.Holds C) :
+    I.Holds (C.filter fun c => !isSubstEquation x t c) :=
+  LocalInv.ReadsNoEquation.drop (LocalInv.ReadsNoEquation.of_const hc) h
+
+theorem LocalInv.ReadsNoEquation.ofFormulas {ok : NNFFormula Sig → Bool}
+    {hatom : ∀ b a, ok (.atom b a) = true} : (LocalInv.ofFormulas ok hatom).ReadsNoEquation :=
+  LocalInv.ReadsNoEquation.of_const fun h => h
 
 /-- **The obligations of `J` for the rewrite, in a context that `I` holds of too**: for an
 invariant that the rewrite keeps only where another holds.  `I` and `J` then run as one conjunction
@@ -1075,11 +1138,15 @@ structure LocalInv.RewritesWhere (registry : GRuleRegistry Sig) (J I : LocalInv 
   /-- A slot renamed to one the context equates it with. -/
   renameSlot : ∀ {ctx : Ctx Sig} {s t : TimeMetaId}, ctx.any (isSlotEquation s t) = true →
     I.Holds ctx → J.Holds ctx → J.Holds (ctx.map (slotMap s t))
+  /-- The defining equation dropped, where nothing else reads its metavariable. -/
+  drop : ∀ {C : Ctx Sig} {x : TermMetaId} {t : Sig.GTermPattern},
+    DropFits x t C → I.Holds C → J.Holds C → J.Holds (C.filter fun c => !isSubstEquation x t c)
 
 theorem LocalInv.Rewrites.rewritesWhere {registry : GRuleRegistry Sig} {I J : LocalInv Sig}
     (hJ : J.Rewrites registry) : J.RewritesWhere registry I where
   substitute hf _ h := hJ.substitute hf h
   renameSlot he _ h := hJ.renameSlot he h
+  drop hf _ h := hJ.drop hf h
 
 theorem LocalInv.RewritesWhere.and {registry : GRuleRegistry Sig} {I J K : LocalInv Sig}
     (hJ : J.RewritesWhere registry I) (hK : K.RewritesWhere registry I) :
@@ -1090,6 +1157,8 @@ theorem LocalInv.RewritesWhere.and {registry : GRuleRegistry Sig} {I J K : Local
   renameSlot he hI h := LocalInv.holds_and.mpr
     ⟨hJ.renameSlot he hI (LocalInv.holds_and.mp h).1,
       hK.renameSlot he hI (LocalInv.holds_and.mp h).2⟩
+  drop hf hI h := LocalInv.holds_and.mpr
+    ⟨hJ.drop hf hI (LocalInv.holds_and.mp h).1, hK.drop hf hI (LocalInv.holds_and.mp h).2⟩
 
 /-- **An invariant and one that the rewrite keeps where it holds are kept as one conjunction.** -/
 theorem LocalInv.Rewrites.andWhere {registry : GRuleRegistry Sig} {I J : LocalInv Sig}
@@ -1100,6 +1169,9 @@ theorem LocalInv.Rewrites.andWhere {registry : GRuleRegistry Sig} {I J : LocalIn
   renameSlot he h := LocalInv.holds_and.mpr
     ⟨hI.renameSlot he (LocalInv.holds_and.mp h).1,
       hJ.renameSlot he (LocalInv.holds_and.mp h).1 (LocalInv.holds_and.mp h).2⟩
+  drop hf h := LocalInv.holds_and.mpr
+    ⟨hI.drop hf (LocalInv.holds_and.mp h).1,
+      hJ.drop hf (LocalInv.holds_and.mp h).1 (LocalInv.holds_and.mp h).2⟩
 
 /-! ### The frame rule for the rewrite -/
 
@@ -1220,7 +1292,8 @@ theorem LocalInv.keptBySlots_of_normal {I : LocalInv Sig}
 equation is kept by the substitution, and one that reads it up to its slots by the renaming of a
 slot. -/
 theorem LocalInv.Rewrites.of_shape {registry : GRuleRegistry Sig} {I : LocalInv Sig}
-    (hI : I.KeptByShape) (hS : I.KeptBySlots) (heq : I.cats .equation = false) :
+    (hI : I.KeptByShape) (hS : I.KeptBySlots) (heq : I.cats .equation = false)
+    (hr : I.ReadsNoEquation) :
     I.Rewrites registry where
   substitute {ctx x t X} hf h := by
     refine I.holds_append (I.holds_map hI (shapeKept_substitute _ x t) h) fun d hd => I.off ?_
@@ -1229,6 +1302,7 @@ theorem LocalInv.Rewrites.of_shape {registry : GRuleRegistry Sig} {I : LocalInv 
     · rw [List.mem_singleton.mp hd]
       exact heq
   renameSlot {_ s t} _ h := I.holds_map_slots hS s t h
+  drop _ h := hr.drop h
 
 /-! ## Invariants of formulas -/
 
@@ -1339,6 +1413,7 @@ theorem LocalInv.ofFormulas_rewritesWhere (registry : GRuleRegistry Sig) {I : Lo
     rcases slotMap_formula_cases s t φ with h' | ⟨hcf, h'⟩ <;> rw [h'] at hχ <;> cases hχ
     · exact h₀
     · exact hsubst hcf h₀
+  drop _ _ h := LocalInv.ReadsNoEquation.ofFormulas.drop h
 
 /-! ## Contexts without a graph -/
 
@@ -1747,6 +1822,8 @@ theorem LocalInv.Rewrites.onlyIf {registry : GRuleRegistry Sig} {I : LocalInv Si
     (h hp).substitute hf (LocalInv.holds_onlyIf.mp hI hp)
   renameSlot he hI := LocalInv.holds_onlyIf.mpr fun hp =>
     (h hp).renameSlot he (LocalInv.holds_onlyIf.mp hI hp)
+  drop hf hI := LocalInv.holds_onlyIf.mpr fun hp =>
+    (h hp).drop hf (LocalInv.holds_onlyIf.mp hI hp)
 
 theorem LocalInv.Respells.onlyIf {T : GTheory Sig} {I : LocalInv Sig} {p : Prop}
     (h : p → I.Respells T) : (I.onlyIf p).Respells T :=

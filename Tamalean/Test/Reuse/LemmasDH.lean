@@ -137,19 +137,19 @@ path from the goal (83 steps):
   9. `origin KU 3` — the step that emitted KU(sign(format($1, $?0, $?1, exp($g, ~?8), exp($g, ~?18)), ~?7)) → case 1 of 3: Register_key at #37
   10. substitute sign(format($1, $?0, $?1, exp($g, ~?8), exp($g, ~?18)), ~?7) for ?12, which the context defines so
   11. substitute ~?7 for ?16, which the context defines so
-  12. substitute exp($g, ~?18) for ?9, which the context defines so → exp($g, ~?18) = exp($g, ~?18)
-  13. substitute exp($g, ~?8) for ?19, which the context defines so → exp($g, ~?8) = exp($g, ~?8)
-  14. substitute $?1 for ?15, which the context defines so → $?1 = $?1
-  15. substitute $?0 for ?14, which the context defines so → $?0 = $?0
+  12. substitute exp($g, ~?18) for ?9, which the context defines so
+  13. substitute exp($g, ~?8) for ?19, which the context defines so
+  14. substitute $?1 for ?15, which the context defines so
+  15. substitute $?0 for ?14, which the context defines so
   16. `collide 7` — the steps that take Fr(~?7) coincide, and so do those that generate it
   17. #19 = #35: rename #35 to #19, and keep one copy of what becomes one
   18. #20 = #36: rename #36 to #20, and keep one copy of what becomes one
   19. `origin KU 1` — the step that emitted KU(sign(format($0, $?1, $?0, exp($g, ~?18), exp($g, ~?8)), ~?6)) → case 2 of 3: Register_key at #53
   20. substitute sign(format($0, $?1, $?0, exp($g, ~?18), exp($g, ~?8)), ~?6) for ?22, which the context defines so
   21. substitute ~?6 for ?26, which the context defines so
-  22. substitute exp($g, ~?18) for ?29, which the context defines so → exp($g, ~?18) = exp($g, ~?18)
-  23. substitute $?0 for ?25, which the context defines so → $?0 = $?0
-  24. substitute $?1 for ?24, which the context defines so → $?1 = $?1
+  22. substitute exp($g, ~?18) for ?29, which the context defines so
+  23. substitute $?0 for ?25, which the context defines so
+  24. substitute $?1 for ?24, which the context defines so
   25. `collide 17` — the steps that take Fr(~?6) coincide, and so do those that generate it
   26. #37 = #51: rename #51 to #37, and keep one copy of what becomes one
   27. #38 = #52: rename #52 to #38, and keep one copy of what becomes one

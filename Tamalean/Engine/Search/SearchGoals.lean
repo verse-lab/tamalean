@@ -507,6 +507,29 @@ def leafPrinters (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Printer Sig ×
     | _ => ""
   (⟨fun p => sortedPat sigil (resolveN defs n p)⟩, ⟨sortedPat rawSigil⟩)
 
+/-- **The definitions the path's substitutions dropped**, recomputed for a report on the leaf
+`ctx` from the path to it: each `substitute x t` of the path, as the equation of `?x` with `t`,
+carried through the later substitutions of the path as the checker carries a constraint
+(`Constraint.substituteNormal`), where the leaf reads `?x` nowhere (`Constraint.reads`), which is
+where the checker dropped it (`dropDefinition`).  A report resolves the path's terms through them
+too, as it did when the leaf kept them; nothing of the search records them. -/
+def droppedDefinitions (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (path : List (PathStep Sig)) :
+    Ctx Sig :=
+  let carried := path.foldl (fun acc st => match st.move with
+    | .substitute x t _ =>
+        acc.map (Constraint.substituteNormal registry.theory x t) ++
+          [Constraint.eqTerm (.metaVar x) t]
+    | _ => acc) []
+  carried.filter fun c => match c with
+    | .formula (.atom true (.mEq (.metaVar x) _)) => !ctx.any (Constraint.reads x)
+    | _ => false
+
+/-- The printers of a report on the leaf `ctx` reached along `path` (`leafPrinters`), resolving
+also through the definitions the path's substitutions dropped (`droppedDefinitions`). -/
+def leafPrintersAlong (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (path : List (PathStep Sig)) :
+    Printer Sig × Printer Sig :=
+  leafPrinters registry (ctx ++ droppedDefinitions registry ctx path)
+
 /-- The printer of a report on the leaf `ctx`: every pattern resolved through the leaf's
 definitions, its metavariables marked with their sorts. -/
 def leafPrinter (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Printer Sig :=
@@ -935,7 +958,7 @@ no trace, that the search stopped there, `stoppedNote`, and the note of `certify
 `noTraceNote`). -/
 def Failure.render (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (f : Failure Sig)
     (fuel : Option (Nat × String) := none) (notes : List String := []) : String :=
-  let (pr, raw) := leafPrinters registry f.leaf
+  let (pr, raw) := leafPrintersAlong registry f.leaf f.path
   let (headline, details) :=
     f.deadEnd.lines registry D pr raw f.leaf f.unsolved f.others fuel
   let reported := match f.deadEnd with
