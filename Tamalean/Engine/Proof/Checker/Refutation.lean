@@ -241,10 +241,12 @@ inductive Reduction (Sig : GProtocolSignature) where
   injective instances (`injectiveFactB`), and the node at `#j` has a premise or a conclusion
   `f(u, …)`.  No step strictly between `#s` and `#t` has one, so the cases are `#j < #s`,
   `#j = #s`, `#j = #t` and `#t < #j`, without an equality where the context records nodes of
-  different rules at the two slots.  Tamarin's contradiction to injective fact instances
-  (`nonInjectiveFactInstances`, `Contradictions.hs:185-210`), where the leaf test closes every
-  case, and the ordering its simplifier adds (`Simplify.hs:643-692`), where one case is left.
-  Sound on every trace. -/
+  different rules at the two slots, and without `#j = #t` where the node at `#j` has a second
+  premise `f(u, …)` or the premise `Fr(u)`, which the step at `#t` cannot have beside the edge's.
+  Tamarin's contradiction to injective fact instances (`nonInjectiveFactInstances`,
+  `Contradictions.hs:185-210`), where the leaf test closes every case (also where `#t` is the last
+  position, Tamarin's `isLast se k`), and the ordering its simplifier adds (`Simplify.hs:643-692`),
+  where one case is left.  Sound on every trace. -/
   | injectiveEdge (s : TimeMetaId) (k : Nat) (t : TimeMetaId) (l : Nat) (j : TimeMetaId)
   /-- **Two nodes at one time point**: the slots `s` and `t` are one time point of the context
   (`s = t`, or its `#a = #b` atoms identify them), and the context records a node at each
