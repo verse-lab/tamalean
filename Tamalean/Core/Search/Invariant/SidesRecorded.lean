@@ -468,6 +468,19 @@ theorem sidesRecorded_rewrites (registry : GRuleRegistry Sig) :
           GTermPattern.evalT_subst_of (evalT_substAt (hf.solves θ hθ))⟩)
         (holds_sidesRecordedInv.mp h) s n hn
   renameSlot {_ s t} _ h := LocalInv.holds_map_slots sidesRecordedInv_keptBySlots s t h
+  drop {C x t} hf h := fun c hc s n hn d hd => by
+    subst hn
+    obtain ⟨hcC, hxc⟩ := mem_filter_drop hf hc
+    have := h _ hcC s n rfl d hd
+    rcases d with (p | p) <;> cases p <;> simp only [SideRecorded] at this ⊢
+    all_goals
+      obtain ⟨hm, q, hq, hu⟩ := this
+      refine ⟨hm, q, mem_filter_drop_of_cat hq (by simp [Constraint.cat]),
+        evalT_eq_of_dropDefinition hf (fun _ => GTermPattern.evalT_update_of_not_mem
+          fun hx => hxc (Node.mem_metas_of_param (Node.mem_params_of_side hd _ (by
+            simp [GTermCondition.metas])) hx))
+          (fun _ => GTermPattern.evalT_update_of_not_mem fun hx => hf.2 _ hq rfl (by
+            simpa [Constraint.termMetas, GTermCondition.metas] using hx)) hu⟩
 
 /-- **Every replacement keeps the invariant**, for every carrier: it adds no node, every solution
 of its equations solves those of its context (`ReplaceFits.solves`), and a sort condition it drops

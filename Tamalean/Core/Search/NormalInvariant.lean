@@ -2,6 +2,7 @@ module
 
 public import Tamalean.Core.Search.Invariant.Replacements
 public import Tamalean.Core.Normalized.ConstraintNormalSound
+import Tamalean.Core.Proof.Checker.SubstituteSound
 
 /-!
 # Every context the checker reaches is in normal form
@@ -177,10 +178,15 @@ theorem _root_.Tamalean.Core.Refutation.Checker.Constraint.toNormal_slotMap {T :
   | edge u k v l => rw [slotMap_edge]; unfold Constraint.toNormal; split <;> rfl
   | chain u k v l => rw [slotMap_chain]; unfold Constraint.toNormal; split <;> rfl
 
+/-- **What a dropped definition leaves of a context in normal form is in normal form.** -/
+theorem Ctx.Normal.drop {T : GTheory Sig} {C : Ctx Sig} (h : Ctx.Normal T C) (x : TermMetaId)
+    (t : Sig.GTermPattern) : Ctx.Normal T (dropDefinition x t C) :=
+  fun c hc => h c (mem_of_mem_dropDefinition hc)
+
 /-- **Every case of a reduction in the scope, of a context in normal form, is in normal form**, as
 the checker writes it: pieces in front of the context, written in normal form (`Supply.case`); a
 substitution, with the definition in front in normal form and each constraint it changes written
-in normal form (`Constraint.substituteNormal`); a replacement, which adds what it adds in normal
+in normal form (`Constraint.substituteNormal`), less the definition where it goes; a replacement, which adds what it adds in normal
 form and keeps some constraints of the context. -/
 theorem ReductionCase.normal {registry : GRuleRegistry Sig} [RegistryEvidence registry]
     {sources : List (GraphSource Sig)} {next : Supply} {ctx : Ctx Sig} {c : Supply × Ctx Sig}
@@ -191,7 +197,7 @@ theorem ReductionCase.normal {registry : GRuleRegistry Sig} [RegistryEvidence re
   · obtain ⟨n, C⟩ := c
     cases h with
     | substitute _ =>
-        refine (Ctx.normal_map_toNormal _ _).append fun d hd => ?_
+        refine Ctx.Normal.drop ((Ctx.normal_map_toNormal _ _).append fun d hd => ?_) _ _
         obtain ⟨e, he, rfl⟩ := List.mem_map.mp hd
         exact Constraint.substituteNormal_normal (hctx e he) _ _
     | renameSlot _ =>

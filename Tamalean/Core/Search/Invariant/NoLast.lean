@@ -100,6 +100,7 @@ theorem noLast_rewrites (registry : GRuleRegistry Sig) :
   renameSlot _ h := fun c hc => by
     obtain ⟨c₀, hc₀, rfl⟩ := List.mem_map.mp hc
     exact (isLast_slotMap _ _ c₀).trans (h c₀ hc₀)
+  drop _ h := LocalInv.drop_of_const (fun h => h) h
 
 /-- **Every replacement keeps the invariant**: it adds only equations, sort conditions and
 normal-form conditions (`ReplaceFits.added`). -/

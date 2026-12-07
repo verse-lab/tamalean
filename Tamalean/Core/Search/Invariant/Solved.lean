@@ -25,7 +25,8 @@ the witness's sort give.
   writes one, and a case of a graph source leaves a leaf's records behind;
 * a substitution rewrites the record as it rewrites the existential: under a valuation of the
   defining equation every constraint means what its substitute means
-  (`Constraint.substitute_holds`);
+  (`Constraint.substitute_holds`); where it drops the definition, a solution of the rest with `?x`
+  given the value of `t` realizes the context, and no remaining record reads `?x`;
 * a replacement drops positive equations and sort conditions that what it keeps and adds implies
   (`ReplaceFits.solves`, `ReplaceFits.sortsKept`);
 * a constraint in normal form means what the constraint means (`Constraint.holds_toNormal`).
@@ -191,6 +192,28 @@ theorem solved_rewrites (registry : GRuleRegistry Sig) : (solvedInv registry).Re
         rw [slotMap_termCondition] at hm
         exact hs' d hm
     exact (renameSlotFormula_evalT registry.theory dt hiv φ).mpr hφ
+  drop {C x t} hf h := fun c hc φ hφ => by
+    subst hφ
+    obtain ⟨hcC, hne⟩ := List.mem_filter.mp hc
+    have hxc : x ∉ (Constraint.solved φ).termMetas := hf.2 _ hcC (by simpa using hne)
+    obtain ⟨hn, hs⟩ := h _ hcC φ rfl
+    refine ⟨hn, fun dt tv iv hf' hs' => ?_⟩
+    -- a solution of the rest, with `?x` given the value of `t`, realizes the context
+    have hagree : ∀ d ∈ C, isSubstEquation x t d = false → ∀ m ∈ d.termMetas,
+        Function.update tv x (t.eval tv) m = tv m :=
+      fun d hd hne m hm => Function.update_of_ne (fun he => hf.2 d hd hne (by rw [← he]; exact hm)) _ _
+    have hφ := hs dt (Function.update tv x (t.eval tv)) iv (fun ψ hψ hψn => by
+        cases hse : isSubstEquation x t (.formula ψ)
+        · exact (Constraint.holds_congr (π := fun _ _ => none) registry dt iv (.formula ψ)
+            (hagree _ hψ hse)).mpr (hf' ψ (List.mem_filter.mpr ⟨hψ, by simp [hse]⟩) hψn)
+        · exact isSubstEquation_holds (π := fun _ _ => none) registry dt hf.1 hse tv iv)
+      fun d hd => by
+        have hse : isSubstEquation x t (.termCondition d) = false := by
+          simp [isSubstEquation, Constraint.eqTerm]
+        exact (Constraint.holds_congr (π := fun _ _ => none) registry dt iv (.termCondition d)
+          (hagree _ hd hse)).mpr (hs' d (List.mem_filter.mpr ⟨hd, by simp [hse]⟩))
+    exact (Constraint.holds_congr (π := fun _ _ => none) (tv₁ := Function.update tv x (t.eval tv))
+      (tv₂ := tv) registry dt iv (.solved φ) fun m hm => Function.update_of_ne (fun he => hxc (by rw [← he]; exact hm)) _ _).mp hφ
 
 /-! ## The replacements -/
 
