@@ -707,6 +707,9 @@ private def redE (sc : SymCtx) : Checker.RedD → MetaM Expr
   | .injectiveEdge s k t l j =>
       return mkAppN (mkConst ``Reduction.injectiveEdge)
         #[sc.sig, timeE s, natE k, timeE t, natE l, timeE j]
+  | .injectiveMono i l j l' p =>
+      return mkAppN (mkConst ``Reduction.injectiveMono)
+        #[sc.sig, timeE i, natE l, timeE j, natE l', natE p]
   | .chainStep s k t l =>
       return mkAppN (mkConst ``Reduction.chainStep) #[sc.sig, timeE s, natE k, timeE t, natE l]
   | .constructionNormal s =>

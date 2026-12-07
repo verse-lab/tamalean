@@ -22,7 +22,8 @@ four cases by `non-injective facts (#vr,#y,#x)` (`Contradictions.hs:185`): in th
 Here each `[use_induction]` lemma is proved by `certify by_induction`, the `[reuse]` lemmas before
 it seeded (`with`), ranked as Tamarin's default ranking (`tamarinSmart`).  The plans of
 `Loop_Success_ord`, `Helper_Loop_and_success` and `Loop_and_success` take the checker's
-`injectiveEdge` (6, 26 and 2 times): an edge of `Loop` and a step with an instance of its first
+`injectiveEdge`, and `Loop_Success_ord` also `injectiveMono` (`Loop`'s second argument strictly
+increases under `Check`, its third is constant): an edge of `Loop` and a step with an instance of its first
 argument between its ends.  On main, with the same file and ranking, these three run out of fuel
 at 26, chasing `Loop` back through `Check`; the other four are proved there too.
 -/
@@ -55,9 +56,9 @@ def loopStart : ReusableLemma registry := ReusableLemma.ofFullAttacker
 
 set_option tamalean.certifyStats true in
 /--
-info: certify: plan of 55 nodes, 16 leaves, all by a reflected closer: cyclicOrder ×6, syntactic ×6, orderClash ×2, lastClash ×2, 0 eager splits, 0 merges, checked over non-redundant traces
+info: certify: plan of 53 nodes, 14 leaves, all by a reflected closer: syntactic ×6, cyclicOrder ×4, orderClash ×2, lastClash ×2, 0 eager splits, 0 merges, checked over non-redundant traces
 ---
-info: certify: census: solvePremise 8, injectiveEdge 6, instantiate 6, freshUnique 5, solveAction 4, nodeEq 2, openExistsFormula 2, splitNotBefore 2, substitute 2, decomposeFormula 1, substituteSlot 1; 1 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
+info: certify: census: solvePremise 8, instantiate 6, injectiveEdge 4, solveAction 4, substitute 4, freshUnique 3, injectiveMono 2, nodeEq 2, openExistsFormula 2, splitNotBefore 2, decomposeFormula 1, substituteSlot 1; 3 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 -/
 #guard_msgs in
 theorem loop_success_ord : Lemmas.Loop_Success_ord := by

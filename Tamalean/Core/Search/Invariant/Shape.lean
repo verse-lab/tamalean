@@ -1403,6 +1403,15 @@ theorem atomsP_passes (G : SymbolGroup Sig.toGTermSignature) :
       rw [hq]
       exact hp
 
+/-- An argument of a fact pattern that passes the test passes it. -/
+theorem GFactPattern.argAt_passes {F : GFactPattern Sig} (h : F.passes P = true) {p : Nat}
+    {s : Sig.GTermPattern} (hs : F.argAt p = some s) : s.passes P = true := by
+  cases F with
+  | ProtoFact f args =>
+      simp only [GFactPattern.passes, Bool.and_eq_true, List.all_eq_true] at h
+      exact h.2 _ (List.mem_of_getElem? hs)
+  | _ => simp [GFactPattern.argAt] at hs
+
 omit [RegistryEvidence registry] in
 /-- **Equations whose pairs come from the context pass the test**: arguments of the two sides of
 an equation, of two actions, of two normal-form conditions, parameters of two nodes, parts of the
@@ -1435,6 +1444,12 @@ theorem EqsFrom.passes (hdata : DataPass P) (hctx : Passes P ctx) (htab : Tables
       obtain ⟨⟨x, hx⟩, ⟨y, hy⟩⟩ := hE e he
       rw [hx, hy]
       exact ⟨rfl, rfl⟩
+  | premiseArgs hn hP hm hQ hs ht =>
+      intro e he
+      simp only [List.mem_singleton] at he
+      subst he
+      exact ⟨GFactPattern.argAt_passes (Node.premise?_passes (hctx _ (mem_nodesAt hn)) hP) hs,
+        GFactPattern.argAt_passes (Node.premise?_passes (hctx _ (mem_nodesAt hm)) hQ) ht⟩
   | params =>
       intro e he
       obtain ⟨p, hp, he⟩ := List.mem_flatMap.mp (List.mem_eraseDups.mp he)

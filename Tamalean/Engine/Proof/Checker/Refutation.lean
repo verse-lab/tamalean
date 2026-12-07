@@ -246,6 +246,14 @@ inductive Reduction (Sig : GProtocolSignature) where
   case, and the ordering its simplifier adds (`Simplify.hs:643-692`), where one case is left.
   Sound on every trace. -/
   | injectiveEdge (s : TimeMetaId) (k : Nat) (t : TimeMetaId) (l : Nat) (j : TimeMetaId)
+  /-- **Two premises of an injective fact with one first argument, at a monotonic position**: the
+  nodes at `#i` and `#j` have premises `f(u, …)` at `l` and `l'`, of one injective fact `f` and one
+  first-argument pattern `u`, with the arguments `s` and `t` at position `p`.  One case: `s = t` where
+  `p` is constant (`injectiveMonotoneB`), `#i = #j` where it strictly increases and `s`, `t` are one
+  pattern, `#i < #j` where it increases and `s` occurs strictly inside `t` through argument-wise
+  symbols.  Tamarin's equations and orderings from the monotonic positions of injective facts
+  (`simpInjectiveFactEqMon`, `Simplify.hs:539-628`, its (1), (2), (3)).  Sound on every trace. -/
+  | injectiveMono (i : TimeMetaId) (l : Nat) (j : TimeMetaId) (l' : Nat) (p : Nat)
   /-- **Two nodes at one time point**: the slots `s` and `t` are one time point of the context
   (`s = t`, or its `#a = #b` atoms identify them), and the context records a node at each
   (`Constraint.node`).  A step fires one instance of one rule, so every node at `s` and every

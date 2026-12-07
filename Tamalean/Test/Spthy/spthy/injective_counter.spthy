@@ -1,0 +1,30 @@
+/*
+  A counter C(id, n, k) that Start creates from Fr(~id) and Inc counts up, keeping its first
+  argument and its key k: [ C(id, n, k) ] --> [ C(id, s(n), k) ].  Tamarin's analysis finds C
+  injective, its second argument strictly increasing and its third constant
+  (simpleInjectiveFactInstances), and its simplifier proves each lemma at once from them
+  (simpInjectiveFactEqMon): one Inc per value, in the order of the values, with one key.  Without
+  the analysis Tamarin 1.12 does not end on any.  The test model of
+  Tamalean/Test/Spthy/InjectiveCounter.lean.
+*/
+theory InjectiveCounter
+begin
+
+functions: s/1
+
+rule Start:
+  [ Fr(~id), In(k) ] --[ Start(~id, k) ]-> [ C(~id, '0', k) ]
+
+rule Inc:
+  [ C(id, n, k) ] --[ Inc(id, n, k) ]-> [ C(id, s(n), k) ]
+
+lemma inc_once:
+  "All id n k l #i #j. Inc(id, n, k) @ i & Inc(id, n, l) @ j ==> #i = #j"
+
+lemma inc_order:
+  "All id n k l #i #j. Inc(id, n, k) @ i & Inc(id, s(n), l) @ j ==> #i < #j"
+
+lemma key_kept:
+  "All id n m k l #i #j. Inc(id, n, k) @ i & Inc(id, m, l) @ j ==> k = l"
+
+end

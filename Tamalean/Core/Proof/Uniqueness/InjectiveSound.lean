@@ -118,16 +118,16 @@ theorem conclusion?_lt {n : Nat} (hn : n < dt.length) (c : Nat) :
 
 /-- Conclusion `c` of the step at `i` is **alive at `n`**: the step is before `n`, and `π` gives
 the conclusion to no premise of a step before `n`. -/
-def AliveAt (dt : GDetailedTrace Sig) (π : Nat → Nat → Option (Nat × Nat)) (n i c : Nat) :
+@[expose] def AliveAt (dt : GDetailedTrace Sig) (π : Nat → Nat → Option (Nat × Nat)) (n i c : Nat) :
     Prop :=
   i < n ∧ ∀ j l G, j < n → dt.premise? j l = some G → π j l ≠ some (i, c)
 
 /-- Conclusion `c` of the step at `i` is an instance of `f` with first argument `t`. -/
-def ConclOf (dt : GDetailedTrace Sig) (f : Sig.FactSym) (t : Sig.GTerm) (i c : Nat) : Prop :=
+@[expose] def ConclOf (dt : GDetailedTrace Sig) (f : Sig.FactSym) (t : Sig.GTerm) (i c : Nat) : Prop :=
   ∃ F, dt.conclusion? i c = some F ∧ F.firstArgOf f = some t
 
 /-- The step at `j` takes `Fr t`. -/
-def FrAt (dt : GDetailedTrace Sig) (t : Sig.GTerm) (j : Nat) : Prop :=
+@[expose] def FrAt (dt : GDetailedTrace Sig) (t : Sig.GTerm) (j : Nat) : Prop :=
   ∃ l, dt.premise? j l = some (GFact.Fr t)
 
 theorem AliveAt.mono {n i c : Nat} (h : AliveAt dt π (n + 1) i c) (hi : i < n) :

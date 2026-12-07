@@ -1,6 +1,7 @@
 module
 
 public import Tamalean.Core.Search.SearchInstances
+import Tamalean.Core.Proof.Uniqueness.InjectiveMonoSound
 import Tamalean.Core.Proof.Checker.SubstituteSound
 import Tamalean.Core.Normalized.ConstraintNormalSound
 import Tamalean.Core.Search.GuardsMatch
@@ -1605,6 +1606,20 @@ theorem injectiveEdge_plain [RegistryEvidence registry] {s : TimeMetaId} {k : Na
       split <;> first | exact AddsPlain.nil | exact AddsPlain.case (by simp)
   · cases h
 
+theorem injectiveMono_plain [RegistryEvidence registry] {i : TimeMetaId} {l : Nat}
+    {j : TimeMetaId} {l' p : Nat}
+    (h : checkInjectiveMonoReduction registry next ctx i l j l' p = some cases) :
+    AddsPlain registry.theory ctx cases := by
+  unfold checkInjectiveMonoReduction at h
+  split at h
+  · obtain ⟨c, hc, rfl⟩ := Option.map_eq_some_iff.mp h
+    obtain ⟨_, _, _, _, _, _, _, _, s, t, _, _, _, _, hcase⟩ := injectiveMonoCase_spec hc
+    rcases hcase with ⟨-, rfl⟩ | ⟨-, -, rfl⟩ | ⟨-, -, -, -, rfl⟩
+    · exact AddsPlain.case (by simp [Constraint.eqTerm])
+    · exact AddsPlain.case (by simp)
+    · exact AddsPlain.case (by simp)
+  · cases h
+
 theorem chainStep_plain [RegistryEvidence registry] {s : TimeMetaId} {k : Nat} {t : TimeMetaId}
     {l : Nat}
     (h : checkChainStepAtReduction registry next ctx s k t l = some cases) :
@@ -2384,6 +2399,7 @@ theorem checkReductionFromR_covered (registry : GRuleRegistry Sig) [RegistryEvid
     | openExistsMsg φ => exact openExistsMsg_covered registry hs hctx h
     | splitNotBefore i j => exact (splitNotBefore_plain registry h).cases hctx
     | injectiveEdge s k t l j => exact (injectiveEdge_plain registry h).cases hctx
+    | injectiveMono i l j l' p => exact (injectiveMono_plain registry h).cases hctx
     | nodeEq s t => exact (nodeEq_plain registry h).cases hctx
     | solvePremise t l => exact (solvePremise_plain registry h).cases hctx
     | edgeUnique e₁ e₂ => exact (edgeUnique_plain registry h).cases hctx
