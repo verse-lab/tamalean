@@ -242,7 +242,7 @@ theorem mem_collisionMoves_of_pendingFresh {registry : GRuleRegistry Sig} {ctx :
     Reduction.freshUnique r ∈ collisionMoves registry ctx next sub := by
   unfold collisionMoves
   simp only [List.mem_append]
-  refine .inl (.inl (.inl (.inl (.inl (List.mem_flatMap.mpr ⟨_, hp, ?_⟩)))))
+  refine .inl (.inl (.inl (.inl (.inl (.inl (List.mem_flatMap.mpr ⟨_, hp, ?_⟩))))))
   simp [hs]
 
 /-- **The members of a pending fresh name**: fresh names the context's nodes take, each
@@ -284,7 +284,7 @@ theorem mem_collisionMoves_of_pendingFresh_modulo {registry : GRuleRegistry Sig}
     Reduction.freshUnique p ∈ collisionMoves registry ctx next sub := by
   unfold collisionMoves
   simp only [List.mem_append]
-  refine .inl (.inl (.inl (.inl (.inl (List.mem_flatMap.mpr ⟨_, hp, ?_⟩)))))
+  refine .inl (.inl (.inl (.inl (.inl (.inl (List.mem_flatMap.mpr ⟨_, hp, ?_⟩))))))
   simp [hs]
 
 /-- **A node that takes the fresh name `n` under another pattern**: a fresh name `p` a node of the
@@ -358,7 +358,7 @@ theorem mem_collisionMoves_of_pendingGenerated {registry : GRuleRegistry Sig} {c
     Reduction.freshUnique r ∈ collisionMoves registry ctx next sub := by
   unfold collisionMoves
   simp only [List.mem_append]
-  exact .inr (List.mem_map.mpr ⟨r, hp, rfl⟩)
+  exact .inl (.inr (List.mem_map.mpr ⟨r, hp, rfl⟩))
 
 /-- **A node that generates a name, as it resolves, is at a slot of `generatingSlots`** of that
 name: the checker compares the names after the same definitions, which leave a resolved name as

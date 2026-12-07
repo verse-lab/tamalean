@@ -31,9 +31,17 @@ in Tamarin's `Theory/Constraint/System.hs`) and refutes a node after it (`nodesA
   and `#j` a slot of the trace (`lastNotBefore`, Tamarin's `Less` false at the last node).
   Both are false on a context without a last slot.
 
-Tamarin's other two rules have no counterpart: `¬last(#t)` is written `#t < L`, so there is no
-rule for it (*S_{¬,last}*), and a context has at most the one `last` its seed has, so two are
-never equated (`insertLast`).
+* **The split of a negated ordering** (`splitNotBefore`, `RefutationChecker.lean`): where the
+  ordering with the last position puts `#t` at or before `#j` (`atOrBeforeLast`), `¬(#t < #j)`
+  has the one case `#t = #j`.  So the hypothesis's `last(#t)`, written `¬(#t < L)`, makes `#t`
+  the last position with no case split, as Tamarin's insertion of `last(#t)` into a system with
+  a last node equates the two (`insertLast`, `Theory/Constraint/Solver/Reduction.hs:406-411`),
+  and as its simplifier evaluates `L < #t` to false for a node `#t` of the trace
+  (`partialAtomValuation`, `Solver/Simplify.hs:381`).  The search takes that split with the
+  simplifier's moves (`lastEqualityMoves`).
+
+Tamarin's other rule has no counterpart: `¬last(#t)` is written `#t < L`, so there is no rule for
+it (*S_{¬,last}*).
 
 The proofs are in `LastSound.lean`.
 -/
@@ -78,6 +86,16 @@ def beforeLast (ctx : Ctx Sig) (s i : TimeMetaId) : Bool :=
   let eqs := eqEdges ctx
   let les := leEdges lts (adjEdges ctx) ++ lastEdges ctx
   (reachN lts eqs les (lts.length + eqs.length + les.length + 1) ([s], [])).2.contains i
+
+/-- **`#s` is at or before `#i` by the ordering with the last position**: `#i` is `#s`, or the
+edges `beforeLast` follows reach it from `#s`, strictly or not.  A slot of the trace is at or
+before every last slot, by its edge `#s ≤ #L` (`lastEdges`). -/
+def atOrBeforeLast (ctx : Ctx Sig) (s i : TimeMetaId) : Bool :=
+  let lts := ltEdges ctx
+  let eqs := eqEdges ctx
+  let les := leEdges lts (adjEdges ctx) ++ lastEdges ctx
+  let r := reachN lts eqs les (lts.length + eqs.length + les.length + 1) ([s], [])
+  r.1.contains i || r.2.contains i
 
 /-- **`#s < #i` by the ordering with the last position, on a context with a last slot**:
 false on every other. -/

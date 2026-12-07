@@ -233,8 +233,12 @@ inductive Reduction (Sig : GProtocolSignature) where
   negated atom by the disjunction of the two.  Where the context records nodes of different rules
   at `#i` and `#j` (`nodesApart`), there is no first case: the only case is `#j < #i`.  Tamarin's
   simplifier evaluates the equation of two such nodes to false (`partialAtomValuation`, through
-  `evalFormulaAtoms`, `Theory/Constraint/Solver/Simplify.hs`), which leaves the ordering.  Sound on
-  every trace. -/
+  `evalFormulaAtoms`, `Theory/Constraint/Solver/Simplify.hs`), which leaves the ordering.  Where
+  the ordering with the last position puts `#i` at or before `#j` (`atOrBeforeLast`), there is no
+  second case: the induction hypothesis's `last(#i)`, written `¬(#i < L)`, has the one case
+  `#i = L` for a slot `#i` of the trace, as Tamarin equates `#i` with the last node when it inserts
+  `last(#i)` (`insertLast`, `Reduction.hs:406-411`) and evaluates `L < #i` to false
+  (`Simplify.hs:381`).  Sound on every trace. -/
   | splitNotBefore (i j : TimeMetaId)
   /-- **An edge of an injective fact and a step with an instance of one first term**: the
   context's edge from conclusion `k` at `#s` to premise `l` at `#t` carries `f(u, …)`, `f` has

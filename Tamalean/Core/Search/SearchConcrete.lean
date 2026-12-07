@@ -313,7 +313,7 @@ theorem dac_of_mem_collisionMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
   unfold collisionMoves at h
   dsimp only at h
   simp only [List.mem_append] at h
-  rcases h with ((((h | h) | h) | h) | h) | h
+  rcases h with (((((h | h) | h) | h) | h) | h) | h
   · obtain ⟨⟨_, members⟩, -, h⟩ := List.mem_flatMap.mp h
     split at h
     · rw [List.mem_singleton.mp h]; rfl
@@ -351,6 +351,7 @@ theorem dac_of_mem_collisionMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
         all_goals cases h
         all_goals rfl) h
   · obtain ⟨_, -, rfl⟩ := List.mem_map.mp h; rfl
+  · obtain ⟨_, _, rfl⟩ := mem_lastEqualityMoves h; rfl
 
 /-- The merges, the orderings and the eager splits supply no data of their own. -/
 theorem dac_of_mem_eagerMoves {registry : GRuleRegistry Sig} {D : CriteriaData Sig}

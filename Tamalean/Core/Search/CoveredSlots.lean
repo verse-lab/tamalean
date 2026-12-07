@@ -1588,11 +1588,12 @@ theorem splitNotBefore_plain {i j : TimeMetaId}
     (h : checkSplitNotBeforeReduction registry.theory next ctx i j = some cases) :
     AddsPlain registry.theory ctx cases := by
   unfold checkSplitNotBeforeReduction at h
-  split at h
-  · split at h <;> cases h
-    · exact AddsPlain.case (by simp)
-    · exact AddsPlain.append (AddsPlain.case (by simp)) (AddsPlain.case (by simp))
-  · cases h
+  repeat' split at h
+  all_goals cases h
+  all_goals first
+    | exact AddsPlain.nil
+    | exact AddsPlain.case (by simp)
+    | exact AddsPlain.append (AddsPlain.case (by simp)) (AddsPlain.case (by simp))
 
 theorem injectiveEdge_plain [RegistryEvidence registry] {s : TimeMetaId} {k : Nat}
     {t : TimeMetaId} {l : Nat} {j : TimeMetaId}

@@ -490,9 +490,9 @@ The search's step at a leaf it does not close at once has two parts, as Tamarin'
 (`rankProofMethods`, `lib/theory/src/Theory/Constraint/Solver/ProofMethod.hs:523-545`).
 
 * **The simplification tiers** (`simplificationMove?`): a substitution, a solution in a group, a
-  collision of fresh values, a merge, an ordering or an eager split, the goal's equations, an
-  instance of a universal.  Each tier takes its first move it accepts, alone, as Tamarin's
-  simplifier runs before its heuristic.
+  collision of fresh values or a slot made the last position, a merge, an ordering or an eager
+  split, the goal's equations, an instance of a universal.  Each tier takes its first move it
+  accepts, alone, as Tamarin's simplifier runs before its heuristic.
 * **The goal tiers**: the moves on the leaf's goals, from the splits and the chases to the moves
   the loop backstops deferred.  Each is a `GoalMove`: the move, and its cases, which the search
   computes only for the move it takes.  The heuristic ranks the moves by what they are, as
@@ -685,7 +685,8 @@ theorem goalTiersFast_eq (registry : GRuleRegistry Sig)
   -- the context's expansion, which the progress test reads, computed once
   let rc := readCtx ctx
   -- collisions of fresh values next, and alone: Tamarin's simplifier merges the steps that
-  -- take one fresh name before every proof step
+  -- take one fresh name before every proof step; and a slot made the last position, which
+  -- Tamarin's insertion of `last` does (`lastEqualityMoves`)
   match collisionMove? registry D next ctx rc with
   | some m => some m
   | none =>
@@ -1081,6 +1082,10 @@ such steps in a row (`Memo.freeRun`). -/
   | .nodeEq _ _ => true
   -- and edge uniqueness: it equates two slots the context has, or closes the branch
   | .edgeUnique _ _ => true
+  -- and a slot made the last position (`lastEqualityMoves`), where the ordering with the last
+  -- position leaves the split one case: it equates two slots the context has, or closes the
+  -- branch.  A split with two cases costs fuel
+  | .splitNotBefore i j => atOrBeforeLast ctx.sourceView i j
   -- and the substitution of a slot (`substituteSlotMove?`): it leaves the renamed slot in its
   -- time equation only and adds no slot, so a path needs one per slot of its context at most
   | .substituteSlot _ _ => true

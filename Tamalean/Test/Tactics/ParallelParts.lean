@@ -56,11 +56,11 @@ abbrev knows : TraceFormula protocolSig :=
 set_option tamalean.certifyStats true in
 set_option tamalean.threads 1 in
 /--
-info: certify: plan of 13 nodes, 4 leaves, all by a reflected closer: syntactic ×3, lastClash ×1, 0 eager splits, 0 merges, checked over non-redundant traces
+info: certify: plan of 12 nodes, 3 leaves, all by a reflected closer: syntactic ×3, 0 eager splits, 0 merges, checked over non-redundant traces
 ---
 info: certify: census: instantiate 2, openExistsFormula 2, decomposeFormula 1, solveAction 1, solvePremise 1, splitNotBefore 1, substituteSlot 1; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 ---
-info: certify: plan of 12 nodes, 3 leaves, all by a reflected closer: syntactic ×2, lastClash ×1, 0 eager splits, 0 merges, checked over non-redundant traces
+info: certify: plan of 11 nodes, 2 leaves, all by a reflected closer: syntactic ×2, 0 eager splits, 0 merges, checked over non-redundant traces
 ---
 info: certify: census: instantiate 2, openExistsFormula 2, decomposeFormula 1, solveAction 1, solvePremise 1, splitNotBefore 1, substituteSlot 1; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 -/
@@ -71,11 +71,11 @@ example : Lemmas.BothStart := by
 set_option tamalean.certifyStats true in
 set_option tamalean.threads 0 in
 /--
-info: certify: plan of 13 nodes, 4 leaves, all by a reflected closer: syntactic ×3, lastClash ×1, 0 eager splits, 0 merges, checked over non-redundant traces
+info: certify: plan of 12 nodes, 3 leaves, all by a reflected closer: syntactic ×3, 0 eager splits, 0 merges, checked over non-redundant traces
 ---
 info: certify: census: instantiate 2, openExistsFormula 2, decomposeFormula 1, solveAction 1, solvePremise 1, splitNotBefore 1, substituteSlot 1; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 ---
-info: certify: plan of 12 nodes, 3 leaves, all by a reflected closer: syntactic ×2, lastClash ×1, 0 eager splits, 0 merges, checked over non-redundant traces
+info: certify: plan of 11 nodes, 2 leaves, all by a reflected closer: syntactic ×2, 0 eager splits, 0 merges, checked over non-redundant traces
 ---
 info: certify: census: instantiate 2, openExistsFormula 2, decomposeFormula 1, solveAction 1, solvePremise 1, splitNotBefore 1, substituteSlot 1; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 -/
@@ -94,16 +94,13 @@ solve( LoopA( ?0 ) @ #0 )
 solve( (φ)  ∥ (ψ) )
   case 1/2 
     [splitNotBefore]
-      case 1/2 
-        [substituteSlot]
-        solve( A( ?0 ) ▶0 #0 )
-          case 1/2 start+fr
-            by contradiction
-          case 2/2 ba
-            [instantiate]
-            [openExistsFormula]
-            by contradiction
-      case 2/2 
+    [substituteSlot]
+    solve( A( ?0 ) ▶0 #2 )
+      case 1/2 start+fr
+        by contradiction
+      case 2/2 ba
+        [instantiate]
+        [openExistsFormula]
         by contradiction
   case 2/2 
     [openExistsFormula]
@@ -115,14 +112,11 @@ solve( LoopB( ?0 ) @ #0 )
 solve( (φ)  ∥ (ψ) )
   case 1/2 
     [splitNotBefore]
-      case 1/2 
-        [substituteSlot]
-        solve( B( ?0 ) ▶0 #0 )
-        [instantiate]
-        [openExistsFormula]
-        by contradiction
-      case 2/2 
-        by contradiction
+    [substituteSlot]
+    solve( B( ?0 ) ▶0 #2 )
+    [instantiate]
+    [openExistsFormula]
+    by contradiction
   case 2/2 
     [openExistsFormula]
     by contradiction
@@ -140,16 +134,13 @@ solve( LoopA( ?0 ) @ #0 )
 solve( (φ)  ∥ (ψ) )
   case 1/2 
     [splitNotBefore]
-      case 1/2 
-        [substituteSlot]
-        solve( A( ?0 ) ▶0 #0 )
-          case 1/2 start+fr
-            by contradiction
-          case 2/2 ba
-            [instantiate]
-            [openExistsFormula]
-            by contradiction
-      case 2/2 
+    [substituteSlot]
+    solve( A( ?0 ) ▶0 #2 )
+      case 1/2 start+fr
+        by contradiction
+      case 2/2 ba
+        [instantiate]
+        [openExistsFormula]
         by contradiction
   case 2/2 
     [openExistsFormula]
@@ -161,14 +152,11 @@ solve( LoopB( ?0 ) @ #0 )
 solve( (φ)  ∥ (ψ) )
   case 1/2 
     [splitNotBefore]
-      case 1/2 
-        [substituteSlot]
-        solve( B( ?0 ) ▶0 #0 )
-        [instantiate]
-        [openExistsFormula]
-        by contradiction
-      case 2/2 
-        by contradiction
+    [substituteSlot]
+    solve( B( ?0 ) ▶0 #2 )
+    [instantiate]
+    [openExistsFormula]
+    by contradiction
   case 2/2 
     [openExistsFormula]
     by contradiction
@@ -181,15 +169,15 @@ example : Lemmas.BothStart := by
 set_option tamalean.certifyStats true in
 set_option tamalean.threads 1 in
 /--
-info: certify: plan of 13 nodes, 4 leaves, all by a reflected closer: syntactic ×3, lastClash ×1, 0 eager splits, 0 merges, checked over non-redundant traces
+info: certify: plan of 12 nodes, 3 leaves, all by a reflected closer: syntactic ×3, 0 eager splits, 0 merges, checked over non-redundant traces
 ---
 info: certify: census: instantiate 2, openExistsFormula 2, decomposeFormula 1, solveAction 1, solvePremise 1, splitNotBefore 1, substituteSlot 1; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 ---
-info: certify: plan of 12 nodes, 3 leaves, all by a reflected closer: syntactic ×2, lastClash ×1, 0 eager splits, 0 merges, checked over non-redundant traces
+info: certify: plan of 11 nodes, 2 leaves, all by a reflected closer: syntactic ×2, 0 eager splits, 0 merges, checked over non-redundant traces
 ---
 info: certify: census: instantiate 2, openExistsFormula 2, decomposeFormula 1, solveAction 1, solvePremise 1, splitNotBefore 1, substituteSlot 1; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 ---
-info: certify: plan of 13 nodes, 4 leaves, all by a reflected closer: syntactic ×3, lastClash ×1, 0 eager splits, 0 merges, checked over non-redundant traces
+info: certify: plan of 12 nodes, 3 leaves, all by a reflected closer: syntactic ×3, 0 eager splits, 0 merges, checked over non-redundant traces
 ---
 info: certify: census: instantiate 2, openExistsFormula 2, decomposeFormula 1, solveAction 1, solvePremise 1, splitNotBefore 1, substituteSlot 1; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 -/
@@ -201,15 +189,15 @@ example : ModuloTheory.Holds registry.withDestructorConstructions
 set_option tamalean.certifyStats true in
 set_option tamalean.threads 2 in
 /--
-info: certify: plan of 13 nodes, 4 leaves, all by a reflected closer: syntactic ×3, lastClash ×1, 0 eager splits, 0 merges, checked over non-redundant traces
+info: certify: plan of 12 nodes, 3 leaves, all by a reflected closer: syntactic ×3, 0 eager splits, 0 merges, checked over non-redundant traces
 ---
 info: certify: census: instantiate 2, openExistsFormula 2, decomposeFormula 1, solveAction 1, solvePremise 1, splitNotBefore 1, substituteSlot 1; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 ---
-info: certify: plan of 12 nodes, 3 leaves, all by a reflected closer: syntactic ×2, lastClash ×1, 0 eager splits, 0 merges, checked over non-redundant traces
+info: certify: plan of 11 nodes, 2 leaves, all by a reflected closer: syntactic ×2, 0 eager splits, 0 merges, checked over non-redundant traces
 ---
 info: certify: census: instantiate 2, openExistsFormula 2, decomposeFormula 1, solveAction 1, solvePremise 1, splitNotBefore 1, substituteSlot 1; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 ---
-info: certify: plan of 13 nodes, 4 leaves, all by a reflected closer: syntactic ×3, lastClash ×1, 0 eager splits, 0 merges, checked over non-redundant traces
+info: certify: plan of 12 nodes, 3 leaves, all by a reflected closer: syntactic ×3, 0 eager splits, 0 merges, checked over non-redundant traces
 ---
 info: certify: census: instantiate 2, openExistsFormula 2, decomposeFormula 1, solveAction 1, solvePremise 1, splitNotBefore 1, substituteSlot 1; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 -/
@@ -222,11 +210,11 @@ example : ModuloTheory.Holds registry.withDestructorConstructions
 set_option tamalean.certifyStats true in
 set_option tamalean.threads 1 in
 /--
-info: certify_all_traces: plan of 13 nodes, 4 leaves, all by a reflected closer: syntactic ×3, lastClash ×1, 0 eager splits, 0 merges, checked over every trace
+info: certify_all_traces: plan of 12 nodes, 3 leaves, all by a reflected closer: syntactic ×3, 0 eager splits, 0 merges, checked over every trace
 ---
 info: certify_all_traces: census: instantiate 2, openExistsFormula 2, decomposeFormula 1, solveAction 1, solvePremise 1, splitNotBefore 1, substituteSlot 1; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 ---
-info: certify_all_traces: plan of 12 nodes, 3 leaves, all by a reflected closer: syntactic ×2, lastClash ×1, 0 eager splits, 0 merges, checked over every trace
+info: certify_all_traces: plan of 11 nodes, 2 leaves, all by a reflected closer: syntactic ×2, 0 eager splits, 0 merges, checked over every trace
 ---
 info: certify_all_traces: census: instantiate 2, openExistsFormula 2, decomposeFormula 1, solveAction 1, solvePremise 1, splitNotBefore 1, substituteSlot 1; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 -/
@@ -237,11 +225,11 @@ example : Lemmas.BothStart := by
 set_option tamalean.certifyStats true in
 set_option tamalean.threads 0 in
 /--
-info: certify_all_traces: plan of 13 nodes, 4 leaves, all by a reflected closer: syntactic ×3, lastClash ×1, 0 eager splits, 0 merges, checked over every trace
+info: certify_all_traces: plan of 12 nodes, 3 leaves, all by a reflected closer: syntactic ×3, 0 eager splits, 0 merges, checked over every trace
 ---
 info: certify_all_traces: census: instantiate 2, openExistsFormula 2, decomposeFormula 1, solveAction 1, solvePremise 1, splitNotBefore 1, substituteSlot 1; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 ---
-info: certify_all_traces: plan of 12 nodes, 3 leaves, all by a reflected closer: syntactic ×2, lastClash ×1, 0 eager splits, 0 merges, checked over every trace
+info: certify_all_traces: plan of 11 nodes, 2 leaves, all by a reflected closer: syntactic ×2, 0 eager splits, 0 merges, checked over every trace
 ---
 info: certify_all_traces: census: instantiate 2, openExistsFormula 2, decomposeFormula 1, solveAction 1, solvePremise 1, splitNotBefore 1, substituteSlot 1; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 -/
@@ -418,9 +406,9 @@ abbrev backBefore : TraceFormula protocolSig :=
 -- by induction, the second step case is false: its search reports an attack, after the first is
 -- proved
 /--
-info: certify: plan of 27 nodes, 7 leaves, all by a reflected closer: syntactic ×5, lastClash ×2, 0 eager splits, 0 merges, checked over non-redundant traces
+info: certify: plan of 23 nodes, 5 leaves, all by a reflected closer: syntactic ×5, 0 eager splits, 0 merges, checked over non-redundant traces
 ---
-info: certify: census: instantiate 4, openExistsFormula 4, solvePremise 4, decomposeFormula 2, solveAction 2, splitNotBefore 2, substituteSlot 2; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
+info: certify: census: instantiate 4, openExistsFormula 4, solvePremise 4, decomposeFormula 2, solveAction 2, splitNotBefore 1, substituteSlot 1; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 ---
 error: certify by_induction: step case 2 of 2:
 certify: the lemma is false: the search found an attack, and the kernel checked that it is a trace of the model that violates the lemma
@@ -436,9 +424,9 @@ example : ModuloTheory.Holds registry.withDestructorConstructions (.and startsA 
   certify by_induction
 
 /--
-info: certify: plan of 27 nodes, 7 leaves, all by a reflected closer: syntactic ×5, lastClash ×2, 0 eager splits, 0 merges, checked over non-redundant traces
+info: certify: plan of 23 nodes, 5 leaves, all by a reflected closer: syntactic ×5, 0 eager splits, 0 merges, checked over non-redundant traces
 ---
-info: certify: census: instantiate 4, openExistsFormula 4, solvePremise 4, decomposeFormula 2, solveAction 2, splitNotBefore 2, substituteSlot 2; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
+info: certify: census: instantiate 4, openExistsFormula 4, solvePremise 4, decomposeFormula 2, solveAction 2, splitNotBefore 1, substituteSlot 1; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 ---
 error: certify by_induction: step case 2 of 2:
 certify: the lemma is false: the search found an attack, and the kernel checked that it is a trace of the model that violates the lemma

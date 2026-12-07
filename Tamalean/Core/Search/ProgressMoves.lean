@@ -400,20 +400,28 @@ theorem acceptedMoves_ne_nil_of_notBefore {registry : GRuleRegistry Sig}
     (hji : before (readCtx ctx) j i = false) (hij : before (readCtx ctx) i j = false) :
     acceptedMoves registry D ctx memo next ≠ [] := by
   have hφ := notBefore_mem_of_mem_readCtx hφ'
-  have hc : checkReductionFromR registry D next ctx (.splitNotBefore i j) =
-      some (if nodesApart ctx i j then [next.case registry.theory [Constraint.ltIdx j i] ctx]
-        else [next.case registry.theory [Constraint.eqIdx i j] ctx,
-          next.case registry.theory [Constraint.ltIdx j i] ctx]) := by
-    simp only [checkReductionFromR, checkReductionFrom, checkSplitNotBeforeReduction,
-      List.contains_iff_mem.mpr hφ, ↓reduceIte]
-    split <;> rfl
+  -- the split's cases are some of its two: the equality and the ordering
+  obtain ⟨cs, hc, hsub⟩ : ∃ cs,
+      checkReductionFromR registry D next ctx (.splitNotBefore i j) = some cs ∧
+        ∀ c ∈ cs, c ∈ [next.case registry.theory [Constraint.eqIdx i j] ctx,
+          next.case registry.theory [Constraint.ltIdx j i] ctx] := by
+    cases hr : checkReductionFromR registry D next ctx (.splitNotBefore i j) with
+    | none =>
+        simp only [checkReductionFromR, checkReductionFrom, checkSplitNotBeforeReduction,
+          List.contains_iff_mem.mpr hφ, ↓reduceIte] at hr
+        repeat' split at hr
+        all_goals cases hr
+    | some cs =>
+        refine ⟨cs, rfl, fun c hc => ?_⟩
+        simp only [checkReductionFromR, checkReductionFrom, checkSplitNotBeforeReduction,
+          List.contains_iff_mem.mpr hφ, ↓reduceIte] at hr
+        repeat' split at hr
+        all_goals cases hr
+        all_goals simp only [List.mem_cons, List.not_mem_nil, or_false] at hc ⊢
+        all_goals first | exact hc | exact .inl hc | exact .inr hc
   -- each case adds what the leaf lacks
   obtain ⟨m, hm⟩ := accept_of_progress hc fun c hc => by
-    have hc : c ∈ [next.case registry.theory [Constraint.eqIdx i j] ctx,
-        next.case registry.theory [Constraint.ltIdx j i] ctx] := by
-      split at hc
-      · exact List.mem_cons_of_mem _ hc
-      · exact hc
+    have hc := hsub c hc
     rcases List.mem_cons.mp hc with rfl | hc
     · refine progresses_cons (by unfold Constraint.eqIdx; split <;> rfl) fun hin => hcls ?_
       rw [Constraint.toNormal_eqIdx] at hin

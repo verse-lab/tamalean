@@ -296,11 +296,12 @@ theorem splitNotBefore_cases {i j : TimeMetaId}
     (h : checkSplitNotBeforeReduction registry.theory next ctx i j = some cases) :
     CasesOf registry.theory next ctx cases := by
   unfold checkSplitNotBeforeReduction at h
-  split at h
-  · split at h <;> cases h
-    · exact CasesOf.case
-    · exact CasesOf.append (CasesOf.case) (CasesOf.case)
-  · cases h
+  repeat' split at h
+  all_goals cases h
+  all_goals first
+    | exact CasesOf.nil
+    | exact CasesOf.case
+    | exact CasesOf.append (CasesOf.case) (CasesOf.case)
 
 theorem injectiveEdge_cases [RegistryEvidence registry] {s : TimeMetaId} {k : Nat}
     {t : TimeMetaId} {l : Nat} {j : TimeMetaId}

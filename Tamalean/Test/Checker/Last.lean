@@ -20,6 +20,11 @@ with its rules for the nodes, each of the following is decided by the kernel:
   one rule, which may be one step;
 * **what an instance drops** (`refutedIn`): `L < #s` for `#s` a slot of the trace, and
   `¬(#t < L)` where a slot of the trace lies after `#t`, each only with a last position;
+* **the split of a negated ordering** (`splitNotBefore`): `¬(#t < L)` for `#t` a slot of the
+  trace has the one case `#t = L`, as Tamarin's insertion of `last(#t)` equates `#t` with the
+  last node; it has its two cases without the last position or without the action that puts
+  `#t` in the trace, and none with nodes of two rules at `#t` and at `L`.  The search takes the
+  one-case split before any goal (`Search.lastEqualityMoves`);
 * each closed context has no realization (`lastClash_sound`), and a node after the last position
   is arithmetic in Lean's context.
 -/
@@ -87,6 +92,36 @@ example : refutedIn registry [] 1 [.last ⟨5⟩, act 1, Constraint.ltIdx ⟨0�
     (.atom false (.tLt ⟨0⟩ ⟨5⟩)) = true := by decide +kernel
 example : refutedIn registry [] 1 [act 1, Constraint.ltIdx ⟨0⟩ ⟨1⟩]
     (.atom false (.tLt ⟨0⟩ ⟨5⟩)) = false := by decide +kernel
+
+/-! ## The split of a negated ordering -/
+
+/-- `¬(#1 < #5)`, `#1` a slot of the trace and `#5` last: Tamarin's `last(#1)`. -/
+def lastAtom : Ctx S := [.last ⟨5⟩, act 1, .formula (.atom false (.tLt ⟨1⟩ ⟨5⟩))]
+
+-- one case, `#1 = #5`
+example : checkReduction registry lastAtom (.splitNotBefore ⟨1⟩ ⟨5⟩) =
+    some [Constraint.eqIdx ⟨1⟩ ⟨5⟩ :: lastAtom] := by decide +kernel
+-- two cases without the last position, and without the action that puts `#1` in the trace
+example : (checkReduction registry (lastAtom.erase (.last ⟨5⟩)) (.splitNotBefore ⟨1⟩ ⟨5⟩)).map
+    List.length = some 2 := by decide +kernel
+example : (checkReduction registry (lastAtom.erase (act 1)) (.splitNotBefore ⟨1⟩ ⟨5⟩)).map
+    List.length = some 2 := by decide +kernel
+-- none with nodes of two rules at the two slots
+example : checkReduction registry [.last ⟨5⟩, .node ⟨0⟩ send, .node ⟨5⟩ register,
+    .formula (.atom false (.tLt ⟨0⟩ ⟨5⟩))] (.splitNotBefore ⟨0⟩ ⟨5⟩) = some [] := by
+  decide +kernel
+
+-- the search takes the one-case split with its collisions, once: not where the two slots are one
+example : (Refutation.Search.lastEqualityMoves lastAtom).map (fun r => match r with
+    | .splitNotBefore i j => some (i, j)
+    | _ => none) = [some (⟨1⟩, ⟨5⟩)] := by
+  decide +kernel
+example : Refutation.Search.lastEqualityMoves (Constraint.eqIdx ⟨1⟩ ⟨5⟩ :: lastAtom) = [] := by
+  decide +kernel
+example : Refutation.Search.lastEqualityMoves (lastAtom.erase (.last ⟨5⟩)) = [] := by
+  decide +kernel
+example : Refutation.Search.lastEqualityMoves (lastAtom.erase (act 1)) = [] := by
+  decide +kernel
 
 /-! ## Soundness
 

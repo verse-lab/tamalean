@@ -878,7 +878,7 @@ What each model still needs, besides goals in normal form (above):
   `types` is proved by `certify by_induction` over the traces the criteria
   keep, with the raw table and the premise table, and that is its statement
   (`Types.types`, restated by hand there, Tamarin's reading of a lemma
-  about `KU`), over the model itself (`Types.lean`, a plan of 58 nodes); the
+  about `KU`), over the model itself (`Types.lean`, a plan of 57 nodes); the
   proof seeds the model's refined table;
 - [ ] **xor, LAK06** (`Examples/Xor`: the `ExposureLaw` table, `Secrecy.lean`,
   `Lemmas.lean`; `Test/Reuse/LemmasXor.lean`, `Test/Attacker/XorGap.lean`,
@@ -5415,8 +5415,11 @@ time point of a universal block gets the disjunct `¬(#t < L)` (Tamarin's
 `last(#t)`), each of an existential block the conjunct `#t < L` (`¬last(#t)`). The
 checker reads `last L` as Tamarin does (`Tamalean/Engine/Proof/Constraints/Last.lean`):
 a node, an observed action or an end of an edge after `L` is a contradiction
-(`lastClash`, Tamarin's `NodeAfterLast`), and an instance of a universal drops
-what `L` decides. `Induction.holdsNonRedundant_of_stepCases` and
+(`lastClash`, Tamarin's `NodeAfterLast`), an instance of a universal drops
+what `L` decides, and the split of `¬(#t < L)` for a slot `#t` of the trace has
+the one case `#t = L` (`splitNotBefore`), which the search takes with its
+simplification (`lastEqualityMoves`), as Tamarin's insertion of `last(#t)`
+equates `#t` with the last node (`insertLast`). `Induction.holdsNonRedundant_of_stepCases` and
 `Induction.holds_of_stepCases` (`Tamalean/Core/Search/InductionStepSound.lean`)
 prove the lemma under its restrictions from refutations of its step cases, over
 every trace and over the traces criteria keep where they keep the prefixes of the
@@ -5455,12 +5458,11 @@ Tamarin conjoins it to the counterexample. Also:
   are solved before the `KU` goals. Where the model's heuristic is the search's own
   order, Tamarin's treatment of the hypotheses within it ranks them
   (`Heuristic.induction`). A `ranked_by` clause replaces either. The hypothesis's
-  `last(#t)`, written `#t ≮ L`, is split into `#t = L` and `L < #t`, the second
-  closed at once (`lastClash`), where Tamarin identifies `#t` with the last
-  position (`insertLast`): one split and one leaf more per instance. NSLPK3's
-  `types`, restated over its non-redundant traces, is proved so, by plans of 37 and
-  39 nodes; in the search's own order it gives no verdict within 10 minutes.
-  `dh.spthy`'s `types`, restated so too (`Types.types`), is proved by a plan of 58
+  `last(#t)`, written `#t ≮ L`, makes `#t` the last position in one move with one
+  case, as Tamarin's `insertLast` does (see above). NSLPK3's
+  `types`, restated over its non-redundant traces, is proved so, by plans of 36 and
+  38 nodes; in the search's own order it gives no verdict within 10 minutes.
+  `dh.spthy`'s `types`, restated so too (`Types.types`), is proved by a plan of 57
   nodes
   (`Examples/DH/Types.lean`). The step tactics after `refute_enter by_induction`
   do not mark the hypotheses;

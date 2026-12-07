@@ -3858,6 +3858,57 @@ def edgeUniqueMoves (ctx : Ctx Sig) : List (Reduction Sig) :=
         some (.edgeUnique e₁ e₂)
       else none
 
+/-- **A slot made the last position** (`splitNotBefore`, with one case): `splitNotBefore i j` for
+a `¬(#i < #j)` of the context with `#j` a last slot (up to the context's slot equations), where
+the slot equations do not identify `#i` and `#j` and the ordering with the last position puts
+`#i` at or before `#j` (`atOrBeforeLast`, on the context with its nodes, `Ctx.sourceView`): `#i`
+is a slot of the trace.  The checker's split then has the one case `#i = #j`, or none where nodes
+of two rules stand at the two slots.  The checker gives the split one case wherever
+`atOrBeforeLast` holds; the search takes it before the goals only at a last slot, where Tamarin's
+simplifier does.
+
+The induction hypothesis writes Tamarin's `last(#t)` as `¬(#t < L)` (`Induction.relativize`), and
+`#t` is a slot of the trace, at or before the last slot `L` (`lastEdges`): so the search makes
+`#t` the last position as soon as the hypothesis brings `¬(#t < L)`, with no case split and no
+goal, as Tamarin's insertion of `last(#t)` into a system with a last node equates the two
+(`insertLast`, `lib/theory/src/Theory/Constraint/Solver/Reduction.hs:406-411`), and as its
+simplifier evaluates `L < #t` to false for a node `#t` of the trace (`partialAtomValuation`,
+`Solver/Simplify.hs:381`).  The substitution of a slot then makes the two slots one
+(`substituteSlotMove?`), as Tamarin's `solveNodeIdEqs` does. -/
+def lastEqualityMoves (ctx : Ctx Sig) : List (Reduction Sig) :=
+  match lastSlots ctx with
+  | [] => []
+  | lasts =>
+      let negs := ctx.filterMap fun c => match c with
+        | .formula (.atom false (.tLt i j)) => some (i, j)
+        | _ => none
+      match negs with
+      | [] => []
+      | negs =>
+          let view := ctx.sourceView
+          let cls := slotClasses view
+          negs.eraseDups.filterMap fun (i, j) =>
+            if classRep cls i.val == classRep cls j.val
+                || !lasts.any (fun L => classRep cls L.val == classRep cls j.val)
+                || !atOrBeforeLast view i j then none
+            else some (.splitNotBefore i j)
+
+/-- **A slot made the last position is a split of a negated ordering.** -/
+theorem mem_lastEqualityMoves {ctx : Ctx Sig} {r : Reduction Sig}
+    (h : r ∈ lastEqualityMoves ctx) : ∃ i j, r = .splitNotBefore i j := by
+  unfold lastEqualityMoves at h
+  split at h
+  · cases h
+  · try dsimp only at h
+    split at h
+    · cases h
+    · obtain ⟨⟨i, j⟩, -, h⟩ := List.mem_filterMap.mp h
+      try dsimp only at h
+      split at h
+      · cases h
+      · cases h
+        exact ⟨i, j, rfl⟩
+
 /-- **The eager collision moves**, in the order they are tried.  For each pending collision of
 fresh values (`pendingFresh`): `freshUnique` on its nonce, as its patterns resolve under a
 constructor-structural carrier, where the checker compares the patterns as they stand (eager
@@ -3865,8 +3916,8 @@ substitution leaves them so where the search has no other move).  Then the colli
 linear lineage
 (`chainUniqueMoves`, `consumerCollideMoves`).  Then `nodeEq` on two nodes of one step, which
 closes the branch where their rules differ (`nodeEqMoves`).  Then edge uniqueness
-(`edgeUniqueMoves`).  Last, `freshUnique` on each name that two steps generate at slots of two
-classes (`pendingGenerated`). -/
+(`edgeUniqueMoves`).  Then `freshUnique` on each name that two steps generate at slots of two
+classes (`pendingGenerated`).  Last, a slot made the last position (`lastEqualityMoves`). -/
 def collisionMoves (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (next : Supply)
     (substituted : Bool := false) : List (Reduction Sig) :=
   -- the context as it is read; the collisions through a lineage name their chain's
@@ -3880,14 +3931,15 @@ def collisionMoves (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (next : Supply
     ++ consumerCollideMoves registry ctx next substituted
     ++ nodeEqMoves registry ctx ++ edgeUniqueMoves ctx
     ++ (pendingGenerated registry ctx).map .freshUnique
+    ++ lastEqualityMoves ctx
 
 /-- **The eager collision moves, kind by kind**, each kind computed only when it is read: the
 collisions of fresh values (`pendingFresh`), through a lineage (`chainUniqueMoves`,
 `consumerCollideMoves`), of two nodes of one step (`nodeEqMoves`), of two edges
-(`edgeUniqueMoves`), and of generated names (`pendingGenerated`).  Together, in order, they are
-`collisionMoves` (`collisionKinds_flatMap`).  The search reads a kind only where the earlier kinds
-have no move it takes (`collisionMove?`), so a collision of fresh values is taken without the
-lineage searches of the kinds after it. -/
+(`edgeUniqueMoves`), of generated names (`pendingGenerated`), and of a slot with the last position
+(`lastEqualityMoves`).  Together, in order, they are `collisionMoves` (`collisionKinds_flatMap`).
+The search reads a kind only where the earlier kinds have no move it takes (`collisionMove?`), so
+a collision of fresh values is taken without the lineage searches of the kinds after it. -/
 def collisionKinds (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (next : Supply)
     (substituted : Bool := false) : List (Thunk (List (Reduction Sig))) :=
   [Thunk.mk fun _ => (pendingFresh registry ctx).flatMap fun (r, members) =>
@@ -3899,7 +3951,8 @@ def collisionKinds (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (next : Supply
     Thunk.mk fun _ => consumerCollideMoves registry ctx next substituted,
     Thunk.mk fun _ => nodeEqMoves registry ctx,
     Thunk.mk fun _ => edgeUniqueMoves ctx,
-    Thunk.mk fun _ => (pendingGenerated registry ctx).map .freshUnique]
+    Thunk.mk fun _ => (pendingGenerated registry ctx).map .freshUnique,
+    Thunk.mk fun _ => lastEqualityMoves ctx]
 
 /-- **The collision kinds, in order, are the eager collision moves.** -/
 theorem collisionKinds_flatMap (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (next : Supply)
@@ -4191,18 +4244,26 @@ and the substitution tier substitutes those equations, so that the two nodes are
 the renaming makes them one node.  Two nodes equal only modulo the theory keep their two slots, as
 before.
 
-A last position is renamed with the rest, as Tamarin renames its last node (`substLastAtom`,
-`Reduction.hs:599`), so what reads a last position by its name (the induction hypothesis's
-`#i < L`, `mentionsLast` in the ranking) reads the renamed ordering next to the renamed last
-position. -/
+A last position keeps its name: of two slots one of which is a last slot, the other is renamed.
+Tamarin's induction hypothesis does not name its last node: it reads the atom `last(#t)`, which
+holds of the node its system marks last (`sLastAtom`, renamed with the rest by `substLastAtom`,
+`Reduction.hs:599`).  The step case writes that atom as `¬(#t < L)`, so the hypothesis names `L`;
+renaming `L` would rewrite the hypothesis, and its instances would no longer be seen as the
+hypothesis's (`CriteriaData.hypotheses`, which `Heuristic.induction` ranks by).  Keeping `L`
+leaves the hypothesis as Tamarin's is, unchanged by the merge.  A last position that two slots
+share otherwise is renamed with the rest, the smaller kept. -/
 
 /-- **The time equations of the context between two slots**, each as the slot the renaming keeps
-and the slot it renames, in the context's order: the smaller kept. -/
+and the slot it renames, in the context's order: a last slot kept (`lastSlots`), else the
+smaller. -/
 def slotEquationPairs (ctx : Ctx Sig) : List (TimeMetaId × TimeMetaId) :=
+  let lasts := lastSlots ctx
   ctx.filterMap fun c => match c with
     | .formula (.atom true (.tEq a b)) =>
         if a = b then none else
-        if a.val ≤ b.val then some (a, b) else some (b, a)
+        if lasts.contains b && !lasts.contains a then some (b, a)
+        else if lasts.contains a && !lasts.contains b then some (a, b)
+        else if a.val ≤ b.val then some (a, b) else some (b, a)
     | _ => none
 
 /-- **Renaming `t` to `s` changes the context and makes no second node at `s`**: a constraint other
@@ -4377,7 +4438,10 @@ which Tamarin's constraint solving does:
   the context records nodes of different rules at the two slots, the split has one case, the
   ordering, and Tamarin's ranking takes it with the simplifier's moves (`goalClass`): Tamarin's
   simplifier evaluates the equation of the two to false (`evalFormulaAtoms`), and no split
-  arises;
+  arises.  Where the ordering with a last position puts the first slot at or before the second,
+  the split has one case too, the equality; where the second is a last slot, the collision tier
+  takes it before any goal (`lastEqualityMoves`), as Tamarin equates a slot with the last node
+  when it inserts `last`;
 * **an occurrence of a fact that no step supplies** (`producerAtMoves`): the search chases a
   fact pattern once, at its frontmost occurrence, and solves the other open premise positions of
   the pattern here, as Tamarin solves every premise of every node; its last tier solves every
