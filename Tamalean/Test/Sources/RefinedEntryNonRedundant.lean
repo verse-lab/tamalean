@@ -373,11 +373,11 @@ run_cmd do
 set_option Elab.async false in
 set_option tamalean.certifyStats true in
 /--
-info: certify: the kernel checks the plan of 353 nodes in 2 pieces: 173 nodes in the goal's declaration, [181] in auxiliary theorems
+info: certify: the kernel checks the plan of 444 nodes in 3 pieces: 173 nodes in the goal's declaration, [173, 100] in auxiliary theorems
 ---
-info: certify: plan of 353 nodes, 142 leaves, all by a reflected closer: clashEquation ×8, freshTwiceClash ×117, openContra ×17, 9 eager splits, 0 merges, checked over non-redundant traces
+info: certify: plan of 444 nodes, 201 leaves, all by a reflected closer: clashEquation ×8, freshTwiceClash ×172, openContra ×21, 9 eager splits, 0 merges, checked over non-redundant traces
 ---
-info: certify: census: substitute 76, freshUnique 42, nodeEq 42, solveAction 32, kuImplicit 9, decomposeFormula 3, openExistsMsg 3, chainUnique 1, openExistsAction 1, openExistsFormula 1, solvePremise 1; 63 substitute steps right after a source case or table entry; 286 nodes below a fresh name's source, 0 of them below a freshUnique at its case
+info: certify: census: substitute 87, freshUnique 47, nodeEq 47, solveAction 43, kuImplicit 9, decomposeFormula 3, openExistsMsg 3, chainUnique 1, openExistsAction 1, openExistsFormula 1, solvePremise 1; 70 substitute steps right after a source case or table entry; 377 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 -/
 #guard_msgs in
 /-- **NSLPK3's `nonce_secrecy`** (Tamarin: 54 steps), by `certify` over the refined entries and the
@@ -386,7 +386,9 @@ the kernel checks its plan in pieces.  The premise entry of `Secret` brings the 
 set-up with it: the plan solves one premise where the refined table alone leaves it eleven (344
 nodes where it had 348, 142 leaves either way, when the search tested each one-case step on its
 own; 354 nodes since it settles a chain of them at once, ten one-case steps more where a short
-probe missed the failure of a needed step). -/
+probe missed the failure of a needed step, all in the search's own order, 353 since).  Under
+Tamarin's smart ranking, the default, the plan has 444 nodes: it solves the `KU` of a third message
+before that of a first one, which it then solves in each of the third's cases. -/
 theorem nonce_secrecy : Lemmas.nonce_secrecy := by
   certify
 

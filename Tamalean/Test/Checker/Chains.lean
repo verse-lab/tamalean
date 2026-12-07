@@ -1101,9 +1101,9 @@ end RulesOnly
 
 set_option tamalean.certifyStats true in
 /--
-info: certify: plan of 17 nodes, 5 leaves, all by a reflected closer: freshTwiceClash ×4, openContra ×1, 0 eager splits, 0 merges, checked over non-redundant traces
+info: certify: plan of 21 nodes, 5 leaves, all by a reflected closer: freshTwiceClash ×4, openContra ×1, 0 eager splits, 0 merges, checked over non-redundant traces
 ---
-info: certify: census: solveAction 4, freshUnique 2, nodeEq 2, substitute 2, decomposeFormula 1, openExistsAction 1; 2 substitute steps right after a source case or table entry; 12 nodes below a fresh name's source, 0 of them below a freshUnique at its case
+info: certify: census: substitute 5, solveAction 4, freshUnique 2, nodeEq 2, decomposeFormula 1, openExistsAction 1, solvePremise 1; 4 substitute steps right after a source case or table entry; 14 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 -/
 #guard_msgs in
 /-- **`certify` proves `secret`**, with the model's source table: the entries of a fresh name and
@@ -1385,13 +1385,13 @@ theorem secret_certified : Lemmas.secret := by
 error: certify: the lemma is false: the search found an attack, and the kernel checked that it is a trace of the model that violates the lemma
 attack trace (15 steps; ~n is a fresh name, $c a public name):
    0. fr: [] --[FreshBuiltin(~0)]-> [Fr(~0)]
-   1. fr: [] --[FreshBuiltin(~5)]-> [Fr(~5)]
-   2. Setup: [Fr(~5)] --[]-> [Key(~5), Out(~5)]
-   3. Leak: [Fr(~0), Key(~5)] --[Leaked(~0)]-> [Out(lock(pair($1, pair($2, pair($3, pair($4, pair($5, ~0))))), ~5))]
-   4. irecv: [Out(lock(pair($1, pair($2, pair($3, pair($4, pair($5, ~0))))), ~5))] --[]-> [KD(lock(pair($1, pair($2, pair($3, pair($4, pair($5, ~0))))), ~5))]
-   5. irecv: [Out(~5)] --[]-> [KD(~5)]
-   6. coerce: [KD(~5)] --[KU(~5)]-> [KU(~5)]
-   7. kd_unlock: [KD(lock(pair($1, pair($2, pair($3, pair($4, pair($5, ~0))))), ~5)), KU(~5)] --[]-> [KD(pair($1, pair($2, pair($3, pair($4, pair($5, ~0))))))]
+   1. fr: [] --[FreshBuiltin(~2)]-> [Fr(~2)]
+   2. Setup: [Fr(~2)] --[]-> [Key(~2), Out(~2)]
+   3. Leak: [Fr(~0), Key(~2)] --[Leaked(~0)]-> [Out(lock(pair($1, pair($2, pair($3, pair($4, pair($5, ~0))))), ~2))]
+   4. irecv: [Out(lock(pair($1, pair($2, pair($3, pair($4, pair($5, ~0))))), ~2))] --[]-> [KD(lock(pair($1, pair($2, pair($3, pair($4, pair($5, ~0))))), ~2))]
+   5. irecv: [Out(~2)] --[]-> [KD(~2)]
+   6. coerce: [KD(~2)] --[KU(~2)]-> [KU(~2)]
+   7. kd_unlock: [KD(lock(pair($1, pair($2, pair($3, pair($4, pair($5, ~0))))), ~2)), KU(~2)] --[]-> [KD(pair($1, pair($2, pair($3, pair($4, pair($5, ~0))))))]
    8. kd_snd: [KD(pair($1, pair($2, pair($3, pair($4, pair($5, ~0))))))] --[]-> [KD(pair($2, pair($3, pair($4, pair($5, ~0)))))]
    9. kd_snd: [KD(pair($2, pair($3, pair($4, pair($5, ~0)))))] --[]-> [KD(pair($3, pair($4, pair($5, ~0))))]
   10. kd_snd: [KD(pair($3, pair($4, pair($5, ~0))))] --[]-> [KD(pair($4, pair($5, ~0)))]

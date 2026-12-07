@@ -878,7 +878,7 @@ What each model still needs, besides goals in normal form (above):
   `types` is proved by `certify by_induction` over the traces the criteria
   keep, with the raw table and the premise table, and that is its statement
   (`Types.types`, restated by hand there, Tamarin's reading of a lemma
-  about `KU`), over the model itself (`Types.lean`, a plan of 55 nodes); the
+  about `KU`), over the model itself (`Types.lean`, a plan of 58 nodes); the
   proof seeds the model's refined table;
 - [ ] **xor, LAK06** (`Examples/Xor`: the `ExposureLaw` table, `Secrecy.lean`,
   `Lemmas.lean`; `Test/Reuse/LemmasXor.lean`, `Test/Attacker/XorGap.lean`,
@@ -2269,9 +2269,11 @@ Limitations:
   leaves that fail. Which reductions answer
   a failing condition is a table for the reports alone: nothing is proved about
   it;
-- **Tamarin's smart ranking** (`Heuristic.tamarinSmart`, opt-in through
-  `certify … ranked_by` or `tamalean.heuristic`; the search's own order is the
-  default) ranks the moves of every tier after the simplification tiers as
+- **Tamarin's smart ranking** (`Heuristic.tamarinSmart`, the default of every
+  model through a blanket instance, `DefaultHeuristic.ofTamarinSmart`, as it is
+  Tamarin's default; a model's own instance, `certify … ranked_by` or
+  `tamalean.heuristic` give another, `Heuristic.searchOrder` the search's own
+  order) ranks the moves of every tier after the simplification tiers as
   Tamarin's `smartRanking` ranks its goals, with these differences
   (`Tamalean/Engine/Search/TamarinRanking.lean`): Tamarin's fact annotations
   `[+]` and `[-]` are not supported (the reader skips them with a warning, so
@@ -5446,15 +5448,20 @@ Tamarin conjoins it to the counterexample. Also:
   out of fuel, over criteria that keep prefixes;
 - the search marks the hypotheses (`CriteriaData.hypotheses`), and a heuristic sees
   which moves work on their instances (`Candidate.hypothesis`). By default `certify
-  by_induction` ranks them as Tamarin does (`Heuristic.induction`): it splits an
-  instance's disjunction at once and solves the actions its branch adds before the
-  goal's own moves and the other `KU` goals, where the search's own order, for
-  every instance, defers a split that branches and takes those moves after the
-  other `KU` origins (`chaseMoves`). A `ranked_by` clause replaces it, and a model's
-  `DefaultHeuristic` ranks the moves it ranks alike. NSLPK3's `types`, restated over
-  its non-redundant traces, is proved so, by plans of 34 and 37 nodes; in the
-  search's own order it gives no verdict within 10 minutes. `dh.spthy`'s `types`,
-  restated so too (`Types.types`), is proved by a plan of 55 nodes
+  by_induction` ranks a step case by the model's heuristic, Tamarin's smart ranking
+  unless the model gives another, with nothing of its own for the hypotheses, as
+  Tamarin ranks a step case as any system (`Heuristic.forInduction`): an instance's
+  disjunction is split right after the chain goals, and the actions its branch adds
+  are solved before the `KU` goals. Where the model's heuristic is the search's own
+  order, Tamarin's treatment of the hypotheses within it ranks them
+  (`Heuristic.induction`). A `ranked_by` clause replaces either. The hypothesis's
+  `last(#t)`, written `#t ≮ L`, is split into `#t = L` and `L < #t`, the second
+  closed at once (`lastClash`), where Tamarin identifies `#t` with the last
+  position (`insertLast`): one split and one leaf more per instance. NSLPK3's
+  `types`, restated over its non-redundant traces, is proved so, by plans of 37 and
+  39 nodes; in the search's own order it gives no verdict within 10 minutes.
+  `dh.spthy`'s `types`, restated so too (`Types.types`), is proved by a plan of 58
+  nodes
   (`Examples/DH/Types.lean`). The step tactics after `refute_enter by_induction`
   do not mark the hypotheses;
 - `certify` and `certify_all_traces` run the searches of the step cases at once,

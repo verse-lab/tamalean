@@ -8,31 +8,37 @@ public import Tamalean.Engine.Normalized.ConstraintLanguage
 # Heuristics: the order in which the search takes its moves
 
 The search is greedy: at a leaf it does not close at once, it takes one of the moves it accepts
-there and never backtracks over the choice (`Search.searchStep`).  Which one it takes is its
-order, the search's own by default (`Search.goalTiers`).  A **heuristic** reorders the goal moves
-of a leaf: it sees each move as a candidate, with the goal it answers, its age and its place in
-the search's own order, and returns one key per candidate.  The search sorts the moves by the
-keys, stably, so equal keys keep its own order (`Search.orderGoalMoves`), and takes the first
+there and never backtracks over the choice (`Search.searchStep`).  Which one it takes is its order,
+the search's own where no heuristic ranks the moves (`Search.goalTiers`).  A **heuristic** reorders
+the goal moves of a leaf: it sees each move as a candidate, with the goal it answers, its age and
+its place in the search's own order, and returns one key per candidate.  The search sorts the moves
+by the keys, stably, so equal keys keep its own order (`Search.orderGoalMoves`), and takes the first
 whose cases the checker gives with progress, computing the cases of no move it does not take
 (`Search.pickedMove?`), as Tamarin ranks its goals by what they are and computes the cases of the
 goal it solves only (`rankProofMethods`,
-`lib/theory/src/Theory/Constraint/Solver/ProofMethod.hs:523-545`).  A heuristic cannot drop a
-move, add one, or read the fuel: the completeness statements hold whatever the order
-(`Search.SearchReachable`), and a heuristic changes only which leaves the search reaches, and so
-the plan's size and whether the fuel suffices.
+`lib/theory/src/Theory/Constraint/Solver/ProofMethod.hs:523-545`).  A heuristic cannot drop a move,
+add one, or read the fuel: the completeness statements hold whatever the order
+(`Search.SearchReachable`), and a heuristic changes only which leaves the search reaches, and so the
+plan's size and whether the fuel suffices.
 
 * A model supplies its heuristic as an instance (`DefaultHeuristic`), like its sources; a
-  blanket low-priority instance gives the search's own order.  `certify … ranked_by h` overrides
-  it for one call, and the step tactics read the instance.
+  blanket low-priority instance gives Tamarin's default, its smart ranking on the model's registry
+  (`DefaultHeuristic.ofTamarinSmart`, `Search/TamarinRanking.lean`), as Tamarin ranks every
+  lemma by it unless told otherwise (`defaultHeuristic`,
+  `lib/theory/src/Theory/Constraint/System.hs:518-524`; `selectHeuristic`,
+  `lib/theory/src/Theory/Proof.hs:758-760`).  `certify … ranked_by h` overrides it for one call,
+  and the step tactics read the instance.
 * The search carries the heuristic in its data (`CriteriaData.heuristic`), which no checker
   reads.
-* Built-in orders: the search's own (`Heuristic.searchOrder`, the default), the oldest goal
+* Built-in orders: the search's own (`Heuristic.searchOrder`), the oldest goal
   first (`oldestFirst`, Tamarin's presort `C`), the fewest cases first (`fewestCases`, the one
   order that reads the cases of every move, which the search then computes for each), the
   reverse of the search's own (`reverse`, for stress tests), Tamarin's treatment of an induction
-  hypothesis (`induction`, the default of `certify by_induction`), Tamarin's default
-  (`tamarinSmart`, `Search/TamarinRanking.lean`, which reads the model's registry), and the
-  lexicographic combination of two (`Heuristic.then`).
+  hypothesis within the search's own order (`induction`, what `certify by_induction` ranks a step
+  case by where the model's heuristic is the search's own order, `Heuristic.forInduction`),
+  Tamarin's default (`tamarinSmart`, `Search/TamarinRanking.lean`, which reads the model's
+  registry, the default of every model), and the lexicographic combination of two
+  (`Heuristic.then`).
 
 The candidates are the moves of one tier of the search: its main tier with the equation splits
 and the chases, or one of the tiers it falls back to where no move of an earlier tier is taken
@@ -176,7 +182,7 @@ namespace Heuristic
 /-- The heuristic `h` under the name `name`. -/
 def withName (h : Heuristic Sig) (name : String) : Heuristic Sig := { h with name }
 
-/-- **The search's own order**: the default. -/
+/-- **The search's own order**: no key, each tier's moves as the search lists them. -/
 def searchOrder : Heuristic Sig := { name := "search order" }
 
 /-- **The oldest goal first**: Tamarin's presort `C`, by the goal's age (`Candidate.age`). -/
@@ -192,15 +198,16 @@ def fewestCases : Heuristic Sig :=
 def reverse : Heuristic Sig :=
   { name := "reverse", keys := some fun _ cs => cs.map fun c => [(c.order : Int)] }
 
-/-- **Tamarin's treatment of the induction hypothesis**, the default of `certify by_induction`:
-the disjunction an instance of the hypothesis left is split right after the chain goals and the
-formulas already open, and the moves on what its branch adds come next, before the goal's own
-action goals (a fresh value's `KU` among them) and premises and before the other `KU` goals, as
-Tamarin ranks a disjunction right after the chain goals and its action goals before its `KU`
-goals.  The search's own order defers such a split where it branches, and ranks those moves after
-the other `KU` goals, as for every instance (`Search.chaseMoves`).  Otherwise the moves keep the
-search's order: those before its first goal (a premise, an action or attacker knowledge), then the
-hypothesis's, then the others. -/
+/-- **Tamarin's treatment of the induction hypothesis, within the search's own order**, what
+`certify by_induction` ranks a step case by where the model's heuristic is the search's own order
+(`forInduction`): the disjunction an instance of the hypothesis left is split right after the chain
+goals and the formulas already open, and the moves on what its branch adds come next, before the
+goal's own action goals (a fresh value's `KU` among them) and premises and before the other `KU`
+goals, as Tamarin ranks a disjunction right after the chain goals and its action goals before its
+`KU` goals.  The search's own order defers such a split where it branches, and ranks those moves
+after the other `KU` goals, as for every instance (`Search.chaseMoves`).  Otherwise the moves keep
+the search's order: those before its first goal (a premise, an action or attacker knowledge), then
+the hypothesis's, then the others. -/
 def induction : Heuristic Sig :=
   { name := "induction"
     keys := some fun _ cs =>
@@ -229,20 +236,33 @@ def «then» (h₁ h₂ : Heuristic Sig) : Heuristic Sig :=
     readsSourceCases := h₁.readsSourceCases || h₂.readsSourceCases
     symbolCases := if h₁.symbolCases.isEmpty then h₂.symbolCases else h₁.symbolCases }
 
+/-- **The heuristic of a step case of `certify by_induction`**, given the model's `h`: `h` itself
+where it ranks the moves, as Tamarin ranks the goals of a step case by the heuristic it ranks every
+system by, with nothing of its own for the hypothesis (the step case is the system with the
+inductive formula, `ginduct`, `lib/theory/src/Theory/Constraint/System/Guarded.hs:625`, and
+`execInduction`, `lib/theory/src/Theory/Constraint/Solver/ProofMethod.hs:310-327`; its goals are
+ranked by `rankProofMethods`, `ProofMethod.hs:486-500`; an instance of the hypothesis is a
+disjunction goal, `insertImpliedFormulas`, `Solver/Simplify.hs:410`, and `insertGoal (DisjG …)`,
+`Solver/Reduction.hs:451`, ranked right after the chain goals, `smartRanking`,
+`ProofMethod.hs:1104-1106`).
+Where `h` is the search's own order, which keeps its tiers, Tamarin's treatment of the hypothesis
+within it (`induction`). -/
+def forInduction (h : Heuristic Sig) : Heuristic Sig :=
+  match h.keys with
+  | some _ => h
+  | none => induction
+
 /-- The heuristic for the lemma `name`. -/
 def forLemma (h : Heuristic Sig) (name : String) : Heuristic Sig := { h with lemma := name }
 
 end Heuristic
 
 /-- **The heuristic a model's search runs with by default**, an instance on its registry, as its
-sources are (`DefaultSources`).  `certify … ranked_by h` overrides it for one call. -/
+sources are (`DefaultSources`).  `certify … ranked_by h` overrides it for one call.  A registry
+with no heuristic of its own ranks by Tamarin's smart ranking (`DefaultHeuristic.ofTamarinSmart`,
+`Search/TamarinRanking.lean`). -/
 class DefaultHeuristic (registry : GRuleRegistry Sig) where
   heuristic : Heuristic Sig
-
-/-- The search's own order, for a registry with no heuristic of its own. -/
-instance (priority := low) DefaultHeuristic.ofSearchOrder {registry : GRuleRegistry Sig} :
-    DefaultHeuristic registry :=
-  ⟨.searchOrder⟩
 
 /-- **Keys compared lexicographically, the larger first**: `true` where `a` comes no later than
 `b`.  A missing component counts as `0`. -/
