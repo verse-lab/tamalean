@@ -122,8 +122,8 @@ no leaf the search stopped at with no move left gives a trace that is accepted, 
 the step case of the lemma `guard_mult` is outside the completeness statements, as the warning before the search says: the universal `∀ ?1 ?2 #1 #2 #3. ¬B(mult(?1, ?2)) @ #1 ∨ ¬C(?1) @ #2 ∨ ¬D(?2) @ #3` of the lemma's negation binds `?1` and `?2` below the product `mult` in `B(mult(?1, ?2))`, the first of its guards that mentions them
 path from the goal (5 steps):
   1. instantiate (∀?3. (∀#5. (#5 ≮ #4 ∨ (¬Start(?3) @ #5 ∨ (∃?4. (∃?5. (∃#6. (∃#7. (∃#8. (#6 < #4 ∧ (#7 < #4 ∧ (#8 < #4 ∧ ((B(mult(?4, ?5)) @ #6 ∧ C(?4) @ #7) ∧ D(?5) @ #8))))))))))))) with ?3 ↦ ~?0, #5 ↦ #0 → (#0 ≮ #4 ∨ (∃?4. (∃?5. (∃#6. (∃#7. (∃#8. (#6 < #4 ∧ (#7 < #4 ∧ (#8 < #4 ∧ ((B(mult(?4, ?5)) @ #6 ∧ C(?4) @ #7) ∧ D(?5) @ #8))))))))))
-  2. decompose (#0 ≮ #4 ∨ (∃?4. (∃?5. (∃#6. (∃#7. (∃#8. (#6 < #4 ∧ (#7 < #4 ∧ (#8 < #4 ∧ ((B(mult(?4, ?5)) @ #6 ∧ C(?4) @ #7) ∧ D(?5) @ #8)))))))))) → case 1 of 2: #0 ≮ #4
-  3. `origin Start` — the step that emitted Start(~?0) → R at #0
+  2. `origin Start` — the step that emitted Start(~?0) → R at #0
+  3. decompose (#0 ≮ #4 ∨ (∃?4. (∃?5. (∃#6. (∃#7. (∃#8. (#6 < #4 ∧ (#7 < #4 ∧ (#8 < #4 ∧ ((B(mult(?4, ?5)) @ #6 ∧ C(?4) @ #7) ∧ D(?5) @ #8)))))))))) → case 1 of 2: #0 ≮ #4
   4. case split on #0 ≮ #4: #0 = #4, or #4 < #0 → case 1 of 2: #0 = #4
   5. #0 = #4: rename #4 to #0, and keep one copy of what becomes one
 leaf (~?n is fresh, $?n public; definitions substituted):

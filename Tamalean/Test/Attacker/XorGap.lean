@@ -151,8 +151,8 @@ error: certify: out of fuel: this path used up the fuel bound of 26 proof steps;
   the leaf is not solved: supplies: no edge ends at the premise Out(?34) (position 0) of the step at #64
 path from the goal (41 steps):
   1. open the witness of (∃#1. K(~?0) @ #1) → K(~?0) @ #2
-  2. `origin K` — the step that emitted K(~?0) → isend at #2
-  3. `origin Secret` — the step that emitted Secret(~?0) → R at #0
+  2. `origin Secret` — the step that emitted Secret(~?0) → R at #0
+  3. `origin K` — the step that emitted K(~?0) → isend at #2
   4. `origin KU` — the step that emitted KU(~?0) → case 1 of 5: d_xor_0 at #16
   5. substitute xor(~?7, pair(~?5, ~?6)) for ?4, which the context defines so
   6. solve xor(xor(~?7, xor(xor(~?0, ~?7), pair(~?5, ~?6))), pair(~?5, ~?6)) = ~?0 for ?9: ?9 = xor(xor(~?0, ~?7), pair(~?5, ~?6))
@@ -193,13 +193,13 @@ path from the goal (41 steps):
   41. `chase KD 1` — case-split the sources of KD(xor(xor(xor(xor(xor(xor(xor(xor(xor(xor(~?0, ~?7), ~?13), ~?19), ~?25), ~?31), pair(~?5, ~?6)), pair(~?11, ~?12)), pair(~?17, ~?18)), pair(~?23, ~?24)), pair(~?29, ~?30))) → irecv at #64
 leaf (~?n is fresh, $?n public; definitions substituted):
 ── constraint graph (happens-before order) ──
-■ #4  fr
+■ #3  fr
     actions:  FreshBuiltin(~?0)
     ⤷ before #0  [Fr(~?0) ?, Fr(~?2) ?, Fr(~?3) ?]
-■ #6  fr
+■ #5  fr
     actions:  FreshBuiltin(~?2)
     ⤷ before #0  [Fr(~?0) ?, Fr(~?2) ?, Fr(~?3) ?]
-■ #8  fr
+■ #7  fr
     actions:  FreshBuiltin(~?3)
     ⤷ before #0  [Fr(~?0) ?, Fr(~?2) ?, Fr(~?3) ?]
 ■ #11  fr
@@ -280,7 +280,7 @@ leaf (~?n is fresh, $?n public; definitions substituted):
 ■ #9  irecv
     consumes: Out(xor(~?7, pair(~?5, ~?6)))
     ⤷ before #16  [KD(xor(~?7, pair(~?5, ~?6)))]
-    ⤷ before #3  [KD(~?0) ?]
+    ⤷ before #8  [KD(~?0) ?]
 ■ #20  irecv
     consumes: Out(xor(~?13, pair(~?11, ~?12)))
     ⤷ before #27  [KD(xor(~?13, pair(~?11, ~?12)))]
@@ -327,16 +327,16 @@ leaf (~?n is fresh, $?n public; definitions substituted):
     ⤷ before #16  [KU(xor(xor(~?0, ~?7), pair(~?5, ~?6)))]
 ■ #16  d_xor_0
     consumes: KD(xor(~?7, pair(~?5, ~?6))), KU(xor(xor(~?0, ~?7), pair(~?5, ~?6)))
-    ⤷ before #3  [KD(~?0) ?]
-■ #3  coerce
+    ⤷ before #8  [KD(~?0) ?]
+■ #8  coerce
     consumes: KD(~?0)
     actions:  KU(~?0)
     ⤷ before #2  [KU(~?0)]
 ■ #2  isend
     consumes: KU(~?0)
     actions:  K(~?0)
-constraints: (#64, 0) ~~> (#63, 0); (#60, 0) ~~> (#52, 0); (#53, 0) ~~> (#52, 0); (#49, 0) ~~> (#41, 0); (#42, 0) ~~> (#41, 0); (#38, 0) ~~> (#30, 0); (#31, 0) ~~> (#30, 0); (#27, 0) ~~> (#19, 0); (#20, 0) ~~> (#19, 0); (#16, 0) ~~> (#3, 0); (#9, 0) ~~> (#3, 0); (∃#1. K(~?0) @ #1)
-97 other open leaves, in the search's order:
+constraints: (#64, 0) ~~> (#63, 0); (#60, 0) ~~> (#52, 0); (#53, 0) ~~> (#52, 0); (#49, 0) ~~> (#41, 0); (#42, 0) ~~> (#41, 0); (#38, 0) ~~> (#30, 0); (#31, 0) ~~> (#30, 0); (#27, 0) ~~> (#19, 0); (#20, 0) ~~> (#19, 0); (#16, 0) ~~> (#8, 0); (#9, 0) ~~> (#8, 0); (∃#1. K(~?0) @ #1)
+89 other open leaves, in the search's order:
   - out of fuel: this path used up its fuel; the search's next move there: `chase KD 1` — case-split the sources of KD(xor(xor(xor(xor(xor(xor(xor(xor(xor(xor(xor(~?0, ~?7), ~?13), ~?19), ~?25), ~?31), ?34), pair(~?5, ~?6)), pair(~?11, ~?12)), pair(~?17, ~?18)), pair(~?23, ~?24)), pair(~?29, ~?30)))
   - out of fuel: this path used up its fuel; the search's next move there: `origin KU 3` — the step that emitted KU(xor(xor(xor(xor(xor(xor(xor(xor(xor(xor(xor(~?0, ~?7), ~?13), ~?19), ~?25), ~?31), $?36), pair(~?5, ~?6)), pair(~?11, ~?12)), pair(~?17, ~?18)), pair(~?23, ~?24)), pair(~?29, ~?30)))
   - out of fuel: this path used up its fuel; the search's next move there: `origin KU 3` — the step that emitted KU(xor(xor(xor(xor(xor(xor(xor(xor(xor(xor(xor(~?0, ~?7), ~?13), ~?19), ~?25), ~?31), ~?36), pair(~?5, ~?6)), pair(~?11, ~?12)), pair(~?17, ~?18)), pair(~?23, ~?24)), pair(~?29, ~?30)))
@@ -349,7 +349,7 @@ constraints: (#64, 0) ~~> (#63, 0); (#60, 0) ~~> (#52, 0); (#53, 0) ~~> (#52, 0)
   - not explored further: below an attacker move by the rules or a chain the search had found 8 open leaves, past which it explores a case by the steps that cost no fuel only; the search's next move there: the chain (#53, 0) ~~> (#52, 0) ends there, or takes a deconstruction step
   - not explored further: below an attacker move by the rules or a chain the search had found 8 open leaves, past which it explores a case by the steps that cost no fuel only; the search's next move there: case split on ~?0 = ~?7
   - not explored further: below an attacker move by the rules or a chain the search had found 8 open leaves, past which it explores a case by the steps that cost no fuel only; the search's next move there: case split on ~?0 = ~?7
-  … and 85 more
+  … and 77 more
 (continue by hand from `refute_enter` with `steps?`, then `chase <fact>`/`origin <action>`/`collide <n>`/`close_suffix`, or `refute`.)
 -/
 #guard_msgs in

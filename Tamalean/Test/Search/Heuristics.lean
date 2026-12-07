@@ -8,9 +8,9 @@ meta import Tamalean.Engine.Tactics.RefutationInteractive
 /-!
 # The order in which the search takes its moves
 
-The search takes its moves in the order of a heuristic (`Refutation.Heuristic`), the search's own
-by default: a model gives one as an instance (`DefaultHeuristic`), and `certify … ranked_by h`
-overrides it for one call.  What is checked here:
+The search takes its moves in the order of a heuristic (`Refutation.Heuristic`), Tamarin's smart
+ranking by default: a model gives one as an instance (`DefaultHeuristic`), and `certify … ranked_by
+h` overrides it for one call.  What is checked here:
 
 * the model the completeness statements are about steps by any accepted move, not only the first
   (`Search.SearchReachable.step`), so the statements hold whatever the heuristic;
@@ -60,7 +60,9 @@ example {Sig : GProtocolSignature} (registry : GRuleRegistry Sig) (ctx : Ctx Sig
 /-! ## One lemma under each order
 
 Nonce secrecy under a key the protocol never sends: the search's own order closes it in 8 nodes,
-and each built-in order in 9, by an extra premise step. -/
+and each built-in order in 9, by an extra premise step; the default is Tamarin's smart ranking,
+which solves the premise `!Key` of the `Secret` step before the `KU` of the nonce, as Tamarin ranks
+a protocol premise before the `KU` of a fresh value. -/
 
 tamarin_theory Wrap
 builtins: symmetric-encryption
@@ -68,6 +70,19 @@ rule Key: [ Fr(~k) ] --> [ !Key(~k) ]
 rule Send: [ !Key(k), Fr(~m) ] --[ Secret(~m) ]-> [ Out(senc(~m, k)) ]
 end
 
+/--
+info: certify: plan of 9 nodes, 3 leaves, all by a reflected closer: freshTwiceClash ×3, 0 eager splits, 0 merges, checked over non-redundant traces
+---
+info: certify: census: solveAction 4, openExistsAction 1, solvePremise 1; 0 substitute steps right after a source case or table entry; 4 nodes below a fresh name's source, 0 of them below a freshUnique at its case
+-/
+#guard_msgs in
+set_option tamalean.certifyStats true in
+open Wrap in
+example : ModuloTheory.Holds registry
+    (tamarinFormula All m #i. Secret(m) @ #i ==> not (Ex #j. K(m) @ #j)) := by
+  certify
+
+-- the search's own order
 /--
 info: certify: plan of 8 nodes, 3 leaves, all by a reflected closer: freshTwiceClash ×3, 0 eager splits, 0 merges, checked over non-redundant traces
 ---
@@ -78,7 +93,7 @@ set_option tamalean.certifyStats true in
 open Wrap in
 example : ModuloTheory.Holds registry
     (tamarinFormula All m #i. Secret(m) @ #i ==> not (Ex #j. K(m) @ #j)) := by
-  certify
+  certify ranked_by .searchOrder
 
 /--
 info: certify: plan of 9 nodes, 3 leaves, all by a reflected closer: freshTwiceClash ×3, 0 eager splits, 0 merges, checked over non-redundant traces
@@ -156,14 +171,15 @@ end
 
 section Instance
 
-/-- The model's heuristic: the fewest cases first. -/
-local instance : DefaultHeuristic Wrap.registry := ⟨.fewestCases⟩
+/-- The model's heuristic: the search's own order. -/
+local instance : DefaultHeuristic Wrap.registry := ⟨.searchOrder⟩
 
--- `certify` takes the instance: the plan is the one `ranked_by .fewestCases` gives
+-- `certify` takes the instance: the plan is the one `ranked_by .searchOrder` gives, not the
+-- default's
 /--
-info: certify: plan of 9 nodes, 3 leaves, all by a reflected closer: freshTwiceClash ×3, 0 eager splits, 0 merges, checked over non-redundant traces
+info: certify: plan of 8 nodes, 3 leaves, all by a reflected closer: freshTwiceClash ×3, 0 eager splits, 0 merges, checked over non-redundant traces
 ---
-info: certify: census: solveAction 4, openExistsAction 1, solvePremise 1; 0 substitute steps right after a source case or table entry; 4 nodes below a fresh name's source, 0 of them below a freshUnique at its case
+info: certify: census: solveAction 4, openExistsAction 1; 0 substitute steps right after a source case or table entry; 4 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 -/
 #guard_msgs in
 set_option tamalean.certifyStats true in
@@ -172,6 +188,15 @@ example : ModuloTheory.Holds registry
     (tamarinFormula All m #i. Secret(m) @ #i ==> not (Ex #j. K(m) @ #j)) := by
   certify
 
+-- a step case of `certify by_induction` ranks by Tamarin's treatment of the hypothesis within that
+-- order
+#guard (DefaultHeuristic.heuristic (registry := Wrap.registry)).forInduction.name == "induction"
+
 end Instance
+
+-- by default a step case ranks by the model's heuristic, Tamarin's smart ranking, as any goal
+#guard (DefaultHeuristic.heuristic (registry := Wrap.registry)).name == "Tamarin's smart ranking"
+#guard (DefaultHeuristic.heuristic (registry := Wrap.registry)).forInduction.name ==
+  "Tamarin's smart ranking"
 
 end Tamalean.Test.Search.Heuristics

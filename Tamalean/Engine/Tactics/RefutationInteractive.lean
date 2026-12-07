@@ -87,8 +87,8 @@ context are closed there (`closeWithLeafPlan`).
   constraint `last`), through the theorem that refuting them proves the lemma
   (`Induction.holdsNonRedundant_of_stepCases`, `Induction.holds_of_stepCases`;
   `enterStepCases`).  `certify` and `certify_all_traces` mark the hypotheses in the search's data
-  (`CriteriaData.hypotheses`), and rank what they bring as Tamarin does (`Heuristic.induction`),
-  unless `ranked_by` says otherwise.
+  (`CriteriaData.hypotheses`), and rank the step case by the model's heuristic, as Tamarin ranks it
+  by its own (`Heuristic.forInduction`), unless `ranked_by` says otherwise.
 * Without `by_induction`, the three tactics enter an all-traces lemma that is a conjunction at the
   top conjunct by conjunct (`conjunctGoals?`).
 * `certify` and `certify_all_traces` run the searches of these parts, step cases or conjuncts,
@@ -135,8 +135,8 @@ register_option tamalean.certifySubstitution : Bool := {
 register_option tamalean.heuristic : String := {
   defValue := ""
   descr := "the built-in heuristic the search runs with instead of the registry's \
-    (`oldestFirst`, `fewestCases`, `reverse`, `tamarinSmart`; empty: the registry's); for \
-    measurements"
+    (`oldestFirst`, `fewestCases`, `reverse`, `tamarinSmart`, `searchOrder` for the search's \
+    own order; empty: the registry's); for measurements"
 }
 
 /-- **Plan statistics**, off by default: with `set_option tamalean.certifyStats true`, `certify`,
@@ -1052,8 +1052,9 @@ structure LeafData where
   D : Expr
   graph? : Option GraphData
 
-/-- **The registry's heuristic** (`DefaultHeuristic`), unless it is the search's own order, which
-leaves the search's data as it is; or the built-in one `tamalean.heuristic` names. -/
+/-- **The registry's heuristic** (`DefaultHeuristic`, Tamarin's smart ranking unless the model
+gives its own); or the built-in one `tamalean.heuristic` names, `none` for the search's own order,
+which leaves the search's data as it is. -/
 def defaultHeuristic? (registry : Expr) : MetaM (Option Expr) := do
   -- a built-in heuristic the option names, for measurements
   let sig := (← whnfR (← inferType registry)).getAppArgs[0]!
@@ -1063,17 +1064,18 @@ def defaultHeuristic? (registry : Expr) : MetaM (Option Expr) := do
   | "reverse" => return some (← mkAppOptM ``Heuristic.reverse #[sig])
   | "tamarinSmart" => return some (← mkAppOptM ``Heuristic.tamarinSmart
       #[sig, registry, ← mkAppOptM ``Option.none #[← mkAppM ``TamarinRanking.GoalOracle #[sig]]])
+  | "searchOrder" => return none
   | "" => pure ()
   | other => throwError "tamalean.heuristic: no built-in heuristic {other}"
   let some inst ← synthInstance? (← mkAppM ``DefaultHeuristic #[registry]) | return none
-  if inst.getAppFn.isConstOf ``DefaultHeuristic.ofSearchOrder then return none
   return some (← mkAppOptM ``DefaultHeuristic.heuristic #[none, registry, inst])
 
 /-- **The heuristic `certify` runs with**: the one of its `ranked_by` clause, elaborated at the
 signature `sig`, or else the registry's (`defaultHeuristic?`), for the lemma being proved, the
 last component of the declaration's name.  For a step case (`induction`, `certify by_induction`)
-Tamarin's treatment of the hypothesis comes first (`Heuristic.induction`), the registry's among the
-moves it ranks alike.  `none` for the search's own order. -/
+the registry's too, as Tamarin ranks a step case as any system (`Heuristic.forInduction`); where it
+is the search's own order, Tamarin's treatment of the hypothesis within it (`Heuristic.induction`).
+`none` for the search's own order. -/
 def certifyHeuristic? (sig registry : Expr) (rankedStx? : Option Syntax)
     (induction : Bool := false) : TacticM (Option Expr) := do
   let h? ← match rankedStx? with
@@ -1083,10 +1085,9 @@ def certifyHeuristic? (sig registry : Expr) (rankedStx? : Option Syntax)
     | none =>
         let d? ← defaultHeuristic? registry
         if induction then
-          let h ← mkAppOptM ``Heuristic.induction #[sig]
           match d? with
-          | some d => pure (some (← mkAppM ``Heuristic.«then» #[h, d]))
-          | none => pure (some h)
+          | some d => pure (some (← mkAppM ``Heuristic.forInduction #[d]))
+          | none => pure (some (← mkAppOptM ``Heuristic.induction #[sig]))
         else pure d?
   let some h := h? | return none
   let decl? : Option Name ← Lean.Elab.Term.getDeclName?
@@ -3569,7 +3570,8 @@ sources, and the handwritten graph sources of a `using` clause in front of them,
 which need a certificate over every trace (`CertifiedGraphSources`) or over the traces the
 criteria keep (`CertifiedGraphSourcesOn`).  It takes its moves in the order of the heuristic `h`
 of a `ranked_by` clause (`Refutation.Heuristic`), or else of the registry's `DefaultHeuristic`,
-the search's own order unless the model gives one; the step tactics read the registry's too.  The
+Tamarin's smart ranking unless the model gives one (`Heuristic.tamarinSmart`, Tamarin's default);
+the step tactics read the registry's too.  The
 order changes which plan the search finds and whether its fuel suffices, not what the
 completeness statements say.
 
@@ -3593,8 +3595,9 @@ its restrictions, the **hypothesis**, the lemma relativized to the positions bef
 `last(#t)` written `¬(#t < L)`, `¬last(#t)` written `#t < L`), and `last L`; the theorem
 `Induction.holdsNonRedundant_of_stepCases` gives the lemma from the refutation.  A conjunction of
 such lemmas at the top is proved by mutual induction: one step case per conjunct, each with the
-hypotheses of all of them, each refuted by its own search, which ranks what the hypotheses bring
-as Tamarin does (`Heuristic.induction`) unless a `ranked_by` clause says otherwise; the step
+hypotheses of all of them, each refuted by its own search, which ranks the step case by the
+model's heuristic as Tamarin ranks it by its own, with nothing of its own for the hypotheses
+(`Heuristic.forInduction`) unless a `ranked_by` clause says otherwise; the step
 cases' searches run at once, as the conjuncts' do.  A statement
 over every trace, over non-redundant traces, under restrictions or against the full attacker is
 entered as `certify` enters it, then by its step cases; a restriction that may fail on a prefix of

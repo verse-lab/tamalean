@@ -818,6 +818,14 @@ def Heuristic.tamarinSmart (registry : GRuleRegistry Sig)
               if opened == 0 && noGoal == 0 then ((o info g).map (· + 1)).getD 0 else 0
             [-(opened : Int), (noGoal : Int), (ranked : Int)] ++ smart }
 
+/-- **Tamarin's smart ranking on the model's registry**, for a registry with no heuristic of its
+own: Tamarin's default (`defaultHeuristic`, `lib/theory/src/Theory/Constraint/System.hs:518-524`),
+which it ranks every lemma by unless a heuristic is given (`selectHeuristic`,
+`lib/theory/src/Theory/Proof.hs:758-760`). -/
+instance (priority := low) DefaultHeuristic.ofTamarinSmart {registry : GRuleRegistry Sig} :
+    DefaultHeuristic registry :=
+  ⟨.tamarinSmart registry⟩
+
 namespace Search
 
 /-- **The heuristic `h` with the cases of the model's sources**, where it reads them

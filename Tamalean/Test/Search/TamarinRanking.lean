@@ -352,8 +352,8 @@ set_option tamalean.certifyTrace true in
 example : ModuloTheory.Holds Dh.registry DHModel.niAgreementRespFormula := by
   certify ranked_by (.tamarinSmart Dh.registry)
 
-/-! `forward_secrecy`, which Tamarin proves in 117 steps: under the smart ranking the plan has 140
-nodes, against 207 in the search's own order (`Examples/DH/Lemmas.lean`). -/
+/-! `forward_secrecy`, which Tamarin proves in 117 steps: under the smart ranking, the default, the
+plan has 140 nodes (`Examples/DH/Lemmas.lean`), against 207 in the search's own order. -/
 
 /--
 info: certify: the plan in Tamarin's proof syntax:

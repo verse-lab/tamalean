@@ -583,15 +583,15 @@ against `#i ≠ #j`.  With fuel 5 the search runs out before the second premise:
 solved (supplies), and its next move is that premise's edge. -/
 
 /--
-error: certify: out of fuel: this path used up the fuel bound of 5 proof steps; the search's next move there: `chase St 2` — case-split the sources of St($?0) at #0
+error: certify: out of fuel: this path used up the fuel bound of 5 proof steps; the search's next move there: `chase St 1` — case-split the sources of St($?0)
   raise it (`certify 10`) or continue by hand
   the leaf is not solved: supplies: no edge ends at the premise St($?0) (position 0) of the step at #0
 path from the goal (12 steps):
   1. decompose (#0 ≠ #1 ∧ (∀?2. (∀#3. (¬Started(?2) @ #3 ∨ #3 = #2))))
-  2. `origin Used 1` — the step that emitted Used($?0) → Use at #0
-  3. `origin Started` — the step that emitted Started(~?1) → Start at #2
-  4. `origin Used 3` — the step that emitted Used($?0) → Use at #1
-  5. `chase St 1` — case-split the sources of St($?0) → Start at #5
+  2. `origin Started` — the step that emitted Started(~?1) → Start at #2
+  3. `origin Used 2` — the step that emitted Used($?0) → Use at #1
+  4. `origin Used 2` — the step that emitted Used($?0) → Use at #0
+  5. `chase St 2` — case-split the sources of St($?0) at #1 → Start at #5
   6. instantiate (∀?2. (∀#3. (¬Started(?2) @ #3 ∨ #3 = #2))) with ?2 ↦ ~?1, #3 ↦ #5 → #2 = #5
   7. #2 and #5 are one step: its nodes have one rule, and equal parameters
   8. substitute $?0 for ?4, which the context defines so
@@ -702,7 +702,7 @@ error: 31 open leaves
   1. not solved (attacker facts: the chain from conclusion 0 at #53 to premise 0 at #52 is open: it has not ended, and it was not unfolded), out of fuel: builds yes, checks no, non-redundant yes, realizes no (the providers the construction recorded are no provider assignment of the trace)
   2. not solved (attacker facts: the chain from conclusion 0 at #53 to premise 0 at #52 is open: it has not ended, and it was not unfolded), out of fuel: builds yes, checks no, non-redundant yes, realizes no (the providers the construction recorded are no provider assignment of the trace)
   3. not solved (equations and sorts: xor(xor(xor(xor(xor(xor(xor(xor(~?0, ~?7), ~?13), ~?19), ~?25), pair(~?5, ~?6)), pair(~?11, ~?12)), pair(~?17, ~?18)), pair(~?23, ~?24)) is no public name, and the leaf sorts it public), out of fuel: builds yes, checks no, non-redundant yes, realizes no (isConst(?28) does not hold: )
-  4. not solved (equations and sorts: xor(xor(xor(xor(xor(xor(xor(xor(~?0, ~?7), ~?13), ~?19), ~?25), pair(~?5, ~?6)), pair(~?11, ~?12)), pair(~?17, ~?18)), pair(~?23, ~?24)) is no fresh name, and the leaf sorts it fresh), out of fuel: builds yes, checks no, non-redundant yes, realizes no (isFresh(xor(xor(xor(xor(xor(xor(xor(xor(?0, ?7), ?13), ?19), ?25), pair(?5, ?6)), pair(?11, ?12)), pair(?17, ?18)), pair(?23, ?24))) does not hold: )
+  4. not solved (equations and sorts: xor(xor(xor(xor(xor(xor(xor(xor(~?0, ~?7), ~?13), ~?19), ~?25), pair(~?5, ~?6)), pair(~?11, ~?12)), pair(~?17, ~?18)), pair(~?23, ~?24)) is no fresh name, and the leaf sorts it fresh), out of fuel: builds yes, checks no, non-redundant yes, realizes no (isFresh(?28) does not hold: )
   5. not solved (supplies: no edge ends at the premise Out(?30) (position 0) of the step at #56), out of fuel: builds yes, checks no, non-redundant yes, realizes no (the providers the construction recorded are no provider assignment of the trace)
   6. not solved (attacker facts: nothing explains KD(xor(xor(xor(xor(xor(xor(xor(xor(xor(~?0, ~?7), ~?13), ~?19), ~?25), $?30), pair(~?5, ~?6)), pair(~?11, ~?12)), pair(~?17, ~?18)), pair(~?23, ~?24))), needed at #53: no step of the leaf concludes it, and no source case solved it), out of fuel: builds yes, checks no, non-redundant yes, realizes no (the providers the construction recorded are no provider assignment of the trace)
   7. not solved (attacker facts: nothing explains KU(xor(xor(xor(xor(xor(xor(xor(xor(xor(xor(~?0, ~?7), ~?13), ~?19), ~?25), $?30), ?31), pair(~?5, ~?6)), pair(~?11, ~?12)), pair(~?17, ~?18)), pair(~?23, ~?24))), needed at #53: no step of the leaf concludes it, and no source case solved it), out of fuel: builds yes, checks no, non-redundant yes, realizes no (the providers the construction recorded are no provider assignment of the trace)
@@ -720,7 +720,7 @@ error: 31 open leaves
   19. not solved (attacker facts: nothing explains KU(xor(xor(~?19, pair(~?17, ~?18)), pair(?22, ?23))), needed at #38: no step of the leaf concludes it, and no source case solved it), out of fuel: builds yes, checks no, non-redundant yes, realizes no (the providers the construction recorded are no provider assignment of the trace)
   20. not solved (attacker facts: the chain from conclusion 0 at #31 to premise 0 at #30 is open: it has not ended, and it was not unfolded), out of fuel: builds yes, checks no, non-redundant yes, realizes no (the providers the construction recorded are no provider assignment of the trace)
   21. not solved (equations and sorts: xor(xor(xor(xor(~?0, ~?7), ~?13), pair(~?5, ~?6)), pair(~?11, ~?12)) is no public name, and the leaf sorts it public), out of fuel: builds yes, checks no, non-redundant yes, realizes no (isConst(?16) does not hold: )
-  22. not solved (equations and sorts: xor(xor(xor(xor(~?0, ~?7), ~?13), pair(~?5, ~?6)), pair(~?11, ~?12)) is no fresh name, and the leaf sorts it fresh), out of fuel: builds yes, checks no, non-redundant yes, realizes no (isFresh(xor(xor(xor(xor(?0, ?7), ?13), pair(?5, ?6)), pair(?11, ?12))) does not hold: )
+  22. not solved (equations and sorts: xor(xor(xor(xor(~?0, ~?7), ~?13), pair(~?5, ~?6)), pair(~?11, ~?12)) is no fresh name, and the leaf sorts it fresh), out of fuel: builds yes, checks no, non-redundant yes, realizes no (isFresh(?16) does not hold: )
   23. not solved (attacker facts: nothing explains KU(xor(xor(xor(xor(xor(~?0, ~?7), ~?13), ?16), pair(~?5, ~?6)), pair(~?11, ~?12))), needed at #30: no step of the leaf concludes it, and no source case solved it), out of fuel: builds yes, checks no, non-redundant yes, realizes no (the providers the construction recorded are no provider assignment of the trace)
   24. not solved (attacker facts: nothing explains KU(xor(xor(~?13, pair(~?11, ~?12)), pair(?16, ?17))), needed at #27: no step of the leaf concludes it, and no source case solved it), out of fuel: builds yes, checks no, non-redundant yes, realizes no (the providers the construction recorded are no provider assignment of the trace)
   25. not solved (attacker facts: nothing explains KU(xor(xor(~?13, pair(~?11, ~?12)), pair(?16, ?17))), needed at #27: no step of the leaf concludes it, and no source case solved it), out of fuel: builds yes, checks no, non-redundant yes, realizes no (the providers the construction recorded are no provider assignment of the trace)
@@ -729,7 +729,7 @@ error: 31 open leaves
   28. not solved (equations and sorts: the equation pair(?10, ?11) = xor(xor(~?0, ~?7), pair(~?5, ~?6)) does not hold once the leaf's definitions are substituted: pair(?10, ?11) ≠ xor(xor(~?0, ~?7), pair(~?5, ~?6))), out of fuel: builds yes, checks no, non-redundant yes, realizes no (the providers the construction recorded are no provider assignment of the trace)
   29. not solved (attacker facts: nothing explains KU(xor(xor(~?7, pair(~?5, ~?6)), pair(?10, ?11))), needed at #16: no step of the leaf concludes it, and no source case solved it), out of fuel: builds yes, checks no, non-redundant yes, realizes no (the providers the construction recorded are no provider assignment of the trace)
   30. not solved (attacker facts: nothing explains KU(xor(xor(~?7, pair(~?5, ~?6)), pair(?10, ?11))), needed at #16: no step of the leaf concludes it, and no source case solved it), out of fuel: builds yes, checks no, non-redundant yes, realizes no (the providers the construction recorded are no provider assignment of the trace)
-  31. not solved (attacker facts: the chain from conclusion 0 at #9 to premise 0 at #3 is open: it has not ended, and it was not unfolded), out of fuel: builds yes, checks no, non-redundant yes, realizes no (the providers the construction recorded are no provider assignment of the trace)
+  31. not solved (attacker facts: the chain from conclusion 0 at #9 to premise 0 at #8 is open: it has not ended, and it was not unfolded), out of fuel: builds yes, checks no, non-redundant yes, realizes no (the providers the construction recorded are no provider assignment of the trace)
 every solved leaf builds, checks, is non-redundant and realizes its leaf: yes; leaves that do so although the check rejects them: 0
 -/
 #guard_msgs in
@@ -751,8 +751,8 @@ open, two of them solved, each with an attack; over its graph sources since it s
 the attack is expected back once the search handles xor as Tamarin does (`XorGap.lean`). -/
 
 /--
-error:   fuel 22: 80 open, 0 solved, 0 with a trace, 0 of them rejected
-in all: 80 open leaves, 0 solved, 0 with a trace, 0 of them rejected by the check
+error:   fuel 22: 90 open, 0 solved, 0 with a trace, 0 of them rejected
+in all: 90 open leaves, 0 solved, 0 with a trace, 0 of them rejected by the check
 every solved leaf builds, checks, is non-redundant and realizes its leaf: yes
 -/
 #guard_msgs in
@@ -986,11 +986,12 @@ example : tamarinProperty All A B s #i. Secret(A, B, s) @ #i ==> not (Ex #j. K(s
 /--
 error:   fuel 0 to 3: 1 open, 0 solved, 0 with a trace, 0 of them rejected
   fuel 4: 2 open, 0 solved, 0 with a trace, 0 of them rejected
-  fuel 5 to 6: 3 open, 1 solved, 1 with a trace, 0 of them rejected
+  fuel 5: 3 open, 1 solved, 1 with a trace, 0 of them rejected
+  fuel 6: 4 open, 1 solved, 1 with a trace, 0 of them rejected
   fuel 7: 3 open, 2 solved, 2 with a trace, 0 of them rejected
   fuel 8: 4 open, 2 solved, 2 with a trace, 0 of them rejected
   fuel 9 to 26: 3 open, 3 solved, 3 with a trace, 0 of them rejected
-in all: 73 open leaves, 60 solved, 60 with a trace, 0 of them rejected by the check
+in all: 74 open leaves, 60 solved, 60 with a trace, 0 of them rejected by the check
 every solved leaf builds, checks, is non-redundant and realizes its leaf: yes
 -/
 #guard_msgs in
@@ -1125,9 +1126,9 @@ example : tamarinProperty All x y #i. Accepted(x, y) @ #i ==> Ex #j. Sent(x, y) 
 /-! With the escape the lemma holds, and no leaf of a search cut short is solved. -/
 
 /--
-error:   fuel 0 to 5: 1 open, 0 solved, 0 with a trace, 0 of them rejected
-  fuel 6 to 26: the search finds a plan
-in all: 6 open leaves, 0 solved, 0 with a trace, 0 of them rejected by the check
+error:   fuel 0 to 6: 1 open, 0 solved, 0 with a trace, 0 of them rejected
+  fuel 7 to 26: the search finds a plan
+in all: 7 open leaves, 0 solved, 0 with a trace, 0 of them rejected by the check
 every solved leaf builds, checks, is non-redundant and realizes its leaf: yes
 -/
 #guard_msgs in
@@ -1158,14 +1159,14 @@ error: certify: the lemma is false: the search found an attack, and the kernel c
 attack trace (16 steps; ~n is a fresh name, $c a public name):
    0. fr: [] --[FreshBuiltin(~0)]-> [Fr(~0)]
    1. fr: [] --[FreshBuiltin(~1)]-> [Fr(~1)]
-   2. fr: [] --[FreshBuiltin(~4)]-> [Fr(~4)]
-   3. Key: [Fr(~4)] --[Key(~4)]-> [Key(~4)]
-   4. Send: [Key(~4), Fr(~0), Fr(~1)] --[Sent(~0, ~1)]-> [Out(senc(pair(~0, ~1), ~4))]
-   5. irecv: [Out(senc(pair(~0, ~1), ~4))] --[]-> [KD(senc(pair(~0, ~1), ~4))]
-   6. Leak: [Key(~4)] --[Leaked(~4)]-> [Out(~4)]
-   7. irecv: [Out(~4)] --[]-> [KD(~4)]
-   8. coerce: [KD(~4)] --[KU(~4)]-> [KU(~4)]
-   9. kd_sdec: [KD(senc(pair(~0, ~1), ~4)), KU(~4)] --[]-> [KD(pair(~0, ~1))]
+   2. fr: [] --[FreshBuiltin(~2)]-> [Fr(~2)]
+   3. Key: [Fr(~2)] --[Key(~2)]-> [Key(~2)]
+   4. Send: [Key(~2), Fr(~0), Fr(~1)] --[Sent(~0, ~1)]-> [Out(senc(pair(~0, ~1), ~2))]
+   5. irecv: [Out(senc(pair(~0, ~1), ~2))] --[]-> [KD(senc(pair(~0, ~1), ~2))]
+   6. Leak: [Key(~2)] --[Leaked(~2)]-> [Out(~2)]
+   7. irecv: [Out(~2)] --[]-> [KD(~2)]
+   8. coerce: [KD(~2)] --[KU(~2)]-> [KU(~2)]
+   9. kd_sdec: [KD(senc(pair(~0, ~1), ~2)), KU(~2)] --[]-> [KD(pair(~0, ~1))]
   10. kd_snd: [KD(pair(~0, ~1))] --[]-> [KD(~1)]
   11. coerce: [KD(~1)] --[KU(~1)]-> [KU(~1)]
   12. kd_fst: [KD(pair(~0, ~1))] --[]-> [KD(~0)]
