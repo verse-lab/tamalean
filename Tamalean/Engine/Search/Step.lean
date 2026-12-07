@@ -22,7 +22,8 @@ The search here has that shape, with today's moves as its callees:
 * **`simplify`**: the moves of the simplification tiers (`simplificationMove?`) while they cost
   no fuel, a substitution followed by the rest of its round, the definitions after it in the
   substitution tier's order, each where the tier takes it (`substRound`), as Tamarin's simplifier
-  applies its whole substitution in each of its rounds; and where the tiers have no move and the
+  applies its whole substitution in each of its rounds, the round taken as one move, its
+  bookkeeping updated once (`roundFirst`, `roundGo`); and where the tiers have no move and the
   step's move costs fuel, the unification of the equations the step's cases add (`unifyMove?`),
   as Tamarin unifies them when it inserts them (`solveTermEqs`).  No contradiction test between
   these moves: the test is asked where they end, at the next step's start, as Tamarin asks it
@@ -445,9 +446,138 @@ rewritten by the round's substitutions (`substEqs`). -/
               (substEqs registry.theory m.1 eqs) ds) S
           else k eqs S
 
+/-! ### A round as one move
+
+Tamarin applies its whole substitution in one pass, and looks at the system again after it
+(`substSystem`, `Reduction.hs:569`).  The search takes a round as one move (`roundGo`): it goes
+through the round's definitions as `substRound` does, each substituted where the tier takes it at
+the context the earlier ones leave, with its case as the checker gives it, and asks nothing else
+between them; it updates the path's bookkeeping once, where the round ends (`roundState`), and the
+next decision is taken there.  The test that a substitution costs no fuel reads the path's
+counts, which a round's substitutions raise by one each, and the context's ceiling of
+metavariable names without building their list (`belowTermCeil`).  The round's tree is
+`substRound`'s (`roundGo_eq`): one checker reduction for each substitution, so the plan keeps one
+`substitute` for each definition it needs, and the search's model takes the round's
+substitutions one after another, as before. -/
+
+/-- **`n` is below the context's ceiling of metavariable names** (`ctxTermCeil`), read without
+building the list of their values: some constraint has a metavariable at `n` or above
+(`belowTermCeil_eq`). -/
+@[expose] def belowTermCeil (n : Nat) (ctx : Ctx Sig) : Bool :=
+  ctx.any fun c => c.termMetas.any fun m => n ≤ m.val
+
+/-- **A substitution costs no fuel** (`Memo.freeStep`), read with `belowTermCeil`. -/
+@[expose] def Memo.substFree (memo : Memo Sig) (ctx : Ctx Sig) : Bool :=
+  decide (memo.freeRun < freeRunBound) && belowTermCeil memo.substitutions ctx
+
+/-- **`Memo.freeStep`, a substitution's read with `belowTermCeil`** (`Memo.freeStepFast_eq`). -/
+@[expose] def Memo.freeStepFast (memo : Memo Sig) (ctx : Ctx Sig) (r : Reduction Sig) : Bool :=
+  match r with
+  | .substitute _ _ _ => memo.substFree ctx
+  | _ => memo.freeStep ctx r
+
+/-- **The path's bookkeeping after a move that costs no fuel**: `Memo.step`, without asking again
+whether it costs none (`Memo.stepFree_eq`). -/
+@[expose] def Memo.stepFree (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig)
+    (memo : Memo Sig) (r : Reduction Sig) (next : Supply) : Memo Sig :=
+  { Memo.update registry D ctx memo r next with freeRun := memo.freeRun + 1, depth := memo.depth }
+
+/-- **The state a round ends at**, from the state `S₀` where it started, with its substitutions
+`done`, the last first, each with the supply and the context it was taken at, and its case: the
+path's bookkeeping updated once for them all, as `StateSpec.after` updates it for each in turn,
+none of them charged fuel (`Memo.stepFree`). -/
+@[expose] def roundState (X : StateSpec registry D) (S₀ : SearchState Sig X.T) :
+    List (Supply × Ctx Sig × Reduction Sig × (Supply × Ctx Sig)) → SearchState Sig X.T
+  | [] => S₀
+  | (_, _, r, c) :: done =>
+      let S := roundState X S₀ done
+      X.after S r (Memo.stepFree registry D S.ctx S.memo r S.next) c
+
+/-- **The checker reductions of a round's substitutions `done`**, the last first, above the tree
+`t` of what follows them: each with its one case. -/
+@[expose] def roundWrap {σ : Type} :
+    List (Supply × Ctx Sig × Reduction Sig × (Supply × Ctx Sig)) → Steps Sig σ → Steps Sig σ
+  | [], t => t
+  | (next, ctx, r, c) :: done, t => roundWrap done (.reduce next ctx r [c] [t])
+
+/-- **A round's substitution `m`, then `k`**, at the context `ctx` with its supply `next`, where
+the round has taken `done`: where the checker closes its case, the round ends there; where it
+gives one case, `k` goes on at it with the substitution among those taken; with more, the move
+and the rest of the round as `substRound` takes them (no substitution has more). -/
+@[expose] def roundTake {α : Type} (X : StateSpec registry D) (ctx₀ : Ctx Sig)
+    (k : List (Constraint Sig) → Red Sig X.T α) (S₀ : SearchState Sig X.T)
+    (done : List (Supply × Ctx Sig × Reduction Sig × (Supply × Ctx Sig)))
+    (live : List TermMetaId) (eqs : List (Constraint Sig)) (next : Supply) (ctx : Ctx Sig)
+    (m : Reduction Sig × List (Supply × Ctx Sig)) (ds : List (TermMetaId × Sig.GTermPattern))
+    (cont : List (Supply × Ctx Sig × Reduction Sig × (Supply × Ctx Sig)) → Supply → Ctx Sig →
+      Steps Sig (α × SearchState Sig X.T)) :
+    Steps Sig (α × SearchState Sig X.T) :=
+  match m.2 with
+  | [] => roundWrap done (.reduce next ctx m.1 [] [])
+  | [c] => cont ((next, ctx, m.1, c) :: done) c.1 c.2
+  | _ => roundWrap done ((Red.apply X m *> substRound X ctx₀ k live eqs ds) (roundState X S₀ done))
+
+/-- **A round as one move**: the definitions `ds` the round has still to read, at the context
+`ctx` with its supply `next` that the substitutions `done` leave, from the state `S₀` where the
+round started, `subs` and `run` the counts of the path's bookkeeping there (`Memo.substitutions`,
+`Memo.freeRun`); as `substRound` takes them (`roundGo_eq`), the bookkeeping updated once, where
+the round ends (`roundState`), and `k` taken there. -/
+@[expose] def roundGo {α : Type} (X : StateSpec registry D) (ctx₀ : Ctx Sig)
+    (k : List (Constraint Sig) → Red Sig X.T α) (S₀ : SearchState Sig X.T) :
+    List (Supply × Ctx Sig × Reduction Sig × (Supply × Ctx Sig)) → List TermMetaId →
+      List (Constraint Sig) → Supply → Ctx Sig → Nat → Nat →
+      List (TermMetaId × Sig.GTermPattern) → Steps Sig (α × SearchState Sig X.T)
+  | done, _, eqs, _, _, _, _, [] => roundWrap done (k eqs (roundState X S₀ done))
+  | done, live, eqs, next, ctx, subs, run, (x, t) :: ds =>
+      if !live.contains x then roundGo X ctx₀ k S₀ done live eqs next ctx subs run ds else
+      match roundMove? registry ctx₀ next ctx x t with
+      | .stop => roundWrap done (k eqs (roundState X S₀ done))
+      | .skip => roundGo X ctx₀ k S₀ done live eqs next ctx subs run ds
+      | .move m =>
+          if decide (run < freeRunBound) && belowTermCeil subs ctx then
+            roundTake X ctx₀ k S₀ done (live ++ substMetas m.1)
+              (substEqs registry.theory m.1 eqs) next ctx m ds
+              fun done' next' ctx' => roundGo X ctx₀ k S₀ done' (live ++ substMetas m.1)
+                (substEqs registry.theory m.1 eqs) next' ctx' (subs + 1) (run + 1) ds
+          else roundWrap done (k eqs (roundState X S₀ done))
+
+/-- **The rest of a round, then `k`, as one move**: `substRound` (`substRoundFast_eq`). -/
+@[expose] def substRoundFast {α : Type} (X : StateSpec registry D) (ctx₀ : Ctx Sig)
+    (k : List (Constraint Sig) → Red Sig X.T α) (live : List TermMetaId)
+    (eqs : List (Constraint Sig)) (ds : List (TermMetaId × Sig.GTermPattern)) : Red Sig X.T α :=
+  fun S => roundGo X ctx₀ k S [] live eqs S.next S.ctx S.memo.substitutions S.memo.freeRun ds
+
+/-- **A round as one move from its first substitution `m`**, which costs no fuel at the state `S`
+where it is taken: `m`, then the rest of the round, then `k` (`roundFirst_eq`). -/
+@[expose] def roundFirst {α : Type} (X : StateSpec registry D) (ctx₀ : Ctx Sig)
+    (k : List (Constraint Sig) → Red Sig X.T α) (live : List TermMetaId)
+    (eqs : List (Constraint Sig)) (m : Reduction Sig × List (Supply × Ctx Sig))
+    (ds : List (TermMetaId × Sig.GTermPattern)) : Red Sig X.T α := fun S =>
+  roundTake X ctx₀ k S [] live eqs S.next S.ctx m ds fun done' next' ctx' =>
+    roundGo X ctx₀ k S done' live eqs next' ctx' (S.memo.substitutions + 1) (S.memo.freeRun + 1) ds
+
+/-- Whether the move is a substitution of a definition. -/
+@[expose] def _root_.Tamalean.Core.Refutation.Reduction.isSubstitute : Reduction Sig → Bool
+  | .substitute _ _ _ => true
+  | _ => false
+
+/-- **A move `m` of the simplification tiers that costs no fuel, at the state `S`, then `k`**: a
+substitution starts a round, taken as one move with the definitions `rest` after it
+(`roundFirst`); any other move is taken, then `k`, its round empty (`simpMove_eq`). -/
+@[expose] def simpMove {α : Type} (X : StateSpec registry D) (S : SearchState Sig X.T)
+    (k : List (Constraint Sig) → Red Sig X.T α) (eqs : List (Constraint Sig))
+    (m : Reduction Sig × List (Supply × Ctx Sig)) (rest : List (TermMetaId × Sig.GTermPattern)) :
+    Steps Sig (α × SearchState Sig X.T) :=
+  if m.1.isSubstitute then
+    roundFirst X S.ctx k (roundLive S.ctx rest) (substEqs registry.theory m.1 eqs) m rest S
+  else
+    (Red.apply X m *> Red.atCase fun S' =>
+      substRound X S.ctx k (roundLive S.ctx rest)
+        (stepEqsAfter registry.theory S.ctx m.1 false eqs S'.ctx) rest) S
+
 /-- **The simplification of a case, with at most `n` decisions**, Tamarin's `simplifySystem`: the
-moves of the simplification tiers while they cost no fuel (`Memo.freeStep`), after a substitution
-the rest of its round (`substRound`), and where the tiers have no move and the step's move costs
+moves of the simplification tiers while they cost no fuel (`Memo.freeStep`), a substitution with
+the rest of its round, as one move (`simpMove`, `roundFirst`), and where the tiers have no move and the step's move costs
 fuel (`paid`), the unification of the step's own equations `eqs` (`unifyMove?`), which is charged
 nothing inside the step, the splits by variants only where the step's move used a source (`src`).
 No contradiction test between these moves: where they end, the case is closed where the test
@@ -461,10 +591,8 @@ hands to that step.  Tamarin asks for a contradiction at the start of a step (`i
   | n + 1, eqs, src => fun S =>
     match X.simplification? S with
     | some (m, rest) =>
-        if m.1.dataChecked && S.memo.freeStep S.ctx m.1 then
-          (Red.apply X m *> Red.atCase fun S' =>
-            substRound X S.ctx (fun eqs' => simplifyN X paid n eqs' src) (roundLive S.ctx rest)
-              (stepEqsAfter registry.theory S.ctx m.1 false eqs S'.ctx) rest) S
+        if m.1.dataChecked && S.memo.freeStepFast S.ctx m.1 then
+          simpMove X S (fun eqs' => simplifyN X paid n eqs' src) eqs m rest
         else settleWith X S (some (m, rest))
     | none =>
         match (if paid then unifyMove? X S eqs src else none) with
@@ -496,12 +624,13 @@ own equations, those its case adds (`addedEqs`), are unified inside the step, th
 variants only where the move used a source (where it records its cases' equations among the path's
 source-case equations, `Memo.recordsCases`); a move that costs none, the root's simplification or
 the naming of a sorted term, is followed by the moves of the simplification tiers alone.  After a
-substitution, the rest of its round first (`substRound`, with the definitions `rest`). -/
+substitution, the rest of its round first, as one move (`substRoundFast`, with the definitions
+`rest`). -/
 @[expose] def insertMove (X : StateSpec registry D) (S : SearchState Sig X.T) (r : Reduction Sig)
     (cases : List (Supply × Ctx Sig)) (rest : List (TermMetaId × Sig.GTermPattern)) :
     Steps Sig (Decision Sig × SearchState Sig X.T) :=
   (Red.apply X (r, cases) *> Red.atCase fun S' =>
-    substRound X S.ctx
+    substRoundFast X S.ctx
       (fun eqs => simplify X (!S.memo.freeStep S.ctx r) eqs
         (S.memo.recordsCases registry D S.next S.ctx r))
       (roundLive S.ctx rest) (if S.memo.freeStep S.ctx r then [] else addedEqs S.ctx S'.ctx)
@@ -532,6 +661,174 @@ theorem Red.apply_seqRight {α : Type} (X : StateSpec registry D)
   show (Red.apply X m S).bind (fun p => k p.2) = _
   simp only [Red.apply, Steps.bind, Steps.bindList_eq, List.map_map]
   rfl
+
+/-! ### A round as one move is `substRound` -/
+
+/-- `n` is below the ceiling of the metavariables `ms` exactly where one of them is at `n` or
+above. -/
+theorem lt_metaCeil_iff (n : Nat) :
+    ∀ ms : List TermMetaId, n < metaCeil ms ↔ ∃ m ∈ ms, n ≤ m.val
+  | [] => by simp [metaCeil]
+  | m :: ms => by
+      have ih := lt_metaCeil_iff n ms
+      show n < max (m.val + 1) (metaCeil ms) ↔ _
+      simp only [List.mem_cons, exists_eq_or_imp]
+      rw [← ih]
+      omega
+
+/-- **`belowTermCeil` is the comparison with the context's ceiling** (`ctxTermCeil`). -/
+theorem belowTermCeil_eq (n : Nat) (ctx : Ctx Sig) :
+    belowTermCeil n ctx = decide (n < ctxTermCeil ctx) := by
+  rw [Bool.eq_iff_iff, decide_eq_true_iff, ctxTermCeil, lt_metaCeil_iff]
+  simp only [belowTermCeil, List.any_eq_true, decide_eq_true_eq, List.mem_flatMap]
+  constructor
+  · rintro ⟨c, hc, m, hm, hle⟩
+    exact ⟨m, ⟨c, hc, hm⟩, hle⟩
+  · rintro ⟨m, ⟨c, hc, hm⟩, hle⟩
+    exact ⟨c, hc, m, hm, hle⟩
+
+/-- **`Memo.freeStepFast` is `Memo.freeStep`.** -/
+@[simp] theorem Memo.freeStepFast_eq (memo : Memo Sig) (ctx : Ctx Sig) (r : Reduction Sig) :
+    memo.freeStepFast ctx r = memo.freeStep ctx r := by
+  cases r <;> simp [Memo.freeStepFast, Memo.substFree, Memo.freeStep, belowTermCeil_eq]
+
+/-- **`Memo.stepFree` is `Memo.step`** for a move that costs no fuel. -/
+theorem Memo.stepFree_eq {ctx : Ctx Sig} {memo : Memo Sig} {r : Reduction Sig} {next : Supply}
+    (h : memo.freeStep ctx r = true) :
+    Memo.stepFree registry D ctx memo r next = Memo.step registry D ctx memo r next := by
+  simp [Memo.stepFree, Memo.step, h]
+
+/-- A substitution counts one among the path's substitutions. -/
+theorem Memo.update_substitute_substitutions (ctx : Ctx Sig) (memo : Memo Sig) (x : TermMetaId)
+    (t : Sig.GTermPattern) (p : Nat) (next : Supply) :
+    (Memo.update registry D ctx memo (.substitute x t p) next).substitutions =
+      memo.substitutions + 1 := by
+  simp [Memo.update, Memo.updateBase, Memo.substitute, Memo.derivedTarget,
+    Memo.hypothesisTarget]
+
+/-- **A round's move is a substitution.** -/
+theorem roundMove?_substitute {ctx₀ : Ctx Sig} {next : Supply} {ctx : Ctx Sig} {x : TermMetaId}
+    {t : Sig.GTermPattern} {m : Reduction Sig × List (Supply × Ctx Sig)}
+    (h : roundMove? registry ctx₀ next ctx x t = .move m) : m.1.isSubstitute = true := by
+  obtain ⟨y, u, hm⟩ := roundMove?_move h
+  unfold substitutionFor? at hm
+  split at hm
+  · cases hm
+  · dsimp only at hm
+    split at hm
+    · cases hm
+      rfl
+    · cases hm
+
+/-- The state after a round's substitution `r`, which is one: its counts are one up. -/
+theorem roundState_cons_counts (X : StateSpec registry D) (S₀ : SearchState Sig X.T)
+    (done : List (Supply × Ctx Sig × Reduction Sig × (Supply × Ctx Sig))) (next : Supply)
+    (ctx : Ctx Sig) (r : Reduction Sig) (c : Supply × Ctx Sig) (hr : r.isSubstitute = true) :
+    (roundState X S₀ ((next, ctx, r, c) :: done)).memo.substitutions =
+        (roundState X S₀ done).memo.substitutions + 1 ∧
+      (roundState X S₀ ((next, ctx, r, c) :: done)).memo.freeRun =
+        (roundState X S₀ done).memo.freeRun + 1 := by
+  cases r <;> simp [Reduction.isSubstitute] at hr
+  refine ⟨?_, rfl⟩
+  simp only [roundState, StateSpec.after, Memo.atCase, Memo.atCaseIf, Memo.stepFree,
+    Memo.update_substitute_substitutions]
+
+/-- **A round as one move is `substRound`**: at every point of the round, the tree `roundGo` builds
+is the substitutions taken so far above `substRound`'s tree, at the state they leave. -/
+theorem roundGo_eq {α : Type} (X : StateSpec registry D) (ctx₀ : Ctx Sig)
+    (k : List (Constraint Sig) → Red Sig X.T α) (S₀ : SearchState Sig X.T) :
+    ∀ (ds : List (TermMetaId × Sig.GTermPattern))
+      (done : List (Supply × Ctx Sig × Reduction Sig × (Supply × Ctx Sig)))
+      (live : List TermMetaId) (eqs : List (Constraint Sig)),
+      roundGo X ctx₀ k S₀ done live eqs (roundState X S₀ done).next (roundState X S₀ done).ctx
+          (roundState X S₀ done).memo.substitutions (roundState X S₀ done).memo.freeRun ds =
+        roundWrap done (substRound X ctx₀ k live eqs ds (roundState X S₀ done))
+  | [], done, live, eqs => by
+      simp only [roundGo, substRound]
+  | (x, t) :: ds, done, live, eqs => by
+      simp only [roundGo, substRound]
+      split
+      · exact roundGo_eq X ctx₀ k S₀ ds done live eqs
+      split
+      · rfl
+      · exact roundGo_eq X ctx₀ k S₀ ds done live eqs
+      · rename_i m hm
+        have hs := roundMove?_substitute hm
+        have hfree : (decide ((roundState X S₀ done).memo.freeRun < freeRunBound) &&
+            belowTermCeil (roundState X S₀ done).memo.substitutions (roundState X S₀ done).ctx) =
+            (roundState X S₀ done).memo.freeStep (roundState X S₀ done).ctx m.1 := by
+          obtain ⟨r, cs⟩ := m
+          cases r <;> simp [Reduction.isSubstitute] at hs
+          simp [Memo.freeStep, belowTermCeil_eq]
+        rw [hfree]
+        split
+        · rename_i hf
+          unfold roundTake
+          split
+          · rename_i hnil
+            rw [Red.apply_seqRight, hnil]
+            rfl
+          · rename_i c hc
+            rw [Red.apply_seqRight, hc]
+            obtain ⟨h1, h2⟩ := roundState_cons_counts X S₀ done (roundState X S₀ done).next
+              (roundState X S₀ done).ctx m.1 c hs
+            rw [← h1, ← h2]
+            have ih := roundGo_eq X ctx₀ k S₀ ds
+              (((roundState X S₀ done).next, (roundState X S₀ done).ctx, m.1, c) :: done)
+              (live ++ substMetas m.1) (substEqs registry.theory m.1 eqs)
+            refine ih.trans ?_
+            simp only [roundWrap, roundState, List.map_cons, List.map_nil, Memo.stepFree_eq hf]
+          · rfl
+        · rfl
+
+/-- **The rest of a round as one move is `substRound`.** -/
+theorem substRoundFast_eq {α : Type} (X : StateSpec registry D) (ctx₀ : Ctx Sig)
+    (k : List (Constraint Sig) → Red Sig X.T α) (live : List TermMetaId)
+    (eqs : List (Constraint Sig)) (ds : List (TermMetaId × Sig.GTermPattern)) :
+    substRoundFast X ctx₀ k live eqs ds = substRound X ctx₀ k live eqs ds := by
+  funext S
+  exact roundGo_eq X ctx₀ k S ds [] live eqs
+
+/-- **A round as one move from its first substitution** is that substitution, then
+`substRound`. -/
+theorem roundFirst_eq {α : Type} (X : StateSpec registry D) (ctx₀ : Ctx Sig)
+    (k : List (Constraint Sig) → Red Sig X.T α) (live : List TermMetaId)
+    (eqs : List (Constraint Sig)) (m : Reduction Sig × List (Supply × Ctx Sig))
+    (ds : List (TermMetaId × Sig.GTermPattern)) (S : SearchState Sig X.T)
+    (hs : m.1.isSubstitute = true) (hf : S.memo.freeStep S.ctx m.1 = true) :
+    roundFirst X ctx₀ k live eqs m ds S = (Red.apply X m *> substRound X ctx₀ k live eqs ds) S := by
+  unfold roundFirst roundTake
+  split
+  · rename_i hnil
+    rw [Red.apply_seqRight, hnil]
+    rfl
+  · rename_i c hc
+    rw [Red.apply_seqRight, hc]
+    obtain ⟨h1, h2⟩ := roundState_cons_counts X S [] S.next S.ctx m.1 c hs
+    have ih := roundGo_eq X ctx₀ k S ds [(S.next, S.ctx, m.1, c)] live eqs
+    rw [h1, h2] at ih
+    refine ih.trans ?_
+    simp only [roundWrap, roundState, List.map_cons, List.map_nil, Memo.stepFree_eq hf]
+  · rfl
+
+/-- **A move of the simplification tiers that costs no fuel, then `k`**, is the move, then the
+rest of its round, then `k`, as before rounds were one move. -/
+theorem simpMove_eq {α : Type} (X : StateSpec registry D) (S : SearchState Sig X.T)
+    (k : List (Constraint Sig) → Red Sig X.T α) (eqs : List (Constraint Sig))
+    (m : Reduction Sig × List (Supply × Ctx Sig)) (rest : List (TermMetaId × Sig.GTermPattern))
+    (hf : S.memo.freeStep S.ctx m.1 = true) :
+    simpMove X S k eqs m rest =
+      (Red.apply X m *> Red.atCase fun S' =>
+        substRound X S.ctx k (roundLive S.ctx rest)
+          (stepEqsAfter registry.theory S.ctx m.1 false eqs S'.ctx) rest) S := by
+  unfold simpMove
+  split
+  · rename_i hs
+    rw [roundFirst_eq X _ k _ _ m rest S hs hf, Red.apply_seqRight, Red.apply_seqRight]
+    obtain ⟨r, cs⟩ := m
+    cases r <;> simp [Reduction.isSubstitute] at hs
+    simp only [Red.atCase, stepEqsAfter]
+  · rfl
 
 mutual
 /-- **A property every state has** holds at every open case of a tree. -/
@@ -598,6 +895,8 @@ theorem simplifyN_allOpen (X : StateSpec registry D) :
       split
       · split
         · rename_i m rest _ hf
+          rw [Memo.freeStepFast_eq] at hf
+          rw [simpMove_eq X S _ eqs m rest (Bool.and_eq_true _ _ ▸ hf).2]
           rw [Red.apply_seqRight]
           refine .reduce fun t ht => ?_
           obtain ⟨c, -, rfl⟩ := List.mem_map.mp ht
@@ -629,6 +928,7 @@ theorem step_allOpen {X : StateSpec registry D} {S : SearchState Sig X.T} {d : D
   all_goals
     show (insertMove X S _ _ _).AllOpen _
     unfold insertMove runFloor
+    simp only [substRoundFast_eq]
     rw [Red.apply_seqRight]
     refine .reduce fun t ht => ?_
     obtain ⟨c, -, rfl⟩ := List.mem_map.mp ht

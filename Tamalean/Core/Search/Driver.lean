@@ -593,6 +593,8 @@ theorem simplifyN_sound (X : StateSpec registry D) (paid : Bool) :
         rw [hm] at hs
         split
         · rename_i hf
+          rw [Memo.freeStepFast_eq] at hf
+          rw [simpMove_eq X S _ eqs m rest (Bool.and_eq_true _ _ ▸ hf).2]
           simp only [Bool.and_eq_true] at hf
           exact .of_move h (mem_acceptedMoves_of_simplification hs.symm hf.1)
             fun c _ h' => by
@@ -631,6 +633,7 @@ theorem step_sound {X : StateSpec registry D} {S : SearchState Sig X.T} {d : Dec
     subst hr hc ht
     show (insertMove X S _ _ _).Sound X S
     unfold insertMove
+    simp only [substRoundFast_eq]
     exact .of_move h (searchStep_eq_move hd.symm).2 fun c _ h' => by
       simp only [Red.atCase]
       exact substRound_sound X _ (fun eqs' S'' h'' => by
