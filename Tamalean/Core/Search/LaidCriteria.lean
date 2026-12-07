@@ -21,6 +21,7 @@ import Tamalean.Core.Search.OrderMoves
 import Tamalean.Core.Search.SolvedFormSound
 import Tamalean.Core.Search.SteplessSupplied
 import Tamalean.Core.Normalized.NodeNormalSound
+import Tamalean.Core.Search.ArgwiseMatch
 
 /-!
 # The trace read off a leaf meets the built-in criteria
@@ -32,7 +33,9 @@ The solved check's last condition decides the built-in criteria on the trace rea
 (`SolvedPre.res_eq_of_eval`), and then to a condition of the check or a closer.  The lemmas read
 the construction's facts of the carrier (`TermFacts`), which each takes on its own: they are the
 proof of the certificate's gap `CarrierGaps.trace` on a structural carrier, and what the gap's
-residual case still asks over Diffie–Hellman (`TraceResidual.facts`).  That the trace replays and
+residual cases still ask over Diffie–Hellman (`TraceResidual`).  Pairing reads none of them, but
+at a `coerce` whose premise collapses at a head where the carrier is not argument-wise
+(`SolvedLaid.noTransparentCoerce_or_collapsed`).  That the trace replays and
 generates each fresh name once reads none of them (`OpenReachable.nonRedundantB_eq_false`).  Of the
 model's rules they read what normal deduction's requirements, part of the scope's criteria, say
 (`NormalDeduction.Requirements`): its registry is split, and the rules that read `KD` are
@@ -53,7 +56,8 @@ theory has no symbol.
 
 Then, criterion by criterion:
 * **pairing**: a `coerce` of a transparent application is a node's, whose `KD` premise the leaf
-  records: the forbidden pattern `illegalCoerce` closes the leaf;
+  records: the forbidden pattern `illegalCoerce` closes the leaf, where the premise resolves to an
+  application of a head at which the carrier is argument-wise, the value's head;
 * **fresh names**: a `KD` of a term without a fresh name is read by a node that records it, and
   a pattern whose value has no fresh name has only public variables, since every other open
   variable gets a fresh name: the forbidden pattern `kdFresh` closes the leaf;
@@ -729,20 +733,59 @@ theorem res_func_of_eval {T : Sig.TermValuation} (hT : ∀ m, ∀ f args, T m �
       obtain ⟨rfl, rfl⟩ := h
       exact ⟨ps, rfl, by simp⟩
 
-/-- **Pairing holds on the trace read off a leaf**: a `coerce` is a node's (`fr` and the
-attacker's derivation of a `KU` are no `coerce`), whose `KD` premise the leaf records at its
-slot; where its `KU` is of a transparent application, the premise's pattern resolves to one, and
-the forbidden pattern of pairing (`illegalCoerceShape`) closes the leaf. -/
-theorem SolvedLaid.noTransparentCoerce (h : SolvedLaid registry X cert) (hT : TermFacts registry)
+/-- **The engine reads an application at an argument-wise head with that head**, at its arity
+(`normNodeTerm`): the open normal form applies the head to the arguments' open normal forms
+(`normPat_func_of_gate`), and where the reading does not take it, the head stays over the
+arguments read. -/
+theorem normNodeTerm_func_of_argwise {T : GTheory Sig} {g : Sig.FunSym} (hg : T.argwise g = true)
+    (qs : List Sig.GTermPattern) :
+    ∃ qs', normNodeTerm T (.func g qs) = .func g qs' ∧ qs'.length = qs.length := by
+  unfold normNodeTerm
+  split
+  · exact ⟨qs, rfl, rfl⟩
+  · rw [normBelow_eq]
+    split
+    · rw [normPat_func_of_gate (by simp [argwiseGate, hg])]
+      exact ⟨_, rfl, by simp⟩
+    · exact ⟨_, rfl, by simp⟩
+
+/-- **Pairing holds on the trace read off a leaf, outside a collapsed premise**, over every
+carrier that invents no name and has the construction laws: a `coerce` is a node's (`fr` and the
+attacker's derivation of a `KU` are no `coerce`), whose `KD` premise the leaf records at its slot.
+Where its `KU` is of a transparent application, the premise's value is one: the premise resolves to
+no variable the construction names, nor to a name, since a name is its own normal form; so it
+resolves to an application, whose head is the value's where the carrier is argument-wise there,
+and the engine reads it so (`normNodeTerm_func_of_argwise`); then the forbidden pattern of pairing
+(`illegalCoerceShape`) closes the leaf.  What is left (the right disjunct) is a `coerce` whose
+premise resolves to an application of a head the carrier does not normalize argument-wise, though
+its value is a transparent application: the forbidden pattern reads the premise's head, the trace
+its value's.  Over Diffie–Hellman, a premise `exp(<?0, ?1>, ?2)` with `?2` defined by
+`?3·inv(?3)`, a definition the search does not substitute. -/
+theorem SolvedLaid.noTransparentCoerce_or_collapsed (h : SolvedLaid registry X cert)
+    (hK : registry.theory.NamesKept) (hL : registry.theory.ConstructionLaws)
     (hfaith : OpenNamesFaithful registry X) (hau : ActionsUnified registry.theory X)
-    (hm : mergePairs (readCtx X) (Resolved.of registry (readCtx X)).logged = [])
+    (hm : mergePairs (readCtx X) (Resolved.of registry (readCtx X)).loggedN = [])
     {D : CriteriaData Sig} {heads : List (TransparentHead registry)}
     (htr : D.transparent = heads.map fun h => (h.f, h.arity))
     (hic : ForbiddenPattern.resolvedStepCheck registry.theory (illegalCoerceShape registry heads) ∈
       D.patterns)
     (hpat : patternCloses D X = false) :
     (views registry (laidTrace registry X cert)).all (noTransparentCoerceB D.transparent) =
-      true := by
+      true ∨ ∃ s n w f ps, Constraint.node s n ∈ X ∧ n.rule = AttackerRules.coerce Sig ∧
+        n.premise? 0 = some (.KD w) ∧
+        resolveN (ctxDefs registry.theory (readCtx X))
+          ((ctxDefs registry.theory (readCtx X)).length + 1) w = .func f ps ∧
+        registry.theory.argwise f = false ∧
+        transparentB D.transparent
+          (registry.theory.normTerm (w.eval (valuation registry X))) = true := by
+  by_cases hcol : ∃ s n w f ps, Constraint.node s n ∈ X ∧ n.rule = AttackerRules.coerce Sig ∧
+      n.premise? 0 = some (.KD w) ∧
+      resolveN (ctxDefs registry.theory (readCtx X))
+        ((ctxDefs registry.theory (readCtx X)).length + 1) w = .func f ps ∧
+      registry.theory.argwise f = false ∧
+      transparentB D.transparent (registry.theory.normTerm (w.eval (valuation registry X))) = true
+  · exact .inr hcol
+  left
   rw [List.all_eq_true]
   intro v hv
   obtain ⟨j, hj⟩ := List.mem_iff_getElem?.mp hv
@@ -760,8 +803,7 @@ theorem SolvedLaid.noTransparentCoerce (h : SolvedLaid registry X cert) (hT : Te
       · simp [htt]
       · exfalso
         subst hco
-        rcases h.position_cases hT.namesKept hT.constructionLaws hfaith hau (h.mergesN hT hm)
-          hst with hfr | ⟨s, n, hn, -, hR, hag⟩ |
+        rcases h.position_cases hK hL hfaith hau hm hst with hfr | ⟨s, n, hn, -, hR, hag⟩ |
             ⟨u, s₀, t₀, -, -, -, rfl, hR⟩
         · exact absurd (congrArg (fun r => r.rule.name) hfr) (by
             simp [AttackerRules.fr, AttackerRules.coerce])
@@ -781,14 +823,29 @@ theorem SolvedLaid.noTransparentCoerce (h : SolvedLaid registry X cert) (hT : Te
           -- its premise, recorded at its slot
           have hl : n.premise? 0 = some (.KD (n.σ AttackerRules.x_id)) := by
             simp [Checker.Node.premise?, ← hR, AttackerRules.coerce, GFactPattern.subst]
-          have hqc : (n.σ AttackerRules.x_id).constructorOnly = true :=
-            h.kd_premise_constructorOnly hn hl
-          rw [h.normTerm_eval hT hqc] at hft
+          have htv : transparentB D.transparent (registry.theory.normTerm
+              ((n.σ AttackerRules.x_id).eval (valuation registry X))) = true := by
+            rw [← hft]; exact htt
+          rw [eval_valuation_leaf] at hft
+          obtain ⟨hfr, hcn⟩ := registry.theory.atomsFixed
           -- an application of a transparent head
           cases t with
           | func f args =>
-              obtain ⟨ps, hps, hlen⟩ := res_func_of_eval (fun m f args => openNames_ne_func m f args)
-                hft.symm
+              cases hres : resolveN (ctxDefs registry.theory (readCtx X))
+                  ((ctxDefs registry.theory (readCtx X)).length + 1) (n.σ AttackerRules.x_id) with
+              | metaVar m =>
+                  rw [hres, GTermPattern.eval] at hft
+                  rcases openNames_cases registry X m with ⟨c, hc⟩ | hc <;>
+                    rw [hc] at hft <;> simp [hfr, hcn] at hft
+              | fresh k => rw [hres] at hft; simp [GTermPattern.eval, hfr] at hft
+              | const c => rw [hres] at hft; simp [GTermPattern.eval, hcn] at hft
+              | func g ps =>
+              cases hg : registry.theory.argwise g
+              · exact hcol ⟨s, n, n.σ AttackerRules.x_id, g, ps, hn, hR.symm, hl, hres, hg, htv⟩
+              rw [hres, GTermPattern.eval_func, registry.theory.argwise_sound g hg,
+                GTerm.func.injEq] at hft
+              obtain ⟨rfl, hargs⟩ := hft
+              have hlen : ps.length = args.length := by rw [hargs]; simp
               have hmem : (f, args.length) ∈ heads.map fun h => (h.f, h.arity) := by
                 rw [← htr]; simpa [transparentB] using htt
               obtain ⟨hd, hhd, hhe⟩ := List.mem_map.mp hmem
@@ -802,26 +859,18 @@ theorem SolvedLaid.noTransparentCoerce (h : SolvedLaid registry X cert) (hT : Te
                 refine .inr ⟨.KD (n.σ AttackerRules.x_id), List.mem_flatMap.mpr ⟨_, hn, by
                   simp only [↓reduceIte]
                   exact List.mem_filter.mpr ⟨kd_mem_premises hl, rfl⟩⟩, ?_⟩
-                have htp : transparentPattern registry heads (.func f ps) = true :=
-                  List.any_eq_true.mpr ⟨hd, hhd, by simp [hhe.1, hhe.2, hlen]⟩
-                -- a variable applies no destructor after the definitions, so it is read so
-                have hrn : ∀ m : TermMetaId,
-                    resolveNorm registry.theory (ctxDefs registry.theory (readCtx X)) (.metaVar m) =
-                      resolveN (ctxDefs registry.theory (readCtx X))
-                        ((ctxDefs registry.theory (readCtx X)).length + 1) (.metaVar m) :=
-                  fun _ => resolveNorm_of_constructorOnly hT.constructorsNormal
-                    (h.shape.expand.resolveN_constructorOnly registry.theory _ (by rfl))
                 change resolvesTransparent registry heads
                   (resolveNorm registry.theory (ctxDefs registry.theory (readCtx X)))
                   (n.σ AttackerRules.x_id) = true
-                have hres : resolveN (ctxDefs registry.theory (readCtx X))
-                    ((ctxDefs registry.theory (readCtx X)).length + 1) (n.σ AttackerRules.x_id) =
-                      .func f ps := hps
                 cases hσ : n.σ AttackerRules.x_id with
                 | metaVar m =>
                     rw [hσ] at hres
-                    simp only [resolvesTransparent, hrn, hres, htp]
-                | func g qs =>
+                    -- the engine reads the variable's resolution with its head and arity
+                    obtain ⟨qs, hqs, hlq⟩ := normNodeTerm_func_of_argwise hg ps
+                    simp only [resolvesTransparent, resolveNorm, hres, hqs, transparentPattern,
+                      List.any_eq_true, Bool.and_eq_true, beq_iff_eq]
+                    exact ⟨hd, hhd, hhe.1, by rw [hlq, hlen, hhe.2]⟩
+                | func g' qs =>
                     rw [hσ, resolveN_eq_subst, GTermPattern.subst_func] at hres
                     simp only [GTermPattern.func.injEq] at hres
                     obtain ⟨rfl, hqs⟩ := hres
@@ -838,6 +887,30 @@ theorem SolvedLaid.noTransparentCoerce (h : SolvedLaid registry X cert) (hT : Te
           | _ => simp [transparentB] at htt
         · exact (kuStep_rule hR).1 rfl
   | _ => rfl
+
+/-- **Pairing holds on the trace read off a leaf** over a carrier with the construction's facts
+(`TermFacts`): argument-wise at every constructor, it has no collapsed premise
+(`SolvedLaid.noTransparentCoerce_or_collapsed`), since the leaf applies no destructor. -/
+theorem SolvedLaid.noTransparentCoerce (h : SolvedLaid registry X cert) (hT : TermFacts registry)
+    (hfaith : OpenNamesFaithful registry X) (hau : ActionsUnified registry.theory X)
+    (hm : mergePairs (readCtx X) (Resolved.of registry (readCtx X)).logged = [])
+    {D : CriteriaData Sig} {heads : List (TransparentHead registry)}
+    (htr : D.transparent = heads.map fun h => (h.f, h.arity))
+    (hic : ForbiddenPattern.resolvedStepCheck registry.theory (illegalCoerceShape registry heads) ∈
+      D.patterns)
+    (hpat : patternCloses D X = false) :
+    (views registry (laidTrace registry X cert)).all (noTransparentCoerceB D.transparent) =
+      true := by
+  refine (h.noTransparentCoerce_or_collapsed hT.namesKept hT.constructionLaws hfaith hau
+    (h.mergesN hT hm) htr hic hpat).resolve_right ?_
+  rintro ⟨_, n, w, f, ps, hn, -, hl, hres, hg, -⟩
+  have hco : (GTermPattern.func f ps).constructorOnly = true := by
+    rw [← hres]
+    exact h.shape.expand.resolveN_constructorOnly registry.theory _
+      (h.kd_premise_constructorOnly hn hl)
+  rw [GTermPattern.constructorOnly_func, Bool.and_eq_true, Bool.not_eq_true'] at hco
+  rw [hT.argwise f hco.1] at hg
+  cases hg
 
 /-! ## Deconstruction before construction: a `KU` after a `KD` -/
 
