@@ -32,8 +32,13 @@ The solved check's last condition decides the built-in criteria on the trace rea
 (`SolvedPre.res_eq_of_eval`), and then to a condition of the check or a closer.  The lemmas read
 the construction's facts of the carrier (`TermFacts`), which each takes on its own: they are the
 proof of the certificate's gap `CarrierGaps.trace` on a structural carrier, and what the gap's
-residual cases still ask over Diffie–Hellman (`TraceResidual.facts`).  That the trace replays and
-generates each fresh name once reads none of them (`OpenReachable.nonRedundantB_eq_false`).
+residual case still asks over Diffie–Hellman (`TraceResidual.facts`).  That the trace replays and
+generates each fresh name once reads none of them (`OpenReachable.nonRedundantB_eq_false`).  Of the
+model's rules they read what normal deduction's requirements, part of the scope's criteria, say
+(`NormalDeduction.Requirements`): its registry is split, and the rules that read `KD` are
+`coerce`, the equality check, the destructions and the deconstruction rules of the theory's
+symbols (`kd_alone_of_requirements`, `kd_reader_of_termFacts`); with the construction's facts the
+theory has no symbol.
 
 * **Where the steps come from** (`SolvedLaid.position_cases`): a step of the trace is an `fr` (in
   front, or a class's dummy step), the step of a node at a slot whose class is laid out there, or
@@ -42,9 +47,9 @@ generates each fresh name once reads none of them (`OpenReachable.nonRedundantB_
   every rule that concludes a `KU` logs it, and the leaf observes what a node logs, and what a class
   without a node derives.
 * **A `KD` the trace concludes is read by a later node** (`SolvedLaid.kd_consumed`): a step that
-  concludes a `KD` is a node's that logs nothing and concludes nothing else (the requirements of
-  deconstruction before construction), so an edge leaves it (`Invariant.followed`, the leaf's
-  chains having ended or been unfolded), into a `KD` premise, which the leaf records in a state.
+  concludes a `KD` is a node's that logs nothing and concludes nothing else (the registry is
+  split), so an edge leaves it (`Invariant.followed`, the leaf's chains having ended or been
+  unfolded), into a `KD` premise, which the leaf records in a state.
 
 Then, criterion by criterion:
 * **pairing**: a `coerce` of a transparent application is a node's, whose `KD` premise the leaf
@@ -57,9 +62,9 @@ Then, criterion by criterion:
 * **deconstruction before construction, its second half**: a `KU` after a `KD` of one term is a
   `coerce`, or the term is transparent.  For an application, the `KD`'s reader records it in a
   state, and no ordering move is pending, so the step that logs the `KU` is a `coerce`
-  (`kdBeforeKuMoves`); for a name, the readers of the `KD` pass it on, by destructions of a
-  variable carrier, to a `coerce` (`SolvedLaid.forward`), whose `KU` the merges put in the class of
-  the later step.
+  (`kdBeforeKuMoves`); for a name, the readers of the `KD` pass it on, by destructions that
+  conclude their own `KD` premise, to a `coerce` (`SolvedLaid.forward`), whose `KU` the merges put
+  in the class of the later step.
 
 * **the `KD` merge**: a position that concludes a `KD` is a node's, which concludes it at a slot
   laid out there, so two positions that conclude one `KD` have two nodes that conclude it, which
@@ -398,18 +403,71 @@ theorem edge_of_chainUnfolded {s d : TimeMetaId} {k l : Nat}
     obtain ⟨⟨rfl, rfl⟩, -⟩ := hcd
     exact ⟨_, _, hc⟩
 
+/-! ## The rules of a registry with normal deduction's requirements -/
+
+/-- **A rule that concludes `KD` logs nothing and concludes nothing else**, in a registry with
+normal deduction's requirements: the registry is split (`ProtocolSplit`), and the rules of a split
+registry that conclude `KD` are `irecv`, the destructions and the deconstructions at a theory's or
+a union's symbol (`DeductionOrder.kd_step_shape`). -/
+theorem kd_alone_of_requirements (hND : NormalDeduction.Requirements registry)
+    {lr : GLawfulProtocolRule Sig} (hmem : lr ∈ registry.rules)
+    (hkd : DeconstructionFirst.concludesKD lr.rule = true) :
+    lr.rule.actions = [] ∧ lr.rule.conclusions.length = 1 := by
+  obtain ⟨_, _, _, hs⟩ := hND.split
+  obtain ⟨C, hC, hk⟩ := List.any_eq_true.mp hkd
+  obtain ⟨p, hp⟩ := Option.isSome_iff_exists.mp hk
+  rw [DeconstructionFirst.kdArg?_eq_some] at hp
+  subst hp
+  obtain ⟨hact, q, hq⟩ := DeductionOrder.kd_step_shape hs
+    (st := ⟨lr, fun _ => .fresh 0, registry.theory⟩) hmem
+    (GStep.mem_conclusion.mpr ⟨_, hC, DeconstructionFirst.evalT_KD' p⟩)
+  have hq' : lr.rule.conclusions = [.KD q] := hq
+  exact ⟨hact, by rw [hq']; rfl⟩
+
+/-- **A rule that reads `KD` is `coerce`, the equality check, or a destruction that concludes its
+own `KD` premise or whose `KD` premise is an application**, in a registry with normal deduction's
+requirements, over a carrier with the construction's facts: such a rule is one of these or a
+deconstruction rule of a symbol of the theory (`NormalDeduction.Requirements.reader`), and the
+theory has no symbol, since a symbol of the theory is a constructor at which the carrier is not
+argument-wise (`NormalConstruction.Requirements.not_argwise`); and a closed walk starts at an
+application (`NormalDeduction.walkOk`).  Diffie–Hellman's own deconstruction rules (`d_exp_0`, …)
+are the theory's, which only a carrier without the construction's facts has. -/
+theorem kd_reader_of_termFacts (hT : TermFacts registry)
+    (hND : NormalDeduction.Requirements registry)
+    {lr : GLawfulProtocolRule Sig} (hmem : lr ∈ registry.rules)
+    (hrd : DeconstructionFirst.readsKD lr.rule = true) :
+    lr = AttackerRules.coerce Sig ∨ lr = AttackerRules.iequality Sig ∨
+      ∃ c keys ρ, DeconstructionFirst.destruction? lr.rule = some (c, keys, ρ) ∧
+        (c = ρ ∨ ∃ g cs, c = .func g cs) := by
+  rcases hND.reader hmem hrd with h | h | ⟨c, keys, ρ, hd, hc⟩
+  · exact .inl h
+  · exact .inr (.inl h)
+  · refine .inr (.inr ⟨c, keys, ρ, hd, ?_⟩)
+    rcases hc with hc | hc | hc
+    · exact .inl hc
+    · exfalso
+      obtain ⟨⟨g, i⟩, hgi⟩ := Option.isSome_iff_exists.mp hc
+      obtain ⟨hg, -, -⟩ := theoryDeconstruction?_eq_some hgi
+      have h1 := hND.normal.not_argwise hg
+      rw [hT.argwise g (hND.normal.not_destructor hg)] at h1
+      cases h1
+    · right
+      rw [show DeconstructionFirst.walkFuel = 31 + 1 from rfl] at hc
+      cases c with
+      | func g cs => exact ⟨g, cs, rfl⟩
+      | _ => simp [NormalDeduction.walkOk] at hc
+
 /-- **A `KD` the trace read off a leaf concludes is a node's, and a later node reads it**: the
 step is a node's (an `fr` and the attacker's derivation of a `KU` conclude no `KD`), whose rule
-logs nothing and concludes nothing else (the requirements of deconstruction before construction,
-`DeconstructionFirst.kd_silent`), so an edge leaves the node (`Followed`, the leaf's chains having
-ended or been unfolded) into a premise `KD` of a node of the same value
-(`SolvedLaid.edge_facts`). -/
+logs nothing and concludes nothing else (the registry is split, `kd_alone_of_requirements`), so
+an edge leaves the node (`Followed`, the leaf's chains having ended or been unfolded) into a
+premise `KD` of a node of the same value (`SolvedLaid.edge_facts`). -/
 theorem SolvedLaid.kd_consumed (h : SolvedLaid registry X cert) (hT : TermFacts registry)
     (hfaith : OpenNamesFaithful registry X) (hau : ActionsUnified registry.theory X)
     (hm : mergePairs (readCtx X) (Resolved.of registry (readCtx X)).logged = [])
     (hu : EdgesUnified registry.theory X) (hfo : Followed X)
     (hun : ∀ s k t l, Constraint.chain s k t l ∈ X → chainUnfolded X s k t l = true)
-    (hok : ∀ lr ∈ registry.rules, DeconstructionFirst.ruleOkB registry.rules lr = true)
+    (hND : NormalDeduction.Requirements registry)
     {j : Nat} {R : GLawfulProtocolRule Sig} {st : StepD Sig}
     (hj : stepRuleAt? registry (laidTrace registry X cert) j = some (R, st)) {t : Sig.GTerm}
     (ht : GFact.KD t ∈ conclusionsOf registry.theory R st.valuation) :
@@ -429,8 +487,7 @@ theorem SolvedLaid.kd_consumed (h : SolvedLaid registry X cert) (hT : TermFacts 
       refine List.any_eq_true.mpr ⟨P, hP, ?_⟩
       cases P <;> simp_all [GFactPattern.evalT, GFactPattern.eval, registry.theory.normFact_eq,
         GFact.mapTerms, DeconstructionFirst.kdArg?]
-    obtain ⟨hact, hlen⟩ := DeconstructionFirst.kd_silent
-      (hok _ (mem_rules_of_stepRuleAt? hj)) hkd
+    obtain ⟨hact, hlen⟩ := kd_alone_of_requirements hND (mem_rules_of_stepRuleAt? hj) hkd
     refine ⟨s, n, hn, hiv, rfl, hact, hlen, ?_⟩
     -- an edge leaves the node
     obtain ⟨k, d, l, he⟩ : ∃ k d l, Constraint.edge s k d l ∈ X := by
@@ -613,7 +670,7 @@ theorem SolvedLaid.kdFreshNamed (h : SolvedLaid registry X cert) (hT : TermFacts
     (hm : mergePairs (readCtx X) (Resolved.of registry (readCtx X)).logged = [])
     (hu : EdgesUnified registry.theory X) (hfo : Followed X)
     (hun : ∀ s k t l, Constraint.chain s k t l ∈ X → chainUnfolded X s k t l = true)
-    (hok : ∀ lr ∈ registry.rules, DeconstructionFirst.ruleOkB registry.rules lr = true)
+    (hND : NormalDeduction.Requirements registry)
     {D : CriteriaData Sig}
     (hkf : ForbiddenPattern.resolvedFactCheck registry.theory kdFreshShape ∈ D.patterns)
     (hpat : patternCloses D X = false) :
@@ -630,7 +687,7 @@ theorem SolvedLaid.kdFreshNamed (h : SolvedLaid registry X cert) (hT : TermFacts
       · simp [hft]
       · exfalso
         obtain ⟨-, -, -, -, -, -, -, d, n₂, l, w, hn₂, hl, -, hwt⟩ :=
-          h.kd_consumed hT hfaith hau hm hu hfo hun hok hst hf
+          h.kd_consumed hT hfaith hau hm hu hfo hun hND hst hf
         -- the pattern applies no destructor
         have hwc : w.constructorOnly = true := h.kd_premise_constructorOnly hn₂ hl
         rw [h.normTerm_eval hT hwc] at hwt
@@ -875,17 +932,6 @@ theorem coerced_of_kdBeforeKuMoves_nil {D : CriteriaData Sig} (hen : D.kdBeforeK
   obtain ⟨n, hn, hr⟩ := List.any_eq_true.mp hco
   exact ⟨n, mem_nodesAt hn, by simpa using hr⟩
 
-/-- **The walk closed from a pattern that is no application is the identity**: a destruction whose
-`KD` premise is no application concludes it. -/
-theorem walkClosed_of_not_func {rules : List (GLawfulProtocolRule Sig)} {ρ c : Sig.GTermPattern}
-    {keys : List Sig.GTermPattern} (hc : ∀ g cs, c ≠ .func g cs)
-    (h : DeconstructionFirst.walkClosed rules ρ DeconstructionFirst.walkFuel c keys = true) :
-    ρ = c := by
-  rw [show DeconstructionFirst.walkFuel = 31 + 1 from rfl] at h
-  cases c with
-  | func g cs => exact absurd rfl (hc g cs)
-  | _ => simpa [DeconstructionFirst.walkClosed, eq_comm] using h
-
 /-- The value of a pattern that is an application is an application. -/
 theorem eval_subst_func {σ : TermMetaId → Sig.GTermPattern} {tv : Sig.TermValuation}
     {T : GTheory Sig} {g : Sig.FunSym} {cs : List Sig.GTermPattern}
@@ -897,16 +943,18 @@ theorem eval_subst_func {σ : TermMetaId → Sig.GTermPattern} {tv : Sig.TermVal
 /-- **A `KD` of a name read by a node reaches a `coerce` that logs its `KU`**, so where the leaf
 observes the `KU` of the name at a slot laid out at a position whose step is no `coerce`, no node
 reads the `KD`: the node is a `coerce`, whose `KU` the merges put in the class of that slot
-(`SolvedPre.classRep_eq_of_ku`), or a destruction of a variable carrier, which concludes the
-`KD` (`walkClosed_of_not_func`) and logs nothing, so an edge leaves it (`Followed`) into a later
-node's `KD` premise; the equality check concludes nothing, so no edge leaves it.  By induction on
-the distance to the end of the trace. -/
+(`SolvedPre.classRep_eq_of_ku`), or a destruction that concludes its own `KD` premise, which logs
+nothing, so an edge leaves it (`Followed`) into a later node's `KD` premise; the equality check
+concludes nothing, so no edge leaves it.  These are the readers of a `KD` of a name that normal
+deduction's requirements leave over a carrier with the construction's facts
+(`kd_reader_of_termFacts`): a destruction whose `KD` premise is an application reads an
+application.  By induction on the distance to the end of the trace. -/
 theorem SolvedLaid.forward (h : SolvedLaid registry X cert) (hT : TermFacts registry)
     (hfaith : OpenNamesFaithful registry X) (hau : ActionsUnified registry.theory X)
     (hm : mergePairs (readCtx X) (Resolved.of registry (readCtx X)).logged = [])
     (hu : EdgesUnified registry.theory X) (hfo : Followed X)
     (hun : ∀ s k t l, Constraint.chain s k t l ∈ X → chainUnfolded X s k t l = true)
-    (hok : ∀ lr ∈ registry.rules, DeconstructionFirst.ruleOkB registry.rules lr = true)
+    (hND : NormalDeduction.Requirements registry)
     {j : Nat} {R : GLawfulProtocolRule Sig} {st : StepD Sig}
     (hj : stepRuleAt? registry (laidTrace registry X cert) j = some (R, st))
     (hco : R ≠ AttackerRules.coerce Sig) {u : Sig.GTermPattern} {sj : TimeMetaId}
@@ -932,8 +980,8 @@ theorem SolvedLaid.forward (h : SolvedLaid registry X cert) (hT : TermFacts regi
       subst hP₀e
       have hreads : DeconstructionFirst.readsKD n₂.rule.rule = true :=
         List.any_eq_true.mpr ⟨_, List.mem_of_getElem? hP₀, rfl⟩
-      rcases DeconstructionFirst.kd_reader (hok _ hmem) hreads with hrc | hrq |
-          ⟨c, keys, ρ, hdes, hwalk⟩
+      rcases kd_reader_of_termFacts hT hND hmem hreads with hrc | hrq |
+          ⟨c, keys, ρ, hdes, hcρ⟩
       · -- a `coerce`: its `KU` is in the class of the slot, whose step is no `coerce`
         have hw₀ : w₀ = AttackerRules.x := by
           rw [hrc] at hP₀
@@ -968,7 +1016,8 @@ theorem SolvedLaid.forward (h : SolvedLaid registry X cert) (hT : TermFacts regi
         obtain ⟨k, d', l', he⟩ := edge_of_followed hfo hun hn₂ (by rw [hrq]; rfl) hreads
         have := h.edge_conclusion_isSome hu he hst₂
         simp [conclusionsOf, hrq, AttackerRules.iequality] at this
-      · -- a destruction of a variable carrier concludes the `KD`, and an edge leaves it
+      · -- a destruction of a carrier that is no application concludes the `KD`, and an edge
+        -- leaves it
         obtain ⟨hact, hconc, hkd⟩ := VariableWalk.destruction?_spec hdes
         have hc : w₀ = c := by
           have : w₀ ∈ n₂.rule.rule.premises.filterMap DeconstructionFirst.kdArg? :=
@@ -987,7 +1036,10 @@ theorem SolvedLaid.forward (h : SolvedLaid registry X cert) (hT : TermFacts regi
           obtain ⟨f, args, hfa⟩ := eval_subst_func (σ := n₂.σ)
             (tv := valuation registry X) (cs := cs) hT.constructorsNormal hwc.1
           exact hnf f args (hwt ▸ hfa)
-        have hρ := walkClosed_of_not_func hnc hwalk
+        have hρ : ρ = w₀ := by
+          rcases hcρ with hcρ | ⟨g, cs, hcg⟩
+          · exact hcρ.symm
+          · exact absurd hcg (hnc g cs)
         subst hρ
         obtain ⟨k, d', l', he⟩ := edge_of_followed hfo hun hn₂ hact hreads
         have hks := h.edge_conclusion_isSome hu he hst₂
@@ -1104,7 +1156,7 @@ theorem SolvedLaid.coerce_of_ku_kd (h : SolvedLaid registry X cert) (hT : TermFa
     (hm : mergePairs (readCtx X) (Resolved.of registry (readCtx X)).logged = [])
     (hu : EdgesUnified registry.theory X) (hfo : Followed X)
     (hun : ∀ s k t l, Constraint.chain s k t l ∈ X → chainUnfolded X s k t l = true)
-    (hok : ∀ lr ∈ registry.rules, DeconstructionFirst.ruleOkB registry.rules lr = true)
+    (hND : NormalDeduction.Requirements registry)
     (hkl : registry.kuLogged) (halone : registry.attackerActionsAloneB = true)
     {D : CriteriaData Sig} (hen : D.kdBeforeKu = true)
     (hmoves : kdBeforeKuMoves registry D X (Resolved.of registry (readCtx X)) = [])
@@ -1117,7 +1169,7 @@ theorem SolvedLaid.coerce_of_ku_kd (h : SolvedLaid registry X cert) (hT : TermFa
     Rj = AttackerRules.coerce Sig := by
   by_contra hco
   obtain ⟨-, -, -, -, -, -, -, d, n₂, l, w, hn₂, hl, -, hwt⟩ :=
-    h.kd_consumed hT hfaith hau hm hu hfo hun hok hi hkd
+    h.kd_consumed hT hfaith hau hm hu hfo hun hND hi hkd
   obtain ⟨u, sj, hs, hivj, hut⟩ := h.ku_observed hT.namesKept hT.constructionLaws
       hfaith hau (h.mergesN hT hm)
     hkl halone hj hku
@@ -1162,7 +1214,7 @@ theorem SolvedLaid.coerce_of_ku_kd (h : SolvedLaid registry X cert) (hT : TermFa
         rw [hi] at hj
         simp only [Option.some.injEq, Prod.mk.injEq] at hj
         obtain ⟨rfl, rfl⟩ := hj
-        obtain ⟨-, -, -, -, -, -, hlen1, -⟩ := h.kd_consumed hT hfaith hau hm hu hfo hun hok hi hkd
+        obtain ⟨-, -, -, -, -, -, hlen1, -⟩ := h.kd_consumed hT hfaith hau hm hu hfo hun hND hi hkd
         have h1 : (conclusionsOf registry.theory Ri sti.valuation).length = 1 := by
           simp [conclusionsOf, hlen1]
         match hcs : conclusionsOf registry.theory Ri sti.valuation, h1 with
@@ -1180,10 +1232,10 @@ theorem SolvedLaid.coerce_of_ku_kd (h : SolvedLaid registry X cert) (hT : TermFa
         obtain ⟨n', hn', hn'r⟩ := hco'
         exact hco ((hstep hn').trans hn'r)
   | fresh _ =>
-      exact h.forward hT hfaith hau hm hu hfo hun hok hj hco hs hivj hut (by simp) _ d n₂ l w
+      exact h.forward hT hfaith hau hm hu hfo hun hND hj hco hs hivj hut (by simp) _ d n₂ l w
         le_rfl hn₂ hl hwt
   | const _ =>
-      exact h.forward hT hfaith hau hm hu hfo hun hok hj hco hs hivj hut (by simp) _ d n₂ l w
+      exact h.forward hT hfaith hau hm hu hfo hun hND hj hco hs hivj hut (by simp) _ d n₂ l w
         le_rfl hn₂ hl hwt
 
 /-- **Deconstruction before construction on the trace read off a leaf**, where its first half
@@ -1193,7 +1245,7 @@ theorem SolvedLaid.deconstructionFirst (h : SolvedLaid registry X cert) (hT : Te
     (hm : mergePairs (readCtx X) (Resolved.of registry (readCtx X)).logged = [])
     (hu : EdgesUnified registry.theory X) (hfo : Followed X)
     (hun : ∀ s k t l, Constraint.chain s k t l ∈ X → chainUnfolded X s k t l = true)
-    (hok : ∀ lr ∈ registry.rules, DeconstructionFirst.ruleOkB registry.rules lr = true)
+    (hND : NormalDeduction.Requirements registry)
     (hkl : registry.kuLogged) (halone : registry.attackerActionsAloneB = true)
     {D : CriteriaData Sig} (hen : D.kdBeforeKu = true)
     (hmoves : kdBeforeKuMoves registry D X (Resolved.of registry (readCtx X)) = [])
@@ -1207,7 +1259,7 @@ theorem SolvedLaid.deconstructionFirst (h : SolvedLaid registry X cert) (hT : Te
   obtain ⟨Ri, sti, hi, rfl⟩ := h.view_of_getElem? ha
   obtain ⟨Rj, stj, hj, rfl⟩ := h.view_of_getElem? hb
   cases htr : transparentB D.transparent t
-  · exact .inl (h.coerce_of_ku_kd hT hfaith hau hm hu hfo hun hok hkl halone hen
+  · exact .inl (h.coerce_of_ku_kd hT hfaith hau hm hu hfo hun hND hkl halone hen
       hmoves hi hj hkd hku htr)
   · exact .inr rfl
 
@@ -1342,14 +1394,14 @@ theorem SolvedLaid.kdAfterKu (h : SolvedLaid registry X cert) (hT : TermFacts re
 (`SolvedLaid.kuMerged`), the `KD` merge (`SolvedLaid.kdMerged`) and deconstruction before
 construction (`SolvedLaid.kdAfterKu`, `SolvedLaid.deconstructionFirst`), at a leaf whose merges
 and orderings are done, that no forbidden pattern of pairing or of fresh names closes, on a model
-whose rules pass the requirements of deconstruction before construction, over a carrier with the
-construction's facts (`TermFacts`). -/
+with normal deduction's requirements (`NormalDeduction.Requirements`, which the scope's criteria
+carry), over a carrier with the construction's facts (`TermFacts`). -/
 theorem SolvedLaid.nonRedundantB_of (h : SolvedLaid registry X cert) (hT : TermFacts registry)
     (hfaith : OpenNamesFaithful registry X) (hau : ActionsUnified registry.theory X)
     (hm : mergePairs (readCtx X) (Resolved.of registry (readCtx X)).logged = [])
     (hu : EdgesUnified registry.theory X) (hfo : Followed X)
     (hun : ∀ s k t l, Constraint.chain s k t l ∈ X → chainUnfolded X s k t l = true)
-    (hok : ∀ lr ∈ registry.rules, DeconstructionFirst.ruleOkB registry.rules lr = true)
+    (hND : NormalDeduction.Requirements registry)
     (hkl : registry.kuLogged) (halone : registry.attackerActionsAloneB = true)
     {D : CriteriaData Sig} {heads : List (TransparentHead registry)}
     (htr : D.transparent = heads.map fun h => (h.f, h.arity))
@@ -1363,10 +1415,10 @@ theorem SolvedLaid.nonRedundantB_of (h : SolvedLaid registry X cert) (hT : TermF
     nonRedundantB registry D (laidTrace registry X cert) = true := by
   simp only [nonRedundantB, Bool.and_eq_true, Bool.or_eq_true, Bool.not_eq_true']
   exact ⟨⟨⟨⟨h.noTransparentCoerce hT hfaith hau hm htr hic hpat,
-    .inr (h.kdFreshNamed hT hfaith hau hm hu hfo hun hok hkf hpat)⟩,
+    .inr (h.kdFreshNamed hT hfaith hau hm hu hfo hun hND hkf hpat)⟩,
     .inr (h.kuMerged hT.namesKept hT.constructionLaws hfaith hau (h.mergesN hT hm) hkl halone)⟩,
     .inr (h.kdMerged hT hfaith hau hm (kdMergePairs_nil hkdu hmerge))⟩,
-    .inr (h.deconstructionFirst hT hfaith hau hm hu hfo hun hok hkl halone hen hmoves
+    .inr (h.deconstructionFirst hT hfaith hau hm hu hfo hun hND hkl halone hen hmoves
       (h.kdAfterKu hT hfaith hau hm hkl halone hen hmoves))⟩
 
 end Tamalean.Core.Refutation.SolvedForm

@@ -249,7 +249,6 @@ private theorem refinedScope :
 /-- **NSLPK3's carrier has the certificate** (`CarrierCertificate.of_structural`). -/
 private theorem carrierCertificate : CarrierCertificate registry :=
   .of_structural (by decide +kernel) (fun f => by cases f <;> decide +kernel)
-    (fun lr h => List.all_eq_true.mp (by decide +kernel) lr h)
 
 /-- **NSLPK3's table of premise goals is in the scope** (`PremiseTableScope`): the kernel decides
 that each of its ten entries passes the test of a premise entry (`SourceEntry.premiseScopeB`). -/
