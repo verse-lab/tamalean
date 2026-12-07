@@ -1,6 +1,7 @@
 module
 
 public import Tamalean.Core.Search.GroundProgress
+public import Tamalean.Core.Search.Completeness
 public import Tamalean.Core.Theory.DestructorLayerSound
 public import Tamalean.Core.Theory.Weight
 import Tamalean.Core.Theory.DestructorMatchSound
@@ -38,10 +39,12 @@ and keeps the names an instance of a rule's argument pattern gives (`mem_metas_d
 model decides what this asks of its rules by one test (`GroundHeads.rulesB`,
 `GroundHeads.of_addGroundB`).
 
-What this does not give: coverage by the completeness theorem.  No statement reads `GroundHeads`
-yet, and the progress cases it gives hand an equation or a sort condition at one of `B`'s heads
-to the base's progress cases, which are proved for no base with heads of its own (the theorem's
-certificate's gaps, `CarrierGaps`).  The last precondition on the rules, a metavariable that is
+What this gives the completeness statements: the gap on equations names, over such a layer,
+only an equation at one of `B`'s heads and the cases the ground heads leave
+(`equation_residual`, `EquationResidual`), as on WireGuard's carrier
+(`Examples/WireGuard/Completeness.lean`).  What it does not give: the progress cases hand an
+equation or a sort condition at one of `B`'s heads to the base's progress cases, which are proved
+for no base with heads of its own (the certificate's gaps, `CarrierGaps`).  The last precondition on the rules, a metavariable that is
 none of the argument patterns by itself, is what the proof of progress needs, not what the search
 needs (`GroundHeads.hidden`).
 -/

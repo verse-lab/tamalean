@@ -1,6 +1,7 @@
 module
 
 public import Tamalean.Core.Search.GroundProgress
+public import Tamalean.Core.Search.Completeness
 import Tamalean.Core.Search.EncodedMatch
 import Tamalean.Core.Theory.FreshSubstSound
 import Tamalean.Core.Search.GraphProgress

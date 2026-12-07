@@ -23,6 +23,7 @@ public import Tamalean.Core.Search.PremiseSources
 public import Tamalean.Core.Search.NormalInvariant
 public import Tamalean.Core.Search.Invariant.TakersCover
 public import Tamalean.Core.Search.EquationMoves
+public import Tamalean.Core.Search.GroundProgress
 import Tamalean.Core.Normalized.NodeNormalSound
 public import Tamalean.Core.Search.Invariant.SidesRecorded
 import Tamalean.Core.Search.Invariant.GuardedUniversals
@@ -377,7 +378,10 @@ metavariable's equation that the definitions do not read has the metavariable in
 side, which the occurs check closes (`occursPair_of_unread`), and, where the search substitutes
 definitions, as the scope asks, every equation that fails at a leaf without a move is between
 sides they leave alone (`resolved_of_eager`), which the closers close: two applications of one
-head have one arity, the leaf being well formed (`Invariant.shape`).  That
+head have one arity, the leaf being well formed (`Invariant.shape`).  Over every carrier, such an
+equation is closed, or the leaf has a move, or the equation is a residual case
+(`equation_residual`, `EquationResidual`), the moves and closers at the heads of ground equations
+answering those at a ground head (`groundEquation_of_noMove`, `GroundProgress.lean`).  That
 an action observed at a step
 that no instance of its class logs has a move, its origin, which the search's last tier proposes
 for every such goal of the reader at a slot with a node, and, where the criteria merge two
@@ -2127,12 +2131,80 @@ inductive TraceResidual (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (l
       lr ∈ registry.rules → DeconstructionFirst.ruleOkB registry.rules lr = false →
       TraceResidual registry D l
 
+/-- **An equation an open leaf fails at one of a base's heads `B`**, which the base's own progress
+cases would answer (the hooks of `groundEquation_of_noMove`): one of the two kinds of equation
+that `equation_of_noMove` leaves, at a head in `B`.
+
+* **`step`**: an equation of the leaf that fails, between sides the definitions leave alone, that
+  the checker does not decompose, whose heads do not clash, with a side at a head in `B`: over
+  Diffie–Hellman, `exp(?0, ~1) = exp('g', ~2)`, where `exp` is no argument-wise head, as
+  `exp(exp('g', ~a), ~b)` normalizes to `exp('g', ~a·~b)`.
+* **`occurs`**: the equation of a metavariable with a term at a head in `B` that has the
+  metavariable inside, not below argument-wise heads only, so the occurs check does not close
+  it: `?0 = ?0·?1`. -/
+inductive BaseEquation (registry : GRuleRegistry Sig) (B : Sig.FunSym → Bool) (l : OpenLeaf Sig) :
+    Prop where
+  | step (p q : Sig.GTermPattern) : Constraint.eqTerm p q ∈ readCtx l.ctx →
+      equated registry (ctxDefs registry.theory (readCtx l.ctx))
+        ((ctxDefs registry.theory (readCtx l.ctx)).length + 1) p q = false →
+      resolvedIn registry l.ctx p = p → resolvedIn registry l.ctx q = q →
+      checkDecomposeTermEqReduction registry l.next l.ctx p q = none →
+      HeadsClash registry l.ctx p q = false →
+      (∃ f as, (p = .func f as ∨ q = .func f as) ∧ B f = true) → BaseEquation registry B l
+  | occurs (m : TermMetaId) (R : Sig.GTermPattern) :
+      (Constraint.eqTerm (.metaVar m) R ∈ readCtx l.ctx ∨
+        Constraint.eqTerm R (.metaVar m) ∈ readCtx l.ctx) →
+      equated registry (ctxDefs registry.theory (readCtx l.ctx))
+        ((ctxDefs registry.theory (readCtx l.ctx)).length + 1) (.metaVar m) R = false →
+      resolvedIn registry l.ctx (.metaVar m) = .metaVar m → resolvedIn registry l.ctx R = R →
+      R ≠ .metaVar m → occursPair registry.theory.argwise (.metaVar m) R = false →
+      (∃ f as, R = .func f as ∧ B f = true) → BaseEquation registry B l
+
+/-- **What the moves and closers leave of an equation an open leaf fails** (`equation_residual`),
+at a leaf without a move.  Where the search substitutes definitions, every equation that fails is
+between sides the definitions leave alone, outside the first case (`resolved_or_sortedUnmet`);
+the decomposition of the smallest one that fails is then a move, or the closers close the leaf,
+at argument-wise heads (`equation_of_noMove`).  Over a carrier with ground equations over a base
+with heads `B` (`GroundHeads`), the moves and closers at the ground heads answer the equations at
+a rule head or a right-hand side's head (`groundEquation_of_noMove`), and the base's heads are
+left.  Each case is one of these failing:
+
+* **`sorted`**: a side of an equation the leaf fails has a sorted metavariable `?x` defined by an
+  application, which the search does not substitute, and whose sort condition `c` the leaf does
+  not meet is a residual case of the sort conditions (`SortResidual`; the other cases have a move
+  or a closer, `sort_residual_of_unmet`): `isFresh(?2)` with `?0·?0·?1·?1·?1 = ?2` and an
+  equation that fails and mentions `?2`.
+* **`base`**: in every description of the carrier as ground equations over a base with heads `B`
+  (`GroundHeads`), an equation of the leaf fails at one of `B`'s heads (`BaseEquation`).  Over
+  WireGuard's carrier, Diffie–Hellman's `exp`, `mult`, `inv`, `one` and `DH-neutral`
+  (`Examples/WireGuard/Completeness.lean`); over a carrier argument-wise at every constructor
+  and without a table, none (the description without ground equations and without heads).  A
+  carrier with no description, one whose normalization makes a pattern without destructors
+  larger (`GroundHeads.size`; with no ground equation and every head the base's, nothing else is
+  asked), has every equation here.
+* **`ground`**: a case the moves and closers at the ground heads leave (`GroundResidual`): a side
+  the path split already, a side an irreducible pattern denotes only modulo the theory, or a
+  metavariable inside a term below a ground head that the search does not split. -/
+inductive EquationResidual (registry : GRuleRegistry Sig) (l : OpenLeaf Sig) : Prop where
+  | sorted (p q : Sig.GTermPattern) (x : TermMetaId) (c : GTermCondition Sig.toGTermSignature) :
+      Constraint.eqTerm p q ∈ readCtx l.ctx →
+      equated registry (ctxDefs registry.theory (readCtx l.ctx))
+        ((ctxDefs registry.theory (readCtx l.ctx)).length + 1) p q = false →
+      (x ∈ p.metas ∨ x ∈ q.metas) → Constraint.termCondition c ∈ readCtx l.ctx →
+      condPattern c = .metaVar x →
+      appliesSymbol (defsSubst (ctxDefs registry.theory (readCtx l.ctx)) x) = true →
+      SortResidual registry l.ctx c → EquationResidual registry l
+  | base : (∀ G B, GroundHeads registry.theory G B → BaseEquation registry B l) →
+      EquationResidual registry l
+  | ground : GroundResidual registry l.ctx l.memo → EquationResidual registry l
+
 /-- **The gaps of the carrier's certificate**: the conclusions that the steps of the proofs draw
 from facts of the carrier that are false over Diffie–Hellman, each stated for any carrier.  Over a
 structural carrier without a table of variants or a group, argument-wise at every constructor and
 whose rules pass deconstruction before construction's check of one rule, each is proved
-(`CarrierCertificate.of_structural`).  Over WireGuard's carrier, Diffie–Hellman with the model's
-destructors and ground equation in one layer, each is an assumption: what the search and the
+(`CarrierCertificate.of_structural`).  Over every carrier, each is an assumption only at its
+residual cases, which its docstring names; over WireGuard's carrier, Diffie–Hellman with the
+model's destructors and ground equation in one layer, those are what the search and the
 construction do there.  `certify` proves `sources` and three other lemmas of WireGuard without a
 leaf it is stuck at, which supports them; a field that is false would be a completeness gap of the
 search over Diffie–Hellman.  The counterexamples the docstrings name are checked by the kernel in
@@ -2174,13 +2246,42 @@ structure CarrierGaps (registry : GRuleRegistry Sig) : Prop where
     AnyCriteriaScope registry D ctx₀ → LemmasHold registry lemmas →
     BuiltFromSolved registry D lemmas ctx₀ l w rz → RealizedResidual registry D →
     CtxRealized registry (traceOfD registry w) l.ctx.withoutLast
-  /-- TODO (completeness gap): **an open leaf with an equation it does not satisfy has a move**,
-  or is closed.  The proof (`not_equation_of_noMove`, `resolved_of_eager`) reads that the carrier
-  is argument-wise at every constructor (`TermFacts.argwise`), so that the decomposition of an
-  equation descends through its head; false on WireGuard's carrier at `exp`, `mult`, `verify` and
-  `true`.  Discharged by progress at Diffie–Hellman's heads (gap-map row 13), at the ground
-  equations' heads (row 17), and the change of variables in a group (row 14). -/
-  equation : MovesAt registry fun f => ∃ a b, f = .equations (.equation a b)
+  /-- TODO (completeness gap): **an open leaf with an equation it does not satisfy that is a
+  residual case has a move.**  Over every carrier with the certificate's laws, an open leaf with
+  an equation it does not satisfy has a move or is a residual case (`equation_residual`): where
+  the search substitutes definitions, an equation that fails is between sides the definitions
+  leave alone, or a side has a sorted metavariable defined by an application, whose sort
+  condition the leaf does not meet (`resolved_or_sortedUnmet`), which has a move, a closer, or is
+  a residual case of the sort conditions (`sort_residual_of_unmet`); the decomposition of the
+  smallest equation that fails is a move, or the closers close the leaf, wherever its heads are
+  argument-wise
+  (`equation_of_noMove`); and over a carrier with ground equations over a base (`GroundHeads`),
+  at a rule head the split by its variants is a move, an irreducible application meets the closer
+  by heads, two applications of one rule head are decomposed, and a right-hand side's constant
+  clashes with every other head outside the base (`groundEquation_of_noMove`).  What is left is
+  the move at each residual case (`EquationResidual`):
+  * `sorted`: a side has a sorted metavariable defined by an application whose sort condition is
+    a residual case of the sort conditions (`SortResidual`; `isFresh(?2)` with
+    `?0·?0·?1·?1·?1 = ?2`);
+  * `base`: in every description of the carrier as ground equations over a base, an equation
+    fails at one of the base's heads (`BaseEquation`): on WireGuard's carrier, at `exp`, `mult`,
+    `inv`, `one` or `DH-neutral` (`Examples/WireGuard/Completeness.lean`), no longer at `verify`,
+    `true` or an argument-wise head; a carrier whose normalization makes a pattern without
+    destructors larger has no description, and every equation is here;
+  * `ground`: a case the moves and closers at the ground heads leave (`GroundResidual`): a side
+    the path split already, a side an irreducible pattern denotes only modulo the theory, a
+    metavariable inside a term below a ground head the search does not split
+    (`?z = verify(?s, <?z, ?w>, pk(?k))` with `verify(…)` irreducible).
+  Over a carrier argument-wise at every constructor the field is proved
+  (`movesAt_equation_of_argwise`).  Discharged by progress at Diffie–Hellman's heads
+  (gap-map row 13), the change of variables in a group (row 14), and a path invariant for the
+  splits at the ground heads with the occurs check inside irreducible applications (row 17). -/
+  equation : ∀ {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig}
+    {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
+    {F : DeductionOrder.FreshRequirements registry R.deduction.deduction},
+    Scope registry D ctx₀ heads R F → ∀ {l : OpenLeaf Sig}, OpenReachable registry D ctx₀ l →
+    EquationResidual registry l → ∀ {a b : Sig.GTermPattern},
+    leafFailure registry D lemmas l = .ok (some (.equations (.equation a b))) → HasMove registry D l
   /-- TODO (completeness gap): **an open leaf with a sort condition it does not meet that is a
   residual case has a move.**  Over every carrier with the certificate's laws, a sort condition an
   open leaf fails is a residual case or the leaf has a move (`sort_residual`): it is one the leaf
@@ -6179,7 +6280,7 @@ theorem unmetSort_of_sortedApplication {registry : GRuleRegistry Sig} {ctx : Ctx
     {x : TermMetaId} {t : Sig.GTermPattern}
     (ht : defsSubst (ctxDefs registry.theory (readCtx ctx)) x = t)
     (hsort : (appliesSymbol t && (atomMetas ctx).contains x) = true) :
-    ∃ c, Constraint.termCondition c ∈ readCtx ctx ∧
+    ∃ c, Constraint.termCondition c ∈ readCtx ctx ∧ condPattern c = .metaVar x ∧
       ∀ cert, sortMet (View.of registry (readCtx ctx) cert) c = false := by
   simp only [Bool.and_eq_true, List.contains_iff_mem] at hsort
   obtain ⟨happ, hatom⟩ := hsort
@@ -6207,14 +6308,16 @@ theorem unmetSort_of_sortedApplication {registry : GRuleRegistry Sig} {ctx : Ctx
         cases cond with
         | isFresh q => cases q <;> simp at hc'e; subst hc'e; exact .inl rfl
         | isConst q => cases q <;> simp at hc'e; subst hc'e; exact .inr rfl
-      exact ⟨cond, Ctx.mem_expand_of_mem hc' rfl, fun cert => hnotmet cert cond hcond⟩
+      exact ⟨cond, Ctx.mem_expand_of_mem hc' rfl, by rcases hcond with rfl | rfl <;> rfl,
+        fun cert => hnotmet cert cond hcond⟩
   | _ => simp at hc'e
 
 /-- **A definition the leaf has, of a metavariable a constraint other than its defining equation
 mentions and that a substitution changes, is a move or a sort condition the leaf does not meet**,
 where the search substitutes definitions: the substitution, where the search takes the definition
 (`substitutable`, `substitutionMove?_isSome`); else the metavariable is sorted and the definition
-an application (`unmetSort_of_sortedApplication`). -/
+an application, and a sort condition on the metavariable is not met
+(`unmetSort_of_sortedApplication`). -/
 theorem move_or_unmetSort_of_def {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
     {ctx : Ctx Sig} {memo : Memo Sig} {next : Supply} (he : D.eagerSubstitution = true)
     {x : TermMetaId} (hdef : hasDef (ctxDefs registry.theory (readCtx ctx)) x = true)
@@ -6223,7 +6326,8 @@ theorem move_or_unmetSort_of_def {registry : GRuleRegistry Sig} {D : CriteriaDat
     (hxc : constraintAnyMeta (· == x) c = true)
     (hch : c.substituteNormal registry.theory x t ≠ c) :
     acceptedMoves registry D ctx memo next ≠ [] ∨
-      ∃ c, Constraint.termCondition c ∈ readCtx ctx ∧
+      appliesSymbol t = true ∧ ∃ c, Constraint.termCondition c ∈ readCtx ctx ∧
+        condPattern c = .metaVar x ∧
         ∀ cert, sortMet (View.of registry (readCtx ctx) cert) c = false := by
   have hdefs : ctxDefs registry.theory (readCtx ctx) = ctxDefs registry.theory ctx :=
     ctxDefs_expand _ _
@@ -6243,7 +6347,7 @@ theorem move_or_unmetSort_of_def {registry : GRuleRegistry Sig} {D : CriteriaDat
         · simpa [happ] using hsort
     exact .inl (acceptedMoves_ne_nil_of_substitutionMove?
       (substitutionMove?_isSome he hsub hmem hxt hc hdefines hxc hch))
-  · exact .inr (unmetSort_of_sortedApplication ht hsort)
+  · exact .inr ⟨((Bool.and_eq_true _ _).mp hsort).1, unmetSort_of_sortedApplication ht hsort⟩
 
 /-- **A metavariable with a sort condition of its own and a definition is defined by an
 application**, at a leaf where the search substitutes definitions and has no move: a definition
@@ -6554,7 +6658,7 @@ theorem logged_resolved_of_eager {registry : GRuleRegistry Sig} {D : CriteriaDat
         Constraint.termMetas, NNFFormula.termMetas, NNFFormula.toTrace, FormulaAtom.toTrace,
         TraceFormula.termMetas] using not_mem_metas_subst_substAt hx t
   rcases move_or_unmetSort_of_def (memo := memo) (next := next) (D := D) he hdef rfl
-      (observed_of_mem_expand hoj) rfl hxc hch with h | ⟨c, hc, hnm⟩
+      (observed_of_mem_expand hoj) rfl hxc hch with h | ⟨-, c, hc, -, hnm⟩
   · exact h hm
   · have := hsorts c hc
     rw [hnm cert] at this
@@ -6589,7 +6693,7 @@ theorem not_unrestatedFresh_of_eager {registry : GRuleRegistry Sig} {D : Criteri
     | formula φ => exact absurd rfl (hcf φ)
     | _ => rfl
   rcases move_or_unmetSort_of_def (memo := l.memo) (next := l.next) (D := D) he hdef rfl hc
-      hdefines hxc hch with h | ⟨c, hc, hnm⟩
+      hdefines hxc hch with h | ⟨-, c, hc, -, hnm⟩
   · exact h hm
   · have := hsorts c hc
     rw [hnm cert] at this
@@ -6635,7 +6739,7 @@ theorem param_resolved_of_eager {registry : GRuleRegistry Sig} {D : CriteriaData
         Option.getD_some] at hxy
       exact not_mem_metas_subst_substAt hxt _ hxy
   rcases move_or_unmetSort_of_def (memo := memo) (next := next) (D := D) he hdef rfl hn rfl hxc
-      hch with h | ⟨c, hc, hnm⟩
+      hch with h | ⟨-, c, hc, -, hnm⟩
   · exact h hm
   · have := hsorts c hc
     rw [hnm cert] at this
@@ -6731,14 +6835,84 @@ theorem sidesRecorded_of_eager {registry : GRuleRegistry Sig} {D : CriteriaData 
           (hsorts _ (Ctx.mem_expand_of_mem hq rfl))) hu
 
 /-- **Where the search substitutes definitions, an equation that fails at a leaf without a move is
+between sides the definitions leave alone, or a side has a sorted metavariable defined by an
+application, whose sort condition the leaf does not meet**.  A side they change mentions a
+defined metavariable `?x` (`exists_hasDef_of_resolveN_ne`), whose definition `t` does not mention
+it.  The equation is not `?x`'s defining one: its two sides would resolve alike.  So where the
+search substitutes the definition (`substitutable`), the substitution changes the equation and is
+a move (`substitutionMove?_isSome`); else `?x` is sorted and `t` is an application, and a sort
+condition on `?x` is one no application meets (`move_or_unmetSort_of_def`). -/
+theorem resolved_or_sortedUnmet {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+    {ctx : Ctx Sig} {memo : Memo Sig} {next : Supply} (he : D.eagerSubstitution = true)
+    (hm : acceptedMoves registry D ctx memo next = [])
+    {p q : Sig.GTermPattern} (hpq : Constraint.eqTerm p q ∈ readCtx ctx)
+    (hne : equated registry (ctxDefs registry.theory (readCtx ctx))
+      ((ctxDefs registry.theory (readCtx ctx)).length + 1) p q = false) :
+    (resolvedIn registry ctx p = p ∧ resolvedIn registry ctx q = q) ∨
+      ∃ x c, (x ∈ p.metas ∨ x ∈ q.metas) ∧ Constraint.termCondition c ∈ readCtx ctx ∧
+        condPattern c = .metaVar x ∧
+        appliesSymbol (defsSubst (ctxDefs registry.theory (readCtx ctx)) x) = true ∧
+        ∀ cert, sortMet (View.of registry (readCtx ctx) cert) c = false := by
+  have hc := eqTerm_mem_of_mem_readCtx hpq
+  by_cases hboth : resolvedIn registry ctx p = p ∧ resolvedIn registry ctx q = q
+  · exact .inl hboth
+  refine .inr ?_
+  obtain ⟨r, hr, hrr⟩ : ∃ r, (r = p ∨ r = q) ∧ resolvedIn registry ctx r ≠ r := by
+    by_cases hp : resolvedIn registry ctx p = p
+    · exact ⟨q, .inr rfl, fun hq => hboth ⟨hp, hq⟩⟩
+    · exact ⟨p, .inl rfl, hp⟩
+  obtain ⟨x, hxr, hdef⟩ := exists_hasDef_of_resolveN_ne hrr
+  have hxt := not_mem_metas_defsSubst (ctxDefs_acyclic _ _) hdef
+  generalize ht : defsSubst (ctxDefs registry.theory (readCtx ctx)) x = t at hxt
+  -- the equation is not the definition of `?x`: its sides would resolve alike
+  have hres : resolvedIn registry ctx (.metaVar x) = resolvedIn registry ctx t := by
+    simp only [resolvedIn]
+    rw [resolveN_metaVar_step (ctxDefs_acyclic _ _) x, ht]
+  have hdefines : definesIn x t (Constraint.eqTerm p q) = false := by
+    cases hd : definesIn x t (Constraint.eqTerm p q)
+    · rfl
+    · exfalso
+      simp only [definesIn, Constraint.eqTerm, definesAt, Bool.or_eq_true, Bool.and_eq_true,
+        decide_eq_true_eq] at hd
+      rcases hd with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
+      · rw [equated_of_resolvedIn hres] at hne
+        cases hne
+      · rw [equated_of_resolvedIn hres.symm] at hne
+        cases hne
+  have hxc : constraintAnyMeta (· == x) (Constraint.eqTerm p q) = true := by
+    simp only [Constraint.eqTerm, constraintAnyMeta, formulaAnyMeta, Bool.or_eq_true]
+    rcases hr with rfl | rfl
+    · exact .inl (patAnyMeta_of_mem _ hxr)
+    · exact .inr (patAnyMeta_of_mem _ hxr)
+  -- the substitution removes `?x` from the equation, as the checker writes it too
+  have hch : (Constraint.eqTerm p q).substituteNormal registry.theory x t ≠
+      Constraint.eqTerm p q := by
+    have hda : definesAt x t (.atom true (.mEq p q)) = false := hdefines
+    refine Constraint.substituteNormal_ne ?_ ?_
+    · simp only [Constraint.eqTerm, Constraint.termMetas, NNFFormula.termMetas,
+        NNFFormula.toTrace, FormulaAtom.toTrace, TraceFormula.termMetas, List.mem_append]
+      rcases hr with rfl | rfl
+      · exact .inl hxr
+      · exact .inr hxr
+    · simp only [Constraint.eqTerm, Constraint.substitute, substFormula, hda,
+        Bool.false_eq_true, ↓reduceIte, NNFFormula.captureFree, NNFFormula.subst,
+        FormulaAtom.subst, Constraint.termMetas, NNFFormula.termMetas, NNFFormula.toTrace,
+        FormulaAtom.toTrace, TraceFormula.termMetas, List.mem_append, not_or]
+      exact ⟨not_mem_metas_subst_substAt hxt _, not_mem_metas_subst_substAt hxt _⟩
+  -- the substitution is a move, or a sorted metavariable defined as an application
+  rcases move_or_unmetSort_of_def (memo := memo) (next := next) he hdef ht hc hdefines hxc hch
+    with h | ⟨happ, c, hc', hcx, hnm⟩
+  · exact absurd hm h
+  · refine ⟨x, c, ?_, hc', hcx, by rw [ht]; exact happ, hnm⟩
+    rcases hr with rfl | rfl
+    · exact .inl hxr
+    · exact .inr hxr
+
+/-- **Where the search substitutes definitions, an equation that fails at a leaf without a move is
 between sides the definitions leave alone**, at a leaf the leaf test leaves open and where the
-closers judge every sort condition (`SortsClosed`).  A side they change
-mentions a defined metavariable `?x` (`exists_hasDef_of_resolveN_ne`), whose definition `t` does
-not mention it.  The equation is not `?x`'s defining one: its two sides would resolve alike.  So
-where the search substitutes the definition (`substitutable`), the substitution changes the
-equation and is a move (`substitutionMove?_isSome`); else `?x` is sorted and `t` is an
-application, a sort condition no application meets, which the closers close
-(`move_or_unmetSort_of_def`, `leafCloses_of_sort'`). -/
+closers judge every sort condition (`SortsClosed`): elsewhere a sorted metavariable defined by an
+application has a sort condition the leaf does not meet (`resolved_or_sortedUnmet`), which the
+closers close (`leafCloses_of_sort'`). -/
 theorem resolved_of_eager {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply} (he : D.eagerSubstitution = true)
     (hsorts : SortsClosed registry ctx) (hopen : leafCloses registry ctx = false)
@@ -6747,54 +6921,9 @@ theorem resolved_of_eager {registry : GRuleRegistry Sig} {D : CriteriaData Sig} 
     (hne : equated registry (ctxDefs registry.theory (readCtx ctx))
       ((ctxDefs registry.theory (readCtx ctx)).length + 1) p q = false) :
     resolvedIn registry ctx p = p ∧ resolvedIn registry ctx q = q := by
-  have hc := eqTerm_mem_of_mem_readCtx hpq
-  have side : ∀ r, (r = p ∨ r = q) → resolvedIn registry ctx r = r := by
-    intro r hr
-    by_contra hrr
-    obtain ⟨x, hxr, hdef⟩ := exists_hasDef_of_resolveN_ne hrr
-    have hxt := not_mem_metas_defsSubst (ctxDefs_acyclic _ _) hdef
-    generalize ht : defsSubst (ctxDefs registry.theory (readCtx ctx)) x = t at hxt
-    -- the equation is not the definition of `?x`: its sides would resolve alike
-    have hres : resolvedIn registry ctx (.metaVar x) = resolvedIn registry ctx t := by
-      simp only [resolvedIn]
-      rw [resolveN_metaVar_step (ctxDefs_acyclic _ _) x, ht]
-    have hdefines : definesIn x t (Constraint.eqTerm p q) = false := by
-      cases hd : definesIn x t (Constraint.eqTerm p q)
-      · rfl
-      · exfalso
-        simp only [definesIn, Constraint.eqTerm, definesAt, Bool.or_eq_true, Bool.and_eq_true,
-          decide_eq_true_eq] at hd
-        rcases hd with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
-        · rw [equated_of_resolvedIn hres] at hne
-          cases hne
-        · rw [equated_of_resolvedIn hres.symm] at hne
-          cases hne
-    have hxc : constraintAnyMeta (· == x) (Constraint.eqTerm p q) = true := by
-      simp only [Constraint.eqTerm, constraintAnyMeta, formulaAnyMeta, Bool.or_eq_true]
-      rcases hr with rfl | rfl
-      · exact .inl (patAnyMeta_of_mem _ hxr)
-      · exact .inr (patAnyMeta_of_mem _ hxr)
-    -- the substitution removes `?x` from the equation, as the checker writes it too
-    have hch : (Constraint.eqTerm p q).substituteNormal registry.theory x t ≠
-        Constraint.eqTerm p q := by
-      have hda : definesAt x t (.atom true (.mEq p q)) = false := hdefines
-      refine Constraint.substituteNormal_ne ?_ ?_
-      · simp only [Constraint.eqTerm, Constraint.termMetas, NNFFormula.termMetas,
-          NNFFormula.toTrace, FormulaAtom.toTrace, TraceFormula.termMetas, List.mem_append]
-        rcases hr with rfl | rfl
-        · exact .inl hxr
-        · exact .inr hxr
-      · simp only [Constraint.eqTerm, Constraint.substitute, substFormula, hda,
-          Bool.false_eq_true, ↓reduceIte, NNFFormula.captureFree, NNFFormula.subst,
-          FormulaAtom.subst, Constraint.termMetas, NNFFormula.termMetas, NNFFormula.toTrace,
-          FormulaAtom.toTrace, TraceFormula.termMetas, List.mem_append, not_or]
-        exact ⟨not_mem_metas_subst_substAt hxt _, not_mem_metas_subst_substAt hxt _⟩
-    -- the substitution is a move, or a sorted metavariable defined as an application: closed
-    rcases move_or_unmetSort_of_def (memo := memo) (next := next) he hdef ht hc hdefines hxc hch
-      with h | ⟨_, hc', hnm⟩
-    · exact h hm
-    · exact absurd (leafCloses_of_sort' hc' (hnm {}) hsorts) (by rw [hopen]; simp)
-  exact ⟨side p (.inl rfl), side q (.inr rfl)⟩
+  rcases resolved_or_sortedUnmet he hm hpq hne with h | ⟨_, _, _, hc', _, _, hnm⟩
+  · exact h
+  · exact absurd (leafCloses_of_sort' hc' (hnm {}) hsorts) (by rw [hopen]; simp)
 
 /-- **A leaf that fails only the check's last condition is laid**, on a model and a seed of the scope
 over any criteria: it passes the conditions the realization lemmas read
@@ -7263,6 +7392,71 @@ theorem sort_residual {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
       (ho.normal ht hsearch S.toAnyCriteriaScope) ho.invariant.shape hE hm) hff
   exact sort_residual_of_unmet hK S.criteria.eagerSubstitution hsearch F.construction.laws ho
     (ho.normal ht hsearch S.toAnyCriteriaScope) hc' hmet
+
+/-- **An equation an open leaf fails is a residual case, or the leaf has a move**
+(`EquationResidual`), over every carrier whose tables have their laws (`TableLaws`), whose search
+supplies data that pass the shape tests (`SearchFacts`) and whose normal forms invent no name
+(`GTheory.NamesKept`), on a model and a seed of the scope.  Where the search has no move:
+
+* every equation that fails is between sides the definitions leave alone, or a side has a sorted
+  metavariable defined by an application whose sort condition the leaf does not meet
+  (`resolved_or_sortedUnmet`, the search substituting definitions as the scope asks); that
+  condition has a move or a closer, or is a residual case of the sort conditions
+  (`sort_residual_of_unmet`), the case `sorted`;
+* else, where the equations fail at one of a base's heads in every description of the carrier by
+  ground equations over a base (`GroundHeads`), the case `base`;
+* else, in a description where they do not, the moves and closers at argument-wise heads
+  (`equation_of_noMove`) and at the ground heads (`groundEquation_of_noMove`) answer the smallest
+  equation that fails, or it is a case they leave (`GroundResidual`), the case `ground`; the
+  hooks at the base's heads read only equations at one of its heads, which the description
+  excludes.
+
+The leaf is well formed (`Invariant.shape`), and the search's supply bounds it
+(`SearchReachable.bounds`). -/
+theorem equation_residual {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+    {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig}
+    {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
+    {F : DeductionOrder.FreshRequirements registry R.deduction.deduction}
+    (ht : TableLaws registry) (hsearch : SearchFacts registry) (hK : registry.theory.NamesKept)
+    (S : Scope registry D ctx₀ heads R F) {l : OpenLeaf Sig}
+    (ho : OpenReachable registry D ctx₀ l) {a b : Sig.GTermPattern}
+    (hf : leafFailure registry D lemmas l = .ok (some (.equations (.equation a b)))) :
+    HasMove registry D l ∨ EquationResidual registry l := by
+  by_cases hmv : HasMove registry D l
+  · exact .inl hmv
+  refine .inr ?_
+  have hm : acceptedMoves registry D l.ctx l.memo l.next = [] := by
+    simpa [HasMove] using hmv
+  have he := S.criteria.eagerSubstitution
+  have hopen := leafCloses_eq_false ho.isOpen
+  obtain ⟨cert, -, hff⟩ := firstFailure_of_leafFailure hf
+  obtain ⟨hab, hne⟩ := equation_of_firstFailure hff
+  -- every equation that fails is between sides the definitions leave alone, or `sorted`
+  by_cases hres : ∀ p q, Constraint.eqTerm p q ∈ readCtx l.ctx →
+      equated registry (ctxDefs registry.theory (readCtx l.ctx))
+        ((ctxDefs registry.theory (readCtx l.ctx)).length + 1) p q = false →
+      resolvedIn registry l.ctx p = p ∧ resolvedIn registry l.ctx q = q
+  swap
+  · simp only [not_forall] at hres
+    obtain ⟨p, q, hpq, hne', hnr⟩ := hres
+    rcases resolved_or_sortedUnmet he hm hpq hne' with h | ⟨x, c, hx, hc, hcx, happ, hmet⟩
+    · exact absurd h hnr
+    · rcases sort_residual_of_unmet hK he hsearch F.construction.laws ho
+        (ho.normal ht hsearch S.toAnyCriteriaScope) hc (hmet cert) with h | h
+      · exact absurd h hmv
+      · exact .sorted p q x c hpq hne' hx hc hcx happ h
+  -- at one of a base's heads in every description: `base`
+  by_cases hbase : ∀ G B, GroundHeads registry.theory G B → BaseEquation registry B l
+  · exact .base hbase
+  simp only [not_forall] at hbase
+  obtain ⟨G, B, hG, hnb⟩ := hbase
+  -- else the moves and closers at the argument-wise and the ground heads: `ground`
+  exact groundEquation_of_noMove hG hm hopen ho.invariant.shape ho.reachable.bounds hres
+    (fun _ _ p q hp hne' hpr hqr hcs hc hB _ =>
+      (hnb (BaseEquation.step p q hp hne' hpr hqr hcs hc hB)).elim)
+    (fun m R hin heq hmr hRr hne' hoc hB =>
+      (hnb (BaseEquation.occurs m R hin heq hmr hRr hne' hoc hB)).elim)
+    EquationResidual.ground _ a b hab hne le_rfl
 
 /-- **A normal-form condition an open leaf fails is a residual case, or the leaf has a move**
 (`ReducibleResidual`), over every carrier with the certificate's laws, on a model and a seed of the
@@ -7868,7 +8062,9 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
   cases f with
   | equations f =>
       cases f with
-      | equation a b => exact C.equation S ho ⟨a, b, rfl⟩ hf
+      | equation a b =>
+          exact (equation_residual C.tables C.search C.names S ho hf).elim id
+            fun h => C.equation S ho h hf
       | disequation a b =>
           exact absurd hf (leafFailure_ne_disequation (leafCloses_eq_false hopen) a b)
       | sort c =>
@@ -8893,7 +9089,9 @@ theorem CarrierCertificate.of_structural {registry : GRuleRegistry Sig}
   { realized := fun S hlem hB _ => hB.realized CF.terms.generic CF.terms.namesKept
       CF.terms.constructionLaws CF.terms.splitArgwise
       (.of_noNormalForm (hB.1.invariant.normalConditions.noNormalForm hT.2)) S hlem
-    equation := movesAt_equation_of_argwise hargwise
+    equation := by
+      intro _ _ _ _ _ _ S _ ho _ _ _ hf
+      exact movesAt_equation_of_argwise hargwise S ho ⟨_, _, rfl⟩ hf
     sort := by
       intro _ _ _ _ _ _ S _ ho c _ hf
       exact movesAt_sort_of_argwise hargwise CF.tables CF.search (.of_structural hT.1) S ho

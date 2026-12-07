@@ -14,7 +14,9 @@ the gaps (`CarrierGaps`), each the conclusion that a step of the proofs draws fr
 carrier that holds on a structural carrier and is false over Diffie–Hellman.  This file states the
 certificate of WireGuard's carrier modulo the gaps (`carrierCertificate`), shows the kernel's
 counterexample to each fact the proofs of the gaps read today, states what the progress cases at
-the ground equation's heads read of the carrier (`groundHeads`), shows that on its data the
+the ground equation's heads read of the carrier (`groundHeads`), so that the gap on equations
+names only those at Diffie–Hellman's heads and the cases the ground heads leave
+(`equationResidual_cases`), shows that on its data the
 realization of a solved leaf is no assumption (`not_realizedResidual`), and applies the statements to
 the lemmas `certify` proves with no lemma seeded: `certify_proves_lemma` to `first_message_exec`,
 `certify_never_stuck_cases` to the step cases of `sources`, `loop_induction_resp` and
@@ -169,8 +171,10 @@ argument-wise, the destructor equations are at destructors with variable right-h
 the ground rule passes the test `GroundHeads.rulesB` (`verify` at its arity, the nullary `true`,
 and the plaintext `p` named only inside `aead(k, n, p, a)`), which the kernel decides.  So the
 progress cases at the ground heads hold over WireGuard's carrier, where the base's progress cases
-answer the equations and sort conditions at its own heads (`groundEquation_of_failure`,
-`leafCloses_of_groundSort`); those are what the gap `CarrierGaps.equation` still names.  Over
+answer the equations at its own heads (`groundEquation_of_noMove`): the progress statement reads
+them (`equation_residual`), and the gap `CarrierGaps.equation` names on WireGuard only an
+equation at Diffie–Hellman's heads, a case the moves and closers at the ground heads leave, and a
+sorted metavariable whose sort condition is a residual case (`equationResidual_cases`).  Over
 every carrier, a sort condition at any head is closed, or the leaf has a move, outside the residual
 cases the gap `CarrierGaps.sort` names (`sort_residual`, `SortResidual`); the last of them, a head
 with arguments with neither a table nor a group, does not occur over WireGuard's carrier, nor
@@ -186,6 +190,21 @@ theorem groundHeads : GroundHeads registry.theory groundRules
       fun f => decide (f ∈ [Fun.exp, .mult, .inv, .one, .DH_neutral]) :=
     funext fun f => by cases f <;> decide +kernel
   exact hB ▸ registry_groundHeads
+
+/-- **The equations the gap `CarrierGaps.equation` names on WireGuard** (`EquationResidual`): an
+equation that fails at one of Diffie–Hellman's heads (`BaseEquation`), since a residual case
+`base` fails at one of the base's heads in WireGuard's description too (`groundHeads`); a case the
+moves and closers at the ground heads leave (`GroundResidual`); or a sorted metavariable whose
+sort condition is a residual case (`SortResidual`).  A leaf whose equations fail at `verify`, at
+`true` or at an argument-wise head is no case `base`. -/
+theorem equationResidual_cases {l : OpenLeaf protocolSig} (h : EquationResidual registry l) :
+    BaseEquation registry (fun f => decide (f ∈ [Fun.exp, .mult, .inv, .one, .DH_neutral])) l ∨
+      GroundResidual registry l.ctx l.memo ∨
+      ∃ c, Constraint.termCondition c ∈ readCtx l.ctx ∧ SortResidual registry l.ctx c := by
+  cases h with
+  | sorted _ _ _ c _ _ _ hc _ _ hs => exact .inr (.inr ⟨c, hc, hs⟩)
+  | base h => exact .inl (h _ _ groundHeads)
+  | ground h => exact .inr (.inl h)
 
 /-- **No sort condition of a WireGuard leaf is a residual case at another head**
 (`SortResidual.otherHead`): every constructor with arguments at which WireGuard's carrier is not

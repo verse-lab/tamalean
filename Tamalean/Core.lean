@@ -143,6 +143,7 @@ public import Tamalean.Core.Search.EvaluationProgress
 public import Tamalean.Core.Search.SortProgress
 public import Tamalean.Core.Search.PairProgress
 public import Tamalean.Core.Search.GroundProgress
+public import Tamalean.Core.Search.GroundFailures
 public import Tamalean.Core.Search.GroundNormalForms
 public import Tamalean.Core.Search.GroundHeadsInstance
 public import Tamalean.Core.ModuloE.QuotientSemantics
