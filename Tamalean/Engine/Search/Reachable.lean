@@ -67,11 +67,12 @@ bookkeeping and no path, as `synthPlanE` starts; and every case of a move the se
 a leaf it reaches, any member of `acceptedMoves`, with the case's supply, the bookkeeping updated
 by the move (`Memo.step`) with the case's own equations among the source cases' (`Memo.atCase`),
 and the path extended by the step, the index of the case and the number of cases, as
-`combineBranches` records them.  The search tests a context for a
-contradiction once per step, where the step's simplification ends, as Tamarin's step does
-(`isFinished`), and not between the moves inside a step, so a leaf reached here may be one the
-search would close at once (`searchCloses`); the statements about a leaf the search leaves open
-ask that it does not.  The search takes the one its heuristic picks (`pickedMove?`,
+`combineBranches` records them.  The search asks the whole
+contradiction test once per step, where the step's simplification ends, as Tamarin's step does
+(`isFinished`), and before each move inside a step only the leaf test and the forbidden patterns
+(`Red.applyInside`), so a leaf reached here may be one the search would close at once
+(`searchCloses`); the model asks neither, so it is wider than the search.  The statements about a
+leaf the search leaves open ask that it does not.  The search takes the one its heuristic picks (`pickedMove?`,
 `CriteriaData.heuristic`); any member is a step here, so the statements over these leaves hold
 whatever the heuristic.  Inside a round of substitutions the search substitutes one definition
 after another (`substRound`): a substitution of any equation of a leaf it reaches, as the
@@ -98,8 +99,8 @@ inductive SearchReachable (registry : GRuleRegistry Sig)
           fuelOut := false, path := l.path ++ [⟨l.next, l.ctx, r, k, cases.length⟩] }
   /-- The case `c`, the `k`-th, of a substitution of a round at the leaf `l`: the substitution
   tier's move for any equation `?x = t` of the leaf (`RoundMove`), whichever definition the tier
-  takes first there, and whatever the leaf test says of the leaf, as a round asks nothing of the
-  contexts inside it (`substRound`). -/
+  takes first there, and whatever the leaf test says of the leaf: the model is wider than the round
+  (`substRound`), which asks the leaf test before each substitution (`Red.applyInside`). -/
   | substitute {l : OpenLeaf Sig} {r : Reduction Sig} {cases : List (Supply × Ctx Sig)} {k : Nat}
       {c : Supply × Ctx Sig} :
       SearchReachable registry D ctx₀ l →

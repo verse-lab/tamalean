@@ -1038,13 +1038,7 @@ theorem goGreedyTree_kept {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
           have hres := combineBranches_ok_map hc
           simp only [beq_iff_eq] at hn
           show planKept registry D S.next S.ctx
-            (if leafCloses registry S.ctx || patternCloses D S.ctx then ⟨[], .close .contra⟩
-              else foundStep registry D r cases (subs'.map (·.get))).toPlan = true
-          split
-          -- the leaf the search's test closes
-          · rename_i hl
-            simpa [FoundPlan.toPlan, FoundPlan.steps, chainPlan, planKept, planChecksR,
-              Plan.dataPasses] using hl
+            (foundStep registry D r cases (subs'.map (·.get))).toPlan = true
           -- each sub-plan is kept at its case
           refine foundStep_kept hpr (by simpa using hn.symm) hd hdu hdw ?_
           intro i c q hc' hq
