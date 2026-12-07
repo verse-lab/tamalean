@@ -24,9 +24,11 @@ The search here has that shape, with today's moves as its callees:
   substitution tier's order, each where the tier takes it (`substRound`), as Tamarin's simplifier
   applies its whole substitution in each of its rounds; and where the tiers have no move and the
   step's move costs fuel, the unification of the equations the step's cases add (`unifyMove?`),
-  as Tamarin unifies them when it inserts them (`solveTermEqs`).  No contradiction test between
-  these moves: the test is asked where they end, at the next step's start, as Tamarin asks it
-  (`isFinished`);
+  as Tamarin unifies them when it inserts them (`solveTermEqs`).  Before each of these moves the
+  step asks the cheap part of the contradiction test, the leaf test and the forbidden patterns
+  (`closesInside`, `Red.applyInside`), and ends the case there, closed, where it closes; the whole
+  test, with the closing suffix, is asked where the moves end, at the next step's start, as
+  Tamarin asks it (`isFinished`);
 * **`cleanup`**: nothing yet.
 
 A callee returns the checker reductions it took as a tree (`Steps`), with the search's state at
@@ -276,6 +278,20 @@ callee after a move needs of the case it is grafted at. -/
 @[expose] def Red.atCase {T α : Type} (k : SearchState Sig T → Red Sig T α) : Red Sig T α :=
   fun S => k S S
 
+/-- **The leaf test a step asks before each move inside it**: the leaf closer and the forbidden
+patterns of the criteria (`leafCloses`, `patternCloses`), the cheap part of the contradiction test
+(`Search.contradiction?`), without the closing suffix. -/
+@[expose] def closesInside {T : Type} (S : SearchState Sig T) : Bool :=
+  leafCloses registry S.ctx || patternCloses D S.ctx
+
+/-- **A move inside a step, then `k`**: closed where the leaf test closes the state
+(`closesInside`), by the leaf closer's plan, which is what the contradiction test gives there;
+else the move `m`, then `k` at each of its cases. -/
+@[expose] def Red.applyInside {α : Type} (X : StateSpec registry D)
+    (m : Reduction Sig × List (Supply × Ctx Sig)) (k : Red Sig X.T α) : Red Sig X.T α := fun S =>
+  if closesInside (registry := registry) (D := D) S then .closed (.close .contra)
+  else (Red.apply X m *> k) S
+
 /-! ## The step -/
 
 /-- **What a step finds at a state**, in the order it asks its callees: a contradiction, with the
@@ -424,11 +440,13 @@ read at the round's first context `ctx₀`, after the one it took there, each in
 (`roundMove?`): substituted where the tier takes it at the context the earlier ones leave and it
 costs no fuel (`Memo.freeStep`), passed over where the tier would not take it, at once where its
 metavariable is not among those the round may find pending (`live`, `roundLive`); the round ends
-at the first that it cannot read where `ctx₀` has it, or whose substitution costs fuel.  Nothing
-is asked of the contexts inside the round, as Tamarin's simplifier applies its whole substitution
-before it looks at the system again (`substSystem`, `Reduction.hs:569`, in `simplifySystem`,
-`Simplify.hs:83`); `k` goes on at each case the round leaves, with the step's own equations `eqs`
-rewritten by the round's substitutions (`substEqs`). -/
+at the first that it cannot read where `ctx₀` has it, or whose substitution costs fuel.  Tamarin's
+simplifier applies its whole substitution before it looks at the system again (`substSystem`,
+`Reduction.hs:569`, in `simplifySystem`, `Simplify.hs:83`); the round takes it one definition at a
+time, and asks the leaf test before each substitution (`Red.applyInside`), so that a case the
+substitutions so far close ends there, closed, instead of taking the rest of the round; `k` goes on
+at each case the round leaves, with the step's own equations `eqs` rewritten by the round's
+substitutions (`substEqs`). -/
 @[expose] def substRound {α : Type} (X : StateSpec registry D) (ctx₀ : Ctx Sig)
     (k : List (Constraint Sig) → Red Sig X.T α) (live : List TermMetaId)
     (eqs : List (Constraint Sig)) :
@@ -441,7 +459,7 @@ rewritten by the round's substitutions (`substEqs`). -/
       | .skip => substRound X ctx₀ k live eqs ds S
       | .move m =>
           if S.memo.freeStep S.ctx m.1 then
-            (Red.apply X m *> substRound X ctx₀ k (live ++ substMetas m.1)
+            Red.applyInside X m (substRound X ctx₀ k (live ++ substMetas m.1)
               (substEqs registry.theory m.1 eqs) ds) S
           else k eqs S
 
@@ -450,11 +468,15 @@ moves of the simplification tiers while they cost no fuel (`Memo.freeStep`), aft
 the rest of its round (`substRound`), and where the tiers have no move and the step's move costs
 fuel (`paid`), the unification of the step's own equations `eqs` (`unifyMove?`), which is charged
 nothing inside the step, the splits by variants only where the step's move used a source (`src`).
-No contradiction test between these moves: where they end, the case is closed where the test
-closes it, and else left open with the next step's decision there (`settleWith`), which the driver
-hands to that step.  Tamarin asks for a contradiction at the start of a step (`isFinished`,
-`ProofMethod.hs:508`), and its simplifier keeps no case that its unification refuses
-(`solveTermEqs`, `Reduction.hs:741`), as the checker prunes them (`prunedCasesR`). -/
+Before each of these moves, the leaf test and the forbidden patterns (`Red.applyInside`): the case
+ends where they close it, closed by the plan the contradiction test gives there.  Where the moves
+end, the case is closed where the whole contradiction test closes it, and else left open with the
+next step's decision there (`settleWith`), which the driver hands to that step.  Tamarin asks for a
+contradiction at the start of a step (`isFinished`, `ProofMethod.hs:508`), and its simplifier asks
+none between its passes (`simplifySystem`, `Simplify.hs:60-120`) and keeps no case that its
+unification refuses (`solveTermEqs`, `Reduction.hs:741`), as the checker prunes them
+(`prunedCasesR`); the step here takes a substitution one definition at a time where Tamarin takes
+it in one pass, and the test spares it the moves it would take at a context already closed. -/
 @[expose] def simplifyN (X : StateSpec registry D) (paid : Bool) :
     Nat → List (Constraint Sig) → Bool → Red Sig X.T (Decision Sig)
   | 0, _, _ => fun S => settle X S
@@ -462,14 +484,14 @@ hands to that step.  Tamarin asks for a contradiction at the start of a step (`i
     match X.simplification? S with
     | some (m, rest) =>
         if m.1.dataChecked && S.memo.freeStep S.ctx m.1 then
-          (Red.apply X m *> Red.atCase fun S' =>
+          Red.applyInside X m (Red.atCase fun S' =>
             substRound X S.ctx (fun eqs' => simplifyN X paid n eqs' src) (roundLive S.ctx rest)
               (stepEqsAfter registry.theory S.ctx m.1 false eqs S'.ctx) rest) S
         else settleWith X S (some (m, rest))
     | none =>
         match (if paid then unifyMove? X S eqs src else none) with
         | some m =>
-            (Red.apply X m *> Red.atCase fun S' =>
+            Red.applyInside X m (Red.atCase fun S' =>
               simplifyN X paid n (stepEqsAfter registry.theory S.ctx m.1 true eqs S'.ctx) src) S
         | none => settleWith X S none
 
@@ -533,6 +555,17 @@ theorem Red.apply_seqRight {α : Type} (X : StateSpec registry D)
   simp only [Red.apply, Steps.bind, Steps.bindList_eq, List.map_map]
   rfl
 
+/-- **A move inside a step leaves open what the move, then `k`, leaves open**: where the leaf test
+closes the state, it leaves nothing open. -/
+theorem Red.applyInside_allOpen {α : Type} {X : StateSpec registry D}
+    {m : Reduction Sig × List (Supply × Ctx Sig)} {k : Red Sig X.T α} {S : SearchState Sig X.T}
+    {P : α × SearchState Sig X.T → Prop} (h : ((Red.apply X m *> k) S).AllOpen P) :
+    (Red.applyInside X m k S).AllOpen P := by
+  unfold Red.applyInside
+  split
+  · exact .closed
+  · exact h
+
 mutual
 /-- **A property every state has** holds at every open case of a tree. -/
 theorem Steps.allOpen_of_forall {σ : Type} {P : σ → Prop} (h : ∀ s, P s) :
@@ -579,6 +612,7 @@ theorem substRound_allOpen {α : Type} (X : StateSpec registry D) (ctx₀ : Ctx 
       · exact substRound_allOpen X ctx₀ k hk live eqs ds S
       · split
         · rename_i m _ hf
+          refine Red.applyInside_allOpen ?_
           rw [Red.apply_seqRight]
           refine .reduce fun t ht => ?_
           obtain ⟨c, -, rfl⟩ := List.mem_map.mp ht
@@ -598,6 +632,7 @@ theorem simplifyN_allOpen (X : StateSpec registry D) :
       split
       · split
         · rename_i m rest _ hf
+          refine Red.applyInside_allOpen ?_
           rw [Red.apply_seqRight]
           refine .reduce fun t ht => ?_
           obtain ⟨c, -, rfl⟩ := List.mem_map.mp ht

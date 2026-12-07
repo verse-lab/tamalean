@@ -451,7 +451,8 @@ theorem mem_acceptedMoves_of_unifyMove {X : StateSpec registry D} {S : SearchSta
 
 /-- **A move of the search's model** at the state `S`: a move `acceptedMoves` offers, as
 `SearchReachable.step` takes it, whether or not the search closes the state at once
-(`searchCloses`): inside a step the search does not ask; or a substitution of a round
+(`searchCloses`): inside a step the search asks the leaf test and the forbidden patterns
+(`closesInside`), not the closing suffix; or a substitution of a round
 (`RoundMove`), as `SearchReachable.substitute` takes it. -/
 @[expose] def ModelMove (registry : GRuleRegistry Sig) (D : CriteriaData Sig) {T : Type}
     (S : SearchState Sig T) (m : Reduction Sig × List (Supply × Ctx Sig)) : Prop :=
@@ -461,8 +462,9 @@ theorem mem_acceptedMoves_of_unifyMove {X : StateSpec registry D} {S : SearchSta
 open case is a state with the invariant, whose decision is the model's step there
 (`searchStep`); every closed case is one the model's step closes, by the same plan; and every
 reduction is a move the model may take at a state with the invariant (`ModelMove`), with a tree
-for each case, at the state of the case.  The search need not have tested the state of a
-reduction for a contradiction: inside a step it does not. -/
+for each case, at the state of the case.  The search need not have asked the whole contradiction
+test at the state of a reduction: inside a step it asks the leaf test and the forbidden patterns
+only (`Red.applyInside`). -/
 inductive Steps.Sound (X : StateSpec registry D) :
     SearchState Sig X.T → Steps Sig (Decision Sig × SearchState Sig X.T) → Prop
   | «open» {S : SearchState Sig X.T} {d : Decision Sig} :
@@ -538,6 +540,19 @@ theorem Steps.Sound.of_round {X : StateSpec registry D} {S : SearchState Sig X.T
   subst ht
   exact hk _ (X.inv_update S m.1 m.2 c h (.inr hm) (List.mem_of_getElem? hc))
 
+/-- **A move inside a step, then `k`, is a tree of the model** where the move, then `k`, is one:
+where the leaf test closes the state (`closesInside`), the model's step closes it there, by the same
+plan, as the contradiction test asks the same first (`contradiction?`). -/
+theorem Steps.Sound.applyInside {X : StateSpec registry D} {S : SearchState Sig X.T}
+    {m : Reduction Sig × List (Supply × Ctx Sig)} {k : Red Sig X.T (Decision Sig)}
+    (h : ((Red.apply X m *> k) S).Sound X S) : (Red.applyInside X m k S).Sound X S := by
+  unfold Red.applyInside
+  split
+  · rename_i hc
+    have hc' : (leafCloses registry S.ctx || patternCloses D S.ctx) = true := hc
+    exact .closed (by simp [searchStep, contradiction?, hc'])
+  · exact h
+
 /-- **The rest of a round, then `k`, is a tree of the model** at a state with the invariant, where
 `k` gives one at every state with it, whatever the step's own equations: each substitution it
 takes is the substitution tier's move for an equation of its context (`RoundMove`). -/
@@ -557,8 +572,8 @@ theorem substRound_sound (X : StateSpec registry D) (ctx₀ : Ctx Sig)
       · exact substRound_sound X ctx₀ hk live eqs ds S h
       · rename_i m hm
         split
-        · exact .of_round h (roundMove?_move hm) fun S' h' =>
-            substRound_sound X ctx₀ hk _ _ ds S' h'
+        · exact .applyInside (.of_round h (roundMove?_move hm) fun S' h' =>
+            substRound_sound X ctx₀ hk _ _ ds S' h')
         · exact hk eqs S h
 
 /-- Where the simplification settles a state with the invariant, given today's move of the
@@ -594,11 +609,11 @@ theorem simplifyN_sound (X : StateSpec registry D) (paid : Bool) :
         split
         · rename_i hf
           simp only [Bool.and_eq_true] at hf
-          exact .of_move h (mem_acceptedMoves_of_simplification hs.symm hf.1)
+          exact .applyInside (.of_move h (mem_acceptedMoves_of_simplification hs.symm hf.1)
             fun c _ h' => by
               simp only [Red.atCase]
               exact substRound_sound X _ (fun eqs' S'' h'' => simplifyN_sound X paid n eqs' src
-                S'' h'') _ _ _ _ h'
+                S'' h'') _ _ _ _ h')
         · exact settleWith_sound h (by rw [← hs])
       · rename_i hm
         rw [hm] at hs
@@ -608,10 +623,10 @@ theorem simplifyN_sound (X : StateSpec registry D) (paid : Bool) :
             cases paid
             · simp at hu
             · simpa using hu
-          exact .of_move h (mem_acceptedMoves_of_unifyMove hs.symm hu')
+          exact .applyInside (.of_move h (mem_acceptedMoves_of_unifyMove hs.symm hu')
             fun c _ h' => by
               simp only [Red.atCase]
-              exact simplifyN_sound X paid n _ src _ h'
+              exact simplifyN_sound X paid n _ src _ h')
         · exact settleWith_sound h hs
 
 /-- **A step's tree is one of the model**, at a state with the invariant whose decision is the
