@@ -1189,6 +1189,7 @@ end
   | .kdBeforeKu _ _ _ => "kdBeforeKu"
   | .splitNotBefore _ _ => "splitNotBefore"
   | .injectiveEdge _ _ _ _ _ => "injectiveEdge"
+  | .injectiveMono _ _ _ _ _ => "injectiveMono"
   | .chainStep _ _ _ _ => "chainStep"
   | .constructionNormal _ => "constructionNormal"
   | .nodeEq _ _ => "nodeEq"
@@ -1374,11 +1375,12 @@ theorem tryCloseSuffixMin_kept {registry : GRuleRegistry Sig}
   · exact List.find?_some h
 
 /-- **The plans of the contradiction to injective fact instances** at `ctx`, whose supply is
-`next`: each reduction `injectiveEdges` proposes, with each case the checker leaves closed (the
+`next`: each reduction `injectiveEdges` and `injectiveMonos` propose, with each case the checker
+leaves closed (the
 syntactic closer prunes the others, `prunedCasesR`, as the checker does). -/
 @[expose] def injectivePlans (registry : GRuleRegistry Sig)
     (D : CriteriaData Sig) (next : Supply) (ctx : Ctx Sig) : List (Plan Sig) :=
-  (injectiveEdges registry ctx).filterMap fun r =>
+  (injectiveEdges registry ctx ++ injectiveMonos registry ctx).filterMap fun r =>
     (prunedCasesR registry D next ctx r).map fun cs => Plan.reduce r (cs.map fun _ => .close .contra)
 
 /-- **The closing suffix as the search tries it** at `ctx`, whose supply is `next`: the suffix's
@@ -1499,6 +1501,7 @@ def respellReduction (x : TermMetaId) (t : Sig.GTermPattern) : Reduction Sig →
   | .sortVariants (.isConst u) => .sortVariants (.isConst (rp u))
   | .splitNotBefore i j => .splitNotBefore i j
   | .injectiveEdge s k u l j => .injectiveEdge s k u l j
+  | .injectiveMono i l j l' p => .injectiveMono i l j l' p
   | .nodeEq s u => .nodeEq s u
   | .solvePremise s l => .solvePremise s l
   | .edgeUnique e₁ e₂ => .edgeUnique e₁ e₂

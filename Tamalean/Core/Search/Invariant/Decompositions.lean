@@ -1,6 +1,7 @@
 module
 
 public import Tamalean.Core.Search.Invariant.Pieces
+import Tamalean.Core.Proof.Uniqueness.InjectiveMonoSound
 import Tamalean.Core.Proof.Checker.KdChainsSound
 import Tamalean.Core.Proof.Checker.NodeEqSound
 import Tamalean.Core.Proof.Checker.RedundancyCheckerSound
@@ -547,6 +548,23 @@ theorem injectiveEdge_decomposition {s : TimeMetaId} {k : Nat}
       · rw [List.mem_singleton.mp hc]
         exact Decomposed.one (.same j t) rfl trivial _ List.mem_cons_self
     · exact Decomposed.one (.before t j) rfl trivial _ List.mem_cons_self
+  · cases h
+
+theorem injectiveMono_decomposition {i : TimeMetaId} {l : Nat} {j : TimeMetaId} {l' p : Nat}
+    (h : checkInjectiveMonoReduction registry next ctx i l j l' p = some cases) :
+    ∀ c ∈ cases, Decomposed registry sources next ctx c := by
+  unfold checkInjectiveMonoReduction at h
+  split at h
+  · obtain ⟨c, hc, rfl⟩ := Option.map_eq_some_iff.mp h
+    obtain ⟨n, hn, m, hm, f, u, as, bs, s, t, hP, hQ, hs, ht, hcase⟩ := injectiveMonoCase_spec hc
+    intro x hx
+    rw [List.mem_singleton.mp hx]
+    rcases hcase with ⟨-, rfl⟩ | ⟨-, -, rfl⟩ | ⟨-, -, -, -, rfl⟩
+    · exact Decomposed.one (.eqs true [(s, t)]) rfl
+        (EqsFrom.premiseArgs hn hP hm hQ (by simpa [GFactPattern.argAt] using hs)
+          (by simpa [GFactPattern.argAt] using ht)) _ List.mem_cons_self
+    · exact Decomposed.one (.same i j) rfl trivial _ List.mem_cons_self
+    · exact Decomposed.one (.before i j) rfl trivial _ List.mem_cons_self
   · cases h
 
 theorem irreducibleEq_decomposition {l r p q : Sig.GTermPattern}

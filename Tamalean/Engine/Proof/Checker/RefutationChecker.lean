@@ -15,6 +15,7 @@ public import Tamalean.Engine.Proof.Constraints.Constraint
 import Tamalean.Engine.Normalized.Freshness
 public import Tamalean.Engine.Proof.Uniqueness.LinearCollision
 public import Tamalean.Engine.Proof.Uniqueness.Injective
+public import Tamalean.Engine.Proof.Uniqueness.InjectiveMono
 public import Tamalean.Engine.Proof.Checker.Refutation
 public import Tamalean.Engine.Proof.Checker.NodeEq
 public import Tamalean.Engine.Proof.Checker.Edges
@@ -563,6 +564,44 @@ def checkInjectiveEdgeReduction (registry : GRuleRegistry Sig) [E : RegistryEvid
       [next.case T [Constraint.ltIdx t j] ctx])
   else none
 
+/-- The premise `l` of a node at `s`, for each node there. -/
+def nodePremisesAt (ctx : Ctx Sig) (s : TimeMetaId) (l : Nat) : List (GFactPattern Sig) :=
+  (nodesAt ctx s).filterMap (·.premise? l)
+
+/-- **What two premises of an injective fact at a monotonic position give**: the premises `l` of a
+node at `i` and `l'` of a node at `j` are `f(u, …)` with one first-argument pattern `u`, with the
+arguments `s`, `t` at `p`; then `s = t` where `p` is constant, `#i = #j` where it strictly increases
+and `s`, `t` are one pattern, and `#i < #j` where it increases and `s` occurs strictly inside `t`
+through argument-wise symbols, the first that applies. -/
+def injectiveMonoCase (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (i : TimeMetaId) (l : Nat)
+    (j : TimeMetaId) (l' : Nat) (p : Nat) : Option (Constraint Sig) :=
+  (nodePremisesAt ctx i l).findSome? fun P => (nodePremisesAt ctx j l').findSome? fun Q =>
+    match P, Q with
+    | .ProtoFact f (u :: as), .ProtoFact g (v :: bs) =>
+        if g = f ∧ v = u then
+          match (u :: as)[p]?, (v :: bs)[p]? with
+          | some s, some t =>
+              if injectiveMonotoneB registry f p .constant then some (Constraint.eqTerm s t)
+              else if injectiveMonotoneB registry f p .strict && s == t then
+                some (Constraint.eqIdx i j)
+              else if (injectiveMonotoneB registry f p .increasing ||
+                  injectiveMonotoneB registry f p .strict) &&
+                  GTermPattern.argwiseSub registry.theory s t then
+                some (Constraint.ltIdx i j)
+              else none
+          | _, _ => none
+        else none
+    | _, _ => none
+
+/-- The `injectiveMono i l j l' p` reduction: one case, which adds what `injectiveMonoCase` gives,
+where fresh names are consumed once (`RegistryEvidence.frFromFresh`). -/
+def checkInjectiveMonoReduction (registry : GRuleRegistry Sig) [E : RegistryEvidence registry]
+    (next : Supply) (ctx : Ctx Sig) (i : TimeMetaId) (l : Nat) (j : TimeMetaId) (l' : Nat)
+    (p : Nat) : Option (List (Supply × Ctx Sig)) :=
+  if E.frFromFresh then
+    (injectiveMonoCase registry ctx i l j l' p).map fun c => [next.case registry.theory [c] ctx]
+  else none
+
 /-- The `instantiate φ σ ρ` reduction: `φ` is in the context; its leading universals are
 instantiated at `σ`/`ρ`, and the disjuncts the context does not refute are added
 (`instantiateE`), closing the branch when none remain.  No observation is required: a guard
@@ -733,6 +772,7 @@ def checkReductionFrom (registry : GRuleRegistry Sig) [E : RegistryEvidence regi
   | .solveAction s A => checkSolveActionReduction registry next ctx s A
   | .splitNotBefore i j => checkSplitNotBeforeReduction registry.theory next ctx i j
   | .injectiveEdge s k t l j => checkInjectiveEdgeReduction registry next ctx s k t l j
+  | .injectiveMono i l j l' p => checkInjectiveMonoReduction registry next ctx i l j l' p
   -- sound only on non-redundant traces (`checkReductionR`)
   | .kuImplicit _ _ => none
   | .kuUnique _ _ _ => none

@@ -359,6 +359,12 @@ inductive EqsFrom (registry : GRuleRegistry Sig) (ctx : Ctx Sig) :
   /-- Pairs of metavariables (`splitEq`, `splitAtoms`). -/
   | names {b : Bool} {E : List (Sig.GTermPattern × Sig.GTermPattern)} :
       (∀ e ∈ E, (∃ x, e.1 = .metaVar x) ∧ ∃ y, e.2 = .metaVar y) → EqsFrom registry ctx b E
+  /-- The arguments at one position of the premises of two nodes of the context
+  (`injectiveMono`, at a constant position of an injective fact). -/
+  | premiseArgs {i j : TimeMetaId} {l l' p : Nat} {n m : Node Sig} {P Q : GFactPattern Sig}
+      {s t : Sig.GTermPattern} :
+      n ∈ nodesAt ctx i → n.premise? l = some P → m ∈ nodesAt ctx j → m.premise? l' = some Q →
+      P.argAt p = some s → Q.argAt p = some t → EqsFrom registry ctx true [(s, t)]
   /-- The parameters of the pairs of nodes the context records at `#s` and `#t` (`nodeEq`). -/
   | params {s t : TimeMetaId} :
       EqsFrom registry ctx true

@@ -407,6 +407,9 @@ the head move for bare `chase`, or swept by `saturate`). -/
   | .injectiveEdge s k t l j =>
       ("", s!"the edge (#{s.val}, {k}) → (#{t.val}, {l}) carries an injective fact, which #{j.val} \
         has too: #{j.val} is not between its ends")
+  | .injectiveMono i l j l' p =>
+      ("", s!"premises {l} of #{i.val} and {l'} of #{j.val} are instances of an injective fact with \
+        one first argument: what its position {p} gives")
   | .chainStep s k t l =>
       ("", s!"the chain (#{s.val}, {k}) ~~> (#{t.val}, {l}) ends there, or takes a \
         deconstruction step")
