@@ -15,16 +15,20 @@ grows with the plan it checks in one declaration.  A plan of more nodes than
 `tamalean.kernelPieceNodes` (default 200) is checked in pieces: whole cases of its reductions are
 cut out, each checked in an auxiliary theorem `…_kernel_piece_<k>` from the supply and the
 context the checker reaches it with, and closed in the plan above it by that theorem
-(`checkLeafPlanPiece_sound` and its forms).  The MinimalPSK plans over non-redundant traces below
-have some 20 to 60 nodes, so a bound of 8 cuts each into several pieces, nested ones among them;
-the one over every trace has 8, and a bound of 3 cuts it.  All three are read with the model's
-graph sources: over non-redundant traces (`certify`) and over every trace (`certify_all_traces`).
+(`checkLeafPlanPiece_sound_relaxed` and its forms, without the rule that a marking closes its
+branch, so a case below a marking may be cut out).  The MinimalPSK plans over non-redundant
+traces below have some 20 to 60 nodes, so a bound of 8 cuts each into several pieces, nested ones
+among them; the one over every trace has 8, and a bound of 3 cuts it.  All three are read with
+the model's graph sources: over non-redundant traces (`certify`) and over every trace
+(`certify_all_traces`).
 The one-time pad of `Test/Spthy/XorPad.lean`, a model over xor, has its source table under its
 criteria, which the frontend registers, and no graph source over every trace.  Read with its table
 and, by a local instance with no source, with the rules alone, its plans exercise the form with
 graph sources over non-redundant traces and the two forms without them, over non-redundant traces
-and over every trace, in pieces of at most 3 nodes.  Each proof mentions the theorem of its form that closes a piece's leaf and at
-least one piece, and depends on Lean's axioms alone.
+and over every trace, in pieces of at most 3 nodes.  A piece cut out below a marking is tested on
+a plan of its own (`invConcludesExp_unrealized_pieces`, `Test/Checker/Irreducible.lean`).  Each
+proof mentions the theorem of its form that closes a piece's leaf and at least one piece, and
+depends on Lean's axioms alone.
 -/
 
 public section
@@ -102,12 +106,13 @@ private meta partial def proofConstants (thm : Lean.Name) : Lean.MetaM Lean.Name
 -- sources over non-redundant traces and over every trace, and without graph sources over
 -- non-redundant traces and over every trace.
 run_meta do
-  for (thm, closer) in [(``nonce_secrecy, ``Refutation.Checker.checkLeafPlanPiece_sound_graph),
-      (``injective_agreement_A, ``Refutation.Checker.checkLeafPlanPiece_sound_graph),
-      (``first_message_payload, ``Refutation.Checker.checkLeafPlanPiece_sound_all_graph),
-      (``one_recipient, ``Refutation.Checker.checkLeafPlanPiece_sound_graph),
-      (``one_recipient_rules, ``Refutation.Checker.checkLeafPlanPiece_sound),
-      (``one_recipient_every_trace, ``Refutation.Checker.checkLeafPlanPiece_sound_all)] do
+  for (thm, closer) in
+      [(``nonce_secrecy, ``Refutation.Checker.checkLeafPlanPiece_sound_graph_relaxed),
+      (``injective_agreement_A, ``Refutation.Checker.checkLeafPlanPiece_sound_graph_relaxed),
+      (``first_message_payload, ``Refutation.Checker.checkLeafPlanPiece_sound_all_graph_relaxed),
+      (``one_recipient, ``Refutation.Checker.checkLeafPlanPiece_sound_graph_relaxed),
+      (``one_recipient_rules, ``Refutation.Checker.checkLeafPlanPiece_sound_relaxed),
+      (``one_recipient_every_trace, ``Refutation.Checker.checkLeafPlanPiece_sound_all_relaxed)] do
     let consts ← proofConstants thm
     unless consts.contains closer do
       throwError "the proof of {thm} does not mention {closer}"

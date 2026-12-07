@@ -2043,8 +2043,13 @@ carries to the case bounds the context it reaches it with, and
 `checkLeafPlanFrom` accepts the piece from them, with the starts of the pieces
 cut out of it as its leaves; the supply and the context are written out as the
 search computes them (`Search.reachAt`). In the plan above, the case is a leaf
-in Lean's context, closed by that theorem (`checkLeafPlanPiece_sound` and its
-forms, `Core/Proof/Checker/LeafPlanCheckerSound.lean`). Every piece is checked
+in Lean's context, closed by that theorem (`checkLeafPlanPiece_sound_relaxed`
+and its forms, `Core/Proof/Checker/LeafPlanCheckerSound.lean`). A case below a
+reduction that marks a construction node irreducible is cut out as any other:
+the pieces, and the plan above them, are checked without the rule that a
+marking closes its branch (`marksClose := false`), which only serves the leaves
+of a source table and which soundness does not read
+(`checkLeafPlanFrom_sound_anyMarks`). Every piece is checked
 by the kernel, so nothing is trusted that was not before, and what the kernel
 keeps for each declaration's check grows with that declaration's piece only.
 Where the search cannot compute the context a piece starts from, the plan is
@@ -3554,8 +3559,9 @@ at such heads or at their goals' (`GraphSource.HeadsKept`). Every entry of a sou
 table of premise goals of the scope does, by its certificate (`TableScope.headsKept`,
 `PremiseTableScope.headsKept`, from `SourceEntry.headsKept_of_checks`): the plan checker accepts the
 marking of a construction node only where every leaf below it is closed by a reflected closer
-(`LeafPlan.closesAll`; Tamarin stores no such condition in a constraint system either, and checks
-its normal-form condition N1 as a contradiction, `hasNonNormalTerms` in
+(the rule `marksClose`, on by default and in every entry's certificate; `LeafPlan.closesAll`;
+Tamarin stores no such condition in a constraint system either, and checks its normal-form
+condition N1 as a contradiction, `hasNonNormalTerms` in
 `Theory/Constraint/Solver/Contradictions.hs`), so an entry's cases, leaves of its plan, are reached
 without a marking (`checkLeafPlan_reachedUnmarked`). Every other source the scope admits proves it
 as an obligation of the scope, over a carrier with the certificate's `tables` and `heads`

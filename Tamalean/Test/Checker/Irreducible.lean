@@ -752,6 +752,34 @@ theorem invConcludesExp_unrealized {dt : GDetailedTrace protocolSig}
   checkLeafPlan_sound registry R hv hn invPlan invConcludesExp []
     (by decide) (fun _ h => nomatch h)
 
+/-- **A piece cut out below the marking.**  The kernel checks a large plan in pieces, and a piece
+cut out leaves a leaf in Lean's context where it was; below the marking, that breaks the rule that
+a marking closes its branch, which the checker keeps by default and refuses the plan by. -/
+def invPlanCut : LeafPlan protocolSig :=
+  .reduce (.constructionNormal ⟨0⟩) [.leaf .lean]
+
+/-- The marking's one case, the leaf the cut leaves. -/
+def invCase : Ctx protocolSig := .irreducible (invP (mv 2)) :: invConcludesExp
+
+example : checkLeafPlan registry R.checkerData invConcludesExp invPlanCut = none := by decide
+
+/-- Without the rule (`marksClose := false`), the plan above the piece is accepted, with the case
+as its leaf. -/
+example : checkLeafPlanFrom registry R.checkerData (Supply.ofCtx invConcludesExp) invConcludesExp
+    invPlanCut false = some [invCase] := by decide
+
+/-- **The same refutation in two pieces** (`checkLeafPlanPiece_sound_relaxed`): the plan above,
+without the rule, and the piece cut out, the closer by heads at the case. -/
+theorem invConcludesExp_unrealized_pieces {dt : GDetailedTrace protocolSig}
+    (hv : registry.ValidTrace dt) (hn : R.NonRedundant dt) :
+    CtxRealized registry dt invConcludesExp → False :=
+  checkLeafPlanPiece_sound_relaxed registry R hv hn invPlanCut (Supply.ofCtx invConcludesExp)
+    invConcludesExp [invCase] ⟨Supply.ofCtx_bounds invConcludesExp, by decide⟩
+    fun l hl => by
+      rw [List.mem_singleton.mp hl]
+      exact checkLeafPlan_sound registry R hv hn (.leaf (.closer .irreducibleHead [0, 2, 3]))
+        invCase [] (by decide) (fun _ h => nomatch h)
+
 /-- At a node of `ku_exp` too. -/
 example : checkReductionR registry R.checkerData
     [.node ⟨0⟩ (kuNode .exp [mv 0, mv 1])] (.constructionNormal ⟨0⟩) =
