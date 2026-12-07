@@ -1593,6 +1593,18 @@ theorem splitNotBefore_plain {i j : TimeMetaId}
     · exact AddsPlain.append (AddsPlain.case (by simp)) (AddsPlain.case (by simp))
   · cases h
 
+theorem injectiveEdge_plain [RegistryEvidence registry] {s : TimeMetaId} {k : Nat}
+    {t : TimeMetaId} {l : Nat} {j : TimeMetaId}
+    (h : checkInjectiveEdgeReduction registry next ctx s k t l j = some cases) :
+    AddsPlain registry.theory ctx cases := by
+  unfold checkInjectiveEdgeReduction at h
+  split at h
+  · cases h
+    refine AddsPlain.append (AddsPlain.append (AddsPlain.append ?_ (AddsPlain.case (by simp)))
+      ?_) (AddsPlain.case (by simp)) <;>
+      split <;> first | exact AddsPlain.nil | exact AddsPlain.case (by simp)
+  · cases h
+
 theorem chainStep_plain [RegistryEvidence registry] {s : TimeMetaId} {k : Nat} {t : TimeMetaId}
     {l : Nat}
     (h : checkChainStepAtReduction registry next ctx s k t l = some cases) :
@@ -2371,6 +2383,7 @@ theorem checkReductionFromR_covered (registry : GRuleRegistry Sig) [RegistryEvid
     | instantiate φ σ ρ => exact instantiate_covered registry hctx hi h
     | openExistsMsg φ => exact openExistsMsg_covered registry hs hctx h
     | splitNotBefore i j => exact (splitNotBefore_plain registry h).cases hctx
+    | injectiveEdge s k t l j => exact (injectiveEdge_plain registry h).cases hctx
     | nodeEq s t => exact (nodeEq_plain registry h).cases hctx
     | solvePremise t l => exact (solvePremise_plain registry h).cases hctx
     | edgeUnique e₁ e₂ => exact (edgeUnique_plain registry h).cases hctx

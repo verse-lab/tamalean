@@ -31,6 +31,7 @@ import Tamalean.Core.Proof.Constraints.ExpandSound
 public import Tamalean.Core.Proof.Constraints.Extending
 import Tamalean.Core.Normalized.FreshnessSound
 import Tamalean.Core.Proof.Uniqueness.LinearCollisionSound
+import Tamalean.Core.Proof.Uniqueness.InjectiveSound
 import Tamalean.Core.Normalized.TraceFormula
 import Tamalean.Core.Normalized.ConstructorLaws
 public import Tamalean.Core.Normalized.DestructorFreeSound
@@ -1826,6 +1827,7 @@ theorem checkReductionFrom_caseExtends (registry : GRuleRegistry Sig) [RegistryE
   | constructionNormal _ =>
       simp [checkReductionFrom] at hred
   | splitNotBefore i j => exact splitNotBefore_extends registry hnext hred henv
+  | injectiveEdge s k t l j => exact injectiveEdge_extends registry htr hfu hπ hnext hred henv
   | chainStep s k t l => exact chainStep_caseExtends registry htr hπ hnext hred henv
   | nodeEq s t => exact nodeEq_extends registry hnext hred henv
   | solvePremise t l => exact solvePremise_extends registry htr hπ hnext hred henv

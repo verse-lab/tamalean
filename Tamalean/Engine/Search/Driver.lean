@@ -1,6 +1,7 @@
 module
 
 public import Tamalean.Engine.Search.Goals
+public import Tamalean.Engine.Search.Injective
 public import Tamalean.Engine.Search.PlanEncoding
 
 /-!
@@ -1187,6 +1188,7 @@ end
   | .kdUnique _ _ _ => "kdUnique"
   | .kdBeforeKu _ _ _ => "kdBeforeKu"
   | .splitNotBefore _ _ => "splitNotBefore"
+  | .injectiveEdge _ _ _ _ _ => "injectiveEdge"
   | .chainStep _ _ _ _ => "chainStep"
   | .constructionNormal _ => "constructionNormal"
   | .nodeEq _ _ => "nodeEq"
@@ -1371,6 +1373,14 @@ theorem tryCloseSuffixMin_kept {registry : GRuleRegistry Sig}
     exact List.find?_some hq
   · exact List.find?_some h
 
+/-- **The plans of the contradiction to injective fact instances** at `ctx`, whose supply is
+`next`: each reduction `injectiveEdges` proposes, with each case the checker leaves closed (the
+syntactic closer prunes the others, `prunedCasesR`, as the checker does). -/
+@[expose] def injectivePlans (registry : GRuleRegistry Sig)
+    (D : CriteriaData Sig) (next : Supply) (ctx : Ctx Sig) : List (Plan Sig) :=
+  (injectiveEdges registry ctx).filterMap fun r =>
+    (prunedCasesR registry D next ctx r).map fun cs => Plan.reduce r (cs.map fun _ => .close .contra)
+
 /-- **The closing suffix as the search tries it** at `ctx`, whose supply is `next`: the suffix's
 chain (`suffixCandidates`) only where a collision of fresh values is pending (`pendingFresh`: two
 steps take one fresh name at slots the context does not identify), and else only the plans that
@@ -1380,9 +1390,17 @@ they allow, and its single-case chases reach a contradiction, which takes a coll
 always: on WireGuard's forward secrecy at fuel 36 the chain is tried at 18608 leaves and closes 45,
 every one with a collision pending, which 758 of them have.  Its phases and its leaf test were a
 third of the search's time there.  A leaf the chain would have closed without a pending collision
-is left to the search's moves. -/
+is left to the search's moves.
+
+First of all it tries Tamarin's contradiction to injective fact instances (`injectivePlans`: an
+edge of an injective fact and a node with an instance of the same first argument strictly between
+its ends), which Tamarin asks with its other contradictions
+(`nonInjectiveFactInstances`, `Contradictions.hs:185-210`). -/
 @[expose] def closingSuffix (registry : GRuleRegistry Sig)
     (D : CriteriaData Sig) (next : Supply) (ctx : Ctx Sig) : Option (Plan Sig) :=
+  match (injectivePlans registry D next ctx).find? (planKept registry D next ctx) with
+  | some p => some p
+  | none =>
   let chain := if (pendingFresh registry ctx).isEmpty then []
     else suffixCandidates registry next ctx D.eagerSubstitution
   match chain.find? (planKept registry D next ctx) with
@@ -1397,6 +1415,10 @@ theorem closingSuffix_kept {registry : GRuleRegistry Sig}
     {ctx : Ctx Sig} {p : Plan Sig} (h : closingSuffix registry D next ctx = some p) :
     planKept registry D next ctx p = true := by
   unfold closingSuffix at h
+  split at h
+  · rename_i q hq
+    cases h
+    exact List.find?_some hq
   cases hq : (if (pendingFresh registry ctx).isEmpty then []
       else suffixCandidates registry next ctx D.eagerSubstitution).find?
         (planKept registry D next ctx) with
@@ -1476,6 +1498,7 @@ def respellReduction (x : TermMetaId) (t : Sig.GTermPattern) : Reduction Sig →
   | .sortVariants (.isFresh u) => .sortVariants (.isFresh (rp u))
   | .sortVariants (.isConst u) => .sortVariants (.isConst (rp u))
   | .splitNotBefore i j => .splitNotBefore i j
+  | .injectiveEdge s k u l j => .injectiveEdge s k u l j
   | .nodeEq s u => .nodeEq s u
   | .solvePremise s l => .solvePremise s l
   | .edgeUnique e₁ e₂ => .edgeUnique e₁ e₂

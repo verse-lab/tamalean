@@ -114,6 +114,8 @@ public import Tamalean.Test.Sources.SourcesUnderCriteria
 public import Tamalean.Test.Spthy.DHExponent
 public import Tamalean.Test.Spthy.DHExponentProduct
 public import Tamalean.Test.Spthy.DeepDestructors
+public import Tamalean.Test.Spthy.InjectiveHashChain
+public import Tamalean.Test.Spthy.InjectiveLoop
 public import Tamalean.Test.Spthy.MinimalSpthy
 public import Tamalean.Test.Spthy.SpthyReader
 public import Tamalean.Test.Spthy.XorPad

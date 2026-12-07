@@ -782,6 +782,7 @@ theorem checkReductionFrom_decomposition (registry : GRuleRegistry Sig) [Registr
   | instantiate φ σ ρ => exact d (instantiate_decomposition registry hr h)
   | openExistsMsg φ => exact d (openExistsMsg_decomposition registry h)
   | splitNotBefore i j => exact d (splitNotBefore_decomposition registry h)
+  | injectiveEdge s k t l j => exact d (injectiveEdge_decomposition registry h)
   | nodeEq s t => exact d (nodeEq_decomposition registry h)
   | solvePremise t l => exact d (solvePremise_decomposition registry h)
   | edgeUnique e₁ e₂ => exact d (edgeUnique_decomposition registry h)

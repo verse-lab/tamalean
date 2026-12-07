@@ -14,6 +14,7 @@ public import Tamalean.Engine.Proof.Sources.ConsumeBridge
 public import Tamalean.Engine.Proof.Constraints.Constraint
 import Tamalean.Engine.Normalized.Freshness
 public import Tamalean.Engine.Proof.Uniqueness.LinearCollision
+public import Tamalean.Engine.Proof.Uniqueness.Injective
 public import Tamalean.Engine.Proof.Checker.Refutation
 public import Tamalean.Engine.Proof.Checker.NodeEq
 public import Tamalean.Engine.Proof.Checker.Edges
@@ -529,6 +530,39 @@ def checkSplitNotBeforeReduction (T : GTheory Sig) (next : Supply) (ctx : Ctx Si
     else some [next.case T [Constraint.eqIdx i j] ctx, next.case T [Constraint.ltIdx j i] ctx]
   else none
 
+/-- The facts an edge carries, as the nodes at its two ends record them: conclusion `k` of a node
+at `s`, premise `l` of a node at `t`. -/
+def edgeFacts (ctx : Ctx Sig) (s : TimeMetaId) (k : Nat) (t : TimeMetaId) (l : Nat) :
+    List (GFactPattern Sig) :=
+  (nodesAt ctx s).filterMap (·.conclusion? k) ++ (nodesAt ctx t).filterMap (·.premise? l)
+
+/-- The edge `s,k → t,l` carries an instance of an injective fact `f(u, …)` (`injectiveFactB`) of
+which a node at `j` has a premise or a conclusion with the same first argument `u`. -/
+def injectiveEdgeB (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (s : TimeMetaId) (k : Nat)
+    (t : TimeMetaId) (l : Nat) (j : TimeMetaId) : Bool :=
+  (edgeFacts ctx s k t l).any fun P => match P with
+    | .ProtoFact f (u :: _) =>
+        injectiveFactB registry f && (nodesAt ctx j).any fun n =>
+          (n.premises ++ n.conclusions).any (·.firstArgOf f == some u)
+    | _ => false
+
+/-- The `injectiveEdge s k t l j` reduction: the context has the edge `s,k → t,l`, which carries
+an injective fact `f(u, …)` of which the node at `j` has an instance with first argument `u`
+(`injectiveEdgeB`), and fresh names are consumed once (`RegistryEvidence.frFromFresh`); no step strictly between `#s` and `#t` has one, so `#j < #s`, `#j = #s`,
+`#j = #t` or `#t < #j`, without an equality where the context records nodes of different rules at
+the two slots (`nodesApart`). -/
+def checkInjectiveEdgeReduction (registry : GRuleRegistry Sig) [E : RegistryEvidence registry]
+    (next : Supply) (ctx : Ctx Sig)
+    (s : TimeMetaId) (k : Nat) (t : TimeMetaId) (l : Nat) (j : TimeMetaId) :
+    Option (List (Supply × Ctx Sig)) :=
+  if E.frFromFresh && ctx.contains (.edge s k t l) && injectiveEdgeB registry ctx s k t l j then
+    let T := registry.theory
+    some ((if nodesApart ctx j s then [] else [next.case T [Constraint.eqIdx j s] ctx]) ++
+      [next.case T [Constraint.ltIdx j s] ctx] ++
+      (if nodesApart ctx j t then [] else [next.case T [Constraint.eqIdx j t] ctx]) ++
+      [next.case T [Constraint.ltIdx t j] ctx])
+  else none
+
 /-- The `instantiate φ σ ρ` reduction: `φ` is in the context; its leading universals are
 instantiated at `σ`/`ρ`, and the disjuncts the context does not refute are added
 (`instantiateE`), closing the branch when none remain.  No observation is required: a guard
@@ -698,6 +732,7 @@ def checkReductionFrom (registry : GRuleRegistry Sig) [E : RegistryEvidence regi
   | .edgeUnique e₁ e₂ => checkEdgeUniqueReduction registry.theory next ctx e₁ e₂
   | .solveAction s A => checkSolveActionReduction registry next ctx s A
   | .splitNotBefore i j => checkSplitNotBeforeReduction registry.theory next ctx i j
+  | .injectiveEdge s k t l j => checkInjectiveEdgeReduction registry next ctx s k t l j
   -- sound only on non-redundant traces (`checkReductionR`)
   | .kuImplicit _ _ => none
   | .kuUnique _ _ _ => none

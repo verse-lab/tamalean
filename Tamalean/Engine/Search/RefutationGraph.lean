@@ -404,6 +404,9 @@ the head move for bare `chase`, or swept by `saturate`). -/
   | .kdBeforeKu t i j => ("", s!"KD({pr.pat t}) known at #{i.val} comes before KU({pr.pat t}) at #{j.val}")
   | .splitNotBefore i j =>
       ("", s!"case split on #{i.val} ≮ #{j.val}: #{i.val} = #{j.val}, or #{j.val} < #{i.val}")
+  | .injectiveEdge s k t l j =>
+      ("", s!"the edge (#{s.val}, {k}) → (#{t.val}, {l}) carries an injective fact, which #{j.val} \
+        has too: #{j.val} is not between its ends")
   | .chainStep s k t l =>
       ("", s!"the chain (#{s.val}, {k}) ~~> (#{t.val}, {l}) ends there, or takes a \
         deconstruction step")
