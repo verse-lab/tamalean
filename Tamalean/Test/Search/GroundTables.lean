@@ -198,8 +198,8 @@ abbrev criteria : RedundancyCriteria registry := HasRedundancyCriteria.criteria
 info: KU(sign(?0, ?1)): 1 case
   KU(sign(?0, ?1)) by ku_sign | open KU: — | KU that is no goal: ?1, ?0
 KU(verify(?0, ?1, ?2)): 2 cases
-  KU(verify(?0, ?1, ?2)) by coerce | Check sends Out(verify(~?5, ~?5, pk(~?4))) | premises from Key | open KU: —
-  KU(verify(?0, ?1, ?2)) by ku_verify | open KU: — | KU that is no goal: ?5, ?4, ?3
+  KU(verify(~?5, ~?5, pk(~?4))) by coerce | Check sends Out(verify(~?5, ~?5, pk(~?4))) | premises from Key | open KU: —
+  KU(verify(?0, ?1, ?2)) by ku_verify | open KU: — | KU that is no goal: ?2, ?1, ?0
 KU(pk(?0)): 2 cases
   KU(pk(~?2)) by coerce | Key sends Out(pk(~?2)) | open KU: —
   KU(pk(?0)) by ku_pk | open KU: — | KU that is no goal: ?0
@@ -242,9 +242,9 @@ warning: certify: this lemma is outside the completeness statements, which say t
 - the witness evaluator does not decide its negation: it reads no guard of `?0` in `∃ ?0 ?1 ?2 #0. KU(verify(?0, ?1, ?2)) @ #0 ∧ verify(?0, ?1, ?2) ≠ true() ∧ (∀ #1. ¬KU(?0) @ #1 ∨ #1 ≮ #0) ∧ (∀ #1. ¬Checked(?0) @ #1)`.
 So `certify` may end without a verdict on it.  Any verdict it gives is still checked by the kernel.
 ---
-info: certify: plan of 12 nodes, 4 leaves, all by a reflected closer: openContra ×2, irreducibleHead ×1, timeGuardClash ×1, 0 eager splits, 0 merges, checked over non-redundant traces
+info: certify: plan of 7 nodes, 3 leaves, all by a reflected closer: openContra ×2, timeGuardClash ×1, 0 eager splits, 0 merges, checked over non-redundant traces
 ---
-info: certify: census: variants 3, decomposeFormula 2, irreducibleEq 2, solveAction 1; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
+info: certify: census: decomposeFormula 2, solveAction 1, variants 1; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 -/
 #guard_msgs in
 set_option tamalean.certifyStats true in

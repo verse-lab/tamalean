@@ -85,16 +85,18 @@ theorem mixed_readable : Lemmas.mixed_readable := by
   certify
 
 /-! The leaves of the plans, where the search's oracle sends them, and that the leaf tactics close
-them.  Three leaves of `no_hash` identify two names of `Store`, which then takes one fresh name
-twice: the plan hints them to the closer for such a step (`freshTwiceClash`).  The leaf tactics
-do not close them, and trying takes the command past the default heartbeats. -/
+them.  The entries of the premises of `ReadHash` and `ReadHashOdd` in the model's table of
+premise goals are stored in normal form (`Search.normalFormMove?`), and no case is left of them:
+the plans of `no_hash` and `no_hash_odd` have no leaf.  Two leaves of `read_mixed` identify two
+names, so that two steps take one fresh name: the plan hints them to the closer for such steps
+(`freshTwiceClash`).  The leaf tactics do not close two of its leaves. -/
 
 /--
-info: no_name: 0 leaves, all in Lean's context and closed
-no_hash: 4 leaves; 4 by a reflected closer (freshTwiceClash ×3, groupConflict ×1), the leaf tactics close 1, not 0 (freshTwiceClash), 1 (freshTwiceClash), 2 (freshTwiceClash)
-no_hash_odd: 2 leaves; 2 by a reflected closer (groupConflict ×2), all closed by the leaf tactics too
-read_mixed: 3 leaves; 3 by a reflected closer (openContra ×2, freshTwiceClash ×1), all closed by the leaf tactics too
-total: 9 leaves; 0 in Lean's context, all closed; 9 by a reflected closer, of which the leaf tactics close 6; axioms: propext, Classical.choice, Quot.sound
+info: no_name: 2 leaves; 2 by a reflected closer (atomDistinctClash ×1, groupConflict ×1), all closed by the leaf tactics too
+no_hash: 0 leaves, all in Lean's context and closed
+no_hash_odd: 0 leaves, all in Lean's context and closed
+read_mixed: 4 leaves; 4 by a reflected closer (freshTwiceClash ×2, openContra ×1, atomDistinctClash ×1), the leaf tactics close 2, not 1 (openContra), 3 (atomDistinctClash)
+total: 6 leaves; 0 in Lean's context, all closed; 6 by a reflected closer, of which the leaf tactics close 4; axioms: propext, Classical.choice, Quot.sound
 -/
 #guard_msgs in
 set_option maxHeartbeats 400000 in

@@ -26,7 +26,10 @@ conclusion: this model passes it, the frontend has nothing to say of it
 
 The variants of the two exponentiations and their decomposition (`Reduction.variants`,
 `Reduction.irreducibleEq`) leave an equation between their exponents: `?e·~r = ~x·~r` for
-`Unblind`.  The search used to have no move for it, and ran out of fuel decomposing the same
+`Unblind`.  Both are taken once, in the plan of the entry of the reading rule's premise in the
+model's table of premise goals, which stores its cases in normal form
+(`Search.normalFormMove?`), so the plans of the lemmas start from the equation between the
+exponents.  The search used to have no move for it, and ran out of fuel decomposing the same
 equation again.  It now solves it for `?e` (`Reduction.solveFor`, in the group of exponents the
 carrier records): `?e = ~x·~r·~r⁻¹`, which is `~x` modulo the theory, and the lemmas follow.  For
 `Check`, `~z = ~x·~y` has no solution: `~z` is a fresh name, which the search does not solve for,
@@ -87,10 +90,10 @@ info: 'Tamalean.Test.Spthy.DHExponentProduct.recovered_generated' depends on axi
 them. -/
 
 /--
-info: unblinded_registered: 3 leaves; 3 by a reflected closer (groupConflict ×1, irreducibleHead ×1, openContra ×1), all closed by the leaf tactics too
-recovered_generated: 3 leaves; 3 by a reflected closer (groupConflict ×1, irreducibleHead ×1, openContra ×1), all closed by the leaf tactics too
-no_single_exponent: 0 leaves, all in Lean's context and closed
-total: 6 leaves; 0 in Lean's context, all closed; 6 by a reflected closer, of which the leaf tactics close 6; axioms: propext, Classical.choice, Quot.sound
+info: unblinded_registered: 1 leaf; 1 by a reflected closer (openContra ×1), all closed by the leaf tactics too
+recovered_generated: 1 leaf; 1 by a reflected closer (openContra ×1), all closed by the leaf tactics too
+no_single_exponent: 1 leaf; 1 by a reflected closer (groupConflict ×1), all closed by the leaf tactics too
+total: 3 leaves; 0 in Lean's context, all closed; 3 by a reflected closer, of which the leaf tactics close 3; axioms: propext, Classical.choice, Quot.sound
 -/
 #guard_msgs in
 #grind_leaves certify [unblinded_registered, recovered_generated, no_single_exponent]
