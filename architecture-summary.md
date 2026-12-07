@@ -175,8 +175,10 @@ auxiliary theorem each. The kernel keeps what it evaluates until the end of the 
 it checks, so a plan of more nodes than `tamalean.kernelPieceNodes` (200) is checked in pieces:
 whole cases of its reductions are cut out, each checked in an auxiliary theorem of its own from
 the supply and the context the checker reaches it with, written out (`checkLeafPlanFrom`), and
-the case is a leaf of the plan above it, closed by that theorem (`checkLeafPlanPiece_sound`);
-what the kernel keeps for each declaration's check then grows with its piece only. (The opt-in development mode
+the case is a leaf of the plan above it, closed by that theorem
+(`checkLeafPlanPiece_sound_relaxed`: the pieces are checked without the rule that a marking of a
+construction node closes its branch, so a case below a marking may be cut out); what the kernel
+keeps for each declaration's check then grows with its piece only. (The opt-in development mode
 `tamalean.nativeCheck` has compiled code evaluate the plan check instead, as `native_decide`
 does.) Every tactic that
 takes a plan does so, over non-redundant traces with the reductions the criteria

@@ -51,8 +51,13 @@ lines 99–100 and 147–149).  The plans the search hands to the kernel meet th
 such a plan is hinted to a reflected closer (`Search.leafPlanOf`), below a node the search's
 simplification marks (`Search.constructionNormalMove?`) as below one its closing suffix marks
 (`Search.constructionNormalCandidates`).  The leaves of every plan the
-checker accepts, the cases of a source table among them, then have normal-form conditions only
-where a split by variants or a graph source wrote them (`checkLeafPlan_reachedUnmarked`).
+checker accepts with the rule, the cases of a source table among them, then have normal-form
+conditions only where a split by variants or a graph source wrote them
+(`checkLeafPlan_reachedUnmarked`).  The rule is the checker's parameter `marksClose`, on by
+default (`checkLeafPlan` and every statement about a source table use it).  It only rejects
+plans, and soundness does not read it (`checkLeafPlanFrom_sound_anyMarks`), so a plan the kernel
+checks in pieces is checked without it: a piece may be cut out below a marking, which leaves a
+leaf hinted `lean` there (`checkLeafPlanPiece_sound_relaxed`).
 
 A plan as the search finds it or as it is written by hand (`Plan`, whose reductions omit the cases
 the search judges closed at once) is given its explicit leaves and hints by untrusted code
@@ -136,31 +141,36 @@ mutual
 /-- **The checker of a plan with explicit, hinted leaves, from a supply**, over the traces
 criteria with the data `D` keep: the contexts of its leaves hinted `lean`, in the plan's order,
 or `none` if it rejects the plan (a reduction does not apply, a reduction's cases and the
-sub-plans differ in number, a named closer does not close the constraints its leaf names, or a
-reduction that marks a construction node has a sub-plan with a leaf hinted `lean`).
-`next` is the supply of `ctx`; each case of a reduction is checked from its own. -/
+sub-plans differ in number, a named closer does not close the constraints its leaf names, or,
+with `marksClose`, a reduction that marks a construction node has a sub-plan with a leaf hinted
+`lean`).  `next` is the supply of `ctx`; each case of a reduction is checked from its own.
+`marksClose` is the rule that a marking closes its branch, on by default; without it, a leaf
+hinted `lean` may stand below a marking, where the tactics cut a piece out of a plan
+(`checkLeafPlanPiece_sound_relaxed`). -/
 def checkLeafPlanFrom (registry : GRuleRegistry Sig) [RegistryEvidence registry]
-    (D : CriteriaData Sig) (next : Supply) (ctx : Ctx Sig) : LeafPlan Sig → Option (List (Ctx Sig))
-  | .leaf .lean => some [ctx]
-  | .leaf (.closer c keep) =>
+    (D : CriteriaData Sig) (next : Supply) (ctx : Ctx Sig) :
+    LeafPlan Sig → (marksClose : Bool := true) → Option (List (Ctx Sig))
+  | .leaf .lean, _ => some [ctx]
+  | .leaf (.closer c keep), _ =>
       if c.check registry D (ctx.atPositions keep) then some [] else none
-  | .reduce r cases =>
+  | .reduce r cases, marksClose =>
       match checkReductionFromG registry D next ctx r with
       | none => none
       | some ctxs =>
-          if r.marksConstruction && !LeafPlan.closesAllList cases then none
-          else checkLeafPlanListFrom registry D ctxs cases
+          if marksClose && r.marksConstruction && !LeafPlan.closesAllList cases then none
+          else checkLeafPlanListFrom registry D ctxs cases marksClose
 /-- Companion of `checkLeafPlanFrom`: each case, from its supply, with its sub-plan, the
 obligations appended. -/
 def checkLeafPlanListFrom (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (D : CriteriaData Sig) :
-    List (Supply × Ctx Sig) → List (LeafPlan Sig) → Option (List (Ctx Sig))
-  | [], [] => some []
-  | [], _ :: _ => none
-  | _ :: _, [] => none
-  | c :: ctxs, plan :: plans =>
-      match checkLeafPlanFrom registry D c.1 c.2 plan,
-          checkLeafPlanListFrom registry D ctxs plans with
+    List (Supply × Ctx Sig) → List (LeafPlan Sig) → (marksClose : Bool := true) →
+      Option (List (Ctx Sig))
+  | [], [], _ => some []
+  | [], _ :: _, _ => none
+  | _ :: _, [], _ => none
+  | c :: ctxs, plan :: plans, marksClose =>
+      match checkLeafPlanFrom registry D c.1 c.2 plan marksClose,
+          checkLeafPlanListFrom registry D ctxs plans marksClose with
       | some l₁, some l₂ => some (l₁ ++ l₂)
       | _, _ => none
 end

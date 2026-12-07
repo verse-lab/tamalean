@@ -725,14 +725,16 @@ theorem xs_signed_after_key_full :
 -- The bridge, and the checker over non-redundant traces with the graph sources of the model
 -- (multiset union, LAK06, the model over xor with a ground equation, and `dh.spthy`'s
 -- `ni_agreement_init` and `forward_secrecy`, `Examples/DH/Lemmas.lean`),
--- `checkLeafPlan_sound_graph`.
+-- `checkLeafPlan_sound_graph`; `forward_secrecy`'s plan has more nodes than
+-- `tamalean.kernelPieceNodes`, so the kernel checks it in pieces, each closed by that form for a
+-- piece, `checkLeafPlanPiece_sound_graph_relaxed`, the plan above them too.
 open Lean Meta in
 run_meta do
   for (thm, checker) in [(``ms_key_secret_full, ``checkLeafPlan_sound_graph),
       (``lak_helpingSecrecy_full, ``checkLeafPlan_sound_graph),
       (``xs_signed_after_key_full, ``checkLeafPlan_sound_graph),
       (``Tamalean.Examples.DH.Proofs.ni_agreement_init, ``checkLeafPlan_sound_graph),
-      (``Tamalean.Examples.DH.Proofs.forward_secrecy, ``checkLeafPlan_sound_graph)] do
+      (``Tamalean.Examples.DH.Proofs.forward_secrecy, ``checkLeafPlanPiece_sound_graph_relaxed)] do
     let consts ← proofConstants thm
     for c in [``ModuloTheory.holds_withDestructorConstructions_iff, checker] do
       unless consts.contains c do throwError "the proof of {thm} does not mention {c}"

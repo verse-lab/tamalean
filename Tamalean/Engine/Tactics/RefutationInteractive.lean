@@ -97,8 +97,8 @@ context are closed there (`closeWithLeafPlan`).
   same whatever the number of threads.
 
 All soundness rests on verified lemmas: `checkReductionR_step` for a step, `checkLeafPlan_sound`
-for a plan, `checkLeafPlan_sound_all` over every trace, and `checkLeafPlanPiece_sound` for a
-piece of a large plan the kernel checks in a declaration of its own
+for a plan, `checkLeafPlan_sound_all` over every trace, and `checkLeafPlanPiece_sound_relaxed`
+for a piece of a large plan the kernel checks in a declaration of its own
 (`tamalean.kernelPieceNodes`).  The search (`RefutationSearch`) stays untrusted — it only
 *chooses* moves and hints, running compiled in the elaborator, and none of its code appears in a
 proof: every applied step is re-checked by the kernel, and every leaf closed in Lean's context is
@@ -171,13 +171,13 @@ register_option tamalean.certifyTrace : Bool := {
 kernel keeps what it evaluates until the end of the declaration it checks, so its memory grows
 with the plan.  A plan of more nodes than this is cut into pieces of at most this many nodes where
 it can be (`pieceCuts`): each piece is checked in an auxiliary theorem of its own, and the plan
-above it closes the context the piece starts from by that theorem (`checkLeafPlanPiece_sound`),
-so what the kernel keeps for each declaration's check grows with that declaration's piece only.
-The kernel checks each piece within `maxHeartbeats` counted from the start of that check, and
-that check is not charged to the goal's heartbeats, with `Elab.async` or without it
-(`Leaf.mkAuxTheoremOwnBudget`).  A plan of at most this many nodes is checked whole, in the
-declaration of the goal, as it is with `0`, and so is a plan whose pieces' contexts the search
-cannot compute (trace class `tamalean.kernelPieces`). -/
+above it closes the context the piece starts from by that theorem
+(`checkLeafPlanPiece_sound_relaxed`), so what the kernel keeps for each declaration's check grows
+with that declaration's piece only.  The kernel checks each piece within `maxHeartbeats` counted
+from the start of that check, and that check is not charged to the goal's heartbeats, with
+`Elab.async` or without it (`Leaf.mkAuxTheoremOwnBudget`).  A plan of at most this many nodes
+is checked whole, in the declaration of the goal, as it is with `0`, and so is a plan whose
+pieces' contexts the search cannot compute (trace class `tamalean.kernelPieces`). -/
 register_option tamalean.kernelPieceNodes : Nat := {
   defValue := 200
   descr := "the kernel checks a plan the tactics close a goal with in pieces of at most this many \
@@ -1303,16 +1303,15 @@ context it reaches the case in.  Each piece is an auxiliary theorem of its own (
 the supply the checker carries to the case bounds that context, and `checkLeafPlanFrom` accepts
 the piece from them, with the contexts of the pieces cut out of it in turn as its leaves; the
 supply and the context are written out, as the search computes them (`Search.reachAt`).  The leaf
-above is closed by that theorem (`checkLeafPlanPiece_sound`).  So every piece is checked by the
-kernel, in a declaration of its own, and what the kernel keeps for each declaration's check grows
-with that declaration's piece only.  Where the search cannot compute the contexts of the pieces
-(`Search.reachAt` fails at a position, or a context does not encode), the plan is checked whole,
-as with the option at `0`, with a message in the trace class `tamalean.kernelPieces`. -/
-
-/-- The nodes of a plan with explicit leaves, encoded. -/
-private partial def planDNodes : Checker.LeafPlanD → Nat
-  | .leaf _ => 1
-  | .reduce _ cases => cases.foldl (fun n c => n + planDNodes c) 1
+above is closed by that theorem (`checkLeafPlanPiece_sound_relaxed`).  So every piece is checked
+by the kernel, in a declaration of its own, and what the kernel keeps for each declaration's check
+grows with that declaration's piece only.  A case may be cut out below a reduction that marks a
+construction node irreducible, where the leaf it leaves in Lean's context breaks the rule that a
+marking closes its branch, so the pieces and the plan above them are checked without that rule
+(`marksClose := false`), which only serves the leaves of a source table.  Where the search
+cannot compute the contexts of the pieces (`Search.reachAt` fails at a position, or a context
+does not encode), the plan is checked whole, as with the option at `0`, with a message in the
+trace class `tamalean.kernelPieces`. -/
 
 /-- **Where the kernel's check of a plan is cut** (`tamalean.kernelPieceNodes`): the positions of
 the sub-plans cut out, each a case of a reduction, given by the indices of the cases taken from the
@@ -1320,19 +1319,15 @@ root, with the nodes of the plan at `path` once its cut-out cases are leaves, an
 leaf in Lean's context.  Bottom up: a reduction whose cases leave more than `bound` nodes cuts
 its largest cases first, until the rest fits.  A case with a leaf in Lean's context, which a plan
 the search found has none of, is not cut out: its obligation stays in the declaration of the
-goal.  Nothing is cut out below a reduction that marks a construction node irreducible
-(`Reduction.constructionNormal`): the checker accepts it only where every leaf below it is closed
-by a reflected closer (`LeafPlan.closesAll`), and a case cut out there would be a leaf in Lean's
-context; the reduction itself, with all of its sub-plans, may be cut out.  So no piece has more
-than `bound` nodes, but where a reduction has more cases than that, or one of these stops it. -/
+goal.  So no piece has more than `bound` nodes, but where a reduction has more cases than that,
+or those leaves stop it.  A case below a reduction that marks a construction node irreducible is
+cut out as any other: the pieces are checked without the rule that a marking closes its branch
+(`checkLeafPlanPiece_sound_relaxed`). -/
 private partial def pieceCuts (bound : Nat) (path : Array Nat) :
     Checker.LeafPlanD → Nat × Bool × Array (Array Nat)
   | .leaf h => (1, h == .lean, #[])
-  | .reduce r cases => Id.run do
+  | .reduce _ cases => Id.run do
       let subs := cases.toArray.mapIdx fun i c => pieceCuts bound (path.push i) c
-      -- below a marking, nothing: the whole plan stays in one piece
-      if r matches .constructionNormal _ then
-        return (planDNodes (.reduce r cases), subs.any (·.2.1), #[])
       let mut cuts := subs.foldl (fun acc s => acc ++ s.2.2) #[]
       let mut size := 1 + subs.foldl (fun n s => n + s.1) 0
       -- the largest cases first, each a piece of its own, until the rest fits
@@ -1371,13 +1366,15 @@ private partial def cutPlan (cuts : Std.HashSet (Array Nat)) (path : Array Nat) 
       return (.reduce r subs.toList, leaves)
 
 /-- **A piece's auxiliary theorem**: the supply `next` bounds the context `ctx`, and
-`checkLeafPlanFrom` accepts `plan` from them, with the leaves `leaves`, both by evaluation, which
-the kernel performs when the theorem is added, in a declaration of its own. -/
+`checkLeafPlanFrom` accepts `plan` from them, without the rule that a marking closes its branch
+(`marksClose := false`), with the leaves `leaves`, both by evaluation, which the kernel performs
+when the theorem is added, in a declaration of its own. -/
 private def pieceTheorem (sig registry : Expr) (A : CheckerArgs) (next ctx plan leaves : Expr) :
     MetaM Expr := do
   let ctxTy := mkApp (mkConst ``Ctx) sig
   let bounds := mkApp3 (mkConst ``Supply.Bounds) sig next ctx
-  let lhs := mkAppN (mkConst ``checkLeafPlanFrom) #[sig, registry, A.E, A.D, next, ctx, plan]
+  let lhs := mkAppN (mkConst ``checkLeafPlanFrom)
+    #[sig, registry, A.E, A.D, next, ctx, plan, mkConst ``Bool.false]
   let rhs := mkApp2 (mkConst ``Option.some [Level.zero]) (mkApp (mkConst ``List [Level.zero]) ctxTy)
     leaves
   let checks ← mkEq lhs rhs
@@ -1394,7 +1391,10 @@ their certificate of `graph? = some (S, hS)`, through `checkLeafPlan_sound_graph
 `checkLeafPlan … = some leaves` by `rfl`, or by compiled code under `tamalean.nativeCheck` when
 `allowNative` (`leafPlanProof`).  A plan of more nodes than `tamalean.kernelPieceNodes` is checked
 by the kernel in pieces, each an auxiliary theorem, which closes the leaf it leaves in the plan
-above it through `checkLeafPlanPiece_sound` and its forms (`pieceCuts`, `pieceTheorem`). -/
+above it through `checkLeafPlanPiece_sound_relaxed` and its forms (`pieceCuts`, `pieceTheorem`);
+the plan above the pieces is then the root piece, checked from the root context's ceilings
+(`Supply.ofCtx_bounds`) through the same theorems, since a piece may be cut out below a
+marking. -/
 private def leafPlanProofOf (sc : SymCtx) (sig registry dt ctx : Expr) (htr hfu : FVarId)
     (criteria? : Option (Expr × FVarId)) (A : CheckerArgs)
     (data : Search.LeafPlanData) (obs : Array LeafObligation) (allowNative : Bool)
@@ -1425,6 +1425,22 @@ private def leafPlanProofOf (sc : SymCtx) (sig registry dt ctx : Expr) (htr hfu 
       (mkApp2 (mkConst ``Supply.mk) (mkNatLit next.term) (mkNatLit next.slot),
         listE (mkApp (mkConst ``Constraint) sig) csE)
   let cutSet := Std.HashSet.ofArray cuts
+  -- the proof that no valuation realizes a piece's start, from its plan, supply, start, leaves,
+  -- the check and the proofs of its leaves, through the relaxed theorem of the checker's form
+  let closePiece := fun (piece : Array Expr) => match graph?, criteria?, evs? with
+    | some (S, hS), some (R, hn), some evs =>
+        mkAppN (mkConst `Tamalean.Core.Refutation.Checker.checkLeafPlanPiece_sound_graph_relaxed)
+          (#[sig, registry, A.E, R, A.ev, evs, S, hS, dt, hv, .fvar hn] ++ piece)
+    | some (S, hS), _, _ =>
+        mkAppN
+          (mkConst `Tamalean.Core.Refutation.Checker.checkLeafPlanPiece_sound_all_graph_relaxed)
+          (#[sig, registry, A.E, S, hS, dt, hv] ++ piece)
+    | none, some (R, hn), some evs =>
+        mkAppN (mkConst `Tamalean.Core.Refutation.Checker.checkLeafPlanPiece_sound_relaxed)
+          (#[sig, registry, A.E, R, A.ev, evs, dt, hv, .fvar hn] ++ piece)
+    | none, _, _ =>
+        mkAppN (mkConst `Tamalean.Core.Refutation.Checker.checkLeafPlanPiece_sound_all_relaxed)
+          (#[sig, registry, A.E, dt, hv] ++ piece)
   -- each piece, deepest first (a piece cut out of another has the longer position): its theorem,
   -- and the proof that no valuation realizes its start, which closes its leaf in the plan above
   let mut closed : Std.HashMap (Array Nat) Expr := {}
@@ -1442,20 +1458,7 @@ private def leafPlanProofOf (sc : SymCtx) (sig registry dt ctx : Expr) (htr hfu 
     let leavesE := listE ctxTy leaves.toList
     let thm ← pieceTheorem sig registry A next start planE leavesE
     let hleaves ← mkMemForall registry dt sig leaves (qs.map (closed[·]!))
-    let piece := #[planE, next, start, leavesE, thm, hleaves]
-    closed := closed.insert q <| match graph?, criteria?, evs? with
-      | some (S, hS), some (R, hn), some evs =>
-          mkAppN (mkConst `Tamalean.Core.Refutation.Checker.checkLeafPlanPiece_sound_graph)
-            (#[sig, registry, A.E, R, A.ev, evs, S, hS, dt, hv, .fvar hn] ++ piece)
-      | some (S, hS), _, _ =>
-          mkAppN (mkConst `Tamalean.Core.Refutation.Checker.checkLeafPlanPiece_sound_all_graph)
-            (#[sig, registry, A.E, S, hS, dt, hv] ++ piece)
-      | none, some (R, hn), some evs =>
-          mkAppN (mkConst `Tamalean.Core.Refutation.Checker.checkLeafPlanPiece_sound)
-            (#[sig, registry, A.E, R, A.ev, evs, dt, hv, .fvar hn] ++ piece)
-      | none, _, _ =>
-          mkAppN (mkConst `Tamalean.Core.Refutation.Checker.checkLeafPlanPiece_sound_all)
-            (#[sig, registry, A.E, dt, hv] ++ piece)
+    closed := closed.insert q (closePiece #[planE, next, start, leavesE, thm, hleaves])
   -- the plan above the pieces, checked in the declaration of the goal: its leaves in Lean's
   -- context are the starts of the pieces cut out of it and the plan's own obligations, in order
   let (plan, ls) := cutPlan cutSet #[] data.plan
@@ -1482,10 +1485,22 @@ private def leafPlanProofOf (sc : SymCtx) (sig registry dt ctx : Expr) (htr hfu 
       {(cuts.map size).toList} in auxiliary theorems"
   let planExpr ← leafPlanE sc plan
   let leavesE := listE ctxTy leaves.toList
-  -- the premise: the kernel evaluates the checker and compares its obligations with `leaves`
-  let lhs := mkAppN (mkConst ``checkLeafPlan) #[sig, registry, A.E, A.D, ctx, planExpr]
   let rhs := mkApp2 (mkConst ``Option.some [Level.zero]) (mkApp (mkConst ``List [Level.zero]) ctxTy)
     leavesE
+  -- in pieces, the plan above them is the root piece: from the root context's ceilings, which
+  -- bound it, and without the rule that a marking closes its branch, checked by the kernel
+  if !cuts.isEmpty then
+    let next := mkApp2 (mkConst ``Supply.ofCtx) sig ctx
+    let bounds := mkApp3 (mkConst ``Supply.Bounds) sig next ctx
+    let lhs := mkAppN (mkConst ``checkLeafPlanFrom)
+      #[sig, registry, A.E, A.D, next, ctx, planExpr, mkConst ``Bool.false]
+    let hchk := mkApp4 (mkConst ``And.intro) bounds (← mkEq lhs rhs)
+      (mkApp2 (mkConst `Tamalean.Core.Refutation.Checker.Supply.ofCtx_bounds) sig ctx)
+      (← mkEqRefl rhs)
+    let hclosed ← mkMemForall registry dt sig leaves proofs
+    return closePiece #[planExpr, next, ctx, leavesE, hchk, hclosed]
+  -- the premise: the kernel evaluates the checker and compares its obligations with `leaves`
+  let lhs := mkAppN (mkConst ``checkLeafPlan) #[sig, registry, A.E, A.D, ctx, planExpr]
   let hchk ← if native then
       mkAppM ``of_decide_eq_true #[← nativeCheckPlan (← mkDecide (← mkEq lhs rhs))]
     else mkExpectedTypeHint (← mkEqRefl rhs) (← mkEq lhs rhs)
