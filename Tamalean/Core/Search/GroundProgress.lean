@@ -1,10 +1,11 @@
 module
 
-public import Tamalean.Core.Search.Completeness
+public import Tamalean.Core.Search.EquationMoves
 public import Tamalean.Core.Theory.DestructorLayerSound
 import Tamalean.Core.Proof.Constraints.ExpandSound
 import Tamalean.Core.Proof.Checker.DefVariantsSound
 import Tamalean.Core.Search.FormulaMoves
+import Tamalean.Core.Search.AttackerMoves
 import Tamalean.Core.Proof.Matching.UnifySound
 
 /-!
@@ -18,25 +19,17 @@ side's head `true` (a **right-hand-side head**), nor, over a base with equations
 the base's own symbols (the **base's heads**, `exp`, `mult`, `inv`, `one`, `DH-neutral` for
 Diffie–Hellman), so the progress cases of `SearchReachable.move_of_unsolved` that read "the
 carrier is argument-wise at every constructor" (`TermFacts.argwise`) do not apply to equations
-and sort conditions at those heads.  This file states the cases at the ground heads for every
-carrier with ground equations over any base, from what such a carrier gives (`GroundHeads`), one
-lemma per kind of failure; the cases at the base's heads are hooks, which the base's own progress
-cases answer, and which are vacuous over a base without heads of its own, such as free
-constructors.  No statement reads them yet: over a carrier with ground equations these cases are
-gaps of the carrier's certificate (`CarrierGaps`), proved only without a table of variants and
-with the argument-wise gate at every constructor, and `move_of_unsolved` does not call these
-lemmas.  The sort conditions at the ground heads are closed over every carrier, without
-`GroundHeads`, by the same two closers in `sort_residual` (`variantSortClash_of_headed`,
-`atomDistinctClash_of_nullary`).
+at those heads.  This file states the cases of equations at the ground heads for every carrier
+with ground equations over any base, from what such a carrier gives (`GroundHeads`); the cases at
+the base's heads are hooks, which the base's own progress cases answer, and which are vacuous
+over a base without heads of its own, such as free constructors.  The progress statement reads
+them (`equation_residual`, in `Completeness.lean`): the gap `CarrierGaps.equation` names only an
+equation at one of the base's heads in every description of the carrier by ground equations over
+a base, and the residual cases below (`EquationResidual`).  The sort conditions at the ground
+heads, and the cases at the level of the check's failures, are in `GroundFailures.lean`.
 
-* **a sort condition** the leaf does not meet is closed (`leafCloses_of_groundSort`): on an
-  application of a rule head by `variantSortClash` (both variants of the head's table have a
-  head), on a right-hand side's constant by `atomDistinctClash` (its normal form is an
-  application) (`leafCloses_of_groundSortUndecided`), and at a base's head by the base's closers
-  (the hook).  So the closers judge every sort condition (`sortsClosed_of_ground`), which is what
-  `resolved_of_eager` reads of the carrier;
 * **an equation** that fails at a leaf without a move is answered by the base's progress cases,
-  where a side is at one of the base's heads, or is a residual case (`groundEquation_of_failure`,
+  where a side is at one of the base's heads, or is a residual case (`groundEquation_of_noMove`,
   `GroundResidual`): `equation_of_noMove` leaves the equations at a head the carrier does not
   normalize argument-wise, and the metavariables equated with a term that has them below such a
   head.  At a rule head's application the search's split by its variants is a move
@@ -47,10 +40,11 @@ lemmas.  The sort conditions at the ground heads are closed over every carrier, 
   the proof does not track; a side an irreducible pattern denotes only modulo the theory; and a
   metavariable inside a term below a ground head that the search does not split, such as
   `?z = verify(?s, <?z, ?w>, pk(?k))` with `verify(…)` irreducible.  These three cases
-  (`GroundResidual.split`, `.coveredModulo`, `.occurs`) are the gaps left open on equations.  The
-  last is partly a gap of this proof only: where every ground head above the metavariable is an
-  application the leaf says is irreducible, as in the example, the occurs check that looks inside
-  such applications closes the leaf (`occursClash`), and the proof does not read it yet.
+  (`GroundResidual.split`, `.coveredModulo`, `.occurs`) are the gaps left open on equations at
+  the ground heads.  The last is partly a gap of this proof only: where every ground head above
+  the metavariable is an application the leaf says is irreducible, as in the example, the occurs
+  check that looks inside such applications closes the leaf (`occursClash`), and the proof does
+  not read it yet.
 
 A normal-form condition the leaf does not meet is the third kind (`groundNormal_of_failure`, in
 `GroundNormalForms.lean`, over a base without heads of its own).
@@ -74,7 +68,7 @@ that clash with every other head outside the base.  The base's heads are where t
 normalizes, such as Diffie–Hellman's `exp`, `mult`, `inv`, `one` and `DH-neutral`; a base of free
 constructors has none (`B = fun _ => false`).  The progress cases at the ground heads hand an
 equation or a sort condition at a base's head to the progress cases of the base (the hooks of
-`groundEquation_of_noMove`, `sortsClosed_of_ground`).  The layer of a model's equations over a
+`groundEquation_of_noMove`, and of `sortsClosed_of_ground` in `GroundFailures.lean`).  The layer of a model's equations over a
 base whose normalizing constructor makes no application heavier has it, with the base's heads its
 symbols at which it is not argument-wise (`GroundHeads.of_addGround`), as the frontend builds it
 for `builtins: signing` over free constructors and for WireGuard over Diffie–Hellman. -/
@@ -128,94 +122,6 @@ structure GroundHeads (T : GTheory Sig) (G : GroundRules Sig.toGTermSignature)
     ((∃ n, q = .fresh n) ∨ (∃ s, q = .const s) ∨ ∃ g qs, q = .func g qs ∧
       Sig.isDestructor g = false ∧ G.hasRule g = false ∧ B g = false ∧ g ≠ c) →
     T.clashTerm (.func c []) q = true ∧ T.clashTerm q (.func c []) = true
-
-/-! ## Sort conditions at the ground heads -/
-
-/-- A sort condition of the context is among its sort conditions. -/
-theorem mem_sortConds {ctx : Ctx Sig} {c : GTermCondition Sig.toGTermSignature}
-    (hc : Constraint.termCondition c ∈ ctx) : c ∈ sortConds ctx :=
-  List.mem_filterMap.mpr ⟨_, hc, rfl⟩
-
-/-- **A sort condition at a head of the base**: after the definitions, its term is an application
-of one of the base's heads `B`.  The progress cases of the base answer it. -/
-@[expose] def SortAtBase (registry : GRuleRegistry Sig) (B : Sig.FunSym → Bool) (ctx : Ctx Sig)
-    (c : GTermCondition Sig.toGTermSignature) : Prop :=
-  match resolveN (ctxDefs registry.theory (readCtx ctx))
-      ((ctxDefs registry.theory (readCtx ctx)).length + 1) (condPattern c) with
-  | .func f _ => B f = true
-  | .metaVar _ | .fresh _ | .const _ => False
-
-/-- A base without heads has no sort condition at one. -/
-theorem not_sortAtBase_nil {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
-    {c : GTermCondition Sig.toGTermSignature} : ¬SortAtBase registry (fun _ => false) ctx c := by
-  unfold SortAtBase
-  split <;> simp
-
-/-- **A sort condition whose term the closers by argument-wise heads do not judge is closed**,
-over a carrier with ground equations, in a context without destructors, where its term is at
-none of the base's heads: after the definitions its term is an application of a ground head.  Of
-a rule head, every variant of the head's table has a result with a head, the right-hand side's
-or the head's own, so `variantSortClash` closes it; of a right-hand-side head, it is a constant
-whose normal form is an application, which `atomDistinctClash` closes (`openSortClash`). -/
-theorem leafCloses_of_groundSortUndecided {registry : GRuleRegistry Sig}
-    {G : GroundRules Sig.toGTermSignature} {B : Sig.FunSym → Bool}
-    (hG : GroundHeads registry.theory G B) {ctx : Ctx Sig}
-    (hsh : Passes ShapeTest.scope ctx) {c : GTermCondition Sig.toGTermSignature}
-    (hc : Constraint.termCondition c ∈ readCtx ctx) (hu : SortUndecided registry ctx c)
-    (hB : ¬SortAtBase registry B ctx c) :
-    leafCloses registry ctx = true := by
-  have hco : (resolveN (ctxDefs registry.theory (readCtx ctx))
-      ((ctxDefs registry.theory (readCtx ctx)).length + 1) (condPattern c)).constructorOnly =
-        true := by
-    refine (hsh.expand.resolveN_constructorOnly registry.theory _ ?_ :)
-    have := Constraint.constructorOnly_of_scope (hsh.expand _ hc)
-    cases c <;> exact this
-  have hwf : (resolveN (ctxDefs registry.theory (readCtx ctx))
-      ((ctxDefs registry.theory (readCtx ctx)).length + 1) (condPattern c)).wellFormed =
-        true := by
-    refine (hsh.expand.resolveN_wellFormed registry.theory _ ?_ :)
-    have := Constraint.wellFormed_of_scope (hsh.expand _ hc)
-    cases c <;> exact this
-  unfold SortUndecided at hu
-  unfold SortAtBase at hB
-  generalize hq : resolveN (ctxDefs registry.theory (readCtx ctx))
-    ((ctxDefs registry.theory (readCtx ctx)).length + 1) (condPattern c) = q at hu hco hwf hB
-  cases q with
-  | metaVar _ | fresh _ | const _ => exact hu.elim
-  | func f as =>
-      simp only at hu hB
-      simp only [GTermPattern.constructorOnly_func, Bool.and_eq_true, Bool.not_eq_true'] at hco
-      simp only [GTermPattern.wellFormed_func, Bool.and_eq_true, beq_iff_eq] at hwf
-      cases hr : G.hasRule f
-      · -- a right-hand-side head: a constant, whose normal form is an application
-        have hrhs : G.isRhsHead f = true := by
-          cases h : G.isRhsHead f
-          · rw [hG.argwise f hco.1 hr h (by simpa using hB)] at hu
-            cases hu
-          · rfl
-        obtain ⟨h0, -, hn⟩ := hG.rhsHead f hrhs
-        have has : as = [] := List.eq_nil_of_length_eq_zero (hwf.1.trans h0)
-        subst has
-        have hcl : atomDistinctClash registry (readCtx ctx) = true := by
-          unfold atomDistinctClash
-          refine Bool.or_eq_true_iff.mpr (.inr (List.any_eq_true.mpr ⟨c, mem_sortConds hc, ?_⟩))
-          simp [openSortClash, hq, pairwiseDistinct, hn, isApp, GTermPattern.freshCeil,
-            GTermPattern.freshCeilList]
-        rw [leafCloses_eq]
-        simp [hcl]
-      · -- a rule head: its table's variants both have a head
-        obtain ⟨r, hrf⟩ := G.hasRule_iff.mp hr
-        obtain ⟨hrm, rfl⟩ := G.ruleFor_some hrf
-        obtain ⟨-, har, htab⟩ := hG.ruleHead r hrm
-        obtain ⟨d, hd⟩ := hG.rhs r hrm
-        obtain ⟨-, -, hdn⟩ := hG.rhsHead d (G.isRhsHead_of_mem hrm hd)
-        have hcl : variantSortClash registry (readCtx ctx) = true := by
-          unfold variantSortClash
-          refine List.any_eq_true.mpr ⟨c, mem_sortConds hc, ?_⟩
-          simp only [hq, hwf.1.trans har, htab]
-          simp [GroundRules.ruleVariants, variantArgHead, hd, hdn, headOf, GroundRules.bareApp]
-        rw [leafCloses_eq]
-        simp [hcl]
 
 /-! ## The split by the variants of a rule head is a move -/
 
@@ -1163,12 +1069,13 @@ theorem groundOccurs {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {ctx 
 progress cases or is a residual case** (`GroundResidual`), over a carrier with ground equations
 over a base with heads `B` (`GroundHeads`), in a well-formed context without destructors, from a
 supply that bounds it, where every equation that fails is between sides the definitions leave
-alone (`resolved_of_eager`, with the closers of sort conditions at the ground heads,
-`sortsClosed_of_ground`): `equation_of_noMove`, whose two kinds of equation the moves and closers
-at the ground heads answer (`groundStep`, `groundOccurs`) where no side is at one of the base's
-heads, and the base's progress cases answer otherwise (`hbase`, `hbaseOccurs`, which read the
-same induction).  Over a base without heads of its own, every such equation is a residual case
-(`groundEquation_of_failure_free`). -/
+alone (`hres`: where the search substitutes definitions, outside a sorted metavariable whose sort
+condition is a residual case, `equation_residual`; or with the closers of sort conditions at the
+ground heads, `groundEquation_of_failure`): `equation_of_noMove`, whose two kinds of equation the
+moves and closers at the ground heads answer (`groundStep`, `groundOccurs`) where no side is at
+one of the base's heads, and the base's progress cases answer otherwise (`hbase`, `hbaseOccurs`,
+which read the same induction).  Over a base without heads of its own, every such equation is a
+residual case (`groundEquation_of_failure_free`, in `GroundFailures.lean`). -/
 theorem groundEquation_of_noMove {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
     {ctx : Ctx Sig} {memo : Memo Sig} {next : Supply} {G : GroundRules Sig.toGTermSignature}
     {B : Sig.FunSym → Bool} (hG : GroundHeads registry.theory G B) {Res : Prop}
@@ -1219,99 +1126,5 @@ theorem groundEquation_of_noMove {registry : GRuleRegistry Sig} {D : CriteriaDat
         cases hf : B f
         · rfl
         · exact absurd ⟨f, as, h, hf⟩ hB)
-
-/-- **The sort conditions of a leaf without destructors over a carrier with ground equations are
-judged by the closers**, where those at the base's heads are (`hbase`): at a ground head, by
-`leafCloses_of_groundSortUndecided`. -/
-theorem sortsClosed_of_ground {registry : GRuleRegistry Sig} {G : GroundRules Sig.toGTermSignature}
-    {B : Sig.FunSym → Bool} (hG : GroundHeads registry.theory G B) {ctx : Ctx Sig}
-    (hsh : Passes ShapeTest.scope ctx)
-    (hbase : ∀ c, Constraint.termCondition c ∈ readCtx ctx → SortUndecided registry ctx c →
-      SortAtBase registry B ctx c → leafCloses registry ctx = true) :
-    SortsClosed registry ctx := fun c hc hu => by
-  by_cases hB : SortAtBase registry B ctx c
-  · exact hbase c hc hu hB
-  · exact leafCloses_of_groundSortUndecided hG hsh hc hu hB
-
-/-! ## The failures of the solved check at the ground heads -/
-
-/-- **A sort failure is closed**, over a carrier with ground equations, at a leaf without
-destructors, where the sort conditions at the base's heads are (`hbase`): a sort condition of the
-leaf it does not meet is closed by the closers of names and argument-wise heads
-(`leafCloses_of_sort`) or by those at the ground heads (`leafCloses_of_groundSortUndecided`).  The
-case of `sort` in `SearchReachable.move_of_unsolved`, after `sort_of_firstFailure`. -/
-theorem leafCloses_of_groundSort {registry : GRuleRegistry Sig}
-    {G : GroundRules Sig.toGTermSignature} {B : Sig.FunSym → Bool}
-    (hG : GroundHeads registry.theory G B) {ctx : Ctx Sig}
-    (hsh : Passes ShapeTest.scope ctx) {cert : Certificate Sig}
-    {c : GTermCondition Sig.toGTermSignature} (hc : Constraint.termCondition c ∈ readCtx ctx)
-    (hm : sortMet (View.of registry (readCtx ctx) cert) c = false)
-    (hbase : ∀ c, Constraint.termCondition c ∈ readCtx ctx → SortUndecided registry ctx c →
-      SortAtBase registry B ctx c → leafCloses registry ctx = true) :
-    leafCloses registry ctx = true :=
-  leafCloses_of_sort' hc hm (sortsClosed_of_ground hG hsh hbase)
-
-/-- **An equation failure at a leaf without a move is answered by the base's progress cases or is
-a residual case**, over a carrier with ground equations over a base with heads `B`, where the
-search substitutes definitions: the case of `equation` in `SearchReachable.move_of_unsolved`.  The
-equation's sides are left alone by the definitions (`resolved_of_eager`, whose sort conditions the
-closers at the ground heads judge, and the base's at its heads, `hbaseSort`), so
-`groundEquation_of_noMove` applies. -/
-theorem groundEquation_of_failure {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
-    {lemmas : List (NNFFormula Sig)} {G : GroundRules Sig.toGTermSignature}
-    {B : Sig.FunSym → Bool} (hG : GroundHeads registry.theory G B)
-    (he : D.eagerSubstitution = true) {l : OpenLeaf Sig}
-    (hb : l.next.Bounds l.ctx) (hsh : Passes ShapeTest.scope l.ctx)
-    (hopen : leafCloses registry l.ctx = false)
-    (hm : acceptedMoves registry D l.ctx l.memo l.next = []) {cert : Certificate Sig}
-    {a b : Sig.GTermPattern}
-    (hff : firstFailure registry D lemmas l.ctx cert l.next = some (.equations (.equation a b)))
-    {Res : Prop}
-    (hbaseSort : ∀ c, Constraint.termCondition c ∈ readCtx l.ctx →
-      SortUndecided registry l.ctx c → SortAtBase registry B l.ctx c →
-      leafCloses registry l.ctx = true)
-    (hbase : ∀ n, (∀ k < n, ∀ p q, Constraint.eqTerm p q ∈ readCtx l.ctx →
-        equated registry (ctxDefs registry.theory (readCtx l.ctx))
-          ((ctxDefs registry.theory (readCtx l.ctx)).length + 1) p q = false →
-        sizeOf (resolvedIn registry l.ctx p) + sizeOf (resolvedIn registry l.ctx q) ≤ k → Res) →
-      ∀ p q, Constraint.eqTerm p q ∈ readCtx l.ctx →
-        equated registry (ctxDefs registry.theory (readCtx l.ctx))
-          ((ctxDefs registry.theory (readCtx l.ctx)).length + 1) p q = false →
-        resolvedIn registry l.ctx p = p → resolvedIn registry l.ctx q = q →
-        checkDecomposeTermEqReduction registry l.next l.ctx p q = none →
-        HeadsClash registry l.ctx p q = false →
-        (∃ f as, (p = .func f as ∨ q = .func f as) ∧ B f = true) →
-        sizeOf p + sizeOf q ≤ n → Res)
-    (hbaseOccurs : ∀ m R, (Constraint.eqTerm (.metaVar m) R ∈ readCtx l.ctx ∨
-        Constraint.eqTerm R (.metaVar m) ∈ readCtx l.ctx) →
-      equated registry (ctxDefs registry.theory (readCtx l.ctx))
-        ((ctxDefs registry.theory (readCtx l.ctx)).length + 1) (.metaVar m) R = false →
-      resolvedIn registry l.ctx (.metaVar m) = .metaVar m → resolvedIn registry l.ctx R = R →
-      R ≠ .metaVar m → occursPair registry.theory.argwise (.metaVar m) R = false →
-      (∃ f as, R = .func f as ∧ B f = true) → Res)
-    (hground : GroundResidual registry l.ctx l.memo → Res) : Res := by
-  obtain ⟨hab, hne⟩ := equation_of_firstFailure hff
-  exact groundEquation_of_noMove hG hm hopen hsh hb
-    (fun _ _ hp hne' => resolved_of_eager he (sortsClosed_of_ground hG hsh hbaseSort) hopen hm hp
-      hne')
-    hbase hbaseOccurs hground _ a b hab hne le_rfl
-
-/-- **Over a base without heads of its own, an equation failure at a leaf without a move is a
-residual case** (`groundEquation_of_failure`, whose hooks at the base's heads are vacuous), as for
-`builtins: signing` over free constructors. -/
-theorem groundEquation_of_failure_free {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
-    {lemmas : List (NNFFormula Sig)} {G : GroundRules Sig.toGTermSignature}
-    (hG : GroundHeads registry.theory G fun _ => false)
-    (he : D.eagerSubstitution = true) {l : OpenLeaf Sig}
-    (hb : l.next.Bounds l.ctx) (hsh : Passes ShapeTest.scope l.ctx)
-    (hopen : leafCloses registry l.ctx = false)
-    (hm : acceptedMoves registry D l.ctx l.memo l.next = []) {cert : Certificate Sig}
-    {a b : Sig.GTermPattern}
-    (hff : firstFailure registry D lemmas l.ctx cert l.next = some (.equations (.equation a b))) :
-    GroundResidual registry l.ctx l.memo :=
-  groundEquation_of_failure hG he hb hsh hopen hm hff
-    (fun _ _ _ h => absurd h not_sortAtBase_nil)
-    (fun _ _ _ _ _ _ _ _ _ _ ⟨_, _, _, h⟩ _ => nomatch h)
-    (fun _ _ _ _ _ _ _ _ ⟨_, _, _, h⟩ => nomatch h) id
 
 end Tamalean.Core.Refutation.Search

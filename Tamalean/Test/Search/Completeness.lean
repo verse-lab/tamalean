@@ -697,6 +697,24 @@ info: 'Tamalean.Core.Refutation.Search.equation_of_noMove' depends on axioms: [p
 #print axioms equation_of_noMove
 
 /--
+info: 'Tamalean.Core.Refutation.Search.resolved_or_sortedUnmet' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms resolved_or_sortedUnmet
+
+/--
+info: 'Tamalean.Core.Refutation.Search.equation_residual' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms equation_residual
+
+/--
+info: 'Tamalean.Core.Refutation.Search.groundEquation_of_noMove' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms groundEquation_of_noMove
+
+/--
 info: 'Tamalean.Core.Refutation.Search.groundEquation_of_failure' depends on axioms: [propext, Classical.choice, Quot.sound]
 -/
 #guard_msgs in
@@ -2422,6 +2440,21 @@ example {Sig : GProtocolSignature} {registry : GRuleRegistry Sig}
       BuiltFromSolved registry D lemmas ctx₀ l w rz → RealizedResidual registry D →
       CtxRealized registry (traceOfD registry w) l.ctx.withoutLast :=
   fun S hlem hB _ => old S hlem hB
+
+open Tamalean.Core.Refutation.Checker Tamalean.Core.Refutation.SolvedForm in
+/-- **The gap `equation` as main stated it gives the narrowed one**: the narrowing adds only the
+premise `EquationResidual`. -/
+example {Sig : GProtocolSignature} {registry : GRuleRegistry Sig}
+    (old : MovesAt registry fun f => ∃ a b, f = .equations (.equation a b)) :
+    ∀ {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig}
+      {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
+      {F : DeductionOrder.FreshRequirements registry R.deduction.deduction},
+      Scope registry D ctx₀ heads R F → ∀ {l : OpenLeaf Sig}, OpenReachable registry D ctx₀ l →
+      EquationResidual registry l → ∀ {a b : Sig.GTermPattern},
+      leafFailure registry D lemmas l = .ok (some (.equations (.equation a b))) →
+        HasMove registry D l := by
+  intro _ _ _ _ _ _ S _ ho _ _ _ hf
+  exact old S ho ⟨_, _, rfl⟩ hf
 
 /-- info: (7, 0) -/
 #guard_msgs in
