@@ -177,8 +177,8 @@ structure StateSpec (registry : GRuleRegistry Sig) (D : CriteriaData Sig) where
   /-- Their value at the root, the context `ctx` with its supply `next` and the bookkeeping
   `memo`. -/
   root : Supply → Ctx Sig → Memo Sig → T
-  /-- Their value at the case `c` of the move `r` taken at the state, where the move leaves the
-  path's bookkeeping `memo` (`Memo.step`). -/
+  /-- Their value at the case `c` of the move `r` taken at the state, where the path's bookkeeping
+  is `memo` (`Memo.step`, with the case's own equations: `Memo.atCase`). -/
   update : SearchState Sig T → Reduction Sig → Memo Sig → Supply × Ctx Sig → T
   /-- What ties them to the context and the path. -/
   Inv : SearchState Sig T → Prop
@@ -190,8 +190,10 @@ structure StateSpec (registry : GRuleRegistry Sig) (D : CriteriaData Sig) where
     (c : Supply × Ctx Sig), Inv S →
     ((r, cases) ∈ acceptedMoves registry D S.ctx S.memo S.next ∨
       RoundMove registry S.next S.ctx (r, cases)) → c ∈ cases →
-    Inv ⟨c.1, c.2, Memo.step registry D S.ctx S.memo r S.next,
-      update S r (Memo.step registry D S.ctx S.memo r S.next) c⟩
+    Inv ⟨c.1, c.2,
+      Memo.atCase registry D S.next S.ctx (Memo.step registry D S.ctx S.memo r S.next) r c,
+      update S r
+        (Memo.atCase registry D S.next S.ctx (Memo.step registry D S.ctx S.memo r S.next) r c) c⟩
   /-- The contradiction test at the state. -/
   contradiction? : SearchState Sig T → Option (Plan Sig) :=
     fun S => Search.contradiction? registry D S.next S.ctx
@@ -233,9 +235,11 @@ variable {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
   ⟨next, ctx, memo, X.root next ctx memo⟩
 
 /-- **The state at the case `c` of the move `r`** taken at `S`, where the move leaves the path's
-bookkeeping `memo` (`Memo.step`, which the move computes once for all its cases). -/
+bookkeeping `memo` (`Memo.step`, which the move computes once for all its cases): the case's
+bookkeeping has the equations the case added among the source cases' (`Memo.atCase`). -/
 @[expose] def StateSpec.after (X : StateSpec registry D) (S : SearchState Sig X.T)
     (r : Reduction Sig) (memo : Memo Sig) (c : Supply × Ctx Sig) : SearchState Sig X.T :=
+  let memo := Memo.atCase registry D S.next S.ctx memo r c
   ⟨c.1, c.2, memo, X.update S r memo c⟩
 
 /-! ## The reduction monad -/
@@ -252,12 +256,16 @@ instance {T : Type} : Monad (Red Sig T) where
 /-- **The one primitive: the move `m` taken at the state's context**, with its cases as the checker
 gave them to the search (`m.2`, which the checker computed for the step's decision: today's
 `prunedCasesR`, or `prunedCases` for the moves that do not read the criteria): one case of the
-tree for each, open, with the state at the case, the path's bookkeeping updated once
-(`Memo.step`).  A case the checker closes is not among them. -/
+tree for each, open, with the state at the case (`StateSpec.after`), the path's bookkeeping
+updated once (`Memo.step`), and whether the cases record their equations decided once
+(`Memo.recordsCases`).  A case the checker closes is not among them. -/
 @[expose] def Red.apply (X : StateSpec registry D) (m : Reduction Sig × List (Supply × Ctx Sig)) :
     Red Sig X.T Unit := fun S =>
   let memo := Memo.step registry D S.ctx S.memo m.1 S.next
-  .reduce S.next S.ctx m.1 m.2 (m.2.map fun c => .open ((), X.after S m.1 memo c))
+  let record := memo.recordsCases registry D S.next S.ctx m.1
+  .reduce S.next S.ctx m.1 m.2 (m.2.map fun c =>
+    let memo := memo.atCaseIf record S.ctx c
+    .open ((), ⟨c.1, c.2, memo, X.update S m.1 memo c⟩))
 
 /-! ## The step -/
 
@@ -429,7 +437,7 @@ theorem substRound_allOpen {α : Type} (X : StateSpec registry D) (ctx₀ : Ctx 
           refine .reduce fun t ht => ?_
           obtain ⟨c, -, rfl⟩ := List.mem_map.mp ht
           refine (substRound_allOpen X ctx₀ k hk _ ds _).mono fun p hp => Nat.le_trans ?_ hp
-          simp only [StateSpec.after, Memo.step, hf, ite_true]
+          simp only [StateSpec.after, Memo.atCase_freeRun, Memo.step, hf, ite_true]
           omega
         · exact hk S
 
@@ -451,7 +459,7 @@ theorem simplifyN_allOpen (X : StateSpec registry D) :
           obtain ⟨c, -, rfl⟩ := List.mem_map.mp ht
           refine (substRound_allOpen X _ _ (simplifyN_allOpen X n) _ _ _).mono
             fun p hp => Nat.le_trans ?_ hp
-          simp only [StateSpec.after, Memo.step, hf, ite_true]
+          simp only [StateSpec.after, Memo.atCase_freeRun, Memo.step, hf, ite_true]
           omega
         · exact .open (Nat.le_refl _)
       · exact .open (Nat.le_refl _)

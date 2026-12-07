@@ -118,8 +118,9 @@ structure Candidate (Sig : GProtocolSignature) where
   logs it). -/
   hypothesis : Bool := false
   /-- **The move unifies a source case with its use**: it works on an equation or a sort
-  condition that a case of a graph source (a model's table entry among them) added where the
-  search used the source, or that such a move added (`Search.Memo.caseTarget`).  Tamarin unifies
+  condition that the path's case of a graph source (a model's table entry among them) added where
+  the search used the source, or that the path's case of such a move added
+  (`Search.Memo.caseTarget`).  Tamarin unifies
   a source case's substitution as it applies the source, with a case per unifier
   (`solveSubstEqs SplitNow`).  Computed only for a heuristic that reads it
   (`Heuristic.readsSourceCases`). -/
