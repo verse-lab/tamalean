@@ -2560,12 +2560,67 @@ example {registry : GRuleRegistry Sig}
 
 end GroundAsMain
 
+section TraceAsMain
+
+open Tamalean.Core.Witness Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
+  Tamalean.Core.Refutation.SolvedForm
+
+variable {Sig : GProtocolSignature}
+
+/-- The residual case of a leaf that fails only the trace check, as main states it before the
+split by criteria: a carrier without the construction's facts, at a trace that fails one of them. -/
+inductive MainTraceResidual (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
+    (l : OpenLeaf Sig) : Prop where
+  | facts (cert : Certificate Sig) : certificate registry l = .ok cert →
+      (replayD registry (laidTrace registry l.ctx cert)).isSome = true →
+      freshUniqueB (labelsD registry (laidTrace registry l.ctx cert)) = true →
+      pairwiseOrderedB (mergedPairB isKUFact) (views registry (laidTrace registry l.ctx cert)) =
+        true →
+      nonRedundantB registry D (laidTrace registry l.ctx cert) = false →
+      ¬ TermFacts registry → MainTraceResidual registry D l
+
+/-- Each narrowed residual case is main's: each names a criterion the trace fails, so the trace
+fails the criteria; `pairing` adds a collapsed premise (`CoerceCollapsed`). -/
+theorem MainTraceResidual.of_narrowed {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+    {l : OpenLeaf Sig} (h : TraceResidual registry D l) : MainTraceResidual registry D l := by
+  cases h with
+  | pairing cert hc hrep hfr hku hp _ hT =>
+      exact .facts cert hc hrep hfr hku (by simp [nonRedundantB, hp]) hT
+  | freshNames cert hc hrep hfr hku hD hf hT =>
+      exact .facts cert hc hrep hfr hku (by simp [nonRedundantB, hD, hf]) hT
+  | kdMerge cert hc hrep hfr hku hD hf hT =>
+      exact .facts cert hc hrep hfr hku (by simp [nonRedundantB, hD, hf]) hT
+  | deconstructionFirst cert hc hrep hfr hku hD hf hT =>
+      exact .facts cert hc hrep hfr hku (by simp [nonRedundantB, hD, hf]) hT
+
+/-- **The gap `trace` as main stated it gives the narrowed one**: the narrowing splits main's
+residual case `facts` by the criterion the trace fails, and adds to pairing's a collapsed premise
+(`CoerceCollapsed`). -/
+example {registry : GRuleRegistry Sig}
+    (old : ∀ {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig}
+      {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
+      {F : DeductionOrder.FreshRequirements registry R.deduction.deduction},
+      Scope registry D ctx₀ heads R F → ∀ {l : OpenLeaf Sig}, OpenReachable registry D ctx₀ l →
+      MainTraceResidual registry D l → ∀ {why : String},
+      leafFailure registry D lemmas l = .ok (some (.trace why)) → HasMove registry D l) :
+    ∀ {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig}
+      {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
+      {F : DeductionOrder.FreshRequirements registry R.deduction.deduction},
+      Scope registry D ctx₀ heads R F → ∀ {l : OpenLeaf Sig}, OpenReachable registry D ctx₀ l →
+      TraceResidual registry D l → ∀ {why : String},
+      leafFailure registry D lemmas l = .ok (some (.trace why)) → HasMove registry D l := by
+  intro _ _ _ _ _ _ S _ ho hr _ hf
+  exact old S ho (.of_narrowed hr) hf
+
+end TraceAsMain
+
 open Tamalean.Core.Witness Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
   Tamalean.Core.Refutation.SolvedForm in
 /-- **The gap `trace` as main stated it gives the narrowed one**: main's residual cases, stated
 here as they were, were `facts`, a carrier without the construction's facts, and `rules`, a rule
 that fails deconstruction before construction's check of one rule
-(`DeconstructionFirst.ruleOkB`); the narrowing keeps `facts` as it was, and drops `rules`. -/
+(`DeconstructionFirst.ruleOkB`); the narrowing kept `facts` as it was, and dropped `rules`, and
+`facts` has since been split by criterion (`MainTraceResidual.of_narrowed`). -/
 example {Sig : GProtocolSignature} {registry : GRuleRegistry Sig}
     (old : ∀ {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig}
       {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
@@ -2588,7 +2643,7 @@ example {Sig : GProtocolSignature} {registry : GRuleRegistry Sig}
       TraceResidual registry D l → ∀ {why : String},
       leafFailure registry D lemmas l = .ok (some (.trace why)) → HasMove registry D l := by
   intro _ _ _ _ _ _ S _ ho hr _ hf
-  cases hr with
+  cases MainTraceResidual.of_narrowed hr with
   | facts cert hc hrep hfr hku hnr hT => exact old S ho ⟨cert, hc, hrep, hfr, hku, hnr, .inl hT⟩ hf
 
 section ReducibleAsMain

@@ -153,9 +153,10 @@ example : equated registry (ctxDefs registry.theory []) ((ctxDefs registry.theor
   decide +kernel
 
 /-- The carrier lacks the construction's facts (`SolvedForm.TermFacts`), since normalization does
-not commute with `exp` (above): a leaf of WireGuard that fails only the trace check is the residual
-case of `CarrierGaps.trace` (`TraceResidual.facts`) wherever the trace read off it fails the
-criteria. -/
+not commute with `exp` (above): a leaf of WireGuard that fails only the trace check is a residual
+case of `CarrierGaps.trace` (`TraceResidual`) wherever the trace read off it fails fresh names,
+the `KD` merge or deconstruction before construction (`freshNames`, `kdMerge`,
+`deconstructionFirst`), and where it fails pairing at a collapsed premise (`pairing`, below). -/
 example : ¬ SolvedForm.TermFacts registry := fun h => by
   have := h.constructorsNormal .exp rfl [gx, .func .one []]
   revert this
@@ -166,9 +167,21 @@ one rule (`DeconstructionFirst.ruleOkB`), which the completeness statements do n
 of the criteria on the trace read off a leaf reads normal deduction's requirements, which admit
 these rules as the deconstruction rules of the theory's symbols `exp`, `mult` and `inv`
 (`SolvedForm.kd_reader_of_termFacts`).  A carrier with the construction's facts has no such
-symbol, so the rules are part of the case `TraceResidual.facts`. -/
+symbol, so the rules are part of the case `TraceResidual.deconstructionFirst`. -/
 example : (registry.rules.filter fun lr => !DeconstructionFirst.ruleOkB registry.rules lr).map
     (·.name) = ["d_exp_0", "d_exp_1", "d_mult_0", "d_mult_1", "d_inv_0"] := by
+  decide +kernel
+
+/-- **Pairing over WireGuard's carrier is a residual case only at a collapsed premise**
+(`TraceResidual.pairing`, `CoerceCollapsed`): an application of `exp`, at which the carrier is not
+argument-wise, can normalize to a pair, `exp(<'a', 'b'>, one)` to `<'a', 'b'>`, so a `coerce`
+whose premise resolves to such an application concludes a pair on the trace while the forbidden
+pattern of pairing reads the premise's head `exp`.  A premise that resolves to a pair, or to a
+variable whose definition is one, meets that pattern, which closes the leaf
+(`SolvedForm.SolvedLaid.noTransparentCoerce_or_collapsed`). -/
+example : registry.theory.normTerm
+      (.func .exp [.func .pair [.const "a", .const "b"], .func .one []]) =
+    .func .pair [.const "a", .const "b"] := by
   decide +kernel
 
 /-! ## What the progress cases at the ground equation's heads read
