@@ -40,12 +40,13 @@ heads, and the cases at the level of the check's failures, are in `GroundFailure
   applications the leaf says are irreducible only, such as `?z = verify(?s, <?z, ?w>, pk(?k))`
   with `verify(…)` irreducible, meets the occurs check that looks inside such applications
   (`occursClash`, `leafCloses_of_occursPairIn`).  What is left: a side the path split already,
-  whose case the proof does not track; a side an irreducible pattern denotes only modulo the
-  theory; and a metavariable inside a term below a ground head that the search does not split,
-  below a head that is neither argument-wise nor an application the leaf says is irreducible,
-  such as `?0 = verify(?1, ?2, exp(?0, ?3), ?4)` with only `verify(…)` irreducible.  These three
-  cases (`GroundResidual.split`, `.coveredModulo`, `.occursUnmarked`) are the gaps left open on
-  equations at the ground heads.
+  whose case the proof does not track; and a metavariable inside a term below a ground head that
+  the search does not split, below a head that is neither argument-wise nor an application the
+  leaf says is irreducible, such as `?0 = verify(?1, ?2, exp(?0, ?3), ?4)` with only `verify(…)`
+  irreducible.  These two cases (`GroundResidual.split`, `.occursUnmarked`) are gaps left open on
+  equations at the ground heads.  A third, a side an irreducible pattern denotes only modulo the
+  theory (`CoveredModulo`), goes to a hook of its own: `Completeness.lean` reads it as a residual
+  case of the normal-form conditions (`CoveredModulo.substitutedResidual`).
 
 A normal-form condition the leaf does not meet is the third kind (`groundNormal_of_failure`, in
 `GroundNormalForms.lean`, over a base without heads of its own).
@@ -548,22 +549,44 @@ theorem irreducibleEq_accept_or {registry : GRuleRegistry Sig} {D : CriteriaData
 
 /-! ## The equations at the ground heads -/
 
-/-- **What the moves and closers at the ground heads leave**, at a leaf without a move: an
+/-- **An irreducible pattern of the leaf denotes the side `s` of an equation that fails only modulo
+the theory**, at a rule head: the condition `irreducible f(is)` of the leaf, after the
+definitions, has the side's value (`sameValue`) without being the side, so the search neither
+splits the side again nor do the closers by heads, which compare patterns as they stand, read it.
+The side is an open normal form, as every side of an equation of a leaf in normal form is
+(`EqSidesNormal`), so the irreducible pattern after the definitions is not one
+(`eq_of_sameValue_normPat`): two open normal forms equal modulo the theory are one pattern.  Its
+head is the side's, a rule head, which has a table of variants (`GroundHeads.ruleHead`).  Example:
+below `irreducible (verify(?0, ?1, pk(?2)))`, the definitions `?2 = exp(?3, ?4)` and
+`?3 = exp(?5, inv(?4))` resolve `?2` to `exp(exp(?5, inv(?4)), ?4)`, whose open normal form is
+`?5`.  The moves and closers at the ground heads hand it to a hook of its own
+(`groundEquation_of_noMove`); where the search has no move, it is a residual case of the
+normal-form conditions (`CoveredModulo.substitutedResidual`, in `Completeness.lean`): the
+definitions in the example are not substituted as far as the search substitutes them. -/
+structure CoveredModulo (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (s : Sig.GTermPattern)
+    (f : Sig.FunSym) (is : List Sig.GTermPattern) : Prop where
+  /-- The leaf marks the application irreducible. -/
+  irreducible : Constraint.irreducible (.func f is) ∈ ctx
+  /-- The definitions leave the side alone. -/
+  side : resolvedIn registry ctx s = s
+  /-- The application after the definitions has the side's value modulo the theory. -/
+  same : sameValue registry.theory s (resolvedIn registry ctx (.func f is)) = true
+  /-- It is not the side. -/
+  ne : resolvedIn registry ctx (.func f is) ≠ s
+  /-- It is no open normal form. -/
+  unnormal : normPat registry.theory (resolvedIn registry ctx (.func f is)) ≠
+    resolvedIn registry ctx (.func f is)
+  /-- Its head has a table of variants at its arity. -/
+  tabled : (variantsOf registry.theory f is.length).isSome = true
+
+/-- **What the moves and closers at the ground heads leave**, at a leaf without a move, but a side
+an irreducible pattern denotes only modulo the theory (`CoveredModulo`, a hook of its own): an
 equation of the leaf that fails and is one of these.
 
 * **`split`**: the search split the equation by the variants of its side `l` on the path already
   (`Memo.variantSplit`), so it does not split it again.  The leaf has the case the path took,
   which, substituted as the path substituted the context, the proof here does not track: the gap
   of a path invariant, not of a move.
-* **`coveredModulo`**: an irreducible pattern of the leaf denotes the side `l` only modulo the
-  theory (`sameValue`, not one pattern after the definitions), so the search neither splits the
-  side again nor do the closers by heads, which compare patterns as they stand, read it.  The
-  side is an open normal form, as every side of an equation of a leaf in normal form is
-  (`EqSidesNormal`), so the irreducible pattern after the definitions is not one
-  (`eq_of_sameValue_normPat`): two open normal forms equal modulo the theory are one pattern.
-  Example: below `irreducible (verify(?0, ?1, pk(?2)))`, the definitions `?2 = exp(?3, ?4)` and
-  `?3 = exp(?5, inv(?4))` resolve `?2` to `exp(exp(?5, inv(?4)), ?4)`, whose open normal form is
-  `?5`.
 * **`occursUnmarked`**: a metavariable equated with a term `R` that has it inside, and that the
   search does not split: `R` is an application of a head without a table, or an irreducible
   pattern of the leaf denotes it.  The occurs check follows the metavariable below argument-wise
@@ -584,12 +607,6 @@ inductive GroundResidual (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : 
       equated registry (ctxDefs registry.theory (readCtx ctx))
         ((ctxDefs registry.theory (readCtx ctx)).length + 1) l r = false →
       (l, r) ∈ memo.variantSplit → GroundResidual registry ctx memo
-  | coveredModulo (l i : Sig.GTermPattern) :
-      Constraint.irreducible i ∈ ctx → resolvedIn registry ctx l = l →
-      sameValue registry.theory l (resolvedIn registry ctx i) = true →
-      resolvedIn registry ctx i ≠ l →
-      normPat registry.theory (resolvedIn registry ctx i) ≠ resolvedIn registry ctx i →
-      GroundResidual registry ctx memo
   | occursUnmarked (m : TermMetaId) (R : Sig.GTermPattern) :
       (Constraint.eqTerm (.metaVar m) R ∈ readCtx ctx ∨
         Constraint.eqTerm R (.metaVar m) ∈ readCtx ctx) →
@@ -703,6 +720,32 @@ theorem of_irreducibleCover {T : GTheory Sig} {ctx : Ctx Sig}
   | func f is => exact ⟨f, is, rfl, by simpa using hp⟩
   | _ => simp at hp
 
+/-- **An irreducible application that denotes a rule head's application only modulo the theory has
+a table at its arity**: the two have one head (`sameValue`), whose arity is the rule's
+(`GroundHeads.ruleHead`), at which it has the rule's table. -/
+theorem tabled_of_sameValue {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+    {G : GroundRules Sig.toGTermSignature} {B : Sig.FunSym → Bool}
+    (hG : GroundHeads registry.theory G B) (hsh : Passes ShapeTest.scope ctx)
+    {r₀ : GRewriteRule Sig.toGTermSignature} (hr₀ : r₀ ∈ G.rules) {as : List Sig.GTermPattern}
+    {h : Sig.FunSym} {is : List Sig.GTermPattern} (hi : Constraint.irreducible (.func h is) ∈ ctx)
+    (hsv : sameValue registry.theory (.func r₀.head as) (resolvedIn registry ctx (.func h is)) =
+      true)
+    (hne : resolvedIn registry ctx (.func h is) ≠ .func r₀.head as) :
+    (variantsOf registry.theory h is.length).isSome = true := by
+  have hres : resolvedIn registry ctx (.func h is) =
+      .func h (is.map (resolvedIn registry ctx)) := resolveN_func_map _ h is
+  have hh : r₀.head = h := by
+    unfold sameValue at hsv
+    rw [Bool.or_eq_true, Bool.and_eq_true] at hsv
+    rcases hsv with hsv | ⟨hsv, -⟩
+    · exact absurd (of_decide_eq_true hsv).symm hne
+    · rw [hres] at hsv
+      simpa [patHead] using hsv
+  subst hh
+  obtain ⟨-, har, htab⟩ := hG.ruleHead r₀ hr₀
+  rw [GTermPattern.length_of_scope (hsh _ hi), har, htab]
+  rfl
+
 /-- **Two irreducible applications of one symbol that the sides of an equation that fails are**:
 the search's decomposition of them (`irreducibleEq`) is a move, or the leaf has every equation of
 their arguments, one of which fails, and is smaller (`ih`): where none fails, the applications are
@@ -770,20 +813,22 @@ theorem groundSameHead {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {ct
       cases hne
 
 /-- **An equation that fails, one side of which is an application of a rule head, has a move, is
-closed, or is a residual case** (`GroundResidual`, which `hground` reads as the result `Res`), at
-a leaf the leaf test leaves open, whose equations that fail are between sides the definitions
-leave alone, the other side no metavariable and at none of the base's heads.  The search's split
-by the side's variants is a move unless an irreducible pattern of the leaf denotes the side or
-the path split it (`ruleSplit_absurd`).  Where an irreducible application is the side, the closer
-by heads closes an other side that is a name, an application of an argument-wise symbol, a
-constant of a right-hand side or an irreducible application of another rule head
-(`leafCloses_of_irreducibleSide`); an other side at a rule head is split by its own variants;
-two irreducible applications of one rule head are decomposed, or a smaller equation of their
-arguments fails (`groundSameHead`, `ih`). -/
+closed, or is a residual case** (`GroundResidual`, which `hground` reads as the result `Res`, or
+`CoveredModulo`, which `hcovered` reads), at a leaf the leaf test leaves open, whose equations
+that fail are between sides the definitions leave alone, the other side no metavariable and at
+none of the base's heads.  The search's split by the side's variants is a move unless an
+irreducible pattern of the leaf denotes the side or the path split it (`ruleSplit_absurd`); one
+that denotes it only modulo the theory is `CoveredModulo`.  Where an irreducible application is
+the side, the closer by heads closes an other side that is a name, an application of an
+argument-wise symbol, a constant of a right-hand side or an irreducible application of another
+rule head (`leafCloses_of_irreducibleSide`); an other side at a rule head is split by its own
+variants; two irreducible applications of one rule head are decomposed, or a smaller equation of
+their arguments fails (`groundSameHead`, `ih`). -/
 theorem groundRuleSide {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply} {G : GroundRules Sig.toGTermSignature}
     {B : Sig.FunSym → Bool} (hG : GroundHeads registry.theory G B) {Res : Prop}
     (hground : GroundResidual registry ctx memo → Res)
+    (hcovered : ∀ s f is, CoveredModulo registry ctx s f is → Res)
     (hm : acceptedMoves registry D ctx memo next = [])
     (hlc : leafCloses registry ctx = false) (hsh : Passes ShapeTest.scope ctx)
     (hnorm : EqSidesNormal registry ctx)
@@ -921,10 +966,13 @@ theorem groundRuleSide {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {ct
                             hcovr hcov hir hil hl'.symm fun p q hp hq hs => ih p q hp hq ?_
                           omega
                       · exact hclose (.inr (.inr ⟨_, js, hi', hir, hgf⟩)) hi hil
-                    · exact hground (.coveredModulo _ _ hi' hrr hsv' hir fun hfix =>
-                        hir (eq_of_sameValue_normPat hsv' hrN hfix).symm)
-      · exact hground (.coveredModulo l _ hi hlr hsv hil fun hfix =>
-          hil (eq_of_sameValue_normPat hsv hlN hfix).symm)
+                    · exact hcovered _ _ _ ⟨hi', hrr, hsv', hir,
+                        fun hfix => hir (eq_of_sameValue_normPat hsv' hrN hfix).symm,
+                        tabled_of_sameValue hG hsh hr₁m hi' (by rw [hg]; exact hsv')
+                          (by rw [hg]; exact hir)⟩
+      · exact hcovered l _ _ ⟨hi, hlr, hsv, hil,
+          fun hfix => hil (eq_of_sameValue_normPat hsv hlN hfix).symm,
+          tabled_of_sameValue hG hsh hr₀ hi (by rw [← hl]; exact hsv) (by rw [← hl]; exact hil)⟩
 
 /-- **An equation that fails, one side of which is the constant of a right-hand side, is closed
 or is one at a rule head**, the other side at none of the base's heads: against a name, or an
@@ -935,6 +983,7 @@ theorem groundRhsSide {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {ctx
     {memo : Memo Sig} {next : Supply} {G : GroundRules Sig.toGTermSignature}
     {B : Sig.FunSym → Bool} (hG : GroundHeads registry.theory G B) {Res : Prop}
     (hground : GroundResidual registry ctx memo → Res)
+    (hcovered : ∀ s f is, CoveredModulo registry ctx s f is → Res)
     (hm : acceptedMoves registry D ctx memo next = [])
     (hlc : leafCloses registry ctx = false) (hsh : Passes ShapeTest.scope ctx)
     (hnorm : EqSidesNormal registry ctx)
@@ -972,7 +1021,7 @@ theorem groundRhsSide {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {ctx
       | true =>
           obtain ⟨r₁, hrf⟩ := G.hasRule_iff.mp hgr
           obtain ⟨hr₁m, hg⟩ := G.ruleFor_some hrf
-          exact groundRuleSide hG hground hm hlc hsh hnorm hb horient.symm
+          exact groundRuleSide hG hground hcovered hm hlc hsh hnorm hb horient.symm
             (by rw [equated_comm]; exact hne) hrr hlr (by rw [hl]; intro m h; cases h)
             (fun g' bs' h => by rw [hl] at h; cases h; exact hcB) hr₁m (by rw [hg])
             fun p q hp hq hs => ih p q hp hq (by omega)
@@ -995,6 +1044,7 @@ theorem groundStep {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {ctx : 
     {memo : Memo Sig} {next : Supply} {G : GroundRules Sig.toGTermSignature}
     {B : Sig.FunSym → Bool} (hG : GroundHeads registry.theory G B) {Res : Prop}
     (hground : GroundResidual registry ctx memo → Res)
+    (hcovered : ∀ s f is, CoveredModulo registry ctx s f is → Res)
     (hm : acceptedMoves registry D ctx memo next = [])
     (hlc : leafCloses registry ctx = false) (hsh : Passes ShapeTest.scope ctx)
     (hnorm : EqSidesNormal registry ctx)
@@ -1043,9 +1093,10 @@ theorem groundStep {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {ctx : 
   rcases hside with rfl | rfl
   · have hqB : ∀ g bs, q = .func g bs → B g = false := fun g bs h => hnB g bs (.inr h)
     rcases hground' rfl hpass.1 with ⟨r₀, hr₀, hrf⟩ | ⟨hrh, rfl⟩
-    · exact groundRuleSide hG hground hm hlc hsh hnorm hb (.inl hp) hne hpr hqr hqm hqB hr₀
-        (by rw [hrf]) ih'
-    · exact groundRhsSide hG hground hm hlc hsh hnorm hb (.inl hp) hne hpr hqr hqm hqB hrh hfB rfl ih'
+    · exact groundRuleSide hG hground hcovered hm hlc hsh hnorm hb (.inl hp) hne hpr hqr hqm hqB
+        hr₀ (by rw [hrf]) ih'
+    · exact groundRhsSide hG hground hcovered hm hlc hsh hnorm hb (.inl hp) hne hpr hqr hqm hqB
+        hrh hfB rfl ih'
   · have hne' := (equated_comm _ _ _ _ _).symm.trans hne
     have hpB : ∀ g bs, p = .func g bs → B g = false := fun g bs h => hnB g bs (.inl h)
     have ih'' : ∀ p' q', Constraint.eqTerm p' q' ∈ readCtx ctx →
@@ -1055,10 +1106,10 @@ theorem groundStep {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {ctx : 
           sizeOf (GTermPattern.func f as) + sizeOf p → Res :=
       fun p' q' h₁ h₂ h₃ => ih' p' q' h₁ h₂ (by omega)
     rcases hground' rfl hpass.2 with ⟨r₀, hr₀, hrf⟩ | ⟨hrh, rfl⟩
-    · exact groundRuleSide hG hground hm hlc hsh hnorm hb (.inr hp) hne' hqr hpr hpm hpB hr₀
-        (by rw [hrf]) ih''
-    · exact groundRhsSide hG hground hm hlc hsh hnorm hb (.inr hp) hne' hqr hpr hpm hpB hrh hfB rfl
-        ih''
+    · exact groundRuleSide hG hground hcovered hm hlc hsh hnorm hb (.inr hp) hne' hqr hpr hpm hpB
+        hr₀ (by rw [hrf]) ih''
+    · exact groundRhsSide hG hground hcovered hm hlc hsh hnorm hb (.inr hp) hne' hqr hpr hpm hpB
+        hrh hfB rfl ih''
 
 /-- **A metavariable equated with a term that has it inside, below argument-wise heads and
 applications the leaf marks irreducible only, closes the leaf** (`occursClash`), where the two
@@ -1159,16 +1210,18 @@ theorem groundOccurs {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {ctx 
     · rfl
 
 /-- **Where the search has no move, an equation of the leaf that fails is answered by the base's
-progress cases or is a residual case** (`GroundResidual`), over a carrier with ground equations
-over a base with heads `B` (`GroundHeads`), in a well-formed context without destructors, from a
-supply that bounds it, where every equation that fails is between sides the definitions leave
-alone (`hres`: where the search substitutes definitions, outside a sorted metavariable whose sort
-condition is a residual case, `equation_residual`; or with the closers of sort conditions at the
-ground heads, `groundEquation_of_failure`): `equation_of_noMove`, whose two kinds of equation the
-moves and closers at the ground heads answer (`groundStep`, `groundOccurs`) where no side is at
-one of the base's heads, and the base's progress cases answer otherwise (`hbase`, `hbaseOccurs`,
-which read the same induction).  Over a base without heads of its own, every such equation is a
-residual case (`groundEquation_of_failure_free`, in `GroundFailures.lean`). -/
+progress cases or is a residual case** (`GroundResidual`, or a side an irreducible pattern of the
+leaf denotes only modulo the theory, `CoveredModulo`, which `hcovered` reads), over a carrier
+with ground equations over a base with heads `B` (`GroundHeads`), in a well-formed context
+without destructors, from a supply that bounds it, where every equation that fails is between
+sides the definitions leave alone (`hres`: where the search substitutes definitions, outside a
+sorted metavariable whose sort condition is a residual case, `equation_residual`; or with the
+closers of sort conditions at the ground heads, `groundEquation_of_failure`):
+`equation_of_noMove`, whose two kinds of equation the moves and closers at the ground heads answer
+(`groundStep`, `groundOccurs`) where no side is at one of the base's heads, and the base's
+progress cases answer otherwise (`hbase`, `hbaseOccurs`, which read the same induction).  Over a
+base without heads of its own, every such equation is a residual case
+(`groundEquation_of_failure_free`, in `GroundFailures.lean`). -/
 theorem groundEquation_of_noMove {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
     {ctx : Ctx Sig} {memo : Memo Sig} {next : Supply} {G : GroundRules Sig.toGTermSignature}
     {B : Sig.FunSym → Bool} (hG : GroundHeads registry.theory G B) {Res : Prop}
@@ -1199,7 +1252,8 @@ theorem groundEquation_of_noMove {registry : GRuleRegistry Sig} {D : CriteriaDat
       resolvedIn registry ctx (.metaVar m) = .metaVar m → resolvedIn registry ctx R = R →
       R ≠ .metaVar m → occursPair registry.theory.argwise (.metaVar m) R = false →
       (∃ f as, R = .func f as ∧ B f = true) → Res)
-    (hground : GroundResidual registry ctx memo → Res) :
+    (hground : GroundResidual registry ctx memo → Res)
+    (hcovered : ∀ s f is, CoveredModulo registry ctx s f is → Res) :
     ∀ n p q, Constraint.eqTerm p q ∈ readCtx ctx →
       equated registry (ctxDefs registry.theory (readCtx ctx))
         ((ctxDefs registry.theory (readCtx ctx)).length + 1) p q = false →
@@ -1208,7 +1262,7 @@ theorem groundEquation_of_noMove {registry : GRuleRegistry Sig} {D : CriteriaDat
     (fun n ih p q hp hne hpr hqr hcs hc hside hn => by
       by_cases hB : ∃ f as, (p = .func f as ∨ q = .func f as) ∧ B f = true
       · exact hbase n ih p q hp hne hpr hqr hcs hc hB hn
-      · refine groundStep hG hground hm hlc hsh hnorm hb n ih hp hne hpr hqr hcs hside
+      · refine groundStep hG hground hcovered hm hlc hsh hnorm hb n ih hp hne hpr hqr hcs hside
           (fun f as h => ?_) hn
         cases hf : B f
         · rfl

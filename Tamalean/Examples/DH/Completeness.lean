@@ -25,14 +25,15 @@ the gaps that it reaches are WireGuard's:
 * `realized`: none (`not_realizedResidual`, `refined_not_realizedResidual`);
 * `equation`: `base`, an equation that fails at `exp`, `mult`, `inv`, `one` or `DH-neutral`
   (`equationResidual_cases`); `ground`, the cases the moves and closers at `verify` and `true`
-  leave (`GroundResidual`), among them `?0 = verify(exp(?0, ?3), ?4)` (below); `sorted`, through
-  the residual cases of `sort`;
+  leave (`GroundResidual`), among them `?0 = verify(exp(?0, ?3), ?4)` (below); `sorted` and
+  `coveredModulo`, through the residual cases of `sort`;
 * `sort`: a sorted metavariable defined by a group term the search does not solve
   (`GroupUnsolved`: `unequated` and `coefficients`); not `arity` nor `otherHead`, which the kernel
   excludes (below);
-* `reducible`: only the cases eager substitution leaves (`reducibleResidual_substituted`), whose
-  `unnormal` case is not excluded, though no argument pattern of the model's tables applies `mult`
-  or `inv` (below);
+* `reducible`: only the residual cases of `sort` (`reducibleResidual_sort`): eager substitution
+  leaves only its own cases (`reducibleResidual_substituted`), and their `unnormal` case does not
+  occur, since every argument pattern of the model's tables is at heads that renaming keeps
+  (`tablesHeadsKept`);
 * `trace`: every case of `TraceResidual`, since the carrier lacks the construction's facts
   (below), with Diffie–Hellman's deconstruction rules `d_exp_0`, `d_exp_1`, `d_mult_0`,
   `d_mult_1` and `d_inv_0` in the case of deconstruction before construction.
@@ -105,9 +106,23 @@ theorem groundHeads : GroundHeads registry.theory groundRules
     funext fun f => by cases f <;> decide +kernel
   exact hB ▸ registry_groundHeads
 
+/-- **Every argument pattern of the cases of the model's tables is at heads where the carrier keeps
+a normal application under renaming** (`headsKept`): `one` and `DH-neutral` are nullary, the
+carrier is argument-wise at `sign` and `pk`, and `exp` is the head of the normal-form pattern of its
+own table, where the certificate's law `GTheory.TableHeadsKept` says so. -/
+theorem tablesHeadsKept : ∀ V ∈ registry.theory.variants, ∀ c ∈ V.cases, ∀ q ∈ c.args,
+    headsKept registry.theory q = true := by
+  have h : (registry.theory.variants.all fun V => V.cases.all fun c =>
+      c.args.all (headsKept registry.theory)) = true := by
+    decide +kernel
+  simpa only [List.all_eq_true] using h
+
 /-- **The equations the gap `CarrierGaps.equation` names on the model**: an equation that fails
 at one of Diffie–Hellman's heads, a case the moves and closers at `verify` and `true` leave, or a
-sorted metavariable whose sort condition is a residual case. -/
+sorted metavariable whose sort condition is a residual case, which a side an irreducible pattern
+denotes only modulo the theory is too (`EquationResidual.coveredModulo`): the residual case of the
+normal-form conditions it leaves is one of the sort conditions on the model
+(`SubstitutedResidual.sortResidual_of_headsKept`, `tablesHeadsKept`). -/
 theorem equationResidual_cases {l : OpenLeaf protocolSig} (h : EquationResidual registry l) :
     BaseEquation registry (fun f => decide (f ∈ [Fun.exp, .mult, .inv, .one, .DH_neutral])) l ∨
       GroundResidual registry l.ctx l.memo ∨
@@ -116,6 +131,9 @@ theorem equationResidual_cases {l : OpenLeaf protocolSig} (h : EquationResidual 
   | sorted _ _ _ c _ _ _ hc _ _ hs => exact .inr (.inr ⟨c, hc, hs⟩)
   | base h => exact .inl (h _ _ groundHeads)
   | ground h => exact .inr (.inl h)
+  | coveredModulo _ _ _ _ h =>
+      obtain ⟨c, hc, hs⟩ := h.sortResidual_of_headsKept tablesHeadsKept
+      exact .inr (.inr ⟨c, Ctx.mem_expand_of_mem hc rfl, hs⟩)
 
 /-- The pattern `verify(<?0, ?3>, ?4)`. -/
 def verifyPair : protocolSig.GTermPattern :=
@@ -237,6 +255,16 @@ example : (registry.theory.variants.flatMap fun V => V.cases.flatMap (·.args)).
       .func .exp [.metaVar ⟨0⟩, .metaVar ⟨1⟩], .metaVar ⟨2⟩,
       .func .sign [.metaVar ⟨0⟩, .metaVar ⟨1⟩], .func .pk [.metaVar ⟨1⟩]] := by
   decide +kernel
+
+/-- **On the model's data a residual case of a normal-form condition is one of the sort
+conditions**: eager substitution leaves only a sorted metavariable defined by an application
+(`SubstitutedResidual.sorted`), since the residual case `unnormal` asks for an argument pattern of
+a table that is not at heads that renaming keeps, and the model's tables have none
+(`tablesHeadsKept`, `SubstitutedResidual.sortResidual_of_headsKept`). -/
+theorem reducibleResidual_sort {ctx : Ctx protocolSig}
+    (h : ReducibleResidual registry D.graphSources ctx) :
+    ∃ c, Constraint.termCondition c ∈ ctx ∧ SortResidual registry ctx c :=
+  (reducibleResidual_substituted h).sortResidual_of_headsKept tablesHeadsKept
 
 /-- **The model's criteria are in the scope.** -/
 theorem criteriaScope :

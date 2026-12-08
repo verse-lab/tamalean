@@ -25,7 +25,9 @@ after it.
 * **an equation failure** at a leaf without a move is answered by the base's progress cases or is
   a residual case (`groundEquation_of_failure`), where the sort conditions at the base's heads are
   closed; the progress statement reads instead `groundEquation_of_noMove` with the sort
-  conditions' residual cases (`equation_residual`, `EquationResidual`).
+  conditions' residual cases, and reads a side an irreducible pattern denotes only modulo the
+  theory as a residual case of the normal-form conditions (`equation_residual`,
+  `EquationResidual`).
 -/
 
 public section
@@ -194,15 +196,17 @@ theorem groundEquation_of_failure {registry : GRuleRegistry Sig} {D : CriteriaDa
       resolvedIn registry l.ctx (.metaVar m) = .metaVar m → resolvedIn registry l.ctx R = R →
       R ≠ .metaVar m → occursPair registry.theory.argwise (.metaVar m) R = false →
       (∃ f as, R = .func f as ∧ B f = true) → Res)
-    (hground : GroundResidual registry l.ctx l.memo → Res) : Res := by
+    (hground : GroundResidual registry l.ctx l.memo → Res)
+    (hcovered : ∀ s f is, CoveredModulo registry l.ctx s f is → Res) : Res := by
   obtain ⟨hab, hne⟩ := equation_of_firstFailure hff
   exact groundEquation_of_noMove hG hm hopen hsh hnorm hb
     (fun _ _ hp hne' => resolved_of_eager he (sortsClosed_of_ground hG hsh hbaseSort) hopen hm hp
       hne')
-    hbase hbaseOccurs hground _ a b hab hne le_rfl
+    hbase hbaseOccurs hground hcovered _ a b hab hne le_rfl
 
 /-- **Over a base without heads of its own, an equation failure at a leaf without a move is a
-residual case** (`groundEquation_of_failure`, whose hooks at the base's heads are vacuous), as for
+residual case** (`groundEquation_of_failure`, whose hooks at the base's heads are vacuous), or a
+side an irreducible pattern of the leaf denotes only modulo the theory (`CoveredModulo`), as for
 `builtins: signing` over free constructors. -/
 theorem groundEquation_of_failure_free {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {G : GroundRules Sig.toGTermSignature}
@@ -213,10 +217,10 @@ theorem groundEquation_of_failure_free {registry : GRuleRegistry Sig} {D : Crite
     (hm : acceptedMoves registry D l.ctx l.memo l.next = []) {cert : Certificate Sig}
     {a b : Sig.GTermPattern}
     (hff : firstFailure registry D lemmas l.ctx cert l.next = some (.equations (.equation a b))) :
-    GroundResidual registry l.ctx l.memo :=
+    GroundResidual registry l.ctx l.memo ∨ ∃ s f is, CoveredModulo registry l.ctx s f is :=
   groundEquation_of_failure hG he hb hsh hnorm hopen hm hff
     (fun _ _ _ h => absurd h not_sortAtBase_nil)
     (fun _ _ _ _ _ _ _ _ _ _ ⟨_, _, _, h⟩ _ => nomatch h)
-    (fun _ _ _ _ _ _ _ _ ⟨_, _, _, h⟩ => nomatch h) id
+    (fun _ _ _ _ _ _ _ _ ⟨_, _, _, h⟩ => nomatch h) .inl fun s f is h => .inr ⟨s, f, is, h⟩
 
 end Tamalean.Core.Refutation.Search
