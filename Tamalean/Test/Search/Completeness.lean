@@ -2589,8 +2589,6 @@ theorem MainTraceResidual.of_narrowed {registry : GRuleRegistry Sig} {D : Criter
   cases h with
   | freshNames cert hc hrep hfr hku hD hf hT =>
       exact .facts cert hc hrep hfr hku (by simp [nonRedundantB, hD, hf]) hT
-  | kdMerge cert hc hrep hfr hku hD hf hT =>
-      exact .facts cert hc hrep hfr hku (by simp [nonRedundantB, hD, hf]) hT
   | deconstructionFirst cert hc hrep hfr hku hD hf hT =>
       exact .facts cert hc hrep hfr hku (by simp [nonRedundantB, hD, hf]) hT
 
@@ -2653,25 +2651,84 @@ inductive MainCriterionTraceResidual (registry : GRuleRegistry Sig) (D : Criteri
         (views registry (laidTrace registry l.ctx cert)) = false →
       ¬ TermFacts registry → MainCriterionTraceResidual registry D l
 
-/-- Each narrowed residual case is main's, unchanged: the narrowing only drops `pairing`. -/
+/-- Each narrowed residual case is main's, unchanged: the narrowings only drop cases. -/
 theorem MainCriterionTraceResidual.of_narrowed {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig} {l : OpenLeaf Sig} (h : TraceResidual registry D l) :
     MainCriterionTraceResidual registry D l := by
   cases h with
   | freshNames cert hc hrep hfr hku hD hf hT => exact .freshNames cert hc hrep hfr hku hD hf hT
-  | kdMerge cert hc hrep hfr hku hD hf hT => exact .kdMerge cert hc hrep hfr hku hD hf hT
   | deconstructionFirst cert hc hrep hfr hku hD hf hT =>
       exact .deconstructionFirst cert hc hrep hfr hku hD hf hT
 
-/-- **The gap `trace` as main stated it gives the narrowed one**: the narrowing drops the residual
-case `pairing`, which no leaf the statements read is (`not_coerceCollapsed`), and keeps the other
-three as they were. -/
+/-- **The gap `trace` as main stated it gives the narrowed one**: the narrowings drop the residual
+cases `pairing`, which no leaf the statements read is (`not_coerceCollapsed`), and `kdMerge`
+(`OpenReachable.kdMerged_of_trace`), and keep the other two as they were. -/
 example {registry : GRuleRegistry Sig}
     (old : ∀ {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig}
       {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
       {F : DeductionOrder.FreshRequirements registry R.deduction.deduction},
       Scope registry D ctx₀ heads R F → ∀ {l : OpenLeaf Sig}, OpenReachable registry D ctx₀ l →
       MainCriterionTraceResidual registry D l → ∀ {why : String},
+      leafFailure registry D lemmas l = .ok (some (.trace why)) → HasMove registry D l) :
+    ∀ {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig}
+      {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
+      {F : DeductionOrder.FreshRequirements registry R.deduction.deduction},
+      Scope registry D ctx₀ heads R F → ∀ {l : OpenLeaf Sig}, OpenReachable registry D ctx₀ l →
+      TraceResidual registry D l → ∀ {why : String},
+      leafFailure registry D lemmas l = .ok (some (.trace why)) → HasMove registry D l := by
+  intro _ _ _ _ _ _ S _ ho hr _ hf
+  exact old S ho (.of_narrowed hr) hf
+
+/-- The residual cases of a leaf that fails only the trace check, as main states them before the
+`KD` merge was dropped: one per criterion the trace fails, fresh names, the `KD` merge and
+deconstruction before construction. -/
+inductive MainMergeTraceResidual (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
+    (l : OpenLeaf Sig) : Prop where
+  | freshNames (cert : Certificate Sig) : certificate registry l = .ok cert →
+      (replayD registry (laidTrace registry l.ctx cert)).isSome = true →
+      freshUniqueB (labelsD registry (laidTrace registry l.ctx cert)) = true →
+      pairwiseOrderedB (mergedPairB isKUFact) (views registry (laidTrace registry l.ctx cert)) =
+        true →
+      D.freshNames = true →
+      (views registry (laidTrace registry l.ctx cert)).all kdHasFreshNameB = false →
+      ¬ TermFacts registry → MainMergeTraceResidual registry D l
+  | kdMerge (cert : Certificate Sig) : certificate registry l = .ok cert →
+      (replayD registry (laidTrace registry l.ctx cert)).isSome = true →
+      freshUniqueB (labelsD registry (laidTrace registry l.ctx cert)) = true →
+      pairwiseOrderedB (mergedPairB isKUFact) (views registry (laidTrace registry l.ctx cert)) =
+        true →
+      D.kdUnique = true →
+      pairwiseOrderedB (mergedPairB isKDFact) (views registry (laidTrace registry l.ctx cert)) =
+        false →
+      ¬ TermFacts registry → MainMergeTraceResidual registry D l
+  | deconstructionFirst (cert : Certificate Sig) : certificate registry l = .ok cert →
+      (replayD registry (laidTrace registry l.ctx cert)).isSome = true →
+      freshUniqueB (labelsD registry (laidTrace registry l.ctx cert)) = true →
+      pairwiseOrderedB (mergedPairB isKUFact) (views registry (laidTrace registry l.ctx cert)) =
+        true →
+      D.kdBeforeKu = true →
+      pairwiseOrderedB (deconstructionFirstPairB D.transparent)
+        (views registry (laidTrace registry l.ctx cert)) = false →
+      ¬ TermFacts registry → MainMergeTraceResidual registry D l
+
+/-- Each narrowed residual case is main's, unchanged: the narrowing only drops `kdMerge`. -/
+theorem MainMergeTraceResidual.of_narrowed {registry : GRuleRegistry Sig}
+    {D : CriteriaData Sig} {l : OpenLeaf Sig} (h : TraceResidual registry D l) :
+    MainMergeTraceResidual registry D l := by
+  cases h with
+  | freshNames cert hc hrep hfr hku hD hf hT => exact .freshNames cert hc hrep hfr hku hD hf hT
+  | deconstructionFirst cert hc hrep hfr hku hD hf hT =>
+      exact .deconstructionFirst cert hc hrep hfr hku hD hf hT
+
+/-- **The gap `trace` as main stated it gives the narrowed one**: the narrowing drops the residual
+case `kdMerge`, which no leaf the statements read is (`OpenReachable.kdMerged_of_trace`), and keeps
+the other two as they were. -/
+example {registry : GRuleRegistry Sig}
+    (old : ∀ {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig}
+      {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
+      {F : DeductionOrder.FreshRequirements registry R.deduction.deduction},
+      Scope registry D ctx₀ heads R F → ∀ {l : OpenLeaf Sig}, OpenReachable registry D ctx₀ l →
+      MainMergeTraceResidual registry D l → ∀ {why : String},
       leafFailure registry D lemmas l = .ok (some (.trace why)) → HasMove registry D l) :
     ∀ {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig}
       {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
@@ -2902,7 +2959,9 @@ run_meta do
       ``irreducible_substituteNormal_ne, ``not_coerceCollapsed, ``trace_residual,
       ``Tamalean.Core.Refutation.SolvedForm.normPat_func_of_eval,
       ``Tamalean.Core.Refutation.SolvedForm.SolvedLaid.not_collapsed,
-      ``param_resolved_of_eager] do
+      ``param_resolved_of_eager, ``OpenReachable.kdMerged_of_trace,
+      ``Tamalean.Core.Refutation.SolvedForm.SolvedLaid.normRes_eq_of_kd,
+      ``Tamalean.Core.Refutation.SolvedForm.SolvedLaid.kdMerged] do
     for ax in ← collectAxioms thm do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
         throwError "{thm} depends on the axiom {ax}"

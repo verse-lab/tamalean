@@ -2154,7 +2154,8 @@ definition in normal form, `?2 = one`, and the search substitutes it, after whic
 /-- **What the proofs leave of a leaf that fails only the trace check** (`trace_residual`).  Over
 every carrier with the certificate's laws, at such a leaf with no move, the trace read off the leaf
 (`laidTrace`, with its certificate `cert`) replays, generates each fresh name once, meets the
-criterion that no two steps conclude one `KU` (`SolvedForm.SolvedLaid.kuMerged`), meets pairing
+criteria that no two steps conclude one `KU` and that no two conclude one `KD`
+(`SolvedForm.SolvedLaid.kuMerged`, `OpenReachable.kdMerged_of_trace`), meets pairing
 (`SolvedForm.SolvedLaid.noTransparentCoerce_or_collapsed`, `not_coerceCollapsed`), and fails one of
 the other criteria (`OpenReachable.nonRedundantB_eq_false`); with the construction's facts it meets
 them (`OpenReachable.nonRedundantB_of_trace`), whatever the model's rules: the proof reads of them
@@ -2168,7 +2169,6 @@ one per criterion whose proof reads those facts, at a criterion the trace fails:
 * **`freshNames`**: a `KD` of a term without a fresh name.  The proof reads the premise that
   consumes the `KD` (`SolvedForm.SolvedLaid.kd_consumed`) and its value as the leaf has it
   (`SolvedForm.SolvedPre.normTerm_eval`).
-* **`kdMerge`**: two steps that conclude one `KD` (`SolvedForm.SolvedLaid.kdMerged`).
 * **`deconstructionFirst`**: a `KD` after a `KU` of its term, or a `KU` of a term that is not
   transparent after a `KD` of it, from a step that is no `coerce` (`SolvedForm.SolvedLaid.kdAfterKu`,
   `SolvedForm.SolvedLaid.deconstructionFirst`).  Only a carrier without the facts has symbols of a
@@ -2178,7 +2178,9 @@ one per criterion whose proof reads those facts, at a criterion the trace fails:
   `coerce` (`SolvedForm.SolvedLaid.forward`) reads the construction's facts there too.
 
 Pairing is not a case: the forbidden pattern of pairing reads every `coerce` premise of such
-a leaf with its value's head (`not_coerceCollapsed`).  The three cases read the construction's
+a leaf with its value's head (`not_coerceCollapsed`).  Nor is the `KD` merge: the merges compare
+the conclusions `KD` after the definitions in normal form, and two of one value have one open
+normal form (`SolvedForm.SolvedLaid.normRes_eq_of_kd`).  The two cases read the construction's
 facts as the `KD` side of the trace: the terms of the trace's steps are their normal forms as the
 leaf has them.  Proving them there needs no new law of the carrier but the criteria's lemmas over
 normal forms, and, for a deconstruction rule of the theory that reads a `KD` of a name, normal
@@ -2192,15 +2194,6 @@ inductive TraceResidual (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (l
         true →
       D.freshNames = true →
       (views registry (laidTrace registry l.ctx cert)).all kdHasFreshNameB = false →
-      ¬ TermFacts registry → TraceResidual registry D l
-  | kdMerge (cert : Certificate Sig) : certificate registry l = .ok cert →
-      (replayD registry (laidTrace registry l.ctx cert)).isSome = true →
-      freshUniqueB (labelsD registry (laidTrace registry l.ctx cert)) = true →
-      pairwiseOrderedB (mergedPairB isKUFact) (views registry (laidTrace registry l.ctx cert)) =
-        true →
-      D.kdUnique = true →
-      pairwiseOrderedB (mergedPairB isKDFact) (views registry (laidTrace registry l.ctx cert)) =
-        false →
       ¬ TermFacts registry → TraceResidual registry D l
   | deconstructionFirst (cert : Certificate Sig) : certificate registry l = .ok cert →
       (replayD registry (laidTrace registry l.ctx cert)).isSome = true →
@@ -2467,12 +2460,13 @@ structure CarrierGaps (registry : GRuleRegistry Sig) : Prop where
   at a leaf without a move an application premise is its own resolution and in normal form, so it
   reads every premise with its value's head (`not_coerceCollapsed`).  The premise
   `exp(<?0, ?1>, ?2)` with `?2` defined by `?3·inv(?3)` is no exception: the checker writes the
-  definition as `?2 = one`, and the search substitutes it.  What is left is the move at the residual cases
+  definition as `?2 = one`, and the search substitutes it.  The `KD` merge holds without them too:
+  the merges compare the conclusions `KD` after the definitions in normal form, which two of one
+  value share (`OpenReachable.kdMerged_of_trace`).  What is left is the move at the residual cases
   (`TraceResidual`), each over a carrier without the construction's facts (WireGuard's:
   `exp(exp(g, ~0), one)` normalizes to `exp(g, ~0)`, and the carrier is not argument-wise at
   `exp`), one per criterion the trace fails:
   * `freshNames`: a `KD` of a term without a fresh name;
-  * `kdMerge`: two steps that conclude one `KD`;
   * `deconstructionFirst`: deconstruction before construction, where the deconstruction rules of
     a theory's symbols are (Diffie–Hellman's `d_exp_0`, `d_exp_1`, `d_mult_0`, `d_mult_1` and
     `d_inv_0`).
@@ -7140,6 +7134,35 @@ theorem OpenReachable.nonRedundantB_eq_false {registry : GRuleRegistry Sig}
       hnr, hinv.noAdjacency, List.find?_nil, Option.map_none, reduceCtorEq] at htr
 
 /-- **At a leaf that fails only the check's last condition, the trace read off its graph meets the
+`KD` merge**: no two of its steps conclude one `KD`, on a model and a seed of the scope over any
+criteria, over a generic carrier that invents no name, has the construction laws and is
+argument-wise at the heads the criteria split, at a leaf whose nodes' side conditions are recorded.
+A step that concludes a `KD` is a node's (`SolvedForm.SolvedLaid.kd_concluded`), and the merges,
+which the check's conditions say are done, compare the nodes' conclusions `KD` after the
+definitions in normal form (`concludedKD`), which two of one value share
+(`SolvedForm.SolvedLaid.normRes_eq_of_kd`).  It reads neither that normalization commutes with
+every constructor nor that the carrier is argument-wise at every constructor: over WireGuard's
+carrier, the conclusions `KD(?2)` and `KD(?0)` of two `irecv` nodes, with `?2` resolving to
+`exp(exp(?0, inv(?4)), ?4)`, are both `?0` for the merges (`Examples/WireGuard/Completeness.lean`). -/
+theorem OpenReachable.kdMerged_of_trace {registry : GRuleRegistry Sig}
+    {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig}
+    (hgen : Normalization.Generic registry.theory.normTerm) (hK : registry.theory.NamesKept)
+    (hL : registry.theory.ConstructionLaws) (hsplit : SolvedForm.SplitArgwise registry D)
+    (S : AnyCriteriaScope registry D ctx₀) {l : OpenLeaf Sig}
+    (ho : OpenReachable registry D ctx₀ l) {cert : Certificate Sig}
+    (hc : certificate registry l = .ok cert) {why : String}
+    (hff : firstFailure registry D lemmas l.ctx cert l.next = some (.trace why))
+    (hsides : SidesRecorded registry.theory l.ctx) :
+    pairwiseOrderedB (mergedPairB isKDFact) (views registry (laidTrace registry l.ctx cert)) =
+      true := by
+  have hinv := ho.invariant
+  obtain ⟨-, -, -, -, -, -, -, hmerge, -, -⟩ := conditions_of_firstFailure_trace hff
+  exact (ho.solvedLaid_of_trace hgen hK hL hsplit S hc hff hsides).kdMerged hK hL
+    (openNamesFaithful_of_unprimedNamesB S.model.names hinv.shape.unprimedNamesB)
+    hinv.actionsUnified (mergePairs_nil_of_mergeFailure S.builtin.kuUnique hmerge)
+    (kdMergePairs_nil S.builtin.kdUnique (mergeMoves_nil_of_mergeFailure hmerge))
+
+/-- **At a leaf that fails only the check's last condition, the trace read off its graph meets the
 built-in criteria**, on a model and a seed of the scope: pairing, fresh names, both merges and
 deconstruction before construction hold (`SolvedForm.SolvedLaid.nonRedundantB_of`).  The leaf's
 merges and orderings are done (the check's conditions on them), its chains have ended or were
@@ -8290,10 +8313,11 @@ replays and generates each fresh name once, and fails only the criteria
 (`OpenReachable.nonRedundantB_eq_false`, with the scope's construction laws and its criteria
 argument-wise at the heads they split, `CriteriaScope.splitArgwise`).  With the construction's
 facts it meets the criteria (`OpenReachable.nonRedundantB_of_trace`); so the carrier lacks them.
-The case is the criterion the trace fails: fresh names, the `KD` merge or deconstruction before
-construction.  Pairing does not fail: over the carrier's own laws it fails only at a collapsed
-premise (`SolvedForm.SolvedLaid.noTransparentCoerce_or_collapsed`), which no such leaf has
-(`not_coerceCollapsed`). -/
+The case is the criterion the trace fails: fresh names or deconstruction before construction.
+Pairing does not fail: over the carrier's own laws it fails only at a collapsed premise
+(`SolvedForm.SolvedLaid.noTransparentCoerce_or_collapsed`), which no such leaf has
+(`not_coerceCollapsed`).  Nor does the `KD` merge, over the carrier's own laws
+(`OpenReachable.kdMerged_of_trace`). -/
 theorem trace_residual {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig}
     {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
@@ -8338,11 +8362,13 @@ theorem trace_residual {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
       hinv.actionsUnified (mergePairs_nil_of_mergeFailure S.builtin.kuUnique hmerge)
       S.criteria.transparent S.criteria.illegalCoerce hpat |>.resolve_left hpair)
       (not_coerceCollapsed ht hsearch hgen hK S ho hm hc hff)
-  simp only [nonRedundantB, hpair, hku, Bool.true_and, Bool.or_true,
+  -- the `KD` merge holds over the carrier's own laws
+  have hkd := ho.kdMerged_of_trace hgen hK F.construction.laws S.criteria.splitArgwise
+    S.toAnyCriteriaScope hc hff hsides
+  simp only [nonRedundantB, hpair, hku, hkd, Bool.true_and, Bool.or_true,
     Bool.and_true, Bool.and_eq_false_iff, Bool.or_eq_false_iff, Bool.not_eq_false'] at hnr
-  rcases hnr with (⟨hfn, hfail⟩ | ⟨hkd, hfail⟩) | ⟨hko, hfail⟩
+  rcases hnr with ⟨hfn, hfail⟩ | ⟨hko, hfail⟩
   · exact .freshNames cert hc hrep hfr hku hfn hfail hT
-  · exact .kdMerge cert hc hrep hfr hku hkd hfail hT
   · exact .deconstructionFirst cert hc hrep hfr hku hko hfail hT
 
 /-- **Progress.**  At a leaf the search reaches from `ctx₀` and leaves open, that fails the
