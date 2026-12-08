@@ -2257,12 +2257,26 @@ left.  Each case is one of these failing:
   larger (`GroundHeads.size`; with no ground equation and every head the base's, nothing else is
   asked), has every equation here.
 * **`ground`**: a case the moves and closers at the ground heads leave (`GroundResidual`): a side
-  the path split already, a side an irreducible pattern denotes only modulo the theory, where the
-  definitions resolve the irreducible pattern to no open normal form (the side is one,
-  `eqSidesNormal_of_normal`), or a
-  metavariable inside a term below a ground head that the search does not split, below a head
-  that is neither argument-wise nor an application the leaf marks irreducible (the occurs check
-  closes the leaf where every head above the metavariable is one of these, `groundOccurs`). -/
+  the path split already, or a metavariable inside a term below a ground head that the search
+  does not split, below a head that is neither argument-wise nor an application the leaf marks
+  irreducible (the occurs check closes the leaf where every head above the metavariable is one of
+  these, `groundOccurs`).
+* **`coveredModulo`**: a side `s` of an equation that fails at a rule head, which an irreducible
+  pattern `f(is)` of the leaf denotes only modulo the theory (`CoveredModulo`), so the search does
+  not split the side again: the definitions resolve the pattern to no open normal form (the side
+  is one, `eqSidesNormal_of_normal`), and the normal-form conditions leave a residual case
+  (`SubstitutedResidual`), at that pattern (`CoveredModulo.substitutedResidual`).  Elsewhere
+  either the check reads the condition `irreducible f(is)` as reducible, and the analysis of a
+  reducible condition answers it (`substitutedResidual_of_reducible`), or the definitions are
+  substituted as far as the search substitutes them and the check reads the condition as a
+  normal form; at the condition's head the carrier keeps a normal application under renaming
+  (`OpenReachable.normalHeadsKept`), so renaming the check's names back to the atoms they encode
+  makes the pattern after the definitions an open normal form, which it is not.  Example: below
+  `irreducible (verify(?0, ?1, pk(?2)))`, the definitions `?2 = exp(?3, ?4)` and
+  `?3 = exp(?5, inv(?4))` resolve the pattern to one whose open normal form has `pk(?5)`; where
+  `?3` is unsorted, the search substitutes its definition into `?2`'s equation, which the checker
+  writes in normal form, `?2 = ?5`, so the leaf has a move.  On WireGuard the case is one of the
+  sort conditions (`Examples/WireGuard/Completeness.lean`). -/
 inductive EquationResidual (registry : GRuleRegistry Sig) (l : OpenLeaf Sig) : Prop where
   | sorted (p q : Sig.GTermPattern) (x : TermMetaId) (c : GTermCondition Sig.toGTermSignature) :
       Constraint.eqTerm p q ∈ readCtx l.ctx →
@@ -2275,6 +2289,9 @@ inductive EquationResidual (registry : GRuleRegistry Sig) (l : OpenLeaf Sig) : P
   | base : (∀ G B, GroundHeads registry.theory G B → BaseEquation registry B l) →
       EquationResidual registry l
   | ground : GroundResidual registry l.ctx l.memo → EquationResidual registry l
+  | coveredModulo (s : Sig.GTermPattern) (f : Sig.FunSym) (is : List Sig.GTermPattern) :
+      CoveredModulo registry l.ctx s f is → SubstitutedResidual registry l.ctx →
+      EquationResidual registry l
 
 /-- **The gaps of the carrier's certificate**: the conclusions that the steps of the proofs draw
 from facts of the carrier that are false over Diffie–Hellman, each stated for any carrier.  Over a
@@ -2335,8 +2352,10 @@ structure CarrierGaps (registry : GRuleRegistry Sig) : Prop where
   (`equation_of_noMove`); and over a carrier with ground equations over a base (`GroundHeads`),
   at a rule head the split by its variants is a move, an irreducible application meets the closer
   by heads, two applications of one rule head are decomposed, and a right-hand side's constant
-  clashes with every other head outside the base (`groundEquation_of_noMove`).  What is left is
-  the move at each residual case (`EquationResidual`):
+  clashes with every other head outside the base (`groundEquation_of_noMove`); a side an
+  irreducible pattern denotes only modulo the theory is a residual case of the normal-form
+  conditions at that pattern (`CoveredModulo.substitutedResidual`).  What is left is the move at
+  each residual case (`EquationResidual`):
   * `sorted`: a side has a sorted metavariable defined by an application whose sort condition is
     a residual case of the sort conditions (`SortResidual`; `isFresh(?2)` with
     `?0·?0·?1·?1·?1 = ?2`);
@@ -2346,19 +2365,26 @@ structure CarrierGaps (registry : GRuleRegistry Sig) : Prop where
     `true` or an argument-wise head; a carrier whose normalization makes a pattern without
     destructors larger has no description, and every equation is here;
   * `ground`: a case the moves and closers at the ground heads leave (`GroundResidual`): a side
-    the path split already, a side an irreducible pattern denotes only modulo the theory, where
-    the definitions resolve the irreducible pattern to no open normal form (two open normal forms
-    equal modulo the theory are one pattern, and the side is one, `eqSidesNormal_of_normal`), a
-    metavariable inside a term below a ground head the search does not split and below a head
-    that is neither argument-wise nor an application the leaf marks irreducible
-    (`?0 = verify(?1, ?2, exp(?0, ?3), ?4)` with only `verify(…)` irreducible); no longer
-    `?z = verify(?s, <?z, ?w>, pk(?k))` with `verify(…)` irreducible, which the occurs check
-    closes (`groundOccurs`).
+    the path split already, a metavariable inside a term below a ground head the search does not
+    split and below a head that is neither argument-wise nor an application the leaf marks
+    irreducible (`?0 = verify(?1, ?2, exp(?0, ?3), ?4)` with only `verify(…)` irreducible); no
+    longer `?z = verify(?s, <?z, ?w>, pk(?k))` with `verify(…)` irreducible, which the occurs
+    check closes (`groundOccurs`);
+  * `coveredModulo`: a side an irreducible pattern denotes only modulo the theory
+    (`CoveredModulo`), where the definitions resolve the irreducible pattern to no open normal
+    form (two open normal forms equal modulo the theory are one pattern, and the side is one,
+    `eqSidesNormal_of_normal`), and the normal-form conditions leave a residual case
+    (`SubstitutedResidual`: a sorted metavariable whose sort condition is a residual case of the
+    sort conditions, or an argument whose resolution the check's names reorder, at a table with an
+    argument pattern that is not at heads that renaming keeps); elsewhere the analysis of a
+    reducible condition answers it, or the check reads the condition as a normal form, which
+    renaming keeps at its head, so the pattern after the definitions is an open normal form
+    (`CoveredModulo.substitutedResidual`).
   Over a carrier argument-wise at every constructor the field is proved
   (`movesAt_equation_of_argwise`).  Discharged by progress at Diffie–Hellman's heads
-  (gap-map row 13), the change of variables in a group (row 14), and a path invariant for the
+  (gap-map row 13), the change of variables in a group (row 14), a path invariant for the
   splits at the ground heads with the occurs check below the heads the leaf does not mark
-  irreducible (row 17). -/
+  irreducible (row 17), and the moves at the residual cases of the normal-form conditions. -/
   equation : ∀ {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig}
     {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
     {F : DeductionOrder.FreshRequirements registry R.deduction.deduction},
@@ -7545,73 +7571,6 @@ theorem eqSidesNormal_of_normal {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
       (GTermPattern.wellFormed_of_scope hpq.2)] at hq
   exact ⟨hp, hq⟩
 
-/-- **An equation an open leaf fails is a residual case, or the leaf has a move**
-(`EquationResidual`), over every carrier whose tables have their laws (`TableLaws`), whose search
-supplies data that pass the shape tests (`SearchFacts`) and whose normal forms invent no name
-(`GTheory.NamesKept`), on a model and a seed of the scope.  Where the search has no move:
-
-* every equation that fails is between sides the definitions leave alone, or a side has a sorted
-  metavariable defined by an application whose sort condition the leaf does not meet
-  (`resolved_or_sortedUnmet`, the search substituting definitions as the scope asks); that
-  condition has a move or a closer, or is a residual case of the sort conditions
-  (`sort_residual_of_unmet`), the case `sorted`;
-* else, where the equations fail at one of a base's heads in every description of the carrier by
-  ground equations over a base (`GroundHeads`), the case `base`;
-* else, in a description where they do not, the moves and closers at argument-wise heads
-  (`equation_of_noMove`) and at the ground heads (`groundEquation_of_noMove`) answer the smallest
-  equation that fails, or it is a case they leave (`GroundResidual`), the case `ground`; the
-  hooks at the base's heads read only equations at one of its heads, which the description
-  excludes.
-
-The leaf is well formed (`Invariant.shape`), and the search's supply bounds it
-(`SearchReachable.bounds`). -/
-theorem equation_residual {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
-    {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig}
-    {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
-    {F : DeductionOrder.FreshRequirements registry R.deduction.deduction}
-    (ht : TableLaws registry) (hsearch : SearchFacts registry) (hK : registry.theory.NamesKept)
-    (S : Scope registry D ctx₀ heads R F) {l : OpenLeaf Sig}
-    (ho : OpenReachable registry D ctx₀ l) {a b : Sig.GTermPattern}
-    (hf : leafFailure registry D lemmas l = .ok (some (.equations (.equation a b)))) :
-    HasMove registry D l ∨ EquationResidual registry l := by
-  by_cases hmv : HasMove registry D l
-  · exact .inl hmv
-  refine .inr ?_
-  have hm : acceptedMoves registry D l.ctx l.memo l.next = [] := by
-    simpa [HasMove] using hmv
-  have he := S.criteria.eagerSubstitution
-  have hopen := leafCloses_eq_false ho.isOpen
-  obtain ⟨cert, -, hff⟩ := firstFailure_of_leafFailure hf
-  obtain ⟨hab, hne⟩ := equation_of_firstFailure hff
-  -- every equation that fails is between sides the definitions leave alone, or `sorted`
-  by_cases hres : ∀ p q, Constraint.eqTerm p q ∈ readCtx l.ctx →
-      equated registry (ctxDefs registry.theory (readCtx l.ctx))
-        ((ctxDefs registry.theory (readCtx l.ctx)).length + 1) p q = false →
-      resolvedIn registry l.ctx p = p ∧ resolvedIn registry l.ctx q = q
-  swap
-  · simp only [not_forall] at hres
-    obtain ⟨p, q, hpq, hne', hnr⟩ := hres
-    rcases resolved_or_sortedUnmet he hm hpq hne' with h | ⟨x, c, hx, hc, hcx, happ, hmet⟩
-    · exact absurd h hnr
-    · rcases sort_residual_of_unmet hK he hsearch F.construction.laws ho
-        (ho.normal ht hsearch S.toAnyCriteriaScope) hc (hmet cert) with h | h
-      · exact absurd h hmv
-      · exact .sorted p q x c hpq hne' hx hc hcx happ h
-  -- at one of a base's heads in every description: `base`
-  by_cases hbase : ∀ G B, GroundHeads registry.theory G B → BaseEquation registry B l
-  · exact .base hbase
-  simp only [not_forall] at hbase
-  obtain ⟨G, B, hG, hnb⟩ := hbase
-  -- else the moves and closers at the argument-wise and the ground heads: `ground`
-  exact groundEquation_of_noMove hG hm hopen ho.invariant.shape
-    (eqSidesNormal_of_normal hK F.construction.laws (ho.normal ht hsearch S.toAnyCriteriaScope)
-      ho.invariant.shape) ho.reachable.bounds hres
-    (fun _ _ p q hp hne' hpr hqr hcs hc hB _ =>
-      (hnb (BaseEquation.step p q hp hne' hpr hqr hcs hc hB)).elim)
-    (fun m R hin heq hmr hRr hne' hoc hB =>
-      (hnb (BaseEquation.occurs m R hin heq hmr hRr hne' hoc hB)).elim)
-    EquationResidual.ground _ a b hab hne le_rfl
-
 /-- **Where every argument pattern of the cases of `f`'s table is at heads that renaming keeps, the
 covering law's case matches the resolved arguments** (`ResolvedCase`), at a normal-form condition
 `irreducible f(ps)` of a context in normal form whose definitions eager substitution has
@@ -7726,24 +7685,82 @@ theorem SubstitutedResidual.sortResidual_of_headsKept {registry : GRuleRegistry 
       rw [hk V hVmem c hc q hq] at hf
       cases hf
 
-/-- **A normal-form condition an open leaf fails is a residual case, or the leaf has a move**
-(`ReducibleResidual`), over every carrier with the certificate's laws, on a model and a seed of the
-scope.  The check reports the failure at a condition of the leaf (`OpenReachable.reducible_atRoot`),
-whose kind and head come from a split by variants or from a graph source that brings them
-(`OpenReachable.normalOrigins`): a condition up to the arrangement of AC factors from a source
-(`ac`); a condition at a symbol without a table from a table's normal-form pattern or a source
-(`untabled`).  At a symbol `f` with a table `V`, where the search has no move:
+/-- **At a normal-form condition of a leaf without a move, a sorted metavariable defined by an
+application is a residual case of the sort conditions, or no substitution is pending**, where the
+search substitutes definitions as soon as it has them, over a carrier whose normal forms invent no
+name (`GTheory.NamesKept`), with the construction laws.
+
+* A sorted metavariable `?x` of the condition `irreducible f(ps)`, or of the definition of one of
+  its metavariables, defined by an application, has a sort condition the leaf does not meet
+  (`sortMet_eq_false_of_appliesSymbol`), a residual case of the sort conditions
+  (`sort_residual_of_unmet`), as the leaf has no move (`SubstitutedResidual.sorted`).
+* Otherwise no such metavariable is sorted and defined by an application, and no substitution is
+  pending (`noMove_not_pending`): a metavariable of the condition is undefined or defined by a
+  term whose instances need not be normal forms, else the substitution changes the condition
+  (`irreducible_substituteNormal_ne`); and a metavariable of its definition is undefined, else
+  the substitution changes the equation the definition is read off (`pending_of_defMeta`).
+
+The analysis of a reducible condition reads both parts (`substitutedResidual_of_reducible`), and
+so does that of a side an irreducible pattern denotes only modulo the theory
+(`CoveredModulo.substitutedResidual`). -/
+theorem sortedResidual_or_substituted {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+    {ctx₀ : Ctx Sig} (hK : registry.theory.NamesKept) (he : D.eagerSubstitution = true)
+    (hsearch : SearchFacts registry) (hL : registry.theory.ConstructionLaws)
+    {l : OpenLeaf Sig} (ho : OpenReachable registry D ctx₀ l)
+    (hn : Ctx.Normal registry.theory l.ctx)
+    (hm : acceptedMoves registry D l.ctx l.memo l.next = []) (cert : Certificate Sig)
+    {f : Sig.FunSym} {ps : List Sig.GTermPattern}
+    (hp : Constraint.irreducible (.func f ps) ∈ l.ctx) :
+    SubstitutedResidual registry l.ctx ∨
+      ((∀ x, (x ∈ (GTermPattern.func f ps).metas ∨ ∃ m ∈ (GTermPattern.func f ps).metas,
+          x ∈ (defsSubst (ctxDefs registry.theory l.ctx) m).metas) →
+        ¬ (x ∈ atomMetas l.ctx ∧
+          appliesSymbol (defsSubst (ctxDefs registry.theory l.ctx) x) = true)) ∧
+      ∀ m ∈ (GTermPattern.func f ps).metas, hasDef (ctxDefs registry.theory l.ctx) m = true →
+        evalNormal registry.theory (defsSubst (ctxDefs registry.theory l.ctx) m) = false ∧
+          ∀ y ∈ (defsSubst (ctxDefs registry.theory l.ctx) m).metas,
+            hasDef (ctxDefs registry.theory l.ctx) y = false) := by
+  have hdefs : ctxDefs registry.theory (readCtx l.ctx) = ctxDefs registry.theory l.ctx :=
+    ctxDefs_expand _ _
+  -- a sorted metavariable defined by an application: its sort condition is a residual case
+  by_cases hst : ∃ x, (x ∈ (GTermPattern.func f ps).metas ∨ ∃ m ∈ (GTermPattern.func f ps).metas,
+      x ∈ (defsSubst (ctxDefs registry.theory l.ctx) m).metas) ∧ x ∈ atomMetas l.ctx ∧
+      appliesSymbol (defsSubst (ctxDefs registry.theory l.ctx) x) = true
+  · obtain ⟨x, hx, hxs, happ⟩ := hst
+    obtain ⟨c, hc, hcx⟩ := exists_sortCond_of_atomMetas hxs
+    have hmet := sortMet_eq_false_of_appliesSymbol (registry := registry) (ctx := l.ctx) hcx
+      (by rw [hdefs]; exact happ) cert
+    rcases sort_residual_of_unmet hK he hsearch hL ho hn (Ctx.mem_expand_of_mem hc rfl) hmet with
+      h | h
+    · exact (h hm).elim
+    · exact .inl (.sorted f ps x c hp hx hc hcx happ h)
+  have hns : ∀ x, (x ∈ (GTermPattern.func f ps).metas ∨ ∃ m ∈ (GTermPattern.func f ps).metas,
+      x ∈ (defsSubst (ctxDefs registry.theory l.ctx) m).metas) →
+      ¬ (x ∈ atomMetas l.ctx ∧
+        appliesSymbol (defsSubst (ctxDefs registry.theory l.ctx) x) = true) :=
+    fun x hx h => hst ⟨x, hx, h⟩
+  -- no substitution is pending at the condition's metavariables and their definitions'
+  refine .inr ⟨hns, fun m hmp hmd => ⟨?_, fun y hy => ?_⟩⟩
+  · cases hnf : evalNormal registry.theory (defsSubst (ctxDefs registry.theory l.ctx) m)
+    · rfl
+    · exact (noMove_not_pending he hm hmd (hns m (.inl hmp)) hp rfl
+        (patAnyMeta_of_mem _ hmp) (irreducible_substituteNormal_ne hmp
+          (not_mem_metas_defsSubst (ctxDefs_acyclic _ _) hmd) hnf)).elim
+  · cases hyd : hasDef (ctxDefs registry.theory l.ctx) y
+    · rfl
+    · obtain ⟨c, hc, hcd, hca, hch⟩ := pending_of_defMeta hmd hy hyd
+      exact (noMove_not_pending he hm hyd (hns y (.inr ⟨m, hmp, hy⟩)) hc hcd hca hch).elim
+
+/-- **A normal-form condition `irreducible f(ps)` at a symbol `f` with a table `V`, which the check
+reads as reducible, is a residual case eager substitution leaves** (`SubstitutedResidual`), at an
+open leaf without a move, over every carrier with the certificate's laws, where the search
+substitutes definitions as soon as it has them:
 
 * a sorted metavariable of the condition, or of the definition of one of its metavariables,
-  defined by an application, has a sort condition the leaf does not meet
-  (`sortMet_eq_false_of_appliesSymbol`), a residual case of the sort conditions
-  (`sort_residual_of_unmet`), as the leaf has no move (`sorted`);
+  defined by an application, is a residual case of the sort conditions, or no substitution is
+  pending (`sortedResidual_or_substituted`);
 * a metavariable of the condition whose definition the search evaluates is a move
   (`acceptedMoves_ne_nil_of_unevaluated`);
-* no substitution is pending (`noMove_not_pending`): a metavariable of the condition is undefined
-  or defined by a term whose instances need not be normal forms, else the substitution changes the
-  condition (`irreducible_substituteNormal_ne`); and a metavariable of its definition is undefined,
-  else the substitution changes the equation the definition is read off (`pending_of_defMeta`);
 * a metavariable argument resolves to an application no normal-form condition marks only where its
   definition is a renaming, which the substitution changes in the condition, or an application,
   which the search evaluates as an equation of the leaf as it stands, and substitutes where it is
@@ -7766,74 +7783,42 @@ encode normal forms, which are the check's values of the arguments
 (`eval_normalValues_of_evalNormal`): the carrier's covering law (`SymbolVariants.Cover`, from
 `GTheory.variants_sound`) gives a case of `V` and values that make it the one of `f` applied to
 them, and the case's argument patterns at its values are the arguments themselves, so it matches
-the resolved arguments (`matchTermPatList_of_encode`): it is such a case. -/
-theorem reducible_residual {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
-    {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig}
-    {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
-    {F : DeductionOrder.FreshRequirements registry R.deduction.deduction}
-    (ht : TableLaws registry) (hsearch : SearchFacts registry) (hK : registry.theory.NamesKept)
-    (hT : registry.theory.TableHeadsKept) (htab : registry.theory.TableHeadsTabled)
-    (S : Scope registry D ctx₀ heads R F)
-    {l : OpenLeaf Sig} (ho : OpenReachable registry D ctx₀ l) {p : Sig.GTermPattern}
-    (hf : leafFailure registry D lemmas l = .ok (some (.equations (.reducible p)))) :
-    HasMove registry D l ∨ ReducibleResidual registry D.graphSources l.ctx := by
-  by_cases hmv : HasMove registry D l
-  · exact .inl hmv
-  refine .inr ?_
-  have hm : acceptedMoves registry D l.ctx l.memo l.next = [] := by
-    simpa [HasMove] using hmv
-  have he := S.criteria.eagerSubstitution
-  have hopen := leafCloses_eq_false ho.isOpen
-  have horig := ho.normalOrigins ht hsearch hT S.toAnyCriteriaScope
+the resolved arguments (`matchTermPatList_of_encode`): it is such a case.
+
+`reducible_residual` reads it at the condition the check reports; a side an irreducible pattern
+denotes only modulo the theory reads it at that pattern's condition, which the leaf fails too
+(`CoveredModulo.substitutedResidual`). -/
+theorem substitutedResidual_of_reducible {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+    {ctx₀ : Ctx Sig} (ht : TableLaws registry) (hsearch : SearchFacts registry)
+    (hK : registry.theory.NamesKept) (hT : registry.theory.TableHeadsKept)
+    (he : D.eagerSubstitution = true) (hL : registry.theory.ConstructionLaws)
+    {l : OpenLeaf Sig} (ho : OpenReachable registry D ctx₀ l)
+    (hn : Ctx.Normal registry.theory l.ctx)
+    (hm : acceptedMoves registry D l.ctx l.memo l.next = [])
+    (hopen : leafCloses registry l.ctx = false) (cert : Certificate Sig)
+    {f : Sig.FunSym} {ps : List Sig.GTermPattern}
+    (hp : Constraint.irreducible (.func f ps) ∈ l.ctx)
+    {V : SymbolVariants Sig.toGTermSignature} (hV : variantsOf registry.theory f ps.length = some V)
+    (hred : registry.theory.normTerm
+        (.func f (ps.map (·.eval (normalValues registry l.ctx (.func f ps))))) ≠
+      .func f (ps.map (·.eval (normalValues registry l.ctx (.func f ps))))) :
+    SubstitutedResidual registry l.ctx := by
   have hdefs : ctxDefs registry.theory (readCtx l.ctx) = ctxDefs registry.theory l.ctx :=
     ctxDefs_expand _ _
-  obtain ⟨cert, -, -⟩ := firstFailure_of_leafFailure hf
-  rcases ho.reducible_atRoot hf with hac | ⟨f, ps, rfl, hp, hargsN, hred⟩
-  · -- a condition up to the arrangement of AC factors: only a graph source brings one
-    obtain ⟨f, ps, rfl, -⟩ := ho.invariant.normalConditions.applied (.inr hac)
-    rcases (horig _ hac : NormalOrigin registry.theory D.graphSources [] (true, f)) with
-      ⟨h1, -⟩ | hsrc | hnil
-    · cases h1
-    · exact .ac f ps hac hsrc
-    · cases hnil
   obtain ⟨f', ps', hfe, hen⟩ := ho.invariant.normalConditions.applied (.inl hp)
   cases hfe
-  cases hV : variantsOf registry.theory f ps.length with
-  | none =>
-      -- a symbol without a table: no table's normal-form pattern has it, which every such head
-      -- has (the certificate's law), so a graph source brings it
-      have hlen := GTermPattern.length_of_scope (ho.invariant.shape _ hp)
-      refine .untabled f ps hp hV hlen ?_
-      rcases (horig _ hp : NormalOrigin registry.theory D.graphSources [] (false, f)) with
-        ⟨-, h1⟩ | hsrc | hnil
-      · obtain ⟨V', hV', c, hc, qs, hq⟩ := h1
-        have hsome := htab V' hV' c hc f qs hq
-        have hqs : qs.length = Sig.funArity f :=
-          GTermPattern.length_of_scope (ht.tablesPass V' hV' c hc _
-            (by simp [Variant.patterns, hq]))
-        rw [hqs, ← hlen, hV] at hsome
-        cases hsome
-      · exact hsrc
-      · cases hnil
-  | some V =>
-  refine .substituted ?_
-  -- a sorted metavariable defined by an application: its sort condition is a residual case
-  by_cases hst : ∃ x, (x ∈ (GTermPattern.func f ps).metas ∨ ∃ m ∈ (GTermPattern.func f ps).metas,
-      x ∈ (defsSubst (ctxDefs registry.theory l.ctx) m).metas) ∧ x ∈ atomMetas l.ctx ∧
-      appliesSymbol (defsSubst (ctxDefs registry.theory l.ctx) x) = true
-  · obtain ⟨x, hx, hxs, happ⟩ := hst
-    obtain ⟨c, hc, hcx⟩ := exists_sortCond_of_atomMetas hxs
-    have hmet := sortMet_eq_false_of_appliesSymbol (registry := registry) (ctx := l.ctx) hcx
-      (by rw [hdefs]; exact happ) cert
-    rcases sort_residual_of_unmet hK he hsearch F.construction.laws ho
-        (ho.normal ht hsearch S.toAnyCriteriaScope) (Ctx.mem_expand_of_mem hc rfl) hmet with h | h
-    · exact (hmv h).elim
-    · exact .sorted f ps x c hp hx hc hcx happ h
-  have hns : ∀ x, (x ∈ (GTermPattern.func f ps).metas ∨ ∃ m ∈ (GTermPattern.func f ps).metas,
-      x ∈ (defsSubst (ctxDefs registry.theory l.ctx) m).metas) →
-      ¬ (x ∈ atomMetas l.ctx ∧
-        appliesSymbol (defsSubst (ctxDefs registry.theory l.ctx) x) = true) :=
-    fun x hx h => hst ⟨x, hx, h⟩
+  -- the check's instances of the arguments are normal forms
+  have hargsN : ∀ a ∈ ps, registry.theory.normTerm
+      (a.eval (normalValues registry l.ctx (.func f ps))) =
+        a.eval (normalValues registry l.ctx (.func f ps)) := by
+    have hnv : ∀ m, registry.theory.normTerm (normalValues registry l.ctx (.func f ps) m) =
+        normalValues registry l.ctx (.func f ps) m := fun m =>
+      registry.theory.normTerm_idempotent _
+    exact fun a ha => evalNormal_sound _ hnv a (hen a ha)
+  -- a sorted metavariable defined by an application: its sort condition is a residual case;
+  -- otherwise no substitution is pending
+  rcases sortedResidual_or_substituted hK he hsearch hL ho hn hm cert hp with h | ⟨hns, hsubst⟩
+  · exact h
   -- a metavariable of the condition whose definition the search evaluates: a move
   by_cases hev : ∃ m ∈ (GTermPattern.func f ps).metas, Evaluable registry l.ctx m
   · exfalso
@@ -7853,23 +7838,6 @@ theorem reducible_residual {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
     | _ => cases hcq
   have hev' : ∀ m ∈ (GTermPattern.func f ps).metas, ¬ Evaluable registry l.ctx m :=
     fun m hm he => hev ⟨m, hm, he⟩
-  -- no substitution is pending at the condition's metavariables and their definitions'
-  have hsubst : ∀ m ∈ (GTermPattern.func f ps).metas,
-      hasDef (ctxDefs registry.theory l.ctx) m = true →
-      evalNormal registry.theory (defsSubst (ctxDefs registry.theory l.ctx) m) = false ∧
-        ∀ y ∈ (defsSubst (ctxDefs registry.theory l.ctx) m).metas,
-          hasDef (ctxDefs registry.theory l.ctx) y = false := by
-    intro m hmp hmd
-    refine ⟨?_, fun y hy => ?_⟩
-    · cases hn : evalNormal registry.theory (defsSubst (ctxDefs registry.theory l.ctx) m)
-      · rfl
-      · exact (noMove_not_pending he hm hmd (hns m (.inl hmp)) hp rfl
-          (patAnyMeta_of_mem _ hmp) (irreducible_substituteNormal_ne hmp
-            (not_mem_metas_defsSubst (ctxDefs_acyclic _ _) hmd) hn)).elim
-    · cases hyd : hasDef (ctxDefs registry.theory l.ctx) y
-      · rfl
-      · obtain ⟨c, hc, hcd, hca, hch⟩ := pending_of_defMeta hmd hy hyd
-        exact (noMove_not_pending he hm hyd (hns y (.inr ⟨m, hmp, hy⟩)) hc hcd hca hch).elim
   -- a metavariable argument resolves to an application no normal-form condition marks only where
   -- a substitution is pending or its definition is evaluated
   have hum : ¬ ∃ m g bs, GTermPattern.metaVar m ∈ ps ∧
@@ -8020,9 +7988,8 @@ theorem reducible_residual {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
   -- where every argument pattern of the table's cases is at heads that renaming keeps, the
   -- covering law's case matches the resolved arguments, so it closes the leaf
   by_cases hkept : ∀ c ∈ V.cases, ∀ q ∈ c.args, headsKept registry.theory q = true
-  · exact (hclosed (ResolvedCase.of_headsKept ht hsearch.shapes hK F.construction.laws hT
-      (ho.normal ht hsearch S.toAnyCriteriaScope) ho.invariant.shape hp hen hsubst hV
-      hkept)).elim
+  · exact (hclosed (ResolvedCase.of_headsKept ht hsearch.shapes hK hL hT hn ho.invariant.shape hp
+      hen hsubst hV hkept)).elim
   have hnk : ∃ V, variantsOf registry.theory f ps.length = some V ∧
       ∃ c ∈ V.cases, ∃ q ∈ c.args, headsKept registry.theory q = false := by
     simp only [not_forall, Bool.not_eq_true] at hkept
@@ -8084,6 +8051,245 @@ theorem reducible_residual {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
     (bindsEncoded_nil _ σ) hargs
   exact ⟨V, hV, c, hc, σ, hσ, hM, by simp [hmatch]⟩
 
+/-- **A normal-form condition an open leaf fails is a residual case, or the leaf has a move**
+(`ReducibleResidual`), over every carrier with the certificate's laws, on a model and a seed of the
+scope.  The check reports the failure at a condition of the leaf (`OpenReachable.reducible_atRoot`),
+whose kind and head come from a split by variants or from a graph source that brings them
+(`OpenReachable.normalOrigins`): a condition up to the arrangement of AC factors from a source
+(`ac`); a condition at a symbol without a table from a table's normal-form pattern or a source
+(`untabled`).  At a symbol `f` with a table, where the search has no move, it is a residual case
+eager substitution leaves (`substitutedResidual_of_reducible`). -/
+theorem reducible_residual {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+    {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig}
+    {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
+    {F : DeductionOrder.FreshRequirements registry R.deduction.deduction}
+    (ht : TableLaws registry) (hsearch : SearchFacts registry) (hK : registry.theory.NamesKept)
+    (hT : registry.theory.TableHeadsKept) (htab : registry.theory.TableHeadsTabled)
+    (S : Scope registry D ctx₀ heads R F)
+    {l : OpenLeaf Sig} (ho : OpenReachable registry D ctx₀ l) {p : Sig.GTermPattern}
+    (hf : leafFailure registry D lemmas l = .ok (some (.equations (.reducible p)))) :
+    HasMove registry D l ∨ ReducibleResidual registry D.graphSources l.ctx := by
+  by_cases hmv : HasMove registry D l
+  · exact .inl hmv
+  refine .inr ?_
+  have hm : acceptedMoves registry D l.ctx l.memo l.next = [] := by
+    simpa [HasMove] using hmv
+  have he := S.criteria.eagerSubstitution
+  have hopen := leafCloses_eq_false ho.isOpen
+  have horig := ho.normalOrigins ht hsearch hT S.toAnyCriteriaScope
+  obtain ⟨cert, -, -⟩ := firstFailure_of_leafFailure hf
+  rcases ho.reducible_atRoot hf with hac | ⟨f, ps, rfl, hp, -, hred⟩
+  · -- a condition up to the arrangement of AC factors: only a graph source brings one
+    obtain ⟨f, ps, rfl, -⟩ := ho.invariant.normalConditions.applied (.inr hac)
+    rcases (horig _ hac : NormalOrigin registry.theory D.graphSources [] (true, f)) with
+      ⟨h1, -⟩ | hsrc | hnil
+    · cases h1
+    · exact .ac f ps hac hsrc
+    · cases hnil
+  cases hV : variantsOf registry.theory f ps.length with
+  | none =>
+      -- a symbol without a table: no table's normal-form pattern has it, which every such head
+      -- has (the certificate's law), so a graph source brings it
+      have hlen := GTermPattern.length_of_scope (ho.invariant.shape _ hp)
+      refine .untabled f ps hp hV hlen ?_
+      rcases (horig _ hp : NormalOrigin registry.theory D.graphSources [] (false, f)) with
+        ⟨-, h1⟩ | hsrc | hnil
+      · obtain ⟨V', hV', c, hc, qs, hq⟩ := h1
+        have hsome := htab V' hV' c hc f qs hq
+        have hqs : qs.length = Sig.funArity f :=
+          GTermPattern.length_of_scope (ht.tablesPass V' hV' c hc _
+            (by simp [Variant.patterns, hq]))
+        rw [hqs, ← hlen, hV] at hsome
+        cases hsome
+      · exact hsrc
+      · cases hnil
+  | some V =>
+      exact .substituted (substitutedResidual_of_reducible ht hsearch hK hT he
+        F.construction.laws ho (ho.normal ht hsearch S.toAnyCriteriaScope) hm hopen cert hp hV
+        hred)
+
+/-- **A side an irreducible pattern of an open leaf without a move denotes only modulo the theory
+leaves a residual case of the normal-form conditions** (`SubstitutedResidual`), at that pattern's
+condition `irreducible f(is)`, over every carrier with the certificate's laws, where the search
+substitutes definitions as soon as it has them and the carrier keeps a normal application under
+renaming at the head of each normal-form condition of the leaf (`NormalHeadsKept`, which every
+leaf the search reaches has, `OpenReachable.normalHeadsKept`).  The head `f` has a table
+(`CoveredModulo.tabled`).
+
+* Where the check reads the condition as reducible, the leaf fails it too, after the equation in
+  the order of the context, and the analysis of a reducible condition answers it
+  (`substitutedResidual_of_reducible`).
+* Where the check reads it as a normal form, a sorted metavariable defined by an application is a
+  residual case of the sort conditions, or no substitution is pending
+  (`sortedResidual_or_substituted`).  With none pending, each argument's resolution encodes an
+  open normal form (`normTerm_encode_resolvedIn`), and the check's value of the argument is the
+  normal form of that resolution read with the check's names (`eval_normalValues_of_evalNormal`).
+  Renaming the check's names back to the atoms they encode (`offsetToAtoms`) normalizes each
+  value to its resolution's encoding (the open-comparison law), and keeps the application of `f`
+  a normal form, since the carrier keeps a normal application under renaming at `f`.  So the
+  pattern after the definitions is an open normal form, which a side it denotes only modulo the
+  theory excludes (`CoveredModulo.unnormal`). -/
+theorem CoveredModulo.substitutedResidual {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+    {ctx₀ : Ctx Sig} (ht : TableLaws registry) (hsearch : SearchFacts registry)
+    (hK : registry.theory.NamesKept) (hT : registry.theory.TableHeadsKept)
+    (he : D.eagerSubstitution = true) (hL : registry.theory.ConstructionLaws)
+    {l : OpenLeaf Sig} (ho : OpenReachable registry D ctx₀ l)
+    (hn : Ctx.Normal registry.theory l.ctx) (hkept : NormalHeadsKept registry l.ctx)
+    (hm : acceptedMoves registry D l.ctx l.memo l.next = [])
+    (hopen : leafCloses registry l.ctx = false) (cert : Certificate Sig)
+    {s : Sig.GTermPattern} {f : Sig.FunSym} {is : List Sig.GTermPattern}
+    (hc : CoveredModulo registry l.ctx s f is) : SubstitutedResidual registry l.ctx := by
+  obtain ⟨V, hV⟩ := Option.isSome_iff_exists.mp hc.tabled
+  -- the check reads the condition as reducible: the analysis of a reducible condition
+  by_cases hred : registry.theory.normTerm
+      (.func f (is.map (·.eval (normalValues registry l.ctx (.func f is))))) =
+    .func f (is.map (·.eval (normalValues registry l.ctx (.func f is))))
+  swap
+  · exact substitutedResidual_of_reducible ht hsearch hK hT he hL ho hn hm hopen cert
+      hc.irreducible hV hred
+  -- a sorted metavariable defined by an application: a residual case of the sort conditions
+  rcases sortedResidual_or_substituted hK he hsearch hL ho hn hm cert hc.irreducible with
+    h | ⟨-, hsubst⟩
+  · exact h
+  -- otherwise the pattern after the definitions is an open normal form
+  exfalso
+  refine hc.unnormal ?_
+  obtain ⟨f', ps', hfe, hen⟩ := ho.invariant.normalConditions.applied (.inl hc.irreducible)
+  cases hfe
+  have hsh := ho.invariant.shape
+  have hpsP : ∀ a ∈ is, a.passes ShapeTest.scope = true := by
+    have := hsh _ hc.irreducible
+    simp only [Constraint.passes, GTermPattern.passes_func, Bool.and_eq_true,
+      List.all_eq_true] at this
+    exact this.2
+  -- the arguments' resolutions, read with the check's names, have no destructor
+  have hus : ∀ u ∈ is.map (fun a => (resolvedIn registry l.ctx a).encodeMetas
+      (normalOffset registry l.ctx (.func f is))), u.constructorOnly = true := by
+    intro u hu
+    obtain ⟨b, hb, rfl⟩ := List.mem_map.mp hu
+    have hpass := Passes.resolveN registry.theory hsh.expand
+      ((ctxDefs registry.theory (readCtx l.ctx)).length + 1) (hpsP b hb)
+    rw [GTermPattern.passes_scope, Bool.and_eq_true, Bool.and_eq_true] at hpass
+    exact GTermPattern.constructorOnly_encodeMetas _ _ hpass.1
+  -- renamed back to the atoms the check's names encode, they normalize to the resolutions'
+  -- encodings, which are open normal forms
+  have hback : (is.map (fun a => (resolvedIn registry l.ctx a).encodeMetas
+      (normalOffset registry l.ctx (.func f is)))).map (fun u => registry.theory.normTerm
+        (u.substFresh (offsetToAtoms (normalOffset registry l.ctx (.func f is))))) =
+      is.map fun a => (resolvedIn registry l.ctx a).encode := by
+    rw [List.map_map]
+    refine List.map_congr_left fun a ha => ?_
+    have hen' : ((resolvedIn registry l.ctx a).encodeMetas
+        (normalOffset registry l.ctx (.func f is))).substFresh
+          (offsetToAtoms (normalOffset registry l.ctx (.func f is))) =
+        (resolvedIn registry l.ctx a).encode :=
+      GTermPattern.encodeMetas_substFresh_encode _ _
+        (GTermPattern.freshBelow_of_freshCeil_le _ (freshCeil_resolvedIn_le ha))
+    show registry.theory.normTerm (((resolvedIn registry l.ctx a).encodeMetas
+      (normalOffset registry l.ctx (.func f is))).substFresh
+        (offsetToAtoms (normalOffset registry l.ctx (.func f is)))) = _
+    rw [hen']
+    refine normTerm_encode_resolvedIn hK hL hn hsh (hen a ha) fun m hm => hsubst m ?_
+    simp only [GTermPattern.metas_func, List.mem_flatMap]
+    exact ⟨a, ha, hm⟩
+  -- the check reads the condition as `f` applied to the normal forms of those readings
+  have hcheck : is.map (·.eval (normalValues registry l.ctx (.func f is))) =
+      (is.map fun a => (resolvedIn registry l.ctx a).encodeMetas
+        (normalOffset registry l.ctx (.func f is))).map registry.theory.normTerm := by
+    rw [List.map_map]
+    exact List.map_congr_left fun a ha => eval_normalValues_of_evalNormal (hen a ha)
+  rw [hcheck] at hred
+  -- the carrier keeps that normal application under renaming
+  have hren := hkept.1 f is hc.irreducible
+    (offsetToAtoms (normalOffset registry l.ctx (.func f is)))
+    (offsetToAtoms_injective _) (fun _ => .inl ⟨_, rfl⟩) _ hus
+    (fun k c hk => by simp [offsetToAtoms] at hk) hred
+  rw [hback] at hren
+  -- so the pattern after the definitions is an open normal form
+  have henc : (GTermPattern.func f (is.map (resolvedIn registry l.ctx))).encode =
+      .func f (is.map fun a => (resolvedIn registry l.ctx a).encode) := by
+    rw [GTermPattern.encode_func, List.map_map]
+    rfl
+  rw [show resolvedIn registry l.ctx (.func f is) = .func f (is.map (resolvedIn registry l.ctx))
+    from resolveN_func_map _ f is, normPat, henc, hren, id_eq, ← henc,
+    GTermPattern.decode_encode]
+
+/-- **An equation an open leaf fails is a residual case, or the leaf has a move**
+(`EquationResidual`), over every carrier whose tables have their laws (`TableLaws`), whose search
+supplies data that pass the shape tests (`SearchFacts`) and whose normal forms invent no name
+(`GTheory.NamesKept`), on a model and a seed of the scope.  Where the search has no move:
+
+* every equation that fails is between sides the definitions leave alone, or a side has a sorted
+  metavariable defined by an application whose sort condition the leaf does not meet
+  (`resolved_or_sortedUnmet`, the search substituting definitions as the scope asks); that
+  condition has a move or a closer, or is a residual case of the sort conditions
+  (`sort_residual_of_unmet`), the case `sorted`;
+* else, where the equations fail at one of a base's heads in every description of the carrier by
+  ground equations over a base (`GroundHeads`), the case `base`;
+* else, in a description where they do not, the moves and closers at argument-wise heads
+  (`equation_of_noMove`) and at the ground heads (`groundEquation_of_noMove`) answer the smallest
+  equation that fails, or it is a case they leave (`GroundResidual`), the case `ground`; the
+  hooks at the base's heads read only equations at one of its heads, which the description
+  excludes;
+* a side an irreducible pattern of the leaf denotes only modulo the theory (`CoveredModulo`), the
+  case `coveredModulo`, is a residual case of the normal-form conditions at that pattern
+  (`CoveredModulo.substitutedResidual`), whose head is one where the carrier keeps a normal
+  application under renaming, as at every normal-form condition of a leaf the search reaches
+  (`OpenReachable.normalHeadsKept`, from the certificate's `heads`).
+
+The leaf is well formed (`Invariant.shape`), and the search's supply bounds it
+(`SearchReachable.bounds`). -/
+theorem equation_residual {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+    {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig}
+    {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
+    {F : DeductionOrder.FreshRequirements registry R.deduction.deduction}
+    (ht : TableLaws registry) (hsearch : SearchFacts registry) (hK : registry.theory.NamesKept)
+    (hT : registry.theory.TableHeadsKept) (S : Scope registry D ctx₀ heads R F) {l : OpenLeaf Sig}
+    (ho : OpenReachable registry D ctx₀ l) {a b : Sig.GTermPattern}
+    (hf : leafFailure registry D lemmas l = .ok (some (.equations (.equation a b)))) :
+    HasMove registry D l ∨ EquationResidual registry l := by
+  by_cases hmv : HasMove registry D l
+  · exact .inl hmv
+  refine .inr ?_
+  have hm : acceptedMoves registry D l.ctx l.memo l.next = [] := by
+    simpa [HasMove] using hmv
+  have he := S.criteria.eagerSubstitution
+  have hopen := leafCloses_eq_false ho.isOpen
+  have hn := ho.normal ht hsearch S.toAnyCriteriaScope
+  obtain ⟨cert, -, hff⟩ := firstFailure_of_leafFailure hf
+  obtain ⟨hab, hne⟩ := equation_of_firstFailure hff
+  -- every equation that fails is between sides the definitions leave alone, or `sorted`
+  by_cases hres : ∀ p q, Constraint.eqTerm p q ∈ readCtx l.ctx →
+      equated registry (ctxDefs registry.theory (readCtx l.ctx))
+        ((ctxDefs registry.theory (readCtx l.ctx)).length + 1) p q = false →
+      resolvedIn registry l.ctx p = p ∧ resolvedIn registry l.ctx q = q
+  swap
+  · simp only [not_forall] at hres
+    obtain ⟨p, q, hpq, hne', hnr⟩ := hres
+    rcases resolved_or_sortedUnmet he hm hpq hne' with h | ⟨x, c, hx, hc, hcx, happ, hmet⟩
+    · exact absurd h hnr
+    · rcases sort_residual_of_unmet hK he hsearch F.construction.laws ho hn hc (hmet cert) with
+        h | h
+      · exact absurd h hmv
+      · exact .sorted p q x c hpq hne' hx hc hcx happ h
+  -- at one of a base's heads in every description: `base`
+  by_cases hbase : ∀ G B, GroundHeads registry.theory G B → BaseEquation registry B l
+  · exact .base hbase
+  simp only [not_forall] at hbase
+  obtain ⟨G, B, hG, hnb⟩ := hbase
+  -- else the moves and closers at the argument-wise and the ground heads: `ground`
+  exact groundEquation_of_noMove hG hm hopen ho.invariant.shape
+    (eqSidesNormal_of_normal hK F.construction.laws hn ho.invariant.shape) ho.reachable.bounds hres
+    (fun _ _ p q hp hne' hpr hqr hcs hc hB _ =>
+      (hnb (BaseEquation.step p q hp hne' hpr hqr hcs hc hB)).elim)
+    (fun m R hin heq hmr hRr hne' hoc hB =>
+      (hnb (BaseEquation.occurs m R hin heq hmr hRr hne' hoc hB)).elim)
+    EquationResidual.ground
+    -- a side an irreducible pattern denotes only modulo the theory: `coveredModulo`
+    (fun s f is hc => .coveredModulo s f is hc (hc.substitutedResidual ht hsearch hK hT he
+      F.construction.laws ho hn (ho.normalHeadsKept ht hsearch hT S.toAnyCriteriaScope) hm hopen
+      cert))
+    _ a b hab hne le_rfl
 
 /-- **Where the data's graph sources are the entries of a table of the scope and of a table of
 premise goals of the scope, a residual case of a normal-form condition is one eager substitution
@@ -8458,7 +8664,7 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
   | equations f =>
       cases f with
       | equation a b =>
-          exact (equation_residual C.tables C.search C.names S ho hf).elim id
+          exact (equation_residual C.tables C.search C.names C.heads S ho hf).elim id
             fun h => C.equation S ho h hf
       | disequation a b =>
           exact absurd hf (leafFailure_ne_disequation (leafCloses_eq_false hopen) a b)

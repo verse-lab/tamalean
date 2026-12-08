@@ -2476,7 +2476,7 @@ variable {Sig : GProtocolSignature}
 /-- The cases the moves and closers at the ground heads leave, as main states them before the
 narrowing of `occurs`, which read the occurs check below argument-wise heads only
 (`occursPair`), and of `coveredModulo`, which did not say that the irreducible pattern after the
-definitions is no open normal form. -/
+definitions is no open normal form, nor that the normal-form conditions leave a residual case. -/
 inductive MainGroundResidual (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : Memo Sig) :
     Prop where
   | split (l r : Sig.GTermPattern) :
@@ -2515,14 +2515,12 @@ inductive MainEquationResidual (registry : GRuleRegistry Sig) (l : OpenLeaf Sig)
 
 /-- Each narrowed case at the ground heads is one of main's: `occursUnmarked` reads the occurs
 check below argument-wise heads and applications the leaf marks irreducible (`occursPairIn`),
-which fires wherever the one below argument-wise heads only does (`occursPairIn_of_occursPair`),
-and `coveredModulo` only adds a premise. -/
+which fires wherever the one below argument-wise heads only does (`occursPairIn_of_occursPair`). -/
 theorem MainGroundResidual.of_narrowed {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} (h : GroundResidual registry ctx memo) :
     MainGroundResidual registry ctx memo := by
   cases h with
   | split l r h₁ h₂ h₃ => exact .split l r h₁ h₂ h₃
-  | coveredModulo l i h₁ h₂ h₃ h₄ _ => exact .coveredModulo l i h₁ h₂ h₃ h₄
   | occursUnmarked m R h₁ h₂ h₃ h₄ h₅ =>
       refine .occurs m R h₁ h₂ h₃ ?_ h₅
       cases hp : occursPair registry.theory.argwise (.metaVar m) R
@@ -2530,19 +2528,22 @@ theorem MainGroundResidual.of_narrowed {registry : GRuleRegistry Sig} {ctx : Ctx
       · rw [occursPairIn_of_occursPair hp] at h₄
         cases h₄
 
-/-- Each narrowed residual case of an equation is one of main's. -/
+/-- Each narrowed residual case of an equation is one of main's: `coveredModulo` is main's case of
+that name at the ground heads, with premises added. -/
 theorem MainEquationResidual.of_narrowed {registry : GRuleRegistry Sig} {l : OpenLeaf Sig}
     (h : EquationResidual registry l) : MainEquationResidual registry l := by
   cases h with
   | sorted p q x c h₁ h₂ h₃ h₄ h₅ h₆ h₇ => exact .sorted p q x c h₁ h₂ h₃ h₄ h₅ h₆ h₇
   | base h => exact .base h
   | ground h => exact .ground (.of_narrowed h)
+  | coveredModulo s f is h _ => exact .ground (.coveredModulo s _ h.irreducible h.side h.same h.ne)
 
 /-- **The gap `equation` as main stated it gives the narrowed one**: the narrowing replaces, in
 the case `occurs` at the ground heads, the premise that the occurs check below argument-wise heads
 does not fire by the premise that the one below argument-wise heads and marked irreducible
-applications does not, which is stronger, and adds to the case `coveredModulo` the premise that the
-irreducible pattern after the definitions is no open normal form. -/
+applications does not, which is stronger, and adds to the case `coveredModulo` the premises that
+the irreducible pattern after the definitions is no open normal form, that its head has a table,
+and that the normal-form conditions leave a residual case (`SubstitutedResidual`). -/
 example {registry : GRuleRegistry Sig}
     (old : ∀ {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig}
       {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
@@ -2961,7 +2962,10 @@ run_meta do
       ``Tamalean.Core.Refutation.SolvedForm.SolvedLaid.not_collapsed,
       ``param_resolved_of_eager, ``OpenReachable.kdMerged_of_trace,
       ``Tamalean.Core.Refutation.SolvedForm.SolvedLaid.normRes_eq_of_kd,
-      ``Tamalean.Core.Refutation.SolvedForm.SolvedLaid.kdMerged] do
+      ``Tamalean.Core.Refutation.SolvedForm.SolvedLaid.kdMerged,
+      ``sortedResidual_or_substituted,
+      ``substitutedResidual_of_reducible, ``CoveredModulo.substitutedResidual,
+      ``tabled_of_sameValue, ``equation_residual] do
     for ax in ← collectAxioms thm do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
         throwError "{thm} depends on the axiom {ax}"

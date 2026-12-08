@@ -254,7 +254,8 @@ progress cases at the ground heads hold over WireGuard's carrier, where the base
 answer the equations at its own heads (`groundEquation_of_noMove`): the progress statement reads
 them (`equation_residual`), and the gap `CarrierGaps.equation` names on WireGuard only an
 equation at Diffie–Hellman's heads, a case the moves and closers at the ground heads leave, and a
-sorted metavariable whose sort condition is a residual case (`equationResidual_cases`).  Over
+sorted metavariable whose sort condition is a residual case (`equationResidual_cases`, below the
+tables' argument patterns, which it reads).  Over
 every carrier, a sort condition at any head is closed, or the leaf has a move, outside the residual
 cases the gap `CarrierGaps.sort` names (`sort_residual`, `SortResidual`); the last of them, a head
 with arguments with neither a table nor a group, does not occur over WireGuard's carrier, nor
@@ -270,21 +271,6 @@ theorem groundHeads : GroundHeads registry.theory groundRules
       fun f => decide (f ∈ [Fun.exp, .mult, .inv, .one, .DH_neutral]) :=
     funext fun f => by cases f <;> decide +kernel
   exact hB ▸ registry_groundHeads
-
-/-- **The equations the gap `CarrierGaps.equation` names on WireGuard** (`EquationResidual`): an
-equation that fails at one of Diffie–Hellman's heads (`BaseEquation`), since a residual case
-`base` fails at one of the base's heads in WireGuard's description too (`groundHeads`); a case the
-moves and closers at the ground heads leave (`GroundResidual`); or a sorted metavariable whose
-sort condition is a residual case (`SortResidual`).  A leaf whose equations fail at `verify`, at
-`true` or at an argument-wise head is no case `base`. -/
-theorem equationResidual_cases {l : OpenLeaf protocolSig} (h : EquationResidual registry l) :
-    BaseEquation registry (fun f => decide (f ∈ [Fun.exp, .mult, .inv, .one, .DH_neutral])) l ∨
-      GroundResidual registry l.ctx l.memo ∨
-      ∃ c, Constraint.termCondition c ∈ readCtx l.ctx ∧ SortResidual registry l.ctx c := by
-  cases h with
-  | sorted _ _ _ c _ _ _ hc _ _ hs => exact .inr (.inr ⟨c, hc, hs⟩)
-  | base h => exact .inl (h _ _ groundHeads)
-  | ground h => exact .inr (.inl h)
 
 /-- The pattern `verify(?1, ?2, <?0, ?3>, ?4)`. -/
 def verifyPair : protocolSig.GTermPattern :=
@@ -504,6 +490,40 @@ theorem reducibleResidual_sort {ctx : Ctx protocolSig}
     (h : ReducibleResidual registry D.graphSources ctx) :
     ∃ c, Constraint.termCondition c ∈ ctx ∧ SortResidual registry ctx c :=
   (reducibleResidual_substituted h).sortResidual_of_headsKept tablesHeadsKept
+
+/-- **The equations the gap `CarrierGaps.equation` names on WireGuard** (`EquationResidual`): an
+equation that fails at one of Diffie–Hellman's heads (`BaseEquation`), since a residual case
+`base` fails at one of the base's heads in WireGuard's description too (`groundHeads`); a case the
+moves and closers at the ground heads leave (`GroundResidual`); or a sorted metavariable whose
+sort condition is a residual case (`SortResidual`), which a side an irreducible pattern denotes
+only modulo the theory is too (`EquationResidual.coveredModulo`): the residual case of the
+normal-form conditions it leaves is one of the sort conditions on WireGuard
+(`SubstitutedResidual.sortResidual_of_headsKept`, `tablesHeadsKept`).  A leaf whose equations fail
+at `verify`, at `true` or at an argument-wise head is no case `base`. -/
+theorem equationResidual_cases {l : OpenLeaf protocolSig} (h : EquationResidual registry l) :
+    BaseEquation registry (fun f => decide (f ∈ [Fun.exp, .mult, .inv, .one, .DH_neutral])) l ∨
+      GroundResidual registry l.ctx l.memo ∨
+      ∃ c, Constraint.termCondition c ∈ readCtx l.ctx ∧ SortResidual registry l.ctx c := by
+  cases h with
+  | sorted _ _ _ c _ _ _ hc _ _ hs => exact .inr (.inr ⟨c, hc, hs⟩)
+  | base h => exact .inl (h _ _ groundHeads)
+  | ground h => exact .inr (.inl h)
+  | coveredModulo _ _ _ _ h =>
+      obtain ⟨c, hc, hs⟩ := h.sortResidual_of_headsKept tablesHeadsKept
+      exact .inr (.inr ⟨c, Ctx.mem_expand_of_mem hc rfl, hs⟩)
+
+/-- **Why a side an irreducible pattern denotes only modulo the theory needs a definition the
+search has not substituted** (`EquationResidual.coveredModulo`): with `?2 = exp(?3, ?4)` and
+`?3 = exp(?5, inv(?4))`, an irreducible pattern with `?2` resolves to one with
+`exp(exp(?5, inv(?4)), ?4)`, which is no open normal form.  Where `?3` is unsorted, the search
+substitutes its definition into `?2`'s equation, which the checker writes in normal form,
+`?2 = ?5`, so a leaf without a move has no such pair of definitions
+(`sortedResidual_or_substituted`). -/
+example : (Constraint.eqTerm (.metaVar ⟨2⟩)
+      (.func .exp [.func .exp [.metaVar ⟨5⟩, .func .inv [.metaVar ⟨4⟩]], .metaVar ⟨4⟩]) :
+        Constraint protocolSig).toNormal registry.theory =
+      (Constraint.eqTerm (.metaVar ⟨2⟩) (.metaVar ⟨5⟩) : Constraint protocolSig) := by
+  decide +kernel
 
 /-- **WireGuard's criteria are in the scope**: the built-in criteria over Diffie–Hellman, with their
 forbidden patterns, and a search that substitutes definitions as soon as it has them. -/
