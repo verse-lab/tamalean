@@ -4,6 +4,7 @@ public import Tamalean.Core.Normalized.WellFormed
 public import Tamalean.Core.Theory.RootHeads
 public import Tamalean.Core.Theory.UnionNormalForm
 public import Tamalean.Engine.Theory.FreshSubterm
+public import Tamalean.Engine.Normalized.ArgwiseBound
 import Tamalean.Core.Normalized.ConstructorLaws
 import Tamalean.Core.Normalized.Origination
 import Tamalean.Core.Theory.ACComposable
@@ -73,13 +74,6 @@ variable {TSig : GTermSignature} {Sig : GProtocolSignature}
 
 namespace GTheory
 
-/-- **The symbols at which the carrier's normalizer is known to be argument-wise**: every
-constructor when the normalizer is structural, and those of its gate (`GTheory.argwise`).  The
-flag comes first: the kernel evaluates it at once, and the gate of a carrier built from a rewrite
-theory only by evaluating the theory's opacity. -/
-def argwiseAt (T : GTheory Sig) (f : Sig.FunSym) : Bool :=
-  (T.constructorStructural && !Sig.isDestructor f) || T.argwise f
-
 /-- At a gated symbol, normalization is argument-wise. -/
 theorem argwiseAt_sound (T : GTheory Sig) {f : Sig.FunSym} (h : T.argwiseAt f = true)
     (args : List Sig.GTerm) :
@@ -108,16 +102,6 @@ structure UnionGate (T : GTheory Sig) (u : Sig.FunSym) : Prop where
   carrier : T.UnionCarrier u
   isConstructor : Sig.isDestructor u = false
   binary : Sig.funArity u = 2
-
-/-- **The symbols the checks descend through**: those of the gate (`argwiseAt`), and the
-carrier's union `union`, if it has one (`UnionGate`).  Normalizing a union keeps its parts'
-elements, not the parts, so what a check reads below a union is what the elements of a part's
-normal form say.  Tamarin's abstraction of a rule's premises descends through every symbol it
-knows to be irreducible, and multiset union is one. -/
-def keptAt (T : GTheory Sig) (union : Option Sig.FunSym) (f : Sig.FunSym) : Bool :=
-  match union with
-  | none => T.argwiseAt f
-  | some u => T.argwiseAt f || decide (f = u)
 
 /-- A kept symbol is the union, or a gated symbol other than it. -/
 theorem keptAt_cases {T : GTheory Sig} {union : Option Sig.FunSym} {f : Sig.FunSym}
@@ -303,27 +287,6 @@ end GTermPattern
 /-! ## The subterms a pattern keeps -/
 
 namespace GTermPattern
-
-mutual
-
-/-- **The subterms of the pattern below gated symbols only**: the pattern itself, and those of the
-arguments of an application of a gated symbol.  Tamarin's abstraction of a premise
-(`abstractTerm` in `multRestrictedReport'`) keeps them: it descends through the symbols it knows
-to be irreducible, and replaces each subterm with another head by a variable. -/
-def argwiseSubterms (argwise : TSig.FunSym → Bool) :
-    GTermPattern TSig → List (GTermPattern TSig)
-  | .metaVar m => [.metaVar m]
-  | .fresh n => [.fresh n]
-  | .const c => [.const c]
-  | .func f args => .func f args :: if argwise f then argwiseSubtermsList argwise args else []
-
-/-- `argwiseSubterms` of each pattern of the list, one after the other. -/
-def argwiseSubtermsList (argwise : TSig.FunSym → Bool) :
-    List (GTermPattern TSig) → List (GTermPattern TSig)
-  | [] => []
-  | p :: ps => argwiseSubterms argwise p ++ argwiseSubtermsList argwise ps
-
-end
 
 @[simp] theorem argwiseSubtermsList_eq (argwise : TSig.FunSym → Bool)
     (ps : List (GTermPattern TSig)) :
@@ -640,12 +603,6 @@ end Layer
 /-! ## Reachable terms are constructible -/
 
 namespace GProtocolRule
-
-/-- The subterms the rule's premises keep, below gated symbols only: what Tamarin's abstraction
-of the premises leaves. -/
-def argwisePremiseSubterms (argwise : Sig.FunSym → Bool) (r : GProtocolRule Sig) :
-    List Sig.GTermPattern :=
-  r.premises.flatMap fun P => P.termArgs.flatMap (GTermPattern.argwiseSubterms argwise)
 
 /-- A subterm the rule's premises keep, or a metavariable of a `~`/`$` side condition. -/
 def argwiseKept (argwise : Sig.FunSym → Bool) (r : GProtocolRule Sig) (q : Sig.GTermPattern) :

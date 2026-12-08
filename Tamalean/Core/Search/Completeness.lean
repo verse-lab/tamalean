@@ -11,6 +11,7 @@ import Tamalean.Core.Search.LaidFresh
 import Tamalean.Core.Search.LaidKD
 import Tamalean.Core.Search.LaidRules
 import Tamalean.Core.Search.LaidCriteria
+public import Tamalean.Core.Search.LaidFreshOrigin
 import Tamalean.Core.Search.CollapsedPremise
 public import Tamalean.Core.Search.LaidDeconstruction
 import Tamalean.Core.Search.LayoutSound
@@ -1421,6 +1422,16 @@ structure ModelScope (registry : GRuleRegistry Sig)
   rule with `Fr(exp(~x, one))` over Diffie–Hellman is outside: its node takes `~x` after
   normalization, written `exp(~x, one)`.  The frontend warns of such a rule. -/
   frTakesAtom : registry.frTakesAtomB = true
+  /-- **Every rule but `fr` builds the terms of its conclusions from what its premises keep**
+  (`GRuleRegistry.argwiseBoundB`): from public names, public variables, and subterms a premise has
+  below symbols where the carrier is argument-wise.  Tamarin's check of a rule's variables
+  (`unboundCheck`, `Theory/Tools/Wellformedness.hs`) on its abstraction of the premises
+  (`multRestrictedReport`), where only a public variable is exempt, and a fresh name is never a
+  constant (`freshNamesReport`).  Then every fresh name of a reachable fact but its own `Fr` was
+  drawn before (`fresh_drawn`), and the `KU` of a fresh name after its `KD` is no `gen_fresh`
+  (`Witness.nameCoercedPairB_of_collapse`).  A rule `[] --> [Out(~x)]` is outside: the attacker
+  receives a name no step drew, and generates it afterwards.  `certify` warns of such a rule. -/
+  bound : registry.argwiseBoundB = true
 
 /-- The source table among whose entries are the model's graph sources
 (`ModelScope.graphSources`). -/
@@ -2177,20 +2188,21 @@ constructor, or the carrier is not argument-wise at every constructor.  WireGuar
 `verify` and `true` (`Examples/WireGuard/Completeness.lean`).  The case left, with that trace, is
 the one criterion whose proof reads those facts, which the trace fails:
 
-* **`deconstructionFirst`**: a `KU` of a fresh name after a `KD` of it, from a step that is no
-  `coerce` (`nameCoercedPairB`).  The rest of deconstruction before construction holds over the
-  carrier's own laws (`SolvedForm.SolvedLaid.deconstructionFirst_of_names`): no `KD` follows a `KU`
-  of its term, as the ordering moves compare the two in normal form after the definitions; a `KU`
-  after a `KD` of an application at an argument-wise head that is not transparent is a `coerce`,
-  since at a leaf without a move the logged `KU` is its own resolution and in normal form, with its
-  value's head; and a `KD` of a public name fails fresh names, which the trace meets.  Only a
-  carrier without the facts has symbols of a theory, whose deconstruction rules (Diffie–Hellman's
-  `d_exp_0`, `d_exp_1`, `d_mult_0`,
-  `d_mult_1` and `d_inv_0`) read a `KD` and conclude another
-  (`SolvedForm.kd_reader_of_termFacts`), so that the proof that a `KD` of a name reaches a
-  `coerce` (`SolvedForm.SolvedLaid.forward`) reads the construction's facts there: `d_exp_0` can
-  read `KD(exp(exp(?y, ?c), inv(?c)))`, whose value is a fresh name, and conclude
-  `KD(exp(?y, ?c))`.
+* **`deconstructionFirst`**: a `KU` of a fresh name after a `KD` of it, from a construction at a
+  symbol where the carrier is not argument-wise (`Witness.nameCollapsePairB`), whose normal form
+  collapses to the name: over Diffie–Hellman `exp(exp(~n, c), inv(c))` from `exp(~n, c)` and
+  `inv(c)`.  The rest of deconstruction before construction holds over the carrier's own laws
+  (`SolvedForm.SolvedLaid.deconstructionFirst_of_names`): no `KD` follows a `KU` of its term, as
+  the ordering moves compare the two in normal form after the definitions; a `KU` after a `KD` of
+  an application at an argument-wise head that is not transparent is a `coerce`, since at a leaf
+  without a move the logged `KU` is its own resolution and in normal form, with its value's head;
+  and a `KD` of a public name fails fresh names, which the trace meets.  At a fresh name, every
+  other step that concludes the `KU` is a `coerce`, on the scope's registries, whose rules build
+  their conclusions from what their premises keep (`ModelScope.bound`;
+  `Witness.nameCoercedPairB_of_collapse`): `pub` concludes public names only, a construction at an
+  argument-wise symbol an application of it, and `gen_fresh` consumes the name's `Fr`, which a step
+  at or before the `KD` consumed already, as every fresh name of a reachable fact but its own `Fr`
+  was drawn before (`fresh_drawn`).
 
 Pairing is not a case: the forbidden pattern of pairing reads every `coerce` premise of such
 a leaf with its value's head (`not_coerceCollapsed`).  Nor is the `KD` merge: the merges compare
@@ -2198,10 +2210,11 @@ the conclusions `KD` after the definitions in normal form, and two of one value 
 normal form (`SolvedForm.SolvedLaid.normRes_eq_of_kd`).  Nor are fresh names: the forbidden
 pattern of fresh names reads the premise that consumes a `KD` in open normal form after the
 definitions, which has no fresh name where the value has none, and whose variables the leaf then
-sorts public (`SolvedForm.normPat_freshFree_of_eval`).  The case left reads, of a deconstruction
-rule of the theory that reads a `KD` of an application whose value is a fresh name, that normal
-deduction's forbidden pattern closes it (`kdUnadmittedPremise`), which the proofs have only the
-soundness of; or where the fresh names of a replayed trace come from. -/
+sorts public (`SolvedForm.normPat_freshFree_of_eval`).  The case left reads that no construction
+node of a leaf the search leaves open has a conclusion that collapses, Tamarin's normal-form
+condition on every node (`hasNonNormalTerms`, `Theory/Constraint/Solver/Contradictions.hs`); the
+search marks construction nodes irreducible only in a plan that closes the leaf
+(`SearchUnmarked`), so no open leaf carries that condition. -/
 inductive TraceResidual (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (l : OpenLeaf Sig) :
     Prop where
   | deconstructionFirst (cert : Certificate Sig) : certificate registry l = .ok cert →
@@ -2210,8 +2223,8 @@ inductive TraceResidual (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (l
       pairwiseOrderedB (mergedPairB isKUFact) (views registry (laidTrace registry l.ctx cert)) =
         true →
       D.kdBeforeKu = true →
-      pairwiseOrderedB nameCoercedPairB (views registry (laidTrace registry l.ctx cert)) =
-        false →
+      pairwiseOrderedB (nameCollapsePairB registry.theory.argwiseAt)
+        (views registry (laidTrace registry l.ctx cert)) = false →
       ¬ TermFacts registry → TraceResidual registry D l
 
 /-- **An equation an open leaf fails at one of a base's heads `B`**, which the base's own progress
@@ -2510,13 +2523,15 @@ structure CarrierGaps (registry : GRuleRegistry Sig) : Prop where
   the move at the residual case (`TraceResidual`), over a carrier without the construction's facts
   (WireGuard's: `exp(exp(g, ~0), one)` normalizes to `exp(g, ~0)`, and the carrier is not
   argument-wise at `exp`), at the one criterion the trace fails:
-  * `deconstructionFirst`: a `KU` of a fresh name after its `KD`, from a step that is no
-    `coerce`, where the deconstruction rules of a theory's symbols are (Diffie–Hellman's
-    `d_exp_0`, `d_exp_1`, `d_mult_0`, `d_mult_1` and `d_inv_0`).  The rest of deconstruction
-    before construction holds over the carrier's own laws
-    (`SolvedForm.SolvedLaid.deconstructionFirst_of_names`).
-  Discharged by what the proofs read of a theory's deconstruction rules at fresh names, through
-  `d_exp`. -/
+  * `deconstructionFirst`: a `KU` of a fresh name after its `KD`, from a construction at a
+    symbol where the carrier is not argument-wise, whose normal form collapses to the name
+    (`exp(exp(~n, c), inv(c))` over Diffie–Hellman).  The rest of deconstruction before
+    construction holds over the carrier's own laws
+    (`SolvedForm.SolvedLaid.deconstructionFirst_of_names`), and at fresh names every other step
+    that concludes the `KU` is a `coerce`, as the scope's rules build their conclusions from what
+    their premises keep (`Witness.nameCoercedPairB_of_collapse`).
+  Discharged by Tamarin's normal-form condition on construction nodes at the leaves the search
+  leaves open. -/
   trace : ∀ {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig}
     {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
     {F : DeductionOrder.FreshRequirements registry R.deduction.deduction},
@@ -8631,7 +8646,10 @@ facts it meets the criteria (`OpenReachable.nonRedundantB_of_trace`); so the car
 The case is the criterion the trace fails: deconstruction before construction at a fresh name,
 since over the carrier's own laws the criterion holds wherever it holds at fresh names
 (`SolvedForm.SolvedLaid.deconstructionFirst_of_names`), at a leaf in normal form
-(`OpenReachable.normal`) whose logged `KU` are their own resolutions (`logged_resolved_of_eager`).
+(`OpenReachable.normal`) whose logged `KU` are their own resolutions (`logged_resolved_of_eager`);
+and at a fresh name, by a construction that may collapse to the name, since on the scope's
+registries every other step that concludes its `KU` after its `KD` is a `coerce`
+(`Witness.nameCoercedPairB_of_collapse`, from `ModelScope.bound`).
 Pairing does not fail: over the carrier's own laws it fails only at a collapsed premise
 (`SolvedForm.SolvedLaid.noTransparentCoerce_or_collapsed`), which no such leaf has
 (`not_coerceCollapsed`).  Nor do the `KD` merge and fresh names, over the carrier's own laws
@@ -8689,8 +8707,16 @@ theorem trace_residual {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
   simp only [nonRedundantB, hpair, hku, hkd, hfn, S.criteria.kdBeforeKu, Bool.true_and,
     Bool.or_true, Bool.and_true, Bool.not_true, Bool.false_or] at hnr
   refine .deconstructionFirst cert hc hrep hfr hku S.criteria.kdBeforeKu ?_ hT
-  cases hnames : pairwiseOrderedB nameCoercedPairB (views registry (laidTrace registry l.ctx cert))
+  cases hcol : pairwiseOrderedB (nameCollapsePairB registry.theory.argwiseAt)
+      (views registry (laidTrace registry l.ctx cert))
   · rfl
+  -- at a fresh name, every step that concludes its `KU` after its `KD` is a `coerce`, or a
+  -- construction that may collapse to the name
+  obtain ⟨_, _, _, hsplit⟩ := R.deduction.split
+  have hnames := nameCoercedPairB_of_collapse hsplit
+    (NamesFromPremises.of_namesKept (union := none) (fun _ h => by simp at h) S.model.bound hK
+      F.construction.laws F.construction.grounded.constructorOnly F.construction.reachable)
+    (GRuleRegistry.frFromFresh_of_B S.model.frFromFresh) hrep hfr hcol
   rw [(ho.solvedLaid_of_trace hgen hK F.construction.laws S.criteria.splitArgwise
       S.toAnyCriteriaScope hc hff hsides).deconstructionFirst_of_names hgen hK F.construction.laws
     (openNamesFaithful_of_unprimedNamesB S.model.names hinv.shape.unprimedNamesB)
@@ -9263,6 +9289,7 @@ theorem ModelScope.withSearch (M : ModelScope registry D) :
   names := M.names
   actionsAlone := M.actionsAlone
   frTakesAtom := M.frTakesAtom
+  bound := M.bound
 
 /-- The criteria's part of the scope reads neither the search's heuristic nor its induction
 hypotheses. -/

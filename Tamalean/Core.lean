@@ -27,6 +27,7 @@ public import Tamalean.Core.FullAttacker.Inclusion
 public import Tamalean.Core.Theory.DestructorConservativeSound
 public import Tamalean.Core.Normalized.ConstructorLaws
 public import Tamalean.Core.Normalized.Constructible
+public import Tamalean.Core.Normalized.ArgwiseBound
 public import Tamalean.Core.Theory.RTheoryFreshSound
 public import Tamalean.Core.Proof.Sources.FreshSafeOnConstructorsSound
 public import Tamalean.Core.Theory.DestructorAlienHead
@@ -234,6 +235,7 @@ public import Tamalean.Core.EngineNames
 public import Mathlib.Tactic.Linter.UnusedTactic
 public import Tamalean.Core.Search.LaidCriteria
 public import Tamalean.Core.Search.LaidDeconstruction
+public import Tamalean.Core.Search.LaidFreshOrigin
 public import Tamalean.Core.Search.GuardsObserved
 public import Tamalean.Core.Search.SteplessSupplied
 public import Tamalean.Core.Search.LaidKD

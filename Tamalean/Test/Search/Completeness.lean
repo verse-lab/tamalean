@@ -1635,7 +1635,8 @@ theorem modelScope : ModelScope registry D :=
       carrierCertificate.invariant rulesPass registry_facts.attacker registry_facts.sides⟩
     tables := ⟨fun s => by cases s <;> decide +kernel, fun a => by cases a <;> decide +kernel⟩
     names := by decide +kernel
-    frTakesAtom := by decide +kernel }
+    frTakesAtom := by decide +kernel
+    bound := by decide +kernel }
 
 /-- **MinimalPSK's criteria are in the scope**: the built-in criteria, with their forbidden patterns
 and normal deduction's requirements, and a search that substitutes definitions as soon as it has
@@ -2331,7 +2332,8 @@ theorem knownLateModelScope : ModelScope registry knownD :=
     graphSources := ⟨[], TableScope.nil, .ofTable rfl⟩
     tables := ⟨nofun, fun a => by cases a <;> decide +kernel⟩
     names := by decide +kernel
-    frTakesAtom := by decide +kernel }
+    frTakesAtom := by decide +kernel
+    bound := by decide +kernel }
 
 /-- The attacker knows an accepted name before any run starts: false. -/
 private def knownFirst : TraceFormula protocolSig :=
@@ -2695,6 +2697,42 @@ private theorem deconstructionFirst_gate_of_names {heads : List (Sig.FunSym × N
     rw [h] at this
     cases this
 
+/-- A `coerce` is no construction: a step that concludes the `KU` of a fresh name as a `coerce` is
+no construction that may collapse to it. -/
+private theorem nameCollapsePairB_of_coerced {argwise : Sig.FunSym → Bool} {a b : StepView Sig}
+    (h : nameCoercedPairB a b = true) : nameCollapsePairB argwise a b = true := by
+  simp only [nameCoercedPairB, List.all_eq_true] at h
+  simp only [nameCollapsePairB, List.all_eq_true]
+  intro f hf
+  have hff := h f hf
+  cases f with
+  | KD t =>
+      cases t with
+      | fresh n =>
+          simp only [Bool.or_eq_true, Bool.not_eq_eq_eq_not, Bool.not_true,
+            decide_eq_true_eq] at hff ⊢
+          refine hff.imp id fun hc => ?_
+          simp only [List.any_eq_false, Bool.and_eq_true, Bool.not_eq_true', decide_eq_true_eq,
+            not_and]
+          intro g _ _ hg
+          have := congrArg GProtocolRule.actions (hc ▸ hg)
+          simp [AttackerRules.coerce, AttackerRules.kuApplyRule, AttackerRules.x] at this
+      | _ => rfl
+  | _ => rfl
+
+/-- A trace with a construction that may collapse to a fresh name the attacker has as `KD` fails
+deconstruction before construction at fresh names. -/
+private theorem names_of_collapse {argwise : Sig.FunSym → Bool} {vs : List (StepView Sig)}
+    (h : pairwiseOrderedB (nameCollapsePairB argwise) vs = false) :
+    pairwiseOrderedB nameCoercedPairB vs = false := by
+  cases hg : pairwiseOrderedB nameCoercedPairB vs
+  · rfl
+  · rw [pairwiseOrderedB_iff_pairwise] at hg
+    have := (pairwiseOrderedB_iff_pairwise _ vs).mpr
+      (hg.imp fun hab => nameCollapsePairB_of_coerced (argwise := argwise) hab)
+    rw [h] at this
+    cases this
+
 /-- The residual case of a leaf that fails only the trace check, as main states it before the
 split by criteria: a carrier without the construction's facts, at a trace that fails one of them. -/
 inductive MainTraceResidual (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
@@ -2714,7 +2752,7 @@ theorem MainTraceResidual.of_narrowed {registry : GRuleRegistry Sig} {D : Criter
   cases h with
   | deconstructionFirst cert hc hrep hfr hku hD hf hT =>
       have hf' := deconstructionFirst_gate_of_names (heads := D.transparent)
-        (argwise := registry.theory.argwise) hf
+        (argwise := registry.theory.argwise) (names_of_collapse hf)
       exact .facts cert hc hrep hfr hku (by simp [nonRedundantB, hD, hf']) hT
 
 /-- **The gap `trace` as main stated it gives the narrowed one**: the narrowings split main's
@@ -2786,7 +2824,7 @@ theorem MainCriterionTraceResidual.of_narrowed {registry : GRuleRegistry Sig}
   cases h with
   | deconstructionFirst cert hc hrep hfr hku hD hf hT =>
       exact .deconstructionFirst cert hc hrep hfr hku hD
-        (deconstructionFirst_gate_of_names hf) hT
+        (deconstructionFirst_gate_of_names (names_of_collapse hf)) hT
 
 /-- **The gap `trace` as main stated it gives the narrowed one**: the narrowings drop the residual
 cases `pairing`, which no leaf the statements read is (`not_coerceCollapsed`), `kdMerge`
@@ -2850,7 +2888,7 @@ theorem MainMergeTraceResidual.of_narrowed {registry : GRuleRegistry Sig}
   cases h with
   | deconstructionFirst cert hc hrep hfr hku hD hf hT =>
       exact .deconstructionFirst cert hc hrep hfr hku hD
-        (deconstructionFirst_gate_of_names hf) hT
+        (deconstructionFirst_gate_of_names (names_of_collapse hf)) hT
 
 /-- **The gap `trace` as main stated it gives the narrowed one**: the narrowings drop the residual
 cases `kdMerge`, which no leaf the statements read is (`OpenReachable.kdMerged_of_trace`), and
@@ -2903,7 +2941,8 @@ theorem MainFreshTraceResidual.of_narrowed {registry : GRuleRegistry Sig}
     MainFreshTraceResidual registry D l := by
   cases h with
   | deconstructionFirst cert hc hrep hfr hku hD hf hT =>
-      exact .deconstructionFirst cert hc hrep hfr hku hD (deconstructionFirst_gate_of_names hf) hT
+      exact .deconstructionFirst cert hc hrep hfr hku hD
+        (deconstructionFirst_gate_of_names (names_of_collapse hf)) hT
 
 /-- **The gap `trace` as main stated it gives the narrowed one**: the narrowings drop the residual
 case `freshNames`, which no leaf the statements read is (`OpenReachable.kdFreshNamed_of_trace`),
@@ -2947,7 +2986,8 @@ theorem MainDeconstructionTraceResidual.of_narrowed {registry : GRuleRegistry Si
     MainDeconstructionTraceResidual registry D l := by
   cases h with
   | deconstructionFirst cert hc hrep hfr hku hD hf hT =>
-      exact .deconstructionFirst cert hc hrep hfr hku hD (deconstructionFirst_gate_of_names hf) hT
+      exact .deconstructionFirst cert hc hrep hfr hku hD
+        (deconstructionFirst_gate_of_names (names_of_collapse hf)) hT
 
 /-- **The gap `trace` as main stated it gives the narrowed one**: the narrowing keeps of
 `deconstructionFirst` the leaves whose trace fails the criterion at a fresh name
@@ -2958,6 +2998,50 @@ example {registry : GRuleRegistry Sig}
       {F : DeductionOrder.FreshRequirements registry R.deduction.deduction},
       Scope registry D ctx₀ heads R F → ∀ {l : OpenLeaf Sig}, OpenReachable registry D ctx₀ l →
       MainDeconstructionTraceResidual registry D l → ∀ {why : String},
+      leafFailure registry D lemmas l = .ok (some (.trace why)) → HasMove registry D l) :
+    ∀ {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig}
+      {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
+      {F : DeductionOrder.FreshRequirements registry R.deduction.deduction},
+      Scope registry D ctx₀ heads R F → ∀ {l : OpenLeaf Sig}, OpenReachable registry D ctx₀ l →
+      TraceResidual registry D l → ∀ {why : String},
+      leafFailure registry D lemmas l = .ok (some (.trace why)) → HasMove registry D l := by
+  intro _ _ _ _ _ _ S _ ho hr _ hf
+  exact old S ho (.of_narrowed hr) hf
+
+/-- The residual case of a leaf that fails only the trace check, as main states it before the
+`KU` of a fresh name after its `KD` was narrowed to a construction that may collapse to the name:
+a step that is no `coerce`. -/
+inductive MainNamesTraceResidual (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
+    (l : OpenLeaf Sig) : Prop where
+  | deconstructionFirst (cert : Certificate Sig) : certificate registry l = .ok cert →
+      (replayD registry (laidTrace registry l.ctx cert)).isSome = true →
+      freshUniqueB (labelsD registry (laidTrace registry l.ctx cert)) = true →
+      pairwiseOrderedB (mergedPairB isKUFact) (views registry (laidTrace registry l.ctx cert)) =
+        true →
+      D.kdBeforeKu = true →
+      pairwiseOrderedB nameCoercedPairB (views registry (laidTrace registry l.ctx cert)) =
+        false →
+      ¬ TermFacts registry → MainNamesTraceResidual registry D l
+
+/-- The narrowed residual case is main's: a construction that may collapse to a fresh name is no
+`coerce`. -/
+theorem MainNamesTraceResidual.of_narrowed {registry : GRuleRegistry Sig}
+    {D : CriteriaData Sig} {l : OpenLeaf Sig} (h : TraceResidual registry D l) :
+    MainNamesTraceResidual registry D l := by
+  cases h with
+  | deconstructionFirst cert hc hrep hfr hku hD hf hT =>
+      exact .deconstructionFirst cert hc hrep hfr hku hD (names_of_collapse hf) hT
+
+/-- **The gap `trace` as main stated it gives the narrowed one**: the narrowing keeps of
+`deconstructionFirst` the leaves whose trace has the `KU` of a fresh name after its `KD` from a
+construction that may collapse to the name (`Witness.nameCoercedPairB_of_collapse`), which is no
+`coerce`. -/
+example {registry : GRuleRegistry Sig}
+    (old : ∀ {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig}
+      {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
+      {F : DeductionOrder.FreshRequirements registry R.deduction.deduction},
+      Scope registry D ctx₀ heads R F → ∀ {l : OpenLeaf Sig}, OpenReachable registry D ctx₀ l →
+      MainNamesTraceResidual registry D l → ∀ {why : String},
       leafFailure registry D lemmas l = .ok (some (.trace why)) → HasMove registry D l) :
     ∀ {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig}
       {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}

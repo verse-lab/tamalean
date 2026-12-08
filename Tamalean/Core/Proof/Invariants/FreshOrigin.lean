@@ -2,7 +2,9 @@ module
 
 public import Tamalean.Core.Proof.Invariants.KnowledgeAtom
 import Tamalean.Core.Theory.FreshSubtermSound
+import Tamalean.Core.Normalized.ArgwiseBound
 public import Tamalean.Engine.Theory.FreshSubterm
+public import Tamalean.Engine.Normalized.ArgwiseBound
 
 /-!
 # Fresh origin: a fresh name the attacker knows was drawn earlier
@@ -14,20 +16,16 @@ name consumed at step `t` occurs in nothing the attacker knew by `t`
 nonce was drawn, so it cannot contain the nonce", which agreement proofs over xor use to rule
 out cancellations.
 
-The proof is `knowledge_induction` on `P T := ~n ⊑ T`, with the weakened goal
-`FreshOriginGoal` (consumed before, or `KU(~n)` logged before).  Its atom case is then
-trivial, and `eliminate_logged` removes the log disjunct afterwards.  Everything except the
-protocol's own outputs is generic:
-
-* **construction** and **theory deconstruction** (Tamarin's `d_xor`/`d_exp`): the carrier
-  never invents a fresh atom as a subterm (`NormFreshSubterm`, proved once per builtin and
-  lifted through the destructor layer in `FreshSubterm.lean`);
-* **deconstruction**: each destructor axiom projects onto a subterm of one of its carrier
-  arguments, and of the carrier of each of its destruction rules below the root
-  (`ProjectsSubterm`, one line per model);
-* **network receipt**: the instance's obligation `FreshOriginOut`: every fresh name in an
-  honest output was consumed before (typically by the step itself, or by the step that made
-  one of its state facts), or sits in something known earlier (the induction hypothesis).
+It holds of every registry whose rules but `fr` build every term of their conclusions from what
+their premises keep below argument-wise symbols (`GRuleRegistry.argwiseBoundB`, Tamarin's check
+of a rule's variables, `unboundCheck`, on its abstraction of the premises), over a carrier that
+never invents a fresh atom as a subterm (`NormFreshSubterm`, proved once per builtin and lifted
+through the destructor layer in `FreshSubterm.lean`).  The proof is a state invariant along the
+trace: every fresh name of a reachable fact but its own `Fr` was drawn by an earlier step
+(`fresh_drawn`, `Core/Normalized/ArgwiseBound.lean`).  It asks nothing of the protocol, whose
+outputs have their fresh names from their premises (`freshOriginOut_of_bound`, the obligation a
+knowledge induction over the receipt of an output reads), nor of the destructor axioms, whose
+destruction rules the check reads like every other rule.
 
 Nothing in this file mentions a protocol or a theory.
 -/
@@ -68,7 +66,8 @@ theorem FreshOriginGoal.of_consumes {dt : GDetailedTrace Sig} {n p r : Nat} (hrp
 
 /-- **The protocol obligation of fresh origin**: a fresh name `~n` in the output of a protocol
 step `r < p` yields the goal at `p`, given that every term containing `~n` known before `p`
-does (the induction hypothesis, `Below`). -/
+does (the induction hypothesis, `Below`).  It holds of every registry that builds its
+conclusions from what its premises keep (`freshOriginOut_of_bound`). -/
 def FreshOriginOut (registry : GRuleRegistry Sig) (ps : List (GLawfulProtocolRule Sig))
     (dt : GDetailedTrace Sig) (n : Nat) : Prop :=
   ∀ p, Below registry dt (fun T => (GTerm.fresh n).IsSubterm T) (FreshOriginGoal dt n) p →
@@ -78,92 +77,46 @@ def FreshOriginOut (registry : GRuleRegistry Sig) (ps : List (GLawfulProtocolRul
     ∀ T, GFact.Out T ∈ (dt[r]'hr).conclusion → (GTerm.fresh n).IsSubterm T →
       FreshOriginGoal dt n p
 
-/-- **Destructor axioms project onto a subterm of a carrier.**  For every axiom and valuation,
-the normalized right-hand side is a subterm of the normalized value of an argument that
-contains it, and of the normalized carrier of each of the axiom's destruction rules below the
-root (`AttackerRules.pathDestructions`).  For a subterm-convergent axiom such as
-`fst(<x, y>) = x`, whose carrier head is argument-wise, this is one line, and the second half is
-vacuous (`ProjectsSubterm.of_noPath`). -/
-def ProjectsSubterm (registry : GRuleRegistry Sig)
-    (axioms : List (GLawfulRewriteRule Sig.toGTermSignature)) : Prop :=
-  (∀ ax ∈ axioms, ∀ tv : Sig.TermValuation, ∃ c ∈ ax.rule.args, ax.rule.rhs.occursIn c = true ∧
-    (registry.theory.normTerm (ax.rule.rhs.eval tv)).IsSubterm
-      (registry.theory.normTerm (c.eval tv))) ∧
-  ∀ ax ∈ axioms, ∀ d ∈ AttackerRules.pathDestructions Sig ax.rule, ∀ tv : Sig.TermValuation,
-    (registry.theory.normTerm (ax.rule.rhs.eval tv)).IsSubterm
-      (registry.theory.normTerm (d.carrier.eval tv))
-
-/-- `ProjectsSubterm` for axioms with no destruction rule below the root: its first half. -/
-theorem ProjectsSubterm.of_noPath {registry : GRuleRegistry Sig}
-    {axioms : List (GLawfulRewriteRule Sig.toGTermSignature)}
-    (h : ∀ ax ∈ axioms, ∀ tv : Sig.TermValuation, ∃ c ∈ ax.rule.args,
-      ax.rule.rhs.occursIn c = true ∧
-      (registry.theory.normTerm (ax.rule.rhs.eval tv)).IsSubterm
-        (registry.theory.normTerm (c.eval tv)))
-    (hflat : axioms.all (fun ax => (AttackerRules.pathDestructions Sig ax.rule).isEmpty) = true) :
-    ProjectsSubterm registry axioms := by
-  refine ⟨h, fun ax hax d hd => ?_⟩
-  have hnil := List.all_eq_true.mp hflat ax hax
-  rw [List.isEmpty_iff] at hnil
-  rw [hnil] at hd
-  simp at hd
-
 section FreshOrigin
 
-variable {registry : GRuleRegistry Sig} {thys : List Sig.FunSym}
-  {axioms : List (GLawfulRewriteRule Sig.toGTermSignature)} {ps : List (GLawfulProtocolRule Sig)}
-  (hstd : registry.StandardWith thys) (hs : ProtocolSplit registry axioms ps thys)
-  {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt)
-  (hnfs : NormFreshSubterm registry.theory.normTerm) (hproj : ProjectsSubterm registry axioms)
-  (n : Nat)
+variable {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
+  (htr : registry.DetailedTraces dt) (hb : registry.argwiseBoundB = true)
+  (hnfs : NormFreshSubterm registry.theory.normTerm) (n : Nat)
 
-include hstd hs htr hnfs hproj in
-/-- The fresh-origin invariant with the log disjunct, by `knowledge_induction`. -/
-theorem fresh_origin_logged (hout : FreshOriginOut registry ps dt n) :
-    ∀ p T, (GTerm.fresh n).IsSubterm T → KnownAt registry dt p T → FreshOriginGoal dt n p := by
-  refine knowledge_induction hstd hs htr _ (FreshOriginGoal dt n) FreshOriginGoal.mono
-    ?_ ?_ hout ?_ ?_ ?_ (by simp)
-  · -- atoms: the atom is `~n`, and it was logged
-    intro p q hq hqp T hsub hT hlab
-    rw [← eq_of_isSubterm_atom hsub hT] at hlab
-    exact .inr ⟨q, hq, hqp, hlab⟩
-  · -- construction: normalization never invents a fresh atom
-    intro p below q _ hqp f as _ hargs _ hsub
-    obtain ⟨a, ha, hsa⟩ := hnfs f as n hsub
-    exact below q hqp _ hsa (.inl (hargs a ha))
-  · -- deconstruction: the projection is a subterm of its carrier
-    intro p below q _ hqp ax hax _ hcar _ hsub
-    obtain ⟨c, hc, hocc, hsc⟩ := hproj.1 ax hax _
-    exact below q hqp _ (hsub.trans hsc) (.inr (hcar c hc hocc))
-  · -- theory deconstruction: as construction, with every argument known
-    intro p below q _ hqp f _ _ as _ _ _ _ hknown hsub
-    obtain ⟨a, ha, hsa⟩ := hnfs f as n hsub
-    exact below q hqp _ hsa (hknown a ha)
-  · -- deconstruction below the root: the projection is a subterm of the rule's carrier
-    intro p below q _ hqp ax hax d hd _ hcar _ hsub
-    exact below q hqp _ (hsub.trans (hproj.2 ax hax d hd _)) (.inr hcar)
-
-include hstd hs htr hnfs hproj in
+include htr hb hnfs in
 /-- **Fresh origin**: a fresh name occurring in a term the attacker knows after `q` steps was
 consumed (its `Fr` resource) by a step before `q`. -/
-theorem fresh_origin (hout : FreshOriginOut registry ps dt n) :
-    ∀ q T, (GTerm.fresh n).IsSubterm T → KnownAt registry dt q T → ConsumedBefore dt n q := by
-  refine eliminate_logged hs htr _ (ConsumedBefore dt n) ConsumedBefore.mono
-    (t := .fresh n) (.refl _) (fun h => h)
-    (fresh_origin_logged hstd hs htr hnfs hproj n hout) ?_ ?_
-  · intro f as _ hsub
-    exact hnfs f as n hsub
-  · intro q hq _ hFr
-    exact ⟨q, Nat.lt_succ_self q, hq, hFr⟩
+theorem fresh_origin : ∀ q T, (GTerm.fresh n).IsSubterm T → KnownAt registry dt q T →
+    ConsumedBefore dt n q := by
+  intro q T hsub hK
+  have hnp := NamesFromPremises.of_normFreshSubterm (union := none) (fun _ h => by simp at h) hb
+    hnfs n
+  rcases hK with ⟨s, hpre, hT⟩ | ⟨s, hpre, hT⟩
+  · obtain ⟨j, hj, hjl, hFr⟩ :=
+      fresh_drawn hnp htr q s hpre _ hT (by intro h; cases h) T (by simp [GFact.terms]) hsub
+    exact ⟨j, hj, hjl, hFr⟩
+  · obtain ⟨j, hj, hjl, hFr⟩ :=
+      fresh_drawn hnp htr q s hpre _ hT (by intro h; cases h) T (by simp [GFact.terms]) hsub
+    exact ⟨j, hj, hjl, hFr⟩
 
-include hstd hs htr hnfs hproj in
+include htr hb hnfs in
+/-- **The protocol obligation of fresh origin holds**: a fresh name of an output of a step `r` was
+consumed by `r` or before it, so before every `p > r`. -/
+theorem freshOriginOut_of_bound {ps : List (GLawfulProtocolRule Sig)} :
+    FreshOriginOut registry ps dt n := by
+  intro p _ r hr hrp _ _ _ T hOut hsub
+  obtain ⟨j, hj, hjl, hFr⟩ := fresh_drawn_conclusion
+    (NamesFromPremises.of_normFreshSubterm (union := none) (fun _ h => by simp at h) hb hnfs n)
+    htr hr hOut (by intro h; cases h) (by simp [GFact.terms]) hsub
+  exact .inl ⟨j, Nat.lt_of_le_of_lt hj hrp, hjl, hFr⟩
+
+include htr hb hnfs in
 /-- **Nothing known by the time a name is consumed contains it.** -/
-theorem not_subterm_before_consumed (hout : FreshOriginOut registry ps dt n)
-    (hwf : registry.frFromFresh) (hfu : dt.FreshUnique) {t q : Nat}
-    (hc : Consumes dt t (.fresh n)) (hq : q ≤ t) {T : Sig.GTerm}
+theorem not_subterm_before_consumed (hwf : registry.frFromFresh) (hfu : dt.FreshUnique)
+    {t q : Nat} (hc : Consumes dt t (.fresh n)) (hq : q ≤ t) {T : Sig.GTerm}
     (hK : KnownAt registry dt q T) : ¬ (GTerm.fresh n).IsSubterm T := by
   intro hsub
-  obtain ⟨j, hj, hcj⟩ := fresh_origin hstd hs htr hnfs hproj n hout q T hsub hK
+  obtain ⟨j, hj, hcj⟩ := fresh_origin htr hb hnfs n q T hsub hK
   have := Consumes.unique hwf htr hfu hcj hc
   omega
 

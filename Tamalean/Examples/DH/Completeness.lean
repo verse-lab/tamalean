@@ -91,9 +91,10 @@ example : [Fun.exp, .mult, .inv, .one, .DH_neutral, .verify, .«true»].all
   decide +kernel
 
 /-- Diffie–Hellman's own deconstruction rules fail deconstruction before construction's check of
-one rule (`DeconstructionFirst.ruleOkB`), as on WireGuard: they are the case
-`TraceResidual.deconstructionFirst`, where one reads a `KD` whose value is a fresh name and
-concludes the `KD` of another term. -/
+one rule (`DeconstructionFirst.ruleOkB`), as on WireGuard, which the completeness statements do
+not read.  The case `TraceResidual.deconstructionFirst` is a construction instead, whose
+application normalizes to a fresh name the attacker has as `KD` (`Witness.nameCollapsePairB`):
+`ku_exp` of `exp(~n, c)` and `inv(c)`. -/
 example : (registry.rules.filter fun lr => !DeconstructionFirst.ruleOkB registry.rules lr).map
     (·.name) = ["d_exp_0", "d_exp_1", "d_mult_0", "d_mult_1", "d_inv_0"] := by
   decide +kernel
@@ -303,7 +304,8 @@ theorem modelScope (gaps : CarrierGaps registry) : ModelScope registry D :=
       (carrierCertificate gaps).invariant rulesPass registry_facts.attacker registry_facts.sides⟩
     tables := ⟨fun s => by cases s <;> decide +kernel, fun a => by cases a <;> decide +kernel⟩
     names := by decide +kernel
-    frTakesAtom := by decide +kernel }
+    frTakesAtom := by decide +kernel
+    bound := by decide +kernel }
 
 /-- **Over the model's data a residual case of a normal-form condition is one eager substitution
 leaves** (`ReducibleResidual.substituted_of_tables`). -/
@@ -433,7 +435,8 @@ theorem refinedModelScope (gaps : CarrierGaps registry) : ModelScope registry Dr
       (carrierCertificate gaps).invariant rulesPass registry_facts.attacker registry_facts.sides⟩
     tables := ⟨fun s => by cases s <;> decide +kernel, fun a => by cases a <;> decide +kernel⟩
     names := by decide +kernel
-    frTakesAtom := by decide +kernel }
+    frTakesAtom := by decide +kernel
+    bound := by decide +kernel }
 
 /-- **With the refined table too, a residual case of a normal-form condition is one eager
 substitution leaves.** -/

@@ -3,6 +3,7 @@ module
 public import Tamalean.Engine.Search.Reachable
 public import Tamalean.Engine.Search.Guarded
 public import Tamalean.Engine.Search.RefutationGraph
+public import Tamalean.Engine.Normalized.ArgwiseBound
 
 /-!
 # The warning `certify` gives a lemma outside the completeness statements
@@ -19,10 +20,18 @@ not argument-wise (`Ctx.guardsArgwiseB`), the order of its guards that meets the
 one does.  Where the search then ends without a verdict at a leaf with no move, its report points
 back to the warning.
 
+Of the model's part of the scope, `certify` checks one condition on its rules, which no other
+check of the frontend reads: every rule but `fr` builds the terms of its conclusions from what its
+premises keep (`modelIssues`, `ModelScope.bound`), as Tamarin's check of a rule's variables asks.
+It reads them through the union of the criteria's data where they have one (multiset union), as
+Tamarin's abstraction of the premises does; the statements, which ask for data without a union
+(`CriteriaScope.unions`), read the condition without one.  The rest of the model's part (its
+carrier, criteria and sources) is not checked here.
+
 Each condition is decided by the check the statements read; the functions here only word what
 fails and where, as `diagnose` words why a trace is no attack.  The list of issues is empty
-exactly when the checks pass (`seedIssues_eq_nil_iff`, `lemmaIssues_eq_nil_iff`).  The model's
-part of the scope (its carrier, criteria and sources) is not checked here.
+exactly when the checks pass (`seedIssues_eq_nil_iff`, `lemmaIssues_eq_nil_iff`,
+`modelIssues_eq_nil_iff`).
 -/
 
 @[expose] public section
@@ -657,6 +666,29 @@ theorem lemmaIssues_eq_nil_iff (T : GTheory Sig) (φ : TraceFormula Sig) :
       TraceEval.decidesB T (φ.toNNF false) = true ∧ φ.guardedB = true := by
   simp only [lemmaIssues, negationIssues, List.append_eq_nil_iff, issueIf_orGeneric_eq_nil,
     and_assoc]
+
+/-! ## The model -/
+
+/-- **The rules of the model outside the scope**: those but `fr` that conclude a variable or a
+fresh name no premise keeps below the symbols where the theory is argument-wise, or below its
+union `union` (`GRuleRegistry.argwiseBoundB`).  `[] --> [Out(~x)]` is one: the attacker receives a
+name no step drew. -/
+def modelIssues (registry : GRuleRegistry Sig) (union : Option Sig.FunSym := none) :
+    List ScopeIssue :=
+  issueIf (registry.argwiseBoundB union) <| orGeneric
+    ((registry.rules.filter fun lr =>
+        !(lr.rule.argwiseBound (registry.theory.keptAt union) ||
+          decide (lr = AttackerRules.fr Sig))).map fun lr =>
+      { what := s!"the rule `{lr.rule.name}` concludes a variable or a fresh name that no premise \
+          has below symbols at which the theory is argument-wise"
+        more := "as Tamarin's check of a rule's variables asks, every variable of a conclusion \
+          but a public one (`$x`) occurs in a premise, and there below such symbols only" })
+    { what := "a rule concludes a variable or a fresh name that no premise has below symbols at \
+        which the theory is argument-wise" }
+
+theorem modelIssues_eq_nil_iff (registry : GRuleRegistry Sig) (union : Option Sig.FunSym) :
+    modelIssues registry union = [] ↔ registry.argwiseBoundB union = true :=
+  issueIf_orGeneric_eq_nil _ _ _
 
 /-! ## The messages -/
 
