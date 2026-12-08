@@ -2475,7 +2475,8 @@ variable {Sig : GProtocolSignature}
 
 /-- The cases the moves and closers at the ground heads leave, as main states them before the
 narrowing of `occurs`, which read the occurs check below argument-wise heads only
-(`occursPair`). -/
+(`occursPair`), and of `coveredModulo`, which did not say that the irreducible pattern after the
+definitions is no open normal form. -/
 inductive MainGroundResidual (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : Memo Sig) :
     Prop where
   | split (l r : Sig.GTermPattern) :
@@ -2514,13 +2515,14 @@ inductive MainEquationResidual (registry : GRuleRegistry Sig) (l : OpenLeaf Sig)
 
 /-- Each narrowed case at the ground heads is one of main's: `occursUnmarked` reads the occurs
 check below argument-wise heads and applications the leaf marks irreducible (`occursPairIn`),
-which fires wherever the one below argument-wise heads only does (`occursPairIn_of_occursPair`). -/
+which fires wherever the one below argument-wise heads only does (`occursPairIn_of_occursPair`),
+and `coveredModulo` only adds a premise. -/
 theorem MainGroundResidual.of_narrowed {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} (h : GroundResidual registry ctx memo) :
     MainGroundResidual registry ctx memo := by
   cases h with
   | split l r h₁ h₂ h₃ => exact .split l r h₁ h₂ h₃
-  | coveredModulo l i h₁ h₂ h₃ h₄ => exact .coveredModulo l i h₁ h₂ h₃ h₄
+  | coveredModulo l i h₁ h₂ h₃ h₄ _ => exact .coveredModulo l i h₁ h₂ h₃ h₄
   | occursUnmarked m R h₁ h₂ h₃ h₄ h₅ =>
       refine .occurs m R h₁ h₂ h₃ ?_ h₅
       cases hp : occursPair registry.theory.argwise (.metaVar m) R
@@ -2539,7 +2541,8 @@ theorem MainEquationResidual.of_narrowed {registry : GRuleRegistry Sig} {l : Ope
 /-- **The gap `equation` as main stated it gives the narrowed one**: the narrowing replaces, in
 the case `occurs` at the ground heads, the premise that the occurs check below argument-wise heads
 does not fire by the premise that the one below argument-wise heads and marked irreducible
-applications does not, which is stronger. -/
+applications does not, which is stronger, and adds to the case `coveredModulo` the premise that the
+irreducible pattern after the definitions is no open normal form. -/
 example {registry : GRuleRegistry Sig}
     (old : ∀ {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig}
       {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}

@@ -557,7 +557,13 @@ equation of the leaf that fails and is one of these.
   of a path invariant, not of a move.
 * **`coveredModulo`**: an irreducible pattern of the leaf denotes the side `l` only modulo the
   theory (`sameValue`, not one pattern after the definitions), so the search neither splits the
-  side again nor do the closers by heads, which compare patterns as they stand, read it.
+  side again nor do the closers by heads, which compare patterns as they stand, read it.  The
+  side is an open normal form, as every side of an equation of a leaf in normal form is
+  (`EqSidesNormal`), so the irreducible pattern after the definitions is not one
+  (`eq_of_sameValue_normPat`): two open normal forms equal modulo the theory are one pattern.
+  Example: below `irreducible (verify(?0, ?1, pk(?2)))`, the definitions `?2 = exp(?3, ?4)` and
+  `?3 = exp(?5, inv(?4))` resolve `?2` to `exp(exp(?5, inv(?4)), ?4)`, whose open normal form is
+  `?5`.
 * **`occursUnmarked`**: a metavariable equated with a term `R` that has it inside, and that the
   search does not split: `R` is an application of a head without a table, or an irreducible
   pattern of the leaf denotes it.  The occurs check follows the metavariable below argument-wise
@@ -581,7 +587,9 @@ inductive GroundResidual (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : 
   | coveredModulo (l i : Sig.GTermPattern) :
       Constraint.irreducible i ∈ ctx → resolvedIn registry ctx l = l →
       sameValue registry.theory l (resolvedIn registry ctx i) = true →
-      resolvedIn registry ctx i ≠ l → GroundResidual registry ctx memo
+      resolvedIn registry ctx i ≠ l →
+      normPat registry.theory (resolvedIn registry ctx i) ≠ resolvedIn registry ctx i →
+      GroundResidual registry ctx memo
   | occursUnmarked (m : TermMetaId) (R : Sig.GTermPattern) :
       (Constraint.eqTerm (.metaVar m) R ∈ readCtx ctx ∨
         Constraint.eqTerm R (.metaVar m) ∈ readCtx ctx) →
@@ -592,6 +600,24 @@ inductive GroundResidual (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : 
         (irreducibleCover registry.theory (irreducibles ctx) (resolvedIn registry ctx) R).isSome =
           true) →
       GroundResidual registry ctx memo
+
+/-- **The sides of the equations of a leaf are open normal forms** (`normPat`), as the sides of
+every equation of a leaf in normal form the search reaches are (`eqSidesNormal_of_normal`, in
+`Completeness.lean`). -/
+@[expose] def EqSidesNormal (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Prop :=
+  ∀ p q, Constraint.eqTerm p q ∈ readCtx ctx →
+    normPat registry.theory p = p ∧ normPat registry.theory q = q
+
+/-- **Two open normal forms that denote the same value modulo the theory are one pattern**: their
+open normal forms are equal (`normPat_eq_of_openEq`). -/
+theorem eq_of_sameValue_normPat {T : GTheory Sig} {p q : Sig.GTermPattern}
+    (h : sameValue T p q = true) (hp : normPat T p = p) (hq : normPat T q = q) : p = q := by
+  unfold sameValue at h
+  rw [Bool.or_eq_true, Bool.and_eq_true] at h
+  rcases h with h | ⟨-, h⟩
+  · exact of_decide_eq_true h
+  · have := normPat_eq_of_openEq h
+    rwa [hp, hq] at this
 
 /-- The search's resolution of a context is the one of its expansion. -/
 theorem resolveN_ctxDefs_eq_resolvedIn (registry : GRuleRegistry Sig) (ctx : Ctx Sig) :
@@ -760,6 +786,7 @@ theorem groundRuleSide {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {ct
     (hground : GroundResidual registry ctx memo → Res)
     (hm : acceptedMoves registry D ctx memo next = [])
     (hlc : leafCloses registry ctx = false) (hsh : Passes ShapeTest.scope ctx)
+    (hnorm : EqSidesNormal registry ctx)
     (hb : next.Bounds ctx) {l r : Sig.GTermPattern}
     (horient : Constraint.eqTerm l r ∈ readCtx ctx ∨ Constraint.eqTerm r l ∈ readCtx ctx)
     (hne : equated registry (ctxDefs registry.theory (readCtx ctx))
@@ -775,6 +802,11 @@ theorem groundRuleSide {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {ct
         sizeOf l + sizeOf r → Res) :
     Res := by
   have hpass := passes_of_eqTerm hsh horient
+  -- the sides are open normal forms
+  obtain ⟨hlN, hrN⟩ : normPat registry.theory l = l ∧ normPat registry.theory r = r := by
+    rcases horient with h | h
+    · exact hnorm _ _ h
+    · exact (hnorm _ _ h).symm
   have hres := resolveN_ctxDefs_eq_resolvedIn registry ctx
   have hpairE : (l, r) ∈ ctxEqPairs registry.theory ctx ∨ (r, l) ∈ ctxEqPairs registry.theory ctx :=
     horient.imp (fun h => mem_ctxEqPairs_of_mem _ (eqTerm_mem_of_mem_readCtx h))
@@ -889,8 +921,10 @@ theorem groundRuleSide {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {ct
                             hcovr hcov hir hil hl'.symm fun p q hp hq hs => ih p q hp hq ?_
                           omega
                       · exact hclose (.inr (.inr ⟨_, js, hi', hir, hgf⟩)) hi hil
-                    · exact hground (.coveredModulo _ _ hi' hrr hsv' hir)
-      · exact hground (.coveredModulo l _ hi hlr hsv hil)
+                    · exact hground (.coveredModulo _ _ hi' hrr hsv' hir fun hfix =>
+                        hir (eq_of_sameValue_normPat hsv' hrN hfix).symm)
+      · exact hground (.coveredModulo l _ hi hlr hsv hil fun hfix =>
+          hil (eq_of_sameValue_normPat hsv hlN hfix).symm)
 
 /-- **An equation that fails, one side of which is the constant of a right-hand side, is closed
 or is one at a rule head**, the other side at none of the base's heads: against a name, or an
@@ -903,6 +937,7 @@ theorem groundRhsSide {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {ctx
     (hground : GroundResidual registry ctx memo → Res)
     (hm : acceptedMoves registry D ctx memo next = [])
     (hlc : leafCloses registry ctx = false) (hsh : Passes ShapeTest.scope ctx)
+    (hnorm : EqSidesNormal registry ctx)
     (hb : next.Bounds ctx) {l r : Sig.GTermPattern}
     (horient : Constraint.eqTerm l r ∈ readCtx ctx ∨ Constraint.eqTerm r l ∈ readCtx ctx)
     (hne : equated registry (ctxDefs registry.theory (readCtx ctx))
@@ -937,7 +972,7 @@ theorem groundRhsSide {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {ctx
       | true =>
           obtain ⟨r₁, hrf⟩ := G.hasRule_iff.mp hgr
           obtain ⟨hr₁m, hg⟩ := G.ruleFor_some hrf
-          exact groundRuleSide hG hground hm hlc hsh hb horient.symm
+          exact groundRuleSide hG hground hm hlc hsh hnorm hb horient.symm
             (by rw [equated_comm]; exact hne) hrr hlr (by rw [hl]; intro m h; cases h)
             (fun g' bs' h => by rw [hl] at h; cases h; exact hcB) hr₁m (by rw [hg])
             fun p q hp hq hs => ih p q hp hq (by omega)
@@ -962,6 +997,7 @@ theorem groundStep {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {ctx : 
     (hground : GroundResidual registry ctx memo → Res)
     (hm : acceptedMoves registry D ctx memo next = [])
     (hlc : leafCloses registry ctx = false) (hsh : Passes ShapeTest.scope ctx)
+    (hnorm : EqSidesNormal registry ctx)
     (hb : next.Bounds ctx) (n : Nat)
     (ih : ∀ k < n, ∀ p q, Constraint.eqTerm p q ∈ readCtx ctx →
       equated registry (ctxDefs registry.theory (readCtx ctx))
@@ -1007,9 +1043,9 @@ theorem groundStep {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {ctx : 
   rcases hside with rfl | rfl
   · have hqB : ∀ g bs, q = .func g bs → B g = false := fun g bs h => hnB g bs (.inr h)
     rcases hground' rfl hpass.1 with ⟨r₀, hr₀, hrf⟩ | ⟨hrh, rfl⟩
-    · exact groundRuleSide hG hground hm hlc hsh hb (.inl hp) hne hpr hqr hqm hqB hr₀
+    · exact groundRuleSide hG hground hm hlc hsh hnorm hb (.inl hp) hne hpr hqr hqm hqB hr₀
         (by rw [hrf]) ih'
-    · exact groundRhsSide hG hground hm hlc hsh hb (.inl hp) hne hpr hqr hqm hqB hrh hfB rfl ih'
+    · exact groundRhsSide hG hground hm hlc hsh hnorm hb (.inl hp) hne hpr hqr hqm hqB hrh hfB rfl ih'
   · have hne' := (equated_comm _ _ _ _ _).symm.trans hne
     have hpB : ∀ g bs, p = .func g bs → B g = false := fun g bs h => hnB g bs (.inl h)
     have ih'' : ∀ p' q', Constraint.eqTerm p' q' ∈ readCtx ctx →
@@ -1019,9 +1055,9 @@ theorem groundStep {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {ctx : 
           sizeOf (GTermPattern.func f as) + sizeOf p → Res :=
       fun p' q' h₁ h₂ h₃ => ih' p' q' h₁ h₂ (by omega)
     rcases hground' rfl hpass.2 with ⟨r₀, hr₀, hrf⟩ | ⟨hrh, rfl⟩
-    · exact groundRuleSide hG hground hm hlc hsh hb (.inr hp) hne' hqr hpr hpm hpB hr₀
+    · exact groundRuleSide hG hground hm hlc hsh hnorm hb (.inr hp) hne' hqr hpr hpm hpB hr₀
         (by rw [hrf]) ih''
-    · exact groundRhsSide hG hground hm hlc hsh hb (.inr hp) hne' hqr hpr hpm hpB hrh hfB rfl
+    · exact groundRhsSide hG hground hm hlc hsh hnorm hb (.inr hp) hne' hqr hpr hpm hpB hrh hfB rfl
         ih''
 
 /-- **A metavariable equated with a term that has it inside, below argument-wise heads and
@@ -1138,6 +1174,7 @@ theorem groundEquation_of_noMove {registry : GRuleRegistry Sig} {D : CriteriaDat
     {B : Sig.FunSym → Bool} (hG : GroundHeads registry.theory G B) {Res : Prop}
     (hm : acceptedMoves registry D ctx memo next = [])
     (hlc : leafCloses registry ctx = false) (hsh : Passes ShapeTest.scope ctx)
+    (hnorm : EqSidesNormal registry ctx)
     (hb : next.Bounds ctx)
     (hres : ∀ p q, Constraint.eqTerm p q ∈ readCtx ctx →
       equated registry (ctxDefs registry.theory (readCtx ctx))
@@ -1171,7 +1208,7 @@ theorem groundEquation_of_noMove {registry : GRuleRegistry Sig} {D : CriteriaDat
     (fun n ih p q hp hne hpr hqr hcs hc hside hn => by
       by_cases hB : ∃ f as, (p = .func f as ∨ q = .func f as) ∧ B f = true
       · exact hbase n ih p q hp hne hpr hqr hcs hc hB hn
-      · refine groundStep hG hground hm hlc hsh hb n ih hp hne hpr hqr hcs hside
+      · refine groundStep hG hground hm hlc hsh hnorm hb n ih hp hne hpr hqr hcs hside
           (fun f as h => ?_) hn
         cases hf : B f
         · rfl

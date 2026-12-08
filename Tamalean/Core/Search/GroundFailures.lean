@@ -167,7 +167,7 @@ theorem groundEquation_of_failure {registry : GRuleRegistry Sig} {D : CriteriaDa
     {B : Sig.FunSym → Bool} (hG : GroundHeads registry.theory G B)
     (he : D.eagerSubstitution = true) {l : OpenLeaf Sig}
     (hb : l.next.Bounds l.ctx) (hsh : Passes ShapeTest.scope l.ctx)
-    (hopen : leafCloses registry l.ctx = false)
+    (hnorm : EqSidesNormal registry l.ctx) (hopen : leafCloses registry l.ctx = false)
     (hm : acceptedMoves registry D l.ctx l.memo l.next = []) {cert : Certificate Sig}
     {a b : Sig.GTermPattern}
     (hff : firstFailure registry D lemmas l.ctx cert l.next = some (.equations (.equation a b)))
@@ -196,7 +196,7 @@ theorem groundEquation_of_failure {registry : GRuleRegistry Sig} {D : CriteriaDa
       (∃ f as, R = .func f as ∧ B f = true) → Res)
     (hground : GroundResidual registry l.ctx l.memo → Res) : Res := by
   obtain ⟨hab, hne⟩ := equation_of_firstFailure hff
-  exact groundEquation_of_noMove hG hm hopen hsh hb
+  exact groundEquation_of_noMove hG hm hopen hsh hnorm hb
     (fun _ _ hp hne' => resolved_of_eager he (sortsClosed_of_ground hG hsh hbaseSort) hopen hm hp
       hne')
     hbase hbaseOccurs hground _ a b hab hne le_rfl
@@ -209,12 +209,12 @@ theorem groundEquation_of_failure_free {registry : GRuleRegistry Sig} {D : Crite
     (hG : GroundHeads registry.theory G fun _ => false)
     (he : D.eagerSubstitution = true) {l : OpenLeaf Sig}
     (hb : l.next.Bounds l.ctx) (hsh : Passes ShapeTest.scope l.ctx)
-    (hopen : leafCloses registry l.ctx = false)
+    (hnorm : EqSidesNormal registry l.ctx) (hopen : leafCloses registry l.ctx = false)
     (hm : acceptedMoves registry D l.ctx l.memo l.next = []) {cert : Certificate Sig}
     {a b : Sig.GTermPattern}
     (hff : firstFailure registry D lemmas l.ctx cert l.next = some (.equations (.equation a b))) :
     GroundResidual registry l.ctx l.memo :=
-  groundEquation_of_failure hG he hb hsh hopen hm hff
+  groundEquation_of_failure hG he hb hsh hnorm hopen hm hff
     (fun _ _ _ h => absurd h not_sortAtBase_nil)
     (fun _ _ _ _ _ _ _ _ _ _ ⟨_, _, _, h⟩ _ => nomatch h)
     (fun _ _ _ _ _ _ _ _ ⟨_, _, _, h⟩ => nomatch h) id
