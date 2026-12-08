@@ -46,6 +46,7 @@ public import Tamalean.Core.Search.AttackerMoves
 import Tamalean.Core.Search.ProvenanceMoves
 import Tamalean.Core.Search.EncodedMatch
 public import Tamalean.Core.Search.RenamedNormal
+public import Tamalean.Core.Search.HeadsKeptMatch
 import Tamalean.Core.Search.EvaluationProgress
 public import Tamalean.Core.Search.SortProgress
 import Tamalean.Core.Search.PairProgress
@@ -1969,19 +1970,23 @@ the search splits on, as an equation of the leaf as it stands, its evaluation is
 * **`unnormal`**: the definitions are substituted as far as the search substitutes them: every
   metavariable of the condition is undefined, or defined by a term whose instances need not be
   normal forms, whose own metavariables are undefined; the resolution of an argument, read with
-  its variables as fresh names above every name of the condition, is no normal form; and no case
-  of `f`'s table that the check's values take matches the resolved arguments as they stand
-  (`ResolvedCase`).  The check reads the arguments' normal forms, the closer their resolutions as
-  they stand.  A definition the checker writes in normal form need not be one under the check's
-  names: a product's normal form orders its factors by their names.  Where the factors the check's
-  names reorder lie below metavariables of the case's argument patterns, the case matches all the
-  same, and the closer closes the leaf: in `irreducible (exp(?1, ?2))` with
-  `irreducible (exp('g', ?0))`, `?1 = exp('g', ?0)` and `?2 = ?3·~4`, the check reads `?3·~4` as
-  `~4·?3`, and the case of a tower, with the argument patterns `exp(?0, ?1)` and `?2`, matches.
-  What is left is a leaf where no such case matches, as where a case's argument pattern reads the
-  order of a product's factors: a table whose case has the argument pattern `inv(?0)·?1`, at an
-  argument whose factors the check's names reorder.  The argument patterns of the cases of
-  WireGuard's tables apply neither `mult` nor `inv` (`Examples/WireGuard/Completeness.lean`). -/
+  its variables as fresh names above every name of the condition, is no normal form; a case of
+  `f`'s table has an argument pattern with an application at a head where the carrier is not
+  known to keep a normal application under renaming (`headsKept`); and no case of `f`'s table
+  that the check's values take matches the resolved arguments as they stand (`ResolvedCase`).
+  The check reads the arguments' normal forms, the closer their resolutions as they stand.  A
+  definition the checker writes in normal form need not be one under the check's names: a
+  product's normal form orders its factors by their names.  Where every argument pattern of the
+  table's cases is at heads that renaming keeps (nullary symbols, symbols at which the carrier is
+  argument-wise, heads of the tables' normal-form patterns), the case the check's values take
+  matches all the same (`ResolvedCase.of_headsKept`), and the closer closes the leaf: in
+  `irreducible (exp(?1, ?2))` with `irreducible (exp('g', ?0))`, `?1 = exp('g', ?0)` and
+  `?2 = ?3·~4`, the check reads `?3·~4` as `~4·?3`, and the case of a tower, with the argument
+  patterns `exp(?0, ?1)` and `?2`, matches.  What is left is a table whose case has an argument
+  pattern that reads the order of a product's factors, such as `inv(?0)·?1`, at an argument whose
+  factors the check's names reorder.  Every argument pattern of WireGuard's tables is at heads
+  that renaming keeps, so there the case does not occur
+  (`SubstitutedResidual.sortResidual_of_headsKept`, `Examples/WireGuard/Completeness.lean`). -/
 inductive SubstitutedResidual (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Prop where
   | sorted (f : Sig.FunSym) (ps : List Sig.GTermPattern) (x : TermMetaId)
       (c : GTermCondition Sig.toGTermSignature) :
@@ -2001,6 +2006,8 @@ inductive SubstitutedResidual (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : P
         evalNormal registry.theory (defsSubst (ctxDefs registry.theory ctx) m) = false ∧
           ∀ y ∈ (defsSubst (ctxDefs registry.theory ctx) m).metas,
             hasDef (ctxDefs registry.theory ctx) y = false) →
+      (∃ V, variantsOf registry.theory f ps.length = some V ∧
+        ∃ c ∈ V.cases, ∃ q ∈ c.args, headsKept registry.theory q = false) →
       ¬ ResolvedCase registry ctx f ps → SubstitutedResidual registry ctx
 
 /-- **What the moves and closers leave of a normal-form condition an open leaf fails**
@@ -2415,13 +2422,17 @@ structure CarrierGaps (registry : GRuleRegistry Sig) : Prop where
     condition is a residual case of the sort conditions (`SortResidual`; `irreducible (exp(?2, ?6))`
     with `isFresh(?2)` and `?0·?0·?1·?1·?1 = ?2`);
   * `substituted`, `unnormal`: with the definitions substituted as far as the search substitutes
-    them, an argument whose resolution, read with the check's names, is no normal form, where no
-    case of the table that the check's values take matches the resolved arguments as they stand
-    (`ResolvedCase`): a case whose argument pattern reads the order of a product's factors, such as
-    `inv(?0)·?1`, at an argument whose factors the check's names reorder.  No longer
+    them, an argument whose resolution, read with the check's names, is no normal form, at a table
+    with an argument pattern at a head where the carrier is not known to keep a normal application
+    under renaming (`headsKept`), where no case of the table that the check's values take matches
+    the resolved arguments as they stand (`ResolvedCase`): a case whose argument pattern reads the
+    order of a product's factors, such as `inv(?0)·?1`, at an argument whose factors the check's
+    names reorder.  Where every argument pattern is at heads that renaming keeps, the case the
+    check's values take matches (`ResolvedCase.of_headsKept`), as the case of a tower does in
     `irreducible (exp(?1, ?2))` with `irreducible (exp('g', ?0))`, `?1 = exp('g', ?0)` and
-    `?2 = ?3·~4`, which the check reads as `~4·?3`: the case of a tower matches the resolved
-    arguments, and the closer closes the leaf (`Examples/WireGuard/Completeness.lean`).
+    `?2 = ?3·~4`, which the check reads as `~4·?3`; so on WireGuard's carrier the case does not
+    occur (`SubstitutedResidual.sortResidual_of_headsKept`,
+    `Examples/WireGuard/Completeness.lean`).
   The entries of a source table and of a table of premise goals of the scope bring no condition of
   their own, so where the data's graph sources are such entries, as the frontend registers a
   model's tables, the first two do not occur where every head of a table's normal-form pattern has
@@ -2430,10 +2441,11 @@ structure CarrierGaps (registry : GRuleRegistry Sig) : Prop where
   and without a group no leaf has a normal-form condition (`leafFailure_ne_reducible`).
   Discharged by a law of the carrier that the check's names change an argument's resolution only
   below the metavariables of the argument patterns of the case the check's values take, so that the
-  case matches (`unnormal`; the argument patterns of WireGuard's tables apply neither `mult` nor
-  `inv`); by the search move that `CarrierGaps.sort` names (`sorted`); and by a law that every
-  head of a table's normal-form pattern has a table, with a scope that asks a graph source written
-  by hand to bring no condition of its own (`ac`, `untabled`). -/
+  case matches (`unnormal`; only needed at tables whose argument patterns are not at heads that
+  renaming keeps, none of WireGuard's); by the search move that `CarrierGaps.sort` names
+  (`sorted`); and by a law that every head of a table's normal-form pattern has a table, with a
+  scope that asks a graph source written by hand to bring no condition of its own (`ac`,
+  `untabled`). -/
   reducible : ∀ {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig}
     {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
     {F : DeductionOrder.FreshRequirements registry R.deduction.deduction},
@@ -7577,6 +7589,120 @@ theorem equation_residual {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
       (hnb (BaseEquation.occurs m R hin heq hmr hRr hne' hoc hB)).elim)
     EquationResidual.ground _ a b hab hne le_rfl
 
+/-- **Where every argument pattern of the cases of `f`'s table is at heads that renaming keeps, the
+covering law's case matches the resolved arguments** (`ResolvedCase`), at a normal-form condition
+`irreducible f(ps)` of a context in normal form whose definitions eager substitution has
+substituted as far as it does.  Each resolved argument encodes an open normal form
+(`normTerm_encode_resolvedIn`), and its check's value is the normal form of its encoding with the
+check's names, which renaming may reorder (a product orders its factors by their names); the case's
+argument pattern, at heads where the carrier keeps a normal application under renaming
+(`headsKept`), is the argument read with the check's names at values that do not depend on the
+argument (`map_eval_atomsToOffset_of_headsKept`), so the case matches the resolved arguments
+(`matchTermPatList_of_encode`). -/
+theorem ResolvedCase.of_headsKept {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+    (ht : TableLaws registry) (hS : registry.theory.ShapeLaw) (hK : registry.theory.NamesKept)
+    (hL : registry.theory.ConstructionLaws) (hT : registry.theory.TableHeadsKept)
+    (hN : Ctx.Normal registry.theory ctx) (hsh : Passes ShapeTest.scope ctx)
+    {f : Sig.FunSym} {ps : List Sig.GTermPattern} (hp : Constraint.irreducible (.func f ps) ∈ ctx)
+    (hen : ∀ a ∈ ps, evalNormal registry.theory a = true)
+    (hsubst : ∀ m ∈ (GTermPattern.func f ps).metas,
+      hasDef (ctxDefs registry.theory ctx) m = true →
+      evalNormal registry.theory (defsSubst (ctxDefs registry.theory ctx) m) = false ∧
+        ∀ y ∈ (defsSubst (ctxDefs registry.theory ctx) m).metas,
+          hasDef (ctxDefs registry.theory ctx) y = false)
+    {V : SymbolVariants Sig.toGTermSignature} (hV : variantsOf registry.theory f ps.length = some V)
+    (hkept : ∀ c ∈ V.cases, ∀ q ∈ c.args, headsKept registry.theory q = true) :
+    ResolvedCase registry ctx f ps := by
+  obtain ⟨hVmem, hVp⟩ : V ∈ registry.theory.variants ∧
+      (decide (V.sym = f) && V.arity == ps.length) = true := by
+    unfold variantsOf at hV
+    have h := List.find?_some hV
+    exact ⟨List.mem_of_find?_eq_some hV, h⟩
+  simp only [Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq] at hVp
+  obtain ⟨hsym, har⟩ := hVp
+  -- the check's values of the arguments are the normal forms of their resolutions, read with the
+  -- check's names
+  have hvs : ps.map (·.eval (normalValues registry ctx (.func f ps))) =
+      (ps.map (resolvedIn registry ctx)).map fun a => registry.theory.normTerm
+        (a.encodeMetas (normalOffset registry ctx (.func f ps))) := by
+    rw [List.map_map]
+    exact List.map_congr_left fun a ha => eval_normalValues_of_evalNormal (hen a ha)
+  obtain ⟨c, hc, σ, hσ, hM⟩ := (registry.theory.variants_sound V hVmem).1
+    (ps.map (·.eval (normalValues registry ctx (.func f ps)))) (by simp [har])
+    (fun v hv => by
+      rw [hvs] at hv
+      obtain ⟨a, -, rfl⟩ := List.mem_map.mp hv
+      exact registry.theory.normTerm_idempotent _)
+  rw [hsym] at hM
+  have hcase := ht.argsNormal V hVmem c hc
+  simp only [caseArgsB, List.all_eq_true, Bool.and_eq_true] at hcase
+  -- the case's argument patterns are normal forms at its values
+  have hexact : ∀ q ∈ c.args, registry.theory.normTerm (q.eval σ) = q.eval σ := by
+    intro q hq
+    by_cases hn : q ∈ c.normal
+    · exact hM.2.2.1 q hn
+    · have hq' := (hcase q hq).2
+      simp only [List.elem_eq_mem, decide_eq_true_eq, hn, ite_false] at hq'
+      have he : q.eval σ = q.eval fun m => registry.theory.normTerm (σ m) :=
+        GTermPattern.eval_congr q fun m hm => (hσ m (by
+          simp only [Variant.metas, Variant.patterns, List.flatMap_append, List.mem_append,
+            List.mem_flatMap]
+          exact .inl (.inl (.inl ⟨q, hq, hm⟩)))).symm
+      rw [he]
+      exact argNormalB_sound registry.theory
+        (fun x => registry.theory.normTerm_idempotent (σ x)) hq'
+  have hargs : c.args.map (·.eval σ) =
+      (ps.map (resolvedIn registry ctx)).map fun a => registry.theory.normTerm
+        (a.encodeMetas (normalOffset registry ctx (.func f ps))) := by
+    rw [← hvs, ← hM.1]
+    exact List.map_congr_left fun q hq => (hexact q hq).symm
+  -- read with the check's names, the case's argument patterns are the resolved arguments
+  have hpsP : ∀ a ∈ ps, a.passes ShapeTest.scope = true := by
+    have := hsh _ hp
+    simp only [Constraint.passes, GTermPattern.passes_func, Bool.and_eq_true,
+      List.all_eq_true] at this
+    exact this.2
+  have henc := map_eval_atomsToOffset_of_headsKept hT hS (normalOffset registry ctx (.func f ps))
+    σ c.args (ps.map (resolvedIn registry ctx)) (fun q hq => ⟨hkept c hc q hq, (hcase q hq).1⟩)
+    (fun a ha => by
+      obtain ⟨b, hb, rfl⟩ := List.mem_map.mp ha
+      have hpass := Passes.resolveN registry.theory hsh.expand
+        ((ctxDefs registry.theory (readCtx ctx)).length + 1) (hpsP b hb)
+      rw [GTermPattern.passes_scope, Bool.and_eq_true, Bool.and_eq_true] at hpass
+      refine ⟨freshCeil_resolvedIn_le hb, hpass.1, hpass.2.2, ?_⟩
+      refine normTerm_encode_resolvedIn hK hL hN hsh (hen b hb) fun m hm => hsubst m ?_
+      simp only [GTermPattern.metas_func, List.mem_flatMap]
+      exact ⟨b, hb, hm⟩)
+    hargs
+  obtain ⟨σ', hmatch, -⟩ := matchTermPatList_of_encode c.args (ps.map (resolvedIn registry ctx))
+    [] (fun q hq => (hcase q hq).1)
+    (fun a ha => by
+      obtain ⟨b, hb, rfl⟩ := List.mem_map.mp ha
+      exact freshCeil_resolvedIn_le hb)
+    (bindsEncoded_nil _ _) henc
+  exact ⟨V, hV, c, hc, σ, hσ, hM, by simp [hmatch]⟩
+
+/-- **Where every argument pattern of the cases of the carrier's tables is at heads that renaming
+keeps, what eager substitution leaves is a residual case of the sort conditions**: the residual
+case `unnormal` asks for a case with an argument pattern that is not (`ResolvedCase.of_headsKept`),
+so only `sorted` is left, which is a sort condition's residual case.  WireGuard's carrier is such
+(`Examples/WireGuard/Completeness.lean`). -/
+theorem SubstitutedResidual.sortResidual_of_headsKept {registry : GRuleRegistry Sig}
+    {ctx : Ctx Sig}
+    (hk : ∀ V ∈ registry.theory.variants, ∀ c ∈ V.cases, ∀ q ∈ c.args,
+      headsKept registry.theory q = true)
+    (h : SubstitutedResidual registry ctx) :
+    ∃ c, Constraint.termCondition c ∈ ctx ∧ SortResidual registry ctx c := by
+  cases h with
+  | sorted f ps x c _ _ hc _ _ hs => exact ⟨c, hc, hs⟩
+  | unnormal f ps a _ _ _ _ _ hnk _ =>
+      obtain ⟨V, hV, c, hc, q, hq, hf⟩ := hnk
+      have hVmem : V ∈ registry.theory.variants := by
+        unfold variantsOf at hV
+        exact List.mem_of_find?_eq_some hV
+      rw [hk V hVmem c hc q hq] at hf
+      cases hf
+
 /-- **A normal-form condition an open leaf fails is a residual case, or the leaf has a move**
 (`ReducibleResidual`), over every carrier with the certificate's laws, on a model and a seed of the
 scope.  The check reports the failure at a condition of the leaf (`OpenReachable.reducible_atRoot`),
@@ -7609,13 +7735,15 @@ argument-wise, and so is the resolved argument it matches, which is then a metav
 resolves to such an application, which a condition of the leaf marks.  So the closer finds a case
 that rewrites the application (`rewritingVariant`), and closes the leaf, which is open.
 
-So where no such case exists, an argument whose resolution, read with the check's names, is no
-normal form is a residual case (`unnormal`).  Otherwise the arguments' resolutions encode normal
-forms, which are the check's values of the arguments (`eval_normalValues_of_evalNormal`): the
-carrier's covering law (`SymbolVariants.Cover`, from `GTheory.variants_sound`) gives a case of `V`
-and values that make it the one of `f` applied to them, and the case's argument patterns at its
-values are the arguments themselves, so it matches the resolved arguments
-(`matchTermPatList_of_encode`): it is such a case. -/
+Where every argument pattern of `V`'s cases is at heads that renaming keeps (`headsKept`), the
+covering law's case is such a case (`ResolvedCase.of_headsKept`).  So where no such case exists and
+some argument pattern is not at such heads, an argument whose resolution, read with the check's
+names, is no normal form is a residual case (`unnormal`).  Otherwise the arguments' resolutions
+encode normal forms, which are the check's values of the arguments
+(`eval_normalValues_of_evalNormal`): the carrier's covering law (`SymbolVariants.Cover`, from
+`GTheory.variants_sound`) gives a case of `V` and values that make it the one of `f` applied to
+them, and the case's argument patterns at its values are the arguments themselves, so it matches
+the resolved arguments (`matchTermPatList_of_encode`): it is such a case. -/
 theorem reducible_residual {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig}
     {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
@@ -7866,13 +7994,24 @@ theorem reducible_residual {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
     have := leafCloses_of_rewritingVariant hp hrw
     rw [hopen] at this
     cases this
+  -- where every argument pattern of the table's cases is at heads that renaming keeps, the
+  -- covering law's case matches the resolved arguments, so it closes the leaf
+  by_cases hkept : ∀ c ∈ V.cases, ∀ q ∈ c.args, headsKept registry.theory q = true
+  · exact (hclosed (ResolvedCase.of_headsKept ht hsearch.shapes hK F.construction.laws hT
+      (ho.normal ht hsearch S.toAnyCriteriaScope) ho.invariant.shape hp hen hsubst hV
+      hkept)).elim
+  have hnk : ∃ V, variantsOf registry.theory f ps.length = some V ∧
+      ∃ c ∈ V.cases, ∃ q ∈ c.args, headsKept registry.theory q = false := by
+    simp only [not_forall, Bool.not_eq_true] at hkept
+    obtain ⟨c, hc, q, hq, hf⟩ := hkept
+    exact ⟨V, hV, c, hc, q, hq, hf⟩
   -- an argument whose resolution, read with the check's names, is no normal form: the residual
   -- case
   by_cases hun : ∃ a ∈ ps, registry.theory.normTerm ((resolvedIn registry l.ctx a).encodeMetas
       (normalOffset registry l.ctx (.func f ps))) ≠
         (resolvedIn registry l.ctx a).encodeMetas (normalOffset registry l.ctx (.func f ps))
   · obtain ⟨a, ha, hne⟩ := hun
-    exact .unnormal f ps a hp ha hne hev' hsubst hclosed
+    exact .unnormal f ps a hp ha hne hev' hsubst hnk hclosed
   -- otherwise the arguments' resolutions encode the check's values, and the covering law's case
   -- matches them
   exfalso
