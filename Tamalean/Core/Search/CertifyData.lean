@@ -597,12 +597,12 @@ theorem draftWalk_checks {registry : GRuleRegistry Sig} [RegistryEvidence regist
   | .left _ sub, _, _, _, _, h => by
       simp only [draftWalk] at h
       exact draftWalk_checks sub h
-  | .close c, pend, next, ctx, q, h => by
+  | .close c _, pend, next, ctx, q, h => by
       simp only [draftWalk] at h
       split at h
       · rename_i hc
         cases h
-        simpa [planChecksR] using hc
+        simpa [planChecksR] using hintedLeafCloses_sound hc
       · cases h
   | .reduce r cases, pend, next, ctx, q, h => by
       simp only [draftWalk] at h
@@ -657,17 +657,20 @@ mutual
 (`pendingStep_cases`), and closes each leaf by its test. -/
 theorem fixedWalk_checks {registry : GRuleRegistry Sig} [RegistryEvidence registry]
     {D : CriteriaData Sig} :
-    ∀ (p : Plan Sig) {trail : List (WalkFrame Sig)}
+    ∀ (p : DraftPlan Sig) {trail : List (WalkFrame Sig)}
       {pend : List (TermMetaId × Sig.GTermPattern)} {next : Supply} {ctx : Ctx Sig}
       {q : Plan Sig},
       fixedWalk registry D trail pend next ctx p = .ok q →
         planChecksR registry D next ctx q = true
-  | .close c, trail, pend, next, ctx, q, h => by
+  | .left _ sub, trail, pend, next, ctx, q, h => by
+      simp only [fixedWalk] at h
+      exact fixedWalk_checks sub h
+  | .close c _, trail, pend, next, ctx, q, h => by
       simp only [fixedWalk] at h
       split at h
       · rename_i hc
         cases h
-        simpa [planChecksR] using hc
+        simpa [planChecksR] using hintedLeafCloses_sound hc
       · cases h
   | .reduce r cases, trail, pend, next, ctx, q, h => by
       simp only [fixedWalk] at h
@@ -684,7 +687,7 @@ termination_by p => sizeOf p
 each. -/
 theorem fixedWalkList_checks {registry : GRuleRegistry Sig} [RegistryEvidence registry]
     {D : CriteriaData Sig} :
-    ∀ (ps : List (Plan Sig)) {trail : List (WalkFrame Sig)}
+    ∀ (ps : List (DraftPlan Sig)) {trail : List (WalkFrame Sig)}
       {pend : List (TermMetaId × Sig.GTermPattern)} {r : Reduction Sig} {n k : Nat}
       {cs : List (Supply × Ctx Sig)} {qs : List (Plan Sig)},
       fixedWalkList registry D trail pend r n k cs ps = .ok qs →
@@ -713,7 +716,7 @@ cases that judgement gives it (`pendingStep_cases`), leaves out of the plan each
 out, the rest walked at the step's context, and walks the plan below the chain
 (`fixedWalk_checks`). -/
 theorem chainWalk_checks {registry : GRuleRegistry Sig} [RegistryEvidence registry]
-    {D : CriteriaData Sig} {below : Plan Sig} :
+    {D : CriteriaData Sig} {below : DraftPlan Sig} :
     ∀ (steps : List (Reduction Sig × Bool)) {trail : List (WalkFrame Sig)}
       {pend : List (TermMetaId × Sig.GTermPattern)} {next : Supply} {ctx : Ctx Sig}
       {q : Plan Sig},
@@ -850,12 +853,12 @@ theorem settleChain_kept {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {
   · rename_i r rs hc
     have h' : planKept registry D next ctx (chainPlan (r :: rs) p.below) = true := by
       simpa [FoundPlan.toPlan, hc] using h
+    dsimp (config := { zetaHave := true }) only
     split
     · rename_i q hq
       obtain ⟨hw, hd⟩ := Option.filter_eq_some_iff.mp hq
       exact planKept_of_dataKept (draftWalk_checks _ hw) hd
-    · dsimp only
-      split
+    · split
       · exact h
       · split
         · rename_i q hq
@@ -924,8 +927,23 @@ theorem foundStep_kept {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {ne
   split
   · simpa [FoundPlan.toPlan, FoundPlan.steps, chainPlan] using hfound
   · simp only [FoundPlan.toPlan, FoundPlan.steps, List.map_nil, chainPlan]
-    exact planKept_reduce_of_forall hpr (settleChains_length cs ps hl).symm hr₁ hr₂ hr₃
-      (settleChains_kept ps hsub hl)
+    -- the closers of the leaves are read at the cases; the plans stay as they are
+    have hl' : cs.length = (List.zipWith (FoundPlan.withHints registry D) cs ps).length := by
+      simp [hl]
+    have hsub' : ∀ (i : Nat) (c : Supply × Ctx Sig) (q : FoundPlan Sig), cs[i]? = some c →
+        (List.zipWith (FoundPlan.withHints registry D) cs ps)[i]? = some q →
+          planKept registry D c.1 c.2 q.toPlan = true := by
+      intro i c q hc hq
+      rw [List.getElem?_zipWith, hc] at hq
+      cases hp : ps[i]? with
+      | none => simp [hp] at hq
+      | some q' =>
+          simp only [hp, Option.some.injEq] at hq
+          subst hq
+          rw [FoundPlan.withHints_toPlan]
+          exact hsub i c q' hc hp
+    exact planKept_reduce_of_forall hpr (settleChains_length cs _ hl').symm hr₁ hr₂ hr₃
+      (settleChains_kept _ hsub' hl')
 
 mutual
 /-- **Every plan the search returns from a state is one it keeps there** (`planKept`: its

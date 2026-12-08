@@ -546,7 +546,7 @@ the run of moves that cost none (`Memo.step_lt`); the moves inside a step cost n
     Except (OpenLeaf Sig × α)
       (Except (List (OpenLeaf Sig)) (Thunk (FoundPlan Sig)) × Option Nat) :=
   match hs : step X S d with
-  | .closed p => .ok (.ok (Thunk.pure ⟨[], p⟩), budget)
+  | .closed p => .ok (.ok (Thunk.pure ⟨[], p, none⟩), budget)
   | .stuck =>
       let l := S.leaf
       match take l with
@@ -581,7 +581,7 @@ search goes down in. -/
   | .open p =>
       have _hk : k ≤ p.2.memo.freeRun := ht.open_inv
       goUntil X take budget fuel p.2 p.1
-  | .closed p => .ok (.ok (Thunk.pure ⟨[], p⟩), budget)
+  | .closed p => .ok (.ok (Thunk.pure ⟨[], p, none⟩), budget)
   | .reduce next ctx r cases subs =>
       -- below an attacker move by the rules or a chain, the cases share a budget of open
       -- leaves, unless they share one already
