@@ -8,6 +8,7 @@ import Tamalean.Core.Search.FormulaMoves
 import Tamalean.Core.Search.Invariant.GuardSim
 import Tamalean.Core.Search.Invariant.GuardedUniversals
 import Tamalean.Core.Search.ReachedSound
+import Tamalean.Core.Search.OccursStops
 
 /-!
 # The search's moves supply no name with a prime where the context has none
@@ -30,8 +31,9 @@ shape law says have no such name where the patterns have none:
   normal forms (`dac_of_saturationMove?`, with `MatchModuloShapes.lean`);
 * the solution of an equation in a group is the normal form of a quotient of the equation's
   sides (`dac_of_mem_groupEquationMoves`);
-* a split by variants splits the sides of an equation of the context, or the term of a `KU` it
-  observes or a node reads (`dac_of_mem_variantEquationMoves`, `dac_of_kuSplit?`).
+* a split by variants splits the sides of an equation of the context or an application inside
+  one, or the term of a `KU` it observes or a node reads (`dac_of_mem_variantEquationMoves`,
+  `passes_of_mem_occursTargetsOf`, `dac_of_kuSplit?`).
 
 Every other generator supplies no data of its own, as `AttackerMoves.lean` and
 `FormulaMoves.lean` show of destructors, tier by tier.
@@ -638,15 +640,25 @@ theorem dac_of_mem_variantEquationMoves {registry : GRuleRegistry Sig} {ctx : Ct
   split at h
   · cases h
   rcases List.mem_append.mp h with h | h
-  · obtain ⟨_, -, h⟩ := List.mem_filterMap.mp h
+  · rcases List.mem_append.mp h with h | h
+    · obtain ⟨_, -, h⟩ := List.mem_filterMap.mp h
+      repeat' split at h
+      all_goals cases h
+      rfl
+    · obtain ⟨⟨l, r'⟩, hlr, h⟩ := List.mem_flatMap.mp h
+      obtain ⟨hl, hr⟩ := hpairs _ (List.mem_eraseDups.mp (List.mem_filter.mp hlr).1)
+      rcases List.mem_append.mp h with h | h <;>
+        (obtain ⟨-, h⟩ := List.mem_ite_nil_right.mp h
+         rw [List.mem_singleton.mp h]; simp [Reduction.dataPasses, hl, hr])
+  · -- the splits where the occurs check stops: applications of the sides after the definitions
+    obtain ⟨⟨l, r'⟩, hlr, h⟩ := List.mem_flatMap.mp h
+    obtain ⟨hl, hr⟩ := hpairs _ (List.mem_eraseDups.mp (List.mem_filter.mp hlr).1)
+    obtain ⟨t, ht, h⟩ := List.mem_filterMap.mp h
+    have htp := passes_of_mem_occursTargetsOf ht (hn.resolveN registry.theory _ hl)
+      (hn.resolveN registry.theory _ hr)
     repeat' split at h
     all_goals cases h
-    rfl
-  · obtain ⟨⟨l, r'⟩, hlr, h⟩ := List.mem_flatMap.mp h
-    obtain ⟨hl, hr⟩ := hpairs _ (List.mem_eraseDups.mp (List.mem_filter.mp hlr).1)
-    rcases List.mem_append.mp h with h | h <;>
-      (obtain ⟨-, h⟩ := List.mem_ite_nil_right.mp h
-       rw [List.mem_singleton.mp h]; simp [Reduction.dataPasses, hl, hr])
+    simp [Reduction.dataPasses, htp]
 
 theorem dac_of_mem_splitAtomsMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
     {r : Reduction Sig} (h : r ∈ splitAtomsMoves registry ctx) :
