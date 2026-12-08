@@ -2257,7 +2257,9 @@ left.  Each case is one of these failing:
   larger (`GroundHeads.size`; with no ground equation and every head the base's, nothing else is
   asked), has every equation here.
 * **`ground`**: a case the moves and closers at the ground heads leave (`GroundResidual`): a side
-  the path split already, a side an irreducible pattern denotes only modulo the theory, or a
+  the path split already, a side an irreducible pattern denotes only modulo the theory, where the
+  definitions resolve the irreducible pattern to no open normal form (the side is one,
+  `eqSidesNormal_of_normal`), or a
   metavariable inside a term below a ground head that the search does not split, below a head
   that is neither argument-wise nor an application the leaf marks irreducible (the occurs check
   closes the leaf where every head above the metavariable is one of these, `groundOccurs`). -/
@@ -2344,7 +2346,9 @@ structure CarrierGaps (registry : GRuleRegistry Sig) : Prop where
     `true` or an argument-wise head; a carrier whose normalization makes a pattern without
     destructors larger has no description, and every equation is here;
   * `ground`: a case the moves and closers at the ground heads leave (`GroundResidual`): a side
-    the path split already, a side an irreducible pattern denotes only modulo the theory, a
+    the path split already, a side an irreducible pattern denotes only modulo the theory, where
+    the definitions resolve the irreducible pattern to no open normal form (two open normal forms
+    equal modulo the theory are one pattern, and the side is one, `eqSidesNormal_of_normal`), a
     metavariable inside a term below a ground head the search does not split and below a head
     that is neither argument-wise nor an application the leaf marks irreducible
     (`?0 = verify(?1, ?2, exp(?0, ?3), ?4)` with only `verify(…)` irreducible); no longer
@@ -7489,6 +7493,23 @@ theorem sort_residual {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
   exact sort_residual_of_unmet hK S.criteria.eagerSubstitution hsearch F.construction.laws ho
     (ho.normal ht hsearch S.toAnyCriteriaScope) hc' hmet
 
+/-- **The sides of the equations of a leaf in normal form are open normal forms**
+(`EqSidesNormal`): an equation in normal form has both sides in normal form as the check reads a
+node's term (`normNodeTerm_of_toNormal_eqTerm`), which, for a pattern without destructors at its
+arity, is its open normal form (`normNodeTerm_eq_normPat`). -/
+theorem eqSidesNormal_of_normal {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+    (hK : registry.theory.NamesKept) (hL : registry.theory.ConstructionLaws)
+    (hN : Ctx.Normal registry.theory ctx) (hsh : Passes ShapeTest.scope ctx) :
+    EqSidesNormal registry ctx := by
+  intro p q h
+  have hpq := passes_of_eqTerm hsh (.inl h)
+  obtain ⟨hp, hq⟩ := normNodeTerm_of_toNormal_eqTerm (hN _ (eqTerm_mem_of_mem_readCtx h))
+  rw [normNodeTerm_eq_normPat hK hL (GTermPattern.constructorOnly_of_scope hpq.1)
+      (GTermPattern.wellFormed_of_scope hpq.1)] at hp
+  rw [normNodeTerm_eq_normPat hK hL (GTermPattern.constructorOnly_of_scope hpq.2)
+      (GTermPattern.wellFormed_of_scope hpq.2)] at hq
+  exact ⟨hp, hq⟩
+
 /-- **An equation an open leaf fails is a residual case, or the leaf has a move**
 (`EquationResidual`), over every carrier whose tables have their laws (`TableLaws`), whose search
 supplies data that pass the shape tests (`SearchFacts`) and whose normal forms invent no name
@@ -7547,7 +7568,9 @@ theorem equation_residual {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
   simp only [not_forall] at hbase
   obtain ⟨G, B, hG, hnb⟩ := hbase
   -- else the moves and closers at the argument-wise and the ground heads: `ground`
-  exact groundEquation_of_noMove hG hm hopen ho.invariant.shape ho.reachable.bounds hres
+  exact groundEquation_of_noMove hG hm hopen ho.invariant.shape
+    (eqSidesNormal_of_normal hK F.construction.laws (ho.normal ht hsearch S.toAnyCriteriaScope)
+      ho.invariant.shape) ho.reachable.bounds hres
     (fun _ _ p q hp hne' hpr hqr hcs hc hB _ =>
       (hnb (BaseEquation.step p q hp hne' hpr hqr hcs hc hB)).elim)
     (fun m R hin heq hmr hRr hne' hoc hB =>
