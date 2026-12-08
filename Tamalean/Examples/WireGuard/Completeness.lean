@@ -154,9 +154,10 @@ example : equated registry (ctxDefs registry.theory []) ((ctxDefs registry.theor
 
 /-- The carrier lacks the construction's facts (`SolvedForm.TermFacts`), since normalization does
 not commute with `exp` (above): a leaf of WireGuard that fails only the trace check is a residual
-case of `CarrierGaps.trace` (`TraceResidual`) wherever the trace read off it fails fresh names or
-deconstruction before construction (`freshNames`, `deconstructionFirst`).  It never fails pairing
-(`not_coerceCollapsed`) nor the `KD` merge (`OpenReachable.kdMerged_of_trace`), below. -/
+case of `CarrierGaps.trace` (`TraceResidual`) wherever the trace read off it fails deconstruction
+before construction (`deconstructionFirst`).  It never fails pairing (`not_coerceCollapsed`), the
+`KD` merge (`OpenReachable.kdMerged_of_trace`) nor fresh names
+(`OpenReachable.kdFreshNamed_of_trace`), below. -/
 example : ¬ SolvedForm.TermFacts registry := fun h => by
   have := h.constructorsNormal .exp rfl [gx, .func .one []]
   revert this
@@ -238,6 +239,25 @@ example : (Resolved.of registry (readCtx kdMergeCtx)).res (.metaVar ⟨2⟩) ≠
     mergePairs (readCtx kdMergeCtx)
         (concludedKD (Resolved.of registry (readCtx kdMergeCtx)) kdMergeCtx) =
       [(.metaVar ⟨2⟩, ⟨0⟩, ⟨1⟩)] := by
+  decide +kernel
+
+/-- A `coerce` of `?2`, with `?2 = exp(?3, inv(?4))` and `?3 = exp('g', ?4)`. -/
+def freshNamesCtx : Ctx protocolSig :=
+  [.node ⟨0⟩ (coerceAt 2),
+    .eqTerm (.metaVar ⟨2⟩) (.func .exp [.metaVar ⟨3⟩, .func .inv [.metaVar ⟨4⟩]]),
+    .eqTerm (.metaVar ⟨3⟩) (.func .exp [.const "g", .metaVar ⟨4⟩])]
+
+/-- **Fresh names over WireGuard's carrier are no residual case**
+(`OpenReachable.kdFreshNamed_of_trace`), though normalization does not commute with `exp`: the
+forbidden pattern of fresh names reads a premise `KD` in open normal form after the definitions,
+which has no fresh name where the value has none, and whose variables the leaf then sorts public
+(`SolvedForm.normPat_freshFree_of_eval`).  At `coerce(?2)` with `?2 = exp(?3, inv(?4))` and
+`?3 = exp('g', ?4)`, the premise resolves to `exp(exp('g', ?4), inv(?4))`, which has the variable
+`?4`, to which the construction gives a fresh name, but the pattern reads its normal form `'g'`,
+so it closes the leaf (`kdFreshShape`, `resolveNorm`). -/
+example : (Resolved.of registry (readCtx freshNamesCtx)).res (.metaVar ⟨2⟩) =
+      .func .exp [.func .exp [.const "g", .metaVar ⟨4⟩], .func .inv [.metaVar ⟨4⟩]] ∧
+    ForbiddenPattern.resolvedFactCheck registry.theory kdFreshShape freshNamesCtx = true := by
   decide +kernel
 
 /-! ## What the progress cases at the ground equation's heads read
