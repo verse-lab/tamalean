@@ -574,7 +574,7 @@ theorem unm_of_mem_rankedMoves {registry : GRuleRegistry Sig}
     rw [List.mem_singleton.mp h]
     exact of_simplificationMove? (Q := fun m => m.1.marksConstruction = false)
       (fun _ hm => unm_of_substitutionMove? hm) (fun _ hm => unm_of_groupSolveMove? hm)
-      (fun _ _ hr _ => unm_of_mem_collisionMoves hr)
+      (fun _ hm => unm_of_roundMove hm) (fun _ _ hr _ => unm_of_mem_collisionMoves hr)
       (fun _ hm => by obtain ⟨_, _, h1, -⟩ := substituteSlotMove?_spec hm; rw [h1]; rfl)
       (fun _ _ hr hm => by rw [searchAccept_fst hm]; exact unm_of_mem_eagerMoves hr)
       (fun _ _ hr _ => unm_of_mem_equationMoves hr) (fun _ _ hr _ => unm_of_saturationStep? hr) hm'

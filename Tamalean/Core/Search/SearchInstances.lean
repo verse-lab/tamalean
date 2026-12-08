@@ -1173,7 +1173,7 @@ theorem instanceOK_of_mem_rankedMoves {registry : GRuleRegistry Sig}
     exact of_simplificationMove? (Q := fun m => InstanceOK ctx m.1)
       (fun _ hm => ia_of_substitutionMove? hm)
       (fun _ hm => by rw [groupSolveMove?_eq_none hg] at hm; cases hm)
-      (fun _ _ hr _ => ia_of_mem_collisionMoves hr)
+      (fun _ hm => ia_of_roundMove hm) (fun _ _ hr _ => ia_of_mem_collisionMoves hr)
       (fun _ hm => by obtain ⟨_, _, h1, -⟩ := substituteSlotMove?_spec hm; rw [h1]; trivial)
       (fun _ _ hr hm => by rw [searchAccept_fst hm]; exact ia_of_mem_eagerMoves hr)
       (fun _ _ hr _ => ia_of_mem_equationMoves hr) (fun _ _ hr _ => ia_of_saturationStep? hr) hm'

@@ -29,8 +29,8 @@ the gaps that it reaches are WireGuard's:
   `?0 = <?1, exp(?0, ?3)>` (below); `sorted` and `coveredModulo`, through the residual cases of
   `sort`;
 * `sort`: a sorted metavariable defined by a group term the search does not solve
-  (`GroupUnsolved`: `unequated` and `coefficients`); not `arity` nor `otherHead`, which the kernel
-  excludes (below);
+  (`GroupUnsolved`: `coefficients`); not `arity` nor `otherHead`, which the kernel excludes
+  (below);
 * `reducible`: only the residual cases of `sort` (`reducibleResidual_sort`): eager substitution
   leaves only its own cases (`reducibleResidual_substituted`), and their `unnormal` case does not
   occur, since every argument pattern of the model's tables is at heads that renaming keeps

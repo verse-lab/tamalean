@@ -2470,6 +2470,87 @@ example {Sig : GProtocolSignature} {registry : GRuleRegistry Sig}
   intro _ _ _ _ _ _ S _ ho _ _ _ hf
   exact old S ho ⟨_, _, rfl⟩ hf
 
+section SortAsMain
+
+open Tamalean.Core.Refutation.Checker Tamalean.Core.Refutation.SolvedForm
+
+variable {Sig : GProtocolSignature}
+
+/-- The cases that leave a sorted metavariable defined by a group term unsolved, as main states
+them before the search decomposed an equation between pairs that hides a group definition: with
+`unequated`, a definition read off an equation between argument-wise applications. -/
+inductive MainGroupUnsolved (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (x : TermMetaId)
+    (t : Sig.GTermPattern) : Prop where
+  | unequated : (¬ ∃ d ∈ ctx, isEquationOf t (.metaVar x) d = true) →
+      MainGroupUnsolved registry ctx x t
+  | arity (G : SymbolGroup Sig.toGTermSignature) : G ∈ registry.theory.groups →
+      G.headed t = true → (Sig.funArity G.op ≠ 2 ∨ ∃ i, G.inv = some i ∧ Sig.funArity i ≠ 1) →
+      MainGroupUnsolved registry ctx x t
+  | coefficients : (∀ G ∈ registry.theory.groups, G.headed t = true → ∀ y ∈ t.metas,
+      groupSorted registry ctx y = false →
+      y ∈ (normPat registry.theory (G.divP (.func G.op [.metaVar y, t]) (.metaVar x))).metas ∧
+      y ∈ (normPat registry.theory (G.divP (.func G.op [.metaVar y, .metaVar x]) t)).metas) →
+      MainGroupUnsolved registry ctx x t
+
+/-- The residual cases of a sort condition, as main states them, with main's `GroupUnsolved`. -/
+inductive MainSortResidual (registry : GRuleRegistry Sig) (ctx : Ctx Sig) :
+    GTermCondition Sig.toGTermSignature → Prop where
+  | groupDefined (c : GTermCondition Sig.toGTermSignature) (x : TermMetaId) (h : Sig.FunSym)
+      (bs : List Sig.GTermPattern) : condPattern c = .metaVar x →
+      defsSubst (ctxDefs registry.theory ctx) x = .func h bs →
+      registry.theory.groups.any (·.headed (.func h bs)) = true →
+      MainGroupUnsolved registry ctx x (.func h bs) →
+      MainSortResidual registry ctx c
+  | otherHead (c : GTermCondition Sig.toGTermSignature) (f : Sig.FunSym)
+      (as : List Sig.GTermPattern) :
+      resolvedIn registry ctx (condPattern c) = .func f as → as ≠ [] →
+      Sig.isDestructor f = false → as.length = Sig.funArity f →
+      registry.theory.argwise f = false →
+      splitVariantsOf registry.theory f as.length = none →
+      registry.theory.groups.any (·.headed (.func f as)) = false →
+      (∀ V, variantsOf registry.theory f as.length = some V →
+        ∃ v ∈ V.cases, (variantArgHead registry.theory v v.result).isSome = false) →
+      MainSortResidual registry ctx c
+
+/-- Each narrowed case of an unsolved group definition is one of main's: the narrowing only drops
+`unequated`. -/
+theorem MainGroupUnsolved.of_narrowed {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+    {x : TermMetaId} {t : Sig.GTermPattern} (h : GroupUnsolved registry ctx x t) :
+    MainGroupUnsolved registry ctx x t := by
+  cases h with
+  | arity G h₁ h₂ h₃ => exact .arity G h₁ h₂ h₃
+  | coefficients h₁ => exact .coefficients h₁
+
+/-- Each narrowed residual case of a sort condition is one of main's. -/
+theorem MainSortResidual.of_narrowed {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+    {c : GTermCondition Sig.toGTermSignature} (h : SortResidual registry ctx c) :
+    MainSortResidual registry ctx c := by
+  cases h with
+  | groupDefined x f bs h₁ h₂ h₃ h₄ => exact .groupDefined _ x f bs h₁ h₂ h₃ (.of_narrowed h₄)
+  | otherHead f as h₁ h₂ h₃ h₄ h₅ h₆ h₇ h₈ => exact .otherHead _ f as h₁ h₂ h₃ h₄ h₅ h₆ h₇ h₈
+
+/-- **The gap `sort` as main stated it gives the narrowed one**: the narrowing drops the case
+`unequated` of an unsolved group definition, a definition read off an equation between
+argument-wise applications, which the search now decomposes. -/
+example {registry : GRuleRegistry Sig}
+    (old : ∀ {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig}
+      {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
+      {F : DeductionOrder.FreshRequirements registry R.deduction.deduction},
+      Scope registry D ctx₀ heads R F → ∀ {l : OpenLeaf Sig}, OpenReachable registry D ctx₀ l →
+      ∀ {c : GTermCondition Sig.toGTermSignature}, MainSortResidual registry l.ctx c →
+      leafFailure registry D lemmas l = .ok (some (.equations (.sort c))) → HasMove registry D l) :
+    ∀ {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig}
+      {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
+      {F : DeductionOrder.FreshRequirements registry R.deduction.deduction},
+      Scope registry D ctx₀ heads R F → ∀ {l : OpenLeaf Sig}, OpenReachable registry D ctx₀ l →
+      ∀ {c : GTermCondition Sig.toGTermSignature}, SortResidual registry l.ctx c →
+      leafFailure registry D lemmas l = .ok (some (.equations (.sort c))) →
+        HasMove registry D l := by
+  intro _ _ _ _ _ _ S _ ho _ hr hf
+  exact old S ho (.of_narrowed hr) hf
+
+end SortAsMain
+
 section GroundAsMain
 
 open Tamalean.Core.Refutation.Checker Tamalean.Core.Refutation.SolvedForm
@@ -2504,7 +2585,7 @@ inductive MainGroundResidual (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (mem
       MainGroundResidual registry ctx memo
 
 /-- The residual cases of an equation an open leaf fails, as main states them, with main's
-`ground`. -/
+`ground` and main's residual cases of a sort condition (`MainSortResidual`). -/
 inductive MainEquationResidual (registry : GRuleRegistry Sig) (l : OpenLeaf Sig) : Prop where
   | sorted (p q : Sig.GTermPattern) (x : TermMetaId) (c : GTermCondition Sig.toGTermSignature) :
       Constraint.eqTerm p q ∈ readCtx l.ctx →
@@ -2513,7 +2594,7 @@ inductive MainEquationResidual (registry : GRuleRegistry Sig) (l : OpenLeaf Sig)
       (x ∈ p.metas ∨ x ∈ q.metas) → Constraint.termCondition c ∈ readCtx l.ctx →
       condPattern c = .metaVar x →
       appliesSymbol (defsSubst (ctxDefs registry.theory (readCtx l.ctx)) x) = true →
-      SortResidual registry l.ctx c → MainEquationResidual registry l
+      MainSortResidual registry l.ctx c → MainEquationResidual registry l
   | base : (∀ G B, GroundHeads registry.theory G B → BaseEquation registry B l) →
       MainEquationResidual registry l
   | ground : MainGroundResidual registry l.ctx l.memo → MainEquationResidual registry l
@@ -2539,7 +2620,8 @@ that name at the ground heads, with premises added. -/
 theorem MainEquationResidual.of_narrowed {registry : GRuleRegistry Sig} {l : OpenLeaf Sig}
     (h : EquationResidual registry l) : MainEquationResidual registry l := by
   cases h with
-  | sorted p q x c h₁ h₂ h₃ h₄ h₅ h₆ h₇ => exact .sorted p q x c h₁ h₂ h₃ h₄ h₅ h₆ h₇
+  | sorted p q x c h₁ h₂ h₃ h₄ h₅ h₆ h₇ =>
+      exact .sorted p q x c h₁ h₂ h₃ h₄ h₅ h₆ (.of_narrowed h₇)
   | base h => exact .base h
   | ground h => exact .ground (.of_narrowed h)
   | coveredModulo s f is h _ => exact .ground (.coveredModulo s _ h.irreducible h.side h.same h.ne)
@@ -2548,10 +2630,11 @@ theorem MainEquationResidual.of_narrowed {registry : GRuleRegistry Sig} {l : Ope
 the case `occurs` at the ground heads, the premise that the occurs check below argument-wise heads
 does not fire by the premise that the one below argument-wise heads and marked irreducible
 applications does not, which is stronger, and adds to it the premise that the split of no
-application where that check stops below the root is a move; and adds to the case `coveredModulo`
-the premises that the irreducible pattern after the definitions is no open normal form, that its
-head has a table, and that the normal-form conditions leave a residual case
-(`SubstitutedResidual`). -/
+application where that check stops below the root is a move; adds to the case `coveredModulo` the
+premises that the irreducible pattern after the definitions is no open normal form, that its head
+has a table, and that the normal-form conditions leave a residual case (`SubstitutedResidual`); and
+drops from the case `sorted` the unsolved group definition read off an equation between
+argument-wise applications. -/
 example {registry : GRuleRegistry Sig}
     (old : ∀ {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig}
       {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
@@ -2921,7 +3004,8 @@ open Tamalean.Core.Refutation.Checker Tamalean.Core.Refutation.SolvedForm
 variable {Sig : GProtocolSignature}
 
 /-- The residual cases eager substitution leaves, as main states them before the narrowing of
-`unnormal` to tables with an argument pattern not at heads that renaming keeps (`headsKept`). -/
+`unnormal` to tables with an argument pattern not at heads that renaming keeps (`headsKept`), with
+main's residual cases of a sort condition (`MainSortResidual`). -/
 inductive MainSubstitutedResidual (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Prop where
   | sorted (f : Sig.FunSym) (ps : List Sig.GTermPattern) (x : TermMetaId)
       (c : GTermCondition Sig.toGTermSignature) :
@@ -2930,7 +3014,7 @@ inductive MainSubstitutedResidual (registry : GRuleRegistry Sig) (ctx : Ctx Sig)
         x ∈ (defsSubst (ctxDefs registry.theory ctx) m).metas) →
       Constraint.termCondition c ∈ ctx → condPattern c = .metaVar x →
       appliesSymbol (defsSubst (ctxDefs registry.theory ctx) x) = true →
-      SortResidual registry ctx c → MainSubstitutedResidual registry ctx
+      MainSortResidual registry ctx c → MainSubstitutedResidual registry ctx
   | unnormal (f : Sig.FunSym) (ps : List Sig.GTermPattern) (a : Sig.GTermPattern) :
       Constraint.irreducible (.func f ps) ∈ ctx → a ∈ ps →
       registry.theory.normTerm ((resolvedIn registry ctx a).encodeMetas
@@ -2958,7 +3042,8 @@ inductive MainReducibleResidual (registry : GRuleRegistry Sig) (sources : List (
   | substituted : MainSubstitutedResidual registry ctx → MainReducibleResidual registry sources ctx
 
 /-- Each narrowed residual case is one of main's: `unnormal` only adds the premise that a case of
-the table has an argument pattern not at heads that renaming keeps (`headsKept`). -/
+the table has an argument pattern not at heads that renaming keeps (`headsKept`), and `sorted`
+reads the narrowed residual cases of a sort condition. -/
 theorem MainReducibleResidual.of_narrowed {registry : GRuleRegistry Sig}
     {sources : List (GraphSource Sig)} {ctx : Ctx Sig}
     (h : ReducibleResidual registry sources ctx) : MainReducibleResidual registry sources ctx := by
@@ -2967,13 +3052,15 @@ theorem MainReducibleResidual.of_narrowed {registry : GRuleRegistry Sig}
   | untabled f ps h₁ h₂ h₃ h₄ => exact .untabled f ps h₁ h₂ h₃ h₄
   | substituted h =>
       cases h with
-      | sorted f ps x c h₁ h₂ h₃ h₄ h₅ h₆ => exact .substituted (.sorted f ps x c h₁ h₂ h₃ h₄ h₅ h₆)
+      | sorted f ps x c h₁ h₂ h₃ h₄ h₅ h₆ =>
+          exact .substituted (.sorted f ps x c h₁ h₂ h₃ h₄ h₅ (.of_narrowed h₆))
       | unnormal f ps a h₁ h₂ h₃ h₄ h₅ _ h₇ =>
           exact .substituted (.unnormal f ps a h₁ h₂ h₃ h₄ h₅ h₇)
 
-/-- **The gap `reducible` as main stated it gives the narrowed one**: the narrowing adds only a
+/-- **The gap `reducible` as main stated it gives the narrowed one**: the narrowing adds a
 premise to the residual case `unnormal`, that a case of the table has an argument pattern not at
-heads that renaming keeps. -/
+heads that renaming keeps, and drops from the case `sorted` the unsolved group definition read
+off an equation between argument-wise applications. -/
 example {registry : GRuleRegistry Sig}
     (old : ∀ {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig}
       {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}

@@ -14,8 +14,9 @@ import Tamalean.Core.Proof.Constraints.ExpandSound
 
 The definitions of a leaf are read off its equations below the symbols at which the carrier
 normalizes argument-wise (`ctxEqPairs`, `alignArgwise`): `<exp(?2, ?3), ?1> = <?0, ?1>` defines
-`?0` as `exp(?2, ?3)`.  Where the leaf does not have the equation of such a definition as it
-stands, the search decomposes the equation it is read off, at every step
+`?0` as `exp(?2, ?3)`, and `<?2·?3, ?1> = <?0, ?1>` as `?2·?3`.  Where the leaf does not have the
+equation of such a definition as it stands, by an application of a symbol with a table the search
+splits on or of a group's symbol, the search decomposes the equation it is read off, at every step
 (`argwiseEquationMoves`, among `equationMoves`), as Tamarin's unification splits an equation
 between pairs where it adds it, and its equation store again after every substitution
 (`solveTermEqs`).
@@ -189,6 +190,8 @@ theorem equationTier_of_rankedMoves {registry : GRuleRegistry Sig}
     · cases h
     · assumption
   unfold simplificationMove? laterSimplificationMove? at hs
+  split at hs
+  · cases hs
   split at hs
   · cases hs
   split at hs
@@ -387,17 +390,22 @@ theorem mem_ctxEqPairs_of_mem_ctxDefs {T : GTheory Sig} {ctx : Ctx Sig} {x : Ter
   · exact .inr (List.mem_reverse.mp h)
 
 /-- **A metavariable defined by an application, without the definition's equation as it stands,
-has a move**, at a leaf in normal form: the definition is read off an equation of the leaf below
-argument-wise symbols (`mem_ctxEqPairs_of_mem_ctxDefs`), and the decomposition that adds the
-first equation along that alignment the leaf lacks is a move (`acceptedMoves_ne_nil_of_aligned`).
-`isFresh(?0)` with `<exp(?2, ?3), ?1> = <?0, ?1>`, which the substitution makes past the first
-step from `?5 = <?0, ?1>` and `?5 = <exp(?2, ?3), ?4>`: the decomposition adds
-`exp(?2, ?3) = ?0`, whose evaluation (`defVariants`) is then a move. -/
+has a move**, at a leaf in normal form, where the application's symbol has a table the search
+splits on or is a symbol of a group the carrier records: the definition is read off an equation of
+the leaf below argument-wise symbols (`mem_ctxEqPairs_of_mem_ctxDefs`), and the decomposition that
+adds the first equation along that alignment the leaf lacks is a move
+(`acceptedMoves_ne_nil_of_aligned`).  `isFresh(?0)` with `<exp(?2, ?3), ?1> = <?0, ?1>`, which
+the substitution makes past the first step from `?5 = <?0, ?1>` and `?5 = <exp(?2, ?3), ?4>`: the
+decomposition adds `exp(?2, ?3) = ?0`, whose evaluation (`defVariants`) is then a move.  With
+`?2·?3` in place of `exp(?2, ?3)`, the decomposition adds `?2·?3 = ?0`, which the group solution
+then solves for `?3` (`acceptedMoves_ne_nil_of_groupSolution`), and whose solution, which the
+definitions skip, the search substitutes (`skippedSolutionMove?`). -/
 theorem acceptedMoves_ne_nil_of_unequated {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
     {ctx : Ctx Sig} {memo : Memo Sig} {next : Supply} (hN : Ctx.Normal registry.theory ctx)
     {x : TermMetaId} {h : Sig.FunSym} {bs : List Sig.GTermPattern}
     (hd : defsSubst (ctxDefs registry.theory ctx) x = .func h bs)
-    (hs : (splitVariantsOf registry.theory h bs.length).isSome = true)
+    (hs : (splitVariantsOf registry.theory h bs.length).isSome = true ∨
+      registry.theory.groups.any (·.headed (.func h bs)) = true)
     (heq : ¬ ∃ d ∈ ctx, isEquationOf (.func h bs) (.metaVar x) d = true) :
     acceptedMoves registry D ctx memo next ≠ [] := by
   -- the expansion lacks the definition's equation, in either orientation
@@ -412,7 +420,8 @@ theorem acceptedMoves_ne_nil_of_unequated {registry : GRuleRegistry Sig} {D : Cr
   have hh : ∀ p q : Sig.GTermPattern, (p = .metaVar x ∧ q = .func h bs) ∨
       (p = .func h bs ∧ q = .metaVar x) →
       hidesDefinition registry.theory (readCtx ctx) p q = true := by
-    rintro p q (⟨rfl, rfl⟩ | ⟨rfl, rfl⟩) <;> simp [hidesDefinition, hs, h1, h2]
+    rintro p q (⟨rfl, rfl⟩ | ⟨rfl, rfl⟩) <;> rcases hs with hs | hs <;>
+      simp [hidesDefinition, hs, h1, h2]
   have hne : ∀ p q : Sig.GTermPattern, (p = .metaVar x ∧ q = .func h bs) ∨
       (p = .func h bs ∧ q = .metaVar x) → p ≠ q ∧ Constraint.eqTerm p q ∉ ctx := by
     rintro p q (⟨rfl, rfl⟩ | ⟨rfl, rfl⟩) <;>

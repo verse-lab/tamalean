@@ -3251,16 +3251,18 @@ def beforeFirstStep (ctx : Ctx Sig) : Bool :=
     | .formula _ | .termCondition _ => true
     | _ => false
 
-/-- **A part of an equation that hides a definition the evaluation reads**: a metavariable facing
-an application of a symbol with a table the search splits on (`splitVariantsOf`), in either
+/-- **A part of an equation that hides a definition the evaluation or the group solution reads**:
+a metavariable facing an application of a symbol with a table the search splits on
+(`splitVariantsOf`) or of a symbol of a group the carrier records (`SymbolGroup.headed`), in either
 orientation, whose equation the context `ctx` (an expansion) does not have as it stands.  The
 definitions read it off the equation it is part of (`ctxEqPairs`), but the evaluation of a
-definition (`defVariants`) replaces the definition's own equation. -/
+definition (`defVariants`) replaces the definition's own equation, and the group solution
+(`groupSolveMove?`) solves only the context's equations as they stand. -/
 def hidesDefinition (T : GTheory Sig) (ctx : Ctx Sig) (p q : Sig.GTermPattern) : Bool :=
   match p, q with
   | .metaVar _, .func h as | .func h as, .metaVar _ =>
-      (splitVariantsOf T h as.length).isSome && !ctx.contains (Constraint.eqTerm p q)
-        && !ctx.contains (Constraint.eqTerm q p)
+      ((splitVariantsOf T h as.length).isSome || T.groups.any (·.headed (.func h as)))
+        && !ctx.contains (Constraint.eqTerm p q) && !ctx.contains (Constraint.eqTerm q p)
   | _, _ => false
 
 /-- **The equations between pairs to decompose past the first step**: `decomposeTermEq l r` for an
@@ -3275,14 +3277,16 @@ argument-wise, any constructor over a structural carrier), where
   search's progress test (`progresses`) on the case the checker would build, without normalizing
   a term;
 * and the equation, split along argument-wise heads as the definitions read it (`alignArgwise`),
-  hides a definition the evaluation reads (`hidesDefinition`).
+  hides a definition the evaluation or the group solution reads (`hidesDefinition`).
 
 Tamarin keeps no equation between pairs: it solves an equation by unification where it adds it,
 and solves the equation store again after every substitution (`solveTermEqs`, the store's
 `simp`).  Here a substitution makes one: `?5 = <?0, ?1>` next to `?5 = <exp(?2, ?3), ?4>` becomes
 `<exp(?2, ?3), ?4> = <?0, ?1>`.  The definitions read `?0 = exp(?2, ?3)` off it, but the
 evaluation of a definition replaces the definition's own equation, which only the decomposition
-writes.  Every other such equation is left as it is: the definitions read through it already, and
+writes.  Likewise `<?2·?3, ?1> = <?0, ?1>` defines `?0` by a product, and the group solution
+solves only an equation the context has as it stands, here `?2·?3 = ?0`, for `?3`; its solution
+is then substituted (`skippedSolutionMove?`).  Every other such equation is left as it is: the definitions read through it already, and
 a decomposition adds the equations of the arguments next to it (`decomposeTermEq`), where
 Tamarin's unification replaces it.  Decomposing every one, level by level, made the contexts of
 WireGuard's searches grow, and their searches slower by 15 to 20%. -/
@@ -3306,10 +3310,9 @@ between same-headed constructor applications is decomposed (`decomposeTermEq`), 
 observation is rewritten along an equation that defines a metavariable (one of `ctxDefs`,
 which are acyclic), toward the definition (`rewriteObserved`).  Past the first step, an
 equation between two applications of one symbol at which the carrier normalizes argument-wise
-that is not decomposed yet, and that hides a definition the evaluation reads, is decomposed
-(`argwiseEquationMoves`), as Tamarin's equation store splits an equation between pairs after every
-substitution.  A context without equations has
-none of these moves. -/
+that is not decomposed yet, and that hides a definition the evaluation or the group solution
+reads, is decomposed (`argwiseEquationMoves`), as Tamarin's equation store splits an equation
+between pairs after every substitution.  A context without equations has none of these moves. -/
 def equationMoves (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : List (Reduction Sig) :=
   let ctx := readCtx ctx
   if !beforeFirstStep ctx then argwiseEquationMoves registry ctx else
@@ -4488,6 +4491,55 @@ theorem roundMove?_move {registry : GRuleRegistry Sig} {ctx₀ : Ctx Sig} {next 
     cases h
     exact ⟨x, u, hm'⟩
   · cases h
+
+/-! ### The substitution of a group's solution the definitions skip
+
+The group solution replaces an equation by the definition of an unsorted metavariable
+(`groupSolveMove?`), `?x = t`.  The definitions read the context's equations oldest first, and
+skip one that would make them cyclic (`addDef`): where an older equation defines a metavariable of
+`t` by an application with `?x`, they keep that one and skip `?x = t`, so the substitution tier,
+which substitutes the definitions (`substitutable`), leaves `?x` where it is.  This happens after
+the decomposition of an equation between pairs that hides a definition by a group term
+(`hidesDefinition`): from `isFresh(?0)` and `<?2·?3, ?1> = <?0, ?1>`, the decomposition adds
+`?2·?3 = ?0`, which the group solution replaces by `?3 = ?0·?2⁻¹`; the definitions still read
+`?0 = ?2·?3` off the pair, so `?0` stays a product to the sort check, and the decomposition is
+proposed again.  Tamarin applies the unifier of an equation to the whole constraint system
+(`solveTermEqs`, `substSystem`, `lib/theory/src/Theory/Constraint/Solver/Reduction.hs`), so here
+too the solution is substituted, by the substitution the checker has for every equation of the
+context as it stands (`substitutionFor?`): the pair becomes `<?0, ?1> = <?0, ?1>`, and the leaf has
+a solution with `?0` a fresh name. -/
+
+/-- **The substitution of a group's solution the definitions skip**, with its cases: the
+substitution tier's move (`substitutionFor?`) for the first equation `?x = t` of the context as
+it stands, in either orientation, of a metavariable `?x` without a sort condition (`atomMetas`)
+and without a definition (`ctxDefs`), whose right side is headed by a symbol of a group the
+carrier records.  None under a carrier without groups. -/
+def skippedSolutionMove? (registry : GRuleRegistry Sig) (ctx : Ctx Sig)
+    (next : Supply := Supply.ofCtx ctx) : Option (Reduction Sig × List (Supply × Ctx Sig)) :=
+  let T := registry.theory
+  if T.groups.isEmpty then none else
+  let defs := ctxDefs T ctx
+  let sorted := atomMetas ctx
+  let skipped := fun (x : TermMetaId) (t : Sig.GTermPattern) =>
+    !sorted.contains x && !hasDef defs x && T.groups.any (·.headed t)
+  (eqTermList ctx).findSome? fun (l, r) =>
+    match l, r with
+    | .metaVar x, t | t, .metaVar x =>
+        if skipped x t then substitutionFor? registry next ctx x t else none
+    | _, _ => none
+
+/-- **The substitution of a group's solution the definitions skip is a substitution of a round**
+(`RoundMove`). -/
+theorem skippedSolutionMove?_roundMove {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+    {next : Supply} {m : Reduction Sig × List (Supply × Ctx Sig)}
+    (h : skippedSolutionMove? registry ctx next = some m) : RoundMove registry next ctx m := by
+  unfold skippedSolutionMove? at h
+  dsimp only at h
+  split at h
+  · cases h
+  obtain ⟨⟨l, r⟩, -, h⟩ := List.exists_of_findSome?_eq_some h
+  dsimp only at h
+  split at h <;> (try split at h) <;> first | exact ⟨_, _, h⟩ | cases h
 
 /-! ## Moves for a leaf that is not yet a trace
 

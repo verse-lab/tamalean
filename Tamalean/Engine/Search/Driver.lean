@@ -682,6 +682,11 @@ theorem goalTiersFast_eq (registry : GRuleRegistry Sig)
   match groupSolveMove? registry ctx next with
   | some m => some m
   | none =>
+  -- then a group's solution the definitions skip, substituted, and alone: Tamarin applies the
+  -- unifier of an equation to the whole system
+  match skippedSolutionMove? registry ctx next with
+  | some m => some m
+  | none =>
   -- the context's expansion, which the progress test reads, computed once
   let rc := readCtx ctx
   -- collisions of fresh values next, and alone: Tamarin's simplifier merges the steps that
@@ -721,7 +726,8 @@ theorem goalTiersFast_eq (registry : GRuleRegistry Sig)
 
 /-- **The move of the simplification tiers** at `ctx`, whose supply is `next`, if one has a
 move: the substitution of a definition (`substitutionMove?`, where the criteria's data `D` asks for
-it); then the solution of an equation in a group (`groupSolveMove?`); then a collision
+it); then the solution of an equation in a group (`groupSolveMove?`); then the substitution of a
+group's solution the definitions skip (`skippedSolutionMove?`); then a collision
 (`collisionMove?`, the first of `collisionMoves` the search takes); then the substitution of a slot
 a merge identified with another (`substituteSlotMove?`); then a merge or an eager split
 the criteria's data `D` enables (`eagerMoves`); then, before the first step, a move that applies
