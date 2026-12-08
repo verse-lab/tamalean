@@ -674,7 +674,7 @@ variable {α : Type} {take : OpenLeaf Sig → Option α} {registry : GRuleRegist
 
 /-- **A state the step closes** gives the plan that closes it. -/
 theorem goUntil_closed {p : Plan Sig} (hs : step X S d = .closed p) :
-    goUntil X take budget fuel S d = .ok (.ok (Thunk.pure ⟨[], p⟩), budget) := by
+    goUntil X take budget fuel S d = .ok (.ok (Thunk.pure ⟨[], p, none⟩), budget) := by
   rw [goUntil]
   split <;> simp_all
 
@@ -744,7 +744,7 @@ theorem goUntilTree_closed {k : Nat} {p : Plan Sig}
     {ht : (Steps.closed p : Steps Sig (Decision Sig × SearchState Sig X.T)).AllOpen
       fun p => k ≤ p.2.memo.freeRun} :
     goUntilTree X take budget fuel k (.closed p) ht =
-      .ok (.ok (Thunk.pure ⟨[], p⟩), budget) := by
+      .ok (.ok (Thunk.pure ⟨[], p, none⟩), budget) := by
   rw [goUntilTree]
 
 /-- **A move of a step's tree**: its cases' trees, under the budget they share, give the move's
@@ -794,7 +794,7 @@ theorem goGreedyTreeCases_cons {k : Nat} {t : Steps Sig (Decision Sig × SearchS
 
 /-- **A state the plan search's step closes** gives the plan that closes it. -/
 theorem goGreedy_closed {p : Plan Sig} (hs : step X S d = .closed p) :
-    goGreedy X budget fuel S d = (.ok (Thunk.pure ⟨[], p⟩), budget) := by
+    goGreedy X budget fuel S d = (.ok (Thunk.pure ⟨[], p, none⟩), budget) := by
   unfold goGreedy
   rw [goUntil_closed hs]
 
@@ -840,7 +840,7 @@ theorem goGreedyTree_open {k : Nat} {p : Decision Sig × SearchState Sig X.T}
 theorem goGreedyTree_closed {k : Nat} {p : Plan Sig}
     {ht : (Steps.closed p : Steps Sig (Decision Sig × SearchState Sig X.T)).AllOpen
       fun p => k ≤ p.2.memo.freeRun} :
-    goGreedyTree X budget fuel k (.closed p) ht = (.ok (Thunk.pure ⟨[], p⟩), budget) := by
+    goGreedyTree X budget fuel k (.closed p) ht = (.ok (Thunk.pure ⟨[], p, none⟩), budget) := by
   unfold goGreedyTree
   rw [goUntilTree_closed]
 
