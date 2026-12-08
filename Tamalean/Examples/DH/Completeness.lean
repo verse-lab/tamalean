@@ -1,0 +1,447 @@
+module
+
+public import Tamalean.Examples.DH.Types
+public import Tamalean.Core.Search.CompletenessInduction
+meta import Tamalean.Examples.DH.Types
+meta import Tamalean.Core.Search.CompletenessInduction
+
+/-!
+# Signed Diffie–Hellman in the completeness statements, modulo the carrier's gaps
+
+The completeness statements take what they read of the carrier as its certificate
+(`CarrierCertificate`): the laws the frontend proves for every model, `dh.spthy`'s included, and
+the gaps (`CarrierGaps`).  This file states the certificate of the model's carrier modulo the gaps
+(`carrierCertificate`), puts the model, its criteria and its tables in the scope, and applies the
+statements to the seven lemmas of the file: `certify_never_stuck_cases` to the step cases of
+`types`, and `certify_proves_lemma` to the other six with the table refined by `types`, each with
+every other hypothesis decided by the kernel or one of the model's declarations, as
+`Examples/WireGuard/Completeness.lean` does for WireGuard.
+
+**The carrier and its residual cases.**  The carrier has WireGuard's shape: Tamarin's
+Diffie–Hellman theory, a layer of destructor equations (`extract`, the five `exᵢ`, implicit
+pairing's two) and one ground equation, `verify(sign(m, k), pk(k)) = true`.  The residual cases of
+the gaps that it reaches are WireGuard's:
+
+* `realized`: none (`not_realizedResidual`, `refined_not_realizedResidual`);
+* `equation`: `base`, an equation that fails at `exp`, `mult`, `inv`, `one` or `DH-neutral`
+  (`equationResidual_cases`); `ground`, the cases the moves and closers at `verify` and `true`
+  leave (`GroundResidual`), among them `?0 = verify(exp(?0, ?3), ?4)` (below); `sorted`, through
+  the residual cases of `sort`;
+* `sort`: a sorted metavariable defined by a group term the search does not solve
+  (`GroupUnsolved`: `unequated` and `coefficients`); not `arity` nor `otherHead`, which the kernel
+  excludes (below);
+* `reducible`: only the cases eager substitution leaves (`reducibleResidual_substituted`), whose
+  `unnormal` case is not excluded, though no argument pattern of the model's tables applies `mult`
+  or `inv` (below);
+* `trace`: every case of `TraceResidual`, since the carrier lacks the construction's facts
+  (below), with Diffie–Hellman's deconstruction rules `d_exp_0`, `d_exp_1`, `d_mult_0`,
+  `d_mult_1` and `d_inv_0` in the case of deconstruction before construction.
+
+**The data.**  `types` is proved over the model's raw table with every entry in the scope
+(`scopeTable`, 6 entries) and its table of premise goals (9 entries, `premiseTableScope`); the
+other six lemmas over the table refined by `types` (`refinedScopeTable`, 6 entries, each seeded
+with `types`) and the table of premise goals, as `Lemmas.lean` proves them.  The statements hold
+for every heuristic, the one `certify` runs with among them.
+-/
+
+@[expose] public section
+
+namespace Tamalean.Examples.DH.Completeness
+
+open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
+  Tamalean.Core.Refutation.Search Tamalean.Examples.DH.Dh
+
+/-! ## The certificate of the carrier, modulo its gaps -/
+
+/-- **The model's carrier has the certificate modulo its gaps**: the laws the frontend proves
+(`registry_tableLaws`, `registry_searchFacts`, `registry_generic`, `registry_namesKept`,
+`registry_tableHeads`, `registry_tableHeadsTabled`), and the gaps `gaps`. -/
+theorem carrierCertificate (gaps : CarrierGaps registry) : CarrierCertificate registry :=
+  { gaps with
+    tables := registry_tableLaws
+    search := registry_searchFacts
+    generic := registry_generic
+    names := registry_namesKept
+    heads := registry_tableHeads
+    tabled := registry_tableHeadsTabled }
+
+/-! ## What the carrier lacks: the facts the proofs of the gaps read on a structural carrier -/
+
+/-- The term `exp('g', ~0)`. -/
+def gx : protocolSig.GTerm := .func .exp [.const "g", .fresh 0]
+
+/-- The carrier lacks the construction's facts (`SolvedForm.TermFacts`): normalization does not
+commute with `exp`, as `exp(exp('g', ~0), one)` normalizes to `exp('g', ~0)`.  So a leaf that
+fails only the trace check is a residual case of `CarrierGaps.trace` at each criterion the trace
+read off it fails (`TraceResidual`). -/
+example : ¬ SolvedForm.TermFacts registry := fun h => by
+  have := h.constructorsNormal .exp rfl [gx, .func .one []]
+  revert this
+  decide +kernel
+
+/-- The carrier is argument-wise neither at Diffie–Hellman's heads nor at the ground equation's;
+it is at the free constructors. -/
+example : [Fun.exp, .mult, .inv, .one, .DH_neutral, .verify, .«true»].all
+      (registry.theory.argwise · = false) = true ∧
+    [Fun.sign, .pk, .format].all (registry.theory.argwise · = true) = true := by
+  decide +kernel
+
+/-- Diffie–Hellman's own deconstruction rules fail deconstruction before construction's check of
+one rule (`DeconstructionFirst.ruleOkB`), as on WireGuard: they are the case
+`TraceResidual.deconstructionFirst`. -/
+example : (registry.rules.filter fun lr => !DeconstructionFirst.ruleOkB registry.rules lr).map
+    (·.name) = ["d_exp_0", "d_exp_1", "d_mult_0", "d_mult_1", "d_inv_0"] := by
+  decide +kernel
+
+/-! ## The equations and sort conditions the gaps name -/
+
+/-- **The carrier has what the progress cases at the ground equation's heads read**
+(`GroundHeads`, emitted by the frontend), with the builtin's five symbols as the base's heads. -/
+theorem groundHeads : GroundHeads registry.theory groundRules
+    fun f => decide (f ∈ [Fun.exp, .mult, .inv, .one, .DH_neutral]) := by
+  have hB : (fun f => !(Theories.DHGroup.rtheory theorySymbols :
+      RTheory protocolSig.toGTermSignature).isOpaque f) =
+      fun f => decide (f ∈ [Fun.exp, .mult, .inv, .one, .DH_neutral]) :=
+    funext fun f => by cases f <;> decide +kernel
+  exact hB ▸ registry_groundHeads
+
+/-- **The equations the gap `CarrierGaps.equation` names on the model**: an equation that fails
+at one of Diffie–Hellman's heads, a case the moves and closers at `verify` and `true` leave, or a
+sorted metavariable whose sort condition is a residual case. -/
+theorem equationResidual_cases {l : OpenLeaf protocolSig} (h : EquationResidual registry l) :
+    BaseEquation registry (fun f => decide (f ∈ [Fun.exp, .mult, .inv, .one, .DH_neutral])) l ∨
+      GroundResidual registry l.ctx l.memo ∨
+      ∃ c, Constraint.termCondition c ∈ readCtx l.ctx ∧ SortResidual registry l.ctx c := by
+  cases h with
+  | sorted _ _ _ c _ _ _ hc _ _ hs => exact .inr (.inr ⟨c, hc, hs⟩)
+  | base h => exact .inl (h _ _ groundHeads)
+  | ground h => exact .inr (.inl h)
+
+/-- The pattern `verify(<?0, ?3>, ?4)`. -/
+def verifyPair : protocolSig.GTermPattern :=
+  .func .verify [.func .pair [.metaVar ⟨0⟩, .metaVar ⟨3⟩], .metaVar ⟨4⟩]
+
+/-- The pattern `verify(exp(?0, ?3), ?4)`. -/
+def verifyExp : protocolSig.GTermPattern :=
+  .func .verify [.func .exp [.metaVar ⟨0⟩, .metaVar ⟨3⟩], .metaVar ⟨4⟩]
+
+/-- The context `irreducible R`, `?0 = R`. -/
+def occursLeaf (R : protocolSig.GTermPattern) : Ctx protocolSig :=
+  [.irreducible R, .eqTerm (.metaVar ⟨0⟩) R]
+
+/-- **The residual case `GroundResidual.occursUnmarked` on the model**: in `?0 = verify(<?0, ?3>, ?4)`
+with the application irreducible the occurs check that looks inside marked applications closes the
+leaf (`occursClash`); with `exp(?0, ?3)` in place of the pair, `exp` is neither argument-wise nor
+marked, and the closer does not fire. -/
+example : occursPair registry.theory.argwise (.metaVar ⟨0⟩) verifyPair = false ∧
+    (irreducibleCover registry.theory (irreducibles (occursLeaf verifyPair))
+      (resolvedIn registry (occursLeaf verifyPair)) verifyPair).isSome = true ∧
+    occursClash registry (readCtx (occursLeaf verifyPair)) = true ∧
+    occursClash registry (readCtx (occursLeaf verifyExp)) = false := by
+  decide +kernel
+
+/-- **No sort condition is a residual case at another head** (`SortResidual.otherHead`): every
+constructor with arguments at which the carrier is not argument-wise has a table the search splits
+on (`exp`), is a symbol of the exponents' group (`mult`, `inv`), or has a head in every case of its
+table (`verify`). -/
+example : ∀ f : Fun, protocolSig.isDestructor f = false → registry.theory.argwise f = false →
+    protocolSig.funArity f ≠ 0 →
+    (splitVariantsOf registry.theory f (protocolSig.funArity f)).isSome = true ∨
+      registry.theory.groups.any (·.headed (.func f [])) = true ∨
+      (variantsOf registry.theory f (protocolSig.funArity f)).any (fun V =>
+        V.cases.all fun v => (variantArgHead registry.theory v v.result).isSome) = true := by
+  intro f
+  cases f <;> decide +kernel
+
+/-- **Nor for the arities of its group** (`GroupUnsolved.arity`). -/
+example : ∀ G ∈ registry.theory.groups, protocolSig.funArity G.op = 2 ∧
+    ∀ i, G.inv = some i → protocolSig.funArity i = 1 := by
+  decide +kernel
+
+/-! ## The model's part of the scope -/
+
+/-- **The model's table of premise goals is one of the completeness statements' scope**
+(`PremiseTableScope`): the kernel decides that each of its 9 entries passes the test of a premise
+entry. -/
+theorem premiseTableScope :
+    PremiseTableScope registry (HasRedundancyCriteria.criteria (registry := registry)).checkerData
+      registry_premiseTable :=
+  ⟨registry_facts.kuLogged, rfl, by decide +kernel⟩
+
+/-- **The entries of the model's raw source table that are in the scope**: all 6. -/
+abbrev scopeTable : List (SourceEntry protocolSig) :=
+  registry_sourceTable.filter (·.scopeB registry.theory)
+
+example : registry.theory.scopeCarrierB = false ∧ registry_sourceTable.length = 6 ∧
+    scopeTable.length = 6 ∧ registry_premiseTable.length = 9 := by
+  decide +kernel
+
+/-- The data `certify` proves `types` with: the built-in criteria's data, with the raw table's
+entries in the scope and the table of premise goals (`builtinData`). -/
+abbrev D := builtinData registry [registryPairingHead] registry_mergeFacts registryDeductionOrder
+  registryDeductionFresh scopeTable registry_premiseTable
+
+/-- The model's evidence is the checks' own record. -/
+theorem evidence_eq : registryEvidence = RegistryEvidence.ofChecks registry :=
+  registryEvidence_eq
+
+/-- Each entry of the table in the scope is one of the raw table's, which `source_table`
+certified. -/
+theorem scopeTable_checked :
+    ∀ e ∈ scopeTable, e.CheckedOn registry
+      (HasRedundancyCriteria.criteria (registry := registry)).checkerData
+      (HasRedundancyCriteria.criteria (registry := registry)).NonRedundant :=
+  fun e he => registry_sourceTable.checked e (List.mem_filter.mp he).1
+
+/-- **The table of the entries in the scope is a table of the scope.** -/
+theorem tableScope : TableScope registry (D.withGraphSources []) scopeTable :=
+  TableScope.of_scopeB evidence_eq rfl (fun e he => (scopeTable_checked e he).checks)
+    registry_facts.kuLogged (List.all_eq_true.mpr fun _ he => (List.mem_filter.mp he).2)
+    (List.all_eq_true.mpr fun e he => List.all_eq_true.mp
+      (show registry_sourceTable.all (·.closed.isEmpty) = true by decide +kernel) e
+      (List.mem_filter.mp he).1)
+
+/-- The model's rules pass the shape tests of the scope. -/
+theorem rulesPass : RulesPass ShapeTest.scope registry :=
+  rulesPass_scope registry_facts.rules (by decide +kernel) registry_facts.sides
+
+/-- The entries of the table of premise goals are certified as premise sources over the traces
+the criteria keep. -/
+theorem premiseSources :
+    ∀ g ∈ SourceEntry.graphSourcesWithPremises registry_premiseTable,
+      g.ExtendsOn registry (HasRedundancyCriteria.criteria (registry := registry)).NonRedundant :=
+  evidence_eq ▸
+    SourceEntry.graphSourcesWithPremisesExtendOn registry _ registry_premiseTable.checked
+
+/-- **The model is in the model's part of the scope**, modulo the carrier's gaps. -/
+theorem modelScope (gaps : CarrierGaps registry) : ModelScope registry D :=
+  { registry_facts with
+    graphSources := ⟨scopeTable, tableScope, .ofTables rfl premiseTableScope
+      (carrierCertificate gaps).invariant rulesPass registry_facts.attacker registry_facts.sides⟩
+    tables := ⟨fun s => by cases s <;> decide +kernel, fun a => by cases a <;> decide +kernel⟩
+    names := by decide +kernel
+    frTakesAtom := by decide +kernel }
+
+/-- **Over the model's data a residual case of a normal-form condition is one eager substitution
+leaves** (`ReducibleResidual.substituted_of_tables`). -/
+theorem reducibleResidual_substituted {ctx : Ctx protocolSig}
+    (h : ReducibleResidual registry D.graphSources ctx) : SubstitutedResidual registry ctx :=
+  ReducibleResidual.substituted_of_tables (D := D) registry_tableLaws tableScope
+    premiseTableScope rfl h
+
+/-- The argument patterns of the cases of the model's tables, `exp`'s and `verify`'s, apply
+neither `mult` nor `inv`: the residual case `SubstitutedResidual.unnormal` asks for a case whose
+argument pattern reads the order of a product's factors. -/
+example : (registry.theory.variants.flatMap fun V => V.cases.flatMap (·.args)).eraseDups =
+    [.metaVar ⟨0⟩, .func .one [], .func .DH_neutral [], .metaVar ⟨1⟩,
+      .func .exp [.metaVar ⟨0⟩, .metaVar ⟨1⟩], .metaVar ⟨2⟩,
+      .func .sign [.metaVar ⟨0⟩, .metaVar ⟨1⟩], .func .pk [.metaVar ⟨1⟩]] := by
+  decide +kernel
+
+/-- **The model's criteria are in the scope.** -/
+theorem criteriaScope :
+    CriteriaScope registry D [registryPairingHead] registryDeductionOrder registryDeductionFresh :=
+  (CriteriaScope.of_builtin registry_mergeFacts _ _ (by simp)).withSources _
+
+/-- **On the model's data, the realization of a solved leaf is no assumption**
+(`CriteriaScope.not_realizedResidual`). -/
+theorem not_realizedResidual : ¬ RealizedResidual registry D :=
+  criteriaScope.not_realizedResidual
+
+/-! ## `types`, by `certify_never_stuck_cases` -/
+
+/-- The data of the step cases: the model's criteria with the entries of its table in the scope
+and of its table of premise goals. -/
+abbrev Dc := (HasRedundancyCriteria.criteria (registry := registry)).checkerData.withGraphSources
+  (SourceEntry.graphSources scopeTable ++
+    SourceEntry.graphSourcesWithPremises registry_premiseTable)
+
+/-- **The step cases of a lemma proved by induction are in the scope** (`CasesScope`), modulo the
+carrier's gaps. -/
+theorem casesScope (gaps : CarrierGaps registry) (φ : TraceFormula protocolSig)
+    (hready : Induction.casesReady [] φ = true)
+    (hcases : (Induction.stepCases [] φ).all (fun ctx =>
+      ((Induction.certifyCase ctx ([] : List (ReusableLemma registry))).toNormal
+        registry.theory).seedScopeB registry.theory) = true)
+    (hneg : TraceEval.decidesB registry.theory ((φ.restricted []).toNNF false) = true) :
+    CasesScope registry Dc [] φ [] [registryPairingHead] registryDeductionOrder
+      registryDeductionFresh where
+  model := modelScope gaps
+  carrier := carrierCertificate gaps
+  criteria := criteriaScope
+  ready := hready
+  cases := List.all_eq_true.mp hcases
+  negationDecided := hneg
+
+/-- The model's criteria keep the prefixes of the traces they keep, as the induction needs. -/
+instance prefixClosed : (Builtin.criteria registry [registryPairingHead] registryDeductionOrder
+    registryDeductionFresh).PrefixClosed :=
+  inferInstance
+
+/-- The entries of the table in the scope and of the table of premise goals are certified as graph
+sources. -/
+theorem scopeSources :
+    ∀ g ∈ SourceEntry.graphSources scopeTable ++
+        SourceEntry.graphSourcesWithPremises registry_premiseTable,
+      g.ExtendsOn registry (HasRedundancyCriteria.criteria (registry := registry)).NonRedundant :=
+  fun g hg => by
+    rcases List.mem_append.mp hg with h | h
+    · exact evidence_eq ▸ SourceEntry.graphSourcesExtendOn registry _ scopeTable_checked g h
+    · exact premiseSources g h
+
+/-- **`certify by_induction` proves `types` over the traces the criteria keep, or each step case
+gives a trace that violates it or runs out of fuel**, whatever the heuristic, the fuel and the
+induction hypotheses marked, modulo the carrier's gaps (`certify_never_stuck_cases`).  The kernel
+decides that its step cases are in the scope.  `types` has `KU` actions, so it is stated over the
+model's non-redundant traces (`Types.types`), not against the full attacker. -/
+example (gaps : CarrierGaps registry) (heuristic : Heuristic protocolSig)
+    (H : Ctx protocolSig → List (NNFFormula protocolSig)) (fuel : Nat) :=
+  certify_never_stuck_cases
+    (casesScope gaps Types.typesFormula (by decide +kernel) (by decide +kernel)
+      (by decide +kernel))
+    (by simp) HasRedundancyCriteria.criteria (hR := prefixClosed) scopeSources rfl heuristic H
+    fuel "" true "attack" []
+
+/-! ## The other six lemmas, with the table refined by `types` -/
+
+/-- **The entries of the refined table that are in the scope**: all 6, each seeded with
+`types`. -/
+abbrev refinedScopeTable : List (SourceEntry protocolSig) :=
+  registry_refinedTable.filter (·.scopeB registry.theory)
+
+example : registry_refinedTable.length = 6 ∧ refinedScopeTable.length = 6 := by
+  decide +kernel
+
+/-- The data `certify` proves the six lemmas with (`builtinData`). -/
+abbrev Dr := builtinData registry [registryPairingHead] registry_mergeFacts registryDeductionOrder
+  registryDeductionFresh refinedScopeTable registry_premiseTable
+
+/-- Each entry of the refined table in the scope is one of the refined table's, which
+`source_table with [types]` certified, citing `types`. -/
+theorem refinedScopeTable_checked :
+    ∀ e ∈ refinedScopeTable, e.CheckedOn registry
+      (HasRedundancyCriteria.criteria (registry := registry)).checkerData
+      (HasRedundancyCriteria.criteria (registry := registry)).NonRedundant :=
+  fun e he => registry_refinedTable.checked e (List.mem_filter.mp he).1
+
+/-- **The entries of the refined table in the scope are a table of the scope.** -/
+theorem refinedTableScope : TableScope registry (Dr.withGraphSources []) refinedScopeTable :=
+  TableScope.of_scopeB evidence_eq rfl (fun e he => (refinedScopeTable_checked e he).checks)
+    registry_facts.kuLogged (List.all_eq_true.mpr fun _ he => (List.mem_filter.mp he).2)
+    (List.all_eq_true.mpr fun e he => List.all_eq_true.mp
+      (show registry_refinedTable.all (·.closed.isEmpty) = true by decide +kernel) e
+      (List.mem_filter.mp he).1)
+
+/-- **The model, with the refined table, is in the model's part of the scope**, modulo the
+carrier's gaps. -/
+theorem refinedModelScope (gaps : CarrierGaps registry) : ModelScope registry Dr :=
+  { registry_facts with
+    graphSources := ⟨refinedScopeTable, refinedTableScope, .ofTables rfl premiseTableScope
+      (carrierCertificate gaps).invariant rulesPass registry_facts.attacker registry_facts.sides⟩
+    tables := ⟨fun s => by cases s <;> decide +kernel, fun a => by cases a <;> decide +kernel⟩
+    names := by decide +kernel
+    frTakesAtom := by decide +kernel }
+
+/-- **With the refined table too, a residual case of a normal-form condition is one eager
+substitution leaves.** -/
+theorem refinedReducibleResidual_substituted {ctx : Ctx protocolSig}
+    (h : ReducibleResidual registry Dr.graphSources ctx) : SubstitutedResidual registry ctx :=
+  ReducibleResidual.substituted_of_tables (D := Dr) registry_tableLaws refinedTableScope
+    premiseTableScope rfl h
+
+/-- The model's criteria, with the refined table, are in the scope. -/
+theorem refinedCriteriaScope :
+    CriteriaScope registry Dr [registryPairingHead] registryDeductionOrder registryDeductionFresh :=
+  (CriteriaScope.of_builtin registry_mergeFacts _ _ (by simp)).withSources _
+
+/-- With the refined table too, the realization of a solved leaf is no assumption. -/
+theorem refined_not_realizedResidual : ¬ RealizedResidual registry Dr :=
+  refinedCriteriaScope.not_realizedResidual
+
+/-- The entries of the refined table in the scope, with their seeds, and the entries of the table
+of premise goals are certified over the traces the criteria keep: by their plan checks, and
+`types` by the table's certificate. -/
+theorem refinedSourcesCertified :
+    ∃ T, TableScope registry (Dr.withGraphSources []) T ∧
+      SourcesCertified registry Dr T (Builtin.criteria registry [registryPairingHead]
+        registryDeductionOrder registryDeductionFresh).NonRedundant :=
+  ⟨refinedScopeTable, refinedTableScope,
+    .ofTables rfl (.ofChecked refinedScopeTable_checked) premiseSources⟩
+
+/-- **A lemma whose formula passes the kernel's four checks is a lemma of the scope with the
+refined table** (`LemmaScope`), with no reused lemma, modulo the carrier's gaps. -/
+theorem refinedLemmaScope (gaps : CarrierGaps registry) (φ : TraceFormula protocolSig)
+    (hclosed : (φ.toNNF true).closed = true)
+    (hseed : ((Seed.certifySeed φ ([] : List (ReusableLemma registry))).toNormal
+      registry.theory).seedScopeB registry.theory = true)
+    (hneg : TraceEval.decidesB registry.theory (φ.toNNF false) = true)
+    (hguarded : φ.guardedB = true) :
+    LemmaScope registry Dr φ [] [registryPairingHead] registryDeductionOrder
+      registryDeductionFresh where
+  model := refinedModelScope gaps
+  carrier := carrierCertificate gaps
+  criteria := refinedCriteriaScope
+  closed := hclosed
+  seed := hseed
+  negationDecided := hneg
+  guarded := hguarded
+  sourcesCertified := refinedSourcesCertified
+
+/-- **The formula of an exists-trace lemma of the file** (`ModuloTheory.Sat` over the full
+attacker), read off its statement by unification. -/
+abbrev satFormula (φ : TraceFormula protocolSig) {P : Prop}
+    (_ : P = ModuloTheory.Sat registry.withDestructorConstructions φ) : TraceFormula protocolSig :=
+  φ
+
+/-- **The formula of an all-traces lemma of the file** (`ModuloTheory.Holds` over the full
+attacker), read off its statement by unification. -/
+abbrev holdsFormula (φ : TraceFormula protocolSig) {P : Prop}
+    (_ : P = ModuloTheory.Holds registry.withDestructorConstructions φ) : TraceFormula protocolSig :=
+  φ
+
+/-- **`certify` proves the negation of `exec` against the full attacker, reports a trace that
+violates it, or runs out of fuel**, whatever the heuristic and the fuel, modulo the carrier's gaps
+(`certify_proves_lemma`): `exec` is exists-trace, which `certify` proves by such a trace. -/
+example (gaps : CarrierGaps registry) (heuristic : Heuristic protocolSig) (fuel : Nat) :=
+  certify_proves_lemma registry_mergeFacts
+    (refinedLemmaScope gaps (satFormula _ (P := Lemmas.exec) rfl).neg (by decide +kernel)
+      (by decide +kernel) (by decide +kernel) (by decide +kernel))
+    (by decide +kernel) (by simp) (heuristic := heuristic) fuel "" true "attack" []
+
+/-- **`certify` proves `ni_agreement_init` against the full attacker, reports a trace that violates
+it, or runs out of fuel**, whatever the heuristic and the fuel, modulo the carrier's gaps. -/
+example (gaps : CarrierGaps registry) (heuristic : Heuristic protocolSig) (fuel : Nat) :=
+  certify_proves_lemma registry_mergeFacts
+    (refinedLemmaScope gaps (holdsFormula _ (P := Lemmas.ni_agreement_init) rfl)
+      (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel))
+    (by decide +kernel) (by simp) (heuristic := heuristic) fuel "" true "attack" []
+
+/-- **The same for `i_agreement_init`**, an injective agreement. -/
+example (gaps : CarrierGaps registry) (heuristic : Heuristic protocolSig) (fuel : Nat) :=
+  certify_proves_lemma registry_mergeFacts
+    (refinedLemmaScope gaps (holdsFormula _ (P := Lemmas.i_agreement_init) rfl)
+      (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel))
+    (by decide +kernel) (by simp) (heuristic := heuristic) fuel "" true "attack" []
+
+/-- **The same for `ni_agreement_resp`.** -/
+example (gaps : CarrierGaps registry) (heuristic : Heuristic protocolSig) (fuel : Nat) :=
+  certify_proves_lemma registry_mergeFacts
+    (refinedLemmaScope gaps (holdsFormula _ (P := Lemmas.ni_agreement_resp) rfl)
+      (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel))
+    (by decide +kernel) (by simp) (heuristic := heuristic) fuel "" true "attack" []
+
+/-- **The same for `i_agreement_resp`.** -/
+example (gaps : CarrierGaps registry) (heuristic : Heuristic protocolSig) (fuel : Nat) :=
+  certify_proves_lemma registry_mergeFacts
+    (refinedLemmaScope gaps (holdsFormula _ (P := Lemmas.i_agreement_resp) rfl)
+      (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel))
+    (by decide +kernel) (by simp) (heuristic := heuristic) fuel "" true "attack" []
+
+/-- **The same for `forward_secrecy`.** -/
+example (gaps : CarrierGaps registry) (heuristic : Heuristic protocolSig) (fuel : Nat) :=
+  certify_proves_lemma registry_mergeFacts
+    (refinedLemmaScope gaps (holdsFormula _ (P := Lemmas.forward_secrecy) rfl)
+      (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel))
+    (by decide +kernel) (by simp) (heuristic := heuristic) fuel "" true "attack" []
+
+end Tamalean.Examples.DH.Completeness

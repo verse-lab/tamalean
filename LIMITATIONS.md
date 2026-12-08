@@ -681,8 +681,9 @@ with the same cases (`Search.leafPlanOf`). Not there yet:
   (`Test/Search/Completeness.lean`), NSLPK3's
   (`Test/Sources/PremiseEntries.lean`, `Test/Sources/RefinedEntryNonRedundant.lean`)
   and the induction examples' (`Test/Tactics/TraceInduction.lean`), each premise
-  table in the scope by the kernel's verdict, and WireGuard's corollaries,
-  modulo its carrier's gaps (`Examples/WireGuard/Completeness.lean`);
+  table in the scope by the kernel's verdict, and WireGuard's and `dh.spthy`'s
+  corollaries, modulo their carriers' gaps (`Examples/WireGuard/Completeness.lean`,
+  `Examples/DH/Completeness.lean`);
 - a use of a premise goal matches the instance of the goal's node against that of
   the node at the premise's slot, so a source is for one rule's premise; Tamarin
   matches the premise's fact, for every rule with such a premise, and rewrites the
@@ -3072,7 +3073,11 @@ is stated over the traces the criteria keep), and the negation of its `first_mes
 `certify_proves_lemma`, modulo the gaps of WireGuard's carrier, with the tables `certify`
 runs these proofs with: every entry of its raw table and of its table refined by `sources`
 is in the scope, and its table of premise goals is admitted as premise sources
-(`Tamalean/Examples/WireGuard/Completeness.lean`). The only gaps are the fields of
+(`Tamalean/Examples/WireGuard/Completeness.lean`). So are `dh.spthy`'s seven lemmas, modulo
+the gaps of its carrier: `types` by `certify_never_stuck_cases` (it has `KU` actions), and the
+other six by `certify_proves_lemma`, the negation of the exists-trace `exec` and the five
+security lemmas, the injective agreements among them, with the table refined by `types`
+(`Tamalean/Examples/DH/Completeness.lean`). The only gaps are the fields of
 the carrier's certificate (`CarrierGaps`, below), each marked `TODO (completeness gap)` with
 the change that discharges it and WireGuard's counterexample to the fact its proof reads
 today; a structural carrier has them all from the proofs
@@ -3582,6 +3587,10 @@ exposure analysis, whose cases are built of
 parts, none of which writes such a condition (`GraphSource.KeepsInvariant.ofParts`). So the
 normal-form conditions of the built trace need nothing beyond the certificate's laws and the scope.
 
+`dh.spthy`'s carrier has WireGuard's shape (Diffie–Hellman, a layer of destructor equations,
+one ground equation at `verify` and `true`), and the residual cases it reaches are WireGuard's,
+each with its kernel-checked example on that carrier (`Tamalean/Examples/DH/Completeness.lean`).
+
 | Gap (`CarrierGaps`) | Conclusion | Fact its proof reads today, and WireGuard's counterexample | Gap-map row |
 |---|---|---|---|
 | `realized` | the trace read off a solved leaf realizes it at a residual case (`RealizedResidual`), normal-form conditions included; elsewhere it is proved over every carrier with the certificate's laws (`CarrierCertificate.builtRealized`, `BuiltFromSolved.realized`), and that it is valid, generates each fresh name once and meets the criteria's checks over every carrier (`BuiltFromSolved.traced`) | the residual cases: `laws`, a carrier without the construction laws (a hand-written carrier whose normal form of `h(~0)` is `fst(~0)`; every carrier the frontend builds has them); `split`, criteria whose data split a head at which the carrier is not argument-wise (data written by hand with `exp` among their transparent heads; the criteria's own data never do). Over the scope with the built-in criteria neither occurs (`CriteriaScope.not_realizedResidual`), and so on WireGuard. The proof reads neither `TermFacts.constructorsNormal` nor `TermFacts.argwise`: `SolvedPre` reads only genericity, the saturation's matches compare normal forms modulo the theory (for universals that bind each binder at argument-wise positions of its guard, `SeedScope.guardsArgwise`, §6.2; the saturation matches a universal with its binders renamed apart from every variable of the leaf, `Guarded.apart`, so no binder it matches is one, `bindersApart_apart`), the supply of the classes without a node compares normal forms as the merges do (`GTheory.NamesKept`, the construction laws, `SplitArgwise`), and the normal-form conditions read the certificate's `heads` and the scope's `GraphSource.HeadsKept` (`OpenReachable.normalHeadsKept`) | 12, 13, 16, 17 |
@@ -3938,8 +3947,9 @@ Diffie–Hellman's group normalizes a product to a comb of at most its atoms wit
 at most one `inv`, and an exponentiation of an exponentiation to one
 exponentiation (`DHGroup.top_noHeavier`); xor and multiset union have no proof of
 it yet. The frontend emits the instance for every model with ground equations
-over free constructors or Diffie–Hellman (`{registry}_groundHeads`), WireGuard's
-included (`Tamalean/Examples/WireGuard/Completeness.lean`). No signing model and
+over free constructors or Diffie–Hellman (`{registry}_groundHeads`), WireGuard's and
+`dh.spthy`'s included (`Tamalean/Examples/WireGuard/Completeness.lean`,
+`Tamalean/Examples/DH/Completeness.lean`). No signing model and
 no model with ground equations over Diffie–Hellman is in the completeness
 theorem's scope yet. A sort condition on an application of a ground head is
 closed, by `variantSortClash` at a rule head and by `atomDistinctClash` at a
