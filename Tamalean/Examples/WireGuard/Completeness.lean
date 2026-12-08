@@ -154,9 +154,9 @@ example : equated registry (ctxDefs registry.theory []) ((ctxDefs registry.theor
 
 /-- The carrier lacks the construction's facts (`SolvedForm.TermFacts`), since normalization does
 not commute with `exp` (above): a leaf of WireGuard that fails only the trace check is a residual
-case of `CarrierGaps.trace` (`TraceResidual`) wherever the trace read off it fails fresh names,
-the `KD` merge or deconstruction before construction (`freshNames`, `kdMerge`,
-`deconstructionFirst`).  It never fails pairing (`not_coerceCollapsed`, below). -/
+case of `CarrierGaps.trace` (`TraceResidual`) wherever the trace read off it fails fresh names or
+deconstruction before construction (`freshNames`, `deconstructionFirst`).  It never fails pairing
+(`not_coerceCollapsed`) nor the `KD` merge (`OpenReachable.kdMerged_of_trace`), below. -/
 example : ¬ SolvedForm.TermFacts registry := fun h => by
   have := h.constructorsNormal .exp rfl [gx, .func .one []]
   revert this
@@ -212,6 +212,32 @@ example : (Constraint.eqTerm (.metaVar ⟨2⟩)
       (Constraint.eqTerm (.metaVar ⟨2⟩) (.func .one []) : Constraint protocolSig) ∧
     normNodeTerm registry.theory (.func .exp [.func .pair [.metaVar ⟨0⟩, .metaVar ⟨1⟩],
       .func .one []]) = .func .pair [.metaVar ⟨0⟩, .metaVar ⟨1⟩] := by
+  decide +kernel
+
+/-- The node of an `irecv` whose message is `?k`. -/
+def irecvAt (k : Nat) : Checker.Node protocolSig :=
+  { rule := AttackerRules.irecv protocolSig, inst := [.metaVar ⟨k⟩] }
+
+/-- Two `irecv` nodes, of `?2` and of `?0`, with `?2 = exp(?3, ?4)` and `?3 = exp(?0, inv(?4))`. -/
+def kdMergeCtx : Ctx protocolSig :=
+  [.node ⟨0⟩ (irecvAt 2), .node ⟨1⟩ (irecvAt 0),
+    .eqTerm (.metaVar ⟨2⟩) (.func .exp [.metaVar ⟨3⟩, .metaVar ⟨4⟩]),
+    .eqTerm (.metaVar ⟨3⟩) (.func .exp [.metaVar ⟨0⟩, .func .inv [.metaVar ⟨4⟩]])]
+
+/-- **The `KD` merge over WireGuard's carrier is no residual case**
+(`OpenReachable.kdMerged_of_trace`), though normalization does not commute with `exp`: the merges
+compare the nodes' conclusions `KD` after the definitions in normal form (`concludedKD`), as the
+trace's values are, and two conclusions of one value have one open normal form
+(`SolvedForm.SolvedLaid.normRes_eq_of_kd`).  At `irecv(?2)` and `irecv(?0)`, with
+`?2 = exp(?3, ?4)` and `?3 = exp(?0, inv(?4))`, the conclusion `KD(?2)` resolves to
+`exp(exp(?0, inv(?4)), ?4)`, which is not `?0`, but whose normal form is: the merges read both
+conclusions as `?0` and merge the two slots. -/
+example : (Resolved.of registry (readCtx kdMergeCtx)).res (.metaVar ⟨2⟩) ≠ .metaVar ⟨0⟩ ∧
+    (concludedKD (Resolved.of registry (readCtx kdMergeCtx)) kdMergeCtx).map (·.1) =
+      [.metaVar ⟨0⟩, .metaVar ⟨0⟩] ∧
+    mergePairs (readCtx kdMergeCtx)
+        (concludedKD (Resolved.of registry (readCtx kdMergeCtx)) kdMergeCtx) =
+      [(.metaVar ⟨2⟩, ⟨0⟩, ⟨1⟩)] := by
   decide +kernel
 
 /-! ## What the progress cases at the ground equation's heads read
