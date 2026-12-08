@@ -58,7 +58,8 @@ example (dt : GDetailedTrace S) :
         normalDeduction registryNormalDeduction.tests dt ∧
         pairingCriterion registry [registryPairingHead] dt ∧ MergedBy GFact.isKU dt ∧
         MergedBy GFact.isKD dt ∧ CommutativeDeconstruction.criterion registry dt ∧
-        DeconstructionFirst (transparentTerm registry [registryPairingHead]) dt ∧
+        DeconstructionFirst (transparentTerm registry [registryPairingHead])
+          registry.theory.argwise dt ∧
         freshNamesCriterion dt ∧
         GroupSplit.criterion (splitGroups registry theorySymbols) dt ∧
         ForbiddenDeconstruction.criterion
@@ -97,7 +98,8 @@ example : gb = nf (.func .exp [g, b]) := by decide +kernel
 exponentiation. -/
 example : (registry.replayFrom initialState raised).isSome = true ∧
     normalDeduction registryNormalDeduction.tests raised ∧
-    DeconstructionFirst (transparentTerm registry [registryPairingHead]) raised ∧
+    DeconstructionFirst (transparentTerm registry [registryPairingHead]) registry.theory.argwise
+      raised ∧
     freshNamesCriterion raised ∧
     GroupSplit.criterion (splitGroups registry theorySymbols) raised ∧
     ¬ ForbiddenDeconstruction.criterion

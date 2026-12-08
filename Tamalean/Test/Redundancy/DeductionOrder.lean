@@ -15,7 +15,8 @@ meta import Tamalean.Theories
 A model over Diffie–Hellman with normal deduction has deconstruction before construction
 (Tamarin's N6) on top of its criteria (`Builtin.deductionOrderCriteria`): no step concludes
 `KD t` after a step concluding `KU t`, and a step concluding `KU t` after a step concluding
-`KD t` is a `coerce` unless `t` is a pair.  Its elimination is no removal: a deconstruction that
+`KD t` is a `coerce` unless `t` is a pair or an application of a symbol at which the carrier is not
+argument-wise (`exp`, `mult`, `inv`).  Its elimination is no removal: a deconstruction that
 reads a `KD` the attacker built first is answered by the group's block
 (`DHGroup.DeductionRequirements.orderClosure`).  What is checked here, by the kernel:
 
@@ -86,7 +87,7 @@ example (dt : GDetailedTrace S) :
         normalDeduction registryNormalDeduction.tests dt ∧
         pairingCriterion registry [registryPairingHead] dt ∧ MergedBy GFact.isKU dt ∧
         MergedBy GFact.isKD dt ∧ CommutativeDeconstruction.criterion registry dt ∧
-        DeconstructionFirst transparent dt ∧ freshNamesCriterion dt ∧
+        DeconstructionFirst transparent registry.theory.argwise dt ∧ freshNamesCriterion dt ∧
         GroupSplit.criterion (Tamalean.Theories.DHGroup.splitGroups registry theorySymbols) dt ∧
         ForbiddenDeconstruction.criterion
           (Tamalean.Theories.DHGroup.forbiddenExp theorySymbols registryNormalDeduction.tests.inT)
@@ -122,7 +123,7 @@ def echoed : GDetailedTrace S := registry.traceOf
 building it. -/
 example : (registry.replayFrom initialState echoed).isSome = true ∧
     normalDeduction registryNormalDeduction.tests echoed ∧
-    ¬ DeconstructionFirst transparent echoed := by decide +kernel
+    ¬ DeconstructionFirst transparent registry.theory.argwise echoed := by decide +kernel
 
 /-- **The reception is dropped, and the deconstruction becomes constructions**: `'g'^~a` was
 built by `ku_exp('g', ~a)`, so `ku_mult(~a, ~b)` and `ku_exp('g', ~a*~b)` conclude what
@@ -132,7 +133,8 @@ example : names (criteria.eliminate echoed) = ["fr", "gen_fresh", "pub", "ku_exp
 
 example : (registry.replayFrom initialState (criteria.eliminate echoed)).isSome = true ∧
     (criteria.eliminate echoed).kuFreeLabels = echoed.kuFreeLabels ∧
-    DeconstructionFirst transparent (criteria.eliminate echoed) := by decide +kernel
+    DeconstructionFirst transparent registry.theory.argwise (criteria.eliminate echoed) := by
+  decide +kernel
 
 private theorem echoed_valid : registry.ValidTrace echoed :=
   ⟨GRuleRegistry.replay_traces (by decide +kernel),
@@ -169,7 +171,8 @@ private def hidden : GDetailedTrace S := registry.traceOf
 /-- It is a trace that meets the criteria with normal deduction, but not this one. -/
 example : (registry.replayFrom initialState hidden).isSome = true ∧
     normalDeduction registryNormalDeduction.tests hidden ∧ MergedBy GFact.isKU hidden ∧
-    MergedBy GFact.isKD hidden ∧ ¬ DeconstructionFirst transparent hidden := by decide +kernel
+    MergedBy GFact.isKD hidden ∧
+    ¬ DeconstructionFirst transparent registry.theory.argwise hidden := by decide +kernel
 
 /-- **The criterion's own elimination rebuilds the pair, and coerces none**: `d_inv_0` of the
 received inverse gives `KD(<~n, ~m>)`, both projections and a `coerce` of each name give the
@@ -184,7 +187,8 @@ example : names (registryDeductionOrder.eliminate hidden) =
 example : (registry.replayFrom initialState (registryDeductionOrder.eliminate hidden)).isSome =
       true ∧
     (registryDeductionOrder.eliminate hidden).kuFreeLabels = hidden.kuFreeLabels ∧
-    DeconstructionFirst transparent (registryDeductionOrder.eliminate hidden) ∧
+    DeconstructionFirst transparent registry.theory.argwise
+      (registryDeductionOrder.eliminate hidden) ∧
     normalDeduction registryNormalDeduction.tests (registryDeductionOrder.eliminate hidden) ∧
     (registryDeductionOrder.eliminate hidden).all
       (fun st => !transparentCoerce registry [registryPairingHead] st) = true := by

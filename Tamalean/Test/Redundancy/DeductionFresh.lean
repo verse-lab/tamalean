@@ -97,7 +97,7 @@ example (dt : GDetailedTrace S) :
         normalDeduction registryNormalDeduction.tests dt ∧
         pairingCriterion registry [registryPairingHead] dt ∧ MergedBy GFact.isKU dt ∧
         MergedBy GFact.isKD dt ∧ CommutativeDeconstruction.criterion registry dt ∧
-        DeconstructionFirst transparent dt ∧ freshNamesCriterion dt ∧
+        DeconstructionFirst transparent registry.theory.argwise dt ∧ freshNamesCriterion dt ∧
         GroupSplit.criterion (Tamalean.Theories.DHGroup.splitGroups registry theorySymbols) dt ∧
         ForbiddenDeconstruction.criterion
           (Tamalean.Theories.DHGroup.forbiddenExp theorySymbols registryNormalDeduction.tests.inT)
@@ -146,7 +146,8 @@ example : names (criteria.eliminate clear) = ["Clear", "pub", "isend"] := by dec
 example : (registry.replayFrom initialState (criteria.eliminate clear)).isSome = true ∧
     (criteria.eliminate clear).kuFreeLabels = clear.kuFreeLabels ∧
     freshNamesCriterion (criteria.eliminate clear) ∧
-    DeconstructionFirst transparent (criteria.eliminate clear) := by decide +kernel
+    DeconstructionFirst transparent registry.theory.argwise (criteria.eliminate clear) := by
+  decide +kernel
 
 /-! ### The public component of a pair -/
 
@@ -183,7 +184,8 @@ def dexp : GDetailedTrace S := registry.traceOf
 deconstruction concludes `KD('g')`. -/
 example : (registry.replayFrom initialState dexp).isSome = true ∧
     normalDeduction registryNormalDeduction.tests dexp ∧
-    DeconstructionFirst transparent dexp ∧ ¬ freshNamesCriterion dexp := by decide +kernel
+    DeconstructionFirst transparent registry.theory.argwise dexp ∧
+    ¬ freshNamesCriterion dexp := by decide +kernel
 
 /-- **The deconstruction becomes `pub('g')`**, and the `coerce` of `'g'` is left out.  Without
 fresh names the deconstruction stays (`registryDeductionOrder.eliminate`).  The product split
@@ -203,7 +205,7 @@ example : (registry.replayFrom initialState (criteria.eliminate dexp)).isSome = 
     (criteria.eliminate dexp).kuFreeLabels = dexp.kuFreeLabels ∧
     freshNamesCriterion (criteria.eliminate dexp) ∧
     normalDeduction registryNormalDeduction.tests (criteria.eliminate dexp) ∧
-    DeconstructionFirst transparent (criteria.eliminate dexp) ∧
+    DeconstructionFirst transparent registry.theory.argwise (criteria.eliminate dexp) ∧
     GroupSplit.criterion (splitGroups registry theorySymbols) (criteria.eliminate dexp) := by
   decide +kernel
 
@@ -272,7 +274,8 @@ private def received : GDetailedTrace S := registry.traceOf
 
 example : (registry.replayFrom initialState received).isSome = true ∧
     normalDeduction registryNormalDeduction.tests received ∧
-    DeconstructionFirst (transparentTerm registry [registryPairingHead]) received ∧
+    DeconstructionFirst (transparentTerm registry [registryPairingHead]) registry.theory.argwise
+      received ∧
     ¬ freshNamesCriterion received := by decide +kernel
 
 /-- Its elimination constructs `h('c')` from `'c'` instead. -/

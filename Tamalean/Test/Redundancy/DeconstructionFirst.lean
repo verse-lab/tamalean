@@ -270,7 +270,8 @@ construction of a pair (CSF'12, §V-C, N6); its simplifier adds the ordering
 (`exploitUniqueMsgOrder`, `Theory/Constraint/Solver/Simplify.hs`).  Every generated model that
 passes the requirements of the built-in criteria declares it among them, after the merges and
 with fresh names (`Builtin.criteria`): no step concludes `KD t` after a step concluding `KU t`, and a step concluding `KU t` after a
-step concluding `KD t` is a `coerce` unless `t` is a pair.
+step concluding `KD t` is a `coerce` unless `t` is a pair or an application of a symbol at which the
+carrier is not argument-wise.
 
 What is checked here:
 
@@ -346,7 +347,8 @@ example (dt : GDetailedTrace S) :
     criteria.NonRedundant dt ↔
       pairingCriterion registry [registryPairingHead] dt ∧ MergedBy GFact.isKU dt ∧
         MergedBy GFact.isKD dt ∧
-        DeconstructionFirst (transparentTerm registry [registryPairingHead]) dt ∧
+        DeconstructionFirst (transparentTerm registry [registryPairingHead])
+          registry.theory.argwise dt ∧
         freshNamesCriterion dt :=
   Builtin.nonRedundant_iff_empty (fun _ => rfl) rfl
 
@@ -385,7 +387,8 @@ example : (registry.replay built).isSome = true := by decide
 /-- …that meets the merges and fresh names, but not the criterion: it receives `senc(~a, ~k)`
 after building it. -/
 example : MergedBy GFact.isKU dt ∧ MergedBy GFact.isKD dt := by decide
-example : ¬ DeconstructionFirst (transparentTerm registry [registryPairingHead]) dt := by decide
+example : ¬ DeconstructionFirst (transparentTerm registry [registryPairingHead])
+    registry.theory.argwise dt := by decide
 
 /-- **The model's criteria, the built-in ones, drop the reception and the decryption** of the ciphertext
 the attacker built with their elimination… -/
@@ -401,7 +404,7 @@ example : (criteria.eliminate dt).kuFreeLabels = dt.kuFreeLabels := by decide
 
 /-- …and meet the criterion. -/
 example : DeconstructionFirst (transparentTerm registry [registryPairingHead])
-    (criteria.eliminate dt) := by decide
+    registry.theory.argwise (criteria.eliminate dt) := by decide
 
 private theorem dt_valid : registry.ValidTrace dt :=
   ⟨GRuleRegistry.replay_traces (by decide), GDetailedTrace.freshUnique_of_occ (by decide)⟩
@@ -702,7 +705,7 @@ example : (registry.replayFrom initialState (criteria.eliminate dt)).isSome = tr
 example : (criteria.eliminate dt).kuFreeLabels = dt.kuFreeLabels := by decide
 
 example : DeconstructionFirst (transparentTerm registry [registryPairingHead])
-    (criteria.eliminate dt) := by decide
+    registry.theory.argwise (criteria.eliminate dt) := by decide
 
 end Deep
 

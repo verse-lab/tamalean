@@ -125,11 +125,13 @@ theorem pairwiseOrderedB_getElem? {α : Type} {rel : α → α → Bool} {l : Li
   exact h i j hi hj hij
 
 /-- **Deconstruction before construction on a pair**, by its two halves. -/
-theorem deconstructionFirstPairB_of {heads : List (Sig.FunSym × Nat)} {a b : StepView Sig}
+theorem deconstructionFirstPairB_of {heads : List (Sig.FunSym × Nat)}
+    {argwise : Sig.FunSym → Bool} {a b : StepView Sig}
     (h₁ : kdAfterKuPairB a b = true)
     (h₂ : ∀ t, GFact.KD t ∈ a.conclusions → GFact.KU t ∈ b.conclusions →
-      b.rule = AttackerRules.coerce Sig ∨ transparentB heads t = true) :
-    deconstructionFirstPairB heads a b = true := by
+      b.rule = AttackerRules.coerce Sig ∨ transparentB heads t = true ∨
+        nonArgwiseB argwise t = true) :
+    deconstructionFirstPairB heads argwise a b = true := by
   simp only [kdAfterKuPairB, List.all_eq_true] at h₁
   simp only [deconstructionFirstPairB, List.all_eq_true]
   intro f hf
@@ -138,9 +140,10 @@ theorem deconstructionFirstPairB_of {heads : List (Sig.FunSym × Nat)} {a b : St
   | KU t => exact h₁f
   | KD t =>
       by_cases hku : GFact.KU t ∈ b.conclusions
-      · rcases h₂ t hf hku with hco | htr
+      · rcases h₂ t hf hku with hco | htr | hna
         · simp [hco]
         · simp [htr]
+        · simp [hna]
       · simp [hku]
   | _ => rfl
 
@@ -1680,7 +1683,7 @@ theorem SolvedLaid.deconstructionFirst (h : SolvedLaid registry X cert) (hT : Te
     (hmoves : kdBeforeKuMoves registry D X (Resolved.of registry (readCtx X)) = [])
     (hfirst : pairwiseOrderedB kdAfterKuPairB (views registry (laidTrace registry X cert)) =
       true) :
-    pairwiseOrderedB (deconstructionFirstPairB D.transparent)
+    pairwiseOrderedB (deconstructionFirstPairB D.transparent registry.theory.argwise)
       (views registry (laidTrace registry X cert)) = true := by
   refine pairwiseOrderedB_of_getElem? fun i j a b hij ha hb => ?_
   refine deconstructionFirstPairB_of (pairwiseOrderedB_getElem? hfirst hij ha hb)
@@ -1690,7 +1693,7 @@ theorem SolvedLaid.deconstructionFirst (h : SolvedLaid registry X cert) (hT : Te
   cases htr : transparentB D.transparent t
   · exact .inl (h.coerce_of_ku_kd hT hfaith hau hm hu hfo hun hND hkl halone hen
       hmoves hi hj hkd hku htr)
-  · exact .inr rfl
+  · exact .inr (.inl rfl)
 
 /-- **One position of the trace read off a leaf concludes a `KD`**, where the merges of two
 conclusions of one `KD` are done: two positions that conclude it have nodes that conclude it at two

@@ -105,14 +105,22 @@ def derivesB (v : StepView Sig) (f : GFact Sig) : Bool :=
 def mergedPairB (P : GFact Sig → Bool) (a b : StepView Sig) : Bool :=
   b.conclusions.all fun f => !(P f && derivesB b f) || !a.conclusions.contains f
 
+/-- `t` is an application of a symbol outside the gate `argwise`: one at which the carrier does not
+normalize argument-wise (`GTheory.argwise`). -/
+def nonArgwiseB (argwise : Sig.FunSym → Bool) : Sig.GTerm → Bool
+  | .func f _ => !argwise f
+  | _ => false
+
 /-- **Deconstruction before construction**: the step `b`, after `a`, concludes no `KD t` when `a`
-concluded `KU t`, and concludes `KU t` after `a`'s `KD t` only as a `coerce`, or for a transparent
-`t`. -/
-def deconstructionFirstPairB (heads : List (Sig.FunSym × Nat)) (a b : StepView Sig) : Bool :=
+concluded `KU t`, and concludes `KU t` after `a`'s `KD t` only as a `coerce`, for a transparent
+`t`, or for an application of a symbol at which the carrier is not argument-wise (`nonArgwiseB`,
+with the carrier's gate `argwise`). -/
+def deconstructionFirstPairB (heads : List (Sig.FunSym × Nat)) (argwise : Sig.FunSym → Bool)
+    (a b : StepView Sig) : Bool :=
   a.conclusions.all fun f => match f with
     | .KU t => !b.conclusions.contains (.KD t)
     | .KD t => !b.conclusions.contains (.KU t) || decide (b.rule = AttackerRules.coerce Sig) ||
-        transparentB heads t
+        transparentB heads t || nonArgwiseB argwise t
     | _ => true
 
 /-- Every element is related to every later one. -/
@@ -123,7 +131,7 @@ def pairwiseOrderedB {α : Type} (rel : α → α → Bool) : List α → Bool
 /-- **The built-in redundancy criteria, decided on a witness**: no `coerce` of an application of
 a head of `D.transparent`; and, each when `D` says the criteria include it, no `KD` of a term
 without a fresh name (`D.freshNames`), no `KU` and no `KD` fact derived twice (`D.kuUnique`,
-`D.kdUnique`), and deconstruction before construction (`D.kdBeforeKu`). -/
+`D.kdUnique`), and deconstruction before construction (`D.kdBeforeKu`), at the carrier's gate. -/
 def nonRedundantB (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (w : List (StepD Sig)) :
     Bool :=
   let vs := views registry w
@@ -131,7 +139,8 @@ def nonRedundantB (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (w : Lis
     (!D.freshNames || vs.all kdHasFreshNameB) &&
     (!D.kuUnique || pairwiseOrderedB (mergedPairB isKUFact) vs) &&
     (!D.kdUnique || pairwiseOrderedB (mergedPairB isKDFact) vs) &&
-    (!D.kdBeforeKu || pairwiseOrderedB (deconstructionFirstPairB D.transparent) vs)
+    (!D.kdBeforeKu ||
+      pairwiseOrderedB (deconstructionFirstPairB D.transparent registry.theory.argwise) vs)
 
 /-- The first pair of steps, with their positions, that `rel` does not relate. -/
 def firstUnordered {α : Type} (rel : α → α → Bool) (l : List α) : Option (Nat × Nat) :=
@@ -161,7 +170,8 @@ def redundancy? (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (w : List 
   match if D.kdUnique then firstUnordered (mergedPairB isKDFact) vs else none with
   | some (i, j) => some s!"{name j} derives {concl j}, which {name i} concluded"
   | none =>
-  match if D.kdBeforeKu then firstUnordered (deconstructionFirstPairB D.transparent) vs
+  match if D.kdBeforeKu then
+      firstUnordered (deconstructionFirstPairB D.transparent registry.theory.argwise) vs
     else none with
   | some (i, j) => some s!"{name j} concludes {concl j} after {name i} concluded {concl i}: \
       deconstruction comes before construction"

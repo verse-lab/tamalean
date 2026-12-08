@@ -72,7 +72,8 @@ example (dt : GDetailedTrace GrPair.protocolSig) :
     (HasRedundancyCriteria.criteria (registry := GrPair.registry)).NonRedundant dt ↔
       pairingCriterion GrPair.registry [GrPair.registryPairingHead] dt ∧ MergedBy GFact.isKU dt ∧
         MergedBy GFact.isKD dt ∧
-        DeconstructionFirst (transparentTerm GrPair.registry [GrPair.registryPairingHead]) dt ∧
+        DeconstructionFirst (transparentTerm GrPair.registry [GrPair.registryPairingHead])
+          GrPair.registry.theory.argwise dt ∧
         freshNamesCriterion dt :=
   Builtin.nonRedundant_iff_empty (fun _ => rfl) rfl
 

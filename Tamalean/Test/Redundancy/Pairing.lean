@@ -336,7 +336,8 @@ example (dt : GDetailedTrace S) :
     criteria.NonRedundant dt ↔
       StepLocal (NoTransparentCoerce registry [registryPairingHead]) dt ∧
         MergedBy GFact.isKU dt ∧ MergedBy GFact.isKD dt ∧
-        DeconstructionFirst (transparentTerm registry [registryPairingHead]) dt ∧
+        DeconstructionFirst (transparentTerm registry [registryPairingHead])
+          registry.theory.argwise dt ∧
         freshNamesCriterion dt :=
   Builtin.nonRedundant_iff_empty (fun _ => rfl) rfl
 

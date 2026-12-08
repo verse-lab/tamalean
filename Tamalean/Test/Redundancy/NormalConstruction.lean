@@ -137,7 +137,8 @@ example (dt : GDetailedTrace S) :
         pairingCriterion registry [registryPairingHead] dt ∧
         MergedBy GFact.isKU dt ∧ MergedBy GFact.isKD dt ∧
         CommutativeDeconstruction.criterion registry dt ∧
-        DeconstructionFirst (transparentTerm registry [registryPairingHead]) dt ∧
+        DeconstructionFirst (transparentTerm registry [registryPairingHead])
+          registry.theory.argwise dt ∧
         freshNamesCriterion dt ∧
         GroupSplit.criterion (Tamalean.Theories.DHGroup.splitGroups registry theorySymbols) dt ∧
         ForbiddenDeconstruction.criterion
@@ -409,7 +410,8 @@ example (dt : GDetailedTrace S) :
         pairingCriterion registry [registryPairingHead] dt ∧
         MergedBy GFact.isKU dt ∧ MergedBy GFact.isKD dt ∧
         CommutativeDeconstruction.criterion registry dt ∧
-        DeconstructionFirst (transparentTerm registry [registryPairingHead]) dt ∧
+        DeconstructionFirst (transparentTerm registry [registryPairingHead])
+          registry.theory.argwise dt ∧
         freshNamesCriterion dt ∧
         GroupSplit.criterion [] dt ∧ ForbiddenDeconstruction.criterion (fun _ => false) dt :=
   Builtin.nonRedundant_iff

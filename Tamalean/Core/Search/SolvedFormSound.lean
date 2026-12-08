@@ -153,21 +153,27 @@ theorem mergedPair_of_B {P P' : GFact Sig → Bool} (hP : ∀ f, P' f = P f) {a 
   have := h f ((mem_conclusions b f).mpr hf)
   simp [hP, hPf, hd, (mem_conclusions a f).mpr hfa] at this
 
+/-- The check's terms outside the gate are the criterion's (`nonArgwiseHead`). -/
+theorem nonArgwiseB_eq (argwise : Sig.FunSym → Bool) (t : Sig.GTerm) :
+    nonArgwiseB argwise t = nonArgwiseHead argwise t := by
+  cases t <;> rfl
+
 theorem deconstructionFirstPair_of_B {registry : GRuleRegistry Sig}
-    {heads : List (TransparentHead registry)} {a b : GStep Sig}
-    (h : deconstructionFirstPairB (heads.map fun h => (h.f, h.arity)) (viewOf a) (viewOf b) =
-      true) :
-    DeconstructionFirstPair (transparentTerm registry heads) a b := by
+    {heads : List (TransparentHead registry)} {argwise : Sig.FunSym → Bool} {a b : GStep Sig}
+    (h : deconstructionFirstPairB (heads.map fun h => (h.f, h.arity)) argwise (viewOf a)
+      (viewOf b) = true) :
+    DeconstructionFirstPair (transparentTerm registry heads) argwise a b := by
   simp only [deconstructionFirstPairB, List.all_eq_true] at h
   refine ⟨fun t hku hkd => ?_, fun t hkd hku => ?_⟩
   · have := h _ ((mem_conclusions a _).mpr hku)
     simp [(mem_conclusions b _).mpr hkd] at this
   · have := h _ ((mem_conclusions a _).mpr hkd)
-    simp only [Bool.or_eq_true, decide_eq_true_eq, transparentB_eq] at this
-    rcases this with (hc | hco) | htr
+    simp only [Bool.or_eq_true, decide_eq_true_eq, transparentB_eq, nonArgwiseB_eq] at this
+    rcases this with ((hc | hco) | htr) | hna
     · simp [(mem_conclusions b _).mpr hku] at hc
     · exact .inl hco
-    · exact .inr htr
+    · exact .inr (.inl htr)
+    · exact .inr (.inr hna)
 
 theorem pairwise_of_B {α β : Type} {rel : β → β → Bool} {R : α → α → Prop} {f : α → β}
     (hR : ∀ a b, rel (f a) (f b) = true → R a b) :
