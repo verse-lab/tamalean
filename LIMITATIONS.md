@@ -1211,7 +1211,11 @@ work, themselves: a proof script is what it was. What follows from that:
 - **Reuse.** The tactics seed lemmas that hold on every trace of the registry's
   attacker (`with`), and, over the traces the criteria keep, lemmas proved over
   them only (`with_nonredundant`, §8). A lemma proved against the full attacker is
-  one of the first kind (`ReusableLemma.ofFullAttacker`, by the inclusion).
+  one of the first kind (`ReusableLemma.ofFullAttacker`, by the inclusion). A lemma
+  proved against the full attacker under restrictions is reused on a lemma against
+  the full attacker whose restrictions contain its own
+  (`ReusableLemma.ofFullAttackerUnder`, §5): it is added to them, and the bridge then
+  applies to it as to every restriction.
 - **Proofs by hand** against the registry's attacker (an induction over its traces,
   as LAK06's `noninjectiveagreementTAG`) end with the bridge, applied to the model's
   requirements and to the formula's side condition, by `decide`
@@ -2219,8 +2223,25 @@ not supported:
   restrictions next to the lemma's own negation;
 - source tables are computed without restrictions (they hold on every trace, so on the
   admitted ones), so Tamarin's pruning of sources by its safety restrictions is absent;
-- a lemma proved under restrictions cannot be reused (`with`, `DefaultLemmas`), which
-  asks a lemma to hold on every trace;
+- a lemma proved under restrictions `Rs` is reused only on a statement whose own
+  restrictions contain `Rs`, element by element as the kernel compares them
+  (`TraceFormula.restrictionsIn`), and is added to them: the statement under its
+  restrictions and the lemma is the same statement (`ModuloTheory.HoldsUnder.reuse`,
+  `Tamalean/Core/NonRedundant/RestrictedReuse.lean`; `ReusableLemma.ofHoldsUnder`,
+  `ofFullAttackerUnder` in a `with` clause). `certify` and `certify_all_traces` do it on
+  the statement, before they enter it; `reuse`, `reuse_nonredundant` and
+  `certify_leaf`, on a refutation already entered, refuse such a lemma. A restriction
+  equal to one of the goal's in meaning but written otherwise does not count;
+- under `by_induction`, a reused lemma is a restriction like the others: one that may
+  fail on a prefix of a trace it holds on (an existential consequent, say) is part of
+  each induction hypothesis rather than a formula of the step case, as Tamarin treats
+  such a restriction, and a step case does not get it as a fact about its own trace;
+- a `.spthy` theory's `[reuse]` lemmas are reused automatically only in a theory with
+  restrictions, by `certify` and `certify_all_traces` without a `with` clause, and only
+  where a theorem of the same file proves them, found by its statement
+  (`NAME.Lemmas.l`); in a theory without restrictions `reuse` is skipped and a lemma is
+  reused through `with`. Tamarin's `[sources]` lemmas are not reused by either path:
+  source tables play their part (§2);
 - the DSL (`tamarin_theory … end`, `tamarinProperty`) has no restrictions: a statement
   under restrictions is written as `ModuloTheory.HoldsUnder registry [r₁, …] φ`;
 - `_restrict(φ)` in which `#NOW` occurs twice, or with a term of `*`, `⊕` or `+` that
@@ -4370,7 +4391,10 @@ Limits of this split:
   lemma proved over every trace, through the bridge or by `certify_all_traces`, or
   against the full attacker (`ReusableLemma.ofFullAttacker`, §3), is reused with
   `with`. The completeness statements take reused lemmas that hold on every trace
-  (`LemmasHold.of_reused`); the other kind is outside them;
+  (`LemmasHold.of_reused`); the other kind is outside them. A lemma proved under
+  restrictions is neither: it becomes a restriction of the goal (§5), and the
+  statements about a lemma under restrictions apply to the goal under its own and the
+  reused one's;
 - there are no step tactics over every trace: a proof by hand is over
   non-redundant traces;
 - a goal that a trace proves is `certify`'s, over every trace and over

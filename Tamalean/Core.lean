@@ -191,6 +191,7 @@ public import Tamalean.Core.FullAttacker.Union
 public import Tamalean.Core.FullAttacker.Simulation
 public import Tamalean.Core.FullAttacker.Bridge
 public import Tamalean.Core.FullAttacker.Instance
+public import Tamalean.Core.NonRedundant.RestrictedReuse
 public import Tamalean.Core.Theory.RTheorySound
 public import Tamalean.Core.Normalized.Semantics
 public import Tamalean.Core.Theory.SortedInsertSound
