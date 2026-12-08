@@ -35,7 +35,8 @@ the construction's facts of the carrier (`TermFacts`), which each takes on its o
 proof of the certificate's gap `CarrierGaps.trace` on a structural carrier, and what the gap's
 residual cases still ask over Diffie–Hellman (`TraceResidual`).  Pairing reads none of them, but
 at a `coerce` whose premise collapses at a head where the carrier is not argument-wise
-(`SolvedLaid.noTransparentCoerce_or_collapsed`).  That the trace replays and
+(`SolvedLaid.noTransparentCoerce_or_collapsed`), which no leaf without a move has
+(`Search.not_coerceCollapsed`).  That the trace replays and
 generates each fresh name once reads none of them (`OpenReachable.nonRedundantB_eq_false`).  Of the
 model's rules they read what normal deduction's requirements, part of the scope's criteria, say
 (`NormalDeduction.Requirements`): its registry is split, and the rules that read `KD` are
@@ -759,8 +760,9 @@ and the engine reads it so (`normNodeTerm_func_of_argwise`); then the forbidden 
 (`illegalCoerceShape`) closes the leaf.  What is left (the right disjunct) is a `coerce` whose
 premise resolves to an application of a head the carrier does not normalize argument-wise, though
 its value is a transparent application: the forbidden pattern reads the premise's head, the trace
-its value's.  Over Diffie–Hellman, a premise `exp(<?0, ?1>, ?2)` with `?2` defined by
-`?3·inv(?3)`, a definition the search does not substitute. -/
+its value's.  No leaf the completeness statements read has one
+(`Search.not_coerceCollapsed`, from `SolvedLaid.not_collapsed`): there a premise is in normal form
+and its own resolution, and its normal form has a transparent head where its value has one. -/
 theorem SolvedLaid.noTransparentCoerce_or_collapsed (h : SolvedLaid registry X cert)
     (hK : registry.theory.NamesKept) (hL : registry.theory.ConstructionLaws)
     (hfaith : OpenNamesFaithful registry X) (hau : ActionsUnified registry.theory X)
