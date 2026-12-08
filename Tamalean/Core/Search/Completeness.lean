@@ -2156,19 +2156,17 @@ every carrier with the certificate's laws, at such a leaf with no move, the trac
 (`laidTrace`, with its certificate `cert`) replays, generates each fresh name once, meets the
 criteria that no two steps conclude one `KU` and that no two conclude one `KD`
 (`SolvedForm.SolvedLaid.kuMerged`, `OpenReachable.kdMerged_of_trace`), meets pairing
-(`SolvedForm.SolvedLaid.noTransparentCoerce_or_collapsed`, `not_coerceCollapsed`), and fails one of
-the other criteria (`OpenReachable.nonRedundantB_eq_false`); with the construction's facts it meets
-them (`OpenReachable.nonRedundantB_of_trace`), whatever the model's rules: the proof reads of them
+(`SolvedForm.SolvedLaid.noTransparentCoerce_or_collapsed`, `not_coerceCollapsed`), meets fresh
+names (`OpenReachable.kdFreshNamed_of_trace`), and fails the criterion left, deconstruction before
+construction (`OpenReachable.nonRedundantB_eq_false`); with the construction's facts it meets it
+(`OpenReachable.nonRedundantB_of_trace`), whatever the model's rules: the proof reads of them
 what normal deduction's requirements say, which every model of the scope has.  So the carrier
 lacks the construction's facts (`TermFacts`): normalization does not commute with every
 constructor, or the carrier is not argument-wise at every constructor.  WireGuard's carrier:
 `exp(exp(g, ~0), one)` normalizes to `exp(g, ~0)`, and it is not argument-wise at `exp`, `mult`,
 `verify` and `true` (`Examples/WireGuard/Completeness.lean`).  The case left, with that trace, is
-one per criterion whose proof reads those facts, at a criterion the trace fails:
+the one criterion whose proof reads those facts, which the trace fails:
 
-* **`freshNames`**: a `KD` of a term without a fresh name.  The proof reads the premise that
-  consumes the `KD` (`SolvedForm.SolvedLaid.kd_consumed`) and its value as the leaf has it
-  (`SolvedForm.SolvedPre.normTerm_eval`).
 * **`deconstructionFirst`**: a `KD` after a `KU` of its term, or a `KU` of a term that is not
   transparent after a `KD` of it, from a step that is no `coerce` (`SolvedForm.SolvedLaid.kdAfterKu`,
   `SolvedForm.SolvedLaid.deconstructionFirst`).  Only a carrier without the facts has symbols of a
@@ -2180,21 +2178,16 @@ one per criterion whose proof reads those facts, at a criterion the trace fails:
 Pairing is not a case: the forbidden pattern of pairing reads every `coerce` premise of such
 a leaf with its value's head (`not_coerceCollapsed`).  Nor is the `KD` merge: the merges compare
 the conclusions `KD` after the definitions in normal form, and two of one value have one open
-normal form (`SolvedForm.SolvedLaid.normRes_eq_of_kd`).  The two cases read the construction's
+normal form (`SolvedForm.SolvedLaid.normRes_eq_of_kd`).  Nor are fresh names: the forbidden
+pattern of fresh names reads the premise that consumes a `KD` in open normal form after the
+definitions, which has no fresh name where the value has none, and whose variables the leaf then
+sorts public (`SolvedForm.normPat_freshFree_of_eval`).  The case left reads the construction's
 facts as the `KD` side of the trace: the terms of the trace's steps are their normal forms as the
-leaf has them.  Proving them there needs no new law of the carrier but the criteria's lemmas over
+leaf has them.  Proving it there needs no new law of the carrier but the criteria's lemmas over
 normal forms, and, for a deconstruction rule of the theory that reads a `KD` of a name, normal
 deduction's forbidden pattern that closes it (`kdUnadmittedPremise`) (gap-map rows 15 and 16). -/
 inductive TraceResidual (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (l : OpenLeaf Sig) :
     Prop where
-  | freshNames (cert : Certificate Sig) : certificate registry l = .ok cert →
-      (replayD registry (laidTrace registry l.ctx cert)).isSome = true →
-      freshUniqueB (labelsD registry (laidTrace registry l.ctx cert)) = true →
-      pairwiseOrderedB (mergedPairB isKUFact) (views registry (laidTrace registry l.ctx cert)) =
-        true →
-      D.freshNames = true →
-      (views registry (laidTrace registry l.ctx cert)).all kdHasFreshNameB = false →
-      ¬ TermFacts registry → TraceResidual registry D l
   | deconstructionFirst (cert : Certificate Sig) : certificate registry l = .ok cert →
       (replayD registry (laidTrace registry l.ctx cert)).isSome = true →
       freshUniqueB (labelsD registry (laidTrace registry l.ctx cert)) = true →
@@ -2488,11 +2481,12 @@ structure CarrierGaps (registry : GRuleRegistry Sig) : Prop where
   `exp(<?0, ?1>, ?2)` with `?2` defined by `?3·inv(?3)` is no exception: the checker writes the
   definition as `?2 = one`, and the search substitutes it.  The `KD` merge holds without them too:
   the merges compare the conclusions `KD` after the definitions in normal form, which two of one
-  value share (`OpenReachable.kdMerged_of_trace`).  What is left is the move at the residual cases
-  (`TraceResidual`), each over a carrier without the construction's facts (WireGuard's:
-  `exp(exp(g, ~0), one)` normalizes to `exp(g, ~0)`, and the carrier is not argument-wise at
-  `exp`), one per criterion the trace fails:
-  * `freshNames`: a `KD` of a term without a fresh name;
+  value share (`OpenReachable.kdMerged_of_trace`).  So do fresh names: the forbidden pattern of
+  fresh names reads the consuming premise in open normal form after the definitions, which has no
+  fresh name where the value has none (`OpenReachable.kdFreshNamed_of_trace`).  What is left is
+  the move at the residual case (`TraceResidual`), over a carrier without the construction's facts
+  (WireGuard's: `exp(exp(g, ~0), one)` normalizes to `exp(g, ~0)`, and the carrier is not
+  argument-wise at `exp`), at the one criterion the trace fails:
   * `deconstructionFirst`: deconstruction before construction, where the deconstruction rules of
     a theory's symbols are (Diffie–Hellman's `d_exp_0`, `d_exp_1`, `d_mult_0`, `d_mult_1` and
     `d_inv_0`).
@@ -7159,6 +7153,41 @@ theorem OpenReachable.nonRedundantB_eq_false {registry : GRuleRegistry Sig}
     simp only [htr', Option.isNone_some, Bool.false_eq_true, ↓reduceIte, hfr, Bool.not_true,
       hnr, hinv.noAdjacency, List.find?_nil, Option.map_none, reduceCtorEq] at htr
 
+/-- **At a leaf that fails only the check's last condition, the trace read off its graph meets
+fresh names**: no step concludes a `KD` of a term without a fresh name, on a model and a seed of
+the scope over any criteria with normal deduction's requirements, over a generic carrier that
+invents no name, has the construction laws and is argument-wise at the heads the criteria split,
+at a leaf whose nodes' side conditions are recorded.  A step that concludes a `KD` is read by a
+node whose premise the leaf records (`SolvedForm.SolvedLaid.kd_consumed`), and where the value has
+no fresh name, the premise's open normal form after the definitions has none, and the leaf sorts
+its variables public (`SolvedForm.normPat_freshFree_of_eval`): the forbidden pattern of fresh
+names, which the scope's criteria carry and which leaves the leaf open, would close it.  It reads
+neither that normalization commutes with every constructor nor that the carrier is argument-wise
+at every constructor: over WireGuard's carrier, the premise `KD(?2)` with `?2` resolving to
+`exp(exp('g', ?4), inv(?4))` is read as `'g'` (`Examples/WireGuard/Completeness.lean`). -/
+theorem OpenReachable.kdFreshNamed_of_trace {registry : GRuleRegistry Sig}
+    {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig}
+    (hgen : Normalization.Generic registry.theory.normTerm) (hK : registry.theory.NamesKept)
+    (hL : registry.theory.ConstructionLaws) (hsplit : SolvedForm.SplitArgwise registry D)
+    (S : AnyCriteriaScope registry D ctx₀) (hND : NormalDeduction.Requirements registry)
+    {l : OpenLeaf Sig} (ho : OpenReachable registry D ctx₀ l) {cert : Certificate Sig}
+    (hc : certificate registry l = .ok cert) {why : String}
+    (hff : firstFailure registry D lemmas l.ctx cert l.next = some (.trace why))
+    (hsides : SidesRecorded registry.theory l.ctx) :
+    (views registry (laidTrace registry l.ctx cert)).all kdHasFreshNameB = true := by
+  have hinv := ho.invariant
+  obtain ⟨-, -, -, -, -, -, -, hmerge, -, hg⟩ := conditions_of_firstFailure_trace hff
+  have hpat : patternCloses D l.ctx = false := by
+    have := ho.isOpen
+    unfold searchCloses at this
+    simp only [Bool.or_eq_false_iff] at this
+    exact this.1.2
+  exact (ho.solvedLaid_of_trace hgen hK hL hsplit S hc hff hsides).kdFreshNamed hK hL
+    (openNamesFaithful_of_unprimedNamesB S.model.names hinv.shape.unprimedNamesB)
+    hinv.actionsUnified (mergePairs_nil_of_mergeFailure S.builtin.kuUnique hmerge)
+    hinv.edgesUnified hinv.followed (fun _ _ _ _ hcc => chainUnfolded_of_openGoals hg hcc)
+    hND S.builtin.freshNames.2 hpat
+
 /-- **At a leaf that fails only the check's last condition, the trace read off its graph meets the
 `KD` merge**: no two of its steps conclude one `KD`, on a model and a seed of the scope over any
 criteria, over a generic carrier that invents no name, has the construction laws and is
@@ -8519,11 +8548,11 @@ replays and generates each fresh name once, and fails only the criteria
 (`OpenReachable.nonRedundantB_eq_false`, with the scope's construction laws and its criteria
 argument-wise at the heads they split, `CriteriaScope.splitArgwise`).  With the construction's
 facts it meets the criteria (`OpenReachable.nonRedundantB_of_trace`); so the carrier lacks them.
-The case is the criterion the trace fails: fresh names or deconstruction before construction.
-Pairing does not fail: over the carrier's own laws it fails only at a collapsed premise
+The case is the criterion the trace fails: deconstruction before construction.  Pairing does not
+fail: over the carrier's own laws it fails only at a collapsed premise
 (`SolvedForm.SolvedLaid.noTransparentCoerce_or_collapsed`), which no such leaf has
-(`not_coerceCollapsed`).  Nor does the `KD` merge, over the carrier's own laws
-(`OpenReachable.kdMerged_of_trace`). -/
+(`not_coerceCollapsed`).  Nor do the `KD` merge and fresh names, over the carrier's own laws
+(`OpenReachable.kdMerged_of_trace`, `OpenReachable.kdFreshNamed_of_trace`). -/
 theorem trace_residual {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig}
     {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
@@ -8568,14 +8597,15 @@ theorem trace_residual {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
       hinv.actionsUnified (mergePairs_nil_of_mergeFailure S.builtin.kuUnique hmerge)
       S.criteria.transparent S.criteria.illegalCoerce hpat |>.resolve_left hpair)
       (not_coerceCollapsed ht hsearch hgen hK S ho hm hc hff)
-  -- the `KD` merge holds over the carrier's own laws
+  -- the `KD` merge and fresh names hold over the carrier's own laws
   have hkd := ho.kdMerged_of_trace hgen hK F.construction.laws S.criteria.splitArgwise
     S.toAnyCriteriaScope hc hff hsides
-  simp only [nonRedundantB, hpair, hku, hkd, Bool.true_and, Bool.or_true,
-    Bool.and_true, Bool.and_eq_false_iff, Bool.or_eq_false_iff, Bool.not_eq_false'] at hnr
-  rcases hnr with ⟨hfn, hfail⟩ | ⟨hko, hfail⟩
-  · exact .freshNames cert hc hrep hfr hku hfn hfail hT
-  · exact .deconstructionFirst cert hc hrep hfr hku hko hfail hT
+  have hfn := ho.kdFreshNamed_of_trace hgen hK F.construction.laws S.criteria.splitArgwise
+    S.toAnyCriteriaScope R.deduction hc hff hsides
+  simp only [nonRedundantB, hpair, hku, hkd, hfn, Bool.true_and, Bool.or_true,
+    Bool.and_true, Bool.or_eq_false_iff, Bool.not_eq_false'] at hnr
+  obtain ⟨hko, hfail⟩ := hnr
+  exact .deconstructionFirst cert hc hrep hfr hku hko hfail hT
 
 /-- **Progress.**  At a leaf the search reaches from `ctx₀` and leaves open, that fails the
 solved check, `acceptedMoves` offers a move, which the search takes: the search is never stuck

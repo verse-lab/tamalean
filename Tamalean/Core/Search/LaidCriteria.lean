@@ -33,18 +33,20 @@ The solved check's last condition decides the built-in criteria on the trace rea
 (`SolvedPre.res_eq_of_eval`), and then to a condition of the check or a closer.  The lemmas read
 the construction's facts of the carrier (`TermFacts`), which each takes on its own: they are the
 proof of the certificate's gap `CarrierGaps.trace` on a structural carrier, and what the gap's
-residual cases still ask over Diffie–Hellman (`TraceResidual`).  Pairing reads none of them, but
+residual case still asks over Diffie–Hellman (`TraceResidual`).  Pairing reads none of them, but
 at a `coerce` whose premise collapses at a head where the carrier is not argument-wise
 (`SolvedLaid.noTransparentCoerce_or_collapsed`), which no leaf without a move has
 (`Search.not_coerceCollapsed`).  The `KD` merge reads none of them: the merges compare the
 conclusions `KD` after the definitions in normal form, which two of one value share
-(`SolvedLaid.normRes_eq_of_kd`, `SolvedLaid.kdMerged`).  That the trace replays and
-generates each fresh name once reads none of them (`OpenReachable.nonRedundantB_eq_false`).  Of the
-model's rules they read what normal deduction's requirements, part of the scope's criteria, say
-(`NormalDeduction.Requirements`): its registry is split, and the rules that read `KD` are
-`coerce`, the equality check, the destructions and the deconstruction rules of the theory's
-symbols (`kd_alone_of_requirements`, `kd_reader_of_termFacts`); with the construction's facts the
-theory has no symbol.
+(`SolvedLaid.normRes_eq_of_kd`, `SolvedLaid.kdMerged`).  Fresh names read none of them either: the
+forbidden pattern reads the consuming premise in open normal form after the definitions, which has
+no fresh name where the value has none (`normPat_freshFree_of_eval`, `SolvedLaid.kdFreshNamed`).
+That the trace replays and generates each fresh name once reads none of them
+(`OpenReachable.nonRedundantB_eq_false`).  Of the model's rules they read what normal deduction's
+requirements, part of the scope's criteria, say (`NormalDeduction.Requirements`): its registry is
+split, and the rules that read `KD` are `coerce`, the equality check, the destructions and the
+deconstruction rules of the theory's symbols (`kd_alone_of_requirements`, `kd_reader_of_termFacts`);
+with the construction's facts the theory has no symbol.
 
 * **Where the steps come from** (`SolvedLaid.position_cases`): a step of the trace is an `fr` (in
   front, or a class's dummy step), the step of a node at a slot whose class is laid out there, or
@@ -62,8 +64,9 @@ Then, criterion by criterion:
   records: the forbidden pattern `illegalCoerce` closes the leaf, where the premise resolves to an
   application of a head at which the carrier is argument-wise, the value's head;
 * **fresh names**: a `KD` of a term without a fresh name is read by a node that records it, and
-  a pattern whose value has no fresh name has only public variables, since every other open
-  variable gets a fresh name: the forbidden pattern `kdFresh` closes the leaf;
+  the open normal form of a pattern whose value has no fresh name has none and only public
+  variables, since every other open variable gets a fresh name: the forbidden pattern `kdFresh`
+  closes the leaf;
 * **the `KU` merge**: two positions that conclude one `KU` observe it at two slots, of one term
   after the definitions, which the merges put in one class, laid out at one position;
 * **deconstruction before construction, its second half**: a `KU` after a `KD` of one term is a
@@ -469,10 +472,13 @@ theorem kd_reader_of_termFacts (hT : TermFacts registry)
 step is a node's (an `fr` and the attacker's derivation of a `KU` conclude no `KD`), whose rule
 logs nothing and concludes nothing else (the registry is split, `kd_alone_of_requirements`), so
 an edge leaves the node (`Followed`, the leaf's chains having ended or been unfolded) into a
-premise `KD` of a node of the same value (`SolvedLaid.edge_facts`). -/
-theorem SolvedLaid.kd_consumed (h : SolvedLaid registry X cert) (hT : TermFacts registry)
+premise `KD` of a node of the same value (`SolvedLaid.edge_facts`).  Over every carrier that
+invents no name and has the construction laws, where the merges of the logged `KU` are done as the
+check compares them, in normal form. -/
+theorem SolvedLaid.kd_consumed (h : SolvedLaid registry X cert) (hK : registry.theory.NamesKept)
+    (hL : registry.theory.ConstructionLaws)
     (hfaith : OpenNamesFaithful registry X) (hau : ActionsUnified registry.theory X)
-    (hm : mergePairs (readCtx X) (Resolved.of registry (readCtx X)).logged = [])
+    (hm : mergePairs (readCtx X) (Resolved.of registry (readCtx X)).loggedN = [])
     (hu : EdgesUnified registry.theory X) (hfo : Followed X)
     (hun : ∀ s k t l, Constraint.chain s k t l ∈ X → chainUnfolded X s k t l = true)
     (hND : NormalDeduction.Requirements registry)
@@ -484,7 +490,7 @@ theorem SolvedLaid.kd_consumed (h : SolvedLaid registry X cert) (hT : TermFacts 
       ∃ d n₂ l w, Constraint.node d n₂ ∈ X ∧ n₂.premise? l = some (.KD w) ∧
         Constraint.edge s 0 d l ∈ X ∧
         registry.theory.normTerm (w.eval (valuation registry X)) = t := by
-  rcases h.position_cases hT.namesKept hT.constructionLaws hfaith hau (h.mergesN hT hm)
+  rcases h.position_cases hK hL hfaith hau hm
     hj with rfl | ⟨s, n, hn, hiv, rfl, -⟩ |
       ⟨u, s₀, t₀, -, -, -, rfl, hR⟩
   · simp [conclusionsOf, AttackerRules.fr, GFactPattern.evalT, GFactPattern.eval,
@@ -591,26 +597,6 @@ theorem SolvedPre.kd_premise_constructorOnly (h : SolvedPre registry X cert) {d 
   GTermPattern.constructorOnly_of_scope (by
     simpa using Node.premise_passes (h.shape _ hn) (kd_mem_premises hl))
 
-/-- **A value without fresh names is of a pattern without fresh names**, at values of its
-variables without fresh names. -/
-theorem freshFree_of_eval {TSig : GTermSignature} {tv : TermValuation TSig} :
-    ∀ p : GTermPattern TSig, (p.eval tv).freshFree = true →
-      p.freshFree = true ∧ ∀ m ∈ p.metas, (tv m).freshFree = true := by
-  intro p
-  induction p using GTermPattern.inductionOn with
-  | metaVar m => intro h; exact ⟨rfl, fun m' hm' => by simp at hm'; subst hm'; exact h⟩
-  | fresh _ => intro h; simp [GTermPattern.eval, GTerm.freshFree] at h
-  | const _ => intro _; exact ⟨rfl, by simp⟩
-  | func f args ih =>
-      intro h
-      rw [GTermPattern.eval_func, GTerm.freshFree_func, List.all_eq_true] at h
-      refine ⟨?_, fun m hm => ?_⟩
-      · rw [GTermPattern.freshFree_func, List.all_eq_true]
-        exact fun q hq => (ih q hq (h _ (List.mem_map_of_mem hq))).1
-      · simp only [GTermPattern.metas_func, List.mem_flatMap] at hm
-        obtain ⟨q, hq, hmq⟩ := hm
-        exact (ih q hq (h _ (List.mem_map_of_mem hq))).2 m hmq
-
 /-- **The value of a leaf's pattern is its resolution's under the names of the open variables**,
 normal, where the leaf applies no destructor, over a carrier whose facts say that normalization
 commutes with every constructor (`TermFacts.constructorsNormal`). -/
@@ -667,15 +653,321 @@ theorem isPub_of_openNames {m : TermMetaId}
     | _ => simp at hcm
   · simp [GTerm.freshFree] at hm
 
+/-! ### The fresh names of an open normal form -/
+
+/-- A term without fresh names is left as it is by a replacement of fresh names. -/
+theorem substFresh_of_freshFree {σ : Nat → Sig.GTerm} :
+    ∀ t : Sig.GTerm, t.freshFree = true → t.substFresh σ = t := by
+  intro t
+  induction t using GTerm.inductionOn with
+  | fresh n => intro h; simp [GTerm.freshFree] at h
+  | const _ => intro _; rfl
+  | func f args ih =>
+      intro h
+      rw [GTerm.freshFree_func, List.all_eq_true] at h
+      rw [GTerm.substFresh_func]
+      congr 1
+      conv => rhs; rw [← List.map_id args]
+      exact List.map_congr_left fun a ha => ih a ha (h a ha)
+
+/-- A pattern none of whose names is fresh has no fresh name. -/
+theorem freshFree_of_leaves :
+    ∀ p : Sig.GTermPattern, (∀ k, (GTerm.fresh k : Sig.GTerm) ∉ p.leaves) → p.freshFree = true := by
+  intro p
+  induction p using GTermPattern.inductionOn with
+  | metaVar _ | const _ => intro _; rfl
+  | fresh k => intro h; exact absurd (by simp [GTermPattern.leaves]) (h k)
+  | func f args ih =>
+      intro h
+      rw [GTermPattern.freshFree_func, List.all_eq_true]
+      intro a ha
+      refine ih a ha fun k hk => h k ?_
+      rw [GTermPattern.leaves_func]
+      exact List.mem_flatMap.mpr ⟨a, ha, hk⟩
+
+/-- **Replacing a pattern `a` by `d` in a pattern replaces fresh names in its value**, where the
+value of `a` with the replacement put in is the value of `d`, and the replacement leaves the value
+of every other variable and fresh name of the pattern as it is. -/
+theorem eval_replaceP_substFresh {tv : Sig.TermValuation} {τ : Nat → Sig.GTerm}
+    {a d : Sig.GTermPattern} (had : (a.eval tv).substFresh τ = d.eval tv) :
+    ∀ p : Sig.GTermPattern,
+      (∀ m ∈ p.metas, GTermPattern.metaVar m ≠ a → (tv m).substFresh τ = tv m) →
+      (∀ k, (GTerm.fresh k : Sig.GTerm) ∈ p.leaves → GTermPattern.fresh k ≠ a →
+        τ k = .fresh k) →
+      (p.replaceP a d).eval tv = (p.eval tv).substFresh τ := by
+  intro p
+  induction p using GTermPattern.inductionOn with
+  | metaVar m =>
+      intro hm _
+      simp only [GTermPattern.replaceP]
+      split
+      · rename_i he; subst he; exact had.symm
+      · rename_i hne
+        exact (hm m (by simp) hne).symm
+  | fresh k =>
+      intro _ hk
+      simp only [GTermPattern.replaceP]
+      split
+      · rename_i he; subst he; exact had.symm
+      · rename_i hne
+        simp only [GTermPattern.eval, GTerm.substFresh_fresh]
+        exact (hk k (by simp [GTermPattern.leaves]) hne).symm
+  | const c =>
+      intro _ _
+      simp only [GTermPattern.replaceP]
+      split
+      · rename_i he; subst he; exact had.symm
+      · rfl
+  | func f args ih =>
+      intro hm hk
+      simp only [GTermPattern.replaceP, GTermPattern.replacePList_eq]
+      split
+      · rename_i he; subst he; exact had.symm
+      · rw [GTermPattern.eval_func, GTermPattern.eval_func, GTerm.substFresh_func, List.map_map,
+          List.map_map]
+        congr 1
+        refine List.map_congr_left fun q hq => ih q hq (fun m hmq => hm m ?_) (fun k hkq => hk k ?_)
+        · rw [GTermPattern.metas_func]; exact List.mem_flatMap.mpr ⟨q, hq, hmq⟩
+        · rw [GTermPattern.leaves_func]; exact List.mem_flatMap.mpr ⟨q, hq, hkq⟩
+
+/-- **A replacement keeps a pattern within `B` and `U`** where what it puts in is. -/
+theorem patWithin_replaceP {B : Nat} {U : List String} {a d : Sig.GTermPattern}
+    (hd : PatWithin B U d) :
+    ∀ p : Sig.GTermPattern, PatWithin B U p → PatWithin B U (p.replaceP a d) := by
+  intro p
+  induction p using GTermPattern.inductionOn with
+  | metaVar _ | fresh _ | const _ =>
+      intro hp
+      simp only [GTermPattern.replaceP]
+      split
+      · exact hd
+      · exact hp
+  | func f args ih =>
+      intro hp
+      simp only [GTermPattern.replaceP, GTermPattern.replacePList_eq]
+      split
+      · exact hd
+      · rw [patWithin_func] at hp ⊢
+        intro q hq
+        obtain ⟨q', hq', rfl⟩ := List.mem_map.mp hq
+        exact ih q' hq' (hp q' hq')
+
+/-- **A name or a variable replaced everywhere in a pattern is gone from it**, where what is put
+in does not have it: its atom is in no encoding of the result. -/
+theorem not_subterm_encode_replaceP {a d : Sig.GTermPattern} {j : Nat}
+    (ha : a.encode = .fresh j) (hd : ¬ (GTerm.fresh j : Sig.GTerm).IsSubterm d.encode) :
+    ∀ p : Sig.GTermPattern, ¬ (GTerm.fresh j : Sig.GTerm).IsSubterm (p.replaceP a d).encode := by
+  -- an atom whose encoding is `a`'s is `a`
+  have hatom : ∀ p : Sig.GTermPattern, p.encode = .fresh j → p = a := fun p hp => by
+    have := congrArg GTermPattern.decode (hp.trans ha.symm)
+    rwa [GTermPattern.decode_encode, GTermPattern.decode_encode] at this
+  intro p
+  induction p using GTermPattern.inductionOn with
+  | metaVar m =>
+      simp only [GTermPattern.replaceP]
+      split
+      · exact hd
+      · rename_i hne
+        intro h
+        refine hne (hatom _ ?_)
+        simp only [GTermPattern.encode] at h ⊢
+        rw [fresh_subterm_fresh.mp h]
+  | fresh k =>
+      simp only [GTermPattern.replaceP]
+      split
+      · exact hd
+      · rename_i hne
+        intro h
+        refine hne (hatom _ ?_)
+        simp only [GTermPattern.encode] at h ⊢
+        rw [fresh_subterm_fresh.mp h]
+  | const c =>
+      simp only [GTermPattern.replaceP]
+      split
+      · exact hd
+      · exact not_fresh_subterm_const
+  | func f args ih =>
+      simp only [GTermPattern.replaceP, GTermPattern.replacePList_eq]
+      split
+      · exact hd
+      · rw [GTermPattern.encode_func, fresh_subterm_func]
+        rintro ⟨x, hx, hs⟩
+        rw [List.map_map] at hx
+        obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hx
+        exact ih q hq hs
+
+/-- **The open normal form of a pattern whose value has no fresh name has no fresh name, and its
+variables get no fresh name**, under the construction's faithful names, for a pattern without
+destructors within the construction's names, over a generic carrier that invents no name.  Say a
+name or a variable `a` of the normal form had the fresh name `~K` for its value.  It is one of the
+pattern's (the carrier invents no name), and its value is no other name's or variable's (the names
+are faithful, and the fresh names of the pattern lie below the open variables').  Put a new
+variable `?M` for `a`: the value of the result is the pattern's with `~K` replaced by `?M`'s name,
+which has the normal form of the pattern's, since that has no fresh name (`freshSubstStable`).  So
+the two patterns are equal as open terms (genericity, `openEq_of_evalT_openNames`) and have one
+open normal form, which has `a`; but the second pattern does not have `a`, and the carrier invents
+no name.
+
+It is not that a renaming of a normal form stays normal: over Diffie–Hellman, the normal form
+orders the factors of a product by their atoms, which the construction's names renumber. -/
+theorem normPat_freshFree_of_eval (hgen : Normalization.Generic registry.theory.normTerm)
+    (hK : registry.theory.NamesKept) (hfaith : OpenNamesFaithful registry X)
+    {r : Sig.GTermPattern} (hco : r.constructorOnly = true)
+    (hw : PatWithin (openBase registry X) (usedNames registry X) r)
+    (hf : (registry.theory.normTerm (r.eval (openNames registry X))).freshFree = true) :
+    (normPat registry.theory r).freshFree = true ∧
+      ∀ m ∈ (normPat registry.theory r).metas, (openNames registry X m).freshFree = true := by
+  have hleaves := (patWithin_iff_leaves r).mp hw
+  -- a name or a variable of the normal form has no fresh name for its value
+  have key : ∀ (a : Sig.GTermPattern) (j K : Nat), a.encode = .fresh j →
+      a.eval (openNames registry X) = .fresh K →
+      ¬ (GTerm.fresh j : Sig.GTerm).IsSubterm (registry.theory.normTerm r.encode) := by
+    intro a j K haj haK hj
+    -- it is one of the pattern's
+    have hjr := hK.fresh_subterm _ (encode_constructorOnly r hco) hj
+    have hcases : (∃ k, a = .fresh k ∧ k = K ∧ K < openBase registry X) ∨
+        ∃ m₀, a = .metaVar m₀ ∧ m₀ ∈ r.metas ∧
+          openNames registry X m₀ = .fresh (openBase registry X + m₀.val) ∧
+          K = openBase registry X + m₀.val := by
+      cases a with
+      | fresh k =>
+          simp only [GTermPattern.eval, GTerm.fresh.injEq] at haK
+          simp only [GTermPattern.encode, GTerm.fresh.injEq] at haj
+          subst haK haj
+          refine .inl ⟨k, rfl, rfl, ?_⟩
+          have hk : (GTerm.fresh k : Sig.GTerm) ∈ r.leaves :=
+            (mem_leaves_iff_encode r).mpr (.inl ⟨k, rfl, hjr⟩)
+          rcases hleaves _ hk with ⟨k', hk', hlt⟩ | ⟨c, hc, -⟩
+          · cases hk'; exact hlt
+          · cases hc
+      | metaVar m₀ =>
+          simp only [GTermPattern.eval] at haK
+          simp only [GTermPattern.encode, GTerm.fresh.injEq] at haj
+          subst haj
+          refine .inr ⟨m₀, rfl, (mem_metas_iff_encode r).mpr hjr, ?_⟩
+          rcases openNames_cases registry X m₀ with ⟨c, hc⟩ | hc
+          · rw [hc] at haK; cases haK
+          · rw [hc] at haK
+            cases haK
+            exact ⟨hc, rfl⟩
+      | const c => simp [GTermPattern.eval] at haK
+      | func f args => simp [GTermPattern.eval_func] at haK
+    -- a variable the pattern does not have
+    let M : TermMetaId := ⟨metaCeil r.metas⟩
+    have hM : M ∉ r.metas := fun h => Nat.lt_irrefl _ (metaCeil_gt h)
+    have haM : a ≠ .metaVar M := by
+      rintro rfl
+      rcases hcases with ⟨k, hk, -⟩ | ⟨m₀, hm₀, hmem, -⟩
+      · cases hk
+      · cases hm₀; exact hM hmem
+    -- the replacement of `~K` by the new variable's name
+    let τ : Nat → Sig.GTerm := fun n => if n = K then openNames registry X M else .fresh n
+    let r' := r.replaceP a (.metaVar M)
+    have hev : r'.eval (openNames registry X) =
+        (r.eval (openNames registry X)).substFresh τ := by
+      refine eval_replaceP_substFresh (by simp [haK, τ, GTermPattern.eval]) r ?_ ?_
+      · intro m hm hne
+        rcases openNames_cases registry X m with ⟨c, hc⟩ | hc
+        · rw [hc]; rfl
+        · rw [hc, GTerm.substFresh_fresh]
+          have hne' : openBase registry X + m.val ≠ K := by
+            intro hK'
+            rcases hcases with ⟨k, -, rfl, hlt⟩ | ⟨m₀, rfl, -, hc₀, hK₀⟩
+            · omega
+            · have : m₀ = m := hfaith.1 _ _ (by rw [hc₀, hc]; congr 1; omega)
+              exact hne (this ▸ rfl)
+          simp only [τ, hne', ↓reduceIte]
+      · intro k hk hne
+        have hne' : k ≠ K := by
+          rintro rfl
+          rcases hcases with ⟨k', rfl, rfl, -⟩ | ⟨m₀, -, -, -, hK₀⟩
+          · exact hne rfl
+          · rcases hleaves _ hk with ⟨k'', hk'', hlt⟩ | ⟨c, hc, -⟩
+            · cases hk''; omega
+            · cases hc
+        simp only [τ, hne', ↓reduceIte]
+    have hco' : r'.constructorOnly = true := by
+      have := GTermPattern.passes_replaceP (P := ShapeTest.noDestructor) (src := a)
+        (dst := .metaVar M) (fun _ => rfl) r (by rw [GTermPattern.passes_noDestructor]; exact hco)
+      rwa [GTermPattern.passes_noDestructor] at this
+    have hw' : PatWithin (openBase registry X) (usedNames registry X) r' :=
+      patWithin_replaceP ⟨Nat.zero_le _, by simp [patConsts]⟩ r hw
+    -- the two have one value modulo the theory
+    have hval : r.evalT registry.theory (openNames registry X) =
+        r'.evalT registry.theory (openNames registry X) := by
+      unfold GTermPattern.evalT
+      rw [hev, registry.theory.freshSubstStable τ _ _
+        (registry.theory.normTerm_idempotent _).symm, substFresh_of_freshFree _ hf,
+        registry.theory.normTerm_idempotent]
+    have hnorm := normPat_eq_of_openEq
+      (openEq_of_evalT_openNames hgen hfaith hco hco' hw hw' hval)
+    -- so the second has `a`, which it does not
+    have hj' : (GTerm.fresh j : Sig.GTerm).IsSubterm (registry.theory.normTerm r'.encode) := by
+      have e₁ : (normPat registry.theory r).encode = registry.theory.normTerm r.encode :=
+        GTermPattern.encode_decode _
+      have e₂ : (normPat registry.theory r').encode = registry.theory.normTerm r'.encode :=
+        GTermPattern.encode_decode _
+      rw [← e₂, ← hnorm, e₁]
+      exact hj
+    refine not_subterm_encode_replaceP haj ?_ r
+      (hK.fresh_subterm _ (encode_constructorOnly r' hco') hj')
+    intro h
+    refine haM ?_
+    have : a.encode = (GTermPattern.metaVar M : Sig.GTermPattern).encode := by
+      rw [haj]; simp only [GTermPattern.encode] at h ⊢; rw [fresh_subterm_fresh.mp h]
+    have := congrArg GTermPattern.decode this
+    rwa [GTermPattern.decode_encode, GTermPattern.decode_encode] at this
+  refine ⟨freshFree_of_leaves _ fun k hk => ?_, fun m hm => ?_⟩
+  · obtain ⟨k', hk', hs⟩ | ⟨c, hc, -⟩ := (mem_leaves_iff_encode _).mp hk
+    · cases hk'
+      rw [show (normPat registry.theory r).encode = registry.theory.normTerm r.encode from
+        GTermPattern.encode_decode _] at hs
+      exact key (.fresh k) _ k rfl rfl hs
+    · cases hc
+  · rcases openNames_cases registry X m with ⟨c, hc⟩ | hc
+    · rw [hc]; rfl
+    · have hs := (mem_metas_iff_encode _).mp hm
+      rw [show (normPat registry.theory r).encode = registry.theory.normTerm r.encode from
+        GTermPattern.encode_decode _] at hs
+      exact absurd hs (key (.metaVar m) _ _ rfl (by simpa [GTermPattern.eval] using hc))
+
+/-- **The pattern of a node's `KD` premise is within the construction's names**: the rule's
+pattern is, and so are the node's values of its parameters. -/
+theorem SolvedLaid.kd_premise_within (h : SolvedLaid registry X cert) {d : TimeMetaId}
+    {n : Checker.Node Sig} (hn : Constraint.node d n ∈ X) {l : Nat} {w : Sig.GTermPattern}
+    (hl : n.premise? l = some (.KD w)) :
+    PatWithin (openBase registry X) (usedNames registry X) w := by
+  unfold Checker.Node.premise? at hl
+  obtain ⟨P, hP, hPw⟩ := Option.map_eq_some_iff.mp hl
+  have hPm := List.mem_of_getElem? hP
+  cases P with
+  | KD w₀ =>
+      simp only [GFactPattern.subst, GFactPattern.KD.injEq] at hPw
+      subst hPw
+      obtain ⟨st, hst, -⟩ := h.stepOfNode hn
+      refine patWithin_subst_of w₀ (patWithin_of_ruleArgs registry
+        (mem_rules_of_stepRuleAt? hst)
+        (by simp only [ruleArgs, List.mem_append, List.mem_flatMap]
+            exact .inl (.inl ⟨_, hPm, by simp [factArgs]⟩))) fun m hm => ?_
+      exact patWithin_of_constraintArgs registry hn (by
+        simp only [constraintArgs, List.mem_map]
+        exact ⟨m, Checker.Node.mem_params_of_premise hPm m (by simpa using hm), rfl⟩)
+  | _ => simp [GFactPattern.subst] at hPw
+
 /-- **Fresh names hold on the trace read off a leaf**: a `KD` a step concludes is read by a node
-whose premise the leaf records in a state (`SolvedLaid.kd_consumed`); its pattern resolves to one
-without fresh names whose variables the leaf sorts public, where the value has no fresh name
-(every other open variable gets a fresh name, `openNames`), and is read as it stands over the
-carrier of the leaf (`resolveNorm_of_constructorOnly`), which the forbidden pattern of fresh
-names reads (`kdFreshShape`), and that closes the leaf. -/
-theorem SolvedLaid.kdFreshNamed (h : SolvedLaid registry X cert) (hT : TermFacts registry)
+whose premise the leaf records in a state (`SolvedLaid.kd_consumed`).  The value of its pattern,
+the value of the pattern's resolution under the names of the open variables in normal form, has no
+fresh name, so the resolution's open normal form has none, and its variables have no fresh name
+for theirs: the leaf sorts them public, since every other open variable gets a fresh name
+(`normPat_freshFree_of_eval`).  That open normal form is the term as the engine reads it
+(`normNodeTerm_eq_normPat`), which the forbidden pattern of fresh names reads (`kdFreshShape`),
+and that closes the leaf.  Over every generic carrier that invents no name and has the construction
+laws, where the merges of the logged `KU` are done as the check compares them, in normal form: it
+does not read that normalization commutes with every constructor. -/
+theorem SolvedLaid.kdFreshNamed (h : SolvedLaid registry X cert) (hK : registry.theory.NamesKept)
+    (hL : registry.theory.ConstructionLaws)
     (hfaith : OpenNamesFaithful registry X) (hau : ActionsUnified registry.theory X)
-    (hm : mergePairs (readCtx X) (Resolved.of registry (readCtx X)).logged = [])
+    (hm : mergePairs (readCtx X) (Resolved.of registry (readCtx X)).loggedN = [])
     (hu : EdgesUnified registry.theory X) (hfo : Followed X)
     (hun : ∀ s k t l, Constraint.chain s k t l ∈ X → chainUnfolded X s k t l = true)
     (hND : NormalDeduction.Requirements registry)
@@ -695,29 +987,48 @@ theorem SolvedLaid.kdFreshNamed (h : SolvedLaid registry X cert) (hT : TermFacts
       · simp [hft]
       · exfalso
         obtain ⟨-, -, -, -, -, -, -, d, n₂, l, w, hn₂, hl, -, hwt⟩ :=
-          h.kd_consumed hT hfaith hau hm hu hfo hun hND hst hf
-        -- the pattern applies no destructor
-        have hwc : w.constructorOnly = true := h.kd_premise_constructorOnly hn₂ hl
-        rw [h.normTerm_eval hT hwc] at hwt
+          h.kd_consumed hK hL hfaith hau hm hu hfo hun hND hst hf
+        -- the pattern applies no destructor, is at its arities and within the names
+        have hsh : Passes ShapeTest.scope (readCtx X) := h.shape.expand
+        have hps := Node.premise_passes (h.shape _ hn₂) (kd_mem_premises hl)
+        have hwc : w.constructorOnly = true :=
+          GTermPattern.constructorOnly_of_scope (by simpa using hps)
+        have hwf : w.wellFormed = true := GTermPattern.wellFormed_of_scope (by simpa using hps)
+        have hdefsW : ∀ e ∈ ctxDefs registry.theory (readCtx X),
+            PatWithin (openBase registry X) (usedNames registry X) e.2 :=
+          patWithin_ctxDefs registry.theory fun a b hab =>
+            ⟨patWithin_of_mem_readCtx registry hab (by simp [constraintArgs, formulaArgs]),
+              patWithin_of_mem_readCtx registry hab (by simp [constraintArgs, formulaArgs])⟩
+        have hco : ((leafView registry X cert).res w).constructorOnly = true :=
+          hsh.resolveN_constructorOnly registry.theory _ hwc
+        have hrw : ((leafView registry X cert).res w).wellFormed = true :=
+          hsh.resolveN_wellFormed registry.theory _ hwf
+        have hri : PatWithin (openBase registry X) (usedNames registry X)
+            ((leafView registry X cert).res w) :=
+          patWithin_resolveN hdefsW _ w (h.kd_premise_within hn₂ hl)
+        rw [eval_valuation_leaf] at hwt
         subst hwt
-        obtain ⟨hqf, hqm⟩ := freshFree_of_eval _ hft
+        obtain ⟨hqf, hqm⟩ := normPat_freshFree_of_eval h.generic hK hfaith hco hri hft
         -- the forbidden pattern reads the `KD` in the state, a premise of the node
         have hcl : ForbiddenPattern.resolvedFactCheck registry.theory
             kdFreshShape X = true := by
           unfold ForbiddenPattern.resolvedFactCheck
           refine List.any_eq_true.mpr ⟨_, hn₂, Bool.or_eq_true_iff.mpr (.inl
             (List.any_eq_true.mpr ⟨_, kd_mem_premises hl, ?_⟩))⟩
-          have hco : ((leafView registry X cert).res w).constructorOnly = true :=
-            h.shape.expand.resolveN_constructorOnly registry.theory _ hwc
-          -- the pattern applies no destructor after the definitions, so it is read as it stands
+          -- the engine reads the pattern after the definitions as its open normal form
           have hn : resolveNorm registry.theory (ctxDefs registry.theory (readCtx X)) w =
-              (leafView registry X cert).res w :=
-            resolveNorm_of_constructorOnly hT.constructorsNormal hco
+              normPat registry.theory ((leafView registry X cert).res w) :=
+            normNodeTerm_eq_normPat hK hL hco hrw
+          have hnc : (normPat registry.theory ((leafView registry X cert).res w)).constructorOnly =
+              true := by
+            obtain ⟨hco', hwf'⟩ := hL.constructible _ (encode_constructorOnly _ hco)
+              (encode_wellFormed _ hrw)
+            exact (decode_constructorOnly_wellFormed _ hco' hwf').1
           show kdFreshShape
             (fun p => resolveNorm registry.theory (ctxDefs registry.theory (readCtx X)) p) _
             (.KD w) = true
           simp only [kdFreshShape, hn, Bool.and_eq_true, List.all_eq_true]
-          exact ⟨⟨hqf, hco⟩, fun m hm => isPub_of_openNames (hqm m hm)⟩
+          exact ⟨⟨hqf, hnc⟩, fun m hm => isPub_of_openNames (hqm m hm)⟩
         have : patternCloses D X = true :=
           List.any_eq_true.mpr ⟨_, hkf, hcl⟩
         rw [hpat] at this
@@ -1284,7 +1595,8 @@ theorem SolvedLaid.coerce_of_ku_kd (h : SolvedLaid registry X cert) (hT : TermFa
     Rj = AttackerRules.coerce Sig := by
   by_contra hco
   obtain ⟨-, -, -, -, -, -, -, d, n₂, l, w, hn₂, hl, -, hwt⟩ :=
-    h.kd_consumed hT hfaith hau hm hu hfo hun hND hi hkd
+    h.kd_consumed hT.namesKept hT.constructionLaws hfaith hau (h.mergesN hT hm) hu hfo hun hND hi
+      hkd
   obtain ⟨u, sj, hs, hivj, hut⟩ := h.ku_observed hT.namesKept hT.constructionLaws
       hfaith hau (h.mergesN hT hm)
     hkl halone hj hku
@@ -1330,7 +1642,8 @@ theorem SolvedLaid.coerce_of_ku_kd (h : SolvedLaid registry X cert) (hT : TermFa
         rw [hi] at hj
         simp only [Option.some.injEq, Prod.mk.injEq] at hj
         obtain ⟨rfl, rfl⟩ := hj
-        obtain ⟨-, -, -, -, -, -, hlen1, -⟩ := h.kd_consumed hT hfaith hau hm hu hfo hun hND hi hkd
+        obtain ⟨-, -, -, -, -, -, hlen1, -⟩ := h.kd_consumed hT.namesKept hT.constructionLaws
+          hfaith hau (h.mergesN hT hm) hu hfo hun hND hi hkd
         have h1 : (conclusionsOf registry.theory Ri sti.valuation).length = 1 := by
           simp [conclusionsOf, hlen1]
         match hcs : conclusionsOf registry.theory Ri sti.valuation, h1 with
@@ -1538,7 +1851,8 @@ theorem SolvedLaid.nonRedundantB_of (h : SolvedLaid registry X cert) (hT : TermF
     nonRedundantB registry D (laidTrace registry X cert) = true := by
   simp only [nonRedundantB, Bool.and_eq_true, Bool.or_eq_true, Bool.not_eq_true']
   exact ⟨⟨⟨⟨h.noTransparentCoerce hT hfaith hau hm htr hic hpat,
-    .inr (h.kdFreshNamed hT hfaith hau hm hu hfo hun hND hkf hpat)⟩,
+    .inr (h.kdFreshNamed hT.namesKept hT.constructionLaws hfaith hau (h.mergesN hT hm) hu hfo hun
+      hND hkf hpat)⟩,
     .inr (h.kuMerged hT.namesKept hT.constructionLaws hfaith hau (h.mergesN hT hm) hkl halone)⟩,
     .inr (h.kdMerged hT.namesKept hT.constructionLaws hfaith hau (h.mergesN hT hm)
       (kdMergePairs_nil hkdu hmerge))⟩,
