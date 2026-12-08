@@ -2720,7 +2720,7 @@ open Tamalean.Core.Refutation.Checker Tamalean.Core.Refutation.SolvedForm
 variable {Sig : GProtocolSignature}
 
 /-- The residual cases eager substitution leaves, as main states them before the narrowing of
-`unnormal`. -/
+`unnormal` to tables with an argument pattern not at heads that renaming keeps (`headsKept`). -/
 inductive MainSubstitutedResidual (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Prop where
   | sorted (f : Sig.FunSym) (ps : List Sig.GTermPattern) (x : TermMetaId)
       (c : GTermCondition Sig.toGTermSignature) :
@@ -2740,7 +2740,7 @@ inductive MainSubstitutedResidual (registry : GRuleRegistry Sig) (ctx : Ctx Sig)
         evalNormal registry.theory (defsSubst (ctxDefs registry.theory ctx) m) = false ∧
           ∀ y ∈ (defsSubst (ctxDefs registry.theory ctx) m).metas,
             hasDef (ctxDefs registry.theory ctx) y = false) →
-      MainSubstitutedResidual registry ctx
+      ¬ ResolvedCase registry ctx f ps → MainSubstitutedResidual registry ctx
 
 /-- The residual cases of a reducible normal-form condition, as main states them. -/
 inductive MainReducibleResidual (registry : GRuleRegistry Sig) (sources : List (GraphSource Sig))
@@ -2756,8 +2756,8 @@ inductive MainReducibleResidual (registry : GRuleRegistry Sig) (sources : List (
       MainReducibleResidual registry sources ctx
   | substituted : MainSubstitutedResidual registry ctx → MainReducibleResidual registry sources ctx
 
-/-- Each narrowed residual case is one of main's: `unnormal` only adds the premise that no case of
-the table that the check's values take matches the resolved arguments (`ResolvedCase`). -/
+/-- Each narrowed residual case is one of main's: `unnormal` only adds the premise that a case of
+the table has an argument pattern not at heads that renaming keeps (`headsKept`). -/
 theorem MainReducibleResidual.of_narrowed {registry : GRuleRegistry Sig}
     {sources : List (GraphSource Sig)} {ctx : Ctx Sig}
     (h : ReducibleResidual registry sources ctx) : MainReducibleResidual registry sources ctx := by
@@ -2767,10 +2767,12 @@ theorem MainReducibleResidual.of_narrowed {registry : GRuleRegistry Sig}
   | substituted h =>
       cases h with
       | sorted f ps x c h₁ h₂ h₃ h₄ h₅ h₆ => exact .substituted (.sorted f ps x c h₁ h₂ h₃ h₄ h₅ h₆)
-      | unnormal f ps a h₁ h₂ h₃ h₄ h₅ _ => exact .substituted (.unnormal f ps a h₁ h₂ h₃ h₄ h₅)
+      | unnormal f ps a h₁ h₂ h₃ h₄ h₅ _ h₇ =>
+          exact .substituted (.unnormal f ps a h₁ h₂ h₃ h₄ h₅ h₇)
 
-/-- **The gap `reducible` as main stated it gives the narrowed one**: the narrowing adds only the
-premise `¬ ResolvedCase` to the residual case `unnormal`. -/
+/-- **The gap `reducible` as main stated it gives the narrowed one**: the narrowing adds only a
+premise to the residual case `unnormal`, that a case of the table has an argument pattern not at
+heads that renaming keeps. -/
 example {registry : GRuleRegistry Sig}
     (old : ∀ {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig}
       {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}

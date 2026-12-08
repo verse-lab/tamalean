@@ -137,6 +137,7 @@ public import Tamalean.Core.Search.CompletenessInduction
 public import Tamalean.Core.Search.EncodedMatch
 public import Tamalean.Core.Search.RenamedNormal
 public import Tamalean.Core.Search.RenamingKeeps
+public import Tamalean.Core.Search.HeadsKeptMatch
 public import Tamalean.Core.Search.SearchUnmarked
 public import Tamalean.Core.Search.NormalHeads
 public import Tamalean.Core.Search.NormalOrigins

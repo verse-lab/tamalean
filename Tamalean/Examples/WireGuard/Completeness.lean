@@ -416,7 +416,8 @@ normal-form pattern of one of the carrier's tables, or at a head a graph source 
 `tabled`, which the frontend proves for every model: `registry_tableHeadsTabled`); the entries of
 WireGuard's tables bring none.  So over WireGuard's data the gap
 `CarrierGaps.reducible` is asked only at the cases eager substitution leaves
-(`SubstitutedResidual`). -/
+(`SubstitutedResidual`), and of these only at a sorted metavariable whose sort condition is a
+residual case of the sort conditions (`reducibleResidual_sort`). -/
 
 /-- **Over WireGuard's data a residual case of a normal-form condition is one eager substitution
 leaves** (`ReducibleResidual.substituted_of_tables`): neither a condition up to the arrangement of
@@ -448,16 +449,35 @@ example : rewritingVariant registry.theory [.func .exp [.const "g", .metaVar ⟨
     [.func .exp [.const "g", .metaVar ⟨0⟩], .func .mult [.metaVar ⟨3⟩, .fresh 4]] = true := by
   decide +kernel
 
-/-- Where a residual case `unnormal` is left: no case of the table that the check's values take
-matches the resolved arguments, as where a case's argument pattern reads the order of a product's
-factors.  The argument patterns of the cases of WireGuard's tables, those of `exp` and of `verify`,
-apply neither `mult` nor `inv`: they are metavariables, `one`, `DH-neutral`, `exp(?0, ?1)` and
-`aead(?0, ?1, ?3, ?2)`. -/
+/-- The argument patterns of the cases of WireGuard's tables, those of `exp` and of `verify`: they
+are metavariables, `one`, `DH-neutral`, `exp(?0, ?1)` and `aead(?0, ?1, ?3, ?2)`, and apply
+neither `mult` nor `inv`. -/
 example : (registry.theory.variants.flatMap fun V => V.cases.flatMap (·.args)).eraseDups =
     [.metaVar ⟨0⟩, .func .one [], .func .DH_neutral [], .metaVar ⟨1⟩,
       .func .exp [.metaVar ⟨0⟩, .metaVar ⟨1⟩], .metaVar ⟨2⟩,
       .func .aead [.metaVar ⟨0⟩, .metaVar ⟨1⟩, .metaVar ⟨3⟩, .metaVar ⟨2⟩], .metaVar ⟨3⟩] := by
   decide +kernel
+
+/-- **Every argument pattern of the cases of WireGuard's tables is at heads where the carrier keeps
+a normal application under renaming** (`headsKept`): `one` and `DH-neutral` are nullary, the
+carrier is argument-wise at `aead`, and `exp` is the head of the normal-form pattern of its own
+table, where the certificate's law `GTheory.TableHeadsKept` says so. -/
+theorem tablesHeadsKept : ∀ V ∈ registry.theory.variants, ∀ c ∈ V.cases, ∀ q ∈ c.args,
+    headsKept registry.theory q = true := by
+  have h : (registry.theory.variants.all fun V => V.cases.all fun c =>
+      c.args.all (headsKept registry.theory)) = true := by
+    decide +kernel
+  simpa only [List.all_eq_true] using h
+
+/-- **On WireGuard's data a residual case of a normal-form condition is one of the sort
+conditions**: eager substitution leaves only a sorted metavariable defined by an application
+(`SubstitutedResidual.sorted`), since the residual case `unnormal` asks for an argument pattern of
+a table that is not at heads that renaming keeps, and WireGuard's tables have none
+(`tablesHeadsKept`, `SubstitutedResidual.sortResidual_of_headsKept`). -/
+theorem reducibleResidual_sort {ctx : Ctx protocolSig}
+    (h : ReducibleResidual registry D.graphSources ctx) :
+    ∃ c, Constraint.termCondition c ∈ ctx ∧ SortResidual registry ctx c :=
+  (reducibleResidual_substituted h).sortResidual_of_headsKept tablesHeadsKept
 
 /-- **WireGuard's criteria are in the scope**: the built-in criteria over Diffie–Hellman, with their
 forbidden patterns, and a search that substitutes definitions as soon as it has them. -/
