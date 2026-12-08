@@ -412,6 +412,12 @@ inductive EqsFrom (registry : GRuleRegistry Sig) (ctx : Ctx Sig) :
         (afterDefs registry.theory ctx r) u v = true →
       (E = [(u, v)] ∨ ∃ f as bs, u = .func f as ∧ v = .func f bs ∧ E = as.zip bs) →
       EqsFrom registry ctx b E
+  /-- The definition of `?x` by a new metavariable `?k` times `s`, by the operation `f` of a group
+  the carrier records, where the data of the change of variables pass the shape tests of the scope
+  (`changeVar`). -/
+  | changeVar {x k : TermMetaId} {f : Sig.FunSym} {s : Sig.GTermPattern} :
+      (Reduction.changeVar x f s).dataPasses ShapeTest.scope = true →
+      EqsFrom registry ctx true [(.metaVar x, .func f [.metaVar k, s])]
 
 /-- **Where a normal-form condition of a piece comes from**, in the context `ctx`: a normal-form
 pattern of the case `c` of a split by variants.  The condition on a construction node's conclusion
@@ -1698,7 +1704,8 @@ theorem variantCondition_normalShapedB {registry : GRuleRegistry Sig}
 /-! ## The replacements
 
 A reduction of an equational theory can drop a constraint of its context and put in front what
-implies it: `solveFor` replaces an equation of a group by the definition it solves for,
+implies it: `solveFor` replaces an equation of a group by the definition it solves for, `root`
+one by its root,
 `defVariants` a definition and `sortVariants` a sort condition by the cases of a table of
 variants, and `nameTerm` a sort condition on a group term by the condition on a new metavariable
 with the equation of the term with it.  Such a case is no piece in front of its context and no rewrite of it.  It is a third
@@ -1903,6 +1910,14 @@ theorem nameTerm_eq_none (hg : registry.theory.groups = [])
     {c : GTermCondition Sig.toGTermSignature} :
     checkNameTermReduction registry next ctx c = none := by
   simp [checkNameTermReduction, hg]
+
+theorem changeVar_eq_none (hg : registry.theory.groups = []) {x : TermMetaId} {f : Sig.FunSym}
+    {s : Sig.GTermPattern} : checkChangeVarReduction registry next ctx x f s = none := by
+  simp [checkChangeVarReduction, hg]
+
+theorem root_eq_none (hg : registry.theory.groups = []) {l r a b : Sig.GTermPattern} {g : Nat} :
+    checkRootReduction registry next ctx l r a b g = none := by
+  simp [checkRootReduction, hg]
 
 theorem variants_eq_none (hv : registry.theory.variants = []) {l r : Sig.GTermPattern} :
     checkVariantsReduction registry next ctx l r = none := by

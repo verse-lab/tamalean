@@ -9,6 +9,7 @@ import Tamalean.Core.Normalized.ConstraintNormalSound
 import Tamalean.Core.Proof.Checker.SubstituteSound
 import Tamalean.Core.Proof.Checker.DefVariantsSound
 import Tamalean.Core.Proof.Checker.SolveForSound
+import Tamalean.Core.Proof.Checker.GroupMovesSound
 
 /-!
 # The substitution and the replacements keep the recorded splits
@@ -881,6 +882,37 @@ theorem splitsHeld_solveFor {l r : Sig.GTermPattern} {x : TermMetaId} {t : Sig.G
       rw [hav, hbv] at hxt
       exact eq_of_isEquationOf hke (hback θ hxt)
 
+/-- **The root of a group equation keeps every recorded split**: the root implies the equation it
+drops, by the group's law (`SymbolGroup.Law.pow_unit`). -/
+theorem splitsHeld_root {l r a b : Sig.GTermPattern} {g : Nat}
+    (h : checkRootReduction registry next ctx l r a b g = some cases) (hc : c ∈ cases)
+    (hs : SplitsHeld registry.theory ctx ps) (hk : RecordMetasKept ps ctx c.2) :
+    SplitsHeld registry.theory c.2 ps := by
+  obtain ⟨rfl, -, n, rfl, G, hG, -, hcmp⟩ := checkRootReduction_cases h
+  rw [List.mem_singleton.mp hc] at hk ⊢
+  have hlaw := (registry.theory.groups_sound G hG).1
+  have hcg : SymbolGroup.Congruence registry.theory.normTerm := registry.theory.normFunc_congr
+  have hback : ∀ θ : Sig.TermValuation,
+      registry.theory.normTerm (a.eval θ) = registry.theory.normTerm (b.eval θ) →
+      registry.theory.normTerm (l.eval θ) = registry.theory.normTerm (r.eval θ) := fun θ hab =>
+    hlaw.eq_of_div_eq_unit hcg
+      ((hcmp θ).trans (hlaw.pow_unit hcg (hlaw.div_eq_unit hcg hab) (n + 1)))
+  obtain ⟨a', b', ha, hav, hbv⟩ := eqTerm_toNormal_values registry.theory a b
+  refine splitsHeld_of_implied hs hk (fun p hp => ?_) [(a', b')] (fun e he => ?_)
+    fun u v huv => ?_
+  · exact List.mem_append_right _
+      (List.mem_filter.mpr ⟨hp, by simp [isEquationOf_irreducible]⟩)
+  · rw [List.mem_singleton.mp he]
+    refine mem_ctxEqPairs_of_mem _ (List.mem_append_left _ ?_)
+    rw [List.map_singleton, ha]
+    exact List.mem_singleton_self _
+  · cases hke : isEquationOf l r (.formula (.atom true (.mEq u v)))
+    · exact .inl (List.mem_append_right _ (List.mem_filter.mpr ⟨huv, by simp [hke]⟩))
+    · refine .inr fun θ hθ => ?_
+      have hab := hθ (a', b') List.mem_cons_self
+      rw [hav, hbv] at hab
+      exact eq_of_isEquationOf hke (hback θ hab)
+
 /-- **The evaluation of a definition by variants keeps every recorded split**: the case's
 equations of the arguments and side equations give the application the definition resolves to
 the value of the variant's result (`variant_result_of_eqs`), which the case equates with the
@@ -996,7 +1028,7 @@ end Replacements
 
 /-- **A case of a reduction that replaces constraints of its context keeps every recorded split**,
 where a case of a move brings in no metavariable of a recorded split that its context does not
-have free (`SplitMoves.fresh`): the four replacements (`Reduction.isReplacement`). -/
+have free (`SplitMoves.fresh`): the five replacements (`Reduction.isReplacement`). -/
 theorem SplitMoves.replace_of_fresh {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
     {ctx₀ : Ctx Sig} (ht : TableLaws registry)
     (hfresh : ∀ {l : OpenLeaf Sig} {r : Reduction Sig} {cs : List (Supply × Ctx Sig)}
@@ -1028,6 +1060,9 @@ theorem SplitMoves.replace_of_fresh {registry : GRuleRegistry Sig} {D : Criteria
   case nameTerm cond =>
     simp only [checkReductionFromR] at h
     exact splitsHeld_nameTerm (cases := cs') h hc' ih hk
+  case root l₀ r₀ a b g =>
+    simp only [checkReductionFromR] at h
+    exact splitsHeld_root (cases := cs') h hc' ih hk
   all_goals cases hrep
 
 /-- **The moves keep the recorded splits where they bring in no metavariable of one that their

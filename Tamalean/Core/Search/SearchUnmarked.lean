@@ -260,7 +260,8 @@ theorem unm_of_groupSolveMove? {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {n
     · cases h
   · cases h
 
-/-- The naming of a sorted group term is no marking (`nameTermMoves`). -/
+/-- The linear moves in a group and the naming of a sorted group term are no marking
+(`linearMoves`, `nameTermMoves`). -/
 theorem unm_of_nameTermMove? {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {next : Supply}
     {m : Reduction Sig × List (Supply × Ctx Sig)}
     (h : nameTermMove? registry ctx next = some m) :
@@ -268,12 +269,13 @@ theorem unm_of_nameTermMove? {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {nex
   unfold nameTermMove? at h
   obtain ⟨r, -, h⟩ := List.exists_of_findSome?_eq_some h
   cases r <;> simp only at h <;> try cases h
-  split at h
-  · split at h
+  all_goals
+    split at h
+    · split at h
+      · cases h
+      · cases h
+        rfl
     · cases h
-    · cases h
-      rfl
-  · cases h
 
 theorem unm_of_evaluationMove? {registry : GRuleRegistry Sig}
     {ctx : Ctx Sig} {next : Supply} {m : Reduction Sig × List (Supply × Ctx Sig)}

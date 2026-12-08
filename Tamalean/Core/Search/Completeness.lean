@@ -1854,10 +1854,18 @@ Tamarin applies a unifier to the whole system.  The cases left:
   (`Examples/WireGuard/Completeness.lean`).
 * **`coefficients`**: in every group of `t`'s head, every unsorted metavariable `?y` of `t` stays in
   both normal forms the search reads its solutions off, of `?y·t·?x⁻¹` and of `?y·?x·t⁻¹`: its
-  coefficient is not `1` or `-1` (`isFresh(?2)` with `?0·?0·?1·?1·?1 = ?2`).  Solving such an
-  equation takes a change of variables and a root in the group, a move the search does not have;
-  the splits of two atoms and the counting closers answer many such leaves
-  (`splitGroupAtoms`, `groupConflict`, `atomConflict`). -/
+  coefficient is not `1` or `-1`; and in every torsion-free group of `t`'s head, the search has no
+  linear move on the equation (`linearMove`).  Where two unsorted metavariables are atoms of the
+  normal form of `t·?x⁻¹`, a change of variables, a step of Euclid's algorithm on their
+  coefficients, is a move (`acceptedMoves_ne_nil_of_linearMove`): from `isFresh(?2)` with
+  `?0·?0·?1·?1·?1 = ?2`, `?0 = ?3·?1⁻¹` leaves `?3·?3·?1 = ?2`, which `solveFor` solves for `?1`.
+  (Where one is, the root, the other move, needs its coefficient to divide `?x`'s, `±1`.)  What is
+  left: no unsorted metavariable is such an atom (`?y` only inside another atom, as in
+  `h(?y)·~1 = ?x`), one is defined or occurs inside another atom too, or one is, alone, and its
+  coefficient does not divide another atom's (`isFresh(?2)` with `?0·?0·~1 = ?2`), where the splits
+  of two atoms and the counting closers answer many leaves (`splitGroupAtoms`, `groupConflict`,
+  `atomConflict`); and every group that is not torsion-free, as xor's is not, though there every
+  coefficient is `0` or `1`. -/
 inductive GroupUnsolved (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (x : TermMetaId)
     (t : Sig.GTermPattern) : Prop where
   | arity (G : SymbolGroup Sig.toGTermSignature) : G ∈ registry.theory.groups →
@@ -1867,6 +1875,10 @@ inductive GroupUnsolved (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (x : Term
       groupSorted registry ctx y = false →
       y ∈ (normPat registry.theory (G.divP (.func G.op [.metaVar y, t]) (.metaVar x))).metas ∧
       y ∈ (normPat registry.theory (G.divP (.func G.op [.metaVar y, .metaVar x]) t)).metas) →
+      (∀ G ∈ registry.theory.groups, G.headed t = true → registry.theory.torsionFree G = true →
+        ∀ l r, Constraint.eqTerm l r ∈ ctx → isEquationOf t (.metaVar x) (.eqTerm l r) = true →
+        linearMove registry.theory (groupSorted registry ctx)
+          (hasDef (ctxDefs registry.theory ctx)) G l r = none) →
       GroupUnsolved registry ctx x t
 
 /-- **What the search's moves and closers leave of a sort condition `c` an open leaf fails**
@@ -1890,12 +1902,13 @@ condition on an application of a group's symbol is named (`acceptedMoves_ne_nil_
   symbol of a group the carrier records, which the search does not solve (`GroupUnsolved`).
   The definition is an equation of the leaf: one read off an equation between argument-wise
   applications is decomposed first.  Where an unsorted metavariable has coefficient `1` or `-1` in
-  it, the search's solution for it is a move (`acceptedMoves_ne_nil_of_groupSolution`).  What is
-  left: the group's operation is not binary or its inverse not unary; or no unsorted metavariable
-  of the definition has coefficient `1` or `-1` (`isFresh(?2)` with `?0·?0·?1·?1·?1 = ?2`), where
-  the splits of two atoms (`splitGroupAtoms`) and the counting closers (`groupConflict`,
-  `atomConflict`) answer many leaves, and the example has no move
-  (`Test/Checker/GroupMoves.lean`).
+  it, the search's solution for it is a move (`acceptedMoves_ne_nil_of_groupSolution`), and in a
+  torsion-free group so is a change of variables or a root (`acceptedMoves_ne_nil_of_linearMove`).
+  What is left: the group's operation is not binary or its inverse not unary; or no unsorted
+  metavariable of the definition has coefficient `1` or `-1` and the search has no linear move on
+  the equation (`isFresh(?2)` with `?0·?0·~1 = ?2`, where `2` does not divide `1`), where the
+  splits of two atoms (`splitGroupAtoms`) and the counting closers (`groupConflict`,
+  `atomConflict`) answer many leaves (`Test/Checker/GroupMoves.lean`).
 * **`otherHead`**: the term is an application, with arguments, of a constructor with no table the
   search splits on, of no group the carrier records, and with a table, if any, with a case whose
   result may have no head.  Over WireGuard's carrier there is no such symbol
@@ -1960,7 +1973,7 @@ the search splits on, as an equation of the leaf as it stands, its evaluation is
   metavariables, defined by an application, which the search does not substitute.  Its sort
   condition `c` fails too, and is a residual case of the sort conditions (`SortResidual`): the
   other cases have a move or a closer (`sort_residual_of_unmet`).  Example:
-  `irreducible (exp(?2, ?6))` with `isFresh(?2)` and `?0·?0·?1·?1·?1 = ?2`, where `?2` is defined
+  `irreducible (exp(?2, ?6))` with `isFresh(?2)` and `?0·?0·~1 = ?2`, where `?2` is defined
   by a group term (`SortResidual.groupDefined`).  A definition read off an equation between pairs,
   `isFresh(?0)` with `<exp(?2, ?3), ?1> = <?0, ?1>`, is no longer one: the search decomposes that
   equation (`acceptedMoves_ne_nil_of_unequated`).
@@ -2242,8 +2255,8 @@ left.  Each case is one of these failing:
 * **`sorted`**: a side of an equation the leaf fails has a sorted metavariable `?x` defined by an
   application, which the search does not substitute, and whose sort condition `c` the leaf does
   not meet is a residual case of the sort conditions (`SortResidual`; the other cases have a move
-  or a closer, `sort_residual_of_unmet`): `isFresh(?2)` with `?0·?0·?1·?1·?1 = ?2` and an
-  equation that fails and mentions `?2`.
+  or a closer, `sort_residual_of_unmet`): `isFresh(?2)` with `?0·?0·~1 = ?2` and an equation
+  that fails and mentions `?2`.
 * **`base`**: in every description of the carrier as ground equations over a base with heads `B`
   (`GroundHeads`), an equation of the leaf fails at one of `B`'s heads (`BaseEquation`).  Over
   WireGuard's carrier, Diffie–Hellman's `exp`, `mult`, `inv`, `one` and `DH-neutral`
@@ -2355,8 +2368,7 @@ structure CarrierGaps (registry : GRuleRegistry Sig) : Prop where
   conditions at that pattern (`CoveredModulo.substitutedResidual`).  What is left is the move at
   each residual case (`EquationResidual`):
   * `sorted`: a side has a sorted metavariable defined by an application whose sort condition is
-    a residual case of the sort conditions (`SortResidual`; `isFresh(?2)` with
-    `?0·?0·?1·?1·?1 = ?2`);
+    a residual case of the sort conditions (`SortResidual`; `isFresh(?2)` with `?0·?0·~1 = ?2`);
   * `base`: in every description of the carrier as ground equations over a base, an equation
     fails at one of the base's heads (`BaseEquation`): on WireGuard's carrier, at `exp`, `mult`,
     `inv`, `one` or `DH-neutral` (`Examples/WireGuard/Completeness.lean`), no longer at `verify`,
@@ -2382,9 +2394,10 @@ structure CarrierGaps (registry : GRuleRegistry Sig) : Prop where
     (`CoveredModulo.substitutedResidual`).
   Over a carrier argument-wise at every constructor the field is proved
   (`movesAt_equation_of_argwise`).  Discharged by progress at Diffie–Hellman's heads, the
-  change of variables in a group, a path invariant for the splits at the ground heads with the
-  occurs check below the heads the leaf does not mark irreducible, and the moves at the residual
-  cases of the normal-form conditions. -/
+  linear moves in a group that is not torsion-free or where a coefficient does not divide another,
+  a path invariant for the splits at the ground heads with the occurs check below the heads the
+  leaf does not mark irreducible, and the moves at the residual cases of the normal-form
+  conditions. -/
   equation : ∀ {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig}
     {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
     {F : DeductionOrder.FreshRequirements registry R.deduction.deduction},
@@ -2405,13 +2418,16 @@ structure CarrierGaps (registry : GRuleRegistry Sig) : Prop where
   (`nameTerm`).  What is left is the move at each residual case (`SortResidual`): a sorted
   metavariable defined by a group term that the search does not solve (`GroupUnsolved`: the
   group's symbols are off the arities 2 and 1, or no unsorted metavariable has coefficient `1` or
-  `-1`, as in `isFresh(?2)` with `?0·?0·?1·?1·?1 = ?2`, which has no move), where an unsorted
-  metavariable of coefficient `±1` in an equation of the leaf gives the search's solution, a move
-  (`acceptedMoves_ne_nil_of_groupSolution`), and a definition read off an equation between
-  argument-wise applications is decomposed first (`acceptedMoves_ne_nil_of_unequated`); and a head
-  with arguments with neither a table nor a group, of which WireGuard's carrier has none.  Over a carrier argument-wise at every constructor there is no residual case
-  (`movesAt_sort_of_argwise`).  Discharged by progress at Diffie–Hellman's heads and the change
-  of variables in a group. -/
+  `-1` and the search has no linear move on the equation, as in `isFresh(?2)` with
+  `?0·?0·~1 = ?2`), where an unsorted metavariable of coefficient `±1` in an equation of the leaf
+  gives the search's solution, a move (`acceptedMoves_ne_nil_of_groupSolution`), in a torsion-free
+  group a change of variables is one (`acceptedMoves_ne_nil_of_linearMove`;
+  `?0·?0·?1·?1·?1 = ?2`), and a definition read off an equation between argument-wise
+  applications is decomposed first (`acceptedMoves_ne_nil_of_unequated`); and a head with
+  arguments with neither a table nor a group, of which WireGuard's carrier has none.  Over a
+  carrier argument-wise at every constructor there is no residual case
+  (`movesAt_sort_of_argwise`).  Discharged by progress at Diffie–Hellman's heads and the linear
+  moves in a group that is not torsion-free or where a coefficient does not divide another. -/
   sort : ∀ {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig}
     {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
     {F : DeductionOrder.FreshRequirements registry R.deduction.deduction},
@@ -2439,7 +2455,7 @@ structure CarrierGaps (registry : GRuleRegistry Sig) : Prop where
   * `substituted`, `sorted`: a sorted metavariable of the condition, or of the definition of one of
     its metavariables, defined by an application, which the search does not substitute, whose sort
     condition is a residual case of the sort conditions (`SortResidual`; `irreducible (exp(?2, ?6))`
-    with `isFresh(?2)` and `?0·?0·?1·?1·?1 = ?2`);
+    with `isFresh(?2)` and `?0·?0·~1 = ?2`);
   * `substituted`, `unnormal`: with the definitions substituted as far as the search substitutes
     them, an argument whose resolution, read with the check's names, is no normal form, at a table
     with an argument pattern at a head where the carrier is not known to keep a normal application
@@ -7332,11 +7348,14 @@ as a move (`acceptedMoves_ne_nil_of_unequated`).  Where that equation, `?x = t`,
 is binary with a unary inverse, and an unsorted metavariable `?y` of `t` has coefficient `1` or
 `-1`, the equation is not a definition of an unsorted metavariable (`?x` is sorted), nor one of
 equal open terms (`t` is its own normal form, `openEq_eq_false_of_normal`), so the search solves it
-for `?y` (`acceptedMoves_ne_nil_of_groupSolution`). -/
+for `?y` (`acceptedMoves_ne_nil_of_groupSolution`); where the group is torsion-free and the search
+has a linear move on the equation, a change of variables or a root, that is a move
+(`acceptedMoves_ne_nil_of_linearMove`), since neither side of the equation is an unsorted
+metavariable. -/
 theorem groupUnsolved_of_noMove {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
     {ctx : Ctx Sig} {memo : Memo Sig} {next : Supply}
     (hsearch : SearchFacts registry) (hL : registry.theory.ConstructionLaws)
-    (hK : registry.theory.NamesKept) (hsh : Passes ShapeTest.scope ctx)
+    (hK : registry.theory.NamesKept) (hb : next.Bounds ctx) (hsh : Passes ShapeTest.scope ctx)
     (hn : Ctx.Normal registry.theory ctx) (hm : acceptedMoves registry D ctx memo next = [])
     {x : TermMetaId} (hx : x ∈ atomMetas ctx) (h : Sig.FunSym) (bs : List Sig.GTermPattern)
     (hd : defsSubst (ctxDefs registry.theory ctx) x = .func h bs)
@@ -7347,44 +7366,85 @@ theorem groupUnsolved_of_noMove {registry : GRuleRegistry Sig} {D : CriteriaData
   · -- the definition is read off an equation between argument-wise applications, which the
     -- search decomposes
     exact (acceptedMoves_ne_nil_of_unequated hn hd (.inr hg) heq hm).elim
+  by_cases har : ∃ G ∈ registry.theory.groups, G.headed (.func h bs) = true ∧
+      (Sig.funArity G.op ≠ 2 ∨ ∃ i, G.inv = some i ∧ Sig.funArity i ≠ 1)
+  · obtain ⟨G, hG, hhd, har⟩ := har
+    exact .arity G hG hhd har
+  simp only [not_exists, not_and, not_or, ne_eq, not_not] at har
+  have hxs : groupSorted registry ctx x = true := groupSorted_of_mem_atomMetas hx
+  obtain ⟨d, hd, hde⟩ := heq
+  have hpl := hsh _ hd
+  simp only [isEquationOf, Bool.or_eq_true, beq_iff_eq] at hde
+  -- the equation is no definition of an unsorted metavariable, nor one of equal open terms
+  have hopen : ∀ a b, d = Constraint.eqTerm a b → openEq registry.theory a b = false := by
+    intro a b hab
+    subst hab
+    rw [Constraint.passes_eqTerm, Bool.and_eq_true] at hpl
+    rcases hde with he | he <;> simp only [Constraint.eqTerm, Constraint.formula.injEq,
+      NNFFormula.atom.injEq, FormulaAtom.mEq.injEq, true_and] at he <;> obtain ⟨rfl, rfl⟩ := he
+    · exact openEq_eq_false_of_normal hK hL (hn _ hd)
+        ⟨GTermPattern.constructorOnly_of_scope hpl.1, GTermPattern.wellFormed_of_scope hpl.1⟩
+        ⟨GTermPattern.constructorOnly_of_scope hpl.2, GTermPattern.wellFormed_of_scope hpl.2⟩
+        (.inr ⟨⟨h, bs, rfl⟩, ⟨x, rfl⟩⟩)
+    · exact openEq_eq_false_of_normal hK hL (hn _ hd)
+        ⟨GTermPattern.constructorOnly_of_scope hpl.1, GTermPattern.wellFormed_of_scope hpl.1⟩
+        ⟨GTermPattern.constructorOnly_of_scope hpl.2, GTermPattern.wellFormed_of_scope hpl.2⟩
+        (.inl ⟨⟨x, rfl⟩, ⟨h, bs, rfl⟩⟩)
   by_cases hco : ∀ G ∈ registry.theory.groups, G.headed (.func h bs) = true →
       ∀ y ∈ (GTermPattern.func h bs).metas, groupSorted registry ctx y = false →
       y ∈ (normPat registry.theory
         (G.divP (.func G.op [.metaVar y, .func h bs]) (.metaVar x))).metas ∧
       y ∈ (normPat registry.theory
         (G.divP (.func G.op [.metaVar y, .metaVar x]) (.func h bs))).metas
-  · exact .coefficients hco
+  · by_cases hlin : ∀ G ∈ registry.theory.groups, G.headed (.func h bs) = true →
+        registry.theory.torsionFree G = true →
+        ∀ l r, Constraint.eqTerm l r ∈ ctx →
+          isEquationOf (.func h bs) (.metaVar x) (.eqTerm l r) = true →
+          linearMove registry.theory (groupSorted registry ctx)
+            (hasDef (ctxDefs registry.theory ctx)) G l r = none
+    · exact .coefficients hco hlin
+    -- the search's linear move on the equation is a move
+    exfalso
+    simp only [not_forall] at hlin
+    obtain ⟨G, hG, hhd, htf, l, r, hlr, hiseq, hlm⟩ := hlin
+    obtain ⟨m, hm'⟩ := Option.ne_none_iff_exists'.mp hlm
+    have har' := har G hG hhd
+    have hsides : (l = .func h bs ∧ r = .metaVar x) ∨ (l = .metaVar x ∧ r = .func h bs) := by
+      simp only [isEquationOf, Bool.or_eq_true, beq_iff_eq, Constraint.eqTerm,
+        Constraint.formula.injEq, NNFFormula.atom.injEq, FormulaAtom.mEq.injEq, true_and] at hiseq
+      exact hiseq
+    have hpl' := hsh _ hlr
+    rw [Constraint.passes_eqTerm, Bool.and_eq_true] at hpl'
+    refine acceptedMoves_ne_nil_of_linearMove hsearch hL hb hsh hG htf har'.1 har'.2 hlr
+      ?_ ?_ ?_ ?_ hm' hm
+    · rcases hsides with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;> simp [isDefinition, hxs]
+    · exact openEq_eq_false_of_normal hK hL (hn _ hlr)
+        ⟨GTermPattern.constructorOnly_of_scope hpl'.1, GTermPattern.wellFormed_of_scope hpl'.1⟩
+        ⟨GTermPattern.constructorOnly_of_scope hpl'.2, GTermPattern.wellFormed_of_scope hpl'.2⟩
+        (by rcases hsides with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
+            · exact .inr ⟨⟨h, bs, rfl⟩, ⟨x, rfl⟩⟩
+            · exact .inl ⟨⟨x, rfl⟩, ⟨h, bs, rfl⟩⟩)
+    · rcases hsides with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;> simp [hhd]
+    · intro y hy
+      have hxy : x ≠ y := fun h' => by rw [h', hy] at hxs; cases hxs
+      rcases hsides with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
+      · exact ⟨fun h' => (by cases h'), fun h' => hxy (by cases h'; rfl)⟩
+      · exact ⟨fun h' => hxy (by cases h'; rfl), fun h' => (by cases h')⟩
   simp only [not_forall, not_and_or] at hco
   obtain ⟨G, hG, hhd, y, hy, hys, hsol⟩ := hco
-  by_cases har : Sig.funArity G.op ≠ 2 ∨ ∃ i, G.inv = some i ∧ Sig.funArity i ≠ 1
-  · exact .arity G hG hhd har
-  simp only [not_or, not_exists, not_and, ne_eq, not_not] at har
+  have har := har G hG hhd
   exfalso
-  obtain ⟨d, hd, hde⟩ := heq
-  have hxs : groupSorted registry ctx x = true := groupSorted_of_mem_atomMetas hx
   have hxy : GTermPattern.metaVar x ≠ (.metaVar y : Sig.GTermPattern) := fun h' => by
     cases h'
     rw [hxs] at hys
     cases hys
-  have hpl := hsh _ hd
-  simp only [isEquationOf, Bool.or_eq_true, beq_iff_eq] at hde
   have hfx : GTermPattern.func h bs ≠ (.metaVar y : Sig.GTermPattern) := fun h' => by cases h'
   rcases hde with rfl | rfl
-  · rw [Constraint.passes_eqTerm, Bool.and_eq_true] at hpl
-    refine acceptedMoves_ne_nil_of_groupSolution hsearch hL hsh hG har.1 har.2 hd
-      (by simp [isDefinition, hxs])
-      (openEq_eq_false_of_normal hK hL (hn _ hd)
-        ⟨GTermPattern.constructorOnly_of_scope hpl.1, GTermPattern.wellFormed_of_scope hpl.1⟩
-        ⟨GTermPattern.constructorOnly_of_scope hpl.2, GTermPattern.wellFormed_of_scope hpl.2⟩
-        (.inr ⟨⟨h, bs, rfl⟩, ⟨x, rfl⟩⟩))
+  · refine acceptedMoves_ne_nil_of_groupSolution hsearch hL hsh hG har.1 har.2 hd
+      (by simp [isDefinition, hxs]) (hopen _ _ rfl)
       (by simp [hhd]) (List.mem_append_left _ hy) hys hfx hxy hsol.symm hm
-  · rw [Constraint.passes_eqTerm, Bool.and_eq_true] at hpl
-    refine acceptedMoves_ne_nil_of_groupSolution hsearch hL hsh hG har.1 har.2 hd
-      (by simp [isDefinition, hxs])
-      (openEq_eq_false_of_normal hK hL (hn _ hd)
-        ⟨GTermPattern.constructorOnly_of_scope hpl.1, GTermPattern.wellFormed_of_scope hpl.1⟩
-        ⟨GTermPattern.constructorOnly_of_scope hpl.2, GTermPattern.wellFormed_of_scope hpl.2⟩
-        (.inl ⟨⟨x, rfl⟩, ⟨h, bs, rfl⟩⟩))
+  · refine acceptedMoves_ne_nil_of_groupSolution hsearch hL hsh hG har.1 har.2 hd
+      (by simp [isDefinition, hxs]) (hopen _ _ rfl)
       (by simp [hhd]) (List.mem_append_right _ hy) hys hxy hfx hsol hm
 
 /-- **A sort condition an open leaf records and does not meet is a residual case, or the leaf has
@@ -7553,7 +7613,7 @@ theorem sort_residual_of_unmet {registry : GRuleRegistry Sig} {D : CriteriaData 
           | isFresh p => simp only [condPattern] at hp; subst hp; rfl
           | isConst p => simp only [condPattern] at hp; subst hp; rfl
         exact .groupDefined c x h bs hp hd' hg
-          (groupUnsolved_of_noMove hsearch hL hK hsh hn hm hxa h bs hd' hg)
+          (groupUnsolved_of_noMove hsearch hL hK hb hsh hn hm hxa h bs hd' hg)
       refine .otherHead c h as hq has hcon hwf.1 hu (by simpa using hs) ?_ hvh'
       simpa [hhead _ h as bs] using hg
 

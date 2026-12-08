@@ -34,6 +34,13 @@ theorem divP_eval (G : SymbolGroup TSig) (a b : GTermPattern TSig) (tv : TermVal
   unfold divP mulT invT
   cases G.inv <;> simp [GTermPattern.eval, GTermPattern.evalList]
 
+/-- A power of a pattern evaluates to the power of its value. -/
+theorem powP_eval (G : SymbolGroup TSig) (a : GTermPattern TSig) (tv : TermValuation TSig) :
+    ∀ n, (G.powP a n).eval tv = G.powT (a.eval tv) n
+  | 0 => by simp [powP, powT, unitT]
+  | n + 1 => by
+      simp [powP, powT, mulT, ← powP_eval G a tv n]
+
 /-- The normalizer is a congruence: applications to arguments with equal normal forms have equal
 normal forms. -/
 def Congruence (nrm : GTerm TSig → GTerm TSig) : Prop :=
@@ -67,6 +74,14 @@ theorem invT_congr (hc : Congruence nrm) {a a' : GTerm TSig} (ha : nrm a = nrm a
 /-- The unit on the right. -/
 theorem Law.unit_right (h : G.Law nrm) (a : GTerm TSig) : nrm (G.mulT a G.unitT) = nrm a :=
   (h.comm _ _).trans (h.unit_left a)
+
+/-- **Every power of the unit is the unit.** -/
+theorem Law.pow_unit (h : G.Law nrm) (hc : Congruence nrm) {a : GTerm TSig}
+    (ha : nrm a = nrm G.unitT) : ∀ n, nrm (G.powT a n) = nrm G.unitT
+  | 0 => rfl
+  | n + 1 => by
+      rw [powT, mulT_congr hc ha (h.pow_unit hc ha n)]
+      exact h.unit_left _
 
 /-- **A product that is `a` makes its left factor `a` divided by the right one**: from `p·q = a`,
 `a·q⁻¹ = (p·q)·q⁻¹ = p·(q·q⁻¹) = p·1 = p`. -/

@@ -12,11 +12,12 @@ import Tamalean.Theories
 meta import Tamalean.Theories
 
 /-!
-# Torsion-free groups, and the naming of a sorted group term
+# Torsion-free groups, the naming of a sorted group term, and linear moves
 
-The carrier's record of its torsion-free groups (`GTheory.torsionFree`), `Reduction.nameTerm`
-(`Tamalean/Engine/Proof/Checker/GroupMoves.lean`) and the search's move with it
-(`Search.nameTermMove?`).  On `Keys`, a model over Tamarin's Diffie–Hellman theory, and `Pads`, one
+The carrier's record of its torsion-free groups (`GTheory.torsionFree`), `Reduction.nameTerm`,
+`Reduction.changeVar` and `Reduction.root` (`Tamalean/Engine/Proof/Checker/GroupMoves.lean`) and
+the search's moves with them (`Search.nameTermMove?`, `Search.linearMove`).  On `Keys`, a model over
+Tamarin's Diffie–Hellman theory, and `Pads`, one
 over xor:
 
 1. **the carrier's record**: the group of exponents is torsion-free, through the destructor layer
@@ -25,10 +26,12 @@ over xor:
 2. **the reduction**, by the kernel, and what it rejects;
 3. **the search** on the roadmap's examples, each pinned to what happens: `isFresh(?x·?y)` is
    solved by naming and `solveFor`, and under xor `isFresh(?x ⊕ ~a)` likewise; `?x·?x = ~a` is
-   closed by the divisibility test; `?x·?x = ~a·~a` and `?x·?x·?y·?y·?y = ~a`, whose metavariables
-   all have coefficients other than `±1`, have no move yet; a sorted metavariable defined by a
-   product read off an equation between pairs is solved: the search decomposes the equation,
-   solves the product's equation, and substitutes the solution;
+   closed by the divisibility test; `?x·?x = ~a·~a` is solved by its root, and
+   `?x·?x·?y·?y·?y = ~a`, whose metavariables all have coefficients other than `±1`, by a change of
+   variables and `solveFor`; `?x·?x·~b = ~a` has no linear move, as `2` does not divide `1`, and
+   no other move either; a sorted metavariable defined by a product read off an equation between
+   pairs is solved: the search decomposes the equation, solves the product's equation, and
+   substitutes the solution;
 4. **under Tamarin's ranking** (`Heuristic.tamarinSmart`), which sees the moves of every tier at
    once (`Search.goalMovesAcross`): the naming is ranked with the moves that have no goal in
    Tamarin, whose unification answers a sort condition on a product, not as a split;
@@ -107,6 +110,10 @@ private def twoThree : Ctx S :=
 /-- `?0·?0 = ~1`: no solution. -/
 private def odd : Ctx S := [isFresh (mv 1), eq (multP (mv 0) (mv 0)) (mv 1)]
 
+/-- `?0·?0·~3 = ~2`: one unsorted metavariable, whose coefficient does not divide `~3`'s. -/
+private def oddPlus : Ctx S :=
+  [isFresh (mv 2), eq (multP (multP (mv 0) (mv 0)) (.fresh 3)) (mv 2)]
+
 /-- `isFresh(?0·?1)`: a sorted product. -/
 private def sortedProduct : Ctx S := [isFresh (multP (mv 0) (mv 1))]
 
@@ -141,6 +148,33 @@ example : checkReduction registry sortedProduct (.nameTerm (.isFresh (multP (mv 
     none := by decide +kernel
 example : checkReduction registry [isFresh (hP (mv 0))] (.nameTerm (.isFresh (hP (mv 0)))) =
     none := by decide +kernel
+
+/-- **A change of variables**: `?0 = ?3·?1⁻¹`, at `?3`, the next metavariable, in front of the
+context. -/
+example : (checkReduction registry twoThree (.changeVar ⟨0⟩ .mult (.func .inv [mv 1]))).map
+    (·.map List.length) = some [3] := by decide +kernel
+
+/-- **Rejected**: a change of variables by a symbol that is no group's operation, and one whose
+term mentions the next metavariable. -/
+example : checkReduction registry twoThree (.changeVar ⟨0⟩ .exp (mv 1)) = none := by
+  decide +kernel
+example : checkReduction registry twoThree (.changeVar ⟨0⟩ .mult (mv 3)) = none := by
+  decide +kernel
+
+/-- **A root**: `?0·?0 = ~1·~1` becomes `?0 = ?1`, its square root, since the exponents' group is
+torsion-free. -/
+example : checkReduction registry square
+    (.root (multP (mv 0) (mv 0)) (multP (mv 1) (mv 1)) (mv 0) (mv 1) 2) =
+    some [[eq (mv 0) (mv 1), isFresh (mv 1)]] := by decide +kernel
+
+/-- **Rejected**: a root of the wrong power, and one that is not a power of the root at all
+(`?0·?0 = ~1·~1` is no cube of `?0·~1⁻¹`, and `?0·?0·~1 = ~2` no square). -/
+example : checkReduction registry square
+    (.root (multP (mv 0) (mv 0)) (multP (mv 1) (mv 1)) (mv 0) (mv 1) 3) = none := by
+  decide +kernel
+example : checkReduction registry oddPlus
+    (.root (multP (multP (mv 0) (mv 0)) (.fresh 3)) (mv 2) (mv 0) (mv 2) 2) = none := by
+  decide +kernel
 
 end Reductions
 
@@ -181,11 +215,21 @@ private def run {Sig : GProtocolSignature} (registry : GRuleRegistry Sig)
 #guard ({} : Search.Memo S).freeStep sortedProduct
   (.nameTerm (.isFresh (multP (mv 0) (mv 1))))
 
--- `?x·?x = ~a·~a` and `?x·?x·?y·?y·?y = ~a`: no move yet, the leaf stays open
-#guard tags registry square == []
-#guard tags registry twoThree == []
-#guard run registry square == "[] [isFresh(?1), mult(?0, ?0) = mult(?1, ?1)]"
-#guard run registry twoThree == "[] [isFresh(?2), mult(mult(?0, ?0), mult(?1, mult(?1, ?1))) = ?2]"
+-- `?x·?x = ~a·~a`: one unsorted metavariable, of coefficient `2`, which divides `~a`'s: its root,
+-- `?x = ~a`, the leaf's one solution
+#guard tags registry square == ["root"]
+#guard run registry square == "[root] [?0 = ?1, isFresh(?1)]"
+-- `?x·?x·?y·?y·?y = ~a`: two unsorted metavariables, of coefficients `2` and `3`: a change of
+-- variables, `?0 = ?3·?1⁻¹`, leaves `?3·?3·?1 = ~2`, which is solved for `?1`; the leaf's solutions
+-- are `?1 = ~2·(?3·?3)⁻¹` and `?0 = ~2⁻¹·?3·?3·?3` (the substituted definition of `?0` is dropped:
+-- nothing else reads it)
+#guard tags registry twoThree == ["changeVar"]
+#guard run registry twoThree ==
+  "[solveFor, substitute, changeVar] [?1 = mult(?2, inv(mult(?3, ?3))), isFresh(?2)]"
+-- `?x·?x·~b = ~a`: one unsorted metavariable, whose coefficient `2` does not divide `~b`'s: no
+-- linear move, and no other move (`GroupUnsolved.coefficients`)
+#guard tags registry oddPlus == []
+#guard run registry oddPlus == "[] [isFresh(?2), mult(mult(?0, ?0), ~3) = ?2]"
 -- `?x·?x = ~a`: no move, and none is needed: the divisibility test closes the leaf, as `2`
 -- does not divide `1`
 #guard run registry odd == "closed: •"

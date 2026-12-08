@@ -900,7 +900,7 @@ application where it stands (`variants t t`) works on no equation, though a reco
 may have become `t = t` under a substitution. -/
 def Memo.caseTarget (T : GTheory Sig) (memo : Memo Sig) : Reduction Sig → Bool
   | .variants l r => l != r && memo.caseEquation T l r
-  | .irreducibleEq l r _ _ | .solveFor l r _ _ | .splitGroupAtoms l r _ _
+  | .irreducibleEq l r _ _ | .solveFor l r _ _ | .splitGroupAtoms l r _ _ | .root l r _ _ _
   | .splitAtoms l r => memo.caseEquation T l r
   | .defVariants x t => memo.caseEquation T (.metaVar x) t
   | .splitEq a b => memo.caseEqs.any fun c => match c with
@@ -1394,7 +1394,8 @@ def eagerMoves (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx 
 
 A reduction reads most of its patterns off the context.  What a plan supplies of its own, and
 what then enters a case, are the bindings of an instance (`instantiate`), the term an equation
-of a group is solved for (`solveFor`), and the two
+of a group is solved for (`solveFor`), the operation and the term of a change of variables in a
+group (`changeVar`), the two sides of the root of an equation in a group (`root`), and the two
 sides of a split by the variants of an equation (`variants`), which need not be the context's
 where the two are one: an application split where it stands.  The completeness statements follow
 only the reductions whose data pass
@@ -1406,8 +1407,9 @@ off its arity (`acceptedMoves`), and none with a name with a prime where the con
 the same: only outside those statements. -/
 
 /-- **The data the reduction supplies pass the test** (`ShapeTest`): the bindings of an instance,
-the term an equation is solved for, which the
-case defines a metavariable by, and the two sides of a split by the variants of an equation, whose
+the term an equation is solved for, which the case defines a metavariable by, the binary
+application of a change of variables, which the case defines a metavariable by, the two sides of
+a root, which the case equates, and the two sides of a split by the variants of an equation, whose
 case equates the arguments of the one and the variant's result with the other.  Every other
 reduction adds only patterns it reads off the context, the registry's rules, the carrier's tables
 of variants (whose cases `variants`, `defVariants` and `sortVariants` instantiate at new
@@ -1416,6 +1418,8 @@ def _root_.Tamalean.Core.Refutation.Reduction.dataPasses (P : ShapeTest Sig) :
     Reduction Sig → Bool
   | .instantiate _ σ _ => σ.all fun b => b.2.passes P
   | .solveFor _ _ _ t => t.passes P
+  | .changeVar _ f s => P.app f 2 && s.passes P
+  | .root _ _ a b _ => a.passes P && b.passes P
   | .variants l r => l.passes P && r.passes P
   | _ => true
 
@@ -3713,6 +3717,132 @@ theorem mem_groupAtomMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {memo 
   rw [Option.ite_none_right_eq_some] at h
   exact ⟨_, _, _, _, (Option.some.inj h.2).symm⟩
 
+/-! ## Linear moves in a torsion-free group
+
+An equation in a group whose unsorted metavariables all have coefficients other than `±1` is not
+solved for any of them (`solveFor`): `?x·?x = ~a·~a`, or `?x·?x·?y·?y·?y = ~a`.  In a torsion-free
+group (`GTheory.torsionFree`: Diffie–Hellman's exponents) it is a linear equation over the
+integers, in the coefficients of the atoms of the normal form of `l · r⁻¹` (`groupCoefs`), and the
+search solves it as one (`linearMove`):
+
+* with **two or more** unsorted metavariables among those atoms, a change of variables
+  (`Reduction.changeVar`) is a step of Euclid's algorithm: for `?x` of the least coefficient `a`
+  in absolute value and the next `?y`, of coefficient `b`, the definition `?x = ?k·?y^(-q)` with
+  `q = b / a` leaves `?y` the coefficient `b - q·a`, smaller than `a` in absolute value, once
+  substituted;
+* with **one**, `?x` of coefficient `g`, where `g` divides the coefficient of every other atom,
+  the root (`Reduction.root`) replaces the equation by `?x = b`, `b` the product of the other
+  atoms with their coefficients divided by `-g`: `?x·?x = ~a·~a` becomes `?x = ~a`.  Where `g`
+  does not divide one (`?x·?x = ~a`), no move: the divisibility test closes such a leaf where its
+  atoms are apart (`atomConflict`), and the splits of two atoms (`splitGroupAtoms`) separate them.
+
+A metavariable sorted, or that the context defines (the substitution replaces it first), is no
+variable here, and one that also occurs inside another atom (`?x·h(?x)`) leaves the equation alone,
+as `solveFor` does.  Each change of variables makes the coefficients of the equation smaller, and
+the root replaces the equation, so the moves on one equation end; a change of variables costs fuel
+(`Memo.freeStep`), so moves across several equations end too.
+
+The moves come with the naming of a sorted group term, before it (`nameTermMove?`): where the
+chases and the equation splits have no move.  So a search that finds a proof without them takes
+the steps it took before; a carrier without a torsion-free group gets none. -/
+
+/-- **The atoms of a group term with their coefficients**: the atoms of the pattern below the
+symbols of the group `G` (`SymbolGroup.atomsP`), each once, with its coefficient (`patCoeff`), and
+those of coefficient `0` dropped.  Read off a normal form, these are the coefficients of the free
+abelian group. -/
+def groupCoefs (G : SymbolGroup Sig.toGTermSignature) (p : Sig.GTermPattern) :
+    List (Sig.GTermPattern × Int) :=
+  ((G.atomsP p).eraseDups.map fun a => (a, Checker.patCoeff G a p)).filter (·.2 != 0)
+
+/-- `p` to the power `n + 1`, as a product of `n + 1` factors, without the unit. -/
+def groupPow1 (G : SymbolGroup Sig.toGTermSignature) (p : Sig.GTermPattern) :
+    Nat → Sig.GTermPattern
+  | 0 => p
+  | n + 1 => .func G.op [p, groupPow1 G p n]
+
+/-- `p` to the power `n`, for `n ≠ 0`: a product of `|n|` factors of `p`, or of its inverse where
+`n` is negative (`p` itself where every element is its own inverse). -/
+def groupZPow (G : SymbolGroup Sig.toGTermSignature) (p : Sig.GTermPattern) (n : Int) :
+    Sig.GTermPattern :=
+  if n < 0 then groupPow1 G (match G.inv with | some i => .func i [p] | none => p) ((-n).toNat - 1)
+  else groupPow1 G p (n.toNat - 1)
+
+/-- The product of atoms with nonzero exponents (`groupZPow`), for a list that is not empty. -/
+def groupProd (G : SymbolGroup Sig.toGTermSignature) (a : Sig.GTermPattern × Int) :
+    List (Sig.GTermPattern × Int) → Sig.GTermPattern
+  | [] => groupZPow G a.1 a.2
+  | b :: rest => .func G.op [groupZPow G a.1 a.2, groupProd G b rest]
+
+/-- The pair is an atom that is an unsorted metavariable, with its coefficient. -/
+def isGroupVar (sorted : TermMetaId → Bool) : Sig.GTermPattern × Int → Bool
+  | (.metaVar m, _) => !sorted m
+  | _ => false
+
+/-- **The variables of a linear equation**: the atoms that are unsorted metavariables
+(`isGroupVar`), with their coefficients. -/
+def linearVars (sorted : TermMetaId → Bool) (cs : List (Sig.GTermPattern × Int)) :
+    List (TermMetaId × Int) :=
+  (cs.filter (isGroupVar sorted)).filterMap fun (a, c) => match a with
+    | .metaVar m => some (m, c)
+    | _ => none
+
+/-- **The other atoms of a linear equation**, with their coefficients. -/
+def linearOthers (sorted : TermMetaId → Bool) (cs : List (Sig.GTermPattern × Int)) :
+    List (Sig.GTermPattern × Int) :=
+  cs.filter fun e => !isGroupVar sorted e
+
+/-- **The term a root defines `?x` by**, for the other atoms `others` and the coefficient `g` of
+`?x`, which divides theirs: the product of the other atoms with their coefficients divided by
+`-g`; without other atoms, the unit, as the normalizer writes it (`?x · ?x⁻¹` normalized). -/
+def linearRootTerm (T : GTheory Sig) (G : SymbolGroup Sig.toGTermSignature) (x : TermMetaId)
+    (g : Int) : List (Sig.GTermPattern × Int) → Sig.GTermPattern
+  | [] => normPat T (G.divP (.metaVar x) (.metaVar x))
+  | o :: os => groupProd G (o.1, -(o.2 / g)) (os.map fun e => (e.1, -(e.2 / g)))
+
+/-- **The linear move on one equation `l = r`**, in the torsion-free group `G`: the atoms of the
+normal form of `l · r⁻¹` with their coefficients (`groupCoefs`), those that are unsorted
+metavariables (`sorted`, `linearVars`) and the others (`linearOthers`).  None where there is no
+such metavariable, where one has coefficient `±1` (`solveFor`'s), is defined by the context
+(`defined`: the substitution replaces it first), is not one of the equation's own or occurs inside
+another atom.  With two or more, the change of variables of `?x`, of the least coefficient,
+against the next `?y`; with one, `?x` of coefficient `g`, the root, where `g` divides every other
+coefficient (`linearRootTerm`), named so that `g > 0`. -/
+def linearMove (T : GTheory Sig) (sorted defined : TermMetaId → Bool)
+    (G : SymbolGroup Sig.toGTermSignature) (l r : Sig.GTermPattern) : Option (Reduction Sig) :=
+  let cs := groupCoefs G (normPat T (G.divP l r))
+  let vars := linearVars sorted cs
+  let others := linearOthers sorted cs
+  if vars.isEmpty || vars.any (fun (m, c) => c.natAbs == 1 || defined m
+        || !(l.metas ++ r.metas).contains m)
+      || others.any (fun (a, _) => vars.any fun (m, _) => a.metas.contains m) then none else
+  match sortBy (fun a b => a.2.natAbs ≤ b.2.natAbs) vars with
+  | (x, a) :: (y, b) :: _ =>
+      some (.changeVar x G.op (groupZPow G (.metaVar y) (-(b / a))))
+  | [(x, g)] =>
+      if !others.all (fun e => e.2 % g == 0) then none
+      -- `l · r⁻¹` is `?xᵍ · Π aᶜ`, which is `(?x · b⁻¹)ᵍ` for `b = Π a^(-c/g)`
+      else if 0 < g then some (.root l r (.metaVar x) (linearRootTerm T G x g others) g.toNat)
+      else some (.root r l (.metaVar x) (linearRootTerm T G x g others) (-g).toNat)
+  | [] => none
+
+/-- **The linear moves**: for every equation of the context a group may solve (those of
+`groupEquationMoves`) with a side headed by a symbol of a torsion-free group the carrier records,
+its linear move (`linearMove`).  None under a carrier without a torsion-free group. -/
+def linearMoves (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : List (Reduction Sig) :=
+  let T := registry.theory
+  if T.groups.isEmpty then [] else
+    let defs := ctxDefs T ctx
+    let n := defs.length + 1
+    -- the sorted metavariables, and those the definitions identify with one
+    let atoms := closeUnderDefs defs n (atomMetas ctx)
+    let sorted := fun m => atoms.contains m || match resolveN defs n (.metaVar m) with
+      | .metaVar m' => atoms.contains m'
+      | _ => false
+    let eqs := (eqTermList ctx).filter fun e => !isDefinition sorted e && !openEq T e.1 e.2
+    (T.groups.filter T.torsionFree).flatMap fun G =>
+      eqs.filterMap fun (l, r) =>
+        if G.headed l || G.headed r then linearMove T sorted (hasDef defs) G l r else none
+
 /-! ## The naming of a sorted group term
 
 A sort condition on a group term, `isFresh(?x·?y)` or a sum sorted fresh with a metavariable among
@@ -3721,7 +3851,8 @@ named (`Reduction.nameTerm`), and the equation of the term with the new, sorted 
 solved for an unsorted one (`solveFor`).  The condition is then on a metavariable, which no move
 names again.
 
-The naming is the first of the search's fallback tiers (`rankedMoves`): it comes where the chases
+The naming, after the linear moves in a group (`linearMoves`), is the first of the search's
+fallback tiers (`rankedMoves`): it comes where the chases
 and the equation splits have no move, and before the splits and the evaluations by variants, the
 moves that complete a trace, the raw attacker moves and the chases past the bounds.  So on a leaf
 with a sorted group term and a move in one of those later tiers, the naming comes first.  A
@@ -3739,13 +3870,17 @@ def nameTermMoves (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : List (Reducti
     ((sortConds ctx).eraseDups.filter fun c => T.groups.any (·.headed (condPattern c))).map
       Reduction.nameTerm
 
-/-- **The first naming the checker accepts**, with its case: one that changes the context, and
-whose data pass the search's tests (`Reduction.dataChecked`).  `next` is the supply of `ctx`. -/
+/-- **The first linear move, or else naming, the checker accepts**, with its case: one that
+changes the context (a root replaces an equation, so the progress test does not apply), and whose
+data pass the search's tests (`Reduction.dataChecked`).  `next` is the supply of `ctx`. -/
 def nameTermMove? (registry : GRuleRegistry Sig) (ctx : Ctx Sig)
     (next : Supply := Supply.ofCtx ctx) : Option (Reduction Sig × List (Supply × Ctx Sig)) :=
   -- the data a move supplies pass the search's tests, as `acceptedMoves` asks
-  ((nameTermMoves registry ctx).filter (·.dataChecked)).findSome? fun r =>
+  ((linearMoves registry ctx ++ nameTermMoves registry ctx).filter (·.dataChecked)).findSome?
+    fun r =>
     let cases := match r with
+      | .changeVar x f s => checkChangeVarReduction registry next ctx x f s
+      | .root l r' a b g => checkRootReduction registry next ctx l r' a b g
       | .nameTerm c => checkNameTermReduction registry next ctx c
       | _ => none
     match cases with

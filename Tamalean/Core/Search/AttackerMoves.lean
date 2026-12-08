@@ -99,12 +99,13 @@ theorem dck_of_nameTermMove? {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {nex
   obtain ⟨r, hr, h⟩ := List.exists_of_findSome?_eq_some h
   have hd := (List.mem_filter.mp hr).2
   cases r <;> simp only at h <;> try cases h
-  split at h
-  · split at h
+  all_goals
+    split at h
+    · split at h
+      · cases h
+      · cases h
+        exact hd
     · cases h
-    · cases h
-      exact hd
-  · cases h
 
 theorem dck_of_evaluationMove? {registry : GRuleRegistry Sig}
     {ctx : Ctx Sig} {next : Supply} {m : Reduction Sig × List (Supply × Ctx Sig)}

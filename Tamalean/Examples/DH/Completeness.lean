@@ -29,8 +29,9 @@ the gaps that it reaches are WireGuard's:
   `?0 = <?1, exp(?0, ?3)>` (below); `sorted` and `coveredModulo`, through the residual cases of
   `sort`;
 * `sort`: a sorted metavariable defined by a group term the search does not solve
-  (`GroupUnsolved`: `coefficients`); not `arity` nor `otherHead`, which the kernel excludes
-  (below);
+  (`GroupUnsolved`: `coefficients`, only where the search has no linear move on the equation,
+  since the exponents' group is torsion-free, below); not `arity` nor `otherHead`, which the
+  kernel excludes (below);
 * `reducible`: only the residual cases of `sort` (`reducibleResidual_sort`): eager substitution
   leaves only its own cases (`reducibleResidual_substituted`), and their `unnormal` case does not
   occur, since every argument pattern of the model's tables is at heads that renaming keeps
@@ -233,6 +234,11 @@ example : ∀ f : Fun, protocolSig.isDestructor f = false → registry.theory.ar
 /-- **Nor for the arities of its group** (`GroupUnsolved.arity`). -/
 example : ∀ G ∈ registry.theory.groups, protocolSig.funArity G.op = 2 ∧
     ∀ i, G.inv = some i → protocolSig.funArity i = 1 := by
+  decide +kernel
+
+/-- **The exponents' group is torsion-free** (`GTheory.torsionFree`), so the search's linear moves
+apply to it (`GroupUnsolved.coefficients`). -/
+example : registry.theory.groups.map registry.theory.torsionFree = [true] := by
   decide +kernel
 
 /-! ## The model's part of the scope -/
