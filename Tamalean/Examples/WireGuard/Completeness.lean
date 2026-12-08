@@ -156,7 +156,7 @@ example : equated registry (ctxDefs registry.theory []) ((ctxDefs registry.theor
 not commute with `exp` (above): a leaf of WireGuard that fails only the trace check is a residual
 case of `CarrierGaps.trace` (`TraceResidual`) wherever the trace read off it fails fresh names,
 the `KD` merge or deconstruction before construction (`freshNames`, `kdMerge`,
-`deconstructionFirst`), and where it fails pairing at a collapsed premise (`pairing`, below). -/
+`deconstructionFirst`).  It never fails pairing (`not_coerceCollapsed`, below). -/
 example : ¬ SolvedForm.TermFacts registry := fun h => by
   have := h.constructorsNormal .exp rfl [gx, .func .one []]
   revert this
@@ -172,16 +172,46 @@ example : (registry.rules.filter fun lr => !DeconstructionFirst.ruleOkB registry
     (·.name) = ["d_exp_0", "d_exp_1", "d_mult_0", "d_mult_1", "d_inv_0"] := by
   decide +kernel
 
-/-- **Pairing over WireGuard's carrier is a residual case only at a collapsed premise**
-(`TraceResidual.pairing`, `CoerceCollapsed`): an application of `exp`, at which the carrier is not
-argument-wise, can normalize to a pair, `exp(<'a', 'b'>, one)` to `<'a', 'b'>`, so a `coerce`
-whose premise resolves to such an application concludes a pair on the trace while the forbidden
-pattern of pairing reads the premise's head `exp`.  A premise that resolves to a pair, or to a
-variable whose definition is one, meets that pattern, which closes the leaf
-(`SolvedForm.SolvedLaid.noTransparentCoerce_or_collapsed`). -/
+/-- **Pairing over WireGuard's carrier is no residual case** (`not_coerceCollapsed`), though an
+application of `exp`, at which the carrier is not argument-wise, can normalize to a pair:
+`exp(<'a', 'b'>, one)` normalizes to `<'a', 'b'>`.  A `coerce` whose premise resolves to such an
+application would conclude a pair on the trace while the forbidden pattern of pairing read the
+head `exp` (`CoerceCollapsed`).  No leaf the completeness statements read has one: the forbidden
+pattern reads a variable premise in normal form after the definitions, and a leaf without a move
+has its application premises in normal form and as the definitions resolve them
+(`SolvedForm.SolvedLaid.not_collapsed`). -/
 example : registry.theory.normTerm
       (.func .exp [.func .pair [.const "a", .const "b"], .func .one []]) =
     .func .pair [.const "a", .const "b"] := by
+  decide +kernel
+
+/-- The node of a `coerce` whose premise is `?k`. -/
+def coerceAt (k : Nat) : Checker.Node protocolSig :=
+  { rule := AttackerRules.coerce protocolSig, inst := [.metaVar ⟨k⟩] }
+
+/-- **The forbidden pattern of pairing reads a variable premise with its value's head**: at
+`coerce(?2)` with `?2 = exp(?3, ?4)` and `?3 = exp(<?0, ?1>, inv(?4))`, the premise resolves to
+`exp(exp(<?0, ?1>, inv(?4)), ?4)`, whose normal form `<?0, ?1>` the pattern reads, so it closes
+the leaf (`illegalCoerceShape`, `resolveNorm`). -/
+example : ForbiddenPattern.resolvedStepCheck registry.theory
+    (illegalCoerceShape registry [registryPairingHead])
+    [.node ⟨0⟩ (coerceAt 2),
+      .eqTerm (.metaVar ⟨2⟩) (.func .exp [.metaVar ⟨3⟩, .metaVar ⟨4⟩]),
+      .eqTerm (.metaVar ⟨3⟩) (.func .exp [.func .pair [.metaVar ⟨0⟩, .metaVar ⟨1⟩],
+        .func .inv [.metaVar ⟨4⟩]])] = true := by
+  decide +kernel
+
+/-- **A premise `exp(<?0, ?1>, ?2)` with `?2` defined by `?3·inv(?3)` is no leaf's**: such an
+application premise would collapse to a pair, but the
+checker writes every equation in normal form (`Constraint.toNormal`), which makes that definition
+`?2 = one`; the search substitutes it, and the node, written in normal form too, reads `<?0, ?1>`,
+which the forbidden pattern of pairing reads. -/
+example : (Constraint.eqTerm (.metaVar ⟨2⟩)
+      (.func .mult [.metaVar ⟨3⟩, .func .inv [.metaVar ⟨3⟩]]) :
+        Constraint protocolSig).toNormal registry.theory =
+      (Constraint.eqTerm (.metaVar ⟨2⟩) (.func .one []) : Constraint protocolSig) ∧
+    normNodeTerm registry.theory (.func .exp [.func .pair [.metaVar ⟨0⟩, .metaVar ⟨1⟩],
+      .func .one []]) = .func .pair [.metaVar ⟨0⟩, .metaVar ⟨1⟩] := by
   decide +kernel
 
 /-! ## What the progress cases at the ground equation's heads read

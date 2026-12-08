@@ -11,6 +11,7 @@ import Tamalean.Core.Search.LaidFresh
 import Tamalean.Core.Search.LaidKD
 import Tamalean.Core.Search.LaidRules
 import Tamalean.Core.Search.LaidCriteria
+import Tamalean.Core.Search.CollapsedPremise
 import Tamalean.Core.Search.LayoutSound
 import Tamalean.Core.Search.GraphProgress
 import Tamalean.Core.Search.UnifiedFacts
@@ -2122,11 +2123,17 @@ theorem CriteriaScope.not_realizedResidual {registry : GRuleRegistry Sig}
 `coerce` whose `KD` premise resolves, after the leaf's definitions, to an application of a head at
 which the carrier does not normalize argument-wise, while its value under the construction's
 valuation normalizes to an application of a transparent head (`D.transparent`).  The forbidden
-pattern of pairing reads the premise's head (`illegalCoerceShape`), the trace its value's: over
-Diffie–Hellman, a premise `exp(<?0, ?1>, ?2)` with `?2` defined by `?3·inv(?3)`, a definition the
-search does not substitute since its instances are no normal forms, has the head `exp`, and its
-value is the pair of the names of `?0` and `?1`.  Over a carrier argument-wise at every
-constructor there is none (`SolvedForm.SolvedLaid.noTransparentCoerce`). -/
+pattern of pairing reads the premise (`illegalCoerceShape`), the trace its value: this is what the
+proof of pairing without the construction's facts leaves
+(`SolvedForm.SolvedLaid.noTransparentCoerce_or_collapsed`).  No leaf that the completeness
+statements read has one (`not_coerceCollapsed`): a variable premise is read by the forbidden
+pattern in normal form after the definitions, whose head is the value's, and an application
+premise, at a leaf without a move, is its own resolution and in normal form, as the checker writes
+every node, so its head is the value's too (`SolvedForm.SolvedLaid.not_collapsed`).  The premise
+`exp(<?0, ?1>, ?2)` with `?2` defined by `?3·inv(?3)` would be one, but the checker writes the
+definition in normal form, `?2 = one`, and the search substitutes it, after which the node reads
+`<?0, ?1>`.  Over a carrier argument-wise at every constructor there is none
+(`SolvedForm.SolvedLaid.noTransparentCoerce`). -/
 @[expose] def CoerceCollapsed (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (X : Ctx Sig) :
     Prop :=
   ∃ s n w f ps, Constraint.node s n ∈ X ∧ n.rule = AttackerRules.coerce Sig ∧
@@ -2140,7 +2147,8 @@ constructor there is none (`SolvedForm.SolvedLaid.noTransparentCoerce`). -/
 /-- **What the proofs leave of a leaf that fails only the trace check** (`trace_residual`).  Over
 every carrier with the certificate's laws, at such a leaf with no move, the trace read off the leaf
 (`laidTrace`, with its certificate `cert`) replays, generates each fresh name once, meets the
-criterion that no two steps conclude one `KU` (`SolvedForm.SolvedLaid.kuMerged`), and fails one of
+criterion that no two steps conclude one `KU` (`SolvedForm.SolvedLaid.kuMerged`), meets pairing
+(`SolvedForm.SolvedLaid.noTransparentCoerce_or_collapsed`, `not_coerceCollapsed`), and fails one of
 the other criteria (`OpenReachable.nonRedundantB_eq_false`); with the construction's facts it meets
 them (`OpenReachable.nonRedundantB_of_trace`), whatever the model's rules: the proof reads of them
 what normal deduction's requirements say, which every model of the scope has.  So the carrier
@@ -2150,14 +2158,6 @@ constructor, or the carrier is not argument-wise at every constructor.  WireGuar
 `verify` and `true` (`Examples/WireGuard/Completeness.lean`).  The case left, with that trace, is
 one per criterion whose proof reads those facts, at a criterion the trace fails:
 
-* **`pairing`**: a `coerce` of a transparent application, at a `coerce` of the leaf whose `KD`
-  premise resolves to an application of a head at which the carrier is not argument-wise, though
-  its value is a transparent application (`CoerceCollapsed`): the forbidden pattern of
-  pairing reads the premise's head, the trace its value's.  Over Diffie–Hellman, a premise
-  `exp(<?0, ?1>, ?2)` with `?2` defined by `?3·inv(?3)`, whose value is a pair.  Elsewhere pairing
-  holds without the construction's facts (`SolvedForm.SolvedLaid.noTransparentCoerce_or_collapsed`):
-  the premise resolves to an application whose head is its value's, which the forbidden pattern
-  reads.
 * **`freshNames`**: a `KD` of a term without a fresh name.  The proof reads the premise that
   consumes the `KD` (`SolvedForm.SolvedLaid.kd_consumed`) and its value as the leaf has it
   (`SolvedForm.SolvedPre.normTerm_eval`).
@@ -2170,23 +2170,14 @@ one per criterion whose proof reads those facts, at a criterion the trace fails:
   (`SolvedForm.kd_reader_of_termFacts`), so that the proof that a `KD` of a name reaches a
   `coerce` (`SolvedForm.SolvedLaid.forward`) reads the construction's facts there too.
 
-The last three read the construction's facts as the `KD` side of the trace: the terms of the
-trace's steps are their normal forms as the leaf has them.  Proving them there needs no new law of
-the carrier but the criteria's lemmas over normal forms, and, for a deconstruction rule of the
-theory that reads a `KD` of a name, normal deduction's forbidden pattern that closes it
-(`kdUnadmittedPremise`) (gap-map rows 15 and 16); `pairing` needs the forbidden pattern to read
-a premise's normal form. -/
+Pairing is not a case: the forbidden pattern of pairing reads every `coerce` premise of such
+a leaf with its value's head (`not_coerceCollapsed`).  The three cases read the construction's
+facts as the `KD` side of the trace: the terms of the trace's steps are their normal forms as the
+leaf has them.  Proving them there needs no new law of the carrier but the criteria's lemmas over
+normal forms, and, for a deconstruction rule of the theory that reads a `KD` of a name, normal
+deduction's forbidden pattern that closes it (`kdUnadmittedPremise`) (gap-map rows 15 and 16). -/
 inductive TraceResidual (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (l : OpenLeaf Sig) :
     Prop where
-  | pairing (cert : Certificate Sig) : certificate registry l = .ok cert →
-      (replayD registry (laidTrace registry l.ctx cert)).isSome = true →
-      freshUniqueB (labelsD registry (laidTrace registry l.ctx cert)) = true →
-      pairwiseOrderedB (mergedPairB isKUFact) (views registry (laidTrace registry l.ctx cert)) =
-        true →
-      (views registry (laidTrace registry l.ctx cert)).all (noTransparentCoerceB D.transparent) =
-        false →
-      CoerceCollapsed registry D l.ctx → ¬ TermFacts registry →
-      TraceResidual registry D l
   | freshNames (cert : Certificate Sig) : certificate registry l = .ok cert →
       (replayD registry (laidTrace registry l.ctx cert)).isSome = true →
       freshUniqueB (labelsD registry (laidTrace registry l.ctx cert)) = true →
@@ -2455,22 +2446,22 @@ structure CarrierGaps (registry : GRuleRegistry Sig) : Prop where
   (`OpenReachable.nonRedundantB_of_trace`), so no leaf fails, whatever the model's rules: the
   proof reads of them normal deduction's requirements, which the scope's criteria carry, and with
   the construction's facts these leave no deconstruction rule of a theory's symbol
-  (`SolvedForm.kd_reader_of_termFacts`).  Pairing holds without the construction's facts, but at
-  a `coerce` whose premise resolves to an application of a head where the carrier is
-  not argument-wise, though its value is a transparent application
-  (`SolvedForm.SolvedLaid.noTransparentCoerce_or_collapsed`).  What is left is the move at the
-  residual cases (`TraceResidual`), each over a carrier without the construction's facts
-  (WireGuard's: `exp(exp(g, ~0), one)` normalizes to `exp(g, ~0)`, and the carrier is not
-  argument-wise at `exp`), one per criterion the trace fails:
-  * `pairing`: such a collapsed premise (`CoerceCollapsed`), as `exp(<?0, ?1>, ?2)` with `?2`
-    defined by `?3·inv(?3)`;
+  (`SolvedForm.kd_reader_of_termFacts`).  Pairing holds without the construction's facts: the
+  forbidden pattern of pairing reads a variable premise in normal form after the definitions, and
+  at a leaf without a move an application premise is its own resolution and in normal form, so it
+  reads every premise with its value's head (`not_coerceCollapsed`).  The premise
+  `exp(<?0, ?1>, ?2)` with `?2` defined by `?3·inv(?3)` is no exception: the checker writes the
+  definition as `?2 = one`, and the search substitutes it.  What is left is the move at the residual cases
+  (`TraceResidual`), each over a carrier without the construction's facts (WireGuard's:
+  `exp(exp(g, ~0), one)` normalizes to `exp(g, ~0)`, and the carrier is not argument-wise at
+  `exp`), one per criterion the trace fails:
   * `freshNames`: a `KD` of a term without a fresh name;
   * `kdMerge`: two steps that conclude one `KD`;
   * `deconstructionFirst`: deconstruction before construction, where the deconstruction rules of
     a theory's symbols are (Diffie–Hellman's `d_exp_0`, `d_exp_1`, `d_mult_0`, `d_mult_1` and
     `d_inv_0`).
-  Discharged by the criteria's lemmas over normal forms, through `d_exp` (gap-map rows 15 and 16),
-  and, for `pairing`, a forbidden pattern of pairing that reads a premise's normal form. -/
+  Discharged by the criteria's lemmas over normal forms, through `d_exp` (gap-map rows 15 and
+  16). -/
   trace : ∀ {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig}
     {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
     {F : DeductionOrder.FreshRequirements registry R.deduction.deduction},
@@ -8075,6 +8066,59 @@ theorem movesAt_trace_of_termFacts {registry : GRuleRegistry Sig} (T : TermFacts
   rw [ho.nonRedundantB_of_trace T S hc hff] at hnr
   cases hnr
 
+/-- **No leaf that fails only the trace check and has no move has a collapsed premise**
+(`CoerceCollapsed`), over every carrier whose tables have their laws, whose search supplies data
+that pass the shape tests, that is generic and whose normal forms invent no name, on a model and
+a seed of the scope.  The leaf is in normal form (`OpenReachable.normal`), as the checker writes
+every node; it meets its sort conditions, the condition on equations testing them
+(`sortMet_of_equationFailure`); so, where the search substitutes definitions and has no move,
+the definitions leave the pattern of every parameter of its nodes alone
+(`param_resolved_of_eager`), a `coerce` premise that is an application among them.  The forbidden
+pattern of pairing then reads each `coerce` premise with its value's head
+(`SolvedForm.SolvedLaid.not_collapsed`), and it does not close the leaf.  This is the leaf-local
+proof that a premise is in normal form: the search reads no premise in normal form that the
+checker does not already write so. -/
+theorem not_coerceCollapsed {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+    {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig}
+    {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
+    {F : DeductionOrder.FreshRequirements registry R.deduction.deduction}
+    (ht : TableLaws registry) (hsearch : SearchFacts registry)
+    (hgen : Normalization.Generic registry.theory.normTerm) (hK : registry.theory.NamesKept)
+    (S : Scope registry D ctx₀ heads R F) {l : OpenLeaf Sig}
+    (ho : OpenReachable registry D ctx₀ l)
+    (hm : acceptedMoves registry D l.ctx l.memo l.next = []) {cert : Certificate Sig}
+    (hc : certificate registry l = .ok cert) {why : String}
+    (hff : firstFailure registry D lemmas l.ctx cert l.next = some (.trace why)) :
+    ¬ CoerceCollapsed registry D l.ctx := by
+  have hinv := ho.invariant
+  obtain ⟨he, -, -, -, -, -, -, -, -, -⟩ := conditions_of_firstFailure_trace hff
+  have hsides : SidesRecorded registry.theory l.ctx :=
+    sidesRecorded_of_eager S.criteria.eagerSubstitution hK F.construction.laws
+      hinv.sidesRecorded hinv.takersCover (ho.normal ht hsearch S.toAnyCriteriaScope) hinv.shape
+      he hm
+  have hpat : patternCloses D l.ctx = false := by
+    have := ho.isOpen
+    unfold searchCloses at this
+    simp only [Bool.or_eq_false_iff] at this
+    exact this.1.2
+  refine (ho.solvedLaid_of_trace hgen hK F.construction.laws S.criteria.splitArgwise
+    S.toAnyCriteriaScope hc hff hsides).not_collapsed hgen hK F.construction.laws
+    (openNamesFaithful_of_unprimedNamesB S.model.names hinv.shape.unprimedNamesB)
+    (ho.normal ht hsearch S.toAnyCriteriaScope) ?_ S.criteria.transparent
+    S.criteria.illegalCoerce hpat
+  -- an application premise of a `coerce` is the pattern of the rule's parameter
+  intro s n f qs hn hR hl
+  have hσ : n.σ AttackerRules.x_id = .func f qs := by
+    have : n.premise? 0 = some (.KD (n.σ AttackerRules.x_id)) := by
+      simp [Checker.Node.premise?, hR, AttackerRules.coerce, GFactPattern.subst]
+    rw [hl] at this
+    simpa using this.symm
+  have hres := param_resolved_of_eager (memo := l.memo) (next := l.next)
+    S.criteria.eagerSubstitution (fun c hc => sortMet_of_equationFailure he hc) hm hn
+    (hinv.takersCover s n hn) (m := AttackerRules.x_id) (by simp [hR, AttackerRules.coerce])
+  rw [hσ] at hres
+  simpa [View.res, View.of_defs] using hres
+
 /-- **A leaf that fails only the trace check is a residual case, or has a move**
 (`TraceResidual`), over every carrier whose tables have their laws (`TableLaws`), whose search
 supplies data that pass the shape tests (`SearchFacts`), that is generic and whose normal forms
@@ -8084,9 +8128,10 @@ replays and generates each fresh name once, and fails only the criteria
 (`OpenReachable.nonRedundantB_eq_false`, with the scope's construction laws and its criteria
 argument-wise at the heads they split, `CriteriaScope.splitArgwise`).  With the construction's
 facts it meets the criteria (`OpenReachable.nonRedundantB_of_trace`); so the carrier lacks them.
-The case is the criterion the trace fails: pairing only at a collapsed premise
-(`SolvedForm.SolvedLaid.noTransparentCoerce_or_collapsed`, over the carrier's own laws), else
-fresh names, the `KD` merge or deconstruction before construction. -/
+The case is the criterion the trace fails: fresh names, the `KD` merge or deconstruction before
+construction.  Pairing does not fail: over the carrier's own laws it fails only at a collapsed
+premise (`SolvedForm.SolvedLaid.noTransparentCoerce_or_collapsed`), which no such leaf has
+(`not_coerceCollapsed`). -/
 theorem trace_residual {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig}
     {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
@@ -8119,18 +8164,18 @@ theorem trace_residual {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
   by_cases hpair : (views registry (laidTrace registry l.ctx cert)).all
       (noTransparentCoerceB D.transparent) = true
   swap
-  · -- pairing fails, which it does only at a collapsed premise
+  · -- pairing fails only at a collapsed premise, which no leaf without a move has
     have hpat : patternCloses D l.ctx = false := by
       have := ho.isOpen
       unfold searchCloses at this
       simp only [Bool.or_eq_false_iff] at this
       exact this.1.2
-    have hcol := ((ho.solvedLaid_of_trace hgen hK F.construction.laws S.criteria.splitArgwise
+    exact absurd ((ho.solvedLaid_of_trace hgen hK F.construction.laws S.criteria.splitArgwise
       S.toAnyCriteriaScope hc hff hsides).noTransparentCoerce_or_collapsed hK F.construction.laws
       (openNamesFaithful_of_unprimedNamesB S.model.names hinv.shape.unprimedNamesB)
       hinv.actionsUnified (mergePairs_nil_of_mergeFailure S.builtin.kuUnique hmerge)
-      S.criteria.transparent S.criteria.illegalCoerce hpat).resolve_left hpair
-    exact .pairing cert hc hrep hfr hku (by simpa using hpair) hcol hT
+      S.criteria.transparent S.criteria.illegalCoerce hpat |>.resolve_left hpair)
+      (not_coerceCollapsed ht hsearch hgen hK S ho hm hc hff)
   simp only [nonRedundantB, hpair, hku, Bool.true_and, Bool.or_true,
     Bool.and_true, Bool.and_eq_false_iff, Bool.or_eq_false_iff, Bool.not_eq_false'] at hnr
   rcases hnr with (⟨hfn, hfail⟩ | ⟨hkd, hfail⟩) | ⟨hko, hfail⟩
