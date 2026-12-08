@@ -28,6 +28,7 @@ public import Tamalean.Core.Proof.Sources.SourceCasesSound
 public import Tamalean.Core.Search.SolvedFormSound
 public import Tamalean.Core.Proof.Leaves.Lemmas
 public import Tamalean.Core.FullAttacker.Instance
+public import Tamalean.Core.NonRedundant.RestrictedReuse
 import all Tamalean.Engine.Frontend.DSL
 import all Tamalean.Engine.Frontend.TamarinFile
 import all Tamalean.Engine.Frontend.TamarinFrontend
@@ -50,6 +51,7 @@ meta import Tamalean.Core.Normalized.RegistrySound
 meta import Tamalean.Core.Normalized.WitnessSound
 meta import Tamalean.Core.NonRedundant.Redundancy
 meta import Tamalean.Core.NonRedundant.Restrictions
+meta import Tamalean.Core.NonRedundant.RestrictedReuse
 meta import Tamalean.Core.Proof.Sources.TraceFacts
 meta import Tamalean.Engine.Proof.Checker.RefutationChecker
 meta import Tamalean.Core.Proof.Checker.RefutationCheckerSound

@@ -242,12 +242,44 @@ def searchCriteria : MetaM Expr := do
   let (R, _) ← recoverNonRedundantHyp
   withSearchOptions (← criteriaData R)
 
+/-- The constructors that make a lemma from its proof under restrictions
+(`RestrictedReuse.lean`), with their number of arguments; the proof is the sixth. -/
+private def restrictedConstructors : List Name :=
+  [`Tamalean.Core.ReusableLemma.ofHoldsUnder, `Tamalean.Core.ReusableLemma.ofFullAttackerUnder]
+
+/-- **The proof of a lemma proved under restrictions**: for `e`, or its definition unfolded at
+most `fuel` times, `ReusableLemma.ofHoldsUnder h` or `ofFullAttackerUnder h`, the proof `h` of
+`ModuloTheory.HoldsUnder registry Rs ψ`; `none` for any other lemma. -/
+partial def restrictedLemma? (e : Expr) (fuel : Nat := 8) : MetaM (Option Expr) := do
+  let e ← instantiateMVars e
+  if restrictedConstructors.any e.getAppFn.isConstOf && e.getAppNumArgs == 7 then
+    return some e.getAppArgs[5]!
+  if fuel == 0 then return none
+  match ← unfoldDefinition? e with
+  | some e' => restrictedLemma? e'.headBeta (fuel - 1)
+  | none => return none
+
+/-- **The lemmas of the list `lemmas`, split**: those proved without restrictions, as a list (the
+list itself where none is proved under restrictions), and the proofs of those proved under
+restrictions (`restrictedLemma?`), which no refutation seeds: `certify` adds them to the goal's
+restrictions (`enterReusedUnder`).  A list that does not evaluate to a literal is taken as it
+is. -/
+def splitRestricted (lemmas : Expr) : MetaM (Expr × Array Expr) := do
+  let some ls ← (try some <$> peelList lemmas catch _ => pure none) | return (lemmas, #[])
+  let mut plain : Array Expr := #[]
+  let mut hs : Array Expr := #[]
+  for L in ls do
+    match ← restrictedLemma? L with
+    | some h => hs := hs.push h
+    | none => plain := plain.push L
+  if hs.isEmpty then return (lemmas, #[])
+  let elemTy := (← whnfR (← inferType lemmas)).appArg!
+  return (← mkListLit elemTy plain.toList, hs)
+
 /-- Elaborate the lemmas of the clause `clause` (`with lemmas`, say) at the reusable-lemma list
 type for `registry`, or take the registry's `DefaultLemmas` (none unless the model registered
-some).  An error is thrown, not logged with a `sorry` for the lemmas: `certify` elaborates the
-clauses of an exists-trace goal in a state it then restores, which would erase the message and
-leave only the `sorry`.  Lemmas stated over another registry are refused with both named. -/
-def elabLemmas (registry : Expr) (lemmasStx? : Option Syntax) (clause := "with") :
+some), with the lemmas proved under restrictions among them (`elabLemmas` leaves those out). -/
+def elabLemmasAll (registry : Expr) (lemmasStx? : Option Syntax) (clause := "with") :
     TacticM Expr := do
   let some stx := lemmasStx? | mkAppOptM ``DefaultLemmas.lemmas #[none, some registry, none]
   let over (r : Expr) := do mkAppM ``List #[← mkAppM ``ReusableLemma #[r]]
@@ -267,6 +299,29 @@ def elabLemmas (registry : Expr) (lemmasStx? : Option Syntax) (clause := "with")
       seeded into a refutation over{indentExpr registry}\nA lemma is seeded only into a \
       refutation over the registry it is stated over: state and prove the lemmas over \
       `{registry}`."
+
+/-- Elaborate the lemmas of the clause `clause` (`with lemmas`, say) at the reusable-lemma list
+type for `registry`, or take the registry's `DefaultLemmas` (none unless the model registered
+some): the lemmas the tactics seed, which leave out those proved under restrictions
+(`splitRestricted`; `certify` has added them to the goal's restrictions).  An error is thrown, not
+logged with a `sorry` for the lemmas: `certify` elaborates the clauses of an exists-trace goal in
+a state it then restores, which would erase the message and leave only the `sorry`.  Lemmas stated
+over another registry are refused with both named. -/
+def elabLemmas (registry : Expr) (lemmasStx? : Option Syntax) (clause := "with") :
+    TacticM Expr := do
+  return (← splitRestricted (← elabLemmasAll registry lemmasStx? clause)).1
+
+/-- **A lemma proved under restrictions is refused at a refutation already entered**
+(`reuse`, `certify_leaf`): it holds only on the traces its restrictions admit, and `certify`
+reuses it on the statement, by adding it to the statement's restrictions. -/
+def refuseRestricted (tactic : String) (registry : Expr) (lemmasStx? : Option Syntax)
+    (clause := "with") : TacticM Unit := do
+  let some _ := lemmasStx? | return
+  let (_, hs) ← splitRestricted (← elabLemmasAll registry lemmasStx? clause)
+  if let some h := hs[0]? then
+    throwError "{tactic}: the lemma{indentExpr h}\nis proved under restrictions, and holds only \
+      on the traces they admit: `certify … with` reuses it on a statement under restrictions \
+      that contain its own, by adding it to them, and a refutation already entered cannot take it."
 
 private unsafe def evalBoolImpl (e : Expr) : MetaM Bool := evalExpr Bool (mkConst ``Bool) e
 
@@ -453,6 +508,7 @@ elab "reuse " lemmasStx:term : tactic => do
   let g ← getMainGoal
   let lemmasExpr ← g.withContext do
     let (_, registry, _, _) ← parseInteractiveGoal g
+    refuseRestricted "reuse" registry (some lemmasStx) "reuse"
     elabLemmas registry (some lemmasStx) "reuse"
   seedLemmasCore lemmasExpr
 
@@ -462,6 +518,7 @@ elab "reuse_nonredundant " lemmasStx:term : tactic => do
   let g ← getMainGoal
   let lemmasExpr ← g.withContext do
     let (_, registry, _, _) ← parseInteractiveGoal g
+    refuseRestricted "reuse_nonredundant" registry (some lemmasStx) "reuse_nonredundant"
     elabLemmas registry (some lemmasStx) "reuse_nonredundant"
   seedLemmasCore lemmasExpr (nonRedundant := true)
 
@@ -2563,6 +2620,10 @@ search close the remaining branch. -/
 def certifyLeafCore (usingStx? : Option Syntax) (fuel : Nat := 26)
     (lemmasStx? : Option Syntax := none) (nrLemmasStx? : Option Syntax := none) :
     TacticM Unit := do
+  let g ← getMainGoal
+  g.withContext do
+    let (_, registry, _, _) ← parseInteractiveGoal g
+    refuseRestricted "certify_leaf" registry lemmasStx?
   seedWithClause lemmasStx? nrLemmasStx?
   certifyCurrentLeafCore "certify_leaf"
     "(continue by hand from this leaf with \
@@ -3266,6 +3327,181 @@ def byPartsSearched (tactic : String) (prepare : TacticM (Option PreparedSearch)
   | some gs => onEachPartSearched gs (fun i n => s!"{tactic}: conjunct {i} of {n}") prepare
   | none => if let some p ← prepare then p.run
 
+/-! ## Lemmas proved under restrictions
+
+A lemma proved under the restrictions `Rs` is reused on a statement under restrictions `Rs'` that
+contain `Rs` by adding its formula `ψ` to them (`ModuloTheory.HoldsUnder.reuse` and its
+counterparts, `RestrictedReuse.lean`): the statement under `Rs' ++ [ψ]` is the same statement.
+`certify` and `certify_all_traces` do it on the statement as it is written, before they enter it,
+for the lemmas of the `with` clause made by `ReusableLemma.ofHoldsUnder` or `ofFullAttackerUnder`
+(else of the registry's `DefaultLemmas`, and of the `[reuse]` lemmas a `.spthy` theory with
+restrictions lists before the lemma, `NAME.Lemmas.l.reused`).  The kernel decides the
+containment (`TraceFormula.restrictionsIn`); where it fails, the error names the helper's
+restriction that is not among the goal's. -/
+
+/-- The statements under restrictions a lemma proved under restrictions is reused on, each with
+its number of arguments (its restrictions are the one before the formula), the theorem that
+proves it from the statement under one more restriction, and whether that theorem takes the
+lemma's proof and the containment: an exists-trace lemma needs neither, since a trace that more
+restrictions admit is admitted by fewer. -/
+private def reuseUnderStatements : List (Name × Nat × Name × Bool) :=
+  [(`Tamalean.Core.ModuloTheory.HoldsUnder, 5, `Tamalean.Core.ModuloTheory.HoldsUnder.reuse, true),
+   (`Tamalean.Core.TraceFormula.HoldsUnder, 4, `Tamalean.Core.TraceFormula.HoldsUnder.reuse, true),
+   (`Tamalean.Core.TraceFormula.HoldsNonRedundantUnder, 5,
+     `Tamalean.Core.TraceFormula.HoldsNonRedundantUnder.reuse, true),
+   (`Tamalean.Core.ModuloTheory.SatUnder, 5, `Tamalean.Core.ModuloTheory.satUnder_of_append, false)]
+
+/-- The statements without restrictions that are the statement under none, with the statement under
+restrictions and the theorem from it. -/
+private def reuseNoRestrictions : List (Name × Name × Name) :=
+  [(`Tamalean.Core.ModuloTheory.Holds, `Tamalean.Core.ModuloTheory.HoldsUnder,
+      `Tamalean.Core.ModuloTheory.holds_of_holdsUnder_nil),
+   (`Tamalean.Core.ModuloTheory.Sat, `Tamalean.Core.ModuloTheory.SatUnder,
+      `Tamalean.Core.ModuloTheory.sat_of_satUnder_nil)]
+
+/-- Unfold the head of `e` until it is one of `heads` (or nothing unfolds). -/
+private partial def exposeHead (heads : List Name) (e : Expr) : MetaM Expr := do
+  let e ← instantiateMVars e
+  if heads.any (e.isAppOf ·) then return e
+  match ← unfoldDefinition? e with
+  | some e' => exposeHead heads e'.headBeta
+  | none => return e
+
+/-- **Reuse the lemma proved by `h` under restrictions on the goal `g`**: the goal, a statement
+under restrictions (or without them, which is the statement under none) or the negation of an
+all-traces one, is replaced by the same statement with the lemma's formula added to its
+restrictions, as a literal list; the new goal is returned.  The goal's restrictions must contain
+the lemma's, which the kernel decides; the error names the first that is missing. -/
+partial def enterReusedUnder (tactic : String) (g : MVarId) (h : Expr) : MetaM MVarId :=
+  g.withContext do
+  let hTy ← exposeHead [`Tamalean.Core.ModuloTheory.HoldsUnder] (← inferType h)
+  unless hTy.isAppOfArity `Tamalean.Core.ModuloTheory.HoldsUnder 5 do
+    throwError "{tactic}: the proof of a lemma under restrictions is not one of \
+      `ModuloTheory.HoldsUnder registry Rs ψ`{indentExpr hTy}"
+  let regH := hTy.getArg! 1
+  let Rs := hTy.getArg! 3
+  let ψ := hTy.getArg! 4
+  let t ← instantiateMVars (← g.getType)
+  let neg := t.isAppOfArity ``Not 1
+  let heads := reuseUnderStatements.map (·.1) ++ reuseNoRestrictions.map (·.1)
+  let s ← exposeHead heads (if neg then t.appArg! else t)
+  let tag ← g.getTag
+  let wrap := fun (e : Expr) => if neg then mkNot e else e
+  -- a statement without restrictions: the statement under none
+  if let some (_, under, thm) := reuseNoRestrictions.find? (s.isAppOf ·.1) then
+    let args := s.getAppArgs
+    unless args.size == 4 do throwError "{tactic}: unexpected statement{indentExpr s}"
+    let nil ← mkListLit (← inferType ψ) []
+    let stmt := mkAppN (← mkConstWithFreshMVarLevels under) #[args[0]!, args[1]!, args[2]!, nil,
+      args[3]!]
+    let g' ← mkFreshExprSyntheticOpaqueMVar (wrap stmt) tag
+    let thm := if neg then `Tamalean.Core.ModuloTheory.not_holds_of_not_holdsUnder_nil else thm
+    if neg && !s.isAppOf `Tamalean.Core.ModuloTheory.Holds then
+      throwError "{tactic}: a lemma proved under restrictions is reused on an all-traces or \
+        exists-trace statement, or the negation of an all-traces one, and this goal is\
+        {indentExpr t}"
+    g.assign (← mkAppM thm #[g'])
+    return ← enterReusedUnder tactic g'.mvarId! h
+  let some (_, n, thm, takesProof) := reuseUnderStatements.find? (s.isAppOf ·.1)
+    | throwError "{tactic}: a lemma proved under restrictions is reused on a statement under \
+        restrictions (`ModuloTheory.HoldsUnder registry Rs φ`, `ModuloTheory.SatUnder`, \
+        `TraceFormula.HoldsUnder`, `TraceFormula.HoldsNonRedundantUnder`, or the statements \
+        without restrictions `ModuloTheory.Holds` and `ModuloTheory.Sat`), and this goal is\
+        {indentExpr t}"
+  let args := s.getAppArgs
+  unless args.size == n do throwError "{tactic}: unexpected statement{indentExpr s}"
+  if neg && !s.isAppOf `Tamalean.Core.ModuloTheory.HoldsUnder then
+    throwError "{tactic}: a lemma proved under restrictions is reused on the negation of an \
+      all-traces lemma `ModuloTheory.HoldsUnder registry Rs φ` only, and this goal is\
+      {indentExpr t}"
+  let registry := args[1]!
+  unless ← isDefEq regH registry do
+    throwError "{tactic}: the lemma{indentExpr h}\nis proved over{indentExpr regH}\nand this goal \
+      is stated over{indentExpr registry}\nA lemma proved under restrictions is reused on a \
+      statement over the same registry: against the full attacker, as a `.spthy` lemma is, make it \
+      with `ReusableLemma.ofFullAttackerUnder`."
+  let Rs' := args[n - 2]!
+  -- the containment, element by element, for the error
+  let rs ← peelList Rs
+  for r in rs, k in [0:rs.size] do
+    let c ← mkAppM ``List.contains #[Rs', r]
+    unless (← kernelWhnf c).isConstOf ``Bool.true do
+      throwError "{tactic}: the lemma{indentExpr h}\nis proved under the restriction\
+        {indentExpr r}\n({k + 1} of its {rs.size}), which is not among this goal's \
+        restrictions{indentExpr Rs'}\nIt holds only on the traces its restrictions admit, and \
+        this goal ranges over traces that restriction need not admit, so it is not reused here."
+  let fTy ← inferType ψ
+  let sig := (← whnfR fTy).appArg!
+  let inE := mkApp3 (mkConst `Tamalean.Core.TraceFormula.restrictionsIn) sig Rs Rs'
+  let hin ← mkExpectedTypeHint (← mkEqRefl (mkConst ``Bool.true))
+    (← mkEq inE (mkConst ``Bool.true))
+  -- the new statement, its restrictions a literal list, ascribed the theorem's `Rs' ++ [ψ]`
+  let elems ← peelList Rs'
+  let lit ← mkListLit fTy (elems.toList ++ [ψ])
+  let app ← mkAppM ``HAppend.hAppend #[Rs', ← mkListLit fTy [ψ]]
+  let stmtLit := mkAppN s.getAppFn (args.set! (n - 2) lit)
+  let stmtApp := mkAppN s.getAppFn (args.set! (n - 2) app)
+  let g' ← mkFreshExprSyntheticOpaqueMVar (wrap stmtLit) tag
+  let hint ← mkExpectedTypeHint g' (wrap stmtApp)
+  let thm := if neg then `Tamalean.Core.ModuloTheory.not_holdsUnder_of_append else thm
+  let pf ← if takesProof && !neg then mkAppM thm #[h, hin, hint] else mkAppM thm #[hint]
+  unless ← isDefEq (← inferType pf) t do
+    throwError "{tactic}: the statement with the reused lemma does not prove the goal{indentExpr t}"
+  g.assign pf
+  return g'.mvarId!
+
+/-- **The `[reuse]` lemmas a `.spthy` theory with restrictions lists before the goal's lemma**
+(`NAME.Lemmas.l.reused`, for a goal `NAME.Lemmas.l` or its negation, as written), each proved by a
+theorem of this file: those proofs.  A `[reuse]` lemma no theorem of the file proves is not
+reused, with a note. -/
+def autoReused (tactic : String) (t : Expr) : MetaM (Array Expr) := do
+  let t ← instantiateMVars t
+  let t := if t.isAppOfArity ``Not 1 then t.appArg! else t
+  let some c := t.getAppFn.constName? | return #[]
+  let env ← getEnv
+  let some info := env.find? (c ++ `reused) | return #[]
+  let some v := info.value? | return #[]
+  let props ← try peelList v catch _ => return #[]
+  let mut out := #[]
+  for p in props do
+    let some pc := p.constName? | continue
+    let proof? := env.constants.foldStage2 (fun acc n ci =>
+      if acc.isSome then acc
+      else match ci with
+        | .thmInfo i => if i.type == mkConst pc then some n else none
+        | _ => none) (none : Option Name)
+    match proof? with
+    | some n => out := out.push (mkConst n)
+    | none => logInfo m!"{tactic}: the `[reuse]` lemma `{pc}` is not reused: no theorem of this \
+        file proves it"
+  return out
+
+/-- **Reuse the lemmas proved under restrictions on the statement**, before `tactic` enters it:
+those of the `with` clause, else of the registry's `DefaultLemmas` and of the `[reuse]` lemmas the
+`.spthy` theory lists before the goal's lemma (`autoReused`), each added to the goal's restrictions
+in turn (`enterReusedUnder`).  A goal with none is left as it is. -/
+def enterReusedLemmas (tactic : String) (lemmasStx? : Option Syntax) : TacticM Unit := do
+  let g ← getMainGoal
+  let t ← instantiateMVars (← g.getType)
+  let auto ← if lemmasStx?.isSome then pure #[] else autoReused tactic t
+  -- the registry the lemmas of the clause are stated over: the base of a statement against the
+  -- full attacker
+  let s ← exposeHead (reuseUnderStatements.map (·.1) ++ reuseNoRestrictions.map (·.1))
+    (if t.isAppOfArity ``Not 1 then t.appArg! else t)
+  let hs ← if !(reuseUnderStatements.any (s.isAppOf ·.1) ||
+      reuseNoRestrictions.any (s.isAppOf ·.1)) then pure #[]
+    else do
+      let reg := s.getArg! 1
+      let base := (← fullRegistryBase? reg).getD reg
+      let all? ← try some <$> g.withContext (elabLemmasAll base lemmasStx?) catch _ => pure none
+      match all? with
+      | some all => pure (← splitRestricted all).2
+      | none => pure #[]
+  let mut g := g
+  for h in hs ++ auto do
+    g ← enterReusedUnder tactic g h
+  replaceMainGoal [g]
+
 /-- `certify [fuel] [using S] [with lemmas]` — seed the lemmas (the registry's
 `DefaultLemmas` without a `with` clause), synthesize compiled, verify in the kernel.
 
@@ -3471,7 +3707,10 @@ One syntax per tactic.  The optional clauses come in this order: `by_induction` 
 fuel bound (default 26),
 `using S` (handwritten graph sources, a `List (GraphSource sig)`, read in front of the registry's
 graph sources, its source tables' entries among them, which every tactic reads; `elabUsing`) and
-`with lemmas` (else the registry's `DefaultLemmas`, for the tactics that seed lemmas), then
+`with lemmas` (else the registry's `DefaultLemmas`, for the tactics that seed lemmas; a lemma
+proved under restrictions among them, `ReusableLemma.ofHoldsUnder`/`ofFullAttackerUnder`, is
+added to the restrictions of `certify`'s and `certify_all_traces`'s statement instead,
+`enterReusedLemmas`, and refused by the tactics on a refutation already entered), then
 `with_nonredundant lemmas` (lemmas that hold on the traces the criteria keep only, seeded into a
 refutation over them, `ReusableLemma.seedOn`).  `with_nonredundant` and `ranked_by` are
 keywords, as `with` is, so the term of the clause before them ends there.  A fact,
@@ -3607,7 +3846,13 @@ entered as `certify` enters it, then by its step cases; a restriction that may f
 a trace it holds on is part of the hypotheses, as Tamarin conjoins it to the counterexample.  A
 goal the induction does not take (an exists-trace lemma, the negation of a lemma, a conjunct
 not seen to hold on the empty trace, a hypothesis with an existential time point no action at it
-guards, criteria not known to keep prefixes) is refused with the reason (`LIMITATIONS.md` §9). -/
+guards, criteria not known to keep prefixes) is refused with the reason (`LIMITATIONS.md` §9).
+
+A lemma proved under restrictions (`ReusableLemma.ofFullAttackerUnder h`, or `ofHoldsUnder h`)
+in the `with` clause is added to the goal's restrictions, which must contain its own (the kernel
+decides it, and the error names a restriction that is missing); without a `with` clause, so are
+the `[reuse]` lemmas a `.spthy` theory with restrictions lists before the goal's lemma, where a
+theorem of the file proves them, as Tamarin reuses them. -/
 syntax (name := certifyStx)
   "certify" (&" by_induction")? (ppSpace num)? (" using " term)? (" with " term)?
     (" with_nonredundant " term)? (" ranked_by " term)? : tactic
@@ -3655,7 +3900,8 @@ elab_rules : tactic
   | `(tactic| saturate $[using $srcs]?) => closeSuffixCore (rawOf srcs)
   | `(tactic| refute $[$fuel]? $[using $srcs]?) => refuteCore (rawOf srcs) (fuelOf fuel)
   | `(tactic| certify $[by_induction%$ind]? $[$fuel]? $[using $srcs]? $[with $ls]?
-      $[with_nonredundant $nr]? $[ranked_by $h]?) =>
+      $[with_nonredundant $nr]? $[ranked_by $h]?) => do
+      enterReusedLemmas "certify" (rawOf ls)
       if ind.isSome then
         certifyCore (rawOf srcs) (fuelOf fuel) (rawOf ls) (rawOf h) (byInduction := true)
           (nrLemmasStx? := rawOf nr)
@@ -3666,10 +3912,11 @@ elab_rules : tactic
             (logged? := some logged)
   | `(tactic| certify_leaf $[$fuel]? $[using $srcs]? $[with $ls]? $[with_nonredundant $nr]?) =>
       certifyLeafCore (rawOf srcs) (fuelOf fuel) (rawOf ls) (rawOf nr)
-  | `(tactic| certify_all_traces $[by_induction%$ind]? $[$fuel]? $[using $srcs]? $[with $ls]?) =>
+  | `(tactic| certify_all_traces $[by_induction%$ind]? $[$fuel]? $[using $srcs]? $[with $ls]?) => do
+      enterReusedLemmas "certify_all_traces" (rawOf ls)
       if ind.isSome then
         certifyAllTracesCore (rawOf srcs) (fuelOf fuel) (rawOf ls) (byInduction := true)
-      else byPartsSearched "certify_all_traces"
-        (certifyAllTracesPart (rawOf srcs) (fuelOf fuel) (rawOf ls))
+      else byPartsSearched "certify_all_traces" <|
+        certifyAllTracesPart (rawOf srcs) (fuelOf fuel) (rawOf ls)
 
 end Tamalean.Core.Refutation.Interactive

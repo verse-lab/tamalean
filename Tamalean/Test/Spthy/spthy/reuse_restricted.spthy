@@ -1,0 +1,48 @@
+/*
+  A lemma reused under restrictions.  A key checker starts a loop `Loop(id, k, kOrig)` on a key
+  `k` it receives, which the restriction `Equality` makes equal to an authorised key, and renews
+  it with `f(k)`.  `loop_authorised` holds only under `Equality` (without it, the checker starts
+  on any key the attacker sends) and is proved by induction; `done_authorised` needs it, as
+  Tamarin's proof of it reuses it: without it the search chases `Loop` back through `Step` for
+  ever.  `OnlyOnce` is a second restriction, which no lemma here needs.  The test model of
+  Tamalean/Test/Spthy/ReuseUnderRestrictions.lean.
+*/
+theory ReuseRestricted
+begin
+
+functions: f/1
+
+rule Allow:
+  [ Fr(~a) ] --[ Auth(~a) ]-> [ !Allowed(~a), Out(~a) ]
+
+rule Start:
+  [ Fr(~id), In(k), !Allowed(a) ] --[ Start(~id, k), Eq(k, a) ]-> [ Loop(~id, k, k) ]
+
+rule Step:
+  [ Loop(id, k, kOrig) ] --[ Loop(id, k, kOrig) ]-> [ Loop(id, f(k), kOrig) ]
+
+rule Done:
+  [ Loop(id, k, kOrig) ] --[ Done(id, k, kOrig) ]-> [ ]
+
+rule Gen:
+  [ Fr(~n) ] --[ Once('gen') ]-> [ Out(~n) ]
+
+restriction Equality: "All a b #j. Eq(a, b) @ #j ==> a = b"
+
+restriction OnlyOnce: "All x #p #q. Once(x) @ #p & Once(x) @ #q ==> #p = #q"
+
+// a step of the loop is on an authorised key: true under `Equality` only
+lemma loop_authorised [use_induction, reuse]:
+  "All id k kOrig #i. Loop(id, k, kOrig) @ #i ==> Ex #j. Auth(kOrig) @ #j & #j < #i"
+
+// the loop ends on an authorised key: Tamarin reuses `loop_authorised`
+lemma done_authorised:
+  "All id k kOrig #i. Done(id, k, kOrig) @ #i ==> Ex #j. Auth(kOrig) @ #j"
+
+// an admitted trace ends the loop
+lemma done_reached: exists-trace "Ex id k kOrig #i. Done(id, k, kOrig) @ #i"
+
+// false: the loop ends on an admitted trace
+lemma no_done: "All id k kOrig #i. Done(id, k, kOrig) @ #i ==> F"
+
+end

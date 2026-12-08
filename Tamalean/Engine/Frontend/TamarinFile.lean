@@ -30,6 +30,17 @@ In a theory with restrictions, the lemmas are stated over the traces they admit,
 restriction applies to every lemma, wherever it is in the file.  The tactics prove such a lemma as
 the lemma of one formula, the restrictions' conjunction implying `φ'` (or conjoined with it).
 
+**Reused lemmas under restrictions.**  In a theory with restrictions, an all-traces lemma with the
+attribute `reuse` is reused, as in Tamarin, in the proofs of the lemmas after it: for each lemma
+`l` after one, the reader emits `NAME.Lemmas.l.reused`, the list of the statements of the
+all-traces `[reuse]` lemmas before `l`, and `certify`, `certify_all_traces` and their
+`by_induction` forms on `NAME.Lemmas.l` (or its negation) without a `with` clause reuse each that a
+theorem of the same file proves: its formula is added to the goal's restrictions, which contain
+its own (`ReusableLemma.ofFullAttackerUnder`, `Tamalean/Core/NonRedundant/RestrictedReuse.lean`).
+A `with` clause lists the lemmas instead, as it does for the registry's `DefaultLemmas`.  In a
+theory without restrictions, `reuse` is skipped, and a lemma is reused through `with`
+(`ReusableLemma.ofFullAttacker`).
+
 Both are **against the full attacker**, which applies every function symbol, destructors
 included, as Tamarin's attacker does (`registry.withDestructorConstructions`: the registry's
 rules followed by a construction rule for every destructor symbol,
@@ -70,8 +81,9 @@ script: `#ifdef` (with `not`, `&`, `|` and parentheses over flags), `#else`, `#e
 What has no meaning for the model is accepted and skipped: the proof script after a lemma (in
 the files `tamarin-prover` saves), fact annotations (`[+]`, `[-]`, `[no_precomp]`; the first two
 order Tamarin's proof search and are skipped with a warning, since no ranking here reads them), the rule
-attributes `color`/`colour` and `no_derivcheck`, and the lemma attributes `sources`, `reuse`,
-`use_induction`, `hide_lemma=…` and `heuristic=…`.
+attributes `color`/`colour` and `no_derivcheck`, and the lemma attributes `sources`,
+`use_induction`, `hide_lemma=…` and `heuristic=…`; `reuse` too in a theory without restrictions
+(see "Reused lemmas under restrictions" below).
 
 Lemma formulas follow Tamarin's formula parser: `All`/`∀`, `Ex`/`∃` (a block of binders `x`
 and `#i` ending in `.`, extending as far right as possible), `not`/`¬` on an atom, a
@@ -904,6 +916,8 @@ structure LemmaDecl where
   formula : Fml
   /-- the formula as written, for the generated statement's documentation -/
   source : String
+  /-- the lemma has the attribute `reuse` -/
+  reuse : Bool := false
   deriving Inhabited
 
 /-- A read theory: its name, its items as `tamitem` syntax nodes, its lemmas, its restrictions
@@ -1082,19 +1096,23 @@ def atItemStart : P Bool := do
   | "export" | "let" => return t1.kind == .ident
   | _ => return false
 
-/-- `[sources, reuse, …]` after a lemma name: proof-search hints, accepted. -/
-def pLemmaAttrs : P Unit := do
+/-- `[sources, reuse, …]` after a lemma name: proof-search hints, accepted; whether `reuse` is
+among them. -/
+def pLemmaAttrs : P Bool := do
   discard (expectSym "[")
+  let mut reuse := false
   repeat
     let a ← expectIdent "a lemma attribute"
     match a.val with
-    | "sources" | "reuse" | "use_induction" => pure ()
+    | "reuse" => reuse := true
+    | "sources" | "use_induction" => pure ()
     | "hide_lemma" | "heuristic" =>
         discard (expectSym "=")
         discard (expectIdent s!"a value for `{a.val}`")
     | _ => failAt a s!"unsupported lemma attribute `{a.val}`"
     if isSym (← peek) "," then discard advance else break
   discard (expectSym "]")
+  return reuse
 
 /-- A formula `"φ"`, of a `what`: the formula and its string token. -/
 def pFormulaString (cs : Array Char) (what : String) : P (Fml × Token) := do
@@ -1125,7 +1143,7 @@ def pRestriction (cs : Array Char) : P RestrictionDecl := do
 /-- `lemma NAME[attrs]: [all-traces | exists-trace] "φ"`, after `lemma`. -/
 def pLemma (cs : Array Char) : P LemmaDecl := do
   let name ← expectIdent "a lemma name"
-  if isSym (← peek) "[" then pLemmaAttrs
+  let reuse ← if isSym (← peek) "[" then pLemmaAttrs else pure false
   discard (expectSym ":")
   let mut existsTrace := false
   let q ← peek
@@ -1141,7 +1159,7 @@ def pLemma (cs : Array Char) : P LemmaDecl := do
   -- A proof script (`simplify`, `solve( … )`, `case …`, `qed`, `by sorry`, as in the files
   -- `tamarin-prover` saves) is Tamarin's proof, not part of the model: skip it.
   while !(← atItemStart) do discard advance
-  return { name := name.val, pos := name.pos, existsTrace, formula, source := s.val }
+  return { name := name.val, pos := name.pos, existsTrace, formula, source := s.val, reuse }
 
 /-- The constants of the items read so far: the nullary function symbols the builtins and
 `functions:` declare, and the equational builtins' constants. -/
@@ -1533,6 +1551,19 @@ elab_rules : command
           s!"{docText l.source}\n-/\n" ++
           s!"abbrev {ctorId l.name} : Prop :=\n  {stmt}\n    " ++
           s!"(Tamalean.Core.GRuleRegistry.withDestructorConstructions registry)\n    {rs}{φ}"
+      -- in a theory with restrictions, the `[reuse]` all-traces lemmas before each lemma, which
+      -- `certify` reuses in its proof (`ReusableLemma.ofFullAttackerUnder`)
+      let reused : Array String := if !restricted then #[] else Id.run do
+        let mut out := #[]
+        let mut before : Array String := #[]
+        for l in thy.lemmas do
+          unless before.isEmpty do
+            out := out.push (s!"/-- The `[reuse]` lemmas of `{noCommentDelims rel}` before \
+                `{l.name}`, which `certify` reuses in its proof where a theorem of this file \
+                proves them: each is added to the lemma's restrictions. -/\n" ++
+              s!"def {ctorId l.name}.reused : List Prop :=\n  [{", ".intercalate before.toList}]")
+          if l.reuse && !l.existsTrace then before := before.push (ctorId l.name)
+        return out
       let ((rdefs, defs), _) ← withRef .missing do
         try (do return (← restrs, ← stmts)).run tables
         catch ex => throw (← relocate rel cs cmd ex)
@@ -1572,6 +1603,7 @@ elab_rules : command
       unless defs.isEmpty do
         emitCmd "namespace Lemmas"
         for d in defs do emitCmd d
+        for d in reused do emitCmd d
         emitCmd "end Lemmas"
       unless defs.isEmpty && rdefs.isEmpty do
         emitCmd s!"end {ctorId thy.name}"

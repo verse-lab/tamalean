@@ -37,6 +37,9 @@ with the conjunction of `Rs` and `ψ`; one theorem for each form (`holdsUnder_if
 the restrictions become formulas of the seed, which the search saturates like the lemma's own
 universals, and the kernel's check of a trace evaluates them on it, so a counterexample or a
 witness the tactics report is an admitted trace.
+
+**Reuse.**  A lemma proved under restrictions is reused on a lemma whose restrictions contain its
+own, as one more restriction of it (`RestrictedReuse.lean`).
 -/
 
 @[expose] public section
