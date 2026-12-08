@@ -1005,6 +1005,148 @@ tiers reaches a tier only where no earlier one has a move it takes. -/
   | some m => if m.1.dataChecked then some m else none
   | none => (goalGroups registry D ctx memo next).findSome? fun t => t.get.findSome? GoalMove.taken
 
+/-! ## The closer that closed a leaf
+
+The search's leaf test (`leafCloses`, with the criteria's forbidden patterns, `patternCloses`) is
+a disjunction of reflected closers, and where the search closes a leaf, the first of them that
+holds is the closer that closed it (`leafCloser?`).  Settling walks the plan below a chain again,
+at contexts that lack some of its steps, and tests each leaf again (`draftWalk`, `draftProbe`,
+`fixedWalk`, `chainSteps`).  The found plan keeps the closer of each of its leaves
+(`FoundPlan.hints`), and settling leaves a step out only where every leaf below it is still closed
+by that closer (`sameCloserCloses`): the search dictates which closer closes each leaf, and
+settling runs no other.  A leaf whose closer is not known counts as not closed, so the step above
+it stays.  The plans may keep steps that the whole test would let go; each closer that holds
+closes the leaf for the search too (`closerTest_sound`), so every plan settling returns is one the
+search keeps, as before. -/
+
+/-- **The disjunct `c` of the search's leaf test**, as `leafCloses` runs it at `ctx`: the
+syntactic closer by `closerFast` on the context with its nodes (`Ctx.sourceView`), the fresh name
+taken twice on the context itself, the step after the last position on the context with its
+nodes, the others on its expansion (`readCtx`); or the criteria's `k`-th forbidden pattern
+(`patternCloses`).  `false` for the comparison of an irreducible application's head, which is no
+disjunct of the search's test. -/
+def closerTest (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig) :
+    NamedCloser → Bool
+  | .syntactic =>
+      closerFast registry.theory.freshSafe ctx.sourceView registry.theory.constructorStructural
+  | .clashEquation => Checker.clashEquation registry (readCtx ctx)
+  | .openContra => Checker.openContra registry (readCtx ctx)
+  | .timeGuard => Checker.timeGuardClash registry (readCtx ctx)
+  | .order => Checker.orderClash (readCtx ctx)
+  | .cyclic => Checker.cyclicOrder (readCtx ctx)
+  | .slotEq => Checker.slotEqClash (readCtx ctx)
+  | .adjacent => Checker.adjacentClash (readCtx ctx)
+  | .occurs => Checker.occursClash registry (readCtx ctx)
+  | .sortConflict => sortConflict registry (readCtx ctx)
+  | .variantSort => Checker.variantSortClash registry (readCtx ctx)
+  | .freshTwice => Checker.freshTwiceClash registry ctx
+  | .last => Checker.lastClash ctx.sourceView
+  | .sortedClash => Checker.sortedClash registry (readCtx ctx)
+  | .atomDistinct => Checker.atomDistinctClash registry (readCtx ctx)
+  | .irreducible => Checker.irreducibleClash registry (readCtx ctx)
+  | .groupConflict => groupConflict registry (readCtx ctx)
+  | .atomConflict => Checker.atomConflict registry (readCtx ctx)
+  | .pattern k =>
+      match D.patterns[k]? with
+      | some p => p ctx
+      | none => false
+  | .irreducibleHead => false
+
+/-- **A disjunct of the search's leaf test that holds closes the leaf for the search**: its leaf
+test or a forbidden pattern of the criteria holds. -/
+theorem closerTest_sound {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {ctx : Ctx Sig}
+    {c : NamedCloser} (h : closerTest registry D ctx c = true) :
+    (leafCloses registry ctx || patternCloses D ctx) = true := by
+  cases c with
+  | pattern k =>
+      simp only [closerTest] at h
+      split at h
+      · rename_i p hp
+        simp only [patternCloses, Bool.or_eq_true, List.any_eq_true]
+        exact .inr ⟨p, List.mem_of_getElem? hp, h⟩
+      · cases h
+  | irreducibleHead => simp [closerTest] at h
+  | _ => simp only [closerTest] at h; simp [leafCloses, h]
+
+/-- **The closer that closes the leaf `ctx` for the search**: the first disjunct of its leaf test
+that holds, in its order (`leafCloses`), then the first forbidden pattern of the criteria that
+matches (`patternCloses`); `none` where neither closes the leaf.  What the found plan keeps of
+each of its leaves (`FoundPlan.hints`). -/
+def leafCloser? (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig) :
+    Option NamedCloser :=
+  let whole := ctx
+  let view := whole.sourceView
+  let rc := readCtx ctx
+  if closerFast registry.theory.freshSafe view registry.theory.constructorStructural then
+    some .syntactic
+  else if Checker.clashEquation registry rc then some .clashEquation
+  else if Checker.openContra registry rc then some .openContra
+  else if Checker.timeGuardClash registry rc then some .timeGuard
+  else if Checker.orderClash rc then some .order
+  else if Checker.cyclicOrder rc then some .cyclic
+  else if Checker.slotEqClash rc then some .slotEq
+  else if Checker.adjacentClash rc then some .adjacent
+  else if Checker.occursClash registry rc then some .occurs
+  else if sortConflict registry rc then some .sortConflict
+  else if Checker.variantSortClash registry rc then some .variantSort
+  else if Checker.freshTwiceClash registry whole then some .freshTwice
+  else if Checker.lastClash view then some .last
+  else if Checker.sortedClash registry rc then some .sortedClash
+  else if Checker.atomDistinctClash registry rc then some .atomDistinct
+  else if Checker.irreducibleClash registry rc then some .irreducible
+  else if groupConflict registry rc then some .groupConflict
+  else if Checker.atomConflict registry rc then some .atomConflict
+  else (D.patterns.findIdx? (· ctx)).map NamedCloser.pattern
+
+/-- **The leaf is still closed by the closer `h` that closed it in the found plan**: that closer's
+test, and no other; `false` where the closer is not known. -/
+@[inline] def sameCloserCloses (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
+    (h : Option NamedCloser) (ctx : Ctx Sig) : Bool :=
+  match h with
+  | some c => closerTest registry D ctx c
+  | none => false
+
+/-- **A leaf the same closer closes is closed for the search**: its leaf test or a forbidden
+pattern of the criteria holds (`closerTest_sound`). -/
+theorem sameCloserCloses_sound {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+    {h : Option NamedCloser} {ctx : Ctx Sig} (hc : sameCloserCloses registry D h ctx = true) :
+    (leafCloses registry ctx || patternCloses D ctx) = true := by
+  cases h with
+  | none => cases hc
+  | some c => exact closerTest_sound hc
+
+mutual
+/-- The number of leaves of a plan. -/
+def planLeaves : Plan Sig → Nat
+  | .close _ => 1
+  | .reduce _ cases => planLeavesList cases
+/-- The number of leaves of the plans of the list. -/
+def planLeavesList : List (Plan Sig) → Nat
+  | [] => 0
+  | p :: ps => planLeaves p + planLeavesList ps
+end
+
+mutual
+/-- **The closers of the leaves of a plan that closes `ctx` at once**, whose supply is `next`, in
+the plan's order: the closer of each leaf (`leafCloser?`), at the context the search's judgement
+gives it (`prunedCasesR`), for the leaf the search closed at once and for the leaves of the
+closing suffix's plan; `none` for each leaf below a step whose cases are not the plan's. -/
+def planHints (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+    (D : CriteriaData Sig) (next : Supply) (ctx : Ctx Sig) : Plan Sig → List (Option NamedCloser)
+  | .close _ => [leafCloser? registry D ctx]
+  | .reduce r cases =>
+      match prunedCasesR registry D next ctx r with
+      | some cs =>
+          if cs.length == cases.length then planHintsList registry D cs cases
+          else List.replicate (planLeavesList cases) none
+      | none => List.replicate (planLeavesList cases) none
+/-- Companion of `planHints`: the plans of the cases, each at its case. -/
+def planHintsList (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+    (D : CriteriaData Sig) : List (Supply × Ctx Sig) → List (Plan Sig) → List (Option NamedCloser)
+  | c :: cs, p :: ps => planHints registry D c.1 c.2 p ++ planHintsList registry D cs ps
+  | _, ps => List.replicate (planLeavesList ps) none
+end
+
 /-- The plan of the chain of one-case steps `rs` above the plan `q`. -/
 @[expose] def chainPlan : List (Reduction Sig) → Plan Sig → Plan Sig
   | [], q => q
@@ -1015,16 +1157,50 @@ one-case steps at its top (`chain`, the topmost first), each with its case, the 
 context the search went on with below it, which the step above settles (`settleChain`); and the
 plan below them (`below`), minimised.  The plan below a chain is a leaf the search closed at once,
 by the leaf closer, a forbidden pattern or the closing suffix, whose steps are not tested, as
-before, or a step with another number of cases than one. -/
+before, or a step with another number of cases than one.  With them, the closer that closed each
+leaf of the plan below the chain (`hints`), which the walks that settle a chain test first
+(`sameCloserCloses`). -/
 structure FoundPlan (Sig : GProtocolSignature) where
   chain : List (Reduction Sig × (Supply × Ctx Sig))
   below : Plan Sig
+  /-- The closer that closed each leaf of `below`, in the plan's order (`leafCloser?`); `none`
+  for a plan the search closed at once, until the step above reads them at its case
+  (`FoundPlan.withHints`).  Settling leaves out steps and respells them, but keeps every leaf,
+  in its order, so a leaf is found by its position among the plan's leaves. -/
+  hints : Option (List (Option NamedCloser)) := none
 
 /-- The steps of a found plan's chain. -/
 @[expose] def FoundPlan.steps (p : FoundPlan Sig) : List (Reduction Sig) := p.chain.map (·.1)
 
 /-- The plan a found plan is, every step of its chain kept. -/
 @[expose] def FoundPlan.toPlan (p : FoundPlan Sig) : Plan Sig := chainPlan p.steps p.below
+
+/-- **The found plan with the closers of its leaves**, at its case `c`: a plan the search closed
+at once, whose closers it has not read yet, has them read at the case (`planHints`); the chain
+and the plan stay as they are. -/
+@[expose] def FoundPlan.withHints (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
+    (c : Supply × Ctx Sig) (p : FoundPlan Sig) : FoundPlan Sig :=
+  match p.hints with
+  | some _ => p
+  | none => { p with hints := some (planHints registry D c.1 c.2 p.below) }
+
+/-- Reading the closers keeps the chain. -/
+@[simp] theorem FoundPlan.withHints_chain (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
+    (c : Supply × Ctx Sig) (p : FoundPlan Sig) : (p.withHints registry D c).chain = p.chain := by
+  unfold FoundPlan.withHints
+  split <;> rfl
+
+/-- Reading the closers keeps the plan below the chain. -/
+@[simp] theorem FoundPlan.withHints_below (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
+    (c : Supply × Ctx Sig) (p : FoundPlan Sig) : (p.withHints registry D c).below = p.below := by
+  unfold FoundPlan.withHints
+  split <;> rfl
+
+/-- Reading the closers keeps the plan. -/
+theorem FoundPlan.withHints_toPlan (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
+    (c : Supply × Ctx Sig) (p : FoundPlan Sig) : (p.withHints registry D c).toPlan = p.toPlan := by
+  unfold FoundPlan.withHints
+  split <;> rfl
 
 /-- Fold sibling branch results (AND): all must succeed; otherwise the open leaves of every
 branch that fails, with the step `r` taken at `ctx`, whose supply is `next` (with `n` cases),
@@ -1622,30 +1798,44 @@ walked once (`chainWalk`), and where it fails below a step they left out for wan
 the failure needs is found by walking the way down to the failure again, and only that way
 (`blame`, `retrace`), taken, and the walk goes on below it.  The steps above a step taken back so
 were probed while it was left out, so the chain can keep one of them that a test at a time, made
-with the step present, would drop.  Where that walk fails anyway, each step is tested as
-`dropStep` tests it, from the bottom (`chainSteps`).  The walks are the search's judgement
+with the step present, would drop.  Where that walk fails anyway, each step is tested on its own,
+from the bottom (`chainSteps`).  The walks are the search's judgement
 (`planChecksR`), so the plan is one the search keeps either way (`settleChain_kept`, in
 `Core/Search/CertifyData.lean`), and the minimisation, the probes too, stays untrusted. -/
 
 /-- **A plan the minimisation is deciding**: a plan in which a one-case step it leaves out is
 marked (`left r sub`), not taken: the steps of `sub` are spelled as the search found them after
 `r`, and, where `r` is a substitution `substitute x t`, are spelled with `?x` for `t` again where
-the context without the substitution refuses them (`draftWalk`). -/
+the context without the substitution refuses them (`draftWalk`).  Each leaf has the closer that
+closed it in the found plan (`hint`, `FoundPlan.hints`), which the walks test first. -/
 inductive DraftPlan (Sig : GProtocolSignature) where
-  | close (c : Closer)
+  | close (c : Closer) (hint : Option NamedCloser)
   | reduce (r : Reduction Sig) (cases : List (DraftPlan Sig))
   | left (r : Reduction Sig) (sub : DraftPlan Sig)
 
 mutual
-/-- A plan as a draft, with no step left out. -/
-@[expose] def DraftPlan.ofPlan : Plan Sig → DraftPlan Sig
-  | .close c => .close c
-  | .reduce r cases => .reduce r (DraftPlan.ofPlanList cases)
-/-- Companion of `DraftPlan.ofPlan`. -/
-@[expose] def DraftPlan.ofPlanList : List (Plan Sig) → List (DraftPlan Sig)
-  | [] => []
-  | p :: ps => DraftPlan.ofPlan p :: DraftPlan.ofPlanList ps
+/-- **A plan as a draft, with no step left out**, each leaf with its closer from `hints`, in the
+plan's order (a leaf past the end of `hints` with none); with the closers left over. -/
+@[expose] def DraftPlan.ofPlanH : Plan Sig → List (Option NamedCloser) →
+    DraftPlan Sig × List (Option NamedCloser)
+  | .close c, hs => (.close c hs.head?.join, hs.tail)
+  | .reduce r cases, hs =>
+      let (ds, hs') := DraftPlan.ofPlanListH cases hs
+      (.reduce r ds, hs')
+/-- Companion of `DraftPlan.ofPlanH`. -/
+@[expose] def DraftPlan.ofPlanListH : List (Plan Sig) → List (Option NamedCloser) →
+    List (DraftPlan Sig) × List (Option NamedCloser)
+  | [], hs => ([], hs)
+  | p :: ps, hs =>
+      let (d, hs₁) := DraftPlan.ofPlanH p hs
+      let (ds, hs₂) := DraftPlan.ofPlanListH ps hs₁
+      (d :: ds, hs₂)
 end
+
+/-- **The plan below a chain as a draft**, each leaf with the closer that closed it in the found
+plan (`FoundPlan.hints`). -/
+@[expose] def FoundPlan.belowDraft (p : FoundPlan Sig) : DraftPlan Sig :=
+  (DraftPlan.ofPlanH p.below (p.hints.getD [])).1
 
 /-- The spellings of `r` after it below the dropped substitutions `pend` (`pendingStep`), each one
 that differs from the one before. -/
@@ -1693,14 +1883,15 @@ mutual
 /-- **The plan a draft stands for, if the search's judgement takes it at `ctx`**, whose supply is
 `next`, below the dropped substitutions `pend` (innermost first): each step left out left out of
 the plan, each other step in the first spelling the judgement takes with as many cases as the
-draft has sub-drafts (`pendingStep`), each leaf closed by the search's test.  `none` where a step
-is taken in no spelling, or a leaf does not close.  So a plan it returns is one that judgement
+draft has sub-drafts (`pendingStep`), each leaf closed by the closer that closed it in the found
+plan (`sameCloserCloses`).  `none` where a step is taken in no
+spelling, or a leaf does not close.  So a plan it returns is one that judgement
 accepts at `ctx` (`draftWalk_checks`, in `Core/Search/CertifyData.lean`). -/
 @[expose] def draftWalk (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (D : CriteriaData Sig) (pend : List (TermMetaId × Sig.GTermPattern)) (next : Supply)
     (ctx : Ctx Sig) : DraftPlan Sig → Option (Plan Sig)
   | .left r sub => draftWalk registry D (leftPend r pend) next ctx sub
-  | .close c => if leafCloses registry ctx || patternCloses D ctx then some (.close c) else none
+  | .close c h => if sameCloserCloses registry D h ctx then some (.close c) else none
   | .reduce r cases =>
       match pendingStep registry D pend next ctx r cases.length with
       | none => none
@@ -1731,9 +1922,9 @@ every probe of the chain. -/
     (D : CriteriaData Sig) (pend : List (TermMetaId × Sig.GTermPattern)) (b : Nat)
     (next : Supply) (ctx : Ctx Sig) : DraftPlan Sig → Option Nat
   | .left r sub => draftProbe registry D (leftPend r pend) b next ctx sub
-  | .close _ =>
+  | .close _ h =>
       if b == 0 then some 0
-      else if leafCloses registry ctx || patternCloses D ctx then some (b - 1) else none
+      else if sameCloserCloses registry D h ctx then some (b - 1) else none
   | .reduce r cases =>
       if b == 0 then some 0 else
       match pendingStep registry D pend next ctx r cases.length with
@@ -1756,11 +1947,11 @@ that keeps a step nearly always fails within a few nodes, and the walk that conf
 choices takes back a step whose probe stopped before the failure (`chainWalk`). -/
 @[expose] def probeBudget : Nat := 4
 
-/-- **The draft of a chain of one-case steps above the plan `below`**: each step with whether it
-is left out (`true`), the topmost first. -/
-@[expose] def chainDraft (steps : List (Reduction Sig × Bool)) (below : Plan Sig) :
+/-- **The draft of a chain of one-case steps above the draft `below`**, the plan below the chain
+(`FoundPlan.belowDraft`): each step with whether it is left out (`true`), the topmost first. -/
+@[expose] def chainDraft (steps : List (Reduction Sig × Bool)) (below : DraftPlan Sig) :
     DraftPlan Sig :=
-  steps.foldr (fun (r, l) d => if l then .left r d else .reduce r [d]) (DraftPlan.ofPlan below)
+  steps.foldr (fun (r, l) d => if l then .left r d else .reduce r [d]) below
 
 /-- **The chain of one-case steps `rs` above the plan `below` with each step probed**, from the
 bottom, at the context the search took it at (`ctx`, whose supply is `next`, for the top one, and
@@ -1769,7 +1960,7 @@ the probe of the draft below it, without it, finds no failure in its first nodes
 as `dropStep` drops it where the walk of the whole plan below finds none; taken where it finds
 one, as `dropStep` keeps it. -/
 @[expose] def chainProbed (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (next : Supply)
-    (ctx : Ctx Sig) : List (Reduction Sig × (Supply × Ctx Sig)) → Plan Sig →
+    (ctx : Ctx Sig) : List (Reduction Sig × (Supply × Ctx Sig)) → DraftPlan Sig →
       List (Reduction Sig × Bool)
   | [], _ => []
   | (r, c) :: rs, below =>
@@ -1790,10 +1981,11 @@ inductive WalkFrame (Sig : GProtocolSignature) where
   | taken (r : Reduction Sig) (n k : Nat)
 
 /-- **Where the walk failed**: at a step of the plan, as the plan has it, with its number of
-cases, which the context refuses; or at a leaf the search's test does not close. -/
+cases, which the context refuses; or at a leaf the search's test does not close, with the closer
+that closed it in the found plan. -/
 inductive WalkStop (Sig : GProtocolSignature) where
   | step (r : Reduction Sig) (n : Nat)
-  | leaf
+  | leaf (hint : Option NamedCloser)
 
 /-- **The walk's way, again**, from the substitutions left out `pend`, the supply `next` and the
 context `ctx` where its first step stands, the outermost first: each step the walk took, taken
@@ -1825,7 +2017,7 @@ taken there, or the leaf closes there. -/
     (D : CriteriaData Sig) (pend : List (TermMetaId × Sig.GTermPattern)) (next : Supply)
     (ctx : Ctx Sig) : WalkStop Sig → Bool
   | .step r n => (pendingStep registry D pend next ctx r n).isSome
-  | .leaf => leafCloses registry ctx || patternCloses D ctx
+  | .leaf h => sameCloserCloses registry D h ctx
 
 /-- **The failure is mended by taking the step the walk left out at `trail[i]`** (the way, the
 innermost first): taken where it stands, then the way below it walked again (`retrace`), the
@@ -1881,10 +2073,12 @@ or a leaf does not close, the failure, with the step of the chain it needs (`bla
 @[expose] def fixedWalk (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (D : CriteriaData Sig) (trail : List (WalkFrame Sig))
     (pend : List (TermMetaId × Sig.GTermPattern)) (next : Supply) (ctx : Ctx Sig) :
-    Plan Sig → Except (Option Nat) (Plan Sig)
-  | .close c =>
-      if leafCloses registry ctx || patternCloses D ctx then .ok (.close c)
-      else .error (blame registry D trail .leaf)
+    DraftPlan Sig → Except (Option Nat) (Plan Sig)
+  -- the plan below a chain has no step left out; one would be left out, as `draftWalk` does
+  | .left r sub => fixedWalk registry D trail (leftPend r pend) next ctx sub
+  | .close c h =>
+      if sameCloserCloses registry D h ctx then .ok (.close c)
+      else .error (blame registry D trail (.leaf h))
   | .reduce r cases =>
       match pendingStep registry D pend next ctx r cases.length with
       | none => .error (blame registry D trail (.step r cases.length))
@@ -1896,7 +2090,7 @@ case, from the `k`-th. -/
 @[expose] def fixedWalkList (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (D : CriteriaData Sig) (trail : List (WalkFrame Sig))
     (pend : List (TermMetaId × Sig.GTermPattern)) (r : Reduction Sig) (n k : Nat) :
-    List (Supply × Ctx Sig) → List (Plan Sig) → Except (Option Nat) (List (Plan Sig))
+    List (Supply × Ctx Sig) → List (DraftPlan Sig) → Except (Option Nat) (List (Plan Sig))
   | [], [] => .ok []
   | [], _ :: _ => .error none
   | _ :: _, [] => .error none
@@ -1915,7 +2109,7 @@ the step's depth, the length of the way above it), the step is taken, and the wa
 again.  Below the chain, the plan is walked (`fixedWalk`).  A failure that needs a step above is
 handed up, with its depth. -/
 @[expose] def chainWalk (registry : GRuleRegistry Sig) [RegistryEvidence registry]
-    (D : CriteriaData Sig) (below : Plan Sig) (trail : List (WalkFrame Sig))
+    (D : CriteriaData Sig) (below : DraftPlan Sig) (trail : List (WalkFrame Sig))
     (pend : List (TermMetaId × Sig.GTermPattern)) (next : Supply) (ctx : Ctx Sig) :
     List (Reduction Sig × Bool) → Except (Option Nat) (Plan Sig)
   | [] => fixedWalk registry D trail pend next ctx below
@@ -1940,15 +2134,23 @@ handed up, with its depth. -/
             rs).map (.reduce r' [·])
       | _ => .error (blame registry D trail (.step r 1))
 
-/-- **Each step of a chain tested as `dropStep` tests it**, at the context the search took it at,
-from the bottom: what the search did before it settled a chain with one walk. -/
-@[expose] def chainSteps (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (next : Supply)
-    (ctx : Ctx Sig) : List (Reduction Sig) → Plan Sig → Plan Sig
+/-- **Each step of a chain tested on its own**, at the context the search took it at, from the
+bottom, as `dropStep` tests it: the plan below it, settled, walked without it (`draftWalk`), each
+leaf closed by the closer that closed it in the found plan, `hints` in the plan's order
+(`sameCloserCloses`), as the other walks close it.  What the search did before it settled a chain
+with one walk. -/
+@[expose] def chainSteps (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
+    (hints : List (Option NamedCloser)) (next : Supply) (ctx : Ctx Sig) :
+    List (Reduction Sig) → Plan Sig → Plan Sig
   | [], below => below
   | r :: rs, below =>
       match casesOfLength registry D next ctx 1 r with
       | some (_, [c]) =>
-          dropStep registry D next ctx (.reduce r [chainSteps registry D c.1 c.2 rs below])
+          let sub := chainSteps registry D hints c.1 c.2 rs below
+          match (draftWalk registry D [] next ctx
+              (.left r (DraftPlan.ofPlanH sub hints).1)).filter dataKept with
+          | some q => q
+          | none => .reduce r [sub]
       | _ => chainPlan (r :: rs) below
 
 /-- **The chain at the top of a plan the search found at `ctx` settled**, whose supply is `next`:
@@ -1957,22 +2159,25 @@ that walk accepts it and its steps' data pass the search's tests (`dataKept`); e
 chain being needed, each step probed from the bottom (`chainProbed`): the found plan as it is,
 where the probes leave no step out, and else the chain without those the probes leave out, walked
 once from `ctx`, a step the walk fails for want of taken where it fails (`chainWalk`); else each
-step tested as `dropStep` tests it (`chainSteps`).  A plan it returns is one the search keeps where
+step tested on its own (`chainSteps`).  A plan it returns is one the search keeps where
 the found plan is (`settleChain_kept`, in `Core/Search/CertifyData.lean`). -/
 @[expose] def settleChain (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (next : Supply)
     (ctx : Ctx Sig) (p : FoundPlan Sig) : Plan Sig :=
   match p.steps with
   | [] => p.below
   | r :: rs =>
+      -- the plan below the chain, each leaf with the closer that closed it in the found plan
+      let below := p.belowDraft
       match (draftWalk registry D [] next ctx
-          (chainDraft ((r :: rs).map ((·, true))) p.below)).filter dataKept with
+          (chainDraft ((r :: rs).map ((·, true))) below)).filter dataKept with
       | some q => q
       | none =>
-          let steps := chainProbed registry D next ctx p.chain p.below
+          let steps := chainProbed registry D next ctx p.chain below
           if !steps.any (·.2) then p.toPlan else
-          match chainWalk registry D p.below [] [] next ctx steps with
-          | .ok q => if dataKept q then q else chainSteps registry D next ctx (r :: rs) p.below
-          | .error _ => chainSteps registry D next ctx (r :: rs) p.below
+          match chainWalk registry D below [] [] next ctx steps with
+          | .ok q =>
+              if dataKept q then q else chainSteps registry D (p.hints.getD []) next ctx (r :: rs) p.below
+          | .error _ => chainSteps registry D (p.hints.getD []) next ctx (r :: rs) p.below
 
 /-- `settleChain` on each found plan, at its case. -/
 @[expose] def settleChains (registry : GRuleRegistry Sig) (D : CriteriaData Sig) :
@@ -1985,11 +2190,18 @@ the found plan is (`settleChain_kept`, in `Core/Search/CertifyData.lean`). -/
 its cases `cs` and the plans of its cases: a one-case step joins the chain at the top of its case's
 plan, with its case, to be settled by the step above it, or at the root; at a step with another
 number of cases, the chain at the top of each case is settled at its case (`settleChains`), and
-the step stands below the chain above it. -/
+the step stands below the chain above it.  A plan the search closed at once has the closers of its
+leaves read at its case first (`FoundPlan.withHints`), and the step's plan keeps those of its
+cases, in order: settling keeps every leaf. -/
 @[expose] def foundStep (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (r : Reduction Sig) :
     List (Supply × Ctx Sig) → List (FoundPlan Sig) → FoundPlan Sig
-  | [c], [sub] => { sub with chain := (r, c) :: sub.chain }
-  | cs, subs => { chain := [], below := .reduce r (settleChains registry D cs subs) }
+  | [c], [sub] =>
+      let sub := sub.withHints registry D c
+      { sub with chain := (r, c) :: sub.chain }
+  | cs, subs =>
+      let subs := List.zipWith (FoundPlan.withHints registry D) cs subs
+      { chain := [], below := .reduce r (settleChains registry D cs subs),
+        hints := some (subs.flatMap (·.hints.getD [])) }
 
 /-- The number of open leaves that one subtree below an attacker move by the rules or a chain may
 leave before the search explores the subtree's later cases by the steps that cost no fuel only
