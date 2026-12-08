@@ -2167,8 +2167,9 @@ constructor, or the carrier is not argument-wise at every constructor.  WireGuar
 `verify` and `true` (`Examples/WireGuard/Completeness.lean`).  The case left, with that trace, is
 the one criterion whose proof reads those facts, which the trace fails:
 
-* **`deconstructionFirst`**: a `KD` after a `KU` of its term, or a `KU` of a term that is not
-  transparent after a `KD` of it, from a step that is no `coerce` (`SolvedForm.SolvedLaid.kdAfterKu`,
+* **`deconstructionFirst`**: a `KD` after a `KU` of its term, or a `KU` after a `KD` of it, from a
+  step that is no `coerce`, of a term that is not transparent and is no application of a symbol
+  outside the carrier's gate (`SolvedForm.SolvedLaid.kdAfterKu`,
   `SolvedForm.SolvedLaid.deconstructionFirst`).  Only a carrier without the facts has symbols of a
   theory, whose deconstruction rules (Diffie–Hellman's `d_exp_0`, `d_exp_1`, `d_mult_0`,
   `d_mult_1` and `d_inv_0`) read a `KD` and conclude another
@@ -2194,7 +2195,7 @@ inductive TraceResidual (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (l
       pairwiseOrderedB (mergedPairB isKUFact) (views registry (laidTrace registry l.ctx cert)) =
         true →
       D.kdBeforeKu = true →
-      pairwiseOrderedB (deconstructionFirstPairB D.transparent)
+      pairwiseOrderedB (deconstructionFirstPairB D.transparent registry.theory.argwise)
         (views registry (laidTrace registry l.ctx cert)) = false →
       ¬ TermFacts registry → TraceResidual registry D l
 

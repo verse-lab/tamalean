@@ -87,7 +87,7 @@ variable {registry : GRuleRegistry Sig} {heads : List (TransparentHead registry)
   (hF : FreshFacts registry hr.deduction) {dt : GDetailedTrace Sig}
   (htr : registry.DetailedTraces dt) (hnd : normalDeduction hr.deduction dt)
   (hp : pairingCriterion registry heads dt) (hc : CommutativeDeconstruction.criterion registry dt)
-  (hfirst : DeconstructionFirst (transparentTerm registry heads) dt)
+  (hfirst : DeconstructionFirst (transparentTerm registry heads) registry.theory.argwise dt)
   (hfr : freshNamesCriterion dt)
 include hF htr hnd hp hc hfirst hfr
 
@@ -188,7 +188,8 @@ theorem Builtin.nonRedundant_iff {registry : GRuleRegistry Sig}
         normalDeduction R.deduction.deduction dt ∧ pairingCriterion registry heads dt ∧
         MergedBy GFact.isKU dt ∧ MergedBy GFact.isKD dt ∧
         CommutativeDeconstruction.criterion registry dt ∧
-        DeconstructionFirst (transparentTerm registry heads) dt ∧ freshNamesCriterion dt ∧
+        DeconstructionFirst (transparentTerm registry heads) registry.theory.argwise dt ∧
+        freshNamesCriterion dt ∧
         GroupSplit.criterion R.split.groups dt ∧
         ForbiddenDeconstruction.criterion R.closure.forbidden dt := by
   constructor

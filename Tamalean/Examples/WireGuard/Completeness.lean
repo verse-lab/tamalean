@@ -379,6 +379,25 @@ example : D = (HasRedundancyCriteria.criteria (registry := registry)).checkerDat
       SourceEntry.graphSourcesWithPremises registry_premiseTable) :=
   rfl
 
+/-- The steps `irecv` with `KD(exp(~0, ~1))`, then `ku_exp` with `KU(exp(~0, ~1))`. -/
+abbrev kdThenKuExp : List (Witness.StepView protocolSig) :=
+  Witness.views registry (Witness.ofNamed registry
+    [("irecv", [.func .exp [.fresh 0, .fresh 1]]), ("ku_exp", [.fresh 0, .fresh 1])])
+
+/-- **A construction of an application of `exp` after its deconstruction passes deconstruction
+before construction** (`Witness.deconstructionFirstPairB`): the criterion asks for a `coerce` after
+a `KD` of the same term only at the applications where the carrier is argument-wise, where the
+checker adds one (`coerceAtSlot`), and WireGuard's carrier is not argument-wise at `exp`.  Asking
+for it at every application fails these steps, so a leaf whose trace failed the criterion only
+there was a residual case of `CarrierGaps.trace`. -/
+example :
+    Witness.pairwiseOrderedB
+        (Witness.deconstructionFirstPairB D.transparent registry.theory.argwise) kdThenKuExp =
+      true ∧
+    Witness.pairwiseOrderedB (Witness.deconstructionFirstPairB D.transparent fun _ => true)
+      kdThenKuExp = false := by
+  decide +kernel
+
 /-- WireGuard's evidence is the checks' own record (`RegistryEvidence.ofSplit_eq_ofChecks`, which
 the frontend emits as `registryEvidence_eq`). -/
 theorem evidence_eq : registryEvidence = RegistryEvidence.ofChecks registry :=

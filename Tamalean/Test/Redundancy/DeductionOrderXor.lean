@@ -15,15 +15,16 @@ meta import Tamalean.Theories
 A model over xor with normal deduction has deconstruction before construction (Tamarin's N6) on
 top of its criteria, with fresh names in the same criterion, as a model over Diffie–Hellman has
 (`Builtin.criteria`): no step concludes `KD t` after a step concluding `KU t`,
-and a step concluding `KU t` after a step concluding `KD t` is a `coerce` unless `t` is a pair.
-Its first pass answers a `d_xor_0` that reads a sum the attacker built first by xor's block
+and a step concluding `KU t` after a step concluding `KD t` is a `coerce` unless `t` is a pair or
+an application of a symbol outside the carrier's gate, as a sum is.  Its first pass answers a `d_xor_0` that reads a sum the attacker built first by xor's block
 (`Xor.DeductionRequirements.orderClosure`, `FreshNamesXor.lean`); its second turns a construction
 of a term deconstructed before into a `coerce`.  What is checked here, by the kernel:
 
 * **the requirements**, which the frontend emits (`registryDeductionOrder`), and the checker's
   evidence, which orders a deconstruction before a construction;
 * **the elimination on a trace**, by `decide +kernel`: a sum the attacker builds after it
-  received it, which the second pass turns into a `coerce`;
+  received it, which the criterion keeps and N6 does not, and which the second pass turns into a
+  `coerce`;
 * **a chain that waits at a message variable, closed** (`Chains`): the secrecy of a name, under a
   protocol that wraps what it receives under a key the attacker has.  The chain from the wrapped
   message ends at the message `x` the protocol received, a message variable, at which the chain
@@ -78,7 +79,7 @@ example (dt : GDetailedTrace S) :
         normalDeduction registryNormalDeduction.tests dt ∧
         pairingCriterion registry [registryPairingHead] dt ∧ MergedBy GFact.isKU dt ∧
         MergedBy GFact.isKD dt ∧ CommutativeDeconstruction.criterion registry dt ∧
-        DeconstructionFirst transparent dt ∧ freshNamesCriterion dt ∧
+        DeconstructionFirst transparent registry.theory.argwise dt ∧ freshNamesCriterion dt ∧
         GroupSplit.criterion [] dt ∧ ForbiddenDeconstruction.criterion (fun _ => false) dt :=
   Builtin.nonRedundant_iff
 
@@ -104,11 +105,15 @@ def rebuilt : GDetailedTrace S := registry.traceOf
    (AttackerRules.irecv S, vals [ab]),
    (AttackerRules.kuApply S .xor (by decide), vals [a, b]), (AttackerRules.isend S, vals [ab])]
 
-/-- It is a trace that meets normal deduction and fresh names, but not the ordering: `KU(~a ⊕ ~b)`
-is built after `KD(~a ⊕ ~b)`. -/
+/-- It is a trace that meets normal deduction and fresh names, and the criterion, but not N6:
+`KU(~a ⊕ ~b)` is built after `KD(~a ⊕ ~b)`, by `ku_xor`.  `⊕` is outside the carrier's gate, where
+the checker orders the two steps and adds no `coerce`, so the criterion asks for none; N6, the
+criterion at the gate of every symbol, does. -/
 example : (registry.replayFrom initialState rebuilt).isSome = true ∧
     normalDeduction registryNormalDeduction.tests rebuilt ∧ freshNamesCriterion rebuilt ∧
-    ¬ DeconstructionFirst transparent rebuilt := by decide +kernel
+    registry.theory.argwise .xor = false ∧
+    DeconstructionFirst transparent registry.theory.argwise rebuilt ∧
+    ¬ DeconstructionFirst transparent (fun _ => true) rebuilt := by decide +kernel
 
 /-- **The construction becomes a `coerce`** of the received sum. -/
 example : names (registryDeductionOrder.eliminateAt true rebuilt) =
@@ -123,7 +128,7 @@ example : names (criteria.eliminate rebuilt) =
 
 example : (registry.replayFrom initialState (criteria.eliminate rebuilt)).isSome = true ∧
     (criteria.eliminate rebuilt).kuFreeLabels = rebuilt.kuFreeLabels ∧
-    DeconstructionFirst transparent (criteria.eliminate rebuilt) ∧
+    DeconstructionFirst transparent registry.theory.argwise (criteria.eliminate rebuilt) ∧
     freshNamesCriterion (criteria.eliminate rebuilt) := by decide +kernel
 
 private theorem rebuilt_valid : registry.ValidTrace rebuilt :=

@@ -294,7 +294,8 @@ theorem Builtin.nonRedundant_iff_empty {registry : GRuleRegistry Sig}
     {dt : GDetailedTrace Sig} :
     (Builtin.criteria registry heads R F).NonRedundant dt ↔
       pairingCriterion registry heads dt ∧ MergedBy GFact.isKU dt ∧ MergedBy GFact.isKD dt ∧
-        DeconstructionFirst (transparentTerm registry heads) dt ∧ freshNamesCriterion dt := by
+        DeconstructionFirst (transparentTerm registry heads) registry.theory.argwise dt ∧
+          freshNamesCriterion dt := by
   have hcomm := R.commutative_nil hT
   have hgroups := R.split.groups_nil hT
   have hforb := R.closure.forbidden_of_single_nil hs

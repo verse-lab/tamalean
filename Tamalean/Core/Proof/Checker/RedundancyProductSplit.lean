@@ -322,7 +322,7 @@ of it, or the term has no fresh name. -/
 theorem SplitClosure.simulate_spec {dt : GDetailedTrace Sig} {s : GState Sig}
     (h : GSteps registry initialState dt s) (hnd : normalDeduction hr.deduction dt)
     (hp : pairingCriterion registry heads dt) (hc : CommutativeDeconstruction.criterion registry dt)
-    (hfirst : DeconstructionFirst (transparentTerm registry heads) dt)
+    (hfirst : DeconstructionFirst (transparentTerm registry heads) registry.theory.argwise dt)
     (hfr : freshNamesCriterion dt) :
     ∃ t, GSteps registry initialState (S.simulate dt) t ∧ s.Le t ∧
       Kept registry hr.deduction heads true (S.simulate dt) ∧ DerivedOnce (S.simulate dt) ∧
@@ -497,7 +497,7 @@ variable {registry : GRuleRegistry Sig} {heads : List (TransparentHead registry)
   (hF : FreshFacts registry hr.deduction) {dt : GDetailedTrace Sig}
   (htr : registry.DetailedTraces dt) (hnd : normalDeduction hr.deduction dt)
   (hp : pairingCriterion registry heads dt) (hc : CommutativeDeconstruction.criterion registry dt)
-  (hfirst : DeconstructionFirst (transparentTerm registry heads) dt)
+  (hfirst : DeconstructionFirst (transparentTerm registry heads) registry.theory.argwise dt)
   (hfr : freshNamesCriterion dt)
 include hF htr hnd hp hc hfirst hfr
 
@@ -549,9 +549,11 @@ theorem SplitClosure.eliminate_split : GroupSplit.criterion S.groups (S.eliminat
   simp only [List.map_map, Function.comp_def] at this
   exact GroupSplit.criterion_of_labels this (S.simulate_kept hr hF htr hnd hp hc hfirst hfr).2.2
 
-/-- **The elimination's result meets deconstruction before construction.** -/
+/-- **The elimination's result meets deconstruction before construction**: it puts the `coerce`
+at every term that is not transparent (`DeconstructionFirst.of_coerced`). -/
 theorem SplitClosure.eliminate_criterion :
-    DeconstructionFirst (transparentTerm registry heads) (S.eliminate dt) := by
+    DeconstructionFirst (transparentTerm registry heads) registry.theory.argwise
+      (S.eliminate dt) := by
   have hmap := congrArg (List.map Prod.fst) (S.eliminate_map hr hF htr hnd hp hc hfirst hfr)
   simp only [List.map_map, Function.comp_def] at hmap
   have ha := DeconstructionFirst.PairwiseOrdered.of_map_conclusion
@@ -559,7 +561,7 @@ theorem SplitClosure.eliminate_criterion :
     (S.simulate_kept hr hF htr hnd hp hc hfirst hfr).1.first
   have hb := DeconstructionFirst.coerceKnown_kuAfterKD (kuShape' hr)
     (transparent := transparentTerm registry heads) (S.steps_mem hr hF htr hnd hp hc hfirst hfr)
-  exact List.Pairwise.and ha hb
+  exact DeconstructionFirst.of_coerced _ (List.Pairwise.and ha hb)
 
 /-- **The elimination's result meets the fresh-names criterion.** -/
 theorem SplitClosure.eliminate_freshNames : freshNamesCriterion (S.eliminate dt) :=
@@ -708,7 +710,8 @@ theorem Builtin.nonRedundant_iff_split {registry : GRuleRegistry Sig}
         normalDeduction R.deduction.deduction dt ∧ pairingCriterion registry heads dt ∧
         MergedBy GFact.isKU dt ∧ MergedBy GFact.isKD dt ∧
         CommutativeDeconstruction.criterion registry dt ∧
-        DeconstructionFirst (transparentTerm registry heads) dt ∧ freshNamesCriterion dt ∧
+        DeconstructionFirst (transparentTerm registry heads) registry.theory.argwise dt ∧
+        freshNamesCriterion dt ∧
         GroupSplit.criterion R.split.groups dt := by
   constructor
   · intro h

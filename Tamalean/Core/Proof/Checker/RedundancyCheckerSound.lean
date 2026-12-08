@@ -152,15 +152,19 @@ theorem KDUnique.weaken {registry : GRuleRegistry Sig} {NR NR' : GDetailedTrace 
 
 /-- **What ordering a deconstruction before a construction needs**: on every valid trace meeting
 `NR`, a step concluding `KD u` comes before a step logging `KU u`, and that step is a `coerce`
-unless `u` is an application of one of the heads `heads`, with its arity.  It holds on the traces
-where the attacker deconstructs a message before he constructs it (Tamarin's normal-form
-condition N6). -/
+unless `u` is an application of one of the heads `heads`, with its arity, or of a symbol at which
+the carrier is not argument-wise (`GTheory.argwise`).  It holds on the traces where the attacker
+deconstructs a message before he constructs it (Tamarin's normal-form condition N6, at the
+carrier's gate, `DeconstructionFirst`).  The reduction puts the `coerce` only at an application of
+a symbol at which the carrier is argument-wise (`nonTransparentHead`), so it reads neither
+exception. -/
 def KDBeforeKU (registry : GRuleRegistry Sig) (NR : GDetailedTrace Sig → Prop)
     (heads : List (Sig.FunSym × Nat)) : Prop :=
   ∀ dt, registry.ValidTrace dt → NR dt → ∀ (i j : Nat) (hi : i < dt.length) (hj : j < dt.length)
     (u : Sig.GTerm), GFact.KD u ∈ (dt[i]'hi).conclusion → GAction.KU u ∈ (dt[j]'hj).label →
       i < j ∧ ((dt[j]'hj).lawfulRule = AttackerRules.coerce Sig ∨
-        ∃ p ∈ heads, ∃ args : List Sig.GTerm, args.length = p.2 ∧ u = .func p.1 args)
+        (∃ p ∈ heads, ∃ args : List Sig.GTerm, args.length = p.2 ∧ u = .func p.1 args) ∨
+        ∃ f args, u = .func f args ∧ registry.theory.argwise f = false)
 
 theorem KDBeforeKU.weaken {registry : GRuleRegistry Sig} {NR NR' : GDetailedTrace Sig → Prop}
     {heads : List (Sig.FunSym × Nat)} (h : KDBeforeKU registry NR heads)
@@ -1391,8 +1395,10 @@ theorem coerceAtSlot_holds {registry : GRuleRegistry Sig} {heads : List (Sig.Fun
     {iv : TimeValuation} (hj : iv j < dt.length)
     (htheory : (dt[iv j]'hj).theory = registry.theory)
     (hlj : GAction.KU (registry.theory.normTerm (t.eval tv)) ∈ (dt[iv j]'hj).label)
-    (h : (dt[iv j]'hj).lawfulRule = AttackerRules.coerce Sig ∨ ∃ p ∈ heads, ∃ args : List Sig.GTerm,
-      args.length = p.2 ∧ registry.theory.normTerm (t.eval tv) = .func p.1 args) :
+    (h : (dt[iv j]'hj).lawfulRule = AttackerRules.coerce Sig ∨ (∃ p ∈ heads, ∃ args : List Sig.GTerm,
+      args.length = p.2 ∧ registry.theory.normTerm (t.eval tv) = .func p.1 args) ∨
+      ∃ f args, registry.theory.normTerm (t.eval tv) = .func f args ∧
+        registry.theory.argwise f = false) :
     ∀ c ∈ coerceAtSlot registry heads t j, c.holds registry dt tv iv π := by
   intro c hc
   unfold coerceAtSlot at hc
@@ -1400,7 +1406,7 @@ theorem coerceAtSlot_holds {registry : GRuleRegistry Sig} {heads : List (Sig.Fun
   · rename_i hnt
     rw [List.mem_singleton] at hc
     subst hc
-    rcases h with h | ⟨p, hp, args, hlen, heq⟩
+    rcases h with h | ⟨p, hp, args, hlen, heq⟩ | ⟨g, args, heq, hg⟩
     · -- the step is a `coerce`, whose one action is the `KU` of its parameter
       refine ⟨hj, h, fun x hx => ?_⟩
       rw [Node.ofSubst_σ (lr := AttackerRules.coerce Sig) hx]
@@ -1431,6 +1437,17 @@ theorem coerceAtSlot_holds {registry : GRuleRegistry Sig} {heads : List (Sig.Fun
           cases this
       | metaVar _ => simp [nonTransparentHead] at hnt
       | fresh _ | const _ => simp [nonTransparentHead] at hnt
+    · -- the term is an application of a symbol at which the carrier is argument-wise, so its
+      -- value is an application of that symbol
+      exfalso
+      cases t with
+      | func f ps =>
+          simp only [nonTransparentHead, Bool.and_eq_true] at hnt
+          rw [GTermPattern.eval_func, registry.theory.argwise_sound f hnt.1, GTerm.func.injEq] at heq
+          rw [← heq.1, hnt.1] at hg
+          cases hg
+      | metaVar _ => simp [nonTransparentHead] at hnt
+      | fresh _ | const _ => simp [nonTransparentHead] at hnt
   · simp at hc
 
 section Ordering
@@ -1449,8 +1466,7 @@ theorem kdBeforeKu_key (hord : KDBeforeKU registry NR heads) (hv : registry.Vali
     (hcm : GFact.KD (registry.theory.normTerm (t.eval tv)) ∈ (dt[m]'hm).conclusion) :
     m < iv j ∧ ∀ c ∈ coerceAtSlot registry heads t j, c.holds registry dt tv iv π := by
   obtain ⟨hlt, hco⟩ := hord dt hv hn _ _ hm hj _ hcm hlj
-  exact ⟨hlt, coerceAtSlot_holds hj (registry.step_theory hv.1 hj) hlj
-    (hco.imp_right fun ⟨p, hp, args, hl, he⟩ => ⟨p, hp, args, hl, he⟩)⟩
+  exact ⟨hlt, coerceAtSlot_holds hj (registry.step_theory hv.1 hj) hlj hco⟩
 
 /-- The branch for a `KD` the step at `#i` concludes: the `KU` comes after it. -/
 theorem kdBeforeKu_concluded (hord : KDBeforeKU registry NR heads) (hv : registry.ValidTrace dt)

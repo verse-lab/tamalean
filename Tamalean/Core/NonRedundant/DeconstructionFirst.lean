@@ -18,12 +18,28 @@ a construction of a message he has already received.
 
 Here it is a redundancy criterion, for the terms a predicate `transparent` declares transparent
 (the applications of pairing's transparent constructors, which the attacker builds from their
-components).  This file has what the built-in criteria's ordering reads of it; their elimination
-is `DeductionOrder.eliminateAt` (`RedundancyDeductionOrder.lean`):
+components), at a gate `argwise` of symbols (the carrier's, `GTheory.argwise`: the symbols at
+which it normalizes argument-wise).  This file has what the built-in criteria's ordering reads of
+it; their elimination is `DeductionOrder.eliminateAt` (`RedundancyDeductionOrder.lean`):
 
 * **the criterion** (`DeconstructionFirst`, on ordered pairs of steps): no step concludes `KD t`
   after a step concluding `KU t`; and a step concluding `KU t` after a step concluding `KD t` is a
-  `coerce`, or `t` is transparent.
+  `coerce`, or `t` is transparent, or `t` is an application of a symbol outside the gate
+  (`nonArgwiseHead`).  The last clause makes it weaker than N6, which asks for the `coerce` at
+  every application but a pair or an inverse.  The checker orders the two steps whatever the
+  term, and adds the `coerce` only at an application of a symbol inside the gate
+  (`Reduction.kdBeforeKu`), every value of which is an application of that symbol; outside the
+  gate a value need not be one (over Diffie–Hellman `exp(<'a', 'b'>, one)` normalizes to
+  `<'a', 'b'>`, which pairing forbids to `coerce`), so the checker cannot add the `coerce` there.
+  The criterion asks what the checker and the search enforce, and that is what
+  Tamarin's constraint solver enforces too: its simplifier orders a `KD` conclusion before the
+  `KU` action of the same message (`exploitUniqueMsgOrder`, `Simplify.hs`), and its search rejects
+  a `coerce` of a pair, an inverse or a product (`illegalCoerce`, `Goals.hs`); neither asks the
+  step with the `KU` action to be a `coerce`.  Over Diffie–Hellman the gate's clause covers N6's
+  own exception for an inverse, as `inv` is outside the gate.  A theorem over the traces the
+  criterion keeps holds on more traces than one over N6's, and the elimination, which puts the
+  `coerce` at every term that is not transparent, gives the criterion
+  (`DeconstructionFirst.of_coerced`).
 * **the elimination's second pass** (`coerceKnown`), a map that keeps every conclusion and label:
   a step concluding `KU t` for a `KD t` concluded before it, other than a `coerce` and for a `t`
   that is not transparent, becomes `coerce t`.  The built-in criteria's elimination ends with it.
@@ -39,7 +55,7 @@ is `DeductionOrder.eliminateAt` (`RedundancyDeductionOrder.lean`):
 The checker's use of the criterion (`Reduction.kdBeforeKu`) lives on the checker's side; what it
 needs is proved here as a trace fact (`kdBeforeKu_of_criterion`): on a non-redundant trace, a step
 concluding `KD u` comes before a step logging `KU u`, which is a `coerce` unless `u` is
-transparent.
+transparent or an application of a symbol outside the gate.
 -/
 
 @[expose] public section
@@ -50,20 +66,45 @@ variable {Sig : GProtocolSignature}
 
 /-! ## The criterion -/
 
+/-- **`t` is an application of a symbol outside the gate `argwise`**: over the carrier's gate
+(`GTheory.argwise`), an application of a symbol at which the carrier does not normalize
+argument-wise, whose values need not be applications of that symbol. -/
+def nonArgwiseHead (argwise : Sig.FunSym → Bool) : Sig.GTerm → Bool
+  | .func f _ => !argwise f
+  | _ => false
+
 /-- **Deconstruction before construction, for an ordered pair of steps** (Tamarin's
-normal-form condition N6): the later step `b` concludes no `KD t` for a `KU t` the earlier step
-`a` concluded; and when `b` concludes `KU t` for a `KD t` that `a` concluded, `b` is a `coerce`, or
-`t` is transparent (an application of a transparent constructor, which the attacker builds from
-its components). -/
-def DeconstructionFirstPair (transparent : Sig.GTerm → Bool) (a b : GStep Sig) : Prop :=
+normal-form condition N6, at the gate `argwise`): the later step `b` concludes no `KD t` for a
+`KU t` the earlier step `a` concluded; and when `b` concludes `KU t` for a `KD t` that `a`
+concluded, `b` is a `coerce`, or `t` is transparent (an application of a transparent constructor,
+which the attacker builds from its components), or `t` is an application of a symbol outside the
+gate (`nonArgwiseHead`).  N6 asks for the `coerce` there too, but at a pair or an inverse; the
+gate's clause leaves out what neither the checker nor Tamarin's solver enforces (the module's
+docstring). -/
+def DeconstructionFirstPair (transparent : Sig.GTerm → Bool) (argwise : Sig.FunSym → Bool)
+    (a b : GStep Sig) : Prop :=
   (∀ t, GFact.KU t ∈ a.conclusion → GFact.KD t ∉ b.conclusion) ∧
     ∀ t, GFact.KD t ∈ a.conclusion → GFact.KU t ∈ b.conclusion →
-      b.lawfulRule = AttackerRules.coerce Sig ∨ transparent t = true
+      b.lawfulRule = AttackerRules.coerce Sig ∨ transparent t = true ∨
+        nonArgwiseHead argwise t = true
 
-/-- **The criterion of deconstruction before construction** (Tamarin's N6): every step is in
-that relation with every later one. -/
-def DeconstructionFirst (transparent : Sig.GTerm → Bool) : GDetailedTrace Sig → Prop :=
-  PairwiseOrdered (DeconstructionFirstPair transparent)
+/-- **The criterion of deconstruction before construction** (Tamarin's N6, at the gate
+`argwise`): every step is in that relation with every later one. -/
+def DeconstructionFirst (transparent : Sig.GTerm → Bool) (argwise : Sig.FunSym → Bool) :
+    GDetailedTrace Sig → Prop :=
+  PairwiseOrdered (DeconstructionFirstPair transparent argwise)
+
+/-- **The criterion at a gate holds where the `coerce` comes at every term that is not
+transparent**, as the elimination gives it (`coerceKnown_kuAfterKD`): the gate's clause only
+admits more traces. -/
+theorem DeconstructionFirst.of_coerced {transparent : Sig.GTerm → Bool}
+    (argwise : Sig.FunSym → Bool) {dt : GDetailedTrace Sig}
+    (h : PairwiseOrdered (fun a b : GStep Sig =>
+      (∀ t, GFact.KU t ∈ a.conclusion → GFact.KD t ∉ b.conclusion) ∧
+        ∀ t, GFact.KD t ∈ a.conclusion → GFact.KU t ∈ b.conclusion →
+          b.lawfulRule = AttackerRules.coerce Sig ∨ transparent t = true) dt) :
+    DeconstructionFirst transparent argwise dt :=
+  List.Pairwise.imp (fun ⟨h₁, h₂⟩ => ⟨h₁, fun t ha hb => (h₂ t ha hb).imp_right .inl⟩) h
 
 /-- The term of a `KU` fact. -/
 def GFact.kuTerm? : GFact Sig → Option Sig.GTerm
@@ -84,11 +125,13 @@ theorem GFact.kdTerm?_eq_some {f : GFact Sig} {t : Sig.GTerm} :
   cases f <;> simp [GFact.kdTerm?]
 
 /-- The criterion for one pair, with its quantifiers bounded by the steps' conclusions. -/
-theorem deconstructionFirstPair_iff (transparent : Sig.GTerm → Bool) (a b : GStep Sig) :
-    DeconstructionFirstPair transparent a b ↔
+theorem deconstructionFirstPair_iff (transparent : Sig.GTerm → Bool) (argwise : Sig.FunSym → Bool)
+    (a b : GStep Sig) :
+    DeconstructionFirstPair transparent argwise a b ↔
       (∀ f ∈ a.conclusion, ∀ g ∈ b.conclusion, f.kuTerm? = none ∨ f.kuTerm? ≠ g.kdTerm?) ∧
       (∀ f ∈ a.conclusion, ∀ g ∈ b.conclusion, f.kdTerm? = none ∨ f.kdTerm? ≠ g.kuTerm? ∨
-        b.lawfulRule = AttackerRules.coerce Sig ∨ f.kdTerm?.map transparent = some true) := by
+        b.lawfulRule = AttackerRules.coerce Sig ∨
+        f.kdTerm?.map (fun t => transparent t || nonArgwiseHead argwise t) = some true) := by
   constructor
   · rintro ⟨h₁, h₂⟩
     refine ⟨fun f hf g hg => ?_, fun f hf g hg => ?_⟩
@@ -112,8 +155,9 @@ theorem deconstructionFirstPair_iff (transparent : Sig.GTerm → Bool) (a b : GS
               · subst htu
                 rw [GFact.kuTerm?_eq_some] at hg'
                 subst hg'
-                rcases h₂ t hf hg with h | h
+                rcases h₂ t hf hg with h | h | h
                 · exact .inr (.inr (.inl h))
+                · exact .inr (.inr (.inr (by simp [h])))
                 · exact .inr (.inr (.inr (by simp [h])))
               · exact .inr (.inl (by simp [htu]))
   · rintro ⟨h₁, h₂⟩
@@ -127,12 +171,12 @@ theorem deconstructionFirstPair_iff (transparent : Sig.GTerm → Bool) (a b : GS
       · exact .inl h
       · exact .inr (by simpa [GFact.kdTerm?] using h)
 
-instance (transparent : Sig.GTerm → Bool) (a b : GStep Sig) :
-    Decidable (DeconstructionFirstPair transparent a b) :=
-  decidable_of_iff _ (deconstructionFirstPair_iff transparent a b).symm
+instance (transparent : Sig.GTerm → Bool) (argwise : Sig.FunSym → Bool) (a b : GStep Sig) :
+    Decidable (DeconstructionFirstPair transparent argwise a b) :=
+  decidable_of_iff _ (deconstructionFirstPair_iff transparent argwise a b).symm
 
-instance (transparent : Sig.GTerm → Bool) (dt : GDetailedTrace Sig) :
-    Decidable (DeconstructionFirst transparent dt) := by
+instance (transparent : Sig.GTerm → Bool) (argwise : Sig.FunSym → Bool) (dt : GDetailedTrace Sig) :
+    Decidable (DeconstructionFirst transparent argwise dt) := by
   unfold DeconstructionFirst PairwiseOrdered
   infer_instance
 
@@ -741,15 +785,16 @@ theorem PairwiseOrdered.of_map_conclusion {R : Conclusion Sig → Conclusion Sig
 /-- **Deconstruction before construction on a trace**, for a registry whose rules derive the
 `KU` they log (`kuLogDerivesB`) and log nothing where they conclude `KD`: on a trace that meets
 the criterion, a step concluding `KD u` comes before a step logging `KU u`, which is a `coerce`
-unless `u` is transparent. -/
+unless `u` is transparent or an application of a symbol outside the gate. -/
 theorem kdBeforeKu_of_criterion {registry : GRuleRegistry Sig}
     (hlog : registry.kuLogDerivesB = true)
     (hsilent : ∀ lr ∈ registry.rules, concludesKD lr.rule = true → lr.rule.actions = [])
-    {transparent : Sig.GTerm → Bool} {dt : GDetailedTrace Sig}
-    (htr : registry.DetailedTraces dt) (hn : DeconstructionFirst transparent dt) {i j : Nat}
-    (hi : i < dt.length) (hj : j < dt.length) {u : Sig.GTerm}
+    {transparent : Sig.GTerm → Bool} {argwise : Sig.FunSym → Bool} {dt : GDetailedTrace Sig}
+    (htr : registry.DetailedTraces dt) (hn : DeconstructionFirst transparent argwise dt)
+    {i j : Nat} (hi : i < dt.length) (hj : j < dt.length) {u : Sig.GTerm}
     (hkd : GFact.KD u ∈ (dt[i]'hi).conclusion) (hku : GAction.KU u ∈ (dt[j]'hj).label) :
-    i < j ∧ ((dt[j]'hj).lawfulRule = AttackerRules.coerce Sig ∨ transparent u = true) := by
+    i < j ∧ ((dt[j]'hj).lawfulRule = AttackerRules.coerce Sig ∨ transparent u = true ∨
+      nonArgwiseHead argwise u = true) := by
   have hkuc : GFact.KU u ∈ (dt[j]'hj).conclusion :=
     (GStep.derives_of_kuLogged hlog (registry.rule_mem_of_traces htr hj) hku).1
   have hpw := List.pairwise_iff_getElem.mp hn

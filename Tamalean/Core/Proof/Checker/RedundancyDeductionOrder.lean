@@ -1683,9 +1683,12 @@ theorem eliminate_traces : registry.DetailedTraces (R.eliminateAt fresh dt) :=
   DeconstructionFirst.coerceKnown_traces R.deduction.normal.coerce_mem
     (R.simulate_traces hF htr hnd hp hc)
 
-/-- **The elimination's result meets the criterion** of deconstruction before construction. -/
+/-- **The elimination's result meets the criterion** of deconstruction before construction: it
+puts the `coerce` at every term that is not transparent, which is more than the criterion asks
+at the carrier's gate (`DeconstructionFirst.of_coerced`). -/
 theorem eliminate_criterion :
-    DeconstructionFirst (transparentTerm registry heads) (R.eliminateAt fresh dt) := by
+    DeconstructionFirst (transparentTerm registry heads) registry.theory.argwise
+      (R.eliminateAt fresh dt) := by
   have hmap := congrArg (List.map Prod.fst) (R.eliminate_map hF htr hnd hp hc)
   simp only [List.map_map, Function.comp_def] at hmap
   have ha := DeconstructionFirst.PairwiseOrdered.of_map_conclusion
@@ -1693,7 +1696,7 @@ theorem eliminate_criterion :
     (R.simulate_kept hF htr hnd hp hc).1.first
   have hb := DeconstructionFirst.coerceKnown_kuAfterKD R.kuShape
     (transparent := transparentTerm registry heads) (R.steps_mem hF htr hnd hp hc)
-  exact List.Pairwise.and ha hb
+  exact DeconstructionFirst.of_coerced _ (List.Pairwise.and ha hb)
 
 /-- **With `fresh`, the elimination's result meets the fresh-names criterion**: the first pass
 keeps it, and the second keeps the conclusions. -/
@@ -1801,7 +1804,7 @@ elimination's result meets them, and the criterion. -/
 def step {heads : List (TransparentHead registry)} (R : Requirements registry heads) :
     RedundancyStep registry
       (Builtin.deductionCriteria registry heads R.deduction R.commutative).NonRedundant where
-  criterion := DeconstructionFirst (transparentTerm registry heads)
+  criterion := DeconstructionFirst (transparentTerm registry heads) registry.theory.argwise
   eliminate := R.eliminate
   valid dt hv h :=
     have h' := Builtin.nonRedundant_iff_deduction.mp h
@@ -1858,8 +1861,8 @@ theory has no table. -/
 /-- **Deconstruction before construction with fresh names, as one redundancy criterion** on top
 of the built-in criteria with normal deduction: no step concludes `KD t` after a step concluding
 `KU t`, a step concluding `KU t` after a step concluding `KD t` is a `coerce` unless `t` is
-transparent, and no step concludes `KD` of a term without a fresh name (Tamarin's forbidden-`KD`
-condition).  One elimination establishes both (`Requirements.eliminateAt true`), and the
+transparent or an application of a symbol at which the carrier is not argument-wise, and no step
+concludes `KD` of a term without a fresh name (Tamarin's forbidden-`KD` condition).  One elimination establishes both (`Requirements.eliminateAt true`), and the
 criterion contributes the forbidden pattern `kdFresh`, and the impossible-chain closer where the
 requirements have a table of heads (`chainPatterns`): Tamarin's `hasImpossibleChain` reads its
 forbidden-`KD` condition too, for a chain from a term without fresh names. -/
@@ -1867,7 +1870,8 @@ forbidden-`KD` condition too, for a chain from a term without fresh names. -/
     (F : FreshRequirements registry R.deduction.deduction) :
     RedundancyStep registry
       (Builtin.deductionCriteria registry heads R.deduction R.commutative).NonRedundant where
-  criterion dt := DeconstructionFirst (transparentTerm registry heads) dt ∧ freshNamesCriterion dt
+  criterion dt :=
+    DeconstructionFirst (transparentTerm registry heads) registry.theory.argwise dt ∧ freshNamesCriterion dt
   eliminate := R.eliminateAt true
   valid dt hv h :=
     have h' := Builtin.nonRedundant_iff_deduction.mp h
@@ -1905,7 +1909,8 @@ def Builtin.deductionOrderCriteria (registry : GRuleRegistry Sig)
 construction keep: those of the criteria with normal deduction
 (`Builtin.nonRedundant_iff_deduction`), on which no step concludes `KD t` after a step
 concluding `KU t`, and a step concluding `KU t` after a step concluding `KD t` is a `coerce`
-unless `t` is an application of a transparent head. -/
+unless `t` is an application of a transparent head or of a symbol at which the carrier is not
+argument-wise. -/
 theorem Builtin.nonRedundant_iff_deductionOrder {registry : GRuleRegistry Sig}
     {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
     {dt : GDetailedTrace Sig} :
@@ -1914,7 +1919,7 @@ theorem Builtin.nonRedundant_iff_deductionOrder {registry : GRuleRegistry Sig}
         normalDeduction R.deduction.deduction dt ∧ pairingCriterion registry heads dt ∧
         MergedBy GFact.isKU dt ∧ MergedBy GFact.isKD dt ∧
         CommutativeDeconstruction.criterion registry dt ∧
-        DeconstructionFirst (transparentTerm registry heads) dt :=
+        DeconstructionFirst (transparentTerm registry heads) registry.theory.argwise dt :=
   ⟨fun h => ⟨h.1.1.1.1.1.1.2, h.1.1.1.1.1.2, h.1.1.1.1.2, h.1.1.1.2, h.1.1.2, h.1.2, h.2⟩,
     fun h => ⟨⟨⟨⟨⟨⟨⟨trivial, h.1⟩, h.2.1⟩, h.2.2.1⟩, h.2.2.2.1⟩, h.2.2.2.2.1⟩, h.2.2.2.2.2.1⟩,
       h.2.2.2.2.2.2⟩⟩
@@ -1941,8 +1946,8 @@ def Builtin.deductionOrderEvidence (registry : GRuleRegistry Sig)
 /-- **The certificate of `Builtin.deductionOrderEvidence`**: on the traces the criteria keep, a
 construction at a symbol of the theory concludes no pair, so eager splitting is sound
 (`transparentSplit_normal`); the merges hold; and a step concluding `KD u` comes before a step
-logging `KU u`, which is a `coerce` unless `u` is an application of a transparent head
-(`DeconstructionFirst.kdBeforeKu_of_criterion`). -/
+logging `KU u`, which is a `coerce` unless `u` is an application of a transparent head or of a
+symbol at which the carrier is not argument-wise (`DeconstructionFirst.kdBeforeKu_of_criterion`). -/
 theorem Builtin.deductionOrderEvidence_sound (registry : GRuleRegistry Sig)
     (heads : List (TransparentHead registry)) (hm : MergeFacts registry)
     (R : DeductionOrder.Requirements registry heads) :
@@ -1963,15 +1968,19 @@ theorem Builtin.deductionOrderEvidence_sound (registry : GRuleRegistry Sig)
       (fun _ h => h.1.1.1.1.1.1.2) hh
   · obtain ⟨hlt, hor⟩ := DeconstructionFirst.kdBeforeKu_of_criterion hm.ku R.kdSilent hv.1 hn.2
       hi hj hkd hku
-    refine ⟨hlt, hor.imp_right fun ht => ?_⟩
-    cases u with
-    | func f args =>
-        simp only [transparentTerm, Option.isSome_iff_exists] at ht
-        obtain ⟨h, hh⟩ := ht
-        obtain ⟨hmem, hf, hlen⟩ := headFor_spec registry heads hh
-        exact ⟨(h.f, h.arity), List.mem_map_of_mem hmem, args, hlen.symm, by rw [hf]⟩
-    | fresh _ => simp [transparentTerm] at ht
-    | const _ => simp [transparentTerm] at ht
+    refine ⟨hlt, hor.imp_right (Or.imp (fun ht => ?_) fun ht => ?_)⟩
+    · cases u with
+      | func f args =>
+          simp only [transparentTerm, Option.isSome_iff_exists] at ht
+          obtain ⟨h, hh⟩ := ht
+          obtain ⟨hmem, hf, hlen⟩ := headFor_spec registry heads hh
+          exact ⟨(h.f, h.arity), List.mem_map_of_mem hmem, args, hlen.symm, by rw [hf]⟩
+      | fresh _ => simp [transparentTerm] at ht
+      | const _ => simp [transparentTerm] at ht
+    · cases u with
+      | func f args => exact ⟨f, args, rfl, by simpa [nonArgwiseHead] using ht⟩
+      | fresh _ => simp [nonArgwiseHead] at ht
+      | const _ => simp [nonArgwiseHead] at ht
 
 /-! ## With fresh names -/
 
@@ -2001,7 +2010,8 @@ theorem Builtin.nonRedundant_iff_freshOrder {registry : GRuleRegistry Sig}
         normalDeduction R.deduction.deduction dt ∧ pairingCriterion registry heads dt ∧
         MergedBy GFact.isKU dt ∧ MergedBy GFact.isKD dt ∧
         CommutativeDeconstruction.criterion registry dt ∧
-        DeconstructionFirst (transparentTerm registry heads) dt ∧ freshNamesCriterion dt :=
+        DeconstructionFirst (transparentTerm registry heads) registry.theory.argwise dt ∧
+          freshNamesCriterion dt :=
   ⟨fun h => ⟨h.1.1.1.1.1.1.2, h.1.1.1.1.1.2, h.1.1.1.1.2, h.1.1.1.2, h.1.1.2, h.1.2, h.2.1,
       h.2.2⟩,
     fun h => ⟨⟨⟨⟨⟨⟨⟨trivial, h.1⟩, h.2.1⟩, h.2.2.1⟩, h.2.2.2.1⟩, h.2.2.2.2.1⟩, h.2.2.2.2.2.1⟩,
