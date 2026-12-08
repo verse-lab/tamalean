@@ -155,9 +155,10 @@ example : equated registry (ctxDefs registry.theory []) ((ctxDefs registry.theor
 /-- The carrier lacks the construction's facts (`SolvedForm.TermFacts`), since normalization does
 not commute with `exp` (above): a leaf of WireGuard that fails only the trace check is a residual
 case of `CarrierGaps.trace` (`TraceResidual`) wherever the trace read off it fails deconstruction
-before construction (`deconstructionFirst`).  It never fails pairing (`not_coerceCollapsed`), the
-`KD` merge (`OpenReachable.kdMerged_of_trace`) nor fresh names
-(`OpenReachable.kdFreshNamed_of_trace`), below. -/
+before construction at a fresh name (`deconstructionFirst`).  It never fails pairing
+(`not_coerceCollapsed`), the `KD` merge (`OpenReachable.kdMerged_of_trace`), fresh names
+(`OpenReachable.kdFreshNamed_of_trace`), nor deconstruction before construction elsewhere
+(`SolvedForm.SolvedLaid.deconstructionFirst_of_names`), below. -/
 example : ¬ SolvedForm.TermFacts registry := fun h => by
   have := h.constructorsNormal .exp rfl [gx, .func .one []]
   revert this
@@ -168,7 +169,8 @@ one rule (`DeconstructionFirst.ruleOkB`), which the completeness statements do n
 of the criteria on the trace read off a leaf reads normal deduction's requirements, which admit
 these rules as the deconstruction rules of the theory's symbols `exp`, `mult` and `inv`
 (`SolvedForm.kd_reader_of_termFacts`).  A carrier with the construction's facts has no such
-symbol, so the rules are part of the case `TraceResidual.deconstructionFirst`. -/
+symbol, so the rules are part of the case `TraceResidual.deconstructionFirst`, where one reads a
+`KD` whose value is a fresh name and concludes the `KD` of another term. -/
 example : (registry.rules.filter fun lr => !DeconstructionFirst.ruleOkB registry.rules lr).map
     (·.name) = ["d_exp_0", "d_exp_1", "d_mult_0", "d_mult_1", "d_inv_0"] := by
   decide +kernel
@@ -396,6 +398,30 @@ example :
       true ∧
     Witness.pairwiseOrderedB (Witness.deconstructionFirstPairB D.transparent fun _ => true)
       kdThenKuExp = false := by
+  decide +kernel
+
+/-- The steps `irecv` with `KD(h(~0, ~1))`, then `ku_h` with `KU(h(~0, ~1))`. -/
+abbrev kdThenKuH : List (Witness.StepView protocolSig) :=
+  Witness.views registry (Witness.ofNamed registry
+    [("irecv", [.func .h [.fresh 0, .fresh 1]]), ("ku_h", [.fresh 0, .fresh 1])])
+
+/-- The steps `irecv` with `KD(~0)`, then `gen_fresh` with `KU(~0)`. -/
+abbrev kdThenKuName : List (Witness.StepView protocolSig) :=
+  Witness.views registry (Witness.ofNamed registry [("irecv", [.fresh 0]), ("gen_fresh", [.fresh 0])])
+
+/-- **A trace that fails deconstruction before construction only at an application is no residual
+case** (`TraceResidual.deconstructionFirst`): the construction of `h(~0, ~1)` by `ku_h` after its
+deconstruction fails the criterion, since the carrier is argument-wise at `h`, where the checker
+asks for a `coerce`, but it is no `KU` of a fresh name (`Witness.nameCoercedPairB`).  A leaf
+without a move has no such trace: the ordering move puts a `coerce` at the slot of the `KU`
+(`SolvedForm.SolvedLaid.coerce_of_ku_kd_argwise`).  What is left is a `KU` of a fresh name after
+its `KD`, by a step that is no `coerce`, as `gen_fresh` after `irecv` of `~0`. -/
+example :
+    Witness.pairwiseOrderedB
+        (Witness.deconstructionFirstPairB D.transparent registry.theory.argwise) kdThenKuH =
+      false ∧
+    Witness.pairwiseOrderedB Witness.nameCoercedPairB kdThenKuH = true ∧
+    Witness.pairwiseOrderedB Witness.nameCoercedPairB kdThenKuName = false := by
   decide +kernel
 
 /-- WireGuard's evidence is the checks' own record (`RegistryEvidence.ofSplit_eq_ofChecks`, which

@@ -41,6 +41,8 @@ conclusions `KD` after the definitions in normal form, which two of one value sh
 (`SolvedLaid.normRes_eq_of_kd`, `SolvedLaid.kdMerged`).  Fresh names read none of them either: the
 forbidden pattern reads the consuming premise in open normal form after the definitions, which has
 no fresh name where the value has none (`normPat_freshFree_of_eval`, `SolvedLaid.kdFreshNamed`).
+Deconstruction before construction reads them only at fresh names: it holds over the carrier's own
+laws wherever it holds there (`SolvedLaid.deconstructionFirst_of_names`, `LaidDeconstruction.lean`).
 That the trace replays and generates each fresh name once reads none of them
 (`OpenReachable.nonRedundantB_eq_false`).  Of the model's rules they read what normal deduction's
 requirements, part of the scope's criteria, say (`NormalDeduction.Requirements`): its registry is
@@ -95,7 +97,7 @@ variable {Sig : GProtocolSignature}
 
 /-- **The first half of deconstruction before construction**, for an ordered pair of steps: the
 later step `b` concludes no `KD t` for a `KU t` the earlier step `a` concluded. -/
-def kdAfterKuPairB (a b : StepView Sig) : Bool :=
+@[expose] def kdAfterKuPairB (a b : StepView Sig) : Bool :=
   a.conclusions.all fun f => match f with
     | .KU t => !b.conclusions.contains (.KD t)
     | _ => true
@@ -1296,16 +1298,18 @@ theorem SolvedLaid.edge_into_kd (h : SolvedLaid registry X cert)
 
 /-- **Where no ordering is pending, a `KD` of a non-transparent application, in a state or
 concluded, comes with a `coerce` at every other slot that logs the `KU` of its term**
-(`kdBeforeKuMoves`). -/
+(`kdBeforeKuMoves`): of a term of the `KD`'s normal form after the definitions, as the move
+compares them, that resolves to a non-transparent application. -/
 theorem coerced_of_kdBeforeKuMoves_nil {D : CriteriaData Sig} (hen : D.kdBeforeKu = true)
     (h : kdBeforeKuMoves registry D X (Resolved.of registry (readCtx X)) = [])
     {w a : Sig.GTermPattern} {i j : TimeMetaId} {st : Bool}
     (hk : ((Resolved.of registry (readCtx X)).norm ((Resolved.of registry (readCtx X)).res w),
       w, i, st) ∈ kdRecords (Resolved.of registry (readCtx X)) X)
     (hj : Constraint.observed (.KU a) j ∈ readCtx X)
-    (hwa : (Resolved.of registry (readCtx X)).res a = (Resolved.of registry (readCtx X)).res w)
+    (hwa : (Resolved.of registry (readCtx X)).norm ((Resolved.of registry (readCtx X)).res a) =
+      (Resolved.of registry (readCtx X)).norm ((Resolved.of registry (readCtx X)).res w))
     (hnt : nonTransparentHead registry D.transparent
-      ((Resolved.of registry (readCtx X)).res w) = true)
+      ((Resolved.of registry (readCtx X)).res a) = true)
     (hij : i ≠ j) :
     ∃ n, Constraint.node j n ∈ X ∧ n.rule = AttackerRules.coerce Sig := by
   unfold kdBeforeKuMoves at h
@@ -1660,7 +1664,7 @@ theorem SolvedLaid.coerce_of_ku_kd (h : SolvedLaid registry X cert) (hT : TermFa
           rw [hRes]; exact hres
         have hco' := coerced_of_kdBeforeKuMoves_nil hen hmoves
           (kdRecords_of_conclusion hs')
-          (Ctx.mem_expand_of_mem hs rfl) hwa hnt hss
+          (Ctx.mem_expand_of_mem hs rfl) (by rw [hwa]) (by rw [hwa]; exact hnt) hss
         obtain ⟨n', hn', hn'r⟩ := hco'
         exact hco ((hstep hn').trans hn'r)
   | fresh _ =>
