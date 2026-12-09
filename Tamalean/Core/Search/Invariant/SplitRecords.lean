@@ -18,7 +18,8 @@ The search splits an equation `l = r` by the variants of its side `l` once per p
 keeps `l = r`, adds the variant's equations and normal-form conditions, and the path records the
 pair in its bookkeeping (`Memo.variantSplit`), so that the search does not split it again
 (`variantEquationMoves`).  A substitution rewrites the recorded pair as it rewrites the context's
-equations (`Memo.substitute`).  This file states what every recorded pair says of the context
+equations, and drops it where its side gets another root symbol (`Memo.substitute`,
+`splitPairSubst?`).  This file states what every recorded pair says of the context
 at every leaf the search reaches (`SplitsHeld`), and proves that the moves keep it, but for the
 substitution of a definition and the replacements, which are hypotheses (`SplitMoves`), as is
 that a case of a move brings in no metavariable of a recorded split that its context no longer
@@ -75,19 +76,69 @@ def splitPairSubst (T : GTheory Sig) (x : TermMetaId) (t : Sig.GTermPattern)
     if q = p then p else normNodeTerm T q
   if definesAt x t (.atom true (.mEq lr.1 lr.2)) then lr else (pat lr.1, pat lr.2)
 
-/-- **The bookkeeping under a substitution rewrites each recorded split** (`splitPairSubst`). -/
+/-- **A recorded split under the substitution of `t` for `?x`, where the bookkeeping keeps it**
+(`Memo.substitute`): the pair rewritten (`splitPairSubst`), unless the substitution gives the
+side another root symbol (`patHead?`), where the record is dropped. -/
+def splitPairSubst? (T : GTheory Sig) (x : TermMetaId) (t : Sig.GTermPattern)
+    (lr : Sig.GTermPattern × Sig.GTermPattern) : Option (Sig.GTermPattern × Sig.GTermPattern) :=
+  if definesAt x t (.atom true (.mEq lr.1 lr.2)) then some lr
+  else if decide (patHead? (splitPairSubst T x t lr).1 = patHead? lr.1) then
+    some (splitPairSubst T x t lr)
+  else none
+
+/-- A record the bookkeeping keeps under a substitution is the record rewritten. -/
+theorem splitPairSubst?_eq {T : GTheory Sig} {x : TermMetaId} {t : Sig.GTermPattern}
+    {lr lr' : Sig.GTermPattern × Sig.GTermPattern} (h : splitPairSubst? T x t lr = some lr') :
+    lr' = splitPairSubst T x t lr := by
+  unfold splitPairSubst? at h
+  split at h
+  · rename_i hd
+    cases h
+    simp [splitPairSubst, hd]
+  · split at h
+    · cases h; rfl
+    · cases h
+
+/-- **A record the bookkeeping keeps under a substitution keeps its side's root symbol.** -/
+theorem patHead?_splitPairSubst? {T : GTheory Sig} {x : TermMetaId} {t : Sig.GTermPattern}
+    {lr lr' : Sig.GTermPattern × Sig.GTermPattern} (h : splitPairSubst? T x t lr = some lr') :
+    patHead? lr'.1 = patHead? lr.1 := by
+  unfold splitPairSubst? at h
+  split at h
+  · cases h; rfl
+  · split at h
+    · rename_i hh
+      cases h
+      exact of_decide_eq_true hh
+    · cases h
+
+/-- The records the bookkeeping keeps under a substitution are among the records rewritten. -/
+theorem mem_map_of_mem_filterMap_splitPairSubst? {T : GTheory Sig} {x : TermMetaId}
+    {t : Sig.GTermPattern} {ps : List (Sig.GTermPattern × Sig.GTermPattern)}
+    {lr : Sig.GTermPattern × Sig.GTermPattern} (h : lr ∈ ps.filterMap (splitPairSubst? T x t)) :
+    lr ∈ ps.map (splitPairSubst T x t) := by
+  obtain ⟨lr₀, h₀, he⟩ := List.mem_filterMap.mp h
+  exact List.mem_map.mpr ⟨lr₀, h₀, (splitPairSubst?_eq he).symm⟩
+
+/-- **The bookkeeping under a substitution rewrites each recorded split it keeps**
+(`splitPairSubst?`). -/
 theorem Memo.substitute_variantSplit (T : GTheory Sig) (x : TermMetaId) (t : Sig.GTermPattern)
     (memo : Memo Sig) :
-    (memo.substitute T x t).variantSplit = memo.variantSplit.map (splitPairSubst T x t) := by
+    (memo.substitute T x t).variantSplit =
+      memo.variantSplit.filterMap (splitPairSubst? T x t) := by
   simp only [Memo.substitute]
   congr 1
+  funext lr
+  simp only [splitPairSubst?, splitPairSubst]
+  split_ifs <;> rfl
 
 /-- **The recorded splits after the move `r`**: a split by variants records its pair, a
-substitution rewrites every pair (`splitPairSubst`), and every other move keeps them. -/
+substitution rewrites every pair whose side keeps its root symbol and drops the others
+(`splitPairSubst?`), and every other move keeps them. -/
 def splitsAfter (T : GTheory Sig) : Reduction Sig →
     List (Sig.GTermPattern × Sig.GTermPattern) → List (Sig.GTermPattern × Sig.GTermPattern)
   | .variants l r, ps => (l, r) :: ps
-  | .substitute x t _, ps => ps.map (splitPairSubst T x t)
+  | .substitute x t _, ps => ps.filterMap (splitPairSubst? T x t)
   | _, ps => ps
 
 theorem Memo.opening_variantSplit (registry : GRuleRegistry Sig) (next : Supply) (ctx : Ctx Sig)
@@ -698,7 +749,9 @@ theorem splitsHeld_case {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {c
     rcases List.mem_cons.mp hlr with rfl | hlr
     · exact splitHeld_of_variants h' hc'
     · exact kept (fun _ _ _ => nofun) (fun _ _ => nofun) lr hlr
-  case substitute x t pos => exact H.substitute hl ih hmove hc
+  case substitute x t pos =>
+    exact fun lr hlr =>
+      H.substitute hl ih hmove hc lr (mem_map_of_mem_filterMap_splitPairSubst? hlr)
   case substituteSlot s t =>
     have h := hR (fun _ _ => nofun) (fun _ _ => nofun)
     simp only [checkReductionFromR] at h

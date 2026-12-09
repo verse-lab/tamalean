@@ -608,6 +608,13 @@ def substituteCaseEqs (T : GTheory Sig) (x : TermMetaId) (t : Sig.GTermPattern)
   if moved.isEmpty then es
   else freshConstraints kept (moved.map (Constraint.substituteNormal T x t)) ++ kept
 
+/-- **The symbol a pattern applies at its root**, with its arity; `none` for a metavariable or a
+name.  A recorded split by variants is a split by the table of its side's root symbol, which the
+bookkeeping keeps only while a substitution leaves that symbol (`Memo.substitute`). -/
+def patHead? : Sig.GTermPattern → Option (Sig.FunSym × Nat)
+  | .func f as => some (f, as.length)
+  | _ => none
+
 /-- **The memo under a substitution**: what the path's bookkeeping says, said of the context
 with `?x` replaced by `t` (`Reduction.substitute`).  Every pattern it records is replaced as the
 checker replaces it in the context, and written as the checker writes it there: in normal form
@@ -616,9 +623,12 @@ instance it has taken (its formula and what its binders are bound to), what inst
 what the path has opened stays opened under the new spelling, and gets no second opening.  A fact
 this path has chased is replaced as written: the context reads it off a node, through the rule's
 own pattern.  The source cases' equations are kept as a set, and only those that mention `?x` are
-replaced (`substituteCaseEqs`).
+replaced (`substituteCaseEqs`).  A recorded split by variants is replaced as its equation is,
+and dropped where the substitution gives its side another root symbol (`patHead?`): the split was
+by the old symbol's table, so the search may split the equation again by the new one's.
 Tamarin substitutes its goals with the rest of the constraint system, and a goal keeps its status
-(`substGoals`, `Theory/Constraint/Solver/Reduction.hs`). -/
+(`substGoals`, `Theory/Constraint/Solver/Reduction.hs`); it keeps no record of the splits it made,
+and splits again whatever a substitution changed. -/
 def Memo.substitute (T : GTheory Sig) (x : TermMetaId) (t : Sig.GTermPattern) (memo : Memo Sig) :
     Memo Sig :=
   let θ := substAt x t
@@ -640,9 +650,12 @@ def Memo.substitute (T : GTheory Sig) (x : TermMetaId) (t : Sig.GTermPattern) (m
     hypDerived := memo.hypDerived.map (Constraint.substituteNormal T x t)
     caseEqs := substituteCaseEqs T x t memo.caseEqs
     -- an equation split on its variants is replaced as the context's is: the defining equation
-    -- stays
-    variantSplit := memo.variantSplit.map fun (l, r) =>
-      if definesAt x t (.atom true (.mEq l r)) then (l, r) else (pat l, pat r) }
+    -- stays; a split whose side the substitution gives another head is dropped, as the split was
+    -- by the table of the old head and says nothing of the new one, which the search may split
+    -- (Tamarin keeps no record of its splits, and splits again whatever changed)
+    variantSplit := memo.variantSplit.filterMap fun (l, r) =>
+      if definesAt x t (.atom true (.mEq l r)) then some (l, r)
+      else if decide (patHead? (pat l) = patHead? l) then some (pat l, pat r) else none }
 
 /-- **The memo under the substitution of a slot**: what the path's bookkeeping says, said of the
 context with the slot `t` renamed to `s` (`Reduction.substituteSlot`): a formula it has opened, an
