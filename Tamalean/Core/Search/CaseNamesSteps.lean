@@ -2,6 +2,7 @@ module
 
 public import Tamalean.Core.Search.CaseNames
 import Tamalean.Core.Normalized.ConstraintNormalSound
+import Tamalean.Core.Proof.Sources.GraphSourceNames
 import Tamalean.Core.Proof.Constraints.ExpandSound
 import Tamalean.Core.Normalized.NodeSound
 import Tamalean.Core.Normalized.NodeNormalSound

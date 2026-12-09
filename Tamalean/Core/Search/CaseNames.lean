@@ -2,6 +2,7 @@ module
 
 public import Tamalean.Core.Search.SearchMetas
 import Tamalean.Core.Normalized.ConstraintNormalSound
+import Tamalean.Core.Proof.Sources.GraphSourceNames
 import Tamalean.Core.Proof.Checker.InstantiateSound
 import Tamalean.Core.Proof.Constraints.ExpandSound
 import Tamalean.Core.Search.SearchConcrete
@@ -79,51 +80,6 @@ theorem FreeBelow.single {next : Supply} {ctx : Ctx Sig} {c : Constraint Sig}
   FreeBelow.nil.cons hc
 
 /-! ## Free metavariables in normal form -/
-
-/-- **A free metavariable of a formula in normal form is one of the formula.** -/
-theorem _root_.Tamalean.Core.NNFFormula.mem_freeTermMetas_toNormal (T : GTheory Sig) :
-    ∀ (φ : NNFFormula Sig) (bound : List TermMetaId) {m : TermMetaId},
-      m ∈ (φ.toNormal T bound).freeTermMetas → m ∈ φ.freeTermMetas
-  | .tt, _, _, h => h
-  | .ff, _, _, h => h
-  | .atom true a, bound, _, h => a.mem_termMetas_toNormal T bound h
-  | .atom false a, bound, _, h => a.mem_termMetas_toNormal T bound h
-  | .and l r, bound, _, h => by
-      simp only [NNFFormula.toNormal, NNFFormula.freeTermMetas, List.mem_append] at h ⊢
-      exact h.imp (l.mem_freeTermMetas_toNormal T bound) (r.mem_freeTermMetas_toNormal T bound)
-  | .or l r, bound, _, h => by
-      simp only [NNFFormula.toNormal, NNFFormula.freeTermMetas, List.mem_append] at h ⊢
-      exact h.imp (l.mem_freeTermMetas_toNormal T bound) (r.mem_freeTermMetas_toNormal T bound)
-  | .allM _ x b, bound, _, h | .exM _ x b, bound, _, h => by
-      simp only [NNFFormula.toNormal, NNFFormula.freeTermMetas, List.mem_filter,
-        decide_eq_true_eq] at h ⊢
-      exact ⟨b.mem_freeTermMetas_toNormal T (x :: bound) h.1, h.2⟩
-  | .allT _ b, bound, _, h | .exT _ b, bound, _, h =>
-      b.mem_freeTermMetas_toNormal T bound h
-
-/-- A constraint that is no formula, in normal form, has free every metavariable it has. -/
-theorem freeMetas_toNormal_of_not_formula (T : GTheory Sig) {c : Constraint Sig}
-    (hf : ∀ φ, c ≠ .formula φ) (hs : ∀ φ, c ≠ .solved φ) :
-    (c.toNormal T).freeMetas = (c.toNormal T).termMetas := by
-  unfold Constraint.toNormal
-  split
-  · cases c <;> first | exact absurd rfl (hf _) | exact absurd rfl (hs _) | rfl
-  · cases c <;> first | exact absurd rfl (hf _) | exact absurd rfl (hs _) | rfl
-
-/-- **A free metavariable of a constraint in normal form is one of the constraint.** -/
-theorem _root_.Tamalean.Core.Refutation.Checker.Constraint.mem_freeMetas_toNormal
-    (T : GTheory Sig) {c : Constraint Sig} {m : TermMetaId} (h : m ∈ (c.toNormal T).freeMetas) :
-    m ∈ c.freeMetas := by
-  cases c with
-  | formula φ | solved φ =>
-      unfold Constraint.toNormal at h
-      split at h
-      · exact h
-      · exact φ.mem_freeTermMetas_toNormal T [] h
-  | _ =>
-      rw [freeMetas_toNormal_of_not_formula T (fun _ h => by cases h) (fun _ h => by cases h)]
-        at h
-      exact Constraint.mem_termMetas_toNormal T h
 
 theorem FreeBelow.toNormal {next : Supply} {ctx X : Ctx Sig} (T : GTheory Sig)
     (h : FreeBelow next ctx X) : FreeBelow next ctx (X.map (Constraint.toNormal T)) := by
@@ -214,53 +170,6 @@ theorem freeBelow_zipEqs {next : Supply} {ctx : Ctx Sig} {as bs : List Sig.GTerm
   · exact hb b (List.of_mem_zip hab).2 m hm
 
 /-! ## Free metavariables of a substituted formula -/
-
-/-- **A free metavariable of a substituted formula is one of what the substitution puts for a free
-metavariable of the formula**: a binder is substituted by itself under its scope (`shadowT`), and
-a variable a binder captures is no longer free. -/
-theorem _root_.Tamalean.Core.NNFFormula.mem_freeTermMetas_subst :
-    ∀ (φ : NNFFormula Sig) (σ : TermMetaId → Sig.GTermPattern)
-      (ρ : TimeMetaId → TimeMetaId) {m : TermMetaId}, m ∈ (φ.subst σ ρ).freeTermMetas →
-        ∃ y ∈ φ.freeTermMetas, m ∈ (σ y).metas
-  | .tt, _, _, _, h | .ff, _, _, _, h => by
-      simp [NNFFormula.subst, NNFFormula.freeTermMetas] at h
-  | .atom b a, σ, ρ, m, h => by
-      cases a with
-      | action A i =>
-          simp only [NNFFormula.subst, NNFFormula.freeTermMetas, FormulaAtom.subst,
-            FormulaAtom.toTrace, TraceFormula.termMetas] at h ⊢
-          exact GActionPattern.mem_metas_subst_of σ A h
-      | tLt i j | tEq i j =>
-          simp [NNFFormula.subst, NNFFormula.freeTermMetas, FormulaAtom.subst,
-            FormulaAtom.toTrace, TraceFormula.termMetas] at h
-      | mEq p q =>
-          simp only [NNFFormula.subst, NNFFormula.freeTermMetas, FormulaAtom.subst,
-            FormulaAtom.toTrace, TraceFormula.termMetas, List.mem_append] at h ⊢
-          rcases h with h | h
-          · obtain ⟨y, hy, hm⟩ := GTermPattern.mem_metas_subst_of σ p h
-            exact ⟨y, .inl hy, hm⟩
-          · obtain ⟨y, hy, hm⟩ := GTermPattern.mem_metas_subst_of σ q h
-            exact ⟨y, .inr hy, hm⟩
-  | .and l r, σ, ρ, m, h | .or l r, σ, ρ, m, h => by
-      simp only [NNFFormula.subst, NNFFormula.freeTermMetas, List.mem_append] at h ⊢
-      rcases h with h | h
-      · obtain ⟨y, hy, hm⟩ := mem_freeTermMetas_subst l σ ρ h
-        exact ⟨y, .inl hy, hm⟩
-      · obtain ⟨y, hy, hm⟩ := mem_freeTermMetas_subst r σ ρ h
-        exact ⟨y, .inr hy, hm⟩
-  | .allM _ x b, σ, ρ, m, h | .exM _ x b, σ, ρ, m, h => by
-      simp only [NNFFormula.subst, NNFFormula.freeTermMetas, List.mem_filter,
-        decide_eq_true_eq] at h ⊢
-      obtain ⟨y, hy, hm⟩ := mem_freeTermMetas_subst b _ ρ h.1
-      by_cases hyx : y = x
-      · subst hyx
-        simp only [shadowT, ite_true, GTermPattern.metas, List.mem_singleton] at hm
-        exact absurd hm h.2
-      · simp only [shadowT, hyx, ite_false] at hm
-        exact ⟨y, ⟨hy, hyx⟩, hm⟩
-  | .allT i b, σ, ρ, m, h | .exT i b, σ, ρ, m, h => by
-      simp only [NNFFormula.subst, NNFFormula.freeTermMetas] at h ⊢
-      exact mem_freeTermMetas_subst b σ _ h
 
 /-- **A free metavariable of a formula substituted with its binders renamed apart is one of what
 the substitution puts for a free metavariable of the formula** (`NNFFormula.substApart_eq`). -/
