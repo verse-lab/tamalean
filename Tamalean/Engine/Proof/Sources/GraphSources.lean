@@ -36,8 +36,10 @@ renamed at the use as an entry's case is (`GraphSource.caseAt`, with `useSubst` 
 a name of the goal becomes the use's, any other moves above the using context's supply, and the
 constraints that are the goal's own are left out, the using context having them.  A metavariable
 of a case below the goal's ceiling that the goal does not have is no name of the using context: it
-moves above the supply too, as Tamarin renames a whole source apart from the constraint system
-before it unifies the goal (`refineWithSource`, `Theory/Constraint/Solver/Sources.hs`).
+moves above the supply too, and so does one the goal has only under its normal-form conditions,
+which the check may find after the context's definitions, by value (`goalMetas`).  Tamarin renames
+a whole source apart from the constraint system before it unifies the goal (`refineWithSource`,
+`Theory/Constraint/Solver/Sources.hs`).
 
 **The check at a use** is that of an entry (`GraphSource.appliesAt`, as `SourceEntry.appliesAt`):
 the goal occurs at the use (`GraphSource.goalAt`), the use is below the supply, and the renaming
@@ -130,11 +132,11 @@ def useAtPremise? (g : GraphSource Sig) (n : Node Sig) (t : TimeMetaId) (l : Nat
       if l₀ = l then (matchTermPatList n₀.inst n.inst []).map fun σ => ⟨σ, [(s₀, t)]⟩ else none
   | none => none
 
-/-- **The renaming of a case at a use**, in a context whose supply is `next`: a metavariable the
-goal's check renames (`goalMetas`: those the goal has free) or a slot of the goal (below its slot
-ceiling) becomes the use's;
-every other metavariable moves up by the supply, and a local slot from the goal's slot ceiling up
-to the supply (`useSubst`, `useSlots`), as for an entry (`SourceEntry.renameAt`). -/
+/-- **The renaming of a case at a use**, in a context whose supply is `next`: a metavariable of
+the goal (`goalMetas`: one the goal has free outside its normal-form conditions) or a slot of the
+goal (below its slot ceiling) becomes the use's; every other metavariable moves up by the supply,
+and a local slot from the goal's slot ceiling up to the supply (`useSubst`, `useSlots`), as for an
+entry (`SourceEntry.renameAt`). -/
 def renameAt (g : GraphSource Sig) (next : Supply) (u : EntryUse Sig) :
     Constraint Sig → Constraint Sig :=
   Constraint.rename (useSubst u.termOf (goalMetas g.goal) next.term)

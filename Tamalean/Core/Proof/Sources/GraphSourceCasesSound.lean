@@ -105,7 +105,7 @@ theorem GraphSource.extendsOn_of_goalCoversOn {registry : GRuleRegistry Sig}
     leaf_rename_holds henv hnext.1 hnext.2 (fun m hm => hθ m (lt_ctxTermCeil_of_mem_goalMetas hm))
       hς (fun m hm => htv m (lt_ctxTermCeil_of_mem_goalMetas hm)) hiv
       (fun d hd => hholds d (List.mem_filter.mp hd).1)
-      (fun m hm => ⟨mem_goalMetas_of_mem_knownMetasAt hm, (hknown m hm).2⟩) hsafe'
+      (fun m hm _ => (hknown m hm).2) hsafe'
   refine ⟨c, hc, CaseExtends.of_agree hnext ⟨tvU, ivU, htvU, hivU, fun x hx => hall x ?_⟩⟩
   rcases List.mem_append.mp hx with hx | hx
   · -- a record of an opened existential stays behind: the case is a part of the renamed leaf

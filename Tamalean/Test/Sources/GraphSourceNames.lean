@@ -23,9 +23,15 @@ Each by the kernel:
   is `⟨10, 10⟩`, `solveAction` takes the case with `?11 = ?5`: `?2` is the use's `?5`, and `?1`,
   which the goal does not have, moves up by the supply.  The case has no `?1`, a name below the
   supply that the context does not have.
+* **A name the goal has only under a normal-form condition**: the goal `KU(?2) @ #0` with
+  `irreducible ?1` and the case `?1 = ?2`.  The renaming keeps only the goal's metavariables outside
+  its normal-form conditions, so `?1` moves up by the supply too, and every goal without a node
+  has its metavariables outside those conditions, with no check on the source.
 * **A table entry of a real model**: the entry of `KU(sign(?0, ?1))` of `dh.spthy`'s table
   refined by `types`, as a graph source, gives its three cases at a use, each naming below the
-  supply only the context's metavariables.
+  supply only the context's metavariables; and every rule of the model with a premise goal
+  numbers its parameters without a gap, so its premise sources have their goals' metavariables
+  outside normal-form conditions too.
 -/
 
 @[expose] public section
@@ -80,18 +86,10 @@ def case : Supply × Ctx S :=
 example : case.2.contains (Constraint.eqTerm (mv 11) (mv 5)) = true := by decide +kernel
 example : case.2.all (fun c => !c.termMetas.contains ⟨1⟩) = true := by decide +kernel
 
-/-- **The goal has every metavariable of its own outside a normal-form condition**: `?2`, in its
-action. -/
-theorem source_namesOutsideNormal : source.NamesOutsideNormal := by
-  intro m hm
-  have hm2 : m = ⟨2⟩ := by
-    simpa [goalMetas, source, mv, Constraint.renamedMetas, Constraint.freeMetas,
-      Constraint.observed, NNFFormula.freeTermMetas, FormulaAtom.toTrace,
-      TraceFormula.termMetas] using (mem_goalMetas.mp hm).1
-  subst hm2
-  refine ⟨_, List.mem_singleton_self _, ?_, fun q h => nomatch h⟩
-  simp [mv, Constraint.freeMetas, Constraint.observed, NNFFormula.freeTermMetas,
-    FormulaAtom.toTrace, TraceFormula.termMetas]
+/-- **The goal has every metavariable of its own outside a normal-form condition**: it has no
+node (`GraphSource.namesOutsideNormal_of_formulasSortsAndNormal`). -/
+theorem source_namesOutsideNormal : source.NamesOutsideNormal :=
+  GraphSource.namesOutsideNormal_of_formulasSortsAndNormal (by decide +kernel)
 
 /-- **The case names below the supply only the context's free metavariables**
 (`GraphSource.caseAt_freeMetas_of_goalAt`): the goal occurs at the use. -/
@@ -99,6 +97,48 @@ example : ∀ d ∈ case.2, ∀ y ∈ d.freeMetas, y.val < next.term → ∃ d' 
   GraphSource.caseAt_freeMetas_of_goalAt (by decide +kernel) source_namesOutsideNormal
 
 end NotTheGoals
+
+/-! ## A name the goal has only under a normal-form condition -/
+
+namespace UnderNormal
+
+open Tamalean.Test.Sources.SourceCases.ChainWrapped (S registry)
+open NotTheGoals (mv next)
+
+/-- An action source: the goal `KU(?2) @ #0` with the normal-form condition `irreducible ?1`, and
+the one case `?1 = ?2`.  The check may find a normal-form condition after the context's
+definitions, by value, so `?1`, which the goal has only there, is no metavariable of the goal for
+the renaming (`goalMetas`). -/
+def source : GraphSource S where
+  goal := [Constraint.observed (.KU (mv 2)) ⟨0⟩, .irreducible (mv 1)]
+  cases := fun _ _ => some [[Constraint.eqTerm (mv 1) (mv 2)]]
+
+/-- A using context with the goal's action at `KU(?5) @ #3` and the condition as written. -/
+def ctx : Ctx S := [Constraint.observed (.KU (mv 5)) ⟨3⟩, .irreducible (mv 1)]
+
+example : goalMetas source.goal = [⟨2⟩] := by decide +kernel
+
+/-- **The case `solveAction` takes**: `?1` moves up by the supply, as a name the goal does not
+have. -/
+example : graphActionCases? registry [source] next ctx ⟨3⟩ (.KU (mv 5)) =
+    some [(⟨12, 10⟩, Constraint.eqTerm (mv 11) (mv 5) :: ctx)] := by
+  decide +kernel
+
+/-- **The goal has every metavariable of its own outside a normal-form condition**, with no check:
+it has no node. -/
+theorem source_namesOutsideNormal : source.NamesOutsideNormal :=
+  GraphSource.namesOutsideNormal_of_formulasSortsAndNormal (by decide +kernel)
+
+/-- The case at the use. -/
+def case : Supply × Ctx S :=
+  source.caseAt registry.theory next ctx ⟨[(⟨2⟩, mv 5)], [(⟨0⟩, ⟨3⟩)]⟩
+    [Constraint.eqTerm (mv 1) (mv 2)]
+
+/-- **The case names below the supply only the context's free metavariables**. -/
+example : ∀ d ∈ case.2, ∀ y ∈ d.freeMetas, y.val < next.term → ∃ d' ∈ ctx, y ∈ d'.freeMetas :=
+  GraphSource.caseAt_freeMetas_of_goalAt (by decide +kernel) source_namesOutsideNormal
+
+end UnderNormal
 
 /-! ## A table entry of a real model -/
 
@@ -138,6 +178,14 @@ example : ((graphActionCases? registry sources (Supply.ofCtx ctx) ctx ⟨2⟩
     (.KU (.func .sign [mv 3, mv 4]))).getD []).all (fun c => c.2.all fun d =>
       d.freeMetas.all fun y => !(decide (y.val < (Supply.ofCtx ctx).term)) ||
         ctx.any fun d' => d'.freeMetas.contains y) = true := by
+  decide +kernel
+
+/-- **Every rule of the model with a premise goal numbers its parameters without a gap**, as the
+Tamarin frontend numbers them: the premise goal of each (`premiseGoal`) has its metavariables free
+outside normal-form conditions (`GraphSource.namesOutsideNormal_premiseGoal`). -/
+example : (Dh.registry.rules.filter fun lr => lr.rule.premises.any fun
+    | .ProtoFact _ _ => true
+    | _ => false).all (·.paramsGapFreeB) = true := by
   decide +kernel
 
 end RealModel

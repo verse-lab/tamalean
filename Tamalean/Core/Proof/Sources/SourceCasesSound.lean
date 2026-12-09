@@ -574,22 +574,6 @@ theorem goal_holds_at_use_of_found {registry : GRuleRegistry Sig} {dt : GDetaile
       (hfound _ h.2)
   · exact Constraint.foundAfterDefs_holds henv h _
 
-/-- **A metavariable under a normal-form condition of the goal is one of the goal's**: so the
-renaming at a use puts the use's pattern for it (`useSubst`). -/
-theorem mem_goalMetas_of_mem_knownMetasAt {goal ctx : Ctx Sig}
-    {θ : TermMetaId → Sig.GTermPattern} {m : TermMetaId} (hm : m ∈ knownMetasAt goal ctx θ) :
-    m ∈ goalMetas goal := by
-  obtain ⟨q, hq, hmq⟩ := List.mem_flatMap.mp hm
-  split at hmq
-  · have hqg : Constraint.irreducible q ∈ goal := by
-      obtain ⟨c, hc, hcq⟩ := List.mem_filterMap.mp hq
-      cases c <;> simp at hcq
-      subst hcq
-      exact hc
-    exact mem_goalMetas_of_free hqg (by
-      simpa [Constraint.freeMetas, Constraint.termMetas] using hmq)
-  · cases hmq
-
 /-- **The covering argument of an entry**: if the entry is certified with the criteria's data
 (`SourceEntry.CheckedOn`), for sources certified over the traces the criteria keep, in the
 extending form too, then in a context that its supply `next` bounds and that holds, with a
@@ -666,7 +650,7 @@ theorem SourceEntry.covers_of_goal (registry : GRuleRegistry Sig) [RegistryEvide
     leaf_rename_holds henv hnext.1 hnext.2 (fun m hm => hθ m (lt_ctxTermCeil_of_mem_goalMetas hm))
       hς (fun m hm => htv m (lt_ctxTermCeil_of_mem_goalMetas hm)) hiv
       (fun c hc => hholds c (List.mem_filter.mp hc).1)
-      (fun m hm => ⟨mem_goalMetas_of_mem_knownMetasAt hm, (hknown m hm).2⟩) hsafe'
+      (fun m hm _ => (hknown m hm).2) hsafe'
   refine ⟨leaf, hcase, CaseExtends.of_agree hnext ⟨tvU, ivU, htvU, hivU, fun x hx => hall x ?_⟩⟩
   rcases List.mem_append.mp hx with hx | hx
   · -- a record of an opened existential stays behind: the case is a part of the renamed leaf

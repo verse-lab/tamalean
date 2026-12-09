@@ -439,7 +439,7 @@ theorem rename_goal_atom {goal : Ctx Sig} {a : FormulaAtom Sig}
       (Constraint.formula (.atom true a)).rename θ ς := by
   have hm : ∀ m ∈ (Constraint.formula (.atom true a) : Constraint Sig).termMetas,
       useSubst θ (goalMetas goal) cU m = θ m := fun m hm => by
-    rw [useSubst_of_mem (mem_goalMetas_of_free hg (by
+    rw [useSubst_of_mem (mem_goalMetas_of_free hg (fun _ h => by cases h) (by
       simpa [Constraint.freeMetas, Constraint.termMetas, NNFFormula.freeTermMetas,
         NNFFormula.termMetas, NNFFormula.toTrace] using hm))]
   have hs : ∀ i ∈ (Constraint.formula (.atom true a) : Constraint Sig).timeMetas,

@@ -1,6 +1,7 @@
 module
 
 public import Tamalean.Engine.Proof.Sources.GraphSources
+public import Tamalean.Engine.Search.Reachable
 import Tamalean.Core.Proof.Checker.RenameSound
 import Tamalean.Core.Proof.Constraints.ExpandSound
 import Tamalean.Core.Normalized.ConstraintNormalSound
@@ -12,22 +13,25 @@ import Tamalean.Core.Normalized.NodeSound
 A graph source's case at a use (`GraphSource.caseAt`) names, below the using context's supply,
 only metavariables the using context has free and those of the use's patterns for the goal's
 metavariables (`GraphSource.caseAt_freeMetas`).  The renaming at the use (`useSubst`) puts the
-use's pattern for a metavariable of the goal (`goalMetas`: one the goal has free, or one at a
-position of a goal node's instance that is no parameter) and moves every other metavariable of the
-case up by the supply: a local one, and one below the goal's ceiling that the goal does not have,
-which a reduction named without reading it from the goal.
+use's pattern for a metavariable of the goal (`goalMetas`: one the goal has free outside its
+normal-form conditions, or one at a position of a goal node's instance that is no parameter) and
+moves every other metavariable of the case up by the supply: a local one, one below the goal's
+ceiling that the goal does not have, which a reduction named without reading it from the goal,
+and one the goal has only under a normal-form condition.
 
 The goal's check at the use (`GraphSource.goalAt`) finds each constraint of the goal but a
 normal-form condition, renamed, in the using context, so the use's pattern for a metavariable such
 a constraint has free names only metavariables the context has free
 (`GraphSource.useFree_of_goalAt`).  A normal-form condition may be found after the context's
-definitions instead, where the use's pattern need not be the context's.
+definitions instead, by the value of the use's pattern, which need not be a name of the context:
+that is why the renaming does not keep a metavariable the goal has only there.
 
 Together (`GraphSource.caseAt_freeMetas_of_goalAt`): where the goal has every metavariable of its
-own free outside its normal-form conditions (`GraphSource.NamesOutsideNormal`), as the goal of
-every source does whose conditions are on the metavariables of its action or of its node, whose
-rule's parameters are numbered from `0` without a gap, a case at a use the check accepts names
-below the supply only metavariables the using context has free.  Tamarin renames a source's case
+own free outside its normal-form conditions (`GraphSource.NamesOutsideNormal`), a case at a use
+the check accepts names below the supply only metavariables the using context has free.  Every
+goal without a node has it (`GraphSource.namesOutsideNormal_of_noNode`), the goal of every action
+source among them, and a premise goal has it where its rule numbers its parameters from `0`
+without a gap (`GraphSource.namesOutsideNormal_premiseGoal`).  Tamarin renames a source's case
 apart from the constraint system so, before it unifies the source's goal with the system's
 (`refineWithSource`, `Theory/Constraint/Solver/Sources.hs`).
 -/
@@ -318,11 +322,59 @@ theorem useFree_of_goalAt {registry : GRuleRegistry Sig} [RegistryEvidence regis
 
 /-- **The goal has every metavariable of its own free outside its normal-form conditions**: each
 of `goalMetas`, in a constraint that is no `irreducible` condition, which the goal's check finds
-as written (`useFree_of_goalAt`).  The goal of a source whose normal-form conditions are on
-metavariables of its action or of its node has it, where the node's rule has its parameters
-numbered from `0` without a gap. -/
+as written (`useFree_of_goalAt`).  A goal without a node has it (`namesOutsideNormal_of_noNode`):
+the renaming keeps only the metavariables it has free outside those conditions.  A premise goal
+has it where the node's rule numbers its parameters from `0` without a gap
+(`namesOutsideNormal_premiseGoal`). -/
 def NamesOutsideNormal (g : GraphSource Sig) : Prop :=
   ∀ m ∈ goalMetas g.goal, ∃ c ∈ g.goal, m ∈ c.freeMetas ∧ ∀ q, c ≠ .irreducible q
+
+/-- **A goal without a node has every metavariable of its own free outside its normal-form
+conditions**: a metavariable of the goal (`goalMetas`) is one a constraint of it other than a node
+and a normal-form condition has free (`Constraint.renamedMetas`). -/
+theorem namesOutsideNormal_of_noNode {g : GraphSource Sig} (h : ∀ c ∈ g.goal, c.isNode = false) :
+    g.NamesOutsideNormal := by
+  intro m hm
+  obtain ⟨⟨c, hc, hmc⟩, -⟩ := mem_goalMetas.mp hm
+  obtain ⟨hf, hirr⟩ := Constraint.mem_freeMetas_of_mem_renamedMetas (h c hc) hmc
+  exact ⟨c, hc, hf, hirr⟩
+
+/-- **A goal of formulas, sort conditions and normal-form conditions** has every metavariable of
+its own free outside its normal-form conditions (`namesOutsideNormal_of_noNode`): the goal of an
+action source, as the scope asks of one (`GraphSource.RecordsGoalStep`) and of the start of every
+entry of a source table (`SourceEntry.inScopeB`). -/
+theorem namesOutsideNormal_of_formulasSortsAndNormal {g : GraphSource Sig}
+    (h : g.goal.formulasSortsAndNormalB = true) : g.NamesOutsideNormal :=
+  namesOutsideNormal_of_noNode fun c hc => by
+    have := List.all_eq_true.mp h c hc
+    cases c <;> simp_all [Constraint.isFormulaSortOrNormal, Constraint.isNode]
+
+/-- **A rule numbers its parameters from `0` without a gap**: every position of a node's instance
+of it (below `Node.paramCeil`) is a parameter.  The Tamarin frontend numbers a rule's parameters
+so. -/
+def _root_.Tamalean.Core.GLawfulProtocolRule.paramsGapFreeB (lr : GLawfulProtocolRule Sig) :
+    Bool :=
+  (List.range (Node.paramCeil lr)).all fun k => lr.rule.params.contains ⟨k⟩
+
+/-- **A premise goal whose rule numbers its parameters without a gap** has every metavariable of
+its own free outside its normal-form conditions: each position of the goal's node is a parameter,
+whose metavariable the node has free (`Node.metas`). -/
+theorem namesOutsideNormal_premiseGoal {g : GraphSource Sig} {s : TimeMetaId}
+    {lr : GLawfulProtocolRule Sig} (hg : g.goal = [.node s (Node.ofSubst lr .metaVar)])
+    (hp : lr.paramsGapFreeB = true) : g.NamesOutsideNormal := by
+  have hp' : ∀ k < Node.paramCeil lr, (⟨k⟩ : TermMetaId) ∈ lr.rule.params := fun k hk =>
+    List.contains_iff_mem.mp (List.all_eq_true.mp hp k (List.mem_range.mpr hk))
+  intro m hm
+  obtain ⟨⟨c, hc, hmc⟩, -⟩ := mem_goalMetas.mp hm
+  rw [hg, List.mem_singleton] at hc
+  subst hc
+  simp only [Constraint.renamedMetas, List.mem_flatMap, List.mem_range] at hmc
+  obtain ⟨k, hk, hmk⟩ := hmc
+  rw [Node.ofSubst_σ (hp' k hk), GTermPattern.metas_metaVar, List.mem_singleton] at hmk
+  subst hmk
+  refine ⟨_, by rw [hg]; exact List.mem_singleton_self _, ?_, fun _ h => by cases h⟩
+  simp only [Constraint.freeMetas, Constraint.termMetas, Node.metas, List.mem_flatMap]
+  exact ⟨⟨k⟩, hp' k hk, by rw [Node.ofSubst_σ (hp' k hk)]; simp⟩
 
 /-- **A case at a use the check accepts names below the supply only the using context's free
 metavariables**: where the goal occurs at the use (`goalAt`) and has every metavariable it has

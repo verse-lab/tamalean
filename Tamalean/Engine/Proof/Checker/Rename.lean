@@ -9,11 +9,14 @@ public import Tamalean.Engine.Normalized.FormulaInst
 A plan checked on a goal (`checkLeafPlan`) leaves its open leaves over the goal's metavariables
 and slots, below the goal's ceilings, and the local ones the reductions took above them.  At a
 use of the goal in another context, a leaf is renamed: each metavariable of the goal (`goalMetas`,
-those the goal has free) becomes the use's pattern for it, each slot of the goal the use's slot
-for it, and every other metavariable and each local slot moves above the using context's supply
-(`useSubst`, `useSlots`, `Constraint.rename`).  A metavariable of the leaf below the goal's ceiling
-that the goal does not have, one a reduction named without reading it from the goal, moves too,
-so a case names below the supply only what the using context has free
+those the goal has free outside its normal-form conditions) becomes the use's pattern for it, each
+slot of the goal the use's slot for it, and every other metavariable and each local slot moves
+above the using context's supply (`useSubst`, `useSlots`, `Constraint.rename`).  A metavariable of
+the leaf below the goal's ceiling that the goal does not have, one a reduction named without
+reading it from the goal, moves too, and so does one the goal has only under a normal-form
+condition, which the check may find after the context's definitions, by its value and not by a
+name of the context (`Constraint.foundAfterDefs`).  So a case names below the supply only what the
+using context has free
 (`GraphSource.caseAt_freeMetas_of_goalAt`), as Tamarin renames a source's case apart from the
 constraint system before it unifies the goal (`refineWithSource`,
 `Theory/Constraint/Solver/Sources.hs`).
@@ -75,18 +78,22 @@ def Constraint.freeMetas : Constraint Sig → List TermMetaId
   | .formula φ | .solved φ => φ.freeTermMetas
   | c => c.termMetas
 
-/-- **The metavariables a renaming substitutes in a constraint** (`Constraint.rename`): those it
-has free, and for a node those of the pattern at every position below its rule's parameter
-ceiling, which `Node.ofSubst` rebuilds, a parameter or not. -/
+/-- **The metavariables of a goal's constraint that a use renames to its patterns**: those the
+constraint has free, and for a node those of the pattern at every position below its rule's
+parameter ceiling, which `Node.ofSubst` rebuilds, a parameter or not, as the goal's check renames
+them (`Constraint.rename`).  A normal-form condition `irreducible` has none: the check may find it
+after the context's definitions (`Constraint.foundAfterDefs`), by the value of the use's pattern
+and not by a name of the context. -/
 def Constraint.renamedMetas : Constraint Sig → List TermMetaId
   | .node _ n => (List.range (Node.paramCeil n.rule)).flatMap fun k => (n.σ ⟨k⟩).metas
+  | .irreducible _ => []
   | c => c.freeMetas
 
-/-- **The metavariables of a goal that a use renames**: those the goal's check at a use
-substitutes in the goal's constraints (`Constraint.renamedMetas`), below the goal's ceiling, where
-a plan checked on the goal keeps their values (`checkLeafPlan`).  They are the metavariables the
-goal has free, and a metavariable at a position of a goal node's instance that is no parameter
-of its rule. -/
+/-- **The metavariables of a goal that a use renames to its patterns**: those of the goal's
+constraints (`Constraint.renamedMetas`) below the goal's ceiling, where a plan checked on the goal
+keeps their values (`checkLeafPlan`).  They are the metavariables the goal has free outside its
+normal-form conditions, and a metavariable at a position of a goal node's instance that is no
+parameter of its rule. -/
 def goalMetas (goal : Ctx Sig) : List TermMetaId :=
   (goal.flatMap Constraint.renamedMetas).filter fun m => m.val < ctxTermCeil goal
 
