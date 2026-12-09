@@ -914,6 +914,13 @@ open Tamalean.Core Tamalean.Core.Refutation.Checker
 example : registry.argwiseGroundedB = false := by decide +kernel
 example : registry.argwiseGroundedB (some Fun.mun) = true := by decide +kernel
 
+/-- The check of the completeness statements' scope reads the rules the same way: at the gate
+alone `Forward` and the union's deconstruction `d_mun` conclude a variable no premise keeps; through
+the union every rule but `fr` builds its conclusions from what its premises keep, which `certify`
+reads where the criteria's data split the union (`Search.modelIssues`). -/
+example : registry.argwiseBoundB = false := by decide +kernel
+example : registry.argwiseBoundB (some Fun.mun) = true := by decide +kernel
+
 /-- So the model has fresh names on top of union elements. -/
 example : HasRedundancyCriteria.criteria (registry := registry) =
     Builtin.unionCriteria registry [registryPairingHead] Fun.mun registryUnionElements

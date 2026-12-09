@@ -450,6 +450,7 @@ example : Search.ModelScope withLeak {} where
   names := by decide +kernel
   actionsAlone := by decide +kernel
   frTakesAtom := by decide +kernel
+  bound := by decide +kernel
 
 /-- It passes the checks of the requirements of fresh names and of deconstruction before
 construction too (`FreshNames.okB`, `DeconstructionFirst.okB`), which the built-in criteria of

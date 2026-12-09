@@ -9,6 +9,7 @@ public import Tamalean.Engine.NonRedundant.GuardedInvariance
 public import Tamalean.Engine.Normalized.ConstraintEval
 public import Tamalean.Engine.Normalized.ConstraintLanguage
 public import Tamalean.Engine.Normalized.DestructorFree
+public import Tamalean.Engine.Normalized.ArgwiseBound
 public import Tamalean.Engine.Normalized.FormulaInst
 public import Tamalean.Engine.Normalized.Freshness
 public import Tamalean.Engine.Normalized.Linearity

@@ -21,10 +21,11 @@ Facts about the generated registry that every proof file uses.
   layered on top.  It is argument-wise at `h` and `pair` (`nrm_h`, `nrm_pair`), and at the
   xor symbols it is xor's `top` on normalized arguments (`nrm_theory`).  Every
   non-destructor symbol is one or the other (`fun_cases`).
-* **The two carrier obligations of `KnowledgeInvariant.fresh_origin`**: the normalizer never
+* **The carrier obligation of `KnowledgeInvariant.fresh_origin`**: the normalizer never
   invents a fresh atom as a subterm (`registry_normFreshSubterm`, the generic
-  `withDestructors_theory_normFreshSubterm` at xor), and both destructor axioms project onto
-  a direct argument of a normalized `pair` (`registry_projectsSubterm`).
+  `withDestructors_theory_normFreshSubterm` at xor).  Both destructor axioms project onto a
+  direct argument of a normalized `pair` (`axiom_carrier`, `rhs_sub_carrier`), which the
+  agreement proof reads (`subterm_kd`).
 -/
 
 public section
@@ -134,15 +135,8 @@ theorem rhs_sub_carrier {ps : List protocolSig.GTermPattern} {rhs : protocolSig.
   rw [nrm_eval_pair]
   exact GTerm.IsSubterm.of_mem (List.mem_map.mpr ⟨_, List.mem_map.mpr ⟨rhs, hrhs, rfl⟩, rfl⟩)
 
-/-- **The deconstruction obligation of fresh origin**: both projections are subterms of their
-normalized `pair` carrier. -/
-theorem registry_projectsSubterm : ProjectsSubterm registry axioms := by
-  refine ProjectsSubterm.of_noPath (fun ax hax tv => ?_) (by decide)
-  obtain ⟨ps, hmem, hocc, hrhs⟩ := axiom_carrier ax hax
-  exact ⟨_, hmem, hocc, rhs_sub_carrier hrhs tv⟩
-
-/-- **The construction obligation of fresh origin**: normalization never invents a fresh atom
-as a subterm (xor's `Composable` law, through the destructor layer). -/
+/-- **The carrier obligation of fresh origin**: normalization never invents a fresh atom as a
+subterm (xor's `Composable` law, through the destructor layer). -/
 theorem registry_normFreshSubterm : NormFreshSubterm registry.theory.normTerm :=
   withDestructors_theory_normFreshSubterm _ _ _ _
 

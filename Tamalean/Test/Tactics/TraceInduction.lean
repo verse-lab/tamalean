@@ -284,7 +284,8 @@ private theorem modelScope : ModelScope registry D :=
       carrierCertificate.invariant rulesPass registry_facts.attacker registry_facts.sides⟩
     tables := ⟨fun s => by cases s; decide +kernel, fun a => by cases a <;> decide +kernel⟩
     names := by decide +kernel
-    frTakesAtom := by decide +kernel }
+    frTakesAtom := by decide +kernel
+    bound := by decide +kernel }
 
 private theorem criteriaScope :
     CriteriaScope registry D [registryPairingHead] registryDeductionOrder
@@ -511,7 +512,8 @@ private theorem modelScope : ModelScope registry D :=
       carrierCertificate.invariant rulesPass registry_facts.attacker registry_facts.sides⟩
     tables := ⟨fun s => by cases s <;> decide +kernel, fun a => by cases a <;> decide +kernel⟩
     names := by decide +kernel
-    frTakesAtom := by decide +kernel }
+    frTakesAtom := by decide +kernel
+    bound := by decide +kernel }
 
 /-- **Both step cases of `BothStart` are in the scope** (`CasesScope`). -/
 private theorem casesScope :

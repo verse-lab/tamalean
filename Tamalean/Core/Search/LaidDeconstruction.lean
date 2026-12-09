@@ -41,9 +41,11 @@ where the trace meets fresh names, and every step that concludes the `KU` of a f
 
 What is left is a `KU` of a fresh name after its `KD`, by a step that is no `coerce`.  Over a
 carrier with the construction's facts, the readers of the `KD` pass it on to a `coerce`
-(`SolvedLaid.forward`); over Diffie–Hellman a deconstruction rule of the theory can read a `KD` of
-an application whose value is the name, `d_exp_0` reading `KD(exp(exp(?y, ?c), inv(?c)))` say, and
-conclude a `KD` of another term.
+(`SolvedLaid.forward`).  Over every carrier, on a trace that replays, of a registry whose rules
+conclude only the fresh names of their premises, such a step is a construction at a symbol where
+the carrier is not argument-wise, which normalization may collapse to the name
+(`Witness.nameCoercedPairB_of_collapse`, `LaidFreshOrigin.lean`): over Diffie–Hellman `ku_exp`
+of `exp(~n, c)` and `inv(c)`.
 -/
 
 public section

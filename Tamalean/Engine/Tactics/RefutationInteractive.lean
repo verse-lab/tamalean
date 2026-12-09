@@ -2605,8 +2605,10 @@ def lemmaNameOf (t : Expr) : TacticM String := do
 
 /-- **The issues of the lemma and of its seed** (`Search.certifyScopeIssues`), for the search
 from the seed `ctx` in normal form over `registry`, with the reused lemmas `lemmasExpr` seeded and
-`hypotheses` induction hypotheses: evaluated compiled, as the search is. -/
-def scopeIssues (sc : ScopeCheck) (sig registry lemmasExpr ctx : Expr) (hypotheses : Nat) :
+`hypotheses` induction hypotheses, and those of the model's rules (`Search.modelIssues`), read
+through the union of the criteria's data `D` where they have one: evaluated compiled, as the
+search is. -/
+def scopeIssues (sc : ScopeCheck) (sig registry D lemmasExpr ctx : Expr) (hypotheses : Nat) :
     MetaM (List Search.ScopeIssue) := do
   let T ← mkAppM ``GRuleRegistry.theory #[registry]
   let seeded ← mkAppM ``ReusableLemma.seededFormulas #[lemmasExpr, ctx]
@@ -2616,6 +2618,8 @@ def scopeIssues (sc : ScopeCheck) (sig registry lemmasExpr ctx : Expr) (hypothes
     | some φ => mkAppM ``Option.some #[φ]
     | none => mkAppOptM ``Option.none #[some (← mkAppM ``TraceFormula #[sig])]
   let issues ← mkAppM ``Search.certifyScopeIssues #[T, φ?, toExpr sc.stepCase, seeded, hyps, ctx]
+  let union ← mkAppM ``List.head? #[← mkAppM ``CriteriaData.unions #[D]]
+  let issues ← mkAppM ``List.append #[issues, ← mkAppM ``Search.modelIssues #[registry, union]]
   return Search.ScopeIssue.decode (← evalStrings (← mkAppM ``Search.ScopeIssue.encode #[issues]))
 
 /-- **The warning of the issues `issues`, and the note a report adds** where the search ends
@@ -2813,7 +2817,7 @@ private def certifyCurrentLeafPrepare (tacticName failureHint : String)
     let scopeNote ← match scope? with
       | some sc => do
           let (warning?, note?) ← scopeWarningAndNote sc
-            (← scopeIssues sc sig registry lemmasExpr ctx hypotheses)
+            (← scopeIssues sc sig registry D lemmasExpr ctx hypotheses)
           if let some w := warning? then logScopeWarning sc w
           pure note?.toList
       | none => pure []
@@ -3040,7 +3044,7 @@ def certifyWitnessCore (goal : Witness.Tactic.WitnessGoal) (usingStx? : Option S
           -- before the search: the lemma's and the seed's conditions of the completeness
           -- statements, and the note for a report at a leaf with no move
           let (warning?, note?) ← scopeWarningAndNote sc
-            (← scopeIssues sc sig registry lemmasExpr seed 0)
+            (← scopeIssues sc sig registry D lemmasExpr seed 0)
           warning.set warning?
           -- with no heartbeat limit, as `certify`'s search on a lemma (`evalCertifyUnlimited`), in
           -- stages (`Search.certifyStaged_finish`); a plan it finds is settled and encoded only

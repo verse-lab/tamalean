@@ -155,7 +155,8 @@ example : equated registry (ctxDefs registry.theory []) ((ctxDefs registry.theor
 /-- The carrier lacks the construction's facts (`SolvedForm.TermFacts`), since normalization does
 not commute with `exp` (above): a leaf of WireGuard that fails only the trace check is a residual
 case of `CarrierGaps.trace` (`TraceResidual`) wherever the trace read off it fails deconstruction
-before construction at a fresh name (`deconstructionFirst`).  It never fails pairing
+before construction at a fresh name by a construction that may collapse to the name
+(`deconstructionFirst`, `Witness.nameCollapsePairB`).  It never fails pairing
 (`not_coerceCollapsed`), the `KD` merge (`OpenReachable.kdMerged_of_trace`), fresh names
 (`OpenReachable.kdFreshNamed_of_trace`), nor deconstruction before construction elsewhere
 (`SolvedForm.SolvedLaid.deconstructionFirst_of_names`), below. -/
@@ -473,6 +474,12 @@ abbrev kdThenKuH : List (Witness.StepView protocolSig) :=
 abbrev kdThenKuName : List (Witness.StepView protocolSig) :=
   Witness.views registry (Witness.ofNamed registry [("irecv", [.fresh 0]), ("gen_fresh", [.fresh 0])])
 
+/-- The steps `irecv` with `KD(~0)`, then `ku_exp` of `exp(~0, ~1)` and `inv(~1)`, whose `KU` of
+`exp(exp(~0, ~1), inv(~1))` normalizes to `KU(~0)`. -/
+abbrev kdThenKuCollapse : List (Witness.StepView protocolSig) :=
+  Witness.views registry (Witness.ofNamed registry
+    [("irecv", [.fresh 0]), ("ku_exp", [.func .exp [.fresh 0, .fresh 1], .func .inv [.fresh 1]])])
+
 /-- **A trace that fails deconstruction before construction only at an application is no residual
 case** (`TraceResidual.deconstructionFirst`): the construction of `h(~0, ~1)` by `ku_h` after its
 deconstruction fails the criterion, since the carrier is argument-wise at `h`, where the checker
@@ -486,6 +493,22 @@ example :
       false ∧
     Witness.pairwiseOrderedB Witness.nameCoercedPairB kdThenKuH = true ∧
     Witness.pairwiseOrderedB Witness.nameCoercedPairB kdThenKuName = false := by
+  decide +kernel
+
+/-- **WireGuard's rules conclude only the fresh names of their premises**
+(`GRuleRegistry.argwiseBoundB`, `ModelScope.bound`), so on a trace that replays, `gen_fresh` after
+the `KD` of its name is no step: the name was drawn at or before the `KD`
+(`fresh_drawn_conclusion`).  What is left of the residual case is a construction at a symbol where
+the carrier is not argument-wise, whose application normalizes to the name
+(`Witness.nameCollapsePairB`, `Witness.nameCoercedPairB_of_collapse`): `ku_exp` of `exp(~0, ~1)`
+and `inv(~1)` after `irecv` of `~0`. -/
+example :
+    registry.argwiseBoundB = true ∧
+    Witness.pairwiseOrderedB (Witness.nameCollapsePairB registry.theory.argwiseAt) kdThenKuName =
+      true ∧
+    Witness.pairwiseOrderedB Witness.nameCoercedPairB kdThenKuCollapse = false ∧
+    Witness.pairwiseOrderedB (Witness.nameCollapsePairB registry.theory.argwiseAt)
+      kdThenKuCollapse = false := by
   decide +kernel
 
 /-- WireGuard's evidence is the checks' own record (`RegistryEvidence.ofSplit_eq_ofChecks`, which
@@ -535,7 +558,8 @@ theorem modelScope (gaps : CarrierGaps registry) : ModelScope registry D :=
       (carrierCertificate gaps).invariant rulesPass registry_facts.attacker registry_facts.sides⟩
     tables := ⟨fun s => by cases s <;> decide +kernel, fun a => by cases a <;> decide +kernel⟩
     names := by decide +kernel
-    frTakesAtom := by decide +kernel }
+    frTakesAtom := by decide +kernel
+    bound := by decide +kernel }
 
 /-- **Every leaf WireGuard's search reaches and leaves open has its normal-form conditions at heads
 where the carrier keeps a normal application under renaming** (`OpenReachable.normalHeadsKept`),
@@ -881,7 +905,8 @@ theorem refinedModelScope (gaps : CarrierGaps registry) : ModelScope registry Dr
       registry_facts.attacker registry_facts.sides⟩
     tables := ⟨fun s => by cases s <;> decide +kernel, fun a => by cases a <;> decide +kernel⟩
     names := by decide +kernel
-    frTakesAtom := by decide +kernel }
+    frTakesAtom := by decide +kernel
+    bound := by decide +kernel }
 
 /-- **Over the data with the refined table, too, a residual case of a normal-form condition is one
 eager substitution leaves.** -/
