@@ -12,6 +12,7 @@ public import Tamalean.Engine.Proof.Checker.LemmaReuse
 public import Tamalean.Engine.Search.InductionStep
 public import Tamalean.Engine.Search.ScopeWarning
 public import Tamalean.Engine.Tactics.SearchCompiled
+public import Tamalean.Engine.Search.CertifyStages
 public import Lean.Meta.Native
 public meta import Tamalean.Engine.Tactics.LeafAutomation
 public meta import Tamalean.Engine.Tactics.RegistryRecord
@@ -24,6 +25,7 @@ public meta import Tamalean.Engine.Proof.Checker.LemmaReuse
 public meta import Tamalean.Engine.Search.InductionStep
 public meta import Tamalean.Engine.Search.ScopeWarning
 public meta import Tamalean.Engine.Tactics.SearchCompiled
+public meta import Tamalean.Engine.Search.CertifyStages
 
 /-!
 # Interactive refutation tactics — the plan as a tactic language
@@ -107,20 +109,47 @@ a theorem the kernel checks.
 
 public meta section
 
-/-- **Development mode**, off by default.  With `set_option tamalean.nativeCheck true`, the
-tactics that close a goal with a plan (`certify`, `certify_all_traces`, `certify_leaf`,
-`close_suffix`, `saturate`, `refute`, bare `chase` when it closes the leaf, and `rclose`) have
-compiled code check the plan, as `native_decide` does, instead of the kernel.  The search and the
-plan are the same; only who checks the plan changes.  The proof then relies on the Lean
-compiler — `#print axioms` lists a `native_decide` axiom — and every use logs a warning.  Meant
-for iterating on a slow proof: no theorem that stays should use it.  (`check <plan>`, `check_open`
-and `refute_enter` have their plans checked by the kernel; so is a step tactic's single
-reduction.  The leaves in Lean's context are theorems the kernel checks either way.) -/
-register_option tamalean.nativeCheck : Bool := {
+/-- **Who checks the search's answer**: `"kernel"` (the default), `"native"` or `"none"`.  It
+applies where a goal is closed by what the search found: `certify` (with `by_induction`, with
+`with [...]`, and the trace of an exists-trace lemma), `certify_all_traces`, `certify_leaf`, and
+the plans of `close_suffix`, `saturate`, `refute`, `chase` when it closes the leaf, and `rclose`.
+The search is the same in every mode; the modes are there to measure each part of the work by
+changing one option (`tamalean.certifyPhases` logs the time of each).
+
+* `"kernel"`: the search settles its plan (`CriteriaData.settle`), and the kernel checks it, in
+  pieces where it is large (`tamalean.kernelPieceNodes`), and checks a trace by evaluation.
+  Trusted: Lean's kernel, with the axioms `propext`, `Classical.choice` and `Quot.sound`.
+* `"native"`: the search hands up its plan as it found it, not settled, and compiled code checks
+  the whole plan at once, as `native_decide` does (`Lean.Meta.nativeEqTrue`): the proof is the
+  same soundness theorem applied to the checker's result, which an axiom records.  A trace is
+  checked so too.  Trusted besides: Lean's compiler, and the axiom `native_decide` adds for each
+  use (`…._native.native_decide.ax_…`, the counterpart of `Lean.ofReduceBool` in earlier Lean).
+  Every use logs a warning.
+* `"none"`: the search runs, its plan neither settled nor encoded, and where it finds a plan or a
+  trace the goal is closed with `sorry`, so Lean warns that the declaration uses `sorry`.  It
+  proves nothing.
+
+No theorem of the library may use `"native"` or `"none"` (CI rejects them outside their test).
+`check <plan>`, `check_open`, `refute_enter` and a step tactic's single reduction are checked by
+the kernel in every mode, and a leaf closed in Lean's context is a theorem the kernel checks. -/
+register_option tamalean.check : String := {
+  defValue := "kernel"
+  descr := "who checks the search's answer: \"kernel\" (default; trusts the kernel), \"native\" \
+    (compiled code, as native_decide; trusts the compiler too; the plan is not settled) or \
+    \"none\" (no check: the goal is closed with sorry); for measurements"
+}
+
+/-- **The time of each part of `certify`'s work**, off by default: with `set_option
+tamalean.certifyPhases true`, `certify`, `certify_all_traces` and `certify_leaf` log, for each
+goal they close from a search, the milliseconds of the search, of settling its plan, of giving
+the plan its explicit leaves and hints and encoding it (both on the search's thread), of
+rebuilding the plan as terms, and of the check (the kernel's checks of the pieces, or compiled
+code's), and the plan's nodes.  The kernel checks the goal's own declaration after the tactic,
+which the line does not count.  For measurements only: the proof is the same. -/
+register_option tamalean.certifyPhases : Bool := {
   defValue := false
-  descr := "development mode: the refutation tactics check the plans they close goals with by \
-    compiled code, as `native_decide` does, instead of the kernel; the proof then relies on the \
-    Lean compiler, and every use logs a warning"
+  descr := "certify logs the time of the search, of settling, of encoding, of rebuilding the \
+    plan as terms and of the check (measurements only)"
 }
 
 /-- Whether the search substitutes a context's definitions as soon as it has them
@@ -235,12 +264,44 @@ def withSearchOptions (D : Expr) : MetaM Expr := do
   if tamalean.certifySubstitution.get (← getOptions) then pure D
   else mkAppM ``CriteriaData.withoutEagerSubstitution #[D]
 
+/-- **Who checks the search's answer** (`tamalean.check`). -/
+inductive CheckMode where
+  /-- `"kernel"`: the plan is settled, and the kernel checks it. -/
+  | kernel
+  /-- `"native"`: the plan is not settled, and compiled code checks it whole. -/
+  | native
+  /-- `"none"`: nothing is checked, and the goal is closed with `sorry`. -/
+  | unchecked
+  deriving BEq, Inhabited
+
+/-- The mode `tamalean.check` names; an error for any other value. -/
+def checkMode : CoreM CheckMode := do
+  match tamalean.check.get (← getOptions) with
+  | "kernel" => return .kernel
+  | "native" => return .native
+  | "none" => return .unchecked
+  | other => throwError "tamalean.check: no mode \"{other}\"; the modes are \"kernel\" (the \
+      default), \"native\" and \"none\""
+
+/-- The search's copy of the criteria data `D` where a tactic closes a goal by what the search
+finds (`withSearchOptions`): where the kernel does not check its plan (`tamalean.check`), the
+search hands it up as it found it, not settled (`CriteriaData.withoutSettling`).  The checker
+does not read the flag. -/
+def withSearchData (D : Expr) : MetaM Expr := do
+  let D ← withSearchOptions D
+  if (← checkMode) == .kernel then pure D else mkAppM ``CriteriaData.withoutSettling #[D]
+
+/-- **The proof by `sorry` of the goal `g`** (`tamalean.check "none"`): a `sorry` Lean reports, so
+that the declaration warns that it uses `sorry`. -/
+def admitUnchecked (g : MVarId) : MetaM Unit := do
+  g.assign (← mkLabeledSorry (← g.getType) (synthetic := false) (unique := true))
+
 /-- The data of the criteria the search runs with at an interactive goal (`CriteriaData`): that
-of the criteria of `hnonredundant`, over whose traces the goal was entered (`withSearchOptions`).
+of the criteria of `hnonredundant`, over whose traces the goal was entered (`withSearchData`).
 The search splits the pairs they make it split eagerly, and merges and orders as they let it. -/
 def searchCriteria : MetaM Expr := do
   let (R, _) ← recoverNonRedundantHyp
-  withSearchOptions (← criteriaData R)
+  withSearchData (← criteriaData R)
 
 /-- The constructors that make a lemma from its proof under restrictions
 (`RestrictedReuse.lean`), with their number of arguments; the proof is the sixth. -/
@@ -567,17 +628,46 @@ def mkMemForall (registry dt sig : Expr) (litCtxs pfs : Array Expr) : MetaM Expr
         (mkConst ``False))
   mkMemForallOf ctxTy P litCtxs pfs
 
-/-- The development mode's proof of `chk = true`, for `chk` the decision of the check of a plan
-(`checkLeafPlan … = some leaves`) (`tamalean.nativeCheck`): compiled code
-evaluates the check, as `native_decide` does, and a `native_decide` axiom records its result.
-Logs the warning every use must carry. -/
-def nativeCheckPlan (chk : Expr) : MetaM Expr := do
-  logWarning "tamalean.nativeCheck: this proof relies on the Lean compiler (development mode)"
+/-- **The proof of `chk = true` under `tamalean.check "native"`**, for `chk` a closed Boolean,
+the check of what the search found (`what`: the check of a plan, `checkLeafPlan … = some leaves`
+decided, or of a trace): compiled code evaluates `chk`, as `native_decide` does
+(`Lean.Meta.nativeEqTrue`), and the axiom it adds records the result.  Logs the warning every use
+must carry, unless `warn` is off (the caller logs it). -/
+def nativeTrue (what : String) (chk : Expr) (warn : Bool := true) : MetaM Expr := do
+  if warn then logWarning "tamalean.check \"native\": this proof relies on the Lean compiler"
   match ← nativeEqTrue `native_decide chk with
   | .success prf => return prf
   | .notTrue =>
-      throwError "tamalean.nativeCheck: compiled code rejects the plan (`checkLeafPlan`); \
-        this is a search bug — without the option the kernel reports the same rejection"
+      throwError "tamalean.check \"native\": compiled code rejects {what}; this is a search bug: \
+        the kernel would reject it too"
+
+/-- **`pf` with its checks by evaluation made by compiled code** (`tamalean.check "native"`):
+each argument `Eq.refl true` of an application in `pf`, a proof of `b = true` that the kernel
+would evaluate, proved by compiled code instead (`nativeTrue`), its type `b = true` read off the
+function it is applied to.  The proofs by a trace (`Witness.Tactic.closeWithWitness` and its
+forms) take their checks so. -/
+partial def nativeChecks (what : String) (pf : Expr) : MetaM Expr := do
+  logWarning "tamalean.check \"native\": this proof relies on the Lean compiler"
+  go pf
+where
+  /-- `nativeChecks` without the warning. -/
+  go (pf : Expr) : MetaM Expr := do
+    let fn := pf.getAppFn
+    let args := pf.getAppArgs
+    if args.isEmpty then return pf
+    let mut out := #[]
+    for a in args do
+      if a.isAppOfArity ``Eq.refl 2 && a.appFn!.appArg!.isConstOf ``Bool &&
+          a.appArg!.isConstOf ``Bool.true then
+        let .forallE _ dom _ _ ← whnf (← inferType (mkAppN fn out))
+          | throwError "tamalean.check \"native\": no premise for a check of {what}"
+        let some (_, b, _) := dom.eq?
+          | throwError "tamalean.check \"native\": a check of {what} is no \
+              equation{indentExpr dom}"
+        out := out.push (← nativeTrue what b (warn := false))
+      else
+        out := out.push (← go a)
+    return mkAppN fn out
 
 /-! ## Rebuilding the search's answers as terms
 
@@ -1162,7 +1252,7 @@ def leafData (tactic : String) (registry : Expr) (criteria? : Option Expr)
   let R ← match criteria? with
     | some R => pure R
     | none => mkAppOptM `Tamalean.Core.RedundancyCriteria.none #[none, some registry]
-  let D ← withSearchOptions (← criteriaData R)
+  let D ← withSearchData (← criteriaData R)
   let graph? ← graphSources? tactic registry criteria? using?
   let D ← match graph? with
     | some G => withGraphData D G
@@ -1441,20 +1531,30 @@ private def pieceTheorem (sig registry : Expr) (A : CheckerArgs) (next ctx plan 
   let value := mkApp4 (mkConst ``And.intro) bounds checks hbounds (← mkEqRefl rhs)
   Leaf.mkAuxTheoremOwnBudget (mkAnd bounds checks) value (kind? := `_kernel_piece)
 
+/-- **The time of closing a goal with a plan**, in milliseconds (`tamalean.certifyPhases`):
+rebuilding the plan and its leaves as terms, and the checks made in the tactic (the kernel's of
+the plan's pieces and of the leaves closed in Lean's context, or compiled code's of the plan). -/
+structure CloseTimes where
+  termsMs : Nat := 0
+  checkMs : Nat := 0
+  deriving Inhabited
+
 /-- The proof of `CtxRealized registry dt ctx → False` by the plan of `data` whose leaves in
 Lean's context are `obs`, through `checkLeafPlan_sound` (over the traces of
 `criteria? = some (R, hn)`) or `checkLeafPlan_sound_all` (`none`), or, with the graph sources and
 their certificate of `graph? = some (S, hS)`, through `checkLeafPlan_sound_graph`
 (`checkLeafPlan_sound_all_graph`): the plan rebuilt as a literal term, and the premise
-`checkLeafPlan … = some leaves` by `rfl`, or by compiled code under `tamalean.nativeCheck` when
-`allowNative` (`leafPlanProof`).  A plan of more nodes than `tamalean.kernelPieceNodes` is checked
-by the kernel in pieces, each an auxiliary theorem, which closes the leaf it leaves in the plan
-above it through `checkLeafPlanPiece_sound` and its forms (`pieceCuts`, `pieceTheorem`). -/
+`checkLeafPlan … = some leaves` by `rfl`, or, with `native` (`tamalean.check "native"`), by
+compiled code (`nativeTrue`), the plan whole.  A plan of more nodes than
+`tamalean.kernelPieceNodes` is checked by the kernel in pieces, each an auxiliary theorem, which
+closes the leaf it leaves in the plan above it through `checkLeafPlanPiece_sound` and its forms
+(`pieceCuts`, `pieceTheorem`).  With the proof, the milliseconds the checks made here took: the
+kernel's of the pieces, or compiled code's (`tamalean.certifyPhases`). -/
 private def leafPlanProofOf (sc : SymCtx) (sig registry dt ctx : Expr) (htr hfu : FVarId)
     (criteria? : Option (Expr × FVarId)) (A : CheckerArgs)
-    (data : Search.LeafPlanData) (obs : Array LeafObligation) (allowNative : Bool)
-    (graph? : Option (Expr × Expr) := none) : TacticM Expr := do
-  let native := allowNative && tamalean.nativeCheck.get (← getOptions)
+    (data : Search.LeafPlanData) (obs : Array LeafObligation) (native : Bool)
+    (graph? : Option (Expr × Expr) := none) : TacticM (Expr × Nat) := do
+  let mut checkMs := 0
   let bound := tamalean.kernelPieceNodes.get (← getOptions)
   let ctxTy := mkApp (mkConst ``Ctx) sig
   let hv ← mkValidTrace registry dt htr hfu
@@ -1495,7 +1595,9 @@ private def leafPlanProofOf (sc : SymCtx) (sig registry dt ctx : Expr) (htr hfu 
     let (next, start) := starts[q]!
     let planE ← leafPlanE sc plan
     let leavesE := listE ctxTy leaves.toList
+    let t₀ ← IO.monoMsNow
     let thm ← pieceTheorem sig registry A next start planE leavesE
+    checkMs := checkMs + ((← IO.monoMsNow) - t₀)
     let hleaves ← mkMemForall registry dt sig leaves (qs.map (closed[·]!))
     let piece := #[planE, next, start, leavesE, thm, hleaves]
     closed := closed.insert q <| match graph?, criteria?, evs? with
@@ -1541,29 +1643,33 @@ private def leafPlanProofOf (sc : SymCtx) (sig registry dt ctx : Expr) (htr hfu 
   let lhs := mkAppN (mkConst ``checkLeafPlan) #[sig, registry, A.E, A.D, ctx, planExpr]
   let rhs := mkApp2 (mkConst ``Option.some [Level.zero]) (mkApp (mkConst ``List [Level.zero]) ctxTy)
     leavesE
-  let hchk ← if native then
-      mkAppM ``of_decide_eq_true #[← nativeCheckPlan (← mkDecide (← mkEq lhs rhs))]
-    else mkExpectedTypeHint (← mkEqRefl rhs) (← mkEq lhs rhs)
+  let mut hchk ← mkExpectedTypeHint (← mkEqRefl rhs) (← mkEq lhs rhs)
+  if native then
+    -- compiled code decides the same equation
+    let t₀ ← IO.monoMsNow
+    let h ← nativeTrue "the plan (`checkLeafPlan`)" (← mkDecide (← mkEq lhs rhs))
+    checkMs := checkMs + ((← IO.monoMsNow) - t₀)
+    hchk ← mkAppM ``of_decide_eq_true #[h]
   let hclosed ← mkMemForall registry dt sig leaves proofs
   -- graph sources: the theorems that take them
   if let some (S, hS) := graph? then
     match criteria?, evs? with
     | some (R, hn), some evs =>
-        return mkAppN (mkConst `Tamalean.Core.Refutation.Checker.checkLeafPlan_sound_graph)
+        return (mkAppN (mkConst `Tamalean.Core.Refutation.Checker.checkLeafPlan_sound_graph)
           #[sig, registry, A.E, R, A.ev, evs, S, hS, dt, hv, .fvar hn,
-            planExpr, ctx, leavesE, hchk, hclosed]
+            planExpr, ctx, leavesE, hchk, hclosed], checkMs)
     | _, _ =>
-        return mkAppN (mkConst `Tamalean.Core.Refutation.Checker.checkLeafPlan_sound_all_graph)
+        return (mkAppN (mkConst `Tamalean.Core.Refutation.Checker.checkLeafPlan_sound_all_graph)
           #[sig, registry, A.E, S, hS, dt, hv, planExpr, ctx, leavesE,
-            hchk, hclosed]
+            hchk, hclosed], checkMs)
   match criteria?, evs? with
   | some (R, hn), some evs => do
       pure (mkAppN (mkConst `Tamalean.Core.Refutation.Checker.checkLeafPlan_sound)
         #[sig, registry, A.E, R, A.ev, evs, dt, hv, .fvar hn, planExpr, ctx,
-          leavesE, hchk, hclosed])
+          leavesE, hchk, hclosed], checkMs)
   | _, _ => do
       pure (mkAppN (mkConst `Tamalean.Core.Refutation.Checker.checkLeafPlan_sound_all)
-        #[sig, registry, A.E, dt, hv, planExpr, ctx, leavesE, hchk, hclosed])
+        #[sig, registry, A.E, dt, hv, planExpr, ctx, leavesE, hchk, hclosed], checkMs)
 
 /-- **The proof of a leaf by a plan whose leaves are explicit** (`LeafPlan`), as the search gives it
 (`Search.LeafPlanData`): a proof of `CtxRealized registry dt ctx → False` through
@@ -1572,9 +1678,9 @@ the caller closes or hands on.  The plan is rebuilt as a literal term, and so ar
 premise `checkLeafPlan … = some leaves` is `rfl`, so the kernel evaluates the checker on the plan
 (the reductions, and the reflected closer at each leaf that names one) and compares the
 obligations it returns with the leaves.  A leaf's goal is the part of it its proof reads, lifted
-to the leaf by `Leaf.ctxRealized_sublist`.  Under `tamalean.nativeCheck` compiled code proves the
-premise instead (`nativeCheckPlan`), unless `allowNative` is false (a plan given by hand, and the
-entry's plan of one leaf, are always checked by the kernel).
+to the leaf by `Leaf.ctxRealized_sublist`.  The tactics close a goal so with a plan given by
+hand, and with the entry's plan of one leaf, which the kernel checks whatever `tamalean.check`
+says; a plan the search found is checked by `closeWithLeafPlan`.
 
 `criteria? = some (R, hn)`: the leaf is one entered over non-redundant traces, and the sources
 need a certificate over every trace or over the traces `R` keeps.  `none`: one entered over every
@@ -1582,7 +1688,6 @@ trace (`certify_all_traces`), checked with the data of no criteria, through
 `checkLeafPlan_sound_all`, and the sources need a certificate over every trace. -/
 def leafPlanProof (tactic : String) (sig registry dt ctx : Expr) (htr hfu : FVarId)
     (criteria? : Option (Expr × FVarId)) (data : Search.LeafPlanData)
-    (allowNative : Bool := true)
     (graph? : Option GraphData := none) : TacticM (Expr × Array LeafGoal) := do
   let A ← checkerArgs sig registry (criteria?.map (·.1))
   let (A, graphArgs?) ← match graph? with
@@ -1590,8 +1695,8 @@ def leafPlanProof (tactic : String) (sig registry dt ctx : Expr) (htr hfu : FVar
     | none => pure (A, none)
   let sc ← mkSymCtx tactic sig registry
   let obs ← leafObligations sc sig registry dt data
-  let proof ← leafPlanProofOf sc sig registry dt ctx htr hfu criteria? A data obs
-    allowNative graphArgs?
+  let (proof, _) ← leafPlanProofOf sc sig registry dt ctx htr hfu criteria? A data obs
+    (native := false) graphArgs?
   return (proof, obs.map (·.goal))
 
 /-- The error of a leaf the search judged closed by `reason` and sent to Lean's context, which
@@ -1613,8 +1718,12 @@ lemmas and the lemma set of the registry's theory), one auxiliary theorem each: 
 by hand that no test of the search closes; a plan the search found has none.  Such a leaf is
 proved first from the constraints given as read first (`Search.LeafPlanData.keep`), and from its
 wider part only when those are not enough; one that `omega` and `grind` do not close is an error,
-with its constraints realized (`gapError`).  Returns the plan as checked.  `certify`,
+with its constraints realized (`gapError`).  Returns the plan as checked, with the milliseconds
+of rebuilding it as terms and of the checks (`tamalean.certifyPhases`).  `certify`,
 `certify_leaf`, `rclose` and the combinators close a leaf so.
+
+**Who checks it** (`tamalean.check`): the kernel, in pieces where the plan is large; compiled
+code, the plan whole (`"native"`); or nobody, the leaf closed by `sorry` (`"none"`).
 
 The leaf is one entered over non-redundant traces, with `hnonredundant` in scope; with
 `overEveryTrace` (`certify_all_traces`), one entered over every trace.  With `graph? = some G` it
@@ -1625,7 +1734,12 @@ def closeWithLeafPlan (tactic : String) (g : MVarId) (sig registry dt ctx : Expr
     (htr hfu : FVarId) (data : Search.LeafPlanData)
     (overEveryTrace : Bool := false)
     (graph? : Option GraphData := none) :
-    TacticM Search.LeafPlanData := do
+    TacticM (Search.LeafPlanData × CloseTimes) := do
+  let mode ← checkMode
+  if mode == .unchecked then
+    admitUnchecked g
+    return (data, {})
+  let t₀ ← IO.monoMsNow
   let criteria? ← if overEveryTrace then pure none
     else pure (some (← recoverNonRedundantHyp))
   let A ← checkerArgs sig registry (criteria?.map (·.1))
@@ -1636,6 +1750,7 @@ def closeWithLeafPlan (tactic : String) (g : MVarId) (sig registry dt ctx : Expr
   let obs ← leafObligations sc sig registry dt data
   let cache ← leafCacheFor registry (criteria?.map (·.1))
   let mut provedWide := 0
+  let tl₀ ← IO.monoMsNow
   for ob in obs do
     let lg := ob.goal
     match ← profileitM Exception "tamalean leaves" (← getOptions)
@@ -1643,9 +1758,13 @@ def closeWithLeafPlan (tactic : String) (g : MVarId) (sig registry dt ctx : Expr
     with
     | (.closed, wide) => if wide then provedWide := provedWide + 1
     | (.failed realized _, _) => throwError gapError tactic lg.index obs.size lg.reason realized
-  g.assign (← leafPlanProofOf sc sig registry dt ctx htr hfu criteria? A data obs
-    true graphArgs?)
-  return { data with provedWide }
+  let leavesMs := (← IO.monoMsNow) - tl₀
+  let (proof, checkMs) ← leafPlanProofOf sc sig registry dt ctx htr hfu criteria? A data obs
+    (native := mode == .native) graphArgs?
+  g.assign proof
+  let totalMs := (← IO.monoMsNow) - t₀
+  return ({ data with provedWide },
+    { termsMs := totalMs - leavesMs - checkMs, checkMs := leavesMs + checkMs })
 
 /-! ## Asking the search, compiled
 
@@ -1753,7 +1872,7 @@ def handPlanCore (tactic : String) (usingStx? : Option Syntax) (planStx? : Optio
       | .ok d => pure d
       | .error e => throwError "{tactic}: {e}"
     let (proof, goals) ← leafPlanProof tactic s.sig s.registry s.dt seed s.htr s.hfu
-      (some (R, hn)) data (allowNative := false) L.graph?
+      (some (R, hn)) data L.graph?
     -- by contradiction, as `certify`: the leaf goals are made outside it, so they do not capture
     -- the negated goal
     s.close fun real => return mkApp proof (← toSeed real)
@@ -2115,50 +2234,91 @@ Lean's context, a theorem the kernel checks too (`closeWithLeafPlan`).  Fast sea
 kernel-checked result, and the axioms of an ordinary proof.  `certify_all_traces` does the same over every trace
 (`checkLeafPlan_sound_all`). -/
 
-private unsafe def evalCertifyTaskImpl (f : Expr) (fuel : Nat)
-    (prio : Task.Priority := .default) : MetaM (Task Search.CertifyD) := do
+/-- **What a search run gives the rest of the tactic** (`runStages`), with the time of each
+stage in milliseconds (`tamalean.certifyPhases`): the answer, `none` where the search found a
+plan and the run stopped there, neither settled nor encoded (`tamalean.check "none"`); and the
+number of nodes of the plan as settled. -/
+structure SearchRun where
+  answer? : Option Search.CertifyD
+  searchMs : Nat
+  settleMs : Nat := 0
+  encodeMs : Nat := 0
+  nodes : Nat := 0
+  deriving Inhabited
+
+/-- `f ()`, computed when the action runs and before the actions after it: the timers of
+`runStages` read the clock between the stages, and a stage the compiler moved past that would be
+counted in the next. -/
+@[noinline] private def forceStage {α : Type} (f : Unit → α) : BaseIO α := pure (f ())
+
+/-- **The stages of a search, run and timed** (`Search.CertifyStaged`): the search; then, where it
+found a plan and `throughPlan` asks for it, settling the plan, and the plan with explicit leaves,
+encoded; the answer is then the one-call search's (`Search.certifyStaged_finish`,
+`Search.allTracesStaged_finish`). -/
+private def runStages (search : Unit → Search.CertifyStaged) (throughPlan : Bool) :
+    BaseIO SearchRun := do
+  let t₀ ← IO.monoMsNow
+  let staged ← forceStage search
+  let t₁ ← IO.monoMsNow
+  match staged with
+  | .answered d => return { answer? := some d, searchMs := t₁ - t₀ }
+  | .found settle =>
+      if !throughPlan then return { answer? := none, searchMs := t₁ - t₀ }
+      let settled ← forceStage settle
+      let t₂ ← IO.monoMsNow
+      let d ← forceStage settled.encode
+      let t₃ ← IO.monoMsNow
+      return { answer? := some d, searchMs := t₁ - t₀, settleMs := t₂ - t₁, encodeMs := t₃ - t₂
+               nodes := settled.nodes }
+
+private unsafe def evalCertifyTaskImpl (f : Expr) (fuel : Nat) (throughPlan : Bool)
+    (prio : Task.Priority := .default) : MetaM (Task SearchRun) := do
   -- the search as a function of its fuel, which the compiled code runs when it is applied, on a
   -- thread of its own: Lean counts heartbeats per thread
-  let f ← evalExpr (Nat → Search.CertifyD)
-    (← mkArrow (mkConst ``Nat) (mkConst ``Search.CertifyD)) f
-  return Task.spawn (prio := prio) fun _ => f fuel
+  let f ← evalExpr (Nat → Search.CertifyStaged)
+    (← mkArrow (mkConst ``Nat) (mkConst ``Search.CertifyStaged)) f
+  BaseIO.asTask (prio := prio) (runStages (fun _ => f fuel) throughPlan)
 
 /-- **The search, with no heartbeat limit, started**: the search `f`, evaluated compiled at the
-fuel `fuel`, as a task with the priority `prio` (by default one of Lean's thread pool), which is
-returned at once.  The task runs on a thread of its own, whose heartbeats Lean does not count
-toward the limit of the tactic and of the kernel's checks of its answer, which keep their limits.
-The fuel bounds the search.  `certify` and `certify_all_traces` run their searches so, for a plan
-and for a trace: over every trace, where no criterion closes a case, a failing search can run a
+fuel `fuel`, its stages run as a task with the priority `prio` (by default one of Lean's thread
+pool), which is returned at once (`runStages`; `throughPlan`: a plan it finds is settled and
+encoded too).  The task runs on a thread of its own, whose heartbeats Lean does not count toward
+the limit of the tactic and of the kernel's checks of its answer, which keep their limits.  The
+fuel bounds the search.  `certify` and `certify_all_traces` run their searches so, for a plan and
+for a trace: over every trace, where no criterion closes a case, a failing search can run a
 minute, and a search of a large model, such as WireGuard's step cases, minutes. -/
 @[implemented_by evalCertifyTaskImpl]
-private def evalCertifyTask (_f : Expr) (_fuel : Nat) (_prio : Task.Priority := .default) :
-    MetaM (Task Search.CertifyD) :=
-  return .pure (.failure "not evaluated")
+private def evalCertifyTask (_f : Expr) (_fuel : Nat) (_throughPlan : Bool)
+    (_prio : Task.Priority := .default) : MetaM (Task SearchRun) :=
+  return .pure { answer? := some (.failure "not evaluated"), searchMs := 0 }
 
 /-- **The search, with no heartbeat limit** (`evalCertifyTask`), on a dedicated thread, waited
 for. -/
-private def evalCertifyUnlimited (f : Expr) (fuel : Nat) : MetaM Search.CertifyD := do
-  IO.wait (← evalCertifyTask f fuel .dedicated)
+private def evalCertifyUnlimited (f : Expr) (fuel : Nat) (throughPlan : Bool := true) :
+    MetaM SearchRun := do
+  IO.wait (← evalCertifyTask f fuel throughPlan .dedicated)
 
 /-- **A search, prepared** (`certifyCurrentLeafPrepare`): the leaf `goal` it starts from, the
-search as a closed term, a function of the fuel, the fuel, and the rest of the proof of the leaf
-once the search has answered, which runs with `goal` as the main goal. -/
+search as a closed term, a function of the fuel to its stages (`Search.CertifyStaged`), the fuel,
+whether a plan it finds is settled and encoded (not under `tamalean.check "none"`), and the rest
+of the proof of the leaf once the search has answered, which runs with `goal` as the main goal. -/
 structure PreparedSearch where
   goal : MVarId
   search : Expr
   fuel : Nat
-  finish : Search.CertifyD → TacticM Unit
+  throughPlan : Bool := true
+  finish : SearchRun → TacticM Unit
 
 /-- The prepared search started as a task of Lean's thread pool (`evalCertifyTask`). -/
-private def PreparedSearch.start (p : PreparedSearch) : TacticM (Task Search.CertifyD) := do
+private def PreparedSearch.start (p : PreparedSearch) : TacticM (Task SearchRun) := do
   profileitM Exception "tamalean search" (← getOptions) do
-    p.goal.withContext (evalCertifyTask p.search p.fuel)
+    p.goal.withContext (evalCertifyTask p.search p.fuel p.throughPlan)
 
 /-- The prepared search run at once, on a dedicated thread (`evalCertifyUnlimited`), and then the
 rest of the proof of its leaf, the main goal. -/
 def PreparedSearch.run (p : PreparedSearch) : TacticM Unit := do
   let answer ← profileitM Exception "tamalean search" (← getOptions) do
-    p.goal.withContext (evalCertifyUnlimited p.search p.fuel)
+    p.goal.withContext (evalCertifyUnlimited p.search p.fuel p.throughPlan)
   p.finish answer
 
 /-- A witness the search returns, rebuilt as a literal term. -/
@@ -2337,10 +2497,10 @@ private def leafPlanCensus (tacticName : String) (d : Search.LeafPlanData) : Str
     {d.freshNodes.get.2} of them below a freshUnique at its case"
 
 /-- Close the current interactive leaf with the plan with explicit leaves `data`, through
-`closeWithLeafPlan`; the plan as checked. -/
+`closeWithLeafPlan`; the plan as checked, with the time of closing. -/
 private def closeCurrentLeafWithLeaves (tactic : String) (data : Search.LeafPlanData)
     (overEveryTrace : Bool := false)
-    (graph? : Option GraphData := none) : TacticM Search.LeafPlanData := do
+    (graph? : Option GraphData := none) : TacticM (Search.LeafPlanData × CloseTimes) := do
   let g ← getMainGoal
   let d ← g.withContext do
     let (sig, registry, dt, ctx) ← parseInteractiveGoal g
@@ -2423,10 +2583,26 @@ def withScopeWarnings (logged : IO.Ref (Array String)) (k : TacticM Unit) : Tact
       unless kept.contains w do logWarning w
     throw e
 
+/-- **The line of `tamalean.certifyPhases`** for a goal closed from the search run `run`, the
+times of closing it `times`: the milliseconds of each part of the work. -/
+private def logPhases (tacticName : String) (run : SearchRun) (times : CloseTimes) :
+    TacticM Unit := do
+  unless tamalean.certifyPhases.get (← getOptions) do return
+  let mode := tamalean.check.get (← getOptions)
+  let plan := match run.answer? with
+    | none => "a plan, neither settled nor encoded"
+    | some (.trace w _) => s!"a trace of {w.length} steps"
+    | some _ => s!"a plan of {run.nodes} nodes"
+  logInfo s!"{tacticName}: phases (tamalean.check \"{mode}\"): search {run.searchMs} ms, \
+    settling {run.settleMs} ms, encoding {run.encodeMs} ms, terms {times.termsMs} ms, check \
+    {times.checkMs} ms; {plan}"
+
 /-- **The plan a search answered** (`certifyCurrentLeafPrepare`), on the leaf that is the main
 goal, with `sig`, `registry` and `D` the leaf's signature, registry and the criteria's data: a
 failure is reported as `tacticName`'s, with `failureHint`, and a trace as an attack, once the
-kernel accepts it, or as an error where it does not. -/
+kernel accepts it, or as an error where it does not.  Under `tamalean.check "native"` or `"none"`
+the kernel does not check the trace: the search's compiled check accepted it, and the report
+says so. -/
 private def answerPlan (tacticName failureHint : String) (attack? : Option (Expr × AttackOver))
     (sig registry D : Expr) (answer : Search.CertifyD) : TacticM Search.LeafPlanData := do
   match answer with
@@ -2457,30 +2633,36 @@ private def answerPlan (tacticName failureHint : String) (attack? : Option (Expr
       let chk := if over.builtinCriteria? then
           mkApp2 (mkConst ``and) chk (mkAppN (mkConst ``Witness.nonRedundantB) #[sig, registry, D, wE])
         else chk
-      let (ok, ms) ← kernelAccepts chk
+      let byKernel := (← checkMode) == .kernel
+      let (ok, ms) ← if byKernel then kernelAccepts chk else pure (true, 0)
       unless ok do
         throwError "{tacticName}: the search failed, and the kernel does not confirm the \
           trace built from one of its open leaves, which the compiled check accepts as an \
           attack; so no attack is reported, and the leaf stays a candidate:\n{text}"
-      if tamalean.certifyStats.get (← getOptions) then
+      if byKernel && tamalean.certifyStats.get (← getOptions) then
         logInfo s!"{tacticName}: attack of {w.length} steps, checked by the kernel in {ms} ms"
+      -- who checked the trace (`tamalean.check`)
+      let mode := tamalean.check.get (← getOptions)
+      let checked := if byKernel then "the kernel checked" else
+        s!"the search's compiled check found (`tamalean.check` is \"{mode}\": the kernel did \
+          not check it)"
       let trace := s!"attack trace ({w.length} steps; ~n is a fresh name, $c a public \
         name):\n{text}"
       match over with
       | .everyTrace =>
-          throwError "{tacticName}: the lemma is false: the search found an attack, and the \
-            kernel checked that it is a trace of the model that violates the lemma\
+          throwError "{tacticName}: the lemma is false: the search found an attack, and \
+            {checked} that it is a trace of the model that violates the lemma\
             {note}\n{trace}"
       | .builtinCriteria =>
           -- the strong form: the trace is one the criteria keep, which the check decides
           throwError "{tacticName}: the lemma is false over non-redundant traces: the search \
-            found an attack, and the kernel checked that it is a trace of the model that \
+            found an attack, and {checked} that it is a trace of the model that \
             violates the lemma's formula and passes the model's redundancy criteria, the \
             built-in ones, which `Witness.nonRedundantB` decides{note}\n{trace}"
       | .bridge why =>
           -- the general form: the bridge takes the trace to the traces the criteria keep
           throwError "{tacticName}: the lemma is false over non-redundant traces: the search \
-            found an attack, and the kernel checked that it is a trace of the model that \
+            found an attack, and {checked} that it is a trace of the model that \
             violates the lemma's formula.  The kernel's check of a trace does not decide \
             these criteria ({why}), and need not: the formula is bridgeable, so the \
             trace's redundancy elimination is a trace they keep that violates it too \
@@ -2579,20 +2761,31 @@ private def certifyCurrentLeafPrepare (tacticName failureHint : String)
     -- heartbeat limit, since its fuel bounds it (`evalCertifyTask`); over every trace, on a
     -- lemma, where it builds no trace, it stops at the first leaf with no move
     -- (`Search.allTracesData`)
+    -- in stages (`Search.CertifyStaged`), which run through give `Search.allTracesData`'s and
+    -- `Search.certifyData`'s answers (`Search.allTracesStaged_finish`,
+    -- `Search.certifyStaged_finish`)
     let search := fun (fuelE : Expr) =>
-      if onLemma && attack?.isNone then mkAppM ``Search.allTracesData
+      if onLemma && attack?.isNone then mkAppM ``Search.allTracesStaged
         #[registry, D, lemmasExpr, fuelE, ctx, raise, toExpr probablyFalse]
-      else mkAppM ``Search.certifyData
+      else mkAppM ``Search.certifyStaged
         #[registry, D, lemmasExpr, fuelE, ctx, raise, want, toExpr probablyFalse]
     let f ← withLocalDeclD `fuel (mkConst ``Nat) fun x => do mkLambdaFVars #[x] (← search x)
     -- with `tamalean.searchCompiled`, an error where the search would run interpreted code
     Tamalean.Core.SearchCompiled.checkSearchCompiled tacticName f
+    -- under `tamalean.check "none"` a plan the search finds is neither settled nor encoded
+    let throughPlan := (← checkMode) != .unchecked
     -- the rest, once the search has answered, on the leaf `g`, the main goal
-    let finish : Search.CertifyD → TacticM Unit := fun answer => do
+    let finish : SearchRun → TacticM Unit := fun run => do
+      let some answer := run.answer? | do
+        -- the search found a plan, which nothing checks: the leaf is closed by `sorry`
+        admitUnchecked g
+        replaceMainGoal []
+        logPhases tacticName run {}
       let plan ← g.withContext
         (answerPlan tacticName failureHint attack? sig registry D answer)
       -- the statistics of the plan as checked
-      let d ← closeCurrentLeafWithLeaves tacticName plan overEveryTrace graph?
+      let (d, times) ← closeCurrentLeafWithLeaves tacticName plan overEveryTrace graph?
+      logPhases tacticName run times
       if tamalean.certifyStats.get (← getOptions) then
         logInfo (leafPlanStats tacticName
           (if overEveryTrace then "every trace" else "non-redundant traces") d)
@@ -2600,7 +2793,7 @@ private def certifyCurrentLeafPrepare (tacticName failureHint : String)
       if tamalean.certifyTrace.get (← getOptions) then
         let lines := "\n".intercalate d.trace.get
         logInfo m!"{tacticName}: the plan in Tamarin's proof syntax:\n{lines}"
-    return { goal := g, search := f, fuel, finish }
+    return { goal := g, search := f, fuel, throughPlan, finish }
 
 /-- `certifyCurrentLeafPrepare`, and the search and the rest run at once. -/
 private def certifyCurrentLeafCore (tacticName failureHint : String)
@@ -2751,6 +2944,9 @@ def certifyWitnessCore (goal : Witness.Tactic.WitnessGoal) (usingStx? : Option S
   let lemmaFormula := if lemmaφ.hasFVar || lemmaφ.hasExprMVar then none else some lemmaφ
   let sc : ScopeCheck := { name, formula := lemmaFormula, warned, logged }
   let warning ← IO.mkRef (none : Option String)
+  -- who checks the trace (`tamalean.check`), and the search's run, for its phases
+  let mode ← checkMode
+  let searchRun ← IO.mkRef ({ answer? := none, searchMs := 0 } : SearchRun)
   let saved ← saveState
   -- `none`: the search proved the lemma; otherwise the trace, its length and text, and the note a
   -- trace reported as built, its redundancy elimination rejected, gets.  Without error recovery:
@@ -2784,14 +2980,18 @@ def certifyWitnessCore (goal : Witness.Tactic.WitnessGoal) (usingStx? : Option S
           let (warning?, note?) ← scopeWarningAndNote sc
             (← scopeIssues sc sig registry lemmasExpr seed 0)
           warning.set warning?
-          -- with no heartbeat limit, as `certify`'s search on a lemma (`evalCertifyUnlimited`)
+          -- with no heartbeat limit, as `certify`'s search on a lemma (`evalCertifyUnlimited`), in
+          -- stages (`Search.certifyStaged_finish`); a plan it finds is settled and encoded only
+          -- under `tamalean.check "kernel"`, as before the modes, though nothing reads it
           let f ← withLocalDeclD `fuel (mkConst ``Nat) fun x => do
-            mkLambdaFVars #[x] (← mkAppM ``Search.certifyData
+            mkLambdaFVars #[x] (← mkAppM ``Search.certifyStaged
               #[registry, D, lemmasExpr, x, seed, raise, wanted, toExpr note?.toList])
-          match ← profileitM Exception "tamalean search" (← getOptions) <|
-              evalCertifyUnlimited f fuel with
-          | .plan _ => pure none
-          | .trace w₀ text₀ =>
+          let run ← profileitM Exception "tamalean search" (← getOptions) <|
+              evalCertifyUnlimited f fuel (throughPlan := mode == .kernel)
+          searchRun.set run
+          match run.answer? with
+          | none | some (.plan _) => pure none
+          | some (.trace w₀ text₀) =>
               -- the trace reported: its redundancy elimination under `R`, where that changes it
               -- and the same Boolean is true on the result
               let (w, text, note?) ← match ← eliminatedTrace sig registry R D goal.formula
@@ -2804,7 +3004,7 @@ def certifyWitnessCore (goal : Witness.Tactic.WitnessGoal) (usingStx? : Option S
                 | .unchanged => pure (w₀, text₀, none)
               pure (some (.ok (← witnessE (← mkSymCtx "certify" sig registry) w, w.length, text,
                 note?)))
-          | .failure msg => pure (some (.error msg))
+          | some (.failure msg) => pure (some (.error msg))
     finally saved.restore
   if let some w ← warning.get then logScopeWarning sc w
   -- against the full attacker: whether the bridge to it takes the formula
@@ -2875,7 +3075,7 @@ def certifyWitnessCore (goal : Witness.Tactic.WitnessGoal) (usingStx? : Option S
         gave no trace.  Its report:\n{msg}\n{fullNote}\
         (supply the trace by hand with `witness w`.)"
   | some (.ok (w, steps, text, note?)) =>
-      if tamalean.certifyStats.get (← getOptions) then
+      if mode == .kernel && tamalean.certifyStats.get (← getOptions) then
         let chk := witnessCheckE sig goal.registry goal.formula w
         let chk ← if builtinCriteria then
             pure (mkApp2 (mkConst ``and) chk (mkAppN (mkConst ``Witness.nonRedundantB)
@@ -2883,12 +3083,25 @@ def certifyWitnessCore (goal : Witness.Tactic.WitnessGoal) (usingStx? : Option S
           else pure chk
         let (_, ms) ← kernelAccepts chk
         logInfo s!"certify: {noun} of {steps} steps, checked by the kernel in {ms} ms\n{text}"
-      match keptBy? with
-      | some (.criteria keeps) =>
-          Witness.Tactic.closeWithNonRedundantWitness g goal sig R w (keeps w)
-      | some (.bridge hb) => Witness.Tactic.closeWithBridgedWitness g goal sig R w hb
-      | none => Witness.Tactic.closeWithWitness g goal sig w
+      let t₀ ← IO.monoMsNow
+      if mode == .unchecked then
+        -- `tamalean.check "none"`: nothing checks the trace
+        admitUnchecked g
+      else
+        -- the proof by the trace, its checks `Eq.refl true`, which the kernel evaluates
+        let g' := (← mkFreshExprMVar (← g.getType)).mvarId!
+        match keptBy? with
+        | some (.criteria keeps) =>
+            Witness.Tactic.closeWithNonRedundantWitness g' goal sig R w (keeps w)
+        | some (.bridge hb) => Witness.Tactic.closeWithBridgedWitness g' goal sig R w hb
+        | none => Witness.Tactic.closeWithWitness g' goal sig w
+        let pf ← instantiateMVars (.mvar g')
+        -- or compiled code evaluates them (`tamalean.check "native"`)
+        g.assign (← if mode == .native then nativeChecks "the trace (`Witness.check`)" pf
+          else pure pf)
       replaceMainGoal []
+      let run ← searchRun.get
+      logPhases "certify" run { checkMs := (← IO.monoMsNow) - t₀ }
       -- a trace reported as built, its redundancy elimination rejected: why, with the trace
       if let some note := note? then
         logInfo s!"certify: {note}; the goal is proved by the trace as built ({steps} steps; ~n \
@@ -3184,7 +3397,7 @@ private def logSetAside (msgs : PersistentArray Message) : TacticM Unit :=
 that runs it once it is started; or no search, the part proved or left as these goals; or the
 error it raised. -/
 private inductive PartPrepared where
-  | search (p : PreparedSearch) (task? : Option (Task Search.CertifyD))
+  | search (p : PreparedSearch) (task? : Option (Task SearchRun))
   | done (left : List MVarId)
   | failed (e : Exception)
 
@@ -3230,7 +3443,7 @@ def onEachPartSearched (gs : List MVarId) (part : Nat → Nat → String)
   -- the parts before `next` have their searches started, or have none
   let mut next := 0
   -- the searches started whose answers are not known to be there
-  let mut running : List (Task Search.CertifyD) := []
+  let mut running : List (Task SearchRun) := []
   -- whether a part's preparation failed: no later part is prepared
   let mut failed := false
   let mut left : List MVarId := []
@@ -3798,13 +4011,14 @@ attacker (a `tamarinProperty`) through the bridge to the registry's attacker fir
 the bridge does not apply (the formula mentions `KU`, has a time point that no action or
 equality with a guarded time point guards, or is not closed), `certify` refuses the goal at once: state the lemma over non-redundant traces
 (`ModuloTheory.HoldsNonRedundant registry φ`), or prove it over every trace with
-`certify_all_traces`.  With `set_option tamalean.nativeCheck true` (development mode) compiled
-code checks the plan instead, and the proof relies on the Lean compiler; see
-`tamalean.nativeCheck`.  When the search fails, `certify` builds a trace from its open leaves and
-reports one the kernel accepts as an attack.  An exists-trace goal, or the negation of a lemma,
-is proved by such a trace, which the kernel checks as it checks the trace of `witness w`; such a
-goal may mention `KU`.  Over non-redundant traces (`ModuloTheory.SatNonRedundant registry φ`,
-`¬ ModuloTheory.HoldsNonRedundant registry φ`) the kernel also evaluates the built-in criteria on
+`certify_all_traces`.  With `set_option tamalean.check "native"` compiled code checks the plan
+or the trace instead, and the proof relies on the Lean compiler; with `"none"` nothing checks
+them, and the goal is closed with `sorry`; see `tamalean.check`.  When the search fails,
+`certify` builds a trace from its open leaves and reports one the kernel accepts as an attack
+(the compiled check, under `"native"` and `"none"`).  An exists-trace goal, or the negation of
+a lemma, is proved by such a trace, which the kernel checks as it checks the trace of
+`witness w`; such a goal may mention `KU`.  Over non-redundant traces
+(`ModuloTheory.SatNonRedundant registry φ`, `¬ ModuloTheory.HoldsNonRedundant registry φ`) the kernel also evaluates the built-in criteria on
 the trace, where they are the model's; over other criteria (an equational builtin's, a model's
 own) the trace is taken to the traces they keep through the bridge, where the formula is
 bridgeable, and such a goal is refused where it is not.  The search reads the registry's graph

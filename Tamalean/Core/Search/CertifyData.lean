@@ -849,11 +849,14 @@ theorem chainSteps_kept {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
 the walk of the chain's draft without its steps, or the walk that confirms the probes' choices,
 gives a plan the search's judgement accepts (`draftWalk_checks`, `chainWalk_checks`), kept where
 its data pass the search's tests; where the probes leave no step out, the found plan is kept as
-it is; else each step is tested as `dropStep` tests it (`chainSteps_kept`). -/
+it is; else each step is tested as `dropStep` tests it (`chainSteps_kept`).  A search that does
+not settle (`CriteriaData.settle`) keeps the found plan. -/
 theorem settleChain_kept {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {next : Supply}
     {ctx : Ctx Sig} {p : FoundPlan Sig} (h : planKept registry D next ctx p.toPlan = true) :
     planKept registry D next ctx (settleChain registry D next ctx p) = true := by
   unfold settleChain
+  split
+  · exact h
   split
   · rename_i hc
     simpa [FoundPlan.toPlan, hc, chainPlan] using h

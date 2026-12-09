@@ -2866,9 +2866,10 @@ Limitations:
 
 These are automation and ergonomics limitations, not soundness gaps: an accepted
 plan is still lifted to a kernel-checked contradiction proof. (Under the opt-in
-development mode `tamalean.nativeCheck`, compiled code checks the plan instead,
-and the proof trusts the Lean compiler; CI rejects the option outside its own test, and
-any declaration whose proof depends on the compiler.)
+measurement mode `tamalean.check "native"`, compiled code checks the plan instead,
+and the proof trusts the Lean compiler; under `"none"` nothing checks it, and the goal is
+closed with `sorry`. CI rejects both values outside the option's own test, and any
+declaration whose proof depends on the compiler or on `sorry`.)
 
 ### 6.1 The completeness statements and their gaps
 

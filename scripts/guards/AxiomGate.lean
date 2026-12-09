@@ -11,7 +11,7 @@ It fails (exit code 1) when a declaration of a module under `Tamalean/` (the eng
 library, the theories, the examples but WireGuard, and the tests) depends on an axiom other than Lean's
 `propext`, `Classical.choice` and `Quot.sound`: on `sorryAx` (a `sorry`), on the axiom that
 `native_decide` adds for each use (`<decl>._native.native_decide.ax_<n>`; Lean has no
-`Lean.ofReduceBool` and `Lean.trustCompiler` any more), which `tamalean.nativeCheck` adds too,
+`Lean.ofReduceBool` and `Lean.trustCompiler` any more), which `tamalean.check "native"` adds too,
 or on an `axiom` of our own.
 
 It reads the axioms off the declarations' types and values, along the edges `#print axioms`
@@ -133,7 +133,8 @@ def disallowedAxioms (env : Environment) (roots : Array Name) : Std.HashMap Name
 /-- An axiom, with what usually puts it into a proof. -/
 def describe (ax : Name) : String :=
   if ax == ``sorryAx then "sorryAx (`sorry`)"
-  else if ax.components.contains `_native then s!"{ax} (`native_decide`, `tamalean.nativeCheck`)"
+  else if ax.components.contains `_native then
+    s!"{ax} (`native_decide`, `tamalean.check \"native\"`)"
   else ax.toString
 
 def main : IO UInt32 := do
