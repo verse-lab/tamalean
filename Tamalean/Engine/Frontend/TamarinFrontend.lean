@@ -1531,6 +1531,11 @@ registry, with no decision of its own:
   (`{registry}Evidence_eq`, `RegistryEvidence.ofSplit_eq_ofChecks`), which the completeness
   statements read.
 
+* `{registry}_paramsGapFree`: every rule numbers its parameters from `0` without a gap
+  (`GLawfulProtocolRule.paramsGapFreeB`), as the frontend writes them, decided by the kernel once.  The completeness statements
+  read it of the rules of the premise sources (`premiseGoals_paramsGapFree`), whose goals then have
+  their metavariables free outside their normal-form conditions (`GraphScope.namesOutsideNormal`).
+
 The merges' facts, the pairing head's requirements on the attacker's rules and the criteria's
 requirements read the split too (`emitRedundancyCriteria`). -/
 def emitRegistryFacts (registry ps thys unions : String) : CommandElabM Unit := do
@@ -1549,6 +1554,12 @@ def emitRegistryFacts (registry ps thys unions : String) : CommandElabM Unit := 
   emitCmd (s!"theorem {registry}Evidence_eq :\n" ++
     s!"    {registry}Evidence = Tamalean.Core.RegistryEvidence.ofChecks {registry} :=\n" ++
     s!"  Tamalean.Core.RegistryEvidence.ofSplit_eq_ofChecks {split} _ _")
+  -- every rule numbers its parameters from `0` without a gap, as the frontend writes them: the
+  -- completeness statements read it of the premise sources' rules (`premiseGoals_paramsGapFree`)
+  if (← getEnv).contains `Tamalean.Core.GLawfulProtocolRule.paramsGapFreeB then
+    discard <| tryEmitCmd (s!"theorem {registry}_paramsGapFree :\n" ++
+      s!"    {registry}.rules.all Tamalean.Core.GLawfulProtocolRule.paramsGapFreeB = true :=\n" ++
+      "  by decide +kernel")
 
 /-- The proof that the carrier of a model over Diffie-Hellman has the accessible-factor law
 (`DHGroup.FactorCarrier`), which the requirements of normal deduction take: for the builtin's

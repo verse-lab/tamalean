@@ -25,6 +25,7 @@ public import Tamalean.Core.Proof.Checker.RedundancyDeductionCriteria
 public import Tamalean.Core.Proof.Checker.RedundancyDeductionOrder
 public import Tamalean.Core.Proof.Checker.RedundancyUnion
 public import Tamalean.Core.Proof.Sources.SourceCasesSound
+public import Tamalean.Core.Proof.Sources.GraphSourceNames
 public import Tamalean.Core.Search.SolvedFormSound
 public import Tamalean.Core.Proof.Leaves.Lemmas
 public import Tamalean.Core.FullAttacker.Instance
