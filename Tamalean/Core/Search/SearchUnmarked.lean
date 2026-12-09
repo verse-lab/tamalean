@@ -326,14 +326,21 @@ theorem unm_of_mem_variantEquationMoves {registry : GRuleRegistry Sig} {ctx : Ct
   split at h
   · cases h
   rcases List.mem_append.mp h with h | h
-  · obtain ⟨_, -, h⟩ := List.mem_filterMap.mp h
+  · rcases List.mem_append.mp h with h | h
+    · obtain ⟨_, -, h⟩ := List.mem_filterMap.mp h
+      repeat' split at h
+      all_goals cases h
+      rfl
+    · obtain ⟨⟨l, r'⟩, -, h⟩ := List.mem_flatMap.mp h
+      rcases List.mem_append.mp h with h | h <;>
+        (obtain ⟨-, h⟩ := List.mem_ite_nil_right.mp h
+         rw [List.mem_singleton.mp h]; rfl)
+  · -- the splits where the occurs check stops
+    obtain ⟨_, -, h⟩ := List.mem_flatMap.mp h
+    obtain ⟨_, -, h⟩ := List.mem_filterMap.mp h
     repeat' split at h
     all_goals cases h
     rfl
-  · obtain ⟨⟨l, r'⟩, -, h⟩ := List.mem_flatMap.mp h
-    rcases List.mem_append.mp h with h | h <;>
-      (obtain ⟨-, h⟩ := List.mem_ite_nil_right.mp h
-       rw [List.mem_singleton.mp h]; rfl)
 
 theorem unm_of_mem_splitAtomsMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
     {r : Reduction Sig} (h : r ∈ splitAtomsMoves registry ctx) :

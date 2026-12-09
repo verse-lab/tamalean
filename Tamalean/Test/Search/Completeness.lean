@@ -2479,7 +2479,9 @@ variable {Sig : GProtocolSignature}
 /-- The cases the moves and closers at the ground heads leave, as main states them before the
 narrowing of `occurs`, which read the occurs check below argument-wise heads only
 (`occursPair`), and of `coveredModulo`, which did not say that the irreducible pattern after the
-definitions is no open normal form, nor that the normal-form conditions leave a residual case. -/
+definitions is no open normal form, nor that the normal-form conditions leave a residual case, and
+before the split of an application where the occurs check stops (`occursSplitTargets`) was a
+move. -/
 inductive MainGroundResidual (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : Memo Sig) :
     Prop where
   | split (l r : Sig.GTermPattern) :
@@ -2518,13 +2520,14 @@ inductive MainEquationResidual (registry : GRuleRegistry Sig) (l : OpenLeaf Sig)
 
 /-- Each narrowed case at the ground heads is one of main's: `occursUnmarked` reads the occurs
 check below argument-wise heads and applications the leaf marks irreducible (`occursPairIn`),
-which fires wherever the one below argument-wise heads only does (`occursPairIn_of_occursPair`). -/
+which fires wherever the one below argument-wise heads only does (`occursPairIn_of_occursPair`),
+and adds the premise that no split where the check stops is a move. -/
 theorem MainGroundResidual.of_narrowed {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} (h : GroundResidual registry ctx memo) :
     MainGroundResidual registry ctx memo := by
   cases h with
   | split l r h₁ h₂ h₃ => exact .split l r h₁ h₂ h₃
-  | occursUnmarked m R h₁ h₂ h₃ h₄ h₅ =>
+  | occursUnmarked m R h₁ h₂ h₃ h₄ h₅ _ =>
       refine .occurs m R h₁ h₂ h₃ ?_ h₅
       cases hp : occursPair registry.theory.argwise (.metaVar m) R
       · rfl
@@ -2544,9 +2547,11 @@ theorem MainEquationResidual.of_narrowed {registry : GRuleRegistry Sig} {l : Ope
 /-- **The gap `equation` as main stated it gives the narrowed one**: the narrowing replaces, in
 the case `occurs` at the ground heads, the premise that the occurs check below argument-wise heads
 does not fire by the premise that the one below argument-wise heads and marked irreducible
-applications does not, which is stronger, and adds to the case `coveredModulo` the premises that
-the irreducible pattern after the definitions is no open normal form, that its head has a table,
-and that the normal-form conditions leave a residual case (`SubstitutedResidual`). -/
+applications does not, which is stronger, and adds to it the premise that the split of no
+application where that check stops below the root is a move; and adds to the case `coveredModulo`
+the premises that the irreducible pattern after the definitions is no open normal form, that its
+head has a table, and that the normal-form conditions leave a residual case
+(`SubstitutedResidual`). -/
 example {registry : GRuleRegistry Sig}
     (old : ∀ {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig}
       {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}

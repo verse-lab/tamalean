@@ -2257,10 +2257,12 @@ left.  Each case is one of these failing:
   larger (`GroundHeads.size`; with no ground equation and every head the base's, nothing else is
   asked), has every equation here.
 * **`ground`**: a case the moves and closers at the ground heads leave (`GroundResidual`): a side
-  the path split already, or a metavariable inside a term below a ground head that the search
-  does not split, below a head that is neither argument-wise nor an application the leaf marks
-  irreducible (the occurs check closes the leaf where every head above the metavariable is one of
-  these, `groundOccurs`).
+  the path split already, or a metavariable inside a term at none of the base's heads that the
+  search does not split, below a head that is neither argument-wise nor an application the leaf
+  marks irreducible (the occurs check closes the leaf where every head above the metavariable is
+  one of these, `groundOccurs`), where the split of each such application below the root, where
+  it stands, is no move: it has no table, an irreducible pattern of the leaf denotes it, the path
+  split it, or a case of its table names nothing new (`variantCaseNews`).
 * **`coveredModulo`**: a side `s` of an equation that fails at a rule head, which an irreducible
   pattern `f(is)` of the leaf denotes only modulo the theory (`CoveredModulo`), so the search does
   not split the side again: the definitions resolve the pattern to no open normal form (the side
@@ -2365,11 +2367,13 @@ structure CarrierGaps (registry : GRuleRegistry Sig) : Prop where
     `true` or an argument-wise head; a carrier whose normalization makes a pattern without
     destructors larger has no description, and every equation is here;
   * `ground`: a case the moves and closers at the ground heads leave (`GroundResidual`): a side
-    the path split already, a metavariable inside a term below a ground head the search does not
-    split and below a head that is neither argument-wise nor an application the leaf marks
-    irreducible (`?0 = verify(?1, ?2, exp(?0, ?3), ?4)` with only `verify(…)` irreducible); no
-    longer `?z = verify(?s, <?z, ?w>, pk(?k))` with `verify(…)` irreducible, which the occurs
-    check closes (`groundOccurs`);
+    the path split already, a metavariable inside a term at none of the base's heads that the
+    search does not split and below a head that is neither argument-wise nor an application the
+    leaf marks irreducible, where no such application below the root has a split where it stands
+    that is a move (`?0 = <?1, inv(?0)>`, where `inv` has no table); no longer
+    `?z = verify(?s, <?z, ?w>, pk(?k))` with `verify(…)` irreducible, which the occurs check
+    closes, nor `?0 = <?1, exp(?0, ?3)>`, where the split of `exp(?0, ?3)` where it stands is a
+    move (`groundOccurs`);
   * `coveredModulo`: a side an irreducible pattern denotes only modulo the theory
     (`CoveredModulo`), where the definitions resolve the irreducible pattern to no open normal
     form (two open normal forms equal modulo the theory are one pattern, and the side is one,

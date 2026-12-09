@@ -25,8 +25,9 @@ the gaps that it reaches are WireGuard's:
 * `realized`: none (`not_realizedResidual`, `refined_not_realizedResidual`);
 * `equation`: `base`, an equation that fails at `exp`, `mult`, `inv`, `one` or `DH-neutral`
   (`equationResidual_cases`); `ground`, the cases the moves and closers at `verify` and `true`
-  leave (`GroundResidual`), among them `?0 = verify(exp(?0, ?3), ?4)` (below); `sorted` and
-  `coveredModulo`, through the residual cases of `sort`;
+  leave (`GroundResidual`), among them `?0 = <?1, inv(?0)>`, though no longer
+  `?0 = <?1, exp(?0, ?3)>` (below); `sorted` and `coveredModulo`, through the residual cases of
+  `sort`;
 * `sort`: a sorted metavariable defined by a group term the search does not solve
   (`GroupUnsolved`: `unequated` and `coefficients`); not `arity` nor `otherHead`, which the kernel
   excludes (below);
@@ -141,24 +142,80 @@ theorem equationResidual_cases {l : OpenLeaf protocolSig} (h : EquationResidual 
 def verifyPair : protocolSig.GTermPattern :=
   .func .verify [.func .pair [.metaVar ⟨0⟩, .metaVar ⟨3⟩], .metaVar ⟨4⟩]
 
-/-- The pattern `verify(exp(?0, ?3), ?4)`. -/
-def verifyExp : protocolSig.GTermPattern :=
-  .func .verify [.func .exp [.metaVar ⟨0⟩, .metaVar ⟨3⟩], .metaVar ⟨4⟩]
-
 /-- The context `irreducible R`, `?0 = R`. -/
 def occursLeaf (R : protocolSig.GTermPattern) : Ctx protocolSig :=
   [.irreducible R, .eqTerm (.metaVar ⟨0⟩) R]
 
-/-- **The residual case `GroundResidual.occursUnmarked` on the model**: in `?0 = verify(<?0, ?3>, ?4)`
-with the application irreducible the occurs check that looks inside marked applications closes the
-leaf (`occursClash`); with `exp(?0, ?3)` in place of the pair, `exp` is neither argument-wise nor
-marked, and the closer does not fire. -/
+/-- **The occurs check on the model** (`GroundResidual.occursUnmarked`): in
+`?0 = verify(<?0, ?3>, ?4)` with the application irreducible the occurs check that looks inside
+marked applications closes the leaf (`occursClash`). -/
 example : occursPair registry.theory.argwise (.metaVar ⟨0⟩) verifyPair = false ∧
     (irreducibleCover registry.theory (irreducibles (occursLeaf verifyPair))
       (resolvedIn registry (occursLeaf verifyPair)) verifyPair).isSome = true ∧
-    occursClash registry (readCtx (occursLeaf verifyPair)) = true ∧
-    occursClash registry (readCtx (occursLeaf verifyExp)) = false := by
+    occursClash registry (readCtx (occursLeaf verifyPair)) = true := by
   decide +kernel
+
+/-- The pattern `exp(?0, ?3)`. -/
+def expArg : protocolSig.GTermPattern :=
+  .func .exp [.metaVar ⟨0⟩, .metaVar ⟨3⟩]
+
+/-- The pattern `<?1, exp(?0, ?3)>`. -/
+def pairExp : protocolSig.GTermPattern :=
+  .func .pair [.metaVar ⟨1⟩, expArg]
+
+/-- The context `?0 = <?1, exp(?0, ?3)>`. -/
+def pairExpLeaf : Ctx protocolSig :=
+  [.eqTerm (.metaVar ⟨0⟩) pairExp]
+
+/-- **`?0 = <?1, exp(?0, ?3)>` is no residual case at the ground heads**
+(`GroundResidual.occursUnmarked`).  Its normal-form conditions are as the search writes them in
+every leaf it reaches (`NormalConditions`, kept by `Invariant.normalConditions`): it has none.
+The occurs check follows `?0` below the pair, at which the carrier is argument-wise, and stops at
+`exp(?0, ?3)`, which is neither argument-wise nor marked (`occursSplitTargets`), so the closer
+does not fire (`occursClash`); each of `exp`'s five cases names something new
+(`variantCaseNews`). -/
+example : NormalConditions registry.theory pairExpLeaf ∧
+    occursClash registry (readCtx pairExpLeaf) = false ∧
+    occursSplitTargets registry.theory.argwise
+      ((irreducibleApps (readCtx pairExpLeaf)).map (resolvedIn registry pairExpLeaf)) ⟨0⟩
+      pairExp = [expArg] ∧
+    (variantsOf registry.theory .exp 2).any (fun V =>
+      V.cases.all (variantCaseNews registry.theory .exp [.metaVar ⟨0⟩, .metaVar ⟨3⟩])) = true := by
+  refine ⟨fun c hc => ?_, by decide +kernel⟩
+  simp only [pairExpLeaf, List.mem_singleton] at hc
+  subst hc
+  rfl
+
+/-- **So the leaf has a move** (`acceptedMoves`): the search proposes the split of `exp(?0, ?3)`
+where it stands (`occursSplit_mem_variantEquationMoves`) and accepts it (`searchAccept`,
+`acceptedMoves_ne_nil_of_variantEquation`). -/
+example : acceptedMoves registry {} pairExpLeaf {} ≠ [] := by
+  have hacc : (searchAccept registry {} (Supply.ofCtx pairExpLeaf) pairExpLeaf
+      (.variants expArg expArg)).isSome = true := by
+    decide +kernel
+  obtain ⟨m, hm⟩ := Option.isSome_iff_exists.mp hacc
+  refine acceptedMoves_ne_nil_of_variantEquation (occursSplit_mem_variantEquationMoves (x := ⟨0⟩)
+    (R := pairExp) (g := .exp) (as := [.metaVar ⟨0⟩, .metaVar ⟨3⟩]) ?_ ?_ ?_ ?_ ?_ rfl ?_ ?_
+    (fun _ h => by cases h) ?_) hm
+  all_goals decide +kernel
+
+/-- The context `?0 = <?1, inv(?0)>`. -/
+def pairInvLeaf : Ctx protocolSig :=
+  [.eqTerm (.metaVar ⟨0⟩) (.func .pair [.metaVar ⟨1⟩, .func .inv [.metaVar ⟨0⟩]])]
+
+/-- **What is left of `GroundResidual.occursUnmarked`: a head without a table on the way.**  In
+`?0 = <?1, inv(?0)>`, whose normal-form conditions are as the search writes them (it has none),
+the occurs check stops at `inv(?0)`, which is neither argument-wise nor marked, and `inv` has no
+table at arity one, so the search has no split there (`variantEquationMoves`); the leaf has no
+move. -/
+example : NormalConditions registry.theory pairInvLeaf ∧
+    occursClash registry (readCtx pairInvLeaf) = false ∧
+    (variantsOf registry.theory .inv 1).isNone = true ∧
+    (variantEquationMoves registry pairInvLeaf {}).isEmpty = true := by
+  refine ⟨fun c hc => ?_, by decide +kernel⟩
+  simp only [pairInvLeaf, List.mem_singleton] at hc
+  subst hc
+  rfl
 
 /-- **No sort condition is a residual case at another head** (`SortResidual.otherHead`): every
 constructor with arguments at which the carrier is not argument-wise has a table the search splits

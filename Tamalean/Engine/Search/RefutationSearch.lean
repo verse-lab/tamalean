@@ -3351,12 +3351,64 @@ def irreducibleCover (T : GTheory Sig) (irrs : List Sig.GTermPattern)
     | .func _ _ => sameValue T (res t) (res p)
     | _ => false
 
+mutual
+
+/-- **The applications at which the occurs check stops on its way to `?x`** in a pattern: the
+check follows `?x` below the symbols of `argwise` and below the applications among `irrs`
+(`GTermPattern.occursInside`), and stops at an application that is neither and has `?x` inside. -/
+def occursStops (argwise : Sig.FunSym → Bool) (irrs : List Sig.GTermPattern) (x : TermMetaId) :
+    Sig.GTermPattern → List Sig.GTermPattern
+  | .metaVar _ | .fresh _ | .const _ => []
+  | .func f args =>
+      if argwise f || irrs.contains (.func f args) then occursStopsList argwise irrs x args
+      else if (GTermPattern.func f args).metas.contains x then [.func f args] else []
+
+/-- `occursStops` in each of the patterns, one after the other. -/
+def occursStopsList (argwise : Sig.FunSym → Bool) (irrs : List Sig.GTermPattern)
+    (x : TermMetaId) : List Sig.GTermPattern → List Sig.GTermPattern
+  | [] => []
+  | p :: ps => occursStops argwise irrs x p ++ occursStopsList argwise irrs x ps
+
+end
+
+/-- **The applications below the root of `R` at which the occurs check stops on its way to `?x`**
+(`occursStops`), where the check looks inside the root, at a symbol of `argwise` or an
+application among `irrs`; none where it does not: there the equation is split at its side `R`. -/
+def occursSplitTargets (argwise : Sig.FunSym → Bool) (irrs : List Sig.GTermPattern)
+    (x : TermMetaId) : Sig.GTermPattern → List Sig.GTermPattern
+  | .func f args =>
+      if argwise f || irrs.contains (.func f args) then occursStopsList argwise irrs x args
+      else []
+  | _ => []
+
+/-- **The applications to split on the way to a metavariable**, for an equation whose sides
+resolve to `a` and `b`: where one is a metavariable `?x`, the applications below the other's root
+at which the occurs check stops on its way to `?x` (`occursSplitTargets`). -/
+def occursTargetsOf (argwise : Sig.FunSym → Bool) (irrs : List Sig.GTermPattern) :
+    Sig.GTermPattern → Sig.GTermPattern → List Sig.GTermPattern
+  | .metaVar x, R => occursSplitTargets argwise irrs x R
+  | R, .metaVar x => occursSplitTargets argwise irrs x R
+  | _, _ => []
+
 /-- **The moves on the equations the variants solve**: for every equation of the context
 (`ctxEqPairs`) whose sides the definitions and the open comparison do not equate,
 `irreducibleEq` when both sides denote irreducible applications of one symbol, and otherwise
 `variants` on each side that resolves to an
 application with a table of variants that no irreducible pattern covers yet, once per path and
-side (`Memo.variantSplit`).  None under a carrier without tables. -/
+side (`Memo.variantSplit`).  None under a carrier without tables.
+
+Where one side resolves to a metavariable `?x` and the other to a term `R` that has `?x` inside,
+the occurs check (`occursClash`) follows `?x` below argument-wise heads and the applications the
+context marks irreducible only.  Where it stops below `R`'s root at an application with a table
+that no irreducible pattern covers and the path has not split (`occursSplitTargets`), that
+application is split where it stands (`variants t t`): in `?0 = <?1, exp(?0, ?3)>`,
+`exp(?0, ?3)`.  Its case that keeps the application marks it irreducible, and the occurs check
+looks inside it; each other case says what it rewrites to.  In a leaf the search reaches, the
+arguments of an application the leaf marks irreducible have no head but argument-wise ones
+(`Invariant.normalConditions`), so the check stops only at an application it reaches from the
+root through argument-wise heads.  Tamarin takes the variants of the rules first
+(`lib/theory/src/Theory/Tools/RuleVariants.hs`), and its unification of normal forms modulo AC
+fails such an equation by its occurs check (`elim`, `lib/term/src/Term/Unification.hs:310-311`). -/
 def variantEquationMoves (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : Memo Sig) :
     List (Reduction Sig) :=
   let T := registry.theory
@@ -3386,7 +3438,16 @@ def variantEquationMoves (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : 
       ++ (if hasTable r && (irreducibleCover T irrs res r).isNone
           && !memo.variantSplit.contains (r, l) && (Reduction.variants r l).dataChecked
         then [Reduction.variants r l] else [])
-    decompositions ++ splits
+    -- the applications on the way to a metavariable at which the occurs check stops
+    let occursSplits := pending.flatMap fun (l, r) =>
+      (occursTargetsOf T.argwise ((irreducibleApps ctx).map res) (res l) (res r)).filterMap
+        fun t => match t with
+          | .func g as =>
+              if (variantsOf T g as.length).isSome && (irreducibleCover T irrs res t).isNone
+                  && !memo.variantSplit.any (·.1 == t) && (Reduction.variants t t).dataChecked
+              then some (Reduction.variants t t) else none
+          | _ => none
+    decompositions ++ splits ++ occursSplits
 
 /-! ## Terms the variants of a symbol evaluate
 

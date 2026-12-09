@@ -156,13 +156,25 @@ theorem dck_of_mem_variantEquationMoves {registry : GRuleRegistry Sig} {ctx : Ct
   split at h
   · cases h
   rcases List.mem_append.mp h with h | h
-  · exact dck_of_mem_filterMap (fun _ _ h => by dco_cases h) h
-  · obtain ⟨_, -, h⟩ := List.mem_flatMap.mp h
-    rcases List.mem_append.mp h with h | h <;>
-      (obtain ⟨hc, h⟩ := List.mem_ite_nil_right.mp h
-       rw [List.mem_singleton.mp h]
-       simp only [Bool.and_eq_true] at hc
-       exact hc.2)
+  · rcases List.mem_append.mp h with h | h
+    · exact dck_of_mem_filterMap (fun _ _ h => by dco_cases h) h
+    · obtain ⟨_, -, h⟩ := List.mem_flatMap.mp h
+      rcases List.mem_append.mp h with h | h <;>
+        (obtain ⟨hc, h⟩ := List.mem_ite_nil_right.mp h
+         rw [List.mem_singleton.mp h]
+         simp only [Bool.and_eq_true] at hc
+         exact hc.2)
+  · -- the splits where the occurs check stops
+    obtain ⟨_, -, h⟩ := List.mem_flatMap.mp h
+    obtain ⟨t, -, h⟩ := List.mem_filterMap.mp h
+    split at h
+    · split at h
+      · rename_i hc
+        cases h
+        simp only [Bool.and_eq_true] at hc
+        exact hc.2
+      · cases h
+    · cases h
 
 theorem dck_of_mem_splitAtomsMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
     {r : Reduction Sig} (h : r ∈ splitAtomsMoves registry ctx) :
