@@ -14,6 +14,7 @@ public import Tamalean.Engine.Search.ScopeWarning
 public import Tamalean.Engine.Tactics.SearchCompiled
 public import Tamalean.Engine.Search.CertifyStages
 public import Lean.Meta.Native
+public import Lean.Compiler.Options
 public meta import Tamalean.Engine.Tactics.LeafAutomation
 public meta import Tamalean.Engine.Tactics.RegistryRecord
 public meta import Tamalean.Engine.Tactics.WitnessTactic
@@ -640,6 +641,56 @@ def nativeTrue (what : String) (chk : Expr) (warn : Bool := true) : MetaM Expr :
   | .notTrue =>
       throwError "tamalean.check \"native\": compiled code rejects {what}; this is a search bug: \
         the kernel would reject it too"
+
+/-- **A closed term cut into compiled auxiliary definitions**, for compiled code
+(`tamalean.check "native"`).  The kernel and the compiler walk a term recursively and stop at
+their recursion limits, so neither takes a plan nested deeper than that.  Every closed
+application nested `depth` applications deep becomes an auxiliary definition of the same value,
+compiled at once; a subterm the term shares is cut once.  The result unfolds to the term, so the check it enters is
+the same check.  Each definition is charged its own heartbeats, as a declaration of its own is,
+not the goal's declaration's (`Leaf.mkAuxTheoremOwnBudget` does so for the leaves' theorems).
+With the term, the number of definitions. -/
+partial def cutDeep (e : Expr) (depth : Nat := 32) : MetaM (Expr × Nat) := do
+  let ((e', _), (_, n)) ← (go e).run ({}, 0)
+  return (e', n)
+where
+  /-- The term with its deep subterms cut out, and how deep its applications are nested; the
+  state is the subterms seen and the number of definitions. -/
+  go (e : Expr) : StateRefT (Std.HashMap Expr (Expr × Nat) × Nat) MetaM (Expr × Nat) := do
+    if let some r := (← get).1[e]? then return r
+    let r ← match e with
+      | .app .. => do
+          let mut args := #[]
+          let mut d := 0
+          for a in e.getAppArgs do
+            let (a', da) ← go a
+            args := args.push a'
+            d := max d da
+          let e' := mkAppN e.getAppFn args
+          if d + 1 ≥ depth && !e'.hasLooseBVars && !e'.hasFVar && !e'.hasMVar &&
+              !e'.hasLevelParam then
+            modify fun (c, n) => (c, n + 1)
+            pure (← auxDef e', 1)
+          else
+            pure (e', d + 1)
+      | .mdata m b => do
+          let (b', d) ← go b
+          pure (.mdata m b', d)
+      | _ => pure (e, 1)
+    modify fun (c, n) => (c.insert e r, n)
+    return r
+  /-- `e` as an auxiliary definition, compiled now, as `nativeEqTrue` compiles its own. -/
+  auxDef (e : Expr) : MetaM Expr := do
+    let name ← mkAuxDeclName `_native_piece
+    let heartbeats ← IO.getNumHeartbeats
+    try
+      let type ← inferType e
+      withOptions (Elab.async.set · false) do
+      withOptions (Compiler.compiler.postponeCompile.set · false) do
+        addAndCompile <| .defnDecl
+          { name, levelParams := [], type, value := e, hints := .abbrev, safety := .safe }
+    finally IO.setNumHeartbeats heartbeats
+    return mkConst name
 
 /-- **`pf` with its checks by evaluation made by compiled code** (`tamalean.check "native"`):
 each argument `Eq.refl true` of an application in `pf`, a proof of `b = true` that the kernel
@@ -1545,7 +1596,8 @@ Lean's context are `obs`, through `checkLeafPlan_sound` (over the traces of
 their certificate of `graph? = some (S, hS)`, through `checkLeafPlan_sound_graph`
 (`checkLeafPlan_sound_all_graph`): the plan rebuilt as a literal term, and the premise
 `checkLeafPlan … = some leaves` by `rfl`, or, with `native` (`tamalean.check "native"`), by
-compiled code (`nativeTrue`), the plan whole.  A plan of more nodes than
+compiled code (`nativeTrue`), the plan whole, cut into auxiliary definitions of bounded depth
+(`cutDeep`).  A plan of more nodes than
 `tamalean.kernelPieceNodes` is checked by the kernel in pieces, each an auxiliary theorem, which
 closes the leaf it leaves in the plan above it through `checkLeafPlanPiece_sound` and its forms
 (`pieceCuts`, `pieceTheorem`).  With the proof, the milliseconds the checks made here took: the
@@ -1637,7 +1689,15 @@ private def leafPlanProofOf (sc : SymCtx) (sig registry dt ctx : Expr) (htr hfu 
     logInfo s!"{sc.tacticName}: the kernel checks the plan of {data.nodes} nodes in \
       {cuts.size + 1} pieces: {size #[]} nodes in the goal's declaration, \
       {(cuts.map size).toList} in auxiliary theorems"
-  let planExpr ← leafPlanE sc plan
+  let mut planExpr ← leafPlanE sc plan
+  if native then
+    -- compiled code takes the plan in pieces of bounded depth
+    let t₀ ← IO.monoMsNow
+    let (e, n) ← cutDeep planExpr
+    planExpr := e
+    trace[tamalean.kernelPieces] "{sc.tacticName}: compiled code takes the plan of {data.nodes} \
+      nodes in {n + 1} definitions, in {(← IO.monoMsNow) - t₀} ms"
+    checkMs := checkMs + ((← IO.monoMsNow) - t₀)
   let leavesE := listE ctxTy leaves.toList
   -- the premise: the kernel evaluates the checker and compares its obligations with `leaves`
   let lhs := mkAppN (mkConst ``checkLeafPlan) #[sig, registry, A.E, A.D, ctx, planExpr]

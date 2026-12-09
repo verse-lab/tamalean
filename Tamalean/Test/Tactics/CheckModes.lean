@@ -63,6 +63,21 @@ example :
       (.exT ⟨0⟩ (.action (.ProtoAction .Finish []) ⟨0⟩)) := by
   certify
 
+-- Compiled code takes the plan in definitions of bounded depth (`cutDeep`): a list literal nested
+-- 10000 deep, which the kernel does not accept whole (deep recursion), becomes definitions that
+-- compiled code evaluates.
+#guard_msgs in
+run_meta do
+  let nat := Lean.mkConst ``Nat
+  let deep := (List.range 10000).foldr
+    (fun i t => Lean.mkApp3 (Lean.mkConst ``List.cons [Lean.Level.zero]) nat (Lean.mkNatLit i) t)
+    (Lean.mkApp (Lean.mkConst ``List.nil [Lean.Level.zero]) nat)
+  let (e, n) ← cutDeep deep
+  unless n > 0 do throwError "the list was not cut"
+  let len ← unsafe Lean.Meta.evalExpr Nat nat
+    (Lean.mkApp2 (Lean.mkConst ``List.length [Lean.Level.zero]) nat e)
+  unless len == 10000 do throwError "the list has {len} elements"
+
 /-! ## `"none"` -/
 
 /--
