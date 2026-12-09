@@ -20,8 +20,9 @@ obligations the entry's certificate discharges and no case.
 
 **A case at a use.**  A use of the goal in a context binds the goal's metavariables to patterns
 of the context and its slots to slots of the context (`EntryUse`).  A case is renamed there
-(`Constraint.rename`, `useSubst`, `useSlots`): a metavariable or slot of the goal becomes the
-use's, and a local one moves above the using context's supply.  The renamed constraints the
+(`Constraint.rename`, `useSubst`, `useSlots`): a metavariable the goal has free or a slot of the
+goal becomes the use's, and every other metavariable, and a local slot, moves above the using
+context's supply.  The renamed constraints the
 context does not have yet are added in front of it, with the supply raised above them
 (`SourceEntry.caseAt`), as a case of a reduction is.  The entry gives its cases
 (`SourceEntry.casesAt?`) where the goal occurs in the context, the use is below the context's
@@ -279,12 +280,14 @@ def knownMetasAt (goal ctx : Ctx Sig) (θ : TermMetaId → Sig.GTermPattern) : L
 
 namespace SourceEntry
 
-/-- **The renaming of a case at a use**, in a context whose supply is `next`: a metavariable or
-slot of the goal (below the goal's ceilings) becomes the use's, a local one moves from the goal's
-ceilings up to the supply (`useSubst`, `useSlots`). -/
+/-- **The renaming of a case at a use**, in a context whose supply is `next`: a metavariable the
+goal's check renames (`goalMetas`: those the goal has free) or a slot of the goal (below its slot
+ceiling) becomes the use's;
+every other metavariable moves up by the supply, and a local slot from the goal's slot ceiling up
+to the supply (`useSubst`, `useSlots`). -/
 def renameAt (e : SourceEntry Sig) (next : Supply) (u : EntryUse Sig) :
     Constraint Sig → Constraint Sig :=
-  Constraint.rename (useSubst u.termOf (ctxTermCeil e.goal) next.term)
+  Constraint.rename (useSubst u.termOf (goalMetas e.goal) next.term)
     (useSlots u.slotOf (ctxSlotCeil e.goal) next.slot)
 
 /-- **A case at a use**: the case's constraints, renamed (`renameAt`), but those that are the
@@ -350,7 +353,7 @@ def casesSafe (T : GTheory Sig) (e : SourceEntry Sig) (next : Supply) (ctx : Ctx
   let known := knownMetasAt e.goal ctx u.termOf
   e.cases.all fun leaf => leaf.all fun c =>
     e.goal.contains c ||
-      c.renameSafe T (useSubst u.termOf (ctxTermCeil e.goal) next.term)
+      c.renameSafe T (useSubst u.termOf (goalMetas e.goal) next.term)
         (useSlots u.slotOf (ctxSlotCeil e.goal) next.slot) known
 
 /-- **The entry applies at the use** in the context `ctx`, whose supply is `next`: the goal

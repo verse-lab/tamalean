@@ -2,6 +2,7 @@ module
 
 public import Tamalean.Core.Search.Invariant.Unifiers
 public import Tamalean.Core.Search.Invariant.Shape
+import Tamalean.Core.Proof.Checker.RenameSound
 import Tamalean.Core.Proof.Checker.NodeEqSound
 import Tamalean.Core.Normalized.NodeNormalSound
 import Tamalean.Core.Proof.Checker.RedundancyCheckerSound
@@ -433,12 +434,14 @@ metavariable and slot of the atom is the goal's. -/
 theorem rename_goal_atom {goal : Ctx Sig} {a : FormulaAtom Sig}
     (hg : Constraint.formula (.atom true a) ∈ goal) (θ : TermMetaId → Sig.GTermPattern)
     (ς : TimeMetaId → TimeMetaId) (cU sU : Nat) :
-    (Constraint.formula (.atom true a)).rename (useSubst θ (ctxTermCeil goal) cU)
+    (Constraint.formula (.atom true a)).rename (useSubst θ (goalMetas goal) cU)
         (useSlots ς (ctxSlotCeil goal) sU) =
       (Constraint.formula (.atom true a)).rename θ ς := by
   have hm : ∀ m ∈ (Constraint.formula (.atom true a) : Constraint Sig).termMetas,
-      useSubst θ (ctxTermCeil goal) cU m = θ m := fun m hm => by
-    simp [useSubst, le_ctxTermCeil_of_mem hg hm]
+      useSubst θ (goalMetas goal) cU m = θ m := fun m hm => by
+    rw [useSubst_of_mem (mem_goalMetas_of_free hg (by
+      simpa [Constraint.freeMetas, Constraint.termMetas, NNFFormula.freeTermMetas,
+        NNFFormula.termMetas, NNFFormula.toTrace] using hm))]
   have hs : ∀ i ∈ (Constraint.formula (.atom true a) : Constraint Sig).timeMetas,
       useSlots ς (ctxSlotCeil goal) sU i = ς i := fun i hi => by
     simp [useSlots, slot_lt_ctxSlotCeil hg hi]
@@ -531,7 +534,7 @@ theorem caseAt_keep (hgoal : g.goal.formulasSortsAndNormalB = true) {c : Constra
     have h2 : (g.renameAt next u d).isFormulaSortOrNormal =
         (g.renameAt next u c).isFormulaSortOrNormal := by
       rw [hdc]
-    have hren : ∀ c, g.renameAt next u c = c.rename (useSubst u.termOf (ctxTermCeil g.goal)
+    have hren : ∀ c, g.renameAt next u c = c.rename (useSubst u.termOf (goalMetas g.goal)
         next.term) (useSlots u.slotOf (ctxSlotCeil g.goal) next.slot) := fun _ => rfl
     rw [hren, hren, rename_isFormulaSortOrNormal, rename_isFormulaSortOrNormal, h1, hf] at h2
     cases h2
@@ -568,7 +571,7 @@ theorem caseAt_atom (hgoalAt : g.goalAt registry ctx u = true) {c : Constraint S
 theorem caseAt_unifies (hgoalAt : g.goalAt registry ctx u = true) {θ : Sig.TermValuation}
     (hθ : Unifies T θ (((leaf.map (g.renameAt next u)).filter
       fun c => !(g.goal.map (g.renameAt next u)).contains c && !c.isSolved) ++ ctx)) :
-    Unifies T (fun m => (useSubst u.termOf (ctxTermCeil g.goal) next.term m).eval θ)
+    Unifies T (fun m => (useSubst u.termOf (goalMetas g.goal) next.term m).eval θ)
       (leaf ++ g.goal) :=
   fun a b hm => by
     have := hθ _ _ (caseAt_atom registry hgoalAt hm rfl fun _ _ => nofun)
@@ -590,7 +593,7 @@ theorem unifiedIn_caseAt (registry : GRuleRegistry Sig) [RegistryEvidence regist
         fun c => !(g.goal.map (g.renameAt next u)).contains c && !c.isSolved) ++ ctx)
       ((leaf.map (g.renameAt next u)).filter
         fun c => !(g.goal.map (g.renameAt next u)).contains c && !c.isSolved) := by
-  set σ := useSubst u.termOf (ctxTermCeil g.goal) next.term
+  set σ := useSubst u.termOf (goalMetas g.goal) next.term
   have hren : ∀ c, g.renameAt next u c = c.rename σ
       (useSlots u.slotOf (ctxSlotCeil g.goal) next.slot) := fun _ => rfl
   refine ⟨fun s k t l he => ?_, fun s n₁ hn₁ => ?_⟩

@@ -184,15 +184,6 @@ theorem Memo.atCase_step_variantSplit (registry : GRuleRegistry Sig) (D : Criter
 
 /-! ## The statement -/
 
-/-- **The metavariables a constraint has free**: those of a formula that no binder of it binds
-(`NNFFormula.freeTermMetas`), and every metavariable of any other constraint
-(`Constraint.termMetas`).  A binder's name says nothing of the metavariable of the same name
-outside it: an instance that would capture renames its binders apart, to names the formula and
-the bindings do not have (`NNFFormula.substApart`). -/
-def _root_.Tamalean.Core.Refutation.Checker.Constraint.freeMetas : Constraint Sig → List TermMetaId
-  | .formula φ | .solved φ => φ.freeTermMetas
-  | c => c.termMetas
-
 /-- **The pair is a definition whose metavariable the context `C` has dropped**: one side is a
 metavariable the other does not have, and no constraint of `C` has it free
 (`Constraint.freeMetas`), as a substitution leaves the context where it drops the definition

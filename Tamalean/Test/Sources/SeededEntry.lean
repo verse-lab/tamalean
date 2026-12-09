@@ -229,10 +229,10 @@ example : entry.casesAt? registry (Supply.ofCtx useCtx) useCtx use = some useCas
 -- The goal's names are the use's, the local ones are above the supply, and neither the goal's
 -- action nor the seed is added.
 #guard useCases.map (fun c => (c.1, render c.2)) ==
-  [(⟨9, 9⟩, ["the edge from conclusion 0 at #5 to premise 0 at #4",
-      "the step Send(?7, ?8) at #5", "isFresh(?8)", "Sent(?8) @ #5", "senc(?8, ?7) = ?6",
-      "the step fr(?8) at #8", "isFresh(?8)", "FreshBuiltin(?8) @ #8",
-      "the edge from conclusion 0 at #8 to premise 1 at #5", "the step irecv(?6) at #4",
+  [(⟨11, 9⟩, ["the edge from conclusion 0 at #5 to premise 0 at #4",
+      "the step Send(?9, ?10) at #5", "isFresh(?10)", "Sent(?10) @ #5", "senc(?10, ?9) = ?8",
+      "the step fr(?10) at #8", "isFresh(?10)", "FreshBuiltin(?10) @ #8",
+      "the edge from conclusion 0 at #8 to premise 1 at #5", "the step irecv(?8) at #4",
       "the chain from conclusion 0 at #4 to premise 0 at #2",
       "the step coerce(senc(?3, ?4)) at #2", "KU(senc(?3, ?4)) @ #2", "KU(?3) @ #1"]),
     (⟨5, 7⟩, ["the step ku_senc(?3, ?4) at #2", "KU(?3) @ #4", "#4 < #2", "KU(?4) @ #6",
