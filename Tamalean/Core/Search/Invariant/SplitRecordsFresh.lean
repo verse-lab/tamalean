@@ -100,7 +100,8 @@ theorem recordsAfter_below (hn : MovesNamesFrom registry D ctx₀) {l : OpenLeaf
         · exact CtxFree.lt_of_bounds hb (hab.2 m hm)
       · exact ih lr hlr m hm
   | substitute x t pos =>
-      obtain ⟨lr₀, hlr₀, rfl⟩ := List.mem_map.mp hlr
+      obtain ⟨lr₀, hlr₀, rfl⟩ :=
+        List.mem_map.mp (mem_map_of_mem_filterMap_splitPairSubst? hlr)
       obtain ⟨X, hf, -⟩ := substitute_case hmove hc
       by_cases hdef : definesAt x t (.atom true (.mEq lr₀.1 lr₀.2)) = true
       · have he : splitPairSubst registry.theory x t lr₀ = lr₀ := by
