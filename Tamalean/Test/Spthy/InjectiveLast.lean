@@ -47,9 +47,9 @@ open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Search
 
 set_option tamalean.certifyStats true in
 /--
-info: certify: plan of 27 nodes, 6 leaves, all by a reflected closer: cyclicOrder ×2, lastClash ×4, 0 eager splits, 0 merges, checked over non-redundant traces
+info: certify: plan of 28 nodes, 2 leaves, all by a reflected closer: cyclicOrder ×1, lastClash ×1, 0 eager splits, 0 merges, checked over non-redundant traces
 ---
-info: certify: census: instantiate 6, solvePremise 5, solveAction 3, freshUnique 2, injectiveEdge 2, splitNotBefore 2, decomposeFormula 1; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
+info: certify: census: instantiate 6, solvePremise 5, substituteSlot 4, freshUnique 3, solveAction 3, splitNotBefore 2, decomposeFormula 1, edgeUnique 1, injectiveEdge 1; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 -/
 #guard_msgs in
 theorem one_use : Lemmas.one_use := by

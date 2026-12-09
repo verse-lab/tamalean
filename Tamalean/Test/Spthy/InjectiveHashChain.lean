@@ -56,9 +56,9 @@ def loopStart : ReusableLemma registry := ReusableLemma.ofFullAttacker
 
 set_option tamalean.certifyStats true in
 /--
-info: certify: plan of 55 nodes, 14 leaves, all by a reflected closer: syntactic ×6, cyclicOrder ×4, orderClash ×2, lastClash ×2, 0 eager splits, 0 merges, checked over non-redundant traces
+info: certify: plan of 52 nodes, 12 leaves, all by a reflected closer: syntactic ×6, cyclicOrder ×4, orderClash ×2, 0 eager splits, 0 merges, checked over non-redundant traces
 ---
-info: certify: census: solvePremise 8, instantiate 6, freshUnique 5, injectiveEdge 4, solveAction 4, substituteSlot 3, edgeUnique 2, nodeEq 2, openExistsFormula 2, splitNotBefore 2, substitute 2, decomposeFormula 1; 1 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
+info: certify: census: solvePremise 8, instantiate 6, freshUnique 5, injectiveEdge 4, solveAction 4, substituteSlot 3, edgeUnique 2, nodeEq 2, openExistsFormula 2, splitNotBefore 2, substitute 2; 1 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 -/
 #guard_msgs in
 theorem loop_success_ord : Lemmas.Loop_Success_ord := by
@@ -79,9 +79,9 @@ theorem loop_charn : Lemmas.Loop_charn := by
 
 set_option tamalean.certifyStats true in
 /--
-info: certify: the kernel checks the plan of 334 nodes in 2 pieces: 171 nodes in the goal's declaration, [164] in auxiliary theorems
+info: certify: the kernel checks the plan of 332 nodes in 2 pieces: 170 nodes in the goal's declaration, [163] in auxiliary theorems
 ---
-info: certify: plan of 334 nodes, 127 leaves, all by a reflected closer: openContra ×22, syntactic ×37, orderClash ×38, cyclicOrder ×28, lastClash ×2, 0 eager splits, 0 merges, checked over non-redundant traces
+info: certify: plan of 332 nodes, 125 leaves, all by a reflected closer: openContra ×22, syntactic ×37, orderClash ×38, cyclicOrder ×28, 0 eager splits, 0 merges, checked over non-redundant traces
 ---
 info: certify: census: instantiate 31, openExistsFormula 31, solvePremise 24, decomposeFormula 22, injectiveEdge 22, splitNotBefore 18, substitute 18, nodeEq 16, substituteSlot 8, chainUnique 6, freshUnique 6, solveAction 5; 18 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 -/
