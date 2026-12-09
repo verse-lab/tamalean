@@ -120,6 +120,7 @@ public import Tamalean.Core.Search.CaseNames
 public import Tamalean.Core.Search.CaseNamesSteps
 public import Tamalean.Core.Search.SearchNamesFrom
 public import Tamalean.Core.Search.Invariant.SplitRecordsFresh
+public import Tamalean.Core.Search.SaturationBinds
 public import Tamalean.Core.Search.Invariants
 public import Tamalean.Core.Search.CaseParts
 public import Tamalean.Core.Search.PremiseSources
