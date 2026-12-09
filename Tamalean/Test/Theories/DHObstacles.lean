@@ -10,7 +10,7 @@ meta import Tamalean.Theories
 /-!
 # Normalizing the trace: what it buys, and what it does not
 
-The natural next move, and the one Bob DyLean makes: **arrange that only normalized
+A natural move for a theory with a normalizer: **arrange that only normalized
 terms ever appear in observable trace/state data**, and then syntactic equality of
 those terms *is* equality modulo the theory.  This file records, mechanically and over
 the case study's own model (`Model.lean`: Tamarin's full DH theory with `dh.spthy`'s
@@ -21,16 +21,13 @@ a unique rule valuation.
 
 `eq_iff_of_normalized` proves the property for the model's theory: on normalized terms
 `s = t ↔ s ≈ t`, from the faithfulness of the carrier (`Modulo.registry_faithful`).
-That is the Wallez–Cremers argument, and it is sound.
 
-Better, it is enforceable at a *single point* here.  A `GStep` is a lawful rule plus a
+It is also enforceable at a *single point* here.  A `GStep` is a lawful rule plus a
 `TermValuation`, and every term on a trace is `pattern.eval valuation` for a pattern
 written in the protocol source — including the attacker's, since its construction and
 destruction steps are rules like any other.  So replacing `eval` by `norm ∘ eval` makes
 every trace term normalized *by construction*, with no side condition on valuations
-(`norm` is total and idempotent).  Contrast DyLean, where the same invariant is a
-discipline over smart constructors with a live escape hatch — `Dh.SubF.pack` is a
-`public abbrev`, and packing directly yields a term that fails `dh_commutes`.
+(`norm` is total and idempotent).
 
 ## What it does not buy: the matcher stops determining the valuation
 
@@ -74,12 +71,6 @@ which open only for a query whose evaluation stays argument-wise; supporting the
 remaining paths for DH would require a complete set of E-matchers (Tamarin-style
 variants), or a theory-specific determinacy proof at the selected position.  This is an
 automation precision limitation, not a gap in normalized trace/state semantics.
-
-DyLean never meets this because it never inverts: proofs are forward Hoare-style with
-human-supplied trace invariants, so "which rule produced this fact, with what
-parameters" is a question its automation does not ask.  Syntactic-equality-is-`≈_E`
-therefore buys that style more directly; backward search must retain the additional
-source-parameter constraints described above.
 -/
 
 public section
@@ -88,7 +79,7 @@ namespace Tamalean.Test.Theories.DHObstacles
 
 open Tamalean.Core Tamalean.Core.Normalization Tamalean.Examples.DH Tamalean.Examples.DH.Dh
 
-/-- **The property the proposal is after, proved.**  On normalized terms, syntactic
+/-- **The property normalizing the trace is after, proved.**  On normalized terms, syntactic
 equality *is* equality modulo all of `dh.spthy`'s equations — so a checker that only ever
 sees normalized terms may compare them with `=`. -/
 theorem eq_iff_of_normalized {s t : protocolSig.GTerm}
