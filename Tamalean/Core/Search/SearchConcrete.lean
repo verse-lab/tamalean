@@ -940,7 +940,7 @@ theorem dac_of_mem_rankedMoves {registry : GRuleRegistry Sig}
     rw [List.mem_singleton.mp h]
     exact of_simplificationMove? (Q := fun m => m.1.dataPasses (.concrete GTerm.unprimed) = true)
       (fun _ hm => dac_of_substitutionMove? hm) (fun _ hm => dac_of_groupSolveMove? hlaw hd hm)
-      (fun _ _ hr _ => dac_of_mem_collisionMoves hr)
+      (fun _ hm => hm.dataPasses _) (fun _ _ hr _ => dac_of_mem_collisionMoves hr)
       (fun _ hm => by obtain ⟨_, _, h1, -⟩ := substituteSlotMove?_spec hm; rw [h1]; rfl)
       (fun _ _ hr hm => by rw [searchAccept_fst hm]; exact dac_of_mem_eagerMoves hr)
       (fun _ _ hr _ => dac_of_mem_equationMoves hr)

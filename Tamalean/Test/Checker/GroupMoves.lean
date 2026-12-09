@@ -26,8 +26,9 @@ over xor:
 3. **the search** on the roadmap's examples, each pinned to what happens: `isFresh(?x·?y)` is
    solved by naming and `solveFor`, and under xor `isFresh(?x ⊕ ~a)` likewise; `?x·?x = ~a` is
    closed by the divisibility test; `?x·?x = ~a·~a` and `?x·?x·?y·?y·?y = ~a`, whose metavariables
-   all have coefficients other than `±1`, have no move yet, and neither has a sorted metavariable
-   defined by a product read off an equation between pairs (`GroupUnsolved.unequated`);
+   all have coefficients other than `±1`, have no move yet; a sorted metavariable defined by a
+   product read off an equation between pairs is solved: the search decomposes the equation,
+   solves the product's equation, and substitutes the solution;
 4. **under Tamarin's ranking** (`Heuristic.tamarinSmart`), which sees the moves of every tier at
    once (`Search.goalMovesAcross`): the naming is ranked with the moves that have no goal in
    Tamarin, whose unification answers a sort condition on a product, not as a split;
@@ -114,6 +115,18 @@ substitution makes `<?2·?3, ?1> = <?0, ?1>`, off which the definitions read `?0
 private def pairedProduct : Ctx S := [isFresh (mv 0), eq (mv 5) (pairP (mv 0) (mv 1)),
   eq (mv 5) (pairP (multP (mv 2) (mv 3)) (mv 4)), .last ⟨0⟩]
 
+/-- The leaf the two substitutions make of `pairedProduct`: `?0` is defined as `?2·?3`, read off
+the equation between pairs, which the leaf does not have as it stands. -/
+private def pairedLeaf : Ctx S :=
+  [isFresh (mv 0), eq (pairP (multP (mv 2) (mv 3)) (mv 1)) (pairP (mv 0) (mv 1)), .last ⟨0⟩]
+
+/-- The leaf after the decomposition of `pairedLeaf` and the group solution of `?2·?3 = ?0` for
+`?3`: the definitions read `?0 = ?2·?3` off the pair, the older equation, and skip
+`?3 = ?0·?2⁻¹`, which would make them cyclic. -/
+private def afterSolution : Ctx S :=
+  [eq (mv 3) (multP (mv 0) (.func .inv [mv 2])), eq (mv 1) (mv 1), isFresh (mv 0),
+    eq (pairP (multP (mv 2) (mv 3)) (mv 1)) (pairP (mv 0) (mv 1)), .last ⟨0⟩]
+
 /-! ## 2. The reduction -/
 
 section Reductions
@@ -176,13 +189,23 @@ private def run {Sig : GProtocolSignature} (registry : GRuleRegistry Sig)
 -- `?x·?x = ~a`: no move, and none is needed: the divisibility test closes the leaf, as `2`
 -- does not divide `1`
 #guard run registry odd == "closed: •"
--- `isFresh(?0)` with `?0` defined as `?2·?3` by an equation between pairs: the search solves only
--- the leaf's equations as they stand, and decomposes an equation between pairs only where it hides
--- a definition by a symbol with a table it splits on (`hidesDefinition`), which `mult` has not, so
--- it stops with no move, at a leaf with a solution (`?3 = one`; `GroupUnsolved.unequated`)
--- (the two substituted definitions are dropped: nothing else reads their metavariables)
-#guard run registry pairedProduct == "[substitute, substitute] [isFresh(?0), " ++
-  "pair(mult(?2, ?3), ?1) = pair(?0, ?1), #0 is the last position]"
+-- `isFresh(?0)` with `?0` defined as `?2·?3` by an equation between pairs: the search decomposes
+-- the equation, which hides a definition by a group term (`hidesDefinition`), solves `?2·?3 = ?0`
+-- for `?3` (`solveFor`), and substitutes that solution, which the definitions skip
+-- (`skippedSolutionMove?`); the leaf it reaches has no move and passes the solved check, `?0` a
+-- fresh name and `?3 = ?0·?2⁻¹`.  Before, it stopped with no move at `pairedLeaf`
+#guard run registry pairedProduct == "[substitute, solveFor, decomposeTermEq, substitute, " ++
+  "substitute] [?1 = ?1, isFresh(?0), pair(?0, ?1) = pair(?0, ?1), #0 is the last position]"
+#guard match Search.synthPlanE registry {} 10 pairedProduct with
+  | .ok _ => false
+  | .error ls => ls.all fun (l : Search.OpenLeaf S) =>
+      (Search.acceptedMoves registry {} l.ctx l.memo l.next).isEmpty && !l.fuelOut &&
+        (SolvedForm.leafFailure registry {} [] l matches .ok none)
+-- the leaf where the search stopped has a move now, the decomposition, by the kernel
+example : tags registry pairedLeaf = ["decomposeTermEq"] := by decide +kernel
+-- after the decomposition and the group solution, the substitution of the solution the
+-- definitions skip, by the kernel: without it, the decomposition would be proposed again
+example : tags registry afterSolution = ["substitute"] := by decide +kernel
 -- `isFresh(?x·?y)`: named, then solved for `?y`
 #guard run registry sortedProduct == "[solveFor, nameTerm] [?1 = mult(?2, inv(?0)), isFresh(?2)]"
 -- under xor, `isFresh(?x ⊕ ~a)`: named, then solved for `?x`

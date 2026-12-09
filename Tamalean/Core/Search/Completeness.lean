@@ -1839,17 +1839,15 @@ an equation of the leaf with a side headed by a group's symbol for an unsorted m
 coefficient in it is `1` or `-1` (`groupSolutions`), and the step accepts that solution, since the
 carrier's group is commutative and associative modulo the normalizer (`SymbolGroup.Law`).  So
 where `?x = t` is an equation of the leaf, the group's operation is binary and its inverse unary,
-and an unsorted metavariable `?y` of `t` has coefficient `±1`, the leaf has a move.  The cases
-left:
+and an unsorted metavariable `?y` of `t` has coefficient `±1`, the leaf has a move.  Where the
+definition is not an equation of the leaf but read off an equation between argument-wise
+applications (`isFresh(?x)` with `<?x, ?c> = <?a·?b, ?d>`), the decomposition of that equation is
+a move (`acceptedMoves_ne_nil_of_unequated`), after which the definition is one: the search
+decomposes an equation between pairs that hides a definition by a group's symbol
+(`hidesDefinition`), as Tamarin's unification splits an equation between pairs, and substitutes
+the solution of the equation that adds, which the definitions skip (`skippedSolutionMove?`), as
+Tamarin applies a unifier to the whole system.  The cases left:
 
-* **`unequated`**: the definition is not an equation of the leaf, but read off an equation between
-  argument-wise applications (`isFresh(?x)` with `<?x, ?c> = <?a·?b, ?d>`): the search solves only
-  the leaf's equations as they stand.  Unlike a definition by a symbol with a table the search
-  splits on (`acceptedMoves_ne_nil_of_unequated`), the search does not decompose that equation:
-  it decomposes an equation between pairs past the first step only where it hides a definition by
-  such a symbol (`hidesDefinition`), and a group's symbol has no such table here.  Past the first
-  step, from `isFresh(?0)`, `?5 = <?0, ?1>` and `?5 = <?2·?3, ?4>`, the substitution reaches
-  `<?2·?3, ?1> = <?0, ?1>` with no move (`Test/Checker/GroupMoves.lean`).
 * **`arity`**: a group of `t`'s head has an operation that is not binary or an inverse that is not
   unary, so the solution's applications are off their symbols' arities, data the search does not
   propose.  No carrier the frontend builds has one: WireGuard's group is checked by the kernel
@@ -1862,8 +1860,6 @@ left:
   (`splitGroupAtoms`, `groupConflict`, `atomConflict`). -/
 inductive GroupUnsolved (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (x : TermMetaId)
     (t : Sig.GTermPattern) : Prop where
-  | unequated : (¬ ∃ d ∈ ctx, isEquationOf t (.metaVar x) d = true) →
-      GroupUnsolved registry ctx x t
   | arity (G : SymbolGroup Sig.toGTermSignature) : G ∈ registry.theory.groups →
       G.headed t = true → (Sig.funArity G.op ≠ 2 ∨ ∃ i, G.inv = some i ∧ Sig.funArity i ≠ 1) →
       GroupUnsolved registry ctx x t
@@ -1886,19 +1882,19 @@ so is the definition of a metavariable the leaf sorts (`acceptedMoves_ne_nil_of_
 which eager substitution leaves an application where the search has no move
 (`appliesSymbol_of_sortedDef`), and where the definition is read off an equation between
 argument-wise applications rather than an equation of the leaf as it stands (`isFresh(?x)` with
-`<?x, ?c> = <exp(?b, ?e), ?d>`), the decomposition of that equation is a move
-(`acceptedMoves_ne_nil_of_unequated`), after which the definition is one; a condition on an
-application of a group's symbol is named (`acceptedMoves_ne_nil_of_nameTerm`).
+`<?x, ?c> = <exp(?b, ?e), ?d>`, or with `<?x, ?c> = <?a·?b, ?d>`), the decomposition of that
+equation is a move (`acceptedMoves_ne_nil_of_unequated`), after which the definition is one; a
+condition on an application of a group's symbol is named (`acceptedMoves_ne_nil_of_nameTerm`).
 
 * **`groupDefined`**: the condition is on a metavariable whose definition is an application of a
   symbol of a group the carrier records, which the search does not solve (`GroupUnsolved`).
-  Where the definition is an equation of the leaf in which an unsorted metavariable has
-  coefficient `1` or `-1`, the search's solution for it is a move
-  (`acceptedMoves_ne_nil_of_groupSolution`).  What is left: the definition is read off another
-  equation; the group's operation is not binary or its inverse not unary; or no unsorted
-  metavariable of the definition has coefficient `1` or `-1` (`isFresh(?2)` with
-  `?0·?0·?1·?1·?1 = ?2`), where the splits of two atoms (`splitGroupAtoms`) and the counting
-  closers (`groupConflict`, `atomConflict`) answer many leaves, and the example has no move
+  The definition is an equation of the leaf: one read off an equation between argument-wise
+  applications is decomposed first.  Where an unsorted metavariable has coefficient `1` or `-1` in
+  it, the search's solution for it is a move (`acceptedMoves_ne_nil_of_groupSolution`).  What is
+  left: the group's operation is not binary or its inverse not unary; or no unsorted metavariable
+  of the definition has coefficient `1` or `-1` (`isFresh(?2)` with `?0·?0·?1·?1·?1 = ?2`), where
+  the splits of two atoms (`splitGroupAtoms`) and the counting closers (`groupConflict`,
+  `atomConflict`) answer many leaves, and the example has no move
   (`Test/Checker/GroupMoves.lean`).
 * **`otherHead`**: the term is an application, with arguments, of a constructor with no table the
   search splits on, of no group the carrier records, and with a table, if any, with a case whose
@@ -2408,12 +2404,12 @@ structure CarrierGaps (registry : GRuleRegistry Sig) : Prop where
   off, if any, is decomposed (`decomposeTermEq`); and an application of a group's symbol is named
   (`nameTerm`).  What is left is the move at each residual case (`SortResidual`): a sorted
   metavariable defined by a group term that the search does not solve (`GroupUnsolved`: the
-  definition is read off another equation, the group's symbols are off the arities 2 and 1, or no
-  unsorted metavariable has coefficient `1` or `-1`, as in `isFresh(?2)` with
-  `?0·?0·?1·?1·?1 = ?2`, which has no move), where an unsorted metavariable of coefficient `±1` in
-  an equation of the leaf gives the search's solution, a move
-  (`acceptedMoves_ne_nil_of_groupSolution`); and a head with arguments with neither a table nor a
-  group, of which WireGuard's carrier has none.  Over a carrier argument-wise at every constructor there is no residual case
+  group's symbols are off the arities 2 and 1, or no unsorted metavariable has coefficient `1` or
+  `-1`, as in `isFresh(?2)` with `?0·?0·?1·?1·?1 = ?2`, which has no move), where an unsorted
+  metavariable of coefficient `±1` in an equation of the leaf gives the search's solution, a move
+  (`acceptedMoves_ne_nil_of_groupSolution`), and a definition read off an equation between
+  argument-wise applications is decomposed first (`acceptedMoves_ne_nil_of_unequated`); and a head
+  with arguments with neither a table nor a group, of which WireGuard's carrier has none.  Over a carrier argument-wise at every constructor there is no residual case
   (`movesAt_sort_of_argwise`).  Discharged by progress at Diffie–Hellman's heads and the change
   of variables in a group. -/
   sort : ∀ {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig}
@@ -7329,22 +7325,28 @@ theorem movesAt_sort_of_argwise {registry : GRuleRegistry Sig}
 
 /-- **A sorted metavariable defined by a group term at a leaf with no move is one the search does
 not solve** (`GroupUnsolved`), over a carrier with the shape law, the construction laws and normal
-forms that invent no name, at a leaf that passes the scope's tests and is in normal form.  Where
-the definition is an equation of the leaf, `?x = t`, whose group is binary with a unary inverse,
-and an unsorted metavariable `?y` of `t` has coefficient `1` or `-1`, the equation is not a
-definition of an unsorted metavariable (`?x` is sorted), nor one of equal open terms (`t` is its
-own normal form, `openEq_eq_false_of_normal`), so the search solves it for `?y`
-(`acceptedMoves_ne_nil_of_groupSolution`). -/
+forms that invent no name, at a leaf that passes the scope's tests and is in normal form.  The
+definition is an equation of the leaf: one read off an equation between argument-wise
+applications only, by an application of a group's symbol, has the decomposition of that equation
+as a move (`acceptedMoves_ne_nil_of_unequated`).  Where that equation, `?x = t`, has a group that
+is binary with a unary inverse, and an unsorted metavariable `?y` of `t` has coefficient `1` or
+`-1`, the equation is not a definition of an unsorted metavariable (`?x` is sorted), nor one of
+equal open terms (`t` is its own normal form, `openEq_eq_false_of_normal`), so the search solves it
+for `?y` (`acceptedMoves_ne_nil_of_groupSolution`). -/
 theorem groupUnsolved_of_noMove {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
     {ctx : Ctx Sig} {memo : Memo Sig} {next : Supply}
     (hsearch : SearchFacts registry) (hL : registry.theory.ConstructionLaws)
     (hK : registry.theory.NamesKept) (hsh : Passes ShapeTest.scope ctx)
     (hn : Ctx.Normal registry.theory ctx) (hm : acceptedMoves registry D ctx memo next = [])
-    {x : TermMetaId} (hx : x ∈ atomMetas ctx) (h : Sig.FunSym) (bs : List Sig.GTermPattern) :
+    {x : TermMetaId} (hx : x ∈ atomMetas ctx) (h : Sig.FunSym) (bs : List Sig.GTermPattern)
+    (hd : defsSubst (ctxDefs registry.theory ctx) x = .func h bs)
+    (hg : registry.theory.groups.any (·.headed (.func h bs)) = true) :
     GroupUnsolved registry ctx x (.func h bs) := by
   by_cases heq : ∃ d ∈ ctx, isEquationOf (.func h bs) (.metaVar x) d = true
   swap
-  · exact .unequated heq
+  · -- the definition is read off an equation between argument-wise applications, which the
+    -- search decomposes
+    exact (acceptedMoves_ne_nil_of_unequated hn hd (.inr hg) heq hm).elim
   by_cases hco : ∀ G ∈ registry.theory.groups, G.headed (.func h bs) = true →
       ∀ y ∈ (GTermPattern.func h bs).metas, groupSorted registry ctx y = false →
       y ∈ (normPat registry.theory
@@ -7541,7 +7543,8 @@ theorem sort_residual_of_unmet {registry : GRuleRegistry Sig} {D : CriteriaData 
       · by_cases heq : ∃ d ∈ l.ctx, isEquationOf (.func h bs) (.metaVar x) d = true
         · exact (acceptedMoves_ne_nil_of_sortedDef hx hd' (by rw [← hdefs]; exact hqx) hs
             hunm heq hm).elim
-        · exact (acceptedMoves_ne_nil_of_unequated hn hd' (by rw [hlen]; exact hs) heq hm).elim
+        · exact (acceptedMoves_ne_nil_of_unequated hn hd' (.inl (by rw [hlen]; exact hs)) heq
+            hm).elim
       by_cases hg : registry.theory.groups.any (·.headed (.func h bs)) = true
       · -- the search solves the definition where an unsorted metavariable has coefficient `±1`
         have hxa : x ∈ atomMetas l.ctx := by
@@ -7550,7 +7553,7 @@ theorem sort_residual_of_unmet {registry : GRuleRegistry Sig} {D : CriteriaData 
           | isFresh p => simp only [condPattern] at hp; subst hp; rfl
           | isConst p => simp only [condPattern] at hp; subst hp; rfl
         exact .groupDefined c x h bs hp hd' hg
-          (groupUnsolved_of_noMove hsearch hL hK hsh hn hm hxa h bs)
+          (groupUnsolved_of_noMove hsearch hL hK hsh hn hm hxa h bs hd' hg)
       refine .otherHead c h as hq has hcon hwf.1 hu (by simpa using hs) ?_ hvh'
       simpa [hhead _ h as bs] using hg
 
@@ -7572,11 +7575,12 @@ pattern:
   (`acceptedMoves_ne_nil_of_nameTerm`); else it is a residual case (`otherHead`);
 * a metavariable `?x`: it is defined, by an application where the search substitutes definitions
   (`appliesSymbol_of_sortedDef`), since `?x` is sorted.  Where `f` has a table the search splits
-  on and the definition is an equation of the leaf as it stands, its evaluation is a move
-  (`acceptedMoves_ne_nil_of_sortedDef`); where the definition is read off an equation between
-  argument-wise applications instead, the decomposition of that equation is a move
-  (`acceptedMoves_ne_nil_of_unequated`); else it is a residual case (`groupDefined`,
-  `otherHead`);
+  on or is a group's symbol and the definition is read off an equation between argument-wise
+  applications rather than an equation of the leaf as it stands, the decomposition of that
+  equation is a move (`acceptedMoves_ne_nil_of_unequated`).  Where `f` has a table the search
+  splits on and the definition is an equation of the leaf, its evaluation is a move
+  (`acceptedMoves_ne_nil_of_sortedDef`); else it is a residual case (`groupDefined`, where the
+  group solution is a move outside `GroupUnsolved`, or `otherHead`);
 * a name is no application. -/
 theorem sort_residual {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig}

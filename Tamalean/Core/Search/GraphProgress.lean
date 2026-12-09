@@ -701,6 +701,10 @@ theorem acceptedMoves_ne_nil_of_collision {registry : GRuleRegistry Sig}
       · rename_i m' hm'
         cases hs
         simp [dataChecked_of_groupSolveMove? hm']
+      split at hs
+      · rename_i m' hm'
+        cases hs
+        simp [(skippedSolutionMove?_roundMove hm').dataChecked]
       dsimp only at hs
       split at hs
       · rename_i m' hm'

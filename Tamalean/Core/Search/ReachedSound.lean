@@ -352,6 +352,15 @@ theorem RoundMove.dataPasses {registry : GRuleRegistry Sig} {next : Supply} {ctx
   rw [he]
   rfl
 
+/-- **A substitution of a round supplies no data the step would check**. -/
+theorem RoundMove.dataChecked {registry : GRuleRegistry Sig} {next : Supply} {ctx : Ctx Sig}
+    {m : Reduction Sig × List (Supply × Ctx Sig)} (h : RoundMove registry next ctx m) :
+    m.1.dataChecked = true := by
+  obtain ⟨_, _, hx⟩ := h
+  obtain ⟨-, pos, he⟩ := substitutionFor?_pruned (D := {}) hx
+  rw [he]
+  rfl
+
 /-- **The substitution move is checked**, with its pruned case. -/
 theorem substitutionMove?_pruned {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig} {ctx : Ctx Sig}
@@ -590,15 +599,17 @@ theorem searchAccept_pruned {registry : GRuleRegistry Sig}
 /-! ## The moves of the simplification tiers -/
 
 /-- **A property of the move of the simplification tiers** (`simplificationMove?`), from the
-property of the move of each tier: the substitution, the solution in a group, a collision the
-search takes with its cases (`collisionCases`), the substitution of a slot, an eager move the
-search accepts (`searchAccept`), a move on the goal's equations with its checked cases, kept where they progress
-or where there are none, and an instance with its checked cases. -/
+property of the move of each tier: the substitution, the solution in a group, a substitution of a
+round (`RoundMove`, which the substitution of a group's solution the definitions skip is), a
+collision the search takes with its cases (`collisionCases`), the substitution of a slot, an eager
+move the search accepts (`searchAccept`), a move on the goal's equations with its checked cases,
+kept where they progress or where there are none, and an instance with its checked cases. -/
 theorem of_simplificationMove? {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
     {ctx : Ctx Sig} {memo : Memo Sig} {next : Supply}
     {Q : Reduction Sig × List (Supply × Ctx Sig) → Prop}
     (hsub : ∀ m, substitutionMove? registry D ctx next = some m → Q m)
     (hgroup : ∀ m, groupSolveMove? registry ctx next = some m → Q m)
+    (hround : ∀ m, RoundMove registry next ctx m → Q m)
     (hcol : ∀ r cs, r ∈ collisionMoves registry ctx next D.eagerSubstitution →
       collisionCases registry D next ctx r (readCtx ctx) = some cs → Q (r, cs))
     (hslot : ∀ m, substituteSlotMove? registry ctx next = some m → Q m)
@@ -620,6 +631,10 @@ theorem of_simplificationMove? {registry : GRuleRegistry Sig} {D : CriteriaData 
   · rename_i m' hm'
     cases h
     exact hgroup _ hm'
+  split at h
+  · rename_i m' hm'
+    cases h
+    exact hround _ (skippedSolutionMove?_roundMove hm')
   dsimp only at h
   split at h
   · rename_i m' hm'
@@ -657,7 +672,8 @@ theorem of_simplificationMove? {registry : GRuleRegistry Sig} {D : CriteriaData 
 /-- **Where the simplification tiers have no move, none of them has one**: no substitution, no
 solution in a group, no collision the search takes (`collisionCases`), no eager move it accepts
 (`searchAccept`), no move on the goal's equations whose checked cases are none or progress, and
-no instance with checked cases; and no substitution of a slot. -/
+no instance with checked cases; no substitution of a slot, and no substitution of a group's
+solution the definitions skip. -/
 theorem simplificationMove?_eq_none {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
     {ctx : Ctx Sig} {memo : Memo Sig} {next : Supply}
     (h : simplificationMove? registry D ctx memo next = none) :
@@ -669,7 +685,8 @@ theorem simplificationMove?_eq_none {registry : GRuleRegistry Sig} {D : Criteria
         cs ≠ [] ∧ progresses ctx cs (readCtx ctx) = false) ∧
       ((saturationStep? registry ctx memo next).bind fun r =>
         (prunedCases registry next ctx r).map fun ctxs => (r, ctxs)) = none ∧
-      substituteSlotMove? registry ctx next = none := by
+      substituteSlotMove? registry ctx next = none ∧
+      skippedSolutionMove? registry ctx next = none := by
   unfold simplificationMove? at h
   split at h
   · cases h
@@ -678,6 +695,9 @@ theorem simplificationMove?_eq_none {registry : GRuleRegistry Sig} {D : Criteria
   split at h
   · cases h
   rename_i hgroup
+  split at h
+  · cases h
+  rename_i hskip
   dsimp only at h
   split at h
   · cases h
@@ -692,7 +712,7 @@ theorem simplificationMove?_eq_none {registry : GRuleRegistry Sig} {D : Criteria
   split at h
   · cases h
   rename_i heq
-  refine ⟨hsub, hgroup, fun r hr => ?_, fun r hr => ?_, fun r hr cs hcs => ?_, h, hslot⟩
+  refine ⟨hsub, hgroup, fun r hr => ?_, fun r hr => ?_, fun r hr cs hcs => ?_, h, hslot, hskip⟩
   · have := List.findSome?_eq_none_iff.mp hcol r hr
     cases hc : collisionCases registry D next ctx r (readCtx ctx) with
     | none => rfl
@@ -823,7 +843,7 @@ theorem mem_acceptedMoves_pruned {registry : GRuleRegistry Sig}
     rw [List.mem_singleton.mp h]
     refine of_simplificationMove? (Q := fun m => prunedCasesR registry D next ctx m.1 = some m.2)
       (fun _ hm => substitutionMove?_pruned hm) (fun _ hm => groupSolveMove?_pruned hm)
-      (fun _ _ _ hcs => collisionCases_pruned hcs) (fun _ hm => substituteSlotMove?_pruned hm)
+      (fun _ hm => hm.pruned) (fun _ _ _ hcs => collisionCases_pruned hcs) (fun _ hm => substituteSlotMove?_pruned hm)
       (fun _ _ _ hm => searchAccept_pruned hm)
       (fun r _ hmem hcs => ?_)
       (fun _ _ hr hcs => prunedCasesR_of_prunedCases (ne_solveAction_of_saturationStep? hr)
