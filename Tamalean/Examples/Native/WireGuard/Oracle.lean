@@ -12,8 +12,8 @@ SPDX-License-Identifier: MPL-2.0
 -/
 module
 
-public import Tamalean.Examples.WireGuard.Model
-meta import Tamalean.Examples.WireGuard.Model
+public import Tamalean.Examples.Native.WireGuard.Model
+meta import Tamalean.Examples.Native.WireGuard.Model
 
 /-!
 # WireGuard's oracle
@@ -60,7 +60,7 @@ cannot add or drop one.  Which plans the kernel accepts does not depend on it.
 
 @[expose] public section
 
-namespace Tamalean.Examples.WireGuard
+namespace Tamalean.Examples.Native.WireGuard
 
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
   Tamalean.Core.Refutation.TamarinRanking
@@ -84,4 +84,4 @@ def oracle : Heuristic protocolSig :=
   (Heuristic.tamarinSmart registry
     (oracle := some (GoalOracle.ofLines "sources" oracleLines))).withName "WireGuard's oracle"
 
-end Tamalean.Examples.WireGuard
+end Tamalean.Examples.Native.WireGuard

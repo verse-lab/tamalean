@@ -15,9 +15,10 @@ library, the theories, the examples but WireGuard, and the tests) depends on an 
 or on an `axiom` of our own.
 
 One folder is the exception: a declaration of a module under `Tamalean/Examples/Native/`, the
-folder whose proofs compiled code checks (`set_option tamalean.check "native"`), may also depend
-on the axioms `native_decide` added for the proofs of that folder (`nativeAxiomOk`).  Every other
-declaration may not, so a theorem elsewhere that uses a theorem of the folder fails the gate.
+folder of every proof that compiled code checks (`set_option tamalean.check "native"`), the
+WireGuard example's among them, may also depend on the axioms `native_decide` added for the proofs
+of that folder (`nativeAxiomOk`).  Every other declaration may not, so a theorem elsewhere that
+uses a theorem of the folder fails the gate.
 
 It reads the axioms off the declarations' types and values, along the edges `#print axioms`
 follows, and does not trust the axiom lists Lean records in the `.olean` files: those leave out
@@ -31,7 +32,7 @@ the build (`check-orphan-modules`), but the WireGuard example's, a library of it
 the nightly build builds.  The nightly build runs the gate on it by naming the library's root
 module, after building it:
 
-    lake env lean --run scripts/guards/AxiomGate.lean Tamalean.Examples.WireGuard
+    lake env lean --run scripts/guards/AxiomGate.lean Tamalean.Examples.Native.WireGuard
 
 So run, the gate imports the modules named, and no others, with the same rule.
 

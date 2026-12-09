@@ -1,8 +1,8 @@
 module
 
-public import Tamalean.Examples.WireGuard.Sources
+public import Tamalean.Examples.Native.WireGuard.Sources
 public import Tamalean.Core.Search.CompletenessInduction
-meta import Tamalean.Examples.WireGuard.Sources
+meta import Tamalean.Examples.Native.WireGuard.Sources
 meta import Tamalean.Core.Search.CompletenessInduction
 
 /-!
@@ -22,8 +22,8 @@ the lemmas `certify` proves with no lemma seeded: `certify_proves_lemma` to `fir
 `certify_never_stuck_cases` to the step cases of `sources`, `loop_induction_resp` and
 `loop_induction_init`, and `certify_proves_lemma_cases` to the two loop lemmas (`sources`, a lemma
 about `KU`, is not stated against the full attacker), each with every other hypothesis decided by
-the kernel or one of the model's declarations.  `auth_resp` and `auth_init`, which `certify`
-proves with the two loop lemmas seeded, are not stated here yet.
+the kernel or one of the model's declarations.  `auth_resp`, `auth_init` and `forward_secrecy`,
+which `certify` proves with the two loop lemmas seeded, are not stated here yet.
 
 **The data.**  The statements are about the search with the built-in criteria and the entries of
 the model's raw source table that are in the scope (`scopeTable`: all 14 of its entries, those of
@@ -42,10 +42,10 @@ entry of which is, and the table of premise goals.
 
 @[expose] public section
 
-namespace Tamalean.Examples.WireGuard.Completeness
+namespace Tamalean.Examples.Native.WireGuard.Completeness
 
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
-  Tamalean.Core.Refutation.Search Tamalean.Examples.WireGuard
+  Tamalean.Core.Refutation.Search Tamalean.Examples.Native.WireGuard
 
 /-! ## The certificate of WireGuard's carrier, modulo its gaps -/
 
@@ -995,4 +995,4 @@ example (gaps : CarrierGaps registry) (H : Ctx protocolSig → List (NNFFormula 
     refinedSourcesCertified (by decide +kernel) (by simp)
     (heuristic := oracle) (hypotheses := H) fuel "" true "attack" []
 
-end Tamalean.Examples.WireGuard.Completeness
+end Tamalean.Examples.Native.WireGuard.Completeness

@@ -69,7 +69,7 @@ documentation (`T.entry<k>`) and in the measurements.  Each entry is a certified
 soundness does not depend on the scope, and an entry outside it still shortens the search.  The
 scope bounds the completeness statements only: a statement about a model whose table has an entry
 outside the scope takes the table of its entries in the scope (`ModelScope.graphSources`,
-`TableScope.of_scopeB`; `Examples/WireGuard/Completeness.lean`), and the search it speaks of solves
+`TableScope.of_scopeB`; `Examples/Native/WireGuard/Completeness.lean`), and the search it speaks of solves
 the other entries' goals by the rules, until the scope admits them.  An entry is outside the scope
 where, say, its goal is the application of a symbol with a table of variants
 (`KU(exp(?0, ?1))` over Diffie–Hellman), or where a seed is an atom.  An entry refined by lemmas is

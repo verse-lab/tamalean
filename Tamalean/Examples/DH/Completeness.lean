@@ -15,7 +15,7 @@ the gaps (`CarrierGaps`).  This file states the certificate of the model's carri
 statements to the seven lemmas of the file: `certify_never_stuck_cases` to the step cases of
 `types`, and `certify_proves_lemma` to the other six with the table refined by `types`, each with
 every other hypothesis decided by the kernel or one of the model's declarations, as
-`Examples/WireGuard/Completeness.lean` does for WireGuard.
+`Examples/Native/WireGuard/Completeness.lean` does for WireGuard.
 
 **The carrier and its residual cases.**  The carrier has WireGuard's shape: Tamarin's
 Diffie–Hellman theory, a layer of destructor equations (`extract`, the five `exᵢ`, implicit

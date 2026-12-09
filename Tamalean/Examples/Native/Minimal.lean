@@ -8,15 +8,19 @@ meta import Tamalean.Engine.Tactics.RefutationInteractive
 /-!
 # Proofs checked by compiled code (`tamalean.check "native"`)
 
-The theorems under `Tamalean/Examples/Native/` are the ones whose plans or traces compiled code
-checks, as `native_decide` does, rather than the kernel (`set_option tamalean.check "native"`).
-The proof is the same soundness theorem, applied to the checker's result that compiled code
-computes, so each theorem also depends on the axiom `native_decide` adds for it
-(`#print axioms` lists it).  The axiom gate lets the declarations of this folder, and no others,
-depend on such axioms (`scripts/guards/AxiomGate.lean`), and CI rejects the option elsewhere.
+`Tamalean/Examples/Native/` holds every proof that rests on Lean's compiler: the theorems whose
+plans or traces compiled code checks, as `native_decide` does, rather than the kernel
+(`set_option tamalean.check "native"`).  The proof is the same soundness theorem, applied to the
+checker's result that compiled code computes, so each theorem also depends on the axiom
+`native_decide` adds for it (`#print axioms` lists it).  The axiom gate lets the declarations of
+this folder, and no others, depend on such axioms (`scripts/guards/AxiomGate.lean`), and CI
+rejects the option elsewhere.
 
 This file exercises the option on MinimalPSK: a plan `certify` finds, the closing plan of a step
-tactic, and the trace of an exists-trace lemma.
+tactic, and the trace of an exists-trace lemma.  It is in the library `Tamalean.Examples.Native`,
+which `lake build` builds, so every pull request does.  The folder's other proofs are the WireGuard
+example's (`WireGuard/`), all of which compiled code checks: a library of its own,
+`Tamalean.Examples.Native.WireGuard`, which only the nightly build builds.
 -/
 
 public section

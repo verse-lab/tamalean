@@ -115,7 +115,8 @@ applies where a goal is closed by what the search found: `certify` (with `by_ind
 `with [...]`, and the trace of an exists-trace lemma), `certify_all_traces`, `certify_leaf`, and
 the plans of `close_suffix`, `saturate`, `refute`, `chase` when it closes the leaf, and `rclose`.
 The search is the same in every mode; the modes are there to measure each part of the work by
-changing one option (`tamalean.timePhases` logs the time of each).
+changing one option (`tamalean.timePhases` logs the time of each), and `"native"` to prove what
+the kernel takes too long to check.
 
 * `"kernel"`: the search settles its plan (`CriteriaData.settle`), and the kernel checks it, in
   pieces where it is large (`tamalean.kernelPieceNodes`), and checks a trace by evaluation.
@@ -131,11 +132,15 @@ changing one option (`tamalean.timePhases` logs the time of each).
   trace the goal is closed with `sorry`, so Lean warns that the declaration uses `sorry`.  It
   proves nothing.
 
-Only the theorems under `Tamalean/Examples/Native/` use `"native"`, and only those may depend
-on the axioms it adds (`scripts/guards/AxiomGate.lean`); `"none"` is used only in its test
+`"native"` is used under `Tamalean/Examples/Native/` only, the folder of every proof that rests
+on the compiler: its examples on MinimalPSK, and every proof of the WireGuard example
+(`Examples/Native/WireGuard/`), since the kernel's check of `forward_secrecy`'s plan alone takes
+about an hour.  Only that folder's declarations may depend on the axioms it adds
+(`scripts/guards/AxiomGate.lean`); `"none"` is used only in its test
 (`Test/Tactics/CheckModes.lean`).  CI rejects either option elsewhere.
 `check <plan>`, `check_open`, `refute_enter` and a step tactic's single reduction are checked by
-the kernel in every mode, and a leaf closed in Lean's context is a theorem the kernel checks. -/
+the kernel in every mode, and so are the tables `source_table` emits; a leaf closed in Lean's
+context is a theorem the kernel checks. -/
 register_option tamalean.check : String := {
   defValue := "kernel"
   descr := "who checks the search's answer: \"kernel\" (default; trusts the kernel), \"native\" \

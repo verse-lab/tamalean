@@ -55,22 +55,26 @@ name = "Tamalean.Theories"
 name = "Tamalean.Examples.Xor"
 leanOptions = { weak.tamalean.searchCompiled = true }
 
-# The proofs whose plans compiled code checks (the check mode "native"): the one folder where
-# that mode is used, and whose declarations alone may depend on the axioms it adds
-# (`scripts/guards/AxiomGate.lean`).
+# Every proof that rests on Lean's compiler, whose plans compiled code checks (the check mode
+# "native"): the one folder where that mode is used, and whose declarations alone may depend on the
+# axioms it adds (`scripts/guards/AxiomGate.lean`).  The library is the option's examples on
+# MinimalPSK; its root does not import the WireGuard example, a library of its own (below).
 [[lean_lib]]
 name = "Tamalean.Examples.Native"
 leanOptions = { weak.tamalean.searchCompiled = true }
 
-# WireGuard, read from its `.spthy` file (`Tamalean/Examples/WireGuard/Model.lean`).  Lake does not
-# see a file a command reads, so the library declares it: a change to it rebuilds the library.
+# WireGuard, read from its `.spthy` file (`Tamalean/Examples/Native/WireGuard/Model.lean`), every
+# proof checked by compiled code.  Lake does not see a file a command reads, so the library
+# declares it: a change to it rebuilds the library.  Its modules are below the root of
+# `Tamalean.Examples.Native` too; Lake takes a module to be of the last library that has it, this
+# one, so the library stays after that one.
 [[input_file]]
 name = "wireguard_spthy"
-path = "Tamalean/Examples/WireGuard/wireguard.spthy"
+path = "Tamalean/Examples/Native/WireGuard/wireguard.spthy"
 text = true
 
 [[lean_lib]]
-name = "Tamalean.Examples.WireGuard"
+name = "Tamalean.Examples.Native.WireGuard"
 leanOptions = { weak.tamalean.searchCompiled = true }
 needs = ["wireguard_spthy"]
 
