@@ -3938,9 +3938,9 @@ open gaps on equations at the ground heads (`GroundResidual.split`,
 `.occursUnmarked`; `groundEquation_of_noMove`, and
 `groundEquation_of_failure` where the sort conditions at the base's heads are
 closed): a side the path split already, whose case the path records (each recorded split
-holds at every leaf the search reaches, as `SearchReachable.splitsHeld` states, where the
-substitution and the replacements keep it and no move brings back a metavariable a recorded split
-has and the context dropped, `SplitMoves`) but the proof at the leaf does not read yet; and a metavariable equated
+holds at every leaf the search reaches where no move brings back a metavariable a recorded split
+has and the context dropped, as `SearchReachable.splitsHeld_of_fresh` states: the substitution and
+the replacements keep it, `SplitMoves.of_fresh`) but the proof at the leaf does not read yet; and a metavariable equated
 with a term at none of the base's heads that has it inside, which the search
 does not split, below a head that is neither argument-wise nor an application
 the leaf says is irreducible, as it stands after the definitions, where the

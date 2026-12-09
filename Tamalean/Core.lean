@@ -114,6 +114,7 @@ public import Tamalean.Core.Search.Invariant.GuardsArgwise
 public import Tamalean.Core.Search.Invariant.TakersCover
 public import Tamalean.Core.Search.Invariant.FormulasAside
 public import Tamalean.Core.Search.Invariant.SplitRecords
+public import Tamalean.Core.Search.Invariant.SplitRecordsKept
 public import Tamalean.Core.Search.Invariants
 public import Tamalean.Core.Search.CaseParts
 public import Tamalean.Core.Search.PremiseSources
