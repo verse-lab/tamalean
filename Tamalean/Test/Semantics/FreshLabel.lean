@@ -10,8 +10,8 @@ meta import Tamalean.Engine.Tactics.RefutationInteractive
 /-!
 # MinimalPSK: the built-in `Fresh` label of the `fr` rule
 
-The attacker's `fr` rule is `[] --[Fresh(~x)]-> [Fr(~x)]`: unlike Tamarin's Fresh rule it logs
-the built-in action `GAction.Fresh`, and trace validity (`GDetailedTrace.FreshUnique`) is
+The attacker's `fr` rule is `[] --[Fresh(~x)]-> [Fr(~x)]`: it logs the built-in action
+`GAction.Fresh`, where Tamarin's Fresh rule logs none, and trace validity (`GDetailedTrace.FreshUnique`) is
 stated on that label.  Both are deliberate differences from Tamarin (`LIMITATIONS.md`, §3.1).
 This file pins them down on MinimalPSK:
 

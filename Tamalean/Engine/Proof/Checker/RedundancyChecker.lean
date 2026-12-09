@@ -299,9 +299,9 @@ A union is associative and commutative, so the elements of an instance are not t
 of the pattern: they are the elements of the normal forms of the pattern's parts under nested
 unions (`unionPatternParts`).  The reduction adds the `KU` of each part that denotes an element
 under every valuation (`elementPattern`).  A message variable without a sort may stand for a
-union, whose own `KU` need not be logged, so it is no such part.  Tamarin splits on it all the
-same, and so verifies `KU(x ++ y) @ i ⇒ ∃ j. KU(x) @ j` while it falsifies the instance at
-`x = 'a' ++ 'b'`, `y = 'c'` (`Tamalean/Test/Redundancy/UnionElements.lean` has both verdicts). -/
+union, whose own `KU` need not be logged, so it is no such part:
+`KU(x ++ y) @ i ⇒ ∃ j. KU(x) @ j & j < i` is false over the non-redundant traces, as its instance
+at `x = 'x' ++ 'y'`, `y = 'z'` is (`Tamalean/Test/Redundancy/UnionElements.lean`). -/
 
 /-- `t` is an application of the union symbol `u` to two arguments. -/
 def isUnion (u : Sig.FunSym) : Sig.GTerm → Bool

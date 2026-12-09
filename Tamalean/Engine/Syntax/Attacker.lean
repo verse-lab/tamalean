@@ -81,8 +81,8 @@ spelling there.  No protocol rule can log it (`GProtocolRule.actionsProtocolOnly
 
 The difference is safe.  Every step keeps its position and only this rule's label, empty in
 Tamarin, gains an action, so every formula that does not mention the built-in action has the
-truth value it has in Tamarin.  A formula that mentions it says what Tamarin cannot express:
-when a name was generated.  That time is not canonical, since a step with no premises can be
+truth value it has in Tamarin.  A formula that mentions it says when a name was
+generated, which no action of Tamarin's traces records.  That time is not canonical, since a step with no premises can be
 scheduled anywhere before its consumer; only "generated no later than consumed" is robust.
 
 That a name is generated at most once is not part of the rule.  It is trace validity,

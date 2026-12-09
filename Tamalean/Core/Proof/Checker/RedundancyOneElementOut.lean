@@ -11,8 +11,7 @@ Tamarin extends a chain at a union one element at a time.  From `KD(a₁ ++ … 
 is one instance of the union deconstruction per flattened argument,
 `[KD(a₁ ++ … ++ aₙ)] --> [KD(aₖ)]` (`solveChain`, `mkDUnionRule args`, in
 `lib/theory/src/Theory/Constraint/Solver/Goals.hs`:307-318).  Each step of a chain at a union
-concludes one flattened argument of it (Tamarin counts a message variable among them as an
-element, `LIMITATIONS.md`, §3).
+concludes one flattened argument of it.
 
 Tamalean's union deconstruction (`AttackerRules.kdUnionRule`) reads a union and concludes any
 non-empty proper sub-multiset of it (`Tamalean/Theories/Multiset/Attacker.lean`).  This file

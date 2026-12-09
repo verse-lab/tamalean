@@ -24,15 +24,13 @@ argument of the flattened union at an earlier node, and nothing else is asked of
 comes after steps that log the `KU` of each of its elements (`ElementsFirst`).
 
 The model is `spthy/union_elements.spthy`, read as written: one rule that sends
-`~a ++ ~b ++ 'c'` and logs `Sent(~a, ~b)`.  `tamarin-prover` 1.10.0 on that file:
+`~a ++ ~b ++ 'c'` and logs `Sent(~a, ~b)`.  `tamarin-prover` 1.10.0 on its lemmas about the
+elements of the sent union:
 
     element_before_union (all-traces): verified (2 steps)
     public_element_before_union (all-traces): verified (2 steps)
     union_before_element (exists-trace): falsified - no trace found (2 steps)
     no_two_element_union (exists-trace): verified (4 steps)
-    no_two_element_union_public (exists-trace): verified (2 steps)
-    part_before_union (all-traces): verified (2 steps)
-    part_before_union_instance (all-traces): falsified - found trace (2 steps)
 
 What is checked here:
 
@@ -43,16 +41,17 @@ What is checked here:
   `KU` of the parts of a union that denote elements (a name with its sort, a public name), and
   not of a message variable without a sort; it reads the logging after the context's
   definitions, as it reads a pair's; the checker over every trace rejects the reduction;
-* `element_before_union` and `public_element_before_union`, which Tamarin verifies: false over
-  every trace (the attacker coerces the union he received), and proved over the model's
-  non-redundant traces by `certify`, whose search splits the logged `KU` of the union as soon
-  as it appears, and again once the step that sent it gives its elements their sort; the search
-  reads a union after the context's definitions, as it reads a pair;
+* `element_before_union` and `public_element_before_union`, which Tamarin verifies over its
+  normal dependency graphs: false over every trace (the attacker coerces the union he
+  received), and proved over the model's non-redundant traces by `certify`, whose search splits
+  the logged `KU` of the union as soon as it appears, and again once the step that sent it gives
+  its elements their sort; the search reads a union after the context's definitions, as it reads
+  a pair;
 * `no_two_element_union`, which Tamarin verifies: its trace is a non-redundant trace here, the
   union coerced after its three elements, the public one built by `pub` (taking it out of the
   union would conclude `KD('c')`, which fresh names forbid, as Tamarin does).  So over the non-redundant traces a known union needs
   no known union of two of its elements, as in Tamarin;
-* `part_before_union`, which Tamarin verifies although it falsifies its instance: false here,
+* `part_before_union`, whose parts are message variables, which may stand for unions: false
   over every trace and over the non-redundant ones, as its instance is;
 * the elimination on the trace that coerces the union first, and the criterion decided on
   concrete traces;
@@ -63,9 +62,9 @@ What is checked here:
   elements;
 * the proofs' axioms.
 
-`no_two_element_union_public` is where Tamalean still differs (`LIMITATIONS.md`, §3): the
-attacker's construction rule at a union is binary, so a union of three public names is built
-from a union of two.
+`no_two_element_union_public` has no witness here (`LIMITATIONS.md`, §3): the attacker's
+construction rule at a union is binary, so a union of three public names is built from a union
+of two.
 -/
 
 @[expose] public section
@@ -325,8 +324,7 @@ one. -/
 example : Lemmas.element_before_union =
     ModuloTheory.Holds registry.withDestructorConstructions elementFormula := rfl
 
-/-- **Over every trace the lemma is false**, although Tamarin verifies it: the attacker coerces
-the union he received. -/
+/-- **Over every trace the lemma is false**: the attacker coerces the union he received. -/
 theorem element_before_union_every_trace : ¬ Lemmas.element_before_union := by
   witness Traces.coerced
 
@@ -487,10 +485,10 @@ example :
 
 /-! ## A message variable for a part of a union
 
-Tamarin verifies `part_before_union`, `KU(x ++ y) @ i ⇒ ∃ j. KU(x) @ j & j < i`, and in the same
-file falsifies its instance at `x = 'x' ++ 'y'`, `y = 'z'`: its solver splits the union on the
-variables as on elements.  Here both are false, over every trace and over the non-redundant
-ones, by one trace: the attacker builds `'y' ++ 'z'` and then `'x' ++ 'y' ++ 'z'`, and never
+`part_before_union`, `KU(x ++ y) @ i ⇒ ∃ j. KU(x) @ j & j < i`, has message variables for the
+parts of the union, which may stand for unions themselves, and its instance at
+`x = 'x' ++ 'y'`, `y = 'z'` says the same of a union of three names.  Both are false, over every
+trace and over the non-redundant ones, by one trace: the attacker builds `'y' ++ 'z'` and then `'x' ++ 'y' ++ 'z'`, and never
 `'x' ++ 'y'`.
 -/
 
@@ -513,7 +511,7 @@ def partFormula : TraceFormula S :=
 example : Lemmas.part_before_union =
     ModuloTheory.Holds registry.withDestructorConstructions partFormula := rfl
 
-/-- The instance is false over every trace, as Tamarin finds. -/
+/-- The instance is false over every trace. -/
 theorem part_before_union_instance : ¬ Lemmas.part_before_union_instance := by
   witness Traces.built
 
@@ -540,7 +538,7 @@ private theorem instance_of_part {dt : GDetailedTrace S}
     (by convert hk using 1; decide +kernel)
   exact ⟨k₁, by convert h₁ using 1; decide +kernel, h₂⟩
 
-/-- **The lemma Tamarin verifies is false**, over every trace… -/
+/-- **The lemma is false**, over every trace… -/
 theorem part_before_union : ¬ Lemmas.part_before_union := fun h =>
   part_before_union_instance
     ((ModuloTheory.holds_iff registry.withDestructorConstructions _).mpr fun dt htr hfu =>
@@ -690,8 +688,8 @@ at it takes one element out of the chain's start, one case per element, as Tamar
 Each case's step reads the start itself: `x₀` is the element, `x₁` the union of the other parts
 (`takeOutUnifiers`).  Over every trace the step has one case at the union deconstruction, whose
 premise `x₀ ++ x₁` is equated with the start as a whole, for every split of it.  A message
-variable may be a union, which Tamarin counts as an element: its part has two cases, the variable
-as the element, or an element `x₀` of it, `?1 = x₀ ++ x₂`.
+variable may be a union: its part has two cases, the variable as the element, or an element `x₀`
+of it, `?1 = x₀ ++ x₂`.
 -/
 
 /-- A chain from the `KD` of `?0 ++ ?1 ++ 'c'`, received at `#0`, to the `KD` premise of a

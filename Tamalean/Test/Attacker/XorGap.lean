@@ -26,15 +26,13 @@ Tamarin 1.10 **falsifies** `secret_s` (a 4-step trace): the attacker receives
 
 The last two moves are the point.  Destructors fire only on *deconstruction* knowledge:
 `fst` needs `KD(<~s,~t>)`.  With theory algebra only on the construction side, the
-attacker reaches `KU(<~s,~t>)` (by `kuApply xor`) and nothing more, so a Tamalean
-without theory deconstruction would *prove* `secret_s` — a lemma Tamarin refutes.  The
-default attacker now has Tamarin's `d_xor` (`AttackerRules.kdTheoryRule` at `xor`,
+attacker reaches `KU(<~s,~t>)` (by `kuApply xor`) and nothing more, so without theory
+deconstruction the attacker would never learn `~s`, and `secret_s` would hold.  The
+default attacker has Tamarin's `d_xor` (`AttackerRules.kdTheoryRule` at `xor`,
 position 0: `[KD x, KU y] --> [KD x ⊕ y]`, normalized), so `KD(<~s,~t>)` is derivable
 and the attack goes through.
 
-**`certify` found it** with the model's source in its former fact form: the search failed on
-`secret_s`, a trace was built from one of its open leaves, and the kernel checked that the trace
-is one of the model and violates the lemma.  The eleven steps:
+**The attack**, a trace of the model in eleven steps:
 
     fr ~s, fr ~t, fr ~m, R,
     irecv ~m, coerce ~m,
@@ -46,11 +44,11 @@ is one of the model and violates the lemma.  The eleven steps:
 In this trace `KU(~s)` is extracted from the first output of the step that generated `~s`,
 through `d_xor_0` with the key `~m` and through `kd_fst`; `KU(~m)` is received in the second.
 The model's source, the table entry of `KU` of a fresh name, has such extractions as cases, but
-`certify` does not find the attack yet (below): it is expected back once the search handles xor
-as Tamarin does.
+`certify` does not find the attack (below).
 
-The `tamarin_theory` block is Tamarin's model verbatim, except that `pair`, `fst`, `snd`
-are spelled out (Tamalean has no built-in pairing) and `XOR` is written `⊕`.
+The `tamarin_theory` block is Tamarin's model verbatim, except that `pair`, `fst`, `snd` and
+their equations are declared explicitly (the frontend accepts implicit pairing's symbols
+declared, as Tamarin does) and `XOR` is written `⊕`.
 -/
 
 @[expose] public section
@@ -84,12 +82,12 @@ def isKD : GFactPattern protocolSig → Bool
   | .KD _ => true
   | _ => false
 
-/-- The rules concluding `KD`: `irecv`, the two projections, and — new — the two
+/-- The rules concluding `KD`: `irecv`, the two projections, and the two
 theory-deconstruction rules of `xor` (one per argument position; `zero` has none). -/
 example : (registry.rules.filter (fun r => r.rule.conclusions.any isKD)).map (·.rule.name)
     = ["irecv", "kd_fst", "kd_snd", "d_xor_0", "d_xor_1"] := by decide
 
-/-- Without the builtin's symbols the attacker would be the old one: `KD` only from the
+/-- Without the builtin's symbols the attacker has no theory deconstruction: `KD` only from the
 network and the two projections, so nothing turns the cancelled `KU(<~s,~t>)` into the
 `KD(<~s,~t>)` that `fst` needs. -/
 example : ((defaultAttackerRules protocolSig axioms).filter
@@ -133,17 +131,16 @@ def secret_s : Prop :=
     All s #i.
       Secret(s) @ #i ==> not (Ex #j. K(s) @ #j)
 
-/-! ## The attack, expected back
+/-! ## What `certify` does on the lemma
 
-At Tamarin's verdict `certify` found the attack, with the model's source in its former fact form;
-over its table entry (above), as every tactic reads sources now, it does not.  The search follows
+Over the model's table entry (above), `certify` does not find the attack.  The search follows
 a `KU` of an xor sum that grows by one output of `R` each round, and reads a step's facts in normal
 form, so the attacker's own steps explain it: `ku_xor` from the `KU` of a variable `?34` and of
 the sum with it, which `gen_fresh` takes as a fresh name.  That leaf sorts fresh a sum of names
 with the variable among them; the search names the sum and solves its equation for `?34`
-(`nameTerm`, then `solveFor`), so it is no longer stuck there, nor is any other leaf, and
-`certify` reports the first leaf in the search's order, out of fuel.  The attack is expected back once the search handles xor
-as Tamarin does; until then this pins what `certify` does. -/
+(`nameTerm`, then `solveFor`), so it is not stuck there, nor is any other leaf, and `certify`
+reports the first leaf in the search's order, out of fuel.  Finding the attack needs the search
+to handle xor as Tamarin does; this pins what `certify` does. -/
 
 /--
 error: certify: out of fuel: this path used up the fuel bound of 26 proof steps; the search's next move there: `chase Out 1` — case-split the sources of Out(?34)

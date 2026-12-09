@@ -95,15 +95,15 @@ implications), `T`/`⊤`, `F`/`⊥`, and the atoms `F(t⃗) @ #i` (also `@ i`), 
 one some rule of the theory has, with the same arity.  `Fresh(n)` is no exception: as in
 Tamarin, it is the theory's own protocol action (as in `minimal.spthy`, whose `I_1_send` logs
 it), and an error if no rule has it.  The built-in action `GAction.Fresh` that the attacker's
-`fr` rule logs, unlike Tamarin's Fresh rule, has no spelling in a `.spthy` file.
+`fr` rule logs, where Tamarin's Fresh rule logs none, has no spelling in a `.spthy` file.
 
 Several of the lemma checks of Tamarin's wellformedness check are errors here: a variable no
 quantifier binds, a quantifier over fresh (`~x`) or public (`$x`) names, an action no rule has,
 and a reducible function symbol in a term (the head of an equation: a destructor such as
 `sdec` or `fst`, or a ground equation's head such as `verify`).  A restriction gets the same
 checks, but for an action no rule has, which no trace has: its atoms are read as `F`, with an
-info message (Tamarin accepts it, with at most a warning).  An unguarded restriction is an error:
-Tamarin aborts on it when it proves.
+info message (Tamarin accepts it, with at most a warning).  An unguarded restriction is an error,
+as Tamarin requires a restriction to be guarded.
 
 ## What is not read
 
@@ -1570,12 +1570,12 @@ elab_rules : command
       unless defs.isEmpty && rdefs.isEmpty do
         emitCmd s!"namespace {ctorId thy.name}"
         emitCmd "open Tamalean.Core"
-      -- Tamarin aborts when it proves under an unguarded restriction
+      -- a restriction must be guarded, as Tamarin requires
       for (r, check, _) in rdefs do
         unless ← guardedFormula check do
           emitCmd s!"end {ctorId thy.name}"
           throwError "{at_ r.pos}: the restriction `{r.name}` is not guarded, as Tamarin \
-            requires (`formulaToGuarded`): Tamarin aborts on it when it proves a lemma"
+            requires (`formulaToGuarded`)"
       unless rdefs.isEmpty do
         let mut kept : Array String := #[]
         emitCmd "namespace Restrictions"
