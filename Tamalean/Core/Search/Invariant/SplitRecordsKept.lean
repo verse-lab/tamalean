@@ -601,6 +601,7 @@ context gives `?x` the value of `t`, or the record does where the new context dr
 (`substitutionDefinition'`). -/
 theorem splitHeld_substitute (hf : SubstituteFits registry C x t X) {l r : Sig.GTermPattern}
     (hs : SplitHeld registry.theory C l r)
+    (hhead : patHead? (splitPairSubst registry.theory x t (l, r)).1 = patHead? l)
     (hm : ∀ m, m ∈ l.metas ∨ m ∈ r.metas → (∀ c ∈ C, m ∉ c.freeMetas) →
       ∀ c ∈ substCtx registry C X x t, m ∉ c.freeMetas) :
     SplitHeld registry.theory (substCtx registry C X x t)
@@ -670,7 +671,7 @@ theorem splitHeld_substitute (hf : SubstituteFits registry C x t X) {l r : Sig.G
       · rw [hd] at hnd
         cases hnd
   refine ⟨extra ++ defs₀, eqs₀, f, args.map (·.subst (substAt x t)), v,
-    fun m => (θv m).subst (substAt x t), ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩⟩
+    fun m => (θv m).subst (substAt x t), ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩⟩
   · intro g hg
     rcases List.mem_append.mp hg with hg | hg
     · rcases List.mem_append.mp hg with hg | hg
@@ -681,6 +682,10 @@ theorem splitHeld_substitute (hf : SubstituteFits registry C x t X) {l r : Sig.G
     exact ⟨V, by rw [List.length_map]; exact hV, hv⟩
   · refine (JoinedBy.subst hImg hc.side).congr' (fun θ hθ => (hvals θ hθ).1) fun θ _ => ?_
     rw [GTermPattern.subst_func]
+  · intro g n hg
+    rw [hhead] at hg
+    rw [List.length_map]
+    exact hc.headed g n hg
   · intro ap hap
     rw [List.zip_map_left] at hap
     obtain ⟨ap₀, h₀, rfl⟩ := List.mem_map.mp hap
@@ -697,12 +702,14 @@ theorem splitHeld_substitute (hf : SubstituteFits registry C x t X) {l r : Sig.G
     rw [GTermPattern.subst_subst, GTermPattern.subst_subst] at this
     exact this
   · intro q hq
-    obtain ⟨p, hp, hj⟩ := hc.normal q hq
+    obtain ⟨p, hp, hph, hj⟩ := hc.normal q hq
     have hj' := JoinedBy.subst hImg hj
     rw [GTermPattern.subst_subst] at hj'
     rcases irreducibleImage (registry := registry) (X := X) hp with hpi | ⟨hpi, -⟩
-    · exact ⟨_, hpi, hj'⟩
-    · refine ⟨p, hpi, hj'.congr' (fun θ hθ => ?_) fun _ _ => rfl⟩
+    · refine ⟨_, hpi, fun h qs hqh => ?_, hj'⟩
+      obtain ⟨ps, rfl⟩ := hph h qs hqh
+      exact ⟨_, GTermPattern.subst_func _ _ _⟩
+    · refine ⟨p, hpi, hph, hj'.congr' (fun θ hθ => ?_) fun _ _ => rfl⟩
       rcases hx with h | ⟨hno, -⟩
       · exact (evalT_subst_substAt (h θ hθ) p).symm
       · have hxp : x ∉ p.metas := hno _ hpi
@@ -719,10 +726,12 @@ theorem splitsHeld_substitute (hf : SubstituteFits registry C x t X)
     {ps : List (Sig.GTermPattern × Sig.GTermPattern)} (h : SplitsHeld registry.theory C ps)
     (hk : RecordMetasKept ps C (substCtx registry C X x t)) :
     SplitsHeld registry.theory (substCtx registry C X x t)
-      (ps.map (splitPairSubst registry.theory x t)) := by
+      (ps.filterMap (splitPairSubst? registry.theory x t)) := by
   intro lr' hlr'
-  obtain ⟨lr, hlr, rfl⟩ := List.mem_map.mp hlr'
-  exact splitHeld_substitute hf (h lr hlr) (hk lr hlr)
+  obtain ⟨lr, hlr, he⟩ := List.mem_filterMap.mp hlr'
+  have hhead := patHead?_splitPairSubst? he
+  rw [splitPairSubst?_eq he] at hhead ⊢
+  exact splitHeld_substitute hf (h lr hlr) hhead (hk lr hlr)
 
 end Record
 
@@ -767,7 +776,7 @@ theorem SplitMoves.substitute_of_fresh {registry : GRuleRegistry Sig} {D : Crite
     (ih : SplitsHeld registry.theory l.ctx l.memo.variantSplit)
     (hmove : SearchMove registry D l (.substitute x t pos, cs)) (hc : c ∈ cs) :
     SplitsHeld registry.theory c.2
-      (l.memo.variantSplit.map (splitPairSubst registry.theory x t)) := by
+      (l.memo.variantSplit.filterMap (splitPairSubst? registry.theory x t)) := by
   obtain ⟨X, hf, he⟩ := substitute_case hmove hc
   have hk := hfresh hl hmove hc
   rw [he] at hk ⊢
@@ -828,7 +837,8 @@ theorem splitsHeld_of_implied {T : GTheory Sig} {ctx C' : Ctx Sig}
       · exact h θ hE'
       · exact hθ g' (by simp [hg'])
   refine ⟨E ++ defs₀, eqs₀, f, args, v, θv, ⟨fun g hg => ?_, hc.table,
-    hc.side.of_implies hsol, fun ap hap => (hc.arguments ap hap).imp id (·.of_implies hsol),
+    hc.side.of_implies hsol, hc.headed,
+    fun ap hap => (hc.arguments ap hap).imp id (·.of_implies hsol),
     fun e he => (hc.sideEqs e he).of_implies hsol, fun q hq => ?_,
     hc.result.imp id (·.of_implies hsol)⟩⟩
   · rcases List.mem_append.mp hg with hg | hg
@@ -836,8 +846,8 @@ theorem splitsHeld_of_implied {T : GTheory Sig} {ctx C' : Ctx Sig}
       · exact .inl (hE g hg)
       · exact hA₀ g hg
     · exact hA₁ g hg
-  · obtain ⟨p, hp, hj⟩ := hc.normal q hq
-    exact ⟨p, hirr p hp, hj.of_implies hsol⟩
+  · obtain ⟨p, hp, hph, hj⟩ := hc.normal q hq
+    exact ⟨p, hirr p hp, hph, hj.of_implies hsol⟩
 
 /-- An equation, or a normal-form condition, is no equation of `l` with `r` unless it is one. -/
 theorem isEquationOf_irreducible (l r p : Sig.GTermPattern) :

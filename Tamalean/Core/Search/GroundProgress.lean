@@ -2,6 +2,7 @@ module
 
 public import Tamalean.Core.Search.EquationMoves
 public import Tamalean.Core.Theory.DestructorLayerSound
+public import Tamalean.Core.Search.Invariant.SplitRecords
 import Tamalean.Core.Proof.Constraints.ExpandSound
 import Tamalean.Core.Proof.Checker.DefVariantsSound
 import Tamalean.Core.Search.FormulaMoves
@@ -46,7 +47,8 @@ heads, and the cases at the level of the check's failures, are in `GroundFailure
   application with a table, the search's split of it where it stands is a move where each case
   adds what the leaf lacks (`progresses_ruleSplit`, `progresses_variantCase`): in
   `?0 = <?1, exp(?0, ?3)>`, the split of `exp(?0, ?3)`.  What is left: a side the path split
-  already, whose case the proof does not track; and a metavariable inside a term at none of the
+  already, each of whose recorded cases lists an equation the leaf fails (`SplitFails`); and a
+  metavariable inside a term at none of the
   base's heads that the search does not split, below a head that is neither argument-wise nor an
   application the leaf says is irreducible, where no such application below the root has a split
   that is a move, such as `inv(?0)` in `?0 = <?1, inv(?0)>`, which has no table.  These two cases
@@ -619,16 +621,47 @@ structure CoveredModulo (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (s : Sig.
   /-- Its head has a table of variants at its arity. -/
   tabled : (variantsOf registry.theory f is.length).isSome = true
 
+/-- **Every case of the recorded split of `l = r` lists an equation the leaf does not equate**: for
+every case the record's split holds in (`SplitCase`), one of the equations it reads (`defs`, `eqs`)
+fails at the leaf (`equated`).  Where every equation a case reads holds, the case says what `l` is:
+an irreducible application the leaf marks (the table's identity case), or the rule's right-hand
+side, which is `r` (a rule case); so the leaf would cover `l` or equate `l` with `r`
+(`splitFails_of_leaf`, in `Completeness.lean`).  A record whose split holds in no case has it. -/
+@[expose] def SplitFails (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (l r : Sig.GTermPattern) :
+    Prop :=
+  ∀ defs eqs f args v θ, SplitCase registry.theory ctx l r defs eqs f args v θ →
+    ∃ g ∈ defs ++ eqs, equated registry (ctxDefs registry.theory (readCtx ctx))
+      ((ctxDefs registry.theory (readCtx ctx)).length + 1) g.1 g.2 = false
+
+/-- **What the progress statement proves where the leaf leaves a recorded split**: at an equation
+of the leaf that fails, whose side is resolved, an application of the head of a ground rule of `G`
+at the rule's arity, and covered by no irreducible pattern of the leaf, each case of the record's
+split lists an equation that fails there (`SplitFails`, proved at the leaf by
+`splitFails_of_leaf`). -/
+@[expose] def SplitsFailAt (registry : GRuleRegistry Sig) (ctx : Ctx Sig)
+    (G : GroundRules Sig.toGTermSignature) : Prop :=
+  ∀ {l r : Sig.GTermPattern},
+    (Constraint.eqTerm l r ∈ readCtx ctx ∨ Constraint.eqTerm r l ∈ readCtx ctx) →
+    equated registry (ctxDefs registry.theory (readCtx ctx))
+      ((ctxDefs registry.theory (readCtx ctx)).length + 1) l r = false →
+    resolvedIn registry ctx l = l →
+    (∃ r₀ ∈ G.rules, ∃ as, l = .func r₀.head as ∧ as.length = r₀.args.length) →
+    irreducibleCover registry.theory (irreducibles ctx)
+      (resolveN (ctxDefs registry.theory ctx) ((ctxDefs registry.theory ctx).length + 1)) l =
+        none →
+    SplitFails registry ctx l r
+
 /-- **What the moves and closers at the ground heads leave**, at a leaf without a move, but a side
 an irreducible pattern denotes only modulo the theory (`CoveredModulo`, a hook of its own): an
 equation of the leaf that fails and is one of these.
 
 * **`split`**: the search split the equation by the variants of its side `l` on the path already
-  (`Memo.variantSplit`), so it does not split it again.  The leaf has the case the path took,
-  substituted as the path substituted the context (`SplitsHeld`, which holds at every leaf the
-  search reaches where the substitution and the replacements keep it,
-  `SearchReachable.splitsHeld`), which the proof here does not read yet: the gap of a path
-  invariant, not of a move.
+  (`Memo.variantSplit`), so it does not split it again, and each case the record's split holds in
+  lists an equation the leaf does not equate (`SplitFails`): a case whose equations all hold would
+  cover the side by an irreducible application of the leaf (the table's identity case) or equate
+  the sides (the rule's case, `splitFails_of_leaf`).  The leaf has the case the path took
+  (`SplitsHeld`, at every leaf the search reaches, `SearchReachable.splitsHeld`); what is left is
+  an equation that case reads and the leaf fails.
 * **`occursUnmarked`**: a metavariable equated with a term `R` that has it inside, and that the
   search does not split: `R` is an application of a head without a table, or an irreducible
   pattern of the leaf denotes it.  The occurs check follows the metavariable below argument-wise
@@ -659,7 +692,8 @@ inductive GroundResidual (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : 
       ((l, r) ∈ ctxEqPairs registry.theory ctx ∨ (r, l) ∈ ctxEqPairs registry.theory ctx) →
       equated registry (ctxDefs registry.theory (readCtx ctx))
         ((ctxDefs registry.theory (readCtx ctx)).length + 1) l r = false →
-      (l, r) ∈ memo.variantSplit → GroundResidual registry ctx memo
+      (l, r) ∈ memo.variantSplit → SplitFails registry ctx l r →
+      GroundResidual registry ctx memo
   | occursUnmarked (m : TermMetaId) (R : Sig.GTermPattern) :
       (Constraint.eqTerm (.metaVar m) R ∈ readCtx ctx ∨
         Constraint.eqTerm R (.metaVar m) ∈ readCtx ctx) →
@@ -891,6 +925,7 @@ theorem groundRuleSide {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {ct
     {B : Sig.FunSym → Bool} (hG : GroundHeads registry.theory G B) {Res : Prop}
     (hground : GroundResidual registry ctx memo → Res)
     (hcovered : ∀ s f is, CoveredModulo registry ctx s f is → Res)
+    (hfails : SplitsFailAt registry ctx G)
     (hm : acceptedMoves registry D ctx memo next = [])
     (hlc : leafCloses registry ctx = false) (hsh : Passes ShapeTest.scope ctx)
     (hnorm : EqSidesNormal registry ctx)
@@ -939,7 +974,8 @@ theorem groundRuleSide {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {ct
       (resolveN (ctxDefs registry.theory ctx) ((ctxDefs registry.theory ctx).length + 1)) l with
   | none =>
       by_cases hmemo : (l, r) ∈ memo.variantSplit
-      · exact hground (.split l r hpairE hne hmemo)
+      · exact hground (.split l r hpairE hne hmemo
+          (hfails horient hne hlr ⟨r₀, hr₀, as, hl, hlen⟩ hcov))
       · exact (ruleSplit_absurd hG hm hb hpairE hne hr₀ (hlr.trans hl) hlen hcov hmemo
           (dataChecked_variants hpass.1 hpass.2)).elim
   | some i =>
@@ -988,7 +1024,12 @@ theorem groundRuleSide {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {ct
                       ((ctxDefs registry.theory ctx).length + 1)) (.func g bs) with
                 | none =>
                     by_cases hmemo : (GTermPattern.func g bs, l) ∈ memo.variantSplit
-                    · exact hground (.split _ l hpairE.symm (by rw [equated_comm]; exact hne) hmemo)
+                    · have hne' : equated registry (ctxDefs registry.theory (readCtx ctx))
+                          ((ctxDefs registry.theory (readCtx ctx)).length + 1)
+                          (GTermPattern.func g bs) l = false := by rw [equated_comm]; exact hne
+                      exact hground (.split _ l hpairE.symm hne' hmemo
+                        (hfails horient.symm hne' hrr ⟨r₁, hr₁m, bs, by rw [hg], hlen₁⟩
+                          hcovr))
                     · exact (ruleSplit_absurd hG hm hb hpairE.symm
                         (by rw [equated_comm]; exact hne) hr₁m (by rw [hrr, hg]) hlen₁ hcovr
                         hmemo (dataChecked_variants hpass.2 hpass.1)).elim
@@ -1046,6 +1087,7 @@ theorem groundRhsSide {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {ctx
     {B : Sig.FunSym → Bool} (hG : GroundHeads registry.theory G B) {Res : Prop}
     (hground : GroundResidual registry ctx memo → Res)
     (hcovered : ∀ s f is, CoveredModulo registry ctx s f is → Res)
+    (hfails : SplitsFailAt registry ctx G)
     (hm : acceptedMoves registry D ctx memo next = [])
     (hlc : leafCloses registry ctx = false) (hsh : Passes ShapeTest.scope ctx)
     (hnorm : EqSidesNormal registry ctx)
@@ -1083,7 +1125,7 @@ theorem groundRhsSide {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {ctx
       | true =>
           obtain ⟨r₁, hrf⟩ := G.hasRule_iff.mp hgr
           obtain ⟨hr₁m, hg⟩ := G.ruleFor_some hrf
-          exact groundRuleSide hG hground hcovered hm hlc hsh hnorm hb horient.symm
+          exact groundRuleSide hG hground hcovered hfails hm hlc hsh hnorm hb horient.symm
             (by rw [equated_comm]; exact hne) hrr hlr (by rw [hl]; intro m h; cases h)
             (fun g' bs' h => by rw [hl] at h; cases h; exact hcB) hr₁m (by rw [hg])
             fun p q hp hq hs => ih p q hp hq (by omega)
@@ -1107,6 +1149,7 @@ theorem groundStep {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {ctx : 
     {B : Sig.FunSym → Bool} (hG : GroundHeads registry.theory G B) {Res : Prop}
     (hground : GroundResidual registry ctx memo → Res)
     (hcovered : ∀ s f is, CoveredModulo registry ctx s f is → Res)
+    (hfails : SplitsFailAt registry ctx G)
     (hm : acceptedMoves registry D ctx memo next = [])
     (hlc : leafCloses registry ctx = false) (hsh : Passes ShapeTest.scope ctx)
     (hnorm : EqSidesNormal registry ctx)
@@ -1155,9 +1198,11 @@ theorem groundStep {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {ctx : 
   rcases hside with rfl | rfl
   · have hqB : ∀ g bs, q = .func g bs → B g = false := fun g bs h => hnB g bs (.inr h)
     rcases hground' rfl hpass.1 with ⟨r₀, hr₀, hrf⟩ | ⟨hrh, rfl⟩
-    · exact groundRuleSide hG hground hcovered hm hlc hsh hnorm hb (.inl hp) hne hpr hqr hqm hqB
+    · exact groundRuleSide hG hground hcovered hfails hm hlc hsh hnorm hb (.inl hp) hne hpr hqr
+        hqm hqB
         hr₀ (by rw [hrf]) ih'
-    · exact groundRhsSide hG hground hcovered hm hlc hsh hnorm hb (.inl hp) hne hpr hqr hqm hqB
+    · exact groundRhsSide hG hground hcovered hfails hm hlc hsh hnorm hb (.inl hp) hne hpr hqr
+        hqm hqB
         hrh hfB rfl ih'
   · have hne' := (equated_comm _ _ _ _ _).symm.trans hne
     have hpB : ∀ g bs, p = .func g bs → B g = false := fun g bs h => hnB g bs (.inl h)
@@ -1168,9 +1213,11 @@ theorem groundStep {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {ctx : 
           sizeOf (GTermPattern.func f as) + sizeOf p → Res :=
       fun p' q' h₁ h₂ h₃ => ih' p' q' h₁ h₂ (by omega)
     rcases hground' rfl hpass.2 with ⟨r₀, hr₀, hrf⟩ | ⟨hrh, rfl⟩
-    · exact groundRuleSide hG hground hcovered hm hlc hsh hnorm hb (.inr hp) hne' hqr hpr hpm hpB
+    · exact groundRuleSide hG hground hcovered hfails hm hlc hsh hnorm hb (.inr hp) hne' hqr hpr
+        hpm hpB
         hr₀ (by rw [hrf]) ih''
-    · exact groundRhsSide hG hground hcovered hm hlc hsh hnorm hb (.inr hp) hne' hqr hpr hpm hpB
+    · exact groundRhsSide hG hground hcovered hfails hm hlc hsh hnorm hb (.inr hp) hne' hqr hpr
+        hpm hpB
         hrh hfB rfl ih''
 
 /-- **A metavariable equated with a term that has it inside, below argument-wise heads and
@@ -1463,7 +1510,7 @@ something new (`progresses_variantCase`); else it is the residual `occursUnmarke
 theorem groundOccurs {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply} {G : GroundRules Sig.toGTermSignature}
     {B : Sig.FunSym → Bool} (hG : GroundHeads registry.theory G B) {Res : Prop}
-    (hground : GroundResidual registry ctx memo → Res)
+    (hground : GroundResidual registry ctx memo → Res) (hfails : SplitsFailAt registry ctx G)
     (hm : acceptedMoves registry D ctx memo next = [])
     (hlc : leafCloses registry ctx = false)
     (hsh : Passes ShapeTest.scope ctx) (hb : next.Bounds ctx) (m : TermMetaId)
@@ -1501,7 +1548,12 @@ theorem groundOccurs {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {ctx 
     have hlen : as.length = r₀.args.length := by
       rw [GTermPattern.length_of_scope hpass.1, ← hg, har]
     by_cases hmemo : (GTermPattern.func f as, GTermPattern.metaVar m) ∈ memo.variantSplit
-    · exact hground (.split _ _ hpairE (by rw [equated_comm]; exact heq) hmemo)
+    · have heq' : equated registry (ctxDefs registry.theory (readCtx ctx))
+          ((ctxDefs registry.theory (readCtx ctx)).length + 1)
+          (GTermPattern.func f as) (.metaVar m) = false := by rw [equated_comm]; exact heq
+      exact hground (.split _ _ hpairE heq' hmemo
+        (hfails horient heq' hRr ⟨r₀, hr₀, as, by rw [hg], hlen⟩
+          (by rw [resolveN_ctxDefs_eq_resolvedIn]; exact hcov)))
     · exact (ruleSplit_absurd hG hm hb hpairE (by rw [equated_comm]; exact heq) hr₀
         (by rw [hRr, hg]) hlen (by rw [resolveN_ctxDefs_eq_resolvedIn]; exact hcov) hmemo
         (dataChecked_variants hpass.1 hpass.2)).elim
@@ -1609,7 +1661,8 @@ theorem groundEquation_of_noMove {registry : GRuleRegistry Sig} {D : CriteriaDat
       R ≠ .metaVar m → occursPair registry.theory.argwise (.metaVar m) R = false →
       (∃ f as, R = .func f as ∧ B f = true) → Res)
     (hground : GroundResidual registry ctx memo → Res)
-    (hcovered : ∀ s f is, CoveredModulo registry ctx s f is → Res) :
+    (hcovered : ∀ s f is, CoveredModulo registry ctx s f is → Res)
+    (hfails : SplitsFailAt registry ctx G) :
     ∀ n p q, Constraint.eqTerm p q ∈ readCtx ctx →
       equated registry (ctxDefs registry.theory (readCtx ctx))
         ((ctxDefs registry.theory (readCtx ctx)).length + 1) p q = false →
@@ -1618,7 +1671,8 @@ theorem groundEquation_of_noMove {registry : GRuleRegistry Sig} {D : CriteriaDat
     (fun n ih p q hp hne hpr hqr hcs hc hside hn => by
       by_cases hB : ∃ f as, (p = .func f as ∨ q = .func f as) ∧ B f = true
       · exact hbase n ih p q hp hne hpr hqr hcs hc hB hn
-      · refine groundStep hG hground hcovered hm hlc hsh hnorm hb n ih hp hne hpr hqr hcs hside
+      · refine groundStep hG hground hcovered hfails hm hlc hsh hnorm hb n ih hp hne hpr hqr hcs
+          hside
           (fun f as h => ?_) hn
         cases hf : B f
         · rfl
@@ -1626,7 +1680,8 @@ theorem groundEquation_of_noMove {registry : GRuleRegistry Sig} {D : CriteriaDat
     (fun m R hin heq hmr hRr hne ho => by
       by_cases hB : ∃ f as, R = .func f as ∧ B f = true
       · exact hbaseOccurs m R hin heq hmr hRr hne ho hB
-      · refine groundOccurs hG hground hm hlc hsh hb m R hin heq hmr hRr hne fun f as h => ?_
+      · refine groundOccurs hG hground hfails hm hlc hsh hb m R hin heq hmr hRr hne
+          fun f as h => ?_
         cases hf : B f
         · rfl
         · exact absurd ⟨f, as, h, hf⟩ hB)

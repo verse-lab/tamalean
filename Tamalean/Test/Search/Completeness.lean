@@ -2526,7 +2526,7 @@ theorem MainGroundResidual.of_narrowed {registry : GRuleRegistry Sig} {ctx : Ctx
     {memo : Memo Sig} (h : GroundResidual registry ctx memo) :
     MainGroundResidual registry ctx memo := by
   cases h with
-  | split l r h₁ h₂ h₃ => exact .split l r h₁ h₂ h₃
+  | split l r h₁ h₂ h₃ _ => exact .split l r h₁ h₂ h₃
   | occursUnmarked m R h₁ h₂ h₃ h₄ h₅ _ =>
       refine .occurs m R h₁ h₂ h₃ ?_ h₅
       cases hp : occursPair registry.theory.argwise (.metaVar m) R
