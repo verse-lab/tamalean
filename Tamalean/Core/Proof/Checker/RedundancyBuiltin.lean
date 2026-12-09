@@ -13,7 +13,7 @@ Every model the frontend generates declares one set of built-in redundancy crite
 conditions, as far as their redundancy eliminations are proved, assembled in the canonical order,
 a criterion whose elimination inserts steps before those that only remove steps, so that each
 elimination keeps the criteria before it.  The set is `Builtin.criteria`
-(`RedundancyDeductionOrder.lean`), with its evidence `Builtin.evidence`:
+(`RedundancyForbidden.lean`), with its evidence `Builtin.evidence`:
 
 * **normal construction** (`normalConstruction`, the root of Tamarin's N1 for construction steps)
   and **normal deduction** (Tamarin's restriction of the attacker's steps at a theory's symbols),
@@ -27,7 +27,10 @@ elimination keeps the criteria before it.  The set is `Builtin.criteria`
   (`CommutativeDeconstruction.step`);
 * **deconstruction before construction with fresh names** (`DeductionOrder.freshStep`,
   Tamarin's N6 and its forbidden-`KD` condition), with the checker's ordering of a
-  deconstruction before a construction of one term, as Tamarin's `exploitUniqueMsgOrder` does.
+  deconstruction before a construction of one term, as Tamarin's `exploitUniqueMsgOrder` does;
+* **the product split** (`GroupSplit.criterion`), on the groups the theory supplies;
+* **no forbidden deconstruction** (`DeductionOrder.forbiddenStep`, Tamarin's forbidden
+  exponentiation under Diffie–Hellman).
 
 A model over multiset union is the one exception: its criteria are pairing and the merges with
 one element out, union elements and fresh names on top (`Builtin.unionCriteria`,

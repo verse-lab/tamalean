@@ -114,10 +114,11 @@ Surface conventions:
 * **wellformedness.**  Several of the rule checks of Tamarin's wellformedness check are
   errors here: a fact or action used with two arities, a fact used both persistent and
   linear, a variable used with two sorts in one rule (`n` and `~n` are two variables in
-  Tamarin; the frontend used to merge them), `Fr` or `In` in a conclusion or `Out` in a
-  premise, and the reserved names `K`, `KU`, `KD` in a rule.  A rule that applies a
-  destructor symbol (`sdec`, `fst`) is rejected too, because Tamalean's protocol rules are
-  constructor-only.
+  Tamarin), `Fr` or `In` in a conclusion or `Out` in a premise, and the reserved names `K`,
+  `KU`, `KD` in a rule.  A rule that applies a destructor symbol (`sdec`, `fst`) is rejected
+  too, because Tamalean's protocol rules are constructor-only.  Variables of a rule's
+  actions and conclusions that no premise binds are not checked:
+  `[ ] --[ L(~x) ]-> [ Out(~x) ]` is accepted.
 
 A variable's *sort marker* is what generates the rule's side conditions: `~x` yields
 `.isFresh`, `$x` yields `.isConst`, a bare `x` yields neither.  Metavariable ids are
