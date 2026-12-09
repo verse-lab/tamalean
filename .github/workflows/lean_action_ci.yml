@@ -26,13 +26,18 @@ jobs:
             echo "$bad"
             exit 1
           fi
-      - name: No `tamalean.nativeCheck` outside its own test
+      # "native" makes a proof rest on the Lean compiler: only the folder Tamalean/Examples/Native/
+      # uses it, and the axiom gate lets only that folder's declarations depend on its axioms.
+      # "none" proves nothing: only the option's test uses it, in examples.
+      - name: No `tamalean.check "native"` outside Tamalean/Examples/Native/, no `"none"` outside its test
         run: |
-          bad=$({ git grep -nE '(^|[^`])set_option[[:space:]]+tamalean\.nativeCheck' -- '*.lean' \
-                    ':!Tamalean/Test/Tactics/NativeCheck.lean'
-                  git grep -n 'nativeCheck' -- 'lakefile.*'; } || true)
+          bad=$({ git grep -nE '(^|[^`])set_option[[:space:]]+tamalean\.check[[:space:]]+"native"' -- '*.lean' \
+                    ':!Tamalean/Examples/Native/**'
+                  git grep -nE '(^|[^`])set_option[[:space:]]+tamalean\.check[[:space:]]+"none"' -- '*.lean' \
+                    ':!Tamalean/Test/Tactics/CheckModes.lean'
+                  git grep -n 'tamalean\.check' -- 'lakefile.*'; } || true)
           if [ -n "$bad" ]; then
-            echo "tamalean.nativeCheck makes a proof rest on the Lean compiler; do not set it:"
+            echo "tamalean.check \"native\" is for Tamalean/Examples/Native/ only, and \"none\" for its test only:"
             echo "$bad"
             exit 1
           fi
