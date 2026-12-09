@@ -2,6 +2,7 @@ module
 
 public import Tamalean.Core.Search.Invariant.SplitRecords
 import Tamalean.Core.Search.Resolution
+import Tamalean.Core.Search.OpeningMoves
 import Tamalean.Core.Search.Invariant.Unifiers
 import Tamalean.Core.Normalized.NodeNormalSound
 import Tamalean.Core.Normalized.ConstraintNormalSound
@@ -16,8 +17,8 @@ What every split by variants a path records leaves in the context (`SplitsHeld`)
 leaf the search reaches where the moves take what `SplitMoves` says
 (`SearchReachable.splitsHeld`, `SplitRecords.lean`).  This file proves two of its three fields
 from the third, `SplitMoves.fresh` (a case of a move brings in no metavariable of a recorded split
-that its context does not have): the substitution of a definition keeps the recorded splits, each
-rewritten as the bookkeeping rewrites it (`splitsHeld_substitute`), and so does a case of a
+that its context does not have free): the substitution of a definition keeps the recorded splits,
+each rewritten as the bookkeeping rewrites it (`splitsHeld_substitute`), and so does a case of a
 reduction that replaces constraints of its context (`splitsHeld_replace`).
 
 The statement reads the context's equations through the values they give (`JoinedBy`), so both
@@ -236,10 +237,10 @@ theorem metas_of_alignArgwise_pair {argwise : Sig.FunSym → Bool} {m : TermMeta
 
 /-- **A metavariable of a pair of the context's equations is one of a constraint of the
 context.** -/
-theorem termMetas_of_mem_ctxEqPairs {T : GTheory Sig} {C : Ctx Sig}
+theorem freeMetas_of_mem_ctxEqPairs {T : GTheory Sig} {C : Ctx Sig}
     {g : Sig.GTermPattern × Sig.GTermPattern}
     (hg : g ∈ ctxEqPairs T C) {m : TermMetaId} (hm : m ∈ g.1.metas ∨ m ∈ g.2.metas) :
-    ∃ c ∈ C, m ∈ c.termMetas := by
+    ∃ c ∈ C, m ∈ c.freeMetas := by
   unfold ctxEqPairs at hg
   obtain ⟨c, hc, hgc⟩ := List.mem_flatMap.mp hg
   split at hgc
@@ -247,8 +248,15 @@ theorem termMetas_of_mem_ctxEqPairs {T : GTheory Sig} {C : Ctx Sig}
   rename_i A B
   refine ⟨_, hc, ?_⟩
   rcases metas_of_alignArgwise_pair _ A B g hgc hm with h | h <;>
-    simp [Constraint.termMetas, NNFFormula.termMetas, NNFFormula.toTrace, FormulaAtom.toTrace,
+    simp [Constraint.freeMetas, NNFFormula.freeTermMetas, FormulaAtom.toTrace,
       TraceFormula.termMetas, h]
+
+/-- A metavariable a constraint has free is one of its metavariables. -/
+theorem _root_.Tamalean.Core.Refutation.Checker.Constraint.mem_termMetas_of_mem_freeMetas
+    {c : Constraint Sig} {m : TermMetaId} (h : m ∈ c.freeMetas) : m ∈ c.termMetas := by
+  cases c with
+  | formula φ | solved φ => exact mem_termMetas_of_mem_free φ h
+  | _ => exact h
 
 section Context
 
@@ -442,16 +450,16 @@ variable {registry : GRuleRegistry Sig} {C X : Ctx Sig} {x : TermMetaId} {t : Si
 /-- **The substitution reads `?x` and the metavariables of `t` off a constraint of the
 context.** -/
 theorem SubstituteFits.read (hf : SubstituteFits registry C x t X) {m : TermMetaId}
-    (hm : m = x ∨ m ∈ t.metas) : ∃ c ∈ C, m ∈ c.termMetas := by
+    (hm : m = x ∨ m ∈ t.metas) : ∃ c ∈ C, m ∈ c.freeMetas := by
   have hx : m ∈ (GTermPattern.metaVar x : Sig.GTermPattern).metas ∨ m ∈ t.metas := by
     rcases hm with rfl | hm
     · exact .inl (by simp)
     · exact .inr hm
   rcases hf.2 with ⟨hin | hin, -⟩ | ⟨hin | hin, -⟩
-  · exact termMetas_of_mem_ctxEqPairs (mem_ctxEqPairs_of_mem registry.theory hin) hx
-  · exact termMetas_of_mem_ctxEqPairs (mem_ctxEqPairs_of_mem registry.theory hin) hx.symm
-  · exact termMetas_of_mem_ctxEqPairs hin hx
-  · exact termMetas_of_mem_ctxEqPairs hin hx.symm
+  · exact freeMetas_of_mem_ctxEqPairs (mem_ctxEqPairs_of_mem registry.theory hin) hx
+  · exact freeMetas_of_mem_ctxEqPairs (mem_ctxEqPairs_of_mem registry.theory hin) hx.symm
+  · exact freeMetas_of_mem_ctxEqPairs hin hx
+  · exact freeMetas_of_mem_ctxEqPairs hin hx.symm
 
 /-- A metavariable of neither a pattern nor `t` is not one of the pattern with `t` for `?x`. -/
 theorem not_mem_metas_subst_substAt_of {m : TermMetaId} {p : Sig.GTermPattern}
@@ -498,13 +506,13 @@ theorem splitPairSubst_metaVar {T : GTheory Sig} {l r : Sig.GTermPattern} {m : T
   constructor <;> rintro rfl <;> split <;> simp [hs]
 
 /-- **A recorded pair that is a definition the context dropped stays one under the substitution**,
-where the new context has no metavariable of the pair that the context does not have: the
+where the new context has no metavariable of the pair that the context does not have free: the
 substitution reads `?x` and the metavariables of `t` off the context, so it leaves the pair's
 metavariable alone, and the recorded pair has the values of the pair under the substitution. -/
 theorem droppedDef_substitute (hf : SubstituteFits registry C x t X) {l r : Sig.GTermPattern}
     (hd : DroppedDef C l r)
-    (hm : ∀ m, m ∈ l.metas ∨ m ∈ r.metas → (∀ c ∈ C, m ∉ c.termMetas) →
-      ∀ c ∈ substCtx registry C X x t, m ∉ c.termMetas) :
+    (hm : ∀ m, m ∈ l.metas ∨ m ∈ r.metas → (∀ c ∈ C, m ∉ c.freeMetas) →
+      ∀ c ∈ substCtx registry C X x t, m ∉ c.freeMetas) :
     definesAt x t (.atom true (.mEq l r)) = false ∧
       DroppedDef (substCtx registry C X x t) (splitPairSubst registry.theory x t (l, r)).1
         (splitPairSubst registry.theory x t (l, r)).2 := by
@@ -556,12 +564,14 @@ theorem substitutionDefinition' (hf : SubstituteFits registry C x t X) (l r : Si
             (splitPairSubst registry.theory x t (l, r)).2)) ∧
       ((∀ θ, (∀ g ∈ extra, g.1.evalT registry.theory θ = g.2.evalT registry.theory θ) →
         (GTermPattern.metaVar x).evalT registry.theory θ = t.evalT registry.theory θ) ∨
-       ((∀ c ∈ substCtx registry C X x t, x ∉ c.termMetas) ∧
+       ((∀ c ∈ substCtx registry C X x t, x ∉ c.freeMetas) ∧
         definesAt x t (.atom true (.mEq l r)) = false)) := by
-  rcases substitutionDefinition hf with ⟨gx, hgx, hsx⟩ | hno
+  rcases substitutionDefinition hf with ⟨gx, hgx, hsx⟩ | hno₀
   · exact ⟨[gx], fun g hg => .inl (List.mem_singleton.mp hg ▸ hgx),
       .inl fun θ h => hsx θ (h gx List.mem_cons_self)⟩
-  · cases hd : definesAt x t (.atom true (.mEq l r))
+  · have hno : ∀ c ∈ substCtx registry C X x t, x ∉ c.freeMetas :=
+      fun c hc h => hno₀ c hc (Constraint.mem_termMetas_of_mem_freeMetas h)
+    cases hd : definesAt x t (.atom true (.mEq l r))
     · exact ⟨[], fun _ h => by simp at h, .inr ⟨hno, rfl⟩⟩
     · have hlr := splitPairSubst_of_defines (T := registry.theory) hd
       rcases (by simpa [definesAt] using hd :
@@ -582,7 +592,7 @@ theorem substitutionDefinition' (hf : SubstituteFits registry C x t X) (l r : Si
           exact this.symm
 
 /-- **The recorded split under the substitution holds in the context it writes**, where the
-context it writes has no metavariable of the pair that the context does not have: each equation
+context it writes has no metavariable of the pair that the context does not have free: each equation
 the statement reads is carried to one of the new context, or to the recorded pair where it is a
 definition the new context dropped, whose solutions solve it under the substitution (`pairImage`,
 `droppedDef_substitute`), and the statement is carried by the substitution (`JoinedBy.subst`).
@@ -591,8 +601,8 @@ context gives `?x` the value of `t`, or the record does where the new context dr
 (`substitutionDefinition'`). -/
 theorem splitHeld_substitute (hf : SubstituteFits registry C x t X) {l r : Sig.GTermPattern}
     (hs : SplitHeld registry.theory C l r)
-    (hm : ∀ m, m ∈ l.metas ∨ m ∈ r.metas → (∀ c ∈ C, m ∉ c.termMetas) →
-      ∀ c ∈ substCtx registry C X x t, m ∉ c.termMetas) :
+    (hm : ∀ m, m ∈ l.metas ∨ m ∈ r.metas → (∀ c ∈ C, m ∉ c.freeMetas) →
+      ∀ c ∈ substCtx registry C X x t, m ∉ c.freeMetas) :
     SplitHeld registry.theory (substCtx registry C X x t)
       (splitPairSubst registry.theory x t (l, r)).1
       (splitPairSubst registry.theory x t (l, r)).2 := by
@@ -640,7 +650,7 @@ theorem splitHeld_substitute (hf : SubstituteFits registry C x t X) {l r : Sig.G
   have hx : (∀ θ, (∀ g ∈ (extra ++ defs₀) ++ eqs₀,
         g.1.evalT registry.theory θ = g.2.evalT registry.theory θ) →
         (GTermPattern.metaVar x).evalT registry.theory θ = t.evalT registry.theory θ) ∨
-      ((∀ c ∈ substCtx registry C X x t, x ∉ c.termMetas) ∧
+      ((∀ c ∈ substCtx registry C X x t, x ∉ c.freeMetas) ∧
         definesAt x t (.atom true (.mEq l r)) = false) :=
     hxdef.imp_left fun h θ hθ => h θ fun g hg => hθ g (by simp [hg])
   -- the recorded pair has the values of the pair under the substitution, where the new
@@ -704,7 +714,7 @@ theorem splitHeld_substitute (hf : SubstituteFits registry C x t X) {l r : Sig.G
         fun θ hθ => (hvals θ hθ).2)
 
 /-- **The substitution of a definition keeps every recorded split, each rewritten**, where the
-context it writes has no metavariable of a recorded split that the context does not have. -/
+context it writes has no metavariable of a recorded split that the context does not have free. -/
 theorem splitsHeld_substitute (hf : SubstituteFits registry C x t X)
     {ps : List (Sig.GTermPattern × Sig.GTermPattern)} (h : SplitsHeld registry.theory C ps)
     (hk : RecordMetasKept ps C (substCtx registry C X x t)) :
@@ -744,7 +754,7 @@ theorem substitute_case {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {l
     exact ⟨_, ⟨hx, .inr ⟨hin, rfl⟩⟩, rfl⟩
 
 /-- **The substitution move keeps every recorded split, each rewritten**, where a case of a move
-brings in no metavariable of a recorded split that its context does not have
+brings in no metavariable of a recorded split that its context does not have free
 (`SplitMoves.fresh`). -/
 theorem SplitMoves.substitute_of_fresh {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
     {ctx₀ : Ctx Sig}
@@ -767,7 +777,7 @@ theorem SplitMoves.substitute_of_fresh {registry : GRuleRegistry Sig} {D : Crite
 
 /-- **A context that keeps the normal-form conditions, and each equation of the context or a
 consequence of the equations `E` of its own, keeps every recorded split**, where it has no
-metavariable of a recorded split that the context does not have: each equation the statement
+metavariable of a recorded split that the context does not have free: each equation the statement
 reads is kept, or `E` implies it (`alignArgwise_solved` for a pair below argument-wise heads), so
 the new equations, `E` and those kept, imply the old (`JoinedBy.of_implies`). -/
 theorem splitsHeld_of_implied {T : GTheory Sig} {ctx C' : Ctx Sig}
@@ -986,7 +996,7 @@ end Replacements
 
 /-- **A case of a reduction that replaces constraints of its context keeps every recorded split**,
 where a case of a move brings in no metavariable of a recorded split that its context does not
-have (`SplitMoves.fresh`): the four replacements (`Reduction.isReplacement`). -/
+have free (`SplitMoves.fresh`): the four replacements (`Reduction.isReplacement`). -/
 theorem SplitMoves.replace_of_fresh {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
     {ctx₀ : Ctx Sig} (ht : TableLaws registry)
     (hfresh : ∀ {l : OpenLeaf Sig} {r : Reduction Sig} {cs : List (Supply × Ctx Sig)}
@@ -1021,8 +1031,8 @@ theorem SplitMoves.replace_of_fresh {registry : GRuleRegistry Sig} {D : Criteria
   all_goals cases hrep
 
 /-- **The moves keep the recorded splits where they bring in no metavariable of one that their
-context does not have**: the substitution (`SplitMoves.substitute_of_fresh`) and the replacements
-(`SplitMoves.replace_of_fresh`) are proved from `SplitMoves.fresh`. -/
+context does not have free**: the substitution (`SplitMoves.substitute_of_fresh`) and the
+replacements (`SplitMoves.replace_of_fresh`) are proved from `SplitMoves.fresh`. -/
 theorem SplitMoves.of_fresh {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
     {ctx₀ : Ctx Sig} (ht : TableLaws registry)
     (hfresh : ∀ {l : OpenLeaf Sig} {r : Reduction Sig} {cs : List (Supply × Ctx Sig)}
@@ -1033,7 +1043,7 @@ theorem SplitMoves.of_fresh {registry : GRuleRegistry Sig} {D : CriteriaData Sig
     fun hl ih hmove hc hrep => SplitMoves.replace_of_fresh ht hfresh hl ih hmove hc hrep⟩
 
 /-- **Every recorded split holds at every leaf the search reaches, where no move brings in a
-metavariable of a recorded split that its context does not have** (`SplitMoves.fresh`): the
+metavariable of a recorded split that its context does not have free** (`SplitMoves.fresh`): the
 substitution and the replacements keep them (`SplitMoves.of_fresh`), and every other move by the
 proofs of `SearchReachable.splitsHeld`. -/
 theorem SearchReachable.splitsHeld_of_fresh {registry : GRuleRegistry Sig} {D : CriteriaData Sig}

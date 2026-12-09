@@ -22,7 +22,7 @@ equations (`Memo.substitute`).  This file states what every recorded pair says o
 at every leaf the search reaches (`SplitsHeld`), and proves that the moves keep it, but for the
 substitution of a definition and the replacements, which are hypotheses (`SplitMoves`), as is
 that a case of a move brings in no metavariable of a recorded split that its context no longer
-has (`SplitMoves.fresh`: the search takes a case's names from its context and its supply).  The
+has free (`SplitMoves.fresh`: the search takes a case's names from its context and its supply).  The
 first two follow from the third (`SplitMoves.of_fresh`, in `SplitRecordsKept.lean`).
 
 **The statement** (`SplitCase`).  For a recorded pair `(l, r)` there are an application `f(args)`
@@ -132,13 +132,22 @@ theorem Memo.atCase_step_variantSplit (registry : GRuleRegistry Sig) (D : Criter
 
 /-! ## The statement -/
 
+/-- **The metavariables a constraint has free**: those of a formula that no binder of it binds
+(`NNFFormula.freeTermMetas`), and every metavariable of any other constraint
+(`Constraint.termMetas`).  A binder's name says nothing of the metavariable of the same name
+outside it: an instance that would capture renames its binders apart, to names the formula and
+the bindings do not have (`NNFFormula.substApart`). -/
+def _root_.Tamalean.Core.Refutation.Checker.Constraint.freeMetas : Constraint Sig → List TermMetaId
+  | .formula φ | .solved φ => φ.freeTermMetas
+  | c => c.termMetas
+
 /-- **The pair is a definition whose metavariable the context `C` has dropped**: one side is a
-metavariable the other does not have, and no constraint of `C` has it among its metavariables
-(`Constraint.termMetas`), as a substitution leaves the context where it drops the definition
+metavariable the other does not have, and no constraint of `C` has it free
+(`Constraint.freeMetas`), as a substitution leaves the context where it drops the definition
 (`dropDefinition`) and the record keeps the pair. -/
 def DroppedDef (C : Ctx Sig) (l r : Sig.GTermPattern) : Prop :=
   ∃ m, ((l = .metaVar m ∧ m ∉ r.metas) ∨ (r = .metaVar m ∧ m ∉ l.metas)) ∧
-    ∀ c ∈ C, m ∉ c.termMetas
+    ∀ c ∈ C, m ∉ c.freeMetas
 
 /-- **The equations `G` make `a` and `b` one value modulo the theory**: every valuation under
 which each equation of `G` holds gives the two one value. -/
@@ -212,14 +221,15 @@ theorem ctxEqPairs_mono {T : GTheory Sig} {C C' : Ctx Sig}
     exact List.mem_flatMap.mpr ⟨_, h a b hc, he⟩
   · simp at he
 
-/-- **The context `C'` has no metavariable of a recorded split of `ps` that `C` does not have.** -/
+/-- **The context `C'` has free no metavariable of a recorded split of `ps` that `C` does not
+have free** (`Constraint.freeMetas`). -/
 def RecordMetasKept (ps : List (Sig.GTermPattern × Sig.GTermPattern)) (C C' : Ctx Sig) : Prop :=
-  ∀ lr ∈ ps, ∀ m, m ∈ lr.1.metas ∨ m ∈ lr.2.metas → (∀ c ∈ C, m ∉ c.termMetas) →
-    ∀ c ∈ C', m ∉ c.termMetas
+  ∀ lr ∈ ps, ∀ m, m ∈ lr.1.metas ∨ m ∈ lr.2.metas → (∀ c ∈ C, m ∉ c.freeMetas) →
+    ∀ c ∈ C', m ∉ c.freeMetas
 
 /-- **A context with the equations and the normal-form conditions of `C`, and with no metavariable
-of the recorded pair that `C` does not have, keeps every split that holds in `C`**: the statement
-reads nothing else of the context. -/
+of the recorded pair that `C` does not have free, keeps every split that holds in `C`**: the
+statement reads nothing else of the context. -/
 theorem SplitCase.mono {T : GTheory Sig} {C C' : Ctx Sig} {l r : Sig.GTermPattern}
     {defs eqs : List (Sig.GTermPattern × Sig.GTermPattern)} {f : Sig.FunSym}
     {args : List Sig.GTermPattern} {v : Variant Sig.toGTermSignature}
@@ -227,8 +237,8 @@ theorem SplitCase.mono {T : GTheory Sig} {C C' : Ctx Sig} {l r : Sig.GTermPatter
     (heq : ∀ a b, Constraint.formula (.atom true (.mEq a b)) ∈ C →
       Constraint.formula (.atom true (.mEq a b)) ∈ C')
     (hirr : ∀ p, Constraint.irreducible p ∈ C → Constraint.irreducible p ∈ C')
-    (hmeta : ∀ m, m ∈ l.metas ∨ m ∈ r.metas → (∀ c ∈ C, m ∉ c.termMetas) →
-      ∀ c ∈ C', m ∉ c.termMetas) :
+    (hmeta : ∀ m, m ∈ l.metas ∨ m ∈ r.metas → (∀ c ∈ C, m ∉ c.freeMetas) →
+      ∀ c ∈ C', m ∉ c.freeMetas) :
     SplitCase T C' l r defs eqs f args v θ where
   present g hg := by
     rcases h.present g hg with hp | ⟨rfl, m, hm, hun⟩
@@ -254,7 +264,7 @@ theorem SplitsHeld.mono {T : GTheory Sig} {C C' : Ctx Sig}
   obtain ⟨defs, eqs, f, args, v, θ, hc⟩ := h lr hlr
   exact ⟨defs, eqs, f, args, v, θ, hc.mono heq hirr (hmeta lr hlr)⟩
 
-/-- **A context that grows, with no metavariable of a recorded split its context does not have,
+/-- **A context that grows, with no metavariable of a recorded split its context does not have free,
 keeps every split.** -/
 theorem SplitsHeld.of_subset {T : GTheory Sig} {C C' : Ctx Sig}
     {ps : List (Sig.GTermPattern × Sig.GTermPattern)} (h : SplitsHeld T C ps) (hC : C ⊆ C')
@@ -614,14 +624,15 @@ def SearchMove (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (l : OpenLe
 
 /-- **What the moves take for the recorded splits that the proofs here do not prove**: a case of
 a move the search takes brings in no metavariable of a recorded split that its context does not
-have, as the search takes the names of a case from its context and from its supply
+have free, as the search takes the names of a case from its context and from its supply
 (`fresh`); and the substitution of a definition, with the record rewritten as the bookkeeping
 rewrites it (`splitPairSubst`), and a case of a replacement (`Replaced`), keep the recorded
 splits; each at a leaf the search reaches from `ctx₀` whose recorded splits hold.  The other moves
 keep them by the proofs here (`SearchReachable.splitsHeld`). -/
 structure SplitMoves (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx₀ : Ctx Sig) :
     Prop where
-  /-- A case of a move brings in no metavariable of a recorded split its context does not have. -/
+  /-- A case of a move brings in no metavariable of a recorded split its context does not have
+  free. -/
   fresh : ∀ {l : OpenLeaf Sig} {r : Reduction Sig} {cs : List (Supply × Ctx Sig)}
     {c : Supply × Ctx Sig}, SearchReachable registry D ctx₀ l → SearchMove registry D l (r, cs) →
     c ∈ cs → RecordMetasKept l.memo.variantSplit l.ctx c.2
