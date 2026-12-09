@@ -20,7 +20,7 @@ meta import Tamalean.Engine.Tactics.RefutationInteractive
   expected actions and restrictions below are Tamarin's printout of the file (variables `x`,
   `x.1`, … are the metavariables `⟨0⟩`, `⟨1⟩`, …);
 * `restriction_unknown.spthy` — restrictions on an action no rule has;
-* `err_*.spthy` — what the reader refuses: an unguarded restriction (on which Tamarin aborts),
+* `err_*.spthy` — what the reader refuses: an unguarded restriction (Tamarin requires guarded ones),
   `#NOW` twice in a `_restrict`, `_restrict` in a rule modulo AC and on a mixed term of an
   associative-commutative operator, two restrictions of one name, a diff-mode attribute.
 -/
@@ -172,7 +172,7 @@ theorem no_ping : Lemmas.no_ping := by certify
 end Unknown
 
 /--
-error: spthy/err_unguarded.spthy:4:13: tamarin_theory_file: the restriction `bad` is not guarded, as Tamarin requires (`formulaToGuarded`): Tamarin aborts on it when it proves a lemma
+error: spthy/err_unguarded.spthy:4:13: tamarin_theory_file: the restriction `bad` is not guarded, as Tamarin requires (`formulaToGuarded`)
 -/
 #guard_msgs in
 tamarin_theory_file "spthy/err_unguarded.spthy"

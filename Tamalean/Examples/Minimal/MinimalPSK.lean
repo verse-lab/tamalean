@@ -24,8 +24,8 @@ as a restatement; it fixes the symbol order, and so the registry the stored plan
 `Fresh(~n)` in `i1Send` is `minimal.spthy`'s own action on `I_1_send`, an ordinary protocol
 action like `Running`, so `runningImpliesFreshLemma` and the other lemmas that mention `Fresh`
 speak about this one.  The framework's freshness rule `fr` logs a built-in action of its own,
-`GAction.Fresh` (unlike Tamarin's Fresh rule, which logs none): a different constructor, which
-no lemma of `minimal.spthy` mentions.
+`GAction.Fresh`, where Tamarin's Fresh rule logs none: a different constructor, which no lemma
+of `minimal.spthy` mentions.
 
 The protocol: two agents share a pre-shared key; the initiator sends a fresh nonce
 under it and the responder replies with the nonce's hash under the same key.

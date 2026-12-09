@@ -24,14 +24,17 @@ The framework *derives* the attacker's destruction capabilities from these
 rules (`AttackerRules.kdApplyRules`), so a protocol author states axioms,
 never intruder rules.
 
-**Stage-1 limitation (no stuck terms).**  The term algebra remains free: terms
-are never rewritten, and destructor symbols are banned from the premises/actions/conclusions
-of every protocol rule (`GProtocolRule.constructorOnly`, part of `GProtocolRule.valid` for the
-protocol role) and of the default attacker's rules.  In a registry whose every rule is
-constructor-only (`GRuleRegistry.constructorOnlyB`) a "stuck" term such as `fst(x)` for
-non-pair `x` therefore never occurs in a trace, every trace term is constructor-built (hence in
-normal form), and attacker deducibility over such terms coincides with deduction modulo the
-supported convergent theory.
+**Protocol rules apply no destructor.**  Destructor symbols are banned from the premises,
+actions and conclusions of every protocol rule (`GProtocolRule.constructorOnly`, part of
+`GProtocolRule.valid` for the protocol role) and of the default attacker's rules.  A lemma is
+stated modulo the equations, over traces whose terms are equivalence classes
+(`Core/ModuloE/QuotientSemantics.lean`).  The proofs run over traces whose steps record their
+rule's instance in normal form (`GStep`, `Core/Normalized/Semantics.lean`), and in a registry
+whose every rule is constructor-only (`GRuleRegistry.constructorOnlyB`) a "stuck" term such as
+`fst(x)` for a non-pair `x` never occurs in such a trace.  The full attacker
+(`GRuleRegistry.withDestructorConstructions`, in the proof library) also applies destructors,
+as Tamarin's attacker does, and can build stuck terms; the bridge between the two attackers is
+`Core/FullAttacker/Bridge.lean`.
 
 This is *not* a restriction on matching constructor structure: "accept only
 messages encrypted with the right key" is written as a constructor pattern in
@@ -41,12 +44,9 @@ the idiomatic Tamarin formulation.  The destructor-style equivalent
 destructor applications into constructor patterns is exactly Tamarin's
 internal *variant computation*, done here by the protocol author instead.
 
-What is genuinely given up: rules that fire even when a destructor application
+What is given up: protocol rules that fire even when a destructor application
 is stuck (e.g. a decryption oracle answering arbitrary input with `sdec(c,k)`),
-storing/forwarding destructor applications of opaque data, and equality beyond
-the syntactic one.  Lifting the limitation (terms modulo the rewrite system,
-variant-based matching) is a planned later stage; the axiom data defined here
-is exactly the input that machinery needs.
+and protocol rules that store or forward destructor applications of opaque data.
 -/
 
 public section

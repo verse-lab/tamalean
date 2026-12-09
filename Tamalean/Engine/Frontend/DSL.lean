@@ -41,7 +41,7 @@ where `φ` is the surface property reflected as a `TraceFormula`.
 
 The tactic front-ends (`certify`, `certify_all_traces`, `check`, `check_open`, the interactive
 ones) search and check against the registry's attacker, and cross the bridges to it themselves,
-so a proof script sees the goal it saw before:
+so a proof script works on a goal against the registry's attacker:
 
 * `ModuloTheory.holds_withDestructorConstructions_iff` takes the lemma from the full attacker to
   the registry's.  It applies when the model has the bridge's requirements, which the frontend
@@ -59,8 +59,8 @@ log it alike (the full attacker's destructor constructions log it too), so the b
 lemma that mentions it.  `tamarinProperty` elaborates such a lemma as any other, and the tactics
 refuse it, with the two ways to state it explicitly against the registry's attacker, the formula
 alone coming from `tamarinFormula`: over its non-redundant traces
-(`ModuloTheory.HoldsNonRedundant registry (tamarinFormula …)`, Tamarin's reading of it, for
-`certify`), or over every trace (`ModuloTheory.Holds registry (tamarinFormula …)`, for
+(`ModuloTheory.HoldsNonRedundant registry (tamarinFormula …)`, the counterpart of Tamarin's
+reading of it, for `certify`), or over every trace (`ModuloTheory.Holds registry (tamarinFormula …)`, for
 `certify_all_traces`).  An attack on it, or a witness of an exists-trace lemma, needs neither:
 a trace of the registry's attacker is one of the full attacker's.
 
@@ -351,9 +351,10 @@ syntax (name := tamarinFormulaTerm)
 equations**, stated as `ModuloTheory.Holds registry.withDestructorConstructions φ`: against the
 attacker that applies every function symbol, destructors included, as Tamarin's does, and
 quantified over `E`-classes of traces, with no normalizer anywhere in it.  This is what a
-protocol's security lemmas say.  Such a lemma mentions the attacker through `K` only: one on
-`KU` is stated against the registry's attacker, with `tamarinFormula` (see the module
-documentation). -/
+protocol's security lemmas say.  The macro states every formula so, one that mentions `KU`
+included, and the tactics refuse such a statement, since the bridge from the full attacker takes
+no lemma on `KU`: a lemma on `KU` is written out against the registry's attacker, with the formula
+from `tamarinFormula` (see the module documentation). -/
 syntax (name := tamarinPropertyTerm)
   "tamarinProperty "
   "All " ident+ ("#" ident)+ ". "

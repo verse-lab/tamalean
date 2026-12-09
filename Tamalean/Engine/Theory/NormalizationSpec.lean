@@ -10,8 +10,7 @@ says what it *is*.  This module supplies the specification, and the two theorems
 make it worth discharging: Theorem 1, a decision procedure, here, and Theorem 2 in
 `NormalizationSpecSound.lean`.
 
-The shape is the one Bob DyLean uses (ePrint 2026/1493, §2.2, and
-`DY/Bytes/NormalizationMetaTheory.lean`), restated here over `GTerm`:
+The specification, over `GTerm`:
 
 * an equational theory `E` is a list of pattern pairs — metavariables are the
   equation's variables, and an instance is both sides evaluated at one valuation;
@@ -31,13 +30,13 @@ first two conditions alone (`SoundNormalizer`) already give idempotence and
 `t ≈_E norm nm t`; the third (`equations_agree`) is faithfulness — no equality of `E`
 is missed.
 
-Two deliberate differences from DyLean's version, both forced by this framework:
+Two choices are forced by this framework:
 
-* terms here are the framework's own three-constructor `GTerm` with `List`-valued
-  arguments, not an arity-indexed `Fin`-valued `Term`.  So the recursions are written
-  in the mutual-with-list-helper shape (`Pattern.lean`'s discipline), which is what
-  keeps them structural and hence reducible in the **kernel** — plan acceptance is a
-  kernel `decide`, so a well-founded normalizer would be unusable downstream.
+* terms are the framework's own three-constructor `GTerm` with `List`-valued
+  arguments.  So the recursions are written in the mutual-with-list-helper shape
+  (`Pattern.lean`'s discipline), which is what keeps them structural and hence
+  reducible in the **kernel** — plan acceptance is a kernel `decide`, so a
+  well-founded normalizer would be unusable downstream.
 * `NormalizerCert.equations_agree` quantifies over valuations rather than substitutions, matching
   `GTermPattern.eval`.
 

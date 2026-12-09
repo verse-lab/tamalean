@@ -42,16 +42,18 @@ structure GTermSignature where
       signature's subterm-convergent rewrite rules (`GRewriteRule`) rather than
       free constructors.
 
-      **Stage-1 limitation (no stuck terms):** destructor symbols may not occur
-      in any premise/action/conclusion pattern of a protocol rule
-      (`GProtocolRule.valid`), nor of the default attacker's rules — they exist
-      only inside rewrite rules, from which the attacker's deduction steps are
-      generated.  A term like `fst(x)` with `x` not (known to be) a pair is
-      "stuck", and protocols cannot send stuck terms.  In a registry whose every
-      rule is constructor-only (`GRuleRegistry.constructorOnlyB`) every term
-      occurring in a trace is constructor-built, hence already in normal form.
-      Lifting this (terms modulo the rewrite system, variant-based matching) is
-      a planned later stage. -/
+      Destructor symbols may not occur in any premise, action or conclusion
+      pattern of a protocol rule (`GProtocolRule.valid`), nor of the default
+      attacker's rules: the attacker's deduction steps are generated from the
+      rewrite rules.  A term like `fst(x)` with `x` no pair is "stuck", and
+      protocols cannot send stuck terms.  Lemmas are stated modulo the
+      equations (`Core/ModuloE/QuotientSemantics.lean`); in a registry whose
+      every rule is constructor-only (`GRuleRegistry.constructorOnlyB`) no term
+      of a trace over normal forms contains a destructor, though over
+      Diffie–Hellman or xor a constructor term need not be a normal form.  The
+      full attacker (`GRuleRegistry.withDestructorConstructions`, in the proof
+      library) also applies destructors, as Tamarin's attacker does, and can
+      build stuck terms. -/
   isDestructor : FunSym → Bool := fun _ => false
 
 -- specifies that a DecidableEq instance is available for a GTermSignature by using

@@ -8,7 +8,7 @@ Run from the repository root, after `lake build` and `lake test` (CI does):
     lake env lean --run scripts/guards/AxiomGate.lean
 
 It fails (exit code 1) when a declaration of a module under `Tamalean/` (the engine, the proof
-library, the theories, the examples and the tests) depends on an axiom other than Lean's
+library, the theories, the examples but WireGuard, and the tests) depends on an axiom other than Lean's
 `propext`, `Classical.choice` and `Quot.sound`: on `sorryAx` (a `sorry`), on the axiom that
 `native_decide` adds for each use (`<decl>._native.native_decide.ax_<n>`; Lean has no
 `Lean.ofReduceBool` and `Lean.trustCompiler` any more), which `tamalean.nativeCheck` adds too,
@@ -16,8 +16,8 @@ or on an `axiom` of our own.
 
 It reads the axioms off the declarations' types and values, along the edges `#print axioms`
 follows, and does not trust the axiom lists Lean records in the `.olean` files: those leave out
-some of the axioms a walk finds (in the tree of 2026-10-30, `propext` for 138 declarations, none
-of them a disallowed axiom).
+some of the axioms a walk finds (`propext` for some declarations, which is no disallowed
+axiom).
 
 It imports every module that `lake build` (the `defaultTargets` of `lakefile.toml`, by root
 module in `libRoots`) and `lake test` (every module under `Tamalean/Test/`) build.  That every Lean

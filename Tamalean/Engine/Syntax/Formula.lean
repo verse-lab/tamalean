@@ -47,7 +47,10 @@ def VarSort.ok : VarSort → GTerm Sig.toGTermSignature → Prop
 -- The formula AST
 -- ============================================================================
 
-/-- Trace formulas, at least as expressive as Tamarin's core property logic.
+/-- Trace formulas: action atoms `F(t⃗) @ i`, the ordering and equality of time points, message
+equality, the connectives (implication included), and quantifiers over sorted message variables
+and over time points.  There is no last-time-point atom `last(#i)`, which the `.spthy` reader
+rejects.
 
 `mEq` is message equality: `eval` reads it syntactically; `TraceFormula.evalE`, the reading a
 `tamarinProperty` is stated in (`HoldsE`, over `E`-classes), as equality modulo the equations,

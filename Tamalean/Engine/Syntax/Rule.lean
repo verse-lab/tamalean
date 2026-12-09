@@ -50,10 +50,9 @@ namespace Tamalean.Core
 -- Side conditions
 -- ============================================================================
 
-/-- Structured side conditions on rule parameters, such as a freshness
-requirement or the circumstance that a parameter is a constant. These
-conditions appear in a classical Tamarin file as variable
-modifiers (~ or !). -/
+/-- Structured side conditions on rule parameters: that a parameter is a fresh name
+(`isFresh`) or a public name (`isConst`). In a Tamarin file they are the sorts of
+variables, `~x` and `$x`. -/
 inductive GTermCondition (TSig : GTermSignature) where
   | isFresh : GTermPattern TSig → GTermCondition TSig
   | isConst : GTermPattern TSig → GTermCondition TSig

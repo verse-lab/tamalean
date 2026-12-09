@@ -10,7 +10,8 @@ public import Tamalean.Core.Normalized.Semantics
 # Destructor-freeness: the proofs
 
 The laws of destructor-free terms and traces that the destructor carriers discharge (the
-`constructorOnly` subterm lemma, the replacement law, and its derivation from the old one).  The
+`constructorOnly` subterm lemma, the replacement law, and its derivation from argument-wise
+normalization at constructors).  The
 regression example of a carrier that lacks them is `CollapseCounterexample.lean`.  The code they
 are about is in `DestructorFree.lean`.
 -/
@@ -22,7 +23,7 @@ namespace Tamalean.Core
 variable {TSig : GTermSignature} {Sig : GProtocolSignature}
 
 -- ============================================================================
--- §0  Destructor-freeness of ground terms      (verbatim from L2.lean)
+-- §0  Destructor-freeness of ground terms
 -- ============================================================================
 
 @[simp] theorem GTerm.constructorOnlyList_eq (ts : List (GTerm TSig)) :
@@ -44,7 +45,7 @@ variable {TSig : GTermSignature} {Sig : GProtocolSignature}
         = (!TSig.isDestructor f && GTerm.constructorOnlyList args) from rfl,
       GTerm.constructorOnlyList_eq]
 
-/-- **The L2 predicate.**  A ground term is *destructor-free* when no destructor symbol
+/-- **Destructor-freeness.**  A ground term is *destructor-free* when no destructor symbol
 occurs anywhere in it. -/
 @[expose] def GTerm.DestructorFree (t : GTerm TSig) : Prop := t.constructorOnly = true
 
@@ -146,7 +147,7 @@ theorem GTermPattern.eval_subterm_of_mem_meta (tv : TermValuation TSig) :
       exact .func (List.mem_map_of_mem hp) (eval_subterm_of_mem_meta tv hm)
 
 -- ============================================================================
--- §3  Destructor-freeness of facts, actions, states        (from L2.lean)
+-- §3  Destructor-freeness of facts, actions, states
 -- ============================================================================
 
 @[expose] def GFact.DestructorFree (f : GFact Sig) : Prop := ∀ t ∈ f.terms, t.DestructorFree
@@ -162,7 +163,7 @@ theorem GTermPattern.eval_subterm_of_mem_meta (tv : TermValuation TSig) :
 -- §4  What the equational theory has to respect
 -- ============================================================================
 
-/-- Normalization never *creates* a destructor occurrence.  (Unchanged from L2.) -/
+/-- Normalization never *creates* a destructor occurrence. -/
 @[expose] def GTheory.PreservesDestructorFree (T : GTheory Sig) : Prop :=
   ∀ t : Sig.GTerm, t.DestructorFree → (T.normTerm t).DestructorFree
 
@@ -311,7 +312,7 @@ theorem GActionPattern.evalT_normalize_valuation (T : GTheory Sig) (A : GActionP
         GTermPattern.evalT_normalize_valuation T p ρ)
 
 -- ============================================================================
--- §6  Variable origination                                  (from L2.lean)
+-- §6  Variable origination
 -- ============================================================================
 
 namespace GProtocolRule
@@ -383,10 +384,9 @@ theorem GActionPattern.terms_evalT (T : GTheory Sig) (A : GActionPattern Sig)
     List.map_map]
   rfl
 
-/-- **The step lemma, restated on the normalized valuation.**  L2.lean proved
-`(ra.valuation m).DestructorFree`, which is exactly the statement a destructor equation
-falsifies (`ρ m = sdec(senc(a,k),k)` is a perfectly good valuation).  What survives — and
-what the conclusion actually needs, by the WLOG lemma — is destructor-freeness of
+/-- **The step lemma, on the normalized valuation.**  The valuation itself need not be
+destructor-free: `ρ m = sdec(senc(a,k),k)` is a perfectly good valuation under a destructor
+equation.  What the conclusion needs, by the WLOG lemma, is destructor-freeness of
 `normTerm (ρ m)`. -/
 theorem GStep.normValuation_destructorFree {ra : GStep Sig}
     (hrefl : ra.theory.ReflectsDestructorFreeAtMetas)
@@ -475,7 +475,7 @@ theorem GStep.label_destructorFree {ra : GStep Sig}
     exact List.mem_flatMap.mpr ⟨q, hq, hmq⟩
 
 -- ============================================================================
--- §8  The invariant along a transition and along a run      (as in L2.lean)
+-- §8  The invariant along a transition and along a run
 -- ============================================================================
 
 theorem GTransition.premise_mem {registry : GRuleRegistry Sig}
@@ -562,10 +562,10 @@ theorem GSteps.destructorFree {registry : GRuleRegistry Sig}
         exact hlast.label_destructorFree hpres hrefl hgr ih.1
 
 -- ============================================================================
--- §9  L2, the headline statements — without `ReflectsDestructorFree`
+-- §9  The headline statements
 -- ============================================================================
 
-/-- **L2 — every term reachable in a trace is destructor-free**, from
+/-- **Every term reachable in a trace is destructor-free**, from
 
 * `hgr`  — the registry is variable-originating and constructor-only (decidable, true of every
   registry the frontend generates);
@@ -573,8 +573,8 @@ theorem GSteps.destructorFree {registry : GRuleRegistry Sig}
 * `hrefl` — the normalizer never hides a destructor occurrence **that a metavariable of a
   constructor-built pattern still carries in its own normal form**.
 
-The third hypothesis is what `L2.lean`'s `ReflectsDestructorFree` becomes once a carrier
-is allowed to fold in destructor equations; it is implied by argument-wise normalization at
+The third hypothesis is the reflection law weakened so that a carrier may fold in
+destructor equations; it is implied by argument-wise normalization at
 constructor symbols (`GTheory.reflectsAtMetas_of_argwise`), which a structural carrier has
 (`GTheory.ConstructorStructural.reflectsAtMetas`). -/
 theorem reachable_destructorFree {registry : GRuleRegistry Sig}
@@ -629,7 +629,7 @@ theorem GRuleRegistry.detailedTrace_destructorFree {registry : GRuleRegistry Sig
     fun hprefix => reachable_destructorFree hpres hrefl hgr hprefix⟩
 
 -- ============================================================================
--- §10  Discharging `Grounded`: the framework's own attacker rules  (from L2.lean)
+-- §10  Discharging `Grounded`: the framework's own attacker rules
 -- ============================================================================
 
 theorem GTermPattern.exists_of_occursInList {sub : GTermPattern TSig} :

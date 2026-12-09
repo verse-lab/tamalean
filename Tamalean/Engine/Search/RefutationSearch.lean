@@ -1064,8 +1064,8 @@ and `b`.
 **A union is split on its elements, and again when it has more.**  The checker adds the `KU` of
 the parts of a union pattern that denote an element under every valuation (`elementPattern`): a
 part the context gives a sort, an application of another symbol, a closed term that is no union.
-A message variable without a sort is no such part, since it may stand for a union (Tamarin
-splits on it all the same, `RedundancyChecker.lean`).  The context gives a variable its sort when
+A message variable without a sort is no such part, since it may stand for a union
+(`RedundancyChecker.lean`).  The context gives a variable its sort when
 the step that binds it is found, and its definitions can put a union or a sorted variable in a
 variable's place, both of which can be after the union's `KU` appears.  So the split of a union
 is proposed whenever one of its element parts has no `KU` logged before it (`unionElementParts`,

@@ -8,12 +8,12 @@ import Tamalean.Theories
 meta import Tamalean.Theories
 
 /-!
-# Before the union deconstruction: the lemma Tamarin refutes was a theorem
+# Without the union deconstruction, `secret_s` is a theorem
 
 `UnionGap` checks Tamarin's attack on `secret_s` of `spthy/union_gap.spthy`.  This file is the
-other half of the gap: over the model's rules without Tamarin's `d_union`, the same registry
-without `d_mun`, **`secret_s` holds** (`secret_s_before`), a lemma that Tamarin falsifies.  So
-the missing rule was no matter of proof search: the model's meaning was wrong, in the unsafe
+other half: over the model's rules without the union deconstruction `d_mun` (Tamarin's
+`d_union`), **`secret_s` holds** (`secret_s_before`).  So the rule is no matter of proof search:
+without it the attacker is too weak, and the model's meaning is wrong, in the unsafe
 direction.
 
 The proof is by hand, an induction over attacker knowledge
@@ -33,7 +33,7 @@ namespace Tamalean.Test.Attacker.UnionGap.Before
 
 open Tamalean.Core Tamalean.Core.KnowledgeInvariant
 
-/-! ## The registry as it was -/
+/-! ## The registry without the rule -/
 
 /-- The registry without the union deconstruction: the model's rules without `d_mun`, over the
 same theory. -/
@@ -236,8 +236,8 @@ theorem secret_s_checker : secretFormula.Holds registry₀ := by
   rw [hgen, hR] at hsame
   exact absurd hsame (by decide)
 
-/-- **`secret_s` was a theorem**: over the rules without the union deconstruction, modulo the
-model's equations, the lemma that Tamarin falsifies holds. -/
+/-- **`secret_s` is a theorem without the rule**: over the rules without the union
+deconstruction, modulo the model's equations, the lemma holds. -/
 theorem secret_s_before : ModuloTheory.Holds registry₀ secretFormula :=
   ModuloTheory.holds_of_checker registry₀ secret_s_checker
 
