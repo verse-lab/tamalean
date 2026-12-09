@@ -1857,8 +1857,8 @@ left:
 * **`coefficients`**: in every group of `t`'s head, every unsorted metavariable `?y` of `t` stays in
   both normal forms the search reads its solutions off, of `?y·t·?x⁻¹` and of `?y·?x·t⁻¹`: its
   coefficient is not `1` or `-1` (`isFresh(?2)` with `?0·?0·?1·?1·?1 = ?2`).  Solving such an
-  equation takes a change of variables and a root in the group, a move the search does not have
-  (gap-map row 14); the splits of two atoms and the counting closers answer many such leaves
+  equation takes a change of variables and a root in the group, a move the search does not have;
+  the splits of two atoms and the counting closers answer many such leaves
   (`splitGroupAtoms`, `groupConflict`, `atomConflict`). -/
 inductive GroupUnsolved (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (x : TermMetaId)
     (t : Sig.GTermPattern) : Prop where
@@ -2192,7 +2192,7 @@ definitions, which has no fresh name where the value has none, and whose variabl
 sorts public (`SolvedForm.normPat_freshFree_of_eval`).  The case left reads, of a deconstruction
 rule of the theory that reads a `KD` of an application whose value is a fresh name, that normal
 deduction's forbidden pattern closes it (`kdUnadmittedPremise`), which the proofs have only the
-soundness of; or where the fresh names of a replayed trace come from (gap-map rows 15 and 16). -/
+soundness of; or where the fresh names of a replayed trace come from. -/
 inductive TraceResidual (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (l : OpenLeaf Sig) :
     Prop where
   | deconstructionFirst (cert : Certificate Sig) : certificate registry l = .ok cert →
@@ -2381,10 +2381,10 @@ structure CarrierGaps (registry : GRuleRegistry Sig) : Prop where
     renaming keeps at its head, so the pattern after the definitions is an open normal form
     (`CoveredModulo.substitutedResidual`).
   Over a carrier argument-wise at every constructor the field is proved
-  (`movesAt_equation_of_argwise`).  Discharged by progress at Diffie–Hellman's heads
-  (gap-map row 13), the change of variables in a group (row 14), a path invariant for the
-  splits at the ground heads with the occurs check below the heads the leaf does not mark
-  irreducible (row 17), and the moves at the residual cases of the normal-form conditions. -/
+  (`movesAt_equation_of_argwise`).  Discharged by progress at Diffie–Hellman's heads, the
+  change of variables in a group, a path invariant for the splits at the ground heads with the
+  occurs check below the heads the leaf does not mark irreducible, and the moves at the residual
+  cases of the normal-form conditions. -/
   equation : ∀ {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig}
     {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
     {F : DeductionOrder.FreshRequirements registry R.deduction.deduction},
@@ -2410,8 +2410,8 @@ structure CarrierGaps (registry : GRuleRegistry Sig) : Prop where
   an equation of the leaf gives the search's solution, a move
   (`acceptedMoves_ne_nil_of_groupSolution`); and a head with arguments with neither a table nor a
   group, of which WireGuard's carrier has none.  Over a carrier argument-wise at every constructor there is no residual case
-  (`movesAt_sort_of_argwise`).  Discharged by progress at Diffie–Hellman's heads (gap-map row 13)
-  and the change of variables in a group (row 14). -/
+  (`movesAt_sort_of_argwise`).  Discharged by progress at Diffie–Hellman's heads and the change
+  of variables in a group. -/
   sort : ∀ {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig}
     {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
     {F : DeductionOrder.FreshRequirements registry R.deduction.deduction},
@@ -2500,7 +2500,7 @@ structure CarrierGaps (registry : GRuleRegistry Sig) : Prop where
     before construction holds over the carrier's own laws
     (`SolvedForm.SolvedLaid.deconstructionFirst_of_names`).
   Discharged by what the proofs read of a theory's deconstruction rules at fresh names, through
-  `d_exp` (gap-map rows 15 and 16). -/
+  `d_exp`. -/
   trace : ∀ {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig}
     {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
     {F : DeductionOrder.FreshRequirements registry R.deduction.deduction},

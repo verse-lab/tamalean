@@ -15,20 +15,15 @@ minutes.
 
 The security lemmas `auth_resp` and `auth_init` take the two loop lemmas seeded, as Tamarin
 reuses its `[reuse]` lemmas: `certify 36 with [loopResp, loopInit] ranked_by oracle` (`with`
-comes before `ranked_by`).  Both prove only with changes that came after the loop lemmas.
-`auth_resp` needs the product split, the table's `exp` entry at a named product
-(`Constraint.foundAfterDefs`) and the forbidden exponentiation.  `auth_init` needs the
-refined table's cases to keep the atoms of the sources lemma and none of its formulas
-(`SourceEntry.unseed`), as Tamarin's refined sources do: before, four cases of the entry for
-`KU(~x)` kept the sources lemma's formulas, which the search instantiated and split again, and
-every failing path of `auth_init` left Tamarin's proof there.  Before these changes (measured on
-2026-11-27 on a laptop), every run of the three security lemmas ran out of fuel at 26, 36 and 52
-or gave no verdict within 30 minutes, ranked by the oracle, by Tamarin's smart ranking or by the
-loop-breaker rule this example used before the oracle was ported.  The kernel checks each plan
-in pieces (`tamalean.kernelPieceNodes`).
+comes before `ranked_by`).  `auth_resp` needs the product split, the table's `exp` entry at a
+named product (`Constraint.foundAfterDefs`) and the forbidden exponentiation.  `auth_init` needs
+the refined table's cases to keep the atoms of the sources lemma and none of its formulas
+(`SourceEntry.unseed`), as Tamarin's refined sources do: a case that kept the sources lemma's
+formulas would have the search instantiate and split them again.  The kernel checks each plan in
+pieces (`tamalean.kernelPieceNodes`).
 
-**Not yet proved, and left out.**  `certify` gives no proof of `forward_secrecy` yet: its search
-makes moves that Tamarin's proof does not make, and the work under way removes them.
+**Not proved, and left out.**  `certify` gives no proof of `forward_secrecy`: its search makes
+moves that Tamarin's proof does not make.
 
 Tamarin proves the three security lemmas in 89, 108 and 670 steps; `certify`'s plans of
 `auth_resp` and `auth_init` have 652 and 736 nodes.

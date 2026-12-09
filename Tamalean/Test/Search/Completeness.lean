@@ -2422,7 +2422,7 @@ meta def markedGaps : MetaM (List Name) := do
 /-! The gaps are the fields of the carrier's certificate that a structural carrier gets from the
 proofs (`CarrierCertificate.of_structural`) and every other carrier, WireGuard's among them,
 takes as hypotheses (`CarrierGaps`): the statements take no other hypothesis on the moves, nor on
-the trace read off a leaf.  A row of the gap map that discharges one deletes its field here. -/
+the trace read off a leaf.  A change that discharges one deletes its field here. -/
 
 /--
 info: [`Tamalean.Core.Refutation.Search.CarrierGaps.equation, `Tamalean.Core.Refutation.Search.CarrierGaps.realized,

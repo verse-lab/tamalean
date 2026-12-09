@@ -24,10 +24,9 @@ a node's instance, not their number.  So every node of a context the checker
 reaches covers its rule's parameters (`Invariant.takersCover`), from a seed whose nodes do.  The
 invariant is one of the framework's (`takersCoverInv`, in the category of nodes).
 
-#248 stated this for the nodes that take a fresh name only, since a query could apply `f` to
-fewer arguments than its arity; the construction step of such a query takes no fresh name, the
-premises of `ku_f` being `KU` facts.  With every context well formed, no query does, and the
-statement holds of every node.  The name (`TakersCover`) is #248's.
+With every context well formed, no query applies `f` to fewer arguments than its arity, and the
+statement holds of every node, not only of the nodes that take a fresh name, after which it is
+named.
 -/
 
 @[expose] public section

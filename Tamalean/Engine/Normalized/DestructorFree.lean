@@ -9,18 +9,16 @@ import Tamalean.Engine.Theory.DestructorConservative
 public import Tamalean.Engine.Syntax.Rule
 
 /-!
-# L2 without `ReflectsDestructorFree`
+# Destructor-freeness of reachable terms
 
-`L2.lean` proves "every term in a reachable state is destructor-free" from three
-hypotheses: `registry.Grounded`, `PreservesDestructorFree` and
-`ReflectsDestructorFree`.  The third is **false** for a carrier that folds a model's
+Every term in a reachable state is destructor-free, under three hypotheses:
+`registry.Grounded`, `PreservesDestructorFree` and `GTheory.ReflectsDestructorFreeAtMetas`.
+The third is a weak reflection law.  The strong one, that a term whose normal form is
+destructor-free is itself destructor-free, is **false** for a carrier that folds a model's
 destructor equations into the normalizer: with `sdec(senc(m,k),k) = m`,
 `normTerm (sdec(senc(m,k),k)) = m` is destructor-free although the argument is not.
-
-`DestructorFreeSound.lean` reproves the invariant with `ReflectsDestructorFree` replaced by a
-strictly weaker law that the destructor carrier *does* satisfy, namely
-`GTheory.ReflectsDestructorFreeAtMetas`: reflection is only demanded **through a constructor
-context, and only up to normalization**.
+`ReflectsDestructorFreeAtMetas` demands reflection only **through a constructor context, and
+only up to normalization**, which the destructor carrier satisfies.
 
 The proofs about these definitions are in `DestructorFreeSound.lean`.
 -/
@@ -32,7 +30,7 @@ namespace Tamalean.Core
 variable {TSig : GTermSignature} {Sig : GProtocolSignature}
 
 -- ============================================================================
--- §1  Term arguments of facts / actions and their patterns   (from L2.lean)
+-- §1  Term arguments of facts / actions and their patterns
 -- ============================================================================
 
 def GFact.terms : GFact Sig → List Sig.GTerm
@@ -52,7 +50,7 @@ def GActionPattern.termArgs : GActionPattern Sig → List Sig.GTermPattern
   | .ProtoAction _ args => args
 
 -- ============================================================================
--- §6  Variable origination                                  (from L2.lean)
+-- §6  Variable origination
 -- ============================================================================
 
 namespace GProtocolRule
@@ -70,7 +68,7 @@ def pinnedMetas (rule : GProtocolRule Sig) : List TermMetaId :=
 def outputMetas (rule : GProtocolRule Sig) : List TermMetaId :=
   rule.conclusions.flatMap GFactPattern.metas ++ rule.actions.flatMap GActionPattern.metas
 
-/-- **Variable origination** (decidable), unchanged from `L2.lean`: every meta occurring in
+/-- **Variable origination** (decidable): every meta occurring in
 a conclusion or action also occurs in a premise, or is pinned by a `~`/`$` side condition. -/
 def grounded (rule : GProtocolRule Sig) : Bool :=
   rule.outputMetas.all fun m => decide (m ∈ rule.premiseMetas ∨ m ∈ rule.pinnedMetas)
