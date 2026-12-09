@@ -1,3 +1,16 @@
+/*
+  Third-party file.
+  Origin: manual/code/NSLPK3.spthy of the Tamarin prover,
+  https://github.com/tamarin-prover/tamarin-prover, as of commit
+  64c51be26140a3c39218a85317b375e87d708b3e.  The file names its modeler: Simon Meier.
+  Copyright, as the Tamarin prover states it: (C) David Basin, Cas Cremers, Jannik Dreier,
+  Simon Meier, Ralf Sasse, Benedikt Schmidt, 2010-2023.
+  Licence: GNU General Public License, version 3, the licence of the Tamarin prover.
+  Changed for Tamalean (2026-11-05): the sources lemma `types`, which the source keeps inside a
+  comment, is part of the model, and that comment's text is left out.
+  SPDX-License-Identifier: GPL-3.0-only
+*/
+
 theory NSLPK3
 begin
 

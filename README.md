@@ -50,7 +50,7 @@ Add Tamalean to the `lakefile.toml` of your project, and use the same `lean-tool
 ```toml
 [[require]]
 name = "tamalean"
-git = "<URL of this repository>"
+git = "https://github.com/arquintl/tamalean"
 rev = "main"
 ```
 
@@ -406,5 +406,23 @@ engine, and its other theorems are in a module of the same folder of the core,
 
 ## License
 
-Tamalean is released under the Mozilla Public License 2.0 ([LICENSE](LICENSE)). A model taken
-from elsewhere names its source in the header of the Lean file that reads it.
+Tamalean is released under the Mozilla Public License 2.0 ([LICENSE](LICENSE)).
+
+### Third-party files
+
+The files below come from other projects or are derived from them; each keeps its own licence,
+which a notice at its top states with its origin, and the rest of the repository is under the
+Mozilla Public License 2.0.
+
+| File | Origin | Licence |
+|---|---|---|
+| `Tamalean/Examples/DH/dh.spthy` | `dh/model/dh.spthy` of [protocol-verification-refinement](https://github.com/viperproject/protocol-verification-refinement), the artifact of Arquint et al., IEEE S&P 2023 | MPL-2.0 |
+| `Tamalean/Examples/WireGuard/wireguard.spthy` | `wireguard/model/wireguard.spthy` of the same artifact | MPL-2.0 |
+| `Tamalean/Examples/WireGuard/Oracle.lean` | ports `wireguard/model/wireguard.oracle` of the same artifact | MPL-2.0 |
+| `scripts/tamarin-ranking/proofs/dh_*.txt` | Tamarin's proofs of lemmas of `dh.spthy` | MPL-2.0 |
+| `Tamalean/Examples/Xor/Model.lean`, `Tamalean/Examples/Xor/Properties.lean` | restate the rules and the lemmas of `examples/csf18-xor/LAK06.spthy` of the [Tamarin prover](https://github.com/tamarin-prover/tamarin-prover) | GPL-3.0-only, the whole files, Tamalean's own definitions and theorems in them included |
+| `scripts/tamarin-ranking/proofs/LAK06_helpingSecrecy.txt` | Tamarin's proof of a lemma of `LAK06.spthy` | GPL-3.0-only |
+| `Tamalean/Test/Spthy/spthy/nslpk3.spthy` | `manual/code/NSLPK3.spthy` of the Tamarin prover, with its sources lemma part of the model | GPL-3.0-only |
+| `Tamalean/Test/Spthy/spthy/induction_example.spthy` | `manual/code/InductionExample.spthy` of the Tamarin prover, with one rule renamed | GPL-3.0-only |
+| `Tamalean/Test/Spthy/spthy/minimal_hashchain.spthy` | `examples/loops/Minimal_HashChain.spthy` of the Tamarin prover | GPL-3.0-only |
+| `scripts/guards/check-orphan-modules` | `Tools/check-orphan-modules` of [VeIR](https://github.com/opencompl/veir), extended | Apache-2.0 WITH LLVM-exception |

@@ -1,3 +1,14 @@
+/*
+  Third-party file, copied unchanged but for this notice.
+  Origin: dh/model/dh.spthy of https://github.com/viperproject/protocol-verification-refinement
+  at commit 99938516dfd3612fbb6ec25d43ea88d06822453e (the file last changed in commit
+  dd4e546), the artifact of Arquint et al., "Sound Verification of Security Protocols: From
+  Design to Interoperable Implementations", IEEE S&P 2023.
+  Copyright: the source names no copyright holder.
+  Licence: Mozilla Public License 2.0, the licence of the source and of Tamalean.
+  SPDX-License-Identifier: MPL-2.0
+*/
+
 theory Dh
 begin
 

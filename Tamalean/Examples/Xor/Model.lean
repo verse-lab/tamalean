@@ -1,3 +1,16 @@
+/-
+Third-party content: this file restates the signature and the rules of a Tamarin model in the
+syntax of `tamarin_theory` (the module documentation lists every deviation).
+Origin: examples/csf18-xor/LAK06.spthy of the Tamarin prover,
+https://github.com/tamarin-prover/tamarin-prover, as of commit
+8b2799afe26dfa7513ea4c75dffef96a61db5ab8.
+Copyright, as the Tamarin prover states it: (C) David Basin, Cas Cremers, Jannik Dreier,
+Simon Meier, Ralf Sasse, Benedikt Schmidt, 2010-2023.
+Licence: GNU General Public License, version 3, the licence of the Tamarin prover. It covers
+the whole file, Tamalean's own definitions and theorems in it included.
+Changed for Tamalean (2026-09-25): translated into Lean.
+SPDX-License-Identifier: GPL-3.0-only
+-/
 module
 
 public import Tamalean.Core
