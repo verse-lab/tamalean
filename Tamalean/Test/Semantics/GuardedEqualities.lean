@@ -837,9 +837,11 @@ info: 'Tamalean.Test.Semantics.GuardedEqualities.TimeEq.act_other_exists' depend
 /-! What the evaluator leaves undecided: a quantifier with no guard, a lemma outside the scope
 of the completeness statements, which asks the seed's existentials to be guarded as the evaluator
 decides them (`SeedScope.guardedExistentials`, in `Tamalean/Core/Search/Completeness.lean`).
-This lemma, which Tamarin's wellformedness check rejects as unguarded, has no guard for `y`: its
-one leaf is solved and keeps `∃y. ¬ Other(y) @ #i`, so the trace built from it is no attack, and
-the report says the leaf is outside the scope. -/
+This lemma, `All a #i. Act(a) @ #i ==> not (Ex y. not (Other(y) @ #i))`, which Tamarin's
+wellformedness check rejects as unguarded, has no guard for `y`: its one leaf is solved and keeps
+`∃y. ¬ Other(y) @ #i`, so the trace built from it is no attack, and the report says the leaf is
+outside the scope.  It is written with the constructors, since `tamarinProperty` rejects it as
+Tamarin does. -/
 
 /--
 warning: certify: this lemma is outside the completeness statements, which say that `certify` ends with a proof, an attack, or out of fuel:
@@ -868,7 +870,9 @@ constraints: ¬Other(?2) @ #0; (∃?1. ¬Other(?1) @ #0)
 (continue by hand from `refute_enter` with `steps?`, then `chase <fact>`/`origin <action>`/`collide <n>`/`close_suffix`, or `refute`.)
 -/
 #guard_msgs in
-example : tamarinProperty All a #i. Act(a) @ #i ==> not (Ex y. not (Other(y) @ #i)) := by
+example : ModuloTheory.Holds registry.withDestructorConstructions
+    (.allM .msg ⟨0⟩ (.allT ⟨0⟩ (.imp (.action (.ProtoAction .Act [.metaVar ⟨0⟩]) ⟨0⟩)
+      (.neg (.exM .msg ⟨1⟩ (.neg (.action (.ProtoAction .Other [.metaVar ⟨1⟩]) ⟨0⟩))))))) := by
   certify
 
 end Tamalean.Test.Semantics.GuardedEqualities.TimeEq

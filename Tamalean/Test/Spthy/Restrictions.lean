@@ -20,9 +20,10 @@ meta import Tamalean.Engine.Tactics.RefutationInteractive
   expected actions and restrictions below are Tamarin's printout of the file (variables `x`,
   `x.1`, … are the metavariables `⟨0⟩`, `⟨1⟩`, …);
 * `restriction_unknown.spthy` — restrictions on an action no rule has;
-* `err_*.spthy` — what the reader refuses: an unguarded restriction (Tamarin requires guarded ones),
-  `#NOW` twice in a `_restrict`, `_restrict` in a rule modulo AC and on a mixed term of an
-  associative-commutative operator, two restrictions of one name, a diff-mode attribute.
+* `err_*.spthy` — what the reader refuses: an unguarded restriction (Tamarin requires guarded
+  ones), `#NOW` twice in a `_restrict`, `_restrict` on a mixed term of an associative-commutative
+  operator, `rule (modulo AC)` (an intruder rule in Tamarin, here with a `_restrict`; Tamarin
+  1.12.0 reports "invalid intruder rule name 'R'"), two restrictions of one name, a diff-mode attribute.
 -/
 
 @[expose] public section
@@ -184,7 +185,7 @@ error: spthy/err_restrict_now.spthy:3:23: tamarin_theory_file: `_restrict`: `#NO
 tamarin_theory_file "spthy/err_restrict_now.spthy"
 
 /--
-error: spthy/err_restrict_ac.spthy:3:35: tamarin_theory_file: `_restrict` in a rule modulo AC: Tamarin refuses embedded restrictions in explicit AC variants
+error: spthy/err_restrict_ac.spthy:3:14: tamarin_theory_file: `rule (modulo AC)` declares an intruder rule in Tamarin, not a protocol rule: user-defined intruder rules are not supported (a protocol rule is `rule NAME:` or `rule (modulo E) NAME:`)
 -/
 #guard_msgs in
 tamarin_theory_file "spthy/err_restrict_ac.spthy"
