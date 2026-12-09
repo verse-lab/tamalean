@@ -29,6 +29,7 @@ public import Tamalean.Core.Search.EquationMoves
 public import Tamalean.Core.Search.GroundProgress
 public import Tamalean.Core.Search.BaseProgress
 public import Tamalean.Core.Search.BaseGroupProgress
+import Tamalean.Core.Search.SplitLeaf
 import Tamalean.Core.Normalized.NodeNormalSound
 public import Tamalean.Core.Search.Invariant.SidesRecorded
 import Tamalean.Core.Search.Invariant.GuardedUniversals
@@ -2336,8 +2337,9 @@ left.  Each case is one of these failing:
   root of a side that is the metavariable (`?0 = inv(?0)`, whose root `?0 = one` the search
   takes and the proof does not read yet).
 * **`ground`**: a case the moves and closers at the ground heads leave (`GroundResidual`): a side
-  the path split already, or a metavariable inside a term at none of the base's heads that the
-  search does not split, below a head that is neither argument-wise nor an application the leaf
+  the path split already, each of whose recorded cases lists an equation the leaf fails
+  (`SplitFails`, `splitFails_of_leaf`), or a metavariable inside a term at none of the base's
+  heads that the search does not split, below a head that is neither argument-wise nor an application the leaf
   marks irreducible (the occurs check closes the leaf where every head above the metavariable is
   one of these, `groundOccurs`), where the split of each such application below the root, where
   it stands, is no move: it has no table, an irreducible pattern of the leaf denotes it, the path
@@ -2457,7 +2459,8 @@ structure CarrierGaps (registry : GRuleRegistry Sig) : Prop where
     atoms already, and at `?0 = inv(?0)`; a carrier whose normalization makes a pattern without
     destructors larger has no description, and every equation is here;
   * `ground`: a case the moves and closers at the ground heads leave (`GroundResidual`): a side
-    the path split already, a metavariable inside a term at none of the base's heads that the
+    the path split already, each of whose recorded cases lists an equation the leaf fails
+    (`SplitFails`), a metavariable inside a term at none of the base's heads that the
     search does not split and below a head that is neither argument-wise nor an application the
     leaf marks irreducible, where no such application below the root has a split where it stands
     that is a move (`?0 = <?1, inv(?0)>`, where `inv` has no table); no longer
@@ -8440,7 +8443,8 @@ theorem equation_residual {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
     {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
     {F : DeductionOrder.FreshRequirements registry R.deduction.deduction}
     (ht : TableLaws registry) (hsearch : SearchFacts registry) (hK : registry.theory.NamesKept)
-    (hT : registry.theory.TableHeadsKept) (S : Scope registry D ctx₀ heads R F) {l : OpenLeaf Sig}
+    (hT : registry.theory.TableHeadsKept) (hgen : Normalization.Generic registry.theory.normTerm)
+    (S : Scope registry D ctx₀ heads R F) {l : OpenLeaf Sig}
     (ho : OpenReachable registry D ctx₀ l) {a b : Sig.GTermPattern}
     (hf : leafFailure registry D lemmas l = .ok (some (.equations (.equation a b)))) :
     HasMove registry D l ∨ EquationResidual registry l := by
@@ -8515,7 +8519,12 @@ theorem equation_residual {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
         exact (hnb (BaseEquation.occurs m _ hin heq hmr hRr hne' hc ⟨f, as, rfl, hBf⟩ hg₁
           hg₂)).elim
       · exact absurd (leafCloses_of_occursPairIn hin hmr hRr hc) (by rw [hopen]; simp))
-    EquationResidual.ground hcovered _ a b hab hne le_rfl
+    EquationResidual.ground hcovered
+    -- a recorded split whose equations all hold would cover the side or equate the sides
+    (splitFails_of_leaf hG hgen ho.invariant.shape
+      (openNamesFaithful_of_unprimedNamesB S.toAnyCriteriaScope.model.names
+        ho.invariant.shape.unprimedNamesB))
+    _ a b hab hne le_rfl
 
 /-- **Where the data's graph sources are the entries of a table of the scope and of a table of
 premise goals of the scope, a residual case of a normal-form condition is one eager substitution
@@ -8920,7 +8929,7 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
   | equations f =>
       cases f with
       | equation a b =>
-          exact (equation_residual C.tables C.search C.names C.heads S ho hf).elim id
+          exact (equation_residual C.tables C.search C.names C.heads C.generic S ho hf).elim id
             fun h => C.equation S ho h hf
       | disequation a b =>
           exact absurd hf (leafFailure_ne_disequation (leafCloses_eq_false hopen) a b)

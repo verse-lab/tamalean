@@ -140,6 +140,7 @@ public import Tamalean.Core.Search.Driver
 public import Tamalean.Core.Search.CertifyData
 public import Tamalean.Core.Search.AttackerMoves
 public import Tamalean.Core.Search.CollapsedPremise
+public import Tamalean.Core.Search.SplitLeaf
 public import Tamalean.Core.Search.Completeness
 public import Tamalean.Core.Search.CompletenessInduction
 public import Tamalean.Core.Search.EncodedMatch

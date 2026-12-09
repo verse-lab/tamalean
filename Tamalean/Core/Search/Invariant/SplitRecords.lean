@@ -3,6 +3,7 @@ module
 public import Tamalean.Core.Search.Invariant.Replacements
 public import Tamalean.Core.Search.SearchUnmarked
 import Tamalean.Core.Search.PairProgress
+import Tamalean.Core.Search.EquationMoves
 import Tamalean.Core.Normalized.NodeSound
 import Tamalean.Core.Normalized.NodeNormalSound
 import Tamalean.Core.Normalized.ConstraintNormalSound
@@ -225,15 +226,22 @@ structure SplitCase (T : GTheory Sig) (C : Ctx Sig) (l r : Sig.GTermPattern)
   table : ∃ V, variantsOf T f args.length = some V ∧ v ∈ V.cases
   /-- The equations make the side `l` the application `f(args)`. -/
   side : JoinedBy T (defs ++ eqs) l (.func f args)
+  /-- Where the side `l` is an application, it is one of `f`, at the arity of `args`: the split
+  read `l`'s root symbol, and the bookkeeping drops a record whose side gets another
+  (`Memo.substitute`). -/
+  headed : ∀ g n, patHead? l = some (g, n) → g = f ∧ n = args.length
   /-- Each argument is the variant's argument pattern under `θ`, or the equations make it so. -/
   arguments : ∀ ap ∈ args.zip v.args,
     ap.1 = ap.2.subst θ ∨ JoinedBy T (defs ++ eqs) ap.1 (ap.2.subst θ)
   /-- The equations make each of the variant's side equations under `θ` hold. -/
   sideEqs : ∀ e ∈ v.eqs, JoinedBy T (defs ++ eqs) (e.1.subst θ) (e.2.subst θ)
   /-- The context marks irreducible a pattern that the equations make each of the variant's
-  normal-form patterns under `θ`. -/
+  normal-form patterns under `θ`, an application of the normal-form pattern's root symbol where
+  that pattern is an application. -/
   normal : ∀ q ∈ v.normal,
-    ∃ p, Constraint.irreducible p ∈ C ∧ JoinedBy T (defs ++ eqs) p (q.subst θ)
+    ∃ p, Constraint.irreducible p ∈ C ∧
+      (∀ h qs, q = .func h qs → ∃ ps, p = .func h ps) ∧
+      JoinedBy T (defs ++ eqs) p (q.subst θ)
   /-- The variant's result under `θ` is the application, or the equations make it `r`. -/
   result : v.result.subst θ = GTermPattern.func f args ∨
     JoinedBy T (defs ++ eqs) (v.result.subst θ) r
@@ -289,11 +297,12 @@ theorem SplitCase.mono {T : GTheory Sig} {C C' : Ctx Sig} {l r : Sig.GTermPatter
       rcases hm with ⟨rfl, -⟩ | ⟨rfl, -⟩ <;> simp
   table := h.table
   side := h.side
+  headed := h.headed
   arguments := h.arguments
   sideEqs := h.sideEqs
   normal q hq := by
-    obtain ⟨p, hp, hj⟩ := h.normal q hq
-    exact ⟨p, hirr p hp, hj⟩
+    obtain ⟨p, hp, hph, hj⟩ := h.normal q hq
+    exact ⟨p, hirr p hp, hph, hj⟩
   result := h.result
 
 theorem SplitsHeld.mono {T : GTheory Sig} {C C' : Ctx Sig}
@@ -443,7 +452,7 @@ theorem splitHeld_of_variants {registry : GRuleRegistry Sig} {next : Supply} {ct
       g ∈ defPairs registry.theory ctx ++ addedPairs registry.theory X :=
     fun _ hg => List.mem_append_right _ hg
   refine ⟨defPairs registry.theory ctx, addedPairs registry.theory X, f, args, v, θ,
-    ⟨?_, ⟨V, hV, hvV⟩, ?_, ?_, ?_, ?_, ?_⟩⟩
+    ⟨?_, ⟨V, hV, hvV⟩, ?_, ?_, ?_, ?_, ?_, ?_⟩⟩
   · intro g hg
     left
     rcases List.mem_append.mp hg with hg | hg
@@ -455,6 +464,15 @@ theorem splitHeld_of_variants {registry : GRuleRegistry Sig} {next : Supply} {ct
     rw [← hl]
     exact (evalT_resolveN (defPairs_solved fun g hg => hθ' g (List.mem_append_left _ hg)) _
       l).symm
+  · intro g n hg
+    cases l with
+    | func g' as =>
+        simp only [patHead?, Option.some.injEq, Prod.mk.injEq] at hg
+        obtain ⟨rfl, rfl⟩ := hg
+        rw [resolveN_func_map] at hl
+        obtain ⟨rfl, rfl⟩ := GTermPattern.func.inj hl
+        exact ⟨rfl, by simp⟩
+    | _ => simp [patHead?] at hg
   · intro ap hap
     by_cases he : ap.1 = ap.2.subst θ
     · exact .inl he
@@ -471,7 +489,8 @@ theorem splitHeld_of_variants {registry : GRuleRegistry Sig} {next : Supply} {ct
     exact List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _
       (List.mem_map.mpr ⟨e, he, rfl⟩)))
   · intro q hq
-    refine ⟨q.subst θ, ?_, fun _ _ => rfl⟩
+    refine ⟨q.subst θ, ?_, fun h qs hq => ⟨qs.map (·.subst θ), by rw [hq]; simp⟩,
+      fun _ _ => rfl⟩
     simp only [Supply.case]
     refine List.mem_append_left _ (List.mem_map.mpr ⟨_, ?_, Constraint.toNormal_irreducible _ _⟩)
     rw [← hX]
@@ -691,7 +710,8 @@ structure SplitMoves (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx�
     {cs : List (Supply × Ctx Sig)} {c : Supply × Ctx Sig},
     SearchReachable registry D ctx₀ l → SplitsHeld registry.theory l.ctx l.memo.variantSplit →
     SearchMove registry D l (.substitute x t pos, cs) → c ∈ cs →
-    SplitsHeld registry.theory c.2 (l.memo.variantSplit.map (splitPairSubst registry.theory x t))
+    SplitsHeld registry.theory c.2
+      (l.memo.variantSplit.filterMap (splitPairSubst? registry.theory x t))
   /-- A case of a reduction that replaces some of the context's equations and sort conditions
   keeps them. -/
   replace : ∀ {l : OpenLeaf Sig} {r : Reduction Sig} {cs : List (Supply × Ctx Sig)}
@@ -748,9 +768,7 @@ theorem splitsHeld_case {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {c
     rcases List.mem_cons.mp hlr with rfl | hlr
     · exact splitHeld_of_variants h' hc'
     · exact kept (fun _ _ _ => nofun) (fun _ _ => nofun) lr hlr
-  case substitute x t pos =>
-    exact fun lr hlr =>
-      H.substitute hl ih hmove hc lr (mem_map_of_mem_filterMap_splitPairSubst? hlr)
+  case substitute x t pos => exact H.substitute hl ih hmove hc
   case substituteSlot s t =>
     have h := hR (fun _ _ => nofun) (fun _ _ => nofun)
     simp only [checkReductionFromR] at h
