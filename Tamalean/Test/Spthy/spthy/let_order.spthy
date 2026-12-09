@@ -1,0 +1,13 @@
+theory LetOrder
+begin
+builtins: hashing
+/* Tamarin applies a `let` block as one substitution in which a binding sees only the bindings
+   before it */
+rule Forward: let a = h(b) b = 'c' in [ In(a) ] --[ A(a) ]-> [ ]
+rule Self: let x = h(x) in [ In(x) ] --[ B(x) ]-> [ ]
+rule Shadow: let y = 'a' y = h(y) in [ ] --[ C(y) ]-> [ ]
+lemma onlyc: "All x #i. A(x) @ i ==> x = h('c')"
+lemma notc: exists-trace "Ex x #i. A(x) @ i & not (x = h('c'))"
+lemma hashed: "All y #i. B(y) @ i ==> Ex z. y = h(z)"
+lemma shadow: "All y #i. C(y) @ i ==> y = h('a')"
+end

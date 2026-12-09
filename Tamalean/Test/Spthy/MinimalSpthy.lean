@@ -95,8 +95,11 @@ example : A_2_receiveRule.actions =
 
 /-! ## The lemma statements
 
-Every lemma the `tamarinProperty` grammar can state is the same term as its
-`tamarinProperty` form (with Tamarin's `<I, R, n>` written `⟨I, ⟨R, n⟩⟩`). -/
+Each lemma of `minimal.spthy` is the same term as its `tamarinProperty` form (with Tamarin's
+`<I, R, n>` written `⟨I, ⟨R, n⟩⟩`).  That holds here because no `&` or `|` has more than two
+operands and each block binds its message variables before its timepoints: the reader nests `&`
+and `|` to the left and keeps a block's binder order, `tamarinProperty` nests them to the right
+and binds its prefix's message variables first. -/
 
 example : Lemmas.nonce_secrecy =
     tamarinProperty

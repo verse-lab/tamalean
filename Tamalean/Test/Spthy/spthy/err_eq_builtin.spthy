@@ -1,0 +1,8 @@
+theory ErrEqBuiltin
+begin
+builtins: diffie-hellman
+functions: f/1
+equations: f(inv(x)) = x
+rule A: [ Fr(~s) ] --[ Sec(~s) ]-> [ Out(inv(~s)) ]
+lemma l: exists-trace "Ex s #i. Sec(s) @ i"
+end

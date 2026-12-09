@@ -1886,12 +1886,15 @@ end
 
 /-! **A lemma whose negation has an existential without a guard is outside the scope**: the seed
 has `∃y. ¬ Other(y) @ #i`, which no action and no equation guards, so the witness evaluator does
-not decide it; `certify` ends at a solved leaf whose trace is no attack. -/
+not decide it; `certify` ends at a solved leaf whose trace is no attack.  The lemma,
+`All a #i. Act(a) @ #i ==> not (Ex y. not (Other(y) @ #i))`, is written with the constructors,
+since `tamarinFormula` rejects it as unguarded, as Tamarin does. -/
 
 /-- error: formulas: true, noDestructor: true, guarded: true, existentials: false, universals: true, binders: true, names: true, wellFormed: true -/
 #guard_msgs in
 example : ModuloTheory.HoldsNonRedundant TimeEq.registry
-    (tamarinFormula All a #i. Act(a) @ #i ==> not (Ex y. not (Other(y) @ #i))) := by
+    (.allM .msg ⟨0⟩ (.allT ⟨0⟩ (.imp (.action (.ProtoAction .Act [.metaVar ⟨0⟩]) ⟨0⟩)
+        (.neg (.exM .msg ⟨1⟩ (.neg (.action (.ProtoAction .Other [.metaVar ⟨1⟩]) ⟨0⟩))))))) := by
   refute_enter
   seed_in_scope
 

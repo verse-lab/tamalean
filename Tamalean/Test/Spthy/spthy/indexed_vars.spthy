@@ -1,0 +1,9 @@
+theory IndexedVars
+begin
+rule Gen: [ Fr(~k) ] --[ Pair(~k, ~k.0) ]-> [ ]
+rule Two: [ In(x), In(x.1) ] --[ Three(x, x.1, x . 01) ]-> [ ]
+lemma same: "All a b #i.0. Pair(a, b) @ i ==> a = b.0"
+lemma distinct: exists-trace "Ex a b #i. Pair(a, b) @ i & not (a = b)"
+lemma two_apart: exists-trace "Ex a b c #i. Three(a, b, c) @ i & not (a = b)"
+lemma two_same: "All a b c #i. Three(a, b, c) @ i ==> b = c"
+end

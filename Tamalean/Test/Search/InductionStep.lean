@@ -50,9 +50,11 @@ unguarded). -/
 example : holdsOnEmpty ((TraceFormula.allT (Sig := protocolSig) ⟨0⟩
     (.exT ⟨1⟩ (.tLt ⟨0⟩ ⟨1⟩))).toNNF true) = false := by decide +kernel
 
-/-- An existential time point no action guards: the witness of a prefix may lie past its end. -/
+/-- An existential time point no action guards: the witness of a prefix may lie past its end.  `All x #i. Loop(x) @ #i ==> Ex #j. #i < #j`,
+written with the constructors, since `tamarinFormula` rejects it as unguarded, as Tamarin does. -/
 abbrev unguardedWitness : TraceFormula protocolSig :=
-  tamarinFormula All x #i. Loop(x) @ #i ==> Ex #j. #i < #j
+  .allM .msg ⟨0⟩ (.allT ⟨0⟩ (.imp (.action (.ProtoAction .Loop [.metaVar ⟨0⟩]) ⟨0⟩)
+    (.exT ⟨1⟩ (.tLt ⟨0⟩ ⟨1⟩))))
 
 example : casesReady [] unguardedWitness = false := by decide +kernel
 

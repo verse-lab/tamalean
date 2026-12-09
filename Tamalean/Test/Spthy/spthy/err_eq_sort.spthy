@@ -1,0 +1,8 @@
+theory ErrEqSort
+begin
+functions: g/2, f/1
+equations: f(g($x, y)) = y
+rule R: [ Fr(~k), Fr(~s) ] --[ Sec(~s) ]-> [ Out(g(~k, ~s)) ]
+lemma secret: "All s #i. Sec(s) @ i ==> not (Ex #j. K(s) @ j)"
+lemma leak: exists-trace "Ex s #i #j. Sec(s) @ i & K(s) @ j"
+end

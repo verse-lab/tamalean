@@ -50,11 +50,16 @@ registry.withDestructorConstructions φ`), and the tactics take them to the regi
 through the bridge, with these requirements.
 
 Surface conventions:
-* public constants use Tamarin single quotes — `'g'`, `'alice'` — or Lean double quotes;
-* `~x` fresh variable, `$x` public variable, `x` message variable;
+* public constants use Tamarin single quotes — `'g'`, `'alice'` — or Lean double quotes; as in
+  Tamarin, the blanks after the opening quote are skipped (`' a'` is `'a'`), and `''` is an error;
+* `~x` fresh variable, `$x` public variable, `x` message variable.  Tamarin's indexed variables
+  (`x.1`, the variable `x` with index `1`; `x.0` is `x`) are an error here, since Lean reads `x.1`
+  as `x` followed by `.1`; the `.spthy` reader (`tamarin_theory_file`) reads them as Tamarin does;
 * `<a, b, c>` tuple (right-nested `pair`), `f(a, b)` application, `a ^ b` exponentiation,
-  `let x = t in u` (inlined);
-* facts `Fr(t)`, `In(t)`, `Out(t)`, `!Persistent(a, b)`, `Linear(a, b)`;
+  `let x = t in u` (inlined), and a rule's `let` block, applied as Tamarin applies it (`LetMap`:
+  a binding sees only the bindings before it);
+* facts `Fr(t)`, `In(t)`, `Out(t)`, in any capitalization as in Tamarin (`OUT(t)` is `Out(t)`),
+  `!Persistent(a, b)`, `Linear(a, b)`;
 * `rule Name: [prems] --[acts]-> [concls]`, or `-->` for a rule with no action facts —
   Tamarin's own arrows, and only those;
 * `builtins: b1, b2` names Tamarin builtins (hyphenated names allowed).  The
@@ -85,6 +90,9 @@ Surface conventions:
 * `functions: f/1, g/2` declares symbols (and fixes their order); `equations: d(c(x)) = x`
   declares destructor axioms — the framework represents exactly the subterm-convergent
   ones, and a non-representable equation is a hard error rather than a silent drop.
+  A sort marker on a variable of an equation (`f(g($x, y)) = y`) is an error too: Tamarin applies
+  such an equation only where the variable is a name of that sort, and the framework's equations
+  carry no sorts, so dropping the marker would make the equation hold for every message there.
   An equation whose right-hand side is **ground**, a declared nullary function
   (`verify(sign(m, k), pk(k)) = true`, or `true()`), is also accepted.  Tamarin
   treats such an equation as an equation only: its symbols stay attacker constructors
@@ -114,11 +122,15 @@ Surface conventions:
 * **wellformedness.**  Several of the rule checks of Tamarin's wellformedness check are
   errors here: a fact or action used with two arities, a fact used both persistent and
   linear, a variable used with two sorts in one rule (`n` and `~n` are two variables in
-  Tamarin), `Fr` or `In` in a conclusion or `Out` in a premise, and the reserved names `K`,
-  `KU`, `KD` in a rule.  A rule that applies a destructor symbol (`sdec`, `fst`) is rejected
-  too, because Tamalean's protocol rules are constructor-only.  Variables of a rule's
-  actions and conclusions that no premise binds are not checked:
-  `[ ] --[ L(~x) ]-> [ Out(~x) ]` is accepted.
+  Tamarin), `Fr` or `In` in a conclusion or `Out` in a premise, the reserved names `K`, and
+  `KU`, `KD`, `Ded` in any capitalization, in a rule, and `Out`, `In` or `Fr` as an action.  A
+  builtin's function name (`inv`, `exp`, `one`, …) or infix operator in an equation is an error,
+  as in Tamarin.  A rule that applies a destructor symbol (`sdec`, `fst`) is rejected too,
+  because Tamalean's protocol rules are constructor-only.  Two of its rule checks are warnings,
+  as in Tamarin: an `Fr` premise whose term is no variable, and a variable of a rule's actions
+  or conclusions that no premise binds, a public one excepted (`rule 'Leak' has unbound
+  variables: ~x`, Tamarin's `unboundCheck`).  Such a variable takes any value of its sort, in
+  Tamarin as here.
 
 A variable's *sort marker* is what generates the rule's side conditions: `~x` yields
 `.isFresh`, `$x` yields `.isConst`, a bare `x` yields neither.  Metavariable ids are
@@ -291,6 +303,11 @@ syntax:40 (name := xorT) tamt:40 " ⊕ " tamarinTerm41 : tamt   -- xor (Tamarin 
 syntax:30 (name := munT) tamt:30 " + " tamarinTerm31 : tamt   -- multiset union
 syntax:30 (name := munT') tamt:30 " ++ " tamarinTerm31 : tamt -- multiset union (printed form)
 syntax:max (name := numT) num : tamt                          -- `1`, the DH unit
+-- Tamarin's indexed variable `x.1` (`indexedIdentifier` in `Theory/Text/Parser/Token.hs`) is the
+-- variable `x` with index `1`, and `x.0` is `x`.  Lean reads `x.1` as `x` followed by `.1`, so
+-- this frontend cannot read it as Tamarin does: the shape is parseable only so that `genRule` and
+-- `genEq` reject it with an explanation.  The `.spthy` reader reads it as Tamarin does.
+syntax:max (name := indexedT) tamt:max noWs "." noWs num : tamt
 syntax:10 (name := letT) "let " ident " = " tamarinTermParser " in " tamarinTerm10 : tamt
 
 syntax (name := factStx) ("!")? ident noWs "(" tamarinTermParser,* ")" : tamfact
@@ -417,6 +434,10 @@ structure Tables where
   builtinConsts : Std.HashSet String := {}
   /-- the equations the subterm-convergent builtins contribute, in order (`eqStx` nodes) -/
   builtinEqs : Array Syntax := #[]
+  /-- How a warning about the model is logged, given the syntax it is about: there, for
+  `tamarin_theory`; with the file's line and column, for the `.spthy` reader, whose syntax has
+  the file's positions (`elabTheory`). -/
+  warnAt : Syntax → MessageData → CommandElabM Unit := fun stx msg => logWarningAt stx msg
 
 abbrev GenM := StateT Tables CommandElabM
 
@@ -476,16 +497,50 @@ def noteDestructor (name : String) : GenM Unit :=
 
 /-! ## Variable-ordering pass (assign metavar ids + sorts) -/
 
+/-- **A rule's `let` bindings, applied as Tamarin applies them.**  Tamarin reads a `let` block as
+one substitution, the composition of its bindings in which the last one applies first
+(`letBlock`, `lib/theory/src/Theory/Text/Parser/Let.hs:28–35`; `compose`,
+`lib/term/src/Term/Substitution/SubstVFree.hs:189–192`).  So the term of a binding sees only the
+bindings before it: a name it uses that only a later binding, or the binding itself, defines
+stays a variable of the rule, and a later binding of a name replaces an earlier one from there on
+(`let x = 'a' x = h(x)` binds `x` to `h('a')`).  `visible` is how many of the bindings the term
+being read sees. -/
+structure LetMap where
+  binds : Array (String × Syntax) := #[]
+  visible : Nat := 0
+  deriving Inhabited
+
+namespace LetMap
+
+/-- A block's bindings, in their order. -/
+def ofArray (binds : Array (String × Syntax)) : LetMap := { binds, visible := binds.size }
+
+/-- The term `name` stands for, and the bindings that term sees: the last visible binding of
+`name`, if any. -/
+def get? (m : LetMap) (name : String) : Option (Syntax × LetMap) := Id.run do
+  let mut j := m.visible
+  while j > 0 do
+    j := j - 1
+    if m.binds[j]!.1 == name then return some (m.binds[j]!.2, { m with visible := j })
+  return none
+
+/-- The bindings with `name = t` after the visible ones, for the body of a term-level
+`let name = t in body`. -/
+def insert (m : LetMap) (name : String) (t : Syntax) : LetMap :=
+  ofArray ((m.binds.extract 0 m.visible).push (name, t))
+
+end LetMap
+
 /-- Fold every variable occurrence in a term (in left-to-right order) into `acc`,
 tagging its sort; later occurrences upgrade `msg → fresh`/`pub`.  A `let`-bound name
 is expanded into its definition rather than counted as a variable. -/
-partial def foldVarsTerm (bc : Std.HashSet String) (letMap : Std.HashMap String Syntax)
+partial def foldVarsTerm (bc : Std.HashSet String) (letMap : LetMap)
     (stx : Syntax) (acc : Array (String × VSort)) : Array (String × VSort) :=
   match stx.getKind with
   | ``varT   =>
       let name := stx[0].getId.toString
       match letMap.get? name with
-      | some t => foldVarsTerm bc letMap t acc
+      | some (t, m) => foldVarsTerm bc m t acc
       | none   => if bc.contains name then acc else acc.push (name, .msg)
   | ``freshT => acc.push (stx[1].getId.toString, .fresh)
   | `tamt.pseudo.antiquot => acc.push (stx[2].getId.toString, .pub)
@@ -498,15 +553,34 @@ partial def foldVarsTerm (bc : Std.HashSet String) (letMap : Std.HashMap String 
   | ``letT   => foldVarsTerm bc (letMap.insert stx[1].getId.toString stx[3]) stx[5] acc
   | _ => acc
 
-/-- Fact and action names Tamarin reserves for the attacker's knowledge. -/
-def reservedFactNames : List String := ["K", "KU", "KD"]
+/-- **The built-in fact a fact name denotes**, as Tamarin's parser reads it: whatever its
+capitalization, `Out`, `In` and `Fr` are the network and fresh facts, and `KU`, `KD` and `Ded` the
+attacker's (`mkProtoFact`, `lib/theory/src/Theory/Text/Parser/Fact.hs:56–62`, which compares
+`map toUpper` of the name).  So `OUT(t)` is the network fact `Out(t)`, not a protocol fact. -/
+def builtinFactName? (name : String) : Option String :=
+  match name.toUpper with
+  | "OUT" => some "Out"
+  | "IN" => some "In"
+  | "FR" => some "Fr"
+  | "KU" => some "KU"
+  | "KD" => some "KD"
+  | "DED" => some "Ded"
+  | _ => none
+
+/-- **Fact and action names a protocol rule may not use**: the attacker's facts `KU`, `KD` and
+`Ded` in any capitalization (`builtinFactName?`), and its action `K`, which Tamarin spells exactly
+so (`isKLogFact`, `lib/theory/src/Theory/Model/Fact.hs:349–350`).  Tamarin's wellformedness check
+reports them in a rule (`reservedFactNameRules'`, `lib/theory/src/Theory/Tools/Wellformedness.hs:606–626`);
+`Ded` is a fact of Tamarin's construction rules that no protocol rule logs here. -/
+def reservedFactName (name : String) : Bool :=
+  name == "K" || ["KU", "KD", "Ded"].contains ((builtinFactName? name).getD "")
 
 def factArgs (stx : Syntax) : Array Syntax := stx[3].getSepArgs      -- [!]? ident ( args )
 def actArgs  (stx : Syntax) : Array Syntax := stx[2].getSepArgs      -- ident ( args )
 
 /-- From a rule's term list, produce the ordered parameter names, their id map, and
 their sorts (first-occurrence order; sorts upgraded). -/
-def orderVars (bc : Std.HashSet String) (letMap : Std.HashMap String Syntax)
+def orderVars (bc : Std.HashSet String) (letMap : LetMap)
     (terms : Array Syntax) :
     Array String × Std.HashMap String Nat × Std.HashMap String VSort :=
   let occ := terms.foldl (fun a s => foldVarsTerm bc letMap s a) #[]
@@ -542,13 +616,63 @@ def infixOnly (theory : Option String) (f : String) : Option String :=
   | some "multiset", "mun" => some "+"
   | _, _ => none
 
-partial def genTerm (letMap : Std.HashMap String Syntax) (vars : Std.HashMap String Nat)
+/-- Collect every node of a given kind in a syntax tree (used to find `let` binds). -/
+partial def collectKind (k : SyntaxNodeKind) (stx : Syntax) : Array Syntax :=
+  (if stx.getKind == k then #[stx] else #[]) ++
+    stx.getArgs.foldl (fun acc a => acc ++ collectKind k a) #[]
+
+/-- Reject an indexed variable `x.N` (an `indexedT` node).  Tamarin reads it as the variable `x`
+with index `N`, and `x.0` as `x` (`indexedIdentifier`,
+`lib/theory/src/Theory/Text/Parser/Token.hs:403–406`); Lean reads `x.1` as `x` followed by `.1`,
+so this frontend cannot read it so, and says where the file reader does. -/
+def rejectIndexed {α : Type} (stx : Syntax) : GenM α :=
+  throwErrorAt stx "tamarin_theory: `{(stx.reprint.getD "").trimAscii}`: indexed variables are \
+    not supported in `tamarin_theory` (Tamarin reads `x.N` as the variable `x` with index `N`, \
+    and `x.0` as `x`; `tamarin_theory_file` reads them so); name the variable without an index"
+
+/-- Reject a sort marker on a variable of an equation (`~x`, `$x`).  Tamarin reads one
+(`equations` reads both sides with `llitNoPub`, whose `msgvar` takes a fresh, public or nat
+sort: `lib/theory/src/Theory/Text/Parser/Signature.hs:246`, `Term.hs:56–57`, `Token.hs:448`),
+and the equation then applies only where that variable is a name of that sort.  Tamalean's
+equations (`GRewriteRule`) carry no sorts: dropping the marker would make the equation, and so the
+attacker, apply to every message there. -/
+def rejectSortedEquationVars (stx : Syntax) : GenM Unit := do
+  for n in collectKind ``freshT stx ++ collectKind `tamt.pseudo.antiquot stx do
+    let (marker, x, sort) := if n.getKind == ``freshT then ("~", n[1].getId, "fresh")
+      else ("$", n[2].getId, "public")
+    throwErrorAt n "tamarin_theory: `{marker}{x}` in an equation: sorted equation variables are \
+      not supported.  Tamarin applies the equation only where `{x}` is a {sort} name, but \
+      Tamalean's equations carry no sorts, so it would hold for every message in its place"
+
+/-- The function names Tamarin reserves for its builtins (`reservedBuiltins`,
+`lib/theory/src/Theory/Text/Parser/Term.hs:73–84`). -/
+def reservedBuiltinNames : List String :=
+  ["mun", "one", "exp", "mult", "inv", "pmult", "em", "zero", "xor"]
+
+/-- Reject a builtin's symbol in an equation, as Tamarin does: a name of `reservedBuiltinNames`,
+applied or not, is an error there ("is a reserved function name for builtins", `naryOpApp` and
+`binaryAlgApp`, `lib/theory/src/Theory/Text/Parser/Term.hs:87–91, 111–115`), whether or not the
+builtin is declared, and its infix operators `^`, `*`, `⊕` and `+` are not read in an equation
+(`multterm`, `xorterm`, `msetterm`, the same file, 184–206). -/
+def rejectBuiltinInEquation (stx : Syntax) : GenM Unit := do
+  for n in collectKind ``appT stx ++ collectKind ``varT stx do
+    let f := n[0].getId.toString
+    if reservedBuiltinNames.contains f then
+      throwErrorAt n[0] "tamarin_theory: `{f}` in an equation: it is a reserved function name for \
+        builtins, which Tamarin rejects in an equation"
+  for k in [``expT, ``multT, ``xorT, ``munT, ``munT'] do
+    if let some n := (collectKind k stx)[0]? then
+      let (sym, op, _) := infixInfo k
+      throwErrorAt n[1] "tamarin_theory: `{op}` in an equation: `{sym}` is a builtin's symbol, \
+        which Tamarin does not read in an equation"
+
+partial def genTerm (letMap : LetMap) (vars : Std.HashMap String Nat)
     (stx : Syntax) : GenM String := do
   match stx.getKind with
   | ``varT   =>
       let name := stx[0].getId.toString
       match letMap.get? name with
-      | some t => genTerm letMap vars t   -- inline the `let` binding
+      | some (t, m) => genTerm m vars t   -- inline the `let` binding
       | none =>
           if (← get).constIdents.contains name then
             return s!".func .{ctorId name} []"   -- `one`, `zero`, `true`, a declared `c/0`
@@ -571,7 +695,15 @@ partial def genTerm (letMap : Std.HashMap String Syntax) (vars : Std.HashMap Str
       return s!".const {s.quote}"
   | `tamarinQuotedNameT =>
       let raw := stx[0].getAtomVal
-      let s := raw.toSlice.drop 1 |>.dropEnd 1 |>.toString
+      -- Tamarin skips the white space after the opening quote, and a name has at least one
+      -- character (`singleQuotedString`, `lib/theory/src/Theory/Text/Parser/Token.hs:459–460`)
+      let s := (raw.toSlice.drop 1 |>.dropEnd 1 |>.toString).trimAsciiStart.toString
+      if s.isEmpty then
+        throwErrorAt stx "tamarin_theory: an empty public name `{raw}`: Tamarin's names have at \
+          least one character"
+      if s.startsWith "//" || s.startsWith "/*" then
+        throwErrorAt stx "tamarin_theory: a comment at the start of the public name `{raw}`: \
+          Tamarin skips it, which `tamarin_theory` does not; remove the comment"
       return s!".const {s.quote}"
   | ``appT =>
       let f := stx[0].getId.toString
@@ -609,6 +741,7 @@ partial def genTerm (letMap : Std.HashMap String Syntax) (vars : Std.HashMap Str
   | ``parenT => genTerm letMap vars stx[1]
   | ``letT =>   -- `let x = t in body`: bind `x → t` and generate the body
       genTerm (letMap.insert stx[1].getId.toString stx[3]) vars stx[5]
+  | ``indexedT => rejectIndexed stx
   | k => throwError "tamarin_theory: unsupported term (kind {k}): {stx}"
 
 /-- What the term of an `Fr` fact is, after its `let` bindings and parentheses: a message or a
@@ -622,15 +755,15 @@ inductive FrTerm where
   deriving Inhabited
 
 /-- `FrTerm` of a term, `bc` the identifiers that denote constants. -/
-partial def frTerm (bc : Std.HashSet String) (letMap : Std.HashMap String Syntax)
+partial def frTerm (bc : Std.HashSet String) (letMap : LetMap)
     (stx : Syntax) : FrTerm :=
   match stx.getKind with
   | ``varT =>
       let name := stx[0].getId.toString
       match letMap.get? name with
-      | some t => frTerm bc letMap t
+      | some (t, m) => frTerm bc m t
       | none => if bc.contains name then .application else .variable
-  | ``freshT => .variable
+  | ``freshT | ``indexedT => .variable
   | `tamt.pseudo.antiquot | ``constT | `tamarinQuotedNameT => .atom
   | ``parenT => frTerm bc letMap stx[1]
   | ``letT => frTerm bc (letMap.insert stx[1].getId.toString stx[3]) stx[5]
@@ -644,97 +777,115 @@ every `Fr` take a name or a variable (`ModelScope.frTakesAtom`): a node in norma
 a fresh name the search and the check may read apart.  That is all the scope asks for normal form:
 it asks nothing of how a lemma writes its terms, whose seed the tactics write in normal form
 before the search (`Ctx.toNormal`). -/
-def warnFrTerm (rule : String) (letMap : Std.HashMap String Syntax) (stx : Syntax) : GenM Unit := do
-  unless stx[1].getId.toString == "Fr" do return
+def warnFrTerm (rule : String) (letMap : LetMap) (stx : Syntax) : GenM Unit := do
+  unless builtinFactName? stx[1].getId.toString == some "Fr" do return
   let args := factArgs stx
   unless args.size == 1 do return
   let shown := (stx.reprint.getD "").trimAscii.toString
   match frTerm (← get).constIdents letMap args[0]! with
   | .variable => pure ()
   | .atom =>
-      logWarningAt stx m!"tamarin_theory: rule `{rule}`: Fr facts must only use a fresh- or a \
+      (← get).warnAt stx m!"tamarin_theory: rule `{rule}`: Fr facts must only use a fresh- or a \
         msg-variable (Tamarin's wellformedness check): {shown}"
   | .application =>
-      logWarningAt stx m!"tamarin_theory: rule `{rule}`: Fr facts must only use a fresh- or a \
+      (← get).warnAt stx m!"tamarin_theory: rule `{rule}`: Fr facts must only use a fresh- or a \
         msg-variable (Tamarin's wellformedness check): {shown}. Over a theory whose \
         constructors have equations, a model with such a rule is outside the completeness \
         statements"
 
 /-- Generate one fact of a rule; `conclusion` says on which side of the rule it stands. -/
-def genFact (letMap : Std.HashMap String Syntax) (vars : Std.HashMap String Nat)
+def genFact (letMap : LetMap) (vars : Std.HashMap String Nat)
     (conclusion : Bool) (stx : Syntax) : GenM String := do
   let name := stx[1].getId.toString
   let persistent := stx[0].getArgs.size != 0
   let args := factArgs stx
-  if reservedFactNames.contains name then
+  if reservedFactName name then
     throwErrorAt stx[1] "tamarin_theory: `{name}` is a reserved fact name (the attacker's \
       knowledge); a protocol rule may not use it"
-  if ["Fr", "In", "Out"].contains name then
+  -- `Fr`, `In` and `Out` in any capitalization (`builtinFactName?`)
+  let builtin := builtinFactName? name
+  if let some b := builtin then
     if persistent then
-      throwErrorAt stx[1] "tamarin_theory: `{name}` is a linear built-in fact; `!{name}` is \
-        not allowed"
+      throwErrorAt stx[1] "tamarin_theory: `{name}` is the linear built-in fact `{b}`; `!{name}` \
+        is not allowed"
     unless args.size == 1 do
       throwErrorAt stx[1] "tamarin_theory: the built-in fact `{name}` takes exactly one \
         argument"
     -- Tamarin's special facts: `Fr` and `In` are consumed, `Out` is produced, never the
     -- other way round (the fresh rule and the network are the attacker's).
-    if conclusion && name != "Out" then
+    if conclusion && b != "Out" then
       throwErrorAt stx[1] "tamarin_theory: `{name}` in a rule's conclusion; Tamarin allows \
-        `{name}` only in premises (its wellformedness check rejects this)"
-    if !conclusion && name == "Out" then
-      throwErrorAt stx[1] "tamarin_theory: `Out` in a rule's premise; Tamarin allows `Out` \
+        `{b}` only in premises (its wellformedness check rejects this)"
+    if !conclusion && b == "Out" then
+      throwErrorAt stx[1] "tamarin_theory: `{name}` in a rule's premise; Tamarin allows `Out` \
         only in conclusions (its wellformedness check rejects this)"
   let argStrs ← args.mapM (genTerm letMap vars ·)
-  match name with
-  | "Fr"  => return s!".Fr ({argStrs[0]!})"
-  | "In"  => return s!".In ({argStrs[0]!})"
-  | "Out" => return s!".Out ({argStrs[0]!})"
+  match builtin with
+  | some "Fr"  => return s!".Fr ({argStrs[0]!})"
+  | some "In"  => return s!".In ({argStrs[0]!})"
+  | some "Out" => return s!".Out ({argStrs[0]!})"
   | _ =>
       noteFact name args.size persistent stx[1]
       return s!".ProtoFact .{ctorId name} [{String.intercalate ", " argStrs.toList}]"
 
-def genAction (letMap : Std.HashMap String Syntax) (vars : Std.HashMap String Nat)
+def genAction (letMap : LetMap) (vars : Std.HashMap String Nat)
     (stx : Syntax) : GenM String := do
   let name := stx[0].getId.toString
   let args := actArgs stx
-  if reservedFactNames.contains name then
+  if reservedFactName name then
     throwErrorAt stx[0] "tamarin_theory: `{name}` is a reserved action name (the attacker's \
       knowledge); a protocol rule may not use it"
+  -- Tamarin reads `Out`, `In` and `Fr` as its built-in facts in an action too, and its
+  -- wellformedness check reports them there (`reservedFactNameRules'`)
+  if let some b := builtinFactName? name then
+    throwErrorAt stx[0] "tamarin_theory: `{name}` is Tamarin's built-in fact `{b}`, which a \
+      rule may not log as an action (its wellformedness check reports this)"
   let argStrs ← args.mapM (genTerm letMap vars ·)
   noteAct name args.size stx[0]
   return s!".ProtoAction .{ctorId name} [{String.intercalate ", " argStrs.toList}]"
-
-/-- Collect every node of a given kind in a syntax tree (used to find `let` binds). -/
-partial def collectKind (k : SyntaxNodeKind) (stx : Syntax) : Array Syntax :=
-  (if stx.getKind == k then #[stx] else #[]) ++
-    stx.getArgs.foldl (fun acc a => acc ++ collectKind k a) #[]
 
 /-- Generate the two `def`s for one rule: `(identifier, ruleDef, lawfulDef)`.  Child layout
 (optional `let` block occupies slot 3): prems @5, acts @7 (action rules), concls @10/@8. -/
 def genRule (stx : Syntax) : GenM (String × String × String) := do
   let isAct := stx.getKind == ``ruleActStx
   let name := stx[1].getId.toString
-  -- `let name = term`  bindings are inlined (name → its definition's syntax)
-  let letMap : Std.HashMap String Syntax := (collectKind ``letBind stx).foldl
-    (fun m b => m.insert b[0].getId.toString b[2]) {}
+  -- the `let` bindings, inlined as Tamarin applies them (`LetMap`)
+  let letMap := LetMap.ofArray <|
+    (collectKind ``letBind stx).map fun b => (b[0].getId.toString, b[2])
   let prems := stx[5].getSepArgs
   let acts  := if isAct then stx[7].getSepArgs else #[]
   let concls := (if isAct then stx[10] else stx[8]).getSepArgs
   -- assign metavar ids from all term positions (with `let` names expanded)
   let allTerms := (prems.map factArgs).flatten ++ (acts.map actArgs).flatten ++ (concls.map factArgs).flatten
+  if let some n := (allTerms.flatMap (collectKind ``indexedT ·))[0]? then rejectIndexed n
   -- Tamarin reads `x`, `~x` and `$x` as three different variables, and its wellformedness
   -- check rejects a rule that uses one name with two sorts; so does the frontend.
   let consts := (← get).constIdents
+  let spell (x : String) : VSort → String := fun
+    | .msg => x | .fresh => s!"~{x}" | .pub => s!"${x}"
   let mut sortOf : Std.HashMap String VSort := {}
   for (x, sort) in allTerms.foldl (fun a s => foldVarsTerm consts letMap s a) #[] do
     if let some prev := sortOf.get? x then
       unless prev == sort do
-        let spell : VSort → String := fun
-          | .msg => x | .fresh => s!"~{x}" | .pub => s!"${x}"
-        throwErrorAt stx[1] "tamarin_theory: rule `{name}` uses `{spell prev}` and `{spell sort}`, \
-          which Tamarin reads as two different variables (its wellformedness check rejects \
-          this); write the variable with one sort"
+        throwErrorAt stx[1] "tamarin_theory: rule `{name}` uses `{spell x prev}` and \
+          `{spell x sort}`, which Tamarin reads as two different variables (its wellformedness \
+          check rejects this); write the variable with one sort"
     else sortOf := sortOf.insert x sort
+  -- Tamarin's wellformedness check warns about the variables of a rule's actions and
+  -- conclusions that no premise binds, public ones excepted (`unboundCheck`,
+  -- `lib/theory/src/Theory/Tools/Wellformedness.hs:569–596`), and accepts the rule; so does the
+  -- frontend.  Such a variable takes any value of its sort, in Tamarin as here.
+  let premVars := ((prems.map factArgs).flatten.foldl
+    (fun a s => foldVarsTerm consts letMap s a) #[]).map (·.1)
+  let mut unbound : Array String := #[]
+  for (x, sort) in ((acts.map actArgs).flatten ++ (concls.map factArgs).flatten).foldl
+      (fun a s => foldVarsTerm consts letMap s a) #[] do
+    unless sort == .pub || premVars.contains x || unbound.contains (spell x sort) do
+      unbound := unbound.push (spell x sort)
+  unless unbound.isEmpty do
+    (← get).warnAt stx[1] m!"tamarin_theory: rule `{name}` has unbound variables: \
+      {", ".intercalate unbound.toList} (Tamarin's wellformedness check reports them: they occur \
+      in an action or a conclusion of the rule, and in none of its premises)"
   let (order, vars, sorts) := orderVars consts letMap allTerms
   for p in prems do warnFrTerm name letMap p
   let premStrs ← prems.mapM (genFact letMap vars false ·)
@@ -788,6 +939,10 @@ plain `GRewriteRule` ground equation when `rhs` is a declared nullary function (
 module doc).  Any other equation is a hard ERROR — it must be handled explicitly rather than
 silently dropped. -/
 def genEq (lhs rhs : Syntax) : GenM (EqKind × String × String) := do
+  for side in [lhs, rhs] do
+    if let some n := (collectKind ``indexedT side)[0]? then rejectIndexed n
+    rejectSortedEquationVars side
+    rejectBuiltinInEquation side
   unless lhs.getKind == ``appT do
     throwError "tamarin_theory: equation left-hand side must be a function application `f(…)`{indentD lhs}"
   let f := lhs[0].getId.toString
@@ -2217,10 +2372,12 @@ def theoryEquations (items : Array Syntax) : GenM (Array Syntax) := do
 enums, the signature, one `GLawfulProtocolRule` per rule, the equations, the registry, its
 `ModuloTheory` instance and its redundancy criteria (`HasRedundancyCriteria`).  Returns the symbol
 tables, from which the `.spthy` reader states the model's lemmas.  `relocate` turns an error raised
-while reading the items into the one that is reported; the `tamarin_theory` command reports it
-where it arose. -/
+while reading the items into the one that is reported, and `warnAt` logs a warning about them; the
+`tamarin_theory` command reports both where they arose. -/
 def elabTheory (nm : Name) (items : Array Syntax)
-    (relocate : Exception → CommandElabM Exception := pure) : CommandElabM Tables := do
+    (relocate : Exception → CommandElabM Exception := pure)
+    (warnAt : Syntax → MessageData → CommandElabM Unit := fun stx msg => logWarningAt stx msg) :
+    CommandElabM Tables := do
   let gen : GenM (Array (String × String × String) × Array (String × String) ×
       Array (String × String)) := do
     -- Builtins and functions first, then implicit pairing, then rules, then the equations.
@@ -2300,7 +2457,7 @@ def elabTheory (nm : Name) (items : Array Syntax)
               message's structure in a premise instead)"
     return (ruleDefs, axiomDefs, groundDefs)
   let ((ruleDefs, axiomDefs, groundDefs), tables) ←
-    try gen.run {} catch ex => throw (← relocate ex)
+    try gen.run { warnAt } catch ex => throw (← relocate ex)
   emitCmd s!"namespace {nm}"
   emitCmd "open Tamalean.Core"
   emitCmd s!"inductive Fun {sanitizeCtors tables.funOrder} deriving DecidableEq"

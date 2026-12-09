@@ -1163,12 +1163,17 @@ attacker. What follows from that:
   `chain_origin.spthy`'s `got_origin`, and each restatement is refuted by an attack the
   kernel checks (`first_payload_pair_over_K_false`, …, `types_over_K_false`; all in
   `Tamalean/Test/FullAttacker/Frontend.lean`).
-- **A lemma on `KU` read from a `.spthy` file** is stated against the full attacker
-  as every other, over every trace. That is not Tamarin's reading of it, which is
-  over its normal dependency graphs (§8), and no tactic proves it there: it is
-  restated by hand against the registry's attacker. An attack on it, and a witness of
-  an exists-trace lemma on it, are traces of the registry's attacker, which `certify`
-  and `witness` take as they are (`Tamalean/Test/Redundancy/UnionElements.lean`).
+- **A lemma on `KU` read from a `.spthy` file.** An all-traces lemma on `KU` is
+  stated against the full attacker as every other, over every trace. That says more
+  than Tamarin's reading of it, which is over its normal dependency graphs (§8), and
+  no tactic proves it there: it is restated by hand against the registry's attacker.
+  An exists-trace lemma on `KU`, or one read under a restriction on `KU`, is an
+  error: over every trace it would say less than Tamarin's lemma, since a trace that
+  is not normal could witness it (`Tamalean/Test/Frontend/ExistsTraceKU.lean`). An
+  attack on an all-traces lemma on `KU` is a trace of the registry's attacker, which
+  `certify` and `witness` take as it is; it shows the lemma false over every trace,
+  not over Tamarin's normal dependency graphs
+  (`Tamalean/Test/Redundancy/UnionElements.lean`).
 - **A time point that an equality alone fixes** (§8) fails the side condition of
   this bridge as of the one to non-redundant traces: stated with `tamarinProperty`,
   such a lemma is refused by every tactic, and it is proved, by `certify_all_traces`,
@@ -2127,10 +2132,20 @@ Additional DSL restrictions:
   truth constants, binder-sort syntax, or user predicates;
 - timepoint reflection recognizes bound variables, not arbitrary time
   expressions;
-- as in Tamarin, every variable and timepoint of the `All` prefix must be
-  guarded (`checkGuarded`): it occurs in an antecedent action, or an antecedent
-  equality whose other side is guarded fixes it. Unguarded formulas are
-  rejected;
+- as in Tamarin, the formula must be guarded (`formulaToGuarded`): every
+  variable and timepoint of the `All` prefix occurs in an antecedent action, or
+  an antecedent equality whose other side is guarded fixes it (`checkGuarded`),
+  and every quantifier of the consequent, nested ones included, is guarded the
+  same way by the conjuncts of its body (`Ex`) or of its antecedent (`All`)
+  (`checkConseqGuarded`). An unguarded formula is an error that names the
+  variables, as Tamarin requires; `Ex #k. #i < #k` in a consequent is one.
+  A formula written in Lean with the constructors, and a list of restrictions
+  written by hand for `ModuloTheory.HoldsUnder`, are not checked: an unguarded
+  one is read with time over `Nat`;
+- every action and function application is checked against the signature's
+  `actionArity` and `funArity`, as Tamarin's parser and wellformedness check do:
+  an atom with another number of arguments, which would match no action of a
+  trace and make the lemma vacuously true, is an error;
 - the DSL accepts a term that applies a destructor (`fst(x)`), which Tamarin's
   well-formedness check and the `.spthy` reader reject; `certify` takes such a
   lemma against the registry's attacker, but it is outside the scope of the
@@ -2141,9 +2156,28 @@ Lemmas can also be read from a `.spthy` file (`tamarin_theory_file`), in
 Tamarin's own formula grammar. What the core cannot represent is an error
 reported at its `path:line:column`, never skipped: among others diff-mode
 restrictions (`[left]`, `[right]`), `last(#i)`, predicates, the subterm relation, macros, the nat sort, processes,
-equivalence lemmas, a lemma quantifier over fresh or public names, and a
-reducible function symbol in a lemma term (the module doc of
-`TamarinFile.lean` has the full list). Tamarin's preprocessor (`#ifdef`,
+equivalence lemmas, a lemma quantifier over fresh or public names, a
+reducible function symbol in a lemma term, a lemma or a restriction that is not
+guarded (Tamarin requires guarded formulas), an exists-trace lemma that mentions
+`KU` or is read under a restriction that does (Tamarin reads `KU` over its normal
+dependency graphs, and the statement is over every trace), a sort marker on a variable of
+an equation (`f(g($x, y)) = y`: Tamarin applies the equation only where `x` is
+a public name, and Tamalean's equations carry no sorts; the same in
+`tamarin_theory`), and a top-level `rule (modulo AC)`, which Tamarin reads as
+a user-defined intruder rule (the module doc of `TamarinFile.lean` has the full
+list). Indexed variables are read as Tamarin reads them: `x.1` is a variable
+other than `x`, and `x.0` is `x`; `tamarin_theory`, where Lean reads `x.1` as
+`x` followed by `.1`, rejects them. A variable of a rule's actions or
+conclusions that no premise binds (a public one excepted) gets a warning in both
+front ends, as Tamarin's wellformedness check reports it. Both front ends also read
+these as Tamarin does: a special fact name in any capitalization (`OUT(t)` is the network
+fact `Out(t)`; `Ku`, `KD` and `Ded` in a rule, and `Out`, `In` and `Fr` as a rule's action,
+are errors, as Tamarin's wellformedness check reports them); a rule's `let` block, applied as
+one substitution in which a binding sees only the bindings before it (in
+`let a = h(b) b = 'c'`, `b` in `a`'s term is a variable of the rule); a public name `' a'`,
+which is `'a'` (the blanks after the opening quote are skipped, those before the closing one
+kept), and `''`, which is an error; and a builtin's function name (`inv`, `exp`, `one`, …) or
+infix operator in an equation, which is an error. Tamarin's preprocessor (`#ifdef`,
 `#else`, `#endif`, `#define`) is read as `tamarin-prover` reads it without
 `-D` (the reader has no such option), so a flag is defined only by a
 `#define` in the file; `#include` is an error.
@@ -4289,7 +4323,8 @@ registry's, where such a lemma is stated explicitly (§3):
   an xor model whose constructions can cancel to a pair
   (`Tamalean/Test/Redundancy/NormalConstruction.lean`);
 - an exists-trace lemma with `KU` stated over every trace is at most as strong as
-  the same lemma stated over the non-redundant traces.
+  the same lemma stated over the non-redundant traces, so the `.spthy` reader
+  refuses one (§3); written by hand, it is not checked.
 
 **Which tactic proves which statement.** `certify` and the tactics that work by
 hand (`check`, `check_open`, `check_open_partial`, `refute_enter` and the step

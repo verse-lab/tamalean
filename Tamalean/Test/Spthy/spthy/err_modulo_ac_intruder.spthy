@@ -1,0 +1,6 @@
+theory ErrModuloACIntruder
+begin
+builtins: hashing
+rule (modulo AC) d_foo: [ In(x) ] --[ E(x) ]-> [ Out(x) ]
+lemma l: exists-trace "Ex x #i. E(x) @ i"
+end

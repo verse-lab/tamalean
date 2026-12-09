@@ -48,9 +48,11 @@ example : (endsAfter.toNNF true).safeIn [] = false := by decide +kernel
 
 example : (alwaysStartsFormula.toNNF true).exGuardedIn [] = true := by decide +kernel
 
-/-- An existential time point no action guards. -/
+/-- An existential time point no action guards.  `All x #i. Loop(x) @ #i ==> Ex #j. #i < #j`,
+written with the constructors, since `tamarinFormula` rejects it as unguarded, as Tamarin does. -/
 abbrev unguardedWitness : TraceFormula protocolSig :=
-  tamarinFormula All x #i. Loop(x) @ #i ==> Ex #j. #i < #j
+  .allM .msg ⟨0⟩ (.allT ⟨0⟩ (.imp (.action (.ProtoAction .Loop [.metaVar ⟨0⟩]) ⟨0⟩)
+    (.exT ⟨1⟩ (.tLt ⟨0⟩ ⟨1⟩))))
 
 example : (unguardedWitness.toNNF true).exGuardedIn [] = false := by decide +kernel
 

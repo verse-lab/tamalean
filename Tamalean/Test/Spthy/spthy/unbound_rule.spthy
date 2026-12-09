@@ -1,0 +1,6 @@
+theory UnboundRule
+begin
+rule Leak: [ ] --[ L(~x) ]-> [ Out(~x) ]
+rule LeakPub: [ ] --[ LP($y) ]-> [ Out($y) ]
+lemma l: exists-trace "Ex x #i. L(x) @ i"
+end

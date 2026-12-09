@@ -1,0 +1,7 @@
+theory ExistsKURestriction
+begin
+/* An exists-trace lemma read under a restriction on `KU`: the reader refuses it. */
+rule A: [ Fr(~s) ] --[ Sec(~s) ]-> [ Out(~s) ]
+restriction once: "All x #i #j. KU(x) @ i & KU(x) @ j ==> #i = #j"
+lemma sent: exists-trace "Ex s #i. Sec(s) @ i"
+end

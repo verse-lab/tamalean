@@ -1,0 +1,10 @@
+theory SpecialFactCase
+begin
+/* Tamarin reads `Out`, `In`, `Fr` and `KU` in any capitalization as its built-in facts */
+rule Send: [ FR(~s) ] --[ Sec(~s) ]-> [ OUT(~s) ]
+rule Recv: [ IN(x) ] --[ Got(x) ]-> [ ]
+lemma secret: "All s #i. Sec(s) @ i ==> not (Ex #j. K(s) @ j)"
+lemma leak: exists-trace "Ex s #i #j. Sec(s) @ i & K(s) @ j"
+lemma got: exists-trace "Ex s #i #j. Sec(s) @ i & Got(s) @ j"
+lemma known: "All s #i. Sec(s) @ i ==> not (Ex #j. Ku(s) @ j)"
+end
