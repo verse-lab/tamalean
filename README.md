@@ -406,4 +406,5 @@ engine, and its other theorems are in a module of the same folder of the core,
 
 ## License
 
-To be decided.
+Tamalean is released under the Mozilla Public License 2.0 ([LICENSE](LICENSE)). A model taken
+from elsewhere names its source in the header of the Lean file that reads it.
