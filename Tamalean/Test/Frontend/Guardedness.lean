@@ -31,14 +31,14 @@ open Tamalean.Core Tamalean.Test.Spthy.MinimalExample
 error: unguarded variable(s) #k in the subformula `Ex #k. #i < #k`: as in Tamarin (`formulaToGuarded`), a variable an `Ex` binds must occur in an action among the conjuncts of its body, and a timepoint an `All` binds in an action among the conjuncts of its antecedent, or be fixed by an equality among them whose other side is guarded
 -/
 #guard_msgs in
-def unguardedCons := tamarinProperty All a b s #i. Secret(a, b, s) @ #i ==> Ex #k. #i < #k
+example : Prop := tamarinProperty All a b s #i. Secret(a, b, s) @ #i ==> Ex #k. #i < #k
 
 -- A message variable of the consequent under a negation.
 /--
 error: unguarded variable(s) y in the subformula `Ex y. not (Reveal(y) @ #i)`: as in Tamarin (`formulaToGuarded`), a variable an `Ex` binds must occur in an action among the conjuncts of its body, and a timepoint an `All` binds in an action among the conjuncts of its antecedent, or be fixed by an equality among them whose other side is guarded
 -/
 #guard_msgs in
-def unguardedNeg :=
+example : Prop :=
   tamarinProperty All a #i. Reveal(a) @ #i ==> not (Ex y. not (Reveal(y) @ #i))
 
 -- A universal of the consequent whose antecedent is an ordering.
@@ -46,7 +46,7 @@ def unguardedNeg :=
 error: unguarded variable(s) #k in the subformula `All #k. #k < #i ==> Reveal(a) @ #k`: as in Tamarin (`formulaToGuarded`), a variable an `Ex` binds must occur in an action among the conjuncts of its body, and a timepoint an `All` binds in an action among the conjuncts of its antecedent, or be fixed by an equality among them whose other side is guarded
 -/
 #guard_msgs in
-def unguardedAll :=
+example : Prop :=
   tamarinProperty All a #i. Reveal(a) @ #i ==> (All #k. #k < #i ==> Reveal(a) @ #k)
 
 -- A quantifier nested in a guarded one.
@@ -54,7 +54,7 @@ def unguardedAll :=
 error: unguarded variable(s) #l in the subformula `Ex #l. #l < #k`: as in Tamarin (`formulaToGuarded`), a variable an `Ex` binds must occur in an action among the conjuncts of its body, and a timepoint an `All` binds in an action among the conjuncts of its antecedent, or be fixed by an equality among them whose other side is guarded
 -/
 #guard_msgs in
-def unguardedNested :=
+example : Prop :=
   tamarinProperty All a #i. Reveal(a) @ #i ==> (All #k. Honest(a) @ #k ==> (Ex #l. #l < #k))
 
 -- Guarded quantifiers elaborate: an `Ex` block over several quantifiers and parentheses, as

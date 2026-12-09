@@ -31,14 +31,14 @@ open Tamalean.Core Tamalean.Test.Spthy.MinimalExample
 error: `Secret` is an action of arity 3, applied here to 1 argument(s): an action atom with another number of arguments matches no action of a trace, so the lemma would hold vacuously (Tamarin's wellformedness check reports it)
 -/
 #guard_msgs in
-def wrongActArity := tamarinProperty All s #i. Secret(s) @ #i ==> not (Ex #j. K(s) @ #j)
+example : Prop := tamarinProperty All s #i. Secret(s) @ #i ==> not (Ex #j. K(s) @ #j)
 
 -- A function symbol applied to one argument; `senc` is binary.
 /--
 error: `senc` is a function symbol of arity 2, applied here to 1 argument(s) (Tamarin's parser rejects this)
 -/
 #guard_msgs in
-def wrongFunArity :=
+example : Prop :=
   tamarinProperty All a b s #i. Secret(a, b, s) @ #i ==> not (Ex #j. K(senc(s)) @ #j)
 
 -- The same in an antecedent, and in a formula stated against the registry's attacker.
@@ -46,14 +46,14 @@ def wrongFunArity :=
 error: `Running` is an action of arity 3, applied here to 2 argument(s): an action atom with another number of arguments matches no action of a trace, so the lemma would hold vacuously (Tamarin's wellformedness check reports it)
 -/
 #guard_msgs in
-def wrongActFormula : TraceFormula protocolSig :=
+example : TraceFormula protocolSig :=
   tamarinFormula All a b #i. Running(a, b) @ #i ==> Ex #j. Reveal(a) @ #j
 
 /--
 error: `h` is a function symbol of arity 1, applied here to 2 argument(s) (Tamarin's parser rejects this)
 -/
 #guard_msgs in
-def wrongFunFormula : Prop := ModuloTheory.Holds registry
+example : Prop := ModuloTheory.Holds registry
   (tamarinFormula All a b s #i. Secret(a, b, s) @ #i ==> not (Ex #j. K(h(s, s)) @ #j))
 
 -- With the arities right, the statement elaborates; a tuple is `pair` with its two arguments.
