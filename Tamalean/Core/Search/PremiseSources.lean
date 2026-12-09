@@ -3,6 +3,7 @@ module
 public import Tamalean.Core.Search.Invariants
 public import Tamalean.Core.Search.Invariant.NoLast
 public import Tamalean.Core.Search.Invariant.Solved
+import Tamalean.Core.Proof.Checker.RenameSound
 import Tamalean.Core.Search.Invariant.Decompositions
 import Tamalean.Core.Search.Invariant.InstanceSim
 import Tamalean.Core.Search.CaseParts
@@ -209,17 +210,20 @@ theorem renameAt_premiseGoal (hg0 : g.goal = [.node s₀ (Node.ofSubst lr .metaV
     rw [hg0]; exact List.mem_singleton_self _
   have hslot : s₀.val < ctxSlotCeil g.goal :=
     slot_lt_ctxSlotCeil hmem (by simp [Constraint.timeMetas])
-  have hterm : ∀ k < Node.paramCeil lr, k < ctxTermCeil g.goal := fun k hk => by
+  have hterm : ∀ k < Node.paramCeil lr, (⟨k⟩ : TermMetaId) ∈ goalMetas g.goal := fun k hk => by
     obtain ⟨x, hx, hkx⟩ := Node.exists_param_of_lt_paramCeil hk
     have hxm : x ∈ (Constraint.node s₀ (Node.ofSubst lr .metaVar)).termMetas := by
       simp only [Constraint.termMetas, Node.metas, List.mem_flatMap, Node.ofSubst_metaVar_σ,
         GTermPattern.metas_metaVar, List.mem_singleton]
       exact ⟨x, hx, rfl⟩
     have := le_ctxTermCeil_of_mem hmem hxm
-    omega
+    refine mem_goalMetas.mpr ⟨⟨_, hmem, ?_⟩, by simp only; omega⟩
+    simp only [Constraint.renamedMetas, List.mem_flatMap, List.mem_range, Node.ofSubst_metaVar_σ,
+      GTermPattern.metas_metaVar, List.mem_singleton]
+    exact ⟨k, hk, rfl⟩
   simp only [GraphSource.renameAt, Constraint.rename, Constraint.node.injEq]
   refine ⟨by simp [useSlots, hslot], Node.ofSubst_congr fun k hk => ?_⟩
-  simp [Node.ofSubst_metaVar_σ, useSubst, hterm k hk]
+  simp [Node.ofSubst_metaVar_σ, useSubst_of_mem (hterm k hk)]
 
 /-- **The goal's node, renamed at a use, is the using context's**, where the goal occurs there
 (`GraphSource.goalAt`): the check finds a node of the goal among the context's nodes. -/
@@ -292,7 +296,7 @@ theorem unifies_premiseImport {T : GTheory Sig}
     (hg0 : g.goal = [.node s₀ (Node.ofSubst lr .metaVar)])
     (hgoalAt : g.goalAt registry ctx u = true) {θ : Sig.TermValuation}
     (hθ : Unifies T θ ((Piece.imported g next u leaf).denote registry ++ ctx)) :
-    Unifies T (fun m => (useSubst u.termOf (ctxTermCeil g.goal) next.term m).eval θ)
+    Unifies T (fun m => (useSubst u.termOf (goalMetas g.goal) next.term m).eval θ)
       (leaf ++ premiseRest (Node.ofSubst lr .metaVar) s₀) := fun a b hm => by
   have hl : Constraint.formula (.atom true (.mEq a b)) ∈ leaf :=
     mem_leaf_of_mem_premiseBody hm (fun _ h => by cases h)
@@ -316,7 +320,7 @@ structure PremiseUse (registry : GRuleRegistry Sig) [RegistryEvidence registry]
   /-- The renaming at the use means what it says for every constraint of the leaf but the
   goal's own. -/
   safe : ∀ c ∈ leaf, (g.goal.contains c || c.renameSafe registry.theory
-    (useSubst u.termOf (ctxTermCeil g.goal) next.term)
+    (useSubst u.termOf (goalMetas g.goal) next.term)
     (useSlots u.slotOf (ctxSlotCeil g.goal) next.slot) (knownMetasAt g.goal ctx u.termOf)) = true
   /-- The use's patterns pass the shape tests of the scope. -/
   passes : SubstPasses ShapeTest.scope u.termOf
@@ -328,7 +332,7 @@ include h
 
 /-- A constraint of the leaf, renamed, is the case's or the using context's. -/
 theorem mem {c : Constraint Sig} (hc : c ∈ leaf) (hs : c.isSolved = false := by rfl) :
-    c.rename (useSubst u.termOf (ctxTermCeil g.goal) next.term)
+    c.rename (useSubst u.termOf (goalMetas g.goal) next.term)
         (useSlots u.slotOf (ctxSlotCeil g.goal) next.slot) ∈
       (Piece.imported g next u leaf).denote registry ++ ctx :=
   renameAt_mem_premiseImport h.goal h.goalAt hc hs
@@ -337,13 +341,13 @@ theorem mem {c : Constraint Sig} (hc : c ∈ leaf) (hs : c.isSolved = false := b
 theorem goal_mem :
     Constraint.node (useSlots u.slotOf (ctxSlotCeil g.goal) next.slot s₀)
       (Node.ofSubst lr fun m => ((Node.ofSubst lr .metaVar).σ m).subst
-        (useSubst u.termOf (ctxTermCeil g.goal) next.term)) ∈ ctx :=
+        (useSubst u.termOf (goalMetas g.goal) next.term)) ∈ ctx :=
   renameAt_premiseGoal_mem (next := next) h.goal h.goalAt
 
 /-- A solution of the case in front of the context solves the leaf with the body behind it. -/
 theorem unifies {T : GTheory Sig} {θ : Sig.TermValuation}
     (hθ : Unifies T θ ((Piece.imported g next u leaf).denote registry ++ ctx)) :
-    Unifies T (fun m => (useSubst u.termOf (ctxTermCeil g.goal) next.term m).eval θ)
+    Unifies T (fun m => (useSubst u.termOf (goalMetas g.goal) next.term m).eval θ)
       (leaf ++ premiseRest (Node.ofSubst lr .metaVar) s₀) :=
   unifies_premiseImport h.goal h.goalAt hθ
 
@@ -408,7 +412,7 @@ theorem sidesRecorded
       Node.mem_params_of_side (n := m₀) hsc x (by simp [GTermCondition.metas])
     refine ⟨by simpa [Node.ofSubst] using Node.lt_paramCeil hp, ?_⟩
     rcases List.mem_append.mp hq with hq | hq
-    · refine ⟨q.subst (useSubst u.termOf (ctxTermCeil g.goal) next.term), h.mem hq,
+    · refine ⟨q.subst (useSubst u.termOf (goalMetas g.goal) next.term), h.mem hq,
         fun θ hθ => ?_⟩
       rw [Node.ofSubst_σ hp, GTermPattern.evalT_subst, GTermPattern.evalT_subst]
       exact hu _ (h.unifies hθ)
@@ -436,12 +440,12 @@ invariant. -/
 theorem goalAction (hctx : ActionsUnified registry.theory ctx) {A : GActionPattern Sig}
     (hA : A ∈ (Node.ofSubst lr .metaVar).actions) :
     ∃ B, Constraint.observed B (useSlots u.slotOf (ctxSlotCeil g.goal) next.slot s₀) ∈ ctx ∧
-      ActsUnified registry.theory ctx (A.subst (useSubst u.termOf (ctxTermCeil g.goal) next.term))
+      ActsUnified registry.theory ctx (A.subst (useSubst u.termOf (goalMetas g.goal) next.term))
         B := by
   have hacts : (Node.ofSubst lr fun m => ((Node.ofSubst lr .metaVar).σ m).subst
-      (useSubst u.termOf (ctxTermCeil g.goal) next.term)).actions =
+      (useSubst u.termOf (goalMetas g.goal) next.term)).actions =
       (Node.ofSubst lr .metaVar).actions.map
-        (·.subst (useSubst u.termOf (ctxTermCeil g.goal) next.term)) :=
+        (·.subst (useSubst u.termOf (goalMetas g.goal) next.term)) :=
     Node.actions_rename (Node.ofSubst lr .metaVar) _
   exact hctx _ _ h.goal_mem _ (by rw [hacts]; exact List.mem_map_of_mem hA)
 
@@ -465,8 +469,8 @@ theorem unifiedIn
       (fun _ _ h => by simp [Constraint.observed] at h)
     have hn' := mem_leaf_of_mem_premiseBody hn' (fun _ h => by cases h)
       (fun _ _ h => by simp [Constraint.observed] at h)
-    refine ⟨_, _, F.subst (useSubst u.termOf (ctxTermCeil g.goal) next.term),
-      G.subst (useSubst u.termOf (ctxTermCeil g.goal) next.term), h.mem hn, h.mem hn', ?_, ?_,
+    refine ⟨_, _, F.subst (useSubst u.termOf (goalMetas g.goal) next.term),
+      G.subst (useSubst u.termOf (goalMetas g.goal) next.term), h.mem hn, h.mem hn', ?_, ?_,
       fun θ hθ => ?_⟩
     · rw [Node.conclusion?_rename, hF]; rfl
     · rw [Node.premise?_rename, hG]; rfl
@@ -479,7 +483,7 @@ theorem unifiedIn
     obtain ⟨A₀, hA₀, rfl⟩ := List.mem_map.mp hA
     obtain ⟨B, hB, hu⟩ := hL.2 s₁ m₀ (List.mem_append_left _ hc) A₀ hA₀
     rcases List.mem_append.mp hB with hB | hB
-    · refine ⟨B.subst (useSubst u.termOf (ctxTermCeil g.goal) next.term), h.mem hB,
+    · refine ⟨B.subst (useSubst u.termOf (goalMetas g.goal) next.term), h.mem hB,
         fun θ hθ => ?_⟩
       rw [GActionPattern.evalT_subst, GActionPattern.evalT_subst]
       exact hu _ (h.unifies hθ)
@@ -530,7 +534,7 @@ theorem kuPremisesLogged
       subst hGt
       obtain ⟨B, j, hB, hu, ho⟩ := hL s₁ m₀ (List.mem_append_left _ hc) l t hG
       rcases List.mem_append.mp hB with hB | hB
-      · refine ⟨B.subst (useSubst u.termOf (ctxTermCeil g.goal) next.term), _, h.mem hB,
+      · refine ⟨B.subst (useSubst u.termOf (goalMetas g.goal) next.term), _, h.mem hB,
           fun θ hθ => ?_, h.orderedIn ho⟩
         have := hu _ (h.unifies hθ)
         rw [← GActionPattern.evalT_subst, ← GActionPattern.evalT_subst] at this

@@ -1156,11 +1156,11 @@ theorem graphPremiseCases?_progress {registry : GRuleRegistry Sig} [RegistryEvid
   · rfl
   · exfalso
     obtain ⟨d, hd, hde⟩ := List.mem_map.mp (List.contains_iff_mem.mp hin)
-    have hde' : d.rename (useSubst u.termOf (ctxTermCeil g.goal) next.term)
+    have hde' : d.rename (useSubst u.termOf (goalMetas g.goal) next.term)
         (useSlots u.slotOf (ctxSlotCeil g.goal) next.slot) =
         .node (useSlots u.slotOf (ctxSlotCeil g.goal) next.slot s)
           (Node.ofSubst m.rule fun x => (m.σ x).subst
-            (useSubst u.termOf (ctxTermCeil g.goal) next.term)) := hde
+            (useSubst u.termOf (goalMetas g.goal) next.term)) := hde
     obtain ⟨s₁, n₁, rfl, hs₁, -⟩ := Constraint.rename_eq_node hde'
     have hlt : s₁.val < ctxSlotCeil g.goal :=
       slot_lt_ctxSlotCeil hd (by simp [Constraint.timeMetas])

@@ -93,7 +93,7 @@ theorem GraphSource.extendsOn_of_goalCoversOn {registry : GRuleRegistry Sig}
     fun x hx => hbelow.2 x.val hx
   -- the case leaves out the goal's constraints, renamed; the others are safe to rename
   have hsafe' : ∀ d ∈ c.filter (fun d => !g.goal.contains d), d.renameSafe registry.theory
-      (useSubst u.termOf (ctxTermCeil g.goal) next.term)
+      (useSubst u.termOf (goalMetas g.goal) next.term)
       (useSlots u.slotOf (ctxSlotCeil g.goal) next.slot)
       (knownMetasAt g.goal ctx u.termOf) = true := fun d hd => by
     obtain ⟨hd, hng⟩ := List.mem_filter.mp hd
@@ -102,8 +102,10 @@ theorem GraphSource.extendsOn_of_goalCoversOn {registry : GRuleRegistry Sig}
     simpa [hng'] using h
   -- the case, renamed, holds together with the using context
   obtain ⟨tvU, ivU, htvU, hivU, hall⟩ :=
-    leaf_rename_holds henv hnext.1 hnext.2 hθ hς htv hiv
-      (fun d hd => hholds d (List.mem_filter.mp hd).1) hknown hsafe'
+    leaf_rename_holds henv hnext.1 hnext.2 (fun m hm => hθ m (lt_ctxTermCeil_of_mem_goalMetas hm))
+      hς (fun m hm => htv m (lt_ctxTermCeil_of_mem_goalMetas hm)) hiv
+      (fun d hd => hholds d (List.mem_filter.mp hd).1)
+      (fun m hm => ⟨mem_goalMetas_of_mem_knownMetasAt hm, (hknown m hm).2⟩) hsafe'
   refine ⟨c, hc, CaseExtends.of_agree hnext ⟨tvU, ivU, htvU, hivU, fun x hx => hall x ?_⟩⟩
   rcases List.mem_append.mp hx with hx | hx
   · -- a record of an opened existential stays behind: the case is a part of the renamed leaf

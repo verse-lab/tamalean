@@ -128,7 +128,7 @@ solve( Secret( ?0, ?1, ?2 ) @ #0 )
       case 1/3 Register_psk+fr+Init_A+I_1_send+irecv+coerce
         [substitute]
         [substitute]
-        solve( !KU( ~?13 ) @ #3 )
+        solve( !KU( ~?15 ) @ #3 )
           case 1/3 Register_psk+fr+Reveal_psk+irecv+coerce
             by contradiction
           case 2/3 kd_snd+kd_sdec+Register_psk+fr+Init_A+I_1_send+irecv+coerce
@@ -371,7 +371,7 @@ solve( Secret( ?0, ?1, ?2 ) @ #0 )
       case 2/3 Register_key+fr+Bob_init+Bob_recvAndSend+isend+irecv+coerce
         [substitute]
         [variants]
-        solve( !KU( exp('g', mult(~?8, ~?18)) ) @ #3 )
+        solve( !KU( exp('g', mult(~?8, ~?20)) ) @ #3 )
           case 1/9 Register_key+fr+Alice_init+Alice_send+irecv+coerce
             by contradiction
           case 2/9 d_exp_0+Register_key+fr+Alice_init+Alice_send+irecv+coerce
@@ -380,7 +380,7 @@ solve( Secret( ?0, ?1, ?2 ) @ #0 )
             [substitute]
             [splitEq]
             [substitute]
-            solve( !KU( ~?18 ) @ #50 )
+            solve( !KU( ~?20 ) @ #50 )
               case 1/2 Register_key+fr+Corrupt_Ltk+irecv+coerce
                 by contradiction
               case 2/2 gen_fresh+fr
@@ -421,7 +421,7 @@ solve( Secret( ?0, ?1, ?2 ) @ #0 )
                 by contradiction
           case 9/9 ku_exp
             [kuImplicit]
-            solve( !KU( ~?18 ) @ #40 )
+            solve( !KU( ~?20 ) @ #40 )
               case 1/2 Register_key+fr+Corrupt_Ltk+irecv+coerce
                 by contradiction
               case 2/2 gen_fresh+fr
@@ -441,13 +441,13 @@ solve( Secret( ?0, ?1, ?2 ) @ #0 )
       case 1/3 Register_key+fr+Alice_init+Alice_send+Alice_recvAndSend+isend+irecv+coerce
         [substitute]
         [variants]
-        solve( !KU( sign(format('0', $?15, $?14, exp('g', ~?18), ?19), ~?17) ) @ #28 )
+        solve( !KU( sign(format('0', $?17, $?16, exp('g', ~?20), ?21), ~?19) ) @ #28 )
           case 1/3 Register_key+fr+Alice_init+Alice_send+Alice_recvAndSend+isend+irecv+coerce
             by contradiction
           case 2/3 Register_key+fr+Bob_init+Bob_recvAndSend+isend+irecv+coerce
             [freshUnique]
             [kuUnique]
-            solve( !KU( exp('g', mult(~?8, ~?18)) ) @ #3 )
+            solve( !KU( exp('g', mult(~?8, ~?20)) ) @ #3 )
               case 1/9 Register_key+fr+Alice_init+Alice_send+irecv+coerce
                 by contradiction
               case 2/9 d_exp_0+Register_key+fr+Alice_init+Alice_send+irecv+coerce
@@ -470,7 +470,7 @@ solve( Secret( ?0, ?1, ?2 ) @ #0 )
                 [substitute]
                 [splitEq]
                 [substitute]
-                solve( !KU( ~?18 ) @ #91 )
+                solve( !KU( ~?20 ) @ #91 )
                   case 1/2 Register_key+fr+Corrupt_Ltk+irecv+coerce
                     by contradiction
                   case 2/2 gen_fresh+fr
@@ -489,20 +489,20 @@ solve( Secret( ?0, ?1, ?2 ) @ #0 )
                 [substitute]
                 [splitEq]
                 [substitute]
-                solve( !KU( ~?18 ) @ #76 )
+                solve( !KU( ~?20 ) @ #76 )
                   case 1/2 Register_key+fr+Corrupt_Ltk+irecv+coerce
                     by contradiction
                   case 2/2 gen_fresh+fr
                     by contradiction
               case 9/9 ku_exp
                 [kuImplicit]
-                solve( !KU( ~?18 ) @ #61 )
+                solve( !KU( ~?20 ) @ #61 )
                   case 1/2 Register_key+fr+Corrupt_Ltk+irecv+coerce
                     by contradiction
                   case 2/2 gen_fresh+fr
                     by contradiction
           case 3/3 ku_sign
-            solve( !KU( ~?17 ) @ #43 )
+            solve( !KU( ~?19 ) @ #43 )
               case 1/2 Register_key+fr+Corrupt_Ltk+irecv+coerce
                 [freshUnique]
                 [nodeEq]
@@ -810,27 +810,27 @@ private def caseKey (memo : Search.Memo S) (r : Reduction S) : List Int :=
   | some keys' => (keys' { «lemma» := "", depth := 0, ctx := caseCtx } [c]).headD []
   | none => []
 
--- the case adds `exp('g', ?1) = exp('g', ?0)`, its local `?2` renamed above the context's names;
+-- the case adds `exp('g', ?3) = exp('g', ?0)`, its local `?2` renamed above the context's names;
 -- the case's path records it under Tamarin's ranking, and not under the search's own order; the
 -- move records no case's equations, each case records its own
-#guard caseCtx == Constraint.eqTerm (gExp (mv 1)) (gExp (mv 0)) :: knows
-#guard caseMemo.caseEqs == [Constraint.eqTerm (gExp (mv 1)) (gExp (mv 0))]
+#guard caseCtx == Constraint.eqTerm (gExp (mv 3)) (gExp (mv 0)) :: knows
+#guard caseMemo.caseEqs == [Constraint.eqTerm (gExp (mv 3)) (gExp (mv 0))]
 #guard (memoAtCase .searchOrder).caseEqs == []
 #guard
   (Search.Memo.update registry (sourced (.tamarinSmart registry)) knows {} origin).caseEqs == []
 -- the splits on the variants of either side of the case's equation have class `0`; that on the
 -- `KU`'s own term, where it stands, keeps the class of a small split (`9`), as they would with no
 -- record of the case
-#guard caseKey caseMemo (.variants (gExp (mv 1)) (gExp (mv 0))) == [0, 0, 0, 0, -1, 0]
-#guard caseKey caseMemo (.variants (gExp (mv 0)) (gExp (mv 1))) == [0, 0, 0, 0, -1, 0]
+#guard caseKey caseMemo (.variants (gExp (mv 3)) (gExp (mv 0))) == [0, 0, 0, 0, -1, 0]
+#guard caseKey caseMemo (.variants (gExp (mv 0)) (gExp (mv 3))) == [0, 0, 0, 0, -1, 0]
 #guard caseKey caseMemo (.variants (gExp (mv 0)) (gExp (mv 0))) == [0, 0, 0, -9, -2, 0]
-#guard caseKey {} (.variants (gExp (mv 1)) (gExp (mv 0))) == [0, 0, 0, -9, -1, 0]
+#guard caseKey {} (.variants (gExp (mv 3)) (gExp (mv 0))) == [0, 0, 0, -9, -1, 0]
 -- the equations a move on the case's equation adds are the case's too: the split on the variants
--- of `'g'^?1` adds `?1 = 1` and `'g' = 'g'^?0` in its case for the neutral exponent, and that
+-- of `'g'^?3` adds `?3 = 1` and `'g' = 'g'^?0` in its case for the neutral exponent, and that
 -- case's path records them
 #guard
   let D := sourced (.tamarinSmart registry)
-  let r : Reduction S := .variants (gExp (mv 1)) (gExp (mv 0))
+  let r : Reduction S := .variants (gExp (mv 3)) (gExp (mv 0))
   let next := Supply.ofCtx caseCtx
   let neutral := Constraint.eqTerm (.const "g") (gExp (mv 0))
   match ((Search.prunedCasesR registry D next caseCtx r).getD []).find? (·.2.contains neutral) with
@@ -842,7 +842,7 @@ private def caseKey (memo : Search.Memo S) (r : Reduction S) : List Int :=
 -- and that case's alone: the path of another case of the split does not record them
 #guard
   let D := sourced (.tamarinSmart registry)
-  let r : Reduction S := .variants (gExp (mv 1)) (gExp (mv 0))
+  let r : Reduction S := .variants (gExp (mv 3)) (gExp (mv 0))
   let next := Supply.ofCtx caseCtx
   let neutral := Constraint.eqTerm (.const "g") (gExp (mv 0))
   match ((Search.prunedCasesR registry D next caseCtx r).getD []).find? (!·.2.contains neutral) with

@@ -519,7 +519,7 @@ theorem node_mem_caseAt {g : GraphSource Sig} {A : GActionPattern Sig} {s : Time
             FormulaAtom.toTrace, TraceFormula.timeMetas])
       · cases hga
     refine ⟨Node.ofSubst N.rule fun m => (N.σ m).subst
-        (useSubst (EntryUse.termOf ⟨σ, [(t, s)]⟩) (ctxTermCeil g.goal) next.term),
+        (useSubst (EntryUse.termOf ⟨σ, [(t, s)]⟩) (goalMetas g.goal) next.term),
       List.mem_filter.mpr ⟨List.mem_map.mpr ⟨_, hc, ?_⟩, ?_⟩⟩
     · simp [GraphSource.renameAt, Constraint.rename, useSlots, hlt, EntryUse.slotOf]
     · -- every constraint of the goal is a formula or a sort condition, and so is its renaming
@@ -531,7 +531,7 @@ theorem node_mem_caseAt {g : GraphSource Sig} {A : GActionPattern Sig} {s : Time
           Constraint.rename, Constraint.isNode]
       cases hin : (g.goal.map (g.renameAt next ⟨σ, [(t, s)]⟩)).contains
           (Constraint.node s (Node.ofSubst N.rule fun m => (N.σ m).subst
-            (useSubst (EntryUse.termOf ⟨σ, [(t, s)]⟩) (ctxTermCeil g.goal) next.term)))
+            (useSubst (EntryUse.termOf ⟨σ, [(t, s)]⟩) (goalMetas g.goal) next.term)))
       · rfl
       · exfalso
         exact absurd (hno _ (List.contains_iff_mem.mp hin)) (by simp [Constraint.isNode])

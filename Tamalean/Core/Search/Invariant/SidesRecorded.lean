@@ -1,5 +1,6 @@
 module
 
+import Tamalean.Core.Proof.Checker.RenameSound
 import Tamalean.Core.Search.Invariant.NodesOfRegistry
 public import Tamalean.Core.Search.Invariant.Pieces
 public import Tamalean.Core.Search.Invariant.Unifiers
@@ -335,8 +336,8 @@ theorem termCondition_mem_caseAt (registry : GRuleRegistry Sig) [RegistryEvidenc
     | termCondition d₀ =>
         -- the goal's metavariables are below its ceiling, where the case renames as the use
         have hm : ∀ m ∈ (Constraint.termCondition d₀ : Constraint Sig).termMetas,
-            useSubst u.termOf (ctxTermCeil gs.goal) next.term m = u.termOf m := fun m hm => by
-          simp [useSubst, le_ctxTermCeil_of_mem hg hm]
+            useSubst u.termOf (goalMetas gs.goal) next.term m = u.termOf m := fun m hm => by
+          rw [useSubst_of_mem (mem_goalMetas_of_free hg hm)]
         have hfound := GraphSource.found_of_goalAt hgoalAt hg fun _ h => nomatch h
         have hr : (Constraint.termCondition d₀).rename u.termOf u.slotOf =
             Constraint.termCondition d := by
@@ -369,7 +370,7 @@ theorem SelfSided.caseAt (registry : GRuleRegistry Sig) [RegistryEvidence regist
     (hn' : Constraint.node s n' ∈ (leaf ++ g.goal).map (g.renameAt next u)) :
     NodeSidesIn registry.theory (((leaf.map (g.renameAt next u)).filter
       fun c => !(g.goal.map (g.renameAt next u)).contains c && !c.isSolved) ++ ctx) n' := by
-  set σ := useSubst u.termOf (ctxTermCeil g.goal) next.term
+  set σ := useSubst u.termOf (goalMetas g.goal) next.term
   intro c hc
   obtain ⟨c₀, hc₀, he⟩ := List.mem_map.mp hn'
   cases c₀ with

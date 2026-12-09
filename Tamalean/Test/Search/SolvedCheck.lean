@@ -595,7 +595,7 @@ path from the goal (12 steps):
   6. instantiate (∀?2. (∀#3. (¬Started(?2) @ #3 ∨ #3 = #2))) with ?2 ↦ ~?1, #3 ↦ #5 → #2 = #5
   7. #2 and #5 are one step: its nodes have one rule, and equal parameters
   8. substitute $?0 for ?4, which the context defines so
-  9. substitute ~?1 for ?5, which the context defines so
+  9. substitute ~?1 for ?6, which the context defines so
   10. the edges #6.0 → #5.0 and #4.0 → #2.0 are one edge: one provider for a premise, one consumer for a linear conclusion → #4 = #6
   11. #4 = #6: rename #6 to #4, and keep one copy of what becomes one
   12. #2 = #5: rename #5 to #2, and keep one copy of what becomes one
@@ -969,10 +969,9 @@ error:   fuel 0 to 2: 1 open, 0 solved, 0 with a trace, 0 of them rejected
   fuel 7: 4 open, 2 solved, 3 with a trace, 1 of them rejected
   fuel 8: 5 open, 3 solved, 3 with a trace, 0 of them rejected
   fuel 9: 7 open, 3 solved, 3 with a trace, 0 of them rejected
-  fuel 10: 7 open, 5 solved, 5 with a trace, 0 of them rejected
-  fuel 11: 6 open, 5 solved, 5 with a trace, 0 of them rejected
+  fuel 10 to 11: 6 open, 5 solved, 5 with a trace, 0 of them rejected
   fuel 12 to 26: 5 open, 5 solved, 5 with a trace, 0 of them rejected
-in all: 117 open leaves, 94 solved, 95 with a trace, 1 of them rejected by the check
+in all: 116 open leaves, 94 solved, 95 with a trace, 1 of them rejected by the check
 every solved leaf builds, checks, is non-redundant and realizes its leaf: yes
 -/
 #guard_msgs in
