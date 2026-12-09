@@ -12,6 +12,7 @@ import Tamalean.Core.Search.EquationMoves
 import Tamalean.Core.Search.VariableCarry
 import Tamalean.Core.Search.MatchModuloShapes
 import Tamalean.Core.Normalized.NodeNormalSound
+public import Tamalean.Core.Search.LinearSolutions
 
 /-!
 # Progress at a sort condition the closers by argument-wise heads leave undecided
@@ -323,8 +324,9 @@ theorem acceptedMoves_ne_nil_of_nameTerm {registry : GRuleRegistry Sig}
     cases hgs : registry.theory.groups with
     | nil => rw [hgs] at hg; cases hg
     | cons _ _ => rfl
-  have hmem : Reduction.nameTerm c ∈ (nameTermMoves registry ctx).filter (·.dataChecked) := by
-    refine List.mem_filter.mpr ⟨?_, rfl⟩
+  have hmem : Reduction.nameTerm c ∈
+      (linearMoves registry ctx ++ nameTermMoves registry ctx).filter (·.dataChecked) := by
+    refine List.mem_filter.mpr ⟨List.mem_append_right _ ?_, rfl⟩
     unfold nameTermMoves
     simp only [hgne, Bool.false_eq_true, ↓reduceIte]
     exact List.mem_map.mpr ⟨c, List.mem_filter.mpr
@@ -604,5 +606,180 @@ theorem acceptedMoves_ne_nil_of_groupSolution {registry : GRuleRegistry Sig}
     · have := beq_iff_eq.mp heq
       simpa [Supply.case, hs] using this
   · cases h
+
+/-! ## The linear moves on a group equation -/
+
+/-- **`?a · ?b⁻¹` applies no destructor and has its applications at their arities** where `a` and
+`b` do, the group's operation and inverse are no destructors, and they are binary and unary. -/
+theorem divP_shape {G : SymbolGroup Sig.toGTermSignature}
+    (hd : Sig.isDestructor G.op = false ∧ G.inv.all (fun i => !Sig.isDestructor i) = true)
+    (hop : Sig.funArity G.op = 2) (hinv : ∀ i, G.inv = some i → Sig.funArity i = 1)
+    {a b : Sig.GTermPattern} (ha : a.constructorOnly = true ∧ a.wellFormed = true)
+    (hb : b.constructorOnly = true ∧ b.wellFormed = true) :
+    (G.divP a b).constructorOnly = true ∧ (G.divP a b).wellFormed = true := by
+  obtain ⟨hdo, hdi⟩ := hd
+  unfold SymbolGroup.divP
+  cases hi : G.inv with
+  | none =>
+      simp [hdo, hop, ha, hb, GTermPattern.constructorOnly, GTermPattern.wellFormed]
+  | some i =>
+      have hdi' : Sig.isDestructor i = false := by simpa [hi] using hdi
+      simp [hdo, hdi', hop, hinv i hi, ha, hb, GTermPattern.constructorOnly,
+        GTermPattern.wellFormed]
+
+/-- The metavariables of a power of a metavariable are that one. -/
+theorem metas_groupZPow {G : SymbolGroup Sig.toGTermSignature} (y : TermMetaId) (n : Int) :
+    ∀ m ∈ (groupZPow G (.metaVar y) n).metas, m = y := by
+  have hpow : ∀ (p : Sig.GTermPattern), (∀ m ∈ p.metas, m = y) →
+      ∀ k, ∀ m ∈ (groupPow1 G p k).metas, m = y := by
+    intro p hp k
+    induction k with
+    | zero => exact hp
+    | succ k ih =>
+        intro m hm
+        simp only [groupPow1, GTermPattern.metas, GTermPattern.metasList, List.mem_append,
+          List.append_nil] at hm
+        rcases hm with hm | hm
+        · exact hp m hm
+        · exact ih m (by simpa [GTermPattern.metas] using hm)
+  unfold groupZPow
+  split
+  · refine hpow _ ?_ _
+    split
+    · intro m hm
+      simpa [GTermPattern.metas, GTermPattern.metasList] using hm
+    · intro m hm
+      simpa [GTermPattern.metas] using hm
+  · exact hpow _ (fun m hm => by simpa [GTermPattern.metas] using hm) _
+
+/-- **A group equation of the context whose linear move the search proposes has a move**, in a
+torsion-free group (`linearMove`).  The move's data pass the search's tests, over a carrier with
+the shape law and the construction laws, where the group's operation is binary and its inverse
+unary (`SearchNames.linearMove_dataPasses`).  The step accepts a change of variables, whose
+metavariables are
+the equation's and so below the supply, and a root, whose comparison holds in every commutative
+group (`openEq_of_linearMove_root`).  The case of a change of variables adds a definition, and
+that of a root replaces the equation by the definition of an unsorted metavariable that neither
+side of the equation is. -/
+theorem acceptedMoves_ne_nil_of_linearMove {registry : GRuleRegistry Sig}
+    {D : CriteriaData Sig} {ctx : Ctx Sig} {memo : Memo Sig} {next : Supply}
+    (hsearch : SearchFacts registry) (hL : registry.theory.ConstructionLaws)
+    (hb : next.Bounds ctx) (hsh : Passes ShapeTest.scope ctx)
+    {G : SymbolGroup Sig.toGTermSignature} (hG : G ∈ registry.theory.groups)
+    (htf : registry.theory.torsionFree G = true)
+    (hop : Sig.funArity G.op = 2) (hinv : ∀ i, G.inv = some i → Sig.funArity i = 1)
+    {l r : Sig.GTermPattern} (hlr : Constraint.eqTerm l r ∈ ctx)
+    (hdef : isDefinition (groupSorted registry ctx) (l, r) = false)
+    (hopen : openEq registry.theory l r = false)
+    (hhead : (G.headed l || G.headed r) = true)
+    (hsides : ∀ y, groupSorted registry ctx y = false → l ≠ .metaVar y ∧ r ≠ .metaVar y)
+    {m : Reduction Sig}
+    (hm : linearMove registry.theory (groupSorted registry ctx)
+      (hasDef (ctxDefs registry.theory ctx)) G l r = some m) :
+    acceptedMoves registry D ctx memo next ≠ [] := by
+  rw [acceptedMoves_eq_rankedMoves]
+  intro hr
+  have hnone := nameTermMove?_eq_none_of_rankedMoves hr
+  have hlaw := (registry.theory.groups_sound G hG).1
+  have hshG := hsearch.shapes.groups G hG
+  have hpl := hsh _ hlr
+  rw [Constraint.passes_eqTerm, Bool.and_eq_true] at hpl
+  have hls : l.constructorOnly = true ∧ l.wellFormed = true :=
+    ⟨GTermPattern.constructorOnly_of_scope hpl.1, GTermPattern.wellFormed_of_scope hpl.1⟩
+  have hrs : r.constructorOnly = true ∧ r.wellFormed = true :=
+    ⟨GTermPattern.constructorOnly_of_scope hpl.2, GTermPattern.wellFormed_of_scope hpl.2⟩
+  have hgne : registry.theory.groups.isEmpty = false := by
+    cases hgs : registry.theory.groups with
+    | nil => rw [hgs] at hG; cases hG
+    | cons _ _ => rfl
+  -- the search proposes it
+  have hmem : m ∈ linearMoves registry ctx := by
+    unfold linearMoves
+    simp only [hgne, Bool.false_eq_true, ↓reduceIte]
+    refine List.mem_flatMap.mpr ⟨G, List.mem_filter.mpr ⟨hG, htf⟩,
+      List.mem_filterMap.mpr ⟨(l, r), ?_, ?_⟩⟩
+    · refine List.mem_filter.mpr ⟨List.mem_filterMap.mpr ⟨_, hlr, rfl⟩, ?_⟩
+      simp only [Bool.and_eq_true, Bool.not_eq_true']
+      exact ⟨hdef, hopen⟩
+    · simp only [hhead, ↓reduceIte]
+      exact hm
+  -- its data pass the search's tests
+  have hn := normPat_constructorOnly_wellFormed (T := registry.theory) hL
+    (divP_shape hshG hop hinv hls hrs).1 (divP_shape hshG hop hinv hls hrs).2
+  have hu : ∀ x : TermMetaId,
+      (normPat registry.theory (G.divP (.metaVar x) (.metaVar x))).constructorOnly = true ∧
+      (normPat registry.theory (G.divP (.metaVar x) (.metaVar x))).wellFormed = true := fun x =>
+    normPat_constructorOnly_wellFormed (T := registry.theory) hL
+      (divP_shape hshG hop hinv ⟨rfl, rfl⟩ ⟨rfl, rfl⟩).1
+      (divP_shape hshG hop hinv ⟨rfl, rfl⟩ ⟨rfl, rfl⟩).2
+  have hdc : m.dataChecked = true := by
+    unfold Reduction.dataChecked
+    rw [Bool.and_eq_true]
+    have hinvd : ∀ i, G.inv = some i → ShapeTest.noDestructor.app i 1 = true := fun i hi => by
+      have := hshG.2
+      rw [hi] at this
+      simpa using this
+    exact ⟨SearchNames.linearMove_dataPasses (P := .noDestructor) (by simp [hshG.1]) hinvd
+        (by rw [GTermPattern.passes_noDestructor]; exact hn.1)
+        (fun x => by rw [GTermPattern.passes_noDestructor]; exact (hu x).1) hm,
+      SearchNames.linearMove_dataPasses (P := .wellFormed) (by simp [hop])
+        (fun i hi => by simp [hinv i hi])
+        (by rw [GTermPattern.passes_wellFormed]; exact hn.2)
+        (fun x => by rw [GTermPattern.passes_wellFormed]; exact (hu x).2) hm⟩
+  unfold nameTermMove? at hnone
+  have h := List.findSome?_eq_none_iff.mp hnone m
+    (List.mem_filter.mpr ⟨List.mem_append_left _ hmem, hdc⟩)
+  have hex : ∃ c ∈ ctx, isEquationOf l r c = true := ⟨_, hlr, by simp [isEquationOf]⟩
+  rcases linearMove_cases hm with ⟨x, f, s, rfl⟩ | ⟨l', r', a, b, g, rfl⟩
+  · obtain ⟨rfl, hx, y, n, rfl, hy⟩ := linearMove_changeVar hm rfl
+    have hlt : ∀ z ∈ l.metas ++ r.metas, z.val < next.term := fun z hz =>
+      hb.term_lt hlr (by simpa [Constraint.eqTerm, Constraint.termMetas, NNFFormula.termMetas,
+        NNFFormula.toTrace, FormulaAtom.toTrace, TraceFormula.termMetas] using hz)
+    have hxk : (x != (⟨next.term⟩ : TermMetaId)) = true := by
+      have := hlt x hx
+      simp only [bne_iff_ne, ne_eq]
+      intro hk
+      rw [hk] at this
+      exact Nat.lt_irrefl _ this
+    have hsk : (groupZPow G (.metaVar y) n).metas.contains ⟨next.term⟩ = false := by
+      cases hc : (groupZPow G (.metaVar y) n).metas.contains ⟨next.term⟩
+      · rfl
+      · have := metas_groupZPow y n _ (List.contains_iff_mem.mp hc)
+        have hy' := hlt y hy
+        rw [← this] at hy'
+        exact absurd hy' (Nat.lt_irrefl _)
+    have hop' : registry.theory.groups.any (·.op == G.op) = true :=
+      List.any_eq_true.mpr ⟨G, hG, by simp⟩
+    simp only [checkChangeVarReduction, hxk, hsk, hop', Bool.not_false, Bool.and_self,
+      ↓reduceIte] at h
+    split at h
+    · rename_i heq
+      have := congrArg List.length (beq_iff_eq.mp heq)
+      simp [Supply.case] at this
+    · cases h
+  · obtain ⟨hcmp, hg, hor, x, rfl, hx⟩ := openEq_of_linearMove_root hlaw hm rfl
+    have hexab : ctx.any (isEquationOf l' r') = true := by
+      obtain ⟨c, hc, he⟩ := hex
+      refine List.any_eq_true.mpr ⟨c, hc, ?_⟩
+      rcases hor with h | h <;> cases h
+      · exact he
+      · simp only [isEquationOf, Bool.or_eq_true] at he ⊢
+        exact he.symm
+    have hck : registry.theory.groups.any (fun G' => registry.theory.torsionFree G' &&
+        openEq registry.theory (G'.divP l' r') (G'.powP (G'.divP (.metaVar x) b) g)) = true :=
+      List.any_eq_true.mpr ⟨G, hG, by simp [htf, hcmp]⟩
+    simp only [checkRootReduction, decide_eq_true hg, hexab, hck, Bool.and_self,
+      ↓reduceIte] at h
+    split at h
+    · rename_i heq
+      obtain ⟨s, hs⟩ := toNormal_eqTerm_metaVar registry.theory x b
+      have hexab' : ∃ c ∈ ctx, isEquationOf l' r' c = true := List.any_eq_true.mp hexab
+      obtain ⟨hlx, hrx⟩ := hsides x hx
+      refine cons_filter_ne hexab' (a := Constraint.eqTerm (.metaVar x) s) ?_ ?_
+      · rcases hor with h | h <;> cases h <;>
+          simp [isEquationOf, Constraint.eqTerm, Ne.symm hlx, Ne.symm hrx]
+      · have := beq_iff_eq.mp heq
+        simpa [Supply.case, hs] using this
+    · cases h
 
 end Tamalean.Core.Refutation.Search

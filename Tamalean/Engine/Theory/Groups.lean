@@ -47,8 +47,9 @@ the theory below does (`DegreeLaw.of_layer`).
 **Torsion-freeness** (`SymbolGroup.TorsionFree`): a positive power of a term is the unit only
 where the term is.  With it, an equation `zᵍ = dᵍ` has the one solution `z = d`: the root that an
 equation whose metavariables all have coefficients other than `±1` (`?x·?x = ~a·~a`) needs.  A
-carrier records which of its groups are torsion-free (`GTheory.torsionFree`); no move takes such a
-root yet.
+carrier records which of its groups are torsion-free (`GTheory.torsionFree`), and the root of an
+equation in such a group is a step of the checker (`Reduction.root`), with the change of variables
+that brings an equation to one (`Reduction.changeVar`).
 
 Only a normalizer is mentioned, so it sits in the engine, below the carrier, and a theory's group
 is in the theory's library.
@@ -112,6 +113,11 @@ structure Law (nrm : GTerm TSig → GTerm TSig) (G : SymbolGroup TSig) : Prop wh
 def powT (G : SymbolGroup TSig) (a : GTerm TSig) : Nat → GTerm TSig
   | 0 => G.unitT
   | n + 1 => G.mulT a (G.powT a n)
+
+/-- The `n`-th power of a pattern: the unit for `0`, and `a · aⁿ` above (`powT` of patterns). -/
+def powP (G : SymbolGroup TSig) (a : GTermPattern TSig) : Nat → GTermPattern TSig
+  | 0 => .func G.unit []
+  | n + 1 => .func G.op [a, G.powP a n]
 
 /-- The pattern is an application of a symbol of the group. -/
 def headed (G : SymbolGroup TSig) : GTermPattern TSig → Bool

@@ -348,6 +348,21 @@ inductive Reduction (Sig : GProtocolSignature) where
   (`Checker.checkNameTermReduction`): `isFresh(?x·?y)` becomes `isFresh(?k)` and `?x·?y = ?k`,
   which `solveFor` then solves.  Sound on every trace, for every carrier. -/
   | nameTerm (c : GTermCondition Sig.toGTermSignature)
+  /-- **Change a variable in a group**: `f` is the operation of a group the carrier records.  One
+  case: the context with the definition `?x = f(?k, s)`, at `?k` the next metavariable of the
+  supply, which every value of `?x` meets with `?k = ?x · s⁻¹` (`Checker.checkChangeVarReduction`).
+  A step of Euclid's algorithm on the coefficients of an equation in the group: `?x = ?k·?y⁻¹`
+  takes `?x·?x·?y·?y·?y = ~a` to `?k·?k·?y = ~a`, which `solveFor` solves for `?y`.  Tamarin meets
+  no such equation: it unifies exponents modulo AC after the variants of the rules.  Sound on every
+  trace, for every carrier and every group it records with its law. -/
+  | changeVar (x : TermMetaId) (f : Sig.FunSym) (s : Sig.GTermPattern)
+  /-- **The root of an equation in a group**: the context has the equation `l = r`, in either
+  orientation, `g` is positive, and `l · r⁻¹` and `(a · b⁻¹)ᵍ` are equal modulo the theory in a
+  group the carrier records as torsion-free (`GTheory.torsionFree`), compared as open terms
+  (`openEq`).  One case: the context with the equation replaced by `a = b`, which implies it back
+  (`Checker.checkRootReduction`): `?x·?x = ~a·~a` becomes `?x = ~a`.  Sound on every trace, for
+  every carrier and every torsion-free group it records. -/
+  | root (l r a b : Sig.GTermPattern) (g : Nat)
   /-- **The variants of a definition**: the context has the equation of the metavariable `?x`
   with `t`, in either orientation, and `t` resolves, by the definitions of the context without
   that equation, to an application `f(args)` of a symbol with a table of variants in the carrier

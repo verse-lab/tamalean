@@ -456,6 +456,13 @@ the head move for bare `chase`, or swept by `saturate`). -/
   | .nameTerm c =>
       let t := match c with | .isFresh t | .isConst t => t
       ("", s!"name {pr.pat t} by a new variable, for {pr.cond c}")
+  | .changeVar x f s =>
+      -- the metavariable as it is written, as for `substitute`
+      let v := (Printer.plain : Printer Sig).pat (.metaVar x)
+      ("", s!"change the variable {v} in the group: {v} = \
+        {(Printer.plain : Printer Sig).pat (.func f [.metaVar ⟨0⟩, s])}, at a new variable for ?0")
+  | .root l r a b g =>
+      ("", s!"take the {g}-th root of {pr.pat l} = {pr.pat r}: {pr.pat a} = {pr.pat b}")
   | .defVariants x t =>
       -- the metavariable as it is written, as for `substitute`
       let v := (Printer.plain : Printer Sig).pat (.metaVar x)

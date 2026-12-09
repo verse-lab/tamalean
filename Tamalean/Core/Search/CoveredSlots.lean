@@ -2372,6 +2372,14 @@ theorem checkReductionFromR_covered (registry : GRuleRegistry Sig) [RegistryEvid
         have h' : checkNameTermReduction registry next ctx c = some cases := h
         rw [nameTerm_eq_none registry hg] at h'
         cases h'
+    | changeVar x f s =>
+        have h' : checkChangeVarReduction registry next ctx x f s = some cases := h
+        rw [changeVar_eq_none registry hg] at h'
+        cases h'
+    | root l r a b g =>
+        have h' : checkRootReduction registry next ctx l r a b g = some cases := h
+        rw [root_eq_none registry hg] at h'
+        cases h'
     | defVariants x t =>
         have h' : checkDefVariantsReduction registry next ctx x t = some cases := h
         rw [defVariants_eq_none registry hv] at h'

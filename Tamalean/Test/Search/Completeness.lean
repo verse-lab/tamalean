@@ -2477,8 +2477,10 @@ open Tamalean.Core.Refutation.Checker Tamalean.Core.Refutation.SolvedForm
 variable {Sig : GProtocolSignature}
 
 /-- The cases that leave a sorted metavariable defined by a group term unsolved, as main states
-them before the search decomposed an equation between pairs that hides a group definition: with
-`unequated`, a definition read off an equation between argument-wise applications. -/
+them before the search decomposed an equation between pairs that hides a group definition, and
+before the linear moves in a torsion-free group: with `unequated`, a definition read off an equation
+between argument-wise applications, and with `coefficients` read without the premise that the
+search has no linear move on the equation. -/
 inductive MainGroupUnsolved (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (x : TermMetaId)
     (t : Sig.GTermPattern) : Prop where
   | unequated : (¬ ∃ d ∈ ctx, isEquationOf t (.metaVar x) d = true) →
@@ -2512,14 +2514,15 @@ inductive MainSortResidual (registry : GRuleRegistry Sig) (ctx : Ctx Sig) :
         ∃ v ∈ V.cases, (variantArgHead registry.theory v v.result).isSome = false) →
       MainSortResidual registry ctx c
 
-/-- Each narrowed case of an unsolved group definition is one of main's: the narrowing only drops
-`unequated`. -/
+/-- Each narrowed case of an unsolved group definition is one of main's: the narrowing drops
+`unequated`, and adds to `coefficients` only the premise that the search has no linear move on the
+equation in a torsion-free group (`linearMove`). -/
 theorem MainGroupUnsolved.of_narrowed {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
     {x : TermMetaId} {t : Sig.GTermPattern} (h : GroupUnsolved registry ctx x t) :
     MainGroupUnsolved registry ctx x t := by
   cases h with
   | arity G h₁ h₂ h₃ => exact .arity G h₁ h₂ h₃
-  | coefficients h₁ => exact .coefficients h₁
+  | coefficients h₁ _ => exact .coefficients h₁
 
 /-- Each narrowed residual case of a sort condition is one of main's. -/
 theorem MainSortResidual.of_narrowed {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
@@ -2531,7 +2534,8 @@ theorem MainSortResidual.of_narrowed {registry : GRuleRegistry Sig} {ctx : Ctx S
 
 /-- **The gap `sort` as main stated it gives the narrowed one**: the narrowing drops the case
 `unequated` of an unsolved group definition, a definition read off an equation between
-argument-wise applications, which the search now decomposes. -/
+argument-wise applications, which the search now decomposes, and adds to the case `coefficients`
+the premise that the search has no linear move on the equation in a torsion-free group. -/
 example {registry : GRuleRegistry Sig}
     (old : ∀ {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig}
       {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
@@ -2634,7 +2638,8 @@ application where that check stops below the root is a move; adds to the case `c
 premises that the irreducible pattern after the definitions is no open normal form, that its head
 has a table, and that the normal-form conditions leave a residual case (`SubstitutedResidual`); and
 drops from the case `sorted` the unsolved group definition read off an equation between
-argument-wise applications. -/
+argument-wise applications, and the one on whose equation the search has a linear move in a
+torsion-free group. -/
 example {registry : GRuleRegistry Sig}
     (old : ∀ {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig}
       {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
@@ -3060,7 +3065,8 @@ theorem MainReducibleResidual.of_narrowed {registry : GRuleRegistry Sig}
 /-- **The gap `reducible` as main stated it gives the narrowed one**: the narrowing adds a
 premise to the residual case `unnormal`, that a case of the table has an argument pattern not at
 heads that renaming keeps, and drops from the case `sorted` the unsolved group definition read
-off an equation between argument-wise applications. -/
+off an equation between argument-wise applications, and the one on whose equation the search has a
+linear move in a torsion-free group. -/
 example {registry : GRuleRegistry Sig}
     (old : ∀ {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig}
       {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
@@ -3195,7 +3201,11 @@ run_meta do
       ``tabled_of_sameValue, ``equation_residual,
       ``OpenReachable.kdFreshNamed_of_trace,
       ``Tamalean.Core.Refutation.SolvedForm.normPat_freshFree_of_eval,
-      ``Tamalean.Core.Refutation.SolvedForm.SolvedLaid.kdFreshNamed] do
+      ``Tamalean.Core.Refutation.SolvedForm.SolvedLaid.kdFreshNamed,
+      ``acceptedMoves_ne_nil_of_linearMove,
+      ``openEq_of_linearMove_root, ``Tamalean.Core.Refutation.Checker.changeVar_extends,
+      ``Tamalean.Core.Refutation.Checker.root_extends, ``root_replaced,
+      ``changeVar_decomposition] do
     for ax in ← collectAxioms thm do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains ax do
         throwError "{thm} depends on the axiom {ax}"

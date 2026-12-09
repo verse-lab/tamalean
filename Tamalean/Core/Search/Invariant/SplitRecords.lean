@@ -458,10 +458,10 @@ theorem splitsHeld_substituteSlot {T : GTheory Sig} {ctx : Ctx Sig} {s t : TimeM
 /-! ## Every case of a move -/
 
 /-- **The reduction replaces constraints of its context** (`Replaced`): the solution of a group
-equation, the evaluation of a definition or of a sort condition by variants, and the naming of a
-group term. -/
+equation, the root of one in a torsion-free group, the evaluation of a definition or of a sort
+condition by variants, and the naming of a group term. -/
 def _root_.Tamalean.Core.Refutation.Reduction.isReplacement : Reduction Sig → Bool
-  | .solveFor _ _ _ _ | .defVariants _ _ | .sortVariants _ | .nameTerm _ => true
+  | .solveFor _ _ _ _ | .root _ _ _ _ _ | .defVariants _ _ | .sortVariants _ | .nameTerm _ => true
   | _ => false
 
 /-- **A case of a move that keeps the recorded splits as they are**: pieces in front of the
@@ -558,6 +558,14 @@ theorem checkReductionFromG_kept (registry : GRuleRegistry Sig) [RegistryEvidenc
       simp only [checkReductionFromR] at h
       have h' : checkNameTermReduction registry next ctx c = some cases := h
       exact fun c hc => .inr (.inl ⟨rfl, nameTerm_replaced registry h' c hc⟩)
+  | root l r a b g =>
+      simp only [checkReductionFromR] at h
+      have h' : checkRootReduction registry next ctx l r a b g = some cases := h
+      exact fun c hc => .inr (.inl ⟨rfl, root_replaced registry hr h' c hc⟩)
+  | changeVar x f s =>
+      simp only [checkReductionFromR] at h
+      have h' : checkChangeVarReduction registry next ctx x f s = some cases := h
+      exact d (changeVar_decomposition registry hr h')
   | freshUnique n =>
       simp only [checkReductionFromR] at h; exact d (freshUnique_decomposition registry h)
   | openExistsAction φ =>

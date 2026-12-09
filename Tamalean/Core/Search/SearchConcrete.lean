@@ -569,21 +569,150 @@ theorem dac_of_groupSolveMove? {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {n
     · cases h
   · cases h
 
-/-- The naming of a sorted group term supplies no data of its own: it names the term of a sort
-condition of the context (`nameTermMoves`). -/
-theorem dac_of_nameTermMove? {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {next : Supply}
-    {m : Reduction Sig × List (Supply × Ctx Sig)}
-    (h : nameTermMove? registry ctx next = some m) :
-    m.1.dataPasses (.concrete test) = true := by
-  unfold nameTermMove? at h
-  obtain ⟨r, -, h⟩ := List.exists_of_findSome?_eq_some h
-  cases r <;> simp only at h <;> try cases h
+/-! ## The data of the linear moves in a group -/
+
+section LinearShapes
+
+variable {P : ShapeTest Sig} {G : SymbolGroup Sig.toGTermSignature}
+
+/-- A power of a pattern that passes a test passes it, where the group's operation does. -/
+theorem groupPow1_passes (hop : P.app G.op 2 = true) {p : Sig.GTermPattern}
+    (hp : p.passes P = true) : ∀ n, (groupPow1 G p n).passes P = true
+  | 0 => hp
+  | n + 1 => by
+      simp [groupPow1, GTermPattern.passes_func, hop, hp, groupPow1_passes hop hp n]
+
+/-- A power of a pattern that passes a test passes it, where the group's operation and inverse
+do. -/
+theorem groupZPow_passes (hop : P.app G.op 2 = true)
+    (hinv : ∀ i, G.inv = some i → P.app i 1 = true) {p : Sig.GTermPattern}
+    (hp : p.passes P = true) (n : Int) : (groupZPow G p n).passes P = true := by
+  unfold groupZPow
+  split
+  · refine groupPow1_passes hop ?_ _
+    split
+    · rename_i i hi
+      simp [GTermPattern.passes_func, hinv i hi, hp]
+    · exact hp
+  · exact groupPow1_passes hop hp _
+
+/-- A product of powers of patterns that pass a test passes it. -/
+theorem groupProd_passes (hop : P.app G.op 2 = true)
+    (hinv : ∀ i, G.inv = some i → P.app i 1 = true) :
+    ∀ (a : Sig.GTermPattern × Int) (rest : List (Sig.GTermPattern × Int)), a.1.passes P = true →
+      (∀ e ∈ rest, e.1.passes P = true) → (groupProd G a rest).passes P = true
+  | a, [], ha, _ => groupZPow_passes hop hinv ha _
+  | a, b :: rest, ha, hr => by
+      have h1 := groupZPow_passes hop hinv ha a.2
+      have h2 := groupProd_passes hop hinv b rest (hr b List.mem_cons_self) fun e he =>
+        hr e (List.mem_cons_of_mem _ he)
+      simp [groupProd, GTermPattern.passes_func, hop, h1, h2]
+
+/-- An atom read off with its coefficient is an atom of the pattern. -/
+theorem mem_atomsP_of_mem_groupCoefs {p : Sig.GTermPattern} {e : Sig.GTermPattern × Int}
+    (h : e ∈ groupCoefs G p) : e.1 ∈ G.atomsP p := by
+  unfold groupCoefs at h
+  obtain ⟨a, ha, rfl⟩ := List.mem_map.mp (List.mem_filter.mp h).1
+  exact List.mem_eraseDups.mp ha
+
+/-- **The data of a linear move pass a test**, where the group's operation and inverse pass it,
+the normal form of the equation's quotient does, and the normal form of the unit the root writes
+does: a change of variables supplies the operation and a power of a metavariable, a root a
+metavariable and a product of powers of the atoms of that normal form. -/
+theorem linearMove_dataPasses {T : GTheory Sig} (hop : P.app G.op 2 = true)
+    (hinv : ∀ i, G.inv = some i → P.app i 1 = true) {l r : Sig.GTermPattern}
+    (hn : (normPat T (G.divP l r)).passes P = true)
+    (hunit : ∀ x : TermMetaId,
+      (normPat T (G.divP (.metaVar x) (.metaVar x))).passes P = true)
+    {sorted defined : TermMetaId → Bool} {m : Reduction Sig}
+    (h : linearMove T sorted defined G l r = some m) : m.dataPasses P = true := by
+  have hatom : ∀ e ∈ groupCoefs G (normPat T (G.divP l r)), e.1.passes P = true := fun e he =>
+    atomsP_passes G _ hn _ (mem_atomsP_of_mem_groupCoefs he)
+  unfold linearMove at h
+  dsimp only at h
   split at h
-  · split at h
-    · cases h
-    · cases h
-      rfl
   · cases h
+  split at h
+  · cases h
+    simp [Reduction.dataPasses, hop,
+      groupZPow_passes hop hinv (GTermPattern.passes_metaVar (P := P) _)]
+  · rename_i x g _
+    have hb : (linearRootTerm T G x g
+        (linearOthers sorted (groupCoefs G (normPat T (G.divP l r))))).passes P = true := by
+      have ho : ∀ e ∈ linearOthers sorted (groupCoefs G (normPat T (G.divP l r))),
+          e.1.passes P = true := fun e he => hatom e (List.mem_filter.mp he).1
+      generalize linearOthers sorted (groupCoefs G (normPat T (G.divP l r))) = os at ho
+      match os, ho with
+      | [], _ => exact hunit x
+      | o :: os, ho =>
+          exact groupProd_passes hop hinv _ _ (ho o List.mem_cons_self) fun e he => by
+            obtain ⟨e', he', rfl⟩ := List.mem_map.mp he
+            exact ho e' (List.mem_cons_of_mem _ he')
+    split at h
+    · cases h
+    split at h <;> cases h <;> simp [Reduction.dataPasses, hb]
+  · cases h
+
+/-- A linear move is one of an equation of the context, in a group of the carrier. -/
+theorem mem_linearMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {m : Reduction Sig}
+    (h : m ∈ linearMoves registry ctx) :
+    ∃ G ∈ registry.theory.groups, ∃ l r, (l, r) ∈ eqTermList ctx ∧
+      ∃ sorted defined, linearMove registry.theory sorted defined G l r = some m := by
+  unfold linearMoves at h
+  dsimp only at h
+  split at h
+  · cases h
+  obtain ⟨G, hG, h⟩ := List.mem_flatMap.mp h
+  obtain ⟨⟨l, r⟩, hlr, h⟩ := List.mem_filterMap.mp h
+  split at h
+  · exact ⟨G, (List.mem_filter.mp hG).1, l, r, (List.mem_filter.mp hlr).1, _, _, h⟩
+  · cases h
+
+end LinearShapes
+
+/-- **The linear moves and the naming supply data without a public name with a prime**, over a
+carrier with the shape law, on a context that passes the scope's tests: the naming supplies no
+data of its own, and a linear move powers of atoms of a normal form of a quotient of the sides
+of an equation of the context (`linearMove_dataPasses`, `normPat_kept`). -/
+theorem dac_of_nameTermMove? {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {next : Supply}
+    {m : Reduction Sig × List (Supply × Ctx Sig)} (hlaw : registry.theory.ShapeLaw)
+    (hd : Passes ShapeTest.scope ctx) (h : nameTermMove? registry ctx next = some m) :
+    m.1.dataPasses (.concrete GTerm.unprimed) = true := by
+  unfold nameTermMove? at h
+  obtain ⟨r, hr, h⟩ := List.exists_of_findSome?_eq_some h
+  have hm : m.1 = r := by
+    cases r <;> simp only at h <;> try cases h
+    all_goals
+      split at h
+      · split at h
+        · cases h
+        · cases h; rfl
+      · cases h
+  rw [hm]
+  rcases List.mem_append.mp (List.mem_filter.mp hr).1 with hr | hr
+  · obtain ⟨G, hG, l, r', hlr, sorted, defined, hm⟩ := mem_linearMoves hr
+    have he := hd.kept _ (eq_mem_of_mem_eqTermList hlr)
+    simp only [Constraint.passes, NNFFormula.passes, FormulaAtom.toTrace, TraceFormula.passes,
+      Bool.and_eq_true] at he
+    obtain ⟨hop, hinv⟩ := hlaw.groups G hG
+    have hdiv : ∀ a b : Sig.GTermPattern, a.passes ShapeTest.kept = true →
+        b.passes ShapeTest.kept = true → (G.divP a b).passes ShapeTest.kept = true := by
+      intro a b ha hb
+      unfold SymbolGroup.divP
+      cases hi : G.inv with
+      | none => simp [GTermPattern.passes_func, hop, ha, hb]
+      | some i =>
+          simp only [hi, Option.all_some, Bool.not_eq_eq_eq_not, Bool.not_true] at hinv
+          simp [GTermPattern.passes_func, hop, hinv, ha, hb]
+    exact linearMove_dataPasses rfl (fun _ _ => rfl)
+      (unprimed_of_kept (normPat_kept hlaw (hdiv _ _ he.1 he.2)))
+      (fun x => unprimed_of_kept (normPat_kept hlaw (hdiv _ _ rfl rfl))) hm
+  · unfold nameTermMoves at hr
+    dsimp only at hr
+    split at hr
+    · cases hr
+    · obtain ⟨_, -, rfl⟩ := List.mem_map.mp hr
+      rfl
 
 theorem dac_of_evaluationMove? {registry : GRuleRegistry Sig}
     {ctx : Ctx Sig} {next : Supply} {m : Reduction Sig × List (Supply × Ctx Sig)}
@@ -947,7 +1076,7 @@ theorem dac_of_mem_rankedMoves {registry : GRuleRegistry Sig}
       (fun _ _ hr _ => dac_of_saturationStep? hlaw hd hr) hm'
   · refine of_mem_acrossTierMoves
       (Q := fun m => m.1.dataPasses (.concrete GTerm.unprimed) = true) ?_
-      (fun _ hm => dac_of_nameTermMove? hm) (fun _ hm => dac_of_evaluationMove? hm)
+      (fun _ hm => dac_of_nameTermMove? hlaw hd hm) (fun _ hm => dac_of_evaluationMove? hm)
       (fun _ _ hr _ => dac_of_saturationStep? hlaw hd hr) h
     intro r m hm hr
     rw [searchAccept_fst hm]

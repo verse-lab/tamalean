@@ -4,6 +4,7 @@ public import Tamalean.Core.Search.Invariant.Decompositions
 public import Tamalean.Core.Search.Invariant.Shape
 public import Tamalean.Core.Search.ReachedSound
 import Tamalean.Core.Proof.Checker.SolveForSound
+import Tamalean.Core.Proof.Checker.GroupMovesSound
 import Tamalean.Core.Proof.Checker.DefVariantsSound
 import Tamalean.Core.Proof.Constraints.OpenEqualitySound
 import Tamalean.Core.Proof.Constraints.IrreducibleSound
@@ -15,11 +16,13 @@ import Tamalean.Core.Proof.Checker.RedundancyCheckerSound
 /-!
 # The reductions of an equational theory that replace a constraint
 
-Four reductions of an equational theory drop a constraint of their context and put in front what
+Five reductions of an equational theory drop a constraint of their context and put in front what
 implies it (`Replaced`, `ReplaceFits`):
 
 * `solveFor l r x t` replaces the equation `l = r` of a group by the definition `?x = t`, which
   implies it back by the group's law (`solveFor_replaced`);
+* `root l r a b g` replaces the equation `l = r` of a torsion-free group by its root `a = b`,
+  which implies it back by the group's law (`root_replaced`);
 * `defVariants x t` replaces the definition of `?x` by `t` by the case of a variant of the
   application `t` resolves to, by the definitions of the context it keeps
   (`defVariants_replaced`);
@@ -417,6 +420,52 @@ theorem solveFor_replaced (registry : GRuleRegistry Sig) {next : Supply} {ctx : 
       · exact (eqTerm_holds_iff registry _ _ _ _ _).mpr hlr
       · exact (eqTerm_holds_iff registry _ _ _ _ _).mpr hlr.symm }
 
+/-- **`root` replaces an equation of a torsion-free group by its root**: the root implies the
+equation back by the group's law (`SymbolGroup.Law.pow_unit`), and its sides pass the shape tests
+of the scope where the reduction's data do (`Reduction.dataPasses`). -/
+theorem root_replaced (registry : GRuleRegistry Sig) {next : Supply} {ctx : Ctx Sig}
+    {l r a b : Sig.GTermPattern} {g : Nat} {cases : List (Supply × Ctx Sig)}
+    (hd : (Reduction.root l r a b g).dataPasses ShapeTest.scope = true)
+    (h : checkRootReduction registry next ctx l r a b g = some cases) :
+    ∀ c ∈ cases, Replaced registry ctx c.2 := by
+  obtain ⟨rfl, -, n, rfl, G, hG, -, hcmp⟩ := checkRootReduction_cases h
+  have hlaw := (registry.theory.groups_sound G hG).1
+  have hcg : SymbolGroup.Congruence registry.theory.normTerm := registry.theory.normFunc_congr
+  -- the root implies the equation it replaces
+  have hback : ∀ θ : Sig.TermValuation,
+      registry.theory.normTerm (a.eval θ) = registry.theory.normTerm (b.eval θ) →
+      registry.theory.normTerm (l.eval θ) = registry.theory.normTerm (r.eval θ) := fun θ hab =>
+    hlaw.eq_of_div_eq_unit hcg
+      ((hcmp θ).trans (hlaw.pow_unit hcg (hlaw.div_eq_unit hcg hab) (n + 1)))
+  intro c hc
+  rw [List.mem_singleton.mp hc]
+  refine ⟨[Constraint.eqTerm a b].map (Constraint.toNormal registry.theory),
+    fun c => !isEquationOf l r c, rfl, ReplaceFits.map_toNormal ?_,
+      Ctx.normal_map_toNormal _ _⟩
+  have hkeep : ∀ c, (!isEquationOf l r c) = false → isEquationOf l r c = true := by simp
+  exact {
+    dropped := fun c _ hk => by
+      rcases isEquationOf_cases (hkeep c hk) with rfl | rfl <;> exact .inl rfl
+    positive := fun c _ hk _ => by
+      rcases isEquationOf_cases (hkeep c hk) with rfl | rfl <;> exact ⟨_, _, rfl⟩
+    added := fun c hc => by rw [List.mem_singleton.mp hc]; exact .inl rfl
+    shape := fun _ c hc => by
+      rw [List.mem_singleton.mp hc, Constraint.passes_eqTerm]
+      simpa [Reduction.dataPasses] using hd
+    solves := fun θ hθ a' b' hab => by
+      cases hk : isEquationOf l r (Constraint.formula (.atom true (.mEq a' b')))
+      · exact hθ a' b' (List.mem_cons_of_mem _ (List.mem_filter.mpr ⟨hab, by simp [hk]⟩))
+      · exact eq_of_isEquationOf hk (hback θ (hθ _ _ List.mem_cons_self))
+    sortsKept := fun _ _ hk => by
+      rcases isEquationOf_cases (hkeep _ hk) with h | h <;> simp [Constraint.eqTerm] at h
+    normal := fun c hc => by rw [List.mem_singleton.mp hc]; rfl
+    tabled := fun c hc => by rw [List.mem_singleton.mp hc]; trivial
+    realizes := fun hall d _ hk => by
+      have hlr := hback _ (eqs_of_holds hall _ _ List.mem_cons_self)
+      rcases isEquationOf_cases (hkeep d hk) with rfl | rfl
+      · exact (eqTerm_holds_iff registry _ _ _ _ _).mpr hlr
+      · exact (eqTerm_holds_iff registry _ _ _ _ _).mpr hlr.symm }
+
 /-- The arguments of an application that passes a test pass it. -/
 theorem args_passes_of_func {P : ShapeTest Sig} {f : Sig.FunSym} {args : List Sig.GTermPattern}
     (h : (GTermPattern.func f args).passes P = true) : ∀ a ∈ args, a.passes P = true := by
@@ -768,6 +817,12 @@ theorem checkReductionFrom_decomposition (registry : GRuleRegistry Sig) [Registr
   | nameTerm c =>
       have h' : checkNameTermReduction registry next ctx c = some cases := h
       exact fun c' hc => .inr (.inr (nameTerm_replaced registry h' c' hc))
+  | root l r a b g =>
+      have h' : checkRootReduction registry next ctx l r a b g = some cases := h
+      exact fun c hc => .inr (.inr (root_replaced registry hr h' c hc))
+  | changeVar x f s =>
+      have h' : checkChangeVarReduction registry next ctx x f s = some cases := h
+      exact d (changeVar_decomposition registry hr h')
   | kuImplicit _ _ | kuUnique _ _ _ | kdUnique _ _ _ | kdBeforeKu _ _ _
   | constructionNormal _ => cases h
   | freshUnique n => exact d (freshUnique_decomposition registry h)

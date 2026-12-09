@@ -559,8 +559,9 @@ test, as the saturation's. -/
 
 /-- **The moves of every goal tier, at once**, for a heuristic that ranks across tiers
 (`Heuristic.acrossTiers`): Tamarin has no tiers, and ranks every open goal.  In the search's own
-order: the splits of equations (`splitGoals`), the chases, the naming of a sorted group term
-(`nameTermMove?`), the evaluation of a term by the variants of its symbol, the instance past
+order: the splits of equations (`splitGoals`), the chases, the linear moves in a group and the
+naming of a sorted group term (`nameTermMove?`), the evaluation of a term by the variants of its
+symbol, the instance past
 `reuseChainBound`, and every move of the later tiers that is no chase, once each
 (`laterTierMoves`, each reading of the context once: `laterTierMovesFast`).  The heuristic
 orders them (`orderGoalMoves`). -/
@@ -586,7 +587,7 @@ gives (`goalMovesAcross`), each with them.  What the completeness statements rea
 that keeps the tiers: the search takes a move of a tier only where no earlier tier has one it
 takes.  In this order:
 * the splits of equations (`splitGoals`) and the chases (`chaseMoves`);
-* the naming of a sorted group term (`nameTermMove?`);
+* the linear moves in a group and the naming of a sorted group term (`nameTermMove?`);
 * the splits by the variants of a symbol (`variantEquationMoves`);
 * the evaluation of a term by the variants of its symbol (`evaluationMove?`);
 * the moves for a leaf that is not yet a trace (`completionMoves`);
@@ -830,7 +831,8 @@ def sortedTermView (sigil : TermMetaId → String) : Sig.GTermPattern → TermVi
 /-- **The goal the move `r` answers at `ctx`**, as a heuristic reads it, with its terms read by
 `tv`: the fact of a premise it solves, the action whose origin it finds, a chain, a split, or its
 kind.  The naming of a sorted group term is no goal of Tamarin's, whose unification answers a sort
-condition on a product (`nameTermMove?`): it has its kind. -/
+condition on a product (`nameTermMove?`), nor are a change of variables and a root in a group,
+which Tamarin's unification of exponents makes: each has its kind. -/
 def moveGoalViewWith (tv : Sig.GTermPattern → TermView) (ctx : Ctx Sig) :
     Reduction Sig → GoalView
   | .solvePremise t l =>
@@ -856,6 +858,8 @@ def moveGoalViewWith (tv : Sig.GTermPattern → TermView) (ctx : Ctx Sig) :
   | .openExistsAction _ | .openExistsFormula _ | .openExistsMsg _ => .other "exists"
   | .instantiate .. => .other "instantiate"
   | .nameTerm _ => .other "nameTerm"
+  | .changeVar .. => .other "changeVar"
+  | .root .. => .other "root"
   | _ => .other "other"
 
 /-- The goal the move `r` answers at `ctx`, with its terms as `termView` reads them
@@ -913,7 +917,7 @@ def goalAge (ctx : Ctx Sig) (r : Reduction Sig) : Nat :=
             ms.contains a && ms.contains b
         | _ => false
     | .splitAtoms l r | .variants l r | .irreducibleEq l r _ _ | .solveFor l r _ _
-    | .splitGroupAtoms l r _ _ => pos (eqn l r)
+    | .splitGroupAtoms l r _ _ | .root l r _ _ _ => pos (eqn l r)
     | .defVariants x t => pos (eqn (.metaVar x) t)
     | .sortVariants c | .nameTerm c => pos (· == .termCondition c)
     | .splitNotBefore i j => pos (· == .formula (.atom false (.tLt i j)))
@@ -1285,6 +1289,9 @@ such steps in a row (`Memo.freeRun`). -/
   -- new metavariable.  What bounds a run of free steps, this one among them, is `freeRunBound`
   -- (the check above); the search is a total function by it
   | .nameTerm _ => true
+  -- and the root of an equation in a group (`nameTermMove?`): it replaces an equation of the
+  -- context by its root, and adds no metavariable.  A change of variables adds one, and costs fuel
+  | .root _ _ _ _ _ => true
   | _ => false
 
 /-- **The path's bookkeeping after the move `r`** at `ctx`, whose supply is `next`: what the move
@@ -1390,6 +1397,8 @@ end
   | .solveFor _ _ _ _ => "solveFor"
   | .splitGroupAtoms _ _ _ _ => "splitGroupAtoms"
   | .nameTerm _ => "nameTerm"
+  | .changeVar _ _ _ => "changeVar"
+  | .root _ _ _ _ _ => "root"
   | .defVariants _ _ => "defVariants"
   | .sortVariants _ => "sortVariants"
   | .substituteSlot _ _ => "substituteSlot"
@@ -1671,6 +1680,8 @@ def respellReduction (x : TermMetaId) (t : Sig.GTermPattern) : Reduction Sig →
   | .splitGroupAtoms l r u v => .splitGroupAtoms (rp l) (rp r) (rp u) (rp v)
   | .nameTerm (.isFresh u) => .nameTerm (.isFresh (rp u))
   | .nameTerm (.isConst u) => .nameTerm (.isConst (rp u))
+  | .changeVar y f u => .changeVar (rm y) f (rp u)
+  | .root l r a b g => .root (rp l) (rp r) (rp a) (rp b) g
   | .defVariants y u => .defVariants (rm y) (rp u)
   | .sortVariants (.isFresh u) => .sortVariants (.isFresh (rp u))
   | .sortVariants (.isConst u) => .sortVariants (.isConst (rp u))

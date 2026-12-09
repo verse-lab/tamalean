@@ -1416,8 +1416,8 @@ omit [RegistryEvidence registry] in
 /-- **Equations whose pairs come from the context pass the test**: arguments of the two sides of
 an equation, of two actions, of two normal-form conditions, parameters of two nodes, parts of the
 two ends of a chain, after the definitions too, the equations of a variant's case, where the
-split's data and the tables pass it, and two atoms of an equation in a group, or their
-arguments. -/
+split's data and the tables pass it, two atoms of an equation in a group, or their
+arguments, and the definition a change of variables in a group adds, where its data pass it. -/
 theorem EqsFrom.passes (hdata : DataPass P) (hctx : Passes P ctx) (htab : TablesPass P registry)
     {b : Bool} {E : List (Sig.GTermPattern × Sig.GTermPattern)} (h : EqsFrom registry ctx b E) :
     ∀ e ∈ E, e.1.passes P = true ∧ e.2.passes P = true := by
@@ -1514,6 +1514,12 @@ theorem EqsFrom.passes (hdata : DataPass P) (hctx : Passes P ctx) (htab : Tables
       · intro e he
         exact ⟨GTermPattern.args_passes hu _ (List.of_mem_zip he).1,
           GTermPattern.args_passes hv _ (List.of_mem_zip he).2⟩
+  | changeVar hd =>
+      intro e he
+      rw [List.mem_singleton.mp he]
+      have h := hdata _ hd
+      simp only [Reduction.dataPasses, Bool.and_eq_true] at h
+      simp [GTermPattern.passes_func, h.1, h.2]
 
 omit [RegistryEvidence registry] in
 /-- **The unification a step of a rule that passes the test makes with its goal finds patterns

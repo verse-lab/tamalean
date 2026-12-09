@@ -272,6 +272,20 @@ theorem splitGroupAtoms_decomposition {l r u v : Sig.GTermPattern}
         List.mem_cons_self
   · cases h
 
+/-- **`changeVar`**: a change of variables in a group puts the definition of `?x` by the new
+`?k` times its term in front (`EqsFrom.changeVar`). -/
+theorem changeVar_decomposition {x : TermMetaId} {f : Sig.FunSym} {s : Sig.GTermPattern}
+    (hr : (Reduction.changeVar x f s).dataPasses ShapeTest.scope = true)
+    (h : checkChangeVarReduction registry next ctx x f s = some cases) :
+    ∀ c ∈ cases, Decomposed registry sources next ctx c := by
+  unfold checkChangeVarReduction at h
+  dsimp only at h
+  split at h
+  · cases h
+    exact Decomposed.one (.eqs true [(.metaVar x, .func f [.metaVar ⟨next.term⟩, s])]) rfl
+      (.changeVar hr)
+  · cases h
+
 /-- The instance of a universal adds its residual, in normal form. -/
 theorem instantiate_decomposition {φ : NNFFormula Sig} {σ : Bindings Sig} {ρ : List (TimeMetaId × TimeMetaId)}
     (hr : (Reduction.instantiate φ σ ρ).dataPasses ShapeTest.scope = true)

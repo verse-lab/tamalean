@@ -432,7 +432,7 @@ theorem groupSolveMove?_pruned {registry : GRuleRegistry Sig}
       · cases hr
   · cases hr
 
-/-- **The naming is checked**, with its pruned case. -/
+/-- **The linear moves and the naming are checked**, each with its pruned case. -/
 theorem nameTermMove?_pruned {registry : GRuleRegistry Sig} [RegistryEvidence registry]
     {D : CriteriaData Sig} {ctx : Ctx Sig}
     {next : Supply} {m : Reduction Sig × List (Supply × Ctx Sig)}
@@ -441,14 +441,15 @@ theorem nameTermMove?_pruned {registry : GRuleRegistry Sig} [RegistryEvidence re
   unfold nameTermMove? at h
   obtain ⟨r, -, hr⟩ := List.exists_of_findSome?_eq_some h
   cases r <;> simp only at hr <;> try cases hr
-  split at hr
-  · rename_i c hc
+  all_goals
     split at hr
+    · rename_i c hc
+      split at hr
+      · cases hr
+      · cases hr
+        simp only [prunedCasesR, checkReductionFromG, checkReductionFromR, checkReductionFrom, hc,
+          Option.map_some, filter_singleton_pruned]
     · cases hr
-    · cases hr
-      simp only [prunedCasesR, checkReductionFromG, checkReductionFromR, checkReductionFrom, hc,
-        Option.map_some, filter_singleton_pruned]
-  · cases hr
 
 /-- **The evaluation move is checked**, with its pruned cases: the fold keeps a move the checker
 accepts, with its cases, and the moves it folds over are no `solveAction`. -/
@@ -873,6 +874,14 @@ theorem Reduction.dataPasses_inf {P Q : ShapeTest Sig} {r : Reduction Sig}
       rw [GTermPattern.passes_inf, hP, hQ]
       rfl
   | variants l r =>
+      simp only [Reduction.dataPasses, Bool.and_eq_true] at hP hQ ⊢
+      rw [GTermPattern.passes_inf, GTermPattern.passes_inf, hP.1, hQ.1, hP.2, hQ.2]
+      exact ⟨rfl, rfl⟩
+  | changeVar x f s =>
+      simp only [Reduction.dataPasses, Bool.and_eq_true] at hP hQ ⊢
+      rw [GTermPattern.passes_inf, ShapeTest.inf_app, hP.1, hQ.1, hP.2, hQ.2]
+      exact ⟨rfl, rfl⟩
+  | root l r a b g =>
       simp only [Reduction.dataPasses, Bool.and_eq_true] at hP hQ ⊢
       rw [GTermPattern.passes_inf, GTermPattern.passes_inf, hP.1, hQ.1, hP.2, hQ.2]
       exact ⟨rfl, rfl⟩

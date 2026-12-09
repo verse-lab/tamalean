@@ -281,7 +281,10 @@ tables' argument patterns, which it reads).  Over
 every carrier, a sort condition at any head is closed, or the leaf has a move, outside the residual
 cases the gap `CarrierGaps.sort` names (`sort_residual`, `SortResidual`); the last of them, a head
 with arguments with neither a table nor a group, does not occur over WireGuard's carrier, nor
-does a group off the arities 2 and 1, which leaves a group definition unsolved (below). -/
+does a group off the arities 2 and 1, which leaves a group definition unsolved (below).  The
+exponents' group is torsion-free (below), so a group definition whose unsorted metavariables have
+coefficients other than `±1` is a residual case only where the search has no linear move on it
+(`GroupUnsolved.coefficients`). -/
 
 /-- **WireGuard's carrier has what the progress cases at the ground equation's heads read**
 (`GroundHeads.of_addGroundB`, emitted by the frontend), with the builtin's five symbols as the
@@ -396,6 +399,13 @@ example : ∀ f : Fun, protocolSig.isDestructor f = false → registry.theory.ar
 (`GroupUnsolved.arity`): the exponents' group has a binary operation and a unary inverse. -/
 example : ∀ G ∈ registry.theory.groups, protocolSig.funArity G.op = 2 ∧
     ∀ i, G.inv = some i → protocolSig.funArity i = 1 := by
+  decide +kernel
+
+/-- **The exponents' group is torsion-free**, through the layers of the model's equations
+(`GTheory.torsionFree`): the search's linear moves apply to it, so a residual case
+`GroupUnsolved.coefficients` on WireGuard is one where the search has no linear move on the
+equation (`linearMove`), not one where no unsorted metavariable has coefficient `±1`. -/
+example : registry.theory.groups.map registry.theory.torsionFree = [true] := by
   decide +kernel
 
 /-- Why the base's heads are excluded from the clash of the ground equation's constant
