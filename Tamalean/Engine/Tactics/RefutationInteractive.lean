@@ -125,12 +125,15 @@ changing one option (`tamalean.timePhases` logs the time of each).
   same soundness theorem applied to the checker's result, which an axiom records.  A trace is
   checked so too.  Trusted besides: Lean's compiler, and the axiom `native_decide` adds for each
   use (`…._native.native_decide.ax_…`, the counterpart of `Lean.ofReduceBool` in earlier Lean).
-  Every use logs a warning.
+  It logs no warning: setting the option says that the user trusts the compiler, and
+  `#print axioms` shows the axiom.
 * `"none"`: the search runs, its plan neither settled nor encoded, and where it finds a plan or a
   trace the goal is closed with `sorry`, so Lean warns that the declaration uses `sorry`.  It
   proves nothing.
 
-No theorem of the library may use `"native"` or `"none"` (CI rejects them outside their test).
+Only the theorems under `Tamalean/Examples/Native/` use `"native"`, and only those may depend
+on the axioms it adds (`scripts/guards/AxiomGate.lean`); `"none"` is used only in its test
+(`Test/Tactics/CheckModes.lean`).  CI rejects either option elsewhere.
 `check <plan>`, `check_open`, `refute_enter` and a step tactic's single reduction are checked by
 the kernel in every mode, and a leaf closed in Lean's context is a theorem the kernel checks. -/
 register_option tamalean.check : String := {
@@ -632,10 +635,8 @@ def mkMemForall (registry dt sig : Expr) (litCtxs pfs : Array Expr) : MetaM Expr
 /-- **The proof of `chk = true` under `tamalean.check "native"`**, for `chk` a closed Boolean,
 the check of what the search found (`what`: the check of a plan, `checkLeafPlan … = some leaves`
 decided, or of a trace): compiled code evaluates `chk`, as `native_decide` does
-(`Lean.Meta.nativeEqTrue`), and the axiom it adds records the result.  Logs the warning every use
-must carry, unless `warn` is off (the caller logs it). -/
-def nativeTrue (what : String) (chk : Expr) (warn : Bool := true) : MetaM Expr := do
-  if warn then logWarning "tamalean.check \"native\": this proof relies on the Lean compiler"
+(`Lean.Meta.nativeEqTrue`), and the axiom it adds records the result. -/
+def nativeTrue (what : String) (chk : Expr) : MetaM Expr := do
   match ← nativeEqTrue `native_decide chk with
   | .success prf => return prf
   | .notTrue =>
@@ -698,27 +699,22 @@ would evaluate, proved by compiled code instead (`nativeTrue`), its type `b = tr
 function it is applied to.  The proofs by a trace (`Witness.Tactic.closeWithWitness` and its
 forms) take their checks so. -/
 partial def nativeChecks (what : String) (pf : Expr) : MetaM Expr := do
-  logWarning "tamalean.check \"native\": this proof relies on the Lean compiler"
-  go pf
-where
-  /-- `nativeChecks` without the warning. -/
-  go (pf : Expr) : MetaM Expr := do
-    let fn := pf.getAppFn
-    let args := pf.getAppArgs
-    if args.isEmpty then return pf
-    let mut out := #[]
-    for a in args do
-      if a.isAppOfArity ``Eq.refl 2 && a.appFn!.appArg!.isConstOf ``Bool &&
-          a.appArg!.isConstOf ``Bool.true then
-        let .forallE _ dom _ _ ← whnf (← inferType (mkAppN fn out))
-          | throwError "tamalean.check \"native\": no premise for a check of {what}"
-        let some (_, b, _) := dom.eq?
-          | throwError "tamalean.check \"native\": a check of {what} is no \
-              equation{indentExpr dom}"
-        out := out.push (← nativeTrue what b (warn := false))
-      else
-        out := out.push (← go a)
-    return mkAppN fn out
+  let fn := pf.getAppFn
+  let args := pf.getAppArgs
+  if args.isEmpty then return pf
+  let mut out := #[]
+  for a in args do
+    if a.isAppOfArity ``Eq.refl 2 && a.appFn!.appArg!.isConstOf ``Bool &&
+        a.appArg!.isConstOf ``Bool.true then
+      let .forallE _ dom _ _ ← whnf (← inferType (mkAppN fn out))
+        | throwError "tamalean.check \"native\": no premise for a check of {what}"
+      let some (_, b, _) := dom.eq?
+        | throwError "tamalean.check \"native\": a check of {what} is no \
+            equation{indentExpr dom}"
+      out := out.push (← nativeTrue what b)
+    else
+      out := out.push (← nativeChecks what a)
+  return mkAppN fn out
 
 /-! ## Rebuilding the search's answers as terms
 

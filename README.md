@@ -62,17 +62,20 @@ settling its plan, of encoding the plan, of rebuilding it as terms, and of the c
 | Value | What happens | What the proof trusts |
 |---|---|---|
 | `"kernel"` (default) | the plan is settled, cut into pieces where large, and checked by the kernel; a trace is checked by the kernel | the kernel and its axioms, as above |
-| `"native"` | the plan, not settled, is checked whole by compiled code, as `native_decide` does; so is a trace; every use logs a warning | besides: Lean's compiler, and the axiom `native_decide` adds for each use (the counterpart of `Lean.ofReduceBool` in earlier Lean) |
+| `"native"` | the plan, not settled, is checked by compiled code, as `native_decide` does; so is a trace | besides: Lean's compiler, and the axiom `native_decide` adds for each use (the counterpart of `Lean.ofReduceBool` in earlier Lean), which `#print axioms` lists |
 | `"none"` | once the search has found a plan or a trace, the goal is closed with `sorry`, so Lean warns that the declaration uses `sorry` | nothing: it proves nothing |
 
 ```lean
 set_option tamalean.check "native" in
-theorem auth_resp : Lemmas.auth_resp := by
-  certify 36 with [loopResp, loopInit] ranked_by oracle
+/-- Full nonce secrecy, the plan `certify` finds checked by compiled code. -/
+theorem nonceSecrecy : nonceSecrecyProperty := by
+  unfold nonceSecrecyProperty
+  certify
 ```
 
-No example or test uses `"native"` or `"none"` but the option's own test
-(`Test/Tactics/CheckModes.lean`), and CI rejects both elsewhere.
+The theorems that use `"native"` are in `Tamalean/Examples/Native/` (the one above is in
+`Minimal.lean` there), and only their declarations may depend on the axioms it adds. `"none"` is
+used only in the option's test (`Test/Tactics/CheckModes.lean`). CI rejects both elsewhere.
 
 Built on Lean 4 (v4.37.0-rc1) and Mathlib. `Tamalean.Engine`, the library of everything that runs,
 depends on nothing outside Lean but ProofWidgets; the proof library `Tamalean.Core` and the
@@ -91,8 +94,10 @@ workflow runs both with `--wfail`, so that a warning (a `sorry` among them) fail
 `lake env lean --run scripts/guards/AxiomGate.lean`, which fails when a declaration of a module
 that `lake build` or `lake test` builds (every module under `Tamalean/` but the WireGuard
 example's) depends on an axiom other than `propext`, `Classical.choice` and `Quot.sound`
-(`sorry`, `native_decide`, an axiom of our own).  It also rejects
-`set_option tamalean.check "native"` and `"none"` outside the option's own test, and checks that
+(`sorry`, `native_decide`, an axiom of our own), but for the declarations under
+`Tamalean/Examples/Native/`, which may also depend on the axioms `native_decide` added there.
+It also rejects `set_option tamalean.check "native"` outside that folder and `"none"` outside
+the option's own test, and checks that
 the plans pinned for Tamarin's smart ranking stay in line with Tamarin's saved proofs
 (`sh scripts/tamarin-ranking/compare-all.sh --check`).
 
@@ -171,11 +176,12 @@ Tamalean/
 │   ├── Minimal/   MinimalPSK
 │   ├── DH/        dh.spthy
 │   ├── Xor/       LAK06 (transliterated)
-│   └── WireGuard/ wireguard.spthy
+│   ├── WireGuard/ wireguard.spthy
+│   └── Native/    proofs checked by compiled code
 └── Test/          the tests
 ```
 
-`lakefile.toml` defines eight libraries, one per folder. `lake build` builds all of them but
+`lakefile.toml` defines nine libraries, one per folder. `lake build` builds all of them but
 two: the test library `Tamalean.Test`, which `lake test` builds, and the WireGuard example
 `Tamalean.Examples.WireGuard`, which takes some fifteen minutes. `lake build Tamalean.Core`
 builds one library.
@@ -189,6 +195,7 @@ builds one library.
 | `Tamalean/Examples/DH/` | `dh.spthy` (signed Diffie–Hellman) over Tamarin's full DH theory, read as written by `tamarin_theory_file` (`Model.lean`), with every lemma of the file proved by `certify`: the sources lemma `types`, which is about `KU`, is restated over the model's non-redundant traces and proved by `certify by_induction`, and refines the model's table (`source_table with [types]` in `Types.lean`); `Lemmas.lean` proves the other six as the reader states them, against the full attacker and modulo every equation of the file, over the refined table: the five security lemmas by `certify` and the exists-trace lemma `exec` by a trace `certify` builds. The equations the statements are modulo, and the honest run, are in `Modulo.lean`. `Completeness.lean` applies the completeness statements to the seven lemmas, modulo the carrier's gaps, and shows which of the gaps' residual cases the carrier reaches. |
 | `Tamalean/Examples/Xor/` | `LAK06.spthy` over Tamarin's xor theory: its four lemmas, stated against the full attacker and settled as Tamarin settles them (`Lemmas.lean`); its sources for the criteria's traces, which `certify` reads, are the table the frontend computes (`LAK06.registry_sourceTable`: the entries of `KU(h(?0))` and of `KU` of a fresh name, Tamarin's precomputed sources); over every trace it has none. The exposure analysis of its rules (`ExposureLaw.table`) is the invariant of the hand proof of `noninjectiveagreementTAG` (`AgreementTag.lean`). |
 | `Tamalean/Examples/WireGuard/` | WireGuard's handshake and transport phase, the Tamigloo model `wireguard.spthy`, read as written by `tamarin_theory_file` (`Model.lean`), with the model's oracle ported (`Oracle.lean`: `wireguard.oracle`'s priorities over Tamarin's smart ranking, as Tamarin's `--heuristic=O` applies them), which ranks every proof here, as Tamarin runs the model. Its sources lemma `sources`, which is about `KU`, is restated over the model's non-redundant traces and proved by `certify by_induction 35`, and refines the model's table (`source_table with [sources]` in `Sources.lean`); `Lemmas.lean` proves the other lemmas over the refined table but `forward_secrecy`, which `certify` does not prove yet: the two loop lemmas, `first_message_exec`, and the security lemmas `auth_resp` and `auth_init`, with the loop lemmas seeded as Tamarin reuses them. A library of its own, which `lake build` does not build (`lake build Tamalean.Examples.WireGuard`, some fifteen minutes); CI builds it once a night on `main` (`.github/workflows/nightly.yml`), not on pull requests. |
+| `Tamalean/Examples/Native/` | The proofs whose plans or traces compiled code checks (`set_option tamalean.check "native"`), the one folder where the option is used: on MinimalPSK, a plan `certify` finds, the closing plan of a step tactic, and the trace of an exists-trace lemma (`Minimal.lean`). Its declarations alone may depend on the axioms `native_decide` adds (`scripts/guards/AxiomGate.lean`). |
 | `Tamalean/Test/` | The tests: everything that pins Tamalean's behaviour down and that nothing else imports, one folder per thing tested (see below). `lake test` builds them; `lake build` does not. |
 
 ### `Tamalean/Engine/` and `Tamalean/Core/`, one folder per layer

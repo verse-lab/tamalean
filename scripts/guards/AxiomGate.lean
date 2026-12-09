@@ -14,6 +14,11 @@ library, the theories, the examples but WireGuard, and the tests) depends on an 
 `Lean.ofReduceBool` and `Lean.trustCompiler` any more), which `tamalean.check "native"` adds too,
 or on an `axiom` of our own.
 
+One folder is the exception: a declaration of a module under `Tamalean/Examples/Native/`, the
+folder whose proofs compiled code checks (`set_option tamalean.check "native"`), may also depend
+on the axioms `native_decide` added for the proofs of that folder (`nativeAxiomOk`).  Every other
+declaration may not, so a theorem elsewhere that uses a theorem of the folder fails the gate.
+
 It reads the axioms off the declarations' types and values, along the edges `#print axioms`
 follows, and does not trust the axiom lists Lean records in the `.olean` files: those leave out
 some of the axioms a walk finds (`propext` for some declarations, which is no disallowed
@@ -37,7 +42,7 @@ namespace TamaleanGuards.AxiomGate
 `lakefile.toml`). -/
 def libRoots : Array Name :=
   #[`Tamalean.Engine, `Tamalean.Core, `Tamalean.Theories, `Tamalean.Examples.Minimal,
-    `Tamalean.Examples.DH, `Tamalean.Examples.Xor]
+    `Tamalean.Examples.DH, `Tamalean.Examples.Xor, `Tamalean.Examples.Native]
 
 /-- The test library's modules (`globs = ["Tamalean.Test.*"]`): `Tamalean.Test` and all below
 it. -/
@@ -130,6 +135,32 @@ def disallowedAxioms (env : Environment) (roots : Array Name) : Std.HashMap Name
             acc := acc.insert u (acc.getD u {} ∪ m)
   return res
 
+/-- The folder whose proofs compiled code checks: its modules are those below this name. -/
+def nativeFolder : Name := `Tamalean.Examples.Native
+
+/-- The module that declares `n`. -/
+def moduleOf (env : Environment) (n : Name) : Option Name := do
+  env.header.moduleNames[(← env.getModuleIdxFor? n).toNat]?
+
+/-- Whether `n` is declared in a module under `Tamalean/Examples/Native/`. -/
+def inNativeFolder (env : Environment) (n : Name) : Bool :=
+  match moduleOf env n with
+  | some m => nativeFolder.isPrefixOf m && m != nativeFolder
+  | none => false
+
+/-- Whether `ax` is an axiom that `native_decide` adds for a proof:
+`<decl>._native.native_decide.ax_<n>`, maybe made private. -/
+def isNativeAxiom (ax : Name) : Bool :=
+  match privateToUserName ax with
+  | .str (.str (.str _ "_native") "native_decide") s => s.startsWith "ax_"
+  | _ => false
+
+/-- **The folder's exception**: the dependency of `n` on `ax` is allowed when `n` is declared
+under `Tamalean/Examples/Native/` and `ax` is an axiom `native_decide` added for a proof of that
+folder. -/
+def nativeAxiomOk (env : Environment) (n ax : Name) : Bool :=
+  inNativeFolder env n && isNativeAxiom ax && inNativeFolder env ax
+
 /-- An axiom, with what usually puts it into a proof. -/
 def describe (ax : Name) : String :=
   if ax == ``sorryAx then "sorryAx (`sorry`)"
@@ -145,12 +176,14 @@ def main : IO UInt32 := do
   let mut failed := false
   -- Every declaration of a module under `Tamalean/`, and the disallowed axioms it reaches.
   let ours := env.constants.toList.filterMap fun (n, _) => do
-    let mod ← env.header.moduleNames[(← env.getModuleIdxFor? n).toNat]?
+    let mod ← moduleOf env n
     if mod.getRoot == `Tamalean then some n else none
   let axs := disallowedAxioms env ours.toArray
   let bad := (ours.filterMap fun n => do
-    let s := axs.getD n {}
-    if s.isEmpty then none else some (n, s.toList)).toArray.qsort (fun a b => Name.lt a.1 b.1)
+    let s := (axs.getD n {}).toList.filter fun ax => !nativeAxiomOk env n ax
+    if s.isEmpty then none else some (n, s)).toArray.qsort (fun a b => Name.lt a.1 b.1)
+  -- the declarations of the folder that use the exception
+  let native := ours.filter fun n => (axs.getD n {}).toList.any (nativeAxiomOk env n)
   unless bad.isEmpty do
     failed := true
     IO.println s!"axiom gate: {bad.size} declaration(s) depend on an axiom other than propext, \
@@ -161,7 +194,8 @@ def main : IO UInt32 := do
   if failed then return 1
   let ms := (← IO.monoMsNow) - start
   IO.println s!"axiom gate: the {ours.length} declarations of the {files.size} modules under \
-    Tamalean/ depend on propext, Classical.choice and Quot.sound at most \
+    Tamalean/ depend on propext, Classical.choice and Quot.sound at most, but {native.length} \
+    under Tamalean/Examples/Native/, which also depend on the axioms native_decide added there \
     ({ms / 1000}.{(ms % 1000) / 100} s)"
   return 0
 

@@ -1,0 +1,53 @@
+module
+
+public import Tamalean.Examples.Minimal.Properties
+public import Tamalean.Engine.Tactics.RefutationInteractive
+meta import Tamalean.Examples.Minimal.Properties
+meta import Tamalean.Engine.Tactics.RefutationInteractive
+
+/-!
+# Proofs checked by compiled code (`tamalean.check "native"`)
+
+The theorems under `Tamalean/Examples/Native/` are the ones whose plans or traces compiled code
+checks, as `native_decide` does, rather than the kernel (`set_option tamalean.check "native"`).
+The proof is the same soundness theorem, applied to the checker's result that compiled code
+computes, so each theorem also depends on the axiom `native_decide` adds for it
+(`#print axioms` lists it).  The axiom gate lets the declarations of this folder, and no others,
+depend on such axioms (`scripts/guards/AxiomGate.lean`), and CI rejects the option elsewhere.
+
+This file exercises the option on MinimalPSK: a plan `certify` finds, the closing plan of a step
+tactic, and the trace of an exists-trace lemma.
+-/
+
+public section
+
+namespace Tamalean.Examples.Native.Minimal
+
+open Tamalean.Core Tamalean.Examples.Minimal.MinimalPSK Tamalean.Examples.Minimal.Pattern
+  Tamalean.Core.Refutation.Interactive
+open Tamalean.Examples.Minimal.Properties (nonceSecrecyProperty)
+
+set_option tamalean.check "native" in
+/-- Full nonce secrecy, the plan `certify` finds checked by compiled code. -/
+theorem nonceSecrecy : nonceSecrecyProperty := by
+  unfold nonceSecrecyProperty
+  certify
+
+set_option tamalean.check "native" in
+/-- A nonce is registered once: the closing plan of the step tactic `refute`, checked by compiled
+code. -/
+theorem registerUnique :
+    tamarinProperty
+      All a b c d n #i #j.
+        Register(a, b, n) @ #i & Register(c, d, n) @ #j ==> #i = #j := by
+  refute_enter
+  refute
+
+set_option tamalean.check "native" in
+/-- A run can finish: the trace `certify` builds, checked by compiled code. -/
+theorem finishReachable :
+    ModuloTheory.Sat registry.withDestructorConstructions
+      (.exT ⟨0⟩ (.action (.ProtoAction .Finish []) ⟨0⟩)) := by
+  certify
+
+end Tamalean.Examples.Native.Minimal

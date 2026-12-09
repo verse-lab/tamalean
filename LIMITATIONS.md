@@ -2868,8 +2868,9 @@ These are automation and ergonomics limitations, not soundness gaps: an accepted
 plan is still lifted to a kernel-checked contradiction proof. (Under the opt-in
 measurement mode `tamalean.check "native"`, compiled code checks the plan instead,
 and the proof trusts the Lean compiler; under `"none"` nothing checks it, and the goal is
-closed with `sorry`. CI rejects both values outside the option's own test, and any
-declaration whose proof depends on the compiler or on `sorry`.)
+closed with `sorry`. CI rejects `"native"` outside `Tamalean/Examples/Native/` and `"none"`
+outside the option's own test, and any declaration whose proof depends on `sorry`, or on the
+compiler outside that folder.)
 
 ### 6.1 The completeness statements and their gaps
 
