@@ -1,0 +1,28 @@
+/*
+  A state St(id) that Create makes from Fr(~id) and Use takes two at a time,
+  [ St(a), St(b) ] --[ Use(a, b) ]-> [ ], so that a state is used once, as one of the two.  Keep
+  consumes and concludes St, which makes St one of the facts Tamarin's analysis considers
+  (simpleInjectiveFactInstances); the restriction rules Keep out, so that the backward search on
+  St has no loop to follow.  Tamarin 1.12 proves one_use by induction in 9 steps: in the case
+  where #j is the last position, the edge of St(~id) from the Create at #i to the premise 1 of the
+  Use at #j, and the Use at #k, which has St(~id) as its premise 0, give "non-injective facts
+  (#i,#k,#j)".  The test model of Tamalean/Test/Spthy/InjectiveLast.lean.
+*/
+theory InjectiveLast
+begin
+
+rule Create:
+  [ Fr(~id) ] --[ Create(~id) ]-> [ St(~id) ]
+
+rule Keep:
+  [ St(id) ] --[ Keep(id) ]-> [ St(id) ]
+
+rule Use:
+  [ St(a), St(b) ] --[ Use(a, b) ]-> [ ]
+
+restriction no_keep: "All id #c. Keep(id) @ #c ==> F"
+
+lemma one_use [use_induction]:
+  "All a b c #i #j #k. Create(a) @ #i & Use(b, a) @ #j & Use(a, c) @ #k & #i < #j ==> F"
+
+end

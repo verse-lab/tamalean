@@ -547,11 +547,33 @@ def injectiveEdgeB (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (s : TimeMetaI
           (n.premises ++ n.conclusions).any (·.firstArgOf f == some u)
     | _ => false
 
+/-- **The node at `j` is not the step at the edge's premise end**: for an edge fact `f(u, …)` of an
+injective `f`, a node at `j` has a premise `f(u, …)` at another position than `l`, or the premise
+`Fr(u)`.  The step at `#t` takes the edge's instance at `l`, which is in the state until then, so
+it takes neither a second instance with the first argument `u` nor the fresh name `u`
+(`injective_edge_end`).  A node at `j` whose instances with the first argument `u` are the
+premise at `l` and conclusions can be that step: the loop step that takes the edge's instance and
+renews it. -/
+def injectiveEndApartB (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (s : TimeMetaId) (k : Nat)
+    (t : TimeMetaId) (l : Nat) (j : TimeMetaId) : Bool :=
+  (edgeFacts ctx s k t l).any fun P => match P with
+    | .ProtoFact f (u :: _) =>
+        injectiveFactB registry f && (nodesAt ctx j).any fun n =>
+          n.premises.contains (.Fr u) ||
+            (List.range n.premises.length).any fun l' =>
+              l' != l && (n.premises[l']?).bind (·.firstArgOf f) == some u
+    | _ => false
+
 /-- The `injectiveEdge s k t l j` reduction: the context has the edge `s,k → t,l`, which carries
 an injective fact `f(u, …)` of which the node at `j` has an instance with first argument `u`
-(`injectiveEdgeB`), and fresh names are consumed once (`RegistryEvidence.frFromFresh`); no step strictly between `#s` and `#t` has one, so `#j < #s`, `#j = #s`,
-`#j = #t` or `#t < #j`, without an equality where the context records nodes of different rules at
-the two slots (`nodesApart`). -/
+(`injectiveEdgeB`), and fresh names are consumed once (`RegistryEvidence.frFromFresh`); no step
+strictly between `#s` and `#t` has one, so `#j < #s`, `#j = #s`, `#j = #t` or `#t < #j`, without
+an equality where the context records nodes of different rules at the two slots (`nodesApart`),
+and without `#j = #t` where the node at `j` has a fact the step at `#t` cannot have beside the
+edge's premise (`injectiveEndApartB`).  The second drop serves Tamarin's contradiction where
+`#t` is the last position (`isLast se k`, `Contradictions.hs:208`): with `#j` after `#s` and `#t`
+last, the cases `#j < #s`, `#j = #s` and `#t < #j` close, and `#j = #t` closes where the node at
+`#j` cannot be the step at `#t`. -/
 def checkInjectiveEdgeReduction (registry : GRuleRegistry Sig) [E : RegistryEvidence registry]
     (next : Supply) (ctx : Ctx Sig)
     (s : TimeMetaId) (k : Nat) (t : TimeMetaId) (l : Nat) (j : TimeMetaId) :
@@ -560,7 +582,8 @@ def checkInjectiveEdgeReduction (registry : GRuleRegistry Sig) [E : RegistryEvid
     let T := registry.theory
     some ((if nodesApart ctx j s then [] else [next.case T [Constraint.eqIdx j s] ctx]) ++
       [next.case T [Constraint.ltIdx j s] ctx] ++
-      (if nodesApart ctx j t then [] else [next.case T [Constraint.eqIdx j t] ctx]) ++
+      (if nodesApart ctx j t || injectiveEndApartB registry ctx s k t l j then []
+        else [next.case T [Constraint.eqIdx j t] ctx]) ++
       [next.case T [Constraint.ltIdx t j] ctx])
   else none
 
