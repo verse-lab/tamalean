@@ -24,9 +24,16 @@ follows, and does not trust the axiom lists Lean records in the `.olean` files: 
 some of the axioms a walk finds (`propext` for some declarations, which is no disallowed
 axiom).
 
-It imports every module that `lake build` (the `defaultTargets` of `lakefile.toml`, by root
-module in `libRoots`) and `lake test` (every module under `Tamalean/Test/`) build.  That every Lean
-file under `Tamalean/` is among them is checked before the build (`check-orphan-modules`).
+Without arguments, it imports every module that `lake build` (the `defaultTargets` of
+`lakefile.toml`, by root module in `libRoots`) and `lake test` (every module under
+`Tamalean/Test/`) build.  That every Lean file under `Tamalean/` is among them is checked before
+the build (`check-orphan-modules`), but the WireGuard example's, a library of its own that only
+the nightly build builds.  The nightly build runs the gate on it by naming the library's root
+module, after building it:
+
+    lake env lean --run scripts/guards/AxiomGate.lean Tamalean.Examples.WireGuard
+
+So run, the gate imports the modules named, and no others, with the same rule.
 
 A run takes about 10 seconds (6 to 11 measured): 2 to 4 to load the `.olean` files, the rest
 for the walk over the 90,000 constants the declarations reach.
@@ -168,11 +175,16 @@ def describe (ax : Name) : String :=
     s!"{ax} (`native_decide`, `tamalean.check \"native\"`)"
   else ax.toString
 
-def main : IO UInt32 := do
+/-- Without arguments, the gate imports what `lake build` and `lake test` build.  With arguments,
+it imports the modules they name instead: the nightly build runs it so over the WireGuard example,
+which neither `lake build` nor `lake test` builds.  The rule is the same. -/
+def main (args : List String) : IO UInt32 := do
   let start ← IO.monoMsNow
   initSearchPath (← findSysroot)
-  let files ← modulesUnder "Tamalean"
-  let env ← importModules ((libRoots ++ files.filter isTestModule).map ({ module := · })) {}
+  let roots ← if args.isEmpty then
+      pure (libRoots ++ (← modulesUnder "Tamalean").filter isTestModule)
+    else pure (args.toArray.map String.toName)
+  let env ← importModules (roots.map ({ module := · })) {}
   let mut failed := false
   -- Every declaration of a module under `Tamalean/`, and the disallowed axioms it reaches.
   let ours := env.constants.toList.filterMap fun (n, _) => do
@@ -193,7 +205,8 @@ def main : IO UInt32 := do
     if bad.size > 100 then IO.println s!"  … and {bad.size - 100} more"
   if failed then return 1
   let ms := (← IO.monoMsNow) - start
-  IO.println s!"axiom gate: the {ours.length} declarations of the {files.size} modules under \
+  let mods := env.header.moduleNames.filter (·.getRoot == `Tamalean)
+  IO.println s!"axiom gate: the {ours.length} declarations of the {mods.size} modules under \
     Tamalean/ depend on propext, Classical.choice and Quot.sound at most, but {native.length} \
     under Tamalean/Examples/Native/, which also depend on the axioms native_decide added there \
     ({ms / 1000}.{(ms % 1000) / 100} s)"
@@ -201,4 +214,4 @@ def main : IO UInt32 := do
 
 end TamaleanGuards.AxiomGate
 
-def main : IO UInt32 := TamaleanGuards.AxiomGate.main
+def main (args : List String) : IO UInt32 := TamaleanGuards.AxiomGate.main args
