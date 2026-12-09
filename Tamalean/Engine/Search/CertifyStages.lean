@@ -11,7 +11,7 @@ that plan an explicit leaf for every case with its hints, and encodes it (`leafP
 stages here are the same computation, cut where the tactics need it: the search, which answers a
 trace or a failure at once, and else that it found a plan (`certifyStaged`, `allTracesStaged`);
 settling that plan (`CertifyStaged.found`); and the plan with explicit leaves, encoded
-(`SettledPlan.encode`).  The tactics time each stage (`tamalean.certifyPhases`), and under
+(`SettledPlan.encode`).  The tactics time each stage (`tamalean.timePhases`), and under
 `tamalean.check "none"` they run the search alone.
 
 Run through, the stages give `certifyData`'s and `allTracesData`'s answer

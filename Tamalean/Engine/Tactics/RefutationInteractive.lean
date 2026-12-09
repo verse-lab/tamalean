@@ -114,7 +114,7 @@ applies where a goal is closed by what the search found: `certify` (with `by_ind
 `with [...]`, and the trace of an exists-trace lemma), `certify_all_traces`, `certify_leaf`, and
 the plans of `close_suffix`, `saturate`, `refute`, `chase` when it closes the leaf, and `rclose`.
 The search is the same in every mode; the modes are there to measure each part of the work by
-changing one option (`tamalean.certifyPhases` logs the time of each).
+changing one option (`tamalean.timePhases` logs the time of each).
 
 * `"kernel"`: the search settles its plan (`CriteriaData.settle`), and the kernel checks it, in
   pieces where it is large (`tamalean.kernelPieceNodes`), and checks a trace by evaluation.
@@ -140,13 +140,13 @@ register_option tamalean.check : String := {
 }
 
 /-- **The time of each part of `certify`'s work**, off by default: with `set_option
-tamalean.certifyPhases true`, `certify`, `certify_all_traces` and `certify_leaf` log, for each
+tamalean.timePhases true`, `certify`, `certify_all_traces` and `certify_leaf` log, for each
 goal they close from a search, the milliseconds of the search, of settling its plan, of giving
 the plan its explicit leaves and hints and encoding it (both on the search's thread), of
 rebuilding the plan as terms, and of the check (the kernel's checks of the pieces, or compiled
 code's), and the plan's nodes.  The kernel checks the goal's own declaration after the tactic,
 which the line does not count.  For measurements only: the proof is the same. -/
-register_option tamalean.certifyPhases : Bool := {
+register_option tamalean.timePhases : Bool := {
   defValue := false
   descr := "certify logs the time of the search, of settling, of encoding, of rebuilding the \
     plan as terms and of the check (measurements only)"
@@ -1531,7 +1531,7 @@ private def pieceTheorem (sig registry : Expr) (A : CheckerArgs) (next ctx plan 
   let value := mkApp4 (mkConst ``And.intro) bounds checks hbounds (← mkEqRefl rhs)
   Leaf.mkAuxTheoremOwnBudget (mkAnd bounds checks) value (kind? := `_kernel_piece)
 
-/-- **The time of closing a goal with a plan**, in milliseconds (`tamalean.certifyPhases`):
+/-- **The time of closing a goal with a plan**, in milliseconds (`tamalean.timePhases`):
 rebuilding the plan and its leaves as terms, and the checks made in the tactic (the kernel's of
 the plan's pieces and of the leaves closed in Lean's context, or compiled code's of the plan). -/
 structure CloseTimes where
@@ -1549,7 +1549,7 @@ compiled code (`nativeTrue`), the plan whole.  A plan of more nodes than
 `tamalean.kernelPieceNodes` is checked by the kernel in pieces, each an auxiliary theorem, which
 closes the leaf it leaves in the plan above it through `checkLeafPlanPiece_sound` and its forms
 (`pieceCuts`, `pieceTheorem`).  With the proof, the milliseconds the checks made here took: the
-kernel's of the pieces, or compiled code's (`tamalean.certifyPhases`). -/
+kernel's of the pieces, or compiled code's (`tamalean.timePhases`). -/
 private def leafPlanProofOf (sc : SymCtx) (sig registry dt ctx : Expr) (htr hfu : FVarId)
     (criteria? : Option (Expr × FVarId)) (A : CheckerArgs)
     (data : Search.LeafPlanData) (obs : Array LeafObligation) (native : Bool)
@@ -1719,7 +1719,7 @@ by hand that no test of the search closes; a plan the search found has none.  Su
 proved first from the constraints given as read first (`Search.LeafPlanData.keep`), and from its
 wider part only when those are not enough; one that `omega` and `grind` do not close is an error,
 with its constraints realized (`gapError`).  Returns the plan as checked, with the milliseconds
-of rebuilding it as terms and of the checks (`tamalean.certifyPhases`).  `certify`,
+of rebuilding it as terms and of the checks (`tamalean.timePhases`).  `certify`,
 `certify_leaf`, `rclose` and the combinators close a leaf so.
 
 **Who checks it** (`tamalean.check`): the kernel, in pieces where the plan is large; compiled
@@ -2235,7 +2235,7 @@ kernel-checked result, and the axioms of an ordinary proof.  `certify_all_traces
 (`checkLeafPlan_sound_all`). -/
 
 /-- **What a search run gives the rest of the tactic** (`runStages`), with the time of each
-stage in milliseconds (`tamalean.certifyPhases`): the answer, `none` where the search found a
+stage in milliseconds (`tamalean.timePhases`): the answer, `none` where the search found a
 plan and the run stopped there, neither settled nor encoded (`tamalean.check "none"`); and the
 number of nodes of the plan as settled. -/
 structure SearchRun where
@@ -2583,11 +2583,11 @@ def withScopeWarnings (logged : IO.Ref (Array String)) (k : TacticM Unit) : Tact
       unless kept.contains w do logWarning w
     throw e
 
-/-- **The line of `tamalean.certifyPhases`** for a goal closed from the search run `run`, the
+/-- **The line of `tamalean.timePhases`** for a goal closed from the search run `run`, the
 times of closing it `times`: the milliseconds of each part of the work. -/
 private def logPhases (tacticName : String) (run : SearchRun) (times : CloseTimes) :
     TacticM Unit := do
-  unless tamalean.certifyPhases.get (← getOptions) do return
+  unless tamalean.timePhases.get (← getOptions) do return
   let mode := tamalean.check.get (← getOptions)
   let plan := match run.answer? with
     | none => "a plan, neither settled nor encoded"

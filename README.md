@@ -56,7 +56,7 @@ not trusted: the kernel checks what it answers, with a plan checker, sources and
 criteria whose soundness is proved.
 
 Who checks the search's answer is one option, `tamalean.check`, there to measure each part of
-`certify`'s work by changing it (`tamalean.certifyPhases` logs the time of the search, of
+`certify`'s work by changing it (`tamalean.timePhases` logs the time of the search, of
 settling its plan, of encoding the plan, of rebuilding it as terms, and of the check):
 
 | Value | What happens | What the proof trusts |
