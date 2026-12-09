@@ -196,6 +196,12 @@ structure CriteriaData (Sig : GProtocolSignature) where
   records what their instances add, and a heuristic sees which moves work on it
   (`Candidate.hypothesis`).  No checker reads it. -/
   hypotheses : List (NNFFormula Sig) := []
+  /-- The search settles the plan it hands up from a step: it leaves out the steps of a chain of
+  one-case steps that the plan below the chain does not need (`Search.settleChain`), and reads
+  the closer of each leaf for that (`Search.FoundPlan.withHints`).  No checker reads it, and a
+  plan settling leaves is one the search keeps either way; `false` hands up the plan as the
+  search found it, every step kept, for measurements (`tamalean.check`). -/
+  settle : Bool := true
 
 /-- The same data without the forbidden patterns: what the plan search checks with, which closes
 its leaves by the checker's own closer and never by a pattern. -/
@@ -206,6 +212,11 @@ its leaves by the checker's own closer and never by a pattern. -/
 equation instead of substituting definitions, for measurements (`tamalean.certifySubstitution`). -/
 def CriteriaData.withoutEagerSubstitution (D : CriteriaData Sig) : CriteriaData Sig :=
   { D with eagerSubstitution := false }
+
+/-- The same data without `settle`: the search that hands up the plan as it found it, every step
+kept, for measurements (`tamalean.check`). -/
+def CriteriaData.withoutSettling (D : CriteriaData Sig) : CriteriaData Sig :=
+  { D with settle := false }
 
 /-- The same data with the heuristic `h`: what the search runs with under `certify … ranked_by h`,
 or a model's `DefaultHeuristic`. -/

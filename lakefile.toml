@@ -1,6 +1,6 @@
 name = "tamalean"
 version = "0.1.0"
-defaultTargets = ["Tamalean.Engine", "Tamalean.Core", "Tamalean.Examples.Minimal", "Tamalean.Examples.DH", "Tamalean.Theories", "Tamalean.Examples.Xor"]
+defaultTargets = ["Tamalean.Engine", "Tamalean.Core", "Tamalean.Examples.Minimal", "Tamalean.Examples.DH", "Tamalean.Theories", "Tamalean.Examples.Xor", "Tamalean.Examples.Native"]
 testDriver = "Tamalean.Test"
 
 [[require]]
@@ -53,6 +53,13 @@ name = "Tamalean.Theories"
 
 [[lean_lib]]
 name = "Tamalean.Examples.Xor"
+leanOptions = { weak.tamalean.searchCompiled = true }
+
+# The proofs whose plans compiled code checks (the check mode "native"): the one folder where
+# that mode is used, and whose declarations alone may depend on the axioms it adds
+# (`scripts/guards/AxiomGate.lean`).
+[[lean_lib]]
+name = "Tamalean.Examples.Native"
 leanOptions = { weak.tamalean.searchCompiled = true }
 
 # WireGuard, read from its `.spthy` file (`Tamalean/Examples/WireGuard/Model.lean`).  Lake does not

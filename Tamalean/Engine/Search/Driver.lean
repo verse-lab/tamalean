@@ -1178,30 +1178,31 @@ structure FoundPlan (Sig : GProtocolSignature) where
 
 /-- **The found plan with the closers of its leaves**, at its case `c`: a plan the search closed
 at once, whose closers it has not read yet, has them read at the case (`planHints`); the chain
-and the plan stay as they are. -/
+and the plan stay as they are.  Only settling reads the closers, so a search that does not settle
+(`CriteriaData.settle`) reads none. -/
 @[expose] def FoundPlan.withHints (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
     (c : Supply × Ctx Sig) (p : FoundPlan Sig) : FoundPlan Sig :=
   match p.hints with
   | some _ => p
-  | none => { p with hints := some (planHints registry D c.1 c.2 p.below) }
+  | none => if D.settle then { p with hints := some (planHints registry D c.1 c.2 p.below) } else p
 
 /-- Reading the closers keeps the chain. -/
 @[simp] theorem FoundPlan.withHints_chain (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
     (c : Supply × Ctx Sig) (p : FoundPlan Sig) : (p.withHints registry D c).chain = p.chain := by
   unfold FoundPlan.withHints
-  split <;> rfl
+  split <;> (try split) <;> rfl
 
 /-- Reading the closers keeps the plan below the chain. -/
 @[simp] theorem FoundPlan.withHints_below (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
     (c : Supply × Ctx Sig) (p : FoundPlan Sig) : (p.withHints registry D c).below = p.below := by
   unfold FoundPlan.withHints
-  split <;> rfl
+  split <;> (try split) <;> rfl
 
 /-- Reading the closers keeps the plan. -/
 theorem FoundPlan.withHints_toPlan (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
     (c : Supply × Ctx Sig) (p : FoundPlan Sig) : (p.withHints registry D c).toPlan = p.toPlan := by
   unfold FoundPlan.withHints
-  split <;> rfl
+  split <;> (try split) <;> rfl
 
 /-- Fold sibling branch results (AND): all must succeed; otherwise the open leaves of every
 branch that fails, with the step `r` taken at `ctx`, whose supply is `next` (with `n` cases),
@@ -2155,6 +2156,8 @@ step tested on its own (`chainSteps`).  A plan it returns is one the search keep
 the found plan is (`settleChain_kept`, in `Core/Search/CertifyData.lean`). -/
 @[expose] def settleChain (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (next : Supply)
     (ctx : Ctx Sig) (p : FoundPlan Sig) : Plan Sig :=
+  -- a search that does not settle (`CriteriaData.settle`) keeps every step of the chain
+  if !D.settle then p.toPlan else
   match p.steps with
   | [] => p.below
   | r :: rs =>

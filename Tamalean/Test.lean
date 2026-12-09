@@ -131,12 +131,12 @@ public import Tamalean.Test.Spthy.InjectiveLoop
 public import Tamalean.Test.Spthy.MinimalSpthy
 public import Tamalean.Test.Spthy.SpthyReader
 public import Tamalean.Test.Spthy.XorPad
+public import Tamalean.Test.Tactics.CheckModes
 public import Tamalean.Test.Tactics.GrindLeaves
 public import Tamalean.Test.Tactics.GrindLeavesDH
 public import Tamalean.Test.Tactics.GrindLeavesMinimal
 public import Tamalean.Test.Tactics.InteractiveRefutation
 public import Tamalean.Test.Tactics.KernelPieces
-public import Tamalean.Test.Tactics.NativeCheck
 public import Tamalean.Test.Tactics.ParallelParts
 public import Tamalean.Test.Tactics.Priority.AesopFirst
 public import Tamalean.Test.Tactics.Priority.Check
