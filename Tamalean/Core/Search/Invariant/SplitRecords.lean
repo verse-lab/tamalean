@@ -22,7 +22,8 @@ equations (`Memo.substitute`).  This file states what every recorded pair says o
 at every leaf the search reaches (`SplitsHeld`), and proves that the moves keep it, but for the
 substitution of a definition and the replacements, which are hypotheses (`SplitMoves`), as is
 that a case of a move brings in no metavariable of a recorded split that its context no longer
-has (`SplitMoves.fresh`: the search takes a case's names from its context and its supply).
+has (`SplitMoves.fresh`: the search takes a case's names from its context and its supply).  The
+first two follow from the third (`SplitMoves.of_fresh`, in `SplitRecordsKept.lean`).
 
 **The statement** (`SplitCase`).  For a recorded pair `(l, r)` there are an application `f(args)`
 of a symbol with a table of variants, one of its variants `v`, an instance `θ` of the variant's
