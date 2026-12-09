@@ -15,12 +15,12 @@ minutes.
 
 The security lemmas `auth_resp`, `auth_init` and `forward_secrecy` take the two loop lemmas
 seeded, as Tamarin reuses its `[reuse]` lemmas: `certify 36 with [loopResp, loopInit] ranked_by
-oracle` (`with` comes before `ranked_by`), and the fuel 48 for `forward_secrecy`.  `auth_resp`
-needs the product split, the table's `exp` entry at a named product (`Constraint.foundAfterDefs`)
-and the forbidden exponentiation.  `auth_init` needs the refined table's cases to keep the atoms
-of the sources lemma and none of its formulas (`SourceEntry.unseed`), as Tamarin's refined sources
-do: a case that kept the sources lemma's formulas would have the search instantiate and split them
-again.
+oracle` (`with` comes before `ranked_by`), and the fuel 46 for `forward_secrecy`, the least at
+which its search finds a plan.  `auth_resp` needs the product split, the table's `exp` entry at a
+named product (`Constraint.foundAfterDefs`) and the forbidden exponentiation.  `auth_init` needs
+the refined table's cases to keep the atoms of the sources lemma and none of its formulas
+(`SourceEntry.unseed`), as Tamarin's refined sources do: a case that kept the sources lemma's
+formulas would have the search instantiate and split them again.
 
 **Compiled code checks the proofs** (`set_option tamalean.check "native"`, for the whole file, as
 in `Sources.lean`).  The kernel's check of `forward_secrecy`'s plan alone takes about an hour and
@@ -95,9 +95,9 @@ theorem auth_init : Lemmas.auth_init := by
 
 /-- **`lemma forward_secrecy`**: a message `m` that a party marks as secret between `a` and `b`
 is never known to the attacker, unless `a` or `b` was corrupted before the mark.  `certify`
-proves it at the fuel 48, with the two loop lemmas seeded (`loopResp`, `loopInit`), as Tamarin
-reuses them, and ranked by the model's oracle. -/
+proves it at the fuel 46, the least that works, with the two loop lemmas seeded (`loopResp`,
+`loopInit`), as Tamarin reuses them, and ranked by the model's oracle. -/
 theorem forward_secrecy : Lemmas.forward_secrecy := by
-  certify 48 with [loopResp, loopInit] ranked_by oracle
+  certify 46 with [loopResp, loopInit] ranked_by oracle
 
 end Tamalean.Examples.Native.WireGuard.Proofs
