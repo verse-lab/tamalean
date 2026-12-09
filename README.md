@@ -412,7 +412,8 @@ Tamalean is released under the Mozilla Public License 2.0 ([LICENSE](LICENSE)).
 
 The files below come from other projects or are derived from them; each keeps its own licence,
 which a notice at its top states with its origin, and the rest of the repository is under the
-Mozilla Public License 2.0.
+Mozilla Public License 2.0. The texts of the GPL-3.0 and of the Apache-2.0 with LLVM exceptions
+are in [LICENSES/](LICENSES/).
 
 | File | Origin | Licence |
 |---|---|---|
