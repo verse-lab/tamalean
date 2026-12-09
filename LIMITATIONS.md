@@ -2127,10 +2127,20 @@ Additional DSL restrictions:
   truth constants, binder-sort syntax, or user predicates;
 - timepoint reflection recognizes bound variables, not arbitrary time
   expressions;
-- as in Tamarin, every variable and timepoint of the `All` prefix must be
-  guarded (`checkGuarded`): it occurs in an antecedent action, or an antecedent
-  equality whose other side is guarded fixes it. Unguarded formulas are
-  rejected;
+- as in Tamarin, the formula must be guarded (`formulaToGuarded`): every
+  variable and timepoint of the `All` prefix occurs in an antecedent action, or
+  an antecedent equality whose other side is guarded fixes it (`checkGuarded`),
+  and every quantifier of the consequent, nested ones included, is guarded the
+  same way by the conjuncts of its body (`Ex`) or of its antecedent (`All`)
+  (`checkConseqGuarded`). An unguarded formula is an error that names the
+  variables, as Tamarin aborts on it; `Ex #k. #i < #k` in a consequent is one.
+  A formula written in Lean with the constructors, and a list of restrictions
+  written by hand for `ModuloTheory.HoldsUnder`, are not checked: an unguarded
+  one is read with time over `Nat`;
+- every action and function application is checked against the signature's
+  `actionArity` and `funArity`, as Tamarin's parser and wellformedness check do:
+  an atom with another number of arguments, which would match no action of a
+  trace and make the lemma vacuously true, is an error;
 - the DSL accepts a term that applies a destructor (`fst(x)`), which Tamarin's
   well-formedness check and the `.spthy` reader reject; `certify` takes such a
   lemma against the registry's attacker, but it is outside the scope of the
@@ -2141,9 +2151,18 @@ Lemmas can also be read from a `.spthy` file (`tamarin_theory_file`), in
 Tamarin's own formula grammar. What the core cannot represent is an error
 reported at its `path:line:column`, never skipped: among others diff-mode
 restrictions (`[left]`, `[right]`), `last(#i)`, predicates, the subterm relation, macros, the nat sort, processes,
-equivalence lemmas, a lemma quantifier over fresh or public names, and a
-reducible function symbol in a lemma term (the module doc of
-`TamarinFile.lean` has the full list). Tamarin's preprocessor (`#ifdef`,
+equivalence lemmas, a lemma quantifier over fresh or public names, a
+reducible function symbol in a lemma term, a lemma or a restriction that is not
+guarded (Tamarin aborts on it when it proves), a sort marker on a variable of
+an equation (`f(g($x, y)) = y`: Tamarin applies the equation only where `x` is
+a public name, and Tamalean's equations carry no sorts; the same in
+`tamarin_theory`), and a top-level `rule (modulo AC)`, which Tamarin reads as
+a user-defined intruder rule (the module doc of `TamarinFile.lean` has the full
+list). Indexed variables are read as Tamarin reads them: `x.1` is a variable
+other than `x`, and `x.0` is `x`; `tamarin_theory`, where Lean reads `x.1` as
+`x` followed by `.1`, rejects them. A variable of a rule's actions or
+conclusions that no premise binds (a public one excepted) gets a warning in both
+front ends, as Tamarin's wellformedness check reports it. Tamarin's preprocessor (`#ifdef`,
 `#else`, `#endif`, `#define`) is read as `tamarin-prover` reads it without
 `-D` (the reader has no such option), so a flag is defined only by a
 `#define` in the file; `#include` is an error.

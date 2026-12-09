@@ -66,12 +66,14 @@ the `tamarinProperty` grammar can state, the two statements are the same term.
 The file is read with Tamarin's own lexical conventions: `//` and `/* … */` comments (block
 comments nest, as in Tamarin) between any two tokens, inside a lemma's formula too, where a
 `"` in a comment does not end the formula; `'…'` public names, `~x` fresh and `$x` public
-variables, indexed variables `x.1`, `<a, b, c>` tuples, the brace form `f{t⃗}u` of a binary
+variables, indexed variables `x.1` (Tamarin's `indexedIdentifier`: the variable `x` with index
+`1`, another variable than `x`; the index is `0` by default, so `x.0` is `x`, and white space may
+stand around the `.`), `<a, b, c>` tuples, the brace form `f{t⃗}u` of a binary
 symbol (`f(<t⃗>, u)`, or `f(t, u)` for one element, with `u` a term without infix operators:
 `senc{m}k ^ x` is `senc(m, k) ^ x`), the rule arrows `-->` and `--[ … ]->`, `let … in`
 blocks, and `XOR` or `⊕` for xor.  The accepted items are `builtins:`,
-`functions:`, `equations:`, `rule` (also `rule (modulo E)`/`(modulo AC)`, as `tamarin-prover`
-saves it), `lemma`, `restriction` and `axiom` (Tamarin's retired spelling of `restriction`, with an
+`functions:`, `equations:`, `rule` (also `rule (modulo E)`, as `tamarin-prover` saves a protocol
+rule), `lemma`, `restriction` and `axiom` (Tamarin's retired spelling of `restriction`, with an
 info message, as Tamarin warns), and `section{* … *}` / `text{* … *}` blocks, which are
 documentation.  An embedded restriction `_restrict(φ)` among a rule's actions is desugared as
 Tamarin desugars it (see "Embedded restrictions" below).
@@ -99,20 +101,32 @@ it), and an error if no rule has it.  The built-in action `GAction.Fresh` that t
 
 Several of the lemma checks of Tamarin's wellformedness check are errors here: a variable no
 quantifier binds, a quantifier over fresh (`~x`) or public (`$x`) names, an action no rule has,
-and a reducible function symbol in a term (the head of an equation: a destructor such as
-`sdec` or `fst`, or a ground equation's head such as `verify`).  A restriction gets the same
-checks, but for an action no rule has, which no trace has: its atoms are read as `F`, with an
-info message (Tamarin accepts it, with at most a warning).  An unguarded restriction is an error,
-as Tamarin requires a restriction to be guarded.
+an action or a function symbol applied to another number of arguments than its arity, a
+reducible function symbol in a term (the head of an equation: a destructor such as `sdec` or
+`fst`, or a ground equation's head such as `verify`), and a formula that is not guarded
+(`formulaToGuarded`: every variable a quantifier binds, in the consequent and in nested
+quantifiers too, must occur in an action among the conjuncts of an `Ex`'s body or of an `All`'s
+antecedent, or be fixed by an equality among them whose other side is guarded; Tamarin aborts on
+an unguarded lemma when it proves it, such as `All s #i. Sec(s) @ i ==> Ex #k. i < k`).  A
+restriction gets the same checks, but for an action no rule has, which no trace has: its atoms are
+read as `F`, with an info message (Tamarin accepts it, with at most a warning).
+
+The rule checks are those of `tamarin_theory` (`Tamalean.Core.Frontend.elabTheory`), and its
+warnings, as Tamarin's wellformedness check gives them (an `Fr` premise whose term is no variable;
+a variable of a rule's actions or conclusions that no premise binds, a public one excepted), are
+reported with the file's line and column.
 
 ## What is not read
 
 A construct the core cannot represent is an error naming it, never skipped: the diff-mode
 restriction attributes `[left]`, `[right]`, `[both]`, `last(#i)`, predicates (`predicates:` and predicate atoms), the
 subterm relation (`<<`, `⊏`), macros, the nat sort (`%x`, `natural-numbers`), fresh constants
-(`~'n'`), private and destructor function attributes, the builtins the frontend lacks,
-`heuristic:`, `tactic:`, `options:`, `export`, processes (`process:`, top-level `let`),
-equivalence lemmas and `#include`.  Errors are reported as
+(`~'n'`), private and destructor function attributes, a sort marker on a variable of an equation
+(`f(g($x, y)) = y`, which Tamarin applies only where `x` is a public name, while Tamalean's
+equations carry no sorts), user-defined intruder rules (a top-level `rule (modulo AC)`, which
+Tamarin reads as one), a rule's `variants`, a variable index in hexadecimal or octal, the
+builtins the frontend lacks, `heuristic:`, `tactic:`, `options:`, `export`, processes
+(`process:`, top-level `let`), equivalence lemmas and `#include`.  Errors are reported as
 `path:line:column: message`, with the line and column of the `.spthy` file.
 
 Lake does not see a file a command reads.  The library whose modules read `.spthy` files
@@ -196,9 +210,43 @@ partial def scanString (cs : Array Char) (stop i : Nat) : Except ReadError (Opti
 def mkTok (cs : Array Char) (kind : TokKind) (i j : Nat) : Token :=
   { kind, val := String.ofList (cs.extract i j).toList, pos := i, stop := j }
 
+/-- The first offset at or after `i` (and before `stop`) that starts neither white space nor a
+comment, as Tamarin's lexemes skip them: `//` comments and nested `/* … */` comments.  At a block
+comment that does not end, that comment's offset (the lexer reports it). -/
+partial def blanksEnd (cs : Array Char) (stop i : Nat) : Nat :=
+  if i ≥ stop then i
+  else if cs[i]!.isWhitespace then blanksEnd cs stop (i + 1)
+  else if spellsAt cs i "//" then blanksEnd cs stop (scanWhile cs stop (· != '\n') i)
+  else if spellsAt cs i "/*" then
+    match skipComment cs stop 1 (i + 2) with
+    | some j => blanksEnd cs stop j
+    | none => i
+  else i
+
+/-- **Tamarin's variable index after an identifier** that ends at offset `j`: `.` and a natural
+number, the index, and the offset after it.  Tamarin reads an identifier, then optionally `.` and
+a natural number (`indexedIdentifier`, `lib/theory/src/Theory/Text/Parser/Token.hs:403–406`), each
+a lexeme, so white space and comments may stand around the `.`; the number is read in decimal,
+leading zeros included (`x.01` is `x.1`).  A hexadecimal or octal index (`x.0x1`, `x.0o1`), which
+Tamarin's `natural` also reads, is an error. -/
+def indexAfter (cs : Array Char) (stop j : Nat) : Except ReadError (Option (Nat × Nat)) :=
+  let d := blanksEnd cs stop j
+  if d < stop && cs[d]! == '.' then
+    let k := blanksEnd cs stop (d + 1)
+    if k < stop && cs[k]!.isDigit then
+      let e := scanWhile cs stop Char.isDigit k
+      let digits := String.ofList (cs.extract k e).toList
+      if digits == "0" && e < stop && "xXoO".contains cs[e]! then
+        .error (k, "a variable index in hexadecimal or octal (`x.0x1`, `x.0o1`) is not supported")
+      else .ok (some (digits.toNat!, e))
+    else .ok none
+  else .ok none
+
 /-- Lex `cs` from offset `i` to `stop` (exclusive), skipping whitespace and comments; the
 result ends with an `eof` token.  An identifier may carry Tamarin's variable index (`x.1`, as
-in the theories `tamarin-prover` saves).  Any other character is a one-character symbol,
+in the theories `tamarin-prover` saves; `indexAfter`): its token's value is the identifier, `.`
+and the index in decimal (`x.0`, `x.1`), and a variable is read from it by `varTok`, which makes
+`x.0` the variable `x`, as Tamarin does.  Any other character is a one-character symbol,
 which the parser rejects wherever it is not expected (proof scripts, which are skipped, use
 characters such as `▶`). -/
 partial def lexFrom (cs : Array Char) (stop i : Nat) (acc : Array Token) :
@@ -218,10 +266,12 @@ partial def lexFrom (cs : Array Char) (stop i : Nat) (acc : Array Token) :
       | none => .error (i, "unterminated text block `{* … *}`")
     else if isIdStart c then
       let j := scanWhile cs stop isIdRest (i + 1)
-      let j := if j + 1 < stop && cs[j]! == '.' && cs[j + 1]!.isDigit then
-          scanWhile cs stop Char.isDigit (j + 1)
-        else j
-      lexFrom cs stop j (acc.push (mkTok cs .ident i j))
+      match indexAfter cs stop j with
+      | .error e => .error e
+      | .ok (some (n, k)) =>
+          let name := String.ofList (cs.extract i j).toList
+          lexFrom cs stop k (acc.push { kind := .ident, val := s!"{name}.{n}", pos := i, stop := k })
+      | .ok none => lexFrom cs stop j (acc.push (mkTok cs .ident i j))
     else if c.isDigit then
       let j := scanWhile cs stop Char.isDigit (i + 1)
       lexFrom cs stop j (acc.push (mkTok cs .num i j))
@@ -312,6 +362,16 @@ def atomOf (t : Token) (val : String := t.val) : Syntax := .atom (infoOf t) val
 
 def identOf (t : Token) : Syntax :=
   .ident (infoOf t) t.val.toRawSubstring (.mkSimple t.val) []
+
+/-- **A variable, as Tamarin names it**, from its identifier token: `x.0` is `x`, since Tamarin's
+`indexedIdentifier` reads `x.N` as the pair `(x, N)` with the index `0` by default
+(`lib/theory/src/Theory/Text/Parser/Token.hs:403–406`), and `x.N` for another `N` stays `x.N`, a
+variable other than `x`.  Every variable of a term, a quantifier, a timepoint and a `let` binding
+is read through it; a name (of a fact, a function, a rule, a lemma) is not, as Tamarin reads no
+index on one. -/
+def varTok (t : Token) : Token :=
+  if t.kind == .ident && t.val.endsWith ".0" then { t with val := (t.val.toSlice.dropEnd 2).toString }
+  else t
 
 /-- A syntax node standing for a position of the file, to throw errors at. -/
 def refAt (p : Nat) : Syntax := .atom (.synthetic ⟨p⟩ ⟨p⟩) ""
@@ -409,7 +469,7 @@ partial def pPrim : P Syntax := do
           mkNode ``tupleT #[atomOf o "<", commaSep es, atomOf c ">"]
         return mkNode ``appT #[identOf t, atomOf o "(", commaSep #[arg, ← pPrim],
           atomOf c ")"]
-      return mkNode ``varT #[identOf t]
+      return mkNode ``varT #[identOf (varTok t)]
   | .sym =>
       if t.val == "(" then
         discard advance
@@ -427,12 +487,12 @@ partial def pPrim : P Syntax := do
         if x.kind == .quoted then
           failAt x "fresh constants `~'…'` are not supported"
         let x ← expectIdent "a variable name after `~`"
-        return mkNode ``freshT #[atomOf t, identOf x]
+        return mkNode ``freshT #[atomOf t, identOf (varTok x)]
       else if t.val == "$" then
         discard advance
         let x ← expectIdent "a variable name after `$`"
         -- the node the `tamarin_theory` grammar produces for `$x` (see `natT` there)
-        return mkNode `tamt.pseudo.antiquot #[atomOf t, mkNullNode, identOf x, mkNullNode]
+        return mkNode `tamt.pseudo.antiquot #[atomOf t, mkNullNode, identOf (varTok x), mkNullNode]
       else if t.val == "%" then
         failAt t "the nat sort (`%x`, `builtins: natural-numbers`) is not supported"
       else failAt t s!"expected a term, found {describe t}"
@@ -521,7 +581,7 @@ inductive Fml where
 /-- A timepoint variable: `#i`, or a bare `i` where only a timepoint can stand. -/
 def pNodeVar : P NodeRef := do
   if isSym (← peek) "#" then discard advance
-  let x ← expectIdent "a timepoint variable"
+  let x := varTok (← expectIdent "a timepoint variable")
   return { name := x.val, pos := x.pos }
 
 /-- The timepoint variable a bare-variable term denotes (`i` in `i < j`). -/
@@ -591,13 +651,13 @@ partial def fAtomic : P Fml := do
       let b ← peek
       if isSym b "#" then
         discard advance
-        bs := bs.push (← expectIdent "a timepoint variable after `#`", true)
+        bs := bs.push (varTok (← expectIdent "a timepoint variable after `#`"), true)
       else if isSym b "~" || isSym b "$" then
         failAt b "a lemma quantifier over fresh (`~x`) or public (`$x`) names: Tamarin's \
           wellformedness check requires message variables (`x`) and timepoints (`#i`)"
       else if b.kind == .ident then
         discard advance
-        bs := bs.push (b, false)
+        bs := bs.push (varTok b, false)
       else failAt b s!"expected a variable, a timepoint `#i` or `.`, found {describe b}"
     if bs.isEmpty then failAt t "a quantifier needs at least one variable"
     discard (expectSym ".")
@@ -682,8 +742,7 @@ rule's step.  The restriction's variables are bound in Tamarin's order (`x`, `#N
 Two cases make Tamarin build what the core cannot represent, and are errors: `#NOW` more than
 once (Tamarin puts the occurrences after the first into the action, a time point as an argument
 of a rule's action), and a term of the associative-commutative operators (`*`, `⊕`, `+`) that
-mentions both kinds of variable (Tamarin rewrites its flattened, sorted arguments).  So is
-`_restrict` in a rule modulo AC, which Tamarin refuses. -/
+mentions both kinds of variable (Tamarin rewrites its flattened, sorted arguments). -/
 
 /-- The state of the rewriting: the terms moved into the action so far, in order, and the number
 of free occurrences of `#NOW`. -/
@@ -833,14 +892,23 @@ structure RestrictionDecl where
 desugared (`desugarRestrict`; `consts` are the theory's constants so far). -/
 def pRule (cs : Array Char) (consts : List String) (kw : Token) :
     P (Syntax × Array RestrictionDecl) := do
-  -- `rule (modulo E) NAME:` and `(modulo AC)`, as `tamarin-prover` prints and saves rules
-  let mut moduloAC := false
+  -- `rule (modulo E) NAME:`, as `tamarin-prover` prints and saves a protocol rule
+  -- (`protoRuleInfo`, `lib/theory/src/Theory/Text/Parser/Rule.hs:100–107`).  A top-level
+  -- `rule (modulo AC) NAME:` is no protocol rule in Tamarin but an intruder rule (`intrRule`,
+  -- `Rule.hs:159–162`, read by `addItems`, `lib/theory/src/Theory/Text/Parser.hs:286`), whose name
+  -- must be an intruder rule's (`c_f`, `d_…`).  A saved file has none: the printer of a closed
+  -- theory leaves the intruder rules out (`prettyClosedTheory`,
+  -- `lib/theory/src/ClosedTheory.hs:383–399`) and prints a rule's variants modulo AC in a comment
+  -- (or after `variants`, which the reader does not read).
   if isSym (← peek) "(" then
     discard advance
     discard (expectKw "modulo")
     let m ← expectIdent "`E` or `AC`"
-    unless m.val == "E" || m.val == "AC" do failAt m s!"expected `E` or `AC`, found `{m.val}`"
-    moduloAC := m.val == "AC"
+    if m.val == "AC" then
+      failAt m "`rule (modulo AC)` declares an intruder rule in Tamarin, not a protocol rule: \
+        user-defined intruder rules are not supported (a protocol rule is `rule NAME:` or \
+        `rule (modulo E) NAME:`)"
+    unless m.val == "E" do failAt m s!"expected `E` or `AC`, found `{m.val}`"
     discard (expectSym ")")
   let name ← expectIdent "a rule name"
   if isSym (← peek) "[" then pRuleAttrs
@@ -850,7 +918,7 @@ def pRule (cs : Array Char) (consts : List String) (kw : Token) :
       let l ← advance
       let mut binds := #[]
       while !isKw (← peek) "in" do
-        let x ← expectIdent "a `let` binding `x = t`, or `in`"
+        let x := varTok (← expectIdent "a `let` binding `x = t`, or `in`")
         let eq ← expectSym "="
         let b : Syntax := mkNode ``letBind #[identOf x, atomOf eq, ← pTerm]
         binds := binds.push b
@@ -881,9 +949,6 @@ def pRule (cs : Array Char) (consts : List String) (kw : Token) :
     repeat
       let t ← peek
       if isKw t "_restrict" && isSym (← peekAt 1) "(" then
-        if moduloAC then
-          failAt t "`_restrict` in a rule modulo AC: Tamarin refuses embedded restrictions in \
-            explicit AC variants"
         discard advance
         discard advance
         let start := (← peek).pos
@@ -1481,7 +1546,8 @@ def relocate (path : String) (cs : Array Char) (cmd : Syntax) (ex : Exception) :
   | other => return other
 
 /-- Whether the formula `src`, a `TraceFormula protocolSig` term of the theory being generated,
-is guarded as Tamarin asks of a restriction (`TraceFormula.guardedB`), decided by the kernel. -/
+is guarded as Tamarin asks of a lemma and of a restriction (`TraceFormula.guardedB`, Tamarin's
+`formulaToGuarded`), decided by the kernel. -/
 def guardedFormula (src : String) : CommandElabM Bool := do
   let src := s!"TraceFormula.guardedB ({src} : TraceFormula protocolSig)"
   let stx ← match Parser.runParserCategory (← getEnv) `term src "<tamarin_theory_file>" with
@@ -1494,7 +1560,7 @@ def guardedFormula (src : String) : CommandElabM Bool := do
     match Kernel.whnf (← getEnv) (← getLCtx) (← instantiateMVars e) with
     | .ok v => return v.isConstOf ``Bool.true
     | .error _ => throwError "tamarin_theory_file: the kernel did not decide whether a \
-        restriction is guarded:\n{src}"
+        formula is guarded:\n{src}"
 
 /-- `tamarin_theory_file "model.spthy"` — the theory in a Tamarin file, read with Tamarin's
 syntax; the path is relative to the directory of the Lean file.  See the module
@@ -1522,8 +1588,13 @@ elab_rules : command
           file) are skipped: they order Tamarin's proof search, and no ranking here reads them, \
           `tamarinSmart` included, so a search on this model is not at equal guidance with \
           Tamarin's"
+      -- a warning about the items, at the command, with the file's line and column
+      let warnAt (stx : Syntax) (msg : MessageData) : CommandElabM Unit :=
+        logWarningAt cmd <| match stx.getPos? with
+          | some p => m!"{rel}:{showPos cs p.byteIdx}: " ++ msg
+          | none => m!"{rel}: " ++ msg
       let tables ← withRef .missing <|
-        elabTheory (.mkSimple thy.name) thy.items (relocate rel cs cmd)
+        elabTheory (.mkSimple thy.name) thy.items (relocate rel cs cmd) warnAt
       -- each restriction: the formula Tamarin's guardedness check reads, the actions it names that
       -- no rule has, and the formula it is read as
       let restrs : GenM (Array (RestrictionDecl × String × List (String × Nat) × Fml × String)) :=
@@ -1537,7 +1608,7 @@ elab_rules : command
           return (r, check, unknown, φ, ← genFml { what := "restriction" } {} 0 0 φ)
       let restricted := !thy.restrictions.isEmpty
       let names := ", ".intercalate (thy.restrictions.toList.map (s!"`{·.name}`"))
-      let stmts : GenM (Array String) := thy.lemmas.mapM fun l => do
+      let stmts : GenM (Array (LemmaDecl × String × String)) := thy.lemmas.mapM fun l => do
         let φ ← genFml {} {} 0 0 l.formula
         let (kind, stmt) := if l.existsTrace then ("exists-trace", "ModuloTheory.Sat")
           else ("all-traces", "ModuloTheory.Holds")
@@ -1546,11 +1617,11 @@ elab_rules : command
         let (under, stmt, rs) := if restricted then
             (s!", under the restrictions {names}", stmt ++ "Under", "restrictions\n    ")
           else ("", stmt, "")
-        return s!"/-- `{noCommentDelims rel}`, lemma `{l.name}` ({kind}), against the full \
+        return (l, φ, s!"/-- `{noCommentDelims rel}`, lemma `{l.name}` ({kind}), against the full \
             attacker{under}:\n\n" ++
           s!"{docText l.source}\n-/\n" ++
           s!"abbrev {ctorId l.name} : Prop :=\n  {stmt}\n    " ++
-          s!"(Tamalean.Core.GRuleRegistry.withDestructorConstructions registry)\n    {rs}{φ}"
+          s!"(Tamalean.Core.GRuleRegistry.withDestructorConstructions registry)\n    {rs}{φ}")
       -- in a theory with restrictions, the `[reuse]` all-traces lemmas before each lemma, which
       -- `certify` reuses in its proof (`ReusableLemma.ofFullAttackerUnder`)
       let reused : Array String := if !restricted then #[] else Id.run do
@@ -1576,6 +1647,18 @@ elab_rules : command
           emitCmd s!"end {ctorId thy.name}"
           throwError "{at_ r.pos}: the restriction `{r.name}` is not guarded, as Tamarin \
             requires (`formulaToGuarded`)"
+      -- Tamarin's wellformedness check reports an unguarded lemma (`checkGuarded`,
+      -- `lib/theory/src/Theory/Tools/Wellformedness.hs:1064–1069`, for every lemma and
+      -- restriction, line 1085), and Tamarin aborts on it when it proves it (`formulaToGuarded_`,
+      -- `lib/theory/src/Theory/Constraint/System/Guarded.hs:507–508`)
+      for (l, φ, _) in defs do
+        unless ← guardedFormula φ do
+          emitCmd s!"end {ctorId thy.name}"
+          throwError "{at_ l.pos}: the lemma `{l.name}` is not guarded, as Tamarin requires \
+            (`formulaToGuarded`): every variable a quantifier binds must occur in an action \
+            among the conjuncts of an `Ex`'s body or of an `All`'s antecedent, or be fixed by an \
+            equality among them whose other side is guarded.  Tamarin's wellformedness check \
+            reports it, and Tamarin aborts on it when it proves the lemma"
       unless rdefs.isEmpty do
         let mut kept : Array String := #[]
         emitCmd "namespace Restrictions"
@@ -1602,7 +1685,7 @@ elab_rules : command
             [{", ".intercalate kept.toList}]")
       unless defs.isEmpty do
         emitCmd "namespace Lemmas"
-        for d in defs do emitCmd d
+        for (_, _, d) in defs do emitCmd d
         for d in reused do emitCmd d
         emitCmd "end Lemmas"
       unless defs.isEmpty && rdefs.isEmpty do

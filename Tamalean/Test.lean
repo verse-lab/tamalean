@@ -31,10 +31,16 @@ public import Tamalean.Test.Checker.TimeGuard
 public import Tamalean.Test.DSL.Equalities
 public import Tamalean.Test.Frontend.Builtins
 public import Tamalean.Test.Frontend.DHModel
+public import Tamalean.Test.Frontend.DSLArities
+public import Tamalean.Test.Frontend.EquationSorts
 public import Tamalean.Test.Frontend.GroundEquations
+public import Tamalean.Test.Frontend.Guardedness
+public import Tamalean.Test.Frontend.IndexedVariables
 public import Tamalean.Test.Frontend.MinimalPSKSmoke
+public import Tamalean.Test.Frontend.ModuloAC
 public import Tamalean.Test.Frontend.Signature
 public import Tamalean.Test.Frontend.SymbolEquality
+public import Tamalean.Test.Frontend.UnboundVariables
 public import Tamalean.Test.Frontend.XorModel
 public import Tamalean.Test.FullAttacker.FullRegistry
 public import Tamalean.Test.FullAttacker.Bridge

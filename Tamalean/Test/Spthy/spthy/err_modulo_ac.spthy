@@ -1,0 +1,6 @@
+theory ErrModuloAC
+begin
+builtins: hashing
+rule (modulo AC) Echo: [ In(x) ] --[ E(x) ]-> [ Out(x) ]
+lemma l: exists-trace "Ex x #i. E(x) @ i"
+end

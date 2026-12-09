@@ -1,0 +1,5 @@
+theory ErrUnguardedLemma
+begin
+rule R: [ Fr(~s) ] --[ Sec(~s) ]-> [ ]
+lemma later: "All s #i. Sec(s) @ i ==> Ex #k. i < k"
+end

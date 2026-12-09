@@ -35,9 +35,9 @@ The other differences from Tamarin's semantics (and see [Current limitations](LI
   can observe it.
 - Time quantifiers range over all natural numbers, not over the positions of the trace
   (`Core/ModuloE/QuotientSemantics.lean`). The two readings agree when an action guards every
-  time point, as Tamarin requires. The `.spthy` reader does not check that: it reads a lemma
-  with an unguarded time point, which Tamarin refuses, and the statement then has a meaning of
-  its own (`Ex #i. True` holds of the empty trace).
+  time point, as Tamarin requires. Both front ends reject a lemma or a restriction that is not
+  guarded, as Tamarin does; a statement written by hand with the constructors is not checked,
+  and an unguarded one has a meaning of its own (`Ex #i. True` holds of the empty trace).
 - A lemma read from a `.spthy` file that mentions `KU` is stated, like every other, over every
   trace of the full attacker. That is not Tamarin's reading of it, and no tactic proves such a
   statement; it is restated by hand against the registry's attacker (above).
