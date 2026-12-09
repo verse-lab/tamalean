@@ -1264,7 +1264,7 @@ every case of a source at an action or at a premise.  Data without graph sources
 (`GraphCasesFrom.of_nil`).  A case of a source renames the names of its leaf below the goal's
 ceiling to the use's patterns, and leaves a name the use does not bind as it is
 (`GraphSource.renameAt`), so it is a condition on the sources. -/
-def GraphCasesFrom (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+@[expose] def GraphCasesFrom (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (D : CriteriaData Sig) : Prop :=
   (∀ (next : Supply) (ctx : Ctx Sig) (s : TimeMetaId) (A : GActionPattern Sig)
       (cases : List (Supply × Ctx Sig)),
