@@ -57,7 +57,7 @@ theorem occursInside_of_occursBelow {TSig : GTermSignature} (argwise : TSig.FunS
 end GTermPattern
 
 /-- An argument is smaller than the application. -/
-private theorem sizeOf_lt_func {TSig : GTermSignature} {f : TSig.FunSym}
+theorem GTerm.sizeOf_lt_of_mem_args {TSig : GTermSignature} {f : TSig.FunSym}
     {args : List (GTerm TSig)} {a : GTerm TSig} (h : a ∈ args) :
     sizeOf a < sizeOf (GTerm.func f args) := by
   have := List.sizeOf_lt_of_mem h
@@ -106,7 +106,7 @@ theorem GTermPattern.sizeOf_le_of_occursInside {T : GTheory Sig} {tv : Sig.TermV
       rw [hsee f args hf]
       have hmem : T.normTerm (q.eval tv) ∈ args.map fun a => T.normTerm (a.eval tv) :=
         List.mem_map.mpr ⟨q, hq, rfl⟩
-      exact Nat.le_of_lt (Nat.lt_of_le_of_lt (ih q hq hocc) (sizeOf_lt_func hmem))
+      exact Nat.le_of_lt (Nat.lt_of_le_of_lt (ih q hq hocc) (GTerm.sizeOf_lt_of_mem_args hmem))
 
 end Tamalean.Core
 
@@ -130,7 +130,7 @@ private theorem occurs_strict {T : GTheory Sig} {tv : Sig.TermValuation}
   have hmem : T.normTerm (q.eval tv) ∈ args.map fun a => T.normTerm (a.eval tv) :=
     List.mem_map.mpr ⟨q, hq, rfl⟩
   exact Nat.lt_of_le_of_lt (GTermPattern.sizeOf_le_of_occursInside hsee x q hocc)
-    (sizeOf_lt_func hmem)
+    (GTerm.sizeOf_lt_of_mem_args hmem)
 
 /-- The two sides of an equation `occursPairIn` accepts differ modulo the theory, at a valuation
 under which the applications it looks inside have their head over their arguments' normal forms
@@ -184,6 +184,20 @@ theorem occursPairIn_of_occursPair {argwise : Sig.FunSym → Bool} {irrs : List 
       | func _ _ | fresh _ | const _ => simp [occursPair] at h
   | fresh _ | const _ => cases r <;> simp [occursPair] at h
 
+/-- **The irreducible applications of a realized context, after its definitions, have their head
+over their arguments' normal forms for normal form** (`irreducibleApps_res`), and so do the
+argument-wise applications. -/
+theorem headOverArgs_irreducibleApps (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
+    {ctx : Ctx Sig} {tv : Sig.TermValuation} {iv : TimeValuation}
+    {π : Nat → Nat → Option (Nat × Nat)} (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) :
+    HeadOverArgs registry.theory tv ((irreducibleApps ctx).map
+      (resolveN (ctxDefs registry.theory ctx) ((ctxDefs registry.theory ctx).length + 1))) :=
+  HeadOverArgs.of_irrs fun q hq f args hqf => by
+    obtain ⟨f', args', hq', hn⟩ := irreducibleApps_res registry henv hq
+    subst hqf
+    cases hq'
+    exact hn
+
 /-- **Soundness of the occurs-check closer.**  A context it accepts has no realization. -/
 theorem occursClash_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
     (ctx : Ctx Sig) (hchk : occursClash registry ctx = true)
@@ -195,15 +209,6 @@ theorem occursClash_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Si
   have heq := ctxEqPairs_sound registry henv p hp
   rw [← resolveN_sound registry.theory tv hdefs _ p.1,
     ← resolveN_sound registry.theory tv hdefs _ p.2] at heq
-  -- the irreducible applications, after the definitions, have their head over their arguments'
-  -- normal forms for normal form
-  have hsee : HeadOverArgs registry.theory tv ((irreducibleApps ctx).map
-      (resolveN (ctxDefs registry.theory ctx) ((ctxDefs registry.theory ctx).length + 1))) :=
-    HeadOverArgs.of_irrs fun q hq f args hqf => by
-      obtain ⟨f', args', hq', hn⟩ := irreducibleApps_res registry henv hq
-      subst hqf
-      cases hq'
-      exact hn
-  exact occursPairIn_sound hsee hocc heq
+  exact occursPairIn_sound (headOverArgs_irreducibleApps registry henv) hocc heq
 
 end Tamalean.Core.Refutation.Checker

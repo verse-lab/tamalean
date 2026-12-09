@@ -26,6 +26,7 @@ public import Tamalean.Test.Checker.SolveFor
 public import Tamalean.Test.Checker.GroupMoves
 public import Tamalean.Test.Checker.SolveForXor
 public import Tamalean.Test.Checker.GroupAtoms
+public import Tamalean.Test.Checker.GroupOccurs
 public import Tamalean.Test.Checker.Substitute
 public import Tamalean.Test.Checker.TimeGuard
 public import Tamalean.Test.DSL.Equalities
