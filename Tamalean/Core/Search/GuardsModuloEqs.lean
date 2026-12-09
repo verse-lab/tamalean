@@ -175,7 +175,7 @@ private theorem acSymbols_app_two (T : GTheory Sig) :
 mutual
 
 /-- **A syntactic match binds exactly the variables bound before and the pattern's.** -/
-private theorem matchTermPat_isSome_iff : ∀ {s q : Sig.GTermPattern} {σ σ' : Bindings Sig},
+theorem matchTermPat_isSome_iff : ∀ {s q : Sig.GTermPattern} {σ σ' : Bindings Sig},
     matchTermPat s q σ = some σ' → ∀ m,
       (σ'.lookup m).isSome = true ↔ (σ.lookup m).isSome = true ∨ m ∈ s.metas
   | .metaVar p, q, σ, σ', h, m => by
@@ -216,7 +216,7 @@ private theorem matchTermPat_isSome_iff : ∀ {s q : Sig.GTermPattern} {σ σ' :
   | .func _ _, .const _, _, _, h, _ => by simp [matchTermPat] at h
 
 /-- `matchTermPat_isSome_iff`, argument by argument. -/
-private theorem matchTermPatList_isSome_iff :
+theorem matchTermPatList_isSome_iff :
     ∀ {xs ys : List Sig.GTermPattern} {σ σ' : Bindings Sig},
     matchTermPatList xs ys σ = some σ' → ∀ m,
       (σ'.lookup m).isSome = true ↔ (σ.lookup m).isSome = true ∨ m ∈ xs.flatMap (·.metas)
@@ -308,7 +308,7 @@ private theorem varsArgwise_subst {arg : Sig.FunSym → Bool} {vars : List TermM
 
 /-- Where the bindings bind exactly the binders `B` of `xs`, a side of an equation guard has a
 binder they leave unbound exactly where it has one outside `B`. -/
-private theorem unfixedIn_eq_of_dom {xs : List TermMetaId} {σ : Bindings Sig} {B : List TermMetaId}
+theorem unfixedIn_eq_of_dom {xs : List TermMetaId} {σ : Bindings Sig} {B : List TermMetaId}
     (hdom : ∀ x ∈ xs, (σ.lookup x).isSome = true ↔ x ∈ B) (p : Sig.GTermPattern) :
     unfixedIn xs σ p = p.metas.any fun y => xs.contains y && !B.contains y := by
   unfold unfixedIn
@@ -324,7 +324,7 @@ private theorem unfixedIn_eq_of_dom {xs : List TermMetaId} {σ : Bindings Sig} {
     rw [hc, Bool.false_and, Bool.false_and]
 
 /-- The binders the bindings leave unbound are those outside `B`. -/
-private theorem unboundIn_eq_of_dom {xs : List TermMetaId} {σ : Bindings Sig} {B : List TermMetaId}
+theorem unboundIn_eq_of_dom {xs : List TermMetaId} {σ : Bindings Sig} {B : List TermMetaId}
     (hdom : ∀ x ∈ xs, (σ.lookup x).isSome = true ↔ x ∈ B) :
     unboundIn xs σ = xs.filter fun x => !B.contains x := by
   unfold unboundIn
@@ -335,7 +335,7 @@ private theorem unboundIn_eq_of_dom {xs : List TermMetaId} {σ : Bindings Sig} {
 
 /-- Where the slot bindings bind exactly the slot binders `S` of `is`, a slot is fixed for the
 matcher exactly where it is fixed for the scope's run. -/
-private theorem fixed_eq_of_slots {is : List TimeMetaId} {ρ : List (TimeMetaId × TimeMetaId)}
+theorem fixed_eq_of_slots {is : List TimeMetaId} {ρ : List (TimeMetaId × TimeMetaId)}
     {S : List TimeMetaId} (hslots : ∀ i ∈ is, ρ.any (·.1 == i) = true ↔ i ∈ S) (k : TimeMetaId) :
     (!is.contains k || ρ.any (·.1 == k)) = (!is.contains k || S.contains k) := by
   by_cases hk : k ∈ is
@@ -350,7 +350,7 @@ private theorem fixed_eq_of_slots {is : List TimeMetaId} {ρ : List (TimeMetaId 
 
 /-- **The matcher reads an equation guard exactly where the scope's run does**, from bindings
 that bind the binders and slot binders the run has bound. -/
-private theorem matchEqGuard_isNone_eq {T : GTheory Sig} {acs : Thunk (List Sig.FunSym)}
+theorem matchEqGuard_isNone_eq {T : GTheory Sig} {acs : Thunk (List Sig.FunSym)}
     {modE : Bool}
     {defs : List (TermMetaId × Sig.GTermPattern)} {n : Nat} {xs : List TermMetaId}
     {is : List TimeMetaId} {capped : Bool} {σ : Bindings Sig}
@@ -378,7 +378,7 @@ private theorem matchEqGuard_isNone_eq {T : GTheory Sig} {acs : Thunk (List Sig.
   | action _ _ | tLt _ _ => simp [matchEqGuard, eqArgwise?]
 
 /-- **A guard the scope's run reads lies within the binders and slot binders bound after it.** -/
-private theorem eqWithin_of_eqArgwise {arg : Sig.FunSym → Bool} {xs : List TermMetaId}
+theorem eqWithin_of_eqArgwise {arg : Sig.FunSym → Bool} {xs : List TermMetaId}
     {is : List TimeMetaId} {B B' : List TermMetaId} {S S' : List TimeMetaId} {ok : Bool}
     {e : FormulaAtom Sig} (h : eqArgwise? arg xs is B S e = some (ok, B', S')) :
     EqWithin xs is (· ∈ B') (· ∈ S') e := by
@@ -449,7 +449,7 @@ private theorem eqWithin_of_eqArgwise {arg : Sig.FunSym → Bool} {xs : List Ter
 unbound and the other side `fixed` none: the syntactic matches of `pat` against `fixed` after the
 bindings, as it stands and after the definitions, then the matches modulo AC of the normal forms
 that equal none of them modulo the theory. -/
-private theorem matchEqGuard_mEq_modE {T : GTheory Sig} {acs : Thunk (List Sig.FunSym)}
+theorem matchEqGuard_mEq_modE {T : GTheory Sig} {acs : Thunk (List Sig.FunSym)}
     {defs : List (TermMetaId × Sig.GTermPattern)} {n : Nat} {xs : List TermMetaId}
     {is : List TimeMetaId} {capped : Bool} {σ : Bindings Sig}
     {ρ : List (TimeMetaId × TimeMetaId)} {pat fixed : Sig.GTermPattern} {e : FormulaAtom Sig}

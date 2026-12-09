@@ -20,9 +20,9 @@ metavariables of the context's equations, sort conditions or logged terms after 
 (`namesMetas_of_mem_splitEqMoves`), and the variable a group equation is solved for is one of its
 sides (`namesMetas_of_mem_groupEquationMoves`).  Every other generator supplies none of them,
 generator by generator as in `SearchMetas.lean`.  The binders of the saturation's instances are
-asked of the saturation (`SaturationBinds`).  With the search's data (`SearchMove.dataMetas`), every
-move the search's model takes has data the checker's cases read
-(`SearchMove.namesFrom`).
+asked of the saturation (`SaturationBinds`, proved in `SaturationBinds.lean`).  With the search's
+data (`SearchMove.dataMetas`), every move the search's model takes has data the checker's cases
+read (`SearchMove.namesFrom`).
 -/
 
 public section
@@ -561,12 +561,12 @@ theorem namesMetas_of_mem_groupEquationMoves {registry : GRuleRegistry Sig} {ctx
   · cases h
 
 /-- **The saturation's instances bind every binder of their universal**, at every leaf the search
-reaches. -/
-def SaturationBinds (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx₀ : Ctx Sig) :
-    Prop :=
-  ∀ {l : OpenLeaf Sig} {memo : Memo Sig} {chainBound : Bool} {next : Supply} {capped : Bool}
+reaches, from the leaf's supply. -/
+@[expose] def SaturationBinds (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
+    (ctx₀ : Ctx Sig) : Prop :=
+  ∀ {l : OpenLeaf Sig} {memo : Memo Sig} {chainBound : Bool} {capped : Bool}
     {r : Reduction Sig}, SearchReachable registry D ctx₀ l →
-    saturationMove? registry l.ctx memo chainBound next capped = some r →
+    saturationMove? registry l.ctx memo chainBound l.next capped = some r →
     r.namesMetas (freeIn l.ctx) = true
 
 section Accepted
@@ -575,7 +575,7 @@ variable {S : TermMetaId → Bool}
 
 theorem namesMetas_of_saturationStep? {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply} {chainBound : Bool} {r : Reduction Sig}
-    (hsat : ∀ {memo : Memo Sig} {chainBound : Bool} {next : Supply} {capped : Bool}
+    (hsat : ∀ {memo : Memo Sig} {chainBound : Bool} {capped : Bool}
       {r : Reduction Sig}, saturationMove? registry ctx memo chainBound next capped = some r →
       r.namesMetas S = true)
     (h : saturationStep? registry ctx memo next chainBound = some r) : r.namesMetas S = true := by
@@ -685,7 +685,7 @@ generator names none. -/
 theorem namesMetas_of_mem_acceptedMoves {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
     {ctx : Ctx Sig} {memo : Memo Sig} {next : Supply}
     {m : Reduction Sig × List (Supply × Ctx Sig)}
-    (hsat : ∀ {memo : Memo Sig} {chainBound : Bool} {next : Supply} {capped : Bool}
+    (hsat : ∀ {memo : Memo Sig} {chainBound : Bool} {capped : Bool}
       {r : Reduction Sig}, saturationMove? registry ctx memo chainBound next capped = some r →
       r.namesMetas (freeIn ctx) = true)
     (h : m ∈ acceptedMoves registry D ctx memo next) :
