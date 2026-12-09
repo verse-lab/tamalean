@@ -3882,8 +3882,10 @@ leaf is no residual case. Two cases are left, the
 open gaps on equations at the ground heads (`GroundResidual.split`,
 `.occursUnmarked`; `groundEquation_of_noMove`, and
 `groundEquation_of_failure` where the sort conditions at the base's heads are
-closed): a side the path split already, whose case the
-proof does not follow along the path; and a metavariable equated with a term that has it below
+closed): a side the path split already, whose case the path records (each recorded split
+holds at every leaf the search reaches, as `SearchReachable.splitsHeld` states, where the
+substitution and the replacements keep it and no move brings back a metavariable a recorded split
+has and the context dropped, `SplitMoves`) but the proof at the leaf does not read yet; and a metavariable equated with a term that has it below
 a ground head, which the search does not split, and below a head that is
 neither argument-wise nor an application the leaf says is irreducible, as it
 stands after the definitions (`?0 = verify(?1, ?2, exp(?0, ?3), ?4)` with only
