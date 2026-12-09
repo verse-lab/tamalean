@@ -1,3 +1,11 @@
+// Third-party content: Tamarin's proof of a lemma of the model LAK06.spthy, which restates the
+// lemma.  Origin of the model: examples/csf18-xor/LAK06.spthy of the Tamarin prover,
+// https://github.com/tamarin-prover/tamarin-prover, as of commit
+// 8b2799afe26dfa7513ea4c75dffef96a61db5ab8.
+// Copyright, as the Tamarin prover states it: (C) David Basin, Cas Cremers, Jannik Dreier,
+// Simon Meier, Ralf Sasse, Benedikt Schmidt, 2010-2023.
+// Licence: GNU General Public License, version 3, the licence of the Tamarin prover.
+// SPDX-License-Identifier: GPL-3.0-only
 // Tamarin 1.12.0, `tamarin-prover --prove=helpingSecrecy LAK06.spthy`, the saved proof of `helpingSecrecy`
 // model: LAK06.spthy (Tamarin, examples/csf18-xor)
 lemma helpingSecrecy [reuse]:

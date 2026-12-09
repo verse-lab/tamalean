@@ -1,9 +1,22 @@
 /*
-  Tamarin's examples/loops/Minimal_HashChain.spthy (Simon Meier, 2012), unchanged but for this
-  comment and the commented-out experiment at its end.  The loop state Loop(loopId, k, kOrig)
-  keeps its first argument (rule Check) and is created from Fr(loopId) (rule Check0), so Tamarin
-  finds it injective; its proof of Helper_Loop_and_success closes four cases by "non-injective
-  facts".  The test model of Tamalean/Test/Spthy/InjectiveHashChain.lean.
+  Third-party file.
+  Origin: examples/loops/Minimal_HashChain.spthy of the Tamarin prover,
+  https://github.com/tamarin-prover/tamarin-prover, as of commit
+  dc65c788da9b920a0f40122e810785399dd40e43.  The file names its modeler: Simon Meier.
+  Copyright, as the Tamarin prover states it: (C) David Basin, Cas Cremers, Jannik Dreier,
+  Simon Meier, Ralf Sasse, Benedikt Schmidt, 2010-2023.
+  Licence: GNU General Public License, version 3, the licence of the Tamarin prover.
+  Changed for Tamalean (2026-12-07): the comment below is added, and the commented-out
+  experiment at the end of the source is left out.
+  SPDX-License-Identifier: GPL-3.0-only
+*/
+
+/*
+  Tamarin's examples/loops/Minimal_HashChain.spthy (Simon Meier, 2012), unchanged but for the
+  notice above, this comment and the commented-out experiment at its end.  The loop state
+  Loop(loopId, k, kOrig) keeps its first argument (rule Check) and is created from Fr(loopId)
+  (rule Check0), so Tamarin finds it injective; its proof of Helper_Loop_and_success closes four
+  cases by "non-injective facts".  The test model of Tamalean/Test/Spthy/InjectiveHashChain.lean.
 */
 theory Minimal_HashChain begin
 

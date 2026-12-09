@@ -17,7 +17,8 @@ The model is the file `dh.spthy` next to this one, read as written by `tamarin_t
 in `viperproject/protocol-verification-refinement` (main at commit
 `99938516dfd3612fbb6ec25d43ea88d06822453e`, the file last changed in `dd4e5461`; the artifact of
 Arquint et al., *Sound Verification of Security Protocols: From Design to Interoperable
-Implementations*, IEEE S&P 2023).  The file is copied unchanged (SHA-256
+Implementations*, IEEE S&P 2023).  The file is copied unchanged but for a licence notice at its
+top (the upstream file's SHA-256 is
 `ffd5bdb629daaed8b1ceaf5ea75d93cdb5fd3ce1dcf5d1338527011aac1ed0c1`); like this repository, it is
 under the Mozilla Public License 2.0.
 

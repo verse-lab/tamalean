@@ -1,3 +1,15 @@
+/-
+Third-party content: this file ports a Tamarin oracle, a Python script, to Lean.
+Origin: wireguard/model/wireguard.oracle of
+https://github.com/viperproject/protocol-verification-refinement at commit
+99938516dfd3612fbb6ec25d43ea88d06822453e (the file last changed in commit 9e637bd), the
+artifact of Arquint et al., "Sound Verification of Security Protocols: From Design to
+Interoperable Implementations", IEEE S&P 2023.
+Copyright: the source names no copyright holder.
+Licence: Mozilla Public License 2.0, the licence of the source and of Tamalean.
+Changed for Tamalean (2026-11-27): ported to Lean.
+SPDX-License-Identifier: MPL-2.0
+-/
 module
 
 public import Tamalean.Examples.WireGuard.Model

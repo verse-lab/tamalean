@@ -1,4 +1,17 @@
 /*
+  Third-party file.
+  Origin: manual/code/InductionExample.spthy of the Tamarin prover,
+  https://github.com/tamarin-prover/tamarin-prover, as of commit
+  6259a657dac19dafed37785f75a45c26cfe8d030.
+  Copyright, as the Tamarin prover states it: (C) David Basin, Cas Cremers, Jannik Dreier,
+  Simon Meier, Ralf Sasse, Benedikt Schmidt, 2010-2023.
+  Licence: GNU General Public License, version 3, the licence of the Tamarin prover.
+  Changed for Tamalean (2026-11-05): the rule `repeat` is named `again`, as `repeat` is a Lean
+  keyword.
+  SPDX-License-Identifier: GPL-3.0-only
+*/
+
+/*
 This is a simple example showing that induction is required, based on
 the example given in the thesis of Simon Meier.
 */

@@ -1,4 +1,12 @@
 #!/usr/bin/env python3
+# Third-party content: this script is derived from another project's script.
+# Origin: Tools/check-orphan-modules of VeIR, https://github.com/opencompl/veir, as of commit
+# b5674fab77af75f0a9924460f9030662b7342253.
+# Copyright: the source names no copyright holder.
+# Licence: Apache License 2.0 with LLVM Exceptions, the licence of VeIR.
+# Changed for Tamalean (2026-10-30): it reads the `globs` of a library, leaves out `lean_exe`
+# targets, finds the repository two directories up, and reports each orphan as an error.
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 """Fail when a Lean file under a library's directory is not part of the build.
 
 The libraries are the `lean_lib` targets of `lakefile.toml`. A library's root modules are its
