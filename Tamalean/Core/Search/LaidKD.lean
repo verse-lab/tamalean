@@ -75,15 +75,17 @@ check's condition on attacker facts finds nothing unexplained and the leaf's cha
 were unfolded: the check reads the premise at the step it keeps for the node's class, of the
 node's rule (the condition on classes), and finds an edge or a chain into it, at a slot of the
 class; a chain ends in an edge (`SolvedLaid.edge_of_chain`).  So the replay's hypothesis on the
-`KD` premises holds, with nothing left to supply. -/
-theorem SolvedLaid.kdSupplied (h : SolvedLaid registry X cert) (hu : EdgesUnified registry.theory X)
+`KD` premises holds, with nothing left to supply (`SolvedLaid.kdSupplied`). -/
+theorem SolvedLaid.kd_edge_entry (h : SolvedLaid registry X cert)
+    (hu : EdgesUnified registry.theory X)
     (hun : ∀ s k t l, Constraint.chain s k t l ∈ X → chainUnfolded X s k t l = true)
     {D : CriteriaData Sig}
     (hexpl : explainedFailure registry D (leafView registry X cert) X
-      (cert.withNodes X) = none) :
-    KDSupplied registry X cert := by
-  intro s₀ m hm l t hP hnone
-  exfalso
+      (cert.withNodes X) = none)
+    {s₀ : TimeMetaId} {m : Checker.Node Sig} (hm : Constraint.node s₀ m ∈ X) {l : Nat}
+    {t : Sig.GTermPattern} (hP : m.premise? l = some (.KD t)) :
+    ((laidEdges registry X cert).find?
+      (·.1 == ((laidRealization registry X cert).iv s₀, l))).isSome = true := by
   -- the premise is a `KD` of the node's rule
   obtain ⟨p, hp, -⟩ : ∃ p, m.rule.rule.premises[l]? = some (.KD p) ∧ p.subst m.σ = t := by
     simp only [Checker.Node.premise?, Option.map_eq_some_iff] at hP
@@ -135,11 +137,20 @@ theorem SolvedLaid.kdSupplied (h : SolvedLaid registry X cert) (hu : EdgesUnifie
   -- its entry among the leaf's edges is the premise's
   have hs₀ : s₀ ∈ X.flatMap Constraint.freeSlots :=
     List.mem_flatMap.mpr ⟨_, hm, by simp [Constraint.freeSlots, Constraint.timeMetas]⟩
-  have hsome : ((laidEdges registry X cert).find?
-      (·.1 == ((laidRealization registry X cert).iv s₀, l))).isSome = true := by
-    refine List.find?_isSome.mpr ⟨_, List.mem_filterMap.mpr ⟨_, he', rfl⟩, ?_⟩
-    rw [laidRealization_iv hs₀, hcls]
-    simp
+  refine List.find?_isSome.mpr ⟨_, List.mem_filterMap.mpr ⟨_, he', rfl⟩, ?_⟩
+  rw [laidRealization_iv hs₀, hcls]
+  simp
+
+/-- **The replay's hypothesis on the `KD` premises holds**, with nothing left to supply: every
+`KD` premise of a node has an entry among the leaf's edges (`SolvedLaid.kd_edge_entry`). -/
+theorem SolvedLaid.kdSupplied (h : SolvedLaid registry X cert) (hu : EdgesUnified registry.theory X)
+    (hun : ∀ s k t l, Constraint.chain s k t l ∈ X → chainUnfolded X s k t l = true)
+    {D : CriteriaData Sig}
+    (hexpl : explainedFailure registry D (leafView registry X cert) X
+      (cert.withNodes X) = none) :
+    KDSupplied registry X cert := by
+  intro s₀ m hm l t hP hnone
+  have hsome := h.kd_edge_entry hu hun hexpl hm hP
   rw [hnone] at hsome
   cases hsome
 

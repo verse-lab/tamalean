@@ -2571,6 +2571,34 @@ open Tamalean.Core.Witness Tamalean.Core.Refutation Tamalean.Core.Refutation.Che
 
 variable {Sig : GProtocolSignature}
 
+/-- Deconstruction before construction at a gate holds at fresh names: a fresh name is no
+application, transparent or outside the gate. -/
+private theorem nameCoercedPairB_of_gate {heads : List (Sig.FunSym × Nat)}
+    {argwise : Sig.FunSym → Bool} {a b : StepView Sig}
+    (h : deconstructionFirstPairB heads argwise a b = true) : nameCoercedPairB a b = true := by
+  simp only [deconstructionFirstPairB, List.all_eq_true] at h
+  simp only [nameCoercedPairB, List.all_eq_true]
+  intro f hf
+  have hff := h f hf
+  cases f with
+  | KD t =>
+      cases t with
+      | fresh n => simpa [transparentB, nonArgwiseB] using hff
+      | _ => rfl
+  | _ => rfl
+
+/-- A trace that fails deconstruction before construction at fresh names fails it at every gate. -/
+private theorem deconstructionFirst_gate_of_names {heads : List (Sig.FunSym × Nat)}
+    {argwise : Sig.FunSym → Bool} {vs : List (StepView Sig)}
+    (h : pairwiseOrderedB nameCoercedPairB vs = false) :
+    pairwiseOrderedB (deconstructionFirstPairB heads argwise) vs = false := by
+  cases hg : pairwiseOrderedB (deconstructionFirstPairB heads argwise) vs
+  · rfl
+  · rw [pairwiseOrderedB_iff_pairwise] at hg
+    have := (pairwiseOrderedB_iff_pairwise _ vs).mpr (hg.imp fun hab => nameCoercedPairB_of_gate hab)
+    rw [h] at this
+    cases this
+
 /-- The residual case of a leaf that fails only the trace check, as main states it before the
 split by criteria: a carrier without the construction's facts, at a trace that fails one of them. -/
 inductive MainTraceResidual (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
@@ -2589,7 +2617,9 @@ theorem MainTraceResidual.of_narrowed {registry : GRuleRegistry Sig} {D : Criter
     {l : OpenLeaf Sig} (h : TraceResidual registry D l) : MainTraceResidual registry D l := by
   cases h with
   | deconstructionFirst cert hc hrep hfr hku hD hf hT =>
-      exact .facts cert hc hrep hfr hku (by simp [nonRedundantB, hD, hf]) hT
+      have hf' := deconstructionFirst_gate_of_names (heads := D.transparent)
+        (argwise := registry.theory.argwise) hf
+      exact .facts cert hc hrep hfr hku (by simp [nonRedundantB, hD, hf']) hT
 
 /-- **The gap `trace` as main stated it gives the narrowed one**: the narrowings split main's
 residual case `facts` by the criterion the trace fails, and keep only deconstruction before
@@ -2651,51 +2681,22 @@ inductive MainCriterionTraceResidual (registry : GRuleRegistry Sig) (D : Criteri
         (views registry (laidTrace registry l.ctx cert)) = false →
       ¬ TermFacts registry → MainCriterionTraceResidual registry D l
 
-/-- Deconstruction before construction at a gate holds where it holds at the gate of every
-symbol, main's criterion, which asks for the `coerce` at every term that is not transparent. -/
-private theorem deconstructionFirstPairB_of_main {heads : List (Sig.FunSym × Nat)}
-    {argwise : Sig.FunSym → Bool} {a b : StepView Sig}
-    (h : deconstructionFirstPairB heads (fun _ => true) a b = true) :
-    deconstructionFirstPairB heads argwise a b = true := by
-  simp only [deconstructionFirstPairB, List.all_eq_true] at h ⊢
-  intro f hf
-  have hff := h f hf
-  cases f with
-  | KD t =>
-      have hn : nonArgwiseB (fun _ => true) t = false := by cases t <;> rfl
-      simp only [hn, Bool.or_false, Bool.or_eq_true] at hff
-      simp only [Bool.or_eq_true]
-      exact .inl hff
-  | _ => exact hff
-
-/-- A trace that fails deconstruction before construction at a gate fails main's criterion. -/
-private theorem deconstructionFirst_main_of_gate {heads : List (Sig.FunSym × Nat)}
-    {argwise : Sig.FunSym → Bool} {vs : List (StepView Sig)}
-    (h : pairwiseOrderedB (deconstructionFirstPairB heads argwise) vs = false) :
-    pairwiseOrderedB (deconstructionFirstPairB heads fun _ => true) vs = false := by
-  cases hm : pairwiseOrderedB (deconstructionFirstPairB heads fun _ => true) vs
-  · rfl
-  · rw [pairwiseOrderedB_iff_pairwise] at hm
-    have := (pairwiseOrderedB_iff_pairwise _ vs).mpr
-      (hm.imp fun hab => deconstructionFirstPairB_of_main (argwise := argwise) hab)
-    rw [h] at this
-    cases this
-
 /-- Each narrowed residual case is main's: the narrowings drop `pairing`, `kdMerge` and
-`freshNames`, and keep the leaves of `deconstructionFirst` whose trace fails the criterion
-at the carrier's gate, which fail main's criterion too. -/
+`freshNames`, and keep the leaves of `deconstructionFirst` whose trace fails the criterion at a
+fresh name, which fail main's criterion too. -/
 theorem MainCriterionTraceResidual.of_narrowed {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig} {l : OpenLeaf Sig} (h : TraceResidual registry D l) :
     MainCriterionTraceResidual registry D l := by
   cases h with
   | deconstructionFirst cert hc hrep hfr hku hD hf hT =>
-      exact .deconstructionFirst cert hc hrep hfr hku hD (deconstructionFirst_main_of_gate hf) hT
+      exact .deconstructionFirst cert hc hrep hfr hku hD
+        (deconstructionFirst_gate_of_names hf) hT
 
 /-- **The gap `trace` as main stated it gives the narrowed one**: the narrowings drop the residual
 cases `pairing`, which no leaf the statements read is (`not_coerceCollapsed`), `kdMerge`
 (`OpenReachable.kdMerged_of_trace`) and `freshNames` (`OpenReachable.kdFreshNamed_of_trace`), and
-keep of `deconstructionFirst` the leaves whose trace fails the criterion at the carrier's gate,
-which fail main's criterion too. -/
+keep of `deconstructionFirst` the leaves whose trace fails the criterion at a fresh name, which
+fail main's criterion too. -/
 example {registry : GRuleRegistry Sig}
     (old : ∀ {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig}
       {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
@@ -2745,19 +2746,20 @@ inductive MainMergeTraceResidual (registry : GRuleRegistry Sig) (D : CriteriaDat
       ¬ TermFacts registry → MainMergeTraceResidual registry D l
 
 /-- Each narrowed residual case is main's: the narrowings drop `kdMerge` and `freshNames`, and keep
-the leaves of `deconstructionFirst` whose trace fails the criterion at the carrier's gate, which
-fail main's criterion too. -/
+the leaves of `deconstructionFirst` whose trace fails the criterion at a fresh name, which fail
+main's criterion too. -/
 theorem MainMergeTraceResidual.of_narrowed {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig} {l : OpenLeaf Sig} (h : TraceResidual registry D l) :
     MainMergeTraceResidual registry D l := by
   cases h with
   | deconstructionFirst cert hc hrep hfr hku hD hf hT =>
-      exact .deconstructionFirst cert hc hrep hfr hku hD (deconstructionFirst_main_of_gate hf) hT
+      exact .deconstructionFirst cert hc hrep hfr hku hD
+        (deconstructionFirst_gate_of_names hf) hT
 
 /-- **The gap `trace` as main stated it gives the narrowed one**: the narrowings drop the residual
 cases `kdMerge`, which no leaf the statements read is (`OpenReachable.kdMerged_of_trace`), and
 `freshNames` (`OpenReachable.kdFreshNamed_of_trace`), and keep of `deconstructionFirst` the leaves
-whose trace fails the criterion at the carrier's gate, which fail main's criterion too. -/
+whose trace fails the criterion at a fresh name, which fail main's criterion too. -/
 example {registry : GRuleRegistry Sig}
     (old : ∀ {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig}
       {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
@@ -2798,25 +2800,68 @@ inductive MainFreshTraceResidual (registry : GRuleRegistry Sig) (D : CriteriaDat
       ¬ TermFacts registry → MainFreshTraceResidual registry D l
 
 /-- Each narrowed residual case is main's: the narrowings drop `freshNames`, and keep the leaves of
-`deconstructionFirst` whose trace fails the criterion at the carrier's gate, which fail main's
-criterion too. -/
+`deconstructionFirst` whose trace fails the criterion at a fresh name, which fail main's criterion
+too. -/
 theorem MainFreshTraceResidual.of_narrowed {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig} {l : OpenLeaf Sig} (h : TraceResidual registry D l) :
     MainFreshTraceResidual registry D l := by
   cases h with
   | deconstructionFirst cert hc hrep hfr hku hD hf hT =>
-      exact .deconstructionFirst cert hc hrep hfr hku hD (deconstructionFirst_main_of_gate hf) hT
+      exact .deconstructionFirst cert hc hrep hfr hku hD (deconstructionFirst_gate_of_names hf) hT
 
 /-- **The gap `trace` as main stated it gives the narrowed one**: the narrowings drop the residual
 case `freshNames`, which no leaf the statements read is (`OpenReachable.kdFreshNamed_of_trace`),
-and keep of `deconstructionFirst` the leaves whose trace fails the criterion at the carrier's
-gate, which fail main's criterion too. -/
+and keep of `deconstructionFirst` the leaves whose trace fails the criterion at a fresh name,
+which fail main's criterion too. -/
 example {registry : GRuleRegistry Sig}
     (old : ∀ {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig}
       {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
       {F : DeductionOrder.FreshRequirements registry R.deduction.deduction},
       Scope registry D ctx₀ heads R F → ∀ {l : OpenLeaf Sig}, OpenReachable registry D ctx₀ l →
       MainFreshTraceResidual registry D l → ∀ {why : String},
+      leafFailure registry D lemmas l = .ok (some (.trace why)) → HasMove registry D l) :
+    ∀ {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig}
+      {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
+      {F : DeductionOrder.FreshRequirements registry R.deduction.deduction},
+      Scope registry D ctx₀ heads R F → ∀ {l : OpenLeaf Sig}, OpenReachable registry D ctx₀ l →
+      TraceResidual registry D l → ∀ {why : String},
+      leafFailure registry D lemmas l = .ok (some (.trace why)) → HasMove registry D l := by
+  intro _ _ _ _ _ _ S _ ho hr _ hf
+  exact old S ho (.of_narrowed hr) hf
+
+/-- The residual case of a leaf that fails only the trace check, as main states it before
+deconstruction before construction was narrowed to fresh names: the criterion fails at the
+carrier's gate. -/
+inductive MainDeconstructionTraceResidual (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
+    (l : OpenLeaf Sig) : Prop where
+  | deconstructionFirst (cert : Certificate Sig) : certificate registry l = .ok cert →
+      (replayD registry (laidTrace registry l.ctx cert)).isSome = true →
+      freshUniqueB (labelsD registry (laidTrace registry l.ctx cert)) = true →
+      pairwiseOrderedB (mergedPairB isKUFact) (views registry (laidTrace registry l.ctx cert)) =
+        true →
+      D.kdBeforeKu = true →
+      pairwiseOrderedB (deconstructionFirstPairB D.transparent registry.theory.argwise)
+        (views registry (laidTrace registry l.ctx cert)) = false →
+      ¬ TermFacts registry → MainDeconstructionTraceResidual registry D l
+
+/-- The narrowed residual case is main's: the narrowing keeps the leaves of `deconstructionFirst`
+whose trace fails the criterion at a fresh name, which fail it at the carrier's gate too. -/
+theorem MainDeconstructionTraceResidual.of_narrowed {registry : GRuleRegistry Sig}
+    {D : CriteriaData Sig} {l : OpenLeaf Sig} (h : TraceResidual registry D l) :
+    MainDeconstructionTraceResidual registry D l := by
+  cases h with
+  | deconstructionFirst cert hc hrep hfr hku hD hf hT =>
+      exact .deconstructionFirst cert hc hrep hfr hku hD (deconstructionFirst_gate_of_names hf) hT
+
+/-- **The gap `trace` as main stated it gives the narrowed one**: the narrowing keeps of
+`deconstructionFirst` the leaves whose trace fails the criterion at a fresh name
+(`SolvedForm.SolvedLaid.deconstructionFirst_of_names`), which fail it at the carrier's gate too. -/
+example {registry : GRuleRegistry Sig}
+    (old : ∀ {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig}
+      {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
+      {F : DeductionOrder.FreshRequirements registry R.deduction.deduction},
+      Scope registry D ctx₀ heads R F → ∀ {l : OpenLeaf Sig}, OpenReachable registry D ctx₀ l →
+      MainDeconstructionTraceResidual registry D l → ∀ {why : String},
       leafFailure registry D lemmas l = .ok (some (.trace why)) → HasMove registry D l) :
     ∀ {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig}
       {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}

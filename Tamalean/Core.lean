@@ -229,6 +229,7 @@ public import Tamalean.Core.Normalized.WellFormed
 public import Tamalean.Core.EngineNames
 public import Mathlib.Tactic.Linter.UnusedTactic
 public import Tamalean.Core.Search.LaidCriteria
+public import Tamalean.Core.Search.LaidDeconstruction
 public import Tamalean.Core.Search.GuardsObserved
 public import Tamalean.Core.Search.SteplessSupplied
 public import Tamalean.Core.Search.LaidKD

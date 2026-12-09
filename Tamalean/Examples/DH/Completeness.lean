@@ -36,7 +36,8 @@ the gaps that it reaches are WireGuard's:
   (`tablesHeadsKept`);
 * `trace`: every case of `TraceResidual`, since the carrier lacks the construction's facts
   (below), with Diffie–Hellman's deconstruction rules `d_exp_0`, `d_exp_1`, `d_mult_0`,
-  `d_mult_1` and `d_inv_0` in the case of deconstruction before construction.
+  `d_mult_1` and `d_inv_0` in the case of deconstruction before construction, which is left only
+  at a `KU` of a fresh name after its `KD` from a step that is no `coerce`.
 
 **The data.**  `types` is proved over the model's raw table with every entry in the scope
 (`scopeTable`, 6 entries) and its table of premise goals (9 entries, `premiseTableScope`); the
@@ -89,7 +90,8 @@ example : [Fun.exp, .mult, .inv, .one, .DH_neutral, .verify, .«true»].all
 
 /-- Diffie–Hellman's own deconstruction rules fail deconstruction before construction's check of
 one rule (`DeconstructionFirst.ruleOkB`), as on WireGuard: they are the case
-`TraceResidual.deconstructionFirst`. -/
+`TraceResidual.deconstructionFirst`, where one reads a `KD` whose value is a fresh name and
+concludes the `KD` of another term. -/
 example : (registry.rules.filter fun lr => !DeconstructionFirst.ruleOkB registry.rules lr).map
     (·.name) = ["d_exp_0", "d_exp_1", "d_mult_0", "d_mult_1", "d_inv_0"] := by
   decide +kernel

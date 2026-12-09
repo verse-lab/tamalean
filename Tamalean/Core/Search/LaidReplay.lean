@@ -707,6 +707,22 @@ theorem SolvedLaid.stepRuleAt?_of_premise? (h : SolvedLaid registry X cert) {k l
       obtain ⟨R, -, rfl⟩ := Option.map_eq_some_iff.mp hR
       exact hst'
 
+/-- A position the trace has a conclusion at is a position of a step of a rule of the registry,
+which concludes it. -/
+theorem SolvedLaid.stepRuleAt?_of_conclusion? (h : SolvedLaid registry X cert) {k l : Nat}
+    {f : GFact Sig}
+    (hf : (traceOfD registry (laidTrace registry X cert)).conclusion? k l = some f) :
+    ∃ R st, stepRuleAt? registry (laidTrace registry X cert) k = some (R, st) ∧
+      f ∈ conclusionsOf registry.theory R st.valuation := by
+  have hf' := hf
+  rw [traceOfD, conclusion?_traceOf, concsAt, getElem?_instances h.rules] at hf
+  cases hst : stepRuleAt? registry (laidTrace registry X cert) k with
+  | none => simp [hst] at hf
+  | some p =>
+      refine ⟨p.1, p.2, rfl, ?_⟩
+      rw [h.conclusion?_eq hst] at hf'
+      exact List.mem_of_getElem? hf'
+
 /-- **A step that logs `KU x` concludes it**, on a registry whose rules that log a `KU` conclude
 it (`GRuleRegistry.kuConcluded`): the step's label is its rule's actions under its values, and the
 rule concludes the `KU` it logs. -/
