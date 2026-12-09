@@ -480,8 +480,9 @@ def dropOrKeep (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (fuel : Nat
 `memo`: the first move on an equation the variants of a symbol solve (`variantEquationMoves`)
 that the checker accepts and that adds a constraint (`progresses`), or closes every case, with its
 cases: `irreducibleEq` where both sides are irreducible applications of one symbol, else the split
-of a side on the variants of its symbol, else the split of an application at which the occurs
-check stops on its way to a metavariable.  Where the unfolding has no other move, the equation left
+of a side on the variants of its symbol, else the split of an application inside an equation or a
+sort condition at which a closer stops (the occurs check on its way to a metavariable, the counts
+of a group at an atom).  Where the unfolding has no other move, the equation left
 is the one between the term the case's step concludes and the goal's term: the case of `d_exp`
 with `exp($g, mult(~?3, ?6)) = exp(?0, ?1)` gets `?0 = $g` and `?1 = mult(~?3, ?6)`, and the
 cases in which the step's term is no normal form are closed here.  So a case is stored in normal

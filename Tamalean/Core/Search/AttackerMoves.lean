@@ -165,8 +165,7 @@ theorem dck_of_mem_variantEquationMoves {registry : GRuleRegistry Sig} {ctx : Ct
          rw [List.mem_singleton.mp h]
          simp only [Bool.and_eq_true] at hc
          exact hc.2)
-  · -- the splits where the occurs check stops
-    obtain ⟨_, -, h⟩ := List.mem_flatMap.mp h
+  · -- the splits where a closer stops inside a constraint
     obtain ⟨t, -, h⟩ := List.mem_filterMap.mp h
     split at h
     · split at h

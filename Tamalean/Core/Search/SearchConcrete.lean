@@ -31,9 +31,10 @@ shape law says have no such name where the patterns have none:
   normal forms (`dac_of_saturationMove?`, with `MatchModuloShapes.lean`);
 * the solution of an equation in a group is the normal form of a quotient of the equation's
   sides (`dac_of_mem_groupEquationMoves`);
-* a split by variants splits the sides of an equation of the context or an application inside
-  one, or the term of a `KU` it observes or a node reads (`dac_of_mem_variantEquationMoves`,
-  `passes_of_mem_occursTargetsOf`, `dac_of_kuSplit?`).
+* a split by variants splits the sides of an equation of the context, an application inside
+  one or inside the term of a sort condition, or the term of a `KU` it observes or a node reads
+  (`dac_of_mem_variantEquationMoves`, `passes_of_mem_occursTargetsOf`,
+  `passes_of_mem_groupTargets`, `dac_of_kuSplit?`).
 
 Every other generator supplies no data of its own, as `AttackerMoves.lean` and
 `FormulaMoves.lean` show of destructors, tier by tier.
@@ -756,6 +757,23 @@ theorem dac_of_evaluationMove? {registry : GRuleRegistry Sig}
         rfl) hr
     · obtain ⟨_, -, rfl⟩ := List.mem_map.mp hr; rfl
 
+/-- **An atom below a group's symbols of terms that pass a shape test passes it**
+(`groupTargets`): it is an atom of one of them (`atomsP_passes`). -/
+theorem passes_of_mem_groupTargets {T : GTheory Sig} {P : ShapeTest Sig}
+    {ps : List Sig.GTermPattern} {t : Sig.GTermPattern} (ht : t ∈ groupTargets T ps)
+    (hps : ∀ p ∈ ps, p.passes P = true) : t.passes P = true := by
+  obtain ⟨G, -, ht⟩ := List.mem_flatMap.mp ht
+  obtain ⟨p, hp, ht⟩ := List.mem_flatMap.mp (List.mem_filter.mp ht).1
+  exact atomsP_passes G p (hps p (List.mem_filter.mp hp).1) t ht
+
+/-- **The term of a sort condition of a context that passes a shape test passes it.** -/
+theorem condPattern_passes {P : ShapeTest Sig} {ctx : Ctx Sig}
+    {c : GTermCondition Sig.toGTermSignature} (hn : Passes P ctx) (hc : c ∈ sortConds ctx) :
+    (condPattern c).passes P = true := by
+  obtain ⟨d, hd, hdc⟩ := List.mem_filterMap.mp hc
+  have hp := hn _ hd
+  cases c <;> cases d <;> simp_all [Constraint.passes, GTermCondition.passes, condPattern]
+
 /-- **A split of an equation by variants has sides without a public name with a prime**, where
 the context has none: they are the sides of an equation of the context, split along argument-wise
 heads (`ctxEqPairs_passes`). -/
@@ -779,12 +797,21 @@ theorem dac_of_mem_variantEquationMoves {registry : GRuleRegistry Sig} {ctx : Ct
       rcases List.mem_append.mp h with h | h <;>
         (obtain ⟨-, h⟩ := List.mem_ite_nil_right.mp h
          rw [List.mem_singleton.mp h]; simp [Reduction.dataPasses, hl, hr])
-  · -- the splits where the occurs check stops: applications of the sides after the definitions
-    obtain ⟨⟨l, r'⟩, hlr, h⟩ := List.mem_flatMap.mp h
-    obtain ⟨hl, hr⟩ := hpairs _ (List.mem_eraseDups.mp (List.mem_filter.mp hlr).1)
+  · -- the splits where a closer stops inside a constraint: applications of its terms after the
+    -- definitions
     obtain ⟨t, ht, h⟩ := List.mem_filterMap.mp h
-    have htp := passes_of_mem_occursTargetsOf ht (hn.resolveN registry.theory _ hl)
-      (hn.resolveN registry.theory _ hr)
+    have htp : t.passes (.concrete test) = true := by
+      rcases List.mem_append.mp ht with ht | ht
+      · obtain ⟨⟨l, r'⟩, hlr, ht⟩ := List.mem_flatMap.mp ht
+        obtain ⟨hl, hr⟩ := hpairs _ (List.mem_eraseDups.mp (List.mem_filter.mp hlr).1)
+        have hl' := hn.resolveN registry.theory ((ctxDefs registry.theory ctx).length + 1) hl
+        have hr' := hn.resolveN registry.theory ((ctxDefs registry.theory ctx).length + 1) hr
+        rcases List.mem_append.mp ht with ht | ht
+        · exact passes_of_mem_occursTargetsOf ht hl' hr'
+        · exact passes_of_mem_groupTargets ht (by simp [hl', hr'])
+      · obtain ⟨c, hc, ht⟩ := List.mem_flatMap.mp ht
+        exact passes_of_mem_groupTargets ht (by
+          simpa using hn.resolveN registry.theory _ (condPattern_passes hn hc))
     repeat' split at h
     all_goals cases h
     simp [Reduction.dataPasses, htp]

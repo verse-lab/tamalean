@@ -1435,18 +1435,19 @@ theorem occursSplit_mem_variantEquationMoves {registry : GRuleRegistry Sig} {ctx
     rw [equated_comm]; exact hne
   unfold variantEquationMoves
   simp only [hvar, Bool.false_eq_true, ↓reduceIte]
-  refine List.mem_append_right _ (List.mem_flatMap.mpr ?_)
+  refine List.mem_append_right _ (List.mem_filterMap.mpr ⟨.func g as,
+    List.mem_append_left _ (List.mem_flatMap.mpr ?_), by simp [htab, hcov, hany, hdc]⟩)
   rcases hpair with hp | hp
   · refine ⟨(.metaVar x, .func f rs), List.mem_filter.mpr ⟨List.mem_eraseDups.mpr hp, ?_⟩, ?_⟩
     · simpa [equated] using hne
     · dsimp only
       rw [hx, hR]
-      exact List.mem_filterMap.mpr ⟨_, ht, by simp [htab, hcov, hany, hdc]⟩
+      exact List.mem_append_left _ ht
   · refine ⟨(.func f rs, .metaVar x), List.mem_filter.mpr ⟨List.mem_eraseDups.mpr hp, ?_⟩, ?_⟩
     · simpa [equated] using hne'
     · dsimp only
       rw [hx, hR]
-      exact List.mem_filterMap.mpr ⟨_, ht, by simp [htab, hcov, hany, hdc]⟩
+      exact List.mem_append_left _ ht
 
 /-- **A metavariable equated with a term that has it inside, below heads that are neither
 argument-wise nor applications the leaf marks irreducible, and is at none of the base's heads, has

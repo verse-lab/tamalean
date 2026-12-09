@@ -1,0 +1,19 @@
+theory NestedInverse
+begin
+
+/* An exponentiation inside an inverse, equated with a fresh name: Tamalean/Test/Search/NestedVariants.lean. */
+
+builtins: diffie-hellman
+
+rule Two:
+  [ In(x), In(y) ] --[ A(x, y) ]-> [ ]
+
+rule Gen:
+  [ Fr(~a), In(y) ] --[ B(~a, y) ]-> [ Out('g'^~a) ]
+
+/* inv(x^y) = ~a holds where y = one and x = inv(~a), or where x is a tower over inv(~a);
+   the attacker, who sends x, never learns ~a */
+lemma nested_inv:
+  "All a x y #i #j. B(a, y) @ i & A(x, y) @ j & inv(x^y) = a ==> F"
+
+end
