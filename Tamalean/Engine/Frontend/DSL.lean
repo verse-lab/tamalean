@@ -95,7 +95,7 @@ dot notation, resolved against the protocol's symbol types):
   fix (`checkGuarded`); and so must every quantifier of the consequent, nested ones included:
   the variables of a block of `Ex` by the conjuncts of its body, the timepoint of an
   `All #k. hyp ==> body` by the conjuncts of `hyp` (`checkConseqGuarded`).  An unguarded formula
-  is an error naming the variables, as Tamarin aborts on it (`Ex #k. #i < #k` in a consequent).
+  is an error naming the variables, as Tamarin requires (`Ex #k. #i < #k` in a consequent is one).
 -/
 
 public meta section

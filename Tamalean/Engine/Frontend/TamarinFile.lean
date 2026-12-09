@@ -106,8 +106,8 @@ reducible function symbol in a term (the head of an equation: a destructor such 
 `fst`, or a ground equation's head such as `verify`), and a formula that is not guarded
 (`formulaToGuarded`: every variable a quantifier binds, in the consequent and in nested
 quantifiers too, must occur in an action among the conjuncts of an `Ex`'s body or of an `All`'s
-antecedent, or be fixed by an equality among them whose other side is guarded; Tamarin aborts on
-an unguarded lemma when it proves it, such as `All s #i. Sec(s) @ i ==> Ex #k. i < k`).  A
+antecedent, or be fixed by an equality among them whose other side is guarded, as Tamarin
+requires; `All s #i. Sec(s) @ i ==> Ex #k. i < k` is not guarded).  A
 restriction gets the same checks, but for an action no rule has, which no trace has: its atoms are
 read as `F`, with an info message (Tamarin accepts it, with at most a warning).
 
@@ -1649,16 +1649,15 @@ elab_rules : command
             requires (`formulaToGuarded`)"
       -- Tamarin's wellformedness check reports an unguarded lemma (`checkGuarded`,
       -- `lib/theory/src/Theory/Tools/Wellformedness.hs:1064–1069`, for every lemma and
-      -- restriction, line 1085), and Tamarin aborts on it when it proves it (`formulaToGuarded_`,
-      -- `lib/theory/src/Theory/Constraint/System/Guarded.hs:507–508`)
+      -- restriction, line 1085), and its proof search requires a guarded formula
+      -- (`formulaToGuarded_`, `lib/theory/src/Theory/Constraint/System/Guarded.hs:507–508`)
       for (l, φ, _) in defs do
         unless ← guardedFormula φ do
           emitCmd s!"end {ctorId thy.name}"
           throwError "{at_ l.pos}: the lemma `{l.name}` is not guarded, as Tamarin requires \
             (`formulaToGuarded`): every variable a quantifier binds must occur in an action \
             among the conjuncts of an `Ex`'s body or of an `All`'s antecedent, or be fixed by an \
-            equality among them whose other side is guarded.  Tamarin's wellformedness check \
-            reports it, and Tamarin aborts on it when it proves the lemma"
+            equality among them whose other side is guarded"
       unless rdefs.isEmpty do
         let mut kept : Array String := #[]
         emitCmd "namespace Restrictions"

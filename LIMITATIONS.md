@@ -2133,7 +2133,7 @@ Additional DSL restrictions:
   and every quantifier of the consequent, nested ones included, is guarded the
   same way by the conjuncts of its body (`Ex`) or of its antecedent (`All`)
   (`checkConseqGuarded`). An unguarded formula is an error that names the
-  variables, as Tamarin aborts on it; `Ex #k. #i < #k` in a consequent is one.
+  variables, as Tamarin requires; `Ex #k. #i < #k` in a consequent is one.
   A formula written in Lean with the constructors, and a list of restrictions
   written by hand for `ModuloTheory.HoldsUnder`, are not checked: an unguarded
   one is read with time over `Nat`;
@@ -2153,7 +2153,7 @@ reported at its `path:line:column`, never skipped: among others diff-mode
 restrictions (`[left]`, `[right]`), `last(#i)`, predicates, the subterm relation, macros, the nat sort, processes,
 equivalence lemmas, a lemma quantifier over fresh or public names, a
 reducible function symbol in a lemma term, a lemma or a restriction that is not
-guarded (Tamarin aborts on it when it proves), a sort marker on a variable of
+guarded (Tamarin requires guarded formulas), a sort marker on a variable of
 an equation (`f(g($x, y)) = y`: Tamarin applies the equation only where `x` is
 a public name, and Tamalean's equations carry no sorts; the same in
 `tamarin_theory`), and a top-level `rule (modulo AC)`, which Tamarin reads as
