@@ -18,7 +18,10 @@ and in addition one Lean statement per lemma, in `namespace NAME.Lemmas`:
   `abbrev l : Prop := ModuloTheory.Holds registry.withDestructorConstructions φ'`, the shape
   `tamarinProperty` produces, so a proof reads `theorem l : NAME.Lemmas.l := by certify`;
 * an exists-trace lemma `lemma l: exists-trace "φ"` becomes
-  `ModuloTheory.Sat registry.withDestructorConstructions φ'`.
+  `ModuloTheory.Sat registry.withDestructorConstructions φ'`.  One that mentions `KU`, or is read
+  under a restriction that does, is an error: Tamarin evaluates `KU` over its normal dependency
+  graphs only, and this statement is over every trace, so a trace that is not normal could
+  witness it.
 
 A name of the file that is a Lean keyword is that name in Lean too (the generated commands quote
 every name, `ctorId`): a lemma `at` is `NAME.Lemmas.«at»`.
@@ -49,11 +52,13 @@ search and check against the registry's attacker, and take a lemma there through
 (`ModuloTheory.holds_withDestructorConstructions_iff`), which applies to a formula whose value
 a stuck term cannot change (`TraceFormula.stuckInvariantB`).  Of its conditions, the checks
 below leave two open: the lemma must not mention `KU`, and an action must guard each of its
-time points.  A lemma against the full attacker mentions the attacker through `K` only; one on
-`KU` is read and stated as any other, and the tactics refuse it, with the ways to state it by
-hand against the registry's attacker (over its non-redundant traces, Tamalean's counterpart of
-Tamarin's reading of it, or over every trace).  An exists-trace lemma, and the negation of a lemma, are proved by
-a trace of the registry's attacker, which is one of the full attacker's, whatever they mention.
+time points.  A lemma against the full attacker mentions the attacker through `K` only.  An
+all-traces lemma on `KU` is read and stated as any other, over every trace, which states more
+than Tamarin's lemma, and the tactics refuse it, with the ways to state it by hand against the
+registry's attacker (over its non-redundant traces, Tamalean's counterpart of Tamarin's reading
+of it, or over every trace).  An exists-trace lemma on `KU` is an error (above).  An exists-trace
+lemma, and the negation of a lemma, are proved by a trace of the registry's attacker, which is
+one of the full attacker's.
 
 `φ'` is the formula as a `TraceFormula`, numbered as `tamarinProperty` numbers it: the binders
 of a quantifier block take the next free message and timepoint identifiers (counted separately,
@@ -114,7 +119,8 @@ reducible function symbol in a term (the head of an equation: a destructor such 
 (`formulaToGuarded`: every variable a quantifier binds, in the consequent and in nested
 quantifiers too, must occur in an action among the conjuncts of an `Ex`'s body or of an `All`'s
 antecedent, or be fixed by an equality among them whose other side is guarded, as Tamarin
-requires; `All s #i. Sec(s) @ i ==> Ex #k. i < k` is not guarded).  A
+requires; `All s #i. Sec(s) @ i ==> Ex #k. i < k` is not guarded).  An exists-trace lemma
+that mentions `KU`, or is read under a restriction that does, is an error too (see above).  A
 restriction gets the same checks, but for an action no rule has, which no trace has: its atoms are
 read as `F`, with an info message (Tamarin accepts it, with at most a warning).
 
@@ -1678,6 +1684,25 @@ elab_rules : command
             (`formulaToGuarded`): every variable a quantifier binds must occur in an action \
             among the conjuncts of an `Ex`'s body or of an `All`'s antecedent, or be fixed by an \
             equality among them whose other side is guarded"
+      -- Tamarin evaluates `KU` over its normal dependency graphs only, and an exists-trace
+      -- statement here is over every trace, so a trace that is not normal could witness it.  So an
+      -- exists-trace lemma that mentions `KU` is refused, and so is one read under a restriction
+      -- that mentions it.  An all-traces lemma that mentions `KU` is kept: over every trace, it
+      -- states more than Tamarin's lemma does.
+      let kuRestriction := thy.restrictions.find? fun r => r.formula.actions.any (·.1 == "KU")
+      for (l, _, _) in defs do
+        if l.existsTrace then
+          let why := "Tamarin evaluates `KU` over its normal dependency graphs only, and the \
+            statement here is over every trace, so a trace that is not normal could witness it"
+          if l.formula.actions.any (·.1 == "KU") then
+            emitCmd s!"end {ctorId thy.name}"
+            throwError "{at_ l.pos}: the exists-trace lemma `{l.name}` mentions `KU`: {why}.  \
+              State it for all traces, or without `KU`"
+          if let some r := kuRestriction then
+            emitCmd s!"end {ctorId thy.name}"
+            throwError "{at_ l.pos}: the exists-trace lemma `{l.name}` is read under the \
+              restriction `{r.name}`, which mentions `KU`: {why}.  State the restriction without \
+              `KU`, or the lemma for all traces"
       unless rdefs.isEmpty do
         let mut kept : Array String := #[]
         emitCmd "namespace Restrictions"

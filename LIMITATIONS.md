@@ -1163,12 +1163,17 @@ attacker. What follows from that:
   `chain_origin.spthy`'s `got_origin`, and each restatement is refuted by an attack the
   kernel checks (`first_payload_pair_over_K_false`, …, `types_over_K_false`; all in
   `Tamalean/Test/FullAttacker/Frontend.lean`).
-- **A lemma on `KU` read from a `.spthy` file** is stated against the full attacker
-  as every other, over every trace. That is not Tamarin's reading of it, which is
-  over its normal dependency graphs (§8), and no tactic proves it there: it is
-  restated by hand against the registry's attacker. An attack on it, and a witness of
-  an exists-trace lemma on it, are traces of the registry's attacker, which `certify`
-  and `witness` take as they are (`Tamalean/Test/Redundancy/UnionElements.lean`).
+- **A lemma on `KU` read from a `.spthy` file.** An all-traces lemma on `KU` is
+  stated against the full attacker as every other, over every trace. That says more
+  than Tamarin's reading of it, which is over its normal dependency graphs (§8), and
+  no tactic proves it there: it is restated by hand against the registry's attacker.
+  An exists-trace lemma on `KU`, or one read under a restriction on `KU`, is an
+  error: over every trace it would say less than Tamarin's lemma, since a trace that
+  is not normal could witness it (`Tamalean/Test/Frontend/ExistsTraceKU.lean`). An
+  attack on an all-traces lemma on `KU` is a trace of the registry's attacker, which
+  `certify` and `witness` take as it is; it shows the lemma false over every trace,
+  not over Tamarin's normal dependency graphs
+  (`Tamalean/Test/Redundancy/UnionElements.lean`).
 - **A time point that an equality alone fixes** (§8) fails the side condition of
   this bridge as of the one to non-redundant traces: stated with `tamarinProperty`,
   such a lemma is refused by every tactic, and it is proved, by `certify_all_traces`,
@@ -2153,7 +2158,9 @@ reported at its `path:line:column`, never skipped: among others diff-mode
 restrictions (`[left]`, `[right]`), `last(#i)`, predicates, the subterm relation, macros, the nat sort, processes,
 equivalence lemmas, a lemma quantifier over fresh or public names, a
 reducible function symbol in a lemma term, a lemma or a restriction that is not
-guarded (Tamarin requires guarded formulas), a sort marker on a variable of
+guarded (Tamarin requires guarded formulas), an exists-trace lemma that mentions
+`KU` or is read under a restriction that does (Tamarin reads `KU` over its normal
+dependency graphs, and the statement is over every trace), a sort marker on a variable of
 an equation (`f(g($x, y)) = y`: Tamarin applies the equation only where `x` is
 a public name, and Tamalean's equations carry no sorts; the same in
 `tamarin_theory`), and a top-level `rule (modulo AC)`, which Tamarin reads as
@@ -4314,7 +4321,8 @@ registry's, where such a lemma is stated explicitly (§3):
   an xor model whose constructions can cancel to a pair
   (`Tamalean/Test/Redundancy/NormalConstruction.lean`);
 - an exists-trace lemma with `KU` stated over every trace is at most as strong as
-  the same lemma stated over the non-redundant traces.
+  the same lemma stated over the non-redundant traces, so the `.spthy` reader
+  refuses one (§3); written by hand, it is not checked.
 
 **Which tactic proves which statement.** `certify` and the tactics that work by
 hand (`check`, `check_open`, `check_open_partial`, `refute_enter` and the step

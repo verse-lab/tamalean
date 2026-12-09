@@ -33,6 +33,7 @@ public import Tamalean.Test.Frontend.Builtins
 public import Tamalean.Test.Frontend.DHModel
 public import Tamalean.Test.Frontend.DSLArities
 public import Tamalean.Test.Frontend.EquationSorts
+public import Tamalean.Test.Frontend.ExistsTraceKU
 public import Tamalean.Test.Frontend.GroundEquations
 public import Tamalean.Test.Frontend.Guardedness
 public import Tamalean.Test.Frontend.IndexedVariables

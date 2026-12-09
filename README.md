@@ -38,9 +38,11 @@ The other differences from Tamarin's semantics (and see [Current limitations](LI
   time point, as Tamarin requires. Both front ends reject a lemma or a restriction that is not
   guarded, as Tamarin does; a statement written by hand with the constructors is not checked,
   and an unguarded one has a meaning of its own (`Ex #i. True` holds of the empty trace).
-- A lemma read from a `.spthy` file that mentions `KU` is stated, like every other, over every
-  trace of the full attacker. That is not Tamarin's reading of it, and no tactic proves such a
-  statement; it is restated by hand against the registry's attacker (above).
+- An all-traces lemma read from a `.spthy` file that mentions `KU` is stated, like every other,
+  over every trace of the full attacker. That is not Tamarin's reading of it, and no tactic
+  proves such a statement; it is restated by hand against the registry's attacker (above). An
+  exists-trace lemma that mentions `KU`, or one read under a restriction that does, is an error:
+  over every trace, a trace outside Tamarin's normal dependency graphs could witness it.
 
 What a theorem rests on: the Lean kernel and its axioms, and the definitions the theorem is
 stated with, which no theorem relates to Tamarin's: the trace semantics modulo the theory's

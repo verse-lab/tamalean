@@ -23,9 +23,11 @@ argument of the flattened union at an earlier node, and nothing else is asked of
 (`illegalCoerce` has no clause for one).  So on a ground trace: a step that logs `KU` of a union
 comes after steps that log the `KU` of each of its elements (`ElementsFirst`).
 
-The model is `spthy/union_elements.spthy`, read as written: one rule that sends
-`~a ++ ~b ++ 'c'` and logs `Sent(~a, ~b)`.  `tamarin-prover` 1.10.0 on its lemmas about the
-elements of the sent union:
+The model is `spthy/union_elements.spthy`: one rule that sends `~a ++ ~b ++ 'c'` and logs
+`Sent(~a, ~b)`.  Its three exists-trace lemmas are in a comment, since the reader refuses an
+exists-trace lemma that mentions `KU`; the first two are written by hand below, over every
+trace.  `tamarin-prover` 1.10.0 on its lemmas about the elements of the sent union, with those
+in the comment read as lemmas:
 
     element_before_union (all-traces): verified (2 steps)
     public_element_before_union (all-traces): verified (2 steps)
@@ -388,8 +390,19 @@ example :
         Sent(a, b) @ #k & KU(mun(mun(a, b), "c")) @ #i ==> Ex #j. KU(b) @ #j & #j < #i) := by
   certify
 
-/-- Tamarin finds no trace for the negation; over every trace it has one. -/
-theorem union_before_element : Lemmas.union_before_element := by
+/-- The file's exists-trace lemma `union_before_element`, the negation of `element_before_union`,
+written by hand: the reader refuses an exists-trace lemma that mentions `KU`, since Tamarin reads
+`KU` over its normal dependency graphs and the statement is over every trace. -/
+def unionBeforeElementFormula : TraceFormula S :=
+  .exM .msg ⟨0⟩ <| .exM .msg ⟨1⟩ <| .exT ⟨0⟩ <| .exT ⟨1⟩ <|
+    .and
+      (.and (.action (.ProtoAction .Sent [.metaVar ⟨0⟩, .metaVar ⟨1⟩]) ⟨0⟩)
+        (.action (.KU (.func .mun [.func .mun [.metaVar ⟨0⟩, .metaVar ⟨1⟩], .const "c"])) ⟨1⟩))
+      (.neg (.exT ⟨2⟩ (.and (.action (.KU (.metaVar ⟨0⟩)) ⟨2⟩) (.tLt ⟨2⟩ ⟨1⟩))))
+
+/-- Tamarin finds no trace for it; over every trace it has one. -/
+theorem union_before_element :
+    ModuloTheory.Sat registry.withDestructorConstructions unionBeforeElementFormula := by
   witness Traces.coerced
 
 /-! ## A known union needs no known union of two of its elements -/
@@ -427,9 +440,23 @@ example : ¬ criteria.NonRedundant (Witness.traceOfD registry (Witness.ofNamed r
      ("d_mun", [c, un a b]), ("coerce", [c]), ("coerce", [U])])))
     (Builtin.nonRedundant_iff_unionFresh.mp h).2.2.2.2.2
 
-/-- **Tamarin's exists-trace lemma, as the reader states it**: the union is known, and no union
-of two of its elements is. -/
-theorem no_two_element_union : Lemmas.no_two_element_union := by
+/-- The file's exists-trace lemma `no_two_element_union`, written by hand, as
+`unionBeforeElementFormula` is: the union is known, and no union of two of its elements is. -/
+def noTwoElementUnionFormula : TraceFormula S :=
+  .exM .msg ⟨0⟩ <| .exM .msg ⟨1⟩ <| .exT ⟨0⟩ <| .exT ⟨1⟩ <|
+    .and
+      (.and
+        (.and
+          (.and (.action (.ProtoAction .Sent [.metaVar ⟨0⟩, .metaVar ⟨1⟩]) ⟨0⟩)
+            (.action (.KU (.func .mun [.func .mun [.metaVar ⟨0⟩, .metaVar ⟨1⟩], .const "c"])) ⟨1⟩))
+          (.neg (.exT ⟨2⟩ (.action (.KU (.func .mun [.metaVar ⟨0⟩, .metaVar ⟨1⟩])) ⟨2⟩))))
+        (.neg (.exT ⟨2⟩ (.action (.KU (.func .mun [.metaVar ⟨0⟩, .const "c"])) ⟨2⟩))))
+      (.neg (.exT ⟨2⟩ (.action (.KU (.func .mun [.metaVar ⟨1⟩, .const "c"])) ⟨2⟩)))
+
+/-- **Tamarin's exists-trace lemma, over every trace**: the union is known, and no union of two
+of its elements is. -/
+theorem no_two_element_union :
+    ModuloTheory.Sat registry.withDestructorConstructions noTwoElementUnionFormula := by
   witness Traces.elementsFirst
 
 /-- A known union of the three sent elements needs a known union of two of them. -/

@@ -15,7 +15,7 @@ and `Fr`, so `OUT(t)` was a protocol fact that never reached the network.  `cert
 the secrecy lemma `secret` of `special_fact_case.spthy`, which Tamarin falsifies.
 
 `special_fact_case.spthy`, through `tamarin-prover` 1.12.0: all wellformedness checks succeed,
-`secret` is falsified, and `leak`, `got` and `known` are verified.
+`secret` and `known` are falsified, and `leak` and `got` are verified.
 
 A protocol rule may not use the attacker's facts, in any capitalization, nor log `Out`, `In` or
 `Fr` as an action: Tamarin's wellformedness check reports both (`reservedFactNameRules'`,
@@ -50,10 +50,10 @@ example : RecvRule =
 
 /-- `Ku(s) @ j` in a lemma is the attacker's `KU(s)`. -/
 example : Lemmas.known =
-    ModuloTheory.Sat registry.withDestructorConstructions
-      (.exM .msg ⟨0⟩ (.exT ⟨0⟩ (.exT ⟨1⟩
-        (.and (.action (.ProtoAction .Sec [.metaVar ⟨0⟩]) ⟨0⟩)
-          (.action (.KU (.metaVar ⟨0⟩)) ⟨1⟩))))) := rfl
+    ModuloTheory.Holds registry.withDestructorConstructions
+      (.allM .msg ⟨0⟩ (.allT ⟨0⟩
+        (.imp (.action (.ProtoAction .Sec [.metaVar ⟨0⟩]) ⟨0⟩)
+          (.neg (.exT ⟨1⟩ (.action (.KU (.metaVar ⟨0⟩)) ⟨1⟩)))))) := rfl
 
 theorem leak : Lemmas.leak := by certify
 
