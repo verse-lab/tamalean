@@ -6,12 +6,14 @@ public import Tamalean.Engine.Search.Driver
 /-!
 # The leaves the search reaches, and those the checker reaches
 
-`certify` runs one greedy search (`synthPlanE`, by steps: `Step.lean`).  At a context it does
-not close at once (its leaf test, a forbidden pattern of the criteria, the closing suffix:
-`searchCloses`), it takes a move `acceptedMoves` offers, the one its heuristic picks
-(`pickedMove?`), records it in its path's bookkeeping (`Memo.step`), and goes to every case of the
-move, each with the case's supply (`searchStep`); a step of the search is one such move and the
-moves of the simplification tiers after it.  Its fuel and its budget of open leaves cut it
+`certify` runs one greedy search (`synthPlanE`, by steps: `Step.lean`).  At the start of a step,
+at a context it does not close at once (its leaf test, a forbidden pattern of the criteria, the
+closing suffix: `searchCloses`), it takes a move `acceptedMoves` offers, the one its heuristic
+picks (`pickedMove?`, `searchStep`); inside the step, the moves of the simplification tiers, the
+substitutions of a round and the unification of the step's own equations, each a move
+`acceptedMoves` offers there or a substitution of a round, with no test in between, as Tamarin's
+simplifier runs.  It records each move in its path's bookkeeping (`Memo.step`), and goes to every
+case of the move, each with the case's supply.  Its fuel and its budget of open leaves cut it
 short.
 
 `SearchReachable` states those steps as an inductive predicate: the leaves the search reaches
@@ -62,28 +64,32 @@ def searchCloses (registry : GRuleRegistry Sig)
 
 /-- **The leaves the search reaches from the context `ctx₀`**, with the criteria's data `D`: the root, with the ceilings of `ctx₀` for its supply, the empty
 bookkeeping and no path, as `synthPlanE` starts; and every case of a move the search may take at
-a leaf it reaches and does not close at once (`searchCloses`), any member of `acceptedMoves`, with
-the case's supply, the bookkeeping updated by the move (`Memo.step`) with the case's own
-equations among the source cases' (`Memo.atCase`), and the path extended by
-the step, the index of the case and the number of cases, as `combineBranches` records them.  The
-search takes the one its heuristic picks (`pickedMove?`, `CriteriaData.heuristic`); any
-member is a step here, so the statements over these leaves hold whatever the heuristic.  Inside a
-round of substitutions the search substitutes one definition after another with no test in
-between (`substRound`): a substitution of any equation of a leaf it reaches, as the substitution
-tier takes it, is a step here too, whatever the leaf test says (`substitute`).  The
-fuel is not counted: a leaf is reached when some fuel reaches it.  An open leaf's `fuelOut` and
-`unexplored` say why the driver stopped there, and nothing below reads them. -/
+a leaf it reaches, any member of `acceptedMoves`, with the case's supply, the bookkeeping updated
+by the move (`Memo.step`) with the case's own equations among the source cases' (`Memo.atCase`),
+and the path extended by the step, the index of the case and the number of cases, as
+`combineBranches` records them.  The search asks the whole
+contradiction test once per step, where the step's simplification ends, as Tamarin's step does
+(`isFinished`), and before each move inside a step only the leaf test and the forbidden patterns
+(`Red.applyInside`), so a leaf reached here may be one the search would close at once
+(`searchCloses`); the model asks neither, so it is wider than the search.  The statements about a
+leaf the search leaves open ask that it does not.  The search takes the one its heuristic picks (`pickedMove?`,
+`CriteriaData.heuristic`); any member is a step here, so the statements over these leaves hold
+whatever the heuristic.  Inside a round of substitutions the search substitutes one definition
+after another (`substRound`): a substitution of any equation of a leaf it reaches, as the
+substitution tier takes it, is a step here too, whatever the tiers before it offer
+(`substitute`).  The fuel is not counted: a leaf is reached when some fuel reaches it.  An open
+leaf's `fuelOut` and `unexplored` say why the driver stopped there, and nothing below reads
+them. -/
 inductive SearchReachable (registry : GRuleRegistry Sig)
     (D : CriteriaData Sig) (ctx₀ : Ctx Sig) : OpenLeaf Sig → Prop where
   /-- The root: the context, its ceilings for its supply, the empty bookkeeping, no path. -/
   | root : SearchReachable registry D ctx₀
       { next := Supply.ofCtx ctx₀, ctx := ctx₀, memo := {}, fuelOut := false }
   /-- The case `c`, the `k`-th, of a move `r` the search may take at the leaf `l`: any accepted
-  move, whatever the heuristic puts first. -/
+  move, whatever the heuristic puts first, at a leaf the search may close at once or not. -/
   | step {l : OpenLeaf Sig} {r : Reduction Sig} {cases : List (Supply × Ctx Sig)} {k : Nat}
       {c : Supply × Ctx Sig} :
       SearchReachable registry D ctx₀ l →
-      searchCloses registry D l.next l.ctx = false →
       (r, cases) ∈ acceptedMoves registry D l.ctx l.memo l.next →
       cases[k]? = some c →
       SearchReachable registry D ctx₀
@@ -93,8 +99,8 @@ inductive SearchReachable (registry : GRuleRegistry Sig)
           fuelOut := false, path := l.path ++ [⟨l.next, l.ctx, r, k, cases.length⟩] }
   /-- The case `c`, the `k`-th, of a substitution of a round at the leaf `l`: the substitution
   tier's move for any equation `?x = t` of the leaf (`RoundMove`), whichever definition the tier
-  takes first there, and whatever the leaf test says of the leaf, as a round asks nothing of the
-  contexts inside it (`substRound`). -/
+  takes first there, and whatever the leaf test says of the leaf: the model is wider than the round
+  (`substRound`), which asks the leaf test before each substitution (`Red.applyInside`). -/
   | substitute {l : OpenLeaf Sig} {r : Reduction Sig} {cases : List (Supply × Ctx Sig)} {k : Nat}
       {c : Supply × Ctx Sig} :
       SearchReachable registry D ctx₀ l →

@@ -56,9 +56,9 @@ def loopStart : ReusableLemma registry := ReusableLemma.ofFullAttacker
 
 set_option tamalean.certifyStats true in
 /--
-info: certify: plan of 50 nodes, 12 leaves, all by a reflected closer: syntactic ×6, cyclicOrder ×4, orderClash ×2, 0 eager splits, 0 merges, checked over non-redundant traces
+info: certify: plan of 52 nodes, 12 leaves, all by a reflected closer: syntactic ×6, cyclicOrder ×4, orderClash ×2, 0 eager splits, 0 merges, checked over non-redundant traces
 ---
-info: certify: census: solvePremise 8, instantiate 6, injectiveEdge 4, solveAction 4, substitute 4, freshUnique 3, injectiveMono 2, nodeEq 2, openExistsFormula 2, splitNotBefore 2, substituteSlot 1; 3 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
+info: certify: census: solvePremise 8, instantiate 6, freshUnique 5, injectiveEdge 4, solveAction 4, substituteSlot 3, edgeUnique 2, nodeEq 2, openExistsFormula 2, splitNotBefore 2, substitute 2; 1 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 -/
 #guard_msgs in
 theorem loop_success_ord : Lemmas.Loop_Success_ord := by
@@ -79,11 +79,11 @@ theorem loop_charn : Lemmas.Loop_charn := by
 
 set_option tamalean.certifyStats true in
 /--
-info: certify: the kernel checks the plan of 338 nodes in 2 pieces: 173 nodes in the goal's declaration, [166] in auxiliary theorems
+info: certify: the kernel checks the plan of 332 nodes in 2 pieces: 170 nodes in the goal's declaration, [163] in auxiliary theorems
 ---
-info: certify: plan of 338 nodes, 137 leaves, all by a reflected closer: openContra ×18, syntactic ×41, orderClash ×46, cyclicOrder ×32, 0 eager splits, 0 merges, checked over non-redundant traces
+info: certify: plan of 332 nodes, 125 leaves, all by a reflected closer: openContra ×22, syntactic ×37, orderClash ×38, cyclicOrder ×28, 0 eager splits, 0 merges, checked over non-redundant traces
 ---
-info: certify: census: instantiate 31, openExistsFormula 31, injectiveEdge 26, solvePremise 24, decomposeFormula 22, splitNotBefore 18, substitute 18, nodeEq 12, chainUnique 6, freshUnique 6, solveAction 5, substituteSlot 2; 18 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
+info: certify: census: instantiate 31, openExistsFormula 31, solvePremise 24, decomposeFormula 22, injectiveEdge 22, splitNotBefore 18, substitute 18, nodeEq 16, substituteSlot 8, chainUnique 6, freshUnique 6, solveAction 5; 18 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 -/
 #guard_msgs in
 theorem helper_loop_and_success : Lemmas.Helper_Loop_and_success := by
@@ -94,9 +94,9 @@ def helperLoop : ReusableLemma registry := ReusableLemma.ofFullAttacker
 
 set_option tamalean.certifyStats true in
 /--
-info: certify: plan of 31 nodes, 8 leaves, all by a reflected closer: cyclicOrder ×3, syntactic ×3, openContra ×1, orderClash ×1, 0 eager splits, 0 merges, checked over non-redundant traces
+info: certify: plan of 32 nodes, 8 leaves, all by a reflected closer: cyclicOrder ×3, syntactic ×3, openContra ×1, orderClash ×1, 0 eager splits, 0 merges, checked over non-redundant traces
 ---
-info: certify: census: instantiate 4, solveAction 4, solvePremise 3, freshUnique 2, injectiveEdge 2, nodeEq 2, openExistsFormula 2, decomposeFormula 1, openExistsAction 1, splitNotBefore 1, substitute 1; 1 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
+info: certify: census: instantiate 4, solveAction 4, solvePremise 3, freshUnique 2, injectiveEdge 2, nodeEq 2, openExistsFormula 2, decomposeFormula 1, openExistsAction 1, splitNotBefore 1, substitute 1, substituteSlot 1; 1 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 -/
 #guard_msgs in
 theorem loop_and_success : Lemmas.Loop_and_success := by

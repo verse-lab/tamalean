@@ -552,15 +552,18 @@ theorem accept_solveAction_table {registry : GRuleRegistry Sig}
   have hnodes := nodesAt_eq_nil_of_hasRuleAt hr
   have hG : checkReductionFromG registry D next ctx (.solveAction s A) =
       (graphActionCases? registry D.graphSources next ctx s A).orElse fun _ =>
-        checkSolveActionReduction registry next ctx s A := by
+        (checkSolveActionReduction registry next ctx s A).map
+          (·.map (withConstructionNormal registry D.constructionNormal s)) := by
     simp only [checkReductionFromG]
     rfl
   cases ht : graphActionCases? registry D.graphSources next ctx s A with
   | none =>
-      refine accept_of_progressG (cases := actionOriginBranches registry next ctx A s) ?_
-        (actionOriginBranches_progress hr)
-      rw [hG, ht, Option.orElse_none]
-      exact checkSolveActionReduction_of_hasRuleAt hobs hr
+      refine accept_of_progressG (cases := (actionOriginBranches registry next ctx A s).map
+        (withConstructionNormal registry D.constructionNormal s)) ?_ fun c hc => ?_
+      · rw [hG, ht, Option.orElse_none, checkSolveActionReduction_of_hasRuleAt hobs hr]
+        rfl
+      · obtain ⟨c₀, hc₀, rfl⟩ := List.mem_map.mp hc
+        exact progresses_withConstructionNormal _ _ (actionOriginBranches_progress hr c₀ hc₀)
   | some cs =>
       refine accept_of_progressG (cases := cs) (by rw [hG, ht]; rfl) ?_
       intro c hc

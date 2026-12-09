@@ -214,8 +214,9 @@ theorem CaseOf.normal {registry : GRuleRegistry Sig} [RegistryEvidence registry]
     {sources : List (GraphSource Sig)} {next : Supply} {ctx : Ctx Sig} {r : Reduction Sig}
     {c : Supply × Ctx Sig} (h : CaseOf registry sources next ctx r c)
     (hctx : Ctx.Normal registry.theory ctx) : Ctx.Normal registry.theory c.2 := by
-  rcases h with h | ⟨-, _, _, _, _, -, -, rfl⟩
+  rcases h with (h | ⟨c₀, h₀, _, _, _, _, -, -, rfl⟩) | ⟨-, _, _, _, _, -, -, rfl⟩
   · exact h.normal hctx
+  · exact (h₀.normal hctx).case c₀.1 _
   · exact hctx.case next _
 
 /-- **A case of a premise source of a context in normal form is in normal form**: it puts the

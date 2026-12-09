@@ -122,10 +122,10 @@ local instance (priority := high) : DefaultGraphSourcesUnderCriteria Dh.registry
 
 -- Without `alice_key_secrecy`, `certify` fails on Bob's key with these two entries.
 /--
-error: certify: out of fuel: this path used up the fuel bound of 26 proof steps; the search's next move there: split exp($g, ~?18) = exp($g, ~?38) on the ways to identify its nonces
+error: certify: out of fuel: this path used up the fuel bound of 26 proof steps; the search's next move there: `chase St_Alice_1 1` — case-split the sources of St_Alice_1(?45, ?46, ?47, ?48, ?49, ?50)
   raise it (`certify 52`) or continue by hand
-  the leaf is not solved: equations and sorts: the equation sign(format($0, $?1, $?0, exp($g, ~?18), exp($g, ~?8)), ~?6) = sign(format($0, $?1, $?0, exp($g, ~?38), exp($g, ~?8)), ~?6) does not hold once the leaf's definitions are substituted: sign(format($0, $?1, $?0, exp($g, ~?18), exp($g, ~?8)), ~?6) ≠ sign(format($0, $?1, $?0, exp($g, ~?38), exp($g, ~?8)), ~?6)
-path from the goal (102 steps):
+  the leaf is not solved: supplies: no edge ends at the premise St_Alice_1(?45, ?46, ?47, ?48, ?49, ?50) (position 0) of the step at #85
+path from the goal (75 steps):
   1. decompose ((∀#2. (¬Corrupt($?0) @ #2 ∨ #2 ≮ #0)) ∧ (∀#2. (¬Corrupt($?1) @ #2 ∨ #2 ≮ #0)))
   2. `origin K` — the step that emitted K(exp($g, mult(~?8, ~?18))) → isend at #1
   3. `origin Commit` — the step that emitted Commit($R, $I, pair($?0, pair($?1, exp($g, mult(~?8, ~?18))))) → Bob_recv at #0
@@ -179,69 +179,42 @@ path from the goal (102 steps):
   51. #11 = #45: rename #45 to #11, and keep one copy of what becomes one
   52. `origin KU 4` — the step that emitted KU(exp($g, mult(~?8, ~?18))) → case 1 of 7: coerce at #3
   53. `chase KD 1` — case-split the sources of KD(exp($g, mult(~?8, ~?18))) → irecv at #55
-  54. `chase Out 1` — case-split the sources of Out(sign(format($1, $?0, $?1, exp($g, ~?8), exp($g, ~?38)), ~?36)) → case 4 of 5: Alice_recvAndSend at #56
-  55. substitute sign(format($1, $?0, $?1, exp($g, ~?8), exp($g, ~?38)), ~?36) for ?32, which the context defines so
+  54. `chase Out 1` — case-split the sources of Out(sign(format($1, $?34, $?35, ?39, exp($g, ~?38)), ~?36)) → case 4 of 5: Alice_recvAndSend at #56
+  55. substitute sign(format($1, $?34, $?35, ?39, exp($g, ~?38)), ~?36) for ?32, which the context defines so
   56. the chain (#55, 0) ~~> (#3, 0) ends there, or takes a deconstruction step → case 1 of 6: kd_extract at #61
   57. the chain (#61, 0) ~~> (#3, 0) ends there, or takes a deconstruction step → case 4 of 10: kd_ex4 at #62
-  58. `chase St_Alice_1 1` — case-split the sources of St_Alice_1(~?33, $?0, $?1, ~?36, ~?6, ~?38) → Alice_send at #63
-  59. `chase Setup_Alice 1` — case-split the sources of Setup_Alice(~?33, $?0, $?1, ~?36, ~?6) → Alice_init at #67
-  60. `chase Sk 1` — case-split the sources of Sk($?0, ~?36) → Register_key at #69
-  61. `chase Pubk 1` — case-split the sources of Pubk($?1, pk(~?6)) → Register_key at #71
-  62. `origin KU 1` — the step that emitted KU(sign(format($0, $?1, $?0, exp($g, ~?38), exp($g, ~?8)), ~?6)) → case 2 of 3: Register_key at #87
-  63. substitute sign(format($0, $?1, $?0, exp($g, ~?38), exp($g, ~?8)), ~?6) for ?42, which the context defines so
-  64. substitute ~?6 for ?46, which the context defines so
-  65. substitute exp($g, ~?8) for ?39, which the context defines so
-  66. substitute exp($g, ~?38) for ?49, which the context defines so
-  67. substitute $?0 for ?45, which the context defines so
-  68. substitute $?1 for ?44, which the context defines so
-  69. `collide 37` — the steps that take Fr(~?6) coincide, and so do those that generate it
-  70. #71 = #85: rename #85 to #71, and keep one copy of what becomes one
-  71. #72 = #86: rename #86 to #72, and keep one copy of what becomes one
-  72. the chain (#62, 0) ~~> (#3, 0) ends there, or takes a deconstruction step → case 2 of 6: d_exp_0 at #89
-  73. the chain (#89, 0) ~~> (#3, 0) ends there, or takes a deconstruction step → case 1 of 6
-  74. split exp($g, mult(~?8, ~?18)) = exp($g, mult(~?8, ~?18)) on the variants of exp($g, mult(~?8, ~?18)) → case 2 of 2
-  75. substitute mult(~?8, ~?18) for ?53, which the context defines so
-  76. decompose exp($g, mult(~?8, ~?18)) = exp($g, mult(~?8, ~?18)) as the irreducible exp($g, mult(~?8, ~?18)) = exp($g, mult(~?8, ~?18))
-  77. substitute mult(~?8, ~?18) for ?21, which the context defines so
-  78. substitute mult(~?8, ~?18) for ?53, which the context defines so
-  79. solve mult(~?8, ~?18) = mult(~?8, ~?18) for ?51: ?51 = mult(mult(~?8, ~?18), inv(~?8))
-  80. substitute mult(mult(~?8, ~?18), inv(~?8)) for ?51, which the context defines so
-  81. case split on ~?8 = ~?48 → case 1 of 2: ~?8 = ~?8
-  82. substitute ~?8 for ?48, which the context defines so
-  83. `collide 8` — the steps that take Fr(~?8) coincide, and so do those that generate it
-  84. #8 and #76 are one step: its nodes have one rule, and equal parameters
-  85. substitute ~?7 for ?47, which the context defines so
-  86. substitute ~?6 for ?37, which the context defines so
-  87. substitute $?0 for ?34, which the context defines so
-  88. substitute $?1 for ?35, which the context defines so
-  89. substitute ~?3 for ?43, which the context defines so
-  90. `collide 7` — the steps that take Fr(~?7) coincide, and so do those that generate it
-  91. `collide 3` — the steps that take Fr(~?3) coincide, and so do those that generate it
-  92. `collide 6` — the steps that take Fr(~?6) coincide, and so do those that generate it
-  93. the edges #76.1 → #75.0 and #8.1 → #41.0 are one edge: one provider for a premise, one consumer for a linear conclusion → #41 = #75
-  94. #41 and #75 are one step: its nodes have one rule, and equal parameters → sign(format($0, $?1, $?0, exp($g, ~?18), exp($g, ~?8)), ~?6) = sign(format($0, $?1, $?0, exp($g, ~?38), exp($g, ~?8)), ~?6)
-  95. the edges #81.0 → #76.2 and #13.0 → #8.2 are one edge: one provider for a premise, one consumer for a linear conclusion → #13 = #81
-  96. #17 = #71: rename #71 to #17, and keep one copy of what becomes one
-  97. #18 = #72: rename #72 to #18, and keep one copy of what becomes one
-  98. #15 = #83: rename #83 to #15, and keep one copy of what becomes one
-  99. #16 = #84: rename #84 to #16, and keep one copy of what becomes one
-  100. #19 = #87: rename #87 to #19, and keep one copy of what becomes one
-  101. #20 = #88: rename #88 to #20, and keep one copy of what becomes one
-  102. #11 = #79: rename #79 to #11, and keep one copy of what becomes one
+  58. `chase St_Alice_1 1` — case-split the sources of St_Alice_1(~?33, $?34, $?35, ~?36, ~?37, ~?38) → Alice_send at #63
+  59. `chase Setup_Alice 1` — case-split the sources of Setup_Alice(~?33, $?34, $?35, ~?36, ~?37) → Alice_init at #67
+  60. `chase Sk 1` — case-split the sources of Sk($?34, ~?36) → Register_key at #69
+  61. `chase Pubk 1` — case-split the sources of Pubk($?35, pk(~?37)) → Register_key at #71
+  62. `origin KU 1` — the step that emitted KU(sign(format($0, $?35, $?34, exp($g, ~?38), ?39), ~?37)) → case 3 of 3: ku_sign at #60
+  63. `origin KU 2` — the step that emitted KU(~?37) → case 1 of 2: Register_key at #82
+  64. substitute ~?37 for ?42, which the context defines so
+  65. `collide 37` — the steps that take Fr(~?37) coincide, and so do those that generate it
+  66. #71 and #82 are one step: its nodes have one rule, and equal parameters → $?35 = $?35
+  67. substitute $?35 for ?43, which the context defines so
+  68. #71 = #82: rename #82 to #71, and keep one copy of what becomes one
+  69. #72 = #83: rename #83 to #72, and keep one copy of what becomes one
+  70. `origin KU 1` — the step that emitted KU(format($0, $?35, $?34, exp($g, ~?38), ?39)) → case 1 of 8: coerce at #75
+  71. `chase KD 1` — case-split the sources of KD(format($0, $?35, $?34, exp($g, ~?38), ?39)) → irecv at #84
+  72. `chase Out 1` — case-split the sources of Out(sign(format($1, ?46, ?47, ?51, exp($g, ?50)), ?48)) → case 4 of 5: Alice_recvAndSend at #85
+  73. substitute sign(format($1, ?46, ?47, ?51, exp($g, ?50)), ?48) for ?44, which the context defines so
+  74. the chain (#84, 0) ~~> (#75, 0) ends there, or takes a deconstruction step → case 1 of 6: kd_extract at #90
+  75. the chain (#90, 0) ~~> (#75, 0) ends there, or takes a deconstruction step → case 2 of 10: kd_ex2 at #91
 leaf (~?n is fresh, $?n public; definitions substituted):
 ── constraint graph (happens-before order) ──
-■ #11 = #45 = #79  fr
+■ #11 = #45  fr
     actions:  FreshBuiltin(~?8)
     ⤷ before #8  [Fr(~?8)]
 ■ #14 = #48  KU(exp($g, ~?18))
-    ⤷ before #13  [KU(exp($g, ~?38)) ?, KU(exp($g, ~?18)) ?]
-■ #16 = #50 = #84  fr
+    ⤷ before #13  [KU(exp($g, ~?18))]
+■ #16 = #50  fr
     actions:  FreshBuiltin(~?3)
     ⤷ before #15  [Fr(~?3)]
-■ #18 = #38 = #52 = #72 = #86  fr
+■ #18 = #38 = #52  fr
     actions:  FreshBuiltin(~?6)
     ⤷ before #17  [Fr(~?6)]
-■ #20 = #36 = #54 = #88  fr
+■ #20 = #36 = #54  fr
     actions:  FreshBuiltin(~?7)
     ⤷ before #19  [Fr(~?7)]
 ■ #32  fr
@@ -259,102 +232,135 @@ leaf (~?n is fresh, $?n public; definitions substituted):
 ■ #70  fr
     actions:  FreshBuiltin(~?36)
     ⤷ before #69  [Fr(~?36)]
-■ #82  KU(exp($g, ~?38))
-    ⤷ before #13  [KU(exp($g, ~?38)) ?, KU(exp($g, ~?18)) ?]
-■ #92  KU(~?18)
-    ⤷ before #89  [KD(exp($g, ~?8)) ?, KU(~?18)]
-■ #13 = #47 = #81  isend
-    consumes: KU(exp($g, ~?38)), KU(exp($g, ~?18))
-    actions:  K(exp($g, ~?38)), K(exp($g, ~?18))
-    ⤷ before #8  [In(exp($g, ~?38)), In(exp($g, ~?18))]
-■ #17 = #37 = #51 = #71 = #85  Register_key
+■ #72 = #83  fr
+    actions:  FreshBuiltin(~?37)
+    ⤷ before #71  [Fr(~?37)]
+■ #89  KU(sign(format($0, ?47, ?46, exp($g, ?50), ?51), ?49))
+    ⤷ before #88  [KU(sign(format($0, ?47, ?46, exp($g, ?50), ?51), ?49))]
+■ #13 = #47  isend
+    consumes: KU(exp($g, ~?18))
+    actions:  K(exp($g, ~?18))
+    ⤷ before #8  [In(exp($g, ~?18))]
+■ #17 = #37 = #51  Register_key
     consumes: Fr(~?6)
-    ⤷ before #67  [Sk($?0, ~?36) ?, Pubk($?1, pk(~?6)) ?]
     ⤷ before #33  [Sk($?0, ~?7) ?, Pubk($?1, pk(~?6)) ?]
     ⤷ before #15  [Sk($?1, ~?6) ?, Pubk($?0, pk(~?7)) ?]
-■ #19 = #35 = #53 = #87  Register_key
+■ #19 = #35 = #53  Register_key
     consumes: Fr(~?7)
     ⤷ before #33  [Sk($?0, ~?7) ?, Pubk($?1, pk(~?6)) ?]
     ⤷ before #15  [Sk($?1, ~?6) ?, Pubk($?0, pk(~?7)) ?]
 ■ #69  Register_key
     consumes: Fr(~?36)
-    ⤷ before #67  [Sk($?0, ~?36) ?, Pubk($?1, pk(~?6)) ?]
-■ #15 = #49 = #83  Bob_init
+    ⤷ before #67  [Sk($?34, ~?36) ?, Pubk($?35, pk(~?37)) ?]
+■ #71 = #82  Register_key
+    consumes: Fr(~?37)
+    ⤷ before #81  [Sk($?35, ~?37)]
+    ⤷ before #67  [Sk($?34, ~?36) ?, Pubk($?35, pk(~?37)) ?]
+■ #88  isend
+    consumes: KU(sign(format($0, ?47, ?46, exp($g, ?50), ?51), ?49))
+    actions:  K(sign(format($0, ?47, ?46, exp($g, ?50), ?51), ?49))
+    ⤷ before #85  [In(sign(format($0, ?47, ?46, exp($g, ?50), ?51), ?49))]
+■ #15 = #49  Bob_init
     consumes: Fr(~?3), Sk($?1, ~?6), Pubk($?0, pk(~?7))
     ⤷ before #8  [Setup_Bob(~?3, $?1, $?0, ~?6, ~?7)]
 ■ #33  Alice_init
     consumes: Fr(~?13), Sk($?0, ~?7), Pubk($?1, pk(~?6))
     ⤷ before #29  [Setup_Alice(~?13, $?0, $?1, ~?7, ~?6)]
 ■ #67  Alice_init
-    consumes: Fr(~?33), Sk($?0, ~?36), Pubk($?1, pk(~?6))
-    ⤷ before #63  [Setup_Alice(~?33, $?0, $?1, ~?36, ~?6)]
-■ #8 = #42 = #76  Bob_recvAndSend
-    consumes: Setup_Bob(~?3, $?1, $?0, ~?6, ~?7), Fr(~?8), In(exp($g, ~?38)), In(exp($g, ~?18))
-    actions:  OUT_BOB(format($0, $?1, $?0, exp($g, ~?38), exp($g, ~?8))), Running($I, $R, pair($?0, pair($?1, exp($g, mult(~?8, ~?38))))), OUT_BOB(format($0, $?1, $?0, exp($g, ~?18), exp($g, ~?8))), Running($I, $R, pair($?0, pair($?1, exp($g, mult(~?8, ~?18)))))
-    ⤷ before #41  [Out(sign(format($0, $?1, $?0, exp($g, ~?38), exp($g, ~?8)), ~?6)), Out(sign(format($0, $?1, $?0, exp($g, ~?18), exp($g, ~?8)), ~?6))]
+    consumes: Fr(~?33), Sk($?34, ~?36), Pubk($?35, pk(~?37))
+    ⤷ before #63  [Setup_Alice(~?33, $?34, $?35, ~?36, ~?37)]
+■ #81  Corrupt_Ltk
+    consumes: Sk($?35, ~?37)
+    actions:  Corrupt($?35)
+    ⤷ before #80  [Out(~?37)]
+■ #85  Alice_recvAndSend
+    consumes: St_Alice_1(?45, ?46, ?47, ?48, ?49, ?50), In(sign(format($0, ?47, ?46, exp($g, ?50), ?51), ?49))
+    actions:  IN_ALICE(?51, format($0, ?47, ?46, exp($g, ?50), ?51)), Secret(?46, ?47, exp(?51, ?50)), Running($R, $I, pair(?46, pair(?47, exp(?51, ?50)))), Commit($I, $R, pair(?46, pair(?47, exp(?51, ?50))))
+    ⤷ before #84  [Out(sign(format($1, ?46, ?47, ?51, exp($g, ?50)), ?48))]
+■ #8 = #42  Bob_recvAndSend
+    consumes: Setup_Bob(~?3, $?1, $?0, ~?6, ~?7), Fr(~?8), In(exp($g, ~?18))
+    actions:  OUT_BOB(format($0, $?1, $?0, exp($g, ~?18), exp($g, ~?8))), Running($I, $R, pair($?0, pair($?1, exp($g, mult(~?8, ~?18)))))
+    ⤷ before #41  [Out(sign(format($0, $?1, $?0, exp($g, ~?18), exp($g, ~?8)), ~?6))]
     ⤷ before #0  [St_Bob_1(~?3, $?1, $?0, ~?6, ~?7, ~?8, exp($g, ~?18))]
 ■ #29  Alice_send
     consumes: Setup_Alice(~?13, $?0, $?1, ~?7, ~?6), Fr(~?18)
     ⤷ before #24  [St_Alice_1(~?13, $?0, $?1, ~?7, ~?6, ~?18)]
 ■ #63  Alice_send
-    consumes: Setup_Alice(~?33, $?0, $?1, ~?36, ~?6), Fr(~?38)
-    ⤷ before #56  [St_Alice_1(~?33, $?0, $?1, ~?36, ~?6, ~?38)]
-■ #41 = #75  irecv
-    consumes: Out(sign(format($0, $?1, $?0, exp($g, ~?38), exp($g, ~?8)), ~?6)), Out(sign(format($0, $?1, $?0, exp($g, ~?18), exp($g, ~?8)), ~?6))
-    ⤷ before #60  [KD(sign(format($0, $?1, $?0, exp($g, ~?38), exp($g, ~?8)), ~?6))]
+    consumes: Setup_Alice(~?33, $?34, $?35, ~?36, ~?37), Fr(~?38)
+    ⤷ before #56  [St_Alice_1(~?33, $?34, $?35, ~?36, ~?37, ~?38)]
+■ #80  irecv
+    consumes: Out(~?37)
+    ⤷ before #77  [KD(~?37)]
+■ #84  irecv
+    consumes: Out(sign(format($1, ?46, ?47, ?51, exp($g, ?50)), ?48))
+    ⤷ before #90  [KD(sign(format($1, ?46, ?47, ?51, exp($g, ?50)), ?48))]
+    ⤷ before #75  [KD(format($0, $?35, $?34, exp($g, ~?38), ?39)) ?]
+■ #41  irecv
+    consumes: Out(sign(format($0, $?1, $?0, exp($g, ~?18), exp($g, ~?8)), ~?6))
     ⤷ before #28  [KD(sign(format($0, $?1, $?0, exp($g, ~?18), exp($g, ~?8)), ~?6))]
+■ #77  coerce
+    consumes: KD(~?37)
+    actions:  KU(~?37)
+    ⤷ before #60  [KU(format($0, $?35, $?34, exp($g, ~?38), ?39)) ?, KU(~?37) ?]
+■ #90  kd_extract
+    consumes: KD(sign(format($1, ?46, ?47, ?51, exp($g, ?50)), ?48))
+    ⤷ before #91  [KD(format($1, ?46, ?47, ?51, exp($g, ?50)))]
+    ⤷ before #75  [KD(format($0, $?35, $?34, exp($g, ~?38), ?39)) ?]
 ■ #28  coerce
     consumes: KD(sign(format($0, $?1, $?0, exp($g, ~?18), exp($g, ~?8)), ~?6))
     actions:  KU(sign(format($0, $?1, $?0, exp($g, ~?18), exp($g, ~?8)), ~?6))
     ⤷ before #27  [KU(sign(format($0, $?1, $?0, exp($g, ~?18), exp($g, ~?8)), ~?6))]
-■ #60  coerce
-    consumes: KD(sign(format($0, $?1, $?0, exp($g, ~?38), exp($g, ~?8)), ~?6))
-    actions:  KU(sign(format($0, $?1, $?0, exp($g, ~?38), exp($g, ~?8)), ~?6))
-    ⤷ before #59  [KU(sign(format($0, $?1, $?0, exp($g, ~?38), exp($g, ~?8)), ~?6))]
+■ #91  kd_ex2
+    consumes: KD(format($1, ?46, ?47, ?51, exp($g, ?50)))
+    ⤷ before #75  [KD(format($0, $?35, $?34, exp($g, ~?38), ?39)) ?]
 ■ #27  isend
     consumes: KU(sign(format($0, $?1, $?0, exp($g, ~?18), exp($g, ~?8)), ~?6))
     actions:  K(sign(format($0, $?1, $?0, exp($g, ~?18), exp($g, ~?8)), ~?6))
     ⤷ before #24  [In(sign(format($0, $?1, $?0, exp($g, ~?18), exp($g, ~?8)), ~?6))]
-■ #59  isend
-    consumes: KU(sign(format($0, $?1, $?0, exp($g, ~?38), exp($g, ~?8)), ~?6))
-    actions:  K(sign(format($0, $?1, $?0, exp($g, ~?38), exp($g, ~?8)), ~?6))
-    ⤷ before #56  [In(sign(format($0, $?1, $?0, exp($g, ~?38), exp($g, ~?8)), ~?6))]
+■ #75  coerce
+    consumes: KD(format($0, $?35, $?34, exp($g, ~?38), ?39))
+    actions:  KU(format($0, $?35, $?34, exp($g, ~?38), ?39))
+    ⤷ before #60  [KU(format($0, $?35, $?34, exp($g, ~?38), ?39)) ?, KU(~?37) ?]
 ■ #24  Alice_recvAndSend
     consumes: St_Alice_1(~?13, $?0, $?1, ~?7, ~?6, ~?18), In(sign(format($0, $?1, $?0, exp($g, ~?18), exp($g, ~?8)), ~?6))
     actions:  IN_ALICE(exp($g, ~?8), format($0, $?1, $?0, exp($g, ~?18), exp($g, ~?8))), Secret($?0, $?1, exp($g, mult(~?8, ~?18))), Running($R, $I, pair($?0, pair($?1, exp($g, mult(~?8, ~?18))))), Commit($I, $R, pair($?0, pair($?1, exp($g, mult(~?8, ~?18)))))
     ⤷ before #23  [Out(sign(format($1, $?0, $?1, exp($g, ~?8), exp($g, ~?18)), ~?7))]
-■ #56  Alice_recvAndSend
-    consumes: St_Alice_1(~?33, $?0, $?1, ~?36, ~?6, ~?38), In(sign(format($0, $?1, $?0, exp($g, ~?38), exp($g, ~?8)), ~?6))
-    actions:  IN_ALICE(exp($g, ~?8), format($0, $?1, $?0, exp($g, ~?38), exp($g, ~?8))), Secret($?0, $?1, exp($g, mult(~?8, ~?38))), Running($R, $I, pair($?0, pair($?1, exp($g, mult(~?8, ~?38))))), Commit($I, $R, pair($?0, pair($?1, exp($g, mult(~?8, ~?38)))))
-    ⤷ before #55  [Out(sign(format($1, $?0, $?1, exp($g, ~?8), exp($g, ~?38)), ~?36))]
+■ #60  ku_sign
+    consumes: KU(format($0, $?35, $?34, exp($g, ~?38), ?39)), KU(~?37)
+    actions:  KU(sign(format($0, $?35, $?34, exp($g, ~?38), ?39), ~?37))
+    ⤷ before #59  [KU(sign(format($0, $?35, $?34, exp($g, ~?38), ?39), ~?37))]
 ■ #23  irecv
     consumes: Out(sign(format($1, $?0, $?1, exp($g, ~?8), exp($g, ~?18)), ~?7))
     ⤷ before #7  [KD(sign(format($1, $?0, $?1, exp($g, ~?8), exp($g, ~?18)), ~?7))]
-■ #55  irecv
-    consumes: Out(sign(format($1, $?0, $?1, exp($g, ~?8), exp($g, ~?38)), ~?36))
-    ⤷ before #61  [KD(sign(format($1, $?0, $?1, exp($g, ~?8), exp($g, ~?38)), ~?36))]
-    ⤷ before #3  [KD(exp($g, mult(~?8, ~?18))) ?]
+■ #59  isend
+    consumes: KU(sign(format($0, $?35, $?34, exp($g, ~?38), ?39), ~?37))
+    actions:  K(sign(format($0, $?35, $?34, exp($g, ~?38), ?39), ~?37))
+    ⤷ before #56  [In(sign(format($0, $?35, $?34, exp($g, ~?38), ?39), ~?37))]
 ■ #7  coerce
     consumes: KD(sign(format($1, $?0, $?1, exp($g, ~?8), exp($g, ~?18)), ~?7))
     actions:  KU(sign(format($1, $?0, $?1, exp($g, ~?8), exp($g, ~?18)), ~?7))
     ⤷ before #6  [KU(sign(format($1, $?0, $?1, exp($g, ~?8), exp($g, ~?18)), ~?7))]
-■ #61  kd_extract
-    consumes: KD(sign(format($1, $?0, $?1, exp($g, ~?8), exp($g, ~?38)), ~?36))
-    ⤷ before #62  [KD(format($1, $?0, $?1, exp($g, ~?8), exp($g, ~?38)))]
-    ⤷ before #3  [KD(exp($g, mult(~?8, ~?18))) ?]
+■ #56  Alice_recvAndSend
+    consumes: St_Alice_1(~?33, $?34, $?35, ~?36, ~?37, ~?38), In(sign(format($0, $?35, $?34, exp($g, ~?38), ?39), ~?37))
+    actions:  IN_ALICE(?39, format($0, $?35, $?34, exp($g, ~?38), ?39)), Secret($?34, $?35, exp(?39, ~?38)), Running($R, $I, pair($?34, pair($?35, exp(?39, ~?38)))), Commit($I, $R, pair($?34, pair($?35, exp(?39, ~?38))))
+    ⤷ before #55  [Out(sign(format($1, $?34, $?35, ?39, exp($g, ~?38)), ~?36))]
 ■ #6  isend
     consumes: KU(sign(format($1, $?0, $?1, exp($g, ~?8), exp($g, ~?18)), ~?7))
     actions:  K(sign(format($1, $?0, $?1, exp($g, ~?8), exp($g, ~?18)), ~?7))
     ⤷ before #0  [In(sign(format($1, $?0, $?1, exp($g, ~?8), exp($g, ~?18)), ~?7))]
-■ #62  kd_ex4
-    consumes: KD(format($1, $?0, $?1, exp($g, ~?8), exp($g, ~?38)))
-    ⤷ before #89  [KD(exp($g, ~?8)) ?]
+■ #55  irecv
+    consumes: Out(sign(format($1, $?34, $?35, ?39, exp($g, ~?38)), ~?36))
+    ⤷ before #61  [KD(sign(format($1, $?34, $?35, ?39, exp($g, ~?38)), ~?36))]
     ⤷ before #3  [KD(exp($g, mult(~?8, ~?18))) ?]
 ■ #0  Bob_recv
     consumes: St_Bob_1(~?3, $?1, $?0, ~?6, ~?7, ~?8, exp($g, ~?18)), In(sign(format($1, $?0, $?1, exp($g, ~?8), exp($g, ~?18)), ~?7))
     actions:  Commit($R, $I, pair($?0, pair($?1, exp($g, mult(~?8, ~?18))))), Secret($?0, $?1, exp($g, mult(~?8, ~?18)))
-■ #89  d_exp_0
-    consumes: KD(exp($g, ~?8)), KU(~?18)
+■ #61  kd_extract
+    consumes: KD(sign(format($1, $?34, $?35, ?39, exp($g, ~?38)), ~?36))
+    ⤷ before #62  [KD(format($1, $?34, $?35, ?39, exp($g, ~?38)))]
+    ⤷ before #3  [KD(exp($g, mult(~?8, ~?18))) ?]
+■ #62  kd_ex4
+    consumes: KD(format($1, $?34, $?35, ?39, exp($g, ~?38)))
     ⤷ before #3  [KD(exp($g, mult(~?8, ~?18))) ?]
 ■ #3  coerce
     consumes: KD(exp($g, mult(~?8, ~?18)))
@@ -363,11 +369,21 @@ leaf (~?n is fresh, $?n public; definitions substituted):
 ■ #1  isend
     consumes: KU(exp($g, mult(~?8, ~?18)))
     actions:  K(exp($g, mult(~?8, ~?18)))
-constraints: sign(format($0, $?1, $?0, exp($g, ~?18), exp($g, ~?8)), ~?6) = sign(format($0, $?1, $?0, exp($g, ~?38), exp($g, ~?8)), ~?6); exp($g, ~?18) = exp($g, ~?38); irreducible exp($g, mult(~?8, ~?18)); (#89, 0) ~~> (#3, 0); (#75, 0) ~~> (#60, 0); (#62, 0) ~~> (#3, 0); (#61, 0) ~~> (#3, 0); (#55, 0) ~~> (#3, 0); (#41, 0) ~~> (#28, 0); (#23, 0) ~~> (#7, 0); (∀#2. (¬Corrupt($?0) @ #2 ∨ #2 ≮ #0)); (∀#2. (¬Corrupt($?1) @ #2 ∨ #2 ≮ #0))
-3 other open leaves, in the search's order:
-  - out of fuel: this path used up its fuel; the search's next move there: case split on ~?18 = ~?48
-  - out of fuel: this path used up its fuel; the search's next move there: the chain (#90, 0) ~~> (#75, 0) ends there, or takes a deconstruction step
-  - out of fuel: this path used up its fuel; the search's next move there: the chain (#92, 0) ~~> (#75, 0) ends there, or takes a deconstruction step
+constraints: (#91, 0) ~~> (#75, 0); (#90, 0) ~~> (#75, 0); (#84, 0) ~~> (#75, 0); (#80, 0) ~~> (#77, 0); (#62, 0) ~~> (#3, 0); (#61, 0) ~~> (#3, 0); (#55, 0) ~~> (#3, 0); (#41, 0) ~~> (#28, 0); irreducible exp($g, mult(~?8, ~?18)); (#23, 0) ~~> (#7, 0); (∀#2. (¬Corrupt($?0) @ #2 ∨ #2 ≮ #0)); (∀#2. (¬Corrupt($?1) @ #2 ∨ #2 ≮ #0))
+32 other open leaves, in the search's order:
+  - out of fuel: this path used up its fuel; the search's next move there: `chase St_Alice_1 1` — case-split the sources of St_Alice_1(?45, ?46, ?47, ?48, ?49, ?50)
+  - out of fuel: this path used up its fuel; the search's next move there: `chase St_Alice_1 1` — case-split the sources of St_Alice_1(?45, ?46, ?47, ?48, ?49, ?50)
+  - out of fuel: this path used up its fuel; the search's next move there: the chain (#62, 0) ~~> (#3, 0) ends there, or takes a deconstruction step
+  - out of fuel: this path used up its fuel; the search's next move there: `chase Setup_Bob 1` — case-split the sources of Setup_Bob(?45, ?46, ?47, ?48, ?49)
+  - out of fuel: this path used up its fuel; the search's next move there: `chase Setup_Bob 1` — case-split the sources of Setup_Bob(?45, ?46, ?47, ?48, ?49)
+  - out of fuel: this path used up its fuel; the search's next move there: the chain (#79, 0) ~~> (#55, 0) ends there, or takes a deconstruction step
+  - out of fuel: this path used up its fuel; the search's next move there: `chase St_Alice_1 1` — case-split the sources of St_Alice_1(?49, ?50, ?51, ?52, ?53, ?54)
+  - not explored further: below an attacker move by the rules or a chain the search had found 8 open leaves, past which it explores a case by the steps that cost no fuel only; the search's next move there: the chain (#80, 0) ~~> (#55, 0) ends there, or takes a deconstruction step
+  - not explored further: below an attacker move by the rules or a chain the search had found 8 open leaves, past which it explores a case by the steps that cost no fuel only; the search's next move there: the chain (#74, 0) ~~> (#55, 0) ends there, or takes a deconstruction step
+  - not explored further: below an attacker move by the rules or a chain the search had found 8 open leaves, past which it explores a case by the steps that cost no fuel only; the search's next move there: case split on ~?8 = ~?18
+  - not explored further: below an attacker move by the rules or a chain the search had found 8 open leaves, past which it explores a case by the steps that cost no fuel only; the search's next move there: `chase KU 3` — case-split the sources of KU(mult(exp($g, mult(~?8, ~?18)), inv(exp($g, ~?47))))
+  - not explored further: below an attacker move by the rules or a chain the search had found 8 open leaves, past which it explores a case by the steps that cost no fuel only; the search's next move there: `origin KU 3` — the step that emitted KU(mult(exp($g, mult(~?8, ~?18)), inv(mult(?48, exp($g, ~?47)))))
+  … and 20 more
 (continue by hand from `refute_enter` with `steps?`, then `chase <fact>`/`origin <action>`/`collide <n>`/`close_suffix`, or `refute`.)
 -/
 #guard_msgs in

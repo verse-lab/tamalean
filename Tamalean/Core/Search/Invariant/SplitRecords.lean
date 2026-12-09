@@ -9,6 +9,7 @@ import Tamalean.Core.Normalized.ConstraintNormalSound
 import Tamalean.Core.Proof.Checker.SubstituteSound
 import Tamalean.Core.Proof.Checker.DefVariantsSound
 import Tamalean.Core.Proof.Checker.SubstituteSlotSound
+import Tamalean.Core.Proof.Checker.RedundancyCheckerSound
 
 /-!
 # What a recorded split by variants leaves in the context
@@ -453,14 +454,32 @@ def _root_.Tamalean.Core.Refutation.Reduction.isReplacement : Reduction Sig → 
   | _ => false
 
 /-- **A case of a move that keeps the recorded splits as they are**: pieces in front of the
-context, a replacement by a reduction that replaces, the marking of a construction node, or a
-case of a premise source. -/
+context, a replacement by a reduction that replaces, the marking of a construction node, a
+case of a premise source, or pieces in front of the context with the normal-form condition of a
+construction node at a table's head in front (`MarkedAtTable`), as `solveAction` and
+`solvePremise` add it where they insert the node. -/
 def KeptCase (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (sources : List (GraphSource Sig)) (next : Supply) (ctx : Ctx Sig) (r : Reduction Sig)
     (c : Supply × Ctx Sig) : Prop :=
   Decomposed registry sources next ctx c ∨ (r.isReplacement = true ∧ Replaced registry ctx c.2) ∨
     (r.marksConstruction = true ∧ Marked registry next ctx c) ∨
-    PremiseImported registry sources next ctx c
+    PremiseImported registry sources next ctx c ∨
+    ∃ c₀, Decomposed registry sources next ctx c₀ ∧ MarkedAtTable registry c₀.1 c₀.2 c
+
+/-- **Pieces in front of the context, with the normal-form condition of the node inserted at `s`,
+keep the recorded splits as they are** (`withConstructionNormal`): the case as it is, or the
+condition at a table's head in front of it (`insertedCondition?_spec`). -/
+theorem KeptCase.withConstructionNormal {registry : GRuleRegistry Sig} [RegistryEvidence registry]
+    {sources : List (GraphSource Sig)} {next : Supply} {ctx : Ctx Sig} {r : Reduction Sig}
+    {c : Supply × Ctx Sig} (h : Decomposed registry sources next ctx c)
+    (syms : List Sig.FunSym) (s : TimeMetaId) :
+    KeptCase registry sources next ctx r (Checker.withConstructionNormal registry syms s c) := by
+  unfold Checker.withConstructionNormal
+  cases hd : insertedCondition? registry syms c.2 s with
+  | none => exact .inl h
+  | some d =>
+      obtain ⟨hcn, g, args, rfl, hg, -⟩ := insertedCondition?_spec hd
+      exact .inr (.inr (.inr (.inr ⟨c, h, syms, s, g, args, hg, hcn, rfl⟩)))
 
 /-- **Every case of a reduction but a substitution of a term or of a slot keeps the recorded
 splits as they are** (`KeptCase`), by the decomposition of each reduction
@@ -474,7 +493,7 @@ theorem checkReductionFromG_kept (registry : GRuleRegistry Sig) [RegistryEvidenc
     ∀ c ∈ cases, KeptCase registry D.graphSources next ctx r c := by
   rcases checkReductionFromG_cases h with ⟨s, A, rfl, hg⟩ | ⟨t, l, rfl, hg⟩ | h
   · exact fun c hc => .inl (graphActionCases?_decomposition registry hg c hc)
-  · exact fun c hc => .inr (.inr (.inr (graphPremiseCases?_imported hg c hc)))
+  · exact fun c hc => .inr (.inr (.inr (.inl (graphPremiseCases?_imported hg c hc))))
   have d : (∀ c ∈ cases, Decomposed registry D.graphSources next ctx c) →
       ∀ c ∈ cases, KeptCase registry D.graphSources next ctx r c := fun hd c hc => .inl (hd c hc)
   cases r with
@@ -561,11 +580,17 @@ theorem checkReductionFromG_kept (registry : GRuleRegistry Sig) [RegistryEvidenc
   | nodeEq s t =>
       simp only [checkReductionFromR] at h; exact d (nodeEq_decomposition registry h)
   | solvePremise t l =>
-      simp only [checkReductionFromR] at h; exact d (solvePremise_decomposition registry h)
+      obtain ⟨cs, hcs, rfl⟩ := Option.map_eq_some_iff.mp h
+      intro c hc
+      obtain ⟨c₀, hc₀, rfl⟩ := List.mem_map.mp hc
+      exact .withConstructionNormal (solvePremise_decomposition registry hcs c₀ hc₀) _ _
   | edgeUnique e₁ e₂ =>
       simp only [checkReductionFromR] at h; exact d (edgeUnique_decomposition registry h)
   | solveAction s A =>
-      simp only [checkReductionFromR] at h; exact d (solveAction_decomposition registry h)
+      obtain ⟨cs, hcs, rfl⟩ := Option.map_eq_some_iff.mp h
+      intro c hc
+      obtain ⟨c₀, hc₀, rfl⟩ := List.mem_map.mp hc
+      exact .withConstructionNormal (solveAction_decomposition registry hcs c₀ hc₀) _ _
   | irreducibleEq l r p q =>
       simp only [checkReductionFromR] at h; exact d (irreducibleEq_decomposition registry h)
 
@@ -579,14 +604,12 @@ theorem SplitsHeld.of_case {T : GTheory Sig} {next : Supply} {X ctx : Ctx Sig}
 
 /-! ## Along the search -/
 
-/-- **A move the search may take at the leaf `l`**: one `acceptedMoves` offers where the search
-does not close the leaf at once, or a substitution of a round (`RoundMove`), as `SearchReachable`
-steps take them. -/
+/-- **A move the search may take at the leaf `l`**: one `acceptedMoves` offers, whether or not
+the search would close the leaf at once, or a substitution of a round (`RoundMove`), as
+`SearchReachable` steps take them. -/
 def SearchMove (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (l : OpenLeaf Sig)
     (m : Reduction Sig × List (Supply × Ctx Sig)) : Prop :=
-  (searchCloses registry D l.next l.ctx = false ∧
-      m ∈ acceptedMoves registry D l.ctx l.memo l.next) ∨
-    RoundMove registry l.next l.ctx m
+  m ∈ acceptedMoves registry D l.ctx l.memo l.next ∨ RoundMove registry l.next l.ctx m
 
 /-- **What the moves take for the recorded splits that the proofs here do not prove**: a case of
 a move the search takes brings in no metavariable of a recorded split that its context does not
@@ -629,21 +652,25 @@ theorem splitsHeld_case {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {c
     SplitsHeld registry.theory c.2 (splitsAfter registry.theory r l.memo.variantSplit) := by
   have hk := H.fresh hl hmove hc
   have hu : r.marksConstruction = false :=
-    hmove.elim (fun h => SearchUnmarked.unm_of_mem_acceptedMoves h.2)
+    hmove.elim (fun h => SearchUnmarked.unm_of_mem_acceptedMoves h)
       (fun h => SearchUnmarked.unm_of_roundMove h)
   have hp : prunedCasesR registry D l.next l.ctx r = some cs :=
-    hmove.elim (fun h => mem_acceptedMoves_pruned h.2) (fun h => h.pruned)
+    hmove.elim (fun h => mem_acceptedMoves_pruned h) (fun h => h.pruned)
   obtain ⟨cs', hcs, rfl⟩ := Option.map_eq_some_iff.mp hp
   have hc' := (List.mem_filter.mp hc).1
   have kept : (∀ x t pos, r ≠ .substitute x t pos) → (∀ s t, r ≠ .substituteSlot s t) →
       SplitsHeld registry.theory c.2 l.memo.variantSplit := fun hsub hslot => by
     rcases checkReductionFromG_kept registry ht hds hcs hsub hslot c hc' with
-      ⟨ps, rfl, -⟩ | ⟨hrep, -⟩ | ⟨hm, -⟩ | ⟨g, -, n, t, l', u, cs'', leaf, -, -, -, -, -, rfl⟩
+      ⟨ps, rfl, -⟩ | ⟨hrep, -⟩ | ⟨hm, -⟩ | ⟨g, -, n, t, l', u, cs'', leaf, -, -, -, -, -, rfl⟩ |
+      ⟨c₀, ⟨ps, hc₀, -⟩, syms, s, g, args, -, -, hcm⟩
     · exact ih.of_case hk
     · exact H.replace hl ih hmove hc hrep
     · rw [hu] at hm
       cases hm
     · exact ih.of_case hk
+    · subst hc₀
+      rw [hcm] at hk ⊢
+      exact ih.of_subset (fun _ h => List.mem_append_right _ (List.mem_append_right _ h)) hk
   have hR : (∀ s A, r ≠ .solveAction s A) → (∀ t i, r ≠ .solvePremise t i) →
       checkReductionFromR registry D l.next l.ctx r = some cs' := fun ha hp => by
     rcases checkReductionFromG_cases hcs with ⟨s, A, he, -⟩ | ⟨t, i, he, -⟩ | h
@@ -680,12 +707,12 @@ theorem SearchReachable.splitsHeld {registry : GRuleRegistry Sig} {D : CriteriaD
     SplitsHeld registry.theory l.ctx l.memo.variantSplit := by
   induction hl with
   | root => exact fun _ h => nomatch h
-  | step hl' hclose hhead hk' ih =>
+  | step hl' hhead hk' ih =>
       have hd := dataChecked_of_mem_acceptedMoves hhead
       have hds := Reduction.dataPasses_scope hd.1 (hs _ _ _ _ (hl'.reached hs) hhead) hd.2
       show SplitsHeld _ _ (Memo.atCase _ _ _ _ _ _ _).variantSplit
       rw [Memo.atCase_step_variantSplit]
-      exact splitsHeld_case ht H hl' ih (.inl ⟨hclose, hhead⟩) hds (List.mem_of_getElem? hk')
+      exact splitsHeld_case ht H hl' ih (.inl hhead) hds (List.mem_of_getElem? hk')
   | substitute hl' hrm hk' ih =>
       show SplitsHeld _ _ (Memo.atCase _ _ _ _ _ _ _).variantSplit
       rw [Memo.atCase_step_variantSplit]
