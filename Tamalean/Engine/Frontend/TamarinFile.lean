@@ -55,23 +55,30 @@ hand against the registry's attacker (over its non-redundant traces, Tamalean's 
 Tamarin's reading of it, or over every trace).  An exists-trace lemma, and the negation of a lemma, are proved by
 a trace of the registry's attacker, which is one of the full attacker's, whatever they mention.
 
-`φ'` is the formula as a `TraceFormula`, built exactly as `tamarinProperty` builds it: the
-binders of a quantifier block take the next free message and timepoint identifiers (counted
-separately, from `0`, and inherited by the subformulas below the block); action atoms are
-`TraceFormula.action`, `#i < #j` is `tLt`, `#i = #j` is `tEq`, `t = u` is `mEq`.  For a lemma
-the `tamarinProperty` grammar can state, the two statements are the same term.
+`φ'` is the formula as a `TraceFormula`, numbered as `tamarinProperty` numbers it: the binders
+of a quantifier block take the next free message and timepoint identifiers (counted separately,
+from `0`, and inherited by the subformulas below the block); action atoms are
+`TraceFormula.action`, `#i < #j` is `tLt`, `#i = #j` is `tEq`, `t = u` is `mEq`.  For a lemma the
+`tamarinProperty` grammar can state, the two statements are logically equivalent, but they need
+not be the same term: the reader nests `&` and `|` to the left, as Tamarin does, and keeps the
+binders of a block in their order, while `tamarinProperty` nests them to the right and binds the
+message variables of its prefix before its timepoints.
 
 ## What is read
 
 The file is read with Tamarin's own lexical conventions: `//` and `/* … */` comments (block
 comments nest, as in Tamarin) between any two tokens, inside a lemma's formula too, where a
-`"` in a comment does not end the formula; `'…'` public names, `~x` fresh and `$x` public
+`"` in a comment does not end the formula; `'…'` public names (the blanks after the opening quote
+are skipped, as Tamarin's quote is a lexeme, so `' a'` is `'a'`; `''` is an error), `~x` fresh and
+`$x` public
 variables, indexed variables `x.1` (Tamarin's `indexedIdentifier`: the variable `x` with index
 `1`, another variable than `x`; the index is `0` by default, so `x.0` is `x`, and white space may
 stand around the `.`), `<a, b, c>` tuples, the brace form `f{t⃗}u` of a binary
 symbol (`f(<t⃗>, u)`, or `f(t, u)` for one element, with `u` a term without infix operators:
 `senc{m}k ^ x` is `senc(m, k) ^ x`), the rule arrows `-->` and `--[ … ]->`, `let … in`
-blocks, and `XOR` or `⊕` for xor.  The accepted items are `builtins:`,
+blocks (applied as Tamarin applies them: a binding sees only the bindings before it,
+`Tamalean.Core.Frontend.LetMap`), special fact names in any capitalization (`OUT(t)` is
+`Out(t)`, `Ku(t) @ #i` is `KU(t) @ #i`), and `XOR` or `⊕` for xor.  The accepted items are `builtins:`,
 `functions:`, `equations:`, `rule` (also `rule (modulo E)`, as `tamarin-prover` saves a protocol
 rule), `lemma`, `restriction` and `axiom` (Tamarin's retired spelling of `restriction`, with an
 info message, as Tamarin warns), and `section{* … *}` / `text{* … *}` blocks, which are
@@ -276,9 +283,16 @@ partial def lexFrom (cs : Array Char) (stop i : Nat) (acc : Array Token) :
       let j := scanWhile cs stop Char.isDigit (i + 1)
       lexFrom cs stop j (acc.push (mkTok cs .num i j))
     else if c == '\'' then
-      let j := scanWhile cs stop (fun d => d != '\'' && d != '\n') (i + 1)
+      -- Tamarin's quote is a lexeme, so white space and comments after it are skipped, and the
+      -- name is at least one character other than `'` and a newline (`singleQuotedString`,
+      -- `lib/theory/src/Theory/Text/Parser/Token.hs:303–304, 459–460`): `' a'` is `'a'`
+      let k := blanksEnd cs stop (i + 1)
+      if spellsAt cs k "/*" then .error (k, "unterminated comment `/* … */`") else
+      let j := scanWhile cs stop (fun d => d != '\'' && d != '\n') k
       if j < stop && cs[j]! == '\'' then
-        lexFrom cs stop (j + 1) (acc.push (mkTok cs .quoted (i + 1) j))
+        if j == k then .error (i, "an empty public name `''`: Tamarin's names have at least one \
+          character")
+        else lexFrom cs stop (j + 1) (acc.push (mkTok cs .quoted k j))
       else .error (i, "unterminated public name `'…'`")
     else if c == '"' then
       match scanString cs stop (i + 1) with
@@ -692,7 +706,10 @@ partial def fAtom : P Fml := do
       failAt n s!"the predicate `{n.val}(…)` is not supported (Tamarin `predicates:`); an \
         action atom is `{n.val}(…) @ #i`"
     discard advance
-    return .action n.val bang args (← pNodeVar) t.pos
+    -- Tamarin reads `KU` in any capitalization as the attacker's `KU` (`mkProtoFact`,
+    -- `Theory/Text/Parser/Fact.hs:56–62`); `K` it spells exactly so (`isKLogFact`)
+    let name := if n.val.toUpper == "KU" then "KU" else n.val
+    return .action name bang args (← pNodeVar) t.pos
   if isSym t "#" then
     let a ← pNodeVar
     let op ← peek
@@ -758,14 +775,15 @@ quantifier of `φ` can capture it. -/
 def restrVar (k : Nat) : String := s!"ρ{k}"
 
 /-- `t` with the rule's `let` bindings applied to the variables no quantifier of `φ` binds
-(`bound`), as Tamarin applies them to `φ`. -/
+(`bound`), as Tamarin applies them to `φ`.  `lets` lists the bindings last first; the term of a
+binding sees only the bindings before it (`Tamalean.Core.Frontend.LetMap`). -/
 partial def expandLets (lets : List (String × Syntax)) (bound : List String) (t : Syntax) :
     Except String Syntax := do
   if t.getKind == ``varT then
     let x := t[0].getId.toString
     if bound.contains x then return t
-    let some u := lets.lookup x | return t
-    let u ← expandLets lets [] u
+    let some k := lets.findIdx? (·.1 == x) | return t
+    let u ← expandLets (lets.drop (k + 1)) [] lets[k]!.2
     if let some y := (collectKind ``varT u).find? (bound.contains ·[0].getId.toString) then
       throw s!"`_restrict`: the `let` binding of `{x}` mentions `{y[0].getId}`, which a \
         quantifier of the formula binds where `{x}` occurs: not supported"
@@ -1410,7 +1428,9 @@ structure FmlOpts where
 /-- The `TraceFormula` term of a lemma formula.  `nv`/`nt` are the next free message and
 timepoint identifiers: a quantifier block gives its binders the next ones, in order, and the
 formulas below it continue from there; the two sides of a connective start from the same
-values.  This is `tamarinProperty`'s numbering, so a lemma it can state gets the same term. -/
+values.  This is `tamarinProperty`'s numbering; the term may still differ from
+`tamarinProperty`'s in how `&` and `|` nest and in the order of a block's binders (see the module
+documentation). -/
 partial def genFml (o : FmlOpts) (env : Env) (nv nt : Nat) : Fml → GenM String
   | .tt => return "TraceFormula.tt"
   | .ff => return "TraceFormula.ff"

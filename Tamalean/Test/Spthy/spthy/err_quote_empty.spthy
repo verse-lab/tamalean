@@ -1,0 +1,4 @@
+theory ErrQuoteEmpty
+begin
+rule R: [ ] --[ A('') ]-> [ ]
+end

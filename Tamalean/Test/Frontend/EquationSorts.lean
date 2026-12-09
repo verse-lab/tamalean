@@ -48,4 +48,30 @@ equations: f(g(~k, y)) = y
 rule R: [ In(x) ] --> [ Out(x) ]
 end
 
+/-! ## A builtin's symbol in an equation
+
+Tamarin rejects a name it reserves for its builtins (`exp`, `mult`, `inv`, `one`, `xor`, …) in an
+equation, applied or not, with "is a reserved function name for builtins" (`reservedBuiltins`,
+`naryOpApp`, `lib/theory/src/Theory/Text/Parser/Term.hs:73–91`), and does not read the builtins'
+infix operators there.  The reader failed later, with an internal `decide` error.  Through
+`tamarin-prover` 1.12.0 stops on `err_eq_builtin.spthy` with the message that `"inv"` is a
+reserved function name for builtins. -/
+
+/--
+error: ../Spthy/spthy/err_eq_builtin.spthy:5:14: tamarin_theory: `inv` in an equation: it is a reserved function name for builtins, which Tamarin rejects in an equation
+-/
+#guard_msgs in
+tamarin_theory_file "../Spthy/spthy/err_eq_builtin.spthy"
+
+/--
+error: tamarin_theory: `^` in an equation: `exp` is a builtin's symbol, which Tamarin does not read in an equation
+-/
+#guard_msgs in
+tamarin_theory InfixInEquation
+builtins: diffie-hellman
+functions: f/1
+equations: f(x ^ y) = x
+rule R: [ In(x) ] --> [ Out(x) ]
+end
+
 end Tamalean.Test.Frontend.EquationSorts

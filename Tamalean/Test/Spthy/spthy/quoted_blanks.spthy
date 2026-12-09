@@ -1,0 +1,8 @@
+theory QuotedBlanks
+begin
+/* Tamarin skips the white space after an opening quote, not before the closing one */
+rule Lead: [ ] --[ Lead(' a', 'a') ]-> [ ]
+rule Trail: [ ] --[ Trail('a ', 'a') ]-> [ ]
+lemma lead: "All x y #i. Lead(x, y) @ i ==> x = y & x = '  a'"
+lemma trail: exists-trace "Ex x y #i. Trail(x, y) @ i & not (x = y)"
+end

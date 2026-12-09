@@ -2162,7 +2162,15 @@ list). Indexed variables are read as Tamarin reads them: `x.1` is a variable
 other than `x`, and `x.0` is `x`; `tamarin_theory`, where Lean reads `x.1` as
 `x` followed by `.1`, rejects them. A variable of a rule's actions or
 conclusions that no premise binds (a public one excepted) gets a warning in both
-front ends, as Tamarin's wellformedness check reports it. Tamarin's preprocessor (`#ifdef`,
+front ends, as Tamarin's wellformedness check reports it. Both front ends also read
+these as Tamarin does: a special fact name in any capitalization (`OUT(t)` is the network
+fact `Out(t)`; `Ku`, `KD` and `Ded` in a rule, and `Out`, `In` and `Fr` as a rule's action,
+are errors, as Tamarin's wellformedness check reports them); a rule's `let` block, applied as
+one substitution in which a binding sees only the bindings before it (in
+`let a = h(b) b = 'c'`, `b` in `a`'s term is a variable of the rule); a public name `' a'`,
+which is `'a'` (the blanks after the opening quote are skipped, those before the closing one
+kept), and `''`, which is an error; and a builtin's function name (`inv`, `exp`, `one`, …) or
+infix operator in an equation, which is an error. Tamarin's preprocessor (`#ifdef`,
 `#else`, `#endif`, `#define`) is read as `tamarin-prover` reads it without
 `-D` (the reader has no such option), so a flag is defined only by a
 `#define` in the file; `#include` is an error.
