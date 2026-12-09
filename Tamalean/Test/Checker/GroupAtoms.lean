@@ -42,7 +42,14 @@ Diffie–Hellman theory with a hash, and `Pairs`, over xor:
    where the names are apart by the atom conflict; and under xor, on `<~0, ~1> ⊕ ~2 = <?3, ?4> ⊕
    ~5` and on the shape of two leaves of the pair-gap model, the cases where the pairs are equal
    give solutions, and those where they are apart close, by the atom conflict;
-5. the axioms of the soundness theorems.
+5. **two irreducible exponentiations**, the atoms of the leaf that the split of `exp(?0, ?1) =
+   ?0·?1` on the variants of `exp` leaves where the base is itself an exponentiation:
+   `exp(?2, ?1·?3) = ?1·exp(?2, ?3)`, both marked irreducible, which holds where `?1 = one`.
+   The search splits them, by the kernel: equal, the decomposition of the two exponentiations
+   gives `?1·?3 = ?3`, solved for `?1`, and the search ends where every equation holds; apart,
+   the leaf has no move and no closer, an equation whose metavariable `?1` lies inside an atom
+   below a product;
+6. the axioms of the soundness theorems.
 -/
 
 @[expose] public section
@@ -258,6 +265,82 @@ info: [(["splitGroupAtoms", "substitute", "splitGroupAtoms", "substitute", "deco
 #guard_msgs in
 #eval openLeaves hashes
 
+/-! ## 5. Two irreducible exponentiations -/
+
+private def expP (a b : Pat) : Pat := .func .exp [a, b]
+private def irr (t : Pat) : Constraint S := .irreducible t
+
+/-- `exp(?2, ?1·?3)`, which `exp(?2, ?5)` with `?5 = ?1·?3` denotes, and `exp(?2, ?3)`. -/
+private def e1 : Pat := expP (mv 2) (multP (mv 1) (mv 3))
+private def e2 : Pat := expP (mv 2) (mv 3)
+/-- `?1·exp(?2, ?3)`. -/
+private def towerRhs : Pat := multP (mv 1) e2
+
+/-- **The leaf the tower case leaves**: from `exp(?0, ?1) = ?0·?1`, the case of the split on the
+variants of `exp` where the base `?0` is `exp(?2, ?3)` and the result `exp(?2, ?5)` with
+`?5 = ?1·?3`, both irreducible, past the first step. -/
+private def tower : Ctx S := [eq (mv 5) (multP (mv 1) (mv 3)), irr e2, irr (expP (mv 2) (mv 5)),
+  eq e1 towerRhs, .last ⟨0⟩]
+
+/-- Its constraints are as the checker writes them, each in normal form and its normal-form
+conditions in their shape, as at every leaf the search reaches. -/
+example : tower.all (fun c => c.toNormal registry.theory == c &&
+    c.normalShapedB registry.theory) = true := by decide +kernel
+
+/-- The data of a split of two atoms. -/
+private def splitData : Reduction S → Option (Pat × Pat × Pat × Pat)
+  | .splitGroupAtoms l r u v => some (l, r, u, v)
+  | _ => none
+
+/-- **The split**: the two exponentiations are atoms of the equation, both marked irreducible
+after the definitions, so the search proposes their split… -/
+example : (Search.groupAtomMoves registry tower {}).map splitData =
+    [some (e1, towerRhs, e1, e2)] := by decide +kernel
+
+/-- …and accepts it. -/
+example : (Search.searchAccept registry {} (Supply.ofCtx tower) tower
+    (.splitGroupAtoms e1 towerRhs e1 e2)).isSome = true := by decide +kernel
+
+-- it is the leaf's one move: no metavariable can be solved for, `?1` being inside an atom
+#guard (Search.acceptedMoves registry {} tower {}).map (Search.reductionTag ·.1) ==
+  ["splitGroupAtoms"]
+
+/-- **Its two cases**: the exponentiations equal, by their own equation, or apart. -/
+example : checkReduction registry tower (.splitGroupAtoms e1 towerRhs e1 e2) =
+    some [eq e1 e2 :: tower, neq e1 e2 :: tower] := by decide +kernel
+
+/-- **Equal**: the decomposition of two irreducible applications of one symbol is proposed… -/
+example : (Search.variantEquationMoves registry (eq e1 e2 :: tower) {}).map Search.reductionTag =
+    ["irreducibleEq"] := by decide +kernel
+
+/-- …and the search ends where every equation holds: `?1·?3 = ?3` is solved for `?1`
+(`?1 = one`), and with it `exp(?2, ?1·?3)` is `exp(?2, ?3)`.  No closer closes that leaf. -/
+private def towerSolved : Ctx S := [eq (mv 2) (mv 2), eq e2 e2, irr e2, irr e2, eq e2 e2,
+  .last ⟨0⟩]
+
+example : Search.leafCloses registry towerSolved = false := by decide +kernel
+
+/-- **Apart**: no closer closes the leaf, and it has no move (below).  It has no solution:
+`?1·?3` would have to contain `exp(?2, ?1·?3)`, the value of `?1·exp(?2, ?3)`, as an atom; but
+`?1` lies inside that atom below a product, whose factors may cancel, so only a count of atoms
+through the product shows it, which no closer makes. -/
+example : Search.leafCloses registry (neq e1 e2 :: tower) = false := by decide +kernel
+
+/-- The open leaves of the search from a context with fuel `10`, each with the moves of its path,
+the first one first, and its constraints. -/
+private def towerRun (ctx : Ctx S) : List (List String × Ctx S) :=
+  match Search.synthPlanE registry {} 10 ctx with
+  | .error ls => ls.map fun l => (l.path.map (Search.reductionTag ·.move), l.ctx)
+  | .ok _ => []
+
+-- the search's two open leaves: the solution, and the apart case, neither with a move
+#guard towerRun tower ==
+  [(["splitGroupAtoms", "irreducibleEq", "substitute", "solveFor", "substitute", "substitute"],
+      towerSolved),
+    (["splitGroupAtoms"], neq e1 e2 :: tower)]
+#guard (Search.acceptedMoves registry {} towerSolved {}).isEmpty
+#guard (Search.acceptedMoves registry {} (neq e1 e2 :: tower) {}).isEmpty
+
 end DH
 
 namespace Xor
@@ -354,7 +437,7 @@ private def gap : Ctx S :=
 
 end Xor
 
-/-! ## 5. Axioms -/
+/-! ## 6. Axioms -/
 
 /--
 info: 'Tamalean.Core.Refutation.Checker.splitGroupAtoms_extends' depends on axioms: [propext, Classical.choice, Quot.sound]

@@ -3644,10 +3644,22 @@ and `~a = ~b`, and `<~a, ~b> ⊕ ~c = <?x, ?y> ⊕ ~d` where `?x = ~a`, `?y = ~b
 Tamarin's unification modulo AC finds them by matching the factors of the two sides.  The search
 splits two atoms of such an equation into equal or apart (`Reduction.splitGroupAtoms`), one pair
 at a time: two applications of one symbol the carrier normalizes argument-wise with as many
-arguments, whose equal case is the equations of their arguments, or a name and a sorted
-metavariable of its sort, or two sorted metavariables of one sort, whose equal case is their
-equation.  A pair is split once per path (`Memo.atomSplit`), and not where the open comparison
-equates the two atoms already, or the context has their negated equation, after its definitions.
+arguments, whose equal case is the equations of their arguments; two applications of one symbol
+with as many arguments that the context marks irreducible, whose equal case is their equation,
+which the decomposition of two irreducible applications (`Reduction.irreducibleEq`) then takes
+apart; or a name and a sorted metavariable of its sort, or two sorted metavariables of one sort,
+whose equal case is their equation.  A pair is split once per path (`Memo.atomSplit`), and not
+where the open comparison equates the two atoms already, or the context has their negated
+equation, after its definitions.
+
+Two irreducible applications are atoms that the variants of a symbol leave: from
+`exp(?0, ?1) = ?0·?1`, the case where the base is itself an exponentiation that does not collapse
+gives `exp(?2, ?1·?3) = ?1·exp(?2, ?3)` with both exponentiations marked irreducible, which holds
+where `?1 = one`.  No metavariable can be solved for there (`?1` is inside an atom); the two
+exponentiations equal give `?1·?3 = ?3`, which is.  Tamarin finds the solution in another variant
+(where the exponent is `one`), as its normal-form condition drops a unifier that makes a term that
+is no normal form (`substCreatesNonNormalTerms`,
+`lib/theory/src/Theory/Constraint/Solver/Contradictions.hs:161`).
 
 The move comes where no other does, at the end of the moves for a leaf that is not yet a trace
 (`completionMoves`), so a search that finds a proof without it takes the steps it took before.
@@ -3659,7 +3671,7 @@ no move left: the degrees of the group close it where they differ (`groupConflic
 /-- **The splits of two atoms of an equation in a group**, for every equation of the context with
 a side headed by a symbol of a group the carrier records whose sides the open comparison does not
 equate, after the context's definitions: every pair of its atoms (`SymbolGroup.atomsP`) of one of
-the three kinds that are neither equated by the open comparison nor apart in the context, and that
+the four kinds that are neither equated by the open comparison nor apart in the context, and that
 this path has not split (`Memo.atomSplit`).  None under a carrier without groups. -/
 def groupAtomMoves (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : Memo Sig) :
     List (Reduction Sig) :=
@@ -3676,8 +3688,11 @@ def groupAtomMoves (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : Memo S
       | .const _ => some false
       | .metaVar m => if sorted.contains m then some (fresh.contains m) else none
       | .func _ _ => none
+    let rirrs := (irreducibleApps ctx).map res
     let kind := fun (u v : Sig.GTermPattern) => match u, v with
-      | .func f as, .func g bs => T.argwise f && f == g && as.length == bs.length
+      | .func f as, .func g bs =>
+          f == g && as.length == bs.length
+            && (T.argwise f || rirrs.contains u && rirrs.contains v)
       | .metaVar _, _ | _, .metaVar _ => match sortOf u, sortOf v with
         | some a, some b => a == b
         | _, _ => false
