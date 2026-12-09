@@ -3657,8 +3657,9 @@ The move comes where no other does, at the end of the moves for a leaf that is n
 (`completionMoves`), so a search that finds a proof without it takes the steps it took before.
 Down the equal case, the substitution makes the two atoms one and the normalizer cancels them;
 down the apart case, the next pair is split.  An equation over atoms that are pairwise apart has
-no move left: the degrees of the group close it where they differ (`groupConflict`), and
-`solveFor` solves it where a metavariable of coefficient `1` or `-1` remains. -/
+no move left: the degrees and the counts of the group close it where they differ
+(`groupConflict`, `atomConflict`), and `solveFor` solves it where a metavariable of coefficient
+`1` or `-1` remains. -/
 
 /-- **The splits of two atoms of an equation in a group**, for every equation of the context with
 a side headed by a symbol of a group the carrier records whose sides the open comparison does not

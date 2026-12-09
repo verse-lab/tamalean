@@ -451,8 +451,9 @@ closed by (`Search.leafCloses`, `Search.patternCloses`):
 * the three tests that fire only over a theory with a table of variants or a group: an
   irreducible application its normal form or a rewriting case of its table refutes
   (`irreducible`, for `irreducibleClash`), a group term whose degree no term it is equated with or
-  sorted as has (`groupConflict`), and an equation whose sides count an atom differently where its
-  atoms are pairwise apart (`atomConflict`), sound by the carrier's laws of its tables and
+  sorted as has (`groupConflict`), and an equation whose sides count an atom differently where
+  every other atom is apart from it, inside it on a path the counts see through, or counted too
+  often to make up the difference (`atomConflict`), sound by the carrier's laws of its tables and
   groups;
 * the test that fires only where the context has a last position (`Constraint.last`): a step of
   the trace after it, or a negated ordering that the ordering with it refutes (`last`, for

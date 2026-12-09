@@ -2,6 +2,7 @@ module
 
 public import Tamalean.Engine.Proof.Constraints.GroupConflict
 public import Tamalean.Core.Proof.Constraints.IrreducibleSound
+public import Tamalean.Core.Proof.Constraints.OccursCheckSound
 import Tamalean.Core.Proof.Constraints.SortedClashSound
 import Tamalean.Core.Proof.Constraints.OpenEqualitySound
 import Tamalean.Core.Proof.Constraints.AtomDistinctSound
@@ -16,9 +17,19 @@ is, modulo the group's modulus, the number `patDegree` reads off the term, where
 takes for an atom has a normal form that is a name, or an application of a symbol outside the
 group (`patDegree_sound`).  A sorted metavariable's value normalizes to a name, a name to itself,
 an application at an argument-wise symbol to an application of that symbol, and so does an
-irreducible application (`irreducibleApps_res`).  So two sides of an equation whose degrees differ
-have different normal forms, and a term sorted as a name has a name's degree.  The code is in
-`GroupConflict.lean`.
+irreducible application (`irreducibleApps_res`), and a ground application in normal form is its own
+normal form (`groundAtom_degreeAtom`).  So two sides of an equation whose degrees differ have
+different normal forms, and a term sorted as a name has a name's degree.
+
+The atom conflict (`atomConflict_sound`) reads the coefficient law, the per-atom form of the degree
+law: the count of an atom's normal form `U` in a side's normal form is the sum of its counts in the
+normal forms of the side's atoms.  An atom apart from the atom counts `U` `0` times.  So does a
+metavariable strictly inside the atom on a path of argument-wise heads, irreducible applications
+and the group's inverse (`insideAtom_coeff`): a term whose count in a normal form is not `0` is one
+of its atoms, so no larger than it (`sizeOf_le_of_coeff_ne`); an argument-wise or irreducible
+application is its head over its arguments' normal forms, so larger than each of them, and counts
+itself once; the inverse negates every count (`occursThrough_count`).  If the metavariable counted
+`U`, `U` would be smaller than itself.  The code is in `GroupConflict.lean`.
 -/
 
 public section
@@ -211,6 +222,42 @@ theorem groupAtom_degreeAtom (registry : GRuleRegistry Sig) {dt : GDetailedTrace
         obtain ⟨rfl, rfl⟩ := GTermPattern.func.inj hg
         exact ⟨_, hnorm⟩
 
+/-- **A ground application in normal form is an atom** (`groundAtom`): every valuation gives it
+the value the test evaluates, which the normalizer fixes, an application of its symbol, which is
+outside the group. -/
+theorem groundAtom_degreeAtom (T : GTheory Sig) (G : SymbolGroup Sig.toGTermSignature)
+    (tv : Sig.TermValuation) : ∀ p, groundAtom T G p = true → DegreeAtom T G tv p := by
+  intro p hp
+  cases p with
+  | func f args =>
+      simp only [groundAtom, Bool.and_eq_true, Bool.not_eq_true', Bool.or_eq_false_iff,
+        beq_eq_false_iff_ne, List.isEmpty_iff, decide_eq_true_eq] at hp
+      obtain ⟨⟨⟨⟨h₁, h₂⟩, h₃⟩, hm⟩, hn⟩ := hp
+      refine ⟨h₁, fun h => h₂ (by rw [h]), h₃,
+        args.map (GTermPattern.eval · fun _ => .const ""), ?_⟩
+      have hev : (GTermPattern.func f args).eval tv =
+          (GTermPattern.func f args).eval fun _ => .const "" :=
+        GTermPattern.eval_congr _ (by rw [hm]; intro _ h; cases h)
+      rw [hev, hn, GTermPattern.eval_func]
+  | metaVar _ | fresh _ | const _ => simp [groundAtom] at hp
+
+/-- **What the counting closers take for an atom of a group is one** (`countAtom`): what
+`groupAtom` takes for one (`groupAtom_degreeAtom`), or a ground application in normal form
+(`groundAtom_degreeAtom`). -/
+theorem countAtom_degreeAtom (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
+    {ctx : Ctx Sig} {tv : Sig.TermValuation} {iv : TimeValuation}
+    {π : Nat → Nat → Option (Nat × Nat)} (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π)
+    (G : SymbolGroup Sig.toGTermSignature) :
+    ∀ p, countAtom registry.theory G (closeUnderDefs (ctxDefs registry.theory ctx)
+      ((ctxDefs registry.theory ctx).length + 1) (atomMetas ctx))
+      ((irreducibleApps ctx).map (resolveN (ctxDefs registry.theory ctx)
+        ((ctxDefs registry.theory ctx).length + 1))) p = true →
+      DegreeAtom registry.theory G tv p := by
+  intro p hp
+  rcases Bool.or_eq_true_iff.mp hp with h | h
+  · exact groupAtom_degreeAtom registry henv G p h
+  · exact groundAtom_degreeAtom registry.theory G tv p h
+
 /-- **The group conflict is sound** (`groupConflict`): no valuation realizes a context it refutes.
 The atoms it reads degrees off are atoms as `DegreeAtom` says (a sorted metavariable's value
 normalizes to a name, a name to itself, an argument-wise application keeps its symbol, and so
@@ -234,7 +281,7 @@ theorem groupConflict_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace 
   have hm : G.modulus = 0 ∨ G.modulus = 2 := by
     unfold SymbolGroup.modulus; split <;> simp
   -- the atoms the test reads degrees off are atoms
-  have hatom := groupAtom_degreeAtom registry henv G
+  have hatom := countAtom_degreeAtom registry henv G
   have key := patDegree_sound registry.theory hlaw hatom
   rcases h with ⟨lr, hlr, k, -, hk⟩ | ⟨p, hp, k, -, hk⟩
   · -- an equation whose sides differ in degree
@@ -482,20 +529,182 @@ theorem degreeAtom_coeff {T : GTheory Sig} {G : SymbolGroup Sig.toGTermSignature
   rw [degreeAtom_degree hp]
   by_cases h : T.normTerm (p.eval tv) = U <;> simp [h]
 
+/-! ## A metavariable inside an atom -/
+
+/-- A count that is not `0` modulo the group's modulus is not `0`. -/
+theorem coeff_ne_zero_of_emod {G : SymbolGroup Sig.toGTermSignature} {W X : Sig.GTerm}
+    (h : G.coeff W X % G.modulus ≠ 0) : G.coeff W X ≠ 0 := by
+  intro h0
+  rw [h0, Int.zero_emod] at h
+  exact h rfl
+
+/-- **A term that `X` counts is no larger than `X`**: it is one of `X`'s atoms, the leaves below
+the group's symbols. -/
+theorem sizeOf_le_of_coeff_ne (G : SymbolGroup Sig.toGTermSignature) (W : Sig.GTerm) :
+    ∀ X : Sig.GTerm, G.coeff W X ≠ 0 → sizeOf W ≤ sizeOf X := by
+  have self : ∀ X : Sig.GTerm,
+      (bif decide (X = W) then (1 : Int) else 0) ≠ 0 → sizeOf W ≤ sizeOf X := by
+    intro X h
+    by_cases hX : X = W
+    · rw [hX]
+    · simp [hX] at h
+  intro X
+  induction X using GTerm.inductionOn with
+  | fresh n => intro h; exact self _ h
+  | const c => intro h; exact self _ h
+  | func f args ih =>
+      intro h
+      unfold SymbolGroup.coeff at h ih
+      match args, ih, h with
+      | [a, b], ih, h =>
+          by_cases hf : f = G.op
+          · simp only [SymbolGroup.degree, hf, ↓reduceIte] at h
+            have ha := GTerm.sizeOf_lt_of_mem_args (f := f) (a := a) (args := [a, b]) (by simp)
+            have hb := GTerm.sizeOf_lt_of_mem_args (f := f) (a := b) (args := [a, b]) (by simp)
+            by_cases h0 : G.degree (fun s => decide (s = W)) a = 0
+            · have := ih b (by simp) (by omega)
+              omega
+            · have := ih a (by simp) h0
+              omega
+          · simp only [SymbolGroup.degree, hf, ↓reduceIte] at h
+            exact self _ h
+      | [a], ih, h =>
+          by_cases hi : G.inv = some f
+          · simp only [SymbolGroup.degree, hi, ↓reduceIte] at h
+            have ha := GTerm.sizeOf_lt_of_mem_args (f := f) (a := a) (args := [a]) (by simp)
+            have := ih a (by simp) (by omega)
+            omega
+          · simp only [SymbolGroup.degree, hi, ↓reduceIte] at h
+            exact self _ h
+      | [], _, h =>
+          by_cases hu : f = G.unit
+          · simp [SymbolGroup.degree, hu] at h
+          · simp only [SymbolGroup.degree, hu, ↓reduceIte] at h
+            exact self _ h
+      | _ :: _ :: _ :: _, _, h =>
+          simp only [SymbolGroup.degree] at h
+          exact self _ h
+
+/-- An application of a symbol outside the group counts itself once. -/
+theorem coeff_self_func {G : SymbolGroup Sig.toGTermSignature} {f : Sig.FunSym}
+    (h₁ : f ≠ G.op) (h₂ : G.inv ≠ some f) (h₃ : f ≠ G.unit) (bs : List Sig.GTerm) :
+    G.coeff (.func f bs) (.func f bs) = 1 := by
+  unfold SymbolGroup.coeff
+  rw [degree_func_other G _ h₁ h₂ h₃]
+  simp
+
+@[simp] theorem occursThroughList_eq (G : SymbolGroup Sig.toGTermSignature)
+    (argwise : Sig.FunSym → Bool) (irrs : List Sig.GTermPattern) (x : TermMetaId)
+    (ps : List Sig.GTermPattern) :
+    occursThroughList G argwise irrs x ps = ps.any (occursThrough G argwise irrs x) := by
+  induction ps with
+  | nil => rfl
+  | cons p ps ih => simp [occursThroughList, ih]
+
+/-- **Up the path the counts see through, a term at least as large as `U` keeps a count**: where
+`?x` occurs in `p` on such a path (`occursThrough`) and `?x`'s normal form counts `U`, the normal
+form of `p`'s value counts some term at least as large as `U`.  At `?x`, `U` itself; through the
+inverse, the same term, its count negated (the coefficient law); through an application whose
+normal form is its head over its arguments' normal forms (`HeadOverArgs`), the application's
+normal form, which counts itself once and is larger than the argument's normal form, which is at
+least as large as the term it counts (`sizeOf_le_of_coeff_ne`). -/
+theorem occursThrough_count (T : GTheory Sig) {G : SymbolGroup Sig.toGTermSignature}
+    (hlaw : G.CoeffLaw T.normTerm) {tv : Sig.TermValuation} {irrs : List Sig.GTermPattern}
+    (hsee : HeadOverArgs T tv irrs) {x : TermMetaId} {U : Sig.GTerm}
+    (hx : G.coeff U (T.normTerm (tv x)) % G.modulus ≠ 0) :
+    ∀ p : Sig.GTermPattern, occursThrough G T.argwise irrs x p = true →
+      ∃ W : Sig.GTerm, sizeOf U ≤ sizeOf W ∧
+        G.coeff W (T.normTerm (p.eval tv)) % G.modulus ≠ 0 := by
+  have hm : G.modulus = 0 ∨ G.modulus = 2 := by
+    unfold SymbolGroup.modulus; split <;> simp
+  intro p
+  induction p using GTermPattern.inductionOn with
+  | metaVar y =>
+      intro h
+      have hy : y = x := by simpa [occursThrough] using h
+      exact ⟨U, Nat.le_refl _, by rw [hy, GTermPattern.eval_metaVar]; exact hx⟩
+  | fresh _ | const _ => intro h; simp [occursThrough] at h
+  | func f args ih =>
+      intro h
+      simp only [occursThrough, occursThroughList_eq, Bool.and_eq_true, Bool.or_eq_true,
+        List.any_eq_true] at h
+      obtain ⟨hstep, q, hq, hocc⟩ := h
+      obtain ⟨W, hUW, hW⟩ := ih q hq hocc
+      rcases hstep with ⟨hi, hlen⟩ | ⟨hng, hseen⟩
+      rotate_left
+      · -- an application that is its head over its arguments' normal forms
+        replace hseen : (T.argwise f || irrs.contains (.func f args)) = true :=
+          Bool.or_eq_true_iff.mpr hseen
+        simp only [Bool.not_eq_true', Bool.or_eq_false_iff, beq_eq_false_iff_ne] at hng
+        obtain ⟨⟨h₁, h₂⟩, h₃⟩ := hng
+        have hf := hsee f args hseen
+        refine ⟨T.normTerm ((GTermPattern.func f args).eval tv), ?_, ?_⟩
+        · have h1 := sizeOf_le_of_coeff_ne G W _ (coeff_ne_zero_of_emod hW)
+          have h2 : sizeOf (T.normTerm (q.eval tv)) <
+              sizeOf (T.normTerm ((GTermPattern.func f args).eval tv)) := by
+            rw [hf]
+            exact GTerm.sizeOf_lt_of_mem_args (List.mem_map.mpr ⟨q, hq, rfl⟩)
+          omega
+        · rw [hf, coeff_self_func h₁ (fun h => h₂ (by rw [h])) h₃]
+          rcases hm with hm | hm <;> rw [hm] <;> decide
+      · -- the inverse: the count negated
+        have hi' : G.inv = some f := by simpa using hi
+        have hmod : G.modulus = 0 := by simp [SymbolGroup.modulus, hi']
+        obtain ⟨a, rfl⟩ : ∃ a, args = [a] := by
+          match args, hlen with
+          | [a], _ => exact ⟨a, rfl⟩
+        obtain rfl : q = a := by simpa using hq
+        refine ⟨W, hUW, ?_⟩
+        have hinv := hlaw.inv W (q.eval tv)
+        simp only [SymbolGroup.invT, hi'] at hinv
+        rw [GTermPattern.eval_func, List.map_cons, List.map_nil, hinv]
+        rw [hmod] at hW ⊢
+        simp only [Int.emod_zero] at hW ⊢
+        omega
+
+/-- **A metavariable strictly inside an atom counts the atom's normal form `0` times**
+(`insideAtom`), modulo the group's modulus: if it counted it, the term `occursThrough_count` gives
+would be no larger than the normal form of the argument it occurs in, which is smaller than the
+atom's normal form, its head over its arguments' normal forms (`HeadOverArgs`); but that term is
+at least as large as the atom's normal form. -/
+theorem insideAtom_coeff (T : GTheory Sig) {G : SymbolGroup Sig.toGTermSignature}
+    (hlaw : G.CoeffLaw T.normTerm) {tv : Sig.TermValuation} {irrs : List Sig.GTermPattern}
+    (hsee : HeadOverArgs T tv irrs) {u q : Sig.GTermPattern}
+    (h : insideAtom G T.argwise irrs u q = true) :
+    G.coeff (T.normTerm (u.eval tv)) (T.normTerm (q.eval tv)) % G.modulus = 0 := by
+  cases u with
+  | metaVar _ | fresh _ | const _ => simp [insideAtom] at h
+  | func f args =>
+      cases q with
+      | fresh _ | const _ | func _ _ => simp [insideAtom] at h
+      | metaVar x =>
+          simp only [insideAtom, occursThroughList_eq, Bool.and_eq_true, List.any_eq_true] at h
+          obtain ⟨hseen, a, ha, hocc⟩ := h
+          refine Classical.byContradiction fun hne => ?_
+          rw [GTermPattern.eval_metaVar] at hne
+          obtain ⟨W, hUW, hW⟩ := occursThrough_count T hlaw hsee hne a hocc
+          have h1 := sizeOf_le_of_coeff_ne G W _ (coeff_ne_zero_of_emod hW)
+          have h2 : sizeOf (T.normTerm (a.eval tv)) <
+              sizeOf (T.normTerm ((GTermPattern.func f args).eval tv)) := by
+            rw [hsee f args hseen]
+            exact GTerm.sizeOf_lt_of_mem_args (List.mem_map.mpr ⟨a, ha, rfl⟩)
+          omega
+
 /-- **The count of one atom refutes an equation** (the core of `atomConflict_sound`): the sides
 `L` and `R` have one normal form, `u` is an atom, and every atom of the sides but `u` and those
-of `free` is an atom whose normal form is not `u`'s.  The coefficient of `u`'s normal form `U` is
-`1` in `u`, `0` in those, and some integer in the atoms of `free`; so the difference of the counts
-of `u` on the two sides is, modulo the group's modulus, a sum of the differences of the counts of
-the atoms of `free`, each times an integer, and the greatest common divisor of those and the
-modulus divides it. -/
+of `free` counts `u`'s normal form `U` a multiple of the group's modulus times (`0`, for an atom
+apart from `u` or a metavariable inside it).  The coefficient of `U` is `1` in `u`, `0` modulo the
+modulus in those, and some integer in the atoms of `free`; so the difference of the counts of `u`
+on the two sides is, modulo the group's modulus, a sum of the differences of the counts of the
+atoms of `free`, each times an integer, and the greatest common divisor of those and the modulus
+divides it. -/
 theorem atomConflict_core (T : GTheory Sig) {G : SymbolGroup Sig.toGTermSignature}
     (hlaw : G.CoeffLaw T.normTerm) (tv : Sig.TermValuation) {L R : Sig.GTermPattern}
     (heq : T.normTerm (L.eval tv) = T.normTerm (R.eval tv)) {us : List Sig.GTermPattern}
     (hus : ∀ x, x ∈ G.atomsP L ∨ x ∈ G.atomsP R → x ∈ us) {u : Sig.GTermPattern}
     (hu : DegreeAtom T G tv u) {free : List Sig.GTermPattern}
     (hknown : ∀ q ∈ us, q ≠ u → q ∉ free →
-      DegreeAtom T G tv q ∧ T.normTerm (q.eval tv) ≠ T.normTerm (u.eval tv))
+      G.coeff (T.normTerm (u.eval tv)) (T.normTerm (q.eval tv)) % G.modulus = 0)
     (hdiv : (patCoeff G u L - patCoeff G u R) %
       (Int.gcd G.modulus (gcdList (free.map fun v => patCoeff G v L - patCoeff G v R)) : Int)
         ≠ 0) : False := by
@@ -530,10 +739,8 @@ theorem atomConflict_core (T : GTheory Sig) {G : SymbolGroup Sig.toGTermSignatur
     simp only [Bool.not_eq_true', decide_eq_false_iff_not] at hqu
     by_cases hqf : q ∈ free
     · exact Int.dvd_trans (hgd q hqf) (Int.dvd_mul_right _ _)
-    · obtain ⟨hqa, hqne⟩ := hknown q hqus hqu hqf
-      have : f q = 0 := by simp [f, degreeAtom_coeff hqa, hqne]
-      rw [this, Int.mul_zero]
-      exact Int.dvd_zero _)
+    · exact Int.dvd_trans (Int.dvd_trans hgm (Int.dvd_of_emod_eq_zero (hknown q hqus hqu hqf)))
+        (Int.dvd_mul_left _ _))
   -- what is left is the count of `u`
   have hleft : ∀ P : Sig.GTermPattern, (∀ x ∈ G.atomsP P, x ∈ us) →
       patSum G (fun x => if x ∈ us.filter (fun q => !decide (q = u)) then 0 else f x) P =
@@ -720,9 +927,11 @@ theorem sortedCount_core (T : GTheory Sig) {G : SymbolGroup Sig.toGTermSignature
 
 /-- **The atom conflict is sound** (`atomConflict`): no valuation realizes a context it refutes.
 The equation's sides, after the context's definitions, have one normal form; its atom `u` is an
-atom (`groupAtom_degreeAtom`), and so is every other atom of the sides but those the test leaves
-free, whose normal forms are not `u`'s (`atomsApart_sound`); so `atomConflict_core` applies, by
-the coefficient law, which the carrier's degree law of the group gives (`DegreeLaw.coeffLaw`). -/
+atom (`countAtom_degreeAtom`), and every other atom of the sides but those the test leaves free
+counts `u`'s normal form `0` times: an atom whose normal form is not `u`'s (`atomsApart_sound`),
+or a metavariable strictly inside `u` (`insideAtom_coeff`, with the irreducible applications'
+normal forms, `headOverArgs_irreducibleApps`); so `atomConflict_core` applies, by the coefficient
+law, which the carrier's degree law of the group gives (`DegreeLaw.coeffLaw`). -/
 theorem atomConflict_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
     (ctx : Ctx Sig) (h : atomConflict registry ctx = true)
     (hreal : CtxRealized registry dt ctx) : False := by
@@ -761,15 +970,19 @@ theorem atomConflict_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace S
     dsimp only
     rw [hres, hres]
     exact negEqs_sound registry henv _ hxy
-  refine atomConflict_core registry.theory (registry.theory.groups_sound G hG).2.coeffLaw tv heq
+  have hlawC := (registry.theory.groups_sound G hG).2.coeffLaw
+  refine atomConflict_core registry.theory hlawC tv heq
     (fun x hx => List.mem_eraseDups.mpr (List.mem_append.mpr hx))
-    (groupAtom_degreeAtom registry henv G u hatom) (fun q hq hqu hqf => ?_)
+    (countAtom_degreeAtom registry henv G u hatom) (fun q hq hqu hqf => ?_)
     (by simpa only [bne_iff_ne, ne_eq] using hdiv)
   rw [List.mem_filter, not_and] at hqf
   have hp := hqf hq
   simp only [Bool.not_eq_true', Bool.not_eq_false, Bool.or_eq_true, decide_eq_true_eq, hqu,
     false_or, Bool.and_eq_true] at hp
-  exact ⟨groupAtom_degreeAtom registry henv G q hp.1,
-    atomsApart_sound registry henv hneqs (sortConds_resCond registry henv hres) hp.2⟩
+  rcases hp with ⟨hqa, hap⟩ | hin
+  · have hne := atomsApart_sound registry henv hneqs (sortConds_resCond registry henv hres) hap
+    rw [degreeAtom_coeff (countAtom_degreeAtom registry henv G q hqa)]
+    simp [hne]
+  · exact insideAtom_coeff registry.theory hlawC (headOverArgs_irreducibleApps registry henv) hin
 
 end Tamalean.Core.Refutation.Checker
