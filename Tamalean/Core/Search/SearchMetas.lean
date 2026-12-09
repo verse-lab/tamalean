@@ -54,13 +54,16 @@ variable {Sig : GProtocolSignature}
 /-! ## Metavariables in a set -/
 
 /-- **Every metavariable of the pattern satisfies `S`.** -/
-def MetasIn (S : TermMetaId → Prop) (p : Sig.GTermPattern) : Prop := ∀ m ∈ p.metas, S m
+@[expose] def MetasIn (S : TermMetaId → Prop) (p : Sig.GTermPattern) : Prop :=
+  ∀ m ∈ p.metas, S m
 
 /-- **Every metavariable of the action satisfies `S`.** -/
-def ActMetasIn (S : TermMetaId → Prop) (A : GActionPattern Sig) : Prop := ∀ m ∈ A.metas, S m
+@[expose] def ActMetasIn (S : TermMetaId → Prop) (A : GActionPattern Sig) : Prop :=
+  ∀ m ∈ A.metas, S m
 
 /-- **Every binding's pattern has its metavariables in `S`.** -/
-def BindMetasIn (S : TermMetaId → Prop) (σ : Bindings Sig) : Prop := ∀ b ∈ σ, MetasIn S b.2
+@[expose] def BindMetasIn (S : TermMetaId → Prop) (σ : Bindings Sig) : Prop :=
+  ∀ b ∈ σ, MetasIn S b.2
 
 variable {S : TermMetaId → Prop}
 
@@ -367,7 +370,7 @@ theorem matchActModE_metas {T : GTheory Sig} {acs : List Sig.FunSym}
 /-! ## The metavariables a context has free -/
 
 /-- **The context has `m` free** in one of its constraints (`Constraint.freeMetas`). -/
-def CtxFree (X : Ctx Sig) (m : TermMetaId) : Prop := ∃ c ∈ X, m ∈ c.freeMetas
+@[expose] def CtxFree (X : Ctx Sig) (m : TermMetaId) : Prop := ∃ c ∈ X, m ∈ c.freeMetas
 
 theorem CtxFree.of_mem {X : Ctx Sig} {c : Constraint Sig} (hc : c ∈ X) {m : TermMetaId}
     (hm : m ∈ c.freeMetas) : CtxFree X m := ⟨c, hc, hm⟩
@@ -698,7 +701,7 @@ theorem toMatch_metas_free {φ : NNFFormula Sig} {g : Guarded Sig} (hg : guarded
 variants theirs in `Sv`: the bindings of an instance, the term an equation of a group is solved
 for, and the sides of a split by variants (`Reduction.dataPasses`).  Every other reduction
 supplies none. -/
-def _root_.Tamalean.Core.Refutation.Reduction.dataMetas (S Sv : TermMetaId → Bool) :
+@[expose] def _root_.Tamalean.Core.Refutation.Reduction.dataMetas (S Sv : TermMetaId → Bool) :
     Reduction Sig → Bool
   | .instantiate _ σ _ => σ.all fun b => b.2.metas.all S
   | .solveFor _ _ _ t => t.metas.all S
