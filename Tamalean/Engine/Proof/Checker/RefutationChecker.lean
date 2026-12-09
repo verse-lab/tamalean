@@ -522,12 +522,19 @@ def ruleAtSlot? (ctx : Ctx Sig) (slot : TimeMetaId) : Option (GLawfulProtocolRul
 
 /-- The `splitNotBefore i j` reduction: the context has `¬(#i < #j)`; then `#i = #j`, or
 `#j < #i`.  Where the context records nodes of different rules at the two slots
-(`nodesApart`), the two are no one time point, and only the second case is left. -/
+(`nodesApart`), the two are no one time point, and the first case is dropped.  Where the
+ordering with the last position puts `#i` at or before `#j` (`atOrBeforeLast`, on the context
+with its nodes, `Ctx.sourceView`), `#j < #i` is false, and the second case is dropped: a slot of
+the trace and a last slot `L` give `¬(#i < L)` the one case `#i = L`, as Tamarin's insertion of
+`last(#i)` equates `#i` with the last node (`insertLast`,
+`Theory/Constraint/Solver/Reduction.hs:406-411`). -/
 def checkSplitNotBeforeReduction (T : GTheory Sig) (next : Supply) (ctx : Ctx Sig)
     (i j : TimeMetaId) :
     Option (List (Supply × Ctx Sig)) :=
   if ctx.contains (.formula (.atom false (.tLt i j))) then
-    if nodesApart ctx i j then some [next.case T [Constraint.ltIdx j i] ctx]
+    if atOrBeforeLast ctx.sourceView i j then
+      if nodesApart ctx i j then some [] else some [next.case T [Constraint.eqIdx i j] ctx]
+    else if nodesApart ctx i j then some [next.case T [Constraint.ltIdx j i] ctx]
     else some [next.case T [Constraint.eqIdx i j] ctx, next.case T [Constraint.ltIdx j i] ctx]
   else none
 

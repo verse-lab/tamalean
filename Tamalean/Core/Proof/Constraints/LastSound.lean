@@ -10,10 +10,10 @@ import Tamalean.Core.Proof.Constraints.SlotClassesSound
 
 On a trace that realizes a context, a last slot is the trace's last position, and every slot of
 the trace (`traceSlots`) is a position of the trace (`traceSlots_lt`), so at or before every last
-slot (`lastEdges_sound`).  The ordering with the last position is then sound
-(`beforeLast_sound`), and so are what an instance of a universal drops by it (`lastBefore_sound`,
-`lastNotBefore_sound`) and the closer of the last position (`lastClash_sound`).  The code is in
-`Last.lean`.
+slot (`lastEdges_sound`).  The ordering with the last position is then sound, strictly
+(`beforeLast_sound`) and at or before (`atOrBeforeLast_sound`), and so are what an instance of a
+universal drops by it (`lastBefore_sound`, `lastNotBefore_sound`) and the closer of the last
+position (`lastClash_sound`).  The code is in `Last.lean`.
 -/
 
 public section
@@ -124,6 +124,28 @@ theorem beforeLast_sound (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) {s
     · exact leEdges_sound hlt (adjEdges_sound registry henv) e he
     · exact lastEdges_sound registry henv e he
   exact (reachN_sound hlt heq hles _ _ (by simp) (by simp)).2 i h
+
+/-- **Soundness of the ordering with the last position, at or before.** -/
+theorem atOrBeforeLast_sound (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) {s i : TimeMetaId}
+    (h : atOrBeforeLast ctx s i = true) : iv s ≤ iv i := by
+  have heq : ∀ e ∈ eqEdges ctx, iv e.1 = iv e.2 := by
+    intro e he
+    simp only [eqEdges, List.mem_filterMap] at he
+    obtain ⟨c, hc, hce⟩ := he
+    split at hce
+    · cases hce
+      simpa [Constraint.holds, NNFFormula.evalT, FormulaAtom.evalT] using henv _ hc
+    · simp at hce
+  simp only [atOrBeforeLast, Bool.or_eq_true, List.contains_iff_mem] at h
+  have hlt := ltEdges_sound registry henv
+  have hles : ∀ e ∈ leEdges (ltEdges ctx) (adjEdges ctx) ++ lastEdges ctx, iv e.1 ≤ iv e.2 := by
+    intro e he
+    rcases List.mem_append.mp he with he | he
+    · exact leEdges_sound hlt (adjEdges_sound registry henv) e he
+    · exact lastEdges_sound registry henv e he
+  rcases h with h | h
+  · exact (reachN_sound hlt heq hles _ _ (by simp) (by simp)).1 i h
+  · exact Nat.le_of_lt ((reachN_sound hlt heq hles _ _ (by simp) (by simp)).2 i h)
 
 /-- **Soundness of `lastBefore`.** -/
 theorem lastBefore_sound (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) {s i : TimeMetaId}

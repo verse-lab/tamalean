@@ -43,7 +43,7 @@ open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Search
 
 set_option tamalean.certifyStats true in
 /--
-info: certify: plan of 13 nodes, 4 leaves, all by a reflected closer: timeGuardClash ×3, lastClash ×1, 0 eager splits, 0 merges, checked over non-redundant traces
+info: certify: plan of 12 nodes, 3 leaves, all by a reflected closer: timeGuardClash ×3, 0 eager splits, 0 merges, checked over non-redundant traces
 ---
 info: certify: census: instantiate 2, openExistsFormula 2, decomposeFormula 1, solveAction 1, solvePremise 1, splitNotBefore 1, substituteSlot 1; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 -/
@@ -56,9 +56,9 @@ def loopStart : ReusableLemma registry := ReusableLemma.ofFullAttacker
 
 set_option tamalean.certifyStats true in
 /--
-info: certify: plan of 53 nodes, 14 leaves, all by a reflected closer: syntactic ×6, cyclicOrder ×4, orderClash ×2, lastClash ×2, 0 eager splits, 0 merges, checked over non-redundant traces
+info: certify: plan of 50 nodes, 12 leaves, all by a reflected closer: syntactic ×6, cyclicOrder ×4, orderClash ×2, 0 eager splits, 0 merges, checked over non-redundant traces
 ---
-info: certify: census: solvePremise 8, instantiate 6, injectiveEdge 4, solveAction 4, substitute 4, freshUnique 3, injectiveMono 2, nodeEq 2, openExistsFormula 2, splitNotBefore 2, decomposeFormula 1, substituteSlot 1; 3 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
+info: certify: census: solvePremise 8, instantiate 6, injectiveEdge 4, solveAction 4, substitute 4, freshUnique 3, injectiveMono 2, nodeEq 2, openExistsFormula 2, splitNotBefore 2, substituteSlot 1; 3 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 -/
 #guard_msgs in
 theorem loop_success_ord : Lemmas.Loop_Success_ord := by
@@ -69,7 +69,7 @@ def loopSuccessOrd : ReusableLemma registry := ReusableLemma.ofFullAttacker
 
 set_option tamalean.certifyStats true in
 /--
-info: certify: plan of 16 nodes, 4 leaves, all by a reflected closer: openContra ×1, syntactic ×2, lastClash ×1, 0 eager splits, 0 merges, checked over non-redundant traces
+info: certify: plan of 15 nodes, 3 leaves, all by a reflected closer: openContra ×1, syntactic ×2, 0 eager splits, 0 merges, checked over non-redundant traces
 ---
 info: certify: census: instantiate 3, openExistsFormula 3, solveAction 2, decomposeFormula 1, solvePremise 1, splitNotBefore 1, substituteSlot 1; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 -/
@@ -79,9 +79,9 @@ theorem loop_charn : Lemmas.Loop_charn := by
 
 set_option tamalean.certifyStats true in
 /--
-info: certify: the kernel checks the plan of 340 nodes in 2 pieces: 174 nodes in the goal's declaration, [167] in auxiliary theorems
+info: certify: the kernel checks the plan of 338 nodes in 2 pieces: 173 nodes in the goal's declaration, [166] in auxiliary theorems
 ---
-info: certify: plan of 340 nodes, 139 leaves, all by a reflected closer: openContra ×18, syntactic ×41, orderClash ×46, cyclicOrder ×32, lastClash ×2, 0 eager splits, 0 merges, checked over non-redundant traces
+info: certify: plan of 338 nodes, 137 leaves, all by a reflected closer: openContra ×18, syntactic ×41, orderClash ×46, cyclicOrder ×32, 0 eager splits, 0 merges, checked over non-redundant traces
 ---
 info: certify: census: instantiate 31, openExistsFormula 31, injectiveEdge 26, solvePremise 24, decomposeFormula 22, splitNotBefore 18, substitute 18, nodeEq 12, chainUnique 6, freshUnique 6, solveAction 5, substituteSlot 2; 18 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 -/
@@ -104,7 +104,7 @@ theorem loop_and_success : Lemmas.Loop_and_success := by
 
 set_option tamalean.certifyStats true in
 /--
-info: certify: plan of 64 nodes, 18 leaves, all by a reflected closer: openContra ×6, occursClash ×1, lastClash ×4, syntactic ×7, 0 eager splits, 0 merges, checked over non-redundant traces
+info: certify: plan of 60 nodes, 14 leaves, all by a reflected closer: openContra ×6, occursClash ×1, syntactic ×7, 0 eager splits, 0 merges, checked over non-redundant traces
 ---
 info: certify: census: instantiate 8, solvePremise 8, openExistsFormula 6, solveAction 6, decomposeFormula 4, splitNotBefore 4, substitute 4, substituteSlot 4, openExistsAction 2; 4 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 -/

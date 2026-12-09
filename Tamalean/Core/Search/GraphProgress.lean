@@ -617,7 +617,7 @@ theorem dataChecked_of_mem_collisionMoves {registry : GRuleRegistry Sig} {ctx : 
     {next : Supply} {b : Bool} {r : Reduction Sig} (h : r ∈ collisionMoves registry ctx next b) :
     r.dataChecked = true := by
   simp only [collisionMoves, List.mem_append] at h
-  rcases h with ((((h | h) | h) | h) | h) | h
+  rcases h with (((((h | h) | h) | h) | h) | h) | h
   · obtain ⟨⟨n, members⟩, -, h⟩ := List.mem_flatMap.mp h
     dsimp only at h
     split at h
@@ -671,6 +671,7 @@ theorem dataChecked_of_mem_collisionMoves {registry : GRuleRegistry Sig} {ctx : 
         · cases he
   · obtain ⟨_, -, rfl⟩ := List.mem_map.mp h
     rfl
+  · obtain ⟨_, _, rfl⟩ := mem_lastEqualityMoves h; rfl
 
 /-- **A collision move the search takes is a move**: `acceptedMoves` takes the first collision
 move it accepts, alone, where no substitution comes first, and none of these supplies data. -/

@@ -516,17 +516,18 @@ theorem splitNotBefore_decomposition {i j : TimeMetaId}
     (h : checkSplitNotBeforeReduction registry.theory next ctx i j = some cases) :
     ∀ c ∈ cases, Decomposed registry sources next ctx c := by
   unfold checkSplitNotBeforeReduction at h
-  split at h
-  · split at h <;> cases h
-    · intro c hc
-      rw [List.mem_singleton.mp hc]
-      exact Decomposed.one (.before j i) rfl trivial _ List.mem_cons_self
-    · intro c hc
-      simp only [List.mem_cons, List.not_mem_nil, or_false] at hc
-      rcases hc with rfl | rfl
-      · exact Decomposed.one (.same i j) rfl trivial _ List.mem_cons_self
-      · exact Decomposed.one (.before j i) rfl trivial _ List.mem_cons_self
-  · cases h
+  repeat' split at h
+  all_goals cases h
+  all_goals intro c hc
+  -- the case list `[]` is closed by `simp`: it has no member
+  all_goals simp only [List.mem_cons, List.not_mem_nil, or_false] at hc
+  · rw [hc]
+    exact Decomposed.one (.same i j) rfl trivial _ List.mem_cons_self
+  · rw [hc]
+    exact Decomposed.one (.before j i) rfl trivial _ List.mem_cons_self
+  · rcases hc with rfl | rfl
+    · exact Decomposed.one (.same i j) rfl trivial _ List.mem_cons_self
+    · exact Decomposed.one (.before j i) rfl trivial _ List.mem_cons_self
 
 theorem injectiveEdge_decomposition {s : TimeMetaId} {k : Nat}
     {t : TimeMetaId} {l : Nat} {j : TimeMetaId}

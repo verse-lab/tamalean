@@ -87,7 +87,7 @@ info: 'Tamalean.Test.Tactics.TraceInduction.InductionExample.alwaysStarts' depen
 
 set_option tamalean.certifyStats true in
 /--
-info: certify: plan of 13 nodes, 4 leaves, all by a reflected closer: syntactic ×3, lastClash ×1, 0 eager splits, 0 merges, checked over non-redundant traces
+info: certify: plan of 12 nodes, 3 leaves, all by a reflected closer: syntactic ×3, 0 eager splits, 0 merges, checked over non-redundant traces
 ---
 info: certify: census: instantiate 2, openExistsFormula 2, decomposeFormula 1, solveAction 1, solvePremise 1, splitNotBefore 1, substituteSlot 1; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 -/
@@ -116,7 +116,7 @@ example : Lemmas.AlwaysStartsWhenEnds := by
 
 set_option tamalean.certifyStats true in
 /--
-info: certify_all_traces: plan of 13 nodes, 4 leaves, all by a reflected closer: syntactic ×3, lastClash ×1, 0 eager splits, 0 merges, checked over every trace
+info: certify_all_traces: plan of 12 nodes, 3 leaves, all by a reflected closer: syntactic ×3, 0 eager splits, 0 merges, checked over every trace
 ---
 info: certify_all_traces: census: instantiate 2, openExistsFormula 2, decomposeFormula 1, solveAction 1, solvePremise 1, splitNotBefore 1, substituteSlot 1; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 -/
@@ -140,7 +140,7 @@ abbrev startsOnce : TraceFormula protocolSig :=
 -- of the step case, and not part of the hypothesis; the plan is the one without it
 set_option tamalean.certifyStats true in
 /--
-info: certify: plan of 13 nodes, 4 leaves, all by a reflected closer: syntactic ×3, lastClash ×1, 0 eager splits, 0 merges, checked over non-redundant traces
+info: certify: plan of 12 nodes, 3 leaves, all by a reflected closer: syntactic ×3, 0 eager splits, 0 merges, checked over non-redundant traces
 ---
 info: certify: census: instantiate 2, openExistsFormula 2, decomposeFormula 1, solveAction 1, solvePremise 1, splitNotBefore 1, substituteSlot 1; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 -/
@@ -398,11 +398,11 @@ info: 'Tamalean.Test.Tactics.TraceInduction.InductionMutual.bothStart' depends o
 
 set_option tamalean.certifyStats true in
 /--
-info: certify: plan of 13 nodes, 4 leaves, all by a reflected closer: syntactic ×3, lastClash ×1, 0 eager splits, 0 merges, checked over non-redundant traces
+info: certify: plan of 12 nodes, 3 leaves, all by a reflected closer: syntactic ×3, 0 eager splits, 0 merges, checked over non-redundant traces
 ---
 info: certify: census: instantiate 2, openExistsFormula 2, decomposeFormula 1, solveAction 1, solvePremise 1, splitNotBefore 1, substituteSlot 1; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 ---
-info: certify: plan of 12 nodes, 3 leaves, all by a reflected closer: syntactic ×2, lastClash ×1, 0 eager splits, 0 merges, checked over non-redundant traces
+info: certify: plan of 11 nodes, 2 leaves, all by a reflected closer: syntactic ×2, 0 eager splits, 0 merges, checked over non-redundant traces
 ---
 info: certify: census: instantiate 2, openExistsFormula 2, decomposeFormula 1, solveAction 1, solvePremise 1, splitNotBefore 1, substituteSlot 1; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 -/
@@ -558,11 +558,11 @@ step cases by the model's heuristic, Tamarin's smart ranking, with nothing of it
 hypothesis, as Tamarin does (`Heuristic.forInduction`): at an earlier session the instance of the
 hypothesis is a disjunction, split right after the chain goals, and the `OUT_I_1` or `OUT_R_1` its
 branch adds is an action, solved before the session's own `KU` goals.  The instance also leaves
-`#t ≮ L`, the hypothesis's `last(#t)`, split into `#t = L` and `L < #t`, the second closed at once
-(`lastClash`), where Tamarin identifies `#t` with the last position (`insertLast`,
-`lib/theory/src/Theory/Constraint/Solver/Reduction.hs:403-408`): plans of 37 and 39 nodes,
-where Tamarin's treatment of the hypothesis within the search's own order
-(`ranked_by Heuristic.induction`) gives 34 and 36.  In the search's own order
+`#t ≮ L`, the hypothesis's `last(#t)`, which makes `#t` the last position in one move with one
+case, as Tamarin identifies `#t` with the last position (`insertLast`,
+`lib/theory/src/Theory/Constraint/Solver/Reduction.hs:406-411`): plans of 36 and 38 nodes, as
+Tamarin's treatment of the hypothesis within the search's own order
+(`ranked_by Heuristic.induction`) gives too.  In the search's own order
 (`ranked_by Heuristic.searchOrder`) it follows the earlier sessions' `KU` goals instead, and gives
 no verdict within 10 minutes. -/
 theorem typesNR : ModuloTheory.HoldsNonRedundant registry types := by
@@ -578,11 +578,11 @@ info: 'Tamalean.Test.Tactics.TraceInduction.NSLPK3.typesNR' depends on axioms: [
 -- `!Pk` premise solved: one `solvePremise` fewer than by the rules
 set_option tamalean.certifyStats true in
 /--
-info: certify: plan of 37 nodes, 11 leaves, all by a reflected closer: timeGuardClash ×4, clashEquation ×2, cyclicOrder ×2, forbidden pattern 8 ×2, lastClash ×1, 2 eager splits, 0 merges, checked over non-redundant traces
+info: certify: plan of 36 nodes, 10 leaves, all by a reflected closer: timeGuardClash ×4, clashEquation ×2, cyclicOrder ×2, forbidden pattern 8 ×2, 2 eager splits, 0 merges, checked over non-redundant traces
 ---
 info: certify: census: openExistsFormula 6, decomposeFormula 5, solveAction 4, instantiate 3, kdBeforeKu 2, kuImplicit 2, solvePremise 2, splitNotBefore 1, substituteSlot 1; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 ---
-info: certify: plan of 39 nodes, 11 leaves, all by a reflected closer: clashEquation ×2, timeGuardClash ×4, cyclicOrder ×2, forbidden pattern 8 ×2, lastClash ×1, 3 eager splits, 0 merges, checked over non-redundant traces
+info: certify: plan of 38 nodes, 10 leaves, all by a reflected closer: clashEquation ×2, timeGuardClash ×4, cyclicOrder ×2, forbidden pattern 8 ×2, 3 eager splits, 0 merges, checked over non-redundant traces
 ---
 info: certify: census: openExistsFormula 6, decomposeFormula 5, solveAction 4, instantiate 3, kuImplicit 3, solvePremise 3, kdBeforeKu 2, splitNotBefore 1, substituteSlot 1; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 -/

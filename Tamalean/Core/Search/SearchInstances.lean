@@ -232,7 +232,7 @@ theorem ia_of_mem_collisionMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
   unfold collisionMoves at h
   dsimp only at h
   simp only [List.mem_append] at h
-  rcases h with ((((h | h) | h) | h) | h) | h
+  rcases h with (((((h | h) | h) | h) | h) | h) | h
   · obtain ⟨⟨_, members⟩, -, h⟩ := List.mem_flatMap.mp h
     split at h
     · rw [List.mem_singleton.mp h]; trivial
@@ -270,6 +270,7 @@ theorem ia_of_mem_collisionMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
         all_goals cases h
         all_goals trivial) h
   · obtain ⟨_, -, rfl⟩ := List.mem_map.mp h; trivial
+  · obtain ⟨_, _, rfl⟩ := mem_lastEqualityMoves h; trivial
 
 theorem ia_of_mem_eagerMoves {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
     {ctx : Ctx Sig} {r : Reduction Sig} (h : r ∈ eagerMoves registry D ctx) :

@@ -13,6 +13,7 @@ import Tamalean.Core.Proof.Checker.GroupMovesSound
 import Tamalean.Core.Proof.Checker.DefVariantsSound
 import Tamalean.Core.Proof.Constraints.ClashCloserSound
 import Tamalean.Core.Proof.Constraints.TimeGuardSound
+import Tamalean.Core.Proof.Constraints.LastSound
 import Tamalean.Core.Proof.Constraints.SlotClassesSound
 import Tamalean.Core.Proof.Constraints.AtomPartitionSound
 import Tamalean.Core.Proof.Constraints.IrreducibleSound
@@ -817,7 +818,8 @@ theorem splitAtoms_extends (registry : GRuleRegistry Sig) {dt : GDetailedTrace S
 
 /-- **`splitNotBefore`, extending the valuation**: two time points one of which is not before the
 other are one, or in the other order; not one where the context records nodes of different rules
-at them (`nodesApart_sound`). -/
+at them (`nodesApart_sound`), and not in the other order where the ordering with the last position
+puts the first at or before the second (`atOrBeforeLast_sound`). -/
 theorem splitNotBefore_extends (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
     {next : Supply} {ctx : Ctx Sig} {i j : TimeMetaId} {cases : List (Supply × Ctx Sig)}
     (hnext : next.Bounds ctx)
@@ -826,10 +828,23 @@ theorem splitNotBefore_extends (registry : GRuleRegistry Sig) {dt : GDetailedTra
     (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) :
     ∃ c ∈ cases, CaseExtends registry dt π next tv iv c := by
   simp only [checkSplitNotBeforeReduction] at hred
-  split_ifs at hred with hmem hapart <;> simp only [Option.some.injEq] at hred <;> subst hred
-    <;> have hnot : ¬ iv i < iv j := by
+  split_ifs at hred with hmem hle hapart hapart <;> simp only [Option.some.injEq] at hred <;>
+    subst hred <;> have hnot : ¬ iv i < iv j := by
       simpa [Constraint.holds, NNFFormula.evalT, FormulaAtom.evalT] using
         henv _ (List.contains_iff_mem.mp hmem)
+  · -- at or before, and apart: no case, as the context has no realization
+    have hne := nodesApart_sound registry hapart henv
+    have hij := atOrBeforeLast_sound registry (Ctx.sourceView_holds henv) hle
+    exact (hne (by omega)).elim
+  · -- at or before: only the first case
+    have hij := atOrBeforeLast_sound registry (Ctx.sourceView_holds henv) hle
+    have heq : iv i = iv j := by omega
+    refine ⟨_, List.mem_singleton_self _, .cons hnext henv ?_⟩
+    by_cases hij : i.val ≤ j.val
+    · simpa [Constraint.eqIdx, hij, Constraint.holds, NNFFormula.evalT,
+        FormulaAtom.evalT] using heq
+    · simpa [Constraint.eqIdx, hij, Constraint.holds, NNFFormula.evalT,
+        FormulaAtom.evalT] using heq.symm
   · -- the nodes at the two slots tell them apart: only the second case
     have hne := nodesApart_sound registry hapart henv
     refine ⟨_, List.mem_singleton_self _, .cons hnext henv ?_⟩

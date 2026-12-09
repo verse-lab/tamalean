@@ -5662,7 +5662,7 @@ theorem nodeEq_mem_collisionMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
       simp [hall]
   unfold collisionMoves
   simp only [List.mem_append]
-  exact .inl (.inl (.inr hmem))
+  exact .inl (.inl (.inl (.inr hmem)))
 
 /-- **Two nodes of one class of slots, with two rules, give a move**: `nodeEq` on them, in the
 order of their slots' numbers, which the eager collision tier proposes and the checker accepts

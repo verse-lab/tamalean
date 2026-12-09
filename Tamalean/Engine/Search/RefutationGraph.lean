@@ -1,6 +1,7 @@
 module
 
 import Tamalean.Engine.Proof.Checker.RefutationChecker
+public import Tamalean.Engine.Proof.Constraints.Last
 public import Tamalean.Engine.Proof.Constraints.Constraint
 public import Tamalean.Engine.Proof.Checker.Refutation
 
@@ -403,7 +404,11 @@ the head move for bare `chase`, or swept by `saturate`). -/
   | .kdUnique t i j => ("", s!"KD({pr.pat t}) concluded at #{i.val} and #{j.val}: one step, #{i.val} = #{j.val}")
   | .kdBeforeKu t i j => ("", s!"KD({pr.pat t}) known at #{i.val} comes before KU({pr.pat t}) at #{j.val}")
   | .splitNotBefore i j =>
-      ("", s!"case split on #{i.val} ≮ #{j.val}: #{i.val} = #{j.val}, or #{j.val} < #{i.val}")
+      -- one case where the ordering with the last position puts `#i` at or before `#j`
+      if atOrBeforeLast ctx.sourceView i j then
+        ("", s!"#{i.val} ≮ #{j.val}, with #{i.val} at or before #{j.val}")
+      else
+        ("", s!"case split on #{i.val} ≮ #{j.val}: #{i.val} = #{j.val}, or #{j.val} < #{i.val}")
   | .injectiveEdge s k t l j =>
       ("", s!"the edge (#{s.val}, {k}) → (#{t.val}, {l}) carries an injective fact, which #{j.val} \
         has too: #{j.val} is not between its ends")

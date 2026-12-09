@@ -124,8 +124,8 @@ path from the goal (5 steps):
   1. instantiate (∀?3. (∀#5. (#5 ≮ #4 ∨ (¬Start(?3) @ #5 ∨ (∃?4. (∃?5. (∃#6. (∃#7. (∃#8. (#6 < #4 ∧ (#7 < #4 ∧ (#8 < #4 ∧ ((B(mult(?4, ?5)) @ #6 ∧ C(?4) @ #7) ∧ D(?5) @ #8))))))))))))) with ?3 ↦ ~?0, #5 ↦ #0 → (#0 ≮ #4 ∨ (∃?4. (∃?5. (∃#6. (∃#7. (∃#8. (#6 < #4 ∧ (#7 < #4 ∧ (#8 < #4 ∧ ((B(mult(?4, ?5)) @ #6 ∧ C(?4) @ #7) ∧ D(?5) @ #8))))))))))
   2. `origin Start` — the step that emitted Start(~?0) → R at #0
   3. decompose (#0 ≮ #4 ∨ (∃?4. (∃?5. (∃#6. (∃#7. (∃#8. (#6 < #4 ∧ (#7 < #4 ∧ (#8 < #4 ∧ ((B(mult(?4, ?5)) @ #6 ∧ C(?4) @ #7) ∧ D(?5) @ #8)))))))))) → case 1 of 2: #0 ≮ #4
-  4. case split on #0 ≮ #4: #0 = #4, or #4 < #0 → case 1 of 2: #0 = #4
-  5. #0 = #4: rename #4 to #0, and keep one copy of what becomes one
+  4. #0 ≮ #4, with #0 at or before #4 → #0 = #4
+  5. #4 = #0: rename #0 to #4, and keep one copy of what becomes one
 leaf (~?n is fresh, $?n public; definitions substituted):
 ── constraint graph (happens-before order) ──
 ■ #9  fr
@@ -139,8 +139,8 @@ leaf (~?n is fresh, $?n public; definitions substituted):
     ⤷ before #0  [Fr(~?0) ?, Fr(~?7) ?, Fr(~?8) ?]
 ■ #0 = #4  R
     consumes: Fr(~?0), Fr(~?7), Fr(~?8)
-    actions:  Start(~?0), B(mult(~?0, ~?7)), C(mult(~?0, inv(~?8))), D(mult(~?7, ~?8))
-constraints: #0 ≮ #0; (#0 ≮ #0 ∨ (∃?4. (∃?5. (∃#6. (∃#7. (∃#8. (#6 < #0 ∧ (#7 < #0 ∧ (#8 < #0 ∧ ((B(mult(?4, ?5)) @ #6 ∧ C(?4) @ #7) ∧ D(?5) @ #8)))))))))); (∀?1. (∀?2. (∀#1. (∀#2. (∀#3. ((¬B(mult(?1, ?2)) @ #1 ∨ ¬C(?1) @ #2) ∨ ¬D(?2) @ #3)))))); (∀?3. (∀#5. (#5 ≮ #0 ∨ (¬Start(?3) @ #5 ∨ (∃?4. (∃?5. (∃#6. (∃#7. (∃#8. (#6 < #0 ∧ (#7 < #0 ∧ (#8 < #0 ∧ ((B(mult(?4, ?5)) @ #6 ∧ C(?4) @ #7) ∧ D(?5) @ #8))))))))))))); last: #0
+    actions:  B(mult(~?0, ~?7)), C(mult(~?0, inv(~?8))), D(mult(~?7, ~?8)), Start(~?0)
+constraints: #4 ≮ #4; (#4 ≮ #4 ∨ (∃?4. (∃?5. (∃#6. (∃#7. (∃#8. (#6 < #4 ∧ (#7 < #4 ∧ (#8 < #4 ∧ ((B(mult(?4, ?5)) @ #6 ∧ C(?4) @ #7) ∧ D(?5) @ #8)))))))))); (∀?1. (∀?2. (∀#1. (∀#2. (∀#3. ((¬B(mult(?1, ?2)) @ #1 ∨ ¬C(?1) @ #2) ∨ ¬D(?2) @ #3)))))); (∀?3. (∀#5. (#5 ≮ #4 ∨ (¬Start(?3) @ #5 ∨ (∃?4. (∃?5. (∃#6. (∃#7. (∃#8. (#6 < #4 ∧ (#7 < #4 ∧ (#8 < #4 ∧ ((B(mult(?4, ?5)) @ #6 ∧ C(?4) @ #7) ∧ D(?5) @ #8))))))))))))); last: #4
 (continue by hand from `refute_enter` with `steps?`, then `chase <fact>`/`origin <action>`/`collide <n>`/`close_suffix`, or `refute`.)
 -/
 #guard_msgs in
