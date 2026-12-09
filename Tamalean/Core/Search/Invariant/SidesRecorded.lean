@@ -337,7 +337,7 @@ theorem termCondition_mem_caseAt (registry : GRuleRegistry Sig) [RegistryEvidenc
         -- the goal's metavariables are below its ceiling, where the case renames as the use
         have hm : ∀ m ∈ (Constraint.termCondition d₀ : Constraint Sig).termMetas,
             useSubst u.termOf (goalMetas gs.goal) next.term m = u.termOf m := fun m hm => by
-          rw [useSubst_of_mem (mem_goalMetas_of_free hg hm)]
+          rw [useSubst_of_mem (mem_goalMetas_of_free hg (fun _ h => by cases h) hm)]
         have hfound := GraphSource.found_of_goalAt hgoalAt hg fun _ h => nomatch h
         have hr : (Constraint.termCondition d₀).rename u.termOf u.slotOf =
             Constraint.termCondition d := by

@@ -139,17 +139,28 @@ theorem Constraint.mem_termMetas_of_mem_freeMetas {c : Constraint Sig} {m : Term
   | formula φ | solved φ => exact φ.mem_termMetas_of_mem_freeTermMetas h
   | _ => exact h
 
-/-- **A free metavariable of a constraint is one a renaming substitutes in it**: a parameter of
-a node's rule is below its parameter ceiling. -/
+/-- **A free metavariable of a constraint other than a normal-form condition is one a use renames
+in it**: a parameter of a node's rule is below its parameter ceiling. -/
 theorem Constraint.mem_renamedMetas_of_mem_freeMetas {c : Constraint Sig} {m : TermMetaId}
-    (h : m ∈ c.freeMetas) : m ∈ c.renamedMetas := by
+    (hc : ∀ q, c ≠ .irreducible q) (h : m ∈ c.freeMetas) : m ∈ c.renamedMetas := by
   cases c with
   | node s n =>
       simp only [Constraint.freeMetas, Constraint.termMetas, Node.metas, List.mem_flatMap] at h
       obtain ⟨x, hx, hm⟩ := h
       simp only [Constraint.renamedMetas, List.mem_flatMap, List.mem_range]
       exact ⟨x.val, Node.lt_paramCeil hx, hm⟩
+  | irreducible q => exact absurd rfl (hc q)
   | _ => exact h
+
+/-- **A metavariable a use renames in a constraint other than a node is one it has free**, outside
+a normal-form condition. -/
+theorem Constraint.mem_freeMetas_of_mem_renamedMetas {c : Constraint Sig} {m : TermMetaId}
+    (hn : c.isNode = false) (h : m ∈ c.renamedMetas) :
+    m ∈ c.freeMetas ∧ ∀ q, c ≠ .irreducible q := by
+  cases c with
+  | node => cases hn
+  | irreducible => simp [Constraint.renamedMetas] at h
+  | _ => exact ⟨h, fun _ h => by cases h⟩
 
 theorem mem_goalMetas {goal : Ctx Sig} {m : TermMetaId} :
     m ∈ goalMetas goal ↔ (∃ c ∈ goal, m ∈ c.renamedMetas) ∧ m.val < ctxTermCeil goal := by
@@ -160,10 +171,12 @@ theorem lt_ctxTermCeil_of_mem_goalMetas {goal : Ctx Sig} {m : TermMetaId}
     (h : m ∈ goalMetas goal) : m.val < ctxTermCeil goal :=
   (mem_goalMetas.mp h).2
 
-/-- **A metavariable a constraint of the goal has free is one of the goal's.** -/
+/-- **A metavariable a constraint of the goal other than a normal-form condition has free is one of
+the goal's.** -/
 theorem mem_goalMetas_of_free {goal : Ctx Sig} {c : Constraint Sig} (hc : c ∈ goal)
-    {m : TermMetaId} (hm : m ∈ c.freeMetas) : m ∈ goalMetas goal :=
-  mem_goalMetas.mpr ⟨⟨c, hc, Constraint.mem_renamedMetas_of_mem_freeMetas hm⟩,
+    (hirr : ∀ q, c ≠ .irreducible q) {m : TermMetaId} (hm : m ∈ c.freeMetas) :
+    m ∈ goalMetas goal :=
+  mem_goalMetas.mpr ⟨⟨c, hc, Constraint.mem_renamedMetas_of_mem_freeMetas hirr hm⟩,
     le_ctxTermCeil_of_mem hc (Constraint.mem_termMetas_of_mem_freeMetas hm)⟩
 
 /-- **A metavariable of the goal is the use's pattern** at a use. -/
@@ -194,7 +207,7 @@ theorem leaf_rename_holds {registry : GRuleRegistry Sig} {dt : GDetailedTrace Si
     (htv : ∀ m ∈ goal, tv' m = (θ m).eval tvU)
     (hiv : ∀ x : TimeMetaId, x.val < b → iv' x = ivU (ς x))
     (hleaf : ∀ c ∈ leaf, c.holds registry dt tv' iv' π) {known : List TermMetaId}
-    (hknown : ∀ m ∈ known, m ∈ goal ∧ Irreducible registry.theory (θ m) tvU)
+    (hknown : ∀ m ∈ known, m ∈ goal → Irreducible registry.theory (θ m) tvU)
     (hsafe : ∀ c ∈ leaf,
       c.renameSafe registry.theory (useSubst θ goal cU) (useSlots ς b sU) known = true) :
     ∃ tvU' ivU', (∀ m : TermMetaId, m.val < cU → tvU' m = tvU m) ∧
@@ -229,14 +242,17 @@ theorem leaf_rename_holds {registry : GRuleRegistry Sig} {dt : GDetailedTrace Si
       have h₁ : ¬ x.val - b + sU < sU := by omega
       have h₂ : x.val - b + sU - sU + b = x.val := by omega
       simp only [ivU', h₁, ↓reduceIte, h₂]
-  -- the known metavariables' patterns keep their normal-form instances under `tvU'`
+  -- the known metavariables' patterns keep their normal-form instances under `tvU'`; one that is
+  -- no metavariable of the goal moves to a metavariable, which has one by its shape
   have hknown' : ∀ m ∈ known, Irreducible registry.theory (useSubst θ goal cU m) tvU' := by
     intro m hm
-    obtain ⟨hma, hirr⟩ := hknown m hm
     unfold useSubst
-    rw [ite_eq_left hma]
-    exact (Irreducible.congr_norm registry.theory (θ m)
-      fun y hy => by rw [htvU y (hθ m hma y hy)]).mpr hirr
+    by_cases hma : m ∈ goal
+    · rw [ite_eq_left hma]
+      exact (Irreducible.congr_norm registry.theory (θ m)
+        fun y hy => by rw [htvU y (hθ m hma y hy)]).mpr (hknown m hm hma)
+    · rw [ite_eq_right hma]
+      exact Irreducible.of_evalNormal registry.theory rfl tvU'
   refine ⟨tvU', ivU', htvU, hivU, fun c hc => ?_⟩
   rcases List.mem_append.mp hc with hc | hc
   · obtain ⟨c₀, hc₀, rfl⟩ := List.mem_map.mp hc
@@ -265,7 +281,7 @@ theorem checkLeafPlan_rename (registry : GRuleRegistry Sig) [RegistryEvidence re
     (hcU : ctxTermCeil use ≤ cU) (hsU : ctxSlotCeil use ≤ sU)
     (hθ : ∀ m : TermMetaId, m.val < ctxTermCeil goal → ∀ y ∈ (θ m).metas, y.val < cU)
     (hς : ∀ x : TimeMetaId, x.val < ctxSlotCeil goal → (ς x).val < sU) {known : List TermMetaId}
-    (hknown : ∀ m ∈ known, m ∈ goalMetas goal ∧ Irreducible registry.theory (θ m) tvU)
+    (hknown : ∀ m ∈ known, Irreducible registry.theory (θ m) tvU)
     (hsafe : ∀ leaf ∈ leaves, ∀ c ∈ leaf, c.renameSafe registry.theory
       (useSubst θ (goalMetas goal) cU) (useSlots ς (ctxSlotCeil goal) sU) known = true) :
     ∃ leaf ∈ leaves, ∃ tvU' ivU', (∀ m : TermMetaId, m.val < cU → tvU' m = tvU m) ∧
@@ -277,7 +293,8 @@ theorem checkLeafPlan_rename (registry : GRuleRegistry Sig) [RegistryEvidence re
     checkLeafPlan_extends registry R hv hn hπ hchk hgoal
   exact ⟨leaf, hleaf,
     leaf_rename_holds huse hcU hsU (fun m hm => hθ m (lt_ctxTermCeil_of_mem_goalMetas hm)) hς
-      (fun m hm => htv m (lt_ctxTermCeil_of_mem_goalMetas hm)) hiv hholds hknown
+      (fun m hm => htv m (lt_ctxTermCeil_of_mem_goalMetas hm)) hiv hholds
+      (fun m hm _ => hknown m hm)
       (hsafe leaf hleaf)⟩
 
 end Tamalean.Core.Refutation.Checker
