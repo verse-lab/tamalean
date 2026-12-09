@@ -1919,8 +1919,24 @@ The rest is decided by the kernel: the destructor equations are at destructors w
 right-hand sides, and the ground rules pass `GroundHeads.rulesB`.  The base's law is each
 builtin's own: free constructors keep every application (`GroundHeads.of_addGroundB_free`, no
 heads of the base), the Diffie–Hellman group's is `DHGroup.rtheory_noHeavier`; xor and multiset
-union have none proved yet, and their models do not get the theorem. -/
+union have none proved yet, and their models do not get the theorem.
+
+Every model with ground equations also gets `registry_nestsTabled`, the kernel's value of
+`GroundRules.nestsTabled`: whether a ground rule's argument patterns put a symbol with a table of
+its own below the root.  Where it is `false`, the ground heads' tables avoid every such symbol
+(`GroundHeads.argsAvoid_of_not_nests`); where it is `true`, the model keeps the narrowed residual
+case `GroundResidual.split`, and nothing else changes. -/
 def emitGroundHeads (theory : Option String) : CommandElabM Unit := do
+  -- whether a ground rule's argument patterns put a symbol with a table of its own below the
+  -- root, decided by the kernel for every model (`GroundRules.nestsTabled`)
+  let nests ← liftTermElabM do
+    try kernelBool? (← elabGenerated
+      "Tamalean.Core.GroundRules.nestsTabled groundRules registry.theory")
+    catch _ => pure none
+  if let some b := nests then
+    discard <| tryEmitCmd (s!"theorem registry_nestsTabled :\n" ++
+      s!"    Tamalean.Core.GroundRules.nestsTabled groundRules registry.theory = {b} :=\n" ++
+      "  by decide +kernel")
   let (base, _) := builtinRTheory theory
   let base := s!"({base} : RTheory protocolSig.toGTermSignature)"
   let stmt (heads : String) := s!"set_option Elab.async false in
