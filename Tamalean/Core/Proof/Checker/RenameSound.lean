@@ -5,6 +5,7 @@ import Tamalean.Core.Proof.Checker.LeafPlanCheckerSound
 public import Tamalean.Core.Proof.Checker.RedundancyCheckerSound
 public import Tamalean.Engine.Proof.Checker.LeafPlanChecker
 import Tamalean.Core.Normalized.FormulaInstSound
+import Tamalean.Core.Normalized.NodeSound
 import Tamalean.Core.Proof.Constraints.IrreducibleSound
 
 /-!
@@ -20,10 +21,13 @@ pattern of which the substitute is a part says (`Irreducible.of_subst_meta`, the
 subterm law).
 
 **The renaming lemma** (`leaf_rename_holds`): a leaf that holds under valuations that give each
-metavariable of the goal the value of the use's pattern for it and each slot of the goal the
-time point of the use's slot for it, renamed at the use (`useSubst`, `useSlots`), holds together
-with the using context, under valuations that agree with the using context's below the ceilings
-the local ones move above.  With the plan checker in the extending form (`checkLeafPlan_extends`)
+metavariable of the goal (`goalMetas`) the value of the use's pattern for it and each slot of the
+goal the time point of the use's slot for it, renamed at the use (`useSubst`, `useSlots`), holds
+together with the using context, under valuations that agree with the using context's below the
+supply that every other metavariable and each local slot move above.  A metavariable the goal
+does not have keeps the leaf's value for it there, whatever that is: the leaf says nothing of
+the using context's name of the same number.  With the plan checker in the extending form
+(`checkLeafPlan_extends`)
 this is the covering of a checked partial plan at a use (`checkLeafPlan_rename`): if the goal
 holds at the use, some leaf, renamed, holds together with the using context.  The code they are
 about is in `Rename.lean`.
@@ -106,47 +110,114 @@ theorem Constraint.rename_holds (registry : GRuleRegistry Sig) (dt : GDetailedTr
       exact irreducibleAC_subst_iff registry.theory fun m hm => (hsafe m hm).elim (hknown m)
         fun h => Irreducible.of_evalNormal registry.theory h tv
 
+/-! ## The goal's free metavariables -/
+
+/-- **A free metavariable of a formula is one of its metavariables.** -/
+theorem _root_.Tamalean.Core.NNFFormula.mem_termMetas_of_mem_freeTermMetas :
+    ∀ (φ : NNFFormula Sig) {m : TermMetaId}, m ∈ φ.freeTermMetas → m ∈ φ.termMetas
+  | .tt, _, h | .ff, _, h => by simp [NNFFormula.freeTermMetas] at h
+  | .atom b a, _, h => by
+      cases b <;> simpa [NNFFormula.freeTermMetas, NNFFormula.termMetas, NNFFormula.toTrace,
+        TraceFormula.termMetas] using h
+  | .and l r, _, h | .or l r, _, h => by
+      simp only [NNFFormula.freeTermMetas, List.mem_append] at h
+      simp only [NNFFormula.termMetas, NNFFormula.toTrace, TraceFormula.termMetas,
+        List.mem_append]
+      exact h.imp (l.mem_termMetas_of_mem_freeTermMetas) (r.mem_termMetas_of_mem_freeTermMetas)
+  | .allM _ _ b, _, h | .exM _ _ b, _, h => by
+      simp only [NNFFormula.freeTermMetas, List.mem_filter] at h
+      simpa [NNFFormula.termMetas, NNFFormula.toTrace, TraceFormula.termMetas] using
+        b.mem_termMetas_of_mem_freeTermMetas h.1
+  | .allT _ b, _, h | .exT _ b, _, h => by
+      simpa [NNFFormula.termMetas, NNFFormula.toTrace, TraceFormula.termMetas] using
+        b.mem_termMetas_of_mem_freeTermMetas (by simpa [NNFFormula.freeTermMetas] using h)
+
+/-- **A free metavariable of a constraint is one of its metavariables.** -/
+theorem Constraint.mem_termMetas_of_mem_freeMetas {c : Constraint Sig} {m : TermMetaId}
+    (h : m ∈ c.freeMetas) : m ∈ c.termMetas := by
+  cases c with
+  | formula φ | solved φ => exact φ.mem_termMetas_of_mem_freeTermMetas h
+  | _ => exact h
+
+/-- **A free metavariable of a constraint is one a renaming substitutes in it**: a parameter of
+a node's rule is below its parameter ceiling. -/
+theorem Constraint.mem_renamedMetas_of_mem_freeMetas {c : Constraint Sig} {m : TermMetaId}
+    (h : m ∈ c.freeMetas) : m ∈ c.renamedMetas := by
+  cases c with
+  | node s n =>
+      simp only [Constraint.freeMetas, Constraint.termMetas, Node.metas, List.mem_flatMap] at h
+      obtain ⟨x, hx, hm⟩ := h
+      simp only [Constraint.renamedMetas, List.mem_flatMap, List.mem_range]
+      exact ⟨x.val, Node.lt_paramCeil hx, hm⟩
+  | _ => exact h
+
+theorem mem_goalMetas {goal : Ctx Sig} {m : TermMetaId} :
+    m ∈ goalMetas goal ↔ (∃ c ∈ goal, m ∈ c.renamedMetas) ∧ m.val < ctxTermCeil goal := by
+  simp [goalMetas]
+
+/-- **A metavariable of the goal is below its ceiling.** -/
+theorem lt_ctxTermCeil_of_mem_goalMetas {goal : Ctx Sig} {m : TermMetaId}
+    (h : m ∈ goalMetas goal) : m.val < ctxTermCeil goal :=
+  (mem_goalMetas.mp h).2
+
+/-- **A metavariable a constraint of the goal has free is one of the goal's.** -/
+theorem mem_goalMetas_of_free {goal : Ctx Sig} {c : Constraint Sig} (hc : c ∈ goal)
+    {m : TermMetaId} (hm : m ∈ c.freeMetas) : m ∈ goalMetas goal :=
+  mem_goalMetas.mpr ⟨⟨c, hc, Constraint.mem_renamedMetas_of_mem_freeMetas hm⟩,
+    le_ctxTermCeil_of_mem hc (Constraint.mem_termMetas_of_mem_freeMetas hm)⟩
+
+/-- **A metavariable of the goal is the use's pattern** at a use. -/
+theorem useSubst_of_mem {θ : TermMetaId → Sig.GTermPattern} {goal : List TermMetaId} {cU : Nat}
+    {m : TermMetaId} (h : m ∈ goal) : useSubst θ goal cU m = θ m := ite_eq_left h
+
+/-- **Any other metavariable moves up by the supply** at a use. -/
+theorem useSubst_of_not_mem {θ : TermMetaId → Sig.GTermPattern} {goal : List TermMetaId}
+    {cU : Nat} {m : TermMetaId} (h : m ∉ goal) : useSubst θ goal cU m = .metaVar ⟨m.val + cU⟩ :=
+  ite_eq_right h
+
 /-- **The renaming lemma**: a leaf that holds under `tv'`, `iv'`, which give each metavariable of
-the goal (below `a`) the value of the use's pattern `θ` for it under `tvU` and each slot of the
-goal (below `b`) the time point of the use's slot `ς` for it under `ivU`, renamed at the use with
-its local metavariables and slots above `cU` and `sU`, holds together with the using context,
-under valuations that agree with `tvU`, `ivU` below `cU`, `sU`.  The use's patterns and slots are
-below `cU` and `sU`, which are at least the using context's ceilings; the renaming is safe, with
-metavariables `known` of the goal whose patterns have normal-form instances under `tvU`. -/
+the goal (one of `goal`) the value of the use's pattern `θ` for it under `tvU` and each slot of
+the goal (below `b`) the time point of the use's slot `ς` for it under `ivU`, renamed at the use
+with its other metavariables moved up by `cU` and its local slots above `sU`, holds together with
+the using context, under valuations that agree with `tvU`, `ivU` below `cU`, `sU`.  The use's
+patterns and slots are below `cU` and `sU`, which are at least the using context's ceilings; the
+renaming is safe, with metavariables `known` of the goal whose patterns have normal-form
+instances under `tvU`. -/
 theorem leaf_rename_holds {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
-    {use leaf : Ctx Sig} {a b cU sU : Nat} {θ : TermMetaId → Sig.GTermPattern}
+    {use leaf : Ctx Sig} {goal : List TermMetaId} {b cU sU : Nat}
+    {θ : TermMetaId → Sig.GTermPattern}
     {ς : TimeMetaId → TimeMetaId} {tvU tv' : Sig.TermValuation} {ivU iv' : TimeValuation}
     (huse : ∀ c ∈ use, c.holds registry dt tvU ivU π)
     (hcU : ctxTermCeil use ≤ cU) (hsU : ctxSlotCeil use ≤ sU)
-    (hθ : ∀ m : TermMetaId, m.val < a → ∀ y ∈ (θ m).metas, y.val < cU)
+    (hθ : ∀ m ∈ goal, ∀ y ∈ (θ m).metas, y.val < cU)
     (hς : ∀ x : TimeMetaId, x.val < b → (ς x).val < sU)
-    (htv : ∀ m : TermMetaId, m.val < a → tv' m = (θ m).eval tvU)
+    (htv : ∀ m ∈ goal, tv' m = (θ m).eval tvU)
     (hiv : ∀ x : TimeMetaId, x.val < b → iv' x = ivU (ς x))
     (hleaf : ∀ c ∈ leaf, c.holds registry dt tv' iv' π) {known : List TermMetaId}
-    (hknown : ∀ m ∈ known, m.val < a ∧ Irreducible registry.theory (θ m) tvU)
+    (hknown : ∀ m ∈ known, m ∈ goal ∧ Irreducible registry.theory (θ m) tvU)
     (hsafe : ∀ c ∈ leaf,
-      c.renameSafe registry.theory (useSubst θ a cU) (useSlots ς b sU) known = true) :
+      c.renameSafe registry.theory (useSubst θ goal cU) (useSlots ς b sU) known = true) :
     ∃ tvU' ivU', (∀ m : TermMetaId, m.val < cU → tvU' m = tvU m) ∧
       (∀ x : TimeMetaId, x.val < sU → ivU' x = ivU x) ∧
-      ∀ c ∈ leaf.map (Constraint.rename (useSubst θ a cU) (useSlots ς b sU)) ++ use,
+      ∀ c ∈ leaf.map (Constraint.rename (useSubst θ goal cU) (useSlots ς b sU)) ++ use,
         c.holds registry dt tvU' ivU' π := by
-  -- the using context's valuations, with the leaf's local values above its ceilings
-  let tvU' : Sig.TermValuation := fun m => if m.val < cU then tvU m else tv' ⟨m.val - cU + a⟩
+  -- the using context's valuations, with the leaf's values of its other names above `cU`
+  let tvU' : Sig.TermValuation := fun m => if m.val < cU then tvU m else tv' ⟨m.val - cU⟩
   let ivU' : TimeValuation := fun x => if x.val < sU then ivU x else iv' ⟨x.val - sU + b⟩
   have htvU : ∀ m : TermMetaId, m.val < cU → tvU' m = tvU m := fun m hm => by
     simp only [tvU', hm, ↓reduceIte]
   have hivU : ∀ x : TimeMetaId, x.val < sU → ivU' x = ivU x := fun x hx => by
     simp only [ivU', hx, ↓reduceIte]
   -- the composed valuations are the leaf's
-  have hcomp : (fun m => (useSubst θ a cU m).eval tvU') = tv' := by
+  have hcomp : (fun m => (useSubst θ goal cU m).eval tvU') = tv' := by
     funext m
     unfold useSubst
-    by_cases hm : m.val < a
+    by_cases hm : m ∈ goal
     · rw [ite_eq_left hm, htv m hm]
       exact GTermPattern.eval_congr _ fun y hy => htvU y (hθ m hm y hy)
     · rw [ite_eq_right hm, GTermPattern.eval_metaVar]
-      have h₁ : ¬ m.val - a + cU < cU := by omega
-      have h₂ : m.val - a + cU - cU + a = m.val := by omega
+      have h₁ : ¬ m.val + cU < cU := by omega
+      have h₂ : m.val + cU - cU = m.val := by omega
       simp only [tvU', h₁, ↓reduceIte, h₂]
   have hcompT : (fun x => ivU' (useSlots ς b sU x)) = iv' := by
     funext x
@@ -159,7 +230,7 @@ theorem leaf_rename_holds {registry : GRuleRegistry Sig} {dt : GDetailedTrace Si
       have h₂ : x.val - b + sU - sU + b = x.val := by omega
       simp only [ivU', h₁, ↓reduceIte, h₂]
   -- the known metavariables' patterns keep their normal-form instances under `tvU'`
-  have hknown' : ∀ m ∈ known, Irreducible registry.theory (useSubst θ a cU m) tvU' := by
+  have hknown' : ∀ m ∈ known, Irreducible registry.theory (useSubst θ goal cU m) tvU' := by
     intro m hm
     obtain ⟨hma, hirr⟩ := hknown m hm
     unfold useSubst
@@ -177,7 +248,8 @@ theorem leaf_rename_holds {registry : GRuleRegistry Sig} {dt : GDetailedTrace Si
 goal `goal`, with the leaves `leaves`, then on a valid trace the criteria keep, where the using
 context holds under `tvU`, `ivU` with a provider assignment of the trace, and the goal holds
 under the use's patterns `θ` and slots `ς` for its metavariables and slots, some leaf,
-renamed at the use above `cU` and `sU` (at least the using context's ceilings), holds together
+renamed at the use, the goal's names to the use's and the others above `cU` and `sU` (at least
+the using context's ceilings), holds together
 with the using context, under valuations that agree with `tvU`, `ivU` below `cU`, `sU`.  The plan
 checker in the extending form (`checkLeafPlan_extends`), then the renaming lemma
 (`leaf_rename_holds`). -/
@@ -193,17 +265,19 @@ theorem checkLeafPlan_rename (registry : GRuleRegistry Sig) [RegistryEvidence re
     (hcU : ctxTermCeil use ≤ cU) (hsU : ctxSlotCeil use ≤ sU)
     (hθ : ∀ m : TermMetaId, m.val < ctxTermCeil goal → ∀ y ∈ (θ m).metas, y.val < cU)
     (hς : ∀ x : TimeMetaId, x.val < ctxSlotCeil goal → (ς x).val < sU) {known : List TermMetaId}
-    (hknown : ∀ m ∈ known, m.val < ctxTermCeil goal ∧ Irreducible registry.theory (θ m) tvU)
+    (hknown : ∀ m ∈ known, m ∈ goalMetas goal ∧ Irreducible registry.theory (θ m) tvU)
     (hsafe : ∀ leaf ∈ leaves, ∀ c ∈ leaf, c.renameSafe registry.theory
-      (useSubst θ (ctxTermCeil goal) cU) (useSlots ς (ctxSlotCeil goal) sU) known = true) :
+      (useSubst θ (goalMetas goal) cU) (useSlots ς (ctxSlotCeil goal) sU) known = true) :
     ∃ leaf ∈ leaves, ∃ tvU' ivU', (∀ m : TermMetaId, m.val < cU → tvU' m = tvU m) ∧
       (∀ x : TimeMetaId, x.val < sU → ivU' x = ivU x) ∧
-      ∀ c ∈ leaf.map (Constraint.rename (useSubst θ (ctxTermCeil goal) cU)
+      ∀ c ∈ leaf.map (Constraint.rename (useSubst θ (goalMetas goal) cU)
           (useSlots ς (ctxSlotCeil goal) sU)) ++ use,
         c.holds registry dt tvU' ivU' π := by
   obtain ⟨leaf, hleaf, tv', iv', htv, hiv, hholds⟩ :=
     checkLeafPlan_extends registry R hv hn hπ hchk hgoal
   exact ⟨leaf, hleaf,
-    leaf_rename_holds huse hcU hsU hθ hς htv hiv hholds hknown (hsafe leaf hleaf)⟩
+    leaf_rename_holds huse hcU hsU (fun m hm => hθ m (lt_ctxTermCeil_of_mem_goalMetas hm)) hς
+      (fun m hm => htv m (lt_ctxTermCeil_of_mem_goalMetas hm)) hiv hholds hknown
+      (hsafe leaf hleaf)⟩
 
 end Tamalean.Core.Refutation.Checker

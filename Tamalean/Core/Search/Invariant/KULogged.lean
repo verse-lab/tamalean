@@ -311,7 +311,7 @@ theorem kuLoggedIn_caseAt (registry : GRuleRegistry Sig) [RegistryEvidence regis
         fun c => !(g.goal.map (g.renameAt next u)).contains c && !c.isSolved) ++ ctx)
       ((leaf.map (g.renameAt next u)).filter
         fun c => !(g.goal.map (g.renameAt next u)).contains c && !c.isSolved) := by
-  set σ := useSubst u.termOf (ctxTermCeil g.goal) next.term
+  set σ := useSubst u.termOf (goalMetas g.goal) next.term
   set ρ := useSlots u.slotOf (ctxSlotCeil g.goal) next.slot
   have hren : ∀ c, g.renameAt next u c = c.rename σ ρ := fun _ => rfl
   intro s n₁ hn₁

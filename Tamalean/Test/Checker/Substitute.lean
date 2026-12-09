@@ -392,23 +392,23 @@ abbrev gotKey : TraceFormula S :=
   tamarinFormula All X #i. Got(X) @ #i ==> Ex x #j. Sent(x) @ #j & X = exp("g", x)
 
 /-! **Step by step.**  After the premise `Msg(?0)` is solved the context has the definition
-`'g'^?2 = ?0`, and the applicable step is its substitution, which bare `chase` takes; the kernel
+`'g'^?3 = ?0`, and the applicable step is its substitution, which bare `chase` takes; the kernel
 re-derives it (`checkReductionR_step`).  It replaces `?0` under the binders of the negated goal
 too, `∀ x #j. ¬Sent(x) @ #j ∨ ?0 ≠ 'g'^x`, whose instance at the `Send` step then closes the
 goal. -/
 
 /--
 info: applicable steps (bare `chase` applies the first):
-  1. `chase` — substitute exp($g, ?2) for ?0, which the context defines so
+  1. `chase` — substitute exp($g, ?3) for ?0, which the context defines so
 ---
 info: Applicable steps:
-  [apply] chase -- substitute exp($g, ?2) for ?0, which the context defines so
+  [apply] chase -- substitute exp($g, ?3) for ?0, which the context defines so
 ---
 info: applicable steps (bare `chase` applies the first):
-  1. `chase` — instantiate (∀?1. (∀#1. (¬Sent(?1) @ #1 ∨ exp($g, ?2) ≠ exp($g, ?1)))) with ?1 ↦ ?2, #1 ↦ #2 — closes this goal
+  1. `chase` — instantiate (∀?1. (∀#1. (¬Sent(?1) @ #1 ∨ exp($g, ?3) ≠ exp($g, ?1)))) with ?1 ↦ ?3, #1 ↦ #2 — closes this goal
 ---
 info: Applicable steps:
-  [apply] chase -- instantiate (∀?1. (∀#1. (¬Sent(?1) @ #1 ∨ exp($g, ?2) ≠ exp($g, ?1)))) with ?1 ↦ ?2, #1 ↦ #2 — closes this goal
+  [apply] chase -- instantiate (∀?1. (∀#1. (¬Sent(?1) @ #1 ∨ exp($g, ?3) ≠ exp($g, ?1)))) with ?1 ↦ ?3, #1 ↦ #2 — closes this goal
 -/
 #guard_msgs in
 example : ModuloTheory.Holds registry gotKey := by

@@ -225,9 +225,9 @@ theorem normalConditions_keeps (registry : GRuleRegistry Sig) [RegistryEvidence 
     have hσ : ∀ q : Sig.GTermPattern,
         (q.metas.all fun m => (knownMetasAt g.goal ctx u.termOf).contains m ||
           evalNormal registry.theory
-            (useSubst u.termOf (ctxTermCeil g.goal) n.term m)) = true →
+            (useSubst u.termOf (goalMetas g.goal) n.term m)) = true →
         ∀ m ∈ q.metas, evalNormal registry.theory
-          (useSubst u.termOf (ctxTermCeil g.goal) n.term m) = true := by
+          (useSubst u.termOf (goalMetas g.goal) n.term m) = true := by
       intro q hq m hm
       rcases Bool.or_eq_true _ _ ▸ List.all_eq_true.mp hq m hm with hk | he
       · unfold useSubst

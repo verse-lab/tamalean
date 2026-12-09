@@ -341,7 +341,7 @@ example : entry.casesAt? registry (Supply.ofCtx useCtx) useCtx use = some useCas
 -- The goal's names are the use's, the local ones are above the supply, and the goal's own
 -- action is not added again.
 #guard useCases.map (fun c => (c.1, render c.2)) ==
-  [(⟨6, 4⟩, ["the step irecv(?5) at #3", "the chain from conclusion 0 at #3 to premise 0 at #2",
+  [(⟨8, 4⟩, ["the step irecv(?7) at #3", "the chain from conclusion 0 at #3 to premise 0 at #2",
       "the step coerce(senc(?3, ?4)) at #2", "KU(senc(?3, ?4)) @ #2", "KU(?3) @ #1"]),
     (⟨5, 6⟩, ["the step ku_senc(?3, ?4) at #2", "KU(?3) @ #3", "#3 < #2", "KU(?4) @ #5",
       "#5 < #2", "KU(senc(?3, ?4)) @ #2", "KU(?3) @ #1"])]
