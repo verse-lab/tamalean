@@ -8,10 +8,11 @@ public import Tamalean.Core.Textbook.Requirements
 Two simulations, each step by step, keeping the labels without `KU` actions (`kuFreeLabels`):
 
 * **textbook → full** (`TextbookAttacker.simulate_textbook`): every step of the textbook registry
-  becomes steps of the full registry.  A protocol step, `fr` and `send` (Tamarin's `isend`) are the
-  same steps; `recv` becomes `irecv` followed by `coerce`; `pub`, `fresh` and an application of a
-  symbol become `pub`, `gen_fresh` and the full registry's construction rule of the symbol (it has
-  one for every symbol: the registry's for a constructor, its own for a destructor).  The textbook
+  becomes steps of the full registry.  A protocol step and `fr` are the same steps, and `send`
+  becomes the full registry's `isend`, with the same action; `recv` becomes `irecv` followed by
+  `coerce`; `pub`, `fresh` and an application of a symbol become `pub`, `gen_fresh` and the full
+  registry's construction rule of the symbol (it has one for every symbol: the registry's for a
+  constructor, its own for a destructor).  The textbook
   attacker's knowledge `K(t)` is the split attacker's `KU(t)` (`TextbookAttacker.toSplit`).  Over a
   union, taking a union apart needs more (`Unions.lean`).
 * **full → textbook** (`TextbookAttacker.simulate_full`): every step of the full registry becomes
@@ -312,7 +313,7 @@ theorem simulate_textbook_step_of (hok : Ok registry E) {sT sT' sF : GState Sig}
         (by simp [GStep.conclusion, AttackerRules.fr]) rfl
     · obtain ⟨blk, sF', h, hrel', -, hlab⟩ := simulate_recv hok ht hrel
       exact ⟨blk, sF', h, hrel', hlab⟩
-    · -- `send`: Tamarin's `isend`
+    · -- `send`: the full registry's `isend`
       exact one ⟨AttackerRules.isend Sig, v, registry.theory⟩ (hfull _ hok.isend) rfl
         (by intro c hc; simp [AttackerRules.isend] at hc)
         (by simp [GStep.premise, send, AttackerRules.isend, evalT_KU'])

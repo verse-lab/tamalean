@@ -6,10 +6,10 @@ public import Tamalean.Core.Normalized.ModuloTheorySound
 /-!
 # The textbook attacker
 
-The top layer of Tamalean's semantics.  The attacker of Tamarin's specification-level semantics
-has one knowledge fact `K`, and rules that receive every sent message, send every known message,
-know every public name and every fresh name it draws, and apply any function symbol to known
-messages (Schmidt, Meier, Cremers, Basin, CSF 2012, the message deduction rules `MD`):
+The top layer of Tamalean's semantics: the attacker of the message deduction rules `MD` of
+Tamarin's publications (Schmidt, Meier, Cremers, Basin, CSF 2012).  It has one knowledge fact `K`,
+and rules that receive every sent message, send every known message, know every public name and
+every fresh name drawn, apply any function symbol to known messages, and take a union apart:
 
     Out(x)                 --[]->      K(x)
     K(x)                   --[K(x)]->  In(x)
@@ -18,6 +18,17 @@ messages (Schmidt, Meier, Cremers, Basin, CSF 2012, the message deduction rules 
     K(x₁), …, K(xₙ)        --[]->      K(f(x₁, …, xₙ))     for every function symbol f
     K(x ++ y)              --[]->      K(x)                for a union ++ of the model
 
+The rules of CSF 2012 have no union, and so no rule that takes one apart; this rule only makes the
+attacker stronger.
+
+Tamarin's implementation does not use these rules.  It has no fact `K` (its knowledge facts are
+`KUFact` and `KDFact`, `lib/theory/src/Theory/Model/Fact.hs`:137-148): it splits the attacker's
+knowledge into `KU` and `KD`, the split attacker of the layer below (`specialIntruderRules`,
+`lib/theory/src/Theory/Tools/IntruderRules.hs`:88-96).  `K(x)` is there only the action of `isend`,
+`[!KU(x)] --[K(x)]-> [In(x)]`, which its manual calls "Tamarin's built-in message deduction rule"
+(`manual/src/007_property-specification.md`:148).  That action is the one lemmas read, here as
+there.
+
 Every function symbol is an uninterpreted symbol of its arity, and the attacker applies each
 alike; what an application means is the equations' business: modulo them, `sdec(senc(m, k), k)`
 is `m`, and `(x ⊕ y) ⊕ y` is `x`.  Freshness is the default attacker's `fr`, with its built-in
@@ -25,10 +36,12 @@ is `m`, and `(x ⊕ y) ⊕ y` is `x`.  Freshness is the default attacker's `fr`,
 the action lemmas read.
 
 **Taking a union apart.**  No application yields a part of a union, so a model over multiset union
-(`builtins: multiset`) gives the attacker one more rule per union symbol, Tamarin's `d_union` over
-`K` (`multisetIntruderRules`, `lib/theory/src/Theory/Tools/IntruderRules.hs`:386-399): he learns
-`~s` from `~s ++ 'a'`.  Its premise is matched modulo the equations, so `x` is any non-empty proper
-sub-multiset of a union he knows; the union is commutative, so one rule takes out `y` too.
+(`builtins: multiset`) gives the attacker one more rule per union symbol: he learns `~s` from
+`~s ++ 'a'`.  The split attacker of Tamarin's implementation has the same rule over `KD`,
+`d_union`, `[!KD(x ++ y)] --> [!KD(x)]` (`multisetIntruderRules`,
+`lib/theory/src/Theory/Tools/IntruderRules.hs`:386-399).  Its premise is matched modulo the
+equations, so `x` is any non-empty proper sub-multiset of a union he knows; the union is
+commutative, so one rule takes out `y` too.
 
 **The layers.**  Lemmas mean what they mean against this attacker, over traces modulo the model's
 equations (`ModuloTheory.Holds registry.textbook φ`).  Below it are the split attacker's traces
@@ -65,10 +78,10 @@ variable (Sig : GProtocolSignature)
 
 /-! ## The knowledge fact -/
 
-/-- **The textbook attacker's knowledge fact, as a pattern**: Tamarin's `K(p)`. -/
+/-- **The textbook attacker's knowledge fact, as a pattern**: `MD`'s `K(p)`. -/
 def know (p : Sig.GTermPattern) : GFactPattern Sig := .K p
 
-/-- **The textbook attacker's knowledge fact**: Tamarin's `K(t)`. -/
+/-- **The textbook attacker's knowledge fact**: `MD`'s `K(t)`. -/
 def knowFact (t : Sig.GTerm) : GFact Sig := .K t
 
 /-- **The split attacker's fact for a fact of the textbook attacker**: `KU(t)` for `K(t)`, every
@@ -153,7 +166,8 @@ def recv : GLawfulProtocolRule Sig where
 
 open AttackerRules in
 /-- `[K(x)] --[K(x)]-> [In(x)]`: the attacker sends every message he knows, and the action `K`
-records it, as Tamarin's `isend`. -/
+records it, as in `MD`.  Tamarin's implementation logs the same action in its `isend`,
+`[!KU(x)] --[K(x)]-> [In(x)]`. -/
 def send : GLawfulProtocolRule Sig where
   rule :=
     { name := "isend"
@@ -246,8 +260,8 @@ theorem mem_rules {lr : GLawfulProtocolRule Sig} :
 
 /-! ## Taking a union apart -/
 
-/-- **The rule that takes a union apart**, at the union symbol `u`: `[K(x ++ y)] --> [K(x)]`, as
-Tamarin's `d_union`.  Silent. -/
+/-- **The rule that takes a union apart**, at the union symbol `u`: `[K(x ++ y)] --> [K(x)]`, the
+counterpart over `K` of the split attacker's `d_union`, `[!KD(x ++ y)] --> [!KD(x)]`.  Silent. -/
 def takeApartRule (u : Sig.FunSym) : GProtocolRule Sig :=
   { name := s!"take_apart_{Sig.funName u}"
     params := [⟨0⟩, ⟨1⟩]
