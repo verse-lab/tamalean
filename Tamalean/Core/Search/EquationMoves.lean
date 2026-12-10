@@ -455,7 +455,8 @@ theorem occursPair_of_unread {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {m :
 /-- **The heads of two patterns clash as `sortedClash` reads them**: one has a head at which the
 carrier normalizes argument-wise, and the other's normal form is never headed so (`headClash`),
 the metavariables the leaf pins to atoms (`atomMetas`) read as atoms. -/
-def HeadsClash (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (a b : Sig.GTermPattern) : Bool :=
+@[expose] def HeadsClash (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (a b : Sig.GTermPattern) :
+    Bool :=
   let defs := ctxDefs registry.theory (readCtx ctx)
   let atoms := closeUnderDefs defs (defs.length + 1) (atomMetas (readCtx ctx))
   headClash registry.theory atoms a b || headClash registry.theory atoms b a
