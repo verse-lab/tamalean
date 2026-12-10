@@ -402,7 +402,7 @@ The tests under `Tamalean/Test` hold many more small models, most of them `.spth
 | Folder | Contents |
 |---|---|
 | `Tamalean/Engine/` | everything the search, the checker and the tactics run, compiled to native code: the syntax, the normalizers, the plan checker, the search, the tactics and the front ends |
-| `Tamalean/Core/` | what a theorem means and why the engine is right: the trace semantics modulo an equational theory, the bridges between the full attacker, every trace and the non-redundant traces, the soundness of the checker and of the sources, and the completeness statements |
+| `Tamalean/Core/` | what a theorem means and why the engine is right: the trace semantics modulo an equational theory, the bridges between the textbook attacker, the full attacker, every trace and the non-redundant traces, the soundness of the checker and of the sources, and the completeness statements |
 | `Tamalean/Theories/` | the certified equational theories: those of the builtins, Diffie–Hellman (`DHGroup`, on top of `DHMonoid`), xor (`Xor`) and multiset union (`Multiset`), and the commutative ring of exponents (`ExpRing`: `+`, `neg`, `zero`, `*`, `one`), which no builtin uses yet |
 | `Tamalean/Examples/` | the examples above; `Native/` holds every proof whose plan or trace compiled code checks (`tamalean.check "native"`): three on MinimalPSK, and the WireGuard example |
 | `Tamalean/Test/` | the tests, one folder per area (`Frontend`, `Spthy`, `Checker`, `Search`, `Tactics`, …) |

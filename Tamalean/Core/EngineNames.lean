@@ -28,6 +28,7 @@ public import Tamalean.Core.Proof.Sources.SourceCasesSound
 public import Tamalean.Core.Search.SolvedFormSound
 public import Tamalean.Core.Proof.Leaves.Lemmas
 public import Tamalean.Core.Textbook.DestructorConstructions.Instance
+public import Tamalean.Core.Textbook.Layers
 public import Tamalean.Core.NonRedundant.RestrictedReuse
 import all Tamalean.Engine.Frontend.DSL
 import all Tamalean.Engine.Frontend.TamarinFile
@@ -67,6 +68,7 @@ meta import Tamalean.Core.Proof.Sources.SourceCasesSound
 meta import Tamalean.Core.Search.SolvedFormSound
 meta import Tamalean.Core.Proof.Leaves.Lemmas
 meta import Tamalean.Core.Textbook.DestructorConstructions.Instance
+meta import Tamalean.Core.Textbook.Layers
 import Tamalean.Core.Proof.Checker.RenameSound
 import Tamalean.Core.Search.Invariant.GuardedUniversals
 import Tamalean.Core.Search.Invariant.SidesRecorded
@@ -237,6 +239,7 @@ def named : List (Name × Kind) := [
     (`Tamalean.Core.GRuleRegistry.actionAtIdx, .definition),
     (`Tamalean.Core.GRuleRegistry.actionAtIdx_eq, .theorem),
     (`Tamalean.Core.GRuleRegistry.frFromFresh_of_B, .theorem),
+    (`Tamalean.Core.GRuleRegistry.textbook, .definition),
     (`Tamalean.Core.GRuleRegistry.withDestructorConstructions, .definition),
     (`Tamalean.Core.GStep, .inductive),
     (`Tamalean.Core.GStep.lawfulRule, .definition),
@@ -319,6 +322,9 @@ def named : List (Name × Kind) := [
     (`Tamalean.Core.ReusableLemma.ofFullAttacker, .definition),
     (`Tamalean.Core.ReusableLemma.ofFullAttacker_holds, .theorem),
     (`Tamalean.Core.ReusableLemma.ofHolds, .definition),
+    (`Tamalean.Core.ReusableLemma.ofTextbook, .definition),
+    (`Tamalean.Core.ReusableLemma.ofTextbook_holds, .theorem),
+    (`Tamalean.Core.ReusableLemma.ofTextbookUnder, .definition),
     (`Tamalean.Core.ReusableLemma.ofHolds_holds, .theorem),
     (`Tamalean.Core.ReusableLemma.ofModuloHolds, .definition),
     (`Tamalean.Core.ReusableLemma.ofModuloHolds_holds, .theorem),
@@ -330,6 +336,15 @@ def named : List (Name × Kind) := [
     (`Tamalean.Core.ReusableLemma.ofHoldsNonRedundant_holdsOn, .theorem),
     (`Tamalean.Core.CertifiedLemmaOn, .inductive),
     (`Tamalean.Core.CertifiedLemmaOn.holdsOn, .theorem),
+    (`Tamalean.Core.TextbookAttacker.holdsNormalized_iff, .theorem),
+    (`Tamalean.Core.TextbookAttacker.holds_iff, .theorem),
+    (`Tamalean.Core.TextbookAttacker.not_holdsNormalized_of_not_holds, .theorem),
+    (`Tamalean.Core.TextbookAttacker.not_holds_of_not_moduloHolds, .theorem),
+    (`Tamalean.Core.TextbookAttacker.satNormalized_of_sat, .theorem),
+    (`Tamalean.Core.TextbookAttacker.sat_of_moduloSat, .theorem),
+    (`Tamalean.Core.TextbookDiagnostic, .inductive),
+    (`Tamalean.Core.TextbookDiagnostic.why, .definition),
+    (`Tamalean.Core.TextbookRequirements, .inductive),
     (`Tamalean.Core.TraceFormula.Holds, .definition),
     (`Tamalean.Core.TraceFormula.HoldsE, .definition),
     (`Tamalean.Core.TraceFormula.HoldsNonRedundant, .definition),

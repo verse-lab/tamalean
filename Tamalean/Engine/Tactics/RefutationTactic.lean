@@ -720,6 +720,14 @@ declares) and the formula is stuck-invariant (`TraceFormula.stuckInvariantB`, de
 kernel).  From there it is entered as above.  Where that bridge does not apply, the entry fails,
 before any search, and names the part that fails (`fullAttackerRejection`).
 
+A lemma stated against the **textbook attacker** (`ModuloTheory.Holds registry.textbook φ`, or
+`TraceFormula.Holds` over it) is taken to the registry's normalized traces in the same way
+(`enterTextbook`): through `TextbookAttacker.holds_iff` (`holdsNormalized_iff` over normalized
+traces), which applies when the model has the requirements of the bridge (a
+`TextbookRequirements` instance, which the frontend declares) and the formula is stuck-invariant.
+Where it does not apply, the entry fails before any search and names the part that fails
+(`textbookRejection`).
+
 Which traces a goal is refuted over follows from the tactic, never from a plan. -/
 
 /-- A property goal's statement, as the tactics read it. -/
@@ -998,22 +1006,29 @@ private def missingRequirements (base : Expr) : MetaM String := do
     `FullAttackerRequirements` instance, which the frontend declares for every model whose \
     `DestructorConstructions.Requirements` the kernel decides)"
 
-/-- The first condition of the bridge to the full attacker that the formula `φ`, which is not
-stuck-invariant (`TraceFormula.stuckInvariantB`), fails: one of the bridge to non-redundant traces
-(`notBridgeable`), then a destructor in a term, then a quantifier over public names. -/
-private def notStuckInvariant (φ : Expr) : MetaM FullAttackerObstacle := do
+/-- The first condition of a bridge that takes stuck-invariant formulas
+(`TraceFormula.stuckInvariantB`) that the formula `φ`, which is not, fails, for a lemma stated
+against `attacker`: one of the bridge to non-redundant traces (`notBridgeable`), with `false`,
+then a destructor in a term, then a quantifier over public names, with `true`. -/
+private def stuckInvariantFailure (φ : Expr) (attacker : String) : MetaM (String × Bool) := do
   unless ← kernelTrue (← mkAppM ``TraceFormula.bridgeableB #[φ]) do
-    return .formula (← notBridgeable φ) false
+    return (← notBridgeable φ, false)
   unless ← kernelTrue (← mkAppM ``TraceFormula.constructorOnly #[φ]) do
     let names := (← destructorNames φ).map (s!"`{·}`")
     let which := match names with
       | [] => "a destructor"
       | [n] => s!"the destructor {n}"
       | ns => s!"the destructors {", ".intercalate ns}"
-    return .formula s!"a term of its formula applies {which}, and against the full attacker \
-      such a term can be stuck" true
-  return .formula "its formula has a message quantifier over public names (`$x`), which tells \
-    a stuck term from the public name the bridge swaps it with" true
+    return (s!"a term of its formula applies {which}, and against {attacker} such a term can be \
+      stuck", true)
+  return ("its formula has a message quantifier over public names (`$x`), which tells a stuck \
+    term from the public name the bridge swaps it with", true)
+
+/-- The first condition of the bridge to the full attacker that the formula `φ`, which is not
+stuck-invariant (`TraceFormula.stuckInvariantB`), fails (`stuckInvariantFailure`). -/
+private def notStuckInvariant (φ : Expr) : MetaM FullAttackerObstacle := do
+  let (why, bridgeable) ← stuckInvariantFailure φ "the full attacker"
+  return .formula why bridgeable
 
 /-- **The gate of the bridge to the full attacker**, for a lemma against the full attacker of
 `base` with formula `φ`: the proofs the bridge takes (the model's requirements, from its
@@ -1078,6 +1093,97 @@ def enterFullAttacker (tactic : String) (overEveryTrace : Bool) (g : MVarId) : M
         then `Tamalean.Core.TraceFormula.holds_withDestructorConstructions_iff
         else `Tamalean.Core.ModuloTheory.holds_withDestructorConstructions_iff
       replaceByMpr g (← mkAppM thm #[hr, hφ])
+
+/-! ### The textbook attacker -/
+
+/-- The registry whose textbook registry `registry` is (`GRuleRegistry.textbook base`), looking
+through reducible definitions, or `none`. -/
+def textbookRegistryBase? (registry : Expr) : MetaM (Option Expr) := do
+  let r ← whnfR (← instantiateMVars registry)
+  if r.isAppOfArity `Tamalean.Core.GRuleRegistry.textbook 2 then
+    return some r.appArg!
+  return none
+
+/-- Why the bridge from the textbook attacker to the split attacker's traces does not take a
+lemma. -/
+inductive TextbookObstacle where
+  /-- The model has no requirements for it; `why` says why (the frontend's diagnostic). -/
+  | model (why : String)
+  /-- The formula is not stuck-invariant; `why` names the condition it fails.  `bridgeable`: it
+  fails only on a destructor or on a quantifier over public names. -/
+  | formula (why : String) (bridgeable : Bool)
+
+/-- What the obstacle says. -/
+def TextbookObstacle.why : TextbookObstacle → String
+  | .model why | .formula why _ => why
+
+/-- Why the model has no requirements for the bridge from its textbook attacker: the frontend's
+diagnostic (`TextbookDiagnostic`), or else that its registry has no instance. -/
+def missingTextbookRequirements (base : Expr) : MetaM String := do
+  if let some inst ← synthInstance? (← mkAppM `Tamalean.Core.TextbookDiagnostic #[base]) then
+    if let some why ← kernelString?
+        (← mkAppOptM `Tamalean.Core.TextbookDiagnostic.why #[none, some base, some inst]) then
+      return why
+  return "the model has no requirements for it (its registry has no `TextbookRequirements` \
+    instance, which the frontend declares for every model that meets them)"
+
+/-- The model's `TextbookRequirements` instance, if it has one (and a `ModuloTheory` instance,
+which the class takes). -/
+def textbookRequirements? (base : Expr) : MetaM (Option Expr) := do
+  -- the class's `ModuloTheory` argument comes after the registry: `mkAppOptM` synthesizes it
+  try synthInstance? (← mkAppOptM `Tamalean.Core.TextbookRequirements #[none, some base, none])
+  catch _ => return none
+
+/-- **The gate of the bridge from the textbook attacker to the split attacker's traces**, for a
+lemma against the textbook attacker of `base` with formula `φ`: the proof the bridge takes,
+`φ.stuckInvariantB = true` by `rfl`, which the kernel checks (the model's requirements are its
+`TextbookRequirements` instance, which the bridge's theorems find), or why it does not apply.  The
+model is asked first: without requirements it takes no lemma at all. -/
+def textbookBridge? (base φ : Expr) : MetaM (Except TextbookObstacle Expr) := do
+  let some _ ← textbookRequirements? base
+    | return .error (.model (← missingTextbookRequirements base))
+  let stuckInvariant ← mkAppM ``TraceFormula.stuckInvariantB #[φ]
+  unless ← kernelTrue stuckInvariant do
+    let (why, bridgeable) ← stuckInvariantFailure φ "the textbook attacker"
+    return .error (.formula why bridgeable)
+  return .ok (← mkExpectedTypeHint (← mkEqRefl (mkConst ``Bool.true))
+    (← mkEq stuckInvariant (mkConst ``Bool.true)))
+
+/-- **The error of an entry the bridge from the textbook attacker does not apply to**, for
+`tactic`, with the ways forward: a lemma the bridge does not take is stated below the textbook
+attacker, over the split attacker's non-redundant traces (where Tamarin's lemmas on `KU` belong)
+or over every trace of the split attacker. -/
+def textbookRejection (tactic : String) (o : TextbookObstacle) : MessageData :=
+  let head := m!"{tactic}: this lemma is stated against the textbook attacker \
+    (`registry.textbook`), and the bridge to the split attacker's traces, where `{tactic}` \
+    works, does not apply to it: {o.why}.\n"
+  match o with
+  | .model _ => head ++ m!"State the lemma over the split attacker's traces \
+      (`TraceFormula.Holds registry φ`), and prove it there with `{tactic}`."
+  | .formula _ true => head ++ m!"Tamarin's wellformedness check rejects such a lemma too."
+  | .formula _ false => head ++ m!"State the lemma below the textbook attacker: over the split \
+      attacker's non-redundant traces (`ModuloTheory.HoldsNonRedundant registry φ`), where a \
+      lemma on `KU` belongs, or over every trace of the split attacker \
+      (`TraceFormula.Holds registry φ`), and prove it there with `certify_all_traces`."
+
+/-- **Take a lemma against the textbook attacker to the split attacker's traces**:
+`ModuloTheory.Holds registry.textbook φ` becomes `TraceFormula.Holds registry φ` through
+`TextbookAttacker.holds_iff`, and `TraceFormula.Holds registry.textbook φ` becomes the same
+through `TextbookAttacker.holdsNormalized_iff`, where the gate lets it (`textbookBridge?`); where
+it does not, the goal is refused (`textbookRejection`).  Every other goal is returned as it
+is. -/
+def enterTextbook (tactic : String) (g : MVarId) : MetaM MVarId := do
+  let (registry, φ, normalized) ← match ← readStatement (← g.getType) with
+    | .holds (some registry) φ => pure (registry, φ, false)
+    | .holdsNormalized registry φ => pure (registry, φ, true)
+    | _ => return g
+  let some base ← textbookRegistryBase? registry | return g
+  match ← textbookBridge? base φ with
+  | .error o => throwError (textbookRejection tactic o)
+  | .ok hφ =>
+      let thm := if normalized then `Tamalean.Core.TextbookAttacker.holdsNormalized_iff
+        else `Tamalean.Core.TextbookAttacker.holds_iff
+      replaceByMpr g (← mkAppOptM thm #[none, some base, none, some φ, none, some hφ])
 
 /-- **How an entry over non-redundant traces takes a lemma over every trace.** -/
 inductive AllTracesEntry where
@@ -1273,12 +1379,14 @@ the bridge, where it applies, and an error that says what to do where it does no
 a goal is entered over"); over every trace (`overEveryTrace`, for `certify_all_traces`),
 `φ.Holds registry`, `ModuloTheory.Holds registry φ` through `ModuloTheory.holds_iff`, which is
 where the registry's faithfulness to its equations is spent.  A lemma against the full attacker is
-taken to the registry's attacker first (`enterFullAttacker`), and a lemma under restrictions is first
-the lemma of one formula (`enterRestrictions`). -/
+taken to the registry's attacker first (`enterFullAttacker`), one against the textbook attacker to
+the registry's normalized traces (`enterTextbook`), and a lemma under restrictions is first the
+lemma of one formula (`enterRestrictions`). -/
 def checkerGoal (tactic : String) (overEveryTrace : Bool) (g : MVarId)
     (entry : AllTracesEntry := .refuse) : Lean.Elab.Tactic.TacticM MVarId := do
   let g ← enterRestrictions g
   let g ← enterFullAttacker tactic (overEveryTrace || entry != .refuse) g
+  let g ← enterTextbook tactic g
   unless overEveryTrace do
     return ← nonRedundantTarget tactic entry g (← readStatement (← g.getType))
   -- a goal stated by name (the `abbrev` a `.spthy` lemma becomes) is first unfolded to the

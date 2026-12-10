@@ -321,11 +321,13 @@ def searchCriteria : MetaM Expr := do
 /-- The constructors that make a lemma from its proof under restrictions
 (`RestrictedReuse.lean`), with their number of arguments; the proof is the sixth. -/
 private def restrictedConstructors : List Name :=
-  [`Tamalean.Core.ReusableLemma.ofHoldsUnder, `Tamalean.Core.ReusableLemma.ofFullAttackerUnder]
+  [`Tamalean.Core.ReusableLemma.ofHoldsUnder, `Tamalean.Core.ReusableLemma.ofFullAttackerUnder,
+    `Tamalean.Core.ReusableLemma.ofTextbookUnder]
 
 /-- **The proof of a lemma proved under restrictions**: for `e`, or its definition unfolded at
-most `fuel` times, `ReusableLemma.ofHoldsUnder h` or `ofFullAttackerUnder h`, the proof `h` of
-`ModuloTheory.HoldsUnder registry Rs ψ`; `none` for any other lemma. -/
+most `fuel` times, `ReusableLemma.ofHoldsUnder h`, `ofFullAttackerUnder h` or
+`ofTextbookUnder h`, the proof `h` of `ModuloTheory.HoldsUnder registry Rs ψ`; `none` for any other
+lemma. -/
 partial def restrictedLemma? (e : Expr) (fuel : Nat := 8) : MetaM (Option Expr) := do
   let e ← instantiateMVars e
   if restrictedConstructors.any e.getAppFn.isConstOf && e.getAppNumArgs == 7 then
@@ -455,7 +457,8 @@ private def lemmaConstructors : List (Name × Name) :=
   [(`Tamalean.Core.ReusableLemma.ofHolds, `Tamalean.Core.ReusableLemma.ofHolds_holds),
     (`Tamalean.Core.ReusableLemma.ofModuloHolds, `Tamalean.Core.ReusableLemma.ofModuloHolds_holds),
     (`Tamalean.Core.ReusableLemma.ofFullAttacker,
-      `Tamalean.Core.ReusableLemma.ofFullAttacker_holds)]
+      `Tamalean.Core.ReusableLemma.ofFullAttacker_holds),
+    (`Tamalean.Core.ReusableLemma.ofTextbook, `Tamalean.Core.ReusableLemma.ofTextbook_holds)]
 
 /-- A proof that the lemma `e` holds, from an instance of `CertifiedLemma` or from the constructor
 it is made by (`lemmaConstructors`), unfolding its definition at most `fuel` times. -/
@@ -503,8 +506,9 @@ def lemmaCertificate (L : Expr) : MetaM Expr := do
         by its theorem (`source_table with [thm]`); `certify_all_traces`, which refutes over \
         every trace, cannot use it, nor can a goal `refute_enter` entered over every trace."
     throwError "reuse: no certificate for the lemma{indentExpr L}\n\
-      Make it with `ReusableLemma.ofFullAttacker` from its proof against the full attacker \
-      (`ofModuloHolds` or `ofHolds` from one against the registry's), or register \
+      Make it with `ReusableLemma.ofTextbook` from its proof against the textbook attacker \
+      (`ofFullAttacker` from one against the full attacker, `ofModuloHolds` or `ofHolds` from one \
+      against the registry's), or register \
       `instance : CertifiedLemma <lemma> := ⟨<proof that it holds>⟩`."
   -- the certificate of the unfolded lemma, stated for `L`
   mkExpectedTypeHint pf (← mkAppM `Tamalean.Core.ReusableLemma.Holds #[L])
@@ -525,7 +529,7 @@ def lemmaCertificateOn (R L : Expr) : MetaM Expr := do
     throwError "reuse: the lemma{indentExpr L}\nis seeded as one that holds on the traces the \
       criteria keep, and this goal is refuted over every trace (`refute_enter` entered it so): \
       it takes a lemma that holds on every trace, seeded with `with` or `reuse` (`ofHolds`, \
-      `ofModuloHolds`, `ofFullAttacker`)."
+      `ofModuloHolds`, `ofFullAttacker`, `ofTextbook`)."
   let pf ← match ← lemmaCertificateOn? NR L 8 with
     | some pf => pure pf
     | none => match ← lemmaCertificate? L 8 with
@@ -2934,6 +2938,52 @@ def liftFullAttackerWitness (goal : Witness.Tactic.WitnessGoal) :
     replaceMainGoal [m.mvarId!]
     return ({ goal with registry := base, inst? }, some base)
 
+/-- **A goal a trace proves against the textbook attacker, from the same goal against the
+registry's attacker**: for a goal over `registry.textbook`, the main goal is closed by the one-way
+bridge (`TextbookAttacker.sat_of_moduloSat`, `TextbookAttacker.not_holds_of_not_moduloHolds`, and
+over normalized traces `satNormalized_of_sat`, `not_holdsNormalized_of_not_holds`), applied to a new
+main goal, the same statement over `registry`.  The bridge asks the model's requirements
+(`TextbookRequirements`) and a bridgeable formula (no `KU`, time points guarded, closed); without
+them the goal is refused here, before any search.  Returns the goal that new one is, and
+`registry`; any other goal is left as it is, with `none`. -/
+def liftTextbookWitness (goal : Witness.Tactic.WitnessGoal) :
+    TacticM (Witness.Tactic.WitnessGoal × Option Expr) := do
+  let some base ← textbookRegistryBase? goal.registry | return (goal, none)
+  let g ← getMainGoal
+  g.withContext do
+    let φ := if goal.attack then goal.formula.appArg! else goal.formula
+    let what := if goal.attack then "an attack" else "a witness"
+    if (← textbookRequirements? base).isNone then
+      throwError "certify: this goal is stated against the textbook attacker \
+        (`registry.textbook`), and {what} of the registry's attacker is one of the textbook \
+        attacker only for a model with the requirements of the bridge: \
+        {← missingTextbookRequirements base}"
+    let hb ← match ← bridgeableProof? φ with
+      | .ok hb => pure hb
+      | .error why => throwError "certify: this goal is stated against the textbook attacker \
+          (`registry.textbook`), and {what} of the registry's attacker is one of the textbook \
+          attacker only for a formula without `KU`, with its time points guarded, and closed: \
+          {why}.  A trace of the textbook attacker can be supplied with `witness w`."
+    let inst? ← goal.inst?.mapM fun _ => do
+      synthInstance (← mkAppM `Tamalean.Core.ModuloTheory #[base])
+    let (stmt, lift) ← match inst?.isSome, goal.attack with
+      | true, false => pure (← mkAppM `Tamalean.Core.ModuloTheory.Sat #[base, φ],
+          `Tamalean.Core.TextbookAttacker.sat_of_moduloSat)
+      | true, true => pure (mkNot (← mkAppM `Tamalean.Core.ModuloTheory.Holds #[base, φ]),
+          `Tamalean.Core.TextbookAttacker.not_holds_of_not_moduloHolds)
+      | false, false => pure (← mkAppM `Tamalean.Core.TraceFormula.Sat #[base, φ],
+          `Tamalean.Core.TextbookAttacker.satNormalized_of_sat)
+      | false, true => pure (mkNot (← mkAppM `Tamalean.Core.TraceFormula.Holds #[base, φ]),
+          `Tamalean.Core.TextbookAttacker.not_holdsNormalized_of_not_holds)
+    let m ← mkFreshExprSyntheticOpaqueMVar stmt (← g.getTag)
+    let pf ← mkAppM lift #[hb, m]
+    unless ← isDefEq (← g.getType) (← inferType pf) do
+      throwError "certify: the goal against the textbook attacker is not the statement the \
+        bridge proves{indentExpr (← inferType pf)}"
+    g.assign pf
+    replaceMainGoal [m.mvarId!]
+    return ({ goal with registry := base, inst? }, some base)
+
 /-- **`certify` on a goal a trace proves** (`Witness.Tactic.witnessGoal?`,
 `Witness.Tactic.nonRedundantGoal?`): an exists-trace lemma, or the negation of an all-traces
 lemma, over every trace or over non-redundant traces.  The trace is built from the search for a
@@ -2977,7 +3027,9 @@ same goal against the registry's attacker, whose trace is one of the full attack
 inclusion, which needs no condition on the formula (`liftFullAttackerWitness`).  Where the search
 proves that no trace of the registry's attacker will do, that says nothing about the full
 attacker unless the bridge to it applies to the formula (`fullAttackerBridge?`), and the report
-says which.
+says which.  **Against the textbook attacker** (`registry.textbook`) the same, by the one-way
+bridge, which asks a bridgeable formula (`liftTextbookWitness`), and the report reads the gate of
+the bridge both ways (`textbookBridge?`).
 
 The search runs over the goal's registry, a model with ground equations included, as Tamarin
 searches one theory with all of its equations: its sources are the model's own (its table with its
@@ -2988,6 +3040,8 @@ def certifyWitnessCore (goal : Witness.Tactic.WitnessGoal) (usingStx? : Option S
     (logged? : Option (IO.Ref (Array String)) := none) : TacticM Unit := do
   -- a goal against the full attacker is proved from the same goal against the registry's
   let (goal, full) ← liftFullAttackerWitness goal
+  -- and one against the textbook attacker, through the one-way bridge
+  let (goal, textbook) ← liftTextbookWitness goal
   let g ← getMainGoal
   let noun := if goal.attack then "attack" else "witness"
   let sig := (← whnfR (← inferType goal.registry)).getAppArgs[0]!
@@ -3090,6 +3144,11 @@ def certifyWitnessCore (goal : Witness.Tactic.WitnessGoal) (usingStx? : Option S
     match ← fullAttackerBridge? base lemmaφ with
     | .ok _ => pure none
     | .error o => pure (some o)
+  -- against the textbook attacker: whether the bridge from it takes the formula
+  let textbookObstacle? : Option (Option TextbookObstacle) ← textbook.mapM fun base => do
+    match ← textbookBridge? base lemmaφ with
+    | .ok _ => pure none
+    | .error o => pure (some o)
   match outcome with
   | none =>
       if goal.criteria?.isSome then
@@ -3125,6 +3184,28 @@ def certifyWitnessCore (goal : Witness.Tactic.WitnessGoal) (usingStx? : Option S
               applies destructors: the bridge to it does not apply ({o.why}), so a trace in \
               which the attacker applies a destructor may still {does}.  A trace can be \
               supplied with `witness w`."
+      -- against the textbook attacker, where the bridge from it applies too
+      if let some textbookObs? := textbookObstacle? then
+        match textbookObs? with
+        | none =>
+            if goal.attack then
+              throwError "certify: the lemma holds against the textbook attacker: the search \
+                found a proof of it against the registry's attacker, which the bridge from the \
+                textbook attacker carries over, so no trace violates it"
+            else
+              throwError "certify: no trace of the textbook attacker satisfies the formula: the \
+                search found a proof of its negation against the registry's attacker, which the \
+                bridge from the textbook attacker carries over"
+        | some o =>
+            let (noTrace, proved) := if obstacle?.isSome
+              then ("no non-redundant trace", " over non-redundant traces") else ("no trace", "")
+            let (what, does) := if goal.attack then ("a proof of it", "violate the lemma")
+              else ("a proof of its negation", "satisfy the formula")
+            throwError "certify: {noTrace} of the registry's attacker can {does}: the search \
+              found {what}{proved}.  That says nothing about the textbook attacker, which \
+              applies destructors too: the bridge from it does not apply ({o.why}), so a trace \
+              in which the attacker applies a destructor may still {does}.  A trace can be \
+              supplied with `witness w`."
       match obstacle?, goal.attack with
       | none, true =>
           throwError "certify: the lemma holds: the search found a proof of it, so no trace \
@@ -3144,11 +3225,16 @@ def certifyWitnessCore (goal : Witness.Tactic.WitnessGoal) (usingStx? : Option S
             trace may still satisfy the formula.  A trace can be supplied with `witness w`."
   | some (.error msg) =>
       let searchedFor := if goal.attack then "the lemma" else "the formula's negation"
-      let fullNote := match fullObstacle? with
-        | some (some o) => s!"The search ran against the registry's attacker, and the bridge to \
-            the full attacker does not apply ({o.why}): a trace in which the attacker applies a \
-            destructor may still be {if goal.attack then "an attack" else "a witness"}.\n"
-        | _ => ""
+      let fullNote := match fullObstacle?, textbookObstacle? with
+        | some (some o), _ => s!"The search ran against the registry's attacker, and the bridge \
+            to the full attacker does not apply ({o.why}): a trace in which the attacker applies \
+            a destructor may still be {if goal.attack then "an attack" else "a witness"}.\n"
+        | _, some (some o) =>
+            let what := if goal.attack then "an attack" else "a witness"
+            s!"The search ran against the registry's attacker, and the bridge from the textbook \
+              attacker does not apply ({o.why}): a trace in which the attacker applies a \
+              destructor may still be {what}.\n"
+        | _, _ => ""
       throwError "certify: no {noun} trace: the search for a proof of {searchedFor} failed and \
         gave no trace.  Its report:\n{msg}\n{fullNote}\
         (supply the trace by hand with `witness w`.)"
@@ -3711,7 +3797,8 @@ partial def enterReusedUnder (tactic : String) (g : MVarId) (h : Expr) : MetaM M
     throwError "{tactic}: the lemma{indentExpr h}\nis proved over{indentExpr regH}\nand this goal \
       is stated over{indentExpr registry}\nA lemma proved under restrictions is reused on a \
       statement over the same registry: against the full attacker, as a `.spthy` lemma is, make it \
-      with `ReusableLemma.ofFullAttackerUnder`."
+      with `ReusableLemma.ofFullAttackerUnder`, and against the textbook attacker with \
+      `ReusableLemma.ofTextbookUnder`."
   let Rs' := args[n - 2]!
   -- the containment, element by element, for the error
   let rs ← peelList Rs
@@ -3784,7 +3871,9 @@ def enterReusedLemmas (tactic : String) (lemmasStx? : Option Syntax) : TacticM U
       reuseNoRestrictions.any (s.isAppOf ·.1)) then pure #[]
     else do
       let reg := s.getArg! 1
-      let base := (← fullRegistryBase? reg).getD reg
+      let base ← match ← fullRegistryBase? reg with
+        | some b => pure b
+        | none => pure ((← textbookRegistryBase? reg).getD reg)
       let all? ← try some <$> g.withContext (elabLemmasAll base lemmasStx?) catch _ => pure none
       match all? with
       | some all => pure (← splitRestricted all).2

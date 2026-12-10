@@ -462,6 +462,16 @@ application or a direct argument of a symbol at which normalization is argument-
 without an equational builtin, with ground equations, over Diffie-Hellman, over xor and over
 multiset union meet it. For now the reader and the DSL state lemmas on the first internal step
 (below), not on the textbook attacker.
+The bridges from the top layer straight to the middle one and to the bottom one
+(`TextbookAttacker.holds_iff`, `TextbookAttacker.holds_iff_nonRedundant`,
+`Tamalean/Core/Textbook/Layers.lean`) compose these steps for the stuck-invariant formulas, and
+take the model's requirements from one instance, `TextbookRequirements`, which the frontend
+declares for every model that meets them (else a `TextbookDiagnostic` with the reason). Through
+them `certify`, `certify_all_traces` and the step tactics prove a lemma stated against the
+textbook attacker (`ModuloTheory.Holds registry.textbook φ`), and refuse, before any search, one
+whose formula the bridge does not take, `KU` included; a witness or an attack is taken to the
+textbook attacker for every bridgeable formula, and `ReusableLemma.ofTextbook` reuses such a lemma
+(`Tamalean/Test/Textbook/Tactics.lean`).
 
 **Destructor constructions: the full attacker.** Tamarin's attacker has a construction rule for
 every public function symbol, destructors included (`c_sdec`, `c_fst`, …), so it can build stuck

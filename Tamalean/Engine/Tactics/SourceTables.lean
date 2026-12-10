@@ -107,11 +107,12 @@ premise goals is made over any registry: its entries follow protocol facts, and 
 **Seeds.**  A model's raw table is computed from bare goals: it seeds no lemma.  The entries of a
 refined table, of goals asked for or of every goal, are computed with the theorems of `with`
 seeded in front of each goal, in the order listed (`Search.goalSeeds`), each as the lemma its
-statement asks for (`theoremLemmas`: `ReusableLemma.ofHolds`, `ofModuloHolds`, `ofFullAttacker`
-for a lemma over every trace, `ofHoldsNonRedundant` for one over the traces the criteria keep, a
-sources lemma about `KU`, say), so that the unfolding refines a partial deconstruction by their
-instances, as Tamarin refines its raw sources with its sources lemmas.  The kernel checks such an
-entry's plan from the seeds and the goal, and its certificate cites each theorem.  The entries are
+statement asks for (`theoremLemmas`: `ReusableLemma.ofHolds`, `ofModuloHolds`, `ofFullAttacker`,
+`ofTextbook` for a lemma over every trace, `ofHoldsNonRedundant` for one over the traces the
+criteria keep, a sources lemma about `KU`, say), so that the unfolding refines a partial
+deconstruction by their instances, as Tamarin refines its raw sources with its sources lemmas.
+The kernel checks such an entry's plan from the seeds and the goal, and its certificate cites each
+theorem.  The entries are
 certified over the traces the criteria keep, so a lemma over those traces may seed them.  Over
 every trace (`source_table_all_traces … with`) the entries are certified there, and only a lemma
 that holds on every trace seeds them; one over the traces the criteria keep is refused.  The table cites the theorems as they
@@ -393,14 +394,16 @@ the table is for, the constructor that makes a lemma ready to be seeded of it, a
 holds on the traces the criteria keep only. -/
 private structure TheoremLemma where
   registry : Expr
-  /-- `ReusableLemma.ofHolds`, `ofModuloHolds`, `ofFullAttacker` or `ofHoldsNonRedundant`. -/
+  /-- `ReusableLemma.ofHolds`, `ofModuloHolds`, `ofFullAttacker`, `ofTextbook` or
+  `ofHoldsNonRedundant`. -/
   ctor : Name
   nonRedundant : Bool
 
 /-- Read a theorem's statement `ty` (`TheoremLemma`): a statement over every trace
-(`TraceFormula.Holds`, `ModuloTheory.Holds`, against the registry's attacker or against its full
+(`TraceFormula.Holds`, `ModuloTheory.Holds`, against the registry's attacker, against its full
 attacker, `registry.withDestructorConstructions`, whose lemmas hold against the registry's attacker
-too), or over the traces the criteria keep (`TraceFormula.HoldsNonRedundant`,
+too, or against its textbook attacker, `registry.textbook`, whose lemmas with a bridgeable formula
+do), or over the traces the criteria keep (`TraceFormula.HoldsNonRedundant`,
 `ModuloTheory.HoldsNonRedundant`).  A definition that states one, such as a lemma `Lemmas.l` of a
 `.spthy` file, is unfolded, at most `fuel` times.  `none` for any other statement. -/
 private partial def readStatement (ty : Expr) (fuel : Nat := 8) : MetaM (Option TheoremLemma) := do
@@ -412,6 +415,8 @@ private partial def readStatement (ty : Expr) (fuel : Nat := 8) : MetaM (Option 
       let r := (args[1]?.getD ty).consumeMData
       if r.isAppOfArity `Tamalean.Core.GRuleRegistry.withDestructorConstructions 2 then
         return some ⟨r.appArg!, `Tamalean.Core.ReusableLemma.ofFullAttacker, false⟩
+      if r.isAppOfArity `Tamalean.Core.GRuleRegistry.textbook 2 then
+        return some ⟨r.appArg!, `Tamalean.Core.ReusableLemma.ofTextbook, false⟩
       return lemma `Tamalean.Core.ReusableLemma.ofModuloHolds false
   | some `Tamalean.Core.TraceFormula.Holds => return lemma `Tamalean.Core.ReusableLemma.ofHolds false
   | some `Tamalean.Core.ModuloTheory.HoldsNonRedundant
@@ -443,8 +448,8 @@ private def theoremLemmas (theorems : Array Syntax) (registry? : Option Expr)
     let some st ← readStatement ty |
       throwErrorAt thm "source_table: `{thm}` states{indentExpr ty}\nwhich refines no table: \
         a table is refined by a lemma over every trace (`ModuloTheory.Holds`, against the \
-        registry's attacker or its full attacker, as a lemma `Lemmas.l` of a `.spthy` file, or \
-        `TraceFormula.Holds`) or over the traces the criteria keep \
+        registry's attacker, its full attacker or its textbook attacker, as a lemma `Lemmas.l` of \
+        a `.spthy` file, or `TraceFormula.Holds`) or over the traces the criteria keep \
         (`ModuloTheory.HoldsNonRedundant`, `TraceFormula.HoldsNonRedundant`)"
     let registry ← match registry? with
       | none => pure st.registry
@@ -793,10 +798,10 @@ theorem secrecy : Lemmas.secrecy := by certify   -- reads the refined table
 ```
 
 * each theorem is made a lemma ready to be seeded as its statement asks: over every trace
-  (`ModuloTheory.Holds`, against the registry's attacker or its full attacker, as a lemma
-  `Lemmas.l` of a `.spthy` file states it, or `TraceFormula.Holds`; `ReusableLemma.ofModuloHolds`,
-  `ofFullAttacker`, `ofHolds`), or over the traces the criteria keep
-  (`ModuloTheory.HoldsNonRedundant`, `TraceFormula.HoldsNonRedundant`;
+  (`ModuloTheory.Holds`, against the registry's attacker, its full attacker or its textbook
+  attacker, as a lemma `Lemmas.l` of a `.spthy` file states it, or `TraceFormula.Holds`;
+  `ReusableLemma.ofModuloHolds`, `ofFullAttacker`, `ofTextbook`, `ofHolds`), or over the traces
+  the criteria keep (`ModuloTheory.HoldsNonRedundant`, `TraceFormula.HoldsNonRedundant`;
   `ReusableLemma.ofHoldsNonRedundant`), a sources lemma about `KU`, say; a statement given by a
   definition (`Lemmas.l`) is unfolded;
 * the model is the registry the theorems are about, the same for all (else an error names the odd
