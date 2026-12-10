@@ -3,6 +3,7 @@ module
 public import Tamalean.Core.Search.CaseParts
 public import Tamalean.Engine.Proof.Invariants.ExposureCover
 import Tamalean.Core.Search.Invariant.Decompositions
+import Tamalean.Core.Proof.Invariants.ExposureGraphSound
 
 /-!
 # The exposure analysis keeps the invariant of the completeness statements
@@ -66,47 +67,66 @@ theorem concludesKD_of_noKnowledge {R : GLawfulProtocolRule Sig} (h : noKnowledg
   have := List.all_eq_true.mp h F hF
   cases F <;> simp_all [DeconstructionFirst.kdArg?]
 
-/-- **The witness of a terminal site of a valid entry is a rule of the registry that concludes no
+/-- **The sites of a valid entry of names are metavariable sites of outputs**: a name has no
+application sites. -/
+theorem mvar_of_entryValidAt_name {argw : Sig.FunSym → Bool} {opn : OpenTable Sig}
+    {unions : List Sig.FunSym} {rules : List (GLawfulProtocolRule Sig)}
+    {P : List (Sig.FactSym × Nat)} {e : ExposureEntry Sig} {Rs : GLawfulProtocolRule Sig}
+    (hv : entryValidAt argw opn unions rules P e = true) (htgt : e.target = .name Rs)
+    {s : GLawfulProtocolRule Sig × Site Sig} (hs : s ∈ e.sites) : ∃ m, s.2 = .mvar m := by
+  simp only [entryValidAt, Bool.and_eq_true, decide_eq_true_eq] at hv
+  rw [hv.2, htgt] at hs
+  simp only [terminalSites, List.mem_flatMap] at hs
+  obtain ⟨R, -, F, -, hs⟩ := hs
+  cases F with
+  | Out q =>
+      simp only [appSites, Target.head?, List.map_nil, List.append_nil, List.mem_filterMap] at hs
+      obtain ⟨m, -, hs⟩ := hs
+      split at hs
+      · cases hs
+        exact ⟨m, rfl⟩
+      · cases hs
+  | KU q => simp [appSites, Target.head?] at hs
+  | _ => simp at hs
+
+/-- **The witness of a site of a valid entry of names is a rule of the registry that concludes no
 `KD`**: the site is among the outputs of `rules`, and the cover check allows a terminal site only
 in an output of a rule that concludes no attacker knowledge. -/
 theorem concludesKD_of_entryValidAt {argw : Sig.FunSym → Bool} {opn : OpenTable Sig}
     {unions : List Sig.FunSym} {rules : List (GLawfulProtocolRule Sig)}
     {P : List (Sig.FactSym × Nat)} {e : ExposureEntry Sig}
     (hv : entryValidAt argw opn unions rules P e = true)
-    {s : GLawfulProtocolRule Sig × Sig.GTermPattern × TermMetaId} (hs : s ∈ e.sites) :
+    {s : GLawfulProtocolRule Sig × Site Sig} (hs : s ∈ e.sites) (hku : s.2.isKU = false) :
     s.1 ∈ rules ∧ DeconstructionFirst.concludesKD s.1.rule = false := by
   simp only [entryValidAt, Bool.and_eq_true, decide_eq_true_eq] at hv
   obtain ⟨hcov, heq⟩ := hv
-  rw [heq] at hs
-  simp only [terminalSites, List.mem_flatMap] at hs
-  obtain ⟨R, hR, F, hF, hs⟩ := hs
+  have hs' := hs
+  rw [heq] at hs'
+  refine ⟨?_, concludesKD_of_noKnowledge (noKnowledge_of_site hcov hs' hku)⟩
+  simp only [terminalSites, List.mem_flatMap] at hs'
+  obtain ⟨R, hR, F, -, hs'⟩ := hs'
   cases F with
   | Out q =>
-      simp only [List.mem_filterMap] at hs
-      obtain ⟨m, hm, hs⟩ := hs
-      split at hs
-      · rename_i hterm
-        cases hs
-        refine ⟨hR, concludesKD_of_noKnowledge ?_⟩
-        have hrc := List.all_eq_true.mp hcov R hR
-        simp only [ruleCheck, List.all_eq_true] at hrc
-        have h := hrc (.Out q) hF q (by simp [focusArgs])
-        simp only [Bool.and_eq_true, List.all_eq_true] at h
-        have h2 := h.2 m hm
-        rw [hterm] at h2
-        simpa [isOut] using h2
-      · cases hs
-  | _ => simp at hs
+      rcases List.mem_append.mp hs' with h | h
+      · obtain ⟨m, -, h⟩ := List.mem_filterMap.mp h
+        split at h
+        · cases h; exact hR
+        · cases h
+      · obtain ⟨q', -, rfl⟩ := List.mem_map.mp h; exact hR
+  | KU q => obtain ⟨q', -, rfl⟩ := List.mem_map.mp hs'; exact hR
+  | _ => simp at hs'
 
-/-- **The cases of the analysis**: where it gives cases, they are, for an entry of the table and
-the steps some test keeps at the goal, the case of each such step and each terminal site of the
-entry. -/
+/-- **The cases of the analysis**: where it gives cases, they are, for an entry of the table of the
+names some rule `Rs` consumes and the steps some test keeps at the goal, the case of each such
+step and each site of the entry. -/
 theorem graphSource_cases {registry : GRuleRegistry Sig} [RegistryEvidence registry]
-    {collapse : Sig.FunSym → Bool} {table : List (ExposureEntry Sig)} {u : EntryUse Sig}
+    {collapse : Sig.FunSym → Bool} {argw : Sig.FunSym → Bool} {opn : OpenTable Sig}
+    {unions : List Sig.FunSym} {table : List (ExposureEntry Sig)}
+    (hvalid : TableValid argw opn unions registry.rules table) {u : EntryUse Sig}
     {ctx : Ctx Sig} {cs : List (Ctx Sig)}
     (h : (graphSource registry collapse table).cases u ctx = some cs) :
-    ∃ e ∈ table, ∃ keep, ∀ leaf ∈ cs, ∃ st ∈ goalSteps registry keep, ∃ site ∈ e.sites,
-      leaf = siteGraphCase registry st site := by
+    ∃ e ∈ table, ∃ Rs, e.target = .name Rs ∧ ∃ keep, ∀ leaf ∈ cs, ∃ st ∈ goalSteps registry keep,
+      ∃ site ∈ e.sites, leaf = siteGraphCase registry (.name Rs) st site := by
   simp only [graphSource, graphCases] at h
   split at h
   · cases h
@@ -119,10 +139,34 @@ theorem graphSource_cases {registry : GRuleRegistry Sig} [RegistryEvidence regis
   · cases h
   rename_i e he
   cases h
-  refine ⟨e, List.mem_of_find?_eq_some he, nameStep collapse Rs, fun leaf hl => ?_⟩
-  obtain ⟨st, hst, hl⟩ := List.mem_flatMap.mp hl
-  obtain ⟨site, hsite, rfl⟩ := List.mem_map.mp hl
-  exact ⟨st, hst, site, hsite, rfl⟩
+  have hemem := List.mem_of_find?_eq_some he
+  have htgt : e.target = .name Rs := by
+    have hfind := List.find?_some he
+    cases h : e.target with
+    | name R =>
+        rw [h] at hfind
+        simp only [Target.isName, Bool.and_eq_true, decide_eq_true_eq] at hfind
+        rw [hfind.2]
+    | head _ => rw [h] at hfind; simp [Target.isName] at hfind
+  obtain ⟨P, hP⟩ := hvalid e hemem
+  have hmv := fun s hs => mvar_of_entryValidAt_name hP htgt (s := s) hs
+  have hku : ∀ s ∈ e.sites, s.2.isKU = false := fun s hs => by
+    obtain ⟨m, hm⟩ := hmv s hs
+    rw [hm]
+    rfl
+  refine ⟨e, hemem, Rs, htgt, targetStep collapse e.target, fun leaf hl => ?_⟩
+  simp only [entryCases, List.mem_append, List.mem_flatMap, List.mem_map, List.mem_filter] at hl
+  rcases hl with ⟨st, hst, hl⟩ | ⟨site, ⟨hsite, hk⟩, -⟩
+  · have hcon : e.constructs st.1 = false := by
+      simp only [ExposureEntry.constructs, List.any_eq_false, Bool.and_eq_true, not_and]
+      intro s hs h
+      rw [hku s hs] at h
+      cases h
+    simp only [hcon, Bool.false_eq_true, ↓reduceIte, List.mem_map, List.mem_filter] at hl
+    obtain ⟨site, ⟨hsite, -⟩, rfl⟩ := hl
+    exact ⟨st, hst, site, hsite, by rw [htgt]⟩
+  · rw [hku site hsite] at hk
+    cases hk
 
 /-- **The exposure analysis keeps the invariant of the completeness statements**
 (`GraphSource.KeepsInvariant`), whatever its collapsing symbols, where its table is the
@@ -141,24 +185,25 @@ theorem graphSource_keepsInvariant (registry : GRuleRegistry Sig) [E : RegistryE
     (graphSource registry collapse table).KeepsInvariant registry := by
   refine .ofParts hrules ha hsv hku rfl rfl (fun u ctx cs hcs leaf hl => ?_)
     (fun u ctx cs hcs leaf hl A s hA => ?_)
-  · obtain ⟨e, he, keep, h⟩ := graphSource_cases hcs
+  · obtain ⟨e, he, Rs, htgt, keep, h⟩ := graphSource_cases hvalid hcs
     obtain ⟨st, hst, site, hsite, rfl⟩ := h leaf hl
     obtain ⟨_, hP⟩ := hvalid e he
-    obtain ⟨hR, hkd⟩ := concludesKD_of_entryValidAt hP hsite
+    obtain ⟨m, hm⟩ := mvar_of_entryValidAt_name hP htgt hsite
+    obtain ⟨hR, hkd⟩ := concludesKD_of_entryValidAt hP hsite (by rw [hm]; rfl)
     have hrd := List.all_eq_true.mp (List.all_eq_true.mp hfollow e he) site hsite
-    let pinned := decide (GTermCondition.isFresh (.metaVar site.2.2) ∈ site.1.rule.sideConditions)
     let ps : List (CasePart Sig) :=
       goalStepParts (.metaVar ⟨0⟩) st.2 st.1 (1 + Node.paramCeil site.1)
           (2 + 2 * site.1.rule.premises.length) ++
-        witnessParts site.1 (siteWitnessSubst pinned site.2.2) ⟨1⟩ 2 ++
+        witnessParts site.1 (witnessSubst (.name Rs) (site.2.pin site.1)) ⟨1⟩ 2 ++
         [.observed (.KU (.metaVar ⟨0⟩)) ⟨0⟩]
     refine ⟨ps, ?_, fun x hx => ?_⟩
     · simp only [ps, CasePart.ctx_append, ← goalStepCase_eq, ← witnessCase_eq]
-      simp [siteGraphCase, graphSource, kuGoal, pinned, CasePart.ctx, CasePart.denote]
+      simp [siteGraphCase, siteWitness, hm, Site.equations, Target.goalTerm, Target.arity,
+        graphSource, kuGoal, CasePart.ctx, CasePart.denote]
     · simp only [ps, List.mem_append, List.mem_singleton] at hx
       rcases hx with (hx | hx) | rfl
       · exact goalStepParts_fit hrules hst rfl _ _ _ x hx
-      · refine witnessParts_fit hR (fun x => by unfold siteWitnessSubst; split <;> rfl)
+      · refine witnessParts_fit hR (fun x => by unfold witnessSubst; split <;> rfl)
           (fun hnil hk => ?_) 2 x hx
         have hnil : site.1.rule.actions = [] := hnil
         rw [hnil] at hrd
@@ -169,7 +214,7 @@ theorem graphSource_keepsInvariant (registry : GRuleRegistry Sig) [E : RegistryE
         rw [hrd, hkd] at hk
         cases hk
       · rfl
-  · obtain ⟨e, he, keep, h⟩ := graphSource_cases hcs
+  · obtain ⟨e, he, Rs, htgt, keep, h⟩ := graphSource_cases hvalid hcs
     obtain ⟨st, hst, site, hsite, rfl⟩ := h leaf hl
     simp only [GraphSource.goalAction?, graphSource, kuGoal, Constraint.observed,
       Option.some.injEq, Prod.mk.injEq] at hA

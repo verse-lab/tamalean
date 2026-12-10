@@ -51,7 +51,8 @@ abbrev xorL : Fun → Bool := xorLayer (TSig := protocolSig.toGTermSignature) Fu
 /-- **`~n` is exposed in `T`**: reachable from the root through `xor` and `pair`, the model's
 open positions (`ExposureLaw.xorOpen`).  An argument of `fst` or `snd` does not count: a stuck
 projection reveals nothing, so the table leaves those positions closed. -/
-def Exposed (n : Nat) (T : Term) : Prop := Exposure.exposes ExposureLaw.xorOpen n T = true
+def Exposed (n : Nat) (T : Term) : Prop :=
+  Exposure.exposes ExposureLaw.xorOpen (.fresh n) T = true
 
 theorem Exposed.fresh {n : Nat} : Exposed n (.fresh n) := by
   simp [Exposed, Exposure.exposes]
@@ -101,7 +102,8 @@ theorem secrecy_invariant {dt : GDetailedTrace protocolSig} (htr : registry.Deta
     Exposure.entry_secret registry ExposureLaw.xorOpen ExposureLaw.law
       (Exposure.argwiseExposure_argwise _ _) ExposureLaw.noUnion
       ExposureLaw.consts ExposureLaw.payload registry_frFromFresh
-      (.of_entryValid ExposureLaw.table_valid) (e := ⟨setup, []⟩) (by simp [ExposureLaw.table]) rfl htr hfu his hrule hfr p hpre hexp
+      (.of_entryValid ExposureLaw.table_valid) (e := ⟨.name setup, []⟩)
+      (by simp [ExposureLaw.table]) rfl rfl htr hfu his hrule hfr p hpre hexp
   rcases hK with ⟨s, hpre, hKU⟩ | ⟨s, hpre, hKD⟩
   · exact (key hpre).1 hKU
   · exact (key hpre).2 hKD

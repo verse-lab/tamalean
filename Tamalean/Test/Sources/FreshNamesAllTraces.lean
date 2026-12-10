@@ -176,14 +176,11 @@ name can reach the attacker.  `Register_key`'s key only through `Corrupt_Ltk`'s 
 hides it); Alice's and Bob's session identifiers through none; Alice's and Bob's exponents through
 their own outputs, since the table opens the exponent of `exp`. -/
 def table : List (ExposureEntry protocolSig) :=
-  [⟨Register_key, [(Corrupt_Ltk, .metaVar ⟨1⟩, ⟨1⟩)]⟩,
-   ⟨Alice_init, []⟩,
-   ⟨Alice_send, [(Alice_send, .func .«exp» [.const "g", .metaVar ⟨5⟩], ⟨5⟩),
-     (Alice_recvAndSend, .func .«sign» [.func .«format» [.const "1", .metaVar ⟨1⟩, .metaVar ⟨2⟩,
-       .metaVar ⟨6⟩, .func .«exp» [.const "g", .metaVar ⟨5⟩]], .metaVar ⟨3⟩], ⟨5⟩)]⟩,
-   ⟨Bob_init, []⟩,
-   ⟨Bob_recvAndSend, [(Bob_recvAndSend, .func .«sign» [.func .«format» [.const "0", .metaVar ⟨1⟩,
-     .metaVar ⟨2⟩, .metaVar ⟨6⟩, .func .«exp» [.const "g", .metaVar ⟨5⟩]], .metaVar ⟨3⟩], ⟨5⟩)]⟩]
+  [⟨.name Register_key, [(Corrupt_Ltk, .mvar ⟨1⟩)]⟩,
+   ⟨.name Alice_init, []⟩,
+   ⟨.name Alice_send, [(Alice_send, .mvar ⟨5⟩), (Alice_recvAndSend, .mvar ⟨5⟩)]⟩,
+   ⟨.name Bob_init, []⟩,
+   ⟨.name Bob_recvAndSend, [(Bob_recvAndSend, .mvar ⟨5⟩)]⟩]
 
 /-- The frontend's table is this one. -/
 example : registry_exposureTable = table := rfl
@@ -192,7 +189,7 @@ example : registry_exposureTable = table := rfl
 clean positions of its rule, at which the kernel checked the table when the model was read
 (`registry_exposureTable_valid`, by `tableValidAt`), without computing them again. -/
 example : registry_exposureFollowed = table.map fun e =>
-    cleanPositions registry_exposureArgwise registry_exposureOpen [] e.rule registry.rules := by
+    cleanPositions registry_exposureArgwise registry_exposureOpen [] e.target registry.rules := by
   decide +kernel
 
 /-- The check needs the positions closed: following the key's position of `!Sk` too, which

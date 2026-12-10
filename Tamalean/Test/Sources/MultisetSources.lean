@@ -96,10 +96,7 @@ example : UnionExposure registry.theory registry_exposureOpen unionSymbols :=
 reach the attacker through no output; a name drawn by `Send` through `Send`'s output, at the
 position of `~s`. -/
 example : registry_exposureTable =
-    [⟨Key, []⟩,
-     ⟨Send, [(Send, .func .senc [.func .mun [.metaVar ⟨0⟩, .const "a"],
-        .metaVar ⟨1⟩], ⟨0⟩)]⟩,
-     ⟨Hash, []⟩] := rfl
+    [⟨.name Key, []⟩, ⟨.name Send, [(Send, .mvar ⟨0⟩)]⟩, ⟨.name Hash, []⟩] := rfl
 
 /-- The heads the analysis reads as argument-wise: the carrier's, and the head of a ground
 equation the open table closes, of which this model has none… -/
@@ -123,13 +120,14 @@ example : tableValidAt registry_exposureArgwise registry_exposureOpen unionSymbo
 
 /-- …which are the clean positions the analysis computes… -/
 example : registry_exposureFollowed = registry_exposureTable.map (fun e =>
-    cleanPositions registry_exposureArgwise registry_exposureOpen unionSymbols e.rule
+    cleanPositions registry_exposureArgwise registry_exposureOpen unionSymbols e.target
       registry.rules) := by decide +kernel
 
 /-- …and the analysis's own computation gives the table. -/
 example : (exposureTable registry_exposureArgwise registry_exposureOpen unionSymbols
-      registry.rules).map (fun e => (e.rule, e.sites)) =
-    registry_exposureTable.map (fun e => (e.rule, e.sites)) := by decide +kernel
+      registry.rules).map (fun e => ([Key, Send, Hash].map e.target.isName, e.sites)) =
+    registry_exposureTable.map (fun e => ([Key, Send, Hash].map e.target.isName, e.sites)) := by
+  decide +kernel
 
 /-! ## Secrecy -/
 
@@ -175,15 +173,15 @@ open Tamalean.Core Tamalean.Core.Exposure Tamalean.Core.Refutation.Interactive
 
 /-- `Forward` is `[In(x ++ y)] --> [Out(x)]`.  With the model's union symbol, the `x` it sends is
 a site of what it received: a back-edge, as at the attacker's union deconstruction… -/
-example : classify registry.theory.argwise registry_exposureOpen unionSymbols [] Key Forward ⟨0⟩
-    = .backEdge := by decide
+example : classify registry.theory.argwise registry_exposureOpen unionSymbols [] (.name Key) Forward
+    ⟨0⟩ = .backEdge := by decide
 
 /-- …and without it, the output would be one through which any name can reach the attacker. -/
-example : classify registry.theory.argwise registry_exposureOpen [] [] Key Forward ⟨0⟩
+example : classify registry.theory.argwise registry_exposureOpen [] [] (.name Key) Forward ⟨0⟩
     = .terminal := by decide
 
 /-- So the key, which `Key` sends under a hash only, reaches the attacker through no output. -/
-example : registry_exposureTable = [⟨Key, []⟩] := rfl
+example : registry_exposureTable = [⟨.name Key, []⟩] := rfl
 
 /-- **The key is secret**, which Tamarin verifies: what `Forward` sends, the attacker sent. -/
 theorem key_secret : Lemmas.key_secret := by
@@ -201,7 +199,8 @@ open Tamalean.Core Tamalean.Core.Exposure
 rule that draws a name… -/
 example : [Key, Send, Hash].map (fun Rs =>
     (registry.rules.filter fun r => !ruleCheck registry.theory.argwise registry_exposureOpen []
-      (cleanPositions registry.theory.argwise registry_exposureOpen [] Rs registry.rules) Rs r).map
+      (cleanPositions registry.theory.argwise registry_exposureOpen [] (.name Rs) registry.rules)
+        (.name Rs) r).map
       (·.name)) = [["d_mun"], ["d_mun"], ["d_mun"]] := by decide +kernel
 
 /-- …so the analysis has no entry, and gives the model no source. -/
@@ -299,14 +298,14 @@ example : ArgwiseExposure registry.theory registry_exposureArgwise registry_expo
 /-- `S` and `V` draw names, and none reaches the attacker through an output: a signature hides
 its message (`signing` has no equation that extracts it), `pk` its key, and `verify` all its
 arguments. -/
-example : registry_exposureTable.map (fun e => (e.rule.name, e.sites.map (·.2.2))) =
-    [("S", []), ("V", [])] := by decide
+example : registry_exposureTable.map (fun e => ([S, V].map e.target.isName, e.sites.map (·.2))) =
+    [([true, false], []), ([false, true], [])] := by decide
 
 /-- Reading the carrier's argument-wise heads alone, the analysis would open `verify`'s positions,
 and `V`'s output would be one through which `~n` reaches the attacker. -/
 example : (exposureTable registry.theory.argwise registry_exposureOpen unionSymbols
-      registry.rules).map (fun e => (e.rule.name, e.sites.map (·.2.2))) =
-    [("S", []), ("V", [⟨0⟩])] := by decide +kernel
+      registry.rules).map (fun e => ([S, V].map e.target.isName, e.sites.map (·.2))) =
+    [([true, false], []), ([false, true], [.mvar ⟨0⟩])] := by decide +kernel
 
 /-- **The signing key is secret**, over the model, by bare `certify`: the model's source has no
 output for it, so its `KU` has no case. -/
