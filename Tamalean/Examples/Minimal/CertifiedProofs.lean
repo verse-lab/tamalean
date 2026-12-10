@@ -38,7 +38,7 @@ proved there as they are stated, by `certify_all_traces`: the same search withou
 criteria, and the checker over every trace.  Stated over `K` instead, the action of the attacker
 sending a message, they would be other lemmas, and false: their consequent says that the
 attacker knows the payload, not that he sends it
-(`Tamalean/Test/FullAttacker/Frontend.lean` has the attacks).
+(`Tamalean/Test/Textbook/DestructorConstructions/Frontend.lean` has the attacks).
 
 Timings (plan search, then kernel check): the two small properties under 0.1 s each; the
 agreement lemmas and the full `runningImpliesFreshLemma` 0.2–0.35 s and 0.75–1.5 s; nonce

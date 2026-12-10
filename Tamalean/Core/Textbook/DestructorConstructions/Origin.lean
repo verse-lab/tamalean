@@ -1,6 +1,6 @@
 module
 
-public import Tamalean.Core.FullAttacker.Requirements
+public import Tamalean.Core.Textbook.DestructorConstructions.Requirements
 public import Tamalean.Core.Proof.Checker.RedundancyNormal
 import Tamalean.Core.Proof.Sources.Deduction
 

@@ -34,7 +34,7 @@ signing model hold against the full attacker.
 
 @[expose] public section
 
-namespace Tamalean.Test.FullAttacker.Xor
+namespace Tamalean.Test.Textbook.DestructorConstructions.Xor
 
 open Tamalean.Core
 
@@ -170,7 +170,7 @@ end XorGround
 /-! ## Axioms -/
 
 /--
-info: 'Tamalean.Test.FullAttacker.Xor.lak_noninjectiveagreementTAG_full' depends on axioms: [propext,
+info: 'Tamalean.Test.Textbook.DestructorConstructions.Xor.lak_noninjectiveagreementTAG_full' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
 -/
@@ -178,9 +178,11 @@ info: 'Tamalean.Test.FullAttacker.Xor.lak_noninjectiveagreementTAG_full' depends
 #print axioms lak_noninjectiveagreementTAG_full
 
 /--
-info: 'Tamalean.Test.FullAttacker.Xor.xs_key_unique_full' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Test.Textbook.DestructorConstructions.Xor.xs_key_unique_full' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
 -/
 #guard_msgs in
 #print axioms xs_key_unique_full
 
-end Tamalean.Test.FullAttacker.Xor
+end Tamalean.Test.Textbook.DestructorConstructions.Xor

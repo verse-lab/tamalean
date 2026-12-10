@@ -6,16 +6,16 @@ meta import Tamalean.Examples.Minimal.Properties
 meta import Tamalean.Engine.Tactics.RefutationInteractive
 import all Tamalean.Core
 import all Tamalean.Core.EngineNames
-import all Tamalean.Core.FullAttacker.Bridge
-import all Tamalean.Core.FullAttacker.Inclusion
-import all Tamalean.Core.FullAttacker.Instance
-import all Tamalean.Core.FullAttacker.Origin
-import all Tamalean.Core.FullAttacker.Registry
-import all Tamalean.Core.FullAttacker.RenamingInvarianceSound
-import all Tamalean.Core.FullAttacker.Requirements
-import all Tamalean.Core.FullAttacker.Simulation
-import all Tamalean.Core.FullAttacker.Swap
-import all Tamalean.Core.FullAttacker.Union
+import all Tamalean.Core.Textbook.DestructorConstructions.Bridge
+import all Tamalean.Core.Textbook.DestructorConstructions.Inclusion
+import all Tamalean.Core.Textbook.DestructorConstructions.Instance
+import all Tamalean.Core.Textbook.DestructorConstructions.Origin
+import all Tamalean.Core.Textbook.DestructorConstructions.Registry
+import all Tamalean.Core.Textbook.RenamingInvarianceSound
+import all Tamalean.Core.Textbook.DestructorConstructions.Requirements
+import all Tamalean.Core.Textbook.DestructorConstructions.Simulation
+import all Tamalean.Core.Textbook.DestructorConstructions.Swap
+import all Tamalean.Core.Textbook.DestructorConstructions.Union
 import all Tamalean.Core.ModuloE.EquationsSound
 import all Tamalean.Core.ModuloE.QuotientSemantics
 import all Tamalean.Core.NonRedundant.DeconstructionFirst
@@ -298,7 +298,7 @@ example : ModuloTheory.HoldsNonRedundant registry
 /-! ## The negation of a lemma, and exists-trace lemmas, by bare `certify` -/
 
 -- A lemma on `KU`: stated explicitly against the registry's attacker.  An attack on it there is
--- one against the full attacker too, by the inclusion (`Tamalean/Test/FullAttacker/Frontend.lean`).
+-- one against the full attacker too, by the inclusion (`Tamalean/Test/Textbook/DestructorConstructions/Frontend.lean`).
 theorem attacker_name_not_sent :
     ¬ (ModuloTheory.Holds registry
       (tamarinFormula All x #i. KU(x) @ #i ==> Ex #j. K(x) @ #j)) := by
@@ -475,7 +475,7 @@ can be supplied with `witness w`.
 -/
 #guard_msgs in
 -- A lemma on `KU`: stated explicitly against the registry's attacker.  An attack on it there is
--- one against the full attacker too, by the inclusion (`Tamalean/Test/FullAttacker/Frontend.lean`).
+-- one against the full attacker too, by the inclusion (`Tamalean/Test/Textbook/DestructorConstructions/Frontend.lean`).
 example : ¬ (ModuloTheory.Holds registry
     (tamarinFormula All x #i #j. KU(x) @ #i & KU(x) @ #j ==> #i = #j)) := by
   certify
@@ -506,7 +506,7 @@ example : ModuloTheory.SatNonRedundant registry
 
 /-- The attack that needs a redundant trace, by hand. -/
 -- A lemma on `KU`: stated explicitly against the registry's attacker.  An attack on it there is
--- one against the full attacker too, by the inclusion (`Tamalean/Test/FullAttacker/Frontend.lean`).
+-- one against the full attacker too, by the inclusion (`Tamalean/Test/Textbook/DestructorConstructions/Frontend.lean`).
 theorem ku_logged_twice :
     ¬ (ModuloTheory.Holds registry
       (tamarinFormula All x #i #j. KU(x) @ #i & KU(x) @ #j ==> #i = #j)) := by

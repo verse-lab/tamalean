@@ -34,7 +34,7 @@ whose every rule is constructor-only (`GRuleRegistry.constructorOnlyB`) a "stuck
 `fst(x)` for a non-pair `x` never occurs in such a trace.  The full attacker
 (`GRuleRegistry.withDestructorConstructions`, in the proof library) also applies destructors,
 as Tamarin's attacker does, and can build stuck terms; the bridge between the two attackers is
-`Core/FullAttacker/Bridge.lean`.
+`Core/Textbook/DestructorConstructions/Bridge.lean`.
 
 This is *not* a restriction on matching constructor structure: "accept only
 messages encrypted with the right key" is written as a constructor pattern in

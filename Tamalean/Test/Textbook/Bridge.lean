@@ -1,17 +1,17 @@
 module
 
 public import Tamalean.Core
-public import Tamalean.Test.FullAttacker.Bridge
-public import Tamalean.Test.FullAttacker.DH
-public import Tamalean.Test.FullAttacker.Xor
-public import Tamalean.Test.FullAttacker.Multiset
+public import Tamalean.Test.Textbook.DestructorConstructions.Bridge
+public import Tamalean.Test.Textbook.DestructorConstructions.DH
+public import Tamalean.Test.Textbook.DestructorConstructions.Xor
+public import Tamalean.Test.Textbook.DestructorConstructions.Multiset
 public import Tamalean.Test.Attacker.UnionGap
 public import Tamalean.Test.Redundancy.UnionElements
 meta import Tamalean.Core
-meta import Tamalean.Test.FullAttacker.Bridge
-meta import Tamalean.Test.FullAttacker.DH
-meta import Tamalean.Test.FullAttacker.Xor
-meta import Tamalean.Test.FullAttacker.Multiset
+meta import Tamalean.Test.Textbook.DestructorConstructions.Bridge
+meta import Tamalean.Test.Textbook.DestructorConstructions.DH
+meta import Tamalean.Test.Textbook.DestructorConstructions.Xor
+meta import Tamalean.Test.Textbook.DestructorConstructions.Multiset
 meta import Tamalean.Test.Attacker.UnionGap
 meta import Tamalean.Test.Redundancy.UnionElements
 import Tamalean.Theories
@@ -43,7 +43,7 @@ open Tamalean.Core Tamalean.Examples.Minimal
 
 section MinimalPSK
 
-open Tamalean.Examples.Minimal.MinimalPSK Tamalean.Test.FullAttacker.Bridge
+open Tamalean.Examples.Minimal.MinimalPSK Tamalean.Test.Textbook.DestructorConstructions.Bridge
 
 /-- **MinimalPSK meets the textbook bridge's requirement**, decided by the kernel. -/
 theorem ok : TextbookAttacker.okB registry (ModuloTheory.equations registry) = true := by
@@ -91,7 +91,7 @@ end MinimalPSK
 
 section Spthy
 
-open Tamalean.Test.Spthy.MinimalExample Tamalean.Test.FullAttacker.Bridge
+open Tamalean.Test.Spthy.MinimalExample Tamalean.Test.Textbook.DestructorConstructions.Bridge
 
 theorem spthyOk : TextbookAttacker.okB registry (ModuloTheory.equations registry) = true := by
   decide +kernel
@@ -111,7 +111,7 @@ equation `verify(sign(m, k), m, pk(k)) = true`. -/
 
 section Ground
 
-open Tamalean.Test.FullAttacker.Bridge.SigModel Tamalean.Test.FullAttacker.Bridge
+open Tamalean.Test.Textbook.DestructorConstructions.Bridge.SigModel Tamalean.Test.Textbook.DestructorConstructions.Bridge
 
 theorem sigOk : TextbookAttacker.okB registry (ModuloTheory.equations registry) = true := by
   decide +kernel
@@ -146,9 +146,9 @@ theorem dhOk : TextbookAttacker.okB registry (ModuloTheory.equations registry) =
 /-- **`dh.spthy`'s `ni_agreement_init` holds against the textbook attacker.** -/
 theorem dh_ni_agreement_init_textbook :
     ModuloTheory.Holds Tamalean.Examples.DH.Dh.registry.textbook
-      (formula_of% Tamalean.Test.FullAttacker.DH.dh_ni_agreement_init_full) :=
+      (formula_of% Tamalean.Test.Textbook.DestructorConstructions.DH.dh_ni_agreement_init_full) :=
   (ModuloTheory.holds_textbook_iff dhOk (Or.inl (by decide +kernel)) (by decide)).mpr
-    Tamalean.Test.FullAttacker.DH.dh_ni_agreement_init_full
+    Tamalean.Test.Textbook.DestructorConstructions.DH.dh_ni_agreement_init_full
 
 end DH
 
@@ -172,7 +172,7 @@ theorem lak_agreementTAG_textbook :
     ModuloTheory.Holds Tamalean.Examples.Xor.LAK06.registry.textbook
       Tamalean.Examples.Xor.Properties.noninjectiveagreementTAGFormula :=
   (ModuloTheory.holds_textbook_iff lakOk (Or.inl (by decide +kernel)) (by decide)).mpr
-    Tamalean.Test.FullAttacker.Xor.lak_noninjectiveagreementTAG_full
+    Tamalean.Test.Textbook.DestructorConstructions.Xor.lak_noninjectiveagreementTAG_full
 
 end Xor
 
@@ -187,7 +187,7 @@ cancel. -/
 
 section Multiset
 
-open Tamalean.Test.Sources.MultisetSecrecy Tamalean.Test.FullAttacker.Multiset
+open Tamalean.Test.Sources.MultisetSecrecy Tamalean.Test.Textbook.DestructorConstructions.Multiset
 
 /-- The textbook attacker of `multiset_secrecy.spthy` takes the union apart. -/
 example : registry.unionSymbols = [Fun.mun] := by decide +kernel

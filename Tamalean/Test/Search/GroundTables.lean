@@ -5,7 +5,7 @@ import Tamalean.Engine.Tactics.RefutationInteractive
 import Tamalean.Test.Checker.BoundAtomsNormal
 import Tamalean.Test.Frontend.GroundEquations
 import Tamalean.Test.Frontend.Signature
-import Tamalean.Test.FullAttacker.Bridge
+import Tamalean.Test.Textbook.DestructorConstructions.Bridge
 import Tamalean.Test.Redundancy.GroundCriteria
 import Tamalean.Test.Spthy.SpthyReader
 meta import Tamalean.Core
@@ -342,8 +342,8 @@ example := (Tamalean.Test.Redundancy.GroundCriteria.GroundRepeat.registry_source
   Tamalean.Test.Redundancy.GroundCriteria.GroundRepeat.registry_sourceTableAll)
 example := (Tamalean.Test.Checker.BoundAtomsNormal.Signing.BoundAtomsSign.registry_sourceTable,
   Tamalean.Test.Checker.BoundAtomsNormal.Signing.BoundAtomsSign.registry_sourceTableAll)
-example := (Tamalean.Test.FullAttacker.Bridge.SigModel.registry_sourceTable,
-  Tamalean.Test.FullAttacker.Bridge.SigModel.registry_sourceTableAll)
+example := (Tamalean.Test.Textbook.DestructorConstructions.Bridge.SigModel.registry_sourceTable,
+  Tamalean.Test.Textbook.DestructorConstructions.Bridge.SigModel.registry_sourceTableAll)
 example := (Tamalean.Test.Frontend.Signature.FsAll.registry_sourceTable,
   Tamalean.Test.Frontend.Signature.FsAll.registry_sourceTableAll)
 example := (Tamalean.Test.Frontend.GroundEquations.GrPair.registry_sourceTable,

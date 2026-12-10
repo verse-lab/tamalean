@@ -1,7 +1,7 @@
 module
 
 public import Tamalean.Theories.Xor.Bag
-public import Tamalean.Core.FullAttacker.Requirements
+public import Tamalean.Core.Textbook.DestructorConstructions.Requirements
 public import Tamalean.Theories.Xor.Composable
 import Tamalean.Core.Theory.BagCountSound
 

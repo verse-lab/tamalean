@@ -31,7 +31,7 @@ where `φ` is the surface property reflected as a `TraceFormula`.
 * **The full attacker** applies every function symbol, destructors included, as Tamarin's
   attacker does (`c_sdec`, `c_fst`, …): `registry.withDestructorConstructions` is the registry's
   rules followed by a construction rule for every destructor symbol
-  (`Tamalean/Core/FullAttacker/Registry.lean`).  The registry's own attacker has none, so its
+  (`Tamalean/Core/Textbook/DestructorConstructions/Registry.lean`).  The registry's own attacker has none, so its
   traces hold no application of a destructor that its equation does not reduce.
 * **Modulo the equations**: the semantics quantifies over `E`-classes of traces
   (`QuotientSemantics.lean`); no normalizer occurs anywhere in it, so what the theorem says does

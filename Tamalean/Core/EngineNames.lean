@@ -27,7 +27,7 @@ public import Tamalean.Core.Proof.Checker.RedundancyUnion
 public import Tamalean.Core.Proof.Sources.SourceCasesSound
 public import Tamalean.Core.Search.SolvedFormSound
 public import Tamalean.Core.Proof.Leaves.Lemmas
-public import Tamalean.Core.FullAttacker.Instance
+public import Tamalean.Core.Textbook.DestructorConstructions.Instance
 public import Tamalean.Core.NonRedundant.RestrictedReuse
 import all Tamalean.Engine.Frontend.DSL
 import all Tamalean.Engine.Frontend.TamarinFile
@@ -66,7 +66,7 @@ meta import Tamalean.Core.Proof.Checker.RedundancyUnion
 meta import Tamalean.Core.Proof.Sources.SourceCasesSound
 meta import Tamalean.Core.Search.SolvedFormSound
 meta import Tamalean.Core.Proof.Leaves.Lemmas
-meta import Tamalean.Core.FullAttacker.Instance
+meta import Tamalean.Core.Textbook.DestructorConstructions.Instance
 import Tamalean.Core.Proof.Checker.RenameSound
 import Tamalean.Core.Search.Invariant.GuardedUniversals
 import Tamalean.Core.Search.Invariant.SidesRecorded
@@ -76,8 +76,8 @@ import Tamalean.Core.Search.ReachedSound
 import Tamalean.Core.Search.Invariant.Decompositions
 import Tamalean.Core.Search.Invariant.NormalConditions
 import Tamalean.Core.Search.Invariant.NodesOfRegistry
-import Tamalean.Core.FullAttacker.Bridge
-import Tamalean.Core.FullAttacker.Simulation
+import Tamalean.Core.Textbook.DestructorConstructions.Bridge
+import Tamalean.Core.Textbook.DestructorConstructions.Simulation
 import Tamalean.Core.Search.SeedSound
 import Tamalean.Core.Search.ConjunctsSound
 import Tamalean.Core.Search.InductionStepSound
@@ -128,8 +128,8 @@ meta import Tamalean.Core.Search.ReachedSound
 meta import Tamalean.Core.Search.Invariant.Decompositions
 meta import Tamalean.Core.Search.Invariant.NormalConditions
 meta import Tamalean.Core.Search.Invariant.NodesOfRegistry
-meta import Tamalean.Core.FullAttacker.Bridge
-meta import Tamalean.Core.FullAttacker.Simulation
+meta import Tamalean.Core.Textbook.DestructorConstructions.Bridge
+meta import Tamalean.Core.Textbook.DestructorConstructions.Simulation
 meta import Tamalean.Core.Search.SeedSound
 meta import Tamalean.Core.Search.ConjunctsSound
 import Tamalean.Core.Search.InductionStepSound

@@ -18,16 +18,16 @@ meta import Tamalean.Test.Frontend.GroundEquations
 meta import Tamalean.Test.Spthy.DeepDestructors
 import all Tamalean.Core
 import all Tamalean.Core.EngineNames
-import all Tamalean.Core.FullAttacker.Bridge
-import all Tamalean.Core.FullAttacker.Inclusion
-import all Tamalean.Core.FullAttacker.Instance
-import all Tamalean.Core.FullAttacker.Origin
-import all Tamalean.Core.FullAttacker.Registry
-import all Tamalean.Core.FullAttacker.RenamingInvarianceSound
-import all Tamalean.Core.FullAttacker.Requirements
-import all Tamalean.Core.FullAttacker.Simulation
-import all Tamalean.Core.FullAttacker.Swap
-import all Tamalean.Core.FullAttacker.Union
+import all Tamalean.Core.Textbook.DestructorConstructions.Bridge
+import all Tamalean.Core.Textbook.DestructorConstructions.Inclusion
+import all Tamalean.Core.Textbook.DestructorConstructions.Instance
+import all Tamalean.Core.Textbook.DestructorConstructions.Origin
+import all Tamalean.Core.Textbook.DestructorConstructions.Registry
+import all Tamalean.Core.Textbook.RenamingInvarianceSound
+import all Tamalean.Core.Textbook.DestructorConstructions.Requirements
+import all Tamalean.Core.Textbook.DestructorConstructions.Simulation
+import all Tamalean.Core.Textbook.DestructorConstructions.Swap
+import all Tamalean.Core.Textbook.DestructorConstructions.Union
 import all Tamalean.Core.ModuloE.EquationsSound
 import all Tamalean.Core.ModuloE.QuotientSemantics
 import all Tamalean.Core.NonRedundant.DeconstructionFirst
@@ -1154,7 +1154,7 @@ the bridge from the full attacker, against which the reader states the file's le
 bridge to non-redundant traces applies.  It is stated here against the registry's attacker, with
 the reader's formula, and proved over every trace.  (Over `K` it would be another lemma, and
 false: the attacker who hashes a name he knows need not send the name;
-`got_origin_over_K_false`, `Tamalean/Test/FullAttacker/Frontend.lean`.)  Tamarin 1.10.0 verifies
+`got_origin_over_K_false`, `Tamalean/Test/Textbook/DestructorConstructions/Frontend.lean`.)  Tamarin 1.10.0 verifies
 it (4 steps). -/
 
 namespace ChainOrigin

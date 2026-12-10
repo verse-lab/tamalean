@@ -30,7 +30,7 @@ them, and `dh.spthy`'s `ni_agreement_init` holds against the full attacker.
 
 public section
 
-namespace Tamalean.Test.FullAttacker.DH
+namespace Tamalean.Test.Textbook.DestructorConstructions.DH
 
 open Tamalean.Core
 
@@ -91,9 +91,11 @@ end DH
 /-! ## Axioms -/
 
 /--
-info: 'Tamalean.Test.FullAttacker.DH.dh_ni_agreement_init_full' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Test.Textbook.DestructorConstructions.DH.dh_ni_agreement_init_full' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
 -/
 #guard_msgs in
 #print axioms dh_ni_agreement_init_full
 
-end Tamalean.Test.FullAttacker.DH
+end Tamalean.Test.Textbook.DestructorConstructions.DH

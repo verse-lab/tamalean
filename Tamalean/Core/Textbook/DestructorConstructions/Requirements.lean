@@ -1,7 +1,7 @@
 module
 
-public import Tamalean.Core.FullAttacker.Swap
-import Tamalean.Core.FullAttacker.Registry
+public import Tamalean.Core.Textbook.DestructorConstructions.Swap
+import Tamalean.Core.Textbook.DestructorConstructions.Registry
 public import Tamalean.Core.NonRedundant.DeconstructionFirst
 public import Tamalean.Core.Theory.DestructorLayerSound
 public import Tamalean.Core.Normalized.ConstructorLaws

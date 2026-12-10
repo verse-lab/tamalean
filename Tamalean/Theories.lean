@@ -45,7 +45,7 @@ public import Tamalean.Core.Theory.DestructorAlienHead
 public import Tamalean.Core.Proof.Sources.Deduction
 public import Tamalean.Core.Normalized.TraceReplay
 public import Tamalean.Core.Proof.Constraints.AtomPartitionSound
-public import Tamalean.Core.FullAttacker.Registry
+public import Tamalean.Core.Textbook.DestructorConstructions.Registry
 public import Tamalean.Core.Proof.Sources.ConsumeBridgeSound
 public import Tamalean.Core.Proof.Matching.MatchDom
 public import Tamalean.Core.Proof.Matching.ValuationsBridge

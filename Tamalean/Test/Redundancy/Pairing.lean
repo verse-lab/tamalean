@@ -10,16 +10,16 @@ meta import Tamalean.Test.Frontend.GroundEquations
 meta import Tamalean.Core.Proof.Checker.RedundancyBuiltin
 import all Tamalean.Core
 import all Tamalean.Core.EngineNames
-import all Tamalean.Core.FullAttacker.Bridge
-import all Tamalean.Core.FullAttacker.Inclusion
-import all Tamalean.Core.FullAttacker.Instance
-import all Tamalean.Core.FullAttacker.Origin
-import all Tamalean.Core.FullAttacker.Registry
-import all Tamalean.Core.FullAttacker.RenamingInvarianceSound
-import all Tamalean.Core.FullAttacker.Requirements
-import all Tamalean.Core.FullAttacker.Simulation
-import all Tamalean.Core.FullAttacker.Swap
-import all Tamalean.Core.FullAttacker.Union
+import all Tamalean.Core.Textbook.DestructorConstructions.Bridge
+import all Tamalean.Core.Textbook.DestructorConstructions.Inclusion
+import all Tamalean.Core.Textbook.DestructorConstructions.Instance
+import all Tamalean.Core.Textbook.DestructorConstructions.Origin
+import all Tamalean.Core.Textbook.DestructorConstructions.Registry
+import all Tamalean.Core.Textbook.RenamingInvarianceSound
+import all Tamalean.Core.Textbook.DestructorConstructions.Requirements
+import all Tamalean.Core.Textbook.DestructorConstructions.Simulation
+import all Tamalean.Core.Textbook.DestructorConstructions.Swap
+import all Tamalean.Core.Textbook.DestructorConstructions.Union
 import all Tamalean.Core.ModuloE.EquationsSound
 import all Tamalean.Core.ModuloE.QuotientSemantics
 import all Tamalean.Core.NonRedundant.DeconstructionFirst
@@ -695,7 +695,7 @@ with `certify_all_traces` or by hand from `refute_enter`, which enters it there.
 #guard_msgs in
 -- A lemma on `KU`: stated explicitly against the registry's attacker, which this report is about.
 -- As `tamarinProperty` states it, against the full attacker, the tactics refuse it before any
--- search (`Tamalean/Test/FullAttacker/Frontend.lean`).
+-- search (`Tamalean/Test/Textbook/DestructorConstructions/Frontend.lean`).
 example : ModuloTheory.Holds registry
     (tamarinFormula All x #i. KU(⟨"1", x⟩) @ #i ==> Ex #j. KU(x) @ #j) := by
   certify

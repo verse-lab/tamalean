@@ -1,6 +1,6 @@
 module
 
-public import Tamalean.Engine.FullAttacker.RenamingInvariance
+public import Tamalean.Engine.Textbook.RenamingInvariance
 public import Tamalean.Core.NonRedundant.GuardedInvarianceSound
 public import Tamalean.Core.Normalized.DestructorFreeSound
 

@@ -3,12 +3,12 @@ module
 public import Tamalean.Engine.Proof.Checker.RefutationChecker
 public import Tamalean.Engine.Normalized.ModuloTheory
 public import Tamalean.Engine.Proof.Checker.RedundancyChecker
-public import Tamalean.Engine.FullAttacker.RenamingInvariance
+public import Tamalean.Engine.Textbook.RenamingInvariance
 public import Tamalean.Engine.Search.Seed
 public meta import Tamalean.Engine.Proof.Checker.RefutationChecker
 public meta import Tamalean.Engine.Normalized.ModuloTheory
 public meta import Tamalean.Engine.Proof.Checker.RedundancyChecker
-public meta import Tamalean.Engine.FullAttacker.RenamingInvariance
+public meta import Tamalean.Engine.Textbook.RenamingInvariance
 public meta import Tamalean.Engine.Search.Seed
 
 /-!

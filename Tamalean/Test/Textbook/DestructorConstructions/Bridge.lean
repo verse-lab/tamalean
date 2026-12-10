@@ -3,13 +3,13 @@ module
 public import Tamalean.Core
 public import Tamalean.Examples.Minimal.CertifiedProofs
 public import Tamalean.Test.Semantics.RenamingInvariance
-public import Tamalean.Test.FullAttacker.FullRegistry
+public import Tamalean.Test.Textbook.DestructorConstructions.FullRegistry
 public import Tamalean.Test.Frontend.Builtins
 public import Tamalean.Test.Frontend.GroundEquations
 meta import Tamalean.Core
 meta import Tamalean.Examples.Minimal.CertifiedProofs
 meta import Tamalean.Test.Semantics.RenamingInvariance
-meta import Tamalean.Test.FullAttacker.FullRegistry
+meta import Tamalean.Test.Textbook.DestructorConstructions.FullRegistry
 meta import Tamalean.Test.Frontend.Builtins
 meta import Tamalean.Test.Frontend.GroundEquations
 import Tamalean.Theories
@@ -18,7 +18,7 @@ meta import Tamalean.Theories
 /-!
 # The bridge to the full attacker, on MinimalPSK, `minimal.spthy` and models with ground equations
 
-The bridge (`Tamalean/Core/FullAttacker/Bridge.lean`): a lemma whose formula is stuck-invariant
+The bridge (`Tamalean/Core/Textbook/DestructorConstructions/Bridge.lean`): a lemma whose formula is stuck-invariant
 holds against the full attacker, which also applies destructors, exactly when it holds against the
 registry's attacker, for a model meeting `DestructorConstructions.Requirements`.  What is checked
 here:
@@ -47,7 +47,7 @@ here:
 
 @[expose] public section
 
-namespace Tamalean.Test.FullAttacker.Bridge
+namespace Tamalean.Test.Textbook.DestructorConstructions.Bridge
 
 open Tamalean.Core Tamalean.Examples.Minimal
 
@@ -253,13 +253,15 @@ example : StuckTerm.receivesStuck.stuckInvariantB = false := by decide
 /-! ## Axioms -/
 
 /--
-info: 'Tamalean.Test.FullAttacker.Bridge.nonce_secrecy_full' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Test.Textbook.DestructorConstructions.Bridge.nonce_secrecy_full' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
 -/
 #guard_msgs in
 #print axioms nonce_secrecy_full
 
 /--
-info: 'Tamalean.Test.FullAttacker.Bridge.spthy_injective_agreement_A_full' depends on axioms: [propext,
+info: 'Tamalean.Test.Textbook.DestructorConstructions.Bridge.spthy_injective_agreement_A_full' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
 -/
@@ -267,9 +269,11 @@ info: 'Tamalean.Test.FullAttacker.Bridge.spthy_injective_agreement_A_full' depen
 #print axioms spthy_injective_agreement_A_full
 
 /--
-info: 'Tamalean.Test.FullAttacker.Bridge.key_unique_full' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Test.Textbook.DestructorConstructions.Bridge.key_unique_full' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
 -/
 #guard_msgs in
 #print axioms key_unique_full
 
-end Tamalean.Test.FullAttacker.Bridge
+end Tamalean.Test.Textbook.DestructorConstructions.Bridge
