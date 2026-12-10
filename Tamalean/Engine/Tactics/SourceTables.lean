@@ -15,7 +15,9 @@ declarations.
 * `source_table T for registry` computes the table with the registry's redundancy criteria
   (`HasRedundancyCriteria`), certified over the traces they keep;
 * `source_table_all_traces T for registry` computes it with the data of no criteria, certified
-  over every trace;
+  over every trace; `goals`, `with` and `fuel` as for `source_table`, and
+  `source_table_all_traces with [thm₁, …]` as `source_table with`, over every trace, registered as
+  the model's sources over every trace;
 * `source_table T for registry goals [q₁, …] with [thm₁, …] fuel n` computes, with the
   criteria, the entries of the goals `KU(q₁)`, … alone, each refined by the theorems `thm₁`, …
   as `source_table with` refines them (`Search.unfoldGoalsData`), with the fuel `n` for the search
@@ -111,7 +113,8 @@ sources lemma about `KU`, say), so that the unfolding refines a partial deconstr
 instances, as Tamarin refines its raw sources with its sources lemmas.  The kernel checks such an
 entry's plan from the seeds and the goal, and its certificate cites each theorem.  The entries are
 certified over the traces the criteria keep, so a lemma over those traces may seed them.  Over
-every trace (`source_table_all_traces`) no lemma is seeded.  The table cites the theorems as they
+every trace (`source_table_all_traces … with`) the entries are certified there, and only a lemma
+that holds on every trace seeds them; one over the traces the criteria keep is refused.  The table cites the theorems as they
 are: a theorem proved with `sorry` (while the user works on the others) makes the table and every
 theorem proved with it depend on `sorryAx`, which the line reports in a warning.
 
@@ -516,13 +519,21 @@ the model's premise goals that the frontend makes beside the model's source tabl
 table (`SourceEntry.graphSourcesWithPremises`), as in the frontend's own registration, and the
 certificate covers both (`GraphSource.extendsOn_append`).  A model file that registers graph
 sources of its own after this overrides them, to put a source of its own in front of the table,
-say. -/
-private def registerTable (registry T : Name) : CommandElabM Unit := do
+say.
+
+With `overEveryTrace`, a table over every trace is registered so as the model's sources over every
+trace, which `certify_all_traces` and the steps over every trace read (`DefaultGraphSources`,
+with `CertifiedGraphSources`), followed by the frontend's table of premise goals over every trace
+(`<registry>_premiseTableAll`); its certificate is the one over the traces no criteria keep, which
+are every trace. -/
+private def registerTable (registry T : Name) (overEveryTrace : Bool := false) :
+    CommandElabM Unit := do
   let ns := "Tamalean.Core.Refutation.Checker"
   let reg := s!"_root_.{registry}"
   let t := s!"_root_.{T}"
-  let R := s!"(Tamalean.Core.HasRedundancyCriteria.criteria (registry := {reg}))"
-  let TP := registry.appendAfter "_premiseTable"
+  let R := if overEveryTrace then s!"(Tamalean.Core.RedundancyCriteria.none (registry := {reg}))"
+    else s!"(Tamalean.Core.HasRedundancyCriteria.criteria (registry := {reg}))"
+  let TP := registry.appendAfter (if overEveryTrace then "_premiseTableAll" else "_premiseTable")
   -- a table with seeds as graph sources with its entries' cases written out (`emitTableCases`)
   let (src, srcCert) ← match ← emitTableCases registry T with
     | some (tc, tcEq) =>
@@ -540,8 +551,13 @@ private def registerTable (registry T : Name) : CommandElabM Unit := do
         s!"    ({ns}.SourceEntry.graphSourcesWithPremisesExtendOn {reg} {R} {tp}.checked)")
     else
       (s!"({src})", srcCert)
-  for src in [s!"instance : {ns}.DefaultGraphSourcesUnderCriteria {reg} :=\n  ⟨{S}⟩",
-      s!"instance : {ns}.CertifiedGraphSourcesOn {reg} {R}.NonRedundant\n    {S} :=\n  ⟨{cert}⟩"] do
+  let instances := if overEveryTrace then
+      [s!"instance : {ns}.DefaultGraphSources {reg} :=\n  ⟨{S}⟩",
+        s!"instance : {ns}.CertifiedGraphSources {reg}\n    {S} :=\n  ⟨{cert}⟩"]
+    else
+      [s!"instance : {ns}.DefaultGraphSourcesUnderCriteria {reg} :=\n  ⟨{S}⟩",
+        s!"instance : {ns}.CertifiedGraphSourcesOn {reg} {R}.NonRedundant\n    {S} :=\n  ⟨{cert}⟩"]
+  for src in instances do
     match Parser.runParserCategory (← getEnv) `command src "<source_table>" with
     | .ok stx => elabCommand stx
     | .error e => throwError "source_table: could not register the table:\n{src}\n\nerror: {e}"
@@ -555,7 +571,7 @@ lemmas of `theorems`, in their order, each made from the theorem as its statemen
 `premises`, the entries of the registry's premise goals; `fuel?` is the fuel of the search that
 drops a branch, else the option's.  Without `registryStx?` the registry is read off the theorems,
 and without `name?` the table is `<registry>_refinedTable`; with `register`, the table is
-registered as the model's sources for its criteria (`registerTable`). -/
+registered as the model's sources for its criteria, or over every trace (`registerTable`). -/
 def sourceTableCore (name? : Option Name) (registryStx? : Option Syntax) (overEveryTrace : Bool)
     (goals? : Option Syntax := none) (fuel? : Option Nat := none)
     (theorems : Array Syntax := #[]) (premises : Bool := false) (register : Bool := false) :
@@ -584,7 +600,8 @@ def sourceTableCore (name? : Option Name) (registryStx? : Option Syntax) (overEv
         is no constant, so the table cannot be registered as its sources"
     let name ← match name?, registryName? with
       | some n, _ => pure n
-      | none, some r => pure (r.appendAfter "_refinedTable")
+      | none, some r =>
+          pure (r.appendAfter (if overEveryTrace then "_refinedTableAll" else "_refinedTable"))
       | none, none => throwError "source_table: the theorems are about the \
           registry{indentExpr registry}\nwhich is no constant, so the table has no name of its \
           own: name it (`source_table T with [...]`)"
@@ -739,7 +756,7 @@ def sourceTableCore (name? : Option Name) (registryStx? : Option Syntax) (overEv
       {unfoldMs} ms, the kernel's plan checks {sum (·.kernelMs)} ms, the closed leaves \
       {sum (·.leavesMs)} ms, the command {t₁ - t₀} ms\n{"\n".intercalate lines}"
   if register then
-    if let some r := registryName? then registerTable r name
+    if let some r := registryName? then registerTable r name overEveryTrace
 
 /-- `source_table T for registry` — compute the source table of `registry` with its redundancy
 criteria and emit it as `T`, a list of entries `T.entry<k>` (`SourceEntry`), with the certificate
@@ -802,10 +819,24 @@ syntax (name := sourceTableWithStx) "source_table " (ident)? " with " "[" term,*
 
 /-- `source_table_all_traces T for registry` — `source_table` with the data of no criteria: the
 table over every trace, certified there.  Refused over a theory with deconstruction rules of its
-own.  It seeds no lemma, as `certify_all_traces` seeds none that holds on the traces the criteria
-keep only.  With `premises`, the table of the premise goals over every trace. -/
+own.  With `premises`, the table of the premise goals over every trace; with `goals [q₁, …]`, the
+entries of the goals `KU(q₁)`, … alone; with `with [thm₁, …]`, each entry refined by the theorems,
+which must hold on every trace (a theorem over the traces the criteria keep is refused, as
+`certify_all_traces` refuses such a lemma); `fuel` as for `source_table`. -/
 syntax (name := sourceTableAllTracesStx) "source_table_all_traces " ident " for " term:max
-  (&" premises")? : command
+  (&" goals " term:max)? (" with " "[" term,* "]")? (&" premises")? (&" fuel " num)? : command
+
+/-- `source_table_all_traces with [thm₁, …]` — `source_table with`, over every trace: the model's
+whole table computed with the data of no criteria, each entry refined by the theorems, which must
+hold on every trace (`ModuloTheory.Holds`, `TraceFormula.Holds`, against the registry's attacker
+or its full attacker), certified over every trace, and registered as the model's sources over
+every trace (`DefaultGraphSources`, with `CertifiedGraphSources`), which `certify_all_traces` and
+the steps over every trace read, in place of the frontend's table over every trace and followed by
+its table of premise goals.  The table is `<registry>_refinedTableAll`, or `T` with
+`source_table_all_traces T with [...]`.  Refused over a theory with deconstruction rules of its own,
+as `source_table_all_traces` is: over every trace no criterion ends their chains. -/
+syntax (name := sourceTableAllTracesWithStx)
+  "source_table_all_traces " (ident)? " with " "[" term,* "]" : command
 
 elab_rules : command
   | `(command| source_table $T:ident for $registry
@@ -827,8 +858,25 @@ elab_rules : command
       let ns ← getCurrNamespace
       sourceTableCore (T?.map (ns ++ ·.getId)) none false
         (theorems := thms.getElems.map (·.raw)) (register := true)
-  | `(command| source_table_all_traces $T:ident for $registry:term $[premises%$p]?) => do
-      sourceTableCore (some ((← getCurrNamespace) ++ T.getId)) (some registry) true
+  | `(command| source_table_all_traces $T:ident for $registry:term
+        $[goals $goals?]? $[with [$thms?,*]]? $[premises%$p]? $[fuel $fuel?]?) => do
+      if goals?.isSome && p.isSome then
+        throwError "source_table: a table is of the goals asked for (`goals`) or of the \
+          premise goals (`premises`), not both"
+      if p.isSome && thms?.isSome then
+        throwError "source_table: a table of premise goals is refined by no theorem (`with`): \
+          its entries follow protocol facts, and have no partial deconstruction to refine"
+      if goals?.isNone && thms?.isSome then
+        throwError "source_table: the model's whole table refined by theorems over every trace is \
+          `source_table_all_traces with [thm, …]`, which reads the model off the theorems and \
+          registers the table as its sources; `with` here refines the entries of the goals asked \
+          for (`goals`)"
+      sourceTableCore (some ((← getCurrNamespace) ++ T.getId)) (some registry) true goals?
+        (fuel?.map (·.getNat)) ((thms?.map (·.getElems.map (·.raw))).getD #[])
         (premises := p.isSome)
+  | `(command| source_table_all_traces $[$T?:ident]? with [$thms,*]) => do
+      let ns ← getCurrNamespace
+      sourceTableCore (T?.map (ns ++ ·.getId)) none true
+        (theorems := thms.getElems.map (·.raw)) (register := true)
 
 end Tamalean.Core.Refutation.Interactive

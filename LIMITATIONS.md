@@ -329,7 +329,10 @@ Limits of the tables:
   (`tamalean.sourceTableDepth`), not through a producer already on the path (a loop breaker, as in
   Tamarin); the search that drops a branch has fuel 0 (`tamalean.sourceTableFuel`, or `fuel`). A
   premise with several producers stays open, where Tamarin splits every premise that is no loop
-  breaker. A partial deconstruction stays a case unless a seed closes it.
+  breaker. A partial deconstruction stays a case unless a seed closes it: `source_table with
+  [thm]` (under the criteria) and `source_table_all_traces with [thm]` (over every trace, from
+  theorems that hold on every trace) refine the whole table by proved lemmas, as Tamarin refines
+  its sources with its sources lemmas.
 - **Equational theories.** Under Diffie–Hellman, xor and multiset union the deconstruction rules
   multiply the chains up to the bound, so a table exists only where normal deduction is among the
   criteria: under Diffie–Hellman and xor for the criteria, none over every trace. Multiset union
