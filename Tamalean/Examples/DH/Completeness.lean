@@ -27,8 +27,9 @@ the gaps that it reaches are WireGuard's:
   (`equationResidual_cases`), though no longer between two exponentiations the leaf marks
   irreducible, nor between a marked exponentiation and a pair, nor one in the exponents that the
   search solves for a metavariable (`?0·~1 = ~2`, `?0 = ?0·?0`), that has a root
-  (`?0·?0 = ~1·~1`), that the counting closers refute (`?0·?0 = ~1`), or where the search splits a
-  sorted metavariable and a name of its sort (`?0·?0·?2 = ~1` with `?2` sorted fresh) (below);
+  (`?0·?0 = ~1·~1`), that the counting closers refute (`?0·?0 = ~1`), where the search splits a
+  sorted metavariable and a name of its sort (`?0·?0·?2 = ~1` with `?2` sorted fresh), or where
+  it splits two public keys (`pk(?0)·?2·?2 = pk(?1)`) (below);
   `ground`, the
   cases the moves and closers at `verify` and `true`
   leave (`GroundResidual`), among them `?0 = <?1, inv(?0)>`, though no longer
@@ -327,9 +328,9 @@ example : equated registry (ctxDefs registry.theory (readCtx solveLeaf))
     leafCloses registry solveLeaf = false ∧
     ¬ GroupLeft registry solveLeaf {} mult0f1 (.fresh 2) := by
   refine ⟨by decide +kernel, by decide +kernel, by decide +kernel, fun h => ?_⟩
-  have := (h.2.2 exponents (by rw [groups_eq]; exact List.mem_singleton_self _) (by decide +kernel)
-    (by decide +kernel) (fun i hi => by cases hi; decide +kernel)).1 ⟨0⟩ (by decide +kernel)
-    (by decide +kernel)
+  have := (h.2.2.2 exponents (by rw [groups_eq]; exact List.mem_singleton_self _)
+    (by decide +kernel) (by decide +kernel) (fun i hi => by cases hi; decide +kernel)).1 ⟨0⟩
+    (by decide +kernel) (by decide +kernel)
   revert this
   decide +kernel
 
@@ -365,9 +366,9 @@ example : equated registry (ctxDefs registry.theory (readCtx rootLeaf))
     leafCloses registry rootLeaf = false ∧
     ¬ GroupLeft registry rootLeaf {} mult00 multf1f1 := by
   refine ⟨by decide +kernel, by decide +kernel, by decide +kernel, fun h => ?_⟩
-  have := (h.2.2 exponents (by rw [groups_eq]; exact List.mem_singleton_self _) (by decide +kernel)
-    (by decide +kernel) (fun i hi => by cases hi; decide +kernel)).2 (by decide +kernel)
-    (fun _ _ => ⟨(fun h => by cases h), (fun h => by cases h)⟩)
+  have := (h.2.2.2 exponents (by rw [groups_eq]; exact List.mem_singleton_self _)
+    (by decide +kernel) (by decide +kernel) (fun i hi => by cases hi; decide +kernel)).2
+    (by decide +kernel) (fun _ _ => ⟨(fun h => by cases h), (fun h => by cases h)⟩)
   revert this
   decide +kernel
 
@@ -400,9 +401,9 @@ example : occursPairIn registry.theory.argwise
     ¬ GroupLeft registry selfLeaf {} (.metaVar ⟨0⟩) mult00 := by
   refine ⟨by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel,
     by decide +kernel, fun h => ?_⟩
-  have := (h.2.2 exponents (by rw [groups_eq]; exact List.mem_singleton_self _) (by decide +kernel)
-    (by decide +kernel) (fun i hi => by cases hi; decide +kernel)).1 ⟨0⟩ (by decide +kernel)
-    (by decide +kernel)
+  have := (h.2.2.2 exponents (by rw [groups_eq]; exact List.mem_singleton_self _)
+    (by decide +kernel) (by decide +kernel) (fun i hi => by cases hi; decide +kernel)).1 ⟨0⟩
+    (by decide +kernel) (by decide +kernel)
   revert this
   decide +kernel
 
@@ -471,6 +472,65 @@ example : acceptedMoves registry {} splitLeaf {} ≠ [] := by
     (by rw [groups_eq]; exact List.mem_singleton_self _) (by decide +kernel)
     (.metaVar ⟨2⟩) (by decide +kernel) (.fresh 1) (by decide +kernel) (fun h => by cases h)
     ⟨⟨2⟩, rfl⟩ (by decide +kernel) (by decide +kernel)
+  revert this
+  decide +kernel
+
+/-- The pattern `pk(?0)`. -/
+def pk0 : protocolSig.GTermPattern := .func .pk [.metaVar ⟨0⟩]
+
+/-- The pattern `pk(?1)`. -/
+def pk1 : protocolSig.GTermPattern := .func .pk [.metaVar ⟨1⟩]
+
+/-- The pattern `pk(?0)·?2·?2`. -/
+def multPk022 : protocolSig.GTermPattern :=
+  .func .mult [.func .mult [pk0, .metaVar ⟨2⟩], .metaVar ⟨2⟩]
+
+/-- The context with `pk(?0)·?2·?2 = pk(?1)`. -/
+def appLeaf : Ctx protocolSig :=
+  [.eqTerm multPk022 pk1]
+
+/-- **Nor is an equation in the exponents with two atoms that are applications of one
+argument-wise symbol, which the leaf neither equates nor keeps apart** (`AppsSettled`): in
+`pk(?0)·?2·?2 = pk(?1)`, `?0` and `?1` are inside atoms and `?2` has coefficient `2`, so the
+search solves for no metavariable, and the counts do not refute the equation, as `pk(?0)` may
+be `pk(?1)`; so the gap named it before.  But `pk(?0)` and `pk(?1)` are not equal open
+terms, not apart in the leaf, and the path has not split them; and the leaf fails no equation
+smaller than this one, its only one (`SmallerFails`). -/
+example : equated registry (ctxDefs registry.theory (readCtx appLeaf))
+      ((ctxDefs registry.theory (readCtx appLeaf)).length + 1) multPk022 pk1 = false ∧
+    checkDecomposeTermEqReduction registry (Supply.ofCtx appLeaf) appLeaf multPk022 pk1 =
+      none ∧
+    leafCloses registry appLeaf = false ∧
+    ¬ GroupLeft registry appLeaf {} multPk022 pk1 := by
+  refine ⟨by decide +kernel, by decide +kernel, by decide +kernel, fun h => ?_⟩
+  rcases h.2.2.1 with h | ⟨p, q, hpq, -, hs⟩
+  · have := h exponents (by rw [groups_eq]; exact List.mem_singleton_self _) (by decide +kernel)
+      (by decide +kernel) (fun i hi => by cases hi; decide +kernel) (by decide +kernel) pk0
+      (by decide +kernel) pk1 (by decide +kernel) (by decide +kernel) (by decide +kernel)
+    revert this
+    decide +kernel
+  · have hread : readCtx appLeaf = [.eqTerm multPk022 pk1] := by decide +kernel
+    rw [hread, List.mem_singleton] at hpq
+    simp only [Constraint.eqTerm, Constraint.formula.injEq, NNFFormula.atom.injEq,
+      FormulaAtom.mEq.injEq, true_and] at hpq
+    obtain ⟨rfl, rfl⟩ := hpq
+    rw [show resolvedIn registry appLeaf multPk022 = multPk022 by decide +kernel,
+      show resolvedIn registry appLeaf pk1 = pk1 by decide +kernel] at hs
+    exact Nat.lt_irrefl _ hs
+
+/-- **So the leaf has a move**: the split of `pk(?0)` and `pk(?1)` into equal or apart
+(`equalCaseHeld_of_noMove`, `splitGroupAtoms`), whose equal case adds `?0 = ?1`, which the leaf
+lacks. -/
+example : acceptedMoves registry {} appLeaf {} ≠ [] := by
+  intro h
+  have := equalCaseHeld_of_noMove h (G := exponents)
+    (by rw [groups_eq]; exact List.mem_singleton_self _) (l := multPk022) (r := pk1)
+    (List.mem_cons_self ..) (by decide +kernel) (by decide +kernel) (by decide +kernel)
+    (by decide +kernel) (a := pk0) (b := pk1) (i := 0) (by decide +kernel) (by decide +kernel)
+    (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
+    (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
+    (by decide +kernel) (by decide +kernel) (by decide +kernel)
+  unfold EqualCaseHeld at this
   revert this
   decide +kernel
 

@@ -484,9 +484,9 @@ example : equated registry (ctxDefs registry.theory (readCtx solveLeaf))
     leafCloses registry solveLeaf = false ∧
     ¬ GroupLeft registry solveLeaf {} mult0f1 (.fresh 2) := by
   refine ⟨by decide +kernel, by decide +kernel, by decide +kernel, fun h => ?_⟩
-  have := (h.2.2 exponents (by rw [groups_eq]; exact List.mem_singleton_self _) (by decide +kernel)
-    (by decide +kernel) (fun i hi => by cases hi; decide +kernel)).1 ⟨0⟩ (by decide +kernel)
-    (by decide +kernel)
+  have := (h.2.2.2 exponents (by rw [groups_eq]; exact List.mem_singleton_self _)
+    (by decide +kernel) (by decide +kernel) (fun i hi => by cases hi; decide +kernel)).1 ⟨0⟩
+    (by decide +kernel) (by decide +kernel)
   revert this
   decide +kernel
 
@@ -522,9 +522,9 @@ example : equated registry (ctxDefs registry.theory (readCtx rootLeaf))
     leafCloses registry rootLeaf = false ∧
     ¬ GroupLeft registry rootLeaf {} mult00 multf1f1 := by
   refine ⟨by decide +kernel, by decide +kernel, by decide +kernel, fun h => ?_⟩
-  have := (h.2.2 exponents (by rw [groups_eq]; exact List.mem_singleton_self _) (by decide +kernel)
-    (by decide +kernel) (fun i hi => by cases hi; decide +kernel)).2 (by decide +kernel)
-    (fun _ _ => ⟨(fun h => by cases h), (fun h => by cases h)⟩)
+  have := (h.2.2.2 exponents (by rw [groups_eq]; exact List.mem_singleton_self _)
+    (by decide +kernel) (by decide +kernel) (fun i hi => by cases hi; decide +kernel)).2
+    (by decide +kernel) (fun _ _ => ⟨(fun h => by cases h), (fun h => by cases h)⟩)
   revert this
   decide +kernel
 
@@ -557,9 +557,9 @@ example : occursPairIn registry.theory.argwise
     ¬ GroupLeft registry selfLeaf {} (.metaVar ⟨0⟩) mult00 := by
   refine ⟨by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel,
     by decide +kernel, fun h => ?_⟩
-  have := (h.2.2 exponents (by rw [groups_eq]; exact List.mem_singleton_self _) (by decide +kernel)
-    (by decide +kernel) (fun i hi => by cases hi; decide +kernel)).1 ⟨0⟩ (by decide +kernel)
-    (by decide +kernel)
+  have := (h.2.2.2 exponents (by rw [groups_eq]; exact List.mem_singleton_self _)
+    (by decide +kernel) (by decide +kernel) (fun i hi => by cases hi; decide +kernel)).1 ⟨0⟩
+    (by decide +kernel) (by decide +kernel)
   revert this
   decide +kernel
 
@@ -628,6 +628,65 @@ example : acceptedMoves registry {} splitLeaf {} ≠ [] := by
     (by rw [groups_eq]; exact List.mem_singleton_self _) (by decide +kernel)
     (.metaVar ⟨2⟩) (by decide +kernel) (.fresh 1) (by decide +kernel) (fun h => by cases h)
     ⟨⟨2⟩, rfl⟩ (by decide +kernel) (by decide +kernel)
+  revert this
+  decide +kernel
+
+/-- The pattern `h(?0)`. -/
+def hash0 : protocolSig.GTermPattern := .func .h [.metaVar ⟨0⟩]
+
+/-- The pattern `h(?1)`. -/
+def hash1 : protocolSig.GTermPattern := .func .h [.metaVar ⟨1⟩]
+
+/-- The pattern `h(?0)·?2·?2`. -/
+def multHash022 : protocolSig.GTermPattern :=
+  .func .mult [.func .mult [hash0, .metaVar ⟨2⟩], .metaVar ⟨2⟩]
+
+/-- The context with `h(?0)·?2·?2 = h(?1)`. -/
+def appLeaf : Ctx protocolSig :=
+  [.eqTerm multHash022 hash1]
+
+/-- **Nor is an equation in the exponents with two atoms that are applications of one
+argument-wise symbol, which the leaf neither equates nor keeps apart** (`AppsSettled`): in
+`h(?0)·?2·?2 = h(?1)`, `?0` and `?1` are inside atoms and `?2` has coefficient `2`, so the
+search solves for no metavariable, and the counts do not refute the equation, as `h(?0)` may
+be `h(?1)`; so the gap named it before.  But `h(?0)` and `h(?1)` are not equal open
+terms, not apart in the leaf, and the path has not split them; and the leaf fails no equation
+smaller than this one, its only one (`SmallerFails`). -/
+example : equated registry (ctxDefs registry.theory (readCtx appLeaf))
+      ((ctxDefs registry.theory (readCtx appLeaf)).length + 1) multHash022 hash1 = false ∧
+    checkDecomposeTermEqReduction registry (Supply.ofCtx appLeaf) appLeaf multHash022 hash1 =
+      none ∧
+    leafCloses registry appLeaf = false ∧
+    ¬ GroupLeft registry appLeaf {} multHash022 hash1 := by
+  refine ⟨by decide +kernel, by decide +kernel, by decide +kernel, fun h => ?_⟩
+  rcases h.2.2.1 with h | ⟨p, q, hpq, -, hs⟩
+  · have := h exponents (by rw [groups_eq]; exact List.mem_singleton_self _) (by decide +kernel)
+      (by decide +kernel) (fun i hi => by cases hi; decide +kernel) (by decide +kernel) hash0
+      (by decide +kernel) hash1 (by decide +kernel) (by decide +kernel) (by decide +kernel)
+    revert this
+    decide +kernel
+  · have hread : readCtx appLeaf = [.eqTerm multHash022 hash1] := by decide +kernel
+    rw [hread, List.mem_singleton] at hpq
+    simp only [Constraint.eqTerm, Constraint.formula.injEq, NNFFormula.atom.injEq,
+      FormulaAtom.mEq.injEq, true_and] at hpq
+    obtain ⟨rfl, rfl⟩ := hpq
+    rw [show resolvedIn registry appLeaf multHash022 = multHash022 by decide +kernel,
+      show resolvedIn registry appLeaf hash1 = hash1 by decide +kernel] at hs
+    exact Nat.lt_irrefl _ hs
+
+/-- **So the leaf has a move**: the split of `h(?0)` and `h(?1)` into equal or apart
+(`equalCaseHeld_of_noMove`, `splitGroupAtoms`), whose equal case adds `?0 = ?1`, which the leaf
+lacks. -/
+example : acceptedMoves registry {} appLeaf {} ≠ [] := by
+  intro h
+  have := equalCaseHeld_of_noMove h (G := exponents)
+    (by rw [groups_eq]; exact List.mem_singleton_self _) (l := multHash022) (r := hash1)
+    (List.mem_cons_self ..) (by decide +kernel) (by decide +kernel) (by decide +kernel)
+    (by decide +kernel) (a := hash0) (b := hash1) (i := 0) (by decide +kernel) (by decide +kernel)
+    (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
+    (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
+    (by decide +kernel) (by decide +kernel) (by decide +kernel)
+  unfold EqualCaseHeld at this
   revert this
   decide +kernel
 
@@ -905,7 +964,7 @@ at `verify`, at `true` or at an argument-wise head is no case `base`, nor one wh
 Diffie–Hellman's heads has a side the leaf marks irreducible that the closers or the search's
 decomposition read against the other (`MarkedSide`; `markedLeaf`, `markedPairLeaf` above), nor
 one whose equation in the exponents the search's moves or the counting closers answer
-(`GroupLeft`; `solveLeaf`, `rootLeaf`, `selfLeaf`, `countLeaf`, `splitLeaf` above). -/
+(`GroupLeft`; `solveLeaf`, `rootLeaf`, `selfLeaf`, `countLeaf`, `splitLeaf`, `appLeaf` above). -/
 theorem equationResidual_cases {l : OpenLeaf protocolSig} (h : EquationResidual registry l) :
     BaseEquation registry (fun f => decide (f ∈ [Fun.exp, .mult, .inv, .one, .DH_neutral])) l ∨
       GroundResidual registry l.ctx l.memo ∨

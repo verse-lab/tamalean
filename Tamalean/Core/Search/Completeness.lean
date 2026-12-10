@@ -2247,18 +2247,23 @@ moves in a group answer (`GroupLeft`, `groupLeft_of_step`, `groupLeft_of_occurs`
   is headed by a symbol of a group the carrier records, the search's moves and closers in the
   group leave the equation (`GroupLeft`, on the path's record `l.memo`): the counting closers do
   not refute it, every pair of a sorted metavariable and an atom of its sort is apart in the leaf
-  or split on the path, no unsorted metavariable has coefficient `1` or `-1`, and in a
-  torsion-free group the search has no linear move, as in `<?0, ?1>·~1 = <?2, ?3>·~2`; no longer
-  `?0·~1 = ~2`, which the search solves for `?0`, `?0·?0 = ~1·~1`, whose root `?0 = ~1` is a
-  move, `?0·?0 = ~1`, which the count of `~1` refutes, nor `?0·?0·?2 = ~1` with `?2` sorted
-  fresh, where the search splits `?2` and `~1` into equal or apart.
+  or split on the path, so is every pair of applications of one symbol with as many arguments,
+  at an argument-wise symbol or both marked irreducible, unless the leaf fails a smaller
+  equation, no unsorted metavariable has coefficient `1` or `-1`, and in a torsion-free group
+  the search has no linear move, as in `<?0, ?1>·~1 = <?2, ?3>·~2`; no longer `?0·~1 = ~2`,
+  which the search solves for `?0`, `?0·?0 = ~1·~1`, whose root `?0 = ~1` is a move,
+  `?0·?0 = ~1`, which the count of `~1` refutes, `?0·?0·?2 = ~1` with `?2` sorted fresh, where
+  the search splits `?2` and `~1` into equal or apart, nor `pk(?0)·?2·?2 = pk(?1)`, where it
+  splits `pk(?0)` and `pk(?1)`.  No smaller equation of the leaf fails (`SmallerFails`): the
+  proof answers the smallest one first.
 * **`occurs`**: the equation of a metavariable with a term at a head in `B` that has the
   metavariable inside, not below argument-wise heads and applications the leaf marks irreducible
   only, so the occurs check does not close it; no longer `?0 = exp('g', ?0)` with
   `exp('g', ?0)` irreducible.  In the orientation the leaf has it, the search's moves in a group
   leave it (`GroupLeft`): no longer `?0 = ?0·?1`, which the search solves for `?1`, nor
-  `?0 = ?0·?0`, which it solves for `?0`; still `?0 = inv(?0)` with `?0` unsorted, whose root,
-  `?0 = one`, the proof does not read, as a side is the root's metavariable. -/
+  `?0 = ?0·?0`, which it solves for `?0`, nor two applications as above where the leaf fails no
+  smaller equation; still `?0 = inv(?0)` with `?0` unsorted, whose root, `?0 = one`, the proof
+  does not read, as a side is the root's metavariable. -/
 inductive BaseEquation (registry : GRuleRegistry Sig) (B : Sig.FunSym → Bool) (l : OpenLeaf Sig) :
     Prop where
   | step (p q : Sig.GTermPattern) : Constraint.eqTerm p q ∈ readCtx l.ctx →
@@ -2269,7 +2274,8 @@ inductive BaseEquation (registry : GRuleRegistry Sig) (B : Sig.FunSym → Bool) 
       HeadsClash registry l.ctx p q = false →
       (∃ f as, (p = .func f as ∨ q = .func f as) ∧ B f = true) →
       ¬ MarkedSide registry l.ctx p q → ¬ MarkedSide registry l.ctx q p →
-      GroupLeft registry l.ctx l.memo p q → BaseEquation registry B l
+      GroupLeft registry l.ctx l.memo p q → ¬ SmallerFails registry l.ctx p q →
+      BaseEquation registry B l
   | occurs (m : TermMetaId) (R : Sig.GTermPattern) :
       (Constraint.eqTerm (.metaVar m) R ∈ readCtx l.ctx ∨
         Constraint.eqTerm R (.metaVar m) ∈ readCtx l.ctx) →
@@ -2319,11 +2325,14 @@ left.  Each case is one of these failing:
   or apart, that the search solves for a metavariable of coefficient `±1`, or on which, in a
   torsion-free group, it has a linear move (`GroupLeft`, `groupLeft_of_step`,
   `groupLeft_of_occurs`: `?0·?0 = ~1`, `?0·?0·?2 = ~1` with `?2` sorted fresh, `?0·~1 = ~2`,
-  `?0 = ?0·?0`, `?0·?0 = ~1·~1`).  What stays at a group's heads: no unsorted metavariable of
-  coefficient `±1`, no linear move, counts that do not refute the equation, and two atoms that
-  are applications, as in `pk(?0)·?2·?2 = pk(?1)`, whose split of `pk(?0)` and `pk(?1)` into
-  equal or apart the search takes and the proof does not read yet (`splitGroupAtoms`); two atoms
-  of one sort that the path split already and the leaf neither equates nor keeps apart; and the
+  `?0 = ?0·?0`, `?0·?0 = ~1·~1`), or that has two applications of one symbol with as many
+  arguments, at an argument-wise symbol or both marked irreducible, that the leaf neither keeps
+  apart nor the path has split, which the search splits into equal or apart unless the leaf has
+  every equation of the equal case, one of which then fails and is smaller
+  (`appsSettled_of_noMove`: `pk(?0)·?2·?2 = pk(?1)`).  What stays at a group's heads: no
+  unsorted metavariable of coefficient `±1`, no linear move, counts that do not refute the
+  equation; two atoms that the path split already and the leaf neither equates nor keeps apart;
+  at an occurs check, two applications as above where the leaf fails a smaller equation; and the
   root of a side that is the metavariable (`?0 = inv(?0)`, whose root `?0 = one` the search
   takes and the proof does not read yet).
 * **`ground`**: a case the moves and closers at the ground heads leave (`GroundResidual`): a side
@@ -2443,9 +2452,10 @@ structure CarrierGaps (registry : GRuleRegistry Sig) : Prop where
     a sorted metavariable and an atom of its sort into equal or apart (`?0·?0·?2 = ~1` with `?2`
     sorted fresh), solves it for a metavariable of coefficient `±1` (`?0·~1 = ~2`,
     `?0 = ?0·?0`), or, in a torsion-free group, has a change of variables or a root
-    (`?0·?0 = ~1·~1`); still where two atoms are applications (`pk(?0)·?2·?2 = pk(?1)`); a
-    carrier whose normalization makes a pattern without destructors larger has no description,
-    and every equation is here;
+    (`?0·?0 = ~1·~1`), or splits two applications of one symbol into equal or apart where the
+    leaf fails no smaller equation (`pk(?0)·?2·?2 = pk(?1)`); still where the path split two
+    atoms already, and at `?0 = inv(?0)`; a carrier whose normalization makes a pattern without
+    destructors larger has no description, and every equation is here;
   * `ground`: a case the moves and closers at the ground heads leave (`GroundResidual`): a side
     the path split already, a metavariable inside a term at none of the base's heads that the
     search does not split and below a head that is neither argument-wise nor an application the
@@ -8487,17 +8497,21 @@ theorem equation_residual {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
       · exact baseMarkedSide hG hcovered hm hopen ho.invariant.shape hnorm (.inr hp)
           (by rw [equated_comm]; exact hne') hqr hpr (ih' (by omega)) hmq
       -- a side headed by a group's symbol: the search's moves in the group
-      have hgl := groupLeft_of_step hsearch F.construction.laws ho.reachable.bounds
-        ho.invariant.shape hm hopen hp hne' hpr hqr hcs
-      exact (hnb (BaseEquation.step p q hp hne' hpr hqr hcs hc hB hmp hmq hgl)).elim)
+      have hgl := groupLeft_of_step hsearch hK F.construction.laws hG.size ho.reachable.bounds
+        ho.invariant.shape hnorm hm hopen hp hne' hpr hqr hcs
+      -- a smaller equation that fails, which the induction answers
+      by_cases hsm : SmallerFails registry l.ctx p q
+      · obtain ⟨p', q', h₁, h₂, h₃⟩ := hsm
+        exact ih' hn p' q' h₁ h₂ h₃
+      exact (hnb (BaseEquation.step p q hp hne' hpr hqr hcs hc hB hmp hmq hgl hsm)).elim)
     (fun m R hin heq hmr hRr hne' _ hB => by
       -- the occurs check that looks inside the applications the leaf marks irreducible
       cases hc : occursPairIn registry.theory.argwise
           ((irreducibleApps (readCtx l.ctx)).map (resolvedIn registry l.ctx)) (.metaVar m) R
       · -- a term headed by a group's symbol: the search's moves in the group
         obtain ⟨f, as, rfl, hBf⟩ := hB
-        obtain ⟨hg₁, hg₂⟩ := groupLeft_of_occurs hsearch F.construction.laws ho.reachable.bounds
-          ho.invariant.shape hm hopen hin heq hmr hRr
+        obtain ⟨hg₁, hg₂⟩ := groupLeft_of_occurs hsearch hK F.construction.laws hG.size
+          ho.reachable.bounds ho.invariant.shape hnorm hm hopen hin heq hmr hRr
         exact (hnb (BaseEquation.occurs m _ hin heq hmr hRr hne' hc ⟨f, as, rfl, hBf⟩ hg₁
           hg₂)).elim
       · exact absurd (leafCloses_of_occursPairIn hin hmr hRr hc) (by rw [hopen]; simp))
