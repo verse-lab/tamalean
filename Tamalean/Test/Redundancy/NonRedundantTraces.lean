@@ -277,7 +277,8 @@ What is checked here:
   normalized traces); and what they say of a lemma the bridge does not take there, for each
   reason: the formula mentions `KU`, has a time point that no action or equality with a guarded
   time point guards, or is not closed, or the model declares no criteria (where
-  `certify_all_traces` proves a lemma, and `certify` a goal that a trace proves, all the same);
+  `certify_all_traces` proves a lemma, and `certify` a goal that a trace proves, all the same),
+  and `refute_enter`, which enters such a lemma over every trace instead;
 * which checker and which bridge each proof goes through.
 -/
 
@@ -643,17 +644,18 @@ theorem dh_ni_agreement_init_bridged :
 
 A lemma that mentions `KU` is not taken to non-redundant traces by the bridge, and neither is one
 with a time point that no action or equality with a guarded time point guards, or one that is not
-closed.  `certify` and the tactics that work by hand refuse such a goal at once, before any
-search, and name the reason and the two ways forward: the lemma stated over non-redundant traces
-(`first_message_payload_nonRedundant` above is one), or `certify_all_traces`, which proves it over
-every trace. -/
+closed.  `certify` and the plan-taking tactics refuse such a goal at once, before any search,
+and name the reason and the ways forward: the lemma stated over non-redundant traces
+(`first_message_payload_nonRedundant` above is one), or a proof over every trace, by
+`certify_all_traces` or by hand from `refute_enter`, which enters such a goal over every trace
+instead of refusing it, and says so. -/
 
 /--
 error: certify: this lemma is stated over every trace, and the bridge to non-redundant traces does
 not apply to it: its formula mentions `KU`.
 `certify` works over non-redundant traces only.  Either state the lemma over them, as
-`ModuloTheory.HoldsNonRedundant registry φ` (Tamarin's reading of it), or prove it over every trace
-with `certify_all_traces`.
+`ModuloTheory.HoldsNonRedundant registry φ` (Tamarin's reading of it), or prove it over every trace,
+with `certify_all_traces` or by hand from `refute_enter`, which enters it there.
 -/
 #guard_msgs in
 -- A lemma on `KU`: stated explicitly against the registry's attacker, which this report is about.
@@ -666,21 +668,19 @@ example :
   certify
 
 /--
-error: refute_enter: this lemma is stated over every trace, and the bridge to non-redundant traces
-does not apply to it: its formula mentions `KU`.
-`refute_enter` works over non-redundant traces only.  Either state the lemma over them, as
-`ModuloTheory.HoldsNonRedundant registry φ` (Tamarin's reading of it), or prove it over every trace
-with `certify_all_traces`.
+info: refute_enter: entered over every trace, since the bridge to non-redundant traces does not
+apply (its formula mentions `KU`): the step tactics work with the data of no redundancy criteria
+and the sources certified over every trace.
 -/
 #guard_msgs in
--- A lemma on `KU`: stated explicitly against the registry's attacker, which this report is about.
--- As `tamarinProperty` states it, against the full attacker, the tactics refuse it before any
--- search (`Tamalean/Test/FullAttacker/Frontend.lean`).
+-- `refute_enter` does not refuse it: it enters it over every trace, where the steps prove it
+-- (`Tamalean/Test/Tactics/AllTracesByHand.lean`).
 example :
     ModuloTheory.Holds registry (tamarinFormula
       All x #i. KU(⟨"1", x⟩) @ #i
         ==> (Ex #j. KU(x) @ #j) | (Ex I R #j. Running("R", "I", ⟨⟨I, R⟩, x⟩) @ #j)) := by
   refute_enter
+  refute
 
 /-- The same lemma over normalized traces is refused for the same reason. -/
 example : True := by
@@ -696,8 +696,8 @@ error: certify: this lemma is stated over every trace, and the bridge to non-red
 not apply to it: its formula has a time point that no action or equality with a guarded time point
 guards.
 `certify` works over non-redundant traces only.  Either state the lemma over them, as
-`ModuloTheory.HoldsNonRedundant registry φ` (Tamarin's reading of it), or prove it over every trace
-with `certify_all_traces`.
+`ModuloTheory.HoldsNonRedundant registry φ` (Tamarin's reading of it), or prove it over every trace,
+with `certify_all_traces` or by hand from `refute_enter`, which enters it there.
 -/
 #guard_msgs in
 example : ModuloTheory.Holds registry (.exT ⟨0⟩ .tt) := by
@@ -707,8 +707,8 @@ example : ModuloTheory.Holds registry (.exT ⟨0⟩ .tt) := by
 error: certify: this lemma is stated over every trace, and the bridge to non-redundant traces does
 not apply to it: its formula is not closed.
 `certify` works over non-redundant traces only.  Either state the lemma over them, as
-`ModuloTheory.HoldsNonRedundant registry φ` (Tamarin's reading of it), or prove it over every trace
-with `certify_all_traces`.
+`ModuloTheory.HoldsNonRedundant registry φ` (Tamarin's reading of it), or prove it over every trace,
+with `certify_all_traces` or by hand from `refute_enter`, which enters it there.
 -/
 #guard_msgs in
 example : ModuloTheory.Holds registry (.exT ⟨0⟩ (.action (reveal 0) ⟨0⟩)) := by
@@ -723,7 +723,8 @@ not apply to it: the model has no redundancy criteria (its registry has no
 `HasRedundancyCriteria` instance).
 `certify` works over non-redundant traces only.  Either declare the model's criteria, or state the
 lemma over the traces explicit criteria `R` keep, as `TraceFormula.HoldsNonRedundant registry R φ`,
-or prove it over every trace with `certify_all_traces`.
+or prove it over every trace, with `certify_all_traces` or by hand from `refute_enter`, which enters
+it there.
 -/
 #guard_msgs in
 example : (tamarinFormula All I R n #i.
@@ -741,7 +742,8 @@ theorem initiator_starts_bare : TraceFormula.Sat bare
     (.exM .msg ⟨0⟩ (.exT ⟨0⟩ (.action (.ProtoAction .Fresh [.metaVar ⟨0⟩]) ⟨0⟩))) := by
   certify
 
-/-- The plan-taking tactics refuse it as well: there is no entry by hand over every trace. -/
+/-- The plan-taking tactics refuse it as well: by hand, `refute_enter` alone enters it, over every
+trace. -/
 example : True := by
   -- A lemma on `KU`, stated explicitly against the registry's attacker, as above: against the
   -- full attacker the refusal would be the other bridge's.

@@ -79,8 +79,14 @@ context are closed there (`closeWithLeafPlan`).
 
 * `certify_all_traces [fuel] [using S] [with lemmas]` — `certify` for a lemma over every
   trace, proved there: the search runs without redundancy criteria, and the kernel checks its
-  plan with `checkLeafPlan` and the data of no criteria.  It only proves, and has no step
-  tactics.
+  plan with `checkLeafPlan` and the data of no criteria.  It only proves.
+* `refute_enter [all_traces]` — by hand over every trace: `refute_enter` enters a lemma over
+  every trace that the bridge to the model's criteria does not take (the model has none, or the
+  formula mentions `KU`, say) as a lemma over the traces no criteria keep, which are every trace
+  (`RedundancyCriteria.holds_iff_none`), and says so; `all_traces` enters it so even where the
+  bridge applies.  The step tactics, `certify_leaf` and `refute` then work with the data of no
+  criteria, and read the graph sources certified over every trace only (`isNoCriteria`), as
+  `certify_all_traces` does; `with` and `reuse` seed the lemmas that hold on every trace.
 
 ## Trace induction, and conjunctions
 
@@ -495,7 +501,7 @@ def lemmaCertificate (L : Expr) : MetaM Expr := do
         trace.  Seed it with `with_nonredundant` in `certify` or `certify_leaf`, or with \
         `reuse_nonredundant`, which refute over the traces the criteria keep, or refine a table \
         by its theorem (`source_table with [thm]`); `certify_all_traces`, which refutes over \
-        every trace, cannot use it."
+        every trace, cannot use it, nor can a goal `refute_enter` entered over every trace."
     throwError "reuse: no certificate for the lemma{indentExpr L}\n\
       Make it with `ReusableLemma.ofFullAttacker` from its proof against the full attacker \
       (`ofModuloHolds` or `ofHolds` from one against the registry's), or register \
@@ -511,6 +517,15 @@ refused. -/
 def lemmaCertificateOn (R L : Expr) : MetaM Expr := do
   let NR ← mkAppM `Tamalean.Core.RedundancyCriteria.NonRedundant #[R]
   let want ← mkAppM `Tamalean.Core.ReusableLemma.HoldsOn #[NR, L]
+  -- over no criteria, that is, over every trace, a lemma that holds on every trace only
+  if ← isNoCriteria R then
+    if let some pf ← lemmaCertificate? L 8 then
+      return ← mkExpectedTypeHint (← mkAppM `Tamalean.Core.ReusableLemma.Holds.holdsOn #[pf, NR])
+        want
+    throwError "reuse: the lemma{indentExpr L}\nis seeded as one that holds on the traces the \
+      criteria keep, and this goal is refuted over every trace (`refute_enter` entered it so): \
+      it takes a lemma that holds on every trace, seeded with `with` or `reuse` (`ofHolds`, \
+      `ofModuloHolds`, `ofFullAttacker`)."
   let pf ← match ← lemmaCertificateOn? NR L 8 with
     | some pf => pure pf
     | none => match ← lemmaCertificate? L 8 with
@@ -1180,10 +1195,9 @@ partial def usingCertificate (tactic : String) (registry NR S : Expr) (underCrit
         throwError "{tactic}: these graph sources are certified only under the model's \
           redundancy criteria, that is, over its non-redundant traces \
           (`CertifiedGraphSourcesOn`):{MessageData.joinSep (only.toList.map (indentExpr ·)) ""}\n\
-          `{tactic}` proves a lemma over every trace, which takes sources certified over every \
-          trace (`CertifiedGraphSources`): a case these sources leave out may be the one a \
-          redundant trace takes.  Leave them out, or prove the lemma over non-redundant traces \
-          with `certify`."
+          `{tactic}` refutes this goal over every trace, where it takes sources certified over \
+          every trace (`CertifiedGraphSources`): a case these sources leave out may be the one a \
+          redundant trace takes.  Leave them out, or prove the lemma over non-redundant traces."
   throwError "{tactic}: no certificate for the graph sources{indentExpr S}\n\
     Handwritten graph sources need one: register `instance : CertifiedGraphSources registry \
     <sources> := ⟨<their certificates>⟩` for sources certified over every trace, or \
@@ -1195,7 +1209,8 @@ partial def usingCertificate (tactic : String) (registry NR S : Expr) (underCrit
 over the traces the criteria `R` of `criteria?` keep, the registry's
 `DefaultGraphSourcesUnderCriteria`, else its `DefaultGraphSources`; over every trace (`none`), the
 latter only.  With them, the sources' certificate over the traces the criteria keep (every trace
-for `none`), a proof of `∀ g ∈ S, g.ExtendsOn registry NR` (`graphCertificate?`).  The sources for
+for `none`), a proof of `∀ g ∈ S, g.ExtendsOn registry NR` (`graphCertificate?`).  Over no
+criteria (`isNoCriteria`) the sources are read as over every trace.  The sources for
 the criteria are taken only where they are certified over `R`'s traces: a file that declares
 criteria of its own for the model reads its sources over every trace.  A list without a
 certificate is an error.  `none` where there are no graph sources, or the registry's list is
@@ -1204,6 +1219,11 @@ plan is checked as without graph sources. -/
 def graphSources? (tactic : String) (registry : Expr) (criteria? : Option Expr)
     (using? : Option Expr := none) : MetaM (Option GraphData) := do
   let NR ← tracesOf registry criteria?
+  -- over no criteria (a lemma over every trace that `refute_enter` entered so), the sources
+  -- certified over every trace only, as over every trace
+  let criteria? ← match criteria? with
+    | some R => if ← isNoCriteria R then pure none else pure (some R)
+    | none => pure none
   -- the registry's: for the criteria, where they are certified over the traces these criteria
   -- keep (a file that declares other criteria than the model's keeps the sources over every
   -- trace), else over every trace
@@ -1912,11 +1932,11 @@ plan (`planStx?`; none: the plan of one leaf, `.close .contra`) an explicit leaf
 context too), close the goal by it (`leafPlanProof`), and return the goals of its leaves in
 Lean's context, which the caller closes or hands on.  The leaf goals have `hnonredundant` in
 scope. -/
-def handPlanCore (tactic : String) (usingStx? : Option Syntax) (planStx? : Option Syntax) :
-    TacticM (Array LeafGoal) := do
+def handPlanCore (tactic : String) (usingStx? : Option Syntax) (planStx? : Option Syntax)
+    (entry : AllTracesEntry := .refuse) : TacticM (Array LeafGoal) := do
   let g ← getMainGoal
   let plan? ← planStx?.mapM (Lean.Elab.Tactic.elabTerm · none)
-  let (fvars, hAnd, g2) ← enterPropertyGoal tactic g
+  let (fvars, hAnd, g2) ← enterPropertyGoal tactic g entry
   g2.withContext do
     let obsPats ← match plan? with
       | some plan => collectObsPatterns plan
@@ -1948,10 +1968,12 @@ def handPlanCore (tactic : String) (usingStx? : Option Syntax) (planStx? : Optio
 /-- Enter interactive refutation mode: reflect the goal into its seed context, over
 non-redundant traces, with the hypothesis `hnonredundant`.  A seed the search judges closed is
 closed at once, by the reflected closer of the test that closes it; otherwise it is the goal.  A
-lemma over every trace that the bridge does not take there is refused, as `tactic`'s goal. -/
-def refuteEnterCore (usingStx? : Option Syntax) (tactic : String := "refute_enter") :
-    TacticM Unit := do
-  let goals ← handPlanCore tactic usingStx? none
+lemma over every trace that the bridge does not take there is refused, as `tactic`'s goal, or, as
+`entry` says (`AllTracesEntry`; `refute_enter` passes `.fallback`, `refute_enter all_traces`
+`.force`), entered over every trace, as one over the traces no criteria keep. -/
+def refuteEnterCore (usingStx? : Option Syntax) (tactic : String := "refute_enter")
+    (entry : AllTracesEntry := .refuse) : TacticM Unit := do
+  let goals ← handPlanCore tactic usingStx? none entry
   setGoals (goals.map (·.goal)).toList
 
 /-- How a plan given by hand is checked: `check` (every leaf must be one the search judges closed),
@@ -3378,10 +3400,10 @@ evaluates the step case to, with the trace's hypotheses in scope, and `hnonredun
 non-redundant traces.  There a step case is a prefix of a trace the criteria keep, so they must
 keep it too: the criteria need an instance of `RedundancyCriteria.PrefixClosed`, for them or for
 what they unfold to (`findCertificate`), and criteria without one are refused. -/
-def enterStepCases (tactic : String) (inp : StepCasesInput) (overEveryTrace : Bool := false) :
-    TacticM (List MVarId) := do
+def enterStepCases (tactic : String) (inp : StepCasesInput) (overEveryTrace : Bool := false)
+    (entry : AllTracesEntry := .refuse) : TacticM (List MVarId) := do
   let head := m!"{tactic} by_induction: "
-  let gc ← checkerGoal tactic overEveryTrace (← getMainGoal)
+  let gc ← checkerGoal tactic overEveryTrace (← getMainGoal) entry
   let t ← instantiateMVars (← gc.getType)
   let (registry, R?) ←
     if !overEveryTrace && t.isAppOfArity `Tamalean.Core.TraceFormula.HoldsNonRedundant 4 then
@@ -3582,9 +3604,10 @@ def onEachStepCaseSearched (tactic : String) (gs : List MVarId)
 (`enterStepCases`), over non-redundant traces, a goal each, in normal form
 (`normalizeLeafGoal`), as `certify by_induction` searches from them; a step case the search judges
 closed is closed at once (`rcloseCore`), as `refute_enter` closes a seed. -/
-def refuteEnterInductionCore (usingStx? : Option Syntax) : TacticM Unit := do
+def refuteEnterInductionCore (usingStx? : Option Syntax) (entry : AllTracesEntry := .refuse) :
+    TacticM Unit := do
   let inp ← readStepCases "refute_enter" (← getMainGoal)
-  let gs ← enterStepCases "refute_enter" inp
+  let gs ← enterStepCases "refute_enter" inp (entry := entry)
   let mut left : Array MVarId := #[]
   for g in gs do
     let g ← normalizeLeafGoal g
@@ -3966,8 +3989,8 @@ def certifyAllTracesPart (usingStx? : Option Syntax) (fuel : Nat := 26)
   | _ => refuse "neither"
   let search := fun (hypotheses : Nat) =>
     certifyCurrentLeafPrepare "certify_all_traces"
-      "(there are no step tactics over every trace: to continue by hand, state the lemma over \
-non-redundant traces and enter it with `refute_enter`.)"
+      "(to continue by hand over every trace, enter the lemma with `refute_enter all_traces`, \
+then `steps?`, `chase`, `certify_leaf` or `refute`.)"
       usingStx? fuel lemmasStx? (overEveryTrace := true) (hypotheses := hypotheses)
       (onLemma := true)
   if let some inp := cases? then
@@ -4005,14 +4028,19 @@ def rawOf (s? : Option (TSyntax `term)) : Option Syntax := s?.map (·.raw)
 
 def fuelOf (fuel? : Option (TSyntax `num)) : Nat := (fuel?.map (·.getNat)).getD 26
 
-/-- `refute_enter [by_induction] [using S]` — reflect a `tamarinProperty` goal, or a statement
-over non-redundant traces, into its seed constraint context, in normal form (`Ctx.toNormal`),
-leaving the goal `CtxRealized registry dt ctx → False` for the step tactics, over non-redundant
-traces (`hnonredundant` is in scope).  A lemma over every trace that the bridge does not take there
-is refused.  An all-traces lemma that is a conjunction at the top is entered conjunct by
-conjunct, a goal each; with `by_induction`, its step cases are the goals, as `certify` enters
-them, a step case the search judges closed closed at once. -/
-syntax (name := refuteEnterStx) "refute_enter" (&" by_induction")? (" using " term)? : tactic
+/-- `refute_enter [all_traces] [by_induction] [using S]` — reflect a `tamarinProperty` goal, or a
+statement over non-redundant traces, into its seed constraint context, in normal form
+(`Ctx.toNormal`), leaving the goal `CtxRealized registry dt ctx → False` for the step tactics,
+over non-redundant traces (`hnonredundant` is in scope).  A lemma over every trace that the bridge
+does not take there (the model has no criteria, or the formula mentions `KU`, say) is entered over
+every trace, as a lemma over the traces no criteria keep (`RedundancyCriteria.holds_iff_none`),
+and an info line says so; with `all_traces`, every lemma over every trace is entered so.  The
+step tactics then read the graph sources certified over every trace only.  An all-traces lemma
+that is a conjunction at the top is entered conjunct by conjunct, a goal each; with
+`by_induction`, its step cases are the goals, as `certify` enters them, a step case the search
+judges closed closed at once. -/
+syntax (name := refuteEnterStx)
+  "refute_enter" (&" all_traces")? (&" by_induction")? (" using " term)? : tactic
 
 /-- `check plan [using S]` — prove a `tamarinProperty` goal, or a statement over non-redundant
 traces, by the plan `plan` (a `Plan`, whose reductions may omit the cases the search's syntactic
@@ -4164,9 +4192,10 @@ syntax (name := certifyAllTracesStx)
     tactic
 
 elab_rules : tactic
-  | `(tactic| refute_enter $[by_induction%$ind]? $[using $srcs]?) =>
-      if ind.isSome then refuteEnterInductionCore (rawOf srcs)
-      else byParts "refute_enter" (refuteEnterCore (rawOf srcs))
+  | `(tactic| refute_enter $[all_traces%$all]? $[by_induction%$ind]? $[using $srcs]?) =>
+      let entry : AllTracesEntry := if all.isSome then .force else .fallback
+      if ind.isSome then refuteEnterInductionCore (rawOf srcs) entry
+      else byParts "refute_enter" (refuteEnterCore (rawOf srcs) (entry := entry))
   | `(tactic| check $plan $[using $srcs]?) =>
       handPlanCheckCore .check "check" (rawOf srcs) plan.raw
   | `(tactic| check_open $plan $[using $srcs]?) =>

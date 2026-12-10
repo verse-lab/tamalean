@@ -262,12 +262,16 @@ open Unbound
 -- the rule `Init` binds `x` in no premise: the registry is not grounded, so the scope excludes it
 #guard !decide registry.Grounded
 
--- the model has no criteria, so the step tactics, which work over non-redundant traces, refuse
--- its lemma
+-- the model has no criteria, so `refute_enter` enters its lemma over every trace; the search from
+-- there, with the data of no criteria, has no leaf stuck at the `KD` of a message variable
 /--
-error: refute_enter: this lemma is stated over every trace, and the bridge to non-redundant traces does not apply to it: the model has no redundancy criteria
+info: refute_enter: entered over every trace, since the bridge to non-redundant traces does not
+apply (the model has no redundancy criteria): the step tactics work with the data of no redundancy
+criteria and the sources certified over every trace.
+---
+error: 0
 -/
-#guard_msgs (substring := true) in
+#guard_msgs in
 example : tamarinProperty All n #i. Secret(n) @ #i ==> not (Ex #j. K(n) @ #j) := by
   refute_enter
   stuck_kd_leaves 26

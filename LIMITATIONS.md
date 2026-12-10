@@ -36,8 +36,8 @@ nothing.
   nat sort, `rule (modulo AC)`, `#include`, unguarded lemmas or restrictions, and exists-trace
   lemmas that mention `KU`. Each is an error ([§5](#5-the-front-ends-and-the-property-dsl)).
 - Lemmas that mention `KU`: `certify` refuses them over every trace; they are proved over the
-  non-redundant traces or with `certify_all_traces`
-  ([§8](#8-lemmas-that-mention-ku-and-redundancy-criteria)).
+  non-redundant traces, or over every trace with `certify_all_traces` or by hand from
+  `refute_enter` ([§8](#8-lemmas-that-mention-ku-and-redundancy-criteria)).
 - Lemmas that apply a destructor: the `.spthy` reader rejects them, and `certify` refuses them
   against the full attacker; stated against the registry's attacker, they are outside the
   completeness statements ([§6.1](#61-the-completeness-statements-and-their-gaps)).
@@ -251,7 +251,8 @@ over every trace gives one for any `NR` (`CertifiedGraphSources.extendsOnOn`).
   trace (`checkLeafPlan_sound_all_graph` takes `CertifiedGraphSources`). It refuses sources
   certified only under the criteria, by name, before the search: the plan check reads sources as
   data, so such a source could refute a context that a redundant trace realizes
-  (`Tamalean/Test/Sources/SourcesUnderCriteria.lean`).
+  (`Tamalean/Test/Sources/SourcesUnderCriteria.lean`). So do the step tactics, `certify_leaf` and
+  `refute` on a goal `refute_enter` entered over every trace (§8), whose criteria are none.
 - A certificate is for the criteria it names. A statement over explicit criteria `R'`
   (`TraceFormula.HoldsNonRedundant registry R' φ`) needs sources certified for `R'`; the tactic
   reports the missing certificate.
@@ -265,7 +266,8 @@ them (§2), and, in front of these, the handwritten graph sources of a `using S`
 the `using` list or, for sources that only the criteria make sound, of
 `CertifiedGraphSourcesOn criteria.NonRedundant`. `certify`, `certify_leaf`, the step tactics, the
 hand plans (`check`, `check_open`, `refute_enter`), the trace search and the infoview panel read
-the sources for the criteria; `certify_all_traces` reads those over every trace.
+the sources for the criteria; `certify_all_traces`, and the step tactics on a goal entered over
+every trace (§8), read those over every trace.
 
 **Graph sources.** A `GraphSource` (`Engine/Proof/Sources/GraphSources.lean`) is a goal and its
 cases. The goal is an action at a slot where the using context has no node, or, like Tamarin's
@@ -772,12 +774,14 @@ the search appears in a proof.
   lemma over non-redundant traces, and a lemma over every trace through the bridge of §8. Where the
   bridge does not apply (the formula mentions `KU`, has an unguarded time point, or is not closed),
   it refuses the goal at once: state the lemma over non-redundant traces
-  (`ModuloTheory.HoldsNonRedundant`), or use `certify_all_traces`. An all-traces conjunction is
-  proved conjunct by conjunct; `by_induction` is Tamarin's trace induction (§9).
+  (`ModuloTheory.HoldsNonRedundant`), or prove it over every trace, with `certify_all_traces` or
+  by hand from `refute_enter`. An all-traces conjunction is proved conjunct by conjunct;
+  `by_induction` is Tamarin's trace induction (§9).
 - `certify_all_traces [by_induction] [fuel] [using S] [with L]` proves a lemma over every trace,
   searching without criteria. It builds no attack: at a solved or stuck leaf it points to `certify`.
 - The step tactics (`refute_enter`, `rstep`, `chase`, `refute`, `certify_leaf`, …) build a
-  refutation step by step; `check plan` checks a given plan.
+  refutation step by step, over non-redundant traces or, where `refute_enter` enters a lemma over
+  every trace (§8), over every trace; `check plan` checks a given plan.
 
 **Fuel and bounds.** The search is one greedy pass (`Search.synthPlanE`): at every node it takes the
 first move the checker accepts, with no backtracking and no retry. Its step is Tamarin's
@@ -827,7 +831,7 @@ Differences from Tamarin's `smartRanking` (`Tamalean/Engine/Search/TamarinRankin
 instantiated where an action matches their guard, as Tamarin reuses `[reuse]` lemmas.
 `with_nonredundant [L]` seeds lemmas that hold only on the traces the criteria keep
 (`ReusableLemma.HoldsOn`, such as a `KU` lemma proved by `certify`); `with` refuses those, and
-`certify_all_traces` takes none (§8). A `DefaultLemmas` instance lists a model's default lemmas.
+`certify_all_traces` and a goal entered over every trace take none (§8). A `DefaultLemmas` instance lists a model's default lemmas.
 
 **The solved check.** A leaf is *solved* when it passes `SolvedForm.solvedB`
 (`Tamalean/Engine/Search/SolvedCheck.lean`), a structural test, modeled on Tamarin's solved
@@ -1458,13 +1462,19 @@ non-redundant traces (`Tamalean/Test/Redundancy/Pairing.lean`; also `FreshNames.
 `.spthy` reader refuses one (§3, §5); written by hand, it is not checked.
 
 **Which tactic proves which statement.** `certify` and the tactics that work by hand (`check`,
-`check_open`, `check_open_partial`, `refute_enter`, the step tactics) search and check over
-non-redundant traces only (the step tactics see `hnonredundant : R.NonRedundant dt`). A statement
-over non-redundant traces is entered as it is, a lemma over every trace through the bridge, and a
-lemma against the full attacker first through the bridge to the registry's attacker (§3). Where the
-bridge does not apply (the formula mentions `KU`, has an unguarded time point or is not closed, or
-the model declares no criteria), the tactic refuses the goal before any search, names the reason,
-and offers two ways forward:
+`check_open`, `check_open_partial`, `refute_enter`, the step tactics) search and check over the
+traces some criteria `R` keep (the step tactics see `hnonredundant : R.NonRedundant dt`). A
+statement over non-redundant traces is entered as it is, a lemma over every trace through the
+bridge, and a lemma against the full attacker first through the bridge to the registry's attacker
+(§3). Where the bridge does not apply (the formula mentions `KU`, has an unguarded time point or is
+not closed, or the model declares no criteria), `refute_enter` enters the lemma over every trace, as
+a lemma over the traces no criteria keep (`RedundancyCriteria.holds_iff_none`: `R` is
+`RedundancyCriteria.none`, which keeps every trace), and says so in an info line;
+`refute_enter all_traces` enters a lemma over every trace so even where the bridge applies. The
+step tactics, `certify_leaf` and `refute` then search with the data of no criteria, read only the
+sources certified over every trace (§1.3), and seed only lemmas that hold on every trace
+(`Tamalean/Test/Tactics/AllTracesByHand.lean`). The other tactics refuse the goal before any search,
+name the reason, and offer two ways forward:
 
 - state the lemma over non-redundant traces, `ModuloTheory.HoldsNonRedundant registry
   (tamarinFormula …)` (`Redundancy.lean`; examples in
@@ -1475,7 +1485,8 @@ and offers two ways forward:
   does;
 - prove it over every trace with `certify_all_traces`: the same search with no criteria (no eager
   splits, merges, ordering or forbidden patterns), checked by `checkLeafPlan_sound_all`. It only
-  proves; at a leaf with no move its report points back to `certify`.
+  proves; at a leaf with no move its report points back to `certify`, and to
+  `refute_enter all_traces` to go on by hand.
 
 Limits of this split:
 
@@ -1483,7 +1494,10 @@ Limits of this split:
   [L]` (in `certify`, `certify_leaf`) or `reuse_nonredundant [L]`; `with [L]` and the completeness
   statements take only a lemma that holds on every valid trace (`ReusableLemma.Holds`). A lemma
   proved under restrictions becomes a restriction of the goal (§5);
-- there are no step tactics over every trace: a proof by hand is over non-redundant traces;
+- over every trace there are no criteria to cut a chain: over Diffie–Hellman, a chain of `d_exp`
+  deconstructions from a received `pk(~k)` has no end, so the search over every trace does not end
+  on `dh.spthy`'s lemmas, and a proof by hand stops where the chain starts unless a seeded lemma
+  closes the leaf; over such a theory there is no source table over every trace either (§2);
 - a goal that a trace proves is `certify`'s (§6); `certify_all_traces` refuses it.
 
 **One set of built-in criteria.** Every model gets the same criteria, as Tamarin has one fixed set
@@ -1497,7 +1511,8 @@ merges, deconstruction before construction and fresh names (`Builtin.nonRedundan
 
 The frontend decides the requirements once per model, in the kernel. **A model that fails one gets
 a front-end error** naming the requirement and the rules that fail it, and is declared without
-criteria: `certify` refuses its lemmas, and `certify_all_traces` proves them over every trace. The
+criteria: `certify` refuses its lemmas, and `certify_all_traces` proves them over every trace, as
+`refute_enter` and the step tactics do by hand. The
 usual causes are a Diffie-Hellman rule that fails the multiplication restriction (below), and a
 rule that takes a variable of a conclusion from no subterm a premise keeps (where fresh names would
 be unsound).
