@@ -413,6 +413,26 @@ the elements of a known union are known before it, and the checker and the searc
   criterion *one element out* (§8) states this for the checker over non-redundant traces and for
   the search (§3.2). So `certify` finds Tamarin's attack on `secret_s` of `union_gap.spthy`.
 
+**The textbook attacker, the top layer.** Tamalean's semantics has three layers. At the top is the
+textbook attacker (`GRuleRegistry.textbook`, `Tamalean/Core/Textbook/`): one knowledge fact `K`,
+the rules that receive and send messages and know public and own fresh names, and a rule that
+applies any function symbol to known messages, as in the message deduction rules of Tamarin's
+semantics; over multiset union also Tamarin's `d_union`, `[K(x ++ y)] --> [K(x)]`, which takes a
+union apart. In the middle are the traces of the split attacker (`KU` and `KD`) over normal forms,
+the attacker the prover searches; at the bottom the non-redundant traces. The bridge from the top
+layer to the middle one passes through two internal steps: the split attacker with a construction
+rule for every destructor (`GRuleRegistry.withDestructorConstructions`, below), and the traces
+modulo the equations.
+That bridge (`ModuloTheory.holds_textbook_iff`, `ModuloTheory.holds_textbook_iff_registry`) takes
+the closed formulas without a `KU` action whose time points are guarded, for a model that meets a
+check the kernel decides (`TextbookAttacker.okB`: every rule of the split attacker has a
+counterpart or is derived by applications and at most one equation) and, over a union, the union
+laws (`TextbookAttacker.UnionLaws`: among them, each destructor equation yields a name, a nullary
+application or a direct argument of a symbol at which normalization is argument-wise). Models
+without an equational builtin, with ground equations, over Diffie-Hellman, over xor and over
+multiset union meet it. For now the reader and the DSL state lemmas on the first internal step
+(below), not on the textbook attacker.
+
 **Destructor constructions: the full attacker.** Tamarin's attacker has a construction rule for
 every public function symbol, destructors included (`c_sdec`, `c_fst`, …), so it can build stuck
 terms such as `sdec(m, k)` for an `m` that is no encryption under `k`. Tamalean's default attacker

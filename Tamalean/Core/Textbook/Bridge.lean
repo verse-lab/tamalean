@@ -1,6 +1,6 @@
 module
 
-public import Tamalean.Core.Textbook.Simulation
+public import Tamalean.Core.Textbook.Unions
 public import Tamalean.Core.FullAttacker.Bridge
 public import Tamalean.Core.NonRedundant.Restrictions
 import Tamalean.Core.NonRedundant.TraceSurgery
@@ -23,8 +23,9 @@ and the same under restrictions (`ModuloTheory.holdsUnder_textbook_iff`,
 prover searches (`ModuloTheory.holds_textbook_iff_registry`,
 `ModuloTheory.sat_textbook_iff_registry`).
 
-The proof puts the two simulations together (`Simulation.lean`): each side's traces are matched by
-traces of the other with the same labels once `KU` actions and silent steps are dropped
+The proof puts the two simulations together (`Simulation.lean`, and `Unions.lean` for a model over
+a union, which has to meet the union laws, `TextbookAttacker.UnionLaws`): each side's traces are
+matched by traces of the other with the same labels once `KU` actions and silent steps are dropped
 (`GDetailedTrace.kuFreeLabels`), and such a formula, as well as fresh-name uniqueness, reads only
 those labels (`TraceFormula.evalT_congr_kuFreeLabels`,
 `GDetailedTrace.freshUnique_iff_kuFreeLabels`).
@@ -57,29 +58,38 @@ private theorem freshUnique_congr {dt dt' : GDetailedTrace Sig}
     (h : dt.kuFreeLabels = dt'.kuFreeLabels) : dt.FreshUnique ↔ dt'.FreshUnique := by
   rw [GDetailedTrace.freshUnique_iff_kuFreeLabels, GDetailedTrace.freshUnique_iff_kuFreeLabels, h]
 
+/-- **A bridgeable lemma that holds against the textbook attacker holds against the full
+attacker**, for every model that meets the requirement, over a union too. -/
+theorem holds_of_holds_textbook (hok : TextbookAttacker.Ok registry E)
+    (hE : IsNormalizingFor E registry.theory.normTerm) (hb : φ.bridgeableB = true)
+    (h : φ.Holds registry.textbook) : φ.Holds registry.withDestructorConstructions := by
+  intro dt htr hfu
+  obtain ⟨dt', htr', hlab⟩ := TextbookAttacker.simulate_full hok hE htr
+  exact (evalT_congr_kuFreeLabels hb hlab _ _ _).mp
+    (h dt' htr' ((freshUnique_congr hlab).mpr hfu))
+
 /-- **The bridge for lemmas over every trace**: a bridgeable lemma holds against the textbook
 attacker exactly when it holds against the full attacker. -/
 theorem holds_textbook_iff (hok : TextbookAttacker.Ok registry E)
+    (hu : TextbookAttacker.UnionLaws registry)
     (hE : IsNormalizingFor E registry.theory.normTerm) (hb : φ.bridgeableB = true) :
     φ.Holds registry.textbook ↔ φ.Holds registry.withDestructorConstructions := by
   constructor
+  · exact holds_of_holds_textbook hok hE hb
   · intro h dt htr hfu
-    obtain ⟨dt', htr', hlab⟩ := TextbookAttacker.simulate_full hok hE htr
-    exact (evalT_congr_kuFreeLabels hb hlab _ _ _).mp
-      (h dt' htr' ((freshUnique_congr hlab).mpr hfu))
-  · intro h dt htr hfu
-    obtain ⟨dt', htr', hlab⟩ := TextbookAttacker.simulate_textbook hok htr
+    obtain ⟨dt', htr', hlab⟩ := TextbookAttacker.simulate_textbook_of_laws hok hu htr
     exact (evalT_congr_kuFreeLabels hb hlab _ _ _).mp
       (h dt' htr' ((freshUnique_congr hlab).mpr hfu))
 
 /-- **The bridge for exists-trace lemmas**: a bridgeable formula has a witness against the
 textbook attacker exactly when it has one against the full attacker. -/
 theorem sat_textbook_iff (hok : TextbookAttacker.Ok registry E)
+    (hu : TextbookAttacker.UnionLaws registry)
     (hE : IsNormalizingFor E registry.theory.normTerm) (hb : φ.bridgeableB = true) :
     φ.Sat registry.textbook ↔ φ.Sat registry.withDestructorConstructions := by
   constructor
   · rintro ⟨dt, htr, hfu, hev⟩
-    obtain ⟨dt', htr', hlab⟩ := TextbookAttacker.simulate_textbook hok htr
+    obtain ⟨dt', htr', hlab⟩ := TextbookAttacker.simulate_textbook_of_laws hok hu htr
     exact ⟨dt', htr', (freshUnique_congr hlab).mpr hfu,
       (evalT_congr_kuFreeLabels hb hlab _ _ _).mpr hev⟩
   · rintro ⟨dt, htr, hfu, hev⟩
@@ -95,33 +105,44 @@ namespace ModuloTheory
 
 variable {registry : GRuleRegistry Sig} [M : ModuloTheory registry] {φ : TraceFormula Sig}
 
+/-- **A bridgeable lemma that holds against the textbook attacker holds against the full
+attacker, modulo the registry's equations**, over a union too. -/
+theorem holds_of_holds_textbook (hok : TextbookAttacker.okB registry (equations registry) = true)
+    (hb : φ.bridgeableB = true) (h : Holds registry.textbook φ) :
+    Holds registry.withDestructorConstructions φ :=
+  (holds_iff registry.withDestructorConstructions φ).mpr
+    (TraceFormula.holds_of_holds_textbook (TextbookAttacker.ok_of_okB hok) M.faithful hb
+      ((holds_iff registry.textbook φ).mp h))
+
 /-- **The bridge for lemmas over every trace, modulo the registry's equations.** -/
 theorem holds_textbook_iff (hok : TextbookAttacker.okB registry (equations registry) = true)
-    (hb : φ.bridgeableB = true) :
+    (hu : TextbookAttacker.UnionLaws registry) (hb : φ.bridgeableB = true) :
     Holds registry.textbook φ ↔ Holds registry.withDestructorConstructions φ :=
   (holds_iff registry.textbook φ).trans
-    ((TraceFormula.holds_textbook_iff (TextbookAttacker.ok_of_okB hok) M.faithful hb).trans
+    ((TraceFormula.holds_textbook_iff (TextbookAttacker.ok_of_okB hok) hu M.faithful hb).trans
       (holds_iff registry.withDestructorConstructions φ).symm)
 
 /-- **The bridge for exists-trace lemmas, modulo the registry's equations.** -/
 theorem sat_textbook_iff (hok : TextbookAttacker.okB registry (equations registry) = true)
-    (hb : φ.bridgeableB = true) :
+    (hu : TextbookAttacker.UnionLaws registry) (hb : φ.bridgeableB = true) :
     Sat registry.textbook φ ↔ Sat registry.withDestructorConstructions φ :=
   (sat_iff registry.textbook φ).trans
-    ((TraceFormula.sat_textbook_iff (TextbookAttacker.ok_of_okB hok) M.faithful hb).trans
+    ((TraceFormula.sat_textbook_iff (TextbookAttacker.ok_of_okB hok) hu M.faithful hb).trans
       (sat_iff registry.withDestructorConstructions φ).symm)
 
 /-- **The bridge for lemmas over every trace, under restrictions.** -/
 theorem holdsUnder_textbook_iff (hok : TextbookAttacker.okB registry (equations registry) = true)
+    (hu : TextbookAttacker.UnionLaws registry)
     (Rs : List (TraceFormula Sig)) (hb : (φ.restricted Rs).bridgeableB = true) :
     HoldsUnder registry.textbook Rs φ ↔ HoldsUnder registry.withDestructorConstructions Rs φ :=
-  (holdsUnder_iff Rs φ).trans ((holds_textbook_iff hok hb).trans (holdsUnder_iff Rs φ).symm)
+  (holdsUnder_iff Rs φ).trans ((holds_textbook_iff hok hu hb).trans (holdsUnder_iff Rs φ).symm)
 
 /-- **The bridge for exists-trace lemmas, under restrictions.** -/
 theorem satUnder_textbook_iff (hok : TextbookAttacker.okB registry (equations registry) = true)
+    (hu : TextbookAttacker.UnionLaws registry)
     (Rs : List (TraceFormula Sig)) (hb : (φ.admitted Rs).bridgeableB = true) :
     SatUnder registry.textbook Rs φ ↔ SatUnder registry.withDestructorConstructions Rs φ :=
-  (satUnder_iff Rs φ).trans ((sat_textbook_iff hok hb).trans (satUnder_iff Rs φ).symm)
+  (satUnder_iff Rs φ).trans ((sat_textbook_iff hok hu hb).trans (satUnder_iff Rs φ).symm)
 
 /-! ## From the textbook attacker to the registry's -/
 
@@ -136,18 +157,20 @@ the registry's attacker**, the one the prover searches: the textbook bridge foll
 attacker's (`ModuloTheory.holds_withDestructorConstructions_iff`). -/
 theorem holds_textbook_iff_registry
     (hok : TextbookAttacker.okB registry (equations registry) = true)
+    (hu : TextbookAttacker.UnionLaws registry)
     (hr : DestructorConstructions.Requirements registry) (hφ : φ.stuckInvariantB = true) :
     Holds registry.textbook φ ↔ Holds registry φ :=
-  (holds_textbook_iff hok (TraceFormula.bridgeableB_of_stuckInvariantB hφ)).trans
+  (holds_textbook_iff hok hu (TraceFormula.bridgeableB_of_stuckInvariantB hφ)).trans
     (holds_withDestructorConstructions_iff hr hφ)
 
 /-- **A stuck-invariant formula has a witness against the textbook attacker exactly when it has
 one against the registry's attacker.** -/
 theorem sat_textbook_iff_registry
     (hok : TextbookAttacker.okB registry (equations registry) = true)
+    (hu : TextbookAttacker.UnionLaws registry)
     (hr : DestructorConstructions.Requirements registry) (hφ : φ.stuckInvariantB = true) :
     Sat registry.textbook φ ↔ Sat registry φ :=
-  (sat_textbook_iff hok (TraceFormula.bridgeableB_of_stuckInvariantB hφ)).trans
+  (sat_textbook_iff hok hu (TraceFormula.bridgeableB_of_stuckInvariantB hφ)).trans
     (sat_withDestructorConstructions_iff hr hφ)
 
 end ModuloTheory
@@ -176,9 +199,11 @@ theorem evalT_ne_KU {A : GActionPattern Sig} (hA : ∀ p, A ≠ .KU p) {T : GThe
 none, and a protocol rule logs only protocol actions. -/
 theorem actions_not_KU {lr : GLawfulProtocolRule Sig} (hmem : lr ∈ registry.textbook.rules) :
     ∀ A ∈ lr.rule.actions, ∀ p, A ≠ .KU p := by
-  rcases registry.mem_textbook.mp hmem with h | ⟨-, hr⟩
+  rcases registry.mem_textbook.mp hmem with h | h | ⟨-, hr⟩
   · rcases (mem_rules Sig).mp h with rfl | rfl | rfl | rfl | rfl | ⟨f, rfl⟩ <;>
       simp [AttackerRules.fr, recv, send, pub, fresh, apply, applyRule]
+  · obtain ⟨u, -, har, rfl⟩ := GRuleRegistry.mem_takeApartRules.mp h
+    simp [takeApart, takeApartRule]
   · intro A hA p hAp
     have h := GProtocolRule.actionsProtocolOnly_of_valid (hr ▸ lr.valid)
     simp only [GProtocolRule.actionsProtocolOnly, List.all_eq_true] at h

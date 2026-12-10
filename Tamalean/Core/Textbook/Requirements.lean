@@ -2,6 +2,7 @@ module
 
 public import Tamalean.Core.Textbook.Registry
 public import Tamalean.Core.FullAttacker.Requirements
+public import Tamalean.Core.Theory.UnionNormalForm
 
 /-!
 # What the bridge to the textbook attacker needs of a model
@@ -18,8 +19,9 @@ model's deconstruction rules are: an equation's rule `[KD(c), KU(k⃗)] --> [KD(
 right-hand side `y` of `d(…) = y`, whose left-hand side the attacker builds from `c` and `k⃗`; a
 theory deconstruction `[KD(xᵢ), KU(xⱼ)] --> [KD(f(x⃗))]` (`d_exp`, `d_xor`) concludes an
 application of its premises; `coerce` and `iequality` conclude what they read, or nothing.  The
-union deconstruction `[KD(x ++ y)] --> [KD(x)]` (`d_mun`) is not derivable: no application yields
-a part of a union.
+union deconstruction `[KD(x ++ y)] --> [KD(x)]` (`d_mun`) is not derivable, since no application
+yields a part of a union: its counterpart is the rule that takes the union apart
+(`TextbookAttacker.takeApart`).
 
 The check (`TextbookAttacker.okB`) is decided once per model by the kernel, over the model's rules
 and its equations; with a faithful normalizer (`ModuloTheory`) it gives the simulation its blocks
@@ -27,7 +29,8 @@ and its equations; with a faithful normalizer (`ModuloTheory`) it gives the simu
 reads, silent steps of the textbook attacker that apply function symbols lead to one where he
 knows what it concludes.  The other direction needs the split attacker's rules for receiving, sending, public
 and own fresh names, `coerce`, and a construction rule for every symbol that is not a destructor
-(the full registry adds the destructors').
+(the full registry adds the destructors'); over a union it needs the union laws too
+(`TextbookAttacker.UnionLaws`, below).
 -/
 
 @[expose] public section
@@ -100,14 +103,28 @@ def derivedB (E : Equations Sig.toGTermSignature) (lr : GLawfulProtocolRule Sig)
       | some c => derivable E (lr.rule.premises.filterMap knowledgeTerm) c
       | none => false
 
+/-- **The union deconstruction at a binary symbol**: the textbook registry takes the union apart
+(`takeApart`). -/
+def unionRuleB (lr : GLawfulProtocolRule Sig) : Bool :=
+  match unionOf? lr with
+  | some u => Sig.funArity u == 2
+  | none => false
+
+theorem unionRuleB_spec {lr : GLawfulProtocolRule Sig} (h : unionRuleB lr = true) :
+    ∃ u, unionOf? lr = some u ∧ Sig.funArity u = 2 := by
+  unfold unionRuleB at h
+  split at h
+  · exact ⟨_, ‹_›, by simpa using h⟩
+  · cases h
+
 /-- **A rule of the registry has a counterpart in the textbook attacker**: a protocol rule (the
-textbook registry has it), `fr`, `isend`, `irecv`, `pub` or `gen_fresh` (it has a rule for each), or
-a derived rule (`derivedB`). -/
+textbook registry has it), `fr`, `isend`, `irecv`, `pub` or `gen_fresh` (it has a rule for each), a
+derived rule (`derivedB`), or the union deconstruction (`unionRuleB`). -/
 def ruleOkB (E : Equations Sig.toGTermSignature) (lr : GLawfulProtocolRule Sig) : Bool :=
   decide (lr.role = .protocol) || decide (lr = AttackerRules.fr Sig) ||
     decide (lr = AttackerRules.isend Sig) || decide (lr = AttackerRules.irecv Sig) ||
     decide (lr = AttackerRules.pub Sig) || decide (lr = AttackerRules.genFresh Sig) ||
-    derivedB E lr
+    derivedB E lr || unionRuleB lr
 
 /-- **What the bridge to the textbook attacker needs of a registry**, for its equations `E`: the
 split attacker's rules for receiving, sending, public and own fresh names, `fr` and `coerce`; the
@@ -149,7 +166,7 @@ theorem ruleOkB_cases {E : Equations Sig.toGTermSignature} {lr : GLawfulProtocol
     (h : ruleOkB E lr = true) :
     lr.role = .protocol ∨ lr = AttackerRules.fr Sig ∨ lr = AttackerRules.isend Sig ∨
       lr = AttackerRules.irecv Sig ∨ lr = AttackerRules.pub Sig ∨
-      lr = AttackerRules.genFresh Sig ∨ derivedB E lr = true := by
+      lr = AttackerRules.genFresh Sig ∨ derivedB E lr = true ∨ unionRuleB lr = true := by
   simpa only [ruleOkB, Bool.or_eq_true, decide_eq_true_eq, or_assoc] using h
 
 /-- What `derivedB` says of a rule. -/
@@ -174,6 +191,103 @@ theorem derived_of_derivedB {E : Equations Sig.toGTermSignature} {lr : GLawfulPr
 theorem knowledgeTerm_eq_some {F : GFactPattern Sig} {p : Sig.GTermPattern}
     (h : knowledgeTerm F = some p) : F = .KU p ∨ F = .KD p ∨ F = .K p := by
   cases F <;> simp_all [knowledgeTerm]
+
+/-! ## Unions
+
+The simulation of the textbook attacker by the full attacker over a union (`Unions.lean`) keeps,
+for every term the textbook attacker knows, where the full attacker has it from: its `KD`, or its
+parts.  So an application of a destructor that reduces by an equation has to yield a term whose
+origin the full attacker has: a public name or a nullary application, or a direct argument of an
+argument-wise symbol in the one argument of the equation that contains it, whose deconstruction
+rule (`AttackerRules.kdApplyRule`) the registry has (`shallowB`).  Pairs and symmetric and
+asymmetric encryption are so; an equation whose right-hand side sits deeper is outside. -/
+
+/-- **An equation whose result the full attacker has from its parts**: its right-hand side is a
+public name, a nullary application, or a direct argument of an argument-wise symbol in exactly one
+argument of the left-hand side, whose deconstruction rule the registry has. -/
+def shallowB (registry : GRuleRegistry Sig) (r : GRewriteRule Sig.toGTermSignature) : Bool :=
+  (match r.rhs with
+    | .const _ => true
+    | .func _ [] => true
+    | _ => false) ||
+  (match r.args.filter (r.rhs.occursIn ·) with
+    | [.func g ps] => registry.theory.argwise g && ps.contains r.rhs &&
+        registry.rules.any fun lr => decide (lr.rule = AttackerRules.kdApplyRule Sig r)
+    | _ => false)
+
+theorem shallow_cases {registry : GRuleRegistry Sig} {r : GRewriteRule Sig.toGTermSignature}
+    (h : shallowB registry r = true) :
+    (∃ c, r.rhs = .const c) ∨ (∃ c, r.rhs = .func c []) ∨
+      ∃ g ps, r.args.filter (r.rhs.occursIn ·) = [.func g ps] ∧ registry.theory.argwise g = true ∧
+        r.rhs ∈ ps ∧ ∃ lr ∈ registry.rules, lr.rule = AttackerRules.kdApplyRule Sig r := by
+  unfold shallowB at h
+  rw [Bool.or_eq_true] at h
+  rcases h with h | h
+  · revert h
+    cases hr : r.rhs with
+    | const c => exact fun _ => .inl ⟨c, rfl⟩
+    | func c ps =>
+        cases ps with
+        | nil => exact fun _ => .inr (.inl ⟨c, rfl⟩)
+        | cons _ _ => simp
+    | metaVar _ => simp
+    | fresh _ => simp
+  · right; right
+    split at h
+    · rename_i g ps hf
+      simp only [Bool.and_eq_true, List.any_eq_true, decide_eq_true_eq] at h
+      obtain ⟨⟨hg, hps⟩, lr, hlr, hlrr⟩ := h
+      exact ⟨g, ps, hf, hg, by simpa using hps, lr, hlr, hlrr⟩
+    · cases h
+
+/-- **What the simulation over unions needs of a registry, decided**: each union symbol is a
+binary constructor at which normalization is not argument-wise, and every equation of `D` is
+shallow (`shallowB`). -/
+def unionOkB (registry : GRuleRegistry Sig) (D : DestructorRules Sig.toGTermSignature) : Bool :=
+  registry.unionSymbols.all (fun u => !Sig.isDestructor u && !registry.theory.argwise u &&
+    Sig.funArity u == 2) &&
+    D.rules.all (shallowB registry)
+
+/-- **What the simulation of the textbook attacker over unions needs of a registry**, for its
+destructor equations `D`: the decided part (`unionOkB`); the normalizer read through `D` at
+destructors (`GTheory.DestructorNormal`); each union symbol a union of the carrier
+(`GTheory.UnionCarrier`); and a theory that does not cancel (`GTheory.NoCancel`).  The models
+over multiset union meet it. -/
+structure UnionRequirements (registry : GRuleRegistry Sig)
+    (D : DestructorRules Sig.toGTermSignature) : Prop where
+  ok : unionOkB registry D = true
+  normal : registry.theory.DestructorNormal D
+  carrier : ∀ u ∈ registry.unionSymbols, registry.theory.UnionCarrier u
+  noCancel : registry.theory.NoCancel
+
+namespace UnionRequirements
+
+variable {registry : GRuleRegistry Sig} {D : DestructorRules Sig.toGTermSignature}
+  (hU : UnionRequirements registry D)
+include hU
+
+theorem union_parts {u : Sig.FunSym} (hu : u ∈ registry.unionSymbols) :
+    Sig.isDestructor u = false ∧ registry.theory.argwise u = false ∧ Sig.funArity u = 2 := by
+  have h := hU.ok
+  simp only [unionOkB, Bool.and_eq_true, List.all_eq_true] at h
+  have := h.1 u hu
+  simp only [Bool.not_eq_true', beq_iff_eq] at this
+  exact ⟨this.1.1, this.1.2, this.2⟩
+
+theorem shallow {r : GRewriteRule Sig.toGTermSignature} (hr : r ∈ D.rules) :
+    (∃ c, r.rhs = .const c) ∨ (∃ c, r.rhs = .func c []) ∨
+      ∃ g ps, r.args.filter (r.rhs.occursIn ·) = [.func g ps] ∧ registry.theory.argwise g = true ∧
+        r.rhs ∈ ps ∧ ∃ lr ∈ registry.rules, lr.rule = AttackerRules.kdApplyRule Sig r := by
+  have h := hU.ok
+  simp only [unionOkB, Bool.and_eq_true, List.all_eq_true] at h
+  exact shallow_cases (h.2 r hr)
+
+end UnionRequirements
+
+/-- **The union laws of a registry**: it has no union symbol, or it meets the requirements of the
+simulation over unions (`UnionRequirements`) for some destructor equations. -/
+def UnionLaws (registry : GRuleRegistry Sig) : Prop :=
+  registry.unionSymbols = [] ∨ ∃ D, UnionRequirements registry D
 
 /-! ## Silent blocks of applications -/
 
