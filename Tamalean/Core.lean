@@ -200,6 +200,10 @@ public import Tamalean.Core.FullAttacker.Union
 public import Tamalean.Core.FullAttacker.Simulation
 public import Tamalean.Core.FullAttacker.Bridge
 public import Tamalean.Core.FullAttacker.Instance
+public import Tamalean.Core.Textbook.Registry
+public import Tamalean.Core.Textbook.Requirements
+public import Tamalean.Core.Textbook.Simulation
+public import Tamalean.Core.Textbook.Bridge
 public import Tamalean.Core.NonRedundant.RestrictedReuse
 public import Tamalean.Core.Theory.RTheorySound
 public import Tamalean.Core.Normalized.Semantics
