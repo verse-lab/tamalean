@@ -24,8 +24,8 @@ If you use Tamalean, please cite it as follows.
 ## Installation
 
 Tamalean builds with the Lean toolchain that `lean-toolchain` names,
-`leanprover/lean4:v4.37.0-rc1`. Install [elan](https://github.com/leanprover/elan), and it picks
-that toolchain up. The only direct dependency is Mathlib at the tag `v4.37.0-rc1` (see
+`leanprover/lean4:v4.37.0-rc2`. Install [elan](https://github.com/leanprover/elan), and it picks
+that toolchain up. The only direct dependency is Mathlib at the tag `v4.37.0-rc2` (see
 `lakefile.toml`), which brings Batteries, Aesop, Qq, ProofWidgets and its other dependencies.
 The engine library, `Tamalean.Engine`, uses only Lean and ProofWidgets; the proof library
 `Tamalean.Core` and the other libraries use Mathlib.
