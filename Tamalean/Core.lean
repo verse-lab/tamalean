@@ -225,6 +225,8 @@ public import Tamalean.Core.Theory.RootHeads
 public import Tamalean.Core.Theory.UnionNormalForm
 public import Tamalean.Core.Proof.Invariants.ExposureCoverSound
 public import Tamalean.Core.Proof.Invariants.ExposureGraphSound
+public import Tamalean.Core.Proof.Invariants.HeadExposureSound
+public import Tamalean.Core.Proof.Invariants.HeadExposureGraphSound
 public import Tamalean.Core.Proof.Invariants.InvariantCoverSound
 public import Tamalean.Core.Theory.LayerAtomsSound
 public import Tamalean.Core.Proof.Invariants.TheoryExposureSound

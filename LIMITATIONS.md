@@ -286,6 +286,15 @@ registers it by hand, with the analysis's table checked by the kernel
 (`Tamalean/Test/Sources/FreshNamesAllTraces.lean`). Its open table opens every argument of a
 symbol of the theory, so a name output only as an exponent (`'g'^~x`) has that output as a case.
 
+**The same analysis for a term headed by a protocol symbol** (`HeadExposure.headGraphSource`)
+answers `KU(f(?0, …))`, for a symbol `f` at which the carrier is argument-wise (a signature, a
+public key), with the construction of `f` at the goal or before it, or with the step that logs the
+goal and an output from which such a term can be extracted before it. Its certificate over every
+trace needs only the theory's layer-atom law (`HeadExposure.headGraphSource_extendsOn_theoryOpen`);
+one entry per symbol is checked by the kernel. No frontend registers it: a model registers it by
+hand (`Tamalean/Test/Sources/ProtocolTermsAllTraces.lean`). A metavariable of an output that the
+analysis cannot follow back gives a case with that output and no equation.
+
 **Tables refined by lemmas.** An entry may start with proved lemmas in front, its seeds
 (`SourceEntry.seeds`), whose theorems its certificate cites. `source_table with [thm]`, placed after
 the theorems, computes the model's table so and registers it, with the premise table, as the
@@ -361,9 +370,10 @@ Limits of the tables:
   refined cases, except nine for `exp` where Tamarin has 166 with its variants unfolded
   (`Tamalean/Test/Sources/RefinedEntry.lean`), and keep open the premises of the steps the
   refinement adds (`Setup_Bob`), which Tamarin solves. Over every trace there is no table; with
-  the exposure analysis registered by hand and a signature source proved by hand,
-  `certify_all_traces` proves `ni_agreement_init` and `i_agreement_init`
-  (`Tamalean/Test/Sources/FreshNamesAllTraces.lean`).
+  the exposure analysis and the analysis of `sign` registered by hand, `certify_all_traces` proves
+  the four agreement lemmas (`Tamalean/Test/Sources/ProtocolTermsAllTraces.lean`), and not
+  `forward_secrecy` (the agreed key needs an argument about Diffie–Hellman terms) nor `types`
+  (stated over `KU` against the full attacker).
 - **xor (LAK06)**: a table for the criteria (`KU(h(?0))` and a fresh name), none over every trace.
   The exposure analysis is the invariant of the hand proof of `noninjectiveagreementTAG`
   (`Examples/Xor/Secrecy.lean`), which `certify by_induction` does not prove: it stops at an occurs
