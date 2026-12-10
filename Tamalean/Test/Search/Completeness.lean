@@ -2638,14 +2638,97 @@ inductive MarkedBaseEquation (registry : GRuleRegistry Sig) (B : Sig.FunSym → 
           false →
       (∃ f as, R = .func f as ∧ B f = true) → MarkedBaseEquation registry B l
 
-/-- Each narrowed equation at a base's heads is one of those before the narrowing at a group's
-heads: `step` and `occurs` add the premises that the search's moves in a group leave the equation
-(`GroupLeft`). -/
-theorem MarkedBaseEquation.of_narrowed {registry : GRuleRegistry Sig} {B : Sig.FunSym → Bool}
-    {l : OpenLeaf Sig} (h : BaseEquation registry B l) : MarkedBaseEquation registry B l := by
+/-- **An equation the search's moves and closers in a group leave, as the narrowing at a group's
+heads stated it** (`GroupLeft`), before the split of two applications was read: no pairs of
+applications (`AppsSettled`). -/
+def GroupLeftBefore (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : Memo Sig)
+    (l r : Sig.GTermPattern) : Prop :=
+  ¬ CountedApart registry (readCtx ctx) l r ∧
+  AtomsSettled registry ctx memo l r ∧
+  ∀ G ∈ registry.theory.groups, (G.headed l || G.headed r) = true →
+    Sig.funArity G.op = 2 → (∀ i, G.inv = some i → Sig.funArity i = 1) →
+    (∀ y ∈ l.metas ++ r.metas, groupSorted registry ctx y = false →
+      y ∈ (normPat registry.theory (G.divP (.func G.op [.metaVar y, r]) l)).metas ∧
+      y ∈ (normPat registry.theory (G.divP (.func G.op [.metaVar y, l]) r)).metas) ∧
+    (registry.theory.torsionFree G = true →
+      (∀ y, groupSorted registry ctx y = false → l ≠ .metaVar y ∧ r ≠ .metaVar y) →
+      linearMove registry.theory (groupSorted registry ctx)
+        (hasDef (ctxDefs registry.theory ctx)) G l r = none)
+
+/-- Each equation the narrowed `GroupLeft` leaves is one the one before leaves: it adds the pairs
+of applications (`AppsSettled`), unless the leaf fails a smaller equation. -/
+theorem GroupLeftBefore.of_narrowed {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+    {memo : Memo Sig} {l r : Sig.GTermPattern} (h : GroupLeft registry ctx memo l r) :
+    GroupLeftBefore registry ctx memo l r :=
+  ⟨h.1, h.2.1, h.2.2.2⟩
+
+/-- An equation an open leaf fails at one of a base's heads, as the narrowing at a group's heads
+states it (`GroupLeftBefore`), before the split of two applications was read and before `step`
+asked for a smallest equation that fails. -/
+inductive GroupBaseEquation (registry : GRuleRegistry Sig) (B : Sig.FunSym → Bool)
+    (l : OpenLeaf Sig) : Prop where
+  | step (p q : Sig.GTermPattern) : Constraint.eqTerm p q ∈ readCtx l.ctx →
+      equated registry (ctxDefs registry.theory (readCtx l.ctx))
+        ((ctxDefs registry.theory (readCtx l.ctx)).length + 1) p q = false →
+      resolvedIn registry l.ctx p = p → resolvedIn registry l.ctx q = q →
+      checkDecomposeTermEqReduction registry l.next l.ctx p q = none →
+      HeadsClash registry l.ctx p q = false →
+      (∃ f as, (p = .func f as ∨ q = .func f as) ∧ B f = true) →
+      ¬ MarkedSide registry l.ctx p q → ¬ MarkedSide registry l.ctx q p →
+      GroupLeftBefore registry l.ctx l.memo p q → GroupBaseEquation registry B l
+  | occurs (m : TermMetaId) (R : Sig.GTermPattern) :
+      (Constraint.eqTerm (.metaVar m) R ∈ readCtx l.ctx ∨
+        Constraint.eqTerm R (.metaVar m) ∈ readCtx l.ctx) →
+      equated registry (ctxDefs registry.theory (readCtx l.ctx))
+        ((ctxDefs registry.theory (readCtx l.ctx)).length + 1) (.metaVar m) R = false →
+      resolvedIn registry l.ctx (.metaVar m) = .metaVar m → resolvedIn registry l.ctx R = R →
+      R ≠ .metaVar m →
+      occursPairIn registry.theory.argwise
+        ((irreducibleApps (readCtx l.ctx)).map (resolvedIn registry l.ctx)) (.metaVar m) R =
+          false →
+      (∃ f as, R = .func f as ∧ B f = true) →
+      (Constraint.eqTerm (.metaVar m) R ∈ readCtx l.ctx →
+        GroupLeftBefore registry l.ctx l.memo (.metaVar m) R) →
+      (Constraint.eqTerm R (.metaVar m) ∈ readCtx l.ctx →
+        GroupLeftBefore registry l.ctx l.memo R (.metaVar m)) →
+      GroupBaseEquation registry B l
+
+/-- Each narrowed equation at a base's heads is one of those before the split of two applications
+was read: `step` and `occurs` add to `GroupLeft` the pairs of applications, unless the leaf fails
+a smaller equation (`GroupLeftBefore.of_narrowed`), and `step` adds the premise that no smaller
+equation fails, so that its pairs of applications are settled. -/
+theorem GroupBaseEquation.of_narrowed {registry : GRuleRegistry Sig} {B : Sig.FunSym → Bool}
+    {l : OpenLeaf Sig} (h : BaseEquation registry B l) : GroupBaseEquation registry B l := by
+  cases h with
+  | step p q h₁ h₂ h₃ h₄ h₅ h₆ h₇ h₈ h₉ h₁₀ _ =>
+      exact .step p q h₁ h₂ h₃ h₄ h₅ h₆ h₇ h₈ h₉ (.of_narrowed h₁₀)
+  | occurs m R h₁ h₂ h₃ h₄ h₅ h₆ h₇ h₈ h₉ =>
+      exact .occurs m R h₁ h₂ h₃ h₄ h₅ h₆ h₇ (fun h => .of_narrowed (h₈ h))
+        (fun h => .of_narrowed (h₉ h))
+
+/-- **At `step`, the pairs of applications are settled**: the narrowed case says that no smaller
+equation fails, so `GroupLeft`'s pairs of applications are equal open terms, apart in the leaf, or
+split on the path (`AppsSettled`); `pk(?0)·?2·?2 = pk(?1)` with nothing said of `pk(?0)` and
+`pk(?1)` is no longer a case. -/
+example {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {memo : Memo Sig}
+    {p q : Sig.GTermPattern} (h : GroupLeft registry ctx memo p q)
+    (hs : ¬ SmallerFails registry ctx p q) : AppsSettled registry ctx memo p q :=
+  h.2.2.1.resolve_right hs
+
+/-- Each equation at a base's heads, as the narrowing at a group's heads states it, is one of
+those before that narrowing: `step` and `occurs` add the premises that the search's moves in a
+group leave the equation (`GroupLeftBefore`). -/
+theorem MarkedBaseEquation.of_group {registry : GRuleRegistry Sig} {B : Sig.FunSym → Bool}
+    {l : OpenLeaf Sig} (h : GroupBaseEquation registry B l) : MarkedBaseEquation registry B l := by
   cases h with
   | step p q h₁ h₂ h₃ h₄ h₅ h₆ h₇ h₈ h₉ _ => exact .step p q h₁ h₂ h₃ h₄ h₅ h₆ h₇ h₈ h₉
   | occurs m R h₁ h₂ h₃ h₄ h₅ h₆ h₇ _ _ => exact .occurs m R h₁ h₂ h₃ h₄ h₅ h₆ h₇
+
+/-- Each narrowed equation at a base's heads is one of those before the narrowing at a group's
+heads (`GroupBaseEquation.of_narrowed`, `MarkedBaseEquation.of_group`). -/
+theorem MarkedBaseEquation.of_narrowed {registry : GRuleRegistry Sig} {B : Sig.FunSym → Bool}
+    {l : OpenLeaf Sig} (h : BaseEquation registry B l) : MarkedBaseEquation registry B l :=
+  .of_group (.of_narrowed h)
 
 /-- Each equation at a base's heads, as the narrowing at marked applications states it, is one of
 main's: `step` adds two premises, and `occurs` reads the occurs check below argument-wise heads
@@ -2701,14 +2784,66 @@ theorem MarkedEquationResidual.of_narrowed {registry : GRuleRegistry Sig} {l : O
 one**: the narrowing adds to the cases `step` and `occurs` at a base's heads the premise that the
 search's moves and closers in a group leave the equation (`GroupLeft`): the counting closers do
 not refute it, every pair of a sorted metavariable and an atom of its sort is apart in the leaf or
-split on the path, no unsorted metavariable has coefficient `1` or `-1`, and in a torsion-free
-group the search has no linear move. -/
+split on the path, so is every pair of applications the split reads unless the leaf fails a
+smaller equation, no unsorted metavariable has coefficient `1` or `-1`, and in a torsion-free
+group the search has no linear move; and to `step` the premise that no smaller equation fails. -/
 example {registry : GRuleRegistry Sig}
     (old : ∀ {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig}
       {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
       {F : DeductionOrder.FreshRequirements registry R.deduction.deduction},
       Scope registry D ctx₀ heads R F → ∀ {l : OpenLeaf Sig}, OpenReachable registry D ctx₀ l →
       MarkedEquationResidual registry l → ∀ {a b : Sig.GTermPattern},
+      leafFailure registry D lemmas l = .ok (some (.equations (.equation a b))) →
+        HasMove registry D l) :
+    ∀ {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig}
+      {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
+      {F : DeductionOrder.FreshRequirements registry R.deduction.deduction},
+      Scope registry D ctx₀ heads R F → ∀ {l : OpenLeaf Sig}, OpenReachable registry D ctx₀ l →
+      EquationResidual registry l → ∀ {a b : Sig.GTermPattern},
+      leafFailure registry D lemmas l = .ok (some (.equations (.equation a b))) →
+        HasMove registry D l := by
+  intro _ _ _ _ _ _ S _ ho hr _ _ hf
+  exact old S ho (.of_narrowed hr) hf
+
+/-- The residual cases of an equation an open leaf fails, as the narrowing at a group's heads
+states them: the narrowed ones, with its equations at a base's heads (`GroupBaseEquation`). -/
+inductive GroupEquationResidual (registry : GRuleRegistry Sig) (l : OpenLeaf Sig) : Prop where
+  | sorted (p q : Sig.GTermPattern) (x : TermMetaId) (c : GTermCondition Sig.toGTermSignature) :
+      Constraint.eqTerm p q ∈ readCtx l.ctx →
+      equated registry (ctxDefs registry.theory (readCtx l.ctx))
+        ((ctxDefs registry.theory (readCtx l.ctx)).length + 1) p q = false →
+      (x ∈ p.metas ∨ x ∈ q.metas) → Constraint.termCondition c ∈ readCtx l.ctx →
+      condPattern c = .metaVar x →
+      appliesSymbol (defsSubst (ctxDefs registry.theory (readCtx l.ctx)) x) = true →
+      SortResidual registry l.ctx c → GroupEquationResidual registry l
+  | base : (∀ G B, GroundHeads registry.theory G B → GroupBaseEquation registry B l) →
+      GroupEquationResidual registry l
+  | ground : GroundResidual registry l.ctx l.memo → GroupEquationResidual registry l
+  | coveredModulo (s : Sig.GTermPattern) (f : Sig.FunSym) (is : List Sig.GTermPattern) :
+      CoveredModulo registry l.ctx s f is → SubstitutedResidual registry l.ctx →
+      GroupEquationResidual registry l
+
+/-- Each narrowed residual case of an equation is one of those the narrowing at a group's heads
+states: `base` reads its equations at a base's heads (`GroupBaseEquation.of_narrowed`). -/
+theorem GroupEquationResidual.of_narrowed {registry : GRuleRegistry Sig} {l : OpenLeaf Sig}
+    (h : EquationResidual registry l) : GroupEquationResidual registry l := by
+  cases h with
+  | sorted p q x c h₁ h₂ h₃ h₄ h₅ h₆ h₇ => exact .sorted p q x c h₁ h₂ h₃ h₄ h₅ h₆ h₇
+  | base h => exact .base fun G B hG => .of_narrowed (h G B hG)
+  | ground h => exact .ground h
+  | coveredModulo s f is h h' => exact .coveredModulo s f is h h'
+
+/-- **The gap `equation` as the narrowing at a group's heads stated it gives the narrowed one**:
+the narrowing adds to the cases `step` and `occurs` at a base's heads the premise that the split
+of two atoms that are applications (`appPair`: `pk(?0)` and `pk(?1)`) leaves the equation, unless
+the leaf fails a smaller equation (`AppsSettled`, `SmallerFails`), and to `step` the premise that
+no smaller equation fails. -/
+example {registry : GRuleRegistry Sig}
+    (old : ∀ {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig}
+      {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
+      {F : DeductionOrder.FreshRequirements registry R.deduction.deduction},
+      Scope registry D ctx₀ heads R F → ∀ {l : OpenLeaf Sig}, OpenReachable registry D ctx₀ l →
+      GroupEquationResidual registry l → ∀ {a b : Sig.GTermPattern},
       leafFailure registry D lemmas l = .ok (some (.equations (.equation a b))) →
         HasMove registry D l) :
     ∀ {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig}
