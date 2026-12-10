@@ -16,9 +16,9 @@ meta import Tamalean.Theories
 /-!
 # The bridge to the textbook attacker
 
-The textbook attacker has one knowledge fact and a construction rule for every function symbol
+The textbook attacker has one knowledge fact, `K`, and applies any function symbol
 (`GRuleRegistry.textbook`).  A model meets the bridge's requirement when every rule of the split
-attacker that is neither one of the shared ones nor a construction is derived by constructions
+attacker that is neither one of the shared ones nor a construction rule is derived by applications
 and at most one equation of the model (`TextbookAttacker.okB`, decided by the kernel).  The
 models without an equational builtin, with ground equations, over Diffie-Hellman and over xor
 meet it; a model over multiset union does not, since its attacker extracts the elements of a
@@ -167,8 +167,8 @@ end Xor
 /-! ## Multiset union, outside the bridge
 
 The split attacker's `d_mun` extracts an element of a union it knows.  The textbook attacker has
-no rule for it: no construction and equation give an element of a union, so the requirement
-fails. -/
+no rule for it: no application of a symbol and equation give an element of a union, so the
+requirement fails. -/
 
 open Tamalean.Test.Sources.MultisetSecrecy in
 example : TextbookAttacker.okB registry (ModuloTheory.equations registry) = false := by

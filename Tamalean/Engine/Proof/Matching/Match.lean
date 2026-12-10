@@ -78,7 +78,7 @@ end
 /-- Match a schema fact pattern against a query fact pattern. -/
 @[expose] def matchFactPat : GFactPattern Sig → GFactPattern Sig → Bindings Sig → Option (Bindings Sig)
   | .In a, .In b, σ | .Out a, .Out b, σ | .Fr a, .Fr b, σ
-  | .KD a, .KD b, σ | .KU a, .KU b, σ => matchTermPat a b σ
+  | .KD a, .KD b, σ | .KU a, .KU b, σ | .K a, .K b, σ => matchTermPat a b σ
   | .ProtoFact s as, .ProtoFact s' bs, σ =>
     if s = s' then matchTermPatList as bs σ else none
   | _, _, _ => none

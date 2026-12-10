@@ -288,7 +288,7 @@ theorem GFactPattern.evalT_normalize_valuation (T : GTheory Sig) (F : GFactPatte
   unfold GFactPattern.evalT
   rw [T.normFact_eq, T.normFact_eq]
   cases F with
-  | In p | Out p | Fr p | KD p | KU p =>
+  | In p | Out p | Fr p | KD p | KU p | K p =>
       simp only [GFactPattern.eval, GFact.mapTerms]
       exact congrArg _ (GTermPattern.evalT_normalize_valuation T p ρ)
   | ProtoFact s args =>

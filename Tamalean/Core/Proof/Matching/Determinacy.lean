@@ -72,7 +72,7 @@ variable {Sig : GProtocolSignature}
 theorem eval_determines (fp : GFactPattern Sig) {v₁ v₂ : Sig.TermValuation}
     (h : fp.eval v₁ = fp.eval v₂) : ∀ id ∈ fp.metas, v₁ id = v₂ id := by
   cases fp with
-  | In t | Out t | Fr t | KD t | KU t =>
+  | In t | Out t | Fr t | KD t | KU t | K t =>
     simp only [eval] at h
     exact GTermPattern.eval_determines t (by injection h)
   | ProtoFact s args =>

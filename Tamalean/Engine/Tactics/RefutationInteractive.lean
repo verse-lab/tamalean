@@ -808,6 +808,7 @@ private def factE (sc : SymCtx) : Checker.FactD → MetaM Expr
   | .Fr t => do return mkAppN (mkConst ``GFactPattern.Fr) #[sc.sig, ← patE sc t]
   | .KD t => do return mkAppN (mkConst ``GFactPattern.KD) #[sc.sig, ← patE sc t]
   | .KU t => do return mkAppN (mkConst ``GFactPattern.KU) #[sc.sig, ← patE sc t]
+  | .K t => do return mkAppN (mkConst ``GFactPattern.K) #[sc.sig, ← patE sc t]
   | .proto s args => do
       return mkAppN (mkConst ``GFactPattern.ProtoFact)
         #[sc.sig, ← symAt sc 1 sc.facts s, ← patsE sc args]
@@ -2122,6 +2123,7 @@ private def factHeadName (F : Expr) : MetaM (Option Name) := do
   | GFactPattern.Fr _ _ => return some `Fr
   | GFactPattern.KU _ _ => return some `KU
   | GFactPattern.KD _ _ => return some `KD
+  | GFactPattern.K _ _ => return some `K
   | GFactPattern.ProtoFact sig sym _ => do
       match ← evalString? (← mkAppM ``GProtocolSignature.factName #[sig, sym]) with
       | some s => return some (Name.mkSimple s)

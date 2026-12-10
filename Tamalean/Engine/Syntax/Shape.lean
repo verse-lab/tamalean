@@ -215,7 +215,7 @@ namespace GFactPattern
 
 /-- The fact's symbol at its number of arguments, and every argument, pass the test. -/
 def passes (P : ShapeTest Sig) : GFactPattern Sig → Bool
-  | .In t | .Out t | .Fr t | .KD t | .KU t => t.passes P
+  | .In t | .Out t | .Fr t | .KD t | .KU t | .K t => t.passes P
   | .ProtoFact s args => P.fact s args.length && args.all (GTermPattern.passes P)
 
 variable {P Q : ShapeTest Sig}
@@ -225,6 +225,7 @@ variable {P Q : ShapeTest Sig}
 @[simp] theorem passes_Fr (t : Sig.GTermPattern) : (Fr t).passes P = t.passes P := rfl
 @[simp] theorem passes_KD (t : Sig.GTermPattern) : (KD t).passes P = t.passes P := rfl
 @[simp] theorem passes_KU (t : Sig.GTermPattern) : (KU t).passes P = t.passes P := rfl
+@[simp] theorem passes_K (t : Sig.GTermPattern) : (K t).passes P = t.passes P := rfl
 @[simp] theorem passes_ProtoFact (s : Sig.FactSym) (args : List Sig.GTermPattern) :
     (ProtoFact s args).passes P = (P.fact s args.length && args.all (GTermPattern.passes P)) :=
   rfl

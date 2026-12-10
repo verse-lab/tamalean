@@ -494,6 +494,7 @@ theorem mem_knownTerms {sent : Bool} {prems : List (GFactPattern Sig)} {p : Sig.
       | false => simp at hp
   | Out q => simp at hp
   | Fr q => simp at hp
+  | K q => simp at hp
   | ProtoFact sym args => simp at hp
 
 /-- **A rule that passes the check makes no factor** (the paper's Lemma 6, and the multiplication
@@ -706,6 +707,8 @@ theorem sentKnown_transition (hT : FactorCarrier registry.theory S) {s s' : GSta
     | KD p => simp [GFactPattern.evalT, registry.theory.normFact_eq, GFactPattern.eval,
         GFact.mapTerms] at hFt
     | KU p => simp [GFactPattern.evalT, registry.theory.normFact_eq, GFactPattern.eval,
+        GFact.mapTerms] at hFt
+    | K p => simp [GFactPattern.evalT, registry.theory.normFact_eq, GFactPattern.eval,
         GFact.mapTerms] at hFt
     | ProtoFact sym args => simp [GFactPattern.evalT, registry.theory.normFact_eq,
         GFactPattern.eval, GFact.mapTerms] at hFt

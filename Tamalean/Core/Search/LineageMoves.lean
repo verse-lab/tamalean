@@ -43,7 +43,7 @@ theorem consumerCollideMoves_eq_plain (registry : GRuleRegistry Sig) (ctx : Ctx 
       let off := next.term
       let args : GFactPattern Sig → List Sig.GTermPattern := fun F => match F with
         | .ProtoFact _ as => as
-        | .In t | .Out t | .Fr t | .KD t | .KU t => [t]
+        | .In t | .Out t | .Fr t | .KD t | .KU t | .K t => [t]
       let sharesMeta := fun (F G : GFactPattern Sig) =>
         (List.zip (args F) (args G)).any fun (p, q) => match p, q with
           | .metaVar a, .metaVar b => a == b

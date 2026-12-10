@@ -610,6 +610,7 @@ theorem GProtocolRule.fires_conclusion_shape {step : GProtocolRule Sig}
   | Fr tp => simp at hcheck
   | KD tp => simp at hcheck
   | KU tp => simp at hcheck
+  | K tp => simp at hcheck
 
 /-- Actions of a protocol-disciplined step are protocol actions. -/
 theorem GProtocolRule.fires_action_shape {step : GProtocolRule Sig}

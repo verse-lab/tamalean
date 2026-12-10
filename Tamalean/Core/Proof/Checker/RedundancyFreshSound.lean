@@ -263,6 +263,7 @@ theorem kdFreshFree_evalT {T : GTheory Sig} {P : GFactPattern Sig} {v : Sig.Term
   | Out p => simp [kdFreshFree] at h
   | Fr p => simp [kdFreshFree] at h
   | KU p => simp [kdFreshFree] at h
+  | K p => simp [kdFreshFree] at h
   | ProtoFact s ps => simp [kdFreshFree] at h
 
 theorem noKD_spec {r : GProtocolRule Sig} (h : noKD r = true) :
@@ -1002,7 +1003,7 @@ laws, `laws`). -/
                 GTerm.freshFree_of_isConst (hpub m (hm m hmq)))
           rw [hff] at hfresh
           cases hfresh
-      | In _ | Out _ | Fr _ | KU _ | ProtoFact _ _ => simp [kdFreshShape] at hbad
+      | In _ | Out _ | Fr _ | KU _ | K _ | ProtoFact _ _ => simp [kdFreshShape] at hbad
 
 end Pattern
 

@@ -5183,7 +5183,7 @@ theorem freshTwice_takesOrGenerates {registry : GRuleRegistry Sig} {D : Criteria
         rw [← hPF, ← resolveN_eq_subst, hinst nn u' p
           fun m hm => Checker.Node.mem_params_of_premise hP m (by simpa using hm)]
         exact (hread _ nn p hnn hP).symm
-    | In _ | Out _ | KD _ | KU _ | ProtoFact _ _ =>
+    | In _ | Out _ | KD _ | KU _ | K _ | ProtoFact _ _ =>
         simp [View.normFact, View.resFact, resolveFact, GFactPattern.subst,
           GFactPattern.normNode] at hPF
   -- every name the check reads as generated is a node's

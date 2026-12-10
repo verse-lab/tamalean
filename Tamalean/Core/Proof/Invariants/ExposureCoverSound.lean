@@ -243,7 +243,7 @@ theorem mem_focusTerms_evalT (T : GTheory Sig) (P : List (Sig.FactSym × Nat))
   unfold GFactPattern.evalT
   rw [T.normFact_eq]
   cases F with
-  | In t | Out t | KD t | KU t =>
+  | In t | Out t | KD t | KU t | K t =>
       simp [focusTerms, focusArgs, GFactPattern.eval, GFact.mapTerms]
   | Fr t => simp [focusTerms, focusArgs, GFactPattern.eval, GFact.mapTerms]
   | ProtoFact s args =>
@@ -338,7 +338,7 @@ theorem step_covers (registry : GRuleRegistry Sig) (opn : OpenTable Sig)
           simp only [terminalSites, List.mem_flatMap]
           refine ⟨R, hrule, .Out q, hF, ?_⟩
           exact List.mem_filterMap.mpr ⟨m, hm, by simp [hk]⟩
-      | In _ | Fr _ | KD _ | KU _ | ProtoFact _ _ => simp [isOut] at hout
+      | In _ | Fr _ | KD _ | KU _ | K _ | ProtoFact _ _ => simp [isOut] at hout
 
 /-- **The backward analysis**, by strong induction on the trace position: a reachable
 followed fact exposing `~n` has a terminal step strictly before, and — unless that step

@@ -41,6 +41,7 @@ theorem GFactPattern.isPersistent_evalT_eq_false (T : GTheory Sig)
   | Fr t => rfl
   | KD t => simp [GFactPattern.isLinear] at h
   | KU t => simp [GFactPattern.isLinear] at h
+  | K t => simp [GFactPattern.isLinear] at h
   | ProtoFact s args =>
       have hs : Sig.persistent s = false := by simpa [GFactPattern.isLinear] using h
       simpa [GFactPattern.eval, GFact.mapTerms, GFact.isPersistent] using hs

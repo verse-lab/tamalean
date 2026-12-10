@@ -424,7 +424,7 @@ theorem sameStep_spec (hacc : GSteps registry initialState acc t)
     | KU u => exact hKU u hf
     | KD u => exact ext.le.2 (hkd u hf)
     | In _ | Out _ | Fr _ => simp at hp
-    | ProtoFact _ _ => exact ext.le.2 (ha.2.1 _ (hst.persistent_premise hf hp) rfl rfl))
+    | K _ | ProtoFact _ _ => exact ext.le.2 (ha.2.1 _ (hst.persistent_premise hf hp) rfl rfl))
   refine ⟨t', ext.run.append (GSteps.single htr), ha', ?_, ?_⟩
   · rw [← List.append_assoc]
     exact normalDeduction_snoc_outside (fun g hg => hr.single_spec hg) ext.criterion hout

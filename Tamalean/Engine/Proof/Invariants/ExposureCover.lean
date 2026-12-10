@@ -202,14 +202,14 @@ end Sites
 /-- The terms through which a fact pattern is followed: an attacker fact's term, and the
 positions `P` lists of a protocol fact. -/
 def focusArgs (P : List (Sig.FactSym × Nat)) : GFactPattern Sig → List Sig.GTermPattern
-  | .KU t | .KD t | .In t | .Out t => [t]
+  | .KU t | .KD t | .K t | .In t | .Out t => [t]
   | .Fr _ => []
   | .ProtoFact s args =>
       (args.zipIdx).filterMap fun (a, j) => if (s, j) ∈ P then some a else none
 
 /-- The same on ground facts. -/
 def focusTerms (P : List (Sig.FactSym × Nat)) : GFact Sig → List Sig.GTerm
-  | .KU t | .KD t | .In t | .Out t => [t]
+  | .KU t | .KD t | .K t | .In t | .Out t => [t]
   | .Fr _ => []
   | .ProtoFact s args =>
       (args.zipIdx).filterMap fun (a, j) => if (s, j) ∈ P then some a else none
@@ -250,7 +250,7 @@ def isOut : GFactPattern Sig → Bool
 /-- Whether a rule concludes no attacker knowledge. -/
 def noKnowledge (R : GLawfulProtocolRule Sig) : Bool :=
   R.rule.conclusions.all fun F => match F with
-    | .KU _ | .KD _ => false
+    | .KU _ | .KD _ | .K _ => false
     | _ => true
 
 /-- Every followed conclusion of `R` has only accounted-for sites; terminal ones only in

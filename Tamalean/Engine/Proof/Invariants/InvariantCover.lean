@@ -72,7 +72,7 @@ def contribs (dflt : A) (R : GLawfulProtocolRule Sig) (m : TermMetaId) : List A 
     | .Fr (.metaVar m') =>
         if m' = m then [if names.contains R.rule.name then D.frIn else D.frOut] else []
     | .Fr _ => []
-    | .KU p | .KD p | .In p | .Out p =>
+    | .KU p | .KD p | .K p | .In p | .Out p =>
         ((D.dec p D.know).filter fun e => decide (e.1 = m)).map (·.2)
     | .ProtoFact s args =>
         ((args.zipIdx.flatMap fun (q, j) => D.dec q (P.get dflt s j)).filter
@@ -82,7 +82,7 @@ def envOf (R : GLawfulProtocolRule Sig) (m : TermMetaId) : A :=
   (contribs D names P D.top R m).foldl D.meet D.top
 
 def concCheck (env : TermMetaId → A) : GFactPattern Sig → Bool
-  | .KU q | .KD q | .In q | .Out q => D.le (D.eval env q) D.know
+  | .KU q | .KD q | .K q | .In q | .Out q => D.le (D.eval env q) D.know
   | .Fr _ => true
   | .ProtoFact s args => args.zipIdx.all fun (q, j) => D.le (D.eval env q) (P.get D.top s j)
 

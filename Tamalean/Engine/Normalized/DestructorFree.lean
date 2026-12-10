@@ -34,7 +34,7 @@ variable {TSig : GTermSignature} {Sig : GProtocolSignature}
 -- ============================================================================
 
 def GFact.terms : GFact Sig → List Sig.GTerm
-  | .In t | .Out t | .Fr t | .KD t | .KU t => [t]
+  | .In t | .Out t | .Fr t | .KD t | .KU t | .K t => [t]
   | .ProtoFact _ args => args
 
 def GAction.terms : GAction Sig → List Sig.GTerm
@@ -42,7 +42,7 @@ def GAction.terms : GAction Sig → List Sig.GTerm
   | .ProtoAction _ args => args
 
 def GFactPattern.termArgs : GFactPattern Sig → List Sig.GTermPattern
-  | .In t | .Out t | .Fr t | .KD t | .KU t => [t]
+  | .In t | .Out t | .Fr t | .KD t | .KU t | .K t => [t]
   | .ProtoFact _ args => args
 
 def GActionPattern.termArgs : GActionPattern Sig → List Sig.GTermPattern
@@ -87,7 +87,7 @@ variable {TSig : GTermSignature}
 
 /-- No destructor symbol occurs anywhere in the fact. -/
 def GFact.constructorOnly : GFact Sig → Bool
-  | .In t | .Out t | .Fr t | .KD t | .KU t => t.constructorOnly
+  | .In t | .Out t | .Fr t | .KD t | .KU t | .K t => t.constructorOnly
   | .ProtoFact _ args => args.all GTerm.constructorOnly
 
 /-- No destructor symbol occurs anywhere in the action. -/

@@ -123,6 +123,7 @@ def realFact (T : GTheory Sig) (nv : Sig.TermValuation) : GFactPattern Sig → G
   | .Fr t => .Fr (realTerm T nv t)
   | .KD t => .KD (realTerm T nv t)
   | .KU t => .KU (realTerm T nv t)
+  | .K t => .K (realTerm T nv t)
   | .ProtoFact s args => .ProtoFact s (realTerms T nv args)
 
 theorem realFact_eq (T : GTheory Sig) (tv : Sig.TermValuation) (F : GFactPattern Sig) :
@@ -449,7 +450,7 @@ theorem looseOf_real {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
           refine ⟨h, Multiset.mem_filter.mpr ⟨hmem, ?_⟩⟩
           simp [GFactPattern.evalT, registry.theory.normFact_eq, GFactPattern.eval,
             GFact.mapTerms]
-    | In _ | Out _ | KD _ | KU _ | ProtoFact _ _ =>
+    | In _ | Out _ | KD _ | KU _ | K _ | ProtoFact _ _ =>
         simp only [GFactPattern.subst, loosePremise, List.mem_cons, List.not_mem_nil,
           or_false] at hl
         rcases hl with rfl | rfl

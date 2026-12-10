@@ -9,17 +9,17 @@ Two simulations, each step by step, keeping the labels without `KU` actions (`ku
 
 * **textbook → full** (`TextbookAttacker.simulate_textbook`): every step of the textbook registry
   becomes steps of the full registry.  A protocol step, `fr` and `send` (Tamarin's `isend`) are the
-  same steps; `recv` becomes `irecv` followed by `coerce`; `pub`, `fresh` and a construction become
-  `pub`, `gen_fresh` and the construction rule of the symbol (the full registry has one for every
-  symbol, destructors included).  The textbook attacker's knowledge `K(t)` is the split attacker's
-  `KU(t)` (`TextbookAttacker.toSplit`).
+  same steps; `recv` becomes `irecv` followed by `coerce`; `pub`, `fresh` and an application of a
+  symbol become `pub`, `gen_fresh` and the full registry's construction rule of the symbol (it has
+  one for every symbol: the registry's for a constructor, its own for a destructor).  The textbook
+  attacker's knowledge `K(t)` is the split attacker's `KU(t)` (`TextbookAttacker.toSplit`).
 * **full → textbook** (`TextbookAttacker.simulate_full`): every step of the full registry becomes
   steps of the textbook registry.  A protocol step, `fr` and `isend` are the same; `irecv`, `pub`,
-  `gen_fresh` and a destructor's construction become `recv`, `pub`, `fresh` and the construction;
-  every other rule of the split attacker is derived (`TextbookAttacker.derivedB`, the per-model
-  check) and becomes a silent block of constructions (`TextbookAttacker.derivable_reaches`).  The
-  split attacker's `KU(t)` and `KD(t)` are both the textbook attacker's `K(t)`
-  (`TextbookAttacker.ofSplit`).
+  `gen_fresh` and the construction rule of a destructor become `recv`, `pub`, `fresh` and the rule
+  that applies the destructor; every other rule of the split attacker is derived
+  (`TextbookAttacker.derivedB`, the per-model check) and becomes a silent block of applications
+  (`TextbookAttacker.derivable_reaches`).  The split attacker's `KU(t)` and `KD(t)` are both the
+  textbook attacker's `K(t)` (`TextbookAttacker.ofSplit`).
 
 In both, the run on the other side keeps the same linear facts and at least the mapped persistent
 facts (`TextbookAttacker.Rel`).  The steps that one side adds or drops log nothing or only `KU`,
@@ -111,7 +111,7 @@ section Patterns
 
 variable {T : GTheory Sig} {ρ : Sig.TermValuation}
 
-/-- A pattern's fact is knowledge exactly when the pattern is `KU` or `KD`. -/
+/-- A pattern's fact is knowledge exactly when the pattern is `KU`, `KD` or `K`. -/
 theorem isKnowledge_evalT (F : GFactPattern Sig) :
     (F.evalT T ρ).isKnowledge = (knowledgeTerm F).isSome := by
   cases F <;> simp [GFactPattern.evalT, T.normFact_eq, GFactPattern.eval, GFact.mapTerms,
@@ -322,7 +322,7 @@ theorem simulate_textbook_step (hok : Ok registry E) {sT sT' sF : GState Sig} {s
         (by simp [GStep.conclusion, fresh, AttackerRules.genFresh, evalT_KU'])
         ((kuFreeLabels_of_logsKU (by simp [AttackerRules.genFresh, logsKU])).trans
           (kuFreeLabels_of_silent rfl).symm)
-    · -- a construction: the full registry's construction rule of the symbol
+    · -- an application: the full registry's construction rule of the symbol
       obtain ⟨lr', hmem', hrule⟩ : ∃ lr' ∈ registry.withDestructorConstructions.rules,
           lr'.rule = AttackerRules.kuApplyRule Sig f := by
         cases hf : Sig.isDestructor f with
@@ -331,11 +331,13 @@ theorem simulate_textbook_step (hok : Ok registry E) {sT sT' sF : GState Sig} {s
       exact one ⟨lr', v, registry.theory⟩ hmem' rfl
         (by intro c hc; simp [hrule, AttackerRules.kuApplyRule] at hc)
         (by
-          simp only [GStep.premise, hrule, AttackerRules.kuApplyRule, construct, constructRule,
+          simp only [GStep.premise, hrule, AttackerRules.kuApplyRule, apply, applyRule,
             argPatterns, Multiset.map_coe, List.map_map]
-          congr 1)
+          congr 1
+          exact List.map_congr_left fun i _ => by
+            simp only [Function.comp_apply, evalT_know, toSplit_knowFact, evalT_KU'])
         (by
-          simp only [GStep.conclusion, hrule, AttackerRules.kuApplyRule, construct, constructRule,
+          simp only [GStep.conclusion, hrule, AttackerRules.kuApplyRule, apply, applyRule,
             argPatterns, Multiset.map_coe, List.map_map, List.map_cons, List.map_nil,
             evalT_know, toSplit_knowFact, evalT_KU'])
         ((kuFreeLabels_of_logsKU (by simp [hrule, AttackerRules.kuApplyRule, logsKU])).trans
@@ -377,7 +379,7 @@ section ToTextbook
 
 variable {registry : GRuleRegistry Sig} {E : Equations Sig.toGTermSignature}
 
-/-- **A step of a derived rule is simulated by a silent block of constructions**
+/-- **A step of a derived rule is simulated by a silent block of applications**
 (`derivable_reaches`): the attacker of the textbook registry knows what the step reads, and the
 block gives him what it concludes. -/
 theorem simulate_derived (hE : IsNormalizingFor E registry.theory.normTerm)
@@ -396,9 +398,10 @@ theorem simulate_derived (hE : IsNormalizingFor E registry.theory.normTerm)
           knowFact Sig (T.normTerm (p.eval st.valuation)) := by
     intro F p hp
     rw [hth]
-    rcases knowledgeTerm_eq_some hp with rfl | rfl
+    rcases knowledgeTerm_eq_some hp with rfl | rfl | rfl
     · rw [evalT_KU']; exact ⟨rfl, rfl⟩
     · rw [evalT_KD']; exact ⟨rfl, rfl⟩
+    · rw [show GFactPattern.K p = know Sig p from rfl, evalT_know]; exact ⟨rfl, rfl⟩
   have hlinP : filterLinear st.premise = 0 :=
     filterLinear_eq_zero fun F hF => by
       obtain ⟨P, hP, rfl⟩ := GStep.mem_premise.mp hF
@@ -508,20 +511,20 @@ theorem simulate_full_step (hok : Ok registry E) (hE : IsNormalizingFor E regist
         ((kuFreeLabels_of_silent rfl).trans
           (kuFreeLabels_of_logsKU (by simp [AttackerRules.genFresh, logsKU])).symm)
     · exact simulate_derived hE ht (derived_of_derivedB hder) hrel
-  · -- a destructor's construction: the textbook attacker's construction
+  · -- the construction rule of a destructor: the rule that applies the destructor
     obtain ⟨d, -, rfl⟩ := (AttackerRules.mem_destructorConstructions Sig).mp hdc
-    exact one ⟨construct Sig d, v, registry.theory⟩ (registry.construct_mem_textbook d) rfl
-      (by intro c hc; simp [construct, constructRule] at hc)
+    exact one ⟨apply Sig d, v, registry.theory⟩ (registry.apply_mem_textbook d) rfl
+      (by intro c hc; simp [apply, applyRule] at hc)
       (by
         simp only [GStep.premise, AttackerRules.destructorConstruction,
-          AttackerRules.kuApplyRule, construct, constructRule, argPatterns, Multiset.map_coe,
+          AttackerRules.kuApplyRule, apply, applyRule, argPatterns, Multiset.map_coe,
           List.map_map]
         congr 1
         exact List.map_congr_left fun i _ => by
-          simp only [Function.comp_apply, know, evalT_KU', ofSplit_KU, knowFact])
+          simp only [Function.comp_apply, evalT_know, evalT_KU', ofSplit_KU])
       (by
         simp only [GStep.conclusion, AttackerRules.destructorConstruction,
-          AttackerRules.kuApplyRule, construct, constructRule, argPatterns, Multiset.map_coe,
+          AttackerRules.kuApplyRule, apply, applyRule, argPatterns, Multiset.map_coe,
           List.map_map, List.map_cons, List.map_nil, evalT_know, ofSplit_KU, evalT_KU'])
       ((kuFreeLabels_of_silent rfl).trans
         (kuFreeLabels_of_logsKU (by

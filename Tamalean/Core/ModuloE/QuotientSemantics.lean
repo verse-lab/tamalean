@@ -164,6 +164,7 @@ inductive GFact.EqModE (E : Equations Sig.toGTermSignature) : GFact Sig → GFac
   | Fr {s t : Sig.GTerm} : EquationalEq E s t → GFact.EqModE E (.Fr s) (.Fr t)
   | KD {s t : Sig.GTerm} : EquationalEq E s t → GFact.EqModE E (.KD s) (.KD t)
   | KU {s t : Sig.GTerm} : EquationalEq E s t → GFact.EqModE E (.KU s) (.KU t)
+  | K {s t : Sig.GTerm} : EquationalEq E s t → GFact.EqModE E (.K s) (.K t)
   | ProtoFact (f : Sig.FactSym) {as bs : List Sig.GTerm} :
       EquationalEqList E as bs → GFact.EqModE E (.ProtoFact f as) (.ProtoFact f bs)
 
@@ -186,6 +187,7 @@ protected theorem GFact.EqModE.refl : ∀ f : GFact Sig, GFact.EqModE E f f
   | .Fr t => .Fr (.refl t)
   | .KD t => .KD (.refl t)
   | .KU t => .KU (.refl t)
+  | .K t => .K (.refl t)
   | .ProtoFact f as => .ProtoFact f (EquationalEqList.reflList as)
 
 protected theorem GFact.EqModE.symm {f g : GFact Sig} :
@@ -195,6 +197,7 @@ protected theorem GFact.EqModE.symm {f g : GFact Sig} :
   | .Fr h => .Fr h.symm
   | .KD h => .KD h.symm
   | .KU h => .KU h.symm
+  | .K h => .K h.symm
   | .ProtoFact f h => .ProtoFact f h.symmList
 
 protected theorem GFact.EqModE.trans {f g h : GFact Sig} :
@@ -204,12 +207,13 @@ protected theorem GFact.EqModE.trans {f g h : GFact Sig} :
   | .Fr h₁, .Fr h₂ => .Fr (h₁.trans h₂)
   | .KD h₁, .KD h₂ => .KD (h₁.trans h₂)
   | .KU h₁, .KU h₂ => .KU (h₁.trans h₂)
+  | .K h₁, .K h₂ => .K (h₁.trans h₂)
   | .ProtoFact f h₁, .ProtoFact _ h₂ => .ProtoFact f (h₁.transList h₂)
 
 /-- Persistence is decided by the head, so `E`-equal facts agree on it. -/
 theorem GFact.EqModE.isPersistent_eq {f g : GFact Sig} :
     GFact.EqModE E f g → f.isPersistent = g.isPersistent
-  | .In _ | .Out _ | .Fr _ | .KD _ | .KU _ => rfl
+  | .In _ | .Out _ | .Fr _ | .KD _ | .KU _ | .K _ => rfl
   | .ProtoFact _ _ => rfl
 
 protected theorem GAction.EqModE.refl : ∀ a : GAction Sig, GAction.EqModE E a a
@@ -282,6 +286,7 @@ theorem GFactPattern.eval_eqModE {tv₁ tv₂ : Sig.TermValuation}
   | Fr p => exact .Fr (GTermPattern.eval_equationalEq h p)
   | KD p => exact .KD (GTermPattern.eval_equationalEq h p)
   | KU p => exact .KU (GTermPattern.eval_equationalEq h p)
+  | K p => exact .K (GTermPattern.eval_equationalEq h p)
   | ProtoFact f args =>
       exact .ProtoFact f
         (EquationalEqList.ofMap _ _ args fun p _ => GTermPattern.eval_equationalEq h p)

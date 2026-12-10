@@ -846,6 +846,7 @@ def moveGoalViewWith (tv : Sig.GTermPattern → TermView) (ctx : Ctx Sig) :
       | some (.In p) => .premise "In" false [tv p] l
       | some (.Fr p) => .premise "Fr" false [tv p] l
       | some (.Out p) => .premise "Out" false [tv p] l
+      | some (.K p) => .premise "K" true [tv p] l
       | none => .other "premise"
   | .solveAction _ (.ProtoAction a args) => .action (Sig.actionName a) (args.map tv)
   | .solveAction _ (.KU p) => .ku (tv p)

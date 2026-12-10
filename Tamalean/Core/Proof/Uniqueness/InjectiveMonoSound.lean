@@ -416,10 +416,10 @@ theorem injectiveMonoCase_spec {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {i
   | .ProtoFact _ [], _, hc, _, _ => simp at hc
   | .ProtoFact _ (_ :: _), .ProtoFact _ [], hc, _, _ => simp at hc
   | .In _, _, hc, _, _ | .Out _, _, hc, _, _ | .Fr _, _, hc, _, _ | .KD _, _, hc, _, _
-  | .KU _, _, hc, _, _ => simp at hc
+  | .KU _, _, hc, _, _ | .K _, _, hc, _, _ => simp at hc
   | .ProtoFact _ (_ :: _), .In _, hc, _, _ | .ProtoFact _ (_ :: _), .Out _, hc, _, _
   | .ProtoFact _ (_ :: _), .Fr _, hc, _, _ | .ProtoFact _ (_ :: _), .KD _, hc, _, _
-  | .ProtoFact _ (_ :: _), .KU _, hc, _, _ => simp at hc
+  | .ProtoFact _ (_ :: _), .KU _, hc, _, _ | .ProtoFact _ (_ :: _), .K _, hc, _, _ => simp at hc
 
 /-- **`injectiveMono`, extending the valuation**: the two premises are instances of the injective
 fact with one first argument on the trace, so what the position's analysis gives holds of their

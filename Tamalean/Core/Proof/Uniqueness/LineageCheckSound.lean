@@ -60,7 +60,7 @@ theorem GFactPattern.evalT_congr_normTerm (T : GTheory Sig) (F : GFactPattern Si
   unfold GFactPattern.evalT
   rw [T.normFact_eq, T.normFact_eq]
   cases F with
-  | In p | Out p | Fr p | KD p | KU p =>
+  | In p | Out p | Fr p | KD p | KU p | K p =>
       simp only [GFactPattern.eval, GFact.mapTerms, h p]
   | ProtoFact s args =>
       simp only [GFactPattern.eval, GFact.mapTerms, List.map_map]
@@ -86,7 +86,7 @@ theorem GFactPattern.eval_constructorOnly_of_metas (F : GFactPattern Sig)
     (hρ : ∀ m ∈ F.metas, (ρ m).DestructorFree) :
     (F.eval ρ).constructorOnly = true := by
   cases F with
-  | In p | Out p | Fr p | KD p | KU p =>
+  | In p | Out p | Fr p | KD p | KU p | K p =>
       exact GTermPattern.destructorFree_eval p hF hρ
   | ProtoFact s args =>
       simp only [GFactPattern.eval, GFact.constructorOnly, List.all_eq_true, List.mem_map]

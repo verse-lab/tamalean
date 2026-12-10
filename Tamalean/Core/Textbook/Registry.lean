@@ -6,35 +6,40 @@ public import Tamalean.Core.Normalized.ModuloTheorySound
 /-!
 # The textbook attacker
 
-The attacker of Tamarin's specification-level semantics: one knowledge fact `K`, and rules that
-receive every sent message, send every known message, know every public name and every fresh name
-it draws, and apply every function symbol to known messages (Schmidt, Meier, Cremers, Basin,
-CSF 2012, the message deduction rules `MD`):
+The top layer of Tamalean's semantics.  The attacker of Tamarin's specification-level semantics
+has one knowledge fact `K`, and rules that receive every sent message, send every known message,
+know every public name and every fresh name it draws, and apply any function symbol to known
+messages (Schmidt, Meier, Cremers, Basin, CSF 2012, the message deduction rules `MD`):
 
     Out(x)                 --[]->      K(x)
     K(x)                   --[K(x)]->  In(x)
                            --[]->      K($x)
     Fr(~x)                 --[]->      K(~x)
-    K(x₁), …, K(xₙ)        --[]->      K(f(x₁, …, xₙ))     for every symbol f
+    K(x₁), …, K(xₙ)        --[]->      K(f(x₁, …, xₙ))     for every function symbol f
 
-There is no deconstruction rule: modulo the equations, applying a destructor *is* deconstruction
-(`sdec(senc(m, k), k) = m`), and the theory rules of Diffie–Hellman and xor are constructions
-modulo their equations.  Freshness is the default attacker's `fr`, with its built-in `Fresh` action
-(`AttackerRules.fr`, `LIMITATIONS.md` §3.1); the only other action is `send`'s `K`, the action
-lemmas read.
+Every function symbol is an uninterpreted symbol of its arity, and the attacker applies each
+alike; what an application means is the equations' business: modulo them, `sdec(senc(m, k), k)`
+is `m`, and `(x ⊕ y) ⊕ y` is `x`.  Freshness is the default attacker's `fr`, with its built-in
+`Fresh` action (`AttackerRules.fr`, `LIMITATIONS.md` §3.1); the only other action is `send`'s `K`,
+the action lemmas read.
+
+**The layers.**  Lemmas mean what they mean against this attacker, over traces modulo the model's
+equations (`ModuloTheory.Holds registry.textbook φ`).  Below it are the split attacker's traces
+over normal forms (`KU` and `KD`, the registry's own attacker, the one the prover searches), and
+below those the non-redundant traces.  The bridge from this layer to the middle one
+(`ModuloTheory.holds_textbook_iff_registry`, `Bridge.lean`) passes through the full attacker
+(`GRuleRegistry.withDestructorConstructions`) modulo the equations, as an internal step.
 
 **The textbook registry** of a registry, `registry.textbook`, has the registry's protocol rules
 (the rules of role `protocol`) after these rules, over the registry's theory; its statements are
 about the registry's equations (the `ModuloTheory` instance below).  It is a registry like any
-other: its traces are taken by the same semantics, so a construction concludes the normal form of
-the application.  That it has the same lemmas as the full registry
-(`GRuleRegistry.withDestructorConstructions`) for every closed formula without `KU` actions whose
-time quantifiers are guarded is `Bridge.lean`.
+other: its traces are taken by the same semantics, so an application concludes the normal form of
+the application.  That it has the same lemmas as the full registry for every closed formula
+without `KU` actions whose time quantifiers are guarded is `Bridge.lean`.
 
-**The knowledge fact** is spelled with the persistent fact `KU` (Tamalean has no fact `K`).  Every
-rule and every proof about this attacker reads it through the section below (`know`, `knowFact`,
-and the maps to and from the split attacker's facts, `toSplit` and `ofSplit`), so a fact of its
-own is a change of that section.
+**The knowledge fact** is `GFact.K`, which no rule of the lower layers produces.  Every rule and
+every proof about this attacker reads it through the section below (`know`, `knowFact`, and the
+maps to and from the split attacker's facts, `toSplit` and `ofSplit`).
 -/
 
 @[expose] public section
@@ -43,7 +48,7 @@ namespace Tamalean.Core
 
 /-- **A fact of the attacker's knowledge**: `KU` or `KD`, and the textbook attacker's `K`. -/
 def GFact.isKnowledge {Sig : GProtocolSignature} : GFact Sig → Bool
-  | .KD _ | .KU _ => true
+  | .KD _ | .KU _ | .K _ => true
   | _ => false
 
 namespace TextbookAttacker
@@ -52,15 +57,17 @@ variable (Sig : GProtocolSignature)
 
 /-! ## The knowledge fact -/
 
-/-- **The textbook attacker's knowledge fact, as a pattern**: Tamarin's `K(p)`, spelled `KU(p)`. -/
-def know (p : Sig.GTermPattern) : GFactPattern Sig := .KU p
+/-- **The textbook attacker's knowledge fact, as a pattern**: Tamarin's `K(p)`. -/
+def know (p : Sig.GTermPattern) : GFactPattern Sig := .K p
 
-/-- **The textbook attacker's knowledge fact**: Tamarin's `K(t)`, spelled `KU(t)`. -/
-def knowFact (t : Sig.GTerm) : GFact Sig := .KU t
+/-- **The textbook attacker's knowledge fact**: Tamarin's `K(t)`. -/
+def knowFact (t : Sig.GTerm) : GFact Sig := .K t
 
-/-- **The split attacker's fact for a fact of the textbook attacker**: the construction knowledge
-`KU(t)` for `K(t)`, every other fact itself. -/
-def toSplit (f : GFact Sig) : GFact Sig := f
+/-- **The split attacker's fact for a fact of the textbook attacker**: `KU(t)` for `K(t)`, every
+other fact itself. -/
+def toSplit : GFact Sig → GFact Sig
+  | .K t => .KU t
+  | f => f
 
 /-- **The textbook attacker's fact for a fact of the split attacker**: `K(t)` for both `KU(t)` and
 `KD(t)`, every other fact itself. -/
@@ -80,6 +87,8 @@ variable {Sig}
 
 @[simp] theorem toSplit_knowFact (t : Sig.GTerm) : toSplit Sig (knowFact Sig t) = .KU t := rfl
 
+@[simp] theorem ofSplit_K (t : Sig.GTerm) : ofSplit Sig (.K t) = knowFact Sig t := rfl
+
 @[simp] theorem ofSplit_KU (t : Sig.GTerm) : ofSplit Sig (.KU t) = knowFact Sig t := rfl
 
 @[simp] theorem ofSplit_KD (t : Sig.GTerm) : ofSplit Sig (.KD t) = knowFact Sig t := rfl
@@ -98,15 +107,17 @@ variable {Sig}
 
 /-- The maps keep whether a fact is persistent. -/
 @[simp] theorem toSplit_isPersistent (f : GFact Sig) :
-    (toSplit Sig f).isPersistent = f.isPersistent := rfl
+    (toSplit Sig f).isPersistent = f.isPersistent := by
+  cases f <;> rfl
 
 @[simp] theorem ofSplit_isPersistent (f : GFact Sig) :
     (ofSplit Sig f).isPersistent = f.isPersistent := by
   cases f <;> rfl
 
 /-- The maps fix every fact that is not knowledge: the protocol's facts, `In`, `Out` and `Fr`. -/
-theorem toSplit_of_notKnowledge {f : GFact Sig} (_h : f.isKnowledge = false) :
-    toSplit Sig f = f := rfl
+theorem toSplit_of_notKnowledge {f : GFact Sig} (h : f.isKnowledge = false) :
+    toSplit Sig f = f := by
+  cases f <;> simp_all [GFact.isKnowledge, toSplit]
 
 theorem ofSplit_of_notKnowledge {f : GFact Sig} (h : f.isKnowledge = false) :
     ofSplit Sig f = f := by
@@ -167,51 +178,51 @@ def fresh : GLawfulProtocolRule Sig where
       conclusions := [know Sig x] }
   role := .attacker
 
-/-- The argument patterns of a construction at `f`: the variables `?0, …, ?(n-1)`. -/
+/-- The argument patterns of an application of `f`: the variables `?0, …, ?(n-1)`. -/
 def argPatterns (f : Sig.FunSym) : List Sig.GTermPattern :=
   (List.range (Sig.funArity f)).map fun i => .metaVar ⟨i⟩
 
-/-- **The construction rule of the symbol `f`**, destructors included:
+/-- **The rule that applies the function symbol `f`**:
 `[K(x₁), …, K(xₙ)] --> [K(f(x₁, …, xₙ))]`.  Silent, as in `MD`. -/
-def constructRule (f : Sig.FunSym) : GProtocolRule Sig :=
-  { name := s!"c_{Sig.funName f}"
+def applyRule (f : Sig.FunSym) : GProtocolRule Sig :=
+  { name := s!"apply_{Sig.funName f}"
     params := (List.range (Sig.funArity f)).map (⟨·⟩)
     premises := (argPatterns Sig f).map (know Sig)
     actions := []
     conclusions := [know Sig (.func f (argPatterns Sig f))]
     sideConditions := [] }
 
-theorem constructRule_valid (f : Sig.FunSym) : (constructRule Sig f).valid .attacker = true := by
+theorem applyRule_valid (f : Sig.FunSym) : (applyRule Sig f).valid .attacker = true := by
   simp only [GProtocolRule.valid, Bool.and_true, Bool.and_eq_true]
   refine ⟨?_, ?_⟩
   · apply List.all_eq_true.mpr
     intro id hid
     apply List.elem_eq_true_of_mem
-    simp only [constructRule, argPatterns, know, GProtocolRule.metas, GFactPattern.metas_KU,
+    simp only [applyRule, argPatterns, know, GProtocolRule.metas, GFactPattern.metas_K,
       GTermPattern.metas_metaVar, GTermPattern.metas_func, List.flatMap_nil,
       List.append_nil, List.flatMap_cons, List.flatMap_map, List.map_map,
       List.mem_append, List.mem_flatMap, List.mem_map, List.mem_range,
       List.mem_cons, List.not_mem_nil, or_false, Function.comp_apply] at hid ⊢
     grind
-  · simp [constructRule, argPatterns, know, GProtocolRule.wellFormed, List.all_map,
+  · simp [applyRule, argPatterns, know, GProtocolRule.wellFormed, List.all_map,
       Function.comp_def]
 
-/-- The construction rule of `f`, as a rule of the attacker. -/
-def construct (f : Sig.FunSym) : GLawfulProtocolRule Sig :=
-  { rule := constructRule Sig f, role := .attacker, valid := constructRule_valid Sig f }
+/-- The rule that applies `f`, as a rule of the attacker. -/
+def apply (f : Sig.FunSym) : GLawfulProtocolRule Sig :=
+  { rule := applyRule Sig f, role := .attacker, valid := applyRule_valid Sig f }
 
-/-- **The textbook attacker's rules**: `fr`, `recv`, `send`, `pub`, `fresh`, and the construction
-rule of every function symbol. -/
+/-- **The textbook attacker's rules**: `fr`, `recv`, `send`, `pub`, `fresh`, and the rule that
+applies each function symbol. -/
 def rules : List (GLawfulProtocolRule Sig) :=
   [AttackerRules.fr Sig, recv Sig, send Sig, pub Sig, fresh Sig] ++
-    Sig.funSymbols.map (construct Sig)
+    Sig.funSymbols.map (apply Sig)
 
-theorem construct_mem_rules (f : Sig.FunSym) : construct Sig f ∈ rules Sig :=
+theorem apply_mem_rules (f : Sig.FunSym) : apply Sig f ∈ rules Sig :=
   List.mem_append_right _ (List.mem_map.mpr ⟨f, Sig.funSymbols_complete f, rfl⟩)
 
 theorem mem_rules {lr : GLawfulProtocolRule Sig} :
     lr ∈ rules Sig ↔ lr = AttackerRules.fr Sig ∨ lr = recv Sig ∨ lr = send Sig ∨ lr = pub Sig ∨
-      lr = fresh Sig ∨ ∃ f, lr = construct Sig f := by
+      lr = fresh Sig ∨ ∃ f, lr = apply Sig f := by
   simp only [rules, List.mem_append, List.mem_cons, List.not_mem_nil, or_false, List.mem_map]
   constructor
   · rintro (h | ⟨f, -, rfl⟩)
@@ -242,8 +253,8 @@ theorem mem_protocolRules {registry : GRuleRegistry Sig} {lr : GLawfulProtocolRu
   simp [protocolRules]
 
 /-- **The textbook registry**: the textbook attacker's rules (`TextbookAttacker.rules`), then the
-registry's protocol rules, over the registry's theory.  Its construction rules apply destructors,
-so its flag is `false`. -/
+registry's protocol rules, over the registry's theory.  Its attacker applies every function
+symbol, so its flag `constructorOnly` is `false`. -/
 def textbook (registry : GRuleRegistry Sig) : GRuleRegistry Sig where
   rules := TextbookAttacker.rules Sig ++ registry.protocolRules
   theory := registry.theory
@@ -262,9 +273,9 @@ theorem mem_textbook {lr : GLawfulProtocolRule Sig} :
       lr ∈ TextbookAttacker.rules Sig ∨ (lr ∈ registry.rules ∧ lr.role = .protocol) := by
   rw [textbook_rules, List.mem_append, mem_protocolRules]
 
-theorem construct_mem_textbook (f : Sig.FunSym) :
-    TextbookAttacker.construct Sig f ∈ registry.textbook.rules :=
-  List.mem_append_left _ (TextbookAttacker.construct_mem_rules Sig f)
+theorem apply_mem_textbook (f : Sig.FunSym) :
+    TextbookAttacker.apply Sig f ∈ registry.textbook.rules :=
+  List.mem_append_left _ (TextbookAttacker.apply_mem_rules Sig f)
 
 theorem attacker_mem_textbook {lr : GLawfulProtocolRule Sig}
     (h : lr = AttackerRules.fr Sig ∨ lr = TextbookAttacker.recv Sig ∨

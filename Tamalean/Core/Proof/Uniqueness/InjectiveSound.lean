@@ -466,7 +466,8 @@ theorem injectiveEdgeB_spec {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {s : 
       simp only [Bool.and_eq_true, List.any_eq_true, beq_iff_eq] at hm
       exact ⟨f, u, rest, hP, hm.1, hm.2⟩
   | .ProtoFact _ [], _, hm => simp at hm
-  | .In _, _, hm | .Out _, _, hm | .Fr _, _, hm | .KD _, _, hm | .KU _, _, hm => simp at hm
+  | .In _, _, hm | .Out _, _, hm | .Fr _, _, hm | .KD _, _, hm | .KU _, _, hm | .K _, _, hm =>
+      simp at hm
 
 theorem Node.conclusion?_eq_getElem? (n : Node Sig) (k : Nat) :
     n.conclusion? k = n.conclusions[k]? := by
@@ -517,7 +518,8 @@ theorem injectiveEndApartB_spec {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {
       · exact ⟨f, u, rest, hP, hinj, n, hn, .inl hfr⟩
       · exact ⟨f, u, rest, hP, hinj, n, hn, .inr ⟨l', Q, hl', hQ, hQu⟩⟩
   | .ProtoFact _ [], _, hm => simp at hm
-  | .In _, _, hm | .Out _, _, hm | .Fr _, _, hm | .KD _, _, hm | .KU _, _, hm => simp at hm
+  | .In _, _, hm | .Out _, _, hm | .Fr _, _, hm | .KD _, _, hm | .KU _, _, hm | .K _, _, hm =>
+      simp at hm
 
 /-- **The node at `j` is not the step at the edge's premise end** where `injectiveEndApartB`
 holds: that step takes no second instance of the edge's first argument and not its fresh name

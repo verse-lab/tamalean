@@ -89,6 +89,7 @@ inductive PatD where
 
 inductive FactD where
   | In (t : PatD) | Out (t : PatD) | Fr (t : PatD) | KD (t : PatD) | KU (t : PatD)
+  | K (t : PatD)
   | proto (s : Nat) (args : List PatD)
   deriving Inhabited, Repr
 
@@ -224,6 +225,7 @@ end
   | .Fr t => (encPat Sig t).map .Fr
   | .KD t => (encPat Sig t).map .KD
   | .KU t => (encPat Sig t).map .KU
+  | .K t => (encPat Sig t).map .K
   | .ProtoFact s args => do
       let i ← idxFact registry s
       let as ← encPatList Sig args

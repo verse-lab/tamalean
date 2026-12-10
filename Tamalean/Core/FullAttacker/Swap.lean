@@ -371,7 +371,7 @@ variable {Sig : GProtocolSignature}
 
 /-- The concrete terms of a fact pattern's arguments. -/
 @[expose] def GFactPattern.concretes : GFactPattern Sig → List Sig.GTerm
-  | .In p | .Out p | .Fr p | .KD p | .KU p => p.concretes
+  | .In p | .Out p | .Fr p | .KD p | .KU p | .K p => p.concretes
   | .ProtoFact _ args => args.flatMap GTermPattern.concretes
 
 /-- **The concrete terms of a rule**: of its premises, actions, conclusions and side conditions.
@@ -436,7 +436,7 @@ theorem GActionPattern.concretes_constructorOnly (A : GActionPattern Sig)
 theorem GFactPattern.concretes_constructorOnly (F : GFactPattern Sig)
     (hF : F.constructorOnly = true) : ∀ t ∈ F.concretes, t.constructorOnly = true := by
   cases F with
-  | In p | Out p | Fr p | KD p | KU p => exact GTermPattern.concretes_constructorOnly p hF
+  | In p | Out p | Fr p | KD p | KU p | K p => exact GTermPattern.concretes_constructorOnly p hF
   | ProtoFact s args =>
       intro t ht
       simp only [GFactPattern.concretes, List.mem_flatMap] at ht
@@ -896,7 +896,7 @@ theorem GFactPattern.evalT_rename (F : GFactPattern Sig) (hF : F.constructorOnly
     (hfix : ∀ t ∈ F.concretes, β.ren (T.normTerm t) = T.normTerm t) (v : Sig.TermValuation) :
     F.evalT T (fun x => β.ren (T.normTerm (v x))) = (F.evalT T v).mapTerms β.ren := by
   cases F with
-  | In p | Out p | Fr p | KD p | KU p =>
+  | In p | Out p | Fr p | KD p | KU p | K p =>
       simp only [GFactPattern.evalT, T.normFact_eq, GFactPattern.eval, GFact.mapTerms]
       rw [GTermPattern.normTerm_eval_rename β p hF hfix v]
   | ProtoFact s args =>

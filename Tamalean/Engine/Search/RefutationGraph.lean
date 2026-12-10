@@ -59,6 +59,7 @@ variable (pr : Printer Sig)
   | .Fr t => s!"Fr({pr.pat t})"
   | .KD t => s!"KD({pr.pat t})"
   | .KU t => s!"KU({pr.pat t})"
+  | .K t => s!"K({pr.pat t})"
   | .ProtoFact s args => s!"{Sig.factName s}({pr.pats args})"
 
 /-- An action, as `GActionPattern.toString` prints it. -/

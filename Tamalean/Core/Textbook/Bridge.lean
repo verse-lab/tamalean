@@ -178,7 +178,7 @@ theorem actions_not_KU {lr : GLawfulProtocolRule Sig} (hmem : lr ∈ registry.te
     ∀ A ∈ lr.rule.actions, ∀ p, A ≠ .KU p := by
   rcases registry.mem_textbook.mp hmem with h | ⟨-, hr⟩
   · rcases (mem_rules Sig).mp h with rfl | rfl | rfl | rfl | rfl | ⟨f, rfl⟩ <;>
-      simp [AttackerRules.fr, recv, send, pub, fresh, construct, constructRule]
+      simp [AttackerRules.fr, recv, send, pub, fresh, apply, applyRule]
   · intro A hA p hAp
     have h := GProtocolRule.actionsProtocolOnly_of_valid (hr ▸ lr.valid)
     simp only [GProtocolRule.actionsProtocolOnly, List.all_eq_true] at h

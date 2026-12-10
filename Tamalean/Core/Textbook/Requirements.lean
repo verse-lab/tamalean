@@ -9,7 +9,8 @@ public import Tamalean.Core.FullAttacker.Requirements
 The bridge between the textbook attacker (`Registry.lean`) and the full attacker
 (`GRuleRegistry.withDestructorConstructions`) replaces, in one direction, every step of the split
 attacker by steps of the textbook attacker.  Receiving, sending, public and own fresh names, and
-constructions have a counterpart rule.  Every other rule of the split attacker must be *derivable*:
+the construction rules (the split attacker's applications of a symbol) have a counterpart
+rule.  Every other rule of the split attacker must be *derivable*:
 it reads and concludes only knowledge (`KU`, `KD`), logs only `KU`, has no side condition, and each
 term it concludes is built from the terms it reads by applications, or is the right-hand side of
 an equation of the model whose left-hand side is so built (`TextbookAttacker.derivable`).  The
@@ -23,8 +24,8 @@ a part of a union.
 The check (`TextbookAttacker.okB`) is decided once per model by the kernel, over the model's rules
 and its equations; with a faithful normalizer (`ModuloTheory`) it gives the simulation its blocks
 (`TextbookAttacker.derivable_reaches`): from a state where the attacker knows the terms a rule
-reads, silent construction steps of the textbook attacker lead to one where he knows what it
-concludes.  The other direction needs the split attacker's rules for receiving, sending, public
+reads, silent steps of the textbook attacker that apply function symbols lead to one where he
+knows what it concludes.  The other direction needs the split attacker's rules for receiving, sending, public
 and own fresh names, `coerce`, and a construction rule for every symbol that is not a destructor
 (the full registry adds the destructors').
 -/
@@ -78,9 +79,9 @@ def derivable (E : Equations Sig.toGTermSignature) (prems : List Sig.GTermPatter
 
 /-! ## The check -/
 
-/-- The term of a knowledge pattern, `KU(p)` or `KD(p)`. -/
+/-- The term of a knowledge pattern, `KU(p)`, `KD(p)` or `K(p)`. -/
 def knowledgeTerm : GFactPattern Sig → Option Sig.GTermPattern
-  | .KU p | .KD p => some p
+  | .KU p | .KD p | .K p => some p
   | _ => none
 
 /-- The action is `KU`. -/
@@ -171,10 +172,10 @@ theorem derived_of_derivedB {E : Equations Sig.toGTermSignature} {lr : GLawfulPr
   | some c => exact fun h => ⟨c, rfl, h⟩
 
 theorem knowledgeTerm_eq_some {F : GFactPattern Sig} {p : Sig.GTermPattern}
-    (h : knowledgeTerm F = some p) : F = .KU p ∨ F = .KD p := by
+    (h : knowledgeTerm F = some p) : F = .KU p ∨ F = .KD p ∨ F = .K p := by
   cases F <;> simp_all [knowledgeTerm]
 
-/-! ## Silent blocks of constructions -/
+/-! ## Silent blocks of applications -/
 
 section Blocks
 
@@ -220,22 +221,22 @@ theorem map_listValuation (as : List Sig.GTerm) :
   · intro i h₁ h₂
     simp [listValuation, List.getElem?_eq_getElem h₂]
 
-/-- **The construction rule fires on known normal arguments**: one silent step gives the
+/-- **The rule that applies `f` fires on known normal arguments**: one silent step gives the
 attacker the normal form of the application. -/
-theorem construct_reaches {s : GState Sig} {f : Sig.FunSym} {as : List Sig.GTerm}
+theorem apply_reaches {s : GState Sig} {f : Sig.FunSym} {as : List Sig.GTerm}
     (hlen : as.length = Sig.funArity f) (hn : ∀ a ∈ as, registry.theory.normTerm a = a)
     (hk : ∀ a ∈ as, knowFact Sig a ∈ s.persistent) :
-    ∃ s', Reaches registry s [⟨construct Sig f, listValuation as, registry.theory⟩] s' ∧
+    ∃ s', Reaches registry s [⟨apply Sig f, listValuation as, registry.theory⟩] s' ∧
       knowFact Sig (registry.theory.normTerm (.func f as)) ∈ s'.persistent := by
   set T := registry.theory
-  set st : GStep Sig := ⟨construct Sig f, listValuation as, T⟩
+  set st : GStep Sig := ⟨apply Sig f, listValuation as, T⟩
   have hargs : (argPatterns Sig f).map (fun p => p.eval (listValuation as)) = as := by
     rw [argPatterns, List.map_map, ← hlen]
     exact map_listValuation as
   have hprem : ∀ F ∈ st.premise, F.isPersistent = true ∧ F ∈ s.persistent := by
     intro F hF
     obtain ⟨P, hP, rfl⟩ := GStep.mem_premise.mp hF
-    simp only [st, construct, constructRule, List.mem_map] at hP
+    simp only [st, apply, applyRule, List.mem_map] at hP
     obtain ⟨p, hp, rfl⟩ := hP
     rw [evalT_know]
     refine ⟨knowFact_isPersistent _, ?_⟩
@@ -245,12 +246,12 @@ theorem construct_reaches {s : GState Sig} {f : Sig.FunSym} {as : List Sig.GTerm
     rw [hn _ hpa]
     exact hk _ hpa
   have hconc : st.conclusion = {knowFact Sig (T.normTerm (.func f as))} := by
-    simp only [st, GStep.conclusion, construct, constructRule, List.map_cons, List.map_nil,
+    simp only [st, GStep.conclusion, apply, applyRule, List.map_cons, List.map_nil,
       evalT_know, GTermPattern.eval_func, hargs]
     rfl
   have ht := DestructorConstructions.fire_persistent (registry := registry.textbook) (t := s)
-    (st := st) (registry.construct_mem_textbook f) rfl
-    (by intro c hc; simp [st, construct, constructRule] at hc)
+    (st := st) (registry.apply_mem_textbook f) rfl
+    (by intro c hc; simp [st, apply, applyRule] at hc)
     (DestructorConstructions.filterLinear_eq_zero fun F hF => (hprem F hF).1)
     (fun F hF => (hprem F (DestructorConstructions.mem_filterPersistent.mp hF).1).2)
     (by rw [hconc]; exact DestructorConstructions.filterLinear_eq_zero (by simp))
@@ -260,7 +261,7 @@ theorem construct_reaches {s : GState Sig} {f : Sig.FunSym} {as : List Sig.GTerm
   intro st' hst'
   rw [List.mem_singleton] at hst'
   subst hst'
-  simp [st, GStep.label, construct, constructRule]
+  simp [st, GStep.label, apply, applyRule]
 
 variable {ρ : Sig.TermValuation} {prems : List Sig.GTermPattern}
 
@@ -282,7 +283,7 @@ theorem reaches_all {P : Sig.GTermPattern → Prop}
       · exact hc.mono h₂.2.2.1
       · exact hcs c' hc'
 
-/-- **A pattern built from known patterns is known after a silent block of constructions.** -/
+/-- **A pattern built from known patterns is known after a silent block of applications.** -/
 theorem builtFrom_reaches :
     ∀ p : Sig.GTermPattern, builtFrom prems p = true → ∀ s,
       (∀ q ∈ prems, Knows registry.theory ρ s q) →
@@ -311,7 +312,7 @@ theorem builtFrom_reaches :
             ∃ blk s', Reaches registry s blk s' ∧ Knows registry.theory ρ s' c))
           (fun c hc s hs => hc.2 hc.1 s hs) args (fun c hc => ⟨hargs c hc, ih c hc⟩) s hs
         set as := args.map fun a => T.normTerm (a.eval ρ)
-        obtain ⟨s₂, h₂, hm⟩ := construct_reaches (registry := registry) (s := s₁) (f := f)
+        obtain ⟨s₂, h₂, hm⟩ := apply_reaches (registry := registry) (s := s₁) (f := f)
           (as := as) (by simp [as, hlen])
           (fun a ha => by
             obtain ⟨p, -, rfl⟩ := List.mem_map.mp ha
@@ -326,7 +327,7 @@ theorem builtFrom_reaches :
             T.normTerm_idempotent])]
         exact hm
 
-/-- **A pattern derivable from known patterns is known after a silent block of constructions**,
+/-- **A pattern derivable from known patterns is known after a silent block of applications**,
 for a normalizer faithful to the equations. -/
 theorem derivable_reaches {E : Equations Sig.toGTermSignature}
     (hE : IsNormalizingFor E registry.theory.normTerm) {c : Sig.GTermPattern}
