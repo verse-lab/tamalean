@@ -439,6 +439,30 @@ example :
 /-- A context without an irreducible pattern is none of its business. -/
 example : irreducibleClash registry openCtx = false := by decide
 
+/-- **An irreducible exponentiation whose base normalizes to an exponentiation**, the shape of the
+leaf of WireGuard's refined `KU(~x)` entry that Tamarin's normal-form filter drops
+(`substCreatesNonNormalTerms`): `exp(?3, ?4)` is irreducible, `?3` is defined as `exp(?2, ?1)`
+and `?2` as `exp('g', ?0)`, with `?0` and `?1` fresh names.  After the definitions the base is
+`exp(exp('g', ?0), ?1)`, which the carrier normalizes to `'g'^(?0·?1)`: an exponentiation normal
+at its root in every instance, since of `exp`'s cases the unit exponent needs `?0·?1` to be
+`one`, of another degree, and the neutral base and the towers a base that is `DH_neutral` or an
+exponentiation (`rootNormal`).  So the tower case rewrites `exp(?3, ?4)` (`rewritingVariant`),
+though no irreducible pattern of the leaf is the base. -/
+def towerLeaf : Ctx protocolSig :=
+  [isFresh 0, isFresh 1, eq (mv 2) (expP g (mv 0)), eq (mv 3) (expP (mv 2) (mv 1)),
+    .irreducible (expP (mv 3) (mv 4))]
+
+example : irreducibleClash registry towerLeaf = true := by decide
+
+/-- The reflected closer closes it in a plan. -/
+example : checkLeafPlan registry {} towerLeaf (.leaf (.closer .irreducible [0, 1, 2, 3, 4])) =
+    some [] := by
+  decide
+
+/-- Without the sorts `?0·?1` may be `one`, so `'g'^(?0·?1)` may be `'g'`, and the test leaves the
+leaf open. -/
+example : irreducibleClash registry (towerLeaf.drop 2) = false := by decide
+
 end Leaves
 
 /-! ## 6. The solved check

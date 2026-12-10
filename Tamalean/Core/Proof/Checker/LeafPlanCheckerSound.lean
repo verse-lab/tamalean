@@ -15,6 +15,7 @@ import Tamalean.Core.Proof.Checker.SyntacticCloserSound
 import Tamalean.Core.Normalized.NodeSound
 import Tamalean.Core.Search.SeedSound
 import Tamalean.Core.Proof.Constraints.IrreducibleSound
+import Tamalean.Core.Proof.Constraints.IrreducibleClashSound
 import Tamalean.Core.Proof.Constraints.GroupConflictSound
 import Tamalean.Core.Proof.Constraints.LastSound
 import Tamalean.Core.Proof.Constraints.ExpandSound

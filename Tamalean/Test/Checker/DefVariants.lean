@@ -244,8 +244,9 @@ end Sorted
 
 A split on the variants of `exp(exp(exp('g', ~0), ~1), ?3)` names its base `?5`, whose instance
 need not be a normal form, and its last case says that `exp(?5, ?6)` is irreducible.  The base
-normalizes to an exponentiation over `'g'`, so the case has no solution; the context does not
-say what `?5` normalizes to. -/
+normalizes to an exponentiation over `'g'`, so the case has no solution.  The irreducibility test
+reads the base normalized by the carrier (`rewritingVariant`, `rootNormal`): `'g'^(~0·~1)`, an
+exponentiation normal at its root, under which the tower rewrites `exp(?5, ?6)`. -/
 
 section Named
 
@@ -254,7 +255,7 @@ def named : Ctx protocolSig :=
   [.irreducible (expP (mv 5) (mv 6)), eq (expP (expP g (mv 0)) (mv 1)) (mv 5),
     isFresh 0, isFresh 1]
 
-example : leafCloses registry named = false := by decide
+example : leafCloses registry named = true := by decide
 
 example : (evaluationMoves registry named).map reductionTag = ["defVariants"] := by decide
 
@@ -269,17 +270,17 @@ defined as an irreducible exponentiation, and an exponentiation over one is not 
 moves it has. -/
 example : namedCases.map (leafCloses registry) = [false, true, true] := by decide
 
-/-- With `variants`, `?5` stays defined as the tower, and the test does not see the second
-case. -/
+/-- With `variants`, `?5` stays defined as the tower, which the test reads normalized: every case
+closes. -/
 example :
     ((checkReduction registry named (.variants (expP (expP g (mv 0)) (mv 1)) (mv 5))).getD []).map
-      (leafCloses registry) = [false, false, true] := by decide
+      (leafCloses registry) = [true, true, true] := by decide
 
+/-- The search closes the leaf at once, by the irreducibility test, with no split. -/
 example (dt : GDetailedTrace protocolSig) (htr : registry.DetailedTraces dt)
     (hfu : dt.FreshUnique)
     (hnonredundant : (HasRedundancyCriteria.criteria (registry := registry)).NonRedundant dt) :
     CtxRealized registry dt named → False := by
-  guard_plan_steps "defVariants"
   certify_leaf
 
 end Named

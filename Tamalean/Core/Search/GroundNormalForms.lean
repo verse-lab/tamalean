@@ -139,9 +139,9 @@ it** (`rewritingVariant`): the rule's case of the head's table, which marks noth
 theorem rewritingVariant_of_match {T : GTheory Sig} {G : GroundRules Sig.toGTermSignature}
     (hG : GroundHeads T G fun _ => false)
     {r₀ : GRewriteRule Sig.toGTermSignature} (hr₀ : r₀ ∈ G.rules)
-    {irrs args : List Sig.GTermPattern} (hlen : args.length = r₀.args.length)
+    {atoms : List TermMetaId} {irrs args : List Sig.GTermPattern} (hlen : args.length = r₀.args.length)
     (hm : (matchTermPatList r₀.args args []).isSome = true) :
-    rewritingVariant T irrs r₀.head args = true := by
+    rewritingVariant T atoms irrs r₀.head args = true := by
   obtain ⟨-, -, htab⟩ := hG.ruleHead r₀ hr₀
   unfold rewritingVariant
   rw [hlen, htab]

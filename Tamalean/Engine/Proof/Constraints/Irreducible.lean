@@ -2,7 +2,9 @@ module
 
 import Tamalean.Engine.Proof.Constraints.AtomDistinct
 public import Tamalean.Engine.Proof.Constraints.Constraint
+public import Tamalean.Engine.Proof.Constraints.GroupDegree
 public import Tamalean.Engine.Proof.Constraints.SortedClash
+public import Tamalean.Engine.Normalized.NodeNormal
 
 /-!
 # Irreducible applications, and the variants of a symbol
@@ -43,7 +45,10 @@ knows a theory: what a symbol's variants are is the carrier's table (`GTheory.va
 * **The search's test** (`irreducibleClash`).  An irreducible application of `f` that the
   context equates with a term whose normal form is never an application of `f` (a fresh name, a
   pair, another irreducible application, a closed term with another normal form); and an
-  irreducible application whose arguments are those of a variant that rewrites it.  The kernel
+  irreducible application whose arguments, as they stand or normalized by the carrier, are those
+  of a variant that rewrites it, an argument under the variant's normal-form pattern being normal
+  at its root in every instance (`rewritingVariant`, `rootNormal`): Tamarin's normal-form filter
+  on a split's cases (`substCreatesNonNormalTerms`).  The kernel
   evaluates it as a reflected closer (`NamedCloser.irreducible`), sound by the carrier's laws of
   its tables, the covering law's companion that a case that does not keep the application
   rewrites it among them (`SymbolVariants.Rewrites`).  It reads a condition up to the
@@ -195,68 +200,6 @@ def irreducibleHead (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Bool :=
         (decide (e.1 = fp.2) && headedOtherThan T irrs sorted fp.1 e.2) ||
           (decide (e.2 = fp.2) && headedOtherThan T irrs sorted fp.1 e.1)
 
-/-! ## The search's test -/
-
-/-- **The arguments are those of a variant that rewrites the application**: the argument
-patterns of a variant of `f` that does not keep the application (`Variant.keepsApplication`)
-match `args` as they stand, and where such a pattern is a normal-form pattern of the variant,
-the argument is one of the irreducible patterns `irrs`. -/
-def rewritingVariant (T : GTheory Sig) (irrs : List Sig.GTermPattern) (f : Sig.FunSym)
-    (args : List Sig.GTermPattern) : Bool :=
-  match variantsOf T f args.length with
-  | none => false
-  | some V => V.cases.any fun c =>
-      !c.keepsApplication f && (matchTermPatList c.args args []).isSome
-        && (c.args.zip args).all fun pa => !c.normal.contains pa.1 || irrs.contains pa.2
-
-/-- **The irreducibility test of the search**, a disjunct of its leaf closer (`checkCloserT`).
-With the context's definitions substituted (`ctxDefs`), and patterns compared as they stand:
-
-* an irreducible application is what a sort condition of the context says is a fresh or a public
-  name;
-* an irreducible application of `f` is a side of an equation of the context whose other side
-  never normalizes to an application of `f`: its shape rules that out, given the metavariables
-  the context pins to atoms (`mayBeHeaded`), or it is an irreducible application of another
-  symbol, or a closed term whose normal form is none;
-* the arguments of an irreducible application are those of a variant that rewrites it
-  (`rewritingVariant`);
-* where the context says an application is irreducible up to the arrangement of AC factors
-  (`Constraint.irreducibleAC`), the closer by heads refutes it (`irreducibleHead`): that
-  condition is read by heads only, by the closer the kernel evaluates.
-
-The kernel evaluates it as the reflected closer `NamedCloser.irreducible`, on a leaf no earlier
-closer closes, the closer by heads among them (`Search.leafHint`); it is sound by the laws of the
-carrier's tables (`irreducibleClash_sound`). -/
-def irreducibleClash (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Bool :=
-  (!(acIrreducibles ctx).isEmpty && irreducibleHead registry ctx) ||
-  let irrs := irreducibleApps ctx
-  !irrs.isEmpty &&
-    let T := registry.theory
-    let defs := ctxDefs T ctx
-    let n := defs.length + 1
-    let res := resolveN defs n
-    let atoms := closeUnderDefs defs n (atomMetas ctx)
-    let rirrs := irrs.map res
-    -- the normal form of `t`'s value is never an application of `f`
-    let never : Sig.FunSym → Sig.GTermPattern → Bool := fun f t =>
-      !mayBeHeaded T atoms f t
-        || rirrs.any (fun q => match q with
-            | .func g _ => !decide (g = f) && decide (t = q)
-            | _ => false)
-        || (t.metas.isEmpty
-            && !decide (headOf (T.normTerm (t.eval fun _ => .const "")) = some f))
-    -- the sort conditions and the equations after the definitions, once for every irreducible
-    -- application
-    let sorted := (sortConds ctx).map fun c => res (condPattern c)
-    let eqs := (ctxEqPairs T ctx).map fun e => (res e.1, res e.2)
-    rirrs.any fun p => match p with
-      | .func f args =>
-          sorted.any (fun q => decide (q = p))
-            || eqs.any (fun e =>
-                (decide (e.1 = p) && never f e.2) || (decide (e.2 = p) && never f e.1))
-            || rewritingVariant T rirrs f args
-      | _ => false
-
 /-! ## Decomposition -/
 
 /-- **The `irreducibleEq l r p q` reduction**: the context's equation `l = r` (split along
@@ -319,6 +262,108 @@ def oneCase (T : GTheory Sig) (atoms : List TermMetaId) (f : Sig.FunSym)
       | [c] =>
           let θ := variantSubst T (metaCeil (args.flatMap (·.metas))) c.args args
           c.keepsApplication f && c.eqs.isEmpty && decide (c.args.map (·.subst θ) = args)
+      | _ => false
+
+/-! ## The search's test -/
+
+/-- **No instance of the case's argument patterns is the arguments, by degrees**: an argument
+pattern of the case without metavariables has, in a group the carrier records, another degree
+than the argument (`patDegree`, with the atoms `countAtom` takes: the sorted metavariables
+`atoms`, names, and the irreducible applications `rirrs`).  `mult(~a, ~b)` is no instance of
+`one`. -/
+def degreePruned (T : GTheory Sig) (atoms : List TermMetaId) (rirrs : List Sig.GTermPattern)
+    (args : List Sig.GTermPattern) (c : Variant Sig.toGTermSignature) : Bool :=
+  (args.zip c.args).any fun ap => ap.2.metas.isEmpty && T.groups.any fun G =>
+    let atom := countAtom T G atoms rirrs
+    let kinds := none :: (([ap.1, ap.2].flatMap G.atomsP).filterMap fun a => match a with
+      | .func f _ => if countApp T G rirrs a then some (some f) else none
+      | _ => none)
+    kinds.eraseDups.any fun k => match patDegree G atom k ap.1, patDegree G atom k ap.2 with
+      | some x, some y => (x - y) % G.modulus != 0
+      | _, _ => false
+
+/-- **A pattern whose every instance is normal at its root** (`Variant.RootNormal`): a name or a
+metavariable; an application the context says is irreducible (one of `rirrs`, after its
+definitions); an application of a symbol at which the carrier normalizes argument-wise; or an
+application of a symbol with a table whose every case keeps the application or does not apply
+to the arguments (`variantPruned`, `degreePruned`, given the metavariables `atoms` the context
+pins to atoms).  `'g'^(~a·~b)`, where `~a`, `~b` are fresh names, is one: of `exp`'s cases, the
+unit exponent needs `~a·~b` to be `one`, the neutral base and the towers a base that is
+`DH-neutral` or an exponentiation. -/
+def rootNormal (T : GTheory Sig) (atoms : List TermMetaId) (rirrs : List Sig.GTermPattern) :
+    Sig.GTermPattern → Bool
+  | .func g bs => rirrs.contains (.func g bs) || T.argwise g ||
+      match variantsOf T g bs.length with
+      | some V => V.cases.all fun c =>
+          c.keepsApplication g || variantPruned T atoms bs c || degreePruned T atoms rirrs bs c
+      | none => false
+  | _ => true
+
+/-- **The arguments are those of a variant that rewrites the application**: the argument
+patterns of a variant of `f` that does not keep the application (`Variant.keepsApplication`)
+match `args`, as they stand or normalized by the carrier (`normPat`), and where such a pattern is
+a normal-form pattern of the variant, the argument is normal at its root in every instance
+(`rootNormal`).  By the table's rewriting law (`SymbolVariants.Rewrites`), no instance of the
+application is a normal form.  Tamarin drops a case of a split whose substitution makes a node's
+term not a normal form (`substCreatesNonNormalTerms`); this is that test at a normal-form
+condition: `exp(?y, ?z)` irreducible with `?y` defined as `exp('g'^~a, ~b)`, whose normal form
+`'g'^(~a·~b)` is an exponentiation, so the tower rewrites. -/
+def rewritingVariant (T : GTheory Sig) (atoms : List TermMetaId) (rirrs : List Sig.GTermPattern)
+    (f : Sig.FunSym) (args : List Sig.GTermPattern) : Bool :=
+  match variantsOf T f args.length with
+  | none => false
+  | some V =>
+      let rewrites := fun (as : List Sig.GTermPattern) => V.cases.any fun c =>
+        !c.keepsApplication f && (matchTermPatList c.args as []).isSome
+          && (c.args.zip as).all fun pa => !c.normal.contains pa.1 || rootNormal T atoms rirrs pa.2
+      rewrites args || rewrites (args.map (Search.normPat T))
+
+/-- **The irreducibility test of the search**, a disjunct of its leaf closer (`checkCloserT`).
+With the context's definitions substituted (`ctxDefs`), and patterns compared as they stand:
+
+* an irreducible application is what a sort condition of the context says is a fresh or a public
+  name;
+* an irreducible application of `f` is a side of an equation of the context whose other side
+  never normalizes to an application of `f`: its shape rules that out, given the metavariables
+  the context pins to atoms (`mayBeHeaded`), or it is an irreducible application of another
+  symbol, or a closed term whose normal form is none;
+* the arguments of an irreducible application are those of a variant that rewrites it
+  (`rewritingVariant`);
+* where the context says an application is irreducible up to the arrangement of AC factors
+  (`Constraint.irreducibleAC`), the closer by heads refutes it (`irreducibleHead`): that
+  condition is read by heads only, by the closer the kernel evaluates.
+
+The kernel evaluates it as the reflected closer `NamedCloser.irreducible`, on a leaf no earlier
+closer closes, the closer by heads among them (`Search.leafHint`); it is sound by the laws of the
+carrier's tables (`irreducibleClash_sound`). -/
+def irreducibleClash (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Bool :=
+  (!(acIrreducibles ctx).isEmpty && irreducibleHead registry ctx) ||
+  let irrs := irreducibleApps ctx
+  !irrs.isEmpty &&
+    let T := registry.theory
+    let defs := ctxDefs T ctx
+    let n := defs.length + 1
+    let res := resolveN defs n
+    let atoms := closeUnderDefs defs n (atomMetas ctx)
+    let rirrs := irrs.map res
+    -- the normal form of `t`'s value is never an application of `f`
+    let never : Sig.FunSym → Sig.GTermPattern → Bool := fun f t =>
+      !mayBeHeaded T atoms f t
+        || rirrs.any (fun q => match q with
+            | .func g _ => !decide (g = f) && decide (t = q)
+            | _ => false)
+        || (t.metas.isEmpty
+            && !decide (headOf (T.normTerm (t.eval fun _ => .const "")) = some f))
+    -- the sort conditions and the equations after the definitions, once for every irreducible
+    -- application
+    let sorted := (sortConds ctx).map fun c => res (condPattern c)
+    let eqs := (ctxEqPairs T ctx).map fun e => (res e.1, res e.2)
+    rirrs.any fun p => match p with
+      | .func f args =>
+          sorted.any (fun q => decide (q = p))
+            || eqs.any (fun e =>
+                (decide (e.1 = p) && never f e.2) || (decide (e.2 = p) && never f e.1))
+            || rewritingVariant T atoms rirrs f args
       | _ => false
 
 /-- **The case of a variant**, for the equation of `side = f(args)` with `r` in `ctx`, with new

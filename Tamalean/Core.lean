@@ -13,6 +13,7 @@ public import Tamalean.Core.Proof.Constraints.OccursCheckSound
 public import Tamalean.Core.Theory.ClashGatedSound
 public import Tamalean.Core.Proof.Constraints.ConstraintSound
 public import Tamalean.Core.Proof.Constraints.ExpandSound
+public import Tamalean.Core.Proof.Constraints.IrreducibleClashSound
 public import Tamalean.Core.Proof.Constraints.Extending
 public import Tamalean.Core.Normalized.ConstraintEvalSound
 public import Tamalean.Core.Normalized.ConstraintLanguageSound

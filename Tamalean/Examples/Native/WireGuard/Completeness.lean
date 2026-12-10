@@ -918,7 +918,7 @@ values take, has the argument patterns `exp(?0, ?1)` and `?2`, and matches the r
 the factors of `?3·~4`.  So the closer of irreducible applications reads a case that rewrites the
 application (`rewritingVariant`), and closes the leaf, as the proof now reads
 (`reducible_residual`). -/
-example : rewritingVariant registry.theory [.func .exp [.const "g", .metaVar ⟨0⟩]] .exp
+example : rewritingVariant registry.theory [] [.func .exp [.const "g", .metaVar ⟨0⟩]] .exp
     [.func .exp [.const "g", .metaVar ⟨0⟩], .func .mult [.metaVar ⟨3⟩, .fresh 4]] = true := by
   decide +kernel
 
