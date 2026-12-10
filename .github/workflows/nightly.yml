@@ -49,4 +49,9 @@ jobs:
           nproc
           free -h
       - name: Build the WireGuard example
-        run: lake build --wfail Tamalean.Examples.WireGuard
+        run: lake build --wfail Tamalean.Examples.Native.WireGuard
+      # The pull-request runs check the axioms of every library but this one. Here: every
+      # declaration of the WireGuard example uses at most propext, Classical.choice and
+      # Quot.sound, and the axioms native_decide adds for its own proofs.
+      - name: Axioms of the WireGuard example
+        run: lake env lean --run scripts/guards/AxiomGate.lean Tamalean.Examples.Native.WireGuard
