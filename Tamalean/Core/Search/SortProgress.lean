@@ -306,7 +306,7 @@ across tiers (`acrossTierMoves`). -/
 theorem nameTermMove?_eq_none_of_rankedMoves {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig} {ctx : Ctx Sig} {memo : Memo Sig} {next : Supply}
     (h : rankedMoves registry D ctx memo next = []) : nameTermMove? registry ctx next = none :=
-  (acrossTierMoves_eq_nil (AttackerMoves.rankedMoves_eq_nil h).2).2.1
+  (goalMovesAcross_eq_nil (AttackerMoves.rankedMoves_eq_nil h).2).2.1
 
 /-- **A sort condition on an application of a symbol of a group the carrier records has a move**:
 its naming (`nameTermMove?`), whose case has the condition on the next metavariable of the

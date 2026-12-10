@@ -626,7 +626,8 @@ theorem dck_of_mem_rankedMoves {registry : GRuleRegistry Sig}
       (fun _ _ hr _ => dck_of_mem_equationMoves hr) (fun _ _ hr _ => dck_of_saturationStep? hr) hm'
   · refine of_mem_acrossTierMoves (Q := fun m => m.1.dataChecked = true) ?_
       (fun _ hm => dck_of_nameTermMove? hm) (fun _ hm => dck_of_evaluationMove? hm)
-      (fun _ _ hr _ => dck_of_saturationStep? hr) h
+      (fun _ _ hr _ => dck_of_saturationStep? hr)
+      (fun _ _ hm hr => by rw [searchAccept_fst hm]; exact dck_of_mem_variantEquationMoves hr) h
     intro r m hm hr
     rw [searchAccept_fst hm]
     rcases hr with hr | hr | hr | hr
@@ -634,6 +635,22 @@ theorem dck_of_mem_rankedMoves {registry : GRuleRegistry Sig}
     · exact dck_of_mem_splitEqMoves hr
     · exact dck_of_mem_chaseMoves hr
     · exact dck_of_mem_laterTierMoves hr
+
+/-- **Every move of a goal tier passes the search's tests on data** (`of_mem_goalMovesAcross`). -/
+theorem dck_of_mem_goalMovesAcross {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+    {ctx : Ctx Sig} {memo : Memo Sig} {next : Supply} {m : Reduction Sig × List (Supply × Ctx Sig)}
+    (h : m ∈ (goalMovesAcross registry D ctx memo next).filterMap (·.run.get)) :
+    m.1.dataChecked = true := by
+  refine of_mem_goalMovesAcross (Q := fun m => m.1.dataChecked = true) ?_
+    (fun _ hm => dck_of_nameTermMove? hm) (fun _ hm => dck_of_evaluationMove? hm)
+    (fun _ _ hr _ => dck_of_saturationStep? hr) h
+  intro r m hm hr
+  rw [searchAccept_fst hm]
+  rcases hr with hr | hr | hr | hr
+  · exact dck_of_mem_splitAtomsMoves hr
+  · exact dck_of_mem_splitEqMoves hr
+  · exact dck_of_mem_chaseMoves hr
+  · exact dck_of_mem_laterTierMoves hr
 
 /-- **The search's moves are `rankedMoves`'**: `acceptedMoves` keeps every one of them. -/
 theorem acceptedMoves_eq_rankedMoves {registry : GRuleRegistry Sig}
@@ -650,12 +667,20 @@ theorem rankedMoves_eq_nil {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig} {ctx : Ctx Sig} {memo : Memo Sig} {next : Supply}
     (h : rankedMoves registry D ctx memo next = []) :
     simplificationMove? registry D ctx memo next = none ∧
-      acrossTierMoves registry D ctx memo next = [] := by
+      (goalMovesAcross registry D ctx memo next).filterMap (·.run.get) = [] := by
   unfold rankedMoves at h
   split at h
   · cases h
   · rename_i hs
-    exact ⟨hs, h⟩
+    refine ⟨hs, ?_⟩
+    unfold acrossTierMoves at h
+    dsimp only at h
+    split at h
+    · exact h
+    · -- every move of a goal tier passes the tests, so there is none
+      rename_i hany
+      refine List.eq_nil_iff_forall_not_mem.mpr fun m hm => hany ?_
+      exact List.any_eq_true.mpr ⟨m, hm, dck_of_mem_goalMovesAcross hm⟩
 
 /-- A move of a list that the acceptance keeps makes the kept list not empty. -/
 theorem filterMap_ne_nil {α β : Type} {f : α → Option β} {l : List α} {a : α} {b : β}
@@ -675,7 +700,7 @@ theorem acceptedMoves_ne_nil_of_goal {registry : GRuleRegistry Sig}
     acceptedMoves registry D ctx memo next ≠ [] := by
   rw [acceptedMoves_eq_rankedMoves]
   intro h
-  rw [(acrossTierMoves_eq_nil (rankedMoves_eq_nil h).2).1 r hr] at ha
+  rw [(goalMovesAcross_eq_nil (rankedMoves_eq_nil h).2).1 r hr] at ha
   cases ha
 
 /-- **A chase the search accepts is a move.** -/
@@ -717,7 +742,7 @@ theorem acceptedMoves_ne_nil_of_backstopInstance {registry : GRuleRegistry Sig}
     acceptedMoves registry D ctx memo next ≠ [] := by
   rw [acceptedMoves_eq_rankedMoves]
   intro h
-  have hnone := (acrossTierMoves_eq_nil (rankedMoves_eq_nil h).2).2.2.2
+  have hnone := (goalMovesAcross_eq_nil (rankedMoves_eq_nil h).2).2.2.2
   have hc := FormulaMoves.checkReductionFrom_isSome_of_saturationStep? hs
   obtain ⟨cs, hcs⟩ := Option.isSome_iff_exists.mp hc
   simp [hs, prunedCases, hcs] at hnone

@@ -575,13 +575,31 @@ orders them (`orderGoalMoves`). -/
     ++ (keepFirst chases (laterTierMovesFast registry D ctx memo next)).map
       (acceptedGoal registry D next ctx)
 
+/-- **The bookkeeping without the splits by variants the path recorded** (`Memo.variantSplit`):
+what the re-split reads (`resplitGoals`). -/
+@[expose] def Memo.withoutSplits (memo : Memo Sig) : Memo Sig := { memo with variantSplit := [] }
+
+/-- **The splits by variants again, as the last resort**: the splits of the context's equations
+by the variants of a side's symbol with the path's records of its splits ignored
+(`variantEquationMoves` at `Memo.withoutSplits`).  The search offers them only where it takes no
+other move: a split the path made already then makes the equation's cases again, as Tamarin, which
+keeps no record of a split (`performSplit`, `lib/theory/src/Theory/Tools/EquationStore.hs:228`),
+splits whatever equation is left unsolved. -/
+@[expose] def resplitGoals (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig)
+    (memo : Memo Sig) (next : Supply) : List (GoalMove Sig) :=
+  (variantEquationMoves registry ctx memo.withoutSplits).map (acceptedGoal registry D next ctx)
+
 /-- **The goal moves the search may take**: those of every goal tier whose cases the checker
-gives (`goalMovesAcross`), each with them.  What the completeness statements read
-(`acceptedMoves`), whatever the heuristic. -/
+gives (`goalMovesAcross`), each with them; where none of them passes the search's tests on data
+(`Reduction.dataChecked`), the splits by variants again, with the path's records ignored
+(`resplitGoals`).  What the completeness statements read (`acceptedMoves`), whatever the
+heuristic. -/
 @[expose] def acrossTierMoves (registry : GRuleRegistry Sig)
     (D : CriteriaData Sig) (ctx : Ctx Sig) (memo : Memo Sig) (next : Supply) :
     List (Reduction Sig × List (Supply × Ctx Sig)) :=
-  (goalMovesAcross registry D ctx memo next).filterMap (·.run.get)
+  let ms := (goalMovesAcross registry D ctx memo next).filterMap (·.run.get)
+  if ms.any (·.1.dataChecked) then ms
+  else (resplitGoals registry D ctx memo next).filterMap (·.run.get)
 
 /-- **The goal tiers in the search's own order**, each computed where first read, for a heuristic
 that keeps the tiers: the search takes a move of a tier only where no earlier tier has one it
@@ -606,7 +624,7 @@ takes.  In this order:
 So no bound of the search withholds a move: past each bound, a later tier offers it.  Every move
 past a bound costs fuel (`Memo.freeStep`), so a path that keeps taking them ends when its fuel
 does.  The tiers hold the moves of `goalMovesAcross`, in another order. -/
-@[expose] def goalTiers (registry : GRuleRegistry Sig)
+@[expose] def baseTiers (registry : GRuleRegistry Sig)
     (D : CriteriaData Sig) (ctx : Ctx Sig) (memo : Memo Sig) (next : Supply) :
     List (Thunk (List (GoalMove Sig))) :=
   let acc := fun (rs : List (Reduction Sig)) => rs.map (acceptedGoal registry D next ctx)
@@ -630,12 +648,20 @@ does.  The tiers hold the moves of `goalMovesAcross`, in another order. -/
     Thunk.mk fun _ => acc (explainMoves registry D ctx),
     Thunk.mk fun _ => acc (provenanceMoves registry D ctx)]
 
+/-- **The goal tiers in the search's own order** (`baseTiers`), and last, where no tier before it
+has a move the search takes, the splits by variants again with the path's records ignored
+(`resplitGoals`). -/
+@[expose] def goalTiers (registry : GRuleRegistry Sig)
+    (D : CriteriaData Sig) (ctx : Ctx Sig) (memo : Memo Sig) (next : Supply) :
+    List (Thunk (List (GoalMove Sig))) :=
+  baseTiers registry D ctx memo next ++ [Thunk.mk fun _ => resplitGoals registry D ctx memo next]
+
 /-- **The goal tiers, each reading of the context once** (`goalTiersFast_eq`), each computed where
 first read, as `laterTierMovesFast` reads them for every tier at once: the open premises, the
 open positions and the attacker facts' view (`rawView`), which three tiers read; the goals of the
 premise positions without a supplier, which two read; and the reader's view of the leaf, which
 the last three read. -/
-@[expose] def goalTiersFast (registry : GRuleRegistry Sig)
+@[expose] def baseTiersFast (registry : GRuleRegistry Sig)
     (D : CriteriaData Sig) (ctx : Ctx Sig) (memo : Memo Sig) (next : Supply) :
     List (Thunk (List (GoalMove Sig))) :=
   let acc := fun (rs : List (Reduction Sig)) => rs.map (acceptedGoal registry D next ctx)
@@ -667,12 +693,25 @@ the last three read. -/
     Thunk.mk fun _ => acc (explainMovesWith registry D ctx rc.get cert.get v.get),
     Thunk.mk fun _ => acc (provenanceMovesWith registry D ctx rc.get v.get)]
 
+/-- **The goal tiers, each reading of the context once, before the last** (`baseTiers`). -/
+theorem baseTiersFast_eq (registry : GRuleRegistry Sig)
+    (D : CriteriaData Sig) (ctx : Ctx Sig) (memo : Memo Sig) (next : Supply) :
+    baseTiersFast registry D ctx memo next = baseTiers registry D ctx memo next := by
+  simp only [baseTiersFast, baseTiers, Thunk.get, rawMovesOf_eq, producerMovesWith_eq (D := D)]
+  rfl
+
+/-- **The goal tiers, each reading of the context once** (`baseTiersFast`), and the last. -/
+@[expose] def goalTiersFast (registry : GRuleRegistry Sig)
+    (D : CriteriaData Sig) (ctx : Ctx Sig) (memo : Memo Sig) (next : Supply) :
+    List (Thunk (List (GoalMove Sig))) :=
+  baseTiersFast registry D ctx memo next ++
+    [Thunk.mk fun _ => resplitGoals registry D ctx memo next]
+
 /-- **The goal tiers, each reading of the context once, are the goal tiers.** -/
 theorem goalTiersFast_eq (registry : GRuleRegistry Sig)
     (D : CriteriaData Sig) (ctx : Ctx Sig) (memo : Memo Sig) (next : Supply) :
     goalTiersFast registry D ctx memo next = goalTiers registry D ctx memo next := by
-  simp only [goalTiersFast, goalTiers, Thunk.get, rawMovesOf_eq, producerMovesWith_eq (D := D)]
-  rfl
+  simp only [goalTiersFast, goalTiers, baseTiersFast_eq]
 
 /-- **The move of the simplification tiers after the substitution's** (`simplificationMove?`). -/
 @[expose] def laterSimplificationMove? (registry : GRuleRegistry Sig)
@@ -966,13 +1005,21 @@ own order (`Heuristic.searchOrder`) leaves them as they are. -/
 tiers (`Heuristic.acrossTiers`), one group, every goal move (`goalMovesAcross`), ranked; for one
 that keeps the tiers, each tier (`goalTiers`), ranked, the tiers in the search's own order, each
 computed where first read. -/
-@[expose] def goalGroups (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig)
+@[expose] def baseGroups (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig)
     (memo : Memo Sig) (next : Supply) : List (Thunk (List (GoalMove Sig))) :=
   if D.heuristic.acrossTiers then
     [Thunk.mk fun _ =>
       orderGoalMoves registry D ctx memo next (goalMovesAcross registry D ctx memo next)]
-  else (goalTiersFast registry D ctx memo next).map fun t =>
+  else (baseTiersFast registry D ctx memo next).map fun t =>
     Thunk.mk fun _ => orderGoalMoves registry D ctx memo next t.get
+
+/-- **The goal moves in the heuristic's order, by group** (`baseGroups`), and last the splits by
+variants again with the path's records ignored (`resplitGoals`), in the heuristic's order. -/
+@[expose] def goalGroups (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig)
+    (memo : Memo Sig) (next : Supply) : List (Thunk (List (GoalMove Sig))) :=
+  baseGroups registry D ctx memo next ++
+    [Thunk.mk fun _ =>
+      orderGoalMoves registry D ctx memo next (resplitGoals registry D ctx memo next)]
 
 /-- The move with its cases, where the search takes it and its data pass the search's tests
 (`Reduction.dataChecked`). -/
@@ -998,8 +1045,13 @@ def pickedMoves (registry : GRuleRegistry Sig)
     List (Reduction Sig × List (Supply × Ctx Sig)) :=
   match simplificationMove? registry D ctx memo next with
   | some m => [m].filter (·.1.dataChecked)
-  | none => firstOfEach ((goalGroups registry D ctx memo next).flatMap fun t =>
-      t.get.filterMap GoalMove.taken)
+  | none =>
+      let ms := (baseGroups registry D ctx memo next).flatMap fun t =>
+        t.get.filterMap GoalMove.taken
+      firstOfEach (if ms.isEmpty then
+        (orderGoalMoves registry D ctx memo next (resplitGoals registry D ctx memo next)).filterMap
+          GoalMove.taken
+      else ms)
 
 /-- **The move the search takes** at `ctx`, whose supply is `next`, with its cases: the first of
 `pickedMoves`, which it computes alone.  The move of the simplification tiers, where one has a

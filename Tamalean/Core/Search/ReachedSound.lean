@@ -738,11 +738,11 @@ theorem acceptedGoal_run {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {
     {ctx : Ctx Sig} {r : Reduction Sig} :
     (acceptedGoal registry D next ctx r).run.get = searchAccept registry D next ctx r := rfl
 
-/-- **A property of every goal move the search may take** (`acrossTierMoves`), from the property
-of each kind of goal move: the moves the search accepts (`searchAccept`) of the splits, the
-chases and the later tiers' generators, the naming of a sorted group term, the evaluation by
-variants, and the instance past `reuseChainBound`. -/
-theorem of_mem_acrossTierMoves {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+/-- **A property of every move of a goal tier** (`goalMovesAcross`), from the property of each
+kind of goal move: the moves the search accepts (`searchAccept`) of the splits, the chases and the
+later tiers' generators, the naming of a sorted group term, the evaluation by variants, and the
+instance past `reuseChainBound`. -/
+theorem of_mem_goalMovesAcross {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
     {ctx : Ctx Sig} {memo : Memo Sig} {next : Supply}
     {Q : Reduction Sig × List (Supply × Ctx Sig) → Prop}
     (hacc : ∀ r m, searchAccept registry D next ctx r = some m →
@@ -754,8 +754,7 @@ theorem of_mem_acrossTierMoves {registry : GRuleRegistry Sig} {D : CriteriaData 
     (hinst : ∀ r cs, saturationStep? registry ctx memo next (chainBound := false) = some r →
       prunedCases registry next ctx r = some cs → Q (r, cs))
     {m : Reduction Sig × List (Supply × Ctx Sig)}
-    (h : m ∈ acrossTierMoves registry D ctx memo next) : Q m := by
-  unfold acrossTierMoves at h
+    (h : m ∈ (goalMovesAcross registry D ctx memo next).filterMap (·.run.get)) : Q m := by
   obtain ⟨g, hg, hm⟩ := List.mem_filterMap.mp h
   rcases mem_goalMovesAcross hg with hg | ⟨r, hr, rfl⟩ | hg | hg | hg
   · obtain ⟨r, hr, hrun⟩ := mem_splitGoals hg
@@ -784,19 +783,44 @@ theorem of_mem_acrossTierMoves {registry : GRuleRegistry Sig} {D : CriteriaData 
         obtain ⟨cs, hcs, rfl⟩ := Option.map_eq_some_iff.mp hm
         exact hinst r cs hn hcs
 
+/-- **A property of every goal move the search may take** (`acrossTierMoves`): of a move of a goal
+tier (`of_mem_goalMovesAcross`), and of a split by variants again with the path's records ignored,
+which the search accepts (`resplitGoals`). -/
+theorem of_mem_acrossTierMoves {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+    {ctx : Ctx Sig} {memo : Memo Sig} {next : Supply}
+    {Q : Reduction Sig × List (Supply × Ctx Sig) → Prop}
+    (hacc : ∀ r m, searchAccept registry D next ctx r = some m →
+      r ∈ splitAtomsMoves registry ctx ∨ r ∈ splitEqMoves registry ctx ∨
+        r ∈ chaseMoves registry D ctx memo next ∨
+        r ∈ laterTierMoves registry D ctx memo next → Q m)
+    (hname : ∀ m, nameTermMove? registry ctx next = some m → Q m)
+    (heval : ∀ m, evaluationMove? registry ctx next = some m → Q m)
+    (hinst : ∀ r cs, saturationStep? registry ctx memo next (chainBound := false) = some r →
+      prunedCases registry next ctx r = some cs → Q (r, cs))
+    (hresplit : ∀ r m, searchAccept registry D next ctx r = some m →
+      r ∈ variantEquationMoves registry ctx memo.withoutSplits → Q m)
+    {m : Reduction Sig × List (Supply × Ctx Sig)}
+    (h : m ∈ acrossTierMoves registry D ctx memo next) : Q m := by
+  unfold acrossTierMoves at h
+  dsimp only at h
+  split at h
+  · exact of_mem_goalMovesAcross hacc hname heval hinst h
+  · obtain ⟨g, hg, hm⟩ := List.mem_filterMap.mp h
+    obtain ⟨r, hr, rfl⟩ := List.mem_map.mp hg
+    exact hresplit r m hm hr
+
 /-- **Where the search may take no goal move, none is accepted**: the search accepts no move of
 a split, a chase or a later tier's generator, and the naming, the evaluation and the instance past
 `reuseChainBound` have none. -/
-theorem acrossTierMoves_eq_nil {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem goalMovesAcross_eq_nil {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
     {ctx : Ctx Sig} {memo : Memo Sig} {next : Supply}
-    (h : acrossTierMoves registry D ctx memo next = []) :
+    (h : (goalMovesAcross registry D ctx memo next).filterMap (·.run.get) = []) :
     (∀ r, r ∈ splitAtomsMoves registry ctx ∨ r ∈ chaseMoves registry D ctx memo next ∨
         r ∈ laterTierMoves registry D ctx memo next →
         searchAccept registry D next ctx r = none) ∧
       nameTermMove? registry ctx next = none ∧ evaluationMove? registry ctx next = none ∧
       ((saturationStep? registry ctx memo next (chainBound := false)).bind fun r =>
         (prunedCases registry next ctx r).map fun ctxs => (r, ctxs)) = none := by
-  unfold acrossTierMoves at h
   have hnone := List.filterMap_eq_nil_iff.mp h
   unfold goalMovesAcross at hnone
   simp only [laterTierMovesFast_eq, List.mem_append, List.mem_map] at hnone
@@ -856,7 +880,8 @@ theorem mem_acceptedMoves_pruned {registry : GRuleRegistry Sig}
       (fun _ _ hm _ => searchAccept_pruned hm)
       (fun _ hm => nameTermMove?_pruned hm) (fun _ hm => evaluationMove?_pruned hm)
       (fun _ _ hr hcs => prunedCasesR_of_prunedCases (ne_solveAction_of_saturationStep? hr)
-        (ne_solvePremise_of_saturationStep? hr) (ne_chainStep_of_saturationStep? hr) hcs) h
+        (ne_solvePremise_of_saturationStep? hr) (ne_chainStep_of_saturationStep? hr) hcs)
+      (fun _ _ hm _ => searchAccept_pruned hm) h
 
 /-! ## The leaves of the search, of a plan, of a step tactic are reached -/
 

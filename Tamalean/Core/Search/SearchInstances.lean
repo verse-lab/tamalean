@@ -1180,7 +1180,9 @@ theorem instanceOK_of_mem_rankedMoves {registry : GRuleRegistry Sig}
   · refine of_mem_acrossTierMoves (Q := fun m => InstanceOK ctx m.1) ?_
       (fun _ hm => by rw [OpeningMoves.nameTermMove?_eq_none hg] at hm; cases hm)
       (fun _ hm => by rw [evaluationMove?_eq_none hv] at hm; cases hm)
-      (fun _ _ hr _ => ia_of_saturationStep? hr) h
+      (fun _ _ hr _ => ia_of_saturationStep? hr)
+      (fun _ _ _ hr => by
+        rw [variantEquationMoves_eq_nil hv] at hr; cases hr) h
     intro r m hm hr
     rw [searchAccept_fst hm]
     rcases hr with hr | hr | hr | hr

@@ -46,7 +46,7 @@ heuristic ranks across tiers (`acrossTierMoves`). -/
 theorem evaluationMove?_eq_none_of_rankedMoves {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig} {ctx : Ctx Sig} {memo : Memo Sig} {next : Supply}
     (h : rankedMoves registry D ctx memo next = []) : evaluationMove? registry ctx next = none :=
-  (acrossTierMoves_eq_nil (AttackerMoves.rankedMoves_eq_nil h).2).2.2.1
+  (goalMovesAcross_eq_nil (AttackerMoves.rankedMoves_eq_nil h).2).2.2.1
 
 /-- **Where the evaluation offers no move, the checker refuses every term to evaluate**: the fold
 keeps a move once it has one. -/

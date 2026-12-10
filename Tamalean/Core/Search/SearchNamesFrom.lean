@@ -718,7 +718,9 @@ theorem namesMetas_of_mem_acceptedMoves {registry : GRuleRegistry Sig} {D : Crit
   · refine of_mem_acrossTierMoves
       (Q := fun m => m.1.namesMetas (freeIn ctx) = true) ?_
       (fun _ hm => namesMetas_of_nameTermMove? hm) (fun _ hm => dne_of_evaluationMove? hm)
-      (fun _ _ hr _ => namesMetas_of_saturationStep? hsat hr) h
+      (fun _ _ hr _ => namesMetas_of_saturationStep? hsat hr)
+      (fun _ _ hm hr => by
+        rw [searchAccept_fst hm]; exact namesMetas_of_mem_variantEquationMoves hr) h
     intro r m hm hr
     rw [searchAccept_fst hm]
     rcases hr with hr | hr | hr | hr

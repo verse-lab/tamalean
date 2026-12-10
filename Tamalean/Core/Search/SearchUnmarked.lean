@@ -581,7 +581,8 @@ theorem unm_of_mem_rankedMoves {registry : GRuleRegistry Sig}
       (fun _ _ hr _ => unm_of_mem_equationMoves hr) (fun _ _ hr _ => unm_of_saturationStep? hr) hm'
   · refine of_mem_acrossTierMoves (Q := fun m => m.1.marksConstruction = false) ?_
       (fun _ hm => unm_of_nameTermMove? hm) (fun _ hm => unm_of_evaluationMove? hm)
-      (fun _ _ hr _ => unm_of_saturationStep? hr) h
+      (fun _ _ hr _ => unm_of_saturationStep? hr)
+      (fun _ _ hm hr => by rw [searchAccept_fst hm]; exact unm_of_mem_variantEquationMoves hr) h
     intro r m hm hr
     rw [searchAccept_fst hm]
     rcases hr with hr | hr | hr | hr

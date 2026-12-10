@@ -1791,7 +1791,9 @@ theorem dataMetas_of_mem_rankedMoves {registry : GRuleRegistry Sig} {D : Criteri
   · refine of_mem_acrossTierMoves
       (Q := fun m => m.1.dataMetas (freeIn ctx) (freeIn ctx) = true) ?_
       (fun _ hm => dataMetas_of_nameTermMove? hK hlaw hd hm) (fun _ hm => dme_of_evaluationMove? hm)
-      (fun _ _ hr _ => dataMetas_of_saturationStep? hK hlaw hd hr) h
+      (fun _ _ hr _ => dataMetas_of_saturationStep? hK hlaw hd hr)
+      (fun _ _ hm hr => by
+        rw [searchAccept_fst hm]; exact dataMetas_of_mem_variantEquationMoves hr) h
     intro r m hm hr
     rw [searchAccept_fst hm]
     rcases hr with hr | hr | hr | hr

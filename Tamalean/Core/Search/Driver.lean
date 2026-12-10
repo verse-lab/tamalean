@@ -115,12 +115,12 @@ theorem mem_goalMovesAcross {registry : GRuleRegistry Sig} {D : CriteriaData Sig
   · exact .inr (.inr (.inr (.inr h)))
   · exact .inr (.inl ⟨r, .inr (mem_of_mem_keepFirst hr), rfl⟩)
 
-/-- **A goal move of a tier** (`goalTiers`) is a move the search accepts (`acceptedGoal`) of a
-split, a chase or a later tier's generator (`laterTierMoves`), the naming of a sorted group term,
-the evaluation by variants, or the instance past `reuseChainBound`. -/
-theorem mem_goalTiers {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+/-- **A goal move of a tier before the last** (`baseTiers`) is a move the search accepts
+(`acceptedGoal`) of a split, a chase or a later tier's generator (`laterTierMoves`), the naming of
+a sorted group term, the evaluation by variants, or the instance past `reuseChainBound`. -/
+theorem mem_baseTiers {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
     {ctx : Ctx Sig} {memo : Memo Sig} {next : Supply} {t : Thunk (List (GoalMove Sig))}
-    (ht : t ∈ goalTiers registry D ctx memo next) {g : GoalMove Sig} (hg : g ∈ t.get) :
+    (ht : t ∈ baseTiers registry D ctx memo next) {g : GoalMove Sig} (hg : g ∈ t.get) :
     g ∈ splitGoals registry D next ctx ∨
       (∃ r, (r ∈ chaseMoves registry D ctx memo next ∨
           r ∈ laterTierMoves registry D ctx memo next) ∧
@@ -138,7 +138,7 @@ theorem mem_goalTiers {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
     intro rs hrs hg
     obtain ⟨r, hr, rfl⟩ := List.mem_map.mp hg
     exact ⟨r, .inr (hrs r hr), rfl⟩
-  unfold goalTiers at ht
+  unfold baseTiers at ht
   simp only [List.mem_cons, List.not_mem_nil, or_false] at ht
   rcases ht with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
     rfl | rfl
@@ -162,15 +162,15 @@ theorem mem_goalTiers {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
   · exact .inr (.inl (later _ (fun r hr => by simp [laterTierMoves, hr]) hg))
   · exact .inr (.inl (later _ (fun r hr => by simp [laterTierMoves, hr]) hg))
 
-/-- **The tiers hold the moves of every goal tier**: each goal move of a tier has the cases of one
-of `goalMovesAcross`. -/
-theorem goalTiers_sub_across {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+/-- **The tiers before the last hold the moves of every goal tier**: each goal move of such a tier
+has the cases of one of `goalMovesAcross`. -/
+theorem baseTiers_sub_across {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
     {ctx : Ctx Sig} {memo : Memo Sig} {next : Supply} {t : Thunk (List (GoalMove Sig))}
-    (ht : t ∈ goalTiers registry D ctx memo next) {g : GoalMove Sig} (hg : g ∈ t.get) :
+    (ht : t ∈ baseTiers registry D ctx memo next) {g : GoalMove Sig} (hg : g ∈ t.get) :
     ∃ g' ∈ goalMovesAcross registry D ctx memo next, g'.run.get = g.run.get := by
   unfold goalMovesAcross
   simp only [laterTierMovesFast_eq, List.mem_append, List.mem_map]
-  rcases mem_goalTiers ht hg with hg | ⟨r, hr, rfl⟩ | hg | hg | hg
+  rcases mem_baseTiers ht hg with hg | ⟨r, hr, rfl⟩ | hg | hg | hg
   · exact ⟨g, .inl (.inl (.inl (.inl (.inl hg)))), rfl⟩
   · rcases hr with hr | hr
     · exact ⟨_, .inl (.inl (.inl (.inl (.inr ⟨r, hr, rfl⟩)))), rfl⟩
@@ -181,63 +181,109 @@ theorem goalTiers_sub_across {registry : GRuleRegistry Sig} {D : CriteriaData Si
   · exact ⟨g, .inl (.inl (.inr hg)), rfl⟩
   · exact ⟨g, .inl (.inr hg), rfl⟩
 
-/-- **Every goal move is in a tier**: each of `goalMovesAcross` has the cases of a goal move of
-one of the tiers (`goalTiers`). -/
-theorem across_sub_goalTiers {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+/-- **Every goal move is in a tier before the last**: each of `goalMovesAcross` has the cases of a
+goal move of one of the tiers `baseTiers`. -/
+theorem across_sub_baseTiers {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
     {ctx : Ctx Sig} {memo : Memo Sig} {next : Supply} {g : GoalMove Sig}
     (hg : g ∈ goalMovesAcross registry D ctx memo next) :
-    ∃ t ∈ goalTiers registry D ctx memo next, ∃ g' ∈ t.get, g'.run.get = g.run.get := by
+    ∃ t ∈ baseTiers registry D ctx memo next, ∃ g' ∈ t.get, g'.run.get = g.run.get := by
   -- a tier of moves the search accepts holds each of them
   have tier : ∀ (rs : List (Reduction Sig)),
       (Thunk.mk fun _ => rs.map (acceptedGoal registry D next ctx)) ∈
-        goalTiers registry D ctx memo next →
-      ∀ r ∈ rs, ∃ t ∈ goalTiers registry D ctx memo next, ∃ g' ∈ t.get,
+        baseTiers registry D ctx memo next →
+      ∀ r ∈ rs, ∃ t ∈ baseTiers registry D ctx memo next, ∃ g' ∈ t.get,
         g'.run.get = (acceptedGoal registry D next ctx r).run.get :=
     fun rs ht r hr => ⟨_, ht, _, List.mem_map_of_mem hr, rfl⟩
   -- a tier of one generator's move holds it
   have self : ∀ (gs : List (GoalMove Sig)), (Thunk.mk fun _ => gs) ∈
-      goalTiers registry D ctx memo next → g ∈ gs →
-      ∃ t ∈ goalTiers registry D ctx memo next, ∃ g' ∈ t.get, g'.run.get = g.run.get :=
+      baseTiers registry D ctx memo next → g ∈ gs →
+      ∃ t ∈ baseTiers registry D ctx memo next, ∃ g' ∈ t.get, g'.run.get = g.run.get :=
     fun gs ht h => ⟨_, ht, g, h, rfl⟩
   have t0 : (Thunk.mk fun _ => splitGoals registry D next ctx
       ++ (chaseMoves registry D ctx memo next).map (acceptedGoal registry D next ctx)) ∈
-      goalTiers registry D ctx memo next := by
-    simp [goalTiers]
+      baseTiers registry D ctx memo next := by
+    simp [baseTiers]
   rcases mem_goalMovesAcross hg with hg | ⟨r, hr, rfl⟩ | hg | hg | hg
   · exact ⟨_, t0, g, List.mem_append_left _ hg, rfl⟩
   · rcases hr with hr | hr
     · exact ⟨_, t0, _, List.mem_append_right _ (List.mem_map_of_mem hr), rfl⟩
     · simp only [laterTierMoves, List.mem_append, or_assoc] at hr
       rcases hr with hr | hr | hr | hr | hr | hr | hr | hr | hr | hr | hr | hr
-      all_goals exact tier _ (by simp [goalTiers]) r hr
-  · exact self _ (by simp [goalTiers]) hg
-  · exact self _ (by simp [goalTiers]) hg
-  · exact self _ (by simp [goalTiers]) hg
+      all_goals exact tier _ (by simp [baseTiers]) r hr
+  · exact self _ (by simp [baseTiers]) hg
+  · exact self _ (by simp [baseTiers]) hg
+  · exact self _ (by simp [baseTiers]) hg
 
-/-- **A goal move of a group** (`goalGroups`) has the cases of one of `goalMovesAcross`. -/
-theorem goalGroups_sub_across {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+/-- **A goal move of a group before the last** (`baseGroups`) has the cases of one of
+`goalMovesAcross`. -/
+theorem baseGroups_sub_across {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
     {ctx : Ctx Sig} {memo : Memo Sig} {next : Supply} {t : Thunk (List (GoalMove Sig))}
-    (ht : t ∈ goalGroups registry D ctx memo next) {g : GoalMove Sig} (hg : g ∈ t.get) :
+    (ht : t ∈ baseGroups registry D ctx memo next) {g : GoalMove Sig} (hg : g ∈ t.get) :
     ∃ g' ∈ goalMovesAcross registry D ctx memo next, g'.run.get = g.run.get := by
-  unfold goalGroups at ht
-  rw [goalTiersFast_eq] at ht
+  unfold baseGroups at ht
+  rw [baseTiersFast_eq] at ht
   split at ht
   · obtain rfl := List.mem_singleton.mp ht
     exact ⟨g, mem_orderGoalMoves.mp hg, rfl⟩
   · obtain ⟨t', ht', rfl⟩ := List.mem_map.mp ht
-    exact goalTiers_sub_across ht' (mem_orderGoalMoves.mp hg)
+    exact baseTiers_sub_across ht' (mem_orderGoalMoves.mp hg)
 
-/-- **Every goal move is in a group** (`goalGroups`), with its cases. -/
-theorem across_sub_goalGroups {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+/-- **Every goal move is in a group before the last** (`baseGroups`), with its cases. -/
+theorem across_sub_baseGroups {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
     {ctx : Ctx Sig} {memo : Memo Sig} {next : Supply} {g : GoalMove Sig}
     (hg : g ∈ goalMovesAcross registry D ctx memo next) :
-    ∃ t ∈ goalGroups registry D ctx memo next, ∃ g' ∈ t.get, g'.run.get = g.run.get := by
-  unfold goalGroups
-  rw [goalTiersFast_eq]
+    ∃ t ∈ baseGroups registry D ctx memo next, ∃ g' ∈ t.get, g'.run.get = g.run.get := by
+  unfold baseGroups
+  rw [baseTiersFast_eq]
   split
   · exact ⟨_, List.mem_singleton_self _, g, mem_orderGoalMoves.mpr hg, rfl⟩
-  · obtain ⟨t, ht, g', hg', he⟩ := across_sub_goalTiers hg
+  · obtain ⟨t, ht, g', hg', he⟩ := across_sub_baseTiers hg
     exact ⟨_, List.mem_map_of_mem ht, g', mem_orderGoalMoves.mpr hg', he⟩
+
+/-- **The moves of every goal tier, where one passes the search's tests on data, are the moves
+`acrossTierMoves` offers.** -/
+theorem acrossTierMoves_of_any {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+    {ctx : Ctx Sig} {memo : Memo Sig} {next : Supply}
+    (h : ((goalMovesAcross registry D ctx memo next).filterMap (·.run.get)).any
+      (·.1.dataChecked) = true) :
+    acrossTierMoves registry D ctx memo next =
+      (goalMovesAcross registry D ctx memo next).filterMap (·.run.get) := by
+  simp only [acrossTierMoves, h, ite_true]
+
+/-- **Where no move of a goal tier passes the search's tests on data, `acrossTierMoves` offers the
+splits by variants again** (`resplitGoals`). -/
+theorem acrossTierMoves_of_not_any {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+    {ctx : Ctx Sig} {memo : Memo Sig} {next : Supply}
+    (h : ((goalMovesAcross registry D ctx memo next).filterMap (·.run.get)).any
+      (·.1.dataChecked) = false) :
+    acrossTierMoves registry D ctx memo next =
+      (resplitGoals registry D ctx memo next).filterMap (·.run.get) := by
+  simp only [acrossTierMoves, h, Bool.false_eq_true, ite_false]
+
+/-- A move of a goal tier that passes the search's tests on data is one `acrossTierMoves`
+offers. -/
+theorem mem_acrossTierMoves_of_mem {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+    {ctx : Ctx Sig} {memo : Memo Sig} {next : Supply} {m : Reduction Sig × List (Supply × Ctx Sig)}
+    (hm : m ∈ (goalMovesAcross registry D ctx memo next).filterMap (·.run.get))
+    (hd : m.1.dataChecked = true) : m ∈ acrossTierMoves registry D ctx memo next := by
+  rw [acrossTierMoves_of_any (List.any_eq_true.mpr ⟨m, hm, hd⟩)]
+  exact hm
+
+/-- **Where the groups before the last give no move the search takes, no move of a goal tier passes
+the search's tests on data.** -/
+theorem across_not_any_of_baseGroups {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+    {ctx : Ctx Sig} {memo : Memo Sig} {next : Supply}
+    (h : (baseGroups registry D ctx memo next).findSome? (fun t => t.get.findSome? GoalMove.taken)
+      = none) :
+    ((goalMovesAcross registry D ctx memo next).filterMap (·.run.get)).any
+      (·.1.dataChecked) = false := by
+  refine List.any_eq_false.mpr fun m hm hd => ?_
+  obtain ⟨g, hg, hgm⟩ := List.mem_filterMap.mp hm
+  obtain ⟨t, ht, g', hg', he⟩ := across_sub_baseGroups hg
+  have hnone := List.findSome?_eq_none_iff.mp (List.findSome?_eq_none_iff.mp h t ht) g' hg'
+  unfold GoalMove.taken at hnone
+  rw [he, hgm] at hnone
+  simp [hd] at hnone
 
 /-- **The move the search picks is a move `acceptedMoves` offers.** -/
 theorem mem_acceptedMoves_of_pickedMove? {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
@@ -254,15 +300,33 @@ theorem mem_acceptedMoves_of_pickedMove? {registry : GRuleRegistry Sig} {D : Cri
         exact List.mem_filter.mpr ⟨List.mem_singleton_self _, by assumption⟩
       · cases h
   | none =>
-      simp only [pickedMove?, hs] at h
+      simp only [pickedMove?, hs, goalGroups, List.findSome?_append] at h
       simp only [acceptedMoves, rankedMoves, hs]
-      obtain ⟨t, ht, htm⟩ := List.exists_of_findSome?_eq_some h
-      obtain ⟨g, hg, hgm⟩ := List.exists_of_findSome?_eq_some htm
-      obtain ⟨hrun, hd⟩ := Option.filter_eq_some_iff.mp hgm
-      obtain ⟨g', hg', he⟩ := goalGroups_sub_across ht hg
-      refine List.mem_filter.mpr ⟨List.mem_filterMap.mpr ⟨g', hg', ?_⟩, hd⟩
-      rw [he]
-      exact hrun
+      cases hb : (baseGroups registry D ctx memo next).findSome?
+          (fun t => t.get.findSome? GoalMove.taken) with
+      | some m' =>
+          rw [hb] at h
+          cases h
+          obtain ⟨t, ht, htm⟩ := List.exists_of_findSome?_eq_some hb
+          obtain ⟨g, hg, hgm⟩ := List.exists_of_findSome?_eq_some htm
+          obtain ⟨hrun, hd⟩ := Option.filter_eq_some_iff.mp hgm
+          obtain ⟨g', hg', he⟩ := baseGroups_sub_across ht hg
+          refine List.mem_filter.mpr ⟨mem_acrossTierMoves_of_mem
+            (List.mem_filterMap.mpr ⟨g', hg', ?_⟩) hd, hd⟩
+          rw [he]
+          exact hrun
+      | none =>
+          rw [hb] at h
+          simp only [Option.none_or, List.findSome?_cons, List.findSome?_nil] at h
+          rw [acrossTierMoves_of_not_any (across_not_any_of_baseGroups hb)]
+          split at h
+          · rename_i m' hm'
+            cases h
+            obtain ⟨g, hg, hgm⟩ := List.exists_of_findSome?_eq_some hm'
+            obtain ⟨hrun, hd⟩ := Option.filter_eq_some_iff.mp hgm
+            exact List.mem_filter.mpr
+              ⟨List.mem_filterMap.mpr ⟨g, mem_orderGoalMoves.mp hg, hrun⟩, hd⟩
+          · cases h
 
 /-- **Where the search picks no move, `acceptedMoves` offers none.** -/
 theorem acceptedMoves_eq_nil_of_pickedMove? {registry : GRuleRegistry Sig}
@@ -278,15 +342,24 @@ theorem acceptedMoves_eq_nil_of_pickedMove? {registry : GRuleRegistry Sig}
       · rename_i hd
         simp [hd]
   | none =>
-      simp only [pickedMove?, hs] at h
+      simp only [pickedMove?, hs, goalGroups, List.findSome?_append] at h
       simp only [acceptedMoves, rankedMoves, hs]
-      refine List.filter_eq_nil_iff.mpr fun m hm hd => ?_
-      obtain ⟨g, hg, hgm⟩ := List.mem_filterMap.mp hm
-      obtain ⟨t, ht, g', hg', he⟩ := across_sub_goalGroups hg
-      have hnone := List.findSome?_eq_none_iff.mp (List.findSome?_eq_none_iff.mp h t ht) g' hg'
-      unfold GoalMove.taken at hnone
-      rw [he, hgm] at hnone
-      simp [hd] at hnone
+      cases hb : (baseGroups registry D ctx memo next).findSome?
+          (fun t => t.get.findSome? GoalMove.taken) with
+      | some m' => rw [hb] at h; cases h
+      | none =>
+          rw [hb] at h
+          simp only [Option.none_or, List.findSome?_cons, List.findSome?_nil] at h
+          rw [acrossTierMoves_of_not_any (across_not_any_of_baseGroups hb)]
+          refine List.filter_eq_nil_iff.mpr fun m hm hd => ?_
+          obtain ⟨g, hg, hgm⟩ := List.mem_filterMap.mp hm
+          split at h
+          · cases h
+          · rename_i hnone
+            have := List.findSome?_eq_none_iff.mp hnone g (mem_orderGoalMoves.mpr hg)
+            unfold GoalMove.taken at this
+            rw [hgm] at this
+            simp [hd] at this
 
 /-! ## The step -/
 
@@ -433,7 +506,7 @@ theorem mem_acceptedMoves_of_unifyMove {X : StateSpec registry D} {S : SearchSta
     · obtain ⟨g, hg, hgm⟩ := List.exists_of_findSome?_eq_some h
       obtain ⟨hrun, hd⟩ := Option.filter_eq_some_iff.mp hgm
       have hg' := mem_orderGoalMoves.mp hg
-      refine List.mem_filter.mpr ⟨List.mem_filterMap.mpr ?_, hd⟩
+      refine List.mem_filter.mpr ⟨mem_acrossTierMoves_of_mem (List.mem_filterMap.mpr ?_) hd, hd⟩
       rcases List.mem_append.mp hg' with hg' | hg'
       · -- a goal move of the splits
         refine ⟨g, ?_, hrun⟩

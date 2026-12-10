@@ -549,7 +549,8 @@ theorem acceptedMoves_eq_nil {registry : GRuleRegistry Sig}
   · rfl
   exfalso
   obtain ⟨r, hr, hm'⟩ := List.mem_filterMap.mp hm
-  refine hall m (List.mem_filterMap.mpr ⟨acceptedGoal registry D next ctx r, ?_, hm'⟩) hd
+  refine hall m (mem_acrossTierMoves_of_mem
+    (List.mem_filterMap.mpr ⟨acceptedGoal registry D next ctx r, ?_, hm'⟩) hd) hd
   unfold goalMovesAcross
   simp only [List.mem_append, List.mem_map]
   exact .inl (.inl (.inl (.inl (.inr ⟨r, hr, rfl⟩))))

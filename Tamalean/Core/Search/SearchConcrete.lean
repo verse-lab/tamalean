@@ -1104,7 +1104,9 @@ theorem dac_of_mem_rankedMoves {registry : GRuleRegistry Sig}
   · refine of_mem_acrossTierMoves
       (Q := fun m => m.1.dataPasses (.concrete GTerm.unprimed) = true) ?_
       (fun _ hm => dac_of_nameTermMove? hlaw hd hm) (fun _ hm => dac_of_evaluationMove? hm)
-      (fun _ _ hr _ => dac_of_saturationStep? hlaw hd hr) h
+      (fun _ _ hr _ => dac_of_saturationStep? hlaw hd hr)
+      (fun _ _ hm hr => by
+        rw [searchAccept_fst hm]; exact dac_of_mem_variantEquationMoves hd.unprimed hr) h
     intro r m hm hr
     rw [searchAccept_fst hm]
     rcases hr with hr | hr | hr | hr
