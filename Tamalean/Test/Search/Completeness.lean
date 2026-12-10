@@ -2590,8 +2590,45 @@ inductive MainGroundResidual (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (mem
           true) →
       MainGroundResidual registry ctx memo
 
+/-- An equation an open leaf fails at one of a base's heads, as main states it before the
+narrowing that leaves out a side the leaf marks irreducible that the closers or the decomposition
+read against the other (`MarkedSide`), and a metavariable below argument-wise heads and marked
+applications only, which the occurs check closes. -/
+inductive MainBaseEquation (registry : GRuleRegistry Sig) (B : Sig.FunSym → Bool)
+    (l : OpenLeaf Sig) : Prop where
+  | step (p q : Sig.GTermPattern) : Constraint.eqTerm p q ∈ readCtx l.ctx →
+      equated registry (ctxDefs registry.theory (readCtx l.ctx))
+        ((ctxDefs registry.theory (readCtx l.ctx)).length + 1) p q = false →
+      resolvedIn registry l.ctx p = p → resolvedIn registry l.ctx q = q →
+      checkDecomposeTermEqReduction registry l.next l.ctx p q = none →
+      HeadsClash registry l.ctx p q = false →
+      (∃ f as, (p = .func f as ∨ q = .func f as) ∧ B f = true) → MainBaseEquation registry B l
+  | occurs (m : TermMetaId) (R : Sig.GTermPattern) :
+      (Constraint.eqTerm (.metaVar m) R ∈ readCtx l.ctx ∨
+        Constraint.eqTerm R (.metaVar m) ∈ readCtx l.ctx) →
+      equated registry (ctxDefs registry.theory (readCtx l.ctx))
+        ((ctxDefs registry.theory (readCtx l.ctx)).length + 1) (.metaVar m) R = false →
+      resolvedIn registry l.ctx (.metaVar m) = .metaVar m → resolvedIn registry l.ctx R = R →
+      R ≠ .metaVar m → occursPair registry.theory.argwise (.metaVar m) R = false →
+      (∃ f as, R = .func f as ∧ B f = true) → MainBaseEquation registry B l
+
+/-- Each narrowed equation at a base's heads is one of main's: `step` adds two premises, and
+`occurs` reads the occurs check below argument-wise heads and marked applications
+(`occursPairIn`), which fires wherever the one below argument-wise heads only does
+(`occursPairIn_of_occursPair`). -/
+theorem MainBaseEquation.of_narrowed {registry : GRuleRegistry Sig} {B : Sig.FunSym → Bool}
+    {l : OpenLeaf Sig} (h : BaseEquation registry B l) : MainBaseEquation registry B l := by
+  cases h with
+  | step p q h₁ h₂ h₃ h₄ h₅ h₆ h₇ _ _ => exact .step p q h₁ h₂ h₃ h₄ h₅ h₆ h₇
+  | occurs m R h₁ h₂ h₃ h₄ h₅ h₆ h₇ =>
+      refine .occurs m R h₁ h₂ h₃ h₄ h₅ ?_ h₇
+      cases hp : occursPair registry.theory.argwise (.metaVar m) R
+      · rfl
+      · rw [occursPairIn_of_occursPair hp] at h₆
+        cases h₆
+
 /-- The residual cases of an equation an open leaf fails, as main states them, with main's
-`ground` and main's residual cases of a sort condition (`MainSortResidual`). -/
+`base`, main's `ground` and main's residual cases of a sort condition (`MainSortResidual`). -/
 inductive MainEquationResidual (registry : GRuleRegistry Sig) (l : OpenLeaf Sig) : Prop where
   | sorted (p q : Sig.GTermPattern) (x : TermMetaId) (c : GTermCondition Sig.toGTermSignature) :
       Constraint.eqTerm p q ∈ readCtx l.ctx →
@@ -2601,7 +2638,7 @@ inductive MainEquationResidual (registry : GRuleRegistry Sig) (l : OpenLeaf Sig)
       condPattern c = .metaVar x →
       appliesSymbol (defsSubst (ctxDefs registry.theory (readCtx l.ctx)) x) = true →
       MainSortResidual registry l.ctx c → MainEquationResidual registry l
-  | base : (∀ G B, GroundHeads registry.theory G B → BaseEquation registry B l) →
+  | base : (∀ G B, GroundHeads registry.theory G B → MainBaseEquation registry B l) →
       MainEquationResidual registry l
   | ground : MainGroundResidual registry l.ctx l.memo → MainEquationResidual registry l
 
@@ -2622,21 +2659,25 @@ theorem MainGroundResidual.of_narrowed {registry : GRuleRegistry Sig} {ctx : Ctx
         cases h₄
 
 /-- Each narrowed residual case of an equation is one of main's: `coveredModulo` is main's case of
-that name at the ground heads, with premises added. -/
+that name at the ground heads, with premises added, and `base` reads main's equations at a base's
+heads (`MainBaseEquation.of_narrowed`). -/
 theorem MainEquationResidual.of_narrowed {registry : GRuleRegistry Sig} {l : OpenLeaf Sig}
     (h : EquationResidual registry l) : MainEquationResidual registry l := by
   cases h with
   | sorted p q x c h₁ h₂ h₃ h₄ h₅ h₆ h₇ =>
       exact .sorted p q x c h₁ h₂ h₃ h₄ h₅ h₆ (.of_narrowed h₇)
-  | base h => exact .base h
+  | base h => exact .base fun G B hG => .of_narrowed (h G B hG)
   | ground h => exact .ground (.of_narrowed h)
   | coveredModulo s f is h _ => exact .ground (.coveredModulo s _ h.irreducible h.side h.same h.ne)
 
 /-- **The gap `equation` as main stated it gives the narrowed one**: the narrowing replaces, in
-the case `occurs` at the ground heads, the premise that the occurs check below argument-wise heads
-does not fire by the premise that the one below argument-wise heads and marked irreducible
-applications does not, which is stronger, and adds to it the premise that the split of no
-application where that check stops below the root is a move; adds to the case `coveredModulo` the
+the cases `occurs` at the ground heads and at a base's heads, the premise that the occurs check
+below argument-wise heads does not fire by the premise that the one below argument-wise heads and
+marked irreducible applications does not, which is stronger, and adds to the one at the ground
+heads the premise that the split of no application where that check stops below the root is a
+move; adds to the case `step` at a base's heads the premises that neither side is an application
+the leaf marks irreducible that the closers or the decomposition read against the other
+(`MarkedSide`); adds to the case `coveredModulo` the
 premises that the irreducible pattern after the definitions is no open normal form, that its head
 has a table, and that the normal-form conditions leave a residual case (`SubstitutedResidual`); and
 drops from the case `sorted` the unsolved group definition read off an equation between
