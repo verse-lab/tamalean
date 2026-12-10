@@ -1,0 +1,83 @@
+module
+
+public import Tamalean.Examples.DHModule.Sources
+meta import Tamalean.Examples.DHModule.Sources
+
+/-!
+# Agreement for the initiator, over every trace
+
+`ni_agreement_init` and `i_agreement_init` of `dh.spthy`, over the module of group elements over
+the ring of exponents, against the registry's attacker, over every trace and modulo every equation
+of the model, proved by `certify_all_traces` with the sources of `Sources.lean` and no redundancy
+criteria.
+
+The plan for `ni_agreement_init` has 72 nodes and 24 leaves:
+
+* the search follows Alice's commit back to the signature she received, and the source of `sign`
+  splits it into Alice's or Bob's signed output before a step that logs it, and the attacker's
+  construction of it, which needs Bob's key; Alice's own output, of the other format, clashes
+  with the signature she accepts;
+* Bob's output: Alice's key `Y^x` and Bob's `X^y`, with `Y = 'g'^y` and `X = 'g'^x`, are one term
+  modulo the module (both normalize to `'g'^(x * y)`), so Bob's `Running` is the one the lemma
+  asks for (`openContra` compares the closed normal forms);
+* the attacker knowing Bob's key: the source of a fresh name gives the key's one way out,
+  `Corrupt_Ltk`'s output, before the attacker knew it, whose `Corrupt(B)` the lemma's conclusion
+  has.  Over the module, besides a `coerce`, a construction of `add`, `neg`, `mult`, `exp` or
+  `gmult` can log the name or the signature (`exp(~k, one)` normalizes to `~k`, and so on), each
+  with the same output before it.
+
+Without the source of a fresh name, the search follows the key from a received `pk(~k)` through
+the theory's deconstructions (`d_add_0` and the others), which over every trace no criterion ends,
+until the fuel runs out.
+
+`i_agreement_init` takes the same path, and a second commit on the same key besides; its plan has
+776 nodes and 258 leaves.
+-/
+
+@[expose] public section
+
+namespace Tamalean.Examples.DHModule.Agreement
+
+open Tamalean.Core Tamalean.Core.Refutation.Checker Tamalean.Examples.DHModule.Sources
+
+/-- **`lemma ni_agreement_init`, over every trace, modulo the module and the model's equations**:
+
+    All A B x #i. Commit('I', 'R', <A, B, x>)@i
+      ==> (Ex #j. Running('I', 'R', <A, B, x>)@j) | (Ex #k. Corrupt(A)@k) | (Ex #l. Corrupt(B)@l)
+-/
+theorem ni_agreement_init : Lemmas.ni_agreement_init := by
+  certify_all_traces
+
+section HeadSourcesOnly
+
+/-- The sources of the protocol symbols alone, with their certificate. -/
+local instance (priority := high) : DefaultGraphSources registry := ⟨headSources⟩
+
+local instance : CertifiedGraphSources registry headSources := ⟨headSources_extendsOn⟩
+
+/-- Without the source of a fresh name the search runs out of fuel on a chain of the theory's
+deconstructions. -/
+example : Lemmas.ni_agreement_init := by
+  fail_if_success certify_all_traces
+  exact ni_agreement_init
+
+end HeadSourcesOnly
+
+/-- **`lemma i_agreement_init`, over every trace, modulo the module and the model's equations**:
+
+    All A B x #i. Commit('I', 'R', <A, B, x>)@i
+      ==> ((Ex #j. Running('I', 'R', <A, B, x>)@j) & (All #ii. Commit('I', 'R', <A, B, x>)@ii ==> #i = #ii))
+        | (Ex #k. Corrupt(A)@k) | (Ex #l. Corrupt(B)@l)
+-/
+theorem i_agreement_init : Lemmas.i_agreement_init := by
+  certify_all_traces
+
+/-- info: 'Tamalean.Examples.DHModule.Agreement.ni_agreement_init' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms ni_agreement_init
+
+/-- info: 'Tamalean.Examples.DHModule.Agreement.i_agreement_init' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms i_agreement_init
+
+end Tamalean.Examples.DHModule.Agreement
