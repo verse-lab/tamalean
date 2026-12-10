@@ -79,6 +79,7 @@ public import Tamalean.Test.Reuse.LemmasDH
 public import Tamalean.Test.Reuse.LemmasGround
 public import Tamalean.Test.Reuse.LemmasXor
 public import Tamalean.Test.Reuse.SeededResult
+public import Tamalean.Test.Reuse.TakenOnce
 public import Tamalean.Test.Search.CaptureAvoiding
 public import Tamalean.Test.Search.Completeness
 public import Tamalean.Test.Search.DeadEnds

@@ -476,7 +476,7 @@ theorem dac_of_saturationMove? {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
   have hσ'' : σ''.Passes ShapeTest.kept :=
     matchEqGuards_kept hlaw hdefs _ σ' ρ' hσ' heqs σ'' ρ'' (by simpa using hm)
   simp only [Option.ite_none_left_eq_some, Option.ite_none_right_eq_some] at hr
-  obtain ⟨-, -, -, -, hr⟩ := hr
+  obtain ⟨-, -, -, hr⟩ := hr
   cases hr
   simp only [Reduction.dataPasses, List.all_eq_true]
   intro b hb
@@ -485,8 +485,8 @@ theorem dac_of_saturationMove? {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
   exact unprimed_of_kept (hσ'' b' hb')
 
 /-- The saturation step supplies data without a public name with a prime, over a carrier with the
-shape law, on a context that passes the scope's tests: each of its two calls of the saturation
-move does. -/
+shape law, on a context that passes the scope's tests: an instance does, and a simplification in
+place supplies none. -/
 theorem dac_of_saturationStep? {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply} {chainBound : Bool} {r : Reduction Sig}
     (hlaw : registry.theory.ShapeLaw) (hd : Passes ShapeTest.scope ctx)
@@ -500,7 +500,8 @@ theorem dac_of_saturationStep? {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
       exact dac_of_saturationMove? hlaw hd h1
   | none =>
       rw [h1] at h
-      exact dac_of_saturationMove? hlaw hd h
+      obtain ⟨_, _, rfl, -⟩ := simplifyInPlace?_spec h
+      rfl
 
 /-- An equation of the list the group moves read is one of the context. -/
 theorem eq_mem_of_mem_eqTermList {ctx : Ctx Sig} {a b : Sig.GTermPattern}

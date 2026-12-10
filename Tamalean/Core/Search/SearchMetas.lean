@@ -931,7 +931,7 @@ theorem dataMetas_of_saturationMove? {registry : GRuleRegistry Sig} {ctx : Ctx S
     fun m hm => (hfreeM m (List.mem_append_right _ (List.mem_flatMap.mpr ⟨a, ha, hm⟩))).imp id
       (hφfree m)⟩) σ'' ρ'' (by simpa using hm)
   simp only [Option.ite_none_left_eq_some, Option.ite_none_right_eq_some] at hr
-  obtain ⟨-, -, -, -, hr⟩ := hr
+  obtain ⟨-, -, -, hr⟩ := hr
   cases hr
   simp only [Reduction.dataMetas, List.all_eq_true]
   intro b hb
@@ -1254,8 +1254,8 @@ open FormulaMoves AttackerMoves SearchInstances SearchMetasMoves
 
 variable {Sd Sv : TermMetaId → Bool}
 
-/-- **The saturation step binds patterns with metavariables the context has free**: each of its
-two calls of the saturation move does (`dataMetas_of_saturationMove?`). -/
+/-- **The saturation step binds patterns with metavariables the context has free**: an instance
+does (`dataMetas_of_saturationMove?`), and a simplification in place binds none. -/
 theorem dataMetas_of_saturationStep? {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply} {chainBound : Bool} {r : Reduction Sig}
     (hK : registry.theory.NamesKept) (hlaw : registry.theory.ShapeLaw)
@@ -1270,7 +1270,8 @@ theorem dataMetas_of_saturationStep? {registry : GRuleRegistry Sig} {ctx : Ctx S
       exact dataMetas_of_saturationMove? hK hlaw hd h1
   | none =>
       rw [h1] at h
-      exact dataMetas_of_saturationMove? hK hlaw hd h
+      obtain ⟨_, _, rfl, -⟩ := simplifyInPlace?_spec h
+      rfl
 
 /-- **A solution of an equation in a group has metavariables the context has free**, over a
 carrier whose normal forms invent no name and that has the shape law, on a context that passes

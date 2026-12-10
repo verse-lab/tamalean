@@ -34,7 +34,10 @@ The solver contributes only *choice*:
 * **instantiation of guarded universals**: a new instance of a guarded universal of the
   context (`saturationMove?`) is taken before any other move, as Tamarin's simplifier
   instantiates every guarded universal, the negated goal's and the reuse lemmas' alike, before
-  every proof step;
+  every proof step; an instance is new when no formula of the context already holds its
+  residual's disjuncts (`coveredIn`), and where there is none, a stored disjunction the context
+  has since refuted a disjunct of is simplified in place (`simplifyInPlace?`), as Tamarin's
+  `insertImpliedFormulas` and `partialAtomValuation` do;
 * **eager substitution of definitions**, for every model (`CriteriaData.eagerSubstitution`): a
   definition `?x = t` of the context is substituted as soon as it is there, before any other move (`substitutionMove?`, the checker's
   `substitute`), as Tamarin's simplifier applies the substitution of its equation store
@@ -460,7 +463,9 @@ structure Memo (Sig : GProtocolSignature) where
   /-- Formulas that instances added, and the parts opening them added: their disjunctions are
   split by `deferSplit`'s rule. -/
   residuals : List (NNFFormula Sig) := []
-  /-- Instances already taken on this path. -/
+  /-- Instances of universals taken on this path.  The saturation does not read it: whether an
+  instance adds something is read off the context (`usefulInstance`), whose formulas record what
+  the instances taken said, as Tamarin's sets of formulas and of solved formulas do. -/
   applied : List (NNFFormula Sig × Bindings Sig × List (TimeMetaId × TimeMetaId)) := []
   /-- Constraints that instances added, and the steps on them added: moves on these rank after
   the goal's own. -/
@@ -661,6 +666,12 @@ def Memo.substituteSlot (s t : TimeMetaId) (memo : Memo Sig) : Memo Sig :=
     hypDerived := memo.hypDerived.map (Constraint.renameSlot s t)
     derivedSlots := (memo.derivedSlots.map ρ).eraseDups }
 
+/-- The formula starts with a universal: the `instantiate` of it is an instance, and an
+`instantiate` of any other formula, at no binding, simplifies it in place (`simplifyInPlace?`). -/
+def leadsUniversal : NNFFormula Sig → Bool
+  | .allM _ _ _ | .allT _ _ => true
+  | _ => false
+
 def Memo.updateBase (registry : GRuleRegistry Sig) (next : Supply) (ctx : Ctx Sig)
     (memo : Memo Sig) : Reduction Sig → Memo Sig
   | .solvePremise t l =>
@@ -676,9 +687,13 @@ def Memo.updateBase (registry : GRuleRegistry Sig) (next : Supply) (ctx : Ctx Si
       let added := match checkInstantiateReduction registry next ctx φ σ ρ with
         | some [c] => newFormulas ctx c.2
         | _ => []
+      -- an instance of a universal, whose residual is one; or a formula simplified in place
+      -- (`simplifyInPlace?`), whose simplification is a residual where the formula is one
+      let universal := leadsUniversal φ
       { memo with
-        applied := (φ, σ, ρ) :: memo.applied
-        residuals := added ++ memo.residuals
+        applied := if universal then (φ, σ, ρ) :: memo.applied else memo.applied
+        residuals := if universal || memo.residuals.contains φ then added ++ memo.residuals
+          else memo.residuals
         chainCount := if derived then memo.chainCount + 1 else memo.chainCount }
   | .variants l r => { memo with variantSplit := (l, r) :: memo.variantSplit }
   | .splitGroupAtoms _ _ u v => { memo with atomSplit := (u, v) :: memo.atomSplit }
@@ -932,7 +947,7 @@ def Memo.update (registry : GRuleRegistry Sig)
         else { memo' with rawChases := memo'.rawChases + 1 }
     | _ => memo'
   let instanceStep := match r with
-    | .instantiate _ _ _ => true
+    | .instantiate φ _ _ => leadsUniversal φ || memo.residuals.contains φ
     | .decomposeFormula φ | .openExistsAction φ | .openExistsFormula φ | .openExistsMsg φ =>
         memo.residuals.contains φ
     | _ => false
@@ -945,7 +960,7 @@ def Memo.update (registry : GRuleRegistry Sig)
   else memo'
   -- the same, apart, for the instances of the induction hypotheses of a step case
   let hypStep := match r with
-    | .instantiate φ _ _ => D.hypotheses.contains φ
+    | .instantiate φ _ _ => D.hypotheses.contains φ || memo.hypResiduals.contains φ
     | .decomposeFormula φ | .openExistsAction φ | .openExistsFormula φ | .openExistsMsg φ =>
         memo.hypResiduals.contains φ
     | _ => false
@@ -1812,9 +1827,41 @@ def validIn (registry : GRuleRegistry Sig) (defs : List (TermMetaId × Sig.GTerm
         | _ => false
   | _ => false
 
+/-- **The disjuncts of an instance before the context refutes any**: the body of the universal
+`φ` at the bindings `σ`/`ρ`, each disjunct as `instantiateE` writes it, and the whole as the
+checker writes a formula it adds (`Constraint.toNormal`).  What Tamarin's `S_∀` reads as the implied
+formula (`impliedFormulas`, `Theory/Constraint/System.hs:1129`), before its simplifier evaluates
+any atom of it. -/
+def instanceDisjuncts (registry : GRuleRegistry Sig) (φ : NNFFormula Sig) (σ : Bindings Sig)
+    (ρ : List (TimeMetaId × TimeMetaId)) : List (NNFFormula Sig) :=
+  let p := φ.peelAll
+  let σs := instSubst p.1 σ
+  let ρs := instSlots p.2.1 ρ
+  match (Constraint.formula (orList (p.2.2.disjuncts.map
+      (canonTEqAll ∘ (·.substApart σs ρs))))).toNormal registry.theory with
+  | .formula ψ => ψ.disjuncts
+  | _ => []
+
+/-- **The context holds what an instance says**, whose residual has the disjuncts `ds` and whose
+body, before the context refutes any of its disjuncts, has the disjuncts `full`
+(`instanceDisjuncts`): a formula of the context has every disjunct of the residual, and each of
+its disjuncts is one of the body's.  The residual itself; or the residual an earlier context left,
+which had disjuncts that this one refutes.  The formulas of the context are the record of the
+instances taken: Tamarin does not insert an implied formula that its formulas or its solved
+formulas have (`insertImpliedFormulas`, `Theory/Constraint/Solver/Simplify.hs:413`, the test at
+422–423), and the formula it simplifies in place stays among the solved ones
+(`evalFormulaAtoms`, `Simplify.hs:318`). -/
+def coveredIn (rc : Ctx Sig) (ds full : List (NNFFormula Sig)) : Bool :=
+  (formulaList rc).any fun χ =>
+    let es := χ.disjuncts
+    ds.all es.contains && es.all full.contains
+
 /-- An instance is useful when the checker accepts it, every guard is refuted (its residual is
 the universal's consequence alone), and it adds something: it closes the branch, or adds a
-formula the context neither holds nor already makes true.  An action guard is refuted when its
+formula the context neither holds nor already makes true, and the context has no formula that
+says what the instance says (`coveredIn`): an instance taken at an earlier context, whose residual
+this context would simplify further, is not taken again; its residual is simplified where it
+stands (`simplifyInPlace?`).  An action guard is refuted when its
 instance is not left in the residual; an equation guard when the checker refutes its instance
 (`refutedIn`, as `instantiateE` does).  An instance whose residual is a disjunction is taken
 too, as Tamarin inserts every implied formula; `deferSplit` decides when it is split. -/
@@ -1835,8 +1882,9 @@ def usefulInstance (registry : GRuleRegistry Sig) (next : Supply) (ctx : Ctx Sig
           !rc.contains (.formula ψ) && !ds.any (validIn registry defs n rc)
             && (g.guards.all fun (G, i) =>
               !ds.contains (.atom false (.action (G.subst σs) (ρs i))))
-            && g.eqs.all fun a =>
-              refutedIn registry defs n rc ((NNFFormula.atom false a).subst σs ρs)
+            && (g.eqs.all fun a =>
+              refutedIn registry defs n rc ((NNFFormula.atom false a).subst σs ρs))
+            && !coveredIn rc ds (instanceDisjuncts registry φ σ ρ)
       | _ => false
   | _ => false
 
@@ -1898,18 +1946,12 @@ def saturationMove? (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : Memo 
         -- observations it is matched against may carry instead of it
         let free := ((ga.guards.flatMap (fun (G, _) => G.metas)
           ++ ga.eqs.flatMap (·.toTrace.termMetas)).filter fun y => !ga.xs.contains y).eraseDups
-        -- an instance already taken, also at bindings equal modulo the theory
-        let taken := fun (σx : Bindings Sig) (ρ : List (TimeMetaId × TimeMetaId)) =>
-          memo.applied.any fun (φ', σ', ρ') =>
-            decide (φ' = φ ∧ ρ' = ρ)
-              && (decide (σ' = σx) || (modE && sameBindingsModE T defs n σ' σx))
         findGuardMatch obs (fun G An σ => matchActModE T acs.get defs n ga.xs G An σ capped)
           (sameBindingsModE T defs n) (fun σ ρ =>
           (matchEqGuards T acs modE defs n ga.xs ga.is capped ga.eqs σ ρ).findSome? fun (σ, ρ) =>
             -- the bindings of the binders, under the universal's names
             let σx := bindingsBack modE k ga.xs σ
-            if taken σx ρ then none
-            else if chainBound && memo.chainLink ρ && reuseChainBound ≤ memo.chainCount
+            if chainBound && memo.chainLink ρ && reuseChainBound ≤ memo.chainCount
             then none
             -- bindings that apply a destructor, or a symbol at another arity than its own, are
             -- skipped (`Reduction.dataChecked`)
@@ -1918,22 +1960,76 @@ def saturationMove? (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : Memo 
             else none)
           ga.guards (free.map fun y => (y, resolveN defs n (.metaVar y))) []
 
-/-- **The bookkeeping without what the path took**: no instance taken (`Memo.applied`) yet, as the
-solved check reads a leaf from an empty path; what the path's instances added (`derived`,
-`derivedSlots`, `chainCount`) is kept, for `reuseChainBound`. -/
-def Memo.unbooked (memo : Memo Sig) : Memo Sig :=
-  { derived := memo.derived, derivedSlots := memo.derivedSlots, chainCount := memo.chainCount }
+/-- **A formula simplified in place**: the first disjunction of the context that is not opened
+(no part of it is in the context, `openedIn`), of which the context refutes a disjunct
+(`refutedIn`), simplified to the disjunction of the others, which the context neither holds nor
+makes true; or, where the context refutes every disjunct, closed.  The checker's `instantiate` at
+no binding does it (`instantiateE`: a formula with no leading universal is its own body).  An
+instance taken at an earlier context is not taken again where the context refutes more of its
+disjuncts (`usefulInstance`): its residual is simplified here instead.  Tamarin's simplifier
+evaluates the atoms of every formula it stores (`evalFormulaAtoms`,
+`Theory/Constraint/Solver/Simplify.hs:318`, with `simplifyGuarded`,
+`Theory/Constraint/System/Guarded.hs:688`), and inserts the simplified formula; the original
+disjunction's goal is marked solved. -/
+def simplifyInPlace? (registry : GRuleRegistry Sig) (ctx : Ctx Sig)
+    (next : Supply := Supply.ofCtx ctx) : Option (Reduction Sig) :=
+  let rc := readCtx ctx
+  (formulaList ctx).findSome? fun χ =>
+    match χ with
+    | .or _ _ =>
+        if openedIn registry.theory ctx [] χ then none else
+        match (checkInstantiateReduction registry next ctx χ [] []).map caseCtxs with
+        | some [] => some (.instantiate χ [] [])
+        | some [c] =>
+            match c.head? with
+            | some (.formula ψ) =>
+                let defs := ctxDefs registry.theory rc
+                let n := defs.length + 1
+                if ψ.disjuncts.length < χ.disjuncts.length && !rc.contains (.formula ψ)
+                    && !ψ.disjuncts.any (validIn registry defs n rc)
+                then some (.instantiate χ [] []) else none
+            | _ => none
+        | _ => none
+    | _ => none
 
-/-- **The saturation step the search takes**: the first new, useful instance the path has not
-taken (`saturationMove?`), or, where there is none, the one the solved check reads, with no
-instance taken (`Memo.unbooked`): an instance the path took at a context where its residual was
-another is taken again.  In the
-saturation tier both calls respect `reuseChainBound` and `dealCap`.  With `chainBound := false`
-(the last tier, `goalTiers`) both calls ignore the two limits. -/
+/-- **What a simplification in place is**: the `instantiate` at no binding of a disjunction, which
+the checker accepts. -/
+theorem simplifyInPlace?_spec {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {next : Supply}
+    {r : Reduction Sig} (h : simplifyInPlace? registry ctx next = some r) :
+    ∃ a b, r = .instantiate (.or a b) [] [] ∧
+      (checkInstantiateReduction registry next ctx (.or a b) [] []).isSome = true := by
+  unfold simplifyInPlace? at h
+  obtain ⟨χ, -, h⟩ := List.exists_of_findSome?_eq_some h
+  split at h
+  · rename_i a b
+    refine ⟨a, b, ?_⟩
+    split at h
+    · cases h
+    · split at h
+      · rename_i heq
+        cases h
+        obtain ⟨_, h1, -⟩ := Option.map_eq_some_iff.mp heq
+        exact ⟨rfl, by rw [h1]; rfl⟩
+      · rename_i heq
+        obtain ⟨_, h1, -⟩ := Option.map_eq_some_iff.mp heq
+        split at h
+        · dsimp only at h
+          split at h
+          · cases h
+            exact ⟨rfl, by rw [h1]; rfl⟩
+          · cases h
+        · cases h
+      · cases h
+  · cases h
+
+/-- **The saturation step the search takes**: the first new, useful instance (`saturationMove?`),
+or, where there is none, the first formula simplified in place (`simplifyInPlace?`).  In the
+saturation tier the instance respects `reuseChainBound` and `dealCap`; with `chainBound := false`
+(the last tier, `goalTiers`) it ignores the two limits. -/
 def saturationStep? (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : Memo Sig)
     (next : Supply := Supply.ofCtx ctx) (chainBound : Bool := true) : Option (Reduction Sig) :=
   (saturationMove? registry ctx memo chainBound next chainBound).orElse fun _ =>
-    saturationMove? registry ctx memo.unbooked chainBound next chainBound
+    simplifyInPlace? registry ctx next
 
 /-- A branch closes within `k` steps of opening its head formula's existentials and
 conjunctions: the lookahead that decides whether an instance's disjunction is split at once.

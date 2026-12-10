@@ -43,8 +43,9 @@ leaf the search reaches, or that no such leaf fails so (`Completeness.lean`,
 * **A guarded universal with an instance the check finds has one the search's last tier finds**
   (`FormulaMoves.saturationMove?_isSome_of_uninstantiated`).  The check asks the saturation on
   the leaf's expansion, from an empty path, with the seeded lemmas not instantiated but read, as
-  the search reads them, as formulas the leaf has; the search's last tier asks it on the leaf,
-  with no instance taken.  The two read one context (a context's expansion has its definitions,
+  the search reads them, as formulas the leaf has; the search's last tier asks it on the leaf.
+  Neither reads a record of the instances the path took: the context is that record
+  (`Search.coveredIn`).  The two read one context (a context's expansion has its definitions,
   `ctxDefs_expand`), and every match the check accepts, the search's last tier walks and accepts:
   its matcher modulo the theory, without `dealCap`, finds every matcher the check's finds.
 -/
@@ -474,8 +475,8 @@ theorem checkReductionFrom_isSome_of_saturationMove? {registry : GRuleRegistry S
   simp only [checkReductionFrom]
   exact key ‹_›
 
-/-- The saturation step supplies no data that apply a destructor: neither of its two calls of
-the saturation move does. -/
+/-- The saturation step supplies no data that apply a destructor: an instance tests its bindings,
+and a simplification in place has none. -/
 theorem dck_of_saturationStep? {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply} {chainBound : Bool} {r : Reduction Sig}
     (h : saturationStep? registry ctx memo next chainBound = some r) :
@@ -483,9 +484,10 @@ theorem dck_of_saturationStep? {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
   unfold saturationStep? at h
   rcases orElse_some h with h | h
   · exact dck_of_saturationMove? h
-  · exact dck_of_saturationMove? h
+  · obtain ⟨_, _, rfl, -⟩ := simplifyInPlace?_spec h
+    rfl
 
-/-- **The checker accepts the saturation step**, either call's move. -/
+/-- **The checker accepts the saturation step**: an instance, or a simplification in place. -/
 theorem checkReductionFrom_isSome_of_saturationStep? {registry : GRuleRegistry Sig}
     {ctx : Ctx Sig} {memo : Memo Sig} {next : Supply} {chainBound : Bool} {r : Reduction Sig}
     (h : saturationStep? registry ctx memo next chainBound = some r) :
@@ -493,18 +495,19 @@ theorem checkReductionFrom_isSome_of_saturationStep? {registry : GRuleRegistry S
   unfold saturationStep? at h
   rcases orElse_some h with h | h
   · exact checkReductionFrom_isSome_of_saturationMove? h
-  · exact checkReductionFrom_isSome_of_saturationMove? h
+  · obtain ⟨_, _, rfl, hc⟩ := simplifyInPlace?_spec h
+    simp only [checkReductionFrom]
+    exact hc
 
-/-- **The saturation step finds nothing only where the call the check reads finds nothing**:
-the call without the path's instances (`Memo.unbooked`). -/
-theorem saturationMove?_unbooked_eq_none {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
-    {memo : Memo Sig} {next : Supply} {chainBound : Bool}
+/-- **The saturation step finds nothing only where the saturation move finds nothing.** -/
+theorem saturationMove?_eq_none_of_saturationStep? {registry : GRuleRegistry Sig}
+    {ctx : Ctx Sig} {memo : Memo Sig} {next : Supply} {chainBound : Bool}
     (h : saturationStep? registry ctx memo next chainBound = none) :
-    saturationMove? registry ctx memo.unbooked chainBound next chainBound = none := by
+    saturationMove? registry ctx memo chainBound next chainBound = none := by
   unfold saturationStep? at h
   cases h₁ : saturationMove? registry ctx memo chainBound next chainBound with
   | some r => rw [h₁] at h; cases h
-  | none => rw [h₁] at h; exact h
+  | none => rfl
 
 /-- The search accepts a move whose pruned cases are none, or progress. -/
 theorem searchAccept_isSome {registry : GRuleRegistry Sig}
@@ -881,12 +884,14 @@ theorem acceptedMoves_ne_nil_of_falsum {registry : GRuleRegistry Sig}
 
 The check asks the saturation for the next instance on the leaf's expansion, from an empty path,
 without `reuseChainBound`, and with the seeded lemmas not instantiated (`formulaGoals`).  The
-search's last tier asks it on the leaf, with no instance taken
-(`Memo.unbooked`), past `reuseChainBound` and `dealCap` (`saturationStep?`).  The two calls read
+search's last tier asks it on the leaf, past `reuseChainBound` and `dealCap` (`saturationStep?`).
+Neither reads a record of the instances the path took: whether an instance adds something is read
+off the context, which keeps what the instances taken added (`Search.coveredIn`), as Tamarin's
+formulas and solved formulas do.  The two calls read
 one context: an expansion is its own expansion, the checker reads a context's definitions and
 refutations off its expansion (`ctxDefs_expand`), and an instance asks the checker about a
-universal of the context, which its expansion has too (`usefulInstance_readCtx`).  Neither has
-taken an instance.  The check's universals are among the search's, it matches them
+universal of the context, which its expansion has too (`usefulInstance_readCtx`).  The check's
+universals are among the search's, it matches them
 against the same observations, and the search's last tier matches modulo the theory past
 `dealCap`, finding every matcher the check's capped matcher finds.  So where the check finds an
 instance, the search's last tier finds a move (`saturationMove?_isSome_of_uninstantiated`). -/
@@ -914,8 +919,9 @@ theorem usefulInstance_readCtx {registry : GRuleRegistry Sig} {next : Supply} {X
 
 /-- **Where the check finds an instance, the search's last tier finds a move**: the saturation
 asked as the check asks it, on the expansion of `X` from an empty path with the universals
-`exempt` not instantiated, finds a move only where the search's last tier, on `X` with no instance
-taken, finds one.  The two read one context, the check's universals are among the search's, and
+`exempt` not instantiated, finds a move only where the search's last tier, on `X` with whatever
+memo the path has, finds one: the memo is read only for `reuseChainBound`, which the last tier
+lifts.  The two read one context, the check's universals are among the search's, and
 both match their guards against the same observations, with the same normal forms; the check's
 matcher modulo the theory is capped, the last tier's is not and finds every matcher the capped one
 finds (`mem_matchActModE_uncapped`, `mem_matchEqGuards_mono`); each match the check accepts,
@@ -923,10 +929,10 @@ the search accepts. -/
 theorem saturationMove?_isSome_of_exempt {registry : GRuleRegistry Sig} {X : Ctx Sig}
     {memo : Memo Sig} {next : Supply} {exempt : List (NNFFormula Sig)} {r : Reduction Sig}
     (h : saturationMove? registry (readCtx X) {} false next true exempt = some r) :
-    (saturationMove? registry X memo.unbooked false next false).isSome = true := by
+    (saturationMove? registry X memo false next false).isSome = true := by
   unfold saturationMove? at h ⊢
   dsimp only at h ⊢
-  simp only [readCtx_readCtx', Memo.unbooked] at h ⊢
+  simp only [readCtx_readCtx'] at h ⊢
   split at h
   · cases h
   rename_i hany
@@ -988,16 +994,15 @@ theorem formulaFailure_uninstantiated {registry : GRuleRegistry Sig}
       exact hr'
 
 /-- **A guarded universal with an instance the check finds has one the search's last tier
-finds**: the check's call of the saturation finds a move only where the search's last tier, with
-no instance taken, finds one
-(`saturationMove?_isSome_of_exempt`).  The seeded lemmas are formulas of the leaf for both: an
+finds**: the check's call of the saturation finds a move only where the search's last tier finds
+one (`saturationMove?_isSome_of_exempt`).  The seeded lemmas are formulas of the leaf for both: an
 instance whose result one of them is, or one of whose disjuncts one of them makes true, is new
 to neither. -/
 theorem saturationMove?_isSome_of_uninstantiated {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {l : OpenLeaf Sig} {r : Reduction Sig}
     (hf : leafFailure registry D lemmas l =
       .ok (some (.goal (.formula (.uninstantiated r))))) :
-    (saturationMove? registry l.ctx l.memo.unbooked false l.next false).isSome = true :=
+    (saturationMove? registry l.ctx l.memo false l.next false).isSome = true :=
   saturationMove?_isSome_of_exempt (formulaFailure_uninstantiated (leafFailure_eq_formula hf))
 
 end FormulaMoves

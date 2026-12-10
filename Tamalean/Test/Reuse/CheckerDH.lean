@@ -113,11 +113,6 @@ example : isInstance (seed fOrd) σC ρ2 (saturationMove? registry ctxC {}) = tr
 example : checkReduction registry ctxC (.instantiate (seed fOrd) σC ρ2) = some [] := by
   decide
 
-/-- An instance taken at bindings equal modulo the theory is not taken again. -/
-example : (saturationMove? registry ctxC
-    { applied := [(seed fOrd, [(⟨52⟩, ex g (mu (mv 3) (mv 4))), (⟨51⟩, mv 2), (⟨50⟩, mv 1)],
-      ρ2)] }).isNone = true := by decide
-
 /-- A key with other exponents does not match. -/
 example : (saturationMove? registry
     [.formula (seed fOrd), .observed (secret (ex (ex g (mv 3)) (mv 4))) ⟨1⟩,
