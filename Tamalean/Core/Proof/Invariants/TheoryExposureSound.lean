@@ -36,7 +36,8 @@ it, which is what makes `pk(~k)` or `h(~k)` harmless.  Any larger table works to
 (`exposureLaw_withDestructors`): the law only needs the two families above to be open.
 
 The table is decidable data, computed from `R`'s gate and `D`'s rules, so a model checks its
-exposure table (`entryValid`) against it by `decide`, with no proof of its own.
+exposure table against it by `decide` (`entryValid`, or `tableValidAt` with the positions its
+analysis followed), with no proof of its own.
 
 The definitions it is about are in `TheoryExposure.lean`.
 -/

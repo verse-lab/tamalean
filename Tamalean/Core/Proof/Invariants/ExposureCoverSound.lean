@@ -403,6 +403,39 @@ private theorem eq_of_exposes_fresh {opn : OpenTable Sig} {n : Nat} {u : Sig.GTe
   | const _ => simp [GTerm.IsFresh] at hf
   | func _ _ => simp [GTerm.IsFresh] at hf
 
+/-! ## The checks of a table -/
+
+section TableChecks
+
+variable {argw : Sig.FunSym → Bool} {opn : OpenTable Sig} {unions : List Sig.FunSym}
+  {rules : List (GLawfulProtocolRule Sig)}
+
+/-- **A table checked with the positions computed is valid**: each entry at its rule's clean
+positions. -/
+theorem TableValid.of_entryValid {table : List (ExposureEntry Sig)}
+    (h : table.all (entryValid argw opn unions rules) = true) :
+    TableValid argw opn unions rules table :=
+  fun e he => ⟨_, List.all_eq_true.mp h e he⟩
+
+/-- **A table checked with the positions given is valid**: each entry at its list of `Ps`. -/
+theorem TableValid.of_tableValidAt {table : List (ExposureEntry Sig)}
+    {Ps : List (List (Sig.FactSym × Nat))}
+    (h : tableValidAt argw opn unions rules table Ps = true) :
+    TableValid argw opn unions rules table := by
+  induction table generalizing Ps with
+  | nil => intro _ he; cases he
+  | cons e es ih =>
+      cases Ps with
+      | nil => simp [tableValidAt] at h
+      | cons P Ps =>
+          simp only [tableValidAt, Bool.and_eq_true] at h
+          intro e' he'
+          rcases List.mem_cons.mp he' with rfl | he'
+          · exact ⟨P, h.1⟩
+          · exact ih h.2 e' he'
+
+end TableChecks
+
 /-! ## A name with no terminal site
 
 When the analysis for the names a rule consumes finds no terminal site at all, it proves more
@@ -459,8 +492,7 @@ theorem entry_secret (registry : GRuleRegistry Sig) (opn : OpenTable Sig)
     (hargw : ArgwiseExposure registry.theory argw opn)
     (hunion : UnionExposure registry.theory opn unions) (hconst : ConstsFixed registry.theory)
     (hpayload : registry.freshPayloadCheck = true) (hwf : registry.frFromFresh)
-    {table : List (ExposureEntry Sig)}
-    (htable : table.all (entryValid argw opn unions registry.rules) = true)
+    {table : List (ExposureEntry Sig)} (htable : TableValid argw opn unions registry.rules table)
     {e : ExposureEntry Sig} (he : e ∈ table) (hnone : e.sites = [])
     {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (hfu : dt.FreshUnique)
     {j n : Nat} (hj : j < dt.length) (hrule : (dt[j]'hj).lawfulRule = e.rule)
@@ -468,8 +500,8 @@ theorem entry_secret (registry : GRuleRegistry Sig) (opn : OpenTable Sig)
     (i : Nat) {s : GState Sig} (hpre : GSteps registry initialState (dt.take i) s)
     {t : Sig.GTerm} (ht : exposes opn n t = true) :
     GFact.KU t ∉ s ∧ GFact.KD t ∉ s := by
-  have hvalid := List.all_eq_true.mp htable e he
-  simp only [entryValid, Bool.and_eq_true, decide_eq_true_eq] at hvalid
+  obtain ⟨P, hvalid⟩ := htable e he
+  simp only [entryValidAt, Bool.and_eq_true, decide_eq_true_eq] at hvalid
   obtain ⟨hcheck, hsites⟩ := hvalid
   rw [hnone] at hsites
   have key := fun {f : GFact Sig} (hf : f ∈ s) =>

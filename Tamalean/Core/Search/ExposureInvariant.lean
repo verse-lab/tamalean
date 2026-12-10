@@ -22,7 +22,7 @@ statements' scope admits the source (`GraphScope`), on a registry with:
   under new metavariables, applies no destructor), it has the attacker's rules the exploitations
   add steps of, its side conditions are sort conditions on variables, and its evidence logs every
   `KU` premise of a node before the node;
-* a table that is the analysis's (`entryValid`, which a model decides when it states the table):
+* a table that is the analysis's (`TableValid`, which a model checks when it states the table):
   each witness is then a rule of the registry, and concludes no attacker knowledge, a `KD`
   included (the cover check allows a terminal site only in an output of such a rule);
 * **witnesses that are followed wherever they stand** (`witnessesFollowedB`, decided per model):
@@ -50,7 +50,7 @@ variable {Sig : GProtocolSignature}
 
 /-- **Every witness of the table is followed wherever it stands**: the rule of each terminal site
 logs an action, or reads no `KD`.  With the table's validity, which gives that it concludes no
-`KD` (`concludesKD_of_entryValid`), the invariant then asks no edge or chain from its slot
+`KD` (`concludesKD_of_entryValidAt`), the invariant then asks no edge or chain from its slot
 (`FollowedIn`).  Decided per model. -/
 def witnessesFollowedB (table : List (ExposureEntry Sig)) : Bool :=
   table.all fun e => e.sites.all fun s =>
@@ -69,12 +69,13 @@ theorem concludesKD_of_noKnowledge {R : GLawfulProtocolRule Sig} (h : noKnowledg
 /-- **The witness of a terminal site of a valid entry is a rule of the registry that concludes no
 `KD`**: the site is among the outputs of `rules`, and the cover check allows a terminal site only
 in an output of a rule that concludes no attacker knowledge. -/
-theorem concludesKD_of_entryValid {argw : Sig.FunSym → Bool} {opn : OpenTable Sig}
-    {unions : List Sig.FunSym} {rules : List (GLawfulProtocolRule Sig)} {e : ExposureEntry Sig}
-    (hv : entryValid argw opn unions rules e = true)
+theorem concludesKD_of_entryValidAt {argw : Sig.FunSym → Bool} {opn : OpenTable Sig}
+    {unions : List Sig.FunSym} {rules : List (GLawfulProtocolRule Sig)}
+    {P : List (Sig.FactSym × Nat)} {e : ExposureEntry Sig}
+    (hv : entryValidAt argw opn unions rules P e = true)
     {s : GLawfulProtocolRule Sig × Sig.GTermPattern × TermMetaId} (hs : s ∈ e.sites) :
     s.1 ∈ rules ∧ DeconstructionFirst.concludesKD s.1.rule = false := by
-  simp only [entryValid, Bool.and_eq_true, decide_eq_true_eq] at hv
+  simp only [entryValidAt, Bool.and_eq_true, decide_eq_true_eq] at hv
   obtain ⟨hcov, heq⟩ := hv
   rw [heq] at hs
   simp only [terminalSites, List.mem_flatMap] at hs
@@ -125,7 +126,7 @@ theorem graphSource_cases {registry : GRuleRegistry Sig} [RegistryEvidence regis
 
 /-- **The exposure analysis keeps the invariant of the completeness statements**
 (`GraphSource.KeepsInvariant`), whatever its collapsing symbols, where its table is the
-analysis's (`entryValid`) and its witnesses are followed wherever they stand
+analysis's (`TableValid`) and its witnesses are followed wherever they stand
 (`witnessesFollowedB`), on a registry with the hypotheses of `Reached.invariantOn`: each case,
 with the goal behind it, is the step at the goal, its equation, the witness before it, and the
 goal's action (`CasePart`), which fit (`goalStepParts_fit`, `witnessParts_fit`), and its first
@@ -135,14 +136,15 @@ theorem graphSource_keepsInvariant (registry : GRuleRegistry Sig) [E : RegistryE
     (hsv : registry.sidesOnVariablesB = true) (hku : E.kuLogged = true)
     (collapse : Sig.FunSym → Bool) {argw : Sig.FunSym → Bool} {opn : OpenTable Sig}
     {unions : List Sig.FunSym} {table : List (ExposureEntry Sig)}
-    (hvalid : table.all (entryValid argw opn unions registry.rules) = true)
+    (hvalid : TableValid argw opn unions registry.rules table)
     (hfollow : witnessesFollowedB table = true) :
     (graphSource registry collapse table).KeepsInvariant registry := by
   refine .ofParts hrules ha hsv hku rfl rfl (fun u ctx cs hcs leaf hl => ?_)
     (fun u ctx cs hcs leaf hl A s hA => ?_)
   · obtain ⟨e, he, keep, h⟩ := graphSource_cases hcs
     obtain ⟨st, hst, site, hsite, rfl⟩ := h leaf hl
-    obtain ⟨hR, hkd⟩ := concludesKD_of_entryValid (List.all_eq_true.mp hvalid e he) hsite
+    obtain ⟨_, hP⟩ := hvalid e he
+    obtain ⟨hR, hkd⟩ := concludesKD_of_entryValidAt hP hsite
     have hrd := List.all_eq_true.mp (List.all_eq_true.mp hfollow e he) site hsite
     let pinned := decide (GTermCondition.isFresh (.metaVar site.2.2) ∈ site.1.rule.sideConditions)
     let ps : List (CasePart Sig) :=

@@ -284,8 +284,13 @@ law: Diffie–Hellman, xor and no equational builtin (`emitTheoryExposureSource`
 tables over every trace where the model has them, so a `KU` of a fresh name that both answer takes
 the table's entry. Its certificate over every trace needs only the theory's layer-atom law
 (`Exposure.graphSource_extendsOn_theoryNorm`), also where the carrier collapses applications to
-names (Diffie–Hellman, xor); the kernel checks the analysis's table when the model is elaborated
-(WireGuard's model takes about 15 s and 1.2 GB more, `dh.spthy`'s about 1 s). Under the criteria
+names (Diffie–Hellman, xor). The frontend emits the analysis's table with the protocol fact
+positions each entry followed, and the kernel checks the table at those positions when the model is
+elaborated (`emitExposureTable`, `Exposure.tableValidAt`): the proofs need the positions closed,
+which the check tests, not the greatest closed set that the compiled analysis computes, so the
+kernel does not compute that fixpoint again (about 1 s of kernel time on WireGuard's model, where
+computing it took 8 s; the model elaborates about 1 s slower than without the source, with the
+same memory). Under the criteria
 these models read their source tables alone, which the completeness statements are about; with
 the source after the tables `certify`'s plans on `dh.spthy` are the same, and with it in front of
 them they grow and `forward_secrecy` runs out of fuel. Its open table opens every argument of a symbol of the

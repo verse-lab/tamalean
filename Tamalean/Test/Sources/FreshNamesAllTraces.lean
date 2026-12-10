@@ -188,6 +188,19 @@ def table : List (ExposureEntry protocolSig) :=
 /-- The frontend's table is this one. -/
 example : registry_exposureTable = table := rfl
 
+/-- The frontend emits with it the protocol fact positions each entry's analysis followed, the
+clean positions of its rule, at which the kernel checked the table when the model was read
+(`registry_exposureTable_valid`, by `tableValidAt`), without computing them again. -/
+example : registry_exposureFollowed = table.map fun e =>
+    cleanPositions registry_exposureArgwise registry_exposureOpen [] e.rule registry.rules := by
+  decide +kernel
+
+/-- The check needs the positions closed: following the key's position of `!Sk` too, which
+`Register_key` fills with the key it draws, fails it. -/
+example : tableValidAt registry_exposureArgwise registry_exposureOpen [] registry.rules
+    registry_exposureTable (registry_exposureFollowed.map ((.«Sk», 1) :: ·)) = false := by
+  decide +kernel
+
 /-- **The source**: at `KU(?0)` where the context pins `?0` as a name a protocol rule drew, a step
 that can log the name (a `coerce`, or a construction of a symbol at which a normal form can be a
 name) with a terminal site of the rule's entry before it. -/

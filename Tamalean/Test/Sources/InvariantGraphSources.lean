@@ -169,9 +169,11 @@ example :
       (Exposure.graphSource registry (fun f => !registry.theory.argwise f)
         ExposureLaw.table).KeepsInvariant registry :=
   ⟨Exposure.graphSource_keepsInvariant registry xorRulesPass (by decide +kernel)
-      (by decide +kernel) (by decide +kernel) _ ExposureLaw.table_valid (by decide),
+      (by decide +kernel) (by decide +kernel) _ (.of_entryValid ExposureLaw.table_valid)
+      (by decide),
     Exposure.graphSource_keepsInvariant registry xorRulesPass (by decide +kernel)
-      (by decide +kernel) (by decide +kernel) _ ExposureLaw.table_valid (by decide)⟩
+      (by decide +kernel) (by decide +kernel) _ (.of_entryValid ExposureLaw.table_valid)
+      (by decide)⟩
 
 /-! ### LAK06's sources for its criteria in the scope -/
 

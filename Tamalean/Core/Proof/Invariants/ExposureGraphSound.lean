@@ -177,8 +177,7 @@ theorem graphSource_goalCoversOn (registry : GRuleRegistry Sig) [E : RegistryEvi
     (hunion : UnionExposure registry.theory opn unions) (hconst : ConstsFixed registry.theory)
     (hpayload : registry.freshPayloadCheck = true) (hwf : registry.frFromFresh)
     {collapse : Sig.FunSym → Bool} (hcol : CollapseLaw registry.theory collapse)
-    {table : List (ExposureEntry Sig)}
-    (htable : table.all (entryValid argw opn unions registry.rules) = true)
+    {table : List (ExposureEntry Sig)} (htable : TableValid argw opn unions registry.rules table)
     (NR : GDetailedTrace Sig → Prop) :
     (graphSource registry collapse table).GoalCoversOn registry NR := by
   intro dt hv _ π hπ ctx u cs hcs tv iv henv hgoal
@@ -207,8 +206,8 @@ theorem graphSource_goalCoversOn (registry : GRuleRegistry Sig) [E : RegistryEvi
     have := List.find?_some he
     simp only [Bool.and_eq_true, decide_eq_true_eq] at this
     exact this.2
-  have hvalid := List.all_eq_true.mp htable e hemem
-  simp only [entryValid, Bool.and_eq_true, decide_eq_true_eq] at hvalid
+  obtain ⟨P, hvalid⟩ := htable e hemem
+  simp only [entryValidAt, Bool.and_eq_true, decide_eq_true_eq] at hvalid
   obtain ⟨hcheck, hsites⟩ := hvalid
   rw [herule] at hcheck hsites
   -- the name, and the honest step that consumed it
@@ -245,8 +244,8 @@ theorem graphSource_goalCoversOn (registry : GRuleRegistry Sig) [E : RegistryEvi
     rw [hT₀, evalT_KU, hv₀]
   obtain ⟨sAfter, hpre, hmem⟩ := avail_after htr hi₀ hconcl
   -- the backward analysis: a terminal site's step before the step at the goal
-  have hfocus : Focused opn (cleanPositions argw opn unions Rs registry.rules)
-      n (GFact.KU (.fresh n)) := ⟨.fresh n, by simp [focusTerms], exposes_fresh_self opn n⟩
+  have hfocus : Focused opn P n (GFact.KU (.fresh n)) :=
+    ⟨.fresh n, by simp [focusTerms], exposes_fresh_self opn n⟩
   obtain ⟨pt, hpt, hptlt, hterm, hstrict⟩ :=
     exposure_origin registry opn hlaw hargw hunion hconst _ Rs hcheck n htr (i₀ + 1) hpre hmem
       hfocus
@@ -427,8 +426,7 @@ theorem graphSource_extendsOn (registry : GRuleRegistry Sig) [RegistryEvidence r
     (hunion : UnionExposure registry.theory opn unions) (hconst : ConstsFixed registry.theory)
     (hpayload : registry.freshPayloadCheck = true) (hwf : registry.frFromFresh)
     {collapse : Sig.FunSym → Bool} (hcol : CollapseLaw registry.theory collapse)
-    {table : List (ExposureEntry Sig)}
-    (htable : table.all (entryValid argw opn unions registry.rules) = true)
+    {table : List (ExposureEntry Sig)} (htable : TableValid argw opn unions registry.rules table)
     (NR : GDetailedTrace Sig → Prop) :
     (graphSource registry collapse table).ExtendsOn registry NR :=
   GraphSource.extendsOn_of_goalCoversOn
@@ -475,8 +473,9 @@ in another field has the source too, such as the one of a model without an equat
 `theoryOpen R D`, the heads read as argument-wise are `groundArgwise`'s, the model has no union
 symbol, and the steps that can log a name at the goal are the `coerce`s and the constructions of
 the symbols at which a normal form can be a name (`collapseLaw_groundArgwise`), so the carrier may
-collapse applications to names, as Diffie–Hellman's and xor's do.  The table is the analysis's,
-which `htable` checks. -/
+collapse applications to names, as Diffie–Hellman's and xor's do.  The table is the analysis's at
+some positions (`TableValid`), which a model checks with the positions computed
+(`TableValid.of_entryValid`) or given (`TableValid.of_tableValidAt`). -/
 theorem graphSource_extendsOn_theoryNorm (registry : GRuleRegistry Sig)
     [RegistryEvidence registry]
     (R : RTheory Sig.toGTermSignature) (D : DestructorRules Sig.toGTermSignature)
@@ -488,8 +487,8 @@ theorem graphSource_extendsOn_theoryNorm (registry : GRuleRegistry Sig)
     (hR : LayerAtomsClosed (fun f => !R.isOpaque f) R.top)
     (hpayload : registry.freshPayloadCheck = true) (hwf : registry.frFromFresh)
     {table : List (ExposureEntry Sig)}
-    (htable : table.all (entryValid (groundArgwise R D registry.theory.argwise) (theoryOpen R D) []
-      registry.rules) = true)
+    (htable : TableValid (groundArgwise R D registry.theory.argwise) (theoryOpen R D) []
+      registry.rules table)
     (NR : GDetailedTrace Sig → Prop) :
     (theoryGraphSource registry R D table).ExtendsOn registry NR := by
   have hlaw : ExposureLaw registry.theory (theoryOpen R D) := by
@@ -523,8 +522,8 @@ theorem graphSource_extendsOn_theoryOpen (registry : GRuleRegistry Sig) [Registr
     (hR : LayerAtomsClosed (fun f => !R.isOpaque f) R.top)
     (hpayload : registry.freshPayloadCheck = true) (hwf : registry.frFromFresh)
     {table : List (ExposureEntry Sig)}
-    (htable : table.all (entryValid (groundArgwise R D registry.theory.argwise) (theoryOpen R D) []
-      registry.rules) = true)
+    (htable : TableValid (groundArgwise R D registry.theory.argwise) (theoryOpen R D) []
+      registry.rules table)
     (NR : GDetailedTrace Sig → Prop) :
     (theoryGraphSource registry R D table).ExtendsOn registry NR :=
   graphSource_extendsOn_theoryNorm registry R D hc hd (by rw [hT]) (by rw [hT]) hR hpayload hwf

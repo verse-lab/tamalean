@@ -2064,6 +2064,54 @@ def entrySrc {Sig : GProtocolSignature} (e : Exposure.ExposureEntry Sig) : Strin
     s!"({ctorId s.1.rule.name}, {patternSrc s.2.1}, ⟨{s.2.2.val}⟩)"
   s!"⟨{ctorId e.rule.rule.name}, [{", ".intercalate (e.sites.map site)}]⟩"
 
+/-- The protocol fact positions an entry's analysis followed (`Exposure.cleanPositions`) as Lean
+source in the model's namespace, each fact symbol as `genSig` names its constructor. -/
+def followedSrc {Sig : GProtocolSignature} (P : List (Sig.FactSym × Nat)) : String :=
+  s!"[{", ".intercalate (P.map fun (s, j) => s!"(.{ctorId (Sig.factName s)}, {j})")}]"
+
+/-- Consecutive pairs: `[a, b, c, d]` is `[(a, b), (c, d)]`. -/
+def pairsOf : List String → List (String × String)
+  | a :: b :: rest => (a, b) :: pairsOf rest
+  | _ => []
+
+/-- **A model's exposure table, emitted as data with its check.**  The compiled code runs the
+analysis (`Exposure.exposureAnalysis` of `analysis`, its arguments `argw opn unions rules`) once;
+the frontend emits its entries, `<registry>_exposureTable`, and the protocol fact positions each
+entry's analysis followed, `<registry>_exposureFollowed`, both as untrusted data, and the theorem
+that the table is the analysis's, `<registry>_exposureTable_valid` (`Exposure.TableValid`).  The
+kernel checks it entry by entry at the given positions (`Exposure.tableValidAt`, by
+`decide +kernel`): the cover check passes with them followed, which needs them closed, and the
+entry's sites are the terminal ones.  It does not compute the positions again: they are a
+greatest fixpoint, which the compiled code computes by iteration, and the proofs need them closed
+only.  On WireGuard's model that is the difference between about 8 s of kernel time and about 1 s.
+
+Returns the table's name; `none` where the analysis has no entry or the check does not
+elaborate. -/
+def emitExposureTable (registry analysis : String) : CommandElabM (Option String) := do
+  let ns := "Tamalean.Core.Exposure"
+  -- Untrusted data: an entry or a list of positions that is not the analysis's makes the kernel
+  -- check below fail.
+  let entries : List (String × String) ← do
+    try
+      liftTermElabM do
+        pairsOf <$> evalStrings (← elabGenerated
+          (s!"(({ns}.exposureAnalysis {analysis}).flatMap (fun e => " ++
+            "[Tamalean.Core.Frontend.entrySrc e.1, Tamalean.Core.Frontend.followedSrc e.2]) : " ++
+            "List String)"))
+    catch _ => pure []
+  if entries.isEmpty then return none
+  let table := s!"{registry}_exposureTable"
+  let followed := s!"{registry}_exposureFollowed"
+  emitCmd (s!"def {table} : List ({ns}.ExposureEntry protocolSig) :=\n  [" ++
+    ",\n   ".intercalate (entries.map (·.1)) ++ "]")
+  emitCmd (s!"def {followed} : List (List (protocolSig.FactSym × Nat)) :=\n  [" ++
+    ",\n   ".intercalate (entries.map (·.2)) ++ "]")
+  unless ← tryEmitCmd (s!"set_option Elab.async false in\n" ++
+      s!"theorem {table}_valid : {ns}.TableValid {analysis} {table} :=\n" ++
+      s!"  {ns}.TableValid.of_tableValidAt (Ps := {followed}) (by decide +kernel)") do
+    return none
+  return some table
+
 /-- **The theory a model's source of fresh names over every trace rests on**, with its layer-atom
 law (`LayerAtomsClosed`), the one law of the carrier the source's certificate reads
 (`Exposure.graphSource_extendsOn_theoryNorm`): Diffie–Hellman's and xor's (`normalTheory`), and
@@ -2105,10 +2153,10 @@ laws for the open table `<registry>_exposureOpen` (`proofs`, from the theory's p
 proof `carrier` that the union symbol is a union of the carrier), the law at the heads the
 analysis reads as argument-wise, `<registry>_exposureArgwise` (`Exposure.groundArgwise`: the
 carrier's, and the head of a ground equation that the table closes), that the carrier fixes
-constants, and the two checks of the registry's fresh names.  The table is the analysis's result
-(`Exposure.exposureTable`), computed with the compiled code and emitted as data,
-`<registry>_exposureTable`; the kernel re-checks it against the analysis in
-`<registry>_exposureTable_valid`, so the data is untrusted.  The graph source needs one more
+constants, and the two checks of the registry's fresh names.  The table is the analysis's result,
+computed with the compiled code and emitted as data with the positions it followed, which the
+kernel checks in `<registry>_exposureTable_valid` (`emitExposureTable`), so the data is
+untrusted.  The graph source needs one more
 theorem, that the carrier collapses no constructor to a name (`GTheory.FreshSafeOnConstructors`),
 so that the step that logs a name's `KU` is a `coerce`; its instance has priority `mid`, and its
 certificate is the `CertifiedGraphSources` instance, by `Exposure.graphSource_extendsOn`.
@@ -2143,22 +2191,8 @@ def emitExposureSources (registry unions : String)
     unless ← tryEmitCmd (s!"set_option Elab.async false in\n" ++
         s!"theorem {registry}_{name} : {statement} :=\n  {proof}") do
       return
-  -- Untrusted data: an entry that is not the analysis's makes the kernel check below fail.
-  let analysis := s!"{argw} {opn} {unions} {registry}.rules"
-  let entries : List String ← do
-    try
-      liftTermElabM do
-        evalStrings (← elabGenerated
-          s!"(({ns}.exposureTable {analysis}).map Tamalean.Core.Frontend.entrySrc : List String)")
-    catch _ => pure []
-  if entries.isEmpty then return
-  let table := s!"{registry}_exposureTable"
-  emitCmd (s!"def {table} : List ({ns}.ExposureEntry protocolSig) :=\n  [" ++
-    ",\n   ".intercalate entries ++ "]")
-  unless ← tryEmitCmd (s!"set_option Elab.async false in\n" ++
-      s!"theorem {table}_valid :\n    ({table}).all ({ns}.entryValid {analysis}) = true := by\n" ++
-      "  decide +kernel") do
-    return
+  let some table ← emitExposureTable registry s!"{argw} {opn} {unions} {registry}.rules"
+    | return
   -- The analysis as a graph source, which the tactics read: its carrier collapses no
   -- constructor to a name (`GTheory.FreshSafeOnConstructors`), so the step that logs a name's `KU`
   -- is a `coerce`.  Where that does not check, the model has no source.
@@ -2193,9 +2227,9 @@ protocol rule drew can reach the attacker, for every `KU` of such a name.  Its o
 `theoryOpen` of the theory `base` and the model's layer of equations `layer`
 (`<registry>_exposureOpen`), the heads it reads as argument-wise are `groundArgwise`'s
 (`<registry>_exposureArgwise`), and the model has no union symbol.  The table is the analysis's
-result (`Exposure.exposureTable`), computed with the compiled code and emitted as data,
-`<registry>_exposureTable`; the kernel re-checks it against the analysis in
-`<registry>_exposureTable_valid`, so the data is untrusted.  The source,
+result, computed with the compiled code and emitted as data with the positions it followed, which
+the kernel checks in `<registry>_exposureTable_valid` (`emitExposureTable`), so the data is
+untrusted.  The source,
 `<registry>_exposureGraphSource`, is certified over every trace from the theory's layer-atom law
 `law` alone (`<registry>_exposureGraphSource_extendsOn`, by
 `Exposure.graphSource_extendsOn_theoryNorm`): its cases include the constructions of the symbols
@@ -2220,22 +2254,8 @@ def emitTheoryExposureSource (registry base law layer : String) :
   unless ← tryEmitCmd (s!"def {argw} : protocolSig.FunSym → Bool :=\n" ++
       s!"  {ns}.groundArgwise ({base}) {layer} {registry}.theory.argwise") do
     return none
-  -- Untrusted data: an entry that is not the analysis's makes the kernel check below fail.
-  let analysis := s!"{argw} {opn} [] {registry}.rules"
-  let entries : List String ← do
-    try
-      liftTermElabM do
-        evalStrings (← elabGenerated
-          s!"(({ns}.exposureTable {analysis}).map Tamalean.Core.Frontend.entrySrc : List String)")
-    catch _ => pure []
-  if entries.isEmpty then return none
-  let table := s!"{registry}_exposureTable"
-  emitCmd (s!"def {table} : List ({ns}.ExposureEntry protocolSig) :=\n  [" ++
-    ",\n   ".intercalate entries ++ "]")
-  unless ← tryEmitCmd (s!"set_option Elab.async false in\n" ++
-      s!"theorem {table}_valid :\n    ({table}).all ({ns}.entryValid {analysis}) = true := by\n" ++
-      "  decide +kernel") do
-    return none
+  let some table ← emitExposureTable registry s!"{argw} {opn} [] {registry}.rules"
+    | return none
   let graph := s!"{registry}_exposureGraphSource"
   let ck := "Tamalean.Core.Refutation.Checker"
   emitCmd (s!"def {graph} : {ck}.GraphSource protocolSig :=\n" ++
