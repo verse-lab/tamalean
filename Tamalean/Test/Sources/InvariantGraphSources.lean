@@ -99,11 +99,18 @@ private def nodeRules (c : Ctx S) : List String :=
 #guard (graphActionCases? registry [exposure] (Supply.ofCtx ctx) ctx ⟨0⟩
   (.KU (mv 1))).isNone
 
-/-- Over every trace the frontend registers the exposure analysis as the model's one graph source,
-with the open table of the xor theory and the projections (`Exposure.theoryGraphSource`), which
-`certify_all_traces` reads. -/
-example : DefaultGraphSources.sources (registry := registry) = [registry_exposureGraphSource] :=
-  rfl
+/-- Over every trace the frontend registers the exposure analysis as the model's graph sources,
+with the open table of the xor theory and the projections, which `certify_all_traces` reads: the
+source of fresh names (`Exposure.theoryGraphSource`) and the sources of the protocol symbols at
+which the carrier is argument-wise (`Exposure.theoryHeadSources`)… -/
+example : DefaultGraphSources.sources (registry := registry) =
+    registry_exposureGraphSource :: registry_headSources := rfl
+
+/-- …here `h` alone: its construction, and the outputs of `tag1` and `acceptreader`, which send a
+hash. -/
+example : registry_headTable.map (fun e => (e.target.head?, e.sites.map (·.1.rule.name))) =
+    [(some .h, ["ku_h", "tag1", "acceptreader"])] := by
+  decide
 
 /-- Its table is the analysis this file's source reads. -/
 example : registry_exposureTable = ExposureLaw.table := rfl

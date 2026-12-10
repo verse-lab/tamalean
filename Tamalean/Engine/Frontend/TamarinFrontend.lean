@@ -38,9 +38,9 @@ free constructors, even with ground equations, the model's source table and the 
 premise goals (Tamarin's sources of protocol facts), each with its criteria and over every trace,
 which every tactic reads (`emitSourceTables`); over Diffie–Hellman or xor, the two tables with its
 criteria, whose normal deduction ends the chains; over every trace, after the tables, the graph
-source of the exposure analysis for every model over a theory with a layer-atom law
-(`emitTheoryExposureSource`), and for a model over multiset union, that source with its union
-(`emitExposureSources`).  Every model that
+sources of the exposure analysis, of fresh names and of protocol symbols, for every model over a
+theory with a layer-atom law (`emitTheoryExposureSource`), and for a model over multiset union,
+that source with its union (`emitExposureSources`).  Every model that
 meets them also
 gets the requirements of the bridge to its full attacker, which also applies destructors, decided
 by the kernel, as the instance the tactics find (`emitFullAttacker`); any other gets the reason as
@@ -1968,14 +1968,15 @@ source table.  A model over multiset union, whose criteria are union elements wi
 deduction, gets neither (its graph source is the exposure analysis, `emitExposureSources`); nor
 does a model the proof library, which states the certificates, is not loaded for.
 
-**The source of fresh names over every trace.**  `exposure` names the model's exposure analysis as
-a graph source over every trace (`emitTheoryExposureSource`), for a model whose theory has a
-layer-atom law: Diffie–Hellman, xor, or no equational builtin.  It ends the model's graph sources
-over every trace, after the pair where the model has one, so a goal both answer, the `KU` of a
-fresh name that a protocol rule drew, takes the table's entry of a fresh name, and the source
-answers where no entry applies; over Diffie–Hellman and xor it is the model's one graph source over
-every trace.  Under the criteria the model's sources stay the pair: the completeness statements
-about a `.spthy` lemma are about the data with the two tables (`builtinData`).
+**The sources of fresh names and protocol symbols over every trace.**  `exposure` lists the
+model's exposure analysis as graph sources over every trace with their certificates
+(`emitTheoryExposureSource`), for a model whose theory has a layer-atom law: Diffie–Hellman, xor,
+or no equational builtin.  They end the model's graph sources over every trace, after the pair
+where the model has one, so a goal both answer, such as the `KU` of a fresh name that a protocol
+rule drew, takes the table's entry, and the analysis answers where no entry applies; over
+Diffie–Hellman and xor they are the model's graph sources over every trace.  Under the criteria
+the model's sources stay the pair: the completeness statements about a `.spthy` lemma are about
+the data with the two tables (`builtinData`).
 
 **The completeness scope.**  Every table keeps its entries outside the scope, each marked in its
 documentation, as certified sources the search uses.  A completeness statement about a model whose
@@ -1991,7 +1992,7 @@ table and the table of premise goals under the criteria (`builtinData`), as Mini
 The instances have priority `mid`: a model file that registers graph sources of its own overrides
 them. -/
 def emitSourceTables (registry : String) (underCriteria := true)
-    (deduction := false) (exposure : Option String := none) : CommandElabM Unit := do
+    (deduction := false) (exposure : List (String × String) := []) : CommandElabM Unit := do
   let env ← getEnv
   let ns := "Tamalean.Core.Refutation.Checker"
   -- the model's graph sources over every trace, each part with its certificate
@@ -2030,9 +2031,8 @@ def emitSourceTables (registry : String) (underCriteria := true)
         s!"{ns}.GraphSource.extendsOn_append\n" ++
         s!"    ({ns}.SourceEntry.graphSourcesExtendOn_all {registry} {T}.checked)\n" ++
         s!"    ({ns}.SourceEntry.graphSourcesWithPremisesExtendOn_all {registry} {TP}.checked)")]
-  -- the source of fresh names over every trace, after the tables
-  if let some g := exposure then
-    allTraces := allTraces ++ [(s!"[{g}]", s!"List.forall_mem_singleton.mpr {g}_extendsOn")]
+  -- the sources of fresh names and of protocol symbols over every trace, after the tables
+  allTraces := allTraces ++ exposure
   -- the parts in order, `S₁ ++ (S₂ ++ …)`, with their certificates
   let some (S, h) := allTraces.foldr (init := none) fun (s, p) acc => match acc with
       | none => some (s, p)
@@ -2066,7 +2066,14 @@ def entrySrc {Sig : GProtocolSignature} (e : Exposure.ExposureEntry Sig) : Strin
       | .mvar m => s!".mvar ⟨{m.val}⟩"
       | .out q => s!".out ({patternSrc q})"
       | .ku q => s!".ku ({patternSrc q})"
-    s!"({ctorId s.1.rule.name}, {place})"
+    -- A construction rule of the attacker is no definition of the model: name it by its symbol.
+    let rule := match s.2 with
+      | .ku (.func f _) =>
+          if s.1 = AttackerRules.kuApplyLawful Sig f then
+            s!"(Tamalean.Core.AttackerRules.kuApplyLawful protocolSig .{ctorId (Sig.funName f)})"
+          else ctorId s.1.rule.name
+      | _ => ctorId s.1.rule.name
+    s!"({rule}, {place})"
   let target := match e.target with
     | .name R => s!".name {ctorId R.rule.name}"
     | .head f => s!".head .{ctorId (Sig.funName f)}"
@@ -2083,10 +2090,12 @@ def pairsOf : List String → List (String × String)
   | _ => []
 
 /-- **A model's exposure table, emitted as data with its check.**  The compiled code runs the
-analysis (`Exposure.exposureAnalysis` of `analysis`, its arguments `argw opn unions rules`) once;
-the frontend emits its entries, `<registry>_exposureTable`, and the protocol fact positions each
-entry's analysis followed, `<registry>_exposureFollowed`, both as untrusted data, and the theorem
-that the table is the analysis's, `<registry>_exposureTable_valid` (`Exposure.TableValid`).  The
+analysis once (`call`: `Exposure.exposureAnalysis` of `analysis`, its arguments
+`argw opn unions rules`, for the table of names, or `Exposure.headAnalysis` for the table of
+protocol symbols); the frontend emits its entries, `<registry>_<kind>Table`, and the protocol fact
+positions each entry's analysis followed, `<registry>_<kind>Followed`, both as untrusted data, and
+the theorem that the table is the analysis's, `<registry>_<kind>Table_valid`
+(`Exposure.TableValid`).  The
 kernel checks it entry by entry at the given positions (`Exposure.tableValidAt`, by
 `decide +kernel`): the cover check passes with them followed, which needs them closed, and the
 entry's sites are the terminal ones.  It does not compute the positions again: they are a
@@ -2095,21 +2104,23 @@ only.  On WireGuard's model that is the difference between about 8 s of kernel t
 
 Returns the table's name; `none` where the analysis has no entry or the check does not
 elaborate. -/
-def emitExposureTable (registry analysis : String) : CommandElabM (Option String) := do
+def emitExposureTable (registry analysis : String) (call : Option String := none)
+    (kind := "exposure") : CommandElabM (Option String) := do
   let ns := "Tamalean.Core.Exposure"
+  let call := call.getD s!"{ns}.exposureAnalysis {analysis}"
   -- Untrusted data: an entry or a list of positions that is not the analysis's makes the kernel
   -- check below fail.
   let entries : List (String × String) ← do
     try
       liftTermElabM do
         pairsOf <$> evalStrings (← elabGenerated
-          (s!"(({ns}.exposureAnalysis {analysis}).flatMap (fun e => " ++
+          (s!"(({call}).flatMap (fun e => " ++
             "[Tamalean.Core.Frontend.entrySrc e.1, Tamalean.Core.Frontend.followedSrc e.2]) : " ++
             "List String)"))
     catch _ => pure []
   if entries.isEmpty then return none
-  let table := s!"{registry}_exposureTable"
-  let followed := s!"{registry}_exposureFollowed"
+  let table := s!"{registry}_{kind}Table"
+  let followed := s!"{registry}_{kind}Followed"
   emitCmd (s!"def {table} : List ({ns}.ExposureEntry protocolSig) :=\n  [" ++
     ",\n   ".intercalate (entries.map (·.1)) ++ "]")
   emitCmd (s!"def {followed} : List (List (protocolSig.FactSym × Nat)) :=\n  [" ++
@@ -2228,54 +2239,86 @@ def emitExposureSources (registry unions : String)
     s!"  ⟨by simp only [List.mem_singleton, forall_eq]; intro _ hv hn; " ++
     s!"exact {graph}_extendsOn hv hn⟩")
 
-/-- **The source of fresh names over every trace, for a model over a theory with a layer-atom law**
-(`exposureTheory`: Diffie–Hellman, xor, or no equational builtin): the exposure analysis as a graph
-source (`Exposure.theoryGraphSource`), which says through which outputs a fresh name that a
-protocol rule drew can reach the attacker, for every `KU` of such a name.  Its open table is
-`theoryOpen` of the theory `base` and the model's layer of equations `layer`
-(`<registry>_exposureOpen`), the heads it reads as argument-wise are `groundArgwise`'s
-(`<registry>_exposureArgwise`), and the model has no union symbol.  The table is the analysis's
-result, computed with the compiled code and emitted as data with the positions it followed, which
-the kernel checks in `<registry>_exposureTable_valid` (`emitExposureTable`), so the data is
-untrusted.  The source,
-`<registry>_exposureGraphSource`, is certified over every trace from the theory's layer-atom law
-`law` alone (`<registry>_exposureGraphSource_extendsOn`, by
-`Exposure.graphSource_extendsOn_theoryNorm`): its cases include the constructions of the symbols
-at which the carrier can collapse an application to a name (Diffie–Hellman's
-`inv(inv(~n)) = ~n`), so the model's carrier needs no law of its own.  Tamarin precomputes the
-source of `KU` of a fresh name for every theory (`absMsgFacts` in `precomputeSources`,
-`lib/theory/src/Theory/Constraint/Solver/Sources.hs` lines 391–445).
+/-- **The sources of fresh names and of protocol symbols over every trace, for a model over a
+theory with a layer-atom law** (`exposureTheory`: Diffie–Hellman, xor, or no equational builtin):
+the exposure analysis as graph sources, which say through which outputs a value can reach the
+attacker.  Its open table is `theoryOpen` of the theory `base` and the model's layer of equations
+`layer` (`<registry>_exposureOpen`), the heads it reads as argument-wise are `groundArgwise`'s
+(`<registry>_exposureArgwise`), and the model has no union symbol.
 
-Returns the source's name, which the model's graph sources over every trace end with
-(`emitSourceTables`); `none` where a declaration does not elaborate, or no rule draws a fresh
-name. -/
+* **Fresh names** (`Exposure.theoryGraphSource`, `<registry>_exposureGraphSource`): for every
+  `KU` of a fresh name that a protocol rule drew, from the table of names.
+* **Protocol symbols** (`Exposure.theoryHeadSources`, `<registry>_headSources`): for every symbol
+  of at least one argument at which the carrier is argument-wise, but `pair`, the `KU` of its
+  applications, `KU(f(?0, …, ?k-1))`, from the table of symbols.  A signature `sign(m, k)` has as
+  sites the rules that output one and the attacker's construction.
+
+Each table is the analysis's result, computed with the compiled code and emitted as data with the
+positions it followed, which the kernel checks in `<registry>_<kind>Table_valid`
+(`emitExposureTable`), so the data is untrusted; that the table of symbols lists only symbols at
+which the carrier is argument-wise is checked by `decide` (`<registry>_headTable_argwise`).  The
+sources are certified over every trace from the theory's layer-atom law `law` alone
+(`Exposure.graphSource_extendsOn_theoryNorm`, `Exposure.headGraphSources_extendsOn_theoryNorm`):
+their cases include the constructions of the symbols at which the carrier can collapse an
+application (Diffie–Hellman's `inv(inv(~n)) = ~n`), so the model's carrier needs no law of its
+own.  Tamarin precomputes these sources once per theory, `KU` of a fresh name and of an
+application of every function symbol of at least one argument but its implicit `pair` and `inv`
+(`absMsgFacts` in `precomputeSources`, `lib/theory/src/Theory/Constraint/Solver/Sources.hs`
+lines 391–449).
+
+Returns the sources and their certificates, which the model's graph sources over every trace end
+with (`emitSourceTables`); none where a declaration does not elaborate or the analysis has no
+entry. -/
 def emitTheoryExposureSource (registry base law layer : String) :
-    CommandElabM (Option String) := do
-  unless (← getEnv).contains `Tamalean.Core.Exposure.graphSource_extendsOn_theoryNorm do
-    return none
+    CommandElabM (List (String × String)) := do
+  unless (← getEnv).contains `Tamalean.Core.Exposure.headGraphSources_extendsOn_theoryNorm do
+    return []
   let ns := "Tamalean.Core.Exposure"
   let opn := s!"{registry}_exposureOpen"
   let argw := s!"{registry}_exposureArgwise"
   unless ← tryEmitCmd (s!"def {opn} : {ns}.OpenTable protocolSig :=\n" ++
       s!"  {ns}.theoryOpen ({base}) {layer}") do
-    return none
+    return []
   unless ← tryEmitCmd (s!"def {argw} : protocolSig.FunSym → Bool :=\n" ++
       s!"  {ns}.groundArgwise ({base}) {layer} {registry}.theory.argwise") do
-    return none
-  let some table ← emitExposureTable registry s!"{argw} {opn} [] {registry}.rules"
-    | return none
-  let graph := s!"{registry}_exposureGraphSource"
+    return []
   let ck := "Tamalean.Core.Refutation.Checker"
-  emitCmd (s!"def {graph} : {ck}.GraphSource protocolSig :=\n" ++
-    s!"  {ns}.theoryGraphSource {registry} ({base}) {layer} {table}")
-  unless ← tryEmitCmd (s!"set_option Elab.async false in\n" ++
-      s!"theorem {graph}_extendsOn : {graph}.ExtendsOn {registry} fun _ => True := by\n" ++
-      s!"  intro _ hv hn\n" ++
-      s!"  exact {ns}.graphSource_extendsOn_theoryNorm {registry} ({base}) {layer} _ _ rfl rfl\n" ++
-      s!"    ({law}) (by decide) (Tamalean.Core.GRuleRegistry.frFromFresh_of_B (by decide))\n" ++
-      s!"    {table}_valid (fun _ => True) hv hn") do
-    return none
-  return some graph
+  let mut parts : List (String × String) := []
+  -- the source of fresh names
+  if let some table ← emitExposureTable registry s!"{argw} {opn} [] {registry}.rules" then
+    let graph := s!"{registry}_exposureGraphSource"
+    emitCmd (s!"def {graph} : {ck}.GraphSource protocolSig :=\n" ++
+      s!"  {ns}.theoryGraphSource {registry} ({base}) {layer} {table}")
+    if ← tryEmitCmd (s!"set_option Elab.async false in\n" ++
+        s!"theorem {graph}_extendsOn : {graph}.ExtendsOn {registry} fun _ => True := by\n" ++
+        s!"  intro _ hv hn\n" ++
+        s!"  exact {ns}.graphSource_extendsOn_theoryNorm {registry} ({base}) {layer} _ _ " ++
+        "rfl rfl\n" ++
+        s!"    ({law}) (by decide) (Tamalean.Core.GRuleRegistry.frFromFresh_of_B (by decide))\n" ++
+        s!"    {table}_valid (fun _ => True) hv hn") then
+      parts := parts ++ [(s!"[{graph}]", s!"List.forall_mem_singleton.mpr {graph}_extendsOn")]
+  -- the sources of the protocol symbols at which the carrier is argument-wise, of at least one
+  -- argument, but `pair` (Tamarin's `absMsgFacts`, which leaves out its implicit `pair`)
+  let keep := s!"fun f => Tamalean.Core.destrOpaque ({base}) {layer} f && " ++
+    "protocolSig.funArity f != 0 && protocolSig.funName f != \"pair\""
+  if let some heads ← emitExposureTable registry s!"{argw} {opn} [] {registry}.rules"
+      (call := s!"{ns}.headAnalysis {argw} {opn} [] {registry}.rules ({keep})") (kind := "head")
+  then
+    let sources := s!"{registry}_headSources"
+    if ← tryEmitCmd (s!"set_option Elab.async false in\n" ++
+        s!"theorem {heads}_argwise : " ++
+        s!"{ns}.headsArgwiseB (Tamalean.Core.destrOpaque ({base}) {layer}) {heads} = true := " ++
+        "by decide") then
+      emitCmd (s!"def {sources} : List ({ck}.GraphSource protocolSig) :=\n" ++
+        s!"  {ns}.theoryHeadSources {registry} ({base}) {layer} {heads}")
+      if ← tryEmitCmd (s!"set_option Elab.async false in\n" ++
+          s!"theorem {sources}_extendsOn :\n" ++
+          s!"    ∀ g ∈ {sources}, g.ExtendsOn {registry} fun _ => True :=\n" ++
+          s!"  {ns}.headGraphSources_extendsOn_theoryNorm {registry} ({base}) {layer} _ _ " ++
+          "rfl rfl\n" ++
+          s!"    ({law}) (by decide) {heads}_argwise {heads}_valid _") then
+        parts := parts ++ [(sources, s!"{sources}_extendsOn")]
+  return parts
 
 /-! ## The requirements of the bridge to the full attacker -/
 
@@ -2532,7 +2575,7 @@ def emitGroundModel (tables : Tables) (groundDefs : Array (String × String))
   let deduction := (normalProofs tables.theory).isSome
   let exposure ← match exposureTheory tables.theory with
     | some (base, law) => emitTheoryExposureSource "registry" base law (layerRules true)
-    | none => pure none
+    | none => pure []
   emitSourceTables "registry" (underCriteria := criteria) (deduction := deduction)
     (exposure := exposure)
   if let (some proofs, some (_, carrier)) :=
@@ -2735,7 +2778,7 @@ def elabTheory (nm : Name) (items : Array Syntax)
   -- over multiset union.
   let exposure ← match exposureTheory tables.theory with
     | some (base, law) => emitTheoryExposureSource "registry" base law (layerRules false)
-    | none => pure none
+    | none => pure []
   emitSourceTables "registry" (underCriteria := criteria)
     (deduction := (normalProofs tables.theory).isSome) (exposure := exposure)
   if let (some proofs, some (_, carrier)) :=

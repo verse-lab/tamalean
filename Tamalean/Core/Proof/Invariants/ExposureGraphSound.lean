@@ -23,9 +23,10 @@ import Tamalean.Core.Normalized.ConstraintLanguageSound
 /-!
 # The exposure analysis as graph sources: the proof
 
-The certificate over every trace of the analysis as a graph source of names (`graphSource`,
-`graphSource_extendsOn`), from a covering lemma for an entry of any target (`entryCases_cover`)
-over the backward analysis (`exposure_origin`).  Where the goal's value `V` is a value of the entry's target
+The certificates over every trace of the analysis as a graph source of names (`graphSource`,
+`graphSource_extendsOn`) and of the terms headed by a protocol symbol (`headGraphSource`,
+`headGraphSource_extendsOn`), from one covering lemma for an entry (`entryCases_cover`) over the
+backward analysis (`exposure_origin`).  Where the goal's value `V` is a value of the entry's target
 and the step at the goal's slot logs `KU(V)`:
 
 * that step is a rule's with an action `KU p` (`kuStep_origin`), which `targetStep` keeps
@@ -42,11 +43,12 @@ and the step at the goal's slot logs `KU(V)`:
   site where the rule pins it fresh, and the equation that `V` is the site's application, for an
   application site (`witnessCase_holds`).
 
-What a source adds is how it finds `V` and that the fresh names other than the target's expose
+What each source adds is how it finds `V` and that the fresh names other than the target's expose
 nothing.  The source of names reads `V` off the context, which pins `?0` as a name `~n` that an
 honest rule `Rs` consumed, and fresh-name uniqueness hides the names of the other rules' `Fr`
-premises (`freshOthersHidden_name`).  For a symbol `f` at which the carrier is argument-wise a
-fresh name is no application (`freshOthersHidden_head`).
+premises (`freshOthersHidden_name`).  The source of a symbol `f` at which the carrier is
+argument-wise reads `V = f(us)` off the goal `f(?0, …, ?k-1)`, and a fresh name is no application
+(`freshOthersHidden_head`).
 
 The collapse law holds of every constructor of a carrier without a collapsing law
 (`collapseLaw_of_freshSafeOnConstructors`), and of every symbol at which a carrier is argument-wise
@@ -60,12 +62,14 @@ theory's layer-atom law (`LayerAtomsClosed`), which gives the law at every name 
 application of a symbol at which the carrier is argument-wise for the open table `theoryOpen R D`
 (`law_withDestructors`), and the collapse law at them (`collapseAt_groundArgwise`).  So over
 Diffie–Hellman, whose `inv(inv(~n)) = ~n` breaks `GTheory.FreshSafeOnConstructors`, and over xor,
-the source of names (`theoryGraphSource`) is certified over every trace with no law of the model's
-carrier of its own (`graphSource_extendsOn_theoryNorm`); a long-term key behind `pk(·)` has one
-terminal site, the rule that outputs it.  The certificate reads of the carrier only its normal
-forms and the heads at which it is argument-wise, so it also covers the carrier of a model
-without an equational builtin (`GTheory.ofRTheoryCS` over the empty theory), which records besides
-that it is structural.  The frontend registers the source for every model over such a theory
+the sources (`theoryGraphSource`, `theoryHeadSources`) are certified over every trace with no law
+of the model's carrier of its own (`graphSource_extendsOn_theoryNorm`,
+`headGraphSources_extendsOn_theoryNorm`); a long-term key behind `pk(·)` has one terminal site, the
+rule that outputs it, and a signature `sign(m, k)` the rules that output one and the attacker's
+construction.  The certificates read of the carrier only its normal forms and the heads at which it
+is argument-wise, so they also cover the carrier of a model without an equational builtin
+(`GTheory.ofRTheoryCS` over the empty theory), which records besides that it is structural.  The
+frontend registers the sources for every model over such a theory
 (`Frontend.emitTheoryExposureSource`).
 -/
 
@@ -586,7 +590,76 @@ theorem graphSource_extendsOn (registry : GRuleRegistry Sig) [RegistryEvidence r
   GraphSource.extendsOn_of_goalCoversOn
     (graphSource_goalCoversOn registry opn hlaw hargw hunion hconst hpayload hwf hcol htable NR)
 
+/-! ## The certificate of the source of a symbol -/
+
+/-- **The exposure analysis as a graph source of the terms headed by `f` covers its goal on the
+goal's names**, over every trace, where the carrier is argument-wise at `f`: the goal's value is an
+application `f(us)`, and the cases of `f`'s entry cover the use (`entryCases_cover`), with the law
+and the collapse law at every application of `f`. -/
+theorem headGraphSource_goalCoversOn (registry : GRuleRegistry Sig) [E : RegistryEvidence registry]
+    (opn : OpenTable Sig) {argw : Sig.FunSym → Bool} {unions : List Sig.FunSym}
+    {collapse : Sig.FunSym → Bool} (hconst : ConstsFixed registry.theory)
+    (hpayload : registry.freshPayloadCheck = true) {e : ExposureEntry Sig} {f : Sig.FunSym}
+    (htgt : e.target = .head f) (hf : registry.theory.argwise f = true)
+    (hlaw : ∀ us, Law registry.theory argw opn unions (.func f us))
+    (hcol : ∀ us, CollapseAt registry.theory collapse (.func f us))
+    {P : List (Sig.FactSym × Nat)} (hvalid : entryValidAt argw opn unions registry.rules P e = true)
+    (NR : GDetailedTrace Sig → Prop) :
+    (headGraphSource registry collapse e).GoalCoversOn registry NR := by
+  intro dt hv _ π hπ ctx u cs hcs tv iv henv hgoal
+  have htr := hv.1
+  simp only [headGraphSource] at hcs
+  split at hcs
+  · cases hcs
+  rename_i hkc
+  have hkc' : E.kuConcluded = true := by simpa using hkc
+  simp only [Option.some.injEq] at hcs
+  subst hcs
+  simp only [entryValidAt, Bool.and_eq_true, decide_eq_true_eq] at hvalid
+  obtain ⟨hcheck, hsites⟩ := hvalid
+  set tvU : Sig.TermValuation := fun m => (u.termOf m).eval tv with htvU
+  -- the goal's value, an application of `f`
+  obtain ⟨us, hV⟩ : ∃ us, registry.theory.normTerm (e.target.goalTerm.eval tvU) = .func f us := by
+    rw [htgt, Target.goalTerm, headGoalTerm, GTermPattern.eval_func,
+      registry.theory.argwise_sound _ hf]
+    exact ⟨_, rfl⟩
+  have hobs := hgoal _ (List.mem_singleton_self _)
+  simp only [Constraint.observed, Constraint.holds, NNFFormula.evalT, FormulaAtom.evalT,
+    evalT_actKU] at hobs
+  change dt.actionAtIdx (GAction.KU (registry.theory.normTerm (e.target.goalTerm.eval tvU)))
+    (iv (u.slotOf ⟨0⟩)) at hobs
+  rw [hV] at hobs
+  obtain ⟨c, hc, tv', iv', hnames, hslot0, hholds⟩ :=
+    entryCases_cover registry opn hkc' hconst hcheck hsites htr hπ (by rw [htgt]; exact ⟨us, rfl⟩)
+      (hlaw us) (hcol us)
+      (by rw [htgt]; exact freshOthersHidden_head registry opn hpayload htr f us) hV hobs
+  obtain ⟨hn', hs'⟩ := goal_agree (u := u) (tv := tv) (iv := iv) hnames hslot0
+  exact ⟨c, hc, tv', iv', hn', hs', hholds⟩
+
+/-- **The certificate of the exposure analysis as a graph source of the terms headed by `f`**,
+over every trace (`GraphSource.ExtendsOn`), from its covering on the goal's names. -/
+theorem headGraphSource_extendsOn (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+    (opn : OpenTable Sig) {argw : Sig.FunSym → Bool} {unions : List Sig.FunSym}
+    {collapse : Sig.FunSym → Bool} (hconst : ConstsFixed registry.theory)
+    (hpayload : registry.freshPayloadCheck = true) {e : ExposureEntry Sig} {f : Sig.FunSym}
+    (htgt : e.target = .head f) (hf : registry.theory.argwise f = true)
+    (hlaw : ∀ us, Law registry.theory argw opn unions (.func f us))
+    (hcol : ∀ us, CollapseAt registry.theory collapse (.func f us))
+    {P : List (Sig.FactSym × Nat)} (hvalid : entryValidAt argw opn unions registry.rules P e = true)
+    (NR : GDetailedTrace Sig → Prop) :
+    (headGraphSource registry collapse e).ExtendsOn registry NR :=
+  GraphSource.extendsOn_of_goalCoversOn
+    (headGraphSource_goalCoversOn registry opn hconst hpayload htgt hf hlaw hcol hvalid NR)
+
 /-! ## Over a carrier of a certified theory with a layer of equations -/
+
+/-- **The law transfers between carriers with the same normal forms.** -/
+theorem Law.congr {T T' : GTheory Sig} (h : T.normTerm = T'.normTerm) {argw : Sig.FunSym → Bool}
+    {opn : OpenTable Sig} {unions : List Sig.FunSym} {V : Sig.GTerm}
+    (hl : Law T argw opn unions V) : Law T' argw opn unions V where
+  exposure f ts := by rw [← h]; exact hl.exposure f ts
+  argwise f hf ts j t ht hopn := by rw [← h]; exact hl.argwise f hf ts j t ht hopn
+  union u hu x y := by rw [← h]; exact hl.union u hu x y
 
 /-- **The collapse law at a value of `TheoryValue` for the heads `groundArgwise` does not name**,
 over a carrier of a certified theory `R` with a layer of equations `D`: at an argument-wise head
@@ -693,5 +766,50 @@ theorem graphSource_extendsOn_theoryOpen (registry : GRuleRegistry Sig) [Registr
     (theoryGraphSource registry R D table).ExtendsOn registry NR :=
   graphSource_extendsOn_theoryNorm registry R D hc hd (by rw [hT]) (by rw [hT]) hR hpayload hwf
     htable NR
+
+/-- **The exposure analysis as graph sources of the terms headed by protocol symbols over every
+trace, for a carrier with the normal forms of a certified theory `R` with a layer of equations
+`D`** (`theoryHeadSources`): the theory's layer-atom law is the one law of the carrier they read
+(`law_withDestructors`, `collapseAt_groundArgwise`), as for the source of names.  Every entry of
+the table is of a symbol at which the carrier is argument-wise (`headsArgwiseB`, checked by
+`decide`), and is the analysis's at some positions (`TableValid`). -/
+theorem headGraphSources_extendsOn_theoryNorm (registry : GRuleRegistry Sig)
+    [RegistryEvidence registry]
+    (R : RTheory Sig.toGTermSignature) (D : DestructorRules Sig.toGTermSignature)
+    (hc : R.Composable) (hd : D.DisjointFrom R)
+    (hN : registry.theory.normTerm =
+      (GTheory.ofRTheory (RTheory.withDestructors R D hc hd)).normTerm)
+    (hA : registry.theory.argwise =
+      (GTheory.ofRTheory (RTheory.withDestructors R D hc hd)).argwise)
+    (hR : LayerAtomsClosed (fun f => !R.isOpaque f) R.top)
+    (hpayload : registry.freshPayloadCheck = true) {table : List (ExposureEntry Sig)}
+    (hheads : headsArgwiseB (destrOpaque R D) table = true)
+    (htable : TableValid (groundArgwise R D registry.theory.argwise) (theoryOpen R D) []
+      registry.rules table)
+    (NR : GDetailedTrace Sig → Prop) :
+    ∀ g ∈ theoryHeadSources registry R D table, g.ExtendsOn registry NR := by
+  intro g hg
+  obtain ⟨e, he, rfl⟩ := List.mem_map.mp hg
+  have hhe := List.all_eq_true.mp hheads e he
+  obtain ⟨f, htgt, hf⟩ : ∃ f, e.target = .head f ∧ destrOpaque R D f = true := by
+    revert hhe
+    cases e.target with
+    | head f => intro h; exact ⟨f, rfl, h⟩
+    | name _ => intro h; cases h
+  obtain ⟨P, hvalid⟩ := htable e he
+  have hf' : registry.theory.argwise f = true := by rw [hA]; exact hf
+  have hlaw : ∀ us, Law registry.theory (groundArgwise R D registry.theory.argwise)
+      (theoryOpen R D) [] (.func f us) := fun us => by
+    rw [hA]
+    exact (law_withDestructors R D hc hd hR (.app us hf)).congr hN.symm
+  have hcol : ∀ us, CollapseAt registry.theory
+      (fun f => !groundArgwise R D registry.theory.argwise f) (.func f us) := fun us => by
+    rw [hA]
+    intro g hg args hv
+    rw [hN] at hv
+    exact collapseAt_groundArgwise R D hc hd (.app us hf) g hg args hv
+  intro _ hv hn
+  exact headGraphSource_extendsOn registry (theoryOpen R D)
+    (fun c => registry.theory.atomsFixed.2 c) hpayload htgt hf' hlaw hcol hvalid NR hv hn
 
 end Tamalean.Core.Exposure

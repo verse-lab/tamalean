@@ -12,9 +12,10 @@ public import Tamalean.Engine.Theory.DestructorLayer
 destructor rule's way to its result (`DestructorRules.openPositions`), the table a model checks its
 exposure table against by `decide`.  `groundArgwise`: the heads the analysis reads as
 argument-wise, the carrier's and the head of a ground equation that the table closes at every
-position (`theoryClosed`).  `theoryGraphSource`: the analysis as a graph source over such a
-carrier.  The proofs about these definitions are in `TheoryExposureSound.lean`, and those about the
-graph source in `ExposureGraphSound.lean`.
+position (`theoryClosed`).  `theoryGraphSource` and `theoryHeadSources`: the analysis as graph
+sources over such a carrier, of names and of the terms headed by a protocol symbol.  The proofs
+about these definitions are in `TheoryExposureSound.lean`, and those about the graph source in
+`ExposureGraphSound.lean`.
 -/
 
 @[expose] public section
@@ -81,5 +82,15 @@ def theoryGraphSource (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (R : RTheory Sig.toGTermSignature) (D : DestructorRules Sig.toGTermSignature)
     (table : List (ExposureEntry Sig)) : Refutation.Checker.GraphSource Sig :=
   graphSource registry (fun f => !groundArgwise R D registry.theory.argwise f) table
+
+/-- **The analysis of the terms headed by a protocol symbol as graph sources, over a carrier of a
+certified theory `R` with a layer of equations `D`**: one per entry of a table of such symbols
+(`headGraphSource`), at `KU(f(?0, …, ?k-1))`, with the same steps at the goal as the source of
+names.  Their certificate over every trace is `headGraphSources_extendsOn_theoryNorm`
+(`ExposureGraphSound.lean`), from the theory's layer-atom law. -/
+def theoryHeadSources (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+    (R : RTheory Sig.toGTermSignature) (D : DestructorRules Sig.toGTermSignature)
+    (table : List (ExposureEntry Sig)) : List (Refutation.Checker.GraphSource Sig) :=
+  table.map (headGraphSource registry fun f => !groundArgwise R D registry.theory.argwise f)
 
 end Tamalean.Core.Exposure
