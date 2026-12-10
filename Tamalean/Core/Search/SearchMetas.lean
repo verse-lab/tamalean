@@ -44,8 +44,10 @@ data from the context:
 * a change of variables supplies a power of a metavariable of the equation it works on, and a
   root that metavariable and a product of powers of atoms of the normal form of a quotient of the
   equation's sides (`linearMove_dataMetas`, `dataMetas_of_nameTermMove?`);
-* a split by variants splits the sides of an equation of the context, or the term of a `KU` it
-  observes or a node reads (`dataMetas_of_mem_variantEquationMoves`, `dataMetas_of_kuSplit?`).
+* a split by variants splits the sides of an equation of the context, an application inside one
+  or inside the term of a sort condition, after the definitions, or the term of a `KU` it observes
+  or a node reads (`dataMetas_of_mem_variantEquationMoves`, `MetasIn.groupTargets`,
+  `metasIn_condPattern`, `dataMetas_of_kuSplit?`).
 
 The metavariable a change of variables defines is a name, not a term, and the metavariable it
 defines it by comes from the supply; neither is data here.
@@ -180,6 +182,14 @@ theorem MetasIn.atomsP (G : SymbolGroup Sig.toGTermSignature) :
       simp only [SymbolGroup.atomsP, List.mem_singleton] at hq
       rw [hq]
       exact hp
+
+/-- **An atom below a group's symbols of terms with their metavariables in `S` has its
+metavariables in `S`** (`groupTargets`): it is an atom of one of them (`MetasIn.atomsP`). -/
+theorem MetasIn.groupTargets {T : GTheory Sig} {ps : List Sig.GTermPattern} {t : Sig.GTermPattern}
+    (ht : t ∈ Search.groupTargets T ps) (hps : ∀ p ∈ ps, MetasIn S p) : MetasIn S t := by
+  obtain ⟨G, -, ht⟩ := List.mem_flatMap.mp ht
+  obtain ⟨p, hp, ht⟩ := List.mem_flatMap.mp (List.mem_filter.mp ht).1
+  exact MetasIn.atomsP G p (hps p (List.mem_filter.mp hp).1) t ht
 
 /-- A quotient in a group has the metavariables of its two terms. -/
 theorem MetasIn.divP {G : SymbolGroup Sig.toGTermSignature} {a b : Sig.GTermPattern}
@@ -492,6 +502,16 @@ theorem metasIn_ctxDefs (T : GTheory Sig) (X : Ctx Sig) :
     ∀ d ∈ ctxDefs T X, MetasIn (CtxFree X) d.2 :=
   fun d hd => (SolvedForm.ctxDefs_both_of T (MetasIn (CtxFree X)) (fun _ _ h _ ha => h.arg ha)
     (fun _ _ h => metasIn_of_eq_mem h) d hd).1
+
+/-- **The term of a sort condition of a context has its metavariables free in it**: a sort
+condition's metavariables are those of its term (`GTermCondition.metas`). -/
+theorem metasIn_condPattern {X : Ctx Sig} {c : GTermCondition Sig.toGTermSignature}
+    (hc : c ∈ sortConds X) : MetasIn (CtxFree X) (condPattern c) := by
+  obtain ⟨d, hd, hdc⟩ := List.mem_filterMap.mp hc
+  intro m hm
+  refine ⟨d, hd, ?_⟩
+  cases c <;> cases d <;>
+    simp_all [Constraint.freeMetas, Constraint.termMetas, GTermCondition.metas, condPattern]
 
 /-- The expansion of a context has free only metavariables the context has free: it adds time
 orderings only (`Ctx.mem_expand`). -/
@@ -1573,20 +1593,36 @@ theorem dataMetas_of_mem_variantEquationMoves {registry : GRuleRegistry Sig} {ct
       rcases List.mem_append.mp h with h | h <;>
         (obtain ⟨-, h⟩ := List.mem_ite_nil_right.mp h
          rw [List.mem_singleton.mp h]; simp [Reduction.dataMetas, hl, hr])
-  · -- the splits where the occurs check stops: applications of the sides after the definitions
-    obtain ⟨⟨l, r'⟩, hlr, h⟩ := List.mem_flatMap.mp h
-    have hg := List.mem_eraseDups.mp (List.mem_filter.mp hlr).1
+  · -- the splits where a closer stops inside a constraint: applications of the sides of an
+    -- equation, or of a sort condition's term, after the definitions
     obtain ⟨t, ht, h⟩ := List.mem_filterMap.mp h
     have hres : ∀ p, MetasIn (CtxFree ctx) p → MetasIn (CtxFree ctx)
         (resolveN (ctxDefs registry.theory ctx) ((ctxDefs registry.theory ctx).length + 1) p) :=
       fun p hp => MetasIn.resolveN (metasIn_ctxDefs _ _) _ hp
-    have htm : t.metas.all (freeIn ctx) = true := all_freeIn_iff.mpr fun m hm => by
-      rcases metas_of_mem_occursTargetsOf ht m hm with h' | h'
-      · exact hres l (fun m hm => freeMetas_of_mem_ctxEqPairs hg (.inl hm)) m h'
-      · exact hres r' (fun m hm => freeMetas_of_mem_ctxEqPairs hg (.inr hm)) m h'
+    have htm : MetasIn (CtxFree ctx) t := by
+      rcases List.mem_append.mp ht with ht | ht
+      · obtain ⟨⟨l, r'⟩, hlr, ht⟩ := List.mem_flatMap.mp ht
+        have hg := List.mem_eraseDups.mp (List.mem_filter.mp hlr).1
+        have hl := hres l (fun m hm => freeMetas_of_mem_ctxEqPairs hg (.inl hm))
+        have hr := hres r' (fun m hm => freeMetas_of_mem_ctxEqPairs hg (.inr hm))
+        rcases List.mem_append.mp ht with ht | ht
+        · intro m hm
+          rcases metas_of_mem_occursTargetsOf ht m hm with h' | h'
+          · exact hl m h'
+          · exact hr m h'
+        · refine MetasIn.groupTargets ht fun p hp => ?_
+          simp only [List.mem_cons, List.not_mem_nil, or_false] at hp
+          rcases hp with rfl | rfl
+          · exact hl
+          · exact hr
+      · obtain ⟨c, hc, ht⟩ := List.mem_flatMap.mp ht
+        refine MetasIn.groupTargets ht fun p hp => ?_
+        simp only [List.mem_cons, List.not_mem_nil, or_false] at hp
+        rw [hp]
+        exact hres _ (metasIn_condPattern hc)
     repeat' split at h
     all_goals cases h
-    simpa [Reduction.dataMetas] using htm
+    simpa [Reduction.dataMetas] using all_freeIn_iff.mpr htm
 
 /-- **The split of a `KU` by variants before its chase has sides with metavariables in `Sv`**
 where its term does: both sides are the term. -/

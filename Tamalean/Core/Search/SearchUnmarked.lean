@@ -337,8 +337,7 @@ theorem unm_of_mem_variantEquationMoves {registry : GRuleRegistry Sig} {ctx : Ct
       rcases List.mem_append.mp h with h | h <;>
         (obtain ⟨-, h⟩ := List.mem_ite_nil_right.mp h
          rw [List.mem_singleton.mp h]; rfl)
-  · -- the splits where the occurs check stops
-    obtain ⟨_, -, h⟩ := List.mem_flatMap.mp h
+  · -- the splits where a closer stops inside a constraint
     obtain ⟨_, -, h⟩ := List.mem_filterMap.mp h
     repeat' split at h
     all_goals cases h

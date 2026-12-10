@@ -3397,6 +3397,14 @@ def occursTargetsOf (argwise : Sig.FunSym → Bool) (irrs : List Sig.GTermPatter
   | R, .metaVar x => occursSplitTargets argwise irrs x R
   | _, _ => []
 
+/-- **The atoms below a group's symbols** of the terms `ps` that are headed by a symbol of a group
+the carrier records (`SymbolGroup.atomsP`), but for the terms `ps` themselves: for the two sides
+of an equation, in `inv(exp(?0, ?1)) = ?2·~5`, `exp(?0, ?1)`, `?2` and `~5`; for the term of a
+sort condition, in `isFresh(inv(exp(?0, ?1)))`, `exp(?0, ?1)`. -/
+def groupTargets (T : GTheory Sig) (ps : List Sig.GTermPattern) : List Sig.GTermPattern :=
+  T.groups.flatMap fun G =>
+    ((ps.filter G.headed).flatMap G.atomsP).filter fun t => !ps.contains t
+
 /-- **The moves on the equations the variants solve**: for every equation of the context
 (`ctxEqPairs`) whose sides the definitions and the open comparison do not equate,
 `irreducibleEq` when both sides denote irreducible applications of one symbol, and otherwise
@@ -3404,18 +3412,36 @@ def occursTargetsOf (argwise : Sig.FunSym → Bool) (irrs : List Sig.GTermPatter
 application with a table of variants that no irreducible pattern covers yet, once per path and
 side (`Memo.variantSplit`).  None under a carrier without tables.
 
-Where one side resolves to a metavariable `?x` and the other to a term `R` that has `?x` inside,
-the occurs check (`occursClash`) follows `?x` below argument-wise heads and the applications the
-context marks irreducible only.  Where it stops below `R`'s root at an application with a table
-that no irreducible pattern covers and the path has not split (`occursSplitTargets`), that
-application is split where it stands (`variants t t`): in `?0 = <?1, exp(?0, ?3)>`,
-`exp(?0, ?3)`.  Its case that keeps the application marks it irreducible, and the occurs check
-looks inside it; each other case says what it rewrites to.  In a leaf the search reaches, the
-arguments of an application the leaf marks irreducible have no head but argument-wise ones
-(`Invariant.normalConditions`), so the check stops only at an application it reaches from the
-root through argument-wise heads.  Tamarin takes the variants of the rules first
-(`lib/theory/src/Theory/Tools/RuleVariants.hs`), and its unification of normal forms modulo AC
-fails such an equation by its occurs check (`elim`, `lib/term/src/Term/Unification.hs:310-311`). -/
+**An application inside a constraint at which a closer stops** is split where it stands
+(`variants t t`), where it has a table of variants, no irreducible pattern covers it and the path
+has not split it.  The closers read an application with a table as a term of its own only where
+the context marks it irreducible; otherwise its value may be any of its variants' results.  Two
+closers stop there:
+
+* **the occurs check** (`occursClash`), at an equation that fails where one side resolves to a
+  metavariable `?x` and the other to a term `R` that has `?x` inside: it follows `?x` below
+  argument-wise heads and the applications the context marks irreducible only, and stops below
+  `R`'s root at an application that is neither (`occursSplitTargets`): in
+  `?0 = <?1, exp(?0, ?3)>`, `exp(?0, ?3)`.  In a leaf the search reaches, the arguments of an
+  application the leaf marks irreducible have no head but argument-wise ones
+  (`Invariant.normalConditions`), so the check stops only at an application it reaches from the
+  root through argument-wise heads;
+* **the counts of a group** (`groupConflict`, `atomConflict`), at an equation that fails with a
+  side headed by a symbol of a group the carrier records, or at a sort condition whose term is
+  such a group term after the definitions: they read it over its atoms, and an atom below the
+  group's symbols that is such an application (`groupTargets`) may be a product itself.  In
+  `isFresh(?2)` with `inv(exp(?0, ?1)) = ?2`, which defines `?2`, `exp(?0, ?1)`: the case where
+  the exponent is `one`, and the collapse of a tower, end where every equation holds; the base
+  `DH_neutral` and the tower that does not collapse close once substituted; and the case that
+  keeps the application closes, as the counts give `inv(exp(?0, ?1))` the degree `-1`, which no
+  name has.  An atom that is a side is split as a side, above.
+
+Its case that keeps the application marks it irreducible, so the closers look inside it or count
+it; each other case says what it rewrites to.  Tamarin takes the variants of every reducible
+subterm of a rule before the search (`variantsProtoRule`,
+`lib/theory/src/Theory/Tools/RuleVariants.hs:60-80`), and its unification of normal forms modulo
+AC fails an equation like the first by its occurs check (`elim`,
+`lib/term/src/Term/Unification.hs:310-311`). -/
 def variantEquationMoves (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : Memo Sig) :
     List (Reduction Sig) :=
   let T := registry.theory
@@ -3445,16 +3471,19 @@ def variantEquationMoves (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : 
       ++ (if hasTable r && (irreducibleCover T irrs res r).isNone
           && !memo.variantSplit.contains (r, l) && (Reduction.variants r l).dataChecked
         then [Reduction.variants r l] else [])
-    -- the applications on the way to a metavariable at which the occurs check stops
-    let occursSplits := pending.flatMap fun (l, r) =>
-      (occursTargetsOf T.argwise ((irreducibleApps ctx).map res) (res l) (res r)).filterMap
+    -- the applications inside a constraint at which a closer stops: the occurs check on its way
+    -- to a metavariable, and the counts of a group at the atoms of an equation or a sort condition
+    let insideSplits := ((pending.flatMap fun (l, r) =>
+        occursTargetsOf T.argwise ((irreducibleApps ctx).map res) (res l) (res r)
+          ++ groupTargets T [res l, res r])
+      ++ (sortConds ctx).flatMap fun c => groupTargets T [res (condPattern c)]).filterMap
         fun t => match t with
           | .func g as =>
               if (variantsOf T g as.length).isSome && (irreducibleCover T irrs res t).isNone
                   && !memo.variantSplit.any (·.1 == t) && (Reduction.variants t t).dataChecked
               then some (Reduction.variants t t) else none
           | _ => none
-    decompositions ++ splits ++ occursSplits
+    decompositions ++ splits ++ insideSplits
 
 /-! ## Terms the variants of a symbol evaluate
 
