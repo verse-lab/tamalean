@@ -145,7 +145,8 @@ theorem den_ginv (a : GTerm TSig) : den S (ginv S.add S.neg S.zero a) = - den S 
   rw [den, ginv, DHGroup.gflat_gNF (DHGroup.atoms_swap_gflat a), bagD_nfPair, bagD_swap]
   rfl
 
-theorem den_rmul {a b : GTerm TSig} (ha : IsPoly S a) (hb : IsPoly S b) :
+theorem den_rmul {nm : NormConstructor TSig} {a b : GTerm TSig} (ha : IsPoly S nm a)
+    (hb : IsPoly S nm b) :
     den S (rmul S a b) = den S a * den S b := by
   rw [den, rmul,
     DHGroup.gflat_gNF (fun v hv => (isMono_bagMul ha.monos hb.monos v hv).gatom), bagD_nfPair,
@@ -188,7 +189,7 @@ end Denotation
 
 section Injective
 
-variable {S : Symbols TSig}
+variable {S : Symbols TSig} {nm : NormConstructor TSig}
 
 theorem coeff_sum_monoD (e : GTerm TSig →₀ ℕ) : ∀ L : List (GTerm TSig),
     ((L.map (monoD S)).sum).coeff e = (L.countP (fun n => decide (expo S n = e)) : ℤ)
@@ -201,7 +202,7 @@ theorem coeff_sum_monoD (e : GTerm TSig →₀ ℕ) : ∀ L : List (GTerm TSig),
       · simp [monoD, ih, h]
 
 /-- Two monomials with the same exponent vector are the same comb. -/
-theorem IsMono.eq_of_expo {m n : GTerm TSig} (hm : IsMono S m) (hn : IsMono S n)
+theorem IsMono.eq_of_expo {m n : GTerm TSig} (hm : IsMono S nm m) (hn : IsMono S nm n)
     (h : expo S m = expo S n) : m = n := by
   obtain ⟨Lm, hsm, hLm, rfl⟩ := hm
   obtain ⟨Ln, hsn, hLn, rfl⟩ := hn
@@ -209,16 +210,16 @@ theorem IsMono.eq_of_expo {m n : GTerm TSig} (hm : IsMono S m) (hn : IsMono S n)
   rw [xflat_encode_rAtoms hLm, xflat_encode_rAtoms hLn] at h
   rw [sorted_eq_of_perm hsm hsn (Multiset.coe_eq_coe.mp (Multiset.toFinsupp.injective h))]
 
-theorem countP_expo {L : List (GTerm TSig)} (hL : ∀ n ∈ L, IsMono S n) {m : GTerm TSig}
-    (hm : IsMono S m) : L.countP (fun n => decide (expo S n = expo S m)) = L.count m := by
+theorem countP_expo {L : List (GTerm TSig)} (hL : ∀ n ∈ L, IsMono S nm n) {m : GTerm TSig}
+    (hm : IsMono S nm m) : L.countP (fun n => decide (expo S n = expo S m)) = L.count m := by
   rw [List.count]
   refine List.countP_congr (fun n hn => ?_)
   simp only [decide_eq_true_eq, beq_iff_eq]
   exact ⟨(hL n hn).eq_of_expo hm, fun h => h ▸ rfl⟩
 
 /-- The coefficient of a monomial in a signed bag of monomials is its integer coefficient. -/
-theorem coeff_bagD {X : SBag TSig} (hX : ∀ v, InBag v X → IsMono S v) {m : GTerm TSig}
-    (hm : IsMono S m) : (bagD S X).coeff (expo S m) = gcoef m X := by
+theorem coeff_bagD {X : SBag TSig} (hX : ∀ v, InBag v X → IsMono S nm v) {m : GTerm TSig}
+    (hm : IsMono S nm m) : (bagD S X).coeff (expo S m) = gcoef m X := by
   have h1 := coeff_sum_monoD (S := S) (expo S m) X.1
   have h2 := coeff_sum_monoD (S := S) (expo S m) X.2
   rw [countP_expo (fun n hn => hX n (Or.inl hn)) hm] at h1
@@ -228,16 +229,16 @@ theorem coeff_bagD {X : SBag TSig} (hX : ∀ v, InBag v X → IsMono S v) {m : G
   simp
 
 /-- **Polynomial normal forms are determined by their denotation.** -/
-theorem den_injective {s t : GTerm TSig} (hs : IsPoly S s) (ht : IsPoly S t)
+theorem den_injective {s t : GTerm TSig} (hs : IsPoly S nm s) (ht : IsPoly S nm t)
     (h : den S s = den S t) : s = t := by
   obtain ⟨Xs, hrs, hXs, hes⟩ := hs
   obtain ⟨Xt, hrt, hXt, het⟩ := ht
   rw [den, den, IsPoly.gflat_eq hXs hes, IsPoly.gflat_eq hXt het] at h
   have hc : ∀ x, gcoef x Xs = gcoef x Xt := by
     intro x
-    by_cases hx : IsMono S x
+    by_cases hx : IsMono S nm x
     · rw [← coeff_bagD hXs hx, ← coeff_bagD hXt hx, h]
-    · have hn : ∀ {X : SBag TSig}, (∀ v, InBag v X → IsMono S v) → gcoef x X = 0 := by
+    · have hn : ∀ {X : SBag TSig}, (∀ v, InBag v X → IsMono S nm v) → gcoef x X = 0 := by
         intro X hX
         simp only [gcoef]
         rw [List.count_eq_zero.mpr (fun h => hx (hX x (Or.inl h))),
