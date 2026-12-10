@@ -399,7 +399,7 @@ error: reuse: the lemma
   secrecyKUNonRedundant
 is seeded as one that holds on the traces the criteria keep, and this goal is refuted over every
 trace (`refute_enter` entered it so): it takes a lemma that holds on every trace, seeded with
-`with` or `reuse` (`ofHolds`, `ofModuloHolds`, `ofFullAttacker`).
+`with` or `reuse` (`ofHolds`, `ofModuloHolds`, `ofFullAttacker`, `ofTextbook`).
 -/
 #guard_msgs (drop info, error) in
 example : nonceSecrecyProperty := by
@@ -412,7 +412,7 @@ error: reuse: the lemma
   secrecyKUNonRedundant
 is seeded as one that holds on the traces the criteria keep, and this goal is refuted over every
 trace (`refute_enter` entered it so): it takes a lemma that holds on every trace, seeded with
-`with` or `reuse` (`ofHolds`, `ofModuloHolds`, `ofFullAttacker`).
+`with` or `reuse` (`ofHolds`, `ofModuloHolds`, `ofFullAttacker`, `ofTextbook`).
 -/
 #guard_msgs (drop info, error) in
 example : nonceSecrecyProperty := by

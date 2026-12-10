@@ -205,6 +205,7 @@ public import Tamalean.Core.Textbook.Requirements
 public import Tamalean.Core.Textbook.Simulation
 public import Tamalean.Core.Textbook.Unions
 public import Tamalean.Core.Textbook.Bridge
+public import Tamalean.Core.Textbook.Layers
 public import Tamalean.Core.NonRedundant.RestrictedReuse
 public import Tamalean.Core.Theory.RTheorySound
 public import Tamalean.Core.Normalized.Semantics

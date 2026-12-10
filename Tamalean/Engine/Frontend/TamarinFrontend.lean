@@ -42,7 +42,8 @@ source of the exposure analysis (`emitExposureSources`).  Every model that
 meets them also
 gets the requirements of the bridge to its full attacker, which also applies destructors, decided
 by the kernel, as the instance the tactics find (`emitFullAttacker`); any other gets the reason as
-a `FullAttackerDiagnostic` instance.  Last, it records the symbol tables of the registry and the
+a `FullAttackerDiagnostic` instance.  Likewise for the bridge from its textbook attacker
+(`emitTextbook`: a `TextbookRequirements` instance, else a `TextbookDiagnostic`).  Last, it records the symbol tables of the registry and the
 facts every leaf over its criteria gets (`record_registry`), so that the tactics evaluate them
 once per model and not once per goal.  The model's lemmas are stated against that attacker, by
 `tamarinProperty` and by the `.spthy` reader (`ModuloTheory.Holds
@@ -2227,21 +2228,23 @@ cancelling theory takes
 the model's normal-construction evidence, which must have been declared.
 Elaborated synchronously, so that a failure is caught here; the model then gets the reason as its
 `FullAttackerDiagnostic` instead, with the requirements that fail
-(`DestructorConstructions.checks`), evaluated by the compiled code.  Returns whether it
-declared the instance. -/
+(`DestructorConstructions.checks`), evaluated by the compiled code.  Returns `none` where it
+declared the instance, else the reason it did not. -/
 def emitFullAttacker (registry : String) (theory : Option String) (ground : Bool := false) :
-    CommandElabM Bool := do
+    CommandElabM (Option String) := do
   if let .error why := fullAttackerProofs theory ground registry then
     noFullAttacker registry why
-    return false
-  let .ok (normal, origin) := fullAttackerProofs theory ground registry | return false
+    return some why
+  let .ok (normal, origin) := fullAttackerProofs theory ground registry
+    | return some "no proofs"
   let cancels := theory == some "xor" || theory == some "diffie-hellman"
   let evidence := s!"{registry}NormalConstruction"
   if cancels && !(← getEnv).contains ((← getCurrNamespace) ++ evidence.toName) then
-    noFullAttacker registry s!"the model has the equational builtin `{theory.getD ""}`, whose \
+    let why := s!"the model has the equational builtin `{theory.getD ""}`, whose \
       constructions cancel, and the frontend has no normal-construction evidence for it \
       (`{evidence}`), which says where the attacker's knowledge comes from"
-    return false
+    noFullAttacker registry why
+    return some why
   let name := s!"{registry}FullAttacker"
   -- the check: read off the registry's shape with what is left of it decided by the kernel, or,
   -- should that not elaborate, the whole of it decided by the kernel
@@ -2258,18 +2261,74 @@ def emitFullAttacker (registry : String) (theory : Option String) (ground : Bool
         s!"  origin := {origin}")
   if ok then
     emitCmd s!"instance : Tamalean.Core.FullAttackerRequirements {registry} := ⟨{name}⟩"
-    return true
+    return none
   let failed : List String ← do
     try
       liftTermElabM do
         evalStrings (← elabGenerated s!"((Tamalean.Core.DestructorConstructions.checks \
           {registry} destructors).filter (!·.2)).map (·.1)")
     catch _ => pure []
-  noFullAttacker registry <| if failed.isEmpty then
+  let why := if failed.isEmpty then
       "the frontend could not prove the model's requirements for the bridge to the full attacker"
     else "the model fails these of its requirements for the bridge to the full attacker: " ++
       "; ".intercalate failed
-  return false
+  noFullAttacker registry why
+  return some why
+
+/-! ## The requirements of the bridge from the textbook attacker -/
+
+/-- **No requirements of the bridge from the textbook attacker for `registry`**, since `why`:
+register the reason as the registry's `TextbookDiagnostic`, which the tactics' refusal of a lemma
+stated against its textbook attacker repeats. -/
+def noTextbook (registry why : String) : CommandElabM Unit :=
+  emitCmd s!"instance : Tamalean.Core.TextbookDiagnostic {registry} := ⟨{why.quote}⟩"
+
+/-- The proof that the carrier of a model over multiset union does not cancel
+(`GTheory.NoCancel`), with ground equations in the layer too (`ground`), as `fullAttackerProofs`
+gives it to the origin of the attacker's knowledge; `none` for another theory. -/
+def unionNoCancelProof (theory : Option String) (ground : Bool) : Option String :=
+  let groundArgs := "_ _ _ _ _ _ (by decide) (by decide)"
+  match theory, ground with
+  | some "multiset", false => some ("Tamalean.Core.GTheory.noCancel_withDestructors_theory \
+      _ _ _ _ (by decide) " ++ opacityProof ++ " (RTheory.ofAC_unionAt_of_not_opaque _)")
+  | some "multiset", true => some (s!"Tamalean.Core.GTheory.noCancel_addGround_theory \
+      {groundArgs} " ++ opacityProof ++ " (RTheory.ofAC_unionAt_of_not_opaque _)")
+  | _, _ => none
+
+/-- **The requirements of the bridge from the textbook attacker** (`TextbookRequirements`), as the
+instance the tactics find: `{registry}Textbook`, with the kernel's check of the model's rules
+(`TextbookAttacker.okB`), the union laws (`TextbookAttacker.UnionLaws`: no union, decided by the
+kernel, or over multiset union the laws, from the carrier's lemmas the bridge to the full attacker
+reads too), and the requirements of the swap of stuck terms, `{registry}FullAttacker`, which must
+have been declared (`swapWhy`: the reason it was not).  Elaborated synchronously, so that a
+failure is caught here; the model then gets the reason as its `TextbookDiagnostic` instead. -/
+def emitTextbook (registry : String) (theory : Option String) (ground : Bool)
+    (swapWhy : Option String) : CommandElabM Unit := do
+  if let some why := swapWhy then
+    noTextbook registry s!"the bridge's swap of stuck terms has no requirements: {why}"
+    return
+  let unions ← match theory, unionProofs theory "rtheory" ground,
+      unionNoCancelProof theory ground with
+    | some "multiset", some (head, carrier), some noCancel =>
+        -- the carrier's proof on one line, in a tactic block written on one line
+        let carrier := " ".intercalate ((carrier.splitOn "\n").map (·.trimAscii.toString))
+        pure (s!"Or.inr ⟨destructors, by decide +kernel, {registry}FullAttacker.normal,\n" ++
+          s!"    fun u hu => by rw [show {registry}.unionSymbols = [{head}] by decide +kernel, \
+            List.mem_singleton] at hu; subst hu; exact {carrier},\n" ++
+          s!"    {noCancel}⟩")
+    | some "multiset", _, _ =>
+        noTextbook registry "the frontend has no proof of the union laws for this carrier"
+        return
+    | _, _, _ => pure "Or.inl (by decide +kernel)"
+  let ok ← tryEmitCmd (s!"set_option Elab.async false in\n" ++
+    s!"instance {registry}Textbook : Tamalean.Core.TextbookRequirements {registry} where\n" ++
+    "  ok := by decide +kernel\n" ++
+    s!"  unions := {unions}\n" ++
+    s!"  requirements := {registry}FullAttacker")
+  unless ok do
+    noTextbook registry "the frontend could not prove the model's requirements for the bridge \
+      from the textbook attacker: the check of its rules (`TextbookAttacker.okB`) or its union \
+      laws (`TextbookAttacker.UnionLaws`)"
 
 /-- The registry's flag that every rule is constructor-only (`GRuleRegistry.constructorOnly`), set
 to `true` and proved once, here: the default attacker is constructor-only and the model's rules are
@@ -2354,8 +2413,9 @@ def emitGroundModel (tables : Tables) (groundDefs : Array (String × String))
         unionProofs tables.theory "rtheory" (ground := true)) then
     emitExposureSources "registry" unions proofs carrier (layer := layerRules true)
   -- The requirements of the bridge to the full attacker, over the carrier with the ground
-  -- equations.
-  discard <| emitFullAttacker "registry" tables.theory (ground := true)
+  -- equations, and of the bridge from the textbook attacker.
+  let swapWhy ← emitFullAttacker "registry" tables.theory (ground := true)
+  emitTextbook "registry" tables.theory (ground := true) swapWhy
   -- The symbol tables and the leaf facts, evaluated once for the tactics.
   emitCmd "record_registry registry"
 
@@ -2549,8 +2609,10 @@ def elabTheory (nm : Name) (items : Array Syntax)
   if let (some proofs, some (_, carrier)) :=
       (exposureProofs tables.theory (layerRules false), unionProofs tables.theory "rtheory") then
     emitExposureSources "registry" (unionSymbolsName tables) proofs carrier
-  -- The requirements of the bridge to its full attacker, for the tactics.
-  discard <| emitFullAttacker "registry" tables.theory
+  -- The requirements of the bridge to its full attacker and of the bridge from its textbook
+  -- attacker, for the tactics.
+  let swapWhy ← emitFullAttacker "registry" tables.theory
+  emitTextbook "registry" tables.theory (ground := false) swapWhy
   -- The registry's symbol tables and leaf facts, evaluated once for the tactics.
   emitCmd "record_registry registry"
   emitCmd s!"end {nm}"

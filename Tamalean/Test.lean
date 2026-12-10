@@ -55,6 +55,7 @@ public import Tamalean.Test.Textbook.DestructorConstructions.DH
 public import Tamalean.Test.Textbook.DestructorConstructions.Tactics
 public import Tamalean.Test.Textbook.DestructorConstructions.Frontend
 public import Tamalean.Test.Textbook.Bridge
+public import Tamalean.Test.Textbook.Tactics
 public import Tamalean.Test.Redundancy.DeconstructionFirst
 public import Tamalean.Test.Redundancy.DeductionFresh
 public import Tamalean.Test.Redundancy.DeductionOrder
