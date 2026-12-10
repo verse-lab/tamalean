@@ -380,8 +380,8 @@ instance (q : ℕ) (t : GTerm TSig) : Decidable (Bounded S q t) :=
 
 variable {S}
 
-theorem coeff_bagD_of_bounded {q : ℕ} (hq : 0 < q) {X : SBag TSig}
-    (hX : ∀ m, InBag m X → IsMono S m) (hb : BagBounded S q X) (e : GTerm TSig →₀ ℕ) :
+theorem coeff_bagD_of_bounded {nm : NormConstructor TSig} {q : ℕ} (hq : 0 < q) {X : SBag TSig}
+    (hX : ∀ m, InBag m X → IsMono S nm m) (hb : BagBounded S q X) (e : GTerm TSig →₀ ℕ) :
     2 * |(bagD S X).coeff e| < q := by
   by_cases he : ∃ m ∈ X.1 ++ X.2, expo S m = e
   · obtain ⟨m, hm, rfl⟩ := he
