@@ -1,7 +1,7 @@
 module
 
 public import Tamalean.Core.Textbook.Registry
-public import Tamalean.Core.FullAttacker.Requirements
+public import Tamalean.Core.Textbook.DestructorConstructions.Requirements
 public import Tamalean.Core.Theory.UnionNormalForm
 
 /-!

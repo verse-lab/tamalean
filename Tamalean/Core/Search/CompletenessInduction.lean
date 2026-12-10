@@ -5,7 +5,7 @@ public import Tamalean.Core.Search.InductionStepSound
 import Tamalean.Core.Search.GuardedSeed
 public import Tamalean.Core.Normalized.WitnessSound
 import Tamalean.Core.Proof.Checker.RedundancyPrefixClosed
-import Tamalean.Core.FullAttacker.Bridge
+import Tamalean.Core.Textbook.DestructorConstructions.Bridge
 
 /-!
 # The completeness statement for a lemma proved by induction

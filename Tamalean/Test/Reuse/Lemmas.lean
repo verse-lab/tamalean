@@ -25,7 +25,7 @@ non-redundant traces takes.  They are therefore stated explicitly against the re
 `certify_all_traces`, and then seeded into proofs that `certify` makes over non-redundant
 traces.  `secrecy_K` is `secrecy_KU` restated over `K`, the action of the attacker sending a
 message: a lemma against the full attacker, which `certify` proves through the bridges.  The
-ordered lemmas are so restated in `Tamalean/Test/FullAttacker/Frontend.lean`
+ordered lemmas are so restated in `Tamalean/Test/Textbook/DestructorConstructions/Frontend.lean`
 (`secrecy_K_ordered`, `secrecy_K_ordered_honest`); `first_message_KU`, whose consequent says that
 the attacker knows the key, has no such restatement.
 
@@ -176,7 +176,7 @@ who knows a public name, then reveals the key and sends the name encrypted under
 responder claim as secret a name the attacker knew before any reveal.
 
 On `KU`, so against the registry's attacker, as `secrecy_KU`; `secrecy_K_ordered`
-(`Tamalean/Test/FullAttacker/Frontend.lean`) is its restatement over `K`. -/
+(`Tamalean/Test/Textbook/DestructorConstructions/Frontend.lean`) is its restatement over `K`. -/
 theorem secrecy_KU_ordered :
     ModuloTheory.Holds registry (tamarinFormula
       All I R n #i #j. Commit("I", "R", ⟨⟨I, R⟩, n⟩) @ #i & KU(n) @ #j
@@ -352,7 +352,7 @@ through instances of the negated consequent's own universals, as Tamarin's `S_�
 
 On `KU`, so against the registry's attacker.  Over `K` it would say that the attacker sends the
 key, which is false (`first_message_KU_over_K_false`,
-`Tamalean/Test/FullAttacker/Frontend.lean`). -/
+`Tamalean/Test/Textbook/DestructorConstructions/Frontend.lean`). -/
 theorem first_message_KU :
     ModuloTheory.Holds registry (tamarinFormula
       All x k #i. KU(senc(⟨"1", x⟩, k)) @ #i

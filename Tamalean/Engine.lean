@@ -3,7 +3,7 @@ module
 public import Tamalean.Engine.Frontend.DSL
 public import Tamalean.Engine.Frontend.TamarinFile
 public import Tamalean.Engine.Frontend.TamarinFrontend
-public import Tamalean.Engine.FullAttacker.RenamingInvariance
+public import Tamalean.Engine.Textbook.RenamingInvariance
 public import Tamalean.Engine.ModuloE.Equations
 public import Tamalean.Engine.NonRedundant.GuardedInvariance
 public import Tamalean.Engine.Normalized.ConstraintEval

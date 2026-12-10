@@ -469,9 +469,9 @@ terms such as `sdec(m, k)` for an `m` that is no encryption under `k`. Tamalean'
 has none for a destructor, and every term of a trace is destructor-free under the hypotheses of
 §7.1 (`Tamalean/Engine/Normalized/DestructorFree.lean`); a registry records that no rule applies a
 destructor in its flag `GRuleRegistry.constructorOnly`. The *full registry*
-`GRuleRegistry.withDestructorConstructions` (`Tamalean/Core/FullAttacker/`) adds the construction
+`GRuleRegistry.withDestructorConstructions` (`Tamalean/Core/Textbook/DestructorConstructions/`) adds the construction
 rule of every destructor, so its attacker applies every function symbol, as Tamarin's, and builds
-stuck terms (`Tamalean/Test/FullAttacker/FullRegistry.lean` sends `sdec('a', 'b')`). It has every
+stuck terms (`Tamalean/Test/Textbook/DestructorConstructions/FullRegistry.lean` sends `sdec('a', 'b')`). It has every
 trace of the registry: a lemma against the full attacker holds against the registry's, and a
 witness or an attack on the registry is one on the full registry.
 
@@ -493,7 +493,7 @@ normalized traces modulo the equations (`ModuloTheory.holds_withDestructorConstr
 lemma). `certify`, `certify_all_traces`, `check`, `check_open`, `refute_enter` and the step tactics
 cross the bridge first and go on against the registry's attacker (§8), so a proof script is
 unchanged. They find the requirements as the instance `FullAttackerRequirements`
-(`Tamalean/Core/FullAttacker/Instance.lean`), which the frontend declares for every model it
+(`Tamalean/Core/Textbook/DestructorConstructions/Instance.lean`), which the frontend declares for every model it
 generates (else it records why, as a `FullAttackerDiagnostic`). The kernel decides the side
 condition when the goal is entered. A lemma the bridge does not take is refused before any search,
 naming the failing part (`KU`, an unguarded time point, an open formula, a destructor, a quantifier
@@ -501,7 +501,7 @@ over public names, or the model) and pointing to the statement against the regis
 to `certify_all_traces`. An exists-trace lemma or a negation needs no condition: `certify` lifts the
 registry's trace by inclusion; if it finds none, it warns that this says nothing about the full
 attacker unless the bridge takes the formula. `witness` checks a trace against the full registry,
-stuck terms included (`Tamalean/Test/FullAttacker/Tactics.lean`). Consequences:
+stuck terms included (`Tamalean/Test/Textbook/DestructorConstructions/Tactics.lean`). Consequences:
 
 - **`K` only.** Both attackers log `K` (sending) alike, but not `KU`. State a `KU` lemma against the
   registry's attacker with `tamarinFormula` (`ModuloTheory.HoldsNonRedundant registry
@@ -515,7 +515,7 @@ stuck terms included (`Tamalean/Test/FullAttacker/Tactics.lean`). Consequences:
   a trace that is not normal could witness it (`Tamalean/Test/Frontend/ExistsTraceKU.lean`).
   Writing `K` for `KU` keeps the meaning only where `KU` is in the antecedent alone (`secrecy_K`);
   in the consequent it gives a different, false lemma (`types_over_K_false`,
-  `Tamalean/Test/FullAttacker/Frontend.lean`).
+  `Tamalean/Test/Textbook/DestructorConstructions/Frontend.lean`).
 - **A time point that only an equality fixes** (§8) fails the side condition of both bridges; prove
   such a lemma with `certify_all_traces` against the registry's attacker (`secret_step_honest`).
 - **Reuse and hand proofs.** `ReusableLemma.ofFullAttacker` (`ofFullAttackerUnder` under

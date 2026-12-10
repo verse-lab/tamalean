@@ -3,37 +3,37 @@ module
 public import Tamalean.Core
 public import Tamalean.Engine.Tactics.RefutationInteractive
 public import Tamalean.Examples.Minimal.MinimalPSK
-public import Tamalean.Test.FullAttacker.FullRegistry
-public import Tamalean.Test.FullAttacker.Bridge
-public import Tamalean.Test.FullAttacker.Multiset
-public import Tamalean.Test.FullAttacker.Xor
-public import Tamalean.Test.FullAttacker.DH
+public import Tamalean.Test.Textbook.DestructorConstructions.FullRegistry
+public import Tamalean.Test.Textbook.DestructorConstructions.Bridge
+public import Tamalean.Test.Textbook.DestructorConstructions.Multiset
+public import Tamalean.Test.Textbook.DestructorConstructions.Xor
+public import Tamalean.Test.Textbook.DestructorConstructions.DH
 public import Tamalean.Test.Spthy.MinimalSpthy
 public import Tamalean.Test.Frontend.Builtins
 public import Tamalean.Test.Frontend.GroundEquations
 meta import Tamalean.Core
 meta import Tamalean.Engine.Tactics.RefutationInteractive
 meta import Tamalean.Examples.Minimal.MinimalPSK
-meta import Tamalean.Test.FullAttacker.FullRegistry
-meta import Tamalean.Test.FullAttacker.Bridge
-meta import Tamalean.Test.FullAttacker.Multiset
-meta import Tamalean.Test.FullAttacker.Xor
-meta import Tamalean.Test.FullAttacker.DH
+meta import Tamalean.Test.Textbook.DestructorConstructions.FullRegistry
+meta import Tamalean.Test.Textbook.DestructorConstructions.Bridge
+meta import Tamalean.Test.Textbook.DestructorConstructions.Multiset
+meta import Tamalean.Test.Textbook.DestructorConstructions.Xor
+meta import Tamalean.Test.Textbook.DestructorConstructions.DH
 meta import Tamalean.Test.Spthy.MinimalSpthy
 meta import Tamalean.Test.Frontend.Builtins
 meta import Tamalean.Test.Frontend.GroundEquations
 import all Tamalean.Core
 import all Tamalean.Core.EngineNames
-import all Tamalean.Core.FullAttacker.Bridge
-import all Tamalean.Core.FullAttacker.Inclusion
-import all Tamalean.Core.FullAttacker.Instance
-import all Tamalean.Core.FullAttacker.Origin
-import all Tamalean.Core.FullAttacker.Registry
-import all Tamalean.Core.FullAttacker.RenamingInvarianceSound
-import all Tamalean.Core.FullAttacker.Requirements
-import all Tamalean.Core.FullAttacker.Simulation
-import all Tamalean.Core.FullAttacker.Swap
-import all Tamalean.Core.FullAttacker.Union
+import all Tamalean.Core.Textbook.DestructorConstructions.Bridge
+import all Tamalean.Core.Textbook.DestructorConstructions.Inclusion
+import all Tamalean.Core.Textbook.DestructorConstructions.Instance
+import all Tamalean.Core.Textbook.DestructorConstructions.Origin
+import all Tamalean.Core.Textbook.DestructorConstructions.Registry
+import all Tamalean.Core.Textbook.RenamingInvarianceSound
+import all Tamalean.Core.Textbook.DestructorConstructions.Requirements
+import all Tamalean.Core.Textbook.DestructorConstructions.Simulation
+import all Tamalean.Core.Textbook.DestructorConstructions.Swap
+import all Tamalean.Core.Textbook.DestructorConstructions.Union
 import all Tamalean.Core.ModuloE.EquationsSound
 import all Tamalean.Core.ModuloE.QuotientSemantics
 import all Tamalean.Core.NonRedundant.DeconstructionFirst
@@ -243,11 +243,11 @@ import all Tamalean.Examples.Xor.Traces
 import all Tamalean.Test.Attacker.XorGap
 import all Tamalean.Test.Frontend.Builtins
 import all Tamalean.Test.Frontend.GroundEquations
-import all Tamalean.Test.FullAttacker.Bridge
-import all Tamalean.Test.FullAttacker.DH
-import all Tamalean.Test.FullAttacker.FullRegistry
-import all Tamalean.Test.FullAttacker.Multiset
-import all Tamalean.Test.FullAttacker.Xor
+import all Tamalean.Test.Textbook.DestructorConstructions.Bridge
+import all Tamalean.Test.Textbook.DestructorConstructions.DH
+import all Tamalean.Test.Textbook.DestructorConstructions.FullRegistry
+import all Tamalean.Test.Textbook.DestructorConstructions.Multiset
+import all Tamalean.Test.Textbook.DestructorConstructions.Xor
 import all Tamalean.Test.Semantics.RenamingInvariance
 import all Tamalean.Test.Sources.MultisetSources
 import all Tamalean.Test.Spthy.MinimalSpthy
@@ -338,12 +338,12 @@ attacker's (the inclusion).  What is checked here:
 
 The statements here are written out (`ModuloTheory.Holds registry.withDestructorConstructions φ`);
 `tamarinProperty` and the `.spthy` reader produce the same statements, which
-`Tamalean/Test/FullAttacker/Frontend.lean` checks, with the lemmas of the examples.
+`Tamalean/Test/Textbook/DestructorConstructions/Frontend.lean` checks, with the lemmas of the examples.
 -/
 
 public section
 
-namespace Tamalean.Test.FullAttacker.Tactics
+namespace Tamalean.Test.Textbook.DestructorConstructions.Tactics
 
 open Tamalean.Core Tamalean.Core.Refutation.Checker Tamalean.Core.Refutation.Interactive
 
@@ -409,7 +409,7 @@ run_meta do
 
 /-- So are those of a model over xor with a ground equation (`builtins: xor, signing`): the layer
 with ground equations over xor (`Tamalean.Theories.Xor.Swap.destructorNormal_addGround`). -/
-example : FullAttackerRequirements Tamalean.Test.FullAttacker.Xor.XorSig.registry :=
+example : FullAttackerRequirements Tamalean.Test.Textbook.DestructorConstructions.Xor.XorSig.registry :=
   inferInstance
 
 /-- A registry without `pub`, built by hand: the parts of `okB` it fails, as the frontend would
@@ -674,7 +674,7 @@ the instance the frontend declared for it. -/
 
 section Ground
 
-open Tamalean.Test.FullAttacker.Bridge.SigModel
+open Tamalean.Test.Textbook.DestructorConstructions.Bridge.SigModel
 
 /-- Each key is generated once, against the full attacker. -/
 theorem key_unique_full :
@@ -713,7 +713,7 @@ theorem lak_helpingSecrecy_full :
       (tamarinFormula All k #i. Create(k) @ #i ==> not (Ex #j. K(k) @ #j)) := by
   certify
 
-open Tamalean.Test.FullAttacker.Xor.XorSig in
+open Tamalean.Test.Textbook.DestructorConstructions.Xor.XorSig in
 /-- **Over xor with a ground equation**: in the model of `Xor.lean` that signs a sum, a message
 is signed under a key generated before, against the full attacker, through the model's criteria,
 normal deduction over xor among them, and its source table. -/
@@ -763,7 +763,7 @@ elab "fails_with " s:str t:tactic : tactic => do
 
 section StuckTerm
 
-open Tamalean.Test.FullAttacker.StuckTerm
+open Tamalean.Test.Textbook.DestructorConstructions.StuckTerm
 
 -- `fails_with` leaves the goal as it is, by design
 set_option linter.unusedTactic false in
@@ -813,19 +813,23 @@ end Spthy
 /-! ## Axioms -/
 
 /--
-info: 'Tamalean.Test.FullAttacker.Tactics.nonce_secrecy_full' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Test.Textbook.DestructorConstructions.Tactics.nonce_secrecy_full' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
 -/
 #guard_msgs in
 #print axioms nonce_secrecy_full
 
 /--
-info: 'Tamalean.Test.FullAttacker.Tactics.executable_full' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Test.Textbook.DestructorConstructions.Tactics.executable_full' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
 -/
 #guard_msgs in
 #print axioms executable_full
 
 /--
-info: 'Tamalean.Test.FullAttacker.Tactics.running_implies_fresh_all_traces' depends on axioms: [propext,
+info: 'Tamalean.Test.Textbook.DestructorConstructions.Tactics.running_implies_fresh_all_traces' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
 -/
@@ -833,11 +837,11 @@ info: 'Tamalean.Test.FullAttacker.Tactics.running_implies_fresh_all_traces' depe
 #print axioms running_implies_fresh_all_traces
 
 /--
-info: 'Tamalean.Test.FullAttacker.Tactics.spthy_noninjective_agreement_A_full' depends on axioms: [propext,
+info: 'Tamalean.Test.Textbook.DestructorConstructions.Tactics.spthy_noninjective_agreement_A_full' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
 -/
 #guard_msgs in
 #print axioms spthy_noninjective_agreement_A_full
 
-end Tamalean.Test.FullAttacker.Tactics
+end Tamalean.Test.Textbook.DestructorConstructions.Tactics

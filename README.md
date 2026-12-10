@@ -421,8 +421,7 @@ engine, and its other theorems are in a module of the same folder of the core,
 | `Theory/` | normalizers and their certificates, tables of variants, and groups |
 | `Normalized/` | traces over normal forms, registries, the constraint language, and witness traces |
 | `NonRedundant/` | redundancy criteria, the non-redundant traces, restrictions, and the bridge to them |
-| `FullAttacker/` | the attacker with a construction rule for every destructor, and the bridge to it |
-| `Textbook/` | the textbook attacker, the message deduction rules of Tamarin's publications (one knowledge fact, `K`, a rule that applies any function symbol, and one that takes unions apart), which Tamarin's implementation does not use (it splits knowledge into `KU` and `KD`), and its bridge to the split attacker's traces (core only) |
+| `Textbook/` | the textbook attacker, the message deduction rules of Tamarin's publications (one knowledge fact, `K`, a rule that applies any function symbol, and one that takes unions apart), which Tamarin's implementation does not use (it splits knowledge into `KU` and `KD`), and its bridge to the split attacker's traces; in `Textbook/DestructorConstructions/` (core only), the attacker with a construction rule for every destructor, and the bridge to it |
 | `Proof/` | plans, the plan checker and its reductions, closers and sources |
 | `Search/` | the untrusted search, the solved check, attack extraction, and the completeness statements |
 | `Tactics/` | `certify`, the step tactics, the plan-taking tactics and the source-table command |

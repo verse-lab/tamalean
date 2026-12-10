@@ -19,7 +19,7 @@ import Tamalean.Core.Search.GraphProgress
 import Tamalean.Core.Search.UnifiedFacts
 import Tamalean.Core.Search.EdgeMoves
 import Tamalean.Core.Search.CoveredSlots
-public import Tamalean.Core.FullAttacker.Instance
+public import Tamalean.Core.Textbook.DestructorConstructions.Instance
 public import Tamalean.Core.Search.SearchConcrete
 public import Tamalean.Core.Search.Invariants
 public import Tamalean.Core.Search.PremiseSources
@@ -72,7 +72,7 @@ import Tamalean.Core.Proof.Checker.NodeEqSound
 public import Tamalean.Core.Proof.Sources.SourceCasesSound
 import Tamalean.Core.Search.EagerMoves
 import Tamalean.Core.Proof.Checker.LeafPlanCheckerSound
-import Tamalean.Core.FullAttacker.Bridge
+import Tamalean.Core.Textbook.DestructorConstructions.Bridge
 import Tamalean.Core.Search.SubstituteShared
 
 /-!

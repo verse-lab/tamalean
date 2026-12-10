@@ -24,7 +24,7 @@ too.
 
 public section
 
-namespace Tamalean.Test.FullAttacker.Multiset
+namespace Tamalean.Test.Textbook.DestructorConstructions.Multiset
 
 open Tamalean.Core
 
@@ -85,9 +85,11 @@ end Multiset
 /-! ## Axioms -/
 
 /--
-info: 'Tamalean.Test.FullAttacker.Multiset.ms_key_secret_full' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Test.Textbook.DestructorConstructions.Multiset.ms_key_secret_full' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
 -/
 #guard_msgs in
 #print axioms ms_key_secret_full
 
-end Tamalean.Test.FullAttacker.Multiset
+end Tamalean.Test.Textbook.DestructorConstructions.Multiset

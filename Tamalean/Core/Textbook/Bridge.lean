@@ -1,7 +1,7 @@
 module
 
 public import Tamalean.Core.Textbook.Unions
-public import Tamalean.Core.FullAttacker.Bridge
+public import Tamalean.Core.Textbook.DestructorConstructions.Bridge
 public import Tamalean.Core.NonRedundant.Restrictions
 import Tamalean.Core.NonRedundant.TraceSurgery
 

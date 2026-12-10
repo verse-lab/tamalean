@@ -1,7 +1,7 @@
 module
 
 public import Tamalean.Core.NonRedundant.Restrictions
-public import Tamalean.Core.FullAttacker.Instance
+public import Tamalean.Core.Textbook.DestructorConstructions.Instance
 
 /-!
 # Reusing a lemma proved under restrictions

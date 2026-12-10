@@ -1,9 +1,9 @@
 module
 
-import Tamalean.Core.FullAttacker.Simulation
-import Tamalean.Core.FullAttacker.Inclusion
-public import Tamalean.Core.FullAttacker.Requirements
-public import Tamalean.Core.FullAttacker.Registry
+import Tamalean.Core.Textbook.DestructorConstructions.Simulation
+import Tamalean.Core.Textbook.DestructorConstructions.Inclusion
+public import Tamalean.Core.Textbook.DestructorConstructions.Requirements
+public import Tamalean.Core.Textbook.DestructorConstructions.Registry
 
 /-!
 # The bridge to the full attacker
@@ -37,7 +37,7 @@ constructors, only ground equations and a theory whose normalization commutes wi
 attacker's rules the only ones concluding knowledge, a closed walk from the top of every
 destructor equation, and where the attacker's knowledge comes from.  The models without an
 equational builtin meet it, with or without ground equations; MinimalPSK, `minimal.spthy` and a
-model with `builtins: signing` do (`Tamalean/Test/FullAttacker/Bridge.lean`).  A model over a
+model with `builtins: signing` do (`Tamalean/Test/Textbook/DestructorConstructions/Bridge.lean`).  A model over a
 builtin meets it once the builtin's law for the swap is proved.
 -/
 

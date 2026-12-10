@@ -10,7 +10,7 @@ meta import Tamalean.Examples.Minimal.CertifiedProofs
 /-!
 # The full attacker: the attacker that also applies destructors
 
-`GRuleRegistry.withDestructorConstructions` (`Tamalean/Core/FullAttacker/`) adds to a registry the
+`GRuleRegistry.withDestructorConstructions` (`Tamalean/Core/Textbook/DestructorConstructions/`) adds to a registry the
 construction rule of every destructor symbol, Tamarin's `c_sdec`, `c_fst`, …  What is checked here:
 
 * the full registry of MinimalPSK: the three rules it adds (`ku_fst`, `ku_snd`, `ku_sdec`) after
@@ -26,7 +26,7 @@ construction rule of every destructor symbol, Tamarin's `c_sdec`, `c_fst`, …  
 
 @[expose] public section
 
-namespace Tamalean.Test.FullAttacker
+namespace Tamalean.Test.Textbook.DestructorConstructions
 
 open Tamalean.Core
 
@@ -169,21 +169,27 @@ example : ¬ ModuloTheory.Holds registry.withDestructorConstructions neverReceiv
 end StuckTerm
 
 /--
-info: 'Tamalean.Test.FullAttacker.StuckTerm.receivesStuck_full' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Test.Textbook.DestructorConstructions.StuckTerm.receivesStuck_full' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
 -/
 #guard_msgs in
 #print axioms StuckTerm.receivesStuck_full
 
 /--
-info: 'Tamalean.Test.FullAttacker.StuckTerm.receives' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Test.Textbook.DestructorConstructions.StuckTerm.receives' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
 -/
 #guard_msgs in
 #print axioms StuckTerm.receives
 
 /--
-info: 'Tamalean.Test.FullAttacker.executable_full' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Test.Textbook.DestructorConstructions.executable_full' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
 -/
 #guard_msgs in
 #print axioms executable_full
 
-end Tamalean.Test.FullAttacker
+end Tamalean.Test.Textbook.DestructorConstructions

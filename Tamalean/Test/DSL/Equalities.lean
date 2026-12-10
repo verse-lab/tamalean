@@ -4,16 +4,16 @@ public import Tamalean.Test.Reuse.Lemmas
 meta import Tamalean.Test.Reuse.Lemmas
 import all Tamalean.Core
 import all Tamalean.Core.EngineNames
-import all Tamalean.Core.FullAttacker.Bridge
-import all Tamalean.Core.FullAttacker.Inclusion
-import all Tamalean.Core.FullAttacker.Instance
-import all Tamalean.Core.FullAttacker.Origin
-import all Tamalean.Core.FullAttacker.Registry
-import all Tamalean.Core.FullAttacker.RenamingInvarianceSound
-import all Tamalean.Core.FullAttacker.Requirements
-import all Tamalean.Core.FullAttacker.Simulation
-import all Tamalean.Core.FullAttacker.Swap
-import all Tamalean.Core.FullAttacker.Union
+import all Tamalean.Core.Textbook.DestructorConstructions.Bridge
+import all Tamalean.Core.Textbook.DestructorConstructions.Inclusion
+import all Tamalean.Core.Textbook.DestructorConstructions.Instance
+import all Tamalean.Core.Textbook.DestructorConstructions.Origin
+import all Tamalean.Core.Textbook.DestructorConstructions.Registry
+import all Tamalean.Core.Textbook.RenamingInvarianceSound
+import all Tamalean.Core.Textbook.DestructorConstructions.Requirements
+import all Tamalean.Core.Textbook.DestructorConstructions.Simulation
+import all Tamalean.Core.Textbook.DestructorConstructions.Swap
+import all Tamalean.Core.Textbook.DestructorConstructions.Union
 import all Tamalean.Core.ModuloE.EquationsSound
 import all Tamalean.Core.ModuloE.QuotientSemantics
 import all Tamalean.Core.NonRedundant.DeconstructionFirst
@@ -359,7 +359,7 @@ theorem running_same_step :
 guard, both sides fixed by the actions.  It mentions `KU`, and is reused: it is stated against the
 registry's attacker and proved over every trace, as `secrecy_KU` is
 (`Tamalean/Test/Reuse/Lemmas.lean`).  Restated over `K` it is a lemma against the full attacker,
-reused the same way (`secrecy_K_eq`, `Tamalean/Test/FullAttacker/Frontend.lean`). -/
+reused the same way (`secrecy_K_eq`, `Tamalean/Test/Textbook/DestructorConstructions/Frontend.lean`). -/
 theorem secrecy_KU_eq :
     ModuloTheory.Holds registry (tamarinFormula
       All A B s t #i #j. Secret(A, B, s) @ #i & KU(t) @ #j & s = t

@@ -123,7 +123,7 @@ example : Lemmas.equality =
 
 /-- `<=>` is both implications; `!KU` is the attacker's construction action, `K` its
 knowledge action.  A lemma on `KU` is read and stated as any other, against the full attacker;
-the tactics refuse it there (`Tamalean/Test/FullAttacker/Frontend.lean`). -/
+the tactics refuse it there (`Tamalean/Test/Textbook/DestructorConstructions/Frontend.lean`). -/
 example : Lemmas.iff =
     let ku : TraceFormula protocolSig := .exT ⟨1⟩ (.action (.KU (.func .h [.metaVar ⟨0⟩])) ⟨1⟩)
     let k : TraceFormula protocolSig := .exT ⟨1⟩ (.action (.K (.func .h [.metaVar ⟨0⟩])) ⟨1⟩)

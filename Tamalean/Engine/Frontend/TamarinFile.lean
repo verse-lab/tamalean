@@ -47,7 +47,7 @@ theory without restrictions, `reuse` is skipped, and a lemma is reused through `
 Both are **against the full attacker**, which applies every function symbol, destructors
 included, as Tamarin's attacker does (`registry.withDestructorConstructions`: the registry's
 rules followed by a construction rule for every destructor symbol,
-`Tamalean/Core/FullAttacker/Registry.lean`), and modulo the theory's equations.  The tactics
+`Tamalean/Core/Textbook/DestructorConstructions/Registry.lean`), and modulo the theory's equations.  The tactics
 search and check against the registry's attacker, and take a lemma there through the bridge
 (`ModuloTheory.holds_withDestructorConstructions_iff`), which applies to a formula whose value
 a stuck term cannot change (`TraceFormula.stuckInvariantB`).  Of its conditions, the checks

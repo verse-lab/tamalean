@@ -22,16 +22,16 @@ meta import Tamalean.Test.Reuse.Lemmas
 meta import Tamalean.Test.Checker.Chains
 import all Tamalean.Core
 import all Tamalean.Core.EngineNames
-import all Tamalean.Core.FullAttacker.Bridge
-import all Tamalean.Core.FullAttacker.Inclusion
-import all Tamalean.Core.FullAttacker.Instance
-import all Tamalean.Core.FullAttacker.Origin
-import all Tamalean.Core.FullAttacker.Registry
-import all Tamalean.Core.FullAttacker.RenamingInvarianceSound
-import all Tamalean.Core.FullAttacker.Requirements
-import all Tamalean.Core.FullAttacker.Simulation
-import all Tamalean.Core.FullAttacker.Swap
-import all Tamalean.Core.FullAttacker.Union
+import all Tamalean.Core.Textbook.DestructorConstructions.Bridge
+import all Tamalean.Core.Textbook.DestructorConstructions.Inclusion
+import all Tamalean.Core.Textbook.DestructorConstructions.Instance
+import all Tamalean.Core.Textbook.DestructorConstructions.Origin
+import all Tamalean.Core.Textbook.DestructorConstructions.Registry
+import all Tamalean.Core.Textbook.RenamingInvarianceSound
+import all Tamalean.Core.Textbook.DestructorConstructions.Requirements
+import all Tamalean.Core.Textbook.DestructorConstructions.Simulation
+import all Tamalean.Core.Textbook.DestructorConstructions.Swap
+import all Tamalean.Core.Textbook.DestructorConstructions.Union
 import all Tamalean.Core.ModuloE.EquationsSound
 import all Tamalean.Core.ModuloE.QuotientSemantics
 import all Tamalean.Core.NonRedundant.DeconstructionFirst
@@ -331,7 +331,7 @@ the frontend states, and what follows for the lemmas of the examples:
 
 public section
 
-namespace Tamalean.Test.FullAttacker.Frontend
+namespace Tamalean.Test.Textbook.DestructorConstructions.Frontend
 
 open Tamalean.Core Tamalean.Core.Refutation.Checker Tamalean.Core.Refutation.Interactive
 
@@ -715,19 +715,23 @@ end CaseStudies
 /-! ## Axioms -/
 
 /--
-info: 'Tamalean.Test.FullAttacker.Frontend.register_fresh_unique' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Test.Textbook.DestructorConstructions.Frontend.register_fresh_unique' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
 -/
 #guard_msgs in
 #print axioms register_fresh_unique
 
 /--
-info: 'Tamalean.Test.FullAttacker.Frontend.secrecy_K_ordered' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Test.Textbook.DestructorConstructions.Frontend.secrecy_K_ordered' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
 -/
 #guard_msgs in
 #print axioms secrecy_K_ordered
 
 /--
-info: 'Tamalean.Test.FullAttacker.Frontend.secrecy_K_ordered_honest' depends on axioms: [propext,
+info: 'Tamalean.Test.Textbook.DestructorConstructions.Frontend.secrecy_K_ordered_honest' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
 -/
@@ -735,13 +739,15 @@ info: 'Tamalean.Test.FullAttacker.Frontend.secrecy_K_ordered_honest' depends on 
 #print axioms secrecy_K_ordered_honest
 
 /--
-info: 'Tamalean.Test.FullAttacker.Frontend.secrecy_K_eq' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Test.Textbook.DestructorConstructions.Frontend.secrecy_K_eq' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
 -/
 #guard_msgs in
 #print axioms secrecy_K_eq
 
 /--
-info: 'Tamalean.Test.FullAttacker.Frontend.first_payload_pair_over_K_false' depends on axioms: [propext,
+info: 'Tamalean.Test.Textbook.DestructorConstructions.Frontend.first_payload_pair_over_K_false' depends on axioms: [propext,
  Classical.choice,
  Quot.sound]
 -/
@@ -758,7 +764,9 @@ run_meta do
       throwError "{thm} depends on {axioms}"
 
 /--
-info: 'Tamalean.Test.FullAttacker.Frontend.attacker_name_not_sent' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: 'Tamalean.Test.Textbook.DestructorConstructions.Frontend.attacker_name_not_sent' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
 -/
 #guard_msgs in
 #print axioms attacker_name_not_sent
@@ -805,4 +813,4 @@ info: 'Tamalean.Examples.Minimal.CertifiedProofs.nonce_secrecy' depends on axiom
 #guard_msgs in
 #print axioms Tamalean.Examples.Minimal.CertifiedProofs.nonce_secrecy
 
-end Tamalean.Test.FullAttacker.Frontend
+end Tamalean.Test.Textbook.DestructorConstructions.Frontend

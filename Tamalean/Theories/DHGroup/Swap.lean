@@ -1,7 +1,7 @@
 module
 
 public import Tamalean.Theories.DHGroup.Composable
-public import Tamalean.Core.FullAttacker.Requirements
+public import Tamalean.Core.Textbook.DestructorConstructions.Requirements
 import Tamalean.Theories.DHMonoid.NormalizeSpec
 
 /-!
