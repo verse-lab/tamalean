@@ -10,13 +10,14 @@ it.
 
 ## How to cite
 
-If you use Tamalean, please cite it as follows.
+If you use Tamalean, please cite [the paper](https://www.linardarquint.com/assets/publications/ArquintFengSergey26.pdf) as follows.
 
 ```bibtex
 @misc{tamalean,
   author = {Linard Arquint and Yueyang Feng and Ilya Sergey},
   title  = {Tamalean: Foundational Automation for Security Proofs},
-  year   = {2026}
+  year   = {2026},
+  url    = {https://www.linardarquint.com/assets/publications/ArquintFengSergey26.pdf}
 }
 ```
 
