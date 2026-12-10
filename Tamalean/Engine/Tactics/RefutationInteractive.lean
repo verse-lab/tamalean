@@ -1000,23 +1000,6 @@ partial def leafPlanE (sc : SymCtx) : Checker.LeafPlanD → MetaM Expr
       return mkAppN (mkConst ``LeafPlan.reduce)
         #[sc.sig, ← redE sc r, listE (mkApp (mkConst ``LeafPlan) sc.sig) cs]
 
-/-- The constraints `cs` that `keep` keeps, as a literal list, with the proof that it is a
-sublist of the literal list of `cs` (`List.Sublist`, built constructor by constructor, so the
-kernel checks it by matching). -/
-def sublistE (cTy : Expr) (cs : List Expr) (keep : List Bool) : MetaM (Expr × Expr) := do
-  let mut sub := mkApp (mkConst ``List.nil [Level.zero]) cTy
-  let mut full := mkApp (mkConst ``List.nil [Level.zero]) cTy
-  let mut pf := mkApp (mkConst ``List.Sublist.slnil [Level.zero]) cTy
-  for (c, k) in (cs.zip keep).reverse do
-    let full' := mkApp3 (mkConst ``List.cons [Level.zero]) cTy c full
-    if k then
-      pf := mkAppN (mkConst ``List.Sublist.cons_cons [Level.zero]) #[cTy, sub, full, c, pf]
-      sub := mkApp3 (mkConst ``List.cons [Level.zero]) cTy c sub
-    else
-      pf := mkAppN (mkConst ``List.Sublist.cons [Level.zero]) #[cTy, sub, full, c, pf]
-    full := full'
-  return (sub, pf)
-
 /-- The symbol tables of `registry`, for rebuilding what the search returns; `tacticName` names
 the tactic in errors.  The tables of a registry with a record (`registryRecord?`) start out
 evaluated. -/

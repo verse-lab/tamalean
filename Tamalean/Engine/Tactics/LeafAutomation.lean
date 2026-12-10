@@ -24,7 +24,9 @@ is the hypothesis context, and the solvers are `omega` and `grind`.
   `registry.frFromFresh` when the registry's evidence records it, the certificates of the
   merges and the ordering the criteria's evidence enables (on a leaf over non-redundant
   traces), the carrier's flags its laws over atoms read, and the facts of the registry's theory
-  when it has a lemma set (`Leaf.LeafTheory`, `theoryFacts`).
+  when it has a lemma set (`Leaf.LeafTheory`, `theoryFacts`).  The records of the existentials
+  the leaf opened (`Constraint.solved`) it leaves out first, through `Leaf.ctxRealized_sublist`:
+  the opening that wrote a record added the existential's instance to the leaf.
 * **The closer** (`closeRealized`) runs `omega`, then `grind` restricted to the translation
   lemmas of the proof library (the attribute `tamalean_leaf`) and the lemma sets of the
   registry's theory under a pinned configuration (`leafGrind`).  It is deterministic, has no
@@ -563,6 +565,25 @@ private def traceHypOf? (head : Name) : MetaM (Option Expr) := do
     if (← instantiateMVars d.type).isAppOf head then return some (.fvar d.fvarId)
   return none
 
+/-- The leaf `g : CtxRealized registry dt ctx → False` without the records of the existentials it
+opened (`Constraint.solved`): a goal for the literal sublist of its other constraints, from which
+`g` follows (`Leaf.ctxRealized_sublist`); `g` itself when it has no record.  A record is the
+search's bookkeeping: the opening that wrote it added the existential's instance, so it says
+nothing about the trace that the leaf's other constraints do not. -/
+private def withoutSolved (g : MVarId) : MetaM MVarId := g.withContext do
+  let (sig, registry, dt, lit) ← parseInteractiveGoal g
+  let cons := (← peelList lit).toList
+  let keep ← cons.mapM fun c => return !(← literal c).isAppOf ``Constraint.solved
+  if keep.all id then return g
+  let (sub, hsub) ← sublistE (mkApp (mkConst ``Constraint) sig) cons keep
+  let realized := fun (l : Expr) =>
+    mkAppN (mkConst `Tamalean.Core.Refutation.Checker.CtxRealized) #[sig, registry, dt, l]
+  let m ← mkFreshExprSyntheticOpaqueMVar (← mkArrow (realized sub) (mkConst ``False))
+  g.assign (← withLocalDeclD `h (realized lit) fun h => do
+    mkLambdaFVars #[h] (mkApp m (mkAppN (mkConst `Tamalean.Core.Refutation.Leaf.ctxRealized_sublist)
+      #[sig, registry, dt, sub, lit, hsub, h])))
+  return m.mvarId!
+
 /-- **The prelude**, on a goal `CtxRealized registry dt ctx → False` with a literal context
 `ctx = [c₀, …, cₙ]`: the goal `False`, with the valuations `nv` (of normal forms, `hnv`) and
 `iv`, the provider assignment `π` (of the trace, `hπ`), the constraints as hypotheses `h₀ … hₙ`
@@ -578,8 +599,13 @@ A leaf with nodes (`Constraint.node`) is realized item by item (`Leaf.items`,
 `Leaf.itemsRealized_elim`, with the leaf's `htr`): every node as the facts of its step
 (`Leaf.looseOf`), which the automation's lemmas are about, and every edge and every chain followed
 by the ordering of its two slots.  The items are computed by the kernel into a literal list, which
-is the leaf's items by evaluation, a node's facts once per cache. -/
+is the leaf's items by evaluation, a node's facts once per cache.
+
+The records of the existentials the leaf opened (`Constraint.solved`) are left out first
+(`withoutSolved`, through `Leaf.ctxRealized_sublist`): `h₀ … hₙ` are the leaf's other
+constraints, in their order. -/
 partial def realizeLeaf (cache : Cache) (g : MVarId) : MetaM MVarId := g.withContext do
+  let g ← withoutSolved g
   let (sig, registry, dt, lit) ← parseInteractiveGoal g
   let theory := mkApp2 (mkConst ``GRuleRegistry.theory) sig registry
   let cons ← peelList lit
@@ -896,7 +922,9 @@ def openLeafError (tactic : String) (what : MessageData) (realized : MVarId) : M
 /-- `realize` — turn the current leaf `CtxRealized registry dt ctx → False` into the goal `False`
 with its constraints as hypotheses `h0 …` over a valuation `nv` of normal forms and a valuation
 `iv` of time points (`realizeLeaf`), and the trace's hypotheses named (`dt`, `htr`, `hfu`,
-`hnonredundant`), for a proof by hand. -/
+`hnonredundant`), for a proof by hand.  The records of the existentials the leaf opened
+(`Constraint.solved`, which `chase` leaves) get no hypothesis: `h0 …` number the other
+constraints, in their order. -/
 syntax (name := realizeStx) "realize" : tactic
 
 /-- `grind_leaf` — close the current leaf `CtxRealized registry dt ctx → False` in Lean's context:

@@ -1628,4 +1628,21 @@ def parseInteractiveGoal (g : MVarId) : MetaM (Expr × Expr × Expr × Expr) := 
     return (args[0]!, args[1]!, args[2]!, args[3]!)
   throwError "expected the goal's hypothesis to be `CtxRealized …`, got{indentExpr dom}"
 
+/-- The constraints `cs` that `keep` keeps, as a literal list, with the proof that it is a
+sublist of the literal list of `cs` (`List.Sublist`, built constructor by constructor, so the
+kernel checks it by matching). -/
+def sublistE (cTy : Expr) (cs : List Expr) (keep : List Bool) : MetaM (Expr × Expr) := do
+  let mut sub := mkApp (mkConst ``List.nil [Level.zero]) cTy
+  let mut full := mkApp (mkConst ``List.nil [Level.zero]) cTy
+  let mut pf := mkApp (mkConst ``List.Sublist.slnil [Level.zero]) cTy
+  for (c, k) in (cs.zip keep).reverse do
+    let full' := mkApp3 (mkConst ``List.cons [Level.zero]) cTy c full
+    if k then
+      pf := mkAppN (mkConst ``List.Sublist.cons_cons [Level.zero]) #[cTy, sub, full, c, pf]
+      sub := mkApp3 (mkConst ``List.cons [Level.zero]) cTy c sub
+    else
+      pf := mkAppN (mkConst ``List.Sublist.cons [Level.zero]) #[cTy, sub, full, c, pf]
+    full := full'
+  return (sub, pf)
+
 end Tamalean.Core.Refutation.Interactive
