@@ -1,6 +1,7 @@
 module
 
 public import Tamalean.Engine.Theory.ExpRingNormalize
+public import Tamalean.Engine.Theory.Groups
 
 @[expose] public section
 
@@ -143,5 +144,13 @@ def eqs (S : Symbols TSig) : Equations TSig :=
 `DH-neutral` are never rewritten). -/
 @[noinline] def shapeGate (S : Symbols TSig) (f : TSig.FunSym) : Bool :=
   !decide (f = S.add) && !decide (f = S.neg) && !decide (f = S.mult) && !decide (f = S.exp)
+
+/-- The additive group of exponents: `add`, `neg` and `zero`, whose atoms are the monomials
+(`RTheory.groups`). -/
+def addGroup (S : Symbols TSig) : SymbolGroup TSig := ⟨S.add, some S.neg, S.zero⟩
+
+/-- The torsion-free groups: the additive group, the theory's only one
+(`RTheory.torsionFree`). -/
+@[noinline] def torsionFreeGate (_ : SymbolGroup TSig) : Bool := true
 
 end Tamalean.Theories.DHRing
