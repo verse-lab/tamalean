@@ -28,6 +28,7 @@ public import Tamalean.Core.Search.Invariant.TakersCover
 public import Tamalean.Core.Search.EquationMoves
 public import Tamalean.Core.Search.GroundProgress
 public import Tamalean.Core.Search.BaseProgress
+public import Tamalean.Core.Search.BaseGroupProgress
 import Tamalean.Core.Normalized.NodeNormalSound
 public import Tamalean.Core.Search.Invariant.SidesRecorded
 import Tamalean.Core.Search.Invariant.GuardedUniversals
@@ -2232,7 +2233,8 @@ inductive TraceResidual (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (l
 cases would answer (the hooks of `groundEquation_of_noMove`): one of the two kinds of equation
 that `equation_of_noMove` leaves, at a head in `B`, but the ones that the closers and the moves
 answer at an application the leaf marks irreducible (`baseMarkedSide`; the occurs check that
-looks inside such applications, `leafCloses_of_occursPairIn`).
+looks inside such applications, `leafCloses_of_occursPairIn`), and the ones that the search's
+moves in a group answer (`GroupLeft`, `groupLeft_of_step`, `groupLeft_of_occurs`).
 
 * **`step`**: an equation of the leaf that fails, between sides the definitions leave alone, that
   the checker does not decompose, whose heads do not clash, with a side at a head in `B`: over
@@ -2241,11 +2243,22 @@ looks inside such applications, `leafCloses_of_occursPairIn`).
   leaf marks irreducible that the closers or the decomposition read against the other
   (`MarkedSide`): no longer `exp(?0, ?1) = exp(?2, ?3)` with both applications irreducible,
   whose decomposition is a move, nor `exp(?0, ?1) = <?2, ?3>` or `exp(?0, ?1) = DH-neutral` with
-  `exp(?0, ?1)` irreducible, which the closer of irreducible applications closes.
+  `exp(?0, ?1)` irreducible, which the closer of irreducible applications closes.  Where a side
+  is headed by a symbol of a group the carrier records, the search's moves and closers in the
+  group leave the equation (`GroupLeft`, on the path's record `l.memo`): the counting closers do
+  not refute it, every pair of a sorted metavariable and an atom of its sort is apart in the leaf
+  or split on the path, no unsorted metavariable has coefficient `1` or `-1`, and in a
+  torsion-free group the search has no linear move, as in `<?0, ?1>·~1 = <?2, ?3>·~2`; no longer
+  `?0·~1 = ~2`, which the search solves for `?0`, `?0·?0 = ~1·~1`, whose root `?0 = ~1` is a
+  move, `?0·?0 = ~1`, which the count of `~1` refutes, nor `?0·?0·?2 = ~1` with `?2` sorted
+  fresh, where the search splits `?2` and `~1` into equal or apart.
 * **`occurs`**: the equation of a metavariable with a term at a head in `B` that has the
   metavariable inside, not below argument-wise heads and applications the leaf marks irreducible
-  only, so the occurs check does not close it: `?0 = ?0·?1`; no longer `?0 = exp('g', ?0)` with
-  `exp('g', ?0)` irreducible. -/
+  only, so the occurs check does not close it; no longer `?0 = exp('g', ?0)` with
+  `exp('g', ?0)` irreducible.  In the orientation the leaf has it, the search's moves in a group
+  leave it (`GroupLeft`): no longer `?0 = ?0·?1`, which the search solves for `?1`, nor
+  `?0 = ?0·?0`, which it solves for `?0`; still `?0 = inv(?0)` with `?0` unsorted, whose root,
+  `?0 = one`, the proof does not read, as a side is the root's metavariable. -/
 inductive BaseEquation (registry : GRuleRegistry Sig) (B : Sig.FunSym → Bool) (l : OpenLeaf Sig) :
     Prop where
   | step (p q : Sig.GTermPattern) : Constraint.eqTerm p q ∈ readCtx l.ctx →
@@ -2256,7 +2269,7 @@ inductive BaseEquation (registry : GRuleRegistry Sig) (B : Sig.FunSym → Bool) 
       HeadsClash registry l.ctx p q = false →
       (∃ f as, (p = .func f as ∨ q = .func f as) ∧ B f = true) →
       ¬ MarkedSide registry l.ctx p q → ¬ MarkedSide registry l.ctx q p →
-      BaseEquation registry B l
+      GroupLeft registry l.ctx l.memo p q → BaseEquation registry B l
   | occurs (m : TermMetaId) (R : Sig.GTermPattern) :
       (Constraint.eqTerm (.metaVar m) R ∈ readCtx l.ctx ∨
         Constraint.eqTerm R (.metaVar m) ∈ readCtx l.ctx) →
@@ -2267,7 +2280,12 @@ inductive BaseEquation (registry : GRuleRegistry Sig) (B : Sig.FunSym → Bool) 
       occursPairIn registry.theory.argwise
         ((irreducibleApps (readCtx l.ctx)).map (resolvedIn registry l.ctx)) (.metaVar m) R =
           false →
-      (∃ f as, R = .func f as ∧ B f = true) → BaseEquation registry B l
+      (∃ f as, R = .func f as ∧ B f = true) →
+      (Constraint.eqTerm (.metaVar m) R ∈ readCtx l.ctx →
+        GroupLeft registry l.ctx l.memo (.metaVar m) R) →
+      (Constraint.eqTerm R (.metaVar m) ∈ readCtx l.ctx →
+        GroupLeft registry l.ctx l.memo R (.metaVar m)) →
+      BaseEquation registry B l
 
 /-- **What the moves and closers leave of an equation an open leaf fails** (`equation_residual`),
 at a leaf without a move.  Where the search substitutes definitions, every equation that fails is
@@ -2295,7 +2313,19 @@ left.  Each case is one of these failing:
   applications reads or another such application, which the closer or the decomposition of the
   two answers (`MarkedSide`, `baseMarkedSide`: `exp(?0, ?1) = exp(?2, ?3)` with both
   irreducible); nor a metavariable below argument-wise heads and marked applications only, which
-  the occurs check closes.
+  the occurs check closes; nor an equation with a side headed by a group's symbol that the
+  counting closers refute, that has a sorted metavariable and an atom of its sort the leaf
+  neither equates nor keeps apart and the path has not split, which the search splits into equal
+  or apart, that the search solves for a metavariable of coefficient `±1`, or on which, in a
+  torsion-free group, it has a linear move (`GroupLeft`, `groupLeft_of_step`,
+  `groupLeft_of_occurs`: `?0·?0 = ~1`, `?0·?0·?2 = ~1` with `?2` sorted fresh, `?0·~1 = ~2`,
+  `?0 = ?0·?0`, `?0·?0 = ~1·~1`).  What stays at a group's heads: no unsorted metavariable of
+  coefficient `±1`, no linear move, counts that do not refute the equation, and two atoms that
+  are applications, as in `pk(?0)·?2·?2 = pk(?1)`, whose split of `pk(?0)` and `pk(?1)` into
+  equal or apart the search takes and the proof does not read yet (`splitGroupAtoms`); two atoms
+  of one sort that the path split already and the leaf neither equates nor keeps apart; and the
+  root of a side that is the metavariable (`?0 = inv(?0)`, whose root `?0 = one` the search
+  takes and the proof does not read yet).
 * **`ground`**: a case the moves and closers at the ground heads leave (`GroundResidual`): a side
   the path split already, or a metavariable inside a term at none of the base's heads that the
   search does not split, below a head that is neither argument-wise nor an application the leaf
@@ -2407,9 +2437,15 @@ structure CarrierGaps (registry : GRuleRegistry Sig) : Prop where
     irreducible, at a symbol with a table, against a name, an application of another
     argument-wise symbol, a closed term of another head or another marked application
     (`MarkedSide`: `exp(?0, ?1) = exp(?2, ?3)` with both irreducible, whose decomposition is a
-    move), nor a metavariable below argument-wise heads and marked applications only; a carrier
-    whose normalization makes a pattern without destructors larger has no description, and every
-    equation is here;
+    move), nor a metavariable below argument-wise heads and marked applications only, nor an
+    equation with a side headed by a group's symbol that the search's moves or closers in the
+    group answer (`GroupLeft`): the counting closers refute it (`?0·?0 = ~1`), the search splits
+    a sorted metavariable and an atom of its sort into equal or apart (`?0·?0·?2 = ~1` with `?2`
+    sorted fresh), solves it for a metavariable of coefficient `±1` (`?0·~1 = ~2`,
+    `?0 = ?0·?0`), or, in a torsion-free group, has a change of variables or a root
+    (`?0·?0 = ~1·~1`); still where two atoms are applications (`pk(?0)·?2·?2 = pk(?1)`); a
+    carrier whose normalization makes a pattern without destructors larger has no description,
+    and every equation is here;
   * `ground`: a case the moves and closers at the ground heads leave (`GroundResidual`): a side
     the path split already, a metavariable inside a term at none of the base's heads that the
     search does not split and below a head that is neither argument-wise nor an application the
@@ -2429,11 +2465,12 @@ structure CarrierGaps (registry : GRuleRegistry Sig) : Prop where
     renaming keeps at its head, so the pattern after the definitions is an open normal form
     (`CoveredModulo.substitutedResidual`).
   Over a carrier argument-wise at every constructor the field is proved
-  (`movesAt_equation_of_argwise`).  Discharged by progress at Diffie–Hellman's heads, the
-  linear moves in a group that is not torsion-free or where a coefficient does not divide another,
-  a path invariant for the splits at the ground heads with the occurs check below the heads the
-  leaf does not mark irreducible, and the moves at the residual cases of the normal-form
-  conditions. -/
+  (`movesAt_equation_of_argwise`).  Discharged by progress at Diffie–Hellman's heads (the split
+  of an exponentiation the leaf does not mark irreducible, the splits of two atoms of a group
+  equation that are applications), the linear moves in a group that is not torsion-free or where
+  a coefficient does not divide another, a path invariant for the splits at the ground heads with
+  the occurs check below the heads the leaf does not mark irreducible, and the moves at the
+  residual cases of the normal-form conditions. -/
   equation : ∀ {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig}
     {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
     {F : DeductionOrder.FreshRequirements registry R.deduction.deduction},
@@ -7480,10 +7517,12 @@ theorem groupUnsolved_of_noMove {registry : GRuleRegistry Sig} {D : CriteriaData
   rcases hde with rfl | rfl
   · refine acceptedMoves_ne_nil_of_groupSolution hsearch hL hsh hG har.1 har.2 hd
       (by simp [isDefinition, hxs]) (hopen _ _ rfl)
-      (by simp [hhd]) (List.mem_append_left _ hy) hys hfx hxy hsol.symm hm
+      (by simp [hhd]) (List.mem_append_left _ hy) hys (fun h' => absurd h' hfx)
+      (fun h' => absurd h' hxy) hsol.symm hm
   · refine acceptedMoves_ne_nil_of_groupSolution hsearch hL hsh hG har.1 har.2 hd
       (by simp [isDefinition, hxs]) (hopen _ _ rfl)
-      (by simp [hhd]) (List.mem_append_right _ hy) hys hxy hfx hsol hm
+      (by simp [hhd]) (List.mem_append_right _ hy) hys (fun h' => absurd h' hxy)
+      (fun h' => absurd h' hfx) hsol hm
 
 /-- **A sort condition an open leaf records and does not meet is a residual case, or the leaf has
 a move** (`SortResidual`), whichever condition the check reports first, over every carrier whose
@@ -8447,12 +8486,20 @@ theorem equation_residual {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
       by_cases hmq : MarkedSide registry l.ctx q p
       · exact baseMarkedSide hG hcovered hm hopen ho.invariant.shape hnorm (.inr hp)
           (by rw [equated_comm]; exact hne') hqr hpr (ih' (by omega)) hmq
-      exact (hnb (BaseEquation.step p q hp hne' hpr hqr hcs hc hB hmp hmq)).elim)
+      -- a side headed by a group's symbol: the search's moves in the group
+      have hgl := groupLeft_of_step hsearch F.construction.laws ho.reachable.bounds
+        ho.invariant.shape hm hopen hp hne' hpr hqr hcs
+      exact (hnb (BaseEquation.step p q hp hne' hpr hqr hcs hc hB hmp hmq hgl)).elim)
     (fun m R hin heq hmr hRr hne' _ hB => by
       -- the occurs check that looks inside the applications the leaf marks irreducible
       cases hc : occursPairIn registry.theory.argwise
           ((irreducibleApps (readCtx l.ctx)).map (resolvedIn registry l.ctx)) (.metaVar m) R
-      · exact (hnb (BaseEquation.occurs m R hin heq hmr hRr hne' hc hB)).elim
+      · -- a term headed by a group's symbol: the search's moves in the group
+        obtain ⟨f, as, rfl, hBf⟩ := hB
+        obtain ⟨hg₁, hg₂⟩ := groupLeft_of_occurs hsearch F.construction.laws ho.reachable.bounds
+          ho.invariant.shape hm hopen hin heq hmr hRr
+        exact (hnb (BaseEquation.occurs m _ hin heq hmr hRr hne' hc ⟨f, as, rfl, hBf⟩ hg₁
+          hg₂)).elim
       · exact absurd (leafCloses_of_occursPairIn hin hmr hRr hc) (by rw [hopen]; simp))
     EquationResidual.ground hcovered _ a b hab hne le_rfl
 

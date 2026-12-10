@@ -362,7 +362,8 @@ theorem acceptedMoves_ne_nil_of_nameTerm {registry : GRuleRegistry Sig}
 
 /-- **The metavariables the solution in a group leaves alone** (`groupEquationMoves`): those with
 a sort condition, and those the context's definitions identify with one. -/
-def groupSorted (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (m : TermMetaId) : Bool :=
+@[expose] def groupSorted (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (m : TermMetaId) :
+    Bool :=
   (closeUnderDefs (ctxDefs registry.theory ctx) ((ctxDefs registry.theory ctx).length + 1)
       (atomMetas ctx)).contains m ||
     match resolveN (ctxDefs registry.theory ctx) ((ctxDefs registry.theory ctx).length + 1)
@@ -443,6 +444,17 @@ theorem toNormal_eqTerm_metaVar (T : GTheory Sig) (y : TermMetaId) (t : Sig.GTer
   · refine ⟨t.normFree T [], ?_⟩
     simp [Constraint.eqTerm, NNFFormula.toNormal, FormulaAtom.toNormal, normNodeTerm_metaVar]
 
+/-- **The normal form of an equation whose left side is a metavariable has that left side, and a
+right side with no metavariable the right side lacks.** -/
+theorem toNormal_eqTerm_metaVar_metas (T : GTheory Sig) (y : TermMetaId) (t : Sig.GTermPattern) :
+    ∃ s, (Constraint.eqTerm (.metaVar y) t).toNormal T = Constraint.eqTerm (.metaVar y) s ∧
+      ∀ m ∈ s.metas, m ∈ t.metas := by
+  unfold Constraint.toNormal
+  split
+  · exact ⟨t, rfl, fun _ h => h⟩
+  · refine ⟨t.normFree T [], ?_, fun _ h => mem_metas_normFree T [] h⟩
+    simp [Constraint.eqTerm, NNFFormula.toNormal, FormulaAtom.toNormal, normNodeTerm_metaVar]
+
 /-- **Replacing an equation by a constraint that is not the equation changes the context.** -/
 theorem cons_filter_ne {ctx : Ctx Sig} {l r : Sig.GTermPattern} {a : Constraint Sig}
     (hlr : ∃ c ∈ ctx, isEquationOf l r c = true) (ha : isEquationOf l r a = false) :
@@ -510,7 +522,8 @@ symbols are no destructors) and the construction laws, the solution applies no d
 at its symbols' arities where the group's operation is binary and its inverse unary; the step
 accepts it, since `?y · t⁻¹` and `l · r⁻¹` are equal open terms in a commutative group
 (`openEq_divP_solution`); and its case, which replaces the equation by the definition of `?y`,
-differs from the context where neither side of the equation is `?y`. -/
+differs from the context where neither side of the equation is `?y`, or where a side that is `?y`
+has the other side mention `?y` (`?0 = ?0·?0`, solved by `?0 = one`), which `t` does not. -/
 theorem acceptedMoves_ne_nil_of_groupSolution {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig} {ctx : Ctx Sig} {memo : Memo Sig} {next : Supply}
     (hsearch : SearchFacts registry) (hL : registry.theory.ConstructionLaws)
@@ -522,7 +535,7 @@ theorem acceptedMoves_ne_nil_of_groupSolution {registry : GRuleRegistry Sig}
     (hopen : openEq registry.theory l r = false)
     (hhead : (G.headed l || G.headed r) = true)
     {y : TermMetaId} (hy : y ∈ l.metas ++ r.metas) (hys : groupSorted registry ctx y = false)
-    (hly : l ≠ .metaVar y) (hry : r ≠ .metaVar y)
+    (hly : l = .metaVar y → y ∈ r.metas) (hry : r = .metaVar y → y ∈ l.metas)
     (hsol : y ∉ (normPat registry.theory (G.divP (.func G.op [.metaVar y, r]) l)).metas ∨
       y ∉ (normPat registry.theory (G.divP (.func G.op [.metaVar y, l]) r)).metas) :
     acceptedMoves registry D ctx memo next ≠ [] := by
@@ -598,11 +611,19 @@ theorem acceptedMoves_ne_nil_of_groupSolution {registry : GRuleRegistry Sig}
     hcont, hexab, hck, Bool.not_false, Bool.and_self] at h
   split at h
   · rename_i heq
-    obtain ⟨s, hs⟩ := toNormal_eqTerm_metaVar registry.theory y t
+    obtain ⟨s, hs, hsm⟩ := toNormal_eqTerm_metaVar_metas registry.theory y t
     have hexab' : ∃ c ∈ ctx, isEquationOf a b c = true := List.any_eq_true.mp hexab
+    -- the definition is neither orientation of the equation: a side that is `?y` has the other
+    -- side mention `?y`, which `s` does not
+    have hsl : ∀ {u v : Sig.GTermPattern}, (u = .metaVar y → y ∈ v.metas) →
+        ¬ (GTermPattern.metaVar y = u ∧ s = v) := fun huv ⟨h₁, h₂⟩ =>
+      hsol' (hsm y (h₂ ▸ huv h₁.symm))
     refine cons_filter_ne hexab' (a := Constraint.eqTerm (.metaVar y) s) ?_ ?_
-    · rcases hab with h | h <;> cases h <;>
-        simp [isEquationOf, Constraint.eqTerm, Ne.symm hly, Ne.symm hry]
+    · rcases hab with h | h <;> cases h <;> unfold isEquationOf <;>
+        refine Bool.or_eq_false_iff.mpr ⟨beq_eq_false_iff_ne.mpr ?_, beq_eq_false_iff_ne.mpr ?_⟩ <;>
+        simp only [Constraint.eqTerm, ne_eq, Constraint.formula.injEq, NNFFormula.atom.injEq,
+          FormulaAtom.mEq.injEq, true_and] <;>
+        first | exact hsl hly | exact hsl hry
     · have := beq_iff_eq.mp heq
       simpa [Supply.case, hs] using this
   · cases h

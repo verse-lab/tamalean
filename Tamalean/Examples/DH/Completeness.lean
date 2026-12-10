@@ -25,7 +25,12 @@ the gaps that it reaches are WireGuard's:
 * `realized`: none (`not_realizedResidual`, `refined_not_realizedResidual`);
 * `equation`: `base`, an equation that fails at `exp`, `mult`, `inv`, `one` or `DH-neutral`
   (`equationResidual_cases`), though no longer between two exponentiations the leaf marks
-  irreducible, nor between a marked exponentiation and a pair (below); `ground`, the cases the moves and closers at `verify` and `true`
+  irreducible, nor between a marked exponentiation and a pair, nor one in the exponents that the
+  search solves for a metavariable (`?0·~1 = ~2`, `?0 = ?0·?0`), that has a root
+  (`?0·?0 = ~1·~1`), that the counting closers refute (`?0·?0 = ~1`), or where the search splits a
+  sorted metavariable and a name of its sort (`?0·?0·?2 = ~1` with `?2` sorted fresh) (below);
+  `ground`, the
+  cases the moves and closers at `verify` and `true`
   leave (`GroundResidual`), among them `?0 = <?1, inv(?0)>`, though no longer
   `?0 = <?1, exp(?0, ?3)>` (below); `sorted` and `coveredModulo`, through the residual cases of
   `sort`;
@@ -294,6 +299,179 @@ below argument-wise heads only does not fire (`occursPair`), but the one that lo
 applications closes the leaf (`occursClash`, `leafCloses_of_occursPairIn`). -/
 example : occursPair registry.theory.argwise (.metaVar ⟨0⟩) expG0 = false ∧
     occursClash registry (readCtx (occursLeaf expG0)) = true := by
+  decide +kernel
+
+/-- The exponents' group: `mult`, `inv`, `one`. -/
+def exponents : SymbolGroup protocolSig.toGTermSignature := ⟨.mult, some .inv, .one⟩
+
+/-- The carrier records one group, the exponents'. -/
+theorem groups_eq : registry.theory.groups = [exponents] := rfl
+
+/-- The pattern `?0·~1`. -/
+def mult0f1 : protocolSig.GTermPattern :=
+  .func .mult [.metaVar ⟨0⟩, .fresh 1]
+
+/-- The context with `?0·~1 = ~2`. -/
+def solveLeaf : Ctx protocolSig :=
+  [.eqTerm mult0f1 (.fresh 2)]
+
+/-- **An equation in the exponents with a metavariable of coefficient `1` is no residual case at
+Diffie–Hellman's heads** (`BaseEquation.step`).  `?0·~1 = ~2` fails, the checker does not
+decompose it, as the carrier is not argument-wise at `mult`, and the closers leave the leaf open
+(so the heads do not clash): the gap named it before.  But the search's moves in the group do not
+leave it (`GroupLeft`): `?0` cancels from the normal form of `?0·~2·(?0·~1)⁻¹`. -/
+example : equated registry (ctxDefs registry.theory (readCtx solveLeaf))
+      ((ctxDefs registry.theory (readCtx solveLeaf)).length + 1) mult0f1 (.fresh 2) = false ∧
+    checkDecomposeTermEqReduction registry (Supply.ofCtx solveLeaf) solveLeaf mult0f1 (.fresh 2) =
+      none ∧
+    leafCloses registry solveLeaf = false ∧
+    ¬ GroupLeft registry solveLeaf {} mult0f1 (.fresh 2) := by
+  refine ⟨by decide +kernel, by decide +kernel, by decide +kernel, fun h => ?_⟩
+  have := (h.2.2 exponents (by rw [groups_eq]; exact List.mem_singleton_self _) (by decide +kernel)
+    (by decide +kernel) (fun i hi => by cases hi; decide +kernel)).1 ⟨0⟩ (by decide +kernel)
+    (by decide +kernel)
+  revert this
+  decide +kernel
+
+/-- **So the leaf has a move**: the search's solution for `?0` (`groupSolveMove?`, the solution
+`?0 = ~2·~1⁻¹`). -/
+example : acceptedMoves registry {} solveLeaf {} ≠ [] := by
+  intro h
+  rw [AttackerMoves.acceptedMoves_eq_rankedMoves] at h
+  have hs : (groupSolveMove? registry solveLeaf (Supply.ofCtx solveLeaf)).isSome = true := by
+    decide +kernel
+  rw [groupSolveMove?_eq_none_of_rankedMoves h] at hs
+  cases hs
+
+/-- The pattern `?0·?0`. -/
+def mult00 : protocolSig.GTermPattern :=
+  .func .mult [.metaVar ⟨0⟩, .metaVar ⟨0⟩]
+
+/-- The pattern `~1·~1`. -/
+def multf1f1 : protocolSig.GTermPattern :=
+  .func .mult [.fresh 1, .fresh 1]
+
+/-- The context with `?0·?0 = ~1·~1`. -/
+def rootLeaf : Ctx protocolSig :=
+  [.eqTerm mult00 multf1f1]
+
+/-- **Nor is an equation whose linear move is a root**: in `?0·?0 = ~1·~1`, no metavariable has
+coefficient `1` or `-1`, but `?0`'s, `2`, divides `~1`'s, and the exponents' group is torsion-free,
+so the search has the root `?0 = ~1` (`linearMove`); the gap named the equation before. -/
+example : equated registry (ctxDefs registry.theory (readCtx rootLeaf))
+      ((ctxDefs registry.theory (readCtx rootLeaf)).length + 1) mult00 multf1f1 = false ∧
+    checkDecomposeTermEqReduction registry (Supply.ofCtx rootLeaf) rootLeaf mult00 multf1f1 =
+      none ∧
+    leafCloses registry rootLeaf = false ∧
+    ¬ GroupLeft registry rootLeaf {} mult00 multf1f1 := by
+  refine ⟨by decide +kernel, by decide +kernel, by decide +kernel, fun h => ?_⟩
+  have := (h.2.2 exponents (by rw [groups_eq]; exact List.mem_singleton_self _) (by decide +kernel)
+    (by decide +kernel) (fun i hi => by cases hi; decide +kernel)).2 (by decide +kernel)
+    (fun _ _ => ⟨(fun h => by cases h), (fun h => by cases h)⟩)
+  revert this
+  decide +kernel
+
+/-- **So the leaf has a move**: the root, among the linear moves and namings (`nameTermMove?`). -/
+example : acceptedMoves registry {} rootLeaf {} ≠ [] := by
+  intro h
+  rw [AttackerMoves.acceptedMoves_eq_rankedMoves] at h
+  have hs : (nameTermMove? registry rootLeaf (Supply.ofCtx rootLeaf)).isSome = true := by
+    decide +kernel
+  rw [nameTermMove?_eq_none_of_rankedMoves h] at hs
+  cases hs
+
+/-- The context with `?0 = ?0·?0`. -/
+def selfLeaf : Ctx protocolSig :=
+  [.eqTerm (.metaVar ⟨0⟩) mult00]
+
+/-- **Nor is a metavariable whose term in the group has it inside, where the search solves for
+it** (`BaseEquation.occurs`): in `?0 = ?0·?0`, `?0` is below `mult`, at which the carrier is not
+argument-wise, so the occurs check does not fire and the gap named the equation before; but `?0`
+has coefficient `-1` in `?0·(?0·?0)⁻¹`, and the search solves for it, `?0 = one`, whose case
+replaces the equation by another, since `?0·?0` mentions `?0` and `one` does not. -/
+example : occursPairIn registry.theory.argwise
+      ((irreducibleApps (readCtx selfLeaf)).map (resolvedIn registry selfLeaf)) (.metaVar ⟨0⟩)
+      mult00 = false ∧
+    equated registry (ctxDefs registry.theory (readCtx selfLeaf))
+      ((ctxDefs registry.theory (readCtx selfLeaf)).length + 1) (.metaVar ⟨0⟩) mult00 = false ∧
+    resolvedIn registry selfLeaf (.metaVar ⟨0⟩) = .metaVar ⟨0⟩ ∧
+    resolvedIn registry selfLeaf mult00 = mult00 ∧
+    leafCloses registry selfLeaf = false ∧
+    ¬ GroupLeft registry selfLeaf {} (.metaVar ⟨0⟩) mult00 := by
+  refine ⟨by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel,
+    by decide +kernel, fun h => ?_⟩
+  have := (h.2.2 exponents (by rw [groups_eq]; exact List.mem_singleton_self _) (by decide +kernel)
+    (by decide +kernel) (fun i hi => by cases hi; decide +kernel)).1 ⟨0⟩ (by decide +kernel)
+    (by decide +kernel)
+  revert this
+  decide +kernel
+
+/-- **So the leaf has a move**: the search's solution for `?0` (`groupSolveMove?`). -/
+example : acceptedMoves registry {} selfLeaf {} ≠ [] := by
+  intro h
+  rw [AttackerMoves.acceptedMoves_eq_rankedMoves] at h
+  have hs : (groupSolveMove? registry selfLeaf (Supply.ofCtx selfLeaf)).isSome = true := by
+    decide +kernel
+  rw [groupSolveMove?_eq_none_of_rankedMoves h] at hs
+  cases hs
+
+/-- The context with `?0·?0 = ~1`. -/
+def countLeaf : Ctx protocolSig :=
+  [.eqTerm mult00 (.fresh 1)]
+
+/-- **Nor is an equation the counting closers refute** (`CountedApart`): `?0·?0 = ~1` fails, the
+checker does not decompose it and its heads do not clash, so the gap named it before; but it
+counts `~1` once on the right and `?0` twice on the left, and `2` does not divide `1`, so the
+count test closes the leaf (`atomConflict`). -/
+example : equated registry (ctxDefs registry.theory (readCtx countLeaf))
+      ((ctxDefs registry.theory (readCtx countLeaf)).length + 1) mult00 (.fresh 1) = false ∧
+    checkDecomposeTermEqReduction registry (Supply.ofCtx countLeaf) countLeaf mult00 (.fresh 1) =
+      none ∧
+    HeadsClash registry countLeaf mult00 (.fresh 1) = false ∧
+    CountedApart registry (readCtx countLeaf) mult00 (.fresh 1) ∧
+    leafCloses registry countLeaf = true :=
+  ⟨by decide +kernel, by decide +kernel, by decide +kernel,
+    ⟨exponents, by rw [groups_eq]; exact List.mem_singleton_self _, .inr (by decide +kernel)⟩,
+    by decide +kernel⟩
+
+/-- The pattern `?0·?0·?2`. -/
+def mult002 : protocolSig.GTermPattern :=
+  .func .mult [mult00, .metaVar ⟨2⟩]
+
+/-- The context with `?0·?0·?2 = ~1` and `?2` sorted fresh. -/
+def splitLeaf : Ctx protocolSig :=
+  [.eqTerm mult002 (.fresh 1), .termCondition (.isFresh (.metaVar ⟨2⟩))]
+
+/-- **Nor is an equation with a sorted metavariable and a name of its sort among its atoms, which
+the leaf neither equates nor keeps apart** (`AtomsSettled`): in `?0·?0·?2 = ~1` with `?2` sorted
+fresh, `?2` is no metavariable the search solves for, `?0` has coefficient `2`, which does not
+divide `~1`'s, and the counts do not refute the equation, as `?2` may be `~1`; so the gap named it
+before.  But `?2` and `~1` are fresh, not equal open terms, not apart in the leaf, and the path has
+not split them. -/
+example : equated registry (ctxDefs registry.theory (readCtx splitLeaf))
+      ((ctxDefs registry.theory (readCtx splitLeaf)).length + 1) mult002 (.fresh 1) = false ∧
+    checkDecomposeTermEqReduction registry (Supply.ofCtx splitLeaf) splitLeaf mult002 (.fresh 1) =
+      none ∧
+    leafCloses registry splitLeaf = false ∧
+    ¬ GroupLeft registry splitLeaf {} mult002 (.fresh 1) := by
+  refine ⟨by decide +kernel, by decide +kernel, by decide +kernel, fun h => ?_⟩
+  have := h.2.1 exponents (by rw [groups_eq]; exact List.mem_singleton_self _) (by decide +kernel)
+    (.metaVar ⟨2⟩) (by decide +kernel) (.fresh 1) (by decide +kernel) (fun h => by cases h)
+    ⟨⟨2⟩, rfl⟩ (by decide +kernel) (by decide +kernel)
+  revert this
+  decide +kernel
+
+/-- **So the leaf has a move**: the split of `?2` and `~1` into equal or apart
+(`atomsSettled_of_noMove`, `splitGroupAtoms`), whose equal case leaves `?0·?0 = one` and whose
+apart case the count of `~1` closes. -/
+example : acceptedMoves registry {} splitLeaf {} ≠ [] := by
+  intro h
+  have := atomsSettled_of_noMove h (l := mult002) (r := .fresh 1) (List.mem_cons_self ..)
+    (by decide +kernel) (by decide +kernel) (by decide +kernel) exponents
+    (by rw [groups_eq]; exact List.mem_singleton_self _) (by decide +kernel)
+    (.metaVar ⟨2⟩) (by decide +kernel) (.fresh 1) (by decide +kernel) (fun h => by cases h)
+    ⟨⟨2⟩, rfl⟩ (by decide +kernel) (by decide +kernel)
+  revert this
   decide +kernel
 
 /-- **No sort condition is a residual case at another head** (`SortResidual.otherHead`): every
