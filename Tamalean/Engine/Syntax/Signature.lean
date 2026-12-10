@@ -91,7 +91,8 @@ inductive GFact (Sig : GProtocolSignature) where
   | Fr : Sig.GTerm → GFact Sig
   | KD : Sig.GTerm → GFact Sig
   | KU : Sig.GTerm → GFact Sig
-  /-- The knowledge of the textbook attacker (`Tamalean/Core/Textbook/`), Tamarin's `K`: one
+  /-- The knowledge of the textbook attacker (`Tamalean/Core/Textbook/`), the `K` of the message
+  deduction rules `MD` of Tamarin's publications (Tamarin's implementation has no such fact): one
   persistent fact for everything the attacker knows.  The split attacker of the lower layers
   never has it: its knowledge is `KD` and `KU`. -/
   | K : Sig.GTerm → GFact Sig

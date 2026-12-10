@@ -25,8 +25,9 @@ The textbook attacker has one knowledge fact, `K`, and applies any function symb
 attacker that is neither one of the shared ones nor a construction rule is derived by applications
 and at most one equation of the model (`TextbookAttacker.okB`, decided by the kernel).  The
 models without an equational builtin, with ground equations, over Diffie-Hellman, over xor and
-over multiset union meet it; over a union the textbook attacker takes a union apart, as Tamarin's
-`d_union` does, and the model meets the union laws too (`TextbookAttacker.UnionRequirements`).
+over multiset union meet it; over a union the textbook attacker takes a union apart, as the split
+attacker's `d_union` does over `KD`, and the model meets the union laws too
+(`TextbookAttacker.UnionRequirements`).
 Lemmas proved on the bridge's internal step with a construction rule for every destructor
 (`GRuleRegistry.withDestructorConstructions`, where the reader states them today) then hold
 against the textbook attacker, and the other way round (`ModuloTheory.holds_textbook_iff`).
@@ -178,10 +179,11 @@ end Xor
 /-! ## Multiset union
 
 The split attacker's `d_mun` takes a part out of a union whose `KD` it has; the textbook attacker
-takes a part out of a union he knows, `[K(x ++ y)] --> [K(x)]` (`TextbookAttacker.takeApart`, as
-Tamarin's `d_union`).  The simulation of the textbook attacker by the full attacker needs the
-union laws (`TextbookAttacker.UnionRequirements`): the decided part, the normalizer read through
-the destructor equations, the union a union of the carrier, and a theory that does not cancel. -/
+takes a part out of a union he knows, `[K(x ++ y)] --> [K(x)]` (`TextbookAttacker.takeApart`,
+`d_union` over `K`).  The simulation of the textbook attacker by the full attacker
+needs the union laws (`TextbookAttacker.UnionRequirements`): the decided part, the normalizer read
+through the destructor equations, the union a union of the carrier, and a theory that does not
+cancel. -/
 
 section Multiset
 
@@ -304,9 +306,10 @@ end OtherUnions
 
 /-! ## Tamarin's attack over a union, against the textbook attacker
 
-`union_gap.spthy`: the attacker receives `~s ++ 'a'` and takes `~s` out of the union, so Tamarin
-falsifies `secret_s`.  The attack is a trace of the full registry (`secret_s_attack`), so a trace
-of the textbook registry has the same labels, and the lemma does not hold there either. -/
+`union_gap.spthy`: the attacker receives `~s ++ 'a'` and takes `~s` out of the union by `d_union`,
+so Tamarin's implementation falsifies `secret_s`.  The attack is a trace of the full registry
+(`secret_s_attack`), so a trace of the textbook registry has the same labels, and the lemma does not
+hold there either: the textbook attacker takes `~s` out by its rule that takes a union apart. -/
 
 section UnionGap
 

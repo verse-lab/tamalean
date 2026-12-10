@@ -439,11 +439,16 @@ the elements of a known union are known before it, and the checker and the searc
   the search (§3.2). So `certify` finds Tamarin's attack on `secret_s` of `union_gap.spthy`.
 
 **The textbook attacker, the top layer.** Tamalean's semantics has three layers. At the top is the
-textbook attacker (`GRuleRegistry.textbook`, `Tamalean/Core/Textbook/`): one knowledge fact `K`,
-the rules that receive and send messages and know public and own fresh names, and a rule that
-applies any function symbol to known messages, as in the message deduction rules of Tamarin's
-semantics; over multiset union also Tamarin's `d_union`, `[K(x ++ y)] --> [K(x)]`, which takes a
-union apart. In the middle are the traces of the split attacker (`KU` and `KD`) over normal forms,
+textbook attacker (`GRuleRegistry.textbook`, `Tamalean/Core/Textbook/`), the attacker of the
+message deduction rules `MD` of Tamarin's publications (Schmidt, Meier, Cremers, Basin, CSF 2012):
+one knowledge fact `K`, the rules that receive and send messages and know public and own fresh
+names, a rule that applies any function symbol to known messages, and over multiset union a rule
+that takes a union apart, `[K(x ++ y)] --> [K(x)]`. The rules of CSF 2012 have no union, and so no
+such rule; it only makes the attacker stronger. Tamarin's implementation does not use these rules:
+it has no fact `K`, and splits the attacker's knowledge into `KU` and `KD`, the split attacker of
+the middle layer (whose `d_union`, `[!KD(x ++ y)] --> [!KD(x)]`, takes a union apart); `K(x)` is
+there only the action of its `isend`, `[!KU(x)] --[K(x)]-> [In(x)]`, the action lemmas read. In
+the middle are the traces of the split attacker (`KU` and `KD`) over normal forms,
 the attacker the prover searches; at the bottom the non-redundant traces. The bridge from the top
 layer to the middle one passes through two internal steps: the split attacker with a construction
 rule for every destructor (`GRuleRegistry.withDestructorConstructions`, below), and the traces
