@@ -281,12 +281,23 @@ each entry (`SourceEntry`) is one graph source (`SourceEntry.graphSources`).
 **The exposure analysis** (`Exposure.graphSource`) is a graph source that an invariant proves
 (`exposure_origin`). It answers `KU(t)` at a slot without a node with the step that logs it and
 the step that output the name. The frontend registers it for models over multiset union
-(`emitExposureSources`). Over a certified theory with a model's equations its certificate over
-every trace needs only the theory's layer-atom law (`Exposure.graphSource_extendsOn_theoryOpen`),
-also where the carrier collapses applications to names (Diffie–Hellman, xor); such a model
-registers it by hand, with the analysis's table checked by the kernel
-(`Tamalean/Test/Sources/FreshNamesAllTraces.lean`). Its open table opens every argument of a
-symbol of the theory, so a name output only as an exponent (`'g'^~x`) has that output as a case.
+(`emitExposureSources`), and, over every trace, for every model whose theory has a layer-atom
+law: Diffie–Hellman, xor and no equational builtin (`emitTheoryExposureSource`), after the source
+tables over every trace where the model has them, so a `KU` of a fresh name that both answer takes
+the table's entry. Its certificate over every trace needs only the theory's layer-atom law
+(`Exposure.graphSource_extendsOn_theoryNorm`), also where the carrier collapses applications to
+names (Diffie–Hellman, xor). The frontend emits the analysis's table with the protocol fact
+positions each entry followed, and the kernel checks the table at those positions when the model is
+elaborated (`emitExposureTable`, `Exposure.tableValidAt`): the proofs need the positions closed,
+which the check tests, not the greatest closed set that the compiled analysis computes, so the
+kernel does not compute that fixpoint again (about 1 s of kernel time on WireGuard's model, where
+computing it took 8 s; the model elaborates about 1 s slower than without the source, with the
+same memory). Under the criteria
+these models read their source tables alone, which the completeness statements are about; with
+the source after the tables `certify`'s plans on `dh.spthy` are the same, and with it in front of
+them they grow and `forward_secrecy` runs out of fuel. Its open table opens every argument of a symbol of the
+theory, so a name output only as an exponent (`'g'^~x`) has that output as a case
+(`Tamalean/Test/Sources/FreshNamesAllTraces.lean`).
 
 **Tables refined by lemmas.** An entry may start with proved lemmas in front, its seeds
 (`SourceEntry.seeds`), whose theorems its certificate cites. `source_table with [thm]`, placed after
@@ -340,8 +351,8 @@ Limits of the tables:
   its sources with its sources lemmas.
 - **Equational theories.** Under Diffie–Hellman, xor and multiset union the deconstruction rules
   multiply the chains up to the bound, so a table exists only where normal deduction is among the
-  criteria: under Diffie–Hellman and xor for the criteria, none over every trace. Multiset union
-  gets the exposure analysis (§1.4). A destructor layer with ground equations (`builtins: signing`)
+  criteria: under Diffie–Hellman and xor for the criteria, none over every trace, where these
+  models get the exposure analysis (§1.4). Multiset union gets the exposure analysis too. A destructor layer with ground equations (`builtins: signing`)
   gets its whole table (`GTheory.structuralOrGroundLayerB`).
 - **Goals.** Entries are for `KU` of a constructor application or a fresh name; none for a
   destructor, and none for `mult`, `inv`, `⊕` or multiset union (`Search.groupSymbols`): no use
@@ -365,11 +376,12 @@ Limits of the tables:
   reader ignores `[sources]`, so this line is written by hand. The refined entries have Tamarin's
   refined cases, except nine for `exp` where Tamarin has 166 with its variants unfolded
   (`Tamalean/Test/Sources/RefinedEntry.lean`), and keep open the premises of the steps the
-  refinement adds (`Setup_Bob`), which Tamarin solves. Over every trace there is no table; with
-  the exposure analysis registered by hand and a signature source proved by hand,
+  refinement adds (`Setup_Bob`), which Tamarin solves. Over every trace there is no table; the
+  frontend registers the exposure analysis, and with a signature source proved by hand
   `certify_all_traces` proves `ni_agreement_init` and `i_agreement_init`
   (`Tamalean/Test/Sources/FreshNamesAllTraces.lean`).
-- **xor (LAK06)**: a table for the criteria (`KU(h(?0))` and a fresh name), none over every trace.
+- **xor (LAK06)**: a table for the criteria (`KU(h(?0))` and a fresh name), the exposure analysis
+  over every trace.
   The exposure analysis is the invariant of the hand proof of `noninjectiveagreementTAG`
   (`Examples/Xor/Secrecy.lean`), which `certify by_induction` does not prove: it stops at an occurs
   check through the xor group.
@@ -1555,8 +1567,8 @@ so in an info. The criteria, eager splitting and default sources per model:
 
 | Model (with or without ground equations) | criteria | eager splitting | default sources (§2) |
 |---|---|---|---|
-| no equational builtin | the set; error if a rule takes a variable only from below a ground equation's head | ✓ | derived from the registry |
-| Diffie-Hellman or xor | the set; error if a rule fails the multiplication restriction (Diffie-Hellman), or takes a variable only from below a theory symbol, a destructor or a ground equation's head | ✓ | a source table for the traces the criteria keep, none over every trace |
+| no equational builtin | the set; error if a rule takes a variable only from below a ground equation's head | ✓ | derived from the registry; over every trace, the exposure analysis after them |
+| Diffie-Hellman or xor | the set; error if a rule fails the multiplication restriction (Diffie-Hellman), or takes a variable only from below a theory symbol, a destructor or a ground equation's head | ✓ | a source table for the traces the criteria keep; the exposure analysis over every trace |
 | multiset union | one element out, union elements, pairing, the merges; fresh names unless a rule takes a variable only from below a ground equation's head | ✓, of pairs and unions | the exposure analysis's |
 
 The criteria in turn (a criterion's *forbidden pattern* closes a branch no non-redundant trace

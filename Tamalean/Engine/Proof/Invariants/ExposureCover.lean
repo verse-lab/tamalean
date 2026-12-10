@@ -45,7 +45,10 @@ An exposing conclusion exposes `~n` in the value of some metavariable at a **sit
 The facts followed are the attacker's (`KU`, `KD`, `In`, `Out`) and the positions of protocol
 facts that never carry an exposing value (`cleanPositions`, a greatest fixpoint), so that
 state-carried public names and other rules' nonces do not become terminal.  The check that
-every site is classified (`coverCheck`) is decided when the source is used.
+every site is classified (`coverCheck`) is what the proofs read; it also checks that the
+positions followed are closed, the one property of them the proofs need.  So a model computes
+the analysis once, with compiled code, and the kernel checks its result at the positions it
+followed, given as data (`entryValidAt`), without computing the fixpoint again.
 
 ## Through a union
 
@@ -310,7 +313,8 @@ def cleanIter : Nat → List (Sig.FactSym × Nat) → List (Sig.FactSym × Nat)
 
 /-- **The clean positions**: the greatest set of protocol fact positions that only ever
 receive values exposing no name of `Rs`'s class, as far as the site analysis can tell.
-(Untrusted: `coverCheck` re-checks the result.) -/
+(Untrusted: `coverCheck` re-checks that the result is closed, which is all the proofs need of
+it; the greatest closed set has the fewest terminal sites.) -/
 def cleanPositions : List (Sig.FactSym × Nat) :=
   let all := protoPositions rules
   cleanIter argw opn unions Rs rules (all.length + 1) all
@@ -329,31 +333,73 @@ def ruleAtSlot? (ctx : Ctx Sig) (slot : TimeMetaId) : Option (GLawfulProtocolRul
 
 The analysis depends on the registry and on the rule that consumed the name, not on the
 query's context, so a model can compute it once (Tamarin's precomputed sources): one entry
-per registering rule, checked by `decide` (`entryValid`) where the model states it. -/
+per registering rule.  What the proofs read of a table is that every entry is the analysis's at
+some positions (`TableValid`): its cover check passes with them followed, and its sites are the
+terminal ones.  A table written by hand is checked by `decide` with the positions computed
+(`entryValid`).  A table the frontend emits comes with the positions the compiled analysis
+followed, as data (`exposureAnalysis`), and the kernel checks the entries at them
+(`tableValidAt`): the cover check needs the positions closed, not greatest, so the kernel does
+not compute the fixpoint again. -/
 
 /-- The analysis for the names one rule consumes: its terminal sites. -/
 structure ExposureEntry (Sig : GProtocolSignature) where
   rule : GLawfulProtocolRule Sig
   sites : List (GLawfulProtocolRule Sig × Sig.GTermPattern × TermMetaId)
 
-/-- An entry is the analysis': its check passes, and its sites are the terminal ones. -/
-def entryValid (argw : Sig.FunSym → Bool) (opn : OpenTable Sig) (unions : List Sig.FunSym)
-    (rules : List (GLawfulProtocolRule Sig)) (e : ExposureEntry Sig) : Bool :=
-  let P := cleanPositions argw opn unions e.rule rules
+/-- **An entry is the analysis's at the protocol fact positions `P`**: its cover check passes
+with `P` followed, and its sites are the terminal ones.  The check passes only where `P` is
+closed: a position of `P` that a rule's conclusion fills with a value that may expose the name is
+a terminal site of a protocol fact, which the check rejects.  The proofs need no more of `P`;
+the greatest closed set, `cleanPositions`, gives the fewest terminal sites. -/
+def entryValidAt (argw : Sig.FunSym → Bool) (opn : OpenTable Sig) (unions : List Sig.FunSym)
+    (rules : List (GLawfulProtocolRule Sig)) (P : List (Sig.FactSym × Nat))
+    (e : ExposureEntry Sig) : Bool :=
   coverCheck argw opn unions P e.rule rules &&
     decide (e.sites = terminalSites argw opn unions P e.rule rules)
 
-/-- Compute the table: an entry for every non-attacker rule consuming an `Fr` fact whose
-analysis checks. -/
-def exposureTable (argw : Sig.FunSym → Bool) (opn : OpenTable Sig) (unions : List Sig.FunSym)
-    (rules : List (GLawfulProtocolRule Sig)) : List (ExposureEntry Sig) :=
+/-- An entry is the analysis's: valid at the clean positions of its rule, which this check
+computes. -/
+def entryValid (argw : Sig.FunSym → Bool) (opn : OpenTable Sig) (unions : List Sig.FunSym)
+    (rules : List (GLawfulProtocolRule Sig)) (e : ExposureEntry Sig) : Bool :=
+  entryValidAt argw opn unions rules (cleanPositions argw opn unions e.rule rules) e
+
+/-- **The check of a table with the positions each entry's analysis followed**, `Ps`, one list
+per entry, in the table's order: every entry is valid at its positions (`entryValidAt`).  The
+positions are untrusted data; the check needs them closed only, so it does not compute the
+fixpoint that produced them. -/
+def tableValidAt (argw : Sig.FunSym → Bool) (opn : OpenTable Sig) (unions : List Sig.FunSym)
+    (rules : List (GLawfulProtocolRule Sig)) :
+    List (ExposureEntry Sig) → List (List (Sig.FactSym × Nat)) → Bool
+  | [], [] => true
+  | e :: es, P :: Ps =>
+      entryValidAt argw opn unions rules P e && tableValidAt argw opn unions rules es Ps
+  | _, _ => false
+
+/-- **What the proofs read of a table**: every entry is the analysis's at some positions
+(`entryValidAt`).  A table checked with its positions computed (`entryValid`) or given
+(`tableValidAt`) has it (`TableValid.of_entryValid`, `TableValid.of_tableValidAt`). -/
+def TableValid (argw : Sig.FunSym → Bool) (opn : OpenTable Sig) (unions : List Sig.FunSym)
+    (rules : List (GLawfulProtocolRule Sig)) (table : List (ExposureEntry Sig)) : Prop :=
+  ∀ e ∈ table, ∃ P, entryValidAt argw opn unions rules P e = true
+
+/-- **The analysis**: for every non-attacker rule consuming an `Fr` fact whose check passes, its
+entry and the positions it followed (`cleanPositions`), which the check of an emitted table reads
+(`tableValidAt`). -/
+def exposureAnalysis (argw : Sig.FunSym → Bool) (opn : OpenTable Sig) (unions : List Sig.FunSym)
+    (rules : List (GLawfulProtocolRule Sig)) :
+    List (ExposureEntry Sig × List (Sig.FactSym × Nat)) :=
   (rules.filter fun R => R.rule.premises.any fun F => match F with
     | .Fr _ => true
     | _ => false).filterMap fun R =>
       let P := cleanPositions argw opn unions R rules
       if coverCheck argw opn unions P R rules then
-        some ⟨R, terminalSites argw opn unions P R rules⟩
+        some (⟨R, terminalSites argw opn unions P R rules⟩, P)
       else none
+
+/-- Compute the table: the analysis's entries. -/
+def exposureTable (argw : Sig.FunSym → Bool) (opn : OpenTable Sig) (unions : List Sig.FunSym)
+    (rules : List (GLawfulProtocolRule Sig)) : List (ExposureEntry Sig) :=
+  (exposureAnalysis argw opn unions rules).map (·.1)
 
 /-! ## The analysis as a graph source -/
 

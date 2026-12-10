@@ -113,12 +113,20 @@ example : ∀ f, registry_exposureArgwise f = registry.theory.argwise f := by
 example : ArgwiseExposure registry.theory registry_exposureArgwise registry_exposureOpen :=
   registry_argwiseExposure
 
-/-- The table is the analysis's, which the kernel checked when the model was read… -/
-example : registry_exposureTable.all
-    (entryValid registry_exposureArgwise registry_exposureOpen unionSymbols registry.rules) =
-      true := registry_exposureTable_valid
+/-- The table is the analysis's, which the kernel checked when the model was read, at the
+positions the analysis followed, which the frontend emitted with it… -/
+example : TableValid registry_exposureArgwise registry_exposureOpen unionSymbols registry.rules
+    registry_exposureTable := registry_exposureTable_valid
 
-/-- …and the analysis's own computation gives it. -/
+example : tableValidAt registry_exposureArgwise registry_exposureOpen unionSymbols registry.rules
+    registry_exposureTable registry_exposureFollowed = true := by decide +kernel
+
+/-- …which are the clean positions the analysis computes… -/
+example : registry_exposureFollowed = registry_exposureTable.map (fun e =>
+    cleanPositions registry_exposureArgwise registry_exposureOpen unionSymbols e.rule
+      registry.rules) := by decide +kernel
+
+/-- …and the analysis's own computation gives the table. -/
 example : (exposureTable registry_exposureArgwise registry_exposureOpen unionSymbols
       registry.rules).map (fun e => (e.rule, e.sites)) =
     registry_exposureTable.map (fun e => (e.rule, e.sites)) := by decide +kernel

@@ -100,8 +100,8 @@ theorem secrecy_invariant {dt : GDetailedTrace protocolSig} (htr : registry.Deta
   have key := fun {s : GState protocolSig} (hpre : GSteps registry initialState (dt.take p) s) =>
     Exposure.entry_secret registry ExposureLaw.xorOpen ExposureLaw.law
       (Exposure.argwiseExposure_argwise _ _) ExposureLaw.noUnion
-      ExposureLaw.consts ExposureLaw.payload registry_frFromFresh ExposureLaw.table_valid
-      (e := ⟨setup, []⟩) (by simp [ExposureLaw.table]) rfl htr hfu his hrule hfr p hpre hexp
+      ExposureLaw.consts ExposureLaw.payload registry_frFromFresh
+      (.of_entryValid ExposureLaw.table_valid) (e := ⟨setup, []⟩) (by simp [ExposureLaw.table]) rfl htr hfu his hrule hfr p hpre hexp
   rcases hK with ⟨s, hpre, hKU⟩ | ⟨s, hpre, hKD⟩
   · exact (key hpre).1 hKU
   · exact (key hpre).2 hKD
