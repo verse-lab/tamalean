@@ -2,6 +2,7 @@ module
 
 public import Tamalean.Theories.ACU
 public import Tamalean.Theories.DHGroup
+public import Tamalean.Theories.DHModule
 public import Tamalean.Theories.DHMonoid
 public import Tamalean.Theories.DHRing
 public import Tamalean.Theories.ExpRing
