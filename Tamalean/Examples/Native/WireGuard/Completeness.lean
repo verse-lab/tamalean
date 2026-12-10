@@ -382,6 +382,82 @@ example : NormalConditions registry.theory pairInvLeaf ∧
   subst hc
   rfl
 
+/-- The pattern `exp(?0, ?1)`. -/
+def exp01 : protocolSig.GTermPattern :=
+  .func .exp [.metaVar ⟨0⟩, .metaVar ⟨1⟩]
+
+/-- The pattern `exp(?2, ?3)`. -/
+def exp23 : protocolSig.GTermPattern :=
+  .func .exp [.metaVar ⟨2⟩, .metaVar ⟨3⟩]
+
+/-- The context with `exp(?0, ?1)` and `exp(?2, ?3)` irreducible and `exp(?0, ?1) = exp(?2, ?3)`:
+the case of the two splits of the equation by the variants of its sides that keeps both
+applications. -/
+def markedLeaf : Ctx protocolSig :=
+  [.irreducible exp01, .irreducible exp23, .eqTerm exp01 exp23]
+
+/-- **Two exponentiations the leaf marks irreducible are no residual case at Diffie–Hellman's
+heads** (`BaseEquation.step`).  The equation fails, the checker does not decompose it, as the
+carrier is not argument-wise at `exp`, and the closers leave the leaf open (so the heads do not
+clash, `leafCloses_of_headsClash`): the gap named it before.  But each side is an application the
+leaf marks irreducible, read against the other (`MarkedSide`). -/
+example : equated registry (ctxDefs registry.theory (readCtx markedLeaf))
+      ((ctxDefs registry.theory (readCtx markedLeaf)).length + 1) exp01 exp23 = false ∧
+    checkDecomposeTermEqReduction registry (Supply.ofCtx markedLeaf) markedLeaf exp01 exp23 =
+      none ∧
+    leafCloses registry markedLeaf = false ∧
+    MarkedSide registry markedLeaf exp01 exp23 :=
+  ⟨by decide +kernel, by decide +kernel, by decide +kernel, Fun.exp, [.metaVar ⟨0⟩, .metaVar ⟨1⟩],
+    by decide +kernel, by decide +kernel, by decide +kernel,
+    .inr (.inr ⟨Fun.exp, [.metaVar ⟨2⟩, .metaVar ⟨3⟩], by decide +kernel, by decide +kernel⟩)⟩
+
+/-- **So the leaf has a move** (`acceptedMoves`): the search proposes the decomposition of the two
+applications (`irreducibleEq_mem_variantEquationMoves`) and accepts it (`searchAccept`). -/
+example : acceptedMoves registry {} markedLeaf {} ≠ [] := by
+  have hacc : (searchAccept registry {} (Supply.ofCtx markedLeaf) markedLeaf
+      (.irreducibleEq exp01 exp23 exp01 exp23)).isSome = true := by
+    decide +kernel
+  have htab : (variantsOf registry.theory .exp 2).isSome = true := by decide +kernel
+  obtain ⟨m, hm⟩ := Option.isSome_iff_exists.mp hacc
+  refine acceptedMoves_ne_nil_of_variantEquation (irreducibleEq_mem_variantEquationMoves
+    (f := Fun.exp) (is := [.metaVar ⟨0⟩, .metaVar ⟨1⟩]) (js := [.metaVar ⟨2⟩, .metaVar ⟨3⟩])
+    ?_ ?_ (fun h => by simp [variantsOf, h] at htab) ?_ ?_ rfl) hm
+  all_goals decide +kernel
+
+/-- The pattern `<?2, ?3>`. -/
+def pair23 : protocolSig.GTermPattern :=
+  .func .pair [.metaVar ⟨2⟩, .metaVar ⟨3⟩]
+
+/-- The context with `exp(?0, ?1)` irreducible and `exp(?0, ?1) = <?2, ?3>`. -/
+def markedPairLeaf : Ctx protocolSig :=
+  [.irreducible exp01, .eqTerm exp01 pair23]
+
+/-- **An exponentiation the leaf marks irreducible against a pair is no residual case at
+Diffie–Hellman's heads either**: the heads do not clash as `sortedClash` reads them, since
+`exp(?0, ?1)` may normalize to a pair (`?1 = one`), so the gap named it before; but the leaf marks
+it irreducible, which the closer of irreducible applications reads (`MarkedSide`,
+`irreducibleClash`). -/
+example : mayBeHeaded registry.theory [] .pair exp01 = true ∧
+    MarkedSide registry markedPairLeaf exp01 pair23 ∧
+    leafCloses registry markedPairLeaf = true := by
+  have hpair : registry.theory.argwise .pair = true := by decide +kernel
+  exact ⟨by decide +kernel, ⟨Fun.exp, [.metaVar ⟨0⟩, .metaVar ⟨1⟩], by decide +kernel,
+    by decide +kernel, by decide +kernel, .inl fun _ => by simp [mayBeHeaded, pair23, hpair]⟩,
+    by decide +kernel⟩
+
+/-- The pattern `exp(g, ?0)`. -/
+def expG0 : protocolSig.GTermPattern :=
+  .func .exp [.const "g", .metaVar ⟨0⟩]
+
+/-- **A metavariable inside an exponentiation the leaf marks irreducible is no residual case at
+Diffie–Hellman's heads** (`BaseEquation.occurs`): in `?0 = exp(g, ?0)` with the application
+irreducible, `?0` is below `exp`, at which the carrier is not argument-wise, so the occurs check
+below argument-wise heads only does not fire (`occursPair`), but the one that looks inside marked
+applications closes the leaf (`occursClash`, `leafCloses_of_occursPairIn`). -/
+example : occursPair registry.theory.argwise (.metaVar ⟨0⟩) expG0 = false ∧
+    occursClash registry (readCtx (occursLeaf expG0)) = true := by
+  decide +kernel
+
 /-- **No sort condition of a WireGuard leaf is a residual case at another head**
 (`SortResidual.otherHead`): every constructor with arguments at which WireGuard's carrier is not
 argument-wise has a table the search splits on (`exp`), is a symbol of the exponents' group
@@ -652,7 +728,9 @@ sort condition is a residual case (`SortResidual`), which a side an irreducible 
 only modulo the theory is too (`EquationResidual.coveredModulo`): the residual case of the
 normal-form conditions it leaves is one of the sort conditions on WireGuard
 (`SubstitutedResidual.sortResidual_of_headsKept`, `tablesHeadsKept`).  A leaf whose equations fail
-at `verify`, at `true` or at an argument-wise head is no case `base`. -/
+at `verify`, at `true` or at an argument-wise head is no case `base`, nor one whose equation at
+Diffie–Hellman's heads has a side the leaf marks irreducible that the closers or the search's
+decomposition read against the other (`MarkedSide`; `markedLeaf`, `markedPairLeaf` above). -/
 theorem equationResidual_cases {l : OpenLeaf protocolSig} (h : EquationResidual registry l) :
     BaseEquation registry (fun f => decide (f ∈ [Fun.exp, .mult, .inv, .one, .DH_neutral])) l ∨
       GroundResidual registry l.ctx l.memo ∨
