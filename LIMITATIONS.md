@@ -279,7 +279,12 @@ each entry (`SourceEntry`) is one graph source (`SourceEntry.graphSources`).
 **The exposure analysis** (`Exposure.graphSource`) is a graph source that an invariant proves
 (`exposure_origin`). It answers `KU(t)` at a slot without a node with the step that logs it and
 the step that output the name. The frontend registers it for models over multiset union
-(`emitExposureSources`).
+(`emitExposureSources`). Over a certified theory with a model's equations its certificate over
+every trace needs only the theory's layer-atom law (`Exposure.graphSource_extendsOn_theoryOpen`),
+also where the carrier collapses applications to names (Diffie–Hellman, xor); such a model
+registers it by hand, with the analysis's table checked by the kernel
+(`Tamalean/Test/Sources/FreshNamesAllTraces.lean`). Its open table opens every argument of a
+symbol of the theory, so a name output only as an exponent (`'g'^~x`) has that output as a case.
 
 **Tables refined by lemmas.** An entry may start with proved lemmas in front, its seeds
 (`SourceEntry.seeds`), whose theorems its certificate cites. `source_table with [thm]`, placed after
@@ -355,7 +360,10 @@ Limits of the tables:
   reader ignores `[sources]`, so this line is written by hand. The refined entries have Tamarin's
   refined cases, except nine for `exp` where Tamarin has 166 with its variants unfolded
   (`Tamalean/Test/Sources/RefinedEntry.lean`), and keep open the premises of the steps the
-  refinement adds (`Setup_Bob`), which Tamarin solves.
+  refinement adds (`Setup_Bob`), which Tamarin solves. Over every trace there is no table; with
+  the exposure analysis registered by hand and a signature source proved by hand,
+  `certify_all_traces` proves `ni_agreement_init` and `i_agreement_init`
+  (`Tamalean/Test/Sources/FreshNamesAllTraces.lean`).
 - **xor (LAK06)**: a table for the criteria (`KU(h(?0))` and a fresh name), none over every trace.
   The exposure analysis is the invariant of the hand proof of `noninjectiveagreementTAG`
   (`Examples/Xor/Secrecy.lean`), which `certify by_induction` does not prove: it stops at an occurs
