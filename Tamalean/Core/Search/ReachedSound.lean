@@ -247,7 +247,7 @@ theorem ne_chainStep_of_saturationMove? {registry : GRuleRegistry Sig} {ctx : Ct
   repeat' split at h
   all_goals cases h
 
-/-- The saturation step is no `solveAction`: one of the two calls of the saturation move. -/
+/-- The saturation step is no `solveAction`: an instance, or a simplification in place. -/
 theorem ne_solveAction_of_saturationStep? {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply} {chainBound : Bool} {r : Reduction Sig}
     (h : saturationStep? registry ctx memo next chainBound = some r) :
@@ -260,9 +260,10 @@ theorem ne_solveAction_of_saturationStep? {registry : GRuleRegistry Sig} {ctx : 
       exact ne_solveAction_of_saturationMove? h₁
   | none =>
       rw [h₁] at h
-      exact ne_solveAction_of_saturationMove? h
+      obtain ⟨_, _, rfl, -⟩ := simplifyInPlace?_spec h
+      nofun
 
-/-- The saturation step is no `chainStep`: one of the two calls of the saturation move. -/
+/-- The saturation step is no `chainStep`: an instance, or a simplification in place. -/
 theorem ne_chainStep_of_saturationStep? {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply} {chainBound : Bool} {r : Reduction Sig}
     (h : saturationStep? registry ctx memo next chainBound = some r) :
@@ -275,7 +276,8 @@ theorem ne_chainStep_of_saturationStep? {registry : GRuleRegistry Sig} {ctx : Ct
       exact ne_chainStep_of_saturationMove? h₁
   | none =>
       rw [h₁] at h
-      exact ne_chainStep_of_saturationMove? h
+      obtain ⟨_, _, rfl, -⟩ := simplifyInPlace?_spec h
+      nofun
 
 /-- The saturation move is no `solvePremise`: an instance of a universal. -/
 theorem ne_solvePremise_of_saturationMove? {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
@@ -294,7 +296,7 @@ theorem ne_solvePremise_of_saturationMove? {registry : GRuleRegistry Sig} {ctx :
   repeat' split at h
   all_goals cases h
 
-/-- The saturation step is no `solvePremise`: one of the two calls of the saturation move. -/
+/-- The saturation step is no `solvePremise`: an instance, or a simplification in place. -/
 theorem ne_solvePremise_of_saturationStep? {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply} {chainBound : Bool} {r : Reduction Sig}
     (h : saturationStep? registry ctx memo next chainBound = some r) :
@@ -307,7 +309,8 @@ theorem ne_solvePremise_of_saturationStep? {registry : GRuleRegistry Sig} {ctx :
       exact ne_solvePremise_of_saturationMove? h₁
   | none =>
       rw [h₁] at h
-      exact ne_solvePremise_of_saturationMove? h
+      obtain ⟨_, _, rfl, -⟩ := simplifyInPlace?_spec h
+      nofun
 
 /-! ## The moves the search takes are checked -/
 

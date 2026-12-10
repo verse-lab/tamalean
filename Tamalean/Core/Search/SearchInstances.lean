@@ -880,7 +880,7 @@ theorem ia_of_saturationMove? {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
       rw [he]; exact guardedOf_guards_is hg q₀ hq₀) h
   obtain ⟨⟨σ'', ρ''⟩, hm, hr⟩ := List.exists_of_findSome?_eq_some hp
   simp only [Option.ite_none_left_eq_some, Option.ite_none_right_eq_some] at hr
-  obtain ⟨-, -, -, -, hr⟩ := hr
+  obtain ⟨-, -, -, hr⟩ := hr
   cases hr
   rw [Guarded.toMatch_is] at hm
   obtain ⟨hk, hfix⟩ := matchEqGuardsFrom_keys _ _ σ' ρ' (σ'', ρ'') hm
@@ -909,7 +909,8 @@ theorem ia_of_saturationStep? {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
       exact ia_of_saturationMove? h1
   | none =>
       rw [h1] at h
-      exact ia_of_saturationMove? h
+      obtain ⟨_, _, rfl, -⟩ := simplifyInPlace?_spec h
+      exact ⟨fun _ h => (nomatch h), .inl rfl⟩
 
 theorem ia_of_mem_splitAtomsMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
     {r : Reduction Sig} (h : r ∈ splitAtomsMoves registry ctx) : InstanceOK ctx r := by

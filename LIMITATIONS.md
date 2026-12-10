@@ -838,6 +838,32 @@ is built from its leaf. The bounds on repeated chases and on chain depth (`chase
 defers the move to its last tier, which it consults only where it has no other move, so the fuel
 ends such a path.
 
+**The saturation of guarded universals** (Tamarin's `S_∀`). Inside each step, before any other
+move of the simplification tiers but after the substitutions, merges and equations, the search takes
+an instance of a guarded universal of the context at a match of its guards, alone
+(`Search.saturationStep?`). It takes an instance only where it adds something: the branch closes, or
+its residual (the disjuncts the context does not refute) is new and none of its disjuncts holds
+already (`Search.usefulInstance`). The record of the instances taken is the context itself: an
+instance is not taken again where a formula of the context has every disjunct of its residual and
+only disjuncts of its body at its bindings (`Search.coveredIn`), the residual itself or the one an
+earlier context left. Where the context then refutes a disjunct of such a stored disjunction that
+is not yet split, the search simplifies it in place: the checker's `instantiate` at no binding drops
+the refuted disjuncts and adds the rest, or closes the branch (`Search.simplifyInPlace?`). Tamarin
+does the same with its sets of formulas: it inserts no implied formula that its formulas or its
+solved formulas already have (`insertImpliedFormulas`, `Theory/Constraint/Solver/Simplify.hs:413`,
+the test at 422–423; `insertFormula`, `Theory/Constraint/Solver/Reduction.hs:428`, keeps every
+formula it inserts in one of the two), and it simplifies a stored formula where the system changes,
+moving the original to the solved formulas (`evalFormulaAtoms`, `Simplify.hs:318`, with
+`partialAtomValuation` and `simplifyGuarded`, `Theory/Constraint/System/Guarded.hs:688`). The
+differences: the record is matched syntactically, after the normal form, so an instance whose
+residual a substitution spelled otherwise is taken again; the simplification drops only refuted
+top-level disjuncts (`refutedIn`), where Tamarin also values atoms inside conjunctions and makes a
+disjunction with a true disjunct true; and the original disjunction stays a formula of the context,
+read as opened once a part of it is there, where Tamarin marks it solved. The solved check reads the
+same context, so a leaf that passes it satisfies every instance: a formula of the leaf that covers
+an instance holds, and each of its disjuncts is one of the instance's
+(`SolvedForm.evalT_guarded`).
+
 **What `certify` reports when it fails.** One dead end, the most telling (a solved leaf first,
 running out of fuel last), with the path of moves to it and the leaf drawn as `visualize` draws it,
 then the headlines of the other failing leaves (`Tamalean/Engine/Search/SearchGoals.lean`). A

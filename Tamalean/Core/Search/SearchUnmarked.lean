@@ -207,7 +207,7 @@ theorem unm_of_saturationMove? {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
   all_goals cases h
   rfl
 
-/-- The saturation step is no marking: each of its two calls of the saturation move. -/
+/-- The saturation step is no marking: an instance, or a simplification in place. -/
 theorem unm_of_saturationStep? {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply} {chainBound : Bool} {r : Reduction Sig}
     (h : saturationStep? registry ctx memo next chainBound = some r) :
@@ -220,7 +220,8 @@ theorem unm_of_saturationStep? {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
       exact unm_of_saturationMove? h1
   | none =>
       rw [h1] at h
-      exact unm_of_saturationMove? h
+      obtain ⟨_, _, rfl, -⟩ := simplifyInPlace?_spec h
+      rfl
 
 /-- The solution of an equation in a group is no marking. -/
 theorem unm_of_mem_groupEquationMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig}

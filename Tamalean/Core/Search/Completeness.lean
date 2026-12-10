@@ -9005,7 +9005,7 @@ theorem SearchReachable.move_of_unsolved {registry : GRuleRegistry Sig}
                   | none =>
                       -- the check's instance is one the search's last tier finds
                       have h := FormulaMoves.saturationMove?_isSome_of_uninstantiated hf
-                      rw [FormulaMoves.saturationMove?_unbooked_eq_none hs'] at h
+                      rw [FormulaMoves.saturationMove?_eq_none_of_saturationStep? hs'] at h
                       cases h
           | unrecordedGuard φ =>
               exact absurd hf (leafFailure_ne_unrecordedGuard ho.invariant.guardedUniversals φ)

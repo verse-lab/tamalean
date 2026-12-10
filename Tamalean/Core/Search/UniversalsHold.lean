@@ -30,9 +30,12 @@ reads a match (`MatchRead`).
   `formula_toNormal_orList`), is not useful.
 * **The instance says nothing new.**  Where the checker accepts the instance and refutes each of
   its guards, the instance is not useful only where the leaf has its residual, or one of the
-  residual's disjuncts holds in the leaf (`validIn`).  The residual is a smaller formula of the
-  leaf, which holds by induction, or a seeded lemma, which holds; a disjunct the leaf makes true
-  holds on the built trace (`validIn_evalT`).  Either way a disjunct of the universal's body
+  residual's disjuncts holds in the leaf (`validIn`), or a formula of the leaf covers it: each of
+  the formula's disjuncts is one of the instance's body's (`coveredIn`), as the residual an earlier
+  context left is.  The residual is a smaller formula of the leaf, which holds by induction, or a
+  seeded lemma, which holds; a disjunct the leaf makes true holds on the built trace
+  (`validIn_evalT`); a formula that covers the instance holds at one of its disjuncts, each less
+  nested than the universal (`exists_of_disjuncts_mem`).  Either way a disjunct of the universal's body
   holds at the instance, and so at the binders' values, which the match gives
   (`NNFFormula.evalT_subst`).
 * **The guards.**  At values at which a guard of the universal is false, its negation, a disjunct
@@ -374,7 +377,7 @@ theorem usefulInstance_eq_false {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {
             rw [sameHead_resolveAct]; exact hh)⟩, by simp [hs]⟩, rfl⟩)) h1
     have h3 := List.findSome?_eq_none_iff.mp h2 _ hm
     dsimp only at h3
-    simp only [List.any_nil, Bool.false_eq_true, ↓reduceIte, hco, Bool.not_true] at h3
+    simp only [Bool.false_eq_true, ↓reduceIte, hco, Bool.not_true] at h3
     revert h3
     cases usefulInstance registry next ctx φ g (bindingsBack (!registry.theory.constructorStructural)
       (apartBase next φ) (g.toMatch (!registry.theory.constructorStructural)
@@ -882,8 +885,8 @@ theorem checkInstantiateReduction_eq {registry : GRuleRegistry Sig} {next : Supp
 
 /-- **The test of a useful instance, where the checker accepts it with a residual other than
 `⊥`**: the leaf lacks the residual as the checker writes it (`Constraint.toNormal`, `ψN`) and
-makes none of its disjuncts true, no action guard is left in it, and each equation guard is
-refuted. -/
+makes none of its disjuncts true, no action guard is left in it, each equation guard is
+refuted, and no formula of the leaf says what the instance says (`coveredIn`). -/
 theorem usefulInstance_of_check {registry : GRuleRegistry Sig} {next : Supply} {ctx : Ctx Sig}
     {φ ψ : NNFFormula Sig} {g : Guarded Sig} {σ : Bindings Sig}
     {ρ : List (TimeMetaId × TimeMetaId)}
@@ -896,9 +899,10 @@ theorem usefulInstance_of_check {registry : GRuleRegistry Sig} {next : Supply} {
           ((ctxDefs registry.theory (readCtx ctx)).length + 1) (readCtx ctx)) &&
         (g.guards.all fun (G, i) => !ψN.disjuncts.contains (.atom false
           (.action (G.subst (instSubst g.xs σ)) (instSlots g.is ρ i)))) &&
-        g.eqs.all fun a => refutedIn registry (ctxDefs registry.theory (readCtx ctx))
+        (g.eqs.all fun a => refutedIn registry (ctxDefs registry.theory (readCtx ctx))
           ((ctxDefs registry.theory (readCtx ctx)).length + 1) (readCtx ctx)
-          ((NNFFormula.atom false a).subst (instSubst g.xs σ) (instSlots g.is ρ))) := by
+          ((NNFFormula.atom false a).subst (instSubst g.xs σ) (instSlots g.is ρ))) &&
+        !coveredIn (readCtx ctx) ψN.disjuncts (instanceDisjuncts registry φ σ ρ)) := by
   unfold usefulInstance
   rw [h]
   simp only [Option.map_some, caseCtxs, Supply.case, List.map_cons, List.map_nil,
@@ -934,6 +938,98 @@ theorem exists_of_orList_mem {registry : GRuleRegistry Sig} {X : Ctx Sig}
           exact ⟨d', List.mem_cons_of_mem _ hd', h'⟩
       · exact exists_of_orList_evalT _ _ _ _ _ (hlem _ (List.contains_iff_mem.mp hl) h)
 
+/-- A formula holds only where one of its disjuncts does. -/
+theorem NNFFormula.exists_mem_disjuncts_of_evalT {T : GTheory Sig} {dt : GDetailedTrace Sig}
+    {tv : Sig.TermValuation} {iv : TimeValuation} :
+    ∀ {φ : NNFFormula Sig}, φ.evalT T dt tv iv → ∃ d ∈ φ.disjuncts, d.evalT T dt tv iv
+  | .or a b, h => by
+      simp only [NNFFormula.evalT] at h
+      rcases h with h | h
+      · obtain ⟨d, hd, h'⟩ := NNFFormula.exists_mem_disjuncts_of_evalT h
+        exact ⟨d, List.mem_append_left _ hd, h'⟩
+      · obtain ⟨d, hd, h'⟩ := NNFFormula.exists_mem_disjuncts_of_evalT h
+        exact ⟨d, List.mem_append_right _ hd, h'⟩
+  | .tt, h | .ff, h | .atom _ _, h | .and _ _, h
+  | .allM _ _ _, h | .exM _ _ _, h | .allT _ _, h | .exT _ _, h =>
+      ⟨_, List.mem_singleton_self _, h⟩
+
+/-- **A formula of a leaf holds at one of its disjuncts**, where the leaf's less nested formulas
+hold: the check finds a part of each disjunction in the leaf (`openedIn`), and so on down to a
+disjunct; a seeded lemma holds. -/
+theorem exists_of_disjuncts_mem {registry : GRuleRegistry Sig} {X : Ctx Sig}
+    {lemmas : List (NNFFormula Sig)} {next : Supply} {dt : GDetailedTrace Sig}
+    {tv : Sig.TermValuation} {iv : TimeValuation}
+    (hform : formulaFailure registry lemmas (readCtx X) next = none)
+    (hlem : ∀ ψ ∈ lemmas, Constraint.formula ψ ∈ readCtx X → ψ.evalT registry.theory dt tv iv)
+    {N : Nat} (ih : ∀ ψ : NNFFormula Sig, ψ.nesting < N → Constraint.formula ψ ∈ readCtx X →
+      ψ.evalT registry.theory dt tv iv) :
+    ∀ χ : NNFFormula Sig, (∀ d ∈ χ.disjuncts, d.nesting < N) →
+      Constraint.formula χ ∈ readCtx X → ∃ d ∈ χ.disjuncts, d.evalT registry.theory dt tv iv
+  | .or a b, hN, h => by
+      cases hl : lemmas.contains (.or a b)
+      · have hop := openedIn_of_formulaFailure hform h hl
+        simp only [openedIn, Bool.or_eq_true, List.contains_iff_mem] at hop
+        rcases hop with hop | hop
+        · obtain ⟨d, hd, h'⟩ := exists_of_disjuncts_mem hform hlem ih a
+            (fun d hd => hN d (List.mem_append_left _ hd)) hop
+          exact ⟨d, List.mem_append_left _ hd, h'⟩
+        · obtain ⟨d, hd, h'⟩ := exists_of_disjuncts_mem hform hlem ih b
+            (fun d hd => hN d (List.mem_append_right _ hd)) hop
+          exact ⟨d, List.mem_append_right _ hd, h'⟩
+      · exact NNFFormula.exists_mem_disjuncts_of_evalT
+          (hlem _ (List.contains_iff_mem.mp hl) h)
+  | .tt, hN, h | .ff, hN, h | .atom _ _, hN, h | .and _ _, hN, h
+  | .allM _ _ _, hN, h | .exM _ _ _, hN, h | .allT _ _, hN, h | .exT _ _, hN, h =>
+      ⟨_, List.mem_singleton_self _, ih _ (hN _ (List.mem_singleton_self _)) h⟩
+
+/-- A formula has a disjunct. -/
+theorem NNFFormula.disjuncts_ne_nil : ∀ φ : NNFFormula Sig, φ.disjuncts ≠ []
+  | .or a b => by
+      simp only [NNFFormula.disjuncts, ne_eq, List.append_eq_nil_iff, not_and]
+      exact fun h => absurd h (NNFFormula.disjuncts_ne_nil a)
+  | .tt | .ff | .atom _ _ | .and _ _ | .allM _ _ _ | .exM _ _ _ | .allT _ _ | .exT _ _ => by
+      simp [NNFFormula.disjuncts]
+
+/-- **The disjuncts of an instance before the context refutes any** (`instanceDisjuncts`) are the
+body's disjuncts at the bindings, each as it is or each in normal form, the choice being one for
+the whole list. -/
+theorem instanceDisjuncts_eq (registry : GRuleRegistry Sig) (φ : NNFFormula Sig)
+    (σ : Bindings Sig) (ρ : List (TimeMetaId × TimeMetaId)) :
+    ∃ f : NNFFormula Sig → NNFFormula Sig, (∀ d, f d = d ∨ f d = d.toNormal registry.theory []) ∧
+      instanceDisjuncts registry φ σ ρ = (φ.peelAll.2.2.disjuncts.map
+        (canonTEqAll ∘ (·.substApart (instSubst φ.peelAll.1 σ)
+          (instSlots φ.peelAll.2.1 ρ)))).map f := by
+  unfold instanceDisjuncts
+  dsimp only
+  generalize hL : φ.peelAll.2.2.disjuncts.map (canonTEqAll ∘ (·.substApart
+    (instSubst φ.peelAll.1 σ) (instSlots φ.peelAll.2.1 ρ))) = L
+  have hne : L ≠ [] := by
+    rw [← hL]
+    simpa using NNFFormula.disjuncts_ne_nil φ.peelAll.2.2
+  have hor : ∀ d ∈ L, ∀ a b, d ≠ .or a b := by
+    intro d hd
+    rw [← hL] at hd
+    obtain ⟨d', hd', rfl⟩ := List.mem_map.mp hd
+    exact canonTEqAll_ne_or (NNFFormula.substApart_ne_or
+      (NNFFormula.not_or_of_mem_disjuncts hd') _ _)
+  have hw : ∃ ψ, (Constraint.formula (orList L)).toNormal registry.theory = .formula ψ := by
+    unfold Constraint.toNormal
+    split
+    · exact ⟨_, rfl⟩
+    · exact ⟨_, rfl⟩
+  obtain ⟨ψ, hψ⟩ := hw
+  obtain ⟨f, hf, rfl⟩ := formula_toNormal_orList hψ
+  refine ⟨f, hf, ?_⟩
+  rw [hψ]
+  dsimp only
+  have horf : ∀ d ∈ L.map f, ∀ a b, d ≠ .or a b := by
+    intro d hd
+    obtain ⟨d₀, hd₀, rfl⟩ := List.mem_map.mp hd
+    rcases hf d₀ with h | h <;> rw [h]
+    · exact hor d₀ hd₀
+    · exact NNFFormula.toNormal_ne_or _ (hor d₀ hd₀) []
+  exact disjuncts_orList (by simpa using hne) horf
+
 /-- **A guarded universal of a solved leaf holds**, where the saturation reads a match at every
 value of its binders at which its guards hold (`MatchRead`).  The leaf `X` passes the check's
 condition on formulas; the seeded lemmas hold, and so do the leaf's
@@ -943,7 +1039,9 @@ saturation reads a match, at which it proposes nothing (`saturationMove?_of_form
 the instance is not useful (`usefulInstance_eq_false`): the leaf has its residual, a disjunction
 of instances of the body's disjuncts, one of which holds (`exists_of_orList_mem`, also where the
 leaf has the residual only as a seeded lemma), or one of them holds in the leaf
-(`validIn_evalT`).  That disjunct of the body holds at the match's values
+(`validIn_evalT`), or a formula of the leaf covers the instance (`coveredIn`), whose disjuncts are
+disjuncts of the body at the instance (`instanceDisjuncts_eq`), one of which holds
+(`exists_of_disjuncts_mem`).  That disjunct of the body holds at the match's values
 (`NNFFormula.evalT_subst`), which are the binders'. -/
 theorem evalT_guarded {registry : GRuleRegistry Sig} {X : Ctx Sig}
     {lemmas : List (NNFFormula Sig)} {next : Supply} {dt : GDetailedTrace Sig}
@@ -1091,8 +1189,16 @@ theorem evalT_guarded {registry : GRuleRegistry Sig} {X : Ctx Sig}
     rw [hcheck] at huse
     cases huse
   rw [ite_eq_right hff] at hcheck
-  rw [usefulInstance_of_check hcheck hw, hown, hgu, heqs, Bool.and_true, Bool.and_true,
-    Bool.and_eq_false_iff, Bool.not_eq_false', Bool.not_eq_false', List.any_eq_true] at huse
+  rw [usefulInstance_of_check hcheck hw, hown, hgu, heqs, Bool.and_true, Bool.and_true] at huse
+  have hcases : (own.contains (.formula ψN) = true ∨
+      (ψN.disjuncts.any (validIn registry (ctxDefs registry.theory own)
+        ((ctxDefs registry.theory own).length + 1) own)) = true) ∨
+      coveredIn own ψN.disjuncts (instanceDisjuncts registry φ σx ρ) = true := by
+    revert huse
+    cases own.contains (.formula ψN) <;>
+      cases ψN.disjuncts.any (validIn registry (ctxDefs registry.theory own)
+        ((ctxDefs registry.theory own).length + 1) own) <;>
+      cases coveredIn own ψN.disjuncts (instanceDisjuncts registry φ σx ρ) <;> simp
   have hne' : kept.map (canonTEqAll ∘ (·.substApart σs ρs)) ≠ [] := by
     intro he; rw [hψ, he] at hff; exact hff rfl
   -- the residual as the checker writes it: its parts, each as it is or each in normal form
@@ -1122,12 +1228,55 @@ theorem evalT_guarded {registry : GRuleRegistry Sig} {X : Ctx Sig}
     rcases hf d₀ with he | he <;> rw [he] at h
     · exact h
     · exact (NNFFormula.evalT_toNormal _ _ d₀ [] tv iv).mp h
-  rcases huse with hin | ⟨d, hd, hv⟩
+  rcases hcases with (hin | hval) | hcov
   · obtain ⟨d, hd, h⟩ := exists_of_orList_mem hform hlem ih _ hnestN
       (hψN ▸ hsub _ (List.contains_iff_mem.mp hin))
     exact hfinN d hd h
-  · rw [hψN, disjuncts_orList (by simpa using hne') horN] at hd
+  · obtain ⟨d, hd, hv⟩ := List.any_eq_true.mp hval
+    rw [hψN, disjuncts_orList (by simpa using hne') horN] at hd
     exact hfinN d hd (validIn_evalT hdefs hlt' heq' hadj' hatoms hv)
+  · -- a formula of the leaf says what the instance says: each of its disjuncts is one of the
+    -- body's at the bindings, and one of them holds
+    obtain ⟨χ, hχ, hcov⟩ := List.any_eq_true.mp hcov
+    have hsubχ : ∀ d ∈ χ.disjuncts, d ∈ instanceDisjuncts registry φ σx ρ := by
+      intro d hd
+      have := (Bool.and_eq_true _ _ ▸ hcov).2
+      exact List.contains_iff_mem.mp (List.all_eq_true.mp this d hd)
+    obtain ⟨g', hg', hfull⟩ := instanceDisjuncts_eq registry φ σx ρ
+    -- the bindings as the instance reads them
+    have hσe : instSubst φ.peelAll.1 σx = σs := by rw [hσs, hxs]
+    have hρe : instSlots φ.peelAll.2.1 ρ = ρs := by rw [hρs, his]
+    rw [hσe, hρe] at hfull
+    have hfull' : ∀ d ∈ χ.disjuncts, ∃ b ∈ φ.peelAll.2.2.disjuncts,
+        d = g' (canonTEqAll (b.substApart σs ρs)) := by
+      intro d hd
+      have h1 := hsubχ d hd
+      rw [hfull] at h1
+      obtain ⟨d₀, hd₀, rfl⟩ := List.mem_map.mp h1
+      obtain ⟨b, hb, rfl⟩ := List.mem_map.mp hd₀
+      exact ⟨b, hb, rfl⟩
+    have hnestχ : ∀ d ∈ χ.disjuncts, d.nesting < φ.nesting := by
+      intro d hd
+      obtain ⟨b, hb, rfl⟩ := hfull' d hd
+      have hb' : (canonTEqAll (b.substApart σs ρs)).nesting < φ.nesting := by
+        simp only [NNFFormula.nesting_canonTEqAll, NNFFormula.nesting_substApart]
+        exact Nat.lt_of_le_of_lt (NNFFormula.nesting_le_of_mem_disjuncts hb) hbody
+      rcases hg' (canonTEqAll (b.substApart σs ρs)) with h | h <;> rw [h]
+      · exact hb'
+      · rw [NNFFormula.nesting_toNormal]; exact hb'
+    have hχX : Constraint.formula χ ∈ readCtx X := by
+      obtain ⟨c, hc, hcχ⟩ := List.mem_filterMap.mp hχ
+      split at hcχ
+      · cases hcχ; exact hsub _ hc
+      · cases hcχ
+    obtain ⟨d, hd, h⟩ := exists_of_disjuncts_mem hform hlem ih χ hnestχ hχX
+    obtain ⟨b, hb, rfl⟩ := hfull' d hd
+    have h' : (canonTEqAll (b.substApart σs ρs)).evalT registry.theory dt tv iv := by
+      rcases hg' (canonTEqAll (b.substApart σs ρs)) with he | he <;> rw [he] at h
+      · exact h
+      · exact (NNFFormula.evalT_toNormal _ _ _ [] tv iv).mp h
+    rw [canonTEqAll_evalT, NNFFormula.evalT_substApart _ _ b σs ρs tv iv, hval, hvalT] at h'
+    exact NNFFormula.evalT_of_mem_disjuncts _ _ hb h'
 
 /-! ## The universals of a solved leaf -/
 
