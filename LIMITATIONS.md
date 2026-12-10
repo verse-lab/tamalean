@@ -299,6 +299,18 @@ them they grow and `forward_secrecy` runs out of fuel. Its open table opens ever
 theory, so a name output only as an exponent (`'g'^~x`) has that output as a case
 (`Tamalean/Test/Sources/FreshNamesAllTraces.lean`).
 
+**The same analysis for a term headed by a protocol symbol** (`Exposure.headGraphSource`, the
+analysis with a symbol as its target) answers `KU(f(?0, …))`, for a symbol `f` at which the
+carrier is argument-wise (a signature, a public key), with the construction of `f` at the goal or
+before it, or with the step that logs the goal and an output from which such a term can be
+extracted before it. Its certificate over every trace needs only the theory's layer-atom law
+(`Exposure.headGraphSources_extendsOn_theoryNorm`). The frontend registers it next to the source
+of fresh names, the same way, for every protocol symbol of at least one argument at which the
+carrier is argument-wise but `pair` (Tamarin's `absMsgFacts`, which leaves out its implicit
+`pair`): the table with the positions each entry followed, checked by the kernel entry by entry,
+after the source tables over every trace, and not under the criteria. A metavariable of an output
+that the analysis cannot follow back gives a case with that output and no equation.
+
 **Tables refined by lemmas.** An entry may start with proved lemmas in front, its seeds
 (`SourceEntry.seeds`), whose theorems its certificate cites. `source_table with [thm]`, placed after
 the theorems, computes the model's table so and registers it, with the premise table, as the
@@ -376,10 +388,12 @@ Limits of the tables:
   reader ignores `[sources]`, so this line is written by hand. The refined entries have Tamarin's
   refined cases, except nine for `exp` where Tamarin has 166 with its variants unfolded
   (`Tamalean/Test/Sources/RefinedEntry.lean`), and keep open the premises of the steps the
-  refinement adds (`Setup_Bob`), which Tamarin solves. Over every trace there is no table; the
-  frontend registers the exposure analysis, and with a signature source proved by hand
-  `certify_all_traces` proves `ni_agreement_init` and `i_agreement_init`
-  (`Tamalean/Test/Sources/FreshNamesAllTraces.lean`).
+  refinement adds (`Setup_Bob`), which Tamarin solves. Over every trace there is no table; with
+  the sources the frontend registers, of fresh names and of `sign`, `pk` and `format`,
+  `certify_all_traces` proves the four agreement lemmas
+  (`Tamalean/Test/Sources/FreshNamesAllTraces.lean`), and not `forward_secrecy` (the agreed
+  key needs an argument about Diffie–Hellman terms) nor `types` (stated over `KU` against the
+  full attacker).
 - **xor (LAK06)**: a table for the criteria (`KU(h(?0))` and a fresh name), the exposure analysis
   over every trace.
   The exposure analysis is the invariant of the hand proof of `noninjectiveagreementTAG`

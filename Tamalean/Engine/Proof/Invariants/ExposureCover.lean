@@ -83,11 +83,11 @@ back-edge nor an output's.
 
 ## As a graph source
 
-The analysis of names is also a graph source of `KU(?0)` (`graphSource`, `GraphSources.lean`),
-whose cases are parts of a constraint graph (`entryCases`, stated for every target): where the
-context pins `?0` as a name that an honest rule `Rs` consumed, one case per step that can log the
-goal and per terminal site of `Rs`'s analysis (`graphCases`); for a symbol, the same, and the
-attacker's construction of the symbol.  The step at
+The analysis is also a graph source of the target's goal (`graphSource` for names,
+`headGraphSource` for a symbol, `GraphSources.lean`), whose cases are parts of a constraint graph
+(`entryCases`): for names, where the context pins `?0` as a name that an honest rule `Rs`
+consumed, one case per step that can log the goal and per terminal site of `Rs`'s analysis
+(`graphCases`); for a symbol, the same, and the attacker's construction of the symbol.  The step at
 the goal is a `coerce`, whose `KD` premise is left open, the construction of the symbol, or a
 construction whose application can normalize to a value of the target, which the carrier says
 (`CollapseAt`: a symbol it leaves out never does; under xor `x ⊕ y` can be `~n`).
@@ -539,6 +539,20 @@ def exposureTable (argw : Sig.FunSym → Bool) (opn : OpenTable Sig) (unions : L
     (rules : List (GLawfulProtocolRule Sig)) : List (ExposureEntry Sig) :=
   (exposureAnalysis argw opn unions rules).map (·.1)
 
+/-- **The analysis of the terms headed by a protocol symbol**, one target per symbol `keep`
+keeps. -/
+def headAnalysis (argw : Sig.FunSym → Bool) (opn : OpenTable Sig) (unions : List Sig.FunSym)
+    (rules : List (GLawfulProtocolRule Sig)) (keep : Sig.FunSym → Bool) :
+    List (ExposureEntry Sig × List (Sig.FactSym × Nat)) :=
+  analysis argw opn unions rules ((Sig.funSymbols.filter keep).map .head)
+
+/-- Every target of the table is a symbol `argw` keeps, where the carrier is argument-wise:
+checked by `decide`. -/
+def headsArgwiseB (argw : Sig.FunSym → Bool) (table : List (ExposureEntry Sig)) : Bool :=
+  table.all fun e => match e.target with
+    | .head f => argw f
+    | .name _ => false
+
 /-! ## The analysis as a graph source -/
 
 /-- **The collapse law of a carrier**: an application of a symbol that `collapse` leaves out
@@ -647,5 +661,13 @@ def graphSource (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (collapse : Sig.FunSym → Bool) (table : List (ExposureEntry Sig)) : GraphSource Sig where
   goal := kuGoal (.metaVar ⟨0⟩)
   cases := fun u ctx => graphCases registry collapse table (u.termOf ⟨0⟩) ctx
+
+/-- **The exposure analysis as a graph source of the terms headed by a symbol**,
+`KU(f(?0, …, ?k-1))`, from the symbol's entry: its cases (`entryCases`), wherever the registry
+logs every `KU` it concludes.  Its certificate is `headGraphSource_extendsOn`. -/
+def headGraphSource (registry : GRuleRegistry Sig) [E : RegistryEvidence registry]
+    (collapse : Sig.FunSym → Bool) (e : ExposureEntry Sig) : GraphSource Sig where
+  goal := kuGoal e.target.goalTerm
+  cases := fun _ _ => if !E.kuConcluded then none else some (entryCases registry collapse e)
 
 end Tamalean.Core.Exposure
