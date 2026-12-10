@@ -20,10 +20,10 @@ have some 20 to 60 nodes, so a bound of 8 cuts each into several pieces, nested 
 the one over every trace has 8, and a bound of 3 cuts it.  All three are read with the model's
 graph sources: over non-redundant traces (`certify`) and over every trace (`certify_all_traces`).
 The one-time pad of `Test/Spthy/XorPad.lean`, a model over xor, has its source table under its
-criteria, which the frontend registers, and no graph source over every trace.  Read with its table
-and, by a local instance with no source, with the rules alone, its plans exercise the form with
-graph sources over non-redundant traces and the two forms without them, over non-redundant traces
-and over every trace, in pieces of at most 3 nodes.  Each proof mentions the theorem of its form that closes a piece's leaf and at
+criteria and the exposure analysis over every trace, which the frontend registers.  Read with its
+table and, by local instances with no source, with the rules alone, its plans exercise the form
+with graph sources over non-redundant traces and the two forms without them, over non-redundant
+traces and over every trace, in pieces of at most 3 nodes.  Each proof mentions the theorem of its form that closes a piece's leaf and at
 least one piece, and depends on Lean's axioms alone.
 -/
 
@@ -72,18 +72,22 @@ no graph source. -/
 local instance (priority := high) :
     Refutation.Checker.DefaultGraphSourcesUnderCriteria Tamalean.Test.Spthy.XorPad.registry := ⟨[]⟩
 
+/-- The exposure analysis, which the frontend registers over every trace, left out. -/
+local instance (priority := high) :
+    Refutation.Checker.DefaultGraphSources Tamalean.Test.Spthy.XorPad.registry := ⟨[]⟩
+
 set_option tamalean.kernelPieceNodes 3 in
 /-- The same lemma with no graph source, over non-redundant traces, in pieces of at most 3
 nodes. -/
 theorem one_recipient_rules : Tamalean.Test.Spthy.XorPad.Lemmas.one_recipient := by
   certify
 
-end RulesOnly
-
 set_option tamalean.kernelPieceNodes 3 in
-/-- The same lemma over every trace, in pieces of at most 3 nodes. -/
+/-- The same lemma over every trace with no graph source, in pieces of at most 3 nodes. -/
 theorem one_recipient_every_trace : Tamalean.Test.Spthy.XorPad.Lemmas.one_recipient := by
   certify_all_traces
+
+end RulesOnly
 
 /-- The constants the proof of `thm` mentions, through the auxiliary theorems it made. -/
 private meta partial def proofConstants (thm : Lean.Name) : Lean.MetaM Lean.NameSet := do

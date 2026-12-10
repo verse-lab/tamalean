@@ -20,8 +20,8 @@ meta import Tamalean.Theories
   step at the `KU`'s slot a `coerce` or a construction of `⊕` (whose application can be `~r0`),
   each with the witness, a step of `initiatereader` before it with the name at the site the rule
   pins fresh.  A term the context pins as no honest name, and a slot with a node, get none.
-  LAK06 registers no graph source over every trace, where `certify_all_traces` proves a lemma
-  without one; for its criteria the frontend registers its source table
+  Over every trace the frontend registers the analysis as LAK06's graph source, with the open
+  table of the xor theory; for its criteria the frontend registers its source table
   (`LAK06.registry_sourceTable`), whose entry of `KU` of a fresh name receives the outputs and
   unfolds the chains.
 * **A step without actions**: a step of `dh.spthy`'s `Alice_send`, which logs no action and
@@ -99,15 +99,16 @@ private def nodeRules (c : Ctx S) : List String :=
 #guard (graphActionCases? registry [exposure] (Supply.ofCtx ctx) ctx ⟨0⟩
   (.KU (mv 1))).isNone
 
--- Over every trace the model registers no graph source, so `certify_all_traces` reads none.
-open Lean Meta in
-run_meta do
-  if (← synthInstance? (← mkAppM ``DefaultGraphSources
-      #[mkConst ``Tamalean.Examples.Xor.LAK06.registry])).isSome then
-    throwError "LAK06 registers graph sources over every trace"
+/-- Over every trace the frontend registers the exposure analysis as the model's one graph source,
+with the open table of the xor theory and the projections (`Exposure.theoryGraphSource`), which
+`certify_all_traces` reads. -/
+example : DefaultGraphSources.sources (registry := registry) = [registry_exposureGraphSource] :=
+  rfl
 
-/-- So `certify_all_traces` searches and checks with no graph source on LAK06: a key is created
-once, over every trace. -/
+/-- Its table is the analysis this file's source reads. -/
+example : registry_exposureTable = ExposureLaw.table := rfl
+
+/-- With it `certify_all_traces` proves, over every trace, that a key is created once. -/
 example : tamarinProperty All k #i #j. Create(k) @ #i & Create(k) @ #j ==> #i = #j := by
   certify_all_traces
 

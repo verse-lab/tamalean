@@ -96,6 +96,7 @@ import Tamalean.Core.Proof.Constraints.AtomDistinctSound
 import Tamalean.Core.Proof.Constraints.FreshTwiceSound
 import Tamalean.Core.Proof.Constraints.TimeGuardSound
 import Tamalean.Core.Proof.Invariants.KnowledgeAtom
+import Tamalean.Core.Proof.Invariants.ExposureGraphSound
 import Tamalean.Core.Proof.Checker.ExploitSound
 import Tamalean.Core.Proof.Constraints.ClashCloserSound
 import Tamalean.Core.Proof.Constraints.SlotClassesSound
@@ -148,6 +149,7 @@ meta import Tamalean.Core.Proof.Constraints.AtomDistinctSound
 meta import Tamalean.Core.Proof.Constraints.FreshTwiceSound
 meta import Tamalean.Core.Proof.Constraints.TimeGuardSound
 meta import Tamalean.Core.Proof.Invariants.KnowledgeAtom
+meta import Tamalean.Core.Proof.Invariants.ExposureGraphSound
 meta import Tamalean.Core.Proof.Checker.ExploitSound
 meta import Tamalean.Core.Proof.Constraints.ClashCloserSound
 meta import Tamalean.Core.Proof.Constraints.SlotClassesSound
