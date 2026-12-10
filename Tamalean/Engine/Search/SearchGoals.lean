@@ -984,14 +984,25 @@ def Failure.render (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (f : Fa
       ++ (if others.isEmpty then [] else "other goals of this leaf that are not solved:" :: others)
       ++ rest
 
-/-- The dead end of the leaf `ctx`, as the step tactics see it (no recorded path, a fresh
-memo, the context's ceilings for its supply, no seeded lemma named), when no move is accepted
-there. -/
+/-- **The bookkeeping a leaf carries itself**, where a step tactic starts: the existentials the
+leaf records as opened (`Constraint.solved`), which the path that opened them has in its memo
+(`Memo.opening`).  The rest of a path's bookkeeping is not in the leaf, and starts empty.  From an
+empty memo the formula move (`formulaMove?`) offers to open such an existential again, at a new
+witness, though the solved check reads it as opened (`openedIn`); Tamarin never opens a solved
+existential again (`insertFormula`, case S_∃, `Theory/Constraint/Solver/Reduction.hs:455-462`). -/
+def Memo.ofLeaf (ctx : Ctx Sig) : Memo Sig :=
+  { opened := ctx.filterMap fun c => match c with
+      | .solved φ => some φ
+      | _ => none }
+
+/-- The dead end of the leaf `ctx`, as the step tactics see it (no recorded path, the memo the
+leaf carries, `Memo.ofLeaf`, the context's ceilings for its supply, no seeded lemma named), when
+no move is accepted there. -/
 def nodeFailure (registry : GRuleRegistry Sig)
     (D : CriteriaData Sig) (ctx : Ctx Sig) : Failure Sig :=
   let v := leafDeadEnd registry D [] false
-    { next := Supply.ofCtx ctx, ctx, memo := {}, fuelOut := false }
-  { deadEnd := v.deadEnd, unsolved := v.unsolved, leaf := ctx, memo := {}, path := []
+    { next := Supply.ofCtx ctx, ctx, memo := Memo.ofLeaf ctx, fuelOut := false }
+  { deadEnd := v.deadEnd, unsolved := v.unsolved, leaf := ctx, memo := Memo.ofLeaf ctx, path := []
     others := v.goals }
 
 /-! ## What the tactics ask
@@ -1030,7 +1041,8 @@ inductive NodeStep where
   deriving Inhabited
 
 /-- What bare `chase` does at `ctx`: what the greedy search does at its root, from the context's
-ceilings — close the leaf if it closes at once, else take the first accepted move. -/
+ceilings and the memo the leaf carries (`Memo.ofLeaf`) — close the leaf if it closes at once, else
+take the first accepted move. -/
 def nodeStep (registry : GRuleRegistry Sig)
     (D : CriteriaData Sig) (ctx : Ctx Sig) :
     Except String NodeStep :=
@@ -1041,7 +1053,7 @@ def nodeStep (registry : GRuleRegistry Sig)
       | .ok d => .ok (.closes d)
       | .error e => .error s!"the closing plan: {e}"
   | none =>
-      match pickedMove? registry D ctx {} next with
+      match pickedMove? registry D ctx (Memo.ofLeaf ctx) next with
       | some (r, _) =>
           match Checker.encRed registry r with
           | some d => .ok (.move d)
@@ -1053,7 +1065,7 @@ take next, or, when there is none, the dead end. -/
 def nodeReport (registry : GRuleRegistry Sig)
     (D : CriteriaData Sig) (ctx : Ctx Sig) :
     String :=
-  match pickedMove? registry D ctx {} (Supply.ofCtx ctx) with
+  match pickedMove? registry D ctx (Memo.ofLeaf ctx) (Supply.ofCtx ctx) with
   | some (r, _) =>
       let (pr, raw) := leafPrinters registry ctx
       s!"this leaf is no dead end: the search's next move here: {moveText pr raw ctx r}"
@@ -1064,7 +1076,7 @@ def nodeReport (registry : GRuleRegistry Sig)
 @[no_expose] def nodeDeadEnd? (registry : GRuleRegistry Sig)
     (D : CriteriaData Sig) (ctx : Ctx Sig) :
     Option String :=
-  match pickedMove? registry D ctx {} (Supply.ofCtx ctx) with
+  match pickedMove? registry D ctx (Memo.ofLeaf ctx) (Supply.ofCtx ctx) with
   | some _ => none
   | none =>
       let f := nodeFailure registry D ctx
@@ -1098,10 +1110,10 @@ def encodeOutlineList (registry : GRuleRegistry Sig)
       some (d :: ds)
 end
 
-/-- `outline` from the empty memo, encoded: what `refute` replays. -/
+/-- `outline` from the memo the leaf carries (`Memo.ofLeaf`), encoded: what `refute` replays. -/
 def outlineData (registry : GRuleRegistry Sig)
     (D : CriteriaData Sig) (fuel : Nat) (ctx : Ctx Sig) : Option OutlineD :=
-  encodeOutline registry D (outline registry D fuel ctx {})
+  encodeOutline registry D (outline registry D fuel ctx (Memo.ofLeaf ctx))
 
 end Tamalean.Core.Refutation.Search
 
