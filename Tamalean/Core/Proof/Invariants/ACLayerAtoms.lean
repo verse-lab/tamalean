@@ -113,7 +113,8 @@ theorem ofAC_exposureLaw {Sig : GProtocolSignature} (A : ACSpec Sig.toGTermSigna
 (`bag u`: its flattened arguments, or the term itself when it is no application of `u`). -/
 theorem exposes_iff_bag {Sig : GProtocolSignature} {opn : Exposure.OpenTable Sig}
     {u : Sig.FunSym} (hopn : ∀ i k, opn u i k = true) (n : Nat) (t : Sig.GTerm) :
-    Exposure.exposes opn n t = true ↔ ∃ e ∈ bag u t, Exposure.exposes opn n e = true := by
+    Exposure.exposes opn (.fresh n) t = true ↔
+      ∃ e ∈ bag u t, Exposure.exposes opn (.fresh n) e = true := by
   have hin : ∀ f, (fun f => decide (f = u)) f = true → ∀ i k, opn f i k = true := by
     intro f hf i k
     rw [decide_eq_true_eq] at hf

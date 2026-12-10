@@ -421,17 +421,19 @@ example : Exposure.strictSites registry.theory.argwise unionOpen unionSymbols
 /-- **With the union symbol the check passes on every rule**, and the analysis names `R`'s
 output as the place where `~s` reaches the attacker… -/
 example : (Exposure.exposureTable registry.theory.argwise unionOpen unionSymbols
-      registry.rules).map (fun e => (e.rule.name, e.sites.map (·.1.name))) = [("R", ["R"])] := by
+      registry.rules).map (fun e => (e.target.isName R, e.sites.map (·.1.name))) =
+    [(true, ["R"])] := by
   decide
 
 /-- …as it does over the model's rules without the union deconstruction. -/
 example : (Exposure.exposureTable registry.theory.argwise unionOpen []
       (defaultAttackerRules protocolSig axioms ++ [R])).map
-      (fun e => (e.rule.name, e.sites.map (·.1.name))) = [("R", ["R"])] := by decide
+      (fun e => (e.target.isName R, e.sites.map (·.1.name))) = [(true, ["R"])] := by decide
 
 /-- **Without the union symbol the check fails**, at the union deconstruction alone… -/
 example : (registry.rules.filter fun r => !Exposure.ruleCheck registry.theory.argwise unionOpen []
-      (Exposure.cleanPositions registry.theory.argwise unionOpen [] R registry.rules) R r).map
+      (Exposure.cleanPositions registry.theory.argwise unionOpen [] (.name R) registry.rules)
+      (.name R) r).map
       (·.name) = ["d_mun"] := by decide
 
 /-- …so the analysis has no entry for `R`. -/
@@ -444,7 +446,7 @@ attacker through `R`'s output `~s ++ 'a'`. -/
 example : registry_exposureOpen = unionOpen := rfl
 
 example : registry_exposureTable =
-    [⟨R, [(R, .func .mun [.metaVar ⟨0⟩, .const "a"], ⟨0⟩)]⟩] := rfl
+    [⟨.name R, [(R, .mvar ⟨0⟩)]⟩] := rfl
 
 example : Refutation.Checker.CertifiedGraphSources registry [registry_exposureGraphSource] :=
   inferInstance
@@ -521,7 +523,7 @@ example : Refutation.Checker.ReductionEvidence.unions
 example : Refutation.Checker.CertifiedGraphSources registry [registry_exposureGraphSource] :=
   inferInstance
 
-example : registry_exposureTable.map (·.rule.name) = ["S"] := by decide
+example : registry_exposureTable.map (·.target.isName S) = [true] := by decide
 
 end UnionGround
 

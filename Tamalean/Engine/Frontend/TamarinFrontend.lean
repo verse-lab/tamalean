@@ -2061,9 +2061,16 @@ end
 as the theory names it, quoted as `genRule` names its definition (`ctorId`: a rule named `fun`
 is `«fun»`): what the frontend prints the analysis's result with, to emit it as data. -/
 def entrySrc {Sig : GProtocolSignature} (e : Exposure.ExposureEntry Sig) : String :=
-  let site := fun (s : GLawfulProtocolRule Sig × Sig.GTermPattern × TermMetaId) =>
-    s!"({ctorId s.1.rule.name}, {patternSrc s.2.1}, ⟨{s.2.2.val}⟩)"
-  s!"⟨{ctorId e.rule.rule.name}, [{", ".intercalate (e.sites.map site)}]⟩"
+  let site := fun (s : GLawfulProtocolRule Sig × Exposure.Site Sig) =>
+    let place := match s.2 with
+      | .mvar m => s!".mvar ⟨{m.val}⟩"
+      | .out q => s!".out ({patternSrc q})"
+      | .ku q => s!".ku ({patternSrc q})"
+    s!"({ctorId s.1.rule.name}, {place})"
+  let target := match e.target with
+    | .name R => s!".name {ctorId R.rule.name}"
+    | .head f => s!".head .{ctorId (Sig.funName f)}"
+  s!"⟨{target}, [{", ".intercalate (e.sites.map site)}]⟩"
 
 /-- The protocol fact positions an entry's analysis followed (`Exposure.cleanPositions`) as Lean
 source in the model's namespace, each fact symbol as `genSig` names its constructor. -/

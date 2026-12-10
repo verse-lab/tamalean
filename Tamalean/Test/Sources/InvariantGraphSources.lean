@@ -221,7 +221,8 @@ private theorem multisetRulesPass : Search.RulesPass ShapeTest.scope registry :=
 
 -- The steps that can log the `KU` of a name `Send` took, with the destructors as collapsing
 -- symbols: only `coerce`, since no rule logs the `KU` of an application of a destructor.
-#guard (goalSteps registry (Exposure.nameStep (fun f => protocolSig.isDestructor f) Send)).map
+#guard (goalSteps registry
+    (Exposure.targetStep (fun f => protocolSig.isDestructor f) (.name Send))).map
   (·.1.rule.name) == ["coerce"]
 
 /-- **The exposure analysis the frontend registers for a model over multiset union keeps the

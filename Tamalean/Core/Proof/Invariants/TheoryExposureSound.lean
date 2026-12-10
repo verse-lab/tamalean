@@ -80,12 +80,12 @@ theorem pathToL_mem {x : TermMetaId} {f : TSig.FunSym} {k : Nat} :
 end Paths
 
 /-- **Exposure survives the way up a destructor path**: if every position on the way from the
-root of `p` to `x` is open, a name exposed in `x`'s value is exposed in `p`'s value. -/
-theorem exposes_eval_of_pathTo {opn : OpenTable Sig} {n : Nat}
+root of `p` to `x` is open, a value exposed in `x`'s value is exposed in `p`'s value. -/
+theorem exposes_eval_of_pathTo {opn : OpenTable Sig} {V : Sig.GTerm}
     (τ : Sig.TermValuation) {x : TermMetaId} :
     ∀ {p : Sig.GTermPattern}, x ∈ p.metas →
       (∀ e ∈ pathTo x p, opn e.1 e.2.1 e.2.2 = true) →
-      exposes opn n (τ x) = true → exposes opn n (p.eval τ) = true
+      exposes opn V (τ x) = true → exposes opn V (p.eval τ) = true
   | .metaVar y, hx, _, h => by
       simp only [GTermPattern.metas, List.mem_singleton] at hx
       subst hx
@@ -101,16 +101,17 @@ theorem exposes_eval_of_pathTo {opn : OpenTable Sig} {n : Nat}
         fun e he => hpath e (hsub e he)
       have hrec := exposes_eval_of_pathTo τ hxp hpath' h
       rw [GTermPattern.eval_func]
-      refine exposes_func_iff.mpr ⟨j, p.eval τ, by simp [hj], ?_, hrec⟩
+      refine exposes_func_iff.mpr (.inr ⟨j, p.eval τ, by simp [hj], ?_, hrec⟩)
       simpa using hpath _ hpos
 
 /-! ## Exposure through a theory's layer -/
 
-/-- **Where every position of the layer is open, exposure lives on the layer atoms**: `~n` is
-exposed in `t` exactly when it is exposed in one of `t`'s layer atoms. -/
-theorem exposes_iff_layerAtoms {inT : Sig.FunSym → Bool} {opn : OpenTable Sig}
-    (hopn : ∀ f, inT f = true → ∀ i k, opn f i k = true) {n : Nat} (t : Sig.GTerm) :
-    exposes opn n t = true ↔ ∃ w ∈ layerAtoms inT t, exposes opn n w = true := by
+/-- **Where every position of the layer is open, exposure of a value off the layer lives on the
+layer atoms**: `V` is exposed in `t` exactly when it is exposed in one of `t`'s layer atoms. -/
+theorem exposes_iff_layerAtoms_of_offLayer {inT : Sig.FunSym → Bool} {opn : OpenTable Sig}
+    (hopn : ∀ f, inT f = true → ∀ i k, opn f i k = true) {V : Sig.GTerm} (hV : OffLayer inT V)
+    (t : Sig.GTerm) :
+    exposes opn V t = true ↔ ∃ w ∈ layerAtoms inT t, exposes opn V w = true := by
   induction t using GTerm.inductionOn with
   | fresh m => simp
   | const c => simp
@@ -120,14 +121,21 @@ theorem exposes_iff_layerAtoms {inT : Sig.FunSym → Bool} {opn : OpenTable Sig}
       | true =>
           rw [exposes_func_iff]
           constructor
-          · rintro ⟨j, a, ha, -, hexp⟩
+          · rintro (he | ⟨j, a, ha, -, hexp⟩)
+            · exact absurd hf (by rw [hV f args he.symm]; simp)
             have hamem := List.mem_of_getElem? ha
             obtain ⟨w, hw, hew⟩ := (ih a hamem).mp hexp
             exact ⟨w, (mem_layerAtoms_func_in hf).mpr ⟨a, hamem, hw⟩, hew⟩
           · rintro ⟨w, hw, hew⟩
             obtain ⟨a, hamem, hwa⟩ := (mem_layerAtoms_func_in hf).mp hw
             obtain ⟨j, hj⟩ := List.getElem?_of_mem hamem
-            exact ⟨j, a, hj, hopn f hf _ _, (ih a hamem).mpr ⟨w, hwa, hew⟩⟩
+            exact .inr ⟨j, a, hj, hopn f hf _ _, (ih a hamem).mpr ⟨w, hwa, hew⟩⟩
+
+/-- At a name: a name is off every layer. -/
+theorem exposes_iff_layerAtoms {inT : Sig.FunSym → Bool} {opn : OpenTable Sig}
+    (hopn : ∀ f, inT f = true → ∀ i k, opn f i k = true) {n : Nat} (t : Sig.GTerm) :
+    exposes opn (.fresh n) t = true ↔ ∃ w ∈ layerAtoms inT t, exposes opn (.fresh n) w = true :=
+  exposes_iff_layerAtoms_of_offLayer hopn (fun _ _ he => by cases he) t
 
 /-! ## The law -/
 
@@ -136,24 +144,70 @@ section Law
 variable (R : RTheory Sig.toGTermSignature) (D : DestructorRules Sig.toGTermSignature)
   (hc : R.Composable) (hd : D.DisjointFrom R)
 
-/-- **The exposure law of `R` with destructors `D`**, for any table that opens every position
-of `R`'s symbols and every destructor path, from `R`'s layer-atom law alone.
+/-- **A value the law holds at, over the carrier of `R` with `D`**: a fresh name, or an
+application of a symbol at which the carrier is argument-wise (`destrOpaque`). -/
+def TheoryValue (V : Sig.GTerm) : Prop :=
+  (∃ n, V = .fresh n) ∨ ∃ f us, V = .func f us ∧ destrOpaque R D f = true
 
-At a symbol of `R`, an exposing layer atom of the result is a layer atom of a normalized
-argument (`hR`).  At any other head the normalizer either keeps the application (argument-wise
-on normalized arguments), so an open position exposes an argument, or projects by a destructor
-rule, whose result is reached from the matched argument through open positions, or gives a
-ground right-hand side, which exposes nothing. -/
-theorem exposureLaw_withDestructors
-    (hR : LayerAtomsClosed (fun f => !R.isOpaque f) R.top) {opn : OpenTable Sig}
-    (hth : ∀ f, R.isOpaque f = false → ∀ i k, opn f i k = true)
-    (hD : ∀ e ∈ D.openPositions, opn e.1 e.2.1 e.2.2 = true) :
-    ExposureLaw (GTheory.ofRTheory (RTheory.withDestructors R D hc hd)) opn := by
-  intro n f ts h
+variable {R D} in
+/-- A fresh name is a value the law holds at. -/
+theorem TheoryValue.fresh (n : Nat) : TheoryValue R D (.fresh n) := .inl ⟨n, rfl⟩
+
+variable {R D} in
+/-- An application of a symbol at which the carrier is argument-wise is a value the law holds
+at. -/
+theorem TheoryValue.app {f : Sig.FunSym} (us : List Sig.GTerm) (hf : destrOpaque R D f = true) :
+    TheoryValue R D (.func f us) := .inr ⟨f, us, rfl, hf⟩
+
+variable {R D} in
+theorem TheoryValue.offLayer {V : Sig.GTerm} (h : TheoryValue R D V) :
+    OffLayer (fun f => !R.isOpaque f) V := by
+  intro g bs he
+  rcases h with ⟨n, rfl⟩ | ⟨f, us, rfl, hf⟩
+  · cases he
+  · injection he with he
+    subst he
+    simp [((destrOpaque_iff R D).mp hf).1]
+
+variable {R D} in
+/-- An application that is the value is one of an argument-wise symbol. -/
+theorem TheoryValue.argwise {V : Sig.GTerm} (h : TheoryValue R D V) {f : Sig.FunSym}
+    {us : List Sig.GTerm} (he : GTerm.func f us = V) : destrOpaque R D f = true := by
+  rcases h with ⟨n, rfl⟩ | ⟨g, us', rfl, hg⟩
+  · cases he
+  · injection he with he
+    subst he
+    exact hg
+
+variable {R D} in
+/-- The value is no public name, and no head of a ground right-hand side. -/
+theorem TheoryValue.ne_ground {V : Sig.GTerm} (h : TheoryValue R D V) :
+    (∀ s, GTerm.const s ≠ V) ∧ ∀ c, D.isRhsHead c = true → GTerm.func c [] ≠ V := by
+  refine ⟨fun s he => ?_, fun c hc he => ?_⟩
+  · rcases h with ⟨n, rfl⟩ | ⟨g, us, rfl, -⟩ <;> cases he
+  · have := ((destrOpaque_iff R D).mp (h.argwise he)).2.2
+    rw [hc] at this
+    cases this
+
+include hc hd in
+/-- **Normalizing an application of a symbol at which the carrier is not argument-wise exposes a
+value only if some normalized argument does**, from `R`'s layer-atom law.  At a symbol of `R`, an
+exposing layer atom of the result is a layer atom of a normalized argument (`hR`).  At any other
+head the normalizer either keeps the application, which is then not the value (the value's head is
+argument-wise), so an open position exposes an argument; or projects by a destructor rule, whose
+result is reached from the matched argument through open positions; or gives a ground
+right-hand side, which is not the value. -/
+theorem exposes_norm_of_not_argwise (hR : LayerAtomsClosed (fun f => !R.isOpaque f) R.top)
+    {V : Sig.GTerm} (hV : TheoryValue R D V) {f : Sig.FunSym} (hf : destrOpaque R D f = false)
+    (ts : List Sig.GTerm)
+    (h : exposes (theoryOpen R D) V
+      ((GTheory.ofRTheory (RTheory.withDestructors R D hc hd)).normTerm (.func f ts)) = true) :
+    ∃ t ∈ ts, exposes (theoryOpen R D) V
+      ((GTheory.ofRTheory (RTheory.withDestructors R D hc hd)).normTerm t) = true := by
   -- the carrier's normalizer, and the normalized arguments
-  change exposes opn n (norm (destrTop R D) (.func f ts)) = true at h
+  change exposes (theoryOpen R D) V (norm (destrTop R D) (.func f ts)) = true at h
   rw [norm_func] at h
-  suffices hs : ∃ c ∈ ts.map (norm (destrTop R D)), exposes opn n c = true by
+  suffices hs : ∃ c ∈ ts.map (norm (destrTop R D)), exposes (theoryOpen R D) V c = true by
     obtain ⟨c, hc', he⟩ := hs
     obtain ⟨t, ht, rfl⟩ := List.mem_map.mp hc'
     exact ⟨t, ht, he⟩
@@ -164,20 +218,23 @@ theorem exposureLaw_withDestructors
     obtain ⟨a, _, rfl⟩ := List.mem_map.mp hc'
     exact canon_norm (destrTop_topCanon R D hc hd) a
   have hcsR : ∀ c ∈ cs, Canon R.top c := fun c h' => canon_c_to_r R D hd (hcsC c h')
-  -- an application kept as it is exposes through one of its arguments
-  have kept : exposes opn n (.func f cs) = true → ∃ c ∈ cs, exposes opn n c = true := by
+  -- an application kept as it is exposes through one of its arguments, not at its root
+  have kept : exposes (theoryOpen R D) V (.func f cs) = true →
+      ∃ c ∈ cs, exposes (theoryOpen R D) V c = true := by
     intro he
-    obtain ⟨j, a, ha, -, hea⟩ := exposes_func_iff.mp he
-    exact ⟨a, List.mem_of_getElem? ha, hea⟩
+    rcases exposes_func_iff.mp he with he | ⟨j, a, ha, -, hea⟩
+    · rw [hV.argwise he] at hf
+      cases hf
+    · exact ⟨a, List.mem_of_getElem? ha, hea⟩
   cases hop : R.isOpaque f with
   | false =>
       -- a symbol of `R`: the layer-atom law
-      have hopn : ∀ g, (fun g => !R.isOpaque g) g = true → ∀ i k, opn g i k = true :=
-        fun g hg => hth g (by simpa using hg)
+      have hopn : ∀ g, (fun g => !R.isOpaque g) g = true → ∀ i k,
+          theoryOpen R D g i k = true := fun g hg i k => by simp_all [theoryOpen]
       rw [destrTop_of_none R D (ruleFor_of_inTheory R D hd hop)] at h
-      obtain ⟨w, hw, hew⟩ := (exposes_iff_layerAtoms hopn _).mp h
+      obtain ⟨w, hw, hew⟩ := (exposes_iff_layerAtoms_of_offLayer hopn hV.offLayer _).mp h
       obtain ⟨c, hc', hwc⟩ := hR f (by simp [hop]) cs w hw
-      exact ⟨c, hc', (exposes_iff_layerAtoms hopn c).mpr ⟨w, hwc, hew⟩⟩
+      exact ⟨c, hc', (exposes_iff_layerAtoms_of_offLayer hopn hV.offLayer c).mpr ⟨w, hwc, hew⟩⟩
   | true =>
       have hid : R.top f cs = .func f cs := top_opaque_id R hop hcsR
       cases hr : D.ruleFor f with
@@ -195,16 +252,22 @@ theorem exposureLaw_withDestructors
               obtain ⟨hrmem, -⟩ := D.ruleFor_some hr
               obtain ⟨x, hrhs, p, hp, hxp⟩ | hg := D.rhs_cases hrmem
               swap
-              · -- a ground right-hand side, a constant or a nullary application, exposes nothing
+              · -- a ground right-hand side, a constant or a nullary application, is not the value
                 rcases ground_result_cases R D hd hrmem hg (DBind.toVal σ) with ⟨s, hs⟩ |
-                  ⟨c, -, hv, -, -, -⟩
-                · rw [hs] at h; cases h
-                · rw [hv] at h; cases h
+                  ⟨c, -, hv, -, -, hrh⟩
+                · rw [hs] at h
+                  exact absurd (eq_of_exposes_atom (u := .const s) (.inr trivial) h)
+                    (hV.ne_ground.1 s)
+                · rw [hv, exposes_func_iff] at h
+                  rcases h with he | ⟨j, a, ha, -, -⟩
+                  · exact absurd he (hV.ne_ground.2 c hrh)
+                  · simp at ha
               have hargs := dmatchList_sound hm σ (DBind.Extends.refl σ)
               rw [hrhs, GTermPattern.eval_metaVar] at h
-              have hpath : ∀ e ∈ pathTo x p, opn e.1 e.2.1 e.2.2 = true := by
+              have hpath : ∀ e ∈ pathTo x p, theoryOpen R D e.1 e.2.1 e.2.2 = true := by
                 intro e he
-                refine hD e (List.mem_flatMap.mpr ⟨r, hrmem, ?_⟩)
+                simp only [theoryOpen, Bool.or_eq_true]
+                refine .inr (List.contains_iff_mem.mpr (List.mem_flatMap.mpr ⟨r, hrmem, ?_⟩))
                 simp only [ruleOpenPositions, hrhs]
                 exact List.mem_flatMap.mpr ⟨p, hp, he⟩
               exact ⟨p.eval (DBind.toVal σ), hargs ▸ List.mem_map_of_mem hp,
@@ -215,12 +278,127 @@ theorem theoryOpen_of_inTheory {f : Sig.FunSym} (hf : R.isOpaque f = false) (i k
     theoryOpen R D f i k = true := by
   simp [theoryOpen, hf]
 
-/-- **The exposure law for `theoryOpen R D`**, from `R`'s layer-atom law alone. -/
+/-- `theoryOpen R D` closes every position of a head `theoryClosed R D` names. -/
+theorem theoryOpen_of_theoryClosed {f : Sig.FunSym} (h : theoryClosed R D f = true)
+    (i k : Nat) : theoryOpen R D f i k = false := by
+  simp only [theoryClosed, Bool.and_eq_true, List.all_eq_true, decide_eq_true_eq] at h
+  simp only [theoryOpen, h.1, Bool.not_true, Bool.false_or]
+  cases hpos : D.openPositions.contains (f, i, k) with
+  | false => rfl
+  | true => exact absurd rfl (h.2 _ (List.contains_iff_mem.mp hpos))
+
+include hc hd in
+/-- **At the head of a ground equation that the table closes, a normal form exposes no value**:
+the equation's right-hand side is a public constant or a nullary application of a head of a
+ground right-hand side, neither the value; the application kept as it is exposes nothing through
+its closed positions, and is not the value, whose head is argument-wise. -/
+theorem exposes_norm_groundHead {V : Sig.GTerm} (hV : TheoryValue R D V) {f : Sig.FunSym}
+    (hg : (D.ruleFor f).any (fun r => GRewriteRule.publicGround r.rhs) = true)
+    (hcl : theoryClosed R D f = true) (args : List Sig.GTerm) :
+    exposes (theoryOpen R D) V
+      ((GTheory.ofRTheory (RTheory.withDestructors R D hc hd)).normTerm (.func f args)) =
+        false := by
+  have hclosed := theoryOpen_of_theoryClosed R D hcl
+  have hop : R.isOpaque f = true := by
+    simp only [theoryClosed, Bool.and_eq_true] at hcl
+    exact hcl.1
+  obtain ⟨r, hr, hground⟩ : ∃ r, D.ruleFor f = some r ∧ GRewriteRule.publicGround r.rhs = true := by
+    cases h : D.ruleFor f with
+    | none => rw [h] at hg; simp at hg
+    | some r => rw [h] at hg; exact ⟨r, rfl, by simpa using hg⟩
+  -- the application kept as it is: closed positions, and not the value
+  have kept : ∀ cs, exposes (theoryOpen R D) V (.func f cs) = false := by
+    intro cs
+    cases he : exposes (theoryOpen R D) V (.func f cs) with
+    | false => rfl
+    | true =>
+        rcases exposes_func_iff.mp he with he | ⟨j, a, -, hopn, -⟩
+        · have := ((destrOpaque_iff R D).mp (hV.argwise he)).2.1
+          rw [hr] at this
+          cases this
+        · rw [hclosed] at hopn
+          cases hopn
+  change exposes (theoryOpen R D) V (norm (destrTop R D) (.func f args)) = false
+  rw [norm_func]
+  have hcsR : ∀ c ∈ args.map (norm (destrTop R D)), Canon R.top c := by
+    intro c hc'
+    obtain ⟨a, _, rfl⟩ := List.mem_map.mp hc'
+    exact canon_c_to_r R D hd (canon_norm (destrTop_topCanon R D hc hd) a)
+  cases hm : dmatchList r.args (args.map (norm (destrTop R D))) [] with
+  | none =>
+      rw [destrTop_of_nomatch R D hr hm, top_opaque_id R hop hcsR]
+      exact kept _
+  | some σ =>
+      rw [destrTop_of_match R D hr hm]
+      rcases ground_result_cases R D hd (D.ruleFor_some hr).1 hground (DBind.toVal σ) with
+        ⟨s, hs⟩ | ⟨c, -, hv, -, -, hrh⟩
+      · rw [hs]
+        cases he : exposes (theoryOpen R D) V (.const s) with
+        | false => rfl
+        | true =>
+          exact absurd (eq_of_exposes_atom (u := .const s) (.inr trivial) he) (hV.ne_ground.1 s)
+      · rw [hv]
+        cases he : exposes (theoryOpen R D) V (.func c []) with
+        | false => rfl
+        | true =>
+            rcases exposes_func_iff.mp he with he | ⟨j, a, ha, -, -⟩
+            · exact absurd he (hV.ne_ground.2 c hrh)
+            · simp at ha
+
+include hc hd in
+/-- **The law of the carrier of `R` with `D`**, for the open table `theoryOpen R D` and the heads
+`groundArgwise` reads as argument-wise, at every value of `TheoryValue`, from `R`'s layer-atom law
+alone: at an argument-wise head by the normalizer's shape; at the head of a ground equation the
+table closes because the normal form exposes nothing (`exposes_norm_groundHead`); elsewhere by
+`exposes_norm_of_not_argwise`. -/
+theorem law_withDestructors (hR : LayerAtomsClosed (fun f => !R.isOpaque f) R.top)
+    {V : Sig.GTerm} (hV : TheoryValue R D V) :
+    Law (GTheory.ofRTheory (RTheory.withDestructors R D hc hd))
+      (groundArgwise R D (GTheory.ofRTheory (RTheory.withDestructors R D hc hd)).argwise)
+      (theoryOpen R D) [] V where
+  exposure f ts h := by
+    set C := GTheory.ofRTheory (RTheory.withDestructors R D hc hd)
+    cases hA : C.argwise f with
+    | true =>
+        rw [C.argwise_sound f hA, exposes_func_iff] at h
+        rcases h with he | ⟨j, a, ha, hopn, hexp⟩
+        · exact .inl ⟨_, he.symm, by rw [C.argwise_sound f hA]; exact he⟩
+        · simp only [List.getElem?_map, Option.map_eq_some_iff] at ha
+          obtain ⟨t, ht, rfl⟩ := ha
+          exact .inr ⟨j, t, ht, by simp only [List.length_map] at hopn; simp [hopn], hexp⟩
+    | false =>
+        cases hG : groundArgwise R D C.argwise f with
+        | false =>
+            obtain ⟨t, ht, hexp⟩ := exposes_norm_of_not_argwise R D hc hd hR hV hA ts h
+            obtain ⟨j, hj⟩ := List.getElem?_of_mem ht
+            exact .inr ⟨j, t, hj, by simp, hexp⟩
+        | true =>
+            simp only [groundArgwise, hA, Bool.false_or, Bool.and_eq_true] at hG
+            rw [exposes_norm_groundHead R D hc hd hV hG.1 hG.2] at h
+            cases h
+  argwise f hf ts j t ht hopn hexp := by
+    set C := GTheory.ofRTheory (RTheory.withDestructors R D hc hd)
+    cases hA : C.argwise f with
+    | true =>
+        rw [C.argwise_sound f hA]
+        exact exposes_func_iff.mpr (.inr ⟨j, C.normTerm t, by simp [List.getElem?_map, ht],
+          by simpa using hopn, hexp⟩)
+    | false =>
+        simp only [groundArgwise, hA, Bool.false_or, Bool.and_eq_true] at hf
+        rw [theoryOpen_of_theoryClosed R D hf.2] at hopn
+        cases hopn
+  union u hu := by simp at hu
+
+include hc hd in
+/-- **The exposure law for `theoryOpen R D`**, from `R`'s layer-atom law alone: the law at every
+name (`law_withDestructors`). -/
 theorem exposureLaw_theoryOpen (hR : LayerAtomsClosed (fun f => !R.isOpaque f) R.top) :
-    ExposureLaw (GTheory.ofRTheory (RTheory.withDestructors R D hc hd)) (theoryOpen R D) :=
-  exposureLaw_withDestructors R D hc hd hR
-    (fun f hf i k => by simp [theoryOpen, hf])
-    (fun e he => by simp [theoryOpen, he])
+    ExposureLaw (GTheory.ofRTheory (RTheory.withDestructors R D hc hd)) (theoryOpen R D) := by
+  intro n f ts h
+  rcases (law_withDestructors R D hc hd hR (.inl ⟨n, rfl⟩)).exposure f ts h with
+    ⟨us, hn, -⟩ | ⟨j, t, ht, -, hexp⟩
+  · cases hn
+  · exact ⟨t, List.mem_of_getElem? ht, hexp⟩
 
 end Law
 
@@ -241,28 +419,20 @@ variable (R : RTheory Sig.toGTermSignature) (D : DestructorRules Sig.toGTermSign
 /-- An application whose head the table closes at every position exposes no name. -/
 theorem exposes_func_closed {opn : OpenTable Sig} {f : Sig.FunSym}
     (h : ∀ i k, opn f i k = false) (n : Nat) (args : List Sig.GTerm) :
-    exposes opn n (.func f args) = false := by
-  cases he : exposes opn n (.func f args) with
+    exposes opn (.fresh n) (.func f args) = false := by
+  cases he : exposes opn (.fresh n) (.func f args) with
   | false => rfl
   | true =>
-      obtain ⟨j, a, -, hopn, -⟩ := exposes_func_iff.mp he
+      obtain ⟨j, a, -, hopn, -⟩ := exposes_fresh_func_iff.mp he
       rw [h] at hopn
       cases hopn
-
-/-- `theoryOpen R D` closes every position of a head `theoryClosed R D` names. -/
-theorem theoryOpen_of_theoryClosed {f : Sig.FunSym} (h : theoryClosed R D f = true)
-    (i k : Nat) : theoryOpen R D f i k = false := by
-  simp only [theoryClosed, Bool.and_eq_true, List.all_eq_true, decide_eq_true_eq] at h
-  simp only [theoryOpen, h.1, Bool.not_true, Bool.false_or]
-  cases hpos : D.openPositions.contains (f, i, k) with
-  | false => rfl
-  | true => exact absurd rfl (h.2 _ (List.contains_iff_mem.mp hpos))
 
 include hc hd in
 /-- **The reading of `groundArgwise`**: the carrier of `R` with the layer `D` has the law of
 `ArgwiseExposure` for the table `theoryOpen R D` at every head `groundArgwise` names, at its own
 argument-wise heads by its normalizer's shape, and at the head of a ground equation that the
-table closes because neither the normal form nor the application exposes a name. -/
+table closes because neither the normal form nor the application exposes a name
+(`exposes_norm_groundHead`). -/
 theorem argwiseExposure_groundArgwise :
     ArgwiseExposure (GTheory.ofRTheory (RTheory.withDestructors R D hc hd))
       (groundArgwise R D (GTheory.ofRTheory (RTheory.withDestructors R D hc hd)).argwise)
@@ -271,34 +441,8 @@ theorem argwiseExposure_groundArgwise :
   simp only [groundArgwise, Bool.or_eq_true, Bool.and_eq_true] at hf
   rcases hf with ha | ⟨hg, hcl⟩
   · exact argwiseExposure_argwise _ _ f ha n args
-  have hclosed := theoryOpen_of_theoryClosed R D hcl
-  rw [exposes_func_closed hclosed]
-  have hop : R.isOpaque f = true := by
-    simp only [theoryClosed, Bool.and_eq_true] at hcl
-    exact hcl.1
-  obtain ⟨r, hr, hground⟩ : ∃ r, D.ruleFor f = some r ∧ GRewriteRule.publicGround r.rhs = true := by
-    cases h : D.ruleFor f with
-    | none => rw [h] at hg; simp at hg
-    | some r => rw [h] at hg; exact ⟨r, rfl, by simpa using hg⟩
-  -- the carrier's normalizer, on the normalized arguments
-  change exposes (theoryOpen R D) n (norm (destrTop R D) (.func f args)) = false
-  rw [norm_func]
-  have hcsR : ∀ c ∈ args.map (norm (destrTop R D)), Canon R.top c := by
-    intro c hc'
-    obtain ⟨a, _, rfl⟩ := List.mem_map.mp hc'
-    exact canon_c_to_r R D hd (canon_norm (destrTop_topCanon R D hc hd) a)
-  cases hm : dmatchList r.args (args.map (norm (destrTop R D))) [] with
-  | none =>
-      -- the equation does not apply: the application itself
-      rw [destrTop_of_nomatch R D hr hm, top_opaque_id R hop hcsR]
-      exact exposes_func_closed hclosed n _
-  | some σ =>
-      -- it applies: a public constant or a nullary application
-      rw [destrTop_of_match R D hr hm]
-      rcases ground_result_cases R D hd (D.ruleFor_some hr).1 hground (DBind.toVal σ) with
-        ⟨s, hs⟩ | ⟨c, -, hv, -, -, -⟩
-      · rw [hs]; rfl
-      · rw [hv]; rfl
+  rw [exposes_func_closed (theoryOpen_of_theoryClosed R D hcl),
+    exposes_norm_groundHead R D hc hd (.inl ⟨n, rfl⟩) hg hcl]
 
 end Ground
 

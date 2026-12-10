@@ -64,11 +64,9 @@ outputs through which the attacker can learn that name.  The key `~k` drawn by `
 output, and the tag's nonce `~r1` the first component of the tag's reply.  Checked against the
 analysis by `decide` (`table_valid`), like Tamarin's precomputed sources. -/
 def table : List (ExposureEntry protocolSig) :=
-  let mv (i : Nat) : protocolSig.GTermPattern := .metaVar ⟨i⟩
-  [⟨setup, []⟩,
-   ⟨initiatereader, [(initiatereader, mv 1, ⟨1⟩)]⟩,
-   ⟨tag1, [(tag1, .func Fun.pair [mv 1, .func Fun.h [.func Fun.xor [.func Fun.xor [mv 2, mv 1],
-      mv 0]]], ⟨1⟩)]⟩]
+  [⟨.name setup, []⟩,
+   ⟨.name initiatereader, [(initiatereader, .mvar ⟨1⟩)]⟩,
+   ⟨.name tag1, [(tag1, .mvar ⟨1⟩)]⟩]
 
 theorem table_valid :
     table.all (entryValid registry.theory.argwise xorOpen [] registry.rules) = true := by
