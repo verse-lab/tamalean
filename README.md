@@ -10,7 +10,7 @@ it.
 
 ## How to cite
 
-If you use Tamalean, please cite [the paper](https://www.linardarquint.com/assets/publications/ArquintFengSergey26.pdf) as follows.
+If you use Tamalean, please cite it as follows.
 
 ```bibtex
 @misc{tamalean,
