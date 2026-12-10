@@ -19,10 +19,12 @@ no other rule outputs it.  This file derives such sources generically, from the 
 
 A fresh name `~n` is **exposed** in a term when it is reachable from the root through
 *open* argument positions (`OpenTable`): the positions an attacker's deconstruction or the
-theory's collapse can bring to the root, such as a signature's message or every argument of
-a DH symbol, but not the argument of `pk` or a signature's key.  One law of the carrier is
-assumed (`ExposureLaw`): normalizing an application never exposes what no normalized
-argument exposes.  At the heads the analysis reads as argument-wise (`argw`) it assumes more,
+theory's collapse can bring to the root, such as a signature's message or the base of a DH
+exponentiation, but not the argument of `pk` or a signature's key.  One law of the carrier is
+assumed (`PositionExposureLaw`): normalizing an application never exposes what no normalized
+argument at an open position exposes.  So a theory may close a position of its own symbols that
+its equations never bring to an open one, such as the exponent of `exp`: `'g'^~x` does not
+expose `~x`.  At the heads the analysis reads as argument-wise (`argw`) it assumes more,
 that exposure passes through exactly the open positions (`ArgwiseExposure`): the carrier's
 argument-wise heads, and the head of a ground equation (`verify`) that the table closes at every
 position, whose normal form exposes no name whether the equation applies or not
@@ -114,6 +116,16 @@ def ExposureLaw (T : GTheory Sig) (opn : OpenTable Sig) : Prop :=
   ∀ n f ts, exposes opn n (T.normTerm (.func f ts)) = true →
     ∃ t ∈ ts, exposes opn n (T.normTerm t) = true
 
+/-- **The carrier's exposure law, per position**: normalizing an application exposes a name only
+if some normalized argument at an open position of the head does.  It implies `ExposureLaw`
+(`exposureLaw_of_position`), and for a table that opens every position of every symbol the two say
+the same.  With it the analysis reads only the open positions of every head (`sites`), so a
+theory whose normalizer never brings an argument at a closed position to an open one (the exponent
+of Diffie–Hellman's `exp`) can close that position. -/
+def PositionExposureLaw (T : GTheory Sig) (opn : OpenTable Sig) : Prop :=
+  ∀ n f ts, exposes opn n (T.normTerm (.func f ts)) = true →
+    ∃ j a, ts[j]? = some a ∧ opn f j ts.length = true ∧ exposes opn n (T.normTerm a) = true
+
 /-- **The converse of the exposure law at a union**: the normal form of an application of a union
 symbol to two arguments exposes what the normal form of either argument exposes.  A model without
 union symbols has it trivially (`unionExposure_nil`). -/
@@ -143,18 +155,17 @@ variable (argw : Sig.FunSym → Bool) (opn : OpenTable Sig)
 
 mutual
 
-/-- The metavariables through which `p`'s normalized value can expose a name: at a head `argw`
-reads as argument-wise the open positions (`ArgwiseExposure`), elsewhere every position
-(`ExposureLaw`). -/
+/-- The metavariables through which `p`'s normalized value can expose a name: the open positions
+at every head, by `ArgwiseExposure` at a head `argw` reads as argument-wise and by
+`PositionExposureLaw` elsewhere. -/
 def sites : Sig.GTermPattern → List TermMetaId
   | .metaVar m => [m]
   | .fresh _ | .const _ => []
-  | .func f ps => sitesArgs f (argw f) ps.length 0 ps
+  | .func f ps => sitesArgs f ps.length 0 ps
 
-def sitesArgs (f : Sig.FunSym) (strict : Bool) (k : Nat) :
-    Nat → List Sig.GTermPattern → List TermMetaId
+def sitesArgs (f : Sig.FunSym) (k : Nat) : Nat → List Sig.GTermPattern → List TermMetaId
   | _, [] => []
-  | i, p :: ps => (if !strict || opn f i k then sites p else []) ++ sitesArgs f strict k (i + 1) ps
+  | i, p :: ps => (if opn f i k then sites p else []) ++ sitesArgs f k (i + 1) ps
 
 end
 
@@ -258,7 +269,7 @@ outputs of a rule that concludes no attacker knowledge. -/
 def ruleCheck (R : GLawfulProtocolRule Sig) : Bool :=
   R.rule.conclusions.all fun F =>
     (focusArgs P F).all fun q => concretesConst q &&
-      (sites argw opn q).all fun m =>
+      (sites opn q).all fun m =>
         classify argw opn unions P Rs R m != .terminal || (isOut F && noKnowledge R)
 
 /-- **The cover check**, over every rule of the registry. -/
@@ -269,7 +280,7 @@ def coverCheck (rules : List (GLawfulProtocolRule Sig)) : Bool :=
 def terminalSites (rules : List (GLawfulProtocolRule Sig)) :
     List (GLawfulProtocolRule Sig × Sig.GTermPattern × TermMetaId) :=
   rules.flatMap fun R => R.rule.conclusions.flatMap fun F => match F with
-    | .Out q => (sites argw opn q).filterMap fun m =>
+    | .Out q => (sites opn q).filterMap fun m =>
         if classify argw opn unions P Rs R m = .terminal then some (R, q, m) else none
     | _ => []
 
@@ -296,7 +307,7 @@ def positionClean (P : List (Sig.FactSym × Nat)) (sj : Sig.FactSym × Nat) : Bo
         if s = sj.1 then
           match args[sj.2]? with
           | some q => concretesConst q &&
-              (sites argw opn q).all fun m => classify argw opn unions P Rs R m != .terminal
+              (sites opn q).all fun m => classify argw opn unions P Rs R m != .terminal
           | none => true
         else true
     | _ => true

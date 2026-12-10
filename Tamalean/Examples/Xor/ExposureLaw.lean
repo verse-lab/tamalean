@@ -12,10 +12,11 @@ meta import Tamalean.Theories
 
 `Tamalean.Engine.Proof.Invariants.ExposureCover` derives where an honest fresh name can reach the attacker from
 the rules alone, given which argument positions expose (`OpenTable`) and one law of the
-carrier (`ExposureLaw`: normalization never invents exposure).  For this model's carrier —
-Tamarin's xor theory with the two pair projections — both are generic: the table is
-`theoryOpen`, read off the theory and the destructor equations (both arguments of `xor`, both
-arguments of `pair`), and the law is `Tamalean.Theories.Xor.exposureLaw_withDestructors`, which
+carrier (`PositionExposureLaw`: normalization never invents exposure at an open position).  For
+this model's carrier — Tamarin's xor theory with the two pair projections — both are generic: the
+table is `theoryOpen`, read off the theory and the destructor equations (both arguments of `xor`,
+both arguments of `pair`, the arguments of `fst` and `snd`), and the law is
+`Tamalean.Theories.Xor.exposureLaw_withDestructors`, which
 holds for xor with any destructors.  Every other position is closed; in particular `h` hides
 its argument, which is why the key `~k`, output only under `h`, stays secret.
 
@@ -41,11 +42,11 @@ open Tamalean.Examples.Xor Tamalean.Examples.Xor.LAK06
 
 /-- The open positions, read off the theory and the destructor equations: both arguments of
 `xor` (`zero` has none), and the positions `fst(pair(x, y)) = x` and `snd(pair(x, y)) = y`
-project through. -/
+project through, from the projection's argument on. -/
 def xorOpen : OpenTable protocolSig := theoryOpen xorR destructors
 
 /-- **The carrier's exposure law**, the xor theory's (`Xor.exposureLaw_withDestructors`). -/
-theorem law : ExposureLaw registry.theory xorOpen :=
+theorem law : PositionExposureLaw registry.theory xorOpen :=
   Tamalean.Theories.Xor.exposureLaw_withDestructors (Sig := protocolSig) Fun.xor Fun.zero
     destructors _ _
 

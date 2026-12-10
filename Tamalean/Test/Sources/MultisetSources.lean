@@ -88,7 +88,7 @@ example :
   decide
 
 /-- The carrier's two laws, from the multiset theory's package. -/
-example : ExposureLaw registry.theory registry_exposureOpen := registry_exposureLaw
+example : PositionExposureLaw registry.theory registry_exposureOpen := registry_exposureLaw
 example : UnionExposure registry.theory registry_exposureOpen unionSymbols :=
   registry_unionExposure
 
@@ -243,12 +243,13 @@ A multiset model with a ground equation (`signing`'s `verify(sign(m, k), m, pk(k
 its carrier the multiset theory with its destructor and ground equations in one layer
 (`equationRules`), and the exposure source over that carrier.
 
-The model's carrier is not argument-wise at `verify`, which the ground equation rewrites, so the
-analysis would open every position of `verify`.  But no position of `verify` is open, and the
-normal form of a `verify` application exposes no name whether the equation applies (`true`) or
-not (the application itself).  So the analysis reads `verify` as argument-wise with its positions
-closed (`Exposure.groundArgwise`, `Exposure.argwiseExposure_groundArgwise`), as it reads a
-constructor. -/
+The model's carrier is not argument-wise at `verify`, which the ground equation rewrites.  No
+position of `verify` is open, and the analysis reads only open positions (`PositionExposureLaw`),
+so `V`'s output exposes nothing.  The normal form of a `verify` application exposes no name whether
+the equation applies (`true`) or not (the application itself), so the analysis also reads `verify`
+as argument-wise with its positions closed (`Exposure.groundArgwise`,
+`Exposure.argwiseExposure_groundArgwise`), as it reads a constructor; that keeps the construction
+of `verify` out of the steps that can log a name. -/
 
 open Tamalean.Core.Frontend in
 tamarin_theory GroundUnion
@@ -294,11 +295,13 @@ arguments. -/
 example : registry_exposureTable.map (fun e => (e.rule.name, e.sites.map (·.2.2))) =
     [("S", []), ("V", [])] := by decide
 
-/-- Reading the carrier's argument-wise heads alone, the analysis would open `verify`'s positions,
-and `V`'s output would be one through which `~n` reaches the attacker. -/
+/-- Reading the carrier's argument-wise heads alone gives the same table: the analysis reads only
+the open positions of every head (`PositionExposureLaw`), and the table opens none of `verify`'s.
+The reading of `verify` as argument-wise still keeps its construction out of the steps that can log
+a name (`Exposure.collapseLaw_groundArgwise`). -/
 example : (exposureTable registry.theory.argwise registry_exposureOpen unionSymbols
       registry.rules).map (fun e => (e.rule.name, e.sites.map (·.2.2))) =
-    [("S", []), ("V", [⟨0⟩])] := by decide +kernel
+    [("S", []), ("V", [])] := by decide +kernel
 
 /-- **The signing key is secret**, over the model, by bare `certify`: the model's source has no
 output for it, so its `KU` has no case. -/

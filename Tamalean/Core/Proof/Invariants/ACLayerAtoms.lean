@@ -103,9 +103,10 @@ destructor equations project through. -/
 theorem ofAC_exposureLaw {Sig : GProtocolSignature} (A : ACSpec Sig.toGTermSignature)
     (D : DestructorRules Sig.toGTermSignature) (hc : (RTheory.ofAC A).Composable)
     (hd : D.DisjointFrom (RTheory.ofAC A)) :
-    Exposure.ExposureLaw (GTheory.ofRTheory (RTheory.withDestructors (RTheory.ofAC A) D hc hd))
+    Exposure.PositionExposureLaw
+      (GTheory.ofRTheory (RTheory.withDestructors (RTheory.ofAC A) D hc hd))
       (Exposure.theoryOpen (RTheory.ofAC A) D) :=
-  Exposure.exposureLaw_theoryOpen (RTheory.ofAC A) D hc hd (ofAC_layerAtomsClosed A)
+  Exposure.positionExposureLaw_theoryOpen (RTheory.ofAC A) D hc hd (ofAC_layerAtomsClosed A)
 
 /-! ## The converse at a union -/
 

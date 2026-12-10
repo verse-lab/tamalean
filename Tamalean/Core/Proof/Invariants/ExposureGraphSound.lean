@@ -96,7 +96,8 @@ private theorem exposes_fresh_self (opn : OpenTable Sig) (n : Nat) :
 /-- **The step at the goal is one `nameStep` keeps**: a step whose action `KU p` logs the name
 `~n` that the step at `j`, of the rule `Rs`, consumed. -/
 theorem nameStep_of_logs (registry : GRuleRegistry Sig) (opn : OpenTable Sig)
-    (hlaw : ExposureLaw registry.theory opn) (hconst : ConstsFixed registry.theory)
+    (hlaw : PositionExposureLaw registry.theory opn)
+    (hconst : ConstsFixed registry.theory)
     (hwf : registry.frFromFresh) {collapse : Sig.FunSym → Bool}
     (hcol : CollapseLaw registry.theory collapse) {dt : GDetailedTrace Sig}
     (htr : registry.DetailedTraces dt) (hfu : dt.FreshUnique) {n : Nat}
@@ -146,8 +147,8 @@ theorem nameStep_of_logs (registry : GRuleRegistry Sig) (opn : OpenTable Sig)
         | nil =>
             exfalso
             rw [GTermPattern.eval_func] at hv
-            obtain ⟨t, ht, -⟩ := hlaw n f _ (by rw [hv]; exact exposes_fresh_self opn n)
-            simp at ht
+            obtain ⟨j, a, ha, -⟩ := hlaw n f _ (by rw [hv]; exact exposes_fresh_self opn n)
+            simp at ha
         | cons _ _ => rfl
   | fresh _ => rfl
   | const c =>
@@ -169,7 +170,8 @@ theorem mem_goalSteps_name {registry : GRuleRegistry Sig} {collapse : Sig.FunSym
 trace.  See the module's introduction for the argument. -/
 theorem graphSource_goalCoversOn (registry : GRuleRegistry Sig) [E : RegistryEvidence registry]
     (opn : OpenTable Sig) {argw : Sig.FunSym → Bool} {unions : List Sig.FunSym}
-    (hlaw : ExposureLaw registry.theory opn) (hargw : ArgwiseExposure registry.theory argw opn)
+    (hlaw : PositionExposureLaw registry.theory opn)
+    (hargw : ArgwiseExposure registry.theory argw opn)
     (hunion : UnionExposure registry.theory opn unions) (hconst : ConstsFixed registry.theory)
     (hpayload : registry.freshPayloadCheck = true) (hwf : registry.frFromFresh)
     {collapse : Sig.FunSym → Bool} (hcol : CollapseLaw registry.theory collapse)
@@ -419,7 +421,8 @@ theorem graphSource_goalCoversOn (registry : GRuleRegistry Sig) [E : RegistryEvi
 (`GraphSource.ExtendsOn`), from its covering on the goal's names. -/
 theorem graphSource_extendsOn (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (opn : OpenTable Sig) {argw : Sig.FunSym → Bool} {unions : List Sig.FunSym}
-    (hlaw : ExposureLaw registry.theory opn) (hargw : ArgwiseExposure registry.theory argw opn)
+    (hlaw : PositionExposureLaw registry.theory opn)
+    (hargw : ArgwiseExposure registry.theory argw opn)
     (hunion : UnionExposure registry.theory opn unions) (hconst : ConstsFixed registry.theory)
     (hpayload : registry.freshPayloadCheck = true) (hwf : registry.frFromFresh)
     {collapse : Sig.FunSym → Bool} (hcol : CollapseLaw registry.theory collapse)
@@ -480,9 +483,9 @@ theorem graphSource_extendsOn_theoryOpen (registry : GRuleRegistry Sig) [Registr
       registry.rules) = true)
     (NR : GDetailedTrace Sig → Prop) :
     (theoryGraphSource registry R D table).ExtendsOn registry NR := by
-  have hlaw : ExposureLaw registry.theory (theoryOpen R D) := by
+  have hlaw : PositionExposureLaw registry.theory (theoryOpen R D) := by
     rw [hT]
-    exact exposureLaw_theoryOpen R D hc hd hR
+    exact positionExposureLaw_theoryOpen R D hc hd hR
   have hargw : ArgwiseExposure registry.theory (groundArgwise R D registry.theory.argwise)
       (theoryOpen R D) := by
     rw [hT]
@@ -494,5 +497,39 @@ theorem graphSource_extendsOn_theoryOpen (registry : GRuleRegistry Sig) [Registr
   intro _ hv hn
   exact graphSource_extendsOn registry (theoryOpen R D) hlaw hargw (unionExposure_nil _ _)
     (fun c => registry.theory.atomsFixed.2 c) hpayload hwf hcol htable NR hv hn
+
+/-- **The exposure analysis as a graph source over every trace, with closed positions of the
+theory** (`theoryOpenExcept R D closed`): as `graphSource_extendsOn_theoryOpen`, from the theory's
+per-position law for the table (`TopPositionExposure`) instead of its layer-atom law.  A theory
+that closes a position its equations never bring to an open one (the exponent of
+Diffie–Hellman's `exp`) proves the law once, and every model over it reads only the open positions:
+a name a rule outputs only as an exponent, `'g'^~x`, has no terminal site there. -/
+theorem graphSource_extendsOn_theoryOpenExcept (registry : GRuleRegistry Sig)
+    [RegistryEvidence registry] (R : RTheory Sig.toGTermSignature)
+    (D : DestructorRules Sig.toGTermSignature) (hc : R.Composable) (hd : D.DisjointFrom R)
+    (hT : registry.theory = GTheory.ofRTheory (RTheory.withDestructors R D hc hd))
+    {closed : List (Sig.FunSym × Nat × Nat)}
+    (hR : TopPositionExposure R (theoryOpenExcept R D closed))
+    (hpayload : registry.freshPayloadCheck = true) (hwf : registry.frFromFresh)
+    {table : List (ExposureEntry Sig)}
+    (htable : table.all (entryValid (groundArgwise R D registry.theory.argwise)
+      (theoryOpenExcept R D closed) [] registry.rules) = true)
+    (NR : GDetailedTrace Sig → Prop) :
+    (theoryGraphSource registry R D table).ExtendsOn registry NR := by
+  have hlaw : PositionExposureLaw registry.theory (theoryOpenExcept R D closed) := by
+    rw [hT]
+    exact positionExposureLaw_theoryOpenExcept R D hc hd hR
+  have hargw : ArgwiseExposure registry.theory (groundArgwise R D registry.theory.argwise)
+      (theoryOpenExcept R D closed) := by
+    rw [hT]
+    exact argwiseExposure_groundArgwise_except R D hc hd closed
+  have hcol : CollapseLaw registry.theory
+      fun f => !groundArgwise R D registry.theory.argwise f := by
+    rw [hT]
+    exact collapseLaw_groundArgwise R D hc hd
+  intro _ hv hn
+  exact graphSource_extendsOn registry (theoryOpenExcept R D closed) hlaw hargw
+    (unionExposure_nil _ _) (fun c => registry.theory.atomsFixed.2 c) hpayload hwf hcol htable NR
+    hv hn
 
 end Tamalean.Core.Exposure

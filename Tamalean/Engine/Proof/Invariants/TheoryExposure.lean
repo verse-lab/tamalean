@@ -10,7 +10,9 @@ public import Tamalean.Engine.Theory.DestructorLayer
 
 `theoryOpen`: every argument position of a symbol of a certified theory, and every position on a
 destructor rule's way to its result (`DestructorRules.openPositions`), the table a model checks its
-exposure table against by `decide`.  `groundArgwise`: the heads the analysis reads as
+exposure table against by `decide`.  `theoryOpenExcept`: the same with some positions of the
+theory's symbols closed, where the theory's per-position law (`TopPositionExposure`) allows it,
+such as the exponent of Diffie–Hellman's `exp`.  `groundArgwise`: the heads the analysis reads as
 argument-wise, the carrier's and the head of a ground equation that the table closes at every
 position (`theoryClosed`).  `theoryGraphSource`: the analysis as a graph source over such a
 carrier.  The proofs about these definitions are in `TheoryExposureSound.lean`, and those about the
@@ -31,10 +33,15 @@ section Paths
 
 variable {TSig : GTermSignature}
 
-/-- The positions through which some destructor rule reaches its result. -/
+/-- The positions through which some destructor rule reaches its result, from the rule's head
+on: `fst(pair(x, y)) = x` opens the argument of `fst` and the first argument of `pair`.  The head's
+position is what makes the exposure law hold per position at the head (`PositionExposureLaw`):
+the normal form of `fst(t)` can be a part of `t`. -/
 def _root_.Tamalean.Core.DestructorRules.openPositions (D : DestructorRules TSig) :
     List (TSig.FunSym × Nat × Nat) :=
-  D.rules.flatMap ruleOpenPositions
+  D.rules.flatMap fun r => match r.rhs with
+    | .metaVar x => pathToL x r.head r.args.length 0 r.args
+    | _ => []
 
 end Paths
 
@@ -48,6 +55,14 @@ variable (R : RTheory Sig.toGTermSignature) (D : DestructorRules Sig.toGTermSign
 `R`, and every position on a destructor rule's way to its result. -/
 def theoryOpen : OpenTable Sig := fun f i k =>
   !R.isOpaque f || D.openPositions.contains (f, i, k)
+
+/-- **The open table of a theory with destructors, with closed positions of the theory's
+symbols**: `theoryOpen R D` but for the positions `closed` lists, such as the exponent of
+Diffie–Hellman's `exp`.  The theory says which of its positions it may close
+(`TopPositionExposure`); `theoryOpen R D` is the table with none closed
+(`theoryOpenExcept_nil`). -/
+def theoryOpenExcept (closed : List (Sig.FunSym × Nat × Nat)) : OpenTable Sig := fun f i k =>
+  (!R.isOpaque f && !closed.contains (f, i, k)) || D.openPositions.contains (f, i, k)
 
 /-- **The heads `theoryOpen R D` closes at every position**: no symbol of `R`, and on no
 destructor rule's way to its result. -/
@@ -63,6 +78,17 @@ as it opens none of a constructor's. -/
 def groundArgwise (argw : Sig.FunSym → Bool) : Sig.FunSym → Bool :=
   fun f => argw f ||
     ((D.ruleFor f).any (fun r => GRewriteRule.publicGround r.rhs) && theoryClosed R D f)
+
+/-- **The per-position exposure law of a theory, at its own symbols**: where `R`'s normalizer
+step at a symbol of `R` exposes a name through the open positions of `opn`, an argument at an
+open position of the symbol exposes it.  A theory states it once for its table; every carrier
+over the theory with a layer of equations whose paths the table opens then has
+`PositionExposureLaw` (`positionExposureLaw_withDestructors`).  Every theory with a layer-atom
+law has it for a table that opens every position of its symbols
+(`topPositionExposure_of_layerAtoms`). -/
+def TopPositionExposure (opn : OpenTable Sig) : Prop :=
+  ∀ f, R.isOpaque f = false → ∀ (cs : List Sig.GTerm) n, exposes opn n (R.top f cs) = true →
+      ∃ j c, cs[j]? = some c ∧ opn f j cs.length = true ∧ exposes opn n c = true
 
 end Law
 

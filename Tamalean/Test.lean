@@ -113,6 +113,7 @@ public import Tamalean.Test.Semantics.Providers
 public import Tamalean.Test.Semantics.RenamingInvariance
 public import Tamalean.Test.Semantics.WitnessChecks
 public import Tamalean.Test.Sources.FreshNamesAllTraces
+public import Tamalean.Test.Sources.ExposurePositions
 public import Tamalean.Test.Sources.GraphSources
 public import Tamalean.Test.Sources.GraphSourceNames
 public import Tamalean.Test.Sources.InvariantGraphSources

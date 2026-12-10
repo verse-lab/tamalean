@@ -25,7 +25,7 @@ the table `theoryOpen (RTheory.ofAC (AC.acSpec₁ mun)) D`: both arguments of th
 positions the destructor equations project through.
 
 * `exposureLaw_withDestructors`: normalizing an application exposes a name only if a normalized
-  argument does (`ExposureLaw`).  The AC engine only rearranges the elements of its arguments
+  argument at an open position does (`PositionExposureLaw`).  The AC engine only rearranges the elements of its arguments
   (`AC.ofAC_exposureLaw`).
 * `unionExposure`: conversely, the normal form of `x ++ y` exposes what the normal form of `x`
   or of `y` exposes (`UnionExposure`), since its elements are theirs
@@ -50,7 +50,7 @@ variable {Sig : GProtocolSignature} (mun : Sig.FunSym)
 theorem exposureLaw_withDestructors (D : DestructorRules Sig.toGTermSignature)
     (hc : (RTheory.ofAC (AC.acSpec₁ mun)).Composable)
     (hd : D.DisjointFrom (RTheory.ofAC (AC.acSpec₁ mun))) :
-    ExposureLaw
+    PositionExposureLaw
       (GTheory.ofRTheory (RTheory.withDestructors (RTheory.ofAC (AC.acSpec₁ mun)) D hc hd))
       (theoryOpen (RTheory.ofAC (AC.acSpec₁ mun)) D) :=
   AC.ofAC_exposureLaw _ D hc hd

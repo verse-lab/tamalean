@@ -2047,7 +2047,7 @@ def entrySrc {Sig : GProtocolSignature} (e : Exposure.ExposureEntry Sig) : Strin
 /-- What the exposure analysis of a model over an equational builtin with a union is built from:
 the builtin's rewrite theory, whose symbols' positions the open table opens, and, given the proof
 that the union symbol is a union of the registry's carrier (`unionProofs`), the proofs of the
-carrier's two laws (`Exposure.ExposureLaw`, `Exposure.UnionExposure`), which the theory's package
+carrier's two laws (`Exposure.PositionExposureLaw`, `Exposure.UnionExposure`), which the theory's package
 states for the builtin with any layer of equations, `layer`: the model's destructor equations
 (`destructors`), or with its ground equations too (`equationRules`, `layerRules`).  Only
 `multiset` has them. -/
@@ -2098,7 +2098,7 @@ def emitExposureSources (registry unions : String)
   emitCmd (s!"def {argw} : protocolSig.FunSym → Bool :=\n" ++
     s!"  {ns}.groundArgwise ({base}) {layer} {registry}.theory.argwise")
   let stated : List (String × String × String) :=
-    [("exposureLaw", s!"{ns}.ExposureLaw {registry}.theory {opn}", law),
+    [("exposureLaw", s!"{ns}.PositionExposureLaw {registry}.theory {opn}", law),
      ("argwiseExposure", s!"{ns}.ArgwiseExposure {registry}.theory {argw} {opn}",
         s!"{ns}.argwiseExposure_groundArgwise _ {layer} _ _"),
      ("unionExposure", s!"{ns}.UnionExposure {registry}.theory {opn} {unions}", unionLaw carrier),

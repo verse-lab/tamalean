@@ -48,9 +48,10 @@ namespace Tamalean.Examples.Xor.LAK06
 /-- The xor layer of the model: `xor` and `zero`. -/
 abbrev xorL : Fun → Bool := xorLayer (TSig := protocolSig.toGTermSignature) Fun.xor Fun.zero
 
-/-- **`~n` is exposed in `T`**: reachable from the root through `xor` and `pair`, the model's
-open positions (`ExposureLaw.xorOpen`).  An argument of `fst` or `snd` does not count: a stuck
-projection reveals nothing, so the table leaves those positions closed. -/
+/-- **`~n` is exposed in `T`**: reachable from the root through `xor`, `pair`, and the arguments
+of `fst` and `snd`, the model's open positions (`ExposureLaw.xorOpen`).  The argument of a
+projection is open because the projection can return a part of it (`fst(pair(~n, y)) = ~n`); the
+argument of `h` is closed. -/
 def Exposed (n : Nat) (T : Term) : Prop := Exposure.exposes ExposureLaw.xorOpen n T = true
 
 theorem Exposed.fresh {n : Nat} : Exposed n (.fresh n) := by

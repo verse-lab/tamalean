@@ -395,7 +395,7 @@ example : (unionOpen Fun.mun 0 2, unionOpen Fun.mun 1 2, unionOpen Fun.pair 0 2,
 
 /-- The carrier's two laws: normalizing never invents exposure, and a union exposes what a part
 of it exposes. -/
-example : Exposure.ExposureLaw registry.theory unionOpen :=
+example : Exposure.PositionExposureLaw registry.theory unionOpen :=
   Tamalean.Theories.Multiset.exposureLaw_withDestructors (Sig := protocolSig) Fun.mun
     destructors _ _
 

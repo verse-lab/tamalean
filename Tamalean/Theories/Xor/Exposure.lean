@@ -38,8 +38,8 @@ theorem xorTheory_layerAtomsClosed :
 `theoryOpen (xorTheory xr zr) D`. -/
 theorem exposureLaw_withDestructors (D : DestructorRules Sig.toGTermSignature)
     (hc : (xorTheory xr zr).Composable) (hd : D.DisjointFrom (xorTheory xr zr)) :
-    ExposureLaw (GTheory.ofRTheory (RTheory.withDestructors (xorTheory xr zr) D hc hd))
+    PositionExposureLaw (GTheory.ofRTheory (RTheory.withDestructors (xorTheory xr zr) D hc hd))
       (theoryOpen (xorTheory xr zr) D) :=
-  exposureLaw_theoryOpen (xorTheory xr zr) D hc hd (xorTheory_layerAtomsClosed xr zr)
+  positionExposureLaw_theoryOpen (xorTheory xr zr) D hc hd (xorTheory_layerAtomsClosed xr zr)
 
 end Tamalean.Theories.Xor
