@@ -153,6 +153,7 @@ public import Tamalean.Test.Theories.DHGroupKeys
 public import Tamalean.Test.Theories.DHObstacles
 public import Tamalean.Test.Theories.DHTowerClash
 public import Tamalean.Test.Theories.DestructorConservative
+public import Tamalean.Test.Theories.ExpRing
 public import Tamalean.Test.Theories.NormalizationSpec
 public import Tamalean.Test.Theories.RTheoryFresh
 public import Tamalean.Test.Theories.XorTheory
