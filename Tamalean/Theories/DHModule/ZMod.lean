@@ -10,7 +10,7 @@ import Tamalean.Core.Theory.NormalizationSpecSound
 open Tamalean.Core
 
 /-!
-# The module's reading in every module over a commutative ring, and its soundness
+# The module against `ZMod q`: sound in every module, faithful for primes
 
 The module's terms read as values in a commutative ring `R` (the exponents) and an `R`-module `M`
 (the group elements), and how that reading relates to equality modulo the module's equations
@@ -47,6 +47,18 @@ liberal as the normal form allows:
 
 * **Soundness** (`rval_eq_of_eqs`, `gval_eq_of_eqs`): terms equal modulo the theory have the same
   values in every commutative ring and every module over it, under every assignment.
+* **Faithfulness, for all primes** (`eqs_of_zmod_infinite`, `eqs_of_zmod_forall_prime`,
+  `eqs_iff_zmod`): terms with the same group value in `ZMod q`, as a module over itself (the cyclic
+  group of order `q`), under every assignment, for infinitely many primes `q`, are equal modulo the
+  theory.  The ring values alone decide as well (`eqs_of_rval_zmod_infinite`).
+* **Faithfulness for one prime, with a bound** (`eqs_of_zmod`, `eqs_of_zmod_of_bounded`): the same
+  from the values in one `ZMod q`, when every base's exponent has coefficients below `q/2` in
+  absolute value and degree below `q` in every atom.  `Bounded S q t` checks this on the normal
+  form, so `decide` discharges it for a concrete term.
+
+The faithfulness proofs take `β` to be `1` at one base and `0` elsewhere: the group value is then
+that base's exponent, evaluated at `ρ`, and the ring's argument (`ExpRing.eq_zero_of_aeval_zmod`)
+recovers the exponent's polynomial.  Normal forms are determined by these (`gden_injective`).
 
 Importing this module puts Mathlib's `MvPolynomial` notation in scope, so the root
 `Tamalean.Theories.DHModule` imports it privately (see `ExpRing/ZMod.lean`).
@@ -252,5 +264,144 @@ theorem gval_eq_of_eqs {s t : GTerm TSig} (h : EquationalEq (eqs S) s t) {R : Ty
   rw [gval, gval, (eqs_iff_gpoly s t).mp h]
 
 end Sound
+
+/-! ## §3  Faithfulness -/
+
+section Faithful
+
+variable {S : Symbols TSig}
+
+/-- With `β` the indicator of one base, in the ring itself, the group value of a term is that
+base's exponent, evaluated at `ρ`. -/
+theorem gval_indicator {R : Type*} [CommRing R] (ρ : GTerm TSig → R) (b t : GTerm TSig) :
+    gval S ρ (fun b' => if b' = b then (1 : R) else 0) t = aeval ρ (gpoly S t b) := by
+  simp only [gval, lift, smul_eq_mul, mul_ite, mul_one, mul_zero]
+  rw [Finsupp.sum_ite_eq']
+  split_ifs with h
+  · rfl
+  · rw [Finsupp.notMem_support_iff.mp h, map_zero]
+
+/-- **Faithfulness for one prime `q`**: terms with the same group value in `ZMod q` under every
+assignment are equal modulo the theory, when at every base the difference of their exponents'
+polynomials has coefficients below `q` in absolute value and degree below `q` in every atom. -/
+theorem eqs_of_zmod {q : ℕ} (hq : q.Prime) {s t : GTerm TSig}
+    (hc : ∀ b e, |(gpoly S s b - gpoly S t b).coeff e| < q)
+    (hd : ∀ b i, (gpoly S s b - gpoly S t b).degreeOf i < q)
+    (h : ∀ ρ β : GTerm TSig → ZMod q, gval S ρ β s = gval S ρ β t) :
+    EquationalEq (eqs S) s t := by
+  rw [eqs_iff_gpoly]
+  ext b : 1
+  rw [← sub_eq_zero]
+  refine ExpRing.eq_zero_of_aeval_zmod hq (hc b) (hd b) fun ρ => ?_
+  rw [map_sub, ← gval_indicator, ← gval_indicator, h, sub_self]
+
+/-- **Faithfulness for infinitely many primes**: terms with the same group value in `ZMod q` under
+every assignment, for primes `q` above every bound, are equal modulo the theory. -/
+theorem eqs_of_zmod_infinite {s t : GTerm TSig}
+    (h : ∀ N : ℕ, ∃ q, N ≤ q ∧ q.Prime ∧
+      ∀ ρ β : GTerm TSig → ZMod q, gval S ρ β s = gval S ρ β t) :
+    EquationalEq (eqs S) s t := by
+  rw [eqs_iff_gpoly]
+  ext b : 1
+  rw [← sub_eq_zero]
+  refine ExpRing.eq_zero_of_aeval_zmod_infinite fun N => ?_
+  obtain ⟨q, hN, hq, hst⟩ := h N
+  exact ⟨q, hN, hq, fun ρ => by rw [map_sub, ← gval_indicator, ← gval_indicator, hst, sub_self]⟩
+
+/-- **Faithfulness for all primes from a bound on.** -/
+theorem eqs_of_zmod_forall_prime (B : ℕ) {s t : GTerm TSig}
+    (h : ∀ q, B ≤ q → q.Prime → ∀ ρ β : GTerm TSig → ZMod q, gval S ρ β s = gval S ρ β t) :
+    EquationalEq (eqs S) s t := by
+  refine eqs_of_zmod_infinite fun N => ?_
+  obtain ⟨q, hq, hp⟩ := Nat.exists_infinite_primes (max N B)
+  exact ⟨q, le_of_max_le_left hq, hp, h q (le_of_max_le_right hq) hp⟩
+
+/-- **Equality modulo the theory is equality of group values in the cyclic group `ZMod q`, for
+every prime `q`.** -/
+theorem eqs_iff_zmod (s t : GTerm TSig) :
+    EquationalEq (eqs S) s t ↔
+      ∀ q, q.Prime → ∀ ρ β : GTerm TSig → ZMod q, gval S ρ β s = gval S ρ β t :=
+  ⟨fun h _ _ ρ β => gval_eq_of_eqs h ρ β,
+    fun h => eqs_of_zmod_forall_prime 0 fun q _ => h q⟩
+
+/-- **The ring values decide as well**: terms with the same ring value in `ZMod q` under every
+assignment, for primes `q` above every bound, are equal modulo the theory. -/
+theorem eqs_of_rval_zmod_infinite {s t : GTerm TSig}
+    (h : ∀ N : ℕ, ∃ q, N ≤ q ∧ q.Prime ∧ ∀ ρ : GTerm TSig → ZMod q, rval S ρ s = rval S ρ t) :
+    EquationalEq (eqs S) s t := by
+  refine (modNorm_isNormalizingFor S s t).mpr
+    (ExpRing.den_injective (isPoly_norm S s) (isPoly_norm S t) ?_)
+  rw [← sub_eq_zero]
+  refine ExpRing.eq_zero_of_aeval_zmod_infinite fun N => ?_
+  obtain ⟨q, hN, hq, hst⟩ := h N
+  exact ⟨q, hN, hq, fun ρ => by rw [map_sub]; exact sub_eq_zero.mpr (hst ρ)⟩
+
+end Faithful
+
+/-! ## §4  The bound, checked on the normal form -/
+
+section Bounded
+
+variable (S : Symbols TSig)
+
+/-- The bound of `eqs_of_zmod_of_bounded` on the normal form of `t`: every factor's exponent
+meets the ring's bound (`ExpRing.BagBounded`: coefficients `c` with `2|c| < q`, every atom fewer
+than `q` times in a monomial).  Decidable, so `decide` discharges it for a concrete term. -/
+def Bounded (q : ℕ) (t : GTerm TSig) : Prop :=
+  ∀ v ∈ xflat S.gmult S.neutral (modNorm S t),
+    ExpRing.BagBounded S.toRing q (DHGroup.gflat S.add S.neg S.zero (fexp S.exp S.one v))
+
+instance (q : ℕ) (t : GTerm TSig) : Decidable (Bounded S q t) :=
+  inferInstanceAs (Decidable (∀ v ∈ xflat S.gmult S.neutral (modNorm S t), _))
+
+/-- A base's exponent in the denotation is `0`, or the exponent of one of the normal form's
+factors. -/
+theorem gpoly_apply (t b : GTerm TSig) :
+    gpoly S t b = 0 ∨ ∃ v ∈ xflat S.gmult S.neutral (modNorm S t),
+      IsFactor S v ∧ gpoly S t b = den S.toRing (fexp S.exp S.one v) := by
+  obtain ⟨L, _, hL, hn, he⟩ := isGrp_norm S t
+  have hx : xflat S.gmult S.neutral (modNorm S t) = L := by
+    rw [modNorm, he, IsGrp.xflat_eq hL]
+  have hg : gpoly S t = (L.map (fden S)).sum := by
+    rw [gpoly, modNorm, he, gden_encode hL]
+  rw [hx, hg]
+  by_cases hb : b ∈ L.map (fbase S.exp)
+  · obtain ⟨v, hv, rfl⟩ := List.mem_map.mp hb
+    exact Or.inr ⟨v, hv, hL v hv, sum_apply_mem hn hv⟩
+  · exact Or.inl (sum_apply_not hb)
+
+variable {S}
+
+theorem coeff_gpoly_of_bounded {q : ℕ} (hq : 0 < q) {t : GTerm TSig} (hb : Bounded S q t)
+    (b : GTerm TSig) (e : GTerm TSig →₀ ℕ) : 2 * |(gpoly S t b).coeff e| < q := by
+  rcases gpoly_apply S t b with h | ⟨v, hv, hf, h⟩
+  · rw [h]
+    simpa using hq
+  · rw [h]
+    exact ExpRing.coeff_bagD_of_bounded hq hf.poly.monos (hb v hv) e
+
+theorem degreeOf_gpoly_of_bounded {q : ℕ} (hq : 0 < q) {t : GTerm TSig} (hb : Bounded S q t)
+    (b i : GTerm TSig) : (gpoly S t b).degreeOf i < q := by
+  rcases gpoly_apply S t b with h | ⟨v, hv, _, h⟩
+  · rw [h, degreeOf_zero]
+    exact hq
+  · rw [h]
+    exact ExpRing.degreeOf_bagD_of_bounded hq (hb v hv) i
+
+/-- **Faithfulness for one prime `q`, with the bound checked on the normal forms**: terms that
+meet the bound and have the same group value in `ZMod q` under every assignment are equal modulo
+the theory. -/
+theorem eqs_of_zmod_of_bounded {q : ℕ} (hq : q.Prime) {s t : GTerm TSig}
+    (hs : Bounded S q s) (ht : Bounded S q t)
+    (h : ∀ ρ β : GTerm TSig → ZMod q, gval S ρ β s = gval S ρ β t) :
+    EquationalEq (eqs S) s t :=
+  eqs_of_zmod hq
+    (fun b => ExpRing.coeff_sub_lt (coeff_gpoly_of_bounded hq.pos hs b)
+      (coeff_gpoly_of_bounded hq.pos ht b))
+    (fun b i => lt_of_le_of_lt (degreeOf_sub_le i _ _)
+      (max_lt (degreeOf_gpoly_of_bounded hq.pos hs b i) (degreeOf_gpoly_of_bounded hq.pos ht b i)))
+    h
+
+end Bounded
 
 end Tamalean.Theories.DHModule

@@ -264,6 +264,23 @@ theorem eq_zero_of_aeval_zmod {q : ℕ} (hq : q.Prime) {P : MvPolynomial σ ℤ}
     exact lt_of_le_of_lt (degreeOf_map_le _ P i) (hd i)
   · rw [← aeval_eq_eval_map, h x]
 
+/-- **An integer polynomial that vanishes everywhere on `ZMod q`, for primes `q` above every
+bound, is zero**: the primes above its largest coefficient and its total degree suffice. -/
+theorem eq_zero_of_aeval_zmod_infinite {P : MvPolynomial σ ℤ}
+    (h : ∀ N : ℕ, ∃ q, N ≤ q ∧ q.Prime ∧ ∀ x : σ → ZMod q, aeval x P = 0) : P = 0 := by
+  obtain ⟨q, hN, hq, hx⟩ :=
+    h (P.totalDegree + (P.support.sup fun e => (P.coeff e).natAbs) + 1)
+  refine eq_zero_of_aeval_zmod hq (fun e => ?_) (fun i => ?_) hx
+  · have hle : (P.coeff e).natAbs ≤ P.support.sup fun e => (P.coeff e).natAbs := by
+      by_cases he : e ∈ P.support
+      · exact Finset.le_sup (f := fun e => (P.coeff e).natAbs) he
+      · rw [notMem_support_iff.mp he]
+        simp
+    rw [Int.abs_eq_natAbs]
+    omega
+  · have := degreeOf_le_totalDegree P i
+    omega
+
 /-- Reducing the coefficients does not raise the total degree. -/
 theorem totalDegree_map_le {A B : Type*} [CommSemiring A] [CommSemiring B] (φ : A →+* B)
     (P : MvPolynomial σ A) : (map φ P).totalDegree ≤ P.totalDegree :=
@@ -325,19 +342,10 @@ theorem eqs_of_zmod_infinite {s t : GTerm TSig}
     (h : ∀ N : ℕ, ∃ q, N ≤ q ∧ q.Prime ∧
       ∀ ρ : GTerm TSig → ZMod q, interp S ρ s = interp S ρ t) :
     EquationalEq (eqs S) s t := by
-  obtain ⟨q, hN, hq, hqst⟩ := h ((poly S s - poly S t).totalDegree +
-    ((poly S s - poly S t).support.sup fun e => ((poly S s - poly S t).coeff e).natAbs) + 1)
-  refine eqs_of_zmod hq (fun e => ?_) (fun i => ?_) hqst
-  · generalize poly S s - poly S t = P at hN ⊢
-    have hle : (P.coeff e).natAbs ≤ P.support.sup fun e => (P.coeff e).natAbs := by
-      by_cases he : e ∈ P.support
-      · exact Finset.le_sup (f := fun e => (P.coeff e).natAbs) he
-      · rw [notMem_support_iff.mp he]
-        simp
-    rw [Int.abs_eq_natAbs]
-    omega
-  · have := degreeOf_le_totalDegree (poly S s - poly S t) i
-    omega
+  rw [eqs_iff_poly, ← sub_eq_zero]
+  refine eq_zero_of_aeval_zmod_infinite fun N => ?_
+  obtain ⟨q, hN, hq, hqst⟩ := h N
+  exact ⟨q, hN, hq, fun x => by rw [map_sub, ← interp_eq_aeval, ← interp_eq_aeval, hqst, sub_self]⟩
 
 /-- **Faithfulness for all primes from a bound on.** -/
 theorem eqs_of_zmod_forall_prime (B : ℕ) {s t : GTerm TSig}
