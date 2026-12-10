@@ -12,7 +12,9 @@ public import Tamalean.Engine.Theory.DestructorLayer
 destructor rule's way to its result (`DestructorRules.openPositions`), the table a model checks its
 exposure table against by `decide`.  `groundArgwise`: the heads the analysis reads as
 argument-wise, the carrier's and the head of a ground equation that the table closes at every
-position (`theoryClosed`).  The proofs about these definitions are in `TheoryExposureSound.lean`.
+position (`theoryClosed`).  `theoryGraphSource`: the analysis as a graph source over such a
+carrier.  The proofs about these definitions are in `TheoryExposureSound.lean`, and those about the
+graph source in `ExposureGraphSound.lean`.
 -/
 
 @[expose] public section
@@ -63,5 +65,21 @@ def groundArgwise (argw : Sig.FunSym → Bool) : Sig.FunSym → Bool :=
     ((D.ruleFor f).any (fun r => GRewriteRule.publicGround r.rhs) && theoryClosed R D f)
 
 end Law
+
+/-! ## The analysis as a graph source -/
+
+/-- **The exposure analysis as a graph source, over a carrier of a certified theory `R` with a
+layer of equations `D`**, from a table of the analysis with the open table `theoryOpen R D` and
+the heads `groundArgwise` reads as argument-wise: at `KU(?0)` of a name a protocol rule drew, a
+step that can log the name and an output of the rule's entry before it.  The steps are the
+`coerce`s and the constructions of the symbols the analysis does not read as argument-wise, the
+theory's and the heads of the model's destructor equations: the carrier may collapse their
+applications to names (Diffie–Hellman's `inv(inv(~n)) = ~n`), and no other.  Its certificate over
+every trace is `graphSource_extendsOn_theoryOpen` (`ExposureGraphSound.lean`), from the theory's
+layer-atom law. -/
+def theoryGraphSource (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+    (R : RTheory Sig.toGTermSignature) (D : DestructorRules Sig.toGTermSignature)
+    (table : List (ExposureEntry Sig)) : Refutation.Checker.GraphSource Sig :=
+  graphSource registry (fun f => !groundArgwise R D registry.theory.argwise f) table
 
 end Tamalean.Core.Exposure

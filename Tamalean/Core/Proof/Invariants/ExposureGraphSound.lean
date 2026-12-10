@@ -13,6 +13,9 @@ public import Tamalean.Engine.Proof.Invariants.ExposureCover
 public import Tamalean.Engine.Proof.Sources.FreshSafeOnConstructors
 import Tamalean.Core.Normalized.FreshnessSound
 import Tamalean.Core.Proof.Sources.AtomicSourcesSound
+import Tamalean.Core.Proof.Invariants.TheoryExposureSound
+public import Tamalean.Engine.Proof.Invariants.TheoryExposure
+public import Tamalean.Core.Theory.LayerAtomsSound
 
 /-!
 # The exposure analysis as a graph source: the proof
@@ -37,7 +40,23 @@ goal's slot logs `KU(~n)`:
   the step at the goal is the node of its rule (`goalStepCase_holds`).
 
 The collapse law holds of every constructor of a carrier without a collapsing law
-(`collapseLaw_of_freshSafeOnConstructors`).  The code is in `ExposureCover.lean`.
+(`collapseLaw_of_freshSafeOnConstructors`), and of every symbol at which a carrier is argument-wise
+(`collapseLaw_argwise`), whatever it collapses elsewhere.  The code is in `ExposureCover.lean`.
+
+## Over a carrier that collapses applications to names
+
+A carrier made of a certified theory and a model's equations
+(`GTheory.ofRTheory (RTheory.withDestructors R D hc hd)`) needs one law for the source: the
+theory's layer-atom law (`LayerAtomsClosed`), which gives the exposure law for the open table
+`theoryOpen R D` (`exposureLaw_theoryOpen`).  The law at the heads the analysis reads as
+argument-wise holds for every such carrier (`argwiseExposure_groundArgwise`), and so does the
+collapse law at the other heads (`collapseLaw_groundArgwise`): the theory's symbols and the heads
+of the destructor equations.  So over Diffie–Hellman, whose `inv(inv(~n)) = ~n` breaks
+`GTheory.FreshSafeOnConstructors`, and over xor, the source (`theoryGraphSource`) is certified over
+every trace with no law of the model's carrier of its own (`graphSource_extendsOn_theoryOpen`); a
+long-term key behind `pk(·)` has one terminal site, the rule that outputs it.  The table opens
+every argument of a symbol of the theory, so a name a rule outputs as an exponent, `'g'^~x`, has
+that output as a terminal site.
 -/
 
 public section
@@ -55,6 +74,17 @@ collapse law for the table of the destructors. -/
 theorem collapseLaw_of_freshSafeOnConstructors {T : GTheory Sig}
     (h : T.FreshSafeOnConstructors) : CollapseLaw T fun f => Sig.isDestructor f :=
   fun f hf args => h f hf args
+
+/-- **Every carrier has the collapse law for the symbols it is not argument-wise at**
+(`GTheory.argwise`): at an argument-wise symbol an application normalizes to an application of
+that symbol, which is no fresh name.  This needs no law beyond a field every carrier has
+(`GTheory.argwise_sound`), so a carrier that collapses applications to names has it too
+(Diffie–Hellman's `inv(inv(~n)) = ~n` and `exp(~n, one) = ~n`, xor's `~n ⊕ x ⊕ x = ~n`): its
+table names the theory's symbols and the heads of the model's equations. -/
+theorem collapseLaw_argwise (T : GTheory Sig) : CollapseLaw T fun f => !T.argwise f := by
+  intro f hf args
+  rw [T.argwise_sound f (by simpa using hf) args]
+  simp [GTerm.IsFresh]
 
 /-! ## The step at the goal -/
 
@@ -399,5 +429,70 @@ theorem graphSource_extendsOn (registry : GRuleRegistry Sig) [RegistryEvidence r
     (graphSource registry collapse table).ExtendsOn registry NR :=
   GraphSource.extendsOn_of_goalCoversOn
     (graphSource_goalCoversOn registry opn hlaw hargw hunion hconst hpayload hwf hcol htable NR)
+
+/-! ## Over a carrier of a certified theory with a layer of equations -/
+
+/-- **The collapse law for the heads the analysis does not read as argument-wise**, over a carrier
+of a certified theory `R` with a layer of equations `D`: at an argument-wise head by
+`collapseLaw_argwise`, and at the head of a ground equation that `theoryOpen R D` closes at every
+position (`verify`) because its normal form exposes no name (`argwiseExposure_groundArgwise`),
+while a fresh name exposes itself.  So the table names the symbols of `R` and the heads of the
+destructor equations, and no head of a ground equation. -/
+theorem collapseLaw_groundArgwise (R : RTheory Sig.toGTermSignature)
+    (D : DestructorRules Sig.toGTermSignature) (hc : R.Composable) (hd : D.DisjointFrom R) :
+    CollapseLaw (GTheory.ofRTheory (RTheory.withDestructors R D hc hd)) fun f =>
+      !groundArgwise R D (GTheory.ofRTheory (RTheory.withDestructors R D hc hd)).argwise f := by
+  intro f hf args hfr
+  have hg : groundArgwise R D (GTheory.ofRTheory (RTheory.withDestructors R D hc hd)).argwise f =
+      true := by simpa using hf
+  obtain ⟨n, hn⟩ : ∃ n, (GTheory.ofRTheory (RTheory.withDestructors R D hc hd)).normTerm
+      (.func f args) = .fresh n := by
+    revert hfr
+    cases (GTheory.ofRTheory (RTheory.withDestructors R D hc hd)).normTerm (.func f args) with
+    | fresh n => intro _; exact ⟨n, rfl⟩
+    | const _ => intro h; simp [GTerm.IsFresh] at h
+    | func _ _ => intro h; simp [GTerm.IsFresh] at h
+  have hexp := argwiseExposure_groundArgwise R D hc hd f hg n args
+  rw [hn, exposes_fresh_self] at hexp
+  simp only [groundArgwise, Bool.or_eq_true, Bool.and_eq_true] at hg
+  rcases hg with ha | ⟨-, hcl⟩
+  · exact collapseLaw_argwise (GTheory.ofRTheory (RTheory.withDestructors R D hc hd)) f
+      (by simp [ha]) args (by rw [hn]; trivial)
+  · rw [exposes_func_closed (theoryOpen_of_theoryClosed R D hcl)] at hexp
+    cases hexp
+
+/-- **The exposure analysis as a graph source over every trace, for a carrier of a certified
+theory `R` with a layer of equations `D`** (`theoryGraphSource`): the theory's layer-atom law
+(`LayerAtomsClosed`) is the one law of the carrier it reads.  The open table is
+`theoryOpen R D`, the heads read as argument-wise are `groundArgwise`'s, the model has no union
+symbol, and the steps that can log a name at the goal are the `coerce`s and the constructions of
+the symbols at which a normal form can be a name (`collapseLaw_groundArgwise`), so the carrier may
+collapse applications to names, as Diffie–Hellman's and xor's do.  The table is the analysis's,
+which `htable` checks. -/
+theorem graphSource_extendsOn_theoryOpen (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+    (R : RTheory Sig.toGTermSignature) (D : DestructorRules Sig.toGTermSignature)
+    (hc : R.Composable) (hd : D.DisjointFrom R)
+    (hT : registry.theory = GTheory.ofRTheory (RTheory.withDestructors R D hc hd))
+    (hR : LayerAtomsClosed (fun f => !R.isOpaque f) R.top)
+    (hpayload : registry.freshPayloadCheck = true) (hwf : registry.frFromFresh)
+    {table : List (ExposureEntry Sig)}
+    (htable : table.all (entryValid (groundArgwise R D registry.theory.argwise) (theoryOpen R D) []
+      registry.rules) = true)
+    (NR : GDetailedTrace Sig → Prop) :
+    (theoryGraphSource registry R D table).ExtendsOn registry NR := by
+  have hlaw : ExposureLaw registry.theory (theoryOpen R D) := by
+    rw [hT]
+    exact exposureLaw_theoryOpen R D hc hd hR
+  have hargw : ArgwiseExposure registry.theory (groundArgwise R D registry.theory.argwise)
+      (theoryOpen R D) := by
+    rw [hT]
+    exact argwiseExposure_groundArgwise R D hc hd
+  have hcol : CollapseLaw registry.theory
+      fun f => !groundArgwise R D registry.theory.argwise f := by
+    rw [hT]
+    exact collapseLaw_groundArgwise R D hc hd
+  intro _ hv hn
+  exact graphSource_extendsOn registry (theoryOpen R D) hlaw hargw (unionExposure_nil _ _)
+    (fun c => registry.theory.atomsFixed.2 c) hpayload hwf hcol htable NR hv hn
 
 end Tamalean.Core.Exposure
