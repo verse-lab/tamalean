@@ -162,9 +162,13 @@ example : (Refutation.Checker.DefaultGraphSourcesUnderCriteria.sources (registry
     Refutation.Checker.SourceEntry.graphSources registry_sourceTable ++
       Refutation.Checker.SourceEntry.graphSourcesWithPremises registry_premiseTable := rfl
 
+/-- Over every trace the two tables are followed by the exposure analysis, the source of a fresh
+name that a protocol rule drew, which the frontend registers for every model over a theory with a
+layer-atom law, the empty one among them. -/
 example : (Refutation.Checker.DefaultGraphSources.sources (registry := registry)) =
-    Refutation.Checker.SourceEntry.graphSources registry_sourceTableAll ++
-      Refutation.Checker.SourceEntry.graphSourcesWithPremises registry_premiseTableAll := rfl
+    (Refutation.Checker.SourceEntry.graphSources registry_sourceTableAll ++
+      Refutation.Checker.SourceEntry.graphSourcesWithPremises registry_premiseTableAll) ++
+      [registry_exposureGraphSource] := rfl
 
 theorem runningImpliesFreshLemma : Lemmas.runningImpliesFreshLemma := by
   certify

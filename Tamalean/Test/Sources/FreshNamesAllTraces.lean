@@ -10,32 +10,32 @@ The exposure analysis (`Exposure.graphSource`) says through which outputs a fres
 protocol rule drew can reach the attacker.  As a graph source of `KU(?0)` its cases are a step that
 can log the name (a `coerce`, or a construction of a symbol whose application can normalize to a
 name) with an output of the analysis before it.  Its certificate over every trace takes a collapse
-law for the symbols whose constructions it leaves out (`Exposure.CollapseLaw`).  The frontend
-registers the source only where the carrier collapses no constructor to a name
-(`GTheory.FreshSafeOnConstructors`, multiset union), and leaves out every constructor.
-Diffie–Hellman's `inv(inv(~n)) = ~n` and `exp(~n, one) = ~n` break that, but not the source: a
-symbol at which the carrier is argument-wise never collapses to a name
-(`Exposure.collapseLaw_argwise`, from the field `GTheory.argwise_sound` every carrier has), and
-neither does the head of a ground equation whose positions the table closes
-(`Exposure.collapseLaw_groundArgwise`).  So over a certified theory with a model's equations the
-source (`Exposure.theoryGraphSource`) rests on the theory's layer-atom law alone
-(`Exposure.graphSource_extendsOn_theoryOpen`), which Diffie–Hellman and xor have.
+law for the symbols whose constructions it leaves out (`Exposure.CollapseLaw`).  Diffie–Hellman's
+`inv(inv(~n)) = ~n` and `exp(~n, one) = ~n` collapse constructions to names, so the law
+`GTheory.FreshSafeOnConstructors`, which leaves out every constructor, fails; but a symbol at which
+the carrier is argument-wise never collapses to a name (`Exposure.collapseLaw_argwise`, from the
+field `GTheory.argwise_sound` every carrier has), and neither does the head of a ground equation
+whose positions the table closes (`Exposure.collapseLaw_groundArgwise`).  So over a certified
+theory with a model's equations the source (`Exposure.theoryGraphSource`) rests on the theory's
+layer-atom law alone (`Exposure.graphSource_extendsOn_theoryNorm`), which Diffie–Hellman and xor
+have, and the frontend registers it over every trace for every model over such a theory
+(`Frontend.emitTheoryExposureSource`).
 
-This file registers the source by hand for the Diffie–Hellman example (`Examples/DH`, the file
-`dh.spthy` read as written) and checks:
+This file checks the source the frontend registers for the Diffie–Hellman example (`Examples/DH`,
+the file `dh.spthy` read as written):
 
-* the analysis's table, checked by the kernel, and the source's cases: at `Register_key`'s key, a
-  `coerce` or a construction of `exp`, `*` or `inv`, each with `Corrupt_Ltk`'s output before it; at
-  Alice's exponent, her two outputs (the table opens the exponent of `exp`); at a session
-  identifier, none; at a term the context does not pin as a drawn name, the source declines;
+* the analysis's table, and the source's cases: at `Register_key`'s key, a `coerce` or a
+  construction of `exp`, `*` or `inv`, each with `Corrupt_Ltk`'s output before it; at Alice's
+  exponent, her two outputs (the table opens the exponent of `exp`); at a session identifier,
+  none; at a term the context does not pin as a drawn name, the source declines;
 * a signature source, copied from a hand proof of `ni_agreement_init` over every trace: the
   attacker knows a signature on a message of Bob's format only if it knew the key or Bob signed
   the message, proved by induction over the attacker's knowledge (`sig_invariant`) and stated as a
   trace formula over `KU` (`sigSource`), which the search seeds;
 * `ni_agreement_init` and `i_agreement_init`, as the reader states them, proved by
-  `certify_all_traces` with both sources and no redundancy criteria; without the source of a
-  fresh name the search loops on the deconstructions of a received `pk(~k)` until the fuel runs
-  out.
+  `certify_all_traces` with the signature source seeded and no redundancy criteria; with no graph
+  source in place of the frontend's, the search loops on the deconstructions of a received
+  `pk(~k)` until the fuel runs out.
 
 What the two sources do not give, over every trace (`certify_all_traces`, the default fuel):
 
@@ -160,22 +160,16 @@ theorem sign_sub {m k : Term} {f : Fun} {args : List Term}
 
 /-! ## The source of a fresh name
 
-The exposure analysis of the model, with the open table of the theory and the model's equations,
-as a graph source over every trace.  The table is the analysis's result, written out as data and
-checked by the kernel against the analysis; its certificate is `graphSource_extendsOn_theoryOpen`,
-from the theory's layer-atom law alone. -/
+The frontend registers the exposure analysis of the model as its graph source over every trace
+(`registry_exposureGraphSource`, `Frontend.emitTheoryExposureSource`), with the open table of the
+theory and the model's equations.  The table is the analysis's result, written out as data and
+checked by the kernel against the analysis (`registry_exposureTable_valid`); its certificate is
+`graphSource_extendsOn_theoryNorm`, from the theory's layer-atom law alone
+(`registry_exposureGraphSource_extendsOn`). -/
 
 section FreshSource
 
 open Tamalean.Core.Exposure Tamalean.Core.Refutation.Checker
-
-/-- The open table: every argument of a symbol of the theory, and every position on the way of
-one of the model's equations to its result. -/
-abbrev opn : OpenTable protocolSig := theoryOpen dhR equationRules
-
-/-- The heads the analysis reads as argument-wise: the carrier's, and `verify`, whose positions the
-table closes. -/
-abbrev argw : protocolSig.FunSym → Bool := groundArgwise dhR equationRules registry.theory.argwise
 
 /-- **The analysis's result**, for each rule that draws a fresh name: the outputs through which the
 name can reach the attacker.  `Register_key`'s key only through `Corrupt_Ltk`'s output (`pk(~k)`
@@ -191,27 +185,20 @@ def table : List (ExposureEntry protocolSig) :=
    ⟨Bob_recvAndSend, [(Bob_recvAndSend, .func .«sign» [.func .«format» [.const "0", .metaVar ⟨1⟩,
      .metaVar ⟨2⟩, .metaVar ⟨6⟩, .func .«exp» [.const "g", .metaVar ⟨5⟩]], .metaVar ⟨3⟩], ⟨5⟩)]⟩]
 
-/-- The table is the analysis's: the kernel checks every entry. -/
-theorem table_valid : table.all (entryValid argw opn [] registry.rules) = true := by
-  decide +kernel
+/-- The frontend's table is this one. -/
+example : registry_exposureTable = table := rfl
 
 /-- **The source**: at `KU(?0)` where the context pins `?0` as a name a protocol rule drew, a step
 that can log the name (a `coerce`, or a construction of a symbol at which a normal form can be a
 name) with a terminal site of the rule's entry before it. -/
-def freshSource : GraphSource protocolSig :=
-  theoryGraphSource registry dhR equationRules table
+abbrev freshSource : GraphSource protocolSig := registry_exposureGraphSource
 
-/-- **Its certificate over every trace**, from the layer-atom law of the Diffie–Hellman theory: no
-law of the model's carrier of its own, although the carrier collapses `inv(inv(~n))` and
-`exp(~n, one)` to `~n`. -/
-theorem freshSource_extendsOn : freshSource.ExtendsOn registry fun _ => True := by
-  intro _ hv hn
-  exact graphSource_extendsOn_theoryOpen registry dhR equationRules dhR_composable eq_disjoint rfl
-    (Tamalean.Theories.DHGroup.rtheory_layerAtomsClosed _) (by decide)
-    (GRuleRegistry.frFromFresh_of_B (by decide)) table_valid (fun _ => True) hv hn
+/-- It is the source of the open table of the theory and the model's equations. -/
+example : freshSource = theoryGraphSource registry dhR equationRules table := rfl
 
-instance : CertifiedGraphSources registry [freshSource] :=
-  ⟨by simp only [List.mem_singleton, forall_eq]; intro _ hv hn; exact freshSource_extendsOn hv hn⟩
+/-- It is the model's one graph source over every trace, which `certify_all_traces` reads: over
+Diffie–Hellman the frontend makes no source table over every trace. -/
+example : DefaultGraphSources.sources (registry := registry) = [freshSource] := rfl
 
 /-! ### Its cases -/
 
@@ -679,11 +666,20 @@ section Agreement
 
 open Tamalean.Core.Refutation.Checker
 
+section WithoutSource
+
+/-- A file may register the empty list in place of the frontend's graph sources over every
+trace. -/
+local instance (priority := high) : DefaultGraphSources registry := ⟨[]⟩
+
 /-- Without the source of a fresh name the search follows the key from the received `pk(~k)`
-through the Diffie–Hellman deconstructions, with no end, until the fuel runs out. -/
+through the Diffie–Hellman deconstructions, with no end, until the fuel runs out; given by hand
+(`using`), the source ends that chase. -/
 example : Lemmas.ni_agreement_init := by
   fail_if_success certify_all_traces with [ReusableLemma.ofHolds sigSource]
-  certify_all_traces using [freshSource] with [ReusableLemma.ofHolds sigSource]
+  certify_all_traces using [registry_exposureGraphSource] with [ReusableLemma.ofHolds sigSource]
+
+end WithoutSource
 
 /-- **`lemma ni_agreement_init`, over every trace**:
 
@@ -691,7 +687,7 @@ example : Lemmas.ni_agreement_init := by
       ==> (Ex #j. Running('I', 'R', <A, B, x>)@j) | (Ex #k. Corrupt(A)@k) | (Ex #l. Corrupt(B)@l)
 -/
 theorem ni_agreement_init : Lemmas.ni_agreement_init := by
-  certify_all_traces using [freshSource] with [ReusableLemma.ofHolds sigSource]
+  certify_all_traces with [ReusableLemma.ofHolds sigSource]
 
 /-- **`lemma i_agreement_init`, over every trace**:
 
@@ -701,7 +697,7 @@ theorem ni_agreement_init : Lemmas.ni_agreement_init := by
         | (Ex #k. Corrupt(A)@k) | (Ex #l. Corrupt(B)@l)
 -/
 theorem i_agreement_init : Lemmas.i_agreement_init := by
-  certify_all_traces using [freshSource] with [ReusableLemma.ofHolds sigSource]
+  certify_all_traces with [ReusableLemma.ofHolds sigSource]
 
 end Agreement
 

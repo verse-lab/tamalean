@@ -56,7 +56,11 @@ of the destructor equations.  So over Diffie–Hellman, whose `inv(inv(~n)) = ~n
 every trace with no law of the model's carrier of its own (`graphSource_extendsOn_theoryOpen`); a
 long-term key behind `pk(·)` has one terminal site, the rule that outputs it.  The table opens
 every argument of a symbol of the theory, so a name a rule outputs as an exponent, `'g'^~x`, has
-that output as a terminal site.
+that output as a terminal site.  The certificate reads of the carrier only its normal forms and the
+heads at which it is argument-wise (`graphSource_extendsOn_theoryNorm`), so it also covers the
+carrier of a model without an equational builtin (`GTheory.ofRTheoryCS` over the empty theory),
+which records besides that it is structural.  The frontend registers the source for every model
+over such a theory (`Frontend.emitTheoryExposureSource`).
 -/
 
 public section
@@ -461,14 +465,57 @@ theorem collapseLaw_groundArgwise (R : RTheory Sig.toGTermSignature)
   · rw [exposes_func_closed (theoryOpen_of_theoryClosed R D hcl)] at hexp
     cases hexp
 
-/-- **The exposure analysis as a graph source over every trace, for a carrier of a certified
-theory `R` with a layer of equations `D`** (`theoryGraphSource`): the theory's layer-atom law
-(`LayerAtomsClosed`) is the one law of the carrier it reads.  The open table is
+/-- **The exposure analysis as a graph source over every trace, for a carrier with the normal forms
+of a certified theory `R` with a layer of equations `D`** (`theoryGraphSource`): the theory's
+layer-atom law (`LayerAtomsClosed`) is the one law of the carrier it reads.  The carrier is
+`GTheory.ofRTheory (RTheory.withDestructors R D hc hd)` in what the source and its laws read of it,
+its normal forms (`hN`) and the heads at which it is argument-wise (`hA`), so a carrier that differs
+in another field has the source too, such as the one of a model without an equational builtin
+(`GTheory.ofRTheoryCS`, which also records that it is structural).  The open table is
 `theoryOpen R D`, the heads read as argument-wise are `groundArgwise`'s, the model has no union
 symbol, and the steps that can log a name at the goal are the `coerce`s and the constructions of
 the symbols at which a normal form can be a name (`collapseLaw_groundArgwise`), so the carrier may
 collapse applications to names, as Diffie–Hellman's and xor's do.  The table is the analysis's,
 which `htable` checks. -/
+theorem graphSource_extendsOn_theoryNorm (registry : GRuleRegistry Sig)
+    [RegistryEvidence registry]
+    (R : RTheory Sig.toGTermSignature) (D : DestructorRules Sig.toGTermSignature)
+    (hc : R.Composable) (hd : D.DisjointFrom R)
+    (hN : registry.theory.normTerm =
+      (GTheory.ofRTheory (RTheory.withDestructors R D hc hd)).normTerm)
+    (hA : registry.theory.argwise =
+      (GTheory.ofRTheory (RTheory.withDestructors R D hc hd)).argwise)
+    (hR : LayerAtomsClosed (fun f => !R.isOpaque f) R.top)
+    (hpayload : registry.freshPayloadCheck = true) (hwf : registry.frFromFresh)
+    {table : List (ExposureEntry Sig)}
+    (htable : table.all (entryValid (groundArgwise R D registry.theory.argwise) (theoryOpen R D) []
+      registry.rules) = true)
+    (NR : GDetailedTrace Sig → Prop) :
+    (theoryGraphSource registry R D table).ExtendsOn registry NR := by
+  have hlaw : ExposureLaw registry.theory (theoryOpen R D) := by
+    intro n f ts h
+    rw [hN] at h ⊢
+    exact exposureLaw_theoryOpen R D hc hd hR n f ts h
+  have hargw : ArgwiseExposure registry.theory (groundArgwise R D registry.theory.argwise)
+      (theoryOpen R D) := by
+    intro f hf n args
+    rw [hA] at hf
+    rw [hN]
+    exact argwiseExposure_groundArgwise R D hc hd f hf n args
+  have hcol : CollapseLaw registry.theory
+      fun f => !groundArgwise R D registry.theory.argwise f := by
+    intro f hf args
+    rw [hA] at hf
+    rw [hN]
+    exact collapseLaw_groundArgwise R D hc hd f hf args
+  intro _ hv hn
+  exact graphSource_extendsOn registry (theoryOpen R D) hlaw hargw (unionExposure_nil _ _)
+    (fun c => registry.theory.atomsFixed.2 c) hpayload hwf hcol htable NR hv hn
+
+/-- **The exposure analysis as a graph source over every trace, for a carrier of a certified
+theory `R` with a layer of equations `D`** (`theoryGraphSource`), from the theory's layer-atom law
+alone: `graphSource_extendsOn_theoryNorm` for the carrier
+`GTheory.ofRTheory (RTheory.withDestructors R D hc hd)` itself. -/
 theorem graphSource_extendsOn_theoryOpen (registry : GRuleRegistry Sig) [RegistryEvidence registry]
     (R : RTheory Sig.toGTermSignature) (D : DestructorRules Sig.toGTermSignature)
     (hc : R.Composable) (hd : D.DisjointFrom R)
@@ -479,20 +526,8 @@ theorem graphSource_extendsOn_theoryOpen (registry : GRuleRegistry Sig) [Registr
     (htable : table.all (entryValid (groundArgwise R D registry.theory.argwise) (theoryOpen R D) []
       registry.rules) = true)
     (NR : GDetailedTrace Sig → Prop) :
-    (theoryGraphSource registry R D table).ExtendsOn registry NR := by
-  have hlaw : ExposureLaw registry.theory (theoryOpen R D) := by
-    rw [hT]
-    exact exposureLaw_theoryOpen R D hc hd hR
-  have hargw : ArgwiseExposure registry.theory (groundArgwise R D registry.theory.argwise)
-      (theoryOpen R D) := by
-    rw [hT]
-    exact argwiseExposure_groundArgwise R D hc hd
-  have hcol : CollapseLaw registry.theory
-      fun f => !groundArgwise R D registry.theory.argwise f := by
-    rw [hT]
-    exact collapseLaw_groundArgwise R D hc hd
-  intro _ hv hn
-  exact graphSource_extendsOn registry (theoryOpen R D) hlaw hargw (unionExposure_nil _ _)
-    (fun c => registry.theory.atomsFixed.2 c) hpayload hwf hcol htable NR hv hn
+    (theoryGraphSource registry R D table).ExtendsOn registry NR :=
+  graphSource_extendsOn_theoryNorm registry R D hc hd (by rw [hT]) (by rw [hT]) hR hpayload hwf
+    htable NR
 
 end Tamalean.Core.Exposure

@@ -28,8 +28,9 @@ table, which the frontend computes with the model's criteria (normal deduction f
 them) and registers (`LAK06.registry_sourceTable`): the entries of `KU(h(?0))` and of `KU` of a
 fresh name, Tamarin's precomputed sources.  The fresh name's cases lay out how the attacker gets
 the name out of an output: the reader's challenge is its own output, and the tag's nonce is
-projected out of the tag's reply.  Over every trace, which `certify_all_traces` reads, the model
-has no graph source.
+projected out of the tag's reply.  Over every trace, which `certify_all_traces` reads, the
+frontend registers the analysis as the model's graph source (`LAK06.registry_exposureGraphSource`),
+computed with this open table: its table is the one below.
 -/
 
 @[expose] public section
