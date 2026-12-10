@@ -149,7 +149,7 @@ oracle: the moves of the unification of a source case with its use among them (c
 Tamarin does not count as open stays after every open one, as Tamarin never hands it to the
 oracle.  The oracle reads each goal as the ranking does (`SmartGoal`) and the
 lemma's name (`LeafInfo.lemma`), which Tamarin passes to its oracle; the port of a model's oracle
-is the model's (WireGuard's, `Tamalean/Examples/WireGuard/Oracle.lean`).  Without `oracle` the
+is the model's (WireGuard's, `Tamalean/Examples/Native/WireGuard/Oracle.lean`).  Without `oracle` the
 keys are those of Tamarin's `s`, as above.
 -/
 

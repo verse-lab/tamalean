@@ -42,7 +42,7 @@ model decides what this asks of its rules by one test (`GroundHeads.rulesB`,
 What this gives the completeness statements: the gap on equations names, over such a layer,
 only an equation at one of `B`'s heads and the cases the ground heads leave
 (`equation_residual`, `EquationResidual`), as on WireGuard's carrier
-(`Examples/WireGuard/Completeness.lean`).  What it does not give: the progress cases hand an
+(`Examples/Native/WireGuard/Completeness.lean`).  What it does not give: the progress cases hand an
 equation or a sort condition at one of `B`'s heads to the base's progress cases, which are proved
 for no base with heads of its own (the certificate's gaps, `CarrierGaps`).  The last precondition on the rules, a metavariable that is
 none of the argument patterns by itself, is what the proof of progress needs, not what the search

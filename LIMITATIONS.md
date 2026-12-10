@@ -820,7 +820,7 @@ Differences from Tamarin's `smartRanking` (`Tamalean/Engine/Search/TamarinRankin
   goal, as Tamarin's rules modulo AC name it by a variable (`variantVar`); where the search cannot
   split it (the head of a ground equation), it waits after every open goal;
 - a model's oracle (`oracle := some o`, Tamarin's `O`, as in
-  `Tamalean/Examples/WireGuard/Oracle.lean`) rates one goal at a time, so an oracle that orders a
+  `Tamalean/Examples/Native/WireGuard/Oracle.lean`) rates one goal at a time, so an oracle that orders a
   goal by the others cannot be ported.
 
 **Lemma reuse.** `with [L]` seeds lemmas that hold on every trace (`ReusableLemma.Holds`),
@@ -937,7 +937,9 @@ None of these is a soundness gap: an accepted plan is lifted to a kernel-checked
 code, as `native_decide`, trusting the Lean compiler) or `"none"` (the goal is closed with `sorry`).
 The modes measure each part of the work, with `tamalean.timePhases`. CI rejects `"native"` outside
 `Tamalean/Examples/Native/` and `"none"` outside the option's own test, and any declaration whose
-proof depends on `sorry`, or on the compiler outside that folder.
+proof depends on `sorry`, or on the compiler outside that folder. The folder holds the option's
+examples on MinimalPSK and the WireGuard example, every proof of which compiled code checks: the
+kernel's check of `forward_secrecy`'s plan alone takes about an hour.
 
 ### 6.1 The completeness statements and their gaps
 
@@ -1001,7 +1003,7 @@ checker accepts the plan with no obligation left in Lean's context (`leafPlanOf_
 **Instances.** MinimalPSK's nonce secrecy (`Tamalean/Test/Search/Completeness.lean`); the
 manual's `AlwaysStarts` (with and without `startsOnce`) and `BothStart`; WireGuard's `sources`,
 `loop_induction_resp`, `loop_induction_init` (step cases) and the negation of
-`first_message_exec` (`Tamalean/Examples/WireGuard/Completeness.lean`); the seven lemmas of
+`first_message_exec` (`Tamalean/Examples/Native/WireGuard/Completeness.lean`); the seven lemmas of
 `dh.spthy` (`Tamalean/Examples/DH/Completeness.lean`). A lemma with `KU` actions (WireGuard's
 `sources`, DH's `types`) is stated over the traces the criteria keep, not against the full
 attacker (§8). The WireGuard and DH instances hold modulo the gaps of their carriers.
@@ -1164,7 +1166,7 @@ every constructor) has the whole certificate, every gap proved, whatever its rul
 equations, which bring tables of variants, groups or symbols that are not argument-wise (multiset
 models are outside the scope). The statements apply to WireGuard's lemmas modulo the gaps of its
 carrier (Diffie–Hellman, destructor equations, and one ground equation at `verify` and `true`;
-`Examples/WireGuard/Completeness.lean`).
+`Examples/Native/WireGuard/Completeness.lean`).
 `dh.spthy`'s carrier has the same shape and residual cases (`Examples/DH/Completeness.lean`).
 
 **What is not a gap**, on every carrier with the certificate's laws: that the contexts the checker
@@ -1185,7 +1187,7 @@ leaf sorts public (`SolvedForm.openNames`), and a product orders every public na
 fresh one. So a condition the check accepts holds on the trace only where renaming the arguments
 of a normal application and normalizing again keeps it normal (`Normalization.RenamingKeeps`). This
 holds at every argument-wise symbol, and fails at `mult` with its identity (kernel example in
-`Examples/WireGuard/Completeness.lean`). The law `heads` gives it at the heads of the tables'
+`Examples/Native/WireGuard/Completeness.lean`). The law `heads` gives it at the heads of the tables'
 normal-form patterns, where every condition of a leaf the search reaches sits
 (`OpenReachable.normalHeadsKept`): a split by variants writes its conditions there, so do
 `solveAction` and `solvePremise` at a construction node they insert at such a head

@@ -36,12 +36,15 @@ sources the tactics read.  Nothing is registered by hand.
 
 `Sources.lean` proves the file's sources lemma, restated over the model's non-redundant traces,
 and refines the model's table by it, as Tamarin refines its precomputed sources;
-`Lemmas.lean` proves the other lemmas the search proves over the refined table.
+`Lemmas.lean` proves the other lemmas of the file over the refined table.  Compiled code checks
+the proofs of both files (`set_option tamalean.check "native"`), since the kernel's check of
+`forward_secrecy` alone takes about an hour, so the example is under `Tamalean/Examples/Native/`,
+the folder of every proof that rests on Lean's compiler; what this file emits the kernel checks.
 -/
 
 @[expose] public section
 
-namespace Tamalean.Examples
+namespace Tamalean.Examples.Native
 
 tamarin_theory_file "wireguard.spthy"
 
@@ -65,7 +68,7 @@ invariant, as the carrier's certificate states (`InvariantOnReached`,
 `PremiseTableScope.premiseKeepsInvariant`, `GraphScope.ofTables`).  So the table enters the
 completeness statements with the model, modulo the gaps of the certificate of its carrier,
 Diffie–Hellman with the model's destructor equations and its ground equation (`CarrierGaps`,
-`Examples/WireGuard/Completeness.lean`). -/
+`Examples/Native/WireGuard/Completeness.lean`). -/
 
 theorem WireGuard.registry_premiseTableScope :
     Core.Refutation.Search.PremiseTableScope WireGuard.registry
@@ -73,4 +76,4 @@ theorem WireGuard.registry_premiseTableScope :
       WireGuard.registry_premiseTable :=
   ⟨WireGuard.registry_facts.kuLogged, rfl, by decide +kernel⟩
 
-end Tamalean.Examples
+end Tamalean.Examples.Native

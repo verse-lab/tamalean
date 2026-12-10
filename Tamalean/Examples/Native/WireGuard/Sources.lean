@@ -1,7 +1,7 @@
 module
 
-public import Tamalean.Examples.WireGuard.Oracle
-meta import Tamalean.Examples.WireGuard.Oracle
+public import Tamalean.Examples.Native.WireGuard.Oracle
+meta import Tamalean.Examples.Native.WireGuard.Oracle
 
 /-!
 # `lemma sources [sources]`, by `certify`, and the model's table refined by it
@@ -21,11 +21,24 @@ The lemma then refines the model's table (`source_table with [sources]`, which m
 `WireGuard.registry_refinedTable`), as Tamarin refines its precomputed sources by a sources
 lemma: the line registers it, followed by the table of the model's premise goals, as the graph
 sources the tactics read for the traces the criteria keep.
+
+**Compiled code checks the plans of `sources`** (`set_option tamalean.check "native"`, for the
+whole file), as it checks every proof of the WireGuard example (`Lemmas.lean` says why): the
+search is the same, and the proof is the same soundness theorem, applied to the checker's result
+that compiled code computes, so `sources` rests on Lean's compiler besides the kernel, and so does
+everything that cites it, the refined table's certificate and the lemmas proved over the table.
+So the example is under `Tamalean/Examples/Native/`, the folder of every proof that rests on the
+compiler.  The option reaches the tactics' checks only: the kernel checks the refined table's
+entries (`source_table` proves each entry's check by reflexivity, whatever the option says) and
+decides the `example`s below.
 -/
+
+-- every proof of the file is checked by compiled code (module documentation)
+set_option tamalean.check "native"
 
 @[expose] public section
 
-namespace Tamalean.Examples.WireGuard
+namespace Tamalean.Examples.Native.WireGuard
 
 open Tamalean.Core
 
@@ -122,4 +135,4 @@ example : Refutation.Search.SeedsCertified registry
     (HasRedundancyCriteria.criteria (registry := registry)).NonRedundant registry_refinedTable :=
   .ofChecked registry_refinedTable.checked
 
-end Tamalean.Examples.WireGuard
+end Tamalean.Examples.Native.WireGuard

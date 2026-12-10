@@ -1974,7 +1974,7 @@ where the kernel decides it is in the scope (`SourceEntry.premiseScopeB`, `Premi
 `GraphScope.ofTables`), and the statement about a `.spthy` lemma is about the data with the source
 table and the table of premise goals under the criteria (`builtinData`), as MinimalPSK's
 (`Test/Search/Completeness.lean`), NSLPK3's (`Test/Sources/PremiseEntries.lean`) and WireGuard's
-(`Examples/WireGuard/Completeness.lean`) are.
+(`Examples/Native/WireGuard/Completeness.lean`) are.
 
 The instances have priority `mid`: a model file that registers graph sources of its own overrides
 them. -/

@@ -202,7 +202,7 @@ the checker writes what it adds in normal form, and the invariant is kept so
 (`Invariant.respells`).  A carrier without an equational builtin (structural, argument-wise
 at every constructor, no table of variants, no group) has the certificate from the proofs
 (`CarrierCertificate.of_structural`); WireGuard's carrier has it modulo the gaps, and the
-statements apply to its lemmas (`Tamalean/Examples/WireGuard/Completeness.lean`).
+statements apply to its lemmas (`Tamalean/Examples/Native/WireGuard/Completeness.lean`).
 
 **The invariant** (`Invariant`): what holds of every context the checker reaches from such a
 seed (`Reached`: by any reduction the checker accepts, in any plan, written by hand or not, whose
@@ -1790,7 +1790,7 @@ that holds on a structural carrier and is false over Diffie–Hellman, stated fo
 structural carrier without a table of variants or a group, argument-wise at every constructor,
 has the certificate from the proofs (`CarrierCertificate.of_structural`), so no statement is weaker
 than over such a carrier alone; every other carrier, WireGuard's among them, has it modulo the gaps
-(`Tamalean/Examples/WireGuard/Completeness.lean`).  Each gap is a field whose docstring starts
+(`Tamalean/Examples/Native/WireGuard/Completeness.lean`).  Each gap is a field whose docstring starts
 with `TODO (completeness gap):` and says which change discharges it and the counterexample, on
 WireGuard's carrier, to the fact its proof reads today; the kernel checks each counterexample
 there.  What the proofs read of the contexts the checker reaches is no gap: it follows from the
@@ -1862,7 +1862,7 @@ Tamarin applies a unifier to the whole system.  The cases left:
 * **`arity`**: a group of `t`'s head has an operation that is not binary or an inverse that is not
   unary, so the solution's applications are off their symbols' arities, data the search does not
   propose.  No carrier the frontend builds has one: WireGuard's group is checked by the kernel
-  (`Examples/WireGuard/Completeness.lean`).
+  (`Examples/Native/WireGuard/Completeness.lean`).
 * **`coefficients`**: in every group of `t`'s head, every unsorted metavariable `?y` of `t` stays in
   both normal forms the search reads its solutions off, of `?y·t·?x⁻¹` and of `?y·?x·t⁻¹`: its
   coefficient is not `1` or `-1`; and in every torsion-free group of `t`'s head, the search has no
@@ -1923,7 +1923,7 @@ condition on an application of a group's symbol is named (`acceptedMoves_ne_nil_
 * **`otherHead`**: the term is an application, with arguments, of a constructor with no table the
   search splits on, of no group the carrier records, and with a table, if any, with a case whose
   result may have no head.  Over WireGuard's carrier there is no such symbol
-  (`Examples/WireGuard/Completeness.lean`, by the kernel): `exp` has a table the search splits
+  (`Examples/Native/WireGuard/Completeness.lean`, by the kernel): `exp` has a table the search splits
   on, `mult` and `inv` are the group's, `verify` has a head in every case of its table, and `one`,
   `DH-neutral` and `true` are constants. -/
 inductive SortResidual (registry : GRuleRegistry Sig) (ctx : Ctx Sig) :
@@ -2007,7 +2007,7 @@ the search splits on, as an equation of the leaf as it stands, its evaluation is
   pattern that reads the order of a product's factors, such as `inv(?0)·?1`, at an argument whose
   factors the check's names reorder.  Every argument pattern of WireGuard's tables is at heads
   that renaming keeps, so there the case does not occur
-  (`SubstitutedResidual.sortResidual_of_headsKept`, `Examples/WireGuard/Completeness.lean`). -/
+  (`SubstitutedResidual.sortResidual_of_headsKept`, `Examples/Native/WireGuard/Completeness.lean`). -/
 inductive SubstitutedResidual (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Prop where
   | sorted (f : Sig.FunSym) (ps : List Sig.GTermPattern) (x : TermMetaId)
       (c : GTermCondition Sig.toGTermSignature) :
@@ -2185,7 +2185,7 @@ what normal deduction's requirements say, which every model of the scope has.  S
 lacks the construction's facts (`TermFacts`): normalization does not commute with every
 constructor, or the carrier is not argument-wise at every constructor.  WireGuard's carrier:
 `exp(exp(g, ~0), one)` normalizes to `exp(g, ~0)`, and it is not argument-wise at `exp`, `mult`,
-`verify` and `true` (`Examples/WireGuard/Completeness.lean`).  The case left, with that trace, is
+`verify` and `true` (`Examples/Native/WireGuard/Completeness.lean`).  The case left, with that trace, is
 the one criterion whose proof reads those facts, which the trace fails:
 
 * **`deconstructionFirst`**: a `KU` of a fresh name after a `KD` of it, from a construction at a
@@ -2273,7 +2273,7 @@ left.  Each case is one of these failing:
 * **`base`**: in every description of the carrier as ground equations over a base with heads `B`
   (`GroundHeads`), an equation of the leaf fails at one of `B`'s heads (`BaseEquation`).  Over
   WireGuard's carrier, Diffie–Hellman's `exp`, `mult`, `inv`, `one` and `DH-neutral`
-  (`Examples/WireGuard/Completeness.lean`); over a carrier argument-wise at every constructor
+  (`Examples/Native/WireGuard/Completeness.lean`); over a carrier argument-wise at every constructor
   and without a table, none (the description without ground equations and without heads).  A
   carrier with no description, one whose normalization makes a pattern without destructors
   larger (`GroundHeads.size`; with no ground equation and every head the base's, nothing else is
@@ -2300,7 +2300,7 @@ left.  Each case is one of these failing:
   `?3 = exp(?5, inv(?4))` resolve the pattern to one whose open normal form has `pk(?5)`; where
   `?3` is unsorted, the search substitutes its definition into `?2`'s equation, which the checker
   writes in normal form, `?2 = ?5`, so the leaf has a move.  On WireGuard the case is one of the
-  sort conditions (`Examples/WireGuard/Completeness.lean`). -/
+  sort conditions (`Examples/Native/WireGuard/Completeness.lean`). -/
 inductive EquationResidual (registry : GRuleRegistry Sig) (l : OpenLeaf Sig) : Prop where
   | sorted (p q : Sig.GTermPattern) (x : TermMetaId) (c : GTermCondition Sig.toGTermSignature) :
       Constraint.eqTerm p q ∈ readCtx l.ctx →
@@ -2326,7 +2326,7 @@ with the model's destructors and ground equation in one layer, those are what th
 construction do there.  `certify` proves `sources` and three other lemmas of WireGuard without a
 leaf it is stuck at, which supports them; a field that is false would be a completeness gap of the
 search over Diffie–Hellman.  The counterexamples the docstrings name are checked by the kernel in
-`Tamalean/Examples/WireGuard/Completeness.lean`. -/
+`Tamalean/Examples/Native/WireGuard/Completeness.lean`. -/
 structure CarrierGaps (registry : GRuleRegistry Sig) : Prop where
   /-- TODO (completeness gap): **the trace read off a solved leaf realizes the leaf at a residual
   case**, its last position aside, its normal-form conditions included, on a model and a seed of
@@ -2384,7 +2384,7 @@ structure CarrierGaps (registry : GRuleRegistry Sig) : Prop where
     a residual case of the sort conditions (`SortResidual`; `isFresh(?2)` with `?0·?0·~1 = ?2`);
   * `base`: in every description of the carrier as ground equations over a base, an equation
     fails at one of the base's heads (`BaseEquation`): on WireGuard's carrier, at `exp`, `mult`,
-    `inv`, `one` or `DH-neutral` (`Examples/WireGuard/Completeness.lean`), no longer at `verify`,
+    `inv`, `one` or `DH-neutral` (`Examples/Native/WireGuard/Completeness.lean`), no longer at `verify`,
     `true` or an argument-wise head; a carrier whose normalization makes a pattern without
     destructors larger has no description, and every equation is here;
   * `ground`: a case the moves and closers at the ground heads leave (`GroundResidual`): a side
@@ -2480,12 +2480,12 @@ structure CarrierGaps (registry : GRuleRegistry Sig) : Prop where
     `irreducible (exp(?1, ?2))` with `irreducible (exp('g', ?0))`, `?1 = exp('g', ?0)` and
     `?2 = ?3·~4`, which the check reads as `~4·?3`; so on WireGuard's carrier the case does not
     occur (`SubstitutedResidual.sortResidual_of_headsKept`,
-    `Examples/WireGuard/Completeness.lean`).
+    `Examples/Native/WireGuard/Completeness.lean`).
   The entries of a source table and of a table of premise goals of the scope bring no condition of
   their own, so where the data's graph sources are such entries, as the frontend registers a
   model's tables, the first two do not occur where every head of a table's normal-form pattern has
   a table (`ReducibleResidual.substituted_of_tables`), as on WireGuard's carrier
-  (`Examples/WireGuard/Completeness.lean`).  Over a carrier without a table of variants
+  (`Examples/Native/WireGuard/Completeness.lean`).  Over a carrier without a table of variants
   and without a group no leaf has a normal-form condition (`leafFailure_ne_reducible`).
   Discharged by a law of the carrier that the check's names change an argument's resolution only
   below the metavariables of the argument patterns of the case the check's values take, so that the
@@ -7207,7 +7207,7 @@ its variables public (`SolvedForm.normPat_freshFree_of_eval`): the forbidden pat
 names, which the scope's criteria carry and which leaves the leaf open, would close it.  It reads
 neither that normalization commutes with every constructor nor that the carrier is argument-wise
 at every constructor: over WireGuard's carrier, the premise `KD(?2)` with `?2` resolving to
-`exp(exp('g', ?4), inv(?4))` is read as `'g'` (`Examples/WireGuard/Completeness.lean`). -/
+`exp(exp('g', ?4), inv(?4))` is read as `'g'` (`Examples/Native/WireGuard/Completeness.lean`). -/
 theorem OpenReachable.kdFreshNamed_of_trace {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig}
     (hgen : Normalization.Generic registry.theory.normTerm) (hK : registry.theory.NamesKept)
@@ -7241,7 +7241,7 @@ definitions in normal form (`concludedKD`), which two of one value share
 (`SolvedForm.SolvedLaid.normRes_eq_of_kd`).  It reads neither that normalization commutes with
 every constructor nor that the carrier is argument-wise at every constructor: over WireGuard's
 carrier, the conclusions `KD(?2)` and `KD(?0)` of two `irecv` nodes, with `?2` resolving to
-`exp(exp(?0, inv(?4)), ?4)`, are both `?0` for the merges (`Examples/WireGuard/Completeness.lean`). -/
+`exp(exp(?0, inv(?4)), ?4)`, are both `?0` for the merges (`Examples/Native/WireGuard/Completeness.lean`). -/
 theorem OpenReachable.kdMerged_of_trace {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig}
     (hgen : Normalization.Generic registry.theory.normTerm) (hK : registry.theory.NamesKept)
@@ -7792,7 +7792,7 @@ theorem ResolvedCase.of_headsKept {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
 keeps, what eager substitution leaves is a residual case of the sort conditions**: the residual
 case `unnormal` asks for a case with an argument pattern that is not (`ResolvedCase.of_headsKept`),
 so only `sorted` is left, which is a sort condition's residual case.  WireGuard's carrier is such
-(`Examples/WireGuard/Completeness.lean`). -/
+(`Examples/Native/WireGuard/Completeness.lean`). -/
 theorem SubstitutedResidual.sortResidual_of_headsKept {registry : GRuleRegistry Sig}
     {ctx : Ctx Sig}
     (hk : ∀ V ∈ registry.theory.variants, ∀ c ∈ V.cases, ∀ q ∈ c.args,

@@ -36,8 +36,9 @@ lake test            # the tests
 ```
 
 `lake test` builds the test library `Tamalean.Test`; a test passes when its module compiles,
-its `#guard_msgs` checks included. The WireGuard example takes about fifteen minutes, so
-`lake build` leaves it out; build it with `lake build Tamalean.Examples.WireGuard`.
+its `#guard_msgs` checks included. The WireGuard example takes about eight minutes, so
+`lake build` leaves it out; build it with `lake build Tamalean.Examples.Native.WireGuard`. CI
+builds it once a night.
 
 The engine is compiled to native code, so `certify` runs its search natively wherever the library
 is loaded: in `lake build`, `lake lean` and the editor. Plain `lake env lean` does not load it and
@@ -177,7 +178,7 @@ the same file proves them.
 
 **Ranking.** The search takes its moves in the order of a heuristic. The default is Tamarin's
 smart ranking; a model can declare its own (a `DefaultHeuristic` instance; WireGuard ports its
-Tamarin oracle in `Tamalean/Examples/WireGuard/Oracle.lean`), and `ranked_by` overrides it for
+Tamarin oracle in `Tamalean/Examples/Native/WireGuard/Oracle.lean`), and `ranked_by` overrides it for
 one call (`Tamalean/Test/Search/Heuristics.lean`):
 
 ```lean
@@ -316,7 +317,9 @@ by hand (`check`) and a single step are checked by the kernel in every mode. The
 measure each part of the work: with `set_option tamalean.timePhases true`, `certify` logs the
 milliseconds of the search, of preparing the plan (dropping steps, encoding, rebuilding it as
 terms) and of the check. The theorems that use `"native"` are in `Tamalean/Examples/Native/`, and
-only their declarations may depend on the axioms it adds; `"none"` is used only in the option's
+only their declarations may depend on the axioms it adds: the option's examples on MinimalPSK, and
+the WireGuard example, every proof of which compiled code checks, since the kernel's check of
+`forward_secrecy`'s plan alone takes about an hour; `"none"` is used only in the option's
 own test (`Tamalean/Test/Tactics/CheckModes.lean`). CI rejects both elsewhere. From
 `Tamalean/Examples/Native/Minimal.lean`:
 
@@ -351,9 +354,10 @@ the model's equational theory. The trace semantics is Tamarin's, with these diff
 
 A theorem rests on the Lean kernel and its three axioms (`propext`, `Classical.choice`,
 `Quot.sound`); CI checks with `scripts/guards/AxiomGate.lean` that no declaration of the
-libraries, the examples (WireGuard aside) and the tests uses another, except those under
+libraries, the examples and the tests uses another, except those under
 `Tamalean/Examples/Native/`, which may also use the axioms of `"native"` (above) and so rest on
-the Lean compiler too. It also rests on the definitions it is stated with: the trace semantics,
+the Lean compiler too. The WireGuard example, which is there, is checked when CI builds it, once a
+night. It also rests on the definitions it is stated with: the trace semantics,
 the attacker's rules and each builtin's equations, which no theorem relates to Tamarin's own code.
 For a model read by a front end, the translation of the model into Lean is trusted too: the kernel
 checks that each generated rule is well formed, not that it is the file's rule. The search is not
@@ -369,7 +373,7 @@ and which completeness gaps remain.
 | NSLPK3, the Needham–Schroeder–Lowe public-key protocol, from Tamarin's manual (`nslpk3.spthy`) | `Tamalean/Test/Tactics/TraceInduction.lean`, `Tamalean/Test/Sources/RefinedEntryNonRedundant.lean` | the sources lemma `types` by `certify by_induction`, and `nonce_secrecy` by `certify` over the source table refined by `types` |
 | Signed Diffie–Hellman (`dh.spthy`), from the artifact of Arquint et al., *Sound Verification of Security Protocols: From Design to Interoperable Implementations* (IEEE S&P 2023) | `Tamalean/Examples/DH` | all seven lemmas of the file, modulo Tamarin's full Diffie–Hellman theory: the sources lemma by induction, then secrecy, agreement and forward secrecy by `certify`, and the exists-trace lemma by a trace `certify` builds |
 | LAK06, an RFID protocol over xor, from Tamarin's examples (`examples/csf18-xor/LAK06.spthy`) | `Tamalean/Examples/Xor` | its four lemmas, settled as Tamarin settles them: `helpingSecrecy` by `certify`; `executable` by a trace and `noninjectiveagreementREADER` false by an attack, both traces written by hand and checked by `witness`; `noninjectiveagreementTAG` by a proof by hand |
-| WireGuard's handshake and transport phase (`wireguard.spthy`), the Tamarin model from the same artifact as `dh.spthy` | `Tamalean/Examples/WireGuard` (built separately) | the sources lemma and the two loop lemmas by `certify by_induction`, `first_message_exec`, and the authentication lemmas `auth_resp` and `auth_init`, ranked by the model's ported oracle; `forward_secrecy` is not proved |
+| WireGuard's handshake and transport phase (`wireguard.spthy`), the Tamarin model from the same artifact as `dh.spthy` | `Tamalean/Examples/Native/WireGuard` (built separately) | the sources lemma and the two loop lemmas by `certify by_induction`, `first_message_exec`, the authentication lemmas `auth_resp` and `auth_init`, and `forward_secrecy`, ranked by the model's ported oracle; compiled code checks every proof (`tamalean.check "native"`), since the kernel's check of `forward_secrecy` alone takes about an hour |
 
 The tests under `Tamalean/Test` hold many more small models, most of them `.spthy` files in
 `Tamalean/Test/Spthy/spthy`.
@@ -381,7 +385,7 @@ The tests under `Tamalean/Test` hold many more small models, most of them `.spth
 | `Tamalean/Engine/` | everything the search, the checker and the tactics run, compiled to native code: the syntax, the normalizers, the plan checker, the search, the tactics and the front ends |
 | `Tamalean/Core/` | what a theorem means and why the engine is right: the trace semantics modulo an equational theory, the bridges between the full attacker, every trace and the non-redundant traces, the soundness of the checker and of the sources, and the completeness statements |
 | `Tamalean/Theories/` | the certified equational theories of the builtins: Diffie–Hellman (`DHGroup`, on top of `DHMonoid`), xor (`Xor`) and multiset union (`Multiset`) |
-| `Tamalean/Examples/` | the examples above, and `Native/`: three proofs on MinimalPSK whose plan or trace compiled code checks (`tamalean.check "native"`) |
+| `Tamalean/Examples/` | the examples above; `Native/` holds every proof whose plan or trace compiled code checks (`tamalean.check "native"`): three on MinimalPSK, and the WireGuard example |
 | `Tamalean/Test/` | the tests, one folder per area (`Frontend`, `Spthy`, `Checker`, `Search`, `Tactics`, …) |
 | `scripts/` | the checks CI runs besides the build: every Lean file is built, the axiom check, and the comparison of the search's ranking with Tamarin's saved proofs |
 
@@ -418,8 +422,8 @@ are in [LICENSES/](LICENSES/).
 | File | Origin | Licence |
 |---|---|---|
 | `Tamalean/Examples/DH/dh.spthy` | `dh/model/dh.spthy` of [protocol-verification-refinement](https://github.com/viperproject/protocol-verification-refinement), the artifact of Arquint et al., IEEE S&P 2023 | MPL-2.0 |
-| `Tamalean/Examples/WireGuard/wireguard.spthy` | `wireguard/model/wireguard.spthy` of the same artifact | MPL-2.0 |
-| `Tamalean/Examples/WireGuard/Oracle.lean` | ports `wireguard/model/wireguard.oracle` of the same artifact | MPL-2.0 |
+| `Tamalean/Examples/Native/WireGuard/wireguard.spthy` | `wireguard/model/wireguard.spthy` of the same artifact | MPL-2.0 |
+| `Tamalean/Examples/Native/WireGuard/Oracle.lean` | ports `wireguard/model/wireguard.oracle` of the same artifact | MPL-2.0 |
 | `scripts/tamarin-ranking/proofs/dh_*.txt` | Tamarin's proofs of lemmas of `dh.spthy` | MPL-2.0 |
 | `Tamalean/Examples/Xor/Model.lean`, `Tamalean/Examples/Xor/Properties.lean` | restate the rules and the lemmas of `examples/csf18-xor/LAK06.spthy` of the [Tamarin prover](https://github.com/tamarin-prover/tamarin-prover) | GPL-3.0-only, the whole files, Tamalean's own definitions and theorems in them included |
 | `scripts/tamarin-ranking/proofs/LAK06_helpingSecrecy.txt` | Tamarin's proof of a lemma of `LAK06.spthy` | GPL-3.0-only |
