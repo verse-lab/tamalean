@@ -318,6 +318,7 @@ theorem kdPremise_not_union {st : GStep Sig} (hmem : st.lawfulRule ∈ registry.
       | Out p => simp at hev
       | Fr p => simp at hev
       | KU p => simp at hev
+      | K p => simp at hev
       | ProtoFact s ps => simp at hev
 
 end Readers

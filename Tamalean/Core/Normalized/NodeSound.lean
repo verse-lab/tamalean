@@ -65,7 +65,7 @@ theorem GFactPattern.evalT_congr_normal (T : GTheory Sig) {ρ₁ ρ₂ : Sig.Ter
   unfold GFactPattern.evalT
   rw [T.normFact_eq, T.normFact_eq]
   cases F with
-  | In p | Out p | Fr p | KD p | KU p =>
+  | In p | Out p | Fr p | KD p | KU p | K p =>
       simp only [GFactPattern.eval, GFact.mapTerms]
       rw [normTerm_eval_congr T p fun x hx => h x (by simpa using hx)]
   | ProtoFact s args =>

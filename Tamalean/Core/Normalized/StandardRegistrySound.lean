@@ -57,6 +57,8 @@ theorem ku_producer_classification {registry : GRuleRegistry Sig}
         GFact.mapTerms, GFactPattern.eval] at hfpeval
     | KD _ => simp [GFactPattern.evalT, GTheory.normFact_eq,
         GFact.mapTerms, GFactPattern.eval] at hfpeval
+    | K _ => simp [GFactPattern.evalT, GTheory.normFact_eq,
+        GFact.mapTerms, GFactPattern.eval] at hfpeval
     | ProtoFact _ _ => simp [GFactPattern.evalT, GTheory.normFact_eq,
         GFact.mapTerms, GFactPattern.eval] at hfpeval
   rw [hrules, List.mem_append] at hmem

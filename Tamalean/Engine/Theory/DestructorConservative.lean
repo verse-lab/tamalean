@@ -44,7 +44,7 @@ variable {Sig : GProtocolSignature}
 
 /-- Every term of the fact is destructor-free. -/
 def GFact.destrFree (D : DestructorRules Sig.toGTermSignature) : GFact Sig → Bool
-  | .In t | .Out t | .Fr t | .KD t | .KU t => Tamalean.Core.destrFree D t
+  | .In t | .Out t | .Fr t | .KD t | .KU t | .K t => Tamalean.Core.destrFree D t
   | .ProtoFact _ args => args.all (Tamalean.Core.destrFree D)
 
 /-- Every term of the action is destructor-free. -/

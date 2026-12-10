@@ -50,9 +50,9 @@ theorem GTermPattern.mem_metas_subst_of (σ : TermMetaId → Sig.GTermPattern) {
 theorem GFactPattern.mem_metas_subst_of (σ : TermMetaId → Sig.GTermPattern) {x : TermMetaId}
     (F : GFactPattern Sig) (h : x ∈ (F.subst σ).metas) : ∃ m ∈ F.metas, x ∈ (σ m).metas := by
   cases F with
-  | In p | Out p | Fr p | KD p | KU p =>
+  | In p | Out p | Fr p | KD p | KU p | K p =>
       simp only [GFactPattern.subst, GFactPattern.metas_In, GFactPattern.metas_Out,
-        GFactPattern.metas_Fr, GFactPattern.metas_KD, GFactPattern.metas_KU] at h ⊢
+        GFactPattern.metas_Fr, GFactPattern.metas_KD, GFactPattern.metas_KU, GFactPattern.metas_K] at h ⊢
       exact GTermPattern.mem_metas_subst_of σ p h
   | ProtoFact s args =>
       simp only [GFactPattern.subst, GFactPattern.metas_ProtoFact, List.mem_flatMap,

@@ -91,18 +91,20 @@ theorem GFact.eqModE_iff_mapTerms (hN : IsNormalizingFor E N) (f g : GFact Sig) 
     | Fr h => simp only [GFact.mapTerms, (hN _ _).mp h]
     | KD h => simp only [GFact.mapTerms, (hN _ _).mp h]
     | KU h => simp only [GFact.mapTerms, (hN _ _).mp h]
+    | K h => simp only [GFact.mapTerms, (hN _ _).mp h]
     | ProtoFact f h =>
         simp only [GFact.mapTerms,
           (EquationalEqList.iff_map_eq_of_isNormalizingFor hN).mp h]
   · intro h
     cases f <;> cases g <;>
       simp only [GFact.mapTerms, GFact.In.injEq, GFact.Out.injEq, GFact.Fr.injEq,
-        GFact.KD.injEq, GFact.KU.injEq, GFact.ProtoFact.injEq, reduceCtorEq] at h
+        GFact.KD.injEq, GFact.KU.injEq, GFact.K.injEq, GFact.ProtoFact.injEq, reduceCtorEq] at h
     · exact .In ((hN _ _).mpr h)
     · exact .Out ((hN _ _).mpr h)
     · exact .Fr ((hN _ _).mpr h)
     · exact .KD ((hN _ _).mpr h)
     · exact .KU ((hN _ _).mpr h)
+    · exact .K ((hN _ _).mpr h)
     · obtain ⟨rfl, h⟩ := h
       exact .ProtoFact _ ((EquationalEqList.iff_map_eq_of_isNormalizingFor hN).mpr h)
 
@@ -755,7 +757,7 @@ theorem GFactPattern.evalT_normTerm_valuation (T : GTheory Sig) (F : GFactPatter
   unfold GFactPattern.evalT
   rw [T.normFact_eq, T.normFact_eq]
   cases F with
-  | In p | Out p | Fr p | KD p | KU p =>
+  | In p | Out p | Fr p | KD p | KU p | K p =>
       simp only [GFactPattern.eval, GFact.mapTerms, T.normTerm_eval_normTerm tv p]
   | ProtoFact f args =>
       simp only [GFactPattern.eval, GFact.mapTerms, List.map_map]

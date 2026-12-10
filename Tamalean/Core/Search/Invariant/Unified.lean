@@ -173,7 +173,7 @@ theorem unifiedIn_exploitAt (registry : GRuleRegistry Sig) [RegistryEvidence reg
         exact ⟨⟨AttackerRules.fr Sig, [t]⟩, n, .Fr t, .Fr t,
           hsub _ (List.mem_append_left _ List.mem_cons_self), hn, rfl, hP, fun _ _ => rfl⟩
       · exact unifiedIn_nil
-  | Out _ | KD _ | ProtoFact _ _ => simp [exploitAt]
+  | Out _ | KD _ | K _ | ProtoFact _ _ => simp [exploitAt]
 
 /-- **The exploitation of a node's premises** keeps both conjuncts where it stands. -/
 theorem unifiedIn_exploitPremises (registry : GRuleRegistry Sig) [RegistryEvidence registry]

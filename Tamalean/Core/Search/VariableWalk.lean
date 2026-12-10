@@ -849,9 +849,9 @@ theorem mem_metas_resFact_subst_of {v : View Sig} {σ : TermMetaId → Sig.GTerm
       exact hm
   simp only [View.resFact, resolveFact]
   cases F with
-  | In t | Out t | Fr t | KD t | KU t =>
+  | In t | Out t | Fr t | KD t | KU t | K t =>
       simp only [GFactPattern.subst, GFactPattern.metas_In, GFactPattern.metas_Out,
-        GFactPattern.metas_Fr, GFactPattern.metas_KD, GFactPattern.metas_KU] at hy ⊢
+        GFactPattern.metas_Fr, GFactPattern.metas_KD, GFactPattern.metas_KU, GFactPattern.metas_K] at hy ⊢
       exact key t hy
   | ProtoFact f args =>
       simp only [GFactPattern.subst, GFactPattern.metas_ProtoFact, List.mem_flatMap,
@@ -1399,6 +1399,9 @@ theorem premises_step {p : TimeMetaId}
       obtain ⟨s, k, t', he, ht⟩ := L.edge_of_byEdge hN hl rfl
       exact viaEdge s k t' he ht
   | ProtoFact f args =>
+      obtain ⟨s, k, t', he, ht⟩ := L.edge_of_byEdge hN hl rfl
+      exact viaEdge s k t' he ht
+  | K t =>
       obtain ⟨s, k, t', he, ht⟩ := L.edge_of_byEdge hN hl rfl
       exact viaEdge s k t' he ht
 

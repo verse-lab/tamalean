@@ -91,6 +91,10 @@ inductive GFact (Sig : GProtocolSignature) where
   | Fr : Sig.GTerm → GFact Sig
   | KD : Sig.GTerm → GFact Sig
   | KU : Sig.GTerm → GFact Sig
+  /-- The knowledge of the textbook attacker (`Tamalean/Core/Textbook/`), Tamarin's `K`: one
+  persistent fact for everything the attacker knows.  The split attacker of the lower layers
+  never has it: its knowledge is `KD` and `KU`. -/
+  | K : Sig.GTerm → GFact Sig
   | ProtoFact : (s : Sig.FactSym) → (args : List Sig.GTerm) → GFact Sig
   deriving DecidableEq
 
@@ -103,11 +107,13 @@ premises and have multiplicity at most 1 in the state. -/
 def isPersistent : GFact Sig → Bool
   | .KD _ => true
   | .KU _ => true
+  | .K _ => true
   | .ProtoFact s _ => Sig.persistent s
   | _ => false
 
 @[simp] theorem KD_isPersistent (t : Sig.GTerm) : (KD t).isPersistent = true := rfl
 @[simp] theorem KU_isPersistent (t : Sig.GTerm) : (KU t).isPersistent = true := rfl
+@[simp] theorem K_isPersistent (t : Sig.GTerm) : (K t).isPersistent = true := rfl
 @[simp] theorem In_isPersistent (t : Sig.GTerm) : (In t).isPersistent = false := rfl
 @[simp] theorem Out_isPersistent (t : Sig.GTerm) : (Out t).isPersistent = false := rfl
 @[simp] theorem Fr_isPersistent (t : Sig.GTerm) : (Fr t).isPersistent = false := rfl
@@ -117,7 +123,7 @@ def isPersistent : GFact Sig → Bool
 /-- Fact symbols applied to the declared number of arguments, with all argument
 terms themselves well-formed. -/
 def wellFormed : GFact Sig → Bool
-  | .In t | .Out t | .Fr t | .KD t | .KU t => t.wellFormed
+  | .In t | .Out t | .Fr t | .KD t | .KU t | .K t => t.wellFormed
   | .ProtoFact s args =>
     args.length == Sig.factArity s && args.all GTerm.wellFormed
 
@@ -127,6 +133,7 @@ def toString : GFact Sig → String
   | .Fr t => s!"Fr({t})"
   | .KD t => s!"KD({t})"
   | .KU t => s!"KU({t})"
+  | .K t => s!"K({t})"
   | .ProtoFact s args =>
     s!"{Sig.factName s}({joinSep ", " (args.map GTerm.toString)})"
 

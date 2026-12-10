@@ -108,7 +108,7 @@ theorem subst_subst (σ τ : TermMetaId → Sig.GTermPattern) (F : GFactPattern 
 theorem subst_congr {σ τ : TermMetaId → Sig.GTermPattern} (F : GFactPattern Sig)
     (h : ∀ m ∈ F.metas, σ m = τ m) : F.subst σ = F.subst τ := by
   cases F with
-  | In t | Out t | Fr t | KD t | KU t =>
+  | In t | Out t | Fr t | KD t | KU t | K t =>
       simp only [subst]
       rw [GTermPattern.subst_congr t fun m hm => h m (by simpa using hm)]
   | ProtoFact s args =>

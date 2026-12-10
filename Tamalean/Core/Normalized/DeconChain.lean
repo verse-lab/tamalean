@@ -92,7 +92,7 @@ theorem GFactPattern.eq_KD_of_evalT {T : GTheory Sig} {F : GFactPattern Sig}
   | KD p =>
       refine ⟨p, rfl, ?_⟩
       simpa [GFactPattern.evalT, T.normFact_eq, GFactPattern.eval, GFact.mapTerms] using h
-  | In _ | Out _ | Fr _ | KU _ | ProtoFact _ _ =>
+  | In _ | Out _ | Fr _ | KU _ | K _ | ProtoFact _ _ =>
       simp [GFactPattern.evalT, T.normFact_eq, GFactPattern.eval, GFact.mapTerms] at h
 
 /-- **A step of a deconstruction rule** reads `KD` of its carrier's value, and that `KD` only,

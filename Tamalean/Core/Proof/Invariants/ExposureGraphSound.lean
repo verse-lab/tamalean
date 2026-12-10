@@ -287,7 +287,7 @@ theorem graphSource_goalCoversOn (registry : GRuleRegistry Sig) [E : RegistryEvi
   simp only [terminalSites, List.mem_flatMap] at hsite'
   obtain ⟨R', hR', F, hF, hmemF⟩ := hsite'
   cases F with
-  | In _ | Fr _ | KD _ | KU _ | ProtoFact _ _ => simp at hmemF
+  | In _ | Fr _ | KD _ | KU _ | K _ | ProtoFact _ _ => simp at hmemF
   | Out q1 =>
   simp only [List.mem_filterMap] at hmemF
   obtain ⟨m', hm', hsm⟩ := hmemF
@@ -315,7 +315,7 @@ theorem graphSource_goalCoversOn (registry : GRuleRegistry Sig) [E : RegistryEvi
       have := List.all_eq_true.mp hnok F' hF'
       cases F' with
       | KU _ => simp at this
-      | KD _ | In _ | Out _ | Fr _ | ProtoFact _ _ =>
+      | KD _ | K _ | In _ | Out _ | Fr _ | ProtoFact _ _ =>
           rw [hthy] at hF'eq
           simp [GFactPattern.evalT, registry.theory.normFact_eq, GFact.mapTerms,
             GFactPattern.eval] at hF'eq

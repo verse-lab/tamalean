@@ -116,7 +116,7 @@ variable {Sig : GProtocolSignature}
 protocol symbol, or a clashing argument. -/
 def clash : GFactPattern Sig → GFactPattern Sig → Bool
   | .In a, .In b | .Out a, .Out b | .Fr a, .Fr b
-  | .KD a, .KD b | .KU a, .KU b => a.clash b
+  | .KD a, .KD b | .KU a, .KU b | .K a, .K b => a.clash b
   | .ProtoFact s as, .ProtoFact s' bs =>
     decide (s ≠ s') || decide (as.length ≠ bs.length) || GTermPattern.clashList as bs
   | _, _ => true

@@ -20,7 +20,7 @@ variable {Sig : GProtocolSignature}
 non-persistent `ProtoFact`).  Decided structurally; persistence is head-only. -/
 def GFactPattern.isLinear : GFactPattern Sig → Bool
   | .In _ | .Out _ | .Fr _ => true
-  | .KD _ | .KU _ => false
+  | .KD _ | .KU _ | .K _ => false
   | .ProtoFact s _ => ! Sig.persistent s
 
 end Tamalean.Core

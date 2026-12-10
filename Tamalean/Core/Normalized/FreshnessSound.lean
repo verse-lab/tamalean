@@ -111,7 +111,7 @@ theorem GStep.Fr_mem_conclusion_iff_Fresh_mem_label {registry : GRuleRegistry Si
         refine GStep.mem_label.mpr ⟨GActionPattern.Fresh p, by simp [hact], ?_⟩
         rw [GActionPattern.evalT, st.theory.normAction_eq]
         simp only [GActionPattern.eval, GAction.mapTerms, hpt]
-    | In p | Out p | KD p | KU p | ProtoFact _ _ =>
+    | In p | Out p | KD p | KU p | K p | ProtoFact _ _ =>
         simp only [GFactPattern.eval, GFact.mapTerms] at hev
         cases hev
   · intro h
@@ -191,7 +191,7 @@ theorem reachable_Fr_isFresh (registry : GRuleRegistry Sig)
       simp only [GFactPattern.eval, GFact.mapTerms] at hfpeval
       injection hfpeval with heq
       simpa [GTermCondition.evalT, heq] using hfresh
-  | In _ | Out _ | KD _ | KU _ | ProtoFact _ _ =>
+  | In _ | Out _ | KD _ | KU _ | K _ | ProtoFact _ _ =>
       rw [GFactPattern.evalT, (dt[p]'hp).theory.normFact_eq] at hfpeval
       simp only [GFactPattern.eval, GFact.mapTerms] at hfpeval
       exact GFact.noConfusion rfl (heq_of_eq hfpeval)
@@ -231,7 +231,7 @@ theorem GRuleRegistry.freshPayloadCheck_of_frFromFresh {registry : GRuleRegistry
   intro lr hlr fp hfp
   cases fp with
   | Fr p => exact decide_eq_true (hwf lr hlr p (.inl hfp)).2.2.2
-  | In _ | Out _ | KD _ | KU _ | ProtoFact _ _ => rfl
+  | In _ | Out _ | KD _ | KU _ | K _ | ProtoFact _ _ => rfl
 
 /-- **A consumed `Fr` has a fresh payload**, on a detailed trace of a registry whose only rule
 concluding `Fr` is `fr` (`frFromFresh`): the fact was in the state before the step that consumes
@@ -265,7 +265,7 @@ theorem GStep.linProduces_Fr_eq_one {registry : GRuleRegistry Sig}
     rw [GStep.linProduces, GStep.conclusion, hcncl]
     simp [GFactPattern.evalT, ra.theory.normFact_eq, GFactPattern.eval,
       GFact.mapTerms, hpt, filterLinear, Multiset.filter_singleton]
-  | In p | Out p | KD p | KU p =>
+  | In p | Out p | KD p | KU p | K p =>
       rw [GFactPattern.evalT, ra.theory.normFact_eq] at hev
       simp only [GFactPattern.eval, GFact.mapTerms] at hev
       exact GFact.noConfusion rfl (heq_of_eq hev)

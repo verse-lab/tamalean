@@ -218,7 +218,7 @@ theorem kuLoggedIn_exploitAt {s : TimeMetaId} {base : Nat} {P : GFactPattern Sig
         rw [fr_premise?] at hl
         cases hl
       · cases hn
-  | Out _ | KD _ | ProtoFact _ _ => simp [exploitAt] at hn
+  | Out _ | KD _ | K _ | ProtoFact _ _ => simp [exploitAt] at hn
 
 /-- **The exploitation of a node's premises logs its `KU` premises before it**, where the evidence
 says that every rule concluding a `KU` logs it. -/

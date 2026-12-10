@@ -113,7 +113,7 @@ theorem conclusion_shape (hs : ProtocolSplit registry axioms ps thys unions)
   cases fp with
   | Out t => exact .inl ⟨t, rfl⟩
   | ProtoFact s args => exact .inr ⟨s, args, rfl⟩
-  | In _ | Fr _ | KD _ | KU _ => simp at hcheck
+  | In _ | Fr _ | KD _ | KU _ | K _ => simp at hcheck
 
 /-- An action of a protocol-role rule is a protocol action. -/
 theorem action_shape (hs : ProtocolSplit registry axioms ps thys unions)
@@ -142,6 +142,10 @@ variable (T : GTheory Sig) (ρ : Sig.TermValuation)
 
 @[simp] theorem evalT_KD (p : Sig.GTermPattern) :
     (GFactPattern.KD p).evalT T ρ = GFact.KD (T.normTerm (p.eval ρ)) := by
+  simp [GFactPattern.evalT, T.normFact_eq, GFactPattern.eval, GFact.mapTerms]
+
+@[simp] theorem evalT_K (p : Sig.GTermPattern) :
+    (GFactPattern.K p).evalT T ρ = GFact.K (T.normTerm (p.eval ρ)) := by
   simp [GFactPattern.evalT, T.normFact_eq, GFactPattern.eval, GFact.mapTerms]
 
 @[simp] theorem evalT_In (p : Sig.GTermPattern) :

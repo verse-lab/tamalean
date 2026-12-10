@@ -50,7 +50,7 @@ theorem GTheory.normFact_eq_self_of_constructorId (T : GTheory Sig)
     {F : GFact Sig} (hF : F.constructorOnly = true) : T.normFact F = F := by
   rw [T.normFact_eq]
   cases F with
-  | In t | Out t | Fr t | KD t | KU t =>
+  | In t | Out t | Fr t | KD t | KU t | K t =>
       simp only [GFact.mapTerms, hid t hF]
   | ProtoFact s args =>
       simp only [GFact.mapTerms]

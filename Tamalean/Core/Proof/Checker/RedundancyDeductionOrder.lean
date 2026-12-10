@@ -866,7 +866,7 @@ theorem same_step_kd {s s' t : GState Sig} {st : GStep Sig}
     cases f with
     | KD u => exact hkd u hf
     | KU u => exact ha.2.1 _ (hst.persistent_premise hf hp) rfl
-    | ProtoFact _ _ => exact ha.2.1 _ (hst.persistent_premise hf hp) rfl
+    | K _ | ProtoFact _ _ => exact ha.2.1 _ (hst.persistent_premise hf hp) rfl
     | In _ | Out _ | Fr _ => simp at hp
 
 end AnswersKU
@@ -1041,7 +1041,7 @@ theorem freshFreeKD?_eq_none {st : GStep Sig} (h : freshFreeKD? st = none) :
       · cases hn
       · rename_i hff
         simpa using hff
-  | KU _ | In _ | Out _ | Fr _ | ProtoFact _ _ => simp [evalT_KU, evalT_In, evalT_Out, evalT_Fr,
+  | KU _ | K _ | In _ | Out _ | Fr _ | ProtoFact _ _ => simp [evalT_KU, evalT_In, evalT_Out, evalT_Fr,
       evalT_ProtoFact] at hev
 
 /-- What `freshFreeKD?` finds the step concludes `KD` of, and it has no fresh name. -/
@@ -1056,7 +1056,7 @@ theorem freshFreeKD?_eq_some {st : GStep Sig} {u : Sig.GTerm} (h : freshFreeKD? 
         cases hn
         exact ⟨GStep.mem_conclusion.mpr ⟨_, hC, by rw [evalT_KD]⟩, hff⟩
       · cases hn
-  | KU _ | In _ | Out _ | Fr _ | ProtoFact _ _ => simp at hn
+  | KU _ | K _ | In _ | Out _ | Fr _ | ProtoFact _ _ => simp at hn
 
 /-- A step concludes `KD` only of terms with a fresh name exactly when `freshFreeKD?` finds
 nothing. -/

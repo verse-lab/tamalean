@@ -69,6 +69,7 @@ def GFact.mapTerms (nrm : Sig.GTerm → Sig.GTerm) : GFact Sig → GFact Sig
   | .Fr t => .Fr (nrm t)
   | .KD t => .KD (nrm t)
   | .KU t => .KU (nrm t)
+  | .K t => .K (nrm t)
   | .ProtoFact s args => .ProtoFact s (args.map nrm)
 
 def GAction.mapTerms (nrm : Sig.GTerm → Sig.GTerm) : GAction Sig → GAction Sig
@@ -336,7 +337,7 @@ def GTheory.clashTermList (T : GTheory Sig) :
 def GTheory.clashFact (T : GTheory Sig) :
     GFactPattern Sig → GFactPattern Sig → Bool
   | .In a, .In b | .Out a, .Out b | .Fr a, .Fr b
-  | .KD a, .KD b | .KU a, .KU b => T.clashTerm a b
+  | .KD a, .KD b | .KU a, .KU b | .K a, .K b => T.clashTerm a b
   | .ProtoFact s as, .ProtoFact t bs =>
       decide (s ≠ t) || decide (as.length ≠ bs.length) || T.clashTermList as bs
   | _, _ => true

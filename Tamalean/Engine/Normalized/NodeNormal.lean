@@ -119,6 +119,7 @@ def _root_.Tamalean.Core.GFactPattern.normNode (T : GTheory Sig) :
   | .Fr t => .Fr (normNodeTerm T t)
   | .KD t => .KD (normNodeTerm T t)
   | .KU t => .KU (normNodeTerm T t)
+  | .K t => .K (normNodeTerm T t)
   | .ProtoFact s args => .ProtoFact s (args.map (normNodeTerm T))
 
 /-- An action pattern with every term read as the engine reads a node's (`normNodeTerm`). -/

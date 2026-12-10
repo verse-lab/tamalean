@@ -599,6 +599,8 @@ inductive GFactPattern (Sig : GProtocolSignature) where
   | Fr : Sig.GTermPattern → GFactPattern Sig
   | KD : Sig.GTermPattern → GFactPattern Sig
   | KU : Sig.GTermPattern → GFactPattern Sig
+  /-- The textbook attacker's knowledge (`GFact.K`). -/
+  | K : Sig.GTermPattern → GFactPattern Sig
   | ProtoFact : (s : Sig.FactSym) → (args : List Sig.GTermPattern) → GFactPattern Sig
   deriving DecidableEq
 
@@ -613,6 +615,7 @@ def eval (fp : GFactPattern Sig) (tv : Sig.TermValuation) : GFact Sig :=
   | .Fr t => .Fr (t.eval tv)
   | .KD t => .KD (t.eval tv)
   | .KU t => .KU (t.eval tv)
+  | .K t => .K (t.eval tv)
   | .ProtoFact s args => .ProtoFact s (args.map (·.eval tv))
 
 /-- Embed a ground fact as a pattern (`GTerm.toPattern`). -/
@@ -622,6 +625,7 @@ def eval (fp : GFactPattern Sig) (tv : Sig.TermValuation) : GFact Sig :=
   | .Fr t => .Fr t.toPattern
   | .KD t => .KD t.toPattern
   | .KU t => .KU t.toPattern
+  | .K t => .K t.toPattern
   | .ProtoFact s args => .ProtoFact s (args.map GTerm.toPattern)
 
 @[simp] theorem eval_ofFact (f : GFact Sig) (tv : Sig.TermValuation) :
@@ -629,7 +633,7 @@ def eval (fp : GFactPattern Sig) (tv : Sig.TermValuation) : GFact Sig :=
   cases f <;> simp [ofFact, eval, List.map_map, Function.comp_def]
 
 def metas : GFactPattern Sig → List TermMetaId
-  | .In t | .Out t | .Fr t | .KD t | .KU t => t.metas
+  | .In t | .Out t | .Fr t | .KD t | .KU t | .K t => t.metas
   | .ProtoFact _ args => args.flatMap GTermPattern.metas
 
 @[simp] theorem metas_In (t : Sig.GTermPattern) : (In t).metas = t.metas := rfl
@@ -637,6 +641,7 @@ def metas : GFactPattern Sig → List TermMetaId
 @[simp] theorem metas_Fr (t : Sig.GTermPattern) : (Fr t).metas = t.metas := rfl
 @[simp] theorem metas_KD (t : Sig.GTermPattern) : (KD t).metas = t.metas := rfl
 @[simp] theorem metas_KU (t : Sig.GTermPattern) : (KU t).metas = t.metas := rfl
+@[simp] theorem metas_K (t : Sig.GTermPattern) : (K t).metas = t.metas := rfl
 @[simp] theorem metas_ProtoFact (s : Sig.FactSym) (args : List Sig.GTermPattern) :
     (ProtoFact s args).metas = args.flatMap GTermPattern.metas := rfl
 
@@ -649,6 +654,7 @@ theorem eval_congr {tv₁ tv₂ : Sig.TermValuation} (fp : GFactPattern Sig)
   | Fr t => exact congrArg GFact.Fr (GTermPattern.eval_congr t h)
   | KD t => exact congrArg GFact.KD (GTermPattern.eval_congr t h)
   | KU t => exact congrArg GFact.KU (GTermPattern.eval_congr t h)
+  | K t => exact congrArg GFact.K (GTermPattern.eval_congr t h)
   | ProtoFact s args =>
     exact congrArg (GFact.ProtoFact s) (GTermPattern.map_eval_congr args h)
 
@@ -658,6 +664,7 @@ def subst (σ : TermMetaId → Sig.GTermPattern) : GFactPattern Sig → GFactPat
   | .Fr t => .Fr (t.subst σ)
   | .KD t => .KD (t.subst σ)
   | .KU t => .KU (t.subst σ)
+  | .K t => .K (t.subst σ)
   | .ProtoFact s args => .ProtoFact s (args.map (·.subst σ))
 
 /-- Replace every occurrence of one term subpattern in a fact pattern. -/
@@ -668,6 +675,7 @@ def replaceP (fp : GFactPattern Sig) (src dst : Sig.GTermPattern) : GFactPattern
   | .Fr t => .Fr (t.replaceP src dst)
   | .KD t => .KD (t.replaceP src dst)
   | .KU t => .KU (t.replaceP src dst)
+  | .K t => .K (t.replaceP src dst)
   | .ProtoFact s args => .ProtoFact s (args.map (GTermPattern.replaceP · src dst))
 
 theorem eval_subst (σ : TermMetaId → Sig.GTermPattern) (fp : GFactPattern Sig)
@@ -678,7 +686,7 @@ theorem eval_subst (σ : TermMetaId → Sig.GTermPattern) (fp : GFactPattern Sig
 /-- Fact symbols applied to the declared number of arguments, with all argument
 patterns themselves well-formed. -/
 def wellFormed : GFactPattern Sig → Bool
-  | .In t | .Out t | .Fr t | .KD t | .KU t => t.wellFormed
+  | .In t | .Out t | .Fr t | .KD t | .KU t | .K t => t.wellFormed
   | .ProtoFact s args =>
     args.length == Sig.factArity s && args.all GTermPattern.wellFormed
 
@@ -687,13 +695,14 @@ def wellFormed : GFactPattern Sig → Bool
 @[simp] theorem wellFormed_Fr (t : Sig.GTermPattern) : (Fr t).wellFormed = t.wellFormed := rfl
 @[simp] theorem wellFormed_KD (t : Sig.GTermPattern) : (KD t).wellFormed = t.wellFormed := rfl
 @[simp] theorem wellFormed_KU (t : Sig.GTermPattern) : (KU t).wellFormed = t.wellFormed := rfl
+@[simp] theorem wellFormed_K (t : Sig.GTermPattern) : (K t).wellFormed = t.wellFormed := rfl
 @[simp] theorem wellFormed_ProtoFact (s : Sig.FactSym) (args : List Sig.GTermPattern) :
     (ProtoFact s args).wellFormed
       = (args.length == Sig.factArity s && args.all GTermPattern.wellFormed) := rfl
 
 /-- No destructor symbol occurs in any argument (no "stuck" terms). -/
 def constructorOnly : GFactPattern Sig → Bool
-  | .In t | .Out t | .Fr t | .KD t | .KU t => t.constructorOnly
+  | .In t | .Out t | .Fr t | .KD t | .KU t | .K t => t.constructorOnly
   | .ProtoFact _ args => args.all GTermPattern.constructorOnly
 
 @[simp] theorem constructorOnly_In (t : Sig.GTermPattern) :
@@ -706,6 +715,8 @@ def constructorOnly : GFactPattern Sig → Bool
     (KD t).constructorOnly = t.constructorOnly := rfl
 @[simp] theorem constructorOnly_KU (t : Sig.GTermPattern) :
     (KU t).constructorOnly = t.constructorOnly := rfl
+@[simp] theorem constructorOnly_K (t : Sig.GTermPattern) :
+    (K t).constructorOnly = t.constructorOnly := rfl
 @[simp] theorem constructorOnly_ProtoFact (s : Sig.FactSym) (args : List Sig.GTermPattern) :
     (ProtoFact s args).constructorOnly = args.all GTermPattern.constructorOnly := rfl
 
@@ -715,6 +726,7 @@ def toString : GFactPattern Sig → String
   | .Fr t => s!"Fr({t})"
   | .KD t => s!"KD({t})"
   | .KU t => s!"KU({t})"
+  | .K t => s!"K({t})"
   | .ProtoFact s args =>
     s!"{Sig.factName s}({joinSep ", " (args.map GTermPattern.toString)})"
 

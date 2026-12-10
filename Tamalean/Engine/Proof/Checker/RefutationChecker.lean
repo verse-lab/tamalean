@@ -258,7 +258,7 @@ query `Out ?m` facing a structured conclusion `Out (senc psk body)`. -/
 def sourceFactEquations : GFactPattern Sig → GFactPattern Sig →
     Option (List (Sig.GTermPattern × Sig.GTermPattern))
   | .In a, .In b | .Out a, .Out b | .Fr a, .Fr b
-  | .KD a, .KD b | .KU a, .KU b => some [(a, b)]
+  | .KD a, .KD b | .KU a, .KU b | .K a, .K b => some [(a, b)]
   | .ProtoFact s as, .ProtoFact t bs =>
       if s = t && as.length = bs.length then some (as.zip bs) else none
   | _, _ => none

@@ -122,7 +122,7 @@ exactly when their arguments are, for every carrier (`GTheory.normFact_eq`). -/
 def unifyFact (T : GTheory Sig) (sorted : List TermMetaId) :
     GFactPattern Sig → GFactPattern Sig → Option (Unified Sig)
   | .In a, .In b | .Out a, .Out b | .Fr a, .Fr b
-  | .KD a, .KD b | .KU a, .KU b => unifyTerm T sorted a b ([], [])
+  | .KD a, .KD b | .KU a, .KU b | .K a, .K b => unifyTerm T sorted a b ([], [])
   | .ProtoFact s as, .ProtoFact t bs =>
       if s = t then unifyTermList T sorted as bs ([], []) else none
   | _, _ => none

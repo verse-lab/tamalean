@@ -238,7 +238,7 @@ def patConsts {TSig : GTermSignature} : GTermPattern TSig → List String
 
 /-- The term patterns of a fact pattern. -/
 def factArgs : GFactPattern Sig → List Sig.GTermPattern
-  | .In t | .Out t | .Fr t | .KD t | .KU t => [t]
+  | .In t | .Out t | .Fr t | .KD t | .KU t | .K t => [t]
   | .ProtoFact _ args => args
 
 /-- The term patterns of an action pattern. -/

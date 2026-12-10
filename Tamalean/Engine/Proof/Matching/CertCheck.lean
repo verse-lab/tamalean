@@ -141,13 +141,13 @@ namespace GFactPattern
 /-- Every term argument of the fact pattern is in the pattern-local class. -/
 def argwiseNormal (nrm : Sig.GTerm → Sig.GTerm) (argwise : Sig.FunSym → Bool) :
     GFactPattern Sig → Bool
-  | .In t | .Out t | .Fr t | .KD t | .KU t => t.argwiseNormal nrm argwise
+  | .In t | .Out t | .Fr t | .KD t | .KU t | .K t => t.argwiseNormal nrm argwise
   | .ProtoFact _ args => args.all (GTermPattern.argwiseNormal nrm argwise)
 
 /-- Same constructor and, for a protocol fact, the same symbol — what an instance of one
 can share with an instance of the other modulo a term-wise normalizer. -/
 def sameHead : GFactPattern Sig → GFactPattern Sig → Bool
-  | .In _, .In _ | .Out _, .Out _ | .Fr _, .Fr _ | .KD _, .KD _ | .KU _, .KU _ => true
+  | .In _, .In _ | .Out _, .Out _ | .Fr _, .Fr _ | .KD _, .KD _ | .KU _, .KU _ | .K _, .K _ => true
   | .ProtoFact s _, .ProtoFact t _ => decide (s = t)
   | _, _ => false
 

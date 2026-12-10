@@ -422,6 +422,7 @@ engine, and its other theorems are in a module of the same folder of the core,
 | `Normalized/` | traces over normal forms, registries, the constraint language, and witness traces |
 | `NonRedundant/` | redundancy criteria, the non-redundant traces, restrictions, and the bridge to them |
 | `FullAttacker/` | the attacker with a construction rule for every destructor, and the bridge to it |
+| `Textbook/` | the textbook attacker, with one knowledge fact, `K`, who applies any function symbol and takes unions apart, and its bridge to the split attacker's traces (core only) |
 | `Proof/` | plans, the plan checker and its reductions, closers and sources |
 | `Search/` | the untrusted search, the solved check, attack extraction, and the completeness statements |
 | `Tactics/` | `certify`, the step tactics, the plan-taking tactics and the source-table command |

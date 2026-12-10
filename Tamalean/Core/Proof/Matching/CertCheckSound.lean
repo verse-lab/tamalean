@@ -148,7 +148,7 @@ theorem GFactPattern.evalT_eq_eval_normTv_of_argwiseNormal (T : GTheory Sig)
     F.evalT T ρ = F.eval (fun m => T.normTerm (ρ m)) := by
   rw [GFactPattern.evalT, T.normFact_eq]
   cases F with
-  | In p | Out p | Fr p | KD p | KU p =>
+  | In p | Out p | Fr p | KD p | KU p | K p =>
       exact congrArg _ (GTermPattern.normTerm_eval_of_argwiseNormal T hfun ρ p hF)
   | ProtoFact s args =>
       simp only [GFactPattern.eval, GFact.mapTerms, List.map_map]
