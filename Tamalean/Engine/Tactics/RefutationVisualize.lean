@@ -217,11 +217,14 @@ it (`renderStep`: `chase Psk 2`, `origin Secret`, `collide 7`, …), so the prin
 text can be pasted (or clicked, via `steps?`) verbatim. -/
 
 /-- Tamarin's applicable-steps list at `ctx`: every accepted move, in the order
-the automation tries them.  The head entry is what bare `chase` (and the
-synthesizer) would apply; unnamed head moves are labelled `chase` itself. -/
+the automation tries them, from the memo the leaf carries (`Search.Memo.ofLeaf`), as bare
+`chase` reads it: an existential the leaf records as opened is not offered again.  The head
+entry is what bare `chase` (and the synthesizer) would apply; unnamed head moves are labelled
+`chase` itself. -/
 def nextSteps (registry : GRuleRegistry Sig)
     (D : CriteriaData Sig) (ctx : Ctx Sig) : List (String × String) :=
-  match (Search.pickedMoves registry D ctx {} (Supply.ofCtx ctx)).map (renderStep ctx) with
+  match (Search.pickedMoves registry D ctx (Search.Memo.ofLeaf ctx) (Supply.ofCtx ctx)).map
+      (renderStep ctx) with
   | [] => []
   | (t, d) :: rest => (if t.isEmpty then "chase" else t, d) :: rest
 

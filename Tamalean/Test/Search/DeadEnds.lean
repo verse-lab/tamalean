@@ -605,7 +605,9 @@ example : XorPairGap.secret_s := by
 /-! `refute 16` leaves the branches it does not finish open.  Two of its plans have a leaf that
 `grind` proves only from the few constraints the search's closing test needs, and not from the
 leaf's whole part: before the leaf tactics tried those first, both stayed open, as plans whose
-leaf is not proved. -/
+leaf is not proved.  `close_suffix` at the first open leaf names the move `refute` names there:
+the leaf records the opening of `∃#1. K(~?0) @ #1`, which the step tactics do not offer again
+(`Tamalean/Test/Tactics/StepsSolved.lean`). -/
 
 /--
 info: refute: 40 leaf goal(s) remain open — finish with `realize`/`rstep`, or add sources so the chase can close them:
@@ -650,7 +652,7 @@ info: refute: 40 leaf goal(s) remain open — finish with `realize`/`rstep`, or 
   39. no source for the attacker fact KU(zero()) at #2
   40. nothing left to do on this branch: no goal the search tracks is open or blocked, so the lemma is probably false (a candidate attack)
 ---
-error: close_suffix: the saturation suffix did not reach a contradiction here; this leaf is no dead end: the search's next move here: open the witness of (∃#1. K(~?0) @ #1)
+error: close_suffix: the saturation suffix did not reach a contradiction here; this leaf is no dead end: the search's next move here: the chain (#31, 0) ~~> (#30, 0) ends there, or takes a deconstruction step
 -/
 #guard_msgs in
 set_option maxHeartbeats 1000000 in

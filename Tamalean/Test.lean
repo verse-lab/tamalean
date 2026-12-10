@@ -142,6 +142,7 @@ public import Tamalean.Test.Tactics.InteractiveRefutation
 public import Tamalean.Test.Tactics.KernelPieces
 public import Tamalean.Test.Tactics.ParallelParts
 public import Tamalean.Test.Tactics.RealizeSolved
+public import Tamalean.Test.Tactics.StepsSolved
 public import Tamalean.Test.Tactics.Priority.AesopFirst
 public import Tamalean.Test.Tactics.Priority.Check
 public import Tamalean.Test.Tactics.Priority.EngineFirst
