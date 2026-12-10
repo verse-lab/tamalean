@@ -36,8 +36,8 @@ nothing.
   nat sort, `rule (modulo AC)`, `#include`, unguarded lemmas or restrictions, and exists-trace
   lemmas that mention `KU`. Each is an error ([§5](#5-the-front-ends-and-the-property-dsl)).
 - Lemmas that mention `KU`: `certify` refuses them over every trace; they are proved over the
-  non-redundant traces or with `certify_all_traces`
-  ([§8](#8-lemmas-that-mention-ku-and-redundancy-criteria)).
+  non-redundant traces, or over every trace with `certify_all_traces` or by hand from
+  `refute_enter` ([§8](#8-lemmas-that-mention-ku-and-redundancy-criteria)).
 - Lemmas that apply a destructor: the `.spthy` reader rejects them, and `certify` refuses them
   against the full attacker; stated against the registry's attacker, they are outside the
   completeness statements ([§6.1](#61-the-completeness-statements-and-their-gaps)).
@@ -251,7 +251,8 @@ over every trace gives one for any `NR` (`CertifiedGraphSources.extendsOnOn`).
   trace (`checkLeafPlan_sound_all_graph` takes `CertifiedGraphSources`). It refuses sources
   certified only under the criteria, by name, before the search: the plan check reads sources as
   data, so such a source could refute a context that a redundant trace realizes
-  (`Tamalean/Test/Sources/SourcesUnderCriteria.lean`).
+  (`Tamalean/Test/Sources/SourcesUnderCriteria.lean`). So do the step tactics, `certify_leaf` and
+  `refute` on a goal `refute_enter` entered over every trace (§8), whose criteria are none.
 - A certificate is for the criteria it names. A statement over explicit criteria `R'`
   (`TraceFormula.HoldsNonRedundant registry R' φ`) needs sources certified for `R'`; the tactic
   reports the missing certificate.
@@ -265,7 +266,8 @@ them (§2), and, in front of these, the handwritten graph sources of a `using S`
 the `using` list or, for sources that only the criteria make sound, of
 `CertifiedGraphSourcesOn criteria.NonRedundant`. `certify`, `certify_leaf`, the step tactics, the
 hand plans (`check`, `check_open`, `refute_enter`), the trace search and the infoview panel read
-the sources for the criteria; `certify_all_traces` reads those over every trace.
+the sources for the criteria; `certify_all_traces`, and the step tactics on a goal entered over
+every trace (§8), read those over every trace.
 
 **Graph sources.** A `GraphSource` (`Engine/Proof/Sources/GraphSources.lean`) is a goal and its
 cases. The goal is an action at a slot where the using context has no node, or, like Tamarin's
@@ -327,7 +329,10 @@ Limits of the tables:
   (`tamalean.sourceTableDepth`), not through a producer already on the path (a loop breaker, as in
   Tamarin); the search that drops a branch has fuel 0 (`tamalean.sourceTableFuel`, or `fuel`). A
   premise with several producers stays open, where Tamarin splits every premise that is no loop
-  breaker. A partial deconstruction stays a case unless a seed closes it.
+  breaker. A partial deconstruction stays a case unless a seed closes it: `source_table with
+  [thm]` (under the criteria) and `source_table_all_traces with [thm]` (over every trace, from
+  theorems that hold on every trace) refine the whole table by proved lemmas, as Tamarin refines
+  its sources with its sources lemmas.
 - **Equational theories.** Under Diffie–Hellman, xor and multiset union the deconstruction rules
   multiply the chains up to the bound, so a table exists only where normal deduction is among the
   criteria: under Diffie–Hellman and xor for the criteria, none over every trace. Multiset union
@@ -772,12 +777,14 @@ the search appears in a proof.
   lemma over non-redundant traces, and a lemma over every trace through the bridge of §8. Where the
   bridge does not apply (the formula mentions `KU`, has an unguarded time point, or is not closed),
   it refuses the goal at once: state the lemma over non-redundant traces
-  (`ModuloTheory.HoldsNonRedundant`), or use `certify_all_traces`. An all-traces conjunction is
-  proved conjunct by conjunct; `by_induction` is Tamarin's trace induction (§9).
+  (`ModuloTheory.HoldsNonRedundant`), or prove it over every trace, with `certify_all_traces` or
+  by hand from `refute_enter`. An all-traces conjunction is proved conjunct by conjunct;
+  `by_induction` is Tamarin's trace induction (§9).
 - `certify_all_traces [by_induction] [fuel] [using S] [with L]` proves a lemma over every trace,
   searching without criteria. It builds no attack: at a solved or stuck leaf it points to `certify`.
 - The step tactics (`refute_enter`, `rstep`, `chase`, `refute`, `certify_leaf`, …) build a
-  refutation step by step; `check plan` checks a given plan.
+  refutation step by step, over non-redundant traces or, where `refute_enter` enters a lemma over
+  every trace (§8), over every trace; `check plan` checks a given plan.
 
 **Fuel and bounds.** The search is one greedy pass (`Search.synthPlanE`): at every node it takes the
 first move the checker accepts, with no backtracking and no retry. Its step is Tamarin's
@@ -827,7 +834,7 @@ Differences from Tamarin's `smartRanking` (`Tamalean/Engine/Search/TamarinRankin
 instantiated where an action matches their guard, as Tamarin reuses `[reuse]` lemmas.
 `with_nonredundant [L]` seeds lemmas that hold only on the traces the criteria keep
 (`ReusableLemma.HoldsOn`, such as a `KU` lemma proved by `certify`); `with` refuses those, and
-`certify_all_traces` takes none (§8). A `DefaultLemmas` instance lists a model's default lemmas.
+`certify_all_traces` and a goal entered over every trace take none (§8). A `DefaultLemmas` instance lists a model's default lemmas.
 
 **The solved check.** A leaf is *solved* when it passes `SolvedForm.solvedB`
 (`Tamalean/Engine/Search/SolvedCheck.lean`), a structural test, modeled on Tamarin's solved
@@ -1199,7 +1206,7 @@ must prove it as an obligation of the scope (`GraphSource.HeadsKept`), since a c
 | Gap (`CarrierGaps`) | What it states | Residual cases, with examples | What would discharge it |
 |---|---|---|---|
 | `realized` | The trace read off a solved leaf realizes the leaf. That the trace is valid, generates each fresh name once and meets the criteria's checks is proved for every carrier (`BuiltFromSolved.traced`); the realization is proved over the certificate's laws outside the residual cases (`RealizedResidual`, `CarrierCertificate.builtRealized`). | `laws`: a carrier without the construction laws (`GTheory.ConstructionLaws`), such as a hand-written carrier whose normal form of `h(~0)` is `fst(~0)`; every carrier the frontend builds has them. `split`: criteria data that split a head where the carrier is not argument-wise, such as hand-written data with `exp` among their transparent heads. With the built-in criteria neither occurs (`CriteriaScope.not_realizedResidual`), so neither occurs on WireGuard. | a proof for such carriers and criteria, or a scope that excludes them |
-| `equation` | An open leaf with an equation it does not satisfy has a move (`EquationResidual`, `equation_residual`). Elsewhere the search decomposes the smallest failing equation, splits at a ground equation's head or substitutes a definition, or a closer closes the leaf. Proved over a carrier argument-wise at every constructor (`movesAt_equation_of_argwise`). | `sorted`: a side has a sorted metavariable defined by an application whose sort condition is a residual case of `sort` (`isFresh(?2)` with `?0·?0·~1 = ?2`). `base`: in every description of the carrier as ground equations over a base (`GroundHeads`), the equation fails at a head of the base; on WireGuard at `exp`, `mult`, `inv`, `one` or `DH-neutral`. The counting closers close such a leaf where a ground normal form is an atom (`?0·?0 = DH_neutral`) or a metavariable inside an atom counts it `0` times (`?0·?1 = <?0, ?1>`, `inv(?0) = h(?0)`, §1.2), and the search splits an `exp` not known irreducible inside a product or an inverse of such an equation where it stands, so a leaf open there has a move unless the path split it already; the case stays for the equations they leave, such as a metavariable inside an atom only below a product (`exp(?0, ?1·?2) = ?1·?2` with the `exp` irreducible, which has no solution, though only a count of atoms through the product shows it). Over a carrier whose normalization makes a pattern without destructors larger, every equation is here. `ground`: a side the path split already, whose split the path records and which holds at every leaf the search reaches where no move brings back a metavariable the record has and the context dropped (`SearchReachable.splitsHeld_of_fresh`), but which the proof at the leaf does not read yet; or a metavariable inside a term at none of the base's heads, below a head that is neither argument-wise nor marked irreducible, where the split of no application below the root at which the occurs check stops is a move. The search splits such an application where it stands (`occursSplitTargets`) where it has a table, no irreducible pattern of the leaf denotes it, the path has not split it, and each case names something new (`variantCaseNews`): so `?0 = <?1, exp(?0, ?3)>` is no residual case, but `?0 = <?1, inv(?0)>` is, as `inv` has no table. `?0 = verify(?1, ?2, <?0, ?3>, ?4)` with `verify(…)` irreducible is none either, since the occurs check closes it, and `?0 = verify(?1, ?2, exp(?0, ?3), ?4)` with only `verify(…)` irreducible is no leaf the search reaches, since the arguments of a marked application have only argument-wise heads (`Invariant.normalConditions`). `coveredModulo`: a side that an irreducible pattern denotes only modulo the theory, where the normal-form conditions leave a residual case. On WireGuard and `dh.spthy`, a leaf whose equations fail only at `verify`, `true` or argument-wise heads is in the gap only at `ground` or at a case of `sort`. | progress at Diffie–Hellman's heads; a proof at the leaf that reads the splits the path recorded at ground heads, with an occurs check below the heads the leaf does not mark irreducible; the moves at the residual cases of `reducible` |
+| `equation` | An open leaf with an equation it does not satisfy has a move (`EquationResidual`, `equation_residual`). Elsewhere the search decomposes the smallest failing equation, splits at a ground equation's head or substitutes a definition, or a closer closes the leaf. Proved over a carrier argument-wise at every constructor (`movesAt_equation_of_argwise`). | `sorted`: a side has a sorted metavariable defined by an application whose sort condition is a residual case of `sort` (`isFresh(?2)` with `?0·?0·~1 = ?2`). `base`: in every description of the carrier as ground equations over a base (`GroundHeads`), the equation fails at a head of the base; on WireGuard at `exp`, `mult`, `inv`, `one` or `DH-neutral`. The counting closers close such a leaf where a ground normal form is an atom (`?0·?0 = DH_neutral`) or a metavariable inside an atom counts it `0` times (`?0·?1 = <?0, ?1>`, `inv(?0) = h(?0)`, §1.2), and the search splits an `exp` not known irreducible inside a product or an inverse of such an equation where it stands, so a leaf open there has a move unless the path split it already. An equation is no such case where a side is an application the leaf marks irreducible, at a symbol with a table, against a name, an application of another argument-wise symbol, a closed term of another head or another marked application, which the closer of irreducible applications or the search's decomposition of the two answers (`MarkedSide`, `baseMarkedSide`: `exp(?0, ?1) = exp(?2, ?3)` with both irreducible), nor where a metavariable sits below argument-wise heads and marked applications only, which the occurs check closes. The case stays for the equations these leave, such as a metavariable inside an atom only below a product (`exp(?0, ?1·?2) = ?1·?2` with the `exp` irreducible, which has no solution, though only a count of atoms through the product shows it). Over a carrier whose normalization makes a pattern without destructors larger, every equation is here. `ground`: a side the path split already, whose split the path records and which holds at every leaf the search reaches where no move brings back a metavariable the record has and the context dropped (`SearchReachable.splitsHeld_of_fresh`), but which the proof at the leaf does not read yet; or a metavariable inside a term at none of the base's heads, below a head that is neither argument-wise nor marked irreducible, where the split of no application below the root at which the occurs check stops is a move. The search splits such an application where it stands (`occursSplitTargets`) where it has a table, no irreducible pattern of the leaf denotes it, the path has not split it, and each case names something new (`variantCaseNews`): so `?0 = <?1, exp(?0, ?3)>` is no residual case, but `?0 = <?1, inv(?0)>` is, as `inv` has no table. `?0 = verify(?1, ?2, <?0, ?3>, ?4)` with `verify(…)` irreducible is none either, since the occurs check closes it, and `?0 = verify(?1, ?2, exp(?0, ?3), ?4)` with only `verify(…)` irreducible is no leaf the search reaches, since the arguments of a marked application have only argument-wise heads (`Invariant.normalConditions`). `coveredModulo`: a side that an irreducible pattern denotes only modulo the theory, where the normal-form conditions leave a residual case. On WireGuard and `dh.spthy`, a leaf whose equations fail only at `verify`, `true` or argument-wise heads is in the gap only at `ground` or at a case of `sort`. | progress at Diffie–Hellman's heads; a proof at the leaf that reads the splits the path recorded at ground heads, with an occurs check below the heads the leaf does not mark irreducible; the moves at the residual cases of `reducible` |
 | `sort` | An open leaf with a sort condition it does not meet has a move (`SortResidual`, `sort_residual`). Elsewhere a closer closes the leaf, or the search evaluates by a table's variants, decomposes an equation between argument-wise applications that hides such a definition or a definition by a group term (`isFresh(?x)` with `<?x, ?c> = <?a·?b, ?d>`), and then substitutes the group term's solution although the definitions skip it as cyclic (as Tamarin's unification splits an equation between pairs and applies the unifier to the whole system), names a group term, solves a group equation for a metavariable of coefficient ±1, or, in a torsion-free group, changes variables (`acceptedMoves_ne_nil_of_linearMove`: from `isFresh(?2)` with `?0·?0·?1·?1·?1 = ?2`, `?0 = ?3·?1⁻¹` leaves `?3·?3·?1 = ?2`, which is solved for `?1`). Proved over a carrier argument-wise at every constructor (`movesAt_sort_of_argwise`). | a sorted metavariable defined by a group term the search does not solve (`GroupUnsolved`): the group's symbols are not of arities 2 and 1 (none on WireGuard), or no unsorted metavariable has coefficient ±1 and the search has no linear move (`linearMove`: a group that is not torsion-free, or one unsorted metavariable whose coefficient does not divide another atom's, as in `isFresh(?2)` with `?0·?0·~1 = ?2`, which `?0 = one`, `?2 = ~1` solves); a head with arguments that has neither a table nor a group (none on WireGuard). | progress at Diffie–Hellman's heads, and a move for a group equation without a linear move |
 | `reducible` | An open leaf with a reducible instance of a normal-form condition has a move (`ReducibleResidual`, `reducible_residual`). Over a carrier without tables and groups no leaf has such a condition (`leafFailure_ne_reducible`). | `ac`: a condition up to the arrangement of AC factors that a graph source brings of its own (`irreducibleAC (?0·?1)` with `?1` defined as `inv(?0)`). `untabled`: a condition at a symbol without a table, brought by a graph source (`irreducible (inv(?0))` with `?0` defined as `inv(?1)`). `sorted`: a sorted metavariable defined by an application whose sort condition is a residual case of `sort` (`irreducible (exp(?2, ?6))` with `isFresh(?2)` and `?0·?0·~1 = ?2`). `unnormal`: an argument whose factors the check's names reorder, at a table whose argument pattern reads the order of a product's factors (such as `inv(?0)·?1`). With the tables the frontend registers, only `sorted` and `unnormal` occur (`ReducibleResidual.substituted_of_tables`), and only `sorted` where every argument pattern sits at heads that renaming keeps (`SubstitutedResidual.sortResidual_of_headsKept`), as on WireGuard and `dh.spthy`. | `unnormal`: a carrier law that the check's names change an argument only below the metavariables of the matching case's patterns; `sorted`: the move that `sort` needs; `ac`, `untabled`: a scope that asks hand-written graph sources to bring no condition of their own |
 | `trace` | No open leaf fails only the trace check (`TraceResidual`, `trace_residual`). Elsewhere the trace read off a leaf without a move replays, generates each fresh name once, and meets the criteria. | only over a carrier without `TermFacts` (WireGuard's: `exp(exp(g, ~0), one)` normalizes to `exp(g, ~0)`), and only at one criterion, `deconstructionFirst`: a `KU` of a fresh name after its `KD`, from a construction at a symbol where the carrier is not argument-wise, which normalization may collapse to the name (`nameCollapsePairB`: over Diffie–Hellman `ku_exp` of `exp(~n, c)` and `inv(c)`, whose value is `~n`; over xor `ku_xor` of `~n ⊕ a` and `a`). The search marks a construction node irreducible only in the suffixes that close a leaf, so no condition at an open leaf excludes it; Tamarin closes such a node by its test of non-normal terms (`hasNonNormalTerms`, `Constraint/Solver/Contradictions.hs`). Every other step that concludes the `KU` is no case (`Witness.nameCoercedPairB_of_collapse`): `pub` concludes a public name; `gen_fresh` consumes the name's `Fr`, which a step at or before the `KD` consumed, since every rule but `fr` concludes only the fresh names of its premises (`ModelScope.bound`, `fresh_drawn_conclusion`); and a construction at an argument-wise symbol concludes an application of its symbol. It is not excluded on WireGuard. Pairing, the `KD` merges, fresh names and the rest of deconstruction before construction hold on every carrier (`SolvedLaid.deconstructionFirst_of_names`). | Tamarin's normal-form condition on construction nodes at the leaves the search leaves open |
@@ -1458,13 +1465,19 @@ non-redundant traces (`Tamalean/Test/Redundancy/Pairing.lean`; also `FreshNames.
 `.spthy` reader refuses one (§3, §5); written by hand, it is not checked.
 
 **Which tactic proves which statement.** `certify` and the tactics that work by hand (`check`,
-`check_open`, `check_open_partial`, `refute_enter`, the step tactics) search and check over
-non-redundant traces only (the step tactics see `hnonredundant : R.NonRedundant dt`). A statement
-over non-redundant traces is entered as it is, a lemma over every trace through the bridge, and a
-lemma against the full attacker first through the bridge to the registry's attacker (§3). Where the
-bridge does not apply (the formula mentions `KU`, has an unguarded time point or is not closed, or
-the model declares no criteria), the tactic refuses the goal before any search, names the reason,
-and offers two ways forward:
+`check_open`, `check_open_partial`, `refute_enter`, the step tactics) search and check over the
+traces some criteria `R` keep (the step tactics see `hnonredundant : R.NonRedundant dt`). A
+statement over non-redundant traces is entered as it is, a lemma over every trace through the
+bridge, and a lemma against the full attacker first through the bridge to the registry's attacker
+(§3). Where the bridge does not apply (the formula mentions `KU`, has an unguarded time point or is
+not closed, or the model declares no criteria), `refute_enter` enters the lemma over every trace, as
+a lemma over the traces no criteria keep (`RedundancyCriteria.holds_iff_none`: `R` is
+`RedundancyCriteria.none`, which keeps every trace), and says so in an info line;
+`refute_enter all_traces` enters a lemma over every trace so even where the bridge applies. The
+step tactics, `certify_leaf` and `refute` then search with the data of no criteria, read only the
+sources certified over every trace (§1.3), and seed only lemmas that hold on every trace
+(`Tamalean/Test/Tactics/AllTracesByHand.lean`). The other tactics refuse the goal before any search,
+name the reason, and offer two ways forward:
 
 - state the lemma over non-redundant traces, `ModuloTheory.HoldsNonRedundant registry
   (tamarinFormula …)` (`Redundancy.lean`; examples in
@@ -1475,7 +1488,8 @@ and offers two ways forward:
   does;
 - prove it over every trace with `certify_all_traces`: the same search with no criteria (no eager
   splits, merges, ordering or forbidden patterns), checked by `checkLeafPlan_sound_all`. It only
-  proves; at a leaf with no move its report points back to `certify`.
+  proves; at a leaf with no move its report points back to `certify`, and to
+  `refute_enter all_traces` to go on by hand.
 
 Limits of this split:
 
@@ -1483,7 +1497,10 @@ Limits of this split:
   [L]` (in `certify`, `certify_leaf`) or `reuse_nonredundant [L]`; `with [L]` and the completeness
   statements take only a lemma that holds on every valid trace (`ReusableLemma.Holds`). A lemma
   proved under restrictions becomes a restriction of the goal (§5);
-- there are no step tactics over every trace: a proof by hand is over non-redundant traces;
+- over every trace there are no criteria to cut a chain: over Diffie–Hellman, a chain of `d_exp`
+  deconstructions from a received `pk(~k)` has no end, so the search over every trace does not end
+  on `dh.spthy`'s lemmas, and a proof by hand stops where the chain starts unless a seeded lemma
+  closes the leaf; over such a theory there is no source table over every trace either (§2);
 - a goal that a trace proves is `certify`'s (§6); `certify_all_traces` refuses it.
 
 **One set of built-in criteria.** Every model gets the same criteria, as Tamarin has one fixed set
@@ -1497,7 +1514,8 @@ merges, deconstruction before construction and fresh names (`Builtin.nonRedundan
 
 The frontend decides the requirements once per model, in the kernel. **A model that fails one gets
 a front-end error** naming the requirement and the rules that fail it, and is declared without
-criteria: `certify` refuses its lemmas, and `certify_all_traces` proves them over every trace. The
+criteria: `certify` refuses its lemmas, and `certify_all_traces` proves them over every trace, as
+`refute_enter` and the step tactics do by hand. The
 usual causes are a Diffie-Hellman rule that fails the multiplication restriction (below), and a
 rule that takes a variable of a conclusion from no subterm a premise keeps (where fresh names would
 be unsound).

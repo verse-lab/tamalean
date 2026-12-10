@@ -27,6 +27,7 @@ public import Tamalean.Core.Search.NormalInvariant
 public import Tamalean.Core.Search.Invariant.TakersCover
 public import Tamalean.Core.Search.EquationMoves
 public import Tamalean.Core.Search.GroundProgress
+public import Tamalean.Core.Search.BaseProgress
 import Tamalean.Core.Normalized.NodeNormalSound
 public import Tamalean.Core.Search.Invariant.SidesRecorded
 import Tamalean.Core.Search.Invariant.GuardedUniversals
@@ -2229,15 +2230,22 @@ inductive TraceResidual (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (l
 
 /-- **An equation an open leaf fails at one of a base's heads `B`**, which the base's own progress
 cases would answer (the hooks of `groundEquation_of_noMove`): one of the two kinds of equation
-that `equation_of_noMove` leaves, at a head in `B`.
+that `equation_of_noMove` leaves, at a head in `B`, but the ones that the closers and the moves
+answer at an application the leaf marks irreducible (`baseMarkedSide`; the occurs check that
+looks inside such applications, `leafCloses_of_occursPairIn`).
 
 * **`step`**: an equation of the leaf that fails, between sides the definitions leave alone, that
   the checker does not decompose, whose heads do not clash, with a side at a head in `B`: over
   Diffie–Hellman, `exp(?0, ~1) = exp('g', ~2)`, where `exp` is no argument-wise head, as
-  `exp(exp('g', ~a), ~b)` normalizes to `exp('g', ~a·~b)`.
+  `exp(exp('g', ~a), ~b)` normalizes to `exp('g', ~a·~b)`.  Neither side is an application the
+  leaf marks irreducible that the closers or the decomposition read against the other
+  (`MarkedSide`): no longer `exp(?0, ?1) = exp(?2, ?3)` with both applications irreducible,
+  whose decomposition is a move, nor `exp(?0, ?1) = <?2, ?3>` or `exp(?0, ?1) = DH-neutral` with
+  `exp(?0, ?1)` irreducible, which the closer of irreducible applications closes.
 * **`occurs`**: the equation of a metavariable with a term at a head in `B` that has the
-  metavariable inside, not below argument-wise heads only, so the occurs check does not close
-  it: `?0 = ?0·?1`. -/
+  metavariable inside, not below argument-wise heads and applications the leaf marks irreducible
+  only, so the occurs check does not close it: `?0 = ?0·?1`; no longer `?0 = exp('g', ?0)` with
+  `exp('g', ?0)` irreducible. -/
 inductive BaseEquation (registry : GRuleRegistry Sig) (B : Sig.FunSym → Bool) (l : OpenLeaf Sig) :
     Prop where
   | step (p q : Sig.GTermPattern) : Constraint.eqTerm p q ∈ readCtx l.ctx →
@@ -2246,14 +2254,19 @@ inductive BaseEquation (registry : GRuleRegistry Sig) (B : Sig.FunSym → Bool) 
       resolvedIn registry l.ctx p = p → resolvedIn registry l.ctx q = q →
       checkDecomposeTermEqReduction registry l.next l.ctx p q = none →
       HeadsClash registry l.ctx p q = false →
-      (∃ f as, (p = .func f as ∨ q = .func f as) ∧ B f = true) → BaseEquation registry B l
+      (∃ f as, (p = .func f as ∨ q = .func f as) ∧ B f = true) →
+      ¬ MarkedSide registry l.ctx p q → ¬ MarkedSide registry l.ctx q p →
+      BaseEquation registry B l
   | occurs (m : TermMetaId) (R : Sig.GTermPattern) :
       (Constraint.eqTerm (.metaVar m) R ∈ readCtx l.ctx ∨
         Constraint.eqTerm R (.metaVar m) ∈ readCtx l.ctx) →
       equated registry (ctxDefs registry.theory (readCtx l.ctx))
         ((ctxDefs registry.theory (readCtx l.ctx)).length + 1) (.metaVar m) R = false →
       resolvedIn registry l.ctx (.metaVar m) = .metaVar m → resolvedIn registry l.ctx R = R →
-      R ≠ .metaVar m → occursPair registry.theory.argwise (.metaVar m) R = false →
+      R ≠ .metaVar m →
+      occursPairIn registry.theory.argwise
+        ((irreducibleApps (readCtx l.ctx)).map (resolvedIn registry l.ctx)) (.metaVar m) R =
+          false →
       (∃ f as, R = .func f as ∧ B f = true) → BaseEquation registry B l
 
 /-- **What the moves and closers leave of an equation an open leaf fails** (`equation_residual`),
@@ -2277,7 +2290,12 @@ left.  Each case is one of these failing:
   and without a table, none (the description without ground equations and without heads).  A
   carrier with no description, one whose normalization makes a pattern without destructors
   larger (`GroundHeads.size`; with no ground equation and every head the base's, nothing else is
-  asked), has every equation here.
+  asked), has every equation here.  Not here: a side that is an application the leaf marks
+  irreducible, at a symbol with a table, against a side that the closer of irreducible
+  applications reads or another such application, which the closer or the decomposition of the
+  two answers (`MarkedSide`, `baseMarkedSide`: `exp(?0, ?1) = exp(?2, ?3)` with both
+  irreducible); nor a metavariable below argument-wise heads and marked applications only, which
+  the occurs check closes.
 * **`ground`**: a case the moves and closers at the ground heads leave (`GroundResidual`): a side
   the path split already, or a metavariable inside a term at none of the base's heads that the
   search does not split, below a head that is neither argument-wise nor an application the leaf
@@ -2385,8 +2403,13 @@ structure CarrierGaps (registry : GRuleRegistry Sig) : Prop where
   * `base`: in every description of the carrier as ground equations over a base, an equation
     fails at one of the base's heads (`BaseEquation`): on WireGuard's carrier, at `exp`, `mult`,
     `inv`, `one` or `DH-neutral` (`Examples/Native/WireGuard/Completeness.lean`), no longer at `verify`,
-    `true` or an argument-wise head; a carrier whose normalization makes a pattern without
-    destructors larger has no description, and every equation is here;
+    `true` or an argument-wise head, nor where a side is an application the leaf marks
+    irreducible, at a symbol with a table, against a name, an application of another
+    argument-wise symbol, a closed term of another head or another marked application
+    (`MarkedSide`: `exp(?0, ?1) = exp(?2, ?3)` with both irreducible, whose decomposition is a
+    move), nor a metavariable below argument-wise heads and marked applications only; a carrier
+    whose normalization makes a pattern without destructors larger has no description, and every
+    equation is here;
   * `ground`: a case the moves and closers at the ground heads leave (`GroundResidual`): a side
     the path split already, a metavariable inside a term at none of the base's heads that the
     search does not split and below a head that is neither argument-wise nor an application the
@@ -8401,19 +8424,37 @@ theorem equation_residual {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
   · exact .base hbase
   simp only [not_forall] at hbase
   obtain ⟨G, B, hG, hnb⟩ := hbase
-  -- else the moves and closers at the argument-wise and the ground heads: `ground`
-  exact groundEquation_of_noMove hG hm hopen ho.invariant.shape
-    (eqSidesNormal_of_normal hK F.construction.laws hn ho.invariant.shape) ho.reachable.bounds hres
-    (fun _ _ p q hp hne' hpr hqr hcs hc hB _ =>
-      (hnb (BaseEquation.step p q hp hne' hpr hqr hcs hc hB)).elim)
-    (fun m R hin heq hmr hRr hne' hoc hB =>
-      (hnb (BaseEquation.occurs m R hin heq hmr hRr hne' hoc hB)).elim)
-    EquationResidual.ground
-    -- a side an irreducible pattern denotes only modulo the theory: `coveredModulo`
-    (fun s f is hc => .coveredModulo s f is hc (hc.substitutedResidual ht hsearch hK hT he
+  -- a side an irreducible pattern denotes only modulo the theory: `coveredModulo`
+  have hcovered : ∀ s f is, CoveredModulo registry l.ctx s f is → EquationResidual registry l :=
+    fun s f is hc => .coveredModulo s f is hc (hc.substitutedResidual ht hsearch hK hT he
       F.construction.laws ho hn (ho.normalHeadsKept ht hsearch hT S.toAnyCriteriaScope) hm hopen
-      cert))
-    _ a b hab hne le_rfl
+      cert)
+  have hnorm := eqSidesNormal_of_normal hK F.construction.laws hn ho.invariant.shape
+  -- else the moves and closers at the argument-wise and the ground heads: `ground`
+  exact groundEquation_of_noMove hG hm hopen ho.invariant.shape hnorm ho.reachable.bounds hres
+    (fun n ih p q hp hne' hpr hqr hcs hc hB hn => by
+      -- an application the leaf marks irreducible, read against the other side
+      have ih' : ∀ {l' r' : Sig.GTermPattern}, sizeOf l' + sizeOf r' ≤ n → ∀ p' q',
+          Constraint.eqTerm p' q' ∈ readCtx l.ctx →
+          equated registry (ctxDefs registry.theory (readCtx l.ctx))
+            ((ctxDefs registry.theory (readCtx l.ctx)).length + 1) p' q' = false →
+          sizeOf (resolvedIn registry l.ctx p') + sizeOf (resolvedIn registry l.ctx q') <
+            sizeOf l' + sizeOf r' → EquationResidual registry l :=
+        fun hsz p' q' h₁ h₂ h₃ => ih _ (by omega) p' q' h₁ h₂ le_rfl
+      by_cases hmp : MarkedSide registry l.ctx p q
+      · exact baseMarkedSide hG hcovered hm hopen ho.invariant.shape hnorm (.inl hp) hne' hpr hqr
+          (ih' hn) hmp
+      by_cases hmq : MarkedSide registry l.ctx q p
+      · exact baseMarkedSide hG hcovered hm hopen ho.invariant.shape hnorm (.inr hp)
+          (by rw [equated_comm]; exact hne') hqr hpr (ih' (by omega)) hmq
+      exact (hnb (BaseEquation.step p q hp hne' hpr hqr hcs hc hB hmp hmq)).elim)
+    (fun m R hin heq hmr hRr hne' _ hB => by
+      -- the occurs check that looks inside the applications the leaf marks irreducible
+      cases hc : occursPairIn registry.theory.argwise
+          ((irreducibleApps (readCtx l.ctx)).map (resolvedIn registry l.ctx)) (.metaVar m) R
+      · exact (hnb (BaseEquation.occurs m R hin heq hmr hRr hne' hc hB)).elim
+      · exact absurd (leafCloses_of_occursPairIn hin hmr hRr hc) (by rw [hopen]; simp))
+    EquationResidual.ground hcovered _ a b hab hne le_rfl
 
 /-- **Where the data's graph sources are the entries of a table of the scope and of a table of
 premise goals of the scope, a residual case of a normal-form condition is one eager substitution

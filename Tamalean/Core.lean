@@ -151,6 +151,7 @@ public import Tamalean.Core.Search.LinearSolutions
 public import Tamalean.Core.Search.PairProgress
 public import Tamalean.Core.Search.OccursStops
 public import Tamalean.Core.Search.GroundProgress
+public import Tamalean.Core.Search.BaseProgress
 public import Tamalean.Core.Search.GroundFailures
 public import Tamalean.Core.Search.GroundNormalForms
 public import Tamalean.Core.Search.GroundHeadsInstance

@@ -16,7 +16,8 @@ If you use Tamalean, please cite it as follows.
 @misc{tamalean,
   author = {Linard Arquint and Yueyang Feng and Ilya Sergey},
   title  = {Tamalean: Foundational Automation for Security Proofs},
-  year   = {2026}
+  year   = {2026},
+  url    = {https://www.linardarquint.com/assets/publications/ArquintFengSergey26.pdf}
 }
 ```
 
@@ -248,7 +249,8 @@ over all traces and over the non-redundant traces where Tamarin reads it. `certi
 a lemma over all traces. State it over the non-redundant traces
 (`ModuloTheory.HoldsNonRedundant registry (tamarinFormula …)`, as `types` above), or prove it
 over all traces with `certify_all_traces`, which runs the same search without the redundancy
-criteria and builds no attack ([LIMITATIONS.md, §8](LIMITATIONS.md#8-lemmas-that-mention-ku-and-redundancy-criteria)).
+criteria and builds no attack, or by hand from `refute_enter`
+([LIMITATIONS.md, §8](LIMITATIONS.md#8-lemmas-that-mention-ku-and-redundancy-criteria)).
 The `.spthy` reader states an all-traces lemma that mentions `KU` over all traces of the full
 attacker, where no tactic proves it, so restate it by hand. It rejects an exists-trace lemma that mentions `KU`, or one read
 under a restriction that does: over all traces, a trace outside Tamarin's normal dependency graphs
@@ -300,6 +302,23 @@ theorem nonce_secrecy_guided : nonceSecrecyProperty := by
 
 Where a name is ambiguous, the tactic fails and lists the candidates; an index picks one
 (`origin KU 1` above).
+
+**By hand over every trace.** A lemma the bridge to the non-redundant traces does not take (it
+mentions `KU`, or the model has no redundancy criteria) is entered by `refute_enter` over every
+trace, which it says in an info line; `refute_enter all_traces` does so for any lemma over every
+trace. The steps then work without criteria, read only the sources certified over every trace, and
+seed only lemmas that hold on every trace. A leaf the search's closers do not decide can be closed
+in Lean, by `grind` with the theory's lemmas (`Tamalean/Test/Tactics/AllTracesByHand.lean`, on
+`dh.spthy`):
+
+```lean
+theorem half_key_once : ModuloTheory.Holds Dh.registry halfKeyOnce := by
+  refute_enter all_traces
+  origin OUT_BOB 1
+  chase        -- the half-key is `'g'^~y`
+  chase        -- the other step that sends it
+  grind_leaf   -- `'g'^~y₁ = 'g'^~y₂`: one nonce, so one step
+```
 
 ## Configuring plan checking
 

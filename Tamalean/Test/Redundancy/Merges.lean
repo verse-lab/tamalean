@@ -596,8 +596,8 @@ take it to non-redundant traces.
 error: certify: this lemma is stated over every trace, and the bridge to non-redundant traces does
 not apply to it: its formula mentions `KU`.
 `certify` works over non-redundant traces only.  Either state the lemma over them, as
-`ModuloTheory.HoldsNonRedundant registry φ` (Tamarin's reading of it), or prove it over every
-trace with `certify_all_traces`.
+`ModuloTheory.HoldsNonRedundant registry φ` (Tamarin's reading of it), or prove it over every trace,
+with `certify_all_traces` or by hand from `refute_enter`, which enters it there.
 -/
 #guard_msgs in
 -- A lemma on `KU`: stated explicitly against the registry's attacker, which this report is about.
@@ -639,8 +639,8 @@ leaf (~?n is fresh, $?n public; definitions substituted):
 ■ #0  KU(?0)
 ■ #1  KU(?0)
 constraints: #0 ≠ #1
-(there are no step tactics over every trace: to continue by hand, state the lemma over non-redundant
-traces and enter it with `refute_enter`.)
+(to continue by hand over every trace, enter the lemma with `refute_enter all_traces`, then
+`steps?`, `chase`, `certify_leaf` or `refute`.)
 -/
 #guard_msgs in
 -- A lemma on `KU`: stated explicitly against the registry's attacker, which this report is about.
