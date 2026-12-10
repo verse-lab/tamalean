@@ -695,10 +695,18 @@ redundancy criteria `R` keep, with `checkLeafPlan` (`checkLeafPlan_sound`, and
   `KU` action, time-guarded, closed).  `bridge?` decides it, and produces the evidence the bridge
   takes;
 * where the bridge does not apply, the entry fails, before any search, and says why and what to
-  do (`bridgeRejection`): state the lemma over non-redundant traces, or prove it over every trace
-  with `certify_all_traces`.
+  do (`bridgeRejection`): state the lemma over non-redundant traces, or prove it over every trace,
+  with `certify_all_traces` or by hand from `refute_enter`.
 
-`certify_all_traces` alone refutes a goal on every valid trace, with `checkLeafPlan` and the data
+`refute_enter` does not fail there: it enters the lemma over every trace, as a lemma over the
+traces no criteria keep (`RedundancyCriteria.holds_iff_none`, `enterOverNoCriteria`), and says so
+in an info line; `refute_enter all_traces` enters it so even where the bridge applies
+(`AllTracesEntry`).  The hypothesis in scope is then
+`hnonredundant : RedundancyCriteria.none.NonRedundant dt`, which every trace has, and the step
+tactics, `certify_leaf` and `refute` work there with the data of no criteria, and read only the graph sources certified over every trace (`isNoCriteria`),
+as `certify_all_traces` does.
+
+`certify_all_traces` refutes a goal on every valid trace, with `checkLeafPlan` and the data
 of no criteria (`checkLeafPlan_sound_all`), and takes a lemma over every trace only
 (`enterSeed` with `overEveryTrace`).
 
@@ -827,22 +835,24 @@ def bridge? (registry φ : Expr) : MetaM (Except BridgeObstacle BridgeEvidence) 
 
 /-- **The error of an entry the bridge does not apply to**: `tactic` works over non-redundant
 traces only, the bridge does not take the lemma there, and there are two ways forward: state the
-lemma over non-redundant traces, or prove it over every trace with `certify_all_traces`. -/
+lemma over non-redundant traces, or prove it over every trace, with `certify_all_traces` or by
+hand from `refute_enter`, which enters it there (`AllTracesEntry.fallback`). -/
 def bridgeRejection (tactic : String) : BridgeObstacle → MessageData
   | .formula why =>
       m!"{tactic}: this lemma is stated over every trace, and the bridge to non-redundant \
         traces does not apply to it: {why}.\n\
         `{tactic}` works over non-redundant traces only.  Either state the lemma over them, as \
         `ModuloTheory.HoldsNonRedundant registry φ` (Tamarin's reading of it), or prove it over \
-        every trace with `certify_all_traces`."
+        every trace, with `certify_all_traces` or by hand from `refute_enter`, which enters it \
+        there."
   | .noCriteria =>
       m!"{tactic}: this lemma is stated over every trace, and the bridge to non-redundant \
         traces does not apply to it: the model has no redundancy criteria (its registry has no \
         `HasRedundancyCriteria` instance).\n\
         `{tactic}` works over non-redundant traces only.  Either declare the model's criteria, \
         or state the lemma over the traces explicit criteria `R` keep, as \
-        `TraceFormula.HoldsNonRedundant registry R φ`, or prove it over every trace with \
-        `certify_all_traces`."
+        `TraceFormula.HoldsNonRedundant registry R φ`, or prove it over every trace, with \
+        `certify_all_traces` or by hand from `refute_enter`, which enters it there."
 
 /-- Close `g` by `h.mpr ?new`, for `h : A ↔ B` whose `A` is `g`'s statement; return `?new : B`. -/
 private def replaceByMpr (g : MVarId) (h : Expr) : MetaM MVarId := do
@@ -1069,28 +1079,81 @@ def enterFullAttacker (tactic : String) (overEveryTrace : Bool) (g : MVarId) : M
         else `Tamalean.Core.ModuloTheory.holds_withDestructorConstructions_iff
       replaceByMpr g (← mkAppM thm #[hr, hφ])
 
+/-- **How an entry over non-redundant traces takes a lemma over every trace.** -/
+inductive AllTracesEntry where
+  /-- Through the bridge to the model's criteria, or not at all (`bridgeRejection`): `certify`,
+  `check`, `check_open`. -/
+  | refuse
+  /-- Through the bridge, and where it does not apply, over every trace (`enterOverNoCriteria`),
+  with an info line that says so: `refute_enter`. -/
+  | fallback
+  /-- Over every trace, even where the bridge applies: `refute_enter all_traces`. -/
+  | force
+  deriving BEq, Inhabited
+
+/-- **Enter a lemma over every trace as one over the traces no criteria keep**, which are every
+trace: `φ.Holds registry` becomes `φ.HoldsNonRedundant registry RedundancyCriteria.none` through
+`RedundancyCriteria.holds_iff_none`, after `ModuloTheory.holds_iff` for a statement modulo the
+equations (`normalized = false`).  The step tactics then work on it as on any goal over
+non-redundant traces, with the data of no criteria, and read the sources certified over every
+trace only (`isNoCriteria`). -/
+def enterOverNoCriteria (g : MVarId) (registry φ : Expr) (normalized : Bool) : MetaM MVarId := do
+  let g ← if normalized then pure g else
+    replaceByMpr g (← mkAppOptM `Tamalean.Core.ModuloTheory.holds_iff
+      #[none, some registry, none, some φ])
+  replaceByMpr g (← mkAppOptM `Tamalean.Core.RedundancyCriteria.holds_iff_none
+    #[none, some registry, some φ])
+
+/-- The criteria `R` are no criteria (`RedundancyCriteria.none`): a goal over the traces they keep
+is one over every trace, which `refute_enter` enters so (`enterOverNoCriteria`).  The step
+tactics read only the graph sources certified over every trace there, as `certify_all_traces`
+does. -/
+def isNoCriteria (R : Expr) : MetaM Bool := do
+  let R ← instantiateMVars R
+  return R.isAppOf `Tamalean.Core.RedundancyCriteria.none ||
+    (← whnfR R).isAppOf `Tamalean.Core.RedundancyCriteria.none
+
+/-- A lemma over every trace of `registry`, with formula `φ`, to the checker's statement over
+non-redundant traces, as `entry` says (`AllTracesEntry`): through the bridge, whose theorem `iff`
+builds from the evidence of its gate, or over every trace (`enterOverNoCriteria`). -/
+private def acrossBridge (tactic : String) (entry : AllTracesEntry) (g : MVarId)
+    (registry φ : Expr) (normalized : Bool) (iff : BridgeEvidence → MetaM Expr) : MetaM MVarId := do
+  if entry == .force then
+    logInfo m!"{tactic}: entered over every trace (`all_traces`): the step tactics work with the \
+      data of no redundancy criteria and the sources certified over every trace."
+    return ← enterOverNoCriteria g registry φ normalized
+  match ← bridge? registry φ with
+  | .ok b => replaceByMpr g (← iff b)
+  | .error why =>
+      unless entry == .fallback do throwError (bridgeRejection tactic why)
+      let why := match why with
+        | .noCriteria => "the model has no redundancy criteria"
+        | .formula why => why
+      logInfo m!"{tactic}: entered over every trace, since the bridge to non-redundant traces \
+        does not apply ({why}): the step tactics work with the data of no redundancy criteria \
+        and the sources certified over every trace."
+      enterOverNoCriteria g registry φ normalized
+
 /-- Move a goal stated over non-redundant traces, or over every trace, to the checker's statement
 over non-redundant traces, `φ.HoldsNonRedundant registry R`.  A lemma over every trace crosses the
-bridge, through its gate (`bridge?`), or is rejected (`bridgeRejection`); `tactic` names the
-tactic in the error. -/
-private def nonRedundantTarget (tactic : String) (g : MVarId) : PropertyStatement → MetaM MVarId
+bridge, through its gate (`bridge?`), or is rejected (`bridgeRejection`), or, as `entry` says,
+is entered over every trace (`acrossBridge`); `tactic` names the tactic in the error. -/
+private def nonRedundantTarget (tactic : String) (entry : AllTracesEntry) (g : MVarId) :
+    PropertyStatement → MetaM MVarId
   | .holds (some registry) φ => do
       -- the bridge: `ModuloTheory.Holds registry φ ↔ φ.HoldsNonRedundant registry R`, with the
       -- evidence its gate produced
-      match ← bridge? registry φ with
-      | .error why => throwError (bridgeRejection tactic why)
-      | .ok b =>
-          replaceByMpr g
-            (← mkAppOptM `Tamalean.Core.ModuloTheory.holds_iff_holdsNonRedundant
-              #[none, some registry, none, some b.inst, some φ, some b.hb])
+      acrossBridge tactic entry g registry φ false fun b =>
+        mkAppOptM `Tamalean.Core.ModuloTheory.holds_iff_holdsNonRedundant
+          #[none, some registry, none, some b.inst, some φ, some b.hb]
   | .holdsNormalized registry φ => do
       -- the same bridge from the normalized statement: `φ.Holds registry ↔ …`
-      match ← bridge? registry φ with
-      | .error why => throwError (bridgeRejection tactic why)
-      | .ok b =>
-          replaceByMpr g
-            (← mkAppM `Tamalean.Core.RedundancyCriteria.holds_iff #[b.criteria, b.hb])
+      acrossBridge tactic entry g registry φ true fun b =>
+        mkAppM `Tamalean.Core.RedundancyCriteria.holds_iff #[b.criteria, b.hb]
   | .holdsNonRedundant registry R φ => do
+      if entry == .force then
+        throwError "{tactic} all_traces: this goal is stated over the traces some redundancy \
+          criteria keep, not over every trace; enter it without `all_traces`"
       g.replaceTargetDefEq (← mkAppM `Tamalean.Core.TraceFormula.HoldsNonRedundant #[registry, R, φ])
   | .holds none _ =>
       throwError "{tactic}: this lemma is stated modulo equations that are not a registry's \
@@ -1212,12 +1275,12 @@ a goal is entered over"); over every trace (`overEveryTrace`, for `certify_all_t
 where the registry's faithfulness to its equations is spent.  A lemma against the full attacker is
 taken to the registry's attacker first (`enterFullAttacker`), and a lemma under restrictions is first
 the lemma of one formula (`enterRestrictions`). -/
-def checkerGoal (tactic : String) (overEveryTrace : Bool) (g : MVarId) :
-    Lean.Elab.Tactic.TacticM MVarId := do
+def checkerGoal (tactic : String) (overEveryTrace : Bool) (g : MVarId)
+    (entry : AllTracesEntry := .refuse) : Lean.Elab.Tactic.TacticM MVarId := do
   let g ← enterRestrictions g
-  let g ← enterFullAttacker tactic overEveryTrace g
+  let g ← enterFullAttacker tactic (overEveryTrace || entry != .refuse) g
   unless overEveryTrace do
-    return ← nonRedundantTarget tactic g (← readStatement (← g.getType))
+    return ← nonRedundantTarget tactic entry g (← readStatement (← g.getType))
   -- a goal stated by name (the `abbrev` a `.spthy` lemma becomes) is first unfolded to the
   -- statement it names, so that the rewrite finds it
   let g ← g.replaceTargetDefEq (← exposeStatement (← instantiateMVars (← g.getType)))
@@ -1240,9 +1303,9 @@ stays the goal, whatever its shape.
 
 Returns the introduced free variables (so the caller can find `DetailedTraces`, `FreshUnique`
 and `NonRedundant` by type), the antecedent hypothesis, and the resulting goal. -/
-def enterPropertyGoal (tactic : String) (g : MVarId) :
+def enterPropertyGoal (tactic : String) (g : MVarId) (entry : AllTracesEntry := .refuse) :
     Lean.Elab.Tactic.TacticM (Array FVarId × FVarId × MVarId) := do
-  enterCheckerStatement (← checkerGoal tactic false g) (nonRedundant := true)
+  enterCheckerStatement (← checkerGoal tactic false g entry) (nonRedundant := true)
 
 /-- The hypothesis `hn : R.NonRedundant dt` among `fvars`, with its criteria `R`: the hypotheses
 of a goal entered over non-redundant traces. -/
@@ -1543,7 +1606,7 @@ def enterBySeedOf (gc : MVarId) (nonRedundant : Bool) (entry registry seed : Exp
 trace's hypotheses in scope; over non-redundant traces (`enterPropertyGoal`, with `hnonredundant`),
 or over every trace (`overEveryTrace`, for `certify_all_traces`).  Nothing
 is checked: the seed is the goal, which a plan closes (`checkLeafPlan_sound`, or
-`checkLeafPlan_sound_all` over every trace, where there are no step tactics).
+`checkLeafPlan_sound_all` over every trace).
 
 The seed is the seed of the lemma, `Seed.seedOf φ`, as the kernel evaluates it, and the entry is
 the theorem that a trace realizes it where it violates the lemma (`Seed.holdsNonRedundant_of_seedOf`,

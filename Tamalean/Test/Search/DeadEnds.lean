@@ -443,7 +443,7 @@ other goals of this leaf that are not solved:
   KU(~?6) at #31: no source
   KU(senc(pair($1, ~?14), ~?6)) at #7: no source
   KU(~?14) at #2: no source
-(there are no step tactics over every trace: to continue by hand, state the lemma over non-redundant traces and enter it with `refute_enter`.)
+(to continue by hand over every trace, enter the lemma with `refute_enter all_traces`, then `steps?`, `chase`, `certify_leaf` or `refute`.)
 -/
 #guard_msgs in
 open MinimalPSK in
@@ -516,7 +516,7 @@ leaf (~?n is fresh, $?n public; definitions substituted):
 constraints: (#15, 0) ~~> (#14, 0); (#11, 0) ~~> (#0, 0); (#2, 0) ~~> (#0, 0); (∀#1. ¬KU(~?8) @ #1)
 other goals of this leaf that are not solved:
   KU(~?7) at #11: no source
-(there are no step tactics over every trace: to continue by hand, state the lemma over non-redundant traces and enter it with `refute_enter`.)
+(to continue by hand over every trace, enter the lemma with `refute_enter all_traces`, then `steps?`, `chase`, `certify_leaf` or `refute`.)
 -/
 #guard_msgs in
 open MinimalPSK in

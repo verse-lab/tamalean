@@ -595,9 +595,9 @@ example : True := by
 error: certify_all_traces: these graph sources are certified only under the model's redundancy
 criteria, that is, over its non-redundant traces (`CertifiedGraphSourcesOn`):
   [hcByConstruction]
-`certify_all_traces` proves a lemma over every trace, which takes sources certified over every
+`certify_all_traces` refutes this goal over every trace, where it takes sources certified over every
 trace (`CertifiedGraphSources`): a case these sources leave out may be the one a redundant trace
-takes.  Leave them out, or prove the lemma over non-redundant traces with `certify`.
+takes.  Leave them out, or prove the lemma over non-redundant traces.
 -/
 #guard_msgs in
 example : ModuloTheory.Holds registry sentHc := by
@@ -608,13 +608,54 @@ example : ModuloTheory.Holds registry sentHc := by
 error: certify_all_traces: these graph sources are certified only under the model's redundancy
 criteria, that is, over its non-redundant traces (`CertifiedGraphSourcesOn`):
   [hcByConstruction]
-`certify_all_traces` proves a lemma over every trace, which takes sources certified over every
+`certify_all_traces` refutes this goal over every trace, where it takes sources certified over every
 trace (`CertifiedGraphSources`): a case these sources leave out may be the one a redundant trace
-takes.  Leave them out, or prove the lemma over non-redundant traces with `certify`.
+takes.  Leave them out, or prove the lemma over non-redundant traces.
 -/
 #guard_msgs in
 example : ModuloTheory.Holds registry sentHc := by
   certify_all_traces using [hcByConstruction] ++ DefaultGraphSources.sources (registry := registry)
+
+/-! ### By hand over every trace
+
+`refute_enter all_traces` enters the lemma over every trace, as one over the traces no criteria
+keep.  The step tactics there read the graph sources certified over every trace only, as
+`certify_all_traces` does: they refuse the source in a `using` clause by name, before any search,
+and with the model's sources alone they do not prove the lemma, which is false there. -/
+
+/--
+error: certify_leaf: these graph sources are certified only under the model's redundancy criteria,
+that is, over its non-redundant traces (`CertifiedGraphSourcesOn`):
+  [hcByConstruction]
+`certify_leaf` refutes this goal over every trace, where it takes sources certified over every trace
+(`CertifiedGraphSources`): a case these sources leave out may be the one a redundant trace
+takes.  Leave them out, or prove the lemma over non-redundant traces.
+-/
+#guard_msgs (drop info, error) in
+example : ModuloTheory.Holds registry sentHc := by
+  refute_enter all_traces
+  certify_leaf using [hcByConstruction]
+
+/--
+error: chase: these graph sources are certified only under the model's redundancy criteria, that
+is, over its non-redundant traces (`CertifiedGraphSourcesOn`):
+  [hcByConstruction]
+`chase` refutes this goal over every trace, where it takes sources certified over every trace
+(`CertifiedGraphSources`): a case these sources leave out may be the one a redundant trace
+takes.  Leave them out, or prove the lemma over non-redundant traces.
+-/
+#guard_msgs (drop info, error) in
+example : ModuloTheory.Holds registry sentHc := by
+  refute_enter all_traces
+  chase using [hcByConstruction] ++ DefaultGraphSources.sources (registry := registry)
+
+/-- With the model's sources, over every trace, the steps do not prove it. -/
+example : True := by
+  fail_if_success
+    have : ModuloTheory.Holds registry sentHc := by
+      refute_enter all_traces
+      certify_leaf
+  trivial
 
 /-! ## A trace built from a leaf with the source's case
 

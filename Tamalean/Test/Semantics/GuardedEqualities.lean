@@ -488,8 +488,8 @@ error: certify: this lemma is stated over every trace, and the bridge to non-red
 not apply to it: its formula has a time point that no action or equality with a guarded time point
 guards.
 `certify` works over non-redundant traces only.  Either state the lemma over them, as
-`ModuloTheory.HoldsNonRedundant registry φ` (Tamarin's reading of it), or prove it over every trace
-with `certify_all_traces`.
+`ModuloTheory.HoldsNonRedundant registry φ` (Tamarin's reading of it), or prove it over every trace,
+with `certify_all_traces` or by hand from `refute_enter`, which enters it there.
 -/
 #guard_msgs in
 example : ModuloTheory.Holds registry eqUnguarded := by
@@ -500,8 +500,8 @@ error: certify: this lemma is stated over every trace, and the bridge to non-red
 not apply to it: its formula has a time point that no action or equality with a guarded time point
 guards.
 `certify` works over non-redundant traces only.  Either state the lemma over them, as
-`ModuloTheory.HoldsNonRedundant registry φ` (Tamarin's reading of it), or prove it over every trace
-with `certify_all_traces`.
+`ModuloTheory.HoldsNonRedundant registry φ` (Tamarin's reading of it), or prove it over every trace,
+with `certify_all_traces` or by hand from `refute_enter`, which enters it there.
 -/
 #guard_msgs in
 example : ModuloTheory.Holds registry lessOnly := by
@@ -867,7 +867,8 @@ leaf (~?n is fresh, $?n public; definitions substituted):
     consumes: Fr(~?0)
     actions:  Act(~?0)
 constraints: ¬Other(?2) @ #0; (∃?1. ¬Other(?1) @ #0)
-(continue by hand from `refute_enter` with `steps?`, then `chase <fact>`/`origin <action>`/`collide <n>`/`close_suffix`, or `refute`.)
+(continue by hand from `refute_enter` with `steps?`, then `chase <fact>`/`origin <action>`/`collide
+<n>`/`close_suffix`, or `refute`.)
 -/
 #guard_msgs in
 example : ModuloTheory.Holds registry.withDestructorConstructions

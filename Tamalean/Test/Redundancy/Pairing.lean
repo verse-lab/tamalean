@@ -689,8 +689,8 @@ not take it to non-redundant traces, and the rejection says how to state Tamarin
 error: certify: this lemma is stated over every trace, and the bridge to non-redundant traces does
 not apply to it: its formula mentions `KU`.
 `certify` works over non-redundant traces only.  Either state the lemma over them, as
-`ModuloTheory.HoldsNonRedundant registry φ` (Tamarin's reading of it), or prove it over every
-trace with `certify_all_traces`.
+`ModuloTheory.HoldsNonRedundant registry φ` (Tamarin's reading of it), or prove it over every trace,
+with `certify_all_traces` or by hand from `refute_enter`, which enters it there.
 -/
 #guard_msgs in
 -- A lemma on `KU`: stated explicitly against the registry's attacker, which this report is about.
