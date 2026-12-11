@@ -1,0 +1,23 @@
+theory 5G_Digits
+begin
+
+/* Tamarin's identifiers may start with a digit: here the theory's name, a function symbol, a
+   rule, a `let` binding, a fresh, a public and a message variable, a time point and a lemma. */
+
+functions: 5G_kdf/2
+
+rule 5G_Start:
+  let 5G_AV = 5G_kdf(~5G_GUTI, $5G)
+  in
+  [ Fr(~5G_GUTI) ] --[ Started(~5G_GUTI), Key($5G, 5G_AV) ]-> [ Out(5G_AV) ]
+
+lemma started:
+  exists-trace "Ex 5n #5i. Started(5n) @ 5i"
+
+lemma 5G_unique:
+  "All 5n #5i #5j. Started(5n) @ 5i & Started(5n) @ 5j ==> #5i = #5j"
+
+lemma 5G_secret:
+  "All 5n #5i. Started(5n) @ 5i ==> not (Ex #5j. K(5n) @ 5j)"
+
+end
