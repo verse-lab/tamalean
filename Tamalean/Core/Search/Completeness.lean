@@ -2267,8 +2267,10 @@ table that the arguments do not prune names something new or asks an equation th
   (`variantCaseNews`) but asks `?1·?2 = one`, which the leaf lacks
   (`progresses_variantClosedArg`), nor where the leaf has `?1·?2 = one` already, which then fails
   and is smaller (`VariantSideKept`, `variantSideKept_of_left`: the pattern `one` is a constant in
-  open normal form); still where such a pattern is no constant in open normal form, which no table
-  of DH or WireGuard has, and a side the path split already.
+  open normal form); nor at a case that names something new whatever the arguments or rewrites
+  each application it is the case of (`caseSettled`), as every case of DH's and WireGuard's table
+  of `exp` does; still at another case, where such a pattern is no constant in open normal form,
+  which no table of DH or WireGuard has, and a side the path split already.
 * **`occurs`**: the equation of a metavariable with a term at a head in `B` that has the
   metavariable inside, not below argument-wise heads and applications the leaf marks irreducible
   only, so the occurs check does not close it; no longer `?0 = exp('g', ?0)` with
@@ -2356,9 +2358,11 @@ left.  Each case is one of these failing:
   marked, and `exp(?0, ?1·?2) = exp('g', ~2)`, whose case with the exponent `one` asks
   `?1·?2 = one`).  What stays at `exp`: an application the leaf marks irreducible against a side
   `MarkedSide` does not read, a side the path split already, and a case that names nothing new
-  and whose equations the leaf has already, only at a pattern that is no constant in open normal
-  form (`VariantSideKept`; not `exp(?0, ?1·?2) = exp('g', ~2)` nor `?0 = exp(?0, ?1·?2)` with
-  `?1·?2 = one` in the leaf, where that equation fails and is smaller).
+  and whose equations the leaf has already, only at a case that is not settled and a pattern
+  that is no constant in open normal form (`VariantSideKept`; not `exp(?0, ?1·?2) = exp('g', ~2)`
+  nor `?0 = exp(?0, ?1·?2)` with `?1·?2 = one` in the leaf, where that equation fails and is
+  smaller; nor any exponentiation over DH or WireGuard, where every case of the table is settled,
+  `caseSettled`).
   What stays at a group's heads: no unsorted metavariable of coefficient `±1`, no linear move,
   counts that do not refute the equation; two atoms that the path split already and the leaf
   neither equates nor keeps apart; no longer an occurs check whose root is a move
@@ -2491,8 +2495,9 @@ structure CarrierGaps (registry : GRuleRegistry Sig) : Prop where
     case names something new or asks an equation the leaf lacks (`VariantSideLeft`:
     `exp(?0, ~1) = exp('g', ~2)`, neither marked, and `exp(?0, ?1·?2) = exp('g', ~2)`, whose
     case with the exponent `one` asks `?1·?2 = one`); still where the path split two atoms or the
-    side already, and at a case of the table that names nothing new and whose equations the leaf
-    has already, at a pattern that is no constant in open normal form (`VariantSideKept`); a
+    side already, and at a case of the table that names nothing new, is not settled
+    (`caseSettled`) and whose equations the leaf has already, at a pattern that is no constant in
+    open normal form (`VariantSideKept`; at no exponentiation over DH or WireGuard); a
     carrier whose normalization makes a pattern without destructors larger has no description,
     and every equation is here;
   * `ground`: a case the moves and closers at the ground heads leave (`GroundResidual`): a side

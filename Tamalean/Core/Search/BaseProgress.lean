@@ -350,7 +350,11 @@ in open normal form, the leaf's equation fails and is smaller than the equation 
 the proof answers it first (`SmallerFails`): over Diffie–Hellman, `exp(?0, ?1·?2) = exp('g', ~2)`
 with `?1·?2 = one` in the leaf.  What is left keeps only the other patterns (`VariantSideKept`);
 on DH's and WireGuard's carriers every such pattern of a table is a constant in normal form
-(`one`, `DH_neutral`), so nothing is left there. -/
+(`one`, `DH_neutral`), so nothing is left there.  Nor is a case left that names something new
+whatever the arguments (`namesAlways`), or that rewrites each application it is the case of, as
+the side is an open normal form (`rewritesAt`, by the table's rewriting law): on those carriers,
+every case of the table of `exp` is one or the other (`caseSettled`), so the split of an
+exponentiation is never left. -/
 
 /-- **A pattern is a constant in open normal form, without destructors**: `one`, `DH_neutral`. -/
 @[expose] def normalConstant (T : GTheory Sig) : Sig.GTermPattern → Bool
@@ -358,12 +362,46 @@ on DH's and WireGuard's carriers every such pattern of a table is a constant in 
       decide (normPat T (.func g []) = .func g [])
   | _ => false
 
+/-- The argument patterns `?0, …, ?(n-1)`. -/
+@[expose] def metaArgs (n : Nat) : List Sig.GTermPattern :=
+  (List.range n).map fun i => .metaVar ⟨i⟩
+
+/-- **A case of `f`'s table at `n` arguments that names something new, whatever the arguments**
+(`variantCaseNews_of_namesAlways`): a normal-form pattern of the case has a metavariable that no
+argument pattern is by itself, as in the two cases of a tower of exponentiations; or the case
+keeps the application at the argument patterns `?0, …, ?(n-1)`. -/
+@[expose] def namesAlways (f : Sig.FunSym) (n : Nat) (c : Variant Sig.toGTermSignature) :
+    Bool :=
+  c.normal.any (fun p => p.metas.any fun j => !c.args.contains (.metaVar j)) ||
+    (c.normal.contains (.func f c.args) && decide (c.args = metaArgs n))
+
+/-- **A case of `f`'s table at `n` arguments that rewrites each application of `f` it is the
+case of** (`rewritesAt_eq_false`, by the table's rewriting law, `SymbolVariants.Rewrites`): it
+does not keep the application, and its `n` argument patterns are each `?i` at its place `i` or a
+constant in open normal form, none under a normal-form condition.  Diffie–Hellman's
+`exp(?0, one)` and `exp(DH_neutral, ?1)`. -/
+@[expose] def rewritesAt (T : GTheory Sig) (f : Sig.FunSym) (n : Nat)
+    (c : Variant Sig.toGTermSignature) : Bool :=
+  !c.keepsApplication f && c.args.all (fun p => !c.normal.contains p) &&
+    c.args.length == n &&
+    (List.range n).all fun i => (c.args[i]?).all fun p =>
+      decide (p = .metaVar ⟨i⟩) || normalConstant T p
+
+/-- **A case of `f`'s table at `n` arguments that is never left of the split of a side in open
+normal form**: it names something new whatever the arguments (`namesAlways`), or it rewrites each
+application it is the case of (`rewritesAt`).  Every case of Diffie–Hellman's table of `exp`. -/
+@[expose] def caseSettled (T : GTheory Sig) (f : Sig.FunSym) (n : Nat)
+    (c : Variant Sig.toGTermSignature) : Bool :=
+  namesAlways f n c || rewritesAt T f n c
+
 /-- **What is left of the split of a side `s` of an equation `s = o` by its variants, where the
 leaf fails no smaller equation** (`VariantSideLeft`, sharpened by `variantSideKept_of_left`): a
-case that the arguments do not prune names nothing new, and each equation it asks of an argument
-with a pattern of no metavariable the leaf has already, at a pattern that is no constant in open
-normal form (`normalConstant`).  Not `exp(?0, ?1·?2)` against `exp('g', ~2)` with `?1·?2 = one`
-in the leaf: `one` is such a constant. -/
+case that the arguments do not prune names nothing new, is not settled (`caseSettled`: it neither
+names something new whatever the arguments nor rewrites each application it is the case of), and
+each equation it asks of an argument with a pattern of no metavariable the leaf has already, at a
+pattern that is no constant in open normal form (`normalConstant`).  Not `exp(?0, ?1·?2)` against
+`exp('g', ~2)` with `?1·?2 = one` in the leaf: `one` is such a constant; nor any exponentiation
+over Diffie–Hellman, where every case of the table is settled. -/
 @[expose] def VariantSideKept (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : Memo Sig)
     (s o : Sig.GTermPattern) : Prop :=
   ∀ f as V, s = .func f as → variantsOf registry.theory f as.length = some V →
@@ -373,6 +411,7 @@ in the leaf: `one` is such a constant. -/
         (closeUnderDefs (ctxDefs registry.theory ctx) ((ctxDefs registry.theory ctx).length + 1)
           (atomMetas ctx)) as c = false ∧
       variantCaseNews registry.theory f as c = false ∧
+      caseSettled registry.theory f as.length c = false ∧
       ∀ a q, (a, q) ∈ as.zip c.args → q.metas = [] → a ≠ q →
         (Constraint.eqTerm a q).toNormal registry.theory ∈ readCtx ctx ∧
           normalConstant registry.theory q = false
@@ -381,14 +420,147 @@ in the leaf: `one` is such a constant. -/
 theorem GTermPattern.sizeOf_pos (p : Sig.GTermPattern) : 0 < sizeOf p := by
   cases p <;> simp <;> omega
 
+/-- **The argument a split instantiates a metavariable with is one at the metavariable's place**
+(`variantArg`). -/
+theorem mem_zip_of_variantArg {T : GTheory Sig} {cargs args : List Sig.GTermPattern}
+    {j : TermMetaId} {b : Sig.GTermPattern} (h : variantArg T cargs args j = some b) :
+    (GTermPattern.metaVar j, b) ∈ cargs.zip args := by
+  unfold variantArg at h
+  obtain ⟨pa, hpa, rfl⟩ := Option.map_eq_some_iff.mp h
+  have hp := List.find?_some hpa
+  simp only [Bool.and_eq_true, decide_eq_true_eq] at hp
+  rw [← hp.1]
+  exact List.mem_of_find?_eq_some hpa
+
+/-- **A case that names something new whatever the arguments does so at `f(as)`**
+(`namesAlways`, `variantCaseNews`): a metavariable of a normal-form pattern that no argument
+pattern is by itself has no argument; and where the case keeps the application at
+`?0, …, ?(n-1)`, either one of them has no argument or the arguments are `as`, and the
+normal-form pattern is the application itself. -/
+theorem variantCaseNews_of_namesAlways {T : GTheory Sig} {f : Sig.FunSym}
+    {as : List Sig.GTermPattern} {c : Variant Sig.toGTermSignature}
+    (h : namesAlways f as.length c = true) : variantCaseNews T f as c = true := by
+  unfold variantCaseNews
+  refine Bool.or_eq_true_iff.mpr (.inl ?_)
+  simp only [namesAlways, Bool.or_eq_true, List.any_eq_true, Bool.not_eq_true',
+    Bool.and_eq_true, decide_eq_true_eq, List.elem_eq_mem] at h
+  rcases h with ⟨p, hp, j, hj, hnot⟩ | ⟨hself, hargs⟩
+  · refine List.any_eq_true.mpr ⟨p, hp, Bool.or_eq_true_iff.mpr (.inl ?_)⟩
+    refine List.any_eq_true.mpr ⟨j, hj, ?_⟩
+    cases hv : variantArg T c.args as j with
+    | none => rfl
+    | some b =>
+        have := (List.of_mem_zip (mem_zip_of_variantArg hv)).1
+        simp [this] at hnot
+  · refine List.any_eq_true.mpr ⟨_, hself, ?_⟩
+    by_cases hnone : ∃ j ∈ (GTermPattern.func f c.args).metas,
+        (variantArg T c.args as j).isNone = true
+    · obtain ⟨j, hj, hn⟩ := hnone
+      exact Bool.or_eq_true_iff.mpr (.inl (List.any_eq_true.mpr ⟨j, hj, hn⟩))
+    refine Bool.or_eq_true_iff.mpr (.inr (decide_eq_true ?_))
+    simp only [not_exists, not_and, Bool.not_eq_true, Option.isNone_eq_false_iff] at hnone
+    rw [GTermPattern.subst_func]
+    congr 1
+    rw [hargs] at hnone ⊢
+    apply List.ext_getElem (by simp [metaArgs])
+    intro i hi hi'
+    have hil : i < as.length := hi'
+    have hmem : (⟨i⟩ : TermMetaId) ∈ (GTermPattern.func f (metaArgs as.length)).metas := by
+      simp only [GTermPattern.metas_func, List.mem_flatMap, metaArgs, List.mem_map,
+        List.mem_range]
+      exact ⟨_, ⟨i, hil, rfl⟩, by simp [GTermPattern.metas]⟩
+    obtain ⟨b, hb⟩ := Option.isSome_iff_exists.mp (hnone _ hmem)
+    obtain ⟨k, hk, hkz⟩ := List.mem_iff_getElem.mp (mem_zip_of_variantArg hb)
+    simp only [List.getElem_zip, Prod.mk.injEq, metaArgs, List.getElem_map,
+      List.getElem_range, GTermPattern.metaVar.injEq, TermMetaId.mk.injEq] at hkz
+    obtain ⟨rfl, rfl⟩ := hkz
+    simp only [List.getElem_map, metaArgs, List.getElem_range, GTermPattern.subst_metaVar] at hb ⊢
+    rw [hb, Option.getD_some]
+
+/-- **A case that rewrites each application it is the case of is not one of a side in open
+normal form** (`rewritesAt`), where each of its constants in open normal form is the argument at
+its place: the side's encoding is its own normal form (`normPat`), and so is each argument's
+(`normPat_of_mem_args`), so the values that put each argument in for the metavariable at its
+place make the case's arguments, normalized, the side's, and the table's rewriting law says the
+application of `f` to them is no normal form (`SymbolVariants.Rewrites`). -/
+theorem rewritesAt_eq_false {T : GTheory Sig} {f : Sig.FunSym} {as : List Sig.GTermPattern}
+    {V : SymbolVariants Sig.toGTermSignature} (hV : variantsOf T f as.length = some V)
+    {c : Variant Sig.toGTermSignature} (hc : c ∈ V.cases)
+    (hsN : normPat T (.func f as) = .func f as)
+    (hq : ∀ a q, (a, q) ∈ as.zip c.args → q.metas = [] → a ≠ q → normalConstant T q = false) :
+    rewritesAt T f as.length c = false := by
+  cases hr : rewritesAt T f as.length c with
+  | false => rfl
+  | true =>
+  exfalso
+  simp only [rewritesAt, Bool.and_eq_true, Bool.not_eq_true', List.all_eq_true, beq_iff_eq,
+    List.mem_range] at hr
+  obtain ⟨⟨⟨hk, hnn⟩, hlen⟩, hpos⟩ := hr
+  unfold variantsOf at hV
+  have hVmem := List.mem_of_find?_eq_some hV
+  have hsym : V.sym = f := by
+    have := List.find?_some hV
+    simp only [Bool.and_eq_true, decide_eq_true_eq] at this
+    exact this.1
+  -- an open normal form's encoding is its own normal form
+  have key : ∀ a : Sig.GTermPattern, normPat T a = a → T.normTerm a.encode = a.encode := by
+    intro a ha
+    have := congrArg GTermPattern.encode ha
+    rwa [normPat, GTermPattern.encode_decode] at this
+  let σ : Sig.TermValuation := fun m => ((as[m.val]?).getD (.metaVar m)).encode
+  have hmap : c.args.map (fun p => T.normTerm (p.eval σ)) = as.map GTermPattern.encode := by
+    apply List.ext_getElem (by simp [hlen])
+    intro i hi hi'
+    have hia : i < as.length := by simpa using hi'
+    have hic : i < c.args.length := by simpa using hi
+    simp only [List.getElem_map]
+    have haN := normPat_of_mem_args hsN (List.getElem_mem hia)
+    have hp := hpos i hia
+    rw [List.getElem?_eq_getElem hic, Option.all_some] at hp
+    rcases Bool.or_eq_true_iff.mp hp with hp | hp
+    · rw [decide_eq_true_eq.mp hp, GTermPattern.eval_metaVar]
+      simp only [σ, List.getElem?_eq_getElem hia, Option.getD_some]
+      exact key _ haN
+    · have hzip : (as[i], c.args[i]) ∈ as.zip c.args :=
+        List.mem_iff_getElem.mpr ⟨i, by simp [hia, hic], by simp⟩
+      obtain ⟨g, hg⟩ : ∃ g, c.args[i] = .func g [] := by
+        cases h : c.args[i] with
+        | func g qs =>
+            cases qs with
+            | nil => exact ⟨g, rfl⟩
+            | cons _ _ => rw [h] at hp; simp [normalConstant] at hp
+        | metaVar _ | fresh _ | const _ => rw [h] at hp; simp [normalConstant] at hp
+      have heq : as[i] = c.args[i] := by
+        by_contra hne
+        have := hq _ _ hzip (by rw [hg]; rfl) hne
+        rw [hp] at this
+        cases this
+      rw [heq, hg] at haN
+      rw [heq, hg]
+      rw [GTermPattern.eval_func, List.map_nil]
+      have := key _ haN
+      simpa using this
+  have hlaw := (T.variants_sound V hVmem).2 c hc (hsym ▸ hk) σ (fun p hp hpn => by
+    have := hnn p hp
+    simp only [List.contains_iff_mem.mpr hpn] at this
+    cases this)
+  rw [hsym, hmap] at hlaw
+  have := key _ hsN
+  rw [GTermPattern.encode_func] at this
+  exact hlaw this
+
 /-- **Where the leaf fails no smaller equation, what is left of the split of a side by its
-variants keeps only patterns that are no constants in open normal form** (`VariantSideKept`):
-where a case asks `a = q` with `q` such a constant and the leaf has the equation, the leaf has it
-as the checker writes it, no larger (`eqTerm_of_toNormal_mem`, under `hsize`), and it fails: the
-side and so its argument `a` are open normal forms (`EqSidesNormal`, `normPat_of_mem_args`), the
-definitions leave both alone, and two different open normal forms are not equal open terms
-(`normPat_eq_of_openEq`).  It is smaller than `s = o`: `a` is an argument of `s`, and `q` has the
-size of a constant. -/
+variants is at a case that is not settled and keeps only patterns that are no constants in open
+normal form** (`VariantSideKept`).  Where a case asks `a = q` with `q` such a constant and the
+leaf has the equation, the leaf has it as the checker writes it, no larger
+(`eqTerm_of_toNormal_mem`, under `hsize`), and it fails: the side and so its argument `a` are open
+normal forms (`EqSidesNormal`, `normPat_of_mem_args`), the definitions leave both alone, and two
+different open normal forms are not equal open terms (`normPat_eq_of_openEq`).  It is smaller
+than `s = o`: `a` is an argument of `s`, and `q` has the size of a constant.  So each such
+constant of the case is the argument at its place.  The case names nothing new, so it does not
+name something new whatever the arguments (`variantCaseNews_of_namesAlways`); and it is the case
+of a side in open normal form whose constants are the arguments, so it does not rewrite each
+application it is the case of (`rewritesAt_eq_false`). -/
 theorem variantSideKept_of_left {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
     {memo : Memo Sig}
     (hsize : ∀ (θ : TermMetaId → Sig.GTermPattern) (t : Sig.GTermPattern),
@@ -401,62 +573,75 @@ theorem variantSideKept_of_left {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
     (h : VariantSideLeft registry ctx memo s o) : VariantSideKept registry ctx memo s o := by
   intro f as V hs hV hcov hmemo
   obtain ⟨c, hc, hpr, hn, hall⟩ := h f as V hs hV hcov hmemo
-  refine ⟨c, hc, hpr, hn, fun a q haq hq hne => ⟨hall a q haq hq hne, ?_⟩⟩
-  cases hk : normalConstant registry.theory q with
-  | false => rfl
-  | true =>
-  exfalso
-  apply hsm
-  -- `q` is a constant in open normal form
-  obtain ⟨g, rfl, hqc, hqN⟩ : ∃ g, q = .func g [] ∧
-      (GTermPattern.func g [] : Sig.GTermPattern).constructorOnly = true ∧
-      normPat registry.theory (.func g []) = .func g [] := by
-    cases q with
-    | func g qs =>
-        cases qs with
-        | nil =>
-            simp only [normalConstant, Bool.and_eq_true, decide_eq_true_eq] at hk
-            exact ⟨g, rfl, hk.1, hk.2⟩
-        | cons _ _ => simp [normalConstant] at hk
-    | metaVar _ | fresh _ | const _ => simp [normalConstant] at hk
   subst hs
-  have ha : a ∈ as := (List.of_mem_zip haq).1
-  -- the side, and so its argument, are open normal forms the definitions leave alone
+  -- the side is an open normal form
   have hsN : normPat registry.theory (.func f as) = .func f as := by
     rcases hin with h | h
     · exact (hnorm _ _ h).1
     · exact (hnorm _ _ h).2
-  have haN := normPat_of_mem_args hsN ha
-  have har := resolvedIn_of_mem_args hsr ha
-  have hqr : resolvedIn registry ctx (.func g []) = .func g [] := by
-    simp only [resolvedIn]
-    rw [resolveN_func_map]
-    rfl
-  have haco : a.constructorOnly = true := by
-    have hsco := GTermPattern.constructorOnly_of_scope (passes_of_eqTerm hsh hin).1
-    simp only [GTermPattern.constructorOnly_func, Bool.and_eq_true, List.all_eq_true] at hsco
-    exact hsco.2 a ha
-  -- the equation fails
-  have hfail : equated registry (ctxDefs registry.theory (readCtx ctx))
-      ((ctxDefs registry.theory (readCtx ctx)).length + 1) a (.func g []) = false := by
-    have hopen : openEq registry.theory a (.func g []) = false := by
-      cases ho : openEq registry.theory a (.func g [])
-      · rfl
-      · have := normPat_eq_of_openEq ho
-        rw [haN, hqN] at this
-        exact absurd this hne
-    simp only [resolvedIn] at har hqr
-    simp only [equated, har, hqr, hopen, Bool.or_false, beq_eq_false_iff_ne, ne_eq]
-    exact hne
-  obtain ⟨a', b', hin', heq, hsa, hsb⟩ := eqTerm_of_toNormal_mem hsize haco hqc
-    (hall a _ haq hq hne)
-  refine ⟨a', b', hin', heq.trans hfail, ?_⟩
-  rw [har] at hsa
-  rw [hqr] at hsb
-  have h₁ := List.sizeOf_lt_of_mem ha
-  have h₂ := GTermPattern.sizeOf_pos o
-  have hg : sizeOf g = 0 := by simp
-  simp only [GTermPattern.func.sizeOf_spec, List.nil.sizeOf_spec] at hsb ⊢
-  omega
+  have hq : ∀ a q, (a, q) ∈ as.zip c.args → q.metas = [] → a ≠ q →
+      normalConstant registry.theory q = false := by
+    intro a q haq hq hne
+    cases hk : normalConstant registry.theory q with
+    | false => rfl
+    | true =>
+    exfalso
+    apply hsm
+    -- `q` is a constant in open normal form
+    obtain ⟨g, rfl, hqc, hqN⟩ : ∃ g, q = .func g [] ∧
+        (GTermPattern.func g [] : Sig.GTermPattern).constructorOnly = true ∧
+        normPat registry.theory (.func g []) = .func g [] := by
+      cases q with
+      | func g qs =>
+          cases qs with
+          | nil =>
+              simp only [normalConstant, Bool.and_eq_true, decide_eq_true_eq] at hk
+              exact ⟨g, rfl, hk.1, hk.2⟩
+          | cons _ _ => simp [normalConstant] at hk
+      | metaVar _ | fresh _ | const _ => simp [normalConstant] at hk
+    have ha : a ∈ as := (List.of_mem_zip haq).1
+    -- its argument is an open normal form the definitions leave alone
+    have haN := normPat_of_mem_args hsN ha
+    have har := resolvedIn_of_mem_args hsr ha
+    have hqr : resolvedIn registry ctx (.func g []) = .func g [] := by
+      simp only [resolvedIn]
+      rw [resolveN_func_map]
+      rfl
+    have haco : a.constructorOnly = true := by
+      have hsco := GTermPattern.constructorOnly_of_scope (passes_of_eqTerm hsh hin).1
+      simp only [GTermPattern.constructorOnly_func, Bool.and_eq_true, List.all_eq_true] at hsco
+      exact hsco.2 a ha
+    -- the equation fails
+    have hfail : equated registry (ctxDefs registry.theory (readCtx ctx))
+        ((ctxDefs registry.theory (readCtx ctx)).length + 1) a (.func g []) = false := by
+      have hopen : openEq registry.theory a (.func g []) = false := by
+        cases ho : openEq registry.theory a (.func g [])
+        · rfl
+        · have := normPat_eq_of_openEq ho
+          rw [haN, hqN] at this
+          exact absurd this hne
+      simp only [resolvedIn] at har hqr
+      simp only [equated, har, hqr, hopen, Bool.or_false, beq_eq_false_iff_ne, ne_eq]
+      exact hne
+    obtain ⟨a', b', hin', heq, hsa, hsb⟩ := eqTerm_of_toNormal_mem hsize haco hqc
+      (hall a _ haq hq hne)
+    refine ⟨a', b', hin', heq.trans hfail, ?_⟩
+    rw [har] at hsa
+    rw [hqr] at hsb
+    have h₁ := List.sizeOf_lt_of_mem ha
+    have h₂ := GTermPattern.sizeOf_pos o
+    have hg : sizeOf g = 0 := by simp
+    simp only [GTermPattern.func.sizeOf_spec, List.nil.sizeOf_spec] at hsb ⊢
+    omega
+  refine ⟨c, hc, hpr, hn, ?_, fun a q haq hqm hne =>
+    ⟨hall a q haq hqm hne, hq a q haq hqm hne⟩⟩
+  -- the case is not settled: it names nothing new, and it is the case of the side
+  simp only [caseSettled, Bool.or_eq_false_iff]
+  refine ⟨?_, rewritesAt_eq_false hV hc hsN hq⟩
+  cases hna : namesAlways f as.length c with
+  | false => rfl
+  | true =>
+    rw [variantCaseNews_of_namesAlways hna] at hn
+    cases hn
 
 end Tamalean.Core.Refutation.Search

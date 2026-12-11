@@ -38,7 +38,10 @@ the gaps that it reaches are WireGuard's:
   nothing new but asks an equation the leaf lacks (`exp(?0, ?1·?2) = exp('g', ~2)`) (below);
   nor where the leaf has that equation already (`?1·?2 = one`), which then fails and is smaller:
   every argument pattern of the tables without a metavariable is a constant in open normal form
-  (`tablesClosedArgs`, `variantSideKept_closedArgs`, below); a leaf can have no move there, with a
+  (`tablesClosedArgs`, `variantSideKept_closedArgs`, below); and every case of `exp`'s table names
+  something new whatever the arguments or rewrites each application it is the case of, so nothing
+  is left of the split of an exponentiation no irreducible pattern denotes and the path has not
+  split (`expCasesSettled`, `not_variantSideKept_exp`, below); a leaf can have no move there, with a
   metavariable inside a marked exponentiation below a product that is also the other side
   (`occursProdLeaf`, below); `ground`, the cases the
   moves and closers at `verify` and `true` leave (`GroundResidual`), among them
@@ -441,9 +444,9 @@ theorem tablesClosedArgs : ∀ V ∈ registry.theory.variants, ∀ c ∈ V.cases
     q.metas = [] → normalConstant registry.theory q = true := by
   decide +kernel
 
-/-- **So the clause `VariantSideKept` keeps is empty on this carrier**: where a case asks an
-equation of an argument with a pattern of no metavariable, the pattern is the argument, since every
-such pattern of the tables is a constant in open normal form (`tablesClosedArgs`). -/
+/-- **So where `VariantSideKept` holds on this carrier, its case asks no equation of an
+argument**: where it asks one with a pattern of no metavariable, the pattern is the argument,
+since every such pattern of the tables is a constant in open normal form (`tablesClosedArgs`). -/
 theorem variantSideKept_closedArgs {ctx : Ctx protocolSig} {memo : Memo protocolSig}
     {s o : protocolSig.GTermPattern} (h : VariantSideKept registry ctx memo s o) :
     ∀ f as V, s = .func f as → variantsOf registry.theory f as.length = some V →
@@ -455,7 +458,7 @@ theorem variantSideKept_closedArgs {ctx : Ctx protocolSig} {memo : Memo protocol
         variantCaseNews registry.theory f as c = false ∧
         ∀ a q, (a, q) ∈ as.zip c.args → q.metas = [] → a = q := by
   intro f as V hs hV hcov hmemo
-  obtain ⟨c, hc, hpr, hn, hall⟩ := h f as V hs hV hcov hmemo
+  obtain ⟨c, hc, hpr, hn, -, hall⟩ := h f as V hs hV hcov hmemo
   refine ⟨c, hc, hpr, hn, fun a q haq hq => ?_⟩
   by_contra hne
   have hVm : V ∈ registry.theory.variants := by
@@ -490,6 +493,41 @@ example : ¬ VariantSideKept registry prodOneLeaf {} expProd expG2 := by
   simp only [Bool.and_eq_true, Bool.not_eq_true', decide_eq_false_iff_not,
     List.isEmpty_iff] at hc'
   exact hc'.2 (hq a q haq hc'.1)
+
+/-- **Every case of the table of `exp` is settled** (`caseSettled`), by the kernel: the two cases
+of a tower of exponentiations and the case that keeps the application name something new whatever
+the arguments, and `exp(?0, one)` and `exp(DH_neutral, ?1)` rewrite each application they are the
+case of. -/
+theorem expCasesSettled : ∀ V ∈ registry.theory.variants, V.sym = .exp →
+    ∀ c ∈ V.cases, caseSettled registry.theory .exp V.arity c = true := by
+  decide +kernel
+
+/-- **So nothing is left of the split of an exponentiation** (`VariantSideKept`) that no
+irreducible pattern of the leaf denotes and the path has not split: what is left is a case that is
+not settled, and every case of the table is (`expCasesSettled`).  The two clauses `VariantSideKept`
+of a residual case of `base` (`BaseEquation`) are empty at such a side on this carrier. -/
+theorem not_variantSideKept_exp {ctx : Ctx protocolSig} {memo : Memo protocolSig}
+    {as : List protocolSig.GTermPattern} {o : protocolSig.GTermPattern}
+    {V : SymbolVariants protocolSig.toGTermSignature}
+    (hV : variantsOf registry.theory .exp as.length = some V)
+    (hcov : irreducibleCover registry.theory (irreducibles ctx) (resolvedIn registry ctx)
+      (.func .exp as) = none)
+    (hmemo : (.func .exp as, o) ∉ memo.variantSplit)
+    (h : VariantSideKept registry ctx memo (.func .exp as) o) : False := by
+  obtain ⟨c, hc, -, -, hs, -⟩ := h .exp as V rfl hV hcov hmemo
+  unfold variantsOf at hV
+  have hVf := List.find?_some hV
+  simp only [Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq] at hVf
+  have := expCasesSettled V (List.mem_of_find?_eq_some hV) hVf.1 c hc
+  rw [hVf.2, hs] at this
+  cases this
+
+/-- **Nor of `exp(?0, ~1)` against `exp('g', ~2)`** (`not_variantSideKept_exp`). -/
+example : ¬ VariantSideKept registry unmarkedLeaf {} exp0f1 expG2 := by
+  intro h
+  obtain ⟨V, hV⟩ := Option.isSome_iff_exists.mp
+    (show (variantsOf registry.theory .exp 2).isSome = true by decide +kernel)
+  exact not_variantSideKept_exp (as := expArgs) hV (by decide +kernel) (fun h => by cases h) h
 
 /-- The pattern `?1·?2`. -/
 def mult12 : protocolSig.GTermPattern :=
