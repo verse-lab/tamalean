@@ -68,7 +68,8 @@ def decodeWitness (sig : GProtocolSignature) (w : WitnessD) : Option (List (Step
 /-- **The witness of a detailed trace**, whatever the type of its steps (`rule`, `val`): each
 step's rule by its index in the registry, and the values of its variables `⟨0⟩, ⟨1⟩, …` up to
 the last the rule uses, normalized.  `none` where a rule is not the registry's. -/
-def stepsOfTrace {α : Type} (registry : GRuleRegistry Sig) (rule : α → GLawfulProtocolRule Sig)
+def stepsOfTrace {α : Type} (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (rule : α → GLawfulProtocolRule Sig)
     (val : α → Sig.TermValuation) (dt : List α) : Option (List (StepD Sig)) :=
   dt.mapM fun st =>
     let r := rule st
@@ -105,7 +106,8 @@ elimination must be accepted, so that a loss in the conversion is not taken for 
 elimination.  Where the criteria are ones `Witness.nonRedundantB` decides (`decided`) and the
 trace passes it, the criteria keep the trace already: it is reported as it is, since the
 elimination could only reorder its steps. -/
-def eliminateWitness {α : Type} (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
+def eliminateWitness {α : Type} (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : CriteriaData Sig)
     (want : Wanted Sig) (decided : Bool) (toTrace : List (StepD Sig) → List α)
     (elim : List α → List α) (rule : α → GLawfulProtocolRule Sig) (val : α → Sig.TermValuation)
     (wd : WitnessD) : EliminationD :=

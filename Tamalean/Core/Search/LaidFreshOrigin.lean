@@ -51,7 +51,8 @@ deconstruction before construction at fresh names (`nameCoercedPairB`), which as
 
 /-- **A step of the witness is the step of its trace at the same position**: its rule, and its
 conclusions as a list. -/
-theorem view_getElem? {registry : GRuleRegistry Sig} {w : List (StepD Sig)} {i : Nat}
+theorem view_getElem? {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {w : List (StepD Sig)} {i : Nat}
     {a : StepView Sig} (ha : (views registry w)[i]? = some a) :
     ∃ hi : i < (traceOfD registry w).length,
       a.rule = ((traceOfD registry w)[i]'hi).lawfulRule ∧
@@ -69,7 +70,7 @@ theorem view_getElem? {registry : GRuleRegistry Sig} {w : List (StepD Sig)} {i :
 to the name**, on a trace that replays and draws each fresh name once, of a registry split as the
 default attacker followed by protocol rules whose fresh names come from the premises
 (`NamesFromPremises`), where only `fr` concludes `Fr` or logs `Fresh`. -/
-theorem nameCoercedPairB_of_collapse {registry : GRuleRegistry Sig}
+theorem nameCoercedPairB_of_collapse {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {axioms : List (GLawfulRewriteRule Sig.toGTermSignature)}
     {ps : List (GLawfulProtocolRule Sig)} {thys : List Sig.FunSym}
     (hs : KnowledgeInvariant.ProtocolSplit registry axioms ps thys)

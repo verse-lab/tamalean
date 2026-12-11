@@ -49,7 +49,8 @@ variable {Sig : GProtocolSignature}
 /-! ## The move the search picks -/
 
 /-- **The heuristic only reorders**: the goal moves in its order are the goal moves. -/
-theorem mem_orderGoalMoves {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {ctx : Ctx Sig}
+theorem mem_orderGoalMoves {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply} {gs : List (GoalMove Sig)} {g : GoalMove Sig} :
     g ∈ orderGoalMoves registry D ctx memo next gs ↔ g ∈ gs := by
   unfold orderGoalMoves
@@ -66,7 +67,8 @@ theorem mem_orderGoalMoves {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
 
 /-- **A goal move of the splits** (`splitGoals`) is the search's acceptance of an identification of
 nonces or of a binary split, where it takes the move. -/
-theorem mem_splitGoals {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {next : Supply}
+theorem mem_splitGoals {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig} {next : Supply}
     {ctx : Ctx Sig} {g : GoalMove Sig} (h : g ∈ splitGoals registry D next ctx) :
     ∃ r, (r ∈ splitAtomsMoves registry ctx ∨ r ∈ splitEqMoves registry ctx) ∧
       ∀ m, g.run.get = some m → searchAccept registry D next ctx r = some m := by
@@ -83,7 +85,8 @@ theorem mem_splitGoals {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {ne
 
 /-- The identification of nonces `r` is among the goal moves of the splits, with the search's
 acceptance. -/
-theorem acceptedGoal_mem_splitGoals {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem acceptedGoal_mem_splitGoals {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     {next : Supply} {ctx : Ctx Sig} {r : Reduction Sig} (hr : r ∈ splitAtomsMoves registry ctx) :
     acceptedGoal registry D next ctx r ∈ splitGoals registry D next ctx := by
   unfold splitGoals
@@ -93,7 +96,8 @@ theorem acceptedGoal_mem_splitGoals {registry : GRuleRegistry Sig} {D : Criteria
 /-- **A goal move**, of every goal tier (`goalMovesAcross`): one of the splits, one the search
 accepts of a chase or a later tier's generator (`laterTierMoves`), the naming of a sorted group
 term, the evaluation by variants, or the instance past `reuseChainBound`. -/
-theorem mem_goalMovesAcross {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem mem_goalMovesAcross {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     {ctx : Ctx Sig} {memo : Memo Sig} {next : Supply} {g : GoalMove Sig}
     (h : g ∈ goalMovesAcross registry D ctx memo next) :
     g ∈ splitGoals registry D next ctx ∨
@@ -118,7 +122,8 @@ theorem mem_goalMovesAcross {registry : GRuleRegistry Sig} {D : CriteriaData Sig
 /-- **A goal move of a tier** (`goalTiers`) is a move the search accepts (`acceptedGoal`) of a
 split, a chase or a later tier's generator (`laterTierMoves`), the naming of a sorted group term,
 the evaluation by variants, or the instance past `reuseChainBound`. -/
-theorem mem_goalTiers {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem mem_goalTiers {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     {ctx : Ctx Sig} {memo : Memo Sig} {next : Supply} {t : Thunk (List (GoalMove Sig))}
     (ht : t ∈ goalTiers registry D ctx memo next) {g : GoalMove Sig} (hg : g ∈ t.get) :
     g ∈ splitGoals registry D next ctx ∨
@@ -164,7 +169,8 @@ theorem mem_goalTiers {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
 
 /-- **The tiers hold the moves of every goal tier**: each goal move of a tier has the cases of one
 of `goalMovesAcross`. -/
-theorem goalTiers_sub_across {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem goalTiers_sub_across {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     {ctx : Ctx Sig} {memo : Memo Sig} {next : Supply} {t : Thunk (List (GoalMove Sig))}
     (ht : t ∈ goalTiers registry D ctx memo next) {g : GoalMove Sig} (hg : g ∈ t.get) :
     ∃ g' ∈ goalMovesAcross registry D ctx memo next, g'.run.get = g.run.get := by
@@ -183,7 +189,8 @@ theorem goalTiers_sub_across {registry : GRuleRegistry Sig} {D : CriteriaData Si
 
 /-- **Every goal move is in a tier**: each of `goalMovesAcross` has the cases of a goal move of
 one of the tiers (`goalTiers`). -/
-theorem across_sub_goalTiers {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem across_sub_goalTiers {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     {ctx : Ctx Sig} {memo : Memo Sig} {next : Supply} {g : GoalMove Sig}
     (hg : g ∈ goalMovesAcross registry D ctx memo next) :
     ∃ t ∈ goalTiers registry D ctx memo next, ∃ g' ∈ t.get, g'.run.get = g.run.get := by
@@ -215,7 +222,8 @@ theorem across_sub_goalTiers {registry : GRuleRegistry Sig} {D : CriteriaData Si
   · exact self _ (by simp [goalTiers]) hg
 
 /-- **A goal move of a group** (`goalGroups`) has the cases of one of `goalMovesAcross`. -/
-theorem goalGroups_sub_across {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem goalGroups_sub_across {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     {ctx : Ctx Sig} {memo : Memo Sig} {next : Supply} {t : Thunk (List (GoalMove Sig))}
     (ht : t ∈ goalGroups registry D ctx memo next) {g : GoalMove Sig} (hg : g ∈ t.get) :
     ∃ g' ∈ goalMovesAcross registry D ctx memo next, g'.run.get = g.run.get := by
@@ -228,7 +236,8 @@ theorem goalGroups_sub_across {registry : GRuleRegistry Sig} {D : CriteriaData S
     exact goalTiers_sub_across ht' (mem_orderGoalMoves.mp hg)
 
 /-- **Every goal move is in a group** (`goalGroups`), with its cases. -/
-theorem across_sub_goalGroups {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem across_sub_goalGroups {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     {ctx : Ctx Sig} {memo : Memo Sig} {next : Supply} {g : GoalMove Sig}
     (hg : g ∈ goalMovesAcross registry D ctx memo next) :
     ∃ t ∈ goalGroups registry D ctx memo next, ∃ g' ∈ t.get, g'.run.get = g.run.get := by
@@ -240,7 +249,8 @@ theorem across_sub_goalGroups {registry : GRuleRegistry Sig} {D : CriteriaData S
     exact ⟨_, List.mem_map_of_mem ht, g', mem_orderGoalMoves.mpr hg', he⟩
 
 /-- **The move the search picks is a move `acceptedMoves` offers.** -/
-theorem mem_acceptedMoves_of_pickedMove? {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem mem_acceptedMoves_of_pickedMove? {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     {ctx : Ctx Sig} {memo : Memo Sig} {next : Supply}
     {m : Reduction Sig × List (Supply × Ctx Sig)}
     (h : pickedMove? registry D ctx memo next = some m) :
@@ -266,6 +276,7 @@ theorem mem_acceptedMoves_of_pickedMove? {registry : GRuleRegistry Sig} {D : Cri
 
 /-- **Where the search picks no move, `acceptedMoves` offers none.** -/
 theorem acceptedMoves_eq_nil_of_pickedMove? {registry : GRuleRegistry Sig}
+    [RegistryCarrier registry]
     {D : CriteriaData Sig} {ctx : Ctx Sig} {memo : Memo Sig} {next : Supply}
     (h : pickedMove? registry D ctx memo next = none) :
     acceptedMoves registry D ctx memo next = [] := by
@@ -292,7 +303,8 @@ theorem acceptedMoves_eq_nil_of_pickedMove? {registry : GRuleRegistry Sig}
 
 /-- **The search closes a leaf at once exactly where it finds a contradiction there**
 (`contradiction?`). -/
-theorem searchCloses_eq {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {next : Supply}
+theorem searchCloses_eq {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig} {next : Supply}
     {ctx : Ctx Sig} :
     searchCloses registry D next ctx = (contradiction? registry D next ctx).isSome := by
   unfold searchCloses contradiction?
@@ -301,7 +313,7 @@ theorem searchCloses_eq {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {n
 /-- **A move of the search is a step of its model**: where the search takes the move `r`, it does
 not close the leaf at once, and `r` is a move `acceptedMoves` offers: the one it picks
 (`pickedMove?`). -/
-theorem searchStep_eq_move {registry : GRuleRegistry Sig}
+theorem searchStep_eq_move {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig} {next : Supply}
     {ctx : Ctx Sig} {memo : Memo Sig} {r : Reduction Sig} {cases : List (Supply × Ctx Sig)}
     (h : searchStep registry D next ctx memo = .move r cases) :
@@ -327,7 +339,7 @@ theorem searchStep_eq_move {registry : GRuleRegistry Sig}
 
 /-- **Where the search has no move, its model has none**: it does not close the leaf at once, and
 `acceptedMoves` offers nothing. -/
-theorem searchStep_eq_stuck {registry : GRuleRegistry Sig}
+theorem searchStep_eq_stuck {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig} {next : Supply} {ctx : Ctx Sig} {memo : Memo Sig}
     (h : searchStep registry D next ctx memo = .stuck) :
     searchCloses registry D next ctx = false ∧
@@ -350,7 +362,7 @@ theorem searchStep_eq_stuck {registry : GRuleRegistry Sig}
 
 section StepModel
 
-variable {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry] {D : CriteriaData Sig}
 
 /-- **What the step finds at a state the contradiction test does not close is the model's step**
 (`searchStep`), where the state has the invariant of its specification and the move of the
@@ -454,7 +466,8 @@ theorem mem_acceptedMoves_of_unifyMove {X : StateSpec registry D} {S : SearchSta
 (`searchCloses`): inside a step the search asks the leaf test and the forbidden patterns
 (`closesInside`), not the closing suffix; or a substitution of a round
 (`RoundMove`), as `SearchReachable.substitute` takes it. -/
-@[expose] def ModelMove (registry : GRuleRegistry Sig) (D : CriteriaData Sig) {T : Type}
+@[expose] def ModelMove (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : CriteriaData Sig) {T : Type}
     (S : SearchState Sig T) (m : Reduction Sig × List (Supply × Ctx Sig)) : Prop :=
   m ∈ acceptedMoves registry D S.ctx S.memo S.next ∨ RoundMove registry S.next S.ctx m
 
@@ -664,7 +677,7 @@ end StepModel
 
 /-- **The search has a move at the leaf, which costs fuel** (`Memo.freeStep`): where the search
 stops when it has none left. -/
-@[expose] def OutOfFuel (registry : GRuleRegistry Sig)
+@[expose] def OutOfFuel (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (D : CriteriaData Sig) (l : OpenLeaf Sig) : Prop :=
   ∃ r cases, searchStep registry D l.next l.ctx l.memo = .move r cases ∧
     l.memo.freeStep l.ctx r = false
@@ -672,7 +685,7 @@ stops when it has none left. -/
 /-- **A leaf the search fails with, as its model sees it**: a leaf `SearchReachable` reaches from
 `ctx₀` (without the flags), at which the search has no move, or a move that costs fuel; the flag
 `fuelOut` says which. -/
-@[expose] def DriverLeaf (registry : GRuleRegistry Sig)
+@[expose] def DriverLeaf (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (D : CriteriaData Sig) (ctx₀ : Ctx Sig) (l : OpenLeaf Sig) : Prop :=
   SearchReachable registry D ctx₀ l.reset ∧
     (searchStep registry D l.next l.ctx l.memo = .stuck ∧ l.fuelOut = false ∨
@@ -793,6 +806,7 @@ theorem fuelAfter_mono {free : Bool} {fuel fuel' f : Nat} (h : fuelAfter free fu
 section Steps
 
 variable {α : Type} {take : OpenLeaf Sig → Option α} {registry : GRuleRegistry Sig}
+    [RegistryCarrier registry]
   {D : CriteriaData Sig} {X : StateSpec registry D} {budget : Option Nat} {fuel : Nat}
   {S : SearchState Sig X.T} {d : Decision Sig}
 
@@ -995,7 +1009,7 @@ theorem goGreedyTree_reduce {k : Nat} {next : Supply} {ctx : Ctx Sig} {r : Reduc
 end Steps
 
 /-- A step's result is a plan where every case gives one, and there are as many as cases. -/
-theorem stepResult_ok {registry : GRuleRegistry Sig}
+theorem stepResult_ok {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig} {next : Supply} {ctx : Ctx Sig} {r : Reduction Sig}
     {cs : List (Supply × Ctx Sig)}
     {results : List (Except (List (OpenLeaf Sig)) (Thunk (FoundPlan Sig)))}
@@ -1014,7 +1028,7 @@ theorem stepResult_ok {registry : GRuleRegistry Sig}
 
 /-- A step's result is a failure with the leaves of its cases' failures, or with none, where a
 case was not explored and the others give plans. -/
-theorem stepResult_error {registry : GRuleRegistry Sig}
+theorem stepResult_error {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig} {next : Supply} {ctx : Ctx Sig} {r : Reduction Sig}
     {cs : List (Supply × Ctx Sig)}
     {results : List (Except (List (OpenLeaf Sig)) (Thunk (FoundPlan Sig)))}
@@ -1035,7 +1049,7 @@ theorem stepResult_error {registry : GRuleRegistry Sig}
       exact .inr ⟨hall, by simp_all⟩
 
 /-- A step's result is a failure with no leaf where every case gives a plan. -/
-theorem stepResult_error_nil {registry : GRuleRegistry Sig}
+theorem stepResult_error_nil {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig} {next : Supply} {ctx : Ctx Sig} {r : Reduction Sig}
     {cs : List (Supply × Ctx Sig)}
     {results : List (Except (List (OpenLeaf Sig)) (Thunk (FoundPlan Sig)))}
@@ -1058,7 +1072,8 @@ theorem stepResult_error_nil {registry : GRuleRegistry Sig}
 /-! ## The cases of a step -/
 
 /-- **The search explores every case of a move**: the cases' trees give one result each. -/
-theorem goGreedyTreeCases_length {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem goGreedyTreeCases_length {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     (X : StateSpec registry D) (budget : Option Nat) (fuel k : Nat) :
     ∀ (ts : List (Steps Sig (Decision Sig × SearchState Sig X.T)))
       (h : ∀ t ∈ ts, t.AllOpen fun p => k ≤ p.2.memo.freeRun),
@@ -1071,7 +1086,8 @@ theorem goGreedyTreeCases_length {registry : GRuleRegistry Sig} {D : CriteriaDat
 
 /-- **The decision a step leaves is the model's step there**: a decision that closes, has no move
 or takes a move is the model's step that does. -/
-theorem searchStep_of_step {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem searchStep_of_step {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     {X : StateSpec registry D} {S : SearchState Sig X.T} {d : Decision Sig}
     (hd : d.toStep = searchStep registry D S.next S.ctx S.memo) :
     (∀ p, step X S d = .closed p → searchStep registry D S.next S.ctx S.memo = .closes p) ∧
@@ -1101,7 +1117,8 @@ mutual
 a decision that is the model's step there, are leaves its model reaches, each with the path from
 that state appended to the state's, at which the search has no move or a move that costs fuel;
 and the failure has one. -/
-theorem goGreedy_leaves {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem goGreedy_leaves {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     (X : StateSpec registry D) (ctx₀ : Ctx Sig) (budget : Option Nat) (fuel : Nat)
     (S : SearchState Sig X.T) (d : Decision Sig) (pre : List (PathStep Sig))
     (hinv : X.Inv S) (hd : d.toStep = searchStep registry D S.next S.ctx S.memo)
@@ -1137,7 +1154,8 @@ decreasing_by exact runFloor_lt hf _ _ _ _
 
 /-- **The leaves the search fails with in a step's tree** standing at a state its model reaches,
 as `goGreedy_leaves` says of each open case's. -/
-theorem goGreedyTree_leaves {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem goGreedyTree_leaves {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     (X : StateSpec registry D) (ctx₀ : Ctx Sig) (budget : Option Nat) (fuel k : Nat)
     (S : SearchState Sig X.T) (t : Steps Sig (Decision Sig × SearchState Sig X.T))
     (ht : t.AllOpen fun p => k ≤ p.2.memo.freeRun) (pre : List (PathStep Sig))
@@ -1190,7 +1208,8 @@ decreasing_by
 
 /-- **The leaves the trees of a move's cases fail with**: the `i`-th result is the `i`-th tree's,
 and its leaves are as `goGreedyTree_leaves` says, from the state where the tree stands. -/
-theorem goGreedyTreeCases_leaves {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem goGreedyTreeCases_leaves {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     (X : StateSpec registry D) (ctx₀ : Ctx Sig) (budget : Option Nat) (fuel k : Nat)
     (ts : List (Steps Sig (Decision Sig × SearchState Sig X.T)))
     (h : ∀ t ∈ ts, t.AllOpen fun p => k ≤ p.2.memo.freeRun) :
@@ -1227,7 +1246,8 @@ end
 
 /-- **The search from a context's root state** with the invariant: its decision there is the
 model's step (`decideStep_toStep`). -/
-theorem start_decide {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem start_decide {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     (X : StateSpec registry D) (next : Supply) (ctx : Ctx Sig) (memo : Memo Sig) :
     X.Inv (X.start next ctx memo) ∧
       (decideStep X (X.start next ctx memo)).toStep = searchStep registry D next ctx memo :=
@@ -1236,7 +1256,7 @@ theorem start_decide {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
 /-- **The leaves `certify`'s search fails with are its model's** (`SearchReachable`, without the
 flags), and at each it has no move, or a move that costs fuel, where it found none left; and a
 failure has a leaf. -/
-theorem synthPlanE_leaves {registry : GRuleRegistry Sig}
+theorem synthPlanE_leaves {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig} {fuel : Nat} {ctx₀ : Ctx Sig}
     {ls : List (OpenLeaf Sig)} (h : synthPlanE registry D fuel ctx₀ = .error ls) :
     ls ≠ [] ∧ ∀ l ∈ ls, DriverLeaf registry D ctx₀ l := by
@@ -1254,7 +1274,7 @@ theorem synthPlanE_leaves {registry : GRuleRegistry Sig}
 
 /-- **The search did not run out of fuel**: it found a plan, or at every leaf it fails with it has
 no move. -/
-def NoFuelStop (registry : GRuleRegistry Sig)
+def NoFuelStop (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (D : CriteriaData Sig) {β : Type} : Except (List (OpenLeaf Sig)) β → Prop
   | .ok _ => True
   | .error ls => ∀ l ∈ ls, searchStep registry D l.next l.ctx l.memo = .stuck
@@ -1300,7 +1320,7 @@ theorem combineBranches_error_mem {next : Supply} {ctx : Ctx Sig} {r : Reduction
                 exact ⟨st, List.mem_append_right _ hst⟩
 
 /-- The results of a step that did not run out of fuel did not either. -/
-theorem NoFuelStop.of_stepResult {registry : GRuleRegistry Sig}
+theorem NoFuelStop.of_stepResult {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig} {next : Supply} {ctx : Ctx Sig} {r : Reduction Sig}
     {cs : List (Supply × Ctx Sig)}
     {results : List (Except (List (OpenLeaf Sig)) (Thunk (FoundPlan Sig)))}
@@ -1328,7 +1348,8 @@ mutual
 /-- **A search that did not run out of fuel gives the same with more**, from a state with the
 invariant whose decision is the model's step: the same plan, or the same failure, and the same
 budget left: its steps are the same, and it took every move it was asked for. -/
-theorem goGreedy_fuel_le {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem goGreedy_fuel_le {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     (X : StateSpec registry D) (budget : Option Nat) (fuel : Nat) (S : SearchState Sig X.T)
     (d : Decision Sig) {fuel' : Nat} (hle : fuel ≤ fuel') (hinv : X.Inv S)
     (hd : d.toStep = searchStep registry D S.next S.ctx S.memo)
@@ -1354,7 +1375,8 @@ termination_by (fuel, freeRunBound - S.memo.freeRun, 0, 0)
 decreasing_by exact runFloor_lt hf _ _ _ _
 
 /-- **A step's tree that did not run out of fuel gives the same with more.** -/
-theorem goGreedyTree_fuel_le {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem goGreedyTree_fuel_le {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     (X : StateSpec registry D) (budget : Option Nat) (fuel k : Nat) (S : SearchState Sig X.T)
     (t : Steps Sig (Decision Sig × SearchState Sig X.T))
     (ht : t.AllOpen fun p => k ≤ p.2.memo.freeRun) {fuel' : Nat} (hle : fuel ≤ fuel')
@@ -1389,7 +1411,8 @@ decreasing_by
         (by simp only [Steps.reduce.sizeOf_spec]; omega)))
 
 /-- **The trees of a move's cases that did not run out of fuel give the same with more.** -/
-theorem goGreedyTreeCases_fuel_le {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem goGreedyTreeCases_fuel_le {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     (X : StateSpec registry D) (budget : Option Nat) (fuel k : Nat)
     (ts : List (Steps Sig (Decision Sig × SearchState Sig X.T)))
     (h : ∀ t ∈ ts, t.AllOpen fun p => k ≤ p.2.memo.freeRun) {fuel' : Nat}
@@ -1424,7 +1447,7 @@ end
 same plan, or the same failure where it has no move at every leaf it fails with (on a model and a
 seed of the scope, each such leaf gives an attack: `synthPlanE_never_stuck`).  More fuel changes
 only a search that stopped somewhere for want of it. -/
-theorem synthPlanE_more_fuel {registry : GRuleRegistry Sig}
+theorem synthPlanE_more_fuel {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig} {fuel fuel' : Nat}
     {ctx₀ : Ctx Sig} (h : NoFuelStop registry D (synthPlanE registry D fuel ctx₀))
     (hle : fuel ≤ fuel') :
@@ -1443,7 +1466,7 @@ theorem synthPlanE_more_fuel {registry : GRuleRegistry Sig}
   rw [goGreedy_fuel_le (StateSpec.none registry D) none fuel _ _ hle hinv hd h']
 
 /-- **A plan `certify`'s search finds with some fuel, it finds with more**: the same plan. -/
-theorem synthPlanE_fuel_le {registry : GRuleRegistry Sig}
+theorem synthPlanE_fuel_le {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig} {fuel fuel' : Nat}
     {ctx₀ : Ctx Sig} {p : Plan Sig} (h : synthPlanE registry D fuel ctx₀ = .ok p)
     (hle : fuel ≤ fuel') : synthPlanE registry D fuel' ctx₀ = .ok p := by
@@ -1620,7 +1643,8 @@ mutual
 /-- **The search with the stop `take` answers what the plan search answers**, but where a leaf
 with no move that `take` takes is among the leaves the plan search fails with: then it stops at
 the first such leaf, with its path from this state (`untilOf`, `firstTaken`). -/
-theorem goUntil_eq {α : Type} {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem goUntil_eq {α : Type} {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     (X : StateSpec registry D) (take : OpenLeaf Sig → Option α) (budget : Option Nat)
     (fuel : Nat) (S : SearchState Sig X.T) (d : Decision Sig) :
     goUntil X take budget fuel S d = untilOf take (goGreedy X budget fuel S d) := by
@@ -1645,7 +1669,8 @@ decreasing_by exact runFloor_lt hf _ _ _ _
 /-- **The search with the stop `take` through a step's tree** answers what the plan search
 answers, but where a leaf with no move that `take` takes is among those the plan search fails
 with. -/
-theorem goUntilTree_eq {α : Type} {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem goUntilTree_eq {α : Type} {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     (X : StateSpec registry D) (take : OpenLeaf Sig → Option α) (budget : Option Nat)
     (fuel k : Nat) (t : Steps Sig (Decision Sig × SearchState Sig X.T))
     (ht : t.AllOpen fun p => k ≤ p.2.memo.freeRun) :
@@ -1686,7 +1711,8 @@ decreasing_by
 /-- **The search with the stop `take` through the trees of a move's cases** answers what the plan
 search answers, but where a case's failure has a leaf with no move that `take` takes: then it
 stops at the first such leaf, with the index of its case (`firstTakenCases`). -/
-theorem goUntilTreeCases_eq {α : Type} {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem goUntilTreeCases_eq {α : Type} {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     (X : StateSpec registry D) (take : OpenLeaf Sig → Option α) (budget : Option Nat)
     (fuel k : Nat) (ts : List (Steps Sig (Decision Sig × SearchState Sig X.T)))
     (h : ∀ t ∈ ts, t.AllOpen fun p => k ≤ p.2.memo.freeRun) :
@@ -1725,7 +1751,8 @@ end
 /-- **The search `certify` runs answers what `synthPlanE` answers**, but where a leaf with no
 move that `take` takes is among the leaves `synthPlanE` fails with: then it stops at the first
 such leaf, with what `take` gives there. -/
-theorem synthPlanUntil_eq {α : Type} (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
+theorem synthPlanUntil_eq {α : Type} (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : CriteriaData Sig)
     (take : OpenLeaf Sig → Option α) (fuel : Nat) (ctx : Ctx Sig) :
     synthPlanUntil registry D take fuel ctx =
       match synthPlanE registry D fuel ctx with
@@ -1748,7 +1775,7 @@ theorem synthPlanUntil_eq {α : Type} (registry : GRuleRegistry Sig) (D : Criter
 
 section UntilCorollaries
 
-variable {α : Type} {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+variable {α : Type} {registry : GRuleRegistry Sig} [RegistryCarrier registry] {D : CriteriaData Sig}
   {take : OpenLeaf Sig → Option α} {fuel : Nat} {ctx : Ctx Sig}
 
 /-- **A plan the search `certify` runs finds is `synthPlanE`'s.** -/
@@ -1803,7 +1830,8 @@ theorem firstTaken_firstLeafStop (ls : List (OpenLeaf Sig)) :
 /-- **The search that builds no trace stops at the first leaf with no move**, among the
 leaves the plan search fails with, and else answers what the plan search answers: its plan, so
 that the stop loses none, or its leaves, every one of which ran out of fuel. -/
-theorem synthPlanUntil_firstLeafStop (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
+theorem synthPlanUntil_firstLeafStop (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : CriteriaData Sig)
     (fuel : Nat) (ctx : Ctx Sig) :
     synthPlanUntil registry D firstLeafStop fuel ctx =
       match synthPlanE registry D fuel ctx with

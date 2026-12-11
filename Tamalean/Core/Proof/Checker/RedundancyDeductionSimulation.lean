@@ -75,7 +75,7 @@ theorem mono {s t t' : GState Sig} (h : Answers s t) (hle : t.Le t') : Answers s
   ⟨le_trans h.1 hle.1, fun f hf h₁ h₂ => hle.2 (h.2.1 f hf h₁ h₂),
     fun u hu => (h.2.2 u hu).mono hle.2⟩
 
-variable {registry : GRuleRegistry Sig}
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
 
 /-- **A step that concludes only knowledge is answered by any run after which its conclusions
 are known.** -/
@@ -161,7 +161,7 @@ end Answers
 
 section Answer
 
-variable (registry : GRuleRegistry Sig)
+variable (registry : GRuleRegistry Sig) [RegistryCarrier registry]
 
 /-- **The step may be left out**: it logs only `KU`, and concludes only knowledge of terms that
 are known after `acc`. -/
@@ -359,7 +359,8 @@ namespace NormalDeduction
 /-- **What answers a step of the original trace**, from the new run `acc` built so far, for the
 theory symbols `inT` and the block of the theory's closure.  Data: it is defined for every
 registry, and is the answer `answer_spec` is about for a registry with the requirements. -/
-@[expose] def answerWith (registry : GRuleRegistry Sig) (inT : Sig.FunSym → Bool)
+@[expose] def answerWith (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (inT : Sig.FunSym → Bool)
     (block : GDetailedTrace Sig → Sig.FunSym → List Sig.GTerm → GDetailedTrace Sig)
     (acc : GDetailedTrace Sig) (st : GStep Sig) : GDetailedTrace Sig :=
   if skippable registry acc st then []
@@ -382,12 +383,13 @@ registry, and is the answer `answer_spec` is about for a registry with the requi
 /-- **The elimination, as a function**: a fold over the trace that keeps the new trace built so
 far.  Each step's answer is appended without the steps that would derive known knowledge
 again. -/
-@[expose] def eliminateWith (registry : GRuleRegistry Sig) (inT : Sig.FunSym → Bool)
+@[expose] def eliminateWith (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (inT : Sig.FunSym → Bool)
     (block : GDetailedTrace Sig → Sig.FunSym → List Sig.GTerm → GDetailedTrace Sig)
     (dt : GDetailedTrace Sig) : GDetailedTrace Sig :=
   dt.foldl (fun acc st => appendNew acc (answerWith registry inT block acc st)) []
 
-variable {registry : GRuleRegistry Sig} (hr : Requirements registry)
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry] (hr : Requirements registry)
 
 /-- What answers a step, for a registry with the requirements. -/
 def answer (acc : GDetailedTrace Sig) (st : GStep Sig) : GDetailedTrace Sig :=

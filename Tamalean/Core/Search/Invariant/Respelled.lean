@@ -393,7 +393,8 @@ theorem shape_respells (T : GTheory Sig) : (shapeInv (ShapeTest.scope (Sig := Si
     fun h => Constraint.passes_toNormal DataPass.scope T h
 
 /-- **Nodes of the registry**: a node respelled is of the node's rule. -/
-theorem nodesOfRegistry_respells (registry : GRuleRegistry Sig) (T : GTheory Sig) :
+theorem nodesOfRegistry_respells (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (T : GTheory Sig) :
     (nodesOfRegistryInv registry).Respells T :=
   ⟨fun hC h c' hc' s n' he => by
     obtain ⟨c, hc, hr⟩ := hC.bwd c' hc'

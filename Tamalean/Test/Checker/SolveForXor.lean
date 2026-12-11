@@ -119,6 +119,7 @@ example : Tamalean.Theories.Xor.DeductionRequirements Signed.registry .xor .zero
 
 /-- Print a table: per entry its goal and one line per case. -/
 private meta def printTable {Sig : GProtocolSignature} (registry : GRuleRegistry Sig)
+    [RegistryCarrier registry]
     (table : List (SourceEntry Sig)) : IO Unit := do
   for e in table do
     IO.println s!"{Search.goalText registry e.goal}: {Search.plural e.cases.length "case" "cases"}"

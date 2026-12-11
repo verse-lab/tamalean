@@ -1,6 +1,6 @@
 module
 
-public import Tamalean.Engine.Normalized.Registry
+public import Tamalean.Engine.Normalized.Carrier
 
 /-!
 # Facts with injective instances
@@ -61,14 +61,16 @@ def injectiveConclusionsB (f : Sig.FactSym) (prems concs : List (GFactPattern Si
 
 /-- **The fact `f` has injective instances** on the registry's traces, by Tamarin's check: it is
 linear, and every rule passes `injectiveConclusionsB`. -/
-def injectiveFactB (registry : GRuleRegistry Sig) (f : Sig.FactSym) : Bool :=
+def injectiveFactB (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (f : Sig.FactSym) : Bool :=
   !Sig.persistent f &&
     registry.rules.all fun lr => injectiveConclusionsB f lr.rule.premises lr.rule.conclusions
 
 /-- **Tamarin's injective facts** (`simpleInjectiveFactInstances`): the protocol facts some rule
 consumes and concludes (Tamarin's candidates, `InjectiveFactInstances.hs:94-104`) that pass
 `injectiveFactB`.  What the search asks; the checker asks `injectiveFactB` alone. -/
-def injectiveFactSyms (registry : GRuleRegistry Sig) : List Sig.FactSym :=
+def injectiveFactSyms (registry : GRuleRegistry Sig)
+    [RegistryCarrier registry] : List Sig.FactSym :=
   let syms := (registry.rules.flatMap fun lr =>
     lr.rule.conclusions.filterMap fun C => match C with
       | .ProtoFact g _ =>

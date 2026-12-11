@@ -46,7 +46,8 @@ variable {Sig : GProtocolSignature}
 /-! ## The pattern -/
 
 /-- What `forbiddenExpNode` says. -/
-theorem forbiddenExpNode_spec {registry : GRuleRegistry Sig} {S : Symbols Sig.toGTermSignature}
+theorem forbiddenExpNode_spec {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {S : Symbols Sig.toGTermSignature}
     {inT : Sig.FunSym → Bool} {ctx : Ctx Sig} {n : Node Sig}
     (h : forbiddenExpNode registry S inT ctx n = true) :
     theoryDeconstruction? inT n.rule.rule = some (S.exp, 0) ∧
@@ -70,7 +71,8 @@ theorem forbiddenExpNode_spec {registry : GRuleRegistry Sig} {S : Symbols Sig.to
 
 namespace DeductionRequirements
 
-variable {registry : GRuleRegistry Sig} {S : Symbols Sig.toGTermSignature}
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {S : Symbols Sig.toGTermSignature}
   (C : DeductionRequirements registry S)
 
 /-- **The forbidden pattern `forbiddenExp`**: a context with a node of a forbidden exponentiation

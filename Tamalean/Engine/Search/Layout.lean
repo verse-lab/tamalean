@@ -55,31 +55,34 @@ variable {Sig : GProtocolSignature}
 
 /-- **The solved check's view** of the leaf `X` with the certificate `cert`: its expansion, with
 the instances of its nodes. -/
-abbrev leafView (registry : GRuleRegistry Sig) (X : Ctx Sig) (cert : Certificate Sig) :
+abbrev leafView (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (X : Ctx Sig) (cert : Certificate Sig) :
     View Sig :=
   View.of registry (readCtx X) (cert.withNodes X)
 
 /-- **The index of the first rule of the registry that `p` accepts**, or, where none does, the
 number of rules: an index that no replay fires (`replayD`). -/
-def ruleIndex (registry : GRuleRegistry Sig) (p : GLawfulProtocolRule Sig → Bool) : Nat :=
+def ruleIndex (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (p : GLawfulProtocolRule Sig → Bool) : Nat :=
   (registry.rules.findIdx? p).getD registry.rules.length
 
 /-- **The step `st` logs the action `a`**: its rule is one of the registry's, and `a` is in its
 label. -/
-def logsB (registry : GRuleRegistry Sig) (st : StepD Sig) (a : GAction Sig) : Bool :=
+def logsB (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (st : StepD Sig) (a : GAction Sig) : Bool :=
   match registry.rules[st.rule]? with
   | some r => (stepView registry.theory r st).label.contains a
   | none => false
 
 /-- **The step of the instance `n` of the rule `R`**, under the valuation `tv`: the rule's index
 in the registry, and the values of the instance's parameters. -/
-def nodeStep (registry : GRuleRegistry Sig) (tv : Sig.TermValuation)
+def nodeStep (registry : GRuleRegistry Sig) [RegistryCarrier registry] (tv : Sig.TermValuation)
     (R : GLawfulProtocolRule Sig) (n : Node Sig) : StepD Sig :=
   ⟨ruleIndex registry (decide <| · = R), n.params.map (·.eval tv)⟩
 
 /-- **The attacker's step that derives `KU t` from what `t` is made of**: `pub` for a public name,
 `gen_fresh` for a fresh name, and the construction rule of `f` for an application of `f`. -/
-def kuStep (registry : GRuleRegistry Sig) : Sig.GTerm → StepD Sig
+def kuStep (registry : GRuleRegistry Sig) [RegistryCarrier registry] : Sig.GTerm → StepD Sig
   | .const c => ⟨ruleIndex registry (decide <| · = AttackerRules.pub Sig), [.const c]⟩
   | .fresh n => ⟨ruleIndex registry (decide <| · = AttackerRules.genFresh Sig), [.fresh n]⟩
   | .func f args =>
@@ -94,14 +97,15 @@ def classAction? (ctx : Ctx Sig) (cls : List (Nat × Nat)) (r : Nat) :
 
 /-- A step whose rule index no replay fires: the step of a class the construction has none
 for. -/
-def noStep (registry : GRuleRegistry Sig) : StepD Sig :=
+def noStep (registry : GRuleRegistry Sig) [RegistryCarrier registry] : StepD Sig :=
   ⟨registry.rules.length, []⟩
 
 /-- **A step that logs the action `a`**, for a class without a node that observes it: the first
 of the candidates that logs it (`logsB`): the attacker's derivation of `KU t` from what `t` is
 made of (`kuStep`), unless `t` is a name a step of the leaf generates (`taken`), then the steps
 `copies` of the leaf's nodes.  None if no candidate logs it. -/
-def loggingStep (registry : GRuleRegistry Sig) (copies : List (StepD Sig))
+def loggingStep (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (copies : List (StepD Sig))
     (taken : List Sig.GTerm) (a : GAction Sig) : StepD Sig :=
   let own := match a with
     | .KU t => if taken.contains t then [] else [kuStep registry t]
@@ -111,7 +115,8 @@ def loggingStep (registry : GRuleRegistry Sig) (copies : List (StepD Sig))
 /-- **The dummy step of a class with neither a node nor an observed action**: `fr` of the name
 `~(base + r)`, which no other step has (`dummyBase`), so that the class has a position of its
 own; Meier's "some instance of the Fresh rule not occurring in Γ". -/
-def dummyStep (registry : GRuleRegistry Sig) (base r : Nat) : StepD Sig :=
+def dummyStep (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (base r : Nat) : StepD Sig :=
   ⟨ruleIndex registry (decide <| · = AttackerRules.fr Sig), [.fresh (base + r)]⟩
 
 /-! ## The layout of a leaf
@@ -139,12 +144,14 @@ structure LayoutData (Sig : GProtocolSignature) where
   order : List Nat
 
 /-- The steps of the nodes of the view `v`, under the valuation `tv`, in the order of the view. -/
-def nodeStepsOf (registry : GRuleRegistry Sig) (v : View Sig) (tv : Sig.TermValuation) :
+def nodeStepsOf (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (v : View Sig) (tv : Sig.TermValuation) :
     List (StepD Sig) :=
   v.steps.map fun (_, R, _, n) => nodeStep registry tv R n
 
 /-- The fresh names the steps `copies` generate (their built-in `Fresh`). -/
-def nodeNamesOf (registry : GRuleRegistry Sig) (copies : List (StepD Sig)) : List Sig.GTerm :=
+def nodeNamesOf (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (copies : List (StepD Sig)) : List Sig.GTerm :=
   copies.flatMap fun st => match registry.rules[st.rule]? with
     | some r => (stepView registry.theory r st).label.filterMap fun a => match a with
         | .Fresh t => some t
@@ -153,12 +160,14 @@ def nodeNamesOf (registry : GRuleRegistry Sig) (copies : List (StepD Sig)) : Lis
 
 /-- **The first fresh index above every name of the values of the leaf `X`** under `tv`: above the
 fresh names of the values, normalized, of every pattern of the leaf. -/
-def dummyBaseOf (registry : GRuleRegistry Sig) (X : Ctx Sig) (tv : Sig.TermValuation) : Nat :=
+def dummyBaseOf (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (X : Ctx Sig) (tv : Sig.TermValuation) : Nat :=
   (X.flatMap constraintArgs).foldl (fun b p =>
     max b (registry.theory.normTerm (p.eval tv)).freshCeil) 0
 
 /-- **What the layout reads of the leaf `X`** with the certificate `cert`, computed once. -/
-def layoutData (registry : GRuleRegistry Sig) (X : Ctx Sig) (cert : Certificate Sig) :
+def layoutData (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (X : Ctx Sig) (cert : Certificate Sig) :
     LayoutData Sig :=
   let read := readCtx X
   let view := View.of registry read (cert.withNodes X)
@@ -172,7 +181,8 @@ def layoutData (registry : GRuleRegistry Sig) (X : Ctx Sig) (cert : Certificate 
 /-- **The step of the class `r`**: its node's (`nodeStep`); for a class without a node that
 observes an action, a step that logs it (`loggingStep`); for a class with neither, a dummy `fr`
 (`dummyStep`). -/
-def classStepOf (registry : GRuleRegistry Sig) (d : LayoutData Sig) (r : Nat) : StepD Sig :=
+def classStepOf (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (d : LayoutData Sig) (r : Nat) : StepD Sig :=
   match d.view.steps.find? (·.1 == r) with
   | some (_, R, _, n) => nodeStep registry d.tv R n
   | none =>
@@ -182,7 +192,8 @@ def classStepOf (registry : GRuleRegistry Sig) (d : LayoutData Sig) (r : Nat) : 
 
 /-- **The names of the attacker's own that the classes' steps generate with `gen_fresh`**, each
 once, in the order of the names: a class without a node whose step is `gen_fresh`. -/
-def ownNamesOf (registry : GRuleRegistry Sig) (d : LayoutData Sig) : List Nat :=
+def ownNamesOf (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (d : LayoutData Sig) : List Nat :=
   let gen := ruleIndex registry (decide <| · = AttackerRules.genFresh Sig)
   ((d.order.filter fun r => (d.view.steps.find? (·.1 == r)).isNone).filterMap fun r =>
     let st := classStepOf registry d r
@@ -193,13 +204,14 @@ def ownNamesOf (registry : GRuleRegistry Sig) (d : LayoutData Sig) : List Nat :=
     else none).eraseDups |> sortLE
 
 /-- **The steps in front**: `fr` of each name of the attacker's own a class consumes. -/
-def prefixOf (registry : GRuleRegistry Sig) (d : LayoutData Sig) : List (StepD Sig) :=
+def prefixOf (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (d : LayoutData Sig) : List (StepD Sig) :=
   (ownNamesOf registry d).map fun n =>
     ⟨ruleIndex registry (decide <| · = AttackerRules.fr Sig), [.fresh n]⟩
 
 /-- **The providers of a witness's premises, read off the graph**: a premise into which `edges`
 has an edge takes its source; any other premise the first earlier conclusion with its fact. -/
-def readProviders (registry : GRuleRegistry Sig) (w : List (StepD Sig))
+def readProviders (registry : GRuleRegistry Sig) [RegistryCarrier registry] (w : List (StepD Sig))
     (edges : List ((Nat × Nat) × (Nat × Nat))) : List ((Nat × Nat) × (Nat × Nat)) :=
   let T := registry.theory
   let steps := (instances registry w).zipIdx
@@ -213,7 +225,8 @@ def readProviders (registry : GRuleRegistry Sig) (w : List (StepD Sig))
 
 section Leaf
 
-variable (registry : GRuleRegistry Sig) (X : Ctx Sig) (cert : Certificate Sig)
+variable (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (X : Ctx Sig) (cert : Certificate Sig)
 
 /-- The steps of the leaf's nodes, under its valuation, in the order of the view. -/
 def nodeSteps : List (StepD Sig) :=

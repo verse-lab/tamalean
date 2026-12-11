@@ -51,7 +51,8 @@ own where the first accepts none.  (At `chainStep` the second takes one element 
 the union symbols of its data.)  (At `solveAction` the second reads the source table first, and at
 both the plan checker's reduction, which the search's pruning reads, reads the data's graph
 sources first, `checkReductionFromG`.) -/
-theorem prunedCasesR_of_prunedCases {registry : GRuleRegistry Sig} [RegistryEvidence registry]
+theorem prunedCasesR_of_prunedCases {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    [RegistryEvidence registry]
     {D : CriteriaData Sig} {next : Supply}
     {ctx : Ctx Sig} {r : Reduction Sig} {cs : List (Supply × Ctx Sig)}
     (hr : ∀ s A, r ≠ .solveAction s A) (hr' : ∀ t l, r ≠ .solvePremise t l)
@@ -66,7 +67,8 @@ theorem prunedCasesR_of_prunedCases {registry : GRuleRegistry Sig} [RegistryEvid
     | simp [prunedCases, checkReductionFrom] at h
 
 /-- The moves on the goal's equations are no `solveAction`: decompositions and rewritings. -/
-theorem ne_solveAction_of_mem_equationMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+theorem ne_solveAction_of_mem_equationMoves {registry : GRuleRegistry Sig}
+    [RegistryCarrier registry] {ctx : Ctx Sig}
     {r : Reduction Sig} (h : r ∈ equationMoves registry ctx) : ∀ s A, r ≠ .solveAction s A := by
   intro s A hr
   subst hr
@@ -90,7 +92,8 @@ theorem ne_solveAction_of_mem_equationMoves {registry : GRuleRegistry Sig} {ctx 
     all_goals cases h
 
 /-- The moves on the goal's equations are no `chainStep`: decompositions and rewritings. -/
-theorem ne_chainStep_of_mem_equationMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+theorem ne_chainStep_of_mem_equationMoves {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {ctx : Ctx Sig}
     {r : Reduction Sig} (h : r ∈ equationMoves registry ctx) :
     ∀ s k t l, r ≠ .chainStep s k t l := by
   intro s k t l hr
@@ -115,7 +118,8 @@ theorem ne_chainStep_of_mem_equationMoves {registry : GRuleRegistry Sig} {ctx : 
     all_goals cases h
 
 /-- The moves on the goal's equations are no `solvePremise`: decompositions and rewritings. -/
-theorem ne_solvePremise_of_mem_equationMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+theorem ne_solvePremise_of_mem_equationMoves {registry : GRuleRegistry Sig}
+    [RegistryCarrier registry] {ctx : Ctx Sig}
     {r : Reduction Sig} (h : r ∈ equationMoves registry ctx) : ∀ t l, r ≠ .solvePremise t l := by
   intro t l hr
   subst hr
@@ -140,7 +144,8 @@ theorem ne_solvePremise_of_mem_equationMoves {registry : GRuleRegistry Sig} {ctx
 
 /-- The moves that evaluate a term are no `solveAction`: the variants of a definition or of a
 sorted term. -/
-theorem ne_solveAction_of_mem_evaluationMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+theorem ne_solveAction_of_mem_evaluationMoves {registry : GRuleRegistry Sig}
+    [RegistryCarrier registry] {ctx : Ctx Sig}
     {r : Reduction Sig} (h : r ∈ evaluationMoves registry ctx) : ∀ s A, r ≠ .solveAction s A := by
   intro s A hr
   subst hr
@@ -156,7 +161,8 @@ theorem ne_solveAction_of_mem_evaluationMoves {registry : GRuleRegistry Sig} {ct
 
 /-- The moves that evaluate a term are no `chainStep`: the variants of a definition or of a
 sorted term. -/
-theorem ne_chainStep_of_mem_evaluationMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+theorem ne_chainStep_of_mem_evaluationMoves {registry : GRuleRegistry Sig}
+    [RegistryCarrier registry] {ctx : Ctx Sig}
     {r : Reduction Sig} (h : r ∈ evaluationMoves registry ctx) :
     ∀ s k t l, r ≠ .chainStep s k t l := by
   intro s k t l hr
@@ -173,7 +179,8 @@ theorem ne_chainStep_of_mem_evaluationMoves {registry : GRuleRegistry Sig} {ctx 
 
 /-- The moves that evaluate a term are no `solvePremise`: the variants of a definition or of a
 sorted term. -/
-theorem ne_solvePremise_of_mem_evaluationMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+theorem ne_solvePremise_of_mem_evaluationMoves {registry : GRuleRegistry Sig}
+    [RegistryCarrier registry] {ctx : Ctx Sig}
     {r : Reduction Sig} (h : r ∈ evaluationMoves registry ctx) : ∀ t l, r ≠ .solvePremise t l := by
   intro t l hr
   subst hr
@@ -214,7 +221,8 @@ theorem findGuardMatch_eq_some {α : Type}
           exact findGuardMatch_eq_some gs _ _ h
 
 /-- The saturation move is no `solveAction`: an instance of a universal. -/
-theorem ne_solveAction_of_saturationMove? {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+theorem ne_solveAction_of_saturationMove? {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {ctx : Ctx Sig}
     {memo : Memo Sig} {chainBound : Bool} {next : Supply} {capped : Bool} {r : Reduction Sig}
     (h : saturationMove? registry ctx memo chainBound next capped = some r) :
     ∀ s A, r ≠ .solveAction s A := by
@@ -231,7 +239,8 @@ theorem ne_solveAction_of_saturationMove? {registry : GRuleRegistry Sig} {ctx : 
   all_goals cases h
 
 /-- The saturation move is no `chainStep`: an instance of a universal. -/
-theorem ne_chainStep_of_saturationMove? {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+theorem ne_chainStep_of_saturationMove? {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {ctx : Ctx Sig}
     {memo : Memo Sig} {chainBound : Bool} {next : Supply} {capped : Bool} {r : Reduction Sig}
     (h : saturationMove? registry ctx memo chainBound next capped = some r) :
     ∀ s k t l, r ≠ .chainStep s k t l := by
@@ -248,7 +257,8 @@ theorem ne_chainStep_of_saturationMove? {registry : GRuleRegistry Sig} {ctx : Ct
   all_goals cases h
 
 /-- The saturation step is no `solveAction`: an instance, or a simplification in place. -/
-theorem ne_solveAction_of_saturationStep? {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+theorem ne_solveAction_of_saturationStep? {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply} {chainBound : Bool} {r : Reduction Sig}
     (h : saturationStep? registry ctx memo next chainBound = some r) :
     ∀ s A, r ≠ .solveAction s A := by
@@ -264,7 +274,8 @@ theorem ne_solveAction_of_saturationStep? {registry : GRuleRegistry Sig} {ctx : 
       nofun
 
 /-- The saturation step is no `chainStep`: an instance, or a simplification in place. -/
-theorem ne_chainStep_of_saturationStep? {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+theorem ne_chainStep_of_saturationStep? {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply} {chainBound : Bool} {r : Reduction Sig}
     (h : saturationStep? registry ctx memo next chainBound = some r) :
     ∀ s k t l, r ≠ .chainStep s k t l := by
@@ -280,7 +291,8 @@ theorem ne_chainStep_of_saturationStep? {registry : GRuleRegistry Sig} {ctx : Ct
       nofun
 
 /-- The saturation move is no `solvePremise`: an instance of a universal. -/
-theorem ne_solvePremise_of_saturationMove? {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+theorem ne_solvePremise_of_saturationMove? {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {ctx : Ctx Sig}
     {memo : Memo Sig} {chainBound : Bool} {next : Supply} {capped : Bool} {r : Reduction Sig}
     (h : saturationMove? registry ctx memo chainBound next capped = some r) :
     ∀ t l, r ≠ .solvePremise t l := by
@@ -297,7 +309,8 @@ theorem ne_solvePremise_of_saturationMove? {registry : GRuleRegistry Sig} {ctx :
   all_goals cases h
 
 /-- The saturation step is no `solvePremise`: an instance, or a simplification in place. -/
-theorem ne_solvePremise_of_saturationStep? {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+theorem ne_solvePremise_of_saturationStep? {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply} {chainBound : Bool} {r : Reduction Sig}
     (h : saturationStep? registry ctx memo next chainBound = some r) :
     ∀ t l, r ≠ .solvePremise t l := by
@@ -315,14 +328,15 @@ theorem ne_solvePremise_of_saturationStep? {registry : GRuleRegistry Sig} {ctx :
 /-! ## The moves the search takes are checked -/
 
 /-- A single case, pruned as the search prunes: none where the syntactic closer closes it. -/
-theorem filter_singleton_pruned (registry : GRuleRegistry Sig) (c : Supply × Ctx Sig) :
+theorem filter_singleton_pruned (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (c : Supply × Ctx Sig) :
     [c].filter (fun br => !prunedCase registry br.2) =
       if prunedCase registry c.2 then [] else [c] := by
   cases h : prunedCase registry c.2 <;> simp [h]
 
 /-- **The substitution tier's move for one definition is checked**, with its pruned case, and is
 the substitution of that definition. -/
-theorem substitutionFor?_pruned {registry : GRuleRegistry Sig}
+theorem substitutionFor?_pruned {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig} {next : Supply} {ctx : Ctx Sig} {x : TermMetaId}
     {t : Sig.GTermPattern} {m : Reduction Sig × List (Supply × Ctx Sig)}
     (h : substitutionFor? registry next ctx x t = some m) :
@@ -340,14 +354,16 @@ theorem substitutionFor?_pruned {registry : GRuleRegistry Sig}
   · cases h
 
 /-- **A substitution of a round is checked**, with its pruned cases. -/
-theorem RoundMove.pruned {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {next : Supply}
+theorem RoundMove.pruned {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig} {next : Supply}
     {ctx : Ctx Sig} {m : Reduction Sig × List (Supply × Ctx Sig)}
     (h : RoundMove registry next ctx m) : prunedCasesR registry D next ctx m.1 = some m.2 :=
   let ⟨_, _, hx⟩ := h
   (substitutionFor?_pruned hx).1
 
 /-- **A substitution of a round supplies no data of its own**: it passes every test. -/
-theorem RoundMove.dataPasses {registry : GRuleRegistry Sig} {next : Supply} {ctx : Ctx Sig}
+theorem RoundMove.dataPasses {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {next : Supply} {ctx : Ctx Sig}
     {m : Reduction Sig × List (Supply × Ctx Sig)} (h : RoundMove registry next ctx m)
     (P : ShapeTest Sig) : m.1.dataPasses P = true := by
   obtain ⟨_, _, hx⟩ := h
@@ -356,7 +372,8 @@ theorem RoundMove.dataPasses {registry : GRuleRegistry Sig} {next : Supply} {ctx
   rfl
 
 /-- **A substitution of a round supplies no data the step would check**. -/
-theorem RoundMove.dataChecked {registry : GRuleRegistry Sig} {next : Supply} {ctx : Ctx Sig}
+theorem RoundMove.dataChecked {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {next : Supply} {ctx : Ctx Sig}
     {m : Reduction Sig × List (Supply × Ctx Sig)} (h : RoundMove registry next ctx m) :
     m.1.dataChecked = true := by
   obtain ⟨_, _, hx⟩ := h
@@ -365,7 +382,7 @@ theorem RoundMove.dataChecked {registry : GRuleRegistry Sig} {next : Supply} {ct
   rfl
 
 /-- **The substitution move is checked**, with its pruned case. -/
-theorem substitutionMove?_pruned {registry : GRuleRegistry Sig}
+theorem substitutionMove?_pruned {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig} {ctx : Ctx Sig}
     {next : Supply} {m : Reduction Sig × List (Supply × Ctx Sig)}
     (h : substitutionMove? registry D ctx next = some m) :
@@ -392,7 +409,8 @@ theorem substitutionMove?_pruned {registry : GRuleRegistry Sig}
   · cases hx
 
 /-- **The substitution of a slot is a `substituteSlot` move**, with its pruned cases. -/
-theorem substituteSlotMove?_spec {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+theorem substituteSlotMove?_spec {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {ctx : Ctx Sig}
     {next : Supply} {m : Reduction Sig × List (Supply × Ctx Sig)}
     (h : substituteSlotMove? registry ctx next = some m) :
     ∃ s t, m.1 = .substituteSlot s t ∧ prunedCases registry next ctx (.substituteSlot s t) = some m.2 := by
@@ -405,7 +423,7 @@ theorem substituteSlotMove?_spec {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
   · cases h'
 
 /-- **The substitution of a slot is checked**, with its pruned cases. -/
-theorem substituteSlotMove?_pruned {registry : GRuleRegistry Sig}
+theorem substituteSlotMove?_pruned {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig} {ctx : Ctx Sig}
     {next : Supply} {m : Reduction Sig × List (Supply × Ctx Sig)}
     (h : substituteSlotMove? registry ctx next = some m) :
@@ -415,7 +433,7 @@ theorem substituteSlotMove?_pruned {registry : GRuleRegistry Sig}
   exact prunedCasesR_of_prunedCases (fun _ _ => nofun) (fun _ _ => nofun) (fun _ _ _ _ => nofun) h2
 
 /-- **The solution of an equation in a group is checked**, with its pruned case. -/
-theorem groupSolveMove?_pruned {registry : GRuleRegistry Sig}
+theorem groupSolveMove?_pruned {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig} {ctx : Ctx Sig}
     {next : Supply} {m : Reduction Sig × List (Supply × Ctx Sig)}
     (h : groupSolveMove? registry ctx next = some m) :
@@ -436,7 +454,8 @@ theorem groupSolveMove?_pruned {registry : GRuleRegistry Sig}
   · cases hr
 
 /-- **The linear moves and the naming are checked**, each with its pruned case. -/
-theorem nameTermMove?_pruned {registry : GRuleRegistry Sig} [RegistryEvidence registry]
+theorem nameTermMove?_pruned {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    [RegistryEvidence registry]
     {D : CriteriaData Sig} {ctx : Ctx Sig}
     {next : Supply} {m : Reduction Sig × List (Supply × Ctx Sig)}
     (h : nameTermMove? registry ctx next = some m) :
@@ -456,7 +475,7 @@ theorem nameTermMove?_pruned {registry : GRuleRegistry Sig} [RegistryEvidence re
 
 /-- **The evaluation move is checked**, with its pruned cases: the fold keeps a move the checker
 accepts, with its cases, and the moves it folds over are no `solveAction`. -/
-theorem evaluationMove?_pruned {registry : GRuleRegistry Sig}
+theorem evaluationMove?_pruned {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig} {ctx : Ctx Sig}
     {next : Supply} {m : Reduction Sig × List (Supply × Ctx Sig)}
     (h : evaluationMove? registry ctx next = some m) :
@@ -498,7 +517,7 @@ theorem evaluationMove?_pruned {registry : GRuleRegistry Sig}
 
 /-- A move of a list that `filterMap` keeps with the search's acceptance (`prunedCasesR`, the
 cases kept where they progress or where there are none) is checked, with those cases. -/
-theorem mem_filterMap_accept {registry : GRuleRegistry Sig}
+theorem mem_filterMap_accept {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig} {ctx rc : Ctx Sig}
     {next : Supply} {rs : List (Reduction Sig)} {m : Reduction Sig × List (Supply × Ctx Sig)}
     (h : m ∈ rs.filterMap fun r =>
@@ -519,7 +538,7 @@ theorem mem_filterMap_accept {registry : GRuleRegistry Sig}
   · cases hr
 
 /-- An eager collision the search takes is checked, with the cases it keeps. -/
-theorem collisionCases_pruned {registry : GRuleRegistry Sig}
+theorem collisionCases_pruned {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig} {ctx rc : Ctx Sig}
     {next : Supply} {r : Reduction Sig} {cs : List (Supply × Ctx Sig)}
     (h : collisionCases registry D next ctx r rc = some cs) :
@@ -543,7 +562,8 @@ theorem collisionCases_pruned {registry : GRuleRegistry Sig}
 
 /-- **A property of every move of the later tiers** (`laterTierMoves`), from the property of every
 move each of their generators proposes. -/
-theorem of_mem_laterTierMoves {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem of_mem_laterTierMoves {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     {ctx : Ctx Sig} {memo : Memo Sig} {next : Supply} {P : Reduction Sig → Prop}
     (hvar : ∀ r ∈ variantEquationMoves registry ctx memo, P r)
     (hcomp : ∀ r ∈ completionMoves registry ctx memo, P r)
@@ -571,7 +591,7 @@ theorem of_mem_laterTierMoves {registry : GRuleRegistry Sig} {D : CriteriaData S
   · exact hprov r h
 
 /-- The move the search accepts is the move itself. -/
-theorem searchAccept_fst {registry : GRuleRegistry Sig}
+theorem searchAccept_fst {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig} {next : Supply} {ctx : Ctx Sig} {r : Reduction Sig}
     {m : Reduction Sig × List (Supply × Ctx Sig)}
     (h : searchAccept registry D next ctx r = some m) : m.1 = r := by
@@ -584,7 +604,7 @@ theorem searchAccept_fst {registry : GRuleRegistry Sig}
   · cases h
 
 /-- A move the search accepts is checked, with the cases it keeps. -/
-theorem searchAccept_pruned {registry : GRuleRegistry Sig}
+theorem searchAccept_pruned {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig} {next : Supply} {ctx : Ctx Sig} {r : Reduction Sig}
     {m : Reduction Sig × List (Supply × Ctx Sig)}
     (h : searchAccept registry D next ctx r = some m) :
@@ -608,7 +628,8 @@ round (`RoundMove`, which the substitution of a group's solution the definitions
 collision the search takes with its cases (`collisionCases`), the substitution of a slot, an eager
 move the search accepts (`searchAccept`), a move on the goal's equations with its checked cases,
 kept where they progress or where there are none, and an instance with its checked cases. -/
-theorem of_simplificationMove? {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem of_simplificationMove? {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     {ctx : Ctx Sig} {memo : Memo Sig} {next : Supply}
     {Q : Reduction Sig × List (Supply × Ctx Sig) → Prop}
     (hsub : ∀ m, substitutionMove? registry D ctx next = some m → Q m)
@@ -678,7 +699,8 @@ solution in a group, no collision the search takes (`collisionCases`), no eager 
 (`searchAccept`), no move on the goal's equations whose checked cases are none or progress, and
 no instance with checked cases; no substitution of a slot, and no substitution of a group's
 solution the definitions skip. -/
-theorem simplificationMove?_eq_none {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem simplificationMove?_eq_none {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     {ctx : Ctx Sig} {memo : Memo Sig} {next : Supply}
     (h : simplificationMove? registry D ctx memo next = none) :
     substitutionMove? registry D ctx next = none ∧ groupSolveMove? registry ctx next = none ∧
@@ -737,7 +759,8 @@ theorem simplificationMove?_eq_none {registry : GRuleRegistry Sig} {D : Criteria
 /-! ## The goal moves -/
 
 /-- The cases of an accepted goal move are the search's acceptance. -/
-theorem acceptedGoal_run {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {next : Supply}
+theorem acceptedGoal_run {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig} {next : Supply}
     {ctx : Ctx Sig} {r : Reduction Sig} :
     (acceptedGoal registry D next ctx r).run.get = searchAccept registry D next ctx r := rfl
 
@@ -745,7 +768,8 @@ theorem acceptedGoal_run {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {
 of each kind of goal move: the moves the search accepts (`searchAccept`) of the splits, the
 chases and the later tiers' generators, the naming of a sorted group term, the evaluation by
 variants, and the instance past `reuseChainBound`. -/
-theorem of_mem_acrossTierMoves {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem of_mem_acrossTierMoves {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     {ctx : Ctx Sig} {memo : Memo Sig} {next : Supply}
     {Q : Reduction Sig × List (Supply × Ctx Sig) → Prop}
     (hacc : ∀ r m, searchAccept registry D next ctx r = some m →
@@ -790,7 +814,8 @@ theorem of_mem_acrossTierMoves {registry : GRuleRegistry Sig} {D : CriteriaData 
 /-- **Where the search may take no goal move, none is accepted**: the search accepts no move of
 a split, a chase or a later tier's generator, and the naming, the evaluation and the instance past
 `reuseChainBound` have none. -/
-theorem acrossTierMoves_eq_nil {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem acrossTierMoves_eq_nil {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     {ctx : Ctx Sig} {memo : Memo Sig} {next : Supply}
     (h : acrossTierMoves registry D ctx memo next = []) :
     (∀ r, r ∈ splitAtomsMoves registry ctx ∨ r ∈ chaseMoves registry D ctx memo next ∨
@@ -834,7 +859,7 @@ closes (`prunedCasesR`).  The tiers that take a move by a test of their own (a s
 rewriting, a solution in a group) keep its one case unless the closer closes it, which is what
 the pruning leaves; those that ask the checker over every trace propose no `solveAction`, on
 which alone the two checkers differ. -/
-theorem mem_acceptedMoves_pruned {registry : GRuleRegistry Sig}
+theorem mem_acceptedMoves_pruned {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply} {m : Reduction Sig × List (Supply × Ctx Sig)}
     (h : m ∈ acceptedMoves registry D ctx memo next) :
@@ -923,7 +948,7 @@ theorem LeafPlan.dataPasses_scope {p : LeafPlan Sig} (hd : p.dataPasses .noDestr
 
 /-- **The data of every move the search takes apply no destructor and have every application at
 its symbol's arity**: `acceptedMoves` keeps no other (`Reduction.dataChecked`). -/
-theorem dataChecked_of_mem_acceptedMoves {registry : GRuleRegistry Sig}
+theorem dataChecked_of_mem_acceptedMoves {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply} {m : Reduction Sig × List (Supply × Ctx Sig)}
     (h : m ∈ acceptedMoves registry D ctx memo next) :
@@ -933,7 +958,7 @@ theorem dataChecked_of_mem_acceptedMoves {registry : GRuleRegistry Sig}
 /-- **The search's supplies bound its leaves**: the root's are its ceilings, and every case of a
 move the search takes is bounded by its supply (`checkReductionFromG_bounds`), the pruning only
 dropping cases. -/
-theorem SearchReachable.bounds {registry : GRuleRegistry Sig}
+theorem SearchReachable.bounds {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig} {ctx₀ : Ctx Sig}
     {l : OpenLeaf Sig} (hl : SearchReachable registry D ctx₀ l) : l.next.Bounds l.ctx := by
   induction hl with
@@ -954,7 +979,7 @@ reaches** from `ctx₀` (`Reduction.dataPasses` at `ShapeTest.concrete GTerm.unp
 apply no destructor (`dataChecked_of_mem_acceptedMoves`): the search builds its data from the context, and
 on a model and a seed of the scope no context the checker reaches has such a name
 (`SearchNamesUnprimed.of_scope`, in `Completeness.lean`, from `SearchConcrete.lean`). -/
-def SearchNamesUnprimed (registry : GRuleRegistry Sig)
+def SearchNamesUnprimed (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (D : CriteriaData Sig) (ctx₀ : Ctx Sig) : Prop :=
   ∀ (ctx : Ctx Sig) (memo : Memo Sig) (next : Supply)
     (m : Reduction Sig × List (Supply × Ctx Sig)), Reached registry D ctx₀ ctx →
@@ -965,7 +990,7 @@ def SearchNamesUnprimed (registry : GRuleRegistry Sig)
 with a prime at the contexts the checker reaches (`SearchNamesUnprimed`): every move
 the search takes is one the plan checker accepts, with the cases the pruning keeps
 (`mem_acceptedMoves_pruned`), from a supply that bounds the leaf (`SearchReachable.bounds`). -/
-theorem SearchReachable.reached {registry : GRuleRegistry Sig}
+theorem SearchReachable.reached {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig} {ctx₀ : Ctx Sig} (hs : SearchNamesUnprimed registry D ctx₀)
     {l : OpenLeaf Sig} (hl : SearchReachable registry D ctx₀ l) :
     Reached registry D ctx₀ l.ctx := by
@@ -988,7 +1013,8 @@ theorem SearchReachable.reached {registry : GRuleRegistry Sig}
 of the scope, and the data has no graph source, which the step tactics do not read: it checks
 `checkReductionR`, the checker from the context's ceilings, which bound it, which is the plan
 checker's where there is no graph source (`checkReductionFromG_of_nil`). -/
-theorem Reached.of_checkReductionR {registry : GRuleRegistry Sig} [RegistryEvidence registry]
+theorem Reached.of_checkReductionR {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    [RegistryEvidence registry]
     {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig}
     {r : Reduction Sig} {ctxs : List (Ctx Sig)} (hS : D.graphSources = [])
     (hctx : Reached registry D ctx₀ ctx)
@@ -1004,7 +1030,8 @@ theorem Reached.of_checkReductionR {registry : GRuleRegistry Sig} [RegistryEvide
 
 /-- **Action sources solve no premise**: a use at a premise is of a premise goal only
 (`GraphSource.useAtPremise?`). -/
-theorem graphPremiseCases?_of_actions {registry : GRuleRegistry Sig} [RegistryEvidence registry]
+theorem graphPremiseCases?_of_actions {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    [RegistryEvidence registry]
     {sources : List (GraphSource Sig)} (h : ∀ g ∈ sources, g.premise = none) (next : Supply)
     (ctx : Ctx Sig) (t : TimeMetaId) (l : Nat) :
     graphPremiseCases? registry sources next ctx t l = none := by
@@ -1018,7 +1045,8 @@ theorem graphPremiseCases?_of_actions {registry : GRuleRegistry Sig} [RegistryEv
 
 /-- **A table's graph sources solve no premise**: each is an action source
 (`SourceEntry.toGraphSource`, whose premise is `none`). -/
-theorem graphPremiseCases?_graphSources {registry : GRuleRegistry Sig} [RegistryEvidence registry]
+theorem graphPremiseCases?_graphSources {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    [RegistryEvidence registry]
     (table : List (SourceEntry Sig)) (next : Supply) (ctx : Ctx Sig) (t : TimeMetaId) (l : Nat) :
     graphPremiseCases? registry (SourceEntry.graphSources table) next ctx t l = none :=
   graphPremiseCases?_of_actions (fun g hg => by
@@ -1028,6 +1056,7 @@ theorem graphPremiseCases?_graphSources {registry : GRuleRegistry Sig} [Registry
 /-- **`solvePremise` of the plan checker reads no source**, where the data's graph sources are
 action sources (`graphPremiseCases?_of_actions`). -/
 theorem checkReductionFromG_solvePremise_of_actions {registry : GRuleRegistry Sig}
+    [RegistryCarrier registry]
     [RegistryEvidence registry] {D : CriteriaData Sig}
     (hD : ∀ g ∈ D.graphSources, g.premise = none) (next : Supply) (ctx : Ctx Sig)
     (t : TimeMetaId) (l : Nat) :
@@ -1040,7 +1069,8 @@ theorem checkReductionFromG_solvePremise_of_actions {registry : GRuleRegistry Si
 data's graph sources at the action (`graphActionCases?`), a `solvePremise` whose cases are those
 of the data's graph sources at the premise (`graphPremiseCases?`), or a reduction the checker over
 the traces the criteria keep accepts with the same cases (`checkReductionFromR`). -/
-theorem checkReductionFromG_cases {registry : GRuleRegistry Sig} [RegistryEvidence registry]
+theorem checkReductionFromG_cases {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    [RegistryEvidence registry]
     {D : CriteriaData Sig} {next : Supply} {ctx : Ctx Sig} {r : Reduction Sig}
     {cases : List (Supply × Ctx Sig)} (h : checkReductionFromG registry D next ctx r = some cases) :
     (∃ s A, r = .solveAction s A ∧
@@ -1079,7 +1109,8 @@ fact, `protoGoals`, `Theory/Constraint/Solver/Sources.hs`): the case `leaf` of a
 (`GraphSource.useAtPremise?`), where the check at the use holds (`GraphSource.appliesAt`), put in
 front of the context (`GraphSource.caseAt`).  What a case of `graphPremiseCases?` is
 (`graphPremiseCases?_imported`). -/
-def PremiseImported (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+def PremiseImported (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     (sources : List (GraphSource Sig)) (next : Supply) (ctx : Ctx Sig) (c : Supply × Ctx Sig) :
     Prop :=
   ∃ g ∈ sources, ∃ (n : Node Sig) (t : TimeMetaId) (l : Nat) (u : EntryUse Sig)
@@ -1089,7 +1120,8 @@ def PremiseImported (registry : GRuleRegistry Sig) [RegistryEvidence registry]
 
 /-- **A case of a list of graph sources at a premise** is a case of a premise source at its use
 (`PremiseImported`). -/
-theorem graphPremiseCases?_imported {registry : GRuleRegistry Sig} [RegistryEvidence registry]
+theorem graphPremiseCases?_imported {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    [RegistryEvidence registry]
     {sources : List (GraphSource Sig)} {next : Supply} {ctx : Ctx Sig} {t : TimeMetaId} {l : Nat}
     {cases : List (Supply × Ctx Sig)}
     (h : graphPremiseCases? registry sources next ctx t l = some cases) :
@@ -1152,6 +1184,7 @@ sources**: a `solveAction` whose cases are those of the data's graph sources at 
 the same cases (`checkReductionFromR`).  So every argument about the cases of the checker carries
 over to the plan checker's, with an arm for the cases of a graph source. -/
 theorem checkReductionFromG_cases_of_actions {registry : GRuleRegistry Sig}
+    [RegistryCarrier registry]
     [RegistryEvidence registry] {D : CriteriaData Sig}
     (hD : ∀ g ∈ D.graphSources, g.premise = none) {next : Supply} {ctx : Ctx Sig}
     {r : Reduction Sig} {cases : List (Supply × Ctx Sig)}
@@ -1180,7 +1213,8 @@ mutual
 bounds it, where the data of its reductions pass the shape tests of the scope
 (`LeafPlan.dataPasses`): each is a case of a reduction it accepts, case after case down the plan, and
 every case is bounded by its supply (`checkReductionFromG_bounds`). -/
-theorem checkLeafPlanFrom_reached {registry : GRuleRegistry Sig} [RegistryEvidence registry]
+theorem checkLeafPlanFrom_reached {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    [RegistryEvidence registry]
     {D : CriteriaData Sig} {ctx₀ : Ctx Sig} :
     ∀ (p : LeafPlan Sig) (next : Supply) (ctx : Ctx Sig) (leaves : List (Ctx Sig)),
       p.dataPasses ShapeTest.scope = true → next.Bounds ctx → checkLeafPlanFrom registry D next ctx p = some leaves →
@@ -1208,7 +1242,8 @@ theorem checkLeafPlanFrom_reached {registry : GRuleRegistry Sig} [RegistryEviden
           ⟨.step hctx hd.1 hnext hcs hc,
             checkReductionFromG_bounds registry D hnext hcs c hc⟩
 /-- Companion of `checkLeafPlanFrom_reached`: each case, with its sub-plan. -/
-theorem checkLeafPlanListFrom_reached {registry : GRuleRegistry Sig} [RegistryEvidence registry]
+theorem checkLeafPlanListFrom_reached {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    [RegistryEvidence registry]
     {D : CriteriaData Sig} {ctx₀ : Ctx Sig} :
     ∀ (cs : List (Supply × Ctx Sig)) (ps : List (LeafPlan Sig)) (leaves : List (Ctx Sig)),
       LeafPlan.dataPassesList ShapeTest.scope ps = true →
@@ -1240,7 +1275,8 @@ end
 /-- **The leaves of a plan the checker accepts at the seed are reached** (`checkLeafPlan`, from
 the seed's ceilings, which bound it), where the data of its reductions pass the shape tests of
 the scope. -/
-theorem checkLeafPlan_reached {registry : GRuleRegistry Sig} [RegistryEvidence registry]
+theorem checkLeafPlan_reached {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    [RegistryEvidence registry]
     {D : CriteriaData Sig} {ctx₀ : Ctx Sig} {p : LeafPlan Sig} {leaves : List (Ctx Sig)}
     (hd : p.dataPasses ShapeTest.scope = true) (h : checkLeafPlan registry D ctx₀ p = some leaves) :
     ∀ c ∈ leaves, Reached registry D ctx₀ c :=

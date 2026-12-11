@@ -119,7 +119,8 @@ private theorem consume_scan {R C S G : Type _} (rules : List R) (F : Nat → Bo
       cases b <;> simp
 
 /-- **A lineage link is a test against the facts the rules allow below `Lm`.** -/
-theorem lineageCoverCheck_eq_targets (registry : GRuleRegistry Sig) (Lm Lprev : GFactPattern Sig) :
+theorem lineageCoverCheck_eq_targets (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (Lm Lprev : GFactPattern Sig) :
     lineageCoverCheck registry Lm Lprev = targetsAdmit (coverTargets registry Lm) Lprev := by
   unfold lineageCoverCheck coverTargets
   refine cover_scan _ _ _ _ _ _ _ _ _ _ _ fun k hk => ?_
@@ -131,7 +132,8 @@ theorem lineageCoverCheck_eq_targets (registry : GRuleRegistry Sig) (Lm Lprev : 
 
 /-- **An action's consumption scan is a test against the facts the rules consume where they
 emit it.** -/
-theorem actionConsumesScan_eq_targets (registry : GRuleRegistry Sig) (A : GActionPattern Sig)
+theorem actionConsumesScan_eq_targets (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (A : GActionPattern Sig)
     (L : GFactPattern Sig) (off : Nat) :
     actionConsumesScan registry A L off = targetsAdmit (consumeTargets registry A off) L := by
   unfold actionConsumesScan consumeTargets
@@ -148,7 +150,8 @@ private theorem findSome?_const_none {α β : Type _} (l : List α) :
   | cons _ _ ih => simp [ih]
 
 /-- **`factChainToFrFast` returns `factChainToFr`'s chain.** -/
-theorem factChainToFrFast_eq (registry : GRuleRegistry Sig) (L : GFactPattern Sig)
+theorem factChainToFrFast_eq (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (L : GFactPattern Sig)
     (off fuel : Nat) :
     factChainToFrFast registry L off fuel = factChainToFr registry L off fuel := by
   induction fuel generalizing L with
@@ -168,7 +171,8 @@ theorem factChainToFrFast_eq (registry : GRuleRegistry Sig) (L : GFactPattern Si
       · simp [ih]
 
 /-- **`findChainCollisionFast` returns `findChainCollision`'s chain.** -/
-theorem findChainCollisionFast_eq (registry : GRuleRegistry Sig) (A B : GActionPattern Sig)
+theorem findChainCollisionFast_eq (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (A B : GActionPattern Sig)
     (off fuel : Nat) :
     findChainCollisionFast registry A B off fuel = findChainCollision registry A B off fuel := by
   unfold findChainCollisionFast findChainCollision

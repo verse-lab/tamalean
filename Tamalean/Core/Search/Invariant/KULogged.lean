@@ -169,7 +169,8 @@ theorem coerce_premise? {t w : Sig.GTermPattern} {l : Nat} :
 
 section Exploit
 
-variable (registry : GRuleRegistry Sig) [E : RegistryEvidence registry] {C : Ctx Sig}
+variable (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [E : RegistryEvidence registry] {C : Ctx Sig}
 
 /-- **The exploitation of a `KU` premise logs it before its node** (`exploitAt`), where the
 evidence says that every rule concluding a `KU` logs it. -/
@@ -303,7 +304,8 @@ normal-form conditions: the
 case renames the leaf's nodes, observations, orderings, edges and chains alike, and leaves out
 only constraints of the goal, renamed, which the using context has, an ordering in its expansion
 (`GraphSource.goalAt`). -/
-theorem kuLoggedIn_caseAt (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+theorem kuLoggedIn_caseAt (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     {g : GraphSource Sig} {next : Supply} {ctx : Ctx Sig} {u : EntryUse Sig} {leaf : Ctx Sig}
     (hgoal : g.goal.formulasSortsAndNormalB = true) (hgoalAt : g.goalAt registry ctx u = true)
     (hleaf : KUPremisesLogged T (leaf ++ g.goal)) :
@@ -343,7 +345,8 @@ logs it: a step and a recorded step log the `KU` premises of their node, and of 
 `isend` that exploits an `In` premise, before them; a `coerce` has no `KU` premise; a case of a
 graph source renames a leaf that keeps it with its goal behind it; every other piece adds no
 node. -/
-theorem kuLogged_keeps (registry : GRuleRegistry Sig) [E : RegistryEvidence registry]
+theorem kuLogged_keeps (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [E : RegistryEvidence registry]
     {sources : List (GraphSource Sig)} (hku : E.kuLogged = true)
     (ht : (kuLoggedInv T).OnSources sources) :
     ∀ p : Piece Sig, p.Keeps registry sources (kuLoggedInv T) := by
@@ -403,7 +406,8 @@ theorem substitute_ltIdx (T : GTheory Sig) (x : TermMetaId) (t : Sig.GTermPatter
 equations solves the defining equation, so it does not see the substitution, and solves the
 context's equations; the observations are substituted with the nodes, and the orderings, edges
 and chains are the context's. -/
-theorem kuPremisesLogged_substitute (registry : GRuleRegistry Sig) {ctx : Ctx Sig}
+theorem kuPremisesLogged_substitute (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    {ctx : Ctx Sig}
     {x : TermMetaId} {t : Sig.GTermPattern} {X : Ctx Sig}
     (hf : SubstituteFits registry ctx x t X) (hk : KUPremisesLogged T ctx) :
     KUPremisesLogged T (X ++ ctx.map (Constraint.substitute registry.theory x t)) := by
@@ -443,7 +447,7 @@ theorem kuLoggedInv_keptBySlots {T : GTheory Sig} : (kuLoggedInv T).KeptBySlots 
 
 /-- **The substitution of a definition keeps the invariant**, for every carrier: it keeps the
 defining equation, which every solution of the case solves (`kuPremisesLogged_substitute`). -/
-theorem kuLogged_rewrites (registry : GRuleRegistry Sig) :
+theorem kuLogged_rewrites (registry : GRuleRegistry Sig) [RegistryCarrier registry] :
     (kuLoggedInv registry.theory).Rewrites registry where
   substitute hf hk := holds_kuLoggedInv.mpr
     (kuPremisesLogged_substitute registry hf (holds_kuLoggedInv.mp hk))
@@ -470,7 +474,7 @@ theorem kuLogged_rewrites (registry : GRuleRegistry Sig) :
 /-- **Every replacement keeps the invariant**: it keeps every node, observation, ordering, edge
 and chain, and every solution of its equations solves those of its context
 (`ReplaceFits.solves`). -/
-theorem kuLogged_replaces (registry : GRuleRegistry Sig) :
+theorem kuLogged_replaces (registry : GRuleRegistry Sig) [RegistryCarrier registry] :
     (kuLoggedInv registry.theory).Replaces registry := ⟨fun hf h c hc => by
   rcases List.mem_append.mp hc with hc | hc
   · refine (kuLoggedInv registry.theory).off ?_

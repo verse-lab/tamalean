@@ -160,7 +160,8 @@ theorem coeff_self_of_not_headed {G : SymbolGroup Sig.toGTermSignature} {x : Sig
 /-- **What the checker reads off a pattern for the product split is sound**: at a valuation that
 realizes the context, in a group with an inverse and the coefficient law, the normal form of an
 atom it reads off `t` is an atom the split reads off the normal form of `t`. -/
-theorem splitPatternAtoms_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
+theorem splitPatternAtoms_sound (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
     {ctx : Ctx Sig} {tv : Sig.TermValuation} {iv : TimeValuation}
     {π : Nat → Nat → Option (Nat × Nat)} (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π)
     {G : SymbolGroup Sig.toGTermSignature} (hlaw : G.CoeffLaw registry.theory.normTerm)
@@ -308,7 +309,8 @@ theorem sum_eq_zero_of_all : ∀ l : List Int, (∀ y ∈ l, y = 0) → l.sum = 
 /-- **Every atom of an instance comes from a written atom**: where every atom written in `t` is
 an atom (`patternAtomsOk`), a term with a non-zero coefficient in the normal form of an instance
 that realizes the context is the normal form of an atom written in `t` with a non-zero count. -/
-theorem patternAtoms_cover (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
+theorem patternAtoms_cover (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
     {ctx : Ctx Sig} {tv : Sig.TermValuation} {iv : TimeValuation}
     {π : Nat → Nat → Option (Nat × Nat)} (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π)
     {G : SymbolGroup Sig.toGTermSignature} (hlaw : G.CoeffLaw registry.theory.normTerm)

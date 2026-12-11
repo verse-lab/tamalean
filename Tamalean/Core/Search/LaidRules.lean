@@ -40,7 +40,8 @@ namespace Tamalean.Core.Refutation.SolvedForm
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
 open Tamalean.Core.Refutation.Search Tamalean.Core.Witness
 
-variable {Sig : GProtocolSignature} {registry : GRuleRegistry Sig} {X : Ctx Sig}
+variable {Sig : GProtocolSignature} {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {X : Ctx Sig}
   {cert : Certificate Sig}
 
 /-! ## Rules and steps -/

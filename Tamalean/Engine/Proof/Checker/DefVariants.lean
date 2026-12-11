@@ -91,7 +91,8 @@ already would read `?y` as `?x`'s value, through the definition `?y ↦ ?x` that
 `?x = ?y` gives, and the case, which keeps `?x`'s definition and not that equation, would no longer
 relate `?y` to `?x`.  The new metavariables are from the context's supply, and above the resolved
 application's, as those of `variants t ?x` are. -/
-def checkDefVariantsReduction (registry : GRuleRegistry Sig) (next : Supply) (ctx : Ctx Sig)
+def checkDefVariantsReduction (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (next : Supply) (ctx : Ctx Sig)
     (x : TermMetaId) (t : Sig.GTermPattern) : Option (List (Supply × Ctx Sig)) :=
   let r : Sig.GTermPattern := .metaVar x
   if ctx.any (isEquationOf t r) then
@@ -142,7 +143,8 @@ resolves to an application `f(args)` of a symbol with a table of variants in the
 (`GTheory.variants`): one case per variant that is not pruned (`variantPruned`), the context with
 the condition replaced by the case of the variant (`sortVariantBranch`).  The new metavariables
 are from the context's supply, and above the resolved application's. -/
-def checkSortVariantsReduction (registry : GRuleRegistry Sig) (next : Supply) (ctx : Ctx Sig)
+def checkSortVariantsReduction (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (next : Supply) (ctx : Ctx Sig)
     (c : GTermCondition Sig.toGTermSignature) : Option (List (Supply × Ctx Sig)) :=
   let t := condPattern c
   if ctx.contains (Constraint.termCondition c) then

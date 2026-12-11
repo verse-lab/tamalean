@@ -469,7 +469,8 @@ theorem atomEquiv_sound (T : GTheory Sig) (dt : GDetailedTrace Sig) (tv : Sig.Te
       rw [hp', hq']
       exact ⟨Eq.symm, Eq.symm⟩
 
-theorem theoryClash_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
+theorem theoryClash_sound (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
     (ctx : Ctx Sig) (h : theoryClash registry ctx = true)
     (hreal : CtxRealized registry dt ctx) : False := by
   simp only [theoryClash, Bool.or_eq_true] at h
@@ -479,7 +480,8 @@ theorem theoryClash_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Si
   · exact sortedClash_sound registry ctx h hreal
   · exact atomDistinctClash_sound registry ctx h hreal
 
-theorem refutedIn_sound (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
+theorem refutedIn_sound (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (dt : GDetailedTrace Sig)
     (tv : Sig.TermValuation) (iv : TimeValuation) {defs : List (TermMetaId × Sig.GTermPattern)}
     {n : Nat} {ctx : Ctx Sig}
     (hdefs : ∀ d ∈ defs,
@@ -607,7 +609,7 @@ theorem mem_freeTimeMetas_canonTEqAll : ∀ {φ : NNFFormula Sig} {y : TimeMetaI
   | .tt, _, h | .ff, _, h => h
 
 /-- **The checker gives every instance a residual.** -/
-theorem instantiateE_isSome (registry : GRuleRegistry Sig)
+theorem instantiateE_isSome (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (defs : List (TermMetaId × Sig.GTermPattern)) (n : Nat) (ctx : Ctx Sig) (φ : NNFFormula Sig)
     (σb : Bindings Sig) (ρb : List (TimeMetaId × TimeMetaId)) :
     ∃ ψ, instantiateE registry defs n ctx φ σb ρb = some ψ :=
@@ -615,7 +617,8 @@ theorem instantiateE_isSome (registry : GRuleRegistry Sig)
 
 /-- **Soundness of an instantiation**: where the context and `φ` hold, so does the residual,
 under the same valuations. -/
-theorem instantiateE_sound (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
+theorem instantiateE_sound (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (dt : GDetailedTrace Sig)
     {defs : List (TermMetaId × Sig.GTermPattern)} {n : Nat} {ctx : Ctx Sig}
     {φ ψ : NNFFormula Sig} {σb : Bindings Sig} {ρb : List (TimeMetaId × TimeMetaId)}
     (h : instantiateE registry defs n ctx φ σb ρb = some ψ)
@@ -686,7 +689,8 @@ theorem instantiateE_sound (registry : GRuleRegistry Sig) (dt : GDetailedTrace S
 
 /-- **Opening a time existential whole, extending the valuation**: its body, with the bound slot
 renamed to the new one, which takes the witness. -/
-theorem openExistsGeneral_extends (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
+theorem openExistsGeneral_extends (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
     {next : Supply} {ctx : Ctx Sig} {bound : TimeMetaId} {body : NNFFormula Sig}
     {cases : List (Supply × Ctx Sig)}
     (hm : Constraint.formula (.exT bound body) ∈ ctx)

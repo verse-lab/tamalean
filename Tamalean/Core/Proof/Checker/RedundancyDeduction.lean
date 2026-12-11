@@ -413,7 +413,7 @@ end Outside
 
 section Steps
 
-variable (registry : GRuleRegistry Sig)
+variable (registry : GRuleRegistry Sig) [RegistryCarrier registry]
 
 /-- `d_g_i(args)`, as a step: `KD` of the `i`-th of `args` and `KU` of the others. -/
 def deconstructionStep (g : Sig.FunSym) (i : Nat) (hg : Sig.isDestructor g = false)
@@ -527,7 +527,7 @@ end Steps
 
 section Extend
 
-variable (registry : GRuleRegistry Sig) (D : TheoryDeduction Sig)
+variable (registry : GRuleRegistry Sig) [RegistryCarrier registry] (D : TheoryDeduction Sig)
 
 /-- **The block `blk` extends the run `acc`**, which ends in `t`, to `t'`: it runs from `t`,
 only adds facts, logs only `KU`, and with it the run still meets the criterion. -/
@@ -582,7 +582,8 @@ theorem Extends.coerce (hco : AttackerRules.coerce Sig ∈ registry.rules)
   exact absurd hb coerce_ne_kdTheoryRule
 
 /-- `coerce v`, unless a step of `acc` concluded `KU v`. -/
-def coerceTo (registry : GRuleRegistry Sig) (acc : GDetailedTrace Sig) (v : Sig.GTerm) :
+def coerceTo (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (acc : GDetailedTrace Sig) (v : Sig.GTerm) :
     GDetailedTrace Sig :=
   if kuConcludedIn acc v then [] else [coerceStep registry v]
 
@@ -746,7 +747,7 @@ theorem DerivedOnce.appendNew {acc : GDetailedTrace Sig} (h : DerivedOnce acc)
 
 section Run
 
-variable {registry : GRuleRegistry Sig}
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
 
 /-- **The block still runs**: what is appended runs from the run's end, to a state that offers
 at least what the whole block leads to. -/
@@ -798,7 +799,8 @@ theorem kuFreeLabels_eq_nil_of_silent {dt : GDetailedTrace Sig}
 end Once
 
 /-- A persistent fact of the state a prefix of a run reaches is in the state the run reaches. -/
-theorem GSteps.persistent_of_take {registry : GRuleRegistry Sig} {acc : GDetailedTrace Sig}
+theorem GSteps.persistent_of_take {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {acc : GDetailedTrace Sig}
     {t : GState Sig} (hacc : GSteps registry initialState acc t) {j : Nat} {s₁ : GState Sig}
     (hpre : GSteps registry initialState (acc.take j) s₁) {f : GFact Sig}
     (hf : f ∈ s₁.persistent) (hp : f.isPersistent = true) : f ∈ t.persistent := by
@@ -810,7 +812,8 @@ theorem GSteps.persistent_of_take {registry : GRuleRegistry Sig} {acc : GDetaile
 
 section KuOnly
 
-variable {registry : GRuleRegistry Sig} (hn : NormalConstruction.Requirements registry)
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    (hn : NormalConstruction.Requirements registry)
 include hn
 
 /-- **A term known only by construction** (`KU` of it is in the state, `KD` of it is not) is a
@@ -925,7 +928,8 @@ end KuOnly
 criterion's elimination.  From a run that meets the criterion and derives nothing twice, in
 which the normal arguments of an application of a theory symbol are known and the application's
 normal form is not, `block` extends the run to one in which it is. -/
-structure TheoryClosure (registry : GRuleRegistry Sig) (D : TheoryDeduction Sig) where
+structure TheoryClosure (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : TheoryDeduction Sig) where
   /-- The block, from the run so far, the symbol and its normal arguments. -/
   block : GDetailedTrace Sig → Sig.FunSym → List Sig.GTerm → GDetailedTrace Sig
   spec : ∀ {acc : GDetailedTrace Sig} {t : GState Sig} {g : Sig.FunSym} {args : List Sig.GTerm},
@@ -947,7 +951,8 @@ level down, and the walk is closed from `q`.  A carrier known only by constructi
 from its arguments by its head's rule, so the conclusion's term is known, or the covering rule
 concludes it from an argument the attacker has as `KD`.  It is `DeconstructionFirst.walkClosed`
 for a normalizer that is argument-wise on the path only. -/
-def walkOk (registry : GRuleRegistry Sig) (inT : Sig.FunSym → Bool) (ρ : Sig.GTermPattern) :
+def walkOk (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (inT : Sig.FunSym → Bool) (ρ : Sig.GTermPattern) :
     Nat → Sig.GTermPattern → List Sig.GTermPattern → Bool
   | 0, _, _ => false
   | n + 1, p, keys =>
@@ -969,7 +974,8 @@ def walkOk (registry : GRuleRegistry Sig) (inT : Sig.FunSym → Bool) (ρ : Sig.
       | _ => false
 
 /-- One level of a closed walk. -/
-theorem walkOk_succ {registry : GRuleRegistry Sig} {inT : Sig.FunSym → Bool}
+theorem walkOk_succ {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {inT : Sig.FunSym → Bool}
     {ρ p : Sig.GTermPattern} {n : Nat} {keys : List Sig.GTermPattern}
     (h : walkOk registry inT ρ (n + 1) p keys = true) :
     ∃ f cs i q, p = .func f cs ∧ registry.theory.argwise f = true ∧
@@ -1005,7 +1011,7 @@ theorem walkOk_succ {registry : GRuleRegistry Sig} {inT : Sig.FunSym → Bool}
 a destruction that concludes its own `KD` premise (which the criterion's elimination keeps where
 the run has the premise as `KD`, and skips where it has it as `KU`: the conclusion is then known),
 a deconstruction rule of a theory symbol, or a destruction whose walk is closed. -/
-def readerOkB (registry : GRuleRegistry Sig) (inT : Sig.FunSym → Bool)
+def readerOkB (registry : GRuleRegistry Sig) [RegistryCarrier registry] (inT : Sig.FunSym → Bool)
     (lr : GLawfulProtocolRule Sig) : Bool :=
   !readsKD lr.rule || decide (lr = AttackerRules.coerce Sig) ||
     decide (lr = AttackerRules.iequality Sig) ||
@@ -1020,7 +1026,8 @@ normal deduction run: each says of a rule, or of patterns, that no instance pass
 `D`, under every valuation that values the terms `sorted` accepts as fresh names or public
 constants (the terms a context sorts are such).  Data, with the proofs that it is sound; a
 theory that tests nothing supplies `PatternTests.none`. -/
-structure PatternTests (registry : GRuleRegistry Sig) (D : TheoryDeduction Sig) where
+structure PatternTests (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : TheoryDeduction Sig) where
   /-- The deconstruction rule of the symbol at this position has no admitted instance. -/
   never : Sig.FunSym → Nat → Bool
   /-- No instance of the pattern is admitted as the `KD` premise of the deconstruction rule of
@@ -1050,7 +1057,8 @@ structure PatternTests (registry : GRuleRegistry Sig) (D : TheoryDeduction Sig) 
       registry.theory.normTerm (.func g args) ≠ registry.theory.normTerm (p.eval tv)
 
 /-- The tests that accept nothing. -/
-def PatternTests.none (registry : GRuleRegistry Sig) (D : TheoryDeduction Sig) :
+def PatternTests.none (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : TheoryDeduction Sig) :
     PatternTests registry D where
   never := constFalse₂
   unadmitted := constFalse₄
@@ -1085,7 +1093,7 @@ def PatternTests.none (registry : GRuleRegistry Sig) (D : TheoryDeduction Sig) :
   of AC factors (`irreducibleACAt`): its normal form is its canonical arrangement
   (`GTheory.acCanon`), whose construction nodes the checker marks irreducible up to that
   arrangement (`Constraint.irreducibleAC`); none by default. -/
-structure Requirements (registry : GRuleRegistry Sig) : Type where
+structure Requirements (registry : GRuleRegistry Sig) [RegistryCarrier registry] : Type where
   deduction : TheoryDeduction Sig
   split : ∃ axioms ps thys, ProtocolSplit registry axioms ps thys
   ok : NormalConstruction.okB registry deduction.inT = true
@@ -1118,7 +1126,7 @@ structure Requirements (registry : GRuleRegistry Sig) : Type where
 
 namespace Requirements
 
-variable {registry : GRuleRegistry Sig} (hr : Requirements registry)
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry] (hr : Requirements registry)
 
 /-- Normal construction's requirements, for the theory's symbols. -/
 def normal : NormalConstruction.Requirements registry :=

@@ -264,7 +264,7 @@ end Laws
 
 namespace DeductionRequirements
 
-variable {registry : GRuleRegistry Sig} {xr zr : Sig.FunSym}
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry] {xr zr : Sig.FunSym}
   (C : DeductionRequirements registry xr zr)
 
 /-- **An application of a symbol of xor that is its own normal form is a normal application**

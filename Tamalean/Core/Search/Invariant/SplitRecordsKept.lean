@@ -261,13 +261,15 @@ theorem _root_.Tamalean.Core.Refutation.Checker.Constraint.mem_termMetas_of_mem_
 
 section Context
 
-variable {registry : GRuleRegistry Sig} {C X : Ctx Sig} {x : TermMetaId} {t : Sig.GTermPattern}
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {C X : Ctx Sig} {x : TermMetaId} {t : Sig.GTermPattern}
 
 /-- **The context the substitution of `t` for `?x` writes** (`Rewritten.substitute`): the
 definition in front where the context has it only below symbols, each constraint with `?x`
 replaced as the checker writes it, then without the defining equation where nothing else reads
 `?x`. -/
-abbrev substCtx (registry : GRuleRegistry Sig) (C X : Ctx Sig) (x : TermMetaId)
+abbrev substCtx (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (C X : Ctx Sig) (x : TermMetaId)
     (t : Sig.GTermPattern) : Ctx Sig :=
   dropDefinition x t (X.map (Constraint.toNormal registry.theory) ++
     C.map (Constraint.substituteNormal registry.theory x t))
@@ -446,7 +448,8 @@ theorem JoinedBy.congr' {T : GTheory Sig} {G : List (Sig.GTermPattern × Sig.GTe
 
 section Record
 
-variable {registry : GRuleRegistry Sig} {C X : Ctx Sig} {x : TermMetaId} {t : Sig.GTermPattern}
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {C X : Ctx Sig} {x : TermMetaId} {t : Sig.GTermPattern}
 
 /-- **The substitution reads `?x` and the metavariables of `t` off a constraint of the
 context.** -/
@@ -729,7 +732,8 @@ end Record
 
 /-- **The case of the substitution move is the context the substitution writes**
 (`checkSubstituteReduction_cases`). -/
-theorem substitute_case {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {l : OpenLeaf Sig}
+theorem substitute_case {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig} {l : OpenLeaf Sig}
     {x : TermMetaId} {t : Sig.GTermPattern} {pos : Nat} {cs : List (Supply × Ctx Sig)}
     {c : Supply × Ctx Sig} (hmove : SearchMove registry D l (.substitute x t pos, cs))
     (hc : c ∈ cs) :
@@ -757,7 +761,8 @@ theorem substitute_case {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {l
 /-- **The substitution move keeps every recorded split, each rewritten**, where a case of a move
 brings in no metavariable of a recorded split that its context does not have free
 (`SplitMoves.fresh`). -/
-theorem SplitMoves.substitute_of_fresh {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem SplitMoves.substitute_of_fresh {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     {ctx₀ : Ctx Sig}
     (hfresh : ∀ {l : OpenLeaf Sig} {r : Reduction Sig} {cs : List (Supply × Ctx Sig)}
       {c : Supply × Ctx Sig}, SearchReachable registry D ctx₀ l →
@@ -847,7 +852,7 @@ theorem isEquationOf_irreducible (l r p : Sig.GTermPattern) :
 
 section Replacements
 
-variable {registry : GRuleRegistry Sig} {next : Supply} {ctx : Ctx Sig}
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry] {next : Supply} {ctx : Ctx Sig}
   {cases : List (Supply × Ctx Sig)} {c : Supply × Ctx Sig}
   {ps : List (Sig.GTermPattern × Sig.GTermPattern)}
 
@@ -1029,7 +1034,8 @@ end Replacements
 /-- **A case of a reduction that replaces constraints of its context keeps every recorded split**,
 where a case of a move brings in no metavariable of a recorded split that its context does not
 have free (`SplitMoves.fresh`): the five replacements (`Reduction.isReplacement`). -/
-theorem SplitMoves.replace_of_fresh {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem SplitMoves.replace_of_fresh {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     {ctx₀ : Ctx Sig} (ht : TableLaws registry)
     (hfresh : ∀ {l : OpenLeaf Sig} {r : Reduction Sig} {cs : List (Supply × Ctx Sig)}
       {c : Supply × Ctx Sig}, SearchReachable registry D ctx₀ l →
@@ -1068,7 +1074,8 @@ theorem SplitMoves.replace_of_fresh {registry : GRuleRegistry Sig} {D : Criteria
 /-- **The moves keep the recorded splits where they bring in no metavariable of one that their
 context does not have free**: the substitution (`SplitMoves.substitute_of_fresh`) and the
 replacements (`SplitMoves.replace_of_fresh`) are proved from `SplitMoves.fresh`. -/
-theorem SplitMoves.of_fresh {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem SplitMoves.of_fresh {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     {ctx₀ : Ctx Sig} (ht : TableLaws registry)
     (hfresh : ∀ {l : OpenLeaf Sig} {r : Reduction Sig} {cs : List (Supply × Ctx Sig)}
       {c : Supply × Ctx Sig}, SearchReachable registry D ctx₀ l →
@@ -1081,7 +1088,8 @@ theorem SplitMoves.of_fresh {registry : GRuleRegistry Sig} {D : CriteriaData Sig
 metavariable of a recorded split that its context does not have free** (`SplitMoves.fresh`): the
 substitution and the replacements keep them (`SplitMoves.of_fresh`), and every other move by the
 proofs of `SearchReachable.splitsHeld`. -/
-theorem SearchReachable.splitsHeld_of_fresh {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem SearchReachable.splitsHeld_of_fresh {registry : GRuleRegistry Sig}
+    [RegistryCarrier registry] {D : CriteriaData Sig}
     {ctx₀ : Ctx Sig} (ht : TableLaws registry) (hs : SearchNamesUnprimed registry D ctx₀)
     (hfresh : ∀ {l : OpenLeaf Sig} {r : Reduction Sig} {cs : List (Supply × Ctx Sig)}
       {c : Supply × Ctx Sig}, SearchReachable registry D ctx₀ l →

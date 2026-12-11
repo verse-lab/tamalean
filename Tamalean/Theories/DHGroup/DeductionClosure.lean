@@ -54,7 +54,7 @@ variable {Sig : GProtocolSignature}
   decided by the kernel);
 * every rule that reads `KD` is `coerce`, the equality check, a deconstruction rule of a theory
   symbol, or a destruction whose walk is closed (`readers`, decided by the kernel). -/
-structure DeductionRequirements (registry : GRuleRegistry Sig)
+structure DeductionRequirements (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (S : Symbols Sig.toGTermSignature) : Type where
   normal : NormalConstruction.Requirements registry
   factors : FactorRestricted registry S
@@ -83,7 +83,8 @@ what they do is proved below for the registries with the requirements. -/
 
 section Blocks
 
-variable (registry : GRuleRegistry Sig) {S : Symbols Sig.toGTermSignature} (K : Constructors S)
+variable (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    {S : Symbols Sig.toGTermSignature} (K : Constructors S)
 
 /-- `ku_mult(a, b)`. -/
 def kuMult (a b : Sig.GTerm) : GStep Sig := kuStep registry S.mult K.mult [a, b]
@@ -199,7 +200,8 @@ end Blocks
 
 namespace DeductionRequirements
 
-variable {registry : GRuleRegistry Sig} {S : Symbols Sig.toGTermSignature}
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {S : Symbols Sig.toGTermSignature}
   (C : DeductionRequirements registry S)
 
 /-- The theory's tests, for the registry's theory symbols. -/

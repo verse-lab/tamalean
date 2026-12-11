@@ -164,7 +164,7 @@ theorem decidesB_of_mem_peel_disjuncts {φ : NNFFormula Sig}
 
 /-- **The residual of an instance of a decided formula is decided**: a disjunction of instances
 of disjuncts of its body, with their binders renamed apart where one would capture. -/
-theorem instantiateE_decided {registry : GRuleRegistry Sig}
+theorem instantiateE_decided {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {defs : List (TermMetaId × Sig.GTermPattern)} {n : Nat} {ctx : Ctx Sig}
     {φ ψ : NNFFormula Sig}
     {σb : Bindings Sig} {ρb : List (TimeMetaId × TimeMetaId)}
@@ -221,7 +221,8 @@ theorem decidedOK_subst {φ : NNFFormula Sig} {σ : TermMetaId → Sig.GTermPatt
 /-- **Every piece keeps the invariant**: a conjunct or a disjunct of a decided formula is decided,
 and so is the body of an existential, through a capture-free substitution, and the residual of an
 instance; a case of a graph source renames a leaf that keeps it. -/
-theorem decided_keeps (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+theorem decided_keeps (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     {sources : List (GraphSource Sig)} (ht : (decidedInv registry.theory adj).OnSources sources) :
     ∀ p : Piece Sig, p.Keeps registry sources (decidedInv registry.theory adj) :=
   LocalInv.ofFormulas_keeps registry
@@ -240,7 +241,7 @@ theorem decided_keeps (registry : GRuleRegistry Sig) [RegistryEvidence registry]
 
 /-- **The substitution of a definition keeps the invariant**, for every carrier: it substitutes
 into a formula only where that is capture-free (`decidedOK_subst`). -/
-theorem decided_rewrites (registry : GRuleRegistry Sig) :
+theorem decided_rewrites (registry : GRuleRegistry Sig) [RegistryCarrier registry] :
     (decidedInv registry.theory adj).RewritesWhere registry (shapeInv ShapeTest.scope) :=
   LocalInv.ofFormulas_rewritesWhere registry decidedOK_subst
 

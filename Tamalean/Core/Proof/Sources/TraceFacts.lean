@@ -26,7 +26,8 @@ variable {π : Nat → Nat → Option (Nat × Nat)}
 open Refutation.Checker
 
 /-- A ground fact is available in a reachable prefix strictly below `bound`. -/
-@[expose] def ReachableFactBefore (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
+@[expose] def ReachableFactBefore (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (dt : GDetailedTrace Sig)
     (bound : Nat) (fact : GFact Sig) : Prop :=
   ∃ i, i < bound ∧ ∃ state, GSteps registry initialState (dt.take i) state ∧
     registry.theory.normFact fact ∈ state
@@ -34,7 +35,8 @@ open Refutation.Checker
 /-- **The node of a building step, its side conditions and its actions hold** at the step at the
 node's slot, which fires the node's rule: the node by its rule and its instance, a side condition
 and an action by the substitution lemma (`node_side`, `node_action`). -/
-theorem nodeBody_holds_of_builtBefore {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
+theorem nodeBody_holds_of_builtBefore {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
     {tv : Sig.TermValuation} {iv : TimeValuation} {n : Node Sig} {s : TimeMetaId} {p : Nat}
     (hp : p < dt.length) (hs : iv s = p) (hT : (dt[p]'hp).theory = registry.theory)
     (hside : (dt[p]'hp).sideConditionsHold) (hrule : (dt[p]'hp).lawfulRule = n.rule)
@@ -69,7 +71,8 @@ conclusion that does not clash with `F` (`GRuleRegistry.rawSources`), cover it
 valid trace, a step concluding a fact matching `F` fired one of `rules`.  This is
 the completeness contract a covering search relies on — and the soundness
 obligation a refinement must discharge. -/
-def GRuleRegistry.SourcesCovered (registry : GRuleRegistry Sig) (F : GFactPattern Sig)
+def GRuleRegistry.SourcesCovered (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (F : GFactPattern Sig)
     (rules : List (GLawfulProtocolRule Sig)) : Prop :=
   ∀ {dt : GDetailedTrace Sig}, registry.DetailedTraces dt →
     ∀ {k : Nat} (hk : k < dt.length), ∀ {qv : Sig.TermValuation},
@@ -78,20 +81,23 @@ def GRuleRegistry.SourcesCovered (registry : GRuleRegistry Sig) (F : GFactPatter
 
 /-- A **covering set of sources** for a fact pattern `F`: a list of rules.  Its certificate is
 `Sources.Sound`. -/
-structure Sources (registry : GRuleRegistry Sig) (F : GFactPattern Sig) where
+structure Sources (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (F : GFactPattern Sig) where
   /-- The covering rules. -/
   rules : List (GLawfulProtocolRule Sig)
 
 /-- **Auto-computed raw sources** (over-approximation): every registry rule with a
 conclusion that does not `clash` `F` (sound by `rawSources_sound`). -/
-@[expose] def GRuleRegistry.rawSources (registry : GRuleRegistry Sig) (F : GFactPattern Sig) :
+@[expose] def GRuleRegistry.rawSources (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (F : GFactPattern Sig) :
     Sources registry F where
   rules := registry.rules.filter fun lr =>
     lr.rule.conclusions.any fun fp => !registry.theory.clashFact fp F
 
 /-- **The certificate of a source set**: its rules are registry rules that cover every producer
 of an `F`-match (`SourcesCovered`), and its refinement, if any, is sound. -/
-structure Sources.Sound {registry : GRuleRegistry Sig} {F : GFactPattern Sig}
+structure Sources.Sound {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {F : GFactPattern Sig}
     (S : Sources registry F) : Prop where
   /-- The rules are genuine registry rules. -/
   subset : S.rules ⊆ registry.rules
@@ -101,7 +107,8 @@ structure Sources.Sound {registry : GRuleRegistry Sig} {F : GFactPattern Sig}
 /-- **The raw sources are sound.**  A step concluding an `F`-match has a non-`clash`ing
 conclusion (`clash_sound`) and fires a registered rule (`rule_mem_of_mem`), so it lands in the
 filter — hence `complete`. -/
-theorem GRuleRegistry.rawSources_sound (registry : GRuleRegistry Sig) (F : GFactPattern Sig) :
+theorem GRuleRegistry.rawSources_sound (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (F : GFactPattern Sig) :
     (registry.rawSources F).Sound where
   subset := fun _ ha => (List.mem_filter.mp ha).1
   complete := by
@@ -126,7 +133,8 @@ available before it — the recursion target for the next covering step.  Combin
 `fact_origin`, `Sources.Sound.complete`, and `GTransition.premise_avail`.  The side
 conditions are what let an *impossible* source be ruled out (e.g. `pub`'s
 `isConst` cannot hold for a fresh secret). -/
-theorem Sources.producer {registry : GRuleRegistry Sig} {F : GFactPattern Sig}
+theorem Sources.producer {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {F : GFactPattern Sig}
     (S : Sources registry F) (hS : S.Sound) {dt : GDetailedTrace Sig}
     (htr : registry.DetailedTraces dt)
     {i : Nat} {s₁ : GState Sig} (hpre : GSteps registry initialState (dt.take i) s₁)
@@ -144,7 +152,8 @@ theorem Sources.producer {registry : GRuleRegistry Sig} {F : GFactPattern Sig}
 /-- A fact whose covering sources are **empty** is never produced — hence never in
 any reachable state.  (The base/impossible leaf of a covering search; e.g. a `KU`
 goal all of whose sources `clash`.) -/
-theorem Sources.unreachable_of_empty {registry : GRuleRegistry Sig} {F : GFactPattern Sig}
+theorem Sources.unreachable_of_empty {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {F : GFactPattern Sig}
     (S : Sources registry F) (hS : S.Sound) (hempty : S.rules = []) {dt : GDetailedTrace Sig}
     (htr : registry.DetailedTraces dt) {i : Nat} {s₁ : GState Sig}
     (hpre : GSteps registry initialState (dt.take i) s₁) {qv : Sig.TermValuation}

@@ -62,7 +62,8 @@ front, and under a valuation of it every constraint means what its substitute me
 case dropped the equation, `?x` is given the value of `t` (`dropDefinition_realizes`), the one
 change of the term valuation; a replacement keeps every constraint of the context it does not drop,
 and implies those it drops, which are equations and sort conditions (`ReplaceFits.realizes`). -/
-theorem ReductionCase.realizes {registry : GRuleRegistry Sig} [RegistryEvidence registry]
+theorem ReductionCase.realizes {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    [RegistryEvidence registry]
     {sources : List (GraphSource Sig)} {next : Supply} {ctx : Ctx Sig} {c : Supply × Ctx Sig}
     (h : ReductionCase registry sources next ctx c) {dt : GDetailedTrace Sig}
     {tv : Sig.TermValuation} {iv : TimeValuation} {π : Nat → Nat → Option (Nat × Nat)}
@@ -117,7 +118,8 @@ positions**, under the same valuations and provider assignment: pieces go in fro
 the substitution leaves a last position as it is, the renaming of a slot renames it next to the
 equation of the two slots, which the case keeps, and a replacement drops only equations and sort
 conditions (`ReplaceFits.dropped`). -/
-theorem ReductionCase.last_holds {registry : GRuleRegistry Sig} [RegistryEvidence registry]
+theorem ReductionCase.last_holds {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    [RegistryEvidence registry]
     {sources : List (GraphSource Sig)} {next : Supply} {ctx : Ctx Sig} {c : Supply × Ctx Sig}
     (h : ReductionCase registry sources next ctx c) {dt : GDetailedTrace Sig}
     {tv : Sig.TermValuation} {iv : TimeValuation} {π : Nat → Nat → Option (Nat × Nat)}
@@ -144,7 +146,8 @@ theorem ReductionCase.last_holds {registry : GRuleRegistry Sig} [RegistryEvidenc
 
 /-- **A case of a premise source contains its context**: it is the source's case put in front of
 it (`GraphSource.caseAt`). -/
-theorem PremiseImported.mem {registry : GRuleRegistry Sig} [RegistryEvidence registry]
+theorem PremiseImported.mem {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    [RegistryEvidence registry]
     {sources : List (GraphSource Sig)} {next : Supply} {ctx : Ctx Sig} {c : Supply × Ctx Sig}
     (h : PremiseImported registry sources next ctx c) {d : Constraint Sig} (hd : d ∈ ctx) :
     d ∈ c.2 := by
@@ -154,7 +157,8 @@ theorem PremiseImported.mem {registry : GRuleRegistry Sig} [RegistryEvidence reg
 /-- **A realization of a case of a reduction realizes its context**, its last positions aside: a
 case of the framework (`ReductionCase.realizes`), or a marking, which puts its condition in front
 of the context. -/
-theorem CaseOf.realizes {registry : GRuleRegistry Sig} [RegistryEvidence registry]
+theorem CaseOf.realizes {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    [RegistryEvidence registry]
     {sources : List (GraphSource Sig)} {next : Supply} {ctx : Ctx Sig} {r : Reduction Sig}
     {c : Supply × Ctx Sig} (h : CaseOf registry sources next ctx r c) {dt : GDetailedTrace Sig}
     {tv : Sig.TermValuation} {iv : TimeValuation} {π : Nat → Nat → Option (Nat × Nat)}
@@ -170,7 +174,8 @@ and provider assignment, the term valuation changed where a substitution dropped
 case of the framework, its last positions aside (`ReductionCase.realizes`) and they
 (`ReductionCase.last_holds`), which read no term, or a marking, which puts its condition in
 front. -/
-theorem CaseOf.realizes_all {registry : GRuleRegistry Sig} [RegistryEvidence registry]
+theorem CaseOf.realizes_all {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    [RegistryEvidence registry]
     {sources : List (GraphSource Sig)} {next : Supply} {ctx : Ctx Sig} {r : Reduction Sig}
     {c : Supply × Ctx Sig} (h : CaseOf registry sources next ctx r c) {dt : GDetailedTrace Sig}
     {tv : Sig.TermValuation} {iv : TimeValuation} {π : Nat → Nat → Option (Nat × Nat)}
@@ -200,7 +205,8 @@ contains its context (`PremiseImported.mem`), where the tables of variants have 
 (`TableLaws`), over every carrier: a constraint in normal form holds where the constraint does
 (`Constraint.holds_toNormal`).  The trace read off a solved leaf realizes the leaf so: it need not
 end at the leaf's last position, which only the step case of an induction has. -/
-theorem Reached.holds_seed_withoutLast {registry : GRuleRegistry Sig} [RegistryEvidence registry]
+theorem Reached.holds_seed_withoutLast {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    [RegistryEvidence registry]
     {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig} (ht : TableLaws registry)
     (h : Reached registry D ctx₀ ctx)
     {dt : GDetailedTrace Sig}
@@ -219,7 +225,8 @@ theorem Reached.holds_seed_withoutLast {registry : GRuleRegistry Sig} [RegistryE
 valuation and provider assignment, the term valuation changed where a substitution dropped a
 definition: every case of a reduction realizes its context so (`CaseOf.realizes_all`), and a case
 of a premise source contains its context (`PremiseImported.mem`). -/
-theorem Reached.holds_seed {registry : GRuleRegistry Sig} [RegistryEvidence registry]
+theorem Reached.holds_seed {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    [RegistryEvidence registry]
     {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig} (ht : TableLaws registry)
     (h : Reached registry D ctx₀ ctx)
     {dt : GDetailedTrace Sig}

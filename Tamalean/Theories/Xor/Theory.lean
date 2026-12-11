@@ -4,7 +4,7 @@ public import Tamalean.Theories.Xor.NormalizeSpec
 import Tamalean.Core.Normalized.ModuloTheorySound
 import Tamalean.Core.Theory.RTheoryFreshSound
 public import Tamalean.Core.Theory.RTheorySound
-public import Tamalean.Engine.Normalized.ModuloTheory
+public import Tamalean.Engine.Normalized.LawfulCarrier
 public import Mathlib.Data.Finset.Basic
 
 public section
@@ -27,7 +27,8 @@ namespace Tamalean.Theories.Xor
   GTheory.ofRTheory (xorTheory xr zr)
 
 /-- xor, as a `ModuloTheory`. -/
-@[instance_reducible] def moduloTheory (registry : GRuleRegistry Sig) {xr zr : Sig.FunSym}
+@[instance_reducible] def moduloTheory (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    {xr zr : Sig.FunSym}
     (hth : registry.theory = theory Sig xr zr) : ModuloTheory registry :=
   ModuloTheory.ofCarrier registry (xorEqs xr zr) _ hth
     (fun s t => (GTheory.ofRTheory_termEq_iff (xorTheory xr zr) s t).symm)

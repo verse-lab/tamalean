@@ -126,7 +126,8 @@ Tamarin's `solveChain` (`Goals.hs`) has these cases: the edge from the chain's s
 and, for each deconstruction rule, a new node whose `KD` premise the start is linked to, with the
 chain from its conclusion; its `KU` premises are logged as it is inserted.  The edge and the
 chain order `#s` before `#d` and `#d` before `#t`. -/
-def chainStepAtBranches (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+def chainStepAtBranches (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     (next : Supply) (ctx : Ctx Sig) (s : TimeMetaId) (k : Nat) (t : TimeMetaId) (l : Nat)
     (a u : Sig.GTermPattern) : List (Supply × Ctx Sig) :=
   let defs := ctxDefs registry.theory ctx
@@ -159,7 +160,8 @@ before it (`withExploit`), the equations the unification kept, and the chain fro
 conclusion to premise `l` of `#t`.  The cases of `chainStepAtBranches` that go into a step have
 this form, and so do those of the chain step over non-redundant traces (`chainStepAtBranchesR`),
 whose step at a union takes one element out. -/
-def chainLinkCase (registry : GRuleRegistry Sig) [RegistryEvidence registry] (next : Supply)
+def chainLinkCase (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry] (next : Supply)
     (ctx : Ctx Sig) (s : TimeMetaId) (k : Nat) (t : TimeMetaId) (l : Nat)
     (lr : GLawfulProtocolRule Sig) (kd : Nat) (found : Unified Sig) : Supply × Ctx Sig :=
   next.case registry.theory (Constraint.edge s k ⟨next.slot⟩ kd ::
@@ -172,7 +174,8 @@ to premise `l` of `#t`, the first node it records at `#s` has the conclusion `KD
 the first node at `#t` the premise `KD u`; its cases are `chainStepAtBranches`.  It needs no
 fact about the registry.  It is accepted whatever `a` is after the definitions; Tamarin does not
 extend a chain that starts at a message variable (`solveChain`, and `openGoals`). -/
-def checkChainStepAtReduction (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+def checkChainStepAtReduction (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     (next : Supply) (ctx : Ctx Sig) (s : TimeMetaId) (k : Nat) (t : TimeMetaId) (l : Nat) :
     Option (List (Supply × Ctx Sig)) :=
   if ctx.contains (.chain s k t l) then

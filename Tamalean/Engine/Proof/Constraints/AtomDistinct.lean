@@ -100,7 +100,8 @@ def openSortClash (T : GTheory Sig) (defs : List (TermMetaId × Sig.GTermPattern
 /-- **The distinct-names leaf closer.**  An equation, or a sort condition, that terms over
 pairwise-distinct fresh names cannot satisfy, and an equation of two terms without metavariables
 whose normal forms differ, two different names among them. -/
-def atomDistinctClash (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Bool :=
+def atomDistinctClash (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (ctx : Ctx Sig) : Bool :=
   let defs := ctxDefs registry.theory ctx
   let n := defs.length + 1
   let neqs := negEqs ctx

@@ -47,7 +47,8 @@ theorem Constraint.foundAfterDefs_eq_false {T : GTheory Sig} {ctx : Ctx Sig}
 /-- **A constraint of the goal that is no normal-form condition is found at a use where the goal
 occurs** (`GraphSource.goalAt`): renamed by the use, in the using context, and the renaming is
 safe. -/
-theorem GraphSource.found_of_goalAt {registry : GRuleRegistry Sig} [RegistryEvidence registry]
+theorem GraphSource.found_of_goalAt {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    [RegistryEvidence registry]
     {g : GraphSource Sig} {ctx : Ctx Sig} {u : EntryUse Sig} (h : g.goalAt registry ctx u = true)
     {c : Constraint Sig} (hc : c ∈ g.goal) (hn : ∀ q, c ≠ .irreducible q) :
     c.renameSafe registry.theory u.termOf u.slotOf (g.knownMetas ctx u) = true ∧
@@ -76,7 +77,8 @@ the cases `cs` at the use `u` in a context that its supply `next` bounds, and th
 holds (`GraphSource.appliesAt`), from valuations under which the context holds, with a provider
 assignment of the trace, one of the cases at the use is in the extending form: it holds under
 valuations that agree with them below `next`. -/
-def GraphSource.ExtendsOn (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+def GraphSource.ExtendsOn (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     (NR : GDetailedTrace Sig → Prop) (g : GraphSource Sig) : Prop :=
   ∀ {dt : GDetailedTrace Sig}, registry.ValidTrace dt → NR dt →
     ∀ {π : Nat → Nat → Option (Nat × Nat)}, Providers dt π →
@@ -88,7 +90,8 @@ def GraphSource.ExtendsOn (registry : GRuleRegistry Sig) [RegistryEvidence regis
       ∃ c ∈ cs, CaseExtends registry dt π next tv iv (g.caseAt registry.theory next ctx u c)
 
 /-- A source certified over the traces `NR` keeps is certified over fewer traces. -/
-theorem GraphSource.ExtendsOn.weaken {registry : GRuleRegistry Sig} [RegistryEvidence registry]
+theorem GraphSource.ExtendsOn.weaken {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    [RegistryEvidence registry]
     {NR NR' : GDetailedTrace Sig → Prop} {g : GraphSource Sig} (h : g.ExtendsOn registry NR)
     (hw : ∀ dt, NR' dt → NR dt) : g.ExtendsOn registry NR' :=
   fun hv hn => h hv (hw _ hn)
@@ -96,7 +99,8 @@ theorem GraphSource.ExtendsOn.weaken {registry : GRuleRegistry Sig} [RegistryEvi
 /-- **A certified source covers its goal at a use**: where it gives cases there
 (`GraphSource.casesAt?`), in a context that its supply bounds and that holds, one of them is in the
 extending form. -/
-theorem GraphSource.ExtendsOn.covers {registry : GRuleRegistry Sig} [RegistryEvidence registry]
+theorem GraphSource.ExtendsOn.covers {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    [RegistryEvidence registry]
     {NR : GDetailedTrace Sig → Prop} {g : GraphSource Sig} (h : g.ExtendsOn registry NR)
     {dt : GDetailedTrace Sig} (hv : registry.ValidTrace dt) (hn : NR dt) (hπ : Providers dt π)
     {next : Supply} {ctx : Ctx Sig} (hnext : next.Bounds ctx) {u : EntryUse Sig}
@@ -117,20 +121,23 @@ theorem GraphSource.ExtendsOn.covers {registry : GRuleRegistry Sig} [RegistryEvi
 
 /-- **Two lists of certified sources, appended, are certified**: a `using` clause's handwritten
 sources in front of the model's. -/
-theorem GraphSource.extendsOn_append {registry : GRuleRegistry Sig} [RegistryEvidence registry]
+theorem GraphSource.extendsOn_append {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    [RegistryEvidence registry]
     {NR : GDetailedTrace Sig → Prop} {S T : List (GraphSource Sig)}
     (hS : ∀ g ∈ S, g.ExtendsOn registry NR) (hT : ∀ g ∈ T, g.ExtendsOn registry NR) :
     ∀ g ∈ S ++ T, g.ExtendsOn registry NR :=
   List.forall_mem_append.mpr ⟨hS, hT⟩
 
 /-- The empty list of graph sources gives no cases at an action. -/
-theorem graphActionCases?_nil {registry : GRuleRegistry Sig} [RegistryEvidence registry]
+theorem graphActionCases?_nil {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    [RegistryEvidence registry]
     {next : Supply} {ctx : Ctx Sig} {s : TimeMetaId} {A : GActionPattern Sig} :
     graphActionCases? registry [] next ctx s A = none :=
   rfl
 
 /-- The empty list of graph sources gives no cases at a premise. -/
-theorem graphPremiseCases?_nil {registry : GRuleRegistry Sig} [RegistryEvidence registry]
+theorem graphPremiseCases?_nil {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    [RegistryEvidence registry]
     {next : Supply} {ctx : Ctx Sig} {t : TimeMetaId} {l : Nat} :
     graphPremiseCases? registry [] next ctx t l = none :=
   rfl
@@ -139,7 +146,8 @@ theorem graphPremiseCases?_nil {registry : GRuleRegistry Sig} [RegistryEvidence 
 cases for the action (`graphActionCases?`), in a context that its supply bounds and that holds,
 one of them is in the extending form (`GraphSource.ExtendsOn.covers`, of the source that gave
 them). -/
-theorem graphActionCases?_extends {registry : GRuleRegistry Sig} [RegistryEvidence registry]
+theorem graphActionCases?_extends {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    [RegistryEvidence registry]
     {NR : GDetailedTrace Sig → Prop} {sources : List (GraphSource Sig)}
     (hsources : ∀ g ∈ sources, g.ExtendsOn registry NR) {dt : GDetailedTrace Sig}
     (hv : registry.ValidTrace dt) (hn : NR dt) (hπ : Providers dt π) {next : Supply}
@@ -162,7 +170,8 @@ theorem graphActionCases?_extends {registry : GRuleRegistry Sig} [RegistryEviden
 cases for the premise (`graphPremiseCases?`), in a context that its supply bounds and that holds,
 one of them is in the extending form (`GraphSource.ExtendsOn.covers`, of the source that gave
 them). -/
-theorem graphPremiseCases?_extends {registry : GRuleRegistry Sig} [RegistryEvidence registry]
+theorem graphPremiseCases?_extends {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    [RegistryEvidence registry]
     {NR : GDetailedTrace Sig → Prop} {sources : List (GraphSource Sig)}
     (hsources : ∀ g ∈ sources, g.ExtendsOn registry NR) {dt : GDetailedTrace Sig}
     (hv : registry.ValidTrace dt) (hn : NR dt) (hπ : Providers dt π) {next : Supply}
@@ -186,18 +195,20 @@ theorem graphPremiseCases?_extends {registry : GRuleRegistry Sig} [RegistryEvide
 /-- **The certificate of a list of graph sources over every trace**, as an instance a tactic finds
 (`DefaultGraphSources`): every source is certified over every valid trace.  A model registers it
 for its source table over every trace with `SourceEntry.graphSourcesExtendOn_all`. -/
-class CertifiedGraphSources (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+class CertifiedGraphSources (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     (sources : List (GraphSource Sig)) : Prop where
   extendsOn : ∀ g ∈ sources, g.ExtendsOn registry fun _ => True
 
 /-- The empty list of graph sources is certified. -/
-instance CertifiedGraphSources.nil {registry : GRuleRegistry Sig} [RegistryEvidence registry] :
+instance CertifiedGraphSources.nil {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    [RegistryEvidence registry] :
     CertifiedGraphSources registry [] :=
   ⟨fun _ h => nomatch h⟩
 
 /-- **Graph sources certified over every trace are certified over the traces any predicate
 keeps.** -/
-theorem CertifiedGraphSources.extendsOnOn (registry : GRuleRegistry Sig)
+theorem CertifiedGraphSources.extendsOnOn (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     [RegistryEvidence registry] (sources : List (GraphSource Sig))
     (NR : GDetailedTrace Sig → Prop) [h : CertifiedGraphSources registry sources] :
     ∀ g ∈ sources, g.ExtendsOn registry NR := by
@@ -208,12 +219,14 @@ theorem CertifiedGraphSources.extendsOnOn (registry : GRuleRegistry Sig)
 tactic finds (`DefaultGraphSourcesUnderCriteria`): for a model's criteria, with `NR` their
 non-redundant traces, and for its source table under them with
 `SourceEntry.graphSourcesExtendOn`. -/
-class CertifiedGraphSourcesOn (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+class CertifiedGraphSourcesOn (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     (NR : GDetailedTrace Sig → Prop) (sources : List (GraphSource Sig)) : Prop where
   extendsOn : ∀ g ∈ sources, g.ExtendsOn registry NR
 
 /-- The certificate of graph sources over the traces `NR` keeps, from its instance. -/
 theorem CertifiedGraphSourcesOn.extendsOnOn (registry : GRuleRegistry Sig)
+    [RegistryCarrier registry]
     [RegistryEvidence registry] (sources : List (GraphSource Sig))
     (NR : GDetailedTrace Sig → Prop) [h : CertifiedGraphSourcesOn registry NR sources] :
     ∀ g ∈ sources, g.ExtendsOn registry NR := by

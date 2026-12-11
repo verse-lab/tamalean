@@ -54,7 +54,7 @@ open Lean Meta
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
 
 /-- Every fact of a record holds. -/
-def allFacts {Sig : GProtocolSignature} {registry : GRuleRegistry Sig}
+def allFacts {Sig : GProtocolSignature} {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     (E : RegistryEvidence registry) : Bool :=
   E.kdFromOutputs && E.kuLogged && E.kuConcluded && E.inOnlyFromSend && E.frFromFresh &&
     E.frOnlyFromFr
@@ -175,8 +175,8 @@ example : (exploitAt registry ⟨0⟩ 1 (.In (mv 0)) 0).isEmpty = false := by de
 
 /-- …and with a record that leaves the fact out, on the same registry, neither premise gets
 anything: the reductions read the record, and evaluate no check. -/
-example : @exploitAt S registry noKuLogged ⟨0⟩ 1 (.KU (mv 0)) 0 = [] := by decide +kernel
-example : @exploitAt S registry noInOnlyFromSend ⟨0⟩ 1 (.In (mv 0)) 0 = [] := by decide +kernel
+example : @exploitAt S registry _ noKuLogged ⟨0⟩ 1 (.KU (mv 0)) 0 = [] := by decide +kernel
+example : @exploitAt S registry _ noInOnlyFromSend ⟨0⟩ 1 (.In (mv 0)) 0 = [] := by decide +kernel
 
 /-- A rule that takes a fresh name: `[Fr x] --> []`. -/
 private def takeFr : GLawfulProtocolRule S :=
@@ -188,7 +188,7 @@ private def frCtx : Ctx S :=
   [.node ⟨0⟩ (Node.ofSubst takeFr fun _ => mv 0), .node ⟨1⟩ (Node.ofSubst takeFr fun _ => mv 0)]
 example : checkReduction registry frCtx (.freshUnique (mv 0)) =
     some [[Constraint.eqIdx ⟨0⟩ ⟨1⟩] ++ frCtx] := by decide +kernel
-example : @checkReduction S registry noFrFromFresh frCtx (.freshUnique (mv 0)) = none := by
+example : @checkReduction S registry _ noFrFromFresh frCtx (.freshUnique (mv 0)) = none := by
   decide +kernel
 
 end Reads

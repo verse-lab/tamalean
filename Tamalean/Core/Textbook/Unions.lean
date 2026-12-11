@@ -53,11 +53,12 @@ namespace TextbookAttacker
 
 section Blocks
 
-variable {R : GRuleRegistry Sig}
+variable {R : GRuleRegistry Sig} [RegistryCarrier R]
 
 /-- **A block of the attacker from `s` to `s'`**: steps that keep the linear facts and every
 persistent fact, and log only `KU`. -/
-def KUBlock (R : GRuleRegistry Sig) (s : GState Sig) (blk : GDetailedTrace Sig) (s' : GState Sig) :
+def KUBlock (R : GRuleRegistry Sig) [RegistryCarrier R]
+    (s : GState Sig) (blk : GDetailedTrace Sig) (s' : GState Sig) :
     Prop :=
   GSteps R s blk s' ∧ s'.linear = s.linear ∧ s.persistent ⊆ s'.persistent ∧
     ∀ st ∈ blk, ∀ a ∈ st.label, a.isKU = true
@@ -128,7 +129,8 @@ end Blocks
 
 section Origin
 
-variable (registry : GRuleRegistry Sig) [ModuloTheory registry]
+variable (registry : GRuleRegistry Sig) [RegistryCarrier registry] [ModuloTheory registry]
+    [LawfulCarrier registry]
 
 /-- **An element the split attacker with destructor constructions can take out**, for the union
 symbol `u`: the textbook attacker knows it, or it is an element of a union in normal form whose `KD`
@@ -154,12 +156,13 @@ def Inv (sT sF : GState Sig) : Prop :=
 
 variable {registry}
 
-omit [ModuloTheory registry] in
+omit [ModuloTheory registry] [LawfulCarrier registry] in
 theorem Avail.mono {sT sF sT' sF' : GState Sig} {u : Sig.FunSym} {e : Sig.GTerm}
     (h : Avail registry sT sF u e) (hT : sT.persistent ⊆ sT'.persistent)
     (hF : sF.persistent ⊆ sF'.persistent) : Avail registry sT' sF' u e :=
   h.imp (fun h => hT h) fun ⟨w, hw, hn, he⟩ => ⟨w, hF hw, hn, he⟩
 
+omit [LawfulCarrier registry] in
 theorem Orig.mono {sT sF sT' sF' : GState Sig} {t : Sig.GTerm} (h : Orig registry sT sF t)
     (hT : sT.persistent ⊆ sT'.persistent) (hF : sF.persistent ⊆ sF'.persistent) :
     Orig registry sT' sF' t :=
@@ -167,18 +170,22 @@ theorem Orig.mono {sT sF sT' sF' : GState Sig} {t : Sig.GTerm} (h : Orig registr
     ⟨fun g bs h hg b hb => hT (ha g bs h hg b hb),
       fun u hu' happ e he => (hu u hu' happ e he).mono hT hF⟩
 
+omit [LawfulCarrier registry] in
 theorem Inv.init : Inv registry (initialState : GState Sig) initialState := by
   intro t ht
   simp [initialState] at ht
 
+omit [LawfulCarrier registry] in
 /-- A public name has no parts. -/
 theorem Orig.const {sT sF : GState Sig} (c : String) : Orig registry sT sF (.const c) :=
   .inr ⟨fun _ _ h => (by cases h), fun _ _ h => absurd h (Spine.not_expApp_const c)⟩
 
+omit [LawfulCarrier registry] in
 /-- A fresh name has no parts. -/
 theorem Orig.fresh {sT sF : GState Sig} (n : Nat) : Orig registry sT sF (.fresh n) :=
   .inr ⟨fun _ _ h => (by cases h), fun _ _ h => absurd h (Spine.not_expApp_fresh n)⟩
 
+omit [LawfulCarrier registry] in
 /-- A nullary application has no parts. -/
 theorem Orig.nullary {sT sF : GState Sig} (c : Sig.FunSym) : Orig registry sT sF (.func c []) :=
   .inr ⟨fun _ _ h _ b hb => (by cases h; cases hb), fun _ _ h => by
@@ -199,10 +206,11 @@ end Origin
 
 section Steps
 
-variable {registry : GRuleRegistry Sig} [ModuloTheory registry]
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry] [ModuloTheory registry]
+    [LawfulCarrier registry]
   {E : Equations Sig.toGTermSignature}
 
-omit [ModuloTheory registry] in
+omit [ModuloTheory registry] [LawfulCarrier registry] in
 /-- **`coerce` gives the `KU` of a term whose `KD` the attacker has.** -/
 theorem coerce_block (hco : AttackerRules.coerce Sig ∈ registry.rules) {s : GState Sig}
     {x : Sig.GTerm} (hx : registry.theory.normTerm x = x) (hKD : GFact.KD x ∈ s.persistent) :
@@ -235,7 +243,7 @@ theorem coerce_block (hco : AttackerRules.coerce Sig ∈ registry.rules) {s : GS
       simp [evalT_actKU', GAction.isKU]),
     mem_fire_conclusion (by rw [hQ]; exact Multiset.mem_singleton_self _) rfl⟩
 
-omit [ModuloTheory registry] in
+omit [ModuloTheory registry] [LawfulCarrier registry] in
 /-- **The union deconstruction takes `a` out of the union of `a` and `b`.** -/
 theorem unionDecon_block {lr : GLawfulProtocolRule Sig} {u : Sig.FunSym}
     (hmem : lr ∈ registry.rules) (hr : lr.rule = AttackerRules.kdUnionRule Sig u)
@@ -388,7 +396,8 @@ end Steps
 
 section Apply
 
-variable {registry : GRuleRegistry Sig} [ModuloTheory registry]
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry] [ModuloTheory registry]
+    [LawfulCarrier registry]
   {E : Equations Sig.toGTermSignature}
   (hok : Ok registry E) {D : DestructorRules Sig.toGTermSignature}
   (hU : UnionRequirements registry D)
@@ -567,11 +576,13 @@ end Apply
 
 section Simulation
 
-variable {registry : GRuleRegistry Sig} [ModuloTheory registry]
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry] [ModuloTheory registry]
+    [LawfulCarrier registry]
   {E : Equations Sig.toGTermSignature}
 
 /-- What a step adds to the attacker's knowledge is what it concludes. -/
-theorem knowFact_post {R : GRuleRegistry Sig} {s s' : GState Sig} {st : GStep Sig}
+theorem knowFact_post {R : GRuleRegistry Sig} [RegistryCarrier R]
+    {s s' : GState Sig} {st : GStep Sig}
     (ht : GTransition R s st s') {t : Sig.GTerm} (h : knowFact Sig t ∈ s'.persistent) :
     knowFact Sig t ∈ s.persistent ∨ knowFact Sig t ∈ st.conclusion := by
   cases ht with
@@ -581,7 +592,8 @@ theorem knowFact_post {R : GRuleRegistry Sig} {s s' : GState Sig} {st : GStep Si
     · exact .inr (mem_filterPersistent.mp h).1
 
 /-- A persistent premise of a step is in the state before it. -/
-theorem mem_pre_of_premise {R : GRuleRegistry Sig} {s s' : GState Sig} {st : GStep Sig}
+theorem mem_pre_of_premise {R : GRuleRegistry Sig} [RegistryCarrier R]
+    {s s' : GState Sig} {st : GStep Sig}
     (ht : GTransition R s st s') {f : GFact Sig} (hf : f ∈ st.premise)
     (hp : f.isPersistent = true) : f ∈ s.persistent := by
   cases ht with
@@ -589,7 +601,8 @@ theorem mem_pre_of_premise {R : GRuleRegistry Sig} {s s' : GState Sig} {st : GSt
 
 /-- **Only `fr` concludes `Fr` in the textbook registry**, with the side condition that the name
 is fresh. -/
-theorem textbook_freshPayloadCheck (registry : GRuleRegistry Sig) [ModuloTheory registry] :
+theorem textbook_freshPayloadCheck (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [ModuloTheory registry] [LawfulCarrier registry] :
     registry.textbook.freshPayloadCheck = true := by
   simp only [GRuleRegistry.freshPayloadCheck, List.all_eq_true]
   intro lr hlr fp hfp
@@ -602,6 +615,7 @@ theorem textbook_freshPayloadCheck (registry : GRuleRegistry Sig) [ModuloTheory 
     have := hc fp hfp
     cases fp <;> simp_all
 
+omit [LawfulCarrier registry] in
 theorem Inv.mono_full {sT sF sF' : GState Sig} (h : Inv registry sT sF)
     (hF : sF.persistent ⊆ sF'.persistent) : Inv registry sT sF' :=
   fun t ht => ⟨(h t ht).1, (h t ht).2.mono (fun _ h => h) hF⟩
@@ -844,7 +858,8 @@ end Simulation
 /-- **Every trace of the textbook registry is simulated by a trace of the registry with destructor
 constructions**, for a registry that meets the union laws (`UnionLaws`), with the same labels once
 `KU` actions and silent steps are dropped. -/
-theorem simulate_textbook_of_laws {registry : GRuleRegistry Sig} [ModuloTheory registry]
+theorem simulate_textbook_of_laws {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    [ModuloTheory registry] [LawfulCarrier registry]
     {E : Equations Sig.toGTermSignature} (hok : Ok registry E) (hu : UnionLaws registry)
     {dt : GDetailedTrace Sig} (h : registry.textbook.DetailedTraces dt) :
     ∃ dt', registry.withDestructorConstructions.DetailedTraces dt' ∧

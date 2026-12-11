@@ -1,9 +1,9 @@
 module
 
-public import Tamalean.Engine.Normalized.Registry
-public import Tamalean.Engine.Normalized.ModuloTheory
-public meta import Tamalean.Engine.Normalized.Registry
-public meta import Tamalean.Engine.Normalized.ModuloTheory
+public import Tamalean.Engine.Normalized.Carrier
+public import Tamalean.Engine.Normalized.LawfulCarrier
+public meta import Tamalean.Engine.Normalized.Carrier
+public meta import Tamalean.Engine.Normalized.LawfulCarrier
 public meta import Tamalean.Engine.Syntax.Formula
 
 /-!

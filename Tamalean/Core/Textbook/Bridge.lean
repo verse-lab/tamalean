@@ -49,7 +49,8 @@ variable {Sig : GProtocolSignature}
 
 namespace TraceFormula
 
-variable {registry : GRuleRegistry Sig} [ModuloTheory registry]
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry] [ModuloTheory registry]
+    [LawfulCarrier registry]
   {E : Equations Sig.toGTermSignature} {φ : TraceFormula Sig}
 
 /-- Two traces with the same labels once `KU` actions and silent steps are dropped are both
@@ -103,7 +104,8 @@ end TraceFormula
 
 namespace ModuloTheory
 
-variable {registry : GRuleRegistry Sig} [M : ModuloTheory registry] {φ : TraceFormula Sig}
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry] [M : ModuloTheory registry]
+    [LawfulCarrier registry] {φ : TraceFormula Sig}
 
 /-- **A bridgeable lemma that holds against the textbook attacker holds against the split attacker
 with destructor constructions, modulo the registry's equations**, over a union too. -/
@@ -189,7 +191,8 @@ namespace TextbookAttacker
 
 open DeconstructionFirst
 
-variable {registry : GRuleRegistry Sig} [ModuloTheory registry]
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry] [ModuloTheory registry]
+    [LawfulCarrier registry]
 
 /-- An action pattern other than a `KU` pattern evaluates to no `KU` action. -/
 theorem evalT_ne_KU {A : GActionPattern Sig} (hA : ∀ p, A ≠ .KU p) {T : GTheory Sig}
@@ -197,6 +200,7 @@ theorem evalT_ne_KU {A : GActionPattern Sig} (hA : ∀ p, A ≠ .KU p) {T : GThe
   cases A <;> simp_all [GActionPattern.evalT, T.normAction_eq, GActionPattern.eval,
     GAction.mapTerms]
 
+omit [RegistryCarrier registry] [LawfulCarrier registry] in
 /-- No rule of the textbook registry has a `KU` action pattern: the textbook attacker's rules log
 none, and a protocol rule logs only protocol actions. -/
 theorem actions_not_KU {lr : GLawfulProtocolRule Sig} (hmem : lr ∈ registry.textbook.rules) :
@@ -212,6 +216,7 @@ theorem actions_not_KU {lr : GLawfulProtocolRule Sig} (hmem : lr ∈ registry.te
     subst hAp
     simp at this
 
+omit [LawfulCarrier registry] in
 /-- **No step of a run of the textbook registry logs a `KU` action.** -/
 theorem not_KU_of_steps {s s' : GState Sig} {dt : GDetailedTrace Sig}
     (h : GSteps registry.textbook s dt s') : ∀ st ∈ dt, ∀ t, GAction.KU t ∉ st.label := by
@@ -229,6 +234,7 @@ theorem not_KU_of_steps {s s' : GState Sig} {dt : GDetailedTrace Sig}
 logged. -/
 @[expose] def kuFormula (c : String) : TraceFormula Sig := .exT ⟨0⟩ (.action (.KU (.const c)) ⟨0⟩)
 
+omit [LawfulCarrier registry] in
 /-- **The formula has no witness against the textbook attacker.** -/
 theorem not_sat_kuFormula_textbook (c : String) :
     ¬ (kuFormula (Sig := Sig) c).Sat registry.textbook := by
@@ -236,7 +242,7 @@ theorem not_sat_kuFormula_textbook (c : String) :
   simp only [TimeValuation.set, ↓reduceIte] at hlt ha
   exact not_KU_of_steps hs _ (List.getElem_mem hlt) _ (by rwa [evalT_actKU'] at ha)
 
-omit [ModuloTheory registry] in
+omit [ModuloTheory registry] [LawfulCarrier registry] in
 /-- **The formula has a witness against the split attacker with destructor constructions**: its
 `pub` step. -/
 theorem sat_kuFormula_withDestructorConstructions (hpub : AttackerRules.pub Sig ∈ registry.rules)
@@ -267,7 +273,8 @@ end TextbookAttacker
 the split attacker with destructor constructions and none against the textbook attacker, for every
 model that meets the requirement. -/
 theorem ModuloTheory.sat_kuFormula_textbook_ne {registry : GRuleRegistry Sig}
-    [M : ModuloTheory registry] {E : Equations Sig.toGTermSignature}
+    [RegistryCarrier registry]
+    [M : ModuloTheory registry] [LawfulCarrier registry] {E : Equations Sig.toGTermSignature}
     (hok : TextbookAttacker.Ok registry E) (c : String) :
     ¬ (ModuloTheory.Sat registry.textbook (TextbookAttacker.kuFormula c) ↔
       ModuloTheory.Sat registry.withDestructorConstructions (TextbookAttacker.kuFormula c)) := by

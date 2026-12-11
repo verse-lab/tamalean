@@ -68,6 +68,7 @@ namespace DeductionOrder
 /-- **A theory without a symbol of `single` forbids nothing**: a forbidden step is a
 deconstruction at such a symbol. -/
 theorem OrderClosure.forbidden_of_single_nil {registry : GRuleRegistry Sig}
+    [RegistryCarrier registry]
     {D : TheoryDeduction Sig} {heads : List (TransparentHead registry)}
     (cl : OrderClosure registry D heads) (hs : D.single = []) (st : GStep Sig) :
     cl.forbidden st = false := by
@@ -82,7 +83,8 @@ theorem OrderClosure.forbidden_of_single_nil {registry : GRuleRegistry Sig}
 
 section Split
 
-variable {registry : GRuleRegistry Sig} {heads : List (TransparentHead registry)}
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {heads : List (TransparentHead registry)}
   (hr : NormalDeduction.Requirements registry) (S : SplitClosure registry hr.deduction heads)
   (hF : FreshFacts registry hr.deduction) {dt : GDetailedTrace Sig}
   (htr : registry.DetailedTraces dt) (hnd : normalDeduction hr.deduction dt)
@@ -122,7 +124,7 @@ to the product split (`Builtin.splitCriteria`): its elimination is that of decon
 construction with fresh names, whose first pass replaces a forbidden step by the theory's block,
 followed by that of the split; the result meets every criterion before it, and the criterion.  Its
 forbidden patterns are the theory's (`OrderClosure.patterns`). -/
-@[expose] def forbiddenStep {registry : GRuleRegistry Sig}
+@[expose] def forbiddenStep {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {heads : List (TransparentHead registry)} (R : Requirements registry heads)
     (F : FreshRequirements registry R.deduction.deduction) :
     RedundancyStep registry (Builtin.splitCriteria registry heads R F).NonRedundant where
@@ -171,7 +173,7 @@ exponentiation under Diffie–Hellman), for a registry that passes their require
 groups the theory supplies (`DeductionOrder.Requirements.split`), the last criterion the
 deconstructions it forbids (`DeductionOrder.OrderClosure.forbidden`); a theory without either
 gets criteria that every trace meets. -/
-@[expose] def Builtin.criteria (registry : GRuleRegistry Sig)
+@[expose] def Builtin.criteria (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (heads : List (TransparentHead registry)) (R : DeductionOrder.Requirements registry heads)
     (F : DeductionOrder.FreshRequirements registry R.deduction.deduction) :
     RedundancyCriteria registry :=
@@ -179,7 +181,7 @@ gets criteria that every trace meets. -/
 
 /-- The traces the built-in criteria keep: those of the criteria up to the product split
 (`Builtin.nonRedundant_iff_split`) without a step the theory forbids. -/
-theorem Builtin.nonRedundant_iff {registry : GRuleRegistry Sig}
+theorem Builtin.nonRedundant_iff {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
     {F : DeductionOrder.FreshRequirements registry R.deduction.deduction}
     {dt : GDetailedTrace Sig} :
@@ -203,7 +205,7 @@ theorem Builtin.nonRedundant_iff {registry : GRuleRegistry Sig}
 split (`Builtin.splitEvidence`); the last criterion contributes forbidden patterns, which are no
 evidence.  Its certificate is `Builtin.evidence_sound`. -/
 @[expose, instance_reducible]
-def Builtin.evidence (registry : GRuleRegistry Sig)
+def Builtin.evidence (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (heads : List (TransparentHead registry)) (_hm : MergeFacts registry)
     (R : DeductionOrder.Requirements registry heads)
     (F : DeductionOrder.FreshRequirements registry R.deduction.deduction) :
@@ -220,18 +222,18 @@ def Builtin.evidence (registry : GRuleRegistry Sig)
 
 /-- **The certificate of `Builtin.evidence`**, as that of `Builtin.splitEvidence`: the built-in
 criteria keep fewer traces. -/
-theorem Builtin.evidence_sound (registry : GRuleRegistry Sig)
+theorem Builtin.evidence_sound (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (heads : List (TransparentHead registry)) (hm : MergeFacts registry)
     (R : DeductionOrder.Requirements registry heads)
     (F : DeductionOrder.FreshRequirements registry R.deduction.deduction) :
-    @Refutation.Checker.ReductionEvidenceSound Sig registry
+    @Refutation.Checker.ReductionEvidenceSound Sig registry _
       (Builtin.criteria registry heads R F)
       (Builtin.evidence registry heads hm R F) := by
   have hn : ∀ dt, (Builtin.criteria registry heads R F).NonRedundant dt →
       (Builtin.splitCriteria registry heads R F).NonRedundant dt :=
     fun _ h => h.1
   have h := Builtin.splitEvidence_sound registry heads hm R F
-  exact @Refutation.Checker.ReductionEvidenceSound.mk Sig registry _
+  exact @Refutation.Checker.ReductionEvidenceSound.mk Sig registry _ _
     (Builtin.evidence registry heads hm R F)
     (fun p hp => (h.transparent_sound p hp).weaken hn)
     (fun hk => (h.kuUnique_sound hk).weaken hn) (fun hk => (h.kdUnique_sound hk).weaken hn)

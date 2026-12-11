@@ -592,7 +592,8 @@ variables**: the normal form names no atom the instance does not (`GTheory.Names
 the instance is a name of the pattern or the name the construction gives one of its variables
 (`openNames_cases`), and the normal form of a term without destructors and well formed is one
 (`GTheory.ConstructionLaws`), and so is a subterm of it. -/
-theorem exists_pattern_of_subterm_normTerm {registry : GRuleRegistry Sig} {X : Ctx Sig}
+theorem exists_pattern_of_subterm_normTerm {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {X : Ctx Sig}
     (hK : registry.theory.NamesKept) (hL : registry.theory.ConstructionLaws)
     {R : Sig.GTermPattern} (hRw : PatWithin (openBase registry X) (usedNames registry X) R)
     (hco : R.constructorOnly = true) (hwf : R.wellFormed = true) {t : Sig.GTerm}

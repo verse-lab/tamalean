@@ -361,7 +361,7 @@ theorem image_filterPersistent (C : Multiset (GFact Sig)) :
   · rintro ⟨⟨f, hf, rfl⟩, hp⟩
     exact ⟨f, ⟨hf, hp⟩, rfl⟩
 
-variable {R : GRuleRegistry Sig}
+variable {R : GRuleRegistry Sig} [RegistryCarrier R]
 
 /-- A normalized transition is a transition modulo `E` between the classes. -/
 theorem GTransition.toQ (hT : IsNormalizingFor E R.theory.normTerm) {s s' : GState Sig}
@@ -613,7 +613,7 @@ section Main
 
 /-- **All-traces transfer**, registry form: the checker's `Holds` is `HoldsE` modulo `E`,
 for a registry whose theory is faithful to `E` and fixes atoms. -/
-theorem TraceFormula.holds_iff_holdsE_of_registry (R : GRuleRegistry Sig)
+theorem TraceFormula.holds_iff_holdsE_of_registry (R : GRuleRegistry Sig) [RegistryCarrier R]
     (hT : IsNormalizingFor E R.theory.normTerm)
     (hfresh : ∀ n, R.theory.normTerm (.fresh n) = .fresh n)
     (hconst : ∀ c, R.theory.normTerm (.const c) = .const c) (φ : TraceFormula Sig) :
@@ -638,7 +638,7 @@ theorem TraceFormula.holds_iff_holdsE_of_registry (R : GRuleRegistry Sig)
       (GDetailedTrace.freshUniqueE_map_toQ hT hth hfu)
 
 /-- **Exists-trace transfer**, registry form. -/
-theorem TraceFormula.sat_iff_satE_of_registry (R : GRuleRegistry Sig)
+theorem TraceFormula.sat_iff_satE_of_registry (R : GRuleRegistry Sig) [RegistryCarrier R]
     (hT : IsNormalizingFor E R.theory.normTerm)
     (hfresh : ∀ n, R.theory.normTerm (.fresh n) = .fresh n)
     (hconst : ∀ c, R.theory.normTerm (.const c) = .const c) (φ : TraceFormula Sig) :

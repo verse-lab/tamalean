@@ -311,7 +311,8 @@ def seedOf (φ : TraceFormula Sig) : Ctx Sig :=
 /-- **The lemmas seeded into a context**, as `certify` seeds them (`seedLemmasCore`): each lemma
 the context does not hold yet (`ReusableLemma.seededIn`), in order, as a formula in front, its
 variables moved above the context's (`ReusableLemma.seeded`). -/
-def seedLemmas {registry : GRuleRegistry Sig} (lemmas : List (ReusableLemma registry))
+def seedLemmas {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    (lemmas : List (ReusableLemma registry))
     (ctx : Ctx Sig) : Ctx Sig :=
   lemmas.foldl (fun ctx L => if L.seededIn ctx then ctx
     else .formula (L.seeded (ctxTermCeil ctx) (ctxSlotCeil ctx)) :: ctx) ctx
@@ -319,7 +320,7 @@ def seedLemmas {registry : GRuleRegistry Sig} (lemmas : List (ReusableLemma regi
 /-- **The seed of the lemma `φ` with the reused lemmas `lemmas` seeded into it**, as `certify`
 seeds them; `certify` searches from its normal form under the registry's theory (`Ctx.toNormal`),
 as it writes every context a search starts from (`normalizeLeafGoal`). -/
-def certifySeed {registry : GRuleRegistry Sig} (φ : TraceFormula Sig)
+def certifySeed {registry : GRuleRegistry Sig} [RegistryCarrier registry] (φ : TraceFormula Sig)
     (lemmas : List (ReusableLemma registry)) : Ctx Sig :=
   seedLemmas lemmas (seedOf φ)
 

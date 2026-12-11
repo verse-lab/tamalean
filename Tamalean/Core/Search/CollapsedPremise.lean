@@ -186,7 +186,8 @@ that application, which keeps the head `f`.  The open-comparison law carries the
 encoding the open normal form reads (`encodeMetas_substFresh_encode`).  Over Diffie–Hellman:
 `exp(?0, ?1)` has the value `exp(~5, ~6)` under fresh names, never a pair; a pattern whose value is
 a pair, `exp(<?0, ?1>, one)` say, has the pair `<?0, ?1>` as its open normal form. -/
-theorem normPat_func_of_eval {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+theorem normPat_func_of_eval {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {ctx : Ctx Sig}
     (hgen : Normalization.Generic registry.theory.normTerm) (hK : registry.theory.NamesKept)
     (hL : registry.theory.ConstructionLaws) (hfaith : OpenNamesFaithful registry ctx)
     {r : Sig.GTermPattern} (hco : r.constructorOnly = true) (hwf : r.wellFormed = true)
@@ -281,7 +282,8 @@ disjunct):
 So the forbidden pattern reads each premise with the head of its value.  Over Diffie–Hellman, the
 premise `?2` with `?2 = exp(?3, ?4)` and `?3 = exp(<?0, ?1>, inv(?4))` resolves to
 `exp(exp(<?0, ?1>, inv(?4)), ?4)`, whose normal form `<?0, ?1>` the forbidden pattern reads. -/
-theorem SolvedLaid.not_collapsed {registry : GRuleRegistry Sig} {X : Ctx Sig}
+theorem SolvedLaid.not_collapsed {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {X : Ctx Sig}
     {cert : Certificate Sig} (h : SolvedLaid registry X cert)
     (hgen : Normalization.Generic registry.theory.normTerm) (hK : registry.theory.NamesKept)
     (hL : registry.theory.ConstructionLaws) (hfaith : OpenNamesFaithful registry X)

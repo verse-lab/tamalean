@@ -1,9 +1,9 @@
 module
 
 import Tamalean.Engine.NonRedundant.GuardedInvariance
-import Tamalean.Engine.Normalized.ModuloTheory
+import Tamalean.Engine.Normalized.LawfulCarrier
 import Tamalean.Engine.Normalized.ConstraintLanguage
-public import Tamalean.Engine.Normalized.Registry
+public import Tamalean.Engine.Normalized.Carrier
 public import Tamalean.Engine.Proof.Checker.RedundancyPatterns
 import Tamalean.Engine.Proof.Checker.RedundancyChecker
 import Tamalean.Engine.Proof.Invariants.KnowledgeInvariant
@@ -90,7 +90,7 @@ def AttackerRules.kuApply (Sig : GProtocolSignature) (f : Sig.FunSym)
 under the registry's normalizer, the registry has `coerce`, the construction rule `ku_f` and
 one projection rule per argument, `[KD f(?0, …, ?(n-1))] --> [KD ?i]`, with no action and no
 side condition. -/
-def TransparentHead.okB (registry : GRuleRegistry Sig) (f : Sig.FunSym)
+def TransparentHead.okB (registry : GRuleRegistry Sig) [RegistryCarrier registry] (f : Sig.FunSym)
     (projs : List (GLawfulProtocolRule Sig)) (construct : GLawfulProtocolRule Sig) : Bool :=
   decide (Sig.funArity f = projs.length) && registry.theory.argwise f &&
     decide (AttackerRules.coerce Sig ∈ registry.rules) && decide (construct ∈ registry.rules) &&
@@ -103,7 +103,7 @@ def TransparentHead.okB (registry : GRuleRegistry Sig) (f : Sig.FunSym)
 /-- **A transparent constructor of a registry**: a constructor `f` the attacker can take apart
 completely, with a projection rule per argument, and its construction rule.  Implicit pairing's
 `pair`, with `fst` and `snd`, is one in every model. -/
-structure TransparentHead (registry : GRuleRegistry Sig) where
+structure TransparentHead (registry : GRuleRegistry Sig) [RegistryCarrier registry] where
   f : Sig.FunSym
   /-- The projection rules, one per argument, in order. -/
   projs : List (GLawfulProtocolRule Sig)
@@ -113,7 +113,7 @@ structure TransparentHead (registry : GRuleRegistry Sig) where
 
 namespace TransparentHead
 
-variable {registry : GRuleRegistry Sig} (h : TransparentHead registry)
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry] (h : TransparentHead registry)
 
 /-- The head's arity: the number of its projections. -/
 abbrev arity : Nat := h.projs.length
@@ -124,7 +124,8 @@ end TransparentHead
 
 section Criterion
 
-variable (registry : GRuleRegistry Sig) (heads : List (TransparentHead registry))
+variable (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (heads : List (TransparentHead registry))
 
 /-- The transparent head for `f` applied to `n` arguments, if any. -/
 def headFor (f : Sig.FunSym) (n : Nat) : Option (TransparentHead registry) :=
@@ -141,7 +142,8 @@ end Criterion
 
 section Pattern
 
-variable (registry : GRuleRegistry Sig) (heads : List (TransparentHead registry))
+variable (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (heads : List (TransparentHead registry))
 
 /-- `p` is an application of a transparent head, with its arity. -/
 def transparentPattern : Sig.GTermPattern → Bool

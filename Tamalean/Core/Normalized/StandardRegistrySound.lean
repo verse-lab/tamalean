@@ -34,7 +34,7 @@ theorem noKU_of_all {ps : List (GLawfulProtocolRule Sig)}
 construction rules: `coerce`, `pub`, `genFresh`, or some `kuApply f`.  (Protocol rules
 conclude no `KU`; the other attacker rules conclude `Fr`/`In`/`KD`/nothing.)  This holds
 over any theory and union symbols: the theory- and union-deconstruction rules conclude `KD`. -/
-theorem ku_producer_classification {registry : GRuleRegistry Sig}
+theorem ku_producer_classification {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {thys unions : List Sig.FunSym}
     (hstd : registry.StandardWith thys unions) {step : GStep Sig}
     (hmem : step.lawfulRule ∈ registry.rules) {t : Sig.GTerm}

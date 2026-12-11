@@ -157,7 +157,8 @@ theorem openEq_of_metas_nil (T : GTheory Sig) {p q : Sig.GTermPattern}
 
 /-! ## Distinctness, read off the context -/
 
-theorem freshMetas_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
+theorem freshMetas_sound (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
     {tv : Sig.TermValuation} {iv : TimeValuation} {ctx : Ctx Sig}
     (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) :
     ∀ m ∈ freshMetas ctx, ∃ n, registry.theory.normTerm (tv m) = .fresh n := by
@@ -175,7 +176,8 @@ theorem freshMetas_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig
     | func _ _ => intro h; exact absurd h (by simp [GTerm.IsFresh])
   · simp at hcm
 
-theorem freshMetasR_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
+theorem freshMetasR_sound (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
     {tv : Sig.TermValuation} {iv : TimeValuation} {ctx : Ctx Sig}
     (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) {defs : List (TermMetaId × Sig.GTermPattern)}
     (hdefs : ∀ d ∈ defs, registry.theory.normTerm (tv d.1) = registry.theory.normTerm (d.2.eval tv))
@@ -236,7 +238,8 @@ theorem pairwiseDistinct_sound (T : GTheory Sig) (tv : Sig.TermValuation)
 
 /-! ## The closer -/
 
-theorem negEqs_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
+theorem negEqs_sound (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
     {tv : Sig.TermValuation} {iv : TimeValuation} {ctx : Ctx Sig}
     (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) :
     ∀ uv ∈ negEqs ctx,
@@ -307,7 +310,8 @@ theorem openSortClash_sound (T : GTheory Sig)
     simp [isApp] at happ
 
 /-- **Soundness.** -/
-theorem atomDistinctClash_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
+theorem atomDistinctClash_sound (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
     (ctx : Ctx Sig) (hchk : atomDistinctClash registry ctx = true)
     (hreal : CtxRealized registry dt ctx) : False := by
   obtain ⟨tv, iv, π, hπ, henv⟩ := hreal

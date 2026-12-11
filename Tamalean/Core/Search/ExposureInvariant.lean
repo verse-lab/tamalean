@@ -119,7 +119,8 @@ theorem concludesKD_of_entryValidAt {argw : Sig.FunSym → Bool} {opn : OpenTabl
 /-- **The cases of the analysis**: where it gives cases, they are, for an entry of the table of the
 names some rule `Rs` consumes and the steps some test keeps at the goal, the case of each such
 step and each site of the entry. -/
-theorem graphSource_cases {registry : GRuleRegistry Sig} [RegistryEvidence registry]
+theorem graphSource_cases {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    [RegistryEvidence registry]
     {collapse : Sig.FunSym → Bool} {argw : Sig.FunSym → Bool} {opn : OpenTable Sig}
     {unions : List Sig.FunSym} {table : List (ExposureEntry Sig)}
     (hvalid : TableValid argw opn unions registry.rules table) {u : EntryUse Sig}
@@ -175,7 +176,8 @@ analysis's (`TableValid`) and its witnesses are followed wherever they stand
 with the goal behind it, is the step at the goal, its equation, the witness before it, and the
 goal's action (`CasePart`), which fit (`goalStepParts_fit`, `witnessParts_fit`), and its first
 constraint is the node of the step at the goal, at the goal's slot. -/
-theorem graphSource_keepsInvariant (registry : GRuleRegistry Sig) [E : RegistryEvidence registry]
+theorem graphSource_keepsInvariant (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [E : RegistryEvidence registry]
     (hrules : RulesPass ShapeTest.scope registry) (ha : registry.attackerRulesB = true)
     (hsv : registry.sidesOnVariablesB = true) (hku : E.kuLogged = true)
     (collapse : Sig.FunSym → Bool) {argw : Sig.FunSym → Bool} {opn : OpenTable Sig}

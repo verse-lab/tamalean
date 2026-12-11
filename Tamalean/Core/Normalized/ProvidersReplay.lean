@@ -109,13 +109,13 @@ theorem length_pairPositions {α : Type} [BEq α] (js : List Nat) (f : Nat → L
   | some p => conclusionsOf T p.1 p.2
   | none => []
 
-theorem premise?_traceOf (registry : GRuleRegistry Sig)
+theorem premise?_traceOf (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (I : List (GLawfulProtocolRule Sig × Sig.TermValuation)) (j l : Nat) :
     (registry.traceOf I).premise? j l = (premsAt registry.theory I j)[l]? := by
   simp only [GDetailedTrace.premise?, GRuleRegistry.traceOf, List.getElem?_map, premsAt]
   cases I[j]? <;> simp [GStep.premise?, GRuleRegistry.stepOf, premisesOf]
 
-theorem conclusion?_traceOf (registry : GRuleRegistry Sig)
+theorem conclusion?_traceOf (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (I : List (GLawfulProtocolRule Sig × Sig.TermValuation)) (i k : Nat) :
     (registry.traceOf I).conclusion? i k = (concsAt registry.theory I i)[k]? := by
   simp only [GDetailedTrace.conclusion?, GRuleRegistry.traceOf, List.getElem?_map, concsAt]
@@ -124,7 +124,7 @@ theorem conclusion?_traceOf (registry : GRuleRegistry Sig)
 /-- **The linear premises of the first `n + 1` steps take, one to one, linear conclusions of the
 first `n`**: under a provider assignment, a linear fact is a premise of the first `n + 1` steps at
 most as often as the first `n` conclude it. -/
-theorem count_premises_le {registry : GRuleRegistry Sig}
+theorem count_premises_le {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {I : List (GLawfulProtocolRule Sig × Sig.TermValuation)} {π : Nat → Nat → Option (Nat × Nat)}
     (hπ : Providers (registry.traceOf I) π) {a : GFact Sig} (ha : a.isPersistent = false)
     (n : Nat) :
@@ -203,7 +203,7 @@ theorem count_eraseAll {α : Type} [DecidableEq α] (a : α) :
 
 /-- The rule instances of a witness all of whose steps are of rules of the registry, position by
 position. -/
-theorem getElem?_instances_of_rules {registry : GRuleRegistry Sig} :
+theorem getElem?_instances_of_rules {registry : GRuleRegistry Sig} [RegistryCarrier registry] :
     ∀ {w : List (StepD Sig)}, (∀ st ∈ w, (registry.rules[st.rule]?).isSome = true) →
       ∀ n : Nat, (instances registry w)[n]? =
         w[n]?.bind fun (st : StepD Sig) => registry.rules[st.rule]?.map (·, st.valuation)
@@ -219,7 +219,8 @@ theorem getElem?_instances_of_rules {registry : GRuleRegistry Sig} :
 
 /-- **A witness with a provider assignment replays**: every step is of a rule of the registry, its
 side conditions hold, and its trace has a provider assignment (`Providers`). -/
-theorem replayD_isSome_of_providers {registry : GRuleRegistry Sig} {w : List (StepD Sig)}
+theorem replayD_isSome_of_providers {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {w : List (StepD Sig)}
     (hrules : ∀ st ∈ w, (registry.rules[st.rule]?).isSome = true)
     (hside : ∀ p ∈ instances registry w,
       p.1.rule.sideConditions.all (condB registry.theory p.2) = true)

@@ -215,7 +215,8 @@ theorem NNFFormula.evalT_congr_free (T : GTheory Sig) (dt : GDetailedTrace Sig) 
 
 /-- A proved closed lemma realizes its positive NNF under *any* valuation: what the seed
 builder needs to add it to a context. -/
-theorem NNFFormula.realize_closed_lemma {registry : GRuleRegistry Sig} {ψ : TraceFormula Sig}
+theorem NNFFormula.realize_closed_lemma {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {ψ : TraceFormula Sig}
     (hψ : ψ.Holds registry) (hcT : (ψ.toNNF true).freeTermMetas = [])
     (hcI : (ψ.toNNF true).freeTimeMetas = [])
     {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (hfu : dt.FreshUnique)

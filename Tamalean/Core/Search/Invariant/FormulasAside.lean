@@ -164,7 +164,8 @@ theorem LocalInv.holds_of_keepsButFormulas {I : LocalInv Sig} (hI : I.ReadsNoFor
 theorem shapeInv_readsNoFormula (P : ShapeTest Sig) : (shapeInv P).ReadsNoFormula :=
   fun h _ => h
 
-theorem nodesOfRegistryInv_readsNoFormula (registry : GRuleRegistry Sig) :
+theorem nodesOfRegistryInv_readsNoFormula (registry : GRuleRegistry Sig)
+    [RegistryCarrier registry] :
     (nodesOfRegistryInv registry).ReadsNoFormula :=
   LocalInv.readsNoFormula_ofNodes fun h _ => h
 

@@ -50,7 +50,8 @@ edges, between the classes of its slot equations: Tamarin's `i < j < k`), or aft
 is of the class of a last slot (Tamarin's `i < j` with `k` last), with `f` one of Tamarin's
 injective facts, the reduction `injectiveEdge s k t l j`.  The closing test makes it a plan that
 closes each case the checker leaves (`closingSuffix`). -/
-def injectiveEdges (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : List (Reduction Sig) :=
+def injectiveEdges (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (ctx : Ctx Sig) : List (Reduction Sig) :=
   let edges := ctx.filterMap fun c => match c with
     | .edge s k t l => some (s, k, t, l)
     | _ => none
@@ -89,7 +90,8 @@ strictly increases and they are one pattern at two slots, or where it increases 
 inside the second through argument-wise symbols.  The kinds of each position are read once per fact
 (`injectiveMonotoneB`).  The closing test makes each a plan that closes its case where the checker
 keeps it. -/
-def injectiveMonos (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : List (Reduction Sig) :=
+def injectiveMonos (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (ctx : Ctx Sig) : List (Reduction Sig) :=
   let inj := injectiveFactSyms registry
   if inj.isEmpty then [] else
   let prems := ctx.flatMap fun c => match c with

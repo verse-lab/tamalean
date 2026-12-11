@@ -210,7 +210,7 @@ theorem bindersOccur_peelAllAux : ∀ (φ : NNFFormula Sig) (X0 : List TermMetaI
 /-- **The residual of an instance of a formula whose binders occur has its binders occurring**:
 a disjunction of instances of disjuncts of its body, with their binders renamed apart where one
 would capture. -/
-theorem instantiateE_bindersOccur {registry : GRuleRegistry Sig}
+theorem instantiateE_bindersOccur {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {defs : List (TermMetaId × Sig.GTermPattern)} {n : Nat} {ctx : Ctx Sig} {φ ψ : NNFFormula Sig}
     {σb : Bindings Sig} {ρb : List (TimeMetaId × TimeMetaId)}
     (h : instantiateE registry defs n ctx φ σb ρb = some ψ)
@@ -236,7 +236,8 @@ theorem holds_bindersInv {ctx : Ctx Sig} : (bindersInv (Sig := Sig)).Holds ctx �
 /-- **Every piece keeps the invariant**: a conjunct or a disjunct of a formula whose binders occur
 has them occurring, and so has the body of an existential, through a capture-free substitution, and
 the residual of an instance; a case of a graph source renames a leaf that keeps it. -/
-theorem binders_keeps (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+theorem binders_keeps (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     {sources : List (GraphSource Sig)} (ht : bindersInv.OnSources sources) :
     ∀ p : Piece Sig, p.Keeps registry sources bindersInv :=
   LocalInv.ofFormulas_keeps registry
@@ -250,7 +251,7 @@ theorem binders_keeps (registry : GRuleRegistry Sig) [RegistryEvidence registry]
 
 /-- **The substitution of a definition keeps the invariant**, for every carrier: it substitutes
 into a formula only where that is capture-free (`bindersOccur_subst`). -/
-theorem binders_rewrites (registry : GRuleRegistry Sig) :
+theorem binders_rewrites (registry : GRuleRegistry Sig) [RegistryCarrier registry] :
     (bindersInv (Sig := Sig)).RewritesWhere registry (shapeInv ShapeTest.scope) :=
   LocalInv.ofFormulas_rewritesWhere registry (fun hcf h => (bindersOccur_subst hcf).trans h)
 

@@ -108,6 +108,7 @@ variable {Sig : GProtocolSignature}
 model's own `equations:`", ground equations included.  `hT` is `rfl` for a frontend-generated
 model. -/
 theorem freshSafeOnConstructors_of_ofAC_destructors {registry : GRuleRegistry Sig}
+    [RegistryCarrier registry]
     {A : AC.ACSpec Sig.toGTermSignature} {D : DestructorRules Sig.toGTermSignature}
     {hc : (RTheory.ofAC A).Composable} {hd : D.DisjointFrom (RTheory.ofAC A)}
     (hT : registry.theory

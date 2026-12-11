@@ -97,7 +97,8 @@ theorem _root_.Tamalean.Core.GTheory.ConstructionLaws.of_normArgwise {T : GTheor
 
 /-- **Over a carrier argument-wise at every constructor, the merges read the logged `KU` as the
 definitions leave them** (`Resolved.of_loggedN_of_scope`), at a leaf that passes the shape tests. -/
-theorem mergePairs_loggedN_iff {registry : GRuleRegistry Sig} {X : Ctx Sig}
+theorem mergePairs_loggedN_iff {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {X : Ctx Sig}
     (hT : registry.theory.NormArgwiseOnConstructors) (hsh : Passes ShapeTest.scope X) :
     mergePairs (readCtx X) (Resolved.of registry (readCtx X)).loggedN = [] ↔
       mergePairs (readCtx X) (Resolved.of registry (readCtx X)).logged = [] := by
@@ -269,7 +270,8 @@ end Merges
 
 section Faithful
 
-variable {registry : GRuleRegistry Sig} {X : Ctx Sig} {cert : Certificate Sig}
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {X : Ctx Sig} {cert : Certificate Sig}
 
 /-- **An observed `KU` of the leaf's expansion is a logging the merges read**
 (`Resolved.logged`), under what the definitions resolve its term to. -/
@@ -484,7 +486,8 @@ end Faithful
 
 section Stepless
 
-variable {registry : GRuleRegistry Sig} {X : Ctx Sig} {cert : Certificate Sig}
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {X : Ctx Sig} {cert : Certificate Sig}
 
 /-- **The first action a class without a node observes is a `KU`**, the leaf's, where the check's
 condition on observed actions holds: any other action at a slot without a step is a goal. -/
@@ -976,7 +979,8 @@ theorem SolvedPre.stepless_func (h : SolvedPre registry X cert)
 
 /-- **The resolution the merges and splits read is the check's**: the definitions of the leaf's
 expansion. -/
-theorem resolved_res (registry : GRuleRegistry Sig) (X : Ctx Sig) (cert : Certificate Sig) :
+theorem resolved_res (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (X : Ctx Sig) (cert : Certificate Sig) :
     (Resolved.of registry (readCtx X)).res = (leafView registry X cert).res := by
   unfold Resolved.of
   rw [readCtx_readCtx]

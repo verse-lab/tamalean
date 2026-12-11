@@ -80,7 +80,8 @@ keeps: the plan checker returns the entry's leaves for its plan on its goal with
 front (`SourceEntry.start`), no valuation realizes a closed leaf on such a trace, and each seed
 holds on such a trace under every valuation.  An entry without seeds needs no proof of the
 last. -/
-structure SourceEntry.CheckedOn (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+structure SourceEntry.CheckedOn (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     (D : CriteriaData Sig) (NR : GDetailedTrace Sig → Prop) (e : SourceEntry Sig) : Prop where
   /-- The plan checker returns the entry's leaves. -/
   checks : checkLeafPlan registry D e.start e.plan = some e.leafCtxs
@@ -93,7 +94,8 @@ structure SourceEntry.CheckedOn (registry : GRuleRegistry Sig) [RegistryEvidence
     intro _ h; cases h
 
 /-- The certificate's first part from the kernel's evaluation (`SourceEntry.checks`). -/
-theorem SourceEntry.checks_eq {registry : GRuleRegistry Sig} [RegistryEvidence registry]
+theorem SourceEntry.checks_eq {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    [RegistryEvidence registry]
     {D : CriteriaData Sig} {e : SourceEntry Sig} (h : e.checks registry D = true) :
     checkLeafPlan registry D e.start e.plan = some e.leafCtxs :=
   of_decide_eq_true h
@@ -102,6 +104,7 @@ theorem SourceEntry.checks_eq {registry : GRuleRegistry Sig} [RegistryEvidence r
 (`ReusableLemma.seeded`) holds on every valid trace, under every valuation, as the lemma does
 (`NNFFormula.evalT_shift_closed`). -/
 theorem _root_.Tamalean.Core.ReusableLemma.seeded_holds {registry : GRuleRegistry Sig}
+    [RegistryCarrier registry]
     (L : ReusableLemma registry) (hL : L.Holds) (offM offT : Nat) {NR : GDetailedTrace Sig → Prop}
     {dt : GDetailedTrace Sig} (hv : registry.ValidTrace dt) (_ : NR dt)
     (tv : Sig.TermValuation) (iv : TimeValuation) :
@@ -114,6 +117,7 @@ theorem _root_.Tamalean.Core.ReusableLemma.seeded_holds {registry : GRuleRegistr
 only, such as a lemma about `KU` proved over the traces the criteria keep
 (`ReusableLemma.ofHoldsNonRedundant`). -/
 theorem _root_.Tamalean.Core.ReusableLemma.seeded_holdsOn {registry : GRuleRegistry Sig}
+    [RegistryCarrier registry]
     (L : ReusableLemma registry) {NR : GDetailedTrace Sig → Prop} (hL : L.HoldsOn NR)
     (offM offT : Nat) {dt : GDetailedTrace Sig} (hv : registry.ValidTrace dt) (hn : NR dt)
     (tv : Sig.TermValuation) (iv : TimeValuation) :
@@ -132,7 +136,8 @@ theorem SourceEntry.mem_cases_or_closed {e : SourceEntry Sig} {l : Ctx Sig}
 
 /-- **The start of an entry holds where its goal does**, on a trace where its seeds hold: the seeds
 under every valuation, the goal under these. -/
-theorem SourceEntry.start_holds {registry : GRuleRegistry Sig} {e : SourceEntry Sig}
+theorem SourceEntry.start_holds {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {e : SourceEntry Sig}
     {dt : GDetailedTrace Sig} {tv : Sig.TermValuation} {iv : TimeValuation}
     (hseeds : ∀ φ ∈ e.seeds, φ.evalT registry.theory dt tv iv)
     (hgoal : ∀ c ∈ e.goal, c.holds registry dt tv iv π) :
@@ -155,7 +160,7 @@ of the goal and of the leaf, and give each new name the value of its existential
 the supply `next'` after them: `next'` is at least `next`, and there are valuations that agree with
 `tv` and `iv` below `next` under which `out` holds, as it does under every valuation that agrees
 with them below `next'`. -/
-def HoldsOver (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
+def HoldsOver (registry : GRuleRegistry Sig) [RegistryCarrier registry] (dt : GDetailedTrace Sig)
     (π : Nat → Nat → Option (Nat × Nat)) (next next' : Supply) (tv : Sig.TermValuation)
     (iv : TimeValuation) (out : Ctx Sig) : Prop :=
   next.term ≤ next'.term ∧ next.slot ≤ next'.slot ∧
@@ -168,7 +173,8 @@ def HoldsOver (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
         ∀ c ∈ out, c.holds registry dt tv'' iv'' π
 
 /-- Nothing holds over the valuations themselves. -/
-theorem HoldsOver.nil {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
+theorem HoldsOver.nil {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
     {π : Nat → Nat → Option (Nat × Nat)} (next : Supply) (tv : Sig.TermValuation)
     (iv : TimeValuation) : HoldsOver registry dt π next next tv iv [] :=
   ⟨Nat.le_refl _, Nat.le_refl _, tv, iv, fun _ _ => rfl, fun _ _ => rfl,
@@ -177,7 +183,8 @@ theorem HoldsOver.nil {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
 /-- **Two extensions compose**: what holds over an extension from `next` to `n₁`, followed by what
 holds over an extension of any valuations that agree with the given ones below `next`, from `n₁`
 to `n₂`. -/
-theorem HoldsOver.append {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
+theorem HoldsOver.append {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
     {π : Nat → Nat → Option (Nat × Nat)} {next n₁ n₂ : Supply} {tv : Sig.TermValuation}
     {iv : TimeValuation} {xs ys : Ctx Sig}
     (h₁ : HoldsOver registry dt π next n₁ tv iv xs)
@@ -201,7 +208,8 @@ theorem HoldsOver.append {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig
 value of its substitute under `σ` and `ρ`, whose names are below the supply `next`, its atoms hold
 over an extension of the valuations, which gives the new name of each existential the value of its
 witness. -/
-theorem openAtoms_holds (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
+theorem openAtoms_holds (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (dt : GDetailedTrace Sig)
     (π : Nat → Nat → Option (Nat × Nat)) :
     ∀ (σ : TermMetaId → Sig.GTermPattern) (ρ : TimeMetaId → TimeMetaId) (φ : NNFFormula Sig)
       (next : Supply) (tv tv₀ : Sig.TermValuation) (iv iv₀ : TimeValuation),
@@ -343,7 +351,8 @@ theorem openAtoms_holds (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
 
 /-- **What a formula of a leaf that holds adds to the leaf's case holds** (`caseAtoms`), over an
 extension of the valuations from a supply above the formula's free variables. -/
-theorem caseAtoms_holds (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
+theorem caseAtoms_holds (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (dt : GDetailedTrace Sig)
     (π : Nat → Nat → Option (Nat × Nat)) (has opened : NNFFormula Sig → Bool) :
     ∀ (φ : NNFFormula Sig) (next : Supply) (tv : Sig.TermValuation) (iv : TimeValuation),
       (∀ y ∈ φ.freeTermMetas, y.val < next.term) → (∀ j ∈ φ.freeTimeMetas, j.val < next.slot) →
@@ -417,7 +426,8 @@ theorem caseAtoms_holds (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
 
 /-- **What the formulas of a leaf that holds add to its case holds** (`leafAtoms`), over an
 extension of the valuations from a supply that bounds the leaf. -/
-theorem leafAtoms_holds (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
+theorem leafAtoms_holds (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (dt : GDetailedTrace Sig)
     (π : Nat → Nat → Option (Nat × Nat)) (has opened : NNFFormula Sig → Bool) :
     ∀ (leaf : Ctx Sig) (next : Supply) (tv : Sig.TermValuation) (iv : TimeValuation),
       next.Bounds leaf → (∀ c ∈ leaf, c.holds registry dt tv iv π) →
@@ -458,7 +468,8 @@ below the names of the goal and of the leaf: without seeds the case is the leaf;
 keeps constraints of the leaf, which hold as they do, and adds the atoms of the existentials and
 the conjunctions the leaf has not opened (`leafAtoms_holds`), each existential at the value of its
 witness. -/
-theorem SourceEntry.unseed_holds (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
+theorem SourceEntry.unseed_holds (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
     {e : SourceEntry Sig} {leaf : Ctx Sig} {tv : Sig.TermValuation} {iv : TimeValuation}
     (h : ∀ c ∈ leaf, c.holds registry dt tv iv π) :
     ∃ (tv' : Sig.TermValuation) (iv' : TimeValuation),
@@ -485,7 +496,8 @@ theorem SourceEntry.unseed_holds (registry : GRuleRegistry Sig) {dt : GDetailedT
 
 /-- **What is found in an expansion that holds, holds** (`Constraint.foundIn`): a constraint of
 the expansion. -/
-theorem Constraint.foundIn_holds {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
+theorem Constraint.foundIn_holds {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
     {xs : Ctx Sig} {tv : Sig.TermValuation} {iv : TimeValuation}
     (hxs : ∀ c ∈ xs, c.holds registry dt tv iv π) {c : Constraint Sig}
     (h : c.foundIn xs = true) : c.holds registry dt tv iv π :=
@@ -499,7 +511,8 @@ is irreducible under `τ`'s values (`irreducible_subst_iff`); each of these has 
 the use's pattern's value, the context's definitions holding (`resolveN_ctxDefs_sound`,
 `sameValue_sound`), and the condition reads the values only through their normal forms
 (`Irreducible.congr_norm`). -/
-theorem Constraint.foundAfterDefs_holds {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
+theorem Constraint.foundAfterDefs_holds {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
     {ctx : Ctx Sig} {tv : Sig.TermValuation} {iv : TimeValuation}
     (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) {θ : TermMetaId → Sig.GTermPattern}
     {c : Constraint Sig} (h : c.foundAfterDefs registry.theory ctx θ = true)
@@ -535,7 +548,8 @@ condition of the goal that the context has as written (`knownMetasAt`) has a nor
 (a part of a normal form), and the goal holds under the use's patterns and slots.  An entry finds
 its goal in the using context's expansion (`SourceEntry.goalAt`), a graph source a node of it
 among the context's nodes too (`GraphSource.goalAt`). -/
-theorem goal_holds_at_use_of_found {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
+theorem goal_holds_at_use_of_found {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
     {goal ctx : Ctx Sig} {u : EntryUse Sig} {tv : Sig.TermValuation} {iv : TimeValuation}
     (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π)
     (found : Constraint Sig → Bool)
@@ -588,7 +602,8 @@ under an extension that agrees below the names of the goal and the leaf
 (`leaf_rename_holds`).  The covering
 theorem (`SourceEntry.covers`) and the entry's certificate as a graph source
 (`SourceEntry.graphExtendsOn`) both rest on it. -/
-theorem SourceEntry.covers_of_goal (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+theorem SourceEntry.covers_of_goal (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     (R : RedundancyCriteria registry)
     [ReductionEvidence R] [ReductionEvidenceSound R] {e : SourceEntry Sig}
     (he : e.CheckedOn registry R.checkerData R.NonRedundant)
@@ -669,7 +684,8 @@ extending form: it holds under valuations that agree with them below `next`.  Th
 in the context's expansion, which holds (`Ctx.expand_holds`), so it holds at the use
 (`goal_holds_at_use_of_found`), and the covering argument applies
 (`SourceEntry.covers_of_goal`). -/
-theorem SourceEntry.covers (registry : GRuleRegistry Sig) [E : RegistryEvidence registry]
+theorem SourceEntry.covers (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [E : RegistryEvidence registry]
     (R : RedundancyCriteria registry)
     [ReductionEvidence R] [ReductionEvidenceSound R] {e : SourceEntry Sig}
     (he : e.CheckedOn registry R.checkerData R.NonRedundant)
@@ -700,7 +716,8 @@ theorem SourceEntry.covers (registry : GRuleRegistry Sig) [E : RegistryEvidence 
 /-- **An entry covers its goal at a use over every trace**: `SourceEntry.covers` at the data of
 no criteria (`RedundancyCriteria.none`, which keeps every trace), for sources certified over
 every trace, in the extending form too. -/
-theorem SourceEntry.covers_all (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+theorem SourceEntry.covers_all (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     {e : SourceEntry Sig} (he : e.CheckedOn registry
       (RedundancyCriteria.none (registry := registry)).checkerData fun _ => True)
     {dt : GDetailedTrace Sig} (hv : registry.ValidTrace dt) (hπ : Providers dt π)
@@ -716,7 +733,8 @@ theorem SourceEntry.covers_all (registry : GRuleRegistry Sig) [RegistryEvidence 
 
 /-- **A realized context has a realized case of an entry that applies**: the covering theorem as
 a refutation reads it (`realized_of_caseExtends`). -/
-theorem SourceEntry.covers_realized (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+theorem SourceEntry.covers_realized (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     (R : RedundancyCriteria registry)
     [ReductionEvidence R] [ReductionEvidenceSound R] {e : SourceEntry Sig}
     (he : e.CheckedOn registry R.checkerData R.NonRedundant)
@@ -734,7 +752,8 @@ theorem SourceEntry.covers_realized (registry : GRuleRegistry Sig) [RegistryEvid
 table whose entries are all certified gives cases for the goal (`tableCasesAt?`), in a context
 that holds and that its supply bounds, one of them is in the extending form
 (`SourceEntry.covers`, of the entry that gave them). -/
-theorem tableCasesAt?_covers (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+theorem tableCasesAt?_covers (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     (R : RedundancyCriteria registry)
     [ReductionEvidence R] [ReductionEvidenceSound R] {table : List (SourceEntry Sig)}
     (htable : ∀ e ∈ table, e.CheckedOn registry R.checkerData R.NonRedundant)
@@ -778,7 +797,7 @@ theorem Ctx.isNode_eq_false_of_mem_expand {ctx : Ctx Sig} {c : Constraint Sig}
 /-- **What is found in a using context that holds, holds** (`Constraint.foundInCtx`): a node of
 the context, and what is found in the context's expansion, which holds too (`Ctx.expand_holds`,
 `Constraint.foundIn_holds`). -/
-theorem Constraint.foundInCtx_holds {registry : GRuleRegistry Sig}
+theorem Constraint.foundInCtx_holds {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {dt : GDetailedTrace Sig} {ctx : Ctx Sig}
     {tv : Sig.TermValuation} {iv : TimeValuation}
     (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) {c : Constraint Sig}
@@ -795,7 +814,8 @@ source (`GraphSource.ExtendsOn`) over the traces the criteria keep, from its cer
 (a node among its nodes, the rest in its expansion), so it holds at the use
 (`goal_holds_at_use_of_found`, `Constraint.foundInCtx_holds`), and the covering argument of the
 entry applies (`SourceEntry.covers_of_goal`), as for the covering theorem. -/
-theorem SourceEntry.graphExtendsOn (registry : GRuleRegistry Sig) [E : RegistryEvidence registry]
+theorem SourceEntry.graphExtendsOn (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [E : RegistryEvidence registry]
     (R : RedundancyCriteria registry)
     [ReductionEvidence R] [ReductionEvidenceSound R] {e : SourceEntry Sig}
     (he : e.CheckedOn registry R.checkerData R.NonRedundant) (premise : Option Nat := none) :
@@ -818,7 +838,8 @@ theorem SourceEntry.graphExtendsOn (registry : GRuleRegistry Sig) [E : RegistryE
 
 /-- **A certified entry over every trace is a certified graph source over every trace**:
 `SourceEntry.graphExtendsOn` at the data of no criteria, which keeps every trace. -/
-theorem SourceEntry.graphExtendsOn_all (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+theorem SourceEntry.graphExtendsOn_all (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     {e : SourceEntry Sig} (he : e.CheckedOn registry
       (RedundancyCriteria.none (registry := registry)).checkerData fun _ => True)
     (premise : Option Nat := none) :
@@ -828,7 +849,7 @@ theorem SourceEntry.graphExtendsOn_all (registry : GRuleRegistry Sig) [RegistryE
 /-- **A table of certified entries is certified as graph sources** (`SourceEntry.graphSources`),
 over the traces the criteria keep: each entry by its own certificate
 (`SourceEntry.graphExtendsOn`). -/
-theorem SourceEntry.graphSourcesExtendOn (registry : GRuleRegistry Sig)
+theorem SourceEntry.graphSourcesExtendOn (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     [RegistryEvidence registry] (R : RedundancyCriteria registry) [ReductionEvidence R]
     [ReductionEvidenceSound R] {table : List (SourceEntry Sig)}
     (h : ∀ e ∈ table, e.CheckedOn registry R.checkerData R.NonRedundant) :
@@ -841,6 +862,7 @@ theorem SourceEntry.graphSourcesExtendOn (registry : GRuleRegistry Sig)
 sources** (`SourceEntry.graphSourcesWith`), over the traces the criteria keep: they are the table's
 graph sources (`SourceEntry.graphSourcesWith_eq`). -/
 theorem SourceEntry.graphSourcesWithExtendOn (registry : GRuleRegistry Sig)
+    [RegistryCarrier registry]
     [RegistryEvidence registry] (R : RedundancyCriteria registry) [ReductionEvidence R]
     [ReductionEvidenceSound R] {table : List (SourceEntry Sig)} {cases : List (List (Ctx Sig))}
     (h : ∀ e ∈ table, e.CheckedOn registry R.checkerData R.NonRedundant)
@@ -852,6 +874,7 @@ theorem SourceEntry.graphSourcesWithExtendOn (registry : GRuleRegistry Sig)
 /-- **A table of entries certified over every trace is certified as graph sources over every
 trace** (`SourceEntry.graphExtendsOn_all`). -/
 theorem SourceEntry.graphSourcesExtendOn_all (registry : GRuleRegistry Sig)
+    [RegistryCarrier registry]
     [RegistryEvidence registry] {table : List (SourceEntry Sig)}
     (h : ∀ e ∈ table, e.CheckedOn registry
       (RedundancyCriteria.none (registry := registry)).checkerData fun _ => True) :
@@ -865,6 +888,7 @@ theorem SourceEntry.graphSourcesExtendOn_all (registry : GRuleRegistry Sig)
 source or an action source, by its own certificate (`SourceEntry.graphExtendsOn`, which holds at
 every position). -/
 theorem SourceEntry.graphSourcesWithPremisesExtendOn (registry : GRuleRegistry Sig)
+    [RegistryCarrier registry]
     [RegistryEvidence registry] (R : RedundancyCriteria registry) [ReductionEvidence R]
     [ReductionEvidenceSound R] {table : List (SourceEntry Sig)}
     (h : ∀ e ∈ table, e.CheckedOn registry R.checkerData R.NonRedundant) :
@@ -876,6 +900,7 @@ theorem SourceEntry.graphSourcesWithPremisesExtendOn (registry : GRuleRegistry S
 /-- **A table of entries certified over every trace is certified as graph sources of their goals'
 kinds over every trace** (`SourceEntry.graphExtendsOn_all`). -/
 theorem SourceEntry.graphSourcesWithPremisesExtendOn_all (registry : GRuleRegistry Sig)
+    [RegistryCarrier registry]
     [RegistryEvidence registry] {table : List (SourceEntry Sig)}
     (h : ∀ e ∈ table, e.CheckedOn registry
       (RedundancyCriteria.none (registry := registry)).checkerData fun _ => True) :
@@ -902,7 +927,7 @@ entry's check says; and the goal occurs as the source finds it, since every cons
 renamed, is found in the using context's expansion, which has no node
 (`Ctx.isNode_eq_false_of_mem_expand`), and so is found as the source finds a constraint that is
 no node (`Constraint.foundInCtx`). -/
-theorem SourceEntry.casesAt?_toGraphSource {registry : GRuleRegistry Sig}
+theorem SourceEntry.casesAt?_toGraphSource {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     [E : RegistryEvidence registry] {e : SourceEntry Sig} {next : Supply} {ctx : Ctx Sig}
     {u : EntryUse Sig} {cases : List (Supply × Ctx Sig)}
     (h : e.casesAt? registry next ctx u = some cases) :
@@ -949,6 +974,7 @@ theorem SourceEntry.casesAt?_toGraphSource {registry : GRuleRegistry Sig}
 node: the source finds every constraint of the goal in the using context's expansion, as the entry
 does (`Constraint.foundInCtx`), the guard decides both, and the renaming is the same. -/
 theorem SourceEntry.casesAt?_toGraphSource_eq {registry : GRuleRegistry Sig}
+    [RegistryCarrier registry]
     [RegistryEvidence registry] {e : SourceEntry Sig} (hgoal : ∀ c ∈ e.goal, c.isNode = false)
     (next : Supply) (ctx : Ctx Sig) (u : EntryUse Sig) :
     e.toGraphSource.casesAt? registry next ctx u = e.casesAt? registry next ctx u := by
@@ -996,7 +1022,8 @@ theorem SourceEntry.useAtAction?_toGraphSource (e : SourceEntry Sig) (A : GActio
 
 /-- The first entry of a list that gives cases at an action goal, as graph sources and as
 entries, where no entry's goal has a node. -/
-theorem findSome?_toGraphSource {registry : GRuleRegistry Sig} [RegistryEvidence registry]
+theorem findSome?_toGraphSource {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    [RegistryEvidence registry]
     {next : Supply} {ctx : Ctx Sig} {s : TimeMetaId} {A : GActionPattern Sig} :
     ∀ (table : List (SourceEntry Sig)), (∀ e ∈ table, ∀ c ∈ e.goal, c.isNode = false) →
       table.findSome? (fun e => (e.toGraphSource.useAtAction? A s).bind
@@ -1022,7 +1049,7 @@ a node, where no entry's goal has a node (`SourceEntry.graphSources`, `tableCase
 gives, as a graph source, the cases it gives (`SourceEntry.casesAt?_toGraphSource_eq`) at the same
 use, and the first that applies is the same.  So a table reaches the checker and the search as
 graph sources with its own cases. -/
-theorem graphActionCases?_graphSources {registry : GRuleRegistry Sig}
+theorem graphActionCases?_graphSources {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     [RegistryEvidence registry] {table : List (SourceEntry Sig)}
     (hgoal : ∀ e ∈ table, ∀ c ∈ e.goal, c.isNode = false) (next : Supply) (ctx : Ctx Sig)
     (s : TimeMetaId) (A : GActionPattern Sig) :

@@ -44,7 +44,8 @@ those with the head of an atom of the two.  An atom here is a sorted metavariabl
 application of a symbol the carrier normalizes argument-wise, or one the context says
 irreducible, of a symbol outside the group (`groupAtom`), or a ground application in normal form
 of such a symbol (`groundAtom`; `countAtom`). -/
-def groupConflict (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Bool :=
+def groupConflict (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (ctx : Ctx Sig) : Bool :=
   let T := registry.theory
   if T.groups.isEmpty then false else
   let defs := ctxDefs T ctx
@@ -186,7 +187,7 @@ exponentiation irreducible, is left.
 So too a term a sort condition says is a name, after the definitions (where `~a := ?x·?x` is
 one): the name's coefficient in itself is `1`, a sum of the counts of the term's atoms, each times
 an integer, so their greatest common divisor and the modulus divide `1`. -/
-def atomConflict (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Bool :=
+def atomConflict (registry : GRuleRegistry Sig) [RegistryCarrier registry] (ctx : Ctx Sig) : Bool :=
   let T := registry.theory
   if T.groups.isEmpty then false else
   let defs := ctxDefs T ctx

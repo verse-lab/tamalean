@@ -755,7 +755,7 @@ theorem mem_freeTimeMetas_mapVars (f : TermMetaId → TermMetaId) (g : TimeMetaI
 
 /-- **The lemmas seeded into a context are formulas in front of it**, each a reused lemma with its
 variables moved up. -/
-theorem seedLemmas_eq {registry : GRuleRegistry Sig} :
+theorem seedLemmas_eq {registry : GRuleRegistry Sig} [RegistryCarrier registry] :
     ∀ (lemmas : List (ReusableLemma registry)) (ctx : Ctx Sig), ∃ X,
       seedLemmas lemmas ctx = X ++ ctx ∧
         ∀ c ∈ X, ∃ L ∈ lemmas, ∃ a b, c = .formula (L.seeded a b)
@@ -781,7 +781,8 @@ guarded lemma, before `certify` writes it in normal form: the seed of the lemma 
 (`seedOf_slotsCovered`), and the lemmas seeded into it are closed, so they have no free slot, and
 put constraints only in front, which keep every class. -/
 theorem _root_.Tamalean.Core.Refutation.Search.SlotsCovered.of_certifySeed
-    {registry : GRuleRegistry Sig} {φ : TraceFormula Sig} {lemmas : List (ReusableLemma registry)}
+    {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {φ : TraceFormula Sig} {lemmas : List (ReusableLemma registry)}
     (hc : (φ.toNNF true).closed = true) (hg : φ.guardedB = true) :
     SlotsCovered (certifySeed φ lemmas) := by
   obtain ⟨X, hX, hXm⟩ := seedLemmas_eq lemmas (seedOf φ)

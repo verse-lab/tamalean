@@ -29,7 +29,8 @@ variable {Sig : GProtocolSignature}
 /-- **Lineage step.**  `Lₚᵣₑᵥ` uniquely produced and the per-step cover
 `linProduces Lₘ ≤ linConsumes Lₚᵣₑᵥ` give `Lₘ` uniquely produced:
 `produced Lₘ ≤ consumed Lₚᵣₑᵥ ≤ produced Lₚᵣₑᵥ ≤ 1`. -/
-theorem uniquelyProduced_link {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
+theorem uniquelyProduced_link {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
     {Lprev Lm : GFact Sig} (htr : registry.DetailedTraces dt)
     (hprev : dt.produced Lprev ≤ 1)
     (hcov : ∀ ra ∈ dt, ra.linProduces Lm ≤ ra.linConsumes Lprev) :

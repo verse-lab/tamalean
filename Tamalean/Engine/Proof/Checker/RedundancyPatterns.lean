@@ -1,7 +1,7 @@
 module
 
 import Tamalean.Engine.NonRedundant.GuardedInvariance
-import Tamalean.Engine.Normalized.ModuloTheory
+import Tamalean.Engine.Normalized.LawfulCarrier
 public import Tamalean.Engine.Normalized.ConstraintLanguage
 public import Tamalean.Engine.Proof.Constraints.OpenEquality
 public import Tamalean.Engine.Normalized.NodeNormal
@@ -69,7 +69,7 @@ namespace Tamalean.Core
 
 open Refutation.Checker
 
-variable {Sig : GProtocolSignature} {registry : GRuleRegistry Sig}
+variable {Sig : GProtocolSignature} {registry : GRuleRegistry Sig} [RegistryCarrier registry]
 
 namespace ForbiddenPattern
 
