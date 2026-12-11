@@ -1,0 +1,32 @@
+/*
+  Third-party file.
+  Origin: examples/ccs14/arpki-NoThreeUntrusted.spthy of the Tamarin prover,
+  https://github.com/tamarin-prover/tamarin-prover, as of commit
+  cb62c305f8c8b8c1e664152aa33c95b7b8d5ef32 (tag 1.10.0).  The file names its modelers: Cas Cremers
+  and Ralf Sasse.
+  Copyright, as the Tamarin prover states it: (C) David Basin, Cas Cremers, Jannik Dreier,
+  Simon Meier, Ralf Sasse, Benedikt Schmidt, 2010-2023.
+  Licence: GNU General Public License, version 3, the licence of the Tamarin prover.
+  Changed for Tamalean (2026-12-12): only the rule `Reg_Ver_A2` is kept, with the builtins and
+  function symbols it uses; the theory is renamed.  Its messages are deeply nested, which took
+  the reader's check of the rule past Lean's recursion depth
+  (Tamalean/Test/Spthy/DeepRule.lean).
+  SPDX-License-Identifier: GPL-3.0-only
+*/
+
+theory ARPKIRegVerA2
+begin
+
+builtins: hashing, signing, multiset
+functions: time/1, sig/2
+
+rule Reg_Ver_A2:
+    [ In(< $CA1, $A, sig( (< 'RVOK2', sig( (< 'RVOK1', sig( (< 'InLog', Hk, h(< sig( (< 'Cert', $A, pkA, ILSlist, $CA1 + $CA2 >) , ~ltkA), sig( (< 'CACert', sig( (< 'Cert', $A, pkA, ILSlist, $CA1 + $CA2 >) , ~ltkA) >) , ~ltkCAx1) , sig( (< 'CACert', sig( (< 'Cert', $A, pkA, ILSlist, $CA1 + $CA2 >) , ~ltkA) >) , ~ltkCAx2) >), TILSk >) , ~ltkK ) >) , ~ltkCAx2 ) >) , ~ltkCAx1 ) >) ,
+      StoredAKICertA($A, < sig( (< 'Cert', $A, pkA, ILSlist, $CA1 + $CA2 >) , ~ltkA), sig( (< 'CACert', sig( (< 'Cert', $A, pkA, ILSlist, $CA1 + $CA2 >) , ~ltkA) >) , ~ltkCAx1) , sig( (< 'CACert', sig( (< 'Cert', $A, pkA, ILSlist, $CA1 + $CA2 >) , ~ltkA) >) , ~ltkCAx2) >, AnyKindOfCert) ]
+  --[ HasAKICertInLog($A, ~ltkA, (< < sig( (< 'Cert', $A, pkA, ILSlist, $CA1 + $CA2 >) , ~ltkA), sig( (< 'CACert', sig( (< 'Cert', $A, pkA, ILSlist, $CA1 + $CA2 >) , ~ltkA) >) , ~ltkCAx1) , sig( (< 'CACert', sig( (< 'Cert', $A, pkA, ILSlist, $CA1 + $CA2 >) , ~ltkA) >) , ~ltkCAx2) >, sig( (< 'RVOK2', sig( (< 'RVOK1', sig( (< 'InLog', Hk, h(< sig( (< 'Cert', $A, pkA, ILSlist, $CA1 + $CA2 >) , ~ltkA), sig( (< 'CACert', sig( (< 'Cert', $A, pkA, ILSlist, $CA1 + $CA2 >) , ~ltkA) >) , ~ltkCAx1) , sig( (< 'CACert', sig( (< 'Cert', $A, pkA, ILSlist, $CA1 + $CA2 >) , ~ltkA) >) , ~ltkCAx2) >), TILSk >) , ~ltkK ) >) , ~ltkCAx2 ) >) , ~ltkCAx1 ) >))
+    , OnlyOne('Reg_Ver_A2') // RS: Is this ok? We really only do this one single time for now - meaning repeats are not possible - this is even stronger than the one below... - in particular this restricts any kind of UPDATE from happening later on, so need to relax this eventually; that is, we can not get a different RVOK2 instance with a newer time stamp once we get there
+    , LoggedAKICert($A, ~ltkA)
+    , NotEq(AnyKindOfCert, (< < sig( (< 'Cert', $A, pkA, ILSlist, $CA1 + $CA2 >) , ~ltkA), sig( (< 'CACert', sig( (< 'Cert', $A, pkA, ILSlist, $CA1 + $CA2 >) , ~ltkA) >) , ~ltkCAx1) , sig( (< 'CACert', sig( (< 'Cert', $A, pkA, ILSlist, $CA1 + $CA2 >) , ~ltkA) >) , ~ltkCAx2) >, sig( (< 'RVOK2', sig( (< 'RVOK1', sig( (< 'InLog', Hk, h(< sig( (< 'Cert', $A, pkA, ILSlist, $CA1 + $CA2 >) , ~ltkA), sig( (< 'CACert', sig( (< 'Cert', $A, pkA, ILSlist, $CA1 + $CA2 >) , ~ltkA) >) , ~ltkCAx1) , sig( (< 'CACert', sig( (< 'Cert', $A, pkA, ILSlist, $CA1 + $CA2 >) , ~ltkA) >) , ~ltkCAx2) >), TILSk >) , ~ltkK ) >) , ~ltkCAx2 ) >) , ~ltkCAx1 ) >)) ]-> // CC: I guess we don't re-do this? The inequality kills a potential loop in verification; double-check if this corresponds to the design. // RS: This seems good. Even if this rule would be redone and there is a different RVOK2, then the generated (by the macros) AKICertAVerified would be different from the old one and would update. If it is not different, then there is no need to update anyway.
+    [ Out( (< < sig( (< 'Cert', $A, pkA, ILSlist, $CA1 + $CA2 >) , ~ltkA), sig( (< 'CACert', sig( (< 'Cert', $A, pkA, ILSlist, $CA1 + $CA2 >) , ~ltkA) >) , ~ltkCAx1) , sig( (< 'CACert', sig( (< 'Cert', $A, pkA, ILSlist, $CA1 + $CA2 >) , ~ltkA) >) , ~ltkCAx2) >, sig( (< 'RVOK2', sig( (< 'RVOK1', sig( (< 'InLog', Hk, h(< sig( (< 'Cert', $A, pkA, ILSlist, $CA1 + $CA2 >) , ~ltkA), sig( (< 'CACert', sig( (< 'Cert', $A, pkA, ILSlist, $CA1 + $CA2 >) , ~ltkA) >) , ~ltkCAx1) , sig( (< 'CACert', sig( (< 'Cert', $A, pkA, ILSlist, $CA1 + $CA2 >) , ~ltkA) >) , ~ltkCAx2) >), TILSk >) , ~ltkK ) >) , ~ltkCAx2 ) >) , ~ltkCAx1 ) >) ) , StoredAKICertA($A, < sig( (< 'Cert', $A, pkA, ILSlist, $CA1 + $CA2 >) , ~ltkA), sig( (< 'CACert', sig( (< 'Cert', $A, pkA, ILSlist, $CA1 + $CA2 >) , ~ltkA) >) , ~ltkCAx1) , sig( (< 'CACert', sig( (< 'Cert', $A, pkA, ILSlist, $CA1 + $CA2 >) , ~ltkA) >) , ~ltkCAx2) > , (< < sig( (< 'Cert', $A, pkA, ILSlist, $CA1 + $CA2 >) , ~ltkA), sig( (< 'CACert', sig( (< 'Cert', $A, pkA, ILSlist, $CA1 + $CA2 >) , ~ltkA) >) , ~ltkCAx1) , sig( (< 'CACert', sig( (< 'Cert', $A, pkA, ILSlist, $CA1 + $CA2 >) , ~ltkA) >) , ~ltkCAx2) >, sig( (< 'RVOK2', sig( (< 'RVOK1', sig( (< 'InLog', Hk, h(< sig( (< 'Cert', $A, pkA, ILSlist, $CA1 + $CA2 >) , ~ltkA), sig( (< 'CACert', sig( (< 'Cert', $A, pkA, ILSlist, $CA1 + $CA2 >) , ~ltkA) >) , ~ltkCAx1) , sig( (< 'CACert', sig( (< 'Cert', $A, pkA, ILSlist, $CA1 + $CA2 >) , ~ltkA) >) , ~ltkCAx2) >), TILSk >) , ~ltkK ) >) , ~ltkCAx2 ) >) , ~ltkCAx1 ) >) ) ]
+
+end
