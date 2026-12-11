@@ -10,7 +10,7 @@ meta import Tamalean.Engine.Tactics.RefutationInteractive
 
 `chase` opens an existential of a leaf: it adds the existential's instance and records the
 existential as opened (`Constraint.solved`).  The leaf tactics (`realize`, `grind_leaf`, and the
-leaves `certify` and `check_open` close in Lean's context) realize such a leaf without the record,
+leaves `check_open_partial` closes in Lean's context) realize such a leaf without the record,
 through `Leaf.ctxRealized_sublist`: the instance the opening added is in the leaf.
 
 The lemma below holds over every trace of MinimalPSK's registry, and is proved there.  Its negation
@@ -21,8 +21,9 @@ constraints, and the record:
     [KU(?0) @ #2, #0 ≠ #2, #0 ≮ #2, #2 ≮ #0, opened (∃#1. …), KU(?0) @ #0, ∃#1. …]
 
 `realize` states the six constraints besides the record as `h0 … h5`, in their order, and the
-comparisons `h1`, `h2`, `h3` alone give `omega` the contradiction.  `grind_leaf` closes the same
-leaf.
+comparisons `h1`, `h2`, `h3` alone give `omega` the contradiction, by hand.  The step that splits
+the negated ordering `#0 ≮ #2` into `#0 = #2` and `#2 < #0` closes the same leaf: the closers
+close both cases.
 -/
 
 public section
@@ -47,12 +48,12 @@ theorem trichotomy_realize : ModuloTheory.Holds registry trichotomyFormula := by
   clear h0 h4 h5
   omega
 
-/-- `grind_leaf` at the same leaf. -/
-theorem trichotomy_grind_leaf : ModuloTheory.Holds registry trichotomyFormula := by
+/-- At the same leaf, the step that splits the negated ordering; the closers close both cases. -/
+theorem trichotomy_split : ModuloTheory.Holds registry trichotomyFormula := by
   rw [ModuloTheory.holds_iff, RedundancyCriteria.holds_iff_none]
   refute_enter
   chase
-  grind_leaf
+  rstep (.splitNotBefore ⟨0⟩ ⟨2⟩)
 
 /--
 info: 'Tamalean.Test.Tactics.RealizeSolved.trichotomy_realize' depends on axioms: [propext, Classical.choice, Quot.sound]

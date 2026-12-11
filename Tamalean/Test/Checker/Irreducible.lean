@@ -25,10 +25,9 @@ of `spthy/dh_exponent.spthy` (Tamarin's Diffie–Hellman theory under implicit p
 3. decomposition under irreducibility (`Reduction.irreducibleEq`): what it adds, through the
    context's definitions and the open comparison too, and what it rejects;
 4. a plan of the two with an explicit leaf for every case (`checkLeafPlan`);
-5. the leaves of the search's irreducibility test (`irreducibleClash`), closed by its reflected
-   closer and, in Lean's context, by `grind_leaf`: an irreducible exponentiation against a term
-   with another head, and one whose arguments are those of a variant that rewrites it, with the
-   Diffie–Hellman group's lemma set (`Tamalean/Theories/DHGroup/Leaves.lean`);
+5. the leaves of the search's irreducibility test (`irreducibleClash`), closed by the reflected
+   closers (`rclose`): an irreducible exponentiation against a term with another head, and one
+   whose arguments are those of a variant that rewrites it;
 6. the solved check's condition on an irreducible pattern;
 7. a table of variants of a symbol other than `exp`, on a carrier of its own: `fst`, whose
    argument is a pair or whose application is irreducible;
@@ -346,10 +345,10 @@ end Plans
 
 The search judges these leaves closed by its irreducibility test (`irreducibleClash`), and
 `certify` closes them by its reflected closer (`NamedCloser.irreducible`), which the kernel
-evaluates, sound by the laws of the carrier's tables (`irreducibleClash_sound`).  Lean's context
-closes them too: `grind_leaf` states an irreducible pattern as the hypothesis that its instance is
-its own normal form, and `grind` refutes the leaf by the distinctness of constructor applications
-or by the Diffie–Hellman group's lemmas on an irreducible exponentiation. -/
+evaluates, sound by the laws of the carrier's tables (`irreducibleClash_sound`).  `rclose`
+closes each by the first closer of the oracle's order that closes it: the comparison of an
+irreducible application's head (`irreducibleHead`) where the other side has another head or is a
+sorted name, the irreducibility test for the others. -/
 
 section Leaves
 
@@ -359,7 +358,7 @@ def vsName : Ctx protocolSig := [.irreducible (expP (mv 0) (mv 1)), eq (expP (mv
 example : irreducibleClash registry vsName = true := by decide
 
 example (dt : GDetailedTrace protocolSig) : CtxRealized registry dt vsName → False := by
-  grind_leaf
+  rclose
 
 /-- Nor a fresh name. -/
 def vsFresh : Ctx protocolSig :=
@@ -368,7 +367,7 @@ def vsFresh : Ctx protocolSig :=
 example : irreducibleClash registry vsFresh = true := by decide
 
 example (dt : GDetailedTrace protocolSig) : CtxRealized registry dt vsFresh → False := by
-  grind_leaf
+  rclose
 
 /-- Nor a pair. -/
 def vsPair : Ctx protocolSig :=
@@ -377,7 +376,7 @@ def vsPair : Ctx protocolSig :=
 example : irreducibleClash registry vsPair = true := by decide
 
 example (dt : GDetailedTrace protocolSig) : CtxRealized registry dt vsPair → False := by
-  grind_leaf
+  rclose
 
 /-- Nor `DH-neutral`. -/
 def vsNeutral : Ctx protocolSig :=
@@ -386,7 +385,7 @@ def vsNeutral : Ctx protocolSig :=
 example : irreducibleClash registry vsNeutral = true := by decide
 
 example (dt : GDetailedTrace protocolSig) : CtxRealized registry dt vsNeutral → False := by
-  grind_leaf
+  rclose
 
 /-- Its exponent is not `one`. -/
 def expOne : Ctx protocolSig := [.irreducible (expP (mv 0) (mv 1)), eq (mv 1) oneP]
@@ -394,7 +393,7 @@ def expOne : Ctx protocolSig := [.irreducible (expP (mv 0) (mv 1)), eq (mv 1) on
 example : irreducibleClash registry expOne = true := by decide
 
 example (dt : GDetailedTrace protocolSig) : CtxRealized registry dt expOne → False := by
-  grind_leaf
+  rclose
 
 /-- Its base is not `DH-neutral`. -/
 def baseNeutral : Ctx protocolSig := [.irreducible (expP (mv 0) (mv 1)), eq (mv 0) neutralP]
@@ -402,7 +401,7 @@ def baseNeutral : Ctx protocolSig := [.irreducible (expP (mv 0) (mv 1)), eq (mv 
 example : irreducibleClash registry baseNeutral = true := by decide
 
 example (dt : GDetailedTrace protocolSig) : CtxRealized registry dt baseNeutral → False := by
-  grind_leaf
+  rclose
 
 /-- Its base is no irreducible exponentiation: its arguments are those of the third and the
 fourth variant, which rewrite it. -/
@@ -412,7 +411,7 @@ def baseExp : Ctx protocolSig :=
 example : irreducibleClash registry baseExp = true := by decide
 
 example (dt : GDetailedTrace protocolSig) : CtxRealized registry dt baseExp → False := by
-  grind_leaf
+  rclose
 
 /-- **The kernel's closer**: the test, evaluated by the kernel, and its soundness theorem, by
 heads and by the rewriting law of `exp`'s table. -/

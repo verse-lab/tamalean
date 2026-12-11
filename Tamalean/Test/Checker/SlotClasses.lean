@@ -24,8 +24,9 @@ Regression examples for `Tamalean/Engine/Proof/Constraints/SlotClasses.lean` and
 `TimeGuard.lean`, on the signature of `Tamalean/Test/Checker/OpenEquality.lean`: the classes of the
 slots a context's equalities identify, and the closers on time points that read them, alone and
 through the search's leaf closer; and the instance of a universal, whose time equality guard the
-classes refute.  The kernel runs none of these closers: a leaf they close is closed in Lean's
-context, where `omega` decides its time points (the last section).
+classes refute.  The kernel evaluates these closers as reflected closers: `rclose` closes a leaf
+they close, and Lean's context the one no closer closes, where `omega` decides its time points
+(the last section).
 -/
 
 public section
@@ -254,17 +255,21 @@ example :
 example : (Search.saturationMove? freeReg (chainCtx.erase (eq 2 3)) {}).isNone = true := by
   decide
 
-/-! ## In Lean's context
+/-! ## The leaves, closed
 
-A leaf the closers on time points close is closed in Lean's context: its time points are `Nat`s,
-an adjacency is `b ≤ a + 1`, and `omega` decides them (`grind_leaf`).  So is the one the
-adjacency closer does not read. -/
+A leaf the closers on time points close is closed by them (`rclose`): the cycle (`cyclicOrder`),
+the class with a disequality (`slotEqClash`), the slot between adjacent ones (`adjacentClash`).
+The last leaf no closer closes: no step lies between `#0` and `#1`, and `#5` lies between `#2`
+and `#3`, which equations of slots identify with `#0` and `#1`; the adjacency closer reads the
+orderings that name the adjacency's slots as they stand (`adjacentClash`), and none does.
+Lean's context closes it: its time points are `Nat`s, an adjacency is `b ≤ a + 1`, and `omega`
+decides them (`grind_leaf`). -/
 
-example (dt : GDetailedTrace sig) : CtxRealized freeReg dt cycleCtx → False := by grind_leaf
+example (dt : GDetailedTrace sig) : CtxRealized freeReg dt cycleCtx → False := by rclose
 
-example (dt : GDetailedTrace sig) : CtxRealized freeReg dt sameClassCtx → False := by grind_leaf
+example (dt : GDetailedTrace sig) : CtxRealized freeReg dt sameClassCtx → False := by rclose
 
-example (dt : GDetailedTrace sig) : CtxRealized freeReg dt betweenCtx → False := by grind_leaf
+example (dt : GDetailedTrace sig) : CtxRealized freeReg dt betweenCtx → False := by rclose
 
 example (dt : GDetailedTrace sig) :
     CtxRealized freeReg dt [lt 2 5, lt 5 3, eq 0 2, eq 1 3, Constraint.adjacent ⟨0⟩ ⟨1⟩ ⟨9⟩] →

@@ -213,8 +213,8 @@ cases of `pub` and `gen_fresh`, which are contradictory, and the construction by
 
 * **The certificate** (`SourceEntry.CheckedOn`): the kernel evaluates the plan checker on the
   goal and compares its leaves with the entry's; the two closed leaves are closed in Lean's
-  context (`grind_leaf`), as the leaves of any plan.  With the model's criteria, and with the
-  data of no criteria.
+  context by the checker's closers (`rclose`), as the leaves of any plan.  With the model's
+  criteria, and with the data of no criteria.
 * **A case at a use**: in a context with `KU(senc(?3, ?4)) @ #2`, whose supply is `?5`, `#3`,
   the goal's `?0`, `?1`, `#0` become `?3`, `?4`, `#2`, and the local names move above the
   supply: the receiving step is at `#3` and receives `?5`.  The case keeps its nodes, and its
@@ -286,17 +286,17 @@ example : entry.checks registry D = true := by decide +kernel
       "FreshBuiltin(senc(?0, ?1)) @ #1", "the edge from conclusion 0 at #1 to premise 0 at #0",
       "KU(senc(?0, ?1)) @ #0"]]
 
-/-! ## The closed leaves, in Lean's context -/
+/-! ## The closed leaves, in Lean's context, by the closers -/
 
 /-- A public constant is no encryption. -/
-theorem pub_closed (dt : GDetailedTrace S) (htr : registry.DetailedTraces dt) :
+theorem pub_closed (dt : GDetailedTrace S) (_htr : registry.DetailedTraces dt) :
     CtxRealized registry dt leaves[1]! → False := by
-  grind_leaf
+  rclose
 
 /-- A fresh name is no encryption. -/
-theorem genFresh_closed (dt : GDetailedTrace S) (htr : registry.DetailedTraces dt) :
+theorem genFresh_closed (dt : GDetailedTrace S) (_htr : registry.DetailedTraces dt) :
     CtxRealized registry dt leaves[2]! → False := by
-  grind_leaf
+  rclose
 
 /-- The closed leaves are contradictory on every valid trace. -/
 theorem closed_leaves : ∀ l ∈ entry.closed, ∀ {dt : GDetailedTrace S},

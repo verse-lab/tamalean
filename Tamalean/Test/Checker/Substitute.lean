@@ -375,7 +375,7 @@ private def deniedPlan : LeafPlan S :=
   .reduce (.substitute ⟨0⟩ (expP g (mv 1))) [.leaf .lean]
 
 /-- **No valid trace realizes the context**: the checker's verdict on the plan, and the leaf
-closed by `grind_leaf`. -/
+closed by the syntactic closer (`rclose`). -/
 example (dt : GDetailedTrace S) (hv : registry.ValidTrace dt) :
     ¬ CtxRealized registry dt denied :=
   checkLeafPlan_sound_all registry hv deniedPlan denied
@@ -384,7 +384,7 @@ example (dt : GDetailedTrace S) (hv : registry.ValidTrace dt) :
       intro l hl
       rw [List.mem_singleton] at hl
       subst hl
-      grind_leaf)
+      rclose)
 
 /-- What `Recv` reads is a registered exponentiation: `X = 'g'^x` for an `x` that `Send`
 logged. -/

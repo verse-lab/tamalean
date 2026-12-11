@@ -22,10 +22,10 @@ meta import Tamalean.Core
   kernel checks each theorem when it is added, and the harness checks that it depends on no axiom
   but `propext`, `Classical.choice` and `Quot.sound`.
 
-So it tests the lemma set, which hand proofs (`grind_leaf`, `check_open`) and the leaves of a test
-of a theory without a reflected closer rely on, against the leaves of `certify`'s plans, and the
-oracle with it: a leaf the oracle sends to Lean's context that the tactics do not close is what
-makes `certify` fail, and the harness names it (`NOT CLOSED`).  `certify` closes every other
+So it tests the lemma set, which hand proofs (`grind_leaf`, `check_open_partial`) and the leaves
+of a test of a theory without a reflected closer rely on, against the leaves of `certify`'s plans,
+and the oracle with it: a leaf the oracle sends to Lean's context that the tactics do not close is
+what makes `certify` fail, and the harness names it (`NOT CLOSED`).  `certify` closes every other
 leaf by the reflected closer of its test; the harness counts those by closer, tries the tactics
 on them too, and names each they do not close.  The files that use it pin that log.  The lemmas
 themselves are not proved again: their files prove them by `certify`.  The leaves come out of the

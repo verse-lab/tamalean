@@ -106,6 +106,14 @@ def _root_.Tamalean.Core.Refutation.NamedCloser.check (registry : GRuleRegistry 
   | .atomConflict => atomConflict registry ctx.expand
   | .last => lastClash ctx.sourceView
 
+/-- **The closer is sound on every trace**: every named closer but two reads of a trace only that
+it realizes the context.  The closer for a fresh name taken twice reads the trace's validity, and a
+forbidden pattern reads the traces the criteria keep (`NamedCloser.check_sound`).  What `rclose`
+reads on a leaf stated without the trace's hypotheses (`NamedCloser.closes_anyTrace`). -/
+def _root_.Tamalean.Core.Refutation.NamedCloser.anyTrace : NamedCloser → Bool
+  | .freshTwice | .pattern _ => false
+  | _ => true
+
 /-- **The constraints of `ctx` at the positions `keep`**, in the order of `keep`; a position
 past the end of `ctx` gives none.  What a leaf hinted to a reflected closer gives the closer
 (`LeafHint.closer`): constraints of the leaf, so a realization of the leaf realizes them

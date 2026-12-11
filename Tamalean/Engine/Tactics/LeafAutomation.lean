@@ -32,10 +32,11 @@ is the hypothesis context, and the solvers are `omega` and `grind`.
   registry's theory under a pinned configuration (`leafGrind`).  It is deterministic, has no
   fallback, and either closes the goal or fails.
 * **`grind_leaf`** is both, by hand, on a goal `CtxRealized registry dt ctx → False` (the goal the
-  step tactics leave): one auxiliary theorem per leaf.  On failure it shows the realized
+  step tactics leave), for a leaf no closer of the search closes (`rclose` closes the others by
+  their reflected closer): one auxiliary theorem per leaf.  On failure it shows the realized
   hypotheses.
 * Every tactic that closes a goal by a plan (`certify`, `certify_leaf`, `certify_all_traces`, the
-  combinators, `check`, `check_open`, `check_open_partial`, `rclose`) closes so the leaves the
+  combinators, `check`, `check_open_partial`, `rclose`) closes so the leaves the
   plan sends to Lean's context (`closeWithLeafPlan`, `handPlanCheckCore`, in
   `RefutationInteractive.lean`): a leaf of a plan by hand that no test of the search closes.
   Every leaf of the search's plans, and every case a step tactic closes at once, is closed by the
@@ -931,7 +932,8 @@ syntax (name := realizeStx) "realize" : tactic
 realize it, then `omega`, then `grind` with the translation lemmas `tamalean_leaf` under a pinned
 configuration.  The proof is one auxiliary theorem, which the kernel checks.  On a goal `False`
 that `realize` left, it runs `omega` and `grind` on it.  When neither closes the leaf, it fails
-and shows the realized hypotheses. -/
+and shows the realized hypotheses.  For a leaf no closer of the search closes: `rclose` closes the
+others by their reflected closer. -/
 syntax (name := grindLeafStx) "grind_leaf" : tactic
 
 elab_rules : tactic

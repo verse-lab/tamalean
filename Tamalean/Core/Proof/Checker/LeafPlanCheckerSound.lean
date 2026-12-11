@@ -165,6 +165,47 @@ theorem _root_.Tamalean.Core.Refutation.NamedCloser.closes {registry : GRuleRegi
     CtxRealized registry dt ctx → False :=
   fun hreal => NamedCloser.check_sound hv hn h (CtxRealized.atPositions keep hreal)
 
+/-- **A closer that is sound on every trace** (`NamedCloser.anyTrace`), on some of a context's
+constraints, closes the context on every trace, with any data: what `rclose` proves a leaf stated
+without the trace's hypotheses by.  Each case is the closer's soundness theorem, as in
+`NamedCloser.check_sound`. -/
+theorem _root_.Tamalean.Core.Refutation.NamedCloser.closes_anyTrace
+    {registry : GRuleRegistry Sig} [RegistryEvidence registry] {D : CriteriaData Sig}
+    {dt : GDetailedTrace Sig} (c : NamedCloser) (hc : c.anyTrace = true) (keep : List Nat)
+    (ctx : Ctx Sig) (h : c.check registry D (ctx.atPositions keep) = true) :
+    CtxRealized registry dt ctx → False := by
+  intro hreal
+  have hreal := CtxRealized.atPositions keep hreal
+  generalize ctx.atPositions keep = ctx at h hreal
+  cases c with
+  | syntactic => exact checkCloserF_sourceView_sound registry ctx h hreal
+  | clashEquation =>
+      exact clashEquation_sound registry ctx.expand h (CtxRealized.expand hreal)
+  | openContra => exact openContra_sound registry ctx.expand h (CtxRealized.expand hreal)
+  | sortedClash => exact sortedClash_sound registry ctx.expand h (CtxRealized.expand hreal)
+  | atomDistinct =>
+      exact atomDistinctClash_sound registry ctx.expand h (CtxRealized.expand hreal)
+  | timeGuard => exact timeGuardClash_sound registry ctx.expand h (CtxRealized.expand hreal)
+  | order => exact orderClash_sound registry ctx.expand h (CtxRealized.expand hreal)
+  | cyclic => exact cyclicOrder_sound registry ctx.expand h (CtxRealized.expand hreal)
+  | slotEq => exact slotEqClash_sound registry ctx.expand h (CtxRealized.expand hreal)
+  | adjacent => exact adjacentClash_sound registry ctx.expand h (CtxRealized.expand hreal)
+  | occurs => exact occursClash_sound registry ctx.expand h (CtxRealized.expand hreal)
+  | sortConflict => exact sortConflict_sound registry ctx.expand h (CtxRealized.expand hreal)
+  | irreducibleHead =>
+      exact irreducibleHead_sound registry ctx.expand h (CtxRealized.expand hreal)
+  | variantSort => exact variantSortClash_sound registry ctx.expand h (CtxRealized.expand hreal)
+  | irreducible =>
+      exact irreducibleClash_sound registry ctx.expand h (CtxRealized.expand hreal)
+  | groupConflict =>
+      exact groupConflict_sound registry ctx.expand h (CtxRealized.expand hreal)
+  | atomConflict =>
+      exact atomConflict_sound registry ctx.expand h (CtxRealized.expand hreal)
+  | last =>
+      obtain ⟨tv, iv, π, hπ, henv⟩ := hreal
+      exact lastClash_sound registry ctx.sourceView h ⟨tv, iv, π, hπ, Ctx.sourceView_holds henv⟩
+  | freshTwice | pattern _ => exact absurd hc Bool.false_ne_true
+
 /-- A named closer reads no graph source. -/
 theorem _root_.Tamalean.Core.Refutation.NamedCloser.check_withGraphSources
     {registry : GRuleRegistry Sig} [RegistryEvidence registry] {D : CriteriaData Sig}

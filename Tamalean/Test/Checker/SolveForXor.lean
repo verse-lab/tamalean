@@ -37,10 +37,11 @@ under Diffie–Hellman.  On `Pads` below, a model over Tamarin's xor theory:
    metavariable twice or inside a hash; a sorted metavariable's equation with a sum solved for
    another; the move is taken first where nothing else is, alone, and costs no fuel;
 4. **in a proof**: a refutation the kernel checks, by a plan with the solution; and leaves
-   without a solution, closed in Lean's context by the summands' multiplicities of xor's lemma
-   set: a fresh name equal to the sum of two names, or to `zero`, two distinct names that sum to
-   `zero`, `~x ⊕ ~y = ~x ⊕ ~z` for distinct `~y`, `~z`, and a sum of two names equal to a hash;
-   and a fresh name equal to the sum of two names over the model with the ground equation;
+   without a solution, closed by the checker's closers (`rclose`): a fresh name equal to the sum
+   of two names (the group conflict), or to `zero`, two distinct names that sum to `zero`
+   (`atomDistinctClash`), `~x ⊕ ~y = ~x ⊕ ~z` for distinct `~y`, `~z` (the atom conflict), and a
+   sum of two names equal to a hash (`sortedClash`); and a fresh name equal to the sum of two
+   names over the model with the ground equation (the group conflict);
 5. the axioms of the group's law.
 -/
 
@@ -106,7 +107,7 @@ example : Signed.registry.theory.groups.map (fun G => (G.op, G.inv, G.unit)) =
 the built-in criteria, normal deduction over xor among them, whose carrier laws hold for xor with
 any layer of equations (`Xor.deductionCarrier_withDestructors`,
 `Xor.constructionLaws_withDestructors`); its source table under them, registered as its graph
-sources; and xor's lemma set for Lean's context (`Xor.xorCarrier_withDestructors`, §4). -/
+sources; and xor's lemma set for Lean's context (`Xor.xorCarrier_withDestructors`). -/
 
 /-- The built-in criteria, with normal deduction over xor. -/
 example : HasRedundancyCriteria.criteria (registry := Signed.registry) =
@@ -332,8 +333,8 @@ private def asSolution :
 -- `~3 = ~1 ⊕ ~2` has no solution.  The equation defines the sorted `~3`, so the search does not
 -- solve it, and its only moves split the names of the sum sorted fresh; but the leaf test closes
 -- it first, whether or not the context knows `~1` and `~2` distinct: a sum of two names has two
--- summands, modulo 2 none, and a name one (`Checker.groupConflict`; §4 has the leaf closed in
--- Lean's context)
+-- summands, modulo 2 none, and a name one (`Checker.groupConflict`; §4 has the leaf closed by
+-- it)
 #guard (Search.acceptedMoves registry {}
   [isFresh (mv 1), isFresh (mv 2), isFresh (mv 3), eq (mv 3) (xorP (mv 1) (mv 2))] {}).all
   fun m => match m.1 with
@@ -365,7 +366,7 @@ private def cancelledPlan : LeafPlan S :=
   .reduce (.solveFor (xorP (mv 0) (mv 1)) (xorP (mv 3) (mv 1)) ⟨0⟩ (mv 3)) [.leaf .lean]
 
 /-- **No valid trace realizes the context**: the checker's verdict on the plan, and the leaf
-closed by `grind_leaf`. -/
+closed by the syntactic closer (`rclose`). -/
 example (dt : GDetailedTrace S) (hv : registry.ValidTrace dt) :
     ¬ CtxRealized registry dt cancelled :=
   checkLeafPlan_sound_all registry hv cancelledPlan cancelled
@@ -374,49 +375,49 @@ example (dt : GDetailedTrace S) (hv : registry.ValidTrace dt) :
       intro l hl
       rw [List.mem_singleton] at hl
       subst hl
-      grind_leaf)
+      rclose)
 
 /-- **A fresh name is no sum of two names**, by the multiplicities of the two. -/
 example (dt : GDetailedTrace S) :
     CtxRealized registry dt
       [isFresh (mv 0), isFresh (mv 1), isFresh (mv 2), eq (mv 0) (xorP (mv 1) (mv 2))] →
       False := by
-  grind_leaf
+  rclose
 
 /-- **…nor `zero`.** -/
 example (dt : GDetailedTrace S) :
     CtxRealized registry dt [isFresh (mv 0), eq (mv 0) zeroP] → False := by
-  grind_leaf
+  rclose
 
 /-- **Two distinct names do not sum to `zero`.** -/
 example (dt : GDetailedTrace S) :
     CtxRealized registry dt
       [isFresh (mv 0), isFresh (mv 1), neq (mv 0) (mv 1), eq (xorP (mv 0) (mv 1)) zeroP] →
       False := by
-  grind_leaf
+  rclose
 
 /-- **`~x ⊕ ~y = ~x ⊕ ~z` for distinct `~y` and `~z`**, by the multiplicities of `~y`. -/
 example (dt : GDetailedTrace S) :
     CtxRealized registry dt
       [isFresh (mv 0), isFresh (mv 1), isFresh (mv 2), neq (mv 1) (mv 2),
         eq (xorP (mv 0) (mv 1)) (xorP (mv 0) (mv 2))] → False := by
-  grind_leaf
+  rclose
 
 /-- **A sum of two names is no hash.** -/
 example (dt : GDetailedTrace S) :
     CtxRealized registry dt
       [isFresh (mv 0), isFresh (mv 1), eq (xorP (mv 0) (mv 1)) (hP (mv 2))] → False := by
-  grind_leaf
+  rclose
 
 /-- **A fresh name is no sum of two names** over the model with a ground equation too: its carrier,
-the layer of all its equations over xor, has xor's lemma set. -/
+the layer of all its equations over xor, records xor's group, which the group conflict reads. -/
 example (dt : GDetailedTrace Signed.protocolSig) :
     CtxRealized Signed.registry dt
       [.termCondition (.isFresh (.metaVar ⟨0⟩)), .termCondition (.isFresh (.metaVar ⟨1⟩)),
         .termCondition (.isFresh (.metaVar ⟨2⟩)),
         Constraint.eqTerm (.metaVar ⟨0⟩) (.func .xor [.metaVar ⟨1⟩, .metaVar ⟨2⟩])] →
       False := by
-  grind_leaf
+  rclose
 
 end Proofs
 

@@ -810,16 +810,10 @@ table is left out. -/
 local instance (priority := high) : DefaultGraphSourcesUnderCriteria registry := ⟨[]⟩
 
 /-- **`secret`**, which Tamarin 1.10.0 verifies.  The kernel checks the plan with an explicit leaf
-for every case, and `check_open` closes its leaves in Lean's context, the case of `pub` too, which
-no closer of the checker closes: the name is fresh, as `Sec` took it, and public, as `pub` says
-(`Leaf.isFresh_isConst`). -/
+for every case, and `check`, which takes only leaves the search judges closed, takes it: the
+closers close every leaf, the case of `pub` too, one name sorted fresh, as `Sec` took it, and
+public, as `pub` says (`Checker.sortConflict`). -/
 theorem secret : Lemmas.secret := by
-  check_open secretPlan
-
-/-- `check`, which takes only leaves the search judges closed, takes the plan too: the search
-judges the leaf of `pub` closed, one name sorted fresh and public (`Checker.sortConflict`), and
-Lean's automation closes it there (`Leaf.isFresh_isConst`). -/
-example : Lemmas.secret := by
   check secretPlan
 
 end RulesOnly
@@ -1092,11 +1086,11 @@ read and whose entries `solveAction` would take instead. -/
 
 local instance (priority := high) : DefaultGraphSourcesUnderCriteria registry := ⟨[]⟩
 
-/-- **`secret`**, which Tamarin 1.10.0 verifies.  `check_open` closes the plan's leaves in Lean's
-context, the two of `pub` too, for the long-term key and for the secret: each is a fresh name that
-`pub` says is public (`Leaf.isFresh_isConst`). -/
+/-- **`secret`**, which Tamarin 1.10.0 verifies.  `check` takes the plan: the closers close its
+leaves, the two of `pub` too, for the long-term key and for the secret: each is a fresh name that
+`pub` says is public. -/
 theorem secret : Lemmas.secret := by
-  check_open secretPlan
+  check secretPlan
 
 end RulesOnly
 
@@ -1442,7 +1436,7 @@ private meta partial def proofConstants (thm : Name) : MetaM NameSet := do
   go thm {}
 
 -- The two proofs of `secret` by `certify` go through the soundness of the checker over
--- non-redundant traces, with the model's graph sources; the two by `check_open` without the
+-- non-redundant traces, with the model's graph sources; the two by `check` without the
 -- table, an empty list of graph sources, through the one without graph sources; and the proof of
 -- `got_origin` through the one over every trace alone.
 run_meta do
