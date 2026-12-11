@@ -6,7 +6,7 @@ https://github.com/viperproject/protocol-verification-refinement at commit
 artifact of Arquint et al., "Sound Verification of Security Protocols: From Design to
 Interoperable Implementations", IEEE S&P 2023.
 Copyright: the source names no copyright holder.
-Licence: Mozilla Public License 2.0, the licence of the source and of Tamalean.
+Licence: Mozilla Public License 2.0, the licence of the source.
 Changed for Tamalean (2026-11-27): ported to Lean.
 SPDX-License-Identifier: MPL-2.0
 -/
