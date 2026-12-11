@@ -119,7 +119,8 @@ private def consumeRule : GLawfulProtocolRule protocolSig where
 
 private def normalizationRegistry : GRuleRegistry protocolSig where
   rules := [seedRule, consumeRule]
-  theory := registry.theory
+
+private instance : RegistryCarrier normalizationRegistry := ⟨registry.theory⟩
 
 private def seedStep : GStep protocolSig where
   lawfulRule := seedRule

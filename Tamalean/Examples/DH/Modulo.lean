@@ -32,7 +32,7 @@ dhE φ`, which evaluates the formula over `dhE`-classes and consults no normaliz
 `witness` (and `certify`, which closes the goal as `witness` does) checks a trace in the checker's
 semantics and transports the result (`ModuloTheory.sat_of_witness`).  The only model-specific
 input of the transport is the faithfulness of the carrier (`registry_faithful`, which the model's
-`ModuloTheory` instance carries).
+`LawfulCarrier` instance carries).
 
 `free_not_faithful` shows the hypothesis has teeth: the free carrier is not faithful to
 `dhE`, so no statement modulo `dhE` can be obtained from the free semantics; nor is the carrier

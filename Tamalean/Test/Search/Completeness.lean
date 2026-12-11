@@ -1789,7 +1789,7 @@ elab "seed_in_scope" : tactic => do
     let formulas ← kernelWhnf (← mkAppM ``Ctx.formulasOnlyB #[ctx])
     let noDestructor ← kernelWhnf (← mkAppM ``Ctx.constructorOnlyB #[ctx])
     let guarded ← kernelWhnf (← mkAppM ``Ctx.guardedUniversalsB #[ctx])
-    let theory ← mkAppM ``GRuleRegistry.theory #[registry]
+    let theory ← Tamalean.Core.Refutation.Checker.mkAppMI ``GRuleRegistry.theory #[registry]
     let existentials ← kernelWhnf (← mkAppM ``Ctx.guardedExistentialsB #[theory, ctx])
     let universals ← kernelWhnf (← mkAppM ``Ctx.decidedUniversalsB #[theory, ctx])
     let binders ← kernelWhnf (← mkAppM ``Ctx.bindersOccurB #[ctx])
@@ -2049,18 +2049,21 @@ example : ModuloTheory.HoldsNonRedundant FstLemma.registry
 
 /-- `FstLemma`'s registry over its carrier with a clash test that tells nothing apart, which is
 sound: a carrier of the scope may have it. -/
-private def blindRegistry : GRuleRegistry FstLemma.protocolSig :=
-  { FstLemma.registry with
-    theory := { FstLemma.registry.theory with
-      clashTerm := constFalse₂
-      clashTerm_sound := fun h => by simp at h } }
+private def blindRegistry : GRuleRegistry FstLemma.protocolSig := FstLemma.registry
 
-/-- Its normalizer is `FstLemma`'s, faithful to the same equations. -/
+private instance : RegistryCarrier blindRegistry :=
+  ⟨{ FstLemma.registry.theory with
+      clashTerm := constFalse₂
+      clashTerm_sound := fun h => by simp at h }⟩
+
+/-- Its equations are `FstLemma`'s, and its normalizer is faithful to them. -/
 private instance : ModuloTheory blindRegistry where
   equations := (inferInstance : ModuloTheory FstLemma.registry).equations
-  faithful := (inferInstance : ModuloTheory FstLemma.registry).faithful
-  fresh_fixed := (inferInstance : ModuloTheory FstLemma.registry).fresh_fixed
-  const_fixed := (inferInstance : ModuloTheory FstLemma.registry).const_fixed
+
+private instance : LawfulCarrier blindRegistry where
+  normalizing := (inferInstance : LawfulCarrier FstLemma.registry).normalizing
+  fresh_fixed := (inferInstance : LawfulCarrier FstLemma.registry).fresh_fixed
+  const_fixed := (inferInstance : LawfulCarrier FstLemma.registry).const_fixed
 
 /-! Its clash test does not tell `~5` from `~3`; `FstLemma`'s does. -/
 

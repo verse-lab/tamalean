@@ -288,7 +288,9 @@ abbrev S := protocolSig
 /-! ## A model with no criteria -/
 
 /-- MinimalPSK's rules and theory in a registry that declares no redundancy criteria. -/
-def bare : GRuleRegistry S := { rules := registry.rules, theory := registry.theory }
+def bare : GRuleRegistry S := { rules := registry.rules }
+
+instance : RegistryCarrier bare := ⟨registry.theory⟩
 
 /--
 info: refute_enter: entered over every trace, since the bridge to non-redundant traces does not

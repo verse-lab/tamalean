@@ -427,7 +427,9 @@ private def leak : GLawfulProtocolRule S :=
 
 /-- The registry with it. -/
 private abbrev withLeak : GRuleRegistry S :=
-  { rules := leak :: registry.rules, theory := registry.theory }
+  { rules := leak :: registry.rules }
+
+private instance : RegistryCarrier withLeak := ⟨registry.theory⟩
 
 /-- A registry with it fails: there a `KD` need not come from an output. -/
 example : withLeak.kdFromOutputsB = false := by decide +kernel
@@ -1211,7 +1213,7 @@ elab "close_over_every_trace " p:term : tactic => do
     let (sig, registry, dt, ctx) ← parseInteractiveGoal g
     let (htr, hfu) ← recoverTraceHyps
     let plan ← elabTerm p none
-    let D ← criteriaData (← mkAppOptM ``RedundancyCriteria.none #[none, some registry])
+    let D ← criteriaData (← mkAppOptM ``RedundancyCriteria.none #[none, some registry, none])
     match ← evalLeafPlan (← mkAppM ``Search.leafPlanData #[registry, D, ctx, plan,
         toExpr true]) with
     | .ok d => discard <| closeWithLeafPlan "got_origin" g sig registry dt ctx htr hfu d true
