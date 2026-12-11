@@ -294,7 +294,9 @@ equation the leaf lacks, as the split of the side by its variants is then a move
 nor one whose table has such a case whose equations the leaf has already, which then fail and
 are smaller (`exp(?0, ?1·?2)` with `?1·?2 = one`): every argument
 pattern of the tables without a metavariable is a constant in open normal form
-(`tablesClosedArgs`, `variantSideKept_closedArgs`, below). -/
+(`tablesClosedArgs`, `variantSideKept_closedArgs`, below).  A leaf can have no move at
+Diffie–Hellman's heads, with a metavariable inside a marked exponentiation below a product that
+is also the other side (`occursProdLeaf`, below). -/
 
 /-- **WireGuard's carrier has what the progress cases at the ground equation's heads read**
 (`GroundHeads.of_addGroundB`, emitted by the frontend), with the builtin's five symbols as the
@@ -646,6 +648,29 @@ example : ¬ VariantSideKept registry prodOneLeaf {} expProd expG2 := by
   simp only [Bool.and_eq_true, Bool.not_eq_true', decide_eq_false_iff_not,
     List.isEmpty_iff] at hc'
   exact hc'.2 (hq a q haq hc'.1)
+
+/-- The pattern `?1·?2`. -/
+def mult12 : protocolSig.GTermPattern :=
+  .func .mult [.metaVar ⟨1⟩, .metaVar ⟨2⟩]
+
+/-- The context with `exp(?0, ?1·?2)` irreducible and `exp(?0, ?1·?2) = ?1·?2`. -/
+def occursProdLeaf : Ctx protocolSig :=
+  [.irreducible expProd, .eqTerm expProd mult12]
+
+/-- **A residual case of `base` where the search has no move: a metavariable inside a marked
+exponentiation, below a product that is also the other side.**  In `exp(?0, ?1·?2) = ?1·?2` with
+`exp(?0, ?1·?2)` irreducible, the exponentiation is an atom of the group equation, and `?1` and
+`?2` occur inside it.  The solve for `?1` or `?2` is skipped, as the solution would mention the
+metavariable; no count reads inside the atom; the side is marked, so it is not split by its
+variants; and `?1·?2` is no side the closer of irreducible applications reads.  The equation has
+no solution, as `?1·?2` would be a proper part of its own value, but `certify` stops at such a
+leaf on a small Diffie–Hellman model, for a lemma that holds (`'g'^(x*y) = x*y ==> F`).  The
+kernel checks that the leaf is open; that it has no move
+is checked by evaluation (`#guard`), as the kernel does not reduce the search's moves on it. -/
+example : leafCloses registry occursProdLeaf = false := by decide +kernel
+
+-- no move, by evaluation (the kernel does not reduce the search's moves on this leaf)
+#guard (acceptedMoves registry {} occursProdLeaf {}).isEmpty
 
 /-- The exponents' group: `mult`, `inv`, `one`. -/
 def exponents : SymbolGroup protocolSig.toGTermSignature := ⟨.mult, some .inv, .one⟩
