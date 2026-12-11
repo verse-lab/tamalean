@@ -457,6 +457,11 @@ every name a model gives so: its theory, symbols, facts, actions, rules, lemmas 
 restrictions. -/
 def ctorId (name : String) : String := s!"«{name}»"
 
+/-- **The name an identifier of a model spells**, as the model writes it.  `Name.toString` would
+quote one that is no Lean identifier (`5G_AV` would be `«5G_AV»`), and the generated commands
+quote every name themselves (`ctorId`). -/
+def idName (stx : Syntax) : String := stx.getId.toString (escape := false)
+
 def noteFun (name : String) (arity : Nat) : GenM Unit := do
   let t ← get
   unless t.funArity.contains name do
@@ -541,19 +546,19 @@ partial def foldVarsTerm (bc : Std.HashSet String) (letMap : LetMap)
     (stx : Syntax) (acc : Array (String × VSort)) : Array (String × VSort) :=
   match stx.getKind with
   | ``varT   =>
-      let name := stx[0].getId.toString
+      let name := idName stx[0]
       match letMap.get? name with
       | some (t, m) => foldVarsTerm bc m t acc
       | none   => if bc.contains name then acc else acc.push (name, .msg)
-  | ``freshT => acc.push (stx[1].getId.toString, .fresh)
-  | `tamt.pseudo.antiquot => acc.push (stx[2].getId.toString, .pub)
+  | ``freshT => acc.push (idName stx[1], .fresh)
+  | `tamt.pseudo.antiquot => acc.push (idName stx[2], .pub)
   | ``constT => acc
   | ``appT   => stx[2].getSepArgs.foldl (fun a s => foldVarsTerm bc letMap s a) acc
   | ``tupleT => stx[1].getSepArgs.foldl (fun a s => foldVarsTerm bc letMap s a) acc
   | ``expT | ``multT | ``xorT | ``munT | ``munT' =>
       foldVarsTerm bc letMap stx[2] (foldVarsTerm bc letMap stx[0] acc)
   | ``parenT => foldVarsTerm bc letMap stx[1] acc
-  | ``letT   => foldVarsTerm bc (letMap.insert stx[1].getId.toString stx[3]) stx[5] acc
+  | ``letT   => foldVarsTerm bc (letMap.insert (idName stx[1]) stx[3]) stx[5] acc
   | _ => acc
 
 /-- **The built-in fact a fact name denotes**, as Tamarin's parser reads it: whatever its
@@ -659,7 +664,7 @@ builtin is declared, and its infix operators `^`, `*`, `⊕` and `+` are not rea
 (`multterm`, `xorterm`, `msetterm`, the same file, 184–206). -/
 def rejectBuiltinInEquation (stx : Syntax) : GenM Unit := do
   for n in collectKind ``appT stx ++ collectKind ``varT stx do
-    let f := n[0].getId.toString
+    let f := idName n[0]
     if reservedBuiltinNames.contains f then
       throwErrorAt n[0] "tamarin_theory: `{f}` in an equation: it is a reserved function name for \
         builtins, which Tamarin rejects in an equation"
@@ -673,7 +678,7 @@ partial def genTerm (letMap : LetMap) (vars : Std.HashMap String Nat)
     (stx : Syntax) : GenM String := do
   match stx.getKind with
   | ``varT   =>
-      let name := stx[0].getId.toString
+      let name := idName stx[0]
       match letMap.get? name with
       | some (t, m) => genTerm m vars t   -- inline the `let` binding
       | none =>
@@ -682,7 +687,7 @@ partial def genTerm (letMap : LetMap) (vars : Std.HashMap String Nat)
           let some k := vars.get? name | throwError "tamarin_theory: variable `{name}` not in scope"
           return s!".metaVar ⟨{k}⟩"
   | ``freshT =>
-      let name := stx[1].getId.toString
+      let name := idName stx[1]
       let some k := vars.get? name | throwError "tamarin_theory: variable `{name}` not in scope"
       return s!".metaVar ⟨{k}⟩"
   | ``natT =>
@@ -690,7 +695,7 @@ partial def genTerm (letMap : LetMap) (vars : Std.HashMap String Nat)
         nat-sorted variable (`builtins: natural-numbers`), which this frontend does not \
         support.  Public variables are written `$x`, as in Tamarin."
   | `tamt.pseudo.antiquot =>
-      let name := stx[2].getId.toString
+      let name := idName stx[2]
       let some k := vars.get? name | throwError "tamarin_theory: variable `{name}` not in scope"
       return s!".metaVar ⟨{k}⟩"
   | ``constT =>
@@ -709,7 +714,7 @@ partial def genTerm (letMap : LetMap) (vars : Std.HashMap String Nat)
           Tamarin skips it, which `tamarin_theory` does not; remove the comment"
       return s!".const {s.quote}"
   | ``appT =>
-      let f := stx[0].getId.toString
+      let f := idName stx[0]
       let args := stx[2].getSepArgs
       if let some op := infixOnly (← get).theory f then
         throwErrorAt stx[0] "tamarin_theory: `{f}(…)` is not Tamarin syntax under this builtin; \
@@ -743,7 +748,7 @@ partial def genTerm (letMap : LetMap) (vars : Std.HashMap String Nat)
       return ".func .one []"
   | ``parenT => genTerm letMap vars stx[1]
   | ``letT =>   -- `let x = t in body`: bind `x → t` and generate the body
-      genTerm (letMap.insert stx[1].getId.toString stx[3]) vars stx[5]
+      genTerm (letMap.insert (idName stx[1]) stx[3]) vars stx[5]
   | ``indexedT => rejectIndexed stx
   | k => throwError "tamarin_theory: unsupported term (kind {k}): {stx}"
 
@@ -762,14 +767,14 @@ partial def frTerm (bc : Std.HashSet String) (letMap : LetMap)
     (stx : Syntax) : FrTerm :=
   match stx.getKind with
   | ``varT =>
-      let name := stx[0].getId.toString
+      let name := idName stx[0]
       match letMap.get? name with
       | some (t, m) => frTerm bc m t
       | none => if bc.contains name then .application else .variable
   | ``freshT | ``indexedT => .variable
   | `tamt.pseudo.antiquot | ``constT | `tamarinQuotedNameT => .atom
   | ``parenT => frTerm bc letMap stx[1]
-  | ``letT => frTerm bc (letMap.insert stx[1].getId.toString stx[3]) stx[5]
+  | ``letT => frTerm bc (letMap.insert (idName stx[1]) stx[3]) stx[5]
   | _ => .application
 
 /-- **Tamarin's wellformedness check on the term of an `Fr` premise**, as a warning: "Fr facts
@@ -781,7 +786,7 @@ a fresh name the search and the check may read apart.  That is all the scope ask
 it asks nothing of how a lemma writes its terms, whose seed the tactics write in normal form
 before the search (`Ctx.toNormal`). -/
 def warnFrTerm (rule : String) (letMap : LetMap) (stx : Syntax) : GenM Unit := do
-  unless builtinFactName? stx[1].getId.toString == some "Fr" do return
+  unless builtinFactName? (idName stx[1]) == some "Fr" do return
   let args := factArgs stx
   unless args.size == 1 do return
   let shown := (stx.reprint.getD "").trimAscii.toString
@@ -799,7 +804,7 @@ def warnFrTerm (rule : String) (letMap : LetMap) (stx : Syntax) : GenM Unit := d
 /-- Generate one fact of a rule; `conclusion` says on which side of the rule it stands. -/
 def genFact (letMap : LetMap) (vars : Std.HashMap String Nat)
     (conclusion : Bool) (stx : Syntax) : GenM String := do
-  let name := stx[1].getId.toString
+  let name := idName stx[1]
   let persistent := stx[0].getArgs.size != 0
   let args := factArgs stx
   if reservedFactName name then
@@ -833,7 +838,7 @@ def genFact (letMap : LetMap) (vars : Std.HashMap String Nat)
 
 def genAction (letMap : LetMap) (vars : Std.HashMap String Nat)
     (stx : Syntax) : GenM String := do
-  let name := stx[0].getId.toString
+  let name := idName stx[0]
   let args := actArgs stx
   if reservedFactName name then
     throwErrorAt stx[0] "tamarin_theory: `{name}` is a reserved action name (the attacker's \
@@ -851,10 +856,10 @@ def genAction (letMap : LetMap) (vars : Std.HashMap String Nat)
 (optional `let` block occupies slot 3): prems @5, acts @7 (action rules), concls @10/@8. -/
 def genRule (stx : Syntax) : GenM (String × String × String) := do
   let isAct := stx.getKind == ``ruleActStx
-  let name := stx[1].getId.toString
+  let name := idName stx[1]
   -- the `let` bindings, inlined as Tamarin applies them (`LetMap`)
   let letMap := LetMap.ofArray <|
-    (collectKind ``letBind stx).map fun b => (b[0].getId.toString, b[2])
+    (collectKind ``letBind stx).map fun b => (idName b[0], b[2])
   let prems := stx[5].getSepArgs
   let acts  := if isAct then stx[7].getSepArgs else #[]
   let concls := (if isAct then stx[10] else stx[8]).getSepArgs
@@ -901,7 +906,8 @@ def genRule (stx : Syntax) : GenM (String × String × String) := do
     | some .fresh => sideConds := sideConds.push s!".isFresh (.metaVar ⟨{k}⟩)"
     | some .pub   => sideConds := sideConds.push s!".isConst (.metaVar ⟨{k}⟩)"
     | _ => pure ()
-  let ruleDef := s!"def {name}Rule : GProtocolRule protocolSig where\n" ++
+  -- quoted, as every name: a rule `5G_R` is `«5G_R»`, its rule `«5G_RRule»`
+  let ruleDef := s!"def {ctorId (name ++ "Rule")} : GProtocolRule protocolSig where\n" ++
     s!"  name := {name.quote}\n" ++
     s!"  params := [{params}]\n" ++
     s!"  premises := [{String.intercalate ", " premStrs.toList}]\n" ++
@@ -911,7 +917,8 @@ def genRule (stx : Syntax) : GenM (String × String × String) := do
   -- anonymous constructor, NOT `where rule := …`: the DSL registers `rule` as a
   -- keyword, which would shadow the `GLawfulProtocolRule.rule` field identifier.
   let lawfulDef :=
-    s!"def {ctorId name} : GLawfulProtocolRule protocolSig := ⟨{name}Rule, .protocol, by rfl⟩"
+    s!"def {ctorId name} : GLawfulProtocolRule protocolSig := \
+      ⟨{ctorId (name ++ "Rule")}, .protocol, by rfl⟩"
   return (ctorId name, ruleDef, lawfulDef)
 
 /-- The two representable kinds of equation. -/
@@ -929,10 +936,10 @@ def groundRhs? (argVars : Array String) (rhs : Syntax) : GenM (Option String) :=
   let isNullary (c : String) : Bool :=
     t.funArity.get? c == some 0 && !t.builtinConsts.contains c
   if rhs.getKind == ``varT then
-    let c := rhs[0].getId.toString
+    let c := idName rhs[0]
     return if !argVars.contains c && isNullary c then some c else none
   else if rhs.getKind == ``appT && rhs[2].getSepArgs.isEmpty then
-    let c := rhs[0].getId.toString
+    let c := idName rhs[0]
     return if isNullary c then some c else none
   else return none
 
@@ -948,7 +955,7 @@ def genEq (lhs rhs : Syntax) : GenM (EqKind × String × String) := do
     rejectBuiltinInEquation side
   unless lhs.getKind == ``appT do
     throwError "tamarin_theory: equation left-hand side must be a function application `f(…)`{indentD lhs}"
-  let f := lhs[0].getId.toString
+  let f := idName lhs[0]
   let args := lhs[2].getSepArgs
   match (← get).funArity.get? f with
   | none =>
@@ -963,12 +970,12 @@ def genEq (lhs rhs : Syntax) : GenM (EqKind × String × String) := do
   if let some c ← groundRhs? argVars rhs then
     let (_order, vars, _sorts) := orderVars bc {} args
     let argStrs ← args.mapM (genTerm {} vars ·)
-    let axName := s!"{f}GroundAxiom"
+    let axName := ctorId s!"{f}GroundAxiom"
     let axDef := s!"def {axName} : GRewriteRule protocolSig.toGTermSignature := " ++
       "{ head := ." ++ ctorId f ++ ", args := [" ++ String.intercalate ", " argStrs.toList ++
       "], rhs := .func ." ++ ctorId c ++ " [] }"
     return (.ground, axName, axDef)
-  unless rhs.getKind == ``varT && argVars.contains rhs[0].getId.toString do
+  unless rhs.getKind == ``varT && argVars.contains (idName rhs[0]) do
     throwError "tamarin_theory: equation `{f}(…) = …` is not representable — the framework \
       represents destructor equations whose right-hand side is a variable occurring in an \
       argument, and ground equations whose right-hand side is a declared nullary function \
@@ -978,7 +985,7 @@ def genEq (lhs rhs : Syntax) : GenM (EqKind × String × String) := do
   let argStrs ← args.mapM (genTerm {} vars ·)
   let rhsStr ← genTerm {} vars rhs
   noteDestructor f
-  let axName := s!"{f}Axiom"
+  let axName := ctorId s!"{f}Axiom"
   let axDef := s!"def {axName} : GLawfulRewriteRule protocolSig.toGTermSignature := " ++
     "⟨{ head := ." ++ ctorId f ++ ", args := [" ++ String.intercalate ", " argStrs.toList ++
     "], rhs := " ++ rhsStr ++ " }, by rfl⟩"
@@ -1043,7 +1050,7 @@ def tryEmitCmd (src : String) : CommandElabM Bool := do
 
 /-- The hyphenated name of one `builtins:` entry (`symmetric-encryption`). -/
 def builtinNameOf (b : Syntax) : String :=
-  "-".intercalate (b[0].getId.toString :: b[1].getArgs.toList.map (·[1].getId.toString))
+  "-".intercalate (idName b[0] :: b[1].getArgs.toList.map (idName ·[1]))
 
 /-- The equational builtins: the symbols each declares (name, arity — in `Fun` order)
 and which of them are 0-ary constants written as bare identifiers. -/
@@ -2638,7 +2645,7 @@ def elabTheory (nm : Name) (items : Array Syntax)
             builtinConsts := consts.foldl (fun acc c => acc.insert c) t.builtinConsts }
       else if it.getKind == ``itemFuncs then
         for fd in it[2].getSepArgs do
-          declareFun fd[0].getId.toString (fd[2].isNatLit?.getD 0) fd[0]
+          declareFun (idName fd[0]) (fd[2].isNatLit?.getD 0) fd[0]
     -- Implicit pairing: whatever the model did not declare follows its declarations.
     for (f, n) in pairingSymbols do
       if let some m := (← get).funArity.get? f then
@@ -2655,7 +2662,7 @@ def elabTheory (nm : Name) (items : Array Syntax)
     let mut seen : Std.HashMap String (EqKind × String) := {}
     for eq in ← theoryEquations items do
       let (kind, axName, axDef) ← genEq eq[0] eq[2]
-      let f := eq[0][0].getId.toString
+      let f := idName eq[0][0]
       if let some (k, d) := seen.get? f then
         -- the same equation again (up to renaming its variables): Tamarin accepts it
         if d == axDef then continue
@@ -2680,7 +2687,7 @@ def elabTheory (nm : Name) (items : Array Syntax)
     for it in items do
       if it.getKind == ``itemRule then
         for app in collectKind ``appT it[0] do
-          let f := app[0].getId.toString
+          let f := idName app[0]
           if dests.contains f then
             throwErrorAt app[0] "tamarin_theory: rule `{it[0][1].getId}` applies the \
               destructor `{f}`; Tamalean's protocol rules are constructor-only (match the \

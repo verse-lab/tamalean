@@ -24,7 +24,9 @@ and in addition one Lean statement per lemma, in `namespace NAME.Lemmas`:
   witness it.
 
 A name of the file that is a Lean keyword is that name in Lean too (the generated commands quote
-every name, `ctorId`): a lemma `at` is `NAME.Lemmas.«at»`.
+every name, `ctorId`): a lemma `at` is `NAME.Lemmas.«at»`.  So is a name that starts with a
+digit, which Tamarin allows (`identAt`): the namespace of `theory 5G_AKA` is `«5G_AKA»`, its
+lemma `5G_l` is `«5G_AKA».Lemmas.«5G_l»`, and its rule `5G_R` is `«5G_AKA».«5G_R»`.
 
 In a theory with restrictions, the lemmas are stated over the traces they admit, as in Tamarin:
 `ModuloTheory.HoldsUnder registry.withDestructorConstructions restrictions φ'` and
@@ -255,6 +257,18 @@ def indexAfter (cs : Array Char) (stop j : Nat) : Except ReadError (Option (Nat 
     else .ok none
   else .ok none
 
+/-- **An identifier starts at offset `i`**: at a letter or `_`, or at digits followed by a letter
+or `_`.  Tamarin's identifiers start with a letter or a digit (`identStart = alphaNum`,
+`lib/theory/src/Theory/Text/Parser/Token.hs:224`), so `5G_AV` is one.  Tamarin has no number
+token: it reads digits only where a number stands (an arity `f/2`, an index `x.1`), and its `1`
+(`reserved "1"`, the unit of Diffie–Hellman) stops at an identifier boundary, so `1x` is the
+identifier `1x`.  Digits alone stay a number here, as before; Tamarin reads them as an
+identifier where one stands (`rule 5:`, `~5`). -/
+def identAt (cs : Array Char) (stop i : Nat) : Bool :=
+  isIdStart cs[i]! || (cs[i]!.isDigit &&
+    let j := scanWhile cs stop Char.isDigit i
+    j < stop && isIdRest cs[j]!)
+
 /-- Lex `cs` from offset `i` to `stop` (exclusive), skipping whitespace and comments; the
 result ends with an `eof` token.  An identifier may carry Tamarin's variable index (`x.1`, as
 in the theories `tamarin-prover` saves; `indexAfter`): its token's value is the identifier, `.`
@@ -277,7 +291,7 @@ partial def lexFrom (cs : Array Char) (stop i : Nat) (acc : Array Token) :
       match scanPast cs stop "*}" (i + 2) with
       | some j => lexFrom cs stop j (acc.push (mkTok cs .text i j))
       | none => .error (i, "unterminated text block `{* … *}`")
-    else if isIdStart c then
+    else if identAt cs stop i then
       let j := scanWhile cs stop isIdRest (i + 1)
       match indexAfter cs stop j with
       | .error e => .error e
@@ -607,7 +621,7 @@ def pNodeVar : P NodeRef := do
 /-- The timepoint variable a bare-variable term denotes (`i` in `i < j`). -/
 def nodeOfTerm (t : Syntax) (at_ : Token) : P NodeRef :=
   if t.getKind == ``varT then
-    return { name := t[0].getId.toString, pos := (t.getPos?.map (·.byteIdx)).getD at_.pos }
+    return { name := idName t[0], pos := (t.getPos?.map (·.byteIdx)).getD at_.pos }
   else failAt at_ "`<` relates timepoints: `#i < #j`"
 
 mutual
@@ -786,11 +800,11 @@ binding sees only the bindings before it (`Tamalean.Core.Frontend.LetMap`). -/
 partial def expandLets (lets : List (String × Syntax)) (bound : List String) (t : Syntax) :
     Except String Syntax := do
   if t.getKind == ``varT then
-    let x := t[0].getId.toString
+    let x := idName t[0]
     if bound.contains x then return t
     let some k := lets.findIdx? (·.1 == x) | return t
     let u ← expandLets (lets.drop (k + 1)) [] lets[k]!.2
-    if let some y := (collectKind ``varT u).find? (bound.contains ·[0].getId.toString) then
+    if let some y := (collectKind ``varT u).find? (fun y => bound.contains (idName y[0])) then
       throw s!"`_restrict`: the `let` binding of `{x}` mentions `{y[0].getId}`, which a \
         quantifier of the formula binds where `{x}` occurs: not supported"
     return u
@@ -801,7 +815,7 @@ partial def expandLets (lets : List (String × Syntax)) (bound : List String) (t
 /-- Whether `t` mentions a variable of the rule, and whether it mentions a variable a quantifier
 of `φ` binds (`bound`); the names in `consts` are constants. -/
 def ruleAndBoundVars (consts bound : List String) (t : Syntax) : Bool × Bool :=
-  let vars := collectKind ``varT t |>.map (·[0].getId.toString)
+  let vars := collectKind ``varT t |>.map (idName ·[0])
   (vars.any (fun x => !bound.contains x && !consts.contains x) ||
       !(collectKind ``freshT t).isEmpty || !(collectKind `tamt.pseudo.antiquot t).isEmpty,
     vars.any bound.contains)
@@ -946,7 +960,7 @@ def pRule (cs : Array Char) (consts : List String) (kw : Token) :
         let eq ← expectSym "="
         let b : Syntax := mkNode ``letBind #[identOf x, atomOf eq, ← pTerm]
         binds := binds.push b
-        lets := (b[0].getId.toString, b[2]) :: lets
+        lets := (idName b[0], b[2]) :: lets
       let inTok ← advance
       if binds.isEmpty then failAt inTok "a `let` block needs at least one binding"
       pure (mkNullNode #[atomOf l, mkNullNode binds, atomOf inTok])
@@ -1264,7 +1278,7 @@ def constsOf (items : Array Syntax) : List String := Id.run do
           cs := cs ++ consts ++ (syms.filter (·.2 == 0)).map (·.1)
     else if it.getKind == ``itemFuncs then
       for fd in it[2].getSepArgs do
-        if fd[2].isNatLit? == some 0 then cs := fd[0].getId.toString :: cs
+        if fd[2].isNatLit? == some 0 then cs := idName fd[0] :: cs
   return cs
 
 /-- A whole theory: `theory NAME begin … end`. -/
@@ -1398,13 +1412,13 @@ def genLemmaTerm (env : Env) (stx : Syntax) (what : String := "lemma") : GenM St
     throwErrorAt n "tamarin_theory_file: `{x}` is not bound: a {what} quantifies over message \
       variables `x` (Tamarin's wellformedness check)"
   for n in collectKind ``varT stx do
-    let x := n[0].getId.toString
+    let x := idName n[0]
     unless t.constIdents.contains x || env.msgs.any (·.1 == x) do
       if env.nodes.any (·.1 == x) then
         throwErrorAt n "tamarin_theory_file: `{x}` is a timepoint, not a message"
       throwErrorAt n "tamarin_theory_file: the variable `{x}` is not bound by a quantifier"
   for n in collectKind ``appT stx do
-    let f := n[0].getId.toString
+    let f := idName n[0]
     if t.destructors.contains f || t.groundHeads.contains f then
       throwErrorAt n[0] "tamarin_theory_file: the reducible function symbol `{f}` in a {what}: \
         Tamarin's wellformedness check allows only irreducible function symbols in formulas"
