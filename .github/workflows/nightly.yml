@@ -9,7 +9,7 @@ on:
 jobs:
   wireguard:
     name: "WireGuard example"
-    if: github.repository == 'verse-lab/tamalean' || github.repository == 'ArquintL/tamalean' # not in forks
+    if: github.repository == 'verse-lab/tamalean' # not in forks
     runs-on:
       - codebuild-tamalean-${{ github.run_id }}-${{ github.run_attempt }}
       - instance-size:large # the default instance runs out of memory
