@@ -118,9 +118,9 @@ end P
 `Tamalean/Examples/Minimal/MinimalPSK.lean` writes a whole protocol this way.
 
 **Addition in the exponent.** Besides Tamarin's builtins, both front ends know
-`builtins: diffie-hellman-additive`. It is Tamarin's Diffie–Hellman with addition in the exponent
-and a product of group elements: the module of group elements over the ring of exponents, without
-inverses of exponents, so that `'g'^add(x, y) = 'g'^x · 'g'^y`. Exponents are written with
+`builtins: diffie-hellman-additive`. It is Diffie–Hellman with addition in the exponent (no Tamarin
+builtin) and a product of group elements: the module of group elements over the ring of exponents,
+without inverses of exponents, so that `'g'^add(x, y) = 'g'^x · 'g'^y`. Exponents are written with
 `add(…)`, `-` (or `neg(…)`), `zero`, `*` and `one`, and the product of group elements with `·` (or
 `gmult(…)`); `+` stays multiset union. Tamarin has no such builtin, so a `.spthy` file with it does
 not load in Tamarin. No redundancy criteria are proved for it: a model over it is declared without

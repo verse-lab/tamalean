@@ -83,11 +83,11 @@ Surface conventions:
     spelling `XOR` is not supported here, since it would have to become a global Lean token,
     but the `.spthy` reader accepts it);
   - `multiset` — `Tamalean.Theories.Multiset.theory` (`a + b`, or the printed form `a ++ b`);
-  - `diffie-hellman-additive` — Tamarin's Diffie–Hellman with addition in the exponent and a
-    product of group elements: the module of group elements over the ring of exponents, without
-    inverses of exponents, `Tamalean.Theories.DHModule.theory`, which is no Tamarin builtin
-    (symbols `add/2`, `neg/1`, `zero/0`, `mult/2`, `one/0`, `exp/2`, `DH_neutral/0`, `gmult/2`;
-    surface `add(a, b)`, `-a` or `neg(a)`, `zero`, `a * b`, `one` or `1`, `a ^ b`, `DH_neutral`,
+  - `diffie-hellman-additive` — Diffie–Hellman with addition in the exponent (no Tamarin builtin)
+    and a product of group elements: the module of group elements over the ring of exponents,
+    without inverses of exponents, `Tamalean.Theories.DHModule.theory` (symbols `add/2`, `neg/1`,
+    `zero/0`, `mult/2`, `one/0`, `exp/2`, `DH_neutral/0`, `gmult/2`; surface `add(a, b)`, `-a` or
+    `neg(a)`, `zero`, `a * b`, `one` or `1`, `a ^ b`, `DH_neutral`,
     and `a · b` or `gmult(a, b)` for the product of group elements).  The addition of exponents
     has no infix operator: `+` is multiset union only, and an error without `builtins: multiset`,
     which cannot be combined with this builtin.  `·` is no Tamarin token, so the product of group
@@ -645,10 +645,10 @@ def orderVars (bc : Std.HashSet String) (letMap : LetMap)
 
 /-- **The name of the builtin of the module of group elements over the ring of exponents**
 (`Tamalean.Theories.DHModule`), the one place it is spelled.  `diffie-hellman-additive` is
-Tamarin's Diffie–Hellman with addition in the exponent and a product of group elements: the module
-of group elements over the ring of exponents, without inverses of exponents.  The theory's Lean
-names (`DHModule`) name the algebra.  It is no Tamarin builtin: a model
-that names it is written for Tamalean, and a `.spthy` file with it does not load in Tamarin. -/
+Diffie–Hellman with addition in the exponent (no Tamarin builtin) and a product of group elements:
+the module of group elements over the ring of exponents, without inverses of exponents.  The
+theory's Lean names (`DHModule`) name the algebra.  A model that names it is written for
+Tamalean, and a `.spthy` file with it does not load in Tamarin. -/
 def additiveBuiltin : String := "diffie-hellman-additive"
 
 /-- The module's eight symbols, in the order of its `Symbols` (`Tamalean.Theories.DHModule`), each
