@@ -24,16 +24,17 @@ nilpotence, `Tamalean.Theories.Xor`), together with the model's two pair project
 | `noninjectiveagreementTAG`          | verified       | `noninjectiveagreementTAG`               |
 | `noninjectiveagreementREADER`       | **falsified**  | `noninjectiveagreementREADER_falsified`: its negation, by the attack trace |
 
-The trace lemmas are `tamarinProperty`s, i.e. statements **against the full attacker**, which
-applies every function symbol, destructors included, as Tamarin's does, and **modulo the
-equations**, over equivalence classes and consulting no normalizer
-(`ModuloTheory.Holds LAK06.registry.withDestructorConstructions`).  Each is proved in the
-checker's normalized reading against the registry's attacker, and transferred by the registry's
-faithfulness certificate (`ModuloTheory.holds_of_checker`, `ModuloTheory.holds_iff`) and the
-bridge to the full attacker (`ModuloTheory.holds_withDestructorConstructions_iff`), which
-`certify` crosses itself.  `executable` is stated with `ModuloTheory.Sat`, the exists-trace
-statement against the same attacker and modulo the same equations; its trace, and the attack on
-`noninjectiveagreementREADER`, are traces of the registry's attacker, and so of the full one.
+The trace lemmas are `tamarinProperty`s, i.e. statements **against the textbook attacker**, the
+attacker of the message deduction rules of Tamarin's publications, which applies every function
+symbol, destructors included, and **modulo the equations**, over equivalence classes and consulting
+no normalizer (`ModuloTheory.Holds LAK06.registry.textbook`).  Each is proved in the checker's
+normalized reading against the registry's attacker, and transferred by the registry's faithfulness
+certificate (`ModuloTheory.holds_of_checker`, `ModuloTheory.holds_iff`) and the bridge from the
+textbook attacker (`TextbookAttacker.holds_iff`), which `certify` crosses itself. `executable` is
+stated with `ModuloTheory.Sat`, the exists-trace statement against the same attacker and modulo the
+same equations; its trace, and the attack on `noninjectiveagreementREADER`, are traces of the
+registry's attacker, which the bridge one way takes to the textbook attacker
+(`TextbookAttacker.sat_of_sat`).
 
 **Attacker fidelity.**  The attacker is Tamarin's: construction steps log `KU`, as Tamarin's
 `c_f` rules do, and the xor symbols have KD-side deconstruction rules, as Tamarin's `d_xor`

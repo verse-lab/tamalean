@@ -31,10 +31,10 @@ stated modulo the equations, over traces whose terms are equivalence classes
 (`Core/ModuloE/QuotientSemantics.lean`).  The proofs run over traces whose steps record their
 rule's instance in normal form (`GStep`, `Core/Normalized/Semantics.lean`), and in a registry
 whose every rule is constructor-only (`GRuleRegistry.constructorOnlyB`) a "stuck" term such as
-`fst(x)` for a non-pair `x` never occurs in such a trace.  The full attacker
-(`GRuleRegistry.withDestructorConstructions`, in the proof library) also applies destructors,
-as Tamarin's attacker does, and can build stuck terms; the bridge between the two attackers is
-`Core/Textbook/DestructorConstructions/Bridge.lean`.
+`fst(x)` for a non-pair `x` never occurs in such a trace.  The textbook attacker, against which
+lemmas are stated (`GRuleRegistry.textbook`, in the proof library), applies every function symbol,
+destructors included, and can build stuck terms; the bridge between the two attackers is
+`Core/Textbook/Layers.lean`.
 
 This is *not* a restriction on matching constructor structure: "accept only
 messages encrypted with the right key" is written as a constructor pattern in

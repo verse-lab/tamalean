@@ -448,8 +448,8 @@ private def theoremLemmas (theorems : Array Syntax) (registry? : Option Expr)
     let some st ← readStatement ty |
       throwErrorAt thm "source_table: `{thm}` states{indentExpr ty}\nwhich refines no table: \
         a table is refined by a lemma over every trace (`ModuloTheory.Holds`, against the \
-        registry's attacker, its full attacker or its textbook attacker, as a lemma `Lemmas.l` of \
-        a `.spthy` file, or `TraceFormula.Holds`) or over the traces the criteria keep \
+        registry's attacker, its textbook attacker, as a lemma `Lemmas.l` of a `.spthy` file, \
+        or its full attacker, or `TraceFormula.Holds`) or over the traces the criteria keep \
         (`ModuloTheory.HoldsNonRedundant`, `TraceFormula.HoldsNonRedundant`)"
     let registry ← match registry? with
       | none => pure st.registry
@@ -798,9 +798,9 @@ theorem secrecy : Lemmas.secrecy := by certify   -- reads the refined table
 ```
 
 * each theorem is made a lemma ready to be seeded as its statement asks: over every trace
-  (`ModuloTheory.Holds`, against the registry's attacker, its full attacker or its textbook
-  attacker, as a lemma `Lemmas.l` of a `.spthy` file states it, or `TraceFormula.Holds`;
-  `ReusableLemma.ofModuloHolds`, `ofFullAttacker`, `ofTextbook`, `ofHolds`), or over the traces
+  (`ModuloTheory.Holds`, against the registry's attacker, its textbook attacker, as a lemma
+  `Lemmas.l` of a `.spthy` file states it, or its full attacker, or `TraceFormula.Holds`;
+  `ReusableLemma.ofModuloHolds`, `ofTextbook`, `ofFullAttacker`, `ofHolds`), or over the traces
   the criteria keep (`ModuloTheory.HoldsNonRedundant`, `TraceFormula.HoldsNonRedundant`;
   `ReusableLemma.ofHoldsNonRedundant`), a sources lemma about `KU`, say; a statement given by a
   definition (`Lemmas.l`) is unfolded;
@@ -833,13 +833,13 @@ syntax (name := sourceTableAllTracesStx) "source_table_all_traces " ident " for 
 
 /-- `source_table_all_traces with [thm₁, …]` — `source_table with`, over every trace: the model's
 whole table computed with the data of no criteria, each entry refined by the theorems, which must
-hold on every trace (`ModuloTheory.Holds`, `TraceFormula.Holds`, against the registry's attacker
-or its full attacker), certified over every trace, and registered as the model's sources over
-every trace (`DefaultGraphSources`, with `CertifiedGraphSources`), which `certify_all_traces` and
-the steps over every trace read, in place of the frontend's table over every trace and followed by
-its table of premise goals.  The table is `<registry>_refinedTableAll`, or `T` with
-`source_table_all_traces T with [...]`.  Refused over a theory with deconstruction rules of its own,
-as `source_table_all_traces` is: over every trace no criterion ends their chains. -/
+hold on every trace (`ModuloTheory.Holds`, `TraceFormula.Holds`, against the registry's attacker,
+its textbook attacker or its full attacker), certified over every trace, and registered as the
+model's sources over every trace (`DefaultGraphSources`, with `CertifiedGraphSources`), which
+`certify_all_traces` and the steps over every trace read, in place of the frontend's table over
+every trace and followed by its table of premise goals.  The table is `<registry>_refinedTableAll`,
+or `T` with `source_table_all_traces T with [...]`.  Refused over a theory with deconstruction rules
+of its own, as `source_table_all_traces` is: over every trace no criterion ends their chains. -/
 syntax (name := sourceTableAllTracesWithStx)
   "source_table_all_traces " (ident)? " with " "[" term,* "]" : command
 

@@ -56,8 +56,8 @@ theorem distinct : Lemmas.distinct := by
 
 /-- `distinct`, ready to be seeded. -/
 def distinctL : ReusableLemma registry :=
-  ReusableLemma.ofFullAttacker
-    (show ModuloTheory.Holds registry.withDestructorConstructions _ from distinct)
+  ReusableLemma.ofTextbook
+    (show ModuloTheory.Holds registry.textbook _ from distinct)
 
 /--
 error: certify_leaf: this leaf is solved: it passes the solved check, so the lemma is probably false (a candidate attack)

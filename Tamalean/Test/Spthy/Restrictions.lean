@@ -50,10 +50,10 @@ example : Restrictions.Equality =
 
 /-- The lemmas are stated over the traces the restrictions admit. -/
 example : ∃ φ, Lemmas.auth =
-    ModuloTheory.HoldsUnder registry.withDestructorConstructions restrictions φ := ⟨_, rfl⟩
+    ModuloTheory.HoldsUnder registry.textbook restrictions φ := ⟨_, rfl⟩
 
 example : ∃ φ, Lemmas.accepted =
-    ModuloTheory.SatUnder registry.withDestructorConstructions restrictions φ := ⟨_, rfl⟩
+    ModuloTheory.SatUnder registry.textbook restrictions φ := ⟨_, rfl⟩
 
 theorem auth : Lemmas.auth := by certify
 

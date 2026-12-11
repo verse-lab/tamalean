@@ -24,10 +24,11 @@ the KD-side xor rules (`LAK06.registry_rules`); the two traces use none of them.
   honest run.  It includes the `OnlyOnce` uniqueness conjunct, over all messages and
   timepoints, which the evaluator decides over the values `OnlyOnce` is logged with.
 
-The statements are the modulo-`E` ones, against the full attacker, which also applies the pair
-projections: `witness` goes through `ModuloTheory.not_holds_of_witness` and
-`ModuloTheory.sat_of_witness` over the full registry, of which a trace of the registry's rules is
-a trace.
+The statements are the modulo-`E` ones, against the textbook attacker, which applies the pair
+projections too: `witness` checks the trace against the registry's attacker
+(`ModuloTheory.not_holds_of_witness`, `ModuloTheory.sat_of_witness`), and the bridge one way takes
+it to the textbook attacker (`TextbookAttacker.not_holds_of_not_moduloHolds`,
+`TextbookAttacker.sat_of_moduloSat`).
 -/
 
 public section

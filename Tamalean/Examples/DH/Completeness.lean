@@ -703,7 +703,7 @@ theorem scopeSources :
 gives a trace that violates it or runs out of fuel**, whatever the heuristic, the fuel and the
 induction hypotheses marked, modulo the carrier's gaps (`certify_never_stuck_cases`).  The kernel
 decides that its step cases are in the scope.  `types` has `KU` actions, so it is stated over the
-model's non-redundant traces (`Types.types`), not against the full attacker. -/
+model's non-redundant traces (`Types.types`), not against the textbook attacker. -/
 example (gaps : CarrierGaps registry) (heuristic : Heuristic protocolSig)
     (H : Ctx protocolSig → List (NNFFormula protocolSig)) (fuel : Nat) :=
   certify_never_stuck_cases
@@ -798,19 +798,19 @@ theorem refinedLemmaScope (gaps : CarrierGaps registry) (φ : TraceFormula proto
   guarded := hguarded
   sourcesCertified := refinedSourcesCertified
 
-/-- **The formula of an exists-trace lemma of the file** (`ModuloTheory.Sat` over the full
+/-- **The formula of an exists-trace lemma of the file** (`ModuloTheory.Sat` over the textbook
 attacker), read off its statement by unification. -/
 abbrev satFormula (φ : TraceFormula protocolSig) {P : Prop}
-    (_ : P = ModuloTheory.Sat registry.withDestructorConstructions φ) : TraceFormula protocolSig :=
+    (_ : P = ModuloTheory.Sat registry.textbook φ) : TraceFormula protocolSig :=
   φ
 
-/-- **The formula of an all-traces lemma of the file** (`ModuloTheory.Holds` over the full
+/-- **The formula of an all-traces lemma of the file** (`ModuloTheory.Holds` over the textbook
 attacker), read off its statement by unification. -/
 abbrev holdsFormula (φ : TraceFormula protocolSig) {P : Prop}
-    (_ : P = ModuloTheory.Holds registry.withDestructorConstructions φ) : TraceFormula protocolSig :=
+    (_ : P = ModuloTheory.Holds registry.textbook φ) : TraceFormula protocolSig :=
   φ
 
-/-- **`certify` proves the negation of `exec` against the full attacker, reports a trace that
+/-- **`certify` proves the negation of `exec` against the textbook attacker, reports a trace that
 violates it, or runs out of fuel**, whatever the heuristic and the fuel, modulo the carrier's gaps
 (`certify_proves_lemma`): `exec` is exists-trace, which `certify` proves by such a trace. -/
 example (gaps : CarrierGaps registry) (heuristic : Heuristic protocolSig) (fuel : Nat) :=
@@ -819,8 +819,9 @@ example (gaps : CarrierGaps registry) (heuristic : Heuristic protocolSig) (fuel 
       (by decide +kernel) (by decide +kernel) (by decide +kernel))
     (by decide +kernel) (by simp) (heuristic := heuristic) fuel "" true "attack" []
 
-/-- **`certify` proves `ni_agreement_init` against the full attacker, reports a trace that violates
-it, or runs out of fuel**, whatever the heuristic and the fuel, modulo the carrier's gaps. -/
+/-- **`certify` proves `ni_agreement_init` against the textbook attacker, reports a trace that
+violates it, or runs out of fuel**, whatever the heuristic and the fuel, modulo the carrier's gaps.
+-/
 example (gaps : CarrierGaps registry) (heuristic : Heuristic protocolSig) (fuel : Nat) :=
   certify_proves_lemma registry_mergeFacts
     (refinedLemmaScope gaps (holdsFormula _ (P := Lemmas.ni_agreement_init) rfl)

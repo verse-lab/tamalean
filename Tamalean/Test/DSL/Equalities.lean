@@ -333,14 +333,14 @@ theorem running_implies_fresh_eq :
 /-- A timepoint equality, solved by substitution: the step of a secret claims both agents
 honest.  No action guards `#j`, which the equality with the guarded `#i` fixes: the property DSL
 accepts that, as Tamarin does, and so do the bridges (`TraceFormula.bridgeableB`), the one to
-the full attacker and the one to non-redundant traces, which guard time points as Tamarin does
+the textbook attacker and the one to non-redundant traces, which guard time points as Tamarin does
 (`Tamalean.Test.Semantics.GuardedEqualities`). -/
 theorem secret_step_honest :
     tamarinProperty All A B s #i #j. Secret(A, B, s) @ #i & #j = #i ==> Honest(A) @ #j := by
   certify
 
-/-- `certify_all_traces` takes it too, through the bridge from the full attacker, which guards its
-time points as the bridge to non-redundant traces does. -/
+/-- `certify_all_traces` takes it too, through the bridge from the textbook attacker, which guards
+its time points as the bridge to non-redundant traces does. -/
 example :
     tamarinProperty All A B s #i #j. Secret(A, B, s) @ #i & #j = #i ==> Honest(A) @ #j := by
   certify_all_traces
@@ -358,8 +358,8 @@ theorem running_same_step :
 /-- `secrecy_KU` with its secret and the attacker's knowledge joined by an equality: a filter
 guard, both sides fixed by the actions.  It mentions `KU`, and is reused: it is stated against the
 registry's attacker and proved over every trace, as `secrecy_KU` is
-(`Tamalean/Test/Reuse/Lemmas.lean`).  Restated over `K` it is a lemma against the full attacker,
-reused the same way (`secrecy_K_eq`, `Tamalean/Test/Textbook/DestructorConstructions/Frontend.lean`). -/
+(`Tamalean/Test/Reuse/Lemmas.lean`).  Restated over `K` it is a lemma against the textbook
+attacker, reused the same way (`secrecy_K_eq`, `Tamalean/Test/Textbook/Frontend.lean`). -/
 theorem secrecy_KU_eq :
     ModuloTheory.Holds registry (tamarinFormula
       All A B s t #i #j. Secret(A, B, s) @ #i & KU(t) @ #j & s = t
@@ -388,8 +388,8 @@ theorem nonce_secrecy_by_eq_reuse : nonceSecrecyProperty := by
 theorem running_implies_fresh_by_eq_reuse :
     tamarinProperty
       All I R n #i. Running("R", "I", ⟨⟨I, R⟩, n⟩) @ #i ==> Ex #j. Fresh(n) @ #j := by
-  certify with [ReusableLemma.ofFullAttacker
-    (show ModuloTheory.Holds registry.withDestructorConstructions _ from
+  certify with [ReusableLemma.ofTextbook
+    (show ModuloTheory.Holds registry.textbook _ from
       running_implies_fresh_eq)]
 
 -- The last three plans use their lemma: each instantiates it (`Reduction.instantiate` occurs in

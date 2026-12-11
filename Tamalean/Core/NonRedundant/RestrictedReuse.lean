@@ -72,10 +72,10 @@ def ofHoldsUnder [ModuloTheory registry] {Rs : List (TraceFormula Sig)} {ψ : Tr
   formula := ψ.toNNF true
   closed := hc
 
-/-- **The lemma of a proof under the restrictions `Rs` against the full attacker**, the statement
-a `.spthy` lemma of a theory with restrictions becomes, as an element of a `with` clause over the
-registry's lemmas (as `ofFullAttacker` is for a lemma without restrictions).  The tactics add `ψ`
-to the restrictions of a goal against the full attacker, as `ofHoldsUnder`. -/
+/-- **The lemma of a proof under the restrictions `Rs` against the full attacker**, as an element
+of a `with` clause over the registry's lemmas (as `ofFullAttacker` is for a lemma without
+restrictions).  The tactics add `ψ` to the restrictions of a goal against the full attacker, as
+`ofHoldsUnder`. -/
 def ofFullAttackerUnder [ModuloTheory registry] {Rs : List (TraceFormula Sig)}
     {ψ : TraceFormula Sig}
     (_h : ModuloTheory.HoldsUnder registry.withDestructorConstructions Rs ψ)
@@ -83,9 +83,10 @@ def ofFullAttackerUnder [ModuloTheory registry] {Rs : List (TraceFormula Sig)}
   formula := ψ.toNNF true
   closed := hc
 
-/-- **The lemma of a proof under the restrictions `Rs` against the textbook attacker**, as
-`ofFullAttackerUnder` is against the full attacker.  The tactics add `ψ` to the restrictions of a
-goal against the textbook attacker, as `ofHoldsUnder`. -/
+/-- **The lemma of a proof under the restrictions `Rs` against the textbook attacker**, the
+statement a `.spthy` lemma of a theory with restrictions becomes, as an element of a `with` clause
+over the registry's lemmas (as `ofTextbook` is for a lemma without restrictions).  The tactics add
+`ψ` to the restrictions of a goal against the textbook attacker, as `ofHoldsUnder`. -/
 def ofTextbookUnder [ModuloTheory registry] {Rs : List (TraceFormula Sig)}
     {ψ : TraceFormula Sig}
     (_h : ModuloTheory.HoldsUnder registry.textbook Rs ψ)

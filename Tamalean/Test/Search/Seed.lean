@@ -216,8 +216,8 @@ checks
 
 * that the two seeds are one on lemmas of every shape `seedOf` follows: time equations solved by
   substitution, a time point that only a conjunct other than an observation mentions, quantifiers
-  inside the consequent, a negated consequent, message equations and an equation whose two sides
-  are one, over non-redundant traces and over every trace, and a lemma against the full attacker;
+  inside the consequent, a negated consequent, message equations and an equation whose two sides are
+  one, over non-redundant traces and over every trace, and a lemma against the textbook attacker;
 * that the entry of `certify` is the theorem on the seed of the lemma: its proof names
   `Seed.holdsNonRedundant_of_seedOf`;
 * that where the two differ, on a lemma that is not closed, the tactic keeps the reflected seed,
@@ -334,7 +334,7 @@ example : ModuloTheory.Holds SeedShapes.registry
     (tamarinFormula All a #i. A(a) @ #i ==> not (Ex #j. B(a) @ #j)) := by
   seed_of_lemma all
 
-/-! MinimalPSK's nonce secrecy, stated against the full attacker: the seed is the one of the
+/-! MinimalPSK's nonce secrecy, stated against the textbook attacker: the seed is the one of the
 formula the bridge leaves. -/
 
 /--

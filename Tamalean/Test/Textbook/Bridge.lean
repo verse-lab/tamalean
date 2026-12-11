@@ -29,8 +29,8 @@ over multiset union meet it; over a union the textbook attacker takes a union ap
 attacker's `d_union` does over `KD`, and the model meets the union laws too
 (`TextbookAttacker.UnionRequirements`).
 Lemmas proved on the bridge's internal step with a construction rule for every destructor
-(`GRuleRegistry.withDestructorConstructions`, where the reader states them today) then hold
-against the textbook attacker, and the other way round (`ModuloTheory.holds_textbook_iff`).
+(`GRuleRegistry.withDestructorConstructions`) then hold against the textbook attacker, and the
+other way round (`ModuloTheory.holds_textbook_iff`).
 -/
 
 @[expose] public section
@@ -390,9 +390,10 @@ end HandBuilt
 /-! ## Tamarin's attack over a union, against the textbook attacker
 
 `union_gap.spthy`: the attacker receives `~s ++ 'a'` and takes `~s` out of the union by `d_union`,
-so Tamarin's implementation falsifies `secret_s`.  The attack is a trace of the full registry
-(`secret_s_attack`), so a trace of the textbook registry has the same labels, and the lemma does not
-hold there either: the textbook attacker takes `~s` out by its rule that takes a union apart. -/
+so Tamarin's implementation falsifies `secret_s`.  The reader states the lemma against the textbook
+attacker, and the attack refutes it there (`secret_s_attack`): the attack is a trace of the split
+attacker, which the bridge one way takes to the textbook attacker, whose rule that takes a union
+apart takes `~s` out. -/
 
 section UnionGap
 
@@ -419,8 +420,8 @@ example : TextbookAttacker.UnionLaws registry :=
 
 /-- **`secret_s` does not hold against the textbook attacker.** -/
 theorem secret_s_not_textbook :
-    ¬ ModuloTheory.Holds registry.textbook (formula_of% Lemmas.secret_s) := fun h =>
-  secret_s_attack (ModuloTheory.holds_of_holds_textbook ugOk (by decide) h)
+    ¬ ModuloTheory.Holds registry.textbook (formula_of% Lemmas.secret_s) :=
+  secret_s_attack
 
 end UnionGap
 

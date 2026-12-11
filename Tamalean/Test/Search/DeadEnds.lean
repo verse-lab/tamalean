@@ -521,8 +521,8 @@ other goals of this leaf that are not solved:
 #guard_msgs in
 open MinimalPSK in
 -- A lemma on `KU`: stated explicitly against the registry's attacker, which this report is about.
--- As `tamarinProperty` states it, against the full attacker, the tactics refuse it before any
--- search (`Tamalean/Test/Textbook/DestructorConstructions/Frontend.lean`).
+-- `tamarinProperty` refuses it, and stated against the textbook attacker the tactics refuse it
+-- before any search (`Tamalean/Test/Textbook/Tactics.lean`).
 example : ModuloTheory.Holds registry
     (tamarinFormula All x #i. KU(⟨"1", x⟩) @ #i ==> Ex #j. KU(x) @ #j) := by
   certify_all_traces

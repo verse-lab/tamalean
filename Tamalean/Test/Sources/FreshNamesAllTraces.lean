@@ -215,7 +215,7 @@ end HeadSources
 
 /-! ## Agreement, over every trace
 
-The four agreement lemmas as the reader states them (`Dh.Lemmas`): against the full attacker,
+The four agreement lemmas as the reader states them (`Dh.Lemmas`): against the textbook attacker,
 modulo every equation of the file, over every trace.  `Examples/DH/Lemmas.lean` proves them by
 `certify` over the traces the built-in criteria keep; here `certify_all_traces` proves them with no
 criteria, from the frontend's sources alone: the search follows a party's commit back to the

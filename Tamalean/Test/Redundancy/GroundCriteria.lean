@@ -214,7 +214,8 @@ end Send
 
 -- A model with `signing`, whose rule takes `m` from below `verify` alone.  Fresh names, among the
 -- built-in criteria, are unsound for it (below), so the frontend reports an error and declares its
--- full registry without criteria; the registry without the ground equation keeps them.
+-- registry, with every equation, without criteria; the registry without the ground equation keeps
+-- them.
 /--
 error: tamarin_theory: the built-in redundancy criteria do not apply to `registry`: fresh names' requirements: these of its rules have a variable of a conclusion in no subterm that a premise has below argument-wise symbols, nor from a side condition: `Check`.
 -/

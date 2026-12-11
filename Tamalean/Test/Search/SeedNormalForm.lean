@@ -47,7 +47,7 @@ open Tamalean.Core.Refutation.Search
 
 /-- The formula of an all-traces lemma of the file, read off its statement by unification. -/
 abbrev holdsFormula (φ : TraceFormula protocolSig) {P : Prop}
-    (_ : P = ModuloTheory.Holds registry.withDestructorConstructions φ) :
+    (_ : P = ModuloTheory.Holds registry.textbook φ) :
     TraceFormula protocolSig :=
   φ
 

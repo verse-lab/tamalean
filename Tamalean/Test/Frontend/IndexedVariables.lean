@@ -53,7 +53,7 @@ example : TwoRule =
 /-- `lemma same: "All a b #i.0. Pair(a, b) @ i ==> a = b.0"`: the binder `#i.0` is `#i`, and `b.0`
 is `b`. -/
 example : Lemmas.same =
-    ModuloTheory.Holds registry.withDestructorConstructions
+    ModuloTheory.Holds registry.textbook
       (.allM .msg ⟨0⟩ (.allM .msg ⟨1⟩ (.allT ⟨0⟩ (.imp
         (.action (.ProtoAction .Pair [.metaVar ⟨0⟩, .metaVar ⟨1⟩]) ⟨0⟩)
         (.mEq (.metaVar ⟨0⟩) (.metaVar ⟨1⟩)))))) := rfl

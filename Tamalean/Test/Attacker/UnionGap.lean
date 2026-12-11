@@ -297,6 +297,7 @@ theorem secret_s_attack : ¬ Lemmas.secret_s := by
 
 /--
 error: witness: the trace is no attack: step 3 (coerce) cannot fire: its premise KD(~0) is not in the state
+Read as a trace of the textbook attacker instead of one of the registry's split attacker, it is none either: step 1 names rule 12, and the registry has 11 rules
 -/
 #guard_msgs in
 example : ¬ Lemmas.secret_s := by

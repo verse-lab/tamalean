@@ -1154,7 +1154,7 @@ command names the layer it is stated on, every trace of the registry's attacker
 (`restating [got_origin]`), where it holds; the bridge to non-redundant traces does not apply
 to it.  It is proved over every trace, as the reader states it.  (Over `K` it would be another
 lemma, and false: the attacker who hashes a name he knows need not send the name;
-`got_origin_over_K_false`, `Tamalean/Test/Textbook/DestructorConstructions/Frontend.lean`.)  Tamarin 1.10.0 verifies
+`got_origin_over_K_false`, `Tamalean/Test/Textbook/Frontend.lean`.)  Tamarin 1.10.0 verifies
 it (4 steps). -/
 
 namespace ChainOrigin

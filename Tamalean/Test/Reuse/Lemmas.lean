@@ -16,16 +16,16 @@ when the node is added (`withExploit`).  The instance's consequence is then open
 the protocol moves are done.
 
 A reusable lemma has to hold on every valid trace of the registry's attacker
-(`ReusableLemma.Holds`), over whose traces the tactics search.  A lemma proved against the full
-attacker, as `tamarinProperty` states it, holds there (`ReusableLemma.ofFullAttacker`).  The
+(`ReusableLemma.Holds`), over whose traces the tactics search.  A lemma proved against the
+textbook attacker, as `tamarinProperty` states it, holds there (`ReusableLemma.ofTextbook`).  The
 lemmas on `KU` below are what this file is about: `KU` is the action of the steps that conclude
-the attacker's knowledge fact, which neither the bridge to the full attacker nor the bridge to
-non-redundant traces takes.  They are therefore stated explicitly against the registry's attacker
+the attacker's knowledge fact, which neither the bridge from the textbook attacker nor the bridge
+to non-redundant traces takes.  They are therefore stated explicitly against the registry's attacker
 (`ModuloTheory.Holds registry (tamarinFormula …)`), proved over every trace, by
 `certify_all_traces`, and then seeded into proofs that `certify` makes over non-redundant
 traces.  `secrecy_K` is `secrecy_KU` restated over `K`, the action of the attacker sending a
-message: a lemma against the full attacker, which `certify` proves through the bridges.  The
-ordered lemmas are so restated in `Tamalean/Test/Textbook/DestructorConstructions/Frontend.lean`
+message: a lemma against the textbook attacker, which `certify` proves through the bridges.  The
+ordered lemmas are so restated in `Tamalean/Test/Textbook/Frontend.lean`
 (`secrecy_K_ordered`, `secrecy_K_ordered_honest`); `first_message_KU`, whose consequent says that
 the attacker knows the key, has no such restatement.
 
@@ -117,8 +117,8 @@ allow_unused_tactic Tamalean.Test.Reuse.Lemmas.guardPlanSteps
 
 /-- Nonce secrecy, ready to be seeded. -/
 def secrecy : ReusableLemma registry :=
-  ReusableLemma.ofFullAttacker
-    (show ModuloTheory.Holds registry.withDestructorConstructions _ from
+  ReusableLemma.ofTextbook
+    (show ModuloTheory.Holds registry.textbook _ from
       CertifiedProofs.nonce_secrecy)
 
 /-- A leaked secret implies a reveal, from nonce secrecy alone. -/
@@ -151,11 +151,11 @@ theorem secrecy_KU :
         ==> Ex X #r. Reveal(X) @ #r & Honest(X) @ #i) := by
   certify_all_traces
 
-/-- **`secrecy_KU` restated over `K`**, against the full attacker: the attacker sends a session's
-secret only after a reveal of an honest agent.  The restatement keeps what the lemma says about
-the protocol: the consequent does not mention the time of the attacker's action, and the attacker
-can send whatever he knows, so a trace in which he knows the secret extends to one in which he
-sends it, with the same reveals.  What it does not keep is the `KU` guard, which the proofs below
+/-- **`secrecy_KU` restated over `K`**, against the textbook attacker: the attacker sends a
+session's secret only after a reveal of an honest agent.  The restatement keeps what the lemma says
+about the protocol: the consequent does not mention the time of the attacker's action, and the
+attacker can send whatever he knows, so a trace in which he knows the secret extends to one in which
+he sends it, with the same reveals.  What it does not keep is the `KU` guard, which the proofs below
 that seed `secrecy_KU` are about. -/
 theorem secrecy_K :
     tamarinProperty
@@ -176,7 +176,7 @@ who knows a public name, then reveals the key and sends the name encrypted under
 responder claim as secret a name the attacker knew before any reveal.
 
 On `KU`, so against the registry's attacker, as `secrecy_KU`; `secrecy_K_ordered`
-(`Tamalean/Test/Textbook/DestructorConstructions/Frontend.lean`) is its restatement over `K`. -/
+(`Tamalean/Test/Textbook/Frontend.lean`) is its restatement over `K`. -/
 theorem secrecy_KU_ordered :
     ModuloTheory.Holds registry (tamarinFormula
       All I R n #i #j. Commit("I", "R", ⟨⟨I, R⟩, n⟩) @ #i & KU(n) @ #j
@@ -276,8 +276,8 @@ theorem running_implies_fresh_reuse :
     tamarinProperty
       All I R n #i.
       Running("R", "I", ⟨⟨I, R⟩, n⟩) @ #i ==> Ex #j. Fresh(n) @ #j := by
-  certify with [ReusableLemma.ofFullAttacker
-    (show ModuloTheory.Holds registry.withDestructorConstructions _ from
+  certify with [ReusableLemma.ofTextbook
+    (show ModuloTheory.Holds registry.textbook _ from
       CertifiedProofs.running_implies_fresh)]
 
 /-! ## Lemmas in `certify_leaf`
@@ -352,7 +352,7 @@ through instances of the negated consequent's own universals, as Tamarin's `S_�
 
 On `KU`, so against the registry's attacker.  Over `K` it would say that the attacker sends the
 key, which is false (`first_message_KU_over_K_false`,
-`Tamalean/Test/Textbook/DestructorConstructions/Frontend.lean`). -/
+`Tamalean/Test/Textbook/Frontend.lean`). -/
 theorem first_message_KU :
     ModuloTheory.Holds registry (tamarinFormula
       All x k #i. KU(senc(⟨"1", x⟩, k)) @ #i

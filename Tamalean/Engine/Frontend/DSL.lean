@@ -24,15 +24,15 @@ theorem running_implies_fresh :
 `minimal.spthy`, not the framework's built-in `GAction.Fresh`, which the attacker's `fr`
 rule logs and which has no spelling in this DSL.)
 
-The statement it elaborates to is the property **against the full attacker, modulo the
-registry's equational theory** — `ModuloTheory.Holds registry.withDestructorConstructions φ`,
-where `φ` is the surface property reflected as a `TraceFormula`.
+The statement it elaborates to is the property **against the textbook attacker, modulo the
+registry's equational theory** — `ModuloTheory.Holds registry.textbook φ`, where `φ` is the
+surface property reflected as a `TraceFormula`.
 
-* **The full attacker** applies every function symbol, destructors included, as Tamarin's
-  attacker does (`c_sdec`, `c_fst`, …): `registry.withDestructorConstructions` is the registry's
-  rules followed by a construction rule for every destructor symbol
-  (`Tamalean/Core/Textbook/DestructorConstructions/Registry.lean`).  The registry's own attacker has none, so its
-  traces hold no application of a destructor that its equation does not reduce.
+* **The textbook attacker** is the attacker of the message deduction rules of Tamarin's
+  publications: one knowledge fact `K`, and rules that receive and send messages, know public
+  names and the fresh names drawn, apply any function symbol to known messages, destructors
+  included, and take a union apart (`registry.textbook`, the registry's protocol rules after these
+  rules, `Tamalean/Core/Textbook/Registry.lean`).
 * **Modulo the equations**: the semantics quantifies over `E`-classes of traces
   (`QuotientSemantics.lean`); no normalizer occurs anywhere in it, so what the theorem says does
   not depend on how the theory is decided.  It needs a `ModuloTheory registry` instance, which
@@ -40,29 +40,26 @@ where `φ` is the surface property reflected as a `TraceFormula`.
   instance cannot state a modulo-`E` property at all.
 
 The tactic front-ends (`certify`, `certify_all_traces`, `check`, `check_open`, the interactive
-ones) search and check against the registry's attacker, and cross the bridges to it themselves,
-so a proof script works on a goal against the registry's attacker:
+ones) search and check against the split attacker of the registry, over normal forms, and cross
+the bridge to it themselves, so a proof script works on such a goal as it is:
+`TextbookAttacker.holds_iff` takes the lemma from the textbook attacker to the split attacker's
+normalized traces.  It applies when the model has the bridge's requirements, which the frontend
+declares for every model it generates that meets them (`TextbookRequirements`), and the formula
+is one whose value a stuck term cannot change (`TraceFormula.stuckInvariantB`: no `KU`, every
+time point guarded by an action, closed, no destructor in a term, no quantifier over public
+names).  Where it does not apply, the tactics refuse the lemma and say why.
 
-* `ModuloTheory.holds_withDestructorConstructions_iff` takes the lemma from the full attacker to
-  the registry's.  It applies when the model has the bridge's requirements, which the frontend
-  declares for every model it generates that meets them (`FullAttackerRequirements`), and the
-  formula is one whose value a stuck term cannot change (`TraceFormula.stuckInvariantB`: no
-  `KU`, every time point guarded by an action, closed, no destructor in a term, no quantifier
-  over public names).  Where it does not apply, the tactics refuse the lemma and say why.
-* `ModuloTheory.holds_iff` takes it on to the checker's own reading over normalized traces,
-  and this is the one place faithfulness is spent.
-
-**A lemma against the full attacker mentions the attacker through `K` only.**  `K(t) @ #i` is
-the action of the attacker sending `t`, which both attackers log alike.  `KU(t) @ #i` is the
-action of the steps that conclude the attacker's knowledge fact, and the two attackers do not
-log it alike (the full attacker's destructor constructions log it too), so the bridge takes no
-lemma that mentions it.  `tamarinProperty` refuses such a lemma, and names the two ways to state it
-against the registry's attacker, the formula alone coming from `tamarinFormula`: over its
-non-redundant traces (`ModuloTheory.HoldsNonRedundant registry (tamarinFormula …)`, the
-counterpart of Tamarin's reading of it, for `certify`), or over every trace
-(`ModuloTheory.Holds registry (tamarinFormula …)`, for `certify_all_traces`).  These are the two
-layers the `.spthy` reader's clauses name (`restating_non_redundant [l]`, `restating [l]`).  `KD`
-is no action: no rule logs it, as in Tamarin, and a formula that names it is an error.
+**A lemma against the textbook attacker mentions the attacker through `K` only.**  `K(t) @ #i` is
+the action of the attacker sending `t`, which the textbook attacker and the split attacker log
+alike.  `KU(t) @ #i` is the action of the split attacker's steps that conclude its knowledge fact
+`KU`, which the textbook attacker does not have, so the bridge takes no lemma that mentions it.
+`tamarinProperty` refuses such a lemma, and names the two ways to state it against the registry's
+split attacker, the formula alone coming from `tamarinFormula`: over its non-redundant traces
+(`ModuloTheory.HoldsNonRedundant registry (tamarinFormula …)`, the counterpart of Tamarin's
+reading of it, for `certify`), or over every trace (`ModuloTheory.Holds registry
+(tamarinFormula …)`, for `certify_all_traces`).  These are the two layers the `.spthy` reader's
+clauses name (`restating_non_redundant [l]`, `restating [l]`).  `KD` is no action: no rule logs
+it, as in Tamarin, and a formula that names it is an error.
 
 Conventions (kept protocol-generic by elaborating to anonymous-constructor
 dot notation, resolved against the protocol's symbol types):
@@ -312,13 +309,13 @@ partial def checkConseqGuarded (scope : Scope) (next : Nat) (stx : Syntax) : Mac
       unless ug.isEmpty do fail binders ug
       for r in rest do checkConseqGuarded scope next r
 
-/-! # Stated against the full attacker, modulo the registry's equations
+/-! # Stated against the textbook attacker, modulo the registry's equations
 
 The surface grammar, elaborated into a `TraceFormula` and stated as
-`ModuloTheory.Holds registry.withDestructorConstructions φ` — against the attacker that applies
-every function symbol, in the semantics over `E`-classes, in which no normalizer occurs.
-`ModuloTheory.holds_withDestructorConstructions_iff` and `ModuloTheory.holds_iff` bridge it to
-the checker's statement, and the tactic front-ends take this shape. -/
+`ModuloTheory.Holds registry.textbook φ` — against the attacker that applies every function
+symbol, in the semantics over `E`-classes, in which no normalizer occurs.
+`TextbookAttacker.holds_iff` bridges it to the checker's statement, and the tactic front-ends take
+this shape. -/
 
 /-! ## Terms and actions, as patterns -/
 
@@ -455,10 +452,10 @@ partial def elabTamConseqF (vars : List (Name × Nat)) (times : List (Name × Na
 
 `KU` and `KD` are the attacker's facts as Tamarin's solver splits its knowledge, which Tamarin
 evaluates over its normal dependency graphs; `KU(t) @ #i` is the action of a step that concludes
-`KU(t)`.  No lemma on them is stated against the full attacker: `tamarinProperty` refuses one, and
-says where to state it, and the `.spthy` reader states one only on the layer the command names
-(`tamarin_theory_file "f.spthy" restating_non_redundant [l]`, or `restating [l]` for every
-trace). -/
+`KU(t)`.  No lemma on them is stated against the textbook attacker: `tamarinProperty` refuses one,
+and says where to state it, and the `.spthy` reader states one only on the layer the command names
+(`tamarin_theory_file "f.spthy" restating_non_redundant [l]`, or `restating [l]` for every trace).
+-/
 
 /-- The atoms on `KU` of a surface formula.  (One on `KD` is an error of its own:
 `elabTamActionPat`.) -/
@@ -478,10 +475,11 @@ syntax (name := tamarinFormulaTerm)
   tamHyp " ==> "
   tamConseq : term
 
-/-- `tamarinProperty …` — the property **against the full attacker, modulo the registry's
-equations**, stated as `ModuloTheory.Holds registry.withDestructorConstructions φ`: against the
-attacker that applies every function symbol, destructors included, as Tamarin's does, and
-quantified over `E`-classes of traces, with no normalizer anywhere in it.  This is what a
+/-- `tamarinProperty …` — the property **against the textbook attacker, modulo the registry's
+equations**, stated as `ModuloTheory.Holds registry.textbook φ`: against the attacker of the
+message deduction rules of Tamarin's publications, which applies every function symbol,
+destructors included, and quantified over `E`-classes of traces, with no normalizer anywhere in
+it.  This is what a
 protocol's security lemmas say.  A formula that mentions `KU` is an error that says where such a
 lemma is stated: written out, with the formula from `tamarinFormula` (see the module
 documentation).  `KD` is no action, and an error too. -/
@@ -615,17 +613,17 @@ open Lean.Elab Lean.Elab.Term Lean.Meta in
 @[term_elab tamarinPropertyTerm] def elabTamarinProperty : TermElab := fun stx expectedType? =>
   match stx with
   | `(tamarinProperty All $vars* $[#$times]*. $hyp:tamHyp ==> $conseq:tamConseq) => do
-    -- no lemma on `KU` against the full attacker: where to state one
+    -- no lemma on `KU` against the textbook attacker: where to state one
     if let some ref := (← liftMacroM <| kuActions (mkNullNode #[hyp.raw, conseq.raw]))[0]? then
       throwErrorAt ref "tamarinProperty: the property mentions `KU`, the attacker's knowledge as \
         Tamarin's solver splits it, which Tamarin evaluates over its normal dependency graphs, \
-        and `tamarinProperty` states a lemma against the full attacker only.  State it with the \
-        formula from `tamarinFormula`, over the model's non-redundant traces, Tamarin's reading \
+        and `tamarinProperty` states a lemma against the textbook attacker only.  State it with \
+        the formula from `tamarinFormula`, over the model's non-redundant traces, Tamarin's reading \
         (`ModuloTheory.HoldsNonRedundant registry (tamarinFormula …)`), or over every trace of \
         the registry's attacker (`ModuloTheory.Holds registry (tamarinFormula …)`)"
     let φ ← liftMacroM <| buildFormula vars times hyp conseq
     let stx ← `($(mkCIdent `Tamalean.Core.ModuloTheory.Holds)
-        ($(mkCIdent `Tamalean.Core.GRuleRegistry.withDestructorConstructions)
+        ($(mkCIdent `Tamalean.Core.GRuleRegistry.textbook)
           $(mkIdent `registry)) $φ)
     let e ← elabTerm stx expectedType?
     let apps ← liftMacroM <| tamApps (mkNullNode #[hyp.raw, conseq.raw])

@@ -23,22 +23,21 @@ in the proof term; only its *result* — a plan — reaches the kernel, which
 re-derives and checks every step with `checkPlanR`.  A plan is untrusted data, so
 a wrong one cannot yield a theorem, only a failure.
 
-The lemmas are stated against the full attacker, which applies every function symbol,
-destructors included, as Tamarin's does (`tamarinProperty`:
-`ModuloTheory.Holds registry.withDestructorConstructions φ`).  `certify` searches and checks over
-the non-redundant traces of the registry's attacker, and takes a lemma there through the two
-bridges: from the full attacker to the registry's, and from every trace to the non-redundant
-ones.
+The lemmas are stated against the textbook attacker, which applies every function symbol,
+destructors included (`tamarinProperty`: `ModuloTheory.Holds registry.textbook φ`).  `certify`
+searches and checks over the non-redundant traces of the registry's attacker, and takes a lemma
+there through the bridge from the textbook attacker to them (`TextbookAttacker.holds_iff`, then
+from every trace to the non-redundant ones).
 
 The three lemmas on the attacker's knowledge at the end mention `KU`, the action of the steps
-that conclude the attacker's knowledge fact, which neither bridge takes: the two attackers do
-not log it alike, and a redundant step logs it too.  They are stated explicitly against the
+that conclude the attacker's knowledge fact, which the bridge does not take: the textbook attacker
+has no `KU`, and a redundant step logs it too.  They are stated explicitly against the
 registry's attacker, over every trace (`ModuloTheory.Holds registry (tamarinFormula …)`), and
 proved there as they are stated, by `certify_all_traces`: the same search without the redundancy
 criteria, and the checker over every trace.  Stated over `K` instead, the action of the attacker
 sending a message, they would be other lemmas, and false: their consequent says that the
 attacker knows the payload, not that he sends it
-(`Tamalean/Test/Textbook/DestructorConstructions/Frontend.lean` has the attacks).
+(`Tamalean/Test/Textbook/Frontend.lean` has the attacks).
 
 Timings (plan search, then kernel check): the two small properties under 0.1 s each; the
 agreement lemmas and the full `runningImpliesFreshLemma` 0.2–0.35 s and 0.75–1.5 s; nonce
@@ -174,13 +173,13 @@ theorem nonce_secrecy_wo_honesty : nonceSecrecyWoHonestyProperty := by
   unfold nonceSecrecyWoHonestyProperty
   certify
 
-/-- `minimal.spthy`'s `executable`: `exists-trace "Ex #i. Finish() @ i"`, against the full
+/-- `minimal.spthy`'s `executable`: `exists-trace "Ex #i. Finish() @ i"`, against the textbook
 attacker and modulo the model's equations (`ModuloTheory.Sat`, the statement the `.spthy` reader
-emits for it).  The witness is the trace `certify` builds against the registry's attacker, which
-is one of the full attacker's: key registration, both session setups, the two messages, each
-relayed by the attacker, and the initiator's `Finish`. -/
+emits for it).  The witness is the trace `certify` builds against the registry's attacker, which the
+bridge one way takes to the textbook attacker: key registration, both session setups, the two
+messages, each relayed by the attacker, and the initiator's `Finish`. -/
 theorem executable :
-    ModuloTheory.Sat registry.withDestructorConstructions
+    ModuloTheory.Sat registry.textbook
       (.exT ⟨0⟩ (.action (.ProtoAction .Finish []) ⟨0⟩)) := by
   certify
 

@@ -333,12 +333,12 @@ attacker's (the inclusion).  What is checked here:
   over xor with `builtins: signing` and of `dh.spthy` over Diffie-Hellman;
 * an exists-trace lemma the registry's attacker cannot satisfy and the full attacker can: the
   report of `certify`, and the trace by `witness`;
-* `minimal.spthy`, read by the `.spthy` reader, which states its lemmas against the full attacker:
-  a lemma written out by hand is the reader's, and is proved.
+* `minimal.spthy`, read by the `.spthy` reader: a lemma of the file written out by hand against
+  the full attacker is proved.
 
 The statements here are written out (`ModuloTheory.Holds registry.withDestructorConstructions φ`);
-`tamarinProperty` and the `.spthy` reader produce the same statements, which
-`Tamalean/Test/Textbook/DestructorConstructions/Frontend.lean` checks, with the lemmas of the examples.
+`tamarinProperty` and the `.spthy` reader state lemmas against the textbook attacker instead,
+which `Tamalean/Test/Textbook/Frontend.lean` checks, with the lemmas of the examples.
 -/
 
 public section
@@ -723,16 +723,12 @@ theorem xs_signed_after_key_full :
   certify
 
 -- The bridge, and the checker over non-redundant traces with the graph sources of the model
--- (multiset union, LAK06, the model over xor with a ground equation, and `dh.spthy`'s
--- `ni_agreement_init` and `forward_secrecy`, `Examples/DH/Lemmas.lean`),
--- `checkLeafPlan_sound_graph`.
+-- (multiset union, LAK06, the model over xor with a ground equation), `checkLeafPlan_sound_graph`.
 open Lean Meta in
 run_meta do
   for (thm, checker) in [(``ms_key_secret_full, ``checkLeafPlan_sound_graph),
       (``lak_helpingSecrecy_full, ``checkLeafPlan_sound_graph),
-      (``xs_signed_after_key_full, ``checkLeafPlan_sound_graph),
-      (``Tamalean.Examples.DH.Proofs.ni_agreement_init, ``checkLeafPlan_sound_graph),
-      (``Tamalean.Examples.DH.Proofs.forward_secrecy, ``checkLeafPlan_sound_graph)] do
+      (``xs_signed_after_key_full, ``checkLeafPlan_sound_graph)] do
     let consts ← proofConstants thm
     for c in [``ModuloTheory.holds_withDestructorConstructions_iff, checker] do
       unless consts.contains c do throwError "the proof of {thm} does not mention {c}"
@@ -786,16 +782,17 @@ end StuckTerm
 
 /-! ## `minimal.spthy`, as the `.spthy` reader reads it
 
-The reader states the file's lemmas against the full attacker.  Written out by hand, such a lemma
-is proved by bare `certify`, through the instance the frontend declared for the model it read. -/
+The reader states the file's lemmas against the textbook attacker.  Written out by hand against the
+full attacker, such a lemma is proved by bare `certify`, through the instance the frontend
+declared for the model it read. -/
 
 section Spthy
 
 open Tamalean.Test.Spthy.MinimalExample
 
-/-- The reader's statement of `noninjective_agreement_A`, against the full attacker. -/
+/-- The reader's statement of `noninjective_agreement_A`, against the textbook attacker. -/
 example : Lemmas.noninjective_agreement_A =
-    ModuloTheory.Holds registry.withDestructorConstructions
+    ModuloTheory.Holds registry.textbook
       (tamarinFormula All A B t #i. Commit("I", "R", ⟨A, ⟨B, t⟩⟩) @ #i
         ==> (Ex #j. Running("I", "R", ⟨A, ⟨B, t⟩⟩) @ #j)
           | (Ex C #r. Reveal(C) @ #r & Honest(C) @ #i)) := rfl

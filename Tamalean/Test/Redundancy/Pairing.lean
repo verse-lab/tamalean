@@ -620,7 +620,8 @@ to `KU(<'1', ~n>)` without ever logging `KU(~n)`.  So `certify_all_traces`, whic
 lemma over every trace, must fail on it. -/
 example : True := by
   -- A lemma on `KU`, stated explicitly against the registry's attacker, over whose every trace
-  -- `certify_all_traces` searches: against the full attacker the tactic would refuse it unsearched.
+  -- `certify_all_traces` searches: against the textbook attacker the tactic would refuse it
+  -- unsearched.
   fail_if_success
     have : ModuloTheory.Holds registry (tamarinFormula
         All x #i. KU(⟨"1", x⟩) @ #i ==> Ex #j. KU(x) @ #j) := by
@@ -694,8 +695,8 @@ with `certify_all_traces` or by hand from `refute_enter`, which enters it there.
 -/
 #guard_msgs in
 -- A lemma on `KU`: stated explicitly against the registry's attacker, which this report is about.
--- As `tamarinProperty` states it, against the full attacker, the tactics refuse it before any
--- search (`Tamalean/Test/Textbook/DestructorConstructions/Frontend.lean`).
+-- `tamarinProperty` refuses it, and stated against the textbook attacker the tactics refuse it
+-- before any search (`Tamalean/Test/Textbook/Tactics.lean`).
 example : ModuloTheory.Holds registry
     (tamarinFormula All x #i. KU(⟨"1", x⟩) @ #i ==> Ex #j. KU(x) @ #j) := by
   certify

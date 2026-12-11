@@ -417,7 +417,7 @@ error: source_table: no table for this registry: its theory is no destructor lay
 #guard_msgs in
 source_table_all_traces sourcesAll for registry
 
-/-- `no_other_base`, as the reader states it, against the full attacker. -/
+/-- `no_other_base`, as the reader states it, against the textbook attacker. -/
 theorem no_other_base : Lemmas.no_other_base := by
   certify
 

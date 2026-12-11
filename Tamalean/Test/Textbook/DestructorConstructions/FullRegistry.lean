@@ -77,7 +77,8 @@ theorem executable_registry :
 
 /-- **`executable` holds against the full attacker**: the trace `certify` built for the registry is
 a trace of the full registry.  The inclusion is applied by hand here; on the lemma stated against
-the full attacker, `certify` applies it itself (`CertifiedProofs.executable`). -/
+the textbook attacker, `certify` applies the bridge from it one way itself
+(`CertifiedProofs.executable`). -/
 theorem executable_full :
     ModuloTheory.Sat registry.withDestructorConstructions
       (.exT ⟨0⟩ (.action (.ProtoAction .Finish []) ⟨0⟩)) :=

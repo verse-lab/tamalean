@@ -487,12 +487,14 @@ private meta partial def proofConstants (thm : Name) : MetaM NameSet := do
 
 run_meta do
   let consts ← proofConstants ``running_implies_fresh
-  for c in [``Tamalean.Core.ModuloTheory.holds_iff_holdsNonRedundant, ``criteria,
-      ``checkLeafPlan_sound_graph] do
+  for c in [``Tamalean.Core.TextbookAttacker.holds_iff,
+      ``Tamalean.Core.RedundancyCriteria.holds_iff,
+      ``criteria, ``checkLeafPlan_sound_graph] do
     unless consts.contains c do throwError "the proof of running_implies_fresh does not mention {c}"
   let consts ← proofConstants ``running_implies_fresh_certify
-  for c in [``Tamalean.Core.ModuloTheory.holds_iff_holdsNonRedundant, ``declared,
-      ``checkLeafPlan_sound_graph] do
+  for c in [``Tamalean.Core.TextbookAttacker.holds_iff,
+      ``Tamalean.Core.RedundancyCriteria.holds_iff,
+      ``declared, ``checkLeafPlan_sound_graph] do
     unless consts.contains c do
       throwError "the proof of running_implies_fresh_certify does not mention {c}"
 

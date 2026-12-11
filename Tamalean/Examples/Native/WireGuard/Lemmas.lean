@@ -7,7 +7,7 @@ meta import Tamalean.Examples.Native.WireGuard.Sources
 # The other lemmas of `wireguard.spthy`
 
 Each theorem below is a lemma of the file, as the reader states it (`WireGuard.Lemmas`): against
-the full attacker and modulo every equation of the file.  `certify` proves it over the model's
+the textbook attacker and modulo every equation of the file.  `certify` proves it over the model's
 table refined by `sources` (`Sources.lean`), ranked by the model's oracle (`Oracle.lean`), as
 Tamarin runs the model: the oracle ranks none of these lemmas' goals, so the order is Tamarin's
 smart ranking.  In the search's own order `first_message_exec` gives no verdict within 30
@@ -69,13 +69,13 @@ theorem first_message_exec : Lemmas.first_message_exec := by
 
 /-- `loop_induction_resp`, ready to be seeded, as Tamarin reuses it in the lemmas after it
 (`[reuse]`). -/
-def loopResp : ReusableLemma registry := ReusableLemma.ofFullAttacker
-  (show ModuloTheory.Holds registry.withDestructorConstructions _ from loop_induction_resp)
+def loopResp : ReusableLemma registry := ReusableLemma.ofTextbook
+  (show ModuloTheory.Holds registry.textbook _ from loop_induction_resp)
 
 /-- `loop_induction_init`, ready to be seeded, as Tamarin reuses it in the lemmas after it
 (`[reuse]`). -/
-def loopInit : ReusableLemma registry := ReusableLemma.ofFullAttacker
-  (show ModuloTheory.Holds registry.withDestructorConstructions _ from loop_induction_init)
+def loopInit : ReusableLemma registry := ReusableLemma.ofTextbook
+  (show ModuloTheory.Holds registry.textbook _ from loop_induction_init)
 
 /-- **`lemma auth_resp`**: a responder that receives the first transport message of a session,
 and commits to its keys, agrees with an initiator that sent that message before, on both

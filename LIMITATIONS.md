@@ -6,14 +6,15 @@ and which completeness gaps remain. The Lean sources cite its sections by number
 ## Summary
 
 **What a theorem states.** A lemma read from a `.spthy` file, or stated with `tamarinProperty`,
-holds on every trace of the protocol against the full attacker, which applies every function
-symbol, destructors included, with terms taken modulo the model's equations
+holds on every trace of the protocol against the textbook attacker, the attacker of the message
+deduction rules of Tamarin's publications, which applies every function symbol, destructors
+included, with terms taken modulo the model's equations
 ([§3](#3-attacker-deduction), [§7](#7-term-theory-and-rewrite-semantics)). The semantics is
 Tamarin's, with deliberate differences: the attacker's `fr` logs a built-in `Fresh` action, and
 freshness is stated on it
 ([§3.1](#31-deliberate-differences-from-tamarin-fr-logs-an-action-freshness-is-stated-on-it));
 every model has the equality check `iequality`; and time points range over the natural numbers.
-The `.spthy` reader states no lemma that mentions `KU` or `KD` against the full attacker: the
+The `.spthy` reader states no lemma that mentions `KU` or `KD` against the textbook attacker: the
 command names the layer of each, the non-redundant traces (`restating_non_redundant [l]`) or every
 trace of the registry's attacker (`restating [l]`), and a lemma it does not name is an error
 ([§8](#8-lemmas-that-mention-ku-and-redundancy-criteria)).
@@ -46,7 +47,7 @@ nothing.
   non-redundant traces, or over every trace with `certify_all_traces` or by hand from
   `refute_enter` ([§8](#8-lemmas-that-mention-ku-and-redundancy-criteria)).
 - Lemmas that apply a destructor: the `.spthy` reader rejects them, and `certify` refuses them
-  against the full attacker; stated against the registry's attacker, they are outside the
+  against the textbook attacker; stated against the registry's attacker, they are outside the
   completeness statements ([§6.1](#61-the-completeness-statements-and-their-gaps)).
 - Lemmas whose universals bind a variable below a product, an exponentiation or a union in their
   guards: `certify` runs on them but warns that they are outside the completeness statements
@@ -412,8 +413,8 @@ Limits of the tables:
   the sources the frontend registers, of fresh names and of `sign`, `pk` and `format`,
   `certify_all_traces` proves the four agreement lemmas
   (`Tamalean/Test/Sources/FreshNamesAllTraces.lean`), and not `forward_secrecy` (the agreed
-  key needs an argument about Diffie–Hellman terms) nor `types` (stated over `KU` against the
-  full attacker).
+  key needs an argument about Diffie–Hellman terms) nor `types` (a lemma on `KU`, stated over
+  the non-redundant traces).
 - **xor (LAK06)**: a table for the criteria (`KU(h(?0))` and a fresh name), the exposure analysis
   over every trace.
   The exposure analysis is the invariant of the hand proof of `noninjectiveagreementTAG`
@@ -494,76 +495,75 @@ counterpart or is derived by applications and at most one equation) and, over a 
 laws (`TextbookAttacker.UnionLaws`: among them, each destructor equation yields a name, a nullary
 application or a direct argument of a symbol at which normalization is argument-wise). Models
 without an equational builtin, with ground equations, over Diffie-Hellman, over xor and over
-multiset union meet it. For now the reader and the DSL state lemmas on the first internal step
-(below), not on the textbook attacker.
+multiset union meet it.
 The bridges from the top layer straight to the middle one and to the bottom one
 (`TextbookAttacker.holds_iff`, `TextbookAttacker.holds_iff_nonRedundant`,
-`Tamalean/Core/Textbook/Layers.lean`) compose these steps for the stuck-invariant formulas, and
-take the model's requirements from one instance, `TextbookRequirements`, which the frontend
-declares for every model that meets them (else a `TextbookDiagnostic` with the reason). Through
-them `certify`, `certify_all_traces` and the step tactics prove a lemma stated against the
-textbook attacker (`ModuloTheory.Holds registry.textbook φ`), and refuse, before any search, one
-whose formula the bridge does not take, `KU` included; a witness or an attack is taken to the
-textbook attacker for every bridgeable formula, and `ReusableLemma.ofTextbook` reuses such a lemma
-(`Tamalean/Test/Textbook/Tactics.lean`).
+`Tamalean/Core/Textbook/Layers.lean`) compose these steps for the stuck-invariant formulas (below),
+and take the model's requirements from one instance, `TextbookRequirements`, which the frontend
+declares for every model that meets them (else a `TextbookDiagnostic` with the reason).
 
-**Destructor constructions: the full attacker.** Tamarin's attacker has a construction rule for
-every public function symbol, destructors included (`c_sdec`, `c_fst`, …), so it can build stuck
-terms such as `sdec(m, k)` for an `m` that is no encryption under `k`. Tamalean's default attacker
-has none for a destructor, and every term of a trace is destructor-free under the hypotheses of
-§7.1 (`Tamalean/Engine/Normalized/DestructorFree.lean`); a registry records that no rule applies a
-destructor in its flag `GRuleRegistry.constructorOnly`. The *full registry*
-`GRuleRegistry.withDestructorConstructions` (`Tamalean/Core/Textbook/DestructorConstructions/`) adds the construction
-rule of every destructor, so its attacker applies every function symbol, as Tamarin's, and builds
-stuck terms (`Tamalean/Test/Textbook/DestructorConstructions/FullRegistry.lean` sends `sdec('a', 'b')`). It has every
-trace of the registry: a lemma against the full attacker holds against the registry's, and a
-witness or an attack on the registry is one on the full registry.
+**Destructor constructions, the bridge's internal step.** Tamarin's split attacker has a
+construction rule for every public function symbol, destructors included (`c_sdec`, `c_fst`, …),
+so it can build stuck terms such as `sdec(m, k)` for an `m` that is no encryption under `k`.
+Tamalean's default attacker has none for a destructor, and every term of a trace is
+destructor-free under the hypotheses of §7.1 (`Tamalean/Engine/Normalized/DestructorFree.lean`); a
+registry records that no rule applies a destructor in its flag `GRuleRegistry.constructorOnly`.
+The registry `GRuleRegistry.withDestructorConstructions`
+(`Tamalean/Core/Textbook/DestructorConstructions/`) adds the construction rule of every destructor,
+so its attacker applies every function symbol and builds stuck terms
+(`Tamalean/Test/Textbook/DestructorConstructions/FullRegistry.lean` sends `sdec('a', 'b')`). It has
+every trace of the registry. The step between the two proves that they have the same lemmas for
+*stuck-invariant* formulas (`TraceFormula.stuckInvariantB`): no `KU` action, every time point
+guarded by an action or by an equality with a guarded time point, closed, constructor-only term
+patterns, no message quantifier over public names (the last two are Tamarin's well-formedness
+conditions on lemmas). The model must meet `DestructorConstructions.Requirements`: at
+constructors, only ground equations and a builtin whose normalization commutes with renaming stuck
+terms (`GTheory.SwapLaw`); a per-model check the kernel decides (`DestructorConstructions.okB`:
+only the attacker's knowledge rules, `coerce` and `pub` conclude `KU`, fresh names come from `fr`
+only, rules and side conditions are constructor-only); and an origin for the attacker's knowledge
+(`DestructorConstructions.KUOrigin`). Models without an equational builtin, over multiset union,
+over xor and over Diffie-Hellman meet them, with or without ground equations
+(`TraceFormula.holds_withDestructorConstructions_iff`). The tactics also take a lemma stated on
+this step (`ModuloTheory.Holds registry.withDestructorConstructions φ`), with the requirements
+from the instance `FullAttackerRequirements`.
 
-**The bridge** proves the converse for *stuck-invariant* formulas (`TraceFormula.stuckInvariantB`):
-no `KU` action, every time point guarded by an action or by an equality with a guarded time point,
-closed, constructor-only term patterns, no message quantifier over public names (the last two are
-Tamarin's well-formedness conditions on lemmas). The model must meet
-`DestructorConstructions.Requirements`: at constructors, only ground equations and a builtin whose
-normalization commutes with renaming stuck terms (`GTheory.SwapLaw`); a per-model check the kernel
-decides (`DestructorConstructions.okB`: only the attacker's knowledge rules, `coerce` and `pub`
-conclude `KU`, fresh names come from `fr` only, rules and side conditions are constructor-only);
-and an origin for the attacker's knowledge (`DestructorConstructions.KUOrigin`). Models without an
-equational builtin, over multiset union, over xor and over Diffie-Hellman meet them, with or
-without ground equations. Then a lemma holds, or has a witness, against both attackers alike, over
-normalized traces modulo the equations (`ModuloTheory.holds_withDestructorConstructions_iff`).
+**Lemmas are stated against the textbook attacker.** `tamarinProperty` and the `.spthy` reader
+give `ModuloTheory.Holds registry.textbook φ` (`ModuloTheory.Sat` for an exists-trace lemma,
+`HoldsUnder` and `SatUnder` under restrictions). `certify`, `certify_all_traces`, `check`,
+`check_open`, `refute_enter` and the step tactics cross the bridge to the middle layer first
+(`TextbookAttacker.holds_iff`) and go on against the registry's attacker (§8), so a proof script
+is unchanged. The kernel decides the side condition when the goal is entered. A lemma the bridge
+does not take is refused before any search, naming the failing part (`KU`, an unguarded time
+point, an open formula, a destructor, a quantifier over public names, or the model, with its
+`TextbookDiagnostic`) and pointing to the statement on the middle or the bottom layer. An
+exists-trace lemma or a negation is proved by a trace of the registry's attacker, which the bridge
+one way takes to the textbook attacker (`TextbookAttacker.sat_of_sat`,
+`TextbookAttacker.not_holds_of_not_holds`) for a bridgeable formula (no `KU`, time points guarded,
+closed) on a model with the requirements; if `certify` finds no trace, it says whether the bridge
+takes the formula. `witness` takes a trace of the textbook attacker, or one of the registry's
+attacker, which the bridge one way takes to it (`Tamalean/Test/Textbook/Frontend.lean`,
+`types_over_K_false`). `certify_proves_lemma` and `certify_proves_lemma_cases` (§6.1) conclude
+over `registry.textbook`. Consequences:
 
-**Lemmas are stated against the full attacker.** `tamarinProperty` and the `.spthy` reader give
-`ModuloTheory.Holds registry.withDestructorConstructions φ` (`ModuloTheory.Sat` for an exists-trace
-lemma). `certify`, `certify_all_traces`, `check`, `check_open`, `refute_enter` and the step tactics
-cross the bridge first and go on against the registry's attacker (§8), so a proof script is
-unchanged. They find the requirements as the instance `FullAttackerRequirements`
-(`Tamalean/Core/Textbook/DestructorConstructions/Instance.lean`), which the frontend declares for every model it
-generates (else it records why, as a `FullAttackerDiagnostic`). The kernel decides the side
-condition when the goal is entered. A lemma the bridge does not take is refused before any search,
-naming the failing part (`KU`, an unguarded time point, an open formula, a destructor, a quantifier
-over public names, or the model) and pointing to the statement against the registry's attacker or
-to `certify_all_traces`. An exists-trace lemma or a negation needs no condition: `certify` lifts the
-registry's trace by inclusion; if it finds none, it warns that this says nothing about the full
-attacker unless the bridge takes the formula. `witness` checks a trace against the full registry,
-stuck terms included (`Tamalean/Test/Textbook/DestructorConstructions/Tactics.lean`). Consequences:
-
-- **`K` only.** Both attackers log `K` (sending) alike, but not `KU`. State a `KU` lemma against the
-  registry's attacker with `tamarinFormula` (`ModuloTheory.HoldsNonRedundant registry
-  (tamarinFormula …)` for `certify`, `ModuloTheory.Holds` for `certify_all_traces`);
-  `tamarinProperty` refuses one. The `.spthy` reader states a lemma on `KU` or `KD` on the layer the
-  command names (§8): against the full attacker, an all-traces one would say more than Tamarin's
-  reading over its normal dependency graphs, and an exists-trace one less, since a trace that is
-  not normal could witness it (`Tamalean/Test/Frontend/Restating.lean`). An attack on a lemma on
-  `KU` written against the full attacker is accepted as it is, and shows it false over every
-  trace, not over Tamarin's normal dependency graphs.
+- **`K` only.** The textbook attacker has no `KU`: it logs `K` (sending) as the split attacker
+  does, and nothing else. State a `KU` lemma against the registry's attacker with
+  `tamarinFormula` (`ModuloTheory.HoldsNonRedundant registry (tamarinFormula …)` for `certify`,
+  `ModuloTheory.Holds` for `certify_all_traces`); `tamarinProperty` refuses one. The `.spthy`
+  reader states a lemma on `KU` or `KD` on the layer the command names (§8): against the textbook
+  attacker it would say something else than Tamarin's reading over its normal dependency graphs
+  (`Tamalean/Test/Frontend/Restating.lean`).
   Writing `K` for `KU` keeps the meaning only where `KU` is in the antecedent alone (`secrecy_K`);
   in the consequent it gives a different, false lemma (`types_over_K_false`,
-  `Tamalean/Test/Textbook/DestructorConstructions/Frontend.lean`).
+  `Tamalean/Test/Textbook/Frontend.lean`).
 - **A time point that only an equality fixes** (§8) fails the side condition of both bridges; prove
   such a lemma with `certify_all_traces` against the registry's attacker (`secret_step_honest`).
-- **Reuse and hand proofs.** `ReusableLemma.ofFullAttacker` (`ofFullAttackerUnder` under
-  restrictions, §5) reuses a lemma proved against the full attacker. A hand proof against the
-  registry's attacker ends with `ModuloTheory.holds_withDestructorConstructions_of_holds`.
+- **Reuse and hand proofs.** `ReusableLemma.ofTextbook` (`ofTextbookUnder` under restrictions,
+  §5) reuses a lemma proved against the textbook attacker. A hand proof against the registry's
+  attacker ends with `TextbookAttacker.holds_iff` (`Tamalean/Examples/Xor/AgreementTag.lean`).
+- **A model without the requirements.** A model the frontend declares no `TextbookRequirements`
+  for gets a `TextbookDiagnostic` with the reason, and every tactic refuses its lemmas, an
+  exists-trace lemma and an attack included, with that reason; a trace of the textbook attacker
+  is still checked by `witness`. Every model of the repository meets them.
 
 **Sources bound the chase.** Raw `KD` deduction is cyclic (`KD(t)` may come from `KD(pair(t, x))`,
 which may come from a larger carrier), so no finite plan tree unfolds all traces; a source bounds
@@ -836,17 +836,17 @@ module docs of `TamarinFrontend.lean` and `TamarinFile.lean` list every check.
 **Lemmas on `KU` and `KD` in a `.spthy` file.** The command names the layer of each:
 `tamarin_theory_file "dh.spthy" restating_non_redundant [types]` states `types` over the model's
 non-redundant traces (`ModuloTheory.HoldsNonRedundant registry φ`, Tamarin's reading), and
-`restating [l]` states `l` over every trace of the registry's attacker (`ModuloTheory.Holds
-registry φ`); an exists-trace lemma is `SatNonRedundant` or `Sat`, and under restrictions each is
-the `Under` form. Both clauses are optional and may come in either order. A lemma on `KU` or `KD`
-that no clause names is an error, which offers the two clauses as one-click rewrites of the
-command, `restating_non_redundant` first. A name that is no lemma of the file, whose lemma
-mentions neither `KU` nor `KD`, or that the clauses name twice, is an error. No rule logs the
-action `KD`, as in Tamarin, so a restated lemma reads `KD(t) @ #i` as false, with an info message.
-A restated lemma is in no `[reuse]` list, being stated over another registry than the lemmas
-against the full attacker: reuse it with `with`. A restriction is read as written, `KU` included,
-and `KD` in it is read as false. `tamarinProperty` refuses a formula that mentions `KU` or `KD`:
-write the statement out with `tamarinFormula`.
+`restating [l]` states `l` over every trace of the registry's attacker (`ModuloTheory.Holds registry
+φ`); an exists-trace lemma is `SatNonRedundant` or `Sat`, and under restrictions each is the `Under`
+form. Both clauses are optional and may come in either order. A lemma on `KU` or `KD` that no clause
+names is an error, which offers the two clauses as one-click rewrites of the command,
+`restating_non_redundant` first. A name that is no lemma of the file, whose lemma mentions neither
+`KU` nor `KD`, or that the clauses name twice, is an error. No rule logs the action `KD`, as in
+Tamarin, so a restated lemma reads `KD(t) @ #i` as false, with an info message. A restated lemma is
+in no `[reuse]` list, being stated over another registry than the lemmas against the textbook
+attacker: reuse it with `with`. A restriction is read as written, `KU` included, and `KD` in it is
+read as false. `tamarinProperty` refuses a formula that mentions `KU` or `KD`: write the statement
+out with `tamarinFormula`.
 
 **Restrictions.** The reader reads `restriction`, `axiom` and `_restrict(φ)`, and states the lemmas
 over the traces they admit (`ModuloTheory.HoldsUnder`, `SatUnder`; each restriction is
@@ -1121,27 +1121,28 @@ checker accepts the plan with no obligation left in Lean's context (`leafPlanOf_
 - `certify_proves_lemma`: on the data `certify` builds for a model (`builtinData`: the built-in
   criteria, the source table or its refinement by `source_table … with`, the table of premise
   goals), `certify` proves the lemma as the `.spthy` file states it, over every trace against the
-  full attacker (`ModuloTheory.Holds` over `GRuleRegistry.withDestructorConstructions`), reports
-  an attack, or runs out of fuel. It assumes only conditions the kernel decides (the scope, and
+  textbook attacker (`ModuloTheory.Holds` over `GRuleRegistry.textbook`), reports an attack, or
+  runs out of fuel. It assumes only conditions the kernel decides (the scope, and
   `TraceFormula.stuckInvariantB` for the bridges) and the model's declarations (`MergeFacts`, the
-  built-in criteria's requirements, `FullAttackerRequirements`), which the frontend declares for
+  built-in criteria's requirements, `TextbookRequirements`), which the frontend declares for
   every model that meets them. Graph sources other than the table must be certified over the
   traces the built-in criteria keep (`LemmaScope.sourcesCertified`).
 - Induction (`Tamalean/Core/Search/CompletenessInduction.lean`): `certify by_induction` refutes
   Tamarin's step cases (§9). `certify_never_stuck_cases` states, for a lemma under restrictions
-  whose step cases are in the scope (`CasesScope`), that plans for all step cases prove it over
-  the traces `R` keeps, and that each search gives such a plan, an attack, or a failure only where
-  the fuel ran out; `certify_proves_lemma_cases` states it against the full attacker on every
-  trace the restrictions admit (`ModuloTheory.HoldsUnder`). Both need criteria that keep the
-  prefixes of the traces they keep (`RedundancyCriteria.PrefixClosed`), as every package the
-  tactics build does; other criteria are outside every statement about `certify by_induction`.
+  whose step cases are in the scope (`CasesScope`), that plans for all step cases prove it over the
+  traces `R` keeps, and that each search gives such a plan, an attack, or a failure only where the
+  fuel ran out; `certify_proves_lemma_cases` states it against the textbook attacker on every trace
+  the restrictions admit (`ModuloTheory.HoldsUnder` over `GRuleRegistry.textbook`). Both need
+  criteria that keep the prefixes of the traces they keep (`RedundancyCriteria.PrefixClosed`), as
+  every package the tactics build does; other criteria are outside every statement about `certify
+  by_induction`.
 
 **Instances.** MinimalPSK's nonce secrecy (`Tamalean/Test/Search/Completeness.lean`); the
 manual's `AlwaysStarts` (with and without `startsOnce`) and `BothStart`; WireGuard's `sources`,
 `loop_induction_resp`, `loop_induction_init` (step cases) and the negation of
 `first_message_exec` (`Tamalean/Examples/Native/WireGuard/Completeness.lean`); the seven lemmas of
 `dh.spthy` (`Tamalean/Examples/DH/Completeness.lean`). A lemma with `KU` actions (WireGuard's
-`sources`, DH's `types`) is stated over the traces the criteria keep, not against the full
+`sources`, DH's `types`) is stated over the traces the criteria keep, not against the textbook
 attacker (§8). The WireGuard and DH instances hold modulo the gaps of their carriers.
 
 **The only gaps** are the fields of the carrier's certificate (`CarrierGaps`, below), each marked
@@ -1438,8 +1439,8 @@ search starts from, must apply no destructor (`Ctx.constructorOnlyB`). Over
 `rule R: [In(z)] --[A(z), B(z)]-> []`, the lemma
 `All x a b #i. A(fst(x)) @ #i & B(a) @ #i & x = <a, b> ==> not (a = a)` puts `fst(<?1, ?2>)`
 into an observation: no normal form, which no reduction rewrites and no closer reads, so `certify`
-is stuck on that leaf (`Test/Search/Completeness.lean`). The bridge to the full attacker and the
-`.spthy` reader refuse such a lemma; a lemma stated against the registry's attacker reaches
+is stuck on that leaf (`Test/Search/Completeness.lean`). The bridge from the textbook attacker and
+the `.spthy` reader refuse such a lemma; a lemma stated against the registry's attacker reaches
 `certify` as it is. A table of two variants per destructor (the application reduces, or it is
 irreducible) would let the existing variant splits handle such terms.
 
@@ -1660,8 +1661,8 @@ conditions (below), and the registry's attacker has no construction rule for a d
 no theorem relates a model's non-redundant traces to Tamarin's normal dependency graphs.
 
 **How lemmas are read.** A lemma written with `tamarinProperty` or read from a `.spthy` file is,
-unless it mentions `KU` or `KD`, stated over every trace of the full attacker (`ModuloTheory.Holds
-registry.withDestructorConstructions φ`, §3); one written against the registry's attacker, over
+unless it mentions `KU` or `KD`, stated over every trace of the textbook attacker
+(`ModuloTheory.Holds registry.textbook φ`, §3); one written against the registry's attacker, over
 every trace of that attacker. For a *bridgeable* formula (`TraceFormula.bridgeableB`: no `KU`
 action, every time quantifier guarded, closed) this is Tamarin's reading: a redundancy elimination
 only adds and drops `KU` labels and silent steps, which such a formula cannot see (Tamarin's
@@ -1689,22 +1690,22 @@ lemmas hold over the non-redundant traces, and some are false over every trace
 `check_open`, `check_open_partial`, `refute_enter`, the step tactics) search and check over the
 traces some criteria `R` keep (the step tactics see `hnonredundant : R.NonRedundant dt`). A
 statement over non-redundant traces is entered as it is, a lemma over every trace through the
-bridge, and a lemma against the full attacker first through the bridge to the registry's attacker
-(§3). Where the bridge does not apply (the formula mentions `KU`, has an unguarded time point or is
-not closed, or the model declares no criteria), `refute_enter` enters the lemma over every trace, as
-a lemma over the traces no criteria keep (`RedundancyCriteria.holds_iff_none`: `R` is
-`RedundancyCriteria.none`, which keeps every trace), and says so in an info line;
-`refute_enter all_traces` enters a lemma over every trace so even where the bridge applies. The
-step tactics, `certify_leaf` and `refute` then search with the data of no criteria, read only the
-sources certified over every trace (§1.3), and seed only lemmas that hold on every trace
+bridge, and a lemma against the textbook attacker first through the bridge to the registry's
+attacker (§3). Where the bridge does not apply (the formula mentions `KU`, has an unguarded time
+point or is not closed, or the model declares no criteria), `refute_enter` enters the lemma over
+every trace, as a lemma over the traces no criteria keep (`RedundancyCriteria.holds_iff_none`: `R`
+is `RedundancyCriteria.none`, which keeps every trace), and says so in an info line; `refute_enter
+all_traces` enters a lemma over every trace so even where the bridge applies. The step tactics,
+`certify_leaf` and `refute` then search with the data of no criteria, read only the sources
+certified over every trace (§1.3), and seed only lemmas that hold on every trace
 (`Tamalean/Test/Tactics/AllTracesByHand.lean`). The other tactics refuse the goal before any search,
 name the reason, and offer two ways forward:
 
 - state the lemma over non-redundant traces, `ModuloTheory.HoldsNonRedundant registry
   (tamarinFormula …)` (`Redundancy.lean`; examples in
-  `Tamalean/Test/Redundancy/NonRedundantTraces.lean`). There is no DSL or `.spthy` syntax for it:
-  an all-traces lemma with `KU` read from a file stays a statement over every trace of the full
-  attacker, which no tactic takes, and the restatement is written by hand. Its meaning depends on
+  `Tamalean/Test/Redundancy/NonRedundantTraces.lean`). `tamarinProperty` refuses a formula with
+  `KU`, so the statement is written out with `tamarinFormula`; the `.spthy` reader states such a
+  lemma on the layer its command names (`restating_non_redundant [l]`, §5). Its meaning depends on
   the criteria of the `HasRedundancyCriteria` instance in scope; a lemma over every trace never
   does;
 - prove it over every trace with `certify_all_traces`: the same search with no criteria (no eager
@@ -1976,8 +1977,8 @@ in parallel. `certify_never_stuck_cases` (§6.1) covers `by_induction`.
 ## 10. What is proved for MinimalPSK
 
 `Tamalean/Examples/Minimal` proves by `certify`, over the derived source tables and with no
-hand-written sources or stored plans, every lemma of `minimal.spthy` that holds, against the full
-attacker (§3), in Lean and as read from the file (`SpthyLemmas.lean`,
+hand-written sources or stored plans, every lemma of `minimal.spthy` that holds, against the
+textbook attacker (§3), in Lean and as read from the file (`SpthyLemmas.lean`,
 `Tamalean/Test/Spthy/MinimalSpthy.lean`); `executable` by a 17-step trace `certify` builds; and
 `running_implies_fresh`, `register_fresh_unique`, `commit_injective_forall`, `running_before_commit`
 and `nonceSecrecyWoHonestyProperty`. Its `Fresh` is the model's own action (§3.1).

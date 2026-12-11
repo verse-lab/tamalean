@@ -59,7 +59,7 @@ example : Prop := ModuloTheory.Holds registry
 -- With the arities right, the statement elaborates; a tuple is `pair` with its two arguments.
 example :
     (tamarinProperty All a b s #i. Secret(a, b, s) @ #i ==> Ex #j. K(⟨a, senc(s, h(b))⟩) @ #j) =
-    ModuloTheory.Holds registry.withDestructorConstructions
+    ModuloTheory.Holds registry.textbook
       (.allM .msg ⟨0⟩ (.allM .msg ⟨1⟩ (.allM .msg ⟨2⟩ (.allT ⟨0⟩ (.imp
         (.action (.ProtoAction .Secret [.metaVar ⟨0⟩, .metaVar ⟨1⟩, .metaVar ⟨2⟩]) ⟨0⟩)
         (.exT ⟨1⟩ (.action (.K (.func .pair [.metaVar ⟨0⟩,
