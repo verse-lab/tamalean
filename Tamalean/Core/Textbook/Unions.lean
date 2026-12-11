@@ -6,17 +6,18 @@ import Tamalean.Core.NonRedundant.TraceSurgery
 import Tamalean.Core.Normalized.FreshnessSound
 
 /-!
-# Taking a union apart, against the full attacker
+# Taking a union apart, against the split attacker with destructor constructions
 
-The textbook attacker of a model over a union takes a union he knows apart,
-`[K(x ++ y)] --> [K(x)]` (`TextbookAttacker.takeApart`).  The split attacker takes apart a union
-whose `KD` it has, `[KD(x ++ y)] --> [KD(x)]` (`AttackerRules.kdUnionRule`); a union it built
-itself, it built from parts it knows.  So the simulation of the textbook attacker by the full
-attacker over unions (`TextbookAttacker.simulate_union`) keeps, besides the relation of the runs
-(`TextbookAttacker.Rel`), where the full attacker has each term the textbook attacker knows from
-(`TextbookAttacker.Orig`): its `KD`, or its parts, that is the arguments of an application of an
-argument-wise symbol and the elements of a union, which the textbook attacker knows or which are
-elements of a union whose `KD` the full attacker has (`TextbookAttacker.Avail`).
+The textbook attacker of a model over a union takes a union he knows apart, `[K(x ++ y)] --> [K(x)]`
+(`TextbookAttacker.takeApart`).  The split attacker takes apart a union whose `KD` it has, `[KD(x ++
+y)] --> [KD(x)]` (`AttackerRules.kdUnionRule`); a union it built itself, it built from parts it
+knows.  So the simulation of the textbook attacker by the split attacker with destructor
+constructions over unions (`TextbookAttacker.simulate_union`) keeps, besides the relation of the
+runs (`TextbookAttacker.Rel`), where the split attacker with destructor constructions has each term
+the textbook attacker knows from (`TextbookAttacker.Orig`): its `KD`, or its parts, that is the
+arguments of an application of an argument-wise symbol and the elements of a union, which the
+textbook attacker knows or which are elements of a union whose `KD` the split attacker with
+destructor constructions has (`TextbookAttacker.Avail`).
 
 * A received message has its `KD`; a public name and a fresh name have no parts.
 * An application of a union symbol has the elements of its two parts, and one of an argument-wise
@@ -25,12 +26,13 @@ elements of a union whose `KD` the full attacker has (`TextbookAttacker.Avail`).
   (`GTheory.UnionRoots`).
 * An application of a destructor that reduces by an equation `d(…, g(…, y, …), …) = y` yields a
   direct argument of an argument-wise symbol `g`.  Where the textbook attacker built `g(…, y, …)`
-  himself, he knows `y` already; otherwise the full attacker has the `KD` of `g(…, y, …)`, and the
-  equation's deconstruction rule (`AttackerRules.kdApplyRule`) gives him the `KD` of `y`.
-* Taking `x` out of a union `w`: with the `KD` of `w`, the full attacker's union deconstruction
-  gives the `KD` of `x`, and `coerce` its `KU`.  Otherwise he learns each element of `x`, which the
-  textbook attacker knows or which he takes out of a union whose `KD` he has, and builds `x` by
-  constructions at the union symbol.
+  himself, he knows `y` already; otherwise the split attacker with destructor constructions has the
+  `KD` of `g(…, y, …)`, and the equation's deconstruction rule (`AttackerRules.kdApplyRule`) gives
+  him the `KD` of `y`.
+* Taking `x` out of a union `w`: with the `KD` of `w`, the union deconstruction of the split
+  attacker with destructor constructions gives the `KD` of `x`, and `coerce` its `KU`.  Otherwise he
+  learns each element of `x`, which the textbook attacker knows or which he takes out of a union
+  whose `KD` he has, and builds `x` by constructions at the union symbol.
 
 The union symbols are those the model's equations name (`ModuloTheory.unionSymbols`).  What a
 model has to meet is `TextbookAttacker.UnionRequirements` (`Requirements.lean`), among it that the
@@ -122,22 +124,22 @@ theorem mem_fire_conclusion {s : GState Sig} {st : GStep Sig} {f : GFact Sig}
 
 end Blocks
 
-/-! ## Where the full attacker has a term from -/
+/-! ## Where the split attacker with destructor constructions has a term from -/
 
 section Origin
 
 variable (registry : GRuleRegistry Sig) [ModuloTheory registry]
 
-/-- **An element the full attacker can take out**, for the union symbol `u`: the textbook
-attacker knows it, or it is an element of a union in normal form whose `KD` the full attacker
-has. -/
+/-- **An element the split attacker with destructor constructions can take out**, for the union
+symbol `u`: the textbook attacker knows it, or it is an element of a union in normal form whose `KD`
+the split attacker with destructor constructions has. -/
 def Avail (sT sF : GState Sig) (u : Sig.FunSym) (e : Sig.GTerm) : Prop :=
   knowFact Sig e ∈ sT.persistent ∨
     ∃ w, GFact.KD w ∈ sF.persistent ∧ registry.theory.normTerm w = w ∧ e ∈ AC.bag u w
 
-/-- **Where the full attacker has a term from**: its `KD`, or its parts: the textbook attacker
-knows the arguments of an application of an argument-wise symbol, and the elements of a union are
-available (`Avail`). -/
+/-- **Where the split attacker with destructor constructions has a term from**: its `KD`, or its
+parts: the textbook attacker knows the arguments of an application of an argument-wise symbol, and
+the elements of a union are available (`Avail`). -/
 def Orig (sT sF : GState Sig) (t : Sig.GTerm) : Prop :=
   GFact.KD t ∈ sF.persistent ∨
     ((∀ g bs, t = .func g bs → registry.theory.argwise g = true →
@@ -193,7 +195,7 @@ theorem isApp_unique {u u' : Sig.FunSym} {t : Sig.GTerm} (h : Spine.IsApp u t)
 
 end Origin
 
-/-! ## The full attacker's steps -/
+/-! ## The steps of the split attacker with destructor constructions -/
 
 section Steps
 
@@ -270,8 +272,8 @@ variable (hok : Ok registry E) {D : DestructorRules Sig.toGTermSignature}
   (hU : UnionRequirements registry D)
 include hok hU
 
-/-- **The full attacker learns an element he can take out**: from the textbook attacker's
-knowledge, or out of a union whose `KD` he has. -/
+/-- **The split attacker with destructor constructions learns an element he can take out**: from the
+textbook attacker's knowledge, or out of a union whose `KD` he has. -/
 theorem avail_block {u : Sig.FunSym} (hu : u ∈ ModuloTheory.unionSymbols registry)
     {sT s : GState Sig}
     (hrel : Rel (toSplit Sig) sT s) {e : Sig.GTerm} (hav : Avail registry sT s u e) :
@@ -295,7 +297,8 @@ theorem avail_block {u : Sig.FunSym} (hu : u ∈ ModuloTheory.unionSymbols regis
     obtain ⟨blk₂, s₂, hb₂, hKU⟩ := coerce_block hok.coerce hen hKDe
     exact ⟨blk₁ ++ blk₂, s₂, hb₁.trans hb₂, hKU, .inr (hb₂.2.2.1 hKDe)⟩
 
-/-- **The full attacker learns every element of a list he can take out.** -/
+/-- **The split attacker with destructor constructions learns every element of a list he can take
+out.** -/
 theorem avail_blocks {u : Sig.FunSym} (hu : u ∈ ModuloTheory.unionSymbols registry)
     {sT : GState Sig} :
     ∀ (l : List Sig.GTerm) (s : GState Sig), Rel (toSplit Sig) sT s →
@@ -314,8 +317,8 @@ theorem avail_blocks {u : Sig.FunSym} (hu : u ∈ ModuloTheory.unionSymbols regi
       · exact ⟨h₂.2.2.1 hKU, hor.imp id fun h => h₂.2.2.1 h⟩
       · exact hall e' he'
 
-/-- **The full attacker builds a union from its elements**, by constructions at the union
-symbol. -/
+/-- **The split attacker with destructor constructions builds a union from its elements**, by
+constructions at the union symbol. -/
 theorem build_block {u : Sig.FunSym} (hu : u ∈ ModuloTheory.unionSymbols registry) :
     ∀ x : Sig.GTerm, registry.theory.normTerm x = x → ∀ s : GState Sig,
       (∀ e ∈ AC.bag u x, GFact.KU e ∈ s.persistent) →
@@ -392,11 +395,12 @@ variable {registry : GRuleRegistry Sig} [ModuloTheory registry]
 include hok hU
 
 omit hok in
-/-- **An application of a symbol to known terms has an origin**, after at most one step of the
-full attacker: a union has the elements of its parts, an application of an argument-wise symbol
-its arguments, one of another constructor no parts; a destructor that reduces by an equation
-yields what the textbook attacker knows already, or what the equation's deconstruction rule gives
-the full attacker from the `KD` of the argument. -/
+/-- **An application of a symbol to known terms has an origin**, after at most one step of the split
+attacker with destructor constructions: a union has the elements of its parts, an application of an
+argument-wise symbol its arguments, one of another constructor no parts; a destructor that reduces
+by an equation yields what the textbook attacker knows already, or what the equation's
+deconstruction rule gives the split attacker with destructor constructions from the `KD` of the
+argument. -/
 theorem orig_apply {sT sF : GState Sig}
     (hrel : ∀ a, knowFact Sig a ∈ sT.persistent → GFact.KU a ∈ sF.persistent)
     (hinv : Inv registry sT sF) (f : Sig.FunSym) (as : List Sig.GTerm)
@@ -606,7 +610,8 @@ variable (hok : Ok registry E) {D : DestructorRules Sig.toGTermSignature}
   (hU : UnionRequirements registry D)
 include hok hU
 
-/-- **Taking a union apart is simulated by the full attacker**, keeping the invariant. -/
+/-- **Taking a union apart is simulated by the split attacker with destructor constructions**,
+keeping the invariant. -/
 theorem simulate_takeApart {S : Tamalean.Theories.Multiset.Symbols Sig.toGTermSignature}
     (hS : S ∈ ModuloTheory.unions registry) {v : Sig.TermValuation} {sT sT' sF : GState Sig}
     (ht : GTransition registry.textbook sT ⟨takeApart Sig S, v, registry.theory⟩ sT')
@@ -655,8 +660,8 @@ theorem simulate_takeApart {S : Tamalean.Theories.Multiset.Symbols Sig.toGTermSi
       · exact (hinv x hK).2.mono (fun _ h => h) (fun _ h => h₂.2.2.1 (h₁.2.2.1 h))
       · exact .inl (h₂.2.2.1 hKD)
 
-/-- **A step of the textbook registry over unions is simulated by steps of the full registry**,
-keeping the relation of the runs and the invariant. -/
+/-- **A step of the textbook registry over unions is simulated by steps of the registry with
+destructor constructions**, keeping the relation of the runs and the invariant. -/
 theorem simulate_union_step {pre : GDetailedTrace Sig} {sT sT' sF : GState Sig}
     {st : GStep Sig} (hpre : GSteps registry.textbook initialState pre sT)
     (ht : GTransition registry.textbook sT st sT') (hrel : Rel (toSplit Sig) sT sF)
@@ -709,7 +714,7 @@ theorem simulate_union_step {pre : GDetailedTrace Sig} {sT sT' sF : GState Sig}
       simp only [AttackerRules.fr, List.mem_singleton] at hC
       subst hC
       simp [GFactPattern.evalT, T.normFact_eq, GFactPattern.eval, GFact.mapTerms, knowFact] at hCe
-    · -- `recv`: the full attacker has the `KD`
+    · -- `recv`: the split attacker with destructor constructions has the `KD`
       obtain ⟨blk, sF', hs, hrel', hKD, hlab⟩ := simulate_recv hok ht hrel
       refine finish blk sF' hs hrel' (fun t h => ?_) hlab
       obtain rfl := single (T.normTerm (v AttackerRules.x_id))
@@ -810,8 +815,8 @@ theorem simulate_union_step {pre : GDetailedTrace Sig} {sT sT' sF : GState Sig}
     rw [hk, hCe] at this
     simp [knowFact, GFact.isKnowledge] at this
 
-/-- **The simulation of a run of the textbook registry over unions by a run of the full
-registry**, with the same labels once `KU` actions and silent steps are dropped. -/
+/-- **The simulation of a run of the textbook registry over unions by a run of the registry with
+destructor constructions**, with the same labels once `KU` actions and silent steps are dropped. -/
 theorem simulate_union_run {dt : GDetailedTrace Sig} {sT : GState Sig}
     (h : GSteps registry.textbook initialState dt sT) :
     ∃ dt' sF, GSteps registry.withDestructorConstructions initialState dt' sF ∧
@@ -825,8 +830,8 @@ theorem simulate_union_run {dt : GDetailedTrace Sig} {sT : GState Sig}
       refine ⟨dt' ++ blk, sF', h'.append hblk, hrel', hinv', ?_⟩
       rw [GDetailedTrace.kuFreeLabels_append, GDetailedTrace.kuFreeLabels_append, hlab, hlab']
 
-/-- **Every trace of the textbook registry over unions is simulated by a trace of the full
-registry**, with the same labels once `KU` actions and silent steps are dropped. -/
+/-- **Every trace of the textbook registry over unions is simulated by a trace of the registry with
+destructor constructions**, with the same labels once `KU` actions and silent steps are dropped. -/
 theorem simulate_union {dt : GDetailedTrace Sig} (h : registry.textbook.DetailedTraces dt) :
     ∃ dt', registry.withDestructorConstructions.DetailedTraces dt' ∧
       dt'.kuFreeLabels = dt.kuFreeLabels := by
@@ -836,9 +841,9 @@ theorem simulate_union {dt : GDetailedTrace Sig} (h : registry.textbook.Detailed
 
 end Simulation
 
-/-- **Every trace of the textbook registry is simulated by a trace of the full registry**, for a
-registry that meets the union laws (`UnionLaws`), with the same labels once `KU` actions and silent
-steps are dropped. -/
+/-- **Every trace of the textbook registry is simulated by a trace of the registry with destructor
+constructions**, for a registry that meets the union laws (`UnionLaws`), with the same labels once
+`KU` actions and silent steps are dropped. -/
 theorem simulate_textbook_of_laws {registry : GRuleRegistry Sig} [ModuloTheory registry]
     {E : Equations Sig.toGTermSignature} (hok : Ok registry E) (hu : UnionLaws registry)
     {dt : GDetailedTrace Sig} (h : registry.textbook.DetailedTraces dt) :

@@ -7,12 +7,13 @@ import Tamalean.Core.Proof.Sources.Deduction
 /-!
 # Where the attacker's knowledge comes from, when the theory cancels
 
-The walk of the bridge to the full attacker (`DestructorConstructions.walk`) descends a destructor
-equation through the terms the attacker built himself.  At an argument-wise constructor `f` he
-knows `f(b₁, …, bₙ)` without having received it (no `KD`), and needs to know the arguments
-(`DestructorConstructions.KUOrigin`).  Without cancellation the construction at `f` is the only
-way to the `KU` (`KUOrigin.of_roots`).  Under xor or Diffie-Hellman it is not: a construction at
-a symbol of the theory may cancel down to `f(b₁, …, bₙ)`, as `x ⊕ (x ⊕ <a, b>)` does to a pair.
+The walk of the bridge to the split attacker with destructor constructions
+(`DestructorConstructions.walk`) descends a destructor equation through the terms the attacker built
+himself.  At an argument-wise constructor `f` he knows `f(b₁, …, bₙ)` without having received it (no
+`KD`), and needs to know the arguments (`DestructorConstructions.KUOrigin`).  Without cancellation
+the construction at `f` is the only way to the `KU` (`KUOrigin.of_roots`).  Under xor or
+Diffie-Hellman it is not: a construction at a symbol of the theory may cancel down to `f(b₁, …,
+bₙ)`, as `x ⊕ (x ⊕ <a, b>)` does to a pair.
 
 Then the deconstruction route of the normal-construction criterion
 (`Proof/Checker/RedundancyNormal.lean`) gives the other half of `KUOrigin`: the last step that

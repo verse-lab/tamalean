@@ -321,13 +321,11 @@ def searchCriteria : MetaM Expr := do
 /-- The constructors that make a lemma from its proof under restrictions
 (`RestrictedReuse.lean`), with their number of arguments; the proof is the sixth. -/
 private def restrictedConstructors : List Name :=
-  [`Tamalean.Core.ReusableLemma.ofHoldsUnder, `Tamalean.Core.ReusableLemma.ofFullAttackerUnder,
-    `Tamalean.Core.ReusableLemma.ofTextbookUnder]
+  [`Tamalean.Core.ReusableLemma.ofHoldsUnder, `Tamalean.Core.ReusableLemma.ofTextbookUnder]
 
-/-- **The proof of a lemma proved under restrictions**: for `e`, or its definition unfolded at
-most `fuel` times, `ReusableLemma.ofHoldsUnder h`, `ofFullAttackerUnder h` or
-`ofTextbookUnder h`, the proof `h` of `ModuloTheory.HoldsUnder registry Rs ψ`; `none` for any other
-lemma. -/
+/-- **The proof of a lemma proved under restrictions**: for `e`, or its definition unfolded at most
+`fuel` times, `ReusableLemma.ofHoldsUnder h` or `ofTextbookUnder h`, the proof `h` of
+`ModuloTheory.HoldsUnder registry Rs ψ`; `none` for any other lemma. -/
 partial def restrictedLemma? (e : Expr) (fuel : Nat := 8) : MetaM (Option Expr) := do
   let e ← instantiateMVars e
   if restrictedConstructors.any e.getAppFn.isConstOf && e.getAppNumArgs == 7 then
@@ -456,8 +454,6 @@ same arguments. -/
 private def lemmaConstructors : List (Name × Name) :=
   [(`Tamalean.Core.ReusableLemma.ofHolds, `Tamalean.Core.ReusableLemma.ofHolds_holds),
     (`Tamalean.Core.ReusableLemma.ofModuloHolds, `Tamalean.Core.ReusableLemma.ofModuloHolds_holds),
-    (`Tamalean.Core.ReusableLemma.ofFullAttacker,
-      `Tamalean.Core.ReusableLemma.ofFullAttacker_holds),
     (`Tamalean.Core.ReusableLemma.ofTextbook, `Tamalean.Core.ReusableLemma.ofTextbook_holds)]
 
 /-- A proof that the lemma `e` holds, from an instance of `CertifiedLemma` or from the constructor
@@ -507,8 +503,7 @@ def lemmaCertificate (L : Expr) : MetaM Expr := do
         every trace, cannot use it, nor can a goal `refute_enter` entered over every trace."
     throwError "reuse: no certificate for the lemma{indentExpr L}\n\
       Make it with `ReusableLemma.ofTextbook` from its proof against the textbook attacker \
-      (`ofFullAttacker` from one against the full attacker, `ofModuloHolds` or `ofHolds` from one \
-      against the registry's), or register \
+      (`ofModuloHolds` or `ofHolds` from one against the registry's), or register \
       `instance : CertifiedLemma <lemma> := ⟨<proof that it holds>⟩`."
   -- the certificate of the unfolded lemma, stated for `L`
   mkExpectedTypeHint pf (← mkAppM `Tamalean.Core.ReusableLemma.Holds #[L])
@@ -529,7 +524,7 @@ def lemmaCertificateOn (R L : Expr) : MetaM Expr := do
     throwError "reuse: the lemma{indentExpr L}\nis seeded as one that holds on the traces the \
       criteria keep, and this goal is refuted over every trace (`refute_enter` entered it so): \
       it takes a lemma that holds on every trace, seeded with `with` or `reuse` (`ofHolds`, \
-      `ofModuloHolds`, `ofFullAttacker`, `ofTextbook`)."
+      `ofModuloHolds`, `ofTextbook`)."
   let pf ← match ← lemmaCertificateOn? NR L 8 with
     | some pf => pure pf
     | none => match ← lemmaCertificate? L 8 with
@@ -2905,39 +2900,6 @@ def certifyLeafCore (usingStx? : Option Syntax) (fuel : Nat := 26)
 `steps?`, then `chase <fact>`/`origin <action>`/`collide <n>`/`close_suffix`, or `refute`.)"
     usingStx? fuel lemmasStx? (nrLemmasStx? := nrLemmasStx?)
 
-/-- **A goal a trace proves against the full attacker, from the same goal against the registry's
-attacker**: for a goal over `registry.withDestructorConstructions`, the main goal is closed by the
-inclusion (`ModuloTheory.sat_withDestructorConstructions_of_sat`,
-`ModuloTheory.not_holds_withDestructorConstructions_of_not_holds`, and over normalized traces
-`TraceFormula.…`), which needs no condition on the formula, applied to a new main goal, the same
-statement over `registry`.  Returns the goal that new one is, and `registry`; any other goal is
-left as it is, with `none`. -/
-def liftFullAttackerWitness (goal : Witness.Tactic.WitnessGoal) :
-    TacticM (Witness.Tactic.WitnessGoal × Option Expr) := do
-  let some base ← fullRegistryBase? goal.registry | return (goal, none)
-  let g ← getMainGoal
-  g.withContext do
-    let inst? ← goal.inst?.mapM fun _ => do
-      synthInstance (← mkAppM `Tamalean.Core.ModuloTheory #[base])
-    let φ := if goal.attack then goal.formula.appArg! else goal.formula
-    let (stmt, lift) ← match inst?.isSome, goal.attack with
-      | true, false => pure (← mkAppM `Tamalean.Core.ModuloTheory.Sat #[base, φ],
-          `Tamalean.Core.ModuloTheory.sat_withDestructorConstructions_of_sat)
-      | true, true => pure (mkNot (← mkAppM `Tamalean.Core.ModuloTheory.Holds #[base, φ]),
-          `Tamalean.Core.ModuloTheory.not_holds_withDestructorConstructions_of_not_holds)
-      | false, false => pure (← mkAppM `Tamalean.Core.TraceFormula.Sat #[base, φ],
-          `Tamalean.Core.TraceFormula.sat_withDestructorConstructions_of_sat)
-      | false, true => pure (mkNot (← mkAppM `Tamalean.Core.TraceFormula.Holds #[base, φ]),
-          `Tamalean.Core.TraceFormula.not_holds_withDestructorConstructions_of_not_holds)
-    let m ← mkFreshExprSyntheticOpaqueMVar stmt (← g.getTag)
-    let pf ← mkAppM lift #[m]
-    unless ← isDefEq (← g.getType) (← inferType pf) do
-      throwError "certify: the goal against the full attacker is not the statement the \
-        inclusion proves{indentExpr (← inferType pf)}"
-    g.assign pf
-    replaceMainGoal [m.mvarId!]
-    return ({ goal with registry := base, inst? }, some base)
-
 /-- **A goal a trace proves against the textbook attacker, from the same goal against the
 registry's attacker**: for a goal over `registry.textbook`, the main goal is closed by the one-way
 bridge (`TextbookAttacker.sat_of_moduloSat`, `TextbookAttacker.not_holds_of_not_moduloHolds`, and
@@ -3005,14 +2967,11 @@ still may, and the report says that, and that a trace can be supplied with `witn
 search gives no trace, the report says why: the search ran out of fuel, or the trace of the first
 leaf it stopped at for want of a move fails, and why.
 
-**Against the full attacker** (`registry.withDestructorConstructions`) the goal is proved from the
-same goal against the registry's attacker, whose trace is one of the full attacker's, by the
-inclusion, which needs no condition on the formula (`liftFullAttackerWitness`).  Where the search
-proves that no trace of the registry's attacker will do, that says nothing about the full
-attacker unless the bridge to it applies to the formula (`fullAttackerBridge?`), and the report
-says which.  **Against the textbook attacker** (`registry.textbook`) the same, by the one-way
-bridge, which asks a bridgeable formula (`liftTextbookWitness`), and the report reads the gate of
-the bridge both ways (`textbookBridge?`).
+**Against the textbook attacker** (`registry.textbook`) the goal is proved from the same goal
+against the registry's attacker, by the bridge one way, which asks a bridgeable formula
+(`liftTextbookWitness`).  Where the search proves that no trace of the registry's attacker will
+do, that says nothing about the textbook attacker unless the bridge both ways applies to the
+formula (`textbookBridge?`), and the report says which.
 
 The search runs over the goal's registry, a model with ground equations included, as Tamarin
 searches one theory with all of its equations: its sources are the model's own (its table with its
@@ -3021,9 +2980,8 @@ def certifyWitnessCore (goal : Witness.Tactic.WitnessGoal) (usingStx? : Option S
     (fuel : Nat) (lemmasStx? : Option Syntax) (rankedStx? : Option Syntax := none)
     (nrLemmasStx? : Option Syntax := none) (name : String := "this lemma")
     (logged? : Option (IO.Ref (Array String)) := none) : TacticM Unit := do
-  -- a goal against the full attacker is proved from the same goal against the registry's
-  let (goal, full) ← liftFullAttackerWitness goal
-  -- and one against the textbook attacker, through the one-way bridge
+  -- a goal against the textbook attacker is proved from the same goal against the registry's,
+  -- through the one-way bridge
   let (goal, textbook) ← liftTextbookWitness goal
   let g ← getMainGoal
   let noun := if goal.attack then "attack" else "witness"
@@ -3122,11 +3080,6 @@ def certifyWitnessCore (goal : Witness.Tactic.WitnessGoal) (usingStx? : Option S
           | some (.failure msg) => pure (some (.error msg))
     finally saved.restore
   if let some w ← warning.get then logScopeWarning sc w
-  -- against the full attacker: whether the bridge to it takes the formula
-  let fullObstacle? : Option (Option FullAttackerObstacle) ← full.mapM fun base => do
-    match ← fullAttackerBridge? base lemmaφ with
-    | .ok _ => pure none
-    | .error o => pure (some o)
   -- against the textbook attacker: whether the bridge from it takes the formula
   let textbookObstacle? : Option (Option TextbookObstacle) ← textbook.mapM fun base => do
     match ← textbookBridge? base lemmaφ with
@@ -3145,28 +3098,6 @@ def certifyWitnessCore (goal : Witness.Tactic.WitnessGoal) (usingStx? : Option S
       let obstacle? ← match ← bridge? goal.registry lemmaφ with
         | .error (.formula why) => pure (some why)
         | _ => pure none
-      -- against the full attacker, where the bridge to it applies too
-      if let some fullObs? := fullObstacle? then
-        match fullObs? with
-        | none =>
-            if goal.attack then
-              throwError "certify: the lemma holds against the full attacker: the search found a \
-                proof of it against the registry's attacker, which the bridge to the full \
-                attacker carries over, so no trace violates it"
-            else
-              throwError "certify: no trace of the full attacker satisfies the formula: the \
-                search found a proof of its negation against the registry's attacker, which the \
-                bridge to the full attacker carries over"
-        | some o =>
-            let (noTrace, proved) := if obstacle?.isSome
-              then ("no non-redundant trace", " over non-redundant traces") else ("no trace", "")
-            let (what, does) := if goal.attack then ("a proof of it", "violate the lemma")
-              else ("a proof of its negation", "satisfy the formula")
-            throwError "certify: {noTrace} of the registry's attacker can {does}: the search \
-              found {what}{proved}.  That says nothing about the full attacker, which also \
-              applies destructors: the bridge to it does not apply ({o.why}), so a trace in \
-              which the attacker applies a destructor may still {does}.  A trace can be \
-              supplied with `witness w`."
       -- against the textbook attacker, where the bridge from it applies too
       if let some textbookObs? := textbookObstacle? then
         match textbookObs? with
@@ -3208,16 +3139,13 @@ def certifyWitnessCore (goal : Witness.Tactic.WitnessGoal) (usingStx? : Option S
             trace may still satisfy the formula.  A trace can be supplied with `witness w`."
   | some (.error msg) =>
       let searchedFor := if goal.attack then "the lemma" else "the formula's negation"
-      let fullNote := match fullObstacle?, textbookObstacle? with
-        | some (some o), _ => s!"The search ran against the registry's attacker, and the bridge \
-            to the full attacker does not apply ({o.why}): a trace in which the attacker applies \
-            a destructor may still be {if goal.attack then "an attack" else "a witness"}.\n"
-        | _, some (some o) =>
+      let fullNote := match textbookObstacle? with
+        | some (some o) =>
             let what := if goal.attack then "an attack" else "a witness"
             s!"The search ran against the registry's attacker, and the bridge from the textbook \
               attacker does not apply ({o.why}): a trace in which the attacker applies a \
               destructor may still be {what}.\n"
-        | _, _ => ""
+        | _ => ""
       throwError "certify: no {noun} trace: the search for a proof of {searchedFor} failed and \
         gave no trace.  Its report:\n{msg}\n{fullNote}\
         (supply the trace by hand with `witness w`.)"
@@ -3694,7 +3622,7 @@ A lemma proved under the restrictions `Rs` is reused on a statement under restri
 contain `Rs` by adding its formula `ψ` to them (`ModuloTheory.HoldsUnder.reuse` and its
 counterparts, `RestrictedReuse.lean`): the statement under `Rs' ++ [ψ]` is the same statement.
 `certify` and `certify_all_traces` do it on the statement as it is written, before they enter it,
-for the lemmas of the `with` clause made by `ReusableLemma.ofHoldsUnder` or `ofFullAttackerUnder`
+for the lemmas of the `with` clause made by `ReusableLemma.ofHoldsUnder` or `ofTextbookUnder`
 (else of the registry's `DefaultLemmas`, and of the `[reuse]` lemmas a `.spthy` theory with
 restrictions lists before the lemma, `NAME.Lemmas.l.reused`).  The kernel decides the
 containment (`TraceFormula.restrictionsIn`); where it fails, the error names the helper's
@@ -3780,8 +3708,7 @@ partial def enterReusedUnder (tactic : String) (g : MVarId) (h : Expr) : MetaM M
     throwError "{tactic}: the lemma{indentExpr h}\nis proved over{indentExpr regH}\nand this goal \
       is stated over{indentExpr registry}\nA lemma proved under restrictions is reused on a \
       statement over the same registry: against the textbook attacker, as a `.spthy` lemma is, \
-      make it with `ReusableLemma.ofTextbookUnder`, and against the full attacker with \
-      `ReusableLemma.ofFullAttackerUnder`."
+      make it with `ReusableLemma.ofTextbookUnder`."
   let Rs' := args[n - 2]!
   -- the containment, element by element, for the error
   let rs ← peelList Rs
@@ -3847,16 +3774,14 @@ def enterReusedLemmas (tactic : String) (lemmasStx? : Option Syntax) : TacticM U
   let t ← instantiateMVars (← g.getType)
   let auto ← if lemmasStx?.isSome then pure #[] else autoReused tactic t
   -- the registry the lemmas of the clause are stated over: the base of a statement against the
-  -- full attacker
+  -- textbook attacker
   let s ← exposeHead (reuseUnderStatements.map (·.1) ++ reuseNoRestrictions.map (·.1))
     (if t.isAppOfArity ``Not 1 then t.appArg! else t)
   let hs ← if !(reuseUnderStatements.any (s.isAppOf ·.1) ||
       reuseNoRestrictions.any (s.isAppOf ·.1)) then pure #[]
     else do
       let reg := s.getArg! 1
-      let base ← match ← fullRegistryBase? reg with
-        | some b => pure b
-        | none => pure ((← textbookRegistryBase? reg).getD reg)
+      let base := (← textbookRegistryBase? reg).getD reg
       let all? ← try some <$> g.withContext (elabLemmasAll base lemmasStx?) catch _ => pure none
       match all? with
       | some all => pure (← splitRestricted all).2
@@ -4072,7 +3997,7 @@ fuel bound (default 26),
 `using S` (handwritten graph sources, a `List (GraphSource sig)`, read in front of the registry's
 graph sources, its source tables' entries among them, which every tactic reads; `elabUsing`) and
 `with lemmas` (else the registry's `DefaultLemmas`, for the tactics that seed lemmas; a lemma
-proved under restrictions among them, `ReusableLemma.ofHoldsUnder`/`ofFullAttackerUnder`, is
+proved under restrictions among them, `ReusableLemma.ofHoldsUnder`/`ofTextbookUnder`, is
 added to the restrictions of `certify`'s and `certify_all_traces`'s statement instead,
 `enterReusedLemmas`, and refused by the tactics on a refutation already entered), then
 `with_nonredundant lemmas` (lemmas that hold on the traces the criteria keep only, seeded into a
@@ -4162,7 +4087,7 @@ criteria keep, and the kernel checks it there, with an explicit leaf for every c
 by the reflected closer of the search's test that closes it, on the constraints the search names;
 a leaf only a test of a theory with a table of variants or a group closes is closed in Lean's
 context, by `omega` and `grind` with the theory's lemma set.  A lemma
-stated over every trace is taken there through the bridge, and one stated against the full
+stated over every trace is taken there through the bridge, and one stated against the textbook
 attacker (a `tamarinProperty`) through the bridge to the registry's attacker first.  Where
 the bridge does not apply (the formula mentions `KU`, has a time point that no action or
 equality with a guarded time point guards, or is not closed), `certify` refuses the goal at once: state the lemma over non-redundant traces
@@ -4211,14 +4136,14 @@ hypotheses of all of them, each refuted by its own search, which ranks the step 
 model's heuristic as Tamarin ranks it by its own, with nothing of its own for the hypotheses
 (`Heuristic.forInduction`) unless a `ranked_by` clause says otherwise; the step
 cases' searches run at once, as the conjuncts' do.  A statement
-over every trace, over non-redundant traces, under restrictions or against the full attacker is
+over every trace, over non-redundant traces, under restrictions or against the textbook attacker is
 entered as `certify` enters it, then by its step cases; a restriction that may fail on a prefix of
 a trace it holds on is part of the hypotheses, as Tamarin conjoins it to the counterexample.  A
 goal the induction does not take (an exists-trace lemma, the negation of a lemma, a conjunct
 not seen to hold on the empty trace, a hypothesis with an existential time point no action at it
 guards, criteria not known to keep prefixes) is refused with the reason (`LIMITATIONS.md` §9).
 
-A lemma proved under restrictions (`ReusableLemma.ofFullAttackerUnder h`, or `ofHoldsUnder h`)
+A lemma proved under restrictions (`ReusableLemma.ofTextbookUnder h`, or `ofHoldsUnder h`)
 in the `with` clause is added to the goal's restrictions, which must contain its own (the kernel
 decides it, and the error names a restriction that is missing); without a `with` clause, so are
 the `[reuse]` lemmas a `.spthy` theory with restrictions lists before the goal's lemma, where a

@@ -4,7 +4,7 @@ public import Tamalean.Core.Textbook.DestructorConstructions.Registry
 public import Tamalean.Core.Normalized.ModuloTheorySound
 
 /-!
-# Every trace of a registry is a trace of its full registry
+# Every trace of a registry is a trace of its registry with destructor constructions
 
 A transition reads a registry only through two facts: the step's rule is one of its rules, and
 the step evaluates with its theory (`GTransition`; modulo the equations, only the first,
@@ -15,14 +15,14 @@ every formula that holds on all of its traces holds on all of the smaller regist
 smaller one is a witness of the larger one (`TraceFormula.Sat.mono_rules`,
 `TraceFormula.SatE.mono_rules`).
 
-The full registry (`GRuleRegistry.withDestructorConstructions`, `Registry.lean`) is such a larger
-registry.  For every formula, with no side condition:
+The registry with destructor constructions (`GRuleRegistry.withDestructorConstructions`,
+`Registry.lean`) is such a larger registry.  For every formula, with no side condition:
 
-* a lemma that holds against the full attacker holds against the registry's attacker
-  (`ModuloTheory.holds_of_holds_withDestructorConstructions`);
-* a trace that proves an exists-trace lemma for the registry proves it for the full registry
-  (`ModuloTheory.sat_withDestructorConstructions_of_sat`);
-* an attack on the registry is an attack on the full registry
+* a lemma that holds against the split attacker with destructor constructions holds against the
+  registry's attacker (`ModuloTheory.holds_of_holds_withDestructorConstructions`);
+* a trace that proves an exists-trace lemma for the registry proves it for the registry with
+  destructor constructions (`ModuloTheory.sat_withDestructorConstructions_of_sat`);
+* an attack on the registry is an attack on the registry with destructor constructions
   (`ModuloTheory.not_holds_withDestructorConstructions_of_not_holds`);
 
 and the same over normalized traces (`TraceFormula.…`).  The converse directions hold for a class
@@ -118,29 +118,29 @@ theorem TraceFormula.SatE.mono_rules (hrules : ∀ lr ∈ rules, lr ∈ rules')
 
 end MonoE
 
-/-! ## The full registry -/
+/-! ## The registry with destructor constructions -/
 
 section Full
 
 variable {registry : GRuleRegistry Sig}
 
-/-- **Every trace of a registry is a trace of its full registry.** -/
+/-- **Every trace of a registry is a trace of its registry with destructor constructions.** -/
 theorem GRuleRegistry.DetailedTraces.withDestructorConstructions {dt : GDetailedTrace Sig}
     (h : registry.DetailedTraces dt) : registry.withDestructorConstructions.DetailedTraces dt :=
   h.mono_rules (fun _ => registry.mem_withDestructorConstructions) rfl
 
-/-- A lemma that holds on every trace of the full registry holds on every trace of the
-registry. -/
+/-- A lemma that holds on every trace of the registry with destructor constructions holds on every
+trace of the registry. -/
 theorem TraceFormula.holds_of_holds_withDestructorConstructions {φ : TraceFormula Sig}
     (h : φ.Holds registry.withDestructorConstructions) : φ.Holds registry :=
   h.mono_rules (fun _ => registry.mem_withDestructorConstructions) rfl
 
-/-- A witness of the registry is a witness of the full registry. -/
+/-- A witness of the registry is a witness of the registry with destructor constructions. -/
 theorem TraceFormula.sat_withDestructorConstructions_of_sat {φ : TraceFormula Sig}
     (h : φ.Sat registry) : φ.Sat registry.withDestructorConstructions :=
   h.mono_rules (fun _ => registry.mem_withDestructorConstructions) rfl
 
-/-- An attack on the registry is an attack on the full registry. -/
+/-- An attack on the registry is an attack on the registry with destructor constructions. -/
 theorem TraceFormula.not_holds_withDestructorConstructions_of_not_holds {φ : TraceFormula Sig}
     (h : ¬ φ.Holds registry) : ¬ φ.Holds registry.withDestructorConstructions :=
   fun h' => h (TraceFormula.holds_of_holds_withDestructorConstructions h')
@@ -149,20 +149,20 @@ namespace ModuloTheory
 
 variable [ModuloTheory registry] {φ : TraceFormula Sig}
 
-/-- **A lemma that holds against the full attacker holds against the registry's**, modulo the
-equations, for every formula. -/
+/-- **A lemma that holds against the split attacker with destructor constructions holds against the
+registry's**, modulo the equations, for every formula. -/
 theorem holds_of_holds_withDestructorConstructions
     (h : Holds registry.withDestructorConstructions φ) : Holds registry φ :=
   TraceFormula.HoldsE.mono_rules (fun _ => registry.mem_withDestructorConstructions) h
 
-/-- **A witness of the registry is a witness of the full registry**, modulo the equations, for
-every formula. -/
+/-- **A witness of the registry is a witness of the registry with destructor constructions**, modulo
+the equations, for every formula. -/
 theorem sat_withDestructorConstructions_of_sat (h : Sat registry φ) :
     Sat registry.withDestructorConstructions φ :=
   TraceFormula.SatE.mono_rules (fun _ => registry.mem_withDestructorConstructions) h
 
-/-- **An attack on the registry is an attack on the full registry**, modulo the equations, for
-every formula. -/
+/-- **An attack on the registry is an attack on the registry with destructor constructions**, modulo
+the equations, for every formula. -/
 theorem not_holds_withDestructorConstructions_of_not_holds (h : ¬ Holds registry φ) :
     ¬ Holds registry.withDestructorConstructions φ :=
   fun h' => h (holds_of_holds_withDestructorConstructions h')

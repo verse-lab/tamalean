@@ -4,14 +4,13 @@ public import Tamalean.Core.Textbook.DestructorConstructions.Requirements
 public import Tamalean.Core.Textbook.DestructorConstructions.Registry
 
 /-!
-# Simulating the full attacker with the registry's
+# Simulating the split attacker with destructor constructions with the registry's
 
-A trace of the full registry (`GRuleRegistry.withDestructorConstructions`), whose attacker also
-applies destructors, becomes a trace of the registry once every stuck term it builds is swapped
-with a stand-in (`GTerm.swapStuck`, `Swap.lean`).  The simulation goes step by step
-(`DestructorConstructions.simulate_run`), keeping the run of the registry in relation to the
-original one (`SwapRel`): the same linear facts, swapped, and at least the persistent ones,
-swapped.
+A trace of the registry with destructor constructions (`GRuleRegistry.withDestructorConstructions`),
+whose attacker applies destructors too, becomes a trace of the registry once every stuck term it
+builds is swapped with a stand-in (`GTerm.swapStuck`, `Swap.lean`).  The simulation goes step by
+step (`DestructorConstructions.simulate_run`), keeping the run of the registry in relation to the
+original one (`SwapRel`): the same linear facts, swapped, and at least the persistent ones, swapped.
 
 * **A step of a rule of the registry** is fired at the swapped normal valuation
   (`GStep.swapped`): its premises, label and conclusions are the swapped ones
@@ -115,8 +114,8 @@ theorem GDetailedTrace.freshUnique_of_kuFreeLabels_map {dt dt' : GDetailedTrace 
 
 /-! ## The relation between the two runs -/
 
-/-- **The run of the registry against the full registry's, under the swap `β`**: the swapped
-linear facts exactly, and at least the swapped persistent facts. -/
+/-- **The run of the registry against that of the registry with destructor constructions, under
+the swap `β`**: the swapped linear facts exactly, and at least the swapped persistent facts. -/
 def SwapRel (β : Sig.GTerm → Sig.GTerm) (s₀ s₁ : GState Sig) : Prop :=
   s₁.linear = s₀.linear.map (GFact.mapTerms β) ∧
     ∀ f ∈ s₀.persistent, f.mapTerms β ∈ s₁.persistent
@@ -391,10 +390,10 @@ theorem simulate_destructorConstruction (hr : Requirements registry)
 
 /-! ## The run -/
 
-/-- **The simulation of a run of the full registry by a run of the registry**: every step of a
-rule of the registry is fired at the swapped normal valuation, every destructor construction is
-replaced by steps that log only `KU`.  The runs stay related (`SwapRel`), and the labels agree,
-once `KU` actions and silent steps are dropped, up to the swap. -/
+/-- **The simulation of a run of the registry with destructor constructions by a run of the
+registry**: every step of a rule of the registry is fired at the swapped normal valuation, every
+destructor construction is replaced by steps that log only `KU`.  The runs stay related (`SwapRel`),
+and the labels agree, once `KU` actions and silent steps are dropped, up to the swap. -/
 theorem simulate_run (hr : Requirements registry) (hc : registry.theory.SwapLaw Th G)
     (hL : registry.theory.StuckList L) (hb : GroundBounded G N)
     (hfixR : ∀ lr ∈ registry.rules, ∀ t ∈ lr.rule.concretes,
@@ -516,12 +515,13 @@ theorem constBound_le_standInBound_side {avoid : List Sig.GTerm} {dt : GDetailed
 
 /-! ## The simulation -/
 
-/-- **Every trace of the full registry is simulated by a trace of the registry, up to swapping its
-stuck terms with stand-ins.**  For a registry meeting the bridge's requirements and a valid
-(fresh-unique) trace of its full registry, there is a renaming of normal forms, the swap of the
-trace's stuck terms with stand-ins followed by normalization (`GTheory.SwapLaw.renaming`), that
-fixes the normal form of every constructor-only term of `avoid`, and a valid trace of the registry
-whose labels without `KU` actions are the original's, renamed. -/
+/-- **Every trace of the registry with destructor constructions is simulated by a trace of the
+registry, up to swapping its stuck terms with stand-ins.**  For a registry meeting the bridge's
+requirements and a valid (fresh-unique) trace of its registry with destructor constructions, there
+is a renaming of normal forms, the swap of the trace's stuck terms with stand-ins followed by
+normalization (`GTheory.SwapLaw.renaming`), that fixes the normal form of every constructor-only
+term of `avoid`, and a valid trace of the registry whose labels without `KU` actions are the
+original's, renamed. -/
 theorem simulate (hr : Requirements registry) (avoid : List Sig.GTerm)
     (havoid : ∀ t ∈ avoid, t.constructorOnly = true) {dt₀ : GDetailedTrace Sig}
     (htr : registry.withDestructorConstructions.DetailedTraces dt₀) (hfu : dt₀.FreshUnique) :

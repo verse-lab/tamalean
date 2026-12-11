@@ -35,10 +35,10 @@ nothing.
   at most one per model, with destructor equations and ground equations on top. Any other
   equation is an error ([§7](#7-term-theory-and-rewrite-semantics)).
 - Models over the module of group elements: no redundancy criteria are proved for it, so their
-  lemmas are proved over every trace only, by `certify_all_traces`; there is no bridge to the full
-  attacker or from the textbook attacker, so their lemmas are stated against the registry's
-  attacker; the carrier has no tables of variants at the module's symbols, and there is no source
-  table over every trace ([§7.3](#73-the-module-as-a-builtin)).
+  lemmas are proved over every trace only, by `certify_all_traces`; there is no bridge from the
+  textbook attacker, so their lemmas are stated against the registry's attacker; the carrier has no
+  tables of variants at the module's symbols, and there is no source table over every trace
+  ([§7.3](#73-the-module-as-a-builtin)).
 - In a `.spthy` file: diff mode and equivalence lemmas, `last`, predicates, macros, processes, the
   nat sort, `rule (modulo AC)`, `#include`, unguarded lemmas or restrictions, and lemmas that
   mention `KU` or `KD` that no clause of the command names. Each is an error
@@ -511,7 +511,7 @@ registry records that no rule applies a destructor in its flag `GRuleRegistry.co
 The registry `GRuleRegistry.withDestructorConstructions`
 (`Tamalean/Core/Textbook/DestructorConstructions/`) adds the construction rule of every destructor,
 so its attacker applies every function symbol and builds stuck terms
-(`Tamalean/Test/Textbook/DestructorConstructions/FullRegistry.lean` sends `sdec('a', 'b')`). It has
+(`Tamalean/Test/Textbook/DestructorConstructions/Registry.lean` sends `sdec('a', 'b')`). It has
 every trace of the registry. The step between the two proves that they have the same lemmas for
 *stuck-invariant* formulas (`TraceFormula.stuckInvariantB`): no `KU` action, every time point
 guarded by an action or by an equality with a guarded time point, closed, constructor-only term
@@ -523,9 +523,8 @@ only the attacker's knowledge rules, `coerce` and `pub` conclude `KU`, fresh nam
 only, rules and side conditions are constructor-only); and an origin for the attacker's knowledge
 (`DestructorConstructions.KUOrigin`). Models without an equational builtin, over multiset union,
 over xor and over Diffie-Hellman meet them, with or without ground equations
-(`TraceFormula.holds_withDestructorConstructions_iff`). The tactics also take a lemma stated on
-this step (`ModuloTheory.Holds registry.withDestructorConstructions φ`), with the requirements
-from the instance `FullAttackerRequirements`.
+(`TraceFormula.holds_withDestructorConstructions_iff`). The frontend proves these requirements
+for a model as a field of its `TextbookRequirements`; no lemma is stated on this step.
 
 **Lemmas are stated against the textbook attacker.** `tamarinProperty` and the `.spthy` reader
 give `ModuloTheory.Holds registry.textbook φ` (`ModuloTheory.Sat` for an exists-trace lemma,
@@ -1637,12 +1636,11 @@ What it does not get:
   equation at `add`, `mult`, `exp` or `gmult`, and compares normal forms once both sides are
   closed. An equation with a variable below one of them stays open where a table would have split
   it. The info says this too.
-- **The bridges.** The bridge to the full attacker needs the swap law (`GTheory.SwapLaw`), which is
-  proved for Diffie–Hellman and xor and not for the module, and, over a theory that cancels, the
-  model's normal-construction evidence, which is a criterion. The bridge from the textbook attacker
-  rests on it. The model gets the reason as its `FullAttackerDiagnostic` and
-  `TextbookDiagnostic`, and its lemmas are stated against the registry's attacker:
-  `ModuloTheory.Holds registry (tamarinFormula …)`.
+- **The bridge.** The bridge from the textbook attacker passes through the swap of stuck terms,
+  which needs the swap law (`GTheory.SwapLaw`), proved for Diffie–Hellman and xor and not for the
+  module, and, over a theory that cancels, the model's normal-construction evidence, which is a
+  criterion. The model gets the reason as its `TextbookDiagnostic`, and its lemmas are stated
+  against the registry's attacker: `ModuloTheory.Holds registry (tamarinFormula …)`.
 - **Facts for the leaf tactics** (`Leaf.LeafTheory`), and the law of the ground equations' heads
   (`GroundHeads`), as for xor and multiset union.
 

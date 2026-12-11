@@ -7,10 +7,11 @@ public import Tamalean.Core.Theory.DestructorLayerSound
 /-!
 # Swapping the stuck terms of a trace with stand-ins
 
-The bridge to the full attacker, which also applies destructors, turns a trace of the full
-registry into one of the registry by exchanging every stuck term it builds, such as `sdec('a', 'b')`,
-with a *stand-in*: a public constant used nowhere else, which the registry's attacker builds with
-`pub`.  This file defines the exchange and proves its laws.
+The bridge to the split attacker with destructor constructions, which applies destructors too,
+turns a trace of the registry with destructor constructions into one of the registry by exchanging
+every stuck term it builds, such as `sdec('a', 'b')`, with a *stand-in*: a public constant used
+nowhere else, which the registry's attacker builds with `pub`.  This file defines the exchange and
+proves its laws.
 
 **Stand-ins** (`standInName N i`): the stand-in number `i` above the bound `N` is the constant made
 of `N + i` copies of one character.  Two stand-ins have different lengths, and each is at least

@@ -9,9 +9,9 @@ public import Tamalean.Core.Normalized.DestructorFreeSound
 
 A stuck-invariant formula (`TraceFormula.stuckInvariantB`, in `RenamingInvariance.lean`) has the
 same value on two traces whose labels without `KU` actions correspond under a renaming of normal
-forms (`TraceFormula.evalT_congr_renaming`).  The bridge to the full attacker, which also applies
-destructors, is to apply it to a counterexample and the trace built from it by swapping every stuck
-term with its stand-in; the bridge itself is not proved yet.
+forms (`TraceFormula.evalT_congr_renaming`).  The bridge to the split attacker with destructor
+constructions, which applies destructors too, is to apply it to a counterexample and the trace
+built from it by swapping every stuck term with its stand-in; the bridge itself is not proved yet.
 
 **The renaming** (`NormalRenaming`) is a function on terms with four laws, which are exactly what
 the formula needs:
@@ -183,9 +183,10 @@ end TraceFormula
 
 /-! ## Renamings of normal forms -/
 
-/-- **A renaming of the normal forms of the carrier `T`**: the four laws under which a formula
-that meets the side condition keeps its value (`TraceFormula.evalT_congr_renaming`).  In the
-bridge to the full attacker it swaps each stuck term of a trace with its stand-in. -/
+/-- **A renaming of the normal forms of the carrier `T`**: the four laws under which a formula that
+meets the side condition keeps its value (`TraceFormula.evalT_congr_renaming`).  In the bridge to
+the split attacker with destructor constructions it swaps each stuck term of a trace with its
+stand-in. -/
 structure NormalRenaming (T : GTheory Sig) where
   /-- The renaming. -/
   ren : Sig.GTerm → Sig.GTerm
@@ -623,11 +624,12 @@ end NNFFormula
 
 /-- **A stuck-invariant formula has the same value on two traces whose labels correspond under a
 renaming of normal forms.**  The labels are compared once `KU` actions and silent steps are dropped
-(`kuFreeLabels`), and the renaming has to fix the normal forms of the formula's concrete terms.
-The formula is closed, so the valuations do not matter.  This is what the bridge to the full
-attacker, which also applies destructors, needs of the formula: a counterexample against the full
-attacker and the trace built from it by swapping every stuck term with its stand-in, a public
-constant the formula does not name, are counterexamples together. -/
+(`kuFreeLabels`), and the renaming has to fix the normal forms of the formula's concrete terms. The
+formula is closed, so the valuations do not matter.  This is what the bridge to the split attacker
+with destructor constructions, which applies destructors too, needs of the formula: a
+counterexample against the split attacker with destructor constructions and the trace built from it
+by swapping every stuck term with its stand-in, a public constant the formula does not name, are
+counterexamples together. -/
 theorem TraceFormula.evalT_congr_renaming {φ : TraceFormula Sig} (hφ : φ.stuckInvariantB = true)
     {T : GTheory Sig} (β : NormalRenaming T)
     (hfix : ∀ t ∈ φ.concretes, β.ren (T.normTerm t) = T.normTerm t)
