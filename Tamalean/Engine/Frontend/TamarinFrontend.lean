@@ -1021,9 +1021,22 @@ def genSig (t : Tables) : String :=
   genClauses "factName" t.factOrder (fun c => c.quote) ++ "\n" ++
   genClauses "actionName" t.actOrder (fun c => c.quote)
 
+/-- **Hygiene for the variables the generated code binds.**  Where generated code binds a variable
+over the model's symbols (`Fun`), it writes the variable `_gen.x`, a name the generated code
+reserves for this.  Before the code is elaborated, each `_gen.x` becomes `x` with a fresh macro
+scope, as in a syntax quotation.  No name of the model then captures the variable, and Lean's
+linter of variables named like constructors skips it.  With a plain `fun f`, a model with a symbol
+`f` got the warning "Local variable 'f' resembles constructor", which fails a build with
+`--wfail`. -/
+def hygienic [Monad m] [MonadQuotation m] (stx : Syntax) : m Syntax :=
+  withFreshMacroScope <| stx.replaceM fun
+    | .ident info raw (.str (.str .anonymous "_gen") x) _ =>
+        return some (.ident info raw (← MonadQuotation.addMacroScope (.mkSimple x)) [])
+    | _ => return none
+
 def emitCmd (src : String) : CommandElabM Unit := do
   match Parser.runParserCategory (← getEnv) `command src "<tamarin_theory>" with
-  | .ok stx => elabCommand stx
+  | .ok stx => elabCommand (← hygienic stx)
   | .error e => throwError "tamarin_theory: could not elaborate generated command:\n{src}\n\nerror: {e}"
 
 /-- Elaborate the generated command `src` if it elaborates without an error, and report whether it
@@ -1222,8 +1235,8 @@ registry of a model with ground equations (`ground`), the layer of all its equat
 right-hand sides are public constants or nullary constructors
 (`RTheory.withDestructors_constructionLaws_union`). -/
 def unionLaws (ground : Bool) (gate : String) : String :=
-  let opacity := "(by intro f hf hfu; cases f <;> first | rfl | exact absurd hf (by decide) | \
-    exact absurd rfl hfu)"
+  let opacity := "(by intro _gen.f hf hfu; cases _gen.f <;> first | rfl | exact absurd hf \
+    (by decide) | exact absurd rfl hfu)"
   if ground then
     s!"Tamalean.Core.RTheory.withDestructors_constructionLaws_union _ equationRules _ _ {gate}\n" ++
       s!"    {opacity} (by decide)"
@@ -1235,7 +1248,7 @@ def unionLaws (ground : Bool) (gate : String) : String :=
 private def elabGenerated (src : String) : TermElabM Expr := do
   match Parser.runParserCategory (← getEnv) `term src "<tamarin_theory>" with
   | .ok stx =>
-      let e ← Term.elabTerm stx none
+      let e ← Term.elabTerm (← hygienic stx) none
       Term.synthesizeSyntheticMVarsNoPostponing
       instantiateMVars e
   | .error err =>
@@ -1857,7 +1870,9 @@ def emitCarrierLaws (registry : String) (theory : Option String) (layer : String
   unless ← tryEmitCmd (searchFacts ++
       s!"  ⟨Tamalean.Core.RTheory.withDestructors_shapeLaw ({base}) {layer} _ _
 " ++
-      "    (fun f hf => by cases f <;> first | rfl | (revert hf; decide)) (by decide) (by decide)⟩") do
+      "    (fun _gen.f hf => by cases _gen.f <;> first | rfl | (revert hf; decide)) (by decide)
+" ++
+      "    (by decide)⟩") do
     discard <| tryEmitCmd (searchFacts ++ "  .of_structural rfl rfl")
   discard <| tryEmitCmd (s!"set_option Elab.async false in
 " ++
@@ -1930,7 +1945,7 @@ def emitGroundHeads (theory : Option String) : CommandElabM Unit := do
 " ++
         "    (by decide +kernel)")
   | some "diffie-hellman" =>
-      discard <| tryEmitCmd (stmt s!"fun f => !{base}.isOpaque f" ++
+      discard <| tryEmitCmd (stmt s!"fun _gen.f => !{base}.isOpaque _gen.f" ++
         "  Tamalean.Core.Refutation.Search.GroundHeads.of_addGroundB _ destructors groundRules
 " ++
         "    _ _ _ (Tamalean.Theories.DHGroup.rtheory_noHeavier theorySymbols) (by decide +kernel)
@@ -2219,7 +2234,7 @@ def emitExposureSources (registry unions : String)
   unless ← tryEmitCmd (s!"set_option Elab.async false in\n" ++
       s!"theorem {fresh} : {registry}.theory.FreshSafeOnConstructors :=\n" ++
       "  Tamalean.Core.GRuleRegistry.freshSafeOnConstructors_of_ofAC_destructors rfl\n" ++
-      "    (fun f => by cases f <;> decide)") do
+      "    (fun _gen.f => by cases _gen.f <;> decide)") do
     return
   let graph := s!"{registry}_exposureGraphSource"
   let ck := "Tamalean.Core.Refutation.Checker"
@@ -2299,8 +2314,8 @@ def emitTheoryExposureSource (registry base law layer : String) :
       parts := parts ++ [(s!"[{graph}]", s!"List.forall_mem_singleton.mpr {graph}_extendsOn")]
   -- the sources of the protocol symbols at which the carrier is argument-wise, of at least one
   -- argument, but `pair` (Tamarin's `absMsgFacts`, which leaves out its implicit `pair`)
-  let keep := s!"fun f => Tamalean.Core.destrOpaque ({base}) {layer} f && " ++
-    "protocolSig.funArity f != 0 && protocolSig.funName f != \"pair\""
+  let keep := s!"fun _gen.f => Tamalean.Core.destrOpaque ({base}) {layer} _gen.f && " ++
+    "protocolSig.funArity _gen.f != 0 && protocolSig.funName _gen.f != \"pair\""
   if let some heads ← emitExposureTable registry s!"{argw} {opn} [] {registry}.rules"
       (call := s!"{ns}.headAnalysis {argw} {opn} [] {registry}.rules ({keep})") (kind := "head")
   then
@@ -2331,7 +2346,7 @@ def noFullAttacker (registry why : String) : CommandElabM Unit :=
 /-- The opacity proof the frontend's carriers take (every destructor symbol is opaque to the
 base theory, or every symbol of the theory is no destructor), by cases on the symbols. -/
 def opacityProof : String :=
-  "(by intro f hf; cases f <;> first | rfl | exact absurd hf (by decide))"
+  "(by intro _gen.f hf; cases _gen.f <;> first | rfl | exact absurd hf (by decide))"
 
 /-- **The proofs of the bridge's two laws for the carrier the frontend builds**: that it reads the
 destructor equations (`GTheory.DestructorNormal`) and where the attacker's knowledge comes from
@@ -2478,7 +2493,7 @@ def emitTextbook (registry : String) (theory : Option String) (ground : Bool)
         -- the carrier's proof on one line, in a tactic block written on one line
         let carrier := " ".intercalate ((carrier.splitOn "\n").map (·.trimAscii.toString))
         pure (s!"Or.inr ⟨destructors, by decide +kernel, {registry}FullAttacker.normal,\n" ++
-          s!"    fun u hu => by rw [show {registry}.unionSymbols = [{head}] by decide +kernel, \
+          s!"    fun _ hu => by rw [show {registry}.unionSymbols = [{head}] by decide +kernel, \
             List.mem_singleton] at hu; subst hu; exact {carrier},\n" ++
           s!"    {noCancel}⟩")
     | some "multiset", _, _ =>
@@ -2749,7 +2764,7 @@ def elabTheory (nm : Name) (items : Array Syntax)
   let theoryField :=
     if tables.theory.isNone then
       "  theory := GTheory.ofRTheoryCS rtheory\n" ++
-        "    (by intro f hf; cases f <;> first | rfl | exact absurd hf (by decide))\n"
+        s!"    {opacityProof}\n"
     else "  theory := GTheory.ofRTheory rtheory\n"
   emitCmd (s!"def registry : GRuleRegistry protocolSig where\n" ++
     s!"  rules := {attackerRules} ++ [{ruleNames}]\n" ++ theoryField ++ constructorOnlyFields)

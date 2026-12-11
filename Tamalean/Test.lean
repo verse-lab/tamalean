@@ -131,6 +131,8 @@ public import Tamalean.Test.Sources.SourcesUnderCriteria
 public import Tamalean.Test.Spthy.DHExponent
 public import Tamalean.Test.Spthy.DHExponentProduct
 public import Tamalean.Test.Spthy.DeepDestructors
+public import Tamalean.Test.Spthy.GeneratedBinders
+public import Tamalean.Test.Spthy.GeneratedBindersMultiset
 public import Tamalean.Test.Spthy.InjectiveCounter
 public import Tamalean.Test.Spthy.InjectiveHashChain
 public import Tamalean.Test.Spthy.InjectiveLast
