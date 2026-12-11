@@ -1,5 +1,8 @@
 # Tamalean
 
+[![CI Status](https://github.com/verse-lab/tamalean/actions/workflows/lean_action_ci.yml/badge.svg?branch=main)](https://github.com/verse-lab/tamalean/actions/workflows/lean_action_ci.yml?query=branch%3Amain)
+[![Nightly Status](https://github.com/verse-lab/tamalean/actions/workflows/nightly.yml/badge.svg?branch=main)](https://github.com/verse-lab/tamalean/actions/workflows/nightly.yml?query=branch%3Amain)
+
 Tamalean is a Lean 4 library that verifies security protocols modelled in
 [Tamarin](https://tamarin-prover.com) with foundational proofs. It reads a Tamarin model, either
 from its `.spthy` file or written inside Lean, and states each lemma as a Lean proposition over all
