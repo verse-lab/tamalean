@@ -194,7 +194,17 @@ Limits:
 
 - `irreducibleClash`, `irreducibleHead`: an irreducible application equal to a term with another
   head, or with the arguments of a variant that rewrites it (`exp` over `DH-neutral`, over an `exp`,
-  or to `one`). They compare patterns after the context's definitions, not modulo the equations.
+  or to `one`). They compare patterns after the context's definitions, not modulo the equations,
+  except that the variant's arguments are matched against the arguments as they stand or
+  normalized by the carrier (`normPat`), and an argument under the variant's normal-form pattern
+  only has to be normal at its root in every instance (`rootNormal`): marked irreducible, at an
+  argument-wise symbol, or with a table whose other cases do not apply (`variantPruned`, or by
+  degrees, `degreePruned`). So `exp(?3, ?4)` marked irreducible, with `?3` defined as
+  `exp('g'^~a, ~b)`, closes: its base normalizes to `'g'^(~a·~b)`, an exponentiation, and the tower
+  rewrites. This is Tamarin's normal-form filter on a split's cases (`substCreatesNonNormalTerms`,
+  `lib/theory/src/Theory/Constraint/Solver/Contradictions.hs:161-169`), read at a normal-form
+  condition; Tamarin skips it where it is expensive (`solveRuleConstraints`,
+  `lib/theory/src/Theory/Constraint/Solver/Reduction.hs:796`).
 - `Checker.groupConflict`: the sides differ in degree (`SymbolGroup.degree`, atoms of a kind counted
   with signs, modulo 2 under xor), or a group term sorted as a name has no name's degree:
   `(~a·~b)·(~c·~d)⁻¹` is no fresh name, hash or irreducible `exp`; `~x ⊕ h(m)` is no pair.

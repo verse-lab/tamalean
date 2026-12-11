@@ -49,6 +49,7 @@ import Tamalean.Core.Search.FormulaMoves
 public import Tamalean.Core.Search.AttackerMoves
 import Tamalean.Core.Search.ProvenanceMoves
 import Tamalean.Core.Search.EncodedMatch
+import Tamalean.Core.Proof.Constraints.IrreducibleClashSound
 public import Tamalean.Core.Search.RenamedNormal
 public import Tamalean.Core.Search.HeadsKeptMatch
 import Tamalean.Core.Search.EvaluationProgress
@@ -8168,16 +8169,12 @@ theorem substitutedResidual_of_reducible {registry : GRuleRegistry Sig} {D : Cri
           rw [hen'.1] at hgw
           cases hgw
     have hrw : rewritingVariant registry.theory
+        (closeUnderDefs (ctxDefs registry.theory (readCtx l.ctx))
+          ((ctxDefs registry.theory (readCtx l.ctx)).length + 1) (atomMetas (readCtx l.ctx)))
         ((irreducibleApps (readCtx l.ctx)).map (resolvedIn registry l.ctx)) f
-          (ps.map (resolvedIn registry l.ctx)) = true := by
-      unfold rewritingVariant
-      rw [List.length_map, hV]
-      simp only [List.any_eq_true, Bool.and_eq_true, Bool.not_eq_true', List.all_eq_true,
-        Bool.or_eq_true, List.elem_eq_mem, decide_eq_true_eq]
-      refine ⟨c, hc, ⟨hkeep, by simp [hσ']⟩, fun pa hpa => ?_⟩
-      by_cases hn : pa.1 ∈ c.normal
-      · exact .inr (hmarked pa hpa hn)
-      · exact .inl (by simpa using hn)
+          (ps.map (resolvedIn registry l.ctx)) = true :=
+      rewritingVariant_of_marked (by rw [List.length_map, hV]) hc (by simpa using hkeep)
+        (by simp [hσ']) fun pa hpa hn => hmarked pa hpa hn
     have := leafCloses_of_rewritingVariant hp hrw
     rw [hopen] at this
     cases this

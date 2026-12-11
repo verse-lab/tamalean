@@ -235,6 +235,8 @@ theorem leafCloses_of_rewritingVariant {registry : GRuleRegistry Sig} {ctx : Ctx
     {f : Sig.FunSym} {ps : List Sig.GTermPattern}
     (hi : Constraint.irreducible (.func f ps) ∈ ctx)
     (hrw : rewritingVariant registry.theory
+      (closeUnderDefs (ctxDefs registry.theory (readCtx ctx))
+        ((ctxDefs registry.theory (readCtx ctx)).length + 1) (atomMetas (readCtx ctx)))
       ((irreducibleApps (readCtx ctx)).map (resolvedIn registry ctx)) f
         (ps.map (resolvedIn registry ctx)) = true) :
     leafCloses registry ctx = true := by
