@@ -266,31 +266,46 @@ theorem canon_genc {P Q : List (GTerm TSig)} (hr : Reduced (P, Q))
 
 end SignedCanon
 
-/-! ## §3  Polynomial normal forms -/
+/-! ## §3  Polynomial normal forms
+
+The predicates are stated for any constructor `nm` that computes the ring's operations at its five
+symbols (`RingOps`): `top S` itself, and the constructor of a theory that extends the ring, such as
+exponentiation over it, whose atoms include its own canonical terms. -/
 
 section Poly
 
-variable (S : Symbols TSig)
+variable (S : Symbols TSig) (nm : NormConstructor TSig)
+
+/-- `nm` computes the ring's operations at its five symbols, as `top S` does. -/
+structure RingOps : Prop where
+  add : ∀ a b, nm S.add [a, b] = gmul S.add S.neg S.zero a b
+  neg : ∀ a, nm S.neg [a] = ginv S.add S.neg S.zero a
+  mult : ∀ a b, nm S.mult [a, b] = rmul S a b
+  zero : nm S.zero [] = .func S.zero []
+  one : nm S.one [] = .func S.one []
+
+theorem ringOps_top : RingOps S (top S) :=
+  ⟨top_add S, top_neg S, top_mult S, top_nil S S.zero, top_nil S S.one⟩
 
 /-- A **ring atom**: a canonical term that is neither a binary `add` or `mult`, nor a unary `neg`,
 nor `zero` or `one`. -/
 def IsRAtom (v : GTerm TSig) : Prop :=
-  Canon (top S) v ∧ IsGAtom S.add S.neg S.zero v ∧ ACU.IsAtom S.mult S.one v
+  Canon nm v ∧ IsGAtom S.add S.neg S.zero v ∧ ACU.IsAtom S.mult S.one v
 
 /-- A **monomial**: the `mult`-comb of a sorted list of ring atoms (`one` when empty). -/
 def IsMono (m : GTerm TSig) : Prop :=
-  ∃ L, Sorted L ∧ (∀ v ∈ L, IsRAtom S v) ∧ m = encode S.mult S.one L
+  ∃ L, Sorted L ∧ (∀ v ∈ L, IsRAtom S nm v) ∧ m = encode S.mult S.one L
 
 /-- A **polynomial normal form**: the Lankford normal form at `(add, neg, zero)` of a reduced
 signed bag of monomials. -/
 def IsPoly (t : GTerm TSig) : Prop :=
-  ∃ X : SBag TSig, Reduced X ∧ (∀ m, InBag m X → IsMono S m) ∧
+  ∃ X : SBag TSig, Reduced X ∧ (∀ m, InBag m X → IsMono S nm m) ∧
     t = genc S.add S.neg S.zero X.1 X.2
 
-variable {S}
+variable {S nm}
 
 /-- A monomial is an atom of the sum. -/
-theorem IsMono.gatom {m : GTerm TSig} (h : IsMono S m) : IsGAtom S.add S.neg S.zero m := by
+theorem IsMono.gatom {m : GTerm TSig} (h : IsMono S nm m) : IsGAtom S.add S.neg S.zero m := by
   obtain ⟨L, _, hL, rfl⟩ := h
   match L, hL with
   | [], _ =>
@@ -304,13 +319,13 @@ theorem IsMono.gatom {m : GTerm TSig} (h : IsMono S m) : IsGAtom S.add S.neg S.z
       exact DHGroup.isGAtom_func (by simp [S.add_ne_mult.symm]) (by simp) (by simp)
 
 /-- A monomial's `mult`-atoms are the list it encodes. -/
-theorem xflat_encode_rAtoms {L : List (GTerm TSig)} (hL : ∀ v ∈ L, IsRAtom S v) :
+theorem xflat_encode_rAtoms {L : List (GTerm TSig)} (hL : ∀ v ∈ L, IsRAtom S nm v) :
     xflat S.mult S.one (encode S.mult S.one L) = L :=
   ACU.xflat_encode (fun v hv => (hL v hv).2.2)
 
 /-- **Products of monomials are monomials.** -/
-theorem IsMono.mulN {m n : GTerm TSig} (hm : IsMono S m) (hn : IsMono S n) :
-    IsMono S (mulN S.mult S.one m n) := by
+theorem IsMono.mulN {m n : GTerm TSig} (hm : IsMono S nm m) (hn : IsMono S nm n) :
+    IsMono S nm (mulN S.mult S.one m n) := by
   obtain ⟨Lm, _, hLm, rfl⟩ := hm
   obtain ⟨Ln, _, hLn, rfl⟩ := hn
   refine ⟨insertAll (Lm ++ Ln) [], insertAll_sorted _ sorted_nil, ?_, ?_⟩
@@ -329,11 +344,11 @@ theorem mem_pairs {v : GTerm TSig} {P Q : List (GTerm TSig)} (h : v ∈ pairs S.
   exact ⟨m, hm, n, hn, rfl⟩
 
 /-- The product of two signed bags of monomials holds monomials. -/
-theorem isMono_bagMul {X Y : SBag TSig} (hX : ∀ m, InBag m X → IsMono S m)
-    (hY : ∀ m, InBag m Y → IsMono S m) :
-    ∀ v, InBag v (bagMul S.mult S.one X Y) → IsMono S v := by
-  have hp : ∀ {P Q : List (GTerm TSig)}, (∀ m ∈ P, IsMono S m) → (∀ m ∈ Q, IsMono S m) →
-      ∀ v ∈ pairs S.mult S.one P Q, IsMono S v := by
+theorem isMono_bagMul {X Y : SBag TSig} (hX : ∀ m, InBag m X → IsMono S nm m)
+    (hY : ∀ m, InBag m Y → IsMono S nm m) :
+    ∀ v, InBag v (bagMul S.mult S.one X Y) → IsMono S nm v := by
+  have hp : ∀ {P Q : List (GTerm TSig)}, (∀ m ∈ P, IsMono S nm m) → (∀ m ∈ Q, IsMono S nm m) →
+      ∀ v ∈ pairs S.mult S.one P Q, IsMono S nm v := by
     intro P Q hP hQ v hv
     obtain ⟨m, hm, n, hn, rfl⟩ := mem_pairs hv
     exact (hP m hm).mulN (hQ n hn)
@@ -345,39 +360,40 @@ theorem isMono_bagMul {X Y : SBag TSig} (hX : ∀ m, InBag m X → IsMono S m)
   · exact hp (fun m h => hX m (Or.inr h)) (fun m h => hY m (Or.inl h)) v h
 
 /-- The group normal form of a signed bag of monomials is a polynomial normal form. -/
-theorem isPoly_gNF {X : SBag TSig} (hX : ∀ m, InBag m X → IsMono S m) :
-    IsPoly S (gNF S.add S.neg S.zero X) :=
+theorem isPoly_gNF {X : SBag TSig} (hX : ∀ m, InBag m X → IsMono S nm m) :
+    IsPoly S nm (gNF S.add S.neg S.zero X) :=
   ⟨nfPair X, DHGroup.reduced_nfPair X, fun m hm => hX m (DHGroup.mem_nfPair hm), rfl⟩
 
 /-- **A polynomial normal form's signed bag** is the bag it encodes. -/
-theorem IsPoly.gflat_eq {t : GTerm TSig} {X : SBag TSig} (hX : ∀ m, InBag m X → IsMono S m)
+theorem IsPoly.gflat_eq {t : GTerm TSig} {X : SBag TSig} (hX : ∀ m, InBag m X → IsMono S nm m)
     (ht : t = genc S.add S.neg S.zero X.1 X.2) : gflat S.add S.neg S.zero t = X := by
   rw [ht]
   exact DHGroup.gflat_genc (fun v hv => (hX v (Or.inl hv)).gatom)
     (fun v hv => (hX v (Or.inr hv)).gatom)
 
-theorem IsPoly.monos {t : GTerm TSig} (h : IsPoly S t) :
-    ∀ m, InBag m (gflat S.add S.neg S.zero t) → IsMono S m := by
+theorem IsPoly.monos {t : GTerm TSig} (h : IsPoly S nm t) :
+    ∀ m, InBag m (gflat S.add S.neg S.zero t) → IsMono S nm m := by
   obtain ⟨X, _, hX, ht⟩ := h
   rw [IsPoly.gflat_eq hX ht]
   exact hX
 
-theorem isPoly_gmul {a b : GTerm TSig} (ha : IsPoly S a) (hb : IsPoly S b) :
-    IsPoly S (gmul S.add S.neg S.zero a b) := by
+theorem isPoly_gmul {a b : GTerm TSig} (ha : IsPoly S nm a) (hb : IsPoly S nm b) :
+    IsPoly S nm (gmul S.add S.neg S.zero a b) := by
   refine isPoly_gNF (fun m hm => ?_)
   rcases DHGroup.inBag_gadd hm with h | h
   · exact ha.monos m h
   · exact hb.monos m h
 
-theorem isPoly_ginv {a : GTerm TSig} (ha : IsPoly S a) : IsPoly S (ginv S.add S.neg S.zero a) :=
+theorem isPoly_ginv {a : GTerm TSig} (ha : IsPoly S nm a) :
+    IsPoly S nm (ginv S.add S.neg S.zero a) :=
   isPoly_gNF (fun m hm => ha.monos m (Or.symm hm))
 
-theorem isPoly_rmul {a b : GTerm TSig} (ha : IsPoly S a) (hb : IsPoly S b) :
-    IsPoly S (rmul S a b) :=
+theorem isPoly_rmul {a b : GTerm TSig} (ha : IsPoly S nm a) (hb : IsPoly S nm b) :
+    IsPoly S nm (rmul S a b) :=
   isPoly_gNF (isMono_bagMul ha.monos hb.monos)
 
 /-- A ring atom is a polynomial normal form: the one monomial of itself. -/
-theorem isPoly_rAtom {v : GTerm TSig} (hv : IsRAtom S v) : IsPoly S v :=
+theorem isPoly_rAtom {v : GTerm TSig} (hv : IsRAtom S nm v) : IsPoly S nm v :=
   ⟨([v], []), DHGroup.reduced_of_sorted_nil (by simp [Sorted]),
     fun m hm => by
       rcases hm with hm | hm
@@ -386,11 +402,11 @@ theorem isPoly_rAtom {v : GTerm TSig} (hv : IsRAtom S v) : IsPoly S v :=
       · simp at hm,
     rfl⟩
 
-theorem isPoly_zero : IsPoly S (.func S.zero []) :=
+theorem isPoly_zero : IsPoly S nm (.func S.zero []) :=
   ⟨([], []), { sorted₁ := sorted_nil, sorted₂ := sorted_nil, disjoint := fun _ => Or.inl rfl },
     fun m hm => by simp [InBag] at hm, rfl⟩
 
-theorem isPoly_one : IsPoly S (.func S.one []) :=
+theorem isPoly_one : IsPoly S nm (.func S.one []) :=
   ⟨([.func S.one []], []), DHGroup.reduced_of_sorted_nil (by simp [Sorted]),
     fun m hm => by
       rcases hm with hm | hm
@@ -398,13 +414,50 @@ theorem isPoly_one : IsPoly S (.func S.one []) :=
       · simp at hm,
     rfl⟩
 
+/-- A polynomial normal form is a monomial, or neither a binary `mult` nor `one`: `zero`, a sum,
+or a negated sum. -/
+theorem IsPoly.mono_or_atom {t : GTerm TSig} (h : IsPoly S nm t) :
+    IsMono S nm t ∨ ACU.IsAtom S.mult S.one t := by
+  obtain ⟨⟨P, Q⟩, _, hX, rfl⟩ := h
+  have hP : ∀ v ∈ P, IsGAtom S.add S.neg S.zero v := fun v hv => (hX v (Or.inl hv)).gatom
+  have hneq : ∀ {u : GTerm TSig}, (∃ a b, u = .func S.add [a, b]) ∨ (∃ a, u = .func S.neg [a]) ∨
+      u = .func S.zero [] → ACU.IsAtom S.mult S.one u := by
+    rintro u (⟨a, b, rfl⟩ | ⟨a, rfl⟩ | rfl)
+    · exact ⟨Spine.not_expApp_func _ _ _ (by simp [S.add_ne_mult]), by simp [S.add_ne_one]⟩
+    · exact ⟨Spine.not_expApp_of_len (by simp), by simp [S.neg_ne_one]⟩
+    · exact ⟨Spine.not_expApp_of_len (by simp), by simp [S.zero_ne_one]⟩
+  rw [DHGroup.genc_def]
+  match hL : DHGroup.gList S.add S.neg S.zero P Q with
+  | [] => exact Or.inr (hneq (Or.inr (Or.inr rfl)))
+  | [c] =>
+      show IsMono S nm c ∨ ACU.IsAtom S.mult S.one c
+      match Q, hL with
+      | [], hL =>
+          rw [DHGroup.gList_nil] at hL
+          exact Or.inl (hX c (Or.inl (by rw [hL]; simp)))
+      | q :: qs, hL =>
+          rw [DHGroup.gList_cons] at hL
+          have hlen := sortedInsert_length (.func S.neg [encode S.add S.zero (q :: qs)]) P
+          rw [hL] at hlen
+          match P, hlen, hL with
+          | [], _, hL =>
+              simp only [sortedInsert_nil, List.cons.injEq, and_true] at hL
+              exact Or.inr (hneq (Or.inr (Or.inl ⟨_, hL.symm⟩)))
+          | _ :: _, hlen, _ => simp at hlen
+  | c :: d :: ds =>
+      refine Or.inr (hneq (Or.inl ?_))
+      show ∃ a b, Spine.rebuild S.add c (d :: ds) = _
+      rw [show d :: ds = (d :: ds).dropLast ++ [(d :: ds).getLast (by simp)] from
+        (List.dropLast_append_getLast (by simp)).symm, Spine.rebuild_append_one]
+      exact ⟨_, _, rfl⟩
+
 /-- **The monomial criterion**: the `mult`-comb of a sorted list of ring atoms is canonical. -/
-theorem canon_encode_mono : ∀ {L : List (GTerm TSig)}, Sorted L → (∀ v ∈ L, IsRAtom S v) →
-    Canon (top S) (encode S.mult S.one L)
-  | [], _, _ => canon_func.mpr ⟨by simp, rfl⟩
+theorem canon_encode_mono (h : RingOps S nm) : ∀ {L : List (GTerm TSig)}, Sorted L →
+    (∀ v ∈ L, IsRAtom S nm v) → Canon nm (encode S.mult S.one L)
+  | [], _, _ => canon_func.mpr ⟨by simp, h.one⟩
   | c :: cs, hs, hl => by
-      have key : ∀ m : List (GTerm TSig), Sorted (c :: m) → (∀ v ∈ c :: m, IsRAtom S v) →
-          Canon (top S) (Spine.rebuild S.mult c m) := by
+      have key : ∀ m : List (GTerm TSig), Sorted (c :: m) → (∀ v ∈ c :: m, IsRAtom S nm v) →
+          Canon nm (Spine.rebuild S.mult c m) := by
         intro m
         induction m using Spine.snocRec with
         | nil => intro _ hm; exact (hm c (by simp)).1
@@ -413,16 +466,16 @@ theorem canon_encode_mono : ∀ {L : List (GTerm TSig)}, Sorted L → (∀ v ∈
             have hs' := (sorted_append_one (l := c :: m) (a := a)).mp hs
             have hsub : (c :: m).Sublist (c :: (m ++ [a])) :=
               (List.sublist_append_left m [a]).cons_cons c
-            have hm' : ∀ v ∈ c :: m, IsRAtom S v := fun v hv => hm v (hsub.subset hv)
+            have hm' : ∀ v ∈ c :: m, IsRAtom S nm v := fun v hv => hm v (hsub.subset hv)
             have hca := hm a (by simp)
-            have hmono : IsMono S (Spine.rebuild S.mult c m) := ⟨c :: m, hs'.1, hm', rfl⟩
+            have hmono : IsMono S nm (Spine.rebuild S.mult c m) := ⟨c :: m, hs'.1, hm', rfl⟩
             rw [Spine.rebuild_append_one, canon_func]
             refine ⟨?_, ?_⟩
             · intro q hq
               rcases List.mem_cons.mp hq with h' | h'
               · rw [h']; exact ih hs'.1 hm'
               · rw [List.mem_singleton.mp h']; exact hca.1
-            · rw [top_mult, rmul, DHGroup.gflat_atom hmono.gatom, DHGroup.gflat_atom hca.2.1]
+            · rw [h.mult, rmul, DHGroup.gflat_atom hmono.gatom, DHGroup.gflat_atom hca.2.1]
               have hprod : mulN S.mult S.one (Spine.rebuild S.mult c m) a =
                   GTerm.func S.mult [Spine.rebuild S.mult c m, a] := by
                 unfold DHMonoid.mulN
@@ -438,16 +491,46 @@ theorem canon_encode_mono : ∀ {L : List (GTerm TSig)}, Sorted L → (∀ v ∈
               rfl
       exact key cs hs hl
 
-/-- **Polynomial normal forms are canonical**: every node is a fixed point of `top`. -/
-theorem canon_of_isPoly {t : GTerm TSig} (h : IsPoly S t) : Canon (top S) t := by
-  obtain ⟨X, hr, hX, rfl⟩ := h
-  refine canon_genc (top_add S) (top_neg S) (top_nil S S.zero) hr (fun v hv => ⟨?_, (hX v hv).gatom⟩)
+/-- **Polynomial normal forms are canonical**: every node is a fixed point of the constructor. -/
+theorem canon_of_isPoly (h : RingOps S nm) {t : GTerm TSig} (ht : IsPoly S nm t) : Canon nm t := by
+  obtain ⟨X, hr, hX, rfl⟩ := ht
+  refine canon_genc h.add h.neg h.zero hr (fun v hv => ⟨?_, (hX v hv).gatom⟩)
   obtain ⟨L, hs, hL, rfl⟩ := hX v hv
-  exact canon_encode_mono hs hL
+  exact canon_encode_mono h hs hL
+
+/-- **Canonical terms are polynomial normal forms**, for every constructor that computes the ring's
+operations: a canonical node of a ring symbol is the operation's result on polynomial normal forms,
+and any other canonical term is a ring atom. -/
+theorem isPoly_of_canon (h : RingOps S nm) {t : GTerm TSig} (ht : Canon nm t) : IsPoly S nm t := by
+  induction t using GTerm.inductionOn with
+  | fresh n => exact isPoly_rAtom ⟨ht, DHGroup.isGAtom_fresh n, ACU.isAtom_fresh n⟩
+  | const s => exact isPoly_rAtom ⟨ht, DHGroup.isGAtom_const s, ACU.isAtom_const s⟩
+  | func f args ih =>
+      have hp : ∀ a ∈ args, IsPoly S nm a := fun a ha => ih a ha (canon_args ht a ha)
+      have hfix := (canon_func.mp ht).2
+      by_cases h₁ : (f = S.add ∨ f = S.mult) ∧ args.length = 2
+      · obtain ⟨hf, hl⟩ := h₁
+        match args, hl, hp, hfix with
+        | [a, b], _, hp, hfix =>
+            rcases hf with rfl | rfl
+            · rw [← hfix, h.add]; exact isPoly_gmul (hp a (by simp)) (hp b (by simp))
+            · rw [← hfix, h.mult]; exact isPoly_rmul (hp a (by simp)) (hp b (by simp))
+      by_cases h₂ : f = S.neg ∧ args.length = 1
+      · obtain ⟨rfl, hl⟩ := h₂
+        match args, hl, hp, hfix with
+        | [a], _, hp, hfix => rw [← hfix, h.neg]; exact isPoly_ginv (hp a (by simp))
+      by_cases hz : f = S.zero ∧ args = []
+      · obtain ⟨rfl, rfl⟩ := hz; exact isPoly_zero
+      by_cases ho : f = S.one ∧ args = []
+      · obtain ⟨rfl, rfl⟩ := ho; exact isPoly_one
+      exact isPoly_rAtom ⟨ht, DHGroup.isGAtom_func (fun hc => h₁ ⟨Or.inl hc.1, hc.2⟩) h₂ hz,
+        ACU.isAtom_func (fun hc => h₁ ⟨Or.inr hc.1, hc.2⟩) ho⟩
+
+/-! ### The ring's own constructor -/
 
 /-- **`top` maps polynomial normal forms to polynomial normal forms.** -/
-theorem isPoly_top (f : TSig.FunSym) (args : List (GTerm TSig)) (h : ∀ a ∈ args, IsPoly S a) :
-    IsPoly S (top S f args) := by
+theorem isPoly_top (f : TSig.FunSym) (args : List (GTerm TSig))
+    (h : ∀ a ∈ args, IsPoly S (top S) a) : IsPoly S (top S) (top S f args) := by
   by_cases h₁ : (f = S.add ∨ f = S.mult) ∧ args.length = 2
   · obtain ⟨hf, hl⟩ := h₁
     match args, hl, h with
@@ -465,12 +548,13 @@ theorem isPoly_top (f : TSig.FunSym) (args : List (GTerm TSig)) (h : ∀ a ∈ a
       by_cases ho : f = S.one ∧ args = []
       · obtain ⟨rfl, rfl⟩ := ho; exact isPoly_one
       refine isPoly_rAtom ⟨?_, ?_, ?_⟩
-      · exact canon_func.mpr ⟨fun a ha => canon_of_isPoly (h a ha), top_id S f args h₁ h₂⟩
+      · exact canon_func.mpr ⟨fun a ha => canon_of_isPoly (ringOps_top S) (h a ha),
+          top_id S f args h₁ h₂⟩
       · exact DHGroup.isGAtom_func (fun hc => h₁ ⟨Or.inl hc.1, hc.2⟩) h₂ hz
       · exact ACU.isAtom_func (fun hc => h₁ ⟨Or.inr hc.1, hc.2⟩) ho
 
 /-- **Every normal form is a polynomial normal form.** -/
-theorem isPoly_norm (t : GTerm TSig) : IsPoly S (norm (top S) t) := by
+theorem isPoly_norm (t : GTerm TSig) : IsPoly S (top S) (norm (top S) t) := by
   induction t using GTerm.inductionOn with
   | fresh n =>
       exact isPoly_rAtom ⟨trivial, DHGroup.isGAtom_fresh n, ACU.isAtom_fresh n⟩
@@ -482,18 +566,19 @@ theorem isPoly_norm (t : GTerm TSig) : IsPoly S (norm (top S) t) := by
       obtain ⟨q, hq, rfl⟩ := List.mem_map.mp ha
       exact ih q hq
 
-theorem isPoly_of_isNormalized {t : GTerm TSig} (h : IsNormalized (top S) t) : IsPoly S t :=
+theorem isPoly_of_isNormalized {t : GTerm TSig} (h : IsNormalized (top S) t) :
+    IsPoly S (top S) t :=
   h ▸ isPoly_norm t
 
 /-- **`NormalizerCert.output_normal`**. -/
 theorem top_output_normal :
     ∀ f args, (∀ a ∈ args, IsNormalized (top S) a) → IsNormalized (top S) (top S f args) :=
-  fun f args h => canon_norm_eq (canon_of_isPoly
+  fun f args h => canon_norm_eq (canon_of_isPoly (ringOps_top S)
     (isPoly_top f args (fun a ha => isPoly_of_isNormalized (h a ha))))
 
 /-- Every normal form is canonical. -/
 theorem canon_norm (t : GTerm TSig) : Canon (top S) (norm (top S) t) :=
-  canon_of_isPoly (isPoly_norm t)
+  canon_of_isPoly (ringOps_top S) (isPoly_norm t)
 
 end Poly
 

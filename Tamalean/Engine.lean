@@ -116,6 +116,7 @@ public import Tamalean.Engine.Theory.ClashGated
 public import Tamalean.Engine.Theory.DHGroupNormalize
 public import Tamalean.Engine.Theory.DHGroupShapes
 public import Tamalean.Engine.Theory.DHMonoidNormalize
+public import Tamalean.Engine.Theory.DHRingNormalize
 public import Tamalean.Engine.Theory.DestructorConservative
 public import Tamalean.Engine.Theory.DestructorLayer
 public import Tamalean.Engine.Theory.DestructorMatch
