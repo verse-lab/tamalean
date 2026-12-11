@@ -290,6 +290,10 @@ example : ModuloTheory.Holds registry.textbook
 /-- A registry without requirements: a definition the instances do not see through. -/
 def handRegistry : GRuleRegistry protocolSig := registry
 
+/-- Its equations are the model's: a textbook registry reads the union symbols of its registry's
+equations. -/
+instance : ModuloTheory handRegistry := inferInstanceAs (ModuloTheory registry)
+
 /--
 error: certify: this lemma is stated against the textbook attacker (`registry.textbook`), and the bridge to the split attacker's traces, where `certify` works, does not apply to it: the model has no requirements for it (its registry has no `TextbookRequirements` instance, which the frontend declares for every model that meets them).
 State the lemma over the split attacker's traces (`TraceFormula.Holds registry φ`), and prove it there with `certify`.

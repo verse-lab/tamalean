@@ -65,6 +65,10 @@ variable (Sig : GProtocolSignature)
 abbrev x_id : TermMetaId := ⟨0⟩
 abbrev x {Sig : GProtocolSignature} : Sig.GTermPattern := .metaVar x_id
 
+/-- The second parameter `?1`, of the attacker rules with two variables. -/
+abbrev y_id : TermMetaId := ⟨1⟩
+abbrev y {Sig : GProtocolSignature} : Sig.GTermPattern := .metaVar y_id
+
 /-- `[] --[Fresh(~x)]-> [Fr(~x)]` — freshness generation.  The `isFresh` side condition is
 the sort of Tamarin's `~x`.
 

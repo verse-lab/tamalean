@@ -35,13 +35,15 @@ is `m`, and `(x ⊕ y) ⊕ y` is `x`.  Freshness is the default attacker's `fr`,
 `Fresh` action (`AttackerRules.fr`, `LIMITATIONS.md` §3.1); the only other action is `send`'s `K`,
 the action lemmas read.
 
-**Taking a union apart.**  No application yields a part of a union, so a model over multiset union
-(`builtins: multiset`) gives the attacker one more rule per union symbol: he learns `~s` from
-`~s ++ 'a'`.  The split attacker of Tamarin's implementation has the same rule over `KD`,
-`d_union`, `[!KD(x ++ y)] --> [!KD(x)]` (`multisetIntruderRules`,
-`lib/theory/src/Theory/Tools/IntruderRules.hs`:386-399).  Its premise is matched modulo the
-equations, so `x` is any non-empty proper sub-multiset of a union he knows; the union is
-commutative, so one rule takes out `y` too.
+**Taking a union apart.**  No application yields a part of a union, so the attacker has one more
+rule per union symbol: he learns `~s` from `~s ++ 'a'`.  The union symbols are those the model's
+equations name (`ModuloTheory.unions`): the symbol of the multiset theory
+(`Tamalean.Theories.Multiset.Symbols`) under `builtins: multiset`, none otherwise.  In Tamarin the
+flag `enableMSet` of a signature (`MaudeSig`, `lib/term/src/Term/Maude/Signature.hs`) adds the union
+symbol and its intruder rules, among them `d_union`, `[!KD(x ++ y)] --> [!KD(x)]`
+(`multisetIntruderRules`, `lib/theory/src/Theory/Tools/IntruderRules.hs`:386-399), the same rule
+over `KD`.  Its premise is matched modulo the equations, so `x` is any non-empty proper
+sub-multiset of a union he knows; the union is commutative, so one rule takes out `y` too.
 
 **The layers.**  Lemmas mean what they mean against this attacker, over traces modulo the model's
 equations (`ModuloTheory.Holds registry.textbook φ`).  Below it are the split attacker's traces
@@ -53,7 +55,8 @@ full registry in the names of the code) modulo the equations, as an internal ste
 
 **The textbook registry** of a registry, `registry.textbook`, has the registry's protocol rules
 (the rules of role `protocol`) after these rules, over the registry's theory; its statements are
-about the registry's equations (the `ModuloTheory` instance below).  It is a registry like any
+about the registry's equations, and its union symbols are theirs (the `ModuloTheory` instance
+below).  It reads nothing else of the registry: not its attacker's rules.  It is a registry like any
 other: its traces are taken by the same semantics, so an application concludes the normal form of
 the application.  That it has the same lemmas as the full registry for every closed formula
 without `KU` actions whose time quantifiers are guarded is `Bridge.lean`.
@@ -233,19 +236,59 @@ theorem applyRule_valid (f : Sig.FunSym) : (applyRule Sig f).valid .attacker = t
 def apply (f : Sig.FunSym) : GLawfulProtocolRule Sig :=
   { rule := applyRule Sig f, role := .attacker, valid := applyRule_valid Sig f }
 
-/-- **The textbook attacker's rules**: `fr`, `recv`, `send`, `pub`, `fresh`, and the rule that
-applies each function symbol. -/
-def rules : List (GLawfulProtocolRule Sig) :=
+open AttackerRules in
+/-- **The rule that takes a union apart**, at the union `S.mun` of the multiset theory:
+`[K(x ++ y)] --> [K(x)]`, the counterpart over `K` of the split attacker's `d_union`,
+`[!KD(x ++ y)] --> [!KD(x)]`.  Silent. -/
+def takeApart (S : Theories.Multiset.Symbols Sig.toGTermSignature) : GLawfulProtocolRule Sig where
+  rule :=
+    { name := s!"take_apart_{Sig.funName S.mun}"
+      params := [x_id, y_id]
+      premises := [know Sig (.func S.mun [x, y])]
+      actions := []
+      conclusions := [know Sig x] }
+  role := .attacker
+  valid := by
+    simp [GProtocolRule.valid, GProtocolRule.wellScoped, GProtocolRule.metas,
+      GProtocolRule.wellFormed, know, S.arity]
+
+/-- **The textbook attacker's rules**, for the union symbols `unions` of the model's equations:
+`fr`, `recv`, `send`, `pub`, `fresh`, the rule that applies each function symbol, and the rule
+that takes each union apart. -/
+def rules (unions : List (Theories.Multiset.Symbols Sig.toGTermSignature)) :
+    List (GLawfulProtocolRule Sig) :=
   [AttackerRules.fr Sig, recv Sig, send Sig, pub Sig, fresh Sig] ++
-    Sig.funSymbols.map (apply Sig)
+    Sig.funSymbols.map (apply Sig) ++ unions.map (takeApart Sig)
 
-theorem apply_mem_rules (f : Sig.FunSym) : apply Sig f ∈ rules Sig :=
-  List.mem_append_right _ (List.mem_map.mpr ⟨f, Sig.funSymbols_complete f, rfl⟩)
+variable {unions : List (Theories.Multiset.Symbols Sig.toGTermSignature)}
 
+theorem apply_mem_rules (f : Sig.FunSym) : apply Sig f ∈ rules Sig unions :=
+  List.mem_append_left _
+    (List.mem_append_right _ (List.mem_map.mpr ⟨f, Sig.funSymbols_complete f, rfl⟩))
+
+theorem takeApart_mem_rules {S : Theories.Multiset.Symbols Sig.toGTermSignature} (hS : S ∈ unions) :
+    takeApart Sig S ∈ rules Sig unions :=
+  List.mem_append_right _ (List.mem_map.mpr ⟨S, hS, rfl⟩)
+
+/-- A rule of the textbook attacker takes no union apart (it is one of `rules Sig []`), or takes
+one of the unions apart. -/
 theorem mem_rules {lr : GLawfulProtocolRule Sig} :
-    lr ∈ rules Sig ↔ lr = AttackerRules.fr Sig ∨ lr = recv Sig ∨ lr = send Sig ∨ lr = pub Sig ∨
-      lr = fresh Sig ∨ ∃ f, lr = apply Sig f := by
-  simp only [rules, List.mem_append, List.mem_cons, List.not_mem_nil, or_false, List.mem_map]
+    lr ∈ rules Sig unions ↔ lr ∈ rules Sig [] ∨ ∃ S ∈ unions, lr = takeApart Sig S := by
+  simp only [rules, List.mem_append, List.map_nil, List.not_mem_nil, or_false, List.mem_map]
+  constructor
+  · rintro (h | ⟨S, hS, rfl⟩)
+    · exact .inl h
+    · exact .inr ⟨S, hS, rfl⟩
+  · rintro (h | ⟨S, hS, rfl⟩)
+    · exact .inl h
+    · exact .inr ⟨S, hS, rfl⟩
+
+/-- The rules of the textbook attacker that take no union apart. -/
+theorem mem_rules_nil {lr : GLawfulProtocolRule Sig} :
+    lr ∈ rules Sig [] ↔ lr = AttackerRules.fr Sig ∨ lr = recv Sig ∨ lr = send Sig ∨
+      lr = pub Sig ∨ lr = fresh Sig ∨ ∃ f, lr = apply Sig f := by
+  simp only [rules, List.map_nil, List.append_nil, List.mem_append, List.mem_cons,
+    List.not_mem_nil, or_false, List.mem_map]
   constructor
   · rintro (h | ⟨f, -, rfl⟩)
     · rcases h with h | h | h | h | h <;> simp [h]
@@ -257,27 +300,6 @@ theorem mem_rules {lr : GLawfulProtocolRule Sig} :
     · exact .inl (.inr (.inr (.inr (.inl h))))
     · exact .inl (.inr (.inr (.inr (.inr h))))
     · exact .inr ⟨f, Sig.funSymbols_complete f, rfl⟩
-
-/-! ## Taking a union apart -/
-
-/-- **The rule that takes a union apart**, at the union symbol `u`: `[K(x ++ y)] --> [K(x)]`, the
-counterpart over `K` of the split attacker's `d_union`, `[!KD(x ++ y)] --> [!KD(x)]`.  Silent. -/
-def takeApartRule (u : Sig.FunSym) : GProtocolRule Sig :=
-  { name := s!"take_apart_{Sig.funName u}"
-    params := [⟨0⟩, ⟨1⟩]
-    premises := [know Sig (.func u [.metaVar ⟨0⟩, .metaVar ⟨1⟩])]
-    actions := []
-    conclusions := [know Sig (.metaVar ⟨0⟩)]
-    sideConditions := [] }
-
-theorem takeApartRule_valid (u : Sig.FunSym) (har : Sig.funArity u = 2) :
-    (takeApartRule Sig u).valid .attacker = true := by
-  simp [GProtocolRule.valid, GProtocolRule.wellScoped, GProtocolRule.metas, takeApartRule, know,
-    GProtocolRule.wellFormed, har]
-
-/-- The rule that takes a union apart, as a rule of the attacker. -/
-def takeApart (u : Sig.FunSym) (har : Sig.funArity u = 2) : GLawfulProtocolRule Sig :=
-  { rule := takeApartRule Sig u, role := .attacker, valid := takeApartRule_valid Sig u har }
 
 variable {Sig}
 
@@ -321,75 +343,50 @@ theorem mem_protocolRules {registry : GRuleRegistry Sig} {lr : GLawfulProtocolRu
     lr ∈ registry.protocolRules ↔ lr ∈ registry.rules ∧ lr.role = .protocol := by
   simp [protocolRules]
 
-/-- **The union symbols of a registry**: those at which its attacker has the union deconstruction,
-the symbol of `builtins: multiset`. -/
-def unionSymbols (registry : GRuleRegistry Sig) : List Sig.FunSym :=
-  registry.rules.filterMap TextbookAttacker.unionOf?
-
-theorem mem_unionSymbols {registry : GRuleRegistry Sig} {u : Sig.FunSym} :
-    u ∈ registry.unionSymbols ↔
-      ∃ lr ∈ registry.rules, lr.rule = AttackerRules.kdUnionRule Sig u := by
-  simp only [unionSymbols, List.mem_filterMap]
-  constructor
-  · rintro ⟨lr, hlr, h⟩
-    exact ⟨lr, hlr, TextbookAttacker.unionOf?_spec h⟩
-  · rintro ⟨lr, hlr, h⟩
-    exact ⟨lr, hlr, TextbookAttacker.unionOf?_of_rule h⟩
-
-/-- **The rules that take a union apart**: one for each binary union symbol of the registry. -/
-def takeApartRules (registry : GRuleRegistry Sig) : List (GLawfulProtocolRule Sig) :=
-  registry.unionSymbols.filterMap fun u =>
-    if h : Sig.funArity u = 2 then some (TextbookAttacker.takeApart Sig u h) else none
-
-theorem mem_takeApartRules {registry : GRuleRegistry Sig} {lr : GLawfulProtocolRule Sig} :
-    lr ∈ registry.takeApartRules ↔
-      ∃ u ∈ registry.unionSymbols, ∃ har, lr = TextbookAttacker.takeApart Sig u har := by
-  simp only [takeApartRules, List.mem_filterMap]
-  constructor
-  · rintro ⟨u, hu, h⟩
-    split at h
-    · exact ⟨u, hu, ‹_›, (Option.some.inj h).symm⟩
-    · cases h
-  · rintro ⟨u, hu, har, rfl⟩
-    exact ⟨u, hu, by simp [har]⟩
-
-/-- **The textbook registry**: the textbook attacker's rules (`TextbookAttacker.rules`), the
-rules that take the registry's unions apart, then the registry's protocol rules, over the
-registry's theory.  Its attacker applies every function symbol, so its flag `constructorOnly` is
-`false`. -/
-def textbook (registry : GRuleRegistry Sig) : GRuleRegistry Sig where
-  rules := TextbookAttacker.rules Sig ++ registry.takeApartRules ++ registry.protocolRules
+/-- **The textbook registry**: the textbook attacker's rules (`TextbookAttacker.rules`) for the
+union symbols of the registry's equations (`ModuloTheory.unions`), then the registry's protocol
+rules, over the registry's theory.  Its attacker applies every function symbol, so its flag
+`constructorOnly` is `false`. -/
+def textbook (registry : GRuleRegistry Sig) [ModuloTheory registry] : GRuleRegistry Sig where
+  rules := TextbookAttacker.rules Sig (ModuloTheory.unions registry) ++ registry.protocolRules
   theory := registry.theory
   constructorOnly := false
   constructorOnly_sound := fun h => absurd h Bool.false_ne_true
 
-variable (registry : GRuleRegistry Sig)
+variable (registry : GRuleRegistry Sig) [ModuloTheory registry]
 
 @[simp] theorem textbook_rules :
     registry.textbook.rules =
-      TextbookAttacker.rules Sig ++ registry.takeApartRules ++ registry.protocolRules := rfl
+      TextbookAttacker.rules Sig (ModuloTheory.unions registry) ++ registry.protocolRules := rfl
 
 @[simp] theorem textbook_theory : registry.textbook.theory = registry.theory := rfl
 
+/-- A rule of the textbook registry is a rule of the textbook attacker that takes no union apart,
+the rule that takes a union of the equations apart, or a protocol rule of the registry. -/
 theorem mem_textbook {lr : GLawfulProtocolRule Sig} :
     lr ∈ registry.textbook.rules ↔
-      lr ∈ TextbookAttacker.rules Sig ∨ lr ∈ registry.takeApartRules ∨
+      lr ∈ TextbookAttacker.rules Sig [] ∨
+        (∃ S ∈ ModuloTheory.unions registry, lr = TextbookAttacker.takeApart Sig S) ∨
         (lr ∈ registry.rules ∧ lr.role = .protocol) := by
-  rw [textbook_rules, List.mem_append, List.mem_append, mem_protocolRules, or_assoc]
+  rw [textbook_rules, List.mem_append,
+    TextbookAttacker.mem_rules Sig (unions := ModuloTheory.unions registry), mem_protocolRules,
+    or_assoc]
 
 theorem apply_mem_textbook (f : Sig.FunSym) :
     TextbookAttacker.apply Sig f ∈ registry.textbook.rules :=
-  List.mem_append_left _ (List.mem_append_left _ (TextbookAttacker.apply_mem_rules Sig f))
+  List.mem_append_left _ (TextbookAttacker.apply_mem_rules Sig f)
 
-theorem takeApart_mem_textbook {u : Sig.FunSym} (hu : u ∈ registry.unionSymbols)
-    (har : Sig.funArity u = 2) : TextbookAttacker.takeApart Sig u har ∈ registry.textbook.rules :=
-  List.mem_append_left _ (List.mem_append_right _ (mem_takeApartRules.mpr ⟨u, hu, har, rfl⟩))
+theorem takeApart_mem_textbook {S : Tamalean.Theories.Multiset.Symbols Sig.toGTermSignature}
+    (hS : S ∈ ModuloTheory.unions registry) :
+    TextbookAttacker.takeApart Sig S ∈ registry.textbook.rules :=
+  List.mem_append_left _ (TextbookAttacker.takeApart_mem_rules Sig hS)
 
 theorem attacker_mem_textbook {lr : GLawfulProtocolRule Sig}
     (h : lr = AttackerRules.fr Sig ∨ lr = TextbookAttacker.recv Sig ∨
       lr = TextbookAttacker.send Sig ∨ lr = TextbookAttacker.pub Sig ∨
       lr = TextbookAttacker.fresh Sig) : lr ∈ registry.textbook.rules := by
-  refine List.mem_append_left _ (List.mem_append_left _ ((TextbookAttacker.mem_rules Sig).mpr ?_))
+  refine List.mem_append_left _
+    ((TextbookAttacker.mem_rules Sig).mpr (.inl ((TextbookAttacker.mem_rules_nil Sig).mpr ?_)))
   rcases h with h | h | h | h | h
   · exact .inl h
   · exact .inr (.inl h)
@@ -407,16 +404,35 @@ end GRuleRegistry
 
 variable {Sig : GProtocolSignature}
 
-/-- **The textbook registry's equations are the registry's.** -/
+/-- **The textbook registry's equations are the registry's**, with the same union symbols. -/
 instance (registry : GRuleRegistry Sig) [M : ModuloTheory registry] :
     ModuloTheory registry.textbook where
   equations := M.equations
   faithful := M.faithful
   fresh_fixed := M.fresh_fixed
   const_fixed := M.const_fixed
+  unions := M.unions
 
 @[simp] theorem ModuloTheory.equations_textbook (registry : GRuleRegistry Sig)
     [ModuloTheory registry] :
     ModuloTheory.equations registry.textbook = ModuloTheory.equations registry := rfl
+
+/-- **The union symbols of a registry's equations**, as symbols: the union `mun` of each record
+(`ModuloTheory.unions`). -/
+def ModuloTheory.unionSymbols (registry : GRuleRegistry Sig) [ModuloTheory registry] :
+    List Sig.FunSym :=
+  (ModuloTheory.unions registry).map (·.mun)
+
+theorem ModuloTheory.mem_unionSymbols {registry : GRuleRegistry Sig} [ModuloTheory registry]
+    {u : Sig.FunSym} :
+    u ∈ ModuloTheory.unionSymbols registry ↔ ∃ S ∈ ModuloTheory.unions registry, S.mun = u :=
+  List.mem_map
+
+/-- A union symbol of the equations is binary. -/
+theorem ModuloTheory.arity_of_mem_unionSymbols {registry : GRuleRegistry Sig}
+    [ModuloTheory registry] {u : Sig.FunSym} (hu : u ∈ ModuloTheory.unionSymbols registry) :
+    Sig.funArity u = 2 := by
+  obtain ⟨S, -, rfl⟩ := ModuloTheory.mem_unionSymbols.mp hu
+  exact S.arity
 
 end Tamalean.Core
