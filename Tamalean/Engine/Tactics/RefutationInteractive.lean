@@ -1895,23 +1895,16 @@ def rstepCore (rStx : Syntax) (usingStx? : Option Syntax) : TacticM Unit := do
     replaceMainGoal (CaseOutcome.goals (← applyReductionCore g sig registry dt ctx htr hfu
       rExpr (← stepData "rstep" registry using?)))
 
-private unsafe def evalAnyTraceHintImpl (e : Expr) : MetaM (Option (NamedCloser × List Nat)) := do
-  evalExpr (Option (NamedCloser × List Nat))
-    (← mkAppM ``Option #[← mkAppM ``Prod #[mkConst ``NamedCloser,
-      ← mkAppM ``List #[mkConst ``Nat]]]) e
-
-@[implemented_by evalAnyTraceHintImpl]
-private def evalAnyTraceHint (_e : Expr) : MetaM (Option (NamedCloser × List Nat)) :=
-  return none
-
 /-- **Close a leaf stated without the trace's hypotheses** `g : CtxRealized registry dt ctx →
 False` by a reflected closer that is sound on every trace (`NamedCloser.anyTrace`): the first, in
 the oracle's order, that closes the leaf, on the constraints it needs (`Search.anyTraceHint`,
-compiled, with the data of no criteria), through `NamedCloser.closes_anyTrace`.  The kernel
-evaluates the closer on those constraints. -/
+compiled, with the data of no criteria, as the plan of one leaf `Search.anyTraceClosingData`
+gives), through `NamedCloser.closes_anyTrace`.  The kernel evaluates the closer on those
+constraints. -/
 private def rcloseAnyTrace (g : MVarId) (sig registry dt ctx : Expr) : TacticM Unit := do
   let A ← checkerArgs sig registry none
-  let some (c, keep) ← evalAnyTraceHint (← mkAppM ``Search.anyTraceHint #[registry, A.D, ctx])
+  let .ok (some { plan := .leaf (.closer c keep), .. }) ← evalClosing
+      (← mkAppM ``Search.anyTraceClosingData #[registry, A.D, ctx])
     | throwError "rclose: no closer of the checker closes the current context{indentExpr ctx}\n\
         (without the trace's hypotheses in scope, `rclose` tries the closers that are sound on \
         every trace)"

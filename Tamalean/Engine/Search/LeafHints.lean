@@ -163,8 +163,8 @@ needs (`closerPositions`).  `none`: the search does not judge the leaf closed. -
   | none => none
 
 /-- **The oracle on a leaf stated without the trace's hypotheses**: `leafHint` among the closers
-that are sound on every trace (`NamedCloser.anyTrace`), for `rclose` on such a leaf.  The search
-does not call it. -/
+that are sound on every trace (`NamedCloser.anyTrace`), for `rclose` on such a leaf
+(`anyTraceClosingData`).  The search does not call it. -/
 @[expose] def anyTraceHint (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig) :
     Option (NamedCloser × List Nat) :=
   match ((closerOrder D).filter NamedCloser.anyTrace).find? (·.check registry D ctx) with
@@ -539,6 +539,16 @@ leaves (`leafPlanData`): what `close_suffix` and `saturate` ask. -/
       match leafPlanData registry D ctx p with
       | .ok d => .ok (some d)
       | .error e => .error s!"the closing plan: {e}"
+
+/-- **The plan that closes a leaf stated without the trace's hypotheses at once**, if there is
+one: a plan of one leaf, hinted to the closer `anyTraceHint` picks on the constraints it needs,
+as `leafPlanData` gives that plan.  `none`: no closer that is sound on every trace closes it.
+What `rclose` asks on such a leaf, in the type of `closingPlanData`'s answer. -/
+@[expose] def anyTraceClosingData (registry : GRuleRegistry Sig)
+    (D : CriteriaData Sig) (ctx : Ctx Sig) : Except String (Option LeafPlanData) :=
+  .ok ((anyTraceHint registry D ctx).map fun (c, keep) =>
+    { plan := .leaf (.closer c keep), leaves := [], reasons := [], keep := [], closers := [c]
+      nodes := 1 })
 
 /-- Every leaf of `leafPlanOf`'s plan, in its order, with its hint and the closer that judged it
 closed: the part of it the closer reads (`leafKeep`), encoded; or why there are none.  For the
