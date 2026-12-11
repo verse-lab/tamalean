@@ -859,9 +859,13 @@ formula where it is in scope; none names restrictions.
 **`[reuse]` and `[sources]`.** A lemma proved under restrictions `Rs` is reused only where the
 statement's restrictions contain `Rs` as written (`ModuloTheory.HoldsUnder.reuse`), by `certify` and
 `certify_all_traces` before they enter it; `reuse`, `reuse_nonredundant` and `certify_leaf` refuse
-it. A file's `[reuse]` lemmas are reused automatically only in a theory with restrictions, without a
+it. A file's `[reuse]` lemmas are reused automatically, as in Tamarin, in every theory: without a
 `with` clause, and where a theorem of the same file proves them; otherwise list them with `with`.
-`[sources]` lemmas are not reused: source tables play their part (§2).
+Under restrictions such a lemma is added to the statement's restrictions; without, it is seeded
+as `with [ReusableLemma.ofTextbook …]` seeds it. A lemma's `hide_lemma=l` leaves `l` out
+(`hide_lemma=ALL` every lemma), and the proof of a `[sources]` lemma reuses only `[sources]`
+lemmas, as in Tamarin. A `[sources]` lemma without `reuse` is not reused: source tables play its
+part (§2).
 
 ## 6. Refutation plans and automation
 

@@ -3739,11 +3739,11 @@ partial def enterReusedUnder (tactic : String) (g : MVarId) (h : Expr) : MetaM M
   g.assign pf
   return g'.mvarId!
 
-/-- **The `[reuse]` lemmas a `.spthy` theory with restrictions lists before the goal's lemma**
+/-- **The `[reuse]` lemmas a `.spthy` theory lists before the goal's lemma**
 (`NAME.Lemmas.l.reused`, for a goal `NAME.Lemmas.l` or its negation, as written), each proved by a
-theorem of this file: those proofs.  A `[reuse]` lemma no theorem of the file proves is not
-reused, with a note. -/
-def autoReused (tactic : String) (t : Expr) : MetaM (Array Expr) := do
+theorem of this file: those theorems.  A `[reuse]` lemma no theorem of the file proves is not
+reused, with a note (with `note`). -/
+def autoReusedNames (tactic : String) (t : Expr) (note := true) : MetaM (Array Name) := do
   let t ← instantiateMVars t
   let t := if t.isAppOfArity ``Not 1 then t.appArg! else t
   let some c := t.getAppFn.constName? | return #[]
@@ -3760,10 +3760,44 @@ def autoReused (tactic : String) (t : Expr) : MetaM (Array Expr) := do
         | .thmInfo i => if i.type == mkConst pc then some n else none
         | _ => none) (none : Option Name)
     match proof? with
-    | some n => out := out.push (mkConst n)
-    | none => logInfo m!"{tactic}: the `[reuse]` lemma `{pc}` is not reused: no theorem of this \
-        file proves it"
+    | some n => out := out.push n
+    | none => if note then logInfo m!"{tactic}: the `[reuse]` lemma `{pc}` is not reused: no \
+        theorem of this file proves it"
   return out
+
+/-- Whether the theorem `n` proves a lemma under restrictions (`ModuloTheory.HoldsUnder`, its
+statement unfolded): `certify` adds such a lemma to the goal's restrictions, and seeds the others
+(`autoSeedClause`). -/
+def provesUnder (n : Name) : MetaM Bool := do
+  let some ci := (← getEnv).find? n | return false
+  return (← exposeHead [`Tamalean.Core.ModuloTheory.HoldsUnder] ci.type).isAppOf
+    `Tamalean.Core.ModuloTheory.HoldsUnder
+
+/-- The proofs of the `[reuse]` lemmas before the goal's lemma that are proved under restrictions
+(`autoReusedNames`): `certify` adds them to the goal's restrictions. -/
+def autoReused (tactic : String) (t : Expr) : MetaM (Array Expr) := do
+  let ns ← autoReusedNames tactic t
+  return (← ns.filterM provesUnder).map mkConst
+
+/-- **The `with` clause of the `[reuse]` lemmas of a theory without restrictions**: for a goal
+`NAME.Lemmas.l` (or its negation) without a `with` clause, the registry's `DefaultLemmas`
+followed by each `[reuse]` lemma before `l` that a theorem of this file proves against the
+textbook attacker (`autoReusedNames`), ready to be seeded (`ReusableLemma.ofTextbook`), as a
+`with` clause would list them; `none` where there is none, or where the goal has a `with`
+clause, which keeps its meaning. -/
+def autoSeedClause (lemmasStx? : Option Syntax) : TacticM (Option Syntax) := do
+  if lemmasStx?.isSome then return none
+  let t ← instantiateMVars (← getMainTarget)
+  let ns ← (← autoReusedNames "certify" t (note := false)).filterM fun n => return !(← provesUnder n)
+  if ns.isEmpty then return none
+  -- the proof library's names, which this module does not import, as global identifiers
+  let ofTextbook := mkCIdent `Tamalean.Core.ReusableLemma.ofTextbook
+  let holds := mkCIdent `Tamalean.Core.ModuloTheory.Holds
+  let textbook := mkCIdent `Tamalean.Core.GRuleRegistry.textbook
+  let defaults := mkCIdent ``DefaultLemmas.lemmas
+  let elems ← ns.mapM fun n =>
+    `($ofTextbook (show $holds ($textbook _) _ from $(mkCIdent n)))
+  return some (← `(List.append $defaults [$elems,*])).raw
 
 /-- **Reuse the lemmas proved under restrictions on the statement**, before `tactic` enters it:
 those of the `with` clause, else of the registry's `DefaultLemmas` and of the `[reuse]` lemmas the
@@ -4197,22 +4231,24 @@ elab_rules : tactic
   | `(tactic| refute $[$fuel]? $[using $srcs]?) => refuteCore (rawOf srcs) (fuelOf fuel)
   | `(tactic| certify $[by_induction%$ind]? $[$fuel]? $[using $srcs]? $[with $ls]?
       $[with_nonredundant $nr]? $[ranked_by $h]?) => do
+      let ls? := (← autoSeedClause (rawOf ls)).orElse fun _ => rawOf ls
       enterReusedLemmas "certify" (rawOf ls)
       if ind.isSome then
-        certifyCore (rawOf srcs) (fuelOf fuel) (rawOf ls) (rawOf h) (byInduction := true)
+        certifyCore (rawOf srcs) (fuelOf fuel) ls? (rawOf h) (byInduction := true)
           (nrLemmasStx? := rawOf nr)
       else do
         let logged ← IO.mkRef #[]
         withScopeWarnings logged <| byPartsSearched "certify" <|
-          certifyPart (rawOf srcs) (fuelOf fuel) (rawOf ls) (rawOf h) (nrLemmasStx? := rawOf nr)
+          certifyPart (rawOf srcs) (fuelOf fuel) ls? (rawOf h) (nrLemmasStx? := rawOf nr)
             (logged? := some logged)
   | `(tactic| certify_leaf $[$fuel]? $[using $srcs]? $[with $ls]? $[with_nonredundant $nr]?) =>
       certifyLeafCore (rawOf srcs) (fuelOf fuel) (rawOf ls) (rawOf nr)
   | `(tactic| certify_all_traces $[by_induction%$ind]? $[$fuel]? $[using $srcs]? $[with $ls]?) => do
+      let ls? := (← autoSeedClause (rawOf ls)).orElse fun _ => rawOf ls
       enterReusedLemmas "certify_all_traces" (rawOf ls)
       if ind.isSome then
-        certifyAllTracesCore (rawOf srcs) (fuelOf fuel) (rawOf ls) (byInduction := true)
+        certifyAllTracesCore (rawOf srcs) (fuelOf fuel) ls? (byInduction := true)
       else byPartsSearched "certify_all_traces" <|
-        certifyAllTracesPart (rawOf srcs) (fuelOf fuel) (rawOf ls)
+        certifyAllTracesPart (rawOf srcs) (fuelOf fuel) ls?
 
 end Tamalean.Core.Refutation.Interactive

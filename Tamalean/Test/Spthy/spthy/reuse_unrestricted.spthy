@@ -1,0 +1,36 @@
+/*
+  A `[reuse]` lemma in a theory without restrictions.  A loop `Loop(k)` starts at `Start` and
+  ends at `Stop`.  `stop_started` needs the helper `loop_started` (every `Step` comes after its
+  `Start`), proved by induction: without it the search chases `Loop` back through `Step` until it runs out of fuel.  Tamarin reuses the
+  helper in the proofs of the lemmas after it, in every theory, unless a lemma hides it
+  (`hide_lemma`); the proof of a `[sources]` lemma reuses only `[sources]` lemmas
+  (Tamalean/Test/Spthy/ReuseUnrestricted.lean).
+*/
+theory ReuseUnrestricted
+begin
+
+rule Start:
+  [ Fr(~k) ] --[ Start(~k) ]-> [ Loop(~k) ]
+
+rule Step:
+  [ Loop(k) ] --[ Step(k) ]-> [ Loop(k) ]
+
+rule Stop:
+  [ Loop(k) ] --[ Stop(k) ]-> [ ]
+
+lemma loop_started [use_induction, reuse]:
+  "All k #i. Step(k) @ #i ==> Ex #j. Start(k) @ #j & #j < #i"
+
+lemma stop_started:
+  "All k #i. Stop(k) @ #i ==> Ex #j. Start(k) @ #j"
+
+lemma stop_started_hidden [hide_lemma=loop_started]:
+  "All k #i. Stop(k) @ #i ==> Ex #j. Start(k) @ #j"
+
+lemma stop_started_all_hidden [hide_lemma=ALL]:
+  "All k #i. Stop(k) @ #i ==> Ex #j. Start(k) @ #j"
+
+lemma stop_sources [sources]:
+  "All k #i. Stop(k) @ #i ==> Ex #j. Start(k) @ #j"
+
+end
