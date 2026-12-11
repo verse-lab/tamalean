@@ -1,0 +1,33 @@
+module
+
+public import Tamalean.Core
+public import Tamalean.Examples.DHModule.Model
+import Tamalean.Theories.DHModule.Swap
+
+/-!
+# The module's law for the swap, on the module's case study
+
+Signed Diffie–Hellman over `diffie-hellman-additive` (`Tamalean/Examples/DHModule/Model.lean`):
+its carrier, the layer of its destructor equations and its ground equation over the module, reads
+its destructor equations, and its only equations at constructors are the module's and the ground
+one (`Tamalean.Theories.DHModule.Swap.destructorNormal_addGround`), with the arguments the frontend
+gives the Diffie–Hellman group's law (`fullAttackerProofs`).
+
+`Swap.lean` is imported privately: it brings Mathlib's `MvPolynomial` notation.
+-/
+
+public section
+
+namespace Tamalean.Test.Theories.DHModuleSwap
+
+open Tamalean.Core
+
+open Tamalean.Examples.DHModule.Dh in
+/-- **The module's case study reads its destructor equations** (`GTheory.DestructorNormal`), the
+law the bridge to the full attacker takes as `DestructorConstructions.Requirements.normal`. -/
+example : registry.theory.DestructorNormal destructors :=
+  Tamalean.Theories.DHModule.Swap.destructorNormal_addGround _ _
+    (by intro f hf; cases f <;> first | rfl | exact absurd hf (by decide)) (by decide) _ _ _
+    (by decide)
+
+end Tamalean.Test.Theories.DHModuleSwap
