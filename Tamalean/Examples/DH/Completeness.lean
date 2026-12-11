@@ -368,7 +368,7 @@ example : equated registry (ctxDefs registry.theory (readCtx rootLeaf))
   refine ⟨by decide +kernel, by decide +kernel, by decide +kernel, fun h => ?_⟩
   have := (h.2.2.2 exponents (by rw [groups_eq]; exact List.mem_singleton_self _)
     (by decide +kernel) (by decide +kernel) (fun i hi => by cases hi; decide +kernel)).2
-    (by decide +kernel) (fun _ _ => ⟨(fun h => by cases h), (fun h => by cases h)⟩)
+    (by decide +kernel)
   revert this
   decide +kernel
 

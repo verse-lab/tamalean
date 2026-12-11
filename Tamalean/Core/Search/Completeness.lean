@@ -2262,9 +2262,9 @@ moves in a group answer (`GroupLeft`, `groupLeft_of_step`, `groupLeft_of_occurs`
   only, so the occurs check does not close it; no longer `?0 = exp('g', ?0)` with
   `exp('g', ?0)` irreducible.  In the orientation the leaf has it, the search's moves in a group
   leave it (`GroupLeft`): no longer `?0 = ?0·?1`, which the search solves for `?1`, nor
-  `?0 = ?0·?0`, which it solves for `?0`, nor two applications as above where the leaf fails no
-  smaller equation; still `?0 = inv(?0)` with `?0` unsorted, whose root, `?0 = one`, the proof
-  does not read, as a side is the root's metavariable. -/
+  `?0 = ?0·?0`, which it solves for `?0`, nor `?0 = inv(?0)` with `?0` unsorted, whose root
+  `?0 = one` is a move, nor two applications as above where the leaf fails no smaller
+  equation. -/
 inductive BaseEquation (registry : GRuleRegistry Sig) (B : Sig.FunSym → Bool) (l : OpenLeaf Sig) :
     Prop where
   | step (p q : Sig.GTermPattern) : Constraint.eqTerm p q ∈ readCtx l.ctx →
@@ -2326,16 +2326,15 @@ left.  Each case is one of these failing:
   or apart, that the search solves for a metavariable of coefficient `±1`, or on which, in a
   torsion-free group, it has a linear move (`GroupLeft`, `groupLeft_of_step`,
   `groupLeft_of_occurs`: `?0·?0 = ~1`, `?0·?0·?2 = ~1` with `?2` sorted fresh, `?0·~1 = ~2`,
-  `?0 = ?0·?0`, `?0·?0 = ~1·~1`), or that has two applications of one symbol with as many
-  arguments, at an argument-wise symbol or both marked irreducible, that the leaf neither keeps
-  apart nor the path has split, which the search splits into equal or apart unless the leaf has
-  every equation of the equal case, one of which then fails and is smaller
+  `?0 = ?0·?0`, `?0·?0 = ~1·~1`, `?0 = inv(?0)`), or that has two applications of one symbol
+  with as many arguments, at an argument-wise symbol or both marked irreducible, that the leaf
+  neither keeps apart nor the path has split, which the search splits into equal or apart unless
+  the leaf has every equation of the equal case, one of which then fails and is smaller
   (`appsSettled_of_noMove`: `pk(?0)·?2·?2 = pk(?1)`).  What stays at a group's heads: no
   unsorted metavariable of coefficient `±1`, no linear move, counts that do not refute the
   equation; two atoms that the path split already and the leaf neither equates nor keeps apart;
-  at an occurs check, two applications as above where the leaf fails a smaller equation; and the
-  root of a side that is the metavariable (`?0 = inv(?0)`, whose root `?0 = one` the search
-  takes and the proof does not read yet).
+  and at an occurs check, two applications as above where the leaf fails a smaller equation; no
+  longer an occurs check whose root is a move (`?0 = inv(?0)`, whose root is `?0 = one`).
 * **`ground`**: a case the moves and closers at the ground heads leave (`GroundResidual`): a side
   the path split already, or a metavariable inside a term at none of the base's heads that the
   search does not split, below a head that is neither argument-wise nor an application the leaf
@@ -2453,9 +2452,9 @@ structure CarrierGaps (registry : GRuleRegistry Sig) : Prop where
     a sorted metavariable and an atom of its sort into equal or apart (`?0·?0·?2 = ~1` with `?2`
     sorted fresh), solves it for a metavariable of coefficient `±1` (`?0·~1 = ~2`,
     `?0 = ?0·?0`), or, in a torsion-free group, has a change of variables or a root
-    (`?0·?0 = ~1·~1`), or splits two applications of one symbol into equal or apart where the
-    leaf fails no smaller equation (`pk(?0)·?2·?2 = pk(?1)`); still where the path split two
-    atoms already, and at `?0 = inv(?0)`; a carrier whose normalization makes a pattern without
+    (`?0·?0 = ~1·~1`, `?0 = inv(?0)`), or splits two applications of one symbol into equal or
+    apart where the leaf fails no smaller equation (`pk(?0)·?2·?2 = pk(?1)`); still where the
+    path split two atoms already; a carrier whose normalization makes a pattern without
     destructors larger has no description, and every equation is here;
   * `ground`: a case the moves and closers at the ground heads leave (`GroundResidual`): a side
     the path split already, a metavariable inside a term at none of the base's heads that the
@@ -7501,7 +7500,7 @@ theorem groupUnsolved_of_noMove {registry : GRuleRegistry Sig} {D : CriteriaData
       exact hiseq
     have hpl' := hsh _ hlr
     rw [Constraint.passes_eqTerm, Bool.and_eq_true] at hpl'
-    refine acceptedMoves_ne_nil_of_linearMove hsearch hL hb hsh hG htf har'.1 har'.2 hlr
+    refine acceptedMoves_ne_nil_of_linearMove hsearch hL hK hb hsh hG htf har'.1 har'.2 hlr
       ?_ ?_ ?_ ?_ hm' hm
     · rcases hsides with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;> simp [isDefinition, hxs]
     · exact openEq_eq_false_of_normal hK hL (hn _ hlr)
@@ -7514,8 +7513,10 @@ theorem groupUnsolved_of_noMove {registry : GRuleRegistry Sig} {D : CriteriaData
     · intro y hy
       have hxy : x ≠ y := fun h' => by rw [h', hy] at hxs; cases hxs
       rcases hsides with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
-      · exact ⟨fun h' => (by cases h'), fun h' => hxy (by cases h'; rfl)⟩
-      · exact ⟨fun h' => hxy (by cases h'; rfl), fun h' => (by cases h')⟩
+      · exact ⟨fun h' => absurd h' (by intro h'; cases h'),
+          fun h' => absurd h' fun h' => hxy (by cases h'; rfl)⟩
+      · exact ⟨fun h' => absurd h' fun h' => hxy (by cases h'; rfl),
+          fun h' => absurd h' (by intro h'; cases h')⟩
   simp only [not_forall, not_and_or] at hco
   obtain ⟨G, hG, hhd, y, hy, hys, hsol⟩ := hco
   have har := har G hG hhd

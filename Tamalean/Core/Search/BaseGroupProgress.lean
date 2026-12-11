@@ -22,8 +22,10 @@ moves in the group, as the sort conditions on a group term do (`groupUnsolved_of
   solved by `?0 = ~2·~1⁻¹`, and `?0 = ?0·?0`, solved by `?0 = one`
   (`acceptedMoves_ne_nil_of_groupSolution`);
 * **in a torsion-free group, a change of variables or a root** (`linearMove`): `?0·?0·?1·?1·?1 =
-  ~2`, where `?0 = ?3·?1⁻¹` leaves `?3·?3·?1 = ~2`, and `?0·?0 = ~1·~1`, whose root is
-  `?0 = ~1` (`acceptedMoves_ne_nil_of_linearMove`);
+  ~2`, where `?0 = ?3·?1⁻¹` leaves `?3·?3·?1 = ~2`, `?0·?0 = ~1·~1`, whose root is
+  `?0 = ~1`, and `?0 = inv(?0)`, whose root is `?0 = one`: the open normal form of `?0·?0⁻¹`
+  mentions no `?0`, over a carrier whose normal forms invent no name
+  (`acceptedMoves_ne_nil_of_linearMove`, `not_mem_metas_of_linearMove_root`);
 * **the counting closers** (`groupConflict`, `atomConflict`): `?0·?0 = ~1`, where `2` does not
   divide `1` (`leafCloses_of_countedApart`);
 * **the split of two atoms into equal or apart** (`splitGroupAtoms`), for a sorted metavariable
@@ -42,10 +44,9 @@ has coefficient `±1`, and the search has no linear move.  Among these: an equat
 the path split already (`?0·?0·?2 = ~1` with `?2` sorted fresh and the pair `?2`, `~1` in
 `Memo.atomSplit`), whose case the leaf would still have unless a substitution dropped a
 metavariable that a later move brought back, which a path invariant would have to exclude, as the
-one for the splits at ground heads does (`SearchReachable.splitsHeld_of_fresh`); one with a side
-that is an unsorted metavariable (`?0 = inv(?0)`, which the root `?0 = one` answers only where
-the normal form of `?0·?0⁻¹` mentions no `?0`); and one in a group whose operation is not binary
-or whose inverse is not unary (no carrier the frontend builds).  Tamarin unifies such equations
+one for the splits at ground heads does (`SearchReachable.splitsHeld_of_fresh`); and one in a
+group whose operation is not binary or whose inverse is not unary (no carrier the frontend
+builds).  Tamarin unifies such equations
 modulo AC after its variants (`unifyLTerm`, `lib/term/src/Term/Unification.hs:142`, through Maude,
 `unifyViaMaude`, `lib/term/src/Term/Maude/Process.hs:205`), and finds their unifiers there.
 -/
@@ -199,10 +200,11 @@ fails a smaller equation (`AppsSettled`, `SmallerFails`), and in every group the
 with a symbol at the head of a side, whose operation is binary and whose inverse is unary, every
 unsorted metavariable of the equation stays in both normal forms the search reads its solutions
 off (`groupSolutions`: its coefficient is not `1` or `-1`, or it occurs inside another atom too),
-and, where the group is torsion-free and neither side is an unsorted metavariable, the search has
-no linear move on the equation (`linearMove`).  `pk(?0)·?2·?2 = pk(?1)` with `pk(?0) ≠ pk(?1)`
-in the leaf, but no longer `?0·~1 = ~2`, which the search solves for `?0`, `?0·?0 = ~1·~1`, whose
-root `?0 = ~1` is a move, `?0·?0 = ~1`, which the count of `~1` refutes, `?0·?0·?2 = ~1` with
+and, where the group is torsion-free, the search has no linear move on the equation
+(`linearMove`).  `pk(?0)·?2·?2 = pk(?1)` with `pk(?0) ≠ pk(?1)` in the leaf, but no longer
+`?0·~1 = ~2`, which the search solves for `?0`, `?0·?0 = ~1·~1`, whose root `?0 = ~1` is a move,
+`?0 = inv(?0)`, whose root `?0 = one` is one, `?0·?0 = ~1`, which the count of `~1` refutes,
+`?0·?0·?2 = ~1` with
 `?2` sorted fresh, where the search splits `?2` and `~1`, nor `pk(?0)·?2·?2 = pk(?1)` with
 nothing said of `pk(?0)` and `pk(?1)`, where the search splits them. -/
 @[expose] def GroupLeft (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : Memo Sig)
@@ -216,7 +218,6 @@ nothing said of `pk(?0)` and `pk(?1)`, where the search splits them. -/
       y ∈ (normPat registry.theory (G.divP (.func G.op [.metaVar y, r]) l)).metas ∧
       y ∈ (normPat registry.theory (G.divP (.func G.op [.metaVar y, l]) r)).metas) ∧
     (registry.theory.torsionFree G = true →
-      (∀ y, groupSorted registry ctx y = false → l ≠ .metaVar y ∧ r ≠ .metaVar y) →
       linearMove registry.theory (groupSorted registry ctx)
         (hasDef (ctxDefs registry.theory ctx)) G l r = none)
 
@@ -1016,9 +1017,9 @@ an unsorted metavariable and whose sides are not equal open terms, is one the se
 closers in a group leave, or the leaf has a move or is closed**: the counting closers
 (`leafCloses_of_countedApart`), the split of two atoms (`atomsSettled_of_noMove`; of two
 applications, unless the leaf fails a smaller equation, `appsSettled_of_noMove`), the solution
-for a metavariable of coefficient `±1` (`acceptedMoves_ne_nil_of_groupSolution`), which may be a
-side the other side mentions (`hsides`), or a linear move in a torsion-free group
-(`acceptedMoves_ne_nil_of_linearMove`).  Over a carrier with the shape law and the construction
+for a metavariable of coefficient `±1` (`acceptedMoves_ne_nil_of_groupSolution`), or a linear
+move in a torsion-free group (`acceptedMoves_ne_nil_of_linearMove`), either of which may be about
+a side the other side mentions (`hsides`).  Over a carrier with the shape law and the construction
 laws that invents no name, under `hsize`, in a well-formed context without destructors whose
 equations have open normal forms for sides (`EqSidesNormal`), from a supply that bounds it. -/
 theorem groupLeft_of_noMove {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
@@ -1046,7 +1047,7 @@ theorem groupLeft_of_noMove {registry : GRuleRegistry Sig} {D : CriteriaData Sig
     atomsSettled_of_noMove hm hlr hl hr hopen,
     appsSettled_of_noMove hK hL hsize hm hlr hpass.1 hpass.2 hlN hrN hl hr hopen, ?_⟩
   intro G hG hhd hop hinv
-  refine ⟨fun y hy hys => ?_, fun htf hs => ?_⟩
+  refine ⟨fun y hy hys => ?_, fun htf => ?_⟩
   · -- the solution for `?y` is a move
     by_contra hsol
     rw [not_and_or] at hsol
@@ -1057,8 +1058,8 @@ theorem groupLeft_of_noMove {registry : GRuleRegistry Sig} {D : CriteriaData Sig
         (hasDef (ctxDefs registry.theory ctx)) G l r with
     | none => rfl
     | some mv =>
-        exact (acceptedMoves_ne_nil_of_linearMove hsearch hL hb hsh hG htf hop hinv hlr hdef hopen
-          hhd hs hlm hm).elim
+        exact (acceptedMoves_ne_nil_of_linearMove hsearch hL hK hb hsh hG htf hop hinv hlr hdef
+          hopen hhd hsides hlm hm).elim
 
 /-- **Sides the definitions leave alone of an equation that fails are not equal open terms.** -/
 theorem openEq_eq_false_of_equated {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
