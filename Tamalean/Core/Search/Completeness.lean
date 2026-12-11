@@ -5406,7 +5406,8 @@ theorem hasMove_of_freshTwice {registry : GRuleRegistry Sig} [RegistryCarrier re
       obtain ⟨members, hp⟩ := mem_pendingFresh (registry := registry) hs' ht' rfl hst
         (fun h => hcls (hapart _ _ h)) (fun h => hcls (hapart _ _ h).symm)
       rw [hres] at hp
-      obtain ⟨cs, hc⟩ := collisionCases_freshUnique (D := D) (next := l.next) hfr
+      obtain ⟨cs, hc⟩ := collisionCases_freshUnique (registry := registry)
+        (D := D) (next := l.next) hfr
         hs' ht' hst hcls
       exact SolvedForm.acceptedMoves_ne_nil_of_collision
         (mem_collisionMoves_of_pendingFresh (next := l.next) (sub := D.eagerSubstitution) hcs hp)
@@ -5432,7 +5433,8 @@ theorem hasMove_of_freshTwice {registry : GRuleRegistry Sig} [RegistryCarrier re
           decide_eq_true_eq]
         right
         rw [← hdefs, hpn, hp₀, hpsn]
-      obtain ⟨cs, hc⟩ := collisionCases_freshUnique_of_same (D := D) (next := l.next) hfr
+      obtain ⟨cs, hc⟩ := collisionCases_freshUnique_of_same (registry := registry)
+        (D := D) (next := l.next) hfr
         hps hpt (hsame _ hpsn) (hsame _ hptn) hst hcls
       exact SolvedForm.acceptedMoves_ne_nil_of_collision
         (mem_collisionMoves_of_pendingFresh_modulo (next := l.next) (sub := D.eagerSubstitution)
@@ -5589,7 +5591,8 @@ theorem acceptedMoves_ne_nil_of_knowledgeOrigin {registry : GRuleRegistry Sig}
     (hD : ∀ g ∈ D.graphSources, g.premise = none → g.RecordsGoalStep)
     (hmem : Reduction.solveAction s A ∈ actionMoves registry D ctx) :
     acceptedMoves registry D ctx memo next ≠ [] := by
-  obtain ⟨m, hm⟩ := accept_solveAction_table (D := D) (next := next) hobs (hasRuleAt_eq_false hnr)
+  obtain ⟨m, hm⟩ := accept_solveAction_table (registry := registry)
+    (D := D) (next := next) hobs (hasRuleAt_eq_false hnr)
     hD
   exact AttackerMoves.acceptedMoves_ne_nil_of_actionMoves hmem hm
 
@@ -7022,7 +7025,8 @@ theorem logged_resolved_of_eager {registry : GRuleRegistry Sig} [RegistryCarrier
         NNFFormula.captureFree, NNFFormula.subst, FormulaAtom.subst, GActionPattern.subst,
         Constraint.termMetas, NNFFormula.termMetas, NNFFormula.toTrace, FormulaAtom.toTrace,
         TraceFormula.termMetas] using not_mem_metas_subst_substAt hx t
-  rcases move_or_unmetSort_of_def (memo := memo) (next := next) (D := D) he hdef rfl
+  rcases move_or_unmetSort_of_def (registry := registry)
+      (memo := memo) (next := next) (D := D) he hdef rfl
       (observed_of_mem_expand hoj) rfl hxc hch with h | ⟨-, c, hc, -, hnm⟩
   · exact h hm
   · have := hsorts c hc
@@ -7058,7 +7062,8 @@ theorem not_unrestatedFresh_of_eager {registry : GRuleRegistry Sig} [RegistryCar
     cases c with
     | formula φ => exact absurd rfl (hcf φ)
     | _ => rfl
-  rcases move_or_unmetSort_of_def (memo := l.memo) (next := l.next) (D := D) he hdef rfl hc
+  rcases move_or_unmetSort_of_def (registry := registry)
+      (memo := l.memo) (next := l.next) (D := D) he hdef rfl hc
       hdefines hxc hch with h | ⟨-, c, hc, -, hnm⟩
   · exact h hm
   · have := hsorts c hc
@@ -7105,7 +7110,8 @@ theorem param_resolved_of_eager {registry : GRuleRegistry Sig} [RegistryCarrier 
         List.getElem?_map, List.getElem?_eq_getElem hly, Option.map_some,
         Option.getD_some] at hxy
       exact not_mem_metas_subst_substAt hxt _ hxy
-  rcases move_or_unmetSort_of_def (memo := memo) (next := next) (D := D) he hdef rfl hn rfl hxc
+  rcases move_or_unmetSort_of_def (registry := registry)
+      (memo := memo) (next := next) (D := D) he hdef rfl hn rfl hxc
       hch with h | ⟨-, c, hc, -, hnm⟩
   · exact h hm
   · have := hsorts c hc

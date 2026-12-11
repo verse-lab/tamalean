@@ -2069,7 +2069,7 @@ tables**: each table is sound modulo every extension of the equations `E`
 decides `E` (`SymbolVariants.SoundModulo.sound`), the shape check holds
 (`GTheory.variantsShapedB`), and the argument patterns are as the closer of irreducible
 applications reads them (`TablesArgsNormal`).  A model of the frontend has it with the equations
-it is about (`ModuloTheory.faithful`), its layer's tables
+it is about (`LawfulCarrier.normalizing`), its layer's tables
 (`RTheory.withDestructors_variants_soundModulo`) and their argument patterns
 (`TablesArgsNormal.withDestructors`), over Diffie–Hellman too. -/
 theorem TableLaws.of_soundModulo {registry : GRuleRegistry Sig} [RegistryCarrier registry]

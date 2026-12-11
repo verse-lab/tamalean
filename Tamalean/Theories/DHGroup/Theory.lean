@@ -139,11 +139,17 @@ theorem theory_variants_sound (syms : Symbols Sig.toGTermSignature) :
   subst hV'
   exact expVariants_sound syms
 
-/-- Tamarin's full DH theory, as a `ModuloTheory`. -/
-@[instance_reducible] def moduloTheory (registry : GRuleRegistry Sig) [RegistryCarrier registry]
-    {syms : Symbols Sig.toGTermSignature} (hth : registry.theory = theory Sig syms) :
-    ModuloTheory registry :=
-  ModuloTheory.ofCarrier registry (eqs syms) _ hth (theory_isNormalizingFor syms)
+/-- Tamarin's full DH theory, as a `ModuloTheory`: its equations. -/
+@[instance_reducible] def moduloTheory (registry : GRuleRegistry Sig)
+    (syms : Symbols Sig.toGTermSignature) : ModuloTheory registry where
+  equations := eqs syms
+
+/-- Its normalizer decides its equations. -/
+theorem lawfulCarrier (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [ModuloTheory registry] {syms : Symbols Sig.toGTermSignature}
+    (heq : ModuloTheory.equations registry = eqs syms)
+    (hth : registry.theory = theory Sig syms) : LawfulCarrier registry :=
+  .ofCarrier registry _ hth (by rw [heq]; exact theory_isNormalizingFor syms)
     (fun _ => rfl) (fun _ => rfl)
 
 end Tamalean.Theories.DHGroup

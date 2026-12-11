@@ -206,8 +206,7 @@ theorem actionFailure_eq (registry : GRuleRegistry Sig) [RegistryCarrier registr
   all_goals
     rename_i A s
     dsimp only
-    cases v.stepAt s
-  all_goals try (rename_i x; obtain ⟨R, n⟩ := x)
+    rcases v.stepAt s with _ | ⟨R, n⟩
   all_goals cases A
   all_goals
     simp only [apply_ite (Option.map Goal.failure),
@@ -363,7 +362,7 @@ theorem formulaFailure_eq (registry : GRuleRegistry Sig) [RegistryCarrier regist
       cases guardedOf φ <;> simp only [apply_ite (Option.map Goal.failure),
         apply_ite (Option.map fun f : FormulaFailure Sig => Failure.goal (.formula f))] <;> rfl
     · funext _
-      cases saturationMove? _ _ _ _ _ _ _ <;> rfl
+      cases saturationMove? registry _ _ _ _ _ _ <;> rfl
 
 /-- The condition on pairing is the first pending eager split. -/
 theorem pairingFailure_eq (registry : GRuleRegistry Sig) [RegistryCarrier registry]

@@ -759,7 +759,7 @@ theorem SolvedLaid.genFresh_alone (h : SolvedLaid registry X cert)
       cases P <;> simp_all [GFactPattern.subst, GFactPattern.evalT, GFactPattern.eval,
         registry.theory.normFact_eq, GFact.mapTerms, byEdge]
     obtain ⟨e, he⟩ := Option.isSome_iff_exists.mp
-      (SolvedLaid.edge_entry (cert := cert) hsup hm₁ hP hb)
+      (SolvedLaid.edge_entry (registry := registry) (cert := cert) hsup hm₁ hP hb)
     have hk : e.1 = ((laidRealization registry X cert).iv s₁, l') := by
       simpa using List.find?_some he
     obtain ⟨a, k, t, l'', hedge, rfl⟩ := mem_laidEdges (List.mem_of_find?_eq_some he)
