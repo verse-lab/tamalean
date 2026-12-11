@@ -177,6 +177,10 @@ theory-deconstruction rules for them (`AttackerRules.kdTheoryRule`); under `mult
 symbol is emitted as `unionSymbols` instead, and gives the attacker Tamarin's union
 deconstruction `d_union` (`AttackerRules.kdUnionRule`) and no theory-deconstruction rule; a
 model without an equational builtin emits `defaultAttackerRules protocolSig axioms`.  The
+multiset theory's symbol is emitted as `theorySymbols` too (`Tamalean.Theories.Multiset.Symbols`,
+as `theorySymbols` names the Diffie–Hellman symbols), and the model's `ModuloTheory` instance lists
+it as the union symbol of its equations, from which the textbook attacker takes the rule that takes
+a union apart.  The
 frontend only generates that text, so core does not import the theory library: a module using
 a builtin must itself import the theory module (`Tamalean.Theories.DHGroup`, `.DH`, `.Xor`,
 `.Multiset` or `.DHModule`).
@@ -1163,6 +1167,13 @@ def unionBuiltin : String → List String
 that has one (`multiset`), the empty list otherwise. -/
 def unionSymbolsName (tables : Tables) : String :=
   if ((tables.theory.map unionBuiltin).getD []).isEmpty then "[]" else "unionSymbols"
+
+/-- The union symbols the model's equations name (`ModuloTheory.unions`), as the last argument of
+`ModuloTheory.ofCarrier`: under `multiset` the symbol of the multiset theory, `theorySymbols`
+(`Tamalean.Theories.Multiset.Symbols`), from which the textbook attacker takes the rule that takes
+a union apart; nothing otherwise, which leaves the default, no union. -/
+def moduloUnions (theory : Option String) : String :=
+  if theory == some "multiset" then " [theorySymbols]" else ""
 
 /-- The symbols of an equational builtin that get the theory-deconstruction rules
 `[KD xᵢ, KU xⱼ (j ≠ i)] --> [KD f(x₁, …, xₙ)]` (`AttackerRules.kdTheoryRule`): every symbol of a
@@ -2623,8 +2634,8 @@ def emitTextbook (registry : String) (theory : Option String) (ground : Bool)
         -- the carrier's proof on one line, in a tactic block written on one line
         let carrier := " ".intercalate ((carrier.splitOn "\n").map (·.trimAscii.toString))
         pure (s!"Or.inr ⟨destructors, by decide +kernel, {registry}FullAttacker.normal,\n" ++
-          s!"    fun _ hu => by rw [show {registry}.unionSymbols = [{head}] by decide +kernel, \
-            List.mem_singleton] at hu; subst hu; exact {carrier},\n" ++
+          s!"    fun _ hu => by rw [show Tamalean.Core.ModuloTheory.unionSymbols {registry} = \
+            [{head}] by decide +kernel, List.mem_singleton] at hu; subst hu; exact {carrier},\n" ++
           s!"    {noCancel}⟩")
     | some "multiset", _, _ =>
         noTextbook registry "the frontend has no proof of the union laws for this carrier"
@@ -2694,7 +2705,7 @@ def emitGroundModel (tables : Tables) (groundDefs : Array (String × String))
   emitCmd ("instance : Tamalean.Core.ModuloTheory registry := \
     Tamalean.Core.ModuloTheory.ofCarrier registry rtheory.equations _ rfl \
     (fun s t => (GTheory.ofRTheory_termEq_iff rtheory s t).symm) \
-    (fun _ => rfl) (fun _ => rfl)")
+    (fun _ => rfl) (fun _ => rfl)" ++ moduloUnions tables.theory)
   let thys := theorySymbolsName tables
   let unions := unionSymbolsName tables
   -- the facts about the registry's rules, proved once from its shape
@@ -2872,6 +2883,11 @@ def elabTheory (nm : Name) (items : Array Syntax)
     emitCmd ("def theorySymbols : Tamalean.Theories.DHModule.Symbols \
       protocolSig.toGTermSignature :=\n  ⟨" ++
       ", ".intercalate (moduleSymbols.map fun (f, _) => s!".{ctorId f}") ++ ", by decide⟩")
+  -- The multiset theory names its union the same way; the model's equations list it among their
+  -- union symbols (`moduloUnions`).
+  if tables.theory == some "multiset" then
+    emitCmd "def theorySymbols : Tamalean.Theories.Multiset.Symbols \
+      protocolSig.toGTermSignature := ⟨.mun, rfl⟩"
   -- **The model's equational theory.**  A builtin below, the destructor equations (implicit
   -- pairing's, the builtins' and the model's own) layered on top (`RTheory.withDestructors`):
   -- `E` is the union, and one certificate covers it.  Implicit pairing guarantees that there
@@ -2906,10 +2922,10 @@ def elabTheory (nm : Name) (items : Array Syntax)
   -- registry's normalizer decides exactly them.  `tamarinProperty` states
   -- `ModuloTheory.Holds registry.withDestructorConstructions φ`, whose instance is this one's
   -- (the full registry has the registry's theory), so without it there is no statement.
-  emitCmd "instance : Tamalean.Core.ModuloTheory registry := \
+  emitCmd ("instance : Tamalean.Core.ModuloTheory registry := \
     Tamalean.Core.ModuloTheory.ofCarrier registry rtheory.equations _ rfl \
     (fun s t => (GTheory.ofRTheory_termEq_iff rtheory s t).symm) \
-    (fun _ => rfl) (fun _ => rfl)"
+    (fun _ => rfl) (fun _ => rfl)" ++ moduloUnions tables.theory)
   -- The facts about its rules that the proofs read, proved once from its shape.
   emitRegistryFacts "registry" ruleNames (theorySymbolsName tables) (unionSymbolsName tables)
   -- The theory's facts for the leaf tactics.

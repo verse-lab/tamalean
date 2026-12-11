@@ -415,8 +415,8 @@ private partial def readStatement (ty : Expr) (fuel : Nat := 8) : MetaM (Option 
       let r := (args[1]?.getD ty).consumeMData
       if r.isAppOfArity `Tamalean.Core.GRuleRegistry.withDestructorConstructions 2 then
         return some ⟨r.appArg!, `Tamalean.Core.ReusableLemma.ofFullAttacker, false⟩
-      if r.isAppOfArity `Tamalean.Core.GRuleRegistry.textbook 2 then
-        return some ⟨r.appArg!, `Tamalean.Core.ReusableLemma.ofTextbook, false⟩
+      if r.isAppOfArity `Tamalean.Core.GRuleRegistry.textbook 3 then
+        return some ⟨r.appFn!.appArg!, `Tamalean.Core.ReusableLemma.ofTextbook, false⟩
       return lemma `Tamalean.Core.ReusableLemma.ofModuloHolds false
   | some `Tamalean.Core.TraceFormula.Holds => return lemma `Tamalean.Core.ReusableLemma.ofHolds false
   | some `Tamalean.Core.ModuloTheory.HoldsNonRedundant

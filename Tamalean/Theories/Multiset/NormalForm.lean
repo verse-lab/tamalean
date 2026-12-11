@@ -46,9 +46,10 @@ theorem unionAt {TSig : GTermSignature} (mun : TSig.FunSym) :
   RTheory.ofAC_unionAt _ (d := ⟨mun⟩) (by simp [AC.declFor_acSpec₁])
 
 /-- **`mun` is a union of the multiset theory's carrier.** -/
-theorem unionCarrier {Sig : GProtocolSignature} (mun : Sig.FunSym) :
-    (theory Sig mun).UnionCarrier mun :=
-  GTheory.UnionCarrier.of_normTerm_eq (GTheory.ofRTheory_ofAC_normTerm (AC.acSpec₁ mun)).symm
-    ((unionAt mun).carrier (RTheory.unionRoots _ (by simp [RTheory.rootsKeptB, RTheory.ofAC]) mun))
+theorem unionCarrier {Sig : GProtocolSignature} (S : Symbols Sig.toGTermSignature) :
+    (theory Sig S).UnionCarrier S.mun :=
+  GTheory.UnionCarrier.of_normTerm_eq (GTheory.ofRTheory_ofAC_normTerm (AC.acSpec₁ S.mun)).symm
+    ((unionAt S.mun).carrier
+      (RTheory.unionRoots _ (by simp [RTheory.rootsKeptB, RTheory.ofAC]) S.mun))
 
 end Tamalean.Theories.Multiset

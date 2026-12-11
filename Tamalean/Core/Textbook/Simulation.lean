@@ -187,8 +187,9 @@ theorem kuFreeLabels_of_silent {st : GStep Sig} (h : st.lawfulRule.rule.actions 
   kuFreeLabels_of_logsKU (by simp [h])
 
 /-- Silent steps add nothing to `kuFreeLabels`. -/
-theorem kuFreeLabels_of_reaches {registry : GRuleRegistry Sig} {s s' : GState Sig}
-    {blk : GDetailedTrace Sig} (h : Reaches registry s blk s') : blk.kuFreeLabels = [] :=
+theorem kuFreeLabels_of_reaches {registry : GRuleRegistry Sig} [ModuloTheory registry]
+    {s s' : GState Sig} {blk : GDetailedTrace Sig} (h : Reaches registry s blk s') :
+    blk.kuFreeLabels = [] :=
   kuFreeLabels_eq_nil_of_ku fun st hst a ha => by
     rw [h.2.2.2 st hst] at ha
     simp at ha
@@ -197,7 +198,8 @@ theorem kuFreeLabels_of_reaches {registry : GRuleRegistry Sig} {s s' : GState Si
 
 section ToFull
 
-variable {registry : GRuleRegistry Sig} {E : Equations Sig.toGTermSignature}
+variable {registry : GRuleRegistry Sig} [ModuloTheory registry]
+  {E : Equations Sig.toGTermSignature}
 
 /-- `recv` becomes `irecv` followed by `coerce`, and the full attacker has the `KD` of what he
 receives. -/
@@ -281,7 +283,7 @@ theorem simulate_recv (hok : Ok registry E) {sT sT' sF : GState Sig} {v : Sig.Te
 /-- **A step of the textbook registry that takes no union apart is simulated by steps of the full
 registry.** -/
 theorem simulate_textbook_step_of (hok : Ok registry E) {sT sT' sF : GState Sig} {st : GStep Sig}
-    (hcase : st.lawfulRule ∈ rules Sig ∨
+    (hcase : st.lawfulRule ∈ rules Sig [] ∨
       (st.lawfulRule ∈ registry.rules ∧ st.lawfulRule.role = .protocol))
     (ht : GTransition registry.textbook sT st sT') (hrel : Rel (toSplit Sig) sT sF) :
     ∃ blk sF', GSteps registry.withDestructorConstructions sF blk sF' ∧
@@ -307,7 +309,7 @@ theorem simulate_textbook_step_of (hok : Ok registry E) {sT sT' sF : GState Sig}
     obtain ⟨sF', ht', hrel'⟩ := fire_mapped factMap_toSplit ht hmem hth' hside' hP hQ hrel
     exact ⟨[st'], sF', GSteps.single ht', hrel', hlab⟩
   rcases hcase with hA | ⟨hmem, hr⟩
-  · rcases (mem_rules Sig).mp hA with rfl | rfl | rfl | rfl | rfl | ⟨f, rfl⟩
+  · rcases (mem_rules_nil Sig).mp hA with rfl | rfl | rfl | rfl | rfl | ⟨f, rfl⟩
     · -- `fr`: the same step
       exact one _ (hfull _ hok.fr) rfl hside (by simp [GStep.premise, AttackerRules.fr])
         (by simp [GStep.conclusion, AttackerRules.fr]) rfl
@@ -359,22 +361,21 @@ theorem simulate_textbook_step_of (hok : Ok registry E) {sT sT' sF : GState Sig}
 
 /-- **A step of the textbook registry of a registry without unions is simulated by steps of the
 full registry.** -/
-theorem simulate_textbook_step (hok : Ok registry E) (hnu : registry.unionSymbols = [])
+theorem simulate_textbook_step (hok : Ok registry E) (hnu : ModuloTheory.unions registry = [])
     {sT sT' sF : GState Sig} {st : GStep Sig}
     (ht : GTransition registry.textbook sT st sT') (hrel : Rel (toSplit Sig) sT sF) :
     ∃ blk sF', GSteps registry.withDestructorConstructions sF blk sF' ∧
       Rel (toSplit Sig) sT' sF' ∧ blk.kuFreeLabels = GDetailedTrace.kuFreeLabels [st] := by
   refine simulate_textbook_step_of hok ?_ ht hrel
-  rcases registry.mem_textbook.mp ht.rule_mem with h | h | h
+  rcases registry.mem_textbook.mp ht.rule_mem with h | ⟨S, hS, -⟩ | h
   · exact .inl h
-  · obtain ⟨u, hu, -⟩ := GRuleRegistry.mem_takeApartRules.mp h
-    rw [hnu] at hu
-    cases hu
+  · rw [hnu] at hS
+    cases hS
   · exact .inr h
 
 /-- **The simulation of a run of the textbook registry by a run of the full registry**, for a
 registry without unions, with the same labels once `KU` actions and silent steps are dropped. -/
-theorem simulate_textbook_run (hok : Ok registry E) (hnu : registry.unionSymbols = [])
+theorem simulate_textbook_run (hok : Ok registry E) (hnu : ModuloTheory.unions registry = [])
     {dt : GDetailedTrace Sig} {sT : GState Sig}
     (h : GSteps registry.textbook initialState dt sT) :
     ∃ dt' sF, GSteps registry.withDestructorConstructions initialState dt' sF ∧
@@ -389,7 +390,7 @@ theorem simulate_textbook_run (hok : Ok registry E) (hnu : registry.unionSymbols
 
 /-- **Every trace of the textbook registry of a registry without unions is simulated by a trace
 of the full registry**, with the same labels once `KU` actions and silent steps are dropped. -/
-theorem simulate_textbook (hok : Ok registry E) (hnu : registry.unionSymbols = [])
+theorem simulate_textbook (hok : Ok registry E) (hnu : ModuloTheory.unions registry = [])
     {dt : GDetailedTrace Sig} (h : registry.textbook.DetailedTraces dt) :
     ∃ dt', registry.withDestructorConstructions.DetailedTraces dt' ∧
       dt'.kuFreeLabels = dt.kuFreeLabels := by
@@ -403,7 +404,8 @@ end ToFull
 
 section ToTextbook
 
-variable {registry : GRuleRegistry Sig} {E : Equations Sig.toGTermSignature}
+variable {registry : GRuleRegistry Sig} [ModuloTheory registry]
+  {E : Equations Sig.toGTermSignature}
 
 /-- **A step of a derived rule is simulated by a silent block of applications**
 (`derivable_reaches`): the attacker of the textbook registry knows what the step reads, and the
@@ -538,16 +540,13 @@ theorem simulate_full_step (hok : Ok registry E) (hE : IsNormalizingFor E regist
           (kuFreeLabels_of_logsKU (by simp [AttackerRules.genFresh, logsKU])).symm)
     · exact simulate_derived hE ht (derived_of_derivedB hder) hrel
     · -- the union deconstruction: the rule that takes the union apart
-      obtain ⟨u, hu, har⟩ := unionRuleB_spec hun
-      have hr : lr.rule = AttackerRules.kdUnionRule Sig u := unionOf?_spec hu
-      exact one ⟨takeApart Sig u har, v, registry.theory⟩
-        (registry.takeApart_mem_textbook (GRuleRegistry.mem_unionSymbols.mpr ⟨lr, hmem, hr⟩) har)
+      obtain ⟨S, hS, hr⟩ := unionRuleB_spec hun
+      replace hr : lr.rule = AttackerRules.kdUnionRule Sig S.mun := hr
+      exact one ⟨takeApart Sig S, v, registry.theory⟩ (registry.takeApart_mem_textbook hS)
         rfl
-        (by intro c hc; simp [takeApart, takeApartRule] at hc)
-        (by simp [GStep.premise, takeApart, takeApartRule, hr, AttackerRules.kdUnionRule,
-          evalT_KD'])
-        (by simp [GStep.conclusion, takeApart, takeApartRule, hr, AttackerRules.kdUnionRule,
-          evalT_KD'])
+        (by intro c hc; simp [takeApart] at hc)
+        (by simp [GStep.premise, takeApart, hr, AttackerRules.kdUnionRule, evalT_KD'])
+        (by simp [GStep.conclusion, takeApart, hr, AttackerRules.kdUnionRule, evalT_KD'])
         ((kuFreeLabels_of_silent rfl).trans
           (kuFreeLabels_of_silent (by simp [hr, AttackerRules.kdUnionRule])).symm)
   · -- the construction rule of a destructor: the rule that applies the destructor

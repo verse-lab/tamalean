@@ -32,7 +32,9 @@ elements of a union whose `KD` the full attacker has (`TextbookAttacker.Avail`).
   textbook attacker knows or which he takes out of a union whose `KD` he has, and builds `x` by
   constructions at the union symbol.
 
-What a model has to meet is `TextbookAttacker.UnionRequirements` (`Requirements.lean`).
+The union symbols are those the model's equations name (`ModuloTheory.unionSymbols`).  What a
+model has to meet is `TextbookAttacker.UnionRequirements` (`Requirements.lean`), among it that the
+split attacker has its union deconstruction at each of them.
 -/
 
 @[expose] public section
@@ -124,7 +126,7 @@ end Blocks
 
 section Origin
 
-variable (registry : GRuleRegistry Sig)
+variable (registry : GRuleRegistry Sig) [ModuloTheory registry]
 
 /-- **An element the full attacker can take out**, for the union symbol `u`: the textbook
 attacker knows it, or it is an element of a union in normal form whose `KD` the full attacker
@@ -140,7 +142,8 @@ def Orig (sT sF : GState Sig) (t : Sig.GTerm) : Prop :=
   GFact.KD t ∈ sF.persistent ∨
     ((∀ g bs, t = .func g bs → registry.theory.argwise g = true →
         ∀ b ∈ bs, knowFact Sig b ∈ sT.persistent) ∧
-      ∀ u ∈ registry.unionSymbols, Spine.IsApp u t → ∀ e ∈ AC.bag u t, Avail registry sT sF u e)
+      ∀ u ∈ ModuloTheory.unionSymbols registry, Spine.IsApp u t → ∀ e ∈ AC.bag u t,
+        Avail registry sT sF u e)
 
 /-- **The invariant of the simulation**: every term the textbook attacker knows is in normal form
 and has an origin. -/
@@ -149,6 +152,7 @@ def Inv (sT sF : GState Sig) : Prop :=
 
 variable {registry}
 
+omit [ModuloTheory registry] in
 theorem Avail.mono {sT sF sT' sF' : GState Sig} {u : Sig.FunSym} {e : Sig.GTerm}
     (h : Avail registry sT sF u e) (hT : sT.persistent ⊆ sT'.persistent)
     (hF : sF.persistent ⊆ sF'.persistent) : Avail registry sT' sF' u e :=
@@ -193,8 +197,10 @@ end Origin
 
 section Steps
 
-variable {registry : GRuleRegistry Sig} {E : Equations Sig.toGTermSignature}
+variable {registry : GRuleRegistry Sig} [ModuloTheory registry]
+  {E : Equations Sig.toGTermSignature}
 
+omit [ModuloTheory registry] in
 /-- **`coerce` gives the `KU` of a term whose `KD` the attacker has.** -/
 theorem coerce_block (hco : AttackerRules.coerce Sig ∈ registry.rules) {s : GState Sig}
     {x : Sig.GTerm} (hx : registry.theory.normTerm x = x) (hKD : GFact.KD x ∈ s.persistent) :
@@ -227,6 +233,7 @@ theorem coerce_block (hco : AttackerRules.coerce Sig ∈ registry.rules) {s : GS
       simp [evalT_actKU', GAction.isKU]),
     mem_fire_conclusion (by rw [hQ]; exact Multiset.mem_singleton_self _) rfl⟩
 
+omit [ModuloTheory registry] in
 /-- **The union deconstruction takes `a` out of the union of `a` and `b`.** -/
 theorem unionDecon_block {lr : GLawfulProtocolRule Sig} {u : Sig.FunSym}
     (hmem : lr ∈ registry.rules) (hr : lr.rule = AttackerRules.kdUnionRule Sig u)
@@ -265,7 +272,8 @@ include hok hU
 
 /-- **The full attacker learns an element he can take out**: from the textbook attacker's
 knowledge, or out of a union whose `KD` he has. -/
-theorem avail_block {u : Sig.FunSym} (hu : u ∈ registry.unionSymbols) {sT s : GState Sig}
+theorem avail_block {u : Sig.FunSym} (hu : u ∈ ModuloTheory.unionSymbols registry)
+    {sT s : GState Sig}
     (hrel : Rel (toSplit Sig) sT s) {e : Sig.GTerm} (hav : Avail registry sT s u e) :
     ∃ blk s', KUBlock registry.withDestructorConstructions s blk s' ∧
       GFact.KU e ∈ s'.persistent ∧
@@ -277,7 +285,7 @@ theorem avail_block {u : Sig.FunSym} (hu : u ∈ registry.unionSymbols) {sT s : 
     obtain ⟨blk₁, s₁, hb₁, hKDe⟩ : ∃ blk s', KUBlock registry.withDestructorConstructions s blk s' ∧
         GFact.KD e ∈ s'.persistent := by
       by_cases happ : Spine.IsApp u w
-      · obtain ⟨lr, hlr, hr⟩ := GRuleRegistry.mem_unionSymbols.mp hu
+      · obtain ⟨lr, hlr, hr⟩ := (hU.union_parts hu).2.2.2
         obtain ⟨blk, s', hb, hk⟩ := unionDecon_block hlr hr (s := s) (a := e)
           (b := AC.comb u ((AC.bag u w).erase e)) (by rw [hc.takeOut w e hw happ he]; exact hKD)
         exact ⟨blk, s', hb, by rwa [hen] at hk⟩
@@ -288,7 +296,8 @@ theorem avail_block {u : Sig.FunSym} (hu : u ∈ registry.unionSymbols) {sT s : 
     exact ⟨blk₁ ++ blk₂, s₂, hb₁.trans hb₂, hKU, .inr (hb₂.2.2.1 hKDe)⟩
 
 /-- **The full attacker learns every element of a list he can take out.** -/
-theorem avail_blocks {u : Sig.FunSym} (hu : u ∈ registry.unionSymbols) {sT : GState Sig} :
+theorem avail_blocks {u : Sig.FunSym} (hu : u ∈ ModuloTheory.unionSymbols registry)
+    {sT : GState Sig} :
     ∀ (l : List Sig.GTerm) (s : GState Sig), Rel (toSplit Sig) sT s →
       (∀ e ∈ l, Avail registry sT s u e) →
       ∃ blk s', KUBlock registry.withDestructorConstructions s blk s' ∧
@@ -307,13 +316,13 @@ theorem avail_blocks {u : Sig.FunSym} (hu : u ∈ registry.unionSymbols) {sT : G
 
 /-- **The full attacker builds a union from its elements**, by constructions at the union
 symbol. -/
-theorem build_block {u : Sig.FunSym} (hu : u ∈ registry.unionSymbols) :
+theorem build_block {u : Sig.FunSym} (hu : u ∈ ModuloTheory.unionSymbols registry) :
     ∀ x : Sig.GTerm, registry.theory.normTerm x = x → ∀ s : GState Sig,
       (∀ e ∈ AC.bag u x, GFact.KU e ∈ s.persistent) →
       ∃ blk s', KUBlock registry.withDestructorConstructions s blk s' ∧
         GFact.KU x ∈ s'.persistent := by
   have hc := hU.carrier u hu
-  obtain ⟨hnd, -, har⟩ := hU.union_parts hu
+  obtain ⟨hnd, -, har, -⟩ := hU.union_parts hu
   intro x
   induction x using GTerm.inductionOn with
   | fresh n =>
@@ -376,7 +385,8 @@ end Steps
 
 section Apply
 
-variable {registry : GRuleRegistry Sig} {E : Equations Sig.toGTermSignature}
+variable {registry : GRuleRegistry Sig} [ModuloTheory registry]
+  {E : Equations Sig.toGTermSignature}
   (hok : Ok registry E) {D : DestructorRules Sig.toGTermSignature}
   (hU : UnionRequirements registry D)
 include hok hU
@@ -396,7 +406,7 @@ theorem orig_apply {sT sF : GState Sig}
       Orig registry sT sF' (registry.theory.normTerm (.func f as)) := by
   set T := registry.theory with hT
   -- the elements of a known term are available
-  have hparts : ∀ u ∈ registry.unionSymbols, ∀ a ∈ as, ∀ e ∈ AC.bag u a,
+  have hparts : ∀ u ∈ ModuloTheory.unionSymbols registry, ∀ a ∈ as, ∀ e ∈ AC.bag u a,
       Avail registry sT sF u e := by
     intro u hu a ha e he
     rcases (hinv a (hK a ha)).2 with hKD | ⟨-, hel⟩
@@ -406,10 +416,10 @@ theorem orig_apply {sT sF : GState Sig}
       · rw [AC.bag_of_not_app u happ, List.mem_singleton] at he
         subst he
         exact .inl (hK _ ha)
-  by_cases hfu : f ∈ registry.unionSymbols
+  by_cases hfu : f ∈ ModuloTheory.unionSymbols registry
   · -- a union: the elements of its parts
     have hc := hU.carrier f hfu
-    obtain ⟨-, hfa, har⟩ := hU.union_parts hfu
+    obtain ⟨-, hfa, har, -⟩ := hU.union_parts hfu
     obtain ⟨a₁, a₂, rfl⟩ := List.length_eq_two.mp (hlen.trans har)
     have happ := hc.isApp a₁ a₂
     refine ⟨[], sF, .refl _, .inr ⟨?_, ?_⟩⟩
@@ -553,7 +563,8 @@ end Apply
 
 section Simulation
 
-variable {registry : GRuleRegistry Sig} {E : Equations Sig.toGTermSignature}
+variable {registry : GRuleRegistry Sig} [ModuloTheory registry]
+  {E : Equations Sig.toGTermSignature}
 
 /-- What a step adds to the attacker's knowledge is what it concludes. -/
 theorem knowFact_post {R : GRuleRegistry Sig} {s s' : GState Sig} {st : GStep Sig}
@@ -574,15 +585,14 @@ theorem mem_pre_of_premise {R : GRuleRegistry Sig} {s s' : GState Sig} {st : GSt
 
 /-- **Only `fr` concludes `Fr` in the textbook registry**, with the side condition that the name
 is fresh. -/
-theorem textbook_freshPayloadCheck (registry : GRuleRegistry Sig) :
+theorem textbook_freshPayloadCheck (registry : GRuleRegistry Sig) [ModuloTheory registry] :
     registry.textbook.freshPayloadCheck = true := by
   simp only [GRuleRegistry.freshPayloadCheck, List.all_eq_true]
   intro lr hlr fp hfp
-  rcases registry.mem_textbook.mp hlr with h | h | ⟨-, hr⟩
-  · rcases (mem_rules Sig).mp h with rfl | rfl | rfl | rfl | rfl | ⟨f, rfl⟩ <;>
+  rcases registry.mem_textbook.mp hlr with h | ⟨S, -, rfl⟩ | ⟨-, hr⟩
+  · rcases (mem_rules_nil Sig).mp h with rfl | rfl | rfl | rfl | rfl | ⟨f, rfl⟩ <;>
       simp_all [AttackerRules.fr, recv, send, pub, fresh, apply, applyRule, know]
-  · obtain ⟨u, -, har, rfl⟩ := GRuleRegistry.mem_takeApartRules.mp h
-    simp_all [takeApart, takeApartRule, know]
+  · simp_all [takeApart, know]
   · have hc := GProtocolRule.conclusionsProtocolOnly_of_valid (hr ▸ lr.valid)
     simp only [GProtocolRule.conclusionsProtocolOnly, List.all_eq_true] at hc
     have := hc fp hfp
@@ -597,24 +607,26 @@ variable (hok : Ok registry E) {D : DestructorRules Sig.toGTermSignature}
 include hok hU
 
 /-- **Taking a union apart is simulated by the full attacker**, keeping the invariant. -/
-theorem simulate_takeApart {u : Sig.FunSym} (hu : u ∈ registry.unionSymbols)
-    (har : Sig.funArity u = 2) {v : Sig.TermValuation} {sT sT' sF : GState Sig}
-    (ht : GTransition registry.textbook sT ⟨takeApart Sig u har, v, registry.theory⟩ sT')
+theorem simulate_takeApart {S : Tamalean.Theories.Multiset.Symbols Sig.toGTermSignature}
+    (hS : S ∈ ModuloTheory.unions registry) {v : Sig.TermValuation} {sT sT' sF : GState Sig}
+    (ht : GTransition registry.textbook sT ⟨takeApart Sig S, v, registry.theory⟩ sT')
     (hrel : Rel (toSplit Sig) sT sF) (hinv : Inv registry sT sF) :
     ∃ blk sF', KUBlock registry.withDestructorConstructions sF blk sF' ∧
       GFact.KU (registry.theory.normTerm (v ⟨0⟩)) ∈ sF'.persistent ∧
       Orig registry sT sF' (registry.theory.normTerm (v ⟨0⟩)) := by
+  obtain ⟨u, hu, hSu⟩ : ∃ u ∈ ModuloTheory.unionSymbols registry, S.mun = u :=
+    ⟨S.mun, ModuloTheory.mem_unionSymbols.mpr ⟨S, hS, rfl⟩, rfl⟩
   set T := registry.theory
   set w := T.normTerm (.func u [v ⟨0⟩, v ⟨1⟩]) with hw
   set x := T.normTerm (v ⟨0⟩) with hx
   have hc := hU.carrier u hu
-  obtain ⟨-, hua, -⟩ := hU.union_parts hu
+  obtain ⟨-, hua, -, hd⟩ := hU.union_parts hu
   have hxn : T.normTerm x = x := T.normTerm_idempotent _
   have hKw : knowFact Sig w ∈ sT.persistent :=
-    mem_pre_of_premise ht (by simp [GStep.premise, takeApart, takeApartRule, evalT_know, w]) rfl
+    mem_pre_of_premise ht (by simp [GStep.premise, takeApart, evalT_know, w, hSu]) rfl
   rcases (hinv w hKw).2 with hKD | ⟨-, hel⟩
   · -- the union deconstruction, and `coerce`
-    obtain ⟨lr, hlr, hr⟩ := GRuleRegistry.mem_unionSymbols.mp hu
+    obtain ⟨lr, hlr, hr⟩ := hd
     obtain ⟨blk₁, s₁, h₁, hKDx⟩ := unionDecon_block hlr hr (s := sF) (a := v ⟨0⟩) (b := v ⟨1⟩) hKD
     obtain ⟨blk₂, s₂, h₂, hKUx⟩ := coerce_block hok.coerce hxn hKDx
     exact ⟨blk₁ ++ blk₂, s₂, h₁.trans h₂, hKUx, .inl (h₂.2.2.1 hKDx)⟩
@@ -670,7 +682,7 @@ theorem simulate_union_step {pre : GDetailedTrace Sig} {sT sT' sF : GState Sig}
     · exact hO t h
   -- a step that concludes no knowledge
   have quiet : (∀ t, knowFact Sig t ∉ st.conclusion) →
-      (st.lawfulRule ∈ rules Sig ∨
+      (st.lawfulRule ∈ rules Sig [] ∨
         (st.lawfulRule ∈ registry.rules ∧ st.lawfulRule.role = .protocol)) →
       ∃ blk sF', GSteps registry.withDestructorConstructions sF blk sF' ∧
         Rel (toSplit Sig) sT' sF' ∧ Inv registry sT' sF' ∧
@@ -689,8 +701,8 @@ theorem simulate_union_step {pre : GDetailedTrace Sig} {sT sT' sF : GState Sig}
   simp only at hth
   subst hth
   set T := registry.theory with hT
-  rcases registry.mem_textbook.mp ht.rule_mem with hA | hTA | hP
-  · rcases (mem_rules Sig).mp hA with rfl | rfl | rfl | rfl | rfl | ⟨f, rfl⟩
+  rcases registry.mem_textbook.mp ht.rule_mem with hA | ⟨S, hS, rfl⟩ | hP
+  · rcases (mem_rules_nil Sig).mp hA with rfl | rfl | rfl | rfl | rfl | ⟨f, rfl⟩
     · -- `fr`: no knowledge
       refine quiet (fun t h => ?_) (.inl hA)
       obtain ⟨C, hC, hCe⟩ := GStep.mem_conclusion.mp h
@@ -767,14 +779,13 @@ theorem simulate_union_step {pre : GDetailedTrace Sig} {sT sT' sF : GState Sig}
       obtain rfl := single _ hconc t h
       exact ⟨T.normTerm_idempotent _, hO.mono hsubT (fun _ h => h)⟩
   · -- taking a union apart
-    obtain ⟨u, hu, har, rfl⟩ := GRuleRegistry.mem_takeApartRules.mp hTA
-    obtain ⟨blk, sF', hb, hKU, hO⟩ := simulate_takeApart hok hU hu har ht hrel hinv
-    have hconc : (⟨takeApart Sig u har, v, T⟩ : GStep Sig).conclusion =
+    obtain ⟨blk, sF', hb, hKU, hO⟩ := simulate_takeApart hok hU hS ht hrel hinv
+    have hconc : (⟨takeApart Sig S, v, T⟩ : GStep Sig).conclusion =
         {knowFact Sig (T.normTerm (v ⟨0⟩))} := by
-      simp [GStep.conclusion, takeApart, takeApartRule, evalT_know]
-    have hprem : (⟨takeApart Sig u har, v, T⟩ : GStep Sig).premise =
-        {knowFact Sig (T.normTerm (.func u [v ⟨0⟩, v ⟨1⟩]))} := by
-      simp [GStep.premise, takeApart, takeApartRule, evalT_know]
+      simp [GStep.conclusion, takeApart, evalT_know]
+    have hprem : (⟨takeApart Sig S, v, T⟩ : GStep Sig).premise =
+        {knowFact Sig (T.normTerm (.func S.mun [v ⟨0⟩, v ⟨1⟩]))} := by
+      simp [GStep.premise, takeApart, evalT_know]
     have hsingle : ∀ t : Sig.GTerm, filterLinear ({knowFact Sig t} : Multiset (GFact Sig)) = 0 :=
       fun t => filterLinear_eq_zero fun f hf => by
         rw [Multiset.mem_singleton] at hf
@@ -788,7 +799,7 @@ theorem simulate_union_step {pre : GDetailedTrace Sig} {sT sT' sF : GState Sig}
           subst hf
           simpa using hKU)
     refine finish blk sF' hb.1 hrel' (fun t h => ?_) (by
-      rw [hb.kuFreeLabels, kuFreeLabels_of_silent (st := ⟨takeApart Sig u har, v, T⟩) rfl])
+      rw [hb.kuFreeLabels, kuFreeLabels_of_silent (st := ⟨takeApart Sig S, v, T⟩) rfl])
     obtain rfl := single _ hconc t h
     exact ⟨T.normTerm_idempotent _, hO.mono hsubT (fun _ h => h)⟩
   · -- a protocol rule: no knowledge
@@ -828,7 +839,7 @@ end Simulation
 /-- **Every trace of the textbook registry is simulated by a trace of the full registry**, for a
 registry that meets the union laws (`UnionLaws`), with the same labels once `KU` actions and silent
 steps are dropped. -/
-theorem simulate_textbook_of_laws {registry : GRuleRegistry Sig}
+theorem simulate_textbook_of_laws {registry : GRuleRegistry Sig} [ModuloTheory registry]
     {E : Equations Sig.toGTermSignature} (hok : Ok registry E) (hu : UnionLaws registry)
     {dt : GDetailedTrace Sig} (h : registry.textbook.DetailedTraces dt) :
     ∃ dt', registry.withDestructorConstructions.DetailedTraces dt' ∧

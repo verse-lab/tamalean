@@ -84,6 +84,11 @@ open Tamalean.Core Tamalean.Core.Refutation.Interactive
 /-- The builtin's one symbol reaches the attacker as a union symbol, and as no theory symbol:
 the registry has no theory-deconstruction rule (`AttackerRules.kdTheoryRule`). -/
 example : unionSymbols = [Fun.mun] := rfl
+
+/-- The multiset theory names the same symbol (`theorySymbols`), and the model's equations list it
+as their union symbol, from which the textbook attacker takes the rule that takes a union apart. -/
+example : ModuloTheory.unions registry = [theorySymbols] ∧ theorySymbols.mun = Fun.mun :=
+  ⟨rfl, rfl⟩
 example : registry.rules =
     defaultAttackerRules protocolSig axioms [] unionSymbols ++ [R] := rfl
 

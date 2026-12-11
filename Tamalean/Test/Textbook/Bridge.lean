@@ -209,8 +209,11 @@ section Multiset
 
 open Tamalean.Test.Sources.MultisetSecrecy Tamalean.Test.Textbook.DestructorConstructions.Multiset
 
-/-- The textbook attacker of `multiset_secrecy.spthy` takes the union apart. -/
-example : registry.unionSymbols = [Fun.mun] := by decide +kernel
+/-- The textbook attacker of `multiset_secrecy.spthy` takes the union apart: the model's equations
+name the multiset theory's symbol as their union symbol. -/
+example : ModuloTheory.unions registry = [theorySymbols] := rfl
+
+example : ModuloTheory.unionSymbols registry = [Fun.mun] := by decide +kernel
 
 example : (registry.textbook.rules.map (·.name)).contains "take_apart_mun" = true := by
   decide +kernel
@@ -225,7 +228,7 @@ theorem msUnion : TextbookAttacker.UnionRequirements registry destructors where
     (by intro f hf; cases f <;> first | rfl | exact absurd hf (by decide))
     (RTheory.ofAC_unionAt_of_not_opaque _)
   carrier u hu := by
-    have h : registry.unionSymbols = [Fun.mun] := by decide +kernel
+    have h : ModuloTheory.unionSymbols registry = [Fun.mun] := by decide +kernel
     rw [h, List.mem_singleton] at hu
     subst hu
     exact (RTheory.withDestructors_unionAt _ _ _ _ (Tamalean.Theories.Multiset.unionAt _)).carrier
@@ -276,8 +279,8 @@ example : TextbookAttacker.UnionLaws MultisetForward.registry :=
         (by intro f hf; cases f <;> first | rfl | exact absurd hf (by decide))
         (RTheory.ofAC_unionAt_of_not_opaque _)
       carrier := fun u hu => by
-        have h : MultisetForward.registry.unionSymbols = [MultisetForward.Fun.mun] := by
-          decide +kernel
+        have h : ModuloTheory.unionSymbols MultisetForward.registry = [MultisetForward.Fun.mun] :=
+          by decide +kernel
         rw [h, List.mem_singleton] at hu
         subst hu
         exact (RTheory.withDestructors_unionAt _ _ _ _
@@ -295,8 +298,8 @@ example : TextbookAttacker.UnionLaws UnionElements.registry :=
         (by intro f hf; cases f <;> first | rfl | exact absurd hf (by decide))
         (RTheory.ofAC_unionAt_of_not_opaque _)
       carrier := fun u hu => by
-        have h : UnionElements.registry.unionSymbols = [UnionElements.Fun.mun] := by
-          decide +kernel
+        have h : ModuloTheory.unionSymbols UnionElements.registry = [UnionElements.Fun.mun] :=
+          by decide +kernel
         rw [h, List.mem_singleton] at hu
         subst hu
         exact UnionElements.registryUnionElements.carrier
@@ -313,8 +316,8 @@ example : TextbookAttacker.UnionLaws GroundUnion.registry :=
         (by intro f hf; cases f <;> first | rfl | exact absurd hf (by decide))
         (RTheory.ofAC_unionAt_of_not_opaque _)
       carrier := fun u hu => by
-        have h : GroundUnion.registry.unionSymbols = [GroundUnion.Fun.mun] := by
-          decide +kernel
+        have h : ModuloTheory.unionSymbols GroundUnion.registry = [GroundUnion.Fun.mun] :=
+          by decide +kernel
         rw [h, List.mem_singleton] at hu
         subst hu
         exact GroundUnion.registryUnionElements.carrier
@@ -323,6 +326,66 @@ example : TextbookAttacker.UnionLaws GroundUnion.registry :=
         (RTheory.ofAC_unionAt_of_not_opaque _) }⟩
 
 end OtherUnions
+
+/-! ## A hand-built model over multiset union
+
+The textbook attacker takes the rule that takes a union apart from the model's theory alone.  The
+registry below has no rule at all, so no union deconstruction either, and its theory is the
+multiset theory over the union `mun` (`Tamalean.Theories.Multiset.theory`), whose equations name
+`mun` as their union symbol (`Tamalean.Theories.Multiset.moduloTheory`).  The same signature over
+the free theory gets no such rule. -/
+
+namespace HandBuilt
+
+inductive Fun | mun | h
+  deriving DecidableEq
+
+/-- A binary `mun`, a unary `h`, and no protocol facts or actions. -/
+def sig : GProtocolSignature where
+  FunSym := Fun
+  funArity | .mun => 2 | .h => 1
+  funName | .mun => "mun" | .h => "h"
+  funSymbols := [.mun, .h]
+  FactSym := Empty
+  ActionSym := Empty
+  factArity := fun f => f.elim
+  actionArity := fun a => a.elim
+  persistent := fun f => f.elim
+  factName := fun f => f.elim
+  actionName := fun a => a.elim
+
+/-- The symbol of the multiset theory. -/
+def theorySymbols : Tamalean.Theories.Multiset.Symbols sig.toGTermSignature := ⟨.mun, rfl⟩
+
+/-- No rule, over the multiset theory. -/
+def registry : GRuleRegistry sig where
+  rules := []
+  theory := Tamalean.Theories.Multiset.theory sig theorySymbols
+
+instance : ModuloTheory registry := Tamalean.Theories.Multiset.moduloTheory registry rfl
+
+/-- **The textbook attacker takes the union apart**, at the symbol the theory names. -/
+example : TextbookAttacker.takeApart sig theorySymbols ∈ registry.textbook.rules :=
+  registry.takeApart_mem_textbook (List.mem_singleton_self _)
+
+example : registry.textbook.rules.map (·.name) =
+    ["fr", "recv", "isend", "pub", "fresh", "apply_mun", "apply_h", "take_apart_mun"] := by
+  decide +kernel
+
+/-- No rule, over the free theory. -/
+def freeRegistry : GRuleRegistry sig := { rules := [] }
+
+/-- The free theory's equations, with no union symbol (the default). -/
+instance : ModuloTheory freeRegistry :=
+  ModuloTheory.ofCarrier freeRegistry [] _ rfl GTheory.free_isNormalizingFor (fun _ => rfl)
+    (fun _ => rfl)
+
+/-- **Without the multiset theory the textbook attacker takes nothing apart.** -/
+example : freeRegistry.textbook.rules.map (·.name) =
+    ["fr", "recv", "isend", "pub", "fresh", "apply_mun", "apply_h"] := by
+  decide +kernel
+
+end HandBuilt
 
 /-! ## Tamarin's attack over a union, against the textbook attacker
 
@@ -346,7 +409,7 @@ example : TextbookAttacker.UnionLaws registry :=
         (by intro f hf; cases f <;> first | rfl | exact absurd hf (by decide))
         (RTheory.ofAC_unionAt_of_not_opaque _)
       carrier := fun u hu => by
-        have h : registry.unionSymbols = [Fun.mun] := by decide +kernel
+        have h : ModuloTheory.unionSymbols registry = [Fun.mun] := by decide +kernel
         rw [h, List.mem_singleton] at hu
         subst hu
         exact registryUnionElements.carrier
