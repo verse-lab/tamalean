@@ -24,9 +24,11 @@ encryption on top, written in the `tamarin_theory` language:
   `('g'^y)^x`, but not with `'g'^x · 'g'^y`.
 * **What the model gets**: the theory-deconstruction rules for the eight symbols, the sources of
   the exposure analysis over every trace, no redundancy criteria (the frontend says so in an info)
-  and no bridge from the textbook attacker (a diagnostic).  An exists-trace lemma, that the attacker
-  learns a message encrypted under `'g'^add(~x, ~y)` from the two shares, is proved by `witness`:
-  the attacker multiplies the shares and decrypts.
+  and the bridge from the textbook attacker, with the module's law of the swap of stuck terms and
+  normal construction's requirements, declared for the bridge alone.  An exists-trace lemma, that
+  the attacker learns a message encrypted under `'g'^add(~x, ~y)` from the two shares, stated
+  against the textbook attacker, is proved by `witness`: the attacker multiplies the shares and
+  decrypts.
 * **The rejections**: the module's operators without the builtin, `+` under the module (it is
   multiset union), `exp(…)` written as an application, a symbol of the module in an equation,
   and the module with another equational builtin, `multiset` among them.
@@ -96,13 +98,15 @@ symbols. -/
 example : Refutation.Checker.DefaultGraphSources.sources (registry := registry) =
     [registry_exposureGraphSource] ++ registry_headSources := rfl
 
-/-! The model has no bridge from the textbook attacker, and says why. -/
+/-! The model has the bridge from the textbook attacker: the requirements of the swap of stuck
+terms read the module's law and normal construction's requirements, which the frontend declares
+for the bridge alone, the model having no criteria. -/
 
-/--
-info: "the bridge's swap of stuck terms has no requirements: the model is over `diffie-hellman-additive`, for which the swap of stuck terms has no law: it (`GTheory.SwapLaw`) is not proved for the module, and where the attacker's knowledge comes from would be the model's normal-construction evidence, which is a redundancy criterion and the module has none.  State its lemmas against the registry's attacker, over every trace: `ModuloTheory.Holds registry (tamarinFormula …)`"
--/
-#guard_msgs in
-#eval TextbookDiagnostic.why (registry := registry)
+example : TextbookRequirements registry := inferInstance
+
+example : registryTextbook.requirements = registryDestructorConstructions := rfl
+
+example : NormalConstruction.Requirements registry := registryNormalConstruction
 
 /-! The laws of the carrier the completeness proofs read, as for every model (`emitCarrierLaws`):
 its tables, of the module's symbols none, the shape law, genericity, that it keeps names and
@@ -182,7 +186,7 @@ def attack : List (Witness.StepD protocolSig) := Witness.ofNamed registry
    ("isend", [m])]
 
 /-- `exists-trace "Ex m #i #j. Secret(m) @ i & K(m) @ j"`, by `attack`. -/
-theorem learns : ModuloTheory.Sat registry
+theorem learns : ModuloTheory.Sat registry.textbook
     (.exT ⟨0⟩ <| .exT ⟨1⟩ <| .exM .msg ⟨0⟩ <| .and
       (.action (.ProtoAction .Secret [.metaVar ⟨0⟩]) ⟨0⟩) (.action (.K (.metaVar ⟨0⟩)) ⟨1⟩)) := by
   witness attack
@@ -210,6 +214,10 @@ example : FbModSign.rtheory.equations =
 
 example : Refutation.Checker.DefaultGraphSources.sources (registry := FbModSign.registry) =
     [FbModSign.registry_exposureGraphSource] ++ FbModSign.registry_headSources := rfl
+
+/-- The bridge from the textbook attacker, with the module's law for a layer with ground
+equations. -/
+example : TextbookRequirements FbModSign.registry := inferInstance
 
 /-! ## Rejections -/
 
@@ -313,5 +321,7 @@ tamarin_theory_file "../Spthy/spthy/module_builtin.spthy"
 
 example : (nfOuts ModuleBuiltin.registry.theory ModuleBuiltin.SumRule).eraseDups.length = 1 := by
   decide +kernel
+
+example : TextbookRequirements ModuleBuiltin.registry := inferInstance
 
 end Tamalean.Test.Frontend.ModuleBuiltin
