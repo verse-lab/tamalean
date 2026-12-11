@@ -345,11 +345,10 @@ theorem mem_protocolRules {registry : GRuleRegistry Sig} {lr : GLawfulProtocolRu
 
 /-- **The textbook registry**: the textbook attacker's rules (`TextbookAttacker.rules`) for the
 union symbols of the registry's equations (`ModuloTheory.unions`), then the registry's protocol
-rules, over the registry's theory.  Its attacker applies every function symbol, so its flag
-`constructorOnly` is `false`. -/
+rules.  Its attacker applies every function symbol, so its flag `constructorOnly` is `false`.  Its
+normalizer is the registry's (the instance after this namespace). -/
 def textbook (registry : GRuleRegistry Sig) [ModuloTheory registry] : GRuleRegistry Sig where
   rules := TextbookAttacker.rules Sig (ModuloTheory.unions registry) ++ registry.protocolRules
-  theory := registry.theory
   constructorOnly := false
   constructorOnly_sound := fun h => absurd h Bool.false_ne_true
 
@@ -358,8 +357,6 @@ variable (registry : GRuleRegistry Sig) [ModuloTheory registry]
 @[simp] theorem textbook_rules :
     registry.textbook.rules =
       TextbookAttacker.rules Sig (ModuloTheory.unions registry) ++ registry.protocolRules := rfl
-
-@[simp] theorem textbook_theory : registry.textbook.theory = registry.theory := rfl
 
 /-- A rule of the textbook registry is a rule of the textbook attacker that takes no union apart,
 the rule that takes a union of the equations apart, or a protocol rule of the registry. -/
@@ -408,10 +405,23 @@ variable {Sig : GProtocolSignature}
 instance (registry : GRuleRegistry Sig) [M : ModuloTheory registry] :
     ModuloTheory registry.textbook where
   equations := M.equations
-  faithful := M.faithful
-  fresh_fixed := M.fresh_fixed
-  const_fixed := M.const_fixed
   unions := M.unions
+
+/-- **The textbook registry's normalizer is the registry's.** -/
+instance GRuleRegistry.textbookCarrier (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [ModuloTheory registry] : RegistryCarrier registry.textbook :=
+  ⟨registry.theory⟩
+
+@[simp] theorem GRuleRegistry.textbook_theory (registry : GRuleRegistry Sig)
+    [RegistryCarrier registry] [ModuloTheory registry] :
+    registry.textbook.theory = registry.theory := rfl
+
+/-- **The textbook registry's normalizer decides its equations**, as the registry's does. -/
+instance (registry : GRuleRegistry Sig) [RegistryCarrier registry] [ModuloTheory registry]
+    [F : CarrierFaithful registry] : CarrierFaithful registry.textbook where
+  faithful := F.faithful
+  fresh_fixed := F.fresh_fixed
+  const_fixed := F.const_fixed
 
 @[simp] theorem ModuloTheory.equations_textbook (registry : GRuleRegistry Sig)
     [ModuloTheory registry] :

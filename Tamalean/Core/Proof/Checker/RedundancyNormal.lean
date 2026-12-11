@@ -786,7 +786,8 @@ theorem normalBlock_spec {pre : GDetailedTrace Sig} {st : GStep Sig} {s s' t : G
     (hpre : GSteps registry initialState pre s) (hst : GTransition registry s st s')
     (hle : s.Le t) :
     ∃ t', GSteps registry t (normalBlock registry hn.inT pre st) t' ∧ s'.Le t' := by
-  rcases normalBlock_cases hn.inT pre st with hb | ⟨g, hgc, hl, hgd, i, hi, hcase⟩
+  rcases normalBlock_cases (registry := registry)
+      hn.inT pre st with hb | ⟨g, hgc, hl, hgd, i, hi, hcase⟩
   · rw [hb]
     obtain ⟨t', g', le'⟩ := hst.mono hle
     exact ⟨t', GSteps.single g', le'⟩
@@ -878,7 +879,8 @@ private theorem kuFreeLabels_eq_nil_of {dt : GDetailedTrace Sig}
 /-- The block of a step has the step's `kuFreeLabels`. -/
 theorem kuFreeLabels_normalBlock (pre : GDetailedTrace Sig) (st : GStep Sig) :
     (normalBlock registry hn.inT pre st).kuFreeLabels = GDetailedTrace.kuFreeLabels [st] := by
-  rcases normalBlock_cases hn.inT pre st with hb | ⟨g, hgc, -, hgd, i, -, hcase⟩
+  rcases normalBlock_cases (registry := registry)
+      hn.inT pre st with hb | ⟨g, hgc, -, hgd, i, -, hcase⟩
   · rw [hb]
   · obtain ⟨-, hr⟩ := theoryConstruction?_eq_some.mp hgc
     rw [GDetailedTrace.kuFreeLabels_singleton_eq_nil (construction_label_isKU hr)]
@@ -947,7 +949,8 @@ theorem normalEliminate_criterion {dt : GDetailedTrace Sig} (htr : registry.Deta
   have hth : st.theory = registry.theory := by
     obtain ⟨_, hs⟩ := htr
     exact hs.step_theory st (hp.subset (by simp))
-  rcases normalBlock_cases hn.inT pre st with hb | ⟨g, -, -, hgd, i, -, hcase⟩
+  rcases normalBlock_cases (registry := registry)
+      hn.inT pre st with hb | ⟨g, -, -, hgd, i, -, hcase⟩
   · rw [hb, List.mem_singleton] at hm
     subst hm
     exact normalConstruction_of_kept hn hth hb

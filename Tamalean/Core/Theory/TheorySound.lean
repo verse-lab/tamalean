@@ -177,7 +177,7 @@ theorem freshSafe_of_flag (T : GTheory Sig) (h : T.freshSafe = true) : T.FreshSa
 
 /-- Equality modulo a theory is represented operationally by equality of normal
 forms.  For concrete theories this definition is connected to their equation closure
-where a model's `ModuloTheory` is built (`ModuloTheory.ofCarrier`). -/
+where a model's normalizer is proved faithful (`CarrierFaithful.ofCarrier`). -/
 @[expose] def TermEq (T : GTheory Sig) (s t : Sig.GTerm) : Prop :=
   T.normTerm s = T.normTerm t
 

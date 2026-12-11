@@ -113,15 +113,16 @@ theorem holds_of_holds_textbook (hok : TextbookAttacker.okB registry (equations 
     (hb : φ.bridgeableB = true) (h : Holds registry.textbook φ) :
     Holds registry.withDestructorConstructions φ :=
   (holds_iff registry.withDestructorConstructions φ).mpr
-    (TraceFormula.holds_of_holds_textbook (TextbookAttacker.ok_of_okB hok) M.faithful hb
-      ((holds_iff registry.textbook φ).mp h))
+    (TraceFormula.holds_of_holds_textbook (TextbookAttacker.ok_of_okB hok)
+      (CarrierFaithful.faithful (registry := registry)) hb ((holds_iff registry.textbook φ).mp h))
 
 /-- **The bridge for lemmas over every trace, modulo the registry's equations.** -/
 theorem holds_textbook_iff (hok : TextbookAttacker.okB registry (equations registry) = true)
     (hu : TextbookAttacker.UnionLaws registry) (hb : φ.bridgeableB = true) :
     Holds registry.textbook φ ↔ Holds registry.withDestructorConstructions φ :=
   (holds_iff registry.textbook φ).trans
-    ((TraceFormula.holds_textbook_iff (TextbookAttacker.ok_of_okB hok) hu M.faithful hb).trans
+    ((TraceFormula.holds_textbook_iff (TextbookAttacker.ok_of_okB hok) hu
+      (CarrierFaithful.faithful (registry := registry)) hb).trans
       (holds_iff registry.withDestructorConstructions φ).symm)
 
 /-- **The bridge for exists-trace lemmas, modulo the registry's equations.** -/
@@ -129,7 +130,8 @@ theorem sat_textbook_iff (hok : TextbookAttacker.okB registry (equations registr
     (hu : TextbookAttacker.UnionLaws registry) (hb : φ.bridgeableB = true) :
     Sat registry.textbook φ ↔ Sat registry.withDestructorConstructions φ :=
   (sat_iff registry.textbook φ).trans
-    ((TraceFormula.sat_textbook_iff (TextbookAttacker.ok_of_okB hok) hu M.faithful hb).trans
+    ((TraceFormula.sat_textbook_iff (TextbookAttacker.ok_of_okB hok) hu
+      (CarrierFaithful.faithful (registry := registry)) hb).trans
       (sat_iff registry.withDestructorConstructions φ).symm)
 
 /-- **The bridge for lemmas over every trace, under restrictions.** -/
@@ -278,6 +280,7 @@ theorem ModuloTheory.sat_kuFormula_textbook_ne {registry : GRuleRegistry Sig}
   rw [ModuloTheory.sat_iff, ModuloTheory.sat_iff]
   intro h
   exact TextbookAttacker.not_sat_kuFormula_textbook c
-    (h.mpr (TextbookAttacker.sat_kuFormula_withDestructorConstructions hok.pub (M.const_fixed c)))
+    (h.mpr (TextbookAttacker.sat_kuFormula_withDestructorConstructions hok.pub
+      (CarrierFaithful.const_fixed (registry := registry) c)))
 
 end Tamalean.Core
