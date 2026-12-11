@@ -16,9 +16,10 @@ certificate of WireGuard's carrier modulo the gaps (`carrierCertificate`), shows
 counterexample to each fact the proofs of the gaps read today, states what the progress cases at
 the ground equation's heads read of the carrier (`groundHeads`), so that the gap on equations
 names only those at Diffie–Hellman's heads and the cases the ground heads leave
-(`equationResidual_cases`), shows that on its data the
-realization of a solved leaf is no assumption (`not_realizedResidual`), and applies the statements to
-the lemmas `certify` proves with no lemma seeded: `certify_proves_lemma` to `first_message_exec`,
+(`equationResidual_cases`), shows that on its data the realization of a solved leaf is no
+assumption (`not_realizedResidual`; over any data only where the data split a head at which the
+carrier is not argument-wise, `realizedResidual_split`), and applies the statements to the lemmas
+`certify` proves with no lemma seeded: `certify_proves_lemma` to `first_message_exec`,
 `certify_never_stuck_cases` to the step cases of `sources`, `loop_induction_resp` and
 `loop_induction_init`, and `certify_proves_lemma_cases` to the two loop lemmas (`sources`, a lemma
 about `KU`, is not stated against the full attacker), each with every other hypothesis decided by
@@ -1047,6 +1048,25 @@ at which the carrier is argument-wise (`CriteriaScope.not_realizedResidual`).  T
 a solved leaf realizes it over the laws the frontend proves (`CarrierCertificate.builtRealized`). -/
 theorem not_realizedResidual : ¬ RealizedResidual registry D :=
   criteriaScope.not_realizedResidual
+
+/-- **WireGuard's carrier has the construction laws** (`GTheory.ConstructionLaws`), which the
+frontend's requirements of fresh names carry (`registryDeductionFresh`): normalization keeps a
+term without destructors at its arities and invents no fresh name.  So the residual case `laws`
+of `CarrierGaps.realized` does not occur on it, over any criteria data. -/
+theorem constructionLaws : registry.theory.ConstructionLaws :=
+  registryDeductionFresh.construction.laws
+
+/-- **Over any criteria data, a residual case of the realization on this carrier is one whose data
+split a head at which the carrier is not argument-wise** (`RealizedResidual.split`): the case
+`laws` does not occur (`constructionLaws`).  The scope over any criteria (`AnyCriteriaScope`)
+admits such data, written by hand with `exp` among their transparent heads; the criteria's own
+data never have them (`not_realizedResidual`). -/
+theorem realizedResidual_split {D' : CriteriaData protocolSig} (h : RealizedResidual registry D') :
+    ∃ f n, (D'.transparent.contains (f, n) || D'.unions.contains f) = true ∧
+      protocolSig.isDestructor f = false ∧ registry.theory.argwise f = false := by
+  cases h with
+  | laws hL => exact absurd constructionLaws hL
+  | split hf hd ha => exact ⟨_, _, hf, hd, ha⟩
 
 /-! ## `first_message_exec`, by `certify_proves_lemma` -/
 

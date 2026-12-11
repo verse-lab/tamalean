@@ -22,7 +22,10 @@ Diffie–Hellman theory, a layer of destructor equations (`extract`, the five `e
 pairing's two) and one ground equation, `verify(sign(m, k), pk(k)) = true`.  The residual cases of
 the gaps that it reaches are WireGuard's:
 
-* `realized`: none (`not_realizedResidual`, `refined_not_realizedResidual`);
+* `realized`: none on the model's data (`not_realizedResidual`, `refined_not_realizedResidual`);
+  over any criteria data only `split`, data written by hand that split a head at which the carrier
+  is not argument-wise, as the carrier has the construction laws (`constructionLaws`,
+  `realizedResidual_split`);
 * `equation`: `base`, an equation that fails at `exp`, `mult`, `inv`, `one` or `DH-neutral`
   (`equationResidual_cases`), though no longer between two exponentiations the leaf marks
   irreducible, nor between a marked exponentiation and a pair, nor one in the exponents that the
@@ -698,6 +701,25 @@ theorem criteriaScope :
 (`CriteriaScope.not_realizedResidual`). -/
 theorem not_realizedResidual : ¬ RealizedResidual registry D :=
   criteriaScope.not_realizedResidual
+
+/-- **The model's carrier has the construction laws** (`GTheory.ConstructionLaws`), which the
+frontend's requirements of fresh names carry (`registryDeductionFresh`): normalization keeps a
+term without destructors at its arities and invents no fresh name.  So the residual case `laws`
+of `CarrierGaps.realized` does not occur on it, over any criteria data. -/
+theorem constructionLaws : registry.theory.ConstructionLaws :=
+  registryDeductionFresh.construction.laws
+
+/-- **Over any criteria data, a residual case of the realization on this carrier is one whose data
+split a head at which the carrier is not argument-wise** (`RealizedResidual.split`): the case
+`laws` does not occur (`constructionLaws`).  The scope over any criteria (`AnyCriteriaScope`)
+admits such data, written by hand with `exp` among their transparent heads; the criteria's own
+data never have them (`not_realizedResidual`). -/
+theorem realizedResidual_split {D' : CriteriaData protocolSig} (h : RealizedResidual registry D') :
+    ∃ f n, (D'.transparent.contains (f, n) || D'.unions.contains f) = true ∧
+      protocolSig.isDestructor f = false ∧ registry.theory.argwise f = false := by
+  cases h with
+  | laws hL => exact absurd constructionLaws hL
+  | split hf hd ha => exact ⟨_, _, hf, hd, ha⟩
 
 /-! ## `types`, by `certify_never_stuck_cases` -/
 
