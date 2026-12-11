@@ -10,10 +10,7 @@ jobs:
   wireguard:
     name: "WireGuard example"
     if: github.repository == 'verse-lab/tamalean' # not in forks
-    runs-on:
-      - codebuild-tamalean-${{ github.run_id }}-${{ github.run_attempt }}
-      - instance-size:large # the default instance runs out of memory
-      - wireguard
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
       - name: Install elan
