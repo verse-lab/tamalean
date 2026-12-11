@@ -41,8 +41,8 @@ the gaps that it reaches are WireGuard's:
   `sort`;
 * `sort`: a sorted metavariable defined by a group term the search does not solve
   (`GroupUnsolved`: `coefficients`, only where the search has no linear move on the equation,
-  since the exponents' group is torsion-free, below); not `arity` nor `otherHead`, which the
-  kernel excludes (below);
+  since the exponents' group is torsion-free, below), where a leaf can have no move at all
+  (`oddLeaf`, below); not `arity` nor `otherHead`, which the kernel excludes (below);
 * `reducible`: only the residual cases of `sort` (`reducibleResidual_sort`): eager substitution
   leaves only its own cases (`reducibleResidual_substituted`), and their `unnormal` case does not
   occur, since every argument pattern of the model's tables is at heads that renaming keeps
@@ -689,6 +689,27 @@ example : ∀ G ∈ registry.theory.groups, protocolSig.funArity G.op = 2 ∧
 apply to it (`GroupUnsolved.coefficients`). -/
 example : registry.theory.groups.map registry.theory.torsionFree = [true] := by
   decide +kernel
+
+/-- The context with `isFresh(?1)`, `isFresh(?2)` and `?1·(?0·?0) = ?2`. -/
+def oddLeaf : Ctx protocolSig :=
+  [.termCondition (.isFresh (.metaVar ⟨1⟩)), .termCondition (.isFresh (.metaVar ⟨2⟩)),
+    .eqTerm (.func .mult [.metaVar ⟨1⟩, mult00]) (.metaVar ⟨2⟩)]
+
+/-- **A residual case of `GroupUnsolved.coefficients` where the search has no move.**  In
+`isFresh(?1)`, `isFresh(?2)` with `?1·(?0·?0) = ?2`, the equation is the definition of `?2`, which
+the leaf sorts fresh: `?0` is the only unsorted metavariable, its coefficient `2` divides no other
+atom's, so the search has neither a solution for it nor a linear move, and the definition resolves
+both sides to one term, so neither the splits of two atoms (`groupAtomMoves`) nor the counting
+closers read it.  The leaf is open and has no move, though it has a solution, `?2 = ?1` and
+`?0 = one`, which the split of `?1` and `?2` into equal or apart would find.  So the gap
+`CarrierGaps.sort` is assumed here at a leaf without a move: `certify` stops at such a leaf on a
+small Diffie–Hellman model, for a lemma that holds.  The kernel checks that the leaf is open; that
+it has no move is checked by evaluation (`#guard`), as the kernel does not reduce the search's
+moves on it. -/
+example : leafCloses registry oddLeaf = false := by decide +kernel
+
+-- no move, by evaluation (the kernel does not reduce the search's moves on this leaf)
+#guard (acceptedMoves registry {} oddLeaf {}).isEmpty
 
 /-! ## The model's part of the scope -/
 

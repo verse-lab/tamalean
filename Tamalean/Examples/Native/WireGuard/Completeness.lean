@@ -286,7 +286,7 @@ with arguments with neither a table nor a group, does not occur over WireGuard's
 does a group off the arities 2 and 1, which leaves a group definition unsolved (below).  The
 exponents' group is torsion-free (below), so a group definition whose unsorted metavariables have
 coefficients other than `±1` is a residual case only where the search has no linear move on it
-(`GroupUnsolved.coefficients`).
+(`GroupUnsolved.coefficients`), and such a leaf can have no move at all (`oddLeaf`, below).
 At `exp`, an equation with a side that no irreducible pattern denotes is no residual case where
 each case of the side's table that the arguments do not prune names something new, as the split
 of the side by its variants is then a move (`VariantSideLeft`; `exp(?0, ~1) = exp('g', ~2)`,
@@ -850,6 +850,27 @@ example : ∀ G ∈ registry.theory.groups, protocolSig.funArity G.op = 2 ∧
 equation (`linearMove`), not one where no unsorted metavariable has coefficient `±1`. -/
 example : registry.theory.groups.map registry.theory.torsionFree = [true] := by
   decide +kernel
+
+/-- The context with `isFresh(?1)`, `isFresh(?2)` and `?1·(?0·?0) = ?2`. -/
+def oddLeaf : Ctx protocolSig :=
+  [.termCondition (.isFresh (.metaVar ⟨1⟩)), .termCondition (.isFresh (.metaVar ⟨2⟩)),
+    .eqTerm (.func .mult [.metaVar ⟨1⟩, mult00]) (.metaVar ⟨2⟩)]
+
+/-- **A residual case of `GroupUnsolved.coefficients` where the search has no move.**  In
+`isFresh(?1)`, `isFresh(?2)` with `?1·(?0·?0) = ?2`, the equation is the definition of `?2`, which
+the leaf sorts fresh: `?0` is the only unsorted metavariable, its coefficient `2` divides no other
+atom's, so the search has neither a solution for it nor a linear move, and the definition resolves
+both sides to one term, so neither the splits of two atoms (`groupAtomMoves`) nor the counting
+closers read it.  The leaf is open and has no move, though it has a solution, `?2 = ?1` and
+`?0 = one`, which the split of `?1` and `?2` into equal or apart would find.  So the gap
+`CarrierGaps.sort` is assumed here at a leaf without a move: `certify` stops at such a leaf on a
+small Diffie–Hellman model, for a lemma that holds.  The kernel checks that the leaf is open; that
+it has no move is checked by evaluation (`#guard`), as the kernel does not reduce the search's
+moves on it. -/
+example : leafCloses registry oddLeaf = false := by decide +kernel
+
+-- no move, by evaluation (the kernel does not reduce the search's moves on this leaf)
+#guard (acceptedMoves registry {} oddLeaf {}).isEmpty
 
 /-- Why the base's heads are excluded from the clash of the ground equation's constant
 (`GroundHeads.rhsClash`): `true = exp(?0, ?1)` holds at `?0 = true`, `?1 = one`, so the carrier

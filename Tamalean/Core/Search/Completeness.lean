@@ -2400,7 +2400,11 @@ only at its residual cases, which its docstring names; over WireGuard's carrier,
 with the model's destructors and ground equation in one layer, those are what the search and the
 construction do there.  `certify` proves `sources` and three other lemmas of WireGuard without a
 leaf it is stuck at, which supports them; a field that is false would be a completeness gap of the
-search over Diffie–Hellman.  The counterexamples the docstrings name are checked by the kernel in
+search over Diffie–Hellman.  One residual case of `sort` has leaves with no move
+(`GroupUnsolved.coefficients`: `isFresh(?1)`, `isFresh(?2)` with `?1·(?0·?0) = ?2`, `oddLeaf` in
+`Examples/DH/Completeness.lean`), and `certify` stops at such a leaf on a small Diffie–Hellman
+model for a lemma that holds, so that field needs a move of the search there.  The
+counterexamples the docstrings name are checked by the kernel in
 `Tamalean/Examples/Native/WireGuard/Completeness.lean`. -/
 structure CarrierGaps (registry : GRuleRegistry Sig) : Prop where
   /-- TODO (completeness gap): **the trace read off a solved leaf realizes the leaf at a residual
@@ -2532,8 +2536,13 @@ structure CarrierGaps (registry : GRuleRegistry Sig) : Prop where
   applications is decomposed first (`acceptedMoves_ne_nil_of_unequated`); and a head with
   arguments with neither a table nor a group, of which WireGuard's carrier has none.  Over a
   carrier argument-wise at every constructor there is no residual case
-  (`movesAt_sort_of_argwise`).  Discharged by progress at Diffie–Hellman's heads and the linear
-  moves in a group that is not torsion-free or where a coefficient does not divide another. -/
+  (`movesAt_sort_of_argwise`).  The case `coefficients` has leaves with no move: in `isFresh(?1)`,
+  `isFresh(?2)` with `?1·(?0·?0) = ?2`, the equation is `?2`'s definition, which the splits of two
+  atoms and the counting closers do not read, and the leaf has the solution `?2 = ?1`, `?0 = one`
+  (`oddLeaf`, `Examples/DH/Completeness.lean`); `certify` stops at such a leaf on a small
+  Diffie–Hellman model for a lemma that holds.  Discharged by progress at Diffie–Hellman's heads
+  and a move for a group definition where the linear moves have none: in a group that is not
+  torsion-free, or where a coefficient does not divide another. -/
   sort : ∀ {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig}
     {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
     {F : DeductionOrder.FreshRequirements registry R.deduction.deduction},
