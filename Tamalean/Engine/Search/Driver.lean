@@ -377,7 +377,7 @@ theorem laterTierMovesFast_eq (registry : GRuleRegistry Sig) [RegistryCarrier re
     (D : CriteriaData Sig) (ctx : Ctx Sig) (memo : Memo Sig) (next : Supply) :
     laterTierMovesFast registry D ctx memo next = laterTierMoves registry D ctx memo next := by
   simp only [laterTierMovesFast, laterTierMoves, rawMovesOf_eq,
-    producerMovesWith_eq (D := D)]
+    producerMovesWith_eq registry (D := D)]
   rfl
 
 /-! ## Driver -/
@@ -684,7 +684,8 @@ the last three read. -/
 theorem goalTiersFast_eq (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (D : CriteriaData Sig) (ctx : Ctx Sig) (memo : Memo Sig) (next : Supply) :
     goalTiersFast registry D ctx memo next = goalTiers registry D ctx memo next := by
-  simp only [goalTiersFast, goalTiers, Thunk.get, rawMovesOf_eq, producerMovesWith_eq (D := D)]
+  simp only [goalTiersFast, goalTiers, Thunk.get, rawMovesOf_eq,
+    producerMovesWith_eq registry (D := D)]
   rfl
 
 /-- **The move of the simplification tiers after the substitution's** (`simplificationMove?`). -/

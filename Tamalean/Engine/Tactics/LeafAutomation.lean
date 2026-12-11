@@ -108,17 +108,18 @@ def registryFacts (sig registry : Expr) (criteria? : Option Expr) :
     MetaM (Array (Name × Expr × Expr)) := do
   let mut facts := #[]
   -- the fresh names, from the registry's evidence
-  let E ← synthInstance (← mkAppM ``RegistryEvidence #[registry])
-  let flag := mkApp3 (mkConst ``RegistryEvidence.frFromFresh) sig registry E
+  let C ← carrierE registry
+  let E ← synthInstance (← mkAppMI ``RegistryEvidence #[registry])
+  let flag := mkApp4 (mkConst ``RegistryEvidence.frFromFresh) sig registry C E
   if let some (true, _, pf) ← boolFact flag then
-    facts := facts.push (`hff, mkApp2 (mkConst ``GRuleRegistry.frFromFresh) sig registry,
-      mkApp4 (mkConst ``RegistryEvidence.frFromFresh_sound) sig registry E pf)
+    facts := facts.push (`hff, mkApp3 (mkConst ``GRuleRegistry.frFromFresh) sig registry C,
+      mkApp5 (mkConst ``RegistryEvidence.frFromFresh_sound) sig registry C E pf)
   -- the criteria's evidence
   if let some R := criteria? then
     let ev ← synthInstance (← mkAppM `Tamalean.Core.Refutation.Checker.ReductionEvidence #[R])
     let evs ← synthInstance
       (← mkAppOptM `Tamalean.Core.Refutation.Checker.ReductionEvidenceSound
-        #[none, none, some R, some ev])
+        #[none, none, none, some R, some ev])
     for (flag, sound, name) in
         [(`Tamalean.Core.Refutation.Checker.ReductionEvidence.kuUnique,
             `Tamalean.Core.Refutation.Checker.ReductionEvidenceSound.kuUnique_sound, `hkuUnique),
@@ -127,12 +128,12 @@ def registryFacts (sig registry : Expr) (criteria? : Option Expr) :
           (`Tamalean.Core.Refutation.Checker.ReductionEvidence.kdBeforeKu,
             `Tamalean.Core.Refutation.Checker.ReductionEvidenceSound.kdBeforeKu_sound,
             `hkdBeforeKu)] do
-      let flagE ← mkAppOptM flag #[none, none, some R, some ev]
+      let flagE ← mkAppOptM flag #[none, none, none, some R, some ev]
       if let some (true, _, hflag) ← boolFact flagE then
-        let pf ← mkAppOptM sound #[none, none, some R, some ev, some evs, some hflag]
+        let pf ← mkAppOptM sound #[none, none, none, some R, some ev, some evs, some hflag]
         facts := facts.push (name, ← inferType pf, pf)
   -- the carrier's flags
-  let theory := mkApp2 (mkConst ``GRuleRegistry.theory) sig registry
+  let theory := mkApp3 (mkConst ``GRuleRegistry.theory) sig registry C
   let tsig := mkApp (mkConst ``GActionSignature.toGTermSignature)
     (mkApp (mkConst ``GProtocolSignature.toGActionSignature) sig)
   let funs ← peelList (mkApp (mkConst ``GTermSignature.funSymbols) tsig)
@@ -153,7 +154,7 @@ def registryFacts (sig registry : Expr) (criteria? : Option Expr) :
 an application, which the realization keeps as a constructor tree, is its own, and they count
 the atoms with the head of such a symbol. -/
 def argwiseFacts (sig registry : Expr) : MetaM (Array (Name × Expr × Expr)) := do
-  let theory := mkApp2 (mkConst ``GRuleRegistry.theory) sig registry
+  let theory := mkApp3 (mkConst ``GRuleRegistry.theory) sig registry (← carrierE registry)
   let tsig := mkApp (mkConst ``GActionSignature.toGTermSignature)
     (mkApp (mkConst ``GProtocolSignature.toGActionSignature) sig)
   let funs ← peelList (mkApp (mkConst ``GTermSignature.funSymbols) tsig)
@@ -180,15 +181,17 @@ def theoryFacts (sig registry : Expr) :
     MetaM (Array (Name × Expr × Expr) × Array String × Array String) := do
   let cls := `Tamalean.Core.Refutation.Leaf.LeafTheory
   unless (← getEnv).contains cls do return (#[], #[], #[])
-  let some inst ← synthInstance? (mkApp2 (mkConst cls) sig registry) | return (#[], #[], #[])
-  let fact ← kernelWhnf (mkApp3 (mkConst `Tamalean.Core.Refutation.Leaf.LeafTheory.fact)
-    sig registry inst)
-  let proof := mkApp3 (mkConst `Tamalean.Core.Refutation.Leaf.LeafTheory.proof) sig registry inst
+  let C ← carrierE registry
+  let some inst ← synthInstance? (mkApp3 (mkConst cls) sig registry C) | return (#[], #[], #[])
+  let fact ← kernelWhnf (mkApp4 (mkConst `Tamalean.Core.Refutation.Leaf.LeafTheory.fact)
+    sig registry C inst)
+  let proof :=
+    mkApp4 (mkConst `Tamalean.Core.Refutation.Leaf.LeafTheory.proof) sig registry C inst
   let conj ← splitAnd fact (← mkExpectedTypeHint proof fact)
   let facts := conj.mapIdx fun k (ty, pf) => (Name.mkSimple s!"htheory{k}", ty, pf)
   let names := fun (field : Name) => do
     let mut attrs := #[]
-    for a in ← peelList (← kernelWhnf (mkApp3 (mkConst field) sig registry inst)) do
+    for a in ← peelList (← kernelWhnf (mkApp4 (mkConst field) sig registry C inst)) do
       match ← kernelWhnf a with
       | .lit (.strVal n) => attrs := attrs.push n
       | _ => throwError
@@ -204,6 +207,8 @@ private structure Builder where
   cache : Cache
   sig : Expr
   registry : Expr
+  /-- The registry's carrier (`RegistryCarrier registry`), and its theory. -/
+  carrier : Expr
   theory : Expr
   dt : Expr
   /-- The valuation of normal forms. -/
@@ -465,7 +470,7 @@ private def bLoose (b : Builder) (l : Expr) : MetaM Expr := do
     unless (← b.rules.get).contains rule do b.rules.modify (·.push rule)
     return mkApp4 (mkConst `Tamalean.Core.Refutation.Leaf.RuleAt) b.sig b.dt rule (← bTime b env args[2]!)
   else if l.isAppOfArity `Tamalean.Core.Refutation.Leaf.Loose.state 3 then
-    return mkApp5 (mkConst `Tamalean.Core.Refutation.Leaf.InState) b.sig b.registry b.dt
+    return mkApp6 (mkConst `Tamalean.Core.Refutation.Leaf.InState) b.sig b.registry b.carrier b.dt
       (← bFact b env args[1]!) (← bTime b env args[2]!)
   else if l.isAppOfArity `Tamalean.Core.Refutation.Leaf.Loose.prem 3 then
     return mkApp4 (mkConst `Tamalean.Core.Refutation.Leaf.PremAt) b.sig b.dt (← bFact b env args[1]!)
@@ -572,16 +577,17 @@ search's bookkeeping: the opening that wrote it added the existential's instance
 nothing about the trace that the leaf's other constraints do not. -/
 private def withoutSolved (g : MVarId) : MetaM MVarId := g.withContext do
   let (sig, registry, dt, lit) ← parseInteractiveGoal g
+  let C ← carrierE registry
   let cons := (← peelList lit).toList
   let keep ← cons.mapM fun c => return !(← literal c).isAppOf ``Constraint.solved
   if keep.all id then return g
   let (sub, hsub) ← sublistE (mkApp (mkConst ``Constraint) sig) cons keep
   let realized := fun (l : Expr) =>
-    mkAppN (mkConst `Tamalean.Core.Refutation.Checker.CtxRealized) #[sig, registry, dt, l]
+    mkAppN (mkConst `Tamalean.Core.Refutation.Checker.CtxRealized) #[sig, registry, C, dt, l]
   let m ← mkFreshExprSyntheticOpaqueMVar (← mkArrow (realized sub) (mkConst ``False))
   g.assign (← withLocalDeclD `h (realized lit) fun h => do
     mkLambdaFVars #[h] (mkApp m (mkAppN (mkConst `Tamalean.Core.Refutation.Leaf.ctxRealized_sublist)
-      #[sig, registry, dt, sub, lit, hsub, h])))
+      #[sig, registry, C, dt, sub, lit, hsub, h])))
   return m.mvarId!
 
 /-- **The prelude**, on a goal `CtxRealized registry dt ctx → False` with a literal context
@@ -607,7 +613,8 @@ constraints, in their order. -/
 partial def realizeLeaf (cache : Cache) (g : MVarId) : MetaM MVarId := g.withContext do
   let g ← withoutSolved g
   let (sig, registry, dt, lit) ← parseInteractiveGoal g
-  let theory := mkApp2 (mkConst ``GRuleRegistry.theory) sig registry
+  let C ← carrierE registry
+  let theory := mkApp3 (mkConst ``GRuleRegistry.theory) sig registry C
   let cons ← peelList lit
   -- a leaf with nodes, on a valid trace: its items
   let hasNode ← cons.anyM fun c => return (← literal c).isAppOf ``Constraint.node
@@ -642,23 +649,23 @@ partial def realizeLeaf (cache : Cache) (g : MVarId) : MetaM MVarId := g.withCon
       let hπTy := mkApp3 (mkConst `Tamalean.Core.Providers) sig dt π
       let imp := if htr?.isSome then
           mkAppN (mkConst `Tamalean.Core.Refutation.Leaf.ItemImp)
-            #[sig, registry, dt, nv, iv, π, mkConst ``False, itemsLit]
+            #[sig, registry, C, dt, nv, iv, π, mkConst ``False, itemsLit]
         else
           mkAppN (mkConst `Tamalean.Core.Refutation.Leaf.RealImp)
-            #[sig, registry, dt, nv, iv, π, mkConst ``False, lit]
+            #[sig, registry, C, dt, nv, iv, π, mkConst ``False, lit]
       mkForallFVars #[nv, iv, π] (← mkArrow hπTy (← mkArrow hnvTy imp))
   let m ← mkFreshExprSyntheticOpaqueMVar mTy
   match htr? with
   | some htr =>
       g.assign (mkAppN (mkConst `Tamalean.Core.Refutation.Leaf.itemsRealized_elim)
-        #[sig, registry, dt, htr, lit, m])
+        #[sig, registry, C, dt, htr, lit, m])
   | none =>
       g.assign (mkAppN (mkConst `Tamalean.Core.Refutation.Leaf.ctxRealized_elim)
-        #[sig, registry, dt, lit, m])
+        #[sig, registry, C, dt, lit, m])
   let (fvs, g1) ← m.mvarId!.introN 5 [`nv, `iv, `π, `hπ, `hnv]
   g1.withContext do
     let b : Builder := {
-      cache, sig, registry, theory, dt, nv := .fvar fvs[0]!, iv := .fvar fvs[1]!
+      cache, sig, registry, carrier := C, theory, dt, nv := .fvar fvs[0]!, iv := .fvar fvs[1]!
       pi := .fvar fvs[2]!, rules := ← IO.mkRef #[] }
     -- the constraints, unfolded
     let mut props : Array Expr := #[]
@@ -803,7 +810,7 @@ def nameTraceHyps (g : MVarId) : MetaM MVarId := do
   let mut g := g
   -- the trace is the argument of `CtxRealized` in the target
   if let .forallE _ dom _ _ ← instantiateMVars (← g.getType) then
-    if let .fvar dt := dom.getAppArgs.getD 2 (mkConst ``False) then
+    if let .fvar dt := dom.getAppArgs.getD 3 (mkConst ``False) then
       g ← g.rename dt `dt
   for (h, n) in ← traceHyps g do
     g ← g.rename h n
@@ -829,8 +836,8 @@ def realizedAttrs (g : MVarId) : MetaM (Array String) := g.withContext do
   for d in ← getLCtx do
     if d.isImplementationDetail then continue
     let ty ← instantiateMVars d.type
-    if ty.isAppOfArity `Tamalean.Core.GRuleRegistry.DetailedTraces 3 then
-      return (← theoryFacts ty.appFn!.appFn!.appArg! ty.appFn!.appArg!).2.1
+    if ty.isAppOfArity `Tamalean.Core.GRuleRegistry.DetailedTraces 4 then
+      return (← theoryFacts (ty.getArg! 0) (ty.getArg! 1)).2.1
   return #[]
 
 /-- The leaf `realized`, realized from the leaf goal `g`, with the facts a leaf of a group conflict

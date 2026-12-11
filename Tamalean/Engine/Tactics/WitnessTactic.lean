@@ -98,8 +98,8 @@ private def readLemma? (heads : List Name) (e : Expr) : MetaM (Option (Expr × O
     return some (args[1]!, some args[2]!, args[3]!)
   if e.isAppOfArity heads[1]! 4 then
     return (← registryOfRules? args[1]! args[2]!).map fun (r, i) => (r, some i, args[3]!)
-  if e.isAppOfArity heads[2]! 3 then
-    return some (args[1]!, none, args[2]!)
+  if e.isAppOfArity heads[2]! 4 then
+    return some (args[1]!, none, args[3]!)
   return none
 
 /-- **The goal, if `witness` proves it**: an exists-trace lemma, or the negation of an
@@ -127,12 +127,12 @@ private def readNonRedundant? (heads : List Name) (e : Expr) :
     MetaM (Option (Expr × Expr × Expr)) := do
   let e ← exposeAt heads e
   let args := e.getAppArgs
-  if e.isAppOfArity heads[0]! 5 then
+  if e.isAppOfArity heads[0]! 7 then
     let R ← mkAppOptM `Tamalean.Core.HasRedundancyCriteria.criteria
-      #[none, some args[1]!, some args[3]!]
-    return some (args[1]!, R, args[4]!)
-  if e.isAppOfArity heads[1]! 4 then
-    return some (args[1]!, args[2]!, args[3]!)
+      #[none, some args[1]!, some args[2]!, some args[5]!]
+    return some (args[1]!, R, args[6]!)
+  if e.isAppOfArity heads[1]! 5 then
+    return some (args[1]!, args[3]!, args[4]!)
   return none
 
 /-- **The goal, if a trace the criteria keep proves it**: an exists-trace lemma over
@@ -186,12 +186,12 @@ def builtinKeeps? (sig registry R : Expr) : MetaM (Except String (Expr → Expr)
       that check does not decide"
   -- the criteria with normal deduction on a model without theory symbols: the check decides
   -- them, where the theory's symbols and its declared symbols are none
-  if R'.isAppOfArity `Tamalean.Core.Builtin.criteria 5 then
+  if R'.isAppOfArity `Tamalean.Core.Builtin.criteria 6 then
     let args := R'.getAppArgs
     let D ← Refutation.Checker.criteriaData R
     let thm := mkAppN
       (mkConst `Tamalean.Core.Builtin.nonRedundant_of_nonRedundantB)
-      #[sig, registry, args[2]!, args[3]!, args[4]!, D]
+      #[sig, registry, args[2]!, args[3]!, args[4]!, args[5]!, D]
     if let .forallE _ _ premises _ ← inferType thm then
       if let some side ← rflPremises 7 premises then
         let hchk := mkApp2 (mkConst ``Eq.refl [Level.one]) (mkConst ``Bool) (mkConst ``Bool.true)
@@ -242,12 +242,13 @@ the criteria `R` keep the witness's trace (`builtinKeeps?`).  The kernel evaluat
 def closeWithNonRedundantWitness (g : MVarId) (goal : WitnessGoal) (sig R w keeps : Expr) :
     MetaM Unit := do
   let hchk := mkApp2 (mkConst ``Eq.refl [Level.one]) (mkConst ``Bool) (mkConst ``Bool.true)
+  let C ← Refutation.Checker.carrierE goal.registry
   let pf := if goal.attack then
       mkAppN (mkConst `Tamalean.Core.Witness.not_holdsNonRedundant_of_check)
-        #[sig, goal.registry, R, goal.formula.appArg!, w, hchk, keeps]
+        #[sig, goal.registry, C, R, goal.formula.appArg!, w, hchk, keeps]
     else
       mkAppN (mkConst `Tamalean.Core.Witness.satNonRedundant_of_check)
-        #[sig, goal.registry, R, goal.formula, w, hchk, keeps]
+        #[sig, goal.registry, C, R, goal.formula, w, hchk, keeps]
   g.assign pf
 
 /-- **Close the goal `g` over non-redundant traces, which `goal` reads, by the witness `w`,
@@ -258,12 +259,13 @@ through the bridge**: `Witness.satNonRedundant_of_check_of_bridgeable`, or
 def closeWithBridgedWitness (g : MVarId) (goal : WitnessGoal) (sig R w hb : Expr) :
     MetaM Unit := do
   let hchk := mkApp2 (mkConst ``Eq.refl [Level.one]) (mkConst ``Bool) (mkConst ``Bool.true)
+  let C ← Refutation.Checker.carrierE goal.registry
   let pf := if goal.attack then
       mkAppN (mkConst `Tamalean.Core.Witness.not_holdsNonRedundant_of_check_of_bridgeable)
-        #[sig, goal.registry, R, goal.formula.appArg!, w, hchk, hb]
+        #[sig, goal.registry, C, R, goal.formula.appArg!, w, hchk, hb]
     else
       mkAppN (mkConst `Tamalean.Core.Witness.satNonRedundant_of_check_of_bridgeable)
-        #[sig, goal.registry, R, goal.formula, w, hchk, hb]
+        #[sig, goal.registry, C, R, goal.formula, w, hchk, hb]
   g.assign pf
 
 private unsafe def evalStringImpl (e : Expr) : MetaM String :=
@@ -278,22 +280,34 @@ the soundness of the witness check applied to `Eq.refl true`, whose type
 `check registry φ w = true` makes the kernel, and only the kernel, evaluate the check. -/
 def closeWithWitness (g : MVarId) (goal : WitnessGoal) (sig w : Expr) : MetaM Unit := do
   let hchk := mkApp2 (mkConst ``Eq.refl [Level.one]) (mkConst ``Bool) (mkConst ``Bool.true)
-  let pf := match goal.inst?, goal.attack with
-    | some inst, false => mkAppN (mkConst `Tamalean.Core.ModuloTheory.sat_of_witness)
-        #[sig, goal.registry, inst, goal.formula, w, hchk]
-    | some inst, true => mkAppN (mkConst `Tamalean.Core.ModuloTheory.not_holds_of_witness)
-        #[sig, goal.registry, inst, goal.formula.appArg!, w, hchk]
-    | none, false => mkAppN (mkConst `Tamalean.Core.Witness.sat_of_check)
-        #[sig, goal.registry, goal.formula, w, hchk]
-    | none, true => mkAppN (mkConst `Tamalean.Core.Witness.not_holds_of_check)
-        #[sig, goal.registry, goal.formula.appArg!, w, hchk]
+  let C ← Refutation.Checker.carrierE goal.registry
+  let pf ← match goal.inst? with
+    | some inst =>
+      -- the normalizer's faithfulness to the equations, which instance search finds
+      let F ← synthInstance
+        (← Refutation.Checker.mkAppMI `Tamalean.Core.CarrierFaithful #[goal.registry])
+      pure <| if goal.attack then
+          mkAppN (mkConst `Tamalean.Core.ModuloTheory.not_holds_of_witness)
+            #[sig, goal.registry, C, inst, F, goal.formula.appArg!, w, hchk]
+        else
+          mkAppN (mkConst `Tamalean.Core.ModuloTheory.sat_of_witness)
+            #[sig, goal.registry, C, inst, F, goal.formula, w, hchk]
+    | none =>
+      pure <| if goal.attack then
+          mkAppN (mkConst `Tamalean.Core.Witness.not_holds_of_check)
+            #[sig, goal.registry, C, goal.formula.appArg!, w, hchk]
+        else
+          mkAppN (mkConst `Tamalean.Core.Witness.sat_of_check)
+            #[sig, goal.registry, C, goal.formula, w, hchk]
   g.assign pf
 
 /-- **Why the trace `w` is no witness of `goal`**, or no attack on it: the witness check,
 compiled, says which step cannot fire or which part of the formula fails (`diagnose`); empty where
 the check passes.  For error messages only: the kernel decides the check. -/
 def witnessReport (goal : WitnessGoal) (sig w : Expr) : MetaM String :=
-  try evalString (mkAppN (mkConst ``diagnose) #[sig, goal.registry, goal.formula, w])
+  try
+    let C ← Refutation.Checker.carrierE goal.registry
+    evalString (mkAppN (mkConst ``diagnose) #[sig, goal.registry, C, goal.formula, w])
   catch _ => pure ""
 
 /-- Why a goal against the textbook attacker is not taken to the registry's split attacker by the
