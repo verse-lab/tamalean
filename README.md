@@ -57,8 +57,8 @@ rev = "main"
 ```
 
 Then `import Tamalean.Core`, which brings the front ends and the tactics, and also
-`import Tamalean.Theories` for a model with an equational builtin (`diffie-hellman`, `xor` or
-`multiset`). In a file of Lean's module system (one that starts with `module`), also
+`import Tamalean.Theories` for a model with an equational builtin (`diffie-hellman`, `xor`,
+`multiset` or `diffie-hellman-module`). In a file of Lean's module system (one that starts with `module`), also
 `meta import` both, as the files under `Tamalean/Examples` do: the front ends and `certify` run
 the model's definitions while Lean elaborates the file.
 
@@ -111,6 +111,16 @@ end P
 ```
 
 `Tamalean/Examples/Minimal/MinimalPSK.lean` writes a whole protocol this way.
+
+**The module of group elements.** Besides Tamarin's builtins, both front ends know
+`builtins: diffie-hellman-module`: exponentiation over the commutative ring of exponents, with a
+product of group elements, so that `'g'^(x + y) = 'g'^x · 'g'^y`. Exponents are written with `+`,
+`-` (or `neg(…)`), `zero`, `*` and `one`, and the product of group elements with `·` (or
+`gmult(…)`). Tamarin has no such builtin, so a `.spthy` file with it does not load in Tamarin. No
+redundancy criteria are proved for it: a model over it is declared without them, which the
+frontend says in an info, and its lemmas are stated against the registry's attacker and proved
+over every trace by `certify_all_traces`
+([LIMITATIONS.md, §7.3](LIMITATIONS.md#73-the-module-as-a-builtin)).
 
 **What the front ends reject.** Both front ends report an error at the place it occurs, and never
 skip a part of a model silently. They reject a lemma or restriction that is not guarded as Tamarin
@@ -415,7 +425,7 @@ The tests under `Tamalean/Test` hold many more small models, most of them `.spth
 |---|---|
 | `Tamalean/Engine/` | everything the search, the checker and the tactics run, compiled to native code: the syntax, the normalizers, the plan checker, the search, the tactics and the front ends |
 | `Tamalean/Core/` | what a theorem means and why the engine is right: the trace semantics modulo an equational theory, the bridges between the textbook attacker, the full attacker, every trace and the non-redundant traces, the soundness of the checker and of the sources, and the completeness statements |
-| `Tamalean/Theories/` | the certified equational theories: those of the builtins, Diffie–Hellman (`DHGroup`, on top of `DHMonoid`), xor (`Xor`) and multiset union (`Multiset`), the commutative ring of exponents (`ExpRing`: `+`, `neg`, `zero`, `*`, `one`), exponentiation over that ring (`DHRing`: `exp` and `DH_neutral` with the ring's exponents), and the module over it (`DHModule`: a product of group elements `gmult`, with `g^(x+y) = g^x · g^y`), with the ring's reading in every commutative ring (sound, and against `ZMod q` faithful for all primes, or for one prime under a coefficient and degree bound) and the module's in every module over one (sound, and against the cyclic group `ZMod q` faithful in the same two forms); no builtin uses the last three yet |
+| `Tamalean/Theories/` | the certified equational theories: those of the builtins, Diffie–Hellman (`DHGroup`, on top of `DHMonoid`), xor (`Xor`) and multiset union (`Multiset`), the commutative ring of exponents (`ExpRing`: `+`, `neg`, `zero`, `*`, `one`), exponentiation over that ring (`DHRing`: `exp` and `DH_neutral` with the ring's exponents), and the module over it (`DHModule`: a product of group elements `gmult`, with `g^(x+y) = g^x · g^y`), with the ring's reading in every commutative ring (sound, and against `ZMod q` faithful for all primes, or for one prime under a coefficient and degree bound) and the module's in every module over one (sound, and against the cyclic group `ZMod q` faithful in the same two forms); the module is the builtin `diffie-hellman-module`, and no builtin uses the ring or exponentiation over it alone |
 | `Tamalean/Examples/` | the examples above; `Native/` holds every proof whose plan or trace compiled code checks (`tamalean.check "native"`): three on MinimalPSK, and the WireGuard example |
 | `Tamalean/Test/` | the tests, one folder per area (`Frontend`, `Spthy`, `Checker`, `Search`, `Tactics`, …) |
 | `scripts/` | the checks CI runs besides the build: every Lean file is built, the axiom check, and the comparison of the search's ranking with Tamarin's saved proofs |

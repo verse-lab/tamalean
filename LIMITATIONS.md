@@ -29,9 +29,15 @@ nothing.
 
 **What is out of scope.**
 
-- Equational theories other than Diffie–Hellman, xor and multiset union (at most one per model),
-  with destructor equations and ground equations on top. Any other equation is an error
-  ([§7](#7-term-theory-and-rewrite-semantics)).
+- Equational theories other than Diffie–Hellman, xor, multiset union and the module of group
+  elements over the ring of exponents (`builtins: diffie-hellman-module`, which is not Tamarin's),
+  at most one per model, with destructor equations and ground equations on top. Any other
+  equation is an error ([§7](#7-term-theory-and-rewrite-semantics)).
+- Models over the module of group elements: no redundancy criteria are proved for it, so their
+  lemmas are proved over every trace only, by `certify_all_traces`; there is no bridge to the full
+  attacker or from the textbook attacker, so their lemmas are stated against the registry's
+  attacker; the carrier has no tables of variants at the module's symbols, and there is no source
+  table over every trace ([§7.3](#73-the-module-as-a-builtin)).
 - In a `.spthy` file: diff mode and equivalence lemmas, `last`, predicates, macros, processes, the
   nat sort, `rule (modulo AC)`, `#include`, unguarded lemmas or restrictions, and lemmas that
   mention `KU` or `KD` that no clause of the command names. Each is an error
@@ -96,6 +102,7 @@ and examples in [§6.1](#61-the-completeness-statements-and-their-gaps):
 7. [Term theory and rewrite semantics](#7-term-theory-and-rewrite-semantics)
    - [7.1 Well-formedness of a step's valuation is not enforced](#71-well-formedness-of-a-steps-valuation-is-not-enforced)
    - [7.2 The exponent ring and the module against prime-order groups](#72-the-exponent-ring-and-the-module-against-prime-order-groups)
+   - [7.3 The module as a builtin](#73-the-module-as-a-builtin)
 8. [Lemmas that mention `KU`, and redundancy criteria](#8-lemmas-that-mention-ku-and-redundancy-criteria)
 9. [Trace induction, and reasoning that is not automated](#9-trace-induction-and-reasoning-that-is-not-automated)
 10. [What is proved for MinimalPSK](#10-what-is-proved-for-minimalpsk)
@@ -376,7 +383,8 @@ Limits of the tables:
 - **Equational theories.** Under Diffie–Hellman, xor and multiset union the deconstruction rules
   multiply the chains up to the bound, so a table exists only where normal deduction is among the
   criteria: under Diffie–Hellman and xor for the criteria, none over every trace, where these
-  models get the exposure analysis (§1.4). Multiset union gets the exposure analysis too. A destructor layer with ground equations (`builtins: signing`)
+  models get the exposure analysis (§1.4). Multiset union gets the exposure analysis too, and so
+  does the module of group elements, which has no criteria and so no table at all. A destructor layer with ground equations (`builtins: signing`)
   gets its whole table (`GTheory.structuralOrGroundLayerB`).
 - **Goals.** Entries are for `KU` of a constructor application or a fresh name; none for a
   destructor, and none for `mult`, `inv`, `⊕` or multiset union (`Search.groupSymbols`): no use
@@ -1505,7 +1513,8 @@ normalized instances of its patterns, and `tamarinProperty` states a property ov
 
 **Supported equational theories.** The frontend builds a model's theory and registers its
 `ModuloTheory` instance. The theory is the certified theory of the model's equational builtin, if
-any (Diffie-Hellman, xor or multiset union, `Tamalean.Theories`; at most one per model), with the
+any (Diffie-Hellman, xor, multiset union or the module of group elements over the ring of
+exponents, `Tamalean.Theories`; at most one per model), with the
 model's own equations in one layer on top (`RTheory.withDestructors`, `DestructorRules.addGround`).
 Each such equation is a *destructor axiom*, whose right-hand side is a variable that occurs in an
 argument of the left-hand side (`GRewriteRule.valid`), or a *ground equation*, whose right-hand side
@@ -1590,6 +1599,51 @@ least `q`:
 These are within the attacker's reach: `q·1` takes about `2·log₂ q` additions. A theorem modulo the
 theory is therefore about the identities that every large prime-order group shares. Whether the
 identities specific to one `q` would change a protocol's verdict is not proved.
+
+### 7.3 The module as a builtin
+
+`builtins: diffie-hellman-module` selects the module of group elements over the ring of exponents
+(`Tamalean.Theories.DHModule`, §7.2) in both front ends. It is not a Tamarin builtin: a `.spthy`
+file with it does not load in Tamarin. Its symbols are `add`, `neg`, `zero`, `mult`, `one`, `exp`,
+`DH_neutral` and `gmult`, written `+`, `-` (or `neg(…)`), `zero`, `*`, `one` (or `1`), `^`,
+`DH_neutral` and `·` (or `gmult(…)`). `+` is the module's `add`, since a model has one equational
+builtin, and multiset union under `multiset`. Inside Lean, `--` starts a comment, so a double
+negation is written `-(-x)`. The `.spthy` reader has no `-` and no `·`, and writes `neg(…)` and
+`gmult(…)`.
+
+A model over the module gets what a model over Diffie–Hellman gets, where it applies:
+
+- the module's symbols, and its carrier with the model's destructor and ground equations on top
+  (`RTheory.withDestructors`), with the `ModuloTheory` instance;
+- the attacker's theory-deconstruction rules for the eight symbols (`AttackerRules.kdTheoryRule`);
+- the laws of the carrier the completeness proofs read (`emitCarrierLaws`);
+- the exposure analysis's sources of fresh names and of protocol symbols over every trace,
+  certified from the module's layer-atom law (`DHModule.rtheory_layerAtomsClosed`).
+
+What it does not get:
+
+- **Redundancy criteria.** None is proved for the module: normal construction and normal deduction
+  are proved for Diffie–Hellman and xor only, and the criteria without theory symbols need a
+  carrier that keeps argument-wise roots. The frontend does not try them, and says so in an info.
+  `certify` refuses the model's lemmas, and `certify_all_traces` proves them over every trace.
+- **Source tables.** Over every trace the chains of the theory's deconstructions do not end, so the
+  model has no source table; its sources are the exposure analysis's.
+- **Tables of variants at its symbols.** The carrier records none
+  (`DHModule.rtheory_variants_soundModulo` holds for the empty list). The search splits no
+  equation at `add`, `mult`, `exp` or `gmult`, and compares normal forms once both sides are
+  closed. An equation with a variable below one of them stays open where a table would have split
+  it. The info says this too.
+- **The bridges.** The bridge to the full attacker needs the swap law (`GTheory.SwapLaw`), which is
+  proved for Diffie–Hellman and xor and not for the module, and, over a theory that cancels, the
+  model's normal-construction evidence, which is a criterion. The bridge from the textbook attacker
+  rests on it. The model gets the reason as its `FullAttackerDiagnostic` and
+  `TextbookDiagnostic`, and its lemmas are stated against the registry's attacker:
+  `ModuloTheory.Holds registry (tamarinFormula …)`.
+- **Facts for the leaf tactics** (`Leaf.LeafTheory`), and the law of the ground equations' heads
+  (`GroundHeads`), as for xor and multiset union.
+
+`Tamalean/Test/Frontend/ModuleBuiltin.lean` pins all of this down on a small model, and
+`Tamalean/Examples/DHModule` is `dh.spthy`'s protocol over the module.
 
 ## 8. Lemmas that mention `KU`, and redundancy criteria
 
@@ -1694,6 +1748,7 @@ so in an info. The criteria, eager splitting and default sources per model:
 | no equational builtin | the set; error if a rule takes a variable only from below a ground equation's head | ✓ | derived from the registry; over every trace, the exposure analysis after them |
 | Diffie-Hellman or xor | the set; error if a rule fails the multiplication restriction (Diffie-Hellman), or takes a variable only from below a theory symbol, a destructor or a ground equation's head | ✓ | a source table for the traces the criteria keep; the exposure analysis over every trace |
 | multiset union | one element out, union elements, pairing, the merges; fresh names unless a rule takes a variable only from below a ground equation's head | ✓, of pairs and unions | the exposure analysis's |
+| the module of group elements (`diffie-hellman-module`) | none (an info says so); lemmas over every trace by `certify_all_traces` | — | the exposure analysis's, over every trace |
 
 The criteria in turn (a criterion's *forbidden pattern* closes a branch no non-redundant trace
 realizes):
