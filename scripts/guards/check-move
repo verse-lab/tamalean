@@ -1,0 +1,157 @@
+#!/usr/bin/env python3
+"""Check that a PR only moves declarations: it changes no meaning, and no line.
+
+Two checks, for a PR that moves declarations between files (into `Tamalean/Spec/`, say):
+
+    scripts/guards/check-move hashes BASE.tsv HEAD.tsv [--allow NAME]...
+    scripts/guards/check-move lines BASE [HEAD]
+
+`hashes` compares the outputs of `scripts/guards/DeclHash.lean` on the PR's base and on the PR:
+every constant of Tamalean, with the hashes of its type and value.  It fails when a constant is
+added, lost, or has another kind, type or value; a constant that only changed module is a move.
+`--allow NAME` accepts a change to NAME (a PR's intended change, listed in its description).
+
+`lines` reads `git diff BASE HEAD` (HEAD: the working tree's commit by default).  It fails when
+the lines the diff removes and the lines it adds are not the same, line for line and in any
+order, but for what a move adds or removes around the declarations: blank lines, `module`,
+imports, `section`/`public section`/`@[expose] public section`, `namespace`, `end`, `variable`,
+`open`, and the module doc (`/-! … -/`) at the top of a new file.
+
+Recipe for a move PR, from the repository root:
+
+    git checkout BASE && lake build && lake test
+    lake env lean --run scripts/guards/DeclHash.lean /tmp/base.tsv
+    git checkout HEAD && lake build && lake test
+    lake env lean --run scripts/guards/DeclHash.lean /tmp/head.tsv
+    scripts/guards/check-move hashes /tmp/base.tsv /tmp/head.tsv
+    scripts/guards/check-move lines BASE HEAD
+
+Exit codes: 0 when the checks pass, 1 when they fail, 2 on a usage error.
+"""
+
+import collections
+import re
+import subprocess
+import sys
+
+SKELETON = re.compile(
+    r"^(module|(public\s+|meta\s+)*import\s.*|(@\[expose\]\s+)?(public\s+)?(noncomputable\s+)?section(\s.*)?"
+    r"|namespace\s.*|end(\s.*)?|variable\s.*|open\s.*)$")
+
+
+def skeleton(line):
+    return line.strip() == "" or SKELETON.match(line.strip()) is not None
+
+
+def load(path):
+    rows = collections.defaultdict(list)
+    with open(path, encoding="utf-8") as f:
+        for line in f:
+            name, kind, typ, val, module = line.rstrip("\n").split("\t")
+            rows[name].append((kind, typ, val, module))
+    return rows
+
+
+def check_hashes(base_path, head_path, allow):
+    base, head = load(base_path), load(head_path)
+    problems, moved = [], collections.Counter()
+    for name in sorted(set(base) | set(head)):
+        b, h = sorted(base.get(name, [])), sorted(head.get(name, []))
+        if name in allow:
+            continue
+        if not b:
+            problems.append(f"added: {name}")
+            continue
+        if not h:
+            problems.append(f"lost: {name}")
+            continue
+        if [r[:3] for r in b] != [r[:3] for r in h]:
+            what = []
+            if len(b) != len(h) or [r[0] for r in b] != [r[0] for r in h]:
+                what.append("kind")
+            if [r[1] for r in b] != [r[1] for r in h]:
+                what.append("type")
+            if [r[2] for r in b] != [r[2] for r in h]:
+                what.append("value")
+            problems.append(f"changed ({', '.join(what) or 'count'}): {name}")
+            continue
+        for rb, rh in zip(b, h):
+            if rb[3] != rh[3]:
+                moved[(rb[3], rh[3])] += 1
+    for (src, dst), n in sorted(moved.items()):
+        print(f"moved: {n} from {src} to {dst}")
+    for p in problems:
+        print(p)
+    allowed = sorted(set(allow) & (set(base) | set(head)))
+    print(f"check-move hashes: {len(base)} names in the base, {len(head)} in the head; "
+          f"{sum(moved.values())} moved; {len(problems)} other differences"
+          + (f"; allowed: {', '.join(allowed)}" if allowed else ""))
+    return 1 if problems else 0
+
+
+def git(*args):
+    return subprocess.run(["git", *args], check=True, capture_output=True, text=True).stdout
+
+
+def new_file_docs(base, head):
+    """The lines of the module doc at the top of each file the diff adds."""
+    lines = collections.Counter()
+    added = git("diff", "--name-only", "--diff-filter=A", base, head).split()
+    for path in added:
+        text = git("show", f"{head}:{path}").splitlines()
+        i = 0
+        while i < len(text) and skeleton(text[i]):
+            i += 1
+        if i < len(text) and text[i].lstrip().startswith("/-!"):
+            while i < len(text):
+                lines[text[i]] += 1
+                if text[i].rstrip().endswith("-/"):
+                    break
+                i += 1
+    return lines
+
+
+def check_lines(base, head):
+    removed, added = collections.Counter(), collections.Counter()
+    for line in git("diff", "-U0", "--no-color", "--no-renames", base, head).splitlines():
+        if line.startswith(("diff --git", "index ", "--- a/", "--- /dev/null", "+++ b/",
+                            "+++ /dev/null", "@@", "new file mode", "deleted file mode")):
+            continue
+        if line.startswith("-"):
+            removed[line[1:]] += 1
+        elif line.startswith("+"):
+            added[line[1:]] += 1
+    docs = new_file_docs(base, head)
+    only_removed = {k: v for k, v in (removed - added).items() if not skeleton(k)}
+    only_added = collections.Counter({k: v for k, v in (added - removed).items() if not skeleton(k)})
+    only_added -= docs
+    for k, v in sorted(only_removed.items()):
+        print(f"removed, not added back ({v}): {k}")
+    for k, v in sorted(only_added.items()):
+        print(f"added, not removed ({v}): {k}")
+    moved = sum(v for k, v in (removed & added).items() if not skeleton(k))
+    print(f"check-move lines: {sum(removed.values())} lines removed, {sum(added.values())} added, "
+          f"{moved} declaration lines moved; {sum(only_removed.values())} removed and "
+          f"{sum(only_added.values())} added otherwise")
+    return 1 if only_removed or only_added else 0
+
+
+def main(argv):
+    if len(argv) >= 3 and argv[0] == "hashes":
+        allow, rest = set(), argv[3:]
+        while rest:
+            if rest[0] == "--allow" and len(rest) > 1:
+                allow.add(rest[1])
+                rest = rest[2:]
+            else:
+                print(__doc__, file=sys.stderr)
+                return 2
+        return check_hashes(argv[1], argv[2], allow)
+    if len(argv) in (2, 3) and argv[0] == "lines":
+        return check_lines(argv[1], argv[2] if len(argv) == 3 else "HEAD")
+    print(__doc__, file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
