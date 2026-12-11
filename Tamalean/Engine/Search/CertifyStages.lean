@@ -114,7 +114,7 @@ theorem certifyStaged_finish (registry : GRuleRegistry Sig) [RegistryCarrier reg
       certifyData registry D lemmas fuel ctx raise want probablyFalse := by
   unfold certifyStaged certifyData synthPlanUntil
   dsimp only
-  generalize goUntil _ _ _ _ _ _ = g
+  generalize goUntil (registry := registry) _ _ _ _ _ _ = g
   rcases g with ⟨_, w⟩ | ⟨_ | p, _⟩ <;> rfl
 
 /-- **The stages of `allTracesData`, run through, give its answer.** -/
@@ -125,7 +125,7 @@ theorem allTracesStaged_finish (registry : GRuleRegistry Sig) [RegistryCarrier r
       allTracesData registry D lemmas fuel ctx raise probablyFalse := by
   unfold allTracesStaged allTracesData synthPlanUntil
   dsimp only
-  generalize goUntil _ _ _ _ _ _ = g
+  generalize goUntil (registry := registry) _ _ _ _ _ _ = g
   rcases g with ⟨_, ⟨⟩⟩ | ⟨_ | p, _⟩ <;> rfl
 
 end Tamalean.Core.Refutation.Search

@@ -36,8 +36,9 @@ surface property reflected as a `TraceFormula`.
 * **Modulo the equations**: the semantics quantifies over `E`-classes of traces
   (`QuotientSemantics.lean`); no normalizer occurs anywhere in it, so what the theorem says does
   not depend on how the theory is decided.  It needs a `ModuloTheory registry` instance, which
-  names the equations and proves the registry's normalizer faithful to them; a model with no
-  instance cannot state a modulo-`E` property at all.
+  names the equations; a model with no instance cannot state a modulo-`E` property at all.  The
+  tactics also need the normalizer (`RegistryCarrier registry`) and the proof that it is faithful
+  to the equations (`LawfulCarrier registry`).
 
 The tactic front-ends (`certify`, `certify_all_traces`, `check`, `check_open_partial`, the
 interactive ones) search and check against the split attacker of the registry, over normal forms,
