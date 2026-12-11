@@ -54,8 +54,8 @@ textbook attacker, over every trace, modulo every equation of the model
 (`ModuloTheory.Holds registry.textbook φ`, `ModuloTheory.Sat registry.textbook φ`), with the
 formulas written in Tamarin's syntax (`tamarinFormula`) and the grouping of `|` made explicit;
 `types`, which mentions `KU`, against the registry's attacker (`ModuloTheory.Holds registry φ`).
-All but `types` are proved, by `certify_all_traces` and `witness`, which cross the bridge
-themselves.
+All are proved: `types` by `refute_enter` and the step tactics (`Types.lean`), the others by
+`certify_all_traces` and `witness`, which cross the bridge themselves.
 -/
 
 @[expose] public section
@@ -198,7 +198,8 @@ abbrev typesFormula : TraceFormula protocolSig :=
 /-- `types` stated over every trace, against the registry's attacker.  This is not Tamarin's
 reading of the lemma: Tamarin reads a lemma about `KU` over its normal dependency graphs, the
 model's non-redundant traces (`Examples/DH/Types.lean`), and no redundancy criteria are proved for
-the module.  The lemma is not proved; the other lemmas are proved without it. -/
+the module.  Over every trace it is the stronger lemma, and it holds (`Types.lean`); the other
+lemmas are proved without it. -/
 abbrev types : Prop := ModuloTheory.Holds registry typesFormula
 
 /-- `lemma exec: exists-trace "Ex #i #j A B k. Commit('R', 'I', <A, B, k>)@i &
