@@ -771,7 +771,8 @@ theorem ruleSplit_absurd {registry : GRuleRegistry Sig} [RegistryCarrier registr
   obtain ⟨-, -, htab⟩ := hG.ruleHead r₁ hr₁
   have htab' : (variantsOf registry.theory r₁.head bs.length).isSome = true := by
     rw [hlen, htab]; rfl
-  obtain ⟨m, hacc⟩ := searchAccept_ruleSplit (D := D) hG hb hr₁ hpair ha' hlen
+  obtain ⟨m, hacc⟩ := searchAccept_ruleSplit (registry := registry)
+    (D := D) hG hb hr₁ hpair ha' hlen
     (irreducible_not_mem_of_cover ha' hcov)
   exact acceptedMoves_ne_nil_of_variantEquation
     (variants_mem_variantEquationMoves hpair hne' ha' htab' hcov hmemo hdc) hacc hm
@@ -855,7 +856,8 @@ theorem groundSameHead {registry : GRuleRegistry Sig} [RegistryCarrier registry]
   have hne' : equated registry (ctxDefs registry.theory ctx)
       ((ctxDefs registry.theory ctx).length + 1) a b = false := by
     rw [← ctxDefs_readCtx]; exact hne
-  rcases irreducibleEq_accept_or (D := D) (next := next) hpair hi hj hlen hsl hsr with
+  rcases irreducibleEq_accept_or (registry := registry)
+    (D := D) (next := next) hpair hi hj hlen hsl hsr with
     ⟨m, hacc⟩ | hall
   · exact absurd hm (acceptedMoves_ne_nil_of_variantEquation
       (irreducibleEq_mem_variantEquationMoves hpair hne' hvar hca hcb hlen) hacc)

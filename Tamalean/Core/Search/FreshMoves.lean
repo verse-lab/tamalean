@@ -403,7 +403,8 @@ theorem acceptedMoves_ne_nil_of_generated {registry : GRuleRegistry Sig} [Regist
       simp [hl]
     rw [this] at hp
     cases hp
-  obtain ⟨cs, hc⟩ := collisionCases_freshUnique_generated (D := D) (next := next)
+  obtain ⟨cs, hc⟩ := collisionCases_freshUnique_generated (registry := registry)
+    (D := D) (next := next)
     (mem_generatingSlots_of_generatesAt hs hlen) (mem_generatingSlots_of_generatesAt ht hlen) hcls
   exact SolvedForm.acceptedMoves_ne_nil_of_collision
     (mem_collisionMoves_of_pendingGenerated (next := next) (sub := D.eagerSubstitution) hp) hc

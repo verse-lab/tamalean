@@ -135,8 +135,7 @@ def GRuleRegistry.AdmittedTraces (registry : GRuleRegistry Sig) [RegistryCarrier
 
 namespace ModuloTheory
 
-variable (registry : GRuleRegistry Sig) [RegistryCarrier registry] [ModuloTheory registry]
-    [CarrierFaithful registry]
+variable (registry : GRuleRegistry Sig) [ModuloTheory registry]
 
 /-- **The traces the registry admits under the restrictions `Rs`, modulo its equations**: its
 valid traces over `E`-classes (the traces `ModuloTheory.Holds` quantifies over) on which every

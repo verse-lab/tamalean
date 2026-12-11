@@ -85,11 +85,17 @@ theorem rtheory_caseArgs {TSig : GTermSignature} (syms : Symbols TSig) :
     (rtheory syms).CaseArgs :=
   RTheory.caseArgs_of_nil _ rfl
 
-/-- The module, as a `ModuloTheory`. -/
-@[instance_reducible] def moduloTheory (registry : GRuleRegistry Sig) [RegistryCarrier registry]
-    {syms : Symbols Sig.toGTermSignature} (hth : registry.theory = theory Sig syms) :
-    ModuloTheory registry :=
-  ModuloTheory.ofCarrier registry (eqs syms) _ hth (theory_isNormalizingFor syms)
+/-- The module, as a `ModuloTheory`: its equations. -/
+@[instance_reducible] def moduloTheory (registry : GRuleRegistry Sig)
+    (syms : Symbols Sig.toGTermSignature) : ModuloTheory registry where
+  equations := eqs syms
+
+/-- Its normalizer decides its equations. -/
+theorem carrierFaithful (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [ModuloTheory registry] {syms : Symbols Sig.toGTermSignature}
+    (heq : ModuloTheory.equations registry = eqs syms)
+    (hth : registry.theory = theory Sig syms) : CarrierFaithful registry :=
+  .ofCarrier registry _ hth (by rw [heq]; exact theory_isNormalizingFor syms)
     (fun _ => rfl) (fun _ => rfl)
 
 end Tamalean.Theories.DHModule

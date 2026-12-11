@@ -65,11 +65,17 @@ theorem theory_not_freshSafe (syms : Symbols Sig.toGTermSignature) :
   exact h syms.exp [.fresh 0, .func syms.one []] (by rw [normTerm_exp_one]; trivial)
 
 
-/-- The DH monoid, as a `ModuloTheory`. -/
-@[instance_reducible] def moduloTheory (registry : GRuleRegistry Sig) [RegistryCarrier registry]
-    {syms : Symbols Sig.toGTermSignature} (hth : registry.theory = theory Sig syms) :
-    ModuloTheory registry :=
-  ModuloTheory.ofCarrier registry (eqs syms) _ hth (theory_isNormalizingFor syms)
+/-- The DH monoid, as a `ModuloTheory`: its equations. -/
+@[instance_reducible] def moduloTheory (registry : GRuleRegistry Sig)
+    (syms : Symbols Sig.toGTermSignature) : ModuloTheory registry where
+  equations := eqs syms
+
+/-- Its normalizer decides its equations. -/
+theorem carrierFaithful (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [ModuloTheory registry] {syms : Symbols Sig.toGTermSignature}
+    (heq : ModuloTheory.equations registry = eqs syms)
+    (hth : registry.theory = theory Sig syms) : CarrierFaithful registry :=
+  .ofCarrier registry _ hth (by rw [heq]; exact theory_isNormalizingFor syms)
     (fun _ => rfl) (fun _ => rfl)
 
 end Tamalean.Theories.DHMonoid

@@ -318,13 +318,13 @@ end Normalization
 
 /-- **The equations a registry's statements are about make its carrier generic** where they
 mention no name (`Normalization.Equations.nameFree`), as those of Diffie–Hellman, xor, multiset
-union and the destructors do: the carrier decides them exactly (`ModuloTheory.faithful`). -/
+union and the destructors do: the carrier decides them exactly (`CarrierFaithful.faithful`). -/
 theorem ModuloTheory.generic {Sig : GProtocolSignature} (registry : GRuleRegistry Sig)
     [RegistryCarrier registry]
     [M : ModuloTheory registry] [CarrierFaithful registry]
     (h : (ModuloTheory.equations registry).nameFree = true) :
     Normalization.Generic registry.theory.normTerm :=
-  M.faithful.generic h
+  (CarrierFaithful.faithful (registry := registry)).generic h
 
 /-- **A carrier argument-wise at every constructor is generic**: it is the identity on terms
 without destructors, and an injective renaming into atoms that the terms do not mention keeps two

@@ -89,8 +89,8 @@ theorem kdUnionStep_instance [ModuloTheory registry] [CarrierFaithful registry] 
       (kdUnionStep registry u hu har x y).conclusion =
         {GFact.KD (registry.theory.normTerm c)} := by
   rw [kdUnionStep_premise, kdUnionStep_conclusion,
-    (ModuloTheory.faithful (registry := registry) s _).mp hs,
-    (ModuloTheory.faithful (registry := registry) c _).mp hc]
+    (CarrierFaithful.faithful (registry := registry) s _).mp hs,
+    (CarrierFaithful.faithful (registry := registry) c _).mp hc]
   exact ⟨rfl, rfl⟩
 
 /-- **The step fires wherever its premise is known**: in a registry with the rule, from a state

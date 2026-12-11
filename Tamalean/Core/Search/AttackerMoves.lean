@@ -1606,7 +1606,8 @@ theorem acceptedMoves_ne_nil_of_unsuppliedAt {registry : GRuleRegistry Sig}
     List.mem_map.mpr ⟨(F, s, k), hmem, rfl⟩
   have hr : Reduction.solvePremise s k ∈ supplyMoves l.ctx :=
     List.mem_filterMap.mpr ⟨_, hg, rfl⟩
-  obtain ⟨m, hm⟩ := accept_solvePremise (D := D) hD hb (headPosition_of_leafCloses hcl hpos)
+  obtain ⟨m, hm⟩ := accept_solvePremise (registry := registry) (D := D) hD hb
+    (headPosition_of_leafCloses hcl hpos)
   exact acceptedMoves_ne_nil_of_supplyMoves hr hm
 
 /-- **A premise of a node is at one of the node's premise positions.** -/

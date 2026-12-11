@@ -106,23 +106,28 @@ namespace GRuleRegistry
 variable {Sig : GProtocolSignature}
 
 /-- **The registry with destructor constructions**: the registry's rules, then the construction rule
-of every destructor symbol (`AttackerRules.destructorConstructions`), over the same theory.  Its
-rules are not constructor-only, so its flag is `false` (`GRuleRegistry.constructorOnly`), and a gate
-that reads the flag stays closed on it. -/
+of every destructor symbol (`AttackerRules.destructorConstructions`), over the same normalizer
+(`withDestructorConstructionsCarrier`).  Its rules are not constructor-only, so its flag is `false`
+(`GRuleRegistry.constructorOnly`), and a gate that reads the flag stays closed on it. -/
 def withDestructorConstructions (registry : GRuleRegistry Sig) : GRuleRegistry Sig where
   rules := registry.rules ++ AttackerRules.destructorConstructions Sig
-  theory := registry.theory
   constructorOnly := false
   constructorOnly_sound := fun h => absurd h Bool.false_ne_true
+
+/-- **The normalizer of the registry with destructor constructions is the registry's.** -/
+instance withDestructorConstructionsCarrier (registry : GRuleRegistry Sig)
+    [RegistryCarrier registry] : RegistryCarrier registry.withDestructorConstructions :=
+  ⟨registry.theory⟩
+
+@[simp] theorem withDestructorConstructions_theory (registry : GRuleRegistry Sig)
+    [RegistryCarrier registry] :
+    registry.withDestructorConstructions.theory = registry.theory := rfl
 
 variable (registry : GRuleRegistry Sig)
 
 @[simp] theorem withDestructorConstructions_rules :
     registry.withDestructorConstructions.rules =
       registry.rules ++ AttackerRules.destructorConstructions Sig := rfl
-
-@[simp] theorem withDestructorConstructions_theory :
-    registry.withDestructorConstructions.theory = registry.theory := rfl
 
 /-- The flag of the registry with destructor constructions is `false`: nothing reads it as
 constructor-only. -/
@@ -163,8 +168,9 @@ theorem destructorConstruction_mem_withDestructorConstructions {d : Sig.FunSym}
 
 /-- **The registry with destructor constructions is not constructor-only** as soon as the signature
 has a destructor symbol, as every model the frontend generates does (implicit pairing's `fst`). -/
-theorem not_constructorOnly_withDestructorConstructions {d : Sig.FunSym}
-    (hd : Sig.isDestructor d = true) : ¬ registry.withDestructorConstructions.ConstructorOnly := by
+theorem not_constructorOnly_withDestructorConstructions [RegistryCarrier registry]
+    {d : Sig.FunSym} (hd : Sig.isDestructor d = true) :
+    ¬ registry.withDestructorConstructions.ConstructorOnly := by
   intro h
   have := h _ (registry.destructorConstruction_mem_withDestructorConstructions hd)
   rw [AttackerRules.destructorConstruction_constructorOnly Sig hd] at this
@@ -199,10 +205,10 @@ end GRuleRegistry
 
 /-! ## The equations the statements over the registry with destructor constructions are about
 
-The registry with destructor constructions has the registry's theory, so its normalizer is faithful
-to the registry's equations, and its statements are about them: a `.spthy` lemma stated over the
-registry with destructor constructions and the same lemma over the registry name the same equations.
--/
+The registry with destructor constructions has the registry's carrier, so its normalizer is
+faithful to the registry's equations, and its statements are about them: a `.spthy` lemma stated
+over the registry with destructor constructions and the same lemma over the registry name the same
+equations. -/
 
 variable {Sig : GProtocolSignature}
 
@@ -210,9 +216,14 @@ variable {Sig : GProtocolSignature}
 instance (registry : GRuleRegistry Sig) [M : ModuloTheory registry] :
     ModuloTheory registry.withDestructorConstructions where
   equations := M.equations
-  faithful := M.faithful
-  fresh_fixed := M.fresh_fixed
-  const_fixed := M.const_fixed
+
+/-- **The normalizer of the registry with destructor constructions decides its equations**, as the
+registry's does. -/
+instance (registry : GRuleRegistry Sig) [RegistryCarrier registry] [ModuloTheory registry]
+    [F : CarrierFaithful registry] : CarrierFaithful registry.withDestructorConstructions where
+  faithful := F.faithful
+  fresh_fixed := F.fresh_fixed
+  const_fixed := F.const_fixed
 
 @[simp] theorem ModuloTheory.equations_withDestructorConstructions
     (registry : GRuleRegistry Sig) [ModuloTheory registry] :
