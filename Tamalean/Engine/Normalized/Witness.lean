@@ -1,7 +1,7 @@
 module
 
 public import Tamalean.Engine.Normalized.TraceEval
-public import Tamalean.Engine.Normalized.Registry
+public import Tamalean.Engine.Normalized.Carrier
 
 /-!
 # Witness traces, checked by evaluation
@@ -48,22 +48,25 @@ def StepD.valuation (s : StepD Sig) : Sig.TermValuation :=
   fun id => s.vals.getD id.val (.const "")
 
 /-- A step by the name of its rule: the first rule of the registry with that name. -/
-def StepD.named (registry : GRuleRegistry Sig) (name : String) (vals : List Sig.GTerm) :
+def StepD.named (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (name : String) (vals : List Sig.GTerm) :
     StepD Sig :=
   ⟨registry.rules.findIdx (·.name == name), vals⟩
 
 /-- A witness by the names of its rules (`StepD.named`). -/
-def ofNamed (registry : GRuleRegistry Sig) (steps : List (String × List Sig.GTerm)) :
+def ofNamed (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (steps : List (String × List Sig.GTerm)) :
     List (StepD Sig) :=
   steps.map fun (name, vals) => StepD.named registry name vals
 
 /-- The rule instances of a witness: each step whose rule index is in range, with its rule. -/
-def instances (registry : GRuleRegistry Sig) (w : List (StepD Sig)) :
+def instances (registry : GRuleRegistry Sig) [RegistryCarrier registry] (w : List (StepD Sig)) :
     List (GLawfulProtocolRule Sig × Sig.TermValuation) :=
   w.filterMap fun st => registry.rules[st.rule]?.map (·, st.valuation)
 
 /-- The labels of a witness: each step's actions, normalized. -/
-def labelsD (registry : GRuleRegistry Sig) (w : List (StepD Sig)) : Labels Sig :=
+def labelsD (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (w : List (StepD Sig)) : Labels Sig :=
   (instances registry w).map fun p => p.1.rule.actions.map (·.evalT registry.theory p.2)
 
 /-! ## Replay over list states -/
@@ -125,7 +128,8 @@ def fireD (T : GTheory Sig) (s : StateD Sig) (r : GLawfulProtocolRule Sig)
   else none
 
 /-- Fire the steps of a witness in order from `s`. -/
-def replayFromD (registry : GRuleRegistry Sig) : StateD Sig → List (StepD Sig) → Option (StateD Sig)
+def replayFromD (registry : GRuleRegistry Sig)
+    [RegistryCarrier registry] : StateD Sig → List (StepD Sig) → Option (StateD Sig)
   | s, [] => some s
   | s, st :: sts =>
       match registry.rules[st.rule]? with
@@ -136,7 +140,8 @@ def replayFromD (registry : GRuleRegistry Sig) : StateD Sig → List (StepD Sig)
           | none => none
 
 /-- Replay a witness from the initial state. -/
-def replayD (registry : GRuleRegistry Sig) (w : List (StepD Sig)) : Option (StateD Sig) :=
+def replayD (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (w : List (StepD Sig)) : Option (StateD Sig) :=
   replayFromD registry ⟨[], []⟩ w
 
 /-! ## Fresh names -/
@@ -164,7 +169,8 @@ def satisfiesB (T : GTheory Sig) (L : Labels Sig) (φ : TraceFormula Sig) : Bool
   | _ => false
 
 /-- **The witness check**: `w` replays, its fresh names are unique, and its labels satisfy `φ`. -/
-def check (registry : GRuleRegistry Sig) (φ : TraceFormula Sig) (w : List (StepD Sig)) : Bool :=
+def check (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (φ : TraceFormula Sig) (w : List (StepD Sig)) : Bool :=
   (replayD registry w).isSome && freshUniqueB (labelsD registry w) &&
     satisfiesB registry.theory (labelsD registry w) φ
 

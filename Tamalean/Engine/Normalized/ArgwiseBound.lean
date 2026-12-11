@@ -1,7 +1,7 @@
 module
 
 public import Tamalean.Engine.Normalized.DestructorFree
-public import Tamalean.Engine.Normalized.Registry
+public import Tamalean.Engine.Normalized.Carrier
 public import Tamalean.Engine.Syntax.Attacker
 
 /-!
@@ -142,7 +142,7 @@ end GProtocolRule
 premises keep** (`GProtocolRule.argwiseBound`), at the symbols where the carrier is argument-wise
 and through its union `union` if it has one (`GTheory.keptAt`).  `fr` concludes the resource
 `Fr(~x)` of the name it draws. -/
-def GRuleRegistry.argwiseBoundB (registry : GRuleRegistry Sig)
+def GRuleRegistry.argwiseBoundB (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (union : Option Sig.FunSym := none) : Bool :=
   registry.rules.all fun lr =>
     lr.rule.argwiseBound (registry.theory.keptAt union) || decide (lr = AttackerRules.fr Sig)

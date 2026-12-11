@@ -1,6 +1,6 @@
 module
 
-import Tamalean.Engine.Normalized.Registry
+import Tamalean.Engine.Normalized.Carrier
 import Tamalean.Engine.Syntax.Attacker
 import Tamalean.Engine.Theory.DestructorLayer
 import Tamalean.Engine.Theory.Spine

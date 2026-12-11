@@ -82,7 +82,9 @@ tamarin_theory_file "dh.spthy"
 
 It defines the model in a namespace named after the theory (`Dh` for `theory Dh`): the
 signature, the rules, the registry `registry`, which holds the attacker's rules and the
-protocol's, the model's redundancy criteria and source tables, and one proposition per lemma,
+protocol's, the model's equations (`ModuloTheory registry`), the normalizer the prover computes
+with (`RegistryCarrier registry`, which no statement reads), the model's redundancy criteria and
+source tables, and one proposition per lemma,
 `Dh.Lemmas.<name>`. An all-traces lemma becomes
 `ModuloTheory.Holds registry.withDestructorConstructions φ`: the formula holds on every trace of
 the protocol against the full attacker, modulo the model's equations. An exists-trace lemma
