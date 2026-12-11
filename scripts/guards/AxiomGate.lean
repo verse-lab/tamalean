@@ -7,12 +7,12 @@ Run from the repository root, after `lake build` and `lake test` (CI does):
 
     lake env lean --run scripts/guards/AxiomGate.lean
 
-It fails (exit code 1) when a declaration of a module under `Tamalean/` (the engine, the proof
-library, the theories, the examples but WireGuard, and the tests) depends on an axiom other than Lean's
-`propext`, `Classical.choice` and `Quot.sound`: on `sorryAx` (a `sorry`), on the axiom that
-`native_decide` adds for each use (`<decl>._native.native_decide.ax_<n>`; Lean has no
-`Lean.ofReduceBool` and `Lean.trustCompiler` any more), which `tamalean.check "native"` adds too,
-or on an `axiom` of our own.
+It fails (exit code 1) when a declaration of a module under `Tamalean/` (the trusted
+specification, the engine, the proof library, the theories, the examples but WireGuard, and the
+tests) depends on an axiom other than Lean's `propext`, `Classical.choice` and `Quot.sound`: on
+`sorryAx` (a `sorry`), on the axiom that `native_decide` adds for each use
+(`<decl>._native.native_decide.ax_<n>`; Lean has no `Lean.ofReduceBool` and `Lean.trustCompiler`
+any more), which `tamalean.check "native"` adds too, or on an `axiom` of our own.
 
 One folder is the exception: a declaration of a module under `Tamalean/Examples/Native/`, the
 folder of every proof that compiled code checks (`set_option tamalean.check "native"`), the
@@ -49,8 +49,9 @@ namespace TamaleanGuards.AxiomGate
 /-- The root modules of the libraries `lake build` builds (`defaultTargets` in
 `lakefile.toml`). -/
 def libRoots : Array Name :=
-  #[`Tamalean.Engine, `Tamalean.Core, `Tamalean.Theories, `Tamalean.Examples.Minimal,
-    `Tamalean.Examples.DH, `Tamalean.Examples.Xor, `Tamalean.Examples.Native]
+  #[`Tamalean.Spec, `Tamalean.Engine, `Tamalean.Core, `Tamalean.Theories,
+    `Tamalean.Examples.Minimal, `Tamalean.Examples.DH, `Tamalean.Examples.Xor,
+    `Tamalean.Examples.DHModule, `Tamalean.Examples.Native]
 
 /-- The test library's modules (`globs = ["Tamalean.Test.*"]`): `Tamalean.Test` and all below
 it. -/

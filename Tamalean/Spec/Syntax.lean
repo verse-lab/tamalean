@@ -1,0 +1,13 @@
+module
+
+/-!
+# The trusted specification: what the semantics is about
+
+The root of the library `Tamalean.Spec.Syntax`: signatures, terms, facts, actions, patterns and
+their instantiation, rules and their validity, trace formulas, equations, registries and the
+textbook attacker's rules.  It imports nothing outside Lean, so the engine, which is compiled to
+native code, imports it and it is compiled with the engine (`lakefile.toml`).
+
+It is empty for now.  The definitions move here from the engine, unchanged and under the same
+names; the files they leave import them back, so no other file changes.
+-/
