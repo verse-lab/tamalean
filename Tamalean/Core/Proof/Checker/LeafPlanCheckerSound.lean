@@ -96,6 +96,7 @@ syntactic closer on the expansion and the nodes, and a fresh name taken twice, r
 on the context, on every valid trace; a forbidden pattern, read on the context, on the traces the
 criteria that forbid it keep. -/
 theorem _root_.Tamalean.Core.Refutation.NamedCloser.check_sound {registry : GRuleRegistry Sig}
+    [RegistryCarrier registry]
     [RegistryEvidence registry]
     {R : RedundancyCriteria registry} [ReductionEvidence R] {dt : GDetailedTrace Sig}
     (hv : registry.ValidTrace dt) (hn : R.NonRedundant dt) {ctx : Ctx Sig} {c : NamedCloser}
@@ -149,7 +150,8 @@ theorem Ctx.mem_of_mem_atPositions {ctx : Ctx Sig} {keep : List Nat} {c : Constr
 /-- **A closer on some of a leaf's constraints**: a realization of a context realizes its
 constraints at any positions, so a closer that holds of them closes the context
 (`checkLeafPlanFrom_sound`, at a leaf hinted to a reflected closer). -/
-theorem CtxRealized.atPositions {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
+theorem CtxRealized.atPositions {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
     {ctx : Ctx Sig} (keep : List Nat) :
     CtxRealized registry dt ctx → CtxRealized registry dt (ctx.atPositions keep) :=
   fun ⟨tv, iv, π, hπ, hc⟩ => ⟨tv, iv, π, hπ, fun _ h => hc _ (Ctx.mem_of_mem_atPositions h)⟩
@@ -158,6 +160,7 @@ theorem CtxRealized.atPositions {registry : GRuleRegistry Sig} {dt : GDetailedTr
 criteria keep: what a step tactic proves a case the search judges closed by, from the kernel's
 evaluation of the closer on the constraints at the positions the search names. -/
 theorem _root_.Tamalean.Core.Refutation.NamedCloser.closes {registry : GRuleRegistry Sig}
+    [RegistryCarrier registry]
     [RegistryEvidence registry] {R : RedundancyCriteria registry} [ReductionEvidence R]
     {dt : GDetailedTrace Sig} (hv : registry.ValidTrace dt) (hn : R.NonRedundant dt)
     (c : NamedCloser) (keep : List Nat) (ctx : Ctx Sig)
@@ -167,7 +170,8 @@ theorem _root_.Tamalean.Core.Refutation.NamedCloser.closes {registry : GRuleRegi
 
 /-- A named closer reads no graph source. -/
 theorem _root_.Tamalean.Core.Refutation.NamedCloser.check_withGraphSources
-    {registry : GRuleRegistry Sig} [RegistryEvidence registry] {D : CriteriaData Sig}
+    {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    [RegistryEvidence registry] {D : CriteriaData Sig}
     {S : List (GraphSource Sig)} {ctx : Ctx Sig} (c : NamedCloser) :
     c.check registry (D.withGraphSources S) ctx = c.check registry D ctx := by
   cases c <;> rfl
@@ -182,13 +186,15 @@ with the criteria's data and graph sources alone. -/
 
 /-- A named closer reads neither the search's heuristic nor the induction hypotheses. -/
 theorem _root_.Tamalean.Core.Refutation.NamedCloser.check_withSearch
-    {registry : GRuleRegistry Sig} [RegistryEvidence registry] {D : CriteriaData Sig}
+    {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    [RegistryEvidence registry] {D : CriteriaData Sig}
     {h : Heuristic Sig} {H : List (NNFFormula Sig)} {ctx : Ctx Sig} (c : NamedCloser) :
     c.check registry ((D.withHeuristic h).withHypotheses H) ctx = c.check registry D ctx := by
   cases c <;> rfl
 
 /-- A reduction of a plan reads neither the search's heuristic nor the induction hypotheses. -/
-theorem checkReductionFromG_withSearch {registry : GRuleRegistry Sig} [RegistryEvidence registry]
+theorem checkReductionFromG_withSearch {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    [RegistryEvidence registry]
     {D : CriteriaData Sig} {h : Heuristic Sig} {H : List (NNFFormula Sig)} {next : Supply}
     {ctx : Ctx Sig} (r : Reduction Sig) :
     checkReductionFromG registry ((D.withHeuristic h).withHypotheses H) next ctx r =
@@ -208,7 +214,8 @@ theorem LeafPlan.unguard {α : Type} {r : Reduction Sig} {ps : List (LeafPlan Si
 mutual
 /-- **The plan checker reads neither the search's heuristic nor the induction hypotheses**, from
 a supply. -/
-theorem checkLeafPlanFrom_withSearch {registry : GRuleRegistry Sig} [RegistryEvidence registry]
+theorem checkLeafPlanFrom_withSearch {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    [RegistryEvidence registry]
     {D : CriteriaData Sig} {h : Heuristic Sig} {H : List (NNFFormula Sig)} :
     ∀ (plan : LeafPlan Sig) (next : Supply) (ctx : Ctx Sig),
       checkLeafPlanFrom registry ((D.withHeuristic h).withHypotheses H) next ctx plan =
@@ -222,7 +229,7 @@ theorem checkLeafPlanFrom_withSearch {registry : GRuleRegistry Sig} [RegistryEvi
       | none => rfl
       | some cases => simp only [checkLeafPlanListFrom_withSearch cases plans]
 /-- Companion of `checkLeafPlanFrom_withSearch`. -/
-theorem checkLeafPlanListFrom_withSearch {registry : GRuleRegistry Sig}
+theorem checkLeafPlanListFrom_withSearch {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     [RegistryEvidence registry] {D : CriteriaData Sig} {h : Heuristic Sig}
     {H : List (NNFFormula Sig)} :
     ∀ (cases : List (Supply × Ctx Sig)) (plans : List (LeafPlan Sig)),
@@ -239,7 +246,8 @@ end
 /-- **The plan checker reads neither the search's heuristic nor the induction hypotheses**: it
 accepts a plan with the data the search ran with exactly where it accepts it with the data
 without them. -/
-theorem checkLeafPlan_withSearch {registry : GRuleRegistry Sig} [RegistryEvidence registry]
+theorem checkLeafPlan_withSearch {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    [RegistryEvidence registry]
     {D : CriteriaData Sig} {h : Heuristic Sig} {H : List (NNFFormula Sig)} (ctx : Ctx Sig)
     (plan : LeafPlan Sig) :
     checkLeafPlan registry ((D.withHeuristic h).withHypotheses H) ctx plan =
@@ -248,7 +256,7 @@ theorem checkLeafPlan_withSearch {registry : GRuleRegistry Sig} [RegistryEvidenc
 
 section SoundGraph
 
-variable (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+variable (registry : GRuleRegistry Sig) [RegistryCarrier registry] [RegistryEvidence registry]
   (R : RedundancyCriteria registry) [ReductionEvidence R] [ReductionEvidenceSound R]
   (S : List (GraphSource Sig)) (hsources : ∀ g ∈ S, g.ExtendsOn registry R.NonRedundant)
 
@@ -365,7 +373,7 @@ end SoundGraph
 
 section Sound
 
-variable (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+variable (registry : GRuleRegistry Sig) [RegistryCarrier registry] [RegistryEvidence registry]
   (R : RedundancyCriteria registry) [ReductionEvidence R] [ReductionEvidenceSound R]
 
 /-- **The checker of plans with explicit, hinted leaves is sound** over non-redundant traces, for
@@ -399,7 +407,8 @@ end Sound
 /-- **The checker over every trace**: with the data of no criteria (`RedundancyCriteria.none`,
 which keeps every trace), for sources certified over every trace, `checkLeafPlan` is sound on
 every valid trace.  `certify_all_traces` proves its lemmas so. -/
-theorem checkLeafPlan_sound_all (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+theorem checkLeafPlan_sound_all (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     {dt : GDetailedTrace Sig} (hv : registry.ValidTrace dt) (plan : LeafPlan Sig) (ctx : Ctx Sig)
     (leaves : List (Ctx Sig))
     (hchk : checkLeafPlan registry (RedundancyCriteria.none (registry := registry)).checkerData
@@ -414,7 +423,8 @@ theorem checkLeafPlan_sound_all (registry : GRuleRegistry Sig) [RegistryEvidence
 of no criteria and graph sources each certified over every trace (`GraphSource.ExtendsOn` for the
 predicate that keeps every trace, which a table entry certified over every trace gives of it,
 `SourceEntry.graphExtendsOn_all`). -/
-theorem checkLeafPlan_sound_all_graph (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+theorem checkLeafPlan_sound_all_graph (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     (S : List (GraphSource Sig)) (hsources : ∀ g ∈ S, g.ExtendsOn registry fun _ => True)
     {dt : GDetailedTrace Sig} (hv : registry.ValidTrace dt) (plan : LeafPlan Sig) (ctx : Ctx Sig)
     (leaves : List (Ctx Sig))
@@ -443,7 +453,8 @@ theorems below close the leaf from that check (`checkLeafPlanFrom_sound`), one f
 `checkLeafPlanFrom` accepts a plan from them with the obligations `leaves`, with the criteria's
 data and the graph sources, and no valuation realizes an obligation on a valid trace the criteria
 keep, then none realizes the context (`checkLeafPlanFrom_sound`). -/
-theorem checkLeafPlanPiece_sound_graph (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+theorem checkLeafPlanPiece_sound_graph (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     (R : RedundancyCriteria registry) [ReductionEvidence R] [ReductionEvidenceSound R]
     (S : List (GraphSource Sig)) (hsources : ∀ g ∈ S, g.ExtendsOn registry R.NonRedundant)
     {dt : GDetailedTrace Sig} (hv : registry.ValidTrace dt) (hn : R.NonRedundant dt)
@@ -456,7 +467,8 @@ theorem checkLeafPlanPiece_sound_graph (registry : GRuleRegistry Sig) [RegistryE
 
 /-- **A piece of a plan**: `checkLeafPlanPiece_sound_graph` with the criteria's own data, which
 has no graph source. -/
-theorem checkLeafPlanPiece_sound (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+theorem checkLeafPlanPiece_sound (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     (R : RedundancyCriteria registry) [ReductionEvidence R] [ReductionEvidenceSound R]
     {dt : GDetailedTrace Sig} (hv : registry.ValidTrace dt) (hn : R.NonRedundant dt)
     (plan : LeafPlan Sig) (next : Supply) (ctx : Ctx Sig) (leaves : List (Ctx Sig))
@@ -468,7 +480,8 @@ theorem checkLeafPlanPiece_sound (registry : GRuleRegistry Sig) [RegistryEvidenc
 
 /-- **A piece of a plan over every trace**: `checkLeafPlanPiece_sound` with the data of no
 criteria. -/
-theorem checkLeafPlanPiece_sound_all (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+theorem checkLeafPlanPiece_sound_all (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     {dt : GDetailedTrace Sig} (hv : registry.ValidTrace dt)
     (plan : LeafPlan Sig) (next : Supply) (ctx : Ctx Sig) (leaves : List (Ctx Sig))
     (hchk : next.Bounds ctx ∧ checkLeafPlanFrom registry
@@ -480,7 +493,7 @@ theorem checkLeafPlanPiece_sound_all (registry : GRuleRegistry Sig) [RegistryEvi
 
 /-- **A piece of a plan over every trace with graph sources**: `checkLeafPlanPiece_sound_graph`
 with the data of no criteria and graph sources each certified over every trace. -/
-theorem checkLeafPlanPiece_sound_all_graph (registry : GRuleRegistry Sig)
+theorem checkLeafPlanPiece_sound_all_graph (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     [RegistryEvidence registry]
     (S : List (GraphSource Sig)) (hsources : ∀ g ∈ S, g.ExtendsOn registry fun _ => True)
     {dt : GDetailedTrace Sig} (hv : registry.ValidTrace dt)
@@ -499,7 +512,7 @@ variable {π : Nat → Nat → Option (Nat × Nat)}
 
 section Extends
 
-variable (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+variable (registry : GRuleRegistry Sig) [RegistryCarrier registry] [RegistryEvidence registry]
   (R : RedundancyCriteria registry) [ReductionEvidence R] [ReductionEvidenceSound R]
 
 -- the companion theorem uses `ReductionEvidenceSound R` only through the mutual call
@@ -607,7 +620,8 @@ end Extends
 /-- **The plan checker over every trace in the extending form**: with the data of no criteria,
 for sources certified over every trace, in the extending form over every trace too,
 `checkLeafPlan_extends` on every valid trace. -/
-theorem checkLeafPlan_extends_all (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+theorem checkLeafPlan_extends_all (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     {dt : GDetailedTrace Sig} (hv : registry.ValidTrace dt) (hπ : Providers dt π)
     {plan : LeafPlan Sig} {ctx : Ctx Sig} {leaves : List (Ctx Sig)}
     (hchk : checkLeafPlan registry

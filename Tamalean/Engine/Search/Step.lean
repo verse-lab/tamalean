@@ -178,7 +178,8 @@ registry and the criteria's data `D`:
 So a new field is its type, its value at the root, its update, the proof that they keep the
 invariant, and the callee that reads it, with its lemma; the driver and its proofs stay as they
 are. -/
-structure StateSpec (registry : GRuleRegistry Sig) (D : CriteriaData Sig) where
+structure StateSpec (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : CriteriaData Sig) where
   /-- The fields' type. -/
   T : Type
   /-- Their value at the root, the context `ctx` with its supply `next` and the bookkeeping
@@ -224,7 +225,8 @@ structure StateSpec (registry : GRuleRegistry Sig) (D : CriteriaData Sig) where
     rankedGoals S = goalGroups registry D S.ctx S.memo S.next := by intros; rfl
 
 /-- **Today's search carries nothing beyond the context**: the specification with no fields. -/
-@[expose] def StateSpec.none (registry : GRuleRegistry Sig) (D : CriteriaData Sig) :
+@[expose] def StateSpec.none (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : CriteriaData Sig) :
     StateSpec registry D where
   T := Unit
   root _ _ _ := ()
@@ -233,7 +235,7 @@ structure StateSpec (registry : GRuleRegistry Sig) (D : CriteriaData Sig) where
   inv_root _ _ _ := trivial
   inv_update _ _ _ _ _ _ _ := trivial
 
-variable {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry] {D : CriteriaData Sig}
 
 /-- **The state at the root**: the context `ctx` with its supply `next` and the bookkeeping
 `memo`, the fields at their root value. -/
@@ -496,7 +498,8 @@ building the list of their values: some constraint has a metavariable at `n` or 
 
 /-- **The path's bookkeeping after a move that costs no fuel**: `Memo.step`, without asking again
 whether it costs none (`Memo.stepFree_eq`). -/
-@[expose] def Memo.stepFree (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig)
+@[expose] def Memo.stepFree (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : CriteriaData Sig) (ctx : Ctx Sig)
     (memo : Memo Sig) (r : Reduction Sig) (next : Supply) : Memo Sig :=
   { Memo.update registry D ctx memo r next with freeRun := memo.freeRun + 1, depth := memo.depth }
 
@@ -1216,13 +1219,13 @@ Tamarin's simplifier does.  The search runs once: when it fails, it returns the 
 not close, the report names the most telling (`SearchGoals.pickFailure`), and no other search
 runs.  A lemma can cost plan size: every useful instance is taken, and one that the proof turns
 out not to need stays in the plan when later steps open what it added. -/
-@[expose] def synthPlanE (registry : GRuleRegistry Sig)
+@[expose] def synthPlanE (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (D : CriteriaData Sig) (fuel : Nat) (ctx : Ctx Sig) : Except (List (OpenLeaf Sig)) (Plan Sig) :=
   (goGreedyFrom (StateSpec.none registry D) none fuel (Supply.ofCtx ctx) ctx {}).1.map fun p =>
     settleChain registry D (Supply.ofCtx ctx) ctx p.get
 
 /-- The plan `synthPlanE` finds, if any. -/
-def synthPlan? (registry : GRuleRegistry Sig)
+def synthPlan? (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (D : CriteriaData Sig) (fuel : Nat) (ctx : Ctx Sig) : Option (Plan Sig) :=
   (synthPlanE registry D fuel ctx).toOption
 
@@ -1230,7 +1233,7 @@ def synthPlan? (registry : GRuleRegistry Sig)
 empty memo and the context's ceilings, as `synthPlanE` starts: the first leaf with no move that
 `take` takes, with what it gives; else `synthPlanE`'s answer (`synthPlanUntil_eq`, in
 `Core/Search/Driver.lean`). -/
-@[expose] def synthPlanUntil {α : Type} (registry : GRuleRegistry Sig)
+@[expose] def synthPlanUntil {α : Type} (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (D : CriteriaData Sig) (take : OpenLeaf Sig → Option α) (fuel : Nat) (ctx : Ctx Sig) :
     Except (OpenLeaf Sig × α) (Except (List (OpenLeaf Sig)) (Plan Sig)) :=
   let X := StateSpec.none registry D

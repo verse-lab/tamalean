@@ -45,20 +45,21 @@ variable {Sig : GProtocolSignature}
 
 /-- **The invariant**: a record of an opened existential is good where the existential is one
 (nested at least once) that the context says (`SolvedBy`).  It constrains records. -/
-def solvedInv (registry : GRuleRegistry Sig) : LocalInv Sig where
+def solvedInv (registry : GRuleRegistry Sig) [RegistryCarrier registry] : LocalInv Sig where
   Good C c := ∀ φ, c = .solved φ → 0 < φ.nesting ∧ SolvedBy registry C φ
   mono h hC φ hc := ⟨(h φ hc).1, (h φ hc).2.mono hC⟩
   cats k := k == .solved
   off {_ c} h φ hc := by subst hc; simp [Constraint.cat] at h
 
 /-- **A record of a context that keeps the invariant says its existential.** -/
-theorem solvedBy_of_mem {registry : GRuleRegistry Sig} {C : Ctx Sig}
+theorem solvedBy_of_mem {registry : GRuleRegistry Sig} [RegistryCarrier registry] {C : Ctx Sig}
     (h : (solvedInv registry).Holds C) {φ : NNFFormula Sig} (hc : Constraint.solved φ ∈ C) :
     0 < φ.nesting ∧ SolvedBy registry C φ :=
   h _ hc φ rfl
 
 /-- A context without records keeps the invariant. -/
-theorem solvedInv_of_noSolved {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+theorem solvedInv_of_noSolved {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {ctx : Ctx Sig}
     (h : ∀ c ∈ ctx, c.isSolved = false) : (solvedInv registry).Holds ctx :=
   fun c hc φ he => by
     have := h c hc
@@ -70,7 +71,8 @@ theorem solvedInv_of_noSolved {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
 /-- **Every piece keeps the invariant**: the record an opening adds says its existential by the
 piece's own data (`Piece.Fits`), a case of a graph source brings no record, and every other piece
 writes none. -/
-theorem solved_keeps (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+theorem solved_keeps (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     (sources : List (GraphSource Sig)) :
     ∀ p : Piece Sig, p.Keeps registry sources (solvedInv registry) := by
   intro p
@@ -124,7 +126,8 @@ theorem nesting_renameSlotFormula (s t : TimeMetaId) (φ : NNFFormula Sig) :
 the defining equation, which the case has (as the context recorded it, or stated in front), every
 formula and sort condition of the context means what its substitute means, and so does the
 record. -/
-theorem solved_rewrites (registry : GRuleRegistry Sig) : (solvedInv registry).Rewrites registry where
+theorem solved_rewrites (registry : GRuleRegistry Sig)
+    [RegistryCarrier registry] : (solvedInv registry).Rewrites registry where
   substitute {ctx x t X} hf h := by
     intro c hc φ' hφ'
     subst hφ'
@@ -220,7 +223,7 @@ theorem solved_rewrites (registry : GRuleRegistry Sig) : (solvedInv registry).Re
 /-- **Every replacement keeps the invariant**: it adds no record; a record it keeps says its
 existential where what it keeps and adds holds, which implies the positive equations
 (`ReplaceFits.solves`) and the sort conditions (`ReplaceFits.sortsKept`) it drops. -/
-theorem solved_replaces (registry : GRuleRegistry Sig) :
+theorem solved_replaces (registry : GRuleRegistry Sig) [RegistryCarrier registry] :
     (solvedInv registry).Replaces registry := ⟨fun {ctx X keep} hf h c hc φ hcφ => by
   subst hcφ
   rcases List.mem_append.mp hc with hc | hc
@@ -271,7 +274,7 @@ theorem respell_solved_of {T : GTheory Sig} {c c' : Constraint Sig}
 
 /-- **The invariant is kept respelled**: every formula and sort condition of the context respelled
 means what it meant, and so does the record. -/
-theorem solved_respells (registry : GRuleRegistry Sig) :
+theorem solved_respells (registry : GRuleRegistry Sig) [RegistryCarrier registry] :
     (solvedInv registry).Respells registry.theory :=
   ⟨fun {C C'} hC h c' hc' φ' hφ' => by
     obtain ⟨c, hc, hr⟩ := hC.bwd c' hc'
@@ -310,7 +313,8 @@ theorem solved_respells (registry : GRuleRegistry Sig) :
 
 /-- **A case of a premise source keeps the invariant**: it brings no record, and its context's
 records say what they said. -/
-theorem PremiseImported.holds_solvedInv {registry : GRuleRegistry Sig} [RegistryEvidence registry]
+theorem PremiseImported.holds_solvedInv {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    [RegistryEvidence registry]
     {sources : List (GraphSource Sig)} {next : Supply} {ctx : Ctx Sig} {c : Supply × Ctx Sig}
     (h : PremiseImported registry sources next ctx c) (hI : (solvedInv registry).Holds ctx) :
     (solvedInv registry).Holds c.2 := by
@@ -330,7 +334,8 @@ theorem PremiseImported.holds_solvedInv {registry : GRuleRegistry Sig} [Registry
 
 /-- **Every context the checker reaches from a seed without records keeps the invariant**, where
 the tables of variants have their laws, over every carrier. -/
-theorem Reached.holds_solvedInv {registry : GRuleRegistry Sig} [RegistryEvidence registry]
+theorem Reached.holds_solvedInv {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    [RegistryEvidence registry]
     {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig} (ht : TableLaws registry)
     (hseed : ∀ c ∈ ctx₀, c.isSolved = false) (h : Reached registry D ctx₀ ctx) :
     (solvedInv registry).Holds ctx :=

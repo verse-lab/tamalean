@@ -180,7 +180,7 @@ theorem universalsDecided_of_mem_peel_disjuncts {φ : NNFFormula Sig}
 /-- **The residual of an instance of a formula whose universals are decided has its universals
 decided**: a disjunction of instances of disjuncts of its body, with their binders renamed apart
 where one would capture. -/
-theorem instantiateE_universalsDecided {registry : GRuleRegistry Sig}
+theorem instantiateE_universalsDecided {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {defs : List (TermMetaId × Sig.GTermPattern)} {n : Nat} {ctx : Ctx Sig} {φ ψ : NNFFormula Sig}
     {σb : Bindings Sig} {ρb : List (TimeMetaId × TimeMetaId)}
     (h : instantiateE registry defs n ctx φ σb ρb = some ψ)
@@ -239,7 +239,8 @@ theorem holds_guardedInv {ctx : Ctx Sig} : (guardedInv (Sig := Sig)).Holds ctx �
 are decided has them decided, and so has the body of an existential, through a capture-free
 substitution, and the residual of an instance; a case of a graph source renames a leaf that keeps
 it. -/
-theorem guarded_keeps (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+theorem guarded_keeps (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     {sources : List (GraphSource Sig)} (ht : guardedInv.OnSources sources) :
     ∀ p : Piece Sig, p.Keeps registry sources guardedInv :=
   LocalInv.ofFormulas_keeps registry
@@ -251,7 +252,7 @@ theorem guarded_keeps (registry : GRuleRegistry Sig) [RegistryEvidence registry]
 
 /-- **The substitution of a definition keeps the invariant**, for every carrier: it substitutes
 into a formula only where that is capture-free (`universalsDecided_subst`). -/
-theorem guarded_rewrites (registry : GRuleRegistry Sig) :
+theorem guarded_rewrites (registry : GRuleRegistry Sig) [RegistryCarrier registry] :
     (guardedInv (Sig := Sig)).RewritesWhere registry (shapeInv ShapeTest.scope) :=
   LocalInv.ofFormulas_rewritesWhere registry (fun hcf h => (universalsDecided_subst hcf false).trans h)
 

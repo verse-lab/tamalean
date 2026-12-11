@@ -179,7 +179,8 @@ theorem Ctx.mem_sourceView {ctx : Ctx Sig} {c : Constraint Sig} (hc : c ∈ ctx.
 
 /-- **A realized context realizes its source view**, under the same valuations
 (`Ctx.expand_holds`). -/
-theorem Ctx.sourceView_holds {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
+theorem Ctx.sourceView_holds {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
     {tv : Sig.TermValuation} {iv : TimeValuation} {ctx : Ctx Sig}
     (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) :
     ∀ c ∈ ctx.sourceView, c.holds registry dt tv iv π := by

@@ -247,7 +247,8 @@ resolve the context's equations under its definitions and compare their sides (`
 times as much a leaf, and they close few.  The order changes neither the test's value
 (`leafCloses_eq` states it in another order) nor the kernel's work: the kernel never evaluates
 this test, but the closer `LeafHints.closerOrder` names at each leaf. -/
-@[inline] def leafCloses (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Bool :=
+@[inline] def leafCloses (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (ctx : Ctx Sig) : Bool :=
   let whole := ctx
   let view := whole.sourceView
   let ctx := readCtx ctx
@@ -272,7 +273,7 @@ this test, but the closer `LeafHints.closerOrder` names at each leaf. -/
 
 /-- **The leaf test, with the checker's syntactic closer**: what the completeness and soundness
 statements read (`closerFast_eq`). -/
-theorem leafCloses_eq (registry : GRuleRegistry Sig) (ctx : Ctx Sig) :
+theorem leafCloses_eq (registry : GRuleRegistry Sig) [RegistryCarrier registry] (ctx : Ctx Sig) :
     leafCloses registry ctx =
       let whole := ctx
       let view := whole.sourceView
@@ -303,11 +304,11 @@ theorem leafCloses_eq (registry : GRuleRegistry Sig) (ctx : Ctx Sig) :
 prunes it, giving a plan no sub-plan for it.  It reads the case's expansion and its nodes
 (`Ctx.sourceView`), with the checker's closer as the search runs it (`closerFast`,
 `prunedCase_eq`). -/
-def prunedCase (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Bool :=
+def prunedCase (registry : GRuleRegistry Sig) [RegistryCarrier registry] (ctx : Ctx Sig) : Bool :=
   closerFast registry.theory.freshSafe ctx.sourceView registry.theory.constructorStructural
 
 /-- The search prunes the cases the checker's syntactic closer closes. -/
-theorem prunedCase_eq (registry : GRuleRegistry Sig) (ctx : Ctx Sig) :
+theorem prunedCase_eq (registry : GRuleRegistry Sig) [RegistryCarrier registry] (ctx : Ctx Sig) :
     prunedCase registry ctx = checkCloserF registry.theory.freshSafe ctx.sourceView .contra
       registry.theory.constructorStructural :=
   closerFast_eq ..
@@ -315,7 +316,8 @@ theorem prunedCase_eq (registry : GRuleRegistry Sig) (ctx : Ctx Sig) :
 /-- **The cases of `r` at `ctx` the search takes**, from the supply `next` of `ctx`: those
 `checkReductionFrom` gives, each with its supply, without those the syntactic closer closes
 (`prunedCase`): `checkReductionPrunedFrom`, with the closer read on the cases' expansions. -/
-def prunedCases (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+def prunedCases (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     (next : Supply) (ctx : Ctx Sig) (r : Reduction Sig) : Option (List (Supply × Ctx Sig)) :=
   (checkReductionFrom registry next ctx r).map (·.filter (!prunedCase registry ·.2))
 
@@ -324,7 +326,8 @@ checker's reduction gives (`checkReductionFromG`: the data's graph sources first
 and `solvePremise`, then the rules, as `checkReductionFromR`), with the closer read
 on the cases' expansions.  With no graph source it is `checkReductionFromR`'s
 (`checkReductionFromG_of_nil`). -/
-def prunedCasesR (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+def prunedCasesR (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     (D : CriteriaData Sig) (next : Supply)
     (ctx : Ctx Sig) (r : Reduction Sig) : Option (List (Supply × Ctx Sig)) :=
   (checkReductionFromG registry D next ctx r).map (·.filter (!prunedCase registry ·.2))
@@ -333,7 +336,7 @@ mutual
 /-- **The search's judgment of a plan** at `ctx`, whose supply is `next`: `checkPlanFrom`, with
 the search's pruning (`prunedCases`) and its leaf test (`leafCloses`), which read the contexts'
 expansions.  The supply goes down the plan as the plan checker carries it. -/
-def planChecks (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+def planChecks (registry : GRuleRegistry Sig) [RegistryCarrier registry] [RegistryEvidence registry]
     (next : Supply) (ctx : Ctx Sig) :
     Plan Sig → Bool
   | .close _ => leafCloses registry ctx
@@ -342,7 +345,8 @@ def planChecks (registry : GRuleRegistry Sig) [RegistryEvidence registry]
       | none => false
       | some ctxs => ctxs.length == cases.length && planChecksList registry ctxs cases
 /-- Companion of `planChecks`: each case from its supply. -/
-def planChecksList (registry : GRuleRegistry Sig) [RegistryEvidence registry] :
+def planChecksList (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry] :
     List (Supply × Ctx Sig) → List (Plan Sig) → Bool
   | _, [] => true
   | [], _ :: _ => false
@@ -354,7 +358,8 @@ mutual
 /-- `planChecks` over the traces the criteria keep, with their data `D` (`checkPlanFromR`): the
 search's pruning `prunedCasesR`, and a leaf closed by the leaf test or a forbidden pattern
 (`patternCloses`). -/
-def planChecksR (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+def planChecksR (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     (D : CriteriaData Sig) (next : Supply) (ctx : Ctx Sig) : Plan Sig → Bool
   | .close _ => leafCloses registry ctx || patternCloses D ctx
   | .reduce r cases =>
@@ -362,7 +367,8 @@ def planChecksR (registry : GRuleRegistry Sig) [RegistryEvidence registry]
       | none => false
       | some ctxs => ctxs.length == cases.length && planChecksListR registry D ctxs cases
 /-- Companion of `planChecksR`: each case from its supply. -/
-def planChecksListR (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+def planChecksListR (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     (D : CriteriaData Sig) :
     List (Supply × Ctx Sig) → List (Plan Sig) → Bool
   | _, [] => true
@@ -578,7 +584,8 @@ def newFormulas (ctx c : Ctx Sig) : List (NNFFormula Sig) :=
 
 /-- Record the opening of `phi` by `r`, at `ctx` whose supply is `next`; the parts of an
 instance's residual stay residuals, and a slot opened from one, the supply's next, is recorded. -/
-def Memo.opening (registry : GRuleRegistry Sig) (next : Supply) (ctx : Ctx Sig) (memo : Memo Sig)
+def Memo.opening (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (next : Supply) (ctx : Ctx Sig) (memo : Memo Sig)
     (phi : NNFFormula Sig) (r : Reduction Sig) (opensSlot : Bool) : Memo Sig :=
   let memo := { memo with opened := phi :: memo.opened }
   if memo.residuals.contains phi then
@@ -672,7 +679,8 @@ def leadsUniversal : NNFFormula Sig → Bool
   | .allM _ _ _ | .allT _ _ => true
   | _ => false
 
-def Memo.updateBase (registry : GRuleRegistry Sig) (next : Supply) (ctx : Ctx Sig)
+def Memo.updateBase (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (next : Supply) (ctx : Ctx Sig)
     (memo : Memo Sig) : Reduction Sig → Memo Sig
   | .solvePremise t l =>
       match ((nodesAt ctx t).head?).bind (·.premise? l) with
@@ -744,7 +752,8 @@ def Memo.hypothesisTarget (memo : Memo Sig) (ctx : Ctx Sig) : Reduction Sig → 
 whose supply is `next`: `graphActionCases?` gives cases there (`graphActionApplies_eq`).  The test
 is decided without building the cases: a source's use there, its cases and the check at the use
 (`GraphSource.appliesAt`), not each case at the use (`GraphSource.caseAt`). -/
-def graphActionApplies (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+def graphActionApplies (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     (sources : List (GraphSource Sig)) (next : Supply) (ctx : Ctx Sig) (s : TimeMetaId)
     (A : GActionPattern Sig) : Bool :=
   match sources with
@@ -772,7 +781,8 @@ theorem any_eq_isSome_findSome? {α β : Type _} (p : α → Bool) (f : α → O
           exact any_eq_isSome_findSome? p f h l
 
 /-- **`graphActionApplies` says where `graphActionCases?` gives cases.** -/
-theorem graphActionApplies_eq (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+theorem graphActionApplies_eq (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     (sources : List (GraphSource Sig)) (next : Supply) (ctx : Ctx Sig) (s : TimeMetaId)
     (A : GActionPattern Sig) :
     graphActionApplies registry sources next ctx s A =
@@ -800,7 +810,8 @@ theorem graphActionApplies_eq (registry : GRuleRegistry Sig) [RegistryEvidence r
 /-- **A graph source of the list applies at premise `l` of the node at `t`**, in the context `ctx`
 whose supply is `next`: `graphPremiseCases?` gives cases there (`graphPremiseApplies_eq`).  The test
 is decided without building the cases, as `graphActionApplies` decides it at an action. -/
-def graphPremiseApplies (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+def graphPremiseApplies (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     (sources : List (GraphSource Sig)) (next : Supply) (ctx : Ctx Sig) (t : TimeMetaId)
     (l : Nat) : Bool :=
   match sources with
@@ -816,7 +827,8 @@ def graphPremiseApplies (registry : GRuleRegistry Sig) [RegistryEvidence registr
       | none => false
 
 /-- **`graphPremiseApplies` says where `graphPremiseCases?` gives cases.** -/
-theorem graphPremiseApplies_eq (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+theorem graphPremiseApplies_eq (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     (sources : List (GraphSource Sig)) (next : Supply) (ctx : Ctx Sig) (t : TimeMetaId)
     (l : Nat) :
     graphPremiseApplies registry sources next ctx t l =
@@ -847,13 +859,15 @@ theorem graphPremiseApplies_eq (registry : GRuleRegistry Sig) [RegistryEvidence 
 (`graphActionCases?`), an entry of the model's source table among them, whose cases `solveAction`
 then takes, as the plan checker's reduction reads them (`checkReductionFromG`).  Decided without
 building the cases (`graphActionApplies`, `sourceApplies_eq`). -/
-def sourceApplies (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+def sourceApplies (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     (D : CriteriaData Sig) (next : Supply) (ctx : Ctx Sig) (s : TimeMetaId)
     (t : Sig.GTermPattern) : Bool :=
   graphActionApplies registry D.graphSources next ctx s (.KU t)
 
 /-- `sourceApplies` says where the data's graph sources give cases. -/
-theorem sourceApplies_eq (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+theorem sourceApplies_eq (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     (D : CriteriaData Sig) (next : Supply) (ctx : Ctx Sig) (s : TimeMetaId)
     (t : Sig.GTermPattern) :
     sourceApplies registry D next ctx s t =
@@ -865,7 +879,8 @@ theorem sourceApplies_eq (registry : GRuleRegistry Sig) [RegistryEvidence regist
 (`graphActionCases?`), and for `solvePremise`, those of the first with a premise goal that
 applies there (`graphPremiseCases?`), as the plan checker's reduction reads them
 (`checkReductionFromG`); `none` where no source applies, and for every other move. -/
-def sourceCases? (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+def sourceCases? (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     (D : CriteriaData Sig) (next : Supply) (ctx : Ctx Sig) :
     Reduction Sig → Option (List (Supply × Ctx Sig))
   | .solveAction s A => graphActionCases? registry D.graphSources next ctx s A
@@ -875,14 +890,16 @@ def sourceCases? (registry : GRuleRegistry Sig) [RegistryEvidence registry]
 /-- **The move `r` takes the cases of a graph source** at `ctx`, whose supply is `next`: a source
 of the data applies at its action (`graphActionApplies`) or its premise (`graphPremiseApplies`),
 so that `sourceCases?` gives cases (`usesGraphSource_eq`).  Decided without building them. -/
-def usesGraphSource (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+def usesGraphSource (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     (D : CriteriaData Sig) (next : Supply) (ctx : Ctx Sig) : Reduction Sig → Bool
   | .solveAction s A => graphActionApplies registry D.graphSources next ctx s A
   | .solvePremise t l => graphPremiseApplies registry D.graphSources next ctx t l
   | _ => false
 
 /-- `usesGraphSource` says where `sourceCases?` gives cases. -/
-theorem usesGraphSource_eq (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+theorem usesGraphSource_eq (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     (D : CriteriaData Sig) (next : Supply) (ctx : Ctx Sig) (r : Reduction Sig) :
     usesGraphSource registry D next ctx r = (sourceCases? registry D next ctx r).isSome := by
   cases r
@@ -933,7 +950,7 @@ hypothesis where the instance is one of it (`CriteriaData.hypotheses`).  The ori
 `KU` that no source of the data solves (`sourceApplies`), at a slot without a rule, is a chase by the rules
 (`Memo.rawChases`).  The equations of the source cases are each case's, recorded where the case's
 state is built (`Memo.atCase`). -/
-def Memo.update (registry : GRuleRegistry Sig)
+def Memo.update (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (D : CriteriaData Sig) (ctx : Ctx Sig) (memo : Memo Sig) (r : Reduction Sig)
     (next : Supply := Supply.ofCtx ctx) : Memo Sig :=
   let memo' := memo.updateBase registry next ctx r
@@ -977,7 +994,8 @@ def Memo.update (registry : GRuleRegistry Sig)
 whose bookkeeping is `memo`: the heuristic reads them (`Heuristic.readsSourceCases`), and `r` takes
 the cases of a graph source (`usesGraphSource`) or works on an equation of the source cases on this
 path (`Memo.caseTarget`). -/
-def Memo.recordsCases (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (next : Supply)
+def Memo.recordsCases (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : CriteriaData Sig) (next : Supply)
     (ctx : Ctx Sig) (memo : Memo Sig) (r : Reduction Sig) : Bool :=
   D.heuristic.readsSourceCases &&
     (usesGraphSource registry D next ctx r || memo.caseTarget registry.theory r)
@@ -1005,13 +1023,15 @@ as it applies the source (`refineSubst`, `Theory/Constraint/Solver/Sources.hs:31
 search decides whether the move records them once for all its cases (`Red.apply`).  Only
 `Memo.caseEqs` changes (`Memo.atCase_freeRun`), which the heuristic's order
 (`Candidate.sourceCase`) and this recording read, and no soundness or completeness statement. -/
-def Memo.atCase (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (next : Supply)
+def Memo.atCase (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : CriteriaData Sig) (next : Supply)
     (ctx : Ctx Sig) (memo : Memo Sig) (r : Reduction Sig) (c : Supply × Ctx Sig) : Memo Sig :=
   memo.atCaseIf (memo.recordsCases registry D next ctx r) ctx c
 
 /-- **A case's bookkeeping has the move's run of steps that cost no fuel**: the termination measure
 reads the move's (`Memo.step_lt`). -/
-@[simp] theorem Memo.atCase_freeRun (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
+@[simp] theorem Memo.atCase_freeRun (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : CriteriaData Sig)
     (next : Supply) (ctx : Ctx Sig) (memo : Memo Sig) (r : Reduction Sig) (c : Supply × Ctx Sig) :
     (Memo.atCase registry D next ctx memo r c).freeRun = memo.freeRun := rfl
 
@@ -1040,7 +1060,8 @@ structure Resolved (Sig : GProtocolSignature) where
   norm : Sig.GTermPattern → Sig.GTermPattern := id
 
 /-- The logged `KU` of `ctx` after its definitions. -/
-def Resolved.of (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Resolved Sig :=
+def Resolved.of (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (ctx : Ctx Sig) : Resolved Sig :=
   let ctx := readCtx ctx
   let defs := ctxDefs registry.theory ctx
   let res := resolveN defs (defs.length + 1)
@@ -1102,7 +1123,8 @@ steps that cost fuel a path takes finitely many of them. -/
 /-- `p` is an application of a head, with its arity, the criteria's data `D` names
 (`CriteriaData.transparent`), at which the registry's normalizer is argument-wise (the checker's
 gate, `checkKuImplicitReduction`). -/
-def transparentApp (registry : GRuleRegistry Sig) (D : CriteriaData Sig) :
+def transparentApp (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : CriteriaData Sig) :
     Sig.GTermPattern → Bool
   | .func f as =>
       D.transparent.any (fun p => p.1 == f && p.2 == as.length) &&
@@ -1119,7 +1141,8 @@ def unionApp (D : CriteriaData Sig) : Sig.GTermPattern → Bool
 that survive in every instance, where `p` is a product or an inverse in a group the data names
 (`CriteriaData.splitGroups`) and the carrier records groups (`splitPatternAtoms`, the checker's
 reading); none otherwise, and then the `KU` of `p` is left to the rules. -/
-def groupSplitAtoms (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig)
+def groupSplitAtoms (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : CriteriaData Sig) (ctx : Ctx Sig)
     (p : Sig.GTermPattern) : List Sig.GTermPattern :=
   if registry.theory.groups.isEmpty then [] else
   match D.splitGroups.find? (groupHeadedP · p) with
@@ -1128,7 +1151,8 @@ def groupSplitAtoms (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx :
 
 /-- The split of a product or an inverse has atoms at `p`, read after the context's
 definitions. -/
-def groupSplits (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig)
+def groupSplits (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : CriteriaData Sig) (ctx : Ctx Sig)
     (p : Sig.GTermPattern) : Bool :=
   if D.splitGroups.isEmpty then false else
   let defs := ctxDefs registry.theory ctx
@@ -1139,7 +1163,8 @@ a union (`unionApp`) after the context's definitions, or a product or an inverse
 atoms (`groupSplitAtoms`).  They keep the head of an application, so
 they are read only for a metavariable, and only for one that an equation of the context
 mentions: no other has a definition. -/
-def splitsKU (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig)
+def splitsKU (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : CriteriaData Sig) (ctx : Ctx Sig)
     (p : Sig.GTermPattern) : Bool :=
   let ctx := readCtx ctx
   match p with
@@ -1164,7 +1189,7 @@ def splitDone (res : Sig.GTermPattern → Sig.GTermPattern) (ctx : Ctx Sig)
 /-- **The terms whose `KU` the split of the logged `KU` of the union `u` adds** in the context
 `ctx` (`checkKuUnionReduction`): the parts under its nested unions that denote an element in
 `ctx` (`unionPatternParts`, `elementPattern`). -/
-def unionElementParts (registry : GRuleRegistry Sig) (ctx : Ctx Sig) :
+def unionElementParts (registry : GRuleRegistry Sig) [RegistryCarrier registry] (ctx : Ctx Sig) :
     Sig.GTermPattern → List Sig.GTermPattern
   | .func f as => (unionPatternParts f (.func f as)).filter (elementPattern registry f ctx)
   | _ => []
@@ -1173,7 +1198,8 @@ def unionElementParts (registry : GRuleRegistry Sig) (ctx : Ctx Sig) :
 to `r`: `t` when it is an application with as many element parts as `r` has (the move the search
 made before it read the definitions), and `r` otherwise, which has those of `t` and the ones the
 definitions bring out: a union or a sorted variable in a variable's place. -/
-def unionSplitPattern (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (t r : Sig.GTermPattern) :
+def unionSplitPattern (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (ctx : Ctx Sig) (t r : Sig.GTermPattern) :
     Sig.GTermPattern :=
   match t with
   | .func _ _ =>
@@ -1184,7 +1210,8 @@ def unionSplitPattern (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (t r : Sig.
 /-- The logged `KU` of the union `u` at `#j` is split: the `KU` of each of its element parts is
 logged, under a pattern that resolves to what the part resolves to, at a slot the context orders
 before `#j`. -/
-def unionSplitDone (registry : GRuleRegistry Sig) (res : Sig.GTermPattern → Sig.GTermPattern)
+def unionSplitDone (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (res : Sig.GTermPattern → Sig.GTermPattern)
     (ctx : Ctx Sig) (logged : List (Sig.GTermPattern × Sig.GTermPattern × TimeMetaId))
     (u : Sig.GTermPattern) (j : TimeMetaId) : Bool :=
   (unionElementParts registry ctx u).all fun a => kuLoggedBefore ctx logged (res a) j
@@ -1207,7 +1234,8 @@ The terms are compared after the context's definitions, read in normal form (`Re
 /-- The logged `KU t` at `#s` is merged into an older logging of it: the criteria merge logged
 `KU`, and the context has `KU` of `t`, as recorded or after its definitions, logged at an older
 slot `#i` with `#i = #s` (`kuUnique`). -/
-def kuMergedAway (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig)
+def kuMergedAway (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : CriteriaData Sig) (ctx : Ctx Sig)
     (t : Sig.GTermPattern) (s : TimeMetaId) : Bool :=
   let ctx := readCtx ctx
   D.kuUnique &&
@@ -1249,7 +1277,8 @@ def concludedKD (v : Resolved Sig) (ctx : Ctx Sig) :
 recorded there, not merged yet; and `kdUnique t i j` likewise for the conclusions `KD` of the
 nodes, whatever their rule (`concludedKD`); each when the criteria's evidence enables it.  It is
 given the context itself: it reads the expansion (`readCtx`), and the nodes. -/
-def mergeMoves (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig)
+def mergeMoves (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : CriteriaData Sig) (ctx : Ctx Sig)
     (v : Resolved Sig := .of registry ctx) : List (Reduction Sig) :=
   let whole := ctx
   let ctx := readCtx ctx
@@ -1267,7 +1296,8 @@ one.  A logged `KU`
 is split under its pattern as recorded when that is an application, and under what the context's
 definitions resolve it to otherwise; a union also under the resolved pattern when that has more
 elements (`unionSplitPattern`). -/
-def eagerSplitMoves (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig)
+def eagerSplitMoves (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : CriteriaData Sig) (ctx : Ctx Sig)
     (v : Resolved Sig := .of registry ctx) : List (Reduction Sig) :=
   let ctx := readCtx ctx
   if D.transparent.isEmpty && D.unions.isEmpty then [] else
@@ -1290,7 +1320,8 @@ def eagerSplitMoves (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx :
 or an inverse, read after the context's definitions, whose split has atoms (`groupSplitAtoms`)
 of which one has no `KU` logged before it, and that is not merged into an older one.  Tamarin's
 `insertAction` at a product and at an inverse. -/
-def eagerGroupSplitMoves (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig)
+def eagerGroupSplitMoves (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : CriteriaData Sig) (ctx : Ctx Sig)
     (v : Resolved Sig := .of registry ctx) : List (Reduction Sig) :=
   let ctx := readCtx ctx
   if D.splitGroups.isEmpty || registry.theory.groups.isEmpty then [] else
@@ -1346,7 +1377,8 @@ checker adds the order (for a term of no `coerce` it adds the order under either
 for a term of a `coerce`, only where the step at `#j` is a `coerce` already, since otherwise the
 `coerce` is what the move adds.  It is given the context itself: it reads the expansion
 (`readCtx`), and the nodes, which say where a `coerce` is. -/
-def kdBeforeKuMoves (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig)
+def kdBeforeKuMoves (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : CriteriaData Sig) (ctx : Ctx Sig)
     (v : Resolved Sig := .of registry ctx) : List (Reduction Sig) :=
   let whole := ctx
   let ctx := readCtx ctx
@@ -1387,7 +1419,8 @@ def kdBeforeKuMoves (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx :
 
 /-- The logged `KU t` at `#s` is solved without an origin of its own: the criteria split `t`, or
 merge the logging into an older one. -/
-def kuSettled (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig)
+def kuSettled (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : CriteriaData Sig) (ctx : Ctx Sig)
     (t : Sig.GTermPattern) (s : TimeMetaId) : Bool :=
   let ctx := readCtx ctx
   splitsKU registry D ctx t || kuMergedAway registry D ctx t s
@@ -1395,7 +1428,8 @@ def kuSettled (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx S
 /-- **The eager moves over non-redundant traces**, in the order the search tries them: the
 merges, the orderings, then the eager splits.  They read the context's `KU` after its definitions, which are computed once for all of
 them; with the data of no criteria there is none. -/
-def eagerMoves (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig) :
+def eagerMoves (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : CriteriaData Sig) (ctx : Ctx Sig) :
     List (Reduction Sig) :=
   let whole := ctx
   let ctx := readCtx ctx
@@ -1810,7 +1844,8 @@ an instance with one says nothing new.  As `refutedIn` reads an atom whose compl
 holds, every atom the context holds is true, an ordering among them: in the step case of an
 induction, the hypothesis's instance at the counterexample's step has the disjunct `¬(#i < L)`,
 which the context holds once that case is split, as Tamarin's `last(#i)` is true there. -/
-def validIn (registry : GRuleRegistry Sig) (defs : List (TermMetaId × Sig.GTermPattern))
+def validIn (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (defs : List (TermMetaId × Sig.GTermPattern))
     (n : Nat) (ctx : Ctx Sig) : NNFFormula Sig → Bool
   | .tt => true
   | .atom b a =>
@@ -1832,7 +1867,8 @@ def validIn (registry : GRuleRegistry Sig) (defs : List (TermMetaId × Sig.GTerm
 checker writes a formula it adds (`Constraint.toNormal`).  What Tamarin's `S_∀` reads as the implied
 formula (`impliedFormulas`, `Theory/Constraint/System.hs:1129`), before its simplifier evaluates
 any atom of it. -/
-def instanceDisjuncts (registry : GRuleRegistry Sig) (φ : NNFFormula Sig) (σ : Bindings Sig)
+def instanceDisjuncts (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (φ : NNFFormula Sig) (σ : Bindings Sig)
     (ρ : List (TimeMetaId × TimeMetaId)) : List (NNFFormula Sig) :=
   let p := φ.peelAll
   let σs := instSubst p.1 σ
@@ -1865,7 +1901,8 @@ stands (`simplifyInPlace?`).  An action guard is refuted when its
 instance is not left in the residual; an equation guard when the checker refutes its instance
 (`refutedIn`, as `instantiateE` does).  An instance whose residual is a disjunction is taken
 too, as Tamarin inserts every implied formula; `deferSplit` decides when it is split. -/
-def usefulInstance (registry : GRuleRegistry Sig) (next : Supply) (ctx : Ctx Sig)
+def usefulInstance (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (next : Supply) (ctx : Ctx Sig)
     (φ : NNFFormula Sig) (g : Guarded Sig) (σ : Bindings Sig)
     (ρ : List (TimeMetaId × TimeMetaId)) : Bool :=
   match (checkInstantiateReduction registry next ctx φ σ ρ).map caseCtxs with
@@ -1913,7 +1950,8 @@ instance adds something, and what its residual keeps, is read off the whole cont
 check exempts the seeded lemmas so (`SolvedForm.formulaGoals`): it does not ask that they be
 saturated, and it reads an instance that says only what a seeded lemma says as not new, as the
 search does. -/
-def saturationMove? (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : Memo Sig)
+def saturationMove? (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (ctx : Ctx Sig) (memo : Memo Sig)
     (chainBound : Bool := true) (next : Supply := Supply.ofCtx ctx) (capped : Bool := true)
     (exempt : List (NNFFormula Sig) := []) : Option (Reduction Sig) :=
   -- the context as it is read; the checker's moves are computed on the context as it is
@@ -1971,7 +2009,7 @@ evaluates the atoms of every formula it stores (`evalFormulaAtoms`,
 `Theory/Constraint/Solver/Simplify.hs:318`, with `simplifyGuarded`,
 `Theory/Constraint/System/Guarded.hs:688`), and inserts the simplified formula; the original
 disjunction's goal is marked solved. -/
-def simplifyInPlace? (registry : GRuleRegistry Sig) (ctx : Ctx Sig)
+def simplifyInPlace? (registry : GRuleRegistry Sig) [RegistryCarrier registry] (ctx : Ctx Sig)
     (next : Supply := Supply.ofCtx ctx) : Option (Reduction Sig) :=
   let rc := readCtx ctx
   (formulaList ctx).findSome? fun χ =>
@@ -1994,7 +2032,8 @@ def simplifyInPlace? (registry : GRuleRegistry Sig) (ctx : Ctx Sig)
 
 /-- **What a simplification in place is**: the `instantiate` at no binding of a disjunction, which
 the checker accepts. -/
-theorem simplifyInPlace?_spec {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {next : Supply}
+theorem simplifyInPlace?_spec {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {ctx : Ctx Sig} {next : Supply}
     {r : Reduction Sig} (h : simplifyInPlace? registry ctx next = some r) :
     ∃ a b, r = .instantiate (.or a b) [] [] ∧
       (checkInstantiateReduction registry next ctx (.or a b) [] []).isSome = true := by
@@ -2026,7 +2065,8 @@ theorem simplifyInPlace?_spec {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {ne
 or, where there is none, the first formula simplified in place (`simplifyInPlace?`).  In the
 saturation tier the instance respects `reuseChainBound` and `dealCap`; with `chainBound := false`
 (the last tier, `goalTiers`) it ignores the two limits. -/
-def saturationStep? (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : Memo Sig)
+def saturationStep? (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (ctx : Ctx Sig) (memo : Memo Sig)
     (next : Supply := Supply.ofCtx ctx) (chainBound : Bool := true) : Option (Reduction Sig) :=
   (saturationMove? registry ctx memo chainBound next chainBound).orElse fun _ =>
     simplifyInPlace? registry ctx next
@@ -2034,7 +2074,8 @@ def saturationStep? (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : Memo 
 /-- A branch closes within `k` steps of opening its head formula's existentials and
 conjunctions: the lookahead that decides whether an instance's disjunction is split at once.
 The branch comes with its supply. -/
-def closesSoon (registry : GRuleRegistry Sig) : Nat → Supply → Ctx Sig → Bool
+def closesSoon (registry : GRuleRegistry Sig)
+    [RegistryCarrier registry] : Nat → Supply → Ctx Sig → Bool
   | 0, _, ctx => leafCloses registry ctx
   | k + 1, next, ctx =>
       leafCloses registry ctx ||
@@ -2059,7 +2100,8 @@ waits until after the protocol moves; the others are split at once.  Splitting o
 Tamarin's simplification when every other disjunct is false (`evalFormulaAtoms`); waiting with
 a disjunction that genuinely branches departs from Tamarin, which ranks it right after the chain
 goals.  The departure is a temporary workaround (`chaseMoves` lists the evidence). -/
-def deferSplit (registry : GRuleRegistry Sig) (next : Supply) (ctx : Ctx Sig)
+def deferSplit (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (next : Supply) (ctx : Ctx Sig)
     (memo : Memo Sig) : Reduction Sig → Bool
   | .decomposeFormula (.or a b) =>
       memo.residuals.contains (.or a b) &&
@@ -2099,7 +2141,8 @@ origin on `KU` of a fresh name, which Tamarin's constraint systems do not have (
 values are fresh-sorted variables), is put in the same class.  Returns the origins not on `KU`,
 those on `KU` of a fresh value, and the other origins on `KU`, each in the order given.
 `chaseMoves` places the classes. -/
-def kuDiscipline (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (moves : List (Reduction Sig)) :
+def kuDiscipline (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (ctx : Ctx Sig) (moves : List (Reduction Sig)) :
     List (Reduction Sig) × List (Reduction Sig) × List (Reduction Sig) :=
   let ctx := readCtx ctx
   if moves.all fun r => (kuOriginOf r).isNone then (moves, [], []) else
@@ -2152,7 +2195,7 @@ two nodes of one step (or the context equates two conclusions of steps it identi
 which the carrier normalizes argument-wise, are two names of one parameter of one rule
 instance.  The renaming sends each such metavariable to the oldest of its names, and lists only
 those it moves. -/
-def mergeRenaming (registry : GRuleRegistry Sig) (ctx : Ctx Sig) :
+def mergeRenaming (registry : GRuleRegistry Sig) [RegistryCarrier registry] (ctx : Ctx Sig) :
     List (TermMetaId × TermMetaId) :=
   let raw := ctx
   let ctx := readCtx ctx
@@ -2261,7 +2304,7 @@ step's parameter (`mergeRenaming`) is that fact: a premise of the younger step, 
 step has, or a fact of a step it feeds.  It gets no chase of its own, as the node Tamarin keeps
 of two it merges has one set of premises, and as a logged `KU` merged into an older one gets no
 origin of its own (`kuMergedAway`). -/
-def openPremises (registry : GRuleRegistry Sig) (ctx : Ctx Sig) :
+def openPremises (registry : GRuleRegistry Sig) [RegistryCarrier registry] (ctx : Ctx Sig) :
     List (GFactPattern Sig × TimeMetaId) :=
   let solved := solvedOccurrences ctx
   let raw := ctx
@@ -2276,7 +2319,8 @@ def openPremises (registry : GRuleRegistry Sig) (ctx : Ctx Sig) :
 /-- `freshUniqueMoves`, with the nonce patterns compared as the checker's `sameNonce` does:
 after substituting the context's definitions, under a carrier whose constructors are not
 structural. -/
-def freshUniqueMovesE (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : List (Reduction Sig) :=
+def freshUniqueMovesE (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (ctx : Ctx Sig) : List (Reduction Sig) :=
   if registry.theory.constructorStructural then freshUniqueMoves ctx else
   let defs := ctxDefs registry.theory (readCtx ctx)
   let k := defs.length + 1
@@ -2320,7 +2364,8 @@ def rewriteObservedMoves (ctx : Ctx Sig) : List (Reduction Sig) :=
 certificate comes from the existing untrusted lineage search, with the rules read once per action
 and per fact (`findChainCollisionFast`, which returns `findChainCollision`'s chain).  The chain's
 metavariables are named from the supply `next` of the context up. -/
-def chainUniqueMoves (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (next : Supply) :
+def chainUniqueMoves (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (ctx : Ctx Sig) (next : Supply) :
     List (Reduction Sig) :=
   let obs := observedList (readCtx ctx)
   let collidable := (obs.filterMap fun (A, s) =>
@@ -2379,7 +2424,8 @@ def isAttackerFact : GFactPattern Sig → Bool
 /-- **The context has a step that concludes `KD t`**, after its definitions: a conclusion of a
 node, whatever its rule.  `ctx` is the context itself; its definitions are read off its expansion
 (`readCtx`). -/
-def kdConcludedIn (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (t : Sig.GTermPattern) : Bool :=
+def kdConcludedIn (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (ctx : Ctx Sig) (t : Sig.GTermPattern) : Bool :=
   let concluded := ctx.flatMap fun c => match c with
     | .node _ n => n.conclusions.filterMap fun F => match F with
       | .KD u => some u
@@ -2395,7 +2441,8 @@ times on the path is deferred (`Memo.chaseGate`, which receives `bounded` and `b
 attacker fact is left to the rules and the chains (`rawAttackerMove?`).  A `KU` the criteria's
 data `D` splits is never chased: its components' `KU` are logged instead.  A `KD` that a step of
 the context concludes (`kdConcludedIn`) is no goal either: the step supplies it. -/
-def premiseGate (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig)
+def premiseGate (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : CriteriaData Sig) (ctx : Ctx Sig)
     (memo : Memo Sig) (F : GFactPattern Sig) (bounded : Bool := true)
     (backstops : Bool := true) : PremiseGate :=
   if (match F with | .KU t => splitsKU registry D (readCtx ctx) t | _ => false) then .split else
@@ -2417,7 +2464,8 @@ attacker's `fr`, which logs only the built-in `Fresh`).  With `bounded := false`
 deferred chases, `goalTiers`) the function also proposes the facts past `chaseBound`; with
 `backstops := false` as well (the last tier, `goalTiers`) it also proposes the protocol state
 facts past `protoChaseBound`. -/
-def producerMoves (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig)
+def producerMoves (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : CriteriaData Sig) (ctx : Ctx Sig)
     (memo : Memo Sig) (bounded : Bool := true) (backstops : Bool := true) :
     List (Reduction Sig) :=
   let facts := openPremises registry ctx
@@ -2439,7 +2487,8 @@ def producerMoves (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : C
   (rest ++ frFacts).filterMap fun (F, s) => (openPositionIn pos F s).map (.solvePremise s ·)
 
 /-- **`producerMoves`, each chase by `premiseMove`**: what the completeness proofs read. -/
-theorem producerMoves_eq (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig)
+theorem producerMoves_eq (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : CriteriaData Sig) (ctx : Ctx Sig)
     (memo : Memo Sig) (bounded backstops : Bool) :
     producerMoves registry D ctx memo bounded backstops =
       let facts := openPremises registry ctx
@@ -2529,7 +2578,8 @@ has a value (`openGoals`), and its solved systems have none, which its forbidden
 message variable closes (`hasForbiddenChain`).  The search reads it as the solved check reads the
 start of a chain (`SolvedForm.chainWaits`): at the step of the class of the chain's start, and
 with the sorts the check reads. -/
-def chainWaitsAt? (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (s : TimeMetaId) (k : Nat) :
+def chainWaitsAt? (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (ctx : Ctx Sig) (s : TimeMetaId) (k : Nat) :
     Option TermMetaId :=
   match chainStart? ctx s k with
   | some a =>
@@ -2590,7 +2640,8 @@ def chainDepthBound : Nat := 3
 `chainDepthBound`: its chains to that premise that start at a step of a deconstruction rule that
 is no destructor rule (`destructorRule`).  The chain of `solvePremise` starts at a step of
 `irecv`, and each chain of `chainStep` at the step it added, the first node at its slot. -/
-def chainDepth (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (t : TimeMetaId) (l : Nat) : Nat :=
+def chainDepth (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (ctx : Ctx Sig) (t : TimeMetaId) (l : Nat) : Nat :=
   ctx.countP fun c => match c with
     | .chain s _ t' l' =>
         t' == t && l' == l && match (nodesAt ctx s).head? with
@@ -2607,7 +2658,8 @@ function proposes no move for a chain in two cases, and the chain stays open:
 * with `backstops` (every tier but the last), the chains toward the chain's end have taken
   `chainDepthBound` steps of a theory's deconstruction rules (`chainDepth`, which counts no step
   of a destructor rule). -/
-def chainMoves (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (backstops : Bool := true) :
+def chainMoves (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (ctx : Ctx Sig) (backstops : Bool := true) :
     List (Reduction Sig) :=
   (openChains ctx).filterMap fun (s, k, t, l) =>
     let out := ((nodesAt ctx s).head?).bind fun n =>
@@ -2639,7 +2691,8 @@ origin of its logging before `slot` (`loggedKUBefore?`, `solveAction`), as the s
 (`rawAttackerMove?`); any other premise of a node at `slot` by its solution at an open position
 (`openPosition?`, `solvePremise`), a `KD` by its chain.  `none` for a fact that is no open premise
 of a node at `slot` (an `In` or an `Fr` premise gets its supplier when its node is inserted). -/
-def chaseByPosition? (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (F : GFactPattern Sig)
+def chaseByPosition? (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (ctx : Ctx Sig) (F : GFactPattern Sig)
     (slot : TimeMetaId) : Option (Reduction Sig) :=
   match F with
   | .KU t =>
@@ -2655,7 +2708,8 @@ its open position); a `KU` that is no trivial goal, by the origin of its logging
 (`loggedKUBefore?`, `solveAction`), whose cases are the rules that log it, as Tamarin solves a `KU` goal (its construction rule, or a `coerce` with its
 `KD` premise); none where the context logs it nowhere before `slot`.  A `KD` that a node of the
 context concludes, whatever its rule, after the definitions, is no goal either. -/
-def rawAttackerMove? (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig)
+def rawAttackerMove? (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : CriteriaData Sig) (ctx : Ctx Sig)
     (F : GFactPattern Sig) (slot : TimeMetaId) : Option (Reduction Sig) :=
   let rc := readCtx ctx
   let defs := ctxDefs registry.theory rc
@@ -2693,7 +2747,8 @@ def loggedKUGoals (ctx rc : Ctx Sig) : List (Sig.GTermPattern × TimeMetaId) :=
 /-- **The move for a logged `KU t` at `s` that no source solves** (`loggedKUGoals`), if it is a
 goal: its origin by the rules that log it (`solveAction`), as Tamarin solves a `KU` goal, for a
 `KU` that is no trivial goal, as for a `KU` premise (`rawAttackerMove?`). -/
-def rawLoggedKUMove? (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig)
+def rawLoggedKUMove? (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : CriteriaData Sig) (ctx : Ctx Sig)
     (t : Sig.GTermPattern) (s : TimeMetaId) : Option (Reduction Sig) :=
   let rc := readCtx ctx
   let defs := ctxDefs registry.theory rc
@@ -2721,7 +2776,8 @@ def rawChaseBound : Nat := 3
 table among them (`sourceApplies`), whose `solveAction` then takes its cases (`originMove?`), as
 Tamarin solves a `KU` premise as a `KU` goal by its sources.  That logging is the goal, and the
 fact needs no chase of its own; without it, the fact is chased by the rules. -/
-def kuLoggedBySource (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+def kuLoggedBySource (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     (D : CriteriaData Sig) (next : Supply) (ctx : Ctx Sig) (t : Sig.GTermPattern)
     (slot : TimeMetaId) : Bool :=
   if D.graphSources.isEmpty then false else
@@ -2764,7 +2820,8 @@ the cases where it rewrites say to what (`DH-neutral`, a part of an argument), a
 it keeps its symbol mark it irreducible (`Constraint.irreducible`), against which the leaf test
 closes at once the cases of the rules whose conclusion never has its head
 (`irreducibleClash`). -/
-def kuSplit? (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig)
+def kuSplit? (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : CriteriaData Sig) (ctx : Ctx Sig)
     (memo : Memo Sig) (t : Sig.GTermPattern) : Option (Reduction Sig) :=
   let T := registry.theory
   if T.variants.isEmpty || memo.variantSplit.any (·.1 == t) then none else
@@ -2798,7 +2855,8 @@ solves, the fact has no move of its own (`kuLoggedBySource`).
 `next` is the supply of `ctx`.  Then the `KU` the context logs at a slot without a rule that no source solves
 (`loggedKUGoals`), by the rules that log them (`rawLoggedKUMove?`), split on their variants
 first, under the same bound. -/
-def rawAttackerMoves (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig)
+def rawAttackerMoves (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : CriteriaData Sig) (ctx : Ctx Sig)
     (memo : Memo Sig) (next : Supply) (bounded : Bool := true) (backstops : Bool := true) :
     List (Reduction Sig) :=
   let rawBounded := backstops && rawChaseBound ≤ memo.rawChases
@@ -2827,12 +2885,14 @@ node, the definitions only where a premise needs them, and `rawMovesOf` gives th
 pair of flags (`rawMovesOf_eq`). -/
 
 /-- `groupSplits` from the context's definitions, read once by the caller (`groupSplitsWith_eq`). -/
-def groupSplitsWith (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig)
+def groupSplitsWith (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : CriteriaData Sig) (ctx : Ctx Sig)
     (defs : Thunk (List (TermMetaId × Sig.GTermPattern))) (p : Sig.GTermPattern) : Bool :=
   if D.splitGroups.isEmpty then false else
   !(groupSplitAtoms registry D ctx (resolveN defs.get (defs.get.length + 1) p)).isEmpty
 
-theorem groupSplitsWith_eq (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig)
+theorem groupSplitsWith_eq (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : CriteriaData Sig) (ctx : Ctx Sig)
     (p : Sig.GTermPattern) :
     groupSplitsWith registry D ctx (Thunk.mk fun _ => ctxDefs registry.theory ctx) p =
       groupSplits registry D ctx p :=
@@ -2840,7 +2900,8 @@ theorem groupSplitsWith_eq (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
 
 /-- `splitsKU` on the expansion `ctx`, from its equations and its definitions, read once by the
 caller for all the terms it asks about (`splitsKUWith_eq`). -/
-def splitsKUWith (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig)
+def splitsKUWith (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : CriteriaData Sig) (ctx : Ctx Sig)
     (eqs : List (Sig.GTermPattern × Sig.GTermPattern))
     (defs : Thunk (List (TermMetaId × Sig.GTermPattern))) (p : Sig.GTermPattern) : Bool :=
   match p with
@@ -2851,7 +2912,8 @@ def splitsKUWith (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ct
         transparentApp registry D r || unionApp D r || groupSplitsWith registry D ctx defs r
   | p => transparentApp registry D p || unionApp D p || groupSplitsWith registry D ctx defs p
 
-theorem splitsKUWith_eq (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig)
+theorem splitsKUWith_eq (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : CriteriaData Sig) (ctx : Ctx Sig)
     (p : Sig.GTermPattern) :
     splitsKUWith registry D (readCtx ctx) (eqTermList (readCtx ctx))
         (Thunk.mk fun _ => ctxDefs registry.theory (readCtx ctx)) p = splitsKU registry D ctx p :=
@@ -2873,7 +2935,8 @@ def kdConcludedWith (concluded : List Sig.GTermPattern)
   let res := resolveN defs.get (defs.get.length + 1)
   concluded.any fun u => res u == res t
 
-theorem kdConcludedWith_eq (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (t : Sig.GTermPattern) :
+theorem kdConcludedWith_eq (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (ctx : Ctx Sig) (t : Sig.GTermPattern) :
     kdConcludedWith (kdConclusions ctx) (Thunk.mk fun _ => ctxDefs registry.theory (readCtx ctx)) t =
       kdConcludedIn registry ctx t :=
   rfl
@@ -2889,7 +2952,8 @@ def premiseGateOf (split concluded : Bool) (memo : Memo Sig) (F : GFactPattern S
   | .chase => if isAttackerFact F then .noSource else .chase
   | g => g
 
-theorem premiseGate_eq (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig)
+theorem premiseGate_eq (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : CriteriaData Sig) (ctx : Ctx Sig)
     (memo : Memo Sig) (F : GFactPattern Sig) (bounded backstops : Bool) :
     premiseGate registry D ctx memo F bounded backstops =
       premiseGateOf (match F with | .KU t => splitsKU registry D (readCtx ctx) t | _ => false)
@@ -2920,7 +2984,8 @@ def rawAttackerMoveWith (ctx rc : Ctx Sig) (defs : List (TermMetaId × Sig.GTerm
         | _ => (loggedKUBefore? ctx rc res t slot).map fun (p, t') => .solveAction p (.KU t')
   | _ => none
 
-theorem rawAttackerMoveWith_eq (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
+theorem rawAttackerMoveWith_eq (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : CriteriaData Sig)
     (ctx : Ctx Sig) (F : GFactPattern Sig) (slot : TimeMetaId) :
     rawAttackerMoveWith ctx (readCtx ctx) (ctxDefs registry.theory (readCtx ctx))
         (Thunk.mk fun _ => freshMetasR (ctxDefs registry.theory (readCtx ctx))
@@ -2942,7 +3007,8 @@ def rawLoggedKUMoveWith (defs : List (TermMetaId × Sig.GTermPattern))
     | .const _ => none
     | _ => some (.solveAction s (.KU t))
 
-theorem rawLoggedKUMoveWith_eq (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
+theorem rawLoggedKUMoveWith_eq (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : CriteriaData Sig)
     (ctx : Ctx Sig) (t : Sig.GTermPattern) (s : TimeMetaId) :
     rawLoggedKUMoveWith (ctxDefs registry.theory (readCtx ctx))
         (Thunk.mk fun _ => freshMetasR (ctxDefs registry.theory (readCtx ctx))
@@ -2953,7 +3019,8 @@ theorem rawLoggedKUMoveWith_eq (registry : GRuleRegistry Sig) (D : CriteriaData 
 
 /-- `kuSplit?` with the context's expansion `rc` and its definitions `defs`, read once by the
 caller (`kuSplitWith_eq`). -/
-def kuSplitWith (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (rc : Ctx Sig)
+def kuSplitWith (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : CriteriaData Sig) (rc : Ctx Sig)
     (defs : List (TermMetaId × Sig.GTermPattern)) (memo : Memo Sig) (t : Sig.GTermPattern) :
     Option (Reduction Sig) :=
   let T := registry.theory
@@ -2974,7 +3041,8 @@ def kuSplitWith (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (rc : Ctx 
       else some (.variants t t)
   | _ => none
 
-theorem kuSplitWith_eq (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig)
+theorem kuSplitWith_eq (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : CriteriaData Sig) (ctx : Ctx Sig)
     (memo : Memo Sig) (t : Sig.GTermPattern) :
     kuSplitWith registry D (readCtx ctx) (ctxDefs registry.theory (readCtx ctx)) memo t =
       kuSplit? registry D ctx memo t := by
@@ -3000,7 +3068,7 @@ structure RawView (Sig : GProtocolSignature) where
 
 /-- `rawAttackerMoves`' reading of `ctx`, whose supply is `next`, on the path whose bookkeeping
 is `memo`, with its open premises `facts`. -/
-def rawView (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
+def rawView (registry : GRuleRegistry Sig) [RegistryCarrier registry] (D : CriteriaData Sig)
     (ctx : Ctx Sig) (memo : Memo Sig) (next : Supply)
     (facts : List (GFactPattern Sig × TimeMetaId)) (pos : Thunk (PositionView Sig)) :
     RawView Sig :=
@@ -3046,7 +3114,7 @@ def rawMovesOf (v : RawView Sig) (memo : Memo Sig) (wide bounded backstops : Boo
     then none else p.move.get) ++
   (if rawBounded then [] else v.logged.get)
 
-theorem rawMovesOf_eq (registry : GRuleRegistry Sig)
+theorem rawMovesOf_eq (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (D : CriteriaData Sig) (ctx : Ctx Sig) (memo : Memo Sig) (next : Supply)
     (bounded backstops : Bool) :
     rawMovesOf (rawView registry D ctx memo next (openPremises registry ctx) (positionView ctx)) memo
@@ -3059,7 +3127,7 @@ theorem rawMovesOf_eq (registry : GRuleRegistry Sig)
 /-- `producerMoves` after its gate: the chases of the facts `allowed`, at their open positions in
 the context whose `PositionView` is `pos`, in `producerMoves`' order
 (`producerMoves_eq_filtered`). -/
-def producerMovesFiltered (registry : GRuleRegistry Sig)
+def producerMovesFiltered (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (pos : Thunk (PositionView Sig)) (allowed : List (GFactPattern Sig × TimeMetaId)) :
     List (Reduction Sig) :=
   let (frFacts, rest) := allowed.partition fun (F, _) =>
@@ -3069,7 +3137,8 @@ def producerMovesFiltered (registry : GRuleRegistry Sig)
       ++ (rest.filter fun (F, _) => match F with | .ProtoFact _ _ => false | _ => true)
   (rest ++ frFacts).filterMap fun (F, s) => (openPositionIn pos F s).map (.solvePremise s ·)
 
-theorem producerMoves_eq_filtered (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
+theorem producerMoves_eq_filtered (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : CriteriaData Sig)
     (ctx : Ctx Sig) (memo : Memo Sig) (bounded backstops : Bool) :
     producerMoves registry D ctx memo bounded backstops =
       producerMovesFiltered registry (positionView ctx)
@@ -3081,7 +3150,7 @@ theorem producerMoves_eq_filtered (registry : GRuleRegistry Sig) (D : CriteriaDa
 its gate read for the facts it lets through only: a protocol fact whose chase `Memo.chaseGate`
 allows (`producerMovesWith_eq`).  The gate's tests on the context are on attacker facts, which it
 never chases. -/
-def producerMovesWith (registry : GRuleRegistry Sig) (memo : Memo Sig)
+def producerMovesWith (registry : GRuleRegistry Sig) [RegistryCarrier registry] (memo : Memo Sig)
     (facts : List (GFactPattern Sig × TimeMetaId)) (pos : Thunk (PositionView Sig))
     (bounded : Bool := true) (backstops : Bool := true) : List (Reduction Sig) :=
   producerMovesFiltered registry pos (facts.filter fun (F, _) =>
@@ -3090,7 +3159,8 @@ def producerMovesWith (registry : GRuleRegistry Sig) (memo : Memo Sig)
 
 /-- `premiseGate` chases a fact exactly where it is no attacker fact and the path's bookkeeping
 allows its chase. -/
-theorem premiseGate_chase (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig)
+theorem premiseGate_chase (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : CriteriaData Sig) (ctx : Ctx Sig)
     (memo : Memo Sig) (F : GFactPattern Sig) (bounded backstops : Bool) :
     (premiseGate registry D ctx memo F bounded backstops matches .chase) =
       (!isAttackerFact F && (memo.chaseGate F (wide := !registry.theory.constructorStructural)
@@ -3101,7 +3171,8 @@ theorem premiseGate_chase (registry : GRuleRegistry Sig) (D : CriteriaData Sig) 
     by_cases h1 : (splitsKU registry D (readCtx ctx) t = true) <;>
     by_cases h2 : (kdConcludedIn registry ctx t = true) <;> simp [h1, h2, isAttackerFact]
 
-theorem producerMovesWith_eq (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig)
+theorem producerMovesWith_eq (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : CriteriaData Sig) (ctx : Ctx Sig)
     (memo : Memo Sig) (bounded backstops : Bool) :
     producerMovesWith registry memo (openPremises registry ctx) (positionView ctx) bounded
         backstops =
@@ -3127,7 +3198,7 @@ def generalizeExcept (keep : TermMetaId) (off : Nat) (F : GFactPattern Sig) : GF
 metavariable, above `off` and above the names a chase gives a rule's unbound parameters
 (`chaseLevelF`).  A lineage certificate reads a fact pattern below argument-wise symbols only
 (`certFactGate`), and the collision of two consumers asks nothing of the other arguments. -/
-def generalizeApplications (registry : GRuleRegistry Sig) (off : Nat) :
+def generalizeApplications (registry : GRuleRegistry Sig) [RegistryCarrier registry] (off : Nat) :
     GFactPattern Sig → GFactPattern Sig
   | .ProtoFact f as =>
       let base := off + registry.rules.foldl (fun k lr => max k (Node.paramCeil lr)) 0
@@ -3147,7 +3218,8 @@ argument of a consumed fact may be the application a metavariable was defined as
 the fact with such arguments as metavariables again (`generalizeApplications`).  The lineage is
 `factChainToFrFast`'s, which is `factChainToFr`'s with the rules read once per fact.  The chain's
 metavariables are named from the supply `next` of the context up. -/
-def consumerCollideMoves (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (next : Supply)
+def consumerCollideMoves (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (ctx : Ctx Sig) (next : Supply)
     (substituted : Bool := false) : List (Reduction Sig) :=
   if registry.theory.constructorStructural then [] else
   let prems := ctx.flatMap fun c => match c with
@@ -3185,7 +3257,8 @@ constructor-structural carriers (free, or destructor equations only), where equa
 instead.  So does a logged `KU` of a product or an inverse over fresh names with two atoms
 counted with opposite signs: the product split reads an atom only where those that may cancel
 it are known apart (`splitPatternAtoms`). -/
-def splitEqMoves (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : List (Reduction Sig) :=
+def splitEqMoves (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (ctx : Ctx Sig) : List (Reduction Sig) :=
   let ctx := readCtx ctx
   if registry.theory.constructorStructural then [] else
   let defs := ctxDefs registry.theory ctx
@@ -3235,7 +3308,8 @@ def maxSplitAtoms : Nat := 6
 /-- `splitAtoms l r` for each equation of the context whose sides, after substituting the
 definitions, are over fresh-sorted metavariables only (at most `maxSplitAtoms`) and still
 differ under the open comparison. -/
-def splitAtomsMoves (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : List (Reduction Sig) :=
+def splitAtomsMoves (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (ctx : Ctx Sig) : List (Reduction Sig) :=
   let ctx := readCtx ctx
   if registry.theory.constructorStructural then [] else
   let defs := ctxDefs registry.theory ctx
@@ -3324,7 +3398,8 @@ for the instances of the induction hypothesis (`Heuristic.induction`): with them
 step case follows the earlier sessions' `KU` goals instead of the actions the hypothesis's branch
 adds, and regresses through them, which the hypothesis is there to stop (NSLPK3's `types`,
 `Tamalean/Test/Tactics/TraceInduction.lean`). -/
-def chaseMoves (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig)
+def chaseMoves (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : CriteriaData Sig) (ctx : Ctx Sig)
     (memo : Memo Sig) (next : Supply := Supply.ofCtx ctx) : List (Reduction Sig) :=
   -- a disjunction an instance left that genuinely branches waits (`deferSplit`)
   let (late, early) :=
@@ -3390,7 +3465,8 @@ is then substituted (`skippedSolutionMove?`).  Every other such equation is left
 a decomposition adds the equations of the arguments next to it (`decomposeTermEq`), where
 Tamarin's unification replaces it.  Decomposing every one, level by level, made the contexts of
 WireGuard's searches grow, and their searches slower by 15 to 20%. -/
-def argwiseEquationMoves (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : List (Reduction Sig) :=
+def argwiseEquationMoves (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (ctx : Ctx Sig) : List (Reduction Sig) :=
   (eqTermList ctx).filterMap fun (l, r) =>
     match l, r with
     | .func f as, .func g bs =>
@@ -3413,7 +3489,8 @@ equation between two applications of one symbol at which the carrier normalizes 
 that is not decomposed yet, and that hides a definition the evaluation or the group solution
 reads, is decomposed (`argwiseEquationMoves`), as Tamarin's equation store splits an equation
 between pairs after every substitution.  A context without equations has none of these moves. -/
-def equationMoves (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : List (Reduction Sig) :=
+def equationMoves (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (ctx : Ctx Sig) : List (Reduction Sig) :=
   let ctx := readCtx ctx
   if !beforeFirstStep ctx then argwiseEquationMoves registry ctx else
   let eqs := eqTermList ctx
@@ -3538,7 +3615,8 @@ subterm of a rule before the search (`variantsProtoRule`,
 `lib/theory/src/Theory/Tools/RuleVariants.hs:60-80`), and its unification of normal forms modulo
 AC fails an equation like the first by its occurs check (`elim`,
 `lib/term/src/Term/Unification.hs:310-311`). -/
-def variantEquationMoves (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : Memo Sig) :
+def variantEquationMoves (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (ctx : Ctx Sig) (memo : Memo Sig) :
     List (Reduction Sig) :=
   let T := registry.theory
   if T.variants.isEmpty then [] else
@@ -3634,7 +3712,8 @@ A definition by an irreducible application is evaluated, and so is a sorted one.
 pattern that denotes the same term only modulo the theory, `exp('g', ?z)` with `?z = ?y·~c` next
 to `?x = exp(exp('g', ?y), ~c)`, does not make it one: the closers compare patterns as they
 stand.  None under a carrier without tables. -/
-def evaluationMoves (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : List (Reduction Sig) :=
+def evaluationMoves (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (ctx : Ctx Sig) : List (Reduction Sig) :=
   let T := registry.theory
   if T.variants.isEmpty then [] else
     let defs := ctxDefs T ctx
@@ -3660,7 +3739,8 @@ checker accepts, the one with the fewest cases (the first of those).  A case rep
 constraint, so the progress test does not apply; every case differs from the context, which has
 the constraint.  A case the syntactic closer closes is pruned, as every reduction's is
 (`prunedCases`).  `next` is the supply of `ctx`. -/
-def evaluationMove? (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+def evaluationMove? (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     (ctx : Ctx Sig)
     (next : Supply := Supply.ofCtx ctx) : Option (Reduction Sig × List (Supply × Ctx Sig)) :=
   (evaluationMoves registry ctx).foldl (init := none) fun best r =>
@@ -3732,7 +3812,8 @@ def groupSolutions (T : GTheory Sig) (sorted : TermMetaId → Bool)
 headed by a symbol of a group the carrier records, that is not already a definition of an unsorted
 metavariable (`isDefinition`) and whose sides the open comparison does not equate, its solutions
 for its unsorted metavariables (`groupSolutions`).  None under a carrier without groups. -/
-def groupEquationMoves (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : List (Reduction Sig) :=
+def groupEquationMoves (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (ctx : Ctx Sig) : List (Reduction Sig) :=
   let T := registry.theory
   if T.groups.isEmpty then [] else
     let defs := ctxDefs T ctx
@@ -3751,7 +3832,7 @@ def groupEquationMoves (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : List (Re
 destructor and has every application at its symbol's arity (`Reduction.dataChecked`), and that
 changes the context (the case replaces an equation, so the progress test does not apply).  `next` is the supply of
 `ctx`; the case keeps it at least, whatever metavariable leaves the context with the equation. -/
-def groupSolveMove? (registry : GRuleRegistry Sig) (ctx : Ctx Sig)
+def groupSolveMove? (registry : GRuleRegistry Sig) [RegistryCarrier registry] (ctx : Ctx Sig)
     (next : Supply := Supply.ofCtx ctx) : Option (Reduction Sig × List (Supply × Ctx Sig)) :=
   (groupEquationMoves registry ctx).findSome? fun r => match r with
     | .solveFor l r' x t =>
@@ -3803,7 +3884,8 @@ a side headed by a symbol of a group the carrier records whose sides the open co
 equate, after the context's definitions: every pair of its atoms (`SymbolGroup.atomsP`) of one of
 the four kinds that are neither equated by the open comparison nor apart in the context, and that
 this path has not split (`Memo.atomSplit`).  None under a carrier without groups. -/
-def groupAtomMoves (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : Memo Sig) :
+def groupAtomMoves (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (ctx : Ctx Sig) (memo : Memo Sig) :
     List (Reduction Sig) :=
   let T := registry.theory
   if T.groups.isEmpty then [] else
@@ -3842,7 +3924,8 @@ def groupAtomMoves (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : Memo S
           else none
 
 /-- Every move of `groupAtomMoves` is a split of two atoms of an equation in a group. -/
-theorem mem_groupAtomMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {memo : Memo Sig}
+theorem mem_groupAtomMoves {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {ctx : Ctx Sig} {memo : Memo Sig}
     {m : Reduction Sig} (h : m ∈ groupAtomMoves registry ctx memo) :
     ∃ l r u v, m = .splitGroupAtoms l r u v := by
   unfold groupAtomMoves at h
@@ -3969,7 +4052,8 @@ def linearMove (T : GTheory Sig) (sorted defined : TermMetaId → Bool)
 /-- **The linear moves**: for every equation of the context a group may solve (those of
 `groupEquationMoves`) with a side headed by a symbol of a torsion-free group the carrier records,
 its linear move (`linearMove`).  None under a carrier without a torsion-free group. -/
-def linearMoves (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : List (Reduction Sig) :=
+def linearMoves (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (ctx : Ctx Sig) : List (Reduction Sig) :=
   let T := registry.theory
   if T.groups.isEmpty then [] else
     let defs := ctxDefs T ctx
@@ -4005,7 +4089,8 @@ a carrier without groups gets none. -/
 
 /-- **The sort conditions on a group term**: `nameTerm c` for every sort condition `c` of the
 context on an application of a symbol of a group the carrier records. -/
-def nameTermMoves (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : List (Reduction Sig) :=
+def nameTermMoves (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (ctx : Ctx Sig) : List (Reduction Sig) :=
   let T := registry.theory
   if T.groups.isEmpty then [] else
     ((sortConds ctx).eraseDups.filter fun c => T.groups.any (·.headed (condPattern c))).map
@@ -4014,7 +4099,7 @@ def nameTermMoves (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : List (Reducti
 /-- **The first linear move, or else naming, the checker accepts**, with its case: one that
 changes the context (a root replaces an equation, so the progress test does not apply), and whose
 data pass the search's tests (`Reduction.dataChecked`).  `next` is the supply of `ctx`. -/
-def nameTermMove? (registry : GRuleRegistry Sig) (ctx : Ctx Sig)
+def nameTermMove? (registry : GRuleRegistry Sig) [RegistryCarrier registry] (ctx : Ctx Sig)
     (next : Supply := Supply.ofCtx ctx) : Option (Reduction Sig × List (Supply × Ctx Sig)) :=
   -- the data a move supplies pass the search's tests, as `acceptedMoves` asks
   ((linearMoves registry ctx ++ nameTermMoves registry ctx).filter (·.dataChecked)).findSome?
@@ -4099,7 +4184,7 @@ a group is pending when two of its steps are at slots the context does not ident
 slot, or `#s = #t`).  Each comes as the nonce its patterns resolve to, with its premises as the
 context records them.  The eager collision moves (`collisionMoves`) and the report of a dead end
 (`SearchGoals.pendingCollisions`) both read this. -/
-def pendingFresh (registry : GRuleRegistry Sig) (ctx : Ctx Sig) :
+def pendingFresh (registry : GRuleRegistry Sig) [RegistryCarrier registry] (ctx : Ctx Sig) :
     List (Sig.GTermPattern × List (Sig.GTermPattern × TimeMetaId)) :=
   let frs := freshTakenList ctx
   let ctx := readCtx ctx
@@ -4123,7 +4208,8 @@ context's definitions, where two steps that generate one name are at slots of tw
 context's slot equations (`slotClasses`).  Each comes as the name its patterns resolve to;
 `freshUnique` on it equates the slots of all the steps that generate it (`generatingSlots`).  It
 reads the context itself, whose nodes carry their instances. -/
-def pendingGenerated (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : List Sig.GTermPattern :=
+def pendingGenerated (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (ctx : Ctx Sig) : List Sig.GTermPattern :=
   let gens := freshGenerations ctx
   if gens.length < 2 then [] else
   let defs := ctxDefs registry.theory ctx
@@ -4135,7 +4221,8 @@ def pendingGenerated (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : List Sig.G
 
 /-- The equation `a = b` is one the context has: its sides are one term once its definitions
 `defs` are substituted, or equal modulo the theory then (the open comparison). -/
-def equated (registry : GRuleRegistry Sig) (defs : List (TermMetaId × Sig.GTermPattern))
+def equated (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (defs : List (TermMetaId × Sig.GTermPattern))
     (k : Nat) (a b : Sig.GTermPattern) : Bool :=
   let a' := resolveN defs k a
   let b' := resolveN defs k b
@@ -4164,7 +4251,7 @@ two rules, which the checker closes with no case (a step fires one rule), or hav
 their equations parameter by parameter (`Node.paramEquations`) include one the context does not
 have yet (`equated`, under the definitions `defs` of its expansion).  The closers read two rules
 at one slot, or at the two slots of one equality, and not at two slots a third identifies. -/
-def nodeEqMove? (registry : GRuleRegistry Sig) (ctx : Ctx Sig)
+def nodeEqMove? (registry : GRuleRegistry Sig) [RegistryCarrier registry] (ctx : Ctx Sig)
     (defs : List (TermMetaId × Sig.GTermPattern)) (s t : TimeMetaId) :
     Option (Reduction Sig) :=
   match nodePairs ctx s t with
@@ -4177,7 +4264,8 @@ def nodeEqMove? (registry : GRuleRegistry Sig) (ctx : Ctx Sig)
 
 /-- **The instance moves**: `nodeEq s t` for two nodes of one step (`identifiedInstances`) that
 the context does not equate yet (`nodeEqMove?`), which equates them parameter by parameter. -/
-def nodeEqMoves (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : List (Reduction Sig) :=
+def nodeEqMoves (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (ctx : Ctx Sig) : List (Reduction Sig) :=
   let rc := readCtx ctx
   match identifiedInstances ctx with
   | [] => []
@@ -4269,7 +4357,8 @@ linear lineage
 closes the branch where their rules differ (`nodeEqMoves`).  Then edge uniqueness
 (`edgeUniqueMoves`).  Then `freshUnique` on each name that two steps generate at slots of two
 classes (`pendingGenerated`).  Last, a slot made the last position (`lastEqualityMoves`). -/
-def collisionMoves (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (next : Supply)
+def collisionMoves (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (ctx : Ctx Sig) (next : Supply)
     (substituted : Bool := false) : List (Reduction Sig) :=
   -- the context as it is read; the collisions through a lineage name their chain's
   -- metavariables from the context's supply up
@@ -4291,7 +4380,8 @@ collisions of fresh values (`pendingFresh`), through a lineage (`chainUniqueMove
 (`lastEqualityMoves`).  Together, in order, they are `collisionMoves` (`collisionKinds_flatMap`).
 The search reads a kind only where the earlier kinds have no move it takes (`collisionMove?`), so
 a collision of fresh values is taken without the lineage searches of the kinds after it. -/
-def collisionKinds (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (next : Supply)
+def collisionKinds (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (ctx : Ctx Sig) (next : Supply)
     (substituted : Bool := false) : List (Thunk (List (Reduction Sig))) :=
   [Thunk.mk fun _ => (pendingFresh registry ctx).flatMap fun (r, members) =>
       if registry.theory.constructorStructural then [.freshUnique r]
@@ -4306,7 +4396,8 @@ def collisionKinds (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (next : Supply
     Thunk.mk fun _ => lastEqualityMoves ctx]
 
 /-- **The collision kinds, in order, are the eager collision moves.** -/
-theorem collisionKinds_flatMap (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (next : Supply)
+theorem collisionKinds_flatMap (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (ctx : Ctx Sig) (next : Supply)
     (substituted : Bool) :
     (collisionKinds registry ctx next substituted).flatMap Thunk.get =
       collisionMoves registry ctx next substituted := by
@@ -4398,7 +4489,7 @@ def appliesSymbol : Sig.GTermPattern → Bool
 /-- **The definitions of `ctx` the search substitutes** (`ctxDefs`, newest first): all but that
 of a metavariable with a sort condition whose definition is an application of a function symbol,
 which the closers read as a sorted metavariable and its equation. -/
-def substitutable (registry : GRuleRegistry Sig) (ctx : Ctx Sig) :
+def substitutable (registry : GRuleRegistry Sig) [RegistryCarrier registry] (ctx : Ctx Sig) :
     List (TermMetaId × Sig.GTermPattern) :=
   match ctxDefs registry.theory ctx with
   | [] => []
@@ -4528,7 +4619,8 @@ alone (`substCtxShared?`), without the defining equation where nothing else read
 takes the equation, which shortens it.  Where the context has the equation below argument-wise
 symbols only, the case states it in front; it is compared with the context only where the drop
 leaves it as long. -/
-def substituteCase? (registry : GRuleRegistry Sig) (next : Supply) (ctx : Ctx Sig)
+def substituteCase? (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (next : Supply) (ctx : Ctx Sig)
     (x : TermMetaId) (t : Sig.GTermPattern) (pos : Nat) : Option (Supply × Ctx Sig) :=
   if t.metas.contains x then none
   else if (ctx[pos]?.any (isSubstEquation x t) || ctx.any (isSubstEquation x t)) then
@@ -4549,7 +4641,8 @@ def substituteCase? (registry : GRuleRegistry Sig) (next : Supply) (ctx : Ctx Si
 (`substitutionMove?`): where the context mentions `?x` outside the defining equation,
 `substitute x t` with the equation's position (`substitutePos`), and its case where it changes
 the context (`substituteCase?`), pruned where the syntactic closer closes it (`prunedCase`). -/
-def substitutionFor? (registry : GRuleRegistry Sig) (next : Supply) (ctx : Ctx Sig)
+def substitutionFor? (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (next : Supply) (ctx : Ctx Sig)
     (x : TermMetaId) (t : Sig.GTermPattern) : Option (Reduction Sig × List (Supply × Ctx Sig)) :=
   if !ctx.any (fun c => !definesIn x t c && constraintAnyMeta (· == x) c) then none else
   let pos := substitutePos registry.theory ctx x t
@@ -4568,7 +4661,8 @@ definition occurs outside it, and nothing is substituted.  Where one does, the c
 in one pass that says whether it changes the context (`substituteCase?`), and the case is not
 compared with the context (`substitutionFor?`).  `next` is the supply of `ctx`, which the case
 keeps. -/
-def substitutionMove? (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig)
+def substitutionMove? (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : CriteriaData Sig) (ctx : Ctx Sig)
     (next : Supply := Supply.ofCtx ctx) : Option (Reduction Sig × List (Supply × Ctx Sig)) :=
   if !D.eagerSubstitution then none else
   match substitutable registry ctx with
@@ -4632,7 +4726,7 @@ def slotRenamable (ctx : Ctx Sig) (s t : TimeMetaId) : Bool :=
 equation of the context, `s` the slot it keeps and `t` the one it renames (`slotEquationPairs`),
 where the renaming changes the context and makes no second node at `s` (`slotRenamable`).  A case
 the syntactic closer closes is pruned (`prunedCases`). -/
-def substituteSlotMove? (registry : GRuleRegistry Sig)
+def substituteSlotMove? (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (ctx : Ctx Sig) (next : Supply) : Option (Reduction Sig × List (Supply × Ctx Sig)) :=
   (slotEquationPairs ctx).findSome? fun (s, t) =>
     if slotRenamable ctx s t then
@@ -4655,13 +4749,15 @@ equation of its context (`RoundMove`, which the search's model takes:
 /-- **A substitution of a round** at `ctx`, whose supply is `next`: the substitution tier's move
 for some equation `?x = t` of the context (`substitutionFor?`), whether or not
 it is the definition the tier takes first there. -/
-def RoundMove (registry : GRuleRegistry Sig) (next : Supply) (ctx : Ctx Sig)
+def RoundMove (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (next : Supply) (ctx : Ctx Sig)
     (m : Reduction Sig × List (Supply × Ctx Sig)) : Prop :=
   ∃ x t, substitutionFor? registry next ctx x t = some m
 
 /-- **The first definition of `ds` the substitution tier takes**, with its move, and the
 definitions after it. -/
-def firstSubstitution (registry : GRuleRegistry Sig) (next : Supply) (ctx : Ctx Sig) :
+def firstSubstitution (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (next : Supply) (ctx : Ctx Sig) :
     List (TermMetaId × Sig.GTermPattern) →
       Option ((Reduction Sig × List (Supply × Ctx Sig)) × List (TermMetaId × Sig.GTermPattern))
   | [] => none
@@ -4672,7 +4768,8 @@ def firstSubstitution (registry : GRuleRegistry Sig) (next : Supply) (ctx : Ctx 
 
 /-- **The substitution move, with the definitions after it** in the tier's order, which a round
 takes next (`roundMove?`): the move is the substitution move (`substitutionRound?_fst`). -/
-def substitutionRound? (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig)
+def substitutionRound? (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : CriteriaData Sig) (ctx : Ctx Sig)
     (next : Supply := Supply.ofCtx ctx) :
     Option ((Reduction Sig × List (Supply × Ctx Sig)) × List (TermMetaId × Sig.GTermPattern)) :=
   if !D.eagerSubstitution then none else
@@ -4687,7 +4784,8 @@ def substitutionRound? (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ct
       firstSubstitution registry next ctx defs.reverse
 
 /-- The first definition the tier takes, without the ones after it. -/
-theorem firstSubstitution_fst (registry : GRuleRegistry Sig) (next : Supply) (ctx : Ctx Sig) :
+theorem firstSubstitution_fst (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (next : Supply) (ctx : Ctx Sig) :
     ∀ ds : List (TermMetaId × Sig.GTermPattern),
       (firstSubstitution registry next ctx ds).map (·.1) =
         ds.findSome? fun (x, t) => substitutionFor? registry next ctx x t
@@ -4700,7 +4798,8 @@ theorem firstSubstitution_fst (registry : GRuleRegistry Sig) (next : Supply) (ct
       | none => exact firstSubstitution_fst registry next ctx ds
 
 /-- **The round's first move is the substitution move.** -/
-theorem substitutionRound?_fst (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
+theorem substitutionRound?_fst (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : CriteriaData Sig)
     (ctx : Ctx Sig) (next : Supply) :
     (substitutionRound? registry D ctx next).map (·.1) = substitutionMove? registry D ctx next := by
   unfold substitutionRound? substitutionMove?
@@ -4736,7 +4835,8 @@ at a definition `ctx₀` has below argument-wise symbols only, whose case states
 front, or whose equation no longer reads as one of `?x`; it passes over a definition the tier
 would not take: one whose right side now has `?x`, or applies a symbol where `?x` has a sort
 condition (`substitutable`), or whose substitution changes nothing. -/
-def roundMove? (registry : GRuleRegistry Sig) (ctx₀ : Ctx Sig) (next : Supply) (ctx : Ctx Sig)
+def roundMove? (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (ctx₀ : Ctx Sig) (next : Supply) (ctx : Ctx Sig)
     (x : TermMetaId) (t : Sig.GTermPattern) : RoundStep Sig :=
   match ctx₀.findIdx? (isSubstEquation x t) with
   | none => .stop
@@ -4750,7 +4850,8 @@ def roundMove? (registry : GRuleRegistry Sig) (ctx₀ : Ctx Sig) (next : Supply)
             | none => .skip
 
 /-- **The substitution a round takes is a substitution of a round** (`RoundMove`). -/
-theorem roundMove?_move {registry : GRuleRegistry Sig} {ctx₀ : Ctx Sig} {next : Supply}
+theorem roundMove?_move {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {ctx₀ : Ctx Sig} {next : Supply}
     {ctx : Ctx Sig} {x : TermMetaId} {t : Sig.GTermPattern}
     {m : Reduction Sig × List (Supply × Ctx Sig)}
     (h : roundMove? registry ctx₀ next ctx x t = .move m) : RoundMove registry next ctx m := by
@@ -4790,7 +4891,7 @@ substitution tier's move (`substitutionFor?`) for the first equation `?x = t` of
 it stands, in either orientation, of a metavariable `?x` without a sort condition (`atomMetas`)
 and without a definition (`ctxDefs`), whose right side is headed by a symbol of a group the
 carrier records.  None under a carrier without groups. -/
-def skippedSolutionMove? (registry : GRuleRegistry Sig) (ctx : Ctx Sig)
+def skippedSolutionMove? (registry : GRuleRegistry Sig) [RegistryCarrier registry] (ctx : Ctx Sig)
     (next : Supply := Supply.ofCtx ctx) : Option (Reduction Sig × List (Supply × Ctx Sig)) :=
   let T := registry.theory
   if T.groups.isEmpty then none else
@@ -4806,7 +4907,8 @@ def skippedSolutionMove? (registry : GRuleRegistry Sig) (ctx : Ctx Sig)
 
 /-- **The substitution of a group's solution the definitions skip is a substitution of a round**
 (`RoundMove`). -/
-theorem skippedSolutionMove?_roundMove {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+theorem skippedSolutionMove?_roundMove {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {ctx : Ctx Sig}
     {next : Supply} {m : Reduction Sig × List (Supply × Ctx Sig)}
     (h : skippedSolutionMove? registry ctx next = some m) : RoundMove registry next ctx m := by
   unfold skippedSolutionMove? at h
@@ -4854,7 +4956,8 @@ order, so a search that succeeds without them takes the steps it took before the
 equation of the context whose sides differ once its definitions are substituted (and modulo the
 theory), when the substituted sides are two applications of one symbol, or one of them is a
 metavariable. -/
-def resolvedEquationMoves (registry : GRuleRegistry Sig) (ctx : Ctx Sig) :
+def resolvedEquationMoves (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (ctx : Ctx Sig) :
     List (Reduction Sig) :=
   let ctx := readCtx ctx
   match eqTermList ctx with
@@ -4879,7 +4982,7 @@ def ownActions (ctx : Ctx Sig) : List (GActionPattern Sig × TimeMetaId) :=
 
 /-- The actions `A` and `B` are one for the context: argument by argument, the context has
 their equation (`equated`, or as a constraint). -/
-def sameActionIn (registry : GRuleRegistry Sig) (ctx : Ctx Sig)
+def sameActionIn (registry : GRuleRegistry Sig) [RegistryCarrier registry] (ctx : Ctx Sig)
     (defs : List (TermMetaId × Sig.GTermPattern)) (A B : GActionPattern Sig) : Bool :=
   match actionArgEquations A B with
   | some eqs => eqs.all fun (a, b) =>
@@ -4891,7 +4994,8 @@ def sameActionIn (registry : GRuleRegistry Sig) (ctx : Ctx Sig)
 observations at a slot with a rule that no action a rule instance brought to that step is
 (`ownActions`, `sameActionIn`), each solved at its slot (`solveAction`).  An attacker's step has
 one action: an action its rule can log gets no origin there. -/
-def stepActionMoves (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : List (Reduction Sig) :=
+def stepActionMoves (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (ctx : Ctx Sig) : List (Reduction Sig) :=
   let own := ownActions ctx
   let whole := ctx
   let ctx := readCtx ctx

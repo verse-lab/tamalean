@@ -106,7 +106,8 @@ theorem normTerm_encode_of_avoids {T : GTheory Sig} {G : GroundRules Sig.toGTerm
 where no metavariable of the pattern resolves to a term with a rule head, in a context without
 destructors: each value is the encoding of a resolution, a normal form already
 (`normTerm_encode_of_avoids`), at an offset above every fresh name of the resolved pattern. -/
-theorem eval_normalValues {registry : GRuleRegistry Sig} {G : GroundRules Sig.toGTermSignature}
+theorem eval_normalValues {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {G : GroundRules Sig.toGTermSignature}
     (hG : GroundHeads registry.theory G fun _ => false)
     {ctx : Ctx Sig} (hsh : Passes ShapeTest.scope ctx)
     {p : Sig.GTermPattern}
@@ -158,7 +159,8 @@ meet.**
   (`rewritingVariant`).
 * **`ac`**: a condition up to the arrangement of AC factors, which no move over a carrier with
   ground equations and without AC symbols adds; its closer reads heads only (`irreducibleHead`). -/
-inductive GroundNormalResidual (registry : GRuleRegistry Sig) (G : GroundRules Sig.toGTermSignature)
+inductive GroundNormalResidual (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (G : GroundRules Sig.toGTermSignature)
     (ctx : Ctx Sig) : Prop where
   | nested (p : Sig.GTermPattern) (f : Sig.FunSym) (args : List Sig.GTermPattern) :
       Constraint.irreducible p ∈ ctx → resolvedIn registry ctx p = .func f args →
@@ -175,7 +177,8 @@ and an application's head is a rule head, the carrier being argument-wise at eve
 right-hand sides' constants.  So the rule matches the encodings (`GroundHeads.reduces`), hence the
 resolved arguments (`matchTermPatList_of_encode`), which the closer reads
 (`rewritingVariant_of_match`, `leafCloses_of_rewritingVariant`). -/
-theorem groundNormal_of_failure {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem groundNormal_of_failure {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {G : GroundRules Sig.toGTermSignature}
     (hG : GroundHeads registry.theory G fun _ => false)
     {ctx : Ctx Sig} (hsh : Passes ShapeTest.scope ctx)

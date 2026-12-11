@@ -243,7 +243,8 @@ def goalMove? (ctx : Ctx Sig) : Option (Reduction Sig) :=
 on it has one case, the receiving step and the chain.  Without that fact about the registry the
 premise has a case per rule that concludes `KD`, each with a `KD` premise of its own, and is left
 a goal. -/
-def kdPremiseMove? (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Option (Reduction Sig) :=
+def kdPremiseMove? (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (ctx : Ctx Sig) : Option (Reduction Sig) :=
   if !registry.kdFromOutputsB then none else
   let cls := slotClasses ctx
   let ends := edgeTargets ctx cls ++ ctx.filterMap fun c => match c with
@@ -329,7 +330,8 @@ step of the premise goal or to the step that feeds none (`pathRules`).  The firs
 the context.  A premise a rule on the path produces is a loop breaker: Tamarin does not solve it
 when it precomputes its sources (`safeGoal`, `Theory/Constraint/Solver/Sources.hs`), and it stays
 a goal of the case, as it would stay with `depth` reached, but at the first turn of the loop. -/
-def singleProducerMove? (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (depth : Nat)
+def singleProducerMove? (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : CriteriaData Sig) (depth : Nat)
     (next : Supply) (ctx : Ctx Sig) : Option (Reduction Sig × List (Supply × Ctx Sig)) :=
   let steps := premiseSteps ctx depth
   if steps.isEmpty then none else
@@ -354,7 +356,8 @@ splits) that the checker accepts and that adds a constraint (`progresses`), or c
 with its cases.  Tamarin's simplifier merges, orders and splits so before every step of its
 precomputation (`solveAllSafeGoals`), as the search does before every move (`rankedMoves`).
 With the data of no criteria there is none. -/
-def simplifyMove? (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (next : Supply)
+def simplifyMove? (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : CriteriaData Sig) (next : Supply)
     (ctx : Ctx Sig) : Option (Reduction Sig × List (Supply × Ctx Sig)) :=
   let rc := readCtx ctx
   (eagerMoves registry D ctx).findSome? fun r =>
@@ -366,7 +369,8 @@ simplification (`simplifyMove?`); else the goal's action (`goalMove?`); else an 
 (`kdPremiseMove?`); else the `Out` premise of a receiving step a chain starts at (`chainMoves`);
 else a protocol-fact premise with at most one producer (`singleProducerMove?`); else the first
 link of a chain the search extends (`chainMoves`).  `none` where the unfolding ends. -/
-def unfoldMove? (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (depth : Nat)
+def unfoldMove? (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : CriteriaData Sig) (depth : Nat)
     (next : Supply) (ctx : Ctx Sig) : Option (Reduction Sig × List (Supply × Ctx Sig)) :=
   let cases := fun (r : Reduction Sig) =>
     (checkReductionFromR registry D next ctx r).map fun cs => (r, cs)
@@ -406,7 +410,8 @@ guarded universal of the context (`saturationMove?`), a seed's.  Each with its c
 checker accepts it.  So a seed is instantiated only in a partial deconstruction, and the
 disjunctions of its instance split there, as Tamarin splits them only where a chain waits at a
 message variable (`splitAllowed`). -/
-def refineMove? (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (memo : Memo Sig)
+def refineMove? (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : CriteriaData Sig) (memo : Memo Sig)
     (next : Supply) (ctx : Ctx Sig) : Option (Reduction Sig × List (Supply × Ctx Sig)) :=
   let cases := fun (r : Reduction Sig) =>
     (checkReductionFromR registry D next ctx r).map fun cs => (r, cs)
@@ -451,7 +456,8 @@ first on the branch without its formulas other than atoms (the seeds, and what t
 added), on which the search would otherwise spend its fuel, then on the whole branch; the plan is
 read on the whole branch either way (`leafPlanOf`), so the leaves it gives are the checker's
 there.  `none` where neither attempt gives one. -/
-def dropPlan? (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (fuel : Nat)
+def dropPlan? (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : CriteriaData Sig) (fuel : Nat)
     (acc : UnfoldAcc Sig) (next : Supply) (ctx : Ctx Sig) :
     Option (LeafPlan Sig × UnfoldAcc Sig) :=
   let on := fun (c : Ctx Sig) =>
@@ -472,7 +478,8 @@ def dropPlan? (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (fuel : Nat)
 /-- **The branch at `ctx` where the unfolding ends**, whose supply is `next`: dropped, with the
 plan the bounded search finds for it with `fuel`, given its explicit leaves (`dropPlan?`); or a
 case. -/
-def dropOrKeep (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (fuel : Nat)
+def dropOrKeep (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : CriteriaData Sig) (fuel : Nat)
     (acc : UnfoldAcc Sig) (next : Supply) (ctx : Ctx Sig) : LeafPlan Sig × UnfoldAcc Sig :=
   (dropPlan? registry D fuel acc next ctx).getD (.leaf .lean, acc.keep ctx)
 
@@ -490,7 +497,8 @@ form with the goal's arguments defined, as Tamarin stores a precomputed source (
 `Theory/Constraint/Solver/Sources.hs:396`; its case's substitution `(~k.10*x.16) <~ {t.2}`), and a
 use meets the goal's arguments one by one (`matchToGoal`, `Sources.hs:279`), with nothing left to
 split or decompose at the entry's symbol.  None under a carrier without tables of variants. -/
-def normalFormMove? (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (memo : Memo Sig)
+def normalFormMove? (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : CriteriaData Sig) (memo : Memo Sig)
     (next : Supply) (ctx : Ctx Sig) : Option (Reduction Sig × List (Supply × Ctx Sig)) :=
   let rc := readCtx ctx
   (variantEquationMoves registry ctx memo).findSome? fun r =>
@@ -509,7 +517,8 @@ the chains by the search's bound, the normal form splits a side of an equation o
 takes each instance and opens each formula
 once on a path, and an instance matched at what earlier instances added only up to the search's
 bound (`reuseChainBound`). -/
-partial def unfoldFrom (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (fuel depth : Nat)
+partial def unfoldFrom (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : CriteriaData Sig) (fuel depth : Nat)
     (acc : UnfoldAcc Sig) (next : Supply) (ctx : Ctx Sig) (memo : Memo Sig := {}) :
     LeafPlan Sig × UnfoldAcc Sig :=
   let go := fun (r : Reduction Sig) (cases : List (Supply × Ctx Sig)) (memo : Memo Sig) =>
@@ -552,7 +561,8 @@ from.  The seeds are closed formulas, proved lemmas seeded above the goal's name
 `fuel` is the bounded search's on each branch where the unfolding ends, and `depth` bounds the
 edges through which protocol-fact premises are followed.  The entry of a fresh name has the guard
 of the atomic source (`goalGuard`). -/
-@[expose] def unfoldEntry (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (goal : Ctx Sig)
+@[expose] def unfoldEntry (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : CriteriaData Sig) (goal : Ctx Sig)
     (fuel : Nat := 0) (depth : Nat := 4) (seeds : List (NNFFormula Sig) := []) : Unfolded Sig :=
   let start := ({ goal, plan := .leaf .lean, leaves := [], seeds } : SourceEntry Sig).start
   let (plan, acc) := unfoldFrom registry D fuel depth {} (Supply.ofCtx start) start
@@ -562,7 +572,8 @@ of the atomic source (`goalGuard`). -/
     reasons := leaves.map (·.2), closed := acc.closed, dropped := acc.dropped }
 
 /-- **A model's table**: the entry of each of its goals (`tableGoals`). -/
-@[expose] def unfoldTable (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (fuel : Nat := 0)
+@[expose] def unfoldTable (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : CriteriaData Sig) (fuel : Nat := 0)
     (depth : Nat := 4) : List (Unfolded Sig) :=
   (tableGoals registry.theory D).map fun goal => unfoldEntry registry D goal fuel depth
 
@@ -597,7 +608,8 @@ the entry's plan's (`SourceEntry.premise?`). -/
 protocol fact (no `In`, `Out`, `Fr`, `KU` or `KD`), the rule's goal (`premiseGoal`) and the
 position, in the registry's order.  Only protocol rules have such premises
 (`GProtocolRule.premisesProtocolOnly`). -/
-@[expose] def premiseGoals (registry : GRuleRegistry Sig) : List (Ctx Sig × Nat) :=
+@[expose] def premiseGoals (registry : GRuleRegistry Sig)
+    [RegistryCarrier registry] : List (Ctx Sig × Nat) :=
   registry.rules.flatMap fun lr =>
     lr.rule.premises.zipIdx.filterMap fun (P, l) => match P with
       | .ProtoFact _ _ => some (premiseGoal lr, l)
@@ -608,7 +620,8 @@ solves that premise first (`solvePremise` at the entry's slot), one case per rul
 that unifies with it, Tamarin's `initialSource`, and each case is unfolded as an entry's
 (`unfoldFrom`), the goal's step a root of the premise following (`premiseGoalSlot`).  No seeds,
 and no guard. -/
-@[expose] def unfoldPremiseEntry (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
+@[expose] def unfoldPremiseEntry (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : CriteriaData Sig)
     (goal : Ctx Sig) (l : Nat) (fuel : Nat := 0) (depth : Nat := 4) : Unfolded Sig :=
   let r : Reduction Sig := .solvePremise entrySlot l
   let (plan, acc) : LeafPlan Sig × UnfoldAcc Sig :=
@@ -625,7 +638,8 @@ and no guard. -/
 
 /-- **A model's table of premise goals**: the entry of each of its premise goals
 (`premiseGoals`). -/
-@[expose] def unfoldPremiseTable (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
+@[expose] def unfoldPremiseTable (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : CriteriaData Sig)
     (fuel : Nat := 0) (depth : Nat := 4) : List (Unfolded Sig) :=
   (premiseGoals registry).map fun (goal, l) => unfoldPremiseEntry registry D goal l fuel depth
 
@@ -633,7 +647,8 @@ and no guard. -/
 its turn above the names of the context so far, the last in front.  Each seed with the position
 of its lemma in `lemmas` and the offsets it is seeded at (`ReusableLemma.seeded`), in the order of
 the context it starts. -/
-@[expose] def goalSeeds {registry : GRuleRegistry Sig} (lemmas : List (ReusableLemma registry))
+@[expose] def goalSeeds {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    (lemmas : List (ReusableLemma registry))
     (goal : Ctx Sig) : List (NNFFormula Sig × Nat × Nat × Nat) :=
   (lemmas.zipIdx.foldl (fun (ctx, seeds) (L, k) =>
     let offM := ctxTermCeil ctx
@@ -674,7 +689,7 @@ structure CaseView where
 
 /-- **The view of the case `ctx`** (`CaseView`), its patterns printed after its definitions, each
 metavariable marked with its sort (`leafPrinter`). -/
-def caseView (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : CaseView :=
+def caseView (registry : GRuleRegistry Sig) [RegistryCarrier registry] (ctx : Ctx Sig) : CaseView :=
   let pr := leafPrinter registry ctx
   let rc := readCtx ctx
   let defs := ctxDefs registry.theory rc
@@ -764,7 +779,8 @@ def CaseView.render (v : CaseView) : String :=
     (if v.chains.isEmpty then "" else s!" | chain left: {list v.chains}")
 
 /-- The goal of an entry, printed: its action, a fresh name marked. -/
-@[expose] def goalText (registry : GRuleRegistry Sig) (goal : Ctx Sig) : String :=
+@[expose] def goalText (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (goal : Ctx Sig) : String :=
   ((goal.filterMap fun c => match c with
     | .formula (.atom true (.action A _)) => some ((leafPrinter registry goal).act A)
     | _ => none).head?).getD ""
@@ -777,7 +793,8 @@ def subscript (n : Nat) : String :=
 /-- **The goal of an entry, printed**: for a premise goal (`SourceEntry.premise?`), the premise
 with its position and its rule, as Tamarin prints a premise goal (`St_I_1(…) ▶₀ I_2`); else its
 action (`goalText`). -/
-@[expose] def entryText (registry : GRuleRegistry Sig) (e : SourceEntry Sig) : String :=
+@[expose] def entryText (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (e : SourceEntry Sig) : String :=
   match e.premise?, e.goal with
   | some l, .node _ n :: _ =>
       let P := ((n.premise? l).map (leafPrinter registry e.goal).fact).getD "?"
@@ -786,7 +803,8 @@ action (`goalText`). -/
 
 /-- **An entry in the comparison form**: its goal, what the unfolding closed and dropped, and one
 line per case. -/
-def Unfolded.render (registry : GRuleRegistry Sig) (u : Unfolded Sig) : List String :=
+def Unfolded.render (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (u : Unfolded Sig) : List String :=
   let e := u.entry
   s!"{entryText registry e}: {plural e.cases.length "case" "cases"}, {u.closed} closed at \
       once, {u.dropped} dropped by the search, plan of {leafPlanSize e.plan} nodes" ::
@@ -819,7 +837,8 @@ structure EntryData where
   deriving Inhabited
 
 /-- An unfolded entry, encoded; `none` if a part of it cannot be. -/
-@[expose] def Unfolded.data? (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (u : Unfolded Sig) :
+@[expose] def Unfolded.data? (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : CriteriaData Sig) (u : Unfolded Sig) :
     Option EntryData := do
   let e := u.entry
   let goal ← Checker.encodeCtx registry e.goal
@@ -838,13 +857,15 @@ structure EntryData where
 table with seeds; `none` for a table without seeds, whose cases are its open leaves as they are,
 or if one does not encode.  What `source_table` writes out for a table with seeds, whose cases the
 kernel would otherwise compute in every declaration that reads them (`graphSourcesWith`). -/
-@[expose] def tableCasesData (registry : GRuleRegistry Sig) (table : List (SourceEntry Sig)) :
+@[expose] def tableCasesData (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (table : List (SourceEntry Sig)) :
     Option (List (List (List Checker.ConstraintD))) :=
   if table.all (·.seeds.isEmpty) then none
   else table.mapM fun e => e.cases.mapM (Checker.encodeCtx registry)
 
 /-- **A model's table for the elaborator** (`unfoldTable`, encoded), or why there is none. -/
-@[expose] def unfoldTableData (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (fuel : Nat := 0)
+@[expose] def unfoldTableData (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : CriteriaData Sig) (fuel : Nat := 0)
     (depth : Nat := 4) : Except String (List EntryData) :=
   match (unfoldTable registry D fuel depth).mapM (·.data? registry D) with
   | some t => .ok t
@@ -852,7 +873,8 @@ kernel would otherwise compute in every declaration that reads them (`graphSourc
 
 /-- **A model's table of premise goals for the elaborator** (`unfoldPremiseTable`, encoded), or
 why there is none. -/
-@[expose] def unfoldPremiseTableData (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
+@[expose] def unfoldPremiseTableData (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : CriteriaData Sig)
     (fuel : Nat := 0) (depth : Nat := 4) : Except String (List EntryData) :=
   match (unfoldPremiseTable registry D fuel depth).mapM (·.data? registry D) with
   | some t => .ok t
@@ -862,7 +884,8 @@ why there is none. -/
 for each goal, its entry unfolded with the lemmas seeded in front (`goalSeeds`), so that its partial
 deconstructions are refined by them (`refineMove?`), encoded, with the lemma and the offsets of
 each seed; or why there is none. -/
-@[expose] def unfoldSeededData (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
+@[expose] def unfoldSeededData (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : CriteriaData Sig)
     (goals : List (Ctx Sig)) (lemmas : List (ReusableLemma registry)) (fuel : Nat := 0)
     (depth : Nat := 4) : Except String (List EntryData) :=
   let entry := fun (goal : Ctx Sig) => do
@@ -876,7 +899,8 @@ each seed; or why there is none. -/
 /-- **The entries of the goals `goals`, refined by the lemmas `lemmas`, for the elaborator**: for
 each pattern `q`, the entry of `KU(q)` (`patternGoal`), refined by the lemmas
 (`unfoldSeededData`). -/
-@[expose] def unfoldGoalsData (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
+@[expose] def unfoldGoalsData (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : CriteriaData Sig)
     (goals : List Sig.GTermPattern) (lemmas : List (ReusableLemma registry)) (fuel : Nat := 0)
     (depth : Nat := 4) : Except String (List EntryData) :=
   unfoldSeededData registry D (goals.map (patternGoal registry.theory)) lemmas fuel depth
@@ -884,7 +908,8 @@ each pattern `q`, the entry of `KU(q)` (`patternGoal`), refined by the lemmas
 /-- **A model's table refined by the lemmas `lemmas`, for the elaborator**: the entry of each of
 its goals (`tableGoals`), refined by the lemmas (`unfoldSeededData`), as Tamarin refines every
 precomputed source by the model's sources lemmas. -/
-@[expose] def unfoldRefinedTableData (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
+@[expose] def unfoldRefinedTableData (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : CriteriaData Sig)
     (lemmas : List (ReusableLemma registry)) (fuel : Nat := 0) (depth : Nat := 4) :
     Except String (List EntryData) :=
   unfoldSeededData registry D (tableGoals registry.theory D) lemmas fuel depth

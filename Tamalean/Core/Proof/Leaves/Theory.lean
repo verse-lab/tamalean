@@ -1,7 +1,7 @@
 module
 
 import Tamalean.Core.Proof.Leaves.Realize
-public import Tamalean.Engine.Normalized.Registry
+public import Tamalean.Engine.Normalized.Carrier
 public import Mathlib.Data.Finset.Basic
 
 /-!
@@ -42,7 +42,7 @@ variable {Sig : GProtocolSignature}
 
 /-- **A theory's facts for the leaf tactics**: a fact about the registry's carrier, its proof,
 and the `grind` attributes of the lemmas that read it. -/
-class LeafTheory (registry : GRuleRegistry Sig) where
+class LeafTheory (registry : GRuleRegistry Sig) [RegistryCarrier registry] where
   /-- What the theory's lemmas need of the carrier; the prelude states each conjunct. -/
   fact : Prop
   /-- Its proof, from the theory's certificate. -/

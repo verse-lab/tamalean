@@ -58,7 +58,7 @@ theorem pub_not_construction {g : Sig.FunSym} :
 /-- **What the merges' evidence needs of the registry**: its rules derive the knowledge they log
 or conclude alone.  Tamalean's attacker rules do, and protocol rules log no `KU` and conclude no
 `KD`, so every model passes; decided once per model. -/
-structure MergeFacts (registry : GRuleRegistry Sig) : Prop where
+structure MergeFacts (registry : GRuleRegistry Sig) [RegistryCarrier registry] : Prop where
   ku : registry.kuLogDerivesB = true
   kd : registry.kdDerivesB = true
 

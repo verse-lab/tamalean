@@ -73,7 +73,8 @@ namespace Tamalean.Test.Search.ReadOffGaps
 /-- The search from `seed` with `fuel`, and each of its open leaves: whether its path ran out of
 fuel, the condition of the solved check it fails first, the rules of the trace read off it, and
 whether that trace replays. -/
-def leaves {Sig : GProtocolSignature} (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
+def leaves {Sig : GProtocolSignature} (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : CriteriaData Sig)
     (fuel : Nat) (seed : Ctx Sig) : List (Bool × Option String × List String × Bool) :=
   match synthPlanE registry D fuel seed with
   | .ok _ => []
@@ -84,7 +85,8 @@ def leaves {Sig : GProtocolSignature} (registry : GRuleRegistry Sig) (D : Criter
         (replayD registry w).isSome)
 
 /-- Whether the search has a move at its open leaves. -/
-def moves {Sig : GProtocolSignature} (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
+def moves {Sig : GProtocolSignature} (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : CriteriaData Sig)
     (fuel : Nat) (seed : Ctx Sig) : List Bool :=
   match synthPlanE registry D fuel seed with
   | .ok _ => []

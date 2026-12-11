@@ -91,7 +91,8 @@ theorem reachN_sound {lts eqs les : List (TimeMetaId × TimeMetaId)} {iv : TimeV
       · obtain ⟨h1, h2⟩ := reachStep_sound hlt heq hles hle hlt'
         exact ih _ h1 h2
 
-theorem ltEdges_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
+theorem ltEdges_sound (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
     {tv : Sig.TermValuation} {iv : TimeValuation} {ctx : Ctx Sig}
     (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) : ∀ e ∈ ltEdges ctx, iv e.1 < iv e.2 := by
   intro e he
@@ -102,7 +103,8 @@ theorem ltEdges_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
     simpa [Constraint.holds, NNFFormula.evalT, FormulaAtom.evalT] using henv _ hc
   · simp at hce
 
-theorem adjEdges_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
+theorem adjEdges_sound (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
     {tv : Sig.TermValuation} {iv : TimeValuation} {ctx : Ctx Sig}
     (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) :
     ∀ e ∈ adjEdges ctx, ∀ k, ¬ (iv e.1 < k ∧ k < iv e.2) := by
@@ -144,7 +146,8 @@ theorem leEdges_sound {lts adjs : List (TimeMetaId × TimeMetaId)} {iv : TimeVal
     omega
 
 /-- **Soundness of `before`.** -/
-theorem before_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
+theorem before_sound (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
     {tv : Sig.TermValuation} {iv : TimeValuation} {ctx : Ctx Sig}
     (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) {s i : TimeMetaId}
     (h : before ctx s i = true) : iv s < iv i := by
@@ -163,7 +166,8 @@ theorem before_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
 
 /-! ## The closers -/
 
-theorem timeGuards_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
+theorem timeGuards_sound (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
     {tv : Sig.TermValuation} {iv : TimeValuation} {ctx : Ctx Sig}
     (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) {A : GActionPattern Sig} {i : TimeMetaId}
     (h : (A, i) ∈ timeGuards ctx) :
@@ -196,7 +200,8 @@ theorem timeGuards_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig
   · simp at hcA
 
 /-- **Soundness of the time-guard closer.** -/
-theorem timeGuardClash_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
+theorem timeGuardClash_sound (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
     (ctx : Ctx Sig) (hchk : timeGuardClash registry ctx = true)
     (hreal : CtxRealized registry dt ctx) : False := by
   obtain ⟨tv, iv, π, -, henv⟩ := hreal
@@ -215,7 +220,8 @@ theorem timeGuardClash_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace
   exact timeGuards_sound registry henv hg (iv o.2) hlt hobs
 
 /-- **Soundness of the ordering closer.** -/
-theorem orderClash_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
+theorem orderClash_sound (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
     (ctx : Ctx Sig) (hchk : orderClash ctx = true)
     (hreal : CtxRealized registry dt ctx) : False := by
   obtain ⟨tv, iv, π, -, henv⟩ := hreal
@@ -227,7 +233,8 @@ theorem orderClash_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig
   · simp at hcc
 
 /-- **Soundness of the adjacency closer.** -/
-theorem adjacentClash_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
+theorem adjacentClash_sound (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
     (ctx : Ctx Sig) (hchk : adjacentClash ctx = true)
     (hreal : CtxRealized registry dt ctx) : False := by
   obtain ⟨tv, iv, π, -, henv⟩ := hreal

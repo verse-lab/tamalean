@@ -231,7 +231,8 @@ theorem freshCeil_subst_le {σ : TermMetaId → Sig.GTermPattern} {b : Nat} :
 
 /-- **An irreducible application whose resolved arguments a variant that rewrites it matches closes
 the leaf** (`irreducibleClash`). -/
-theorem leafCloses_of_rewritingVariant {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+theorem leafCloses_of_rewritingVariant {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {ctx : Ctx Sig}
     {f : Sig.FunSym} {ps : List Sig.GTermPattern}
     (hi : Constraint.irreducible (.func f ps) ∈ ctx)
     (hrw : rewritingVariant registry.theory

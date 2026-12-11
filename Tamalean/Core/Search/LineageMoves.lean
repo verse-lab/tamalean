@@ -21,7 +21,8 @@ open Tamalean.Core Tamalean.Core.Refutation.Checker
 variable {Sig : GProtocolSignature}
 
 /-- **`chainUniqueMoves` is the generator with the plain lineage search.** -/
-theorem chainUniqueMoves_eq_plain (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (next : Supply) :
+theorem chainUniqueMoves_eq_plain (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (ctx : Ctx Sig) (next : Supply) :
     chainUniqueMoves registry ctx next =
       let obs := observedList (readCtx ctx)
       let collidable := (obs.filterMap fun (A, s) =>
@@ -33,7 +34,8 @@ theorem chainUniqueMoves_eq_plain (registry : GRuleRegistry Sig) (ctx : Ctx Sig)
   simp only [chainUniqueMoves, findChainCollisionFast_eq]
 
 /-- **`consumerCollideMoves` is the generator with the plain lineage search.** -/
-theorem consumerCollideMoves_eq_plain (registry : GRuleRegistry Sig) (ctx : Ctx Sig)
+theorem consumerCollideMoves_eq_plain (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (ctx : Ctx Sig)
     (next : Supply) (substituted : Bool) :
     consumerCollideMoves registry ctx next substituted =
       if registry.theory.constructorStructural then [] else

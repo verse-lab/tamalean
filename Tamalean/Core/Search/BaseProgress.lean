@@ -51,7 +51,8 @@ argument-wise), a closed term whose normal form has another head, or an applicat
 irreducible (of another symbol, which the closer of irreducible applications reads; or of `f`,
 which the search decomposes).  `exp(?0, ?1) = exp(?2, ?3)` with both irreducible, and
 `exp(?0, ?1) = <?2, ?3>` with `exp(?0, ?1)` irreducible. -/
-@[expose] def MarkedSide (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (p q : Sig.GTermPattern) :
+@[expose] def MarkedSide (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (ctx : Ctx Sig) (p q : Sig.GTermPattern) :
     Prop :=
   ∃ f is, Constraint.irreducible (.func f is) ∈ ctx ∧ resolvedIn registry ctx (.func f is) = p ∧
     (variantsOf registry.theory f is.length).isSome = true ∧
@@ -67,7 +68,8 @@ theorem sameValue_self (T : GTheory Sig) (p : Sig.GTermPattern) : sameValue T p 
 leaf is**: the search finds one (`irreducibleCover`), and it is the side after the definitions, or
 it denotes the side only modulo the theory (`CoveredModulo`, which `hcovered` reads), at the
 side's symbol and arity, which has a table.  The side is an open normal form (`hN`). -/
-theorem markedCover {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {Res : Prop}
+theorem markedCover {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {ctx : Ctx Sig} {Res : Prop}
     (hcovered : ∀ s f is, CoveredModulo registry ctx s f is → Res)
     (hsh : Passes ShapeTest.scope ctx) {f : Sig.FunSym} {is : List Sig.GTermPattern}
     {p : Sig.GTermPattern} (hi : Constraint.irreducible (.func f is) ∈ ctx)
@@ -122,7 +124,8 @@ irreducible application of another symbol, the closer of irreducible application
 (`leafCloses_of_irreducibleSide`); against an irreducible application of the same symbol, the
 search's decomposition of the two is a move, or a smaller equation of their arguments fails
 (`groundSameHead`). -/
-theorem baseMarkedSide {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {ctx : Ctx Sig}
+theorem baseMarkedSide {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply} {G : GroundRules Sig.toGTermSignature}
     {B : Sig.FunSym → Bool} (hG : GroundHeads registry.theory G B) {Res : Prop}
     (hcovered : ∀ s f is, CoveredModulo registry ctx s f is → Res)

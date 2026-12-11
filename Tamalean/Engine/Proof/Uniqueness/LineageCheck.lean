@@ -27,7 +27,7 @@ variable {Sig : GProtocolSignature}
 /-- `GRuleRegistry.Grounded` as a `Bool` the gates can test: every rule variable-originating, and
 the registry constructor-only, as its flag records (`GRuleRegistry.constructorOnly`; a generated
 model sets it once, so a gate reads a constant). -/
-def GRuleRegistry.groundedB (registry : GRuleRegistry Sig) : Bool :=
+def GRuleRegistry.groundedB (registry : GRuleRegistry Sig) [RegistryCarrier registry] : Bool :=
   registry.rules.all (fun lr => lr.rule.grounded) && registry.constructorOnly
 
 /-! The fact gate (`CertCheck.certFactGate`) is the triple (carrier structural at
@@ -49,7 +49,8 @@ pattern-local condition on `Lm` and the same-head registry conclusions.  A free 
 passes outright, and so does a carrier that folds a model's
 `equations:` into itself — its soundness (below) concluding about the **normalized**
 instances, which is all such a carrier pins. -/
-def lineageCoverCheck (registry : GRuleRegistry Sig) (Lm Lprev : GFactPattern Sig) : Bool :=
+def lineageCoverCheck (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (Lm Lprev : GFactPattern Sig) : Bool :=
   certFactGate registry Lm &&
   (List.range registry.rules.length).all fun k =>
     match registry.rules[k]? with

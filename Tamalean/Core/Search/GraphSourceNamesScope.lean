@@ -47,7 +47,8 @@ conditions** (`GraphSource.NamesOutsideNormal`), where each premise source's rul
 parameters without a gap: an entry of the table and an action source the scope admits have goals
 without a node (`GraphSource.namesOutsideNormal_of_formulasSortsAndNormal`), and a premise source
 the scope admits has the premise goal of its rule (`GraphSource.namesOutsideNormal_premiseGoal`). -/
-theorem GraphScope.namesOutsideNormal {registry : GRuleRegistry Sig} {D D' : CriteriaData Sig}
+theorem GraphScope.namesOutsideNormal {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D D' : CriteriaData Sig}
     {table : List (SourceEntry Sig)} (hT : TableScope registry D' table)
     (hG : GraphScope registry D table)
     (hp : ∀ g ∈ D.graphSources, ∀ s lr, g.goal = [.node s (Node.ofSubst lr .metaVar)] →

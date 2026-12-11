@@ -56,13 +56,14 @@ variable {Sig : GProtocolSignature}
 /-- **The elimination of normal deduction under xor, as a function**: for the theory symbols
 `inT`, the generic simulation with xor's closure.  Defined for every registry over the two
 symbols. -/
-def eliminateXor (registry : GRuleRegistry Sig) {xr zr : Sig.FunSym} (K : Constructors xr zr)
+def eliminateXor (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    {xr zr : Sig.FunSym} (K : Constructors xr zr)
     (inT : Sig.FunSym → Bool) (dt : GDetailedTrace Sig) : GDetailedTrace Sig :=
   NormalDeduction.eliminateWith registry inT (closureBlock registry K) dt
 
 namespace DeductionRequirements
 
-variable {registry : GRuleRegistry Sig} {xr zr : Sig.FunSym}
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry] {xr zr : Sig.FunSym}
   (C : DeductionRequirements registry xr zr)
 
 /-- **The requirements of the criterion's elimination**, from those of a registry over xor.  A

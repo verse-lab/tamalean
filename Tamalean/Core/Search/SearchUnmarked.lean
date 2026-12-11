@@ -45,7 +45,8 @@ theorem unm_of_mem_filterMap {α : Type} {f : α → Option (Reduction Sig)} {l 
   exact hf a r ha
 
 /-- The substitution is no marking. -/
-theorem unm_of_substitutionMove? {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem unm_of_substitutionMove? {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     {ctx : Ctx Sig} {next : Supply} {m : Reduction Sig × List (Supply × Ctx Sig)}
     (h : substitutionMove? registry D ctx next = some m) : m.1.marksConstruction = false := by
   unfold substitutionMove? at h
@@ -67,7 +68,8 @@ theorem unm_of_substitutionMove? {registry : GRuleRegistry Sig} {D : CriteriaDat
   · cases hx
 
 /-- A substitution of a round is no marking. -/
-theorem unm_of_roundMove {registry : GRuleRegistry Sig} {next : Supply} {ctx : Ctx Sig}
+theorem unm_of_roundMove {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {next : Supply} {ctx : Ctx Sig}
     {m : Reduction Sig × List (Supply × Ctx Sig)} (h : RoundMove registry next ctx m) :
     m.1.marksConstruction = false := by
   obtain ⟨_, _, hx⟩ := h
@@ -80,7 +82,8 @@ theorem unm_of_roundMove {registry : GRuleRegistry Sig} {next : Supply} {ctx : C
   · cases hx
 
 /-- The collisions are no markings. -/
-theorem unm_of_mem_collisionMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+theorem unm_of_mem_collisionMoves {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {ctx : Ctx Sig}
     {next : Supply} {b : Bool} {r : Reduction Sig} (h : r ∈ collisionMoves registry ctx next b) :
     r.marksConstruction = false := by
   unfold collisionMoves at h
@@ -127,7 +130,8 @@ theorem unm_of_mem_collisionMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
   · obtain ⟨_, _, rfl⟩ := mem_lastEqualityMoves h; rfl
 
 /-- The merges, the orderings and the eager splits are no markings. -/
-theorem unm_of_mem_eagerMoves {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem unm_of_mem_eagerMoves {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     {ctx : Ctx Sig} {r : Reduction Sig} (h : r ∈ eagerMoves registry D ctx) :
     r.marksConstruction = false := by
   unfold eagerMoves at h
@@ -167,7 +171,8 @@ theorem unm_of_mem_eagerMoves {registry : GRuleRegistry Sig} {D : CriteriaData S
         rfl) h
 
 /-- The moves on the goal's equations are no markings. -/
-theorem unm_of_mem_equationMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+theorem unm_of_mem_equationMoves {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {ctx : Ctx Sig}
     {r : Reduction Sig} (h : r ∈ equationMoves registry ctx) : r.marksConstruction = false := by
   unfold equationMoves at h
   dsimp only at h
@@ -192,7 +197,8 @@ theorem unm_of_mem_equationMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
       rfl) h
 
 /-- The saturation move is no marking of a construction node: an instance of a universal. -/
-theorem unm_of_saturationMove? {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+theorem unm_of_saturationMove? {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {ctx : Ctx Sig}
     {memo : Memo Sig} {chainBound : Bool} {next : Supply} {capped : Bool} {r : Reduction Sig}
     (h : saturationMove? registry ctx memo chainBound next capped = some r) :
     r.marksConstruction = false := by
@@ -208,7 +214,8 @@ theorem unm_of_saturationMove? {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
   rfl
 
 /-- The saturation step is no marking: an instance, or a simplification in place. -/
-theorem unm_of_saturationStep? {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+theorem unm_of_saturationStep? {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply} {chainBound : Bool} {r : Reduction Sig}
     (h : saturationStep? registry ctx memo next chainBound = some r) :
     r.marksConstruction = false := by
@@ -224,7 +231,8 @@ theorem unm_of_saturationStep? {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
       rfl
 
 /-- The solution of an equation in a group is no marking. -/
-theorem unm_of_mem_groupEquationMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+theorem unm_of_mem_groupEquationMoves {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {ctx : Ctx Sig}
     {r : Reduction Sig} (h : r ∈ groupEquationMoves registry ctx) :
     r.marksConstruction = false := by
   unfold groupEquationMoves at h
@@ -244,7 +252,8 @@ theorem unm_of_mem_groupEquationMoves {registry : GRuleRegistry Sig} {ctx : Ctx 
 
 /-- The solution of an equation in a group the search takes is no marking
 (`unm_of_mem_groupEquationMoves`). -/
-theorem unm_of_groupSolveMove? {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {next : Supply}
+theorem unm_of_groupSolveMove? {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {ctx : Ctx Sig} {next : Supply}
     {m : Reduction Sig × List (Supply × Ctx Sig)}
     (h : groupSolveMove? registry ctx next = some m) :
     m.1.marksConstruction = false := by
@@ -263,7 +272,8 @@ theorem unm_of_groupSolveMove? {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {n
 
 /-- The linear moves in a group and the naming of a sorted group term are no marking
 (`linearMoves`, `nameTermMoves`). -/
-theorem unm_of_nameTermMove? {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {next : Supply}
+theorem unm_of_nameTermMove? {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {ctx : Ctx Sig} {next : Supply}
     {m : Reduction Sig × List (Supply × Ctx Sig)}
     (h : nameTermMove? registry ctx next = some m) :
     m.1.marksConstruction = false := by
@@ -278,7 +288,7 @@ theorem unm_of_nameTermMove? {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {nex
         rfl
     · cases h
 
-theorem unm_of_evaluationMove? {registry : GRuleRegistry Sig}
+theorem unm_of_evaluationMove? {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {ctx : Ctx Sig} {next : Supply} {m : Reduction Sig × List (Supply × Ctx Sig)}
     (h : evaluationMove? registry ctx next = some m) : m.1.marksConstruction = false := by
   unfold evaluationMove? at h
@@ -320,7 +330,8 @@ theorem unm_of_evaluationMove? {registry : GRuleRegistry Sig}
         rfl) hr
     · obtain ⟨_, -, rfl⟩ := List.mem_map.mp hr; rfl
 
-theorem unm_of_mem_variantEquationMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+theorem unm_of_mem_variantEquationMoves {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {ctx : Ctx Sig}
     {memo : Memo Sig} {r : Reduction Sig}
     (h : r ∈ variantEquationMoves registry ctx memo) :
     r.marksConstruction = false := by
@@ -344,7 +355,8 @@ theorem unm_of_mem_variantEquationMoves {registry : GRuleRegistry Sig} {ctx : Ct
     all_goals cases h
     rfl
 
-theorem unm_of_mem_splitAtomsMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+theorem unm_of_mem_splitAtomsMoves {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {ctx : Ctx Sig}
     {r : Reduction Sig} (h : r ∈ splitAtomsMoves registry ctx) :
     r.marksConstruction = false := by
   unfold splitAtomsMoves at h
@@ -353,7 +365,8 @@ theorem unm_of_mem_splitAtomsMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig
   · cases h
   · obtain ⟨_, -, rfl⟩ := List.mem_map.mp h; rfl
 
-theorem unm_of_mem_splitEqMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+theorem unm_of_mem_splitEqMoves {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {ctx : Ctx Sig}
     {r : Reduction Sig} (h : r ∈ splitEqMoves registry ctx) : r.marksConstruction = false := by
   unfold splitEqMoves at h
   dsimp only at h
@@ -368,7 +381,8 @@ theorem unm_of_mem_falsumMoves {ctx : Ctx Sig} {r : Reduction Sig}
   · rw [List.mem_singleton.mp h]; rfl
   · cases h
 
-theorem unm_of_mem_chainMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {backstops : Bool}
+theorem unm_of_mem_chainMoves {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {ctx : Ctx Sig} {backstops : Bool}
     {r : Reduction Sig} (h : r ∈ chainMoves registry ctx backstops) :
     r.marksConstruction = false := by
   unfold chainMoves at h
@@ -407,7 +421,8 @@ theorem unm_premiseMove {ctx : Ctx Sig} {F : GFactPattern Sig} {s : TimeMetaId}
   obtain ⟨_, -, rfl⟩ := Option.map_eq_some_iff.mp h
   rfl
 
-theorem unm_of_mem_producerMoves {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem unm_of_mem_producerMoves {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     {ctx : Ctx Sig} {memo : Memo Sig} {bounded backstops : Bool} {r : Reduction Sig}
     (h : r ∈ producerMoves registry D ctx memo bounded backstops) :
     r.marksConstruction = false := by
@@ -415,7 +430,8 @@ theorem unm_of_mem_producerMoves {registry : GRuleRegistry Sig} {D : CriteriaDat
   dsimp only at h
   exact unm_of_mem_filterMap (fun _ _ h => unm_premiseMove h) h
 
-theorem unm_of_mem_chaseMoves {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {ctx : Ctx Sig}
+theorem unm_of_mem_chaseMoves {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply} {r : Reduction Sig}
     (h : r ∈ chaseMoves registry D ctx memo next) : r.marksConstruction = false := by
   unfold chaseMoves at h
@@ -450,7 +466,8 @@ theorem unm_of_mem_chaseMoves {registry : GRuleRegistry Sig} {D : CriteriaData S
   · exact hm r (.inl h)
   · exact hf r (.inl h)
 
-theorem unm_of_mem_completionMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {memo : Memo Sig}
+theorem unm_of_mem_completionMoves {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {ctx : Ctx Sig} {memo : Memo Sig}
     {r : Reduction Sig} (h : r ∈ completionMoves registry ctx memo) :
     r.marksConstruction = false := by
   unfold completionMoves at h
@@ -483,7 +500,8 @@ theorem unm_of_mem_completionMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig
   · obtain ⟨_, _, _, _, rfl⟩ := mem_groupAtomMoves h
     rfl
 
-theorem unm_of_kuSplit? {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {ctx : Ctx Sig}
+theorem unm_of_kuSplit? {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} {t : Sig.GTermPattern} {r : Reduction Sig}
     (h : kuSplit? registry D ctx memo t = some r) :
     r.marksConstruction = false := by
@@ -498,7 +516,8 @@ theorem unm_of_kuSplit? {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {c
       rfl
   · cases h
 
-theorem unm_of_mem_rawAttackerMoves {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem unm_of_mem_rawAttackerMoves {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply} {bounded backstops : Bool} {r : Reduction Sig}
     (h : r ∈ rawAttackerMoves registry D ctx memo next bounded backstops) :
@@ -550,7 +569,8 @@ theorem unm_of_mem_supplyMoves {ctx : Ctx Sig} {r : Reduction Sig}
   rfl
 
 /-- **No move of the later tiers is a marking** (`laterTierMoves`). -/
-theorem unm_of_mem_laterTierMoves {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem unm_of_mem_laterTierMoves {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     {ctx : Ctx Sig} {memo : Memo Sig} {next : Supply} {r : Reduction Sig}
     (h : r ∈ laterTierMoves registry D ctx memo next) :
     r.marksConstruction = false :=
@@ -565,7 +585,7 @@ theorem unm_of_mem_laterTierMoves {registry : GRuleRegistry Sig} {D : CriteriaDa
 
 /-- **No move `rankedMoves` offers marks a construction node irreducible**: no generator of any
 tier proposes one, and the search's acceptance keeps the move it is given (`searchAccept_fst`). -/
-theorem unm_of_mem_rankedMoves {registry : GRuleRegistry Sig}
+theorem unm_of_mem_rankedMoves {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply} {m : Reduction Sig × List (Supply × Ctx Sig)}
     (h : m ∈ rankedMoves registry D ctx memo next) :
@@ -595,7 +615,7 @@ theorem unm_of_mem_rankedMoves {registry : GRuleRegistry Sig}
 (`Reduction.constructionNormal`): `acceptedMoves` keeps moves of `rankedMoves`
 (`unm_of_mem_rankedMoves`).  The search marks one only in the closing suffix, in a plan that closes
 the leaf (`constructionNormalCandidates`). -/
-theorem unm_of_mem_acceptedMoves {registry : GRuleRegistry Sig}
+theorem unm_of_mem_acceptedMoves {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply} {m : Reduction Sig × List (Supply × Ctx Sig)}
     (h : m ∈ acceptedMoves registry D ctx memo next) :

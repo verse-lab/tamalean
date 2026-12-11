@@ -52,6 +52,7 @@ then rules of protocol role.  The `tamarin_theory` command emits its registries 
 has the shape; a protocol-role rule passes `valid`, so it concludes no `Fr`
 (`conclusionsProtocolOnly`) and logs no built-in action (`actionsProtocolOnly`). -/
 theorem GRuleRegistry.frFromFresh_of_default {registry : GRuleRegistry Sig}
+    [RegistryCarrier registry]
     {axioms : List (GLawfulRewriteRule Sig.toGTermSignature)} {thys unions : List Sig.FunSym}
     {protoRules : List (GLawfulProtocolRule Sig)}
     (hrules : registry.rules = defaultAttackerRules Sig axioms thys unions ++ protoRules)
@@ -97,6 +98,7 @@ theorem GRuleRegistry.frFromFresh_of_default {registry : GRuleRegistry Sig}
 contains the built-in `Fresh t`: both hold of the `fr` steps generating `t`, and of no other
 step. -/
 theorem GStep.Fr_mem_conclusion_iff_Fresh_mem_label {registry : GRuleRegistry Sig}
+    [RegistryCarrier registry]
     (hwf : registry.frFromFresh) {st : GStep Sig} (hmem : st.lawfulRule ∈ registry.rules)
     (t : Sig.GTerm) : GFact.Fr t ∈ st.conclusion ↔ GAction.Fresh t ∈ st.label := by
   constructor
@@ -135,6 +137,7 @@ are unique, as Tamarin's constraint rule DG4 states it.  Trace validity (`FreshU
 this of the steps logging the built-in `Fresh t`, and those are the steps concluding `Fr t`
 (`GStep.Fr_mem_conclusion_iff_Fresh_mem_label`). -/
 theorem GRuleRegistry.freshInstanceUnique_of_freshUnique {registry : GRuleRegistry Sig}
+    [RegistryCarrier registry]
     (hwf : registry.frFromFresh) {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt)
     (hfu : dt.FreshUnique) : dt.FreshInstanceUnique := by
   intro t i j ⟨hi, hmi⟩ ⟨hj, hmj⟩
@@ -147,6 +150,7 @@ theorem GRuleRegistry.freshInstanceUnique_of_freshUnique {registry : GRuleRegist
 /-- The converse: on a registry that passes `frFromFresh`, Tamarin's DG4 gives trace
 validity. -/
 theorem GRuleRegistry.freshUnique_of_freshInstanceUnique {registry : GRuleRegistry Sig}
+    [RegistryCarrier registry]
     (hwf : registry.frFromFresh) {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt)
     (h : dt.FreshInstanceUnique) : dt.FreshUnique := by
   intro t i j ⟨hi, hmi⟩ ⟨hj, hmj⟩
@@ -165,6 +169,7 @@ stating uniqueness on the label changes no statement's meaning on such a registr
 that fails the check, such as one with a hand-built attacker rule logging `Fresh`, is not
 covered. -/
 theorem GRuleRegistry.freshUnique_iff_freshInstanceUnique {registry : GRuleRegistry Sig}
+    [RegistryCarrier registry]
     (hwf : registry.frFromFresh) {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) :
     dt.FreshUnique ↔ dt.FreshInstanceUnique :=
   ⟨registry.freshInstanceUnique_of_freshUnique hwf htr,
@@ -174,7 +179,7 @@ theorem GRuleRegistry.freshUnique_iff_freshInstanceUnique {registry : GRuleRegis
 
 /-- A reachable `Fr(t)` has a genuinely fresh payload when the registry passes
 `freshPayloadCheck`. -/
-theorem reachable_Fr_isFresh (registry : GRuleRegistry Sig)
+theorem reachable_Fr_isFresh (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (hcheck : registry.freshPayloadCheck = true)
     {dt : GDetailedTrace Sig} {i : Nat} {state : GState Sig}
     (hpre : GSteps registry initialState (dt.take i) state)
@@ -210,7 +215,7 @@ namespace HonestFreshUse
 
 /-- A consumed honest freshness resource was available in a reachable pre-state,
 so its payload is fresh under the checked registry discipline. -/
-theorem isFresh {registry : GRuleRegistry Sig}
+theorem isFresh {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     (hpayload : registry.freshPayloadCheck = true)
     {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt)
     {t : Sig.GTerm} (use : HonestFreshUse dt t) : t.IsFresh := by
@@ -226,6 +231,7 @@ end HonestFreshUse
 /-- **Only `fr` concluding `Fr` makes every `Fr` payload fresh**: the shape `frFromFresh` asks of
 a rule concluding `Fr p` has the side condition `isFresh p` (`freshPayloadCheck`). -/
 theorem GRuleRegistry.freshPayloadCheck_of_frFromFresh {registry : GRuleRegistry Sig}
+    [RegistryCarrier registry]
     (hwf : registry.frFromFresh) : registry.freshPayloadCheck = true := by
   simp only [GRuleRegistry.freshPayloadCheck, List.all_eq_true]
   intro lr hlr fp hfp
@@ -236,7 +242,8 @@ theorem GRuleRegistry.freshPayloadCheck_of_frFromFresh {registry : GRuleRegistry
 /-- **A consumed `Fr` has a fresh payload**, on a detailed trace of a registry whose only rule
 concluding `Fr` is `fr` (`frFromFresh`): the fact was in the state before the step that consumes
 it (`reachable_Fr_isFresh`).  Any step: `gen_fresh` consumes `Fr` too. -/
-theorem consumed_Fr_isFresh {registry : GRuleRegistry Sig} (hwf : registry.frFromFresh)
+theorem consumed_Fr_isFresh {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    (hwf : registry.frFromFresh)
     {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) {p : Nat} (hp : p < dt.length)
     {t : Sig.GTerm} (hcons : GFact.Fr t ∈ filterLinear (dt[p]'hp).premise) : t.IsFresh := by
   obtain ⟨_final, hsteps⟩ := htr
@@ -247,7 +254,7 @@ theorem consumed_Fr_isFresh {registry : GRuleRegistry Sig} (hwf : registry.frFro
 
 /-- A step that produces `Fr t` produces it exactly once: its rule has `Fr` as its sole
 conclusion (`frFromFresh`). -/
-theorem GStep.linProduces_Fr_eq_one {registry : GRuleRegistry Sig}
+theorem GStep.linProduces_Fr_eq_one {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     (hwf : registry.frFromFresh) {ra : GStep Sig} (hmem : ra.lawfulRule ∈ registry.rules)
     {t : Sig.GTerm} (h : 1 ≤ ra.linProduces (GFact.Fr t)) :
     ra.linProduces (GFact.Fr t) = 1 := by
@@ -284,7 +291,8 @@ theorem GStep.Fr_mem_conclusion_of_linProduces {ra : GStep Sig} {t : Sig.GTerm}
 producers would be two distinct steps concluding `Fr t`, contradicting DG4
 (`GRuleRegistry.freshInstanceUnique_of_freshUnique`).  This is `L₀` of a lineage chain
 (`uniquelyProduced (Fr t)`). -/
-theorem produced_Fr_le_one {registry : GRuleRegistry Sig} (hwf : registry.frFromFresh)
+theorem produced_Fr_le_one {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    (hwf : registry.frFromFresh)
     {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (hfu : dt.FreshUnique)
     (t : Sig.GTerm) : dt.produced (GFact.Fr t) ≤ 1 := by
   by_contra h
@@ -302,7 +310,8 @@ theorem produced_Fr_le_one {registry : GRuleRegistry Sig} (hwf : registry.frFrom
 /-- **Fresh-collision closing rule.**  In a valid trace, two steps that consume
 the same fresh fact `Fr t` are the same step.  The `Fr` (depth-0) instance of the
 general linear-fact collision, with uniqueness from `produced_Fr_le_one`. -/
-theorem fresh_consumed_unique {registry : GRuleRegistry Sig} (hwf : registry.frFromFresh)
+theorem fresh_consumed_unique {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    (hwf : registry.frFromFresh)
     {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (hfu : dt.FreshUnique)
     {t : Sig.GTerm} {i j : Nat} (hi : i < dt.length) (hj : j < dt.length)
     (hci : GFact.Fr t ∈ filterLinear dt[i].premise)
@@ -312,7 +321,8 @@ theorem fresh_consumed_unique {registry : GRuleRegistry Sig} (hwf : registry.frF
 /-- **A step consumes a fresh fact at most once.**  In a valid trace no step takes `Fr t` at two
 of its premises: the trace consumes `Fr t` no more often than it produces it, which is at most
 once (`produced_Fr_le_one`).  The one-step counterpart of `fresh_consumed_unique`. -/
-theorem fresh_consumed_once {registry : GRuleRegistry Sig} (hwf : registry.frFromFresh)
+theorem fresh_consumed_once {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    (hwf : registry.frFromFresh)
     {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (hfu : dt.FreshUnique)
     (t : Sig.GTerm) {i : Nat} (hi : i < dt.length) : dt[i].linConsumes (GFact.Fr t) ≤ 1 := by
   have h₁ := GDetailedTrace.linConsumes_le_consumed (f := GFact.Fr t) hi

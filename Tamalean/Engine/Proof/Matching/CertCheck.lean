@@ -3,7 +3,7 @@ module
 public import Tamalean.Engine.Syntax.Pattern
 import Tamalean.Engine.Proof.Matching.MatchSound
 import Tamalean.Engine.Theory.Clash
-public import Tamalean.Engine.Normalized.Registry
+public import Tamalean.Engine.Normalized.Carrier
 import Tamalean.Engine.Proof.Matching.Unify
 
 /-!
@@ -74,7 +74,7 @@ downstream of this file.
 /-- Variable origination and constructor-only rules for a whole registry.  Definitionally
 `GRuleRegistry.groundedB` (`GRuleRegistry.groundedCert_eq` in `RefutationChecker`), inlined because
 `GProtocolRule.grounded` is defined in a module that imports this one. -/
-def GRuleRegistry.groundedCert (registry : GRuleRegistry Sig) : Bool :=
+def GRuleRegistry.groundedCert (registry : GRuleRegistry Sig) [RegistryCarrier registry] : Bool :=
   (registry.rules.all fun lr =>
     (lr.rule.conclusions.flatMap GFactPattern.metas
         ++ lr.rule.actions.flatMap GActionPattern.metas).all fun m =>
@@ -172,14 +172,14 @@ end GActionPattern
 /-- **Registry side, actions**: every rule action with the query's head is in the
 pattern-local class.  Only those can emit an instance of the query, and the emitter's
 pattern is what the soundness proof reads at the normalized valuation. -/
-def GRuleRegistry.actionsArgwiseNormal (registry : GRuleRegistry Sig)
+def GRuleRegistry.actionsArgwiseNormal (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (argwise : Sig.FunSym → Bool) (Q : GActionPattern Sig) : Bool :=
   registry.rules.all fun lr => lr.rule.actions.all fun ap =>
     !ap.sameHead Q || ap.argwiseNormal registry.theory.normTerm argwise
 
 /-- **Registry side, facts**: every rule conclusion with the query's head is in the
 pattern-local class. -/
-def GRuleRegistry.conclusionsArgwiseNormal (registry : GRuleRegistry Sig)
+def GRuleRegistry.conclusionsArgwiseNormal (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (argwise : Sig.FunSym → Bool) (F : GFactPattern Sig) : Bool :=
   registry.rules.all fun lr => lr.rule.conclusions.all fun fp =>
     !fp.sameHead F || fp.argwiseNormal registry.theory.normTerm argwise
@@ -189,7 +189,8 @@ pattern-local condition along `argwise` (see the section docstring).  The traili
 defaults to the carrier's own `argwise`, which is `fun _ => true` for the free theory — so
 the gate is vacuously open exactly where the deleted identity-normalizing flag used to
 short-circuit it. -/
-def certActionGate (registry : GRuleRegistry Sig) (Q : GActionPattern Sig)
+def certActionGate (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (Q : GActionPattern Sig)
     (argwise : Sig.FunSym → Bool := registry.theory.argwise) : Bool :=
   (registry.theory.constructorStructural && registry.groundedCert && Q.constructorOnly)
     || (Q.argwiseNormal registry.theory.normTerm argwise
@@ -197,7 +198,7 @@ def certActionGate (registry : GRuleRegistry Sig) (Q : GActionPattern Sig)
 
 /-- The carrier gate for a **fact** query: the same disjunction, with the registry side
 reading the same-head *conclusions*.  `lineageCoverCheck` (`LineageCheck`) consumes it. -/
-def certFactGate (registry : GRuleRegistry Sig) (F : GFactPattern Sig)
+def certFactGate (registry : GRuleRegistry Sig) [RegistryCarrier registry] (F : GFactPattern Sig)
     (argwise : Sig.FunSym → Bool := registry.theory.argwise) : Bool :=
   (registry.theory.constructorStructural && registry.groundedCert && F.constructorOnly)
     || (F.argwiseNormal registry.theory.normTerm argwise

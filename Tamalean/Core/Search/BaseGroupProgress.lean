@@ -99,7 +99,7 @@ divide.  `?0·?0 = ~1`, where `2` does not divide `1`, and `?0·?1 = <?0, ?1>`. 
 `atomConflict`), read with the context's sorted metavariables, irreducible applications, sort
 conditions and negated equations after its definitions, in a group the carrier records: the
 degrees of the sides differ (`degreesDiffer`), or the counts of an atom do (`countsDiffer`). -/
-@[expose] def CountedApart (registry : GRuleRegistry Sig) (ctx : Ctx Sig)
+@[expose] def CountedApart (registry : GRuleRegistry Sig) [RegistryCarrier registry] (ctx : Ctx Sig)
     (l r : Sig.GTermPattern) : Prop :=
   let T := registry.theory
   let defs := ctxDefs T ctx
@@ -116,7 +116,7 @@ degrees of the sides differ (`degreesDiffer`), or the counts of an atom do (`cou
 (`some true`) for a fresh name and for a metavariable the leaf sorts fresh, public (`some false`)
 for a public name and for one it sorts public, after the leaf's definitions; none for any other
 atom. -/
-@[expose] def atomSort (registry : GRuleRegistry Sig) (ctx : Ctx Sig) :
+@[expose] def atomSort (registry : GRuleRegistry Sig) [RegistryCarrier registry] (ctx : Ctx Sig) :
     Sig.GTermPattern → Option Bool
   | .fresh _ => some true
   | .const _ => some false
@@ -130,7 +130,7 @@ atom. -/
 
 /-- **Two atoms the leaf has apart**, as the split of two atoms reads it (`groupAtomMoves`): a
 negated equation of the leaf between them, in either orientation, after its definitions. -/
-@[expose] def atomsApartIn (registry : GRuleRegistry Sig) (ctx : Ctx Sig)
+@[expose] def atomsApartIn (registry : GRuleRegistry Sig) [RegistryCarrier registry] (ctx : Ctx Sig)
     (u v : Sig.GTermPattern) : Bool :=
   ((negEqs ctx).map fun (a, b) =>
       (resolveN (ctxDefs registry.theory ctx) ((ctxDefs registry.theory ctx).length + 1) a,
@@ -143,7 +143,8 @@ different atoms of the sides (`SymbolGroup.atomsP`), one a metavariable and both
 (`atomSort`: a sorted metavariable and a name or a sorted metavariable of its sort), are equal
 open terms, apart in the leaf (`atomsApartIn`), or split on the path already (`Memo.atomSplit`).
 Not `?0·?0·?2 = ~1` with `?2` sorted fresh and nothing said of `?2` and `~1`. -/
-@[expose] def AtomsSettled (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : Memo Sig)
+@[expose] def AtomsSettled (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (ctx : Ctx Sig) (memo : Memo Sig)
     (l r : Sig.GTermPattern) : Prop :=
   ∀ G ∈ registry.theory.groups, (G.headed l || G.headed r) = true →
     ∀ u ∈ G.atomsP l ++ G.atomsP r, ∀ v ∈ G.atomsP l ++ G.atomsP r, u ≠ v →
@@ -156,7 +157,7 @@ Not `?0·?0·?2 = ~1` with `?2` sorted fresh and nothing said of `?2` and `~1`. 
 (`groupAtomMoves`): applications of one symbol with as many arguments, at a symbol the carrier
 normalizes argument-wise (`pk(?0)` and `pk(?1)`), or both marked irreducible in the leaf after
 its definitions (`exp(?2, ?1·?3)` and `exp(?2, ?3)`, with both marked). -/
-@[expose] def appPair (registry : GRuleRegistry Sig) (ctx : Ctx Sig) :
+@[expose] def appPair (registry : GRuleRegistry Sig) [RegistryCarrier registry] (ctx : Ctx Sig) :
     Sig.GTermPattern → Sig.GTermPattern → Bool
   | .func f as, .func g bs =>
       f == g && as.length == bs.length && (registry.theory.argwise f ||
@@ -169,7 +170,7 @@ its definitions (`exp(?2, ?1·?3)` and `exp(?2, ?3)`, with both marked). -/
 /-- **The leaf fails an equation smaller than `l = r`**: an equation of the leaf that fails whose
 sides, after the definitions, are smaller than `l` and `r` together.  The proof answers the
 smallest equation that fails first (`equation_of_noMove`, by induction on the size). -/
-@[expose] def SmallerFails (registry : GRuleRegistry Sig) (ctx : Ctx Sig)
+@[expose] def SmallerFails (registry : GRuleRegistry Sig) [RegistryCarrier registry] (ctx : Ctx Sig)
     (l r : Sig.GTermPattern) : Prop :=
   ∃ p q, Constraint.eqTerm p q ∈ readCtx ctx ∧
     equated registry (ctxDefs registry.theory (readCtx ctx))
@@ -182,7 +183,8 @@ head of a side, whose operation is binary, whose inverse is unary and whose unit
 two different atoms of the sides that are applications the split reads as a pair (`appPair`) are
 equal open terms, apart in the leaf (`atomsApartIn`), or split on the path already
 (`Memo.atomSplit`).  Not `pk(?0)·?2·?2 = pk(?1)` with nothing said of `pk(?0)` and `pk(?1)`. -/
-@[expose] def AppsSettled (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : Memo Sig)
+@[expose] def AppsSettled (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (ctx : Ctx Sig) (memo : Memo Sig)
     (l r : Sig.GTermPattern) : Prop :=
   ∀ G ∈ registry.theory.groups, (G.headed l || G.headed r) = true →
     Sig.funArity G.op = 2 → (∀ i, G.inv = some i → Sig.funArity i = 1) →
@@ -207,7 +209,8 @@ and, where the group is torsion-free, the search has no linear move on the equat
 `?0·?0·?2 = ~1` with
 `?2` sorted fresh, where the search splits `?2` and `~1`, nor `pk(?0)·?2·?2 = pk(?1)` with
 nothing said of `pk(?0)` and `pk(?1)`, where the search splits them. -/
-@[expose] def GroupLeft (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : Memo Sig)
+@[expose] def GroupLeft (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (ctx : Ctx Sig) (memo : Memo Sig)
     (l r : Sig.GTermPattern) : Prop :=
   ¬ CountedApart registry (readCtx ctx) l r ∧
   AtomsSettled registry ctx memo l r ∧
@@ -224,7 +227,8 @@ nothing said of `pk(?0)` and `pk(?1)`, where the search splits them. -/
 /-- **The counting closers close a leaf with an equation they refute** (`CountedApart`), between
 sides the definitions leave alone: the closers read the equations of the leaf's expansion after
 its definitions, among them this one as it stands. -/
-theorem leafCloses_of_countedApart {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+theorem leafCloses_of_countedApart {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {ctx : Ctx Sig}
     {l r : Sig.GTermPattern} (hlr : Constraint.eqTerm l r ∈ readCtx ctx)
     (hl : resolvedIn registry ctx l = l) (hr : resolvedIn registry ctx r = r)
     (h : CountedApart registry (readCtx ctx) l r) : leafCloses registry ctx = true := by
@@ -347,7 +351,8 @@ theorem resolveN_of_not_func {defs : List (TermMetaId × Sig.GTermPattern)} {a :
   | func f as => exact absurd rfl (hf f as)
 
 /-- **An atom with a sort is no application** (`atomSort`). -/
-theorem atomSort_func (registry : GRuleRegistry Sig) (ctx : Ctx Sig) {a : Sig.GTermPattern}
+theorem atomSort_func (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (ctx : Ctx Sig) {a : Sig.GTermPattern}
     (hs : (atomSort registry ctx a).isSome = true) : ∀ f as, a ≠ .func f as := by
   rintro f as rfl
   simp [atomSort] at hs
@@ -358,7 +363,8 @@ whose sides are not equal open terms, has a side headed by a symbol of the group
 before `b` among the atoms of its sides; the two are a pair the split reads (`hkind`, the
 search's test of the pair's kind); and they are not equal open terms, not apart in the leaf
 (`atomsApartIn`), and not split on the path (`Memo.atomSplit`). -/
-theorem mem_groupAtomMoves_of_kind {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+theorem mem_groupAtomMoves_of_kind {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {ctx : Ctx Sig}
     {memo : Memo Sig} {G : SymbolGroup Sig.toGTermSignature} (hG : G ∈ registry.theory.groups)
     {l r : Sig.GTermPattern} (hlr : Constraint.eqTerm l r ∈ ctx)
     (hl : resolvedIn registry ctx l = l) (hr : resolvedIn registry ctx r = r)
@@ -407,7 +413,8 @@ theorem mem_groupAtomMoves_of_kind {registry : GRuleRegistry Sig} {ctx : Ctx Sig
 /-- **The search proposes the split of a sorted metavariable and an atom of its sort**
 (`mem_groupAtomMoves_of_kind`): one of the two is a metavariable and both have one sort
 (`atomSort`). -/
-theorem mem_groupAtomMoves_of {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {memo : Memo Sig}
+theorem mem_groupAtomMoves_of {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {ctx : Ctx Sig} {memo : Memo Sig}
     {G : SymbolGroup Sig.toGTermSignature} (hG : G ∈ registry.theory.groups)
     {l r : Sig.GTermPattern} (hlr : Constraint.eqTerm l r ∈ ctx)
     (hl : resolvedIn registry ctx l = l) (hr : resolvedIn registry ctx r = r)
@@ -431,7 +438,8 @@ theorem mem_groupAtomMoves_of {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {me
 
 /-- **The search proposes the split of two applications of an equation in a group**
 (`mem_groupAtomMoves_of_kind`), a pair the split reads (`appPair`). -/
-theorem mem_groupAtomMoves_of_app {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+theorem mem_groupAtomMoves_of_app {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {ctx : Ctx Sig}
     {memo : Memo Sig} {G : SymbolGroup Sig.toGTermSignature} (hG : G ∈ registry.theory.groups)
     {l r : Sig.GTermPattern} (hlr : Constraint.eqTerm l r ∈ ctx)
     (hl : resolvedIn registry ctx l = l) (hr : resolvedIn registry ctx r = r)
@@ -457,7 +465,8 @@ lacks.  The equal case adds the equation of the two atoms, which the leaf does n
 them is a metavariable without a definition, and the definitions would read the equation as one
 (`mem_metas_of_ctxEqPairs`).  The apart case adds their negated equation, which the leaf does not
 have, as the two are not apart in it. -/
-theorem splitAtoms_noMove {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem splitAtoms_noMove {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     {ctx : Ctx Sig} {memo : Memo Sig} {next : Supply}
     (hm : acceptedMoves registry D ctx memo next = [])
     {G : SymbolGroup Sig.toGTermSignature} (hG : G ∈ registry.theory.groups)
@@ -556,7 +565,8 @@ theorem splitAtoms_noMove {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
     hacc hm
 
 /-- **Two atoms are apart in either order.** -/
-theorem atomsApartIn_comm (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (u v : Sig.GTermPattern) :
+theorem atomsApartIn_comm (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (ctx : Ctx Sig) (u v : Sig.GTermPattern) :
     atomsApartIn registry ctx u v = atomsApartIn registry ctx v u := by
   unfold atomsApartIn
   congr 1
@@ -567,7 +577,8 @@ theorem atomsApartIn_comm (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (u v : 
 open terms, has its pairs of a sorted metavariable and an atom of its sort settled, or the leaf has
 a move** (`AtomsSettled`): the split of the pair, taken in the order the search lists the atoms
 (`splitAtoms_noMove`). -/
-theorem atomsSettled_of_noMove {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem atomsSettled_of_noMove {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     {ctx : Ctx Sig} {memo : Memo Sig} {next : Supply}
     (hm : acceptedMoves registry D ctx memo next = [])
     {l r : Sig.GTermPattern} (hlr : Constraint.eqTerm l r ∈ ctx)
@@ -598,12 +609,14 @@ smaller equation (`SmallerFails`), which the proof answers first. -/
 
 /-- **The leaf has the equal case of the split of `u` and `v`**: every equation of the two
 identified (`atomEquations`), as the checker writes it. -/
-@[expose] def EqualCaseHeld (registry : GRuleRegistry Sig) (ctx : Ctx Sig)
+@[expose] def EqualCaseHeld (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (ctx : Ctx Sig)
     (u v : Sig.GTermPattern) : Prop :=
   ∀ e ∈ atomEquations registry.theory u v, e.toNormal registry.theory ∈ readCtx ctx
 
 /-- The split reads a pair of applications in either order. -/
-theorem appPair_comm (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (u v : Sig.GTermPattern) :
+theorem appPair_comm (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (ctx : Ctx Sig) (u v : Sig.GTermPattern) :
     appPair registry ctx u v = appPair registry ctx v u := by
   cases u with
   | func f as =>
@@ -772,7 +785,8 @@ theorem normPat_of_mem_args {T : GTheory Sig} {f : Sig.FunSym} {as : List Sig.GT
   rw [normPat, hs, GTermPattern.decode_encode]
 
 /-- **An argument of a pattern the definitions leave alone is one they leave alone.** -/
-theorem resolvedIn_of_mem_args {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {f : Sig.FunSym}
+theorem resolvedIn_of_mem_args {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {ctx : Ctx Sig} {f : Sig.FunSym}
     {as : List Sig.GTermPattern} {a : Sig.GTermPattern}
     (h : resolvedIn registry ctx (.func f as) = .func f as) (ha : a ∈ as) :
     resolvedIn registry ctx a = a := by
@@ -784,7 +798,7 @@ theorem resolvedIn_of_mem_args {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {f
 /-- **What an atom of the sides of an equation of the leaf has**, the sides passing the shape
 tests, being open normal forms, and the definitions leaving them alone: it passes the tests, is
 an open normal form that the engine reads as it stands, and the definitions leave it alone. -/
-theorem atom_facts {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+theorem atom_facts {registry : GRuleRegistry Sig} [RegistryCarrier registry] {ctx : Ctx Sig}
     (hK : registry.theory.NamesKept) (hL : registry.theory.ConstructionLaws)
     (G : SymbolGroup Sig.toGTermSignature) {p u : Sig.GTermPattern}
     (hu : u ∈ G.atomsP p) (hps : p.passes ShapeTest.scope = true)
@@ -825,7 +839,8 @@ case** (`mem_groupAtomMoves_of_app`): the checker gives its two cases
 leaf lacks, as they are not apart in it and the engine reads them as they stand; so where the
 equal case adds an equation the leaf lacks, both cases progress and the search accepts the
 move. -/
-theorem equalCaseHeld_of_noMove {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem equalCaseHeld_of_noMove {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     {ctx : Ctx Sig} {memo : Memo Sig} {next : Supply}
     (hm : acceptedMoves registry D ctx memo next = [])
     {G : SymbolGroup Sig.toGTermSignature} (hG : G ∈ registry.theory.groups)
@@ -900,7 +915,8 @@ argument-wise symbol, the equal case is the equations of their arguments, one of
 `equated` is a congruence there (`equated_func_congr`); at two marked applications, it is their
 own equation, which fails.  The leaf has each as the checker writes it, which fails where the
 equation does and is no larger after the definitions (`eqTerm_of_toNormal_mem`, under `hsize`). -/
-theorem smallerFails_of_equalCaseHeld {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+theorem smallerFails_of_equalCaseHeld {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {ctx : Ctx Sig}
     (hsize : ∀ (θ : TermMetaId → Sig.GTermPattern) (t : Sig.GTermPattern),
       t.constructorOnly = true →
         sizeOf ((normNodeTerm registry.theory t).subst θ) ≤ sizeOf (t.subst θ))
@@ -969,7 +985,8 @@ search lists the atoms, is a move unless the leaf has its equal case
 (`equalCaseHeld_of_noMove`), which makes the leaf fail a smaller equation
 (`smallerFails_of_equalCaseHeld`).  The sides are open normal forms that pass the shape tests,
 over a carrier that invents no name and has the construction laws, under `hsize`. -/
-theorem appsSettled_of_noMove {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem appsSettled_of_noMove {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     {ctx : Ctx Sig} {memo : Memo Sig} {next : Supply}
     (hK : registry.theory.NamesKept) (hL : registry.theory.ConstructionLaws)
     (hsize : ∀ (θ : TermMetaId → Sig.GTermPattern) (t : Sig.GTermPattern),
@@ -1022,7 +1039,8 @@ move in a torsion-free group (`acceptedMoves_ne_nil_of_linearMove`), either of w
 a side the other side mentions (`hsides`).  Over a carrier with the shape law and the construction
 laws that invents no name, under `hsize`, in a well-formed context without destructors whose
 equations have open normal forms for sides (`EqSidesNormal`), from a supply that bounds it. -/
-theorem groupLeft_of_noMove {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem groupLeft_of_noMove {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     {ctx : Ctx Sig} {memo : Memo Sig} {next : Supply}
     (hsearch : SearchFacts registry) (hK : registry.theory.NamesKept)
     (hL : registry.theory.ConstructionLaws)
@@ -1062,7 +1080,8 @@ theorem groupLeft_of_noMove {registry : GRuleRegistry Sig} {D : CriteriaData Sig
           hopen hhd hsides hlm hm).elim
 
 /-- **Sides the definitions leave alone of an equation that fails are not equal open terms.** -/
-theorem openEq_eq_false_of_equated {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+theorem openEq_eq_false_of_equated {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {ctx : Ctx Sig}
     {p q : Sig.GTermPattern}
     (hne : equated registry (ctxDefs registry.theory (readCtx ctx))
       ((ctxDefs registry.theory (readCtx ctx)).length + 1) p q = false)
@@ -1076,7 +1095,8 @@ theorem openEq_eq_false_of_equated {registry : GRuleRegistry Sig} {ctx : Ctx Sig
 in a group leave, or the leaf has a move** (`GroupLeft`): its sides are no metavariables
 (`not_metaVar_of_undecomposed`), so it is no definition, and they are not equal open terms, since
 the equation fails. -/
-theorem groupLeft_of_step {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem groupLeft_of_step {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     {ctx : Ctx Sig} {memo : Memo Sig} {next : Supply}
     (hsearch : SearchFacts registry) (hK : registry.theory.NamesKept)
     (hL : registry.theory.ConstructionLaws)
@@ -1112,7 +1132,8 @@ read the equation as the definition of `?m` otherwise (`mem_metas_of_ctxEqPairs`
 equation is no definition, the solution for `?m`, where its coefficient is `±1`, differs from
 the equation (`?0 = ?0·?0`, solved by `?0 = one`), and the sides are not equal open terms, since
 the equation fails. -/
-theorem groupLeft_of_occurs {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem groupLeft_of_occurs {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     {ctx : Ctx Sig} {memo : Memo Sig} {next : Supply}
     (hsearch : SearchFacts registry) (hK : registry.theory.NamesKept)
     (hL : registry.theory.ConstructionLaws)

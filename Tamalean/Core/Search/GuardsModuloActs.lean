@@ -460,7 +460,8 @@ end Shapes
 
 section Leaf
 
-variable {registry : GRuleRegistry Sig} {X : Ctx Sig} {tv : Sig.TermValuation}
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {X : Ctx Sig} {tv : Sig.TermValuation}
   {xs : List TermMetaId}
 
 /-- **The leaf's definitions mention no binder**, neither as the variable they define nor in the
@@ -600,7 +601,8 @@ end Leaf
 
 section Step
 
-variable {registry : GRuleRegistry Sig} {X : Ctx Sig} {tv : Sig.TermValuation}
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {X : Ctx Sig} {tv : Sig.TermValuation}
   {xs : List TermMetaId} {θ : Sig.TermValuation}
 
 /-- **The bindings' substitution leaves the unbound binders alone and puts none in.** -/
@@ -1074,7 +1076,8 @@ argument-wise positions of it, the guard matches the resolved observation syntac
 (`satStep_syn`), or else modulo the theory against its normal form (`satStep_mod`); either way
 from bindings at their values modulo the theory to such bindings, which bind exactly the guard's
 binders besides. -/
-theorem satStep {registry : GRuleRegistry Sig} {X : Ctx Sig} {tv : Sig.TermValuation}
+theorem satStep {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {X : Ctx Sig} {tv : Sig.TermValuation}
     {xs : List TermMetaId} {θ : Sig.TermValuation}
     (hgen : Normalization.Generic registry.theory.normTerm)
     (hK : registry.theory.NamesKept) (hL : registry.theory.ConstructionLaws)
@@ -1123,7 +1126,8 @@ run exists (`SatRun`): each guard matched syntactically where that succeeds, els
 theory (`satStep`), at the slot of `#i` the bindings have, which is `slot`'s.  The run keeps the
 bindings at their values modulo the theory, binds every variable of the guards, exactly the
 binders the symbolic run says, and every guard's slot. -/
-theorem satRun_of_observedN {registry : GRuleRegistry Sig} {X : Ctx Sig} {tv : Sig.TermValuation}
+theorem satRun_of_observedN {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {X : Ctx Sig} {tv : Sig.TermValuation}
     (hs : registry.theory.constructorStructural = false)
     (hgen : Normalization.Generic registry.theory.normTerm)
     (hK : registry.theory.NamesKept) (hL : registry.theory.ConstructionLaws)

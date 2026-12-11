@@ -3,7 +3,7 @@ module
 public import Tamalean.Core.Theory.TheorySound
 import Tamalean.Core.Normalized.ModuloTheorySound
 import Tamalean.Core.Theory.ACNormalizeSpec
-public import Tamalean.Engine.Normalized.ModuloTheory
+public import Tamalean.Engine.Normalized.CarrierFaithful
 public import Mathlib.Data.Finset.Basic
 
 public section
@@ -32,6 +32,7 @@ variable {Sig : GProtocolSignature}
 /-- **The multiset theory, as a `ModuloTheory`**: the equations of the union, whose one union
 symbol is `S.mun`. -/
 @[expose, instance_reducible] def moduloTheory (registry : GRuleRegistry Sig)
+    [RegistryCarrier registry]
     {S : Symbols Sig.toGTermSignature} (hth : registry.theory = theory Sig S) :
     ModuloTheory registry :=
   ModuloTheory.ofCarrier registry (AC.acSpec₁ S.mun).equations _ hth

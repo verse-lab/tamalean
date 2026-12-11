@@ -28,7 +28,7 @@ public import Tamalean.Engine.Proof.Checker.SolveFor
 public import Tamalean.Engine.Proof.Checker.GroupAtoms
 public import Tamalean.Engine.Proof.Checker.GroupMoves
 public import Tamalean.Engine.Proof.Checker.DefVariants
-public import Tamalean.Engine.Normalized.Registry
+public import Tamalean.Engine.Normalized.Carrier
 public import Tamalean.Engine.Normalized.RegistryEvidence
 public import Tamalean.Engine.Syntax.Formula
 import Tamalean.Engine.Normalized.DestructorFree
@@ -108,7 +108,7 @@ def headArgwise (argwise : Sig.FunSym → Bool) : Sig.GTermPattern → Bool
 argument-wise at the common head symbol.  The pattern-local disjunct asks exactly that —
 `argwise` at the head — since the decomposition (`sharpTermGate_decompose`) reads nothing
 else; the two sides share the head by the reduction's own check. -/
-def sharpTermGate (registry : GRuleRegistry Sig) (lhs : Sig.GTermPattern)
+def sharpTermGate (registry : GRuleRegistry Sig) [RegistryCarrier registry] (lhs : Sig.GTermPattern)
     (argwise : Sig.FunSym → Bool := registry.theory.argwise) : Bool :=
   (registry.theory.constructorStructural && lhs.constructorOnly)
     || headArgwise argwise lhs
@@ -141,7 +141,8 @@ def slotPairs : List TimeMetaId → List (TimeMetaId × TimeMetaId)
 /-- `n'` names the same nonce as `nPat`: syntactically, or — under a carrier whose
 constructors are not structural, where equations are kept rather than substituted — after
 substituting the context's definitions into both. -/
-def sameNonce (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (nPat n' : Sig.GTermPattern) :
+def sameNonce (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (ctx : Ctx Sig) (nPat n' : Sig.GTermPattern) :
     Bool :=
   decide (n' = nPat) || (!registry.theory.constructorStructural &&
     let defs := ctxDefs registry.theory ctx
@@ -151,7 +152,8 @@ def sameNonce (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (nPat n' : Sig.GTer
 an `Fr` premise (`Node.freshTaken`) whose pattern names the same nonce (`sameNonce`,
 `takingSlots_eq`).  The definitions, and `nPat` after them, are computed once, not for each
 premise: the test of a premise reads them as values. -/
-def takingSlots (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (nPat : Sig.GTermPattern) :
+def takingSlots (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (ctx : Ctx Sig) (nPat : Sig.GTermPattern) :
     List TimeMetaId :=
   let structural := registry.theory.constructorStructural
   let defs := if structural then [] else ctxDefs registry.theory ctx
@@ -164,7 +166,8 @@ def takingSlots (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (nPat : Sig.GTerm
     | _ => []
 
 /-- `takingSlots`, with each premise compared by `sameNonce`. -/
-theorem takingSlots_eq (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (nPat : Sig.GTermPattern) :
+theorem takingSlots_eq (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (ctx : Ctx Sig) (nPat : Sig.GTermPattern) :
     takingSlots registry ctx nPat = ctx.flatMap fun c => match c with
       | .node slot n =>
           n.freshTaken.filterMap fun n' =>
@@ -192,7 +195,8 @@ def freshGenerations (ctx : Ctx Sig) : List (Sig.GTermPattern × TimeMetaId) :=
 that log the built-in `Fresh(n')` (`freshGenerations`), for an `n'` that is `nPat` after the
 context's definitions (`ctxDefs`), as the solved check compares the names its steps generate.
 The definitions are computed only where two nodes generate a name. -/
-def generatingSlots (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (nPat : Sig.GTermPattern) :
+def generatingSlots (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (ctx : Ctx Sig) (nPat : Sig.GTermPattern) :
     List TimeMetaId :=
   let gens := freshGenerations ctx
   if gens.length < 2 then [] else
@@ -203,7 +207,8 @@ def generatingSlots (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (nPat : Sig.G
 /-- **The pairs of slots `freshUnique nPat` equates**: every two distinct slots of steps that
 take the name (`takingSlots`), on a registry whose evidence records that only `fr` concludes
 `Fr`; and every two distinct slots of steps that generate it (`generatingSlots`). -/
-def freshPairs (registry : GRuleRegistry Sig) [E : RegistryEvidence registry] (ctx : Ctx Sig)
+def freshPairs (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [E : RegistryEvidence registry] (ctx : Ctx Sig)
     (nPat : Sig.GTermPattern) : List (TimeMetaId × TimeMetaId) :=
   ((if E.frFromFresh then slotPairs (takingSlots registry ctx nPat) else []) ++
     slotPairs (generatingSlots registry ctx nPat)).filter fun p => p.1 != p.2
@@ -215,7 +220,8 @@ reduction or closer needs.  Two steps that take `Fr nPat` are one (`fresh_consum
 two steps that log the built-in `Fresh(nPat)` are one (trace validity,
 `GDetailedTrace.FreshUnique`): a name is generated once, by one step of `fr`, as Tamarin's
 constraint rule DG4 says of the instances of its Fresh rule (`enforceNodeUniqueness`). -/
-def checkFreshUniqueReduction (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+def checkFreshUniqueReduction (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     (next : Supply) (ctx : Ctx Sig) (nPat : Sig.GTermPattern) :
     Option (List (Supply × Ctx Sig)) :=
   match freshPairs registry ctx nPat with
@@ -277,7 +283,8 @@ node (`solveAction`).  Each action `ap` of a rule that does not clash with `A` c
 branch: the rule's node at `slot`, from the unification of `ap` with `A` (`unifiedRuleBody`).
 The actual emitter's action is `A`, so it does not clash with `A` and unifies with it: it is
 among these candidates. -/
-def actionOriginBranches (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+def actionOriginBranches (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     (next : Supply) (ctx : Ctx Sig) (A : GActionPattern Sig) (slot : TimeMetaId) :
     List (Supply × Ctx Sig) :=
   let off := max (metaCeil A.metas) next.term
@@ -292,7 +299,8 @@ def actionOriginBranches (registry : GRuleRegistry Sig) [RegistryEvidence regist
 that does not clash with `A`, with the equations of the two's arguments that are not trivial.
 Tamarin unifies an action goal at a node with a rule with one of the node's actions
 (`solveAction`, `Theory/Constraint/Solver/Goals.hs`). -/
-def nodeActionBranches (registry : GRuleRegistry Sig) (next : Supply) (ctx : Ctx Sig)
+def nodeActionBranches (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (next : Supply) (ctx : Ctx Sig)
     (n : Node Sig) (A : GActionPattern Sig) : List (Supply × Ctx Sig) :=
   (n.actionsN registry.theory).filterMap fun a =>
     if registry.theory.clashAction a A then none
@@ -303,7 +311,8 @@ def nodeActionBranches (registry : GRuleRegistry Sig) (next : Supply) (ctx : Ctx
 /-- **The `solveAction s A` reduction**: needs `observed A s` in the context's expansion.  At a
 slot where the context records a node, the cases are the node's actions that can be `A`
 (`nodeActionBranches`); at a slot without one, the rules' (`actionOriginBranches`). -/
-def checkSolveActionReduction (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+def checkSolveActionReduction (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     (next : Supply) (ctx : Ctx Sig) (s : TimeMetaId) (A : GActionPattern Sig) :
     Option (List (Supply × Ctx Sig)) :=
   if ctx.expand.contains (Constraint.observed A s) then
@@ -318,7 +327,8 @@ one per rule of the registry and conclusion `fp` of it, at position `k`, that do
 position `k`; the case records its node, its side conditions and actions, and its premises
 exploited (`withExploit`), from the unification of `fp` with `P` (`unifiedRuleBody`), and the edge from conclusion `k` of
 `#p` to premise `l` of `#t`, which orders `#p` before `#t`. -/
-def solvePremiseBranches (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+def solvePremiseBranches (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     (next : Supply) (ctx : Ctx Sig) (P : GFactPattern Sig) (t : TimeMetaId) (l : Nat) :
     List (Supply × Ctx Sig) :=
   let off := max (metaCeil P.metas) next.term
@@ -335,7 +345,8 @@ premise at position `l`; its cases are `solvePremiseBranches`.  A `KD` premise h
 instead when only `irecv` and deconstruction rules conclude `KD`
 (`RegistryEvidence.kdFromOutputs`): the step that received an output, and the chain from its
 `KD` conclusion to the premise (`kdPremiseBranch`). -/
-def checkSolvePremiseReduction (registry : GRuleRegistry Sig) [E : RegistryEvidence registry]
+def checkSolvePremiseReduction (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [E : RegistryEvidence registry]
     (next : Supply) (ctx : Ctx Sig) (t : TimeMetaId) (l : Nat) :
     Option (List (Supply × Ctx Sig)) :=
   match (nodesAt ctx t).head? with
@@ -399,7 +410,8 @@ sides is a metavariable, the equation of the two is added.  That one needs no ga
 as the context's equation does, and the context's definitions then read it as the definition
 of that metavariable, which the equation as recorded could not be, its own metavariable having
 a definition already. -/
-def decomposeResolved (registry : GRuleRegistry Sig) (next : Supply) (ctx : Ctx Sig)
+def decomposeResolved (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (next : Supply) (ctx : Ctx Sig)
     (lhs rhs : Sig.GTermPattern) : Option (List (Supply × Ctx Sig)) :=
   if ctx.contains (Constraint.eqTerm lhs rhs) || ctx.contains (Constraint.eqTerm rhs lhs) then
     let defs := ctxDefs registry.theory ctx
@@ -419,7 +431,8 @@ same-headed function applications yields the per-argument equations.  An equatio
 which the context records as no application is read after the context's definitions are
 substituted (`decomposeResolved`): Tamarin keeps its equations solved, so every equation it
 decomposes is one between substituted sides. -/
-def checkDecomposeTermEqReduction (registry : GRuleRegistry Sig) (next : Supply)
+def checkDecomposeTermEqReduction (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (next : Supply)
     (ctx : Ctx Sig) (lhs rhs : Sig.GTermPattern) :
     Option (List (Supply × Ctx Sig)) :=
   match lhs, rhs with
@@ -464,7 +477,8 @@ def checkOpenExistsFormula (T : GTheory Sig) (next : Supply) (ctx : Ctx Sig)
 /-- The `chainUnique A nPat chain off` reduction: two observations of `A`
 collide through a certified linear lineage bottoming at `Fr nPat`
 (`chainCollision_sound`) — adds their `eqIdx`. -/
-def checkChainUniqueReduction (registry : GRuleRegistry Sig) [E : RegistryEvidence registry]
+def checkChainUniqueReduction (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [E : RegistryEvidence registry]
     (next : Supply) (ctx : Ctx Sig) (A : GActionPattern Sig) (nPat : Sig.GTermPattern)
     (chain : List (GFactPattern Sig)) (off : Nat) : Option (List (Supply × Ctx Sig)) :=
   if E.frFromFresh
@@ -506,7 +520,8 @@ def assignmentBranch (T : GTheory Sig) (next : Supply) (ctx : Ctx Sig)
 
 /-- The `splitAtoms l r` reduction: one case per identification of the nonces of the
 context's equation `l = r` (after substituting the definitions) that fits it. -/
-def checkSplitAtomsReduction (registry : GRuleRegistry Sig) (next : Supply) (ctx : Ctx Sig)
+def checkSplitAtomsReduction (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (next : Supply) (ctx : Ctx Sig)
     (l r : Sig.GTermPattern) : Option (List (Supply × Ctx Sig)) :=
   if (ctxEqPairs registry.theory ctx).any (fun p => decide (p = (l, r))) then
     let defs := ctxDefs registry.theory ctx
@@ -546,7 +561,8 @@ def edgeFacts (ctx : Ctx Sig) (s : TimeMetaId) (k : Nat) (t : TimeMetaId) (l : N
 
 /-- The edge `s,k → t,l` carries an instance of an injective fact `f(u, …)` (`injectiveFactB`) of
 which a node at `j` has a premise or a conclusion with the same first argument `u`. -/
-def injectiveEdgeB (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (s : TimeMetaId) (k : Nat)
+def injectiveEdgeB (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (ctx : Ctx Sig) (s : TimeMetaId) (k : Nat)
     (t : TimeMetaId) (l : Nat) (j : TimeMetaId) : Bool :=
   (edgeFacts ctx s k t l).any fun P => match P with
     | .ProtoFact f (u :: _) =>
@@ -561,7 +577,8 @@ it takes neither a second instance with the first argument `u` nor the fresh nam
 (`injective_edge_end`).  A node at `j` whose instances with the first argument `u` are the
 premise at `l` and conclusions can be that step: the loop step that takes the edge's instance and
 renews it. -/
-def injectiveEndApartB (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (s : TimeMetaId) (k : Nat)
+def injectiveEndApartB (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (ctx : Ctx Sig) (s : TimeMetaId) (k : Nat)
     (t : TimeMetaId) (l : Nat) (j : TimeMetaId) : Bool :=
   (edgeFacts ctx s k t l).any fun P => match P with
     | .ProtoFact f (u :: _) =>
@@ -581,7 +598,8 @@ edge's premise (`injectiveEndApartB`).  The second drop serves Tamarin's contrad
 `#t` is the last position (`isLast se k`, `Contradictions.hs:208`): with `#j` after `#s` and `#t`
 last, the cases `#j < #s`, `#j = #s` and `#t < #j` close, and `#j = #t` closes where the node at
 `#j` cannot be the step at `#t`. -/
-def checkInjectiveEdgeReduction (registry : GRuleRegistry Sig) [E : RegistryEvidence registry]
+def checkInjectiveEdgeReduction (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [E : RegistryEvidence registry]
     (next : Supply) (ctx : Ctx Sig)
     (s : TimeMetaId) (k : Nat) (t : TimeMetaId) (l : Nat) (j : TimeMetaId) :
     Option (List (Supply × Ctx Sig)) :=
@@ -603,7 +621,8 @@ node at `i` and `l'` of a node at `j` are `f(u, …)` with one first-argument pa
 arguments `s`, `t` at `p`; then `s = t` where `p` is constant, `#i = #j` where it strictly increases
 and `s`, `t` are one pattern, and `#i < #j` where it increases and `s` occurs strictly inside `t`
 through argument-wise symbols, the first that applies. -/
-def injectiveMonoCase (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (i : TimeMetaId) (l : Nat)
+def injectiveMonoCase (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (ctx : Ctx Sig) (i : TimeMetaId) (l : Nat)
     (j : TimeMetaId) (l' : Nat) (p : Nat) : Option (Constraint Sig) :=
   (nodePremisesAt ctx i l).findSome? fun P => (nodePremisesAt ctx j l').findSome? fun Q =>
     match P, Q with
@@ -625,7 +644,8 @@ def injectiveMonoCase (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (i : TimeMe
 
 /-- The `injectiveMono i l j l' p` reduction: one case, which adds what `injectiveMonoCase` gives,
 where fresh names are consumed once (`RegistryEvidence.frFromFresh`). -/
-def checkInjectiveMonoReduction (registry : GRuleRegistry Sig) [E : RegistryEvidence registry]
+def checkInjectiveMonoReduction (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [E : RegistryEvidence registry]
     (next : Supply) (ctx : Ctx Sig) (i : TimeMetaId) (l : Nat) (j : TimeMetaId) (l' : Nat)
     (p : Nat) : Option (List (Supply × Ctx Sig)) :=
   if E.frFromFresh then
@@ -638,7 +658,8 @@ instantiated at `σ`/`ρ`, and the disjuncts the context does not refute are add
 the context does not refute stays in the residual.  `φ`'s binders were moved above the
 context's variables when it was seeded (`ReusableLemma.seed`), so the substitution is
 normally capture-free; where it is not, the binders are renamed apart. -/
-def checkInstantiateReduction (registry : GRuleRegistry Sig) (next : Supply) (ctx : Ctx Sig)
+def checkInstantiateReduction (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (next : Supply) (ctx : Ctx Sig)
     (φ : NNFFormula Sig) (σ : Bindings Sig) (ρ : List (TimeMetaId × TimeMetaId)) :
     Option (List (Supply × Ctx Sig)) :=
   if ctx.contains (.formula φ) then
@@ -757,7 +778,8 @@ def collideSlots (top : GFactPattern Sig) (off : Nat) (ctx : Ctx Sig) : List Tim
     | _ => []
 
 /-- The `consumerCollide nPat chain off` reduction. -/
-def checkConsumerCollideReduction (registry : GRuleRegistry Sig) [E : RegistryEvidence registry]
+def checkConsumerCollideReduction (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [E : RegistryEvidence registry]
     (next : Supply) (ctx : Ctx Sig) (nPat : Sig.GTermPattern) (chain : List (GFactPattern Sig))
     (off : Nat) : Option (List (Supply × Ctx Sig)) :=
   if E.frFromFresh && decide (metaCeil (GFactPattern.Fr nPat).metas ≤ off)
@@ -779,7 +801,8 @@ The arms that need a fact about the registry's rules read it from the registry's
 (`RegistryEvidence`), which a model decides once: the uniqueness of fresh names (`freshUnique`,
 `chainUnique`, `consumerCollide`), where a `KD` premise comes from (`solvePremise`), and the
 exploitation of a new node's premises (`withExploit`). -/
-def checkReductionFrom (registry : GRuleRegistry Sig) [E : RegistryEvidence registry]
+def checkReductionFrom (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [E : RegistryEvidence registry]
     (next : Supply) (ctx : Ctx Sig) :
     Reduction Sig → Option (List (Supply × Ctx Sig))
   | .freshUnique nPat => checkFreshUniqueReduction registry next ctx nPat
@@ -834,7 +857,8 @@ def checkReductionFrom (registry : GRuleRegistry Sig) [E : RegistryEvidence regi
 /-- **One reduction on a context by itself**: `checkReductionFrom` from the context's ceilings
 (`Supply.ofCtx`), the cases without their supplies.  What a step tactic and a test check; a plan
 carries the supply down from its root (`checkLeafPlanFrom`). -/
-def checkReduction (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+def checkReduction (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     (ctx : Ctx Sig) (r : Reduction Sig) :
     Option (List (Ctx Sig)) :=
   (checkReductionFrom registry (Supply.ofCtx ctx) ctx r).map caseCtxs
@@ -1083,7 +1107,8 @@ together 20% and 31%.
 
 It is given the context itself: `checkCloser`'s disjuncts read the context's expansion followed by
 its nodes (`Ctx.sourceView`), whose rules they compare, and every other one the expansion. -/
-def checkCloserT (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Closer → Bool
+def checkCloserT (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (ctx : Ctx Sig) : Closer → Bool
   | .contra =>
       let ex := ctx.expand
       checkCloserF registry.theory.freshSafe ctx.sourceView .contra
@@ -1106,7 +1131,8 @@ def checkCloserT (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Closer → Boo
 syntactic contra closer already discharges, on its expansion and nodes (`Ctx.sourceView`), needs
 no sub-plan —
 the checker infers it.  This is the branch list `checkPlanFrom` pairs sub-plans against. -/
-def checkReductionPrunedFrom (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+def checkReductionPrunedFrom (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     (next : Supply) (ctx : Ctx Sig) (r : Reduction Sig) : Option (List (Supply × Ctx Sig)) :=
   (checkReductionFrom registry next ctx r).map
     (·.filter (fun br =>
@@ -1115,7 +1141,8 @@ def checkReductionPrunedFrom (registry : GRuleRegistry Sig) [RegistryEvidence re
 
 /-- `checkReduction` with the trivially-contradictory branches removed, for a context by itself:
 the contexts of `checkReductionPrunedFrom`'s cases, from the context's ceilings. -/
-def checkReductionPruned (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+def checkReductionPruned (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     (ctx : Ctx Sig) (r : Reduction Sig) :
     Option (List (Ctx Sig)) :=
   (checkReduction registry ctx r).map
@@ -1134,7 +1161,8 @@ function, which recurses on `cases` directly (so each sub-`plan` is a subterm).
 
 mutual
 /-- The structural plan checker (see the note above), with the supply `next` of the context. -/
-def checkPlanFrom (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+def checkPlanFrom (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     (next : Supply) (ctx : Ctx Sig) : Plan Sig → Bool
   | .close c => checkCloserT registry ctx c
   | .reduce r cases =>
@@ -1144,7 +1172,8 @@ def checkPlanFrom (registry : GRuleRegistry Sig) [RegistryEvidence registry]
           ctxs.length == cases.length && checkPlanListFrom registry ctxs cases
 /-- Companion of `checkPlanFrom`: zip the per-case contexts `ctxs`, with their supplies, against
 the sub-plans `cases` (recursing structurally on `cases`) and check each pair. -/
-def checkPlanListFrom (registry : GRuleRegistry Sig) [RegistryEvidence registry] :
+def checkPlanListFrom (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry] :
     List (Supply × Ctx Sig) → List (Plan Sig) → Bool
   | _, [] => true
   | [], _ :: _ => false
@@ -1154,7 +1183,7 @@ end
 
 /-- The structural plan checker on a context by itself: `checkPlanFrom`, from the context's
 ceilings. -/
-def checkPlan (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+def checkPlan (registry : GRuleRegistry Sig) [RegistryCarrier registry] [RegistryEvidence registry]
     (ctx : Ctx Sig) (plan : Plan Sig) : Bool :=
   checkPlanFrom registry (Supply.ofCtx ctx) ctx plan
 

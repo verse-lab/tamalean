@@ -45,7 +45,8 @@ variable {Sig : GProtocolSignature}
 patterns normalize under `σ` to the arguments' normal forms under `tv`, a pattern without
 metavariables has the normal form of its argument, so its degree in every group the carrier
 records, which `patDegree` reads off both. -/
-theorem degreePruned_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
+theorem degreePruned_sound (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
     {ctx : Ctx Sig} {tv : Sig.TermValuation} {iv : TimeValuation}
     {π : Nat → Nat → Option (Nat × Nat)} (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π)
     {args : List Sig.GTermPattern} {c : Variant Sig.toGTermSignature} {σ : Sig.TermValuation}
@@ -81,7 +82,8 @@ theorem degreePruned_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace S
 context: a marked application by what the mark means (`irreducibleApps_res`), an argument-wise one
 by the carrier's law, and one whose table's cases all keep the application or do not apply by the
 table's covering law, whose covering case is then one that keeps it. -/
-theorem rootNormal_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
+theorem rootNormal_sound (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
     {ctx : Ctx Sig} {tv : Sig.TermValuation} {iv : TimeValuation}
     {π : Nat → Nat → Option (Nat × Nat)} (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π)
     {g : Sig.FunSym} {bs : List Sig.GTermPattern}
@@ -177,7 +179,8 @@ is not an application of `f`, which an equation would equate it with; and no ins
 arguments of a case of `f`'s table that rewrites the application, by the table's rewriting law
 (`SymbolVariants.Rewrites`), since an argument under a normal-form condition of the case is one
 of the irreducible applications, normal at its root. -/
-theorem irreducibleClash_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
+theorem irreducibleClash_sound (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
     (ctx : Ctx Sig) (h : irreducibleClash registry ctx = true)
     (hreal : CtxRealized registry dt ctx) : False := by
   unfold irreducibleClash at h

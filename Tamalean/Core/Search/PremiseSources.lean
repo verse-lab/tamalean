@@ -95,7 +95,7 @@ normal application under renaming (`GraphSource.HeadsKept`).  The counterpart of
 entry of a table of premise goals of the scope is one
 (`PremiseTableScope.premiseKeepsInvariant`). -/
 structure _root_.Tamalean.Core.Refutation.Checker.GraphSource.PremiseKeepsInvariant
-    (registry : GRuleRegistry Sig) (g : GraphSource Sig) : Prop where
+    (registry : GRuleRegistry Sig) [RegistryCarrier registry] (g : GraphSource Sig) : Prop where
   /-- It solves a premise. -/
   premise : g.premise ≠ none
   /-- Its goal is the node of a rule at a slot, with a metavariable for each parameter. -/
@@ -120,12 +120,13 @@ goal's body behind them (`GraphSource.PremiseKeepsInvariant`); either brings the
 conditions of its cases at heads where the carrier keeps a normal application under renaming, over
 a carrier with the certificate's laws (`GraphSource.InScope.headsKept`). -/
 def _root_.Tamalean.Core.Refutation.Checker.GraphSource.InScope (registry : GRuleRegistry Sig)
+    [RegistryCarrier registry]
     (g : GraphSource Sig) : Prop :=
   g.KeepsInvariant registry ∨ g.PremiseKeepsInvariant registry
 
 section InScope
 
-variable {registry : GRuleRegistry Sig} {g : GraphSource Sig}
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry] {g : GraphSource Sig}
 
 /-- An action source the scope admits keeps the invariant with its goal behind its cases. -/
 theorem _root_.Tamalean.Core.Refutation.Checker.GraphSource.InScope.keepsInvariant
@@ -196,7 +197,8 @@ end Node
 
 section Transport
 
-variable {registry : GRuleRegistry Sig} [RegistryEvidence registry] {g : GraphSource Sig}
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    [RegistryEvidence registry] {g : GraphSource Sig}
   {next : Supply} {ctx : Ctx Sig} {u : EntryUse Sig} {leaf : Ctx Sig} {s₀ : TimeMetaId}
   {lr : GLawfulProtocolRule Sig}
 
@@ -310,7 +312,8 @@ the node of a rule with a metavariable for each parameter, it occurs in the cont
 leaf but the goal's own, which the case leaves out (`Constraint.renameSafe`, which
 `GraphSource.casesSafe` checks), and the use's patterns pass
 the shape tests of the scope, as the patterns of the node it matched do. -/
-structure PremiseUse (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+structure PremiseUse (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     (g : GraphSource Sig) (next : Supply) (ctx : Ctx Sig) (u : EntryUse Sig) (leaf : Ctx Sig)
     (s₀ : TimeMetaId) (lr : GLawfulProtocolRule Sig) : Prop where
   /-- The goal is the node of a rule with a metavariable for each parameter. -/
@@ -731,7 +734,8 @@ context**, over every carrier: the source keeps the invariant with its goal's bo
 cases (`GraphSource.PremiseKeepsInvariant`), the check at the use gives what the case's transport
 reads (`PremiseUse.invariant`), and the checker writes the case in normal form, which keeps the
 invariant (`Respelled.case`, `Invariant.respells`). -/
-theorem PremiseImported.invariant {registry : GRuleRegistry Sig} [RegistryEvidence registry]
+theorem PremiseImported.invariant {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    [RegistryEvidence registry]
     {sources : List (GraphSource Sig)}
     (hD : ∀ g ∈ sources, g.InScope registry) {next : Supply} {ctx : Ctx Sig}
     {c : Supply × Ctx Sig} (h : PremiseImported registry sources next ctx c)
@@ -757,7 +761,8 @@ keep it with their goals behind their cases, as for `Reached.invariantOn`, and a
 premise sources keeps it in front of the using context (`PremiseImported.invariant`), where the
 tables of variants have their laws (`TableLaws`), over every carrier: one run of the generic
 theorem (`Reached.holdsP`), the invariant kept respelled (`Invariant.respells`). -/
-theorem Reached.invariantInScope {registry : GRuleRegistry Sig} [E : RegistryEvidence registry]
+theorem Reached.invariantInScope {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    [E : RegistryEvidence registry]
     {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig}
     (ht : TableLaws registry) (hrules : RulesPass ShapeTest.scope registry)
     (ha : registry.attackerRulesB = true) (hsv : registry.sidesOnVariablesB = true)
@@ -793,27 +798,27 @@ registry whose rules pass the shape tests of the scope, with the attacker's rule
 conditions are sort conditions on variables, with evidence that every rule concluding a `KU` logs
 it, where every graph source of the data is one the scope admits (`GraphSource.InScope`): the
 conclusion of `Reached.invariantInScope`, for any carrier. -/
-def InvariantOnReached (registry : GRuleRegistry Sig) : Prop :=
+def InvariantOnReached (registry : GRuleRegistry Sig) [RegistryCarrier registry] : Prop :=
   ∀ (E : RegistryEvidence registry) {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig},
     RulesPass ShapeTest.scope registry → registry.attackerRulesB = true →
     registry.sidesOnVariablesB = true → E.kuLogged = true →
     (∀ g ∈ D.graphSources, g.InScope registry) → Invariant registry ctx₀ →
-    @Reached Sig registry E D ctx₀ ctx → Invariant registry ctx
+    @Reached Sig registry _ E D ctx₀ ctx → Invariant registry ctx
 
 /-- **Every context the checker reaches from a seed without a last position has none**, where
 the cases of the data's graph sources have none: the conclusion of `Reached.noLast`, for any
 carrier. -/
-def NoLastOnReached (registry : GRuleRegistry Sig) : Prop :=
+def NoLastOnReached (registry : GRuleRegistry Sig) [RegistryCarrier registry] : Prop :=
   ∀ (E : RegistryEvidence registry) {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig},
     (∀ g ∈ D.graphSources, g.CasesNoLast) →
-    NoLast ctx₀ → @Reached Sig registry E D ctx₀ ctx → NoLast ctx
+    NoLast ctx₀ → @Reached Sig registry _ E D ctx₀ ctx → NoLast ctx
 
 /-- **A realization of a context the checker reaches, its last positions aside, realizes the
 seed but its last positions**: the conclusion of `Reached.holds_seed_withoutLast`, for any
 carrier. -/
-def SeedRealizedOnReached (registry : GRuleRegistry Sig) : Prop :=
+def SeedRealizedOnReached (registry : GRuleRegistry Sig) [RegistryCarrier registry] : Prop :=
   ∀ (E : RegistryEvidence registry) {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig},
-    @Reached Sig registry E D ctx₀ ctx →
+    @Reached Sig registry _ E D ctx₀ ctx →
     ∀ {dt : GDetailedTrace Sig} {tv : Sig.TermValuation} {iv : TimeValuation}
       {π : Nat → Nat → Option (Nat × Nat)},
       (∀ c ∈ ctx, c.isLast = false → c.holds registry dt tv iv π) →
@@ -822,25 +827,25 @@ def SeedRealizedOnReached (registry : GRuleRegistry Sig) : Prop :=
 /-- **Every context the checker reaches from a seed without records of opened existentials keeps
 the invariant of the records** (`solvedInv`): the conclusion of `Reached.holds_solvedInv`, for any
 carrier. -/
-def SolvedOnReached (registry : GRuleRegistry Sig) : Prop :=
+def SolvedOnReached (registry : GRuleRegistry Sig) [RegistryCarrier registry] : Prop :=
   ∀ (E : RegistryEvidence registry) {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig},
-    (∀ c ∈ ctx₀, c.isSolved = false) → @Reached Sig registry E D ctx₀ ctx →
+    (∀ c ∈ ctx₀, c.isSolved = false) → @Reached Sig registry _ E D ctx₀ ctx →
       (solvedInv registry).Holds ctx
 
 /-- **Where the tables of variants have their laws, every context the checker reaches keeps the
 invariant** (`Reached.invariantInScope`), over every carrier: Diffie–Hellman's with a layer of a
 model's equations, WireGuard's among them, whose laws the frontend proves
 (`{registry}_tableLaws`). -/
-theorem TableLaws.invariantOnReached {registry : GRuleRegistry Sig}
+theorem TableLaws.invariantOnReached {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     (ht : TableLaws registry) : InvariantOnReached registry :=
   fun E _ _ _ hrules ha hsv hku hD hseed h =>
-    @Reached.invariantInScope Sig registry E _ _ _ ht hrules ha hsv hku hD hseed h
+    @Reached.invariantInScope Sig registry _ E _ _ _ ht hrules ha hsv hku hD hseed h
 
 /-- **Where the tables of variants have their laws, no context the checker reaches from a seed
 without a last position has one** (`Reached.noLast`), over every carrier. -/
-theorem TableLaws.noLastOnReached {registry : GRuleRegistry Sig}
+theorem TableLaws.noLastOnReached {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     (ht : TableLaws registry) : NoLastOnReached registry :=
-  fun E _ _ _ hsrc h₀ h => @Reached.noLast Sig registry E _ _ _ ht hsrc h₀ h
+  fun E _ _ _ hsrc h₀ h => @Reached.noLast Sig registry _ E _ _ _ ht hsrc h₀ h
 
 /-! ## A table of premise goals of the scope -/
 
@@ -848,7 +853,7 @@ theorem TableLaws.noLastOnReached {registry : GRuleRegistry Sig}
 registry with a metavariable for each parameter, its side conditions recorded and its actions
 observed (`nodeBody`), where the rule has no `KU` premise, and logs an action or neither reads nor
 concludes a `KD`, as every protocol rule does. -/
-theorem Invariant.premiseSeed {registry : GRuleRegistry Sig}
+theorem Invariant.premiseSeed {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     (hrules : RulesPass ShapeTest.scope registry) (hsv : registry.sidesOnVariablesB = true)
     {lr : GLawfulProtocolRule Sig} (hlr : lr ∈ registry.rules)
     (hku : ∀ P ∈ lr.rule.premises, ∀ t, P ≠ .KU t)
@@ -920,7 +925,7 @@ with a metavariable for each parameter of its rule (`Search.premiseGoal`), of a 
 that has no `KU` premise and logs an action or neither reads nor concludes a `KD`, as every
 protocol rule does, so that the goal with its body keeps the invariant (`Invariant.premiseSeed`). -/
 def _root_.Tamalean.Core.Refutation.Checker.SourceEntry.premiseGoalB
-    (registry : GRuleRegistry Sig) (e : SourceEntry Sig) : Bool :=
+    (registry : GRuleRegistry Sig) [RegistryCarrier registry] (e : SourceEntry Sig) : Bool :=
   match e.goal with
   | [.node _ n] => decide (n.inst = (Node.ofSubst n.rule .metaVar).inst) &&
       decide (n.rule ∈ registry.rules) &&
@@ -947,7 +952,8 @@ body behind it** (`SourceEntry.premiseBody`), the kernel's verdict on the entry'
 time.  An entry whose plan substitutes into a metavariable of the goal's node, or reads its
 actions or side conditions, fails the last test, and the scope does not admit it. -/
 def _root_.Tamalean.Core.Refutation.Checker.SourceEntry.premiseScopeB
-    (registry : GRuleRegistry Sig) [RegistryEvidence registry] (D : CriteriaData Sig)
+    (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry] (D : CriteriaData Sig)
     (e : SourceEntry Sig) : Bool :=
   e.seeds.isEmpty && e.premise?.isSome && e.premiseGoalB registry && e.closed.isEmpty &&
     e.plan.dataPasses .noDestructor && e.plan.dataPasses (.concrete GTerm.unprimed) &&
@@ -963,7 +969,8 @@ graph sources, under the checks as the registry's evidence, where every rule con
 logs it: every entry passes the test of the scope (`SourceEntry.premiseScopeB`).  Its entries, as
 premise sources (`SourceEntry.graphSourcesWithPremises`), keep the invariant
 (`PremiseTableScope.premiseKeepsInvariant`).  The empty table is one. -/
-structure PremiseTableScope (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
+structure PremiseTableScope (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : CriteriaData Sig)
     (table : List (SourceEntry Sig)) : Prop where
   /-- Every rule concluding a `KU` logs it, as in the model (`ModelScope.kuLogged`). -/
   kuLogged : registry.kuLoggedB = true
@@ -974,7 +981,8 @@ structure PremiseTableScope (registry : GRuleRegistry Sig) (D : CriteriaData Sig
 
 section PremiseTableScope
 
-variable {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {table : List (SourceEntry Sig)}
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig} {table : List (SourceEntry Sig)}
 
 /-- **What the test of the scope says of an entry of a premise goal**, as Props. -/
 theorem _root_.Tamalean.Core.Refutation.Checker.SourceEntry.premiseScopeB_spec

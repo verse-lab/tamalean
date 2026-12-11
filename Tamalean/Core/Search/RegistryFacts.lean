@@ -41,7 +41,7 @@ variable {Sig : GProtocolSignature}
 
 namespace KnowledgeInvariant.ProtocolSplit
 
-variable {registry : GRuleRegistry Sig}
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
   {axioms : List (GLawfulRewriteRule Sig.toGTermSignature)} {ps : List (GLawfulProtocolRule Sig)}
   {thys unions : List Sig.FunSym}
 
@@ -168,7 +168,8 @@ theorem _root_.Tamalean.Core.GTermCondition.constructorOnly_of_onVariable
 /-- **Side conditions on variables apply no destructor**, on every registry:
 `GRuleRegistry.sidesOnVariablesB` gives `GRuleRegistry.sidesConstructorOnlyB`. -/
 theorem _root_.Tamalean.Core.GRuleRegistry.sidesConstructorOnlyB_of_sidesOnVariablesB
-    {registry : GRuleRegistry Sig} (h : registry.sidesOnVariablesB = true) :
+    {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    (h : registry.sidesOnVariablesB = true) :
     registry.sidesConstructorOnlyB = true :=
   List.all_eq_true.mpr fun lr hlr => List.all_eq_true.mpr fun c hc =>
     GTermCondition.constructorOnly_of_onVariable
@@ -291,7 +292,7 @@ end KnowledgeInvariant.ProtocolSplit
 registry's part of `Refutation.Search.ModelScope`, which names what each is for.  Every registry
 the frontend builds has them, from its shape and its rules' validity (`RegistryFacts.ofSplit`,
 emitted as `<registry>_facts`): no model decides any of them. -/
-structure RegistryFacts (registry : GRuleRegistry Sig) : Prop where
+structure RegistryFacts (registry : GRuleRegistry Sig) [RegistryCarrier registry] : Prop where
   /-- No rule applies a destructor, in its facts and actions and in its side conditions. -/
   rules : registry.constructorOnlyB = true ∧ registry.sidesConstructorOnlyB = true
   /-- Every side condition of a rule is a sort condition on a variable. -/
@@ -316,7 +317,7 @@ structure RegistryFacts (registry : GRuleRegistry Sig) : Prop where
 /-- **A split registry has the scope's facts**: each is a fact of every split registry, the
 default attacker's by its definition and a protocol rule's by its validity, side conditions on
 variables among them (`GProtocolRule.sidesOnVariables`, Tamarin's `~x` and `$x`). -/
-theorem RegistryFacts.ofSplit {registry : GRuleRegistry Sig}
+theorem RegistryFacts.ofSplit {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {axioms : List (GLawfulRewriteRule Sig.toGTermSignature)} {ps : List (GLawfulProtocolRule Sig)}
     {thys unions : List Sig.FunSym} (hs : ProtocolSplit registry axioms ps thys unions) :
     RegistryFacts registry where
@@ -339,7 +340,7 @@ theorem RegistryFacts.ofSplit {registry : GRuleRegistry Sig}
 has it: `coerce` and `ku_f` are among the default attacker's rules, so what is left reads the
 arity of `f`, the carrier at `f`, and the projection rules, which come from the model's
 equations.  The frontend's pairing head (`<registry>PairingHead`) is built so. -/
-theorem TransparentHead.okB_of_split {registry : GRuleRegistry Sig}
+theorem TransparentHead.okB_of_split {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {axioms : List (GLawfulRewriteRule Sig.toGTermSignature)} {ps : List (GLawfulProtocolRule Sig)}
     {thys unions : List Sig.FunSym} (hs : ProtocolSplit registry axioms ps thys unions)
     {f : Sig.FunSym} {hf : Sig.isDestructor f = false} {projs : List (GLawfulProtocolRule Sig)}
@@ -369,7 +370,7 @@ conclude `KD`, which the model decides (`hkd`), and `true` for the other five, w
 registry passes (`ProtocolSplit.kuLoggedB`, …).  The frontend registers it for every model
 (`<registry>Evidence`). -/
 @[instance_reducible]
-def RegistryEvidence.ofSplit {registry : GRuleRegistry Sig}
+def RegistryEvidence.ofSplit {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {axioms : List (GLawfulRewriteRule Sig.toGTermSignature)} {ps : List (GLawfulProtocolRule Sig)}
     {thys unions : List Sig.FunSym} (hs : ProtocolSplit registry axioms ps thys unions)
     (kd : Bool) (hkd : kd = registry.kdFromOutputsB) : RegistryEvidence registry where
@@ -389,6 +390,7 @@ def RegistryEvidence.ofSplit {registry : GRuleRegistry Sig}
 /-- **The evidence of a split registry is the checks' own record** (`RegistryEvidence.ofChecks`),
 which the completeness statements read: each Boolean is the check's value. -/
 theorem RegistryEvidence.ofSplit_eq_ofChecks {registry : GRuleRegistry Sig}
+    [RegistryCarrier registry]
     {axioms : List (GLawfulRewriteRule Sig.toGTermSignature)} {ps : List (GLawfulProtocolRule Sig)}
     {thys unions : List Sig.FunSym} (hs : ProtocolSplit registry axioms ps thys unions)
     (kd : Bool) (hkd : kd = registry.kdFromOutputsB) :
@@ -404,7 +406,7 @@ theorem RegistryEvidence.ofSplit_eq_ofChecks {registry : GRuleRegistry Sig}
 /-- **What the merges' evidence needs holds of every split registry** (`MergeFacts`): the
 attacker's rules derive the knowledge they log or conclude alone, and protocol rules log no `KU`
 and conclude no `KD`. -/
-theorem MergeFacts.ofSplit {registry : GRuleRegistry Sig}
+theorem MergeFacts.ofSplit {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {axioms : List (GLawfulRewriteRule Sig.toGTermSignature)} {ps : List (GLawfulProtocolRule Sig)}
     {thys unions : List Sig.FunSym} (hs : ProtocolSplit registry axioms ps thys unions) :
     MergeFacts registry :=

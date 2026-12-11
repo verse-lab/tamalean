@@ -57,7 +57,8 @@ theory in a group the carrier records.  One case: the context with the equation 
 definition `?x = t`.  A metavariable that leaves the context with the equation stays below the
 case's supply, which is the context's, raised above the names of the definition: no later
 reduction takes it for a new one. -/
-def checkSolveForReduction (registry : GRuleRegistry Sig) (next : Supply) (ctx : Ctx Sig)
+def checkSolveForReduction (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (next : Supply) (ctx : Ctx Sig)
     (l r : Sig.GTermPattern) (x : TermMetaId) (t : Sig.GTermPattern) :
     Option (List (Supply × Ctx Sig)) :=
   let T := registry.theory

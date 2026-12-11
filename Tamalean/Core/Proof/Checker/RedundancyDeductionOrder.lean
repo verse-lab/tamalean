@@ -103,7 +103,8 @@ destructor-free and well-formed, so that it has a construction; every applicatio
 the theory that is its own normal form a normal application, so that the construction of a normal
 form meets normal deduction (`Grows.ofConstruction`); and the carrier's construction laws.
 `FreshRequirements` gives them. -/
-structure FreshFacts (registry : GRuleRegistry Sig) (D : TheoryDeduction Sig) : Prop where
+structure FreshFacts (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : TheoryDeduction Sig) : Prop where
   pub : AttackerRules.pub Sig ∈ registry.rules
   ku : ∀ f (hf : Sig.isDestructor f = false), AttackerRules.kuApply Sig f hf ∈ registry.rules
   reachable : ∀ {pre : GDetailedTrace Sig} {s : GState Sig}, GSteps registry initialState pre s →
@@ -114,7 +115,7 @@ structure FreshFacts (registry : GRuleRegistry Sig) (D : TheoryDeduction Sig) : 
   from known ones, as `KU`, from public names. -/
   laws : registry.theory.ConstructionLaws
 
-variable (registry : GRuleRegistry Sig) (D : TheoryDeduction Sig)
+variable (registry : GRuleRegistry Sig) [RegistryCarrier registry] (D : TheoryDeduction Sig)
   (heads : List (TransparentHead registry))
 
 /-- **What the run built so far keeps**: normal deduction, pairing, deconstruction at the first
@@ -305,7 +306,8 @@ end Grows
 /-- **The block `blk` extends the run `cur`**, as `Grows` says, except that with `singles` it may
 deconstruct at a symbol of `single`: a theory's block that has to cancel part of a term the run
 knows only by construction (`OrderClosure.singles`). -/
-structure GrowsBy (registry : GRuleRegistry Sig) (D : TheoryDeduction Sig)
+structure GrowsBy (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : TheoryDeduction Sig)
     (heads : List (TransparentHead registry)) (singles fresh : Bool) (cur : GDetailedTrace Sig)
     (t : GState Sig) (blk : GDetailedTrace Sig) (t' : GState Sig) : Prop where
   run : GSteps registry t blk t'
@@ -893,7 +895,8 @@ a step to the block even where the run has its `KD` premise, and the block makes
 concludes known as `KU`.  A forbidden step is a deconstruction at a symbol of `single`, so a
 block, which has none of those, has no forbidden step.  With them the theory gives the forbidden
 patterns that read the condition off a refutation context (`patterns`).  None by default. -/
-structure OrderClosure (registry : GRuleRegistry Sig) (D : TheoryDeduction Sig)
+structure OrderClosure (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : TheoryDeduction Sig)
     (heads : List (TransparentHead registry)) where
   /-- The block, from the flag, the run so far and the step. -/
   block : Bool → GDetailedTrace Sig → GStep Sig → GDetailedTrace Sig
@@ -1481,7 +1484,8 @@ one of them.  After a run that keeps what deconstruction before construction wit
 keeps and meets the split, the block extends the run (`Grows`) to one that has `KU v`, still meets
 the split, and has `KU` of a term only where the run had it before, has its `KD`, or the term has
 no fresh name. -/
-structure SplitClosure (registry : GRuleRegistry Sig) (D : TheoryDeduction Sig)
+structure SplitClosure (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : TheoryDeduction Sig)
     (heads : List (TransparentHead registry)) : Type where
   /-- The groups whose products and inverses the split reads. -/
   groups : List (SymbolGroup Sig.toGTermSignature)
@@ -1500,7 +1504,8 @@ structure SplitClosure (registry : GRuleRegistry Sig) (D : TheoryDeduction Sig)
         GFact.KU x ∈ t.persistent ∨ GFact.KD x ∈ t'.persistent ∨ x.freshFree = true
 
 /-- **No group**: the split reads nothing, and holds of every trace. -/
-@[expose] def SplitClosure.empty {registry : GRuleRegistry Sig} {D : TheoryDeduction Sig}
+@[expose] def SplitClosure.empty {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : TheoryDeduction Sig}
     {heads : List (TransparentHead registry)} : SplitClosure registry D heads where
   groups := []
   group _ h := absurd h List.not_mem_nil
@@ -1510,13 +1515,15 @@ structure SplitClosure (registry : GRuleRegistry Sig) (D : TheoryDeduction Sig)
     cases hG
 
 /-- A group of the split has its operation among the theory's symbols. -/
-theorem SplitClosure.op_inT {registry : GRuleRegistry Sig} {D : TheoryDeduction Sig}
+theorem SplitClosure.op_inT {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : TheoryDeduction Sig}
     {heads : List (TransparentHead registry)} (S : SplitClosure registry D heads)
     {G : SymbolGroup Sig.toGTermSignature} (hG : G ∈ S.groups) : D.inT G.op = true :=
   (S.group G hG).op.2
 
 /-- **Without theory symbols there is no group**, and the split holds of every trace. -/
-theorem SplitClosure.groups_nil {registry : GRuleRegistry Sig} {D : TheoryDeduction Sig}
+theorem SplitClosure.groups_nil {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : TheoryDeduction Sig}
     {heads : List (TransparentHead registry)} (S : SplitClosure registry D heads)
     (hT : ∀ g, D.inT g = false) : S.groups = [] :=
   List.eq_nil_iff_forall_not_mem.mpr fun G hG => by
@@ -1540,7 +1547,8 @@ the transparent heads `heads`:
   (`ChainHeads.pattern`); none by default, and then the closer declines;
 * what the theory supplies for the product split (`split`, `SplitClosure`): its groups and the
   block that makes a product known after its atoms; none for a theory without a group. -/
-structure Requirements (registry : GRuleRegistry Sig) (heads : List (TransparentHead registry)) :
+structure Requirements (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (heads : List (TransparentHead registry)) :
     Type where
   deduction : NormalDeduction.Requirements registry
   commutative : CommutativeDeconstruction.Requirements registry
@@ -1834,7 +1842,8 @@ that is its own normal form is a normal application (`canonical`), so that the c
 normal form meets normal deduction.  The part of fresh names' requirements about the rules that
 read `KD` (`FreshNames.ruleOkB`) is not needed: normal deduction's (`readerOkB`) takes its
 place. -/
-structure FreshRequirements (registry : GRuleRegistry Sig) (D : TheoryDeduction Sig) : Type where
+structure FreshRequirements (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : TheoryDeduction Sig) : Type where
   construction : FreshNames.Construction registry
   canonical : ∀ (g : Sig.FunSym) (args : List Sig.GTerm), D.inT g = true →
     registry.theory.normTerm (.func g args) = .func g args → D.normalApp g args = true
@@ -1900,7 +1909,7 @@ deconstruction before construction**: those with normal deduction (`Builtin.dedu
 normal construction, normal deduction, pairing, the merges, deconstruction at the first argument
 of a commutative symbol), then deconstruction before construction (Tamarin's N6), for a registry
 that passes their requirements (`DeductionOrder.Requirements`). -/
-def Builtin.deductionOrderCriteria (registry : GRuleRegistry Sig)
+def Builtin.deductionOrderCriteria (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (heads : List (TransparentHead registry)) (R : DeductionOrder.Requirements registry heads) :
     RedundancyCriteria registry :=
   (Builtin.deductionCriteria registry heads R.deduction R.commutative).extend (DeductionOrder.step R)
@@ -1912,6 +1921,7 @@ concluding `KU t`, and a step concluding `KU t` after a step concluding `KD t` i
 unless `t` is an application of a transparent head or of a symbol at which the carrier is not
 argument-wise. -/
 theorem Builtin.nonRedundant_iff_deductionOrder {registry : GRuleRegistry Sig}
+    [RegistryCarrier registry]
     {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
     {dt : GDetailedTrace Sig} :
     (Builtin.deductionOrderCriteria registry heads R).NonRedundant dt ↔
@@ -1932,7 +1942,7 @@ Tamarin's simplifier orders them (`exploitUniqueMsgOrder`), and the normal-form 
 construction nodes of the symbols the theory names (`Reduction.constructionNormal`).  It is data; its certificate is
 `Builtin.deductionOrderEvidence_sound`. -/
 @[expose, instance_reducible]
-def Builtin.deductionOrderEvidence (registry : GRuleRegistry Sig)
+def Builtin.deductionOrderEvidence (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (heads : List (TransparentHead registry)) (_hm : MergeFacts registry)
     (R : DeductionOrder.Requirements registry heads) :
     Refutation.Checker.ReductionEvidence (Builtin.deductionOrderCriteria registry heads R) where
@@ -1949,12 +1959,13 @@ construction at a symbol of the theory concludes no pair, so eager splitting is 
 logging `KU u`, which is a `coerce` unless `u` is an application of a transparent head or of a
 symbol at which the carrier is not argument-wise (`DeconstructionFirst.kdBeforeKu_of_criterion`). -/
 theorem Builtin.deductionOrderEvidence_sound (registry : GRuleRegistry Sig)
+    [RegistryCarrier registry]
     (heads : List (TransparentHead registry)) (hm : MergeFacts registry)
     (R : DeductionOrder.Requirements registry heads) :
-    @Refutation.Checker.ReductionEvidenceSound Sig registry
+    @Refutation.Checker.ReductionEvidenceSound Sig registry _
       (Builtin.deductionOrderCriteria registry heads R)
       (Builtin.deductionOrderEvidence registry heads hm R) := by
-  refine @Refutation.Checker.ReductionEvidenceSound.mk Sig registry _
+  refine @Refutation.Checker.ReductionEvidenceSound.mk Sig registry _ _
     (Builtin.deductionOrderEvidence registry heads hm R) (fun p hp => ?_)
     (fun _ _ hv hn _ _ hi hj _ hli hlj => kuLogged_unique hm.ku hv.1 hn.1.1.1.2 hi hj hli hlj)
     (fun _ _ hv hn _ _ hi hj _ hci hcj => kdConcluded_unique hm.kd hv.1 hn.1.1.2 hi hj hci hcj)
@@ -1990,7 +2001,7 @@ deconstruction before construction and fresh names, below the product split**: t
 criterion (`DeductionOrder.freshStep`: Tamarin's N6 and its forbidden-`KD` condition), for a
 registry that passes their requirements (`DeductionOrder.Requirements` and
 `DeductionOrder.FreshRequirements`). -/
-@[expose] def Builtin.freshOrderCriteria (registry : GRuleRegistry Sig)
+@[expose] def Builtin.freshOrderCriteria (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (heads : List (TransparentHead registry)) (R : DeductionOrder.Requirements registry heads)
     (F : DeductionOrder.FreshRequirements registry R.deduction.deduction) :
     RedundancyCriteria registry :=
@@ -2002,6 +2013,7 @@ and fresh names keep: those of the criteria with deconstruction before construct
 (`Builtin.nonRedundant_iff_deductionOrder`) on which no step concludes `KD` of a term without a
 fresh name. -/
 theorem Builtin.nonRedundant_iff_freshOrder {registry : GRuleRegistry Sig}
+    [RegistryCarrier registry]
     {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
     {F : DeductionOrder.FreshRequirements registry R.deduction.deduction}
     {dt : GDetailedTrace Sig} :
@@ -2023,7 +2035,7 @@ construction (`Builtin.deductionOrderEvidence`), and that the criteria include f
 what builds or checks a concrete trace reads.  Its certificate is
 `Builtin.freshOrderEvidence_sound`. -/
 @[expose, instance_reducible]
-def Builtin.freshOrderEvidence (registry : GRuleRegistry Sig)
+def Builtin.freshOrderEvidence (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (heads : List (TransparentHead registry)) (_hm : MergeFacts registry)
     (R : DeductionOrder.Requirements registry heads)
     (F : DeductionOrder.FreshRequirements registry R.deduction.deduction) :
@@ -2039,18 +2051,18 @@ def Builtin.freshOrderEvidence (registry : GRuleRegistry Sig)
 
 /-- **The certificate of `Builtin.freshOrderEvidence`**, as that of
 `Builtin.deductionOrderEvidence`: the criteria with fresh names keep fewer traces. -/
-theorem Builtin.freshOrderEvidence_sound (registry : GRuleRegistry Sig)
+theorem Builtin.freshOrderEvidence_sound (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (heads : List (TransparentHead registry)) (hm : MergeFacts registry)
     (R : DeductionOrder.Requirements registry heads)
     (F : DeductionOrder.FreshRequirements registry R.deduction.deduction) :
-    @Refutation.Checker.ReductionEvidenceSound Sig registry
+    @Refutation.Checker.ReductionEvidenceSound Sig registry _
       (Builtin.freshOrderCriteria registry heads R F)
       (Builtin.freshOrderEvidence registry heads hm R F) := by
   have hn : ∀ dt, (Builtin.freshOrderCriteria registry heads R F).NonRedundant dt →
       (Builtin.deductionOrderCriteria registry heads R).NonRedundant dt :=
     fun _ h => ⟨h.1, h.2.1⟩
   have h := Builtin.deductionOrderEvidence_sound registry heads hm R
-  exact @Refutation.Checker.ReductionEvidenceSound.mk Sig registry _
+  exact @Refutation.Checker.ReductionEvidenceSound.mk Sig registry _ _
     (Builtin.freshOrderEvidence registry heads hm R F)
     (fun p hp => (h.transparent_sound p hp).weaken hn)
     (fun hk => (h.kuUnique_sound hk).weaken hn) (fun hk => (h.kdUnique_sound hk).weaken hn)

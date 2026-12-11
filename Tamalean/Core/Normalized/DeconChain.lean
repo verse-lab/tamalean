@@ -179,7 +179,8 @@ a `KD` premise of a step is the end of a chain, by positions, from the one concl
 earlier step of `irecv`.  The walk follows `π` back: the premise's provider concludes `KD`, so it
 is a step of `irecv`, where the walk stops, or of a deconstruction rule, whose `KD` premise has a
 provider in turn. -/
-theorem deconPath_of_premise {registry : GRuleRegistry Sig} (hB : registry.kdFromOutputs)
+theorem deconPath_of_premise {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    (hB : registry.kdFromOutputs)
     {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt)
     {π : Nat → Nat → Option (Nat × Nat)} (hπ : Providers dt π) :
     ∀ (j : Nat) {l : Nat} {u : Sig.GTerm}, dt.premise? j l = some (.KD u) →

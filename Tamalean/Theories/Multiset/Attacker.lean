@@ -60,7 +60,8 @@ theorem eq_comb_append (mun : Sig.FunSym) {xs ys : List Sig.GTerm} (hxs : xs ≠
 
 section Registry
 
-variable {registry : GRuleRegistry Sig} [ModuloTheory registry] {mun : Sig.FunSym}
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry] [ModuloTheory registry]
+    [CarrierFaithful registry] {mun : Sig.FunSym}
   {hu : Sig.isDestructor mun = false} {har : Sig.funArity mun = 2}
 
 /-- **`d_union` takes every non-empty proper sub-multiset out of a union.**  For the elements

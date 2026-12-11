@@ -90,7 +90,8 @@ theorem isApp_normTerm_const {T : GTheory Sig} (hK : T.NamesKept) {f : Sig.FunSy
 over a carrier whose normal forms invent no name: the constant's normal form is an application
 (`isApp_normTerm_const`), which no renaming of names makes a name.  `true()`, whose normal form is
 itself, and Diffie–Hellman's `one`. -/
-theorem atomDistinctClash_of_nullary {registry : GRuleRegistry Sig} (hK : registry.theory.NamesKept)
+theorem atomDistinctClash_of_nullary {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    (hK : registry.theory.NamesKept)
     {ctx : Ctx Sig} {c : GTermCondition Sig.toGTermSignature}
     (hc : Constraint.termCondition c ∈ ctx) {f : Sig.FunSym}
     (hq : resolveN (ctxDefs registry.theory ctx) ((ctxDefs registry.theory ctx).length + 1)
@@ -108,7 +109,8 @@ theorem atomDistinctClash_of_nullary {registry : GRuleRegistry Sig} (hK : regist
 closed** by the closer on a sorted application with a table (`variantSortClash`): every instance
 normalizes as a case's result does, which has a head, so it is no name.  A ground equation's
 `verify`, whose cases are `true()` and the application itself. -/
-theorem variantSortClash_of_headed {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+theorem variantSortClash_of_headed {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {ctx : Ctx Sig}
     {c : GTermCondition Sig.toGTermSignature} (hc : Constraint.termCondition c ∈ ctx)
     {f : Sig.FunSym} {as : List Sig.GTermPattern}
     (hq : resolveN (ctxDefs registry.theory ctx) ((ctxDefs registry.theory ctx).length + 1)
@@ -125,7 +127,8 @@ theorem variantSortClash_of_headed {registry : GRuleRegistry Sig} {ctx : Ctx Sig
 irreducibility test (`irreducibleClash`): a marked application is its own normal form, an
 application, and so no name.  The test reads the conditions on applications, as the checker
 writes every one (`Invariant.normalConditions`). -/
-theorem irreducibleClash_of_sortedMarked {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+theorem irreducibleClash_of_sortedMarked {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {ctx : Ctx Sig}
     {c : GTermCondition Sig.toGTermSignature} (hc : Constraint.termCondition c ∈ ctx)
     {g : Sig.FunSym} {qs : List Sig.GTermPattern} (hi : Constraint.irreducible (.func g qs) ∈ ctx)
     (heq : resolveN (ctxDefs registry.theory ctx) ((ctxDefs registry.theory ctx).length + 1)
@@ -149,7 +152,8 @@ theorem irreducibleClash_of_sortedMarked {registry : GRuleRegistry Sig} {ctx : C
 /-- **A sort condition on an application that resolves to an application of a symbol with a table
 the search splits on, which no normal-form condition marks, is a term to evaluate**
 (`evaluationMoves`): `sortVariants c`. -/
-theorem sortVariants_mem_evaluationMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+theorem sortVariants_mem_evaluationMoves {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {ctx : Ctx Sig}
     {c : GTermCondition Sig.toGTermSignature} (hc : Constraint.termCondition c ∈ ctx)
     {h : Sig.FunSym} {ps : List Sig.GTermPattern} (hp : condPattern c = .func h ps)
     {g : Sig.FunSym} {as : List Sig.GTermPattern}
@@ -174,7 +178,8 @@ theorem sortVariants_mem_evaluationMoves {registry : GRuleRegistry Sig} {ctx : C
 
 /-- **The checker accepts the evaluation of a sort condition** (`checkSortVariantsReduction`) on a
 term that resolves to an application of a symbol with a table. -/
-theorem checkSortVariantsReduction_isSome {registry : GRuleRegistry Sig} {next : Supply}
+theorem checkSortVariantsReduction_isSome {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {next : Supply}
     {ctx : Ctx Sig} {c : GTermCondition Sig.toGTermSignature}
     (hc : Constraint.termCondition c ∈ ctx) {g : Sig.FunSym} {as : List Sig.GTermPattern}
     (hres : resolveN (ctxDefs registry.theory ctx) ((ctxDefs registry.theory ctx).length + 1)
@@ -204,6 +209,7 @@ variants (`sortVariants_mem_evaluationMoves`), which the checker accepts
 (`prunedCases_eq_none_of_evaluationMove?`), and so does `rankedMoves`
 (`evaluationMove?_eq_none_of_rankedMoves`). -/
 theorem acceptedMoves_ne_nil_of_sortVariants {registry : GRuleRegistry Sig}
+    [RegistryCarrier registry]
     {D : CriteriaData Sig} {ctx : Ctx Sig} {memo : Memo Sig} {next : Supply}
     {c : GTermCondition Sig.toGTermSignature} (hc : Constraint.termCondition c ∈ ctx)
     {h : Sig.FunSym} {ps : List Sig.GTermPattern} (hp : condPattern c = .func h ps)
@@ -227,7 +233,8 @@ theorem acceptedMoves_ne_nil_of_sortVariants {registry : GRuleRegistry Sig}
 where it is an application that resolves to an application of a symbol with a table the search
 splits on, which no normal-form condition marks, and the leaf has the equation as it stands: the
 search asks for the normal form of a metavariable of a sort condition (`atomMetas`). -/
-theorem defVariants_mem_evaluationMoves_of_sorted {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+theorem defVariants_mem_evaluationMoves_of_sorted {registry : GRuleRegistry Sig}
+    [RegistryCarrier registry] {ctx : Ctx Sig}
     {m : TermMetaId} (hx : m ∈ atomMetas (readCtx ctx)) {h : Sig.FunSym}
     {as : List Sig.GTermPattern} (hd : defsSubst (ctxDefs registry.theory ctx) m = .func h as)
     {g : Sig.FunSym} {bs : List Sig.GTermPattern}
@@ -268,7 +275,7 @@ has the definition's equation as it stands: the evaluation of the definition
 (`defVariants_mem_evaluationMoves_of_sorted`), which the checker accepts
 (`checkDefVariantsReduction_isSome`).  `isFresh(?x)` with `?x = exp(?b, ?e)`, the end of a chain
 of deconstruction steps equated with a fresh name. -/
-theorem acceptedMoves_ne_nil_of_sortedDef {registry : GRuleRegistry Sig}
+theorem acceptedMoves_ne_nil_of_sortedDef {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig} {ctx : Ctx Sig} {memo : Memo Sig} {next : Supply}
     {m : TermMetaId} (hx : m ∈ atomMetas (readCtx ctx)) {h : Sig.FunSym}
     {as : List Sig.GTermPattern} (hd : defsSubst (ctxDefs registry.theory ctx) m = .func h as)
@@ -304,6 +311,7 @@ theorem acceptedMoves_ne_nil_of_sortedDef {registry : GRuleRegistry Sig}
 alone where every tier before it has no move, and with the other tiers where a heuristic ranks
 across tiers (`acrossTierMoves`). -/
 theorem nameTermMove?_eq_none_of_rankedMoves {registry : GRuleRegistry Sig}
+    [RegistryCarrier registry]
     {D : CriteriaData Sig} {ctx : Ctx Sig} {memo : Memo Sig} {next : Supply}
     (h : rankedMoves registry D ctx memo next = []) : nameTermMove? registry ctx next = none :=
   (acrossTierMoves_eq_nil (AttackerMoves.rankedMoves_eq_nil h).2).2.1
@@ -311,7 +319,7 @@ theorem nameTermMove?_eq_none_of_rankedMoves {registry : GRuleRegistry Sig}
 /-- **A sort condition on an application of a symbol of a group the carrier records has a move**:
 its naming (`nameTermMove?`), whose case has the condition on the next metavariable of the
 supply, which the context, bounded by the supply, does not have. -/
-theorem acceptedMoves_ne_nil_of_nameTerm {registry : GRuleRegistry Sig}
+theorem acceptedMoves_ne_nil_of_nameTerm {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig} {ctx : Ctx Sig} {memo : Memo Sig} {next : Supply}
     (hb : next.Bounds ctx) {c : GTermCondition Sig.toGTermSignature}
     (hc : Constraint.termCondition c ∈ ctx)
@@ -362,7 +370,8 @@ theorem acceptedMoves_ne_nil_of_nameTerm {registry : GRuleRegistry Sig}
 
 /-- **The metavariables the solution in a group leaves alone** (`groupEquationMoves`): those with
 a sort condition, and those the context's definitions identify with one. -/
-@[expose] def groupSorted (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (m : TermMetaId) :
+@[expose] def groupSorted (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (ctx : Ctx Sig) (m : TermMetaId) :
     Bool :=
   (closeUnderDefs (ctxDefs registry.theory ctx) ((ctxDefs registry.theory ctx).length + 1)
       (atomMetas ctx)).contains m ||
@@ -373,7 +382,8 @@ a sort condition, and those the context's definitions identify with one. -/
     | _ => false
 
 /-- A metavariable with a sort condition is one the solution leaves alone. -/
-theorem groupSorted_of_mem_atomMetas {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+theorem groupSorted_of_mem_atomMetas {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {ctx : Ctx Sig}
     {m : TermMetaId} (h : m ∈ atomMetas ctx) : groupSorted registry ctx m = true := by
   unfold groupSorted closeUnderDefs
   simp [h]
@@ -381,6 +391,7 @@ theorem groupSorted_of_mem_atomMetas {registry : GRuleRegistry Sig} {ctx : Ctx S
 /-- **Where `rankedMoves` offers no move, the solution in a group offers none**: it is the
 second simplification tier, after the substitution (`simplificationMove?`). -/
 theorem groupSolveMove?_eq_none_of_rankedMoves {registry : GRuleRegistry Sig}
+    [RegistryCarrier registry]
     {D : CriteriaData Sig} {ctx : Ctx Sig} {memo : Memo Sig} {next : Supply}
     (h : rankedMoves registry D ctx memo next = []) : groupSolveMove? registry ctx next = none := by
   have hs := (AttackerMoves.rankedMoves_eq_nil h).1
@@ -525,6 +536,7 @@ accepts it, since `?y · t⁻¹` and `l · r⁻¹` are equal open terms in a com
 differs from the context where neither side of the equation is `?y`, or where a side that is `?y`
 has the other side mention `?y` (`?0 = ?0·?0`, solved by `?0 = one`), which `t` does not. -/
 theorem acceptedMoves_ne_nil_of_groupSolution {registry : GRuleRegistry Sig}
+    [RegistryCarrier registry]
     {D : CriteriaData Sig} {ctx : Ctx Sig} {memo : Memo Sig} {next : Supply}
     (hsearch : SearchFacts registry) (hL : registry.theory.ConstructionLaws)
     (hsh : Passes ShapeTest.scope ctx)
@@ -796,7 +808,7 @@ that does not mention it, over a carrier whose normal forms invent no name
 (`not_mem_metas_of_linearMove_root`).  That definition is not the equation where no side is an
 unsorted metavariable the other side does not mention (`hsides`): `?0 = inv(?0)`, whose root is
 `?0 = one`, has one. -/
-theorem acceptedMoves_ne_nil_of_linearMove {registry : GRuleRegistry Sig}
+theorem acceptedMoves_ne_nil_of_linearMove {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig} {ctx : Ctx Sig} {memo : Memo Sig} {next : Supply}
     (hsearch : SearchFacts registry) (hL : registry.theory.ConstructionLaws)
     (hK : registry.theory.NamesKept)

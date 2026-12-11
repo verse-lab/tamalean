@@ -49,7 +49,8 @@ tier solves every such position, whatever the path chased (`supplyMoves`). -/
 equations on their substituted sides, the negated orderings, the actions observed at a step,
 the premise positions without a supplier, and two atoms of an equation in a group, split into
 equal or apart (`groupAtomMoves`). -/
-@[expose] def completionMoves (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : Memo Sig) :
+@[expose] def completionMoves (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (ctx : Ctx Sig) (memo : Memo Sig) :
     List (Reduction Sig) :=
   resolvedEquationMoves registry ctx ++ notBeforeMoves ctx ++ stepActionMoves registry ctx
     ++ producerAtMoves ctx memo ++ groupAtomMoves registry ctx memo
@@ -90,7 +91,8 @@ whose criteria are not the built-in ones, the origin would close the case whose 
 is built from, and the attack would come from the leaf of the other case, which logs one `KU`
 twice with no merge, a longer trace that derives the name twice.  The reader reads no
 certificate for these goals but the instances of the context's nodes. -/
-@[expose] def actionMoves (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig) :
+@[expose] def actionMoves (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : CriteriaData Sig) (ctx : Ctx Sig) :
     List (Reduction Sig) :=
   let rc := readCtx ctx
   (SolvedForm.actionGoals registry
@@ -115,7 +117,8 @@ logging before `#s` (`loggedKUBefore?`, `solveAction`), as the search solves it
 (`positionMoves`); the same solution for the `In t` it places there; and, at a slot where the
 expansion records no rule, the origin of the `KU t` and of the `K t` of a sending step logged there
 (`solveAction`). -/
-@[expose] def explainKUMoves (registry : GRuleRegistry Sig) (ctx rc : Ctx Sig) (t : Sig.GTermPattern)
+@[expose] def explainKUMoves (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (ctx rc : Ctx Sig) (t : Sig.GTermPattern)
     (s : TimeMetaId) : List (Reduction Sig) :=
   (if ctx.hasPremise (.KU t) s then
       (let defs := ctxDefs registry.theory rc
@@ -158,7 +161,8 @@ do not defer, so these are the goals that they defer: a fact the path chased alr
 search does not track (`openPremises`), a `KU` that the search reads as trivial or concluded
 where the check does not, a `KD` in a state at no open position of a node, and a source table,
 whose entries the earlier tiers take instead. -/
-@[expose] def explainMoves (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig) :
+@[expose] def explainMoves (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : CriteriaData Sig) (ctx : Ctx Sig) :
     List (Reduction Sig) :=
   let rc := readCtx ctx
   let cert := ({} : SolvedForm.Certificate Sig).withNodes ctx
@@ -183,7 +187,8 @@ way, so the leaf can lack it.  For every variable of these goals, the search pro
 A received message has its sending step already, which the checker adds with the step that
 receives it (`withExploit`), with its `KU` logged before it.
 The search's last tier proposes these moves after every other move (`goalTiers`). -/
-@[expose] def provenanceMoves (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig) :
+@[expose] def provenanceMoves (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : CriteriaData Sig) (ctx : Ctx Sig) :
     List (Reduction Sig) :=
   let rc := readCtx ctx
   let v := SolvedForm.View.of registry rc (({} : SolvedForm.Certificate Sig).withNodes ctx)
@@ -258,7 +263,7 @@ variants (`variantEquationMoves`), the moves for a leaf that is not yet a trace
 (`completionMoves`), those on attacker facts no source abstracts (`rawAttackerMoves`), the chases
 past the bounds, and the generators of the last tier but its instance (`goalTiers`).  What a
 heuristic that ranks across tiers sees of them (`goalMovesAcross`). -/
-@[expose] def laterTierMoves (registry : GRuleRegistry Sig)
+@[expose] def laterTierMoves (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (D : CriteriaData Sig) (ctx : Ctx Sig) (memo : Memo Sig) (next : Supply) :
     List (Reduction Sig) :=
   variantEquationMoves registry ctx memo ++ completionMoves registry ctx memo
@@ -299,7 +304,8 @@ fact. -/
 
 /-- `actionMoves` with the context's expansion `rc` and the reader's view `v` of it, read once by
 the caller. -/
-@[expose] def actionMovesWith (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
+@[expose] def actionMovesWith (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : CriteriaData Sig)
     (ctx rc : Ctx Sig) (v : SolvedForm.View Sig) : List (Reduction Sig) :=
   (SolvedForm.actionGoals registry v rc).filterMap fun g => match g with
     | .foreignAction A s =>
@@ -308,7 +314,8 @@ the caller. -/
 
 /-- `explainMoves` with the context's expansion `rc`, the certificate `cert` of its nodes and the
 reader's view `v`, read once by the caller. -/
-@[expose] def explainMovesWith (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
+@[expose] def explainMovesWith (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : CriteriaData Sig)
     (ctx rc : Ctx Sig) (cert : SolvedForm.Certificate Sig) (v : SolvedForm.View Sig) :
     List (Reduction Sig) :=
   (SolvedForm.attackerGoals registry D v ctx cert).flatMap fun g => match g with
@@ -318,7 +325,8 @@ reader's view `v`, read once by the caller. -/
 
 /-- `provenanceMoves` with the context's expansion `rc` and the reader's view `v`, read once by the
 caller. -/
-@[expose] def provenanceMovesWith (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
+@[expose] def provenanceMovesWith (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : CriteriaData Sig)
     (ctx rc : Ctx Sig) (v : SolvedForm.View Sig) : List (Reduction Sig) :=
   let vars := (SolvedForm.orderGoals registry D v ctx (Resolved.of registry rc)).filterMap
     fun g => match g with
@@ -341,7 +349,7 @@ caller. -/
     if kind && carries P && !linked s l then some (Reduction.solvePremise s l) else none
 
 /-- **The later tiers' moves, each reading of the context once** (`laterTierMovesFast_eq`). -/
-@[expose] def laterTierMovesFast (registry : GRuleRegistry Sig)
+@[expose] def laterTierMovesFast (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (D : CriteriaData Sig) (ctx : Ctx Sig) (memo : Memo Sig) (next : Supply) :
     List (Reduction Sig) :=
   let facts := openPremises registry ctx
@@ -365,7 +373,7 @@ caller. -/
     ++ explainMovesWith registry D ctx rc cert v ++ provenanceMovesWith registry D ctx rc v
 
 /-- **The later tiers' moves, each reading of the context once, are the later tiers' moves.** -/
-theorem laterTierMovesFast_eq (registry : GRuleRegistry Sig)
+theorem laterTierMovesFast_eq (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (D : CriteriaData Sig) (ctx : Ctx Sig) (memo : Memo Sig) (next : Supply) :
     laterTierMovesFast registry D ctx memo next = laterTierMoves registry D ctx memo next := by
   simp only [laterTierMovesFast, laterTierMoves, rawMovesOf_eq,
@@ -386,7 +394,7 @@ which a caller that has it passes as `rc`).  Sound because every checker branch 
 
 /-- The cases of the eager collision move `r` at `ctx`, when the search takes it: the checker
 accepts it, and it adds a constraint the context does not hold. -/
-@[expose] def collisionCases (registry : GRuleRegistry Sig)
+@[expose] def collisionCases (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (D : CriteriaData Sig) (next : Supply) (ctx : Ctx Sig) (r : Reduction Sig)
     (rc : Ctx Sig := readCtx ctx) : Option (List (Supply × Ctx Sig)) :=
   match prunedCasesR registry D next ctx r with
@@ -398,14 +406,16 @@ accepts it, and it adds a constraint the context does not hold. -/
 whose cases it takes (`collisionCases`), asked kind by kind (`collisionKinds`), so that a kind is
 computed only where the earlier kinds have no such move.  It is the first such move of
 `collisionMoves` (`collisionMove?_eq`). -/
-@[expose] def collisionMove? (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
+@[expose] def collisionMove? (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : CriteriaData Sig)
     (next : Supply) (ctx : Ctx Sig) (rc : Ctx Sig := readCtx ctx) :
     Option (Reduction Sig × List (Supply × Ctx Sig)) :=
   (collisionKinds registry ctx next D.eagerSubstitution).findSome? fun k =>
     k.get.findSome? fun r => (collisionCases registry D next ctx r rc).map fun ctxs => (r, ctxs)
 
 /-- **Asked kind by kind, the collision is the first of all the eager collision moves.** -/
-theorem collisionMove?_eq (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
+theorem collisionMove?_eq (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : CriteriaData Sig)
     (next : Supply) (ctx : Ctx Sig) (rc : Ctx Sig) :
     collisionMove? registry D next ctx rc =
       (collisionMoves registry ctx next D.eagerSubstitution).findSome? fun r =>
@@ -419,7 +429,7 @@ theorem collisionMove?_eq (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
 
 /-- Apply each (single-case) move once, in order, keeping those the checker
 accepts with progress.  Returns the final context, with its supply, and the applied moves. -/
-@[expose] def applyPhase (registry : GRuleRegistry Sig)
+@[expose] def applyPhase (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (node : Supply × Ctx Sig)
     (moves : List (Reduction Sig)) : (Supply × Ctx Sig) × List (Reduction Sig) :=
   moves.foldl (init := (node, [])) fun (cur, acc) r =>
@@ -432,7 +442,7 @@ Used for observation rewriting: a chain `Running(?10,?8) → Running(?0,?8) →
 Running(?0,?1)` needs the once-rewritten observation as the next round's
 candidate.  Termination is structural (`fuel`); the rewrites themselves are
 oriented toward strictly lower metavariable ids, so a small fuel suffices. -/
-@[expose] def applyPhaseIter (registry : GRuleRegistry Sig)
+@[expose] def applyPhaseIter (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (gen : Ctx Sig → List (Reduction Sig)) :
     Nat → Supply × Ctx Sig → (Supply × Ctx Sig) × List (Reduction Sig)
   | 0, node => (node, [])
@@ -468,7 +478,7 @@ stopping at the first context the leaf closer discharges.  If the syntactic clos
 discharges it, branch pruning drops it and that reduce node carries **no** sub-plan (the
 checker infers the closure); otherwise it carries one explicit `.close` leaf.
 Kernel-reducible (structural). -/
-@[expose] def buildSuffixChain (registry : GRuleRegistry Sig) :
+@[expose] def buildSuffixChain (registry : GRuleRegistry Sig) [RegistryCarrier registry] :
     Supply → Ctx Sig → List (Reduction Sig) → Option (Plan Sig)
   | _, _, [] => none
   | next, ctx, r :: rest =>
@@ -510,7 +520,7 @@ the simplification tiers, else every goal move whose cases the checker gives wit
 /-- **The search accepts the move `r`** at `ctx`, whose supply is `next`, as it accepts the
 moves of the goal tiers and of the eager tier: the checker's cases over the traces the criteria
 keep, without those the syntactic closer closes (`prunedCasesR`), with progress, or none left. -/
-@[expose] def searchAccept (registry : GRuleRegistry Sig)
+@[expose] def searchAccept (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (D : CriteriaData Sig) (next : Supply) (ctx : Ctx Sig) (r : Reduction Sig) :
     Option (Reduction Sig × List (Supply × Ctx Sig)) :=
   match prunedCasesR registry D next ctx r with
@@ -527,7 +537,8 @@ structure GoalMove (Sig : GProtocolSignature) where
   run : Thunk (Option (Reduction Sig × List (Supply × Ctx Sig)))
 
 /-- The goal move `r`, whose cases are the search's acceptance (`searchAccept`). -/
-@[expose] def acceptedGoal (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (next : Supply)
+@[expose] def acceptedGoal (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : CriteriaData Sig) (next : Supply)
     (ctx : Ctx Sig) (r : Reduction Sig) : GoalMove Sig :=
   { move := r, run := Thunk.mk fun _ => searchAccept registry D next ctx r }
 
@@ -535,7 +546,8 @@ structure GoalMove (Sig : GProtocolSignature) where
 (`splitAtomsMoves`), each with the search's acceptance, and the binary splits (`splitEqMoves`),
 each taken only where no identification is: the search splits an equation fully resolved to
 nonces on all the ways to identify its nonces at once, or pairwise only where it cannot. -/
-@[expose] def splitGoals (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (next : Supply)
+@[expose] def splitGoals (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : CriteriaData Sig) (next : Supply)
     (ctx : Ctx Sig) : List (GoalMove Sig) :=
   let atoms := (splitAtomsMoves registry ctx).map (acceptedGoal registry D next ctx)
   atoms ++ (splitEqMoves registry ctx).map fun r =>
@@ -551,7 +563,8 @@ nonces on all the ways to identify its nonces at once, or pairwise only where it
 /-- The goal move of the instance past `reuseChainBound` (`saturationStep?` with
 `chainBound := false`), if there is one: its cases, which the checker gives without a progress
 test, as the saturation's. -/
-@[expose] def instGoal (registry : GRuleRegistry Sig) (next : Supply) (ctx : Ctx Sig) :
+@[expose] def instGoal (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (next : Supply) (ctx : Ctx Sig) :
     Option (Reduction Sig) → List (GoalMove Sig)
   | some r =>
       [{ move := r, run := Thunk.mk fun _ => (prunedCases registry next ctx r).map (r, ·) }]
@@ -565,7 +578,7 @@ symbol, the instance past
 `reuseChainBound`, and every move of the later tiers that is no chase, once each
 (`laterTierMoves`, each reading of the context once: `laterTierMovesFast`).  The heuristic
 orders them (`orderGoalMoves`). -/
-@[expose] def goalMovesAcross (registry : GRuleRegistry Sig)
+@[expose] def goalMovesAcross (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (D : CriteriaData Sig) (ctx : Ctx Sig) (memo : Memo Sig) (next : Supply) :
     List (GoalMove Sig) :=
   let chases := chaseMoves registry D ctx memo next
@@ -578,7 +591,7 @@ orders them (`orderGoalMoves`). -/
 /-- **The goal moves the search may take**: those of every goal tier whose cases the checker
 gives (`goalMovesAcross`), each with them.  What the completeness statements read
 (`acceptedMoves`), whatever the heuristic. -/
-@[expose] def acrossTierMoves (registry : GRuleRegistry Sig)
+@[expose] def acrossTierMoves (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (D : CriteriaData Sig) (ctx : Ctx Sig) (memo : Memo Sig) (next : Supply) :
     List (Reduction Sig × List (Supply × Ctx Sig)) :=
   (goalMovesAcross registry D ctx memo next).filterMap (·.run.get)
@@ -606,7 +619,7 @@ takes.  In this order:
 So no bound of the search withholds a move: past each bound, a later tier offers it.  Every move
 past a bound costs fuel (`Memo.freeStep`), so a path that keeps taking them ends when its fuel
 does.  The tiers hold the moves of `goalMovesAcross`, in another order. -/
-@[expose] def goalTiers (registry : GRuleRegistry Sig)
+@[expose] def goalTiers (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (D : CriteriaData Sig) (ctx : Ctx Sig) (memo : Memo Sig) (next : Supply) :
     List (Thunk (List (GoalMove Sig))) :=
   let acc := fun (rs : List (Reduction Sig)) => rs.map (acceptedGoal registry D next ctx)
@@ -635,7 +648,7 @@ first read, as `laterTierMovesFast` reads them for every tier at once: the open 
 open positions and the attacker facts' view (`rawView`), which three tiers read; the goals of the
 premise positions without a supplier, which two read; and the reader's view of the leaf, which
 the last three read. -/
-@[expose] def goalTiersFast (registry : GRuleRegistry Sig)
+@[expose] def goalTiersFast (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (D : CriteriaData Sig) (ctx : Ctx Sig) (memo : Memo Sig) (next : Supply) :
     List (Thunk (List (GoalMove Sig))) :=
   let acc := fun (rs : List (Reduction Sig)) => rs.map (acceptedGoal registry D next ctx)
@@ -668,14 +681,14 @@ the last three read. -/
     Thunk.mk fun _ => acc (provenanceMovesWith registry D ctx rc.get v.get)]
 
 /-- **The goal tiers, each reading of the context once, are the goal tiers.** -/
-theorem goalTiersFast_eq (registry : GRuleRegistry Sig)
+theorem goalTiersFast_eq (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (D : CriteriaData Sig) (ctx : Ctx Sig) (memo : Memo Sig) (next : Supply) :
     goalTiersFast registry D ctx memo next = goalTiers registry D ctx memo next := by
   simp only [goalTiersFast, goalTiers, Thunk.get, rawMovesOf_eq, producerMovesWith_eq (D := D)]
   rfl
 
 /-- **The move of the simplification tiers after the substitution's** (`simplificationMove?`). -/
-@[expose] def laterSimplificationMove? (registry : GRuleRegistry Sig)
+@[expose] def laterSimplificationMove? (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (D : CriteriaData Sig) (ctx : Ctx Sig) (memo : Memo Sig) (next : Supply) :
     Option (Reduction Sig × List (Supply × Ctx Sig)) :=
   -- an equation in a group with a metavariable of coefficient `1` or `-1`, solved, and
@@ -735,7 +748,7 @@ the criteria's data `D` enables (`eagerMoves`); then, before the first step, a m
 the goal's equations, and past it the decomposition of an equation between pairs that hides a
 definition (`equationMoves`); then an instance of a guarded universal (`saturationStep?`).  Each
 tier takes the first move it accepts, alone, as Tamarin's simplifier runs before its heuristic. -/
-@[expose] def simplificationMove? (registry : GRuleRegistry Sig)
+@[expose] def simplificationMove? (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (D : CriteriaData Sig) (ctx : Ctx Sig) (memo : Memo Sig) (next : Supply) :
     Option (Reduction Sig × List (Supply × Ctx Sig)) :=
   -- a definition of the context, substituted, first and alone: Tamarin's simplifier applies the
@@ -747,7 +760,7 @@ tier takes the first move it accepts, alone, as Tamarin's simplifier runs before
 /-- **The move of the simplification tiers, with the definitions a round takes after it**: where
 the substitution tier has the move, the definitions after the one it takes, in its order
 (`substitutionRound?`); else none.  The move is the simplification tiers' (`simplificationRound?_fst`). -/
-@[expose] def simplificationRound? (registry : GRuleRegistry Sig)
+@[expose] def simplificationRound? (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (D : CriteriaData Sig) (ctx : Ctx Sig) (memo : Memo Sig) (next : Supply) :
     Option ((Reduction Sig × List (Supply × Ctx Sig)) × List (TermMetaId × Sig.GTermPattern)) :=
   match substitutionRound? registry D ctx next with
@@ -755,7 +768,8 @@ the substitution tier has the move, the definitions after the one it takes, in i
   | none => (laterSimplificationMove? registry D ctx memo next).map (·, [])
 
 /-- **The round's first move is the move of the simplification tiers.** -/
-theorem simplificationRound?_fst (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
+theorem simplificationRound?_fst (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : CriteriaData Sig)
     (ctx : Ctx Sig) (memo : Memo Sig) (next : Supply) :
     (simplificationRound? registry D ctx memo next).map (·.1) =
       simplificationMove? registry D ctx memo next := by
@@ -773,7 +787,7 @@ theorem simplificationRound?_fst (registry : GRuleRegistry Sig) (D : CriteriaDat
 of the simplification tiers (`simplificationMove?`), alone, where one has a move; else every goal
 move whose cases the checker gives with progress (`acrossTierMoves`).  The search takes one of
 them, the first in its heuristic's order (`pickedMove?`). -/
-@[expose] def rankedMoves (registry : GRuleRegistry Sig)
+@[expose] def rankedMoves (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (D : CriteriaData Sig) (ctx : Ctx Sig) (memo : Memo Sig) (next : Supply := Supply.ofCtx ctx) :
     List (Reduction Sig × List (Supply × Ctx Sig)) :=
   match simplificationMove? registry D ctx memo next with
@@ -786,7 +800,7 @@ them, the first in its heuristic's order (`pickedMove?`). -/
 (`saturationMove?`, `groupSolveMove?`, and the splits by variants:
 `variantEquationMoves`, `kuSplit?`), so the filter drops nothing they propose; it is what the
 completeness statements read (`Search.SearchReachable.reached`). -/
-@[expose] def acceptedMoves (registry : GRuleRegistry Sig)
+@[expose] def acceptedMoves (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (D : CriteriaData Sig) (ctx : Ctx Sig) (memo : Memo Sig) (next : Supply := Supply.ofCtx ctx) :
     List (Reduction Sig × List (Supply × Ctx Sig)) :=
   (rankedMoves registry D ctx memo next).filter (·.1.dataChecked)
@@ -929,7 +943,8 @@ is `next`, on the path whose bookkeeping is `memo`, as a heuristic sees it, with
 data `D`: what it reads off the move and the leaf, and its cases, computed only where the
 heuristic reads them (`Candidate.cases`, `Candidate.rawCases`); whose heuristic may ask whether the
 move unifies a source case with its use (`Candidate.sourceCase`). -/
-def candidateOf (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (memo : Memo Sig)
+def candidateOf (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : CriteriaData Sig) (memo : Memo Sig)
     (ctx : Ctx Sig) (next : Supply) (r : Reduction Sig) (cases : Thunk Nat) (i : Nat) :
     Candidate Sig :=
   let view := moveGoalView ctx r
@@ -947,7 +962,8 @@ first read. -/
 /-- **The goal moves `gs` at the leaf `ctx`, in the heuristic's order**: sorted stably by the
 heuristic's keys, which it computes from what the moves are, not from their cases.  The search's
 own order (`Heuristic.searchOrder`) leaves them as they are. -/
-@[expose] def orderGoalMoves (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig)
+@[expose] def orderGoalMoves (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : CriteriaData Sig) (ctx : Ctx Sig)
     (memo : Memo Sig) (next : Supply) (gs : List (GoalMove Sig)) : List (GoalMove Sig) :=
   match D.heuristic.keys with
   | none => gs
@@ -966,7 +982,8 @@ own order (`Heuristic.searchOrder`) leaves them as they are. -/
 tiers (`Heuristic.acrossTiers`), one group, every goal move (`goalMovesAcross`), ranked; for one
 that keeps the tiers, each tier (`goalTiers`), ranked, the tiers in the search's own order, each
 computed where first read. -/
-@[expose] def goalGroups (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig)
+@[expose] def goalGroups (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : CriteriaData Sig) (ctx : Ctx Sig)
     (memo : Memo Sig) (next : Supply) : List (Thunk (List (GoalMove Sig))) :=
   if D.heuristic.acrossTiers then
     [Thunk.mk fun _ =>
@@ -993,7 +1010,7 @@ tiers, else the goal moves the search takes (`GoalMove.taken`), group by group, 
 heuristic's order (`goalGroups`), each move once: the moves of `acceptedMoves`, with the cases of
 each, the listing of `steps?` and `visualize`.  The search computes the first only
 (`pickedMove?`). -/
-def pickedMoves (registry : GRuleRegistry Sig)
+def pickedMoves (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (D : CriteriaData Sig) (ctx : Ctx Sig) (memo : Memo Sig) (next : Supply := Supply.ofCtx ctx) :
     List (Reduction Sig × List (Supply × Ctx Sig)) :=
   match simplificationMove? registry D ctx memo next with
@@ -1009,7 +1026,7 @@ up to the first whose cases the checker gives with progress, as Tamarin maps `ex
 over its ranked goals and takes the first that applies (`rankProofMethods`,
 `lib/theory/src/Theory/Constraint/Solver/ProofMethod.hs:523-545`).  A heuristic that keeps the
 tiers reaches a tier only where no earlier one has a move it takes. -/
-@[expose] def pickedMove? (registry : GRuleRegistry Sig)
+@[expose] def pickedMove? (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (D : CriteriaData Sig) (ctx : Ctx Sig) (memo : Memo Sig) (next : Supply := Supply.ofCtx ctx) :
     Option (Reduction Sig × List (Supply × Ctx Sig)) :=
   match simplificationMove? registry D ctx memo next with
@@ -1036,7 +1053,8 @@ taken twice on the context itself, the step after the last position on the conte
 nodes, the others on its expansion (`readCtx`); or the criteria's `k`-th forbidden pattern
 (`patternCloses`).  `false` for the comparison of an irreducible application's head, which is no
 disjunct of the search's test. -/
-def closerTest (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig) :
+def closerTest (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : CriteriaData Sig) (ctx : Ctx Sig) :
     NamedCloser → Bool
   | .syntactic =>
       closerFast registry.theory.freshSafe ctx.sourceView registry.theory.constructorStructural
@@ -1065,7 +1083,8 @@ def closerTest (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx 
 
 /-- **A disjunct of the search's leaf test that holds closes the leaf for the search**: its leaf
 test or a forbidden pattern of the criteria holds. -/
-theorem closerTest_sound {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {ctx : Ctx Sig}
+theorem closerTest_sound {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig} {ctx : Ctx Sig}
     {c : NamedCloser} (h : closerTest registry D ctx c = true) :
     (leafCloses registry ctx || patternCloses D ctx) = true := by
   cases c with
@@ -1083,7 +1102,8 @@ theorem closerTest_sound {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {
 that holds, in its order (`leafCloses`), then the first forbidden pattern of the criteria that
 matches (`patternCloses`); `none` where neither closes the leaf.  What the found plan keeps of
 each of its leaves (`FoundPlan.hints`). -/
-def leafCloser? (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig) :
+def leafCloser? (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : CriteriaData Sig) (ctx : Ctx Sig) :
     Option NamedCloser :=
   let whole := ctx
   let view := whole.sourceView
@@ -1111,7 +1131,8 @@ def leafCloser? (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx
 
 /-- **The leaf is still closed by the closer `h` that closed it in the found plan**: that closer's
 test, and no other; `false` where the closer is not known. -/
-@[inline] def sameCloserCloses (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
+@[inline] def sameCloserCloses (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : CriteriaData Sig)
     (h : Option NamedCloser) (ctx : Ctx Sig) : Bool :=
   match h with
   | some c => closerTest registry D ctx c
@@ -1119,7 +1140,8 @@ test, and no other; `false` where the closer is not known. -/
 
 /-- **A leaf the same closer closes is closed for the search**: its leaf test or a forbidden
 pattern of the criteria holds (`closerTest_sound`). -/
-theorem sameCloserCloses_sound {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem sameCloserCloses_sound {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     {h : Option NamedCloser} {ctx : Ctx Sig} (hc : sameCloserCloses registry D h ctx = true) :
     (leafCloses registry ctx || patternCloses D ctx) = true := by
   cases h with
@@ -1142,7 +1164,7 @@ mutual
 the plan's order: the closer of each leaf (`leafCloser?`), at the context the search's judgement
 gives it (`prunedCasesR`), for the leaf the search closed at once and for the leaves of the
 closing suffix's plan; `none` for each leaf below a step whose cases are not the plan's. -/
-def planHints (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+def planHints (registry : GRuleRegistry Sig) [RegistryCarrier registry] [RegistryEvidence registry]
     (D : CriteriaData Sig) (next : Supply) (ctx : Ctx Sig) : Plan Sig → List (Option NamedCloser)
   | .close _ => [leafCloser? registry D ctx]
   | .reduce r cases =>
@@ -1152,7 +1174,8 @@ def planHints (registry : GRuleRegistry Sig) [RegistryEvidence registry]
           else List.replicate (planLeavesList cases) none
       | none => List.replicate (planLeavesList cases) none
 /-- Companion of `planHints`: the plans of the cases, each at its case. -/
-def planHintsList (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+def planHintsList (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     (D : CriteriaData Sig) : List (Supply × Ctx Sig) → List (Plan Sig) → List (Option NamedCloser)
   | c :: cs, p :: ps => planHints registry D c.1 c.2 p ++ planHintsList registry D cs ps
   | _, ps => List.replicate (planLeavesList ps) none
@@ -1190,26 +1213,30 @@ structure FoundPlan (Sig : GProtocolSignature) where
 at once, whose closers it has not read yet, has them read at the case (`planHints`); the chain
 and the plan stay as they are.  Only settling reads the closers, so a search that does not settle
 (`CriteriaData.settle`) reads none. -/
-@[expose] def FoundPlan.withHints (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
+@[expose] def FoundPlan.withHints (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : CriteriaData Sig)
     (c : Supply × Ctx Sig) (p : FoundPlan Sig) : FoundPlan Sig :=
   match p.hints with
   | some _ => p
   | none => if D.settle then { p with hints := some (planHints registry D c.1 c.2 p.below) } else p
 
 /-- Reading the closers keeps the chain. -/
-@[simp] theorem FoundPlan.withHints_chain (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
+@[simp] theorem FoundPlan.withHints_chain (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : CriteriaData Sig)
     (c : Supply × Ctx Sig) (p : FoundPlan Sig) : (p.withHints registry D c).chain = p.chain := by
   unfold FoundPlan.withHints
   split <;> (try split) <;> rfl
 
 /-- Reading the closers keeps the plan below the chain. -/
-@[simp] theorem FoundPlan.withHints_below (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
+@[simp] theorem FoundPlan.withHints_below (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : CriteriaData Sig)
     (c : Supply × Ctx Sig) (p : FoundPlan Sig) : (p.withHints registry D c).below = p.below := by
   unfold FoundPlan.withHints
   split <;> (try split) <;> rfl
 
 /-- Reading the closers keeps the plan. -/
-theorem FoundPlan.withHints_toPlan (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
+theorem FoundPlan.withHints_toPlan (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : CriteriaData Sig)
     (c : Supply × Ctx Sig) (p : FoundPlan Sig) : (p.withHints registry D c).toPlan = p.toPlan := by
   unfold FoundPlan.withHints
   split <;> (try split) <;> rfl
@@ -1298,7 +1325,7 @@ such steps in a row (`Memo.freeRun`). -/
 records (`Memo.update`), and the run of steps that cost no fuel, which the move extends where it
 costs none and ends where it costs some (`Memo.freeStep`).  The search takes it, and so does
 `SearchReachable`, each case with its own equations added (`Memo.atCase`). -/
-@[expose] def Memo.step (registry : GRuleRegistry Sig)
+@[expose] def Memo.step (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (D : CriteriaData Sig) (ctx : Ctx Sig) (memo : Memo Sig) (r : Reduction Sig) (next : Supply) :
     Memo Sig :=
   { Memo.update registry D ctx memo r next with
@@ -1317,7 +1344,7 @@ of fuel. -/
 /-- **Each step of the search goes down**, in its fuel, and else in what is left of its run of
 steps that cost no fuel (`freeRunBound`): the measure the search is a total function by, the
 first two of four (the drivers order a step's cases by the last two). -/
-theorem Memo.step_lt {registry : GRuleRegistry Sig}
+theorem Memo.step_lt {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig} {ctx : Ctx Sig} {memo : Memo Sig} {r : Reduction Sig} {next : Supply} {fuel fuel' : Nat}
     (h : fuelAfter (memo.freeStep ctx r) fuel = some fuel') (c c' d d' : Nat) :
     Prod.Lex (· < ·) (Prod.Lex (· < ·) (Prod.Lex (· < ·) (· < ·)))
@@ -1459,7 +1486,7 @@ checker only accepts more with more constraints), so that pass would find nothin
 and repeating it after each drop made the cost grow with every dropped step.
 (`synthPlanE` applies `dropStep` at every node; a suffix chain is assembled by
 `buildSuffixChain` and needs this.) -/
-partial def minimizeChain (registry : GRuleRegistry Sig)
+partial def minimizeChain (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (next : Supply) (ctx : Ctx Sig) :
     Plan Sig → Plan Sig
   | .reduce r [sub] =>
@@ -1476,7 +1503,7 @@ whose steps' data apply no destructor, have no public name with a prime and have
 application at its symbol's arity (`Plan.dataPasses`, each test on its own), as those of the moves
 the search takes do, the second where the context has no such name.  The test by which a minimised plan is kept (`tryCloseSuffixMin`,
 `dropStep`), so that the minimisation needs no proof. -/
-@[expose] def planKept (registry : GRuleRegistry Sig)
+@[expose] def planKept (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (D : CriteriaData Sig) (next : Supply) (ctx : Ctx Sig) (p : Plan Sig) : Bool :=
   planChecksR registry D next ctx p && p.dataPasses .noDestructor &&
     p.dataPasses (.concrete GTerm.unprimed) && p.dataPasses .wellFormed
@@ -1485,7 +1512,7 @@ the search takes do, the second where the context has no such name.  The test by
 not close the leaf, the leaf closed where it closes without a move, and else the chain it builds,
 minimised (`minimizeChain`), and then as built.  Untrusted: `tryCloseSuffixMin` keeps the first
 the search keeps (`planKept`). -/
-@[expose] def suffixCandidates (registry : GRuleRegistry Sig)
+@[expose] def suffixCandidates (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (next : Supply) (ctx : Ctx Sig) (substituted : Bool := false) : List (Plan Sig) :=
   -- the closing suffix is the same over every trace and over non-redundant traces
   let (n0, ms0) := applyPhase registry (next, ctx)
@@ -1515,7 +1542,8 @@ slot `s` with a node of the construction rule of a symbol the criteria's data na
 to the arrangement of AC factors), whose normal-form condition the context does not have yet
 (`Checker.constructionNormalAt?`).  None over a carrier without a table of variants and without
 a group, where the checker refuses the reduction. -/
-@[expose] def constructionNormalMoves (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
+@[expose] def constructionNormalMoves (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : CriteriaData Sig)
     (ctx : Ctx Sig) : List (Reduction Sig) :=
   if (D.constructionNormal.isEmpty && D.constructionNormalAC.isEmpty)
     || (registry.theory.variants.isEmpty && registry.theory.groups.isEmpty) then [] else
@@ -1537,7 +1565,7 @@ node that would conclude `KU(exp(?0, ?1))`, say.  A node at the head of a table'
 pattern (`exp`) that `solveAction` or `solvePremise` inserts has its condition from the insertion
 (`Checker.withConstructionNormal`), so the marks here are at the other symbols the data name, and
 at a node such a head that another reduction placed. -/
-@[expose] def constructionNormalCandidates (registry : GRuleRegistry Sig)
+@[expose] def constructionNormalCandidates (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (D : CriteriaData Sig) (next : Supply) (ctx : Ctx Sig) : List (Plan Sig) :=
   (constructionNormalMoves registry D ctx).filterMap fun r =>
     match checkReductionFromR registry D next ctx r with
@@ -1553,7 +1581,7 @@ construction node irreducible (`constructionNormalCandidates`).  So the minimisa
 proof, and stays untrusted: a minimised chain the test refuses gives way to the chain as built,
 and the plan is one the test accepts by construction (`tryCloseSuffixMin_kept`).  `D` also says
 whether the context's definitions are substituted (`CriteriaData.eagerSubstitution`). -/
-@[expose] def tryCloseSuffixMin (registry : GRuleRegistry Sig)
+@[expose] def tryCloseSuffixMin (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (D : CriteriaData Sig) (next : Supply) (ctx : Ctx Sig) : Option (Plan Sig) :=
   match (suffixCandidates registry next ctx D.eagerSubstitution).find?
       (planKept registry D next ctx) with
@@ -1563,7 +1591,7 @@ whether the context's definitions are substituted (`CriteriaData.eagerSubstituti
 
 /-- **The closing suffix's plan is one the checker accepts** at the context, over the traces the
 criteria keep, and its steps' data apply no destructor: it is chosen by that test. -/
-theorem tryCloseSuffixMin_kept {registry : GRuleRegistry Sig}
+theorem tryCloseSuffixMin_kept {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig} {next : Supply}
     {ctx : Ctx Sig} {p : Plan Sig} (h : tryCloseSuffixMin registry D next ctx = some p) :
     planKept registry D next ctx p = true := by
@@ -1578,7 +1606,7 @@ theorem tryCloseSuffixMin_kept {registry : GRuleRegistry Sig}
 `next`: each reduction `injectiveEdges` and `injectiveMonos` propose, with each case the checker
 leaves closed (the
 syntactic closer prunes the others, `prunedCasesR`, as the checker does). -/
-@[expose] def injectivePlans (registry : GRuleRegistry Sig)
+@[expose] def injectivePlans (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (D : CriteriaData Sig) (next : Supply) (ctx : Ctx Sig) : List (Plan Sig) :=
   (injectiveEdges registry ctx ++ injectiveMonos registry ctx).filterMap fun r =>
     (prunedCasesR registry D next ctx r).map fun cs => Plan.reduce r (cs.map fun _ => .close .contra)
@@ -1596,7 +1624,7 @@ as Tamarin's simplifier merges the steps that take one fresh name (`enforceNodeU
 `lib/theory/src/Theory/Constraint/Solver/Simplify.hs:179`) before its next step asks
 (`isFinished`).  Once the step took the collisions, the chain closed no leaf of the test suite or
 the examples (measured 2026-12-07). -/
-@[expose] def closingSuffix (registry : GRuleRegistry Sig)
+@[expose] def closingSuffix (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (D : CriteriaData Sig) (next : Supply) (ctx : Ctx Sig) : Option (Plan Sig) :=
   match (injectivePlans registry D next ctx).find? (planKept registry D next ctx) with
   | some p => some p
@@ -1605,7 +1633,7 @@ the examples (measured 2026-12-07). -/
 
 /-- **The search's closing suffix gives a plan the checker accepts** at the context, over the traces
 the criteria keep, whose steps' data apply no destructor: it is chosen by that test. -/
-theorem closingSuffix_kept {registry : GRuleRegistry Sig}
+theorem closingSuffix_kept {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig} {next : Supply}
     {ctx : Ctx Sig} {p : Plan Sig} (h : closingSuffix registry D next ctx = some p) :
     planKept registry D next ctx p = true := by
@@ -1695,14 +1723,16 @@ def respellReduction (x : TermMetaId) (t : Sig.GTermPattern) : Reduction Sig →
 
 /-- The reduction `r`, a substitution named where the context `ctx` has its equation, which a
 context without an earlier step may have elsewhere. -/
-@[expose] def substituteHere (registry : GRuleRegistry Sig) (ctx : Ctx Sig) :
+@[expose] def substituteHere (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (ctx : Ctx Sig) :
     Reduction Sig → Reduction Sig
   | .substitute y u _ => .substitute y u (substitutePos registry.theory ctx y u)
   | r => r
 
 /-- The cases of `r` at `ctx`, whose supply is `next`, as the search takes them
 (`prunedCasesR`), with `r`, where they are `n`. -/
-@[expose] def casesOfLength (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+@[expose] def casesOfLength (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     (D : CriteriaData Sig) (next : Supply) (ctx : Ctx Sig) (n : Nat) (r : Reduction Sig) :
     Option (Reduction Sig × List (Supply × Ctx Sig)) :=
   match prunedCasesR registry D next ctx r with
@@ -1713,7 +1743,8 @@ context without an earlier step may have elsewhere. -/
 substitution: the step `r` as the plan has it, and else with `t` spelled `?x`
 (`respellReduction`), each named where `ctx` has its equations (`substituteHere`); with its
 cases at `ctx`, where they are `n`, as many as the plan has sub-plans. -/
-@[expose] def respellStep (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+@[expose] def respellStep (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     (D : CriteriaData Sig) (x : TermMetaId) (t : Sig.GTermPattern) (next : Supply)
     (ctx : Ctx Sig) (r : Reduction Sig) (n : Nat) :
     Option (Reduction Sig × List (Supply × Ctx Sig)) :=
@@ -1730,7 +1761,8 @@ as it is.  Below a substitution `substitute y u` that the plan keeps, `t` is spe
 replaced too.  Each step is taken at its context with the cases the search's judgement reads
 (`prunedCasesR`), so a plan returned is one that judgement accepts at `ctx` (`respell_checks`,
 in `Core/Search/CertifyData.lean`). -/
-@[expose] def respell (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+@[expose] def respell (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     (D : CriteriaData Sig) (x : TermMetaId)
     (t : Sig.GTermPattern) (next : Supply) (ctx : Ctx Sig) : Plan Sig → Option (Plan Sig)
   | .close c => if leafCloses registry ctx || patternCloses D ctx then some (.close c) else none
@@ -1743,7 +1775,8 @@ in `Core/Search/CertifyData.lean`). -/
             | _ => t
           (respellList registry D x t' ctxs cases).map (.reduce r' ·)
 /-- Companion of `respell`. -/
-@[expose] def respellList (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+@[expose] def respellList (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     (D : CriteriaData Sig) (x : TermMetaId) (t : Sig.GTermPattern) :
     List (Supply × Ctx Sig) → List (Plan Sig) → Option (List (Plan Sig))
   | [], [] => some []
@@ -1773,7 +1806,7 @@ step with the cases that test reads, so that a plan it returns is one the test a
 (`respell_checks`); the respelled plan is kept where its steps' data apply no destructor too
 (`dataKept`): so every plan `dropStep` returns in place of its argument is one the search keeps
 (`planKept`, `dropStep_kept`), and the minimisation, `respell` too, stays untrusted. -/
-@[expose] def dropStep (registry : GRuleRegistry Sig)
+@[expose] def dropStep (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (D : CriteriaData Sig) (next : Supply) (ctx : Ctx Sig) : Plan Sig → Plan Sig
   -- a substitution is dropped when the plan below it checks without it, its steps spelled as
   -- before the substitution where they have to be (`respell`); the walk that respells it is
@@ -1865,7 +1898,8 @@ metavariable, then the next one's too, and so on: the spellings `respell` reache
 the substitutions one at a time, from the innermost (`respellReduction`).  The step as the plan
 has it is tried first, and in most nodes it is taken; a spelling the same as the one before is not
 tried again (`respellings`). -/
-@[expose] def pendingStep (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+@[expose] def pendingStep (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     (D : CriteriaData Sig) (pend : List (TermMetaId × Sig.GTermPattern)) (next : Supply)
     (ctx : Ctx Sig) (r : Reduction Sig) (n : Nat) :
     Option (Reduction Sig × List (Supply × Ctx Sig)) :=
@@ -1897,7 +1931,8 @@ draft has sub-drafts (`pendingStep`), each leaf closed by the closer that closed
 plan (`sameCloserCloses`).  `none` where a step is taken in no
 spelling, or a leaf does not close.  So a plan it returns is one that judgement
 accepts at `ctx` (`draftWalk_checks`, in `Core/Search/CertifyData.lean`). -/
-@[expose] def draftWalk (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+@[expose] def draftWalk (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     (D : CriteriaData Sig) (pend : List (TermMetaId × Sig.GTermPattern)) (next : Supply)
     (ctx : Ctx Sig) : DraftPlan Sig → Option (Plan Sig)
   | .left r sub => draftWalk registry D (leftPend r pend) next ctx sub
@@ -1908,7 +1943,8 @@ accepts at `ctx` (`draftWalk_checks`, in `Core/Search/CertifyData.lean`). -/
       | some (r', ctxs) =>
           (draftWalkList registry D (pendingAfter r' pend) ctxs cases).map (.reduce r' ·)
 /-- Companion of `draftWalk`: the sub-drafts, each at its case. -/
-@[expose] def draftWalkList (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+@[expose] def draftWalkList (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     (D : CriteriaData Sig) (pend : List (TermMetaId × Sig.GTermPattern)) :
     List (Supply × Ctx Sig) → List (DraftPlan Sig) → Option (List (Plan Sig))
   | [], [] => some []
@@ -1928,7 +1964,8 @@ nearly always, at the first step below that needs it; one that drops it walks th
 below.  Every step it takes counts, a substitution too: in a chain of thirty one-case steps, most
 of them substitutions, a probe that passed over the substitutions walked the chain below it,
 every probe of the chain. -/
-@[expose] def draftProbe (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+@[expose] def draftProbe (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     (D : CriteriaData Sig) (pend : List (TermMetaId × Sig.GTermPattern)) (b : Nat)
     (next : Supply) (ctx : Ctx Sig) : DraftPlan Sig → Option Nat
   | .left r sub => draftProbe registry D (leftPend r pend) b next ctx sub
@@ -1941,7 +1978,8 @@ every probe of the chain. -/
       | none => none
       | some (r', ctxs) => draftProbeList registry D (pendingAfter r' pend) (b - 1) ctxs cases
 /-- Companion of `draftProbe`: the sub-drafts in turn, each with what the earlier ones left. -/
-@[expose] def draftProbeList (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+@[expose] def draftProbeList (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     (D : CriteriaData Sig) (pend : List (TermMetaId × Sig.GTermPattern)) (b : Nat) :
     List (Supply × Ctx Sig) → List (DraftPlan Sig) → Option Nat
   | [], [] => some b
@@ -1969,7 +2007,8 @@ the case of the step above for the others, as the search handed them up): left o
 the probe of the draft below it, without it, finds no failure in its first nodes (`draftProbe`),
 as `dropStep` drops it where the walk of the whole plan below finds none; taken where it finds
 one, as `dropStep` keeps it. -/
-@[expose] def chainProbed (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (next : Supply)
+@[expose] def chainProbed (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : CriteriaData Sig) (next : Supply)
     (ctx : Ctx Sig) : List (Reduction Sig × (Supply × Ctx Sig)) → DraftPlan Sig →
       List (Reduction Sig × Bool)
   | [], _ => []
@@ -2002,7 +2041,8 @@ context `ctx` where its first step stands, the outermost first: each step the wa
 again, with as many cases, in the case the way goes on in; each step it left out, taken where
 `keep` is set, and else left out again.  Where the way ends, what the walk has there; `none` where
 a step is refused. -/
-@[expose] def retrace (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+@[expose] def retrace (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     (D : CriteriaData Sig) (keep : Bool) :
     List (TermMetaId × Sig.GTermPattern) → Supply → Ctx Sig → List (WalkFrame Sig) →
       Option (List (TermMetaId × Sig.GTermPattern) × Supply × Ctx Sig)
@@ -2023,7 +2063,8 @@ a step is refused. -/
 
 /-- **The walk's failure is mended** where the walk has `pend`, `next` and `ctx`: the step is
 taken there, or the leaf closes there. -/
-@[expose] def stopMended (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+@[expose] def stopMended (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     (D : CriteriaData Sig) (pend : List (TermMetaId × Sig.GTermPattern)) (next : Supply)
     (ctx : Ctx Sig) : WalkStop Sig → Bool
   | .step r n => (pendingStep registry D pend next ctx r n).isSome
@@ -2033,7 +2074,8 @@ taken there, or the leaf closes there. -/
 innermost first): taken where it stands, then the way below it walked again (`retrace`), the
 steps left out below it taken too where `keep` is set; the failure is mended where the way ends
 (`stopMended`). -/
-@[expose] def mendedAt (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+@[expose] def mendedAt (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     (D : CriteriaData Sig) (trail : List (WalkFrame Sig)) (stop : WalkStop Sig) (keep : Bool)
     (i : Nat) : Bool :=
   match trail[i]? with
@@ -2064,7 +2106,8 @@ where
 `trail` (the innermost first), by its depth, the number of steps above it on the way: the first of
 the three deepest whose taking mends the failure (`mendedAt`); else the deepest from which taking
 every step left out mends it, found by bisection (`bisect`); `none` where none does. -/
-@[expose] def blame (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+@[expose] def blame (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     (D : CriteriaData Sig) (trail : List (WalkFrame Sig)) (stop : WalkStop Sig) : Option Nat :=
   let lefts := (List.range trail.length).filter fun i => match trail[i]? with
     | some (.left ..) => true
@@ -2080,7 +2123,8 @@ way `trail` (the innermost first) and the substitutions left out `pend` (the inn
 each step taken in the first spelling the context takes with as many cases (`pendingStep`), and
 the walk at each of its cases; each leaf closed by the search's test.  Where a step is refused,
 or a leaf does not close, the failure, with the step of the chain it needs (`blame`). -/
-@[expose] def fixedWalk (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+@[expose] def fixedWalk (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     (D : CriteriaData Sig) (trail : List (WalkFrame Sig))
     (pend : List (TermMetaId × Sig.GTermPattern)) (next : Supply) (ctx : Ctx Sig) :
     DraftPlan Sig → Except (Option Nat) (Plan Sig)
@@ -2097,7 +2141,8 @@ or a leaf does not close, the failure, with the step of the chain it needs (`bla
             (.reduce r' ·)
 /-- Companion of `fixedWalk`: the plans of the cases of the step `r` with `n` cases, each at its
 case, from the `k`-th. -/
-@[expose] def fixedWalkList (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+@[expose] def fixedWalkList (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     (D : CriteriaData Sig) (trail : List (WalkFrame Sig))
     (pend : List (TermMetaId × Sig.GTermPattern)) (r : Reduction Sig) (n k : Nat) :
     List (Supply × Ctx Sig) → List (DraftPlan Sig) → Except (Option Nat) (List (Plan Sig))
@@ -2118,7 +2163,8 @@ out for want of it, as a probe that ends before the failure misses it (the failu
 the step's depth, the length of the way above it), the step is taken, and the walk goes on below it
 again.  Below the chain, the plan is walked (`fixedWalk`).  A failure that needs a step above is
 handed up, with its depth. -/
-@[expose] def chainWalk (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+@[expose] def chainWalk (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     (D : CriteriaData Sig) (below : DraftPlan Sig) (trail : List (WalkFrame Sig))
     (pend : List (TermMetaId × Sig.GTermPattern)) (next : Supply) (ctx : Ctx Sig) :
     List (Reduction Sig × Bool) → Except (Option Nat) (Plan Sig)
@@ -2149,7 +2195,8 @@ bottom, as `dropStep` tests it: the plan below it, settled, walked without it (`
 leaf closed by the closer that closed it in the found plan, `hints` in the plan's order
 (`sameCloserCloses`), as the other walks close it.  What the search did before it settled a chain
 with one walk. -/
-@[expose] def chainSteps (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
+@[expose] def chainSteps (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : CriteriaData Sig)
     (hints : List (Option NamedCloser)) (next : Supply) (ctx : Ctx Sig) :
     List (Reduction Sig) → Plan Sig → Plan Sig
   | [], below => below
@@ -2171,7 +2218,8 @@ where the probes leave no step out, and else the chain without those the probes 
 once from `ctx`, a step the walk fails for want of taken where it fails (`chainWalk`); else each
 step tested on its own (`chainSteps`).  A plan it returns is one the search keeps where
 the found plan is (`settleChain_kept`, in `Core/Search/CertifyData.lean`). -/
-@[expose] def settleChain (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (next : Supply)
+@[expose] def settleChain (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : CriteriaData Sig) (next : Supply)
     (ctx : Ctx Sig) (p : FoundPlan Sig) : Plan Sig :=
   -- a search that does not settle (`CriteriaData.settle`) keeps every step of the chain
   if !D.settle then p.toPlan else
@@ -2192,7 +2240,8 @@ the found plan is (`settleChain_kept`, in `Core/Search/CertifyData.lean`). -/
           | .error _ => chainSteps registry D (p.hints.getD []) next ctx (r :: rs) p.below
 
 /-- `settleChain` on each found plan, at its case. -/
-@[expose] def settleChains (registry : GRuleRegistry Sig) (D : CriteriaData Sig) :
+@[expose] def settleChains (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : CriteriaData Sig) :
     List (Supply × Ctx Sig) → List (FoundPlan Sig) → List (Plan Sig)
   | c :: cs, p :: ps => settleChain registry D c.1 c.2 p :: settleChains registry D cs ps
   | [], ps => ps.map FoundPlan.toPlan
@@ -2205,7 +2254,8 @@ number of cases, the chain at the top of each case is settled at its case (`sett
 the step stands below the chain above it.  A plan the search closed at once has the closers of its
 leaves read at its case first (`FoundPlan.withHints`), and the step's plan keeps those of its
 cases, in order: settling keeps every leaf. -/
-@[expose] def foundStep (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (r : Reduction Sig) :
+@[expose] def foundStep (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : CriteriaData Sig) (r : Reduction Sig) :
     List (Supply × Ctx Sig) → List (FoundPlan Sig) → FoundPlan Sig
   | [c], [sub] =>
       let sub := sub.withHints registry D c
@@ -2226,7 +2276,8 @@ alone).  A search that succeeds leaves no open leaf, so the budget changes no pl
 /-- The move works on an attacker fact no source abstracts, by the rules or by a chain
 (`rawAttackerMoves`, `chainMoves`), at `ctx` whose supply is `next`: the origin of a logged `KU`
 at a slot without a rule, where no source of the data `D` solves it (`sourceApplies`), is one. -/
-def rawMove (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig)
+def rawMove (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : CriteriaData Sig) (ctx : Ctx Sig)
     (next : Supply) : Reduction Sig → Bool
   | .solveAction s (.KU t) =>
       !hasRuleAt ctx s && !sourceApplies registry D next ctx s t
@@ -2276,7 +2327,7 @@ instances, then a construction node marked irreducible whose one case the leaf t
 (`closingSuffix`).  Tamarin's `contradictions`
 (`lib/theory/src/Theory/Constraint/Solver/Contradictions.hs:93`), which its step asks first
 (`isFinished`, `lib/theory/src/Theory/Constraint/Solver/ProofMethod.hs:508`). -/
-@[expose] def contradiction? (registry : GRuleRegistry Sig)
+@[expose] def contradiction? (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (D : CriteriaData Sig) (next : Supply) (ctx : Ctx Sig) : Option (Plan Sig) :=
   -- the leaf closer reads the expansion, which it computes, and the nodes; a pattern is given
   -- the context, with its nodes
@@ -2288,7 +2339,7 @@ finds a contradiction (`contradiction?`); or it takes the move it picks among th
 `acceptedMoves` (`pickedMove?`); or it has none.  The search asks the same at every state it
 reaches (`Step.lean`: `decideStep`, `decideStep_toStep`), and its model reads it
 (`SearchReachable`, `searchStep_eq_move`). -/
-@[expose] def searchStep (registry : GRuleRegistry Sig)
+@[expose] def searchStep (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (D : CriteriaData Sig) (next : Supply) (ctx : Ctx Sig) (memo : Memo Sig) : SearchStep Sig :=
   match contradiction? registry D next ctx with
   | some plan => .closes plan
@@ -2313,7 +2364,7 @@ subtree that closes below a step whose other case fails costs no minimisation.  
 succeeds asks for its plan once, at its root (`synthPlanE`), and so minimises every chain of
 one-case steps as the search found it, the chains of each case first, and settles the chain at
 its root (`settleChain`). -/
-@[expose] def stepResult (registry : GRuleRegistry Sig)
+@[expose] def stepResult (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (D : CriteriaData Sig) (next : Supply) (ctx : Ctx Sig) (r : Reduction Sig)
     (cases : List (Supply × Ctx Sig))
     (results : List (Except (List (OpenLeaf Sig)) (Thunk (FoundPlan Sig)))) :
@@ -2337,7 +2388,7 @@ in `SearchGoals` (`nodeStep`, `outlineData`, `certifyData`). -/
 
 /-- The plan that closes the leaf `ctx`, whose supply is `next`, at once, if there is one: the
 checker's leaf closer, or else the closing suffix, chosen with the criteria's data `D`. -/
-@[expose] def closingPlan? (registry : GRuleRegistry Sig)
+@[expose] def closingPlan? (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (D : CriteriaData Sig) (next : Supply) (ctx : Ctx Sig) : Option (Plan Sig) :=
   if leafCloses registry ctx then some (.close .contra)
   else tryCloseSuffixMin registry D next ctx
@@ -2364,7 +2415,7 @@ def Outline.allClosed : List (Outline Sig) → Option (List (Plan Sig))
 move by the rules or a chain: once it is spent, a later case is left stuck, unexplored, for the
 step tactics to continue from by hand.  Returns what is left of the budget.  Every node, the
 unexplored ones too, starts from its context's ceilings, as in `outline`. -/
-@[expose] def outlineB (registry : GRuleRegistry Sig)
+@[expose] def outlineB (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (D : CriteriaData Sig) (outer : Option Nat)
     (fuel : Nat) (ctx : Ctx Sig) (memo : Memo Sig) : Outline Sig × Option Nat :=
     let spend := outer.map (· - 1)
@@ -2423,7 +2474,7 @@ every node of an outline starts from its context's ceilings, and a node whose ca
 becomes one plan only where each case's supply, as the plan checker will carry it, is the case's
 ceilings, from which the case's plan was found: that is so unless the step dropped the last
 occurrence of a name.  Otherwise the node stays a step, and its cases are checked one by one. -/
-@[expose] def outline (registry : GRuleRegistry Sig)
+@[expose] def outline (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (D : CriteriaData Sig) :
     Nat → Ctx Sig → Memo Sig → Outline Sig
   | fuel, ctx, memo => (outlineB registry D none fuel ctx memo).1

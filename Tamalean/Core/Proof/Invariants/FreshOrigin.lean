@@ -68,7 +68,8 @@ theorem FreshOriginGoal.of_consumes {dt : GDetailedTrace Sig} {n p r : Nat} (hrp
 step `r < p` yields the goal at `p`, given that every term containing `~n` known before `p`
 does (the induction hypothesis, `Below`).  It holds of every registry that builds its
 conclusions from what its premises keep (`freshOriginOut_of_bound`). -/
-def FreshOriginOut (registry : GRuleRegistry Sig) (ps : List (GLawfulProtocolRule Sig))
+def FreshOriginOut (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (ps : List (GLawfulProtocolRule Sig))
     (dt : GDetailedTrace Sig) (n : Nat) : Prop :=
   ∀ p, Below registry dt (fun T => (GTerm.fresh n).IsSubterm T) (FreshOriginGoal dt n) p →
     ∀ r (hr : r < dt.length), r < p →
@@ -79,7 +80,7 @@ def FreshOriginOut (registry : GRuleRegistry Sig) (ps : List (GLawfulProtocolRul
 
 section FreshOrigin
 
-variable {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry] {dt : GDetailedTrace Sig}
   (htr : registry.DetailedTraces dt) (hb : registry.argwiseBoundB = true)
   (hnfs : NormFreshSubterm registry.theory.normTerm) (n : Nat)
 

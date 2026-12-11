@@ -35,7 +35,8 @@ theorem GFactPattern.isPersistent_evalT (T : GTheory Sig) (F : GFactPattern Sig)
 /-- **A conclusion `linearConclusionAt` names is linear**: the node at the slot has a linear
 conclusion pattern there, and the step's conclusion is an evaluation of the rule's pattern, which
 the node's is an instance of. -/
-theorem linearConclusionAt_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
+theorem linearConclusionAt_sound (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
     {tv : Sig.TermValuation} {iv : TimeValuation} {ctx : Ctx Sig}
     (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) {s : TimeMetaId} {k : Nat}
     (h : linearConclusionAt ctx s k = true) {f : GFact Sig}
@@ -60,7 +61,8 @@ theorem linearConclusionAt_sound (registry : GRuleRegistry Sig) {dt : GDetailedT
   · simp at hlin
 
 /-- The meaning of an edge of the context. -/
-private theorem edge_holds {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
+private theorem edge_holds {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
     {tv : Sig.TermValuation} {iv : TimeValuation} {ctx : Ctx Sig}
     (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) {s t : TimeMetaId} {k l : Nat}
     (h : ctx.contains (.edge s k t l) = true) :
@@ -69,7 +71,8 @@ private theorem edge_holds {registry : GRuleRegistry Sig} {dt : GDetailedTrace S
   henv _ (List.contains_iff_mem.mp h)
 
 /-- The equality of two slots the realization puts at one time point holds. -/
-private theorem eqIdx_holds {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
+private theorem eqIdx_holds {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
     {tv : Sig.TermValuation} {iv : TimeValuation} {s t : TimeMetaId} (h : iv s = iv t) :
     (Constraint.eqIdx s t : Constraint Sig).holds registry dt tv iv π := by
   by_cases hst : s.val ≤ t.val
@@ -81,7 +84,8 @@ private theorem eqIdx_holds {registry : GRuleRegistry Sig} {dt : GDetailedTrace 
 assignment names one conclusion (DG2₁); out of one linear conclusion, it supplies one premise
 (DG3).  Where the indices that must be equal differ, the context holds nowhere; otherwise the one
 case adds an equality of time points that the context's valuations have. -/
-theorem edgeUnique_extends (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
+theorem edgeUnique_extends (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
     {next : Supply} {ctx : Ctx Sig} {e₁ e₂ : EdgePos} {cases : List (Supply × Ctx Sig)}
     (hnext : next.Bounds ctx)
     (hred : checkEdgeUniqueReduction registry.theory next ctx e₁ e₂ = some cases)
@@ -145,7 +149,8 @@ theorem edgeUnique_extends (registry : GRuleRegistry Sig) {dt : GDetailedTrace S
 
 /-- **`edgeUnique` soundness**: a realized context has a realized case
 (`edgeUnique_extends`). -/
-theorem edgeUnique_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
+theorem edgeUnique_sound (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
     {next : Supply} (ctx : Ctx Sig) (e₁ e₂ : EdgePos) (cases : List (Supply × Ctx Sig))
     (hnext : next.Bounds ctx)
     (hred : checkEdgeUniqueReduction registry.theory next ctx e₁ e₂ = some cases)

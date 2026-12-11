@@ -30,7 +30,8 @@ private theorem eq_of_mem_length_le_one {α : Type _} {l : List α} (h : l.lengt
 
 /-- The `prod≤1` half of `lineageCoverCheck`, as a standalone fact: each rule has
 at most one conclusion that does not `clash` with `Lm`. -/
-theorem lineageCover_prod_le_one (registry : GRuleRegistry Sig) {Lm Lprev : GFactPattern Sig}
+theorem lineageCover_prod_le_one (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    {Lm Lprev : GFactPattern Sig}
     (hchk : lineageCoverCheck registry Lm Lprev = true) {lr : GLawfulProtocolRule Sig}
     (hmem : lr ∈ registry.rules) :
     (lr.rule.conclusions.filter fun fp => !fp.clash Lm).length ≤ 1 := by
@@ -45,7 +46,8 @@ theorem lineageCover_prod_le_one (registry : GRuleRegistry Sig) {Lm Lprev : GFac
 
 /-- The top fact of a well-formed chain is linear (`Fr nPat` for the empty
 chain). -/
-theorem chainTop_isLinear (registry : GRuleRegistry Sig) {nPat : Sig.GTermPattern} :
+theorem chainTop_isLinear (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    {nPat : Sig.GTermPattern} :
     ∀ {chain : List (GFactPattern Sig)}, chainLinks registry nPat chain = true →
       (chainTop nPat chain).isLinear = true
   | [], _ => rfl
@@ -61,7 +63,8 @@ private theorem evalT_Fr (T : GTheory Sig) (nPat : Sig.GTermPattern)
 fold `uniquelyProduced_link_check` along the chain down to `produced_Fr_le_one`.
 Holds for any valuation `V` agreeing with `qv` below `off` (so `Fr nPat`'s nonce
 is `nPat.eval qv`).  Read modulo the theory, as `lineageCoverCheck`'s soundness is. -/
-theorem chainUniquelyProduced (registry : GRuleRegistry Sig) (hwf : registry.frFromFresh)
+theorem chainUniquelyProduced (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (hwf : registry.frFromFresh)
     {nPat : Sig.GTermPattern} {off : Nat} (hnoff : metaCeil (GFactPattern.Fr nPat).metas ≤ off)
     {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (hfu : dt.FreshUnique)
     (qv : Sig.TermValuation) :
@@ -98,7 +101,8 @@ with `qv` below `off` — are the same step.  By induction on the chain:
 two points on one induction.  Everything is read **modulo the theory**: a carrier that
 folds a model's `equations:` into itself pins only the normalized instances, and those
 are exactly what a step's premise and conclusion multisets hold. -/
-theorem chainConsumersCollide (registry : GRuleRegistry Sig) (hwf : registry.frFromFresh)
+theorem chainConsumersCollide (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (hwf : registry.frFromFresh)
     {nPat : Sig.GTermPattern} {off : Nat} (hnoff : metaCeil (GFactPattern.Fr nPat).metas ≤ off)
     {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (hfu : dt.FreshUnique)
     (qv : Sig.TermValuation) :

@@ -35,7 +35,7 @@ namespace Tamalean.Core
 
 open Tamalean.Core.KnowledgeInvariant Tamalean.Core.StandardRegistry
 
-variable {Sig : GProtocolSignature} {registry : GRuleRegistry Sig}
+variable {Sig : GProtocolSignature} {registry : GRuleRegistry Sig} [RegistryCarrier registry]
 
 /-- A step without linear premises or conclusions keeps the linear facts. -/
 theorem GTransition.linear_eq_of_noLinear {s s' : GState Sig} {st : GStep Sig}

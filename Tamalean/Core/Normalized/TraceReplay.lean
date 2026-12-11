@@ -30,7 +30,8 @@ namespace Tamalean.Core
 variable {Sig : GProtocolSignature}
 
 /-- **Runs compose at the front**: a transition followed by a run is a run. -/
-theorem GSteps.cons {registry : GRuleRegistry Sig} {s₀ s₁ s : GState Sig} {ra : GStep Sig}
+theorem GSteps.cons {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {s₀ s₁ s : GState Sig} {ra : GStep Sig}
     {dt : GDetailedTrace Sig} (h : GTransition registry s₀ ra s₁)
     (hs : GSteps registry s₁ dt s) : GSteps registry s₀ (ra :: dt) s := by
   induction hs with
@@ -39,7 +40,7 @@ theorem GSteps.cons {registry : GRuleRegistry Sig} {s₀ s₁ s : GState Sig} {r
 
 namespace GRuleRegistry
 
-variable (registry : GRuleRegistry Sig)
+variable (registry : GRuleRegistry Sig) [RegistryCarrier registry]
 
 /-- The step firing rule `r` under the valuation `ρ`, in the registry's theory. -/
 def stepOf (r : GLawfulProtocolRule Sig) (ρ : Sig.TermValuation) : GStep Sig where

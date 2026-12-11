@@ -99,7 +99,8 @@ variable (S : Symbols Sig.toGTermSignature)
 /-- **What a chain needs of a rule**: a destruction is a deconstruction rule of a theory symbol,
 or the term it concludes is a proper sub-pattern of the term it reads as `KD`, reached through
 argument-wise symbols and accessible positions. -/
-def chainReaderOkB (registry : GRuleRegistry Sig) (inT : Sig.FunSym → Bool)
+def chainReaderOkB (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (inT : Sig.FunSym → Bool)
     (lr : GLawfulProtocolRule Sig) : Bool :=
   match destruction? lr.rule with
   | some (c, _, ρ) =>
@@ -108,7 +109,8 @@ def chainReaderOkB (registry : GRuleRegistry Sig) (inT : Sig.FunSym → Bool)
 
 /-- **The check on a registry for the closedness law**: every rule passes `chainReaderOkB`.
 Decided by the kernel. -/
-def chainReadersB (registry : GRuleRegistry Sig) (inT : Sig.FunSym → Bool) : Bool :=
+def chainReadersB (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (inT : Sig.FunSym → Bool) : Bool :=
   registry.rules.all (chainReaderOkB S registry inT)
 
 end Check
@@ -151,7 +153,8 @@ def ChainEnd (S : Symbols Sig.toGTermSignature) (o t : Sig.GTerm) : Prop :=
 
 section Law
 
-variable {registry : GRuleRegistry Sig} {S : Symbols Sig.toGTermSignature}
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {S : Symbols Sig.toGTermSignature}
   (C : DeductionRequirements registry S)
   (hR : chainReadersB S registry C.normal.inT = true)
   {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt)
@@ -321,7 +324,8 @@ end Law
 
 section Reach
 
-variable {registry : GRuleRegistry Sig} {S : Symbols Sig.toGTermSignature}
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {S : Symbols Sig.toGTermSignature}
   (C : DeductionRequirements registry S)
   (hR : chainReadersB S registry C.normal.inT = true)
   (hL : (heads S).Law registry.theory)
@@ -353,7 +357,8 @@ end Reach
 
 namespace DeductionRequirements
 
-variable {registry : GRuleRegistry Sig} {S : Symbols Sig.toGTermSignature}
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {S : Symbols Sig.toGTermSignature}
   (C : DeductionRequirements registry S)
 
 /-- **The chain law of the DH table of heads**, on the traces that meet normal deduction, for a

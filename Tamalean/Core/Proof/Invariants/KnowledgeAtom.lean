@@ -58,14 +58,16 @@ theorem fr_mem_filterLinear {m : Multiset (GFact Sig)} {t : Sig.GTerm} (h : GFac
   Multiset.mem_filter.mpr ⟨h, rfl⟩
 
 /-- **A freshness resource is consumed by one step only.** -/
-theorem Consumes.unique {registry : GRuleRegistry Sig} (hwf : registry.frFromFresh)
+theorem Consumes.unique {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    (hwf : registry.frFromFresh)
     {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (hfu : dt.FreshUnique)
     {t : Sig.GTerm} {i j : Nat} (hi : Consumes dt i t) (hj : Consumes dt j t) : i = j :=
   fresh_consumed_unique hwf htr hfu hi.1 hj.1 (fr_mem_filterLinear hi.2)
     (fr_mem_filterLinear hj.2)
 
 /-- Two steps consuming the same resource fired the same rule. -/
-theorem Consumes.same_rule {registry : GRuleRegistry Sig} (hwf : registry.frFromFresh)
+theorem Consumes.same_rule {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    (hwf : registry.frFromFresh)
     {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (hfu : dt.FreshUnique)
     {t : Sig.GTerm} {i j : Nat} (hi : Consumes dt i t) (hj : Consumes dt j t) :
     (dt[i]'hi.1).lawfulRule = (dt[j]'hj.1).lawfulRule := by
@@ -74,7 +76,7 @@ theorem Consumes.same_rule {registry : GRuleRegistry Sig} (hwf : registry.frFrom
 
 section Split
 
-variable {registry : GRuleRegistry Sig}
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
   {axioms : List (GLawfulRewriteRule Sig.toGTermSignature)} {ps : List (GLawfulProtocolRule Sig)}
   {thys unions : List Sig.FunSym}
 

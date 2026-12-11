@@ -37,7 +37,7 @@ nodes, the reflected closer for a step after the last position (`lastClash`); if
 the checker's closer changes, this stops being `rfl`.  The search reads the syntactic closer with
 its tests over the parts of the context they read (`closerFast`), equal to the checker's
 (`leafCloses_eq`). -/
-example (registry : GRuleRegistry Sig) (ctx : Ctx Sig) :
+example (registry : GRuleRegistry Sig) [RegistryCarrier registry] (ctx : Ctx Sig) :
     leafCloses registry ctx =
       (Checker.checkCloserT registry ctx .contra || sortConflict registry (readCtx ctx)
         || Checker.variantSortClash registry (readCtx ctx)
@@ -49,7 +49,8 @@ example (registry : GRuleRegistry Sig) (ctx : Ctx Sig) :
 sort, group and atom conflicts, the fresh name taken twice, and the step after the last position: the leaf closer on
 the context's expansion, and a forbidden pattern and the last on the context itself, whose nodes
 they may read. -/
-example (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig) :
+example (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : CriteriaData Sig) (ctx : Ctx Sig) :
     (leafCloses registry ctx || patternCloses D ctx) =
       (Checker.checkCloserR registry D ctx || sortConflict registry (readCtx ctx)
         || Checker.variantSortClash registry (readCtx ctx)

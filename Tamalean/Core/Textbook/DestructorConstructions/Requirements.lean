@@ -424,7 +424,8 @@ def kuRuleOkB (lr : GLawfulProtocolRule Sig) : Bool :=
 
 /-- **The destructor equation's argument patterns apply argument-wise symbols only** (the
 carrier's gate `GTheory.argwise`): the walk descends through them. -/
-def argsArgwiseB (registry : GRuleRegistry Sig) (r : GRewriteRule Sig.toGTermSignature) : Bool :=
+def argsArgwiseB (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (r : GRewriteRule Sig.toGTermSignature) : Bool :=
   r.args.all (·.avoidsHeads fun f => !registry.theory.argwise f)
 
 /-- **What the bridge to the full attacker needs of a registry's rules**, for its destructor
@@ -432,7 +433,8 @@ equations `D`: fresh names from `fr` only (`freshPayloadCheck`); `coerce` and `p
 attacker's knowledge rules conclude `KU` (`kuRuleOkB`); every rule constructor-only (the
 registry's flag), and so the side conditions' patterns; a closed walk from the top of every
 equation (`topWalkB`), through argument-wise symbols (`argsArgwiseB`). -/
-def okB (registry : GRuleRegistry Sig) (D : DestructorRules Sig.toGTermSignature) : Bool :=
+def okB (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : DestructorRules Sig.toGTermSignature) : Bool :=
   registry.freshPayloadCheck && decide (AttackerRules.coerce Sig ∈ registry.rules) &&
     decide (AttackerRules.pub Sig ∈ registry.rules) && registry.rules.all kuRuleOkB &&
     registry.constructorOnly && registry.rules.all sideConditionsConstructorOnly &&
@@ -445,7 +447,7 @@ and logging only `KU`, give him its `KD`.  A theory that does not cancel gives t
 (`KUOrigin.of_roots`); a theory whose constructions cancel, such as xor or Diffie-Hellman, the
 second, by replaying the cancelling constructions as deconstructions
 (`KUOrigin.of_normalConstruction`, `Origin.lean`).  The walk of the simulation rests on it. -/
-def KUOrigin (registry : GRuleRegistry Sig) : Prop :=
+def KUOrigin (registry : GRuleRegistry Sig) [RegistryCarrier registry] : Prop :=
   ∀ {pre : GDetailedTrace Sig} {s : GState Sig}, GSteps registry initialState pre s →
     ∀ (f : Sig.FunSym) (bs : List Sig.GTerm), Sig.isDestructor f = false →
       registry.theory.argwise f = true →
@@ -462,7 +464,7 @@ where the attacker's knowledge comes from (`KUOrigin`, under the check).  For a 
 `GTheory.noCancel_ofRTheoryCS` without an equational builtin, the `…_addGround` lemmas with
 ground equations; over a builtin, the builtin's carrier lemmas, with `KUOrigin.of_roots` for a
 theory that does not cancel and `KUOrigin.of_normalConstruction` for one that does. -/
-structure Requirements (registry : GRuleRegistry Sig) : Type where
+structure Requirements (registry : GRuleRegistry Sig) [RegistryCarrier registry] : Type where
   destructors : DestructorRules Sig.toGTermSignature
   ok : okB registry destructors = true
   normal : registry.theory.DestructorNormal destructors
@@ -470,7 +472,7 @@ structure Requirements (registry : GRuleRegistry Sig) : Type where
 
 namespace Requirements
 
-variable {registry : GRuleRegistry Sig} (hr : Requirements registry)
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry] (hr : Requirements registry)
 include hr
 
 private theorem parts : registry.freshPayloadCheck = true ∧
@@ -548,7 +550,7 @@ theorem ku_classified' {lr : GLawfulProtocolRule Sig} (hok : kuRuleOkB lr = true
     obtain ⟨f, -, hf, he⟩ := h
     exact .inr (.inr (.inr ⟨f, hf, he⟩))
 
-variable {registry : GRuleRegistry Sig}
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
 
 /-- **Without cancellation, the `KU` of an argument-wise application without its `KD` came from
 the construction at its head**, so the attacker knows every argument.  `coerce` would need the

@@ -138,7 +138,8 @@ split attacker's rules for receiving, sending, public and own fresh names, `fr` 
 construction rule of every symbol that is not a destructor; and a counterpart of every rule
 (`ruleOkB`), so a union deconstruction only at a union symbol of the equations
 (`ModuloTheory.unions`). -/
-def okB (registry : GRuleRegistry Sig) [ModuloTheory registry]
+def okB (registry : GRuleRegistry Sig) [RegistryCarrier registry] [ModuloTheory registry]
+    [CarrierFaithful registry]
     (E : Equations Sig.toGTermSignature) : Bool :=
   decide (AttackerRules.fr Sig ∈ registry.rules) &&
     decide (AttackerRules.isend Sig ∈ registry.rules) &&
@@ -151,7 +152,8 @@ def okB (registry : GRuleRegistry Sig) [ModuloTheory registry]
     registry.rules.all (ruleOkB E (ModuloTheory.unions registry))
 
 /-- The parts of the check. -/
-structure Ok (registry : GRuleRegistry Sig) [ModuloTheory registry]
+structure Ok (registry : GRuleRegistry Sig) [RegistryCarrier registry] [ModuloTheory registry]
+    [CarrierFaithful registry]
     (E : Equations Sig.toGTermSignature) : Prop where
   fr : AttackerRules.fr Sig ∈ registry.rules
   isend : AttackerRules.isend Sig ∈ registry.rules
@@ -162,7 +164,8 @@ structure Ok (registry : GRuleRegistry Sig) [ModuloTheory registry]
   construction : ∀ f, Sig.isDestructor f = false → AttackerRules.kuApplyLawful Sig f ∈ registry.rules
   rule : ∀ lr ∈ registry.rules, ruleOkB E (ModuloTheory.unions registry) lr = true
 
-theorem ok_of_okB {registry : GRuleRegistry Sig} [ModuloTheory registry]
+theorem ok_of_okB {registry : GRuleRegistry Sig} [RegistryCarrier registry] [ModuloTheory registry]
+    [CarrierFaithful registry]
     {E : Equations Sig.toGTermSignature} (h : okB registry E = true) : Ok registry E := by
   simp only [okB, Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true, Bool.or_eq_true] at h
   obtain ⟨⟨⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩, h7⟩, h8⟩ := h
@@ -216,7 +219,8 @@ asymmetric encryption are so; an equation whose right-hand side sits deeper is o
 /-- **An equation whose result the full attacker has from its parts**: its right-hand side is a
 public name, a nullary application, or a direct argument of an argument-wise symbol in exactly one
 argument of the left-hand side, whose deconstruction rule the registry has. -/
-def shallowB (registry : GRuleRegistry Sig) (r : GRewriteRule Sig.toGTermSignature) : Bool :=
+def shallowB (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (r : GRewriteRule Sig.toGTermSignature) : Bool :=
   (match r.rhs with
     | .const _ => true
     | .func _ [] => true
@@ -226,7 +230,8 @@ def shallowB (registry : GRuleRegistry Sig) (r : GRewriteRule Sig.toGTermSignatu
         registry.rules.any fun lr => decide (lr.rule = AttackerRules.kdApplyRule Sig r)
     | _ => false)
 
-theorem shallow_cases {registry : GRuleRegistry Sig} {r : GRewriteRule Sig.toGTermSignature}
+theorem shallow_cases {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {r : GRewriteRule Sig.toGTermSignature}
     (h : shallowB registry r = true) :
     (∃ c, r.rhs = .const c) ∨ (∃ c, r.rhs = .func c []) ∨
       ∃ g ps, r.args.filter (r.rhs.occursIn ·) = [.func g ps] ∧ registry.theory.argwise g = true ∧
@@ -256,7 +261,8 @@ equations (`ModuloTheory.unionSymbols`) is a constructor at which normalization 
 argument-wise and at which the registry's attacker has the union deconstruction
 (`AttackerRules.kdUnionRule`), and every equation of `D` is shallow (`shallowB`).  With the check
 (`okB`), the registry's attacker has the union deconstruction exactly at the union symbols. -/
-def unionOkB (registry : GRuleRegistry Sig) [ModuloTheory registry]
+def unionOkB (registry : GRuleRegistry Sig) [RegistryCarrier registry] [ModuloTheory registry]
+    [CarrierFaithful registry]
     (D : DestructorRules Sig.toGTermSignature) : Bool :=
   (ModuloTheory.unionSymbols registry).all (fun u => !Sig.isDestructor u &&
     !registry.theory.argwise u &&
@@ -268,7 +274,8 @@ destructor equations `D`: the decided part (`unionOkB`); the normalizer read thr
 destructors (`GTheory.DestructorNormal`); each union symbol of the equations a union of the
 carrier (`GTheory.UnionCarrier`); and a theory that does not cancel (`GTheory.NoCancel`).  The
 models over multiset union meet it. -/
-structure UnionRequirements (registry : GRuleRegistry Sig) [ModuloTheory registry]
+structure UnionRequirements (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [ModuloTheory registry] [CarrierFaithful registry]
     (D : DestructorRules Sig.toGTermSignature) : Prop where
   ok : unionOkB registry D = true
   normal : registry.theory.DestructorNormal D
@@ -277,7 +284,8 @@ structure UnionRequirements (registry : GRuleRegistry Sig) [ModuloTheory registr
 
 namespace UnionRequirements
 
-variable {registry : GRuleRegistry Sig} [ModuloTheory registry]
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry] [ModuloTheory registry]
+    [CarrierFaithful registry]
   {D : DestructorRules Sig.toGTermSignature} (hU : UnionRequirements registry D)
 include hU
 
@@ -303,18 +311,21 @@ end UnionRequirements
 /-- **The union laws of a registry**: its equations have no union symbol, or it meets the
 requirements of the simulation over unions (`UnionRequirements`) for some destructor
 equations. -/
-def UnionLaws (registry : GRuleRegistry Sig) [ModuloTheory registry] : Prop :=
+def UnionLaws (registry : GRuleRegistry Sig) [RegistryCarrier registry] [ModuloTheory registry]
+    [CarrierFaithful registry] : Prop :=
   ModuloTheory.unions registry = [] ∨ ∃ D, UnionRequirements registry D
 
 /-! ## Silent blocks of applications -/
 
 section Blocks
 
-variable {registry : GRuleRegistry Sig} [ModuloTheory registry]
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry] [ModuloTheory registry]
+    [CarrierFaithful registry]
 
 /-- **A silent block of the textbook attacker from `s` to `s'`**: steps of the textbook registry,
 all silent, that keep the linear facts and every persistent fact. -/
-def Reaches (registry : GRuleRegistry Sig) [ModuloTheory registry] (s : GState Sig)
+def Reaches (registry : GRuleRegistry Sig) [RegistryCarrier registry] [ModuloTheory registry]
+    [CarrierFaithful registry] (s : GState Sig)
     (blk : GDetailedTrace Sig) (s' : GState Sig) : Prop :=
   GSteps registry.textbook s blk s' ∧ s'.linear = s.linear ∧ s.persistent ⊆ s'.persistent ∧
     ∀ st ∈ blk, st.label = 0

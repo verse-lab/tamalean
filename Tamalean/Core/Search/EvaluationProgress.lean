@@ -44,6 +44,7 @@ variable {Sig : GProtocolSignature}
 evaluation alone where every tier before it has no move, and with the other tiers where a
 heuristic ranks across tiers (`acrossTierMoves`). -/
 theorem evaluationMove?_eq_none_of_rankedMoves {registry : GRuleRegistry Sig}
+    [RegistryCarrier registry]
     {D : CriteriaData Sig} {ctx : Ctx Sig} {memo : Memo Sig} {next : Supply}
     (h : rankedMoves registry D ctx memo next = []) : evaluationMove? registry ctx next = none :=
   (acrossTierMoves_eq_nil (AttackerMoves.rankedMoves_eq_nil h).2).2.2.1
@@ -51,6 +52,7 @@ theorem evaluationMove?_eq_none_of_rankedMoves {registry : GRuleRegistry Sig}
 /-- **Where the evaluation offers no move, the checker refuses every term to evaluate**: the fold
 keeps a move once it has one. -/
 theorem prunedCases_eq_none_of_evaluationMove? {registry : GRuleRegistry Sig}
+    [RegistryCarrier registry]
     [RegistryEvidence registry] {ctx : Ctx Sig} {next : Supply}
     (h : evaluationMove? registry ctx next = none) :
     ∀ r ∈ evaluationMoves registry ctx, prunedCases registry next ctx r = none := by
@@ -131,7 +133,8 @@ theorem mem_of_defsSubst_eq_func {defs : List (TermMetaId × Sig.GTermPattern)} 
 /-- **A definition by an application that resolves to an application of a symbol with a table,
 which no normal-form condition marks, is a term to evaluate** (`evaluationMoves`), where a
 normal-form condition mentions its metavariable and the context has the equation as it stands. -/
-theorem defVariants_mem_evaluationMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+theorem defVariants_mem_evaluationMoves {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {ctx : Ctx Sig}
     {p : Sig.GTermPattern} (hi : Constraint.irreducible p ∈ ctx) {m : TermMetaId}
     (hm : m ∈ p.metas) {h : Sig.FunSym} {as : List Sig.GTermPattern}
     (hd : defsSubst (ctxDefs registry.theory ctx) m = .func h as) {g : Sig.FunSym}
@@ -170,7 +173,8 @@ theorem defVariants_mem_evaluationMoves {registry : GRuleRegistry Sig} {ctx : Ct
 
 /-- **The checker accepts the evaluation of a definition by an application of a symbol with a
 table** (`checkDefVariantsReduction`), where the context has the equation as it stands. -/
-theorem checkDefVariantsReduction_isSome {registry : GRuleRegistry Sig} {next : Supply}
+theorem checkDefVariantsReduction_isSome {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {next : Supply}
     {ctx : Ctx Sig} {x : TermMetaId} {h : Sig.FunSym} {as : List Sig.GTermPattern}
     (heq : ∃ c ∈ ctx, isEquationOf (.func h as) (.metaVar x) c = true)
     (htab : (variantsOf registry.theory h as.length).isSome = true) :
@@ -198,6 +202,7 @@ evaluate (`defVariants_mem_evaluationMoves`), so the evaluation offers a move
 (`prunedCases_eq_none_of_evaluationMove?`), and so does `rankedMoves`
 (`evaluationMove?_eq_none_of_rankedMoves`). -/
 theorem acceptedMoves_ne_nil_of_unevaluated {registry : GRuleRegistry Sig}
+    [RegistryCarrier registry]
     {D : CriteriaData Sig} {ctx : Ctx Sig} {memo : Memo Sig} {next : Supply}
     {p : Sig.GTermPattern} (hi : Constraint.irreducible p ∈ ctx) {m : TermMetaId}
     (hm : m ∈ p.metas) {h : Sig.FunSym} {as : List Sig.GTermPattern}

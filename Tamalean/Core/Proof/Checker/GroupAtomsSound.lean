@@ -45,7 +45,8 @@ private theorem zip_eq_of_map_eq {α β : Type _} {f : α → β} :
 
 /-- **The equations of two atoms with one normal form hold**: their own, or those of their
 arguments where both are applications of one symbol the carrier normalizes argument-wise. -/
-theorem atomEquations_holds (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
+theorem atomEquations_holds (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (dt : GDetailedTrace Sig)
     {tv : Sig.TermValuation} (iv : TimeValuation) {u v : Sig.GTermPattern}
     (h : registry.theory.normTerm (u.eval tv) = registry.theory.normTerm (v.eval tv)) :
     ∀ c ∈ atomEquations registry.theory u v, c.holds registry dt tv iv π := by
@@ -71,7 +72,8 @@ theorem atomEquations_holds (registry : GRuleRegistry Sig) (dt : GDetailedTrace 
 
 /-- **`splitGroupAtoms`, extending the valuation**: excluded middle on the two atoms having one
 normal form under the context's valuations; the case that says so holds under them. -/
-theorem splitGroupAtoms_extends (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
+theorem splitGroupAtoms_extends (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
     {next : Supply} {ctx : Ctx Sig} {l r u v : Sig.GTermPattern}
     {cases : List (Supply × Ctx Sig)} (hnext : next.Bounds ctx)
     (hred : checkSplitGroupAtomsReduction registry next ctx l r u v = some cases)
@@ -90,6 +92,7 @@ theorem splitGroupAtoms_extends (registry : GRuleRegistry Sig) {dt : GDetailedTr
 /-- **`splitGroupAtoms` soundness**: a realized context has a realized case
 (`splitGroupAtoms_extends`). -/
 theorem checkSplitGroupAtomsReduction_sound (registry : GRuleRegistry Sig)
+    [RegistryCarrier registry]
     {dt : GDetailedTrace Sig} {next : Supply} (ctx : Ctx Sig) (hnext : next.Bounds ctx)
     (l r u v : Sig.GTermPattern) (cases : List (Supply × Ctx Sig))
     (hred : checkSplitGroupAtomsReduction registry next ctx l r u v = some cases)

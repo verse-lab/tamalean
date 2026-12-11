@@ -93,7 +93,8 @@ theorem eq_of_mem_zip_of_map_eq {α β : Type _} (g : α → β) : ∀ {as bs : 
       · exact h.1
       · exact eq_of_mem_zip_of_map_eq g h.2 hm
 
-theorem eqTerm_holds_iff (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
+theorem eqTerm_holds_iff (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (dt : GDetailedTrace Sig)
     (tv : Sig.TermValuation) (iv : TimeValuation) (a b : Sig.GTermPattern) :
     (Constraint.eqTerm a b).holds registry dt tv iv π ↔
       registry.theory.normTerm (a.eval tv) = registry.theory.normTerm (b.eval tv) := by
@@ -102,7 +103,7 @@ theorem eqTerm_holds_iff (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig
 /-- **`irreducibleEq`, extending the valuation**: the normal forms of the equation's sides are the
 instances of the two irreducible applications under the normal forms, so their arguments agree
 there, and hence modulo the theory, under the context's valuations. -/
-theorem irreducibleEq_extends (registry : GRuleRegistry Sig)
+theorem irreducibleEq_extends (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     {dt : GDetailedTrace Sig} {next : Supply} {ctx : Ctx Sig} {l r p q : Sig.GTermPattern}
     {cases : List (Supply × Ctx Sig)} (hnext : next.Bounds ctx)
     (hred : checkIrreducibleEqReduction registry next ctx l r p q = some cases)
@@ -143,7 +144,7 @@ theorem irreducibleEq_extends (registry : GRuleRegistry Sig)
 
 /-- **`irreducibleEq` soundness**: a realized context has a realized case
 (`irreducibleEq_extends`). -/
-theorem checkIrreducibleEqReduction_sound (registry : GRuleRegistry Sig)
+theorem checkIrreducibleEqReduction_sound (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     {dt : GDetailedTrace Sig} {next : Supply} (ctx : Ctx Sig) (l r p q : Sig.GTermPattern)
     (cases : List (Supply × Ctx Sig)) (hnext : next.Bounds ctx)
     (hred : checkIrreducibleEqReduction registry next ctx l r p q = some cases)
@@ -157,7 +158,8 @@ theorem checkIrreducibleEqReduction_sound (registry : GRuleRegistry Sig)
 
 section Heads
 
-variable (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig} {ctx : Ctx Sig}
+variable (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig} {ctx : Ctx Sig}
   {tv : Sig.TermValuation} {iv : TimeValuation}
 
 /-- **An irreducible application, after the definitions, has a normal form headed by its
@@ -467,7 +469,8 @@ valuation extended by them from `k` up, above the metavariables of the arguments
 satisfies the case's equations of the arguments, its side equations and its normal-form
 conditions, and gives its result the normal form of `r`.  The splits that read a table read it
 (`variants_extends`, and `defVariants_extends` with the definitions of the context it keeps). -/
-theorem variant_extends (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
+theorem variant_extends (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
     {iv : TimeValuation} {tv : Sig.TermValuation} {defs : List (TermMetaId × Sig.GTermPattern)}
     (hdefs : ∀ d ∈ defs, registry.theory.normTerm (tv d.1) = registry.theory.normTerm (d.2.eval tv))
     {n : Nat} {l r : Sig.GTermPattern} {f : Sig.FunSym} {args : List Sig.GTermPattern}
@@ -551,7 +554,7 @@ under the context's valuation (or `r` is `l`), and `l` resolves to `f(args)`.  T
 gives a variant and values of its metavariables for the arguments' normal forms; the valuation
 extended by them at the new metavariables, from the context's supply up, realizes that variant's
 case, which is not pruned (`variant_extends`). -/
-theorem variants_extends (registry : GRuleRegistry Sig)
+theorem variants_extends (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     {dt : GDetailedTrace Sig} {next : Supply} {ctx : Ctx Sig} {l r : Sig.GTermPattern}
     {cases : List (Supply × Ctx Sig)}
     (hnext : next.Bounds ctx)
@@ -607,7 +610,7 @@ theorem variants_extends (registry : GRuleRegistry Sig)
       exact hresult
 
 /-- **`variants` soundness**: a realized context has a realized case (`variants_extends`). -/
-theorem checkVariantsReduction_sound (registry : GRuleRegistry Sig)
+theorem checkVariantsReduction_sound (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     {dt : GDetailedTrace Sig} {next : Supply} (ctx : Ctx Sig) (l r : Sig.GTermPattern)
     (cases : List (Supply × Ctx Sig))
     (hnext : next.Bounds ctx)
@@ -626,7 +629,8 @@ law gives a case whose result normalizes to it.  Where every case's result has a
 form is an application (`variantArgHead_sound`), which no name is; where the condition sorts the
 term fresh and the table allows no fresh name for `f(args)`, it is no fresh name
 (`tableMayFresh_sound`). -/
-theorem variantSortClash_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
+theorem variantSortClash_sound (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
     (ctx : Ctx Sig) (h : variantSortClash registry ctx = true)
     (hreal : CtxRealized registry dt ctx) : False := by
   obtain ⟨tv, iv, π, -, henv⟩ := hreal
@@ -736,7 +740,8 @@ theorem resolveN_func_normTerm (T : GTheory Sig) (tv : Sig.TermValuation)
 resolved): an application of the condition's symbol whose normal form is that symbol over the
 normal forms of its arguments.  The condition says the instance under normal values is a normal
 form; its arguments are subterms of it, so normal forms, those of the resolved arguments. -/
-theorem irreducibleApps_res (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
+theorem irreducibleApps_res (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
     {ctx : Ctx Sig} {tv : Sig.TermValuation} {iv : TimeValuation}
     (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) {n : Nat} {p : Sig.GTermPattern}
     (hp : p ∈ (irreducibleApps ctx).map (resolveN (ctxDefs registry.theory ctx) n)) :
@@ -775,7 +780,8 @@ theorem mem_zip_map_self {α β : Type _} (g : α → β) :
       · exact List.mem_cons_of_mem _ (mem_zip_map_self g h)
 
 /-- A term a sort condition of a realized context is on normalizes to a name. -/
-theorem sortConds_atom (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
+theorem sortConds_atom (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
     {ctx : Ctx Sig} {tv : Sig.TermValuation} {iv : TimeValuation}
     (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) :
     ∀ c ∈ sortConds ctx, IsAtomNorm registry.theory ((condPattern c).eval tv) := by

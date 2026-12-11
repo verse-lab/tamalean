@@ -48,7 +48,8 @@ theorem mem_sortConds {ctx : Ctx Sig} {c : GTermCondition Sig.toGTermSignature}
 
 /-- **A sort condition at a head of the base**: after the definitions, its term is an application
 of one of the base's heads `B`.  The progress cases of the base answer it. -/
-@[expose] def SortAtBase (registry : GRuleRegistry Sig) (B : Sig.FunSym → Bool) (ctx : Ctx Sig)
+@[expose] def SortAtBase (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (B : Sig.FunSym → Bool) (ctx : Ctx Sig)
     (c : GTermCondition Sig.toGTermSignature) : Prop :=
   match resolveN (ctxDefs registry.theory (readCtx ctx))
       ((ctxDefs registry.theory (readCtx ctx)).length + 1) (condPattern c) with
@@ -56,7 +57,7 @@ of one of the base's heads `B`.  The progress cases of the base answer it. -/
   | .metaVar _ | .fresh _ | .const _ => False
 
 /-- A base without heads has no sort condition at one. -/
-theorem not_sortAtBase_nil {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+theorem not_sortAtBase_nil {registry : GRuleRegistry Sig} [RegistryCarrier registry] {ctx : Ctx Sig}
     {c : GTermCondition Sig.toGTermSignature} : ¬SortAtBase registry (fun _ => false) ctx c := by
   unfold SortAtBase
   split <;> simp
@@ -67,7 +68,7 @@ none of the base's heads: after the definitions its term is an application of a 
 a rule head, every variant of the head's table has a result with a head, the right-hand side's
 or the head's own, so `variantSortClash` closes it; of a right-hand-side head, it is a constant
 whose normal form is an application, which `atomDistinctClash` closes (`openSortClash`). -/
-theorem leafCloses_of_groundSortUndecided {registry : GRuleRegistry Sig}
+theorem leafCloses_of_groundSortUndecided {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {G : GroundRules Sig.toGTermSignature} {B : Sig.FunSym → Bool}
     (hG : GroundHeads registry.theory G B) {ctx : Ctx Sig}
     (hsh : Passes ShapeTest.scope ctx) {c : GTermCondition Sig.toGTermSignature}
@@ -130,7 +131,8 @@ theorem leafCloses_of_groundSortUndecided {registry : GRuleRegistry Sig}
 /-- **The sort conditions of a leaf without destructors over a carrier with ground equations are
 judged by the closers**, where those at the base's heads are (`hbase`): at a ground head, by
 `leafCloses_of_groundSortUndecided`. -/
-theorem sortsClosed_of_ground {registry : GRuleRegistry Sig} {G : GroundRules Sig.toGTermSignature}
+theorem sortsClosed_of_ground {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {G : GroundRules Sig.toGTermSignature}
     {B : Sig.FunSym → Bool} (hG : GroundHeads registry.theory G B) {ctx : Ctx Sig}
     (hsh : Passes ShapeTest.scope ctx)
     (hbase : ∀ c, Constraint.termCondition c ∈ readCtx ctx → SortUndecided registry ctx c →
@@ -147,7 +149,7 @@ destructors, where the sort conditions at the base's heads are (`hbase`): a sort
 leaf it does not meet is closed by the closers of names and argument-wise heads
 (`leafCloses_of_sort`) or by those at the ground heads (`leafCloses_of_groundSortUndecided`).  The
 case of `sort` in `SearchReachable.move_of_unsolved`, after `sort_of_firstFailure`. -/
-theorem leafCloses_of_groundSort {registry : GRuleRegistry Sig}
+theorem leafCloses_of_groundSort {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {G : GroundRules Sig.toGTermSignature} {B : Sig.FunSym → Bool}
     (hG : GroundHeads registry.theory G B) {ctx : Ctx Sig}
     (hsh : Passes ShapeTest.scope ctx) {cert : Certificate Sig}
@@ -164,7 +166,8 @@ search substitutes definitions: the case of `equation` in `SearchReachable.move_
 equation's sides are left alone by the definitions (`resolved_of_eager`, whose sort conditions the
 closers at the ground heads judge, and the base's at its heads, `hbaseSort`), so
 `groundEquation_of_noMove` applies. -/
-theorem groundEquation_of_failure {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem groundEquation_of_failure {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {G : GroundRules Sig.toGTermSignature}
     {B : Sig.FunSym → Bool} (hG : GroundHeads registry.theory G B)
     (he : D.eagerSubstitution = true) {l : OpenLeaf Sig}
@@ -208,7 +211,8 @@ theorem groundEquation_of_failure {registry : GRuleRegistry Sig} {D : CriteriaDa
 residual case** (`groundEquation_of_failure`, whose hooks at the base's heads are vacuous), or a
 side an irreducible pattern of the leaf denotes only modulo the theory (`CoveredModulo`), as for
 `builtins: signing` over free constructors. -/
-theorem groundEquation_of_failure_free {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem groundEquation_of_failure_free {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {G : GroundRules Sig.toGTermSignature}
     (hG : GroundHeads registry.theory G fun _ => false)
     (he : D.eagerSubstitution = true) {l : OpenLeaf Sig}

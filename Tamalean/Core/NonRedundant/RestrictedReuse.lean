@@ -60,13 +60,14 @@ theorem TraceFormula.mem_of_restrictionsIn {Rs Rs' : List (TraceFormula Sig)}
 
 namespace ReusableLemma
 
-variable {registry : GRuleRegistry Sig}
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
 
 /-- **The lemma of a proof under the restrictions `Rs`**, stated modulo the registry's equations.
 The tactics read the proof `h` out of it and add `ψ` to the restrictions of a goal under
 restrictions that contain `Rs` (`ModuloTheory.HoldsUnder.reuse`); it has no certificate over
 every trace. -/
-def ofHoldsUnder [ModuloTheory registry] {Rs : List (TraceFormula Sig)} {ψ : TraceFormula Sig}
+def ofHoldsUnder [ModuloTheory registry] [CarrierFaithful registry]
+    {Rs : List (TraceFormula Sig)} {ψ : TraceFormula Sig}
     (_h : ModuloTheory.HoldsUnder registry Rs ψ)
     (hc : (ψ.toNNF true).closed = true := by decide) : ReusableLemma registry where
   formula := ψ.toNNF true
@@ -76,7 +77,8 @@ def ofHoldsUnder [ModuloTheory registry] {Rs : List (TraceFormula Sig)} {ψ : Tr
 a `.spthy` lemma of a theory with restrictions becomes, as an element of a `with` clause over the
 registry's lemmas (as `ofFullAttacker` is for a lemma without restrictions).  The tactics add `ψ`
 to the restrictions of a goal against the full attacker, as `ofHoldsUnder`. -/
-def ofFullAttackerUnder [ModuloTheory registry] {Rs : List (TraceFormula Sig)}
+def ofFullAttackerUnder [ModuloTheory registry] [CarrierFaithful registry]
+    {Rs : List (TraceFormula Sig)}
     {ψ : TraceFormula Sig}
     (_h : ModuloTheory.HoldsUnder registry.withDestructorConstructions Rs ψ)
     (hc : (ψ.toNNF true).closed = true := by decide) : ReusableLemma registry where
@@ -86,7 +88,8 @@ def ofFullAttackerUnder [ModuloTheory registry] {Rs : List (TraceFormula Sig)}
 /-- **The lemma of a proof under the restrictions `Rs` against the textbook attacker**, as
 `ofFullAttackerUnder` is against the full attacker.  The tactics add `ψ` to the restrictions of a
 goal against the textbook attacker, as `ofHoldsUnder`. -/
-def ofTextbookUnder [ModuloTheory registry] {Rs : List (TraceFormula Sig)}
+def ofTextbookUnder [ModuloTheory registry] [CarrierFaithful registry]
+    {Rs : List (TraceFormula Sig)}
     {ψ : TraceFormula Sig}
     (_h : ModuloTheory.HoldsUnder registry.textbook Rs ψ)
     (hc : (ψ.toNNF true).closed = true := by decide) : ReusableLemma registry where
@@ -99,9 +102,11 @@ end ReusableLemma
 
 namespace ModuloTheory
 
-variable {registry : GRuleRegistry Sig} [ModuloTheory registry]
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry] [ModuloTheory registry]
+    [CarrierFaithful registry]
   {Rs Rs' : List (TraceFormula Sig)} {ψ φ : TraceFormula Sig}
 
+omit [RegistryCarrier registry] [CarrierFaithful registry] in
 /-- A trace the restrictions `Rs'` admit is admitted by those of them among `Rs`, and satisfies a
 lemma proved under them. -/
 theorem HoldsUnder.on_admitted (h : HoldsUnder registry Rs ψ)
@@ -110,6 +115,7 @@ theorem HoldsUnder.on_admitted (h : HoldsUnder registry Rs ψ)
     ψ.evalE (equations registry) dt (TraceFormula.dummyTV Sig) TraceFormula.dummyIV :=
   h dt ⟨hd.1, hd.2.1, fun r hr => hd.2.2 r (TraceFormula.mem_of_restrictionsIn hin r hr)⟩
 
+omit [RegistryCarrier registry] [CarrierFaithful registry] in
 /-- **Reuse under restrictions**: a lemma `ψ` proved under restrictions among the goal's `Rs'` is
 one more restriction of the goal, whose traces it does not change. -/
 theorem HoldsUnder.reuse (h : HoldsUnder registry Rs ψ)
@@ -122,25 +128,30 @@ theorem HoldsUnder.reuse (h : HoldsUnder registry Rs ψ)
   · rw [List.mem_singleton.mp hr]
     exact h.on_admitted hin hd
 
+omit [RegistryCarrier registry] [CarrierFaithful registry] in
 /-- A lemma without restrictions is the lemma under none. -/
 theorem holds_of_holdsUnder_nil (hg : HoldsUnder registry [] φ) : Holds registry φ :=
   (holdsUnder_iff [] φ).mp hg
 
+omit [RegistryCarrier registry] [CarrierFaithful registry] in
 /-- An exists-trace lemma without restrictions is the lemma under none. -/
 theorem sat_of_satUnder_nil (hg : SatUnder registry [] φ) : Sat registry φ :=
   (satUnder_iff [] φ).mp hg
 
+omit [RegistryCarrier registry] [CarrierFaithful registry] in
 /-- The negation of a lemma without restrictions is that of the lemma under none. -/
 theorem not_holds_of_not_holdsUnder_nil (hg : ¬ HoldsUnder registry [] φ) :
     ¬ Holds registry φ :=
   fun h => hg ((holdsUnder_iff [] φ).mpr h)
 
+omit [RegistryCarrier registry] [CarrierFaithful registry] in
 /-- **A trace that more restrictions admit is one that fewer admit**: an exists-trace lemma under
 the goal's restrictions and `ψ` is the lemma under the goal's. -/
 theorem satUnder_of_append (hg : SatUnder registry (Rs' ++ [ψ]) φ) : SatUnder registry Rs' φ := by
   obtain ⟨dt, ⟨hq, hf, hr⟩, hφ⟩ := hg
   exact ⟨dt, ⟨hq, hf, fun r h => hr r (List.mem_append_left _ h)⟩, hφ⟩
 
+omit [RegistryCarrier registry] [CarrierFaithful registry] in
 /-- **The negation of a lemma, by a trace that more restrictions admit.** -/
 theorem not_holdsUnder_of_append (hg : ¬ HoldsUnder registry (Rs' ++ [ψ]) φ) :
     ¬ HoldsUnder registry Rs' φ :=
@@ -152,7 +163,8 @@ end ModuloTheory
 
 section Normalized
 
-variable {registry : GRuleRegistry Sig} [ModuloTheory registry]
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry] [ModuloTheory registry]
+    [CarrierFaithful registry]
   {Rs Rs' : List (TraceFormula Sig)} {ψ φ : TraceFormula Sig}
 
 /-- A lemma proved under restrictions modulo the equations holds on the normalized traces they
@@ -170,7 +182,7 @@ theorem ModuloTheory.HoldsUnder.on_admittedT (h : ModuloTheory.HoldsUnder regist
     ψ.evalT registry.theory dt (TraceFormula.dummyTV Sig) TraceFormula.dummyIV :=
   h.normalized dt ⟨hd.1, fun r hr => hd.2 r (TraceFormula.mem_of_restrictionsIn hin r hr)⟩
 
-omit [ModuloTheory registry] in
+omit [ModuloTheory registry] [CarrierFaithful registry] in
 /-- Restrictions `Rs'` and `ψ` admit a trace `Rs'` admits, where `ψ` holds. -/
 private theorem admitted_append {dt : GDetailedTrace Sig} (hd : registry.AdmittedTraces Rs' dt)
     (hψ : ψ.evalT registry.theory dt (TraceFormula.dummyTV Sig) TraceFormula.dummyIV) :

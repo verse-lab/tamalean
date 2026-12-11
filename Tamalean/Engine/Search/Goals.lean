@@ -179,7 +179,8 @@ end View
 
 /-- **The view of a context with its certificate**: what the steps conclude and the fresh names
 they take are read once, here. -/
-def View.of (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (cert : Certificate Sig) : View Sig :=
+def View.of (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (ctx : Ctx Sig) (cert : Certificate Sig) : View Sig :=
   let defs := ctxDefs registry.theory ctx
   let n := defs.length + 1
   let cls := slotClasses ctx
@@ -200,14 +201,16 @@ def loggedAt (v : View Sig) (ctx : Ctx Sig) (s : TimeMetaId) : List (GActionPatt
 /-- Two instances of the rule `R` are one, after the definitions: parameter by parameter, as the
 search equates two nodes (`Search.equated`, which `nodeEq` tests): one term after the
 definitions, or equal modulo the theory then. -/
-def sameInstance (registry : GRuleRegistry Sig) (v : View Sig) (R : GLawfulProtocolRule Sig)
+def sameInstance (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (v : View Sig) (R : GLawfulProtocolRule Sig)
     (a b : Node Sig) : Bool :=
   R.rule.params.all fun m => equated registry v.defs (v.defs.length + 1) (a.inst m) (b.inst m)
 
 /-- **The instance `n` of `R` logs the action `A`**, as the search reads the actions its steps
 bring (`Search.sameActionIn`): one of the rule's actions, under the instance, has `A`'s head,
 and its arguments are `A`'s, each `equated` after the definitions. -/
-def logsAction (registry : GRuleRegistry Sig) (v : View Sig) (R : GLawfulProtocolRule Sig)
+def logsAction (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (v : View Sig) (R : GLawfulProtocolRule Sig)
     (n : Node Sig) (A : GActionPattern Sig) : Bool :=
   R.rule.actions.any fun P => match actionArgEquations (P.subst n.inst) A with
     | some eqs => eqs.all fun (a, b) => equated registry v.defs (v.defs.length + 1) a b
@@ -238,7 +241,8 @@ Tamarin's `openGoals` leaves out the `KU` of a public name, of a message variabl
 pair, whose components' `KU` it inserts.  An application of another constructor it keeps as a
 goal, which its construction rule or a `coerce` with a chain solves, and so does the check: the
 leaf must have taken one of those cases. -/
-def kuStanding (registry : GRuleRegistry Sig) (split : Sig.FunSym → Nat → Bool) (v : View Sig)
+def kuStanding (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (split : Sig.FunSym → Nat → Bool) (v : View Sig)
     (ctx : Ctx Sig) (cert : Certificate Sig) : Nat → Sig.GTermPattern → Standing
   | 0, _ => .unexplained
   | fuel + 1, r =>
@@ -362,7 +366,8 @@ inductive Goal (Sig : GProtocolSignature) where
 
 /-- **The steps of one class that are not one rule instance**: every pair of steps of one class
 with two rules, or with two instances of one rule whose parameters are not all `equated`. -/
-def classGoals (registry : GRuleRegistry Sig) (v : View Sig) : List (Goal Sig) :=
+def classGoals (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (v : View Sig) : List (Goal Sig) :=
   (unorderedPairs v.steps).filterMap fun ((r₁, R₁, s₁, n₁), (r₂, R₂, s₂, n₂)) =>
     if r₁ != r₂ then none
     else if R₁ ≠ R₂ then some (Goal.twoRules R₁ R₂ s₁ s₂)
@@ -425,7 +430,8 @@ step logs, or that the class observes.  A negated action at a class with neither
 observed action is no goal: the construction gives the class a dummy `fr` of a name of its own
 (`dummyStep`), which logs no action of the leaf, and a solved system of Tamarin has no goal
 there. -/
-def actionGoals (registry : GRuleRegistry Sig) (v : View Sig) (ctx : Ctx Sig) : List (Goal Sig) :=
+def actionGoals (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (v : View Sig) (ctx : Ctx Sig) : List (Goal Sig) :=
   ctx.filterMap fun c => match c with
     | .formula (.atom true (.action A s)) =>
         match v.stepAt s with
@@ -466,7 +472,8 @@ premise.  So the `coerce` that deconstruction before construction puts at a logg
 (`coerceAtSlot`) leaves its premise a goal, which the search solves by its chain, and the merges
 identify the chain's last step with the step that concludes the `KD`.  Any other fact stands as
 `recordedStanding` and `kuStanding` say, with the heads that the criteria split (`D`). -/
-def attackerGoals (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (v : View Sig)
+def attackerGoals (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : CriteriaData Sig) (v : View Sig)
     (whole : Ctx Sig) (cert : Certificate Sig) : List (Goal Sig) :=
   let ctx := readCtx whole
   let split := fun (f : Sig.FunSym) (n : Nat) =>
@@ -511,7 +518,8 @@ they hold on every valid trace, so the check neither opens them nor instantiates
 still formulas of the leaf: an instance whose result is a seeded lemma, or one of whose
 disjuncts a seeded lemma makes true, adds nothing, as the search reads it (`exempt`).  `next` is
 the supply of the context. -/
-def formulaGoals (registry : GRuleRegistry Sig) (lemmas : List (NNFFormula Sig))
+def formulaGoals (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (lemmas : List (NNFFormula Sig))
     (ctx : Ctx Sig) (next : Supply) : List (Goal Sig) :=
   let slots := (ctx.flatMap Constraint.timeMetas).eraseDups
   -- the context without the seeded lemmas
@@ -540,7 +548,8 @@ def formulaGoals (registry : GRuleRegistry Sig) (lemmas : List (NNFFormula Sig))
 
 /-- **The pending eager splits** (`eagerSplitMoves`), for criteria that split transparent heads
 or unions; `r` is the leaf's logged `KU` after its definitions. -/
-def pairingGoals (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig)
+def pairingGoals (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : CriteriaData Sig) (ctx : Ctx Sig)
     (r : Resolved Sig) : List (Goal Sig) :=
   if D.transparent.isEmpty && D.unions.isEmpty then [] else
   (eagerSplitMoves registry D ctx r).map Goal.unsplit
@@ -548,7 +557,8 @@ def pairingGoals (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ct
 /-- **The pending merges**: those of the criteria (`mergeMoves`); and, whatever
 the criteria, the merge of two classes of slots without a step that log one `KU`.  It is given the
 context itself, whose nodes the merges of `KD` read. -/
-def mergeGoals (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (v : View Sig)
+def mergeGoals (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : CriteriaData Sig) (v : View Sig)
     (ctx : Ctx Sig) (r : Resolved Sig) : List (Goal Sig) :=
   let logged := r.loggedN.filter fun (_, _, s) => (v.stepAt s).isNone
   (mergeMoves registry D ctx r).map Goal.unmerged ++
@@ -582,7 +592,8 @@ before construction: the orderings (`kdBeforeKuMoves`); then every `KD` of a mes
 nothing sorts, in a state or as a conclusion (`kdOfVariableGoals`); then every chain that
 starts at a message variable (`chainWaits`), its start read by position.  It is given the context
 itself, and reads its expansion (`readCtx`), and its nodes. -/
-def orderGoals (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (v : View Sig)
+def orderGoals (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : CriteriaData Sig) (v : View Sig)
     (ctx : Ctx Sig) (r : Resolved Sig) : List (Goal Sig) :=
   if !D.kdBeforeKu then [] else
   let rc := readCtx ctx
@@ -598,7 +609,7 @@ and the seeded lemmas `lemmas`, in the order the solved check tests its conditio
 reads the context through its expansion (`readCtx`), with the instances its nodes give
 (`Certificate.withNodes`).  `next` is the supply of `ctx`: a leaf's as the search carried it, or
 the ceilings of a context by itself. -/
-def openGoals (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
+def openGoals (registry : GRuleRegistry Sig) [RegistryCarrier registry] (D : CriteriaData Sig)
     (lemmas : List (NNFFormula Sig)) (ctx : Ctx Sig) (cert : Certificate Sig)
     (next : Supply := Supply.ofCtx ctx) : List (Goal Sig) :=
   let cert := cert.withNodes ctx

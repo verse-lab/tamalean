@@ -637,7 +637,7 @@ end GProtocolRule
 /-- **Every rule of the registry has the metavariables of its conclusions in subterms its premises
 keep** (`GProtocolRule.argwiseGrounded`, at the carrier's gate, and through its union `union` if
 it has one: `GTheory.keptAt`). -/
-def GRuleRegistry.argwiseGroundedB (registry : GRuleRegistry Sig)
+def GRuleRegistry.argwiseGroundedB (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (union : Option Sig.FunSym := none) : Bool :=
   registry.rules.all fun lr => lr.rule.argwiseGrounded (registry.theory.keptAt union)
 
@@ -813,7 +813,8 @@ def GState.Constructible (s : GState Sig) : Prop := ∀ f ∈ s, ∀ t ∈ f.ter
 
 section Invariant
 
-variable {registry : GRuleRegistry Sig} (hlaws : registry.theory.ConstructionLaws)
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    (hlaws : registry.theory.ConstructionLaws)
   (hco : registry.ConstructorOnly) {union : Option Sig.FunSym}
   (hgate : ∀ u ∈ union, registry.theory.UnionGate u) (horig : registry.argwiseGroundedB union = true)
 include hlaws hco hgate horig
@@ -899,7 +900,8 @@ end Invariant
 
 /-- **The state before a step of a trace**: the prefix before it reaches a state from which the
 step makes a transition. -/
-theorem GSteps.step_of_prefix {registry : GRuleRegistry Sig} {dt pre : GDetailedTrace Sig}
+theorem GSteps.step_of_prefix {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {dt pre : GDetailedTrace Sig}
     {st : GStep Sig} {s₀ s : GState Sig} (h : GSteps registry s₀ dt s) (hp : pre ++ [st] <+: dt) :
     ∃ s₁ s₂, GSteps registry s₀ pre s₁ ∧ GTransition registry s₁ st s₂ := by
   obtain ⟨rest, rfl⟩ := hp

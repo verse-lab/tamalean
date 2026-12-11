@@ -34,12 +34,12 @@ variable {Sig : GProtocolSignature}
 /-- **A model's requirements for the bridge to its full attacker**, for the tactics to find by
 instance search: a lemma stated against `registry.withDestructorConstructions` is taken to
 `registry` through `ModuloTheory.holds_withDestructorConstructions_iff` with them. -/
-class FullAttackerRequirements (registry : GRuleRegistry Sig) where
+class FullAttackerRequirements (registry : GRuleRegistry Sig) [RegistryCarrier registry] where
   requirements : DestructorConstructions.Requirements registry
 
 /-- **Why a model has no `FullAttackerRequirements`**, as the frontend recorded it: the tactics
 add it to their refusal of a lemma stated against the model's full attacker. -/
-class FullAttackerDiagnostic (registry : GRuleRegistry Sig) where
+class FullAttackerDiagnostic (registry : GRuleRegistry Sig) [RegistryCarrier registry] where
   why : String
 
 namespace DestructorConstructions
@@ -132,7 +132,7 @@ theorem kuRuleOkB_of_protocol {lr : GLawfulProtocolRule Sig} (h : lr.role = .pro
 /-- **Fresh names come from `fr` alone** on a registry built the standard way: `fr` concludes `Fr`
 under the side condition that the name is fresh, and no other default attacker rule nor any
 protocol rule concludes `Fr`. -/
-theorem freshPayloadCheck_of_default {registry : GRuleRegistry Sig}
+theorem freshPayloadCheck_of_default {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {axioms : List (GLawfulRewriteRule Sig.toGTermSignature)} {thys unions : List Sig.FunSym}
     {protoRules : List (GLawfulProtocolRule Sig)}
     (hrules : registry.rules = defaultAttackerRules Sig axioms thys unions ++ protoRules)
@@ -169,7 +169,8 @@ theorem freshPayloadCheck_of_default {registry : GRuleRegistry Sig}
 `protoRules` and destructor equations `D`: the protocol rules are of protocol role with
 constructor-only side conditions, and the walks from the top of the equations are closed through
 argument-wise symbols. -/
-@[expose] def okRestB (registry : GRuleRegistry Sig) (protoRules : List (GLawfulProtocolRule Sig))
+@[expose] def okRestB (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (protoRules : List (GLawfulProtocolRule Sig))
     (D : DestructorRules Sig.toGTermSignature) : Bool :=
   protoRules.all (fun lr => decide (lr.role = .protocol) && sideConditionsConstructorOnly lr) &&
     D.rules.all (topWalkB registry.rules) && D.rules.all (argsArgwiseB registry)
@@ -177,7 +178,8 @@ argument-wise symbols. -/
 /-- **The check on a registry built the standard way** is its constructor-only flag and what is
 left (`okRestB`), which reads the protocol rules and the destructor equations only: the frontend
 decides that part, by the kernel, for the model it generates. -/
-theorem okB_of_default {registry : GRuleRegistry Sig} {D : DestructorRules Sig.toGTermSignature}
+theorem okB_of_default {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : DestructorRules Sig.toGTermSignature}
     {axioms : List (GLawfulRewriteRule Sig.toGTermSignature)} {thys unions : List Sig.FunSym}
     {protoRules : List (GLawfulProtocolRule Sig)}
     (hrules : registry.rules = defaultAttackerRules Sig axioms thys unions ++ protoRules)
@@ -211,7 +213,8 @@ end Default
 /-- **The parts of `okB`, each with its outcome**, for the frontend's diagnostic of a model that
 fails it, the parts about the destructor equations one equation at a time.  Untrusted: no proof
 reads it. -/
-def checks (registry : GRuleRegistry Sig) (D : DestructorRules Sig.toGTermSignature) :
+def checks (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : DestructorRules Sig.toGTermSignature) :
     List (String × Bool) :=
   [("fresh names come from `fr` alone (`freshPayloadCheck`)", registry.freshPayloadCheck),
     ("`coerce` is a rule", decide (AttackerRules.coerce Sig ∈ registry.rules)),
@@ -229,7 +232,8 @@ def checks (registry : GRuleRegistry Sig) (D : DestructorRules Sig.toGTermSignat
       symbols only (`argsArgwiseB`)", argsArgwiseB registry r)
 
 /-- `checks` are the parts of `okB`. -/
-theorem okB_iff_checks (registry : GRuleRegistry Sig) (D : DestructorRules Sig.toGTermSignature) :
+theorem okB_iff_checks (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : DestructorRules Sig.toGTermSignature) :
     okB registry D = (checks registry D).all (·.2) := by
   simp only [okB, checks, List.all_append, List.all_cons, List.all_nil, List.all_map,
     Function.comp_def, Bool.and_true, Bool.and_assoc]
@@ -282,18 +286,20 @@ for every formula (the inclusion), so it is reused there as it is stated. -/
 
 namespace ReusableLemma
 
-variable {registry : GRuleRegistry Sig}
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
 
 /-- **The lemma of a proved closed formula stated against the full attacker**, which is what
 `tamarinProperty` and the `.spthy` reader state: it holds against the registry's attacker
 (`ModuloTheory.holds_of_holds_withDestructorConstructions`), where the tactics reuse it. -/
-@[expose] def ofFullAttacker [ModuloTheory registry] {ψ : TraceFormula Sig}
+@[expose] def ofFullAttacker [ModuloTheory registry] [CarrierFaithful registry]
+    {ψ : TraceFormula Sig}
     (h : ModuloTheory.Holds registry.withDestructorConstructions ψ)
     (hc : (ψ.toNNF true).closed = true := by decide) : ReusableLemma registry :=
   ofModuloHolds (ModuloTheory.holds_of_holds_withDestructorConstructions h) hc
 
 /-- The lemma of a proof against the full attacker holds. -/
-theorem ofFullAttacker_holds [ModuloTheory registry] {ψ : TraceFormula Sig}
+theorem ofFullAttacker_holds [ModuloTheory registry] [CarrierFaithful registry]
+    {ψ : TraceFormula Sig}
     (h : ModuloTheory.Holds registry.withDestructorConstructions ψ)
     (hc : (ψ.toNNF true).closed = true) : (ofFullAttacker h hc).Holds :=
   ofModuloHolds_holds _ hc

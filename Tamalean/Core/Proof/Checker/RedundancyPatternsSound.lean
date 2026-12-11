@@ -59,7 +59,7 @@ namespace Tamalean.Core
 
 open Refutation.Checker
 
-variable {Sig : GProtocolSignature} {registry : GRuleRegistry Sig}
+variable {Sig : GProtocolSignature} {registry : GRuleRegistry Sig} [RegistryCarrier registry]
 variable {π : Nat → Nat → Option (Nat × Nat)}
   {NR : GDetailedTrace Sig → Prop}
 
@@ -92,7 +92,8 @@ theorem mem_conclusionsAt {ctx : Ctx Sig} {j : TimeMetaId} {C : GFactPattern Sig
   | _ => cases he
 
 /-- The step fires `r`, and has the premises `Ps` and the conclusions `Cs` under `tv`. -/
-@[expose] def StepMatches (registry : GRuleRegistry Sig) (st : GStep Sig) (tv : Sig.TermValuation)
+@[expose] def StepMatches (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (st : GStep Sig) (tv : Sig.TermValuation)
     (r : GLawfulProtocolRule Sig) (Ps Cs : List (GFactPattern Sig)) : Prop :=
   st.lawfulRule = r ∧ (∀ P ∈ Ps, P.evalT registry.theory tv ∈ st.premise) ∧
     ∀ C ∈ Cs, C.evalT registry.theory tv ∈ st.conclusion

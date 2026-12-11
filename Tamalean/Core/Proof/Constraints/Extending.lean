@@ -78,7 +78,8 @@ theorem Supply.Bounds.slot_lt_expand {next : Supply} {ctx : Ctx Sig} (hnext : ne
   Nat.lt_of_lt_of_le (slot_lt_ctxSlotCeil_expand hc hs) hnext.2
 
 /-- **A constraint of the context holds under valuations that agree below its supply.** -/
-theorem holds_of_agree {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
+theorem holds_of_agree {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
     {next : Supply} {ctx : Ctx Sig} (hnext : next.Bounds ctx)
     {tv tv' : Sig.TermValuation} {iv iv' : TimeValuation}
     (htv : ∀ m : TermMetaId, m.val < next.term → tv' m = tv m)
@@ -107,7 +108,8 @@ theorem Supply.mem_case {T : GTheory Sig} {next : Supply} {new ctx : Ctx Sig} {x
 
 /-- **A case that adds `new` holds where `new` and the context do**: what it adds is written in
 normal form, which holds where the constraints do (`Constraint.holds_toNormal`). -/
-theorem Supply.case_holds {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
+theorem Supply.case_holds {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
     {next : Supply} {new ctx : Ctx Sig} {tv : Sig.TermValuation} {iv : TimeValuation}
     (hnew : ∀ c ∈ new, c.holds registry dt tv iv π)
     (hctx : ∀ c ∈ ctx, c.holds registry dt tv iv π) :
@@ -118,7 +120,8 @@ theorem Supply.case_holds {registry : GRuleRegistry Sig} {dt : GDetailedTrace Si
 
 /-- **What a case adds holds where it does in normal form**: the constraints of `new`, read off
 the case. -/
-theorem Supply.case_holds_new {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
+theorem Supply.case_holds_new {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
     {next : Supply} {new ctx : Ctx Sig} {tv : Sig.TermValuation} {iv : TimeValuation}
     (h : ∀ x ∈ (next.case registry.theory new ctx).2, x.holds registry dt tv iv π) :
     ∀ c ∈ new, c.holds registry dt tv iv π := fun c hc =>
@@ -126,7 +129,8 @@ theorem Supply.case_holds_new {registry : GRuleRegistry Sig} {dt : GDetailedTrac
     (h _ (List.mem_append_left _ (List.mem_map_of_mem hc)))
 
 /-- The context's constraints, read off a case that adds constraints to it. -/
-theorem Supply.case_holds_ctx {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
+theorem Supply.case_holds_ctx {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
     {next : Supply} {new ctx : Ctx Sig} {tv : Sig.TermValuation} {iv : TimeValuation}
     (h : ∀ x ∈ (next.case registry.theory new ctx).2, x.holds registry dt tv iv π) :
     ∀ c ∈ ctx, c.holds registry dt tv iv π := fun c hc => h c (List.mem_append_right _ hc)
@@ -136,7 +140,7 @@ theorem Supply.case_holds_ctx {registry : GRuleRegistry Sig} {dt : GDetailedTrac
 /-- **A case in the extending form**, for a context whose supply is `next`: the case's supply is
 at least `next` and bounds the case, and the case holds under valuations that agree with `tv` and
 `iv` below `next`, with the provider assignment `π`. -/
-def CaseExtends (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
+def CaseExtends (registry : GRuleRegistry Sig) [RegistryCarrier registry] (dt : GDetailedTrace Sig)
     (π : Nat → Nat → Option (Nat × Nat)) (next : Supply) (tv : Sig.TermValuation)
     (iv : TimeValuation) (c : Supply × Ctx Sig) : Prop :=
   next.term ≤ c.1.term ∧ next.slot ≤ c.1.slot ∧ c.1.Bounds c.2 ∧
@@ -147,7 +151,8 @@ def CaseExtends (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
 /-- A case that adds constraints to the context, and holds whole under valuations that agree
 with the context's below its supply, is in the extending form: what it adds is written in normal
 form, which holds where the constraints do (`Constraint.holds_toNormal`). -/
-theorem CaseExtends.of_agree {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
+theorem CaseExtends.of_agree {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
     {next : Supply} {ctx new : Ctx Sig} (hnext : next.Bounds ctx)
     {tv : Sig.TermValuation} {iv : TimeValuation}
     (h : ∃ tv' iv', (∀ m : TermMetaId, m.val < next.term → tv' m = tv m) ∧
@@ -162,7 +167,8 @@ theorem CaseExtends.of_agree {registry : GRuleRegistry Sig} {dt : GDetailedTrace
 /-- **A case in the extending form stays so with the record of an existential of the context
 behind what it adds** (`Constraint.solved`): the record means what the existential means, which
 holds under the case's valuations as the context's constraints do. -/
-theorem CaseExtends.add_solved {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
+theorem CaseExtends.add_solved {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
     {next : Supply} {ctx new : Ctx Sig} (hnext : next.Bounds ctx)
     {tv : Sig.TermValuation} {iv : TimeValuation} {φ : NNFFormula Sig}
     (hm : Constraint.formula φ ∈ ctx)
@@ -179,7 +185,8 @@ theorem CaseExtends.add_solved {registry : GRuleRegistry Sig} {dt : GDetailedTra
 
 /-- A case that adds constraints to the context, which hold under valuations that agree with the
 context's below its supply, is in the extending form. -/
-theorem CaseExtends.append_agree {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
+theorem CaseExtends.append_agree {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
     {next : Supply} {ctx new : Ctx Sig} (hnext : next.Bounds ctx)
     {tv tv' : Sig.TermValuation} {iv iv' : TimeValuation}
     (henv : ∀ x ∈ ctx, x.holds registry dt tv iv π)
@@ -192,7 +199,8 @@ theorem CaseExtends.append_agree {registry : GRuleRegistry Sig} {dt : GDetailedT
 
 /-- A case that adds one constraint to the context, which holds under valuations that agree with
 the context's below its supply, is in the extending form. -/
-theorem CaseExtends.cons_agree {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
+theorem CaseExtends.cons_agree {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
     {next : Supply} {ctx : Ctx Sig} (hnext : next.Bounds ctx) {c : Constraint Sig}
     {tv tv' : Sig.TermValuation} {iv iv' : TimeValuation}
     (henv : ∀ x ∈ ctx, x.holds registry dt tv iv π)
@@ -205,7 +213,8 @@ theorem CaseExtends.cons_agree {registry : GRuleRegistry Sig} {dt : GDetailedTra
 
 /-- A case that adds constraints to the context, which hold under the context's valuations, is in
 the extending form. -/
-theorem CaseExtends.append {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
+theorem CaseExtends.append {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
     {next : Supply} {ctx new : Ctx Sig} (hnext : next.Bounds ctx)
     {tv : Sig.TermValuation} {iv : TimeValuation}
     (henv : ∀ x ∈ ctx, x.holds registry dt tv iv π)
@@ -215,7 +224,8 @@ theorem CaseExtends.append {registry : GRuleRegistry Sig} {dt : GDetailedTrace S
 
 /-- A case that adds one constraint to the context, which holds under the context's valuations,
 is in the extending form. -/
-theorem CaseExtends.cons {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
+theorem CaseExtends.cons {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
     {next : Supply} {ctx : Ctx Sig} (hnext : next.Bounds ctx) {c : Constraint Sig}
     {tv : Sig.TermValuation} {iv : TimeValuation}
     (henv : ∀ x ∈ ctx, x.holds registry dt tv iv π) (h : c.holds registry dt tv iv π) :
@@ -225,7 +235,8 @@ theorem CaseExtends.cons {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig
 /-- **Two extensions compose**: a case in the extending form of a context whose supply is at
 least the root's, under valuations that agree with the root's below the root's supply, is in the
 extending form of the root. -/
-theorem CaseExtends.trans {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
+theorem CaseExtends.trans {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
     {next next' : Supply} {c : Supply × Ctx Sig}
     {tv tv₁ : Sig.TermValuation} {iv iv₁ : TimeValuation}
     (hT : next.term ≤ next'.term) (hS : next.slot ≤ next'.slot)
@@ -239,7 +250,8 @@ theorem CaseExtends.trans {registry : GRuleRegistry Sig} {dt : GDetailedTrace Si
     fun x hx => (hiv₂ x (Nat.lt_of_lt_of_le hx hS)).trans (hiv x hx), hholds⟩
 
 /-- **A case in the extending form is realized**, with the trace's provider assignment. -/
-theorem CaseExtends.realized {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
+theorem CaseExtends.realized {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
     {next : Supply} {c : Supply × Ctx Sig} {tv : Sig.TermValuation} {iv : TimeValuation}
     (hπ : Providers dt π) (h : CaseExtends registry dt π next tv iv c) :
     CtxRealized registry dt c.2 :=
@@ -248,7 +260,8 @@ theorem CaseExtends.realized {registry : GRuleRegistry Sig} {dt : GDetailedTrace
 
 /-- **A reduction with a case in the extending form has a realized case**: the soundness of a
 reduction as a refutation reads it. -/
-theorem realized_of_caseExtends {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
+theorem realized_of_caseExtends {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
     {next : Supply} {cases : List (Supply × Ctx Sig)} {tv : Sig.TermValuation}
     {iv : TimeValuation} (hπ : Providers dt π)
     (h : ∃ c ∈ cases, CaseExtends registry dt π next tv iv c) :
@@ -259,7 +272,8 @@ theorem realized_of_caseExtends {registry : GRuleRegistry Sig} {dt : GDetailedTr
 /-- **A case that is realized and bounded by its supply**: what the soundness of a plan carries
 from a reduction to the next, of a case that the sources' certificate realizes by some
 valuation. -/
-theorem CaseExtends.bounds_realized {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
+theorem CaseExtends.bounds_realized {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
     {next : Supply} {c : Supply × Ctx Sig} {tv : Sig.TermValuation} {iv : TimeValuation}
     (hπ : Providers dt π) (h : CaseExtends registry dt π next tv iv c) :
     c.1.Bounds c.2 ∧ CtxRealized registry dt c.2 :=
@@ -271,7 +285,8 @@ theorem mem_caseCtxs {cases : List (Supply × Ctx Sig)} {c : Supply × Ctx Sig} 
   List.mem_map.mpr ⟨c, h, rfl⟩
 
 /-- A realized case of a reduction is a realized context among the contexts of its cases. -/
-theorem realized_caseCtxs {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
+theorem realized_caseCtxs {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
     {cases : List (Supply × Ctx Sig)} {ctxs : List (Ctx Sig)} (hctxs : caseCtxs cases = ctxs)
     (h : ∃ c ∈ cases, CtxRealized registry dt c.2) :
     ∃ ctx' ∈ ctxs, CtxRealized registry dt ctx' :=

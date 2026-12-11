@@ -54,7 +54,8 @@ namespace HeadTable
 deconstruction steps (`DeconPath`) from the conclusion `KD(u)` to the premise `KD(g(bs))` has an
 application of `g` at an open position of `u`.  Tamarin's `possibleRootSyms` reads it: the root
 symbols a chain can reach from its start are those at the positions a deconstruction reaches. -/
-def ChainLaw (registry : GRuleRegistry Sig) (H : HeadTable Sig.toGTermSignature)
+def ChainLaw (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (H : HeadTable Sig.toGTermSignature)
     (NR : GDetailedTrace Sig → Prop) : Prop :=
   ∀ ⦃dt : GDetailedTrace Sig⦄, registry.ValidTrace dt → NR dt →
     ∀ ⦃π : Nat → Nat → Option (Nat × Nat)⦄ ⦃i k j l : Nat⦄, DeconPath dt π i k j l →
@@ -63,7 +64,8 @@ def ChainLaw (registry : GRuleRegistry Sig) (H : HeadTable Sig.toGTermSignature)
           ∃ bs', H.Open (.func g bs') u
 
 /-- A chain law on the traces that meet `NR` holds on those that meet anything stronger. -/
-theorem ChainLaw.weaken {registry : GRuleRegistry Sig} {H : HeadTable Sig.toGTermSignature}
+theorem ChainLaw.weaken {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {H : HeadTable Sig.toGTermSignature}
     {NR NR' : GDetailedTrace Sig → Prop} (h : H.ChainLaw registry NR)
     (hw : ∀ dt, NR' dt → NR dt) : H.ChainLaw registry NR' :=
   fun _ hv hn => h hv (hw _ hn)
@@ -122,7 +124,8 @@ end Refutation.Checker
 
 section Subterms
 
-variable {registry : GRuleRegistry Sig} {H : HeadTable Sig.toGTermSignature}
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {H : HeadTable Sig.toGTermSignature}
 
 /-- **A deconstruction step of a registry that passes `chainSubtermsB` concludes a term at an open
 position of the `KD` it reads.** -/
@@ -241,7 +244,8 @@ theorem mem_chainEnds {ctx : Ctx Sig} {o e : Sig.GTermPattern} (h : (o, e) ∈ c
 /-- **The impossible-chain closer is sound**, for a table with its law and its chain law on the
 traces that meet `NR`: on a valid trace that meets `NR`, no valuation realizes a context the closer
 accepts. -/
-theorem impossibleChain_sound (registry : GRuleRegistry Sig) {H : HeadTable Sig.toGTermSignature}
+theorem impossibleChain_sound (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    {H : HeadTable Sig.toGTermSignature}
     (hL : H.Law registry.theory) {NR : GDetailedTrace Sig → Prop}
     (hC : H.ChainLaw registry NR) {dt : GDetailedTrace Sig} (hv : registry.ValidTrace dt)
     (hn : NR dt) {ctx : Ctx Sig} (h : impossibleChain registry H ctx = true)
@@ -298,7 +302,8 @@ what the impossible-chain closer needs (`impossibleChain_sound`).  A registry wh
 rules conclude open subterms has one on every trace (`ChainHeads.ofSubterms`); a registry over
 Diffie–Hellman has one on the traces that meet normal deduction
 (`DHGroup.DeductionRequirements.chainHeads`). -/
-structure ChainHeads (registry : GRuleRegistry Sig) (NR : GDetailedTrace Sig → Prop) where
+structure ChainHeads (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (NR : GDetailedTrace Sig → Prop) where
   /-- The table: which positions a chain reaches. -/
   heads : HeadTable Sig.toGTermSignature
   /-- The carrier's law of the table. -/
@@ -308,7 +313,7 @@ structure ChainHeads (registry : GRuleRegistry Sig) (NR : GDetailedTrace Sig →
 
 namespace ChainHeads
 
-variable {registry : GRuleRegistry Sig} {NR : GDetailedTrace Sig → Prop}
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry] {NR : GDetailedTrace Sig → Prop}
 
 /-- **The impossible-chain closer as a forbidden pattern** of the traces that meet `NR`. -/
 def pattern (c : ChainHeads registry NR) : ForbiddenPattern registry NR where

@@ -166,7 +166,8 @@ def ConcAt (dt : GDetailedTrace Sig) (f : GFact Sig) (i : Nat) : Prop :=
   ∃ h : i < dt.length, f ∈ (dt[i]'h).conclusion
 
 /-- `f` is in the state before the step at `i`. -/
-def InState (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig) (f : GFact Sig)
+def InState (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (dt : GDetailedTrace Sig) (f : GFact Sig)
     (i : Nat) : Prop :=
   ∃ s, GSteps registry initialState (dt.take i) s ∧ f ∈ s
 
@@ -186,14 +187,15 @@ def EdgeAt (dt : GDetailedTrace Sig) (π : Nat → Nat → Option (Nat × Nat)) 
 /-! ## Formulas -/
 
 /-- An atom over valuations of normal forms and of time points. -/
-def realAtom (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
+def realAtom (registry : GRuleRegistry Sig) [RegistryCarrier registry] (dt : GDetailedTrace Sig)
     (nv : Sig.TermValuation) (iv : TimeValuation) : FormulaAtom Sig → Prop
   | .action A i => dt.actionAtIdx (realAction registry.theory nv A) (iv i)
   | .tLt i j => iv i < iv j
   | .tEq i j => iv i = iv j
   | .mEq a b => realTerm registry.theory nv a = realTerm registry.theory nv b
 
-theorem realAtom_iff (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
+theorem realAtom_iff (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (dt : GDetailedTrace Sig)
     (tv : Sig.TermValuation) (iv : TimeValuation) (a : FormulaAtom Sig) :
     realAtom registry dt (nvOf registry.theory tv) iv a ↔ a.evalT registry.theory dt tv iv := by
   cases a with
@@ -204,7 +206,7 @@ theorem realAtom_iff (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
 
 /-- A formula over a valuation of normal forms.  A message quantifier ranges over normal forms;
 the sort of its variable is a hypothesis when it says something. -/
-def realF (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig) :
+def realF (registry : GRuleRegistry Sig) [RegistryCarrier registry] (dt : GDetailedTrace Sig) :
     NNFFormula Sig → Sig.TermValuation → TimeValuation → Prop
   | .tt, _, _ => True
   | .ff, _, _ => False
@@ -235,7 +237,8 @@ theorem nvOf_set (T : GTheory Sig) (tv : Sig.TermValuation) (x : TermMetaId) (t 
   · exact (T.normTerm_idempotent t).symm
   · rfl
 
-theorem realF_iff (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig) :
+theorem realF_iff (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (dt : GDetailedTrace Sig) :
     ∀ (φ : NNFFormula Sig) (tv : Sig.TermValuation) (iv : TimeValuation),
       realF registry dt φ (nvOf registry.theory tv) iv ↔ φ.evalT registry.theory dt tv iv := by
   intro φ
@@ -301,7 +304,7 @@ theorem realF_iff (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig) :
 
 /-- **What a constraint says about the trace**, over a valuation of normal forms and the trace's
 provider assignment `π`. -/
-def realC (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
+def realC (registry : GRuleRegistry Sig) [RegistryCarrier registry] (dt : GDetailedTrace Sig)
     (nv : Sig.TermValuation) (iv : TimeValuation) (π : Nat → Nat → Option (Nat × Nat)) :
     Constraint Sig → Prop
   | .formula φ | .solved φ => realF registry dt φ nv iv
@@ -316,7 +319,8 @@ def realC (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
   | .irreducibleAC p => registry.theory.normTerm (p.eval nv) = registry.theory.acCanon (p.eval nv)
   | .last slot => iv slot + 1 = dt.length
 
-theorem realC_iff (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
+theorem realC_iff (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (dt : GDetailedTrace Sig)
     (tv : Sig.TermValuation) (iv : TimeValuation) (π : Nat → Nat → Option (Nat × Nat))
     (c : Constraint Sig) :
     realC registry dt (nvOf registry.theory tv) iv π c ↔ c.holds registry dt tv iv π := by
@@ -337,13 +341,14 @@ theorem realC_iff (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
   | last s => rfl
 
 /-- `realC c₁ → … → realC cₙ → goal`, for the context `[c₁, …, cₙ]`. -/
-def RealImp (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
+def RealImp (registry : GRuleRegistry Sig) [RegistryCarrier registry] (dt : GDetailedTrace Sig)
     (nv : Sig.TermValuation) (iv : TimeValuation) (π : Nat → Nat → Option (Nat × Nat))
     (goal : Prop) : Ctx Sig → Prop
   | [] => goal
   | c :: cs => realC registry dt nv iv π c → RealImp registry dt nv iv π goal cs
 
-theorem RealImp.elim {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
+theorem RealImp.elim {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
     {nv : Sig.TermValuation} {iv : TimeValuation} {goal : Prop} :
     ∀ {ctx : Ctx Sig}, RealImp registry dt nv iv π goal ctx →
       (∀ c ∈ ctx, realC registry dt nv iv π c) → goal
@@ -357,7 +362,8 @@ as its constraints, read over every valuation of normal forms, every valuation o
 and every provider assignment of the trace, are contradictory.  For every context: on a literal
 one, each `realC cₖ` of the hypothesis unfolds by computation to a proposition about `nv`, `iv`,
 `π` and `dt`. -/
-theorem ctxRealized_elim {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
+theorem ctxRealized_elim {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
     {ctx : Ctx Sig}
     (h : ∀ (nv : Sig.TermValuation) (iv : TimeValuation) (π : Nat → Nat → Option (Nat × Nat)),
       Providers dt π → (∀ x, registry.theory.normTerm (nv x) = nv x) →
@@ -390,7 +396,7 @@ inductive Loose (Sig : GProtocolSignature) where
   | conc (F : GFactPattern Sig) (slot : TimeMetaId)
 
 /-- **What a fact of a step says about the trace**, over a valuation of normal forms. -/
-def Loose.real (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
+def Loose.real (registry : GRuleRegistry Sig) [RegistryCarrier registry] (dt : GDetailedTrace Sig)
     (nv : Sig.TermValuation) (iv : TimeValuation) : Loose Sig → Prop
   | .rule r slot => RuleAt dt r (iv slot)
   | .state F slot => InState registry dt (realFact registry.theory nv F) (iv slot)
@@ -412,7 +418,8 @@ def looseOf (n : Node Sig) (slot : TimeMetaId) : List (Loose Sig) :=
 
 /-- **The facts of a node hold** on a valid trace, over the normal forms of the valuation that
 realizes the node. -/
-theorem looseOf_real {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
+theorem looseOf_real {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
     (htr : registry.DetailedTraces dt) {tv : Sig.TermValuation} {iv : TimeValuation}
     {slot : TimeMetaId} {n : Node Sig} (hn : (Constraint.node slot n).holds registry dt tv iv π) :
     ∀ l ∈ looseOf n slot, l.real registry dt (nvOf registry.theory tv) iv := by
@@ -471,7 +478,7 @@ inductive Item (Sig : GProtocolSignature) where
   | loose (l : Loose Sig)
 
 /-- What an item says about the trace. -/
-def Item.real (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
+def Item.real (registry : GRuleRegistry Sig) [RegistryCarrier registry] (dt : GDetailedTrace Sig)
     (nv : Sig.TermValuation) (iv : TimeValuation) (π : Nat → Nat → Option (Nat × Nat)) :
     Item Sig → Prop
   | .con c => realC registry dt nv iv π c
@@ -490,13 +497,14 @@ def items (ctx : Ctx Sig) : List (Item Sig) :=
   else ctx.map .con
 
 /-- `x₁.real → … → xₙ.real → goal`, for the items `[x₁, …, xₙ]`. -/
-def ItemImp (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
+def ItemImp (registry : GRuleRegistry Sig) [RegistryCarrier registry] (dt : GDetailedTrace Sig)
     (nv : Sig.TermValuation) (iv : TimeValuation) (π : Nat → Nat → Option (Nat × Nat))
     (goal : Prop) : List (Item Sig) → Prop
   | [] => goal
   | x :: xs => x.real registry dt nv iv π → ItemImp registry dt nv iv π goal xs
 
-theorem ItemImp.elim {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
+theorem ItemImp.elim {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
     {nv : Sig.TermValuation} {iv : TimeValuation} {goal : Prop} :
     ∀ {xs : List (Item Sig)}, ItemImp registry dt nv iv π goal xs →
       (∀ x ∈ xs, x.real registry dt nv iv π) → goal
@@ -510,7 +518,8 @@ trace `dt` as soon as its items (`items`), read over every valuation of normal f
 valuation of time points and every provider assignment of the trace, are contradictory.  Every
 constraint of the context holds, every fact of a node's step does (`looseOf_real`), and so does
 the ordering of every edge and every chain (`edge_lt`, `chain_lt`). -/
-theorem itemsRealized_elim {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
+theorem itemsRealized_elim {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
     (htr : registry.DetailedTraces dt) {ctx : Ctx Sig}
     (h : ∀ (nv : Sig.TermValuation) (iv : TimeValuation) (π : Nat → Nat → Option (Nat × Nat)),
       Providers dt π → (∀ x, registry.theory.normTerm (nv x) = nv x) →
@@ -548,7 +557,8 @@ leaf is refuted by refuting the constraints of it that its contradiction is amon
 closes a leaf in Lean's context so, from its constraints without the facts in states and the
 premises and conclusions of steps, which no closer reads, when the closer that judged the leaf
 closed closes them too. -/
-theorem ctxRealized_sublist {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
+theorem ctxRealized_sublist {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
     {sub ctx : Ctx Sig} (h : sub.Sublist ctx) :
     CtxRealized registry dt ctx → CtxRealized registry dt sub :=
   fun ⟨tv, iv, π, hπ, hc⟩ => ⟨tv, iv, π, hπ, fun c hm => hc c (h.subset hm)⟩

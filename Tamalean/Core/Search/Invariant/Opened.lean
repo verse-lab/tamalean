@@ -149,7 +149,8 @@ theorem VarSort.ok_of_sortConditions {T : GTheory Sig} {tv : Sig.TermValuation} 
 
 /-- **The opening of an existential of a message says it**: its instance at the new `?k`, with
 `?k`'s sort conditions, in `C`. -/
-theorem solvedBy_openMsg {registry : GRuleRegistry Sig} {C : Ctx Sig} {s : VarSort}
+theorem solvedBy_openMsg {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {C : Ctx Sig} {s : VarSort}
     {x k : TermMetaId} {body : NNFFormula Sig}
     (hcf : body.captureFree (openMsgSubst x k) id = true)
     (hi : Constraint.formula (body.subst (openMsgSubst x k) id) ∈ C)
@@ -160,7 +161,8 @@ theorem solvedBy_openMsg {registry : GRuleRegistry Sig} {C : Ctx Sig} {s : VarSo
 
 /-- **The opening of an existential of a time point whole says it**: its body with the bound slot
 renamed to the new one, in `C`. -/
-theorem solvedBy_openSlot {registry : GRuleRegistry Sig} {C : Ctx Sig} {bound p : TimeMetaId}
+theorem solvedBy_openSlot {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {C : Ctx Sig} {bound p : TimeMetaId}
     {body : NNFFormula Sig}
     (hcf : body.captureFree (fun y => .metaVar y) (fun j => if j = bound then p else j) = true)
     (hi : Constraint.formula (body.subst (fun y => .metaVar y)
@@ -171,7 +173,8 @@ theorem solvedBy_openSlot {registry : GRuleRegistry Sig} {C : Ctx Sig} {bound p 
 
 /-- **The opening of an existential of a time point over a conjunction of atoms says it**: each
 atom with the bound slot renamed to the new one, in `C`. -/
-theorem solvedBy_openAtoms {registry : GRuleRegistry Sig} {C : Ctx Sig} {bound p : TimeMetaId}
+theorem solvedBy_openAtoms {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {C : Ctx Sig} {bound p : TimeMetaId}
     {body : NNFFormula Sig} {atoms : List (Bool × FormulaAtom Sig)}
     (hatoms : conjSignedAtoms body = some atoms)
     (hi : ∀ sa ∈ atoms, Constraint.formula (.atom sa.1 (sa.2.renameSlot bound p)) ∈ C) :

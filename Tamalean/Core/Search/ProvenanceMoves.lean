@@ -36,7 +36,7 @@ variable {Sig : GProtocolSignature}
 /-- **Every move that records where a message variable comes from is accepted, with progress**, at
 a leaf the leaf test leaves open, from a supply that bounds it: the solution of a premise position
 of a node (`accept_solvePremise`, at the first node of its slot, `headPosition_of_leafCloses`). -/
-theorem accept_of_provenanceMoves {registry : GRuleRegistry Sig}
+theorem accept_of_provenanceMoves {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig} {ctx : Ctx Sig}
     {next : Supply} {r : Reduction Sig} (hD : ∀ g ∈ D.graphSources, g.PremiseCasesFresh)
     (hb : next.Bounds ctx)
@@ -49,6 +49,7 @@ theorem accept_of_provenanceMoves {registry : GRuleRegistry Sig}
 move**: it accepts the move (`accept_of_provenanceMoves`), which its last tier proposes after
 every other move (`acceptedMoves_ne_nil_of_provenanceMoves`). -/
 theorem acceptedMoves_ne_nil_of_provenanceMoves_ne_nil {registry : GRuleRegistry Sig}
+    [RegistryCarrier registry]
     {D : CriteriaData Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply} (hD : ∀ g ∈ D.graphSources, g.PremiseCasesFresh)
     (hb : next.Bounds ctx)

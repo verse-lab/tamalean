@@ -79,17 +79,20 @@ variable {Sig : GProtocolSignature}
 /-! ## Availability of attacker facts -/
 
 /-- `KU t` is available in the state reached after the first `p` steps. -/
-def KUAt (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig) (p : Nat)
+def KUAt (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (dt : GDetailedTrace Sig) (p : Nat)
     (t : Sig.GTerm) : Prop :=
   ∃ s, GSteps registry initialState (dt.take p) s ∧ GFact.KU t ∈ s
 
 /-- `KD t` is available in the state reached after the first `p` steps. -/
-def KDAt (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig) (p : Nat)
+def KDAt (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (dt : GDetailedTrace Sig) (p : Nat)
     (t : Sig.GTerm) : Prop :=
   ∃ s, GSteps registry initialState (dt.take p) s ∧ GFact.KD t ∈ s
 
 /-- `t` is attacker knowledge — construction or deconstruction — after the first `p` steps. -/
-def KnownAt (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig) (p : Nat)
+def KnownAt (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (dt : GDetailedTrace Sig) (p : Nat)
     (t : Sig.GTerm) : Prop :=
   KUAt registry dt p t ∨ KDAt registry dt p t
 
@@ -97,7 +100,7 @@ def KnownAt (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig) (p : Nat)
 
 namespace ProtocolSplit
 
-variable {registry : GRuleRegistry Sig}
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
   {axioms : List (GLawfulRewriteRule Sig.toGTermSignature)} {ps : List (GLawfulProtocolRule Sig)}
   {thys unions : List Sig.FunSym}
 
@@ -199,7 +202,7 @@ theorem ku_label_of_conclusion {step : GStep Sig} {pat : Sig.GTermPattern}
 
 section Classification
 
-variable {registry : GRuleRegistry Sig}
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
   {axioms : List (GLawfulRewriteRule Sig.toGTermSignature)} {ps : List (GLawfulProtocolRule Sig)}
   {thys unions : List Sig.FunSym}
 
@@ -406,7 +409,7 @@ end Classification
 
 section Consequences
 
-variable {registry : GRuleRegistry Sig}
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
   {axioms : List (GLawfulRewriteRule Sig.toGTermSignature)} {ps : List (GLawfulProtocolRule Sig)}
   {thys unions : List Sig.FunSym}
 
@@ -454,7 +457,8 @@ end Consequences
 
 /-- The induction hypothesis handed to each case: every `P`-term known strictly before `p`
 already yields the goal at `p` (the monotone lift of the strong induction hypothesis). -/
-def Below (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig) (P : Sig.GTerm → Prop)
+def Below (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (dt : GDetailedTrace Sig) (P : Sig.GTerm → Prop)
     (G : Nat → Prop) (p : Nat) : Prop :=
   ∀ q, q < p → ∀ T, P T → KnownAt registry dt q T → G p
 
@@ -500,7 +504,8 @@ The cases, one per attacker rule that concludes `KU` or `KD` (the step is `q < p
 `hctor` also gets the rule of the construction step and its instance, and `hout` gets the step of
 `irecv` that received the output.  An instance needs them when its goal names a step, such as
 the construction of a term or the receipt of an honest output. -/
-theorem knowledge_induction_steps {registry : GRuleRegistry Sig} {thys unions : List Sig.FunSym}
+theorem knowledge_induction_steps {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {thys unions : List Sig.FunSym}
     (hstd : registry.StandardWith thys unions)
     {axioms : List (GLawfulRewriteRule Sig.toGTermSignature)} {ps : List (GLawfulProtocolRule Sig)}
     (hs : ProtocolSplit registry axioms ps thys unions)
@@ -718,7 +723,8 @@ theorem knowledge_induction_steps {registry : GRuleRegistry Sig} {thys unions : 
 /-- **Strong induction over attacker knowledge** (`knowledge_induction_steps`, whose docstring
 lists the cases), for an instance that needs neither the rule of a construction step nor the
 receipt of an output. -/
-theorem knowledge_induction {registry : GRuleRegistry Sig} {thys unions : List Sig.FunSym}
+theorem knowledge_induction {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {thys unions : List Sig.FunSym}
     (hstd : registry.StandardWith thys unions)
     {axioms : List (GLawfulRewriteRule Sig.toGTermSignature)} {ps : List (GLawfulProtocolRule Sig)}
     (hs : ProtocolSplit registry axioms ps thys unions)
@@ -773,7 +779,8 @@ theorem knowledge_induction {registry : GRuleRegistry Sig} {thys unions : List S
 /-- `knowledge_induction`'s case for destruction rules below the root holds vacuously when no
 axiom has such a rule: when the rhs of every axiom sits directly below the root of its one
 carrier, as in every builtin's equation. -/
-theorem kdPath_vacuous {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
+theorem kdPath_vacuous {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
     {P : Sig.GTerm → Prop} {G : Nat → Prop}
     {axioms : List (GLawfulRewriteRule Sig.toGTermSignature)}
     (h : axioms.all (fun ax => (AttackerRules.pathDestructions Sig ax.rule).isEmpty) = true) :

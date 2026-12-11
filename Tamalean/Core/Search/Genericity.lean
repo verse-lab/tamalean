@@ -1,7 +1,7 @@
 module
 
 public import Tamalean.Engine.Search.SolvedForm
-public import Tamalean.Engine.Normalized.ModuloTheory
+public import Tamalean.Engine.Normalized.CarrierFaithful
 public import Tamalean.Core.Normalized.DestructorFreeSound
 import Tamalean.Core.Theory.FreshSubstSound
 
@@ -320,7 +320,9 @@ end Normalization
 mention no name (`Normalization.Equations.nameFree`), as those of Diffie–Hellman, xor, multiset
 union and the destructors do: the carrier decides them exactly (`ModuloTheory.faithful`). -/
 theorem ModuloTheory.generic {Sig : GProtocolSignature} (registry : GRuleRegistry Sig)
-    [M : ModuloTheory registry] (h : (ModuloTheory.equations registry).nameFree = true) :
+    [RegistryCarrier registry]
+    [M : ModuloTheory registry] [CarrierFaithful registry]
+    (h : (ModuloTheory.equations registry).nameFree = true) :
     Normalization.Generic registry.theory.normTerm :=
   M.faithful.generic h
 

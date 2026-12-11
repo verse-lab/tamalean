@@ -136,7 +136,7 @@ theorem GFactPattern.argAt_evalT (T : GTheory Sig) (p : Nat) (P : GFactPattern S
 
 namespace InjectiveFacts
 
-variable {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry] {dt : GDetailedTrace Sig}
   {π : Nat → Nat → Option (Nat × Nat)} {f : Sig.FactSym} {t : Sig.GTerm}
 
 theorem AliveAt.mono_le {n m i c : Nat} (h : AliveAt dt π n i c) (hi : i < m) (hm : m ≤ n) :
@@ -372,7 +372,8 @@ variable {Sig : GProtocolSignature}
 /-- **What `injectiveMonoCase` finds**: premises `f(u, as…)` at `l` of a node at `#i` and
 `f(u, bs…)` at `l'` of a node at `#j`, their arguments `s`, `t` at `p`, and the constraint the
 analysis of the position gives. -/
-theorem injectiveMonoCase_spec {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {i : TimeMetaId}
+theorem injectiveMonoCase_spec {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {ctx : Ctx Sig} {i : TimeMetaId}
     {l : Nat} {j : TimeMetaId} {l' p : Nat} {c : Constraint Sig}
     (h : injectiveMonoCase registry ctx i l j l' p = some c) :
     ∃ n ∈ nodesAt ctx i, ∃ m ∈ nodesAt ctx j, ∃ (f : Sig.FactSym) (u : Sig.GTermPattern)
@@ -424,7 +425,8 @@ theorem injectiveMonoCase_spec {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {i
 /-- **`injectiveMono`, extending the valuation**: the two premises are instances of the injective
 fact with one first argument on the trace, so what the position's analysis gives holds of their
 arguments' values (`injective_mono_premises`). -/
-theorem injectiveMono_extends (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+theorem injectiveMono_extends (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (hfu : dt.FreshUnique)
     {π : Nat → Nat → Option (Nat × Nat)} (hπ : Providers dt π)
     {next : Supply} {ctx : Ctx Sig} {i : TimeMetaId} {l : Nat} {j : TimeMetaId} {l' p : Nat}

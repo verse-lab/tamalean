@@ -85,7 +85,8 @@ variable {Sig : GProtocolSignature}
 
 /-- **The oracle hints a leaf one of its closers closes**, by the first reflected closer that
 closes it. -/
-theorem leafHint_isSome {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {ctx : Ctx Sig}
+theorem leafHint_isSome {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig} {ctx : Ctx Sig}
     {c : NamedCloser} (hc : c ∈ closerOrder D) (h : c.check registry D ctx = true) :
     (leafHint registry D ctx).isSome = true := by
   unfold leafHint
@@ -96,14 +97,16 @@ theorem leafHint_isSome {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {c
       simp [h] at this
 
 /-- **The oracle hints no leaf to Lean's context**: it hints a leaf only to a reflected closer. -/
-theorem leafHint_ne_lean {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {ctx : Ctx Sig}
+theorem leafHint_ne_lean {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig} {ctx : Ctx Sig}
     {c : NamedCloser} : leafHint registry D ctx ≠ some (.lean, c) := by
   unfold leafHint
   split <;> simp
 
 /-- The search's leaf test is the disjunction of the oracle's closers but the patterns and the
 comparison of heads, in its own order. -/
-theorem leafCloses_eq_any (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig) :
+theorem leafCloses_eq_any (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : CriteriaData Sig) (ctx : Ctx Sig) :
     leafCloses registry ctx =
       ([NamedCloser.syntactic, .clashEquation, .openContra, .sortedClash, .atomDistinct,
         .timeGuard, .order, .cyclic, .slotEq, .adjacent, .occurs, .irreducible, .sortConflict,
@@ -114,7 +117,8 @@ theorem leafCloses_eq_any (registry : GRuleRegistry Sig) (D : CriteriaData Sig) 
 
 /-- **A leaf the search's leaf test or a forbidden pattern of the criteria closes is hinted**: the
 search judges a leaf closed by the oracle's tests (`leafCloses`, `patternCloses`). -/
-theorem leafHint_isSome_of_closes {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem leafHint_isSome_of_closes {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     {ctx : Ctx Sig} (h : (leafCloses registry ctx || patternCloses D ctx) = true) :
     (leafHint registry D ctx).isSome = true := by
   rcases Bool.or_eq_true_iff.mp h with h | h
@@ -130,7 +134,8 @@ theorem leafHint_isSome_of_closes {registry : GRuleRegistry Sig} {D : CriteriaDa
     simp [NamedCloser.check, hk, hpc]
 
 /-- **A case the search prunes is hinted**: the syntactic closer is the oracle's first test. -/
-theorem leafHint_isSome_of_pruned {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem leafHint_isSome_of_pruned {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     {ctx : Ctx Sig} (h : prunedCase registry ctx = true) :
     (leafHint registry D ctx).isSome = true :=
   leafHint_isSome (c := .syntactic) (by simp [closerOrder])
@@ -181,7 +186,8 @@ theorem keptWhere_map (p : Constraint Sig → Bool) (ctx : Ctx Sig) :
       cases hp : p x <;> simp_all [keptWhere]
 
 /-- **The closer holds of the constraints it needs** (`leafKeep`), where it holds of the leaf. -/
-theorem leafKeep_holds {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {ctx : Ctx Sig}
+theorem leafKeep_holds {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig} {ctx : Ctx Sig}
     {c : NamedCloser} (h : c.check registry D ctx = true) :
     c.check registry D (keptWhere (leafKeep registry D (some c) ctx) ctx) = true := by
   refine shrinkMask_holds (holds := fun m => c.check registry D (keptWhere m ctx)) ?_
@@ -195,7 +201,8 @@ theorem leafKeep_holds {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {ct
 
 /-- **The closer holds of the constraints at the positions it names** (`closerPositions`), where
 it holds of the leaf. -/
-theorem closerPositions_holds {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem closerPositions_holds {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     {ctx : Ctx Sig} {c : NamedCloser} (h : c.check registry D ctx = true) :
     c.check registry D (ctx.atPositions (closerPositions registry D c ctx)) = true := by
   rw [closerPositions, atPositions_maskPositions]
@@ -203,7 +210,8 @@ theorem closerPositions_holds {registry : GRuleRegistry Sig} {D : CriteriaData S
 
 /-- **A leaf the oracle hints to a reflected closer**: the closer that judged the leaf closed is
 that closer, and it holds of the constraints at the positions the hint names. -/
-theorem leafHint_closer {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {ctx : Ctx Sig}
+theorem leafHint_closer {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig} {ctx : Ctx Sig}
     {n : NamedCloser} {keep : List Nat} {c : NamedCloser}
     (h : leafHint registry D ctx = some (.closer n keep, c)) :
     c = n ∧ n.check registry D (ctx.atPositions keep) = true := by
@@ -219,7 +227,8 @@ theorem leafHint_closer {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {c
 /-- **The kernel's closer accepts the positions the oracle names**: at a leaf the oracle hints to
 a reflected closer, `checkLeafPlanFrom` evaluates the closer on the constraints at the hint's
 positions (`Ctx.atPositions`), and it accepts them (`leafHint_closer`). -/
-theorem leafHint_closer_check {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem leafHint_closer_check {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     {ctx : Ctx Sig} {n : NamedCloser} {keep : List Nat} {c : NamedCloser}
     (h : leafHint registry D ctx = some (.closer n keep, c)) :
     n.check registry D (ctx.atPositions keep) = true :=
@@ -228,7 +237,8 @@ theorem leafHint_closer_check {registry : GRuleRegistry Sig} {D : CriteriaData S
 /-! ## A plan the search's judgement accepts converts -/
 
 /-- **The oracle hints a leaf to a reflected closer**, never to Lean's context. -/
-theorem leafHint_closesAll {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {ctx : Ctx Sig}
+theorem leafHint_closesAll {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig} {ctx : Ctx Sig}
     {hh : LeafHint} {c : NamedCloser} (h : leafHint registry D ctx = some (hh, c)) :
     (LeafPlan.leaf (Sig := Sig) hh).closesAll = true := by
   unfold leafHint at h
@@ -243,7 +253,7 @@ mutual
 reduction applies, with the cases the plan's sub-plans and the pruned cases make up, and every
 leaf is hinted to a reflected closer (`LeafPlan.closesAll`), so a reduction that marks a
 construction node has no leaf in Lean's context below it. -/
-theorem leafPlanOf_of_planChecksR {registry : GRuleRegistry Sig}
+theorem leafPlanOf_of_planChecksR {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig} (openLeaves : Bool) :
     ∀ (p : Plan Sig) (acc : LeafAcc Sig) (next : Supply) (ctx : Ctx Sig),
       planChecksR registry D next ctx p = true →
@@ -268,7 +278,7 @@ theorem leafPlanOf_of_planChecksR {registry : GRuleRegistry Sig}
 termination_by p => (sizeOf p, 0)
 /-- Companion of `leafPlanOf_of_planChecksR`: the cases, the pruned ones leaves, the others with
 the sub-plans in order. -/
-theorem leafPlanOfList_of_planChecksListR {registry : GRuleRegistry Sig}
+theorem leafPlanOfList_of_planChecksListR {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig} (openLeaves : Bool) :
     ∀ (cs : List (Supply × Ctx Sig)) (ps : List (Plan Sig)) (acc : LeafAcc Sig),
       (cs.filter (fun br => !prunedCase registry br.2)).length = ps.length →
@@ -318,7 +328,8 @@ end
 
 /-- A step of a respelled plan is taken at its context with the cases the search's judgement
 reads, as many as the plan has sub-plans. -/
-theorem respellStep_cases {registry : GRuleRegistry Sig} [RegistryEvidence registry]
+theorem respellStep_cases {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    [RegistryEvidence registry]
     {D : CriteriaData Sig} {x : TermMetaId} {t : Sig.GTermPattern} {next : Supply}
     {ctx : Ctx Sig} {r r' : Reduction Sig} {n : Nat} {ctxs : List (Supply × Ctx Sig)}
     (h : respellStep registry D x t next ctx r n = some (r', ctxs)) :
@@ -350,7 +361,8 @@ theorem respellStep_cases {registry : GRuleRegistry Sig} [RegistryEvidence regis
 mutual
 /-- **A respelled plan is one the search's judgement accepts** (`planChecksR`): `respell` takes
 each step with the cases that judgement reads, and closes each leaf by its test. -/
-theorem respell_checks {registry : GRuleRegistry Sig} [RegistryEvidence registry]
+theorem respell_checks {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    [RegistryEvidence registry]
     {D : CriteriaData Sig} {x : TermMetaId} :
     ∀ (p : Plan Sig) {t : Sig.GTermPattern} {next : Supply} {ctx : Ctx Sig} {q : Plan Sig},
       respell registry D x t next ctx p = some q → planChecksR registry D next ctx q = true
@@ -374,7 +386,8 @@ theorem respell_checks {registry : GRuleRegistry Sig} [RegistryEvidence registry
 termination_by p => sizeOf p
 /-- Companion of `respell_checks`: the sub-plans, one for each case, each accepted at its
 case. -/
-theorem respellList_checks {registry : GRuleRegistry Sig} [RegistryEvidence registry]
+theorem respellList_checks {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    [RegistryEvidence registry]
     {D : CriteriaData Sig} {x : TermMetaId} :
     ∀ (ps : List (Plan Sig)) {t : Sig.GTermPattern} {cs : List (Supply × Ctx Sig)}
       {qs : List (Plan Sig)},
@@ -400,7 +413,7 @@ end
 
 /-- A plan the search's judgement accepts, whose data pass the search's tests, is one it
 keeps. -/
-theorem planKept_of_dataKept {registry : GRuleRegistry Sig}
+theorem planKept_of_dataKept {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig} {next : Supply} {ctx : Ctx Sig} {p : Plan Sig}
     (hc : planChecksR registry D next ctx p = true) (hd : dataKept p = true) :
     planKept registry D next ctx p = true := by
@@ -411,7 +424,7 @@ theorem planKept_of_dataKept {registry : GRuleRegistry Sig}
 (`planKept`), where it kept the plan: a step is dropped only where the search's judgement accepts
 the rest, and a respelled plan is one that judgement accepts (`respell_checks`), kept where its
 data pass the search's tests. -/
-theorem dropStep_kept {registry : GRuleRegistry Sig}
+theorem dropStep_kept {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig} {next : Supply} {ctx : Ctx Sig} {p : Plan Sig}
     (h : planKept registry D next ctx p = true) :
     planKept registry D next ctx (dropStep registry D next ctx p) = true := by
@@ -436,7 +449,7 @@ theorem dropStep_kept {registry : GRuleRegistry Sig}
 /-- **A leaf the search closes at once is closed by a plan it keeps** (`planKept`): by its leaf
 test or a forbidden pattern, or by the closing suffix, which is kept only where that test accepts
 it (`closingSuffix_kept`). -/
-theorem searchStep_closes_kept {registry : GRuleRegistry Sig}
+theorem searchStep_closes_kept {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig} {next : Supply} {ctx : Ctx Sig} {memo : Memo Sig} {q : Plan Sig}
     (h : searchStep registry D next ctx memo = .closes q) :
     planKept registry D next ctx q = true := by
@@ -485,7 +498,7 @@ theorem combineBranches_ok_map {next : Supply} {ctx : Ctx Sig} {r : Reduction Si
             simp [combineBranches, hr] at h
 
 /-- The judgement accepts the sub-plans of the cases where it accepts each at its case. -/
-theorem planChecksListR_of_forall {registry : GRuleRegistry Sig}
+theorem planChecksListR_of_forall {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig} :
     ∀ (cs : List (Supply × Ctx Sig)) (ps : List (Plan Sig)), cs.length = ps.length →
       (∀ (i : Nat) (c : Supply × Ctx Sig) (p : Plan Sig), cs[i]? = some c → ps[i]? = some p →
@@ -529,7 +542,7 @@ end
 
 /-- What the search keeps: a plan its judgement accepts whose data apply no destructor, have no
 name with a prime and have every application at its arity, each test on its own. -/
-theorem planKept_iff {registry : GRuleRegistry Sig}
+theorem planKept_iff {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig} {next : Supply} {ctx : Ctx Sig} {p : Plan Sig} :
     planKept registry D next ctx p = true ↔ planChecksR registry D next ctx p = true ∧
       p.dataPasses .noDestructor = true ∧ p.dataPasses (.concrete GTerm.unprimed) = true ∧
@@ -537,7 +550,7 @@ theorem planKept_iff {registry : GRuleRegistry Sig}
   simp only [planKept, Bool.and_eq_true, and_assoc]
 
 /-- **The data of a plan the search keeps pass the shape tests of the scope.** -/
-theorem dataPasses_scope_of_planKept {registry : GRuleRegistry Sig}
+theorem dataPasses_scope_of_planKept {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig} {next : Supply} {ctx : Ctx Sig} {p : Plan Sig}
     (h : planKept registry D next ctx p = true) : p.dataPasses ShapeTest.scope = true := by
   obtain ⟨-, hd, hn, hw⟩ := planKept_iff.mp h
@@ -547,7 +560,8 @@ theorem dataPasses_scope_of_planKept {registry : GRuleRegistry Sig}
 
 /-- `casesOfLength` gives the step it is asked about, with the cases the search's judgement
 reads, as many as asked. -/
-theorem casesOfLength_cases {registry : GRuleRegistry Sig} [RegistryEvidence registry]
+theorem casesOfLength_cases {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    [RegistryEvidence registry]
     {D : CriteriaData Sig} {next : Supply} {ctx : Ctx Sig} {n : Nat} {r r' : Reduction Sig}
     {ctxs : List (Supply × Ctx Sig)}
     (h : casesOfLength registry D next ctx n r = some (r', ctxs)) :
@@ -564,7 +578,8 @@ theorem casesOfLength_cases {registry : GRuleRegistry Sig} [RegistryEvidence reg
 
 /-- A step of a draft is taken at its context with the cases the search's judgement reads, as
 many as asked. -/
-theorem pendingStep_cases {registry : GRuleRegistry Sig} [RegistryEvidence registry]
+theorem pendingStep_cases {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    [RegistryEvidence registry]
     {D : CriteriaData Sig} {pend : List (TermMetaId × Sig.GTermPattern)} {next : Supply}
     {ctx : Ctx Sig} {r r' : Reduction Sig} {n : Nat} {ctxs : List (Supply × Ctx Sig)}
     (h : pendingStep registry D pend next ctx r n = some (r', ctxs)) :
@@ -588,7 +603,8 @@ mutual
 /-- **A walked draft is a plan the search's judgement accepts** (`planChecksR`): `draftWalk`
 takes each step it keeps with the cases that judgement reads, leaves out of the plan each step it
 leaves out, and closes each leaf by its test. -/
-theorem draftWalk_checks {registry : GRuleRegistry Sig} [RegistryEvidence registry]
+theorem draftWalk_checks {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    [RegistryEvidence registry]
     {D : CriteriaData Sig} :
     ∀ (p : DraftPlan Sig) {pend : List (TermMetaId × Sig.GTermPattern)} {next : Supply}
       {ctx : Ctx Sig} {q : Plan Sig},
@@ -616,7 +632,8 @@ theorem draftWalk_checks {registry : GRuleRegistry Sig} [RegistryEvidence regist
 termination_by p => sizeOf p
 /-- Companion of `draftWalk_checks`: the sub-plans, one for each case, each accepted at its
 case. -/
-theorem draftWalkList_checks {registry : GRuleRegistry Sig} [RegistryEvidence registry]
+theorem draftWalkList_checks {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    [RegistryEvidence registry]
     {D : CriteriaData Sig} :
     ∀ (ps : List (DraftPlan Sig)) {pend : List (TermMetaId × Sig.GTermPattern)}
       {cs : List (Supply × Ctx Sig)} {qs : List (Plan Sig)},
@@ -654,7 +671,8 @@ mutual
 /-- **A plan the walk of a plan below a chain returns is one the search's judgement accepts**
 (`planChecksR`): `fixedWalk` takes each step with the cases that judgement gives it
 (`pendingStep_cases`), and closes each leaf by its test. -/
-theorem fixedWalk_checks {registry : GRuleRegistry Sig} [RegistryEvidence registry]
+theorem fixedWalk_checks {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    [RegistryEvidence registry]
     {D : CriteriaData Sig} :
     ∀ (p : DraftPlan Sig) {trail : List (WalkFrame Sig)}
       {pend : List (TermMetaId × Sig.GTermPattern)} {next : Supply} {ctx : Ctx Sig}
@@ -684,7 +702,8 @@ theorem fixedWalk_checks {registry : GRuleRegistry Sig} [RegistryEvidence regist
 termination_by p => sizeOf p
 /-- Companion of `fixedWalk_checks`: the plans of the cases, each accepted at its case, one for
 each. -/
-theorem fixedWalkList_checks {registry : GRuleRegistry Sig} [RegistryEvidence registry]
+theorem fixedWalkList_checks {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    [RegistryEvidence registry]
     {D : CriteriaData Sig} :
     ∀ (ps : List (DraftPlan Sig)) {trail : List (WalkFrame Sig)}
       {pend : List (TermMetaId × Sig.GTermPattern)} {r : Reduction Sig} {n k : Nat}
@@ -714,7 +733,8 @@ judgement accepts** (`planChecksR`): the walk takes each step of the chain it ke
 cases that judgement gives it (`pendingStep_cases`), leaves out of the plan each step it leaves
 out, the rest walked at the step's context, and walks the plan below the chain
 (`fixedWalk_checks`). -/
-theorem chainWalk_checks {registry : GRuleRegistry Sig} [RegistryEvidence registry]
+theorem chainWalk_checks {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    [RegistryEvidence registry]
     {D : CriteriaData Sig} {below : DraftPlan Sig} :
     ∀ (steps : List (Reduction Sig × Bool)) {trail : List (WalkFrame Sig)}
       {pend : List (TermMetaId × Sig.GTermPattern)} {next : Supply} {ctx : Ctx Sig}
@@ -753,7 +773,8 @@ theorem chainWalk_checks {registry : GRuleRegistry Sig} [RegistryEvidence regist
 /-- **The parts of a step's plan the search keeps**: where the judgement gives the step the
 cases `cs`, the sub-plans are accepted there, as many as the cases, and the data of the step and
 of the sub-plans pass the search's tests. -/
-theorem planKept_reduce_parts {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem planKept_reduce_parts {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     {next : Supply} {ctx : Ctx Sig} {r : Reduction Sig} {ps : List (Plan Sig)}
     {cs : List (Supply × Ctx Sig)}
     (h : planKept registry D next ctx (.reduce r ps) = true)
@@ -770,7 +791,8 @@ theorem planKept_reduce_parts {registry : GRuleRegistry Sig} {D : CriteriaData S
 
 /-- **A step's plan the search keeps, from its parts**: the converse of
 `planKept_reduce_parts`. -/
-theorem planKept_reduce_of {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem planKept_reduce_of {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     {next : Supply} {ctx : Ctx Sig} {r : Reduction Sig} {ps : List (Plan Sig)}
     {cs : List (Supply × Ctx Sig)}
     (hpr : prunedCasesR registry D next ctx r = some cs) (hl : cs.length = ps.length)
@@ -789,7 +811,8 @@ theorem planKept_reduce_of {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
 
 /-- **A step's plan the search keeps, from its cases**: the judgement gives the step the cases
 `cs`, its data pass the search's tests, and each sub-plan is one the search keeps at its case. -/
-theorem planKept_reduce_of_forall {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem planKept_reduce_of_forall {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     {next : Supply} {ctx : Ctx Sig} {r : Reduction Sig} {ps : List (Plan Sig)}
     {cs : List (Supply × Ctx Sig)}
     (hpr : prunedCasesR registry D next ctx r = some cs) (hl : cs.length = ps.length)
@@ -816,7 +839,8 @@ theorem planKept_reduce_of_forall {registry : GRuleRegistry Sig} {D : CriteriaDa
 plan: `chainSteps` leaves a step out, at the case the judgement gives the one above, only where
 the walk of the plan below without it accepts it (`draftWalk_checks`) and its data pass the
 search's tests. -/
-theorem chainSteps_kept {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem chainSteps_kept {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     {hints : List (Option NamedCloser)} {below : Plan Sig} :
     ∀ (rs : List (Reduction Sig)) {next : Supply} {ctx : Ctx Sig},
       planKept registry D next ctx (chainPlan rs below) = true →
@@ -851,7 +875,8 @@ gives a plan the search's judgement accepts (`draftWalk_checks`, `chainWalk_chec
 its data pass the search's tests; where the probes leave no step out, the found plan is kept as
 it is; else each step is tested as `dropStep` tests it (`chainSteps_kept`).  A search that does
 not settle (`CriteriaData.settle`) keeps the found plan. -/
-theorem settleChain_kept {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {next : Supply}
+theorem settleChain_kept {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig} {next : Supply}
     {ctx : Ctx Sig} {p : FoundPlan Sig} (h : planKept registry D next ctx p.toPlan = true) :
     planKept registry D next ctx (settleChain registry D next ctx p) = true := by
   unfold settleChain
@@ -879,7 +904,8 @@ theorem settleChain_kept {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {
         · exact chainSteps_kept (r :: rs) h'
 
 /-- `settleChain` gives one plan for each case, where there are as many cases as found plans. -/
-theorem settleChains_length {registry : GRuleRegistry Sig} {D : CriteriaData Sig} :
+theorem settleChains_length {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig} :
     ∀ (cs : List (Supply × Ctx Sig)) (ps : List (FoundPlan Sig)), cs.length = ps.length →
       (settleChains registry D cs ps).length = cs.length
   | [], [], _ => rfl
@@ -890,7 +916,8 @@ theorem settleChains_length {registry : GRuleRegistry Sig} {D : CriteriaData Sig
 
 /-- `settleChain_kept` on each found plan at its case: a settled plan is one the search keeps at
 its case, where the found plan is. -/
-theorem settleChains_kept {registry : GRuleRegistry Sig} {D : CriteriaData Sig} :
+theorem settleChains_kept {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig} :
     ∀ (ps : List (FoundPlan Sig)) {cs : List (Supply × Ctx Sig)},
       (∀ (i : Nat) (c : Supply × Ctx Sig) (q : FoundPlan Sig), cs[i]? = some c → ps[i]? = some q →
         planKept registry D c.1 c.2 q.toPlan = true) →
@@ -919,7 +946,8 @@ judgement gives the move `r` the cases `cs`, the move's data pass the search's t
 plans of the cases are ones it keeps at the cases: a one-case step joins its case's chain, and at
 another step the chains at the tops of the cases are settled where they are kept
 (`settleChains_kept`). -/
-theorem foundStep_kept {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {next : Supply}
+theorem foundStep_kept {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig} {next : Supply}
     {ctx : Ctx Sig} {r : Reduction Sig} {cs : List (Supply × Ctx Sig)} {ps : List (FoundPlan Sig)}
     (hpr : prunedCasesR registry D next ctx r = some cs) (hl : cs.length = ps.length)
     (hr₁ : r.dataPasses .noDestructor = true) (hr₂ : r.dataPasses (.concrete GTerm.unprimed) = true)
@@ -962,7 +990,8 @@ with a prime and have every application at its arity), from a state with the inv
 decision is the model's step, at a context the checker reaches whose supply bounds it, where the
 search's moves supply no such name at the contexts the checker reaches (`SearchNamesUnprimed`): by
 induction along the search, step by step. -/
-theorem goGreedy_kept {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem goGreedy_kept {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     (X : StateSpec registry D) {ctx₀ : Ctx Sig} (hsn : SearchNamesUnprimed registry D ctx₀)
     (budget : Option Nat) (fuel : Nat) (S : SearchState Sig X.T) (d : Decision Sig)
     (hinv : X.Inv S) (hd : d.toStep = searchStep registry D S.next S.ctx S.memo)
@@ -988,7 +1017,8 @@ decreasing_by exact runFloor_lt hf _ _ _ _
 
 /-- **Every plan the search returns from a step's tree is one it keeps** at the state where the
 tree stands. -/
-theorem goGreedyTree_kept {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem goGreedyTree_kept {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     (X : StateSpec registry D) {ctx₀ : Ctx Sig} (hsn : SearchNamesUnprimed registry D ctx₀)
     (budget : Option Nat) (fuel k : Nat) (S : SearchState Sig X.T)
     (t : Steps Sig (Decision Sig × SearchState Sig X.T))
@@ -1066,7 +1096,8 @@ decreasing_by
 /-- **The plans the trees of a move's cases give**: the `i`-th result is the `i`-th tree's, and a
 plan there is one the search keeps at the state where the tree stands, where that state's context
 is one the checker reaches, bounded by its supply. -/
-theorem goGreedyTreeCases_kept {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem goGreedyTreeCases_kept {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     (X : StateSpec registry D) {ctx₀ : Ctx Sig} (hsn : SearchNamesUnprimed registry D ctx₀)
     (budget : Option Nat) (fuel k : Nat)
     (ts : List (Steps Sig (Decision Sig × SearchState Sig X.T)))
@@ -1102,7 +1133,7 @@ end
 /-- **The plan `certify`'s search finds is one it keeps at the root** (`planKept`), from the
 root's ceilings, where the data has no graph source and the search's moves supply no name with a
 prime at the contexts the checker reaches. -/
-theorem synthPlanE_kept {registry : GRuleRegistry Sig}
+theorem synthPlanE_kept {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig} {fuel : Nat} {ctx₀ : Ctx Sig} {p : Plan Sig}
     (hsn : SearchNamesUnprimed registry D ctx₀)
     (h : synthPlanE registry D fuel ctx₀ = .ok p) :
@@ -1120,7 +1151,7 @@ theorem synthPlanE_kept {registry : GRuleRegistry Sig}
 
 /-- **`leafPlanOf` converts the plan `certify`'s search finds**: with an explicit leaf for every
 case, each hinted, from the root's ceilings, as `leafPlanData` asks. -/
-theorem synthPlanE_leafPlanOf {registry : GRuleRegistry Sig}
+theorem synthPlanE_leafPlanOf {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig} {fuel : Nat} {ctx₀ : Ctx Sig} {p : Plan Sig}
     (hsn : SearchNamesUnprimed registry D ctx₀)
     (h : synthPlanE registry D fuel ctx₀ = .ok p) :
@@ -1145,7 +1176,7 @@ mutual
 context it reaches whose supply bounds it, where the data of the plan's steps pass the shape
 tests of the scope: each is a case of a reduction the checker accepts, case
 after case down the plan, as `checkLeafPlanFrom_reached` says of the plan checker's leaves. -/
-theorem leafPlanOf_reached {registry : GRuleRegistry Sig}
+theorem leafPlanOf_reached {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig} {ctx₀ : Ctx Sig} (openLeaves : Bool)
     :
     ∀ (p : Plan Sig) (acc : LeafAcc Sig) (next : Supply) (ctx : Ctx Sig) (lp : LeafPlan Sig)
@@ -1189,7 +1220,7 @@ theorem leafPlanOf_reached {registry : GRuleRegistry Sig}
                   checkReductionFromG_bounds registry D hnext hcs c hc⟩
 termination_by p => (sizeOf p, 0)
 /-- Companion of `leafPlanOf_reached`: the cases, each reached and bounded by its supply. -/
-theorem leafPlanOfList_reached {registry : GRuleRegistry Sig}
+theorem leafPlanOfList_reached {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig} {ctx₀ : Ctx Sig} (openLeaves : Bool)
     :
     ∀ (cs : List (Supply × Ctx Sig)) (ps : List (Plan Sig)) (acc : LeafAcc Sig)
@@ -1279,7 +1310,7 @@ end
 `leafPlanOf` hands to Lean's context among them, where the data has no graph source and the
 search's moves supply no name with a prime at the contexts the checker reaches: the plan's steps
 apply no destructor in their data and have no such name (`synthPlanE_kept`). -/
-theorem synthPlanE_leaves_reached {registry : GRuleRegistry Sig}
+theorem synthPlanE_leaves_reached {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig} {fuel : Nat}
     {ctx₀ : Ctx Sig} {p : Plan Sig} {lp : LeafPlan Sig} {acc : LeafAcc Sig}
     (hsn : SearchNamesUnprimed registry D ctx₀)
@@ -1302,7 +1333,7 @@ theorem synthPlanE_leaves_reached {registry : GRuleRegistry Sig}
 
 /-- **`leafPlanData` gives the plan converted**, where it and its leaves in Lean's context
 encode. -/
-theorem leafPlanData_ok {registry : GRuleRegistry Sig}
+theorem leafPlanData_ok {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig} {ctx : Ctx Sig} {p : Plan Sig} {lp : LeafPlan Sig} {acc : LeafAcc Sig}
     (h : leafPlanOf registry D false {} (Supply.ofCtx ctx) ctx p = some (lp, acc))
     (hp : (encodeLeafPlan registry lp).isSome = true)
@@ -1317,7 +1348,7 @@ theorem leafPlanData_ok {registry : GRuleRegistry Sig}
 /-- **`leafPlanData` gives the plan converted where the registry's tables have every symbol**,
 and the leaves it hands to Lean's context name the registry's rules (`encodeLeafPlan_isSome`,
 `encodeCtx_isSome`). -/
-theorem leafPlanData_ok_of_tables {registry : GRuleRegistry Sig}
+theorem leafPlanData_ok_of_tables {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig} {ctx : Ctx Sig}
     {p : Plan Sig} {lp : LeafPlan Sig} {acc : LeafAcc Sig} (ht : TablesComplete registry)
     (h : leafPlanOf registry D false {} (Supply.ofCtx ctx) ctx p = some (lp, acc))
@@ -1330,7 +1361,8 @@ theorem leafPlanData_ok_of_tables {registry : GRuleRegistry Sig}
 /-- **The checker returns a hinted leaf as an obligation exactly where it is hinted to Lean's
 context**: a leaf hinted to a reflected closer is accepted with none, the closer accepting the
 constraints at the positions the hint names (`leafHint_closer_check`). -/
-theorem checkLeafPlanFrom_leaf_of_hint {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem checkLeafPlanFrom_leaf_of_hint {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     {ctx : Ctx Sig} {h : LeafHint} {c : NamedCloser} (hh : leafHint registry D ctx = some (h, c))
     (next : Supply) :
     checkLeafPlanFrom registry D next ctx (.leaf h) = some (if h = .lean then [ctx] else []) := by
@@ -1345,7 +1377,8 @@ theorem LeafAcc.leanLeaves_add (acc : LeafAcc Sig) (h : LeafHint) (c : Option Na
   cases h <;> simp [LeafAcc.add, LeafAcc.leanLeaves]
 
 /-- The statistics of a reduction record no leaf. -/
-theorem LeafAcc.leanLeaves_tally (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
+theorem LeafAcc.leanLeaves_tally (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : CriteriaData Sig)
     (acc : LeafAcc Sig) (next : Supply) (ctx : Ctx Sig) (r : Reduction Sig)
     (cases : List (Plan Sig)) :
     (acc.tally registry D next ctx r cases).leanLeaves = acc.leanLeaves := rfl
@@ -1353,7 +1386,8 @@ theorem LeafAcc.leanLeaves_tally (registry : GRuleRegistry Sig) (D : CriteriaDat
 /-- **A case the syntactic closer closes is a leaf of the converted plan**, hinted by the oracle,
 which the plan checker accepts with the leaf as an obligation where it is hinted to Lean's
 context (`checkLeafPlanFrom_leaf_of_hint`); the other cases as `ih` says. -/
-theorem checkLeafPlanListFrom_pruned {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem checkLeafPlanListFrom_pruned {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     {openLeaves : Bool} {br : Supply × Ctx Sig} {brs : List (Supply × Ctx Sig)}
     {ps : List (Plan Sig)} {acc acc' : LeafAcc Sig} {lps : List (LeafPlan Sig)}
     (hp : prunedCase registry br.2 = true)
@@ -1391,7 +1425,7 @@ reduction (`checkReductionFromG`) from the same supply gives the same cases, a p
 leaf of its own on both sides, and a leaf hinted to a reflected closer is one the closer accepts
 (`leafHint_closer_check`).  The same holds of a plan given by hand (`openLeaves`): a leaf no test
 closes is then one of the obligations. -/
-theorem checkLeafPlanFrom_leafPlanOf {registry : GRuleRegistry Sig}
+theorem checkLeafPlanFrom_leafPlanOf {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig} (openLeaves : Bool) :
     ∀ (p : Plan Sig) (acc : LeafAcc Sig) (next : Supply) (ctx : Ctx Sig) (lp : LeafPlan Sig)
       (acc' : LeafAcc Sig),
@@ -1433,6 +1467,7 @@ termination_by p => (sizeOf p, 0)
 /-- Companion of `checkLeafPlanFrom_leafPlanOf`: the cases, each from its supply, the pruned ones
 leaves. -/
 theorem checkLeafPlanListFrom_leafPlanOfList {registry : GRuleRegistry Sig}
+    [RegistryCarrier registry]
     {D : CriteriaData Sig} (openLeaves : Bool) :
     ∀ (cs : List (Supply × Ctx Sig)) (ps : List (Plan Sig)) (acc : LeafAcc Sig)
       (lps : List (LeafPlan Sig)) (acc' : LeafAcc Sig),
@@ -1479,7 +1514,8 @@ end
 /-- **The plan checker accepts the plan `leafPlanOf` converts from the root's ceilings**
 (`checkLeafPlan`), with the leaves the conversion hands to Lean's context, in their order, as the
 obligations (`checkLeafPlanFrom_leafPlanOf`). -/
-theorem checkLeafPlan_leafPlanOf {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem checkLeafPlan_leafPlanOf {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     {openLeaves : Bool} {ctx : Ctx Sig} {p : Plan Sig} {lp : LeafPlan Sig} {acc : LeafAcc Sig}
     (h : leafPlanOf registry D openLeaves {} (Supply.ofCtx ctx) ctx p = some (lp, acc)) :
     checkLeafPlan registry D ctx lp = some (acc.leanLeaves.map Prod.fst) := by
@@ -1494,7 +1530,8 @@ gives the data `d`, `d.plan` encodes the plan `leafPlanOf` converts, which the p
 accepts with the leaves the conversion hands to Lean's context as the obligations
 (`checkLeafPlan_leafPlanOf`), and `d.leaves` encodes those obligations, in their order: the goals
 the tactic closes in Lean's context. -/
-theorem leafPlanData_accepted {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem leafPlanData_accepted {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     {ctx : Ctx Sig} {p : Plan Sig} {d : LeafPlanData}
     (h : leafPlanData registry D ctx p = .ok d) :
     ∃ lp acc, leafPlanOf registry D false {} (Supply.ofCtx ctx) ctx p = some (lp, acc) ∧
@@ -1524,6 +1561,7 @@ statements here read the checks' own record.  The kernel checks a plan with the 
 frontend builds (`RegistryEvidence.ofSplit`), so that it is the same record
 (`RegistryEvidence.ofSplit_eq_ofChecks`). -/
 theorem _root_.Tamalean.Core.RegistryEvidence.eq_ofChecks {registry : GRuleRegistry Sig}
+    [RegistryCarrier registry]
     (E : RegistryEvidence registry) (hkd : E.kdFromOutputs = registry.kdFromOutputsB)
     (hku : E.kuLogged = registry.kuLoggedB) (hkc : E.kuConcluded = registry.kuConcludedB)
     (hio : E.inOnlyFromSend = registry.inOnlyFromSendB)
@@ -1542,7 +1580,8 @@ The conversion of a plan the search found records every leaf with the oracle's h
 (`leafPlanOf_leanLeaves_nil`). -/
 
 /-- Recording a leaf with the oracle's hint keeps every recorded leaf hinted. -/
-theorem LeafAcc.mem_add_hinted {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem LeafAcc.mem_add_hinted {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     {acc : LeafAcc Sig} {h : LeafHint} {c : NamedCloser} {ctx : Ctx Sig}
     (hh : leafHint registry D ctx = some (h, c)) {x : Ctx Sig × LeafHint × Option NamedCloser}
     (hx : x ∈ (acc.add h (some c) ctx).leaves.toList) :
@@ -1554,7 +1593,8 @@ theorem LeafAcc.mem_add_hinted {registry : GRuleRegistry Sig} {D : CriteriaData 
 
 /-- **A case the syntactic closer closes is recorded with the oracle's hint**; the other cases as
 `ih` says. -/
-theorem leafPlanOfList_hinted_pruned {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem leafPlanOfList_hinted_pruned {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     {br : Supply × Ctx Sig} {brs : List (Supply × Ctx Sig)} {ps : List (Plan Sig)}
     {acc acc' : LeafAcc Sig} {lps : List (LeafPlan Sig)}
     (hp : prunedCase registry br.2 = true)
@@ -1585,7 +1625,8 @@ theorem leafPlanOfList_hinted_pruned {registry : GRuleRegistry Sig} {D : Criteri
 mutual
 /-- **Every leaf `leafPlanOf` records is hinted by the oracle**, for a plan not given by hand: it
 is recorded with the oracle's hint (`leafHint`) and the test that judged it closed. -/
-theorem leafPlanOf_hinted {registry : GRuleRegistry Sig} {D : CriteriaData Sig} :
+theorem leafPlanOf_hinted {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig} :
     ∀ (p : Plan Sig) (acc : LeafAcc Sig) (next : Supply) (ctx : Ctx Sig) (lp : LeafPlan Sig)
       (acc' : LeafAcc Sig),
       leafPlanOf registry D false acc next ctx p = some (lp, acc') →
@@ -1615,7 +1656,8 @@ theorem leafPlanOf_hinted {registry : GRuleRegistry Sig} {D : CriteriaData Sig} 
               exact leafPlanOfList_hinted cs cases acc subs acc'' hl
 termination_by p => (sizeOf p, 0)
 /-- Companion of `leafPlanOf_hinted`: the cases, the pruned ones leaves. -/
-theorem leafPlanOfList_hinted {registry : GRuleRegistry Sig} {D : CriteriaData Sig} :
+theorem leafPlanOfList_hinted {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig} :
     ∀ (cs : List (Supply × Ctx Sig)) (ps : List (Plan Sig)) (acc : LeafAcc Sig)
       (lps : List (LeafPlan Sig)) (acc' : LeafAcc Sig),
       leafPlanOfList registry D false acc cs ps = some (lps, acc') →
@@ -1660,7 +1702,8 @@ end
 leaf is recorded with the oracle's hint (`leafPlanOf_hinted`), which is a reflected closer
 (`leafHint_ne_lean`).  So every leaf of the plan `certify` gets goes to the reflected closer of
 the test that judged it closed. -/
-theorem leafPlanOf_leanLeaves_nil {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem leafPlanOf_leanLeaves_nil {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     {next : Supply} {ctx : Ctx Sig} {p : Plan Sig} {lp : LeafPlan Sig} {acc : LeafAcc Sig}
     (h : leafPlanOf registry D false {} next ctx p = some (lp, acc)) :
     acc.leanLeaves = [] := by
@@ -1679,7 +1722,7 @@ theorem leafPlanOf_leanLeaves_nil {registry : GRuleRegistry Sig} {D : CriteriaDa
 
 /-- **A leaf's trace is taken exactly when the kernel's Boolean is true on it**: the
 construction's trace, on which `Wanted.accepts` is true. -/
-theorem leafTrace_eq_ok {registry : GRuleRegistry Sig}
+theorem leafTrace_eq_ok {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig} {want : Wanted Sig} {l : OpenLeaf Sig} {w : List (StepD Sig)} :
     leafTrace registry D want l = .ok w ↔
       SolvedForm.build registry l = .ok w ∧ want.accepts registry D w = true := by
@@ -1709,7 +1752,8 @@ theorem encodeWitness_isSome (w : List (StepD Sig)) : (encodeWitness w).isSome =
 
 /-- **What `certify`'s search takes at a leaf is the leaf's trace**, on which the kernel's Boolean
 is true (`leafTrace_eq_ok`). -/
-theorem leafTake_eq_some {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem leafTake_eq_some {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     {want : Option (Wanted Sig)} {l : OpenLeaf Sig} {w : List (StepD Sig)} :
     leafTake registry D want l = some w ↔
       ∃ want', want = some want' ∧ leafTrace registry D want' l = .ok w := by
@@ -1722,7 +1766,8 @@ theorem leafTake_eq_some {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
 
 /-- **A leaf's trace does not read its path**: the construction reads the leaf's context, and the
 certificate of a leaf is read off its nodes (`SolvedForm.certificate`). -/
-theorem leafTrace_path {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {want : Wanted Sig}
+theorem leafTrace_path {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig} {want : Wanted Sig}
     (l : OpenLeaf Sig) (p : List (PathStep Sig)) :
     leafTrace registry D want { l with path := p } = leafTrace registry D want l :=
   rfl
@@ -1731,7 +1776,7 @@ theorem leafTrace_path {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {wa
 kernel's Boolean accepts, `certifyData` returns that trace**, encoded: the search `certify` runs
 stops at that leaf (`synthPlanUntil_first`), the leaves before it having run out of fuel, and the
 trace encodes. -/
-theorem certifyData_trace {registry : GRuleRegistry Sig}
+theorem certifyData_trace {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig}
     {lemmas : List (ReusableLemma registry)} {fuel : Nat} {ctx₀ : Ctx Sig} {raise : String}
     {want : Wanted Sig} {probablyFalse : List String} {ls : List (OpenLeaf Sig)}
@@ -1751,7 +1796,7 @@ theorem certifyData_trace {registry : GRuleRegistry Sig}
 where the search fails, the trace of no leaf it stopped at for want of a move, not of fuel, is
 accepted (`leafTrace`), whatever the model: the search tries every such leaf, and a leaf whose
 trace is rejected does not end it. -/
-theorem certifyData_failure_rejected {registry : GRuleRegistry Sig}
+theorem certifyData_failure_rejected {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig}
     {lemmas : List (ReusableLemma registry)} {fuel : Nat} {ctx₀ : Ctx Sig} {raise : String}
     {want : Wanted Sig} {probablyFalse : List String} {msg : String} {ls : List (OpenLeaf Sig)}
@@ -1779,7 +1824,7 @@ theorem certifyData_failure_rejected {registry : GRuleRegistry Sig}
 
 /-- **A plan `synthPlanE` finds is `certifyData`'s answer**, converted and encoded, where
 `leafPlanData` converts it. -/
-theorem certifyData_of_plan {registry : GRuleRegistry Sig}
+theorem certifyData_of_plan {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig}
     {lemmas : List (ReusableLemma registry)} {fuel : Nat} {ctx₀ : Ctx Sig} {raise : String}
     {want : Option (Wanted Sig)} {probablyFalse : List String} {p : Plan Sig}
@@ -1791,7 +1836,7 @@ theorem certifyData_of_plan {registry : GRuleRegistry Sig}
   simp [hd]
 
 /-- **A plan `certifyData` returns is `leafPlanData`'s of the plan the search found.** -/
-theorem certifyData_plan {registry : GRuleRegistry Sig}
+theorem certifyData_plan {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig}
     {lemmas : List (ReusableLemma registry)} {fuel : Nat} {ctx₀ : Ctx Sig} {raise : String}
     {want : Option (Wanted Sig)} {probablyFalse : List String} {d : LeafPlanData}
@@ -1813,7 +1858,7 @@ theorem certifyData_plan {registry : GRuleRegistry Sig}
 /-- **A trace `certifyData` returns is one on which the kernel's Boolean is true**
 (`Wanted.accepts`), encoded: the trace of the leaf the search stopped at (`take_of_synthPlanUntil`,
 `leafTake_eq_some`). -/
-theorem certifyData_trace_accepts {registry : GRuleRegistry Sig}
+theorem certifyData_trace_accepts {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig}
     {lemmas : List (ReusableLemma registry)} {fuel : Nat} {ctx₀ : Ctx Sig} {raise : String}
     {want : Wanted Sig} {probablyFalse : List String} {d : WitnessD} {text : String}
@@ -1840,7 +1885,7 @@ theorem certifyData_trace_accepts {registry : GRuleRegistry Sig}
 /-- **A plan `synthPlanE` finds is `allTracesData`'s answer**, converted and encoded, where
 `leafPlanData` converts it: the stop at the first leaf with no move, where no trace is built,
 loses no plan. -/
-theorem allTracesData_of_plan {registry : GRuleRegistry Sig}
+theorem allTracesData_of_plan {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig}
     {lemmas : List (ReusableLemma registry)} {fuel : Nat} {ctx₀ : Ctx Sig} {raise : String}
     {probablyFalse : List String} {p : Plan Sig} {d : LeafPlanData}
@@ -1851,7 +1896,7 @@ theorem allTracesData_of_plan {registry : GRuleRegistry Sig}
   simp [hd]
 
 /-- **A plan `allTracesData` returns is `leafPlanData`'s of the plan the search found.** -/
-theorem allTracesData_plan {registry : GRuleRegistry Sig}
+theorem allTracesData_plan {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig}
     {lemmas : List (ReusableLemma registry)} {fuel : Nat} {ctx₀ : Ctx Sig} {raise : String}
     {probablyFalse : List String} {d : LeafPlanData}
@@ -1871,7 +1916,7 @@ theorem allTracesData_plan {registry : GRuleRegistry Sig}
 /-- **Where the plan search fails at a leaf with no move, `allTracesData` reports the first such
 leaf**, alone, with the note that the search stopped there: the search that builds no trace
 stops at it (`synthPlanUntil_firstLeafStop`). -/
-theorem allTracesData_first_stuck {registry : GRuleRegistry Sig}
+theorem allTracesData_first_stuck {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig}
     {lemmas : List (ReusableLemma registry)} {fuel : Nat} {ctx₀ : Ctx Sig} {raise : String}
     {probablyFalse : List String} {ls : List (OpenLeaf Sig)} {l : OpenLeaf Sig}

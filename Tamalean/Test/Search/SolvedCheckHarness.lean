@@ -64,7 +64,8 @@ variable {Sig : GProtocolSignature}
 /-- **Whether a witness realizes a leaf**, in a word: `yes` when every constraint of the context
 holds on it under the realization the construction recorded (`Witness.realizesB`); else `no`,
 with the first constraint that does not, and the time points of its slots. -/
-def realizes (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (w : List (StepD Sig))
+def realizes (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (ctx : Ctx Sig) (w : List (StepD Sig))
     (r : Realization Sig) : String :=
   if !providersB (traceOfD registry w) r.π then
     "no (the providers the construction recorded are no provider assignment of the trace)" else
@@ -114,7 +115,7 @@ structure Row where
 /-- **The rows of a search**: the search of `certify` from `ctx` with `fuel`, and each of its
 open leaves confronted; `none` when the search finds a plan.  `lemmas` are the lemmas seeded
 into `ctx`, and `ψ` the formula a trace must satisfy: the lemma's negation. -/
-def leafRows (registry : GRuleRegistry Sig)
+def leafRows (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (D : CriteriaData Sig) (lemmas : List (ReusableLemma registry)) (fuel : Nat) (ctx : Ctx Sig)
     (ψ : TraceFormula Sig) : Option (List Row) :=
   match synthPlanE registry D fuel ctx with
@@ -146,7 +147,8 @@ meta def renameSeed (slot : Bool) (a b : Nat) (ctx : Ctx Sig) : Ctx Sig :=
 
 /-- Whether the search of `certify` from `ctx` with `fuel` finds a plan that the checker accepts
 (`checkPlanR`). -/
-meta def planChecks (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+meta def planChecks (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     (D : CriteriaData Sig) (fuel : Nat) (ctx : Ctx Sig) : Bool :=
   match synthPlanE registry D fuel ctx with
   | .ok plan => checkPlanR registry D ctx plan

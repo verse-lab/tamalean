@@ -71,7 +71,8 @@ def GFact.argAt (p : Nat) : GFact Sig → Option Sig.GTerm
 /-- **Position `p` of the injective fact `f` moves as `b` asks**: `f` passes `injectiveFactB`, and in
 every rule each conclusion `f(u, …)` takes `Fr(u)` or has a premise `f(u, …)` whose argument at `p`
 relates to the conclusion's as `b` asks (`MonoKind.rel`). -/
-def injectiveMonotoneB (registry : GRuleRegistry Sig) (f : Sig.FactSym) (p : Nat) (b : MonoKind) :
+def injectiveMonotoneB (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (f : Sig.FactSym) (p : Nat) (b : MonoKind) :
     Bool :=
   injectiveFactB registry f && registry.rules.all fun lr =>
     lr.rule.conclusions.all fun C => match C.firstArgOf f with

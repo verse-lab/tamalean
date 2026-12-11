@@ -176,7 +176,8 @@ constructors and at a leaf that passes the scope's shape tests: the resolution s
 equations (`unifies_resolve`), so a recorded condition's pattern and the parameter's have one
 normal form after the definitions under every valuation, and two patterns without destructors
 with one normal form under every valuation are one (`GTermPattern.eq_of_evalT_eq`). -/
-theorem SelfSided.sidesRecorded {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+theorem SelfSided.sidesRecorded {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {ctx : Ctx Sig}
     {cert : SolvedForm.Certificate Sig} (hs : SelfSided registry.theory ctx)
     (h : SolvedForm.equationFailure registry (SolvedForm.View.of registry (readCtx ctx) cert)
       (readCtx ctx) = none)
@@ -305,7 +306,8 @@ theorem sideConditions_of_isDeconstruction {r : GProtocolRule Sig} (h : r.isDeco
   · cases h
 
 /-- The side conditions of the rules of a registry that passes its check are on variables. -/
-theorem onVariable_of_mem {registry : GRuleRegistry Sig} (h : registry.sidesOnVariablesB = true)
+theorem onVariable_of_mem {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    (h : registry.sidesOnVariablesB = true)
     {lr : GLawfulProtocolRule Sig} (hlr : lr ∈ registry.rules) :
     ∀ c ∈ lr.rule.sideConditions, c.onVariable = true := by
   simp only [GRuleRegistry.sidesOnVariablesB, List.all_eq_true] at h
@@ -317,7 +319,8 @@ theorem onVariable_of_mem {registry : GRuleRegistry Sig} (h : registry.sidesOnVa
 where the case leaves it out as the goal's, or where it is the goal's own, the goal has it, and
 the goal occurs at the use (`GraphSource.goalAt`), so the using context has it renamed as the use
 renames it, which is how the case renames a constraint of the goal. -/
-theorem termCondition_mem_caseAt (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+theorem termCondition_mem_caseAt (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     {gs : GraphSource Sig} {next : Supply} {ctx : Ctx Sig} {u : EntryUse Sig} {leaf : Ctx Sig}
     (hgoalAt : gs.goalAt registry ctx u = true) {d : GTermCondition Sig.toGTermSignature}
     (hd : Constraint.termCondition d ∈ (leaf ++ gs.goal).map (gs.renameAt next u)) :
@@ -363,7 +366,8 @@ does with the goal behind it: the case renames a node's instance and the sort co
 keeps every sort condition or leaves it to the using context (`termCondition_mem_caseAt`), and a
 solution of the case gives, through the renaming, a solution of the leaf with its goal
 (`caseAt_unifies`). -/
-theorem SelfSided.caseAt (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+theorem SelfSided.caseAt (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     {g : GraphSource Sig} {next : Supply} {ctx : Ctx Sig} {u : EntryUse Sig} {leaf : Ctx Sig}
     (hgoalAt : g.goalAt registry ctx u = true) (h : SelfSided registry.theory (leaf ++ g.goal))
     {s : TimeMetaId} {n' : Node Sig}
@@ -407,7 +411,8 @@ conditions next to its node, on variables; the other nodes a piece adds are of r
 conditions, or of `fr` with its sort condition; a case of a graph source renames a leaf whose
 nodes have theirs recorded, with its goal behind it (`SelfSided.caseAt`); every other piece adds
 no node. -/
-theorem sidesRecorded_keeps (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+theorem sidesRecorded_keeps (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     {sources : List (GraphSource Sig)} (hsv : registry.sidesOnVariablesB = true)
     (ht : (sidesRecordedInv registry.theory).OnSources sources) :
     ∀ p : Piece Sig, p.Keeps registry sources (sidesRecordedInv registry.theory) := by
@@ -456,7 +461,7 @@ theorem sidesRecordedInv_keptBySlots {T : GTheory Sig} : (sidesRecordedInv T).Ke
 /-- **The substitution keeps the invariant**, for every carrier: it rewrites a node's instance and
 the sort conditions alike, and keeps every normal form under every solution of the case, which
 solves the context's equations (`unifies_of_substitute`). -/
-theorem sidesRecorded_rewrites (registry : GRuleRegistry Sig) :
+theorem sidesRecorded_rewrites (registry : GRuleRegistry Sig) [RegistryCarrier registry] :
     (sidesRecordedInv registry.theory).Rewrites registry where
   substitute {ctx x t X} hf h := by
     refine holds_sidesRecordedInv.mpr fun s n hn => ?_
@@ -486,7 +491,7 @@ theorem sidesRecorded_rewrites (registry : GRuleRegistry Sig) :
 /-- **Every replacement keeps the invariant**, for every carrier: it adds no node, every solution
 of its equations solves those of its context (`ReplaceFits.solves`), and a sort condition it drops
 is, under those solutions, one it keeps or adds (`ReplaceFits.sortsKept`). -/
-theorem sidesRecorded_replaces (registry : GRuleRegistry Sig) :
+theorem sidesRecorded_replaces (registry : GRuleRegistry Sig) [RegistryCarrier registry] :
     (sidesRecordedInv registry.theory).Replaces registry :=
   ⟨fun {_ _ keep} hf h c hc => by
     rcases List.mem_append.mp hc with hc | hc

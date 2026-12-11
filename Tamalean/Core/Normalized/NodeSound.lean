@@ -193,7 +193,8 @@ theorem node_side (T : GTheory Sig) {n : Node Sig} {ρ tv : Sig.TermValuation}
 /-- **A node's premise at a position is the step's premise there**: the step at the node's slot
 fires its rule, and the premise at position `l` of its rule, under the step's valuation, is the
 node's premise at `l` under the context's. -/
-theorem node_premise? {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
+theorem node_premise? {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
     {tv : Sig.TermValuation} {iv : TimeValuation} {slot : TimeMetaId} {n : Node Sig}
     (hn : (Constraint.node slot n).holds registry dt tv iv π) :
     ∃ h : iv slot < dt.length, (dt[iv slot]'h).lawfulRule = n.rule ∧ ∀ l,
@@ -212,7 +213,8 @@ theorem node_premise? {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
         (Node.mem_params_of_premise (List.mem_of_getElem? hP))).symm
 
 /-- **A node's conclusion at a position is the step's conclusion there.** -/
-theorem node_conclusion? {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
+theorem node_conclusion? {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
     {tv : Sig.TermValuation} {iv : TimeValuation} {slot : TimeMetaId} {n : Node Sig}
     (hn : (Constraint.node slot n).holds registry dt tv iv π) :
     ∃ h : iv slot < dt.length, (dt[iv slot]'h).lawfulRule = n.rule ∧ ∀ k,
@@ -235,7 +237,8 @@ theorem node_conclusion? {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig
 /-- **Node uniqueness**: two nodes at one time point have one rule, and their parameters are
 equal modulo the theory.  Tamarin's unification of the rule instances of two nodes it identifies
 (`setNodes`, `solveRuleEqs`). -/
-theorem node_unique {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
+theorem node_unique {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
     {tv : Sig.TermValuation} {iv : TimeValuation} {s t : TimeMetaId} {n₁ n₂ : Node Sig}
     (h₁ : (Constraint.node s n₁).holds registry dt tv iv π)
     (h₂ : (Constraint.node t n₂).holds registry dt tv iv π) (hst : iv s = iv t) :
@@ -254,7 +257,8 @@ theorem node_unique {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
 
 /-- **A conclusion of a node is one of its step**: the conclusion of the node's rule, under the
 node's instance, whatever the rule.  Tamarin reads a node's conclusions off its rule instance. -/
-theorem Node.conclusion_mem {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
+theorem Node.conclusion_mem {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
     (htr : registry.DetailedTraces dt) {tv : Sig.TermValuation} {iv : TimeValuation}
     {slot : TimeMetaId} {n : Node Sig} (hn : (Constraint.node slot n).holds registry dt tv iv π)
     {F : GFactPattern Sig} (hF : F ∈ n.conclusions) :
@@ -289,7 +293,8 @@ theorem Node.mem_premises_of_consumed {n : Node Sig} {F : GFactPattern Sig}
 
 /-- **A premise of a node is one of its step**: the premise of the node's rule, under the node's
 instance. -/
-theorem Node.premise_mem {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
+theorem Node.premise_mem {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
     (htr : registry.DetailedTraces dt) {tv : Sig.TermValuation} {iv : TimeValuation}
     {slot : TimeMetaId} {n : Node Sig} (hn : (Constraint.node slot n).holds registry dt tv iv π)
     {P : GFactPattern Sig} (hP : P ∈ n.premises) :
@@ -304,7 +309,8 @@ theorem Node.premise_mem {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig
 
 /-- **A premise of a node is in the state before its step**, on a valid trace: the step takes
 it from there. -/
-theorem Node.premise_inState {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
+theorem Node.premise_inState {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
     (htr : registry.DetailedTraces dt) {tv : Sig.TermValuation} {iv : TimeValuation}
     {slot : TimeMetaId} {n : Node Sig} (hn : (Constraint.node slot n).holds registry dt tv iv π)
     {P : GFactPattern Sig} (hP : P ∈ n.premises) :
@@ -316,7 +322,8 @@ theorem Node.premise_inState {registry : GRuleRegistry Sig} {dt : GDetailedTrace
   exact ⟨s₁, hpre, ht.premise_avail _ hmem⟩
 
 /-- **A premise a node of a realized context has at a slot is in the state before its step.** -/
-theorem Ctx.hasPremise_inState {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
+theorem Ctx.hasPremise_inState {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
     (htr : registry.DetailedTraces dt) {tv : Sig.TermValuation} {iv : TimeValuation}
     {ctx : Ctx Sig} (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) {F : GFactPattern Sig}
     {slot : TimeMetaId} (h : ctx.hasPremise F slot = true) :
@@ -331,7 +338,8 @@ theorem Ctx.hasPremise_inState {registry : GRuleRegistry Sig} {dt : GDetailedTra
   | _ => simp at hb
 
 /-- **A conclusion a node of a realized context has at a slot is one of the step there.** -/
-theorem Ctx.hasConclusion_mem {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
+theorem Ctx.hasConclusion_mem {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
     (htr : registry.DetailedTraces dt) {tv : Sig.TermValuation} {iv : TimeValuation}
     {ctx : Ctx Sig} (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) {F : GFactPattern Sig}
     {slot : TimeMetaId} (h : ctx.hasConclusion F slot = true) :
@@ -363,7 +371,8 @@ theorem Ctx.expand_eq_flatMap {ctx : Ctx Sig} (h : ctx.any Constraint.isNode = t
   simp only [h, ↓reduceIte]
 
 /-- **An edge orders its two steps.** -/
-theorem edge_lt {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig} {tv : Sig.TermValuation}
+theorem edge_lt {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig} {tv : Sig.TermValuation}
     {iv : TimeValuation} {s t : TimeMetaId} {k l : Nat}
     (h : (Constraint.edge s k t l).holds registry dt tv iv π) :
     (Constraint.ltIdx s t : Constraint Sig).holds registry dt tv iv π := by
@@ -371,7 +380,7 @@ theorem edge_lt {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig} {tv : S
   simpa [Constraint.ltIdx, Constraint.holds, NNFFormula.evalT, FormulaAtom.evalT] using hlt
 
 /-- **A chain orders its two ends.** -/
-theorem chain_lt {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
+theorem chain_lt {registry : GRuleRegistry Sig} [RegistryCarrier registry] {dt : GDetailedTrace Sig}
     {tv : Sig.TermValuation} {iv : TimeValuation} {s t : TimeMetaId} {k l : Nat}
     (h : (Constraint.chain s k t l).holds registry dt tv iv π) :
     (Constraint.ltIdx s t : Constraint Sig).holds registry dt tv iv π := by
@@ -380,7 +389,8 @@ theorem chain_lt {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
 
 /-- **A realized context realizes its expansion**, under the same valuations: the ordering of
 every edge and every chain holds (`edge_lt`, `chain_lt`), and the expansion drops the nodes. -/
-theorem Ctx.expand_holds {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
+theorem Ctx.expand_holds {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
     {tv : Sig.TermValuation} {iv : TimeValuation} {ctx : Ctx Sig}
     (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) :
     ∀ c ∈ ctx.expand, c.holds registry dt tv iv π := by
@@ -407,7 +417,8 @@ theorem Ctx.expand_holds {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig
       exact henv _ hd
 
 /-- A realized context has its expansion realized. -/
-theorem CtxRealized.expand {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
+theorem CtxRealized.expand {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
     {ctx : Ctx Sig} (h : CtxRealized registry dt ctx) :
     CtxRealized registry dt ctx.expand :=
   let ⟨tv, iv, π, hπ, henv⟩ := h

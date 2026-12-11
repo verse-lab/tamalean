@@ -140,6 +140,7 @@ theorem holds_normalConditionsInv {T : GTheory Sig} {ctx : Ctx Sig} :
 writes it**: the construction's application, whose argument patterns have normal-form instances
 under normal values, over a carrier with a table of variants or a group. -/
 theorem constructionNormalAt?_normalShapedB {registry : GRuleRegistry Sig}
+    [RegistryCarrier registry]
     {syms symsAC : List Sig.FunSym} {ctx : Ctx Sig} {s : TimeMetaId} {c : Constraint Sig}
     (hgv : (registry.theory.variants.isEmpty && registry.theory.groups.isEmpty) = false)
     (h : constructionNormalAt? registry syms symsAC ctx s = some c) :
@@ -165,7 +166,8 @@ source renames a leaf that keeps the invariant, where the check at the use admit
 under one of the goal's own conditions that the using context has as written (`knownMetasAt`),
 which keeps the invariant there; the case leaves out the goal's own constraints, which the check
 does not ask; no other piece adds a normal-form condition. -/
-theorem normalConditions_keeps (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+theorem normalConditions_keeps (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     (hN : TablesNormalApplied registry)
     {sources : List (GraphSource Sig)}
     (ht : (normalConditionsInv registry.theory).OnSources sources) :
@@ -275,7 +277,7 @@ theorem Constraint.normalShapedB_substitute (T : GTheory Sig) (x : TermMetaId)
 
 /-- **The substitution keeps the invariant**: it keeps a normal-form condition one as the checker
 writes it, and makes no other constraint a normal-form condition. -/
-theorem normalConditions_rewrites (registry : GRuleRegistry Sig) :
+theorem normalConditions_rewrites (registry : GRuleRegistry Sig) [RegistryCarrier registry] :
     (normalConditionsInv (Sig := Sig) registry.theory).Rewrites registry where
   substitute hf h := by
     refine (normalConditionsInv _).holds_append (fun c hc => ?_) fun d hd => ?_
@@ -291,7 +293,7 @@ theorem normalConditions_rewrites (registry : GRuleRegistry Sig) :
 
 /-- **Every replacement keeps the invariant**: the normal-form conditions it adds are written as
 the checker writes them (`ReplaceFits.normal`). -/
-theorem normalConditions_replaces (registry : GRuleRegistry Sig) :
+theorem normalConditions_replaces (registry : GRuleRegistry Sig) [RegistryCarrier registry] :
     (normalConditionsInv (Sig := Sig) registry.theory).Replaces registry :=
   ⟨fun hf h c hc => by
     rcases List.mem_append.mp hc with hc | hc
@@ -300,7 +302,7 @@ theorem normalConditions_replaces (registry : GRuleRegistry Sig) :
 
 /-- **The marking of a construction node keeps the invariant**: its condition is one as the
 checker writes it (`constructionNormalAt?_normalShapedB`). -/
-theorem normalConditions_marks (registry : GRuleRegistry Sig) :
+theorem normalConditions_marks (registry : GRuleRegistry Sig) [RegistryCarrier registry] :
     (normalConditionsInv (Sig := Sig) registry.theory).Marks registry :=
   ⟨fun hgv hd _ => constructionNormalAt?_normalShapedB hgv hd⟩
 

@@ -1,7 +1,7 @@
 module
 
 public import Tamalean.Engine.Proof.Checker.Refutation
-public import Tamalean.Engine.Normalized.Registry
+public import Tamalean.Engine.Normalized.Carrier
 public import Tamalean.Engine.Normalized.ConstraintLanguage
 
 /-!
@@ -261,7 +261,7 @@ end Heuristic
 sources are (`DefaultSources`).  `certify … ranked_by h` overrides it for one call.  A registry
 with no heuristic of its own ranks by Tamarin's smart ranking (`DefaultHeuristic.ofTamarinSmart`,
 `Search/TamarinRanking.lean`). -/
-class DefaultHeuristic (registry : GRuleRegistry Sig) where
+class DefaultHeuristic (registry : GRuleRegistry Sig) [RegistryCarrier registry] where
   heuristic : Heuristic Sig
 
 /-- **Keys compared lexicographically, the larger first**: `true` where `a` comes no later than

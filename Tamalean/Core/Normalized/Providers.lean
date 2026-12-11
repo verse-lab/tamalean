@@ -354,7 +354,7 @@ private theorem ProvidersInv.eq_of_pos {dt : GDetailedTrace Sig} {s : GState Sig
   rw [hpos, hinv.conc e' he'] at h
   exact Prod.ext hpos (Option.some.inj h).symm
 
-private theorem exists_providersInv {registry : GRuleRegistry Sig} :
+private theorem exists_providersInv {registry : GRuleRegistry Sig} [RegistryCarrier registry] :
     ∀ (dt : GDetailedTrace Sig) {s : GState Sig}, GSteps registry initialState dt s →
       ∃ π avail, ProvidersInv dt s π avail := by
   intro dt
@@ -536,7 +536,8 @@ private theorem exists_providersInv {registry : GRuleRegistry Sig} :
 
 /-- **Every trace has a provider assignment**: each premise of each step can be given an earlier
 conclusion with its fact, so that no linear conclusion supplies two premises. -/
-theorem providers_exist {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
+theorem providers_exist {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
     (htr : registry.DetailedTraces dt) : ∃ π, Providers dt π := by
   obtain ⟨s, hs⟩ := htr
   obtain ⟨π, _avail, hinv⟩ := exists_providersInv dt hs

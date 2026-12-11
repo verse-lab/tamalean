@@ -533,20 +533,22 @@ theorem TraceFormula.toNNF_evalT (T : GTheory Sig) (phi : TraceFormula Sig)
 -- ============================================================================
 
 /-- `all-traces φ`: the property holds on every valid trace. -/
-def TraceFormula.Holds (registry : GRuleRegistry Sig) (φ : TraceFormula Sig) : Prop :=
+def TraceFormula.Holds (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (φ : TraceFormula Sig) : Prop :=
   ∀ dt, registry.DetailedTraces dt → dt.FreshUnique →
     φ.evalT registry.theory dt (TraceFormula.dummyTV Sig) TraceFormula.dummyIV
 
 /-- `exists-trace φ`: some valid trace satisfies the property (the attack /
 falsification mode — `Refutes registry φ` below witnesses `¬ Holds registry φ`
 when applied to `φ.neg`). -/
-def TraceFormula.Sat (registry : GRuleRegistry Sig) (φ : TraceFormula Sig) : Prop :=
+def TraceFormula.Sat (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (φ : TraceFormula Sig) : Prop :=
   ∃ dt, registry.DetailedTraces dt ∧ dt.FreshUnique ∧
     φ.evalT registry.theory dt (TraceFormula.dummyTV Sig) TraceFormula.dummyIV
 
 /-- A satisfiable negation refutes an all-traces claim: a concrete valid trace
 violating `φ` is exactly an attack on `Holds registry φ`. -/
-theorem TraceFormula.not_Holds_of_Sat_neg {registry : GRuleRegistry Sig}
+theorem TraceFormula.not_Holds_of_Sat_neg {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {φ : TraceFormula Sig} (h : (φ.neg).Sat registry) : ¬ φ.Holds registry := by
   obtain ⟨dt, htr, hvalid, hne⟩ := h
   intro hall

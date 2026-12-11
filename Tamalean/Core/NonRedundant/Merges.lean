@@ -158,7 +158,7 @@ theorem of_mergeRedundant {pre : GDetailedTrace Sig} {st : GStep Sig}
 /-- **The elimination keeps a trace a trace of the registry**, when the selected facts are
 persistent: a dropped step concludes only a persistent fact that a step before it concluded,
 which the state therefore has. -/
-theorem mergeEliminate_traces {registry : GRuleRegistry Sig}
+theorem mergeEliminate_traces {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     (hP : ∀ f, P f = true → f.isPersistent = true) {dt : GDetailedTrace Sig}
     (htr : registry.DetailedTraces dt) : registry.DetailedTraces (mergeEliminate P dt) := by
   obtain ⟨_, hs⟩ := htr
@@ -183,7 +183,7 @@ theorem kuFreeLabels_mergeEliminate (dt : GDetailedTrace Sig) :
     simp [h']
 
 /-- **The elimination keeps a trace valid.** -/
-theorem mergeEliminate_valid {registry : GRuleRegistry Sig}
+theorem mergeEliminate_valid {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     (hP : ∀ f, P f = true → f.isPersistent = true) {dt : GDetailedTrace Sig}
     (hv : registry.ValidTrace dt) : registry.ValidTrace (mergeEliminate P dt) :=
   hv.of_kuFreeLabels (mergeEliminate_traces P hP hv.1) (kuFreeLabels_mergeEliminate P dt)
@@ -215,7 +215,7 @@ end Eliminate
 /-- **The merges of the facts `P` selects, as a redundancy criterion**, on top of earlier criteria
 `Pre` that every removal keeps (`hPre`; every criterion on single steps or on ordered pairs of
 steps does, `StepLocal.sublist`, `PairwiseOrdered.sublist`). -/
-def mergeStep (registry : GRuleRegistry Sig) (P : GFact Sig → Bool)
+def mergeStep (registry : GRuleRegistry Sig) [RegistryCarrier registry] (P : GFact Sig → Bool)
     (hP : ∀ f, P f = true → f.isPersistent = true) {Pre : GDetailedTrace Sig → Prop}
     (hPre : ∀ {dt dt' : GDetailedTrace Sig}, List.Sublist dt' dt → Pre dt → Pre dt') :
     RedundancyStep registry Pre where
@@ -228,14 +228,16 @@ def mergeStep (registry : GRuleRegistry Sig) (P : GFact Sig → Bool)
 
 /-- **Tamarin's normal-form condition N5↑**: no step derives a `KU t` that an earlier step
 concluded. -/
-def kuMerges (registry : GRuleRegistry Sig) {Pre : GDetailedTrace Sig → Prop}
+def kuMerges (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    {Pre : GDetailedTrace Sig → Prop}
     (hPre : ∀ {dt dt' : GDetailedTrace Sig}, List.Sublist dt' dt → Pre dt → Pre dt') :
     RedundancyStep registry Pre :=
   mergeStep registry GFact.isKU (fun _ => GFact.isPersistent_of_isKU) hPre
 
 /-- **Tamarin's normal-form condition N5↓**: no step derives a `KD t` that an earlier step
 concluded. -/
-def kdMerges (registry : GRuleRegistry Sig) {Pre : GDetailedTrace Sig → Prop}
+def kdMerges (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    {Pre : GDetailedTrace Sig → Prop}
     (hPre : ∀ {dt dt' : GDetailedTrace Sig}, List.Sublist dt' dt → Pre dt → Pre dt') :
     RedundancyStep registry Pre :=
   mergeStep registry GFact.isKD (fun _ => GFact.isPersistent_of_isKD) hPre
@@ -251,7 +253,7 @@ fact, and no two one `KD` fact (`kuMerged_iff`, `kdMerged_iff`). -/
 
 /-- Every rule that logs `KU p` derives `KU p` alone: its only conclusion is `KU p`, and it logs
 only `KU` actions. -/
-def GRuleRegistry.kuLogDerivesB (registry : GRuleRegistry Sig) : Bool :=
+def GRuleRegistry.kuLogDerivesB (registry : GRuleRegistry Sig) [RegistryCarrier registry] : Bool :=
   registry.rules.all fun lr => lr.rule.actions.all fun ap =>
     match ap with
     | .KU p => decide (lr.rule.conclusions = [.KU p]) && lr.rule.actions.all (·.isKU)
@@ -269,22 +271,23 @@ def GFactPattern.isKD : GFactPattern Sig → Bool
 
 /-- Every rule with a conclusion that `P` selects derives it alone: it has no other conclusion,
 and it logs only `KU` actions. -/
-def GRuleRegistry.derivesAloneB (registry : GRuleRegistry Sig) (P : GFactPattern Sig → Bool) :
+def GRuleRegistry.derivesAloneB (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (P : GFactPattern Sig → Bool) :
     Bool :=
   registry.rules.all fun lr => lr.rule.conclusions.all fun fp =>
     !P fp || (decide (lr.rule.conclusions = [fp]) && lr.rule.actions.all (·.isKU))
 
 /-- Every rule with a conclusion `KU p` derives it alone. -/
-abbrev GRuleRegistry.kuDerivesB (registry : GRuleRegistry Sig) : Bool :=
+abbrev GRuleRegistry.kuDerivesB (registry : GRuleRegistry Sig) [RegistryCarrier registry] : Bool :=
   registry.derivesAloneB GFactPattern.isKU
 
 /-- Every rule with a conclusion `KD p` derives it alone. -/
-abbrev GRuleRegistry.kdDerivesB (registry : GRuleRegistry Sig) : Bool :=
+abbrev GRuleRegistry.kdDerivesB (registry : GRuleRegistry Sig) [RegistryCarrier registry] : Bool :=
   registry.derivesAloneB GFactPattern.isKD
 
 section Unique
 
-variable {registry : GRuleRegistry Sig}
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
 
 private theorem actEvalT_isKU (T : GTheory Sig) (ap : GActionPattern Sig) (v : Sig.TermValuation) :
     (ap.evalT T v).isKU = ap.isKU := by

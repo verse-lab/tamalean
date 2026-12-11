@@ -50,7 +50,8 @@ the context says of them after its definitions: none unless every written atom i
 (`groupAtom`); an atom whose count is not `0` and from which every atom counted with the opposite
 sign is apart (`atomsApart`); and those only where they weigh two or more, or one is counted
 negatively, so that every instance is a product or an inverse. -/
-def splitPatternAtoms (registry : GRuleRegistry Sig) (G : SymbolGroup Sig.toGTermSignature)
+def splitPatternAtoms (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (G : SymbolGroup Sig.toGTermSignature)
     (ctx : Ctx Sig) (t : Sig.GTermPattern) : List Sig.GTermPattern :=
   let T := registry.theory
   let defs := ctxDefs T ctx
@@ -74,7 +75,8 @@ def splitPatternAtoms (registry : GRuleRegistry Sig) (G : SymbolGroup Sig.toGTer
 /-- **Every atom written in `t` is an atom in every instance** that realizes `ctx`, in the group
 `G` (`groupAtom`, with what the context says after its definitions): then every atom of an
 instance's normal form is the normal form of a written atom (`patternAtoms_cover`). -/
-def patternAtomsOk (registry : GRuleRegistry Sig) (G : SymbolGroup Sig.toGTermSignature)
+def patternAtomsOk (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (G : SymbolGroup Sig.toGTermSignature)
     (ctx : Ctx Sig) (t : Sig.GTermPattern) : Bool :=
   let T := registry.theory
   let defs := ctxDefs T ctx

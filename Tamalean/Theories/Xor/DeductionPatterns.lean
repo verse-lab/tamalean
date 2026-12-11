@@ -54,7 +54,7 @@ variable {Sig : GProtocolSignature}
 
 namespace DeductionRequirements
 
-variable {registry : GRuleRegistry Sig} {xr zr : Sig.FunSym}
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry] {xr zr : Sig.FunSym}
   (C : DeductionRequirements registry xr zr) {tv : Sig.TermValuation}
   {sorted : Sig.GTermPattern → Bool}
   (hsorted : ∀ q, sorted q = true → (registry.theory.normTerm (q.eval tv)).IsFresh ∨

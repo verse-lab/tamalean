@@ -312,7 +312,8 @@ def sortMet (v : View Sig) : GTermCondition Sig.toGTermSignature → Bool
 
 /-- **Equations and sorts.**  Tamarin: a solved equation store, no false negated equation, and
 sorted unification. -/
-def equationFailure (registry : GRuleRegistry Sig) (v : View Sig) (ctx : Ctx Sig) :
+def equationFailure (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (v : View Sig) (ctx : Ctx Sig) :
     Option (Failure Sig) :=
   let n := v.defs.length + 1
   (ctx.findSome? fun c => match c with
@@ -373,7 +374,8 @@ def Goal.failure : Goal Sig → Failure Sig
 
 /-- **Classes and instances.**  Tamarin: a node has one rule instance.  The first pair of steps of
 one class that are not one rule instance (`classGoals`). -/
-def classFailure (registry : GRuleRegistry Sig) (v : View Sig) : Option (Failure Sig) :=
+def classFailure (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (v : View Sig) : Option (Failure Sig) :=
   (classGoals registry v).head?.map Goal.failure
 
 /-! ## The layout -/
@@ -408,7 +410,8 @@ def supplyFailure (v : View Sig) (raw : Ctx Sig) : Option (Failure Sig) :=
 /-- **Observed actions.**  Tamarin: `S_@`, `S_{¬,@}`.  An action observed at a step is one that
 an instance of its class logs (`logsAction`): the instances of a class are one up to the theory,
 and the search reads an action as its step's modulo the theory too (`actionGoals`). -/
-def actionFailure (registry : GRuleRegistry Sig) (v : View Sig) (ctx : Ctx Sig) :
+def actionFailure (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (v : View Sig) (ctx : Ctx Sig) :
     Option (Failure Sig) :=
   (actionGoals registry v ctx).head?.map Goal.failure
 
@@ -417,7 +420,8 @@ def actionFailure (registry : GRuleRegistry Sig) (v : View Sig) (ctx : Ctx Sig) 
 /-- **Attacker facts.**  Tamarin: no open `KU` goal, and no open chain.  A `KD` premise of a step
 is explained only by an edge or a chain into it; the chain condition is the chain's own
 (`attackerGoals`). -/
-def explainedFailure (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (v : View Sig)
+def explainedFailure (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : CriteriaData Sig) (v : View Sig)
     (ctx : Ctx Sig) (cert : Certificate Sig) : Option (Failure Sig) :=
   (attackerGoals registry D v ctx cert).head?.map Goal.failure
 
@@ -431,7 +435,8 @@ def isAdjacency (φ : NNFFormula Sig) : Bool :=
 /-- **Formulas.**  Tamarin: `S_∧`, `S_∨`, `S_∃`, `S_∀`.  The seeded lemmas `lemmas` are
 exempt: not opened and not instantiated, but formulas of the leaf (`formulaGoals`).  `next` is
 the supply of the context, for the instance the search would take next. -/
-def formulaFailure (registry : GRuleRegistry Sig) (lemmas : List (NNFFormula Sig))
+def formulaFailure (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (lemmas : List (NNFFormula Sig))
     (ctx : Ctx Sig) (next : Supply) : Option (Failure Sig) :=
   (formulaGoals registry lemmas ctx next).head?.map Goal.failure
 
@@ -439,7 +444,8 @@ def formulaFailure (registry : GRuleRegistry Sig) (lemmas : List (NNFFormula Sig
 
 /-- **Pairing.**  Tamarin: `N2`.  And the split of a union, for criteria with union elements
 (`insertAction`, `pairingGoals`). -/
-def pairingFailure (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig)
+def pairingFailure (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : CriteriaData Sig) (ctx : Ctx Sig)
     (r : Resolved Sig) : Option (Failure Sig) :=
   (pairingGoals registry D ctx r).head?.map Goal.failure
 
@@ -448,7 +454,8 @@ def pairingFailure (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : 
 that log one `KU` (`mergeGoals`): the trace read off the leaf would derive the message at each,
 a name of the attacker's own by two `gen_fresh` of its one `Fr`.  It is given the context
 itself, whose nodes the merges of `KD` read. -/
-def mergeFailure (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (v : View Sig)
+def mergeFailure (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : CriteriaData Sig) (v : View Sig)
     (ctx : Ctx Sig) (r : Resolved Sig) : Option (Failure Sig) :=
   (mergeGoals registry D v ctx r).head?.map Goal.failure
 
@@ -456,7 +463,8 @@ def mergeFailure (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (v : View
 message variable.  The moves the ordering leaves pending (`kdBeforeKuMoves`);
 and a `KD` of a message variable that nothing sorts (`orderGoals`).  It is given the context
 itself. -/
-def orderFailure (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (v : View Sig)
+def orderFailure (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : CriteriaData Sig) (v : View Sig)
     (ctx : Ctx Sig) (r : Resolved Sig) : Option (Failure Sig) :=
   (orderGoals registry D v ctx r).head?.map Goal.failure
 
@@ -468,7 +476,8 @@ criteria `D` names (`Witness.nonRedundantB`), and keeps the leaf's statements th
 between two slots (`adjEdges`), at the positions the realization gives their slots
 (`laidRealization`).  The words are untrusted (`diagnoseReplay`, `diagnoseFresh`,
 `redundancy?`); what fails is decided. -/
-def traceFailure (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig)
+def traceFailure (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : CriteriaData Sig) (ctx : Ctx Sig)
     (cert : Certificate Sig) : Option (Failure Sig) :=
   let w := laidTrace registry ctx cert
   let rz := laidRealization registry ctx cert
@@ -490,7 +499,7 @@ them); `none` when it is solved.  The conditions are tested in the order of the 
 description, on the context as it is, read through its expansion (`readCtx`), with the instances
 its nodes give (`Certificate.withNodes`).  `next` is the supply of `ctx`: a leaf's as the search
 carried it (`leafFailure`), the ceilings of a context by itself. -/
-def firstFailure (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
+def firstFailure (registry : GRuleRegistry Sig) [RegistryCarrier registry] (D : CriteriaData Sig)
     (lemmas : List (NNFFormula Sig)) (ctx : Ctx Sig) (cert : Certificate Sig)
     (next : Supply := Supply.ofCtx ctx) : Option (Failure Sig) :=
   -- a node's instance is the certificate's, and every other fact of it is read off the
@@ -518,7 +527,7 @@ def firstFailure (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
      fun _ => traceFailure registry D raw cert₀]
 
 /-- **The context is solved**: it fails no condition of the solved check. -/
-def solvedB (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
+def solvedB (registry : GRuleRegistry Sig) [RegistryCarrier registry] (D : CriteriaData Sig)
     (lemmas : List (NNFFormula Sig)) (ctx : Ctx Sig) (cert : Certificate Sig)
     (next : Supply := Supply.ofCtx ctx) : Bool :=
   (firstFailure registry D lemmas ctx cert next).isNone
@@ -527,7 +536,7 @@ def solvedB (registry : GRuleRegistry Sig) (D : CriteriaData Sig)
 (`certificate`); an error when its path does not replay, so that there is no certificate to
 check it with.  A step tactic's leaf has the empty path, whose certificate is empty: the
 instances of its steps are its nodes'. -/
-def leafFailure (registry : GRuleRegistry Sig)
+def leafFailure (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (D : CriteriaData Sig) (lemmas : List (NNFFormula Sig)) (l : OpenLeaf Sig) :
     Except String (Option (Failure Sig)) :=
   (certificate registry l).map fun cert =>
@@ -538,7 +547,7 @@ def leafFailure (registry : GRuleRegistry Sig)
 /-- **A trace from an open leaf**: the trace read off its graph (`laidTrace`), with the
 certificate recovered from its path.  Untrusted: the witness check decides whether the trace is
 one, and whether it violates the lemma. -/
-def build (registry : GRuleRegistry Sig) (leaf : OpenLeaf Sig) :
+def build (registry : GRuleRegistry Sig) [RegistryCarrier registry] (leaf : OpenLeaf Sig) :
     Except String (List (StepD Sig)) := do
   let cert ← certificate registry leaf
   pure (laidTrace registry leaf.ctx cert)
@@ -546,7 +555,7 @@ def build (registry : GRuleRegistry Sig) (leaf : OpenLeaf Sig) :
 /-- **A trace from an open leaf, with how it realizes the leaf** (`laidRealization`).  Untrusted,
 like the trace: `Witness.realizesB` decides whether the trace realizes the leaf's context under
 the realization. -/
-def buildRealized (registry : GRuleRegistry Sig) (leaf : OpenLeaf Sig) :
+def buildRealized (registry : GRuleRegistry Sig) [RegistryCarrier registry] (leaf : OpenLeaf Sig) :
     Except String (List (StepD Sig) × Realization Sig) := do
   let cert ← certificate registry leaf
   pure (laidTrace registry leaf.ctx cert, laidRealization registry leaf.ctx cert)

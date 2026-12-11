@@ -170,7 +170,7 @@ end Swapped
 
 namespace DestructorConstructions
 
-variable {registry : GRuleRegistry Sig} {Th : Sig.FunSym → Bool}
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry] {Th : Sig.FunSym → Bool}
   {G : List (GRewriteRule Sig.toGTermSignature)} {L : List Sig.GTerm} {N : Nat}
 
 /-- **What the swap must meet on one step of the trace**: the constants of the terms its side
@@ -477,7 +477,7 @@ theorem mem_stuckTerms {T : GTheory Sig} {dt : GDetailedTrace Sig} {st : GStep S
 /-- **The bound above which the stand-ins are taken**: longer than every constant of the normal
 forms of the registry's rules' concrete terms, of the terms `avoid`, and of the terms the side
 conditions of the steps of `dt` read. -/
-def standInBound (registry : GRuleRegistry Sig) (avoid : List Sig.GTerm)
+def standInBound (registry : GRuleRegistry Sig) [RegistryCarrier registry] (avoid : List Sig.GTerm)
     (dt : GDetailedTrace Sig) : Nat :=
   (registry.rules.map fun lr =>
       (lr.rule.concretes.map GTerm.constBound).sum).sum +

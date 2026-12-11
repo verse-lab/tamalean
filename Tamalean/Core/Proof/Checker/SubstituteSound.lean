@@ -126,7 +126,8 @@ theorem Node.subst_σ_eval (T : GTheory Sig) {tv : Sig.TermValuation} {x : TermM
 
 /-- **A node with `?x` replaced in its instance holds exactly when it does**: the step fires the
 same rule, and agrees with the two instances at every parameter alike. -/
-theorem node_subst_holds (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
+theorem node_subst_holds (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (dt : GDetailedTrace Sig)
     {tv : Sig.TermValuation} {x : TermMetaId} {t : Sig.GTermPattern}
     (h : registry.theory.normTerm (t.eval tv) = registry.theory.normTerm (tv x))
     (iv : TimeValuation) (s : TimeMetaId) (n : Node Sig) :
@@ -187,7 +188,8 @@ theorem irreducibleAC_subst (T : GTheory Sig) {tv : Sig.TermValuation} {x : Term
 /-- **A constraint with `?x` replaced by `t` holds exactly when it does**, under a valuation that
 gives `t` the value of `?x` up to the normalizer, with the same valuations and provider
 assignment. -/
-theorem Constraint.substitute_holds (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
+theorem Constraint.substitute_holds (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (dt : GDetailedTrace Sig)
     {tv : Sig.TermValuation} {x : TermMetaId} {t : Sig.GTermPattern}
     (h : registry.theory.normTerm (t.eval tv) = registry.theory.normTerm (tv x))
     (iv : TimeValuation) (c : Constraint Sig) :
@@ -367,7 +369,8 @@ theorem Constraint.substitute_of_substitute?_some {T : GTheory Sig} {x : TermMet
 /-- **A constraint with `?x` replaced by `t`, as the checker writes it, holds exactly when it
 does**: the constraint with `?x` replaced does (`Constraint.substitute_holds`), and so does its
 normal form (`Constraint.holds_toNormal`), whichever of the two the checker writes. -/
-theorem Constraint.substituteNormal_holds (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
+theorem Constraint.substituteNormal_holds (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (dt : GDetailedTrace Sig)
     {tv : Sig.TermValuation} {x : TermMetaId} {t : Sig.GTermPattern}
     (h : registry.theory.normTerm (t.eval tv) = registry.theory.normTerm (tv x))
     (iv : TimeValuation) (c : Constraint Sig) :
@@ -461,7 +464,8 @@ theorem dropDefinition_cases (x : TermMetaId) (t : Sig.GTermPattern) (C : Ctx Si
 
 /-- **The defining equation holds once `?x` has the value of `t`**, which does not mention
 `?x`. -/
-theorem isSubstEquation_holds (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
+theorem isSubstEquation_holds (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (dt : GDetailedTrace Sig)
     {x : TermMetaId} {t : Sig.GTermPattern} (hx : x ∉ t.metas) {c : Constraint Sig}
     (hc : isSubstEquation x t c = true) (tv : Sig.TermValuation) (iv : TimeValuation) :
     c.holds registry dt (Function.update tv x (t.eval tv)) iv π := by
@@ -480,7 +484,8 @@ theorem isSubstEquation_holds (registry : GRuleRegistry Sig) (dt : GDetailedTrac
 does not read `?x` where the equation goes, holds as it did.  Where the drop keeps everything, the
 valuation stays.  Stated for the constraints that pass a test `Q` that every defining equation
 passes, so that it serves for a realization with the last positions aside. -/
-theorem dropDefinition_realizes (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
+theorem dropDefinition_realizes (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (dt : GDetailedTrace Sig)
     {x : TermMetaId} {t : Sig.GTermPattern} (hx : x ∉ t.metas) {C : Ctx Sig}
     {Q : Constraint Sig → Prop} {tv : Sig.TermValuation} {iv : TimeValuation}
     (h : ∀ c ∈ dropDefinition x t C, Q c → c.holds registry dt tv iv π) :
@@ -584,7 +589,8 @@ theorem substituteCase_eq (T : GTheory Sig) (x : TermMetaId) (t : Sig.GTermPatte
 
 /-- **The reduction as it reads the whole context**: the position the plan names is only where the
 checker looks first. -/
-theorem checkSubstituteReduction_eq {registry : GRuleRegistry Sig} {next : Supply}
+theorem checkSubstituteReduction_eq {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {next : Supply}
     {ctx : Ctx Sig} {x : TermMetaId} {t : Sig.GTermPattern} {pos : Nat} :
     checkSubstituteReduction registry next ctx x t pos =
       if t.metas.contains x then none
@@ -601,7 +607,8 @@ theorem checkSubstituteReduction_eq {registry : GRuleRegistry Sig} {next : Suppl
 
 /-- **The position changes nothing but the time the check takes**: whatever position the plan
 names, the reduction gives the same case, or none. -/
-theorem checkSubstituteReduction_pos {registry : GRuleRegistry Sig} {next : Supply}
+theorem checkSubstituteReduction_pos {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {next : Supply}
     {ctx : Ctx Sig} {x : TermMetaId} {t : Sig.GTermPattern} (pos pos' : Nat) :
     checkSubstituteReduction registry next ctx x t pos =
       checkSubstituteReduction registry next ctx x t pos' := by
@@ -612,7 +619,8 @@ with `?x` replaced by `t` in every constraint, in normal form where it changes
 (`Constraint.substituteNormal`, which leaves the defining equation as it is); for an equation the
 context has below argument-wise symbols (`ctxEqPairs`), the same behind the equation of `?x` with
 `t`.  Either without the defining equation where nothing else reads `?x` (`dropDefinition`). -/
-theorem checkSubstituteReduction_cases {registry : GRuleRegistry Sig} {next : Supply}
+theorem checkSubstituteReduction_cases {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {next : Supply}
     {ctx : Ctx Sig} {x : TermMetaId} {t : Sig.GTermPattern} {pos : Nat}
     {cases : List (Supply × Ctx Sig)}
     (hred : checkSubstituteReduction registry next ctx x t pos = some cases) :
@@ -650,7 +658,8 @@ theorem checkSubstituteReduction_cases {registry : GRuleRegistry Sig} {next : Su
 
 /-- **The reduction applies where the context has the equation**, recorded or below
 argument-wise symbols, and `?x` does not occur in `t`: whatever position the plan names. -/
-theorem checkSubstituteReduction_isSome {registry : GRuleRegistry Sig} {next : Supply}
+theorem checkSubstituteReduction_isSome {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {next : Supply}
     {ctx : Ctx Sig} {x : TermMetaId} {t : Sig.GTermPattern} {pos : Nat}
     (hx : t.metas.contains x = false)
     (hdef : Constraint.eqTerm (.metaVar x) t ∈ ctx ∨ Constraint.eqTerm t (.metaVar x) ∈ ctx ∨
@@ -678,7 +687,8 @@ theorem checkSubstituteReduction_isSome {registry : GRuleRegistry Sig} {next : S
 
 /-- **Under a valuation of the defining equation, the context with `?x` replaced holds exactly
 when the context does**, as the checker writes it (`Constraint.substituteNormal_holds`). -/
-theorem map_substituteNormal_holds_iff (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
+theorem map_substituteNormal_holds_iff (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (dt : GDetailedTrace Sig)
     {ctx : Ctx Sig} {x : TermMetaId} {t : Sig.GTermPattern} {tv : Sig.TermValuation}
     (h : registry.theory.normTerm (t.eval tv) = registry.theory.normTerm (tv x))
     (iv : TimeValuation) :
@@ -695,7 +705,8 @@ theorem map_substituteNormal_holds_iff (registry : GRuleRegistry Sig) (dt : GDet
 /-- **A realization of the context realizes the case of `substitute x t`**, under the same
 valuations and provider assignment: the context with `?x` replaced says what the context says
 under a valuation of the defining equation, and the drop only forgets. -/
-theorem checkSubstituteReduction_holds (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
+theorem checkSubstituteReduction_holds (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
     {next : Supply} {ctx : Ctx Sig} {x : TermMetaId} {t : Sig.GTermPattern}
     {cases : List (Supply × Ctx Sig)} {pos : Nat}
     (hred : checkSubstituteReduction registry next ctx x t pos = some cases)
@@ -727,7 +738,7 @@ theorem checkSubstituteReduction_holds (registry : GRuleRegistry Sig) {dt : GDet
 valuation and provider assignment, and the term valuation changed where the case dropped the
 defining equation: `?x` gets the value of `t` (`dropDefinition_realizes`), under which the
 equation holds and the context with `?x` replaced says what the context says. -/
-theorem checkSubstituteReduction_realizes (registry : GRuleRegistry Sig)
+theorem checkSubstituteReduction_realizes (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     {dt : GDetailedTrace Sig} {next : Supply} {ctx : Ctx Sig} {x : TermMetaId}
     {t : Sig.GTermPattern} {cases : List (Supply × Ctx Sig)} {pos : Nat}
     (hred : checkSubstituteReduction registry next ctx x t pos = some cases)
@@ -1020,7 +1031,8 @@ theorem lt_over_eqTerm (next : Supply) (a : Sig.GTermPattern) {t : Sig.GTermPatt
 constraint with `?x` replaced has the slots it had, and the metavariables it had or those of
 `t`, which are those of the defining equation: one of the context, or the one the case states in
 front, above which its supply is raised. -/
-theorem substitute_bounds {registry : GRuleRegistry Sig} {next : Supply} {ctx : Ctx Sig}
+theorem substitute_bounds {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {next : Supply} {ctx : Ctx Sig}
     (hnext : next.Bounds ctx) {x : TermMetaId} {t : Sig.GTermPattern}
     {cases : List (Supply × Ctx Sig)}
     {pos : Nat}
@@ -1067,7 +1079,8 @@ theorem substitute_bounds {registry : GRuleRegistry Sig} {next : Supply} {ctx : 
 /-- **`substitute`, extending the valuation**: the valuations under which the context holds
 realize its one case, with the same provider assignment (`checkSubstituteReduction_holds`), and the case's supply is at least the context's and bounds it
 (`substitute_bounds`). -/
-theorem substitute_extends (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
+theorem substitute_extends (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
     {next : Supply} {ctx : Ctx Sig} (hnext : next.Bounds ctx) {x : TermMetaId}
     {t : Sig.GTermPattern} {cases : List (Supply × Ctx Sig)}
     {pos : Nat}
@@ -1081,7 +1094,8 @@ theorem substitute_extends (registry : GRuleRegistry Sig) {dt : GDetailedTrace S
 
 /-- **`substitute` soundness**: a realized context has a realized case
 (`substitute_extends`). -/
-theorem checkSubstituteReduction_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
+theorem checkSubstituteReduction_sound (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
     {next : Supply} (ctx : Ctx Sig) (hnext : next.Bounds ctx) (x : TermMetaId)
     (t : Sig.GTermPattern) (cases : List (Supply × Ctx Sig))
     {pos : Nat}

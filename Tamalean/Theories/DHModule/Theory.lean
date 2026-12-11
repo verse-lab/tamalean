@@ -4,7 +4,7 @@ public import Tamalean.Theories.DHModule.RTheory
 import Tamalean.Core.Normalized.ModuloTheorySound
 public import Tamalean.Core.Theory.RTheorySound
 public import Tamalean.Core.Theory.TableArgs
-public import Tamalean.Engine.Normalized.ModuloTheory
+public import Tamalean.Engine.Normalized.CarrierFaithful
 import Tamalean.Core.Theory.NormalizationSpecSound
 import Tamalean.Theories.DHMonoid.NormalizeSpec
 public import Mathlib.Data.Finset.Basic
@@ -86,7 +86,7 @@ theorem rtheory_caseArgs {TSig : GTermSignature} (syms : Symbols TSig) :
   RTheory.caseArgs_of_nil _ rfl
 
 /-- The module, as a `ModuloTheory`. -/
-@[instance_reducible] def moduloTheory (registry : GRuleRegistry Sig)
+@[instance_reducible] def moduloTheory (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     {syms : Symbols Sig.toGTermSignature} (hth : registry.theory = theory Sig syms) :
     ModuloTheory registry :=
   ModuloTheory.ofCarrier registry (eqs syms) _ hth (theory_isNormalizingFor syms)
