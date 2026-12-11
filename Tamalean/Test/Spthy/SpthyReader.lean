@@ -91,7 +91,7 @@ example : Lemmas.executable =
 
 end SpthyBuiltins
 
-tamarin_theory_file "spthy/formulas.spthy"
+tamarin_theory_file "spthy/formulas.spthy" restating_non_redundant [iff]
 
 namespace SpthyFormulas
 
@@ -122,12 +122,13 @@ example : Lemmas.equality =
           (.exM .msg ⟨2⟩ (.mEq (.metaVar ⟨0⟩) (.func .h [.metaVar ⟨2⟩])))))))) := rfl
 
 /-- `<=>` is both implications; `!KU` is the attacker's construction action, `K` its
-knowledge action.  A lemma on `KU` is read and stated as any other, against the full attacker;
-the tactics refuse it there (`Tamalean/Test/Textbook/DestructorConstructions/Frontend.lean`). -/
+knowledge action.  A lemma on `KU` is stated on the layer the command names: here the model's
+non-redundant traces (`restating_non_redundant [iff]`; `Tamalean/Test/Frontend/Restating.lean`).
+-/
 example : Lemmas.iff =
     let ku : TraceFormula protocolSig := .exT ⟨1⟩ (.action (.KU (.func .h [.metaVar ⟨0⟩])) ⟨1⟩)
     let k : TraceFormula protocolSig := .exT ⟨1⟩ (.action (.K (.func .h [.metaVar ⟨0⟩])) ⟨1⟩)
-    ModuloTheory.Holds registry.withDestructorConstructions
+    ModuloTheory.HoldsNonRedundant registry
       (.allM .msg ⟨0⟩ (.allT ⟨0⟩ (.imp (start 0 0) (.and (.imp ku k) (.imp k ku))))) := rfl
 
 end SpthyFormulas

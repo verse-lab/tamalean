@@ -28,7 +28,7 @@ namespace Tamalean.Test.Frontend.SpecialFacts
 
 open Tamalean.Core
 
-tamarin_theory_file "../Spthy/spthy/special_fact_case.spthy"
+tamarin_theory_file "../Spthy/spthy/special_fact_case.spthy" restating_non_redundant [known]
 
 namespace SpecialFactCase
 
@@ -48,9 +48,10 @@ example : RecvRule =
       conclusions := []
       sideConditions := [] } := rfl
 
-/-- `Ku(s) @ j` in a lemma is the attacker's `KU(s)`. -/
+/-- `Ku(s) @ j` in a lemma is the attacker's `KU(s)`, and so the command names the layer of
+`known`: the model's non-redundant traces, Tamarin's reading. -/
 example : Lemmas.known =
-    ModuloTheory.Holds registry.withDestructorConstructions
+    ModuloTheory.HoldsNonRedundant registry
       (.allM .msg ⟨0⟩ (.allT ⟨0⟩
         (.imp (.action (.ProtoAction .Sec [.metaVar ⟨0⟩]) ⟨0⟩)
           (.neg (.exT ⟨1⟩ (.action (.KU (.metaVar ⟨0⟩)) ⟨1⟩)))))) := rfl

@@ -1,6 +1,7 @@
 theory KUAllTraces
 begin
-/* An all-traces lemma on `KU`: the reader states it over every trace. */
+/* An all-traces lemma on `KU`: the reader states it on the layer a clause of the command names
+   (Tamalean/Test/Frontend/Restating.lean). */
 rule A: [ Fr(~s) ] --[ Sec(~s) ]-> [ Out(~s) ]
 lemma once: "All x #i #j. KU(x) @ i & KU(x) @ j ==> #i = #j"
 end

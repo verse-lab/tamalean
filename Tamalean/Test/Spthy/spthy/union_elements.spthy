@@ -22,19 +22,16 @@ lemma element_before_union:
 lemma public_element_before_union:
   "All a b #k #i. Sent(a, b)@k & KU(a ++ b ++ 'c')@i ==> Ex #j. KU('c')@j & j < i"
 
-/* Three exists-trace lemmas on `KU`.  The reader refuses an exists-trace lemma that mentions
-   `KU`, so UnionElements.lean states the first two by hand, over every trace.
+/* Three exists-trace lemmas on `KU`.  The negation of `element_before_union`: */
+lemma union_before_element: exists-trace
+  "Ex a b #k #i. Sent(a, b)@k & KU(a ++ b ++ 'c')@i & not (Ex #j. KU(a)@j & j < i)"
 
-   The negation of the first, as an exists-trace lemma:
-     lemma union_before_element: exists-trace
-       "Ex a b #k #i. Sent(a, b)@k & KU(a ++ b ++ 'c')@i & not (Ex #j. KU(a)@j & j < i)"
+/* The union is known, and no union of two of its elements is: */
+lemma no_two_element_union: exists-trace
+  "Ex a b #k #i. Sent(a, b)@k & KU(a ++ b ++ 'c')@i
+     & not (Ex #j. KU(a ++ b)@j) & not (Ex #j. KU(a ++ 'c')@j) & not (Ex #j. KU(b ++ 'c')@j)"
 
-   The union is known, and no union of two of its elements is:
-     lemma no_two_element_union: exists-trace
-       "Ex a b #k #i. Sent(a, b)@k & KU(a ++ b ++ 'c')@i
-          & not (Ex #j. KU(a ++ b)@j) & not (Ex #j. KU(a ++ 'c')@j) & not (Ex #j. KU(b ++ 'c')@j)"
-
-   The same for a union of public names, which no rule sends:
+/* The same for a union of public names, which no rule sends (UnionElements.lean leaves it out):
      lemma no_two_element_union_public: exists-trace
        "Ex #i. KU('x' ++ 'y' ++ 'z')@i
           & not (Ex #j. KU('x' ++ 'y')@j) & not (Ex #j. KU('x' ++ 'z')@j)

@@ -18,10 +18,11 @@ and in addition one Lean statement per lemma, in `namespace NAME.Lemmas`:
   `abbrev l : Prop := ModuloTheory.Holds registry.withDestructorConstructions φ'`, the shape
   `tamarinProperty` produces, so a proof reads `theorem l : NAME.Lemmas.l := by certify`;
 * an exists-trace lemma `lemma l: exists-trace "φ"` becomes
-  `ModuloTheory.Sat registry.withDestructorConstructions φ'`.  One that mentions `KU`, or is read
-  under a restriction that does, is an error: Tamarin evaluates `KU` over its normal dependency
-  graphs only, and this statement is over every trace, so a trace that is not normal could
-  witness it.
+  `ModuloTheory.Sat registry.withDestructorConstructions φ'`.  One read under a restriction that
+  mentions `KU` is an error: Tamarin evaluates `KU` over its normal dependency graphs only, and
+  this statement is over every trace, so a trace that is not normal could witness it;
+* a lemma that mentions `KU` or `KD` is an error, unless a clause of the command names it and
+  so the layer it is stated on (see "Lemmas on `KU` and `KD`" below).
 
 A name of the file that is a Lean keyword is that name in Lean too (the generated commands quote
 every name, `ctorId`): a lemma `at` is `NAME.Lemmas.«at»`.  So is a name that starts with a
@@ -53,14 +54,42 @@ rules followed by a construction rule for every destructor symbol,
 search and check against the registry's attacker, and take a lemma there through the bridge
 (`ModuloTheory.holds_withDestructorConstructions_iff`), which applies to a formula whose value
 a stuck term cannot change (`TraceFormula.stuckInvariantB`).  Of its conditions, the checks
-below leave two open: the lemma must not mention `KU`, and an action must guard each of its
-time points.  A lemma against the full attacker mentions the attacker through `K` only.  An
-all-traces lemma on `KU` is read and stated as any other, over every trace, which states more
-than Tamarin's lemma, and the tactics refuse it, with the ways to state it by hand against the
-registry's attacker (over its non-redundant traces, Tamalean's counterpart of Tamarin's reading
-of it, or over every trace).  An exists-trace lemma on `KU` is an error (above).  An exists-trace
-lemma, and the negation of a lemma, are proved by a trace of the registry's attacker, which is
-one of the full attacker's.
+below leave one open: an action must guard each of its time points.  A lemma against the full
+attacker mentions the attacker through `K` only; one on `KU` or `KD` is stated on another layer
+(below).  An exists-trace lemma, and the negation of a lemma, are proved by a trace of the
+registry's attacker, which is one of the full attacker's.
+
+## Lemmas on `KU` and `KD`
+
+`KU` and `KD` are the attacker's knowledge as Tamarin's solver splits it.  Tamarin evaluates a
+lemma on them over its normal dependency graphs, and such lemmas are typical of `[sources]`
+lemmas.  The full attacker logs `KU` otherwise than the registry's attacker (its destructor
+constructions log it too), so the reader states no lemma on `KU` or `KD` against it.  Such a
+lemma is an error on the command, which lists each with its position in the file, unless one of
+the command's two clauses names it, and so the layer it is stated on:
+
+    tamarin_theory_file "dh.spthy" restating_non_redundant [types]
+
+* `restating_non_redundant [l, …]` states each `l` over the model's non-redundant traces, its
+  built-in criteria, Tamarin's reading of `KU`: `ModuloTheory.HoldsNonRedundant registry φ'`, or
+  `ModuloTheory.SatNonRedundant registry φ'` for an exists-trace lemma;
+* `restating [l, …]` states each `l` over every trace of the registry's attacker, redundant ones
+  included: `ModuloTheory.Holds registry φ'`, or `ModuloTheory.Sat registry φ'`.
+
+In a theory with restrictions, they are the `Under` forms (`HoldsNonRedundantUnder registry
+restrictions φ'`, `HoldsUnder`, and the exists-trace ones).  Each clause is optional and comes at
+most once, in either order.  The error suggests two rewrites of the command, a click each, that
+name every lemma it lists in one clause: `restating_non_redundant` first, then `restating`,
+extending a clause the command has.  A name that is no lemma of the file, whose lemma mentions
+neither `KU` nor `KD`, or that the clauses name twice, is an error, so that the lists cannot go
+stale.  The documentation of a restated statement says its layer and why it is restated.
+
+In a restated lemma, `KD(t) @ #i` is read as `F`, with an info message: no rule logs the action
+`KD`, as in Tamarin.  A restated lemma is reused through `with` only: it is stated over
+another registry than the lemmas against the full attacker, so it is in no
+`NAME.Lemmas.l.reused` list and has none.  An exists-trace one may be read under a restriction on
+`KU`, since its layer is explicit.  A restriction is read as written, one on `KU` included; one
+on `KD` is read with `F` in place of its atoms, as for any action no rule has (below).
 
 `φ'` is the formula as a `TraceFormula`, numbered as `tamarinProperty` numbers it: the binders
 of a quantifier block take the next free message and timepoint identifiers (counted separately,
@@ -107,11 +136,13 @@ quantified formula or a parenthesized one, `&`/`∧` and `|`/`∨` (left-associa
 tighter), `==>`/`⇒` (right-associative), `<=>`/`⇔` (read as the conjunction of both
 implications), `T`/`⊤`, `F`/`⊥`, and the atoms `F(t⃗) @ #i` (also `@ i`), `#i < #j`
 (also `i < j`), `#i = #j`, `t = u`.  `K(t) @ #i` is the attacker's knowledge action
-(`GAction.K`), `KU(t) @ #i` (or `!KU`) its construction action; every other action must be
-one some rule of the theory has, with the same arity.  `Fresh(n)` is no exception: as in
-Tamarin, it is the theory's own protocol action (as in `minimal.spthy`, whose `I_1_send` logs
-it), and an error if no rule has it.  The built-in action `GAction.Fresh` that the attacker's
-`fr` rule logs, where Tamarin's Fresh rule logs none, has no spelling in a `.spthy` file.
+(`GAction.K`), `KU(t) @ #i` (or `!KU`) its construction action, and `KD(t) @ #i` its
+deconstruction fact (`KU` and `KD` in any capitalization, as in Tamarin; see "Lemmas on `KU` and
+`KD`" above); every other action must be one some rule of the theory has, with the same arity.
+`Fresh(n)` is no exception: as in Tamarin, it is the theory's own protocol action (as in
+`minimal.spthy`, whose `I_1_send` logs it), and an error if no rule has it.  The built-in action
+`GAction.Fresh` that the attacker's `fr` rule logs, where Tamarin's Fresh rule logs none, has no
+spelling in a `.spthy` file.
 
 Several of the lemma checks of Tamarin's wellformedness check are errors here: a variable no
 quantifier binds, a quantifier over fresh (`~x`) or public (`$x`) names, an action no rule has,
@@ -121,8 +152,9 @@ reducible function symbol in a term (the head of an equation: a destructor such 
 (`formulaToGuarded`: every variable a quantifier binds, in the consequent and in nested
 quantifiers too, must occur in an action among the conjuncts of an `Ex`'s body or of an `All`'s
 antecedent, or be fixed by an equality among them whose other side is guarded, as Tamarin
-requires; `All s #i. Sec(s) @ i ==> Ex #k. i < k` is not guarded).  An exists-trace lemma
-that mentions `KU`, or is read under a restriction that does, is an error too (see above).  A
+requires; `All s #i. Sec(s) @ i ==> Ex #k. i < k` is not guarded).  A lemma on `KU` or `KD`
+that no clause of the command names is an error too, and so is an exists-trace lemma no clause
+names read under a restriction that mentions `KU` (see above).  A
 restriction gets the same checks, but for an action no rule has, which no trace has: its atoms are
 read as `F`, with an info message (Tamarin accepts it, with at most a warning).
 
@@ -726,9 +758,11 @@ partial def fAtom : P Fml := do
       failAt n s!"the predicate `{n.val}(…)` is not supported (Tamarin `predicates:`); an \
         action atom is `{n.val}(…) @ #i`"
     discard advance
-    -- Tamarin reads `KU` in any capitalization as the attacker's `KU` (`mkProtoFact`,
-    -- `Theory/Text/Parser/Fact.hs:56–62`); `K` it spells exactly so (`isKLogFact`)
-    let name := if n.val.toUpper == "KU" then "KU" else n.val
+    -- Tamarin reads `KU` and `KD` in any capitalization as the attacker's `KU` and `KD`
+    -- (`mkProtoFact`, `Theory/Text/Parser/Fact.hs:56–62`); `K` it spells exactly so
+    -- (`isKLogFact`)
+    let name := if n.val.toUpper == "KU" then "KU" else if n.val.toUpper == "KD" then "KD"
+      else n.val
     return .action name bang args (← pNodeVar) t.pos
   if isSym t "#" then
     let a ← pNodeVar
@@ -1602,13 +1636,146 @@ def guardedFormula (src : String) : CommandElabM Bool := do
     | .error _ => throwError "tamarin_theory_file: the kernel did not decide whether a \
         formula is guarded:\n{src}"
 
-/-- `tamarin_theory_file "model.spthy"` — the theory in a Tamarin file, read with Tamarin's
-syntax; the path is relative to the directory of the Lean file.  See the module
-documentation. -/
-syntax (name := theoryFileStx) "tamarin_theory_file " str : command
+/-! ## Lemmas on `KU` and `KD` -/
 
-elab_rules : command
-  | `(command| tamarin_theory_file $p:str) => do
+/-- **The layers a lemma on `KU` or `KD` is restated on**, one per clause of the command. -/
+inductive Restated where
+  /-- `restating [l]`: over every trace of the registry's attacker, redundant ones included -/
+  | everyTrace
+  /-- `restating_non_redundant [l]`: over the model's non-redundant traces -/
+  | nonRedundant
+  deriving BEq, Inhabited
+
+/-- The clause of the command that names a lemma restated on the layer. -/
+def Restated.clause : Restated → String
+  | .everyTrace => "restating"
+  | .nonRedundant => "restating_non_redundant"
+
+/-- The head of a statement on the layer, all-traces or exists-trace; under restrictions the
+reader appends `Under` and puts the restrictions before the formula. -/
+def Restated.head (allTraces : Bool) : Restated → String
+  | .everyTrace => if allTraces then "ModuloTheory.Holds" else "ModuloTheory.Sat"
+  | .nonRedundant =>
+      if allTraces then "ModuloTheory.HoldsNonRedundant" else "ModuloTheory.SatNonRedundant"
+
+/-- The layer, as the documentation of a statement on it names it. -/
+def Restated.doc : Restated → String
+  | .everyTrace => "over every trace of the registry's attacker, redundant ones included"
+  | .nonRedundant => "over the model's non-redundant traces (its built-in criteria), Tamarin's \
+      reading of `KU`"
+
+/-- The formula mentions the attacker's facts `KU` or `KD`. -/
+def Fml.mentionsKnowledge (φ : Fml) : Bool :=
+  φ.actions.any fun (n, _) => n == "KU" || n == "KD"
+
+/-- `restating [l₁, …]`: the lemmas `lᵢ`, on `KU` or `KD`, stated over every trace of the
+registry's attacker. -/
+syntax restatingClause := &" restating " "[" ident,* "]"
+
+/-- `restating_non_redundant [l₁, …]`: the lemmas `lᵢ`, on `KU` or `KD`, stated over the
+model's non-redundant traces. -/
+syntax restatingNonRedundantClause := &" restating_non_redundant " "[" ident,* "]"
+
+/-- A clause of the command, read: its layer, its syntax, and the identifiers it names. -/
+structure ClauseRead where
+  layer : Restated
+  stx : Syntax
+  names : Array Syntax
+
+/-- A lemma's name as the command writes it: as it is, or `«l»` where it is a Lean keyword. -/
+def lemmaIdent (env : Environment) (name : String) : String :=
+  if ((Parser.getTokenTable env).find? name).isSome then s!"«{name}»" else name
+
+/-- **The command rewritten** with its clauses (`clauses`, in their order, each with the names it
+keeps), and the names `add` appended to the clause of `target`, or in a clause of its own after
+them where the command has none.  `lit` is the path's string literal as written. -/
+def rewriteCommand (env : Environment) (lit : String) (clauses : Array (Restated × Array String))
+    (target : Restated) (add : Array String) : String := Id.run do
+  let render (layer : Restated) (names : Array String) : String :=
+    s!" {layer.clause} [{", ".intercalate (names.toList.map (lemmaIdent env))}]"
+  let mut out := s!"tamarin_theory_file {lit}"
+  for (layer, names) in clauses do
+    out := out ++ render layer (if layer == target then names ++ add else names)
+  unless clauses.any (·.1 == target) do out := out ++ render target add
+  return out
+
+/-- **Check the clauses against the file's lemmas**, and give the layer of each lemma a clause
+names.  Each of these is an error: two clauses of one kind; a name that is no lemma of the file,
+whose lemma mentions neither `KU` nor `KD`, or that the clauses name twice; and a lemma on `KU` or
+`KD` that no clause names.  The last is reported at the command, with a suggestion per clause that
+rewrites the command with all such lemmas named there (`restating_non_redundant` first). -/
+def checkRestated (rel : String) (cs : Array Char) (cmd : Syntax) (lit : String)
+    (clauses : Array ClauseRead) (lemmas : Array LemmaDecl) :
+    CommandElabM (Std.HashMap String Restated) := do
+  let env ← getEnv
+  let mut bad := false
+  let mut layers : Std.HashMap String Restated := {}
+  let mut kept : Array (Restated × Array String) := #[]
+  for c in clauses, k in [0:clauses.size] do
+    if clauses[:k].toArray.any (·.layer == c.layer) then
+      logErrorAt c.stx m!"tamarin_theory_file: a second `{c.layer.clause}` clause; name its \
+        lemmas in the first"
+      bad := true
+      continue
+    let mut names := #[]
+    for id in c.names do
+      let n := id.getId.toString (escape := false)
+      match lemmas.find? (·.name == n) with
+      | none =>
+          logErrorAt id m!"tamarin_theory_file: `{rel}` has no lemma `{n}`"
+          bad := true
+      | some l =>
+          if !l.formula.mentionsKnowledge then
+            logErrorAt id m!"tamarin_theory_file: the lemma `{n}` ({rel}:{showPos cs l.pos}) \
+              mentions neither `KU` nor `KD`, so it is stated against the full attacker: a clause \
+              names lemmas on `KU` or `KD` only"
+            bad := true
+          else if let some other := layers.get? n then
+            logErrorAt id m!"tamarin_theory_file: the lemma `{n}` is named twice{if other == c.layer
+              then m!" in `{c.layer.clause}`" else m!", in `{other.clause}` and in \
+              `{c.layer.clause}`: it is stated on one layer"}"
+            bad := true
+          else
+            layers := layers.insert n c.layer
+            names := names.push n
+    kept := kept.push (c.layer, names)
+  -- the lemmas on `KU` or `KD` that no clause names
+  let missing := lemmas.filter fun l => l.formula.mentionsKnowledge && !layers.contains l.name
+  unless missing.isEmpty do
+    let add := missing.map (·.name)
+    let list := missing.toList.map fun l => m!"\n  {rel}:{showPos cs l.pos}: `{l.name}`"
+    let suggestion (layer : Restated) : Lean.Meta.Hint.Suggestion :=
+      { suggestion := .string (rewriteCommand env lit kept layer add)
+        diffGranularity := .none
+        postInfo? := some s!"  -- {layer.doc}" }
+    let hint ← liftCoreM <| MessageData.hint
+      (if missing.size == 1 then m!"name it in a clause:" else m!"name them in one clause:")
+      #[suggestion .nonRedundant, suggestion .everyTrace] (ref? := some cmd)
+    let (subject, them) := if missing.size == 1 then ("a lemma mentions", "it")
+      else ("these lemmas mention", "them")
+    logErrorAt cmd (m!"{rel}: tamarin_theory_file: {subject} the attacker's facts `KU` or \
+      `KD`, which Tamarin evaluates over its normal dependency graphs, and no clause of the \
+      command names {them}:" ++ MessageData.joinSep list "" ++
+      m!"\nThe reader states no lemma on `KU` or `KD` against the full attacker.  \
+      `restating_non_redundant [l]` states `l` {Restated.nonRedundant.doc}; `restating [l]` \
+      states it {Restated.everyTrace.doc}." ++ hint)
+    bad := true
+  if bad then throwAbortCommand
+  return layers
+
+/-- `tamarin_theory_file "model.spthy" [restating [l, …]] [restating_non_redundant [l, …]]` —
+the theory in a Tamarin file, read with Tamarin's syntax; the path is relative to the directory
+of the Lean file.  A lemma on `KU` or `KD` is stated only on the layer a clause names (in either
+order, each optional).  See the module documentation. -/
+syntax (name := theoryFileStx) "tamarin_theory_file " str
+  (restatingClause <|> restatingNonRedundantClause)* : command
+
+@[command_elab theoryFileStx] def elabTheoryFile : CommandElab := fun stx => do
+      let p : TSyntax `str := ⟨stx[1]⟩
+      let clauses : Array ClauseRead := stx[2].getArgs.map fun c =>
+        { layer := if c.getKind == ``restatingNonRedundantClause then .nonRedundant
+            else .everyTrace
+          stx := c, names := c[2].getSepArgs }
       let rel := p.getString
       let dir := (System.FilePath.mk (← getFileName)).parent.getD "."
       let path : System.FilePath :=
@@ -1620,6 +1787,8 @@ elab_rules : command
         | .ok thy => pure thy
         | .error (pos, msg) => throwError "{rel}:{showPos cs pos}: tamarin_theory_file: {msg}"
       let cmd ← getRef
+      -- the layer of each lemma on `KU` or `KD`, which a clause must name
+      let layers ← checkRestated rel cs cmd p.raw[0].getAtomVal clauses thy.lemmas
       let at_ (p : Nat) : String := s!"{rel}:{showPos cs p}: tamarin_theory_file"
       for (p, msg) in thy.notes do logInfo m!"{at_ p}: {msg}"
       -- Tamarin's `[+]` and `[-]` order its proof search; no ranking here reads them
@@ -1648,26 +1817,52 @@ elab_rules : command
           return (r, check, unknown, φ, ← genFml { what := "restriction" } {} 0 0 φ)
       let restricted := !thy.restrictions.isEmpty
       let names := ", ".intercalate (thy.restrictions.toList.map (s!"`{·.name}`"))
-      let stmts : GenM (Array (LemmaDecl × String × String)) := thy.lemmas.mapM fun l => do
-        let φ ← genFml {} {} 0 0 l.formula
-        let (kind, stmt) := if l.existsTrace then ("exists-trace", "ModuloTheory.Sat")
-          else ("all-traces", "ModuloTheory.Holds")
-        -- against the full attacker, as `tamarinProperty` states a lemma; under the theory's
-        -- restrictions, if it has any
-        let (under, stmt, rs) := if restricted then
-            (s!", under the restrictions {names}", stmt ++ "Under", "restrictions\n    ")
-          else ("", stmt, "")
-        return (l, φ, s!"/-- `{noCommentDelims rel}`, lemma `{l.name}` ({kind}), against the full \
-            attacker{under}:\n\n" ++
-          s!"{docText l.source}\n-/\n" ++
-          s!"abbrev {ctorId l.name} : Prop :=\n  {stmt}\n    " ++
-          s!"(Tamalean.Core.GRuleRegistry.withDestructorConstructions registry)\n    {rs}{φ}")
+      -- each lemma: the formula Tamarin's guardedness check reads, the statement's formula,
+      -- whether `KD` atoms are read as `F`, and the statement
+      let stmts : GenM (Array (LemmaDecl × String × String × Bool × String)) :=
+        thy.lemmas.mapM fun l => do
+          let layer? := layers.get? l.name
+          -- a restated lemma's `KD(t) @ #i` is read as `F`: no rule logs the action `KD`, as in
+          -- Tamarin; an action no rule has is an error as in any lemma
+          let kd := layer?.isSome && l.formula.actions.any (·.1 == "KD")
+          if kd then
+            let t ← get
+            if let some (n, p) := l.formula.actions.find? fun (n, _) =>
+                !["K", "KU", "KD"].contains n && !t.actArity.contains n then
+              throwErrorAt (refAt p) s!"tamarin_theory_file: the lemma refers to the action \
+                `{n}`, which no rule of the theory has (Tamarin's wellformedness check)"
+          let φ ← genFml {} {} 0 0 (if kd then l.formula.dropActions ["KD"] else l.formula)
+          let check ← if kd then genFml { placeholder := true } {} 0 0 l.formula else pure φ
+          let (kind, allTraces) := if l.existsTrace then ("exists-trace", false)
+            else ("all-traces", true)
+          -- against the full attacker, as `tamarinProperty` states a lemma, or, for a lemma on
+          -- `KU` or `KD`, on the layer its clause names; under the theory's restrictions, if it
+          -- has any
+          let named := ["KU", "KD"].filter fun f => l.formula.actions.any (·.1 == f)
+          let facts := " and ".intercalate (named.map fun f => s!"`{f}`")
+          let (stmt, reg, what) := match layer? with
+            | some layer => (layer.head allTraces, "registry",
+                s!"restated {layer.doc} (`{layer.clause}`), since it mentions {facts}, the \
+                  attacker's facts as Tamarin's solver splits its knowledge, which no lemma \
+                  against the full attacker mentions")
+            | none => (if allTraces then "ModuloTheory.Holds" else "ModuloTheory.Sat",
+                "(Tamalean.Core.GRuleRegistry.withDestructorConstructions registry)",
+                "against the full attacker")
+          let (under, stmt, rs) := if restricted then
+              (s!", under the restrictions {names}", stmt ++ "Under", "restrictions\n    ")
+            else ("", stmt, "")
+          return (l, check, φ, kd, s!"/-- `{noCommentDelims rel}`, lemma `{l.name}` ({kind}), \
+              {what}{under}:\n\n" ++
+            s!"{docText l.source}\n-/\n" ++
+            s!"abbrev {ctorId l.name} : Prop :=\n  {stmt}\n    {reg}\n    {rs}{φ}")
       -- in a theory with restrictions, the `[reuse]` all-traces lemmas before each lemma, which
-      -- `certify` reuses in its proof (`ReusableLemma.ofFullAttackerUnder`)
+      -- `certify` reuses in its proof (`ReusableLemma.ofFullAttackerUnder`); a restated lemma,
+      -- stated over another registry, has no such list and is in none
       let reused : Array String := if !restricted then #[] else Id.run do
         let mut out := #[]
         let mut before : Array String := #[]
         for l in thy.lemmas do
+          if layers.contains l.name then continue
           unless before.isEmpty do
             out := out.push (s!"/-- The `[reuse]` lemmas of `{noCommentDelims rel}` before \
                 `{l.name}`, which `certify` reuses in its proof where a theorem of this file \
@@ -1691,27 +1886,22 @@ elab_rules : command
       -- `lib/theory/src/Theory/Tools/Wellformedness.hs:1064–1069`, for every lemma and
       -- restriction, line 1085), and its proof search requires a guarded formula
       -- (`formulaToGuarded_`, `lib/theory/src/Theory/Constraint/System/Guarded.hs:507–508`)
-      for (l, φ, _) in defs do
-        unless ← guardedFormula φ do
+      for (l, check, _) in defs do
+        unless ← guardedFormula check do
           emitCmd s!"end {ctorId thy.name}"
           throwError "{at_ l.pos}: the lemma `{l.name}` is not guarded, as Tamarin requires \
             (`formulaToGuarded`): every variable a quantifier binds must occur in an action \
             among the conjuncts of an `Ex`'s body or of an `All`'s antecedent, or be fixed by an \
             equality among them whose other side is guarded"
       -- Tamarin evaluates `KU` over its normal dependency graphs only, and an exists-trace
-      -- statement here is over every trace, so a trace that is not normal could witness it.  So an
-      -- exists-trace lemma that mentions `KU` is refused, and so is one read under a restriction
-      -- that mentions it.  An all-traces lemma that mentions `KU` is kept: over every trace, it
-      -- states more than Tamarin's lemma does.
+      -- statement against the full attacker is over every trace, so a trace that is not normal
+      -- could witness it.  So an exists-trace lemma read under a restriction that mentions `KU`
+      -- is refused, unless a clause names it: then the layer it is stated on is explicit.
       let kuRestriction := thy.restrictions.find? fun r => r.formula.actions.any (·.1 == "KU")
-      for (l, _, _) in defs do
-        if l.existsTrace then
+      for (l, _) in defs do
+        if l.existsTrace && !layers.contains l.name then
           let why := "Tamarin evaluates `KU` over its normal dependency graphs only, and the \
             statement here is over every trace, so a trace that is not normal could witness it"
-          if l.formula.actions.any (·.1 == "KU") then
-            emitCmd s!"end {ctorId thy.name}"
-            throwError "{at_ l.pos}: the exists-trace lemma `{l.name}` mentions `KU`: {why}.  \
-              State it for all traces, or without `KU`"
           if let some r := kuRestriction then
             emitCmd s!"end {ctorId thy.name}"
             throwError "{at_ l.pos}: the exists-trace lemma `{l.name}` is read under the \
@@ -1741,9 +1931,14 @@ elab_rules : command
             lemmas are stated over them. -/\n" ++
           s!"def restrictions : List (TraceFormula protocolSig) :=\n  \
             [{", ".intercalate kept.toList}]")
+      for (l, _, _, kd, _) in defs do
+        if kd then
+          logInfo m!"{at_ l.pos}: the lemma `{l.name}` names `KD`, which no rule logs as an \
+            action, as in Tamarin, so that no trace has it: it is read with `F` in place of \
+            its atoms"
       unless defs.isEmpty do
         emitCmd "namespace Lemmas"
-        for (_, _, d) in defs do emitCmd d
+        for (_, _, _, _, d) in defs do emitCmd d
         for d in reused do emitCmd d
         emitCmd "end Lemmas"
       unless defs.isEmpty && rdefs.isEmpty do

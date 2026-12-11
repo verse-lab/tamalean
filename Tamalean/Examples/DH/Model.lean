@@ -23,9 +23,11 @@ top (the upstream file's SHA-256 is
 under the Mozilla Public License 2.0.
 
 The command emits the model in the namespace `Dh`, after the file's `theory Dh`: the signature,
-the rules in file order, and one statement per lemma (`Dh.Lemmas`), each against the full
-attacker, which applies every function symbol, destructors included, as Tamarin's attacker does,
-and modulo every equation of the file.  Those are:
+the rules in file order, and one statement per lemma (`Dh.Lemmas`), modulo every equation of the
+file.  Each is against the full attacker, which applies every function symbol, destructors
+included, as Tamarin's attacker does, but the sources lemma `types`: it mentions `KU`, so the
+command names the layer it is stated on, the model's non-redundant traces, Tamarin's reading of
+`KU` (`restating_non_redundant [types]`).  The equations are:
 
 * Tamarin's own Diffie–Hellman theory (`builtins: diffie-hellman`: AC multiplication of exponents
   with `inv`, `one` and `DH_neutral`, certified against Lankford's thirteen rules,
@@ -42,15 +44,15 @@ spellings of the shared key, `('g'^x)^y` and `('g'^y)^x`, both normalize to `'g'
 
 The command also registers the model's source table (the `KU` goals of its constructors) and the
 table of its premise goals as the graph sources the tactics read.  Nothing is registered by hand.
-`Types.lean` proves the file's sources lemma `types`, restated over the model's non-redundant
-traces, and refines the model's table by it, as Tamarin refines its precomputed sources;
-`Lemmas.lean` proves the other six lemmas over the refined table, each by `certify`.
+`Types.lean` proves the file's sources lemma `types` as the command states it, over the model's
+non-redundant traces, and refines the model's table by it, as Tamarin refines its precomputed
+sources; `Lemmas.lean` proves the other six lemmas over the refined table, each by `certify`.
 -/
 
 @[expose] public section
 
 namespace Tamalean.Examples.DH
 
-tamarin_theory_file "dh.spthy"
+tamarin_theory_file "dh.spthy" restating_non_redundant [types]
 
 end Tamalean.Examples.DH

@@ -121,8 +121,8 @@ premise binds, and of an `Fr` premise whose term is no variable, as Tamarin's we
 does. Both read special fact names in any capitalization, a rule's `let` block and quoted names
 as Tamarin does. The `.spthy` reader also rejects what it cannot represent: diff mode and
 equivalence lemmas, `last`, predicates, macros, processes, the nat sort, a lemma that quantifies
-over fresh or public names or applies a destructor, an exists-trace lemma that mentions `KU` or is
-read under a restriction that does (below), `rule (modulo AC)`, `heuristic:`, `tactic:`, a builtin
+over fresh or public names or applies a destructor, a lemma that mentions `KU` or `KD` and that no
+clause of the command names (below), `rule (modulo AC)`, `heuristic:`, `tactic:`, a builtin
 Tamalean lacks, and `#include`. It skips proof scripts and the attributes `sources` and
 `use_induction`: prove a sources lemma with `certify by_induction` and refine the source table
 with it (below). It reads `x.1` as a variable other than `x`, as Tamarin does; inside Lean, `x.1`
@@ -233,10 +233,13 @@ So `certify` may end without a verdict on it.  Any verdict it gives is still che
 step case, in which the lemma holds before the last position of a shortest violating trace. A
 conjunction at the top is proved by mutual induction. `Tamalean/Examples/DH/Types.lean` proves
 the sources lemma of `dh.spthy` so, then refines the model's source table with it, as Tamarin
-refines its sources:
+refines its sources. The lemma mentions `KU`, so the command that reads the file names its layer,
+the non-redundant traces (below):
 
 ```lean
-theorem types : ModuloTheory.HoldsNonRedundant registry typesFormula := by
+tamarin_theory_file "dh.spthy" restating_non_redundant [types]
+
+theorem types : Lemmas.types := by
   certify by_induction
 ```
 
@@ -251,10 +254,19 @@ a lemma over all traces. State it over the non-redundant traces
 over all traces with `certify_all_traces`, which runs the same search without the redundancy
 criteria and builds no attack, or by hand from `refute_enter`
 ([LIMITATIONS.md, §8](LIMITATIONS.md#8-lemmas-that-mention-ku-and-redundancy-criteria)).
-The `.spthy` reader states an all-traces lemma that mentions `KU` over all traces of the full
-attacker, where no tactic proves it, so restate it by hand. It rejects an exists-trace lemma that mentions `KU`, or one read
-under a restriction that does: over all traces, a trace outside Tamarin's normal dependency graphs
-could witness it.
+The `.spthy` reader states no lemma that mentions `KU` or `KD` against the full attacker. The
+command that reads the file names the layer of each such lemma: `restating_non_redundant [l]`
+states `l` over the model's non-redundant traces, Tamarin's reading, and `restating [l]` over every
+trace of the registry's attacker. A lemma on `KU` or `KD` that no clause names is an error, which
+offers both clauses as one-click rewrites of the command:
+
+```lean
+tamarin_theory_file "dh.spthy" restating_non_redundant [types]
+tamarin_theory_file "chain_origin.spthy" restating [got_origin]
+```
+
+`KD` is the attacker's knowledge as a deconstruction concludes it, which no rule logs as an action,
+as in Tamarin, so the reader reads `KD(t) @ #i` as false.
 
 ## Proving lemmas interactively
 

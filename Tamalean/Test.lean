@@ -34,7 +34,6 @@ public import Tamalean.Test.Frontend.Builtins
 public import Tamalean.Test.Frontend.DHModel
 public import Tamalean.Test.Frontend.DSLArities
 public import Tamalean.Test.Frontend.EquationSorts
-public import Tamalean.Test.Frontend.ExistsTraceKU
 public import Tamalean.Test.Frontend.GroundEquations
 public import Tamalean.Test.Frontend.Guardedness
 public import Tamalean.Test.Frontend.IndexedVariables
@@ -42,6 +41,7 @@ public import Tamalean.Test.Frontend.LetBindings
 public import Tamalean.Test.Frontend.MinimalPSKSmoke
 public import Tamalean.Test.Frontend.ModuloAC
 public import Tamalean.Test.Frontend.QuotedNames
+public import Tamalean.Test.Frontend.Restating
 public import Tamalean.Test.Frontend.Signature
 public import Tamalean.Test.Frontend.SpecialFacts
 public import Tamalean.Test.Frontend.SymbolEquality

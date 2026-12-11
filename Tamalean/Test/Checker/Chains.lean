@@ -358,7 +358,7 @@ namespace Tamalean.Test.Checker.Chains
 
 tamarin_theory_file "../Spthy/spthy/chain_wrapped.spthy"
 tamarin_theory_file "../Spthy/spthy/chain_aenc.spthy"
-tamarin_theory_file "../Spthy/spthy/chain_origin.spthy"
+tamarin_theory_file "../Spthy/spthy/chain_origin.spthy" restating [got_origin]
 
 /-! ## The registry fact -/
 
@@ -1149,11 +1149,11 @@ end ChainAenc
 The chain reductions need a fact about the registry and no criterion, so the checker over every
 trace has them too.  `chain_origin.spthy`: `Send` outputs `senc(h(~s), k)` under the key `Setup`
 outputs, and `Recv` receives a hash.  `got_origin` says that a hash `Recv` receives was sent by
-`Send` or built by the attacker from a preimage he knew: its formula mentions `KU`, so neither
-the bridge from the full attacker, against which the reader states the file's lemma, nor the
-bridge to non-redundant traces applies.  It is stated here against the registry's attacker, with
-the reader's formula, and proved over every trace.  (Over `K` it would be another lemma, and
-false: the attacker who hashes a name he knows need not send the name;
+`Send` or built by the attacker from a preimage he knew: its formula mentions `KU`, so the
+command names the layer it is stated on, every trace of the registry's attacker
+(`restating [got_origin]`), where it holds; the bridge to non-redundant traces does not apply
+to it.  It is proved over every trace, as the reader states it.  (Over `K` it would be another
+lemma, and false: the attacker who hashes a name he knows need not send the name;
 `got_origin_over_K_false`, `Tamalean/Test/Textbook/DestructorConstructions/Frontend.lean`.)  Tamarin 1.10.0 verifies
 it (4 steps). -/
 
@@ -1224,17 +1224,17 @@ elab "close_over_every_trace " p:term : tactic => do
     | .error e => throwError e
   replaceMainGoal []
 
-/-- The formula of `got_origin`, which the reader states against the full attacker. -/
+/-- The formula of `got_origin`, which the reader states over every trace of the registry's
+attacker. -/
 abbrev gotOriginFormula : TraceFormula S :=
   tamarinFormula All x #i. Got(h(x)) @ #i
     ==> (Ex #j. Sent(x) @ #j & #j < #i) | (Ex #k. KU(x) @ #k & #k < #i)
 
-example : Lemmas.got_origin =
-    ModuloTheory.Holds registry.withDestructorConstructions gotOriginFormula := rfl
+example : Lemmas.got_origin = ModuloTheory.Holds registry gotOriginFormula := rfl
 
 /-- **`got_origin`, over every trace of the registry's attacker**, by the plan on chains between
 positions, checked by the plan checker with the data of no criteria. -/
-theorem got_origin : ModuloTheory.Holds registry gotOriginFormula := by
+theorem got_origin : Lemmas.got_origin := by
   run_tac enterSeedOverEveryTrace
   close_over_every_trace gotOriginPlan
 
@@ -1247,7 +1247,7 @@ info: certify_all_traces: census: solveAction 2, decomposeFormula 1; 0 substitut
 #guard_msgs in
 /-- **`certify_all_traces` proves it**: its search unfolds the chains too, over every trace, with
 the registry's evidence and no criteria. -/
-theorem got_origin_certified : ModuloTheory.Holds registry gotOriginFormula := by
+theorem got_origin_certified : Lemmas.got_origin := by
   certify_all_traces
 
 section Table
@@ -1274,7 +1274,7 @@ info: certify_all_traces: census: solveAction 2, decomposeFormula 1; 0 substitut
 #guard_msgs in
 /-- **With the table over every trace**: the attacker's `KU(h(?0))` is solved by the entry of
 `h`, whose cases are the construction and the chain from `Send`'s output. -/
-theorem got_origin_by_table : ModuloTheory.Holds registry gotOriginFormula := by
+theorem got_origin_by_table : Lemmas.got_origin := by
   certify_all_traces
 
 end Table

@@ -13,10 +13,10 @@ Tamarin's, with deliberate differences: the attacker's `fr` logs a built-in `Fre
 freshness is stated on it
 ([§3.1](#31-deliberate-differences-from-tamarin-fr-logs-an-action-freshness-is-stated-on-it));
 every model has the equality check `iequality`; and time points range over the natural numbers.
-The `.spthy` reader states an all-traces lemma that mentions `KU` as written, against the full
-attacker, where no tactic proves it: restate it over the non-redundant traces, or over every trace
-of the registry's attacker ([§8](#8-lemmas-that-mention-ku-and-redundancy-criteria)). It rejects
-an exists-trace lemma that mentions `KU`, or one read under a restriction that does.
+The `.spthy` reader states no lemma that mentions `KU` or `KD` against the full attacker: the
+command names the layer of each, the non-redundant traces (`restating_non_redundant [l]`) or every
+trace of the registry's attacker (`restating [l]`), and a lemma it does not name is an error
+([§8](#8-lemmas-that-mention-ku-and-redundancy-criteria)).
 
 **What is trusted.** The Lean kernel, with the axioms `propext`, `Classical.choice` and
 `Quot.sound`; the definitions a theorem is stated with (the trace semantics, the attacker's rules,
@@ -33,8 +33,9 @@ nothing.
   with destructor equations and ground equations on top. Any other equation is an error
   ([§7](#7-term-theory-and-rewrite-semantics)).
 - In a `.spthy` file: diff mode and equivalence lemmas, `last`, predicates, macros, processes, the
-  nat sort, `rule (modulo AC)`, `#include`, unguarded lemmas or restrictions, and exists-trace
-  lemmas that mention `KU`. Each is an error ([§5](#5-the-front-ends-and-the-property-dsl)).
+  nat sort, `rule (modulo AC)`, `#include`, unguarded lemmas or restrictions, and lemmas that
+  mention `KU` or `KD` that no clause of the command names. Each is an error
+  ([§5](#5-the-front-ends-and-the-property-dsl)).
 - Lemmas that mention `KU`: `certify` refuses them over every trace; they are proved over the
   non-redundant traces, or over every trace with `certify_all_traces` or by hand from
   `refute_enter` ([§8](#8-lemmas-that-mention-ku-and-redundancy-criteria)).
@@ -539,14 +540,13 @@ stuck terms included (`Tamalean/Test/Textbook/DestructorConstructions/Tactics.le
 
 - **`K` only.** Both attackers log `K` (sending) alike, but not `KU`. State a `KU` lemma against the
   registry's attacker with `tamarinFormula` (`ModuloTheory.HoldsNonRedundant registry
-  (tamarinFormula …)` for `certify`, `ModuloTheory.Holds` for `certify_all_traces`). An
-  all-traces `KU` lemma read from a `.spthy` file is stated over every trace against the full
-  attacker, which says more than Tamarin's reading over its normal dependency graphs (§8); no
-  tactic proves it, so restate it by hand. An attack on it is accepted as it is, and shows it
-  false over every trace, not over Tamarin's normal dependency graphs
-  (`Tamalean/Test/Redundancy/UnionElements.lean`). An exists-trace `KU` lemma, or one read under a
-  restriction on `KU`, is an error: over every trace it would say less than Tamarin's lemma, since
-  a trace that is not normal could witness it (`Tamalean/Test/Frontend/ExistsTraceKU.lean`).
+  (tamarinFormula …)` for `certify`, `ModuloTheory.Holds` for `certify_all_traces`);
+  `tamarinProperty` refuses one. The `.spthy` reader states a lemma on `KU` or `KD` on the layer the
+  command names (§8): against the full attacker, an all-traces one would say more than Tamarin's
+  reading over its normal dependency graphs, and an exists-trace one less, since a trace that is
+  not normal could witness it (`Tamalean/Test/Frontend/Restating.lean`). An attack on a lemma on
+  `KU` written against the full attacker is accepted as it is, and shows it false over every
+  trace, not over Tamarin's normal dependency graphs.
   Writing `K` for `KU` keeps the meaning only where `KU` is in the antecedent alone (`secrecy_K`);
   in the consequent it gives a different, false lemma (`types_over_K_false`,
   `Tamalean/Test/Textbook/DestructorConstructions/Frontend.lean`).
@@ -814,14 +814,30 @@ module docs of `TamarinFrontend.lean` and `TamarinFile.lean` list every check.
 - `tamarin_theory_file`: as in Tamarin, `x.1` is another variable than `x`, and `x.0` is `x`.
   Errors: diff mode (`[left]`, `[right]`), `last(#i)`, predicates, the subterm relation, macros, the
   nat sort, fresh constants, processes, equivalence lemmas, a lemma quantifier over fresh or public
-  names, a reducible symbol in a lemma term (`fst`, `verify`), an exists-trace lemma that mentions
-  `KU` or is read under a restriction that does (Tamarin reads `KU` over its normal dependency
-  graphs, and the statement is over every trace; §3), a top-level `rule (modulo AC)`
+  names, a reducible symbol in a lemma term (`fst`, `verify`), a lemma that mentions `KU` or `KD`
+  that no clause of the command names (below), an exists-trace lemma no clause names read under a
+  restriction that mentions `KU` (Tamarin reads `KU` over its normal dependency graphs, and the
+  statement is over every trace; §3), a top-level `rule (modulo AC)`
   (Tamarin reads it as a user-defined intruder rule), `heuristic:`, `tactic:`, builtins the frontend
   lacks, and `#include`. The preprocessor (`#ifdef`, `#else`, `#endif`, `#define`) is read as
   `tamarin-prover` reads it without `-D`. The annotations `[+]` and `[-]` are skipped with a
   warning; the attributes `sources` and `use_induction` (use `certify by_induction`) and proof
   scripts are skipped.
+
+**Lemmas on `KU` and `KD` in a `.spthy` file.** The command names the layer of each:
+`tamarin_theory_file "dh.spthy" restating_non_redundant [types]` states `types` over the model's
+non-redundant traces (`ModuloTheory.HoldsNonRedundant registry φ`, Tamarin's reading), and
+`restating [l]` states `l` over every trace of the registry's attacker (`ModuloTheory.Holds
+registry φ`); an exists-trace lemma is `SatNonRedundant` or `Sat`, and under restrictions each is
+the `Under` form. Both clauses are optional and may come in either order. A lemma on `KU` or `KD`
+that no clause names is an error, which offers the two clauses as one-click rewrites of the
+command, `restating_non_redundant` first. A name that is no lemma of the file, whose lemma
+mentions neither `KU` nor `KD`, or that the clauses name twice, is an error. No rule logs the
+action `KD`, as in Tamarin, so a restated lemma reads `KD(t) @ #i` as false, with an info message.
+A restated lemma is in no `[reuse]` list, being stated over another registry than the lemmas
+against the full attacker: reuse it with `with`. A restriction is read as written, `KU` included,
+and `KD` in it is read as false. `tamarinProperty` refuses a formula that mentions `KU` or `KD`:
+write the statement out with `tamarinFormula`.
 
 **Restrictions.** The reader reads `restriction`, `axiom` and `_restrict(φ)`, and states the lemmas
 over the traces they admit (`ModuloTheory.HoldsUnder`, `SatUnder`; each restriction is
@@ -1546,8 +1562,8 @@ non-redundant traces of its attacker under them. Tamalean's built-in criteria ar
 conditions (below), and the registry's attacker has no construction rule for a destructor (§3), so
 no theorem relates a model's non-redundant traces to Tamarin's normal dependency graphs.
 
-**How lemmas are read.** A lemma written with `tamarinProperty` or read from a `.spthy` file is
-stated over every trace of the full attacker (`ModuloTheory.Holds
+**How lemmas are read.** A lemma written with `tamarinProperty` or read from a `.spthy` file is,
+unless it mentions `KU` or `KD`, stated over every trace of the full attacker (`ModuloTheory.Holds
 registry.withDestructorConstructions φ`, §3); one written against the registry's attacker, over
 every trace of that attacker. For a *bridgeable* formula (`TraceFormula.bridgeableB`: no `KU`
 action, every time quantifier guarded, closed) this is Tamarin's reading: a redundancy elimination
@@ -1565,8 +1581,12 @@ with `KU` over every trace is at least as strong as over non-redundant traces (T
 counterpart of Tamarin's reading), and can be false where that one holds:
 `KU(<'1', x>) @ i ⇒ ∃ j. KU(x) @ j` is false over every trace, and `certify` proves it over
 non-redundant traces (`Tamalean/Test/Redundancy/Pairing.lean`; also `FreshNames.lean`,
-`Merges.lean`). An exists-trace lemma with `KU` over every trace is at most as strong, so the
-`.spthy` reader refuses one (§3, §5); written by hand, it is not checked.
+`Merges.lean`). An exists-trace lemma with `KU` over every trace is at most as strong. So the
+`.spthy` reader asks the command to name the layer of a lemma on `KU` or `KD` (§5): the
+non-redundant traces, or every trace of the registry's attacker. `chain_origin.spthy`'s
+`got_origin` holds over every trace (`Tamalean/Test/Checker/Chains.lean`); `union_elements.spthy`'s
+lemmas hold over the non-redundant traces, and some are false over every trace
+(`Tamalean/Test/Redundancy/UnionElements.lean`).
 
 **Which tactic proves which statement.** `certify` and the tactics that work by hand (`check`,
 `check_open`, `check_open_partial`, `refute_enter`, the step tactics) search and check over the

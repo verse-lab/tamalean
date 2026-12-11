@@ -303,7 +303,9 @@ import all Tamalean.Theories.Xor.Theory
 `tamarinProperty` and the `.spthy` reader state a lemma against the full attacker, which applies
 every function symbol, destructors included, as Tamarin's does
 (`ModuloTheory.Holds registry.withDestructorConstructions φ`, and `ModuloTheory.Sat` over the same
-registry for an exists-trace lemma).  The tactics search and check against the registry's attacker,
+registry for an exists-trace lemma).  A lemma on `KU` or `KD` is the exception: the reader states
+it on the layer a clause of the command names, and `tamarinProperty` refuses it
+(`Tamalean.Test.Frontend.Restating`).  The tactics search and check against the registry's attacker,
 and take a lemma there through the bridge (`ModuloTheory.holds_withDestructorConstructions_iff`),
 or refuse it.  `Tactics.lean` checks the tactics on statements written out; this file checks what
 the frontend states, and what follows for the lemmas of the examples:
@@ -312,17 +314,17 @@ the frontend states, and what follows for the lemmas of the examples:
 * a lemma stated with `tamarinProperty`, and one read from a `.spthy` file, proved by bare
   `certify`: the proof goes through the bridge to the registry's attacker, and then through the
   one to its non-redundant traces;
-* a lemma the bridge does not take, refused with what fails: one on `KU`, written with
-  `tamarinProperty` and read from a file, for `certify` and for `certify_all_traces`.  The same
-  formula against the registry's attacker, stated explicitly, is proved as before;
+* a lemma the bridge does not take, refused with what fails: one on `KU`, stated explicitly
+  against the full attacker, for `certify` and for `certify_all_traces`.  The same formula
+  against the registry's attacker is proved as before;
 * lemmas on `KU` restated over `K`, the action of the attacker sending a message, which is how a
   lemma against the full attacker mentions the attacker: where `KU` is in the antecedent alone
   the restatement is a lemma, which `certify` proves; where the consequent says that the attacker
   knows a message it is another lemma, and false, by an attack: `certify` finds it for the four
   such lemmas of MinimalPSK and for `chain_origin.spthy`'s `got_origin`, and `witness` checks one
   written by hand for `dh.spthy`'s sources lemma `types`;
-* an attack on a lemma on `KU`, and a witness of an exists-trace lemma on it, against the full
-  attacker: a trace of the registry's attacker, by the inclusion;
+* an attack on a lemma on `KU` against the full attacker: a trace of the registry's attacker, by
+  the inclusion;
 * a lemma proved against the full attacker, reused (`ReusableLemma.ofFullAttacker`);
 * the case studies: every lemma of `dh.spthy` and of `LAK06.spthy` but the sources lemma `types`
   is stated against the full attacker;
@@ -410,8 +412,9 @@ end Bridged
 
 /-! ## A lemma the bridge does not take
 
-A lemma on `KU` against the full attacker: the tactics refuse it before any search, and say how to
-state it against the registry's attacker.  So stated, explicitly, it is proved as before. -/
+A lemma on `KU` against the full attacker, which only a statement written out has: the tactics
+refuse it before any search, and say how to state it against the registry's attacker.  So stated,
+it is proved as before. -/
 
 section Refused
 
@@ -429,9 +432,9 @@ attacker over every trace (`ModuloTheory.Holds registry φ`), and prove it with
 -/
 #guard_msgs in
 example :
-    tamarinProperty
+    ModuloTheory.Holds registry.withDestructorConstructions (tamarinFormula
       All x #i. KU(⟨"1", x⟩) @ #i
-        ==> (Ex #j. KU(x) @ #j) | (Ex I R #j. Running("R", "I", ⟨⟨I, R⟩, x⟩) @ #j) := by
+        ==> (Ex #j. KU(x) @ #j) | (Ex I R #j. Running("R", "I", ⟨⟨I, R⟩, x⟩) @ #j)) := by
   certify
 
 /--
@@ -443,9 +446,9 @@ there with `certify_all_traces`.
 -/
 #guard_msgs in
 example :
-    tamarinProperty
+    ModuloTheory.Holds registry.withDestructorConstructions (tamarinFormula
       All x #i. KU(⟨"1", x⟩) @ #i
-        ==> (Ex #j. KU(x) @ #j) | (Ex I R #j. Running("R", "I", ⟨⟨I, R⟩, x⟩) @ #j) := by
+        ==> (Ex #j. KU(x) @ #j) | (Ex I R #j. Running("R", "I", ⟨⟨I, R⟩, x⟩) @ #j)) := by
   certify_all_traces
 
 /-- **The same formula, stated explicitly against the registry's attacker**, as the refusal says:
@@ -455,22 +458,6 @@ example :
       All x #i. KU(⟨"1", x⟩) @ #i
         ==> (Ex #j. KU(x) @ #j) | (Ex I R #j. Running("R", "I", ⟨⟨I, R⟩, x⟩) @ #j)) := by
   certify_all_traces
-
-/--
-error: certify: this lemma is stated against the full attacker, which also applies destructors
-(`registry.withDestructorConstructions`), and the bridge to the registry's attacker, where
-`certify` works, does not apply to it: its formula mentions `KU`.
-Against the registry's attacker the bridge to non-redundant traces does not apply either, and
-`certify` works over non-redundant traces only.  Either state the lemma over the registry's
-non-redundant traces, as `ModuloTheory.HoldsNonRedundant registry φ`, or against the registry's
-attacker over every trace (`ModuloTheory.Holds registry φ`), and prove it with
-`certify_all_traces`.
--/
-#guard_msgs in
-/-- A lemma on `KU` that the reader read (`formulas.spthy`'s `iff`), stated against the full
-attacker as every lemma it reads. -/
-example : Tamalean.Test.Spthy.SpthyReader.SpthyFormulas.Lemmas.iff := by
-  certify
 
 end Refused
 
@@ -593,10 +580,11 @@ section Traces
 
 open Tamalean.Examples.Minimal.MinimalPSK
 
-/-- An attack on a lemma on `KU`, stated with `tamarinProperty`: the attacker knows a public name
-he never sends.  `certify` finds the trace against the registry's attacker and lifts it. -/
+/-- An attack on a lemma on `KU`, stated against the full attacker: the attacker knows a public
+name he never sends.  `certify` finds the trace against the registry's attacker and lifts it. -/
 theorem attacker_name_not_sent :
-    ¬ tamarinProperty All x #i. KU(x) @ #i ==> Ex #j. K(x) @ #j := by
+    ¬ ModuloTheory.Holds registry.withDestructorConstructions
+      (tamarinFormula All x #i. KU(x) @ #i ==> Ex #j. K(x) @ #j) := by
   certify
 
 open Lean Meta in
@@ -607,7 +595,9 @@ run_meta do
 
 /-- The same by a trace written by hand, which `witness` checks against the full registry: its
 steps name the registry's rules, which keep their indices. -/
-example : ¬ tamarinProperty All x #i. KU(x) @ #i ==> Ex #j. K(x) @ #j := by
+example :
+    ¬ ModuloTheory.Holds registry.withDestructorConstructions
+      (tamarinFormula All x #i. KU(x) @ #i ==> Ex #j. K(x) @ #j) := by
   witness Witness.ofNamed registry [("pub", [.const "A"])]
 
 end Traces
@@ -642,9 +632,9 @@ section CaseStudies
 open Tamalean.Examples
 
 /-- `dh.spthy`'s sources lemma `types` is about `KU`: the bridge to the full attacker does not take
-its formula, for that reason alone.  So it is restated over the registry's non-redundant traces,
-Tamarin's reading of a lemma about `KU`, as a helper lemma that prunes the search
-(`Examples/DH/Types.lean`). -/
+its formula, for that reason alone.  So the reader states it over the model's non-redundant traces,
+Tamarin's reading of a lemma about `KU` (`restating_non_redundant [types]`), as a helper lemma that
+prunes the search (`Examples/DH/Types.lean`). -/
 example : DH.Types.typesFormula.stuckInvariantB = false ∧
     DH.Types.typesFormula.mentionsKU = true ∧
     ((DH.Types.typesFormula.toNNF true).timeGuarded &&
@@ -687,8 +677,8 @@ def typesAttack : List (Witness.StepD protocolSig) := Witness.ofNamed registry
 
 /-- **`dh.spthy`'s `types` restated over `K` is false**, against the full attacker of the model
 with every upstream equation: the lemma says that the attacker knew the share before, which over
-`K` reads that he sent it alone.  So `types` stays a lemma on `KU`, against the registry's
-attacker. -/
+`K` reads that he sent it alone.  So `types` stays a lemma on `KU`, over the model's non-redundant
+traces. -/
 theorem types_over_K_false :
     ¬ tamarinProperty All y m #i. IN_ALICE(y, m) @ #i
         ==> (Ex #j. K(y) @ #j & #j < #i) | (Ex #j. OUT_BOB(m) @ #j) := by

@@ -2,7 +2,8 @@ theory ExistsKU
 begin
 /* An exists-trace lemma on `KU`: Tamarin 1.12.0 falsifies it (no trace found), since its normal
    dependency graphs deduce each `KU` fact once; over every trace, two `pub` steps for one
-   constant satisfy it.  The reader refuses it. */
+   constant satisfy it.  The reader states it on the layer a clause of the command names
+   (Tamalean/Test/Frontend/Restating.lean). */
 rule A: [ Fr(~s) ] --[ Sec(~s) ]-> [ Out(~s) ]
 lemma twice: exists-trace "Ex x #i #j. KU(x) @ i & KU(x) @ j & not (#i = #j)"
 end
