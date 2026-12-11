@@ -2719,12 +2719,55 @@ inductive GroupBaseEquation (registry : GRuleRegistry Sig) (B : Sig.FunSym → B
         GroupLeftBefore registry l.ctx l.memo R (.metaVar m)) →
       GroupBaseEquation registry B l
 
+/-- An equation an open leaf fails at one of a base's heads, as main states it before the
+narrowing that reads the split of a side by its variants (`VariantSideLeft`): `exp(?0, ~1) =
+exp('g', ~2)`, neither side marked irreducible, was left. -/
+inductive VariantBaseEquation (registry : GRuleRegistry Sig) (B : Sig.FunSym → Bool)
+    (l : OpenLeaf Sig) : Prop where
+  | step (p q : Sig.GTermPattern) : Constraint.eqTerm p q ∈ readCtx l.ctx →
+      equated registry (ctxDefs registry.theory (readCtx l.ctx))
+        ((ctxDefs registry.theory (readCtx l.ctx)).length + 1) p q = false →
+      resolvedIn registry l.ctx p = p → resolvedIn registry l.ctx q = q →
+      checkDecomposeTermEqReduction registry l.next l.ctx p q = none →
+      HeadsClash registry l.ctx p q = false →
+      (∃ f as, (p = .func f as ∨ q = .func f as) ∧ B f = true) →
+      ¬ MarkedSide registry l.ctx p q → ¬ MarkedSide registry l.ctx q p →
+      GroupLeft registry l.ctx l.memo p q → ¬ SmallerFails registry l.ctx p q →
+      VariantBaseEquation registry B l
+  | occurs (m : TermMetaId) (R : Sig.GTermPattern) :
+      (Constraint.eqTerm (.metaVar m) R ∈ readCtx l.ctx ∨
+        Constraint.eqTerm R (.metaVar m) ∈ readCtx l.ctx) →
+      equated registry (ctxDefs registry.theory (readCtx l.ctx))
+        ((ctxDefs registry.theory (readCtx l.ctx)).length + 1) (.metaVar m) R = false →
+      resolvedIn registry l.ctx (.metaVar m) = .metaVar m → resolvedIn registry l.ctx R = R →
+      R ≠ .metaVar m →
+      occursPairIn registry.theory.argwise
+        ((irreducibleApps (readCtx l.ctx)).map (resolvedIn registry l.ctx)) (.metaVar m) R =
+          false →
+      (∃ f as, R = .func f as ∧ B f = true) →
+      (Constraint.eqTerm (.metaVar m) R ∈ readCtx l.ctx →
+        GroupLeft registry l.ctx l.memo (.metaVar m) R) →
+      (Constraint.eqTerm R (.metaVar m) ∈ readCtx l.ctx →
+        GroupLeft registry l.ctx l.memo R (.metaVar m)) →
+      VariantBaseEquation registry B l
+
+/-- Each narrowed equation at a base's heads is one of main's before the split of a side by its
+variants was read: `step` and `occurs` add the premises that the split is no move
+(`VariantSideLeft`). -/
+theorem VariantBaseEquation.of_narrowed {registry : GRuleRegistry Sig} {B : Sig.FunSym → Bool}
+    {l : OpenLeaf Sig} (h : BaseEquation registry B l) : VariantBaseEquation registry B l := by
+  cases h with
+  | step p q h₁ h₂ h₃ h₄ h₅ h₆ h₇ h₈ h₉ h₁₀ h₁₁ _ _ =>
+      exact .step p q h₁ h₂ h₃ h₄ h₅ h₆ h₇ h₈ h₉ h₁₀ h₁₁
+  | occurs m R h₁ h₂ h₃ h₄ h₅ h₆ h₇ h₈ h₉ _ =>
+      exact .occurs m R h₁ h₂ h₃ h₄ h₅ h₆ h₇ h₈ h₉
+
 /-- Each narrowed equation at a base's heads is one of those before the split of two applications
 was read: `step` and `occurs` add to `GroupLeft` the pairs of applications, unless the leaf fails
 a smaller equation (`GroupLeftBefore.of_narrowed`), and `step` adds the premise that no smaller
 equation fails, so that its pairs of applications are settled. -/
 theorem GroupBaseEquation.of_narrowed {registry : GRuleRegistry Sig} {B : Sig.FunSym → Bool}
-    {l : OpenLeaf Sig} (h : BaseEquation registry B l) : GroupBaseEquation registry B l := by
+    {l : OpenLeaf Sig} (h : VariantBaseEquation registry B l) : GroupBaseEquation registry B l := by
   cases h with
   | step p q h₁ h₂ h₃ h₄ h₅ h₆ h₇ h₈ h₉ h₁₀ _ =>
       exact .step p q h₁ h₂ h₃ h₄ h₅ h₆ h₇ h₈ h₉ (.of_narrowed (.of_narrowed h₁₀))
@@ -2754,7 +2797,7 @@ theorem MarkedBaseEquation.of_group {registry : GRuleRegistry Sig} {B : Sig.FunS
 heads (`GroupBaseEquation.of_narrowed`, `MarkedBaseEquation.of_group`). -/
 theorem MarkedBaseEquation.of_narrowed {registry : GRuleRegistry Sig} {B : Sig.FunSym → Bool}
     {l : OpenLeaf Sig} (h : BaseEquation registry B l) : MarkedBaseEquation registry B l :=
-  .of_group (.of_narrowed h)
+  .of_group (.of_narrowed (.of_narrowed h))
 
 /-- Each equation at a base's heads, as the narrowing at marked applications states it, is one of
 main's: `step` adds two premises, and `occurs` reads the occurs check below argument-wise heads
@@ -2850,12 +2893,13 @@ inductive GroupEquationResidual (registry : GRuleRegistry Sig) (l : OpenLeaf Sig
       GroupEquationResidual registry l
 
 /-- Each narrowed residual case of an equation is one of those the narrowing at a group's heads
-states: `base` reads its equations at a base's heads (`GroupBaseEquation.of_narrowed`). -/
+states: `base` reads its equations at a base's heads (`VariantBaseEquation.of_narrowed`,
+`GroupBaseEquation.of_narrowed`). -/
 theorem GroupEquationResidual.of_narrowed {registry : GRuleRegistry Sig} {l : OpenLeaf Sig}
     (h : EquationResidual registry l) : GroupEquationResidual registry l := by
   cases h with
   | sorted p q x c h₁ h₂ h₃ h₄ h₅ h₆ h₇ => exact .sorted p q x c h₁ h₂ h₃ h₄ h₅ h₆ h₇
-  | base h => exact .base fun G B hG => .of_narrowed (h G B hG)
+  | base h => exact .base fun G B hG => .of_narrowed (.of_narrowed (h G B hG))
   | ground h => exact .ground h
   | coveredModulo s f is h h' => exact .coveredModulo s f is h h'
 

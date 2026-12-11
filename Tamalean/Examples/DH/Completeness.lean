@@ -28,14 +28,17 @@ the gaps that it reaches are WireGuard's:
   `realizedResidual_split`);
 * `equation`: `base`, an equation that fails at `exp`, `mult`, `inv`, `one` or `DH-neutral`
   (`equationResidual_cases`), though no longer between two exponentiations the leaf marks
-  irreducible, nor between a marked exponentiation and a pair, nor one in the exponents that the
-  search solves for a metavariable (`?0·~1 = ~2`, `?0 = ?0·?0`), that has a root
-  (`?0·?0 = ~1·~1`, `?0 = inv(?0)`), that the counting closers refute (`?0·?0 = ~1`), where the
-  search splits a sorted metavariable and a name of its sort (`?0·?0·?2 = ~1` with `?2` sorted
-  fresh), or where it splits two public keys (`pk(?0)·?2·?2 = pk(?1)`) (below); `ground`, the
-  cases the moves and closers at `verify` and `true` leave (`GroundResidual`), among them
-  `?0 = <?1, inv(?0)>`, though no longer `?0 = <?1, exp(?0, ?3)>` (below); `sorted` and
-  `coveredModulo`, through the residual cases of `sort`;
+  irreducible, nor between a marked exponentiation and a pair, nor between exponentiations no
+  irreducible pattern denotes where the split of a side by its variants is a move
+  (`exp(?0, ~1) = exp('g', ~2)`), nor one in the exponents that the search solves for a
+  metavariable (`?0·~1 = ~2`, `?0 = ?0·?0`), that has a root (`?0·?0 = ~1·~1`, `?0 = inv(?0)`),
+  that the counting closers refute (`?0·?0 = ~1`), where the search splits a sorted metavariable
+  and a name of its sort (`?0·?0·?2 = ~1` with `?2` sorted fresh), or where it splits two public
+  keys (`pk(?0)·?2·?2 = pk(?1)`) (below); still at an exponentiation whose table has a case that
+  names nothing new (`exp(?0, ?1·?2)`, below); `ground`, the cases the moves and closers at
+  `verify` and `true` leave (`GroundResidual`), among them `?0 = <?1, inv(?0)>`, though no longer
+  `?0 = <?1, exp(?0, ?3)>` (below); `sorted` and `coveredModulo`, through the residual cases of
+  `sort`;
 * `sort`: a sorted metavariable defined by a group term the search does not solve
   (`GroupUnsolved`: `coefficients`, only where the search has no linear move on the equation,
   since the exponents' group is torsion-free, below); not `arity` nor `otherHead`, which the
@@ -302,6 +305,92 @@ applications closes the leaf (`occursClash`, `leafCloses_of_occursPairIn`). -/
 example : occursPair registry.theory.argwise (.metaVar ⟨0⟩) expG0 = false ∧
     occursClash registry (readCtx (occursLeaf expG0)) = true := by
   decide +kernel
+
+/-- The arguments `?0`, `~1`. -/
+def expArgs : List protocolSig.GTermPattern := [.metaVar ⟨0⟩, .fresh 1]
+
+/-- The pattern `exp(?0, ~1)`. -/
+def exp0f1 : protocolSig.GTermPattern :=
+  .func .exp expArgs
+
+/-- The pattern `exp('g', ~2)`. -/
+def expG2 : protocolSig.GTermPattern :=
+  .func .exp [.const "g", .fresh 2]
+
+/-- The context with `exp(?0, ~1) = exp('g', ~2)`, neither side marked irreducible. -/
+def unmarkedLeaf : Ctx protocolSig :=
+  [.eqTerm exp0f1 expG2]
+
+/-- **Two exponentiations no irreducible pattern denotes are no residual case at Diffie–Hellman's
+heads** (`BaseEquation.step`).  `exp(?0, ~1) = exp('g', ~2)` fails, the checker does not decompose
+it, as the carrier is not argument-wise at `exp`, and the closers leave the leaf open; the leaf
+marks neither side, so neither is a `MarkedSide`, and the gap named the equation before.  But the
+split of `exp(?0, ~1)` by its variants is a move (`VariantSideLeft`,
+`variantSideLeft_of_noMove`): the case that needs `~1` to be `one` is pruned, and each other case
+names something new, the condition on the application or what `?0` is. -/
+example : equated registry (ctxDefs registry.theory (readCtx unmarkedLeaf))
+      ((ctxDefs registry.theory (readCtx unmarkedLeaf)).length + 1) exp0f1 expG2 = false ∧
+    checkDecomposeTermEqReduction registry (Supply.ofCtx unmarkedLeaf) unmarkedLeaf exp0f1 expG2 =
+      none ∧
+    leafCloses registry unmarkedLeaf = false ∧
+    ¬ VariantSideLeft registry unmarkedLeaf {} exp0f1 expG2 := by
+  refine ⟨by decide +kernel, by decide +kernel, by decide +kernel, fun h => ?_⟩
+  obtain ⟨V, hV⟩ := Option.isSome_iff_exists.mp
+    (show (variantsOf registry.theory .exp 2).isSome = true by decide +kernel)
+  obtain ⟨c, hc, hpr, hn⟩ := h .exp expArgs V rfl hV (by decide +kernel) (fun h => by cases h)
+  have hall : (variantsOf registry.theory .exp 2).all
+      (fun V => V.cases.all fun c => variantPruned registry.theory
+        (closeUnderDefs (ctxDefs registry.theory unmarkedLeaf)
+          ((ctxDefs registry.theory unmarkedLeaf).length + 1) (atomMetas unmarkedLeaf))
+        expArgs c || variantCaseNews registry.theory .exp expArgs c) = true := by
+    decide +kernel
+  rw [hV] at hall
+  have := List.all_eq_true.mp hall c hc
+  rw [hpr, hn] at this
+  cases this
+
+/-- **So the leaf has a move** (`acceptedMoves`): the search proposes the split of `exp(?0, ~1)`
+by its variants (`variants_mem_variantEquationMoves`) and accepts it (`searchAccept`). -/
+example : acceptedMoves registry {} unmarkedLeaf {} ≠ [] := by
+  have hacc : (searchAccept registry {} (Supply.ofCtx unmarkedLeaf) unmarkedLeaf
+      (.variants exp0f1 expG2)).isSome = true := by
+    decide +kernel
+  obtain ⟨m, hm⟩ := Option.isSome_iff_exists.mp hacc
+  refine acceptedMoves_ne_nil_of_variantEquation (variants_mem_variantEquationMoves
+    (f := .exp) (as := expArgs) ?_ ?_ ?_ ?_ ?_ ?_ ?_) hm
+  all_goals decide +kernel
+
+/-- The arguments `?0`, `?1·?2`. -/
+def prodArgs : List protocolSig.GTermPattern :=
+  [.metaVar ⟨0⟩, .func .mult [.metaVar ⟨1⟩, .metaVar ⟨2⟩]]
+
+/-- The pattern `exp(?0, ?1·?2)`. -/
+def expProd : protocolSig.GTermPattern :=
+  .func .exp prodArgs
+
+/-- The context with `exp(?0, ?1·?2) = exp('g', ~2)`. -/
+def prodLeaf : Ctx protocolSig :=
+  [.eqTerm expProd expG2]
+
+/-- **What is left of the split of an exponentiation: a case that names nothing new.**  In
+`exp(?0, ?1·?2) = exp('g', ~2)`, the case of `exp`'s table where the exponent is `one` is not
+pruned, and it asks `?1·?2 = one`, an equation of no metavariable of the arguments with a pattern
+(`variantCaseNews`), so the split of `exp(?0, ?1·?2)` is left (`VariantSideLeft`); the search
+may still have it as a move, but the proof does not show it. -/
+example : VariantSideLeft registry prodLeaf {} expProd expG2 := by
+  intro f as V hs hV _ _
+  obtain ⟨rfl, rfl⟩ : f = .exp ∧ as = prodArgs := by
+    simp only [expProd, GTermPattern.func.injEq] at hs
+    exact ⟨hs.1.symm, hs.2.symm⟩
+  change variantsOf registry.theory .exp 2 = some V at hV
+  have hany : (variantsOf registry.theory .exp 2).any
+      (fun V => V.cases.any fun c => !variantPruned registry.theory
+        (closeUnderDefs (ctxDefs registry.theory prodLeaf)
+          ((ctxDefs registry.theory prodLeaf).length + 1) (atomMetas prodLeaf)) prodArgs c &&
+        !variantCaseNews registry.theory .exp prodArgs c) = true := by
+    decide +kernel
+  rw [hV] at hany
+  simpa using hany
 
 /-- The exponents' group: `mult`, `inv`, `one`. -/
 def exponents : SymbolGroup protocolSig.toGTermSignature := ⟨.mult, some .inv, .one⟩

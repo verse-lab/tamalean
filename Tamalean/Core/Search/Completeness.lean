@@ -2234,8 +2234,12 @@ inductive TraceResidual (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (l
 cases would answer (the hooks of `groundEquation_of_noMove`): one of the two kinds of equation
 that `equation_of_noMove` leaves, at a head in `B`, but the ones that the closers and the moves
 answer at an application the leaf marks irreducible (`baseMarkedSide`; the occurs check that
-looks inside such applications, `leafCloses_of_occursPairIn`), and the ones that the search's
-moves in a group answer (`GroupLeft`, `groupLeft_of_step`, `groupLeft_of_occurs`).
+looks inside such applications, `leafCloses_of_occursPairIn`), the ones that the search's
+moves in a group answer (`GroupLeft`, `groupLeft_of_step`, `groupLeft_of_occurs`), and the ones
+where the split of a side by its variants is a move (`VariantSideLeft`,
+`variantSideLeft_of_noMove`): a side that is an application of a symbol with a table, that no
+irreducible pattern of the leaf denotes and that the path has not split, where each case of the
+table that the arguments do not prune names something new.
 
 * **`step`**: an equation of the leaf that fails, between sides the definitions leave alone, that
   the checker does not decompose, whose heads do not clash, with a side at a head in `B`: over
@@ -2256,7 +2260,11 @@ moves in a group answer (`GroupLeft`, `groupLeft_of_step`, `groupLeft_of_occurs`
   `?0·?0 = ~1`, which the count of `~1` refutes, `?0·?0·?2 = ~1` with `?2` sorted fresh, where
   the search splits `?2` and `~1` into equal or apart, nor `pk(?0)·?2·?2 = pk(?1)`, where it
   splits `pk(?0)` and `pk(?1)`.  No smaller equation of the leaf fails (`SmallerFails`): the
-  proof answers the smallest one first.
+  proof answers the smallest one first.  The split of each side by its variants is no move
+  (`VariantSideLeft`): no longer `exp(?0, ~1) = exp('g', ~2)` with neither side marked, where the
+  case that needs `~1` to be `one` is pruned and every other case names something new; still
+  `exp(?0, ?1·?2) = exp('g', ~2)`, where the case whose exponent is `one` asks `?1·?2 = one`,
+  which names nothing new (`variantCaseNews`), and a side the path split already.
 * **`occurs`**: the equation of a metavariable with a term at a head in `B` that has the
   metavariable inside, not below argument-wise heads and applications the leaf marks irreducible
   only, so the occurs check does not close it; no longer `?0 = exp('g', ?0)` with
@@ -2264,7 +2272,8 @@ moves in a group answer (`GroupLeft`, `groupLeft_of_step`, `groupLeft_of_occurs`
   leave it (`GroupLeft`): no longer `?0 = ?0·?1`, which the search solves for `?1`, nor
   `?0 = ?0·?0`, which it solves for `?0`, nor `?0 = inv(?0)` with `?0` unsorted, whose root
   `?0 = one` is a move, nor two applications as above where the leaf fails no smaller
-  equation. -/
+  equation.  The split of the term by its variants is no move (`VariantSideLeft`): no longer
+  `?0 = exp(?0, ?1)` with the application unmarked, each of whose cases names something new. -/
 inductive BaseEquation (registry : GRuleRegistry Sig) (B : Sig.FunSym → Bool) (l : OpenLeaf Sig) :
     Prop where
   | step (p q : Sig.GTermPattern) : Constraint.eqTerm p q ∈ readCtx l.ctx →
@@ -2276,6 +2285,7 @@ inductive BaseEquation (registry : GRuleRegistry Sig) (B : Sig.FunSym → Bool) 
       (∃ f as, (p = .func f as ∨ q = .func f as) ∧ B f = true) →
       ¬ MarkedSide registry l.ctx p q → ¬ MarkedSide registry l.ctx q p →
       GroupLeft registry l.ctx l.memo p q → ¬ SmallerFails registry l.ctx p q →
+      VariantSideLeft registry l.ctx l.memo p q → VariantSideLeft registry l.ctx l.memo q p →
       BaseEquation registry B l
   | occurs (m : TermMetaId) (R : Sig.GTermPattern) :
       (Constraint.eqTerm (.metaVar m) R ∈ readCtx l.ctx ∨
@@ -2292,6 +2302,7 @@ inductive BaseEquation (registry : GRuleRegistry Sig) (B : Sig.FunSym → Bool) 
         GroupLeft registry l.ctx l.memo (.metaVar m) R) →
       (Constraint.eqTerm R (.metaVar m) ∈ readCtx l.ctx →
         GroupLeft registry l.ctx l.memo R (.metaVar m)) →
+      VariantSideLeft registry l.ctx l.memo R (.metaVar m) →
       BaseEquation registry B l
 
 /-- **What the moves and closers leave of an equation an open leaf fails** (`equation_residual`),
@@ -2330,7 +2341,14 @@ left.  Each case is one of these failing:
   with as many arguments, at an argument-wise symbol or both marked irreducible, that the leaf
   neither keeps apart nor the path has split, which the search splits into equal or apart unless
   the leaf has every equation of the equal case, one of which then fails and is smaller
-  (`appsSettled_of_noMove`: `pk(?0)·?2·?2 = pk(?1)`).  What stays at a group's heads: no
+  (`appsSettled_of_noMove`: `pk(?0)·?2·?2 = pk(?1)`); nor a side that is an application with a
+  table that no irreducible pattern of the leaf denotes and the path has not split, whose split by
+  its variants is a move where each case the arguments do not prune names something new
+  (`VariantSideLeft`, `variantSideLeft_of_noMove`: `exp(?0, ~1) = exp('g', ~2)`, neither
+  marked).  What stays at `exp`: an application the leaf marks irreducible against a side
+  `MarkedSide` does not read, a side the path split already, and a case that names nothing new
+  (`exp(?0, ?1·?2)`, whose case with the exponent `one` asks `?1·?2 = one`).  What stays at a
+  group's heads: no
   unsorted metavariable of coefficient `±1`, no linear move, counts that do not refute the
   equation; two atoms that the path split already and the leaf neither equates nor keeps apart;
   and at an occurs check, two applications as above where the leaf fails a smaller equation; no
@@ -2453,9 +2471,13 @@ structure CarrierGaps (registry : GRuleRegistry Sig) : Prop where
     sorted fresh), solves it for a metavariable of coefficient `±1` (`?0·~1 = ~2`,
     `?0 = ?0·?0`), or, in a torsion-free group, has a change of variables or a root
     (`?0·?0 = ~1·~1`, `?0 = inv(?0)`), or splits two applications of one symbol into equal or
-    apart where the leaf fails no smaller equation (`pk(?0)·?2·?2 = pk(?1)`); still where the
-    path split two atoms already; a carrier whose normalization makes a pattern without
-    destructors larger has no description, and every equation is here;
+    apart where the leaf fails no smaller equation (`pk(?0)·?2·?2 = pk(?1)`), nor a side with a
+    table that no irreducible pattern denotes, whose split by its variants is a move where each
+    case names something new (`VariantSideLeft`: `exp(?0, ~1) = exp('g', ~2)`, neither marked);
+    still where the path split two atoms or the side already, and at a case of the table that
+    names nothing new (`exp(?0, ?1·?2)`, whose exponent may be `one`); a carrier whose
+    normalization makes a pattern without destructors larger has no description, and every
+    equation is here;
   * `ground`: a case the moves and closers at the ground heads leave (`GroundResidual`): a side
     the path split already, a metavariable inside a term at none of the base's heads that the
     search does not split and below a head that is neither argument-wise nor an application the
@@ -2476,7 +2498,8 @@ structure CarrierGaps (registry : GRuleRegistry Sig) : Prop where
     (`CoveredModulo.substitutedResidual`).
   Over a carrier argument-wise at every constructor the field is proved
   (`movesAt_equation_of_argwise`).  Discharged by progress at Diffie–Hellman's heads (the split
-  of an exponentiation the leaf does not mark irreducible, the splits of two atoms of a group
+  of an exponentiation at a case of its table that names nothing new, the splits of two atoms of
+  a group
   equation that are applications), the linear moves in a group that is not torsion-free or where
   a coefficient does not divide another, a path invariant for the splits at the ground heads with
   the occurs check below the heads the leaf does not mark irreducible, and the moves at the
@@ -8501,7 +8524,12 @@ theorem equation_residual {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
       by_cases hsm : SmallerFails registry l.ctx p q
       · obtain ⟨p', q', h₁, h₂, h₃⟩ := hsm
         exact ih' hn p' q' h₁ h₂ h₃
-      exact (hnb (BaseEquation.step p q hp hne' hpr hqr hcs hc hB hmp hmq hgl hsm)).elim)
+      -- a side with a table that no irreducible pattern denotes: the split by its variants
+      have hvp := variantSideLeft_of_noMove hm ho.invariant.shape ho.reachable.bounds (.inl hp)
+        hne' hpr
+      have hvq := variantSideLeft_of_noMove hm ho.invariant.shape ho.reachable.bounds (.inr hp)
+        (by rw [equated_comm]; exact hne') hqr
+      exact (hnb (BaseEquation.step p q hp hne' hpr hqr hcs hc hB hmp hmq hgl hsm hvp hvq)).elim)
     (fun m R hin heq hmr hRr hne' _ hB => by
       -- the occurs check that looks inside the applications the leaf marks irreducible
       cases hc : occursPairIn registry.theory.argwise
@@ -8510,8 +8538,11 @@ theorem equation_residual {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
         obtain ⟨f, as, rfl, hBf⟩ := hB
         obtain ⟨hg₁, hg₂⟩ := groupLeft_of_occurs hsearch hK F.construction.laws hG.size
           ho.reachable.bounds ho.invariant.shape hnorm hm hopen hin heq hmr hRr
+        -- the split of the term by its variants
+        have hv := variantSideLeft_of_noMove hm ho.invariant.shape ho.reachable.bounds hin.symm
+          (by rw [equated_comm]; exact heq) hRr
         exact (hnb (BaseEquation.occurs m _ hin heq hmr hRr hne' hc ⟨f, as, rfl, hBf⟩ hg₁
-          hg₂)).elim
+          hg₂ hv)).elim
       · exact absurd (leafCloses_of_occursPairIn hin hmr hRr hc) (by rw [hopen]; simp))
     EquationResidual.ground hcovered _ a b hab hne le_rfl
 

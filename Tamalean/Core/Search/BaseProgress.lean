@@ -3,6 +3,8 @@ module
 public import Tamalean.Core.Search.GroundProgress
 import Tamalean.Core.Proof.Checker.DefVariantsSound
 import Tamalean.Core.Search.Invariant.Shape
+import Tamalean.Core.Search.AttackerMoves
+import Tamalean.Core.Proof.Matching.UnifySound
 
 /-!
 # Progress at the heads of a base: applications the leaf marks irreducible
@@ -25,6 +27,11 @@ split of `exp` marks its case that keeps the application (`MarkedSide`):
   arguments, one of which fails and is smaller (`groundSameHead`):
   `exp(?0, ?1) = exp(?2, ?3)` with both irreducible, the two exponentiations that the two splits
   of an equation `exp(?0, ?1) = exp(?2, ?3)` leave in their last case.
+
+It also answers a side that is an application of a symbol with a table that no irreducible pattern
+of the leaf denotes: the search's split of the side by its variants is a move where the path has
+not split it and each case that the arguments do not prune names something new
+(`VariantSideLeft`, `variantSideLeft_of_noMove`): `exp(?0, ~1) = exp('g', ~2)`, neither marked.
 
 Where the irreducible pattern of the leaf that the search reads first for a side
 (`irreducibleCover`) denotes the side only modulo the theory, the case is the hook's own
@@ -176,5 +183,120 @@ theorem baseMarkedSide {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {ct
   · refine groundSameHead hG hsh hm hvar (mem_ctxEqPairs_of_mem _ (eqTerm_mem_of_mem_readCtx ho))
       (by rw [equated_comm]; exact hne) hcb hca hjb hia hl'.symm fun p q hp hq hs => ih p q hp hq ?_
     omega
+
+/-! ## The split of an application no irreducible pattern denotes
+
+An equation at one of a base's heads with a side that is an application of a symbol with a table,
+that no irreducible pattern of the leaf denotes, is split by the variants of that side
+(`variantEquationMoves`), as the ground heads' progress cases split a rule head's application
+(`groundRuleSide`).  The split is a move where each case that the arguments do not prune names
+something new (`variantCaseNews`, `progresses_variantCase`): over Diffie–Hellman,
+`exp(?0, ~1) = exp('g', ~2)`, neither side marked, where the cases of `exp(?0, ~1)` mark it
+irreducible or say what `?0` is, and the cases that need `~1` to be `one` are pruned. -/
+
+/-- **The split of a side `s` of an equation `s = o` by its variants is no move** (`variants s o`):
+where `s` is an application of a symbol with a table `V`, that no irreducible pattern of the leaf
+denotes (`irreducibleCover`), and that the path has not split against `o`
+(`Memo.variantSplit`), a case of `V` that the arguments do not prune names nothing new
+(`variantCaseNews`).  Not `exp(?0, ~1)` against `exp('g', ~2)` in a leaf that marks neither. -/
+@[expose] def VariantSideLeft (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : Memo Sig)
+    (s o : Sig.GTermPattern) : Prop :=
+  ∀ f as V, s = .func f as → variantsOf registry.theory f as.length = some V →
+    irreducibleCover registry.theory (irreducibles ctx) (resolvedIn registry ctx) s = none →
+    (s, o) ∉ memo.variantSplit →
+    ∃ c ∈ V.cases, variantPruned registry.theory
+        (closeUnderDefs (ctxDefs registry.theory ctx) ((ctxDefs registry.theory ctx).length + 1)
+          (atomMetas ctx)) as c = false ∧
+      variantCaseNews registry.theory f as c = false
+
+/-- **The search accepts the split of an equation `l = r` of the context by the variants of its
+side `l`** (`variants l r`), where the definitions resolve `l` to `f(args)`, whose symbol has the
+table `V`, and every case of `V` that the arguments do not prune adds what the leaf lacks, for
+every supply of new metavariables above the context's and the arguments'.  At a rule head this is
+`searchAccept_ruleSplit`. -/
+theorem searchAccept_variantsSide {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+    {next : Supply} {ctx : Ctx Sig} {l r : Sig.GTermPattern} {f : Sig.FunSym}
+    {args : List Sig.GTermPattern} {V : SymbolVariants Sig.toGTermSignature}
+    (hpair : (l, r) ∈ ctxEqPairs registry.theory ctx ∨ (r, l) ∈ ctxEqPairs registry.theory ctx)
+    (hl : resolveN (ctxDefs registry.theory ctx) ((ctxDefs registry.theory ctx).length + 1) l =
+      .func f args)
+    (hV : variantsOf registry.theory f args.length = some V)
+    (hp : ∀ c ∈ V.cases, variantPruned registry.theory
+        (closeUnderDefs (ctxDefs registry.theory ctx) ((ctxDefs registry.theory ctx).length + 1)
+          (atomMetas ctx)) args c = false →
+      ∀ k, next.term ≤ k → (∀ y ∈ args.flatMap GTermPattern.metas, y.val < k) →
+        progresses ctx [variantBranch registry.theory k args (.func f args) r c next ctx]
+          (readCtx ctx) = true) :
+    ∃ m, searchAccept registry D next ctx (.variants l r) = some m := by
+  have hcond : (decide (l = r) || (ctxEqPairs registry.theory ctx).any
+      (fun e => decide (e = (l, r)) || decide (e = (r, l)))) = true := by
+    refine Bool.or_eq_true_iff.mpr (.inr (List.any_eq_true.mpr ?_))
+    rcases hpair with hp | hp
+    · exact ⟨_, hp, by simp⟩
+    · exact ⟨_, hp, by simp⟩
+  cases hcv : checkVariantsReduction registry next ctx l r with
+  | none =>
+      unfold checkVariantsReduction at hcv
+      simp [hcond, hl, hV] at hcv
+  | some cases =>
+      refine AttackerMoves.accept_of_progress (cases := cases) hcv ?_
+      intro c hc
+      unfold checkVariantsReduction at hcv
+      simp only [hcond, ↓reduceIte, hl, hV, Option.some.injEq] at hcv
+      subst hcv
+      obtain ⟨v, hv, rfl⟩ := List.mem_map.mp hc
+      obtain ⟨hv, hpr⟩ := List.mem_filter.mp hv
+      exact hp v hv (by simpa using hpr) _ (Nat.le_max_left _ _)
+        (fun y hy => Nat.lt_of_lt_of_le (metaCeil_gt (List.mem_append_left _ hy))
+          (Nat.le_max_right _ _))
+
+/-- **Where the search has no move, the split of a side of an equation the leaf fails by its
+variants is no move** (`VariantSideLeft`): the side resolves to itself, so its arguments'
+metavariables have no definition; where no irreducible pattern of the leaf denotes it, the leaf
+does not mark it irreducible; so the search proposes the split
+(`variants_mem_variantEquationMoves`) where the path has not split it, and accepts it where every
+case that the arguments do not prune names something new (`progresses_variantCase`,
+`searchAccept_variantsSide`). -/
+theorem variantSideLeft_of_noMove {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+    {ctx : Ctx Sig} {memo : Memo Sig} {next : Supply}
+    (hm : acceptedMoves registry D ctx memo next = [])
+    (hsh : Passes ShapeTest.scope ctx) (hb : next.Bounds ctx) {s o : Sig.GTermPattern}
+    (hin : Constraint.eqTerm s o ∈ readCtx ctx ∨ Constraint.eqTerm o s ∈ readCtx ctx)
+    (hne : equated registry (ctxDefs registry.theory (readCtx ctx))
+      ((ctxDefs registry.theory (readCtx ctx)).length + 1) s o = false)
+    (hsr : resolvedIn registry ctx s = s) : VariantSideLeft registry ctx memo s o := by
+  intro f as V hs hV hcov hmemo
+  have hres := resolveN_ctxDefs_eq_resolvedIn registry ctx
+  have hdefs := ctxDefs_readCtx registry.theory ctx
+  have hpass := passes_of_eqTerm hsh hin
+  have hpair : (s, o) ∈ ctxEqPairs registry.theory ctx ∨ (o, s) ∈ ctxEqPairs registry.theory ctx :=
+    hin.imp (fun h => mem_ctxEqPairs_of_mem _ (eqTerm_mem_of_mem_readCtx h))
+      (fun h => mem_ctxEqPairs_of_mem _ (eqTerm_mem_of_mem_readCtx h))
+  -- no metavariable of the side has a definition: it resolves to itself
+  have hsund : ∀ y ∈ s.metas, hasDef (ctxDefs registry.theory ctx) y = false := fun y hy => by
+    rw [← hdefs]
+    exact hasDef_eq_false_of_mem_resolveN (ctxDefs_acyclic _ _) s (by
+      rw [show resolveN _ _ s = s from hsr]; exact hy)
+  have hund : ∀ y ∈ as.flatMap GTermPattern.metas,
+      hasDef (ctxDefs registry.theory ctx) y = false :=
+    fun y hy => hsund y (by rw [hs]; simpa using hy)
+  have hsr' : resolveN (ctxDefs registry.theory ctx) ((ctxDefs registry.theory ctx).length + 1)
+      s = .func f as := by rw [hres, hsr, hs]
+  have hcov' : irreducibleCover registry.theory (irreducibles ctx)
+      (resolveN (ctxDefs registry.theory ctx) ((ctxDefs registry.theory ctx).length + 1)) s =
+        none := by
+    rw [hres]; exact hcov
+  have hnew : Constraint.irreducible (.func f as) ∉ readCtx ctx :=
+    irreducible_not_mem_of_cover hsr' hcov'
+  -- the search proposes the split
+  have hmv : Reduction.variants s o ∈ variantEquationMoves registry ctx memo :=
+    variants_mem_variantEquationMoves hpair (by rw [← hdefs]; exact hne) hsr' (by rw [hV]; rfl)
+      hcov' hmemo (dataChecked_variants hpass.1 hpass.2)
+  -- and accepts it where every case names something new
+  by_contra hno
+  simp only [not_exists, not_and, Bool.not_eq_false] at hno
+  obtain ⟨_, hacc⟩ := searchAccept_variantsSide (D := D) (next := next) hpair hsr' hV
+    fun c hc hpr k hk has => progresses_variantCase hb hk has hund hnew (hno c hc hpr)
+  exact acceptedMoves_ne_nil_of_variantEquation hmv hacc hm
 
 end Tamalean.Core.Refutation.Search
