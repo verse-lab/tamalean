@@ -1044,6 +1044,45 @@ leaf's trace is accepted (`SearchGoals.leafTake`), and a tactic that builds no t
 (`goUntil_eq`, in `Core/Search/Driver.lean`): a leaf it passes over, where the fuel ran out or one
 `take` declines, is one of the plan search's leaves, in the same order. -/
 
+/-! ## Cases on several threads -/
+
+mutual
+/-- **The state at the first case a tree leaves open**, if it leaves one open. -/
+@[expose] def Steps.firstOpen? {σ : Type} : Steps Sig σ → Option σ
+  | .open s => some s
+  | .closed _ => none
+  | .reduce _ _ _ _ subs => Steps.firstOpenList? subs
+
+/-- The state at the first case the trees `ts` leave open, in their order. -/
+@[expose] def Steps.firstOpenList? {σ : Type} : List (Steps Sig σ) → Option σ
+  | [] => none
+  | t :: ts =>
+      match Steps.firstOpen? t with
+      | some s => some s
+      | none => Steps.firstOpenList? ts
+end
+
+/-- **The search explores the later cases `ts` of a move as a task** (`goUntilTreeCases`): where
+it may run on more than one thread (`CriteriaData.searchThreads`); where the cases share no budget
+of open leaves (`budget`, `none` outside an attacker move by the rules or a chain), so that each
+case's search is the one it has alone; and where the first of these cases it leaves open is at
+most `searchTaskDepth` steps that cost fuel below the root (`Memo.depth`), so that the task has
+some work.  A move whose later cases are all closed starts none.  Below a budget the cases stay in
+turn: a case that leaves an open leaf changes what the next one starts from, which is where a
+search fails, and a task started from the budget before it would be explored for nothing. -/
+@[expose] def laterTask? {T : Type} (D : CriteriaData Sig) (budget : Option Nat)
+    (ts : List (Steps Sig (Decision Sig × SearchState Sig T))) : Bool :=
+  decide (1 < D.searchThreads) && budget.isNone &&
+    match Steps.firstOpenList? ts with
+    | some p => decide (p.2.memo.depth ≤ D.searchTaskDepth)
+    | none => false
+
+/-- **`f ()`, once the task `t` is started**: the search explores a move's first case after it
+has started the task of the later cases (`goUntilTreeCases`), and not inside the branch that reads
+the task's result, where the compiler would otherwise move the task's start. -/
+@[noinline, expose] def afterStarting {α β : Type} (_t : Option (Task α)) (f : Unit → β) : β :=
+  f ()
+
 mutual
 /-- **The search from a state**, `S`, at which the step's decision is `d`, emitting a minimal plan:
 the steps its own continuation does not need are dropped, a chain of one-case steps at once by the
@@ -1133,7 +1172,14 @@ decreasing_by
 /-- The search through the trees of a move's cases, in turn, under the budget of `goUntilTree`.
 Once the budget is spent, it explores a case with no fuel (`caseFuel`), that is, by the moves that
 cost none.  It stops in the first case that stops, and says which (`.error`, with the case's
-index). -/
+index).
+
+**On several threads** (`laterTask?`, where the cases share no budget), the later cases are
+explored as a task of Lean's thread pool while the first case is explored here, and the results
+are read in the cases' order.  The task's result is taken where the first case gives the budget
+back as it found it, which, with no budget, it always does; else the later cases are explored
+again, here, from what the first case left.  So the result is the one of exploring the cases in
+turn (`goUntilTreeCases_cons`), and where the first case stops, the task's result is not read. -/
 @[expose] def goUntilTreeCases {α : Type} (X : StateSpec registry D)
     (take : OpenLeaf Sig → Option α) (budget : Option Nat) (fuel : Nat) (k : Nat) :
     (ts : List (Steps Sig (Decision Sig × SearchState Sig X.T))) →
@@ -1142,23 +1188,67 @@ index). -/
         (List (Except (List (OpenLeaf Sig)) (Thunk (FoundPlan Sig))) × Option Nat)
   | [], _ => .ok ([], budget)
   | t :: ts, h =>
+      let later := if laterTask? D budget ts then
+          some (Task.spawn fun _ => goUntilTreeCases X take budget fuel k ts
+            (fun t ht => h t (List.mem_cons_of_mem _ ht)))
+        else none
+      match afterStarting later fun _ =>
+          goUntilTree X take budget (caseFuel budget fuel) k t (h t List.mem_cons_self) with
+      | .error (l, a) => .error (0, l, a)
+      | .ok res =>
+          let rest := match later with
+            | some task =>
+                if res.2 = budget then task.get
+                else goUntilTreeCases X take res.2 fuel k ts
+                  (fun t ht => h t (List.mem_cons_of_mem _ ht))
+            | none => goUntilTreeCases X take res.2 fuel k ts
+                (fun t ht => h t (List.mem_cons_of_mem _ ht))
+          match rest with
+          | .error (i, l, a) => .error (i + 1, l, a)
+          | .ok rest => .ok (res.1 :: rest.1, rest.2)
+termination_by ts _ => (fuel, freeRunBound - k, 1, sizeOf ts)
+decreasing_by
+  all_goals first
+    | (rcases Nat.lt_or_ge (caseFuel budget fuel) fuel with h | h
+       · exact Prod.Lex.left _ _ h
+       · rw [show caseFuel budget fuel = fuel from Nat.le_antisymm (caseFuel_le budget fuel) h]
+         exact Prod.Lex.right _ (Prod.Lex.right _ (Prod.Lex.right _
+           (by simp only [List.cons.sizeOf_spec]; omega))))
+    | exact Prod.Lex.right _ (Prod.Lex.right _ (Prod.Lex.right _
+        (by simp only [List.cons.sizeOf_spec]; omega)))
+end
+
+/-- **The search through a move's cases explores them in turn**: the first with the budget given,
+the later ones with what it left; on several threads too, where the later cases' task is read only
+where the first case left the budget as it found it (`goUntilTreeCases`). -/
+theorem goUntilTreeCases_cons {α : Type} (X : StateSpec registry D)
+    (take : OpenLeaf Sig → Option α) (budget : Option Nat) (fuel : Nat) (k : Nat)
+    (t : Steps Sig (Decision Sig × SearchState Sig X.T))
+    (ts : List (Steps Sig (Decision Sig × SearchState Sig X.T)))
+    (h : ∀ t' ∈ t :: ts, t'.AllOpen fun p => k ≤ p.2.memo.freeRun) :
+    goUntilTreeCases X take budget fuel k (t :: ts) h =
       match goUntilTree X take budget (caseFuel budget fuel) k t (h t List.mem_cons_self) with
       | .error (l, a) => .error (0, l, a)
       | .ok res =>
           match goUntilTreeCases X take res.2 fuel k ts
               (fun t ht => h t (List.mem_cons_of_mem _ ht)) with
           | .error (i, l, a) => .error (i + 1, l, a)
-          | .ok rest => .ok (res.1 :: rest.1, rest.2)
-termination_by ts _ => (fuel, freeRunBound - k, 1, sizeOf ts)
-decreasing_by
-  · rcases Nat.lt_or_ge (caseFuel budget fuel) fuel with h | h
-    · exact Prod.Lex.left _ _ h
-    · rw [show caseFuel budget fuel = fuel from Nat.le_antisymm (caseFuel_le budget fuel) h]
-      exact Prod.Lex.right _ (Prod.Lex.right _ (Prod.Lex.right _
-        (by simp only [List.cons.sizeOf_spec]; omega)))
-  · exact Prod.Lex.right _ (Prod.Lex.right _ (Prod.Lex.right _
-      (by simp only [List.cons.sizeOf_spec]; omega)))
-end
+          | .ok rest => .ok (res.1 :: rest.1, rest.2) := by
+  rw [goUntilTreeCases]
+  simp only [afterStarting]
+  cases laterTask? D budget ts with
+  | false =>
+      cases goUntilTree X take budget (caseFuel budget fuel) k t (h t List.mem_cons_self) <;> rfl
+  | true =>
+      cases goUntilTree X take budget (caseFuel budget fuel) k t (h t List.mem_cons_self) with
+      | error x => rfl
+      | ok res =>
+          dsimp only
+          by_cases hb : res.2 = budget
+          · simp only [hb, ↓reduceIte]
+            rfl
+          · simp only [hb, ↓reduceIte]
+            try rfl
 
 /-- **The stop that never fires**: the plan search's. -/
 @[expose] def noStop : OpenLeaf Sig → Option Empty := fun _ => none

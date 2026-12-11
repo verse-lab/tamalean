@@ -202,6 +202,17 @@ structure CriteriaData (Sig : GProtocolSignature) where
   plan settling leaves is one the search keeps either way; `false` hands up the plan as the
   search found it, every step kept, for measurements (`tamalean.check`). -/
   settle : Bool := true
+  /-- The search explores the later cases of a step as a task of Lean's thread pool while it
+  explores the first, where this is more than `1` (`Search.goUntilTreeCases`); `1` explores them
+  one after another.  The plan and the leaves are the same either way: a case's search does not
+  depend on another's, but for the budget of open leaves, and the later cases' result is taken
+  only where the case before them left the budget as it found it.  No checker reads it
+  (`tamalean.searchThreads`). -/
+  searchThreads : Nat := 1
+  /-- The search starts tasks only at the cases of a step taken at most this many steps that cost
+  fuel below the root (`Memo.depth`), so that each task has a subtree of some size
+  (`tamalean.searchTaskDepth`).  No checker reads it. -/
+  searchTaskDepth : Nat := 12
 
 /-- The same data without the forbidden patterns: what the plan search checks with, which closes
 its leaves by the checker's own closer and never by a pattern. -/
@@ -217,6 +228,11 @@ def CriteriaData.withoutEagerSubstitution (D : CriteriaData Sig) : CriteriaData 
 kept, for measurements (`tamalean.check`). -/
 def CriteriaData.withoutSettling (D : CriteriaData Sig) : CriteriaData Sig :=
   { D with settle := false }
+
+/-- The same data with the search's cases explored on `n` threads and tasks started down to the
+depth `d` (`searchThreads`, `searchTaskDepth`), for `tamalean.searchThreads`. -/
+def CriteriaData.withSearchThreads (D : CriteriaData Sig) (n d : Nat) : CriteriaData Sig :=
+  { D with searchThreads := n, searchTaskDepth := d }
 
 /-- The same data with the heuristic `h`: what the search runs with under `certify … ranked_by h`,
 or a model's `DefaultHeuristic`. -/

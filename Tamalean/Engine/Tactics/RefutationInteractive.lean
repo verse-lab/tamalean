@@ -248,6 +248,29 @@ register_option tamalean.threads : Nat := {
     an induction or the conjuncts of a lemma (0: all, on Lean's thread pool; 1: one at a time)"
 }
 
+/-- **How many threads one search explores its cases on** (`CriteriaData.searchThreads`).  `1`,
+the default: one, the cases of each step in turn.  More: the later cases of a step are explored
+as a task of Lean's thread pool while the first is explored, down to `tamalean.searchTaskDepth`,
+and the results are taken in the cases' order; the pool's size bounds how many run at once
+(`lean -j`, by default every hardware thread; `lean` does not read `LEAN_NUM_THREADS`).  The plan,
+the leaves of a failure and the first attack found are the same whatever the number.  For
+measurements: on WireGuard's `forward_secrecy` the search is slower with 8 threads than with 1, as
+the threads update the reference counts of the objects every step reads, such as the signature's
+symbol equality, at once. -/
+register_option tamalean.searchThreads : Nat := {
+  defValue := 1
+  descr := "the search explores the cases of its steps as tasks of Lean's thread pool where this \
+    is more than 1 (1: in turn); the plan and the attack found are the same"
+}
+
+/-- **How deep the search starts tasks** under `tamalean.searchThreads`: at the cases of steps at
+most this many steps that cost fuel below the root (`CriteriaData.searchTaskDepth`). -/
+register_option tamalean.searchTaskDepth : Nat := {
+  defValue := 12
+  descr := "under tamalean.searchThreads, the search starts tasks only at most this many steps \
+    that cost fuel below the root"
+}
+
 namespace Tamalean.Core.Refutation.Interactive
 
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Checker
@@ -274,10 +297,16 @@ def recoverTraceHyps : TacticM (FVarId × FVarId) := do
 
 /-- The search's copy of the criteria data `D`: the search substitutes a context's definitions as
 soon as it has them, for every model (`CriteriaData.eagerSubstitution`), unless
-`tamalean.certifySubstitution` is off.  The checker does not read the flag. -/
+`tamalean.certifySubstitution` is off; and it explores its cases on the threads
+`tamalean.searchThreads` gives (`CriteriaData.searchThreads`).  The checker reads neither. -/
 def withSearchOptions (D : Expr) : MetaM Expr := do
-  if tamalean.certifySubstitution.get (← getOptions) then pure D
-  else mkAppM ``CriteriaData.withoutEagerSubstitution #[D]
+  let opts ← getOptions
+  let D ← (if tamalean.certifySubstitution.get opts then pure D
+    else mkAppM ``CriteriaData.withoutEagerSubstitution #[D] : MetaM Expr)
+  let n := tamalean.searchThreads.get opts
+  if n ≤ 1 then return D
+  mkAppM ``CriteriaData.withSearchThreads
+    #[D, toExpr n, toExpr (tamalean.searchTaskDepth.get opts)]
 
 /-- **Who checks the search's answer** (`tamalean.check`). -/
 inductive CheckMode where

@@ -23,6 +23,8 @@ of mutual induction (`spthy/induction_mutual.spthy`, as in `TraceInduction.lean`
   messages of the parts before it, as one search after the other reports it; also where a later
   part fails first, its entry refused before any search while the search of the part before it
   runs out of fuel.
+* The cases of a move explored as tasks inside one search (`tamalean.searchThreads`): the same
+  plans, the same attack and the same failure as one case after the other.
 -/
 
 @[expose] public section
@@ -469,6 +471,88 @@ set_option tamalean.certifyStats true in
 set_option tamalean.threads 0 in
 example : ModuloTheory.Holds registry.withDestructorConstructions (.and backBefore startsA) := by
   certify by_induction
+
+/-! ## The cases of a move as tasks: the same plans, the same attack, the same failure
+
+With `tamalean.searchThreads` above `1` the search explores the later cases of a move as a task while
+it explores the first (`goUntilTreeCases`), here at every depth (`tamalean.searchTaskDepth`); it
+takes the results in the cases' order, so the plans, the attack and the failure are those pinned
+above for one search after the other. -/
+
+set_option tamalean.certifyTrace true in
+set_option tamalean.searchThreads 4 in
+set_option tamalean.searchTaskDepth 100 in
+/--
+info: certify: the plan in Tamarin's proof syntax:
+[instantiate]
+solve( LoopA( ?0 ) @ #0 )
+solve( (φ)  ∥ (ψ) )
+  case 1/2 
+    [splitNotBefore]
+    [substituteSlot]
+    solve( A( ?0 ) ▶0 #2 )
+      case 1/2 start+fr
+        by contradiction
+      case 2/2 ba
+        [instantiate]
+        [openExistsFormula]
+        by contradiction
+  case 2/2 
+    [openExistsFormula]
+    by contradiction
+---
+info: certify: the plan in Tamarin's proof syntax:
+[instantiate]
+solve( LoopB( ?0 ) @ #0 )
+solve( (φ)  ∥ (ψ) )
+  case 1/2 
+    [splitNotBefore]
+    [substituteSlot]
+    solve( B( ?0 ) ▶0 #2 )
+    [instantiate]
+    [openExistsFormula]
+    by contradiction
+  case 2/2 
+    [openExistsFormula]
+    by contradiction
+-/
+#guard_msgs (whitespace := lax) in
+example : Lemmas.BothStart := by
+  certify by_induction
+
+/--
+info: certify: plan of 23 nodes, 5 leaves, all by a reflected closer: syntactic ×5, 0 eager splits, 0 merges, checked over non-redundant traces
+---
+info: certify: census: instantiate 4, openExistsFormula 4, solvePremise 4, decomposeFormula 2, solveAction 2, splitNotBefore 1, substituteSlot 1; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
+---
+error: certify by_induction: step case 2 of 2:
+certify: the lemma is false: the search found an attack, and the kernel checked that it is a trace of the model that violates the lemma
+attack trace (3 steps; ~n is a fresh name, $c a public name):
+  0. fr: [] --[FreshBuiltin(~0)]-> [Fr(~0)]
+  1. start: [Fr(~0)] --[Start(~0)]-> [A(~0)]
+  2. ab: [A(~0)] --[LoopA(~0)]-> [B(~0)]
+-/
+#guard_msgs in
+set_option tamalean.certifyStats true in
+set_option tamalean.searchThreads 4 in
+set_option tamalean.searchTaskDepth 100 in
+example : ModuloTheory.Holds registry.withDestructorConstructions (.and startsA backBefore) := by
+  certify by_induction
+
+/--
+info: certify: plan of 2 nodes, 1 leaf, by a reflected closer: syntactic ×1, 0 eager splits, 0 merges, checked over non-redundant traces
+---
+info: certify: census: chainUnique 1; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
+---
+error: certify: conjunct 2 of 2:
+certify: out of fuel: this path used up the fuel bound of 26 proof steps
+-/
+#guard_msgs (substring := true) in
+set_option tamalean.certifyStats true in
+set_option tamalean.searchThreads 4 in
+set_option tamalean.searchTaskDepth 100 in
+example : ModuloTheory.Holds registry.withDestructorConstructions (.and startsOnce startsA) := by
+  certify
 
 end InductionMutual
 
