@@ -56,8 +56,11 @@ private def un (s t : sig.GTerm) : sig.GTerm := .func .mun [s, t]
 /-- The same rule set under the two theories; only `theory` differs. -/
 def freeReg : GRuleRegistry sig := { rules := [] }
 
-def acReg : GRuleRegistry sig :=
-  { rules := [], theory := GTheory.ofACSpec (AC.acSpec₁ .mun) }
+instance : RegistryCarrier freeReg := .free freeReg
+
+def acReg : GRuleRegistry sig := { rules := [] }
+
+instance : RegistryCarrier acReg := ⟨GTheory.ofACSpec (AC.acSpec₁ .mun)⟩
 
 /-- `g ∪ ~0 = ~1`: a union and a name, contradictory under both theories. -/
 def distinctCtx : Ctx sig :=

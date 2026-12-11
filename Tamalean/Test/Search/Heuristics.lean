@@ -197,8 +197,9 @@ example : ModuloTheory.Holds registry
 end Instance
 
 -- by default a step case ranks by the model's heuristic, Tamarin's smart ranking, as any goal
-#guard (DefaultHeuristic.heuristic (registry := Wrap.registry)).name == "Tamarin's smart ranking"
-#guard (DefaultHeuristic.heuristic (registry := Wrap.registry)).forInduction.name ==
+#guard ((inferInstance : DefaultHeuristic Wrap.registry).heuristic).name ==
+  "Tamarin's smart ranking"
+#guard ((inferInstance : DefaultHeuristic Wrap.registry).heuristic).forInduction.name ==
   "Tamarin's smart ranking"
 
 end Tamalean.Test.Search.Heuristics

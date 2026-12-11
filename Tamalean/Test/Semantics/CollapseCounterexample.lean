@@ -188,7 +188,9 @@ def feedRule : GLawfulProtocolRule sig where
       conclusions := [.In (.const "c")] }
   role := .attacker
 
-def badRegistry : GRuleRegistry sig := { rules := [feedRule, badRule], theory := theory }
+def badRegistry : GRuleRegistry sig := { rules := [feedRule, badRule] }
+
+instance : RegistryCarrier badRegistry := ⟨theory⟩
 
 /-- The stuck term `d(c)`: a normal form, and not destructor-free. -/
 def stuck : sig.GTerm := .func .d [.const "c"]

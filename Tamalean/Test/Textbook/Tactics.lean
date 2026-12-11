@@ -136,9 +136,11 @@ run_meta do
 report them in a model's `TextbookDiagnostic` (`DestructorConstructions.checks`). -/
 def noPubRegistry : GRuleRegistry Tamalean.Examples.Minimal.MinimalPSK.protocolSig where
   rules := Tamalean.Examples.Minimal.MinimalPSK.registry.rules.filter (·.name != "pub")
-  theory := Tamalean.Examples.Minimal.MinimalPSK.registry.theory
   constructorOnly := false
   constructorOnly_sound := fun h => absurd h Bool.false_ne_true
+
+/-- Its normalizer is the model's. -/
+instance : RegistryCarrier noPubRegistry := ⟨Tamalean.Examples.Minimal.MinimalPSK.registry.theory⟩
 
 /--
 info: ["`pub` is a rule", "the rules are constructor-only (the registry's flag)"]
@@ -339,6 +341,11 @@ def handRegistry : GRuleRegistry protocolSig := registry
 /-- Its equations are the model's: a textbook registry reads the union symbols of its registry's
 equations. -/
 instance : ModuloTheory handRegistry := inferInstanceAs (ModuloTheory registry)
+
+/-- Its normalizer is the model's, which decides those equations. -/
+instance : RegistryCarrier handRegistry := inferInstanceAs (RegistryCarrier registry)
+
+instance : LawfulCarrier handRegistry := inferInstanceAs (LawfulCarrier registry)
 
 /--
 error: certify: this lemma is stated against the textbook attacker (`registry.textbook`), and the bridge to the split attacker's traces, where `certify` works, does not apply to it: the model has no requirements for it (its registry has no `TextbookRequirements` instance, which the frontend declares for every model that meets them).

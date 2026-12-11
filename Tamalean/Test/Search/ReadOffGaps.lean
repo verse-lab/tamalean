@@ -104,7 +104,9 @@ def badku : GLawfulProtocolRule S :=
       conclusions := [.KU (.const "z")] }, .attacker, by decide⟩
 
 /-- The model's registry with `badku`. -/
-def reg : GRuleRegistry S := { rules := registry.rules ++ [badku], theory := registry.theory }
+def reg : GRuleRegistry S := { rules := registry.rules ++ [badku] }
+
+instance : RegistryCarrier reg := ⟨registry.theory⟩
 
 def D : CriteriaData S := (HasRedundancyCriteria.criteria (registry := registry)).checkerData
 def seed : Ctx S := [.observed (.ProtoAction .A [.const "c"]) ⟨0⟩]
@@ -144,7 +146,9 @@ abbrev S := protocolSig
 
 /-- The model's registry without `pub`. -/
 def reg : GRuleRegistry S :=
-  { rules := registry.rules.filter (·.name != "pub"), theory := registry.theory }
+  { rules := registry.rules.filter (·.name != "pub") }
+
+instance : RegistryCarrier reg := ⟨registry.theory⟩
 
 -- the registry is outside the scope: it fails `nameRulesB`, and only that among the checks of the
 -- model's part of the scope that are Booleans

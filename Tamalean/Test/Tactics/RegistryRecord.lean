@@ -44,7 +44,7 @@ meta def describeRecord (e : Expr) : MetaM MessageData := do
   let mut parts : Array MessageData := #[]
   for tables in r.tables, tag in [0:r.tables.size] do
     let some entries := tables | parts := parts.push m!"table {tag} not evaluated"; continue
-    let table := symbolTableE sig e tag
+    let table := symbolTableE sig e (← Refutation.Checker.carrierE e) tag
     let ty ← instantiateMVars (← inferType table)
     let lit ← mkListLit ty.appArg! entries.toList
     let same := (Kernel.isDefEq (← getEnv) (← getLCtx) lit table).toOption == some true
@@ -72,6 +72,8 @@ rule, so that its tables have one rule fewer and no action. -/
 /-- `TwoFresh`'s registry without its last rule. -/
 def fewerRules : GRuleRegistry TwoFresh.protocolSig where
   rules := TwoFresh.registry.rules.dropLast
+
+instance : RegistryCarrier fewerRules := .free fewerRules
 
 /--
 info: fewerRules: no record

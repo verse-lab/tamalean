@@ -331,10 +331,9 @@ end OtherUnions
 /-! ## A hand-built model over multiset union
 
 The textbook attacker takes the rule that takes a union apart from the model's theory alone.  The
-registry below has no rule at all, so no union deconstruction either, and its theory is the
-multiset theory over the union `mun` (`Tamalean.Theories.Multiset.theory`), whose equations name
-`mun` as their union symbol (`Tamalean.Theories.Multiset.moduloTheory`).  The same signature over
-the free theory gets no such rule. -/
+registry below has no rule at all, so no union deconstruction either, and its equations are those
+of the multiset theory over the union `mun` (`Tamalean.Theories.Multiset.moduloTheory`), which
+name `mun` as their union symbol.  The same signature with no equations gets no such rule. -/
 
 namespace HandBuilt
 
@@ -358,12 +357,15 @@ def sig : GProtocolSignature where
 /-- The symbol of the multiset theory. -/
 def theorySymbols : Tamalean.Theories.Multiset.Symbols sig.toGTermSignature := ⟨.mun, rfl⟩
 
-/-- No rule, over the multiset theory. -/
+/-- No rule; its equations are the multiset theory's, its normalizer the multiset normalizer. -/
 def registry : GRuleRegistry sig where
   rules := []
-  theory := Tamalean.Theories.Multiset.theory sig theorySymbols
 
-instance : ModuloTheory registry := Tamalean.Theories.Multiset.moduloTheory registry rfl
+instance : ModuloTheory registry := Tamalean.Theories.Multiset.moduloTheory registry theorySymbols
+
+instance : RegistryCarrier registry := ⟨Tamalean.Theories.Multiset.theory sig theorySymbols⟩
+
+instance : LawfulCarrier registry := Tamalean.Theories.Multiset.lawfulCarrier registry rfl rfl
 
 /-- **The textbook attacker takes the union apart**, at the symbol the theory names. -/
 example : TextbookAttacker.takeApart sig theorySymbols ∈ registry.textbook.rules :=
@@ -376,10 +378,13 @@ example : registry.textbook.rules.map (·.name) =
 /-- No rule, over the free theory. -/
 def freeRegistry : GRuleRegistry sig := { rules := [] }
 
-/-- The free theory's equations, with no union symbol (the default). -/
-instance : ModuloTheory freeRegistry :=
-  ModuloTheory.ofCarrier freeRegistry [] _ rfl GTheory.free_isNormalizingFor (fun _ => rfl)
-    (fun _ => rfl)
+/-- The free theory's equations, none, with no union symbol (the default). -/
+instance : ModuloTheory freeRegistry where
+  equations := []
+
+instance : RegistryCarrier freeRegistry := RegistryCarrier.free freeRegistry
+
+instance : LawfulCarrier freeRegistry := LawfulCarrier.ofFree freeRegistry rfl rfl
 
 /-- **Without the multiset theory the textbook attacker takes nothing apart.** -/
 example : freeRegistry.textbook.rules.map (·.name) =
