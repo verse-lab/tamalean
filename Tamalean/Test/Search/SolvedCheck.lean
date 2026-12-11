@@ -380,8 +380,12 @@ example : checkPlanR registry D knownBefore
 
 -- a step the registry lacks: without `pub`, nothing derives the `KU` of a public name, and the
 -- trace read off the leaf does not replay
-#guard firstFailure ({ rules := [], theory := registry.theory } : GRuleRegistry S) D []
-  [.observed (.KU (constP "c")) ⟨0⟩] {} matches some (.trace _)
+private def noRules : GRuleRegistry S := { rules := [] }
+
+private instance : RegistryCarrier noRules := ⟨registry.theory⟩
+
+#guard firstFailure noRules D [] [.observed (.KU (constP "c")) ⟨0⟩] {}
+  matches some (.trace _)
 
 /-! ### An action without a step
 

@@ -59,8 +59,11 @@ private def never (t : P) : Constraint sig :=
 
 @[expose] def freeReg : GRuleRegistry sig := { rules := [] }
 
-@[expose] def acReg : GRuleRegistry sig :=
-  { rules := [], theory := GTheory.ofACSpec (AC.acSpec₁ .mun) }
+instance : RegistryCarrier freeReg := .free freeReg
+
+@[expose] def acReg : GRuleRegistry sig := { rules := [] }
+
+instance : RegistryCarrier acReg := ⟨GTheory.ofACSpec (AC.acSpec₁ .mun)⟩
 
 /-- One party logs `Run((g ∪ x) ∪ y)`; the negated property says no `Run((g ∪ y) ∪ x)` ever
 happens. -/

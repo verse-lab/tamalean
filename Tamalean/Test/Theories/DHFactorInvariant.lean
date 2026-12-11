@@ -54,10 +54,8 @@ def vals {S : GProtocolSignature} (ts : List S.GTerm) : S.TermValuation :=
 
 /-- A registry with one more rule, of the attacker's role: a rule the frontend does not write. -/
 private def withRule {S : GProtocolSignature} (registry : GRuleRegistry S)
-    [RegistryCarrier registry]
     (r : GLawfulProtocolRule S) : GRuleRegistry S where
   rules := registry.rules ++ [r]
-  theory := registry.theory
   constructorOnly := false
   constructorOnly_sound := fun h => absurd h Bool.false_ne_true
 
@@ -447,6 +445,9 @@ private def unproject : GLawfulProtocolRule S where
 
 private def projecting : GRuleRegistry S := withRule registry unproject
 
+/-- Its normalizer is the model's. -/
+private instance : RegistryCarrier projecting := ⟨registry.theory⟩
+
 example : unrestrictedRules theorySymbols projecting = ["Unproject"] := by decide +kernel
 
 def a : Term := .fresh 1
@@ -596,6 +597,8 @@ private def constants : GLawfulProtocolRule S where
 
 private def withConstants : GRuleRegistry S := withRule registry constants
 
+private instance : RegistryCarrier withConstants := ⟨registry.theory⟩
+
 example : unrestrictedRules theorySymbols withConstants = ["Constants"] := by decide +kernel
 
 /-- The rule sends the product as the first step of a run, when nothing is known. -/
@@ -687,6 +690,8 @@ private def inject : GLawfulProtocolRule S where
   role := .attacker
 
 private def injecting : GRuleRegistry S := withRule registry inject
+
+private instance : RegistryCarrier injecting := ⟨registry.theory⟩
 
 /-- With it the attacker no longer sends alone, and `Product` fails: the terms of its `In`
 premises do not count as known. -/

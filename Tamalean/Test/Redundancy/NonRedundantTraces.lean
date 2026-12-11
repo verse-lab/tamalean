@@ -360,7 +360,7 @@ example : GDetailedTrace.kuFreeLabels ([] : GDetailedTrace S) = [] := rfl
 -- The Diffie-Hellman model has criteria too: normal construction, pairing and the merges.
 run_meta do
   let inst? ← Lean.Meta.synthInstance?
-    (← Lean.Meta.mkAppM ``HasRedundancyCriteria #[Lean.mkConst ``Tamalean.Examples.DH.Dh.registry])
+    (← mkAppMI ``HasRedundancyCriteria #[Lean.mkConst ``Tamalean.Examples.DH.Dh.registry])
   if inst?.isNone then throwError "the Diffie-Hellman model has no `HasRedundancyCriteria` instance"
 
 /-! ## Statements over non-redundant traces -/
@@ -715,7 +715,9 @@ example : ModuloTheory.Holds registry (.exT ⟨0⟩ (.action (reveal 0) ⟨0⟩)
   certify
 
 /-- MinimalPSK's rules and theory in a registry that declares no redundancy criteria. -/
-def bare : GRuleRegistry S := { rules := registry.rules, theory := registry.theory }
+def bare : GRuleRegistry S := { rules := registry.rules }
+
+instance : RegistryCarrier bare := ⟨registry.theory⟩
 
 /--
 error: certify: this lemma is stated over every trace, and the bridge to non-redundant traces does
