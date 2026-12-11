@@ -5,6 +5,8 @@ import Tamalean.Core.Proof.Checker.DefVariantsSound
 import Tamalean.Core.Search.Invariant.Shape
 import Tamalean.Core.Search.AttackerMoves
 import Tamalean.Core.Proof.Matching.UnifySound
+import Tamalean.Core.Search.FormulaMoves
+import Tamalean.Core.Proof.Checker.SubstituteSound
 
 /-!
 # Progress at the heads of a base: applications the leaf marks irreducible
@@ -30,8 +32,10 @@ split of `exp` marks its case that keeps the application (`MarkedSide`):
 
 It also answers a side that is an application of a symbol with a table that no irreducible pattern
 of the leaf denotes: the search's split of the side by its variants is a move where the path has
-not split it and each case that the arguments do not prune names something new
-(`VariantSideLeft`, `variantSideLeft_of_noMove`): `exp(?0, ~1) = exp('g', ~2)`, neither marked.
+not split it and each case that the arguments do not prune names something new or asks an
+equation of an argument with a pattern of no metavariable that the leaf lacks
+(`VariantSideLeft`, `variantSideLeft_of_noMove`): `exp(?0, ~1) = exp('g', ~2)`, neither marked,
+and `exp(?0, ?1·?2) = exp('g', ~2)`, whose case with the exponent `one` asks `?1·?2 = one`.
 
 Where the irreducible pattern of the leaf that the search reads first for a side
 (`irreducibleCover`) denotes the side only modulo the theory, the case is the hook's own
@@ -190,15 +194,40 @@ An equation at one of a base's heads with a side that is an application of a sym
 that no irreducible pattern of the leaf denotes, is split by the variants of that side
 (`variantEquationMoves`), as the ground heads' progress cases split a rule head's application
 (`groundRuleSide`).  The split is a move where each case that the arguments do not prune names
-something new (`variantCaseNews`, `progresses_variantCase`): over Diffie–Hellman,
-`exp(?0, ~1) = exp('g', ~2)`, neither side marked, where the cases of `exp(?0, ~1)` mark it
-irreducible or say what `?0` is, and the cases that need `~1` to be `one` are pruned. -/
+something new (`variantCaseNews`, `progresses_variantCase`) or asks an equation of an argument
+with a pattern of no metavariable that the leaf lacks (`progresses_variantClosedArg`): over
+Diffie–Hellman, `exp(?0, ~1) = exp('g', ~2)`, neither side marked, where the cases of
+`exp(?0, ~1)` mark it irreducible or say what `?0` is, and the cases that need `~1` to be `one`
+are pruned; and `exp(?0, ?1·?2) = exp('g', ~2)`, whose case with the exponent `one` asks
+`?1·?2 = one`. -/
+
+/-- **A case that equates an argument with a pattern of no metavariable, an equation the leaf
+lacks, adds a constraint the leaf lacks**: the case's equations of the arguments with its argument
+patterns include that one, as the pattern is the same under every naming of the case's
+metavariables.  Over Diffie–Hellman, the case of `exp(?0, ?1·?2)` where the exponent is `one` asks
+`?1·?2 = one`. -/
+theorem progresses_variantClosedArg {T : GTheory Sig} {k : Nat} {args : List Sig.GTermPattern}
+    {side r : Sig.GTermPattern} {c : Variant Sig.toGTermSignature} {next : Supply} {ctx : Ctx Sig}
+    {a q : Sig.GTermPattern} (haq : (a, q) ∈ args.zip c.args) (hq : q.metas = []) (hne : a ≠ q)
+    (hnot : (Constraint.eqTerm a q).toNormal T ∉ readCtx ctx) :
+    progresses ctx [variantBranch T k args side r c next ctx] (readCtx ctx) = true := by
+  unfold variantBranch
+  generalize variantSubst T k c.args args = θ
+  have hqs : q.subst θ = q := GTermPattern.subst_eq_self_of q fun m hm => by simp [hq] at hm
+  refine FormulaMoves.progresses_case (k := Constraint.eqTerm a q) ?_ rfl hnot
+  simp only [List.mem_append, List.mem_map, List.mem_filter]
+  refine .inl (.inl (.inl ⟨(a, q), ⟨?_, ?_⟩, rfl⟩))
+  · rw [List.zip_map_right]
+    exact List.mem_map.mpr ⟨(a, q), haq, by simp [hqs]⟩
+  · simpa using hne
 
 /-- **The split of a side `s` of an equation `s = o` by its variants is no move** (`variants s o`):
 where `s` is an application of a symbol with a table `V`, that no irreducible pattern of the leaf
 denotes (`irreducibleCover`), and that the path has not split against `o`
 (`Memo.variantSplit`), a case of `V` that the arguments do not prune names nothing new
-(`variantCaseNews`).  Not `exp(?0, ~1)` against `exp('g', ~2)` in a leaf that marks neither. -/
+(`variantCaseNews`), and each equation it asks of an argument with a pattern of no metavariable
+the leaf has already.  Not `exp(?0, ~1)` against `exp('g', ~2)` in a leaf that marks neither, nor
+`exp(?0, ?1·?2)` against it in a leaf without `?1·?2 = one`. -/
 @[expose] def VariantSideLeft (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : Memo Sig)
     (s o : Sig.GTermPattern) : Prop :=
   ∀ f as V, s = .func f as → variantsOf registry.theory f as.length = some V →
@@ -207,7 +236,9 @@ denotes (`irreducibleCover`), and that the path has not split against `o`
     ∃ c ∈ V.cases, variantPruned registry.theory
         (closeUnderDefs (ctxDefs registry.theory ctx) ((ctxDefs registry.theory ctx).length + 1)
           (atomMetas ctx)) as c = false ∧
-      variantCaseNews registry.theory f as c = false
+      variantCaseNews registry.theory f as c = false ∧
+      ∀ a q, (a, q) ∈ as.zip c.args → q.metas = [] → a ≠ q →
+        (Constraint.eqTerm a q).toNormal registry.theory ∈ readCtx ctx
 
 /-- **The search accepts the split of an equation `l = r` of the context by the variants of its
 side `l`** (`variants l r`), where the definitions resolve `l` to `f(args)`, whose symbol has the
@@ -255,8 +286,9 @@ variants is no move** (`VariantSideLeft`): the side resolves to itself, so its a
 metavariables have no definition; where no irreducible pattern of the leaf denotes it, the leaf
 does not mark it irreducible; so the search proposes the split
 (`variants_mem_variantEquationMoves`) where the path has not split it, and accepts it where every
-case that the arguments do not prune names something new (`progresses_variantCase`,
-`searchAccept_variantsSide`). -/
+case that the arguments do not prune names something new (`progresses_variantCase`) or asks an
+equation of an argument with a pattern of no metavariable that the leaf lacks
+(`progresses_variantClosedArg`, `searchAccept_variantsSide`). -/
 theorem variantSideLeft_of_noMove {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
     {ctx : Ctx Sig} {memo : Memo Sig} {next : Supply}
     (hm : acceptedMoves registry D ctx memo next = [])
@@ -292,11 +324,19 @@ theorem variantSideLeft_of_noMove {registry : GRuleRegistry Sig} {D : CriteriaDa
   have hmv : Reduction.variants s o ∈ variantEquationMoves registry ctx memo :=
     variants_mem_variantEquationMoves hpair (by rw [← hdefs]; exact hne) hsr' (by rw [hV]; rfl)
       hcov' hmemo (dataChecked_variants hpass.1 hpass.2)
-  -- and accepts it where every case names something new
+  -- and accepts it where every case names something new or asks an equation the leaf lacks
   by_contra hno
-  simp only [not_exists, not_and, Bool.not_eq_false] at hno
   obtain ⟨_, hacc⟩ := searchAccept_variantsSide (D := D) (next := next) hpair hsr' hV
-    fun c hc hpr k hk has => progresses_variantCase hb hk has hund hnew (hno c hc hpr)
+    fun c hc hpr k hk has => by
+      cases hn : variantCaseNews registry.theory f as c with
+      | true => exact progresses_variantCase hb hk has hund hnew hn
+      | false =>
+          have hall : ¬ ∀ a q, (a, q) ∈ as.zip c.args → q.metas = [] → a ≠ q →
+              (Constraint.eqTerm a q).toNormal registry.theory ∈ readCtx ctx :=
+            fun hall => hno ⟨c, hc, hpr, hn, hall⟩
+          simp only [Classical.not_forall] at hall
+          obtain ⟨a, q, haq, hq, hne, hnot⟩ := hall
+          exact progresses_variantClosedArg haq hq hne hnot
   exact acceptedMoves_ne_nil_of_variantEquation hmv hacc hm
 
 end Tamalean.Core.Refutation.Search

@@ -2239,7 +2239,7 @@ moves in a group answer (`GroupLeft`, `groupLeft_of_step`, `groupLeft_of_occurs`
 where the split of a side by its variants is a move (`VariantSideLeft`,
 `variantSideLeft_of_noMove`): a side that is an application of a symbol with a table, that no
 irreducible pattern of the leaf denotes and that the path has not split, where each case of the
-table that the arguments do not prune names something new.
+table that the arguments do not prune names something new or asks an equation the leaf lacks.
 
 * **`step`**: an equation of the leaf that fails, between sides the definitions leave alone, that
   the checker does not decompose, whose heads do not clash, with a side at a head in `B`: over
@@ -2262,9 +2262,11 @@ table that the arguments do not prune names something new.
   splits `pk(?0)` and `pk(?1)`.  No smaller equation of the leaf fails (`SmallerFails`): the
   proof answers the smallest one first.  The split of each side by its variants is no move
   (`VariantSideLeft`): no longer `exp(?0, ~1) = exp('g', ~2)` with neither side marked, where the
-  case that needs `~1` to be `one` is pruned and every other case names something new; still
-  `exp(?0, ?1·?2) = exp('g', ~2)`, where the case whose exponent is `one` asks `?1·?2 = one`,
-  which names nothing new (`variantCaseNews`), and a side the path split already.
+  case that needs `~1` to be `one` is pruned and every other case names something new, nor
+  `exp(?0, ?1·?2) = exp('g', ~2)`, where the case whose exponent is `one` names nothing new
+  (`variantCaseNews`) but asks `?1·?2 = one`, which the leaf lacks
+  (`progresses_variantClosedArg`); still where the leaf has `?1·?2 = one` already, and a side the
+  path split already.
 * **`occurs`**: the equation of a metavariable with a term at a head in `B` that has the
   metavariable inside, not below argument-wise heads and applications the leaf marks irreducible
   only, so the occurs check does not close it; no longer `?0 = exp('g', ?0)` with
@@ -2343,16 +2345,18 @@ left.  Each case is one of these failing:
   the leaf has every equation of the equal case, one of which then fails and is smaller
   (`appsSettled_of_noMove`: `pk(?0)·?2·?2 = pk(?1)`); nor a side that is an application with a
   table that no irreducible pattern of the leaf denotes and the path has not split, whose split by
-  its variants is a move where each case the arguments do not prune names something new
+  its variants is a move where each case the arguments do not prune names something new or asks
+  an equation of an argument with a pattern of no metavariable that the leaf lacks
   (`VariantSideLeft`, `variantSideLeft_of_noMove`: `exp(?0, ~1) = exp('g', ~2)`, neither
-  marked).  What stays at `exp`: an application the leaf marks irreducible against a side
+  marked, and `exp(?0, ?1·?2) = exp('g', ~2)`, whose case with the exponent `one` asks
+  `?1·?2 = one`).  What stays at `exp`: an application the leaf marks irreducible against a side
   `MarkedSide` does not read, a side the path split already, and a case that names nothing new
-  (`exp(?0, ?1·?2)`, whose case with the exponent `one` asks `?1·?2 = one`).  What stays at a
-  group's heads: no
-  unsorted metavariable of coefficient `±1`, no linear move, counts that do not refute the
-  equation; two atoms that the path split already and the leaf neither equates nor keeps apart;
-  and at an occurs check, two applications as above where the leaf fails a smaller equation; no
-  longer an occurs check whose root is a move (`?0 = inv(?0)`, whose root is `?0 = one`).
+  and whose equations the leaf has already (`exp(?0, ?1·?2)` with `?1·?2 = one` in the leaf).
+  What stays at a group's heads: no unsorted metavariable of coefficient `±1`, no linear move,
+  counts that do not refute the equation; two atoms that the path split already and the leaf
+  neither equates nor keeps apart; and at an occurs check, two applications as above where the
+  leaf fails a smaller equation; no longer an occurs check whose root is a move
+  (`?0 = inv(?0)`, whose root is `?0 = one`).
 * **`ground`**: a case the moves and closers at the ground heads leave (`GroundResidual`): a side
   the path split already, or a metavariable inside a term at none of the base's heads that the
   search does not split, below a head that is neither argument-wise nor an application the leaf
@@ -2477,9 +2481,11 @@ structure CarrierGaps (registry : GRuleRegistry Sig) : Prop where
     (`?0·?0 = ~1·~1`, `?0 = inv(?0)`), or splits two applications of one symbol into equal or
     apart where the leaf fails no smaller equation (`pk(?0)·?2·?2 = pk(?1)`), nor a side with a
     table that no irreducible pattern denotes, whose split by its variants is a move where each
-    case names something new (`VariantSideLeft`: `exp(?0, ~1) = exp('g', ~2)`, neither marked);
-    still where the path split two atoms or the side already, and at a case of the table that
-    names nothing new (`exp(?0, ?1·?2)`, whose exponent may be `one`); a carrier whose
+    case names something new or asks an equation the leaf lacks (`VariantSideLeft`:
+    `exp(?0, ~1) = exp('g', ~2)`, neither marked, and `exp(?0, ?1·?2) = exp('g', ~2)`, whose
+    case with the exponent `one` asks `?1·?2 = one`); still where the path split two atoms or the
+    side already, and at a case of the table that names nothing new and whose equations the leaf
+    has already (`exp(?0, ?1·?2)` with `?1·?2 = one` in the leaf); a carrier whose
     normalization makes a pattern without destructors larger has no description, and every
     equation is here;
   * `ground`: a case the moves and closers at the ground heads leave (`GroundResidual`): a side
@@ -2502,12 +2508,11 @@ structure CarrierGaps (registry : GRuleRegistry Sig) : Prop where
     (`CoveredModulo.substitutedResidual`).
   Over a carrier argument-wise at every constructor the field is proved
   (`movesAt_equation_of_argwise`).  Discharged by progress at Diffie–Hellman's heads (the split
-  of an exponentiation at a case of its table that names nothing new, the splits of two atoms of
-  a group
-  equation that are applications), the linear moves in a group that is not torsion-free or where
-  a coefficient does not divide another, a path invariant for the splits at the ground heads with
-  the occurs check below the heads the leaf does not mark irreducible, and the moves at the
-  residual cases of the normal-form conditions. -/
+  of an exponentiation at a case of its table that names nothing new and whose equations the
+  leaf has, the splits of two atoms of a group equation that are applications), the linear moves
+  in a group that is not torsion-free or where a coefficient does not divide another, a path
+  invariant for the splits at the ground heads with the occurs check below the heads the leaf
+  does not mark irreducible, and the moves at the residual cases of the normal-form conditions. -/
   equation : ∀ {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig}
     {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
     {F : DeductionOrder.FreshRequirements registry R.deduction.deduction},
