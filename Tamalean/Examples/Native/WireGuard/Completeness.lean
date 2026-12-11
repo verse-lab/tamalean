@@ -1,8 +1,8 @@
 module
 
-public import Tamalean.Examples.Native.WireGuard.Sources
+public import Tamalean.Examples.Native.WireGuard.Lemmas
 public import Tamalean.Core.Search.CompletenessInduction
-meta import Tamalean.Examples.Native.WireGuard.Sources
+meta import Tamalean.Examples.Native.WireGuard.Lemmas
 meta import Tamalean.Core.Search.CompletenessInduction
 
 /-!
@@ -18,12 +18,14 @@ the ground equation's heads read of the carrier (`groundHeads`), so that the gap
 names only those at Diffie–Hellman's heads and the cases the ground heads leave
 (`equationResidual_cases`), shows that on its data the
 realization of a solved leaf is no assumption (`not_realizedResidual`), and applies the statements to
-the lemmas `certify` proves with no lemma seeded: `certify_proves_lemma` to `first_message_exec`,
+every lemma of the file: `certify_proves_lemma` to `first_message_exec`,
 `certify_never_stuck_cases` to the step cases of `sources`, `loop_induction_resp` and
-`loop_induction_init`, and `certify_proves_lemma_cases` to the two loop lemmas (`sources`, a lemma
-about `KU`, is not stated against the full attacker), each with every other hypothesis decided by
-the kernel or one of the model's declarations.  `auth_resp`, `auth_init` and `forward_secrecy`,
-which `certify` proves with the two loop lemmas seeded, are not stated here yet.
+`loop_induction_init`, `certify_proves_lemma_cases` to the two loop lemmas (`sources`, a lemma
+about `KU`, is not stated against the full attacker), and `certify_proves_lemma` to `auth_resp`,
+`auth_init` and `forward_secrecy` with the two loop lemmas seeded, as `certify` proves them.  Each
+statement has every other hypothesis decided by the kernel or proved from the model's
+declarations; for the three security lemmas, the loop lemmas hold by their theorems
+(`loopsHold`), which compiled code checks.
 
 **The data.**  The statements are about the search with the built-in criteria and the entries of
 the model's raw source table that are in the scope (`scopeTable`: all 14 of its entries, those of
@@ -33,6 +35,13 @@ table refined by `sources` that are in the scope (`refinedScopeTable`: all 14, e
 `sources`); each followed by the model's table of premise goals, whose 27 entries the scope admits
 as premise sources (`registry_premiseTableScope`, `GraphScope.ofTables`).  `certify` runs the proofs
 of `Lemmas.lean` with the whole refined table and the table of premise goals.
+
+**The seeded lemmas.**  `certify` searches for `auth_resp`, `auth_init` and `forward_secrecy`
+from the lemma's seed with the two loop lemmas in front of it (`Seed.certifySeed`).  The seed's part
+of the scope (`SeedScope`) reads that whole context, so the kernel decides its checks on the loop
+lemmas' formulas too: each is a conjunction of two universals guarded by an action, whose
+existential is guarded by an action.  The statements take the loop lemmas' certificates
+(`ReusableLemma.Holds`) from `loop_induction_resp` and `loop_induction_init`.
 
 **`sources`.**  Its step cases negate `Ex #k. KU(x) @ #k & #k < #i`, a universal guarded by `KU`,
 which the seed's part of the scope admits (`SeedScope.guarded`); the kernel decides each of their
@@ -1216,8 +1225,8 @@ example : (sourcesFormula.restricted []).bridgeableB = false ∧
 
 /-! ## After `sources`: the table refined by it
 
-`certify` proves `loop_induction_resp`, `loop_induction_init`, `first_message_exec`, `auth_resp`
-and `auth_init` after the line `source_table with [sources]` (`Sources.lean`), with the table
+`certify` proves `loop_induction_resp`, `loop_induction_init`, `first_message_exec`, `auth_resp`,
+`auth_init` and `forward_secrecy` after the line `source_table with [sources]` (`Sources.lean`), with the table
 refined by `sources` and the table of premise goals as its graph sources. All fourteen of the
 refined table's entries are in the scope (`SourceEntry.scopeB`), each seeded with `sources`, which
 holds on the traces the criteria keep by the table's certificate (`SeedsCertified.ofChecked`). The
@@ -1350,5 +1359,89 @@ example (gaps : CarrierGaps registry) (H : Ctx protocolSig → List (NNFFormula 
       (by decide +kernel))
     refinedSourcesCertified (by decide +kernel) (by simp)
     (heuristic := oracle) (hypotheses := H) fuel "" true "attack" []
+
+/-! ## The security lemmas, with the two loop lemmas seeded
+
+`certify` proves `auth_resp`, `auth_init` and `forward_secrecy` with the refined table and the two
+loop lemmas seeded, as Tamarin reuses its `[reuse]` lemmas (`Lemmas.lean`: `certify 36 with
+[loopResp, loopInit] ranked_by oracle`, and the fuel 46 for `forward_secrecy`).  So each search
+starts from the lemma's seed with the two loop lemmas in front of it (`Seed.certifySeed`), and the
+seed's part of the scope reads that context, the loop lemmas' formulas included: the kernel decides
+its checks on it.  The loop lemmas hold on every valid trace by their theorems, which compiled
+code checks (`loopsHold`). -/
+
+/-- The lemmas `certify` seeds into the searches of the security lemmas: `loop_induction_resp` and
+`loop_induction_init`, in that order. -/
+abbrev loops : List (ReusableLemma registry) := [Proofs.loopResp, Proofs.loopInit]
+
+/-- **The two loop lemmas hold on every valid trace** (`ReusableLemma.Holds`): each is proved
+against the full attacker (`Proofs.loop_induction_resp`, `Proofs.loop_induction_init`), so it
+holds against the registry's attacker, where `certify` seeds it
+(`ReusableLemma.ofFullAttacker_holds`). -/
+theorem loopsHold : ∀ L ∈ loops, L.Holds := by
+  intro L hL
+  simp only [loops, List.mem_cons, List.not_mem_nil, or_false] at hL
+  rcases hL with rfl | rfl
+  · exact ReusableLemma.ofFullAttacker_holds _ (by decide +kernel)
+  · exact ReusableLemma.ofFullAttacker_holds _ (by decide +kernel)
+
+/-- **A lemma whose formula passes the kernel's four checks, with the two loop lemmas seeded, is a
+lemma of the scope with the refined table** (`LemmaScope`), modulo the carrier's gaps.  The seed's
+check (`Ctx.seedScopeB`) is on the context `certify` searches from, the loop lemmas' formulas in
+it. -/
+theorem loopsLemmaScope (gaps : CarrierGaps registry) (φ : TraceFormula protocolSig)
+    (hclosed : (φ.toNNF true).closed = true)
+    (hseed : ((Seed.certifySeed φ loops).toNormal registry.theory).seedScopeB registry.theory =
+      true)
+    (hneg : TraceEval.decidesB registry.theory (φ.toNNF false) = true)
+    (hguarded : φ.guardedB = true) :
+    LemmaScope registry Dr φ loops [registryPairingHead] registryDeductionOrder
+      registryDeductionFresh where
+  model := refinedModelScope gaps
+  carrier := carrierCertificate gaps
+  criteria := refinedCriteriaScope
+  closed := hclosed
+  seed := hseed
+  negationDecided := hneg
+  guarded := hguarded
+  sourcesCertified := refinedSourcesCertified
+
+/-- The formula of `lemma auth_resp`. -/
+abbrev authRespFormula : TraceFormula protocolSig :=
+  holdsFormula _ (P := Lemmas.auth_resp) rfl
+
+/-- The formula of `lemma auth_init`. -/
+abbrev authInitFormula : TraceFormula protocolSig :=
+  holdsFormula _ (P := Lemmas.auth_init) rfl
+
+/-- The formula of `lemma forward_secrecy`. -/
+abbrev forwardSecrecyFormula : TraceFormula protocolSig :=
+  holdsFormula _ (P := Lemmas.forward_secrecy) rfl
+
+/-- **`certify`, ranked by WireGuard's oracle, with the entries of the refined table in the scope
+and the two loop lemmas seeded, proves `auth_resp` against the full attacker, reports a trace that
+violates it, or runs out of fuel**, whatever the fuel, modulo the carrier's gaps
+(`certify_proves_lemma`): no other hypothesis is left but the kernel's decisions, the model's
+declarations and the loop lemmas' theorems. -/
+example (gaps : CarrierGaps registry) (fuel : Nat) :=
+  certify_proves_lemma registry_mergeFacts
+    (loopsLemmaScope gaps authRespFormula (by decide +kernel) (by decide +kernel)
+      (by decide +kernel) (by decide +kernel))
+    (by decide +kernel) loopsHold (heuristic := oracle) fuel "" true "attack" []
+
+/-- **The same for `auth_init`.** -/
+example (gaps : CarrierGaps registry) (fuel : Nat) :=
+  certify_proves_lemma registry_mergeFacts
+    (loopsLemmaScope gaps authInitFormula (by decide +kernel) (by decide +kernel)
+      (by decide +kernel) (by decide +kernel))
+    (by decide +kernel) loopsHold (heuristic := oracle) fuel "" true "attack" []
+
+/-- **The same for `forward_secrecy`**, whose `K(m)` is the attacker's knowledge, as the full
+attacker states it. -/
+example (gaps : CarrierGaps registry) (fuel : Nat) :=
+  certify_proves_lemma registry_mergeFacts
+    (loopsLemmaScope gaps forwardSecrecyFormula (by decide +kernel) (by decide +kernel)
+      (by decide +kernel) (by decide +kernel))
+    (by decide +kernel) loopsHold (heuristic := oracle) fuel "" true "attack" []
 
 end Tamalean.Examples.Native.WireGuard.Completeness
