@@ -4,9 +4,9 @@ public import Tamalean.Examples.DHModule.Sources
 meta import Tamalean.Examples.DHModule.Sources
 
 /-!
-# Agreement for the initiator, over every trace
+# Agreement, over every trace
 
-`ni_agreement_init` and `i_agreement_init` of `dh.spthy`, over the module of group elements over
+The four agreement lemmas of `dh.spthy`, for the initiator and for the responder, over the module of group elements over
 the ring of exponents, against the registry's attacker, over every trace and modulo every equation
 of the model, proved by `certify_all_traces` with the sources of `Sources.lean` and no redundancy
 criteria.
@@ -32,6 +32,13 @@ until the fuel runs out.
 
 `i_agreement_init` takes the same path, and a second commit on the same key besides; its plan has
 776 nodes and 258 leaves.
+
+The responder's lemmas take the same path with the roles swapped: Bob's commit goes back to the
+signature on a message of Alice's format he received, which the source of `sign` splits into
+Alice's output, whose `Running` agrees with Bob's commit modulo the module, Bob's own output, of
+the other format, and the attacker's construction, which needs Alice's key, whose one way out is
+`Corrupt_Ltk`'s output.  The plan for `ni_agreement_resp` has 72 nodes and 24 leaves, the one for
+`i_agreement_resp` 816 nodes and 258 leaves.
 -/
 
 @[expose] public section
@@ -72,6 +79,23 @@ end HeadSourcesOnly
 theorem i_agreement_init : Lemmas.i_agreement_init := by
   certify_all_traces
 
+/-- **`lemma ni_agreement_resp`, over every trace, modulo the module and the model's equations**:
+
+    All A B x #i. Commit('R', 'I', <A, B, x>)@i
+      ==> (Ex #j. Running('R', 'I', <A, B, x>)@j) | (Ex #k. Corrupt(A)@k) | (Ex #l. Corrupt(B)@l)
+-/
+theorem ni_agreement_resp : Lemmas.ni_agreement_resp := by
+  certify_all_traces
+
+/-- **`lemma i_agreement_resp`, over every trace, modulo the module and the model's equations**:
+
+    All A B x #i. Commit('R', 'I', <A, B, x>)@i
+      ==> ((Ex #j. Running('R', 'I', <A, B, x>)@j) & (All #ii. Commit('R', 'I', <A, B, x>)@ii ==> #i = #ii))
+        | (Ex #k. Corrupt(A)@k) | (Ex #l. Corrupt(B)@l)
+-/
+theorem i_agreement_resp : Lemmas.i_agreement_resp := by
+  certify_all_traces
+
 /-- info: 'Tamalean.Examples.DHModule.Agreement.ni_agreement_init' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms ni_agreement_init
@@ -79,5 +103,13 @@ theorem i_agreement_init : Lemmas.i_agreement_init := by
 /-- info: 'Tamalean.Examples.DHModule.Agreement.i_agreement_init' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms i_agreement_init
+
+/-- info: 'Tamalean.Examples.DHModule.Agreement.ni_agreement_resp' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms ni_agreement_resp
+
+/-- info: 'Tamalean.Examples.DHModule.Agreement.i_agreement_resp' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms i_agreement_resp
 
 end Tamalean.Examples.DHModule.Agreement
