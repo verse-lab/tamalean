@@ -27,14 +27,12 @@ the gaps that it reaches are WireGuard's:
   (`equationResidual_cases`), though no longer between two exponentiations the leaf marks
   irreducible, nor between a marked exponentiation and a pair, nor one in the exponents that the
   search solves for a metavariable (`?0·~1 = ~2`, `?0 = ?0·?0`), that has a root
-  (`?0·?0 = ~1·~1`), that the counting closers refute (`?0·?0 = ~1`), where the search splits a
-  sorted metavariable and a name of its sort (`?0·?0·?2 = ~1` with `?2` sorted fresh), or where
-  it splits two public keys (`pk(?0)·?2·?2 = pk(?1)`) (below);
-  `ground`, the
-  cases the moves and closers at `verify` and `true`
-  leave (`GroundResidual`), among them `?0 = <?1, inv(?0)>`, though no longer
-  `?0 = <?1, exp(?0, ?3)>` (below); `sorted` and `coveredModulo`, through the residual cases of
-  `sort`;
+  (`?0·?0 = ~1·~1`, `?0 = inv(?0)`), that the counting closers refute (`?0·?0 = ~1`), where the
+  search splits a sorted metavariable and a name of its sort (`?0·?0·?2 = ~1` with `?2` sorted
+  fresh), or where it splits two public keys (`pk(?0)·?2·?2 = pk(?1)`) (below); `ground`, the
+  cases the moves and closers at `verify` and `true` leave (`GroundResidual`), among them
+  `?0 = <?1, inv(?0)>`, though no longer `?0 = <?1, exp(?0, ?3)>` (below); `sorted` and
+  `coveredModulo`, through the residual cases of `sort`;
 * `sort`: a sorted metavariable defined by a group term the search does not solve
   (`GroupUnsolved`: `coefficients`, only where the search has no linear move on the equation,
   since the exponents' group is torsion-free, below); not `arity` nor `otherHead`, which the
@@ -414,6 +412,49 @@ example : acceptedMoves registry {} selfLeaf {} ≠ [] := by
   have hs : (groupSolveMove? registry selfLeaf (Supply.ofCtx selfLeaf)).isSome = true := by
     decide +kernel
   rw [groupSolveMove?_eq_none_of_rankedMoves h] at hs
+  cases hs
+
+/-- The pattern `inv(?0)`. -/
+def inv0 : protocolSig.GTermPattern :=
+  .func .inv [.metaVar ⟨0⟩]
+
+/-- The context with `?0 = inv(?0)`. -/
+def invLeaf : Ctx protocolSig :=
+  [.eqTerm (.metaVar ⟨0⟩) inv0]
+
+/-- **Nor is a metavariable whose term in the group has it inside, where the search's linear move
+is a root** (`BaseEquation.occurs`): in `?0 = inv(?0)`, `?0` is below `inv`, at which the carrier
+is not argument-wise, so the occurs check does not fire; `?0` has coefficient `2` in
+`?0·inv(?0)⁻¹`, so the search solves for no metavariable, and the gap named the equation before.
+But the exponents' group is torsion-free, and the search has the root `?0 = one` (`linearMove`),
+whose case replaces the equation by another, since `one` does not mention `?0`
+(`not_mem_metas_of_linearMove_root`). -/
+example : occursPairIn registry.theory.argwise
+      ((irreducibleApps (readCtx invLeaf)).map (resolvedIn registry invLeaf)) (.metaVar ⟨0⟩)
+      inv0 = false ∧
+    equated registry (ctxDefs registry.theory (readCtx invLeaf))
+      ((ctxDefs registry.theory (readCtx invLeaf)).length + 1) (.metaVar ⟨0⟩) inv0 = false ∧
+    resolvedIn registry invLeaf (.metaVar ⟨0⟩) = .metaVar ⟨0⟩ ∧
+    resolvedIn registry invLeaf inv0 = inv0 ∧
+    leafCloses registry invLeaf = false ∧
+    groupSolutions registry.theory (groupSorted registry invLeaf) exponents (.metaVar ⟨0⟩) inv0 =
+      [] ∧
+    ¬ GroupLeft registry invLeaf {} (.metaVar ⟨0⟩) inv0 := by
+  refine ⟨by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel,
+    by decide +kernel, by decide +kernel, fun h => ?_⟩
+  have := (h.2.2.2 exponents (by rw [groups_eq]; exact List.mem_singleton_self _)
+    (by decide +kernel) (by decide +kernel) (fun i hi => by cases hi; decide +kernel)).2
+    (by decide +kernel)
+  revert this
+  decide +kernel
+
+/-- **So the leaf has a move**: the root, among the linear moves and namings (`nameTermMove?`). -/
+example : acceptedMoves registry {} invLeaf {} ≠ [] := by
+  intro h
+  rw [AttackerMoves.acceptedMoves_eq_rankedMoves] at h
+  have hs : (nameTermMove? registry invLeaf (Supply.ofCtx invLeaf)).isSome = true := by
+    decide +kernel
+  rw [nameTermMove?_eq_none_of_rankedMoves h] at hs
   cases hs
 
 /-- The context with `?0·?0 = ~1`. -/
