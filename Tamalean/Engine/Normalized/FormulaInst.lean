@@ -1,6 +1,6 @@
 module
 
-import Tamalean.Engine.Normalized.Registry
+import Tamalean.Engine.Normalized.Carrier
 public import Tamalean.Engine.Syntax.Formula
 import Tamalean.Engine.Normalized.DestructorFree
 
