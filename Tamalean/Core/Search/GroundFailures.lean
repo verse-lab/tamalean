@@ -202,7 +202,8 @@ theorem groundEquation_of_failure {registry : GRuleRegistry Sig} {D : CriteriaDa
   exact groundEquation_of_noMove hG hm hopen hsh hnorm hb
     (fun _ _ hp hne' => resolved_of_eager he (sortsClosed_of_ground hG hsh hbaseSort) hopen hm hp
       hne')
-    hbase hbaseOccurs hground hcovered _ a b hab hne le_rfl
+    hbase (fun m R h₁ h₂ h₃ h₄ h₅ h₆ h₇ _ => hbaseOccurs m R h₁ h₂ h₃ h₄ h₅ h₆ h₇) hground
+    hcovered _ a b hab hne le_rfl
 
 /-- **Over a base without heads of its own, an equation failure at a leaf without a move is a
 residual case** (`groundEquation_of_failure`, whose hooks at the base's heads are vacuous), or a

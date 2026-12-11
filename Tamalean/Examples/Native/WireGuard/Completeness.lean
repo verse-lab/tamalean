@@ -291,8 +291,8 @@ At `exp`, an equation with a side that no irreducible pattern denotes is no resi
 each case of the side's table that the arguments do not prune names something new or asks an
 equation the leaf lacks, as the split of the side by its variants is then a move
 (`VariantSideLeft`; `exp(?0, ~1) = exp('g', ~2)` and `exp(?0, ?1·?2) = exp('g', ~2)`, below);
-nor, except at an occurs check, one whose table has such a case whose equations the leaf has
-already, which then fail and are smaller (`exp(?0, ?1·?2)` with `?1·?2 = one`): every argument
+nor one whose table has such a case whose equations the leaf has already, which then fail and
+are smaller (`exp(?0, ?1·?2)` with `?1·?2 = one`): every argument
 pattern of the tables without a metavariable is a constant in open normal form
 (`tablesClosedArgs`, `variantSideKept_closedArgs`, below). -/
 

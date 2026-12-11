@@ -879,9 +879,9 @@ theorem normNodeTerm_fresh (T : GTheory Sig) (k : Nat) :
 well-formed context without destructors, where every equation that fails is between sides the
 definitions leave alone (`hres`, which the search's substitution of definitions gives,
 `resolved_of_eager`): an equation the checker does not decompose whose heads do not clash and one
-of whose sides has a head the carrier does not normalize argument-wise (`hstep`, which may read the
-same conclusion for every smaller equation), or the equation of a metavariable with a term that
-has it inside, not below argument-wise heads only (`hoccurs`).  Each kind answers with `Res`.  By
+of whose sides has a head the carrier does not normalize argument-wise (`hstep`), or the equation
+of a metavariable with a term that has it inside, not below argument-wise heads only (`hoccurs`).
+Each kind answers with `Res`, and may read the same conclusion for every smaller equation.  By
 induction on the size of the two sides after the definitions: the decomposition of an equation that
 fails, which the search proposes, adds nothing the leaf lacks, so the leaf has the equations of
 the arguments, one of which fails, and is smaller; of a metavariable's equation, the leaf has the
@@ -926,7 +926,12 @@ theorem equation_of_noMove {registry : GRuleRegistry Sig}
       equated registry (ctxDefs registry.theory (readCtx ctx))
         ((ctxDefs registry.theory (readCtx ctx)).length + 1) (.metaVar m) R = false →
       resolvedIn registry ctx (.metaVar m) = .metaVar m → resolvedIn registry ctx R = R →
-      R ≠ .metaVar m → occursPair registry.theory.argwise (.metaVar m) R = false → Res) :
+      R ≠ .metaVar m → occursPair registry.theory.argwise (.metaVar m) R = false →
+      (∀ p q, Constraint.eqTerm p q ∈ readCtx ctx →
+        equated registry (ctxDefs registry.theory (readCtx ctx))
+          ((ctxDefs registry.theory (readCtx ctx)).length + 1) p q = false →
+        sizeOf (resolvedIn registry ctx p) + sizeOf (resolvedIn registry ctx q) <
+          sizeOf (GTermPattern.metaVar m : Sig.GTermPattern) + sizeOf R → Res) → Res) :
     ∀ n p q, Constraint.eqTerm p q ∈ readCtx ctx →
       equated registry (ctxDefs registry.theory (readCtx ctx))
         ((ctxDefs registry.theory (readCtx ctx)).length + 1) p q = false →
@@ -1069,25 +1074,37 @@ theorem equation_of_noMove {registry : GRuleRegistry Sig}
       exact this
     -- the leaf has the equation as the checker writes it: of `?m`, which the engine reads as
     -- itself, with a side that fails as the resolved one does
-    obtain ⟨R, hin, heqR⟩ : ∃ R, Constraint.eqTerm (.metaVar m) R ∈ readCtx ctx ∧
+    obtain ⟨R, hin, heqR, hRs⟩ : ∃ R, Constraint.eqTerm (.metaVar m) R ∈ readCtx ctx ∧
         equated registry (ctxDefs registry.theory (readCtx ctx))
-          ((ctxDefs registry.theory (readCtx ctx)).length + 1) (.metaVar m) R = false := by
+          ((ctxDefs registry.theory (readCtx ctx)).length + 1) (.metaVar m) R = false ∧
+        sizeOf (resolvedIn registry ctx R) ≤
+          sizeOf (resolvedIn registry ctx (resolvedIn registry ctx q)) := by
       have hin := hall _ (List.mem_singleton_self _)
       rcases Constraint.toNormal_eqTerm registry.theory (.metaVar m) (resolvedIn registry ctx q)
         with e | e
       · rw [e] at hin
-        exact ⟨_, hin, heq⟩
+        exact ⟨_, hin, heq, Nat.le_refl _⟩
       · have he := equated_of_toNormal_eqTerm registry (ctxDefs registry.theory (readCtx ctx))
           ((ctxDefs registry.theory (readCtx ctx)).length + 1) e
         rw [e, normNodeTerm_metaVar] at hin
         rw [normNodeTerm_metaVar] at he
-        exact ⟨_, hin, he.trans heq⟩
+        refine ⟨_, hin, he.trans heq, ?_⟩
+        simp only [resolvedIn]
+        rw [resolveN_eq_subst _ _ (normNodeTerm registry.theory _),
+          resolveN_eq_subst _ _ (resolveN _ _ q)]
+        exact hsize _ _ (hrsc q (hsc hp).2)
     obtain ⟨hmr, hRr⟩ := hres _ _ hin heqR
     have hR : R ≠ .metaVar m := fun h => by
       rw [h, equated_of_resolvedIn rfl] at heqR
       cases heqR
+    -- the equation of `?m` is no larger than the one the induction is at
+    have hbound : sizeOf (GTermPattern.metaVar m : Sig.GTermPattern) + sizeOf R ≤ n := by
+      rw [hRr, hfix] at hRs
+      rw [hpm] at hn
+      omega
     cases ho : occursPair registry.theory.argwise (.metaVar m) R
-    · exact hoccurs m _ (.inl hin) heqR hmr hRr hR ho
+    · exact hoccurs m _ (.inl hin) heqR hmr hRr hR ho fun p' q' h₁ h₂ h₃ =>
+        ih _ (by omega) p' q' h₁ h₂ le_rfl
     · rw [leafCloses_of_occursPair hin (.inl ⟨m, rfl⟩) hmr hRr ho] at hlc
       cases hlc
   · have hr := decomposeTermEq_mem_completionMoves (memo := memo) hp hne
@@ -1102,27 +1119,39 @@ theorem equation_of_noMove {registry : GRuleRegistry Sig}
       simp only [resolvedIn] at hqm
       rw [hqm, hne, equated_comm] at this
       exact this
-    obtain ⟨R, hin, heqR⟩ : ∃ R, Constraint.eqTerm R (.metaVar m) ∈ readCtx ctx ∧
+    obtain ⟨R, hin, heqR, hRs⟩ : ∃ R, Constraint.eqTerm R (.metaVar m) ∈ readCtx ctx ∧
         equated registry (ctxDefs registry.theory (readCtx ctx))
-          ((ctxDefs registry.theory (readCtx ctx)).length + 1) (.metaVar m) R = false := by
+          ((ctxDefs registry.theory (readCtx ctx)).length + 1) (.metaVar m) R = false ∧
+        sizeOf (resolvedIn registry ctx R) ≤
+          sizeOf (resolvedIn registry ctx (resolvedIn registry ctx p)) := by
       have hin := hall _ (List.mem_singleton_self _)
       rcases Constraint.toNormal_eqTerm registry.theory (resolvedIn registry ctx p) (.metaVar m)
         with e | e
       · rw [e] at hin
-        exact ⟨_, hin, heq⟩
+        exact ⟨_, hin, heq, Nat.le_refl _⟩
       · have he := equated_of_toNormal_eqTerm registry (ctxDefs registry.theory (readCtx ctx))
           ((ctxDefs registry.theory (readCtx ctx)).length + 1) e
         rw [e, normNodeTerm_metaVar] at hin
         rw [normNodeTerm_metaVar] at he
-        refine ⟨_, hin, ?_⟩
-        rw [equated_comm, he, equated_comm]
-        exact heq
+        refine ⟨_, hin, ?_, ?_⟩
+        · rw [equated_comm, he, equated_comm]
+          exact heq
+        · simp only [resolvedIn]
+          rw [resolveN_eq_subst _ _ (normNodeTerm registry.theory _),
+            resolveN_eq_subst _ _ (resolveN _ _ p)]
+          exact hsize _ _ (hrsc p (hsc hp).1)
     obtain ⟨hRr, hmr⟩ := hres _ _ hin (by rw [equated_comm]; exact heqR)
     have hR : R ≠ .metaVar m := fun h => by
       rw [h, equated_of_resolvedIn rfl] at heqR
       cases heqR
+    -- the equation of `?m` is no larger than the one the induction is at
+    have hbound : sizeOf (GTermPattern.metaVar m : Sig.GTermPattern) + sizeOf R ≤ n := by
+      rw [hRr, hfix] at hRs
+      rw [hqm] at hn
+      omega
     cases ho : occursPair registry.theory.argwise (.metaVar m) R
-    · exact hoccurs m _ (.inr hin) heqR hmr hRr hR ho
+    · exact hoccurs m _ (.inr hin) heqR hmr hRr hR ho fun p' q' h₁ h₂ h₃ =>
+        ih _ (by omega) p' q' h₁ h₂ le_rfl
     · rw [← occursPair_metaVar_comm] at ho
       rw [leafCloses_of_occursPair hin (.inr ⟨m, rfl⟩) hRr hmr ho] at hlc
       cases hlc
@@ -1167,7 +1196,7 @@ theorem not_equation_of_noMove {registry : GRuleRegistry Sig}
     rw [GTermPattern.constructorOnly_func, Bool.and_eq_true] at hco
     rw [hargwise f (by simpa using hco.1)] at hf
     cases hf
-  · intro m R hin _ hm' hR hne ho
+  · intro m R hin _ hm' hR hne ho _
     rw [(occursPair_of_unread hargwise hsh hin hm' hR hne).1] at ho
     cases ho
 

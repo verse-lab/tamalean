@@ -1608,7 +1608,12 @@ theorem groundEquation_of_noMove {registry : GRuleRegistry Sig} {D : CriteriaDat
         ((ctxDefs registry.theory (readCtx ctx)).length + 1) (.metaVar m) R = false →
       resolvedIn registry ctx (.metaVar m) = .metaVar m → resolvedIn registry ctx R = R →
       R ≠ .metaVar m → occursPair registry.theory.argwise (.metaVar m) R = false →
-      (∃ f as, R = .func f as ∧ B f = true) → Res)
+      (∃ f as, R = .func f as ∧ B f = true) →
+      (∀ p q, Constraint.eqTerm p q ∈ readCtx ctx →
+        equated registry (ctxDefs registry.theory (readCtx ctx))
+          ((ctxDefs registry.theory (readCtx ctx)).length + 1) p q = false →
+        sizeOf (resolvedIn registry ctx p) + sizeOf (resolvedIn registry ctx q) <
+          sizeOf (GTermPattern.metaVar m : Sig.GTermPattern) + sizeOf R → Res) → Res)
     (hground : GroundResidual registry ctx memo → Res)
     (hcovered : ∀ s f is, CoveredModulo registry ctx s f is → Res) :
     ∀ n p q, Constraint.eqTerm p q ∈ readCtx ctx →
@@ -1624,9 +1629,9 @@ theorem groundEquation_of_noMove {registry : GRuleRegistry Sig} {D : CriteriaDat
         cases hf : B f
         · rfl
         · exact absurd ⟨f, as, h, hf⟩ hB)
-    (fun m R hin heq hmr hRr hne ho => by
+    (fun m R hin heq hmr hRr hne ho ih => by
       by_cases hB : ∃ f as, R = .func f as ∧ B f = true
-      · exact hbaseOccurs m R hin heq hmr hRr hne ho hB
+      · exact hbaseOccurs m R hin heq hmr hRr hne ho hB ih
       · refine groundOccurs hG hground hm hlc hsh hb m R hin heq hmr hRr hne fun f as h => ?_
         cases hf : B f
         · rfl

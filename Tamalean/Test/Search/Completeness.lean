@@ -2759,7 +2759,7 @@ theorem VariantBaseEquation.of_narrowed {registry : GRuleRegistry Sig} {B : Sig.
   cases h with
   | step p q h₁ h₂ h₃ h₄ h₅ h₆ h₇ h₈ h₉ h₁₀ h₁₁ _ _ =>
       exact .step p q h₁ h₂ h₃ h₄ h₅ h₆ h₇ h₈ h₉ h₁₀ h₁₁
-  | occurs m R h₁ h₂ h₃ h₄ h₅ h₆ h₇ h₈ h₉ _ =>
+  | occurs m R h₁ h₂ h₃ h₄ h₅ h₆ h₇ h₈ h₉ _ _ =>
       exact .occurs m R h₁ h₂ h₃ h₄ h₅ h₆ h₇ h₈ h₉
 
 /-- Each narrowed equation at a base's heads is one of those before the split of two applications

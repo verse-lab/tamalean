@@ -2275,11 +2275,11 @@ table that the arguments do not prune names something new or asks an equation th
   `exp('g', ?0)` irreducible.  In the orientation the leaf has it, the search's moves in a group
   leave it (`GroupLeft`): no longer `?0 = ?0·?1`, which the search solves for `?1`, nor
   `?0 = ?0·?0`, which it solves for `?0`, nor `?0 = inv(?0)` with `?0` unsorted, whose root
-  `?0 = one` is a move, nor two applications as above where the leaf fails no smaller
-  equation.  The split of the term by its variants is no move (`VariantSideLeft`): no longer
-  `?0 = exp(?0, ?1)` with the application unmarked, each of whose cases names something new;
-  still a case whose equations the leaf has already, as the proof does not answer a smaller
-  equation first here. -/
+  `?0 = one` is a move, nor two applications as above.  No smaller equation of the leaf fails
+  (`SmallerFails`): the proof answers the smallest one first, as at `step`.  The split of the term
+  by its variants is no move (`VariantSideKept`): no longer `?0 = exp(?0, ?1)` with the
+  application unmarked, each of whose cases names something new, nor `?0 = exp(?0, ?1·?2)` with
+  `?1·?2 = one` in the leaf, which then fails and is smaller. -/
 inductive BaseEquation (registry : GRuleRegistry Sig) (B : Sig.FunSym → Bool) (l : OpenLeaf Sig) :
     Prop where
   | step (p q : Sig.GTermPattern) : Constraint.eqTerm p q ∈ readCtx l.ctx →
@@ -2308,7 +2308,8 @@ inductive BaseEquation (registry : GRuleRegistry Sig) (B : Sig.FunSym → Bool) 
         GroupLeft registry l.ctx l.memo (.metaVar m) R) →
       (Constraint.eqTerm R (.metaVar m) ∈ readCtx l.ctx →
         GroupLeft registry l.ctx l.memo R (.metaVar m)) →
-      VariantSideLeft registry l.ctx l.memo R (.metaVar m) →
+      ¬ SmallerFails registry l.ctx R (.metaVar m) →
+      VariantSideKept registry l.ctx l.memo R (.metaVar m) →
       BaseEquation registry B l
 
 /-- **What the moves and closers leave of an equation an open leaf fails** (`equation_residual`),
@@ -2355,15 +2356,14 @@ left.  Each case is one of these failing:
   marked, and `exp(?0, ?1·?2) = exp('g', ~2)`, whose case with the exponent `one` asks
   `?1·?2 = one`).  What stays at `exp`: an application the leaf marks irreducible against a side
   `MarkedSide` does not read, a side the path split already, and a case that names nothing new
-  and whose equations the leaf has already: at an occurs check (`?0 = exp(?0, ?1·?2)` with
-  `?1·?2 = one` in the leaf), and elsewhere only at a pattern that is no constant in open normal
-  form (`VariantSideKept`; not `exp(?0, ?1·?2) = exp('g', ~2)` with `?1·?2 = one` in the leaf,
-  where that equation fails and is smaller).
+  and whose equations the leaf has already, only at a pattern that is no constant in open normal
+  form (`VariantSideKept`; not `exp(?0, ?1·?2) = exp('g', ~2)` nor `?0 = exp(?0, ?1·?2)` with
+  `?1·?2 = one` in the leaf, where that equation fails and is smaller).
   What stays at a group's heads: no unsorted metavariable of coefficient `±1`, no linear move,
   counts that do not refute the equation; two atoms that the path split already and the leaf
-  neither equates nor keeps apart; and at an occurs check, two applications as above where the
-  leaf fails a smaller equation; no longer an occurs check whose root is a move
-  (`?0 = inv(?0)`, whose root is `?0 = one`).
+  neither equates nor keeps apart; no longer an occurs check whose root is a move
+  (`?0 = inv(?0)`, whose root is `?0 = one`), nor, at an occurs check, two applications as above
+  where the leaf fails a smaller equation, which the proof answers first.
 * **`ground`**: a case the moves and closers at the ground heads leave (`GroundResidual`): a side
   the path split already, or a metavariable inside a term at none of the base's heads that the
   search does not split, below a head that is neither argument-wise nor an application the leaf
@@ -2492,10 +2492,9 @@ structure CarrierGaps (registry : GRuleRegistry Sig) : Prop where
     `exp(?0, ~1) = exp('g', ~2)`, neither marked, and `exp(?0, ?1·?2) = exp('g', ~2)`, whose
     case with the exponent `one` asks `?1·?2 = one`); still where the path split two atoms or the
     side already, and at a case of the table that names nothing new and whose equations the leaf
-    has already, at an occurs check or at a pattern that is no constant in open normal form
-    (`VariantSideKept`); a carrier whose
-    normalization makes a pattern without destructors larger has no description, and every
-    equation is here;
+    has already, at a pattern that is no constant in open normal form (`VariantSideKept`); a
+    carrier whose normalization makes a pattern without destructors larger has no description,
+    and every equation is here;
   * `ground`: a case the moves and closers at the ground heads leave (`GroundResidual`): a side
     the path split already, a metavariable inside a term at none of the base's heads that the
     search does not split and below a head that is neither argument-wise nor an application the
@@ -2517,11 +2516,11 @@ structure CarrierGaps (registry : GRuleRegistry Sig) : Prop where
   Over a carrier argument-wise at every constructor the field is proved
   (`movesAt_equation_of_argwise`).  Discharged by progress at Diffie–Hellman's heads (the split
   of an exponentiation at a case of its table that names nothing new and whose equations the
-  leaf has, at an occurs check, the splits of two atoms of a group equation that are
-  applications), the linear moves in a group that is not torsion-free or where a coefficient does
-  not divide another, a path invariant for the splits at the ground heads with the occurs check
-  below the heads the leaf does not mark irreducible, and the moves at the residual cases of the
-  normal-form conditions. -/
+  leaf has, at a pattern that is no constant in open normal form, and the splits of two atoms of
+  a group equation that are applications), the linear moves in a group that is not torsion-free
+  or where a coefficient does not divide another, a path invariant for the splits at the ground
+  heads with the occurs check below the heads the leaf does not mark irreducible, and the moves at
+  the residual cases of the normal-form conditions. -/
   equation : ∀ {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig}
     {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
     {F : DeductionOrder.FreshRequirements registry R.deduction.deduction},
@@ -8558,7 +8557,7 @@ theorem equation_residual {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
       have hkq := variantSideKept_of_left hG.size ho.invariant.shape hnorm (.inr hp) hqr
         (fun ⟨a', b', h₁, h₂, h₃⟩ => hsm ⟨a', b', h₁, h₂, by omega⟩) hvq
       exact (hnb (BaseEquation.step p q hp hne' hpr hqr hcs hc hB hmp hmq hgl hsm hkp hkq)).elim)
-    (fun m R hin heq hmr hRr hne' _ hB => by
+    (fun m R hin heq hmr hRr hne' _ hB ih => by
       -- the occurs check that looks inside the applications the leaf marks irreducible
       cases hc : occursPairIn registry.theory.argwise
           ((irreducibleApps (readCtx l.ctx)).map (resolvedIn registry l.ctx)) (.metaVar m) R
@@ -8569,8 +8568,15 @@ theorem equation_residual {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
         -- the split of the term by its variants
         have hv := variantSideLeft_of_noMove hm ho.invariant.shape ho.reachable.bounds hin.symm
           (by rw [equated_comm]; exact heq) hRr
+        -- a smaller equation that fails, which the induction answers
+        by_cases hsm : SmallerFails registry l.ctx (.func f as) (.metaVar m)
+        · obtain ⟨p', q', h₁, h₂, h₃⟩ := hsm
+          exact ih p' q' h₁ h₂ (by omega)
+        -- where the leaf has the equation a case asks of an argument and a constant, it fails
+        -- and is smaller
+        have hk := variantSideKept_of_left hG.size ho.invariant.shape hnorm hin.symm hRr hsm hv
         exact (hnb (BaseEquation.occurs m _ hin heq hmr hRr hne' hc ⟨f, as, rfl, hBf⟩ hg₁
-          hg₂ hv)).elim
+          hg₂ hsm hk)).elim
       · exact absurd (leafCloses_of_occursPairIn hin hmr hRr hc) (by rw [hopen]; simp))
     EquationResidual.ground hcovered _ a b hab hne le_rfl
 

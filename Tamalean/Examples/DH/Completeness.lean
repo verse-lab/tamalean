@@ -36,8 +36,7 @@ the gaps that it reaches are WireGuard's:
   and a name of its sort (`?0·?0·?2 = ~1` with `?2` sorted fresh), or where it splits two public
   keys (`pk(?0)·?2·?2 = pk(?1)`), nor at an exponentiation whose table has a case that names
   nothing new but asks an equation the leaf lacks (`exp(?0, ?1·?2) = exp('g', ~2)`) (below);
-  nor, except at an occurs check, where the leaf has that equation already (`?1·?2 = one`), which
-  then fails and is smaller:
+  nor where the leaf has that equation already (`?1·?2 = one`), which then fails and is smaller:
   every argument pattern of the tables without a metavariable is a constant in open normal form
   (`tablesClosedArgs`, `variantSideKept_closedArgs`, below); `ground`, the cases the
   moves and closers at `verify` and `true` leave (`GroundResidual`), among them
