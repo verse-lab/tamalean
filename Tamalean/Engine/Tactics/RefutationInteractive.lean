@@ -2977,41 +2977,24 @@ them the goal is refused here, before any search.  Returns the goal that new one
 `registry`; any other goal is left as it is, with `none`. -/
 def liftTextbookWitness (goal : Witness.Tactic.WitnessGoal) :
     TacticM (Witness.Tactic.WitnessGoal × Option Expr) := do
-  let some base ← textbookRegistryBase? goal.registry | return (goal, none)
   let g ← getMainGoal
   g.withContext do
-    let φ := if goal.attack then goal.formula.appArg! else goal.formula
     let what := if goal.attack then "an attack" else "a witness"
-    if (← textbookRequirements? base).isNone then
-      throwError "certify: this goal is stated against the textbook attacker \
-        (`registry.textbook`), and {what} of the registry's attacker is one of the textbook \
-        attacker only for a model with the requirements of the bridge: \
-        {← missingTextbookRequirements base}"
-    let hb ← match ← bridgeableProof? φ with
-      | .ok hb => pure hb
-      | .error why => throwError "certify: this goal is stated against the textbook attacker \
+    match ← Witness.Tactic.textbookLift? goal with
+    | none => return (goal, none)
+    | some (.error (.requirements why)) =>
+        throwError "certify: this goal is stated against the textbook attacker \
+          (`registry.textbook`), and {what} of the registry's attacker is one of the textbook \
+          attacker only for a model with the requirements of the bridge: {why}"
+    | some (.error (.formula why)) =>
+        throwError "certify: this goal is stated against the textbook attacker \
           (`registry.textbook`), and {what} of the registry's attacker is one of the textbook \
           attacker only for a formula without `KU`, with its time points guarded, and closed: \
           {why}.  A trace of the textbook attacker can be supplied with `witness w`."
-    let inst? ← goal.inst?.mapM fun _ => do
-      synthInstance (← mkAppM `Tamalean.Core.ModuloTheory #[base])
-    let (stmt, lift) ← match inst?.isSome, goal.attack with
-      | true, false => pure (← mkAppM `Tamalean.Core.ModuloTheory.Sat #[base, φ],
-          `Tamalean.Core.TextbookAttacker.sat_of_moduloSat)
-      | true, true => pure (mkNot (← mkAppM `Tamalean.Core.ModuloTheory.Holds #[base, φ]),
-          `Tamalean.Core.TextbookAttacker.not_holds_of_not_moduloHolds)
-      | false, false => pure (← mkAppM `Tamalean.Core.TraceFormula.Sat #[base, φ],
-          `Tamalean.Core.TextbookAttacker.satNormalized_of_sat)
-      | false, true => pure (mkNot (← mkAppM `Tamalean.Core.TraceFormula.Holds #[base, φ]),
-          `Tamalean.Core.TextbookAttacker.not_holdsNormalized_of_not_holds)
-    let m ← mkFreshExprSyntheticOpaqueMVar stmt (← g.getTag)
-    let pf ← mkAppM lift #[hb, m]
-    unless ← isDefEq (← g.getType) (← inferType pf) do
-      throwError "certify: the goal against the textbook attacker is not the statement the \
-        bridge proves{indentExpr (← inferType pf)}"
-    g.assign pf
-    replaceMainGoal [m.mvarId!]
-    return ({ goal with registry := base, inst? }, some base)
+    | some (.ok (lifted, stmt, lift)) =>
+        let m ← Witness.Tactic.assignTextbookLift "certify" g stmt lift
+        replaceMainGoal [m]
+        return (lifted, some lifted.registry)
 
 /-- **`certify` on a goal a trace proves** (`Witness.Tactic.witnessGoal?`,
 `Witness.Tactic.nonRedundantGoal?`): an exists-trace lemma, or the negation of an all-traces
@@ -3825,9 +3808,9 @@ partial def enterReusedUnder (tactic : String) (g : MVarId) (h : Expr) : MetaM M
   unless ← isDefEq regH registry do
     throwError "{tactic}: the lemma{indentExpr h}\nis proved over{indentExpr regH}\nand this goal \
       is stated over{indentExpr registry}\nA lemma proved under restrictions is reused on a \
-      statement over the same registry: against the full attacker, as a `.spthy` lemma is, make it \
-      with `ReusableLemma.ofFullAttackerUnder`, and against the textbook attacker with \
-      `ReusableLemma.ofTextbookUnder`."
+      statement over the same registry: against the textbook attacker, as a `.spthy` lemma is, \
+      make it with `ReusableLemma.ofTextbookUnder`, and against the full attacker with \
+      `ReusableLemma.ofFullAttackerUnder`."
   let Rs' := args[n - 2]!
   -- the containment, element by element, for the error
   let rs ← peelList Rs

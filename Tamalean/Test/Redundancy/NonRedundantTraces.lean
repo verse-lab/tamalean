@@ -659,8 +659,8 @@ with `certify_all_traces` or by hand from `refute_enter`, which enters it there.
 -/
 #guard_msgs in
 -- A lemma on `KU`: stated explicitly against the registry's attacker, which this report is about.
--- Stated against the full attacker, the tactics refuse it before any search
--- (`Tamalean/Test/Textbook/DestructorConstructions/Frontend.lean`); `tamarinProperty` refuses it.
+-- Stated against the textbook attacker, the tactics refuse it before any search
+-- (`Tamalean/Test/Textbook/Tactics.lean`); `tamarinProperty` refuses it.
 example :
     ModuloTheory.Holds registry (tamarinFormula
       All x #i. KU(⟨"1", x⟩) @ #i
@@ -746,7 +746,7 @@ theorem initiator_starts_bare : TraceFormula.Sat bare
 trace. -/
 example : True := by
   -- A lemma on `KU`, stated explicitly against the registry's attacker, as above: against the
-  -- full attacker the refusal would be the other bridge's.
+  -- textbook attacker the refusal would be the other bridge's.
   fail_if_success
     have : ModuloTheory.Holds registry (tamarinFormula
         All x #i. KU(⟨"1", x⟩) @ #i
@@ -799,17 +799,21 @@ private meta def expectSound (thm c : Name) (expected : Bool) : MetaM Unit := do
 
 run_meta do
   let bridge := ``Tamalean.Core.ModuloTheory.holds_iff_holdsNonRedundant
-  -- `certify` proves a bridgeable lemma through the bridge, by the checker over non-redundant
-  -- traces, and not by the one over every trace
-  expectMention ``running_implies_fresh bridge true
+  -- `certify` proves a bridgeable lemma against the textbook attacker through the bridge from it,
+  -- then the one from the split attacker's traces to the non-redundant ones, by the checker over
+  -- non-redundant traces, and not by the one over every trace
+  expectMention ``running_implies_fresh ``TextbookAttacker.holds_iff true
+  expectMention ``running_implies_fresh ``RedundancyCriteria.holds_iff true
   expectSound ``running_implies_fresh ``checkLeafPlan_sound true
   expectSound ``running_implies_fresh ``checkLeafPlan_sound_all false
-  -- entered by hand, the same lemma goes through the same bridge
-  expectMention ``running_implies_fresh_bridged bridge true
+  -- entered by hand, the same lemma goes through the same bridges
+  expectMention ``running_implies_fresh_bridged ``TextbookAttacker.holds_iff true
+  expectMention ``running_implies_fresh_bridged ``RedundancyCriteria.holds_iff true
   expectSound ``running_implies_fresh_bridged ``checkLeafPlan_sound true
+  -- a lemma over every trace of the registry goes through the bridge from it
   expectMention ``dh_ni_agreement_init_bridged bridge true
   expectSound ``dh_ni_agreement_init_bridged ``checkLeafPlan_sound true
-  expectMention ``register_fresh_unique_declared bridge true
+  expectMention ``register_fresh_unique_declared ``RedundancyCriteria.holds_iff true
   expectMention ``register_fresh_unique_declared ``userCriteria true
   -- the statement over normalized traces crosses the bridge from that statement
   expectMention ``running_implies_fresh_normalized ``RedundancyCriteria.holds_iff true
@@ -826,7 +830,7 @@ run_meta do
   expectSound ``running_implies_fresh_nonRedundant_steps ``checkLeafPlan_sound true
   expectSound ``register_fresh_unique_user_steps ``checkLeafPlan_sound true
   -- criteria whose elimination is the identity only propositionally: bridged all the same
-  expectMention ``running_implies_fresh_appendNil bridge true
+  expectMention ``running_implies_fresh_appendNil ``RedundancyCriteria.holds_iff true
   expectSound ``running_implies_fresh_appendNil ``checkLeafPlan_sound true
   expectMention ``running_implies_fresh_appendNil ``appendNilCriteria true
   expectSound ``running_implies_fresh_appendNil_explicit ``checkLeafPlan_sound true

@@ -216,7 +216,7 @@ import all Tamalean.Test.Spthy.MinimalSpthy
 /-!
 # Formulas under a renaming of normal forms: examples
 
-The side condition of the bridge to the full attacker, which also applies destructors
+The side condition of the bridge from the textbook attacker, which applies destructors too
 (`TraceFormula.stuckInvariantB`), and the invariance it gives (`TraceFormula.evalT_congr_renaming`).
 
 * **Every lemma of MinimalPSK and of `minimal.spthy` meets the two conditions on terms**: its

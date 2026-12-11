@@ -8,13 +8,13 @@ meta import Tamalean.Engine.Tactics.RefutationInteractive
 /-!
 # Lemmas on `KU` and `KD`: the clauses `restating_non_redundant` and `restating`
 
-Tamarin evaluates `KU(t) @ i` over its normal dependency graphs only, whose conditions restrict
-the attacker's deductions: for example, each `KU` fact is deduced once (N5↑,
+Tamarin evaluates `KU(t) @ i` over its normal dependency graphs only, whose conditions restrict the
+attacker's deductions: for example, each `KU` fact is deduced once (N5↑,
 `lib/theory/src/Theory/Constraint/Solver/Simplify.hs:92–143`).  So the `.spthy` reader states no
-lemma on `KU` or `KD` against the full attacker.  Such a lemma is an error, unless a clause of the
-command names the layer it is stated on: `restating_non_redundant [l]`, the model's non-redundant
-traces, Tamarin's reading, or `restating [l]`, every trace of the registry's attacker.  The error
-suggests both, as rewrites of the command.  This file checks:
+lemma on `KU` or `KD` against the textbook attacker.  Such a lemma is an error, unless a clause of
+the command names the layer it is stated on: `restating_non_redundant [l]`, the model's
+non-redundant traces, Tamarin's reading, or `restating [l]`, every trace of the registry's attacker.
+The error suggests both, as rewrites of the command.  This file checks:
 
 * the error on `dh.spthy` read without a clause, with its two suggestions;
 * that each suggestion applies: the command the editor's code action writes elaborates without an
@@ -95,7 +95,7 @@ the command. -/
 /--
 error: ../../Examples/DH/dh.spthy: tamarin_theory_file: a lemma mentions the attacker's facts `KU` or `KD`, which Tamarin evaluates over its normal dependency graphs, and no clause of the command names it:
   ../../Examples/DH/dh.spthy:129:7: `types`
-The reader states no lemma on `KU` or `KD` against the full attacker.  `restating_non_redundant [l]` states `l` over the model's non-redundant traces (its built-in criteria), Tamarin's reading of `KU`; `restating [l]` states it over every trace of the registry's attacker, redundant ones included.
+The reader states no lemma on `KU` or `KD` against the textbook attacker.  `restating_non_redundant [l]` states `l` over the model's non-redundant traces (its built-in criteria), Tamarin's reading of `KU`; `restating [l]` states it over every trace of the registry's attacker, redundant ones included.
 
 Hint: name it in a clause:
   [apply] tamarin_theory_file "../../Examples/DH/dh.spthy" restating_non_redundant [types]  -- over the model's non-redundant traces (its built-in criteria), Tamarin's reading of `KU`
@@ -122,7 +122,7 @@ info: tamarin_theory_file "../Spthy/spthy/err_exists_ku.spthy" restating [twice]
 error: ../Spthy/spthy/ku_restated.spthy: tamarin_theory_file: these lemmas mention the attacker's facts `KU` or `KD`, which Tamarin evaluates over its normal dependency graphs, and no clause of the command names them:
   ../Spthy/spthy/ku_restated.spthy:8:7: `learnt`
   ../Spthy/spthy/ku_restated.spthy:9:7: `no_kd`
-The reader states no lemma on `KU` or `KD` against the full attacker.  `restating_non_redundant [l]` states `l` over the model's non-redundant traces (its built-in criteria), Tamarin's reading of `KU`; `restating [l]` states it over every trace of the registry's attacker, redundant ones included.
+The reader states no lemma on `KU` or `KD` against the textbook attacker.  `restating_non_redundant [l]` states `l` over the model's non-redundant traces (its built-in criteria), Tamarin's reading of `KU`; `restating [l]` states it over every trace of the registry's attacker, redundant ones included.
 
 Hint: name them in one clause:
   [apply] tamarin_theory_file "../Spthy/spthy/ku_restated.spthy" restating_non_redundant [learnt, no_kd]  -- over the model's non-redundant traces (its built-in criteria), Tamarin's reading of `KU`
@@ -146,7 +146,7 @@ info: tamarin_theory_file "../Spthy/spthy/ku_restated.spthy" restating [learnt, 
 /--
 error: tamarin_theory_file: `../Spthy/spthy/ku_restated.spthy` has no lemma `nonexistent`
 ---
-error: tamarin_theory_file: the lemma `sec_again` (../Spthy/spthy/ku_restated.spthy:10:7) mentions neither `KU` nor `KD`, so it is stated against the full attacker: a clause names lemmas on `KU` or `KD` only
+error: tamarin_theory_file: the lemma `sec_again` (../Spthy/spthy/ku_restated.spthy:10:7) mentions neither `KU` nor `KD`, so it is stated against the textbook attacker: a clause names lemmas on `KU` or `KD` only
 -/
 #guard_msgs in
 tamarin_theory_file "../Spthy/spthy/ku_restated.spthy"
@@ -164,7 +164,7 @@ error: tamarin_theory_file: a second `restating` clause; name its lemmas in the 
 ---
 error: ../Spthy/spthy/ku_restated.spthy: tamarin_theory_file: a lemma mentions the attacker's facts `KU` or `KD`, which Tamarin evaluates over its normal dependency graphs, and no clause of the command names it:
   ../Spthy/spthy/ku_restated.spthy:9:7: `no_kd`
-The reader states no lemma on `KU` or `KD` against the full attacker.  `restating_non_redundant [l]` states `l` over the model's non-redundant traces (its built-in criteria), Tamarin's reading of `KU`; `restating [l]` states it over every trace of the registry's attacker, redundant ones included.
+The reader states no lemma on `KU` or `KD` against the textbook attacker.  `restating_non_redundant [l]` states `l` over the model's non-redundant traces (its built-in criteria), Tamarin's reading of `KU`; `restating [l]` states it over every trace of the registry's attacker, redundant ones included.
 
 Hint: name it in a clause:
   [apply] tamarin_theory_file "../Spthy/spthy/ku_restated.spthy" restating [learnt] restating_non_redundant [no_kd]  -- over the model's non-redundant traces (its built-in criteria), Tamarin's reading of `KU`
@@ -207,11 +207,11 @@ ModuloTheory.HoldsNonRedundantUnder registry restrictions TraceFormula.tt
 /-! The documentation of a restated lemma says its layer and why it is restated. -/
 
 /--
-info: `../Spthy/spthy/ku_restated.spthy`, lemma `learnt` (exists-trace), restated over every trace of the registry's attacker, redundant ones included (`restating`), since it mentions `KU`, the attacker's facts as Tamarin's solver splits its knowledge, which no lemma against the full attacker mentions, under the restrictions `secret_once`:
+info: `../Spthy/spthy/ku_restated.spthy`, lemma `learnt` (exists-trace), restated over every trace of the registry's attacker, redundant ones included (`restating`), since it mentions `KU`, the attacker's facts as Tamarin's solver splits its knowledge, which no lemma against the textbook attacker mentions, under the restrictions `secret_once`:
 
 Ex s #i #j. Sec(s) @ i & KU(s) @ j
 ---
-info: `../Spthy/spthy/ku_restated.spthy`, lemma `no_kd` (all-traces), restated over the model's non-redundant traces (its built-in criteria), Tamarin's reading of `KU` (`restating_non_redundant`), since it mentions `KD`, the attacker's facts as Tamarin's solver splits its knowledge, which no lemma against the full attacker mentions, under the restrictions `secret_once`:
+info: `../Spthy/spthy/ku_restated.spthy`, lemma `no_kd` (all-traces), restated over the model's non-redundant traces (its built-in criteria), Tamarin's reading of `KU` (`restating_non_redundant`), since it mentions `KD`, the attacker's facts as Tamarin's solver splits its knowledge, which no lemma against the textbook attacker mentions, under the restrictions `secret_once`:
 
 All s #i. Sec(s) @ i ==> not (Ex #j. KD(s) @ j)
 -/
@@ -221,11 +221,11 @@ run_meta do
   for n in [``Lemmas.learnt, ``Lemmas.no_kd] do
     logInfo m!"{(← findDocString? (← getEnv) n).getD "none"}"
 
-/-- The lemmas against the full attacker keep their statement; `sec_again` reuses the `[reuse]`
+/-- The lemmas against the textbook attacker keep their statement; `sec_again` reuses the `[reuse]`
 lemma before it, and the restated lemmas are in no `.reused` list and have none. -/
 example : Lemmas.sec_again.reused = [Lemmas.sec_logged] := rfl
 example : ∃ φ, Lemmas.sec_again =
-    ModuloTheory.HoldsUnder registry.withDestructorConstructions restrictions φ := ⟨_, rfl⟩
+    ModuloTheory.HoldsUnder registry.textbook restrictions φ := ⟨_, rfl⟩
 
 open Lean in
 run_meta do
@@ -304,8 +304,8 @@ tamarin_theory_file "../Spthy/spthy/err_exists_ku_restriction.spthy"
 
 /-! ## `tamarinProperty`
 
-It states a lemma against the full attacker only, so it refuses one on `KU`, and says where such a
-lemma is stated; `KD` is no action. -/
+It states a lemma against the textbook attacker only, so it refuses one on `KU`, and says where such
+a lemma is stated; `KD` is no action. -/
 
 namespace Property
 
@@ -314,7 +314,7 @@ tamarin_theory_file "../Spthy/spthy/ku_all_traces.spthy" restating [once]
 open KUAllTraces
 
 /--
-error: tamarinProperty: the property mentions `KU`, the attacker's knowledge as Tamarin's solver splits it, which Tamarin evaluates over its normal dependency graphs, and `tamarinProperty` states a lemma against the full attacker only.  State it with the formula from `tamarinFormula`, over the model's non-redundant traces, Tamarin's reading (`ModuloTheory.HoldsNonRedundant registry (tamarinFormula …)`), or over every trace of the registry's attacker (`ModuloTheory.Holds registry (tamarinFormula …)`)
+error: tamarinProperty: the property mentions `KU`, the attacker's knowledge as Tamarin's solver splits it, which Tamarin evaluates over its normal dependency graphs, and `tamarinProperty` states a lemma against the textbook attacker only.  State it with the formula from `tamarinFormula`, over the model's non-redundant traces, Tamarin's reading (`ModuloTheory.HoldsNonRedundant registry (tamarinFormula …)`), or over every trace of the registry's attacker (`ModuloTheory.Holds registry (tamarinFormula …)`)
 -/
 #guard_msgs in
 #check tamarinProperty All x #i #j. KU(x) @ #i & KU(x) @ #j ==> #i = #j

@@ -22,10 +22,11 @@ lists the trace's steps: a rule (by its index in the registry, or by name throug
 `Witness.ofNamed`) and the values of its parameters.
 
 The registry is any registry.  For a lemma the frontend states (a `tamarinProperty`, a lemma the
-`.spthy` reader read) it is the model's full registry, `registry.withDestructorConstructions`,
-whose attacker also applies destructors: the registry's rules keep their indices in it, so a
-witness written against the registry (`Witness.ofNamed registry …`) is one against it, and a
-witness may also use its destructor constructions.
+`.spthy` reader read) it is the model's textbook registry, `registry.textbook`.  There the trace is
+one of the textbook attacker, or else one of the registry's split attacker (a witness written
+against the registry, `Witness.ofNamed registry …`), which the bridge one way takes to the textbook
+attacker (`textbookLift?`: for a model with the bridge's requirements and a formula without `KU`,
+with its time points guarded, and closed).
 
 The proof is `Witness.sat_of_check` (or one of its corollaries) applied to `Eq.refl true`, whose
 type `Witness.check registry φ w = true` makes the kernel, and only the kernel, evaluate the check:
@@ -295,6 +296,57 @@ def witnessReport (goal : WitnessGoal) (sig w : Expr) : MetaM String :=
   try evalString (mkAppN (mkConst ``diagnose) #[sig, goal.registry, goal.formula, w])
   catch _ => pure ""
 
+/-- Why a goal against the textbook attacker is not taken to the registry's split attacker by the
+one-way bridge: the model has no requirements for it, or the formula is not bridgeable. -/
+inductive TextbookLiftObstacle where
+  | requirements (why : String)
+  | formula (why : String)
+
+/-- A goal against the textbook attacker taken to the registry's split attacker: the goal there,
+its statement, and the proof of the first from a proof of the second. -/
+abbrev TextbookLift := WitnessGoal × Expr × (Expr → MetaM Expr)
+
+/-- **The one-way bridge for a goal against the textbook attacker**: for a goal over
+`registry.textbook`, the same goal over `registry` (its statement and the goal that reads it) and
+the proof of the first from a proof of the second (`TextbookAttacker.sat_of_moduloSat`,
+`TextbookAttacker.not_holds_of_not_moduloHolds`, and over normalized traces `satNormalized_of_sat`,
+`not_holdsNormalized_of_not_holds`).  The bridge asks the model's requirements
+(`TextbookRequirements`) and a bridgeable formula (no `KU`, time points guarded, closed); without
+them, why not.  `none` for any other goal. -/
+def textbookLift? (goal : WitnessGoal) :
+    MetaM (Option (Except TextbookLiftObstacle TextbookLift)) := do
+  let some base ← Refutation.Checker.textbookRegistryBase? goal.registry | return none
+  let φ := if goal.attack then goal.formula.appArg! else goal.formula
+  if (← Refutation.Checker.textbookRequirements? base).isNone then
+    return some (.error (.requirements (← Refutation.Checker.missingTextbookRequirements base)))
+  let hb ← match ← Refutation.Checker.bridgeableProof? φ with
+    | .ok hb => pure hb
+    | .error why => return some (.error (.formula why))
+  let inst? ← goal.inst?.mapM fun _ => do
+    synthInstance (← mkAppM `Tamalean.Core.ModuloTheory #[base])
+  let (stmt, lift) ← match inst?.isSome, goal.attack with
+    | true, false => pure (← mkAppM `Tamalean.Core.ModuloTheory.Sat #[base, φ],
+        `Tamalean.Core.TextbookAttacker.sat_of_moduloSat)
+    | true, true => pure (mkNot (← mkAppM `Tamalean.Core.ModuloTheory.Holds #[base, φ]),
+        `Tamalean.Core.TextbookAttacker.not_holds_of_not_moduloHolds)
+    | false, false => pure (← mkAppM `Tamalean.Core.TraceFormula.Sat #[base, φ],
+        `Tamalean.Core.TextbookAttacker.satNormalized_of_sat)
+    | false, true => pure (mkNot (← mkAppM `Tamalean.Core.TraceFormula.Holds #[base, φ]),
+        `Tamalean.Core.TextbookAttacker.not_holdsNormalized_of_not_holds)
+  return some (.ok ({ goal with registry := base, inst? }, stmt, fun m => mkAppM lift #[hb, m]))
+
+/-- **Close the goal `g` against the textbook attacker by the one-way bridge**, applied to a new
+goal, the statement `stmt` over the registry, which it returns. -/
+def assignTextbookLift (tactic : String) (g : MVarId) (stmt : Expr) (lift : Expr → MetaM Expr) :
+    MetaM MVarId := do
+  let m ← mkFreshExprSyntheticOpaqueMVar stmt (← g.getTag)
+  let pf ← lift m
+  unless ← isDefEq (← g.getType) (← inferType pf) do
+    throwError "{tactic}: the goal against the textbook attacker is not the statement the \
+      bridge proves{indentExpr (← inferType pf)}"
+  g.assign pf
+  return m.mvarId!
+
 /-- `witness w`: close the goal by the witness `w`, checked by the kernel. -/
 def witnessCore (wStx : Syntax) : TacticM Unit := do
   let g ← Refutation.Checker.enterRestrictions (← getMainGoal)
@@ -315,11 +367,30 @@ def witnessCore (wStx : Syntax) : TacticM Unit := do
         or metavariables:{indentExpr w}"
     -- the same check, compiled, only for the error message
     let report ← witnessReport goal sig w
-    unless report.isEmpty do
-      throwError "witness: {if goal.attack then "the trace is no attack" else
-        "the trace is no witness"}: {report}"
-    closeWithWitness g goal sig w
-    replaceMainGoal []
+    let noun := if goal.attack then "the trace is no attack" else "the trace is no witness"
+    if report.isEmpty then
+      closeWithWitness g goal sig w
+      replaceMainGoal []
+      return
+    -- against the textbook attacker, a trace of the registry's split attacker, through the
+    -- one-way bridge
+    match ← textbookLift? goal with
+    | none => throwError "witness: {noun}: {report}"
+    | some (.error o) =>
+        let why := match o with
+          | .requirements why | .formula why => why
+        throwError "witness: {noun} of the textbook attacker: {report}\nA trace of the \
+          registry's split attacker is taken to the textbook attacker only for a model with the \
+          requirements of the bridge and a formula without `KU`, with its time points guarded, \
+          and closed: {why}"
+    | some (.ok (lifted, stmt, lift)) =>
+        let report' ← witnessReport lifted sig w
+        unless report'.isEmpty do
+          throwError "witness: {noun}: {report'}\nRead as a trace of the textbook attacker \
+            instead of one of the registry's split attacker, it is none either: {report}"
+        let m ← assignTextbookLift "witness" g stmt lift
+        closeWithWitness m lifted sig w
+        replaceMainGoal []
 
 /-- `witness w` — prove an exists-trace lemma (`Sat`) by a trace that satisfies it, or refute an
 all-traces lemma (`¬ Holds`) by a trace that violates it.  `w : List (Witness.StepD Sig)` lists

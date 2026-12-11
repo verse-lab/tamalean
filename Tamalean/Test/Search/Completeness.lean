@@ -276,12 +276,13 @@ structures of hypotheses, one for each known gap.  This file checks
 * that a true lemma whose negation has `⊥` among its parts, which is in the scope, is proved:
   the search closes `⊥` by its instance with no binding;
 * that MinimalPSK's nonce secrecy is a lemma of the scope of the statement about the lemma
-  (`LemmaScope`, `certify_never_stuck`), which asks of the lemma checks the kernel decides, Tamarin's
-  guardedness among them (`TraceFormula.guardedB`), and that the statement that `certify` proves
-  it, reports an attack, or runs out of fuel applies to it, with the data `certify` runs with and
-  the certificate of the model's table as graph sources (`certify_proves`), and so does the
-  statement about the lemma as the `.spthy` file states it, against the full attacker, with every
-  hypothesis decided by the kernel or one of the model's declarations (`certify_proves_lemma`);
+  (`LemmaScope`, `certify_never_stuck`), which asks of the lemma checks the kernel decides,
+  Tamarin's guardedness among them (`TraceFormula.guardedB`), and that the statement that `certify`
+  proves it, reports an attack, or runs out of fuel applies to it, with the data `certify` runs with
+  and the certificate of the model's table as graph sources (`certify_proves`), and so does the
+  statement about the lemma as the `.spthy` file states it, against the textbook attacker, with
+  every hypothesis decided by the kernel or one of the model's declarations
+  (`certify_proves_lemma`);
 * that a closed lemma whose time point has no guard has a seed with a negated action at a slot
   that nothing guards, which the seed does not cover and the lemma's scope excludes, as Tamarin
   does; that a seed with a negated action at a slot that only a disjunction guards covers it, while
@@ -1703,13 +1704,13 @@ statement that `certify` proves the lemma hold of a model and a lemma of the sco
 example (fuel : Nat) := certify_proves nonceSecrecyScope (by simp) HasRedundancyCriteria.criteria
   tableSources rfl fuel "" true "attack" []
 
-/-- **`certify` proves MinimalPSK's nonce secrecy as the `.spthy` file states it, against the full
-attacker, reports an attack on it, or runs out of fuel**, whatever the fuel
+/-- **`certify` proves MinimalPSK's nonce secrecy as the `.spthy` file states it, against the
+textbook attacker, reports an attack on it, or runs out of fuel**, whatever the fuel
 (`certify_proves_lemma`), with no hypothesis left but the kernel's decisions and the model's
 declarations: the lemma's scope above, its bridges to the registry's attacker
 (`TraceFormula.stuckInvariantB`), decided by the kernel, and the model's facts about its rules
-(`registry_mergeFacts`) and its requirements for the bridge to the full attacker
-(`FullAttackerRequirements`), which the frontend declares.  No table
+(`registry_mergeFacts`) and its requirements for the bridge from the textbook attacker
+(`TextbookRequirements`), which the frontend declares.  No table
 certificate is taken: the scope's table condition gives it. -/
 example (fuel : Nat) := certify_proves_lemma registry_mergeFacts nonceSecrecyScope
   (by decide +kernel) (by simp) (heuristic := .searchOrder) fuel "" true "attack" []

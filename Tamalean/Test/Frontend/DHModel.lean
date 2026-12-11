@@ -104,12 +104,12 @@ example : registry_sourceTable.map (·.scopeB registry.theory) =
 
 /-! ## The file's lemmas, as formulas
 
-The reader states each lemma of the file against the full attacker (`Dh.Lemmas`).  The tests that
-state one over another set of traces (the registry's attacker, its non-redundant traces) take its
-formula from here.  Each is the formula the reader states, by `rfl`, but `forward_secrecy`'s, whose
-binders the file writes time point first (`All #i A B m.`) and `tamarinFormula` message variables
-first: the two formulas say the same.  The reader groups `|` to the left, as Tamarin's parser
-does, and the formulas here write the parentheses out. -/
+The reader states each lemma of the file against the textbook attacker (`Dh.Lemmas`).  The tests
+that state one over another set of traces (the registry's attacker, its non-redundant traces) take
+its formula from here.  Each is the formula the reader states, by `rfl`, but `forward_secrecy`'s,
+whose binders the file writes time point first (`All #i A B m.`) and `tamarinFormula` message
+variables first: the two formulas say the same.  The reader groups `|` to the left, as Tamarin's
+parser does, and the formulas here write the parentheses out. -/
 
 section Formulas
 
@@ -125,7 +125,7 @@ abbrev niAgreementInitFormula : TraceFormula protocolSig :=
           | (Ex #l. Corrupt(B) @ #l))
 
 example : Lemmas.ni_agreement_init =
-    ModuloTheory.Holds registry.withDestructorConstructions niAgreementInitFormula := rfl
+    ModuloTheory.Holds registry.textbook niAgreementInitFormula := rfl
 
 /-- The formula of `lemma i_agreement_init`. -/
 abbrev iAgreementInitFormula : TraceFormula protocolSig :=
@@ -138,7 +138,7 @@ abbrev iAgreementInitFormula : TraceFormula protocolSig :=
           | (Ex #l. Corrupt(B) @ #l))
 
 example : Lemmas.i_agreement_init =
-    ModuloTheory.Holds registry.withDestructorConstructions iAgreementInitFormula := rfl
+    ModuloTheory.Holds registry.textbook iAgreementInitFormula := rfl
 
 /-- The formula of `lemma ni_agreement_resp`. -/
 abbrev niAgreementRespFormula : TraceFormula protocolSig :=
@@ -150,7 +150,7 @@ abbrev niAgreementRespFormula : TraceFormula protocolSig :=
           | (Ex #l. Corrupt(B) @ #l))
 
 example : Lemmas.ni_agreement_resp =
-    ModuloTheory.Holds registry.withDestructorConstructions niAgreementRespFormula := rfl
+    ModuloTheory.Holds registry.textbook niAgreementRespFormula := rfl
 
 /-- The formula of `lemma i_agreement_resp`. -/
 abbrev iAgreementRespFormula : TraceFormula protocolSig :=
@@ -163,7 +163,7 @@ abbrev iAgreementRespFormula : TraceFormula protocolSig :=
           | (Ex #l. Corrupt(B) @ #l))
 
 example : Lemmas.i_agreement_resp =
-    ModuloTheory.Holds registry.withDestructorConstructions iAgreementRespFormula := rfl
+    ModuloTheory.Holds registry.textbook iAgreementRespFormula := rfl
 
 /-- The formula of `lemma forward_secrecy`, with the message variables bound first. -/
 abbrev forwardSecrecyFormula : TraceFormula protocolSig :=
@@ -185,7 +185,7 @@ abbrev execFormula : TraceFormula protocolSig :=
         [.const "I", .const "R", .func .pair [.metaVar ⟨0⟩, .func .pair [.metaVar ⟨1⟩,
           .metaVar ⟨2⟩]]]) ⟨1⟩)
 
-example : Lemmas.exec = ModuloTheory.Sat registry.withDestructorConstructions execFormula := rfl
+example : Lemmas.exec = ModuloTheory.Sat registry.textbook execFormula := rfl
 
 end Formulas
 

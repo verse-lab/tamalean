@@ -145,7 +145,7 @@ info: certify: plan of 12 nodes, 3 leaves, all by a reflected closer: syntactic 
 info: certify: census: instantiate 2, openExistsFormula 2, decomposeFormula 1, solveAction 1, solvePremise 1, splitNotBefore 1, substituteSlot 1; 0 substitute steps right after a source case or table entry; 0 nodes below a fresh name's source, 0 of them below a freshUnique at its case
 -/
 #guard_msgs in
-example : ModuloTheory.HoldsUnder registry.withDestructorConstructions [startsOnce]
+example : ModuloTheory.HoldsUnder registry.textbook [startsOnce]
     alwaysStartsFormula := by
   certify by_induction
 
@@ -162,18 +162,18 @@ example : ModuloTheory.HoldsNonRedundantUnder registry [startsOnce] alwaysStarts
 error: certify by_induction: the induction proves an all-traces lemma, and this goal is an exists-trace lemma or the negation of a lemma, which a trace proves: use `certify` without `by_induction`
 -/
 #guard_msgs in
-example : ModuloTheory.Sat registry.withDestructorConstructions alwaysStartsFormula := by
+example : ModuloTheory.Sat registry.textbook alwaysStartsFormula := by
   certify by_induction
 
 /--
 error: certify by_induction: the induction proves an all-traces lemma, and this goal is an exists-trace lemma or the negation of a lemma, which a trace proves: use `certify` without `by_induction`
 -/
 #guard_msgs in
-example : ¬ ModuloTheory.Holds registry.withDestructorConstructions alwaysStartsFormula := by
+example : ¬ ModuloTheory.Holds registry.textbook alwaysStartsFormula := by
   certify by_induction
 
 -- a conjunct without an action that holds on the empty trace: the base case takes it
-example : ModuloTheory.Holds registry.withDestructorConstructions
+example : ModuloTheory.Holds registry.textbook
     (.and alwaysStartsFormula .tt) := by
   certify by_induction
 
@@ -182,7 +182,7 @@ example : ModuloTheory.Holds registry.withDestructorConstructions
 error: certify by_induction: the lemma is not seen to hold on the empty trace, where the induction starts: the base case reads an action there as false and a negated one as true, and an ordering or an equation only where it holds at every valuation
 -/
 #guard_msgs in
-example : ModuloTheory.Holds registry.withDestructorConstructions
+example : ModuloTheory.Holds registry.textbook
     (.allM .msg ⟨0⟩ (.imp (.mEq (.metaVar ⟨0⟩) (.metaVar ⟨0⟩))
       (.exT ⟨1⟩ (.action (.ProtoAction .Start [.metaVar ⟨0⟩]) ⟨1⟩)))) := by
   certify by_induction
@@ -193,7 +193,7 @@ example : ModuloTheory.Holds registry.withDestructorConstructions
 error: certify by_induction: the hypothesis of the lemma has an existential time point that no action at it guards: on the trace before the last position, a witness need not be a position of that trace
 -/
 #guard_msgs in
-example : ModuloTheory.Holds registry.withDestructorConstructions
+example : ModuloTheory.Holds registry.textbook
     (.allM .msg ⟨0⟩ (.allT ⟨0⟩
       (.imp (.action (.ProtoAction .Loop [.metaVar ⟨0⟩]) ⟨0⟩) (.exT ⟨1⟩ (.tLt ⟨1⟩ ⟨0⟩))))) := by
   certify by_induction
@@ -332,7 +332,7 @@ example (h : Heuristic _) (H : Tamalean.Core.Refutation.Checker.Ctx _ → List (
 
 On the data `certify` builds for the model, in any order of the moves and with each step case's
 induction hypotheses marked, plans for every step case prove `AlwaysStarts` as the `.spthy` file
-states it, against the full attacker over every trace (with no restriction,
+states it, against the textbook attacker over every trace (with no restriction,
 `ModuloTheory.HoldsUnder` with none is `ModuloTheory.Holds`), and under `startsOnce` on every trace
 it admits (`certify_proves_lemma_cases`), with no hypothesis left but the kernel's decisions and
 the model's declarations: the scope of the step cases, the model's table and the table of its
@@ -355,7 +355,7 @@ example (h : Heuristic _) (H : Tamalean.Core.Refutation.Checker.Ctx _ → List (
           registry.theory) ""
         (some ⟨(alwaysStartsFormula.restricted []).neg, true, "attack"⟩) [] = .plan d ∧
         d.leaves = []) :
-    ModuloTheory.Holds registry.withDestructorConstructions alwaysStartsFormula :=
+    ModuloTheory.Holds registry.textbook alwaysStartsFormula :=
   (ModuloTheory.holdsUnder_iff [] _).mp
     ((certify_proves_lemma_cases registry_mergeFacts
       (casesScope [] (by decide +kernel) (by decide +kernel) (by decide +kernel))

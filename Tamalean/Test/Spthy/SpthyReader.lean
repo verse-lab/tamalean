@@ -83,7 +83,7 @@ example : Lemmas.sent_is_secret =
     tamarinProperty All A B n #i. Sent(A, B, n) @ #i ==> not (Ex #j. K(n) @ #j) := rfl
 
 example : Lemmas.executable =
-    ModuloTheory.Sat registry.withDestructorConstructions
+    ModuloTheory.Sat registry.textbook
       (.exM .msg ⟨0⟩ (.exM .msg ⟨1⟩ (.exM .msg ⟨2⟩ (.exT ⟨0⟩ (.exT ⟨1⟩
         (.and (.action (.ProtoAction .Sent [.metaVar ⟨0⟩, .metaVar ⟨1⟩, .metaVar ⟨2⟩]) ⟨0⟩)
           (.action (.ProtoAction .Received [.metaVar ⟨0⟩, .metaVar ⟨1⟩, .metaVar ⟨2⟩])
@@ -101,21 +101,21 @@ abbrev start (n i : Nat) : TraceFormula protocolSig :=
 /-- `&` and `|` associate to the left and `&` binds tighter; `F` is false; `i < j` is a
 timepoint comparison. -/
 example : Lemmas.precedence =
-    ModuloTheory.Holds registry.withDestructorConstructions
+    ModuloTheory.Holds registry.textbook
       (.allM .msg ⟨0⟩ (.allT ⟨0⟩ (.allT ⟨1⟩ (.imp
         (.and (.and (start 0 0) (start 0 1)) (start 0 1))
         (.or (.or (.tEq ⟨0⟩ ⟨1⟩) .ff) (.tLt ⟨0⟩ ⟨1⟩)))))) := rfl
 
 /-- The Unicode connectives are the ASCII ones; `⊤` is true. -/
 example : Lemmas.unicode =
-    ModuloTheory.Holds registry.withDestructorConstructions
+    ModuloTheory.Holds registry.textbook
       (.allM .msg ⟨0⟩ (.allT ⟨0⟩ (.imp (start 0 0)
         (.or (.neg (.exT ⟨1⟩ (.and (.action (.K (.metaVar ⟨0⟩)) ⟨1⟩) (.tLt ⟨1⟩ ⟨0⟩))))
           .tt)))) := rfl
 
 /-- Term equality is `mEq`; the inner quantifier takes the next free identifier. -/
 example : Lemmas.equality =
-    ModuloTheory.Holds registry.withDestructorConstructions
+    ModuloTheory.Holds registry.textbook
       (.allM .msg ⟨0⟩ (.allM .msg ⟨1⟩ (.allT ⟨0⟩ (.imp
         (.action (.ProtoAction .Tag [.metaVar ⟨0⟩, .metaVar ⟨1⟩]) ⟨0⟩)
         (.and (.mEq (.metaVar ⟨1⟩) (.const "one"))
@@ -161,7 +161,7 @@ example : Lemmas.once =
     tamarinProperty All n #i #j. Start(n) @ #i & Start(n) @ #j ==> #i = #j := rfl
 
 example : Lemmas.started =
-    ModuloTheory.Sat registry.withDestructorConstructions
+    ModuloTheory.Sat registry.textbook
       (.exM .msg ⟨0⟩ (.exT ⟨0⟩ (.action (.ProtoAction .Start [.metaVar ⟨0⟩]) ⟨0⟩))) := rfl
 
 end SpthyLemmaComments
@@ -204,7 +204,7 @@ formula: this one's directory, `-comment-`, puts both comment delimiters in the 
 tamarin_theory_file "spthy/-comment-/delims.spthy"
 
 example : SpthyDelims.Lemmas.once =
-    ModuloTheory.Holds SpthyDelims.registry.withDestructorConstructions
+    ModuloTheory.Holds SpthyDelims.registry.textbook
       (.allM .msg ⟨0⟩ (.allT ⟨0⟩ (.allT ⟨1⟩ (.imp
       (.and (.action (.ProtoAction .Start [.metaVar ⟨0⟩]) ⟨0⟩)
         (.action (.ProtoAction .Start [.metaVar ⟨0⟩]) ⟨1⟩))

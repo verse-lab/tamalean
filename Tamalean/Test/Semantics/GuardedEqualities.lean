@@ -288,13 +288,13 @@ import all Tamalean.Theories.Xor.Theory
 /-!
 # Time points guarded by equalities
 
-Tamarin's guarded fragment (`formulaToGuarded`, `Theory/Constraint/System/Guarded.hs`) reads a
-block of quantifiers of one kind at once, and guards a variable of the block by an action among
-its guard's atoms, or by an equality among them whose other side has no variable of the block
-that is still unguarded: the actions first, then the equalities once each, in order.  A variable
-bound outside the block counts as guarded.  The bridges to non-redundant traces and to the full
-attacker guard time points the same way (`NNFFormula.timeGuarded`, in `TraceFormula.bridgeableB`
-and `TraceFormula.stuckInvariantB`), and so does the property DSL for a lemma's `All` prefix
+Tamarin's guarded fragment (`formulaToGuarded`, `Theory/Constraint/System/Guarded.hs`) reads a block
+of quantifiers of one kind at once, and guards a variable of the block by an action among its
+guard's atoms, or by an equality among them whose other side has no variable of the block that is
+still unguarded: the actions first, then the equalities once each, in order.  A variable bound
+outside the block counts as guarded.  The bridges to non-redundant traces and from the textbook
+attacker guard time points the same way (`NNFFormula.timeGuarded`, in `TraceFormula.bridgeableB` and
+`TraceFormula.stuckInvariantB`), and so does the property DSL for a lemma's `All` prefix
 (`checkGuarded`, through the same `remainingUnguarded`).
 
 Each formula below was added as a lemma to `minimal.spthy` and checked with Tamarin 1.10.0's
@@ -871,7 +871,7 @@ constraints: ¬Other(?2) @ #0; (∃?1. ¬Other(?1) @ #0)
 <n>`/`close_suffix`, or `refute`.)
 -/
 #guard_msgs in
-example : ModuloTheory.Holds registry.withDestructorConstructions
+example : ModuloTheory.Holds registry.textbook
     (.allM .msg ⟨0⟩ (.allT ⟨0⟩ (.imp (.action (.ProtoAction .Act [.metaVar ⟨0⟩]) ⟨0⟩)
       (.neg (.exM .msg ⟨1⟩ (.neg (.action (.ProtoAction .Other [.metaVar ⟨1⟩]) ⟨0⟩))))))) := by
   certify

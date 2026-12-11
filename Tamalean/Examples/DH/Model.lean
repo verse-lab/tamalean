@@ -24,8 +24,8 @@ its source, the Mozilla Public License 2.0.
 
 The command emits the model in the namespace `Dh`, after the file's `theory Dh`: the signature,
 the rules in file order, and one statement per lemma (`Dh.Lemmas`), modulo every equation of the
-file.  Each is against the full attacker, which applies every function symbol, destructors
-included, as Tamarin's attacker does, but the sources lemma `types`: it mentions `KU`, so the
+file.  Each is against the textbook attacker, which applies every function symbol, destructors
+included, but the sources lemma `types`: it mentions `KU`, so the
 command names the layer it is stated on, the model's non-redundant traces, Tamarin's reading of
 `KU` (`restating_non_redundant [types]`).  The equations are:
 

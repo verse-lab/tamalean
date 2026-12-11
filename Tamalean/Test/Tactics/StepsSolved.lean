@@ -64,7 +64,7 @@ example : ModuloTheory.Holds registry trichotomyFormula := by
   steps?
   chase
 
-/-! Over the criteria, the protocol's property against the full attacker, of two `Reveal`
+/-! Over the criteria, the protocol's property against the textbook attacker, of two `Reveal`
 actions: the same leaf, where `origin Reveal` is listed too. -/
 
 /--

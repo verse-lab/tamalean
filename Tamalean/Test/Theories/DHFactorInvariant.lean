@@ -25,8 +25,8 @@ more than the proof of that needs.  What is checked here:
   modulo the group laws;
 * **the check on the repository's models**, by the kernel: `dh_exponent.spthy`,
   `dh_exponent_product.spthy`, whose rule `Gen` publishes `'g'^(~x*~y)`, and the signed
-  Diffie–Hellman example pass, with their ground equations and with the full attacker's destructor
-  constructions;
+  Diffie–Hellman example pass, with their ground equations and with a construction rule for every
+  destructor;
 * **the requirement** `FactorRestricted`, for a carrier with destructor equations and for one
   with ground equations on top, and for a model whose rules divide what they received
   (`Divides`);
@@ -227,8 +227,8 @@ example : unrestrictedRules DHExponentProduct.theorySymbols DHExponentProduct.re
   decide +kernel
 
 open Tamalean.Examples.DH in
-/-- The signed Diffie–Hellman example passes, over its whole theory, and so does its full
-attacker, which also applies destructors. -/
+/-- The signed Diffie–Hellman example passes, over its whole theory, and so does its registry with
+a construction rule for every destructor, the bridge's internal step. -/
 example : unrestrictedRules Dh.theorySymbols Dh.registry = [] ∧
     unrestrictedRules Dh.theorySymbols Dh.registry.withDestructorConstructions = [] := by
   decide +kernel

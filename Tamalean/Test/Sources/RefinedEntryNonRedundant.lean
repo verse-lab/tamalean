@@ -32,8 +32,8 @@ decrypted down to the nonce each received, where the chain waits; its refined so
   (`ReusableLemma.seeded_holdsOn`), and the line registers the table, with it, as the model's graph
   sources for those traces, in place of the model's table and followed by the frontend's table of
   premise goals (`registry_premiseTable`).
-* **A lemma of the `.spthy` file**, stated by its definition `Lemmas.l` against the full attacker,
-  refines its model's table too (`InductionExample.alwaysStarts`).
+* **A lemma of the `.spthy` file**, stated by its definition `Lemmas.l` against the textbook
+  attacker, refines its model's table too (`InductionExample.alwaysStarts`).
 * **Where the command refuses** a theorem: one about another model than the others, one whose
   statement refines no table (a lemma ready to be seeded in place of the theorem), and one over the
   traces the criteria keep in a table over every trace; and a second line for the model under the
@@ -289,10 +289,10 @@ abbrev nonceSecrecyFormula : TraceFormula protocolSig :=
     (.and (.and (.and (.action (.ProtoAction .Secret [v 0, v 1, v 2]) ⟨0⟩)
       (.exT ⟨1⟩ (.action (.K (v 2)) ⟨1⟩))) (revealed 0)) (revealed 1))))))
 
-/-- The file's statement of `nonce_secrecy` is this formula, over every trace of the full
-attacker. -/
+/-- The file's statement of `nonce_secrecy` is this formula, over every trace of the
+textbook attacker. -/
 example : Lemmas.nonce_secrecy =
-    ModuloTheory.Holds registry.withDestructorConstructions nonceSecrecyFormula := rfl
+    ModuloTheory.Holds registry.textbook nonceSecrecyFormula := rfl
 
 /-- **`nonce_secrecy` is a lemma of the scope, with the refined table and the table of premise
 goals as its sources** (`LemmaScope`): the model's and the criteria's parts, the lemma's checks,
@@ -321,10 +321,10 @@ example (h : Heuristic protocolSig) (fuel : Nat) :=
 
 /-! ## A lemma of the `.spthy` file
 
-`AlwaysStarts` of `induction_example.spthy`, stated by the reader against the full attacker
+`AlwaysStarts` of `induction_example.spthy`, stated by the reader against the textbook attacker
 (`InductionExample.Lemmas.AlwaysStarts`, a definition the line unfolds) and proved by `certify
 by_induction`, refines its model's table as a lemma over every trace
-(`ReusableLemma.ofFullAttacker`), here under a name of its own. -/
+(`ReusableLemma.ofTextbook`), here under a name of its own. -/
 
 source_table alwaysStartsTable with [InductionExample.alwaysStarts]
 
@@ -353,7 +353,7 @@ source_table with [typesNR]
 /--
 error: source_table: `typesLemma` states
   ReusableLemma registry
-which refines no table: a table is refined by a lemma over every trace (`ModuloTheory.Holds`, against the registry's attacker, its full attacker or its textbook attacker, as a lemma `Lemmas.l` of a `.spthy` file, or `TraceFormula.Holds`) or over the traces the criteria keep (`ModuloTheory.HoldsNonRedundant`, `TraceFormula.HoldsNonRedundant`)
+which refines no table: a table is refined by a lemma over every trace (`ModuloTheory.Holds`, against the registry's attacker, its textbook attacker, as a lemma `Lemmas.l` of a `.spthy` file, or its full attacker, or `TraceFormula.Holds`) or over the traces the criteria keep (`ModuloTheory.HoldsNonRedundant`, `TraceFormula.HoldsNonRedundant`)
 -/
 #guard_msgs in
 source_table wrapped with [typesLemma]

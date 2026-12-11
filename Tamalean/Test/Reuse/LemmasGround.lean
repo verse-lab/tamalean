@@ -19,10 +19,10 @@ the model itself, as over any other model, so the lemmas of `with` and `with_non
 are seeded into that search, are lemmas over the model.
 
 * Lemmas over the model, in both clauses at once, are seeded, and `certify` proves the goal.
-* A lemma over another registry of the same signature (the full attacker's) is refused, with both
-  registries named and what to do.  The refusal used to be lost: the search runs in a state that `certify` restores
-  afterwards, which erased the error logged for the clause, and the goal was left to the `sorry`
-  put in the clause's place, with no message but "declaration uses `sorry`".
+* A lemma over another registry of the same signature (the textbook attacker's) is refused, with
+  both registries named and what to do.  The refusal used to be lost: the search runs in a state
+  that `certify` restores afterwards, which erased the error logged for the clause, and the goal was
+  left to the `sorry` put in the clause's place, with no message but "declaration uses `sorry`".
 * Any other error in a clause's term reaches the user too: a `using` clause given a lemma.
 -/
 
@@ -57,9 +57,9 @@ theorem keyOnce : ModuloTheory.Holds registry keyOnceFormula := by
 theorem keyOnce_nonRedundant : ModuloTheory.HoldsNonRedundant registry keyOnceFormula := by
   certify
 
-/-- The same lemma against the full attacker, a registry of its own. -/
-theorem keyOnce_full :
-    ModuloTheory.Holds registry.withDestructorConstructions keyOnceFormula := by
+/-- The same lemma against the textbook attacker, a registry of its own. -/
+theorem keyOnce_textbook :
+    ModuloTheory.Holds registry.textbook keyOnceFormula := by
   certify
 
 /-! ## Lemmas over the model: seeded -/
@@ -73,14 +73,14 @@ theorem someKey : ModuloTheory.Sat registry someKeyFormula := by
 
 /--
 error: reuse: the lemmas of `with` are stated over
-  registry.withDestructorConstructions
+  registry.textbook
 and are seeded into a refutation over
   registry
 A lemma is seeded only into a refutation over the registry it is stated over: state and prove the lemmas over `registry`.
 -/
 #guard_msgs in
 example : ModuloTheory.Sat registry someKeyFormula := by
-  certify with [ReusableLemma.ofModuloHolds keyOnce_full]
+  certify with [ReusableLemma.ofModuloHolds keyOnce_textbook]
 
 /-! ## Another error in a clause -/
 

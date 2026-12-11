@@ -11,7 +11,7 @@ public import Tamalean.Core.Normalized.ModuloTheorySound
 Every statement of an all-traces lemma reads its formula on each trace of a set, whatever the
 registry, the criteria and the restrictions.  So it transfers from formulas that imply its formula
 on every trace (`Implies`, and the statements' `…_of_implies`): over every trace or over
-non-redundant traces, with or without restrictions, against any registry, the full attacker's
+non-redundant traces, with or without restrictions, against any registry, the textbook attacker's
 included.  The conjuncts of a formula imply it (`implies_conjuncts`): `certify`,
 `certify_all_traces` and `refute_enter` replace a lemma that is a conjunction at the top by its
 conjuncts through these theorems (`conjunctGoals?`).

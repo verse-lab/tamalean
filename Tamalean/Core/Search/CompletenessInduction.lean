@@ -25,9 +25,9 @@ conditions the kernel decides on the lemma.  The criteria must keep the prefixes
 they keep (`RedundancyCriteria.PrefixClosed`), as the induction does: every package of criteria the
 tactics build does.
 
-On the data `certify` builds for a model (`builtinData`), whose criteria keep prefixes, in any
-order of the moves and with each step case's induction hypotheses marked, plans for every step
-case prove the lemma as the `.spthy` file states it, against the full attacker on every trace the
+On the data `certify` builds for a model (`builtinData`), whose criteria keep prefixes, in any order
+of the moves and with each step case's induction hypotheses marked, plans for every step case prove
+the lemma as the `.spthy` file states it, against the textbook attacker on every trace the
 restrictions admit (`certify_proves_lemma_cases`), as `certify_proves_lemma` says of `certify`.
 -/
 
@@ -282,10 +282,9 @@ bridges to the registry's attacker the kernel decides on the lemma under its res
 (`TraceFormula.stuckInvariantB`), with reused lemmas that hold, and with any fuel:
 
 * where the search answers `certify` a plan that hands no leaf to Lean's context for every step
-  case, `φ` holds under `Rs` as the `.spthy` file states it: against the full attacker, on every
-  trace the restrictions admit (`ModuloTheory.HoldsUnder` over
-  `GRuleRegistry.withDestructorConstructions`; with no restriction, this is `ModuloTheory.Holds`
-  of `φ` itself, `ModuloTheory.holdsUnder_iff`);
+  case, `φ` holds under `Rs` as the `.spthy` file states it: against the textbook attacker, on
+  every trace the restrictions admit (`ModuloTheory.HoldsUnder` over `GRuleRegistry.textbook`;
+  with no restriction, this is `ModuloTheory.Holds` of `φ` itself, `ModuloTheory.holdsUnder_iff`);
 * and what the search answers `certify` for each step case is such a plan, an attack whose trace
   violates `φ` under `Rs`, or a failure only where the search ran out of fuel at every leaf it
   failed with.
@@ -293,11 +292,11 @@ bridges to the registry's attacker the kernel decides on the lemma under its res
 From `certify_never_stuck_cases`: the built-in criteria keep the prefixes of the traces they keep
 (`RedundancyCriteria.PrefixClosed`), their evidence is sound by the model's facts about its rules
 (`Builtin.evidence_sound`: `MergeFacts`), and the lemma over the traces they keep is the lemma
-over every trace (`RedundancyCriteria.holds_iff`) and against the full attacker
-(`ModuloTheory.holds_withDestructorConstructions_iff`, with the model's
-`FullAttackerRequirements`), as in `certify_proves_lemma`. -/
+over every trace (`RedundancyCriteria.holds_iff`) and against the textbook attacker
+(`TextbookAttacker.holdsUnder_iff`, with the model's `TextbookRequirements`), as in
+`certify_proves_lemma`. -/
 theorem certify_proves_lemma_cases {registry : GRuleRegistry Sig} [ModuloTheory registry]
-    [FullAttackerRequirements registry]
+    [TextbookRequirements registry]
     {heads : List (TransparentHead registry)} {B : DeductionOrder.Requirements registry heads}
     {F : DeductionOrder.FreshRequirements registry B.deduction.deduction}
     (hm : MergeFacts registry) {table premiseTable : List (SourceEntry Sig)}
@@ -318,7 +317,7 @@ theorem certify_proves_lemma_cases {registry : GRuleRegistry Sig} [ModuloTheory 
           ((certifyCase ctx lemmas).toNormal registry.theory) raise
         (some ⟨(φ.restricted Rs).neg, builtinCriteria, noun⟩) probablyFalse =
           .plan d ∧ d.leaves = []) →
-      ModuloTheory.HoldsUnder registry.withDestructorConstructions Rs φ) ∧
+      ModuloTheory.HoldsUnder registry.textbook Rs φ) ∧
     ∀ ctx ∈ stepCases Rs φ,
       (∃ d, certifyData registry
           (((builtinData registry heads hm B F table premiseTable).withHeuristic
@@ -376,10 +375,7 @@ theorem certify_proves_lemma_cases {registry : GRuleRegistry Sig} [ModuloTheory 
   have hb : (φ.restricted Rs).bridgeableB = true := by
     simp only [TraceFormula.stuckInvariantB, Bool.and_eq_true] at hφ
     exact hφ.1.1
-  exact (ModuloTheory.holdsUnder_iff Rs φ).mpr
-    ((ModuloTheory.holds_withDestructorConstructions_iff
-      (FullAttackerRequirements.requirements (registry := registry)) hφ).mpr
-      ((ModuloTheory.holds_iff registry _).mpr
-        (((Builtin.criteria registry heads B F).holds_iff hb).mpr (hplans h))))
+  exact (TextbookAttacker.holdsUnder_iff Rs hφ).mpr
+    (((Builtin.criteria registry heads B F).holds_iff hb).mpr (hplans h))
 
 end Tamalean.Core.Refutation.Search

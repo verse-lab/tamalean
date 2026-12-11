@@ -23,8 +23,8 @@ constructor, so `done_authorised` was out of reach.  Here:
   helper's formula is added to the lemma's restrictions, which the kernel checks contain the
   helper's (`ModuloTheory.HoldsUnder.reuse`).  Before the helper is proved, it is not reused,
   with a note, and the search runs out of fuel;
-* `certify with [ReusableLemma.ofFullAttackerUnder h]` reuses it explicitly, next to a lemma
-  proved without restrictions (`ReusableLemma.ofFullAttacker`), which stays reusable;
+* `certify with [ReusableLemma.ofTextbookUnder h]` reuses it explicitly, next to a lemma
+  proved without restrictions (`ReusableLemma.ofTextbook`), which stays reusable;
 * an exists-trace lemma and the negation of a lemma, proved by a trace, take it too: the kernel
   checks that the trace satisfies the helper as well;
 * a goal whose restrictions do not contain the helper's is refused with the restriction it lacks,
@@ -76,16 +76,16 @@ error: certify: out of fuel: this path used up the fuel bound of 26 proof steps
 #guard_msgs (substring := true) in
 example : Lemmas.done_authorised := by certify with []
 
-/-- A lemma proved without restrictions, against the full attacker. -/
+/-- A lemma proved without restrictions, against the textbook attacker. -/
 theorem start_authorised :
     tamarinProperty All id k #i. Start(id, k) @ #i ==> Ex a #j. Auth(a) @ #j := by
   certify
 
-/-- **Explicitly**: the helper by `ofFullAttackerUnder`, next to a lemma without restrictions by
-`ofFullAttacker`, which is seeded as before. -/
+/-- **Explicitly**: the helper by `ofTextbookUnder`, next to a lemma without restrictions by
+`ofTextbook`, which is seeded as before. -/
 theorem done_authorised_with : Lemmas.done_authorised := by
-  certify with [ReusableLemma.ofFullAttackerUnder loop_authorised,
-    ReusableLemma.ofFullAttacker (show ModuloTheory.Holds registry.withDestructorConstructions _
+  certify with [ReusableLemma.ofTextbookUnder loop_authorised,
+    ReusableLemma.ofTextbook (show ModuloTheory.Holds registry.textbook _
       from start_authorised)]
 
 /-- Over every trace too. -/
@@ -109,9 +109,9 @@ is proved under the restriction
 It holds only on the traces its restrictions admit, and this goal ranges over traces that restriction need not admit, so it is not reused here.
 -/
 #guard_msgs in
-example : ModuloTheory.HoldsUnder registry.withDestructorConstructions [Restrictions.OnlyOnce]
+example : ModuloTheory.HoldsUnder registry.textbook [Restrictions.OnlyOnce]
     (tamarinFormula All id k kOrig #i. Done(id, k, kOrig) @ #i ==> Ex #j. Auth(kOrig) @ #j) := by
-  certify with [ReusableLemma.ofFullAttackerUnder loop_authorised]
+  certify with [ReusableLemma.ofTextbookUnder loop_authorised]
 
 -- **A refutation already entered cannot take it**: it holds only on the traces its restrictions
 -- admit.
@@ -123,7 +123,7 @@ is proved under restrictions, and holds only on the traces they admit: `certify 
 #guard_msgs in
 example : Lemmas.done_authorised := by
   refute_enter
-  reuse [ReusableLemma.ofFullAttackerUnder loop_authorised]
+  reuse [ReusableLemma.ofTextbookUnder loop_authorised]
 
 /--
 info: 'Tamalean.Test.Spthy.ReuseRestricted.done_authorised' depends on axioms: [propext, Classical.choice, Quot.sound]

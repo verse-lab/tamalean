@@ -20,10 +20,9 @@ builtin's equations and the model's own (`RTheory.withDestructors`), so
 
 states `TraceFormula.HoldsE rules (ModuloTheory.equations registry) φ` — a
 statement over `E`-classes in which no normalizer appears, with `rules` the rules of the model's
-full registry (`registry.withDestructorConstructions`, whose equations are the registry's) —
-and the tactics discharge it by the bridge to the registry's attacker
-(`Tamalean/Core/Textbook/DestructorConstructions/Bridge.lean`) and `holds_iff_holdsE`, which consumes precisely this
-instance.
+textbook registry (`registry.textbook`, whose equations are the registry's) — and the tactics
+discharge it by the bridge to the registry's attacker (`Tamalean/Core/Textbook/Layers.lean`),
+which passes through `holds_iff_holdsE` and so consumes precisely this instance.
 
 Without an instance there is no "modulo" statement to make: a protocol that registers none
 cannot use the modulo-`E` surface at all, which is the point — no theory is silently the

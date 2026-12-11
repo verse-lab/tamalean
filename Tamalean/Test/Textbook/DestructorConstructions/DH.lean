@@ -79,12 +79,14 @@ def dhRequirements : DestructorConstructions.Requirements registry where
   origin _ := DestructorConstructions.KUOrigin.of_normalConstruction registryNormalConstruction
 
 /-- **`dh.spthy`'s `ni_agreement_init` holds against the full attacker**, from the lemma against
-the registry's (which the case study's lemma, stated against the full attacker, gives by the
-inclusion), through the bridge, with the requirements built by hand. -/
-theorem dh_ni_agreement_init_full : Tamalean.Examples.DH.Dh.Lemmas.ni_agreement_init :=
+the registry's (which the case study's lemma, stated against the textbook attacker, gives by the
+bridge from it one way), through the bridge, with the requirements built by hand. -/
+theorem dh_ni_agreement_init_full :
+    ModuloTheory.Holds Tamalean.Examples.DH.Dh.registry.withDestructorConstructions
+      (formula_of% Tamalean.Examples.DH.Dh.Lemmas.ni_agreement_init) :=
   ModuloTheory.holds_withDestructorConstructions_of_holds dhRequirements (by decide)
-    (ModuloTheory.holds_of_holds_withDestructorConstructions
-      Tamalean.Examples.DH.Proofs.ni_agreement_init)
+    ((ModuloTheory.holds_iff _ _).mpr
+      (TextbookAttacker.holds_of_holds (by decide) Tamalean.Examples.DH.Proofs.ni_agreement_init))
 
 end DH
 

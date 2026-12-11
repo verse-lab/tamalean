@@ -41,9 +41,9 @@ The three readings of a trace formula, each over its own set of traces (the *lay
 
 1. **every trace, modulo the equations**: `ModuloTheory.Holds registry φ` (`TraceFormula.HoldsE`),
    over `E`-classes, with no normalizer in the statement.  A lemma written with `tamarinProperty`
-   or read from a `.spthy` file states this of the model's full registry, whose attacker also
-   applies destructors, and a bridge of its own takes it to the registry
-   (`Tamalean/Core/Textbook/DestructorConstructions/Bridge.lean`).
+   or read from a `.spthy` file states this of the model's textbook registry, whose attacker
+   applies every function symbol, and a bridge of its own takes it to the registry
+   (`Tamalean/Core/Textbook/Layers.lean`).
 2. **every normalized trace**: `TraceFormula.Holds`/`Sat`, the traces the checker computes with,
    equivalent to the first for every formula (`ModuloTheory.holds_iff`).
 3. **every non-redundant trace**: `TraceFormula.HoldsNonRedundant`/`SatNonRedundant`, the
