@@ -12,9 +12,9 @@ import Tamalean.Theories
 
 `Tamalean.Core.withDestructors_opaque_occurs` derives `NormOpaqueOccurs` for the combined
 (builtin ⊎ destructors) carrier from nothing but `RTheory.Composable` and
-`DestructorRules.DisjointFrom`.  These examples are the evidence: the AC builtin, xor and
-Tamarin's full DH theory all get the law by instantiation, so it is a *core* theorem and
-not a per-theory obligation.
+`DestructorRules.DisjointFrom`.  These examples are the evidence: the AC builtin, xor,
+Tamarin's full DH theory and the module over the exponent ring all get the law by
+instantiation, so it is a *core* theorem and not a per-theory obligation.
 
 This lives here, not in `Tamalean.Core`, because the direction of the dependency is core →
 theories: core keeps the engine only, and the theories are its clients.
@@ -57,6 +57,18 @@ example {TSig : GTermSignature} (S : Tamalean.Theories.DHGroup.Symbols TSig)
         (fun f =>
           !(RTheory.withDestructors (Tamalean.Theories.DHGroup.rtheory S) D
             (Tamalean.Theories.DHGroup.rtheory_composable S) hd).isOpaque f) :=
+  withDestructors_opaque_occurs _ _ _ _
+
+/-- The module over the exponent ring plus the model's destructors. -/
+example {TSig : GTermSignature} (S : Tamalean.Theories.DHModule.Symbols TSig)
+    (D : DestructorRules TSig)
+    (hd : D.DisjointFrom (Tamalean.Theories.DHModule.rtheory S)) :
+    NormOpaqueOccurs
+        (RTheory.withDestructors (Tamalean.Theories.DHModule.rtheory S) D
+          (Tamalean.Theories.DHModule.rtheory_composable S) hd).rNorm
+        (fun f =>
+          !(RTheory.withDestructors (Tamalean.Theories.DHModule.rtheory S) D
+            (Tamalean.Theories.DHModule.rtheory_composable S) hd).isOpaque f) :=
   withDestructors_opaque_occurs _ _ _ _
 
 end Tamalean.Test.Theories.AlienHeadSanity

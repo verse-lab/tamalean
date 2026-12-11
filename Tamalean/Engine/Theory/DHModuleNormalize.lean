@@ -1,6 +1,7 @@
 module
 
 public import Tamalean.Engine.Theory.DHRingNormalize
+public import Tamalean.Engine.Theory.Groups
 
 @[expose] public section
 
@@ -180,5 +181,24 @@ def rules (S : Symbols TSig) : Equations TSig :=
 /-- **The theory**: AC for `add`, `mult` and `gmult`, then the eleven rules. -/
 def eqs (S : Symbols TSig) : Equations TSig :=
   (acSpec S).equations ++ rules S
+
+/-- Argument-wise heads: everything but the eight symbols. -/
+@[noinline] def opaqueGate (S : Symbols TSig) (f : TSig.FunSym) : Bool :=
+  !decide (f = S.add) && !decide (f = S.neg) && !decide (f = S.zero) && !decide (f = S.mult) &&
+    !decide (f = S.one) && !decide (f = S.exp) && !decide (f = S.neutral) && !decide (f = S.gmult)
+
+/-- Shape-preserving heads: everything but `add`, `neg`, `mult`, `exp` and `gmult` (`zero`, `one`
+and `DH-neutral` are never rewritten). -/
+@[noinline] def shapeGate (S : Symbols TSig) (f : TSig.FunSym) : Bool :=
+  !decide (f = S.add) && !decide (f = S.neg) && !decide (f = S.mult) && !decide (f = S.exp) &&
+    !decide (f = S.gmult)
+
+/-- The additive group of exponents: `add`, `neg` and `zero`, whose atoms are the monomials
+(`RTheory.groups`). -/
+def addGroup (S : Symbols TSig) : SymbolGroup TSig := ⟨S.add, some S.neg, S.zero⟩
+
+/-- The torsion-free groups: the additive group, the theory's only one
+(`RTheory.torsionFree`). -/
+@[noinline] def torsionFreeGate (_ : SymbolGroup TSig) : Bool := true
 
 end Tamalean.Theories.DHModule
