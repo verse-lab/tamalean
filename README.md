@@ -392,7 +392,7 @@ and which completeness gaps remain.
 | NSLPK3, the Needham–Schroeder–Lowe public-key protocol, from Tamarin's manual (`nslpk3.spthy`) | `Tamalean/Test/Tactics/TraceInduction.lean`, `Tamalean/Test/Sources/RefinedEntryNonRedundant.lean` | the sources lemma `types` by `certify by_induction`, and `nonce_secrecy` by `certify` over the source table refined by `types` |
 | Signed Diffie–Hellman (`dh.spthy`), from the artifact of Arquint et al., *Sound Verification of Security Protocols: From Design to Interoperable Implementations* (IEEE S&P 2023) | `Tamalean/Examples/DH` | all seven lemmas of the file, modulo Tamarin's full Diffie–Hellman theory: the sources lemma by induction, then secrecy, agreement and forward secrecy by `certify`, and the exists-trace lemma by a trace `certify` builds |
 | LAK06, an RFID protocol over xor, from Tamarin's examples (`examples/csf18-xor/LAK06.spthy`) | `Tamalean/Examples/Xor` | its four lemmas, settled as Tamarin settles them: `helpingSecrecy` by `certify`; `executable` by a trace and `noninjectiveagreementREADER` false by an attack, both traces written by hand and checked by `witness`; `noninjectiveagreementTAG` by a proof by hand |
-| WireGuard's handshake and transport phase (`wireguard.spthy`), the Tamarin model from the same artifact as `dh.spthy` | `Tamalean/Examples/Native/WireGuard` (built separately) | the sources lemma and the two loop lemmas by `certify by_induction`, `first_message_exec`, the authentication lemmas `auth_resp` and `auth_init`, and `forward_secrecy`, ranked by the model's ported oracle; compiled code checks every proof (`tamalean.check "native"`), since the kernel's check of `forward_secrecy` alone takes about an hour |
+| WireGuard's handshake and transport phase (`wireguard.spthy`), the Tamarin model from the same artifact as `dh.spthy` | `Tamalean/Examples/Native/WireGuard` (built separately) | the sources lemma and the two loop lemmas by `certify by_induction`, `first_message_exec`, the authentication lemmas `auth_resp` and `auth_init`, their injective versions `auth_resp_injective` and `auth_init_injective` (added to the file), and `forward_secrecy`, ranked by the model's ported oracle; compiled code checks every proof (`tamalean.check "native"`), since the kernel's check of `forward_secrecy` alone takes about an hour |
 
 The tests under `Tamalean/Test` hold many more small models, most of them `.spthy` files in
 `Tamalean/Test/Spthy/spthy`.
@@ -441,7 +441,7 @@ are in [LICENSES/](LICENSES/).
 | File | Origin | Licence |
 |---|---|---|
 | `Tamalean/Examples/DH/dh.spthy` | `dh/model/dh.spthy` of [protocol-verification-refinement](https://github.com/viperproject/protocol-verification-refinement), the artifact of Arquint et al., IEEE S&P 2023 | MPL-2.0 |
-| `Tamalean/Examples/Native/WireGuard/wireguard.spthy` | `wireguard/model/wireguard.spthy` of the same artifact | MPL-2.0 |
+| `Tamalean/Examples/Native/WireGuard/wireguard.spthy` | `wireguard/model/wireguard.spthy` of the same artifact, with two lemmas added | MPL-2.0 |
 | `Tamalean/Examples/Native/WireGuard/Oracle.lean` | ports `wireguard/model/wireguard.oracle` of the same artifact | MPL-2.0 |
 | `scripts/tamarin-ranking/proofs/dh_*.txt` | Tamarin's proofs of lemmas of `dh.spthy` | MPL-2.0 |
 | `Tamalean/Examples/Xor/Model.lean`, `Tamalean/Examples/Xor/Properties.lean` | restate the rules and the lemmas of `examples/csf18-xor/LAK06.spthy` of the [Tamarin prover](https://github.com/tamarin-prover/tamarin-prover) | GPL-3.0-only, the whole files, Tamalean's own definitions and theorems in them included |

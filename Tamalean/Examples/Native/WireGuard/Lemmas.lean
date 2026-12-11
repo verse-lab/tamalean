@@ -13,14 +13,15 @@ Tamarin runs the model: the oracle ranks none of these lemmas' goals, so the ord
 smart ranking.  In the search's own order `first_message_exec` gives no verdict within 30
 minutes.
 
-The security lemmas `auth_resp`, `auth_init` and `forward_secrecy` take the two loop lemmas
-seeded, as Tamarin reuses its `[reuse]` lemmas: `certify 36 with [loopResp, loopInit] ranked_by
-oracle` (`with` comes before `ranked_by`), and the fuel 46 for `forward_secrecy`, the least at
-which its search finds a plan.  `auth_resp` needs the product split, the table's `exp` entry at a
-named product (`Constraint.foundAfterDefs`) and the forbidden exponentiation.  `auth_init` needs
-the refined table's cases to keep the atoms of the sources lemma and none of its formulas
-(`SourceEntry.unseed`), as Tamarin's refined sources do: a case that kept the sources lemma's
-formulas would have the search instantiate and split them again.
+The security lemmas `auth_resp`, `auth_init`, `auth_resp_injective`, `auth_init_injective` and
+`forward_secrecy` take the two loop lemmas seeded, as Tamarin reuses its `[reuse]` lemmas:
+`certify 36 with [loopResp, loopInit] ranked_by oracle` (`with` comes before `ranked_by`), and the
+fuel 46 for `forward_secrecy`, the least at which its search finds a plan.  `auth_resp` needs the
+product split, the table's `exp` entry at a named product (`Constraint.foundAfterDefs`) and the
+forbidden exponentiation.  `auth_init` needs the refined table's cases to keep the atoms of the
+sources lemma and none of its formulas (`SourceEntry.unseed`), as Tamarin's refined sources do: a
+case that kept the sources lemma's formulas would have the search instantiate and split them
+again.
 
 **Compiled code checks the proofs** (`set_option tamalean.check "native"`, for the whole file, as
 in `Sources.lean`).  The kernel's check of `forward_secrecy`'s plan alone takes about an hour and
@@ -34,10 +35,18 @@ declarations alone the axiom gate lets depend on such axioms (`scripts/guards/Ax
 `forward_secrecy`'s plan has about 25,000 nodes, which compiled code takes in as some 2,000
 definitions of bounded depth (`cutDeep`).
 
-Tamarin proves the three security lemmas in 89, 108 and 670 steps; `certify`'s plans of
-`auth_resp` and `auth_init`, settled as the kernel mode settles them, have 576 and 528 nodes.  A
-step of the search costs one unit of fuel, the unification of its own equations included, so 25
-and 26 would do for them; the fuel stays at 36, which gives the same plans.
+Tamarin proves `auth_resp`, `auth_init` and `forward_secrecy` in 89, 108 and 670 steps;
+`certify`'s plans of `auth_resp` and `auth_init`, settled as the kernel mode settles them, have
+576 and 528 nodes.  A step of the search costs one unit of fuel, the unification of its own
+equations included, so 25 and 26 would do for them; the fuel stays at 36, which gives the same
+plans.
+
+`auth_resp_injective` and `auth_init_injective` are not in the upstream file; they were added to
+it for Tamalean.  Each is `auth_resp` or `auth_init` with one more conjunct in its agreement
+branch: no other commit of the same role has the same parties and keys.  The keys contain the
+committing session's own ephemeral, which the session draws fresh, so two such commits are one.
+Tamarin proves the two lemmas in 101 and 120 steps; `certify`'s plans of them, settled as the
+kernel mode settles them, have 602 and 551 nodes.
 -/
 
 -- every proof of the file is checked by compiled code (module documentation)
@@ -99,5 +108,21 @@ proves it at the fuel 46, the least that works, with the two loop lemmas seeded 
 `loopInit`), as Tamarin reuses them, and ranked by the model's oracle. -/
 theorem forward_secrecy : Lemmas.forward_secrecy := by
   certify 46 with [loopResp, loopInit] ranked_by oracle
+
+/-- **`lemma auth_resp_injective`**, added to the file: `auth_resp`, injective.  A responder that
+commits to its keys agrees with an initiator that sent the first transport message before, and no
+other responder commits to the same parties and keys, unless one of the two parties is corrupted.
+`certify` proves it as `auth_resp`: at the fuel 36, with the two loop lemmas seeded, ranked by the
+model's oracle. -/
+theorem auth_resp_injective : Lemmas.auth_resp_injective := by
+  certify 36 with [loopResp, loopInit] ranked_by oracle
+
+/-- **`lemma auth_init_injective`**, added to the file: `auth_init`, injective.  An initiator that
+commits to its keys agrees with a responder that sent the handshake message before, and no other
+initiator commits to the same parties and keys, unless one of the two parties is corrupted.
+`certify` proves it as `auth_init`: at the fuel 36, with the two loop lemmas seeded, ranked by the
+model's oracle. -/
+theorem auth_init_injective : Lemmas.auth_init_injective := by
+  certify 36 with [loopResp, loopInit] ranked_by oracle
 
 end Tamalean.Examples.Native.WireGuard.Proofs

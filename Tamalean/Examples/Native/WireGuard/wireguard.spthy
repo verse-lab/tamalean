@@ -1,5 +1,6 @@
 /*
-  Third-party file, copied unchanged but for this notice.
+  Third-party file, copied unchanged but for this notice and the two lemmas at its end,
+  auth_resp_injective and auth_init_injective, added for Tamalean (2026-12-11).
   Origin: wireguard/model/wireguard.spthy of
   https://github.com/viperproject/protocol-verification-refinement at commit
   99938516dfd3612fbb6ec25d43ea88d06822453e (the file last changed in commit dd4e546), the
@@ -401,5 +402,27 @@ lemma forward_secrecy:
    | (Ex #j. Corrupted(a)@j & j < i)
    | (Ex #j. Corrupted(b)@j & j < i))"
    
+
+/* Added for Tamalean: injective agreement, auth_resp and auth_init with the commit unique on
+   its data, as in i_agreement_init and i_agreement_resp of dh.spthy. */
+lemma auth_resp_injective:
+  "All #i a b k kk.
+    Commit('Resp', 'Init', <a,b,k,kk>)@i
+    ==>
+    (((Ex #j. Running('Resp', 'Init', <a,b,k,kk>)@j & j < i)
+      & (All #ii. Commit('Resp', 'Init', <a,b,k,kk>)@ii ==> #i = #ii))
+   | (Ex #j. Corrupted(a)@j)
+   | (Ex #j. Corrupted(b)@j))"
+
+
+lemma auth_init_injective:
+  "All #i a b k kk.
+    Commit('Init', 'Resp', <a,b,k,kk>)@i
+    ==>
+    (((Ex #j. Running('Init', 'Resp', <a,b,k,kk>)@j & j < i)
+      & (All #ii. Commit('Init', 'Resp', <a,b,k,kk>)@ii ==> #i = #ii))
+   | (Ex #j. Corrupted(a)@j)
+   | (Ex #j. Corrupted(b)@j))"
+
 
 end
