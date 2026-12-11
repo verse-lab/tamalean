@@ -108,10 +108,11 @@ Surface conventions:
   module; the frontend says so in an info, `noCriteriaWhy`), so its lemmas are proved over every
   trace by `certify_all_traces`; no source table (the chains of the theory's deconstructions do not
   end over every trace); no tables of variants at the module's symbols (the carrier records none,
-  so the search compares normal forms once they are closed); no facts for the leaf tactics; and
-  no bridge from the textbook attacker (`moduleNoSwap`, registered as the model's
-  `TextbookDiagnostic`), so its lemmas are stated against the registry's attacker,
-  `ModuloTheory.Holds registry (tamarinFormula …)`;
+  so the search compares normal forms once they are closed); and no facts for the leaf tactics.
+  It gets the bridge from the textbook attacker, with the module's law of the swap of stuck terms
+  (`DHModule.Swap.destructorNormal`) and normal construction's requirements, which the frontend
+  declares for the bridge alone (`emitTextbook`), so its lemmas are stated against the textbook
+  attacker, as every model's are;
 * `functions: f/1, g/2` declares symbols (and fixes their order); `equations: d(c(x)) = x`
   declares destructor axioms — the framework represents exactly the subterm-convergent
   ones, and a non-representable equation is a hard error rather than a silent drop.
@@ -1286,6 +1287,18 @@ def normalTheory : Option String → Option (String × String)
 `ground` its ground equations too (`equationRules`). -/
 def layerRules (ground : Bool) : String := if ground then "equationRules" else "destructors"
 
+/-- What the requirements of normal construction are built from, over the rewrite theory `base`
+with its layer-atom law `law`: the theory symbols, the carrier's layer-atom law and the proof that
+it keeps the other constructors' roots off the layer, with ground equations in the layer too where
+`ground` (`normalProofs`). -/
+def normalProofsOf (base law : String) (ground : Bool) : String × String × String :=
+  (base, s!"Tamalean.Core.RTheory.withDestructors_layerAtomsLaw ({base}) {layerRules ground} _ _ \
+      ({law})",
+    if ground then
+      s!"Tamalean.Core.RTheory.withDestructors_offLayerRoots ({base}) equationRules _ _ _ \
+        (by decide +kernel)"
+    else "Tamalean.Core.GTheory.offLayerRoots_of_argwise _ _ (by decide +kernel)")
+
 /-- What the requirements of normal construction are built from, for a model over
 Diffie-Hellman or xor: the theory symbols, the carrier's layer-atom law and the proof that it
 keeps the other constructors' roots off the layer.  `ground` is the registry of a model with
@@ -1293,13 +1306,7 @@ ground equations, whose carrier is the layer of all its equations (`equationRule
 rule's head is not argument-wise (`RTheory.withDestructors_offLayerRoots`). -/
 def normalProofs (theory : Option String) (ground : Bool := false) :
     Option (String × String × String) :=
-  (normalTheory theory).map fun (base, law) =>
-    (base, s!"Tamalean.Core.RTheory.withDestructors_layerAtomsLaw ({base}) {layerRules ground} _ _ \
-        ({law})",
-      if ground then
-        s!"Tamalean.Core.RTheory.withDestructors_offLayerRoots ({base}) equationRules _ _ _ \
-          (by decide +kernel)"
-      else "Tamalean.Core.GTheory.offLayerRoots_of_argwise _ _ (by decide +kernel)")
+  (normalTheory theory).map fun (base, law) => normalProofsOf base law ground
 
 /-- What the criterion of union elements is built from, for a model over `multiset`: its union
 symbol, and the proof that it is a union of the registry's carrier (`GTheory.UnionCarrier`),
@@ -1411,6 +1418,20 @@ def builtinWhy (registry roots laws : String) : CommandElabM String := do
     return "fresh names' requirements: the frontend could not prove the carrier's construction laws"
   freshWhy registry s!"{registry}.theory.argwiseAt"
 
+/-- **The requirements of normal construction** (`{registry}NormalConstruction`), from what
+`normalProofs` (or `normalProofsOf`) gives: the theory symbols of the rewrite theory `base`, the
+registry's shape, the kernel's check, the carrier's layer-atom law and the proof that the carrier
+keeps the other constructors' roots off the layer.  Elaborated synchronously; returns whether it
+was declared. -/
+def emitNormalConstruction (registry : String) (proofs : String × String × String) :
+    CommandElabM Bool :=
+  let (base, layer, offLayer) := proofs
+  tryEmitCmd (s!"set_option Elab.async false in\n" ++
+    s!"def {registry}NormalConstruction : Tamalean.Core.NormalConstruction.Requirements \
+      {registry} :=\n" ++
+    s!"  ⟨Tamalean.Core.RTheory.theorySymbol ({base}), ⟨_, _, _, {registry}_split⟩,\n" ++
+    s!"    by decide +kernel,\n    {layer},\n    {offLayer}⟩")
+
 /-- **The model's redundancy criteria** (`HasRedundancyCriteria`): the one set of built-in
 criteria every model gets (`Builtin.criteria`), which affect proof search
 only, with the model's theory: normal construction, normal deduction, pairing, the merges, the
@@ -1488,10 +1509,7 @@ def emitRedundancyCriteria (registry : String) (roots : String)
       s!"  ⟨by decide +kernel, {roots}⟩")
   let normalName := s!"{registry}NormalConstruction"
   let normal ← match normal? with
-    | some (base, layer, offLayer) => tryEmitCmd (s!"set_option Elab.async false in\n" ++
-        s!"def {normalName} : Tamalean.Core.NormalConstruction.Requirements {registry} :=\n" ++
-        s!"  ⟨Tamalean.Core.RTheory.theorySymbol ({base}), {split},\n" ++
-        s!"    by decide +kernel,\n    {layer},\n    {offLayer}⟩")
+    | some proofs => emitNormalConstruction registry proofs
     | none => pure false
   let merges := s!"{registry}_mergeFacts"
   emitCmd s!"theorem {merges} : Tamalean.Core.MergeFacts {registry} := .ofSplit {registry}_split"
@@ -1631,12 +1649,14 @@ def emitRedundancyCriteria (registry : String) (roots : String)
       return true
 
 /-- **Why a model gets no redundancy criteria by design**, where its theory has none: the module
-(`builtins: diffie-hellman-additive`).  None of the built-in criteria is proved for it (normal
-construction and normal deduction are Diffie–Hellman's and xor's, and the criteria without theory
-symbols ask for a carrier that keeps argument-wise roots, which the module's does not), so the
-frontend does not try them, and says so in an info rather than an error.  The model's lemmas are
-proved over every trace.  The info also says what the module's carrier lacks for the search: tables
-of variants at its symbols (`DHModule.rtheory_variants_soundModulo` holds for the empty list). -/
+(`builtins: diffie-hellman-additive`).  The built-in criteria are not proved for it (normal
+deduction is Diffie–Hellman's and xor's, and the criteria without theory symbols ask for a carrier
+that keeps argument-wise roots, which the module's does not; normal construction's requirements
+hold for its carrier, and the frontend declares them for the bridge from the textbook attacker
+alone, `emitTextbook`), so the frontend does not try them, and says so in an info rather than an
+error.  The model's lemmas are proved over every trace.  The info also says what the module's
+carrier lacks for the search: tables of variants at its symbols
+(`DHModule.rtheory_variants_soundModulo` holds for the empty list). -/
 def noCriteriaWhy (registry : String) (theory : Option String) : Option String :=
   if theory == some additiveBuiltin then
     some s!"tamarin_theory: `{registry}` is over `{additiveBuiltin}`, for which no redundancy \
@@ -2481,19 +2501,6 @@ base theory, or every symbol of the theory is no destructor), by cases on the sy
 def opacityProof : String :=
   "(by intro _gen.f hf; cases _gen.f <;> first | rfl | exact absurd hf (by decide))"
 
-/-- **Why a model over the module has no requirements for the swap of stuck terms**, the internal
-step of the bridge from the textbook attacker.  The step reads two laws of the carrier: that it
-reads the destructor equations, from the swap of stuck terms (`GTheory.SwapLaw`), which is proved
-for Diffie–Hellman and xor but not for the module; and where the attacker's knowledge comes from,
-which over a theory that cancels is the model's normal-construction evidence, a part of the
-redundancy criteria the module does not have. -/
-def moduleNoSwap : String :=
-  s!"the model is over `{additiveBuiltin}`, for which the swap of stuck terms has no law: it \
-    (`GTheory.SwapLaw`) is not proved for the module, and where the attacker's knowledge comes \
-    from would be the model's normal-construction evidence, which is a redundancy criterion and \
-    the module has none.  State its lemmas against the registry's attacker, over every trace: \
-    `ModuloTheory.Holds registry (tamarinFormula …)`"
-
 /-- **The proofs of the two laws of the swap of stuck terms for the carrier the frontend builds**:
 that it reads the destructor equations (`GTheory.DestructorNormal`) and where the attacker's
 knowledge comes from (`DestructorConstructions.KUOrigin`), for a model over the equational builtin
@@ -2503,11 +2510,13 @@ knowledge comes from (`DestructorConstructions.KUOrigin`), for a model over the 
   roots' (`KUOrigin.of_roots`), from the carrier's no-cancellation law, whose lemma takes the
   arguments of the `DestructorNormal` lemma: `GTheory.destructorNormal_ofRTheoryCS` /
   `…_addGround`, `…_withDestructors_theory` / `…_addGround_theory`.
-* Over xor or Diffie-Hellman the theory cancels, and the origin is the model's normal-construction
-  evidence (`KUOrigin.of_normalConstruction`, `{registry}NormalConstruction`), which the frontend
-  declares with the redundancy criteria; the laws are the theory's
+* Over xor, Diffie-Hellman or the module the theory cancels, and the origin is the model's
+  normal-construction evidence (`KUOrigin.of_normalConstruction`, `{registry}NormalConstruction`),
+  which the frontend declares with the redundancy criteria, and for a model over the module, which
+  has none, on its own (`emitTextbook`); the laws are the theory's
   (`Tamalean.Theories.Xor.Swap.destructorNormal`, `Tamalean.Theories.DHGroup.Swap.destructorNormal`,
-  and their `…_addGround` for a layer with ground equations too).
+  `Tamalean.Theories.DHModule.Swap.destructorNormal`, and their `…_addGround` for a layer with
+  ground equations too).
 * An equational builtin the bridge has no law for: the reason, as an error. -/
 def destructorLawProofs (theory : Option String) (ground : Bool) (registry : String) :
     Except String (String × String) :=
@@ -2541,8 +2550,13 @@ def destructorLawProofs (theory : Option String) (ground : Bool) (registry : Str
   | some "xor", true =>
       cancel ("_root_.Tamalean.Theories.Xor.Swap.destructorNormal_addGround _ _ _ rfl rfl " ++
         "(by decide)\n    _ _ _ (by decide)")
-  | some other, _ =>
-      if other == additiveBuiltin then .error moduleNoSwap
+  | some other, ground =>
+      if other == additiveBuiltin then
+        cancel (if ground then
+            "Tamalean.Theories.DHModule.Swap.destructorNormal_addGround _ _\n" ++
+              s!"    {opacityProof} (by decide) _ _ _ (by decide)"
+          else "Tamalean.Theories.DHModule.Swap.destructorNormal _ _ _\n" ++
+              s!"    {opacityProof} (by decide)")
       else .error s!"the swap of stuck terms has no law for the equational builtin `{other}`"
 
 /-- **The requirements of the swap of stuck terms** (`DestructorConstructions.Requirements`), the
@@ -2562,7 +2576,8 @@ def emitDestructorConstructions (registry : String) (theory : Option String) (gr
     | return (match destructorLawProofs theory ground registry with
         | .error why => some why
         | .ok _ => some "no proofs")
-  let cancels := theory == some "xor" || theory == some "diffie-hellman"
+  let cancels := theory == some "xor" || theory == some "diffie-hellman" ||
+    theory == some additiveBuiltin
   let evidence := s!"{registry}NormalConstruction"
   if cancels && !(← getEnv).contains ((← getCurrNamespace) ++ evidence.toName) then
     return some s!"the model has the equational builtin `{theory.getD ""}`, whose \
@@ -2612,9 +2627,16 @@ instance the tactics find: `{registry}Textbook`, with the kernel's check of the 
 kernel, or over multiset union the laws, from the carrier's lemmas the swap of stuck terms reads
 too), and the requirements of the swap of stuck terms (`emitDestructorConstructions`).  Elaborated
 synchronously, so that a failure is caught here; the model then gets the reason as its
-`TextbookDiagnostic` instead. -/
+`TextbookDiagnostic` instead.
+
+A model over the module has no redundancy criteria (`noCriteriaWhy`), so no normal-construction
+evidence comes with them; the origin of the attacker's knowledge reads it, so it is declared here,
+on its own, from the module's layer-atom law (`emitNormalConstruction`, `normalProofsOf`). -/
 def emitTextbook (registry : String) (theory : Option String) (ground : Bool) :
     CommandElabM Unit := do
+  if theory == some additiveBuiltin then
+    if let some (base, law) := exposureTheory theory then
+      discard <| emitNormalConstruction registry (normalProofsOf base law ground)
   if let some why ← emitDestructorConstructions registry theory ground then
     noTextbook registry s!"the bridge's swap of stuck terms has no requirements: {why}"
     return

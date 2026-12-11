@@ -2,7 +2,6 @@ module
 
 public import Tamalean.Core
 public import Tamalean.Examples.DHModule.Model
-import Tamalean.Theories.DHModule.Swap
 
 /-!
 # The module's law for the swap, on the module's case study
@@ -13,7 +12,8 @@ its destructor equations, and its only equations at constructors are the module'
 one (`Tamalean.Theories.DHModule.Swap.destructorNormal_addGround`), with the arguments the frontend
 gives the Diffie–Hellman group's law (`destructorLawProofs`).
 
-`Swap.lean` is imported privately: it brings Mathlib's `MvPolynomial` notation.
+The law is public (`SwapLaw.lean`); its proof's `Swap.lean`, which brings Mathlib's
+`MvPolynomial` notation, is imported by no model.
 -/
 
 public section

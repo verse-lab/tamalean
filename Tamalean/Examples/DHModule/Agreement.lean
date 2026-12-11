@@ -7,9 +7,11 @@ meta import Tamalean.Examples.DHModule.Model
 # Agreement, over every trace
 
 The four agreement lemmas of `dh.spthy`, for the initiator and for the responder, over the module
-of group elements over the ring of exponents, against the registry's attacker, over every trace
+of group elements over the ring of exponents, against the textbook attacker, over every trace
 and modulo every equation of the model, each proved by one `certify_all_traces` call at the default
-fuel, with the sources the frontend registers for the model and no redundancy criteria: the
+fuel, which crosses the bridge from the textbook attacker to the registry's attacker
+(`registryTextbook`) and searches there, with the sources the frontend registers for the model and
+no redundancy criteria: the
 exposure analysis with a fresh name as its target (`registry_exposureGraphSource`) and with each
 protocol symbol, `sign`, `pk` and `format` (`registry_headSources`), certified from the module's
 layer-atom law.

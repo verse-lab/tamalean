@@ -35,8 +35,7 @@ nothing.
   at most one per model, with destructor equations and ground equations on top. Any other
   equation is an error ([§7](#7-term-theory-and-rewrite-semantics)).
 - Models over the module of group elements: no redundancy criteria are proved for it, so their
-  lemmas are proved over every trace only, by `certify_all_traces`; there is no bridge from the
-  textbook attacker, so their lemmas are stated against the registry's attacker; the carrier has no
+  lemmas are proved over every trace only, by `certify_all_traces`; the carrier has no
   tables of variants at the module's symbols, and there is no source table over every trace
   ([§7.3](#73-the-module-as-a-builtin)).
 - In a `.spthy` file: diff mode and equivalence lemmas, `last`, predicates, macros, processes, the
@@ -494,8 +493,8 @@ check the kernel decides (`TextbookAttacker.okB`: every rule of the split attack
 counterpart or is derived by applications and at most one equation) and, over a union, the union
 laws (`TextbookAttacker.UnionLaws`: among them, each destructor equation yields a name, a nullary
 application or a direct argument of a symbol at which normalization is argument-wise). Models
-without an equational builtin, with ground equations, over Diffie-Hellman, over xor and over
-multiset union meet it.
+without an equational builtin, with ground equations, over Diffie-Hellman, over xor, over
+multiset union and over the module meet it.
 The bridges from the top layer straight to the middle one and to the bottom one
 (`TextbookAttacker.holds_iff`, `TextbookAttacker.holds_iff_nonRedundant`,
 `Tamalean/Core/Textbook/Layers.lean`) compose these steps for the stuck-invariant formulas (below),
@@ -522,7 +521,7 @@ terms (`GTheory.SwapLaw`); a per-model check the kernel decides (`DestructorCons
 only the attacker's knowledge rules, `coerce` and `pub` conclude `KU`, fresh names come from `fr`
 only, rules and side conditions are constructor-only); and an origin for the attacker's knowledge
 (`DestructorConstructions.KUOrigin`). Models without an equational builtin, over multiset union,
-over xor and over Diffie-Hellman meet them, with or without ground equations
+over xor, over Diffie-Hellman and over the module meet them, with or without ground equations
 (`TraceFormula.holds_withDestructorConstructions_iff`). The frontend proves these requirements
 for a model as a field of its `TextbookRequirements`; no lemma is stated on this step.
 
@@ -1621,13 +1620,19 @@ A model over the module gets what a model over Diffie–Hellman gets, where it a
 - the attacker's theory-deconstruction rules for the eight symbols (`AttackerRules.kdTheoryRule`);
 - the laws of the carrier the completeness proofs read (`emitCarrierLaws`);
 - the exposure analysis's sources of fresh names and of protocol symbols over every trace,
-  certified from the module's layer-atom law (`DHModule.rtheory_layerAtomsClosed`).
+  certified from the module's layer-atom law (`DHModule.rtheory_layerAtomsClosed`);
+- the bridge from the textbook attacker (`TextbookRequirements`). Its swap of stuck terms reads the
+  module's swap law (`DHModule.Swap.destructorNormal`, `…_addGround`) and, since the module
+  cancels, the model's normal-construction evidence, which the frontend declares for the bridge
+  alone. The model's lemmas are stated against the textbook attacker, as every model's are.
 
 What it does not get:
 
-- **Redundancy criteria.** None is proved for the module: normal construction and normal deduction
-  are proved for Diffie–Hellman and xor only, and the criteria without theory symbols need a
-  carrier that keeps argument-wise roots. The frontend does not try them, and says so in an info.
+- **Redundancy criteria.** They are not proved for the module: normal deduction is proved for
+  Diffie–Hellman and xor only, and the criteria without theory symbols need a carrier that keeps
+  argument-wise roots. Normal construction's requirements are proved for the module's carrier
+  (`DHModule.rtheory_layerAtomsClosed`), and the frontend declares them for the bridge only, not
+  as a criterion. The frontend does not try the criteria, and says so in an info.
   `certify` refuses the model's lemmas, and `certify_all_traces` proves them over every trace.
 - **Source tables.** Over every trace the chains of the theory's deconstructions do not end, so the
   model has no source table; its sources are the exposure analysis's.
@@ -1636,11 +1641,6 @@ What it does not get:
   equation at `add`, `mult`, `exp` or `gmult`, and compares normal forms once both sides are
   closed. An equation with a variable below one of them stays open where a table would have split
   it. The info says this too.
-- **The bridge.** The bridge from the textbook attacker passes through the swap of stuck terms,
-  which needs the swap law (`GTheory.SwapLaw`), proved for Diffie–Hellman and xor and not for the
-  module, and, over a theory that cancels, the model's normal-construction evidence, which is a
-  criterion. The model gets the reason as its `TextbookDiagnostic`, and its lemmas are stated
-  against the registry's attacker: `ModuloTheory.Holds registry (tamarinFormula …)`.
 - **Facts for the leaf tactics** (`Leaf.LeafTheory`), and the law of the ground equations' heads
   (`GroundHeads`), as for xor and multiset union.
 
