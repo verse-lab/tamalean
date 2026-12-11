@@ -1,0 +1,14 @@
+theory ModuleBuiltin
+begin
+
+/* The module of group elements over the ring of exponents, a builtin of Tamalean's and not of
+   Tamarin's: Tamarin does not load this file.  The product of group elements and the additive
+   inverse are written as applications, gmult(a, b) and neg(a), and so is the sum of exponents,
+   add(a, b): + is multiset union only. */
+
+builtins: diffie-hellman-additive, symmetric-encryption
+
+rule Sum:
+  [ Fr(~x), Fr(~y) ] --> [ Out(gmult('g'^~x, 'g'^~y)), Out('g'^add(add(~y, ~x), neg(zero))) ]
+
+end

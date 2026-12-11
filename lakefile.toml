@@ -1,6 +1,6 @@
 name = "tamalean"
 version = "0.1.0"
-defaultTargets = ["Tamalean.Engine", "Tamalean.Core", "Tamalean.Examples.Minimal", "Tamalean.Examples.DH", "Tamalean.Theories", "Tamalean.Examples.Xor", "Tamalean.Examples.Native"]
+defaultTargets = ["Tamalean.Engine", "Tamalean.Core", "Tamalean.Examples.Minimal", "Tamalean.Examples.DH", "Tamalean.Theories", "Tamalean.Examples.Xor", "Tamalean.Examples.DHModule", "Tamalean.Examples.Native"]
 testDriver = "Tamalean.Test"
 
 [[require]]
@@ -53,6 +53,12 @@ name = "Tamalean.Theories"
 
 [[lean_lib]]
 name = "Tamalean.Examples.Xor"
+leanOptions = { weak.tamalean.searchCompiled = true }
+
+# Signed Diffie–Hellman (`dh.spthy`'s protocol) over the module of group elements over the ring of
+# exponents, the builtin `diffie-hellman-additive`.
+[[lean_lib]]
+name = "Tamalean.Examples.DHModule"
 leanOptions = { weak.tamalean.searchCompiled = true }
 
 # Every proof that rests on Lean's compiler, whose plans compiled code checks (the check mode

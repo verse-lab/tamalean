@@ -57,10 +57,10 @@ rev = "main"
 ```
 
 Then `import Tamalean.Core`, which brings the front ends and the tactics, and also
-`import Tamalean.Theories` for a model with an equational builtin (`diffie-hellman`, `xor` or
-`multiset`). In a file of Lean's module system (one that starts with `module`), also
-`meta import` both, as the files under `Tamalean/Examples` do: the front ends and `certify` run
-the model's definitions while Lean elaborates the file.
+`import Tamalean.Theories` for a model with an equational builtin (`diffie-hellman`, `xor`,
+`multiset` or `diffie-hellman-additive`). In a file of Lean's module system (one that starts
+with `module`), also `meta import` both, as the files under `Tamalean/Examples` do: the front
+ends and `certify` run the model's definitions while Lean elaborates the file.
 
 Two settings of Tamalean's own `lakefile.toml` help a project with models too:
 
@@ -111,6 +111,17 @@ end P
 ```
 
 `Tamalean/Examples/Minimal/MinimalPSK.lean` writes a whole protocol this way.
+
+**Addition in the exponent.** Besides Tamarin's builtins, both front ends know
+`builtins: diffie-hellman-additive`. It is Tamarin's Diffie–Hellman with addition in the exponent
+and a product of group elements: the module of group elements over the ring of exponents, without
+inverses of exponents, so that `'g'^add(x, y) = 'g'^x · 'g'^y`. Exponents are written with
+`add(…)`, `-` (or `neg(…)`), `zero`, `*` and `one`, and the product of group elements with `·` (or
+`gmult(…)`); `+` stays multiset union. Tamarin has no such builtin, so a `.spthy` file with it does
+not load in Tamarin. No redundancy criteria are proved for it: a model over it is declared without
+them, which the frontend says in an info, and its lemmas are stated against the registry's
+attacker and proved over every trace by `certify_all_traces`
+([LIMITATIONS.md, §7.3](LIMITATIONS.md#73-the-module-as-a-builtin)).
 
 **What the front ends reject.** Both front ends report an error at the place it occurs, and never
 skip a part of a model silently. They reject a lemma or restriction that is not guarded as Tamarin
@@ -403,6 +414,7 @@ and which completeness gaps remain.
 | MinimalPSK, a two-message protocol with a pre-shared key (`minimal.spthy`) | `Tamalean/Examples/Minimal` | every lemma of `minimal.spthy` that holds, by `certify` (secrecy, agreement, injective agreement, and the exists-trace lemma by a 17-step trace); three lemmas about `KU` by `certify_all_traces`; two lemmas also step by step (`TacticShowcase.lean`) |
 | NSLPK3, the Needham–Schroeder–Lowe public-key protocol, from Tamarin's manual (`nslpk3.spthy`) | `Tamalean/Test/Tactics/TraceInduction.lean`, `Tamalean/Test/Sources/RefinedEntryNonRedundant.lean` | the sources lemma `types` by `certify by_induction`, and `nonce_secrecy` by `certify` over the source table refined by `types` |
 | Signed Diffie–Hellman (`dh.spthy`), from the artifact of Arquint et al., *Sound Verification of Security Protocols: From Design to Interoperable Implementations* (IEEE S&P 2023) | `Tamalean/Examples/DH` | all seven lemmas of the file, modulo Tamarin's full Diffie–Hellman theory: the sources lemma by induction, then secrecy, agreement and forward secrecy by `certify`, and the exists-trace lemma by a trace `certify` builds |
+| Signed Diffie–Hellman with addition in the exponent: `dh.spthy`'s protocol over the module of group elements over the ring of exponents (`builtins: diffie-hellman-additive`), written with `tamarin_theory` | `Tamalean/Examples/DHModule` | over every trace, against the registry's attacker: the exists-trace lemma by the honest run checked by `witness`, and the four agreement lemmas by `certify_all_traces` from the sources the frontend registers, the exposure analysis's of fresh names and of protocol symbols |
 | LAK06, an RFID protocol over xor, from Tamarin's examples (`examples/csf18-xor/LAK06.spthy`) | `Tamalean/Examples/Xor` | its four lemmas, settled as Tamarin settles them: `helpingSecrecy` by `certify`; `executable` by a trace and `noninjectiveagreementREADER` false by an attack, both traces written by hand and checked by `witness`; `noninjectiveagreementTAG` by a proof by hand |
 | WireGuard's handshake and transport phase (`wireguard.spthy`), the Tamarin model from the same artifact as `dh.spthy` | `Tamalean/Examples/Native/WireGuard` (built separately) | the sources lemma and the two loop lemmas by `certify by_induction`, `first_message_exec`, the authentication lemmas `auth_resp` and `auth_init`, and `forward_secrecy`, ranked by the model's ported oracle; compiled code checks every proof (`tamalean.check "native"`), since the kernel's check of `forward_secrecy` alone takes about an hour |
 
@@ -415,7 +427,7 @@ The tests under `Tamalean/Test` hold many more small models, most of them `.spth
 |---|---|
 | `Tamalean/Engine/` | everything the search, the checker and the tactics run, compiled to native code: the syntax, the normalizers, the plan checker, the search, the tactics and the front ends |
 | `Tamalean/Core/` | what a theorem means and why the engine is right: the trace semantics modulo an equational theory, the bridges between the textbook attacker, the full attacker, every trace and the non-redundant traces, the soundness of the checker and of the sources, and the completeness statements |
-| `Tamalean/Theories/` | the certified equational theories: those of the builtins, Diffie–Hellman (`DHGroup`, on top of `DHMonoid`), xor (`Xor`) and multiset union (`Multiset`), the commutative ring of exponents (`ExpRing`: `+`, `neg`, `zero`, `*`, `one`), exponentiation over that ring (`DHRing`: `exp` and `DH_neutral` with the ring's exponents), and the module over it (`DHModule`: a product of group elements `gmult`, with `g^(x+y) = g^x · g^y`), with the ring's reading in every commutative ring (sound, and against `ZMod q` faithful for all primes, or for one prime under a coefficient and degree bound) and the module's in every module over one (sound, and against the cyclic group `ZMod q` faithful in the same two forms); no builtin uses the last three yet |
+| `Tamalean/Theories/` | the certified equational theories: those of the builtins, Diffie–Hellman (`DHGroup`, on top of `DHMonoid`), xor (`Xor`) and multiset union (`Multiset`), the commutative ring of exponents (`ExpRing`: `+`, `neg`, `zero`, `*`, `one`), exponentiation over that ring (`DHRing`: `exp` and `DH_neutral` with the ring's exponents), and the module over it (`DHModule`: a product of group elements `gmult`, with `g^(x+y) = g^x · g^y`), with the ring's reading in every commutative ring (sound, and against `ZMod q` faithful for all primes, or for one prime under a coefficient and degree bound) and the module's in every module over one (sound, and against the cyclic group `ZMod q` faithful in the same two forms); the module is the builtin `diffie-hellman-additive`, and no builtin uses the ring or exponentiation over it alone |
 | `Tamalean/Examples/` | the examples above; `Native/` holds every proof whose plan or trace compiled code checks (`tamalean.check "native"`): three on MinimalPSK, and the WireGuard example |
 | `Tamalean/Test/` | the tests, one folder per area (`Frontend`, `Spthy`, `Checker`, `Search`, `Tactics`, …) |
 | `scripts/` | the checks CI runs besides the build: every Lean file is built, the axiom check, and the comparison of the search's ranking with Tamarin's saved proofs |
