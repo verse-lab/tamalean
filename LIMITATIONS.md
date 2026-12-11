@@ -987,8 +987,7 @@ Tamarin solves an equation when it is added; this search substitutes a definitio
 splits the equations a step's cases add inside that step (§1.2), but decomposes an equation whose
 sides differ after substitution only here, last. Where a premise is supplied by a conclusion equal
 to it only modulo the theory, their equation stays; where no move solves it (under xor, one over
-summands pairwise apart, §1.2), the leaf gives no trace, where Tamarin unifies them. For example, `certify` does not prove `Reachable`
-of Tamarin's `examples/features/multiset/minimal_multiset.spthy` (`~x' ++ $A` against `~x ++ y`).
+summands pairwise apart, §1.2), the leaf gives no trace, where Tamarin unifies them.
 
 **Attack extraction.** When its search fails, `certify` builds a trace from the first leaf it
 stopped at for want of a move (never one out of fuel) whose trace the kernel accepts
