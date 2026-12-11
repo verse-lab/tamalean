@@ -56,7 +56,7 @@ name = "Tamalean.Examples.Xor"
 leanOptions = { weak.tamalean.searchCompiled = true }
 
 # Signed Diffie–Hellman (`dh.spthy`'s protocol) over the module of group elements over the ring of
-# exponents, the builtin `diffie-hellman-module`.
+# exponents, the builtin `diffie-hellman-additive`.
 [[lean_lib]]
 name = "Tamalean.Examples.DHModule"
 leanOptions = { weak.tamalean.searchCompiled = true }

@@ -114,15 +114,16 @@ symbol (`f(<t⃗>, u)`, or `f(t, u)` for one element, with `u` a term without in
 `senc{m}k ^ x` is `senc(m, k) ^ x`), the rule arrows `-->` and `--[ … ]->`, `let … in`
 blocks (applied as Tamarin applies them: a binding sees only the bindings before it,
 `Tamalean.Core.Frontend.LetMap`), special fact names in any capitalization (`OUT(t)` is
-`Out(t)`, `Ku(t) @ #i` is `KU(t) @ #i`), and `XOR` or `⊕` for xor.  It reads Tamalean's own builtin
-`diffie-hellman-module` as `tamarin_theory` does, with `add(…)`, `neg(…)` and `gmult(…)` for the
-sum and the inverse of exponents and the product of group elements (the reader has no `-` and no
-`·`, and `+` stays multiset union); Tamarin does not load such a file.  The accepted items are `builtins:`,
-`functions:`, `equations:`, `rule` (also `rule (modulo E)`, as `tamarin-prover` saves a protocol
-rule), `lemma`, `restriction` and `axiom` (Tamarin's retired spelling of `restriction`, with an
-info message, as Tamarin warns), and `section{* … *}` / `text{* … *}` blocks, which are
-documentation.  An embedded restriction `_restrict(φ)` among a rule's actions is desugared as
-Tamarin desugars it (see "Embedded restrictions" below).
+`Out(t)`, `Ku(t) @ #i` is `KU(t) @ #i`), and `XOR` or `⊕` for xor.  It reads Tamalean's own
+builtin `diffie-hellman-additive` as `tamarin_theory` does, with `add(…)`, `neg(…)` and
+`gmult(…)` for the sum and the inverse of exponents and the product of group elements (the
+reader has no `-` and no `·`, and `+` stays multiset union); Tamarin does not load such a file.
+The accepted items are `builtins:`, `functions:`, `equations:`, `rule` (also `rule (modulo E)`,
+as `tamarin-prover` saves a protocol rule), `lemma`, `restriction` and `axiom` (Tamarin's
+retired spelling of `restriction`, with an info message, as Tamarin warns), and
+`section{* … *}` / `text{* … *}` blocks, which are documentation.  An embedded restriction
+`_restrict(φ)` among a rule's actions is desugared as Tamarin desugars it (see "Embedded
+restrictions" below).
 Tamarin's preprocessor is read as Tamarin reads it, between items and after a lemma's proof
 script: `#ifdef` (with `not`, `&`, `|` and parentheses over flags), `#else`, `#endif` and
 `#define`, with the flags of no `-D` option (see "The preprocessor" below).

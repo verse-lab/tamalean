@@ -10,7 +10,7 @@ import Tamalean.Theories
 meta import Tamalean.Theories
 
 /-!
-# The builtin `diffie-hellman-module`
+# The builtin `diffie-hellman-additive`
 
 A small model over the module of group elements over the ring of exponents, with symmetric
 encryption on top, written in the `tamarin_theory` language:
@@ -48,11 +48,11 @@ def nfOuts {Sig : GProtocolSignature} (T : GTheory Sig) (r : GProtocolRule Sig) 
     | _ => none
 
 /--
-info: tamarin_theory: `registry` is over `diffie-hellman-module`, for which no redundancy criteria are proved: it is declared without criteria, so `certify` refuses its lemmas, and `certify_all_traces` proves them over every trace, with the sources of the exposure analysis.  Its carrier has no tables of variants at the module's symbols: the search splits no equation at them, and compares normal forms once both sides are closed.
+info: tamarin_theory: `registry` is over `diffie-hellman-additive`, for which no redundancy criteria are proved: it is declared without criteria, so `certify` refuses its lemmas, and `certify_all_traces` proves them over every trace, with the sources of the exposure analysis.  Its carrier has no tables of variants at the module's symbols: the search splits no equation at them, and compares normal forms once both sides are closed.
 -/
 #guard_msgs in
 tamarin_theory FbMod
-builtins: diffie-hellman-module, symmetric-encryption
+builtins: diffie-hellman-additive, symmetric-encryption
 rule Shares: [Fr(~x), Fr(~y), Fr(~m)] --[Secret(~m)]->
   [Out(senc(~m, 'g'^add(~x, ~y))), Out('g'^~x), Out('g'^~y)]
 rule Sum: [Fr(~x), Fr(~y)] --> [Out('g'^~x · 'g'^~y), Out('g'^add(~y, ~x)), Out(gmult('g'^~y, 'g'^~x))]
@@ -99,13 +99,13 @@ example : Refutation.Checker.DefaultGraphSources.sources (registry := registry) 
 /-! The model has no bridge to the full attacker, and says why; nor from the textbook attacker. -/
 
 /--
-info: "the model is over `diffie-hellman-module`, for which the bridge to the full attacker has no law: the swap of stuck terms (`GTheory.SwapLaw`) is not proved for the module, and where the attacker's knowledge comes from would be the model's normal-construction evidence, which is a redundancy criterion and the module has none.  State its lemmas against the registry's attacker, over every trace: `ModuloTheory.Holds registry (tamarinFormula …)`"
+info: "the model is over `diffie-hellman-additive`, for which the bridge to the full attacker has no law: the swap of stuck terms (`GTheory.SwapLaw`) is not proved for the module, and where the attacker's knowledge comes from would be the model's normal-construction evidence, which is a redundancy criterion and the module has none.  State its lemmas against the registry's attacker, over every trace: `ModuloTheory.Holds registry (tamarinFormula …)`"
 -/
 #guard_msgs in
 #eval FullAttackerDiagnostic.why (registry := registry)
 
 /--
-info: "the bridge's swap of stuck terms has no requirements: the model is over `diffie-hellman-module`, for which the bridge to the full attacker has no law: the swap of stuck terms (`GTheory.SwapLaw`) is not proved for the module, and where the attacker's knowledge comes from would be the model's normal-construction evidence, which is a redundancy criterion and the module has none.  State its lemmas against the registry's attacker, over every trace: `ModuloTheory.Holds registry (tamarinFormula …)`"
+info: "the bridge's swap of stuck terms has no requirements: the model is over `diffie-hellman-additive`, for which the bridge to the full attacker has no law: the swap of stuck terms (`GTheory.SwapLaw`) is not proved for the module, and where the attacker's knowledge comes from would be the model's normal-construction evidence, which is a redundancy criterion and the module has none.  State its lemmas against the registry's attacker, over every trace: `ModuloTheory.Holds registry (tamarinFormula …)`"
 -/
 #guard_msgs in
 #eval TextbookDiagnostic.why (registry := registry)
@@ -202,11 +202,11 @@ With `signing`, the model has a ground equation, and the frontend's path for it
 top. -/
 
 /--
-info: tamarin_theory: `registry` is over `diffie-hellman-module`, for which no redundancy criteria are proved: it is declared without criteria, so `certify` refuses its lemmas, and `certify_all_traces` proves them over every trace, with the sources of the exposure analysis.  Its carrier has no tables of variants at the module's symbols: the search splits no equation at them, and compares normal forms once both sides are closed.
+info: tamarin_theory: `registry` is over `diffie-hellman-additive`, for which no redundancy criteria are proved: it is declared without criteria, so `certify` refuses its lemmas, and `certify_all_traces` proves them over every trace, with the sources of the exposure analysis.  Its carrier has no tables of variants at the module's symbols: the search splits no equation at them, and compares normal forms once both sides are closed.
 -/
 #guard_msgs in
 tamarin_theory FbModSign
-builtins: diffie-hellman-module, signing
+builtins: diffie-hellman-additive, signing
 rule Sign: [Fr(~k), Fr(~x), Fr(~y)] --> [Out(sign('g'^~x · 'g'^~y, ~k)), Out(pk(~k))]
 end
 
@@ -220,7 +220,7 @@ example : Refutation.Checker.DefaultGraphSources.sources (registry := FbModSign.
 /-! ## Rejections -/
 
 /--
-error: tamarin_theory: infix `·` needs `builtins: diffie-hellman-module`
+error: tamarin_theory: infix `·` needs `builtins: diffie-hellman-additive`
 -/
 #guard_msgs in
 tamarin_theory FbErrGmult
@@ -229,7 +229,7 @@ rule A: [Fr(~x)] --> [Out('g'^~x · 'g')]
 end
 
 /--
-error: tamarin_theory: prefix `-` needs `builtins: diffie-hellman-module`
+error: tamarin_theory: prefix `-` needs `builtins: diffie-hellman-additive`
 -/
 #guard_msgs in
 tamarin_theory FbErrNeg
@@ -249,11 +249,11 @@ end
 /-! `+` is multiset union, also under the module, whose addition is `add(a, b)`. -/
 
 /--
-error: tamarin_theory: infix `+` is multiset union and needs `builtins: multiset`; under `builtins: diffie-hellman-module` the addition of exponents is written `add(a, b)`
+error: tamarin_theory: infix `+` is multiset union and needs `builtins: multiset`; under `builtins: diffie-hellman-additive` the addition of exponents is written `add(a, b)`
 -/
 #guard_msgs in
 tamarin_theory FbErrPlusModule
-builtins: diffie-hellman-module
+builtins: diffie-hellman-additive
 rule A: [Fr(~x), Fr(~y)] --> [Out('g'^(~x + ~y))]
 end
 
@@ -262,36 +262,46 @@ error: tamarin_theory: `exp(…)` is not Tamarin syntax under this builtin; writ
 -/
 #guard_msgs in
 tamarin_theory FbErrExpApp
-builtins: diffie-hellman-module
+builtins: diffie-hellman-additive
 rule A: [Fr(~x)] --> [Out(exp('g', ~x))]
 end
 
 /--
-error: tamarin_theory: `gmult` in an equation: it is a symbol of `builtins: diffie-hellman-module`, and the model's equations are layered on the module, over symbols outside it
+error: tamarin_theory: `gmult` in an equation: it is a symbol of `builtins: diffie-hellman-additive`, and the model's equations are layered on the module, over symbols outside it
 -/
 #guard_msgs in
 tamarin_theory FbErrEq
-builtins: diffie-hellman-module
+builtins: diffie-hellman-additive
 functions: f/1
 equations: f(gmult(x, y)) = x
 rule A: [Fr(~x)] --> [Out(~x)]
 end
 
 /--
-error: tamarin_theory: builtin `diffie-hellman-module` cannot be combined with `diffie-hellman`: at most one equational builtin per theory (combining their certificates is future work)
+error: tamarin_theory: builtin `diffie-hellman-additive` cannot be combined with `diffie-hellman`: at most one equational builtin per theory (combining their certificates is future work)
 -/
 #guard_msgs in
 tamarin_theory FbErrTwo
-builtins: diffie-hellman, diffie-hellman-module
+builtins: diffie-hellman, diffie-hellman-additive
 rule A: [Fr(~x)] --> [Out(~x)]
 end
 
 /--
-error: tamarin_theory: builtin `diffie-hellman-module` cannot be combined with `multiset`: at most one equational builtin per theory (combining their certificates is future work)
+error: tamarin_theory: builtin `diffie-hellman-additive` cannot be combined with `multiset`: at most one equational builtin per theory (combining their certificates is future work)
 -/
 #guard_msgs in
 tamarin_theory FbErrMset
-builtins: multiset, diffie-hellman-module
+builtins: multiset, diffie-hellman-additive
+rule A: [Fr(~x)] --> [Out(~x)]
+end
+
+-- The builtin is named `diffie-hellman-additive`; the old name is not read.
+/--
+error: tamarin_theory: unsupported builtin `diffie-hellman-module` (supported: hashing, symmetric-encryption, asymmetric-encryption, signing, revealing-signing, diffie-hellman, xor, multiset, diffie-hellman-additive)
+-/
+#guard_msgs in
+tamarin_theory FbErrName
+builtins: diffie-hellman-module
 rule A: [Fr(~x)] --> [Out(~x)]
 end
 
@@ -302,7 +312,7 @@ and `gmult(…)` as applications.  Tamarin does not load it, since the builtin i
 Tamarin's. -/
 
 /--
-info: tamarin_theory: `registry` is over `diffie-hellman-module`, for which no redundancy criteria are proved: it is declared without criteria, so `certify` refuses its lemmas, and `certify_all_traces` proves them over every trace, with the sources of the exposure analysis.  Its carrier has no tables of variants at the module's symbols: the search splits no equation at them, and compares normal forms once both sides are closed.
+info: tamarin_theory: `registry` is over `diffie-hellman-additive`, for which no redundancy criteria are proved: it is declared without criteria, so `certify` refuses its lemmas, and `certify_all_traces` proves them over every trace, with the sources of the exposure analysis.  Its carrier has no tables of variants at the module's symbols: the search splits no equation at them, and compares normal forms once both sides are closed.
 -/
 #guard_msgs in
 tamarin_theory_file "../Spthy/spthy/module_builtin.spthy"

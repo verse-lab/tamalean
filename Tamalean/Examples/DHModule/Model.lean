@@ -11,10 +11,12 @@ meta import Tamalean.Theories
 # Signed Diffie–Hellman with addition in the exponent
 
 The protocol of `Examples/DH/dh.spthy` (signed Diffie–Hellman, from the artifact of Arquint et
-al., IEEE S&P 2023), over a richer equational theory: the module of group elements over the ring
-of exponents, the builtin `diffie-hellman-module` (`Tamalean.Theories.DHModule`).  Exponents form
-a commutative ring (`add`, `-`, `zero`, `*`, `one`, integer coefficients), group elements multiply
-(`·`, with unit `DH_neutral`), and exponentiation is the scalar action:
+al., IEEE S&P 2023), over a richer equational theory, the builtin `diffie-hellman-additive`
+(`Tamalean.Theories.DHModule`): Tamarin's Diffie–Hellman with addition in the exponent and a
+product of group elements, the module of group elements over the ring of exponents, without
+inverses of exponents.  Exponents form a commutative ring (`add`, `-`, `zero`, `*`, `one`,
+integer coefficients), group elements multiply (`·`, with unit `DH_neutral`), and exponentiation
+is the scalar action:
 
     (x^y)^z = x^(y * z)          x^one = x
     (x · y)^z = x^z · y^z        x^y · x^z = x^add(y, z)
@@ -56,7 +58,7 @@ and the grouping of `|` made explicit.  They are proved by `certify_all_traces` 
 namespace Tamalean.Examples.DHModule
 
 tamarin_theory Dh
-builtins: diffie-hellman-module
+builtins: diffie-hellman-additive
 
 functions: sign/2, pk/1, verify/2, extract/1, true/0
 

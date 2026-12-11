@@ -30,7 +30,7 @@ nothing.
 **What is out of scope.**
 
 - Equational theories other than Diffie–Hellman, xor, multiset union and the module of group
-  elements over the ring of exponents (`builtins: diffie-hellman-module`, which is not Tamarin's),
+  elements over the ring of exponents (`builtins: diffie-hellman-additive`, which is not Tamarin's),
   at most one per model, with destructor equations and ground equations on top. Any other
   equation is an error ([§7](#7-term-theory-and-rewrite-semantics)).
 - Models over the module of group elements: no redundancy criteria are proved for it, so their
@@ -1602,8 +1602,10 @@ identities specific to one `q` would change a protocol's verdict is not proved.
 
 ### 7.3 The module as a builtin
 
-`builtins: diffie-hellman-module` selects the module of group elements over the ring of exponents
-(`Tamalean.Theories.DHModule`, §7.2) in both front ends. It is not a Tamarin builtin: a `.spthy`
+`diffie-hellman-additive` is Tamarin's Diffie–Hellman with addition in the exponent and a product
+of group elements: the module of group elements over the ring of exponents, without inverses of
+exponents. `builtins: diffie-hellman-additive` selects it (`Tamalean.Theories.DHModule`, §7.2) in
+both front ends; the theory's Lean names name the algebra. It is not a Tamarin builtin: a `.spthy`
 file with it does not load in Tamarin. Its symbols are `add`, `neg`, `zero`, `mult`, `one`, `exp`,
 `DH_neutral` and `gmult`, written `add(…)`, `-` (or `neg(…)`), `zero`, `*`, `one` (or `1`), `^`,
 `DH_neutral` and `·` (or `gmult(…)`). The addition has no infix operator: `+` is multiset union
@@ -1749,7 +1751,7 @@ so in an info. The criteria, eager splitting and default sources per model:
 | no equational builtin | the set; error if a rule takes a variable only from below a ground equation's head | ✓ | derived from the registry; over every trace, the exposure analysis after them |
 | Diffie-Hellman or xor | the set; error if a rule fails the multiplication restriction (Diffie-Hellman), or takes a variable only from below a theory symbol, a destructor or a ground equation's head | ✓ | a source table for the traces the criteria keep; the exposure analysis over every trace |
 | multiset union | one element out, union elements, pairing, the merges; fresh names unless a rule takes a variable only from below a ground equation's head | ✓, of pairs and unions | the exposure analysis's |
-| the module of group elements (`diffie-hellman-module`) | none (an info says so); lemmas over every trace by `certify_all_traces` | — | the exposure analysis's, over every trace |
+| the module of group elements (`diffie-hellman-additive`) | none (an info says so); lemmas over every trace by `certify_all_traces` | — | the exposure analysis's, over every trace |
 
 The criteria in turn (a criterion's *forbidden pattern* closes a branch no non-redundant trace
 realizes):

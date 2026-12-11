@@ -24,7 +24,7 @@ implicit pair projections layered on top as destructors (`RTheory.withDestructor
   supported, because it would have to become a global Lean token);
 * `multiset` — `Tamalean.Theories.Multiset.theory` (`+`, or its printed form `++`).
 
-`diffie-hellman-module`, the module of group elements over the ring of exponents, has its own
+`diffie-hellman-additive`, the module of group elements over the ring of exponents, has its own
 test (`ModuleBuiltin.lean`).
 
 The `decide +kernel` equalities are written in the surface syntax: each rule's output
@@ -187,7 +187,7 @@ rule A: [Fr(~x)] --> [Out(~x)]
 end
 
 /--
-error: tamarin_theory: unsupported builtin `bilinear-pairing` (supported: hashing, symmetric-encryption, asymmetric-encryption, signing, revealing-signing, diffie-hellman, xor, multiset, diffie-hellman-module)
+error: tamarin_theory: unsupported builtin `bilinear-pairing` (supported: hashing, symmetric-encryption, asymmetric-encryption, signing, revealing-signing, diffie-hellman, xor, multiset, diffie-hellman-additive)
 -/
 #guard_msgs in
 tamarin_theory FbErrUnknown
@@ -196,7 +196,7 @@ rule A: [Fr(~x)] --> [Out(~x)]
 end
 
 /--
-error: tamarin_theory: infix `*` needs `builtins: diffie-hellman or diffie-hellman-module`
+error: tamarin_theory: infix `*` needs `builtins: diffie-hellman or diffie-hellman-additive`
 -/
 #guard_msgs in
 tamarin_theory FbErrMult
