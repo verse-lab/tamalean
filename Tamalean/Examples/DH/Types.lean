@@ -11,12 +11,11 @@ meta import Tamalean.Examples.DH.Model
          (Ex #j. KU(y) @ j & j < i) | (Ex #j. OUT_BOB(m) @ j)"
 
 `types` is the sources lemma of `dh.spthy`: a helper lemma that prunes the search of the other
-lemmas.  It is about `KU`, so it is restated over the model's non-redundant traces, Tamarin's
+lemmas.  It is about `KU`, so the model's command names the layer it is stated on
+(`restating_non_redundant [types]`, `Model.lean`): the model's non-redundant traces, Tamarin's
 reading of a lemma about `KU`, which it proves over its normal dependency graphs (`LIMITATIONS.md`
-§8).  Over every trace a lemma about `KU` may say more; the reader states it so
-(`Dh.Lemmas.types`, against the full attacker, whose bridge does not take `KU`).  Stated over `K`
-instead it would be another lemma, and false: Alice receives the share `y` inside a signed
-message, so the attacker who forges that message sends it, and never `y` alone
+§8).  Stated over `K` instead it would be another lemma, and false: Alice receives the share `y`
+inside a signed message, so the attacker who forges that message sends it, and never `y` alone
 (`types_over_K_false`, `Tamalean/Test/Textbook/DestructorConstructions/Frontend.lean`).
 
 It is proved as Tamarin proves it: by induction (`certify by_induction`, Tamarin's
@@ -48,14 +47,13 @@ abbrev typesFormula : TraceFormula protocolSig :=
   tamarinFormula All y m #i. IN_ALICE(y, m) @ #i
     ==> (Ex #j. KU(y) @ #j & #j < #i) | (Ex #j. OUT_BOB(m) @ #j)
 
-/-- The reader's statement of `types` is this formula, over every trace of the full attacker. -/
-example : Lemmas.types =
-    ModuloTheory.Holds registry.withDestructorConstructions typesFormula := rfl
+/-- The reader's statement of `types` is this formula, over the model's non-redundant traces. -/
+example : Lemmas.types = ModuloTheory.HoldsNonRedundant registry typesFormula := rfl
 
 /-- **`lemma types [sources]` of `dh.spthy`**, over the model's non-redundant traces, modulo all
 of its equations.  Proved by Tamarin's induction (`certify by_induction`) with the model's raw
 table and premise table, which the frontend registers. -/
-theorem types : ModuloTheory.HoldsNonRedundant registry typesFormula := by
+theorem types : Lemmas.types := by
   certify by_induction
 
 /-! **The model's table refined by its sources lemma**, Tamarin's refined sources: every goal's

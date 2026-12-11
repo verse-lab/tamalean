@@ -31,9 +31,9 @@ conjunct by conjunct.  The completeness statement of the step cases
   conjunct by conjunct without induction, and `Runs` an exists-trace conjunction, which one trace
   proves.
 * NSLPK3's sources lemma `types` (`spthy/nslpk3.spthy`, the manual's `NSLPK3.spthy` with its
-  `types` restored): two conjuncts, about `KU`, so restated by hand over the model's non-redundant
-  traces, Tamarin's reading of it, and proved by mutual induction, the search ranking the step
-  cases as Tamarin does, by its smart ranking (`Heuristic.forInduction`).
+  `types` restored): two conjuncts, about `KU`, so stated over the model's non-redundant traces,
+  Tamarin's reading of it (`restating_non_redundant [types]`), and proved by mutual induction, the
+  search ranking the step cases as Tamarin does, by its smart ranking (`Heuristic.forInduction`).
 -/
 
 @[expose] public section
@@ -42,7 +42,7 @@ namespace Tamalean.Test.Tactics.TraceInduction
 
 tamarin_theory_file "../Spthy/spthy/induction_example.spthy"
 tamarin_theory_file "../Spthy/spthy/induction_mutual.spthy"
-tamarin_theory_file "../Spthy/spthy/nslpk3.spthy"
+tamarin_theory_file "../Spthy/spthy/nslpk3.spthy" restating_non_redundant [types]
 
 open Lean Meta Elab Tactic in
 /-- Close `PrefixClosed R`, `R` a model's criteria, by instance search on the package the model's
@@ -539,16 +539,18 @@ namespace NSLPK3
 
 open Tamalean.Core Tamalean.Core.Refutation Tamalean.Core.Refutation.Search
 
-/-! ## NSLPK3's `types`, restated over the non-redundant traces -/
+/-! ## NSLPK3's `types`, over the non-redundant traces -/
 
-/-- NSLPK3's `types`, two universals about `KU` (`Lemmas.types` states it over every trace of the
-full attacker). -/
+/-- NSLPK3's `types`, two universals about `KU`. -/
 abbrev types : TraceFormula protocolSig :=
   .and
     (tamarinFormula All ni m1 #i. IN_R_1_ni(ni, m1) @ #i
       ==> (Ex #j. KU(ni) @ #j & #j < #i) | (Ex #j. OUT_I_1(m1) @ #j & #j < #i))
     (tamarinFormula All nr m2 #i. IN_I_2_nr(nr, m2) @ #i
       ==> (Ex #j. KU(nr) @ #j & #j < #i) | (Ex #j. OUT_R_1(m2) @ #j & #j < #i))
+
+/-- The reader states it over the model's non-redundant traces (`restating_non_redundant`). -/
+example : Lemmas.types = ModuloTheory.HoldsNonRedundant registry types := rfl
 
 /-- Each step case has both hypotheses, before the constraint `last`. -/
 example : (Induction.stepCases [] types).map (fun ctx =>
@@ -567,7 +569,7 @@ Tamarin's treatment of the hypothesis within the search's own order
 (`ranked_by Heuristic.induction`) gives too.  In the search's own order
 (`ranked_by Heuristic.searchOrder`) it follows the earlier sessions' `KU` goals instead, and gives
 no verdict within 10 minutes. -/
-theorem typesNR : ModuloTheory.HoldsNonRedundant registry types := by
+theorem typesNR : Lemmas.types := by
   certify by_induction
 
 /--

@@ -1,0 +1,11 @@
+theory KURestated
+begin
+/* Lemmas on `KU` and `KD` in a theory with a restriction, for the clauses `restating` and
+   `restating_non_redundant` of `tamarin_theory_file` (Tamalean/Test/Frontend/Restating.lean). */
+rule A: [ Fr(~s) ] --[ Sec(~s) ]-> [ Out(~s) ]
+restriction secret_once: "All s #i #j. Sec(s) @ i & Sec(s) @ j ==> #i = #j"
+lemma sec_logged [reuse]: "All s #i. Sec(s) @ i ==> Ex #j. Sec(s) @ j & #j = #i"
+lemma learnt: exists-trace "Ex s #i #j. Sec(s) @ i & KU(s) @ j"
+lemma no_kd: "All s #i. Sec(s) @ i ==> not (Ex #j. KD(s) @ j)"
+lemma sec_again: "All s #i. Sec(s) @ i ==> Ex #j. Sec(s) @ j"
+end

@@ -56,13 +56,13 @@ so a proof script works on a goal against the registry's attacker:
 the action of the attacker sending `t`, which both attackers log alike.  `KU(t) @ #i` is the
 action of the steps that conclude the attacker's knowledge fact, and the two attackers do not
 log it alike (the full attacker's destructor constructions log it too), so the bridge takes no
-lemma that mentions it.  `tamarinProperty` elaborates such a lemma as any other, and the tactics
-refuse it, with the two ways to state it explicitly against the registry's attacker, the formula
-alone coming from `tamarinFormula`: over its non-redundant traces
-(`ModuloTheory.HoldsNonRedundant registry (tamarinFormula …)`, the counterpart of Tamarin's
-reading of it, for `certify`), or over every trace (`ModuloTheory.Holds registry (tamarinFormula …)`, for
-`certify_all_traces`).  An attack on it, or a witness of an exists-trace lemma, needs neither:
-a trace of the registry's attacker is one of the full attacker's.
+lemma that mentions it.  `tamarinProperty` refuses such a lemma, and names the two ways to state it
+against the registry's attacker, the formula alone coming from `tamarinFormula`: over its
+non-redundant traces (`ModuloTheory.HoldsNonRedundant registry (tamarinFormula …)`, the
+counterpart of Tamarin's reading of it, for `certify`), or over every trace
+(`ModuloTheory.Holds registry (tamarinFormula …)`, for `certify_all_traces`).  These are the two
+layers the `.spthy` reader's clauses name (`restating_non_redundant [l]`, `restating [l]`).  `KD`
+is no action: no rule logs it, as in Tamarin, and a formula that names it is an error.
 
 Conventions (kept protocol-generic by elaborating to anonymous-constructor
 dot notation, resolved against the protocol's symbol types):
@@ -353,6 +353,8 @@ def elabTamActionPat (vars : List (Name × Nat)) (stx : Syntax) : MacroM (TSynta
       match es with
       | #[t] => `(GActionPattern.KU $t)
       | _ => Macro.throwErrorAt stx "KU takes exactly one argument"
+    | "KD" => Macro.throwErrorAt stx "`KD` is no action: no rule logs it, as in Tamarin, \
+        so `KD(t) @ #i` holds at no position; write the formula without it"
     | other => `(GActionPattern.ProtoAction $(mkDotIdent (Name.mkSimple other)) [$es,*])
   | _ => Macro.throwErrorAt stx "unsupported action syntax"
 
@@ -449,6 +451,24 @@ partial def elabTamConseqF (vars : List (Name × Nat)) (times : List (Name × Na
         $(← elabTamConseqF vars times nextVar nextTime b))
   | _ => Macro.throwErrorAt stx "unsupported consequent syntax"
 
+/-! ## Lemmas on `KU` and `KD`
+
+`KU` and `KD` are the attacker's facts as Tamarin's solver splits its knowledge, which Tamarin
+evaluates over its normal dependency graphs; `KU(t) @ #i` is the action of a step that concludes
+`KU(t)`.  No lemma on them is stated against the full attacker: `tamarinProperty` refuses one, and
+says where to state it, and the `.spthy` reader states one only on the layer the command names
+(`tamarin_theory_file "f.spthy" restating_non_redundant [l]`, or `restating [l]` for every
+trace). -/
+
+/-- The atoms on `KU` of a surface formula.  (One on `KD` is an error of its own:
+`elabTamActionPat`.) -/
+partial def kuActions (stx : Syntax) : MacroM (Array Syntax) := do
+  let here : Array Syntax ← match stx with
+    | `(tamAction| $f:ident($_:tamTerm,*)) =>
+      pure (if f.getId.toString == "KU" then #[stx] else #[])
+    | _ => pure #[]
+  stx.getArgs.foldlM (fun acc a => return acc ++ (← kuActions a)) here
+
 /-! ## The surface -/
 
 /-- `tamarinFormula All x⃗ #i⃗. hyp ==> conseq` — the property as a `TraceFormula`. -/
@@ -462,10 +482,9 @@ syntax (name := tamarinFormulaTerm)
 equations**, stated as `ModuloTheory.Holds registry.withDestructorConstructions φ`: against the
 attacker that applies every function symbol, destructors included, as Tamarin's does, and
 quantified over `E`-classes of traces, with no normalizer anywhere in it.  This is what a
-protocol's security lemmas say.  The macro states every formula so, one that mentions `KU`
-included, and the tactics refuse such a statement, since the bridge from the full attacker takes
-no lemma on `KU`: a lemma on `KU` is written out against the registry's attacker, with the formula
-from `tamarinFormula` (see the module documentation). -/
+protocol's security lemmas say.  A formula that mentions `KU` is an error that says where such a
+lemma is stated: written out, with the formula from `tamarinFormula` (see the module
+documentation).  `KD` is no action, and an error too. -/
 syntax (name := tamarinPropertyTerm)
   "tamarinProperty "
   "All " ident+ ("#" ident)+ ". "
@@ -596,6 +615,14 @@ open Lean.Elab Lean.Elab.Term Lean.Meta in
 @[term_elab tamarinPropertyTerm] def elabTamarinProperty : TermElab := fun stx expectedType? =>
   match stx with
   | `(tamarinProperty All $vars* $[#$times]*. $hyp:tamHyp ==> $conseq:tamConseq) => do
+    -- no lemma on `KU` against the full attacker: where to state one
+    if let some ref := (← liftMacroM <| kuActions (mkNullNode #[hyp.raw, conseq.raw]))[0]? then
+      throwErrorAt ref "tamarinProperty: the property mentions `KU`, the attacker's knowledge as \
+        Tamarin's solver splits it, which Tamarin evaluates over its normal dependency graphs, \
+        and `tamarinProperty` states a lemma against the full attacker only.  State it with the \
+        formula from `tamarinFormula`, over the model's non-redundant traces, Tamarin's reading \
+        (`ModuloTheory.HoldsNonRedundant registry (tamarinFormula …)`), or over every trace of \
+        the registry's attacker (`ModuloTheory.Holds registry (tamarinFormula …)`)"
     let φ ← liftMacroM <| buildFormula vars times hyp conseq
     let stx ← `($(mkCIdent `Tamalean.Core.ModuloTheory.Holds)
         ($(mkCIdent `Tamalean.Core.GRuleRegistry.withDestructorConstructions)

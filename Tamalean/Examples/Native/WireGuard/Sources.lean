@@ -9,8 +9,9 @@ meta import Tamalean.Examples.Native.WireGuard.Oracle
 `sources` is WireGuard's sources lemma: a message of one of the three formats that a step
 receives was sent as such by an honest step, or the attacker knew each of its fields before; and
 a session identifier a loop step takes as known was sent by the session that made it, or known to
-the attacker before.  It is about `KU`, so it is restated over the model's non-redundant traces,
-Tamarin's reading of it (`WireGuard.sources`), and proved there as Tamarin proves it: by
+the attacker before.  It is about `KU`, so the model's command states it over the model's
+non-redundant traces, Tamarin's reading of it (`restating_non_redundant [sources]`, `Model.lean`),
+and it is proved there as Tamarin proves it: by
 induction (`certify by_induction`, Tamarin's `inductionHint` for a sources lemma), with the
 model's raw tables, which the frontend registers.  The search runs with the model's oracle
 (`Oracle.lean`), as Tamarin's search does, at the fuel 35 that the step case of
@@ -78,16 +79,15 @@ abbrev sourcesFormula : TraceFormula protocolSig :=
     (tamarinFormula All sidI #i. AlreadyKnownSIDI(sidI) @ #i ==>
       (Ex #j. SendSIDI(sidI) @ #j) | (Ex #k. KU(sidI) @ #k & #k < #i))
 
-/-- The file's statement of `sources` (`Lemmas.sources`) is this formula, over every trace of
-the full attacker. -/
-example : Lemmas.sources =
-    ModuloTheory.Holds registry.withDestructorConstructions sourcesFormula := rfl
+/-- The file's statement of `sources` (`Lemmas.sources`) is this formula, over the model's
+non-redundant traces. -/
+example : Lemmas.sources = ModuloTheory.HoldsNonRedundant registry sourcesFormula := rfl
 
 /-- **`lemma sources [sources]` of `wireguard.spthy`**, over the model's non-redundant traces,
 modulo all of its equations.  Proved by Tamarin's induction (`certify by_induction`): one step
 case per conjunct, each with the hypotheses of all five, with the model's raw source table and the
 table of its premise goals, ranked by the model's oracle at the fuel 35. -/
-theorem sources : ModuloTheory.HoldsNonRedundant registry sourcesFormula := by
+theorem sources : Lemmas.sources := by
   certify by_induction 35 ranked_by oracle
 
 /-- **`sources` passes the lemma's part of the scope of the statement about `certify

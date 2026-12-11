@@ -28,14 +28,16 @@ ports it.
 The command emits the model in the namespace `WireGuard`, after the file's `theory WireGuard`:
 the signature (`builtins: diffie-hellman`, the hashes and key derivations, the AEAD with its
 three equations, the three message formats with their projections, implicit pairing), the rules
-in file order, and one statement per lemma (`WireGuard.Lemmas`), each against the full attacker
-and modulo every equation of the file, the ground one `verify(k, n, a, aead(k, n, p, a)) = true`
-included.  It registers the model's source table (the `KU` goals of its constructors) and the
-table of its premise goals (the state and set-up facts of every protocol rule) as the graph
-sources the tactics read.  Nothing is registered by hand.
+in file order, and one statement per lemma (`WireGuard.Lemmas`), modulo every equation of the
+file, the ground one `verify(k, n, a, aead(k, n, p, a)) = true` included.  Each is against the
+full attacker but the sources lemma `sources`: it mentions `KU`, so the command names the layer it
+is stated on, the model's non-redundant traces, Tamarin's reading of `KU`
+(`restating_non_redundant [sources]`).  It registers the model's source table (the `KU` goals of
+its constructors) and the table of its premise goals (the state and set-up facts of every
+protocol rule) as the graph sources the tactics read.  Nothing is registered by hand.
 
-`Sources.lean` proves the file's sources lemma, restated over the model's non-redundant traces,
-and refines the model's table by it, as Tamarin refines its precomputed sources;
+`Sources.lean` proves the file's sources lemma as the command states it, and refines the model's
+table by it, as Tamarin refines its precomputed sources;
 `Lemmas.lean` proves the other lemmas of the file over the refined table.  Compiled code checks
 the proofs of both files (`set_option tamalean.check "native"`), since the kernel's check of
 `forward_secrecy` alone takes about an hour, so the example is under `Tamalean/Examples/Native/`,
@@ -46,7 +48,7 @@ the folder of every proof that rests on Lean's compiler; what this file emits th
 
 namespace Tamalean.Examples.Native
 
-tamarin_theory_file "wireguard.spthy"
+tamarin_theory_file "wireguard.spthy" restating_non_redundant [sources]
 
 /-! The laws of the model's carrier, Diffie–Hellman with the model's destructor equations and its
 ground equation in one layer, that the completeness proofs read and that hold over it: the laws of

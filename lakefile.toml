@@ -96,4 +96,4 @@ text = true
 name = "Tamalean.Test"
 leanOptions = { weak.tamalean.searchCompiled = true }
 globs = ["Tamalean.Test.*"]
-needs = ["minimal_spthy", "spthy_fixtures"]
+needs = ["minimal_spthy", "spthy_fixtures", "dh_spthy"]
