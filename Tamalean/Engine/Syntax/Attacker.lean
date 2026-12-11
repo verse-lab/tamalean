@@ -993,6 +993,27 @@ theorem defaultAttackerRules_constructorOnly
   · obtain ⟨f, -, hf, -, hr, -⟩ := mem_kdUnionRules Sig hlr
     rw [hr]; exact kdUnionRule_constructorOnly Sig f hf
 
+/-- **No rule of the default attacker concludes `K`**, whatever its axioms, theory symbols and
+union symbols: it concludes `Fr`, `KU`, `In` and `KD` only (`GRuleRegistry.noKB`). -/
+theorem defaultAttackerRules_noKB
+    (axioms : List (GLawfulRewriteRule Sig.toGTermSignature))
+    (thys unions : List Sig.FunSym) :
+    ∀ lr ∈ defaultAttackerRules Sig axioms thys unions, lr.rule.noKB = true := by
+  intro lr hlr
+  simp only [defaultAttackerRules, List.mem_append, List.mem_cons, List.not_mem_nil,
+    or_false] at hlr
+  rcases hlr with (((hlr | hlr) | hlr) | hlr) | hlr
+  · rcases hlr with h | h | h | h | h | h | h <;> subst h <;> rfl
+  · rw [kuApplyRules, List.mem_map] at hlr
+    obtain ⟨⟨f, hf⟩, -, rfl⟩ := hlr
+    rfl
+  · obtain ⟨ax, -, h⟩ := mem_kdApplyRules Sig hlr
+    simp [GProtocolRule.noKB, kdRulesOf_conclusions Sig h, GFactPattern.isK]
+  · obtain ⟨f, -, -, i, -, hr, -⟩ := mem_kdTheoryRules Sig hlr
+    rw [hr]; rfl
+  · obtain ⟨f, -, -, -, hr, -⟩ := mem_kdUnionRules Sig hlr
+    rw [hr]; rfl
+
 end AttackerRules
 
 end Tamalean.Core

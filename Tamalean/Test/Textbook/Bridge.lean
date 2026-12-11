@@ -85,6 +85,26 @@ example : ¬ (ModuloTheory.Sat registry.textbook (TextbookAttacker.kuFormula "a"
     ModuloTheory.Sat registry.withDestructorConstructions (TextbookAttacker.kuFormula "a")) :=
   ModuloTheory.sat_kuFormula_textbook_ne (TextbookAttacker.ok_of_okB ok) "a"
 
+/-- **No rule below the textbook attacker concludes `K`**: MinimalPSK's registry, from the split
+the frontend proves of every model, the kernel's check agreeing, and its full registry. -/
+theorem noKB : registry.noKB = true := registry_split.noKB
+
+example : registry.noKB = true := by decide +kernel
+
+example : registry.withDestructorConstructions.noKB = true := by
+  rw [GRuleRegistry.noKB_withDestructorConstructions]
+  exact noKB
+
+/-- **So no state of MinimalPSK's traces holds a `K` fact**, over normal forms and modulo the
+equations. -/
+example {dt : GDetailedTrace protocolSig} {s : GState protocolSig}
+    (h : GSteps registry initialState dt s) : s.NoK :=
+  GRuleRegistry.noK_of_reachable noKB h
+
+example {dt : QDetailedTrace protocolSig} {s : QState (ModuloTheory.equations registry)}
+    (h : QSteps registry.rules _ (qInitialState _) dt s) : s.NoK :=
+  GRuleRegistry.qNoK_of_reachable noKB h
+
 end MinimalPSK
 
 /-! ## `minimal.spthy`, as the `.spthy` reader states it -/

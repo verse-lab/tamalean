@@ -4927,10 +4927,12 @@ def notBeforeMoves (ctx : Ctx Sig) : List (Reduction Sig) :=
         else some (.splitNotBefore i j)
 
 /-- **A premise the solved check reads by its edge**: a protocol fact, linear or persistent, an
-output, a received message, a fresh name or the textbook attacker's `K`, as Tamarin solves every
-premise but a `KU` by an edge (`DG2`).  A `KU` premise is a `KU` action before the step, logged
-when the step is added (`withExploit`), and a `KD` premise is read with the attacker facts, by its
-chain or its source case. -/
+output, a received message or a fresh name, as Tamarin solves every premise but a `KU` by an edge
+(`DG2`).  A `KU` premise is a `KU` action before the step, logged when the step is added
+(`withExploit`), and a `KD` premise is read with the attacker facts, by its chain or its source
+case.  A `K` premise, the textbook attacker's knowledge, is read by its edge too; no rule below
+the textbook attacker concludes `K` (`GRuleRegistry.noKB`), so no edge reaches it, and the check
+fails there. -/
 def byEdge : GFactPattern Sig → Bool
   | .ProtoFact _ _ | .Out _ | .In _ | .Fr _ | .K _ => true
   | _ => false

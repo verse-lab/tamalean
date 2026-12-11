@@ -94,7 +94,9 @@ inductive GFact (Sig : GProtocolSignature) where
   /-- The knowledge of the textbook attacker (`Tamalean/Core/Textbook/`), the `K` of the message
   deduction rules `MD` of Tamarin's publications (Tamarin's implementation has no such fact): one
   persistent fact for everything the attacker knows.  The split attacker of the lower layers
-  never has it: its knowledge is `KD` and `KU`. -/
+  never has it: its knowledge is `KD` and `KU`, no rule of its registries concludes `K`
+  (`GRuleRegistry.noKB`), and so no state of their traces holds one
+  (`GRuleRegistry.noK_of_reachable`). -/
   | K : Sig.GTerm → GFact Sig
   | ProtoFact : (s : Sig.FactSym) → (args : List Sig.GTerm) → GFact Sig
   deriving DecidableEq
@@ -120,6 +122,11 @@ def isPersistent : GFact Sig → Bool
 @[simp] theorem Fr_isPersistent (t : Sig.GTerm) : (Fr t).isPersistent = false := rfl
 @[simp] theorem ProtoFact_isPersistent (s : Sig.FactSym) (args : List Sig.GTerm) :
     (ProtoFact s args).isPersistent = Sig.persistent s := rfl
+
+/-- Whether a fact is the textbook attacker's knowledge `K`. -/
+def isK : GFact Sig → Bool
+  | .K _ => true
+  | _ => false
 
 /-- Fact symbols applied to the declared number of arguments, with all argument
 terms themselves well-formed. -/
