@@ -20,7 +20,7 @@ in `viperproject/protocol-verification-refinement` (main at commit
 of Security Protocols: From Design to Interoperable Implementations*, IEEE S&P 2023).  The file is
 copied unchanged but for a licence notice at its top (the upstream file's SHA-256 is
 `2198e84ac13d32d8b3bcdd695a4c3cd068ccaca164fc0d57b144548d3268de36`);
-like this repository, it is under the Mozilla Public License 2.0.  The model's oracle,
+it keeps the licence of its source, the Mozilla Public License 2.0.  The model's oracle,
 `wireguard.oracle` in the same directory upstream (a Python script, SHA-256
 `098bf1ff09f9ca399f3ff512d11ef8f038fc6598cfcf32933efec64ddf023540`), is not copied: `Oracle.lean`
 ports it.

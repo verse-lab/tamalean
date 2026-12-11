@@ -19,8 +19,8 @@ in `viperproject/protocol-verification-refinement` (main at commit
 Arquint et al., *Sound Verification of Security Protocols: From Design to Interoperable
 Implementations*, IEEE S&P 2023).  The file is copied unchanged but for a licence notice at its
 top (the upstream file's SHA-256 is
-`ffd5bdb629daaed8b1ceaf5ea75d93cdb5fd3ce1dcf5d1338527011aac1ed0c1`); like this repository, it is
-under the Mozilla Public License 2.0.
+`ffd5bdb629daaed8b1ceaf5ea75d93cdb5fd3ce1dcf5d1338527011aac1ed0c1`); it keeps the licence of
+its source, the Mozilla Public License 2.0.
 
 The command emits the model in the namespace `Dh`, after the file's `theory Dh`: the signature,
 the rules in file order, and one statement per lemma (`Dh.Lemmas`), modulo every equation of the

@@ -441,14 +441,14 @@ engine, and its other theorems are in a module of the same folder of the core,
 
 ## License
 
-Tamalean is released under the Mozilla Public License 2.0 ([LICENSE](LICENSE)).
+Tamalean is released under the Apache License 2.0 ([LICENSE](LICENSE)).
 
 ### Third-party files
 
 The files below come from other projects or are derived from them; each keeps its own licence,
 which a notice at its top states with its origin, and the rest of the repository is under the
-Mozilla Public License 2.0. The texts of the GPL-3.0 and of the Apache-2.0 with LLVM exceptions
-are in [LICENSES/](LICENSES/).
+Apache License 2.0. The texts of the MPL-2.0, of the GPL-3.0 and of the Apache-2.0 with LLVM
+exceptions are in [LICENSES/](LICENSES/).
 
 | File | Origin | Licence |
 |---|---|---|
