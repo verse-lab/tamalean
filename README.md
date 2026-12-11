@@ -52,7 +52,7 @@ Add Tamalean to the `lakefile.toml` of your project, and use the same `lean-tool
 ```toml
 [[require]]
 name = "tamalean"
-git = "https://github.com/arquintl/tamalean"
+git = "https://github.com/verse-lab/tamalean"
 rev = "main"
 ```
 
