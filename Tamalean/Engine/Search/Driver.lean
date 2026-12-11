@@ -384,6 +384,15 @@ which a caller that has it passes as `rc`).  Sound because every checker branch 
   cases.any fun c => (c.2.take (c.2.length - ctx.length)).any fun k =>
     if k.isNode then k ∉ ctx else k ∉ rc
 
+/-- **A move the search takes without asking it to add something new**: the split of an equation
+by variants.  Each of its cases replaces the equation (`checkVariantsReduction`), as Tamarin's split
+replaces it by the case's substitution, so every case changes the context, and the progress test,
+which reads the constraints a case puts in front of the context, would not see what a case keeps of
+the dropped equations. -/
+@[expose] def replacesEquation : Reduction Sig → Bool
+  | .variants l r => !decide (l = r)
+  | _ => false
+
 /-- The cases of the eager collision move `r` at `ctx`, when the search takes it: the checker
 accepts it, and it adds a constraint the context does not hold. -/
 @[expose] def collisionCases (registry : GRuleRegistry Sig)
@@ -515,7 +524,8 @@ keep, without those the syntactic closer closes (`prunedCasesR`), with progress,
     Option (Reduction Sig × List (Supply × Ctx Sig)) :=
   match prunedCasesR registry D next ctx r with
   | some [] => some (r, [])
-  | some ctxs => if progresses ctx ctxs (readCtx ctx) then some (r, ctxs) else none
+  | some ctxs =>
+      if replacesEquation r || progresses ctx ctxs (readCtx ctx) then some (r, ctxs) else none
   | none => none
 
 /-- **A move of the goal tiers, before the search computes its cases**: the move, and its cases
@@ -707,7 +717,8 @@ theorem goalTiersFast_eq (registry : GRuleRegistry Sig)
   match (eagerMoves registry D ctx).findSome? fun r =>
       match prunedCasesR registry D next ctx r with
       | some [] => some (r, [])
-      | some ctxs => if progresses ctx ctxs rc then some (r, ctxs) else none
+      | some ctxs =>
+          if replacesEquation r || progresses ctx ctxs rc then some (r, ctxs) else none
       | none => none with
   | some m => some m
   | none =>

@@ -88,10 +88,12 @@ example :
         [.irreducible (expP (mv 0) (mv 1)), eq (expP (mv 0) (mv 1)) (mv 2), isFresh 7] ] := by
   decide
 
-/-- `variants` on the same equation keeps it in every case. -/
+/-- `variants` on the same equation replaces it too: only the case where the application is
+irreducible states it again, as the equation of its result with `?2`. -/
 example :
     ((checkReduction registry openCtx (.variants (expP (mv 0) (mv 1)) (mv 2))).map
-      (·.all (·.contains (eq (expP (mv 0) (mv 1)) (mv 2))))) = some true := by decide
+      (·.map (·.contains (eq (expP (mv 0) (mv 1)) (mv 2))))) =
+        some [false, false, false, false, true] := by decide
 
 /-- The definition may be recorded the other way round. -/
 example :
@@ -176,11 +178,11 @@ is now equated with an irreducible exponentiation, where `variants` would leave 
 tower. -/
 example : (towerCases.map (leafCloses registry)) = [false, false, true, true] := by decide
 
-/-- With `variants` the test on irreducible applications reads `~0` as the tower, and does not
-close the third case. -/
+/-- With `variants` the test on irreducible applications closes the last two cases too: the
+equation of the result with `~0` replaces the one that defined `~0` as the tower. -/
 example :
     ((checkReduction registry tower (.variants (expP (expP g (mv 2)) (mv 4)) (mv 0))).getD []).map
-      (irreducibleClash registry) = [false, false, false, true] := by decide
+      (irreducibleClash registry) = [false, false, true, true] := by decide
 
 /-- **The exponent is `one`, or the tower collapses**: the search goes on with the moves it
 has (a substitution; the variants of `'g'^~2` and a decomposition), to a leaf where a fresh name
@@ -270,11 +272,11 @@ defined as an irreducible exponentiation, and an exponentiation over one is not 
 moves it has. -/
 example : namedCases.map (leafCloses registry) = [false, true, true] := by decide
 
-/-- With `variants`, `?5` stays defined as the tower, which the test reads normalized: every case
-closes. -/
+/-- With `variants`, as with `defVariants`, the equation of the result with `?5` replaces the one
+that defined `?5` as the tower: the first case, where the tower collapses, is left to the search. -/
 example :
     ((checkReduction registry named (.variants (expP (expP g (mv 0)) (mv 1)) (mv 5))).getD []).map
-      (leafCloses registry) = [true, true, true] := by decide
+      (leafCloses registry) = [false, true, true] := by decide
 
 /-- The search closes the leaf at once, by the irreducibility test, with no split. -/
 example (dt : GDetailedTrace protocolSig) (htr : registry.DetailedTraces dt)

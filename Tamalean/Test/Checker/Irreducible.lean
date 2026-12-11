@@ -124,17 +124,19 @@ def openCtx : Ctx protocolSig := [eq (expP (mv 0) (mv 1)) (mv 2)]
 /-- **The five cases**, with the new metavariables `?3`, `?4`, `?6`: the exponent is `one`; the
 base is `DH-neutral`; the base is the irreducible `exp(?3, ?4)` and the tower collapses to `?3`,
 or is the irreducible `exp(?3, ?6)` with `?6 = ?1·?4` (in normal form, its factors in the
-carrier's order); or `exp(?0, ?1)` is irreducible. -/
+carrier's order); or `exp(?0, ?1)` is irreducible.  Each case **replaces** the equation, as
+Tamarin's split does: what is left of the context is the case's equations, its normal-form
+conditions and the equation of its result with `?2`. -/
 example :
     checkReduction registry openCtx (.variants (expP (mv 0) (mv 1)) (mv 2)) = some
-      [ [eq (mv 1) oneP, eq (mv 0) (mv 2)] ++ openCtx,
-        [eq (mv 0) neutralP, eq neutralP (mv 2)] ++ openCtx,
+      [ [eq (mv 1) oneP, eq (mv 0) (mv 2)],
+        [eq (mv 0) neutralP, eq neutralP (mv 2)],
         [eq (mv 0) (expP (mv 3) (mv 4)), eq (multP (mv 1) (mv 4)) oneP,
-          .irreducible (expP (mv 3) (mv 4)), eq (mv 3) (mv 2)] ++ openCtx,
+          .irreducible (expP (mv 3) (mv 4)), eq (mv 3) (mv 2)],
         [eq (mv 0) (expP (mv 3) (mv 4)), eq (mv 6) (multP (mv 1) (mv 4)),
           .irreducible (expP (mv 3) (mv 4)), .irreducible (expP (mv 3) (mv 6)),
-          eq (expP (mv 3) (mv 6)) (mv 2)] ++ openCtx,
-        [.irreducible (expP (mv 0) (mv 1))] ++ openCtx ] := by decide
+          eq (expP (mv 3) (mv 6)) (mv 2)],
+        [.irreducible (expP (mv 0) (mv 1)), eq (expP (mv 0) (mv 1)) (mv 2)] ] := by decide
 
 /-- The equation may be recorded the other way round. -/
 example :
@@ -152,14 +154,14 @@ exponent `one` and irreducible. -/
 example :
     checkReduction registry [eq (expP g (mv 1)) (mv 2)] (.variants (expP g (mv 1)) (mv 2))
       = some
-        [ [eq (mv 1) oneP, eq g (mv 2)] ++ [eq (expP g (mv 1)) (mv 2)],
-          [.irreducible (expP g (mv 1))] ++ [eq (expP g (mv 1)) (mv 2)] ] := by decide
+        [ [eq (mv 1) oneP, eq g (mv 2)],
+          [.irreducible (expP g (mv 1)), eq (expP g (mv 1)) (mv 2)] ] := by decide
 
 /-- An exponentiation of two atoms is irreducible: one case. -/
 example :
     checkReduction registry [isFresh 1, eq (expP g (mv 1)) (mv 2)]
       (.variants (expP g (mv 1)) (mv 2))
-      = some [[.irreducible (expP g (mv 1)), isFresh 1, eq (expP g (mv 1)) (mv 2)]] := by decide
+      = some [[.irreducible (expP g (mv 1)), eq (expP g (mv 1)) (mv 2), isFresh 1]] := by decide
 
 /-- **An argument that need not evaluate to a normal form is named**: the product `?1·?2` as
 the exponent becomes `?5` in the last case, with its equation. -/
@@ -167,13 +169,19 @@ example :
     ((checkReduction registry [eq (expP g (multP (mv 1) (mv 2))) (mv 3)]
       (.variants (expP g (multP (mv 1) (mv 2))) (mv 3))).map (·.getLast?))
       = some (some [eq (multP (mv 1) (mv 2)) (mv 5), .irreducible (expP g (mv 5)),
-          eq (expP g (mv 5)) (mv 3), eq (expP g (multP (mv 1) (mv 2))) (mv 3)]) := by decide
+          eq (expP g (mv 5)) (mv 3)]) := by decide
 
-/-- **The side is read after the context's definitions**: `?0 = ?2` with `?0` defined as
-`exp('g', ?1)`. -/
+/-- **The side is read after the definitions of what the case keeps**: `?0 = ?2` with `?0`
+defined as `exp('g', ?1)` by an equation the case keeps. -/
 example :
     (checkReduction registry [eq (mv 0) (mv 2), eq (mv 0) (expP g (mv 1))]
       (.variants (mv 0) (mv 2))).map (·.length) = some 2 := by decide
+
+/-- **Not by the equation the case drops**: in `?0 = exp('g', ?1)` alone, the equation defines
+`?0`, but each case replaces it, so `?0` is no application the case could read back. -/
+example :
+    checkReduction registry [eq (mv 0) (expP g (mv 1))]
+      (.variants (mv 0) (expP g (mv 1))) = none := by decide
 
 /-- Rejected: the equation is not the context's. -/
 example :
@@ -315,23 +323,24 @@ section Plans
 /-- `'g'^~0 = 'g'^?1`: the equation a producer of `!Pk(owner, 'g'^e)` leaves. -/
 def keyCtx : Ctx protocolSig := [isFresh 0, eq (expP g (mv 0)) (expP g (mv 1))]
 
-/-- The variants of both sides, then the decomposition: three leaves, which the checker returns
-as obligations.  The first has `?1 = one` and `'g' = 'g'^~0`; the last has `~0 = ?1`. -/
+/-- The variants of one side, which leave the equation of the result, `'g'^~0 = 'g'^?1`; the
+variants of its other side, which leave `'g'^?1 = 'g'^~0`; then the decomposition: two leaves,
+which the checker returns as obligations.  The first has `?1 = one` and `'g' = 'g'^~0`; the last
+has `?1 = ~0`. -/
 def keyPlan : LeafPlan protocolSig :=
   .reduce (.variants (expP g (mv 0)) (expP g (mv 1)))
     [.reduce (.variants (expP g (mv 1)) (expP g (mv 0)))
       [.leaf .lean,
-       .reduce (.irreducibleEq (expP g (mv 0)) (expP g (mv 1)) (expP g (mv 0)) (expP g (mv 1)))
+       .reduce (.irreducibleEq (expP g (mv 1)) (expP g (mv 0)) (expP g (mv 1)) (expP g (mv 0)))
         [.leaf .lean]]]
 
 example : (checkLeafPlan registry {} keyCtx keyPlan).map (·.length) = some 2 := by decide
 
-/-- The last obligation is the context with what the three steps added, the definition
-`~0 = ?1` in front. -/
+/-- The last obligation is what the three steps leave, the definition `?1 = ~0` in front. -/
 example :
     (checkLeafPlan registry {} keyCtx keyPlan).bind (·.getLast?) = some
-      ([eq g g, eq (mv 0) (mv 1), .irreducible (expP g (mv 1)), .irreducible (expP g (mv 0))]
-        ++ keyCtx) := by decide
+      [eq g g, eq (mv 1) (mv 0), .irreducible (expP g (mv 1)), eq (expP g (mv 1)) (expP g (mv 0)),
+        .irreducible (expP g (mv 0)), isFresh 0] := by decide
 
 /-- A plan with a case missing is rejected: the variants of `'g'^?1` have two. -/
 example :
@@ -617,8 +626,8 @@ def fstCtx : Ctx protocolSig := [eq (fstP (mv 0)) (mv 1)]
 /-- **Two cases**: the argument is the pair `<?2, ?3>` and `?2 = ?1`, or `fst(?0)` is
 irreducible. -/
 example : checkReduction fstRegistry fstCtx (.variants (fstP (mv 0)) (mv 1)) = some
-    [ [eq (mv 0) (pairP (mv 2) (mv 3)), eq (mv 2) (mv 1)] ++ fstCtx,
-      [.irreducible (fstP (mv 0))] ++ fstCtx ] := by decide
+    [ [eq (mv 0) (pairP (mv 2) (mv 3)), eq (mv 2) (mv 1)],
+      [.irreducible (fstP (mv 0)), eq (fstP (mv 0)) (mv 1)] ] := by decide
 
 /-- A fresh name is no pair: one case. -/
 example :

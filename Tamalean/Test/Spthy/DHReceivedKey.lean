@@ -66,7 +66,7 @@ sorts leave one case. -/
 #guard (kuSplit? registry {} (.irreducible (expP (mv 0) (mv 1)) :: keyCtx) {}
   (expP (mv 0) (mv 1))).isNone
 
-#guard (kuSplit? registry {} keyCtx { variantSplit := [(expP (mv 0) (mv 1), expP (mv 0) (mv 1))] }
+#guard (kuSplit? registry {} keyCtx { appSplit := [expP (mv 0) (mv 1)] }
   (expP (mv 0) (mv 1))).isNone
 
 #guard (kuSplit? registry {} keyCtx {} (expP (.const "g") (mv 1))).isNone

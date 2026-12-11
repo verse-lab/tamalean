@@ -26,6 +26,10 @@ implies it (`Replaced`, `ReplaceFits`):
 * `defVariants x t` replaces the definition of `?x` by `t` by the case of a variant of the
   application `t` resolves to, by the definitions of the context it keeps
   (`defVariants_replaced`);
+* `variants l r` replaces the equations that hold the pair `l = r` by their other argument-wise
+  pairs and the case of a variant of the application `l` resolves to, by the definitions of the
+  context it keeps, whose equation of the result with `r` and those pairs imply them back
+  (`variants_replaced`, `splitOffPair_solves`);
 * `sortVariants c` replaces the sort condition `c` on a term by the case of a variant of the
   application the term resolves to, with the condition on the variant's result
   (`sortVariants_replaced`);
@@ -590,6 +594,275 @@ theorem defVariants_replaced (registry : GRuleRegistry Sig) (hT : TableLaws regi
       · exact (eqTerm_holds_iff registry _ _ _ _ _).mpr htx
       · exact (eqTerm_holds_iff registry _ _ _ _ _).mpr htx.symm }
 
+/-- Two lists of one length whose zip relates each pair map alike. -/
+private theorem map_eq_map_of_zip' {α β : Type _} {g h : α → β} :
+    ∀ {as bs : List α}, as.length = bs.length → (∀ p ∈ as.zip bs, g p.1 = h p.2) →
+      as.map g = bs.map h
+  | [], [], _, _ => rfl
+  | a :: as, b :: bs, hl, hp => by
+      simp only [List.map_cons, List.cons.injEq]
+      exact ⟨hp (a, b) (by simp), map_eq_map_of_zip' (by simpa using hl)
+        fun p hp' => hp p (by simp [hp'])⟩
+  | [], _ :: _, hl, _ | _ :: _, [], hl, _ => by simp at hl
+
+/-- **The equation `a = b` holds where its argument-wise parts but the pair do and the pair does**
+(`splitOffPair`): the normal form of an application is determined by its arguments' normal forms
+(`normFunc_congr`). -/
+theorem splitOffPair_solves (T : GTheory Sig) (θ : Sig.TermValuation) {l r : Sig.GTermPattern}
+    (hlr : T.normTerm (l.eval θ) = T.normTerm (r.eval θ)) :
+    ∀ (n : Nat) (a b : Sig.GTermPattern),
+      (∀ e ∈ splitOffPair T.argwise l r n a b, T.normTerm (e.1.eval θ) = T.normTerm (e.2.eval θ)) →
+      T.normTerm (a.eval θ) = T.normTerm (b.eval θ)
+  | 0, a, b, h => h (a, b) (by simp [splitOffPair])
+  | n + 1, a, b, h => by
+      unfold splitOffPair at h
+      by_cases hp : (decide ((a, b) = (l, r)) || decide ((a, b) = (r, l))) = true
+      · simp only [Bool.or_eq_true, decide_eq_true_eq, Prod.mk.injEq] at hp
+        rcases hp with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
+        · exact hlr
+        · exact hlr.symm
+      rw [ite_eq_right hp] at h
+      cases a with
+      | func f as =>
+          cases b with
+          | func g bs =>
+              dsimp only at h
+              by_cases hc : (decide (f = g) && T.argwise f && as.length == bs.length
+                  && (alignArgwise T.argwise (n + 1) (.func f as) (.func g bs)).any
+                    (fun e => decide (e = (l, r)) || decide (e = (r, l)))) = true
+              · rw [ite_eq_left hc] at h
+                simp only [Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq] at hc
+                obtain ⟨⟨⟨rfl, -⟩, hlen⟩, -⟩ := hc
+                rw [GTermPattern.eval_func, GTermPattern.eval_func]
+                apply T.normFunc_congr
+                rw [List.map_map, List.map_map]
+                exact map_eq_map_of_zip' hlen fun p hp' => splitOffPair_solves T θ hlr n p.1 p.2
+                  fun e he => h e (List.mem_flatMap.mpr ⟨p, hp', he⟩)
+              · rw [ite_eq_right hc] at h
+                exact h _ (List.mem_singleton_self _)
+          | metaVar _ | fresh _ | const _ => exact h _ (List.mem_singleton_self _)
+      | metaVar _ | fresh _ | const _ => exact h _ (List.mem_singleton_self _)
+
+/-- **The argument-wise parts of an equation pass a test where its sides do** (`splitOffPair`):
+each part is a pair of subterms of the sides. -/
+theorem splitOffPair_passes {P : ShapeTest Sig} (argwise : Sig.FunSym → Bool) (l r : Sig.GTermPattern) :
+    ∀ (n : Nat) (a b : Sig.GTermPattern), a.passes P = true → b.passes P = true →
+      ∀ e ∈ splitOffPair argwise l r n a b, e.1.passes P = true ∧ e.2.passes P = true
+  | 0, a, b, ha, hb, e, he => by
+      simp only [splitOffPair, List.mem_singleton] at he
+      subst he
+      exact ⟨ha, hb⟩
+  | n + 1, a, b, ha, hb, e, he => by
+      unfold splitOffPair at he
+      by_cases hp : (decide ((a, b) = (l, r)) || decide ((a, b) = (r, l))) = true
+      · rw [ite_eq_left hp] at he
+        cases he
+      rw [ite_eq_right hp] at he
+      cases a with
+      | func f as =>
+          cases b with
+          | func g bs =>
+              dsimp only at he
+              by_cases hc : (decide (f = g) && argwise f && as.length == bs.length
+                  && (alignArgwise argwise (n + 1) (.func f as) (.func g bs)).any
+                    (fun e => decide (e = (l, r)) || decide (e = (r, l)))) = true
+              · rw [ite_eq_left hc] at he
+                obtain ⟨⟨a', b'⟩, hp', he⟩ := List.mem_flatMap.mp he
+                exact splitOffPair_passes argwise l r n a' b'
+                  (GTermPattern.args_passes ha a' (List.of_mem_zip hp').1)
+                  (GTermPattern.args_passes hb b' (List.of_mem_zip hp').2) e he
+              · rw [ite_eq_right hc] at he
+                simp only [List.mem_singleton] at he
+                subst he
+                exact ⟨ha, hb⟩
+          | metaVar _ | fresh _ | const _ =>
+              simp only [List.mem_singleton] at he
+              subst he
+              exact ⟨ha, hb⟩
+      | metaVar _ | fresh _ | const _ =>
+          simp only [List.mem_singleton] at he
+          subst he
+          exact ⟨ha, hb⟩
+
+/-- An equation of the context that holds a pair is an equation. -/
+theorem holdsPair_eq {T : GTheory Sig} {l r : Sig.GTermPattern} {c : Constraint Sig}
+    (h : holdsPair T l r c = true) : ∃ a b, c = .formula (.atom true (.mEq a b)) := by
+  unfold holdsPair at h
+  split at h
+  · exact ⟨_, _, rfl⟩
+  · cases h
+
+/-- **The split of an equation by variants replaces it by the case of a variant**: the equations
+that held the pair give way to their other argument-wise pairs (`keptOfPair`), and the case adds
+the variant's equations, its normal-form conditions and the equation of its result with `r`
+(`variantAdded`).  `l` resolves to the application by the definitions of what the case keeps of
+the context, so under every solution of the case's equations it has the normal form of the
+variant's result (`variant_result_of_eqs`), which the case equates with `r`; with the kept parts
+that gives every dropped equation back (`splitOffPair_solves`). -/
+theorem variants_replaced (registry : GRuleRegistry Sig) (hT : TableLaws registry)
+    {next : Supply} {ctx : Ctx Sig} {l r : Sig.GTermPattern} {cases : List (Supply × Ctx Sig)}
+    (hr : (Reduction.variants l r).dataPasses ShapeTest.scope = true) (hlr : l ≠ r)
+    (h : checkVariantsReduction registry next ctx l r = some cases) :
+    ∀ c ∈ cases, Replaced registry ctx c.2 := by
+  unfold checkVariantsReduction at h
+  by_cases hmem : (decide (l = r) || (ctxEqPairs registry.theory ctx).any
+      (fun e => decide (e = (l, r)) || decide (e = (r, l)))) = true
+  swap
+  · rw [ite_eq_right hmem] at h
+    cases h
+  rw [ite_eq_left hmem] at h
+  have hd : decide (l = r) = false := by simp [hlr]
+  simp only [hd, Bool.false_eq_true, ↓reduceIte] at h
+  split at h
+  case h_2 => simp at h
+  rename_i f args hl
+  split at h
+  case h_2 => simp at h
+  rename_i V hV
+  simp only [Option.some.injEq] at h
+  subst h
+  intro c hc
+  obtain ⟨v, hv, rfl⟩ := List.mem_map.mp hc
+  have hvV := (List.mem_filter.mp hv).1
+  have hVmem := List.mem_of_find?_eq_some hV
+  generalize max next.term (metaCeil (args.flatMap (·.metas) ++ r.metas)) = k
+  refine ⟨(keptOfPair registry.theory l r ctx ++ variantAdded registry.theory k args r v).map
+      (Constraint.toNormal registry.theory), fun c => !holdsPair registry.theory l r c, rfl,
+    ReplaceFits.map_toNormal ?_, Ctx.normal_map_toNormal _ _⟩
+  have hkeep : ∀ c, (!holdsPair registry.theory l r c) = false →
+      holdsPair registry.theory l r c = true := by simp
+  -- the kept parts of a dropped equation are among the case's equations
+  have hkept : ∀ c ∈ ctx, holdsPair registry.theory l r c = true → ∀ a b,
+      c = .formula (.atom true (.mEq a b)) → ∀ e ∈ splitOffPair registry.theory.argwise l r
+        alignDepth a b, Constraint.eqTerm e.1 e.2 ∈ keptOfPair registry.theory l r ctx := by
+    intro c hc hh a b hab e he
+    subst hab
+    exact List.mem_flatMap.mpr ⟨_, List.mem_filter.mpr ⟨hc, hh⟩, List.mem_map.mpr ⟨e, he, rfl⟩⟩
+  -- under a valuation that solves the case's equations, `l` has the normal form of `r`
+  have hback : ∀ θ : Sig.TermValuation,
+      (∀ a b, Constraint.formula (.atom true (.mEq a b)) ∈
+          (keptOfPair registry.theory l r ctx ++ variantAdded registry.theory k args r v) ++
+            ctx.filter (fun c => !holdsPair registry.theory l r c) →
+        registry.theory.normTerm (a.eval θ) = registry.theory.normTerm (b.eval θ)) →
+      registry.theory.normTerm (l.eval θ) = registry.theory.normTerm (r.eval θ) := by
+    intro θ hθ
+    have hres := resolveN_sound registry.theory θ (ctxDefs_sound_of registry.theory θ
+      fun a b hab => hθ a b (List.mem_append_right _ hab))
+      ((ctxDefs registry.theory (ctx.filter fun c => !holdsPair registry.theory l r c)).length + 1) l
+    rw [hl] at hres
+    have hvar := variant_result_of_eqs hT hV hvV (k := k) (θ := θ)
+      (C := (keptOfPair registry.theory l r ctx ++ variantAdded registry.theory k args r v) ++
+        ctx.filter (fun c => !holdsPair registry.theory l r c))
+      (fun d hd => List.mem_append_left _ (List.mem_append_right _
+        (List.mem_append_left _ (List.mem_append_left _ hd))))
+      hθ
+    rw [← hres, hvar]
+    exact hθ _ _ (List.mem_append_left _ (List.mem_append_right _
+      (List.mem_append_right _ (List.mem_singleton_self _))))
+  -- and every equation the case drops
+  have hdrop : ∀ θ : Sig.TermValuation,
+      (∀ a b, Constraint.formula (.atom true (.mEq a b)) ∈
+          (keptOfPair registry.theory l r ctx ++ variantAdded registry.theory k args r v) ++
+            ctx.filter (fun c => !holdsPair registry.theory l r c) →
+        registry.theory.normTerm (a.eval θ) = registry.theory.normTerm (b.eval θ)) →
+      ∀ a b, Constraint.formula (.atom true (.mEq a b)) ∈ ctx →
+        holdsPair registry.theory l r (.formula (.atom true (.mEq a b))) = true →
+        registry.theory.normTerm (a.eval θ) = registry.theory.normTerm (b.eval θ) := by
+    intro θ hθ a b hab hh
+    exact splitOffPair_solves registry.theory θ (hback θ hθ) alignDepth a b fun e he =>
+      hθ e.1 e.2 (List.mem_append_left _ (List.mem_append_left _
+        (hkept _ hab hh a b rfl e he)))
+  -- the sides of the split and the context the case keeps pass the scope's tests
+  have hdpass := hr
+  simp only [Reduction.dataPasses, Bool.and_eq_true] at hdpass
+  exact {
+    dropped := fun c _ hk => by
+      obtain ⟨a, b, rfl⟩ := holdsPair_eq (hkeep c hk)
+      exact .inl rfl
+    positive := fun c _ hk _ => holdsPair_eq (hkeep c hk)
+    added := fun c hc => by
+      rcases List.mem_append.mp hc with hc | hc
+      · obtain ⟨_, -, hc⟩ := List.mem_flatMap.mp hc
+        split at hc
+        · obtain ⟨_, -, rfl⟩ := List.mem_map.mp hc; exact .inl rfl
+        · cases hc
+      simp only [variantAdded, List.mem_append, List.mem_singleton] at hc
+      rcases hc with ((hc | hc) | hc) | rfl
+      · obtain ⟨_, -, rfl⟩ := List.mem_map.mp hc; exact .inl rfl
+      · obtain ⟨_, -, rfl⟩ := List.mem_map.mp hc; exact .inl rfl
+      · obtain ⟨_, -, rfl⟩ := List.mem_map.mp hc; exact .inr (.inr rfl)
+      · exact .inl rfl
+    shape := fun hsh c hc => by
+      have hkpass : ∀ d ∈ keptOfPair registry.theory l r ctx, d.passes ShapeTest.scope = true := by
+        intro d hd
+        obtain ⟨c0, hc0, hd⟩ := List.mem_flatMap.mp hd
+        have hc0p := hsh c0 (List.mem_filter.mp hc0).1
+        split at hd
+        · rename_i a b
+          obtain ⟨e, he, rfl⟩ := List.mem_map.mp hd
+          change (Constraint.eqTerm a b).passes ShapeTest.scope = true at hc0p
+          rw [Constraint.passes_eqTerm, Bool.and_eq_true] at hc0p ⊢
+          exact splitOffPair_passes _ l r alignDepth a b hc0p.1 hc0p.2 e he
+        · cases hd
+      -- the side, its resolution by the definitions the case keeps and its arguments pass
+      have hres := DefsPasses.resolveN (ctxDefs_passes registry.theory (P := ShapeTest.scope)
+        (ctx := ctx.filter fun c => !holdsPair registry.theory l r c)
+        (fun d hd => hsh d (List.mem_filter.mp hd).1))
+        ((ctxDefs registry.theory (ctx.filter fun c => !holdsPair registry.theory l r c)).length + 1)
+        l hdpass.1
+      rw [hl] at hres
+      have hargs := args_passes_of_func hres
+      have hpats := (hT.shaped V hVmem v hvV).2
+      rcases List.mem_append.mp hc with hc | hc
+      · exact hkpass c hc
+      simp only [variantAdded, List.mem_append, List.mem_singleton] at hc
+      rcases hc with ((hc | hc) | hc) | rfl
+      · exact variantFront_passes hargs hpats c
+          (List.mem_append_left _ (List.mem_append_left _ hc))
+      · exact variantFront_passes hargs hpats c
+          (List.mem_append_left _ (List.mem_append_right _ hc))
+      · exact variantFront_passes hargs hpats c (List.mem_append_right _ hc)
+      · rw [Constraint.passes_eqTerm, Bool.and_eq_true]
+        exact ⟨GTermPattern.passes_subst (variantSubst_passes hargs) _
+          (hpats _ v.result_mem_patterns), hdpass.2⟩
+    solves := fun θ hθ a b hab => by
+      cases hk' : holdsPair registry.theory l r (Constraint.formula (.atom true (.mEq a b)))
+      · exact hθ a b (List.mem_append_right _ (List.mem_filter.mpr ⟨hab, by simp [hk']⟩))
+      · exact hdrop θ hθ a b hab hk'
+    sortsKept := fun d _ hk' => by
+      have := hkeep _ hk'
+      simp [holdsPair] at this
+    normal := fun d hd => by
+      rcases List.mem_append.mp hd with hd | hd
+      · obtain ⟨_, -, hd⟩ := List.mem_flatMap.mp hd
+        split at hd
+        · obtain ⟨_, -, rfl⟩ := List.mem_map.mp hd; rfl
+        · cases hd
+      simp only [variantAdded, List.mem_append, List.mem_singleton] at hd
+      rcases hd with ((hd | hd) | hd) | rfl
+      · obtain ⟨_, -, rfl⟩ := List.mem_map.mp hd; rfl
+      · obtain ⟨_, -, rfl⟩ := List.mem_map.mp hd; rfl
+      · obtain ⟨p, hp, rfl⟩ := List.mem_map.mp hd
+        exact variantCondition_normalShapedB hT.normalApplied hV hvV hp _ _ _
+      · rfl
+    tabled := fun d hd => by
+      rcases List.mem_append.mp hd with hd | hd
+      · obtain ⟨_, -, hd⟩ := List.mem_flatMap.mp hd
+        split at hd
+        · obtain ⟨_, -, rfl⟩ := List.mem_map.mp hd; trivial
+        · cases hd
+      simp only [variantAdded, List.mem_append, List.mem_singleton] at hd
+      rcases hd with ((hd | hd) | hd) | rfl
+      · obtain ⟨_, -, rfl⟩ := List.mem_map.mp hd; trivial
+      · obtain ⟨_, -, rfl⟩ := List.mem_map.mp hd; trivial
+      · obtain ⟨p, hp, rfl⟩ := List.mem_map.mp hd
+        exact ⟨V, hVmem, v, hvV, p, hp, _, rfl⟩
+      · trivial
+    realizes := fun hall d hd hk' => by
+      obtain ⟨a, b, rfl⟩ := holdsPair_eq (hkeep d hk')
+      exact (eqTerm_holds_iff registry _ _ _ _ _).mpr
+        (hdrop _ (eqs_of_holds hall) a b hd (hkeep _ hk')) }
+
 /-- **`sortVariants` replaces a sort condition by the case of a variant**: the case's equations
 give the application the condition's term resolves to the normal form of the variant's result
 (`variant_result_of_eqs`), on which the case puts the condition; the case keeps every equation of
@@ -810,7 +1083,9 @@ theorem checkReductionFrom_decomposition (registry : GRuleRegistry Sig) [Registr
       exact fun c' hc => .inr (.inr (sortVariants_replaced registry ht h' c' hc))
   | variants l r =>
       have h' : checkVariantsReduction registry next ctx l r = some cases := h
-      exact d (variants_decomposition registry hr h')
+      by_cases hlr : l = r
+      · exact d (variants_decomposition registry hlr hr h')
+      · exact fun c hc => .inr (.inr (variants_replaced registry ht hr hlr h' c hc))
   | splitGroupAtoms l r u v =>
       have h' : checkSplitGroupAtomsReduction registry next ctx l r u v = some cases := h
       exact d (splitGroupAtoms_decomposition registry h')

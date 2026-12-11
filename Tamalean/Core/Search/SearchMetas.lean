@@ -1,7 +1,7 @@
 module
 
 public import Tamalean.Core.Search.SearchConcrete
-public import Tamalean.Core.Search.Invariant.SplitRecords
+public import Tamalean.Core.Search.Invariant.Replacements
 import Tamalean.Core.Search.MatchModuloShapes
 import Tamalean.Core.Search.MatchedForm
 import Tamalean.Core.Search.VariableCarry
@@ -14,7 +14,6 @@ import Tamalean.Core.Search.FormulaMoves
 import Tamalean.Core.Search.GuardsApart
 import Tamalean.Core.Search.SearchInstances
 import Tamalean.Core.Proof.Matching.UnifySound
-import Tamalean.Core.Search.Invariant.SplitRecordsKept
 import Tamalean.Core.Search.OccursStops
 
 /-!
@@ -74,6 +73,47 @@ def ActMetasIn (S : TermMetaId → Prop) (A : GActionPattern Sig) : Prop := ∀ 
 
 /-- **Every binding's pattern has its metavariables in `S`.** -/
 def BindMetasIn (S : TermMetaId → Prop) (σ : Bindings Sig) : Prop := ∀ b ∈ σ, MetasIn S b.2
+
+/-- **A pair of an equation below argument-wise heads has only metavariables of the equation.** -/
+theorem metas_of_alignArgwise_pair {argwise : Sig.FunSym → Bool} {m : TermMetaId} :
+    ∀ (n : Nat) (A B : Sig.GTermPattern), ∀ g ∈ alignArgwise argwise n A B,
+      m ∈ g.1.metas ∨ m ∈ g.2.metas → m ∈ A.metas ∨ m ∈ B.metas
+  | 0, A, B, g, hg, hm => by
+      simp only [alignArgwise, List.mem_singleton] at hg
+      subst hg
+      exact hm
+  | n + 1, A, B, g, hg, hm => by
+      simp only [alignArgwise, List.mem_cons] at hg
+      rcases hg with rfl | hg
+      · exact hm
+      · split at hg
+        · rename_i f as f' bs
+          split_ifs at hg with hc
+          · obtain ⟨p, hp, hgp⟩ := List.mem_flatMap.mp hg
+            have hp' := List.of_mem_zip hp
+            rcases metas_of_alignArgwise_pair n p.1 p.2 g hgp hm with h | h
+            · exact .inl (by simp only [GTermPattern.metas_func, List.mem_flatMap]
+                             exact ⟨p.1, hp'.1, h⟩)
+            · exact .inr (by simp only [GTermPattern.metas_func, List.mem_flatMap]
+                             exact ⟨p.2, hp'.2, h⟩)
+          · simp at hg
+        · simp at hg
+
+/-- **A metavariable of a pair of the context's equations is one of a constraint of the
+context.** -/
+theorem freeMetas_of_mem_ctxEqPairs {T : GTheory Sig} {C : Ctx Sig}
+    {g : Sig.GTermPattern × Sig.GTermPattern}
+    (hg : g ∈ ctxEqPairs T C) {m : TermMetaId} (hm : m ∈ g.1.metas ∨ m ∈ g.2.metas) :
+    ∃ c ∈ C, m ∈ c.freeMetas := by
+  unfold ctxEqPairs at hg
+  obtain ⟨c, hc, hgc⟩ := List.mem_flatMap.mp hg
+  split at hgc
+  case h_2 => simp at hgc
+  rename_i A B
+  refine ⟨_, hc, ?_⟩
+  rcases metas_of_alignArgwise_pair _ A B g hgc hm with h | h <;>
+    simp [Constraint.freeMetas, NNFFormula.freeTermMetas, FormulaAtom.toTrace,
+      TraceFormula.termMetas, h]
 
 variable {S : TermMetaId → Prop}
 
@@ -1809,6 +1849,13 @@ theorem dataMetas_of_mem_acceptedMoves {registry : GRuleRegistry Sig} {D : Crite
     (hd : Passes ShapeTest.scope ctx) (h : m ∈ acceptedMoves registry D ctx memo next) :
     m.1.dataMetas (freeIn ctx) (freeIn ctx) = true :=
   dataMetas_of_mem_rankedMoves hK hlaw hd (List.mem_filter.mp h).1
+
+/-- **A move the search may take at the leaf `l`**: one `acceptedMoves` offers, whether or not
+the search would close the leaf at once, or a substitution of a round (`RoundMove`), as
+`SearchReachable` steps take them. -/
+def SearchMove (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (l : OpenLeaf Sig)
+    (m : Reduction Sig × List (Supply × Ctx Sig)) : Prop :=
+  m ∈ acceptedMoves registry D l.ctx l.memo l.next ∨ RoundMove registry l.next l.ctx m
 
 /-- **Every move the search's model takes at a leaf supplies data with metavariables the leaf has
 free**, where the leaf passes the scope's tests, over a carrier whose normal forms invent no name

@@ -546,11 +546,79 @@ theorem variant_extends (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
       rw [List.map_map, List.map_map]
       exact List.map_congr_left fun a _ => registry.theory.normTerm_idempotent _)
 
+/-- **The argument-wise parts of an equation hold where it does**: `splitOffPair` splits `a = b`
+along symbols at which the carrier normalizes argument-wise, so each part has one normal form on
+its two sides where `a` and `b` have one. -/
+theorem splitOffPair_holds (T : GTheory Sig) (tv : Sig.TermValuation) (l r : Sig.GTermPattern) :
+    ∀ (n : Nat) (a b : Sig.GTermPattern), T.normTerm (a.eval tv) = T.normTerm (b.eval tv) →
+      ∀ e ∈ splitOffPair T.argwise l r n a b,
+        T.normTerm (e.1.eval tv) = T.normTerm (e.2.eval tv)
+  | 0, a, b, h, e, he => by
+      simp only [splitOffPair, List.mem_singleton] at he
+      subst he
+      exact h
+  | n + 1, a, b, h, e, he => by
+      unfold splitOffPair at he
+      by_cases hp : (decide ((a, b) = (l, r)) || decide ((a, b) = (r, l))) = true
+      · rw [ite_eq_left hp] at he
+        cases he
+      rw [ite_eq_right hp] at he
+      cases a with
+      | func f as =>
+          cases b with
+          | func g bs =>
+              dsimp only at he
+              by_cases hc : (decide (f = g) && T.argwise f && as.length == bs.length
+                  && (alignArgwise T.argwise (n + 1) (.func f as) (.func g bs)).any
+                    (fun e => decide (e = (l, r)) || decide (e = (r, l)))) = true
+              · rw [ite_eq_left hc] at he
+                simp only [Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq] at hc
+                obtain ⟨⟨⟨rfl, hf⟩, -⟩, -⟩ := hc
+                obtain ⟨⟨a', b'⟩, hp', he⟩ := List.mem_flatMap.mp he
+                refine splitOffPair_holds T tv l r n a' b' ?_ e he
+                rw [GTermPattern.eval_func, GTermPattern.eval_func, T.argwise_sound f hf,
+                  T.argwise_sound f hf] at h
+                have hargs := (GTerm.func.inj h).2
+                simp only [List.map_map] at hargs
+                exact eq_of_mem_zip_of_map_eq₂ _ _ hargs hp'
+              · rw [ite_eq_right hc] at he
+                simp only [List.mem_singleton] at he
+                subst he
+                exact h
+          | metaVar _ | fresh _ | const _ =>
+              simp only [List.mem_singleton] at he
+              subst he
+              exact h
+      | metaVar _ | fresh _ | const _ =>
+          simp only [List.mem_singleton] at he
+          subst he
+          exact h
+
+/-- **What a case keeps of the equations that held the pair holds where they did**
+(`keptOfPair`, `splitOffPair_holds`), under any valuation that realizes the context. -/
+theorem keptOfPair_holds (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
+    {ctx : Ctx Sig} {l r : Sig.GTermPattern} {tv : Sig.TermValuation} {iv : TimeValuation}
+    (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) :
+    ∀ c ∈ keptOfPair registry.theory l r ctx, c.holds registry dt tv iv π := by
+  intro y hy
+  obtain ⟨c0, hc0, hy⟩ := List.mem_flatMap.mp hy
+  have hc0' := (List.mem_filter.mp hc0).1
+  split at hy
+  · rename_i a b
+    obtain ⟨e, he, rfl⟩ := List.mem_map.mp hy
+    rw [eqTerm_holds_iff]
+    exact splitOffPair_holds registry.theory tv l r alignDepth a b
+      ((eqTerm_holds_iff registry dt tv iv a b).mp (henv _ hc0')) e he
+  · simp at hy
+
 /-- **`variants`, extending the valuation**: the context's equation between `l` and `r` holds
-under the context's valuation (or `r` is `l`), and `l` resolves to `f(args)`.  The table's law
+under the context's valuation (or `r` is `l`), and `l` resolves to `f(args)` by the definitions
+of the context, or, of an equation, of what the cases keep of the context.  The table's law
 gives a variant and values of its metavariables for the arguments' normal forms; the valuation
 extended by them at the new metavariables, from the context's supply up, realizes that variant's
-case, which is not pruned (`variant_extends`). -/
+case, which is not pruned (`variant_extends`).  Where the case replaces the equation, what it keeps
+of the equations that held the pair holds where they did (`splitOffPair_holds`), and the rest of
+the context holds as it did. -/
 theorem variants_extends (registry : GRuleRegistry Sig)
     {dt : GDetailedTrace Sig} {next : Supply} {ctx : Ctx Sig} {l r : Sig.GTermPattern}
     {cases : List (Supply × Ctx Sig)}
@@ -560,9 +628,13 @@ theorem variants_extends (registry : GRuleRegistry Sig)
     (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) :
     ∃ c ∈ cases, CaseExtends registry dt π next tv iv c := by
   unfold checkVariantsReduction at hred
-  split_ifs at hred with hmem
+  by_cases hmem : (decide (l = r) || (ctxEqPairs registry.theory ctx).any
+      (fun e => decide (e = (l, r)) || decide (e = (r, l)))) = true
+  swap
+  · rw [ite_eq_right hmem] at hred
+    cases hred
+  rw [ite_eq_left hmem] at hred
   simp only [List.any_eq_true, Bool.or_eq_true, decide_eq_true_eq] at hmem
-  have hdefs := ctxDefs_sound registry henv
   -- the two sides are equal: by an equation of the context, or as one pattern
   have hlr : registry.theory.normTerm (l.eval tv) = registry.theory.normTerm (r.eval tv) := by
     rcases hmem with rfl | ⟨_, hmem, rfl | rfl⟩
@@ -570,39 +642,75 @@ theorem variants_extends (registry : GRuleRegistry Sig)
     · exact ctxEqPairs_sound registry henv _ hmem
     · exact (ctxEqPairs_sound registry henv _ hmem).symm
   dsimp only at hred
+  -- the application is read after the definitions of the context, or of what the case keeps of
+  -- it: either holds
+  generalize hsrc : (if decide (l = r) then ctx
+    else ctx.filter fun c => !holdsPair registry.theory l r c) = src at hred
+  have hdefs := ctxDefs_sound registry (ctx := src) fun c hc => henv c (by
+    rw [← hsrc] at hc
+    split at hc
+    exacts [hc, (List.mem_filter.mp hc).1])
   split at hred
   case h_2 => simp at hred
   rename_i f args hl
   split at hred
   case h_2 => simp at hred
   rename_i V hV
-  simp only [Option.some.injEq] at hred
-  subst hred
   have hat := closeUnderDefs_sound registry.theory tv hdefs
-    ((ctxDefs registry.theory ctx).length + 1) (IsAtomNorm registry.theory)
-    (fun a b h ha => by simpa [IsAtomNorm, h] using ha) (atomMetas_sound registry henv)
-  generalize hk : max (next.term) (metaCeil (args.flatMap (·.metas) ++ r.metas)) = k
+    ((ctxDefs registry.theory src).length + 1)
+    (IsAtomNorm registry.theory) (fun a b h ha => by simpa [IsAtomNorm, h] using ha)
+    (atomMetas_sound registry henv)
+  generalize hk : max (next.term) (metaCeil (args.flatMap (·.metas) ++ r.metas)) = k at hred
   have hck : next.term ≤ k := hk ▸ Nat.le_max_left _ _
   have hmk : ∀ m ∈ args.flatMap (·.metas) ++ r.metas, m.val < k := fun m hm =>
     hk ▸ Nat.lt_of_lt_of_le (metaCeil_gt hm) (Nat.le_max_right _ _)
   obtain ⟨c, hc, hpr, σ, hholds, hresult⟩ :=
     variant_extends (π := π) (dt := dt) (iv := iv) registry hdefs hl hlr hV hat hmk
-  refine ⟨_, List.mem_map.mpr ⟨c, List.mem_filter.mpr ⟨hc, by rw [hpr]; rfl⟩, rfl⟩,
-    .append_agree (tv' := extendVal tv σ k) hnext henv
-      (fun m hm => extendVal_lt (Nat.lt_of_lt_of_le hm hck)) (fun _ _ => rfl) ?_⟩
-  intro cst hcst
-  simp only [List.mem_append] at hcst
-  rcases hcst with ((hcst | hcst) | hcst) | hcst
-  · exact hholds cst (List.mem_append_left _ (List.mem_append_left _ hcst))
-  · exact hholds cst (List.mem_append_left _ (List.mem_append_right _ hcst))
-  · exact hholds cst (List.mem_append_right _ hcst)
-  · -- the result's equation with `r`
-    split at hcst
-    · simp at hcst
-    · rw [List.mem_singleton] at hcst
-      subst hcst
-      have hrk : r.eval (extendVal tv σ k) = r.eval tv := GTermPattern.eval_congr r fun m hm =>
-        extendVal_lt (hmk m (List.mem_append_right _ hm))
+  have hrk : r.eval (extendVal tv σ k) = r.eval tv := GTermPattern.eval_congr r fun m hm =>
+    extendVal_lt (hmk m (List.mem_append_right _ hm))
+  have htv : ∀ m : TermMetaId, m.val < next.term → extendVal tv σ k m = tv m := fun m hm =>
+    extendVal_lt (Nat.lt_of_lt_of_le hm hck)
+  have hcs : c ∈ V.cases.filter fun c => !variantPruned registry.theory
+      (closeUnderDefs (ctxDefs registry.theory src) ((ctxDefs registry.theory src).length + 1)
+        (atomMetas ctx)) args c :=
+    List.mem_filter.mpr ⟨hc, by rw [hpr]; rfl⟩
+  split at hred
+  · -- an application split where it stands: each case adds to the context
+    simp only [Option.some.injEq] at hred
+    subst hred
+    refine ⟨_, List.mem_map.mpr ⟨c, hcs, rfl⟩,
+      .append_agree (tv' := extendVal tv σ k) hnext henv htv (fun _ _ => rfl) ?_⟩
+    intro cst hcst
+    simp only [List.mem_append] at hcst
+    rcases hcst with ((hcst | hcst) | hcst) | hcst
+    · exact hholds cst (List.mem_append_left _ (List.mem_append_left _ hcst))
+    · exact hholds cst (List.mem_append_left _ (List.mem_append_right _ hcst))
+    · exact hholds cst (List.mem_append_right _ hcst)
+    · -- the result's equation with `r`
+      split at hcst
+      · simp at hcst
+      · rw [List.mem_singleton] at hcst
+        subst hcst
+        rw [eqTerm_holds_iff, hrk]
+        exact hresult
+  · -- an equation: each case replaces the equations that hold the pair
+    simp only [Option.some.injEq] at hred
+    subst hred
+    refine ⟨_, List.mem_map.mpr ⟨c, hcs, rfl⟩,
+      .append_agree (tv' := extendVal tv σ k)
+        (hnext.of_subset fun _ h => (List.mem_filter.mp h).1)
+        (fun y hy => henv y (List.mem_filter.mp hy).1) htv (fun _ _ => rfl) ?_⟩
+    have henv' : ∀ y ∈ ctx, y.holds registry dt (extendVal tv σ k) iv π := fun y hy =>
+      holds_of_agree hnext htv (fun _ _ => rfl) hy (henv y hy)
+    intro y hy
+    rcases List.mem_append.mp hy with hy | hy
+    · exact keptOfPair_holds registry henv' y hy
+    simp only [variantAdded, List.mem_append, List.mem_singleton] at hy
+    rcases hy with ((hy | hy) | hy) | rfl
+    · exact hholds y (List.mem_append_left _ (List.mem_append_left _ hy))
+    · exact hholds y (List.mem_append_left _ (List.mem_append_right _ hy))
+    · exact hholds y (List.mem_append_right _ hy)
+    · -- the result's equation with `r`
       rw [eqTerm_holds_iff, hrk]
       exact hresult
 

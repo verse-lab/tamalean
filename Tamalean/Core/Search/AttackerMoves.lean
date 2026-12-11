@@ -845,6 +845,23 @@ theorem accept_of_progress {registry : GRuleRegistry Sig}
     ∃ m, searchAccept registry D next ctx r = some m :=
   accept_of_progressG (hG.trans hc) hp
 
+/-- **The search accepts the split of an equation by variants that the checker accepts**
+(`replacesEquation`): each case replaces the equation, so the search asks no progress of it. -/
+theorem accept_of_replacesEquation {registry : GRuleRegistry Sig}
+    {D : CriteriaData Sig} {next : Supply} {ctx : Ctx Sig} {r : Reduction Sig}
+    {cases : List (Supply × Ctx Sig)}
+    (hc : checkReductionFromR registry D next ctx r = some cases)
+    (hr : replacesEquation r = true)
+    (hG : checkReductionFromG registry D next ctx r =
+      checkReductionFromR registry D next ctx r := by rfl) :
+    ∃ m, searchAccept registry D next ctx r = some m := by
+  unfold searchAccept prunedCasesR
+  rw [hG.trans hc, Option.map_some]
+  generalize cases.filter (fun br => !prunedCase registry br.2) = cs
+  cases cs with
+  | nil => exact ⟨_, rfl⟩
+  | cons c cs => exact ⟨(r, c :: cs), by simp [hr]⟩
+
 /-! ## The failure of the condition on attacker facts -/
 
 open SolvedForm in

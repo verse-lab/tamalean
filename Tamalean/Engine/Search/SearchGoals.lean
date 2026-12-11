@@ -196,7 +196,7 @@ def moveStatus (registry : GRuleRegistry Sig)
   match prunedCases registry next ctx r with
   | none => .blocked (.notAccepted r)
   | some [] => .open [r]
-  | some ctxs => if progresses ctx ctxs then .open [r] else .solved
+  | some ctxs => if replacesEquation r || progresses ctx ctxs then .open [r] else .solved
 
 /-- The goal table of `ctx`, whose path's bookkeeping is `memo` and whose supply is `next`: its
 formulas, its observed actions, its reachable facts, the pending instance of a guarded universal,
@@ -360,7 +360,7 @@ def acceptsMove (registry : GRuleRegistry Sig)
     (D : CriteriaData Sig) (next : Supply) (ctx : Ctx Sig) (r : Reduction Sig) : Bool :=
   match prunedCasesR registry D next ctx r with
   | some [] => true
-  | some ctxs => progresses ctx ctxs
+  | some ctxs => replacesEquation r || progresses ctx ctxs
   | none => false
 
 /-- The goal of the table that the move `r` works on, if a gate blocks it. -/

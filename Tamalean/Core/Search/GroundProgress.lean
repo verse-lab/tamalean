@@ -45,12 +45,13 @@ heads, and the cases at the level of the check's failures, are in `GroundFailure
   (`occursClash`, `leafCloses_of_occursPairIn`); where the check stops below the term's root at an
   application with a table, the search's split of it where it stands is a move where each case
   adds what the leaf lacks (`progresses_ruleSplit`, `progresses_variantCase`): in
-  `?0 = <?1, exp(?0, ?3)>`, the split of `exp(?0, ?3)`.  What is left: a side the path split
-  already, whose case the proof does not track; and a metavariable inside a term at none of the
-  base's heads that the search does not split, below a head that is neither argument-wise nor an
-  application the leaf says is irreducible, where no such application below the root has a split
-  that is a move, such as `inv(?0)` in `?0 = <?1, inv(?0)>`, which has no table.  These two cases
-  (`GroundResidual.split`, `.occursUnmarked`) are gaps left open on equations at the ground heads.
+  `?0 = <?1, exp(?0, ?3)>`, the split of `exp(?0, ?3)`.  A side the path split already is split
+  again where it fails: each case of a split replaces the equation, as Tamarin's split does, so
+  the path keeps no record that would stop it.  What is left: a metavariable inside a term at none
+  of the base's heads that the search does not split, below a head that is neither argument-wise
+  nor an application the leaf says is irreducible, where no such application below the root has a
+  split that is a move, such as `inv(?0)` in `?0 = <?1, inv(?0)>`, which has no table.  This case
+  (`GroundResidual.occursUnmarked`) is the gap left open on equations at the ground heads.
   A third, a side an irreducible pattern denotes only modulo the theory (`CoveredModulo`), goes to
   a hook of its own: `Completeness.lean` reads it as a residual case of the normal-form conditions
   (`CoveredModulo.substitutedResidual`).
@@ -151,8 +152,9 @@ theorem ctxDefs_readCtx (T : GTheory Sig) (ctx : Ctx Sig) :
 
 /-- **The search proposes the split of an equation that fails by the variants of a side**, an
 application of a symbol with a table that no irreducible pattern of the context denotes, which the
-path has not split yet, where the equation's sides apply no destructor and are at their arities.
-The side is the first of the pair (`hside`) or the second. -/
+where the equation's sides apply no destructor and are at their arities.
+The side is the first of the pair (`hside`) or the second.  Each case replaces the equation, as
+Tamarin's split does, so the path keeps no record of the split. -/
 theorem variants_mem_variantEquationMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} {l r : Sig.GTermPattern} {f : Sig.FunSym} {as : List Sig.GTermPattern}
     (hpair : (l, r) ∈ ctxEqPairs registry.theory ctx ∨ (r, l) ∈ ctxEqPairs registry.theory ctx)
@@ -163,7 +165,6 @@ theorem variants_mem_variantEquationMoves {registry : GRuleRegistry Sig} {ctx : 
     (htab : (variantsOf registry.theory f as.length).isSome = true)
     (hcov : irreducibleCover registry.theory (irreducibles ctx)
       (resolveN (ctxDefs registry.theory ctx) ((ctxDefs registry.theory ctx).length + 1)) l = none)
-    (hmemo : (l, r) ∉ memo.variantSplit)
     (hdc : (Reduction.variants l r).dataChecked = true) :
     Reduction.variants l r ∈ variantEquationMoves registry ctx memo := by
   have hvar : registry.theory.variants.isEmpty = false := by
@@ -184,11 +185,11 @@ theorem variants_mem_variantEquationMoves {registry : GRuleRegistry Sig} {ctx : 
   · refine ⟨(l, r), List.mem_filter.mpr ⟨List.mem_eraseDups.mpr hp, ?_⟩,
       List.mem_append_left _ ?_⟩
     · simpa [equated] using hne
-    · simp [hl, htab, hcov, hmemo, hdc]
+    · simp [hl, htab, hcov, hdc]
   · refine ⟨(r, l), List.mem_filter.mpr ⟨List.mem_eraseDups.mpr hp, ?_⟩,
       List.mem_append_right _ ?_⟩
     · simpa [equated] using hne'
-    · simp [hl, htab, hcov, hmemo, hdc]
+    · simp [hl, htab, hcov, hdc]
 
 /-- **A constraint with a metavariable from the supply on is not in the expansion** of a context
 the supply bounds. -/
@@ -339,41 +340,44 @@ theorem irreducible_not_mem_of_cover {registry : GRuleRegistry Sig} {ctx : Ctx S
   simp [hl, hres, sameValue] at this
 
 /-- **The search accepts the split of an equation by the variants of a rule head's application**
-`f(as)`, at its arity, from a supply that bounds the context, where the leaf does not say the
-application is irreducible: each case adds something the leaf lacks (`progresses_ruleSplit`). -/
+`f(as)` at its arity: the checker splits it, since the definitions it reads `f(as)` by keep its
+head and its arity (`resolveN_func`), and the search takes the split of an
+equation without asking for progress, since each case replaces the equation (`replacesEquation`,
+`accept_of_replacesEquation`). -/
 theorem searchAccept_ruleSplit {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
     {next : Supply} {ctx : Ctx Sig} {G : GroundRules Sig.toGTermSignature}
-    {B : Sig.FunSym → Bool} (hG : GroundHeads registry.theory G B) (hb : next.Bounds ctx)
-    {r₀ : GRewriteRule Sig.toGTermSignature} (hr₀ : r₀ ∈ G.rules) {l r : Sig.GTermPattern}
+    {B : Sig.FunSym → Bool} (hG : GroundHeads registry.theory G B)
+    {r₀ : GRewriteRule Sig.toGTermSignature} (hr₀ : r₀ ∈ G.rules) {r : Sig.GTermPattern}
     {as : List Sig.GTermPattern}
-    (hpair : (l, r) ∈ ctxEqPairs registry.theory ctx ∨ (r, l) ∈ ctxEqPairs registry.theory ctx)
-    (hl : resolveN (ctxDefs registry.theory ctx) ((ctxDefs registry.theory ctx).length + 1) l =
-      .func r₀.head as)
-    (hlen : as.length = r₀.args.length)
-    (hnew : Constraint.irreducible (.func r₀.head as) ∉ readCtx ctx) :
-    ∃ m, searchAccept registry D next ctx (.variants l r) = some m := by
+    (hpair : (.func r₀.head as, r) ∈ ctxEqPairs registry.theory ctx ∨
+      (r, .func r₀.head as) ∈ ctxEqPairs registry.theory ctx)
+    (hlr : (GTermPattern.func r₀.head as : Sig.GTermPattern) ≠ r)
+    (hlen : as.length = r₀.args.length) :
+    ∃ m, searchAccept registry D next ctx (.variants (.func r₀.head as) r) = some m := by
   obtain ⟨-, -, htab⟩ := hG.ruleHead r₀ hr₀
   rw [← hlen] at htab
-  have hcond : (decide (l = r) || (ctxEqPairs registry.theory ctx).any
-      (fun e => decide (e = (l, r)) || decide (e = (r, l)))) = true := by
+  have hcond : (decide ((GTermPattern.func r₀.head as : Sig.GTermPattern) = r) ||
+      (ctxEqPairs registry.theory ctx).any
+      (fun e => decide (e = (.func r₀.head as, r)) || decide (e = (r, .func r₀.head as)))) =
+        true := by
     refine Bool.or_eq_true_iff.mpr (.inr (List.any_eq_true.mpr ?_))
     rcases hpair with hp | hp
     · exact ⟨_, hp, by simp⟩
     · exact ⟨_, hp, by simp⟩
-  cases hcv : checkVariantsReduction registry next ctx l r with
+  cases hcv : checkVariantsReduction registry next ctx (.func r₀.head as) r with
   | none =>
       unfold checkVariantsReduction at hcv
-      simp [hcond, hl, htab] at hcv
-  | some cases =>
-      refine accept_of_progress (cases := cases) hcv ?_
-      intro c hc
-      unfold checkVariantsReduction at hcv
-      simp only [hcond, ↓reduceIte, hl, htab, Option.some.injEq] at hcv
-      subst hcv
-      obtain ⟨v, hv, rfl⟩ := List.mem_map.mp hc
-      exact progresses_ruleSplit hG hb hr₀ hlen (Nat.le_max_left _ _)
-        (fun x hx => Nat.lt_of_lt_of_le (metaCeil_gt (List.mem_append_left _ hx))
-          (Nat.le_max_right _ _)) hnew (List.mem_of_mem_filter hv)
+      rw [ite_eq_left hcond] at hcv
+      have hd : decide ((GTermPattern.func r₀.head as : Sig.GTermPattern) = r) = false := by
+        simp [hlr]
+      simp only [hd, Bool.false_eq_true, ↓reduceIte] at hcv
+      -- the definitions keep the application's head and its arity
+      obtain ⟨bs, hbs, hbl⟩ := resolveN_func (ctxDefs registry.theory (ctx.filter fun c =>
+        !holdsPair registry.theory (.func r₀.head as) r c)) r₀.head ((ctxDefs registry.theory
+          (ctx.filter fun c => !holdsPair registry.theory (.func r₀.head as) r c)).length + 1) as
+      rw [hbs] at hcv
+      simp [hbl, htab] at hcv
+  | some cases => exact accept_of_replacesEquation hcv (by simp [replacesEquation, hlr])
 
 /-! ## Closers at the ground heads -/
 
@@ -623,12 +627,6 @@ structure CoveredModulo (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (s : Sig.
 an irreducible pattern denotes only modulo the theory (`CoveredModulo`, a hook of its own): an
 equation of the leaf that fails and is one of these.
 
-* **`split`**: the search split the equation by the variants of its side `l` on the path already
-  (`Memo.variantSplit`), so it does not split it again.  The leaf has the case the path took,
-  substituted as the path substituted the context (`SplitsHeld`, which holds at every leaf the
-  search reaches where the substitution and the replacements keep it,
-  `SearchReachable.splitsHeld`), which the proof here does not read yet: the gap of a path
-  invariant, not of a move.
 * **`occursUnmarked`**: a metavariable equated with a term `R` that has it inside, and that the
   search does not split: `R` is an application of a head without a table, or an irreducible
   pattern of the leaf denotes it.  The occurs check follows the metavariable below argument-wise
@@ -655,11 +653,6 @@ equation of the leaf that fails and is one of these.
   what the head in between does to its arguments' normal forms. -/
 inductive GroundResidual (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : Memo Sig) :
     Prop where
-  | split (l r : Sig.GTermPattern) :
-      ((l, r) ∈ ctxEqPairs registry.theory ctx ∨ (r, l) ∈ ctxEqPairs registry.theory ctx) →
-      equated registry (ctxDefs registry.theory (readCtx ctx))
-        ((ctxDefs registry.theory (readCtx ctx)).length + 1) l r = false →
-      (l, r) ∈ memo.variantSplit → GroundResidual registry ctx memo
   | occursUnmarked (m : TermMetaId) (R : Sig.GTermPattern) :
       (Constraint.eqTerm (.metaVar m) R ∈ readCtx ctx ∨
         Constraint.eqTerm R (.metaVar m) ∈ readCtx ctx) →
@@ -674,7 +667,7 @@ inductive GroundResidual (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : 
         ∀ g as V, t = .func g as → variantsOf registry.theory g as.length = some V →
           irreducibleCover registry.theory (irreducibles ctx) (resolvedIn registry ctx) t =
             none →
-          (∀ r, (t, r) ∉ memo.variantSplit) →
+          t ∉ memo.appSplit →
           ∃ c ∈ V.cases, variantPruned registry.theory (closeUnderDefs (ctxDefs registry.theory ctx)
               ((ctxDefs registry.theory ctx).length + 1) (atomMetas ctx)) as c = false ∧
             variantCaseNews registry.theory g as c = false) →
@@ -737,16 +730,17 @@ theorem ruleSplit_absurd {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
     {ctx : Ctx Sig} {memo : Memo Sig} {next : Supply} {G : GroundRules Sig.toGTermSignature}
     {B : Sig.FunSym → Bool} (hG : GroundHeads registry.theory G B)
     (hm : acceptedMoves registry D ctx memo next = [])
-    (hb : next.Bounds ctx) {a b : Sig.GTermPattern}
+    {a b : Sig.GTermPattern}
     (hpair : (a, b) ∈ ctxEqPairs registry.theory ctx ∨ (b, a) ∈ ctxEqPairs registry.theory ctx)
     (hne : equated registry (ctxDefs registry.theory (readCtx ctx))
       ((ctxDefs registry.theory (readCtx ctx)).length + 1) a b = false)
     {r₁ : GRewriteRule Sig.toGTermSignature} (hr₁ : r₁ ∈ G.rules) {bs : List Sig.GTermPattern}
+    (hra : resolvedIn registry ctx a = a)
     (ha : resolvedIn registry ctx a = .func r₁.head bs) (hlen : bs.length = r₁.args.length)
     (hcov : irreducibleCover registry.theory (irreducibles ctx)
       (resolveN (ctxDefs registry.theory ctx) ((ctxDefs registry.theory ctx).length + 1)) a =
         none)
-    (hmemo : (a, b) ∉ memo.variantSplit) (hdc : (Reduction.variants a b).dataChecked = true) :
+    (hdc : (Reduction.variants a b).dataChecked = true) :
     False := by
   have ha' : resolveN (ctxDefs registry.theory ctx) ((ctxDefs registry.theory ctx).length + 1) a =
       .func r₁.head bs := by
@@ -757,10 +751,15 @@ theorem ruleSplit_absurd {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
   obtain ⟨-, -, htab⟩ := hG.ruleHead r₁ hr₁
   have htab' : (variantsOf registry.theory r₁.head bs.length).isSome = true := by
     rw [hlen, htab]; rfl
-  obtain ⟨m, hacc⟩ := searchAccept_ruleSplit (D := D) hG hb hr₁ hpair ha' hlen
-    (irreducible_not_mem_of_cover ha' hcov)
+  have hsyn : a = .func r₁.head bs := hra.symm.trans ha
+  have hab : a ≠ b := fun h => by
+    subst h
+    simp [equated] at hne
+  obtain ⟨m, hacc⟩ := searchAccept_ruleSplit (D := D) (next := next) hG hr₁ (hsyn ▸ hpair)
+    (hsyn ▸ hab) hlen
+  rw [← hsyn] at hacc
   exact acceptedMoves_ne_nil_of_variantEquation
-    (variants_mem_variantEquationMoves hpair hne' ha' htab' hcov hmemo hdc) hacc hm
+    (variants_mem_variantEquationMoves hpair hne' ha' htab' hcov hdc) hacc hm
 
 /-- A pattern among the context's irreducible patterns has its normal-form condition there. -/
 theorem irreducible_of_mem_irreducibles {ctx : Ctx Sig} {p : Sig.GTermPattern}
@@ -879,7 +878,7 @@ closed, or is a residual case** (`GroundResidual`, which `hground` reads as the 
 `CoveredModulo`, which `hcovered` reads), at a leaf the leaf test leaves open, whose equations
 that fail are between sides the definitions leave alone, the other side no metavariable and at
 none of the base's heads.  The search's split by the side's variants is a move unless an
-irreducible pattern of the leaf denotes the side or the path split it (`ruleSplit_absurd`); one
+irreducible pattern of the leaf denotes the side (`ruleSplit_absurd`); one
 that denotes it only modulo the theory is `CoveredModulo`.  Where an irreducible application is
 the side, the closer by heads closes an other side that is a name, an application of an
 argument-wise symbol, a constant of a right-hand side or an irreducible application of another
@@ -889,12 +888,12 @@ their arguments fails (`groundSameHead`, `ih`). -/
 theorem groundRuleSide {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply} {G : GroundRules Sig.toGTermSignature}
     {B : Sig.FunSym → Bool} (hG : GroundHeads registry.theory G B) {Res : Prop}
-    (hground : GroundResidual registry ctx memo → Res)
+    (_hground : GroundResidual registry ctx memo → Res)
     (hcovered : ∀ s f is, CoveredModulo registry ctx s f is → Res)
     (hm : acceptedMoves registry D ctx memo next = [])
     (hlc : leafCloses registry ctx = false) (hsh : Passes ShapeTest.scope ctx)
     (hnorm : EqSidesNormal registry ctx)
-    (hb : next.Bounds ctx) {l r : Sig.GTermPattern}
+    (_hb : next.Bounds ctx) {l r : Sig.GTermPattern}
     (horient : Constraint.eqTerm l r ∈ readCtx ctx ∨ Constraint.eqTerm r l ∈ readCtx ctx)
     (hne : equated registry (ctxDefs registry.theory (readCtx ctx))
       ((ctxDefs registry.theory (readCtx ctx)).length + 1) l r = false)
@@ -938,10 +937,8 @@ theorem groundRuleSide {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {ct
   cases hcov : irreducibleCover registry.theory (irreducibles ctx)
       (resolveN (ctxDefs registry.theory ctx) ((ctxDefs registry.theory ctx).length + 1)) l with
   | none =>
-      by_cases hmemo : (l, r) ∈ memo.variantSplit
-      · exact hground (.split l r hpairE hne hmemo)
-      · exact (ruleSplit_absurd hG hm hb hpairE hne hr₀ (hlr.trans hl) hlen hcov hmemo
-          (dataChecked_variants hpass.1 hpass.2)).elim
+      exact (ruleSplit_absurd hG hm hpairE hne hr₀ hlr (hlr.trans hl) hlen hcov
+        (dataChecked_variants hpass.1 hpass.2)).elim
   | some i =>
       obtain ⟨hi, h, is, rfl, hsv⟩ := of_irreducibleCover hcov
       rw [hres, hlr] at hsv
@@ -987,11 +984,9 @@ theorem groundRuleSide {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {ct
                     (resolveN (ctxDefs registry.theory ctx)
                       ((ctxDefs registry.theory ctx).length + 1)) (.func g bs) with
                 | none =>
-                    by_cases hmemo : (GTermPattern.func g bs, l) ∈ memo.variantSplit
-                    · exact hground (.split _ l hpairE.symm (by rw [equated_comm]; exact hne) hmemo)
-                    · exact (ruleSplit_absurd hG hm hb hpairE.symm
-                        (by rw [equated_comm]; exact hne) hr₁m (by rw [hrr, hg]) hlen₁ hcovr
-                        hmemo (dataChecked_variants hpass.2 hpass.1)).elim
+                    exact (ruleSplit_absurd hG hm hpairE.symm
+                      (by rw [equated_comm]; exact hne) hr₁m hrr (by rw [hrr, hg]) hlen₁ hcovr
+                      (dataChecked_variants hpass.2 hpass.1)).elim
                 | some i' =>
                     obtain ⟨hi', h', js, rfl, hsv'⟩ := of_irreducibleCover hcovr
                     rw [hres, hrr] at hsv'
@@ -1418,7 +1413,7 @@ theorem occursSplit_mem_variantEquationMoves {registry : GRuleRegistry Sig} {ctx
     (hcov : irreducibleCover registry.theory (irreducibles ctx)
       (resolveN (ctxDefs registry.theory ctx) ((ctxDefs registry.theory ctx).length + 1)) t =
         none)
-    (hmemo : ∀ r, (t, r) ∉ memo.variantSplit)
+    (hmemo : t ∉ memo.appSplit)
     (hdc : (Reduction.variants t t).dataChecked = true) :
     Reduction.variants t t ∈ variantEquationMoves registry ctx memo := by
   subst htg
@@ -1427,16 +1422,13 @@ theorem occursSplit_mem_variantEquationMoves {registry : GRuleRegistry Sig} {ctx
     cases hv : registry.theory.variants with
     | nil => simp [variantsOf, hv] at htab
     | cons _ _ => rfl
-  have hany : memo.variantSplit.any (fun e => e.1 == GTermPattern.func g as) = false :=
-    List.any_eq_false.mpr fun e he h => hmemo e.2 (by
-      rw [show GTermPattern.func g as = e.1 from (beq_iff_eq.mp h).symm]; exact he)
   have hne' : equated registry (ctxDefs registry.theory ctx)
       ((ctxDefs registry.theory ctx).length + 1) (.func f rs) (.metaVar x) = false := by
     rw [equated_comm]; exact hne
   unfold variantEquationMoves
   simp only [hvar, Bool.false_eq_true, ↓reduceIte]
   refine List.mem_append_right _ (List.mem_filterMap.mpr ⟨.func g as,
-    List.mem_append_left _ (List.mem_flatMap.mpr ?_), by simp [htab, hcov, hany, hdc]⟩)
+    List.mem_append_left _ (List.mem_flatMap.mpr ?_), by simp [htab, hcov, hmemo, hdc]⟩)
   rcases hpair with hp | hp
   · refine ⟨(.metaVar x, .func f rs), List.mem_filter.mpr ⟨List.mem_eraseDups.mpr hp, ?_⟩, ?_⟩
     · simpa [equated] using hne
@@ -1455,7 +1447,7 @@ a move or is a residual case**: where the term has it below argument-wise heads 
 irreducible applications only, the occurs check closes the leaf (`leafCloses_of_occursPairIn`);
 where the term is an application with a table that no irreducible pattern of the leaf denotes, a
 rule head's (the base's heads having the carrier's other tables, `GroundHeads.tables`), the
-search's split by its variants is a move unless the path split it (`ruleSplit_absurd`); where the
+search's split by its variants is a move (`ruleSplit_absurd`); where the
 occurs check stops below the root at an application with a table that no irreducible pattern of
 the leaf denotes and that the path has not split (`occursSplitTargets`), the search's split of it
 where it stands is a move (`occursSplit_mem_variantEquationMoves`, `searchAccept_variantsSelf`) at
@@ -1501,11 +1493,9 @@ theorem groundOccurs {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {ctx 
         (fun h => mem_ctxEqPairs_of_mem _ (eqTerm_mem_of_mem_readCtx h))
     have hlen : as.length = r₀.args.length := by
       rw [GTermPattern.length_of_scope hpass.1, ← hg, har]
-    by_cases hmemo : (GTermPattern.func f as, GTermPattern.metaVar m) ∈ memo.variantSplit
-    · exact hground (.split _ _ hpairE (by rw [equated_comm]; exact heq) hmemo)
-    · exact (ruleSplit_absurd hG hm hb hpairE (by rw [equated_comm]; exact heq) hr₀
-        (by rw [hRr, hg]) hlen (by rw [resolveN_ctxDefs_eq_resolvedIn]; exact hcov) hmemo
-        (dataChecked_variants hpass.1 hpass.2)).elim
+    exact (ruleSplit_absurd hG hm hpairE (by rw [equated_comm]; exact heq) hr₀
+      hRr (by rw [hRr, hg]) hlen (by rw [resolveN_ctxDefs_eq_resolvedIn]; exact hcov)
+      (dataChecked_variants hpass.1 hpass.2)).elim
   · refine hground (.occursUnmarked m R hin hRr hne ho (fun f as hR htab => ?_)
       fun t ht g as V htg hV hcov hmemo => ?_)
     · cases hc : irreducibleCover registry.theory (irreducibles ctx) (resolvedIn registry ctx) R

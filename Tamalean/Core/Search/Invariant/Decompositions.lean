@@ -17,11 +17,12 @@ import Tamalean.Core.Search.Invariant.Opened
 
 One lemma per checker, its **decomposition**: every case it returns is pieces in front of the
 context, each fitting (`Decomposed`), or for the substitution of a definition a rewrite of the
-whole context (`Rewritten`).  The split of an equation by the variants of a table puts a variant's
-equations and normal-form conditions in front (`variants_decomposition`), the marking of a
+whole context (`Rewritten`).  The split of an application by the variants of a table where it
+stands puts a variant's equations and normal-form conditions in front (`variants_decomposition`);
+the split of an equation replaces it (`variants_replaced`).  The marking of a
 construction node one normal-form condition (`constructionNormal_decomposition`), and the split
 of two atoms of a group equation their equations or their negated equation
-(`splitGroupAtoms_decomposition`).  The four reductions of an equational theory that replace a
+(`splitGroupAtoms_decomposition`).  The reductions of an equational theory that replace a
 constraint are replacements (`Replaced`,
 `Invariant/Replacements.lean`), which also gathers the decompositions into one for every
 reduction (`checkReductionFromR_decomposition`).  Each case is as the checker writes it, what it
@@ -1021,16 +1022,17 @@ theorem substituteSlot_rewritten {s t : TimeMetaId}
   rw [List.mem_singleton.mp hc]
   exact .renameSlot he
 
-/-- **`variants`**: each case of a variant is the variant's equations (`variantEqs`), its
-normal-form conditions, and the equation of its result with the other side, in front of the
-context. -/
-theorem variants_decomposition {l r : Sig.GTermPattern}
+/-- **`variants` of an application where it stands** (`r` is `l`): each case of a variant is the
+variant's equations (`variantEqs`), its normal-form conditions, and the equation of its result
+with the application, in front of the context.  The split of an equation replaces it
+(`variants_replaced`). -/
+theorem variants_decomposition {l r : Sig.GTermPattern} (hlr : l = r)
     (hr : (Reduction.variants l r).dataPasses ShapeTest.scope = true)
     (h : checkVariantsReduction registry next ctx l r = some cases) :
     ∀ c ∈ cases, Decomposed registry sources next ctx c := by
   unfold checkVariantsReduction at h
-  split_ifs at h with hmem
-  dsimp only at h
+  have hd : decide (l = r) = true := decide_eq_true hlr
+  simp only [hd, Bool.true_or, ↓reduceIte] at h
   split at h
   case h_2 => simp at h
   rename_i f args hl
@@ -1040,12 +1042,7 @@ theorem variants_decomposition {l r : Sig.GTermPattern}
   simp only [Option.some.injEq] at h
   subst h
   have hside : l = r ∨ (l, r) ∈ ctxEqPairs registry.theory ctx ∨
-      (r, l) ∈ ctxEqPairs registry.theory ctx := by
-    simp only [Bool.or_eq_true, decide_eq_true_eq, List.any_eq_true] at hmem
-    rcases hmem with h | ⟨e, he, h | h⟩
-    · exact .inl h
-    · exact .inr (.inl (h ▸ he))
-    · exact .inr (.inr (h ▸ he))
+      (r, l) ∈ ctxEqPairs registry.theory ctx := .inl hlr
   have hsplit : VariantSplit registry ctx l r f args V := ⟨hside, hr, hl, hV⟩
   intro c hc
   obtain ⟨v, hv, rfl⟩ := List.mem_map.mp hc

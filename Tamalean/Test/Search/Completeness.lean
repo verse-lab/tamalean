@@ -2568,14 +2568,11 @@ narrowing of `occurs`, which read the occurs check below argument-wise heads onl
 (`occursPair`), and of `coveredModulo`, which did not say that the irreducible pattern after the
 definitions is no open normal form, nor that the normal-form conditions leave a residual case, and
 before the split of an application where the occurs check stops (`occursSplitTargets`) was a
-move. -/
+move.  Main's case `split`, a side the path had split already, is left out: it read the record of
+the splits, which is gone, since each case of a split replaces the equation
+and no residual case is left of it. -/
 inductive MainGroundResidual (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : Memo Sig) :
     Prop where
-  | split (l r : Sig.GTermPattern) :
-      ((l, r) ∈ ctxEqPairs registry.theory ctx ∨ (r, l) ∈ ctxEqPairs registry.theory ctx) →
-      equated registry (ctxDefs registry.theory (readCtx ctx))
-        ((ctxDefs registry.theory (readCtx ctx)).length + 1) l r = false →
-      (l, r) ∈ memo.variantSplit → MainGroundResidual registry ctx memo
   | coveredModulo (l i : Sig.GTermPattern) :
       Constraint.irreducible i ∈ ctx → resolvedIn registry ctx l = l →
       sameValue registry.theory l (resolvedIn registry ctx i) = true →
@@ -2879,7 +2876,6 @@ theorem MainGroundResidual.of_narrowed {registry : GRuleRegistry Sig} {ctx : Ctx
     {memo : Memo Sig} (h : GroundResidual registry ctx memo) :
     MainGroundResidual registry ctx memo := by
   cases h with
-  | split l r h₁ h₂ h₃ => exact .split l r h₁ h₂ h₃
   | occursUnmarked m R h₁ h₂ h₃ h₄ h₅ _ =>
       refine .occurs m R h₁ h₂ h₃ ?_ h₅
       cases hp : occursPair registry.theory.argwise (.metaVar m) R

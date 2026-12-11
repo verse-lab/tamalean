@@ -495,7 +495,7 @@ def normalFormMove? (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (memo 
   let rc := readCtx ctx
   (variantEquationMoves registry ctx memo).findSome? fun r =>
     (checkReductionFromR registry D next ctx r).bind fun cs =>
-      if cs.isEmpty || progresses ctx cs rc then some (r, cs) else none
+      if cs.isEmpty || replacesEquation r || progresses ctx cs rc then some (r, cs) else none
 
 /-- **The unfolding from `ctx`**, whose supply is `next`, on a path whose bookkeeping is `memo`:
 a leaf if a closer of the search closes `ctx` at once; else the next move (`unfoldMove?`); else
@@ -504,8 +504,9 @@ dropped, where the bounded search finds a plan (`dropPlan?`); else the refinemen
 (`refineMove?`), with the path's bookkeeping after it, as the search keeps it (`Memo.update`);
 else the branch is a case.  The cases of a move are each unfolded from their own supply.  It
 ends: every move solves a goal of the context, the premises it follows are bounded by `depth`,
-the chains by the search's bound, the normal form splits a side of an equation once on a path
-(`Memo.variantSplit`) and decomposes an equation into ones between arguments, and the refinement
+the chains by the search's bound, a split of an equation by variants replaces the equation with
+its case's, an application is split where it stands once on a path (`Memo.appSplit`), the normal
+form decomposes an equation into ones between arguments, and the refinement
 takes each instance and opens each formula
 once on a path, and an instance matched at what earlier instances added only up to the search's
 bound (`reuseChainBound`). -/

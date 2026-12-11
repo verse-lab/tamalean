@@ -485,9 +485,12 @@ structure Memo (Sig : GProtocolSignature) where
   /-- Chases of `KU` facts no source abstracts, by the rules, taken on this path
   (`rawChaseBound`). -/
   rawChases : Nat := 0
-  /-- The equations `l = r` whose side `l` this path split on its variants
-  (`variantEquationMoves`): one split per side and path. -/
-  variantSplit : List (Sig.GTermPattern × Sig.GTermPattern) := []
+  /-- The applications this path split where they stand on their variants (`variants t t`,
+  `kuSplit?`, `variantEquationMoves`): one split per application and path.  Such a split drops
+  nothing, so without the record the search would take it again.  An equation split on its
+  variants is replaced by each case (`checkVariantsReduction`), as Tamarin replaces it, so no
+  record is kept of it. -/
+  appSplit : List Sig.GTermPattern := []
   /-- The pairs of atoms of a group equation this path split into equal or apart
   (`groupAtomMoves`): one split per pair and path. -/
   atomSplit : List (Sig.GTermPattern × Sig.GTermPattern) := []
@@ -644,10 +647,8 @@ def Memo.substitute (T : GTheory Sig) (x : TermMetaId) (t : Sig.GTermPattern) (m
     hypResiduals := memo.hypResiduals.map fml
     hypDerived := memo.hypDerived.map (Constraint.substituteNormal T x t)
     caseEqs := substituteCaseEqs T x t memo.caseEqs
-    -- an equation split on its variants is replaced as the context's is: the defining equation
-    -- stays
-    variantSplit := memo.variantSplit.map fun (l, r) =>
-      if definesAt x t (.atom true (.mEq l r)) then (l, r) else (pat l, pat r) }
+    -- an application split where it stands is replaced as the context's terms are
+    appSplit := memo.appSplit.map pat }
 
 /-- **The memo under the substitution of a slot**: what the path's bookkeeping says, said of the
 context with the slot `t` renamed to `s` (`Reduction.substituteSlot`): a formula it has opened, an
@@ -695,7 +696,7 @@ def Memo.updateBase (registry : GRuleRegistry Sig) (next : Supply) (ctx : Ctx Si
         residuals := if universal || memo.residuals.contains φ then added ++ memo.residuals
           else memo.residuals
         chainCount := if derived then memo.chainCount + 1 else memo.chainCount }
-  | .variants l r => { memo with variantSplit := (l, r) :: memo.variantSplit }
+  | .variants l r => if l == r then { memo with appSplit := l :: memo.appSplit } else memo
   | .splitGroupAtoms _ _ u v => { memo with atomSplit := (u, v) :: memo.atomSplit }
   | .substitute x t _ => memo.substitute registry.theory x t
   | .substituteSlot s t => memo.substituteSlot s t
@@ -2744,7 +2745,7 @@ def sourceNeedsNormal (D : CriteriaData Sig) (f : Sig.FunSym) : Bool :=
 /-- **The split before a `KU t` is chased by the rules**: `variants t t`, where `t` is, after
 the context's definitions, an application of a symbol with a table of variants in the carrier
 (`variantsOf`) that no irreducible pattern of the context denotes (`sameValue`), and that the path
-has not split yet (`Memo.variantSplit`).  The split is made where the table splits more than
+has not split yet (`Memo.appSplit`).  The split is made where the table splits more than
 equations (`splitVariantsOf`) and does not leave one case by the sorts of its arguments
 (`oneCase`), or where a graph source is for the symbol's applications in normal form
 (`sourceNeedsNormal`).  So with such a source it is made also at a table that leaves one case,
@@ -2767,7 +2768,7 @@ closes at once the cases of the rules whose conclusion never has its head
 def kuSplit? (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (ctx : Ctx Sig)
     (memo : Memo Sig) (t : Sig.GTermPattern) : Option (Reduction Sig) :=
   let T := registry.theory
-  if T.variants.isEmpty || memo.variantSplit.any (·.1 == t) then none else
+  if T.variants.isEmpty || memo.appSplit.contains t then none else
   let rc := readCtx ctx
   let defs := ctxDefs T rc
   let n := defs.length + 1
@@ -2957,7 +2958,7 @@ def kuSplitWith (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (rc : Ctx 
     (defs : List (TermMetaId × Sig.GTermPattern)) (memo : Memo Sig) (t : Sig.GTermPattern) :
     Option (Reduction Sig) :=
   let T := registry.theory
-  if T.variants.isEmpty || memo.variantSplit.any (·.1 == t) then none else
+  if T.variants.isEmpty || memo.appSplit.contains t then none else
   let n := defs.length + 1
   let res := resolveN defs n
   match res t with
@@ -3505,8 +3506,9 @@ def groupTargets (T : GTheory Sig) (ps : List Sig.GTermPattern) : List Sig.GTerm
 (`ctxEqPairs`) whose sides the definitions and the open comparison do not equate,
 `irreducibleEq` when both sides denote irreducible applications of one symbol, and otherwise
 `variants` on each side that resolves to an
-application with a table of variants that no irreducible pattern covers yet, once per path and
-side (`Memo.variantSplit`).  None under a carrier without tables.
+application with a table of variants that no irreducible pattern covers yet.  Each case replaces
+the equation (`checkVariantsReduction`), so the path keeps no record of the split.  None under a
+carrier without tables.
 
 **An application inside a constraint at which a closer stops** is split where it stands
 (`variants t t`), where it has a table of variants, no irreducible pattern covers it and the path
@@ -3562,10 +3564,10 @@ def variantEquationMoves (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : 
     -- not split (`Reduction.dataChecked`)
     let splits := pending.flatMap fun (l, r) =>
       (if hasTable l && (irreducibleCover T irrs res l).isNone
-          && !memo.variantSplit.contains (l, r) && (Reduction.variants l r).dataChecked
+          && (Reduction.variants l r).dataChecked
         then [Reduction.variants l r] else [])
       ++ (if hasTable r && (irreducibleCover T irrs res r).isNone
-          && !memo.variantSplit.contains (r, l) && (Reduction.variants r l).dataChecked
+          && (Reduction.variants r l).dataChecked
         then [Reduction.variants r l] else [])
     -- the applications inside a constraint at which a closer stops: the occurs check on its way
     -- to a metavariable, and the counts of a group at the atoms of an equation or a sort condition
@@ -3576,7 +3578,7 @@ def variantEquationMoves (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : 
         fun t => match t with
           | .func g as =>
               if (variantsOf T g as.length).isSome && (irreducibleCover T irrs res t).isNone
-                  && !memo.variantSplit.any (·.1 == t) && (Reduction.variants t t).dataChecked
+                  && !memo.appSplit.contains t && (Reduction.variants t t).dataChecked
               then some (Reduction.variants t t) else none
           | _ => none
     decompositions ++ splits ++ insideSplits

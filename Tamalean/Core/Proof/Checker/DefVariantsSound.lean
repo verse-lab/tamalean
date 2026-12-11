@@ -260,7 +260,7 @@ theorem sortVariants_extends (registry : GRuleRegistry Sig)
           (Constraint.eqTerm (condPattern c) (condPattern c) :: ctx)) := by
     unfold checkVariantsReduction
     rw [ite_eq_left (by rw [hpair, Bool.or_true])]
-    simp only [ctxDefs_cons_refl, hl, hV]
+    simp only [decide_true, ↓reduceIte, ctxDefs_cons_refl, hl, hV]
     rfl
   obtain ⟨d', hd', -, -, -, tv', iv', htv, hiv, hholds⟩ :=
     variants_extends registry hnext' hold henv'

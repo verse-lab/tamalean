@@ -382,26 +382,95 @@ def variantBranch (T : GTheory Sig) (k : Nat) (args : List Sig.GTermPattern)
       ++ (if c.result.subst θ = side then [] else [Constraint.eqTerm (c.result.subst θ) r]))
     ctx
 
+/-- **The equation `a = b` split along argument-wise heads, without the pair `(l, r)`** (in
+either order): the equations whose conjunction with `l = r` is `a = b`.  Where `a = b` is
+`l = r` itself, none. -/
+def splitOffPair (argwise : Sig.FunSym → Bool) (l r : Sig.GTermPattern) :
+    Nat → Sig.GTermPattern → Sig.GTermPattern → List (Sig.GTermPattern × Sig.GTermPattern)
+  | 0, a, b => [(a, b)]
+  | n + 1, a, b =>
+      if decide ((a, b) = (l, r)) || decide ((a, b) = (r, l)) then [] else
+      match a, b with
+      | .func f as, .func g bs =>
+          if decide (f = g) && argwise f && as.length == bs.length
+              && (alignArgwise argwise (n + 1) a b).any
+                  (fun e => decide (e = (l, r)) || decide (e = (r, l))) then
+            (as.zip bs).flatMap fun p => splitOffPair argwise l r n p.1 p.2
+          else [(a, b)]
+      | _, _ => [(a, b)]
+
+/-- **What the case of a variant adds for the equation of `f(args)` with `r`**, with new
+metavariables from `k` on: the equations of the arguments with the variant's argument patterns
+(those that are not one pattern on both sides), its side equations, its normal-form patterns, and
+the equation of its result with `r`. -/
+def variantAdded (T : GTheory Sig) (k : Nat) (args : List Sig.GTermPattern) (r : Sig.GTermPattern)
+    (c : Variant Sig.toGTermSignature) : Ctx Sig :=
+  let θ := variantSubst T k c.args args
+  ((args.zip (c.args.map (·.subst θ))).filter fun ap => !decide (ap.1 = ap.2)).map
+      (fun ap => Constraint.eqTerm ap.1 ap.2)
+    ++ c.eqs.map (fun e => Constraint.eqTerm (e.1.subst θ) (e.2.subst θ))
+    ++ c.normal.map (fun p => Constraint.irreducible (p.subst θ))
+    ++ [Constraint.eqTerm (c.result.subst θ) r]
+
+/-- **The case of a variant that replaces the equation `l = r`**, with new metavariables from `k`
+on: what is left of the equations that held the pair (`kept`) and what the variant adds
+(`variantAdded`), in front of the rest of the context. -/
+def variantReplaceBranch (T : GTheory Sig) (k : Nat) (args : List Sig.GTermPattern)
+    (r : Sig.GTermPattern) (c : Variant Sig.toGTermSignature) (next : Supply)
+    (kept rest : Ctx Sig) : Supply × Ctx Sig :=
+  next.case T (kept ++ variantAdded T k args r c) rest
+
+/-- **An equation of the context that holds the pair `(l, r)`**, in either order, among its
+argument-wise pairs (`alignArgwise`, as `ctxEqPairs` reads them). -/
+def holdsPair (T : GTheory Sig) (l r : Sig.GTermPattern) : Constraint Sig → Bool
+  | .formula (.atom true (.mEq a b)) =>
+      (alignArgwise T.argwise alignDepth a b).any fun e => decide (e = (l, r)) || decide (e = (r, l))
+  | _ => false
+
+/-- **What a case of the split of `l = r` keeps of the equations that hold the pair**: their other
+argument-wise pairs (`splitOffPair`). -/
+def keptOfPair (T : GTheory Sig) (l r : Sig.GTermPattern) (ctx : Ctx Sig) : Ctx Sig :=
+  (ctx.filter (holdsPair T l r)).flatMap fun c => match c with
+    | .formula (.atom true (.mEq a b)) =>
+        (splitOffPair T.argwise l r alignDepth a b).map fun e => Constraint.eqTerm e.1 e.2
+    | _ => []
+
 /-- **The `variants l r` reduction**: the context's equation between `l` and `r`, in either
 order (split along argument-wise heads, `ctxEqPairs`), or `r` is `l` itself, the application
-split where it stands; whose side `l` resolves to an application `f(args)` of a symbol with a
-table of variants in the carrier (`GTheory.variants`): one case per variant that is not pruned
-(`variantBranch`, `variantPruned`).  The new metavariables are from the context's supply, and
-above the resolved side's. -/
+split where it stands; whose side `l` is an application `f(args)` of a symbol with a table of
+variants in the carrier (`GTheory.variants`): one case per variant that is not pruned
+(`variantPruned`).
+* `r` is `l`: `l` is read after the context's definitions, and each case adds the variant's
+  equations and normal-form conditions to the context (`variantBranch`).
+* An equation: each case **replaces** the equation, as Tamarin's split replaces the equation by
+  each case's substitution (`performSplit`, `lib/theory/src/Theory/Tools/EquationStore.hs:228`;
+  `solveSplit`, `lib/theory/src/Theory/Constraint/Solver/Goals.hs:374`).  `l` is read after the
+  definitions of the context without the equations that hold the pair, as
+  `checkDefVariantsReduction` reads its term, so that the case, which drops those equations, still
+  has every definition it read `l` by.  The equations that hold the pair give way to their other
+  argument-wise pairs (`keptOfPair`), and the case adds the variant's equations, its normal-form
+  conditions and the equation of its result with `r` (`variantReplaceBranch`).
+
+The new metavariables are from the context's supply, and above the application's. -/
 def checkVariantsReduction (registry : GRuleRegistry Sig) (next : Supply) (ctx : Ctx Sig)
     (l r : Sig.GTermPattern) : Option (List (Supply × Ctx Sig)) :=
   if decide (l = r) || (ctxEqPairs registry.theory ctx).any
       (fun e => decide (e = (l, r)) || decide (e = (r, l))) then
-    let defs := ctxDefs registry.theory ctx
+    let T := registry.theory
+    let defs := ctxDefs T (if decide (l = r) then ctx else ctx.filter fun c => !holdsPair T l r c)
     let n := defs.length + 1
     match resolveN defs n l with
     | .func f args =>
-        match variantsOf registry.theory f args.length with
+        match variantsOf T f args.length with
         | some V =>
             let atoms := closeUnderDefs defs n (atomMetas ctx)
             let k := max next.term (metaCeil (args.flatMap (·.metas) ++ r.metas))
-            some ((V.cases.filter fun c => !variantPruned registry.theory atoms args c).map
-              fun c => variantBranch registry.theory k args (.func f args) r c next ctx)
+            let cs := V.cases.filter fun c => !variantPruned T atoms args c
+            if decide (l = r) then
+              some (cs.map fun c => variantBranch T k args (.func f args) r c next ctx)
+            else
+              some (cs.map fun c => variantReplaceBranch T k args r c next (keptOfPair T l r ctx)
+                (ctx.filter fun c => !holdsPair T l r c))
         | none => none
     | _ => none
   else none

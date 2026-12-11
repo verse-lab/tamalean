@@ -386,16 +386,6 @@ theorem chainStepR_cases [RegistryEvidence registry] {unions : List Sig.FunSym} 
   · exact ⟨_, rfl⟩
   · exact ⟨_, rfl⟩
 
-theorem variants_cases {l r : Sig.GTermPattern}
-    (h : checkVariantsReduction registry next ctx l r = some cases) :
-    CasesOf registry.theory next ctx cases := by
-  unfold checkVariantsReduction at h
-  repeat' (first | split at h | dsimp only at h)
-  all_goals cases h
-  intro c hc
-  obtain ⟨v, -, rfl⟩ := List.mem_map.mp hc
-  exact ⟨_, rfl⟩
-
 theorem irreducibleEq_cases {l r p q : Sig.GTermPattern}
     (h : checkIrreducibleEqReduction registry next ctx l r p q = some cases) :
     CasesOf registry.theory next ctx cases := by
@@ -529,6 +519,20 @@ theorem defVariants_bounded {x : TermMetaId} {t : Sig.GTermPattern} (hnext : nex
   obtain ⟨v, -, rfl⟩ := List.mem_map.mp hc
   exact dropCase_bounded hnext _ _
 
+/-- The cases of `variants` are bounded: an application split where it stands adds to the context;
+an equation's case replaces the equations that held the pair (`dropCase_bounded`). -/
+theorem variants_bounded {l r : Sig.GTermPattern} (hnext : next.Bounds ctx)
+    (h : checkVariantsReduction registry next ctx l r = some cases) : CasesBounded cases := by
+  unfold checkVariantsReduction at h
+  repeat' (first | split at h | dsimp only at h)
+  all_goals cases h
+  all_goals
+    intro c hc
+    obtain ⟨v, -, rfl⟩ := List.mem_map.mp hc
+    first
+      | exact dropCase_bounded hnext _ _
+      | exact hnext.case _ _
+
 theorem sortVariants_bounded {c : GTermCondition Sig.toGTermSignature} (hnext : next.Bounds ctx)
     (h : checkSortVariantsReduction registry next ctx c = some cases) : CasesBounded cases := by
   unfold checkSortVariantsReduction at h
@@ -579,7 +583,7 @@ theorem checkReductionFrom_bounds (registry : GRuleRegistry Sig) [RegistryEviden
   | solvePremise t l => exact (solvePremise_cases registry h).bounded hnext
   | edgeUnique e₁ e₂ => exact (edgeUnique_cases registry h).bounded hnext
   | solveAction s A => exact (solveAction_cases registry h).bounded hnext
-  | variants l r => exact (variants_cases registry h).bounded hnext
+  | variants l r => exact variants_bounded registry hnext h
   | irreducibleEq l r p q => exact (irreducibleEq_cases registry h).bounded hnext
   | chainStep s k t l => exact (chainStep_cases registry h).bounded hnext
 
