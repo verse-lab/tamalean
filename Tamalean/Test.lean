@@ -165,6 +165,7 @@ public import Tamalean.Test.Theories.ExpRing
 public import Tamalean.Test.Theories.DHRing
 public import Tamalean.Test.Theories.DHModule
 public import Tamalean.Test.Theories.DHModuleLayer
+public import Tamalean.Test.Theories.ExpRingZMod
 public import Tamalean.Test.Theories.NormalizationSpec
 public import Tamalean.Test.Theories.RTheoryFresh
 public import Tamalean.Test.Theories.XorTheory
