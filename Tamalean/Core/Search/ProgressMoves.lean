@@ -612,7 +612,8 @@ theorem acceptedMoves_ne_nil_of_actionWithoutStep {registry : GRuleRegistry Sig}
         rw [of_decide_eq_true hcs] at hc
         exact absurd hc (hnr n)
       · cases hcs
-  obtain ⟨m, hm⟩ := accept_solveAction_table (D := D) (next := next) hobs hnoRule hD
+  obtain ⟨m, hm⟩ := accept_solveAction_table (registry := registry)
+      (D := D) (next := next) hobs hnoRule hD
   refine AttackerMoves.acceptedMoves_ne_nil_of_chase (mem_chaseMoves_of_origin
     (mem_actionOriginMoves hobs ?_) (fun p hp => ?_)) hm
   · unfold originMove?
@@ -797,11 +798,13 @@ theorem acceptedMoves_ne_nil_of_unexplained {registry : GRuleRegistry Sig}
     refine acceptedMoves_ne_nil_of_explainMoves (hmem _ ?_) hm
     simp only [explainKUMoves, h, ite_true]
     exact List.mem_append_left _ (List.mem_append_right _ (mem_positionMoves_of_mem hk))
-  · obtain ⟨m, hm⟩ := accept_solveAction_table (D := D) (next := l.next) h hr hD
+  · obtain ⟨m, hm⟩ := accept_solveAction_table (registry := registry)
+        (D := D) (next := l.next) h hr hD
     refine acceptedMoves_ne_nil_of_explainMoves (hmem _ ?_) hm
     simp only [explainKUMoves, hr, hin _ h, ite_true]
     exact List.mem_append_right _ (List.mem_append_left _ List.mem_cons_self)
-  · obtain ⟨m, hm⟩ := accept_solveAction_table (D := D) (next := l.next) h hr hD
+  · obtain ⟨m, hm⟩ := accept_solveAction_table (registry := registry)
+        (D := D) (next := l.next) h hr hD
     refine acceptedMoves_ne_nil_of_explainMoves (hmem _ ?_) hm
     simp only [explainKUMoves, hr, hin _ h, ite_true]
     exact List.mem_append_right _ (List.mem_append_right _ List.mem_cons_self)
@@ -821,7 +824,7 @@ theorem acceptedMoves_ne_nil_of_unexplainedKD {registry : GRuleRegistry Sig}
     acceptedMoves registry D l.ctx l.memo l.next ≠ [] := by
   obtain ⟨need, hg⟩ := unexplained_mem_attackerGoals hf
   obtain ⟨k, hk⟩ := mem_nodePremisePositions_of_hasPremise hp
-  obtain ⟨m, hm⟩ := accept_solvePremise (D := D) (next := l.next) hD hb
+  obtain ⟨m, hm⟩ := accept_solvePremise (registry := registry) (D := D) (next := l.next) hD hb
     (headPosition_of_leafCloses hcl hk)
   have hr : Reduction.solvePremise s k ∈ explainKDMoves l.ctx t s need := by
     have hpm := List.mem_append_right (kdPositionMoves l.ctx t s) (mem_positionMoves_of_mem hk)

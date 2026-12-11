@@ -780,7 +780,8 @@ theorem acceptedMoves_ne_nil_of_nodes {registry : GRuleRegistry Sig} [RegistryCa
     cases this
   have hmove := nodeEqMove?_eq_some hab hx hne
   have hmem := nodeEq_mem_nodeEqMoves hpair hmove
-  obtain ⟨cases, hc⟩ := collisionCases_nodeEq (D := D) (next := l.next) hcls hab
+  obtain ⟨cases, hc⟩ := collisionCases_nodeEq (registry := registry)
+    (D := D) (next := l.next) hcls hab
     hrule hx hdiff hnew
   exact acceptedMoves_ne_nil_of_collision
     (by simp only [collisionMoves, List.mem_append, hmem, true_or, or_true]) hc

@@ -26,12 +26,18 @@ namespace Tamalean.Theories.Xor
 @[expose] def theory (Sig : GProtocolSignature) (xr zr : Sig.FunSym) : GTheory Sig :=
   GTheory.ofRTheory (xorTheory xr zr)
 
-/-- xor, as a `ModuloTheory`. -/
-@[instance_reducible] def moduloTheory (registry : GRuleRegistry Sig) [RegistryCarrier registry]
-    {xr zr : Sig.FunSym}
-    (hth : registry.theory = theory Sig xr zr) : ModuloTheory registry :=
-  ModuloTheory.ofCarrier registry (xorEqs xr zr) _ hth
-    (fun s t => (GTheory.ofRTheory_termEq_iff (xorTheory xr zr) s t).symm)
+/-- xor, as a `ModuloTheory`: the xor equations. -/
+@[instance_reducible] def moduloTheory (registry : GRuleRegistry Sig) (xr zr : Sig.FunSym) :
+    ModuloTheory registry where
+  equations := xorEqs xr zr
+
+/-- The xor normalizer decides the xor equations. -/
+theorem lawfulCarrier (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [ModuloTheory registry] {xr zr : Sig.FunSym}
+    (heq : ModuloTheory.equations registry = xorEqs xr zr)
+    (hth : registry.theory = theory Sig xr zr) : LawfulCarrier registry :=
+  .ofCarrier registry _ hth
+    (by rw [heq]; exact fun s t => (GTheory.ofRTheory_termEq_iff (xorTheory xr zr) s t).symm)
     (fun _ => rfl) (fun _ => rfl)
 
 end Tamalean.Theories.Xor
