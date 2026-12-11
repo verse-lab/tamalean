@@ -12,8 +12,8 @@ meta import Tamalean.Theories
 
 The protocol of `Examples/DH/dh.spthy` (signed Diffie–Hellman, from the artifact of Arquint et
 al., IEEE S&P 2023), over a richer equational theory, the builtin `diffie-hellman-additive`
-(`Tamalean.Theories.DHModule`): Tamarin's Diffie–Hellman with addition in the exponent and a
-product of group elements, the module of group elements over the ring of exponents, without
+(`Tamalean.Theories.DHModule`): Diffie–Hellman with addition in the exponent (no Tamarin builtin)
+and a product of group elements, the module of group elements over the ring of exponents, without
 inverses of exponents.  Exponents form a commutative ring (`add`, `-`, `zero`, `*`, `one`,
 integer coefficients), group elements multiply (`·`, with unit `DH_neutral`), and exponentiation
 is the scalar action:
@@ -50,7 +50,8 @@ cannot load it.
 **The statements** (`Dh.Lemmas`) are the file's lemmas against the registry's attacker, over every
 trace, modulo every equation of the model (`ModuloTheory.Holds registry φ`,
 `ModuloTheory.Sat registry φ`), with the formulas written in Tamarin's syntax (`tamarinFormula`)
-and the grouping of `|` made explicit.  They are proved by `certify_all_traces` and `witness`.
+and the grouping of `|` made explicit.  All but `types` are proved, by `certify_all_traces` and
+`witness`.
 -/
 
 @[expose] public section
@@ -190,6 +191,10 @@ abbrev typesFormula : TraceFormula protocolSig :=
   tamarinFormula All y m #i. IN_ALICE(y, m) @ #i
     ==> (Ex #j. KU(y) @ #j & #j < #i) | (Ex #j. OUT_BOB(m) @ #j)
 
+/-- `types` stated over every trace, against the registry's attacker.  This is not Tamarin's
+reading of the lemma: Tamarin reads a lemma about `KU` over its normal dependency graphs, the
+model's non-redundant traces (`Examples/DH/Types.lean`), and no redundancy criteria are proved for
+the module.  The lemma is not proved; the other lemmas are proved without it. -/
 abbrev types : Prop := ModuloTheory.Holds registry typesFormula
 
 /-- `lemma exec: exists-trace "Ex #i #j A B k. Commit('R', 'I', <A, B, k>)@i &
