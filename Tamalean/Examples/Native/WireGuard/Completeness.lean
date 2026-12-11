@@ -524,7 +524,7 @@ example : equated registry (ctxDefs registry.theory (readCtx rootLeaf))
   refine ⟨by decide +kernel, by decide +kernel, by decide +kernel, fun h => ?_⟩
   have := (h.2.2.2 exponents (by rw [groups_eq]; exact List.mem_singleton_self _)
     (by decide +kernel) (by decide +kernel) (fun i hi => by cases hi; decide +kernel)).2
-    (by decide +kernel) (fun _ _ => ⟨(fun h => by cases h), (fun h => by cases h)⟩)
+    (by decide +kernel)
   revert this
   decide +kernel
 
@@ -570,6 +570,49 @@ example : acceptedMoves registry {} selfLeaf {} ≠ [] := by
   have hs : (groupSolveMove? registry selfLeaf (Supply.ofCtx selfLeaf)).isSome = true := by
     decide +kernel
   rw [groupSolveMove?_eq_none_of_rankedMoves h] at hs
+  cases hs
+
+/-- The pattern `inv(?0)`. -/
+def inv0 : protocolSig.GTermPattern :=
+  .func .inv [.metaVar ⟨0⟩]
+
+/-- The context with `?0 = inv(?0)`. -/
+def invLeaf : Ctx protocolSig :=
+  [.eqTerm (.metaVar ⟨0⟩) inv0]
+
+/-- **Nor is a metavariable whose term in the group has it inside, where the search's linear move
+is a root** (`BaseEquation.occurs`): in `?0 = inv(?0)`, `?0` is below `inv`, at which the carrier
+is not argument-wise, so the occurs check does not fire; `?0` has coefficient `2` in
+`?0·inv(?0)⁻¹`, so the search solves for no metavariable, and the gap named the equation before.
+But the exponents' group is torsion-free, and the search has the root `?0 = one` (`linearMove`),
+whose case replaces the equation by another, since `one` does not mention `?0`
+(`not_mem_metas_of_linearMove_root`). -/
+example : occursPairIn registry.theory.argwise
+      ((irreducibleApps (readCtx invLeaf)).map (resolvedIn registry invLeaf)) (.metaVar ⟨0⟩)
+      inv0 = false ∧
+    equated registry (ctxDefs registry.theory (readCtx invLeaf))
+      ((ctxDefs registry.theory (readCtx invLeaf)).length + 1) (.metaVar ⟨0⟩) inv0 = false ∧
+    resolvedIn registry invLeaf (.metaVar ⟨0⟩) = .metaVar ⟨0⟩ ∧
+    resolvedIn registry invLeaf inv0 = inv0 ∧
+    leafCloses registry invLeaf = false ∧
+    groupSolutions registry.theory (groupSorted registry invLeaf) exponents (.metaVar ⟨0⟩) inv0 =
+      [] ∧
+    ¬ GroupLeft registry invLeaf {} (.metaVar ⟨0⟩) inv0 := by
+  refine ⟨by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel,
+    by decide +kernel, by decide +kernel, fun h => ?_⟩
+  have := (h.2.2.2 exponents (by rw [groups_eq]; exact List.mem_singleton_self _)
+    (by decide +kernel) (by decide +kernel) (fun i hi => by cases hi; decide +kernel)).2
+    (by decide +kernel)
+  revert this
+  decide +kernel
+
+/-- **So the leaf has a move**: the root, among the linear moves and namings (`nameTermMove?`). -/
+example : acceptedMoves registry {} invLeaf {} ≠ [] := by
+  intro h
+  rw [AttackerMoves.acceptedMoves_eq_rankedMoves] at h
+  have hs : (nameTermMove? registry invLeaf (Supply.ofCtx invLeaf)).isSome = true := by
+    decide +kernel
+  rw [nameTermMove?_eq_none_of_rankedMoves h] at hs
   cases hs
 
 /-- The context with `?0·?0 = ~1`. -/
@@ -964,7 +1007,8 @@ at `verify`, at `true` or at an argument-wise head is no case `base`, nor one wh
 Diffie–Hellman's heads has a side the leaf marks irreducible that the closers or the search's
 decomposition read against the other (`MarkedSide`; `markedLeaf`, `markedPairLeaf` above), nor
 one whose equation in the exponents the search's moves or the counting closers answer
-(`GroupLeft`; `solveLeaf`, `rootLeaf`, `selfLeaf`, `countLeaf`, `splitLeaf`, `appLeaf` above). -/
+(`GroupLeft`; `solveLeaf`, `rootLeaf`, `selfLeaf`, `invLeaf`, `countLeaf`, `splitLeaf`, `appLeaf`
+above). -/
 theorem equationResidual_cases {l : OpenLeaf protocolSig} (h : EquationResidual registry l) :
     BaseEquation registry (fun f => decide (f ∈ [Fun.exp, .mult, .inv, .one, .DH_neutral])) l ∨
       GroundResidual registry l.ctx l.memo ∨

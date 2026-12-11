@@ -2638,6 +2638,32 @@ inductive MarkedBaseEquation (registry : GRuleRegistry Sig) (B : Sig.FunSym → 
           false →
       (∃ f as, R = .func f as ∧ B f = true) → MarkedBaseEquation registry B l
 
+/-- **An equation the search's moves and closers in a group leave, before the root on a side that
+is an unsorted metavariable was read** (`GroupLeft`): the linear move was read only where neither
+side is an unsorted metavariable, so `?0 = inv(?0)`, whose root is `?0 = one`, was left. -/
+def GroupLeftSides (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : Memo Sig)
+    (l r : Sig.GTermPattern) : Prop :=
+  ¬ CountedApart registry (readCtx ctx) l r ∧
+  AtomsSettled registry ctx memo l r ∧
+  (AppsSettled registry ctx memo l r ∨ SmallerFails registry ctx l r) ∧
+  ∀ G ∈ registry.theory.groups, (G.headed l || G.headed r) = true →
+    Sig.funArity G.op = 2 → (∀ i, G.inv = some i → Sig.funArity i = 1) →
+    (∀ y ∈ l.metas ++ r.metas, groupSorted registry ctx y = false →
+      y ∈ (normPat registry.theory (G.divP (.func G.op [.metaVar y, r]) l)).metas ∧
+      y ∈ (normPat registry.theory (G.divP (.func G.op [.metaVar y, l]) r)).metas) ∧
+    (registry.theory.torsionFree G = true →
+      (∀ y, groupSorted registry ctx y = false → l ≠ .metaVar y ∧ r ≠ .metaVar y) →
+      linearMove registry.theory (groupSorted registry ctx)
+        (hasDef (ctxDefs registry.theory ctx)) G l r = none)
+
+/-- Each equation the narrowed `GroupLeft` leaves is one the one before leaves: it drops the
+premise that no side is an unsorted metavariable from the linear move. -/
+theorem GroupLeftSides.of_narrowed {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+    {memo : Memo Sig} {l r : Sig.GTermPattern} (h : GroupLeft registry ctx memo l r) :
+    GroupLeftSides registry ctx memo l r :=
+  ⟨h.1, h.2.1, h.2.2.1, fun G hG hhd hop hinv =>
+    ⟨(h.2.2.2 G hG hhd hop hinv).1, fun htf _ => (h.2.2.2 G hG hhd hop hinv).2 htf⟩⟩
+
 /-- **An equation the search's moves and closers in a group leave, as the narrowing at a group's
 heads stated it** (`GroupLeft`), before the split of two applications was read: no pairs of
 applications (`AppsSettled`). -/
@@ -2658,7 +2684,7 @@ def GroupLeftBefore (registry : GRuleRegistry Sig) (ctx : Ctx Sig) (memo : Memo 
 /-- Each equation the narrowed `GroupLeft` leaves is one the one before leaves: it adds the pairs
 of applications (`AppsSettled`), unless the leaf fails a smaller equation. -/
 theorem GroupLeftBefore.of_narrowed {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
-    {memo : Memo Sig} {l r : Sig.GTermPattern} (h : GroupLeft registry ctx memo l r) :
+    {memo : Memo Sig} {l r : Sig.GTermPattern} (h : GroupLeftSides registry ctx memo l r) :
     GroupLeftBefore registry ctx memo l r :=
   ⟨h.1, h.2.1, h.2.2.2⟩
 
@@ -2701,10 +2727,10 @@ theorem GroupBaseEquation.of_narrowed {registry : GRuleRegistry Sig} {B : Sig.Fu
     {l : OpenLeaf Sig} (h : BaseEquation registry B l) : GroupBaseEquation registry B l := by
   cases h with
   | step p q h₁ h₂ h₃ h₄ h₅ h₆ h₇ h₈ h₉ h₁₀ _ =>
-      exact .step p q h₁ h₂ h₃ h₄ h₅ h₆ h₇ h₈ h₉ (.of_narrowed h₁₀)
+      exact .step p q h₁ h₂ h₃ h₄ h₅ h₆ h₇ h₈ h₉ (.of_narrowed (.of_narrowed h₁₀))
   | occurs m R h₁ h₂ h₃ h₄ h₅ h₆ h₇ h₈ h₉ =>
-      exact .occurs m R h₁ h₂ h₃ h₄ h₅ h₆ h₇ (fun h => .of_narrowed (h₈ h))
-        (fun h => .of_narrowed (h₉ h))
+      exact .occurs m R h₁ h₂ h₃ h₄ h₅ h₆ h₇ (fun h => .of_narrowed (.of_narrowed (h₈ h)))
+        (fun h => .of_narrowed (.of_narrowed (h₉ h)))
 
 /-- **At `step`, the pairs of applications are settled**: the narrowed case says that no smaller
 equation fails, so `GroupLeft`'s pairs of applications are equal open terms, apart in the leaf, or
@@ -3557,7 +3583,7 @@ run_meta do
       ``OpenReachable.kdFreshNamed_of_trace,
       ``Tamalean.Core.Refutation.SolvedForm.normPat_freshFree_of_eval,
       ``Tamalean.Core.Refutation.SolvedForm.SolvedLaid.kdFreshNamed,
-      ``acceptedMoves_ne_nil_of_linearMove,
+      ``acceptedMoves_ne_nil_of_linearMove, ``not_mem_metas_of_linearMove_root,
       ``openEq_of_linearMove_root, ``Tamalean.Core.Refutation.Checker.changeVar_extends,
       ``Tamalean.Core.Refutation.Checker.root_extends, ``root_replaced,
       ``changeVar_decomposition] do

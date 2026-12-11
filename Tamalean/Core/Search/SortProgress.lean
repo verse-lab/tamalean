@@ -673,6 +673,117 @@ theorem metas_groupZPow {G : SymbolGroup Sig.toGTermSignature} (y : TermMetaId) 
       simpa [GTermPattern.metas] using hm
   · exact hpow _ (fun m hm => by simpa [GTermPattern.metas] using hm) _
 
+/-- The metavariables of a power of a pattern are the pattern's. -/
+theorem metas_groupZPow_sub {G : SymbolGroup Sig.toGTermSignature} {P : TermMetaId → Prop}
+    {p : Sig.GTermPattern} (hp : ∀ m ∈ p.metas, P m) (n : Int) :
+    ∀ m ∈ (groupZPow G p n).metas, P m := by
+  have hpow : ∀ (p : Sig.GTermPattern), (∀ m ∈ p.metas, P m) →
+      ∀ k, ∀ m ∈ (groupPow1 G p k).metas, P m := by
+    intro p hp k
+    induction k with
+    | zero => exact hp
+    | succ k ih =>
+        intro m hm
+        simp only [groupPow1, GTermPattern.metas, GTermPattern.metasList, List.mem_append,
+          List.append_nil] at hm
+        rcases hm with hm | hm
+        · exact hp m hm
+        · exact ih m (by simpa [GTermPattern.metas] using hm)
+  unfold groupZPow
+  split
+  · refine hpow _ ?_ _
+    split
+    · intro m hm
+      exact hp m (by simpa [GTermPattern.metas, GTermPattern.metasList] using hm)
+    · exact hp
+  · exact hpow _ hp _
+
+/-- The metavariables of a product of powers of atoms are the atoms'. -/
+theorem metas_groupProd_sub {G : SymbolGroup Sig.toGTermSignature} {P : TermMetaId → Prop} :
+    ∀ (a : Sig.GTermPattern × Int) (rest : List (Sig.GTermPattern × Int)),
+      (∀ m ∈ a.1.metas, P m) → (∀ e ∈ rest, ∀ m ∈ e.1.metas, P m) →
+      ∀ m ∈ (groupProd G a rest).metas, P m
+  | a, [], ha, _ => metas_groupZPow_sub ha a.2
+  | a, b :: rest, ha, hr => by
+      intro m hm
+      simp only [groupProd, GTermPattern.metas, GTermPattern.metasList, List.mem_append,
+        List.append_nil] at hm
+      rcases hm with hm | hm
+      · exact metas_groupZPow_sub ha a.2 m hm
+      · exact metas_groupProd_sub b rest (hr b List.mem_cons_self)
+          (fun e he => hr e (List.mem_cons_of_mem _ he)) m (by simpa [GTermPattern.metas] using hm)
+
+/-- **The unit a root writes mentions no metavariable**: the open normal form of `?x · ?x⁻¹` does
+not mention `?x`, over a carrier whose normal forms invent no name.  It has the value of
+`?y · ?y⁻¹` for any other `?y`, the unit's, so it carries what that one carries
+(`Carries.of_evalT`), and that one carries `?y` at most (`Carries.mem_metas`). -/
+theorem not_mem_metas_normPat_divP_self {T : GTheory Sig} {G : SymbolGroup Sig.toGTermSignature}
+    (hK : T.NamesKept) (hlaw : G.Law T.normTerm)
+    (hco : ∀ y : TermMetaId,
+      (G.divP (.metaVar y) (.metaVar y) : Sig.GTermPattern).constructorOnly = true)
+    (x : TermMetaId) : x ∉ (normPat T (G.divP (.metaVar x) (.metaVar x))).metas := by
+  intro hx
+  have hy : Carries T x (G.divP (.metaVar ⟨x.val + 1⟩) (.metaVar ⟨x.val + 1⟩)) :=
+    Carries.of_evalT (fun θ => by
+      simp only [GTermPattern.evalT, SymbolGroup.divP_eval]
+      rw [hlaw.inv_right, hlaw.inv_right]) hx
+  have hm := Carries.mem_metas hK (hco _) hy
+  unfold SymbolGroup.divP at hm
+  cases hi : G.inv <;> simp [hi, GTermPattern.metas, GTermPattern.metasList] at hm <;>
+    have := congrArg TermMetaId.val hm <;> simp at this
+
+/-- **The term a root defines its metavariable by does not mention it**, over a carrier whose
+normal forms invent no name: the product of the other atoms, which do not mention the root's
+metavariable (`linearMove` leaves an equation alone otherwise), or the unit, the open normal form
+of `?x · ?x⁻¹` (`not_mem_metas_normPat_divP_self`). -/
+theorem not_mem_metas_of_linearMove_root {T : GTheory Sig} {G : SymbolGroup Sig.toGTermSignature}
+    (hK : T.NamesKept) (hlaw : G.Law T.normTerm)
+    (hco : ∀ y : TermMetaId,
+      (G.divP (.metaVar y) (.metaVar y) : Sig.GTermPattern).constructorOnly = true)
+    {sorted defined : TermMetaId → Bool} {l r : Sig.GTermPattern} {m : Reduction Sig}
+    (h : linearMove T sorted defined G l r = some m) {l' r' b : Sig.GTermPattern} {x : TermMetaId}
+    {g : Nat} (hm : m = .root l' r' (.metaVar x) b g) : x ∉ b.metas := by
+  subst hm
+  set cs := groupCoefs G (normPat T (G.divP l r)) with hcs
+  unfold linearMove at h
+  dsimp only at h
+  rw [← hcs] at h
+  split at h
+  · cases h
+  rename_i hguard
+  split at h
+  · cases h
+  · rename_i x₀ g₀ hsort
+    have hvars : linearVars sorted cs = [(x₀, g₀)] := by
+      have hp := perm_sortBy (fun a b : TermMetaId × Int => decide (a.2.natAbs ≤ b.2.natAbs))
+        (linearVars sorted cs)
+      rw [hsort] at hp
+      exact List.perm_singleton.mp hp.symm
+    -- the other atoms do not mention `?x₀`
+    have hoth : ∀ e ∈ linearOthers sorted cs, x₀ ∉ e.1.metas := by
+      intro e he hxe
+      apply hguard
+      simp only [hvars, Bool.or_eq_true, List.any_eq_true]
+      exact .inr ⟨e, he, by simpa using List.contains_iff_mem.mpr hxe⟩
+    have hb : x₀ ∉ (linearRootTerm T G x₀ g₀ (linearOthers sorted cs)).metas := by
+      generalize linearOthers sorted cs = os at hoth
+      match os, hoth with
+      | [], _ => exact not_mem_metas_normPat_divP_self hK hlaw hco x₀
+      | o :: os, hoth =>
+          intro hx
+          rw [linearRootTerm] at hx
+          exact metas_groupProd_sub (G := G) (P := fun m => m ≠ x₀) (o.1, -(o.2 / g₀))
+            (os.map fun e => (e.1, -(e.2 / g₀)))
+            (fun m hm hmx => hoth o List.mem_cons_self (hmx ▸ hm))
+            (fun e he m hm hmx => by
+              obtain ⟨e', he', rfl⟩ := List.mem_map.mp he
+              exact hoth e' (List.mem_cons_of_mem _ he') (hmx ▸ hm))
+            x₀ hx rfl
+    split at h
+    · cases h
+    split at h <;> cases h <;> exact hb
+  · cases h
+
 /-- **A group equation of the context whose linear move the search proposes has a move**, in a
 torsion-free group (`linearMove`).  The move's data pass the search's tests, over a carrier with
 the shape law and the construction laws, where the group's operation is binary and its inverse
@@ -680,11 +791,15 @@ unary (`SearchNames.linearMove_dataPasses`).  The step accepts a change of varia
 metavariables are
 the equation's and so below the supply, and a root, whose comparison holds in every commutative
 group (`openEq_of_linearMove_root`).  The case of a change of variables adds a definition, and
-that of a root replaces the equation by the definition of an unsorted metavariable that neither
-side of the equation is. -/
+that of a root replaces the equation by the definition of an unsorted metavariable `?x` by a term
+that does not mention it, over a carrier whose normal forms invent no name
+(`not_mem_metas_of_linearMove_root`).  That definition is not the equation where no side is an
+unsorted metavariable the other side does not mention (`hsides`): `?0 = inv(?0)`, whose root is
+`?0 = one`, has one. -/
 theorem acceptedMoves_ne_nil_of_linearMove {registry : GRuleRegistry Sig}
     {D : CriteriaData Sig} {ctx : Ctx Sig} {memo : Memo Sig} {next : Supply}
     (hsearch : SearchFacts registry) (hL : registry.theory.ConstructionLaws)
+    (hK : registry.theory.NamesKept)
     (hb : next.Bounds ctx) (hsh : Passes ShapeTest.scope ctx)
     {G : SymbolGroup Sig.toGTermSignature} (hG : G ∈ registry.theory.groups)
     (htf : registry.theory.torsionFree G = true)
@@ -693,7 +808,8 @@ theorem acceptedMoves_ne_nil_of_linearMove {registry : GRuleRegistry Sig}
     (hdef : isDefinition (groupSorted registry ctx) (l, r) = false)
     (hopen : openEq registry.theory l r = false)
     (hhead : (G.headed l || G.headed r) = true)
-    (hsides : ∀ y, groupSorted registry ctx y = false → l ≠ .metaVar y ∧ r ≠ .metaVar y)
+    (hsides : ∀ y, groupSorted registry ctx y = false →
+      (l = .metaVar y → y ∈ r.metas) ∧ (r = .metaVar y → y ∈ l.metas))
     {m : Reduction Sig}
     (hm : linearMove registry.theory (groupSorted registry ctx)
       (hasDef (ctxDefs registry.theory ctx)) G l r = some m) :
@@ -793,12 +909,25 @@ theorem acceptedMoves_ne_nil_of_linearMove {registry : GRuleRegistry Sig}
       ↓reduceIte] at h
     split at h
     · rename_i heq
-      obtain ⟨s, hs⟩ := toNormal_eqTerm_metaVar registry.theory x b
+      obtain ⟨s, hs, hsm⟩ := toNormal_eqTerm_metaVar_metas registry.theory x b
       have hexab' : ∃ c ∈ ctx, isEquationOf l' r' c = true := List.any_eq_true.mp hexab
+      -- the root's definition is neither orientation of the equation: its right side does not
+      -- mention `?x`, which the other side of an equation with the side `?x` does
+      have hxs : x ∉ s.metas := fun h' => not_mem_metas_of_linearMove_root hK hlaw
+        (fun _ => (divP_shape hshG hop hinv ⟨rfl, rfl⟩ ⟨rfl, rfl⟩).1) hm rfl (hsm x h')
+      have hne : ∀ {u v : Sig.GTermPattern}, (u = .metaVar x → x ∈ v.metas) →
+          Constraint.eqTerm (.metaVar x) s ≠ Constraint.eqTerm u v := by
+        intro u v huv he
+        simp only [Constraint.eqTerm, Constraint.formula.injEq, NNFFormula.atom.injEq,
+          FormulaAtom.mEq.injEq, true_and] at he
+        obtain ⟨rfl, rfl⟩ := he
+        exact hxs (huv rfl)
       obtain ⟨hlx, hrx⟩ := hsides x hx
       refine cons_filter_ne hexab' (a := Constraint.eqTerm (.metaVar x) s) ?_ ?_
-      · rcases hor with h | h <;> cases h <;>
-          simp [isEquationOf, Constraint.eqTerm, Ne.symm hlx, Ne.symm hrx]
+      · unfold isEquationOf
+        rcases hor with h | h <;> cases h <;>
+          refine Bool.or_eq_false_iff.mpr ⟨beq_eq_false_iff_ne.mpr ?_, beq_eq_false_iff_ne.mpr ?_⟩ <;>
+          first | exact hne hlx | exact hne hrx
       · have := beq_iff_eq.mp heq
         simpa [Supply.case, hs] using this
     · cases h
