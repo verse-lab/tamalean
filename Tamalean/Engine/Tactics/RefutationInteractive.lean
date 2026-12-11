@@ -13,7 +13,7 @@ public import Tamalean.Engine.Search.InductionStep
 public import Tamalean.Engine.Search.ScopeWarning
 public import Tamalean.Engine.Tactics.SearchCompiled
 public import Tamalean.Engine.Search.CertifyStages
-public import Lean.Meta.Native
+public import Tamalean.Engine.Tactics.CheckMode
 public import Lean.Compiler.Options
 public meta import Tamalean.Engine.Tactics.LeafAutomation
 public meta import Tamalean.Engine.Tactics.RegistryRecord
@@ -27,6 +27,7 @@ public meta import Tamalean.Engine.Search.InductionStep
 public meta import Tamalean.Engine.Search.ScopeWarning
 public meta import Tamalean.Engine.Tactics.SearchCompiled
 public meta import Tamalean.Engine.Search.CertifyStages
+public meta import Tamalean.Engine.Tactics.CheckMode
 
 /-!
 # Interactive refutation tactics — the plan as a tactic language
@@ -115,44 +116,6 @@ a theorem the kernel checks.
 -/
 
 public meta section
-
-/-- **Who checks the search's answer**: `"kernel"` (the default), `"native"` or `"none"`.  It
-applies where a goal is closed by what the search found: `certify` (with `by_induction`, with
-`with [...]`, and the trace of an exists-trace lemma), `certify_all_traces`, `certify_leaf`, and
-the plans of `close_suffix`, `saturate`, `refute`, `chase` when it closes the leaf, and `rclose`.
-The search is the same in every mode; the modes are there to measure each part of the work by
-changing one option (`tamalean.timePhases` logs the time of each), and `"native"` to prove what
-the kernel takes too long to check.
-
-* `"kernel"`: the search settles its plan (`CriteriaData.settle`), and the kernel checks it, in
-  pieces where it is large (`tamalean.kernelPieceNodes`), and checks a trace by evaluation.
-  Trusted: Lean's kernel, with the axioms `propext`, `Classical.choice` and `Quot.sound`.
-* `"native"`: the search hands up its plan as it found it, not settled, and compiled code checks
-  the whole plan at once, as `native_decide` does (`Lean.Meta.nativeEqTrue`): the proof is the
-  same soundness theorem applied to the checker's result, which an axiom records.  A trace is
-  checked so too.  Trusted besides: Lean's compiler, and the axiom `native_decide` adds for each
-  use (`…._native.native_decide.ax_…`, the counterpart of `Lean.ofReduceBool` in earlier Lean).
-  It logs no warning: setting the option says that the user trusts the compiler, and
-  `#print axioms` shows the axiom.
-* `"none"`: the search runs, its plan neither settled nor encoded, and where it finds a plan or a
-  trace the goal is closed with `sorry`, so Lean warns that the declaration uses `sorry`.  It
-  proves nothing.
-
-`"native"` is used under `Tamalean/Examples/Native/` only, the folder of every proof that rests
-on the compiler: its examples on MinimalPSK, and every proof of the WireGuard example
-(`Examples/Native/WireGuard/`), since the kernel's check of `forward_secrecy`'s plan alone takes
-about an hour.  Only that folder's declarations may depend on the axioms it adds
-(`scripts/guards/AxiomGate.lean`); `"none"` is used only in its test
-(`Test/Tactics/CheckModes.lean`).  CI rejects either option elsewhere.
-`check <plan>`, `check_open`, `refute_enter` and a step tactic's single reduction are checked by
-the kernel in every mode, and so are the tables `source_table` emits; a leaf closed in Lean's
-context is a theorem the kernel checks. -/
-register_option tamalean.check : String := {
-  defValue := "kernel"
-  descr := "who checks the search's answer: \"kernel\" (default; trusts the kernel), \"native\" \
-    (compiled code, as native_decide; trusts the compiler too; the plan is not settled) or \
-    \"none\" (no check: the goal is closed with sorry); for measurements"
-}
 
 /-- **The time of each part of `certify`'s work**, off by default: with `set_option
 tamalean.timePhases true`, `certify`, `certify_all_traces` and `certify_leaf` log, for each
@@ -279,25 +242,6 @@ def withSearchOptions (D : Expr) : MetaM Expr := do
   if tamalean.certifySubstitution.get (← getOptions) then pure D
   else mkAppM ``CriteriaData.withoutEagerSubstitution #[D]
 
-/-- **Who checks the search's answer** (`tamalean.check`). -/
-inductive CheckMode where
-  /-- `"kernel"`: the plan is settled, and the kernel checks it. -/
-  | kernel
-  /-- `"native"`: the plan is not settled, and compiled code checks it whole. -/
-  | native
-  /-- `"none"`: nothing is checked, and the goal is closed with `sorry`. -/
-  | unchecked
-  deriving BEq, Inhabited
-
-/-- The mode `tamalean.check` names; an error for any other value. -/
-def checkMode : CoreM CheckMode := do
-  match tamalean.check.get (← getOptions) with
-  | "kernel" => return .kernel
-  | "native" => return .native
-  | "none" => return .unchecked
-  | other => throwError "tamalean.check: no mode \"{other}\"; the modes are \"kernel\" (the \
-      default), \"native\" and \"none\""
-
 /-- The search's copy of the criteria data `D` where a tactic closes a goal by what the search
 finds (`withSearchOptions`): where the kernel does not check its plan (`tamalean.check`), the
 search hands it up as it found it, not settled (`CriteriaData.withoutSettling`).  The checker
@@ -305,11 +249,6 @@ does not read the flag. -/
 def withSearchData (D : Expr) : MetaM Expr := do
   let D ← withSearchOptions D
   if (← checkMode) == .kernel then pure D else mkAppM ``CriteriaData.withoutSettling #[D]
-
-/-- **The proof by `sorry` of the goal `g`** (`tamalean.check "none"`): a `sorry` Lean reports, so
-that the declaration warns that it uses `sorry`. -/
-def admitUnchecked (g : MVarId) : MetaM Unit := do
-  g.assign (← mkLabeledSorry (← g.getType) (synthetic := false) (unique := true))
 
 /-- The data of the criteria the search runs with at an interactive goal (`CriteriaData`): that
 of the criteria of `hnonredundant`, over whose traces the goal was entered (`withSearchData`).
@@ -655,17 +594,6 @@ def mkMemForall (registry dt sig : Expr) (litCtxs pfs : Array Expr) : MetaM Expr
       (← mkArrow (← mkAppM `Tamalean.Core.Refutation.Checker.CtxRealized #[registry, dt, l])
         (mkConst ``False))
   mkMemForallOf ctxTy P litCtxs pfs
-
-/-- **The proof of `chk = true` under `tamalean.check "native"`**, for `chk` a closed Boolean,
-the check of what the search found (`what`: the check of a plan, `checkLeafPlan … = some leaves`
-decided, or of a trace): compiled code evaluates `chk`, as `native_decide` does
-(`Lean.Meta.nativeEqTrue`), and the axiom it adds records the result. -/
-def nativeTrue (what : String) (chk : Expr) : MetaM Expr := do
-  match ← nativeEqTrue `native_decide chk with
-  | .success prf => return prf
-  | .notTrue =>
-      throwError "tamalean.check \"native\": compiled code rejects {what}; this is a search bug: \
-        the kernel would reject it too"
 
 /-- **A closed term cut into compiled auxiliary definitions**, for compiled code
 (`tamalean.check "native"`).  The kernel and the compiler walk a term recursively and stop at

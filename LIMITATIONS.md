@@ -298,9 +298,9 @@ the table's entry. Its certificate over every trace needs only the theory's laye
 (`Exposure.graphSource_extendsOn_theoryNorm`), also where the carrier collapses applications to
 names (Diffie–Hellman, xor). The frontend emits the analysis's table with the protocol fact
 positions each entry followed, and the kernel checks the table at those positions when the model is
-elaborated (`emitExposureTable`, `Exposure.tableValidAt`): the proofs need the positions closed,
-which the check tests, not the greatest closed set that the compiled analysis computes, so the
-kernel does not compute that fixpoint again (about 1 s of kernel time on WireGuard's model, where
+elaborated (`emitExposureTable`, `Exposure.tableValidAt`; compiled code under
+`tamalean.check "native"`): the proofs need the positions closed, which the check tests, not the
+greatest closed set that the compiled analysis computes, so the kernel does not compute that fixpoint again (about 1 s of kernel time on WireGuard's model, where
 computing it took 8 s; the model elaborates about 1 s slower than without the source, with the
 same memory). Under the criteria
 these models read their source tables alone, which the completeness statements are about; with
@@ -317,7 +317,8 @@ extracted before it. Its certificate over every trace needs only the theory's la
 (`Exposure.headGraphSources_extendsOn_theoryNorm`). The frontend registers it next to the source
 of fresh names, the same way, for every protocol symbol of at least one argument at which the
 carrier is argument-wise but `pair` (Tamarin's `absMsgFacts`, which leaves out its implicit
-`pair`): the table with the positions each entry followed, checked by the kernel entry by entry,
+`pair`): the table with the positions each entry followed, checked by the kernel entry by entry
+(compiled code under `tamalean.check "native"`),
 after the source tables over every trace, and not under the criteria. A metavariable of an output
 that the analysis cannot follow back gives a case with that output and no equation.
 
@@ -356,7 +357,8 @@ system. Its counterpart here is a table of checked plans (`Engine/Proof/Sources/
 an entry is a plan run on the bare goal, and the open leaves are its cases. One theorem covers every
 entry at every use (`SourceEntry.covers`; over every trace `SourceEntry.covers_all`). An untrusted
 unfolding computes the table (`Engine/Search/SourceUnfold.lean`); `source_table` (for the
-criteria) and `source_table_all_traces` emit it with its certificate, which the kernel checks. The
+criteria) and `source_table_all_traces` emit it with its certificate, which the kernel checks
+(compiled code under `tamalean.check "native"`, nobody under `"none"`). The
 frontend registers each structural model's tables (`emitSourceTables`), and every tactic reads
 them. Every entry stays, certified; an entry outside the completeness scope (`SourceEntry.scopeB`)
 is marked in its documentation (`T.entry<k>`) and still used by the search.
@@ -1044,13 +1046,15 @@ plan; the order of source branches fixes the order of a plan's children. The pla
 expect concrete, reducible list or tree syntax, not an opaque definition.
 
 None of these is a soundness gap: an accepted plan is lifted to a kernel-checked proof. The option
-`tamalean.check` sets who checks the search's answer: `"kernel"` (default), `"native"` (compiled
-code, as `native_decide`, trusting the Lean compiler) or `"none"` (the goal is closed with `sorry`).
+`tamalean.check` sets who checks the search's answer and the checks of the tables that
+`source_table` and the front ends emit: `"kernel"` (default), `"native"` (compiled code, as
+`native_decide`, trusting the Lean compiler) or `"none"` (the goal, or the table's check, is closed
+with `sorry`).
 The modes measure each part of the work, with `tamalean.timePhases`. CI rejects `"native"` outside
 `Tamalean/Examples/Native/` and `"none"` outside the option's own test, and any declaration whose
 proof depends on `sorry`, or on the compiler outside that folder. The folder holds the option's
-examples on MinimalPSK and the WireGuard example, every proof of which compiled code checks: the
-kernel's check of `forward_secrecy`'s plan alone takes about an hour.
+examples on MinimalPSK and the WireGuard example, every proof and table of which compiled code
+checks: the kernel's check of `forward_secrecy`'s plan alone takes about an hour.
 
 ### 6.1 The completeness statements and their gaps
 

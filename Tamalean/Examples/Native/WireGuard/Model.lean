@@ -39,8 +39,16 @@ and refines the model's table by it, as Tamarin refines its precomputed sources;
 `Lemmas.lean` proves the other lemmas of the file over the refined table.  Compiled code checks
 the proofs of both files (`set_option tamalean.check "native"`), since the kernel's check of
 `forward_secrecy` alone takes about an hour, so the example is under `Tamalean/Examples/Native/`,
-the folder of every proof that rests on Lean's compiler; what this file emits the kernel checks.
+the folder of every proof that rests on Lean's compiler.  It checks the tables this file emits too
+(the option is set for the whole file): each entry's plan check in the source table and the table
+of premise goals (`WireGuard.registry_sourceTable.entry<k>_checks`, …), and the checks of the
+exposure tables (`WireGuard.registry_exposureTable_valid`, …), so their certificates rest on the
+compiler too.  The kernel checks the rest of what the file emits: the theory's laws, the rules'
+validity, the criteria, and the theorem below.
 -/
+
+-- the checks of the model's tables are made by compiled code (module documentation)
+set_option tamalean.check "native"
 
 @[expose] public section
 

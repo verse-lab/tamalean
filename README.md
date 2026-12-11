@@ -331,7 +331,11 @@ The option `tamalean.check` says who checks the plan or the trace that the searc
 | `"none"` | nothing checks them: the goal is closed with `sorry`, and Lean warns that the declaration uses `sorry` | nothing: it proves nothing |
 
 The option applies wherever a goal is closed by what the search found: `certify`,
-`certify_all_traces`, `certify_leaf`, and the steps that close a leaf by a search. A plan written
+`certify_all_traces`, `certify_leaf`, and the steps that close a leaf by a search. It applies too
+to the checks of the tables that untrusted code computes, which `source_table` and the front ends
+emit: each source table entry's plan, and a model's exposure tables. A table's statements are the
+same in every mode. The option is read where the command runs, so a `set_option` for the whole
+file, or `set_option … in` before the command, reaches the tables it emits. A plan written
 by hand (`check`) and a single step are checked by the kernel in every mode. The modes let one
 measure each part of the work: with `set_option tamalean.timePhases true`, `certify` logs the
 milliseconds of the search, of preparing the plan (dropping steps, encoding, rebuilding it as
@@ -392,7 +396,7 @@ and which completeness gaps remain.
 | NSLPK3, the Needham–Schroeder–Lowe public-key protocol, from Tamarin's manual (`nslpk3.spthy`) | `Tamalean/Test/Tactics/TraceInduction.lean`, `Tamalean/Test/Sources/RefinedEntryNonRedundant.lean` | the sources lemma `types` by `certify by_induction`, and `nonce_secrecy` by `certify` over the source table refined by `types` |
 | Signed Diffie–Hellman (`dh.spthy`), from the artifact of Arquint et al., *Sound Verification of Security Protocols: From Design to Interoperable Implementations* (IEEE S&P 2023) | `Tamalean/Examples/DH` | all seven lemmas of the file, modulo Tamarin's full Diffie–Hellman theory: the sources lemma by induction, then secrecy, agreement and forward secrecy by `certify`, and the exists-trace lemma by a trace `certify` builds |
 | LAK06, an RFID protocol over xor, from Tamarin's examples (`examples/csf18-xor/LAK06.spthy`) | `Tamalean/Examples/Xor` | its four lemmas, settled as Tamarin settles them: `helpingSecrecy` by `certify`; `executable` by a trace and `noninjectiveagreementREADER` false by an attack, both traces written by hand and checked by `witness`; `noninjectiveagreementTAG` by a proof by hand |
-| WireGuard's handshake and transport phase (`wireguard.spthy`), the Tamarin model from the same artifact as `dh.spthy` | `Tamalean/Examples/Native/WireGuard` (built separately) | the sources lemma and the two loop lemmas by `certify by_induction`, `first_message_exec`, the authentication lemmas `auth_resp` and `auth_init`, and `forward_secrecy`, ranked by the model's ported oracle; compiled code checks every proof (`tamalean.check "native"`), since the kernel's check of `forward_secrecy` alone takes about an hour |
+| WireGuard's handshake and transport phase (`wireguard.spthy`), the Tamarin model from the same artifact as `dh.spthy` | `Tamalean/Examples/Native/WireGuard` (built separately) | the sources lemma and the two loop lemmas by `certify by_induction`, `first_message_exec`, the authentication lemmas `auth_resp` and `auth_init`, and `forward_secrecy`, ranked by the model's ported oracle; compiled code checks every proof and the model's tables (`tamalean.check "native"`), since the kernel's check of `forward_secrecy` alone takes about an hour |
 
 The tests under `Tamalean/Test` hold many more small models, most of them `.spthy` files in
 `Tamalean/Test/Spthy/spthy`.
@@ -404,7 +408,7 @@ The tests under `Tamalean/Test` hold many more small models, most of them `.spth
 | `Tamalean/Engine/` | everything the search, the checker and the tactics run, compiled to native code: the syntax, the normalizers, the plan checker, the search, the tactics and the front ends |
 | `Tamalean/Core/` | what a theorem means and why the engine is right: the trace semantics modulo an equational theory, the bridges between the textbook attacker, the full attacker, every trace and the non-redundant traces, the soundness of the checker and of the sources, and the completeness statements |
 | `Tamalean/Theories/` | the certified equational theories: those of the builtins, Diffie–Hellman (`DHGroup`, on top of `DHMonoid`), xor (`Xor`) and multiset union (`Multiset`), and the commutative ring of exponents (`ExpRing`: `+`, `neg`, `zero`, `*`, `one`), which no builtin uses yet |
-| `Tamalean/Examples/` | the examples above; `Native/` holds every proof whose plan or trace compiled code checks (`tamalean.check "native"`): three on MinimalPSK, and the WireGuard example |
+| `Tamalean/Examples/` | the examples above; `Native/` holds every proof whose plan, trace or table compiled code checks (`tamalean.check "native"`): three proofs and a table on MinimalPSK, and the WireGuard example |
 | `Tamalean/Test/` | the tests, one folder per area (`Frontend`, `Spthy`, `Checker`, `Search`, `Tactics`, …) |
 | `scripts/` | the checks CI runs besides the build: every Lean file is built, the axiom check, and the comparison of the search's ranking with Tamarin's saved proofs |
 

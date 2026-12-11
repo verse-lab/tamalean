@@ -49,7 +49,10 @@ command rebuilds each entry as a literal term and emits:
 * `T.entry<k>_checks`, the plan checker's verdict `checkLeafPlan … = some leaves` on the literal
   start (the entry's seeds, if it has any, in front of its goal), plan and leaves, proved by
   reflexivity: the kernel evaluates the checker, and with it the reflected closer of every leaf
-  a test of the search closes, on the constraints the search names;
+  a test of the search closes, on the constraints the search names.  With
+  `set_option tamalean.check "native"` compiled code evaluates it instead, as it checks the plan
+  of a goal, and with `"none"` nobody does: the theorem is proved by `sorry`, and warns so
+  (`tableCheckProof`).  The statement is the same in every mode;
 * `T.entry<k>_closed<j>`, one theorem per closed leaf in Lean's context, one only a test of a
   theory with a table of variants or a group closes, which has no reflected closer: no valuation
   realizes it on a valid trace (one the criteria keep), proved in Lean's context as `certify`
@@ -130,13 +133,14 @@ public meta section
 
 /-- **Measurements**, off by default: with `set_option tamalean.sourceTableStats true`, the
 commands that emit a source table log, per entry, its cases, its closed leaves proved and those
-emitted open, the kernel's time for the plan check and the time of the closed leaves' proofs, and
-the command's total.  The kernel then checks every declaration before the next is made
-(`Elab.async` off inside the command), so the times include its checks of the leaves' theorems. -/
+emitted open, the time of the plan check (by the kernel, or as `tamalean.check` says) and the time
+of the closed leaves' proofs, and the command's total.  The kernel then checks every declaration
+before the next is made (`Elab.async` off inside the command), so the times include its checks of
+the leaves' theorems. -/
 register_option tamalean.sourceTableStats : Bool := {
   defValue := false
   descr := "`source_table` logs, per entry, its cases and closed leaves and the time of the \
-    kernel's plan check and of the closed leaves' proofs (measurements only)"
+    plan check and of the closed leaves' proofs (measurements only)"
 }
 
 /-- **The fuel of the search that drops a branch** when a table is computed
@@ -168,7 +172,8 @@ private unsafe def evalDataImpl (α : Type) [Inhabited α] (ty e : Expr) : MetaM
 
 /-- **The commands' bridge to the compiled search**: the value of `e`, of type `ty` (the expression
 of `α`), computed by the compiled code (`evalExpr`).  Untrusted: the commands only read the data
-it gives, and the kernel checks every declaration they make of it.  The one evaluator of this file:
+it gives, and every declaration they make of it is checked (`tamalean.check`: by the kernel unless
+the option says otherwise).  The one evaluator of this file:
 the table's entries (`evalTable`) and the cases of a table with seeds (`emitTableCases`). -/
 @[implemented_by evalDataImpl]
 private def evalData (α : Type) [Inhabited α] (_ty _e : Expr) : MetaM α :=
@@ -177,6 +182,28 @@ private def evalData (α : Type) [Inhabited α] (_ty _e : Expr) : MetaM α :=
 private def evalTable (e : Expr) : MetaM (Except String (List Search.EntryData)) := do
   evalData (Except String (List Search.EntryData))
     (← mkAppM ``Except #[mkConst ``String, ← mkAppM ``List #[mkConst ``Search.EntryData]]) e
+
+/-- **The proof of a table's check** `lhs = rhs`, a closed equation that evaluation decides, about
+data the unfolding computed (`what` names it), as the mode `tamalean.check` says (`mode`):
+reflexivity, which the kernel checks by evaluating `lhs` when the theorem is added (`"kernel"`);
+compiled code's evaluation of `decide (lhs = rhs)`, with `lhs` cut into compiled definitions of
+bounded depth first, as for the plan of a goal (`cutDeep`, `nativeTrue`; `"native"`); or a labeled
+`sorry`, so that the theorem warns that it uses `sorry` (`"none"`).  The auxiliary definitions and
+the axiom are named after the theorem `thm`. -/
+private def tableCheckProof (mode : CheckMode) (thm : Name) (what : String) (lhs rhs : Expr) :
+    MetaM Expr := withDeclNameForAuxNaming thm do
+  match mode with
+  | .kernel => mkEqRefl rhs
+  | .native =>
+      let (lhs, _) ← cutDeep lhs
+      mkAppM ``of_decide_eq_true #[← nativeTrue what (← mkDecide (← mkEq lhs rhs))]
+  | .unchecked => mkLabeledSorry (← mkEq lhs rhs) (synthetic := false) (unique := true)
+
+/-- Who checks a table's checks in the mode `mode`, for the measurements. -/
+private def checkerText : CheckMode → String
+  | .kernel => "the kernel"
+  | .native => "compiled code"
+  | .unchecked => "nobody"
 
 /-- What the commands know of the registry a table is for: the signature, the registry, what the
 kernel checks a plan with (`CheckerArgs`), the criteria the table is certified over (`none`: over
@@ -244,7 +271,8 @@ private structure EntryStats where
   /-- The leaves emitted open, each with its position among the entry's leaves and the test that
   judged it closed. -/
   opened : List (Nat × String)
-  kernelMs : Nat
+  /-- The time of the check of the plan, by whoever `tamalean.check` says. -/
+  checkMs : Nat
   leavesMs : Nat
   /-- Whether the kernel decided the entry is in the scope (`SourceEntry.scopeB`). -/
   inScope : Bool := true
@@ -252,10 +280,11 @@ private structure EntryStats where
 /-- **Emit one entry** `d` of a table as `name` (`T.entry<k>`), with its certificate
 `name_checked`: the closed leaves first, each a theorem `name_closed<j>` or, where Lean's
 automation does not close it, emitted open; then the entry, the plan checker's verdict on it from
-its seeds and its goal (`name_checks`, which the kernel evaluates), and the certificate from
-these.  `seedsHold` has, for each seed of the entry in its order, a proof that it holds on every
-valid trace of the certificate's set, under every valuation (`SourceEntry.CheckedOn.seedsHold`):
-the theorem of the lemma seeded (`ReusableLemma.seeded_holds`). -/
+its seeds and its goal (`name_checks`, which the kernel evaluates, or compiled code, or nobody, as
+`tamalean.check` says: `tableCheckProof`), and the certificate from these.  `seedsHold` has, for
+each seed of the entry in its order, a proof that it holds on every valid trace of the
+certificate's set, under every valuation (`SourceEntry.CheckedOn.seedsHold`): the theorem of the
+lemma seeded (`ReusableLemma.seeded_holds`). -/
 private def emitEntry (T : TableArgs) (sc : SymCtx) (cache : Leaf.Cache) (name : Name)
     (d : Search.EntryData) (seedsHold : Array Expr := #[]) : TermElabM EntryStats := do
   let sig := T.sig
@@ -307,20 +336,22 @@ private def emitEntry (T : TableArgs) (sc : SymCtx) (cache : Leaf.Cache) (name :
     value := mkAppN (mkConst ``SourceEntry.mk) #[sig, goalE, planE, leavesE, guardE, seedsE]
     hints := .abbrev, safety := .safe })
   let entry := mkConst name
-  -- the plan checker's verdict, on the literal start, plan and leaves: the kernel evaluates it
+  -- the plan checker's verdict, on the literal start, plan and leaves: the kernel evaluates it, or
+  -- compiled code, or nobody, as `tamalean.check` says
   let lhs := mkAppN (mkConst ``checkLeafPlan) #[sig, T.registry, T.A.E, T.A.D, startE, planE]
   let rhs := mkApp2 (mkConst ``Option.some [0]) (mkApp (mkConst ``List [0]) ctxTy)
     (listE ctxTy (leaves.toList.map (·.1)))
   let checks := suffixed "_checks"
+  let mode ← checkMode
   let t₂ ← IO.monoMsNow
   try
-    withOptions (fun o => Elab.async.set (maxHeartbeats.set o 0) false) <|
-      addDecl (.thmDecl { name := checks, levelParams := [], type := ← mkEq lhs rhs
-                          value := ← mkEqRefl rhs })
+    withOptions (fun o => Elab.async.set (maxHeartbeats.set o 0) false) do
+      let value ← tableCheckProof mode checks s!"the plan of the entry of {d.text}" lhs rhs
+      addDecl (.thmDecl { name := checks, levelParams := [], type := ← mkEq lhs rhs, value })
   catch e =>
-    throwError "source_table: the kernel does not confirm the plan of the entry of {d.text} \
-      (`checkLeafPlan` does not return the leaves the unfolding gives); this is a bug of the \
-      unfolding\n{e.toMessageData}"
+    throwError "source_table: {checkerText mode} does not confirm the plan of the entry of \
+      {d.text} (`checkLeafPlan` does not return the leaves the unfolding gives); this is a bug of \
+      the unfolding\n{e.toMessageData}"
   let t₃ ← IO.monoMsNow
   -- the certificate
   let certName := `Tamalean.Core.Refutation.Checker.SourceEntry.CheckedOn
@@ -356,7 +387,7 @@ private def emitEntry (T : TableArgs) (sc : SymCtx) (cache : Leaf.Cache) (name :
   return { text := d.text, nodes := d.nodes
            cases := (leaves.filter (!·.2)).size - opened.size
            proved := closedThms.size, opened := opened.toList
-           kernelMs := t₃ - t₂, leavesMs := t₁ - t₀ }
+           checkMs := t₃ - t₂, leavesMs := t₁ - t₀ }
 
 /-- Whether the commands make a table for `registry`: its theory is a destructor layer over free
 constructors, or one with ground equations (`GTheory.structuralOrGroundLayerB`, evaluated by the
@@ -478,8 +509,9 @@ private def theoremLemmas (theorems : Array Syntax) (registry? : Option Expr)
 /-- **The cases of a table with seeds, written out**: for the table `T` of `registry`, where an
 entry has seeds, `T_cases`, the list of its entries' cases (`SourceEntry.cases`) as literal
 contexts, and `T_cases_eq : T.map SourceEntry.cases = T_cases`, which the kernel checks by
-evaluation, once.  An entry with seeds computes its cases from its leaves (`SourceEntry.unseed`),
-and the kernel would compute them again in every declaration that reads the table's graph
+evaluation, once, or compiled code, or nobody, as `tamalean.check` says (`tableCheckProof`).  An
+entry with seeds computes its cases from its leaves (`SourceEntry.unseed`), and the kernel would
+compute them again in every declaration that reads the table's graph
 sources: on WireGuard, every piece of the plans of `auth_resp` and `auth_init`.  The registered
 sources read the literal instead (`SourceEntry.graphSourcesWith`).  `none` for a table without
 seeds, whose cases are its open leaves as they are, or where a case does not encode
@@ -510,9 +542,11 @@ private def emitTableCases (registry T : Name) : CommandElabM (Option (Name × N
       hints := .abbrev, safety := .safe })
     let tcEq := T.appendAfter "_cases_eq"
     let lhs ← mkAppM ``List.map #[mkApp (mkConst ``SourceEntry.cases) sig, tE]
-    withOptions (fun o => Elab.async.set o false) <|
+    withOptions (fun o => Elab.async.set o false) do
+      let value ← tableCheckProof (← checkMode) tcEq "the cases of the table's entries" lhs
+        (mkConst tc)
       addDecl (.thmDecl { name := tcEq, levelParams := [], type := ← mkEq lhs (mkConst tc)
-                          value := ← mkEqRefl (mkConst tc) })
+                          value })
     return some (tc, tcEq)
 
 /-- **Register a table as the model's sources** for the traces its criteria keep, which `certify`,
@@ -748,17 +782,18 @@ def sourceTableCore (name? : Option Name) (registryStx? : Option Syntax) (overEv
       closed by `omega` and `grind` (with the translation lemmas `tamalean_leaf`); they are \
       emitted open, as cases of their entries:\n{"\n".intercalate opened}"
   if tamalean.sourceTableStats.get (← getOptions) then
+    let checker := checkerText (← liftCoreM checkMode)
     let lines := stats.toList.map fun s =>
       s!"  {s.text}: plan of {s.nodes} nodes, {Search.plural s.cases "case" "cases"}, \
         {s.proved} closed leaves proved in {s.leavesMs} ms, {s.opened.length} emitted open, \
-        plan checked by the kernel in {s.kernelMs} ms" ++
+        plan checked by {checker} in {s.checkMs} ms" ++
         (if s.inScope then "" else ", outside the scope")
     let sum := fun (f : EntryStats → Nat) => stats.foldl (fun n s => n + f s) 0
     logInfo m!"source_table: {Search.plural stats.size "entry" "entries"}, \
       {sum (·.cases)} cases, {sum (·.proved)} closed leaves proved, \
       {sum (·.opened.length)} emitted open, over \
       {if overEveryTrace then "every trace" else "non-redundant traces"}; the unfolding \
-      {unfoldMs} ms, the kernel's plan checks {sum (·.kernelMs)} ms, the closed leaves \
+      {unfoldMs} ms, the plan checks by {checker} {sum (·.checkMs)} ms, the closed leaves \
       {sum (·.leavesMs)} ms, the command {t₁ - t₀} ms\n{"\n".intercalate lines}"
   if register then
     if let some r := registryName? then registerTable r name overEveryTrace
@@ -767,9 +802,10 @@ def sourceTableCore (name? : Option Name) (registryStx? : Option Syntax) (overEv
 criteria and emit it as `T`, a list of entries `T.entry<k>` (`SourceEntry`), with the certificate
 of each entry over the traces the criteria keep (`T.entry<k>_checked`, `T.checked`): the kernel
 evaluates the plan checker on each entry's plan, with the reflected closer of each leaf the
-search judged closed, and a leaf only a test of a theory closes is a theorem proved in Lean's
-context, or, where Lean's automation does not close it, emitted open and reported.  The table keeps
-every entry, and marks one outside the completeness statements' scope in its documentation.
+search judged closed (or compiled code, or nobody, as `tamalean.check` says), and a leaf only a
+test of a theory closes is a theorem proved in Lean's context, or, where Lean's automation does
+not close it, emitted open and reported.  The table keeps every entry, and marks one outside the
+completeness statements' scope in its documentation.
 
 `source_table T for registry goals [q₁, …] with [thm₁, …] fuel n` — the table of the goals
 `KU(q₁)`, … alone (`Search.patternGoal`: the goal of a fresh name for a metavariable), each
@@ -809,7 +845,8 @@ theorem secrecy : Lemmas.secrecy := by certify   -- reads the refined table
 * the whole table (`Search.tableGoals`) is computed with the model's criteria, every entry starting
   from its goal with the lemmas seeded in front, in the order listed (`SourceEntry.seeds`), its
   partial deconstructions refined by their instances (`Search.refineMove?`,
-  `Search.unfoldRefinedTableData`), and checked by the kernel on this line, its certificate citing
+  `Search.unfoldRefinedTableData`), and checked on this line (by the kernel, unless
+  `tamalean.check` says otherwise), its certificate citing
   each theorem (`ReusableLemma.seeded_holds`, `ReusableLemma.seeded_holdsOn`);
 * the table is `<registry>_refinedTable` (`Dh.registry_refinedTable`), or `T` with
   `source_table T with [...]`, and every entry is kept, those outside the completeness statements'

@@ -2,8 +2,10 @@ module
 
 public import Tamalean.Examples.Minimal.Properties
 public import Tamalean.Engine.Tactics.RefutationInteractive
+public import Tamalean.Engine.Tactics.SourceTables
 meta import Tamalean.Examples.Minimal.Properties
 meta import Tamalean.Engine.Tactics.RefutationInteractive
+meta import Tamalean.Engine.Tactics.SourceTables
 
 /-!
 # `tamalean.check` — who checks the search's answer
@@ -12,12 +14,15 @@ meta import Tamalean.Engine.Tactics.RefutationInteractive
 it (`certify`, `certify_all_traces`, `certify_leaf`, and the plans of `close_suffix`, `saturate`,
 `refute`, `chase` and `rclose`): `"kernel"`, the default; `"native"`, compiled code, as
 `native_decide` does, the plan not settled, so the proof relies on the Lean compiler; `"none"`,
-nobody: the goal is closed with `sorry`, so the declaration warns that it uses `sorry`.
+nobody: the goal is closed with `sorry`, so the declaration warns that it uses `sorry`.  The
+option also says who checks the tables that `source_table` and the front ends emit, with the same
+three meanings: the kernel, compiled code, or nobody, where each of the table's checks is proved by
+`sorry` and warns so.
 
-The theorems that use `"native"` are in `Tamalean/Examples/Native/`, whose declarations alone may
-depend on the axioms it adds (`scripts/guards/AxiomGate.lean`).  This is the one file that sets
-the option to `"none"` (CI rejects it elsewhere), and only in `example`s, so no theorem depends on
-`sorry`.
+The theorems and tables that use `"native"` are in `Tamalean/Examples/Native/`, whose declarations
+alone may depend on the axioms it adds (`scripts/guards/AxiomGate.lean`).  This is the one file
+that sets the option to `"none"` (CI rejects it elsewhere), and only in `example`s and in a table
+whose declarations are dropped after the line, so no declaration depends on `sorry`.
 -/
 
 public section
@@ -70,6 +75,21 @@ example :
     ModuloTheory.Sat registry.withDestructorConstructions
       (.exT ⟨0⟩ (.action (.ProtoAction .Finish []) ⟨0⟩)) := by
   certify
+
+/-! ## `"none"` for a table
+
+The table of one goal, `KU(h(?0))`, made in `"none"`: the check of its one entry's plan
+(`hTable.entry0_checks`) is proved by `sorry`, and warns so.  The line runs in an environment that
+is dropped after it, so no declaration of the file depends on `sorry`. -/
+
+/--
+warning: declaration uses `sorry`
+-/
+#guard_msgs in
+run_cmd Lean.withoutModifyingEnv do
+  Lean.Elab.Command.elabCommand (← `(command|
+    set_option tamalean.check "none" in
+    source_table hTable for registry goals [.func .h [.metaVar ⟨0⟩]]))
 
 /-! ## Any other value -/
 

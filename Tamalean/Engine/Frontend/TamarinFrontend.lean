@@ -12,6 +12,7 @@ public import Tamalean.Engine.Theory.DestructorConservative
 public import Tamalean.Engine.Syntax.EnumDecEq
 public import Tamalean.Engine.Proof.Invariants.TheoryExposure
 public import Tamalean.Engine.Tactics.RegistryRecord
+public import Tamalean.Engine.Tactics.CheckMode
 public meta import Tamalean.Engine.Normalized.Registry
 public meta import Tamalean.Engine.Syntax.Attacker
 public meta import Tamalean.Engine.Normalized.ModuloTheory
@@ -23,6 +24,7 @@ public meta import Tamalean.Engine.Normalized.DestructorFree
 public meta import Tamalean.Engine.Theory.DestructorConservative
 public meta import Tamalean.Engine.Proof.Invariants.TheoryExposure
 public meta import Tamalean.Engine.Tactics.RegistryRecord
+public meta import Tamalean.Engine.Tactics.CheckMode
 
 /-!
 # Embedded Tamarin frontend: `tamarin_theory … end`
@@ -2089,6 +2091,24 @@ def pairsOf : List String → List (String × String)
   | a :: b :: rest => (a, b) :: pairsOf rest
   | _ => []
 
+/-- **The proof of a table's check** `check = true`, as the source of a term, for the theorem `thm`
+that cites it, as `tamalean.check` says: `kernel`, by default `by decide +kernel`, which the
+kernel checks by evaluation (`"kernel"`, the default); the axiom that compiled code's evaluation of
+`check` adds, named after `thm` (`nativeTrue`, `"native"`); or `sorry`, so that `thm` warns that it
+uses `sorry` (`"none"`).  `check` is the source of a closed Boolean: the check of a table that the
+compiled analysis computed. -/
+def tableCheckSrc (thm check : String) (kernel := "(by decide +kernel)") :
+    CommandElabM String := do
+  match ← liftCoreM Refutation.Interactive.checkMode with
+  | .kernel => return kernel
+  | .unchecked => return "sorry"
+  | .native => liftTermElabM do
+      let b ← elabGenerated check
+      let ax ← withDeclNameForAuxNaming ((← getCurrNamespace) ++ thm.toName)
+        (Refutation.Interactive.nativeTrue s!"the check of `{thm}`" b)
+      -- the axiom is private to the module; the proof that cites it is elaborated there
+      return s!"_root_.{privateToUserName ax.constName!}"
+
 /-- **A model's exposure table, emitted as data with its check.**  The compiled code runs the
 analysis once (`call`: `Exposure.exposureAnalysis` of `analysis`, its arguments
 `argw opn unions rules`, for the table of names, or `Exposure.headAnalysis` for the table of
@@ -2097,8 +2117,9 @@ positions each entry's analysis followed, `<registry>_<kind>Followed`, both as u
 the theorem that the table is the analysis's, `<registry>_<kind>Table_valid`
 (`Exposure.TableValid`).  The
 kernel checks it entry by entry at the given positions (`Exposure.tableValidAt`, by
-`decide +kernel`): the cover check passes with them followed, which needs them closed, and the
-entry's sites are the terminal ones.  It does not compute the positions again: they are a
+`decide +kernel`), or compiled code, or nobody, as `tamalean.check` says (`tableCheckSrc`): the
+cover check passes with them followed, which needs them closed, and the entry's sites are the
+terminal ones.  It does not compute the positions again: they are a
 greatest fixpoint, which the compiled code computes by iteration, and the proofs need them closed
 only.  On WireGuard's model that is the difference between about 8 s of kernel time and about 1 s.
 
@@ -2125,9 +2146,12 @@ def emitExposureTable (registry analysis : String) (call : Option String := none
     ",\n   ".intercalate (entries.map (·.1)) ++ "]")
   emitCmd (s!"def {followed} : List (List (protocolSig.FactSym × Nat)) :=\n  [" ++
     ",\n   ".intercalate (entries.map (·.2)) ++ "]")
+  let valid := s!"{ns}.tableValidAt {analysis} {table} {followed}"
+  let check? ← try some <$> tableCheckSrc s!"{table}_valid" valid catch _ => pure none
+  let some check := check? | return none
   unless ← tryEmitCmd (s!"set_option Elab.async false in\n" ++
       s!"theorem {table}_valid : {ns}.TableValid {analysis} {table} :=\n" ++
-      s!"  {ns}.TableValid.of_tableValidAt (Ps := {followed}) (by decide +kernel)") do
+      s!"  {ns}.TableValid.of_tableValidAt (Ps := {followed}) {check}") do
     return none
   return some table
 
@@ -2174,8 +2198,8 @@ analysis reads as argument-wise, `<registry>_exposureArgwise` (`Exposure.groundA
 carrier's, and the head of a ground equation that the table closes), that the carrier fixes
 constants, and the two checks of the registry's fresh names.  The table is the analysis's result,
 computed with the compiled code and emitted as data with the positions it followed, which the
-kernel checks in `<registry>_exposureTable_valid` (`emitExposureTable`), so the data is
-untrusted.  The graph source needs one more
+kernel checks in `<registry>_exposureTable_valid` (`emitExposureTable`; or compiled code, or
+nobody, as `tamalean.check` says), so the data is untrusted.  The graph source needs one more
 theorem, that the carrier collapses no constructor to a name (`GTheory.FreshSafeOnConstructors`),
 so that the step that logs a name's `KU` is a `coerce`; its instance has priority `mid`, and its
 certificate is the `CertifiedGraphSources` instance, by `Exposure.graphSource_extendsOn`.
@@ -2256,7 +2280,8 @@ attacker.  Its open table is `theoryOpen` of the theory `base` and the model's l
 Each table is the analysis's result, computed with the compiled code and emitted as data with the
 positions it followed, which the kernel checks in `<registry>_<kind>Table_valid`
 (`emitExposureTable`), so the data is untrusted; that the table of symbols lists only symbols at
-which the carrier is argument-wise is checked by `decide` (`<registry>_headTable_argwise`).  The
+which the carrier is argument-wise is checked by `decide` (`<registry>_headTable_argwise`).  Under
+`tamalean.check "native"` compiled code makes both checks, and under `"none"` nobody does.  The
 sources are certified over every trace from the theory's layer-atom law `law` alone
 (`Exposure.graphSource_extendsOn_theoryNorm`, `Exposure.headGraphSources_extendsOn_theoryNorm`):
 their cases include the constructions of the symbols at which the carrier can collapse an
@@ -2305,10 +2330,12 @@ def emitTheoryExposureSource (registry base law layer : String) :
       (call := s!"{ns}.headAnalysis {argw} {opn} [] {registry}.rules ({keep})") (kind := "head")
   then
     let sources := s!"{registry}_headSources"
+    let argwise := s!"{ns}.headsArgwiseB (Tamalean.Core.destrOpaque ({base}) {layer}) {heads}"
+    let check? ← try some <$> tableCheckSrc s!"{heads}_argwise" argwise (kernel := "by decide")
+      catch _ => pure none
+    let some check := check? | return parts
     if ← tryEmitCmd (s!"set_option Elab.async false in\n" ++
-        s!"theorem {heads}_argwise : " ++
-        s!"{ns}.headsArgwiseB (Tamalean.Core.destrOpaque ({base}) {layer}) {heads} = true := " ++
-        "by decide") then
+        s!"theorem {heads}_argwise : {argwise} = true := {check}") then
       emitCmd (s!"def {sources} : List ({ck}.GraphSource protocolSig) :=\n" ++
         s!"  {ns}.theoryHeadSources {registry} ({base}) {layer} {heads}")
       if ← tryEmitCmd (s!"set_option Elab.async false in\n" ++

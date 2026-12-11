@@ -2,8 +2,10 @@ module
 
 public import Tamalean.Examples.Minimal.Properties
 public import Tamalean.Engine.Tactics.RefutationInteractive
+public import Tamalean.Engine.Tactics.SourceTables
 meta import Tamalean.Examples.Minimal.Properties
 meta import Tamalean.Engine.Tactics.RefutationInteractive
+meta import Tamalean.Engine.Tactics.SourceTables
 
 /-!
 # Proofs checked by compiled code (`tamalean.check "native"`)
@@ -17,10 +19,11 @@ this folder, and no others, depend on such axioms (`scripts/guards/AxiomGate.lea
 rejects the option elsewhere.
 
 This file exercises the option on MinimalPSK: a plan `certify` finds, the closing plan of a step
-tactic, and the trace of an exists-trace lemma.  It is in the library `Tamalean.Examples.Native`,
-which `lake build` builds, so every pull request does.  The folder's other proofs are the WireGuard
-example's (`WireGuard/`), all of which compiled code checks: a library of its own,
-`Tamalean.Examples.Native.WireGuard`, which only the nightly build builds.
+tactic, the trace of an exists-trace lemma, and the checks of a source table.  It is in the
+library `Tamalean.Examples.Native`, which `lake build` builds, so every pull request does.  The
+folder's other proofs are the WireGuard example's (`WireGuard/`), all of which compiled code
+checks: a library of its own, `Tamalean.Examples.Native.WireGuard`, which only the nightly build
+builds.
 -/
 
 public section
@@ -53,5 +56,18 @@ theorem finishReachable :
     ModuloTheory.Sat registry.withDestructorConstructions
       (.exT ⟨0⟩ (.action (.ProtoAction .Finish []) ⟨0⟩)) := by
   certify
+
+/-! **A source table checked by compiled code**: the table of one goal, `KU(h(?0))`, whose entry's
+plan check (`hTable.entry0_checks`) compiled code makes, so the table's certificate rests on the
+axiom it adds.  The statements are those the kernel mode makes. -/
+
+set_option tamalean.check "native" in
+source_table hTable for registry goals [.func .h [.metaVar ⟨0⟩]]
+
+/-- The certificate of each entry of the table, over the traces the criteria keep. -/
+example : ∀ e ∈ hTable, e.CheckedOn registry
+    (HasRedundancyCriteria.criteria (registry := registry)).checkerData
+    (HasRedundancyCriteria.criteria (registry := registry)).NonRedundant :=
+  hTable.checked
 
 end Tamalean.Examples.Native.Minimal

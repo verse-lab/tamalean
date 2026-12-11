@@ -101,6 +101,7 @@ public import Tamalean.Engine.Syntax.Rule
 public import Tamalean.Engine.Syntax.Shape
 public import Tamalean.Engine.Syntax.Signature
 public import Tamalean.Engine.Syntax.Term
+public import Tamalean.Engine.Tactics.CheckMode
 public import Tamalean.Engine.Tactics.LeafAutomation
 public import Tamalean.Engine.Tactics.RefutationInteractive
 public import Tamalean.Engine.Tactics.SearchCompiled

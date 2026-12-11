@@ -33,6 +33,7 @@ public import Tamalean.Core.NonRedundant.RestrictedReuse
 import all Tamalean.Engine.Frontend.DSL
 import all Tamalean.Engine.Frontend.TamarinFile
 import all Tamalean.Engine.Frontend.TamarinFrontend
+import all Tamalean.Engine.Tactics.CheckMode
 import all Tamalean.Engine.Tactics.LeafAutomation
 import all Tamalean.Engine.Tactics.RefutationInteractive
 import all Tamalean.Engine.Tactics.RefutationTactic
