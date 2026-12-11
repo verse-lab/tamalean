@@ -2265,8 +2265,10 @@ table that the arguments do not prune names something new or asks an equation th
   case that needs `~1` to be `one` is pruned and every other case names something new, nor
   `exp(?0, ?1·?2) = exp('g', ~2)`, where the case whose exponent is `one` names nothing new
   (`variantCaseNews`) but asks `?1·?2 = one`, which the leaf lacks
-  (`progresses_variantClosedArg`); still where the leaf has `?1·?2 = one` already, and a side the
-  path split already.
+  (`progresses_variantClosedArg`), nor where the leaf has `?1·?2 = one` already, which then fails
+  and is smaller (`VariantSideKept`, `variantSideKept_of_left`: the pattern `one` is a constant in
+  open normal form); still where such a pattern is no constant in open normal form, which no table
+  of DH or WireGuard has, and a side the path split already.
 * **`occurs`**: the equation of a metavariable with a term at a head in `B` that has the
   metavariable inside, not below argument-wise heads and applications the leaf marks irreducible
   only, so the occurs check does not close it; no longer `?0 = exp('g', ?0)` with
@@ -2275,7 +2277,9 @@ table that the arguments do not prune names something new or asks an equation th
   `?0 = ?0·?0`, which it solves for `?0`, nor `?0 = inv(?0)` with `?0` unsorted, whose root
   `?0 = one` is a move, nor two applications as above where the leaf fails no smaller
   equation.  The split of the term by its variants is no move (`VariantSideLeft`): no longer
-  `?0 = exp(?0, ?1)` with the application unmarked, each of whose cases names something new. -/
+  `?0 = exp(?0, ?1)` with the application unmarked, each of whose cases names something new;
+  still a case whose equations the leaf has already, as the proof does not answer a smaller
+  equation first here. -/
 inductive BaseEquation (registry : GRuleRegistry Sig) (B : Sig.FunSym → Bool) (l : OpenLeaf Sig) :
     Prop where
   | step (p q : Sig.GTermPattern) : Constraint.eqTerm p q ∈ readCtx l.ctx →
@@ -2287,7 +2291,7 @@ inductive BaseEquation (registry : GRuleRegistry Sig) (B : Sig.FunSym → Bool) 
       (∃ f as, (p = .func f as ∨ q = .func f as) ∧ B f = true) →
       ¬ MarkedSide registry l.ctx p q → ¬ MarkedSide registry l.ctx q p →
       GroupLeft registry l.ctx l.memo p q → ¬ SmallerFails registry l.ctx p q →
-      VariantSideLeft registry l.ctx l.memo p q → VariantSideLeft registry l.ctx l.memo q p →
+      VariantSideKept registry l.ctx l.memo p q → VariantSideKept registry l.ctx l.memo q p →
       BaseEquation registry B l
   | occurs (m : TermMetaId) (R : Sig.GTermPattern) :
       (Constraint.eqTerm (.metaVar m) R ∈ readCtx l.ctx ∨
@@ -2351,7 +2355,10 @@ left.  Each case is one of these failing:
   marked, and `exp(?0, ?1·?2) = exp('g', ~2)`, whose case with the exponent `one` asks
   `?1·?2 = one`).  What stays at `exp`: an application the leaf marks irreducible against a side
   `MarkedSide` does not read, a side the path split already, and a case that names nothing new
-  and whose equations the leaf has already (`exp(?0, ?1·?2)` with `?1·?2 = one` in the leaf).
+  and whose equations the leaf has already: at an occurs check (`?0 = exp(?0, ?1·?2)` with
+  `?1·?2 = one` in the leaf), and elsewhere only at a pattern that is no constant in open normal
+  form (`VariantSideKept`; not `exp(?0, ?1·?2) = exp('g', ~2)` with `?1·?2 = one` in the leaf,
+  where that equation fails and is smaller).
   What stays at a group's heads: no unsorted metavariable of coefficient `±1`, no linear move,
   counts that do not refute the equation; two atoms that the path split already and the leaf
   neither equates nor keeps apart; and at an occurs check, two applications as above where the
@@ -2485,7 +2492,8 @@ structure CarrierGaps (registry : GRuleRegistry Sig) : Prop where
     `exp(?0, ~1) = exp('g', ~2)`, neither marked, and `exp(?0, ?1·?2) = exp('g', ~2)`, whose
     case with the exponent `one` asks `?1·?2 = one`); still where the path split two atoms or the
     side already, and at a case of the table that names nothing new and whose equations the leaf
-    has already (`exp(?0, ?1·?2)` with `?1·?2 = one` in the leaf); a carrier whose
+    has already, at an occurs check or at a pattern that is no constant in open normal form
+    (`VariantSideKept`); a carrier whose
     normalization makes a pattern without destructors larger has no description, and every
     equation is here;
   * `ground`: a case the moves and closers at the ground heads leave (`GroundResidual`): a side
@@ -2509,10 +2517,11 @@ structure CarrierGaps (registry : GRuleRegistry Sig) : Prop where
   Over a carrier argument-wise at every constructor the field is proved
   (`movesAt_equation_of_argwise`).  Discharged by progress at Diffie–Hellman's heads (the split
   of an exponentiation at a case of its table that names nothing new and whose equations the
-  leaf has, the splits of two atoms of a group equation that are applications), the linear moves
-  in a group that is not torsion-free or where a coefficient does not divide another, a path
-  invariant for the splits at the ground heads with the occurs check below the heads the leaf
-  does not mark irreducible, and the moves at the residual cases of the normal-form conditions. -/
+  leaf has, at an occurs check, the splits of two atoms of a group equation that are
+  applications), the linear moves in a group that is not torsion-free or where a coefficient does
+  not divide another, a path invariant for the splits at the ground heads with the occurs check
+  below the heads the leaf does not mark irreducible, and the moves at the residual cases of the
+  normal-form conditions. -/
   equation : ∀ {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {ctx₀ : Ctx Sig}
     {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
     {F : DeductionOrder.FreshRequirements registry R.deduction.deduction},
@@ -8543,7 +8552,12 @@ theorem equation_residual {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
         hne' hpr
       have hvq := variantSideLeft_of_noMove hm ho.invariant.shape ho.reachable.bounds (.inr hp)
         (by rw [equated_comm]; exact hne') hqr
-      exact (hnb (BaseEquation.step p q hp hne' hpr hqr hcs hc hB hmp hmq hgl hsm hvp hvq)).elim)
+      -- where the leaf has the equation a case asks of an argument and a constant, it fails and is
+      -- smaller
+      have hkp := variantSideKept_of_left hG.size ho.invariant.shape hnorm (.inl hp) hpr hsm hvp
+      have hkq := variantSideKept_of_left hG.size ho.invariant.shape hnorm (.inr hp) hqr
+        (fun ⟨a', b', h₁, h₂, h₃⟩ => hsm ⟨a', b', h₁, h₂, by omega⟩) hvq
+      exact (hnb (BaseEquation.step p q hp hne' hpr hqr hcs hc hB hmp hmq hgl hsm hkp hkq)).elim)
     (fun m R hin heq hmr hRr hne' _ hB => by
       -- the occurs check that looks inside the applications the leaf marks irreducible
       cases hc : occursPairIn registry.theory.argwise
