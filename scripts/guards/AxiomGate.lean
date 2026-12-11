@@ -26,11 +26,11 @@ some of the axioms a walk finds (`propext` for some declarations, which is no di
 axiom).
 
 Without arguments, it imports every module that `lake build` (the `defaultTargets` of
-`lakefile.toml`, by root module in `libRoots`) and `lake test` (every module under
-`Tamalean/Test/`) build.  That every Lean file under `Tamalean/` is among them is checked before
-the build (`check-orphan-modules`), but the WireGuard example's, a library of its own that only
-the nightly build builds.  The nightly build runs the gate on it by naming the library's root
-module, after building it:
+`lakefile.toml`, by root module in `libRoots`; the gate fails when that leaves one out) and
+`lake test` (every module under `Tamalean/Test/`) build.  That every Lean file under `Tamalean/`
+is among them is checked before the build (`check-orphan-modules`), but the WireGuard example's,
+a library of its own that only the nightly build builds.  The nightly build runs the gate on it
+by naming the library's root module, after building it:
 
     lake env lean --run scripts/guards/AxiomGate.lean Tamalean.Examples.Native.WireGuard
 
@@ -47,10 +47,19 @@ open Lean System
 namespace TamaleanGuards.AxiomGate
 
 /-- The root modules of the libraries `lake build` builds (`defaultTargets` in
-`lakefile.toml`). -/
+`lakefile.toml`; `main` checks that none is left out). -/
 def libRoots : Array Name :=
   #[`Tamalean.Engine, `Tamalean.Core, `Tamalean.Theories, `Tamalean.Examples.Minimal,
-    `Tamalean.Examples.DH, `Tamalean.Examples.Xor, `Tamalean.Examples.Native]
+    `Tamalean.Examples.DH, `Tamalean.Examples.Xor, `Tamalean.Examples.DHModule,
+    `Tamalean.Examples.Native]
+
+/-- The `defaultTargets` of `lakefile.toml`: the quoted names from the line that starts with
+`defaultTargets` to the first `]`.  A library is named after its root module. -/
+def defaultTargets : IO (Array Name) := do
+  let lines := (← IO.FS.readFile "lakefile.toml").splitOn "\n"
+  let rest := "\n".intercalate (lines.dropWhile (!·.startsWith "defaultTargets"))
+  let list := (rest.splitOn "]")[0]!
+  return ((list.splitOn "\"").toArray.zipIdx.filter (·.2 % 2 == 1)).map (·.1.toName)
 
 /-- The test library's modules (`globs = ["Tamalean.Test.*"]`): `Tamalean.Test` and all below
 it. -/
@@ -182,6 +191,13 @@ which neither `lake build` nor `lake test` builds.  The rule is the same. -/
 def main (args : List String) : IO UInt32 := do
   let start ← IO.monoMsNow
   initSearchPath (← findSysroot)
+  if args.isEmpty then
+    let targets ← defaultTargets
+    let missing := targets.filter (!libRoots.contains ·)
+    if targets.isEmpty || !missing.isEmpty then
+      IO.println s!"axiom gate: libRoots must name every default target of lakefile.toml; \
+        it leaves out {if targets.isEmpty then "all (none found)" else toString missing}"
+      return 1
   let roots ← if args.isEmpty then
       pure (libRoots ++ (← modulesUnder "Tamalean").filter isTestModule)
     else pure (args.toArray.map String.toName)
