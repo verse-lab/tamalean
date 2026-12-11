@@ -95,6 +95,7 @@ and examples in [§6.1](#61-the-completeness-statements-and-their-gaps):
    - [6.2 Universals that bind a variable below a product in their guards](#62-universals-that-bind-a-variable-below-a-product-in-their-guards)
 7. [Term theory and rewrite semantics](#7-term-theory-and-rewrite-semantics)
    - [7.1 Well-formedness of a step's valuation is not enforced](#71-well-formedness-of-a-steps-valuation-is-not-enforced)
+   - [7.2 The exponent ring and the module against prime-order groups](#72-the-exponent-ring-and-the-module-against-prime-order-groups)
 8. [Lemmas that mention `KU`, and redundancy criteria](#8-lemmas-that-mention-ku-and-redundancy-criteria)
 9. [Trace induction, and reasoning that is not automated](#9-trace-induction-and-reasoning-that-is-not-automated)
 10. [What is proved for MinimalPSK](#10-what-is-proved-for-minimalpsk)
@@ -1550,6 +1551,45 @@ For any other registry, trace terms need not be well-formed at arity (enforcing 
 well-formedness condition on valuations). So the no-stuck-terms restriction holds syntactically for
 the patterns of protocol rules and of a registry that passes its check, and for trace terms only
 under the hypotheses above.
+
+### 7.2 The exponent ring and the module against prime-order groups
+
+The ring of exponents (`Theories/ExpRing/`: `add`, `neg`, `zero`, `mult`, `one`) and the module of
+group elements over it (`Theories/DHModule/`: `exp`, `gmult` and `DH_neutral` on top of the ring)
+are read in the structure they model: exponents in `ZMod q`, and group elements in the cyclic group
+of order `q`, written additively, with `exp(g, x)` as `x • g`, `gmult` as `+` and `DH_neutral` as
+`0` (`ExpRing/ZMod.lean`, `DHModule/ZMod.lean`). An assignment gives a value to every atom: a name,
+or an application of any other symbol.
+
+**What is proved.**
+
+- **Soundness.** Terms equal modulo the theory have the same value in every commutative ring, and in
+  every module over one, under every assignment (`ExpRing.interp_eq_of_eqs`,
+  `DHModule.rval_eq_of_eqs`, `DHModule.gval_eq_of_eqs`). So every equation of the theory holds in
+  every prime-order group.
+- **Faithfulness for all large primes.** Terms with the same value in `ZMod p` under every
+  assignment, for infinitely many primes `p`, are equal modulo the theory (`eqs_of_zmod_infinite`).
+  So two terms are equal modulo the theory if and only if they are equal in `ZMod p` for every prime
+  `p` from some bound on (`eqs_iff_zmod`). The theory is exactly the set of identities that hold in
+  every prime-order group of large enough order.
+- **Faithfulness for one prime, below a bound.** For one prime `q`, terms whose normal forms have
+  every coefficient below `q/2` in absolute value and every degree below `q` are equal modulo the
+  theory if and only if they are equal in `ZMod q` under every assignment (`eqs_of_zmod_of_bounded`
+  with the soundness above). `Bounded S q t` checks the bound on a term, so `decide` discharges it
+  for a concrete one.
+
+**Which equalities are missing.** For one fixed `q`, the group a protocol runs in, the theory misses
+every identity that depends on `q`. Each involves a coefficient of at least `q/2` or a degree of at
+least `q`:
+
+- `q·1 = 0`, where `q·1` is `one + … + one` with `q` summands, and every equation that follows from
+  it, such as `exp(g, q·x) = DH_neutral`, or two exponents whose coefficients differ by a multiple
+  of `q`;
+- Fermat's `x^q = x`, and every equation that follows from it, such as `x^(q+1) = x^2`.
+
+These are within the attacker's reach: `q·1` takes about `2·log₂ q` additions. A theorem modulo the
+theory is therefore about the identities that every large prime-order group shares. Whether the
+identities specific to one `q` would change a protocol's verdict is not proved.
 
 ## 8. Lemmas that mention `KU`, and redundancy criteria
 
