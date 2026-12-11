@@ -17,7 +17,7 @@ If you use Tamalean, please cite it as follows.
   author = {Linard Arquint and Yueyang Feng and Ilya Sergey},
   title  = {Tamalean: Foundational Automation for Security Proofs},
   year   = {2026},
-  url    = {https://www.linardarquint.com/assets/publications/ArquintFengSergey26.pdf}
+  url    = {https://www.linardarquint.com/assets/publications/tamalean26.pdf}
 }
 ```
 
