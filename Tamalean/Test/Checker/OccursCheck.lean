@@ -18,8 +18,8 @@ meta import Tamalean.Test.Checker.OpenEquality
 
 Regression examples for `Tamalean/Engine/Proof/Constraints/OccursCheck.lean`: the search's closer
 fires on an equation of a metavariable with a term that has it strictly inside, and only below the
-symbols at which the carrier normalizes argument-wise.  The kernel does not run it: such a leaf is
-closed in Lean's context, by the sizes of terms (the last section).
+symbols at which the carrier normalizes argument-wise.  The kernel evaluates it as a reflected
+closer (`NamedCloser.occurs`): `rclose` closes such a leaf (the last section).
 
 * On MinimalPSK's registry, whose theory has the equations `fst(<x, y>) = x`, `snd(<x, y>) = y`
   and `sdec(senc(m, k), k) = m`: below `h`, `senc` and `pair` it fires, and below a destructor
@@ -148,14 +148,13 @@ example : occursClash freeReg [Constraint.eqTerm x (.func .mun [x, g])] = true :
 
 end AC
 
-/-! ## In Lean's context
+/-! ## A leaf the closer closes
 
-The leaf the closer closes is closed in Lean's context: the realization keeps `senc` a constructor
-tree, and a term is larger than its arguments (`Leaf.size_arg2_1`, `grind_leaf`). -/
+`rclose` closes it by the reflected closer, which the kernel evaluates. -/
 
 open Tamalean.Examples.Minimal.MinimalPSK in
 example (dt : GDetailedTrace protocolSig) : CtxRealized registry dt occursCtx → False := by
-  grind_leaf
+  rclose
 
 open Tamalean.Examples.Minimal.MinimalPSK in
 /-- …and so it is by the closer's soundness, the kernel evaluating the test

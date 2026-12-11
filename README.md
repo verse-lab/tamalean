@@ -295,7 +295,7 @@ checker, so a step tactic adds nothing to what the proof trusts.
 | `refute [fuel]` | runs the search from this leaf and leaves the leaves it cannot close |
 | `certify_leaf` | finishes the leaf as `certify` finishes a lemma |
 | `visualize`, `steps?` | show the leaf's constraint graph, and every applicable step as a clickable suggestion |
-| `check plan`, `check_open plan`, `check_open_partial plan` | check a plan written by hand; the last two close the leaves no closer closes with `omega` and `grind`, or hand them back |
+| `check plan`, `check_open_partial plan` | check a plan written by hand; the second tries `omega` and `grind` on the leaves no closer closes, and hands back the rest |
 | `witness w` | proves an exists-trace lemma, or an attack, by a trace written by hand |
 
 The command `tamarin_panel` shows the graph and the applicable steps for every goal of a file in
@@ -330,8 +330,8 @@ Where a name is ambiguous, the tactic fails and lists the candidates; an index p
 mentions `KU`, or the model has no redundancy criteria) is entered by `refute_enter` over every
 trace, which it says in an info line; `refute_enter all_traces` does so for any lemma over every
 trace. The steps then work without criteria, read only the sources certified over every trace, and
-seed only lemmas that hold on every trace. A leaf the search's closers do not decide can be closed
-in Lean, by `grind` with the theory's lemmas (`Tamalean/Test/Tactics/AllTracesByHand.lean`, on
+seed only lemmas that hold on every trace. A leaf the search's closers do not decide is closed by
+the steps the search takes there (`refute`; `Tamalean/Test/Tactics/AllTracesByHand.lean`, on
 `dh.spthy`):
 
 ```lean
@@ -340,7 +340,7 @@ theorem half_key_once : ModuloTheory.Holds Dh.registry halfKeyOnce := by
   origin OUT_BOB 1
   chase        -- the half-key is `'g'^~y`
   chase        -- the other step that sends it
-  grind_leaf   -- `'g'^~y₁ = 'g'^~y₂`: one nonce, so one step
+  refute       -- `'g'^~y₁ = 'g'^~y₂`: one nonce, so one step
 ```
 
 ## Configuring plan checking

@@ -14,7 +14,7 @@ public meta import Tamalean.Engine.Search.Seed
 /-!
 # Entering a property goal: the seed of a refutation
 
-The tactics that refute a goal (`check`, `check_open`, `refute_enter`, `certify`,
+The tactics that refute a goal (`check`, `check_open_partial`, `refute_enter`, `certify`,
 `certify_all_traces`, in `RefutationInteractive.lean`) start here: the goal is entered over
 non-redundant traces, or over every trace (see "The traces a goal is entered over"), and
 **reflected** into a seeded constraint context (`reflectSeed`), with its realization: the
@@ -72,7 +72,7 @@ open Lean Lean.Meta Lean.Elab.Tactic Lean.Elab.Term
 -- Plan-term reading helpers
 --
 -- These `Expr`-level reflection helpers read the plan a goal is checked by (`check`,
--- `check_open`), for the seed's metavariables.
+-- `check_open_partial`), for the seed's metavariables.
 -- ----------------------------------------------------------------------------
 
 /-- Destructure a concrete `List` literal `Expr` into its element `Expr`s. -/
@@ -680,8 +680,8 @@ partial def introPrefixAndAntecedent (g : MVarId) (acc : Array FVarId := #[]) :
 
 /-! ## The traces a goal is entered over
 
-`certify` and the tactics that take a plan or a step by hand (`check`, `check_open`,
-`check_open_partial`, `refute_enter` and the step tactics) refute a goal on the traces the model's
+`certify` and the tactics that take a plan or a step by hand (`check`, `check_open_partial`,
+`refute_enter` and the step tactics) refute a goal on the traces the model's
 redundancy criteria `R` keep, with `checkLeafPlan` (`checkLeafPlan_sound`, and
 `checkReductionR_step` for a step) and the hypothesis `hnonredundant : R.NonRedundant dt` in scope
 (`enterPropertyGoal`):
@@ -1188,7 +1188,7 @@ def enterTextbook (tactic : String) (g : MVarId) : MetaM MVarId := do
 /-- **How an entry over non-redundant traces takes a lemma over every trace.** -/
 inductive AllTracesEntry where
   /-- Through the bridge to the model's criteria, or not at all (`bridgeRejection`): `certify`,
-  `check`, `check_open`. -/
+  `check`, `check_open_partial`. -/
   | refuse
   /-- Through the bridge, and where it does not apply, over every trace (`enterOverNoCriteria`),
   with an info line that says so: `refute_enter`. -/

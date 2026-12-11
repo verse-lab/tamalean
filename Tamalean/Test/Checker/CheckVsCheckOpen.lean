@@ -6,7 +6,7 @@ meta import Tamalean.Examples.Minimal.Properties
 meta import Tamalean.Engine.Tactics.RefutationInteractive
 
 /-!
-# `check` vs `check_open`: plans as proof data, on small plans
+# `check` vs `check_open_partial`: plans as proof data, on small plans
 
 The plan-taking tactics on MinimalPSK, each on a plan of a few nodes.  The sources are the
 model's default ones, which the frontend derives from the registry; no plan below reaches an
@@ -14,14 +14,14 @@ attacker fact, so none depends on them.
 
 * **A plan and what it stands for** (§0): `registerPlan`, replayed by hand through the verified
   lemmas of its reductions, and then accepted by `check`.
-* **`check`, `check_open_partial` and `check_open` on one plan** (§1–§3).  Each has the kernel
-  check the plan with an explicit leaf for every case and closes the leaves in Lean's context;
-  `check` takes only a plan whose every leaf the search's closers judge closed, `check_open`
-  any plan whose leaves `omega` and `grind` close, and `check_open_partial` hands back the leaves
-  they do not close.  The difference is visible **interactively in the info view**.  Put your
+* **`check` and `check_open_partial` on one plan** (§1–§3).  Each has the kernel check the plan
+  with an explicit leaf for every case, and the reflected closers close the leaves they judge
+  closed; `check` takes only a plan whose every leaf the search's closers judge closed, and
+  `check_open_partial` closes the other leaves with `omega` and `grind` where they do and hands
+  back the rest.  The difference is visible **interactively in the info view**.  Put your
   cursor on the indicated lines and watch the goal state.
-* **The step tactics** (§4), which read a plan as a script, and `realize`/`grind_leaf`, which
-  close the leaf they leave in Lean's context.
+* **The step tactics** (§3–§4), which read a plan as a script, `rclose`, which closes the leaf by
+  a closer, and `realize`, which states the leaf's constraints as hypotheses for a proof by hand.
 
 Every proof is kernel-checked and depends only on `propext`, `Classical.choice`, `Quot.sound`
 (see the `#print axioms` at the end) — the difference is *where the leaf reasoning happens*,
@@ -176,10 +176,10 @@ def runningBeforeCommitPlan : Refutation.Plan protocolSig :=
 
 `check` reflects the negated property into a constraint context, has the kernel check the plan's
 reductions (`checkLeafPlan … = some leaves`, lifted to the goal by `checkLeafPlan_sound`), and
-closes each leaf in Lean's context by `omega` and `grind`.  The plan must be *fully closed*: the
-search's closers must judge every leaf closed.  Here the leaf holds the negated consequent
-`¬(#j < #i)` next to the slot equation `#j = #p` of the collision and the producer edge
-`#p < #i`, which the search's ordering refutes, and `omega` with it.
+closes each leaf by the reflected closer of the test that judges it closed, which the kernel
+evaluates.  The plan must be *fully closed*: the search's closers must judge every leaf closed.
+Here the leaf holds the negated consequent `¬(#j < #i)` next to the slot equation `#j = #p` of the
+collision and the producer edge `#p < #i`, which the search's ordering refutes.
 
 **Info view:** place the cursor at the start of `check …` to see the single goal; place it
 just after — the goal is gone in one step, with no intermediate goals.
@@ -193,7 +193,7 @@ theorem running_before_commit :
 
 /-- The weaker statement that the commit is not before the `Running`, on the same plan.  Its
 leaf holds `#i < #j`, `#j = #p` and `#p < #i`: a cycle of orderings through the slot equation,
-which the search's closer finds, and `omega` with it. -/
+which the search's closer finds. -/
 theorem commit_not_before_running :
     tamarinProperty
       All A B t #i #j.
@@ -202,25 +202,38 @@ theorem commit_not_before_running :
   check runningBeforeCommitPlan
 
 /-!
-## 2. `check_open_partial` — the decidable SPINE, with what Lean's automation leaves handed back
+## 2. A leaf with a disjunction: the plan splits it
 
-The statement that the commit is neither before the `Running` nor at it, on the same plan.
-Negated, its consequent is the disjunction `#i < #j ∨ #i = #j`, which the plan does not split.
-Its leaf holds that disjunction next to `#j = #p` and `#p < #i`.  Each disjunct closes a cycle
-with them, but the search's closers read atoms, not the cases of a disjunction, so `check`
-rejects the plan (the `example` below).  `check_open_partial` has the kernel check the plan
-exactly as `check` does, and closes the open leaf in Lean's context, as `grind_leaf` does: the
-leaf's constraints become hypotheses, the time points `Nat`s, and `omega` finds the cycle in
-either case.  Nothing is left to do.
+The statement that the commit is neither before the `Running` nor at it.  Negated, its consequent
+is the disjunction `#i < #j ∨ #i = #j`, which `runningBeforeCommitPlan` does not split.  Its leaf
+holds that disjunction next to `#j = #p` and `#p < #i`.  Each disjunct closes a cycle with them,
+but the search's closers read atoms, not the cases of a disjunction, so `check` rejects that plan
+(the `example` below).  The plan that splits the disjunction (`Reduction.decomposeFormula`) has a
+case for each disjunct, and the closers close both: one at once, which the plan leaves out, and
+the other at its leaf.
 -/
+
+/-- The negated consequent `#i < #j ∨ #i = #j`, with `#j` at `#0` and `#i` at `#1`. -/
+def beforeOrAt : NNFFormula protocolSig :=
+  .or (.atom true (.tLt ⟨1⟩ ⟨0⟩)) (.atom true (.tEq ⟨1⟩ ⟨0⟩))
+
+/-- `runningBeforeCommitPlan`, then the reduction that splits the disjunction. -/
+def afterCommitPlan : Refutation.Plan protocolSig :=
+  .reduce (.solveAction ⟨0⟩ runningQ)
+    [.reduce (.solveAction ⟨1⟩ commitQA)
+      [.reduce (.solvePremise ⟨1⟩ 0)
+        [.reduce (.freshUnique (mv 2))
+          [.reduce (.decomposeFormula beforeOrAt) [.close .contra]]]]]
+
 theorem commit_after_running_hatch :
     tamarinProperty
       All A B t #i #j.
         Running("R", "I", ⟨⟨A, B⟩, t⟩) @ #j & Commit("I", "R", ⟨⟨A, B⟩, t⟩) @ #i
           ==> not (#i < #j) & not (#i = #j) := by
-  check_open_partial runningBeforeCommitPlan
+  check afterCommitPlan
 
-/-- The search's closers do not judge that leaf closed, so `check` rejects the plan. -/
+/-- The search's closers do not judge the leaf of `runningBeforeCommitPlan` closed, so `check`
+rejects that plan. -/
 example : True := by
   fail_if_success
     have : tamarinProperty
@@ -231,7 +244,10 @@ example : True := by
   trivial
 
 /-!
-A leaf the automation does not close is handed back, as an ordinary goal.  The register
+## `check_open_partial` — a leaf no closer closes, handed back
+
+A leaf no closer closes is closed in Lean's context by `check_open_partial` where `omega` and
+`grind` close it, and handed back, as an ordinary goal, where they do not.  The register
 collision of §0 with the trivial plan, which stops at the seed: the leaf holds the two `Register`
 observations and `¬(#i = #j)`, and the contradiction needs what the plan's reductions would have
 added (the only rule that logs `Register` consumes `Fr n`), which no hypothesis says.
@@ -262,21 +278,25 @@ theorem register_fresh_unique_hatch :
     (iv ⟨0⟩) (iv ⟨1⟩) dt htr hfu ⟨(hn ..).mpr h0, (hn ..).mpr h1⟩)
 
 /-!
-## 3. `check_open` — same spine, every leaf closed in Lean's context
+## 3. The same refutation by steps
 
-`check_open` is `check_open_partial` that fails on a leaf Lean's automation does not close,
-instead of handing it back.  Each leaf is realized and closed by `omega`, then `grind` with the
-translation lemmas, as by `grind_leaf`.
+The refutation of §2 by the step tactics: the plan's reductions one by one, then the step that
+splits the disjunction, whose one open case `rclose` closes by a closer.
 
-**Info view:** identical to `check` from the outside — the goal closes with no residual goals:
-the kernel checks the plan's reductions, and each leaf is one proof by Lean's automation.
+**Info view:** identical to `check` from the outside — the goal closes with no residual goals.
 -/
 theorem commit_after_running :
     tamarinProperty
       All A B t #i #j.
         Running("R", "I", ⟨⟨A, B⟩, t⟩) @ #j & Commit("I", "R", ⟨⟨A, B⟩, t⟩) @ #i
           ==> not (#i < #j) & not (#i = #j) := by
-  check_open runningBeforeCommitPlan
+  refute_enter
+  rstep (.solveAction ⟨0⟩ runningQ)
+  rstep (.solveAction ⟨1⟩ commitQA)
+  rstep (.solvePremise ⟨1⟩ 0)
+  rstep (.freshUnique (mv 2))
+  rstep (.decomposeFormula beforeOrAt)
+  rclose
 
 /-!
 ## 4. Interactive mode — step through the reductions, watch the constraint store
@@ -306,8 +326,8 @@ goal in the info view:
   (`registerPsk`), whose premise is `Fr n`, is prepended to the context;
 * after the second — the same for the other `Register`;
 * after `rstep (.freshUnique …)` — the two fresh premises coincide, adding `#0 = #1` against
-  `¬(#0 = #1)`: the search judges the one case closed, and the step closes it in Lean's context
-  at once; goal solved.
+  `¬(#0 = #1)`: the search judges the one case closed, and the step closes it by the syntactic
+  closer at once; goal solved.
 
 The whole script is exactly `registerPlan` (above) read top-to-bottom. -/
 theorem register_collision_interactive :
@@ -320,21 +340,22 @@ theorem register_collision_interactive :
   rstep (.freshUnique (mv 4))
   -- the step closes the proof: its only case is closed in Lean's context at once
 
-/-- **The leaf in Lean's context.**  After the two `solveAction` steps the leaf holds both
-consumptions of `Fr n` and `¬(#i = #j)`.  Instead of the `freshUnique` step, `grind_leaf` closes
-it there: it states the leaf's constraints as hypotheses, and `grind` knows that two steps that
-consume one fresh name are one step (`Leaf.linPrem_fr_unique`). -/
-theorem register_collision_grind_leaf :
+/-- **The step by its name.**  After the two `solveAction` steps the leaf holds both
+consumptions of `Fr n` and `¬(#i = #j)`.  `collide 4` identifies the steps that consume `Fr(?4)`,
+the `freshUnique` step above, and the closers close its case. -/
+theorem register_collision_collide :
     tamarinProperty
       All a b c d n #i #j.
         Register(a, b, n) @ #i & Register(c, d, n) @ #j ==> #i = #j := by
   refute_enter
   rstep (.solveAction ⟨0⟩ iobsAB)
   rstep (.solveAction ⟨1⟩ iobsCD)
-  grind_leaf
+  collide 4
 
-/-- The same leaf in two steps: `realize` states its constraints as hypotheses (put the cursor
-after it to read them), and `grind_leaf` closes the goal `False` it leaves. -/
+/-- **The same leaf by hand.**  `realize` states its constraints as hypotheses (put the cursor
+after it to read them): the two consumptions of `Fr n` are `h2` and `h16`, and `¬(#i = #j)` is
+`h30`.  Two steps that consume one fresh name are one step (`Leaf.linPrem_fr_unique`), with the
+fact `hff` that `realize` states from the registry's evidence. -/
 theorem register_collision_realize :
     tamarinProperty
       All a b c d n #i #j.
@@ -343,18 +364,17 @@ theorem register_collision_realize :
   rstep (.solveAction ⟨0⟩ iobsAB)
   rstep (.solveAction ⟨1⟩ iobsCD)
   realize
-  grind_leaf
+  exact h30 (Leaf.linPrem_fr_unique hff htr hfu h16 h2)
 
-/-- At the seed the leaf tactics have nothing to work with: where the two `Register` actions come
-from is a source lookup, which no lemma of theirs gives.  `grind_leaf` fails, and shows the
-realized leaf. -/
+/-- At the seed the closers have nothing to work with: where the two `Register` actions come
+from is a source lookup, a step.  `rclose` fails. -/
 example : True := by
   fail_if_success
     have : tamarinProperty
         All a b c d n #i #j.
           Register(a, b, n) @ #i & Register(c, d, n) @ #j ==> #i = #j := by
       refute_enter
-      grind_leaf
+      rclose
   trivial
 
 /-- **The greedy combinator.**  `refute` picks the reductions itself (the
@@ -371,11 +391,10 @@ theorem register_collision_auto :
 /-!
 ## Same trust, three routes
 
-All three are kernel-checked and axiom-clean, and all three close the leaves in Lean's context.
-`check` takes only a plan the search's closers judge closed; `check_open` any plan whose leaves
-`omega` and `grind` close; `check_open_partial` lets you finish the remaining leaves
-interactively — the leaves are the *only* difference, and it is visible above in the info
-view.
+All three are kernel-checked and axiom-clean.  `check` takes only a plan the search's closers
+judge closed; the step tactics build the plan one step at a time, `rclose` closing a leaf by a
+closer; `check_open_partial` lets you finish the leaves no closer closes interactively — the
+leaves are the *only* difference, and it is visible above in the info view.
 -/
 #print axioms register_fresh_unique_refute
 #print axioms register_fresh_unique_check
@@ -384,7 +403,7 @@ view.
 #print axioms commit_after_running
 #print axioms commit_after_running_hatch
 #print axioms register_fresh_unique_hatch
-#print axioms register_collision_grind_leaf
+#print axioms register_collision_collide
 #print axioms register_collision_realize
 
 end Tamalean.Test.Checker.CheckVsCheckOpen

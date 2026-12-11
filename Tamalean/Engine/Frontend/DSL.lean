@@ -39,9 +39,9 @@ where `φ` is the surface property reflected as a `TraceFormula`.
   names the equations and proves the registry's normalizer faithful to them; a model with no
   instance cannot state a modulo-`E` property at all.
 
-The tactic front-ends (`certify`, `certify_all_traces`, `check`, `check_open`, the interactive
-ones) search and check against the registry's attacker, and cross the bridges to it themselves,
-so a proof script works on a goal against the registry's attacker:
+The tactic front-ends (`certify`, `certify_all_traces`, `check`, `check_open_partial`, the
+interactive ones) search and check against the registry's attacker, and cross the bridges to it
+themselves, so a proof script works on a goal against the registry's attacker:
 
 * `ModuloTheory.holds_withDestructorConstructions_iff` takes the lemma from the full attacker to
   the registry's.  It applies when the model has the bridge's requirements, which the frontend

@@ -31,7 +31,7 @@ public meta import Tamalean.Engine.Search.CertifyStages
 /-!
 # Interactive refutation tactics — the plan as a tactic language
 
-Where `check`/`check_open` check a whole `Plan` value at once, these
+Where `check`/`check_open_partial` check a whole `Plan` value at once, these
 tactics expose the checker's **per-step transition** as individual Lean tactics,
 so a refutation is built one reduction at a time with the constraint store visible
 in the info view.  Every plan and every step is checked with an explicit case for every case of
@@ -50,9 +50,11 @@ hand) is closed in Lean's context.
   syntactic closer closes is closed at once by that reflected closer, and every other is a
   subgoal; backed by the verified `checkReductionR_step`.
 * `rclose [using S]` — close the current leaf if a closer of the search closes it, as a plan of
-  one leaf (`closeWithLeafPlan`).
+  one leaf (`closeWithLeafPlan`); on a leaf stated without the trace's hypotheses, by a closer
+  sound on every trace (`NamedCloser.closes_anyTrace`).
 * `realize` / `grind_leaf` (`LeafAutomation.lean`) — turn the current leaf into ordinary Lean
-  hypotheses; `grind_leaf` then closes it with `omega` and `grind`.
+  hypotheses, for a proof by hand; `grind_leaf` then closes it with `omega` and `grind`, for a
+  leaf no closer closes.
 
 ## Combinators (the greedy strategy, run from the live goal)
 
@@ -144,9 +146,9 @@ on the compiler: its examples on MinimalPSK, and every proof of the WireGuard ex
 about an hour.  Only that folder's declarations may depend on the axioms it adds
 (`scripts/guards/AxiomGate.lean`); `"none"` is used only in its test
 (`Test/Tactics/CheckModes.lean`).  CI rejects either option elsewhere.
-`check <plan>`, `check_open`, `refute_enter` and a step tactic's single reduction are checked by
-the kernel in every mode, and so are the tables `source_table` emits; a leaf closed in Lean's
-context is a theorem the kernel checks. -/
+`check <plan>`, `check_open_partial`, `refute_enter` and a step tactic's single reduction are
+checked by the kernel in every mode, and so are the tables `source_table` emits; a leaf closed in
+Lean's context is a theorem the kernel checks. -/
 register_option tamalean.check : String := {
   defValue := "kernel"
   descr := "who checks the search's answer: \"kernel\" (default; trusts the kernel), \"native\" \
@@ -257,7 +259,7 @@ open Lean Lean.Meta Lean.Elab.Tactic
 
 /-- Recover the `DetailedTraces` and `FreshUnique` hypotheses from the local
 context.  Every interactive refutation goal keeps them as fvars (introduced by
-`refute_enter`), exactly as the whole-plan `check`/`check_open` front-end does. -/
+`refute_enter`), exactly as the whole-plan `check` front-end does. -/
 def recoverTraceHyps : TacticM (FVarId × FVarId) := do
   let mut htr? : Option FVarId := none
   let mut hfu? : Option FVarId := none
@@ -1893,24 +1895,56 @@ def rstepCore (rStx : Syntax) (usingStx? : Option Syntax) : TacticM Unit := do
     replaceMainGoal (CaseOutcome.goals (← applyReductionCore g sig registry dt ctx htr hfu
       rExpr (← stepData "rstep" registry using?)))
 
+/-- **Close a leaf stated without the trace's hypotheses** `g : CtxRealized registry dt ctx →
+False` by a reflected closer that is sound on every trace (`NamedCloser.anyTrace`): the first, in
+the oracle's order, that closes the leaf, on the constraints it needs (`Search.anyTraceHint`,
+compiled, with the data of no criteria, as the plan of one leaf `Search.anyTraceClosingData`
+gives), through `NamedCloser.closes_anyTrace`.  The kernel evaluates the closer on those
+constraints. -/
+private def rcloseAnyTrace (g : MVarId) (sig registry dt ctx : Expr) : TacticM Unit := do
+  let A ← checkerArgs sig registry none
+  let .ok (some { plan := .leaf (.closer c keep), .. }) ← evalClosing
+      (← mkAppM ``Search.anyTraceClosingData #[registry, A.D, ctx])
+    | throwError "rclose: no closer of the checker closes the current context{indentExpr ctx}\n\
+        (without the trace's hypotheses in scope, `rclose` tries the closers that are sound on \
+        every trace)"
+  let cE := namedCloserE c
+  let keepE := listE (mkConst ``Nat) (keep.map natE)
+  let lhs := mkAppN (mkConst ``NamedCloser.check) #[sig, registry, A.E, A.D,
+    mkAppN (mkConst ``Ctx.atPositions) #[sig, ctx, keepE], cE]
+  let hchk ← mkExpectedTypeHint (← mkEqRefl (mkConst ``true)) (← mkEq lhs (mkConst ``true))
+  let hc ← mkExpectedTypeHint (← mkEqRefl (mkConst ``true))
+    (← mkEq (mkApp (mkConst ``NamedCloser.anyTrace) cE) (mkConst ``true))
+  g.assign (mkAppN (mkConst `Tamalean.Core.Refutation.NamedCloser.closes_anyTrace)
+    #[sig, registry, A.E, A.D, dt, cE, hc, keepE, ctx, hchk])
+
 /-- Close the current interactive leaf if the search judges it closed: as a plan of one leaf,
 hinted by the search (`Search.leafPlanData` of `close contra`): by the reflected closer of the
-test that closes it. -/
+test that closes it.  On a leaf stated without the trace's hypotheses (no `DetailedTraces`,
+`FreshUnique` and `NonRedundant` hypothesis in scope), by a closer that is sound on every trace
+(`rcloseAnyTrace`). -/
 def rcloseCore (usingStx? : Option Syntax) : TacticM Unit := do
   let g ← getMainGoal
   g.withContext do
     let (sig, registry, dt, ctx) ← parseInteractiveGoal g
-    let (htr, hfu) ← recoverTraceHyps
-    let L ← stepData "rclose" registry (← elabUsing sig usingStx?)
-    match ← evalLeafPlan
-        (← mkAppM ``Search.leafPlanData #[registry, L.D, ctx,
-          ← mkAppOptM ``Plan.close #[some sig, some (mkConst ``Closer.contra)], toExpr false]) with
-    | .ok d =>
-        discard <| closeWithLeafPlan "rclose" g sig registry dt ctx htr hfu d
-          (graph? := L.graph?)
-    | .error _ =>
-        throwError "rclose: no closer of the search closes the current context{indentExpr ctx}\n\
-          (`grind_leaf` tries Lean's automation on it)"
+    let hyps? ← try
+        let (htr, hfu) ← recoverTraceHyps
+        discard recoverNonRedundantHyp
+        pure (some (htr, hfu))
+      catch _ => pure none
+    match hyps? with
+    | none => rcloseAnyTrace g sig registry dt ctx
+    | some (htr, hfu) =>
+      let L ← stepData "rclose" registry (← elabUsing sig usingStx?)
+      let plan ← mkAppOptM ``Plan.close #[some sig, some (mkConst ``Closer.contra)]
+      match ← evalLeafPlan
+          (← mkAppM ``Search.leafPlanData #[registry, L.D, ctx, plan, toExpr false]) with
+      | .ok d =>
+          discard <| closeWithLeafPlan "rclose" g sig registry dt ctx htr hfu d
+            (graph? := L.graph?)
+      | .error _ =>
+          throwError "rclose: no closer of the search closes the current context{indentExpr ctx}\n\
+            (`grind_leaf` tries Lean's automation on it)"
     replaceMainGoal []
 
 /-- **A plan by hand, with its leaves as goals**: enter the goal over non-redundant traces as
@@ -1964,26 +1998,25 @@ def refuteEnterCore (usingStx? : Option Syntax) (tactic : String := "refute_ente
   let goals ← handPlanCore tactic usingStx? none entry
   setGoals (goals.map (·.goal)).toList
 
-/-- How a plan given by hand is checked: `check` (every leaf must be one the search judges closed),
-`check_open` (every leaf is closed in Lean's context, judged closed or not), `check_open_partial`
-(a leaf Lean's automation does not close is handed back, realized). -/
+/-- How a plan given by hand is checked: `check` (every leaf must be one the search judges closed)
+or `check_open_partial` (a leaf no closer closes, nor Lean's automation, is handed back,
+realized). -/
 inductive HandPlanMode where
-  | check | checkOpen | checkOpenPartial
+  | check | checkOpenPartial
   deriving BEq
 
-/-- `check`, `check_open` and `check_open_partial` on the plan `planStx` (`handPlanCore`): a leaf
-a test of the search closes is closed by its reflected closer, which the kernel evaluates, and
-every leaf of the plan in Lean's context is closed there (`Leaf.closeLeaf`).  `check` requires
-that the search judge each leaf closed; a leaf `omega` and `grind` do not close is an error,
-except under `check_open_partial`, which hands it back realized. -/
+/-- `check` and `check_open_partial` on the plan `planStx` (`handPlanCore`): a leaf a test of the
+search closes is closed by its reflected closer, which the kernel evaluates, and every leaf of the
+plan in Lean's context is closed there (`Leaf.closeLeaf`).  `check` requires that the search judge
+each leaf closed; `check_open_partial` hands a leaf `omega` and `grind` do not close back
+realized. -/
 def handPlanCheckCore (mode : HandPlanMode) (tactic : String) (usingStx? : Option Syntax)
     (planStx : Syntax) : TacticM Unit := do
   let goals ← handPlanCore tactic usingStx? (some planStx)
   if mode == .check then
     if let some lg := goals.find? (·.reason.isNone) then
-      throwError "{tactic}: leaf {lg.index + 1} of the {goals.size} the plan closes in Lean's \
-        context is one no closer of the search closes (`check_open` closes it in Lean's \
-        context, if `omega` and `grind` do)"
+      throwError "{tactic}: leaf {lg.index + 1} of the {goals.size} of the plan is one no closer \
+        of the search closes (`check_open_partial` hands it back to you, realized)"
   let cache ← Leaf.Cache.new
   let mut left : Array MVarId := #[]
   for lg in goals do
@@ -1992,11 +2025,7 @@ def handPlanCheckCore (mode : HandPlanMode) (tactic : String) (usingStx? : Optio
     | .closed => pure ()
     | .failed realized _ =>
         if mode == .checkOpenPartial then left := left.push realized
-        else if lg.reason.isSome then
-          throwError gapError tactic lg.index goals.size lg.reason realized
-        else
-          throwError Leaf.openLeafError tactic m!"leaf {lg.index + 1} of the {goals.size} of \
-            the plan (`check_open_partial` leaves such a leaf to you)" realized
+        else throwError gapError tactic lg.index goals.size lg.reason realized
   setGoals left.toList
 
 /-! ## Greedy combinators
@@ -4128,14 +4157,10 @@ trace (`CertifiedGraphSources`), or over the traces the criteria keep (`Certifie
 -/
 syntax (name := checkStx) "check " term (" using " term)? : tactic
 
-/-- `check_open plan [using S]` — `check`, but a leaf no closer of the search closes is closed
-in Lean's context too, as by `grind_leaf`.  A leaf `omega` and `grind` do not close is an error.
-Sources as for `check`. -/
-syntax (name := checkOpenStx) "check_open " term (" using " term)? : tactic
-
-/-- `check_open_partial plan [using S]` — `check_open`, but a leaf `omega` and `grind` do not
-close is left to the user's own tactics, realized: the goal `False`, with the leaf's constraints
-as hypotheses (as `realize` states them) and `hnonredundant` in scope. -/
+/-- `check_open_partial plan [using S]` — `check`, but a leaf no closer of the search closes is
+tried with `omega` and `grind` in Lean's context, and one they do not close is left to the user's
+own tactics, realized: the goal `False`, with the leaf's constraints as hypotheses (as `realize`
+states them) and `hnonredundant` in scope.  Sources as for `check`. -/
 syntax (name := checkOpenPartialStx) "check_open_partial " term (" using " term)? : tactic
 
 /-- `rstep r [using S]` — apply the reduction `r`: a case the search's syntactic closer closes
@@ -4143,7 +4168,9 @@ is closed at once by that reflected closer, and every other case is a goal. -/
 syntax (name := rstepStx) "rstep " term (" using " term)? : tactic
 
 /-- `rclose [using S]` — close the leaf if a closer of the search closes it: by the reflected
-closer of the test that closes it, or in Lean's context where only a test of a theory does. -/
+closer of the test that closes it, or in Lean's context where only a test of a theory does.  On a
+leaf stated without the trace's hypotheses (`⊢ CtxRealized registry dt ctx → False` for any `dt`),
+by a closer sound on every trace (`NamedCloser.closes_anyTrace`). -/
 syntax (name := rcloseStx) "rclose" (" using " term)? : tactic
 
 /-- `chase [using S]` — the search's next step at this leaf: close it if it closes at once,
@@ -4272,8 +4299,6 @@ elab_rules : tactic
       else byParts "refute_enter" (refuteEnterCore (rawOf srcs) (entry := entry))
   | `(tactic| check $plan $[using $srcs]?) =>
       handPlanCheckCore .check "check" (rawOf srcs) plan.raw
-  | `(tactic| check_open $plan $[using $srcs]?) =>
-      handPlanCheckCore .checkOpen "check_open" (rawOf srcs) plan.raw
   | `(tactic| check_open_partial $plan $[using $srcs]?) =>
       handPlanCheckCore .checkOpenPartial "check_open_partial" (rawOf srcs) plan.raw
   | `(tactic| rstep $r $[using $srcs]?) => rstepCore r (rawOf srcs)

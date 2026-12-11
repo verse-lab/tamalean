@@ -139,14 +139,14 @@ example : entry.checks registry D = true := by decide +kernel
 /-! ## The certificate -/
 
 /-- A public constant is no encryption. -/
-theorem pub_closed (dt : GDetailedTrace S) (htr : registry.DetailedTraces dt) :
+theorem pub_closed (dt : GDetailedTrace S) (_htr : registry.DetailedTraces dt) :
     CtxRealized registry dt leaves[1]! → False := by
-  grind_leaf
+  rclose
 
 /-- A fresh name is no encryption. -/
-theorem genFresh_closed (dt : GDetailedTrace S) (htr : registry.DetailedTraces dt) :
+theorem genFresh_closed (dt : GDetailedTrace S) (_htr : registry.DetailedTraces dt) :
     CtxRealized registry dt leaves[2]! → False := by
-  grind_leaf
+  rclose
 
 /-- **The entry's certificate over the traces the criteria keep**: the plan checker's verdict,
 the closed leaves, and the seed by the lemma's theorem. -/

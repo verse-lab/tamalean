@@ -99,8 +99,8 @@ private def collisionPlan : LeafPlan S := .reduce (.freshUnique (mv 1)) [.leaf .
 example : checkLeafPlan registry (RedundancyCriteria.none (registry := registry)).checkerData
     collision collisionPlan = some [Constraint.eqIdx ⟨1⟩ ⟨6⟩ :: collision] := by decide +kernel
 
-/-- No valid trace realizes the context: the checker's verdict, and the leaf closed by
-`grind_leaf` (its nodes realized as `Leaf.NodeAt`). -/
+/-- No valid trace realizes the context: the checker's verdict, and the leaf closed by the
+syntactic closer (`rclose`), which reads the slot equation next to the disequality. -/
 example (dt : GDetailedTrace S) (hv : registry.ValidTrace dt) :
     ¬ CtxRealized registry dt collision :=
   checkLeafPlan_sound_all registry hv collisionPlan collision
@@ -108,7 +108,7 @@ example (dt : GDetailedTrace S) (hv : registry.ValidTrace dt) :
       intro l hl
       rw [List.mem_singleton] at hl
       subst hl
-      grind_leaf)
+      rclose)
 
 /-! ## A reflected closer of the theory on a leaf with a node -/
 

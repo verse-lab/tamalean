@@ -30,9 +30,9 @@ records the group of exponents:
    sorted, or for a coefficient `2`; the move is taken first where nothing else is, alone, and
    costs no fuel;
 4. **in a proof**: a refutation the kernel checks, by a plan with the solution; and leaves without
-   a solution, closed in Lean's context by the coefficients of the Diffie–Hellman group's lemma
-   set: a fresh name equal to a product of two names, or to the inverse of one, and
-   `~x·~y = ~x·~z` for distinct `~y`, `~z`;
+   a solution, closed by the checker's closers (`rclose`): a fresh name equal to a product of two
+   names (the group conflict), or to the inverse of one (`atomDistinctClash`), and `~x·~y = ~x·~z`
+   for distinct `~y`, `~z` (the atom conflict);
 5. **a metavariable that leaves the context stays taken**: the case of a solution drops the
    equation, and with it a metavariable that occurs nowhere else; the plan checker carries the
    supply of new names down the plan, so a reduction after it takes its new metavariable above
@@ -240,7 +240,7 @@ private def cancelledPlan : LeafPlan S :=
   .reduce (.solveFor (multP (mv 0) (mv 1)) (multP (mv 3) (mv 1)) ⟨0⟩ (mv 3)) [.leaf .lean]
 
 /-- **No valid trace realizes the context**: the checker's verdict on the plan, and the leaf
-closed by `grind_leaf`. -/
+closed by the syntactic closer (`rclose`). -/
 example (dt : GDetailedTrace S) (hv : registry.ValidTrace dt) :
     ¬ CtxRealized registry dt cancelled :=
   checkLeafPlan_sound_all registry hv cancelledPlan cancelled
@@ -249,26 +249,26 @@ example (dt : GDetailedTrace S) (hv : registry.ValidTrace dt) :
       intro l hl
       rw [List.mem_singleton] at hl
       subst hl
-      grind_leaf)
+      rclose)
 
 /-- **A fresh name is no product of two names**, by the coefficients of the two. -/
 example (dt : GDetailedTrace S) :
     CtxRealized registry dt
       [isFresh (mv 0), isFresh (mv 1), isFresh (mv 2), eq (mv 0) (multP (mv 1) (mv 2))] →
       False := by
-  grind_leaf
+  rclose
 
 /-- **…nor the inverse of one.** -/
 example (dt : GDetailedTrace S) :
     CtxRealized registry dt [isFresh (mv 0), isFresh (mv 1), eq (mv 0) (invP (mv 1))] → False := by
-  grind_leaf
+  rclose
 
 /-- **`~x·~y = ~x·~z` for distinct `~y` and `~z`**, by the coefficients of `~y`. -/
 example (dt : GDetailedTrace S) :
     CtxRealized registry dt
       [isFresh (mv 0), isFresh (mv 1), isFresh (mv 2), .formula (.atom false (.mEq (mv 1) (mv 2))),
         eq (multP (mv 0) (mv 1)) (multP (mv 0) (mv 2))] → False := by
-  grind_leaf
+  rclose
 
 end Proofs
 

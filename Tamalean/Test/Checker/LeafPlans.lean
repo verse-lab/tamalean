@@ -13,10 +13,10 @@ hint (`LeafPlan`, `checkLeafPlan`, `Tamalean/Engine/Proof/Checker/LeafPlanChecke
 on MinimalPSK:
 
 * what the checker returns for a leaf: the leaf itself, as an obligation, for a leaf hinted to
-  Lean's context, which `omega` and `grind` close; nothing for a leaf the closer its hint names
-  closes on the constraints at the positions the hint names, the ones the search finds it needs,
-  the syntactic closer among them; and a rejection of the plan for a leaf the closer does not
-  close on those (§1);
+  Lean's context, which a closer closes there (`rclose`); nothing for a leaf the closer its hint
+  names closes on the constraints at the positions the hint names, the ones the search finds it
+  needs, the syntactic closer among them; and a rejection of the plan for a leaf the closer does
+  not close on those (§1);
 * the tactic's report when a leaf the search sends to Lean's context, one a test of a theory
   judged closed, is one `omega` and `grind` do not close: an error that names that test (§2);
 * the axioms of the soundness theorem and of the lemma that refutes a leaf from a part of it
@@ -56,9 +56,9 @@ example : Search.leafHint registry {} contraCtx =
 /-- A leaf hinted to Lean's context is an obligation: the checker returns it. -/
 example : checkLeafPlan registry {} contraCtx (.leaf .lean) = some [contraCtx] := by decide
 
-/-- Lean's context closes that obligation: `omega` and `grind`, with the translation lemmas. -/
+/-- Lean's context closes that obligation: `rclose`, by the syntactic closer. -/
 example (dt : GDetailedTrace protocolSig) : CtxRealized registry dt contraCtx → False := by
-  grind_leaf
+  rclose
 
 /-- A leaf hinted to a closer that does not close it (the clash of an equation, here) rejects the
 plan: the kernel evaluates the named closer and nothing else. -/
@@ -95,8 +95,8 @@ example : checkLeafPlan registry {} contraCtx
 /-! ## 2. A leaf the search judges closed and Lean's automation does not close
 
 The seed of the register collision is no contradiction by itself (its proof needs the source of
-`Register`, a reduction), so `omega` and `grind` do not close it (`grind_leaf` fails on it,
-`CheckVsCheckOpen.lean`).  Handed to the tactic as a leaf sent to Lean's context, said to be
+`Register`, a reduction), so `omega` and `grind` do not close it, nor does a closer (`rclose`
+fails on it, `CheckVsCheckOpen.lean`).  Handed to the tactic as a leaf sent to Lean's context, said to be
 judged closed by a closer (`groupConflict`), it makes the tactic fail with the error that names
 that closer.  (The search sends no such leaf: every leaf a closer judges closed goes to that
 closer, and no closer closes this one.) -/

@@ -381,21 +381,21 @@ end Moves
 
 section Sorts
 
-/-- A public name sorted fresh, and a fresh-sorted metavariable defined as one: no test of the
-search closed these.  Lean's automation does. -/
+/-- A public name sorted fresh, and a fresh-sorted metavariable defined as one: the sort
+conflict closes these (`sortConflict`), and `rclose` by it. -/
 def freshConst : Ctx protocolSig := [.termCondition (.isFresh g)]
 
 example : sortConflict registry freshConst = true := by decide
 
 example (dt : GDetailedTrace protocolSig) : CtxRealized registry dt freshConst → False := by
-  grind_leaf
+  rclose
 
 def freshDefined : Ctx protocolSig := [eq g (mv 0), isFresh 0]
 
 example : sortConflict registry freshDefined = true := by decide
 
 example (dt : GDetailedTrace protocolSig) : CtxRealized registry dt freshDefined → False := by
-  grind_leaf
+  rclose
 
 /-- A public-sorted metavariable defined as a public name is none. -/
 example : sortConflict registry [eq g (mv 0), .termCondition (.isConst (mv 0))] = false := by

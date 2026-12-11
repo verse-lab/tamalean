@@ -496,11 +496,11 @@ private def refutedLeaf : Ctx S :=
 private theorem refutation_checks :
     checkLeafPlan registry allData refutedCtx refutation = some [refutedLeaf] := by decide
 
-/-- …which Lean's context closes, on every trace: `KU(?0)` logged, `?0` is `'c'`, and `KU('c')`
-logged nowhere… -/
+/-- …which the open comparison closes (`rclose`), on every trace: `KU(?0)` logged, `?0` is `'c'`,
+and `KU('c')` logged nowhere… -/
 private theorem refutedLeaf_not_realized (dt : GDetailedTrace S) :
     CtxRealized registry dt refutedLeaf → False := by
-  grind_leaf
+  rclose
 
 /-- …and the trace on which the attacker receives `h('c')` and coerces it realizes the context:
 the `coerce` at `#2` logs `KU(h('c'))`, and no step logs `KU('c')`. -/

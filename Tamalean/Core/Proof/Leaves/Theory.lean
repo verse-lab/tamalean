@@ -25,8 +25,9 @@ for every model over a builtin that has a lemma set):
   `tamalean_leaf`;
 * `groupAttrs`, those of its lemmas on the degrees of the groups the carrier records
   (`SymbolGroup.DegreeLaw`), which the closer adds only on a leaf of a plan by hand that no test
-  of the search closes (`check_open`), or one of a group conflict (`Checker.groupConflict`) that
-  a test tries in Lean's context: on the other leaves they would only cost `grind` instances.
+  of the search closes (`check_open_partial`), or one of a group conflict
+  (`Checker.groupConflict`) that a test tries in Lean's context: on the other leaves they would
+  only cost `grind` instances.
 
 Each of the theory's lemmas takes the fact as a hypothesis and starts its pattern with it, so it
 fires only on a leaf whose prelude states it.

@@ -284,7 +284,7 @@ them (§2), and, in front of these, the handwritten graph sources of a `using S`
 (`List GraphSource`). A tactic that closes a goal needs an instance of `CertifiedGraphSources` for
 the `using` list or, for sources that only the criteria make sound, of
 `CertifiedGraphSourcesOn criteria.NonRedundant`. `certify`, `certify_leaf`, the step tactics, the
-hand plans (`check`, `check_open`, `refute_enter`), the trace search and the infoview panel read
+hand plans (`check`, `check_open_partial`, `refute_enter`), the trace search and the infoview panel read
 the sources for the criteria; `certify_all_traces`, and the step tactics on a goal entered over
 every trace (§8), read those over every trace.
 
@@ -534,7 +534,7 @@ normalized traces modulo the equations (`ModuloTheory.holds_withDestructorConstr
 
 **Lemmas are stated against the full attacker.** `tamarinProperty` and the `.spthy` reader give
 `ModuloTheory.Holds registry.withDestructorConstructions φ` (`ModuloTheory.Sat` for an exists-trace
-lemma). `certify`, `certify_all_traces`, `check`, `check_open`, `refute_enter` and the step tactics
+lemma). `certify`, `certify_all_traces`, `check`, `check_open_partial`, `refute_enter` and the step tactics
 cross the bridge first and go on against the registry's attacker (§8), so a proof script is
 unchanged. They find the requirements as the instance `FullAttackerRequirements`
 (`Tamalean/Core/Textbook/DestructorConstructions/Instance.lean`), which the frontend declares for every model it
@@ -767,8 +767,8 @@ each a kernel-checked auxiliary theorem with its own `maxHeartbeats` (`checkLeaf
 unless the search cannot compute a piece's context (trace class `tamalean.kernelPieces`). Source
 tables are never cut.
 
-**Lean's automation.** `grind_leaf` closes a leaf by hand; `check_open` and `check_open_partial`
-close the leaves of a supplied plan that no test closes (`Engine/Tactics/LeafAutomation.lean`). The
+**Lean's automation.** `grind_leaf` closes a leaf by hand; `check_open_partial` closes the leaves
+of a supplied plan that no test closes (`Engine/Tactics/LeafAutomation.lean`). The
 leaf's constraints become hypotheses (`Leaf.ctxRealized_elim`); `omega` runs, then `grind` with the
 `tamalean_leaf` lemmas and the theory's lemma set (`Leaf.LeafTheory`, for `diffie-hellman`,
 `multiset` and `xor`). A leaf left open makes the tactic fail and shows the leaf. This automation
@@ -867,12 +867,12 @@ it. A file's `[reuse]` lemmas are reused automatically only in a theory with res
 ## 6. Refutation plans and automation
 
 A refutation plan (`Refutation.Plan`) is finite proof data. The user writes it (`check`,
-`check_open`), or an untrusted search finds it (`Tamalean/Engine/Search/RefutationSearch.lean`) for
+`check_open_partial`), or an untrusted search finds it (`Tamalean/Engine/Search/RefutationSearch.lean`) for
 `certify`, `certify_all_traces` and the step tactics
 (`Tamalean/Engine/Tactics/RefutationInteractive.lean`). The kernel checks the plan with
 `checkLeafPlan`, with an explicit leaf for every case, each closed by the reflected closer its hint
 names. A plan the search finds hands no leaf to Lean's context (`leafPlanOf_leanLeaves_nil`); a plan
-written by hand may, with `check_open` (§4.1). A large plan is checked in pieces (§4.1). No code of
+written by hand may, with `check_open_partial` (§4.1). A large plan is checked in pieces (§4.1). No code of
 the search appears in a proof.
 
 **What the tactics prove.**
@@ -1686,7 +1686,7 @@ lemmas hold over the non-redundant traces, and some are false over every trace
 (`Tamalean/Test/Redundancy/UnionElements.lean`).
 
 **Which tactic proves which statement.** `certify` and the tactics that work by hand (`check`,
-`check_open`, `check_open_partial`, `refute_enter`, the step tactics) search and check over the
+`check_open_partial`, `refute_enter`, the step tactics) search and check over the
 traces some criteria `R` keep (the step tactics see `hnonredundant : R.NonRedundant dt`). A
 statement over non-redundant traces is entered as it is, a lemma over every trace through the
 bridge, and a lemma against the full attacker first through the bridge to the registry's attacker
