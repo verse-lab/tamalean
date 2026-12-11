@@ -44,10 +44,13 @@ def EphUse (names : List String) (dt : GDetailedTrace Sig) (n : Nat) : Prop :=
   ∃ r, ∃ hr : r < dt.length, GFact.Fr (.fresh n : Sig.GTerm) ∈ filterLinear (dt[r]'hr).premise ∧
     names.contains (dt[r]'hr).lawfulRule.rule.name = true
 
-/-- The invariant a table describes, on one ground fact. -/
+/-- The invariant a table describes, on one ground fact.  It admits no `K` fact, the textbook
+attacker's knowledge, which no state of a registry below it holds
+(`GRuleRegistry.noK_of_reachable`). -/
 def FactInv (D : CoverDomain Sig A) (γ : A → Sig.GTerm → Prop) (P : PosTable Sig A) :
     GFact Sig → Prop
-  | .KU t | .KD t | .K t | .In t | .Out t => γ D.know t
+  | .KU t | .KD t | .In t | .Out t => γ D.know t
+  | .K _ => False
   | .Fr _ => True
   | .ProtoFact s args => ∀ j a, args[j]? = some a → γ (P.get D.top s j) a
 
@@ -94,13 +97,12 @@ theorem envOf_sound (hγ : Sound D T γ) (step : GStep Sig) (hthy : step.theory 
       rw [← hthy]; exact GStep.mem_premise.mpr ⟨F, hF, rfl⟩
     have hinv := hprem _ hpremF
     -- one clause per premise kind
-    have hknow : ∀ p, (F = .KU p ∨ F = .KD p ∨ F = .In p ∨ F = .Out p ∨ F = .K p) →
+    have hknow : ∀ p, (F = .KU p ∨ F = .KD p ∨ F = .In p ∨ F = .Out p) →
         γ D.know (T.normTerm (p.eval ρ)) := by
       intro p hp
-      rcases hp with rfl | rfl | rfl | rfl | rfl <;>
+      rcases hp with rfl | rfl | rfl | rfl <;>
         simpa [KnowledgeInvariant.evalT_KU, KnowledgeInvariant.evalT_KD,
-          KnowledgeInvariant.evalT_In, KnowledgeInvariant.evalT_Out, KnowledgeInvariant.evalT_K,
-          FactInv] using hinv
+          KnowledgeInvariant.evalT_In, KnowledgeInvariant.evalT_Out, FactInv] using hinv
     have hdecm : ∀ (p : Sig.GTermPattern) (a : A), γ a (T.normTerm (p.eval ρ)) →
         b ∈ ((D.dec p a).filter fun e => decide (e.1 = m)).map (·.2) →
         γ b (T.normTerm (ρ m)) := by
@@ -125,8 +127,8 @@ theorem envOf_sound (hγ : Sound D T γ) (step : GStep Sig) (hthy : step.theory 
     | KU p => exact hdecm p _ (hknow p (.inl rfl)) hb
     | KD p => exact hdecm p _ (hknow p (.inr (.inl rfl))) hb
     | In p => exact hdecm p _ (hknow p (.inr (.inr (.inl rfl)))) hb
-    | Out p => exact hdecm p _ (hknow p (.inr (.inr (.inr (.inl rfl))))) hb
-    | K p => exact hdecm p _ (hknow p (.inr (.inr (.inr (.inr rfl))))) hb
+    | Out p => exact hdecm p _ (hknow p (.inr (.inr (.inr rfl)))) hb
+    | K p => simp at hb
     | ProtoFact s args =>
         simp only [List.mem_map, List.mem_filter, List.mem_flatMap, decide_eq_true_eq] at hb
         obtain ⟨e, ⟨⟨⟨q, j⟩, hqj, he⟩, rfl⟩, rfl⟩ := hb
@@ -173,9 +175,7 @@ theorem step_sound [DecidableEq A] (hγ : Sound D T γ) (step : GStep Sig) (hthy
   | Out q =>
       simp only [KnowledgeInvariant.evalT_Out, FactInv]
       exact hγ.le _ _ _ hc (hγ.eval _ _ q henv)
-  | K q =>
-      simp only [KnowledgeInvariant.evalT_K, FactInv]
-      exact hγ.le _ _ _ hc (hγ.eval _ _ q henv)
+  | K q => simp [concCheck] at hc
   | ProtoFact s args =>
       simp only [KnowledgeInvariant.evalT_ProtoFact, FactInv]
       intro j a ha

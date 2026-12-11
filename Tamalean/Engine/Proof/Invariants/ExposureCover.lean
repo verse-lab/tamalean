@@ -312,17 +312,18 @@ end Sites
 /-! ## The facts the analysis follows -/
 
 /-- The terms through which a fact pattern is followed: an attacker fact's term, and the
-positions `P` lists of a protocol fact. -/
+positions `P` lists of a protocol fact.  A `K` fact, the textbook attacker's knowledge, which no
+rule below it concludes (`GRuleRegistry.noKB`), is not followed. -/
 def focusArgs (P : List (Sig.FactSym × Nat)) : GFactPattern Sig → List Sig.GTermPattern
-  | .KU t | .KD t | .K t | .In t | .Out t => [t]
-  | .Fr _ => []
+  | .KU t | .KD t | .In t | .Out t => [t]
+  | .Fr _ | .K _ => []
   | .ProtoFact s args =>
       (args.zipIdx).filterMap fun (a, j) => if (s, j) ∈ P then some a else none
 
 /-- The same on ground facts. -/
 def focusTerms (P : List (Sig.FactSym × Nat)) : GFact Sig → List Sig.GTerm
-  | .KU t | .KD t | .K t | .In t | .Out t => [t]
-  | .Fr _ => []
+  | .KU t | .KD t | .In t | .Out t => [t]
+  | .Fr _ | .K _ => []
   | .ProtoFact s args =>
       (args.zipIdx).filterMap fun (a, j) => if (s, j) ∈ P then some a else none
 
@@ -377,7 +378,9 @@ def isKU : GFactPattern Sig → Bool
   | .KU _ => true
   | _ => false
 
-/-- Whether a rule concludes no attacker knowledge. -/
+/-- Whether a rule concludes no attacker knowledge, `KU` or `KD`.  A rule that concludes `K`, the
+textbook attacker's knowledge, which no rule below it concludes (`GRuleRegistry.noKB`), fails
+too. -/
 def noKnowledge (R : GLawfulProtocolRule Sig) : Bool :=
   R.rule.conclusions.all fun F => match F with
     | .KU _ | .KD _ | .K _ => false

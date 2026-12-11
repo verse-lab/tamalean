@@ -71,8 +71,8 @@ def contribs (dflt : A) (R : GLawfulProtocolRule Sig) (m : TermMetaId) : List A 
   R.rule.premises.flatMap fun F => match F with
     | .Fr (.metaVar m') =>
         if m' = m then [if names.contains R.rule.name then D.frIn else D.frOut] else []
-    | .Fr _ => []
-    | .KU p | .KD p | .K p | .In p | .Out p =>
+    | .Fr _ | .K _ => []
+    | .KU p | .KD p | .In p | .Out p =>
         ((D.dec p D.know).filter fun e => decide (e.1 = m)).map (·.2)
     | .ProtoFact s args =>
         ((args.zipIdx.flatMap fun (q, j) => D.dec q (P.get dflt s j)).filter
@@ -81,8 +81,12 @@ def contribs (dflt : A) (R : GLawfulProtocolRule Sig) (m : TermMetaId) : List A 
 def envOf (R : GLawfulProtocolRule Sig) (m : TermMetaId) : A :=
   (contribs D names P D.top R m).foldl D.meet D.top
 
+/-- A conclusion lies below its fact's class.  A `K` conclusion fails: `K` is the textbook
+attacker's knowledge, which no rule below it concludes (`GRuleRegistry.noKB`), and the invariant
+admits no `K` fact (`FactInv`). -/
 def concCheck (env : TermMetaId → A) : GFactPattern Sig → Bool
-  | .KU q | .KD q | .K q | .In q | .Out q => D.le (D.eval env q) D.know
+  | .KU q | .KD q | .In q | .Out q => D.le (D.eval env q) D.know
+  | .K _ => false
   | .Fr _ => true
   | .ProtoFact s args => args.zipIdx.all fun (q, j) => D.le (D.eval env q) (P.get D.top s j)
 

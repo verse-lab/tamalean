@@ -115,6 +115,11 @@ theorem conclusion_shape (hs : ProtocolSplit registry axioms ps thys unions)
   | ProtoFact s args => exact .inr ⟨s, args, rfl⟩
   | In _ | Fr _ | KD _ | KU _ | K _ => simp at hcheck
 
+/-- **No rule of the registry concludes `K`**, the textbook attacker's knowledge
+(`GRuleRegistry.noKB_of_default`): every registry the frontend builds, from its split. -/
+theorem noKB (hs : ProtocolSplit registry axioms ps thys unions) : registry.noKB = true :=
+  GRuleRegistry.noKB_of_default hs.rules_eq hs.protocol_role
+
 /-- An action of a protocol-role rule is a protocol action. -/
 theorem action_shape (hs : ProtocolSplit registry axioms ps thys unions)
     {R : GLawfulProtocolRule Sig} (hR : R ∈ ps) {ap : GActionPattern Sig}

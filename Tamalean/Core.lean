@@ -56,6 +56,7 @@ public import Tamalean.Core.Normalized.NodeSound
 public import Tamalean.Core.Normalized.NodeNormalSound
 public import Tamalean.Core.Normalized.ConstraintNormalSound
 public import Tamalean.Core.Normalized.Nesting
+public import Tamalean.Core.Normalized.NoTextbookKnowledge
 public import Tamalean.Core.Theory.NormalizationSpecSound
 public import Tamalean.Core.ModuloE.EquationsSound
 public import Tamalean.Core.Normalized.Origination

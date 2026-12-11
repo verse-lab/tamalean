@@ -10,8 +10,9 @@ public import Mathlib.Data.List.Basic
 
 The congruence and substitution lemmas of `GTermCondition.evalT`, the validity of a registry's
 rules, and the registry check that every rule is constructor-only (`GRuleRegistry.ConstructorOnly`,
-decided by `constructorOnlyB`), with the proof that a registry built the standard way passes it.
-The code they are about is in `Registry.lean`.
+decided by `constructorOnlyB`), with the proof that a registry built the standard way passes it,
+and concludes no `K` (`GRuleRegistry.noKB_of_default`).  The code they are about is in
+`Registry.lean`.
 -/
 
 @[expose] public section
@@ -122,5 +123,21 @@ theorem GRuleRegistry.rules_constructorOnly_of_default_protocol
   · exact AttackerRules.defaultAttackerRules_constructorOnly Sig axioms thys unions lr h
   · exact GRuleRegistry.rules_constructorOnly_of_protocol
       (fun r hr => of_decide_eq_true (List.all_eq_true.mp hrole r hr)) lr h
+
+/-- **A registry built the standard way concludes no `K`** (`GRuleRegistry.noKB`): the default
+attacker does not (`AttackerRules.defaultAttackerRules_noKB`), and a protocol rule does not either
+(`GProtocolRule.noKB_of_valid_protocol`). -/
+theorem GRuleRegistry.noKB_of_default {registry : GRuleRegistry Sig}
+    {axioms : List (GLawfulRewriteRule Sig.toGTermSignature)} {thys unions : List Sig.FunSym}
+    {protoRules : List (GLawfulProtocolRule Sig)}
+    (hrules : registry.rules = defaultAttackerRules Sig axioms thys unions ++ protoRules)
+    (hproto : ∀ lr ∈ protoRules, lr.role = .protocol) : registry.noKB = true := by
+  rw [GRuleRegistry.noKB, List.all_eq_true, hrules]
+  intro lr hlr
+  rcases List.mem_append.mp hlr with h | h
+  · exact AttackerRules.defaultAttackerRules_noKB Sig axioms thys unions lr h
+  · have hv := lr.valid
+    rw [hproto lr h] at hv
+    exact GProtocolRule.noKB_of_valid_protocol hv
 
 end Tamalean.Core

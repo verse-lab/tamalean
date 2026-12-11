@@ -632,6 +632,16 @@ def eval (fp : GFactPattern Sig) (tv : Sig.TermValuation) : GFact Sig :=
     (ofFact f).eval tv = f := by
   cases f <;> simp [ofFact, eval, List.map_map, Function.comp_def]
 
+/-- Whether a fact pattern is the textbook attacker's knowledge `K` (`GFact.isK`). -/
+def isK : GFactPattern Sig → Bool
+  | .K _ => true
+  | _ => false
+
+/-- An instance of a fact pattern is `K` exactly when the pattern is. -/
+@[simp] theorem isK_eval (fp : GFactPattern Sig) (tv : Sig.TermValuation) :
+    (fp.eval tv).isK = fp.isK := by
+  cases fp <;> rfl
+
 def metas : GFactPattern Sig → List TermMetaId
   | .In t | .Out t | .Fr t | .KD t | .KU t | .K t => t.metas
   | .ProtoFact _ args => args.flatMap GTermPattern.metas

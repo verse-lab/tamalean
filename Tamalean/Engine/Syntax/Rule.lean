@@ -26,7 +26,7 @@ Validity is a decidable check `GProtocolRule.valid` combining:
 * `constructorOnly` — protocol rules apply no destructor symbol, in any pattern;
 * `premisesProtocolOnly` — protocol rules consume only `In`, `Fr` and protocol facts;
 * `conclusionsProtocolOnly` — protocol rules produce only `Out` and protocol
-  facts (`In`/`Fr`/`KD`/`KU` are framework-managed, which is what makes
+  facts (`In`/`Fr`/`KD`/`KU`/`K` are framework-managed, which is what makes
   guarantees like "only the built-in `fr` rule produces freshness" provable
   generically);
 * `actionsProtocolOnly` — protocol rules emit only protocol actions
@@ -157,7 +157,8 @@ def wellFormed (rule : GProtocolRule Sig) : Bool :=
 
 /-- Protocol rules consume only `In`, `Fr`, and protocol facts.  `Fr` premises
 are the freshness resource (Tamarin's `Fr(~n)`); `Out` is consumed exclusively
-by the intruder's `isend`, and `KD`/`KU` are intruder-internal. -/
+by the intruder's `isend`, `KD`/`KU` are intruder-internal, and `K` is the textbook attacker's
+(`GFact.K`). -/
 def premisesProtocolOnly (rule : GProtocolRule Sig) : Bool :=
   rule.premises.all fun fp =>
     match fp with
@@ -165,7 +166,8 @@ def premisesProtocolOnly (rule : GProtocolRule Sig) : Bool :=
     | _ => false
 
 /-- Protocol rules produce only `Out` and protocol facts.  `In`, `Fr`, `KD`,
-`KU` are produced exclusively by built-in rules. -/
+`KU` are produced exclusively by built-in rules, and `K` only by the textbook attacker's rules
+(`noKB`). -/
 def conclusionsProtocolOnly (rule : GProtocolRule Sig) : Bool :=
   rule.conclusions.all fun fp =>
     match fp with
@@ -259,6 +261,22 @@ theorem sidesOnVariables_of_valid_protocol {step : GProtocolRule Sig}
     (h : step.valid .protocol = true) : step.sidesOnVariables = true := by
   simp only [valid, Bool.and_eq_true] at h
   exact h.2.2
+
+/-- **The rule concludes no `K`**, the textbook attacker's knowledge fact (`GFact.K`).  Every rule
+of a registry below the textbook attacker has it (`GRuleRegistry.noKB`): a protocol rule by
+validity (`noKB_of_valid_protocol`), a rule of the split attacker by its shape. -/
+def noKB (rule : GProtocolRule Sig) : Bool :=
+  rule.conclusions.all fun fp => !fp.isK
+
+/-- A valid *protocol* rule concludes no `K`: it concludes only `Out` and protocol facts
+(`conclusionsProtocolOnly`). -/
+theorem noKB_of_valid_protocol {step : GProtocolRule Sig}
+    (h : step.valid .protocol = true) : step.noKB = true := by
+  have hC := conclusionsProtocolOnly_of_valid h
+  simp only [conclusionsProtocolOnly, noKB, List.all_eq_true] at hC ⊢
+  intro fp hfp
+  have := hC fp hfp
+  cases fp <;> simp_all [GFactPattern.isK]
 
 def toString (rule : GProtocolRule Sig) : String :=
   let prems := joinSep ", " (rule.premises.map GFactPattern.toString)

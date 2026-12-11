@@ -83,6 +83,13 @@ theorem role_of_mem_destructorConstructions {lr : GLawfulProtocolRule Sig}
   obtain ⟨d, -, rfl⟩ := (mem_destructorConstructions Sig).mp h
   rfl
 
+/-- **The destructor constructions conclude no `K`**: each concludes `KU`. -/
+theorem destructorConstructions_noKB :
+    ∀ lr ∈ destructorConstructions Sig, lr.rule.noKB = true := by
+  intro lr h
+  obtain ⟨d, -, rfl⟩ := (mem_destructorConstructions Sig).mp h
+  rfl
+
 /-- **A destructor construction is not constructor-only**: its action and its conclusion apply
 the destructor. -/
 theorem destructorConstruction_constructorOnly {d : Sig.FunSym}
@@ -118,6 +125,14 @@ variable (registry : GRuleRegistry Sig)
 /-- The full registry's flag is `false`: nothing reads it as constructor-only. -/
 @[simp] theorem withDestructorConstructions_constructorOnly :
     registry.withDestructorConstructions.constructorOnly = false := rfl
+
+/-- **The full registry concludes `K` exactly when the registry does**: the destructor
+constructions conclude `KU` (`AttackerRules.destructorConstructions_noKB`). -/
+@[simp] theorem noKB_withDestructorConstructions :
+    registry.withDestructorConstructions.noKB = registry.noKB := by
+  have h := List.all_eq_true.mpr (AttackerRules.destructorConstructions_noKB Sig)
+  simp only [noKB, withDestructorConstructions_rules, List.all_append] at h ⊢
+  rw [h, Bool.and_true]
 
 /-- Every rule of the registry is a rule of the full registry. -/
 theorem mem_withDestructorConstructions {lr : GLawfulProtocolRule Sig}

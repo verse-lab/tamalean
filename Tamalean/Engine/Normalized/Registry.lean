@@ -68,6 +68,17 @@ ask of a model (`Refutation.Search.SolvedCheckFragment`). -/
 def sidesConstructorOnlyB (registry : GRuleRegistry Sig) : Bool :=
   registry.rules.all fun lr => lr.rule.sideConditions.all GTermCondition.constructorOnly
 
+/-- **No rule of the registry concludes `K`**, the textbook attacker's knowledge fact (`GFact.K`,
+`GProtocolRule.noKB`).  Then no state of its traces holds a `K` fact, over normal forms
+(`GRuleRegistry.noK_of_reachable`) and modulo the equations (`GRuleRegistry.qNoK_of_reachable`).
+Every registry below the textbook attacker passes: a protocol rule concludes only `Out` and
+protocol facts, and neither the default attacker nor the construction rules for destructors
+conclude `K` (`GRuleRegistry.noKB_of_default`, `GRuleRegistry.noKB_withDestructorConstructions`).
+Tamarin's implementation has no fact `K` at all (`FactTag`,
+`lib/theory/src/Theory/Model/Fact.hs`:137-148). -/
+def noKB (registry : GRuleRegistry Sig) : Bool :=
+  registry.rules.all (·.rule.noKB)
+
 end GRuleRegistry
 
 end Tamalean.Core
