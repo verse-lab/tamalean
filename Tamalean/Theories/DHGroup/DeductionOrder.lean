@@ -114,7 +114,8 @@ theorem forbiddenConclusion_spec {S : Symbols Sig.toGTermSignature} {e t : Sig.G
 
 section Blocks
 
-variable (registry : GRuleRegistry Sig) (heads : List (TransparentHead registry))
+variable (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (heads : List (TransparentHead registry))
   {S : Symbols Sig.toGTermSignature} (K : Constructors S)
 
 /-- **The steps that make an atom known by construction, after the run `cur`**: none where the
@@ -170,7 +171,8 @@ end Blocks
 
 namespace DeductionRequirements
 
-variable {registry : GRuleRegistry Sig} {S : Symbols Sig.toGTermSignature}
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {S : Symbols Sig.toGTermSignature}
   (C : DeductionRequirements registry S) {heads : List (TransparentHead registry)}
 
 /-! ## What the blocks extend -/

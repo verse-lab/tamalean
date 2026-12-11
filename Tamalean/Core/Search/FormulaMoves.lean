@@ -81,7 +81,8 @@ private theorem firstOf_some {α : Type} :
 
 /-- **A failure of the formula condition is the formula condition's**, on the context's
 expansion: no other condition of the check reports one. -/
-theorem firstFailure_eq_formula {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem firstFailure_eq_formula {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {ctx : Ctx Sig} {cert : Certificate Sig} {next : Supply}
     {f : FormulaFailure Sig}
     (h : firstFailure registry D lemmas ctx cert next = some (.goal (.formula f))) :
@@ -131,7 +132,7 @@ theorem firstFailure_eq_formula {registry : GRuleRegistry Sig} {D : CriteriaData
 
 /-- **A failure the check reports at a leaf of the search is the formula condition's**, on the
 leaf's expansion, with the certificate its path gives. -/
-theorem leafFailure_eq_formula {registry : GRuleRegistry Sig}
+theorem leafFailure_eq_formula {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {l : OpenLeaf Sig} {f : FormulaFailure Sig}
     (h : leafFailure registry D lemmas l = .ok (some (.goal (.formula f)))) :
@@ -165,7 +166,7 @@ theorem formula_mem_of_mem_readCtx {ctx : Ctx Sig} {φ : NNFFormula Sig}
 
 /-- **The check reports a universal guarded by the built-in `Fresh` only at one of the formulas it
 reads**, a universal whose guards (`guardedOf`) have such an action. -/
-theorem formulaFailure_unrecordedGuard {registry : GRuleRegistry Sig}
+theorem formulaFailure_unrecordedGuard {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {lemmas : List (NNFFormula Sig)} {ctx : Ctx Sig} {next : Supply} {φ : NNFFormula Sig}
     (h : formulaFailure registry lemmas ctx next = some (.goal (.formula (.unrecordedGuard φ)))) :
     Constraint.formula φ ∈ ctx ∧ isUniversal φ = true ∧ ∃ g, guardedOf φ = some g ∧
@@ -204,7 +205,7 @@ theorem formulaFailure_unrecordedGuard {registry : GRuleRegistry Sig}
 which are atoms), and every universal of the leaf is guarded by other actions
 (`GuardedUniversals`, which every context the checker reaches from a seed of the scope has:
 `Invariant.guardedUniversals`). -/
-theorem leafFailure_ne_unrecordedGuard {registry : GRuleRegistry Sig}
+theorem leafFailure_ne_unrecordedGuard {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig}
     {lemmas : List (NNFFormula Sig)} {l : OpenLeaf Sig} (hg : GuardedUniversals l.ctx)
     (φ : NNFFormula Sig) :
@@ -255,7 +256,8 @@ theorem mem_of_mem_dedupFirstAux {α β : Type} [BEq α] :
         · exact List.mem_cons_of_mem _ (mem_of_mem_dedupFirstAux h)
 
 /-- The substitution supplies no data of its own. -/
-theorem dck_of_substitutionMove? {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem dck_of_substitutionMove? {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     {ctx : Ctx Sig} {next : Supply} {m : Reduction Sig × List (Supply × Ctx Sig)}
     (h : substitutionMove? registry D ctx next = some m) : m.1.dataChecked = true := by
   unfold substitutionMove? at h
@@ -277,7 +279,8 @@ theorem dck_of_substitutionMove? {registry : GRuleRegistry Sig} {D : CriteriaDat
   · cases hx
 
 /-- The collisions supply no data of their own. -/
-theorem dck_of_mem_collisionMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+theorem dck_of_mem_collisionMoves {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {ctx : Ctx Sig}
     {next : Supply} {b : Bool} {r : Reduction Sig} (h : r ∈ collisionMoves registry ctx next b) :
     r.dataChecked = true := by
   unfold collisionMoves at h
@@ -324,7 +327,8 @@ theorem dck_of_mem_collisionMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
   · obtain ⟨_, _, rfl⟩ := mem_lastEqualityMoves h; rfl
 
 /-- The merges, the orderings and the eager splits supply no data of their own. -/
-theorem dck_of_mem_eagerMoves {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem dck_of_mem_eagerMoves {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     {ctx : Ctx Sig} {r : Reduction Sig} (h : r ∈ eagerMoves registry D ctx) :
     r.dataChecked = true := by
   unfold eagerMoves at h
@@ -364,7 +368,8 @@ theorem dck_of_mem_eagerMoves {registry : GRuleRegistry Sig} {D : CriteriaData S
         rfl) h
 
 /-- The moves on the goal's equations supply no data of their own. -/
-theorem dck_of_mem_equationMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+theorem dck_of_mem_equationMoves {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {ctx : Ctx Sig}
     {r : Reduction Sig} (h : r ∈ equationMoves registry ctx) : r.dataChecked = true := by
   unfold equationMoves at h
   dsimp only at h
@@ -394,7 +399,8 @@ theorem eq_true_of_not_not {b : Bool} (h : ¬ (!b) = true) : b = true := by
 
 /-- The solution of an equation in a group the search takes supplies no data that apply a
 destructor or a symbol at another arity: it tests them. -/
-theorem dck_of_groupSolveMove? {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {next : Supply}
+theorem dck_of_groupSolveMove? {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {ctx : Ctx Sig} {next : Supply}
     {m : Reduction Sig × List (Supply × Ctx Sig)}
     (h : groupSolveMove? registry ctx next = some m) :
     m.1.dataChecked = true := by
@@ -428,7 +434,8 @@ theorem dataChecked_instantiate (φ : NNFFormula Sig) (σ : Bindings Sig)
 
 /-- The saturation move supplies no data that apply a destructor or a symbol at another arity:
 it tests an instance's bindings. -/
-theorem dck_of_saturationMove? {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+theorem dck_of_saturationMove? {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {ctx : Ctx Sig}
     {memo : Memo Sig} {chainBound : Bool} {next : Supply} {capped : Bool} {r : Reduction Sig}
     (h : saturationMove? registry ctx memo chainBound next capped = some r) :
     r.dataChecked = true := by
@@ -447,6 +454,7 @@ theorem dck_of_saturationMove? {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
 /-- **The checker accepts the saturation move**: an instance is taken where it is useful, which
 asks the checker. -/
 theorem checkReductionFrom_isSome_of_saturationMove? {registry : GRuleRegistry Sig}
+    [RegistryCarrier registry]
     {ctx : Ctx Sig} {memo : Memo Sig}
     {chainBound : Bool} {next : Supply} {capped : Bool} {r : Reduction Sig}
     (h : saturationMove? registry ctx memo chainBound next capped = some r) :
@@ -477,7 +485,8 @@ theorem checkReductionFrom_isSome_of_saturationMove? {registry : GRuleRegistry S
 
 /-- The saturation step supplies no data that apply a destructor: an instance tests its bindings,
 and a simplification in place has none. -/
-theorem dck_of_saturationStep? {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+theorem dck_of_saturationStep? {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply} {chainBound : Bool} {r : Reduction Sig}
     (h : saturationStep? registry ctx memo next chainBound = some r) :
     r.dataChecked = true := by
@@ -489,6 +498,7 @@ theorem dck_of_saturationStep? {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
 
 /-- **The checker accepts the saturation step**: an instance, or a simplification in place. -/
 theorem checkReductionFrom_isSome_of_saturationStep? {registry : GRuleRegistry Sig}
+    [RegistryCarrier registry]
     {ctx : Ctx Sig} {memo : Memo Sig} {next : Supply} {chainBound : Bool} {r : Reduction Sig}
     (h : saturationStep? registry ctx memo next chainBound = some r) :
     (checkReductionFrom registry next ctx r).isSome = true := by
@@ -501,6 +511,7 @@ theorem checkReductionFrom_isSome_of_saturationStep? {registry : GRuleRegistry S
 
 /-- **The saturation step finds nothing only where the saturation move finds nothing.** -/
 theorem saturationMove?_eq_none_of_saturationStep? {registry : GRuleRegistry Sig}
+    [RegistryCarrier registry]
     {ctx : Ctx Sig} {memo : Memo Sig} {next : Supply} {chainBound : Bool}
     (h : saturationStep? registry ctx memo next chainBound = none) :
     saturationMove? registry ctx memo chainBound next chainBound = none := by
@@ -510,7 +521,7 @@ theorem saturationMove?_eq_none_of_saturationStep? {registry : GRuleRegistry Sig
   | none => rfl
 
 /-- The search accepts a move whose pruned cases are none, or progress. -/
-theorem searchAccept_isSome {registry : GRuleRegistry Sig}
+theorem searchAccept_isSome {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig} {next : Supply}
     {ctx : Ctx Sig} {r : Reduction Sig} {cases : List (Supply × Ctx Sig)}
     (hc : prunedCasesR registry D next ctx r = some cases)
@@ -527,7 +538,7 @@ theorem searchAccept_isSome {registry : GRuleRegistry Sig}
 /-- **Where the search has no move, no tier before the chases offers one, and the chases offer
 none whose data pass the search's tests** (`Reduction.dataChecked`): every tier before them offers
 one move alone, whose data pass them, and the chases' tier offers every move it accepts. -/
-theorem acceptedMoves_eq_nil {registry : GRuleRegistry Sig}
+theorem acceptedMoves_eq_nil {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply}
     (h : acceptedMoves registry D ctx memo next = []) :
@@ -558,7 +569,7 @@ theorem acceptedMoves_eq_nil {registry : GRuleRegistry Sig}
   exact .inl (.inl (.inl (.inl (.inr ⟨r, hr, rfl⟩))))
 
 /-- **A chase the search accepts, whose data pass the search's tests, is a move.** -/
-theorem acceptedMoves_ne_nil_of_chase {registry : GRuleRegistry Sig}
+theorem acceptedMoves_ne_nil_of_chase {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply} {r : Reduction Sig}
     (hr : r ∈ chaseMoves registry D ctx memo next) (hd : r.dataChecked = true)
@@ -572,7 +583,7 @@ theorem acceptedMoves_ne_nil_of_chase {registry : GRuleRegistry Sig}
 /-- **An instance the search's saturation finds is a move**: the tier before the chases, where no
 earlier one offers a move, takes it alone, the checker accepting it; with the path's bookkeeping
 or, where that finds none, without its instances (`saturationStep?`). -/
-theorem acceptedMoves_ne_nil_of_saturation {registry : GRuleRegistry Sig}
+theorem acceptedMoves_ne_nil_of_saturation {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply} {r : Reduction Sig}
     (hs : saturationStep? registry ctx memo next = some r) :
@@ -587,7 +598,8 @@ theorem acceptedMoves_ne_nil_of_saturation {registry : GRuleRegistry Sig}
 
 /-- **The check reports a formula not opened only at one of the formulas it reads**, which the
 context does not open (`openedIn`, with the slots of the context). -/
-theorem formulaFailure_unopened {registry : GRuleRegistry Sig} {lemmas : List (NNFFormula Sig)}
+theorem formulaFailure_unopened {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {lemmas : List (NNFFormula Sig)}
     {ctx : Ctx Sig} {next : Supply} {φ : NNFFormula Sig}
     (h : formulaFailure registry lemmas ctx next = some (.goal (.formula (.unopened φ)))) :
     Constraint.formula φ ∈ ctx ∧
@@ -649,7 +661,7 @@ theorem mem_formulaMoves {T : GTheory Sig} {ctx : Ctx Sig} {memo : Memo Sig}
 
 /-- **A formula move is a chase**: the formula moves come among the chases, those `deferSplit`
 puts last included. -/
-theorem mem_chaseMoves_of_mem_formulaMoves {registry : GRuleRegistry Sig}
+theorem mem_chaseMoves_of_mem_formulaMoves {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply} {r : Reduction Sig}
     (h : r ∈ formulaMoves registry.theory ctx memo) :
@@ -689,7 +701,7 @@ theorem progresses_filter {ctx rc : Ctx Sig} {cases : List (Supply × Ctx Sig)}
       rw [this, Bool.true_or]
 
 /-- **The search accepts a move the checker accepts with progress in every case.** -/
-theorem searchAccept_of_progress {registry : GRuleRegistry Sig}
+theorem searchAccept_of_progress {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig} {next : Supply}
     {ctx : Ctx Sig} {r : Reduction Sig} {cases : List (Supply × Ctx Sig)}
     (hr : ∀ s A, r ≠ .solveAction s A) (hr' : ∀ t l, r ≠ .solvePremise t l)
@@ -721,6 +733,7 @@ whatever the path's bookkeeping says), among the chases, which the checker accep
 of the leaf and whose case adds a part the leaf lacks, or an atom at the supply's next slot, new
 to a context the supply bounds. -/
 theorem acceptedMoves_ne_nil_of_not_openedIn {registry : GRuleRegistry Sig}
+    [RegistryCarrier registry]
     {D : CriteriaData Sig} {l : OpenLeaf Sig} {φ : NNFFormula Sig} (hb : l.next.Bounds l.ctx)
     (hnf : Ctx.Normal registry.theory l.ctx)
     (hmem : Constraint.formula φ ∈ readCtx l.ctx)
@@ -831,7 +844,7 @@ theorem acceptedMoves_ne_nil_of_not_openedIn {registry : GRuleRegistry Sig}
 /-- **A formula not opened, whose opening progresses, has a move**: the check reports it at a
 formula of the leaf that the leaf has not opened (`formulaFailure_unopened`), whose opening is a
 move (`acceptedMoves_ne_nil_of_not_openedIn`). -/
-theorem acceptedMoves_ne_nil_of_unopened {registry : GRuleRegistry Sig}
+theorem acceptedMoves_ne_nil_of_unopened {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {l : OpenLeaf Sig} {φ : NNFFormula Sig}
     (hb : l.next.Bounds l.ctx) (hnf : Ctx.Normal registry.theory l.ctx)
     (hf : leafFailure registry D lemmas l = .ok (some (.goal (.formula (.unopened φ)))))
@@ -844,7 +857,7 @@ theorem acceptedMoves_ne_nil_of_unopened {registry : GRuleRegistry Sig}
 
 /-- **The checker closes a `⊥` of the context**: the instance of `⊥` with no binding has no case,
 its one disjunct refuted. -/
-theorem checkReductionFrom_falsum {registry : GRuleRegistry Sig}
+theorem checkReductionFrom_falsum {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {next : Supply} {ctx : Ctx Sig} (h : Constraint.formula .ff ∈ ctx) :
     checkReductionFrom registry next ctx (.instantiate .ff [] []) = some [] := by
   simp [checkReductionFrom, checkInstantiateReduction, h, instantiateE, NNFFormula.peelAll,
@@ -852,7 +865,7 @@ theorem checkReductionFrom_falsum {registry : GRuleRegistry Sig}
 
 /-- **A context with `⊥` has a move**: the instance of `⊥` with no binding (`falsumMoves`), first
 among the chases, which the checker accepts with no case and whose data apply no destructor. -/
-theorem acceptedMoves_ne_nil_of_mem_falsum {registry : GRuleRegistry Sig}
+theorem acceptedMoves_ne_nil_of_mem_falsum {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply} (h : Constraint.formula .ff ∈ ctx) :
     acceptedMoves registry D ctx memo next ≠ [] := by
@@ -871,7 +884,7 @@ theorem acceptedMoves_ne_nil_of_mem_falsum {registry : GRuleRegistry Sig}
 
 /-- **A leaf that fails the check with `⊥` not opened has a move**: the `⊥` is one of the leaf's
 formulas (its expansion adds none but orderings), which the instance of `⊥` closes. -/
-theorem acceptedMoves_ne_nil_of_falsum {registry : GRuleRegistry Sig}
+theorem acceptedMoves_ne_nil_of_falsum {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {l : OpenLeaf Sig}
     (hf : leafFailure registry D lemmas l = .ok (some (.goal (.formula (.unopened .ff))))) :
     acceptedMoves registry D l.ctx l.memo l.next ≠ [] := by
@@ -900,7 +913,8 @@ instance, the search's last tier finds a move (`saturationMove?_isSome_of_uninst
 of the context: the checker reads the formula in both, and reads the definitions and the
 refutations off the expansion (`ctxDefs_expand`), and the instance reads whether its result is
 present or holds off the expansion. -/
-theorem usefulInstance_readCtx {registry : GRuleRegistry Sig} {next : Supply} {X : Ctx Sig}
+theorem usefulInstance_readCtx {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {next : Supply} {X : Ctx Sig}
     {φ : NNFFormula Sig} {g : Guarded Sig} {σ : Bindings Sig} {ρ : List (TimeMetaId × TimeMetaId)}
     (hφ : Constraint.formula φ ∈ X) :
     usefulInstance registry next (readCtx X) φ g σ ρ = usefulInstance registry next X φ g σ ρ := by
@@ -926,7 +940,8 @@ both match their guards against the same observations, with the same normal form
 matcher modulo the theory is capped, the last tier's is not and finds every matcher the capped one
 finds (`mem_matchActModE_uncapped`, `mem_matchEqGuards_mono`); each match the check accepts,
 the search accepts. -/
-theorem saturationMove?_isSome_of_exempt {registry : GRuleRegistry Sig} {X : Ctx Sig}
+theorem saturationMove?_isSome_of_exempt {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {X : Ctx Sig}
     {memo : Memo Sig} {next : Supply} {exempt : List (NNFFormula Sig)} {r : Reduction Sig}
     (h : saturationMove? registry (readCtx X) {} false next true exempt = some r) :
     (saturationMove? registry X memo false next false).isSome = true := by
@@ -969,7 +984,7 @@ theorem saturationMove?_isSome_of_exempt {registry : GRuleRegistry Sig} {X : Ctx
 /-- **The check reports a guarded universal with a new instance only where the saturation, asked
 as the check asks it, finds one**: on the context, from an empty path, without
 `reuseChainBound`, with the seeded lemmas not instantiated. -/
-theorem formulaFailure_uninstantiated {registry : GRuleRegistry Sig}
+theorem formulaFailure_uninstantiated {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {lemmas : List (NNFFormula Sig)} {ctx : Ctx Sig} {next : Supply} {r : Reduction Sig}
     (h : formulaFailure registry lemmas ctx next = some (.goal (.formula (.uninstantiated r)))) :
     saturationMove? registry ctx {} false next true lemmas = some r := by
@@ -999,6 +1014,7 @@ one (`saturationMove?_isSome_of_exempt`).  The seeded lemmas are formulas of the
 instance whose result one of them is, or one of whose disjuncts one of them makes true, is new
 to neither. -/
 theorem saturationMove?_isSome_of_uninstantiated {registry : GRuleRegistry Sig}
+    [RegistryCarrier registry]
     {D : CriteriaData Sig} {lemmas : List (NNFFormula Sig)} {l : OpenLeaf Sig} {r : Reduction Sig}
     (hf : leafFailure registry D lemmas l =
       .ok (some (.goal (.formula (.uninstantiated r))))) :

@@ -63,7 +63,8 @@ def FirstArgument (syms : List Sig.FunSym) (st : GStep Sig) : Prop :=
 
 /-- **The criterion**: no step is an instance of the deconstruction rule at the second argument
 of a symbol the carrier records as commutative. -/
-def criterion (registry : GRuleRegistry Sig) : GDetailedTrace Sig → Prop :=
+def criterion (registry : GRuleRegistry Sig)
+    [RegistryCarrier registry] : GDetailedTrace Sig → Prop :=
   StepLocal (FirstArgument registry.theory.commutative)
 
 /-! ## What it needs of a registry -/
@@ -71,19 +72,19 @@ def criterion (registry : GRuleRegistry Sig) : GDetailedTrace Sig → Prop :=
 /-- **The decidable requirements**: every symbol the carrier records as commutative is a
 constructor with two arguments whose deconstruction rule at the first argument is a rule of the
 registry.  Decided once per model by the kernel. -/
-def okB (registry : GRuleRegistry Sig) : Bool :=
+def okB (registry : GRuleRegistry Sig) [RegistryCarrier registry] : Bool :=
   registry.theory.commutative.all fun f =>
     match h : Sig.isDestructor f with
     | true => false
     | false => Sig.funArity f == 2 && decide (AttackerRules.kdTheory Sig f 0 h ∈ registry.rules)
 
 /-- **A registry's evidence that it passes the requirements.** -/
-structure Requirements (registry : GRuleRegistry Sig) : Prop where
+structure Requirements (registry : GRuleRegistry Sig) [RegistryCarrier registry] : Prop where
   ok : okB registry = true
 
 namespace Requirements
 
-variable {registry : GRuleRegistry Sig} (hr : Requirements registry)
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry] (hr : Requirements registry)
 include hr
 
 private theorem parts {f : Sig.FunSym} (hf : f ∈ registry.theory.commutative) :
@@ -132,7 +133,8 @@ def commuteStep (syms : List Sig.FunSym) (st : GStep Sig) : GStep Sig :=
 
 /-- **The redundancy elimination**: every step through `commuteStep`, for the symbols the carrier
 records as commutative. -/
-def eliminate (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig) : GDetailedTrace Sig :=
+def eliminate (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (dt : GDetailedTrace Sig) : GDetailedTrace Sig :=
   dt.map (commuteStep registry.theory.commutative)
 
 /-! ### The swapped step is the same transition -/
@@ -205,7 +207,7 @@ theorem commuteStep_cases (syms : List Sig.FunSym) (st : GStep Sig) :
     have := List.find?_eq_none.mp hfind g hg
     simp [hgr] at this
 
-variable {registry : GRuleRegistry Sig}
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
 
 /-- The elimination keeps a step's premises, conclusion and label, on a step of the registry's
 theory. -/
@@ -319,7 +321,8 @@ lemma per criterion; the set uses those of normal construction, pairing and the 
 
 section Keep
 
-variable {registry : GRuleRegistry Sig} {heads : List (TransparentHead registry)}
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {heads : List (TransparentHead registry)}
   {dt : GDetailedTrace Sig} {m : GStep Sig → GStep Sig}
 
 /-- **A map that keeps conclusions, and changes only steps without a `KU` conclusion, keeps every
@@ -360,7 +363,7 @@ end Keep
 
 namespace CommutativeDeconstruction
 
-variable {registry : GRuleRegistry Sig}
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
 
 /-- **The forbidden pattern `kdSecondArgument`**: a context that names a step of the
 deconstruction rule at the second argument of a commutative symbol.  No trace the criterion

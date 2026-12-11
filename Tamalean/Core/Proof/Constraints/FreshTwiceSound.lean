@@ -48,7 +48,8 @@ private theorem count_filterMap_le {α β : Type _} [BEq β] [LawfulBEq β] {f :
 /-- **A node's step consumes the fresh names its `Fr` premises take, as often as they take
 them**: on a valid trace, a fact `Fr v` that the node's fresh names (`Node.freshTaken`) give,
 read under the context's valuation, `k` times, the step consumes at least `k` times. -/
-theorem node_freshTaken_count_le (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
+theorem node_freshTaken_count_le (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
     (htr : registry.DetailedTraces dt) {tv : Sig.TermValuation} {iv : TimeValuation}
     {slot : TimeMetaId} {n : Node Sig} (hn : (Constraint.node slot n).holds registry dt tv iv π)
     (v : Sig.GTerm) :
@@ -86,7 +87,8 @@ evidence records that only `fr` concludes `Fr`, no valuation realizes a context 
 accepts.  The node's step would consume the one fresh fact twice (`node_freshTaken_count_le`, with
 the context's definitions read under the valuation, `resolveN_sound`), and a step consumes a
 fresh fact at most once (`fresh_consumed_once`). -/
-theorem freshTakenTwiceByStep_sound (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+theorem freshTakenTwiceByStep_sound (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (hfu : dt.FreshUnique)
     {ctx : Ctx Sig} (h : freshTakenTwiceByStep registry ctx = true) {tv : Sig.TermValuation}
     {iv : TimeValuation} (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) : False := by
@@ -131,7 +133,8 @@ theorem freshTakenTwiceByStep_sound (registry : GRuleRegistry Sig) [RegistryEvid
 /-- **A step consumes the fresh names its node takes**: on a valid trace, the fact `Fr v` of a
 term of the node's `Fr` premises, read under the context's valuation, is a linear premise of the
 step at the node's slot. -/
-theorem node_freshTaken_consumed (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
+theorem node_freshTaken_consumed (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
     (htr : registry.DetailedTraces dt) {tv : Sig.TermValuation} {iv : TimeValuation}
     {slot : TimeMetaId} {n : Node Sig} (hn : (Constraint.node slot n).holds registry dt tv iv π)
     {a : Sig.GTermPattern} (ha : a ∈ n.freshTaken) :
@@ -164,7 +167,8 @@ a registry whose evidence records that only `fr` concludes `Fr`, no valuation re
 the closer for them accepts.  Both steps would consume the one fresh fact
 (`node_freshTaken_consumed`, with the context's definitions read under the valuation,
 `resolveN_sound`), so they are one step (`fresh_consumed_unique`), whose rule is both nodes'. -/
-theorem freshTakenByTwoRules_sound (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+theorem freshTakenByTwoRules_sound (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (hfu : dt.FreshUnique)
     {ctx : Ctx Sig} (h : freshTakenByTwoRules registry ctx = true) {tv : Sig.TermValuation}
     {iv : TimeValuation} (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) : False := by
@@ -193,7 +197,8 @@ theorem freshTakenByTwoRules_sound (registry : GRuleRegistry Sig) [RegistryEvide
 evidence records that only `fr` concludes `Fr`, no valuation realizes a context it accepts, by
 one step (`freshTakenTwiceByStep_sound`) or two of different rules
 (`freshTakenByTwoRules_sound`). -/
-theorem freshTwiceClash_sound (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+theorem freshTwiceClash_sound (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (hfu : dt.FreshUnique)
     {ctx : Ctx Sig} (h : freshTwiceClash registry ctx = true) {tv : Sig.TermValuation}
     {iv : TimeValuation} (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) : False := by

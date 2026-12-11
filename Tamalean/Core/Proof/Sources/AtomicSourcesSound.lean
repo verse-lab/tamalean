@@ -58,7 +58,8 @@ theorem honestFreshSlot_mem {t : Sig.GTermPattern} {ctx : Ctx Sig} {slot : TimeM
   | _ => simp at hs
 
 /-- **The step at the guard's slot consumes the fresh name**, on a valid trace. -/
-theorem honestFreshSlot_fr {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
+theorem honestFreshSlot_fr {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
     {tv : Sig.TermValuation} {iv : TimeValuation} {ctx : Ctx Sig}
     (htr : registry.DetailedTraces dt) (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π)
     {t : Sig.GTermPattern} {slot : TimeMetaId} (h : honestFreshSlot? t ctx = some slot) :
@@ -70,7 +71,8 @@ theorem honestFreshSlot_fr {registry : GRuleRegistry Sig} {dt : GDetailedTrace S
   simp [GFactPattern.evalT, registry.theory.normFact_eq, GFactPattern.eval, GFact.mapTerms]
 
 /-- The guard really does witness an honest freshness use. -/
-theorem honestFreshUse_of_slot {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
+theorem honestFreshUse_of_slot {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
     {tv : Sig.TermValuation} {iv : TimeValuation} {ctx : Ctx Sig}
     (htr : registry.DetailedTraces dt) (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π)
     {t : Sig.GTermPattern} {slot : TimeMetaId} (h : honestFreshSlot? t ctx = some slot) :

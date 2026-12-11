@@ -45,7 +45,7 @@ variable {Sig : GProtocolSignature}
 
 section Lists
 
-variable {registry : GRuleRegistry Sig} [RegistryEvidence registry]
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry] [RegistryEvidence registry]
   {sources : List (GraphSource Sig)} {next : Supply} {ctx : Ctx Sig}
 
 /-- **The one case that adds `X`**, built of the pieces `ps`. -/
@@ -67,7 +67,8 @@ theorem Decomposed.one {X : Ctx Sig} (p : Piece Sig) (hX : p.denote registry = X
     exact hp
 
 /-- A body is among what `withExploit` adds with it. -/
-theorem subset_withExploit (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+theorem subset_withExploit (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     (body : Ctx Sig) (base : Nat) : body ⊆ withExploit registry body base := by
   unfold withExploit
   split
@@ -75,7 +76,8 @@ theorem subset_withExploit (registry : GRuleRegistry Sig) [RegistryEvidence regi
   · exact List.Subset.refl _
 
 /-- The node of a step's record is among what `withExploit` adds with it. -/
-theorem node_mem_withExploit_stepRecord (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+theorem node_mem_withExploit_stepRecord (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     (lr : GLawfulProtocolRule Sig) (σ : TermMetaId → Sig.GTermPattern) (d : TimeMetaId)
     (base : Nat) :
     Constraint.node d (Node.ofSubst lr σ) ∈ withExploit registry (stepRecord lr σ d) base := by
@@ -91,7 +93,8 @@ theorem flatMap_map_denote {α : Type} (L : List α) (f : α → Piece Sig) (g :
 
 /-- The constraints of the eager splitting are the `KU` of each argument logged at its slot, before
 `#j`. -/
-theorem kuImplicitAdded_eq (registry : GRuleRegistry Sig) [RegistryEvidence registry] (c : Nat)
+theorem kuImplicitAdded_eq (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry] (c : Nat)
     (j : TimeMetaId) :
     ∀ (k : Nat) (as : List Sig.GTermPattern), kuImplicitAdded c j k as =
       ((as.zipIdx k).map fun ai => Piece.logged ai.1 ⟨c + ai.2⟩ j).flatMap (·.denote registry)
@@ -113,7 +116,8 @@ theorem fits_logged {c : Nat} {j : TimeMetaId} {as : List Sig.GTermPattern} {w :
   exact ⟨Nat.le_trans hc (Nat.le_add_right _ _), w, hw, has a ha⟩
 
 /-- The `coerce` step `kdBeforeKu` adds, as pieces. -/
-def coercePieces (registry : GRuleRegistry Sig) (heads : List (Sig.FunSym × Nat))
+def coercePieces (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (heads : List (Sig.FunSym × Nat))
     (t : Sig.GTermPattern) (j : TimeMetaId) : List (Piece Sig) :=
   if nonTransparentHead registry heads t then [.coerce t j] else []
 
@@ -136,7 +140,8 @@ theorem fits_coercePieces {heads : List (Sig.FunSym × Nat)} {t : Sig.GTermPatte
 
 /-- The record of a step of `irecv` that receives `?off`, as the record of the instance of no
 binding renamed above `off`: its one premise, an `Out`, is not exploited. -/
-theorem denote_recorded_irecv (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+theorem denote_recorded_irecv (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     (off : Nat) (d : TimeMetaId) (base : Nat) :
     (Piece.recorded (AttackerRules.irecv Sig) ([], []) off d base).denote registry =
       stepRecord (AttackerRules.irecv Sig) (fun _ => .metaVar ⟨off⟩) d := by
@@ -155,7 +160,7 @@ end Lists
 
 section Checkers
 
-variable (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+variable (registry : GRuleRegistry Sig) [RegistryCarrier registry] [RegistryEvidence registry]
   {sources : List (GraphSource Sig)} {next : Supply} {ctx : Ctx Sig}
   {cases : List (Supply × Ctx Sig)}
 

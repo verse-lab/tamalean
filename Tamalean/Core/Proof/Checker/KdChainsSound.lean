@@ -62,7 +62,8 @@ variable {π : Nat → Nat → Option (Nat × Nat)}
 /-- **The record of a step holds at a step of its rule**, under a valuation that gives the
 instance: one under which `σ`'s pattern of each parameter of the rule has the step's value,
 up to the normalizer.  The record is the step's node. -/
-theorem stepRecord_holds (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
+theorem stepRecord_holds (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
     (σ : TermMetaId → Sig.GTermPattern) (d : TimeMetaId)
     (tv : Sig.TermValuation) (iv : TimeValuation) {j : Nat} (hj : j < dt.length)
     (hivd : iv d = j)
@@ -149,7 +150,8 @@ theorem unifyParts_sound (T : GTheory Sig) (tv : Sig.TermValuation) {l r : Sig.G
 
 /-- The premise of a node at a position, in normal form, is under the valuation the step's
 premise there: the normal form evaluates like the premise (`GFactPattern.evalT_normNode`). -/
-theorem node_premise_eq (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
+theorem node_premise_eq (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
     (htr : registry.DetailedTraces dt) {tv : Sig.TermValuation} {iv : TimeValuation}
     {slot : TimeMetaId} {n : Node Sig} {l : Nat} {P : GFactPattern Sig}
     (hn : (Constraint.node slot n).holds registry dt tv iv π)
@@ -166,7 +168,8 @@ theorem node_premise_eq (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
 
 /-- The conclusion of a node at a position, in normal form, is under the valuation the step's
 conclusion there. -/
-theorem node_conclusion_eq (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
+theorem node_conclusion_eq (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
     (htr : registry.DetailedTraces dt) {tv : Sig.TermValuation} {iv : TimeValuation}
     {slot : TimeMetaId} {n : Node Sig} {k : Nat} {C : GFactPattern Sig}
     (hn : (Constraint.node slot n).holds registry dt tv iv π)
@@ -187,7 +190,8 @@ provider assignment `π`, a valuation under which the context holds, with a node
 premise `l` is a `KD`, extends to one under which the case holds: the new slot is the step of
 `irecv` from whose conclusion a chain reaches the premise (`deconPath_of_premise`), the new
 metavariable the output it received.  The two agree below the context's supply. -/
-theorem kdPremiseBranch_extends (registry : GRuleRegistry Sig) (hB : registry.kdFromOutputs)
+theorem kdPremiseBranch_extends (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (hB : registry.kdFromOutputs)
     {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (hπ : Providers dt π)
     {next : Supply} {ctx : Ctx Sig} (hnext : next.Bounds ctx)
     {t : TimeMetaId} {l : Nat} {n : Node Sig} {u : Sig.GTermPattern}
@@ -260,7 +264,8 @@ conclusion `k` of `#s` (at `i`) to premise `l` of `#t` (at `j`) is an edge from 
 other, the two `KD` terms have one value, so the equations between the parts of the two after the
 context's definitions hold (`unifyParts_sound`), and the case of the edge holds under the
 context's valuations. -/
-theorem chainEnd_extends (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+theorem chainEnd_extends (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     {dt : GDetailedTrace Sig} {next : Supply} {ctx : Ctx Sig} (hnext : next.Bounds ctx)
     {s t : TimeMetaId} {k l : Nat} {a b : Sig.GTermPattern}
     {tv : Sig.TermValuation} {iv : TimeValuation}
@@ -310,7 +315,8 @@ conclusion), extends to one under which the case holds whose unification `found`
 valuation `ρ` that agrees with the step's at each parameter of its rule.  The new slot is the
 step, and the new metavariables have the values `ρ` gives (`freshVal`).  The two valuations agree
 below the context's supply. -/
-theorem chainLinkCase_extends (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+theorem chainLinkCase_extends (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (hπ : Providers dt π)
     {next : Supply} {ctx : Ctx Sig} (hnext : next.Bounds ctx)
     {s t : TimeMetaId} {k l : Nat} {tv : Sig.TermValuation} {iv : TimeValuation}
@@ -411,7 +417,8 @@ the same; or it is an edge into the `KD` premise of a step of a deconstruction r
 registry: the new slot is that step and the new metavariables its parameters, renamed.  The two
 valuations agree below the context's supply, and the case, which adds to the context, has its
 supply above what it adds.  No fact about the registry is needed. -/
-theorem chainStepAtBranches_extends (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+theorem chainStepAtBranches_extends (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (hπ : Providers dt π)
     {next : Supply} {ctx : Ctx Sig} (hnext : next.Bounds ctx)
     {s t : TimeMetaId} {k l : Nat} {ns nt : Node Sig} {a u : Sig.GTermPattern}
@@ -496,7 +503,8 @@ theorem chainStepAtBranches_extends (registry : GRuleRegistry Sig) [RegistryEvid
 
 /-- **`chainStep`, extending the valuation, with its supply**: one of the cases of the first
 link of the chain between two positions (`chainStepAtBranches_extends`). -/
-theorem chainStep_caseExtends (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+theorem chainStep_caseExtends (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (hπ : Providers dt π)
     {next : Supply} {ctx : Ctx Sig} (hnext : next.Bounds ctx)
     {s : TimeMetaId} {k : Nat} {t : TimeMetaId} {l : Nat} {cases : List (Supply × Ctx Sig)}
@@ -522,7 +530,7 @@ theorem chainStep_caseExtends (registry : GRuleRegistry Sig) [RegistryEvidence r
 /-- **`chainStep` on a chain between two positions is sound on every trace of the registry**: a
 context realized on it, with the chain, stays realized in one of the cases of the chain's first
 link (`chainStep_caseExtends`). -/
-theorem checkChainStepAtReduction_sound (registry : GRuleRegistry Sig)
+theorem checkChainStepAtReduction_sound (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     [RegistryEvidence registry]
     {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) {next : Supply} (ctx : Ctx Sig)
     (hnext : next.Bounds ctx)

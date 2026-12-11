@@ -33,7 +33,8 @@ variable {Sig : GProtocolSignature}
 /-! ## The steps of a witness -/
 
 /-- A step of the witness whose rule is in range is the step of the trace at its position. -/
-theorem getElem_traceOfD {registry : GRuleRegistry Sig} {w : List (StepD Sig)} {k : Nat}
+theorem getElem_traceOfD {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {w : List (StepD Sig)} {k : Nat}
     {p : GLawfulProtocolRule Sig × Sig.TermValuation} (h : (instances registry w)[k]? = some p) :
     ∃ hk : k < (traceOfD registry w).length,
       (traceOfD registry w)[k] = registry.stepOf p.1 p.2 := by
@@ -43,7 +44,8 @@ theorem getElem_traceOfD {registry : GRuleRegistry Sig} {w : List (StepD Sig)} {
   simp [traceOfD, GRuleRegistry.traceOf, hp]
 
 /-- What `stepB` finds true of a step is true of the step of the trace at that position. -/
-theorem stepB_spec {registry : GRuleRegistry Sig} {w : List (StepD Sig)} {k : Nat}
+theorem stepB_spec {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {w : List (StepD Sig)} {k : Nat}
     {test : GLawfulProtocolRule Sig → Sig.TermValuation → Bool}
     (h : stepB registry w k test = true) :
     ∃ (r : GLawfulProtocolRule Sig) (ρ : Sig.TermValuation)
@@ -100,7 +102,8 @@ theorem evalT_of_formulaB {T : GTheory Sig} {dt : GDetailedTrace Sig} {φ : NNFF
 
 /-- **What `edgeB` finds true is an edge of the witness's trace**: the first time point is before
 the second, the two facts are one, and `π` names the conclusion as the premise's provider. -/
-theorem edge_of_edgeB {registry : GRuleRegistry Sig} {w : List (StepD Sig)}
+theorem edge_of_edgeB {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {w : List (StepD Sig)}
     {π : Nat → Nat → Option (Nat × Nat)} {i k j l : Nat}
     (h : edgeB registry w π i k j l = true) :
     ∃ f, i < j ∧ (traceOfD registry w).conclusion? i k = some f ∧
@@ -124,7 +127,8 @@ theorem edge_of_edgeB {registry : GRuleRegistry Sig} {w : List (StepD Sig)}
 
 /-- What `deconKdAt?` finds: the step is one of a deconstruction rule, and its premise at that
 position is a `KD` fact. -/
-theorem deconKdAt?_spec {registry : GRuleRegistry Sig} {w : List (StepD Sig)} {d kd : Nat}
+theorem deconKdAt?_spec {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {w : List (StepD Sig)} {d kd : Nat}
     (h : deconKdAt? registry w d = some kd) :
     ∃ hd : d < (traceOfD registry w).length,
       ((traceOfD registry w)[d]'hd).lawfulRule.rule.isDeconstruction = true ∧
@@ -146,7 +150,8 @@ theorem deconKdAt?_spec {registry : GRuleRegistry Sig} {w : List (StepD Sig)} {d
 
 /-- **What `pathB` finds true is a chain by positions of the witness's trace** (`DeconPath`): an
 edge, or the walk back through the conclusion of a deconstruction step to its `KD` premise. -/
-theorem deconPath_of_pathB {registry : GRuleRegistry Sig} {w : List (StepD Sig)}
+theorem deconPath_of_pathB {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {w : List (StepD Sig)}
     {π : Nat → Nat → Option (Nat × Nat)} {i k : Nat} :
     ∀ (n j l : Nat), pathB registry w π i k n j l = true →
       DeconPath (traceOfD registry w) π i k j l
@@ -179,7 +184,8 @@ variable {π : Nat → Nat → Option (Nat × Nat)}
 
 /-- **`holdsB` is sound**: a constraint it finds true on a witness, under `tv`, `iv` and `π`,
 holds on the witness's trace under them. -/
-theorem Constraint.holds_of_holdsB {registry : GRuleRegistry Sig} {w : List (StepD Sig)}
+theorem Constraint.holds_of_holdsB {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {w : List (StepD Sig)}
     {tv : Sig.TermValuation} {iv : TimeValuation} {c : Constraint Sig}
     (h : c.holdsB registry w tv iv π = true) : c.holds registry (traceOfD registry w) tv iv π := by
   cases c with
@@ -219,7 +225,8 @@ variable {Sig : GProtocolSignature}
 
 /-- **`realizesB` is sound**: a context the witness realizes under `tv`, `iv` and `π` is
 realized by the witness's trace, when `π` is a provider assignment of it (`providersB`). -/
-theorem ctxRealized_of_realizesB {registry : GRuleRegistry Sig} {w : List (StepD Sig)}
+theorem ctxRealized_of_realizesB {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {w : List (StepD Sig)}
     {tv : Sig.TermValuation} {iv : TimeValuation} {π : Nat → Nat → Option (Nat × Nat)}
     {ctx : Ctx Sig} (hπ : providersB (traceOfD registry w) π = true)
     (h : realizesB registry w tv iv π ctx = true) :

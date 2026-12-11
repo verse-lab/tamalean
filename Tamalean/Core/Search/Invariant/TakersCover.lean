@@ -103,7 +103,8 @@ theorem holds_takersCoverInv {ctx : Ctx Sig} :
 /-- **Every piece keeps the invariant**: every node a piece adds is the node of an instance of its
 rule, or of `isend` or `fr` at its one parameter; a case of a graph source rebuilds every node of
 its leaf as the node of an instance of its rule; every other piece adds no node. -/
-theorem takersCover_keeps (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+theorem takersCover_keeps (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     (sources : List (GraphSource Sig)) :
     ∀ p : Piece Sig, p.Keeps registry sources takersCoverInv := by
   intro p
@@ -131,7 +132,7 @@ theorem takersCover_keeps (registry : GRuleRegistry Sig) [RegistryEvidence regis
 
 /-- **The substitution keeps the invariant**: it changes the patterns of a node's instance, not
 their number. -/
-theorem takersCover_rewrites (registry : GRuleRegistry Sig) :
+theorem takersCover_rewrites (registry : GRuleRegistry Sig) [RegistryCarrier registry] :
     (takersCoverInv (Sig := Sig)).Rewrites registry where
   substitute hf h := by
     refine takersCoverInv.holds_append (fun c hc s n hn => ?_) fun d hd s n hn => ?_
@@ -149,7 +150,7 @@ theorem takersCover_rewrites (registry : GRuleRegistry Sig) :
   drop _ h := LocalInv.drop_of_const (fun h => h) h
 
 /-- **Every replacement keeps the invariant**: it adds and drops no node. -/
-theorem takersCover_replaces (registry : GRuleRegistry Sig) :
+theorem takersCover_replaces (registry : GRuleRegistry Sig) [RegistryCarrier registry] :
     (takersCoverInv (Sig := Sig)).Replaces registry :=
   LocalInv.replaces_of_frame registry ⟨rfl, rfl, rfl⟩ fun h _ => h
 

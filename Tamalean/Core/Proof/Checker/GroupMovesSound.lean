@@ -47,7 +47,8 @@ theorem set_next_term_agree (next : Supply) (tv : Sig.TermValuation) (v : Sig.GT
   simp [TermValuation.set, hmk]
 
 /-- **`nameTerm`, extending the valuation**: at the new `?k`, the normal form of the term. -/
-theorem nameTerm_extends (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
+theorem nameTerm_extends (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
     {next : Supply} {ctx : Ctx Sig} (hnext : next.Bounds ctx)
     {c : GTermCondition Sig.toGTermSignature} {cases : List (Supply × Ctx Sig)}
     (hred : checkNameTermReduction registry next ctx c = some cases)
@@ -81,7 +82,8 @@ theorem nameTerm_extends (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig
   · rw [eqTerm_holds_iff, hk, ht]
 
 /-- **`changeVar`, extending the valuation**: at the new `?k`, the normal form of `?x · s⁻¹`. -/
-theorem changeVar_extends (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
+theorem changeVar_extends (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
     {next : Supply} {ctx : Ctx Sig} (hnext : next.Bounds ctx) {x : TermMetaId} {f : Sig.FunSym}
     {s : Sig.GTermPattern} {cases : List (Supply × Ctx Sig)}
     (hred : checkChangeVarReduction registry next ctx x f s = some cases)
@@ -115,7 +117,8 @@ theorem changeVar_extends (registry : GRuleRegistry Sig) {dt : GDetailedTrace Si
 /-- **What the root checks**: an equation the context has, a positive power, and one normal form
 of `l · r⁻¹` and `(a · b⁻¹)ᵍ` under every valuation, in a torsion-free group the carrier has the
 law for. -/
-theorem checkRootReduction_cases {registry : GRuleRegistry Sig} {next : Supply}
+theorem checkRootReduction_cases {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {next : Supply}
     {ctx : Ctx Sig} {l r a b : Sig.GTermPattern} {g : Nat} {cases : List (Supply × Ctx Sig)}
     (hred : checkRootReduction registry next ctx l r a b g = some cases) :
     cases = [next.case registry.theory [Constraint.eqTerm a b]
@@ -139,7 +142,8 @@ theorem checkRootReduction_cases {registry : GRuleRegistry Sig} {next : Supply}
 
 /-- **The case of `root l r a b g` says what the context says**: a valuation realizes it exactly
 when it realizes the context, with the same provider assignment. -/
-theorem checkRootReduction_iff (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
+theorem checkRootReduction_iff (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
     {next : Supply} {ctx : Ctx Sig} {l r a b : Sig.GTermPattern} {g : Nat}
     {cases : List (Supply × Ctx Sig)}
     (hred : checkRootReduction registry next ctx l r a b g = some cases)
@@ -173,7 +177,8 @@ theorem checkRootReduction_iff (registry : GRuleRegistry Sig) {dt : GDetailedTra
 
 /-- **`root`, extending the valuation**: its one case holds under the context's valuations
 (`checkRootReduction_iff`), and the rest of the case is constraints of the context. -/
-theorem root_extends (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
+theorem root_extends (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
     {next : Supply} {ctx : Ctx Sig} (hnext : next.Bounds ctx) {l r a b : Sig.GTermPattern}
     {g : Nat} {cases : List (Supply × Ctx Sig)}
     (hred : checkRootReduction registry next ctx l r a b g = some cases)

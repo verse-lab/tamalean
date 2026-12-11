@@ -54,7 +54,7 @@ evaluates:
   part of the scope (`Ctx.seedScopeB`, `SeedScope`), a last position next to its formulas;
 * the witness evaluator decides the negation of the lemma under its restrictions
   (`TraceEval.decidesB`). -/
-structure CasesScope (registry : GRuleRegistry Sig)
+structure CasesScope (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (D : CriteriaData Sig) (Rs : List (TraceFormula Sig)) (φ : TraceFormula Sig)
     (lemmas : List (ReusableLemma registry)) (heads : List (TransparentHead registry))
     (R : DeductionOrder.Requirements registry heads)
@@ -70,7 +70,8 @@ structure CasesScope (registry : GRuleRegistry Sig)
   negationDecided : TraceEval.decidesB registry.theory ((φ.restricted Rs).toNNF false) = true
 
 /-- A step case of a lemma of the scope gives a seed of the scope. -/
-theorem CasesScope.scope {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem CasesScope.scope {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     {Rs : List (TraceFormula Sig)} {φ : TraceFormula Sig} {lemmas : List (ReusableLemma registry)}
     {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
     {F : DeductionOrder.FreshRequirements registry R.deduction.deduction}
@@ -81,7 +82,8 @@ theorem CasesScope.scope {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
 
 /-- **A lemma of the scope stays in it with the search's heuristic and induction hypotheses**,
 which no condition of the scope reads (`ModelScope.withSearch`, `CriteriaScope.withSearch`). -/
-theorem CasesScope.withSearch {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem CasesScope.withSearch {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     {Rs : List (TraceFormula Sig)} {φ : TraceFormula Sig} {lemmas : List (ReusableLemma registry)}
     {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
     {F : DeductionOrder.FreshRequirements registry R.deduction.deduction}
@@ -100,7 +102,8 @@ where the reused lemmas hold on every valid trace: the lemmas seeded in front of
 reused lemmas with their variables moved up (`Seed.seedLemmas_eq`), which a closed lemma does not
 notice (`NNFFormula.evalT_shift_closed`), and a realized context realizes its normal form
 (`CtxRealized.toNormal`). -/
-theorem realized_certifyCase {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+theorem realized_certifyCase {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {ctx : Ctx Sig}
     {lemmas : List (ReusableLemma registry)} (hL : ∀ L ∈ lemmas, L.Holds)
     {dt : GDetailedTrace Sig} (hv : registry.ValidTrace dt) (h : CtxRealized registry dt ctx) :
     CtxRealized registry dt ((certifyCase ctx lemmas).toNormal registry.theory) := by
@@ -122,7 +125,8 @@ violates the conjunct (`Seed.violates_of_seedOf`) and
 meets the restrictions, and violates the lemma under them; and the witness evaluator finds the
 negation of that lemma true there, where it decides it (`TraceEval.evalG_of_evalT`).  The trace
 need not end at the step case's last position. -/
-theorem EvaluatorGap.of_stepCase {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem EvaluatorGap.of_stepCase {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     {lemmasF : List (NNFFormula Sig)} {Rs : List (TraceFormula Sig)} {φ : TraceFormula Sig}
     {lemmas : List (ReusableLemma registry)} (hready : casesReady Rs φ = true)
     (hd : TraceEval.decidesB registry.theory ((φ.restricted Rs).toNNF false) = true)
@@ -198,7 +202,7 @@ reused lemmas that hold on every valid trace, and with any fuel:
 From `certifyData_never_stuck` on each step case, the gap between the step case and the lemma
 closed (`EvaluatorGap.of_stepCase`).  The criteria must keep prefixes, as the induction needs: its
 step case is the shortest prefix of a trace they keep that violates the lemma. -/
-theorem certify_never_stuck_cases {registry : GRuleRegistry Sig}
+theorem certify_never_stuck_cases {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig} {Rs : List (TraceFormula Sig)} {φ : TraceFormula Sig}
     {lemmas : List (ReusableLemma registry)}
     {heads : List (TransparentHead registry)} {B : DeductionOrder.Requirements registry heads}
@@ -295,7 +299,8 @@ From `certify_never_stuck_cases`: the built-in criteria keep the prefixes of the
 over every trace (`RedundancyCriteria.holds_iff`) and against the textbook attacker
 (`TextbookAttacker.holdsUnder_iff`, with the model's `TextbookRequirements`), as in
 `certify_proves_lemma`. -/
-theorem certify_proves_lemma_cases {registry : GRuleRegistry Sig} [ModuloTheory registry]
+theorem certify_proves_lemma_cases {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    [ModuloTheory registry] [CarrierFaithful registry]
     [TextbookRequirements registry]
     {heads : List (TransparentHead registry)} {B : DeductionOrder.Requirements registry heads}
     {F : DeductionOrder.FreshRequirements registry B.deduction.deduction}

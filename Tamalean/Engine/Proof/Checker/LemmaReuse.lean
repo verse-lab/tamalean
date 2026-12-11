@@ -1,7 +1,7 @@
 module
 
 public import Tamalean.Engine.Proof.Checker.Instantiate
-import Tamalean.Engine.Normalized.ModuloTheory
+import Tamalean.Engine.Normalized.CarrierFaithful
 
 /-!
 # Reusing proved lemmas in a refutation
@@ -51,7 +51,7 @@ variable {Sig : GProtocolSignature}
 
 /-- A closed lemma, ready to be seeded into a refutation: the data the tactics read.  Its
 certificate is `ReusableLemma.Holds`. -/
-structure ReusableLemma (registry : GRuleRegistry Sig) where
+structure ReusableLemma (registry : GRuleRegistry Sig) [RegistryCarrier registry] where
   /-- The lemma, in negation normal form. -/
   formula : NNFFormula Sig
   closed : formula.closed = true
@@ -65,7 +65,7 @@ def NNFFormula.binderIds : NNFFormula Sig → List Nat × List Nat
 
 namespace ReusableLemma
 
-variable {registry : GRuleRegistry Sig}
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
 
 /-- The formula seeded into a context: the lemma with its variables moved up by the offsets. -/
 def seeded (L : ReusableLemma registry) (offM offT : Nat) : NNFFormula Sig :=
@@ -106,9 +106,10 @@ end ReusableLemma
 /-- The lemmas `certify` and `certify_leaf` seed for a registry when no `with` clause gives them
 (none unless a model registers some).  Each needs a certificate (`CertifiedLemma`) when it is
 seeded. -/
-class DefaultLemmas (registry : GRuleRegistry Sig) where
+class DefaultLemmas (registry : GRuleRegistry Sig) [RegistryCarrier registry] where
   lemmas : List (ReusableLemma registry)
 
-instance (priority := low) (registry : GRuleRegistry Sig) : DefaultLemmas registry := ⟨[]⟩
+instance (priority := low) (registry : GRuleRegistry Sig)
+    [RegistryCarrier registry] : DefaultLemmas registry := ⟨[]⟩
 
 end Tamalean.Core

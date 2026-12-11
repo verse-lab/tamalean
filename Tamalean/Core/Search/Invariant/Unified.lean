@@ -133,7 +133,8 @@ theorem unifiedIn_stepRecord {lr : GLawfulProtocolRule Sig} {σ : TermMetaId →
 
 /-- **The exploitation of a premise** (`exploitAt`) keeps both conjuncts where it stands: the step
 of `isend` or `fr` it adds concludes the premise itself, and logs its actions next to it. -/
-theorem unifiedIn_exploitAt (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+theorem unifiedIn_exploitAt (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     {s : TimeMetaId} {n : Node Sig} {base : Nat} {P : GFactPattern Sig} {l : Nat}
     (hn : Constraint.node s n ∈ C) (hP : n.premise? l = some P)
     (hsub : ∀ c ∈ exploitAt registry s base P l, c ∈ C) :
@@ -176,7 +177,8 @@ theorem unifiedIn_exploitAt (registry : GRuleRegistry Sig) [RegistryEvidence reg
   | Out _ | KD _ | K _ | ProtoFact _ _ => simp [exploitAt]
 
 /-- **The exploitation of a node's premises** keeps both conjuncts where it stands. -/
-theorem unifiedIn_exploitPremises (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+theorem unifiedIn_exploitPremises (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     {s : TimeMetaId} {n : Node Sig} {base : Nat} (hn : Constraint.node s n ∈ C)
     (hsub : ∀ c ∈ exploitPremises registry n s base, c ∈ C) :
     UnifiedIn T C (exploitPremises registry n s base) := by
@@ -190,7 +192,8 @@ theorem unifiedIn_exploitPremises (registry : GRuleRegistry Sig) [RegistryEviden
 
 /-- **A body with its node's premises exploited** keeps both conjuncts where it stands, where the
 body does. -/
-theorem unifiedIn_withExploit (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+theorem unifiedIn_withExploit (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     {body : Ctx Sig} {base : Nat} (hb : UnifiedIn T C body)
     (hsub : ∀ c ∈ withExploit registry body base, c ∈ C) :
     UnifiedIn T C (withExploit registry body base) := by
@@ -214,7 +217,8 @@ theorem actions_of_isDeconstruction {r : GProtocolRule Sig} (h : r.isDeconstruct
 
 /-- **The node of a rule for a goal, with its premises exploited**, keeps both conjuncts where it
 stands. -/
-theorem unifiedIn_ruleBody (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+theorem unifiedIn_ruleBody (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     {lr : GLawfulProtocolRule Sig} {u : Unified Sig} {off : Nat} {p : TimeMetaId} {base : Nat}
     (hsub : ∀ c ∈ withExploit registry (unifiedRuleBody lr u off p) base, c ∈ C) :
     UnifiedIn T C (withExploit registry (unifiedRuleBody lr u off p) base) :=
@@ -251,7 +255,8 @@ theorem obs_of_logsKUAfter (T : GTheory Sig) {ctx : Ctx Sig} {t : Sig.GTermPatte
 
 /-- **A logged `KU`**, as the context logs it or after its definitions (`KULoggedAt`), is an action
 the context observes at its slot, to which every solution gives its normal form. -/
-theorem KULoggedAt.observed {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {t : Sig.GTermPattern}
+theorem KULoggedAt.observed {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {ctx : Ctx Sig} {t : Sig.GTermPattern}
     {j : TimeMetaId} (h : KULoggedAt registry ctx t j) :
     ∃ B, Constraint.observed B j ∈ ctx ∧ ActsUnified registry.theory ctx (.KU t) B := by
   rcases h with h | h
@@ -341,7 +346,8 @@ theorem unifies_of_substitute (T₀ : GTheory Sig) {ctx Y : Ctx Sig} {x : TermMe
 its equations solves the defining equation, so it does not see the substitution, and solves the
 context's equations; the edges are the context's, between the substituted nodes, and the
 observations are substituted with the nodes. -/
-theorem unifiedIn_substitute (registry : GRuleRegistry Sig) {ctx : Ctx Sig} {x : TermMetaId}
+theorem unifiedIn_substitute (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    {ctx : Ctx Sig} {x : TermMetaId}
     {t : Sig.GTermPattern} {Y : Ctx Sig} (hY : ∀ c ∈ Y, c.cat = .equation)
     (hctx : UnifiedIn T ctx ctx)
     (hdef : ∀ θ, Unifies T θ (Y ++ ctx.map (Constraint.substitute registry.theory x t)) →
@@ -383,7 +389,8 @@ theorem unifiedIn_substitute (registry : GRuleRegistry Sig) {ctx : Ctx Sig} {x :
     exact hu θ (hU θ hθ)
 
 /-- What a substitution puts in front of the context is its definition, an equation. -/
-theorem SubstituteFits.equations {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {x : TermMetaId}
+theorem SubstituteFits.equations {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {ctx : Ctx Sig} {x : TermMetaId}
     {t : Sig.GTermPattern} {X : Ctx Sig} (hf : SubstituteFits registry ctx x t X) :
     ∀ c ∈ X, c.cat = .equation := by
   rcases hf.2 with ⟨-, rfl⟩ | ⟨-, rfl⟩
@@ -392,7 +399,8 @@ theorem SubstituteFits.equations {registry : GRuleRegistry Sig} {ctx : Ctx Sig} 
 
 /-- **Every solution of a substituted context solves the definition**: the context records it,
 and the substitution leaves it as it is (`definesAt`), or the case states it in front. -/
-theorem SubstituteFits.solves {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {x : TermMetaId}
+theorem SubstituteFits.solves {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {ctx : Ctx Sig} {x : TermMetaId}
     {t : Sig.GTermPattern} {X : Ctx Sig} (hf : SubstituteFits registry ctx x t X) :
     ∀ θ, Unifies T θ (X ++ ctx.map (Constraint.substitute registry.theory x t)) →
       T.normTerm (θ x) = t.evalT T θ := by
@@ -484,7 +492,8 @@ theorem rename_eq_atom {σ : TermMetaId → Sig.GTermPattern} {ρ : TimeMetaId �
 /-- **A goal's positive atom, renamed into a case, is in the using context's expansion**, where
 the source applies there (`GraphSource.goalAt`): the goal's constraints, with the use's patterns
 and slots, are. -/
-theorem renamed_goal_mem_expand (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+theorem renamed_goal_mem_expand (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     {gs : GraphSource Sig} {next : Supply} {ctx : Ctx Sig} {u : EntryUse Sig}
     (hgoalAt : gs.goalAt registry ctx u = true) {g : Constraint Sig} (hg : g ∈ gs.goal)
     {a' : FormulaAtom Sig} (hga : gs.renameAt next u g = .formula (.atom true a')) :
@@ -501,7 +510,8 @@ theorem renamed_goal_mem_expand (registry : GRuleRegistry Sig) [RegistryEvidence
 
 section CaseAt
 
-variable (registry : GRuleRegistry Sig) [RegistryEvidence registry] {g : GraphSource Sig}
+variable (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry] {g : GraphSource Sig}
   {next : Supply} {ctx : Ctx Sig} {u : EntryUse Sig} {leaf : Ctx Sig}
 
 /-- **A constraint of a leaf with its goal behind it that is no formula, no sort condition and no
@@ -585,7 +595,8 @@ case renames the leaf's
 nodes, edges, equations and observations alike, keeps every node and edge, and leaves out only
 constraints of the goal, renamed, which the using context has (`GraphSource.goalAt`).  A solution
 of the case gives, through the renaming, a solution of the leaf with its goal. -/
-theorem unifiedIn_caseAt (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+theorem unifiedIn_caseAt (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     {g : GraphSource Sig} {next : Supply} {ctx : Ctx Sig} {u : EntryUse Sig} {leaf : Ctx Sig}
     (hgoal : g.goal.formulasSortsAndNormalB = true) (hgoalAt : g.goalAt registry ctx u = true)
     (hleaf : UnifiedIn T (leaf ++ g.goal) (leaf ++ g.goal)) :
@@ -653,7 +664,8 @@ theorem holds_unifiedInv {ctx : Ctx Sig} :
 
 /-- **An edge a piece adds joins two facts that every solution of the case makes one**: the
 equations the case adds with it equate them (`EdgeFrom`). -/
-theorem EdgeFrom.joins {registry : GRuleRegistry Sig} {ctx C : Ctx Sig} {s : TimeMetaId} {k : Nat}
+theorem EdgeFrom.joins {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {ctx C : Ctx Sig} {s : TimeMetaId} {k : Nat}
     {t : TimeMetaId} {l : Nat} (h : EdgeFrom registry ctx C s k t l) (hctx : ctx ⊆ C) :
     EdgeJoins registry.theory C s k t l := by
   cases h with
@@ -709,7 +721,8 @@ exploitation's edges join the premise to the step that concludes it; a recorded 
 exploitation likewise, its node of a rule without actions; a `coerce` logs the `KU` the context
 logs; an edge joins what the equations beside it equate; a case of a graph source renames a leaf
 that keeps both with its goal behind it; every other piece adds no node and no edge. -/
-theorem unified_keeps (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+theorem unified_keeps (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     {sources : List (GraphSource Sig)} (ht : (unifiedInv registry.theory).OnSources sources) :
     ∀ p : Piece Sig, p.Keeps registry sources (unifiedInv registry.theory) := by
   intro p
@@ -917,7 +930,7 @@ theorem unified_drop {T : GTheory Sig} {x : TermMetaId} {t : Sig.GTermPattern} {
 
 /-- **The substitution of a definition keeps the invariant**, for every carrier: it keeps the
 defining equation, which every solution of the case solves (`unifiedIn_substitute`). -/
-theorem unified_rewrites (registry : GRuleRegistry Sig) :
+theorem unified_rewrites (registry : GRuleRegistry Sig) [RegistryCarrier registry] :
     (unifiedInv registry.theory).Rewrites registry where
   substitute hf hu := holds_unifiedInv.mpr
     (unifiedIn_substitute registry hf.equations (holds_unifiedInv.mp hu) hf.solves)
@@ -926,7 +939,7 @@ theorem unified_rewrites (registry : GRuleRegistry Sig) :
 
 /-- **Every replacement keeps the invariant**: it keeps every node, edge and observation, and
 every solution of its equations solves those of its context (`ReplaceFits.solves`). -/
-theorem unified_replaces (registry : GRuleRegistry Sig) :
+theorem unified_replaces (registry : GRuleRegistry Sig) [RegistryCarrier registry] :
     (unifiedInv registry.theory).Replaces registry := ⟨fun hf h c hc => by
   rcases List.mem_append.mp hc with hc | hc
   · refine (unifiedInv registry.theory).off ?_

@@ -32,7 +32,8 @@ open Refutation.Checker
 variable {Sig : GProtocolSignature}
 
 /-- **The certificate of a reusable lemma**: it holds on every valid trace. -/
-def ReusableLemma.Holds {registry : GRuleRegistry Sig} (L : ReusableLemma registry) : Prop :=
+def ReusableLemma.Holds {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    (L : ReusableLemma registry) : Prop :=
   ∀ {dt : GDetailedTrace Sig}, registry.DetailedTraces dt → dt.FreshUnique →
     ∀ (tv : Sig.TermValuation) (iv : TimeValuation), L.formula.evalT registry.theory dt tv iv
 
@@ -40,12 +41,13 @@ def ReusableLemma.Holds {registry : GRuleRegistry Sig} (L : ReusableLemma regist
 certificate.  A lemma made from its proof (by `ofHolds` or `ofModuloHolds`) needs none: the
 tactics unfold a lemma's definition to that constructor and take its certificate
 (`ofHolds_holds`, `ofModuloHolds_holds`). -/
-class CertifiedLemma {registry : GRuleRegistry Sig} (L : ReusableLemma registry) : Prop where
+class CertifiedLemma {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    (L : ReusableLemma registry) : Prop where
   holds : L.Holds
 
 namespace ReusableLemma
 
-variable {registry : GRuleRegistry Sig}
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
 
 /-- The lemma of a proved closed trace formula: its negation normal form.  The proof `h` is
 what makes it a lemma; its certificate is `ofHolds_holds`. -/
@@ -62,13 +64,14 @@ theorem ofHolds_holds {ψ : TraceFormula Sig} (h : ψ.Holds registry)
   exact NNFFormula.realize_closed_lemma h hc.1 hc.2 htr hfu tv iv
 
 /-- The lemma of a proved closed formula stated modulo the model's equations. -/
-def ofModuloHolds [ModuloTheory registry] {ψ : TraceFormula Sig}
+def ofModuloHolds [ModuloTheory registry] [CarrierFaithful registry] {ψ : TraceFormula Sig}
     (h : ModuloTheory.Holds registry ψ)
     (hc : (ψ.toNNF true).closed = true := by decide) : ReusableLemma registry :=
   ofHolds ((ModuloTheory.holds_iff registry ψ).mp h) hc
 
 /-- The lemma of a proof modulo the model's equations holds. -/
-theorem ofModuloHolds_holds [ModuloTheory registry] {ψ : TraceFormula Sig}
+theorem ofModuloHolds_holds [ModuloTheory registry] [CarrierFaithful registry]
+    {ψ : TraceFormula Sig}
     (h : ModuloTheory.Holds registry ψ) (hc : (ψ.toNNF true).closed = true) :
     (ofModuloHolds h hc).Holds :=
   ofHolds_holds _ hc
@@ -142,7 +145,8 @@ end ReusableLemma
 /-- **A certificate for a lemma over the traces `NR` keeps**, registered as an instance, as
 `CertifiedLemma` is for a lemma over every trace.  A lemma made from its proof by
 `ofHoldsNonRedundant` needs none. -/
-class CertifiedLemmaOn {registry : GRuleRegistry Sig} (NR : GDetailedTrace Sig → Prop)
+class CertifiedLemmaOn {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    (NR : GDetailedTrace Sig → Prop)
     (L : ReusableLemma registry) : Prop where
   holdsOn : L.HoldsOn NR
 

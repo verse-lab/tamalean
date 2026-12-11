@@ -187,7 +187,8 @@ theorem occursPairIn_of_occursPair {argwise : Sig.FunSym → Bool} {irrs : List 
 /-- **The irreducible applications of a realized context, after its definitions, have their head
 over their arguments' normal forms for normal form** (`irreducibleApps_res`), and so do the
 argument-wise applications. -/
-theorem headOverArgs_irreducibleApps (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
+theorem headOverArgs_irreducibleApps (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
     {ctx : Ctx Sig} {tv : Sig.TermValuation} {iv : TimeValuation}
     {π : Nat → Nat → Option (Nat × Nat)} (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) :
     HeadOverArgs registry.theory tv ((irreducibleApps ctx).map
@@ -199,7 +200,8 @@ theorem headOverArgs_irreducibleApps (registry : GRuleRegistry Sig) {dt : GDetai
     exact hn
 
 /-- **Soundness of the occurs-check closer.**  A context it accepts has no realization. -/
-theorem occursClash_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
+theorem occursClash_sound (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
     (ctx : Ctx Sig) (hchk : occursClash registry ctx = true)
     (hreal : CtxRealized registry dt ctx) : False := by
   obtain ⟨tv, iv, π, -, henv⟩ := hreal

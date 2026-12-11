@@ -68,7 +68,8 @@ def GDetailedTrace.consumed (dt : GDetailedTrace Sig) (f : GFact Sig) : Nat :=
 
 /-- One transition conserves the multiplicity of `f`: final count plus what the
 step consumes equals initial count plus what it produces. -/
-theorem GTransition.count_linear {registry : GRuleRegistry Sig} {s s' : GState Sig}
+theorem GTransition.count_linear {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {s s' : GState Sig}
     {ra : GStep Sig} (h : GTransition registry s ra s') (f : GFact Sig) :
     Multiset.count f s'.linear + ra.linConsumes f
       = Multiset.count f s.linear + ra.linProduces f := by
@@ -79,7 +80,8 @@ theorem GTransition.count_linear {registry : GRuleRegistry Sig} {s s' : GState S
 
 /-- **Conservation law.** Over any run, the final multiplicity of `f` plus its
 total consumption equals its initial multiplicity plus its total production. -/
-theorem GSteps.linear_conservation {registry : GRuleRegistry Sig} {s0 : GState Sig}
+theorem GSteps.linear_conservation {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {s0 : GState Sig}
     (f : GFact Sig) : ∀ {dt : GDetailedTrace Sig} {sf : GState Sig},
       GSteps registry s0 dt sf →
       Multiset.count f sf.linear + dt.consumed f
@@ -94,14 +96,15 @@ theorem GSteps.linear_conservation {registry : GRuleRegistry Sig} {s0 : GState S
     omega
 
 /-- Consumption is bounded by initial multiplicity plus production. -/
-theorem GSteps.consumed_le {registry : GRuleRegistry Sig} {s0 sf : GState Sig}
+theorem GSteps.consumed_le {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {s0 sf : GState Sig}
     {dt : GDetailedTrace Sig} (h : GSteps registry s0 dt sf) (f : GFact Sig) :
     dt.consumed f ≤ Multiset.count f s0.linear + dt.produced f := by
   have := GSteps.linear_conservation f h; omega
 
 /-- Over a protocol trace (from the empty initial linear state), a linear fact is
 consumed no more often than it is produced. -/
-theorem GRuleRegistry.consumed_le_produced {registry : GRuleRegistry Sig}
+theorem GRuleRegistry.consumed_le_produced {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {dt : GDetailedTrace Sig} (h : registry.DetailedTraces dt) (f : GFact Sig) :
     dt.consumed f ≤ dt.produced f := by
   obtain ⟨sf, hsteps⟩ := h
@@ -233,7 +236,8 @@ theorem GDetailedTrace.exists_two_producers {dt : GDetailedTrace Sig} {f : GFact
 produced* linear fact (`produced ≤ 1`) consumed by two steps forces them equal —
 independent of *how* uniqueness was established (`Fr` directly, or via a lineage
 chain).  `2 ≤ consumed ≤ produced ≤ 1` is the contradiction. -/
-theorem GRuleRegistry.linearCollision {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
+theorem GRuleRegistry.linearCollision {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
     (htr : registry.DetailedTraces dt) {L : GFact Sig} (huniq : dt.produced L ≤ 1)
     {i j : Nat} (hi : i < dt.length) (hj : j < dt.length)
     (hci : L ∈ filterLinear dt[i].premise) (hcj : L ∈ filterLinear dt[j].premise) :

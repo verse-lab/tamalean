@@ -126,7 +126,8 @@ that edges join and actions are observed after the definitions, as the construct
 leaf (`SolvedForm.edgesJoin_of_edgesUnified`, `SolvedForm.actionsObserved_of_actionsUnified`).
 A node's conclusions are read off its instance, by the checker and by the construction alike, so
 no invariant ties them to anything. -/
-structure Invariant (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Prop where
+structure Invariant (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (ctx : Ctx Sig) : Prop where
   /-- **The shape tests**: every pattern, fact, action and rule of the context passes the tests of
   the scope (`ShapeTest.scope`).  It applies no destructor, so its patterns are normal forms over
   a structural carrier; every application is at its symbol's arity, so two applications of one
@@ -251,7 +252,7 @@ namespace Invariant
 /-- **The invariants on the framework, as one conjunction**: every field, the shape tests first,
 with the formulas decided without statements that no step lies between two slots, which is
 `decidedFormulas` and `noAdjacency`. -/
-def conjunction (registry : GRuleRegistry Sig) : LocalInv Sig :=
+def conjunction (registry : GRuleRegistry Sig) [RegistryCarrier registry] : LocalInv Sig :=
   (shapeInv ShapeTest.scope).and <| (nodesOfRegistryInv registry).and <| takersCoverInv.and <|
     (sidesRecordedInv registry.theory).and <|
     (unifiedInv registry.theory).and <| (kuLoggedInv registry.theory).and <|
@@ -260,7 +261,8 @@ def conjunction (registry : GRuleRegistry Sig) : LocalInv Sig :=
     (guardsArgwiseInv registry.theory).and <|
     (decidedInv registry.theory false).and <| bindersInv.and followedInv
 
-theorem holds_conjunction {registry : GRuleRegistry Sig} {ctx : Ctx Sig} :
+theorem holds_conjunction {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {ctx : Ctx Sig} :
     (conjunction registry).Holds ctx ↔ Passes ShapeTest.scope ctx ∧
       NodesOfRegistry registry ctx ∧ TakersCover ctx ∧
       SelfSided registry.theory ctx ∧
@@ -277,7 +279,8 @@ theorem holds_conjunction {registry : GRuleRegistry Sig} {ctx : Ctx Sig} :
     holds_followedInv]
   exact Iff.rfl
 
-theorem toConjunction {registry : GRuleRegistry Sig} {ctx : Ctx Sig} (h : Invariant registry ctx) :
+theorem toConjunction {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {ctx : Ctx Sig} (h : Invariant registry ctx) :
     (conjunction registry).Holds ctx :=
   holds_conjunction.mpr ⟨h.shape, h.nodesOfRegistry, h.takersCover, h.sidesRecorded,
     ⟨h.edgesUnified, h.actionsUnified⟩, h.kuPremisesLogged, h.normalConditions, h.chainStarts,
@@ -286,7 +289,7 @@ theorem toConjunction {registry : GRuleRegistry Sig} {ctx : Ctx Sig} (h : Invari
     decidedIn_false_of_adjEdges h.decidedFormulas h.noAdjacency, h.bindersOccur,
     h.followed⟩
 
-theorem ofConjunction {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+theorem ofConjunction {registry : GRuleRegistry Sig} [RegistryCarrier registry] {ctx : Ctx Sig}
     (h : (conjunction registry).Holds ctx) : Invariant registry ctx :=
   have ⟨hs, hn, hc, hsr, hu, hku, hnf, hcs, hck, hg, ha, hd, hb, hfo⟩ := holds_conjunction.mp h
   { shape := hs, nodesOfRegistry := hn, takersCover := hc, sidesRecorded := hsr,
@@ -301,7 +304,8 @@ theorem ofConjunction {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
 pass the shape tests, with the attacker's rules, and whose side conditions are sort conditions on
 variables, with evidence that every rule concluding a `KU` logs it, and with graph sources whose
 cases keep it. -/
-theorem keeps (registry : GRuleRegistry Sig) [E : RegistryEvidence registry]
+theorem keeps (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [E : RegistryEvidence registry]
     {sources : List (GraphSource Sig)} (hrules : RulesPass ShapeTest.scope registry)
     (ha : AttackerRulesIn registry) (hsv : registry.sidesOnVariablesB = true)
     (hku : E.kuLogged = true) (htab : TablesPass ShapeTest.scope registry)
@@ -331,7 +335,8 @@ theorem keeps (registry : GRuleRegistry Sig) [E : RegistryEvidence registry]
 
 /-- The invariants of the graph read no equation: a node's rule, the node at a chain's slots, an
 edge or a chain from a node's slot. -/
-theorem nodesOfRegistryInv_readsNoEquation (registry : GRuleRegistry Sig) :
+theorem nodesOfRegistryInv_readsNoEquation (registry : GRuleRegistry Sig)
+    [RegistryCarrier registry] :
     (nodesOfRegistryInv registry).ReadsNoEquation :=
   LocalInv.ReadsNoEquation.of_const fun h => h
 
@@ -355,7 +360,8 @@ theorem followedInv_readsNoEquation : (followedInv (Sig := Sig)).ReadsNoEquation
 the invariants of the graph for free, the edges, the actions, the logged `KU` premises and the side
 conditions because it keeps every normal form, and the invariants of formulas because it captures
 nowhere. -/
-theorem rewrites (registry : GRuleRegistry Sig) : (conjunction registry).Rewrites registry :=
+theorem rewrites (registry : GRuleRegistry Sig)
+    [RegistryCarrier registry] : (conjunction registry).Rewrites registry :=
   (shape_rewrites registry).andWhere <|
     (LocalInv.Rewrites.of_shape (nodesOfRegistryInv_keptByShape registry)
       (nodesOfRegistryInv_keptBySlots registry) rfl
@@ -381,7 +387,8 @@ context passes them, the invariants of the graph and of formulas for free, the e
 actions, the logged `KU` premises and the side conditions because every solution of the
 replacement's equations solves those of its context, and the normal-form conditions because
 those it adds are a variant's, written as the checker writes them. -/
-theorem replaces (registry : GRuleRegistry Sig) : (conjunction registry).Replaces registry :=
+theorem replaces (registry : GRuleRegistry Sig)
+    [RegistryCarrier registry] : (conjunction registry).Replaces registry :=
   .and (shape_replaces registry) <| .and (nodesOfRegistry_replaces registry) <|
     .and (takersCover_replaces registry) <| .and (sidesRecorded_replaces registry) <|
     .and (unified_replaces registry) <| .and (kuLogged_replaces registry) <|
@@ -395,7 +402,8 @@ theorem replaces (registry : GRuleRegistry Sig) : (conjunction registry).Replace
 /-- **The marking of a construction node keeps the conjunction**, for every carrier: its condition
 passes the shape tests where the context does, and is one as the checker writes it, and no other
 conjunct constrains a normal-form condition. -/
-theorem marks (registry : GRuleRegistry Sig) : (conjunction registry).Marks registry :=
+theorem marks (registry : GRuleRegistry Sig)
+    [RegistryCarrier registry] : (conjunction registry).Marks registry :=
   .and (shape_marks registry) <| .and (.of_cats rfl) <| .and (.of_cats rfl) <|
     .and (.of_cats rfl) <| .and (.of_cats rfl) <| .and (.of_cats rfl) <|
     .and (normalConditions_marks registry) <| .and (.of_cats rfl) <| .and (.of_cats rfl) <|
@@ -403,7 +411,7 @@ theorem marks (registry : GRuleRegistry Sig) : (conjunction registry).Marks regi
 
 /-- **The conjunction is kept respelled**, for every carrier: with each constraint as it is or
 in normal form, as the checker writes a case (`Respelled`), each conjunct holds where it held. -/
-theorem respells (registry : GRuleRegistry Sig) :
+theorem respells (registry : GRuleRegistry Sig) [RegistryCarrier registry] :
     (conjunction registry).Respells registry.theory :=
   .and (shape_respells _) <| .and (nodesOfRegistry_respells registry _) <|
     .and (takersCover_respells _) <| .and (sidesRecorded_respells _) <|
@@ -416,7 +424,8 @@ theorem respells (registry : GRuleRegistry Sig) :
 /-- **No conjunct reads a formula of its context that is no atom**: each reads atoms, sort and
 normal-form conditions and the graph, or tests a formula by itself
 (`Invariant/FormulasAside.lean`). -/
-theorem readsNoFormula (registry : GRuleRegistry Sig) : (conjunction registry).ReadsNoFormula :=
+theorem readsNoFormula (registry : GRuleRegistry Sig)
+    [RegistryCarrier registry] : (conjunction registry).ReadsNoFormula :=
   open LocalInv.ReadsNoFormula in
   and (shapeInv_readsNoFormula _) <| and (nodesOfRegistryInv_readsNoFormula _) <|
     and takersCoverInv_readsNoFormula <| and sidesRecordedInv_readsNoFormula <|
@@ -432,7 +441,8 @@ formulas that are no atoms and negated atoms** (`KeepsButFormulas`): no conjunct
 formula (`Invariant.readsNoFormula`).  The cases of a source table's entry, which leave its seeds
 out of the plan's leaves, and with seeds every formula but the atoms that are not negated, keep it
 so (`SourceEntry.invariant_unseed`). -/
-theorem of_keepsButFormulas {registry : GRuleRegistry Sig} {C C' : Ctx Sig}
+theorem of_keepsButFormulas {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {C C' : Ctx Sig}
     (h : Invariant registry C) (hsub : ∀ c ∈ C', c ∈ C) (hk : KeepsButFormulas C C') :
     Invariant registry C' :=
   .ofConjunction <| LocalInv.holds_of_keepsButFormulas (readsNoFormula registry) h.toConjunction
@@ -442,7 +452,7 @@ theorem of_keepsButFormulas {registry : GRuleRegistry Sig} {C C' : Ctx Sig}
 that keeps it**: no conjunct but the shape tests constrains an equation, an action, a time atom or a
 sort condition, and goodness only grows with the context.  The atoms a case of an entry with seeds
 adds, of the existentials its leaf has not opened, are such (`SourceEntry.invariant_unseed`). -/
-theorem append_atoms {registry : GRuleRegistry Sig} {X ctx : Ctx Sig}
+theorem append_atoms {registry : GRuleRegistry Sig} [RegistryCarrier registry] {X ctx : Ctx Sig}
     (hX : ∀ d ∈ X, d.passes ShapeTest.scope = true ∧
       (d.cat = .equation ∨ d.cat = .action ∨ d.cat = .time ∨ d.cat = .sort))
     (h : Invariant registry ctx) : Invariant registry (X ++ ctx) :=
@@ -453,7 +463,8 @@ theorem append_atoms {registry : GRuleRegistry Sig} {X ctx : Ctx Sig}
 
 /-- **Two contexts that keep the invariant keep it together**: goodness only grows with the
 context. -/
-theorem append {registry : GRuleRegistry Sig} {X ctx : Ctx Sig} (hX : Invariant registry X)
+theorem append {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {X ctx : Ctx Sig} (hX : Invariant registry X)
     (h : Invariant registry ctx) : Invariant registry (X ++ ctx) :=
   .ofConjunction <| (conjunction registry).holds_append h.toConjunction fun d hd =>
     (conjunction registry).mono (hX.toConjunction d hd) fun _ hc => List.mem_append_left _ hc
@@ -465,7 +476,7 @@ table's goal, which may say that an application is irreducible: its patterns pas
 (`Constraint.normalShapedB`), and its formulas pass the checks of their quantifiers and binders
 (`Ctx.guardedUniversalsB`, `Ctx.guardedExistentialsB`, `Ctx.decidedUniversalsB`,
 `Ctx.guardsArgwiseB`, `Ctx.bindersOccurB`). -/
-theorem of_checks {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+theorem of_checks {registry : GRuleRegistry Sig} [RegistryCarrier registry] {ctx : Ctx Sig}
     (hf : ctx.withoutGraphB = true) (hnc : ctx.all (·.normalShapedB registry.theory) = true)
     (hc : ctx.constructorOnlyB = true)
     (hw : ctx.wellFormedB = true) (hn : ctx.unprimedNamesB = true)
@@ -510,7 +521,7 @@ it once its goal is an action with formulas and sort conditions only
 that fit has it (`GraphSource.KeepsInvariant.ofParts`, `CaseParts.lean`), as the exposure
 analysis (`Exposure.graphSource_keepsInvariant`). -/
 structure _root_.Tamalean.Core.Refutation.Checker.GraphSource.KeepsInvariant
-    (registry : GRuleRegistry Sig) (g : GraphSource Sig) : Prop
+    (registry : GRuleRegistry Sig) [RegistryCarrier registry] (g : GraphSource Sig) : Prop
     extends g.RecordsGoalStep where
   /-- Every case, with the goal behind it, keeps the invariant. -/
   keeps : ∀ u ctx cs, g.cases u ctx = some cs → ∀ leaf ∈ cs, Invariant registry (leaf ++ g.goal)
@@ -531,7 +542,8 @@ structure _root_.Tamalean.Core.Refutation.Checker.GraphSource.KeepsInvariant
 has no constraint but formulas, sort conditions and normal-form conditions: there is no case to
 keep it, none to record a step, and none to bring a normal-form condition. -/
 theorem _root_.Tamalean.Core.Refutation.Checker.GraphSource.KeepsInvariant.of_noCases
-    {registry : GRuleRegistry Sig} {g : GraphSource Sig} (ha : g.premise = none)
+    {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {g : GraphSource Sig} (ha : g.premise = none)
     (hg : g.goal.formulasSortsAndNormalB = true)
     (hc : ∀ u ctx cs, g.cases u ctx = some cs → cs = []) :
     g.KeepsInvariant registry where
@@ -550,7 +562,7 @@ theorem _root_.Tamalean.Core.Refutation.Checker.GraphSource.KeepsInvariant.of_no
 /-- **Graph sources whose cases keep the invariant keep each conjunct's**, in the form the
 framework reads (`LocalInv.OnSources`). -/
 theorem _root_.Tamalean.Core.Refutation.Checker.GraphSource.KeepsInvariant.onSources
-    {registry : GRuleRegistry Sig} {sources : List (GraphSource Sig)}
+    {registry : GRuleRegistry Sig} [RegistryCarrier registry] {sources : List (GraphSource Sig)}
     (h : ∀ g ∈ sources, g.KeepsInvariant registry) :
     (Invariant.conjunction registry).OnSources sources := fun g hg =>
   ⟨(h g hg).goal, fun u ctx cs hcs leaf hl => ((h g hg).keeps u ctx cs hcs leaf hl).toConjunction⟩
@@ -565,7 +577,8 @@ evidence that every rule concluding a `KU` logs it, where every graph source of 
 invariant (`GraphSource.KeepsInvariant`): an entry of a source table, or another source.  The
 checker writes what it adds in normal form, over Diffie–Hellman too; no context need be in normal
 form. -/
-theorem Reached.invariantOn {registry : GRuleRegistry Sig} [E : RegistryEvidence registry]
+theorem Reached.invariantOn {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    [E : RegistryEvidence registry]
     {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig}
     (ht : TableLaws registry) (hrules : RulesPass ShapeTest.scope registry)
     (ha : registry.attackerRulesB = true) (hsv : registry.sidesOnVariablesB = true)

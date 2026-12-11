@@ -59,7 +59,7 @@ namespace GroupSplit
 coefficient law for it; an inverse, which is unary; a binary operation; both symbols of the
 theory; and that a construction at another symbol of the theory, which normal deduction admits,
 concludes no term headed by the group (Diffie–Hellman's at `exp`, `one` and `DH-neutral`). -/
-structure Group (registry : GRuleRegistry Sig) (D : TheoryDeduction Sig)
+structure Group (registry : GRuleRegistry Sig) [RegistryCarrier registry] (D : TheoryDeduction Sig)
     (G : SymbolGroup Sig.toGTermSignature) : Prop where
   law : G.CoeffLaw registry.theory.normTerm
   inv : ∃ i, G.inv = some i ∧ Sig.funArity i = 1 ∧ D.inT i = true
@@ -73,7 +73,8 @@ structure Group (registry : GRuleRegistry Sig) (D : TheoryDeduction Sig)
 
 section Steps
 
-variable {registry : GRuleRegistry Sig} (hr : NormalDeduction.Requirements registry)
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    (hr : NormalDeduction.Requirements registry)
   {G : SymbolGroup Sig.toGTermSignature}
 
 include hr in

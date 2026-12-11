@@ -162,7 +162,8 @@ theorem Constraint.headKeptOr_of_normalShapedB {T : GTheory Sig} {ctx : Ctx Sig}
 
 /-- **A context the invariant holds of with no heads has the law at the heads of its normal-form
 conditions** (`NormalHeadsKept`). -/
-theorem normalHeadsKept_of_holds {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+theorem normalHeadsKept_of_holds {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {ctx : Ctx Sig}
     (h : (normalHeadsInv registry.theory []).Holds ctx) : NormalHeadsKept registry ctx :=
   ⟨fun _ _ hc => Constraint.HeadKeptOr.nil (h _ hc),
     fun _ _ hc => Constraint.HeadKeptOr.nil (h _ hc)⟩
@@ -305,7 +306,8 @@ where the source applies there (`GraphSource.goalAt`): its renaming is in the co
 whose normal-form conditions are the context's (`Ctx.mem_expand`); or the context has a condition
 whose pattern is an instance of the goal's (`Constraint.foundAfterDefs`), an application of the
 same symbol. -/
-theorem GraphSource.normalHead_found {registry : GRuleRegistry Sig} [RegistryEvidence registry]
+theorem GraphSource.normalHead_found {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    [RegistryEvidence registry]
     {g : GraphSource Sig} {ctx : Ctx Sig} {u : EntryUse Sig} (h : g.goalAt registry ctx u = true)
     {d : Constraint Sig} (hd : d ∈ g.goal) {k : Bool × Sig.FunSym} (hk : d.normalHead? = some k) :
     ∃ d' ∈ ctx, d'.normalHead? = some k := by
@@ -360,7 +362,8 @@ theorem GraphSource.normalHead_found {registry : GRuleRegistry Sig} [RegistryEvi
 the using context**, where the context keeps the invariant and the source applies there: a
 condition at a head of the goal is at the head of a condition of the context
 (`GraphSource.normalHead_found`), which is at a head where the law holds or at one of the heads. -/
-theorem GraphSource.headKeptOr_at_use {registry : GRuleRegistry Sig} [RegistryEvidence registry]
+theorem GraphSource.headKeptOr_at_use {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    [RegistryEvidence registry]
     {H : List (Bool × Sig.FunSym)} {g : GraphSource Sig} {ctx : Ctx Sig} {u : EntryUse Sig}
     (hgoal : g.goalAt registry ctx u = true)
     (hctx : (normalHeadsInv registry.theory H).Holds ctx) (σ : TermMetaId → Sig.GTermPattern)
@@ -385,7 +388,8 @@ normal-form patterns, where the graph sources' cases are at heads where it holds
 goals' heads: a variant's case writes its condition at a table's normal-form pattern, a case of a
 graph source renames a leaf whose conditions are at such heads (`GraphSource.headKeptOr_at_use`),
 and no other piece writes a normal-form condition. -/
-theorem normalHeads_keeps (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+theorem normalHeads_keeps (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     (hT : registry.theory.TableHeadsKept) {sources : List (GraphSource Sig)}
     (hsrc : ∀ g ∈ sources, g.HeadsKept registry.theory) (H : List (Bool × Sig.FunSym)) :
     ∀ p : Piece Sig, p.Keeps registry sources (normalHeadsInv registry.theory H) := by
@@ -409,7 +413,8 @@ theorem normalHeads_keeps (registry : GRuleRegistry Sig) [RegistryEvidence regis
 
 /-- **The substitution keeps the invariant**: it keeps an application's head, and what it puts in
 front is an equation. -/
-theorem normalHeads_rewrites (registry : GRuleRegistry Sig) (H : List (Bool × Sig.FunSym)) :
+theorem normalHeads_rewrites (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (H : List (Bool × Sig.FunSym)) :
     (normalHeadsInv (Sig := Sig) registry.theory H).Rewrites registry where
   substitute hf h := by
     refine (normalHeadsInv _ H).holds_append (fun c hc => ?_) fun d hd => ?_
@@ -425,7 +430,8 @@ theorem normalHeads_rewrites (registry : GRuleRegistry Sig) (H : List (Bool × S
 
 /-- **Every replacement keeps the invariant**, over a carrier with the law at the heads of its
 tables' normal-form patterns: the conditions it adds are a table's case's (`ReplaceFits.tabled`). -/
-theorem normalHeads_replaces (registry : GRuleRegistry Sig) (hT : registry.theory.TableHeadsKept)
+theorem normalHeads_replaces (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (hT : registry.theory.TableHeadsKept)
     (H : List (Bool × Sig.FunSym)) :
     (normalHeadsInv (Sig := Sig) registry.theory H).Replaces registry :=
   ⟨fun hf h c hc => by
@@ -445,7 +451,8 @@ theorem normalHeads_respells (T : GTheory Sig) (H : List (Bool × Sig.FunSym)) :
 /-- **A case of a premise source keeps the invariant**, where the graph sources' cases are at heads
 where the law holds or at their goals' heads: it renames a leaf of the source in front of the
 context (`GraphSource.caseAt`), and the renaming and the normal form keep the heads. -/
-theorem PremiseImported.normalHeads {registry : GRuleRegistry Sig} [RegistryEvidence registry]
+theorem PremiseImported.normalHeads {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    [RegistryEvidence registry]
     {sources : List (GraphSource Sig)} (hsrc : ∀ g ∈ sources, g.HeadsKept registry.theory)
     {H : List (Bool × Sig.FunSym)} {next : Supply} {ctx : Ctx Sig} {c : Supply × Ctx Sig}
     (h : PremiseImported registry sources next ctx c)
@@ -484,7 +491,8 @@ the condition that `solveAction` and `solvePremise` add at a table's head in fro
 (`CaseOf.of_unmarked`, `TableCase`), or a case of a premise source
 (`checkReductionFromG_decompositionP`).  The marking of a construction node need not keep the
 invariant: the search takes it only in a plan that closes the leaf. -/
-theorem SearchReachable.holds {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem SearchReachable.holds {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     {ctx₀ : Ctx Sig} (ht : TableLaws registry)
     {I : LocalInv Sig} (hk : ∀ p : Piece Sig, p.Keeps registry D.graphSources I)
     (hr : I.Rewrites registry) (hp : I.Replaces registry) (hn : I.Respells registry.theory)
@@ -520,7 +528,8 @@ conditions, over a carrier with the law at the heads of its tables' normal-form 
 (`GraphSource.HeadsKept`; a case of a premise source renames such a leaf,
 `PremiseImported.normalHeads`), the tables have their laws and the search's moves supply no name
 with a prime. -/
-theorem SearchReachable.normalHeadsKept {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem SearchReachable.normalHeadsKept {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     {ctx₀ : Ctx Sig} (ht : TableLaws registry) (hT : registry.theory.TableHeadsKept)
     (hsrc : ∀ g ∈ D.graphSources, g.HeadsKept registry.theory)
     (hs : SearchNamesUnprimed registry D ctx₀) (h₀ : NoNormalFormCondition ctx₀)
@@ -551,7 +560,8 @@ certificate. -/
 the registry's evidence and the criteria's data `D`: the seed, and every case of a reduction the
 checker accepts at such a context, whose data pass the shape tests of the scope and which marks
 no construction node (`Reduction.marksConstruction`). -/
-inductive ReachedUnmarked (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+inductive ReachedUnmarked (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     (D : CriteriaData Sig) (ctx₀ : Ctx Sig) : Ctx Sig → Prop where
   /-- The seed. -/
   | seed : ReachedUnmarked registry D ctx₀ ctx₀
@@ -565,7 +575,7 @@ inductive ReachedUnmarked (registry : GRuleRegistry Sig) [RegistryEvidence regis
 
 mutual
 /-- **A plan whose every leaf is hinted to a reflected closer returns no leaf.** -/
-theorem checkLeafPlanFrom_nil_of_closesAll {registry : GRuleRegistry Sig}
+theorem checkLeafPlanFrom_nil_of_closesAll {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     [RegistryEvidence registry] {D : CriteriaData Sig} :
     ∀ (p : LeafPlan Sig) (next : Supply) (ctx : Ctx Sig) (leaves : List (Ctx Sig)),
       p.closesAll = true → checkLeafPlanFrom registry D next ctx p = some leaves → leaves = []
@@ -583,6 +593,7 @@ theorem checkLeafPlanFrom_nil_of_closesAll {registry : GRuleRegistry Sig}
       · exact checkLeafPlanListFrom_nil_of_closesAll _ ps leaves hc (LeafPlan.unguard h)
 /-- Companion of `checkLeafPlanFrom_nil_of_closesAll`. -/
 theorem checkLeafPlanListFrom_nil_of_closesAll {registry : GRuleRegistry Sig}
+    [RegistryCarrier registry]
     [RegistryEvidence registry] {D : CriteriaData Sig} :
     ∀ (cs : List (Supply × Ctx Sig)) (ps : List (LeafPlan Sig)) (leaves : List (Ctx Sig)),
       LeafPlan.closesAllList ps = true → checkLeafPlanListFrom registry D cs ps = some leaves →
@@ -609,7 +620,7 @@ mutual
 node**, from a context so reached, where the data of its reductions pass the shape tests of the
 scope: a reduction that marks one has every leaf below it hinted to a reflected closer, so it
 returns none (`checkLeafPlanFrom_nil_of_closesAll`). -/
-theorem checkLeafPlanFrom_reachedUnmarked {registry : GRuleRegistry Sig}
+theorem checkLeafPlanFrom_reachedUnmarked {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     [RegistryEvidence registry] {D : CriteriaData Sig} {ctx₀ : Ctx Sig} :
     ∀ (p : LeafPlan Sig) (next : Supply) (ctx : Ctx Sig) (leaves : List (Ctx Sig)),
       p.dataPasses ShapeTest.scope = true → checkLeafPlanFrom registry D next ctx p = some leaves →
@@ -645,6 +656,7 @@ theorem checkLeafPlanFrom_reachedUnmarked {registry : GRuleRegistry Sig}
           cases hc
 /-- Companion of `checkLeafPlanFrom_reachedUnmarked`: each case, with its sub-plan. -/
 theorem checkLeafPlanListFrom_reachedUnmarked {registry : GRuleRegistry Sig}
+    [RegistryCarrier registry]
     [RegistryEvidence registry] {D : CriteriaData Sig} {ctx₀ : Ctx Sig} :
     ∀ (cs : List (Supply × Ctx Sig)) (ps : List (LeafPlan Sig)) (leaves : List (Ctx Sig)),
       LeafPlan.dataPassesList ShapeTest.scope ps = true →
@@ -676,7 +688,8 @@ end
 /-- **The leaves of a plan the checker accepts at the seed are reached without marking a
 construction node** (`checkLeafPlan`, from the seed's ceilings), where the data of its reductions
 pass the shape tests of the scope. -/
-theorem checkLeafPlan_reachedUnmarked {registry : GRuleRegistry Sig} [RegistryEvidence registry]
+theorem checkLeafPlan_reachedUnmarked {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    [RegistryEvidence registry]
     {D : CriteriaData Sig} {ctx₀ : Ctx Sig} {p : LeafPlan Sig} {leaves : List (Ctx Sig)}
     (hd : p.dataPasses ShapeTest.scope = true) (h : checkLeafPlan registry D ctx₀ p = some leaves) :
     ∀ c ∈ leaves, ReachedUnmarked registry D ctx₀ c :=
@@ -688,7 +701,8 @@ reaches without marking a construction node from a seed it holds of**, where the
 variants have their laws: each case is one of the framework's (`CaseOf.of_unmarked`) or a case of
 a premise source (`checkReductionFromG_decompositionP`), as along the search's moves
 (`SearchReachable.holds`). -/
-theorem ReachedUnmarked.holds {registry : GRuleRegistry Sig} [RegistryEvidence registry]
+theorem ReachedUnmarked.holds {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    [RegistryEvidence registry]
     {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig} (ht : TableLaws registry) {I : LocalInv Sig}
     (hk : ∀ p : Piece Sig, p.Keeps registry D.graphSources I) (hr : I.Rewrites registry)
     (hp : I.Replaces registry) (hn : I.Respells registry.theory)
@@ -709,7 +723,8 @@ laws and the law at the heads of their normal-form patterns, where the data's gr
 conditions at such heads or at their goals' (`GraphSource.HeadsKept`), and where the data of the
 plan's reductions pass the shape tests of the scope (`checkLeafPlan_reachedUnmarked`,
 `ReachedUnmarked.holds`). -/
-theorem checkLeafPlan_normalHeads {registry : GRuleRegistry Sig} [RegistryEvidence registry]
+theorem checkLeafPlan_normalHeads {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    [RegistryEvidence registry]
     {D : CriteriaData Sig} (ht : TableLaws registry) (hT : registry.theory.TableHeadsKept)
     (hsrc : ∀ g ∈ D.graphSources, g.HeadsKept registry.theory) {H : List (Bool × Sig.FunSym)}
     {ctx₀ : Ctx Sig} {p : LeafPlan Sig} {leaves : List (Ctx Sig)}
@@ -854,7 +869,8 @@ frontend computes).  Its leaves are reached without marking a construction node
 over a carrier whose tables have their laws and the law at the heads of their normal-form
 patterns (`checkLeafPlan_normalHeads`).  One proof for every entry of every table, decided of no
 table. -/
-theorem SourceEntry.headsKept_of_checks {registry : GRuleRegistry Sig} [RegistryEvidence registry]
+theorem SourceEntry.headsKept_of_checks {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    [RegistryEvidence registry]
     {D : CriteriaData Sig} (ht : TableLaws registry) (hT : registry.theory.TableHeadsKept)
     (hsrc : ∀ g ∈ D.graphSources, g.HeadsKept registry.theory) {e : SourceEntry Sig}
     (hchk : checkLeafPlan registry D e.start e.plan = some e.leafCtxs)

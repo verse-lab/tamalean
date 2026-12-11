@@ -781,7 +781,8 @@ theorem lookup_map_mem {α β : Type} [DecidableEq α] (f : α → β) {x : α} 
 the seed exactly where some values of the prefix's variables make the antecedent true and the
 consequent false, on every trace of the model, where the prefix binds every free variable of the
 antecedent and the consequent. -/
-theorem seedOfParts_spec {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
+theorem seedOfParts_spec {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
     (htr : registry.DetailedTraces dt) (bs : List Binder) (hyp conseq : TraceFormula Sig)
     (hM : ∀ x, x ∈ freeMetas hyp ∨ x ∈ freeMetas conseq → x ∈ msgBinders bs)
     (hT : ∀ i, i ∈ freeTimes hyp ∨ i ∈ freeTimes conseq → i ∈ timeBinders bs) :
@@ -966,7 +967,7 @@ theorem seedOfParts_spec {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig
 
 /-- **A trace violates a closed lemma exactly where some valuation realizes the lemma's seed**, on
 every trace of the model: the seed `seedOf φ` means `φ`'s negation. -/
-theorem seedOf_spec {registry : GRuleRegistry Sig} {φ : TraceFormula Sig}
+theorem seedOf_spec {registry : GRuleRegistry Sig} [RegistryCarrier registry] {φ : TraceFormula Sig}
     (hc : (φ.toNNF true).closed = true) {dt : GDetailedTrace Sig}
     (htr : registry.DetailedTraces dt) :
     ¬ φ.evalT registry.theory dt (TraceFormula.dummyTV Sig) TraceFormula.dummyIV ↔
@@ -1013,7 +1014,8 @@ theorem seedOf_spec {registry : GRuleRegistry Sig} {φ : TraceFormula Sig}
         _ _ (fun x hx => by simp [hψM] at hx) (fun i hi => by simp [hψT] at hi)] at this
 
 /-- **A trace that realizes the seed of a closed lemma violates the lemma.** -/
-theorem violates_of_seedOf {registry : GRuleRegistry Sig} {φ : TraceFormula Sig}
+theorem violates_of_seedOf {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {φ : TraceFormula Sig}
     (hc : (φ.toNNF true).closed = true) {dt : GDetailedTrace Sig}
     (htr : registry.DetailedTraces dt) (h : CtxRealized registry dt (seedOf φ)) :
     ¬ φ.evalT registry.theory dt (TraceFormula.dummyTV Sig) TraceFormula.dummyIV :=
@@ -1021,7 +1023,7 @@ theorem violates_of_seedOf {registry : GRuleRegistry Sig} {φ : TraceFormula Sig
 
 /-- **A refutation of the seed proves a closed lemma over the traces the criteria `R` keep**: how
 `certify` enters a goal over non-redundant traces (`enterSeed`). -/
-theorem holdsNonRedundant_of_seedOf {registry : GRuleRegistry Sig}
+theorem holdsNonRedundant_of_seedOf {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {R : RedundancyCriteria registry} {φ : TraceFormula Sig}
     (hc : (φ.toNNF true).closed = true)
     (h : ∀ dt, registry.DetailedTraces dt → dt.FreshUnique → R.NonRedundant dt →
@@ -1032,7 +1034,8 @@ theorem holdsNonRedundant_of_seedOf {registry : GRuleRegistry Sig}
 
 /-- **A refutation of the seed proves a closed lemma over every trace**: how `certify_all_traces`
 enters a goal (`enterSeed`). -/
-theorem holds_of_seedOf {registry : GRuleRegistry Sig} {φ : TraceFormula Sig}
+theorem holds_of_seedOf {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {φ : TraceFormula Sig}
     (hc : (φ.toNNF true).closed = true)
     (h : ∀ dt, registry.DetailedTraces dt → dt.FreshUnique →
       CtxRealized registry dt (seedOf φ) → False) :

@@ -123,7 +123,7 @@ theorem mem_freeTimeMetas_orList : ∀ {L : List (NNFFormula Sig)} {y : TimeMeta
 
 /-- **A free slot of an instance is a free slot of the formula, or the slot it binds a time binder
 of the formula to.** -/
-theorem mem_freeTimeMetas_instantiateE (registry : GRuleRegistry Sig)
+theorem mem_freeTimeMetas_instantiateE (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     {defs : List (TermMetaId × Sig.GTermPattern)} {n : Nat}
     {c : Ctx Sig} {φ ψ : NNFFormula Sig} {σb : Bindings Sig} {ρb : List (TimeMetaId × TimeMetaId)}
     (h : instantiateE registry defs n c φ σb ρb = some ψ) {y : TimeMetaId}
@@ -226,7 +226,8 @@ theorem ia_of_mem_filterMap {α : Type} {ctx : Ctx Sig} {f : α → Option (Redu
   obtain ⟨a, -, ha⟩ := List.mem_filterMap.mp h
   exact hf a r ha
 
-theorem ia_of_mem_collisionMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+theorem ia_of_mem_collisionMoves {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {ctx : Ctx Sig}
     {next : Supply} {b : Bool} {r : Reduction Sig} (h : r ∈ collisionMoves registry ctx next b) :
     InstanceOK ctx r := by
   unfold collisionMoves at h
@@ -272,7 +273,8 @@ theorem ia_of_mem_collisionMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
   · obtain ⟨_, -, rfl⟩ := List.mem_map.mp h; trivial
   · obtain ⟨_, _, rfl⟩ := mem_lastEqualityMoves h; trivial
 
-theorem ia_of_mem_eagerMoves {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem ia_of_mem_eagerMoves {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     {ctx : Ctx Sig} {r : Reduction Sig} (h : r ∈ eagerMoves registry D ctx) :
     InstanceOK ctx r := by
   unfold eagerMoves at h
@@ -311,7 +313,8 @@ theorem ia_of_mem_eagerMoves {registry : GRuleRegistry Sig} {D : CriteriaData Si
         all_goals cases h
         trivial) h
 
-theorem ia_of_mem_equationMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+theorem ia_of_mem_equationMoves {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {ctx : Ctx Sig}
     {r : Reduction Sig} (h : r ∈ equationMoves registry ctx) : InstanceOK ctx r := by
   unfold equationMoves at h
   dsimp only at h
@@ -852,7 +855,8 @@ equation guards bind slots already bound or free slots of the guards (`matchEqGu
 `guardedOf_eqs_free`).  Every action guard's
 slot is bound by the match, and both sides of every equation guard of two slots by the passes,
 which read every guard (`matchEqGuardsFrom_keys`). -/
-theorem ia_of_saturationMove? {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+theorem ia_of_saturationMove? {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {ctx : Ctx Sig}
     {memo : Memo Sig} {chainBound : Bool} {next : Supply} {capped : Bool} {r : Reduction Sig}
     (h : saturationMove? registry ctx memo chainBound next capped = some r) :
     InstanceOK ctx r := by
@@ -898,7 +902,8 @@ theorem ia_of_saturationMove? {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
         subst hav
         exact hfix _ (Guarded.tEq_mem_toMatch_eqs ha) u v rfl⟩⟩
 
-theorem ia_of_saturationStep? {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+theorem ia_of_saturationStep? {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply} {chainBound : Bool} {r : Reduction Sig}
     (h : saturationStep? registry ctx memo next chainBound = some r) : InstanceOK ctx r := by
   unfold saturationStep? at h
@@ -912,7 +917,8 @@ theorem ia_of_saturationStep? {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
       obtain ⟨_, _, rfl, -⟩ := simplifyInPlace?_spec h
       exact ⟨fun _ h => (nomatch h), .inl rfl⟩
 
-theorem ia_of_mem_splitAtomsMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+theorem ia_of_mem_splitAtomsMoves {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {ctx : Ctx Sig}
     {r : Reduction Sig} (h : r ∈ splitAtomsMoves registry ctx) : InstanceOK ctx r := by
   unfold splitAtomsMoves at h
   dsimp only at h
@@ -920,7 +926,8 @@ theorem ia_of_mem_splitAtomsMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
   · cases h
   · obtain ⟨_, -, rfl⟩ := List.mem_map.mp h; trivial
 
-theorem ia_of_mem_splitEqMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
+theorem ia_of_mem_splitEqMoves {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {ctx : Ctx Sig}
     {r : Reduction Sig} (h : r ∈ splitEqMoves registry ctx) : InstanceOK ctx r := by
   unfold splitEqMoves at h
   dsimp only at h
@@ -935,7 +942,8 @@ theorem ia_of_mem_falsumMoves {ctx : Ctx Sig} {r : Reduction Sig}
   · rw [List.mem_singleton.mp h]; exact ⟨nofun, .inl rfl⟩
   · cases h
 
-theorem ia_of_mem_chainMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {backstops : Bool}
+theorem ia_of_mem_chainMoves {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {ctx : Ctx Sig} {backstops : Bool}
     {r : Reduction Sig} (h : r ∈ chainMoves registry ctx backstops) : InstanceOK ctx r := by
   unfold chainMoves at h
   exact ia_of_mem_filterMap (fun _ _ h => by ia_cases h) h
@@ -973,7 +981,8 @@ theorem ia_premiseMove {ctx : Ctx Sig} {F : GFactPattern Sig} {s : TimeMetaId}
   obtain ⟨_, -, rfl⟩ := Option.map_eq_some_iff.mp h
   trivial
 
-theorem ia_of_mem_producerMoves {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem ia_of_mem_producerMoves {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     {ctx : Ctx Sig} {memo : Memo Sig} {bounded backstops : Bool} {r : Reduction Sig}
     (h : r ∈ producerMoves registry D ctx memo bounded backstops) :
     InstanceOK ctx r := by
@@ -981,7 +990,8 @@ theorem ia_of_mem_producerMoves {registry : GRuleRegistry Sig} {D : CriteriaData
   dsimp only at h
   exact ia_of_mem_filterMap (fun _ _ h => ia_premiseMove h) h
 
-theorem ia_of_mem_chaseMoves {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {ctx : Ctx Sig}
+theorem ia_of_mem_chaseMoves {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply} {r : Reduction Sig}
     (h : r ∈ chaseMoves registry D ctx memo next) : InstanceOK ctx r := by
   unfold chaseMoves at h
@@ -1015,7 +1025,8 @@ theorem ia_of_mem_chaseMoves {registry : GRuleRegistry Sig} {D : CriteriaData Si
   · exact hm r (.inl h)
   · exact hf r (.inl h)
 
-theorem ia_of_mem_completionMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {memo : Memo Sig}
+theorem ia_of_mem_completionMoves {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {ctx : Ctx Sig} {memo : Memo Sig}
     {r : Reduction Sig} (h : r ∈ completionMoves registry ctx memo) :
     InstanceOK ctx r := by
   unfold completionMoves at h
@@ -1049,7 +1060,8 @@ theorem ia_of_mem_completionMoves {registry : GRuleRegistry Sig} {ctx : Ctx Sig}
     trivial
 
 /-- A split on variants is no instance. -/
-theorem ia_of_kuSplit? {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {ctx : Ctx Sig}
+theorem ia_of_kuSplit? {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig} {ctx : Ctx Sig}
     {memo : Memo Sig} {t : Sig.GTermPattern} {r : Reduction Sig}
     (h : kuSplit? registry D ctx memo t = some r) : InstanceOK ctx r := by
   unfold kuSplit? at h
@@ -1058,7 +1070,8 @@ theorem ia_of_kuSplit? {registry : GRuleRegistry Sig} {D : CriteriaData Sig} {ct
   all_goals cases h
   trivial
 
-theorem ia_of_mem_rawAttackerMoves {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem ia_of_mem_rawAttackerMoves {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     {ctx : Ctx Sig}
     {memo : Memo Sig} {next : Supply} {bounded backstops : Bool} {r : Reduction Sig}
     (h : r ∈ rawAttackerMoves registry D ctx memo next bounded backstops) :
@@ -1107,7 +1120,8 @@ theorem ia_of_mem_rawAttackerMoves {registry : GRuleRegistry Sig} {D : CriteriaD
       | _ => cases h; exact hraw _ _ _ hr
 
 /-- The substitution the search takes is no instance. -/
-theorem ia_of_substitutionMove? {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem ia_of_substitutionMove? {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     {ctx : Ctx Sig} {next : Supply} {m : Reduction Sig × List (Supply × Ctx Sig)}
     (h : substitutionMove? registry D ctx next = some m) : InstanceOK ctx m.1 := by
   unfold substitutionMove? at h
@@ -1129,7 +1143,8 @@ theorem ia_of_substitutionMove? {registry : GRuleRegistry Sig} {D : CriteriaData
   · cases hx
 
 /-- A substitution of a round is no instance. -/
-theorem ia_of_roundMove {registry : GRuleRegistry Sig} {next : Supply} {ctx : Ctx Sig}
+theorem ia_of_roundMove {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {next : Supply} {ctx : Ctx Sig}
     {m : Reduction Sig × List (Supply × Ctx Sig)} (h : RoundMove registry next ctx m) :
     InstanceOK ctx m.1 := by
   obtain ⟨_, _, hx⟩ := h
@@ -1143,7 +1158,8 @@ theorem ia_of_roundMove {registry : GRuleRegistry Sig} {next : Supply} {ctx : Ct
 
 /-- **No move of the later tiers is an instance that binds other slots** (`laterTierMoves`),
 over a carrier without a table of variants. -/
-theorem ia_of_mem_laterTierMoves {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem ia_of_mem_laterTierMoves {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     {ctx : Ctx Sig} {memo : Memo Sig} {next : Supply} {r : Reduction Sig}
     (hv : registry.theory.variants = []) (h : r ∈ laterTierMoves registry D ctx memo next) :
     InstanceOK ctx r :=
@@ -1162,7 +1178,7 @@ of the formula** (`InstanceOK`), over a carrier without a group or a table of va
 tiers that rewrite the context offer a substitution, no instance, the saturation
 binds such slots (`ia_of_saturationStep?`), the instance of `⊥` binds none, and every other
 generator proposes no instance. -/
-theorem instanceOK_of_mem_rankedMoves {registry : GRuleRegistry Sig}
+theorem instanceOK_of_mem_rankedMoves {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {D : CriteriaData Sig} {ctx : Ctx Sig} {memo : Memo Sig} {next : Supply}
     (hg : registry.theory.groups = []) (hv : registry.theory.variants = [])
     {m : Reduction Sig × List (Supply × Ctx Sig)}

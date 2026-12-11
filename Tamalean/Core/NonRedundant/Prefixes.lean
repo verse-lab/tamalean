@@ -34,7 +34,7 @@ variable {Sig : GProtocolSignature}
 
 section Criteria
 
-variable {registry : GRuleRegistry Sig}
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
 
 /-- **The criteria keep every prefix of a valid trace they keep.** -/
 class RedundancyCriteria.PrefixClosed (R : RedundancyCriteria registry) : Prop where
@@ -61,7 +61,8 @@ end Criteria
 /-! ## A prefix of a trace -/
 
 /-- A prefix of a valid trace is a valid trace. -/
-theorem GRuleRegistry.detailedTraces_take {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
+theorem GRuleRegistry.detailedTraces_take {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
     (h : registry.DetailedTraces dt) (n : Nat) : registry.DetailedTraces (dt.take n) := by
   obtain ⟨s, hs⟩ := h
   rcases Nat.lt_or_ge n dt.length with hlt | hge

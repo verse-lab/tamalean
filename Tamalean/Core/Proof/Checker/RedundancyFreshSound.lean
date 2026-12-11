@@ -108,7 +108,8 @@ premise keeps (`GRuleRegistry.argwiseGroundedB`, at the carrier's gate `GTheory.
 through the carrier's union `union` if it has one), `pub`, and the construction rule of every
 constructor.  With the carrier's construction laws, every term of a reachable state is then one
 the construction rules build (`Construction.reachable`). -/
-@[expose] def constructOkB (registry : GRuleRegistry Sig) (union : Option Sig.FunSym := none) : Bool :=
+@[expose] def constructOkB (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (union : Option Sig.FunSym := none) : Bool :=
   decide registry.Grounded && registry.argwiseGroundedB union &&
     decide (AttackerRules.pub Sig ∈ registry.rules) &&
     Sig.funSymbols.all (fun f => match h : Sig.isDestructor f with
@@ -118,7 +119,8 @@ the construction rules build (`Construction.reachable`). -/
 /-- **What fresh names need of a registry's rules**, decided once per model: what building `KU t`
 from public names needs (`constructOkB`), and every rule `ruleOkB`, at the carrier's gate and
 through its union `union` if it has one. -/
-@[expose] def okB (registry : GRuleRegistry Sig) (union : Option Sig.FunSym := none) : Bool :=
+@[expose] def okB (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (union : Option Sig.FunSym := none) : Bool :=
   constructOkB registry union && registry.rules.all (ruleOkB (registry.theory.keptAt union))
 
 /-- **A registry's evidence that the attacker can build every term of a reachable state without a
@@ -128,20 +130,21 @@ that the check reads element by element (`union`), the union's law (`GTheory.Uni
 names take it with the check of the rules that read `KD` (`Requirements`); under a theory with
 normal deduction, whose deconstructions conclude no subterm of their `KD` premise, deconstruction
 before construction takes it instead (`DeductionOrder.FreshRequirements`). -/
-structure Construction (registry : GRuleRegistry Sig) : Type where
+structure Construction (registry : GRuleRegistry Sig) [RegistryCarrier registry] : Type where
   union : Option Sig.FunSym
   ok : constructOkB registry union = true
   laws : registry.theory.ConstructionLaws
   gate : ∀ u ∈ union, registry.theory.UnionGate u
 
 /-- The evidence for a carrier without a union. -/
-abbrev Construction.ofCheck {registry : GRuleRegistry Sig} (ok : constructOkB registry = true)
+abbrev Construction.ofCheck {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    (ok : constructOkB registry = true)
     (laws : registry.theory.ConstructionLaws) : Construction registry :=
   ⟨none, ok, laws, fun _ h => by simp at h⟩
 
 namespace Construction
 
-variable {registry : GRuleRegistry Sig} (hc : Construction registry)
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry] (hc : Construction registry)
 include hc
 
 private theorem parts : registry.Grounded ∧ registry.argwiseGroundedB hc.union = true ∧
@@ -185,26 +188,28 @@ ground equations (`RTheory.withDestructors_constructionLaws`) and a carrier over
 element by element (`union`), the union's law (`GTheory.UnionGate`).  A structure in `Type`
 holding the proofs, which the criteria of a model over multiset union take
 (`Builtin.unionCriteria`, with `FreshNames.Requirements.ofUnion`). -/
-structure Requirements (registry : GRuleRegistry Sig) : Type where
+structure Requirements (registry : GRuleRegistry Sig) [RegistryCarrier registry] : Type where
   union : Option Sig.FunSym
   ok : okB registry union = true
   laws : registry.theory.ConstructionLaws
   gate : ∀ u ∈ union, registry.theory.UnionGate u
 
 /-- The requirements of a carrier without a union. -/
-abbrev Requirements.ofCheck {registry : GRuleRegistry Sig} (ok : okB registry = true)
+abbrev Requirements.ofCheck {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    (ok : okB registry = true)
     (laws : registry.theory.ConstructionLaws) : Requirements registry :=
   ⟨none, ok, laws, fun _ h => by simp at h⟩
 
 /-- The requirements of a carrier whose check reads its union `u` element by element. -/
-abbrev Requirements.ofUnion {registry : GRuleRegistry Sig} (u : Sig.FunSym)
+abbrev Requirements.ofUnion {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    (u : Sig.FunSym)
     (ok : okB registry (some u) = true) (laws : registry.theory.ConstructionLaws)
     (gate : registry.theory.UnionGate u) : Requirements registry :=
   ⟨some u, ok, laws, fun _ h => by rw [Option.mem_def, Option.some.injEq] at h; exact h ▸ gate⟩
 
 namespace Requirements
 
-variable {registry : GRuleRegistry Sig} (hr : Requirements registry)
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry] (hr : Requirements registry)
 
 /-- What building `KU t` from public names needs, which fresh names' requirements include. -/
 def construction : Construction registry :=
@@ -299,7 +304,7 @@ open FreshNames
 
 section Construct
 
-variable (registry : GRuleRegistry Sig)
+variable (registry : GRuleRegistry Sig) [RegistryCarrier registry]
 
 /-- `pub c`, as a step. -/
 @[expose] def pubStep (c : String) : GStep Sig :=
@@ -609,7 +614,7 @@ end Construct
 
 section Eliminate
 
-variable (registry : GRuleRegistry Sig)
+variable (registry : GRuleRegistry Sig) [RegistryCarrier registry]
 
 /-- The step is a `coerce` of a term without fresh names. -/
 @[expose] def coercesFreshFree (st : GStep Sig) : Bool :=
@@ -970,7 +975,7 @@ end Eliminate
 
 section Pattern
 
-variable {registry : GRuleRegistry Sig}
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
 
 /-- **Tamarin's forbidden `KD`** (`hasForbiddenKD`, `Theory/Constraint/Solver/Contradictions.hs`):
 a context that places `KD t` in a state, or records it as the conclusion of a step, for a `t` no

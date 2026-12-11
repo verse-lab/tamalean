@@ -35,7 +35,8 @@ theorem DeconPath.lt_length {dt : GDetailedTrace Sig} {i k j l : Nat}
 
 section
 
-variable (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig} {tv : Sig.TermValuation}
+variable (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig} {tv : Sig.TermValuation}
   {iv : TimeValuation} {ctx : Ctx Sig}
 
 /-- **A last slot is the trace's last position.** -/

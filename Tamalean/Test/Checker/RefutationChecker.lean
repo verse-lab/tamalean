@@ -93,7 +93,8 @@ argument-wise at every symbol: the reductions that add a node decompose the equa
 node's pattern with its goal at every symbol (`GTheory.splitsAt`), and `decomposeTermEq` applies
 to every application (`sharpTermGate`).  So the models without an equational builtin keep the
 branch bodies they had. -/
-example (registry : GRuleRegistry Sig) (f : Sig.FunSym) (as : List Sig.GTermPattern)
+example (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (f : Sig.FunSym) (as : List Sig.GTermPattern)
     (h : registry.theory = GTheory.free Sig) :
     registry.theory.splitsAt f = true ∧ sharpTermGate registry (.func f as) = true := by
   refine ⟨by rw [h]; rfl, ?_⟩
@@ -141,7 +142,7 @@ example :
 
 /-! Focused computation checks for the two logical forms above. -/
 
-example (registry : GRuleRegistry Sig) (A : GActionPattern Sig) :
+example (registry : GRuleRegistry Sig) [RegistryCarrier registry] (A : GActionPattern Sig) :
     let phi : NNFFormula Sig :=
       .exT ⟨0⟩ (.atom true (.action A ⟨0⟩))
     checkReduction registry [.formula phi] (.openExistsAction phi) =

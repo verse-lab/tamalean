@@ -257,7 +257,7 @@ theorem _root_.Tamalean.Core.Refutation.Checker.Constraint.OriginIn.toNormal
 /-- **A condition a table's case writes is at the head of the table's normal-form pattern**, over
 a carrier whose tables' normal-form patterns are applications (`TablesNormalApplied`). -/
 theorem _root_.Tamalean.Core.Refutation.Checker.Constraint.FromTable.originIn
-    {registry : GRuleRegistry Sig}
+    {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     (hn : TablesNormalApplied registry) {A : Bool × Sig.FunSym → Prop}
     (hA : ∀ h, TableKindHead registry.theory h → A h) {c : Constraint Sig}
     (h : c.FromTable registry.theory) : c.OriginIn A := by
@@ -291,7 +291,8 @@ one of the data's, applies there, and brings its conditions at heads where the l
 goal's (`GraphSource.HeadsKept`), and where the using context keeps the invariant: a condition at a
 head of the goal is at the head of a condition of the context (`GraphSource.normalHead_found`); one
 at a head a split writes is at an origin; any other the source brings of its own. -/
-theorem GraphSource.originIn_at_use {registry : GRuleRegistry Sig} [RegistryEvidence registry]
+theorem GraphSource.originIn_at_use {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    [RegistryEvidence registry]
     {sources : List (GraphSource Sig)} {H : List (Bool × Sig.FunSym)} {g : GraphSource Sig}
     (hg : g ∈ sources) {ctx : Ctx Sig} {u : EntryUse Sig}
     (hgoal : g.goalAt registry ctx u = true)
@@ -318,7 +319,8 @@ applications, where the graph sources bring their conditions at heads where the 
 their goals' heads: a variant's case writes its condition at a table's normal-form pattern, a case
 of a graph source renames a leaf (`GraphSource.originIn_at_use`), and no other piece writes a
 normal-form condition. -/
-theorem normalOrigins_keeps (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+theorem normalOrigins_keeps (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     (hn : TablesNormalApplied registry) {sources : List (GraphSource Sig)}
     (hsrc : ∀ g ∈ sources, g.HeadsKept registry.theory) (H : List (Bool × Sig.FunSym)) :
     ∀ p : Piece Sig, p.Keeps registry sources (normalOriginInv registry.theory sources H) := by
@@ -343,7 +345,8 @@ theorem normalOrigins_keeps (registry : GRuleRegistry Sig) [RegistryEvidence reg
 
 /-- **The substitution keeps the invariant**: it keeps an application's head, and what it puts in
 front is an equation. -/
-theorem normalOrigins_rewrites (registry : GRuleRegistry Sig) (sources : List (GraphSource Sig))
+theorem normalOrigins_rewrites (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (sources : List (GraphSource Sig))
     (H : List (Bool × Sig.FunSym)) :
     (normalOriginInv (Sig := Sig) registry.theory sources H).Rewrites registry where
   substitute hf h := by
@@ -360,7 +363,8 @@ theorem normalOrigins_rewrites (registry : GRuleRegistry Sig) (sources : List (G
 
 /-- **Every replacement keeps the invariant**: the conditions it adds are a table's case's
 (`ReplaceFits.tabled`). -/
-theorem normalOrigins_replaces (registry : GRuleRegistry Sig) (hn : TablesNormalApplied registry)
+theorem normalOrigins_replaces (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (hn : TablesNormalApplied registry)
     (sources : List (GraphSource Sig)) (H : List (Bool × Sig.FunSym)) :
     (normalOriginInv (Sig := Sig) registry.theory sources H).Replaces registry :=
   ⟨fun hf h c hc => by
@@ -380,7 +384,8 @@ theorem normalOrigins_respells (T : GTheory Sig) (sources : List (GraphSource Si
 
 /-- **A case of a premise source keeps the invariant**: it renames a leaf of the source in front of
 the context (`GraphSource.caseAt`), and the renaming and the normal form keep the heads. -/
-theorem PremiseImported.normalOrigins {registry : GRuleRegistry Sig} [RegistryEvidence registry]
+theorem PremiseImported.normalOrigins {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    [RegistryEvidence registry]
     {sources : List (GraphSource Sig)} (hsrc : ∀ g ∈ sources, g.HeadsKept registry.theory)
     {H : List (Bool × Sig.FunSym)} {next : Supply} {ctx : Ctx Sig} {c : Supply × Ctx Sig}
     (h : PremiseImported registry sources next ctx c)
@@ -412,7 +417,8 @@ without normal-form conditions, over a carrier whose tables have their laws, whe
 sources bring their conditions at heads where the law holds or at their goals' heads
 (`GraphSource.HeadsKept`, which the scope asks of every source) and the search's moves supply no
 name with a prime. -/
-theorem SearchReachable.normalOrigins {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem SearchReachable.normalOrigins {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     {ctx₀ : Ctx Sig} (ht : TableLaws registry)
     (hsrc : ∀ g ∈ D.graphSources, g.HeadsKept registry.theory)
     (hs : SearchNamesUnprimed registry D ctx₀) (h₀ : NoNormalFormCondition ctx₀)
@@ -431,7 +437,8 @@ conditions at heads a split writes, or at the heads `H`**, where the seed has th
 data of the plan's reductions pass the shape tests of the scope: the leaves are reached without
 marking a construction node (`checkLeafPlan_reachedUnmarked`), and every other reduction keeps the
 invariant (`ReachedUnmarked.holds`). -/
-theorem checkLeafPlan_normalOrigins {registry : GRuleRegistry Sig} [RegistryEvidence registry]
+theorem checkLeafPlan_normalOrigins {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    [RegistryEvidence registry]
     {D : CriteriaData Sig} (ht : TableLaws registry) (hS : D.graphSources = [])
     {H : List (Bool × Sig.FunSym)} {ctx₀ : Ctx Sig} {p : LeafPlan Sig} {leaves : List (Ctx Sig)}
     (hd : p.dataPasses ShapeTest.scope = true) (h : checkLeafPlan registry D ctx₀ p = some leaves)
@@ -488,6 +495,7 @@ entry's leaves for its plan from its start, the seeds' formulas in front of the 
 normal-form conditions are written as the checker writes them (`Constraint.normalShapedB`), so at
 the goal's heads (`checkLeafPlan_normalOrigins`). -/
 theorem SourceEntry.not_bringsHead_of_checks {registry : GRuleRegistry Sig}
+    [RegistryCarrier registry]
     [RegistryEvidence registry] {D : CriteriaData Sig} (ht : TableLaws registry)
     (hS : D.graphSources = []) {e : SourceEntry Sig}
     (hchk : checkLeafPlan registry D e.start e.plan = some e.leafCtxs)
@@ -508,7 +516,8 @@ theorem SourceEntry.not_bringsHead_of_checks {registry : GRuleRegistry Sig}
 their own** (`GraphSource.BringsHead`): each entry's leaves, with the goal's body behind them, are
 the plan checker's from the goal with its body, without graph sources, a start without
 normal-form conditions (`checkLeafPlan_normalOrigins`). -/
-theorem PremiseTableScope.not_bringsHead {registry : GRuleRegistry Sig} {D : CriteriaData Sig}
+theorem PremiseTableScope.not_bringsHead {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {D : CriteriaData Sig}
     {table : List (SourceEntry Sig)} (hp : PremiseTableScope registry D table)
     (ht : TableLaws registry) {e : SourceEntry Sig} (he : e ∈ table) (premise : Option Nat)
     (k : Bool × Sig.FunSym) : ¬ (e.toGraphSource premise).BringsHead registry.theory k := by

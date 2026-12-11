@@ -228,7 +228,8 @@ Each of the two is looked for first at the position `pos` the plan names, and th
 only where that position does not hold it: a plan the search writes names the position, and one
 written by hand need not.  So the position changes how long the check takes, never its result
 (`checkSubstituteReduction_pos`). -/
-def checkSubstituteReduction (registry : GRuleRegistry Sig) (next : Supply) (ctx : Ctx Sig)
+def checkSubstituteReduction (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (next : Supply) (ctx : Ctx Sig)
     (x : TermMetaId) (t : Sig.GTermPattern) (pos : Nat := 0) : Option (List (Supply × Ctx Sig)) :=
   if t.metas.contains x then none
   -- the equation itself: where the plan says it is, else anywhere in the context

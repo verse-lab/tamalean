@@ -74,6 +74,7 @@ theorem normalDeduction_of_inT {D : TheoryDeduction Sig} (h : ∀ g, D.inT g = f
 /-- **The commutative criterion holds of every trace** where the carrier records no commutative
 symbol. -/
 theorem CommutativeDeconstruction.criterion_of_nil {registry : GRuleRegistry Sig}
+    [RegistryCarrier registry]
     (h : registry.theory.commutative = []) (dt : GDetailedTrace Sig) :
     CommutativeDeconstruction.criterion registry dt :=
   fun _ _ f hf => by rw [h] at hf; cases hf
@@ -82,7 +83,7 @@ theorem CommutativeDeconstruction.criterion_of_nil {registry : GRuleRegistry Sig
 
 /-- **The theory without symbols has an empty closure**: its specification reads a theory
 symbol. -/
-@[expose] def TheoryClosure.empty (registry : GRuleRegistry Sig) :
+@[expose] def TheoryClosure.empty (registry : GRuleRegistry Sig) [RegistryCarrier registry] :
     TheoryClosure registry TheoryDeduction.empty where
   block _ _ _ := []
   spec _ _ _ hg := absurd hg (by simp)
@@ -90,6 +91,7 @@ symbol. -/
 /-- **The theory without symbols has an empty block in deconstruction before construction's first
 pass**: its specification reads a theory symbol. -/
 @[expose] def DeductionOrder.OrderClosure.empty (registry : GRuleRegistry Sig)
+    [RegistryCarrier registry]
     (heads : List (TransparentHead registry)) :
     DeductionOrder.OrderClosure registry TheoryDeduction.empty heads where
   block _ _ _ := []
@@ -114,6 +116,7 @@ fresh names from `fr` alone, as no symbol is the theory's), the carrier's law th
 argument-wise roots (`roots`), and the check of the rules that read `KD` (`readers`).  Its
 pattern tests are none. -/
 @[expose] def NormalDeduction.Requirements.ofEmpty {registry : GRuleRegistry Sig}
+    [RegistryCarrier registry]
     (split : ∃ axioms ps thys, ProtocolSplit registry axioms ps thys)
     (ok : NormalConstruction.okB registry (fun _ => false) = true)
     (roots : registry.theory.KeepsArgwiseRoots)
@@ -135,6 +138,7 @@ pattern tests are none. -/
 normal deduction's (`NormalDeduction.Requirements.ofEmpty`), a carrier without a commutative
 symbol (`hcomm`), and the empty block. -/
 @[expose] def DeductionOrder.Requirements.ofEmpty {registry : GRuleRegistry Sig}
+    [RegistryCarrier registry]
     (heads : List (TransparentHead registry))
     (split : ∃ axioms ps thys, ProtocolSplit registry axioms ps thys)
     (ok : NormalConstruction.okB registry (fun _ => false) = true)
@@ -151,6 +155,7 @@ symbol (`hcomm`), and the empty block. -/
 public names needs (`FreshNames.Construction`); every application of a theory symbol is
 vacuously a normal application. -/
 @[expose] def DeductionOrder.FreshRequirements.ofConstruction {registry : GRuleRegistry Sig}
+    [RegistryCarrier registry]
     (construction : FreshNames.Construction registry) :
     DeductionOrder.FreshRequirements registry TheoryDeduction.empty where
   construction := construction
@@ -167,7 +172,7 @@ commutative symbols.  The completeness statements read this (`CriteriaScope.of_c
 
 /-- **Normal construction's check of the registry, without theory symbols**: `coerce` and fresh
 names from `fr` alone; no symbol is a theory symbol. -/
-theorem NormalConstruction.okB_empty {registry : GRuleRegistry Sig}
+theorem NormalConstruction.okB_empty {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     (hc : AttackerRules.coerce Sig ∈ registry.rules) (hp : registry.freshPayloadCheck = true) :
     NormalConstruction.okB registry (fun _ => false) = true := by
   simp only [NormalConstruction.okB, Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true]
@@ -186,6 +191,7 @@ every symbol of its gate (`hgate`), a destruction's walk that is closed under th
 (`DeconstructionFirst.walkClosed`) through symbols of the gate (`DeconstructionFirst.walkArgwise`)
 is closed for normal deduction without theory symbols (`NormalDeduction.walkOk`). -/
 theorem NormalDeduction.walkOk_empty_of_walkClosed {registry : GRuleRegistry Sig}
+    [RegistryCarrier registry]
     (hgate : ∀ f, registry.theory.argwiseAt f = true → registry.theory.argwise f = true)
     {ρ : Sig.GTermPattern} :
     ∀ (n : Nat) (p : Sig.GTermPattern) (keys : List Sig.GTermPattern), p ≠ ρ →
@@ -229,6 +235,7 @@ symbol of its gate, a rule that passes deconstruction before construction's chec
 (`DeconstructionFirst.ruleOkB`) and its gate check (`DeconstructionFirst.walkArgwiseB`) passes
 normal deduction's check of a rule that reads `KD`, for the theory without symbols. -/
 theorem NormalDeduction.readerOkB_empty_of_ruleOkB {registry : GRuleRegistry Sig}
+    [RegistryCarrier registry]
     (hgate : ∀ f, registry.theory.argwiseAt f = true → registry.theory.argwise f = true)
     {lr : GLawfulProtocolRule Sig} (hok : DeconstructionFirst.ruleOkB registry.rules lr = true)
     (hwalk : DeconstructionFirst.walkArgwiseB registry.theory.argwiseAt lr = true) :
@@ -257,6 +264,7 @@ asked**: deconstruction before construction's check (`DeconstructionFirst.okB`) 
 law, on a registry that is the default attacker followed by protocol rules, on a carrier
 argument-wise at every symbol of its gate and without commutative symbols. -/
 @[expose] def DeductionOrder.Requirements.ofChecks {registry : GRuleRegistry Sig}
+    [RegistryCarrier registry]
     (heads : List (TransparentHead registry))
     (split : ∃ axioms ps thys, ProtocolSplit registry axioms ps thys)
     (ho : DeconstructionFirst.okB registry = true) (hroots : registry.theory.KeepsArgwiseRoots)
@@ -277,6 +285,7 @@ argument-wise at every symbol of its gate and without commutative symbols. -/
 /-- **Without theory symbols the carrier records no commutative symbol**: each would be a theory
 symbol (`DeductionOrder.Requirements.commutativeTheory`). -/
 theorem DeductionOrder.Requirements.commutative_nil {registry : GRuleRegistry Sig}
+    [RegistryCarrier registry]
     {heads : List (TransparentHead registry)} (R : DeductionOrder.Requirements registry heads)
     (hT : ∀ g, R.deduction.deduction.inT g = false) : registry.theory.commutative = [] := by
   have h := List.all_eq_true.mp R.commutativeTheory
@@ -287,7 +296,7 @@ traces that meet pairing, the two merges, deconstruction before construction and
 normal construction, normal deduction and the commutative criterion hold of every trace there
 (the carrier then records no commutative symbol either, since each would be a theory
 symbol). -/
-theorem Builtin.nonRedundant_iff_empty {registry : GRuleRegistry Sig}
+theorem Builtin.nonRedundant_iff_empty {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {heads : List (TransparentHead registry)} {R : DeductionOrder.Requirements registry heads}
     {F : DeductionOrder.FreshRequirements registry R.deduction.deduction}
     (hT : ∀ g, R.deduction.deduction.inT g = false) (hs : R.deduction.deduction.single = [])

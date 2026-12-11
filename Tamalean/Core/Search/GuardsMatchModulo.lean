@@ -47,7 +47,7 @@ open Tamalean.Core.Refutation.Search Tamalean.Core.Witness
 
 variable {Sig : GProtocolSignature}
 
-variable {registry : GRuleRegistry Sig}
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
 
 /-! ## The instance at the match -/
 

@@ -1182,7 +1182,7 @@ theorem guardsArgwiseIn_of_mem_peel_disjuncts {φ : NNFFormula Sig}
 /-- **The residual of an instance of a formula whose universals are decided and tested has them
 decided and tested**: a disjunction of instances of disjuncts of its body, with their binders
 renamed apart where one would capture. -/
-theorem instantiateE_guardsArgwiseIn {registry : GRuleRegistry Sig}
+theorem instantiateE_guardsArgwiseIn {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {defs : List (TermMetaId × Sig.GTermPattern)} {n : Nat} {ctx : Ctx Sig} {φ ψ : NNFFormula Sig}
     {σb : Bindings Sig} {ρb : List (TimeMetaId × TimeMetaId)}
     (h : instantiateE registry defs n ctx φ σb ρb = some ψ)
@@ -1249,7 +1249,8 @@ theorem argwiseOK_subst {arg : Sig.FunSym → Bool} {φ : NNFFormula Sig}
 /-- **Every piece keeps the invariant**: a conjunct or a disjunct of a formula that passes the
 test passes it, and so does the body of an existential, through a capture-free substitution, and
 the residual of an instance; a case of a graph source renames a leaf that keeps it. -/
-theorem guardsArgwise_keeps (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+theorem guardsArgwise_keeps (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     {sources : List (GraphSource Sig)} (ht : (guardsArgwiseInv registry.theory).OnSources sources) :
     ∀ p : Piece Sig, p.Keeps registry sources (guardsArgwiseInv registry.theory) :=
   LocalInv.ofFormulas_keeps registry
@@ -1266,7 +1267,7 @@ theorem guardsArgwise_keeps (registry : GRuleRegistry Sig) [RegistryEvidence reg
 
 /-- **The substitution of a definition keeps the invariant**, for every carrier: it substitutes
 into a formula only where that is capture-free (`argwiseOK_subst`). -/
-theorem guardsArgwise_rewrites (registry : GRuleRegistry Sig) :
+theorem guardsArgwise_rewrites (registry : GRuleRegistry Sig) [RegistryCarrier registry] :
     (guardsArgwiseInv registry.theory).RewritesWhere registry (shapeInv ShapeTest.scope) :=
   LocalInv.ofFormulas_rewritesWhere registry argwiseOK_subst
 

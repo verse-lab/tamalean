@@ -40,7 +40,8 @@ variable {Sig : GProtocolSignature}
 
 section Fresh
 
-variable {registry : GRuleRegistry Sig} {X : Ctx Sig} {cert : Certificate Sig}
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {X : Ctx Sig} {cert : Certificate Sig}
 
 /-- `pairwiseB` holds where two entries with one name have one position. -/
 theorem pairwiseB_of :

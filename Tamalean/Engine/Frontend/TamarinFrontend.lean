@@ -1,8 +1,8 @@
 module
 
-public import Tamalean.Engine.Normalized.Registry
+public import Tamalean.Engine.Normalized.Carrier
 public import Tamalean.Engine.Syntax.Attacker
-public import Tamalean.Engine.Normalized.ModuloTheory
+public import Tamalean.Engine.Normalized.CarrierFaithful
 public import Tamalean.Engine.Proof.Checker.RedundancyPairing
 public import Tamalean.Engine.Theory.DestructorLayer
 public import Tamalean.Engine.Theory.Spine
@@ -12,9 +12,9 @@ public import Tamalean.Engine.Theory.DestructorConservative
 public import Tamalean.Engine.Syntax.EnumDecEq
 public import Tamalean.Engine.Proof.Invariants.TheoryExposure
 public import Tamalean.Engine.Tactics.RegistryRecord
-public meta import Tamalean.Engine.Normalized.Registry
+public meta import Tamalean.Engine.Normalized.Carrier
 public meta import Tamalean.Engine.Syntax.Attacker
-public meta import Tamalean.Engine.Normalized.ModuloTheory
+public meta import Tamalean.Engine.Normalized.CarrierFaithful
 public meta import Tamalean.Engine.Proof.Checker.RedundancyPairing
 public meta import Tamalean.Engine.Theory.DestructorLayer
 public meta import Tamalean.Engine.Theory.Spine

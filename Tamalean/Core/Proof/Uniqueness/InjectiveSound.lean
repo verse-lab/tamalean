@@ -106,7 +106,7 @@ theorem injectiveConclusionsB_spec {f : Sig.FactSym} {prems concs : List (GFactP
 
 namespace InjectiveFacts
 
-variable {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry] {dt : GDetailedTrace Sig}
   {π : Nat → Nat → Option (Nat × Nat)} {f : Sig.FactSym} {t : Sig.GTerm}
 
 theorem premise?_lt {n : Nat} (hn : n < dt.length) (l : Nat) :
@@ -372,7 +372,8 @@ open InjectiveFacts in
 fresh names are unique, with a provider assignment `π`, if conclusion `c` of the step at `i`
 supplies premise `w` of the step at `k` with `f(t, …)`, for a fact that passes `injectiveFactB`,
 then a step `j` with a premise or a conclusion `f(t, …)` is not strictly between them. -/
-theorem injective_edge_excl {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
+theorem injective_edge_excl {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
     {π : Nat → Nat → Option (Nat × Nat)} {f : Sig.FactSym} {t : Sig.GTerm}
     (hinj : injectiveFactB registry f = true) (hwf : registry.frFromFresh)
     (htr : registry.DetailedTraces dt) (hfu : dt.FreshUnique) (hπ : Providers dt π)
@@ -417,7 +418,8 @@ of the step at `i` supplies premise `w` of the step at `k` with `f(t, …)`, for
 does not take `Fr t`.  The edge's instance is alive at `k`: a second premise's provider would be
 alive beside it, and `Fr t` was taken before it.  The step at `k` may still conclude an
 `f(t, …)`: the loop step that takes the edge's instance and renews it. -/
-theorem injective_edge_end {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
+theorem injective_edge_end {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
     {π : Nat → Nat → Option (Nat × Nat)} {f : Sig.FactSym} {t : Sig.GTerm}
     (hinj : injectiveFactB registry f = true) (hwf : registry.frFromFresh)
     (htr : registry.DetailedTraces dt) (hfu : dt.FreshUnique) (hπ : Providers dt π)
@@ -454,7 +456,8 @@ variable {Sig : GProtocolSignature}
 
 /-- What `injectiveEdgeB` finds: an edge fact `f(u, …)` of an injective `f`, and a node at `j` with
 a premise or a conclusion of `f` with the first argument `u`. -/
-theorem injectiveEdgeB_spec {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {s : TimeMetaId}
+theorem injectiveEdgeB_spec {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {ctx : Ctx Sig} {s : TimeMetaId}
     {k : Nat} {t : TimeMetaId} {l : Nat} {j : TimeMetaId}
     (h : injectiveEdgeB registry ctx s k t l j = true) :
     ∃ f u rest, GFactPattern.ProtoFact f (u :: rest) ∈ edgeFacts ctx s k t l ∧
@@ -475,7 +478,8 @@ theorem Node.conclusion?_eq_getElem? (n : Node Sig) (k : Nat) :
 
 /-- **The first argument of an edge's fact**, on the trace: the fact the edge carries has the value
 of the first argument of each pattern the nodes at its two ends record for it (`edgeFacts`). -/
-theorem edgeFacts_firstArgOf (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
+theorem edgeFacts_firstArgOf (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
     (htr : registry.DetailedTraces dt) {π : Nat → Nat → Option (Nat × Nat)} {ctx : Ctx Sig}
     {tv : Sig.TermValuation} {iv : TimeValuation}
     (henv : ∀ c ∈ ctx, c.holds registry dt tv iv π) {s : TimeMetaId} {k : Nat}
@@ -502,7 +506,8 @@ theorem edgeFacts_firstArgOf (registry : GRuleRegistry Sig) {dt : GDetailedTrace
 /-- What `injectiveEndApartB` finds: an edge fact `f(u, …)` of an injective `f`, and a node at `j`
 with the premise `Fr(u)`, or a premise of `f` with the first argument `u` at another position
 than `l`. -/
-theorem injectiveEndApartB_spec {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {s : TimeMetaId}
+theorem injectiveEndApartB_spec {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {ctx : Ctx Sig} {s : TimeMetaId}
     {k : Nat} {t : TimeMetaId} {l : Nat} {j : TimeMetaId}
     (h : injectiveEndApartB registry ctx s k t l j = true) :
     ∃ f u rest, GFactPattern.ProtoFact f (u :: rest) ∈ edgeFacts ctx s k t l ∧
@@ -524,7 +529,8 @@ theorem injectiveEndApartB_spec {registry : GRuleRegistry Sig} {ctx : Ctx Sig} {
 /-- **The node at `j` is not the step at the edge's premise end** where `injectiveEndApartB`
 holds: that step takes no second instance of the edge's first argument and not its fresh name
 (`injective_edge_end`). -/
-theorem injectiveEndApartB_sound (registry : GRuleRegistry Sig) {dt : GDetailedTrace Sig}
+theorem injectiveEndApartB_sound (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
     (htr : registry.DetailedTraces dt) (hfu : dt.FreshUnique) (hwf : registry.frFromFresh)
     {π : Nat → Nat → Option (Nat × Nat)} (hπ : Providers dt π) {ctx : Ctx Sig}
     {tv : Sig.TermValuation} {iv : TimeValuation}
@@ -552,7 +558,8 @@ theorem injectiveEndApartB_sound (registry : GRuleRegistry Sig) {dt : GDetailedT
 `#j` is not strictly between the edge's ends (`injective_edge_excl`): one of the cases holds, and
 not an equality the nodes at its two slots tell apart (`nodesApart_sound`), nor `#j = #t` where
 the node at `#j` is not the step at the edge's end (`injectiveEndApartB_sound`). -/
-theorem injectiveEdge_extends (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+theorem injectiveEdge_extends (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (hfu : dt.FreshUnique)
     {π : Nat → Nat → Option (Nat × Nat)} (hπ : Providers dt π)
     {next : Supply} {ctx : Ctx Sig} {s : TimeMetaId} {k : Nat} {t : TimeMetaId} {l : Nat}

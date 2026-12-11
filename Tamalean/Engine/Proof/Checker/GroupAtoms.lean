@@ -64,7 +64,8 @@ def groupAtomsOf (T : GTheory Sig) (l r u v : Sig.GTermPattern) : Bool :=
 orientation), and `u` and `v` are two different atoms of its sides after the context's
 definitions, in a group the carrier records.  Two cases: the equations of the two atoms
 identified (`atomEquations`), and their negated equation. -/
-def checkSplitGroupAtomsReduction (registry : GRuleRegistry Sig) (next : Supply) (ctx : Ctx Sig)
+def checkSplitGroupAtomsReduction (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (next : Supply) (ctx : Ctx Sig)
     (l r u v : Sig.GTermPattern) : Option (List (Supply × Ctx Sig)) :=
   let T := registry.theory
   let defs := ctxDefs T ctx

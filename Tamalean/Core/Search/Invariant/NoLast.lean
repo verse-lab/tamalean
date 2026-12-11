@@ -71,7 +71,8 @@ theorem LocalInv.OnSources.casesNoLast {sources : List (GraphSource Sig)}
 
 /-- **Every piece keeps the invariant**: a case of a graph source renames a leaf without a last
 position; no other piece writes one. -/
-theorem noLast_keeps (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+theorem noLast_keeps (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     {sources : List (GraphSource Sig)} (ht : ∀ g ∈ sources, g.CasesNoLast) :
     ∀ p : Piece Sig, p.Keeps registry sources noLastInv := by
   intro p
@@ -87,7 +88,7 @@ theorem noLast_keeps (registry : GRuleRegistry Sig) [RegistryEvidence registry]
   all_goals exact Piece.keeps_of_framed registry sources rfl
 
 /-- **The substitution keeps the invariant**: it keeps a constraint's kind. -/
-theorem noLast_rewrites (registry : GRuleRegistry Sig) :
+theorem noLast_rewrites (registry : GRuleRegistry Sig) [RegistryCarrier registry] :
     (noLastInv (Sig := Sig)).Rewrites registry where
   substitute hf h := by
     refine noLastInv.holds_append (fun c hc => ?_) fun d hd => ?_
@@ -104,7 +105,7 @@ theorem noLast_rewrites (registry : GRuleRegistry Sig) :
 
 /-- **Every replacement keeps the invariant**: it adds only equations, sort conditions and
 normal-form conditions (`ReplaceFits.added`). -/
-theorem noLast_replaces (registry : GRuleRegistry Sig) :
+theorem noLast_replaces (registry : GRuleRegistry Sig) [RegistryCarrier registry] :
     (noLastInv (Sig := Sig)).Replaces registry :=
   ⟨fun hf h c hc => by
     rcases List.mem_append.mp hc with hc | hc
@@ -125,7 +126,8 @@ theorem noLast_respells (T : GTheory Sig) : (noLastInv (Sig := Sig)).Respells T 
 /-- **A case of a premise source whose cases have no last position has none but its context's**:
 it renames a leaf without one in front of the context, and the normal form it is written in keeps
 a constraint's kind (`noLast_respells`). -/
-theorem PremiseImported.noLast {registry : GRuleRegistry Sig} [RegistryEvidence registry]
+theorem PremiseImported.noLast {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    [RegistryEvidence registry]
     {sources : List (GraphSource Sig)}
     (ht : ∀ g ∈ sources, g.CasesNoLast) {next : Supply} {ctx : Ctx Sig} {c : Supply × Ctx Sig}
     (h : PremiseImported registry sources next ctx c) (hctx : noLastInv.Holds ctx) :
@@ -146,7 +148,8 @@ cases of the data's graph sources have none (`GraphSource.CasesNoLast`) and the 
 have their laws (`TableLaws`), over every carrier: one run of the generic theorem
 (`Reached.holdsP`), a case of a premise source renaming a leaf without one
 (`PremiseImported.noLast`). -/
-theorem Reached.noLast {registry : GRuleRegistry Sig} [RegistryEvidence registry]
+theorem Reached.noLast {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    [RegistryEvidence registry]
     {D : CriteriaData Sig} {ctx₀ ctx : Ctx Sig} (ht : TableLaws registry)
     (hsrc : ∀ g ∈ D.graphSources, g.CasesNoLast)
     (h₀ : NoLast ctx₀) (h : Reached registry D ctx₀ ctx) : NoLast ctx :=

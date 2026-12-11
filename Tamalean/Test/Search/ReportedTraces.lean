@@ -37,7 +37,7 @@ open Tamalean.Core
 
 section Criterion
 
-variable {Sig : GProtocolSignature} {registry : GRuleRegistry Sig}
+variable {Sig : GProtocolSignature} {registry : GRuleRegistry Sig} [RegistryCarrier registry]
 
 /-- The step is the attacker's `pub`: it knows a public name. -/
 def isPub (st : GStep Sig) : Bool := st.lawfulRule == AttackerRules.pub Sig
@@ -137,7 +137,7 @@ theorem pubFirst_labels (dt : GDetailedTrace Sig) :
 
 /-- **The criterion "public names first"**: the attacker's `pub` steps come before every other
 step.  Its elimination moves them to the front. -/
-def pubFirst (registry : GRuleRegistry Sig) :
+def pubFirst (registry : GRuleRegistry Sig) [RegistryCarrier registry] :
     RedundancyStep registry (RedundancyCriteria.none : RedundancyCriteria registry).NonRedundant
     where
   criterion dt := pubsFirst dt = dt
@@ -148,7 +148,8 @@ def pubFirst (registry : GRuleRegistry Sig) :
   labels dt _ _ := pubFirst_labels dt
 
 /-- The criteria with it alone. -/
-def pubFirstCriteria (registry : GRuleRegistry Sig) : RedundancyCriteria registry :=
+def pubFirstCriteria (registry : GRuleRegistry Sig)
+    [RegistryCarrier registry] : RedundancyCriteria registry :=
   RedundancyCriteria.none.extend (pubFirst registry)
 
 end Criterion

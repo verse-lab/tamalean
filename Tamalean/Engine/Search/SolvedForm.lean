@@ -64,7 +64,8 @@ structure StepView (Sig : GProtocolSignature) where
   label : List (GAction Sig)
 
 /-- The steps of a witness, as the criteria read them. -/
-def views (registry : GRuleRegistry Sig) (w : List (StepD Sig)) : List (StepView Sig) :=
+def views (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (w : List (StepD Sig)) : List (StepView Sig) :=
   (instances registry w).map fun p =>
     ⟨p.1, conclusionsOf registry.theory p.1 p.2,
       p.1.rule.actions.map (·.evalT registry.theory p.2)⟩
@@ -132,7 +133,8 @@ def pairwiseOrderedB {α : Type} (rel : α → α → Bool) : List α → Bool
 a head of `D.transparent`; and, each when `D` says the criteria include it, no `KD` of a term
 without a fresh name (`D.freshNames`), no `KU` and no `KD` fact derived twice (`D.kuUnique`,
 `D.kdUnique`), and deconstruction before construction (`D.kdBeforeKu`), at the carrier's gate. -/
-def nonRedundantB (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (w : List (StepD Sig)) :
+def nonRedundantB (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : CriteriaData Sig) (w : List (StepD Sig)) :
     Bool :=
   let vs := views registry w
   vs.all (noTransparentCoerceB D.transparent) &&
@@ -149,7 +151,8 @@ def firstUnordered {α : Type} (rel : α → α → Bool) (l : List α) : Option
 
 /-- **Why a witness is redundant**: the first criterion of `nonRedundantB` it fails, with the
 steps; `none` when it passes.  Untrusted: it words messages. -/
-def redundancy? (registry : GRuleRegistry Sig) (D : CriteriaData Sig) (w : List (StepD Sig)) :
+def redundancy? (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (D : CriteriaData Sig) (w : List (StepD Sig)) :
     Option String :=
   let vs := views registry w
   let name := fun (i : Nat) => match vs[i]? with
@@ -218,7 +221,7 @@ def Certificate.withNodes (cert : Certificate Sig) (ctx : Ctx Sig) : Certificate
 
 /-- **The certificate of an open leaf**: none of its own; the instances of its steps are its
 nodes' (`Certificate.withNodes`). -/
-def certificate (_registry : GRuleRegistry Sig)
+def certificate (_registry : GRuleRegistry Sig) [RegistryCarrier _registry]
     (_leaf : OpenLeaf Sig) : Except String (Certificate Sig) :=
   .ok {}
 
@@ -301,7 +304,8 @@ context sorts public, in the order of `publicVars`, gets the `i`-th primed name 
 are distinct from every name without a prime, which is every name a model and a lemma read from
 Tamarin's syntax can mention, and which the scope of the completeness statements asks of the rules
 and the seed (`Search.ModelScope.names`, `Search.SeedScope.names`). -/
-def openNames (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Sig.TermValuation :=
+def openNames (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (ctx : Ctx Sig) : Sig.TermValuation :=
   let defs := ctxDefs registry.theory ctx
   let n := defs.length + 1
   let pats := ctx.flatMap constraintArgs ++ registry.rules.flatMap ruleArgs
@@ -314,7 +318,8 @@ def openNames (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Sig.TermValuation
 
 /-- **The valuation of a leaf**: a metavariable goes to what the context's definitions resolve
 it to, and a variable they leave open to a name of its own (`openNames`). -/
-def valuation (registry : GRuleRegistry Sig) (ctx : Ctx Sig) : Sig.TermValuation :=
+def valuation (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (ctx : Ctx Sig) : Sig.TermValuation :=
   let defs := ctxDefs registry.theory ctx
   let θ := openNames registry ctx
   fun m => (resolveN defs (defs.length + 1) (.metaVar m)).eval θ
@@ -371,7 +376,8 @@ def stepView (T : GTheory Sig) (r : GLawfulProtocolRule Sig) (st : StepD Sig) : 
   ⟨r, conclusionsOf T r st.valuation, r.rule.actions.map (·.evalT T st.valuation)⟩
 
 /-- The step at position `k` of the witness `w`, with its rule. -/
-def stepRuleAt? (registry : GRuleRegistry Sig) (w : List (StepD Sig)) (k : Nat) :
+def stepRuleAt? (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (w : List (StepD Sig)) (k : Nat) :
     Option (GLawfulProtocolRule Sig × StepD Sig) :=
   w[k]?.bind fun st => registry.rules[st.rule]?.map (·, st)
 

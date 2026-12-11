@@ -219,7 +219,8 @@ abbrev exponentGroup (S : Symbols Sig.toGTermSignature) : SymbolGroup Sig.toGTer
 after the context's definitions and normalized, is `g^c` with `g` a public name, every atom
 written in `c` is an atom in every instance, and each with a non-zero count survives, as the
 product split reads it, in the exponent the node reads as `KU`. -/
-def forbiddenExpNode (registry : GRuleRegistry Sig) (S : Symbols Sig.toGTermSignature)
+def forbiddenExpNode (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (S : Symbols Sig.toGTermSignature)
     (inT : Sig.FunSym → Bool) (ctx : Ctx Sig) (n : Node Sig) : Bool :=
   decide (theoryDeconstruction? inT n.rule.rule = some (S.exp, 0)) &&
     match resolveNorm registry.theory (ctxDefs registry.theory ctx)
@@ -234,7 +235,8 @@ def forbiddenExpNode (registry : GRuleRegistry Sig) (S : Symbols Sig.toGTermSign
 
 /-- **The check of the forbidden exponentiation**: the context has a node of a forbidden
 exponentiation (`forbiddenExpNode`). -/
-@[noinline] def forbiddenExpCheck (registry : GRuleRegistry Sig) (S : Symbols Sig.toGTermSignature)
+@[noinline] def forbiddenExpCheck (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (S : Symbols Sig.toGTermSignature)
     (inT : Sig.FunSym → Bool) (ctx : Ctx Sig) : Bool :=
   ctx.any fun c => match c with
     | .node _ n => forbiddenExpNode registry S inT ctx n

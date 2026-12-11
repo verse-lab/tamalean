@@ -88,7 +88,8 @@ theorem ruleAt_unique {dt : GDetailedTrace Sig} {r r' : GLawfulProtocolRule Sig}
 grind_pattern [tamalean_leaf] ruleAt_unique => RuleAt dt r i, RuleAt dt r' i
 
 /-- A premise of a step is in the state before it. -/
-theorem premAt_inState {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
+theorem premAt_inState {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
     (htr : registry.DetailedTraces dt) {f : GFact Sig} {i : Nat} (h : PremAt dt f i) :
     InState registry dt f i := by
   obtain ⟨hi, hf⟩ := h
@@ -97,7 +98,8 @@ theorem premAt_inState {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
   exact ⟨s₁, hpre, ht.premise_mem hf⟩
 
 /-- A conclusion of a step is in the state after it. -/
-theorem concAt_inState {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
+theorem concAt_inState {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
     (htr : registry.DetailedTraces dt) {f : GFact Sig} {i : Nat} (h : ConcAt dt f i) :
     InState registry dt f (i + 1) := by
   obtain ⟨hi, hf⟩ := h
@@ -112,7 +114,8 @@ grind_pattern [tamalean_leaf] concAt_inState => registry.DetailedTraces dt, Conc
 
 /-- **The step at `i` is an instance of the rule `r`** under the valuation `ρ` of normal forms:
 its premises, actions and conclusions are the rule's, read under `ρ`. -/
-structure StepInst (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
+structure StepInst (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (dt : GDetailedTrace Sig)
     (r : GLawfulProtocolRule Sig) (i : Nat) (ρ : Sig.TermValuation) : Prop where
   normal : NormalVal registry.theory ρ
   prem : ∀ f, PremAt dt f i ↔ f ∈ r.rule.premises.map (realFact registry.theory ρ)
@@ -122,7 +125,8 @@ structure StepInst (registry : GRuleRegistry Sig) (dt : GDetailedTrace Sig)
 /-- A step that fires `r` is an instance of `r`.  Not in the lemma set (its conclusion is an
 existential over the rule's literal lists, which `grind` does not unfold); for a leaf finished by
 hand. -/
-theorem ruleAt_stepInst {registry : GRuleRegistry Sig} {dt : GDetailedTrace Sig}
+theorem ruleAt_stepInst {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {dt : GDetailedTrace Sig}
     (htr : registry.DetailedTraces dt) {r : GLawfulProtocolRule Sig} {i : Nat}
     (h : RuleAt dt r i) : ∃ ρ, StepInst registry dt r i ρ := by
   obtain ⟨hi, rfl⟩ := h
@@ -227,7 +231,8 @@ grind_pattern [tamalean_leaf] actionAtIdx_lt => dt.actionAtIdx a i
 /-! ## Fresh names -/
 
 /-- Two steps that consume one `Fr t` are one step. -/
-theorem linPrem_fr_unique {registry : GRuleRegistry Sig} (hff : registry.frFromFresh)
+theorem linPrem_fr_unique {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    (hff : registry.frFromFresh)
     {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (hfu : dt.FreshUnique)
     {t : Sig.GTerm} {i j : Nat} (hi : LinPremAt dt (.Fr t) i) (hj : LinPremAt dt (.Fr t) j) :
     i = j := by
@@ -250,7 +255,8 @@ grind_pattern [tamalean_leaf] fresh_act_unique =>
 /-! ## What the redundancy criteria give -/
 
 /-- On the traces the criteria keep, a `KU` is logged once (N5↑). -/
-theorem ku_unique {registry : GRuleRegistry Sig} {NR : GDetailedTrace Sig → Prop}
+theorem ku_unique {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {NR : GDetailedTrace Sig → Prop}
     (hk : KUUnique registry NR) {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt)
     (hfu : dt.FreshUnique) (hn : NR dt) {u : Sig.GTerm} {i j : Nat}
     (hi : dt.actionAtIdx (.KU u) i) (hj : dt.actionAtIdx (.KU u) j) : i = j := by
@@ -263,7 +269,8 @@ grind_pattern [tamalean_leaf] ku_unique =>
     dt.actionAtIdx (GAction.KU u) j
 
 /-- On the traces the criteria keep, a `KD` is concluded once (N5↓). -/
-theorem kd_unique {registry : GRuleRegistry Sig} {NR : GDetailedTrace Sig → Prop}
+theorem kd_unique {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {NR : GDetailedTrace Sig → Prop}
     (hk : KDUnique registry NR) {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt)
     (hfu : dt.FreshUnique) (hn : NR dt) {u : Sig.GTerm} {i j : Nat}
     (hi : ConcAt dt (.KD u) i) (hj : ConcAt dt (.KD u) j) : i = j := by
@@ -277,7 +284,8 @@ grind_pattern [tamalean_leaf] kd_unique =>
 
 /-- On the traces the criteria keep, a `KD` is concluded before the `KU` of the same message is
 logged (N6). -/
-theorem kd_before_ku {registry : GRuleRegistry Sig} {NR : GDetailedTrace Sig → Prop}
+theorem kd_before_ku {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {NR : GDetailedTrace Sig → Prop}
     {heads : List (Sig.FunSym × Nat)} (hk : KDBeforeKU registry NR heads)
     {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt) (hfu : dt.FreshUnique)
     (hn : NR dt) {u : Sig.GTerm} {i j : Nat}

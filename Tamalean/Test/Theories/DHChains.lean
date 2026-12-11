@@ -37,6 +37,7 @@ open Tamalean.Theories.DHGroup
 
 /-- A registry with one more rule, of the attacker's role: a rule the frontend does not write. -/
 private def withRule {S : GProtocolSignature} (registry : GRuleRegistry S)
+    [RegistryCarrier registry]
     (r : GLawfulProtocolRule S) : GRuleRegistry S where
   rules := registry.rules ++ [r]
   theory := registry.theory

@@ -673,7 +673,8 @@ theorem lemmaIssues_eq_nil_iff (T : GTheory Sig) (φ : TraceFormula Sig) :
 fresh name no premise keeps below the symbols where the theory is argument-wise, or below its
 union `union` (`GRuleRegistry.argwiseBoundB`).  `[] --> [Out(~x)]` is one: the attacker receives a
 name no step drew. -/
-def modelIssues (registry : GRuleRegistry Sig) (union : Option Sig.FunSym := none) :
+def modelIssues (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (union : Option Sig.FunSym := none) :
     List ScopeIssue :=
   issueIf (registry.argwiseBoundB union) <| orGeneric
     ((registry.rules.filter fun lr =>
@@ -686,7 +687,8 @@ def modelIssues (registry : GRuleRegistry Sig) (union : Option Sig.FunSym := non
     { what := "a rule concludes a variable or a fresh name that no premise has below symbols at \
         which the theory is argument-wise" }
 
-theorem modelIssues_eq_nil_iff (registry : GRuleRegistry Sig) (union : Option Sig.FunSym) :
+theorem modelIssues_eq_nil_iff (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (union : Option Sig.FunSym) :
     modelIssues registry union = [] ↔ registry.argwiseBoundB union = true :=
   issueIf_orGeneric_eq_nil _ _ _
 

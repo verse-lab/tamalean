@@ -128,7 +128,8 @@ theorem normTerm_goalTerm_congr (T : GTheory Sig) {tgt : Target Sig}
 
 /-- **The step at the goal is one `targetStep` keeps**: a step whose action `KU p` logs a value
 `V` of the target. -/
-theorem targetStep_of_logs (registry : GRuleRegistry Sig) (opn : OpenTable Sig)
+theorem targetStep_of_logs (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (opn : OpenTable Sig)
     {argw : Sig.FunSym → Bool} {unions : List Sig.FunSym} {V : Sig.GTerm}
     (hlaw : Law registry.theory argw opn unions V) (hconst : ConstsFixed registry.theory)
     {collapse : Sig.FunSym → Bool} (hcol : CollapseAt registry.theory collapse V)
@@ -187,7 +188,8 @@ theorem targetStep_of_logs (registry : GRuleRegistry Sig) (opn : OpenTable Sig)
       exact hV.ne_of_isConst (u := .const c) trivial hv
 
 /-- **The step at the goal is among the steps the cases take**. -/
-theorem mem_goalSteps_target {registry : GRuleRegistry Sig} {collapse : Sig.FunSym → Bool}
+theorem mem_goalSteps_target {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {collapse : Sig.FunSym → Bool}
     {tgt : Target Sig} {R : GLawfulProtocolRule Sig} {p : Sig.GTermPattern}
     (hR : R ∈ registry.rules) (hp : GActionPattern.KU p ∈ R.rule.actions)
     (hkeep : targetStep collapse tgt R p = true) :
@@ -286,7 +288,8 @@ target, the law and the collapse law hold at it, the fresh names other than the 
 nothing, and some step logs `KU(V)` at `i₀`, a case of the entry holds under valuations that agree
 with the goal's below the target's arity and put `#0` at `i₀`.  See the module's introduction for
 the argument. -/
-theorem entryCases_cover (registry : GRuleRegistry Sig) [E : RegistryEvidence registry]
+theorem entryCases_cover (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [E : RegistryEvidence registry]
     (opn : OpenTable Sig) {argw : Sig.FunSym → Bool} {unions : List Sig.FunSym}
     {collapse : Sig.FunSym → Bool} (hkc : E.kuConcluded = true)
     (hconst : ConstsFixed registry.theory) {e : ExposureEntry Sig}
@@ -500,7 +503,8 @@ private theorem goal_agree {tgt : Target Sig} {u : EntryUse Sig} {tv tv' : Sig.T
 over every trace: the context pins `?0` as a name `~n` that an honest rule `Rs` consumed, and the
 cases of `Rs`'s entry cover the use (`entryCases_cover`), with the name laws at `~n` and the
 other rules' fresh names hidden by fresh-name uniqueness. -/
-theorem graphSource_goalCoversOn (registry : GRuleRegistry Sig) [E : RegistryEvidence registry]
+theorem graphSource_goalCoversOn (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [E : RegistryEvidence registry]
     (opn : OpenTable Sig) {argw : Sig.FunSym → Bool} {unions : List Sig.FunSym}
     (hlaw : ExposureLaw registry.theory opn) (hargw : ArgwiseExposure registry.theory argw opn)
     (hunion : UnionExposure registry.theory opn unions) (hconst : ConstsFixed registry.theory)
@@ -578,7 +582,8 @@ theorem graphSource_goalCoversOn (registry : GRuleRegistry Sig) [E : RegistryEvi
 
 /-- **The certificate of the exposure analysis as a graph source of names**, over every trace
 (`GraphSource.ExtendsOn`), from its covering on the goal's names. -/
-theorem graphSource_extendsOn (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+theorem graphSource_extendsOn (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     (opn : OpenTable Sig) {argw : Sig.FunSym → Bool} {unions : List Sig.FunSym}
     (hlaw : ExposureLaw registry.theory opn) (hargw : ArgwiseExposure registry.theory argw opn)
     (hunion : UnionExposure registry.theory opn unions) (hconst : ConstsFixed registry.theory)
@@ -596,7 +601,8 @@ theorem graphSource_extendsOn (registry : GRuleRegistry Sig) [RegistryEvidence r
 goal's names**, over every trace, where the carrier is argument-wise at `f`: the goal's value is an
 application `f(us)`, and the cases of `f`'s entry cover the use (`entryCases_cover`), with the law
 and the collapse law at every application of `f`. -/
-theorem headGraphSource_goalCoversOn (registry : GRuleRegistry Sig) [E : RegistryEvidence registry]
+theorem headGraphSource_goalCoversOn (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [E : RegistryEvidence registry]
     (opn : OpenTable Sig) {argw : Sig.FunSym → Bool} {unions : List Sig.FunSym}
     {collapse : Sig.FunSym → Bool} (hconst : ConstsFixed registry.theory)
     (hpayload : registry.freshPayloadCheck = true) {e : ExposureEntry Sig} {f : Sig.FunSym}
@@ -638,7 +644,8 @@ theorem headGraphSource_goalCoversOn (registry : GRuleRegistry Sig) [E : Registr
 
 /-- **The certificate of the exposure analysis as a graph source of the terms headed by `f`**,
 over every trace (`GraphSource.ExtendsOn`), from its covering on the goal's names. -/
-theorem headGraphSource_extendsOn (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+theorem headGraphSource_extendsOn (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     (opn : OpenTable Sig) {argw : Sig.FunSym → Bool} {unions : List Sig.FunSym}
     {collapse : Sig.FunSym → Bool} (hconst : ConstsFixed registry.theory)
     (hpayload : registry.freshPayloadCheck = true) {e : ExposureEntry Sig} {f : Sig.FunSym}
@@ -714,7 +721,7 @@ the symbols at which a normal form can be a name (`collapseLaw_groundArgwise`), 
 collapse applications to names, as Diffie–Hellman's and xor's do.  The table is the analysis's at
 some positions (`TableValid`), which a model checks with the positions computed
 (`TableValid.of_entryValid`) or given (`TableValid.of_tableValidAt`). -/
-theorem graphSource_extendsOn_theoryNorm (registry : GRuleRegistry Sig)
+theorem graphSource_extendsOn_theoryNorm (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     [RegistryEvidence registry]
     (R : RTheory Sig.toGTermSignature) (D : DestructorRules Sig.toGTermSignature)
     (hc : R.Composable) (hd : D.DisjointFrom R)
@@ -753,7 +760,8 @@ theorem graphSource_extendsOn_theoryNorm (registry : GRuleRegistry Sig)
 certified theory `R` with a layer of equations `D`** (`theoryGraphSource`), from the theory's
 layer-atom law alone: `graphSource_extendsOn_theoryNorm` for the carrier
 `GTheory.ofRTheory (RTheory.withDestructors R D hc hd)` itself. -/
-theorem graphSource_extendsOn_theoryOpen (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+theorem graphSource_extendsOn_theoryOpen (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     (R : RTheory Sig.toGTermSignature) (D : DestructorRules Sig.toGTermSignature)
     (hc : R.Composable) (hd : D.DisjointFrom R)
     (hT : registry.theory = GTheory.ofRTheory (RTheory.withDestructors R D hc hd))
@@ -774,6 +782,7 @@ trace, for a carrier with the normal forms of a certified theory `R` with a laye
 the table is of a symbol at which the carrier is argument-wise (`headsArgwiseB`, checked by
 `decide`), and is the analysis's at some positions (`TableValid`). -/
 theorem headGraphSources_extendsOn_theoryNorm (registry : GRuleRegistry Sig)
+    [RegistryCarrier registry]
     [RegistryEvidence registry]
     (R : RTheory Sig.toGTermSignature) (D : DestructorRules Sig.toGTermSignature)
     (hc : R.Composable) (hd : D.DisjointFrom R)

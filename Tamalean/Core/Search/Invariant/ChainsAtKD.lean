@@ -113,7 +113,8 @@ theorem kdPremiseAt_of_premiseN? {T : GTheory Sig} {n : Node Sig} {l : Nat}
 /-- **Every piece keeps the invariant**: a chain is added from the `KD` conclusion of the node of
 the step it starts at, to a `KD` premise of the first node at its end; a case of a graph source
 renames a leaf that keeps it with its goal behind it; every other piece adds no chain. -/
-theorem chainsAtKD_keeps (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+theorem chainsAtKD_keeps (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     {sources : List (GraphSource Sig)} (ht : chainsAtKDInv.OnSources sources) :
     ∀ p : Piece Sig, p.Keeps registry sources chainsAtKDInv := by
   intro p
@@ -165,7 +166,7 @@ theorem chainsAtKDInv_keptBySlots : (chainsAtKDInv (Sig := Sig)).KeptBySlots := 
     List.mem_map.mpr ⟨_, hm, slotMap_node s t v' m⟩, hl⟩
 
 /-- **Every replacement keeps the invariant**: it adds no chain and keeps every node. -/
-theorem chainsAtKD_replaces (registry : GRuleRegistry Sig) :
+theorem chainsAtKD_replaces (registry : GRuleRegistry Sig) [RegistryCarrier registry] :
     (chainsAtKDInv (Sig := Sig)).Replaces registry :=
   LocalInv.replaces_of_frame registry ⟨rfl, rfl, rfl⟩ fun h hk s k t l hc => by
     obtain ⟨⟨n, hn, hkn⟩, m, hm, hlm⟩ := h s k t l hc

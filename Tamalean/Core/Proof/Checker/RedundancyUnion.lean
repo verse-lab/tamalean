@@ -176,7 +176,8 @@ theorem GTerm.bagInduction (u : Sig.FunSym) {P : Sig.GTerm → Prop}
 
 section Derive
 
-variable (registry : GRuleRegistry Sig) (heads : List (TransparentHead registry)) (u : Sig.FunSym)
+variable (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (heads : List (TransparentHead registry)) (u : Sig.FunSym)
   (hu : Sig.isDestructor u = false) (har : Sig.funArity u = 2)
 
 mutual
@@ -333,7 +334,8 @@ end Derive
 
 section Derivation
 
-variable {registry : GRuleRegistry Sig} {heads : List (TransparentHead registry)} {u : Sig.FunSym}
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {heads : List (TransparentHead registry)} {u : Sig.FunSym}
   (req : UnionElements.Requirements registry heads u)
 
 /-- A `coerce` has no linear premise. -/
@@ -731,7 +733,8 @@ end Derivation
 
 section Insert
 
-variable (registry : GRuleRegistry Sig) (heads : List (TransparentHead registry)) (u : Sig.FunSym)
+variable (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (heads : List (TransparentHead registry)) (u : Sig.FunSym)
   (hu : Sig.isDestructor u = false) (har : Sig.funArity u = 2)
 
 /-- The step is a `coerce` of a union. -/
@@ -757,7 +760,8 @@ end Insert
 
 section InsertSound
 
-variable {registry : GRuleRegistry Sig} {heads : List (TransparentHead registry)} {u : Sig.FunSym}
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {heads : List (TransparentHead registry)} {u : Sig.FunSym}
   (req : UnionElements.Requirements registry heads u)
 
 /-- On a coerced union of a valid run, the derivation replaces the step: it runs from any state
@@ -891,7 +895,8 @@ end InsertSound
 
 section Classification
 
-variable {registry : GRuleRegistry Sig} {heads : List (TransparentHead registry)} {u : Sig.FunSym}
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {heads : List (TransparentHead registry)} {u : Sig.FunSym}
   (req : UnionElements.Requirements registry heads u)
 
 include req
@@ -1065,7 +1070,7 @@ theorem KUBefore.rewrite {need : GStep Sig → Sig.GTerm → Prop}
           obtain ⟨b, hb, hlab'⟩ := hlog e hlab
           exact ⟨b, List.mem_append_right _ hb, hlab'⟩
 
-variable {registry : GRuleRegistry Sig}
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
 
 /-- A `coerce` logs the `KU` of the term it coerces… -/
 theorem coerce_label_mem {st : GStep Sig} (hc : st.lawfulRule = AttackerRules.coerce Sig) :
@@ -1179,7 +1184,8 @@ end Fresh
 
 section Package
 
-variable (registry : GRuleRegistry Sig) (heads : List (TransparentHead registry)) (u : Sig.FunSym)
+variable (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (heads : List (TransparentHead registry)) (u : Sig.FunSym)
   (req : UnionElements.Requirements registry heads u)
 
 /-- **The criteria below union elements**: pairing for the transparent heads `heads`, the merges,
@@ -1337,10 +1343,10 @@ union deconstruction concludes an element: those are the criteria (`ElementsFirs
 `OneElementOut`), with the carrier's law for the union. -/
 theorem Builtin.unionEvidence_sound (hm : MergeFacts registry)
     (fresh : Option (FreshNames.Requirements registry) := none) :
-    @Refutation.Checker.ReductionEvidenceSound Sig registry
+    @Refutation.Checker.ReductionEvidenceSound Sig registry _
       (Builtin.unionCriteria registry heads u req fresh)
       (Builtin.unionEvidence registry heads u req hm fresh) := by
-  refine @Refutation.Checker.ReductionEvidenceSound.mk Sig registry _
+  refine @Refutation.Checker.ReductionEvidenceSound.mk Sig registry _ _
     (Builtin.unionEvidence registry heads u req hm fresh) (fun p hp => ?_)
     (fun _ _ hv hn _ _ hi hj _ hli hlj =>
       kuLogged_unique hm.ku hv.1 (Builtin.unionCriteria_base hn).1.1.2 hi hj hli hlj)

@@ -4,7 +4,7 @@ public import Tamalean.Engine.Syntax.Attacker
 import Tamalean.Core.Normalized.ModuloTheorySound
 import Tamalean.Core.Normalized.Origination
 public import Tamalean.Core.Normalized.Semantics
-public import Tamalean.Engine.Normalized.ModuloTheory
+public import Tamalean.Engine.Normalized.CarrierFaithful
 
 /-!
 # Union deconstruction, modulo the equations
@@ -46,13 +46,14 @@ def unionVal (x y : Sig.GTerm) : Sig.TermValuation :=
   fun id => if id.val = 0 then x else y
 
 /-- **The union deconstruction at `u`, taking `x` out of `u(x, y)`**, as a step. -/
-def kdUnionStep (registry : GRuleRegistry Sig) (u : Sig.FunSym)
+def kdUnionStep (registry : GRuleRegistry Sig) [RegistryCarrier registry] (u : Sig.FunSym)
     (hu : Sig.isDestructor u = false) (har : Sig.funArity u = 2) (x y : Sig.GTerm) : GStep Sig :=
   ⟨kdUnion Sig u hu har, unionVal x y, registry.theory⟩
 
 section Step
 
-variable {registry : GRuleRegistry Sig} {u : Sig.FunSym} {hu : Sig.isDestructor u = false}
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {u : Sig.FunSym} {hu : Sig.isDestructor u = false}
   {har : Sig.funArity u = 2} {x y : Sig.GTerm}
 
 /-- The step reads `KD` of the normal form of `u(x, y)`, and nothing else. -/
@@ -81,7 +82,7 @@ theorem kdUnionStep_side : (kdUnionStep registry u hu har x y).sideConditionsHol
 /-- **Every instance of Tamarin's `d_union` modulo the equations is a step of `kdUnionRule`.**
 If `s = u(x, y)` and `c = x` modulo the registry's equations, the step at `x`, `y` reads `KD` of
 the normal form of `s` and concludes `KD` of the normal form of `c`. -/
-theorem kdUnionStep_instance [ModuloTheory registry] {s c : Sig.GTerm}
+theorem kdUnionStep_instance [ModuloTheory registry] [CarrierFaithful registry] {s c : Sig.GTerm}
     (hs : EquationalEq (ModuloTheory.equations registry) s (.func u [x, y]))
     (hc : EquationalEq (ModuloTheory.equations registry) c x) :
     (kdUnionStep registry u hu har x y).premise = {GFact.KD (registry.theory.normTerm s)} ∧

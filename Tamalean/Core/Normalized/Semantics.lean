@@ -104,7 +104,7 @@ def GProtocolRule.Fires (step : GProtocolRule Sig) (ρ : Sig.TermValuation)
 
 /-- The protocol's rule relation, derived from the registry: some registered
 rule fired with some valuation. -/
-def GRuleRegistry.Fires (registry : GRuleRegistry Sig)
+def GRuleRegistry.Fires (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (P : Premise Sig) (L : ActionLabel Sig) (Q : Conclusion Sig) : Prop :=
   ∃ lawfulRule ∈ registry.rules, ∃ ρ,
     lawfulRule.rule.Fires ρ P L Q registry.theory
@@ -175,7 +175,7 @@ persistent-fact semantics:
 * linear premises are consumed from the state;
 * persistent conclusions are added via set union;
 * linear conclusions are added to the multiset. -/
-inductive GTransition (registry : GRuleRegistry Sig) :
+inductive GTransition (registry : GRuleRegistry Sig) [RegistryCarrier registry] :
     GState Sig → GStep Sig → GState Sig → Prop where
   | mk (ra : GStep Sig) (frame : GState Sig)
       (hmem : ra.lawfulRule ∈ registry.rules)
@@ -191,7 +191,7 @@ inductive GTransition (registry : GRuleRegistry Sig) :
 the states to be in the constructor's syntactic form, take (decidable) state
 equalities.  This is what concrete-trace proofs use, discharging the
 equalities by `decide`. -/
-theorem GTransition.mk' {registry : GRuleRegistry Sig}
+theorem GTransition.mk' {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     (ra : GStep Sig) (frame : GState Sig)
     (hmem : ra.lawfulRule ∈ registry.rules)
     (htheory : ra.theory = registry.theory)
@@ -207,14 +207,14 @@ theorem GTransition.mk' {registry : GRuleRegistry Sig}
 
 /-- A valid transition evaluates its step with the enclosing registry's
 theory; a step cannot smuggle a different normalizer into a trace. -/
-theorem GTransition.theory_eq {registry : GRuleRegistry Sig}
+theorem GTransition.theory_eq {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {s s' : GState Sig} {ra : GStep Sig} (h : GTransition registry s ra s') :
     ra.theory = registry.theory := by
   cases h
   assumption
 
 /-- A transition from a normalized state produces another normalized state. -/
-theorem GTransition.normalized {registry : GRuleRegistry Sig}
+theorem GTransition.normalized {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {s s' : GState Sig} {ra : GStep Sig} (h : GTransition registry s ra s')
     (hs : s.Normalized registry.theory) : s'.Normalized registry.theory := by
   cases h with
@@ -242,7 +242,7 @@ A `GStep` *records* the rule and valuation and computes its premises, label,
 and conclusion; `Fires` takes premises/label/conclusion as given and asserts
 they are some rule's instance.  This lemma certifies the two views agree —
 `GTransition` admits no behaviour beyond the declarative rule relation. -/
-theorem GTransition.fires {registry : GRuleRegistry Sig}
+theorem GTransition.fires {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {s s' : GState Sig} {ra : GStep Sig} (h : GTransition registry s ra s') :
     registry.Fires ra.premise ra.label ra.conclusion := by
   cases h with
@@ -268,7 +268,7 @@ def GTrace.filterEmpty {ActionSig : GActionSignature}
     (trace : GTrace ActionSig) : GTrace ActionSig :=
   trace.filter (· ≠ 0)
 
-inductive GSteps (registry : GRuleRegistry Sig) :
+inductive GSteps (registry : GRuleRegistry Sig) [RegistryCarrier registry] :
     GState Sig → GDetailedTrace Sig → GState Sig → Prop where
   | refl (s : GState Sig) : GSteps registry s [] s
   | ext {s s' s'' : GState Sig} {dt : GDetailedTrace Sig} {ra : GStep Sig} :
@@ -277,7 +277,8 @@ inductive GSteps (registry : GRuleRegistry Sig) :
 
 /-- Every step in a valid run uses the registry's theory.  Together with the
 fixed-point lemmas above, this is the normalized-trace invariant. -/
-theorem GSteps.step_theory {registry : GRuleRegistry Sig} {s₀ s : GState Sig}
+theorem GSteps.step_theory {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {s₀ s : GState Sig}
     {dt : GDetailedTrace Sig} (h : GSteps registry s₀ dt s) :
     ∀ ra ∈ dt, ra.theory = registry.theory := by
   intro ra hra
@@ -291,7 +292,8 @@ theorem GSteps.step_theory {registry : GRuleRegistry Sig} {s₀ s : GState Sig}
         exact hlast.theory_eq
 
 /-- Reachability preserves state normality. -/
-theorem GSteps.state_normalized {registry : GRuleRegistry Sig} {s₀ s : GState Sig}
+theorem GSteps.state_normalized {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {s₀ s : GState Sig}
     {dt : GDetailedTrace Sig} (h : GSteps registry s₀ dt s)
     (h₀ : s₀.Normalized registry.theory) : s.Normalized registry.theory := by
   induction h with
@@ -299,12 +301,12 @@ theorem GSteps.state_normalized {registry : GRuleRegistry Sig} {s₀ s : GState 
   | ext _ hlast ih => exact hlast.normalized ih
 
 /-- The detailed traces of the protocol. -/
-def GRuleRegistry.DetailedTraces (registry : GRuleRegistry Sig)
+def GRuleRegistry.DetailedTraces (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (dt : GDetailedTrace Sig) : Prop :=
   ∃ s', GSteps registry initialState dt s'
 
 /-- Every indexed step of a valid detailed trace uses the registry's theory. -/
-theorem GRuleRegistry.step_theory {registry : GRuleRegistry Sig}
+theorem GRuleRegistry.step_theory {registry : GRuleRegistry Sig} [RegistryCarrier registry]
     {dt : GDetailedTrace Sig} (htr : registry.DetailedTraces dt)
     {i : Nat} (hi : i < dt.length) : dt[i].theory = registry.theory := by
   obtain ⟨_, hsteps⟩ := htr
@@ -314,6 +316,7 @@ theorem GRuleRegistry.step_theory {registry : GRuleRegistry Sig}
 with the registry theory, and every state reachable along it is normalized as
 well. -/
 theorem GRuleRegistry.detailedTrace_normalized {registry : GRuleRegistry Sig}
+    [RegistryCarrier registry]
     {dt : GDetailedTrace Sig} (h : registry.DetailedTraces dt) :
     (∀ ra ∈ dt,
       ra.theory = registry.theory ∧
@@ -344,12 +347,12 @@ def GDetailedTrace.actionAtIdx (dt : GDetailedTrace Sig) (a : GAction Sig)
 
 /-- Theory-aware occurrence: normalize a query, then use ordinary syntactic
 membership in the already-normalized trace label. -/
-def GRuleRegistry.actionAtIdx (registry : GRuleRegistry Sig)
+def GRuleRegistry.actionAtIdx (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (dt : GDetailedTrace Sig) (a : GAction Sig) (i : Nat) : Prop :=
   dt.actionAtIdx (registry.theory.normAction a) i
 
 /-- The fact `f` is available in the state reached after the first `i` steps. -/
-def GRuleRegistry.factOccursAt (registry : GRuleRegistry Sig)
+def GRuleRegistry.factOccursAt (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (dt : GDetailedTrace Sig) (f : GFact Sig) (i : Nat) : Prop :=
   ∃ (pre tail : GDetailedTrace Sig) (s' : GState Sig),
     pre ++ tail = dt ∧ pre.length = i ∧ GSteps registry initialState pre s' ∧
@@ -525,31 +528,31 @@ theorem GDetailedTrace.freshUnique_of_occ {dt : GDetailedTrace Sig}
   exact key _ h _ h1 _ h2 rfl
 
 /-- Properties over all traces are stated relative to validity. -/
-def GRuleRegistry.forallTraces (registry : GRuleRegistry Sig)
+def GRuleRegistry.forallTraces (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (P : GDetailedTrace Sig → Prop) : Prop :=
   ∀ dt, registry.DetailedTraces dt → dt.FreshUnique → P dt
 
 /-- Existential trace properties (attack finding) need a valid witness. -/
-def GRuleRegistry.existsTrace (registry : GRuleRegistry Sig)
+def GRuleRegistry.existsTrace (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (P : GDetailedTrace Sig → Prop) : Prop :=
   ∃ dt, registry.DetailedTraces dt ∧ dt.FreshUnique ∧ P dt
 
 /-- The observable traces admitted by a registry, restricted to detailed
 traces satisfying the global freshness discipline. Empty labels are silent. -/
-@[no_expose] def GRuleRegistry.Traces (registry : GRuleRegistry Sig) :
+@[no_expose] def GRuleRegistry.Traces (registry : GRuleRegistry Sig) [RegistryCarrier registry] :
     Set (GTrace Sig.toGActionSignature) :=
   {trace | ∃ dt, registry.DetailedTraces dt ∧ dt.FreshUnique ∧
       dt.toTrace.filterEmpty = trace}
 
 /-- The observable traces admitted by a registry without imposing the global
 freshness discipline. Empty labels are silent. -/
-@[no_expose] def GRuleRegistry.Traces' (registry : GRuleRegistry Sig) :
+@[no_expose] def GRuleRegistry.Traces' (registry : GRuleRegistry Sig) [RegistryCarrier registry] :
     Set (GTrace Sig.toGActionSignature) :=
   {trace | ∃ dt, registry.DetailedTraces dt ∧
       dt.toTrace.filterEmpty = trace}
 
 theorem GRuleRegistry.Traces_subset_Traces'
-    (registry : GRuleRegistry Sig) :
+    (registry : GRuleRegistry Sig) [RegistryCarrier registry] :
     registry.Traces ⊆ registry.Traces' := by
   rintro trace ⟨dt, htrace, _, hproject⟩
   exact ⟨dt, htrace, hproject⟩
@@ -557,7 +560,8 @@ theorem GRuleRegistry.Traces_subset_Traces'
 /-- Freshness is decided by the observable trace: a trace of `Traces'` whose labels never
 repeat a built-in `Fresh t` is a trace of `Traces`. -/
 theorem GRuleRegistry.mem_Traces_of_mem_Traces'_of_freshUnique
-    {registry : GRuleRegistry Sig} {trace : GTrace Sig.toGActionSignature}
+    {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {trace : GTrace Sig.toGActionSignature}
     (htrace : trace ∈ registry.Traces') (hfresh : trace.FreshUnique) :
     trace ∈ registry.Traces := by
   obtain ⟨dt, hdetailed, hproject⟩ := htrace
@@ -570,6 +574,7 @@ theorem GRuleRegistry.mem_Traces_of_mem_Traces'_of_freshUnique
 the valid ones, since that discipline reads only the observable labels. -/
 theorem GRuleRegistry.Traces'_inclusion_to_Trace_inclusion
     {registryA registryB : GRuleRegistry Sig}
+    [RegistryCarrier registryA] [RegistryCarrier registryB]
     (hinclusion : registryA.Traces' ⊆ registryB.Traces') :
     registryA.Traces ⊆ registryB.Traces := by
   rintro trace ⟨traceA, htraceA, hfreshA, hprojectA⟩

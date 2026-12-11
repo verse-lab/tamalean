@@ -564,7 +564,8 @@ def SentKnown (S : Symbols Sig.toGTermSignature) (sent : Bool) (s : GState Sig) 
 /-- **What the factor invariant asks of a registry** over the DH group at `S`: its carrier has
 the accessible-factor law, and its rules pass the multiplication restriction, which the kernel
 decides. -/
-structure FactorRestricted (registry : GRuleRegistry Sig) (S : Symbols Sig.toGTermSignature) :
+structure FactorRestricted (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (S : Symbols Sig.toGTermSignature) :
     Prop where
   /-- the carrier is one of the DH group, with the accessible-factor law -/
   carrier : FactorCarrier registry.theory S
@@ -573,7 +574,8 @@ structure FactorRestricted (registry : GRuleRegistry Sig) (S : Symbols Sig.toGTe
 
 namespace FactorRestricted
 
-variable {registry : GRuleRegistry Sig} {S : Symbols Sig.toGTermSignature}
+variable {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {S : Symbols Sig.toGTermSignature}
 
 /-- A persistent premise of a step is in the persistent part of the state before it. -/
 private theorem persistent_premise {s s' : GState Sig} {st : GStep Sig}
@@ -767,7 +769,8 @@ multiplication restriction.  For every fact a step concludes and every product `
 accessible position of one of its terms, every atom of the product's signed bag is known, itself
 or its inverse, as `KU` or as `KD`, in the state before the step.  It holds of every run of the
 registry from the initial state, with no redundancy criterion. -/
-theorem factor_invariant {registry : GRuleRegistry Sig} {S : Symbols Sig.toGTermSignature}
+theorem factor_invariant {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {S : Symbols Sig.toGTermSignature}
     (h : FactorRestricted registry S) {pre : GDetailedTrace Sig} {s s' : GState Sig}
     {st : GStep Sig} (hpre : GSteps registry initialState pre s)
     (hst : GTransition registry s st s') {f : GFact Sig} (hf : f ∈ st.conclusion)
@@ -779,7 +782,8 @@ theorem factor_invariant {registry : GRuleRegistry Sig} {S : Symbols Sig.toGTerm
 
 /-- The factor invariant at a step of a trace: some state before the step, reached by the steps
 before it, knows the factors of what the step concludes. -/
-theorem factor_invariant_at {registry : GRuleRegistry Sig} {S : Symbols Sig.toGTermSignature}
+theorem factor_invariant_at {registry : GRuleRegistry Sig} [RegistryCarrier registry]
+    {S : Symbols Sig.toGTermSignature}
     (h : FactorRestricted registry S) {dt : GDetailedTrace Sig}
     (htr : registry.DetailedTraces dt) {i : Nat} (hi : i < dt.length) :
     ∃ s, GSteps registry initialState (dt.take i) s ∧

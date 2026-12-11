@@ -253,7 +253,8 @@ def suppliesPremise (T : GTheory Sig) (S R : GLawfulProtocolRule Sig) (P : GFact
 /-- **Tamarin's premise solving relation** over the registry's protocol rules, as a list in
 Tamarin's order: premise `p` of `R` (by `R`'s name) to every premise of `S`, where a conclusion
 of `S` may supply `p` (`premSolvingRelAC`). -/
-def premiseRelation (registry : GRuleRegistry Sig) : List ((String × Nat) × (String × Nat)) :=
+def premiseRelation (registry : GRuleRegistry Sig)
+    [RegistryCarrier registry] : List ((String × Nat) × (String × Nat)) :=
   let rules := registry.rules.filter (·.role == .protocol)
   rules.flatMap fun S => rules.flatMap fun R =>
     R.rule.premises.zipIdx.flatMap fun (P, p) =>
@@ -284,7 +285,7 @@ def findBreakers (rel : List ((String × Nat) × (String × Nat))) :
 
 /-- **The loop breakers of the registry's protocol rules**, Tamarin's (`useAutoLoopBreakersAC`):
 each a rule's name and the position of one of its premises. -/
-def loopBreakers (registry : GRuleRegistry Sig) : List (String × Nat) :=
+def loopBreakers (registry : GRuleRegistry Sig) [RegistryCarrier registry] : List (String × Nat) :=
   let rel := premiseRelation registry
   let n := rel.length + 1
   (rel.foldl (init := (([] : List (String × Nat)), ([] : List (String × Nat))))
@@ -305,7 +306,7 @@ def actionKey : GActionPattern Sig → String × Nat
 
 /-- **The actions only one rule of the registry has**, each once among all actions of all rules
 (`solveUniqueActions`). -/
-def uniqueActions (registry : GRuleRegistry Sig) : List (String × Nat) :=
+def uniqueActions (registry : GRuleRegistry Sig) [RegistryCarrier registry] : List (String × Nat) :=
   let keys := registry.rules.flatMap fun lr => lr.rule.actions.map actionKey
   keys.filter fun k => keys.count k == 1
 
@@ -385,7 +386,8 @@ ranking reads that chase as the `KU` goal where a step not after `#t` sends `m` 
 it, as Tamarin's `extractible` reads it, in the keys of `Heuristic.tamarinSmart`.  Elsewhere the
 chase keeps the key of a `KD` premise: Tamarin has that goal where it solved a `KU` goal by
 `coerce`, and solves it by a chain (`solvePremise`, `Goals.hs:261-277`). -/
-def coerceGoal? (registry : GRuleRegistry Sig) (transparent : List Sig.FunSym) (ctx : Ctx Sig) :
+def coerceGoal? (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    (transparent : List Sig.FunSym) (ctx : Ctx Sig) :
     Reduction Sig → Option (Sig.GTermPattern × TimeMetaId)
   | .solvePremise t l =>
       (nodesAt ctx t).findSome? fun (n : Checker.Node Sig) =>
@@ -698,7 +700,7 @@ goal is open to Tamarin, and by the usefulness, the last-ness, the class and the
 it answers, across the search's tiers.  With an `oracle`, Tamarin's `O`: the open goals the oracle ranks come first, by its priority, after the
 moves that are no goal in Tamarin, which its simplifier and its unification take before it ranks
 any goal (class `0`); by default there is none, and the keys are the smart ones. -/
-def Heuristic.tamarinSmart (registry : GRuleRegistry Sig)
+def Heuristic.tamarinSmart (registry : GRuleRegistry Sig) [RegistryCarrier registry]
     (oracle : Option (GoalOracle Sig) := none) : Heuristic Sig :=
   let breakers := loopBreakers registry
   let unique := uniqueActions registry
@@ -822,7 +824,8 @@ def Heuristic.tamarinSmart (registry : GRuleRegistry Sig)
 own: Tamarin's default (`defaultHeuristic`, `lib/theory/src/Theory/Constraint/System.hs:518-524`),
 which it ranks every lemma by unless a heuristic is given (`selectHeuristic`,
 `lib/theory/src/Theory/Proof.hs:758-760`). -/
-instance (priority := low) DefaultHeuristic.ofTamarinSmart {registry : GRuleRegistry Sig} :
+instance (priority := low) DefaultHeuristic.ofTamarinSmart {registry : GRuleRegistry Sig}
+    [RegistryCarrier registry] :
     DefaultHeuristic registry :=
   ⟨.tamarinSmart registry⟩
 
@@ -835,7 +838,8 @@ sources), the cases of the graph source of the criteria's data `D` whose goal it
 table; where `D` has none and the carrier is a destructor layer over free constructors, the
 cases of the entry the unfolding computes for it (`unfoldEntry`), as the frontend computes a
 model's table (`source_table`); else none. -/
-def Heuristic.withSources (registry : GRuleRegistry Sig) [RegistryEvidence registry]
+def Heuristic.withSources (registry : GRuleRegistry Sig) [RegistryCarrier registry]
+    [RegistryEvidence registry]
     (D : CriteriaData Sig) (h : Heuristic Sig) : Heuristic Sig :=
   if !h.readsSources then h else
   let D' := { D with heuristic := .searchOrder }
