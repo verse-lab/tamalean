@@ -30,7 +30,8 @@ public meta import Tamalean.Engine.Tactics.RegistryRecord
 A command that accepts near-verbatim Tamarin rule syntax and *generates* the Lean
 protocol definition this framework expects: the `Fun`/`Fact`/`Action` symbol enums,
 the `GProtocolSignature`, one `GProtocolRule`/`GLawfulProtocolRule` per rule, and the
-`GRuleRegistry` (`defaultAttackerRules … ++ protocolRules`), with its `ModuloTheory` instance,
+`GRuleRegistry` (`defaultAttackerRules … ++ protocolRules`), with its equations (`ModuloTheory`),
+its normalizer (`RegistryCarrier`) and the proof that it is faithful to them (`CarrierFaithful`),
 the facts about its rules that the proofs read, proved once from its shape
 (`emitRegistryFacts`), the laws of its carrier that the completeness proofs read and that hold whatever its builtin
 (`emitCarrierLaws`), its redundancy criteria and its graph sources: where the registry's theory is a destructor layer over
@@ -1168,12 +1169,27 @@ that has one (`multiset`), the empty list otherwise. -/
 def unionSymbolsName (tables : Tables) : String :=
   if ((tables.theory.map unionBuiltin).getD []).isEmpty then "[]" else "unionSymbols"
 
-/-- The union symbols the model's equations name (`ModuloTheory.unions`), as the last argument of
-`ModuloTheory.ofCarrier`: under `multiset` the symbol of the multiset theory, `theorySymbols`
+/-- The union symbols the model's equations name (`ModuloTheory.unions`), as a field of its
+instance: under `multiset` the symbol of the multiset theory, `theorySymbols`
 (`Tamalean.Theories.Multiset.Symbols`), from which the textbook attacker takes the rule that takes
 a union apart; nothing otherwise, which leaves the default, no union. -/
 def moduloUnions (theory : Option String) : String :=
-  if theory == some "multiset" then " [theorySymbols]" else ""
+  if theory == some "multiset" then "\n  unions := [theorySymbols]" else ""
+
+/-- **The model's equations and its normalizer**, after the registry: the instance of
+`ModuloTheory registry` (the equations `rtheory.equations`, the builtin's and the model's own, and
+the union symbols among them), the instance of `RegistryCarrier registry` (the normalizer
+`carrier` the prover computes with), and the instance of `CarrierFaithful registry` (the proof that
+the normalizer decides exactly the equations, transported along `registry.theory = carrier` by
+`rfl`).  The statements read the first only. -/
+def emitModelTheory (carrier : String) (theory : Option String) : CommandElabM Unit := do
+  emitCmd ("instance : Tamalean.Core.ModuloTheory registry where\n" ++
+    "  equations := rtheory.equations" ++ moduloUnions theory)
+  emitCmd s!"instance : Tamalean.Core.RegistryCarrier registry :=\n  ⟨{carrier}⟩"
+  emitCmd ("instance : Tamalean.Core.CarrierFaithful registry := \
+    Tamalean.Core.CarrierFaithful.ofCarrier registry _ rfl \
+    (fun s t => (GTheory.ofRTheory_termEq_iff rtheory s t).symm) \
+    (fun _ => rfl) (fun _ => rfl)")
 
 /-- The symbols of an equational builtin that get the theory-deconstruction rules
 `[KD xᵢ, KU xⱼ (j ≠ i)] --> [KD f(x₁, …, xₙ)]` (`AttackerRules.kdTheoryRule`): every symbol of a
@@ -1972,7 +1988,7 @@ def emitCarrierLaws (registry : String) (theory : Option String) (layer : String
 " ++
     s!"theorem {registry}_tableLaws : Tamalean.Core.Refutation.Search.TableLaws {registry} :=
 " ++
-    s!"  .of_soundModulo _ (Tamalean.Core.ModuloTheory.faithful (registry := {registry}))
+    s!"  .of_soundModulo _ (Tamalean.Core.CarrierFaithful.faithful (registry := {registry}))
 " ++
     s!"    (Tamalean.Core.RTheory.withDestructors_variants_soundModulo ({base}) {layer} _ _
 " ++
@@ -2700,12 +2716,8 @@ def emitGroundModel (tables : Tables) (groundDefs : Array (String × String))
     s!"  RTheory.withDestructors ({base}) equationRules ({composable}) \
       ⟨by decide, by decide, by decide⟩")
   emitCmd (s!"def registry : GRuleRegistry protocolSig where\n" ++
-    s!"  rules := {attackerRules} ++ [{ruleNames}]\n" ++
-    "  theory := GTheory.ofRTheory rtheory\n" ++ constructorOnlyFields)
-  emitCmd ("instance : Tamalean.Core.ModuloTheory registry := \
-    Tamalean.Core.ModuloTheory.ofCarrier registry rtheory.equations _ rfl \
-    (fun s t => (GTheory.ofRTheory_termEq_iff rtheory s t).symm) \
-    (fun _ => rfl) (fun _ => rfl)" ++ moduloUnions tables.theory)
+    s!"  rules := {attackerRules} ++ [{ruleNames}]\n" ++ constructorOnlyFields)
+  emitModelTheory "GTheory.ofRTheory rtheory" tables.theory
   let thys := theorySymbolsName tables
   let unions := unionSymbolsName tables
   -- the facts about the registry's rules, proved once from its shape
@@ -2756,7 +2768,8 @@ def theoryEquations (items : Array Syntax) : GenM (Array Syntax) := do
 
 /-- Read a theory's items (`tamitem` nodes) and emit the model in `namespace nm`: the symbol
 enums, the signature, one `GLawfulProtocolRule` per rule, the equations, the registry, its
-`ModuloTheory` instance and its redundancy criteria (`HasRedundancyCriteria`).  Returns the symbol
+`ModuloTheory`, `RegistryCarrier` and `CarrierFaithful` instances and its redundancy criteria
+(`HasRedundancyCriteria`).  Returns the symbol
 tables, from which the `.spthy` reader states the model's lemmas.  `relocate` turns an error raised
 while reading the items into the one that is reported, and `warnAt` logs a warning about them; the
 `tamarin_theory` command reports both where they arose. -/
@@ -2911,21 +2924,16 @@ def elabTheory (nm : Name) (items : Array Syntax)
   -- checker's reduction gates sharp (`ConstructorLaws.lean`).  Over a builtin the base
   -- is deliberately non-argwise (at `exp`/`mult`/`xor`), so the plain carrier is used
   -- and those models keep the conditional reductions they already had.
-  let theoryField :=
-    if tables.theory.isNone then
-      "  theory := GTheory.ofRTheoryCS rtheory\n" ++
-        s!"    {opacityProof}\n"
-    else "  theory := GTheory.ofRTheory rtheory\n"
+  let carrier :=
+    if tables.theory.isNone then s!"GTheory.ofRTheoryCS rtheory\n    {opacityProof}"
+    else "GTheory.ofRTheory rtheory"
   emitCmd (s!"def registry : GRuleRegistry protocolSig where\n" ++
-    s!"  rules := {attackerRules} ++ [{ruleNames}]\n" ++ theoryField ++ constructorOnlyFields)
-  -- What this model's theorems are about: the equations, with the proof that the
-  -- registry's normalizer decides exactly them.  `tamarinProperty` states
+    s!"  rules := {attackerRules} ++ [{ruleNames}]\n" ++ constructorOnlyFields)
+  -- What this model's theorems are about: the equations.  `tamarinProperty` states
   -- `ModuloTheory.Holds registry.withDestructorConstructions φ`, whose instance is this one's
-  -- (the full registry has the registry's theory), so without it there is no statement.
-  emitCmd ("instance : Tamalean.Core.ModuloTheory registry := \
-    Tamalean.Core.ModuloTheory.ofCarrier registry rtheory.equations _ rfl \
-    (fun s t => (GTheory.ofRTheory_termEq_iff rtheory s t).symm) \
-    (fun _ => rfl) (fun _ => rfl)" ++ moduloUnions tables.theory)
+  -- (the full registry has the registry's equations), so without it there is no statement.
+  -- Beside them, the normalizer the prover uses, and the proof that it decides the equations.
+  emitModelTheory carrier tables.theory
   -- The facts about its rules that the proofs read, proved once from its shape.
   emitRegistryFacts "registry" ruleNames (theorySymbolsName tables) (unionSymbolsName tables)
   -- The theory's facts for the leaf tactics.

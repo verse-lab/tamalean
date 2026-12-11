@@ -213,7 +213,8 @@ private def closedLeafProof? (T : TableArgs) (cache : Leaf.Cache) (cs : List Exp
     | none => k #[]
   over fun hns => do
     let realized := fun (l : Expr) =>
-      mkAppN (mkConst `Tamalean.Core.Refutation.Checker.CtxRealized) #[T.sig, T.registry, dt, l]
+      mkAppN (mkConst `Tamalean.Core.Refutation.Checker.CtxRealized)
+        #[T.sig, T.registry, T.A.C, dt, l]
     let (part, hpart?) ← if keep.all id then pure (leaf, none) else do
       let (sub, pf) ← sublistE cTy cs keep
       pure (sub, some pf)
@@ -230,7 +231,7 @@ private def closedLeafProof? (T : TableArgs) (cache : Leaf.Cache) (cs : List Exp
           withLocalDeclD `h (realized leaf) fun h => do
             mkLambdaFVars #[h] (mkApp proof (mkAppN
               (mkConst `Tamalean.Core.Refutation.Leaf.ctxRealized_sublist)
-              #[T.sig, T.registry, dt, part, leaf, hpart, h]))
+              #[T.sig, T.registry, T.A.C, dt, part, leaf, hpart, h]))
     let xs := #[dt, htr, hfu] ++ hns
     let stmt ← mkForallFVars xs (← mkArrow (realized leaf) (mkConst ``False))
     return some (stmt, ← mkLambdaFVars xs proof)
@@ -308,7 +309,8 @@ private def emitEntry (T : TableArgs) (sc : SymCtx) (cache : Leaf.Cache) (name :
     hints := .abbrev, safety := .safe })
   let entry := mkConst name
   -- the plan checker's verdict, on the literal start, plan and leaves: the kernel evaluates it
-  let lhs := mkAppN (mkConst ``checkLeafPlan) #[sig, T.registry, T.A.E, T.A.D, startE, planE]
+  let lhs := mkAppN (mkConst ``checkLeafPlan)
+    #[sig, T.registry, T.A.C, T.A.E, T.A.D, startE, planE]
   let rhs := mkApp2 (mkConst ``Option.some [0]) (mkApp (mkConst ``List [0]) ctxTy)
     (listE ctxTy (leaves.toList.map (·.1)))
   let checks := suffixed "_checks"
@@ -325,7 +327,7 @@ private def emitEntry (T : TableArgs) (sc : SymCtx) (cache : Leaf.Cache) (name :
   -- the certificate
   let certName := `Tamalean.Core.Refutation.Checker.SourceEntry.CheckedOn
   let partial_ := mkAppN (mkConst (certName ++ `mk))
-    #[sig, T.registry, T.A.E, T.A.D, T.NR, entry, mkConst checks]
+    #[sig, T.registry, T.A.C, T.A.E, T.A.D, T.NR, entry, mkConst checks]
   let .forallE _ closedTy _ _ ← whnf (← inferType partial_)
     | throwError "source_table: unexpected type of `SourceEntry.CheckedOn.mk`"
   let closedPf ← forallBoundedTelescope closedTy (some 5) fun xs _ => do
@@ -351,7 +353,7 @@ private def emitEntry (T : TableArgs) (sc : SymCtx) (cache : Leaf.Cache) (name :
     mkMemForallOf fmlTy P seeds pfs
   addDecl (.thmDecl {
     name := suffixed "_checked", levelParams := []
-    type := mkAppN (mkConst certName) #[sig, T.registry, T.A.E, T.A.D, T.NR, entry]
+    type := mkAppN (mkConst certName) #[sig, T.registry, T.A.C, T.A.E, T.A.D, T.NR, entry]
     value := mkApp2 partial_ closedPf seedsPf })
   return { text := d.text, nodes := d.nodes
            cases := (leaves.filter (!·.2)).size - opened.size
@@ -363,7 +365,7 @@ constructors, or one with ground equations (`GTheory.structuralOrGroundLayerB`, 
 kernel on the registry's own theory).  Ground equations add no deconstruction rule, so the chains
 are those of the destructor equations.  The certificate of a table needs nothing of the carrier. -/
 def structuralOrGroundLayer (sig registry : Expr) : MetaM Bool := do
-  let theory := mkApp2 (mkConst ``GRuleRegistry.theory) sig registry
+  let theory := mkApp3 (mkConst ``GRuleRegistry.theory) sig registry (← carrierE registry)
   return (← kernelWhnf (mkApp2 (mkConst ``GTheory.structuralOrGroundLayerB) sig theory)).isConstOf
     ``Bool.true
 
@@ -380,7 +382,8 @@ symbol reads only what Tamarin's variants read, and none at `exp` follows anothe
 registry without criteria. -/
 def normalDeductionAmong (registry : Expr) : MetaM Bool := do
   let names ← try
-      let R ← mkAppOptM `Tamalean.Core.HasRedundancyCriteria.criteria #[none, some registry, none]
+      let R ← mkAppOptM `Tamalean.Core.HasRedundancyCriteria.criteria
+        #[none, some registry, some (← carrierE registry), none]
       let pats ← mkAppM `Tamalean.Core.RedundancyCriteria.patterns #[R]
       let .app _ elemTy ← whnfR (← inferType pats) | return false
       let name ← withLocalDeclD `p elemTy fun p => do
@@ -462,7 +465,7 @@ private def theoremLemmas (theorems : Array Syntax) (registry? : Option Expr)
     if overEveryTrace && st.nonRedundant then
       throwErrorAt thm "source_table: `{thm}` holds on the traces the criteria keep, and this \
         table is over every trace"
-    let lemmaTy ← mkAppM ``ReusableLemma #[registry]
+    let lemmaTy ← mkAppMI ``ReusableLemma #[registry]
     let L ← Term.elabTermEnsuringType (Syntax.mkApp (mkIdent (`_root_ ++ st.ctor)) #[⟨thm⟩]) lemmaTy
     Term.synthesizeSyntheticMVarsNoPostponing
     lemmas := lemmas.push (← instantiateMVars L, st.nonRedundant)
@@ -627,7 +630,7 @@ def sourceTableCore (name? : Option Name) (registryStx? : Option Syntax) (overEv
         not imported (`import Tamalean.Core`)"
     -- over a theory with deconstruction rules of its own, a table only where the criteria end
     -- the chains; a table of premise goals has no chain
-    let theory := mkApp2 (mkConst ``GRuleRegistry.theory) sig registry
+    let theory := mkApp3 (mkConst ``GRuleRegistry.theory) sig registry (← carrierE registry)
     unless premises || (← structuralOrGroundLayer sig registry) do
       unless !overEveryTrace && (← normalDeductionAmong registry) do
         throwError "source_table: no table for this registry: its theory is no destructor layer \
@@ -639,7 +642,8 @@ def sourceTableCore (name? : Option Name) (registryStx? : Option Syntax) (overEv
           ends them."
     let criteria? ← if overEveryTrace then pure none else do
       let R ← try
-          mkAppOptM `Tamalean.Core.HasRedundancyCriteria.criteria #[none, some registry, none]
+          mkAppOptM `Tamalean.Core.HasRedundancyCriteria.criteria
+            #[none, some registry, some (← carrierE registry), none]
         catch _ =>
           throwError "source_table: the registry has no redundancy criteria \
             (`HasRedundancyCriteria`); `source_table_all_traces` computes its table over every \
@@ -656,7 +660,7 @@ def sourceTableCore (name? : Option Name) (registryStx? : Option Syntax) (overEv
     let depth := mkNatLit (tamalean.sourceTableDepth.get (← getOptions))
     -- the lemmas the entries are refined by, in the order given, each with its certificate:
     -- over every trace, or over the traces the criteria keep
-    let lemmasE ← mkListLit (← mkAppM ``ReusableLemma #[registry]) (lemmas.map (·.1)).toList
+    let lemmasE ← mkListLit (← mkAppMI ``ReusableLemma #[registry]) (lemmas.map (·.1)).toList
     let certs ← lemmas.mapM fun (L, nr) =>
       if !nr then (lemmaCertificate L : MetaM Expr)
       else match criteria? with
@@ -701,10 +705,10 @@ def sourceTableCore (name? : Option Name) (registryStx? : Option Syntax) (overEv
         let some (L, nr) := lemmas[i]? | throwError "source_table: a seed without its lemma"
         if !nr then
           mkAppOptM `Tamalean.Core.ReusableLemma.seeded_holds
-            #[sig, registry, L, certs[i]!, mkNatLit offM, mkNatLit offT, NR]
+            #[sig, registry, none, L, certs[i]!, mkNatLit offM, mkNatLit offT, NR]
         else
           mkAppOptM `Tamalean.Core.ReusableLemma.seeded_holdsOn
-            #[sig, registry, L, NR, certs[i]!, mkNatLit offM, mkNatLit offT]
+            #[sig, registry, none, L, NR, certs[i]!, mkNatLit offM, mkNatLit offT]
       let st ← emitEntry T sc cache entryName d seedsHold
       let inScope ← if checkScope then do
           let v ← kernelWhnf (mkAppN (mkConst scopeB) #[sig, theory, mkConst entryName])
@@ -729,7 +733,7 @@ def sourceTableCore (name? : Option Name) (registryStx? : Option Syntax) (overEv
     let P ← withLocalDeclD `e entryTy fun e => do
       mkLambdaFVars #[e]
         (mkAppN (mkConst `Tamalean.Core.Refutation.Checker.SourceEntry.CheckedOn)
-          #[sig, registry, A.E, A.D, NR, e])
+          #[sig, registry, A.C, A.E, A.D, NR, e])
     let all ← mkMemForallOf entryTy P entries
       (kept.map fun k => mkConst (name ++ Name.mkSimple s!"entry{k}_checked"))
     addDecl (.thmDecl {
